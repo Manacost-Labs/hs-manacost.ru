@@ -1,0 +1,65 @@
+/* Vacancy edit screens (hs-manacost-jobs). Scoped to the plugin's own markup. */
+.hs-jobs-box .hs-jobs-section {
+	margin: 22px 0 4px;
+	padding-top: 14px;
+	border-top: 1px solid #dcdcde;
+	font-size: 14px;
+}
+
+.hs-jobs-box .hs-jobs-section:first-child {
+	margin-top: 4px;
+	padding-top: 0;
+	border-top: 0;
+}
+
+.hs-jobs-box .hs-jobs-field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin: 12px 0;
+}
+
+.hs-jobs-box .hs-jobs-field > label {
+	font-weight: 600;
+}
+
+.hs-jobs-box .hs-jobs-field.is-flag > label {
+	font-weight: 600;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.hs-jobs-box .hs-jobs-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	column-gap: 16px;
+}
+
+.hs-jobs-box input[type="date"] {
+	max-width: 220px;
+}
+
+.hs-jobs-state {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 12px;
+	line-height: 1.6;
+	white-space: nowrap;
+}
+
+.hs-jobs-state.is-open {
+	background: #e7f6ec;
+	color: #116329;
+}
+
+.hs-jobs-state.is-closed {
+	background: #f0f0f1;
+	color: #50575e;
+}
+
+.hs-jobs-state.is-hot {
+	background: #fff4d6;
+	color: #6b4500;
+}
