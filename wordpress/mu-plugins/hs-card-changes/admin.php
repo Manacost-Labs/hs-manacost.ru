@@ -16,8 +16,7 @@ final class HS_Card_Changes_Admin {
 
 	/** Register the supported WordPress extension points. */
 	public static function register(): void {
-		add_action( 'media_buttons', array( self::class, 'button' ) );
-		add_action( 'add_meta_boxes', array( self::class, 'block_metabox' ) );
+		add_action( 'add_meta_boxes', array( self::class, 'register_metabox' ) );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue' ) );
 		add_action( 'admin_footer', array( self::class, 'dialog' ) );
 		add_action( 'wp_ajax_hs_card_changes', array( self::class, 'ajax' ) );
@@ -38,7 +37,7 @@ final class HS_Card_Changes_Admin {
 	}
 
 	/**
-	 * Add a Classic Editor control beside Add Media.
+	 * Dialog trigger shown in the side meta box.
 	 *
 	 * @param string $editor_id Editor instance.
 	 */
@@ -49,10 +48,10 @@ final class HS_Card_Changes_Admin {
 		echo '<button type="button" class="button hs-card-changes-open"><span class="dashicons dashicons-image-flip-horizontal" aria-hidden="true"></span> ' . esc_html__( 'Изменения карт', 'hs-card-changes' ) . '</button>';
 	}
 
-	/** Block editor entry point in the supported meta-box area. */
-	public static function block_metabox(): void {
+	/** Entry point in the side meta-box area of both Classic and block editors. */
+	public static function register_metabox(): void {
 		$post = self::document();
-		if ( $post && use_block_editor_for_post( $post ) ) {
+		if ( $post ) {
 			add_meta_box( 'hs-card-changes', __( 'Изменения карт', 'hs-card-changes' ), array( self::class, 'metabox' ), $post->post_type, 'side' );
 		}
 	}
