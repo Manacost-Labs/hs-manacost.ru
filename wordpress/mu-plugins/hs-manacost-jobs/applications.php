@@ -311,7 +311,12 @@ final class HS_Jobs_Applications {
 		if ( wp_using_ext_object_cache() ) {
 			wp_cache_add( $key, 0, 'hs_jobs_rate', HOUR_IN_SECONDS );
 			$count = wp_cache_incr( $key, 1, 'hs_jobs_rate' );
-			return false !== $count && $count > self::RATE_LIMIT;
+			// The key expired between add and incr: restart the window so the counter never lives forever.
+			if ( false === $count || 1 === $count ) {
+				wp_cache_set( $key, 1, 'hs_jobs_rate', HOUR_IN_SECONDS );
+				return false;
+			}
+			return $count > self::RATE_LIMIT;
 		}
 		$count = (int) get_transient( self::RATE_TRANSIENT . $key ) + 1;
 		set_transient( self::RATE_TRANSIENT . $key, $count, HOUR_IN_SECONDS );

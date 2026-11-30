@@ -290,7 +290,7 @@
 						busy( false );
 						if ( response.ok && data && data.ok ) {
 							done();
-						} else if ( data && data.message && 0 !== String( data.code || '' ).indexOf( 'rest_' ) ) {
+						} else if ( data && data.message && 0 === String( data.code || '' ).indexOf( 'hs_jobs_' ) ) {
 							showError( data.message, data.data && data.data.fields );
 						} else {
 							/* A proxy, firewall or WordPress error page: the fields are fine. */
