@@ -12,8 +12,10 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/hs-manacost-ad-rates/model.php';
 require_once __DIR__ . '/hs-manacost-ad-rates/render.php';
+require_once __DIR__ . '/hs-manacost-ad-rates/cache.php';
 
 HS_Ad_Rates_Render::register();
+HS_Ad_Rates_Cache::register();
 
 if ( is_admin() ) {
 	require_once __DIR__ . '/hs-manacost-ad-rates/admin-fields.php';

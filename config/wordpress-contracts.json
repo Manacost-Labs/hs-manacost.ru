@@ -2715,6 +2715,13 @@
         "line": 360
       },
       {
+        "name": "hs_ad_rates_purge_retry",
+        "resolved": true,
+        "api": "wp_schedule_single_event",
+        "file": "wordpress/mu-plugins/hs-manacost-ad-rates/cache.php",
+        "line": 31
+      },
+      {
         "name": "hs_api_gallery_expire_votes",
         "resolved": true,
         "api": "wp_schedule_event",
@@ -2833,14 +2840,14 @@
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-manacost-ad-rates/admin.php",
-        "line": 58
+        "line": 70
       },
       {
         "name": "@constant:HS_Ad_Rates_Model::CAP",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-manacost-ad-rates/admin.php",
-        "line": 84
+        "line": 96
       },
       {
         "name": "@constant:HS_Jobs_Model::CAP",

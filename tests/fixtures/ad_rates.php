@@ -10,11 +10,19 @@ function update_option( $name, $value, $autoload = null ) { $changed = ( $GLOBAL
 function shortcode_atts( $pairs, $atts ) { return array_merge( $pairs, array_intersect_key( $atts, $pairs ) ); }
 function add_shortcode( $tag, $callback ) { $GLOBALS['shortcodes'][ $tag ] = $callback; }
 function check( $ok, $message ) { if ( ! $ok ) { throw new RuntimeException( $message ); } }
+function add_action( $hook, $callback ) { $GLOBALS['actions'][ $hook ] = $callback; }
+function wp_next_scheduled( $hook ) { return $GLOBALS['cron'][ $hook ] ?? false; }
+function wp_schedule_single_event( $time, $hook ) { $GLOBALS['cron'][ $hook ] = $time; return true; }
+class WP_Post { public $ID = 316704; public $post_status = 'publish'; }
+function get_page_by_path( $path ) { return 'reklama-na-sajte' === $path ? new WP_Post() : null; }
+final class Manacost_Cache_Purge { public static function purge_after_post_id_change( int $id ): void { $GLOBALS['purged'][] = $id; } }
 
 $root = dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-ad-rates';
 require $root . '/model.php';
 require $root . '/render.php';
+require $root . '/cache.php';
 HS_Ad_Rates_Render::register();
+HS_Ad_Rates_Cache::register();
 $nbsp = "\u{00A0}";
 
 // Defaults: every catalog format exists, prices are unset, the unconfirmed deck slot starts hidden.
@@ -35,11 +43,13 @@ $result = HS_Ad_Rates_Model::sanitize(
 			'tg_1_24' => array( 'enabled' => '1', 'price' => '99999999' ),
 			'unknown' => array( 'enabled' => '1', 'price' => '1' ),
 		),
-		'settings' => array( 'package_discount' => '95', 'response_time' => str_repeat( 'я', 200 ), 'vk_subscribers' => array( 'x' ) ),
+		'settings' => array( 'package_discount' => '0', 'response_time' => str_repeat( 'я', 200 ), 'vk_subscribers' => array( 'x' ) ),
 	)
 );
 check( array( 'inline', 'native', 'tg_1_24', 'package_discount' ) === array_keys( $result['errors'] ), 'Invalid price and discount fields are reported: ' . implode( ',', array_keys( $result['errors'] ) ) );
 check( '12abc' === $result['input']['formats']['inline']['price'], 'Rejected input is kept for correction' );
+$long = HS_Ad_Rates_Model::sanitize( array( 'formats' => array( 'brand' => array( 'price' => '1 000 000 000 000 0' ) ), 'settings' => array( 'package_discount' => '95' ) ) );
+check( isset( $long['errors']['brand'], $long['errors']['package_discount'] ), 'Long prices are validated whole, not truncated into a valid number; discount above 90 is rejected' );
 $clean = $result['data']['formats'];
 check( 15000 === $clean['brand']['price'] && true === $clean['brand']['enabled'], 'Spaced number becomes an integer price' );
 check( 'Брендирование' === $clean['brand']['title'], 'Tags are stripped from titles' );
@@ -89,7 +99,16 @@ check( '−15%' === $values( array( 'key' => 'package_discount' ) ), 'Discount l
 check( 'в течение рабочего дня' === $values( array( 'key' => 'response_time' ) ), 'Empty response time falls back to the default' );
 check( '12 400' === $values( array( 'key' => 'vk_subscribers' ) ) && '—' === $values( array( 'key' => 'vk_views' ) ), 'VK values' );
 check( '' === $values( array( 'key' => 'options' ) ), 'Unknown keys render nothing' );
-$GLOBALS['options']['hs_ad_rates']['settings']['package_discount'] = null;
-check( 'по запросу' === $values( array( 'key' => 'package_discount' ) ), 'Missing discount reads as on request' );
+$GLOBALS['options']['hs_ad_rates']['settings']['package_discount'] = -5;
+check( 'по запросу' === $values( array( 'key' => 'package_discount' ) ), 'Out-of-range stored discount reads as on request' );
+
+// Cache: purge now and once more after the shared throttle window; a pending retry is not duplicated.
+HS_Ad_Rates_Cache::refresh();
+$first = $GLOBALS['cron']['hs_ad_rates_purge_retry'] ?? 0;
+HS_Ad_Rates_Cache::refresh();
+check( array( 316704, 316704 ) === $GLOBALS['purged'], 'Each save purges the published advertiser page' );
+check( $first > time() && $first === $GLOBALS['cron']['hs_ad_rates_purge_retry'], 'One follow-up purge is scheduled' );
+$GLOBALS['actions']['hs_ad_rates_purge_retry']();
+check( 3 === count( $GLOBALS['purged'] ), 'Follow-up hook purges again' );
 
 echo "PASS\n";

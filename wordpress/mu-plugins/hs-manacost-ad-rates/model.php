@@ -124,7 +124,7 @@ final class HS_Ad_Rates_Model {
 			$formats[ $key ] = self::merge_row( $default, $row );
 		}
 		$settings = self::default_settings();
-		if ( isset( $stored_extra['package_discount'] ) && is_int( $stored_extra['package_discount'] ) ) {
+		if ( isset( $stored_extra['package_discount'] ) && is_int( $stored_extra['package_discount'] ) && $stored_extra['package_discount'] >= 1 && $stored_extra['package_discount'] <= self::MAX_DISCOUNT ) {
 			$settings['package_discount'] = $stored_extra['package_discount'];
 		}
 		foreach ( array_keys( self::SETTING_TEXTS ) as $key ) {
@@ -157,28 +157,21 @@ final class HS_Ad_Rates_Model {
 			'formats'  => array(),
 			'settings' => array(),
 		);
-		foreach ( self::catalog() as $key => $default ) {
+		foreach ( self::catalog() as $key => $defaults ) {
 			$row                       = isset( $rows[ $key ] ) && is_array( $rows[ $key ] ) ? $rows[ $key ] : array();
 			$echoed['formats'][ $key ] = self::echo_row( $row );
-			$price                     = self::parse_int( $echoed['formats'][ $key ]['price'], self::MAX_PRICE );
-			$clean['formats'][ $key ]  = array(
-				'enabled'     => '1' === $echoed['formats'][ $key ]['enabled'],
-				'title'       => '' !== $echoed['formats'][ $key ]['title'] ? $echoed['formats'][ $key ]['title'] : $default['title'],
-				'description' => $echoed['formats'][ $key ]['description'],
-				'reach'       => $echoed['formats'][ $key ]['reach'],
-				'price'       => is_int( $price ) && $price > 0 ? $price : null,
-				'unit'        => isset( self::UNITS[ $echoed['formats'][ $key ]['unit'] ] ) ? $echoed['formats'][ $key ]['unit'] : $default['unit'],
-			);
+			$price                     = self::parse_int( self::text( $row['price'] ?? '', 64 ), self::MAX_PRICE );
+			$clean['formats'][ $key ]  = self::clean_row( $defaults, $echoed['formats'][ $key ], $price );
 			if ( false === $price ) {
 				$errors[ $key ] = 'Цена — целое число рублей до 10 000 000, только цифры (пробелы можно). Пустое поле — «по запросу».';
 			}
 		}
 		$discount_raw                           = self::text( $extra['package_discount'] ?? '', 4 );
-		$discount                               = self::parse_int( $discount_raw, self::MAX_DISCOUNT );
+		$discount                               = self::parse_int( $discount_raw, self::MAX_DISCOUNT, 1 );
 		$echoed['settings']['package_discount'] = $discount_raw;
 		$clean['settings']['package_discount']  = is_int( $discount ) && $discount > 0 ? $discount : null;
 		if ( false === $discount ) {
-			$errors['package_discount'] = 'Скидка — целое число процентов от 0 до 90. Пустое поле — «по запросу».';
+			$errors['package_discount'] = 'Скидка — целое число процентов от 1 до 90. Пустое поле — «по запросу».';
 		}
 		foreach ( self::SETTING_TEXTS as $key => $limit ) {
 			$echoed['settings'][ $key ] = self::text( $extra[ $key ] ?? '', $limit );
@@ -188,6 +181,25 @@ final class HS_Ad_Rates_Model {
 			'data'   => self::merge( $clean ),
 			'errors' => $errors,
 			'input'  => $echoed,
+		);
+	}
+
+	/**
+	 * One submitted format reduced to the stored shape; merge() re-checks every type.
+	 *
+	 * @param array{title: string, unit: string}                                                                     $defaults Catalog entry.
+	 * @param array{enabled: string, title: string, description: string, reach: string, price: string, unit: string} $echoed   Bounded submitted strings.
+	 * @param int|null|false                                                                                         $price    Parsed price.
+	 * @return array<string, mixed>
+	 */
+	private static function clean_row( array $defaults, array $echoed, $price ): array {
+		return array(
+			'enabled'     => '1' === $echoed['enabled'],
+			'title'       => '' !== $echoed['title'] ? $echoed['title'] : $defaults['title'],
+			'description' => $echoed['description'],
+			'reach'       => $echoed['reach'],
+			'price'       => is_int( $price ) && $price > 0 ? $price : null,
+			'unit'        => isset( self::UNITS[ $echoed['unit'] ] ) ? $echoed['unit'] : $defaults['unit'],
 		);
 	}
 
@@ -285,14 +297,15 @@ final class HS_Ad_Rates_Model {
 	 *
 	 * @param string $value Submitted text.
 	 * @param int    $max   Inclusive upper bound.
+	 * @param int    $min   Inclusive lower bound.
 	 * @return int|null|false Number, null for empty, false for invalid.
 	 */
-	private static function parse_int( string $value, int $max ) {
+	private static function parse_int( string $value, int $max, int $min = 0 ) {
 		$value = str_replace( array( ' ', "\u{00A0}", "\u{202F}" ), '', $value );
 		if ( '' === $value ) {
 			return null;
 		}
-		if ( ! ctype_digit( $value ) || strlen( $value ) > 9 || (int) $value > $max ) {
+		if ( ! ctype_digit( $value ) || strlen( $value ) > 9 || (int) $value > $max || (int) $value < $min ) {
 			return false;
 		}
 		return (int) $value;

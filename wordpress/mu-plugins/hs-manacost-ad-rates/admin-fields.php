@@ -34,19 +34,20 @@ final class HS_Ad_Rates_Admin_Fields {
 			esc_html( $title )
 		);
 		echo '<td data-label="Формат">';
-		self::text( $id . '-title', $name . '[title]', 'Название', $title, HS_Ad_Rates_Model::TEXT_LIMITS['title'] );
+		self::text( $id . '-title', $name . '[title]', 'Название', $title, HS_Ad_Rates_Model::TEXT_LIMITS['title'], $title );
 		printf(
-			'<label for="%1$s-description" class="hs-ad-rates-label">Описание</label><textarea id="%1$s-description" name="%2$s[description]" rows="3" maxlength="%3$d">%4$s</textarea>',
+			'<label for="%1$s-description" class="hs-ad-rates-label">Описание<span class="screen-reader-text"> — %5$s</span></label><textarea id="%1$s-description" name="%2$s[description]" rows="3" maxlength="%3$d">%4$s</textarea>',
 			esc_attr( $id ),
 			esc_attr( $name ),
 			(int) HS_Ad_Rates_Model::TEXT_LIMITS['description'],
-			esc_textarea( self::value( $values, 'description' ) )
+			esc_textarea( self::value( $values, 'description' ) ),
+			esc_html( $title )
 		);
 		echo '</td><td class="hs-ad-rates-col-price" data-label="Цена">';
-		self::price( $id, $name, self::value( $values, 'price' ), $error );
-		self::unit( $id, $name, self::value( $values, 'unit' ) );
+		self::price( $id, $name, self::value( $values, 'price' ), $error, $title );
+		self::unit( $id, $name, self::value( $values, 'unit' ), $title );
 		echo '</td><td data-label="Охват">';
-		self::text( $id . '-reach', $name . '[reach]', 'Охват', self::value( $values, 'reach' ), HS_Ad_Rates_Model::TEXT_LIMITS['reach'] );
+		self::text( $id . '-reach', $name . '[reach]', 'Охват', self::value( $values, 'reach' ), HS_Ad_Rates_Model::TEXT_LIMITS['reach'], $title );
 		echo '</td></tr>';
 	}
 
@@ -86,17 +87,19 @@ final class HS_Ad_Rates_Admin_Fields {
 	 * @param string $id    Field id prefix.
 	 * @param string $name  Field name prefix.
 	 * @param string $value Current value.
-	 * @param string $error Validation error.
+	 * @param string $error   Validation error.
+	 * @param string $context Format title for screen-reader row context.
 	 */
-	private static function price( string $id, string $name, string $value, string $error ): void {
+	private static function price( string $id, string $name, string $value, string $error, string $context ): void {
 		printf(
-			'<label for="%1$s-price" class="hs-ad-rates-label">Цена от, ₽</label><input type="text" id="%1$s-price" name="%2$s[price]" value="%3$s" class="hs-ad-rates-price" inputmode="numeric" pattern="[0-9 ]*" maxlength="12" placeholder="по запросу"%4$s%5$s>%6$s',
+			'<label for="%1$s-price" class="hs-ad-rates-label">Цена от, ₽<span class="screen-reader-text"> — %7$s</span></label><input type="text" id="%1$s-price" name="%2$s[price]" value="%3$s" class="hs-ad-rates-price" inputmode="numeric" pattern="[0-9 ]*" maxlength="12" placeholder="по запросу"%4$s%5$s>%6$s',
 			esc_attr( $id ),
 			esc_attr( $name ),
 			esc_attr( $value ),
 			'' !== $error ? ' aria-describedby="' . esc_attr( $id ) . '-price-error"' : '',
 			'' !== $error ? ' aria-invalid="true"' : '',
-			'' !== $error ? '<span class="hs-ad-rates-error" id="' . esc_attr( $id . '-price-error' ) . '">' . esc_html( $error ) . '</span>' : ''
+			'' !== $error ? '<span class="hs-ad-rates-error" id="' . esc_attr( $id . '-price-error' ) . '">' . esc_html( $error ) . '</span>' : '',
+			esc_html( $context )
 		);
 	}
 
@@ -105,10 +108,11 @@ final class HS_Ad_Rates_Admin_Fields {
 	 *
 	 * @param string $id    Field id prefix.
 	 * @param string $name  Field name prefix.
-	 * @param string $value Current unit.
+	 * @param string $value   Current unit.
+	 * @param string $context Format title for screen-reader row context.
 	 */
-	private static function unit( string $id, string $name, string $value ): void {
-		printf( '<label for="%1$s-unit" class="hs-ad-rates-label">Единица</label><select id="%1$s-unit" name="%2$s[unit]">', esc_attr( $id ), esc_attr( $name ) );
+	private static function unit( string $id, string $name, string $value, string $context ): void {
+		printf( '<label for="%1$s-unit" class="hs-ad-rates-label">Единица<span class="screen-reader-text"> — %3$s</span></label><select id="%1$s-unit" name="%2$s[unit]">', esc_attr( $id ), esc_attr( $name ), esc_html( $context ) );
 		foreach ( HS_Ad_Rates_Model::UNITS as $unit => $label ) {
 			printf( '<option value="%1$s"%2$s>%3$s</option>', esc_attr( $unit ), selected( $value, $unit, false ), esc_html( $label ) );
 		}
@@ -122,22 +126,19 @@ final class HS_Ad_Rates_Admin_Fields {
 	 * @param string $name  Field name.
 	 * @param string $label Visible label.
 	 * @param string $value Current value.
-	 * @param int    $limit Maximum length.
-	 * @param string $help  Optional help text.
+	 * @param int    $limit   Maximum length.
+	 * @param string $context Format title for screen-reader row context.
 	 */
-	private static function text( string $id, string $name, string $label, string $value, int $limit, string $help = '' ): void {
+	private static function text( string $id, string $name, string $label, string $value, int $limit, string $context ): void {
 		printf(
-			'<label for="%1$s" class="hs-ad-rates-label">%2$s</label><input type="text" id="%1$s" name="%3$s" value="%4$s" maxlength="%5$d"%6$s>',
+			'<label for="%1$s" class="hs-ad-rates-label">%2$s<span class="screen-reader-text"> — %6$s</span></label><input type="text" id="%1$s" name="%3$s" value="%4$s" maxlength="%5$d">',
 			esc_attr( $id ),
 			esc_html( $label ),
 			esc_attr( $name ),
 			esc_attr( $value ),
 			(int) $limit,
-			'' !== $help ? ' aria-describedby="' . esc_attr( $id . '-help' ) . '"' : ''
+			esc_html( $context )
 		);
-		if ( '' !== $help ) {
-			printf( '<span class="description" id="%1$s-help">%2$s</span>', esc_attr( $id . '-help' ), esc_html( $help ) );
-		}
 	}
 
 	/**

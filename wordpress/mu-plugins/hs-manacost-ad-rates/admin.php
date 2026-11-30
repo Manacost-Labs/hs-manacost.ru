@@ -34,6 +34,18 @@ final class HS_Ad_Rates_Admin {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
 		add_action( 'admin_post_' . self::ACTION, array( self::class, 'save' ) );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'assets' ) );
+		add_filter( 'removable_query_args', array( self::class, 'removable_args' ) );
+	}
+
+	/**
+	 * Drops the one-time status flag from the address bar after display.
+	 *
+	 * @param array<int, string> $args Removable query args.
+	 * @return array<int, string>
+	 */
+	public static function removable_args( array $args ): array {
+		$args[] = 'hs-ad-rates';
+		return $args;
 	}
 
 	/** Top-level «Реклама» menu requested by the site owner. */
@@ -74,7 +86,7 @@ final class HS_Ad_Rates_Admin {
 			self::redirect( 'error' );
 		}
 		if ( HS_Ad_Rates_Model::save( $result['data'] ) ) {
-			self::purge_public_cache();
+			HS_Ad_Rates_Cache::refresh();
 		}
 		self::redirect( 'saved' );
 	}
@@ -128,7 +140,7 @@ final class HS_Ad_Rates_Admin {
 		echo '<p class="hs-ad-rates-intro">Цены и тексты для страницы ';
 		echo $link ? '<a href="' . esc_url( $link ) . '" target="_blank" rel="noopener">«Реклама на сайте»</a>' : '«Реклама на сайте»';
 		echo '. Страница обновляется в течение нескольких минут после сохранения.</p>';
-		echo '<p class="description hs-ad-rates-help">Цена — целое число рублей, например 15000; пустое поле показывается как «по запросу». Охват — свободный текст, например «106 тыс. посетителей за 30 дней»; пусто — прочерк. Снятая галочка скрывает формат со страницы.</p>';
+		echo '<p class="description hs-ad-rates-help">Цена — целое число рублей, например 15000; пустое поле или 0 показывается как «по запросу». Охват — свободный текст, например «106 тыс. посетителей за 30 дней»; пусто — прочерк. Снятая галочка скрывает формат со страницы.</p>';
 		printf(
 			'<p class="hs-ad-rates-status"><strong>Показывается %1$d из %2$d форматов.</strong> %3$s</p>',
 			(int) $shown,
@@ -145,7 +157,11 @@ final class HS_Ad_Rates_Admin {
 	private static function notices( array $errors ): void {
 		$state = isset( $_GET['hs-ad-rates'] ) ? sanitize_key( wp_unslash( $_GET['hs-ad-rates'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display-only flag.
 		if ( array() !== $errors ) {
-			printf( '<div class="notice notice-error" role="alert"><p>Не сохранено: исправьте %d %s, отмеченных ниже. Остальные введённые значения сохранились в форме.</p></div>', count( $errors ), esc_html( 1 === count( $errors ) ? 'поле' : 'поля' ) );
+			printf( '<div class="notice notice-error" role="alert"><p>Не сохранено. Полей с ошибками: %d — они отмечены ниже, остальные введённые значения сохранились в форме.</p></div>', count( $errors ) );
+			return;
+		}
+		if ( 'error' === $state ) {
+			echo '<div class="notice notice-error" role="alert"><p>Не сохранено, а введённые значения устарели. Проверьте цены ниже и сохраните ещё раз.</p></div>';
 			return;
 		}
 		if ( 'saved' === $state ) {
@@ -214,19 +230,6 @@ final class HS_Ad_Rates_Admin {
 			$values['settings'][ $key ] = null === $value ? '' : (string) $value;
 		}
 		return $values;
-	}
-
-	/**
-	 * Purges public caches through the project purge pipeline when the page uses the shortcode.
-	 */
-	private static function purge_public_cache(): void {
-		if ( ! class_exists( 'Manacost_Cache_Purge' ) ) {
-			return;
-		}
-		$page = get_page_by_path( self::PAGE );
-		if ( $page instanceof WP_Post && 'publish' === $page->post_status ) {
-			Manacost_Cache_Purge::purge_after_post_id_change( (int) $page->ID );
-		}
 	}
 
 	/**

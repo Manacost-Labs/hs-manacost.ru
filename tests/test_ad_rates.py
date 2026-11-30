@@ -33,6 +33,7 @@ class AdRatesTest(unittest.TestCase):
         save = admin.split("public static function save()", 1)[1].split("public static function page()", 1)[0]
         self.assertLess(save.index("current_user_can"), save.index("check_admin_referer"))
         self.assertLess(save.index("check_admin_referer"), save.index("HS_Ad_Rates_Model::save"))
+        self.assertLess(save.index("HS_Ad_Rates_Model::save"), save.index("HS_Ad_Rates_Cache::refresh"))
 
     def test_frontend_loads_no_admin_code(self):
         loader = (ROOT / "wordpress/mu-plugins/hs-manacost-ad-rates.php").read_text(encoding="utf-8")
