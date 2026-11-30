@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Manacost: Arena Feed
  * Description: Cached arena deck image feed from kolodahs.ru with filters and 5-star ratings.
- * Version: 1.1.5
+ * Version: 1.2.0
  * Author: Manacost
  * Requires PHP: 7.4
  */
@@ -11,8 +11,10 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+require_once __DIR__ . '/includes/class-manacost-arena-feed-view.php';
+
 final class Manacost_Arena_Feed {
-    const VERSION = '1.1.5';
+    const VERSION = '1.2.0';
     const DB_VERSION = '1.1.0';
     const CRON_HOOK = 'manacost_arena_feed_sync';
     const NONCE_ACTION = 'manacost_arena_feed';
@@ -21,7 +23,15 @@ final class Manacost_Arena_Feed {
     const OPTION_SYNC_LIMIT = 'manacost_arena_feed_sync_limit';
     const OPTION_LAST_SYNC = 'manacost_arena_feed_last_sync';
     const OPTION_DB_VERSION = 'manacost_arena_feed_db_version';
+    const OPTION_PATCH_LABEL = 'manacost_arena_feed_patch_label';
+    const OPTION_PATCH_DATE = 'manacost_arena_feed_patch_date';
+    const DEFAULT_PATCH_LABEL = '37.0.2';
+    const DEFAULT_PATCH_DATE = '2026-11-03';
+    const DEFAULT_TITLE = 'Колоды Арены на 12 побед';
     const FILTER_CACHE_TTL = 600;
+    const STATS_CACHE_KEY = 'maf_feed_stats';
+    const STALE_AFTER = 2 * DAY_IN_SECONDS;
+    const RELATIVE_PERIODS = array(1 => '24 часа', 3 => '3 дня', 7 => '7 дней');
 
     private static $localized_assets = false;
     private static $voter_hash_cache = null;
@@ -90,6 +100,16 @@ final class Manacost_Arena_Feed {
             'sanitize_callback' => array(__CLASS__, 'sanitize_sync_limit'),
             'default' => 120,
         ));
+        register_setting('manacost_arena_feed', self::OPTION_PATCH_LABEL, array(
+            'type' => 'string',
+            'sanitize_callback' => 'sanitize_text_field',
+            'default' => self::DEFAULT_PATCH_LABEL,
+        ));
+        register_setting('manacost_arena_feed', self::OPTION_PATCH_DATE, array(
+            'type' => 'string',
+            'sanitize_callback' => array(__CLASS__, 'sanitize_patch_date'),
+            'default' => self::DEFAULT_PATCH_DATE,
+        ));
 
         if (get_option(self::OPTION_DB_VERSION) !== self::DB_VERSION) {
             self::install_tables();
@@ -143,6 +163,15 @@ final class Manacost_Arena_Feed {
                         <th scope="row"><label for="<?php echo esc_attr(self::OPTION_SYNC_LIMIT); ?>">Картинок за синхронизацию</label></th>
                         <td><input name="<?php echo esc_attr(self::OPTION_SYNC_LIMIT); ?>" id="<?php echo esc_attr(self::OPTION_SYNC_LIMIT); ?>" type="number" min="20" max="1000" step="10" value="<?php echo esc_attr((int) get_option(self::OPTION_SYNC_LIMIT, 120)); ?>"></td>
                     </tr>
+                    <tr>
+                        <th scope="row"><label for="<?php echo esc_attr(self::OPTION_PATCH_LABEL); ?>">Текущий патч</label></th>
+                        <td>
+                            <input name="<?php echo esc_attr(self::OPTION_PATCH_LABEL); ?>" id="<?php echo esc_attr(self::OPTION_PATCH_LABEL); ?>" type="text" class="small-text" value="<?php echo esc_attr(get_option(self::OPTION_PATCH_LABEL, self::DEFAULT_PATCH_LABEL)); ?>">
+                            <label for="<?php echo esc_attr(self::OPTION_PATCH_DATE); ?>">вышел</label>
+                            <input name="<?php echo esc_attr(self::OPTION_PATCH_DATE); ?>" id="<?php echo esc_attr(self::OPTION_PATCH_DATE); ?>" type="date" value="<?php echo esc_attr(get_option(self::OPTION_PATCH_DATE, self::DEFAULT_PATCH_DATE)); ?>">
+                            <p class="description">Фильтр «С патча» по умолчанию показывает колоды с этой даты. Обновляйте после патча, который меняет Арену.</p>
+                        </td>
+                    </tr>
                 </table>
                 <?php submit_button('Сохранить'); ?>
             </form>
@@ -169,6 +198,11 @@ final class Manacost_Arena_Feed {
     public static function sanitize_api_url($url) {
         $url = esc_url_raw(trim((string) $url));
         return $url !== '' ? $url : self::DEFAULT_API_URL;
+    }
+
+    public static function sanitize_patch_date($date) {
+        $date = sanitize_text_field((string) $date);
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ? $date : self::DEFAULT_PATCH_DATE;
     }
 
     public static function sanitize_sync_limit($limit) {
@@ -314,6 +348,7 @@ final class Manacost_Arena_Feed {
             'period' => '',
             'sort' => 'date',
             'filters' => '1',
+            'title' => self::DEFAULT_TITLE,
         ), $atts, 'manacost_arena_decks');
 
         $per_page = !empty($atts['deck']) ? absint($atts['deck']) : absint($atts['per_page']);
@@ -324,11 +359,15 @@ final class Manacost_Arena_Feed {
         $filters = self::read_filters($atts, $_GET);
         $feed = self::render_feed($filters, $per_page);
         $show_filters = !in_array((string) $atts['filters'], array('0', 'false', 'no'), true);
+        $filters_html = $show_filters
+            ? Manacost_Arena_Feed_View::render_filters($filters, self::read_filters($atts), $per_page, self::filter_options($filters['period']))
+            : '<input type="hidden" name="per_page" value="' . esc_attr($per_page) . '">';
 
         ob_start();
         ?>
         <div class="maf-arena-feed" data-per-page="<?php echo esc_attr($per_page); ?>">
-            <?php echo self::render_filter_form($filters, $per_page, $show_filters); ?>
+            <?php echo Manacost_Arena_Feed_View::render_header($atts['title'], self::feed_stats()); ?>
+            <?php echo $filters_html; ?>
             <div class="maf-feed-status" aria-live="polite"></div>
             <div class="maf-grid" data-maf-grid>
                 <?php echo $feed['html']; ?>
@@ -348,6 +387,7 @@ final class Manacost_Arena_Feed {
         $per_page = max(1, min(48, $per_page));
         $filters = self::read_filters(array(), $_POST);
         $feed = self::render_feed($filters, $per_page);
+        $feed['counts'] = self::get_class_counts('class_slug', $filters['period']);
 
         wp_send_json_success($feed);
     }
@@ -631,7 +671,7 @@ final class Manacost_Arena_Feed {
         $hero_class = self::normalize_class_slug(self::source_value($source, 'arena_hero_class', $atts['hero_class'] ?? ''));
         $record = sanitize_text_field((string) self::source_value($source, 'arena_record', ''));
         $search = sanitize_text_field((string) self::source_value($source, 'arena_search', ''));
-        $period = absint(self::source_value($source, 'arena_period', $atts['period'] ?? 0));
+        $period = sanitize_key((string) self::source_value($source, 'arena_period', $atts['period'] ?? ''));
         $page = absint(self::source_value($source, 'arena_page', 1));
         $sort = sanitize_key((string) self::source_value($source, 'arena_sort', $atts['sort'] ?? 'date'));
 
@@ -639,9 +679,8 @@ final class Manacost_Arena_Feed {
             $sort = 'date';
         }
 
-        $allowed_periods = array(0, 1, 3, 7, 14, 30, 90, 365);
-        if (!in_array($period, $allowed_periods, true)) {
-            $period = 0;
+        if (!in_array($period, array_column(self::period_options(), 'value'), true)) {
+            $period = self::current_patch() ? 'patch' : '0';
         }
 
         return array(
@@ -691,9 +730,10 @@ final class Manacost_Arena_Feed {
             $where[] = 'record_label = %s';
             $args[] = $filters['record'];
         }
-        if ($filters['period'] > 0) {
+        $cutoff = self::period_cutoff($filters['period']);
+        if ($cutoff > 0) {
             $where[] = 'created_at >= %d';
-            $args[] = time() - ($filters['period'] * DAY_IN_SECONDS);
+            $args[] = $cutoff;
         }
         if ($filters['search'] !== '') {
             $like = '%' . $wpdb->esc_like($filters['search']) . '%';
@@ -745,93 +785,104 @@ final class Manacost_Arena_Feed {
         return $wpdb->prepare($sql, $args);
     }
 
-    private static function render_filter_form(array $filters, $per_page, $show_filters) {
-        if (!$show_filters) {
-            return '<input type="hidden" name="per_page" value="' . esc_attr($per_page) . '">';
+    /**
+     * Period choices for the filter panel; "patch" appears only while a valid patch date is configured.
+     */
+    private static function period_options() {
+        $options = array();
+        foreach (self::RELATIVE_PERIODS as $days => $label) {
+            $options[] = array('value' => (string) $days, 'label' => $label);
         }
 
-        $classes = self::get_class_options('class_slug');
-        $hero_classes = self::get_class_options('hero_power_class_slug');
-        $records = self::get_record_options();
+        $patch = self::current_patch();
+        if ($patch) {
+            $options[] = array('value' => 'patch', 'label' => 'С патча ' . $patch['label']);
+        }
+        $options[] = array('value' => '0', 'label' => 'Всё время');
 
-        ob_start();
-        ?>
-        <form class="maf-filters" data-maf-filters method="get">
-            <input type="hidden" name="arena_page" value="<?php echo esc_attr($filters['page']); ?>" data-maf-page>
-            <input type="hidden" name="per_page" value="<?php echo esc_attr($per_page); ?>">
+        return $options;
+    }
 
-            <label class="maf-field maf-field-search">
-                <span>Поиск</span>
-                <input type="search" name="arena_search" value="<?php echo esc_attr($filters['search']); ?>" placeholder="Игрок, класс или запись">
-            </label>
+    /**
+     * @return array|null label and start (unix time at local midnight of the patch date).
+     */
+    private static function current_patch() {
+        $label = trim((string) get_option(self::OPTION_PATCH_LABEL, self::DEFAULT_PATCH_LABEL));
+        $date = (string) get_option(self::OPTION_PATCH_DATE, self::DEFAULT_PATCH_DATE);
+        if ($label === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            return null;
+        }
 
-            <label class="maf-field maf-field-class">
-                <span>Класс</span>
-                <select name="arena_class">
-                    <option value="">Все классы</option>
-                    <?php foreach ($classes as $class): ?>
-                        <option value="<?php echo esc_attr($class['slug']); ?>"<?php selected($filters['class'], $class['slug']); ?>><?php echo esc_html($class['label']); ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </label>
+        try {
+            $start = (new DateTimeImmutable($date . ' 00:00:00', wp_timezone()))->getTimestamp();
+        } catch (Exception $exception) {
+            return null;
+        }
 
-            <label class="maf-field maf-field-hero">
-                <span>Сила героя</span>
-                <select name="arena_hero_class">
-                    <option value="">Любая сила</option>
-                    <?php foreach ($hero_classes as $class): ?>
-                        <option value="<?php echo esc_attr($class['slug']); ?>"<?php selected($filters['hero_class'], $class['slug']); ?>><?php echo esc_html($class['label']); ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </label>
+        return $start <= time() ? array('label' => $label, 'start' => $start) : null;
+    }
 
-            <label class="maf-field maf-field-period">
-                <span>Период</span>
-                <select name="arena_period">
-                    <option value="0"<?php selected($filters['period'], 0); ?>>За всё время</option>
-                    <option value="1"<?php selected($filters['period'], 1); ?>>24 часа</option>
-                    <option value="3"<?php selected($filters['period'], 3); ?>>3 дня</option>
-                    <option value="7"<?php selected($filters['period'], 7); ?>>7 дней</option>
-                    <option value="14"<?php selected($filters['period'], 14); ?>>2 недели</option>
-                    <option value="30"<?php selected($filters['period'], 30); ?>>Месяц</option>
-                    <option value="90"<?php selected($filters['period'], 90); ?>>90 дней</option>
-                    <option value="365"<?php selected($filters['period'], 365); ?>>Год</option>
-                </select>
-            </label>
+    private static function period_cutoff($period) {
+        if ($period === 'patch') {
+            $patch = self::current_patch();
+            return $patch ? $patch['start'] : 0;
+        }
 
-            <?php if (!empty($records)): ?>
-                <label class="maf-field maf-field-record">
-                    <span>Запись</span>
-                    <select name="arena_record">
-                        <option value="">Любая запись</option>
-                        <?php foreach ($records as $record): ?>
-                            <option value="<?php echo esc_attr($record); ?>"<?php selected($filters['record'], $record); ?>><?php echo esc_html($record); ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </label>
-            <?php endif; ?>
+        $days = absint($period);
+        return $days > 0 ? time() - ($days * DAY_IN_SECONDS) : 0;
+    }
 
-            <label class="maf-field maf-field-sort">
-                <span>Сортировка</span>
-                <select name="arena_sort">
-                    <option value="date"<?php selected($filters['sort'], 'date'); ?>>Сначала новые</option>
-                    <option value="rating"<?php selected($filters['sort'], 'rating'); ?>>Лучшие оценки</option>
-                    <option value="votes"<?php selected($filters['sort'], 'votes'); ?>>Больше голосов</option>
-                </select>
-            </label>
+    private static function filter_options($period) {
+        $counts = self::get_class_counts('class_slug', $period);
+        $classes = array();
+        foreach (self::class_labels() as $slug => $label) {
+            $classes[] = array('slug' => $slug, 'label' => $label, 'count' => isset($counts[$slug]) ? $counts[$slug] : 0);
+        }
 
-            <div class="maf-actions">
-                <button type="submit" class="maf-apply">Показать</button>
-                <button type="button" class="maf-reset" data-maf-reset>Сбросить</button>
-            </div>
-        </form>
-        <?php
-        return ob_get_clean();
+        $hero_classes = array();
+        foreach (array_keys(self::get_class_counts('hero_power_class_slug', '0')) as $slug) {
+            $hero_classes[] = array('slug' => $slug, 'label' => self::class_label($slug));
+        }
+        usort($hero_classes, function($a, $b) {
+            return strnatcasecmp($a['label'], $b['label']);
+        });
+
+        return array(
+            'classes' => $classes,
+            'hero_classes' => $hero_classes,
+            'periods' => self::period_options(),
+            'records' => self::get_record_options(),
+            'icon_base' => plugin_dir_url(__FILE__) . 'assets/classes/',
+        );
+    }
+
+    /**
+     * Newest deck time and the 7-day volume for the header freshness line.
+     */
+    private static function feed_stats() {
+        global $wpdb;
+
+        $cached = get_transient(self::STATS_CACHE_KEY);
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        $table = self::images_table();
+        $latest = (int) $wpdb->get_var("SELECT MAX(created_at) FROM $table");
+        $week = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $table WHERE created_at >= %d", time() - 7 * DAY_IN_SECONDS));
+        $stats = array(
+            'latest' => $latest,
+            'week' => $week,
+            'stale' => $latest > 0 && time() - $latest > self::STALE_AFTER,
+        );
+
+        set_transient(self::STATS_CACHE_KEY, $stats, 5 * MINUTE_IN_SECONDS);
+        return $stats;
     }
 
     private static function render_grid(array $rows) {
         if (empty($rows)) {
-            return '<p class="maf-empty">Аренные колоды не найдены.</p>';
+            return '<p class="maf-empty">Колод с такими фильтрами нет. Выберите другой класс или период «Всё время».</p>';
         }
 
         $hashes = array();
@@ -839,69 +890,21 @@ final class Manacost_Arena_Feed {
             $hashes[] = $row->hash;
         }
         $user_ratings = self::get_user_ratings_for_hashes($hashes);
+        $icon_base = plugin_dir_url(__FILE__) . 'assets/classes/';
 
         ob_start();
-        $index = 0;
-        foreach ($rows as $row) {
-            $user_rating = isset($user_ratings[$row->hash]) ? (int) $user_ratings[$row->hash] : 0;
-            echo self::render_card($row, $user_rating, $index);
-            $index++;
+        foreach (array_values($rows) as $index => $row) {
+            $class_slug = self::normalize_class_slug($row->main_class_slug !== '' ? $row->main_class_slug : $row->class_slug);
+            echo Manacost_Arena_Feed_View::render_card($row, array(
+                'user_rating' => isset($user_ratings[$row->hash]) ? (int) $user_ratings[$row->hash] : 0,
+                'index' => $index,
+                'main_label' => $row->main_class !== '' ? $row->main_class : self::class_label($row->class_slug),
+                'hero_label' => $row->hero_power_class !== '' ? $row->hero_power_class : self::class_label($row->hero_power_class_slug),
+                'class_slug' => $class_slug,
+                'icon_url' => isset(self::class_labels()[$class_slug]) ? $icon_base . $class_slug . '.webp' : '',
+                'rating_text' => self::format_rating_text((float) $row->rating_avg, (int) $row->rating_count),
+            ));
         }
-        return ob_get_clean();
-    }
-
-    private static function render_card($row, $user_rating = 0, $index = 0) {
-        $hash = (string) $row->hash;
-        $avg = (float) $row->rating_avg;
-        $count = (int) $row->rating_count;
-        $filled = $user_rating > 0 ? $user_rating : (int) round($avg);
-        $main_label = $row->main_class !== '' ? $row->main_class : self::class_label($row->class_slug);
-        $hero_label = $row->hero_power_class !== '' ? $row->hero_power_class : self::class_label($row->hero_power_class_slug);
-        $date = $row->created_at > 0 ? wp_date('d.m.Y', (int) $row->created_at) : '';
-        $fallback_image = $row->image_url ?: $row->file_url;
-        $webp_image = $row->webp_url ?: $row->webp_file_url;
-        $thumb_image = !empty($row->thumb_webp_url) ? $row->thumb_webp_url : $webp_image;
-        $preview_image = $thumb_image ?: $fallback_image;
-        $lightbox_image = $webp_image ?: $fallback_image;
-        $is_priority_image = $index < 3;
-
-        ob_start();
-        ?>
-        <article class="maf-card" data-maf-card data-hash="<?php echo esc_attr($hash); ?>" data-rating="<?php echo esc_attr($avg); ?>" data-rating-count="<?php echo esc_attr($count); ?>" data-user-rating="<?php echo esc_attr($user_rating); ?>">
-            <a class="maf-image-link" href="<?php echo esc_url($fallback_image); ?>" target="_blank" rel="noopener" data-maf-lightbox data-maf-full="<?php echo esc_url($lightbox_image); ?>" data-title="<?php echo esc_attr($row->title); ?>">
-                <picture>
-                    <?php if ($thumb_image): ?>
-                        <source srcset="<?php echo esc_url($thumb_image); ?>" type="image/webp">
-                    <?php endif; ?>
-                    <img src="<?php echo esc_url($preview_image); ?>" alt="<?php echo esc_attr($row->title); ?>" loading="<?php echo $is_priority_image ? 'eager' : 'lazy'; ?>"<?php echo $is_priority_image ? ' fetchpriority="high"' : ''; ?> decoding="async" width="720" height="450">
-                </picture>
-            </a>
-            <div class="maf-card-body">
-                <div class="maf-card-head">
-                    <h3><?php echo esc_html($row->title); ?></h3>
-                    <?php if ($date): ?>
-                        <time datetime="<?php echo esc_attr(gmdate('c', (int) $row->created_at)); ?>"><?php echo esc_html($date); ?></time>
-                    <?php endif; ?>
-                </div>
-
-                <div class="maf-meta">
-                    <?php if ($main_label): ?><span><?php echo esc_html($main_label); ?></span><?php endif; ?>
-                    <?php if ($hero_label): ?><span><?php echo esc_html('Сила: ' . $hero_label); ?></span><?php endif; ?>
-                    <?php if ($row->record_label): ?><span><?php echo esc_html($row->record_label); ?></span><?php endif; ?>
-                    <?php if ($row->player): ?><span><?php echo esc_html($row->player); ?></span><?php endif; ?>
-                </div>
-
-                <div class="maf-rating" data-maf-rating>
-                    <div class="maf-stars" role="radiogroup" aria-label="Оценка колоды">
-                        <?php for ($i = 1; $i <= 5; $i++): ?>
-                            <button type="button" class="maf-star<?php echo $i <= $filled ? ' is-filled' : ''; ?><?php echo $user_rating === $i ? ' is-user' : ''; ?>" data-rating="<?php echo esc_attr($i); ?>" role="radio" aria-checked="<?php echo $user_rating === $i ? 'true' : 'false'; ?>" aria-label="<?php echo esc_attr(sprintf('Оценить на %d из 5', $i)); ?>">★</button>
-                        <?php endfor; ?>
-                    </div>
-                    <span class="maf-rating-text" data-maf-rating-text><?php echo esc_html(self::format_rating_text($avg, $count)); ?></span>
-                </div>
-            </div>
-        </article>
-        <?php
         return ob_get_clean();
     }
 
@@ -1010,46 +1013,40 @@ final class Manacost_Arena_Feed {
         );
     }
 
-    private static function get_class_options($column) {
+    /**
+     * Deck counts per class slug for one period, cached for FILTER_CACHE_TTL.
+     *
+     * @return array<string,int>
+     */
+    private static function get_class_counts($column, $period) {
         global $wpdb;
 
-        $allowed_columns = array('class_slug', 'hero_power_class_slug');
-        if (!in_array($column, $allowed_columns, true)) {
+        if (!in_array($column, array('class_slug', 'hero_power_class_slug'), true)) {
             return array();
         }
 
-        $cache_key = 'maf_class_options_' . $column;
+        $cache_key = 'maf_counts_' . $column . '_' . $period;
         $cached = get_transient($cache_key);
         if (is_array($cached)) {
             return $cached;
         }
 
         $table = self::images_table();
-        $rows = $wpdb->get_results("SELECT $column AS slug, COUNT(*) AS total FROM $table WHERE $column <> '' GROUP BY $column ORDER BY total DESC");
-        $options = array();
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT $column AS slug, COUNT(*) AS total FROM $table WHERE $column <> '' AND created_at >= %d GROUP BY $column",
+            self::period_cutoff($period)
+        ));
 
-        if (is_array($rows)) {
-            foreach ($rows as $row) {
-                $slug = self::normalize_class_slug($row->slug);
-                if ($slug === '') {
-                    continue;
-                }
-                $label = self::class_label($slug);
-                $options[$slug] = array(
-                    'slug' => $slug,
-                    'label' => $label . ' (' . number_format_i18n((int) $row->total) . ')',
-                    'sort' => $label,
-                );
+        $counts = array();
+        foreach (is_array($rows) ? $rows : array() as $row) {
+            $slug = self::normalize_class_slug($row->slug);
+            if ($slug !== '') {
+                $counts[$slug] = (isset($counts[$slug]) ? $counts[$slug] : 0) + (int) $row->total;
             }
         }
 
-        uasort($options, function($a, $b) {
-            return strnatcasecmp($a['sort'], $b['sort']);
-        });
-
-        $options = array_values($options);
-        set_transient($cache_key, $options, self::FILTER_CACHE_TTL);
-        return $options;
+        set_transient($cache_key, $counts, self::FILTER_CACHE_TTL);
+        return $counts;
     }
 
     private static function get_record_options() {
@@ -1067,9 +1064,12 @@ final class Manacost_Arena_Feed {
     }
 
     private static function clear_filter_caches() {
-        delete_transient('maf_class_options_class_slug');
-        delete_transient('maf_class_options_hero_power_class_slug');
+        foreach (self::period_options() as $period) {
+            delete_transient('maf_counts_class_slug_' . $period['value']);
+            delete_transient('maf_counts_hero_power_class_slug_' . $period['value']);
+        }
         delete_transient('maf_record_options');
+        delete_transient(self::STATS_CACHE_KEY);
     }
 
     private static function get_table_counts() {
@@ -1086,24 +1086,10 @@ final class Manacost_Arena_Feed {
     private static function format_rating_text($avg, $count) {
         $count = (int) $count;
         if ($count <= 0) {
-            return 'Нет оценок';
+            return '';
         }
 
-        return number_format_i18n((float) $avg, 1) . ' / 5 · ' . number_format_i18n($count) . ' ' . self::votes_word($count);
-    }
-
-    private static function votes_word($count) {
-        $count = absint($count);
-        $mod10 = $count % 10;
-        $mod100 = $count % 100;
-
-        if ($mod10 === 1 && $mod100 !== 11) {
-            return 'голос';
-        }
-        if ($mod10 >= 2 && $mod10 <= 4 && ($mod100 < 10 || $mod100 >= 20)) {
-            return 'голоса';
-        }
-        return 'голосов';
+        return number_format_i18n((float) $avg, 1) . ' / 5 · ' . number_format_i18n($count) . ' ' . Manacost_Arena_Feed_View::plural($count, 'голос', 'голоса', 'голосов');
     }
 
     private static function get_voter_hash() {
@@ -1255,21 +1241,27 @@ final class Manacost_Arena_Feed {
     }
 
     private static function class_label($slug) {
-        $labels = array(
-            'deathknight' => 'Рыцарь смерти',
-            'demonhunter' => 'Охотник на демонов',
-            'druid' => 'Друид',
-            'hunter' => 'Охотник',
-            'mage' => 'Маг',
-            'paladin' => 'Паладин',
-            'priest' => 'Жрец',
-            'rogue' => 'Разбойник',
-            'shaman' => 'Шаман',
-            'warlock' => 'Чернокнижник',
-            'warrior' => 'Воин',
-        );
-
+        $labels = self::class_labels();
         return isset($labels[$slug]) ? $labels[$slug] : $slug;
+    }
+
+    /**
+     * Russian class names keyed by slug, in alphabetical order of the names.
+     */
+    private static function class_labels() {
+        return array(
+            'warrior' => 'Воин',
+            'druid' => 'Друид',
+            'priest' => 'Жрец',
+            'mage' => 'Маг',
+            'hunter' => 'Охотник',
+            'demonhunter' => 'Охотник на демонов',
+            'paladin' => 'Паладин',
+            'rogue' => 'Разбойник',
+            'deathknight' => 'Рыцарь смерти',
+            'warlock' => 'Чернокнижник',
+            'shaman' => 'Шаман',
+        );
     }
 
     private static function images_table() {
