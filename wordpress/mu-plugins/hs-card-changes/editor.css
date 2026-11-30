@@ -89,3 +89,16 @@
 	.hs-ccd-body > section { overflow: visible; margin-block-end: 20px; }
 	.hs-ccd-plate { flex-wrap: wrap; }
 }
+
+/* Side-panel trigger: icon and label on one line, as in the media-button row it came from. */
+#hs-card-changes .hs-card-changes-open {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+#hs-card-changes .hs-card-changes-open .dashicons {
+	width: 18px;
+	height: 18px;
+	font-size: 18px;
+}

@@ -1,0 +1,101 @@
+/*
+ * Ряд кнопок над Classic Editor: группы «Медиа | Вставка | ИИ» с одинаковым зазором
+ * между кнопками и заметно большим между группами. Группа переносится целиком.
+ * Высоту и отступы кнопок задаёт WordPress, поэтому на телефоне остаются его
+ * увеличенные сенсорные размеры.
+ */
+#wp-content-media-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px 20px;
+	margin-bottom: 6px;
+}
+
+#wp-content-media-buttons .hs-editor-toolbar__group {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+#wp-content-media-buttons .hs-editor-toolbar__group:empty,
+#wp-content-media-buttons .hs-editor-toolbar__group:not(:has(> *)) {
+	display: none;
+}
+
+#wp-content-media-buttons .button {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin: 0;
+	white-space: nowrap;
+}
+
+#wp-content-media-buttons .button:active {
+	margin: 0;
+}
+
+#wp-content-media-buttons .button > .dashicons,
+#wp-content-media-buttons .button > .wp-media-buttons-icon {
+	margin: 0;
+}
+
+#wp-content-media-buttons .button > .dashicons {
+	width: 18px;
+	height: 18px;
+	font-size: 18px;
+	line-height: 1;
+}
+
+/* Иконки для кнопок, у которых их нет, чтобы ряд читался одинаково. */
+#wp-content-media-buttons .hs-components-open::before,
+#wp-content-media-buttons .hs-inline-image-open::before,
+#wp-content-media-buttons .dlm_insert_download::before,
+#wp-content-media-buttons .hs-editor-ai-open::before {
+	font: normal 18px/1 dashicons;
+	speak: never;
+	-webkit-font-smoothing: antialiased;
+}
+
+#wp-content-media-buttons .hs-components-open::before {
+	content: "\f538";
+	content: "\f538" / "";
+}
+
+#wp-content-media-buttons .hs-inline-image-open::before {
+	content: "\f128";
+	content: "\f128" / "";
+}
+
+#wp-content-media-buttons .dlm_insert_download::before {
+	content: "\f316";
+	content: "\f316" / "";
+}
+
+#wp-content-media-buttons .hs-editor-ai-open[data-mode="cards"]::before {
+	content: "\f510";
+	content: "\f510" / "";
+}
+
+#wp-content-media-buttons .hs-editor-ai-open[data-mode="editor"]::before {
+	content: "\f464";
+	content: "\f464" / "";
+}
+
+#wp-content-media-buttons .hs-editor-ai-open[data-mode="proofread"]::before {
+	content: "\f210";
+	content: "\f210" / "";
+}
+
+/* Разделители групп в панели TinyMCE: тонкая линия вместо сплошного ряда иконок. */
+#wp-content-wrap .mce-toolbar .mce-btn-group:not(:first-child) {
+	margin-left: 4px;
+	padding-left: 4px;
+	border-left: 1px solid #dcdcde;
+}
+
+/* Кнопка, чей TinyMCE-плагин не загружен (например, spellchecker из списка ядра), оставляет пустую группу. */
+#wp-content-wrap .mce-toolbar .mce-btn-group:not(:has(.mce-widget)) {
+	display: none;
+}

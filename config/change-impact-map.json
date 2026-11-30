@@ -348,6 +348,16 @@
       "checks": ["make admin-performance", "make integration", "make visual"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-editor-toolbar.php", "wordpress/mu-plugins/hs-editor-toolbar/**", "tests/test_editor_toolbar.py", "tests/fixtures/editor-toolbar.php", "tests/editor-toolbar/**", "ops/integration/editor-toolbar.sh"],
+      "owner": "wp-admin-editor",
+      "classified": true,
+      "risk": "medium",
+      "surfaces": ["wp-admin", "editor", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-article-editor", "wordpress-admin-ui", "wordpress-accessibility", "playwright"],
+      "checks": ["make code-quality", "bash ops/integration/editor-toolbar.sh", "make visual"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-dashboard-latest-decks.php"],
       "owner": "dashboard-latest-decks",
       "classified": true,
