@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HS Manacost Jobs
  * Description: Вакансии Манакоста: тип записей «Вакансия», категории, страница /jobs, страницы вакансий, приём откликов и раздел «Отклики».
- * Version: 1.1.1
+ * Version: 1.2.0
  * Text Domain: hs-manacost-jobs
  *
  * @package HSManacost
@@ -10,6 +10,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/hs-manacost-jobs/examples.php';
 require_once __DIR__ . '/hs-manacost-jobs/model.php';
 require_once __DIR__ . '/hs-manacost-jobs/render.php';
 require_once __DIR__ . '/hs-manacost-jobs/list.php';

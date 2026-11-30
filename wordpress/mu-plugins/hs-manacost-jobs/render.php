@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 final class HS_Jobs_Render {
 
 	public const SHORTCODE = 'hs_jobs';
-	public const VERSION   = '1.1.1';
+	public const VERSION   = '1.2.0';
 
 	/** SVG path data for the safelisted icons. */
 	private const ICON_PATHS = array(

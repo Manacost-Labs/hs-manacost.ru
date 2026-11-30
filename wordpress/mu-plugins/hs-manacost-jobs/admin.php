@@ -113,6 +113,7 @@ final class HS_Jobs_Admin {
 		self::lines( 'requirements', 'Что мы ждём', $data );
 		self::lines( 'bonus', 'Будет плюсом', $data );
 		self::lines( 'offer', 'Что мы предлагаем', $data );
+		self::examples( $data );
 		self::section( 'Приём откликов' );
 		self::date( $data );
 		self::flag( 'closed', 'Набор закрыт', 'Вакансия пропадёт из списка, её страница покажет «Набор закрыт» и не будет индексироваться.', $data );
@@ -171,6 +172,20 @@ final class HS_Jobs_Admin {
 			esc_attr( self::FIELD ),
 			esc_attr( $key ),
 			esc_textarea( implode( "\n", (array) $data[ $key ] ) )
+		);
+	}
+
+	/**
+	 * Example articles: links to site posts, one per line.
+	 *
+	 * @param array<string, mixed> $data Values.
+	 */
+	private static function examples( array $data ): void {
+		printf(
+			'<p class="hs-jobs-field"><label for="hs-vacancy-examples">Примеры статей</label><textarea class="widefat" rows="4" id="hs-vacancy-examples" name="%1$s[examples]" aria-describedby="hs-vacancy-examples-help">%2$s</textarea><span class="description" id="hs-vacancy-examples-help">%3$s</span></p>',
+			esc_attr( self::FIELD ),
+			esc_textarea( HS_Jobs_Examples::as_text( (array) $data['examples'] ) ),
+			esc_html( 'Ссылки на статьи сайта, каждая с новой строки, до ' . HS_Jobs_Examples::MAX . '. Чужие ссылки и неопубликованные статьи на странице не покажутся.' )
 		);
 	}
 

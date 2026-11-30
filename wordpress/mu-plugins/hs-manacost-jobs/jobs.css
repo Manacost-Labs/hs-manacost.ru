@@ -148,6 +148,12 @@ body:has(#mc-jobs) .td-page-header{display:none}
 #mc-jobs .mcj-checks li i{flex:none;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;margin-top:1px;background:color-mix(in srgb,var(--c) 14%,#fff);color:var(--c)}
 #mc-jobs .mcj-checks li i svg{width:13px;height:13px;stroke-width:3}
 #mc-jobs .mcj-checks.is-plus li i{background:#fff4dc;color:var(--gold)}
+#mc-jobs .mcj-ex-note{margin:-4px 0 12px;color:var(--muted);font-size:14px}
+#mc-jobs .mcj-exs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#mc-jobs .mcj-ex{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;color:var(--ink);text-decoration:none;transition:border-color .15s,box-shadow .15s}
+#mc-jobs .mcj-ex:hover{border-color:var(--c);box-shadow:0 4px 14px rgba(13,60,91,.1)}
+#mc-jobs .mcj-ex img,#mc-jobs .mcj-ex-ph{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;margin:0;background:var(--soft)}
+#mc-jobs .mcj-ex b{padding:10px 12px 12px;font:500 14px/1.35 Rubik,sans-serif}
 #mc-jobs .mcj-mini{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #mc-jobs .mcj-mini span{display:inline-flex;align-items:center;gap:7px;padding:7px 12px 7px 7px;border-radius:999px;background:var(--soft);font:500 13px Rubik,sans-serif;color:var(--ink)}
 #mc-jobs .mcj-mini span i{font-style:normal;width:22px;height:22px;border-radius:50%;background:var(--gold);color:#fff;display:inline-flex;align-items:center;justify-content:center;font:600 12px Oswald,sans-serif}
@@ -197,6 +203,7 @@ body:has(#mc-jobs) .td-page-header{display:none}
   #mc-jobs .mcj-faq{grid-template-columns:1fr}
 }
 @media (max-width:600px){
+  #mc-jobs .mcj-exs{grid-template-columns:1fr}
   #mc-jobs .mcj-ban{align-items:flex-end;min-height:0;padding:130px 18px 20px;background:linear-gradient(180deg,rgba(13,60,91,0) 0,rgba(13,60,91,.75) 38%,var(--navy) 58%),var(--mcj-banner) center top/auto 170px no-repeat,var(--navy)}
   #mc-jobs .mcj-ban h1{font-size:26px}
   #mc-jobs .mcj-ban-btns{flex-direction:column}

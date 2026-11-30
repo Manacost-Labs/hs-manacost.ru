@@ -39,9 +39,12 @@ function has_shortcode( $content, $tag ) { return str_contains( (string) $conten
 function get_page_by_path( $path ) { return $GLOBALS['list_page'] ?? null; }
 function get_permalink( $post ) { return 'https://example.test/jobs/'; }
 function get_site_icon_url( $size ) { return ''; }
+function url_to_postid( $url ) { return 'https://example.test/top-geroev/' === $url ? 70 : 0; }
+function get_the_post_thumbnail_url( $post, $size ) { return 70 === $post->ID ? 'https://example.test/wp-content/uploads/top.jpg' : false; }
 function get_post_time( $format, $gmt, $post ) { return '2026-11-28T10:00:00+00:00'; }
 
 $root = dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-jobs';
+require $root . '/examples.php';
 require $root . '/model.php';
 require $root . '/render.php';
 require $root . '/list.php';
@@ -270,5 +273,20 @@ $preview->values['seo_title'] = '';
 check( 'Вакансии Манакоста — удалённая работа по Hearthstone' === HS_Jobs_Seo::title( 'x', $preview ), 'Preview with a cleared title shows the generated one' );
 $preview->values['seo_title'] = 'Черновик';
 check( 'Из превью' === HS_Jobs_Seo::title( 'Из превью', $preview ), 'Preview with an unsaved editor title keeps it' );
+
+// Example articles.
+check( array( 70, 71 ) === HS_Jobs_Model::sanitize( array( 'examples' => " https://example.test/top-geroev/\nhttps://evil.test/x\n71\n71\n" ) )['examples'], 'Site links become IDs, foreign links and duplicates are dropped' );
+check( array( 70 ) === HS_Jobs_Model::sanitize( array( 'examples' => array( 70, -3, 'x' ) ) )['examples'], 'Stored IDs survive re-sanitizing' );
+check( HS_Jobs_Examples::MAX === count( HS_Jobs_Examples::clean( range( 1, 20 ) ) ), 'Examples are capped' );
+$GLOBALS['posts'][70]             = new WP_Post( 70, 'post', 'publish' );
+$GLOBALS['posts'][70]->post_title = 'Топ <героев>';
+$GLOBALS['posts'][71]             = new WP_Post( 71, 'post', 'draft' );
+$GLOBALS['posts'][72]             = new WP_Post( 72, 'post', 'publish' );
+$GLOBALS['posts'][72]->post_password = 'secret';
+$examples = HS_Jobs_Examples::html( array( 70, 71, 72, 999 ) );
+check( 1 === substr_count( $examples, 'class="mcj-ex"' ) && str_contains( $examples, 'Топ &lt;героев&gt;' ) && str_contains( $examples, 'top.jpg' ), 'Only published unprotected posts are shown, escaped' );
+check( '' === HS_Jobs_Examples::html( array( 71 ) ), 'No visible examples means no section' );
+$detail = HS_Jobs_Single::html( vacancy( 5, 'edit', 1, array( 'examples' => array( 70 ) ) ), array() );
+check( str_contains( $detail, 'Примеры наших материалов' ), 'Vacancy page shows examples' );
 
 echo "PASS\n";
