@@ -22,9 +22,7 @@ wordpress/plugins/members/** -text
 wordpress/plugins/perfmatters/** -text
 wordpress/plugins/redirection/** -text
 wordpress/plugins/redis-cache/** -text
-wordpress/plugins/shortcodes-ultimate/** -text
-wordpress/plugins/shortcodes-ultimate-extra/** -text
-wordpress/plugins/shortcodes-ultimate-skins/** -text
+wordpress/plugins/manacost-shortcodes/** -text
 wordpress/plugins/td-composer/** -text
 wordpress/plugins/td-standard-pack/** -text
 wordpress/plugins/tinymce-advanced/** -text

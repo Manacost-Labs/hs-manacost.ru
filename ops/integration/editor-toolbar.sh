@@ -27,7 +27,7 @@ find "$site/wp-content/mu-plugins" -type f -exec chmod 0644 {} +
 cp tests/editor-toolbar/fixture-plugin.php "$site/wp-content/mu-plugins/zz-editor-toolbar-fixture.php"
 chmod 0644 "$site/.integration/editor-toolbar-setup.php" "$site/wp-content/mu-plugins/zz-editor-toolbar-fixture.php"
 # The production editor stack that adds TinyMCE buttons (start.sh copies only the base plugins).
-plugins=(tinymce-advanced wp-kolodahearthstone-banner separator-placeholder-quick-insert shortcodes-ultimate td-composer)
+plugins=(tinymce-advanced wp-kolodahearthstone-banner separator-placeholder-quick-insert manacost-shortcodes td-composer)
 for plugin in "${plugins[@]}"; do
     rm -rf "$site/wp-content/plugins/$plugin"
     cp -a "wordpress/plugins/$plugin" "$site/wp-content/plugins/$plugin"

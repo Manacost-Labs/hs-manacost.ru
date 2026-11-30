@@ -1,0 +1,109 @@
+/* [su_countdown] — Manacost Shortcodes. Sizes follow the SU Pro demo: digits 2em bold, labels .72em bold uppercase. */
+.sue-countdown {
+	margin: 0 0 1.5em;
+	text-align: center;
+}
+.sue-countdown-align-left { text-align: left; }
+.sue-countdown-align-right { text-align: right; }
+.sue-countdown-hidden { display: none !important; }
+
+.sue-countdown-inner {
+	display: inline-flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	align-items: flex-start;
+	gap: var(--sue-countdown-horizontal-spacing, 20px);
+	max-width: 100%;
+	box-sizing: border-box;
+	padding: var(--sue-countdown-container-padding, 10px);
+	border: var(--sue-countdown-container-border, 0 solid #ccc);
+	border-radius: var(--sue-countdown-container-border-radius, 10px);
+	background-color: var(--sue-countdown-container-background-color, transparent);
+}
+.sue-countdown-inner[hidden] { display: none; }
+
+.sue-countdown-unit {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--sue-countdown-vertical-spacing, 10px);
+	padding: var(--sue-countdown-digit-padding, 10px);
+	border: var(--sue-countdown-digit-border, 0 solid #ccc);
+	border-radius: var(--sue-countdown-digit-border-radius, 10px);
+	background-color: var(--sue-countdown-digit-background-color, transparent);
+	perspective: 300px;
+}
+.sue-countdown-label-position-right .sue-countdown-unit {
+	flex-direction: row;
+	align-items: center;
+}
+.sue-countdown-label-position-right_bottom .sue-countdown-unit {
+	flex-direction: row;
+	align-items: flex-end;
+}
+
+.sue-countdown-digit {
+	display: block;
+	font-size: var(--sue-countdown-digits-text-size, 2em);
+	font-weight: 700;
+	line-height: 1;
+	color: var(--sue-countdown-digit-color, #333);
+}
+.sue-countdown-label {
+	display: block;
+	font-size: var(--sue-countdown-labels-text-size, .72em);
+	font-weight: 700;
+	line-height: 1.1;
+	text-transform: uppercase;
+	color: var(--sue-countdown-label-color, #aaa);
+}
+.sue-countdown-separator {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	margin-top: var(--sue-countdown-digit-padding, 10px);
+	font-size: var(--sue-countdown-digits-text-size, 2em);
+	font-weight: 700;
+	line-height: 1;
+	color: var(--sue-countdown-separator-color, #333);
+}
+.sue-countdown-label-position-right .sue-countdown-separator,
+.sue-countdown-label-position-right_bottom .sue-countdown-separator {
+	align-self: stretch;
+	margin-top: 0;
+}
+
+.sue-countdown-expired-text {
+	font-size: var(--sue-countdown-expired-text-size, 14px);
+	color: var(--sue-countdown-expired-text-color, #333);
+}
+.sue-countdown-expired-text[hidden] { display: none; }
+
+/* Animations */
+.sue-countdown-separator-animation .sue-countdown-separator {
+	animation: sue-countdown-blink 1s steps(1, end) infinite;
+}
+@keyframes sue-countdown-blink {
+	0% { opacity: 1; }
+	50% { opacity: .25; }
+}
+.sue-countdown-digit-animation-opacity .sue-countdown-digit-changed {
+	animation: sue-countdown-fade .45s ease-out;
+}
+@keyframes sue-countdown-fade {
+	from { opacity: .15; }
+	to { opacity: 1; }
+}
+.sue-countdown-digit-animation-flip .sue-countdown-digit-changed {
+	animation: sue-countdown-flip .4s ease-out;
+	transform-origin: 50% 50%;
+	backface-visibility: hidden;
+}
+@keyframes sue-countdown-flip {
+	from { transform: rotateX(-90deg); opacity: .4; }
+	to { transform: rotateX(0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.sue-countdown-separator-animation .sue-countdown-separator,
+	.sue-countdown-digit-changed { animation: none !important; }
+}
