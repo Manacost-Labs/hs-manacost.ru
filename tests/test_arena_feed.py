@@ -78,6 +78,34 @@ class ArenaFeedRender(unittest.TestCase):
         self.assertNotIn('value="patch"', result['html'])
         self.assertRegex(result['html'], r'name="arena_period" value="0"\s+checked=')
 
+    def test_invalid_stored_patch_date_disables_patch_period(self):
+        for value in ('2026-02-30', '0000-00-00'):
+            with self.subTest(value=value):
+                markup = self.render(options={'manacost_arena_feed_patch_date': value})
+                self.assertNotIn('value="patch"', markup)
+
+    def test_patch_date_setting_keeps_previous_value_on_bad_input(self):
+        for value in ('2026-02-30', '0000-00-00', '', '03.11.2026'):
+            with self.subTest(value=value):
+                result = self.run_harness(call='sanitize_patch_date', value=value,
+                                          options={'manacost_arena_feed_patch_date': '2026-11-20'})
+                self.assertEqual(result['value'], '2026-11-20')
+                self.assertEqual(result['settings_errors'], ['invalid_patch_date'])
+        self.assertEqual(self.run_harness(call='sanitize_patch_date', value='2026-12-09')['value'], '2026-12-09')
+
+    def test_unknown_class_and_record_in_url_are_dropped(self):
+        result = self.run_harness(get={'arena_class': 'foo', 'arena_hero_class': 'bar', 'arena_record': '9 - 9'})
+        markup = result['html']
+        self.assertRegex(markup, r'name="arena_class" value=""\s+checked=')
+        self.assertRegex(markup, r'name="arena_record" value=""\s+checked=')
+        self.assertRegex(markup, r'data-maf-reset\s+hidden')
+        self.assertFalse(any('record_label =' in q or "class_slug = 'foo'" in q for q in result['queries']))
+
+    def test_checked_chip_carries_a_class_for_browsers_without_has(self):
+        markup = self.render(get={'arena_class': 'hunter'})
+        self.assertRegex(markup, r'<label class="maf-chip maf-chip-class is-checked" data-class="hunter">')
+        self.assertEqual(markup.count('is-checked'), 3)
+
     def test_unknown_or_legacy_period_uses_default(self):
         for value in ('30', 'evil', '-1'):
             with self.subTest(value=value):

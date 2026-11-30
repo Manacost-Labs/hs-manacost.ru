@@ -49,6 +49,10 @@ final class Manacost_Arena_Feed {
         add_action('admin_init', array(__CLASS__, 'admin_init'));
         add_action('admin_menu', array(__CLASS__, 'admin_menu'));
         add_action('admin_post_manacost_arena_feed_sync_now', array(__CLASS__, 'admin_sync_now'));
+        foreach (array(self::OPTION_PATCH_LABEL, self::OPTION_PATCH_DATE) as $option) {
+            add_action('add_option_' . $option, array(__CLASS__, 'clear_filter_caches'));
+            add_action('update_option_' . $option, array(__CLASS__, 'clear_filter_caches'));
+        }
     }
 
     public static function activate() {
@@ -202,7 +206,18 @@ final class Manacost_Arena_Feed {
 
     public static function sanitize_patch_date($date) {
         $date = sanitize_text_field((string) $date);
-        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ? $date : self::DEFAULT_PATCH_DATE;
+        if (self::is_valid_patch_date($date)) {
+            return $date;
+        }
+
+        add_settings_error(self::OPTION_PATCH_DATE, 'invalid_patch_date', 'Дата патча должна быть настоящей датой в формате ГГГГ-ММ-ДД.');
+        return (string) get_option(self::OPTION_PATCH_DATE, self::DEFAULT_PATCH_DATE);
+    }
+
+    private static function is_valid_patch_date($date) {
+        return preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string) $date, $parts) === 1
+            && (int) $parts[1] >= 2000
+            && checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1]);
     }
 
     public static function sanitize_sync_limit($limit) {
@@ -667,9 +682,12 @@ final class Manacost_Arena_Feed {
     private static function read_filters(array $atts, array $source = array()) {
         $source = wp_unslash($source);
 
-        $class = self::normalize_class_slug(self::source_value($source, 'arena_class', $atts['class'] ?? ''));
-        $hero_class = self::normalize_class_slug(self::source_value($source, 'arena_hero_class', $atts['hero_class'] ?? ''));
+        $class = self::known_class(self::source_value($source, 'arena_class', $atts['class'] ?? ''));
+        $hero_class = self::known_class(self::source_value($source, 'arena_hero_class', $atts['hero_class'] ?? ''));
         $record = sanitize_text_field((string) self::source_value($source, 'arena_record', ''));
+        if ($record !== '' && !in_array($record, self::get_record_options(), true)) {
+            $record = '';
+        }
         $search = sanitize_text_field((string) self::source_value($source, 'arena_search', ''));
         $period = sanitize_key((string) self::source_value($source, 'arena_period', $atts['period'] ?? ''));
         $page = absint(self::source_value($source, 'arena_page', 1));
@@ -692,6 +710,11 @@ final class Manacost_Arena_Feed {
             'sort' => $sort,
             'page' => max(1, $page),
         );
+    }
+
+    private static function known_class($value) {
+        $slug = self::normalize_class_slug($value);
+        return isset(self::class_labels()[$slug]) ? $slug : '';
     }
 
     private static function source_value(array $source, $key, $default = '') {
@@ -809,7 +832,7 @@ final class Manacost_Arena_Feed {
     private static function current_patch() {
         $label = trim((string) get_option(self::OPTION_PATCH_LABEL, self::DEFAULT_PATCH_LABEL));
         $date = (string) get_option(self::OPTION_PATCH_DATE, self::DEFAULT_PATCH_DATE);
-        if ($label === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+        if ($label === '' || !self::is_valid_patch_date($date)) {
             return null;
         }
 
@@ -1063,7 +1086,7 @@ final class Manacost_Arena_Feed {
         return $records;
     }
 
-    private static function clear_filter_caches() {
+    public static function clear_filter_caches() {
         foreach (self::period_options() as $period) {
             delete_transient('maf_counts_class_slug_' . $period['value']);
             delete_transient('maf_counts_hero_power_class_slug_' . $period['value']);

@@ -3,9 +3,10 @@
  * Minimal WordPress stand-in for rendering the arena feed shortcode offline.
  *
  * Input (JSON on stdin): options, get, rows, max_created, week_count,
- * class_counts, hero_counts, records, call ("shortcode" | "ajax_filter"),
+ * class_counts, hero_counts, records, call ("shortcode" | "ajax_filter" |
+ * "sanitize_patch_date"), value,
  * atts, post.
- * Output (JSON): html or ajax payload, plus every SQL statement issued.
+ * Output (JSON): html, ajax payload or sanitized value, plus every SQL statement issued.
  */
 
 $input = json_decode(stream_get_contents(STDIN), true);
@@ -63,6 +64,7 @@ function checked($a, $b) { echo (string) $a === (string) $b ? " checked='checked
 function selected($a, $b) { echo (string) $a === (string) $b ? " selected='selected'" : ''; }
 function disabled($value) { echo $value ? " disabled='disabled'" : ''; }
 function wp_send_json_success($data) { $GLOBALS['maf_json'] = $data; }
+function add_settings_error($setting, $code, $message) { $GLOBALS['maf_settings_errors'][] = $code; }
 
 final class Maf_Fake_Wpdb {
     public $prefix = 'wp_';
@@ -149,6 +151,9 @@ $output = array();
 if ($call === 'ajax_filter') {
     Manacost_Arena_Feed::ajax_filter();
     $output['json'] = $GLOBALS['maf_json'];
+} elseif ($call === 'sanitize_patch_date') {
+    $output['value'] = Manacost_Arena_Feed::sanitize_patch_date($input['value']);
+    $output['settings_errors'] = $GLOBALS['maf_settings_errors'] ?? array();
 } else {
     $output['html'] = Manacost_Arena_Feed::shortcode(isset($input['atts']) ? $input['atts'] : array());
 }

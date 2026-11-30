@@ -261,7 +261,8 @@ final class Manacost_Arena_Feed_View {
             <span class="maf-group-label" id="<?php echo esc_attr($label_id); ?>"><?php echo esc_html($label); ?></span>
             <div class="maf-chips" role="radiogroup" aria-labelledby="<?php echo esc_attr($label_id); ?>">
                 <?php foreach ($choices as $choice): ?>
-                    <label class="maf-chip<?php echo isset($choice['class']) ? ' ' . esc_attr($choice['class']) : ''; ?>"<?php echo !empty($choice['slug']) ? ' data-class="' . esc_attr($choice['slug']) . '"' : ''; ?>>
+                    <?php $is_checked = (string) $current === (string) $choice['value']; ?>
+                    <label class="maf-chip<?php echo isset($choice['class']) ? ' ' . esc_attr($choice['class']) : ''; ?><?php echo $is_checked ? ' is-checked' : ''; ?>"<?php echo !empty($choice['slug']) ? ' data-class="' . esc_attr($choice['slug']) . '"' : ''; ?>>
                         <input type="radio" name="<?php echo esc_attr($name); ?>" value="<?php echo esc_attr($choice['value']); ?>"<?php checked((string) $current, (string) $choice['value']); ?>>
                         <?php if (!empty($choice['icon'])): ?>
                             <img src="<?php echo esc_url($choice['icon']); ?>" alt="" width="20" height="20" loading="lazy" decoding="async">

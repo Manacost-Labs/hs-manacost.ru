@@ -76,19 +76,24 @@
         ? new window.Intl.RelativeTimeFormat('ru', { numeric: 'auto' })
         : null;
 
+    function startOfDay(date) {
+        return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+    }
+
     function formatRelative(date) {
-        var seconds = Math.round((date.getTime() - Date.now()) / 1000);
-        var abs = Math.abs(seconds);
-        if (!relativeFormat || seconds > 300 || abs > 7 * 86400) {
+        var now = new Date();
+        var seconds = Math.round((date.getTime() - now.getTime()) / 1000);
+        var days = Math.round((startOfDay(date) - startOfDay(now)) / 86400000);
+        if (!relativeFormat || seconds > 300 || days < -7) {
             return '';
         }
-        if (abs < 3600) {
-            return relativeFormat.format(Math.round(seconds / 60), 'minute');
+        if (seconds > -3600) {
+            return relativeFormat.format(Math.min(0, Math.round(seconds / 60)), 'minute');
         }
-        if (abs < 86400) {
+        if (days === 0) {
             return relativeFormat.format(Math.round(seconds / 3600), 'hour');
         }
-        return relativeFormat.format(Math.round(seconds / 86400), 'day');
+        return relativeFormat.format(days, 'day');
     }
 
     function applyRelativeTimes(root) {
@@ -102,7 +107,15 @@
         });
     }
 
+    function syncCheckedChips(form) {
+        form.find('.maf-chip').each(function() {
+            var chip = $(this);
+            chip.toggleClass('is-checked', chip.find('input').prop('checked'));
+        });
+    }
+
     function scheduleApply(form, delay) {
+        syncCheckedChips(form);
         form.find('[data-maf-page]').val('1');
         refreshFilterState(form);
         window.clearTimeout(form.data('mafTimer'));

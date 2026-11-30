@@ -244,12 +244,14 @@
     background: var(--maf-soft);
 }
 
+.maf-chip.is-checked,
 .maf-chip:has(input:checked) {
     border-color: var(--maf-text);
     background: var(--maf-text);
     color: #fff;
 }
 
+.maf-chip.is-checked .maf-chip-count,
 .maf-chip:has(input:checked) .maf-chip-count {
     color: rgba(255, 255, 255, 0.78);
 }
