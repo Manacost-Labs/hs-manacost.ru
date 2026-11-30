@@ -30,31 +30,36 @@ echo json_encode(is_wp_error($value)?['error'=>$value->code]:['text'=>$value]);
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
 
-    def provider_request(self, stop='end_turn', text='{"edits":[]}', review=False):
+    def provider_request(self, stop='end_turn', text='{"edits":[]}', review=False, before=()):
         script = r"""
 class WP_Error { public function __construct(public $code,public $message=''){} }
 function __($s,$d=''){return $s;}
 function is_wp_error($v){return $v instanceof WP_Error;}
 function get_transient($s){return false;}
 function wp_json_encode($s,$flags=0){return json_encode($s,$flags);}
-function wp_safe_remote_post($url,$args){global $request,$response; $request=json_decode($args['body'],true);return $response;}
+function wp_safe_remote_post($url,$args){global $request,$headers,$response; $request=json_decode($args['body'],true);$headers=$args['headers'];return $response;}
 function wp_remote_retrieve_response_code($r){return 200;}
 function wp_remote_retrieve_body($r){return json_encode($r);}
 define('ABSPATH','/unused/');putenv('HS_EDITOR_AI_API_KEY=fixture-only');
 require 'wordpress/mu-plugins/hs-editor-ai/class-provider.php';
 $input=json_decode(stream_get_contents(STDIN),true);
-$response=['stop_reason'=>$input['stop'],'content'=>[['type'=>'thinking','thinking'=>'private internal data'],['type'=>'text','text'=>$input['text']]]];
+$response=['stop_reason'=>$input['stop'],'content'=>array_merge([['type'=>'thinking','thinking'=>'private internal data']],$input['before'],[['type'=>'text','text'=>$input['text']]])];
 $value=Manacost\EditorAi\Provider::complete('fixture',[], $input['review']);
-echo json_encode(['request'=>$request,'result'=>is_wp_error($value)?['error'=>$value->code]:$value]);
+unset($headers['Authorization']);
+echo json_encode(['request'=>$request,'headers'=>$headers,'result'=>is_wp_error($value)?['error'=>$value->code]:$value]);
 """
-        result = subprocess.run(['php','-r',script],cwd=ROOT,input=json.dumps({'stop':stop,'text':text,'review':review}),text=True,capture_output=True)
+        result = subprocess.run(['php','-r',script],cwd=ROOT,input=json.dumps({'stop':stop,'text':text,'review':review,'before':list(before)}),text=True,capture_output=True)
         self.assertEqual(result.returncode,0,result.stderr)
         return json.loads(result.stdout)
 
     def test_provider_enforces_edit_schema_and_separate_review_schema(self):
         for review in (False, True):
-            request = self.provider_request(review=review)['request']
-            self.assertEqual(request['model'], 'claude-opus-5-5')
+            sent = self.provider_request(review=review)
+            request = sent['request']
+            self.assertEqual(request['model'], 'claude-sonnet-5-5')
+            # Server-side refusal fallback: the default routing needs this beta.
+            self.assertEqual(request['fallbacks'], 'default')
+            self.assertEqual(sent['headers']['anthropic-beta'], 'server-side-fallback-2026-07-01')
             self.assertEqual(request['output_config']['format']['type'], 'json_schema')
             schema = request['output_config']['format']['schema']
             self.assertFalse(schema['additionalProperties'])
@@ -69,6 +74,11 @@ echo json_encode(['request'=>$request,'result'=>is_wp_error($value)?['error'=>$v
         for stop,text in [('max_tokens','{"edits":[]}'),('refusal','{"edits":[]}'),('end_turn','not JSON')]:
             self.assertEqual(self.provider_request(stop,text)['result'], {'error':'editor_ai_response'})
         self.assertEqual(self.provider_request(text='```json\n{"edits":[]}\n```')['result'], {'edits':[]})
+
+    def test_provider_keeps_only_the_fallback_models_text(self):
+        declined = [{'type': 'text', 'text': '{"edits":[{"segment":'},
+                    {'type': 'fallback', 'from': {'model': 'claude-sonnet-5-5'}, 'to': {'model': 'claude-sonnet-5'}}]
+        self.assertEqual(self.provider_request(before=declined)['result'], {'edits': []})
 
     def test_card_mode_only_wraps_catalog_confirmed_original_words(self):
         old = '<p>Лирой Дженкинс — финишер.</p>'

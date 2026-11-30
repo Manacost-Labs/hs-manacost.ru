@@ -29,7 +29,10 @@ the prior text. Saving/publishing remains the normal WordPress action.
 
 ## Runtime configuration
 
-Use the official Anthropic API, model `claude-opus-5-5`. Prefer a protected file
+Use the official Anthropic API, model `claude-sonnet-5-5` with the server-side
+refusal fallback (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`):
+if a safety classifier declines, the same request reruns on a fallback model and
+only that model's text is used. Prefer a protected file
 `/etc/hs-manacost/editor-ai.key` outside the repository, readable by the PHP-FPM
 pool only (directory 0750; file root:pool-group 0640). Alternatively set
 `HS_EDITOR_AI_KEY_FILE` to a protected absolute path or inject
