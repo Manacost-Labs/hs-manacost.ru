@@ -67,7 +67,6 @@ final class HS_Reader_Comments_Editorial_Control {
 		echo '<input type="checkbox" id="' . esc_attr( self::FIELD_NAME ) . '" name="' . esc_attr( self::FIELD_NAME ) . '" value="1" ' . checked( self::is_disabled( $post->ID ), true, false ) . '>';
 		echo ' ' . esc_html__( 'Отключить комментарии', 'hs-manacost-reader' );
 		echo '</label></p>';
-		echo '<p class="description">' . esc_html__( 'Отключает только комментарии HearthPulse для этой статьи. Комментарии на остальных опубликованных статьях останутся включены.', 'hs-manacost-reader' ) . '</p>';
 	}
 
 	/**

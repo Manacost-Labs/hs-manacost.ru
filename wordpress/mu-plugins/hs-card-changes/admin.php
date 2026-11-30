@@ -56,10 +56,9 @@ final class HS_Card_Changes_Admin {
 		}
 	}
 
-	/** Meta-box content. */
+	/** Meta-box content: the button alone, its title says what it does. */
 	public static function metabox(): void {
 		self::button();
-		echo '<p>' . esc_html__( 'Найдите карту по названию и вставьте «до → после» с плашками изменений.', 'hs-card-changes' ) . '</p>';
 	}
 
 	/** Enqueue assets only on supported editor screens. */

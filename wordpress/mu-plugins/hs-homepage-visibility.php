@@ -74,7 +74,6 @@ final class HS_Homepage_Visibility {
 		echo '<input type="checkbox" id="hs_show_on_homepage" name="' . esc_attr( self::FIELD_NAME ) . '" value="1" ' . checked( $show_on_homepage, true, false ) . '>';
 		echo ' Показывать на главной';
 		echo '</label></p>';
-		echo '<p class="description">Снимите галочку, чтобы оставить статью в её рубрике и по прямой ссылке, но убрать из блоков главной.</p>';
 	}
 
 	/**

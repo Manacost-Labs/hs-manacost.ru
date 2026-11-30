@@ -93,7 +93,7 @@ final class HS_Article_Versions {
 
 		$versions = self::get_versions( $post->ID );
 		if ( array() === $versions ) {
-			echo '<p>' . esc_html__( 'Снимков пока нет. Сначала сохраните статью, затем нажмите «Создать новую версию».', 'manacost' ) . '</p>';
+			echo '<p>' . esc_html__( 'Снимков пока нет.', 'manacost' ) . '</p>';
 			self::render_create_button( $post );
 			return;
 		}
@@ -107,7 +107,6 @@ final class HS_Article_Versions {
 		$active_number = self::get_active_version_number( $post->ID, $versions );
 
 		echo '<div class="hs-article-versions-admin" data-hs-article-version-endpoint="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-		echo '<p class="description">' . esc_html__( 'Оригинальная запись WordPress никогда не изменяется и не удаляется этим плагином. Здесь можно редактировать, сделать актуальным или удалить только сохранённый снимок.', 'manacost' ) . '</p>';
 		self::render_create_button( $post );
 		echo '<ol class="hs-article-versions-admin__list">';
 		foreach ( $versions as $index => $snapshot ) {
