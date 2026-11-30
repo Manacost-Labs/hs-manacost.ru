@@ -1384,6 +1384,55 @@
         "line": 48
       },
       {
+        "name": "@constant:self::SCHEMA_OPTION",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-jobs/applications-records.php",
+        "line": 23
+      },
+      {
+        "name": "@constant:self::SCHEMA_OPTION",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-jobs/applications-records.php",
+        "line": 74
+      },
+      {
+        "name": "@constant:self::SCHEMA_OPTION",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-jobs/applications-records.php",
+        "line": 99
+      },
+      {
+        "name": "@constant:self::SCHEMA_OPTION",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-jobs/applications-records.php",
+        "line": 120
+      },
+      {
+        "name": "@constant:self::SCHEMA_OPTION",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-jobs/applications-records.php",
+        "line": 138
+      },
+      {
+        "name": "@constant:self::SCHEMA_OPTION",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-jobs/applications-records.php",
+        "line": 163
+      },
+      {
+        "name": "@constant:self::SCHEMA_OPTION",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-jobs/applications-records.php",
+        "line": 224
+      },
+      {
         "name": "blog_charset",
         "resolved": true,
         "api": "get_option",
@@ -1668,35 +1717,35 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
-        "line": 445
+        "line": 446
       },
       {
         "name": "hs_jobs_closed_signature",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
-        "line": 447
+        "line": 448
       },
       {
         "name": "hs_jobs_closed_signature",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
-        "line": 465
+        "line": 466
       },
       {
         "name": "hs_jobs_closed_signature",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
-        "line": 466
+        "line": 467
       },
       {
         "name": "hs_jobs_notify_email",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
-        "line": 426
+        "line": 427
       },
       {
         "name": "hs_jobs_rewrite_version",
@@ -1717,77 +1766,28 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
-        "line": 80
+        "line": 81
       },
       {
         "name": "hs_jobs_schema",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
-        "line": 121
+        "line": 122
       },
       {
         "name": "hs_jobs_schema",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
-        "line": 380
+        "line": 381
       },
       {
         "name": "hs_jobs_schema",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
-        "line": 473
-      },
-      {
-        "name": "hs_jobs_schema",
-        "resolved": true,
-        "api": "get_option",
-        "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
-        "line": 497
-      },
-      {
-        "name": "hs_jobs_schema",
-        "resolved": true,
-        "api": "get_option",
-        "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
-        "line": 548
-      },
-      {
-        "name": "hs_jobs_schema",
-        "resolved": true,
-        "api": "get_option",
-        "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
-        "line": 573
-      },
-      {
-        "name": "hs_jobs_schema",
-        "resolved": true,
-        "api": "get_option",
-        "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
-        "line": 594
-      },
-      {
-        "name": "hs_jobs_schema",
-        "resolved": true,
-        "api": "get_option",
-        "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
-        "line": 612
-      },
-      {
-        "name": "hs_jobs_schema",
-        "resolved": true,
-        "api": "get_option",
-        "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
-        "line": 637
-      },
-      {
-        "name": "hs_jobs_schema",
-        "resolved": true,
-        "api": "get_option",
-        "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
-        "line": 698
+        "line": 474
       },
       {
         "name": "hs_local_image_optimizer_enabled",
@@ -2612,7 +2612,7 @@
         "resolved": true,
         "api": "register_rest_route",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
-        "line": 127
+        "line": 128
       },
       {
         "name": "manacost-reader/v1/favorites",
@@ -2733,7 +2733,7 @@
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
-        "line": 84
+        "line": 85
       },
       {
         "name": "hs_local_image_optimizer_process_attachment",
@@ -2840,14 +2840,14 @@
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
-        "line": 240
+        "line": 241
       },
       {
         "name": "@constant:HS_Jobs_Model::CAP",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
-        "line": 307
+        "line": 308
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_ASSIGN_TERMS",

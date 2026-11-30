@@ -46,6 +46,7 @@ require $root . '/model.php';
 require $root . '/render.php';
 require $root . '/list.php';
 require $root . '/single.php';
+require $root . '/applications-records.php';
 require $root . '/applications.php';
 require $root . '/seo.php';
 

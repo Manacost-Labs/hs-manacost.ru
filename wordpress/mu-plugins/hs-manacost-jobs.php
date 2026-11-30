@@ -14,6 +14,7 @@ require_once __DIR__ . '/hs-manacost-jobs/model.php';
 require_once __DIR__ . '/hs-manacost-jobs/render.php';
 require_once __DIR__ . '/hs-manacost-jobs/list.php';
 require_once __DIR__ . '/hs-manacost-jobs/single.php';
+require_once __DIR__ . '/hs-manacost-jobs/applications-records.php';
 require_once __DIR__ . '/hs-manacost-jobs/applications.php';
 require_once __DIR__ . '/hs-manacost-jobs/applications-admin.php';
 require_once __DIR__ . '/hs-manacost-jobs/seo.php';
