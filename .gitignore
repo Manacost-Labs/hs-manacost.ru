@@ -26,8 +26,8 @@ cache/
 !wordpress/plugins/wp-rocket/views/cache/**
 upgrade/
 **/upgrade/
-!wordpress/plugins/shortcodes-ultimate/includes/upgrade/
-!wordpress/plugins/shortcodes-ultimate/includes/upgrade/**
+!wordpress/plugins/manacost-shortcodes/includes/upgrade/
+!wordpress/plugins/manacost-shortcodes/includes/upgrade/**
 *.sql
 *.sql.gz
 *.dump

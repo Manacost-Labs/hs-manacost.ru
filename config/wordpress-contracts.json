@@ -7,6 +7,7 @@
       "wordpress/plugins/hs-manacost-inline-deck",
       "wordpress/plugins/hs-tooltip",
       "wordpress/plugins/manacost-arena-feed",
+      "wordpress/plugins/manacost-shortcodes",
       "wordpress/plugins/separator-placeholder-quick-insert",
       "wordpress/plugins/wp-kolodahearthstone-banner",
       "wordpress/plugins/wp-kolodahearthstone-spoilers",
@@ -1338,6 +1339,34 @@
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-admin-ajax-guard.php",
         "line": 585
+      },
+      {
+        "name": "su_slide_link",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/functions-galleries.php",
+        "line": 71
+      },
+      {
+        "name": "su_slide_link",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/functions-galleries.php",
+        "line": 298
+      },
+      {
+        "name": "su_slide_link",
+        "resolved": true,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/functions-galleries.php",
+        "line": 318
+      },
+      {
+        "name": "su_slide_link",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/functions-galleries.php",
+        "line": 452
       }
     ],
     "options": [
@@ -1473,6 +1502,41 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-article-versions.php",
         "line": 716
+      },
+      {
+        "name": "date_format",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/partials/shortcodes/posts/templates/default-loop.php",
+        "line": 35
+      },
+      {
+        "name": "date_format",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/partials/shortcodes/posts/templates/single-post.php",
+        "line": 29
+      },
+      {
+        "name": "home",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/assets.php",
+        "line": 191
+      },
+      {
+        "name": "home",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/shortcodes/button.php",
+        "line": 14
+      },
+      {
+        "name": "home",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/shortcodes/button.php",
+        "line": 167
       },
       {
         "name": "hs_ad_rates",
@@ -2063,6 +2127,20 @@
         "line": 244
       },
       {
+        "name": "posts_per_page",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/shortcodes/posts.php",
+        "line": 34
+      },
+      {
+        "name": "posts_per_page",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/shortcodes/posts.php",
+        "line": 228
+      },
+      {
         "name": "spqi_descriptions",
         "resolved": true,
         "api": "get_option",
@@ -2075,6 +2153,300 @@
         "api": "update_option",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-store.php",
         "line": 50
+      },
+      {
+        "name": "su_generator_access",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/upgrade/5.0.7.php",
+        "line": 6
+      },
+      {
+        "name": "su_generator_access",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/upgrade/5.0.7.php",
+        "line": 10
+      },
+      {
+        "name": "su_installed",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/upgrade/5.0.0.php",
+        "line": 27
+      },
+      {
+        "name": "su_option_custom-css",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/assets.php",
+        "line": 180
+      },
+      {
+        "name": "su_option_custom-css",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/upgrade/5.0.0.php",
+        "line": 32
+      },
+      {
+        "name": "su_option_custom-css",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/upgrade/5.0.0.php",
+        "line": 38
+      },
+      {
+        "name": "su_option_custom-formatting",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/class-shortcodes-ultimate.php",
+        "line": 289
+      },
+      {
+        "name": "su_option_dismissed_notices",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/upgrade/5.0.0.php",
+        "line": 8
+      },
+      {
+        "name": "su_option_dismissed_notices",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/upgrade/5.0.0.php",
+        "line": 18
+      },
+      {
+        "name": "su_option_do_nested_shortcodes_alt",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/functions-shortcodes.php",
+        "line": 128
+      },
+      {
+        "name": "su_option_enable_shortcodes_in",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/class-shortcodes-ultimate.php",
+        "line": 279
+      },
+      {
+        "name": "su_option_enable_shortcodes_in",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/upgrade/5.6.0.php",
+        "line": 8
+      },
+      {
+        "name": "su_option_enable_shortcodes_in",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/upgrade/5.6.0.php",
+        "line": 25
+      },
+      {
+        "name": "su_option_galleries-432",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/functions-galleries.php",
+        "line": 347
+      },
+      {
+        "name": "su_option_galleries-432",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/functions-galleries.php",
+        "line": 493
+      },
+      {
+        "name": "su_option_generator_access",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 656
+      },
+      {
+        "name": "su_option_generator_access",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/functions-helpers.php",
+        "line": 126
+      },
+      {
+        "name": "su_option_generator_access",
+        "resolved": true,
+        "api": "add_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/upgrade/5.0.7.php",
+        "line": 12
+      },
+      {
+        "name": "su_option_hide_deprecated",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/assets.php",
+        "line": 66
+      },
+      {
+        "name": "su_option_hide_deprecated",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 1130
+      },
+      {
+        "name": "su_option_prefix",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 1046
+      },
+      {
+        "name": "su_option_prefix",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/functions-shortcodes.php",
+        "line": 157
+      },
+      {
+        "name": "su_option_show_block_controls_button",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 182
+      },
+      {
+        "name": "su_option_show_toolbar_button",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 181
+      },
+      {
+        "name": "su_option_skin",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/assets.php",
+        "line": 260
+      },
+      {
+        "name": "su_option_skip",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 344
+      },
+      {
+        "name": "su_option_skip",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 551
+      },
+      {
+        "name": "su_option_supported_blocks",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 180
+      },
+      {
+        "name": "su_option_unsafe_features",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/admin/class-shortcodes-ultimate-admin-settings.php",
+        "line": 365
+      },
+      {
+        "name": "su_option_unsafe_features",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/manacost-shortcodes/admin/class-shortcodes-ultimate-admin-settings.php",
+        "line": 377
+      },
+      {
+        "name": "su_option_unsafe_features",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/functions-helpers.php",
+        "line": 453
+      },
+      {
+        "name": "su_option_unsafe_features_auto_off",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/admin/class-shortcodes-ultimate-admin-settings.php",
+        "line": 373
+      },
+      {
+        "name": "su_option_unsafe_features_auto_off",
+        "resolved": true,
+        "api": "add_option",
+        "file": "wordpress/plugins/manacost-shortcodes/admin/class-shortcodes-ultimate-admin-settings.php",
+        "line": 378
+      },
+      {
+        "name": "su_option_unsafe_features_auto_off",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/admin/class-shortcodes-ultimate-notice-unsafe-features.php",
+        "line": 7
+      },
+      {
+        "name": "su_option_unsafe_features_auto_off",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/admin/class-shortcodes-ultimate-notice-unsafe-features.php",
+        "line": 39
+      },
+      {
+        "name": "su_option_version",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/functions-helpers.php",
+        "line": 47
+      },
+      {
+        "name": "su_vote",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/upgrade/5.0.0.php",
+        "line": 6
+      },
+      {
+        "name": "su_vote",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/upgrade/5.0.0.php",
+        "line": 20
+      },
+      {
+        "name": "thumbnail_size_h",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/tools.php",
+        "line": 22
+      },
+      {
+        "name": "thumbnail_size_h",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/tools.php",
+        "line": 147
+      },
+      {
+        "name": "thumbnail_size_w",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/tools.php",
+        "line": 21
+      },
+      {
+        "name": "thumbnail_size_w",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/tools.php",
+        "line": 146
       },
       {
         "name": "time_format",
@@ -2508,6 +2880,13 @@
         "line": 37
       },
       {
+        "name": "wp_ajax_mcs_posts_grid",
+        "resolved": true,
+        "api": "add_action",
+        "file": "wordpress/plugins/manacost-shortcodes/modules/posts-grid/posts-grid.php",
+        "line": 17
+      },
+      {
         "name": "wp_ajax_nopriv_copy_deck_code",
         "resolved": true,
         "api": "add_action",
@@ -2571,6 +2950,13 @@
         "line": 38
       },
       {
+        "name": "wp_ajax_nopriv_mcs_posts_grid",
+        "resolved": true,
+        "api": "add_action",
+        "file": "wordpress/plugins/manacost-shortcodes/modules/posts-grid/posts-grid.php",
+        "line": 18
+      },
+      {
         "name": "wp_ajax_nopriv_td_ajax_get_views",
         "resolved": true,
         "api": "add_action",
@@ -2590,6 +2976,76 @@
         "api": "add_action",
         "file": "wordpress/mu-plugins/hs-admin-ajax-guard.php",
         "line": 31
+      },
+      {
+        "name": "wp_ajax_su_generator_add_preset",
+        "resolved": true,
+        "api": "add_action",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 33
+      },
+      {
+        "name": "wp_ajax_su_generator_get_icons",
+        "resolved": true,
+        "api": "add_action",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 28
+      },
+      {
+        "name": "wp_ajax_su_generator_get_preset",
+        "resolved": true,
+        "api": "add_action",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 35
+      },
+      {
+        "name": "wp_ajax_su_generator_get_taxonomies",
+        "resolved": true,
+        "api": "add_action",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 30
+      },
+      {
+        "name": "wp_ajax_su_generator_get_terms",
+        "resolved": true,
+        "api": "add_action",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 29
+      },
+      {
+        "name": "wp_ajax_su_generator_preview",
+        "resolved": true,
+        "api": "add_action",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 25
+      },
+      {
+        "name": "wp_ajax_su_generator_remove_preset",
+        "resolved": true,
+        "api": "add_action",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 34
+      },
+      {
+        "name": "wp_ajax_su_generator_search_posts",
+        "resolved": true,
+        "api": "add_action",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 31
+      },
+      {
+        "name": "wp_ajax_su_generator_search_users",
+        "resolved": true,
+        "api": "add_action",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 32
+      },
+      {
+        "name": "wp_ajax_su_generator_settings",
+        "resolved": true,
+        "api": "add_action",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 24
       },
       {
         "name": "wp_ajax_td_ajax_get_views",
@@ -3576,6 +4032,20 @@
         "api": "current_user_can",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-admin.php",
         "line": 152
+      },
+      {
+        "name": "publish_posts",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/shortcodes/private.php",
+        "line": 31
+      },
+      {
+        "name": "read_post",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/functions-helpers.php",
+        "line": 546
       },
       {
         "name": "unfiltered_html",

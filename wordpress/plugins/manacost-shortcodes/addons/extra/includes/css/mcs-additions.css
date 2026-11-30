@@ -1,0 +1,12 @@
+/* Manacost Shortcodes additions to Extra Shortcodes styles (the original shortcodes.css is kept unchanged). */
+
+/* [su_testimonial] custom colors: the speech-bubble arrow follows the border and background colors. */
+.sue-testimonial-bordered .sue-testimonial-text[style*="--mcs-testimonial-border-color"]:before {
+	border-color: var(--mcs-testimonial-border-color) transparent transparent;
+}
+.sue-testimonial-bordered .sue-testimonial-text[style*="--mcs-testimonial-background-color"]:after {
+	border-color: var(--mcs-testimonial-background-color) transparent transparent;
+}
+.sue-testimonial:not(.sue-testimonial-bordered) .sue-testimonial-text[style*="--mcs-testimonial-background-color"] {
+	padding: 1em;
+}
