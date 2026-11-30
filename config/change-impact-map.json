@@ -20,6 +20,16 @@
   },
   "rules": [
     {
+      "patterns": ["wordpress/mu-plugins/hs-manacost-ad-rates.php", "wordpress/mu-plugins/hs-manacost-ad-rates/**", "tests/test_ad_rates.py", "tests/fixtures/ad_rates.php"],
+      "owner": "advertising-rates",
+      "classified": true,
+      "risk": "medium",
+      "surfaces": ["wp-admin", "frontend", "ads", "cache", "responsive-ui", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-admin-ui", "wp-plugin-development", "wordpress-plugin-dev", "wordpress-accessibility", "wordpress-responsive-experience"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_ad_rates", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-manacost-jobs.php", "wordpress/mu-plugins/hs-manacost-jobs/**", "tests/test_jobs.py", "tests/fixtures/jobs.php", "tests/jobs/**", "ops/integration/jobs.sh", "docs/runbooks/jobs.md"],
       "owner": "public-jobs",
       "classified": true,
