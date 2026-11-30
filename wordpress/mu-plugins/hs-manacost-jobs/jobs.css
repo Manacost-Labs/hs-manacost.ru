@@ -43,7 +43,7 @@ body:has(#mc-jobs) .td-page-header{display:none}
 
 /* banner */
 #mc-jobs .mcj-ban{position:relative;display:flex;align-items:center;min-height:180px;border-radius:12px;overflow:hidden;color:#fff;padding:28px 30px;
-  background:linear-gradient(90deg,var(--navy) 0,var(--navy) 50%,rgba(13,60,91,.6) 64%,rgba(13,60,91,0) 84%),var(--mcj-banner) right -170px top 92%/88% auto no-repeat,var(--navy)}
+  background:linear-gradient(90deg,var(--navy) 0,var(--navy) 50%,rgba(13,60,91,.6) 64%,rgba(13,60,91,0) 84%),var(--mcj-banner) right center/auto 100% no-repeat,var(--navy)}
 #mc-jobs .mcj-ban h1{font:600 30px/1.15 Rubik,sans-serif;color:#fff;margin:0 0 8px}
 #mc-jobs .mcj-ban p{margin:0 0 16px;color:rgba(255,255,255,.82);font-size:15px;max-width:400px}
 #mc-jobs .mcj-ban-btns{display:flex;gap:10px;flex-wrap:wrap}
@@ -120,7 +120,7 @@ body:has(#mc-jobs) .td-page-header{display:none}
 #mc-jobs .mcj-cta p{color:rgba(255,255,255,.78);font-size:14px}
 
 /* detail */
-#mc-jobs .mcj-back{display:inline-flex;align-items:center;gap:6px;font:500 14px Rubik,sans-serif;color:var(--blue);margin-bottom:14px;cursor:pointer;background:none;border:0;padding:0}
+#mc-jobs .mcj-back{display:inline-flex;align-items:center;gap:6px;font:500 14px Rubik,sans-serif;color:var(--blue);margin:24px 0 14px;cursor:pointer;background:none;border:0;padding:0}
 #mc-jobs .mcj-back svg{width:16px;height:16px;transform:rotate(180deg)}
 #mc-jobs .mcj-dhero{position:relative;overflow:hidden;border-radius:10px;color:#fff;padding:28px 28px 24px;
   background:radial-gradient(520px 260px at 100% 0,color-mix(in srgb,var(--c) 55%,transparent),transparent 70%),linear-gradient(125deg,#0f2a40 0,#0a1826 100%)}
@@ -197,7 +197,7 @@ body:has(#mc-jobs) .td-page-header{display:none}
   #mc-jobs .mcj-faq{grid-template-columns:1fr}
 }
 @media (max-width:600px){
-  #mc-jobs .mcj-ban{align-items:flex-end;min-height:0;padding:130px 18px 20px;background:linear-gradient(180deg,rgba(13,60,91,0) 0,rgba(13,60,91,.75) 38%,var(--navy) 58%),var(--mcj-banner) right -40px top -120px/auto 330px no-repeat,var(--navy)}
+  #mc-jobs .mcj-ban{align-items:flex-end;min-height:0;padding:130px 18px 20px;background:linear-gradient(180deg,rgba(13,60,91,0) 0,rgba(13,60,91,.75) 38%,var(--navy) 58%),var(--mcj-banner) center top/auto 170px no-repeat,var(--navy)}
   #mc-jobs .mcj-ban h1{font-size:26px}
   #mc-jobs .mcj-ban-btns{flex-direction:column}
   #mc-jobs .mcj-ban-btns .mcj-btn{width:100%}

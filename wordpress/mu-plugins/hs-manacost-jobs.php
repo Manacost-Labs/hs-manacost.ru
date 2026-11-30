@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HS Manacost Jobs
  * Description: Вакансии Манакоста: тип записей «Вакансия», категории, страница /jobs, страницы вакансий, приём откликов и раздел «Отклики».
- * Version: 1.1.0
+ * Version: 1.1.1
  * Text Domain: hs-manacost-jobs
  *
  * @package HSManacost

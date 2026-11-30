@@ -12,8 +12,8 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Jobs_List {
 
-	/** Banner art inside the site's own uploads, so the mirror and staging serve it from their host. */
-	private const BANNER = '/2026/11/bg-15-insights-1068x542.jpg';
+	/** Hearthstone tavern art inside the site's own uploads, so the mirror and staging serve it from their host. */
+	private const BANNER = '/2025/09/wallpapersden.com_hearthstone-heroes-of-warcraft_3840x2034-scaled-e1757350913690.jpg';
 
 	/**
 	 * Full list page.
