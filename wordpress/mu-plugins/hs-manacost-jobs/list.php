@@ -19,10 +19,11 @@ final class HS_Jobs_List {
 	 * Full list page.
 	 *
 	 * @param list<array<string, mixed>> $vacancies Open vacancies.
+	 * @param int                        $views_id  Published list page whose views are counted, or 0.
 	 */
-	public static function html( array $vacancies ): string {
+	public static function html( array $vacancies, int $views_id = 0 ): string {
 		$groups = HS_Jobs_Model::group( $vacancies );
-		return '<div id="mc-jobs" class="mcj-list" data-view="list">'
+		return '<div id="mc-jobs" class="mcj-list" data-view="list"' . ( $views_id > 0 ? ' data-views="' . $views_id . '"' : '' ) . '>'
 			. self::banner( count( $vacancies ), count( $groups ) )
 			. self::perks()
 			. '<div class="mcj-stitle" id="mcj-list"><h2>Вакансии</h2></div>'

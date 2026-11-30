@@ -19,9 +19,12 @@ fi
 site="$ROOT_DIR/.artifacts/integration/site"
 mkdir -p .artifacts/jobs/screenshots
 cp tests/jobs/setup.php "$site/.integration/jobs-setup.php"
+cp tests/jobs/verify.php "$site/.integration/jobs-verify.php"
 compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file .artifacts/integration/runtime.env -f ops/integration/compose.yml)
 "${compose[@]}" run --rm cli eval-file /var/www/html/.integration/jobs-setup.php > .artifacts/jobs/fixture.json
 "${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
     -v "$ROOT_DIR:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
     node tests/jobs/browser.mjs
+cp .artifacts/jobs/fixture.json "$site/.integration/jobs-fixture.json"
+"${compose[@]}" run --rm cli eval-file /var/www/html/.integration/jobs-verify.php

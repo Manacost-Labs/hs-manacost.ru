@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 final class HS_Jobs_Render {
 
 	public const SHORTCODE = 'hs_jobs';
-	public const VERSION   = '1.0.0';
+	public const VERSION   = '1.1.0';
 
 	/** SVG path data for the safelisted icons. */
 	private const ICON_PATHS = array(
@@ -44,7 +44,8 @@ final class HS_Jobs_Render {
 		add_shortcode( self::SHORTCODE, array( self::class, 'shortcode' ) );
 		add_filter( 'template_include', array( self::class, 'template' ) );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
-		add_filter( 'wp_robots', array( self::class, 'robots' ) );
+		// After IndexPilot (999), which replaces the whole directive set.
+		add_filter( 'wp_robots', array( self::class, 'robots' ), 1000 );
 		add_filter( 'aioseo_robots_meta', array( self::class, 'aioseo_robots' ) );
 		add_filter( 'aioseo_sitemap_exclude_posts', array( self::class, 'sitemap_exclude' ), 10, 2 );
 		add_filter( 'wp_sitemaps_posts_query_args', array( self::class, 'core_sitemap_args' ), 10, 2 );
@@ -52,7 +53,8 @@ final class HS_Jobs_Render {
 
 	/** Shortcode callback for the list page. */
 	public static function shortcode(): string {
-		return HS_Jobs_List::html( HS_Jobs_Model::open_vacancies() );
+		$page = get_post();
+		return HS_Jobs_List::html( HS_Jobs_Model::open_vacancies(), $page instanceof WP_Post && 'publish' === $page->post_status ? $page->ID : 0 );
 	}
 
 	/**
@@ -106,8 +108,9 @@ final class HS_Jobs_Render {
 	 */
 	public static function robots( array $robots ): array {
 		if ( self::is_closed_vacancy() ) {
+			unset( $robots['index'], $robots['max-image-preview'], $robots['max-snippet'], $robots['max-video-preview'] );
 			$robots['noindex'] = true;
-			unset( $robots['max-image-preview'] );
+			$robots['follow']  = true;
 		}
 		return $robots;
 	}
@@ -204,35 +207,47 @@ final class HS_Jobs_Render {
 	}
 
 	/**
-	 * Application form. Phase 1: locked until jobs.js loads and never submitted, so nothing can leak into URLs or logs.
+	 * Application form. Locked until jobs.js loads: it posts JSON to the intake endpoint, never a GET with personal data.
 	 *
 	 * @param string $vacancy_id Vacancy ID or «open» for a free application.
 	 * @param string $title      Shown in the form header.
+	 * @param string $until      Last day of applications (Y-m-d) or empty.
 	 */
-	public static function form( string $vacancy_id, string $title ): string {
-		$id = 'mcj-form-' . sanitize_html_class( $vacancy_id );
+	public static function form( string $vacancy_id, string $title, string $until = '' ): string {
+		$id      = 'mcj-form-' . sanitize_html_class( $vacancy_id );
+		$policy  = function_exists( 'get_privacy_policy_url' ) ? get_privacy_policy_url() : '';
+		$consent = '' !== $policy
+			? 'Согласен на <a href="' . esc_url( $policy ) . '" target="_blank" rel="noopener">обработку персональных данных</a>'
+			: 'Согласен на обработку персональных данных';
+		$nonce   = is_user_logged_in() ? wp_create_nonce( 'wp_rest' ) : '';
+		$date    = '' !== $until ? DateTimeImmutable::createFromFormat( '!Y-m-d', $until, wp_timezone() ) : false;
 		ob_start();
 		?>
 		<aside class="mcj-form" id="<?php echo esc_attr( $id ); ?>" data-slot="form">
-			<div class="mcj-form-h"><h2>Откликнуться</h2><p><?php echo esc_html( $title ); ?></p></div>
-			<p class="mcj-note">Приём откликов ещё не подключён: форма пока ничего не отправляет и не сохраняет.</p>
-			<form novalidate method="post" action="#" data-vacancy="<?php echo esc_attr( $vacancy_id ); ?>">
+			<div class="mcj-form-h"><h2>Откликнуться</h2><p><?php echo esc_html( $title ); ?></p>
+			<?php if ( $date ) : ?>
+				<p class="mcj-until">Приём откликов до <?php echo esc_html( (string) wp_date( 'j F', $date->getTimestamp() ) ); ?></p>
+			<?php endif; ?>
+			</div>
+			<noscript><p class="mcj-note">Чтобы отправить отклик, включите JavaScript в браузере.</p></noscript>
+			<form novalidate method="post" action="#" data-vacancy="<?php echo esc_attr( $vacancy_id ); ?>" data-endpoint="<?php echo esc_attr( HS_Jobs_Applications::endpoint() ); ?>"<?php echo '' !== $nonce ? ' data-nonce="' . esc_attr( $nonce ) . '"' : ''; ?>>
 				<fieldset disabled data-enable="js">
-					<label class="mcj-f"><span>Имя или ник <em>*</em></span><input name="name" required maxlength="80" autocomplete="name" placeholder="Как к вам обращаться"></label>
-					<label class="mcj-f"><span>Telegram <em>*</em></span><span class="mcj-pre"><b>@</b><input name="telegram" required pattern="[A-Za-z0-9_]{5,32}" maxlength="40" placeholder="username"></span></label>
+					<label class="mcj-f"><span>Имя или ник <em>*</em></span><input name="name" required minlength="2" maxlength="80" autocomplete="name" placeholder="Как к вам обращаться"></label>
+					<label class="mcj-f"><span>Telegram <em>*</em></span><span class="mcj-pre"><b>@</b><input name="telegram" required pattern="[A-Za-z0-9_]{5,32}" maxlength="40" autocomplete="off" placeholder="username"></span></label>
 					<label class="mcj-f"><span>E-mail</span><input name="email" type="email" maxlength="120" autocomplete="email" placeholder="если удобнее почтой"></label>
 					<label class="mcj-f"><span>Ссылка на работы</span><input name="portfolio" type="url" maxlength="300" placeholder="https://… статьи, ролики, Behance, GitHub"></label>
 					<label class="mcj-f"><span>О себе</span><textarea name="about" maxlength="800" aria-describedby="<?php echo esc_attr( $id ); ?>-cnt" placeholder="Опыт, рейтинг, сколько времени готовы уделять"></textarea></label>
 					<span class="mcj-cnt" id="<?php echo esc_attr( $id ); ?>-cnt">0 / 800</span>
-					<label class="mcj-agree"><input name="agree" type="checkbox" required><span>Согласен на обработку персональных данных</span></label>
-					<p class="mcj-error" role="alert" hidden>Заполните поля, отмеченные красным: имя, Telegram (от 5 символов: буквы, цифры, _) и согласие.</p>
-					<button class="mcj-btn" type="submit"><?php echo self::icon( 'send' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static safelisted SVG. ?>Отправить отклик</button>
+					<div class="mcj-hp" aria-hidden="true"><label>Сайт <input name="website" tabindex="-1" autocomplete="off"></label></div>
+					<label class="mcj-agree"><input name="agree" type="checkbox" required><span><?php echo $consent; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static text with an escaped URL. ?>. Отклик видят только редакторы, храним его не дольше года.</span></label>
+					<p class="mcj-error" role="alert" hidden data-default="Заполните поля, отмеченные красным: имя, Telegram (от 5 символов: буквы, цифры, _) и согласие.">Заполните поля, отмеченные красным: имя, Telegram (от 5 символов: буквы, цифры, _) и согласие.</p>
+					<button class="mcj-btn" type="submit"><?php echo self::icon( 'send' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static safelisted SVG. ?><span>Отправить отклик</span></button>
 				</fieldset>
 			</form>
 			<div class="mcj-ok" hidden tabindex="-1">
-				<div class="mcj-ring"><?php echo self::icon( 'clock' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static safelisted SVG. ?></div>
-				<b>Форма заполнена верно</b>
-				<p>Но приём откликов ещё не подключён, поэтому данные никуда не отправлены. Отправку подключим на следующем этапе.</p>
+				<div class="mcj-ring"><?php echo self::icon( 'check' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static safelisted SVG. ?></div>
+				<b>Отклик отправлен</b>
+				<p>Спасибо! Мы прочитаем его и напишем вам в Telegram, обычно в течение 2–3 дней.</p>
 			</div>
 		</aside>
 		<?php

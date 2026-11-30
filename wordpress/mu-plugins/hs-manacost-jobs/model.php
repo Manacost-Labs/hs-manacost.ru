@@ -44,6 +44,19 @@ final class HS_Jobs_Model {
 
 	public const FLAG_FIELDS = array( 'hot', 'closed' );
 
+	/** Safelisted schema.org employment types: key => admin label. Empty means «not specified». */
+	public const EMPLOYMENT = array(
+		'PART_TIME'  => 'Частичная занятость',
+		'FULL_TIME'  => 'Полная занятость',
+		'CONTRACTOR' => 'Сдельно, по договору',
+		'TEMPORARY'  => 'Разовый проект',
+		'INTERN'     => 'Стажировка',
+		'VOLUNTEER'  => 'Волонтёрство',
+	);
+
+	/** Newspaper view counter kept by the site's views service. */
+	public const VIEWS_META = 'post_views_count';
+
 	/** Safelisted category colors: key => hex. */
 	public const COLORS = array(
 		'gold'   => '#dd8500',
@@ -198,7 +211,9 @@ final class HS_Jobs_Model {
 		foreach ( self::FLAG_FIELDS as $key ) {
 			$data[ $key ] = ! empty( $input[ $key ] );
 		}
-		$data['until'] = self::clean_date( $data['until'] );
+		$data['until']      = self::clean_date( $data['until'] );
+		$employment         = $input['employment'] ?? '';
+		$data['employment'] = is_string( $employment ) && isset( self::EMPLOYMENT[ $employment ] ) ? $employment : '';
 		return $data;
 	}
 
@@ -366,10 +381,11 @@ final class HS_Jobs_Model {
 	/**
 	 * Open vacancies visible to the current visitor, urgent first, newest next.
 	 *
+	 * @param bool $public_only Ignore the viewer's rights (search metadata must describe the public page).
 	 * @return list<array<string, mixed>>
 	 */
-	public static function open_vacancies(): array {
-		$statuses = current_user_can( self::CAP ) ? array( 'publish', 'private' ) : array( 'publish' );
+	public static function open_vacancies( bool $public_only = false ): array {
+		$statuses = ! $public_only && current_user_can( self::CAP ) ? array( 'publish', 'private' ) : array( 'publish' );
 		$query    = new WP_Query(
 			array(
 				'post_type'              => self::POST_TYPE,
@@ -399,6 +415,15 @@ final class HS_Jobs_Model {
 			}
 		);
 		return $items;
+	}
+
+	/**
+	 * Views counted by the site's views service (logged-in users and bots are not counted).
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	public static function views( int $post_id ): int {
+		return max( 0, (int) get_post_meta( $post_id, self::VIEWS_META, true ) );
 	}
 
 	/**

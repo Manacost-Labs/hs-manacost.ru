@@ -63,3 +63,99 @@
 	background: #fff4d6;
 	color: #6b4500;
 }
+
+.hs-jobs-state.is-new {
+	background: #fde7e8;
+	color: #8a1f24;
+	font-weight: 600;
+}
+
+.hs-jobs-state.is-review {
+	background: #e5f0fa;
+	color: #0a4b78;
+}
+
+.hs-jobs-state.is-test {
+	background: #f3e8fa;
+	color: #5b2a7a;
+}
+
+.hs-jobs-state.is-hired {
+	background: #e7f6ec;
+	color: #116329;
+}
+
+.hs-jobs-state.is-rejected,
+.hs-jobs-state.is-spam {
+	background: #f0f0f1;
+	color: #50575e;
+}
+
+.hs-jobs-apps .column-status,
+.hs-jobs-apps .column-created {
+	width: 150px;
+}
+
+.hs-jobs-apps .column-vacancy {
+	width: 22%;
+}
+
+.hs-jobs-apps .hs-jobs-about,
+.hs-jobs-apps .hs-jobs-note {
+	margin: 4px 0 0;
+	color: #50575e;
+}
+
+.hs-jobs-apps .hs-jobs-note .dashicons {
+	font-size: 14px;
+	width: 14px;
+	height: 14px;
+	vertical-align: -2px;
+}
+
+.hs-jobs-apps h1 .hs-jobs-state {
+	vertical-align: middle;
+	font-size: 13px;
+}
+
+.hs-jobs-apps .hs-jobs-app-meta {
+	color: #50575e;
+	margin-top: -4px;
+}
+
+.hs-jobs-apps .hs-jobs-app {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 320px;
+	gap: 20px;
+	align-items: start;
+	max-width: 1100px;
+}
+
+.hs-jobs-apps .hs-jobs-app-main th {
+	width: 140px;
+	font-weight: 600;
+}
+
+.hs-jobs-apps .hs-jobs-app-main td {
+	overflow-wrap: anywhere;
+}
+
+.hs-jobs-apps .hs-jobs-app-side select {
+	width: 100%;
+	max-width: none;
+}
+
+.hs-jobs-apps .hs-jobs-app-delete {
+	margin-top: 8px;
+}
+
+.hs-jobs-apps .hs-jobs-notify {
+	margin-top: 32px;
+	max-width: 640px;
+}
+
+@media (max-width: 960px) {
+	.hs-jobs-apps .hs-jobs-app {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

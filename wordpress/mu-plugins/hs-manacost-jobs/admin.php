@@ -65,7 +65,7 @@ final class HS_Jobs_Admin {
 	/** Styles only on vacancy screens. */
 	public static function assets(): void {
 		$screen = get_current_screen();
-		if ( ! $screen || HS_Jobs_Model::POST_TYPE !== $screen->post_type ) {
+		if ( ! $screen || ( HS_Jobs_Model::POST_TYPE !== $screen->post_type && ! str_ends_with( $screen->id, '_page_' . HS_Jobs_Applications_Admin::PAGE ) ) ) {
 			return;
 		}
 		wp_enqueue_style( 'hs-manacost-jobs-admin', plugin_dir_url( __FILE__ ) . 'admin.css', array(), HS_Jobs_Render::VERSION );
@@ -106,6 +106,7 @@ final class HS_Jobs_Admin {
 		self::text( 'format', 'Формат', $data, 'По умолчанию «Удалённо».' );
 		self::text( 'load', 'Нагрузка', $data, 'Например «1–2 статьи в неделю».' );
 		self::text( 'start', 'Старт', $data, 'По умолчанию «Сразу после тестового».' );
+		self::employment( $data );
 		echo '</div>';
 		self::section( 'Описание', 'Каждый пункт с новой строки. Пустые разделы на странице не показываются.' );
 		self::lines( 'tasks', 'Чем предстоит заниматься', $data );
@@ -193,6 +194,23 @@ final class HS_Jobs_Admin {
 	}
 
 	/**
+	 * Employment type for search engines (Google Jobs).
+	 *
+	 * @param array<string, mixed> $data Values.
+	 */
+	private static function employment( array $data ): void {
+		$options = '<option value="">Не указана</option>';
+		foreach ( HS_Jobs_Model::EMPLOYMENT as $key => $label ) {
+			$options .= '<option value="' . esc_attr( $key ) . '"' . selected( $data['employment'], $key, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		printf(
+			'<p class="hs-jobs-field"><label for="hs-vacancy-employment">Занятость</label><select id="hs-vacancy-employment" name="%1$s[employment]" aria-describedby="hs-vacancy-employment-help">%2$s</select><span class="description" id="hs-vacancy-employment-help">Для поиска вакансий в Google. На странице не показывается.</span></p>',
+			esc_attr( self::FIELD ),
+			$options // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
+		);
+	}
+
+	/**
 	 * Closing date input.
 	 *
 	 * @param array<string, mixed> $data Values.
@@ -234,6 +252,8 @@ final class HS_Jobs_Admin {
 		unset( $columns['date'] );
 		$columns['hs_pay']    = 'Оплата';
 		$columns['hs_status'] = 'Приём откликов';
+		$columns['hs_views']  = 'Просмотры';
+		$columns['hs_apps']   = 'Отклики';
 		if ( null !== $date ) {
 			$columns['date'] = $date;
 		}
@@ -247,6 +267,25 @@ final class HS_Jobs_Admin {
 	 * @param int    $post_id Vacancy ID.
 	 */
 	public static function column( string $column, int $post_id ): void {
+		if ( 'hs_views' === $column ) {
+			echo esc_html( number_format_i18n( HS_Jobs_Model::views( $post_id ) ) );
+			return;
+		}
+		if ( 'hs_apps' === $column ) {
+			$counts = HS_Jobs_Applications::vacancy_counts()[ $post_id ] ?? array(
+				'total' => 0,
+				'new'   => 0,
+			);
+			if ( 0 === $counts['total'] ) {
+				echo '<span aria-hidden="true">—</span><span class="screen-reader-text">Нет откликов</span>';
+				return;
+			}
+			echo '<a href="' . esc_url( HS_Jobs_Applications_Admin::url( array( 'vacancy' => $post_id ) ) ) . '">' . esc_html( number_format_i18n( $counts['total'] ) ) . '</a>';
+			if ( $counts['new'] > 0 ) {
+				echo ' <span class="hs-jobs-state is-new">+' . esc_html( number_format_i18n( $counts['new'] ) . ' ' . HS_Jobs_List::plural( $counts['new'], 'новый', 'новых', 'новых' ) ) . '</span>';
+			}
+			return;
+		}
 		$data = HS_Jobs_Model::fields( $post_id );
 		if ( 'hs_pay' === $column ) {
 			echo esc_html( '' !== $data['pay'] ? trim( $data['pay'] . ' ' . $data['pay_unit'] ) : 'Обсуждается' );
