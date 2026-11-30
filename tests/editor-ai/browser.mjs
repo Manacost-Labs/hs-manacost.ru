@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium, expect } from '@playwright/test';
+import { revealEditorButton, waitForFocusReturn } from '../support/editor-menus.mjs';
 
 assert.equal(process.env.HS_EDITOR_AI_TEST_DISPOSABLE, '1');
 const port = process.env.WP_TEST_PORT ?? '8888';
@@ -41,7 +42,7 @@ try {
     range.setStart(node, start); range.setEnd(node, start + value.length);
     editor.selection.setRng(range);
   }, text);
-  const open = mode => page.locator(`.hs-editor-ai-open[data-mode="${mode}"]`).click();
+  const open = async mode => (await revealEditorButton(page.locator(`.hs-editor-ai-open[data-mode="${mode}"]`))).click();
   const run = async () => {
     await dialog.getByRole('button', { name: 'Отправить текст', exact: true }).click();
     await expect(dialog.locator('#hs-editor-ai-status')).toContainText('Предложение готово');
@@ -143,7 +144,7 @@ try {
     await page.keyboard.press('Tab');
     assert.ok(await dialog.evaluate(element => element.contains(document.activeElement)));
     await page.keyboard.press('Escape');
-    await expect(page.locator('.hs-editor-ai-open[data-mode="proofread"]')).toBeFocused();
+    await waitForFocusReturn(page.locator('.hs-editor-ai-open[data-mode="proofread"]'));
     report.widths.push(width);
   }
   await page.setViewportSize({ width: 720, height: 450 });
@@ -168,14 +169,14 @@ try {
     editor.selection.select(editor.getBody().firstChild);
     editor.save();
   });
-  await touchPage.locator('.hs-editor-ai-open[data-mode="proofread"]').tap();
+  await (await revealEditorButton(touchPage.locator('.hs-editor-ai-open[data-mode="proofread"]'))).tap();
   const touchDialog = touchPage.locator('#hs-editor-ai-dialog');
   await touchDialog.getByRole('button', { name: 'Отправить текст', exact: true }).tap();
   await expect(touchDialog.locator('#hs-editor-ai-status')).toContainText('Предложение готово');
   await touchDialog.getByRole('button', { name: 'Применить изменения' }).tap();
   assert.match(await touchPage.evaluate(() => window.tinymce.get('content').getContent()), /3 маны/);
   await touchPage.setViewportSize({ width: 844, height: 390 });
-  await touchPage.locator('.hs-editor-ai-open[data-mode="proofread"]').tap();
+  await (await revealEditorButton(touchPage.locator('.hs-editor-ai-open[data-mode="proofread"]'))).tap();
   await expect(touchDialog.getByRole('button', { name: 'Закрыть', exact: true })).toBeVisible();
   await touchPage.setViewportSize({ width: 390, height: 844 });
   // Isolate dialog geometry when a legacy panel widens the phone layout.

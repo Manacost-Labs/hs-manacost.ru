@@ -1,6 +1,6 @@
 <?php
 /**
- * Integration fixture: production TinyMCE Advanced rows and a published article.
+ * Integration fixture: production TinyMCE Advanced rows, two published articles and an icon image.
  *
  * Run through `wp eval-file`; prints the fixture JSON consumed by browser.mjs.
  *
@@ -36,9 +36,40 @@ if ( is_wp_error( $hs_toolbar_post ) ) {
 	exit( 1 );
 }
 
+// A second article for the selection toolbar, which changes the markup on purpose.
+$hs_toolbar_format = wp_insert_post(
+	array(
+		'post_title'   => 'Оформление выделения',
+		'post_content' => "Первый абзац для значка.\n\nВторой абзац для цвета.",
+		'post_status'  => 'publish',
+		'post_author'  => $hs_toolbar_admin ? $hs_toolbar_admin->ID : 1,
+	),
+	true
+);
+// One image in the media library to pick as the icon.
+require_once ABSPATH . 'wp-admin/includes/image.php';
+$hs_toolbar_upload = wp_upload_bits( 'hs-toolbar-icon.png', null, (string) file_get_contents( ABSPATH . 'wp-includes/images/w-logo-blue.png' ) );
+$hs_toolbar_icon   = empty( $hs_toolbar_upload['error'] ) ? wp_insert_attachment(
+	array(
+		'post_mime_type' => 'image/png',
+		'post_title'     => 'Значок для строки',
+		'post_status'    => 'inherit',
+	),
+	$hs_toolbar_upload['file'],
+	0,
+	true
+) : new WP_Error( 'upload', (string) $hs_toolbar_upload['error'] );
+if ( is_wp_error( $hs_toolbar_format ) || is_wp_error( $hs_toolbar_icon ) ) {
+	fwrite( STDERR, is_wp_error( $hs_toolbar_format ) ? $hs_toolbar_format->get_error_message() : $hs_toolbar_icon->get_error_message() );
+	exit( 1 );
+}
+wp_update_attachment_metadata( $hs_toolbar_icon, wp_generate_attachment_metadata( $hs_toolbar_icon, $hs_toolbar_upload['file'] ) );
+
 echo wp_json_encode(
 	array(
 		'post'    => $hs_toolbar_post,
 		'content' => get_post_field( 'post_content', $hs_toolbar_post, 'raw' ),
+		'format'  => $hs_toolbar_format,
+		'icon'    => $hs_toolbar_icon,
 	)
 );

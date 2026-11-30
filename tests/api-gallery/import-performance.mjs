@@ -1,5 +1,6 @@
 import {writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
+import {revealEditorButton} from '../support/editor-menus.mjs';
 
 export async function measureImports(page) {
  const samples=[];
@@ -7,7 +8,7 @@ export async function measureImports(page) {
  await page.reload({waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.tinymce?.get('content')?.initialized);
  for(let sample=0;sample<=5;sample+=1) {
-  await page.getByRole('button',{name:'Создать галерею из API',exact:true}).click();
+  await (await revealEditorButton(page.getByRole('button',{name:'Создать галерею из API',exact:true}))).click();
   await page.locator('#hs-api-gallery-library').selectOption('trinkets');
   await page.waitForFunction(()=>document.querySelectorAll('#hs-api-gallery-results .hs-api-gallery__item').length===80);
   const wanted=Array.from({length:6},(_,i)=>`TEST_TRINKET_${40+sample*6+i}`);
@@ -64,12 +65,12 @@ export async function measureImports(page) {
  // Restore a fresh editor so benchmark caches cannot affect later UI scenarios.
  await page.reload({waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.tinymce?.get('content')?.initialized);
- await page.getByRole('button',{name:'Создать галерею из API',exact:true}).click();
+ await (await revealEditorButton(page.getByRole('button',{name:'Создать галерею из API',exact:true}))).click();
  await page.getByText(/^(?:Загружено|Найдено): 2$/).waitFor();
 }
 
 async function distinctFiles(page) {
- await page.getByRole('button',{name:'Создать галерею из API',exact:true}).click();
+ await (await revealEditorButton(page.getByRole('button',{name:'Создать галерею из API',exact:true}))).click();
  for(const library of ['heroes','coins']) {
   await page.locator('#hs-api-gallery-library').selectOption(library);
   await page.waitForFunction(()=>document.querySelectorAll('#hs-api-gallery-results .hs-api-gallery__item').length===2);
@@ -83,7 +84,7 @@ async function distinctFiles(page) {
 }
 
 async function retryAndCancel(page) {
- await page.getByRole('button',{name:'Создать галерею из API',exact:true}).click();
+ await (await revealEditorButton(page.getByRole('button',{name:'Создать галерею из API',exact:true}))).click();
  await page.locator('#hs-api-gallery-more').click();
  await page.waitForFunction(()=>document.querySelectorAll('#hs-api-gallery-results .hs-api-gallery__item').length===137);
  for(let i=119;i<125;i+=1)await page.locator('#hs-api-gallery-results input[type=checkbox]').nth(i).check();
@@ -111,7 +112,7 @@ async function retryAndCancel(page) {
  assert.equal(new Set(await page.evaluate(()=>wp.media.frame.state('gallery-edit').get('library').pluck('id'))).size,6);
  await page.locator('.media-modal:visible .media-modal-close').click();await page.unroute('**/admin-ajax.php',fault);
 
- await page.getByRole('button',{name:'Создать галерею из API',exact:true}).click();
+ await (await revealEditorButton(page.getByRole('button',{name:'Создать галерею из API',exact:true}))).click();
  await page.locator('#hs-api-gallery-more').click();
  await page.waitForFunction(()=>document.querySelectorAll('#hs-api-gallery-results .hs-api-gallery__item').length===137);
  for(let i=129;i<135;i+=1)await page.locator('#hs-api-gallery-results input[type=checkbox]').nth(i).check();
@@ -124,7 +125,7 @@ async function retryAndCancel(page) {
  await page.route('**/admin-ajax.php',hold);
  await page.getByRole('button',{name:'Настроить галерею',exact:true}).click();await both;
  await page.locator('#hs-api-gallery-close').click();
- await page.getByRole('button',{name:'Создать галерею из API',exact:true}).click();
+ await (await revealEditorButton(page.getByRole('button',{name:'Создать галерею из API',exact:true}))).click();
  assert.equal(await page.locator('#hs-api-gallery-results input:checked').count(),0);
  release();await page.waitForFunction(()=>!document.querySelector('#hs-api-gallery-library').disabled);
  assert.equal(count,2,'Cancel stops the remaining queue');assert.equal(await page.locator('.media-modal:visible').count(),0);

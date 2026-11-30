@@ -16,6 +16,19 @@ PHP_BINARY = shutil.which("php") or "/usr/bin/php"
 
 def group(label: str, buttons: str) -> str:
     return f'<span class="hs-editor-toolbar__group" role="group" aria-label="{label}">{buttons}</span>'
+
+
+def menu(menu_id: str, label: str, icon: str, buttons: str) -> str:
+    return (
+        f'<div class="hs-editor-toolbar__menu"><button type="button" class="button hs-editor-toolbar__toggle" '
+        f'id="{menu_id}-toggle" aria-expanded="false" aria-controls="{menu_id}">'
+        f'<span class="dashicons {icon}" aria-hidden="true"></span>{label}'
+        '<span class="dashicons dashicons-arrow-down-alt2 hs-editor-toolbar__caret" aria-hidden="true"></span></button>'
+        f'<div class="hs-editor-toolbar__panel" id="{menu_id}" role="group" aria-labelledby="{menu_id}-toggle" hidden>'
+        f'{buttons}</div></div>'
+    )
+
+
 DROPPED = {"copy", "cut", "paste", "wp_code", "fullscreen"}
 
 
@@ -33,13 +46,49 @@ class EditorToolbarTest(unittest.TestCase):
         assert completed.returncode == 0, completed.stdout + completed.stderr
         cls.result = json.loads(completed.stdout)
 
-    def test_media_row_groups_follow_dom_order(self) -> None:
+    def test_media_row_is_one_button_and_two_menus(self) -> None:
         self.assertEqual(
-            group("Медиа", "[Добавить медиафайл][Создать галерею из API][Вставить загрузку]")
-            + group("Вставка в текст", "[Вставить статью][Компонент Manacost][Картинка в строке][Вставить шорткод]")
-            + group("ИИ-помощник", "[Заполнить карты][Редактура EditorTeam][Пунктуация и опечатки]"),
+            group("Медиа", "[Добавить медиафайл]")
+            + menu(
+                "hs-editor-toolbar-insert", "Вставить", "dashicons-plus-alt2",
+                "[Вставить статью][Компонент Manacost][Картинка в строке][Вставить шорткод]"
+                "[Создать галерею из API][Вставить загрузку]",
+            )
+            + menu(
+                "hs-editor-toolbar-ai", "ИИ-помощник", "dashicons-lightbulb",
+                "[Заполнить карты][Редактура EditorTeam][Пунктуация и опечатки]",
+            ),
             self.result["arranged"],
         )
+
+    def test_colour_pickers_start_with_the_site_colours(self) -> None:
+        arranged = self.result["production"]
+        for picker, first in (("forecolor", ["000000", "Чёрный", "003366", "Тёмно-синий"]), ("backcolor", ["ECDAB3", "Бежевый", "F8E6BE", "Светло-бежевый"])):
+            with self.subTest(picker=picker):
+                colours = json.loads(arranged[f"{picker}_map"])
+                self.assertEqual(first, colours[:4])
+                # Eight site colours, then TinyMCE's 39 standard ones unchanged.
+                self.assertEqual(94, len(colours))
+                self.assertEqual(["000000", "Black", "993300", "Burnt orange"], colours[16:20])
+                self.assertEqual(["CC99FF", "Plum"], colours[-2:])
+                # 47 colours plus «No color» fill 6 rows of 8: every cell is shown.
+                self.assertEqual(6, arranged[f"{picker}_rows"])
+        own = self.result["own_colors"]
+        self.assertEqual('["000000","Black"]', own["textcolor_map"])
+        self.assertNotIn("forecolor_map", own)
+        self.assertNotIn("forecolor_map", self.result["other"])
+
+    def test_selection_toolbar_plugin_only_in_the_article_editor(self) -> None:
+        selection = self.result["selection"]
+        self.assertEqual("table.js", selection["content"]["table"])
+        self.assertRegex(selection["content"]["hs_selection_toolbar"], r"/hs-editor-toolbar/selection\.js\?ver=\d+$")
+        self.assertEqual([], selection["excerpt"])
+        self.assertEqual([], selection["attachment"])
+        script = (ROOT / "wordpress/mu-plugins/hs-editor-toolbar/selection.js").read_text(encoding="utf-8")
+        # WordPress's inline-toolbar helper: same positioning, Esc and Alt+F8 as the image toolbar.
+        self.assertIn("editor.wp._createToolbar(buttons)", script)
+        for button in ("'bold'", "'italic'", "'forecolor'", "'backcolor'", "'link'", "hs_icon_before", "'removeformat'"):
+            self.assertIn(button, script)
 
     def test_media_row_is_untouched_outside_article_screens_and_other_editors(self) -> None:
         self.assertTrue(self.result["untouched"].startswith("[Добавить медиафайл][Вставить статью]"))
@@ -97,6 +146,7 @@ class EditorToolbarTest(unittest.TestCase):
     def test_assets_are_scoped_to_the_article_editor(self) -> None:
         source = PLUGIN.read_text(encoding="utf-8")
         self.assertIn("array( 'post.php', 'post-new.php' )", source)
+        self.assertIn("'hs-editor-toolbar/toolbar.js', __FILE__ ), array( 'jquery' ), (string) filemtime( $dir . 'toolbar.js' ), true", source)
         self.assertIn("'post' === $screen->base", source)
         self.assertIn("self::EDITOR_ID !== $editor_id", source)
         css = CSS.read_text(encoding="utf-8")

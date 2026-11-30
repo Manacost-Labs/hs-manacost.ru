@@ -52,6 +52,18 @@ function __( $text, $domain = null ) {
 function esc_attr( $text ) {
 	return htmlspecialchars( (string) $text, ENT_QUOTES );
 }
+function esc_html( $text ) {
+	return htmlspecialchars( (string) $text, ENT_QUOTES );
+}
+function wp_json_encode( $data ) {
+	return json_encode( $data, JSON_UNESCAPED_UNICODE );
+}
+function plugins_url( $path, $plugin ) {
+	return 'https://example.test/wp-content/mu-plugins/' . $path;
+}
+function add_query_arg( $key, $value, $url ) {
+	return $url . '?' . $key . '=' . $value;
+}
 
 // Media-row callbacks as production registers them (core, MU-plugins, then regular plugins).
 function media_buttons( $editor_id = 'content' ) {
@@ -108,6 +120,7 @@ $untouched = $render();
 $screen->post_type = 'attachment';
 HS_Editor_Toolbar::arrange_media_buttons();
 $other_type = $render();
+$selection_other_type = HS_Editor_Toolbar::selection_plugin( array(), 'content' );
 $screen->post_type = 'post';
 HS_Editor_Toolbar::arrange_media_buttons();
 $arranged = $render();
@@ -139,6 +152,12 @@ echo json_encode(
 		'core'       => HS_Editor_Toolbar::arrange_tinymce( $core, 'content' ),
 		'other'      => HS_Editor_Toolbar::arrange_tinymce( $production, 'excerpt' ),
 		'empty'      => HS_Editor_Toolbar::arrange_tinymce( array( 'toolbar1' => '', 'toolbar2' => '' ), 'content' ),
+		'own_colors' => HS_Editor_Toolbar::arrange_tinymce( $production + array( 'textcolor_map' => '["000000","Black"]' ), 'content' ),
+		'selection'  => array(
+			'content'    => HS_Editor_Toolbar::selection_plugin( array( 'table' => 'table.js' ), 'content' ),
+			'excerpt'    => HS_Editor_Toolbar::selection_plugin( array(), 'excerpt' ),
+			'attachment' => $selection_other_type,
+		),
 	),
 	JSON_UNESCAPED_UNICODE
 );

@@ -5,6 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from '@playwright/test';
 import { finishAdminLogin } from '../../ops/performance/browser-admin-login.mjs';
 import { fixtureRequest, navigateWithNetworkRecovery } from '../../ops/performance/browser-fixture-request.mjs';
+import { revealEditorButton } from '../support/editor-menus.mjs';
 
 const base = process.env.WP_TEST_BASE_URL;
 if (base !== 'https://test.hs-manacost.ru') throw new Error('Article cards smoke is restricted to protected staging');
@@ -109,7 +110,7 @@ try {
   await editorReady();
   for (const source of ['manacost', 'koloda']) {
     report.stage = `picker-${source}`;
-    if (source === 'manacost') await resultsAfter(() => page.getByRole('button', { name: 'Вставить статью', exact: true }).click());
+    if (source === 'manacost') await resultsAfter(async () => (await revealEditorButton(page.getByRole('button', { name: 'Вставить статью', exact: true }))).click());
     if (await page.locator('#hs-ac-source').inputValue() !== source) {
       await resultsAfter(() => page.locator('#hs-ac-source').selectOption(source));
     }
@@ -141,7 +142,7 @@ try {
   await page.locator('#hs-ac-insert').click();
   await page.waitForFunction(() => !document.querySelector('#hs-article-cards-dialog').open);
   report.stage = 'insert-recent-list';
-  await resultsAfter(() => page.getByRole('button', { name: 'Вставить статью', exact: true }).click());
+  await resultsAfter(async () => (await revealEditorButton(page.getByRole('button', { name: 'Вставить статью', exact: true }))).click());
   await page.locator('#hs-ac-recent summary').click();
   await page.locator('.hs-ac-recent-choice').first().click();
   await page.locator('#hs-ac-reset-settings').click();
@@ -152,7 +153,7 @@ try {
   await page.waitForFunction(() => !document.querySelector('#hs-article-cards-dialog').open);
   await page.setViewportSize({ width: 1440, height: 1000 });
   report.stage = 'insert-folded';
-  await resultsAfter(() => page.getByRole('button', { name: 'Вставить статью', exact: true }).click());
+  await resultsAfter(async () => (await revealEditorButton(page.getByRole('button', { name: 'Вставить статью', exact: true }))).click());
   if (await page.locator('#hs-ac-source').inputValue() !== 'manacost') await resultsAfter(() => page.locator('#hs-ac-source').selectOption('manacost'));
   await page.locator('.hs-ac-choice').nth(0).click();
   await page.locator('.hs-ac-choice').nth(1).click();
@@ -165,7 +166,7 @@ try {
   report.components = ['alert', 'spoiler', 'quote', 'tabs', 'table', 'author'];
   report.stage = 'inline-image-open';
   await page.evaluate(() => { const editor = tinymce.get('content'); const p = editor.getBody().querySelector('p'); editor.selection.setCursorLocation(p.firstChild, 0); });
-  await page.getByRole('button', { name: 'Картинка в строке', exact: true }).click();
+  await (await revealEditorButton(page.getByRole('button', { name: 'Картинка в строке', exact: true }))).click();
   const media = page.locator('.media-modal');
   report.stage = 'inline-image-library';
   await media.getByRole('tab', { name: /Media Library|Библиотека файлов/ }).click();

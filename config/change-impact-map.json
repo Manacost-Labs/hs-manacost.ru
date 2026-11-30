@@ -348,7 +348,7 @@
       "checks": ["make admin-performance", "make integration", "make visual"]
     },
     {
-      "patterns": ["wordpress/mu-plugins/hs-editor-toolbar.php", "wordpress/mu-plugins/hs-editor-toolbar/**", "tests/test_editor_toolbar.py", "tests/fixtures/editor-toolbar.php", "tests/editor-toolbar/**", "ops/integration/editor-toolbar.sh"],
+      "patterns": ["wordpress/mu-plugins/hs-editor-toolbar.php", "wordpress/mu-plugins/hs-editor-toolbar/**", "tests/test_editor_toolbar.py", "tests/fixtures/editor-toolbar.php", "tests/editor-toolbar/**", "tests/support/editor-menus.mjs", "ops/integration/editor-toolbar.sh"],
       "owner": "wp-admin-editor",
       "classified": true,
       "risk": "medium",

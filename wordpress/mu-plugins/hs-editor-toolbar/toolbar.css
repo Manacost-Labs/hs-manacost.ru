@@ -1,6 +1,6 @@
 /*
- * Ряд кнопок над Classic Editor: группы «Медиа | Вставка | ИИ» с одинаковым зазором
- * между кнопками и заметно большим между группами. Группа переносится целиком.
+ * Ряд над Classic Editor: «Добавить медиафайл» и меню «Вставить ▾» и «ИИ-помощник ▾» в одну
+ * строку. Меню — кнопка-раскрывашка с панелью, в панели кнопки плагинов списком.
  * Высоту и отступы кнопок задаёт WordPress, поэтому на телефоне остаются его
  * увеличенные сенсорные размеры.
  */
@@ -8,7 +8,7 @@
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 12px 20px;
+	gap: 8px;
 	margin-bottom: 6px;
 }
 
@@ -16,12 +16,75 @@
 	display: inline-flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 6px;
+	gap: 8px;
 }
 
 #wp-content-media-buttons .hs-editor-toolbar__group:empty,
-#wp-content-media-buttons .hs-editor-toolbar__group:not(:has(> *)) {
+#wp-content-media-buttons .hs-editor-toolbar__group:not(:has(> *)),
+#wp-content-media-buttons .hs-editor-toolbar__menu[hidden],
+#wp-content-media-buttons .hs-editor-toolbar__menu:not(:has(.hs-editor-toolbar__panel > *)) {
 	display: none;
+}
+
+#wp-content-media-buttons .hs-editor-toolbar__menu {
+	position: relative;
+	display: inline-flex;
+}
+
+#wp-content-media-buttons .hs-editor-toolbar__caret {
+	transition: transform 0.15s ease;
+}
+
+#wp-content-media-buttons .hs-editor-toolbar__menu.is-open .hs-editor-toolbar__caret {
+	transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#wp-content-media-buttons .hs-editor-toolbar__caret {
+		transition: none;
+	}
+}
+
+#wp-content-media-buttons .hs-editor-toolbar__panel {
+	position: absolute;
+	z-index: 100;
+	top: calc(100% + 4px);
+	left: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 2px;
+	min-width: 100%;
+	padding: 4px;
+	box-sizing: border-box;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+	box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+
+#wp-content-media-buttons .hs-editor-toolbar__panel[hidden] {
+	display: none;
+}
+
+#wp-content-media-buttons .hs-editor-toolbar__panel.is-end {
+	right: 0;
+	left: auto;
+}
+
+/* Кнопки плагинов в панели выглядят как пункты списка; фокус-рамка WordPress остаётся. */
+#wp-content-media-buttons .hs-editor-toolbar__panel .button {
+	justify-content: flex-start;
+	width: 100%;
+	color: #1d2327;
+	background: transparent;
+	border-color: transparent;
+}
+
+#wp-content-media-buttons .hs-editor-toolbar__panel .button:hover,
+#wp-content-media-buttons .hs-editor-toolbar__panel .button:focus {
+	color: #0a4b78;
+	background: #f0f6fc;
 }
 
 #wp-content-media-buttons .button {

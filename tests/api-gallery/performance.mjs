@@ -1,5 +1,6 @@
 import {writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
+import {revealEditorButton} from '../support/editor-menus.mjs';
 
 // Measure the owned authenticated AJAX journey, not production navigation.
 export async function measurePicker(page) {
@@ -9,7 +10,7 @@ export async function measurePicker(page) {
  for(let sample=0;sample<=sampleCount;sample+=1) {
   await page.reload({waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.tinymce?.get('content')?.initialized);
-  await page.getByRole('button',{name:'Создать галерею из API',exact:true}).click();
+  await (await revealEditorButton(page.getByRole('button',{name:'Создать галерею из API',exact:true}))).click();
   await page.getByText('Найдено: 2',{exact:true}).waitFor();
   await page.waitForFunction(()=>[...document.querySelectorAll('#hs-api-gallery-results img')].every(i=>i.complete&&i.naturalWidth>0));
   await page.waitForTimeout(150); // Same settled initial library in both revisions.
@@ -66,7 +67,7 @@ export async function measurePicker(page) {
   assert.equal(await first.getByRole('button',{name:/Повторить загрузку/}).isVisible(),false);
  }
  await page.locator('#hs-api-gallery-close').click();
- await page.getByRole('button',{name:'Создать галерею из API',exact:true}).click();
+ await (await revealEditorButton(page.getByRole('button',{name:'Создать галерею из API',exact:true}))).click();
  await page.locator('#hs-api-gallery-library').selectOption('constructed-cards');
  await page.getByText('Загружено: 2',{exact:true}).waitFor();
 }

@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import {measurePicker} from './performance.mjs';
 import {measureImports} from './import-performance.mjs';
+import {revealEditorButton} from '../support/editor-menus.mjs';
 const env=Object.fromEntries(readFileSync('.artifacts/integration/runtime.env','utf8').split('\n').filter(l=>l.includes('=')).map(l=>[l.slice(0,l.indexOf('=')),l.slice(l.indexOf('=')+1)]));
 const fixture=JSON.parse(readFileSync('.artifacts/api-gallery/integration-report.json','utf8'));
 const base=`http://127.0.0.1:${env.WP_TEST_PORT}`;
@@ -40,7 +41,7 @@ try {
  await page.waitForURL(/\/wp-admin\//);
  await page.goto(`${base}/wp-admin/post.php?post=${fixture.post_id}&action=edit`);
  await initialized();
- await page.getByRole('button',{name:'Создать галерею из API',exact:true}).click();
+ await (await revealEditorButton(page.getByRole('button',{name:'Создать галерею из API',exact:true}))).click();
  await page.locator('#hs-api-gallery-results input[type=checkbox]').first().waitFor();
  await page.getByText('Найдено: 2',{exact:true}).waitFor();
  assert.equal(await page.locator('#hs-api-gallery-more').isVisible(),false,'No redundant pagination after last page');
@@ -116,13 +117,13 @@ try {
  report.inserted=await content();
  assert.match(report.inserted,/hs_ratings="1"/);assert.match(report.inserted,/columns="2"/);assert.match(report.inserted,/size="full"/);
  // Each creation session starts empty, including after cancelling native settings.
- await page.getByRole('button',{name:'Создать галерею из API',exact:true}).click();
+ await (await revealEditorButton(page.getByRole('button',{name:'Создать галерею из API',exact:true}))).click();
  assert.equal(await page.locator('#hs-api-gallery-results input:checked').count(),0);
  await page.locator('#hs-api-gallery-results input[type=checkbox]').first().check();
  await page.getByRole('button',{name:'Настроить галерею',exact:true}).click();
  await page.locator('.media-modal:visible select[data-setting="columns"]').waitFor();
  await page.locator('.media-modal:visible .media-modal-close').click();
- await page.getByRole('button',{name:'Создать галерею из API',exact:true}).click();
+ await (await revealEditorButton(page.getByRole('button',{name:'Создать галерею из API',exact:true}))).click();
  assert.equal(await page.locator('#hs-api-gallery-results input:checked').count(),0,'Cancelled gallery selection must not leak into the next gallery');
  assert.equal(await page.locator('#hs-api-gallery-create').isDisabled(),true);
  await page.locator('#hs-api-gallery-close').click();
@@ -138,12 +139,12 @@ try {
   await route.continue();
  };
  await page.route('**/admin-ajax.php',delayImport);
- await page.getByRole('button',{name:'Создать галерею из API',exact:true}).click();
+ await (await revealEditorButton(page.getByRole('button',{name:'Создать галерею из API',exact:true}))).click();
  await page.locator('#hs-api-gallery-library').selectOption('heroes');
  await page.locator('#hs-api-gallery-results input[type=checkbox]').first().check();
  await page.getByRole('button',{name:'Настроить галерею',exact:true}).click();
  await importReached;await page.locator('#hs-api-gallery-close').click();
- await page.getByRole('button',{name:'Создать галерею из API',exact:true}).click();
+ await (await revealEditorButton(page.getByRole('button',{name:'Создать галерею из API',exact:true}))).click();
  assert.equal(await page.locator('#hs-api-gallery-results input:checked').count(),0);
  releaseImport();await page.waitForFunction(()=>!document.querySelector('#hs-api-gallery-library').disabled);
  assert.equal(await page.locator('.media-modal:visible').count(),0,'Cancelled import cannot reopen native settings in a fresh session');
@@ -156,7 +157,7 @@ try {
   const editor=tinymce.get('content');editor.setContent(editor.getContent()+'<p>Вторая галерея</p>');
   const paragraph=editor.getBody().lastElementChild;editor.selection.setCursorLocation(paragraph,paragraph.childNodes.length);editor.focus();
  });
- await page.getByRole('button',{name:'Создать галерею из API',exact:true}).click();
+ await (await revealEditorButton(page.getByRole('button',{name:'Создать галерею из API',exact:true}))).click();
  await page.locator('#hs-api-gallery-library').selectOption('constructed-cards');
  await page.locator('#hs-api-gallery-results input[type=checkbox]').nth(1).check();
  await page.getByRole('button',{name:'Настроить галерею',exact:true}).click();
@@ -268,7 +269,7 @@ try {
  await authorPage.locator('#user_pass').fill(env.WP_TEST_AUTHOR_PASSWORD);
  await authorPage.getByRole('button',{name:'Log In',exact:true}).click();await authorPage.waitForURL(/\/wp-admin\//);
  await authorPage.goto(`${base}/wp-admin/post.php?post=${fixture.author_post_id}&action=edit`);
- await authorPage.getByRole('button',{name:'Создать галерею из API',exact:true}).click();
+ await (await revealEditorButton(authorPage.getByRole('button',{name:'Создать галерею из API',exact:true}))).click();
  await authorPage.locator('#hs-api-gallery-results input[type=checkbox]').first().waitFor();
  await authorPage.locator('#hs-api-gallery-results input[type=checkbox]').first().check();
  await authorPage.getByRole('button',{name:'Настроить галерею',exact:true}).click();
