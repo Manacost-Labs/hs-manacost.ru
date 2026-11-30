@@ -1475,6 +1475,20 @@
         "line": 724
       },
       {
+        "name": "hs_ad_rates",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-ad-rates/model.php",
+        "line": 97
+      },
+      {
+        "name": "hs_ad_rates",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-manacost-ad-rates/model.php",
+        "line": 109
+      },
+      {
         "name": "hs_api_gallery_schema",
         "resolved": true,
         "api": "get_option",
@@ -2233,6 +2247,20 @@
         "line": 16
       },
       {
+        "name": "hs_ad_formats",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-manacost-ad-rates/render.php",
+        "line": 35
+      },
+      {
+        "name": "hs_ad_value",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-manacost-ad-rates/render.php",
+        "line": 36
+      },
+      {
         "name": "hs_arena_decks",
         "resolved": true,
         "api": "add_shortcode",
@@ -2800,6 +2828,20 @@
       }
     ],
     "capabilities": [
+      {
+        "name": "@constant:HS_Ad_Rates_Model::CAP",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-manacost-ad-rates/admin.php",
+        "line": 58
+      },
+      {
+        "name": "@constant:HS_Ad_Rates_Model::CAP",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-manacost-ad-rates/admin.php",
+        "line": 84
+      },
       {
         "name": "@constant:HS_Jobs_Model::CAP",
         "resolved": false,
