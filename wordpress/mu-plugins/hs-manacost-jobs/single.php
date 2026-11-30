@@ -114,6 +114,7 @@ final class HS_Jobs_Single {
 				$html .= '<h2>' . esc_html( $heading ) . '</h2>' . self::checks( $vacancy[ $key ], 'bonus' === $key );
 			}
 		}
+		$html .= HS_Jobs_Examples::html( (array) $vacancy['examples'] );
 		return $html . '<h2>Как проходит отбор</h2><div class="mcj-mini"><span><i>1</i>Отклик</span><em>→</em><span><i>2</i>Тестовое</span><em>→</em><span><i>3</i>Созвон 15 мин</span><em>→</em><span><i>4</i>Старт</span></div>';
 	}
 

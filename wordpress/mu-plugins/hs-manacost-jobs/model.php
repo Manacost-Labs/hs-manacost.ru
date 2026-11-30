@@ -214,6 +214,7 @@ final class HS_Jobs_Model {
 		$data['until']      = self::clean_date( $data['until'] );
 		$employment         = $input['employment'] ?? '';
 		$data['employment'] = is_string( $employment ) && isset( self::EMPLOYMENT[ $employment ] ) ? $employment : '';
+		$data['examples']   = HS_Jobs_Examples::clean( $input['examples'] ?? array() );
 		return $data;
 	}
 
