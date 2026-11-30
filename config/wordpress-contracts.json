@@ -1026,6 +1026,27 @@
         "line": 487
       },
       {
+        "name": "_hs_media_favorite",
+        "resolved": true,
+        "api": "update_post_meta",
+        "file": "wordpress/mu-plugins/hs-media-favorites.php",
+        "line": 91
+      },
+      {
+        "name": "_hs_media_favorite",
+        "resolved": true,
+        "api": "delete_post_meta",
+        "file": "wordpress/mu-plugins/hs-media-favorites.php",
+        "line": 93
+      },
+      {
+        "name": "_hs_media_favorite",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-media-favorites.php",
+        "line": 135
+      },
+      {
         "name": "_hs_media_upload_accelerator_error",
         "resolved": true,
         "api": "update_post_meta",
@@ -4088,6 +4109,20 @@
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-article-cards/admin.php",
         "line": 72
+      },
+      {
+        "name": "upload_files",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-media-favorites.php",
+        "line": 81
+      },
+      {
+        "name": "upload_files",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-media-favorites.php",
+        "line": 105
       }
     ]
   }

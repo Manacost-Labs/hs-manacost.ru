@@ -358,6 +358,16 @@
       "checks": ["make code-quality", "bash ops/integration/editor-toolbar.sh", "make visual"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-media-favorites.php", "wordpress/mu-plugins/hs-media-favorites/**", "tests/test_media_favorites.py", "tests/fixtures/media-favorites.php", "tests/media-favorites/**", "ops/integration/media-favorites.sh"],
+      "owner": "wp-admin-media",
+      "classified": true,
+      "risk": "medium",
+      "surfaces": ["wp-admin", "media", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-admin-ui", "wordpress-accessibility", "playwright"],
+      "checks": ["make code-quality", "bash ops/integration/media-favorites.sh", "make visual"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-dashboard-latest-decks.php"],
       "owner": "dashboard-latest-decks",
       "classified": true,
