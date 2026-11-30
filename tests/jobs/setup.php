@@ -58,6 +58,15 @@ $ids   = array(
 	'password' => jobs_vacancy( 'Закрытая паролем', 'parol', 'publish', $categories['edit'], array_merge( $base, array( 'summary' => 'Секретное описание' ) ), 4 ),
 );
 wp_update_post( array( 'ID' => $ids['password'], 'post_password' => 'fixture-only' ) );
+update_post_meta( $ids['guides'], HS_Jobs_Model::VIEWS_META, 42 );
+update_post_meta( $ids['montage'], HS_Jobs_Model::META, HS_Jobs_Model::sanitize( array_merge( HS_Jobs_Model::fields( $ids['montage'] ), array( 'until' => gmdate( 'Y-m-d', time() + 30 * DAY_IN_SECONDS ) ) ) ) );
+HS_Jobs_Applications::install();
+jobs_check( HS_Jobs_Applications::SCHEMA === get_option( HS_Jobs_Applications::SCHEMA_OPTION ), 'Applications table is installed' );
+jobs_check( (bool) wp_next_scheduled( HS_Jobs_Applications::CRON ), 'Hourly job is scheduled' );
+// A raw row that skipped input sanitizing guards the admin screens' output escaping.
+global $wpdb;
+$jobs_now = gmdate( 'Y-m-d H:i:s' );
+$wpdb->insert( HS_Jobs_Applications::table(), array( 'vacancy_id' => $ids['wp'], 'vacancy_title' => '<img src=x onerror="window.__hsJobsXss=5">', 'name' => '<img src=x onerror="window.__hsJobsXss=6">Икс', 'telegram' => 'xss_row', 'email' => '', 'portfolio' => 'javascript:window.__hsJobsXss=7', 'about' => '<script>window.__hsJobsXss=8</script>', 'note' => '"><svg onload="window.__hsJobsXss=9">', 'status' => 'rejected', 'created_at' => $jobs_now, 'updated_at' => $jobs_now ) );
 $page  = wp_insert_post(
 	array(
 		'post_type'    => 'page',

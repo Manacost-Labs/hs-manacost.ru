@@ -226,7 +226,6 @@ body:has(#mc-jobs) .td-page-header{display:none}
 #mc-jobs .mcj-hot.is-closed{background:#fde8e8;color:#9b1c1c}
 #mc-jobs a.mcj-back:hover{color:var(--navy)}
 #mc-jobs .mcj-form.is-closed .mcj-ring{background:var(--soft);color:var(--muted)}
-#mc-jobs .mcj-ok .mcj-ring{background:#fff4dc;color:var(--gold)}
 #mc-jobs .mcj-form.is-closed{position:static}
 #mc-jobs .mcj-open{max-width:520px;margin:18px auto 0}
 #mc-jobs .mcj-open .mcj-form{position:static}
@@ -238,3 +237,7 @@ body:has(#mc-jobs) .td-page-header{display:none}
 #mc-jobs .mcj-cnt{margin-top:-8px}
 #mc-jobs .mcj-ok:focus{outline:none}
 #mc-jobs .mcj-ok:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
+#mc-jobs .mcj-form-h p.mcj-until{margin-top:6px;font-weight:600;color:#ffd27a}
+#mc-jobs .mcj-hp{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+#mc-jobs .mcj-agree a{color:inherit;text-decoration:underline}
+#mc-jobs .mcj-form form[aria-busy="true"] .mcj-btn{opacity:.7;cursor:progress}

@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 final class HS_Jobs_Single {
 
 	/** Section field => heading. */
-	private const SECTIONS = array(
+	public const SECTIONS = array(
 		'tasks'        => 'Чем предстоит заниматься',
 		'requirements' => 'Что мы ждём',
 		'bonus'        => 'Будет плюсом',
@@ -27,13 +27,14 @@ final class HS_Jobs_Single {
 	 * @param list<array<string, mixed>> $similar Other open vacancies.
 	 */
 	public static function html( array $vacancy, array $similar ): string {
-		$cat = $vacancy['category'];
-		return '<div id="mc-jobs" class="mcj-single" data-view="detail">'
+		$cat   = $vacancy['category'];
+		$views = 'publish' === $vacancy['status'] ? ' data-views="' . esc_attr( (string) $vacancy['id'] ) . '"' : '';
+		return '<div id="mc-jobs" class="mcj-single" data-view="detail"' . $views . '>'
 			. '<a class="mcj-back" href="' . esc_url( HS_Jobs_Render::list_url() ) . '">' . HS_Jobs_Render::icon( 'arrow' ) . 'Все вакансии</a>'
 			. self::head( $vacancy )
 			. '<div class="mcj-cols" style="--c:' . esc_attr( (string) $cat['color'] ) . '">'
 			. '<div class="mcj-body">' . self::body( $vacancy ) . '</div>'
-			. ( $vacancy['open'] ? HS_Jobs_Render::form( (string) $vacancy['id'], (string) $vacancy['title'] ) : self::closed() )
+			. ( $vacancy['open'] ? HS_Jobs_Render::form( (string) $vacancy['id'], (string) $vacancy['title'], (string) $vacancy['until'] ) : self::closed() )
 			. '</div>'
 			. self::similar( $similar )
 			. '<div class="mcj-toast" role="status" aria-live="polite"></div></div>';
