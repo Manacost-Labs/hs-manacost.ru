@@ -1,0 +1,162 @@
+<?php
+/**
+ * Plugin Name: HS Manacost Nav Menu
+ * Description: Icons, short descriptions and the home/search bookends for the header menu.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Decorates the «Шапка» menu without a custom walker.
+ *
+ * Data lives in the menu itself: the «CSS-классы» field holds `hs-ico-<name>`
+ * (icon) and `hs-nav-heading` (column title), the «Описание» field holds the
+ * one-line hint shown in desktop dropdowns. Unknown items render unchanged.
+ */
+final class HS_Manacost_Nav_Menu {
+
+	public const VERSION      = '1.0.0';
+	private const HANDLE      = 'hs-manacost-nav-menu';
+	private const LOCATION    = 'header-menu';
+	private const DESKTOP     = 'sf-menu';
+	private const MOBILE      = 'td-mobile-main-menu';
+	private const ICON_CLASS  = '/^hs-ico-([a-z0-9-]{2,32})$/';
+	private const HEADING     = 'hs-nav-heading';
+	private const DESC_LENGTH = 90;
+
+	/** Hook registration; front end only. */
+	public static function register(): void {
+		if ( is_admin() ) {
+			return;
+		}
+		add_filter( 'walker_nav_menu_start_el', array( self::class, 'decorate' ), 10, 4 );
+		add_filter( 'wp_nav_menu_items', array( self::class, 'mobile_search' ), 5, 2 );
+		add_action( 'wp_enqueue_scripts', array( self::class, 'assets' ) );
+		add_filter( 'style_loader_tag', array( self::class, 'skip_minify' ), 10, 2 );
+		add_filter( 'perfmatters_minify_css_exclusions', array( self::class, 'perfmatters_exclusions' ) );
+	}
+
+	/** Header stylesheet; dropdown rules must survive unused-CSS removal, so it stays a separate file. */
+	public static function assets(): void {
+		wp_enqueue_style( self::HANDLE, plugin_dir_url( __FILE__ ) . 'hs-manacost-nav-menu/nav-menu.css', array(), self::VERSION );
+	}
+
+	/**
+	 * Keeps the versioned file out of combined CSS caches.
+	 *
+	 * @param string $html   Stylesheet tag.
+	 * @param string $handle Stylesheet handle.
+	 */
+	public static function skip_minify( string $html, string $handle ): string {
+		return self::HANDLE === $handle ? str_replace( '<link ', '<link data-no-minify="1" ', $html ) : $html;
+	}
+
+	/**
+	 * Perfmatters must not rewrite the dropdown styles: they match only on hover.
+	 *
+	 * @param array<int, string> $exclusions Existing exclusions.
+	 * @return array<int, string>
+	 */
+	public static function perfmatters_exclusions( array $exclusions ): array {
+		$exclusions[] = 'hs-manacost-nav-menu/nav-menu.css';
+		return array_values( array_unique( $exclusions ) );
+	}
+
+	/**
+	 * Adds the icon and, in desktop dropdowns, the description to one item.
+	 *
+	 * @param mixed $output Item markup from the walker.
+	 * @param mixed $item   Menu item.
+	 * @param mixed $depth  Nesting level.
+	 * @param mixed $args   wp_nav_menu() arguments.
+	 */
+	public static function decorate( $output, $item, $depth, $args ): string {
+		$output = (string) $output;
+		if ( ! is_object( $item ) || ! is_object( $args ) || self::LOCATION !== ( $args->theme_location ?? '' ) ) {
+			return $output;
+		}
+		$classes = isset( $item->classes ) && is_array( $item->classes ) ? $item->classes : array();
+		$icon    = self::icon( $classes );
+		$desktop = self::DESKTOP === ( $args->menu_class ?? '' );
+		if ( $desktop && in_array( self::HEADING, $classes, true ) ) {
+			return '<span class="hs-nav-heading-label">' . esc_html( wp_strip_all_tags( (string) ( $item->title ?? '' ) ) ) . '</span>';
+		}
+		$desc = $desktop && (int) $depth > 0 ? self::description( $item ) : '';
+		if ( '' === $icon && '' === $desc ) {
+			return $output;
+		}
+		$open = self::anchor_end( $output );
+		if ( null === $open ) {
+			return $output;
+		}
+		$icon_html = '' === $icon ? '' : '<span class="hs-nav-ico hs-nav-ico--' . esc_attr( $icon ) . '" aria-hidden="true"></span>';
+		$output    = substr( $output, 0, $open ) . $icon_html . '<span class="hs-nav-text">' . substr( $output, $open );
+		$close     = strrpos( $output, '</a>' );
+		if ( false === $close ) {
+			return $output;
+		}
+		$desc_html = '' === $desc ? '' : '<span class="hs-nav-desc">' . esc_html( $desc ) . '</span>';
+		return substr( $output, 0, $close ) . $desc_html . '</span>' . substr( $output, $close );
+	}
+
+	/**
+	 * Puts a site search field at the top of the mobile menu panel.
+	 *
+	 * @param mixed $items Rendered items.
+	 * @param mixed $args  wp_nav_menu() arguments.
+	 */
+	public static function mobile_search( $items, $args ): string {
+		$items = (string) $items;
+		if ( ! is_object( $args ) || self::LOCATION !== ( $args->theme_location ?? '' ) || self::MOBILE !== ( $args->menu_class ?? '' ) ) {
+			return $items;
+		}
+		$form = '<li class="menu-item hs-nav-search"><form role="search" method="get" action="' . esc_url( home_url( '/' ) ) . '">'
+			. '<label class="screen-reader-text" for="hs-nav-search-field">Поиск по сайту</label>'
+			. '<input id="hs-nav-search-field" type="search" name="s" placeholder="Поиск по сайту" enterkeyhint="search" autocomplete="off">'
+			. '<button type="submit" aria-label="Найти"><span class="hs-nav-ico hs-nav-ico--search" aria-hidden="true"></span></button>'
+			. '</form></li>';
+		return $form . $items;
+	}
+
+	/**
+	 * Icon name from the item's CSS classes.
+	 *
+	 * @param array<int|string, mixed> $classes Item classes.
+	 */
+	public static function icon( array $classes ): string {
+		foreach ( $classes as $class ) {
+			if ( is_string( $class ) && 1 === preg_match( self::ICON_CLASS, $class, $match ) ) {
+				return $match[1];
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Plain one-line description, trimmed.
+	 *
+	 * @param object $item Menu item.
+	 */
+	private static function description( object $item ): string {
+		$text = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) ( $item->description ?? '' ) ) ) ?? '' );
+		return '' === $text ? '' : wp_html_excerpt( $text, self::DESC_LENGTH, '…' );
+	}
+
+	/**
+	 * Offset right after the opening `<a …>` tag, or null when there is no link.
+	 *
+	 * @param string $html Item markup.
+	 */
+	private static function anchor_end( string $html ): ?int {
+		$start = strpos( $html, '<a' );
+		if ( false === $start ) {
+			return null;
+		}
+		$end = strpos( $html, '>', $start );
+		return false === $end ? null : $end + 1;
+	}
+}
+
+HS_Manacost_Nav_Menu::register();
