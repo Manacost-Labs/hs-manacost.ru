@@ -5,7 +5,18 @@ const PRECACHE_URLS = [
   '/pwa-icons/icon-512.png'
 ];
 
+// The admin and the login page never use the offline page. Keeping them off the worker means a
+// page switch in wp-admin does not wait for the worker to start and relay the request.
+const isAdminPath = (pathname) => pathname.startsWith('/wp-admin/') || pathname === '/wp-admin' || pathname === '/wp-login.php';
+
 self.addEventListener('install', (event) => {
+  // Static routing (Chrome 123+): these requests go straight to the network without starting the worker.
+  if (typeof event.addRoutes === 'function' && typeof URLPattern === 'function') {
+    event.waitUntil(event.addRoutes(['/wp-admin', '/wp-admin/*', '/wp-login.php'].map((pathname) => ({
+      condition: { urlPattern: new URLPattern({ pathname }) },
+      source: 'network'
+    }))).catch(() => {}));
+  }
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then((cache) => cache.addAll(PRECACHE_URLS))
@@ -29,7 +40,7 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  if (request.method !== 'GET' || url.origin !== self.location.origin) {
+  if (request.method !== 'GET' || url.origin !== self.location.origin || isAdminPath(url.pathname)) {
     return;
   }
 

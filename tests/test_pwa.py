@@ -89,6 +89,10 @@ class PwaTest(unittest.TestCase):
         self.assertIn("request.mode === 'navigate'", source)
         self.assertIn("/offline.html", source)
         self.assertNotIn("cache.put(request", source)
+        # wp-admin and the login page never go through the worker (static routing plus an early return).
+        self.assertIn("source: 'network'", source)
+        self.assertIn("['/wp-admin', '/wp-admin/*', '/wp-login.php']", source)
+        self.assertIn("|| isAdminPath(url.pathname)) {", source)
         node = shutil.which("node")
         if node:
             subprocess.run([node, "--check", SERVICE_WORKER], cwd=ROOT, check=True, capture_output=True)
