@@ -43,13 +43,24 @@ compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-fil
     node tests/editor-toolbar/browser.mjs
 post_id=$(python3 -c 'import json; print(json.load(open(".artifacts/editor-toolbar/fixture.json"))["post"])')
 "${compose[@]}" run --rm -T cli post get "$post_id" --field=post_content > .artifacts/editor-toolbar/saved-content.txt
+format_id=$(python3 -c 'import json; print(json.load(open(".artifacts/editor-toolbar/fixture.json"))["format"])')
+"${compose[@]}" run --rm -T cli post get "$format_id" --field=post_content > .artifacts/editor-toolbar/formatted-content.txt
 # Browsers submit textarea line breaks as CRLF (HTML form encoding); the markup itself must not change.
 python3 - <<'PY'
 import json
+import re
 from pathlib import Path
 before = json.loads(Path(".artifacts/editor-toolbar/fixture.json").read_text())["content"]
 after = Path(".artifacts/editor-toolbar/saved-content.txt").read_text().replace("\r\n", "\n").removesuffix("\n")
 if before != after:
     raise SystemExit(f"Saving the article changed post_content:\n{before!r}\n{after!r}")
+formatted = Path(".artifacts/editor-toolbar/formatted-content.txt").read_text()
+for name, pattern in {
+    "icon before the text": r'<img [^>]*class="hs-inline-image"[^>]*>\s*Первый',
+    "bold": r"<strong>Второй",
+    "site colour": r"color: #00ab00",
+}.items():
+    if not re.search(pattern, formatted, re.I):
+        raise SystemExit(f"Selection toolbar result not saved ({name}):\n{formatted!r}")
 PY
-echo 'Editor toolbar integration: PASS (post_content unchanged after update)'
+echo 'Editor toolbar integration: PASS (post_content unchanged after update; selection formatting saved)'

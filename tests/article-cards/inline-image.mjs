@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { revealEditorButton } from '../support/editor-menus.mjs';
 
 export async function insertInlineImage(page) {
   await page.evaluate(() => {
@@ -6,7 +7,7 @@ export async function insertInlineImage(page) {
     const paragraph = [...editor.getBody().querySelectorAll('p')].find(el => el.textContent.includes('Первый абзац'));
     editor.selection.setCursorLocation(paragraph.firstChild, 0);
   });
-  await page.getByRole('button', { name: 'Картинка в строке', exact: true }).click();
+  await (await revealEditorButton(page.getByRole('button', { name: 'Картинка в строке', exact: true }))).click();
   const media = page.locator('.media-modal');
   await media.getByRole('tab', { name: /Upload files|Загрузить файлы/ }).click();
   await media.locator('input[type="file"]').setInputFiles({ name: 'inline-letter.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64') });

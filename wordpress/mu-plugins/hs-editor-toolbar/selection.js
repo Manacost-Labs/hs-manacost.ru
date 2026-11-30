@@ -1,0 +1,51 @@
+/*
+ * Floating toolbar over selected text in the article editor: bold, italic, strikethrough, text and
+ * background colour, link, an icon (any media-library image) before the text, clear formatting.
+ * Built with WordPress's own inline-toolbar helper, the one the image toolbar uses: same look,
+ * positioning, Esc and Alt+F8.
+ */
+(function (tinymce) {
+	'use strict';
+	if (!tinymce) return;
+
+	tinymce.PluginManager.add('hs_selection_toolbar', function (editor) {
+		var toolbar = null;
+		// «Картинка в строке» owns the media frame and the inline-image markup; the icon button reuses it.
+		var iconOpener = function () {
+			return document.querySelector('#wp-content-media-buttons .hs-inline-image-open');
+		};
+
+		editor.addButton('hs_icon_before', {
+			icon: 'dashicon dashicons-format-image',
+			tooltip: 'Значок перед текстом',
+			onclick: function () {
+				var opener = iconOpener();
+				if (!opener) return;
+				// The inline image goes where the selection starts.
+				editor.selection.collapse(true);
+				editor.nodeChanged();
+				opener.click();
+			}
+		});
+
+		editor.once('preinit', function () {
+			if (!editor.wp || !editor.wp._createToolbar) return;
+			var buttons = ['bold', 'italic', 'strikethrough', '|', 'forecolor', 'backcolor', '|', 'link'];
+			if (iconOpener()) buttons.push('hs_icon_before');
+			buttons.push('|', 'removeformat');
+			toolbar = editor.wp._createToolbar(buttons);
+			toolbar.$el.addClass('hs-selection-toolbar').attr('aria-label', 'Оформление выделенного текста');
+		});
+
+		editor.on('wptoolbar', function (event) {
+			// Images, links and shortcode previews keep their own toolbars.
+			if (!toolbar || event.toolbar || event.collapsed || editor.readonly || (window.wpLink && window.wpLink.modalOpen)) return;
+			var node = event.element;
+			if (!node || node.nodeName === 'IMG' || editor.dom.getParent(node, '.wpview, [contenteditable="false"]')) return;
+			var range = editor.selection.getRng();
+			if (!range || !range.toString().trim()) return;
+			event.toolbar = toolbar;
+			event.selection = range;
+		});
+	});
+})(window.tinymce);

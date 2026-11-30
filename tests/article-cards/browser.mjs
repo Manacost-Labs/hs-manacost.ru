@@ -4,6 +4,7 @@ import { verifyNativeLinks } from './preview.mjs';
 import { chromium } from 'playwright';
 import { readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { revealEditorButton, waitForFocusReturn } from '../support/editor-menus.mjs';
 
 const env = Object.fromEntries(readFileSync('.artifacts/integration/runtime.env', 'utf8').split('\n').filter(line => line.includes('=')).map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
 const fixture = JSON.parse(readFileSync('.artifacts/article-cards/fixture.json', 'utf8'));
@@ -42,7 +43,7 @@ async function source(value) {
   await loaded();
 }
 async function open() {
-  await page.getByRole('button', { name: 'Вставить статью', exact: true }).click();
+  await (await revealEditorButton(page.getByRole('button', { name: 'Вставить статью', exact: true }))).click();
   await loaded();
 }
 async function ajax(target, values) {
@@ -77,7 +78,7 @@ try {
   assert.equal(await page.locator('.hs-ac-choice').count(), 1);
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.querySelector('#hs-article-cards-dialog').open);
-  assert.equal(await page.getByRole('button', { name: 'Вставить статью', exact: true }).evaluate(el => el === document.activeElement), true);
+  await waitForFocusReturn(page.locator('.hs-article-cards-open'));
   assert.equal(await page.evaluate(() => tinymce.get('content').getContent()), before, 'Cancel never changes editor content');
   await open();
   await page.locator('.hs-ac-choice').first().click();
@@ -196,7 +197,7 @@ try {
     panel.insertBefore(image, panel.querySelector('.hs-v-body'));
     editor.selection.select(panel.querySelector('.hs-v-body'));
   });
-  await page.locator('.hs-components-open').click();
+  await (await revealEditorButton(page.locator('.hs-components-open'))).click();
   await page.locator('#hs-v-sections textarea').nth(1).fill('Содержимое второго раздела. Правка текста сохраняет изображение.');
   await page.locator('#hs-v-insert').click();
   assert.equal(await page.frameLocator('#content_ifr').locator('.hs-v-tabs img[alt="Изображение вкладки"]').count(), 1);
@@ -222,7 +223,7 @@ try {
   await page.locator('#hs-ac-insert').click();
   await page.waitForFunction(() => !document.querySelector('#hs-article-cards-dialog').open);
   await page.frameLocator('#content_ifr').locator('.hs-v-quote').click();
-  await page.locator('.hs-components-open').click();
+  await (await revealEditorButton(page.locator('.hs-components-open'))).click();
   assert.equal(await page.locator('#hs-v-type').inputValue(), 'quote');
   await page.locator('#hs-v-author').fill('Автор цитаты (правка)');
   await page.locator('#hs-v-insert').click();
@@ -395,7 +396,8 @@ try {
     await login(rolePage, user, password);
     await rolePage.goto(`${base}/wp-admin/post.php?post=${postId}&action=edit`);
     if (role === 'author') {
-      await rolePage.getByRole('button', { name: 'Вставить статью', exact: true }).waitFor();
+      // The button may sit in the closed «Вставить» menu, where role locators do not see it.
+      await rolePage.locator('.hs-article-cards-open').waitFor({ state: 'attached' });
       await rolePage.waitForFunction(() => window.tinymce?.get('content')?.initialized);
       await insertComponents(rolePage);
       await rolePage.evaluate(() => window.scrollTo(0, 0));

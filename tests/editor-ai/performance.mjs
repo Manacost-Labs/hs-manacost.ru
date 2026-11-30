@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium, expect } from '@playwright/test';
+import { revealEditorButton } from '../support/editor-menus.mjs';
 
 assert.equal(process.env.HS_EDITOR_AI_TEST_DISPOSABLE, '1');
 const phase = process.env.HS_EDITOR_AI_PERF_PHASE;
@@ -35,8 +36,9 @@ try {
       editor.selection.setCursorLocation(editor.getBody().firstChild, 0);
       editor.save();
     }, { phase, i });
+    const proofread = await revealEditorButton(page.locator('.hs-editor-ai-open[data-mode="proofread"]'));
     const begin = await page.evaluate(() => performance.now());
-    await page.locator('.hs-editor-ai-open[data-mode="proofread"]').click();
+    await proofread.click();
     const dialog = page.locator('#hs-editor-ai-dialog');
     await expect(dialog).toBeVisible();
     const openMs = await page.evaluate(start => performance.now() - start, begin);

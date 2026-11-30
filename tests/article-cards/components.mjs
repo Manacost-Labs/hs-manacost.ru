@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { revealEditorButton, waitForFocusReturn } from '../support/editor-menus.mjs';
 
 export async function verifyResizeFocus(page, selector) {
   await page.locator(selector).focus();
@@ -17,10 +18,11 @@ export async function verifyResizeFocus(page, selector) {
 // Shared by the disposable integration fixture and the owned staging draft.
 export async function insertComponents(page, visual = false) {
   async function open() {
-    if (!(await page.locator('.hs-components-open').isVisible())) {
+    const button = await revealEditorButton(page.locator('.hs-components-open'));
+    if (!(await button.isVisible())) {
       await page.getByRole('tab', { name: 'Post', exact: true }).click();
     }
-    await page.locator('.hs-components-open').click();
+    await button.click();
     await verifyResizeFocus(page, '#hs-v-type');
   }
   const safe = await page.evaluate(() => window.hsManacostComponents.clean('<div class="hs-article-component hs-v-alert" onclick="alert(1)"><p style="position:fixed">Safe</p><script>alert(1)</script><img src=x onerror="alert(1)"></div>').outerHTML);
@@ -140,7 +142,7 @@ export async function insertComponents(page, visual = false) {
   }
   await open();
   await page.keyboard.press('Escape');
-  assert.equal(await page.locator('.hs-components-open').evaluate(el => el === document.activeElement), true);
+  await waitForFocusReturn(page.locator('.hs-components-open'));
 }
 
 export async function verifyComponents(page, selector = '.td-post-content') {
