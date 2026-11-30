@@ -1,0 +1,63 @@
+/*
+ * Звезда в правом нижнем углу плитки медиатеки. Избранное видно всегда; пустая звезда
+ * появляется при наведении или фокусе, а на сенсорных экранах видна всегда.
+ */
+.attachment .hs-media-fav {
+	position: absolute;
+	right: 6px;
+	bottom: 6px;
+	z-index: 3;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	margin: 0;
+	padding: 0;
+	color: #50575e;
+	cursor: pointer;
+	background: rgba(255, 255, 255, 0.94);
+	border: 0;
+	border-radius: 50%;
+	box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.2);
+	transition: opacity 0.12s ease;
+}
+
+.attachment .hs-media-fav .dashicons {
+	width: 18px;
+	height: 18px;
+	font-size: 18px;
+	line-height: 1;
+}
+
+.attachment .hs-media-fav[aria-pressed="true"] {
+	color: #dba617;
+}
+
+.attachment .hs-media-fav:hover,
+.attachment .hs-media-fav:focus {
+	color: #dba617;
+	background: #fff;
+}
+
+.attachment .hs-media-fav:focus {
+	outline: 2px solid #2271b1;
+	outline-offset: 1px;
+}
+
+.attachment .hs-media-fav:disabled {
+	cursor: progress;
+	opacity: 0.6;
+}
+
+@media (hover: hover) {
+	.attachment:not(:hover):not(:focus-within) .hs-media-fav[aria-pressed="false"] {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.attachment .hs-media-fav {
+		transition: none;
+	}
+}
