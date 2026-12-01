@@ -40,6 +40,16 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_nav_menu", "make visual", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-manacost-category-archive.php", "wordpress/mu-plugins/hs-manacost-category-archive/**", "tests/test_category_archive.py", "tests/fixtures/category-archive.php"],
+      "owner": "category-pages",
+      "classified": true,
+      "risk": "medium",
+      "surfaces": ["frontend", "newspaper", "seo", "cache", "responsive-ui", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-redesign-system", "newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wordpress-seo-editorial", "wp-plugin-development", "playwright"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_category_archive", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-manacost-jobs.php", "wordpress/mu-plugins/hs-manacost-jobs/**", "tests/test_jobs.py", "tests/fixtures/jobs.php", "tests/jobs/**", "ops/integration/jobs.sh", "docs/runbooks/jobs.md"],
       "owner": "public-jobs",
       "classified": true,
