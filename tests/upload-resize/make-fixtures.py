@@ -25,5 +25,6 @@ ImageDraw.Draw(small_rotated).rectangle((0, 0, 160, 120), fill=(255, 0, 0))
 exif[274] = 6
 small_rotated.save(out / "small-rotated.jpg", quality=92, exif=exif.tobytes())
 photo(1200, 800).save(out / "small-photo.jpg", quality=90)
-for name in ("phone-portrait.jpg", "phone-upside-down.jpg", "small-rotated.jpg", "small-photo.jpg"):
+photo(3000, 2000).save(out / "large-graphic.png")  # PNG graphics are never shrunk
+for name in ("phone-portrait.jpg", "phone-upside-down.jpg", "small-rotated.jpg", "small-photo.jpg", "large-graphic.png"):
     print(name, (out / name).stat().st_size)

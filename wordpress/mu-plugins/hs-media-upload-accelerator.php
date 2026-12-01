@@ -79,9 +79,10 @@ final class HS_Media_Upload_Accelerator {
 	 * Shrink oversized photos in the browser before upload (plupload `resize`).
 	 *
 	 * Upload time is mostly transfer, so this is the largest saving for phone and
-	 * camera photos. Images within CLIENT_MAX_EDGE are sent byte for byte (no
-	 * `quality`, which would make plupload re-encode every image); larger JPEG/PNG
-	 * files are scaled to fit at JPEG quality 90 with their headers kept.
+	 * camera photos. Only JPEG photos larger than CLIENT_MAX_EDGE are scaled to fit
+	 * (quality 90, headers kept); smaller ones and every PNG are sent byte for byte
+	 * (no `quality`, which would make plupload re-encode every image). The per-file
+	 * switch lives in enqueue_client_resize().
 	 *
 	 * @param mixed $settings Plupload settings.
 	 * @return mixed
@@ -162,8 +163,8 @@ final class HS_Media_Upload_Accelerator {
 			var info = known[file.id], params = up.settings.multipart_params || (up.settings.multipart_params = {});
 			if (info === null) { waiting = file.id; return false; }
 			delete params[field];
-			// Not a JPEG (undefined): plupload decides; a JPEG whose header could not be read goes untouched.
-			up.settings.resize.enabled = info !== false;
+			// Only photos (JPEG) shrink; PNG graphics and a JPEG whose header could not be read go untouched.
+			up.settings.resize.enabled = info !== undefined && info !== false;
 			if (info && info.orientation > 1 && Math.max(info.width, info.height) > limit) params[field] = '1';
 		}, null, 100);
 	};

@@ -34,10 +34,10 @@ await page.locator('#insert-media-button').click();
 const modal = page.locator('.media-modal:visible');
 await modal.waitFor();
 if (await modal.locator('#menu-item-upload').isVisible()) await modal.locator('#menu-item-upload').click();
-for (const name of ['phone-portrait.jpg', 'phone-upside-down.jpg', 'small-rotated.jpg', 'small-photo.jpg']) {
+for (const name of ['phone-portrait.jpg', 'phone-upside-down.jpg', 'small-rotated.jpg', 'small-photo.jpg', 'large-graphic.png']) {
   const local = readFileSync(`${dir}/${name}`);
   await modal.locator('input[type="file"]').setInputFiles(`${dir}/${name}`);
-  const stem = name.replace(/\.jpg$/, '');
+  const stem = name.replace(/\.(jpg|png)$/, '');
   await page.waitForFunction(stem => {
     const items = window.wp.media.frame?.state()?.get('library')?.models || [];
     return items.some(model => (model.get('filename') || '').startsWith(stem) && model.get('id') && !model.get('uploading'));
@@ -63,6 +63,8 @@ assert.ok(smallRotated.stored_sha_equal && smallRotated.height > smallRotated.wi
 const small = report.uploads['small-photo.jpg'];
 assert.equal(`${small.width}x${small.height}`, '1200x800', 'smaller photo keeps its size');
 assert.ok(small.stored_sha_equal, 'smaller photo is stored byte for byte');
+const graphic = report.uploads['large-graphic.png'];
+assert.ok(graphic.stored_sha_equal && graphic.width === 3000, `a 3000 px PNG graphic is stored untouched (${graphic.width}x${graphic.height})`);
 await browser.close();
 assert.deepEqual(report.errors, [], 'no page errors');
 writeFileSync(`${dir}/report.json`, JSON.stringify(report, null, 2));
