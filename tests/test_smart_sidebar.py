@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 import unittest
@@ -71,18 +72,25 @@ class SmartSidebarTest(unittest.TestCase):
         sidebar = '<script src="/tdSmartSidebar.js" id="tdSmartSidebar-js"></script>'
         unused = '<script src="/tdToTop.js" id="tdToTop-js"></script>'
         counter = '<script src="/tdAjaxCount.js" id="tdAjaxCount-js"></script>'
+        search = '<script src="/tdAjaxSearch.js" id="tdAjaxSearch-js"></script>'
         trim = ROOT / 'wordpress/mu-plugins/hs-manacost-newspaper-trim.php'
         script = f'''
         define('ABSPATH', '/');
         function add_filter(...$args) {{}}
         function add_action(...$args) {{}}
+        function apply_filters($hook, $value) {{ return 'hs_manacost_newspaper_trim_script_ids' === $hook && getenv('HS_EXTRA_ID') ? array_merge($value, array(getenv('HS_EXTRA_ID'))) : $value; }}
         function is_admin() {{ return false; }}
         function is_feed() {{ return false; }}
         function is_preview() {{ return false; }}
         function is_single() {{ return true; }}
         require {json.dumps(str(trim))};
-        echo hs_manacost_newspaper_trim_front_html({json.dumps(sidebar + unused + counter)});
+        echo hs_manacost_newspaper_trim_front_html({json.dumps(sidebar + unused + counter + search)});
         '''
         completed = subprocess.run([shutil.which('php'), '-r', script], capture_output=True, text=True)
         self.assertEqual(completed.returncode, 0, completed.stderr)
-        self.assertEqual(completed.stdout, sidebar)
+        self.assertEqual(completed.stdout, sidebar + search)
+
+        # Modules that replace a theme script add its ID through the filter (site search retires tdAjaxSearch).
+        retired = subprocess.run([shutil.which('php'), '-r', script], capture_output=True, text=True, env={**os.environ, 'HS_EXTRA_ID': 'tdAjaxSearch-js'})
+        self.assertEqual(retired.returncode, 0, retired.stderr)
+        self.assertEqual(retired.stdout, sidebar)

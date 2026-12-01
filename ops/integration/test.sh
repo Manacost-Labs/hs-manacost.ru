@@ -35,6 +35,18 @@ views_json=$(curl --fail --silent \
 php -r '$d=json_decode($argv[1], true); $id=(string)$argv[2]; if (!is_array($d) || (int)($d[$id] ?? -1) !== 41) { fwrite(STDERR, "views endpoint contract failed\n"); exit(1); }' "$views_json" "$post_id"
 printf 'WordPress integration behaviour: OK\n'
 
+"${compose[@]}" run --rm cli eval-file /var/www/html/.integration/search.php
+search_headers=$(mktemp)
+search_json=$(curl --fail --silent --get --dump-header "$search_headers" --data-urlencode 'q=друид' \
+    "http://127.0.0.1:${WP_TEST_PORT:-8888}/wp-json/hs-search/v1/suggest")
+grep -qi '^x-hs-search: early' "$search_headers" || { echo 'search endpoint did not use the early path' >&2; exit 1; }
+rm -f "$search_headers"
+# shellcheck disable=SC2016
+php -r '$d=json_decode($argv[1], true); $p=$d["posts"][0]["url"] ?? ""; if (!is_array($d) || true !== ($d["ready"] ?? null) || "" === $p || "/" !== $p[0]) { fwrite(STDERR, "search endpoint contract failed\n"); exit(1); }' "$search_json"
+printf 'Search endpoint: OK\n'
+# shellcheck disable=SC2016
+"${compose[@]}" run --rm cli eval '$c = (array) get_option("hs_integration_search_cleanup", array()); foreach ((array) ($c["posts"] ?? array()) as $id) { wp_delete_post((int) $id, true); } if (!empty($c["term"])) { wp_delete_term((int) $c["term"], "category"); } delete_option("hs_integration_search_cleanup"); echo "Search fixtures removed\n";'
+
 # Run the real native uploader, not media_handle_sideload or a mocked API.
 # shellcheck disable=SC2016
 "${compose[@]}" run --rm cli eval 'if ("local" !== wp_get_environment_type() || "127.0.0.1" !== wp_parse_url(home_url(), PHP_URL_HOST)) { throw new RuntimeException("Disposable loopback WordPress is required."); }'

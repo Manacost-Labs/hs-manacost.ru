@@ -70,7 +70,7 @@ final class HS_Manacost_Nav_Menu {
 			return;
 		}
 		add_filter( 'walker_nav_menu_start_el', array( self::class, 'decorate' ), 10, 4 );
-		add_filter( 'wp_nav_menu_items', array( self::class, 'mobile_search' ), 5, 2 );
+		add_filter( 'wp_nav_menu_args', array( self::class, 'mobile_search' ) );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'assets' ) );
 		add_action( 'wp_footer', array( self::class, 'keep_scroll_on_toggle' ), 5 );
 		add_filter( 'style_loader_tag', array( self::class, 'skip_minify' ), 10, 2 );
@@ -158,22 +158,23 @@ final class HS_Manacost_Nav_Menu {
 	}
 
 	/**
-	 * Puts a site search field at the top of the mobile menu panel.
+	 * Puts a site search field above the mobile menu list (outside it, so menu item styles never reach the results).
 	 *
-	 * @param mixed $items Rendered items.
-	 * @param mixed $args  wp_nav_menu() arguments.
+	 * @param array<string, mixed> $args wp_nav_menu() arguments.
+	 * @return array<string, mixed>
 	 */
-	public static function mobile_search( $items, $args ): string {
-		$items = (string) $items;
-		if ( ! is_object( $args ) || self::LOCATION !== ( $args->theme_location ?? '' ) || self::MOBILE !== ( $args->menu_class ?? '' ) ) {
-			return $items;
+	public static function mobile_search( array $args ): array {
+		if ( self::LOCATION !== ( $args['theme_location'] ?? '' ) || self::MOBILE !== ( $args['menu_class'] ?? '' ) ) {
+			return $args;
 		}
-		$form = '<li class="menu-item hs-nav-search"><form role="search" method="get" action="' . esc_url( home_url( '/' ) ) . '">'
+		$form               = '<div class="hs-nav-search"><form role="search" method="get" action="' . esc_url( home_url( '/' ) ) . '">'
 			. '<label class="screen-reader-text" for="hs-nav-search-field">Поиск по сайту</label>'
 			. '<input id="hs-nav-search-field" type="search" name="s" placeholder="Поиск по сайту" enterkeyhint="search" autocomplete="off">'
 			. '<button type="submit" aria-label="Найти"><span class="hs-nav-ico hs-nav-ico--search" aria-hidden="true"></span></button>'
-			. '</form></li>';
-		return $form . $items;
+			. '</form></div>';
+		$wrap               = is_string( $args['items_wrap'] ?? null ) ? $args['items_wrap'] : '<ul id="%1$s" class="%2$s">%3$s</ul>';
+		$args['items_wrap'] = str_replace( '%', '%%', $form ) . $wrap;
+		return $args;
 	}
 
 	/**

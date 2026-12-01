@@ -55,12 +55,15 @@ check( 'span' === substr( HS_Manacost_Nav_Menu::decorate( '<span>no link</span>'
 $long = HS_Manacost_Nav_Menu::decorate( $link( 'X' ), $item( array( 'hs-ico-book' ), 'X', str_repeat( 'а', 200 ) ), 1, $desktop );
 check( false !== strpos( $long, str_repeat( 'а', 90 ) . '…' ) && false === strpos( $long, str_repeat( 'а', 91 ) ), 'Description is trimmed to 90 characters' );
 
-// Mobile search field: only in the mobile header menu, first, escaped action.
-$items = '<li>Лента</li>';
-$with  = HS_Manacost_Nav_Menu::mobile_search( $items, $mobile );
-check( 0 === strpos( $with, '<li class="menu-item hs-nav-search"><form role="search" method="get" action="https://hs-manacost.ru/">' ) && str_ends_with( $with, $items ), 'Search field leads the mobile menu' );
-check( false !== strpos( $with, 'name="s"' ) && false !== strpos( $with, '<label class="screen-reader-text" for="hs-nav-search-field">' ), 'Search field is labelled and submits the site query' );
-check( $items === HS_Manacost_Nav_Menu::mobile_search( $items, $desktop ) && $items === HS_Manacost_Nav_Menu::mobile_search( $items, $footer ), 'Desktop and footer menus get no search field' );
+// Mobile search field: a block above the mobile menu list (outside it), only in the mobile header menu.
+$mobile_args  = array( 'theme_location' => 'header-menu', 'menu_class' => 'td-mobile-main-menu', 'items_wrap' => '<ul id="%1$s" class="%2$s">%3$s</ul>' );
+$desktop_args = array( 'theme_location' => 'header-menu', 'menu_class' => 'sf-menu' );
+$footer_args  = array( 'theme_location' => 'footer-menu', 'menu_class' => 'td-footer-menu' );
+$with         = HS_Manacost_Nav_Menu::mobile_search( $mobile_args );
+$rendered     = sprintf( $with['items_wrap'], 'menu', 'td-mobile-main-menu', '<li>Лента</li>' );
+check( 0 === strpos( $rendered, '<div class="hs-nav-search"><form role="search" method="get" action="https://hs-manacost.ru/">' ) && str_ends_with( $rendered, '<ul id="menu" class="td-mobile-main-menu"><li>Лента</li></ul>' ), 'Search block sits before the list: ' . $rendered );
+check( false !== strpos( $rendered, 'name="s"' ) && false !== strpos( $rendered, '<label class="screen-reader-text" for="hs-nav-search-field">' ), 'Search field is labelled and submits the site query' );
+check( $desktop_args === HS_Manacost_Nav_Menu::mobile_search( $desktop_args ) && $footer_args === HS_Manacost_Nav_Menu::mobile_search( $footer_args ), 'Desktop and footer menus get no search field' );
 
 // Assets: one versioned stylesheet, excluded from minification and Perfmatters.
 HS_Manacost_Nav_Menu::assets();
