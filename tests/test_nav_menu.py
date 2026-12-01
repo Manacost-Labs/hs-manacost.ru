@@ -84,6 +84,18 @@ class NavMenuTest(unittest.TestCase):
         opened = CSS.split("body.td-menu-mob-open-menu #td-mobile-nav {", 1)[1].split("}", 1)[0]
         self.assertIn("visibility: visible !important", opened)
 
+    def test_sheet_opens_without_a_fade_and_closes_with_one(self):
+        # A fade-in delayed the whole sheet by 0.15-0.45s in WebKit (iPhone Safari/Chrome); closing may fade.
+        opened = CSS.split("body.td-menu-mob-open-menu #td-mobile-nav {", 1)[1].split("}", 1)[0]
+        self.assertIn("transition: none;", opened)
+        closing = CSS.split("body.td-js-loaded #td-mobile-nav {", 1)[1].split("}", 1)[0]
+        self.assertIn("transition: opacity 0.16s ease-out", closing)
+        settle = CSS.split("@keyframes hsn-settle {", 1)[1].split("}\n}", 1)[0]
+        self.assertNotIn("opacity", settle, "items are visible from the first frame")
+        # The theme's `.td-menu-mob-open-menu .td-mobile-container { transition: 0.5s 0.5s }` hid the links for 0.5-1s.
+        content = CSS.split("body.td-menu-mob-open-menu #td-mobile-nav .td-mobile-container {", 1)[1].split("}", 1)[0]
+        self.assertIn("transition: none;", content)
+
     def test_motion_respects_reduced_motion(self):
         self.assertIn("@keyframes hsn-rise", CSS)
         reduced = CSS.split("@media (prefers-reduced-motion: reduce)")

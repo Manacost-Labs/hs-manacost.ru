@@ -303,9 +303,9 @@
 	}
 
 	/*
-	 * Quick open: the sheet and its content fade in together in under 0.2s instead of the theme's full-width swipe.
-	 * The closed state applies from the first paint; only the transition waits for td-js-loaded, so nothing
-	 * flashes when the theme marks the page loaded. A closed sheet takes no taps and no keyboard focus.
+	 * The sheet opens at once and closes with a short fade instead of the theme's full-width swipe. The closed
+	 * state applies from the first paint; only the transition waits for td-js-loaded, so nothing flashes when the
+	 * theme marks the page loaded. A closed sheet takes no taps and no keyboard focus.
 	 */
 	body .td-menu-background,
 	body #td-mobile-nav {
@@ -331,6 +331,10 @@
 	 * The theme keeps the sheet visibility:hidden until it marks the page td-js-loaded (window load; on phones
 	 * WP Rocket also delays the theme scripts until the first tap). Opened before that, the sheet showed an
 	 * empty navy background for seconds; an open sheet is always visible.
+	 *
+	 * No transition on the way in: on iPhone browsers (WebKit) a fade from transparent showed the sheet only after
+	 * 0.15–0.45s, its first frames dropped while the full-screen layer was painted. Opening without it shows the
+	 * whole sheet on the next frame; the items still settle into place.
 	 */
 	body.td-menu-mob-open-menu .td-menu-background,
 	body.td-menu-mob-open-menu #td-mobile-nav {
@@ -338,7 +342,16 @@
 		transform: none;
 		opacity: 1;
 		pointer-events: auto;
-		transition-delay: 0s;
+		transition: none;
+	}
+
+	/*
+	 * The theme gives the open menu's content `transition: 0.5s 0.5s`, which also delays the visibility it
+	 * inherits from the sheet: the links appeared half a second to a second after the navy sheet, in every
+	 * browser. The content now arrives with the sheet.
+	 */
+	body.td-menu-mob-open-menu #td-mobile-nav .td-mobile-container {
+		transition: none;
 	}
 
 	/*
