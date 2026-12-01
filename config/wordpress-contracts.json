@@ -2460,7 +2460,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/archive.php",
-        "line": 235
+        "line": 251
       },
       {
         "name": "thumbnail_size_h",

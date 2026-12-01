@@ -166,6 +166,7 @@ $_GET['sort'] = 'popular';
 check( 'popular' === HS_Category_Archive::sort(), 'sort popular' );
 $robots = HS_Category_Archive::robots( array( 'index' => true, 'follow' => true, 'max-image-preview' => 'large' ) );
 check( ! empty( $robots['noindex'] ) && ! isset( $robots['index'] ) && ! empty( $robots['follow'] ), 'popular is noindex,follow' );
+check( array( 'follow' => 'follow', 'noindex' => 'noindex' ) === HS_Category_Archive::aioseo_robots( array( 'index' => 'index', 'follow' => 'follow' ) ), 'AIOSEO popular is noindex' );
 $_GET['sort'] = 'evil<script>';
 check( 'new' === HS_Category_Archive::sort() && array( 'index' => true ) === HS_Category_Archive::robots( array( 'index' => true ) ), 'unknown sort ignored' );
 

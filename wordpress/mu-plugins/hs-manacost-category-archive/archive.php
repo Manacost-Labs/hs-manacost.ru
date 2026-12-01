@@ -28,6 +28,7 @@ final class HS_Category_Archive {
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
 		// After IndexPilot (999), which replaces the whole directive set.
 		add_filter( 'wp_robots', array( self::class, 'robots' ), 1000 );
+		add_filter( 'aioseo_robots_meta', array( self::class, 'aioseo_robots' ) );
 		add_action( 'transition_post_status', array( self::class, 'forget' ), 10, 3 );
 	}
 
@@ -84,6 +85,21 @@ final class HS_Category_Archive {
 			$robots['follow']  = true;
 		}
 		return $robots;
+	}
+
+	/**
+	 * Same rule for All in One SEO, which removes core wp_robots filters (active on staging).
+	 *
+	 * @param mixed $attributes AIOSEO robots attributes.
+	 * @return array<string, string>
+	 */
+	public static function aioseo_robots( $attributes ): array {
+		$attributes = is_array( $attributes ) ? $attributes : array();
+		if ( is_category() && self::POPULAR === self::sort() ) {
+			$attributes['noindex'] = 'noindex';
+			unset( $attributes['index'] );
+		}
+		return $attributes;
 	}
 
 	/** Scoped stylesheet and the «Показать ещё» script, only on category pages. */
