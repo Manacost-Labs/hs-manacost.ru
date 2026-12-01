@@ -33,6 +33,7 @@ jobs:
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
+          since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           gh run rerun "$RUN_ID" --failed
           until [ "$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .run_attempt)" -ge 2 ]; do
             sleep 5
@@ -43,14 +44,36 @@ jobs:
           fi
 
           # Deploy staging normally follows the successful attempt through
-          # workflow_run. If nothing started, deploy this SHA while it is main.
-          sleep 60
-          staged=$(gh api "repos/$GH_REPO/deployments?environment=staging&sha=$SHA&per_page=20" \
-            --jq '[.[] | select(.ref == .sha)] | length')
-          active=$(gh run list --workflow deploy-staging.yml --limit 10 --json status \
-            --jq '[.[] | select(.status != "completed")] | length')
-          main=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
-          if [ "$staged" = 0 ] && [ "$active" = 0 ] && [ "$main" = "$SHA" ]; then
-            gh workflow run deploy-staging.yml --ref main -f commit_sha="$SHA"
-            echo "::notice::Deploy staging dispatched for $SHA after the retry."
-          fi
+          # workflow_run. Wait (bounded) until this SHA is staged. Dispatch once,
+          # only if no real staging run for it started within 3 minutes and it
+          # is still main; a newer main carries it in its own release.
+          dispatched=no
+          for tick in $(seq 1 30); do
+            sleep 30
+            staged=$(gh api "repos/$GH_REPO/deployments?environment=staging&sha=$SHA&per_page=20" \
+              --jq '[.[] | select(.ref == .sha)] | length')
+            if [ "$staged" != 0 ]; then
+              echo "Staging deployed $SHA."
+              exit 0
+            fi
+            main=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+            if [ "$main" != "$SHA" ]; then
+              echo "main moved past $SHA; the newer release carries it."
+              exit 0
+            fi
+            # Skipped runs come from pull-request Quality runs; they never deploy.
+            runs=$(gh run list --workflow deploy-staging.yml --limit 30 \
+              --json headSha,createdAt,status,conclusion \
+              --jq "[.[] | select(.headSha == \"$SHA\" and .createdAt >= \"$since\" and .conclusion != \"skipped\")]")
+            if [ "$(jq '[.[] | select(.conclusion == "failure")] | length' <<<"$runs")" != 0 ]; then
+              echo "::error::Deploy staging failed for $SHA after the Quality retry."
+              exit 1
+            fi
+            if [ "$(jq length <<<"$runs")" = 0 ] && [ "$dispatched" = no ] && [ "$tick" -ge 6 ]; then
+              gh workflow run deploy-staging.yml --ref main -f commit_sha="$SHA"
+              dispatched=yes
+              echo "::notice::Deploy staging dispatched for $SHA after the retry."
+            fi
+          done
+          echo "::error::$SHA was not staged within 15 minutes of the successful retry."
+          exit 1

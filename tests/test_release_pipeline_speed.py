@@ -1,6 +1,7 @@
 import json
 import re
 import subprocess
+import tempfile
 import textwrap
 import unittest
 from pathlib import Path
@@ -381,6 +382,101 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertNotIn("run: make check", production)
         self.assertIn("has no successful staging deployment", production)
 
+    def run_retry(self, watch_ok=True, staged_at=None, main_moves_at=None, runs=None):
+        """Execute the retry step with a scripted `gh`; one tick per deployments call."""
+        retry = (WORKFLOWS / "quality-retry.yml").read_text(encoding="utf-8")
+        script = textwrap.dedent(retry.split("        run: |\n", 1)[1])
+        scenario = {
+            "sha": SHA,
+            "watch_ok": watch_ok,
+            "staged_at": staged_at,
+            "main_moves_at": main_moves_at,
+            "runs": runs or [],
+        }
+        fake_gh = textwrap.dedent(
+            r'''
+            #!/usr/bin/env python3
+            import json, os, subprocess, sys
+            state = os.environ["FAKE_STATE"]
+            scenario = json.load(open(os.path.join(state, "scenario.json")))
+            tick_file = os.path.join(state, "tick")
+            tick = int(open(tick_file).read()) if os.path.exists(tick_file) else 0
+            args = sys.argv[1:]
+            def jq(data):
+                expr = args[args.index("--jq") + 1]
+                out = subprocess.run(["jq", "-r", "-c", expr], input=json.dumps(data),
+                                     capture_output=True, text=True, check=True).stdout
+                sys.stdout.write(out)
+            if args[:2] == ["run", "rerun"]:
+                pass
+            elif args[:2] == ["run", "watch"]:
+                sys.exit(0 if scenario["watch_ok"] else 1)
+            elif args[:2] == ["workflow", "run"]:
+                with open(os.path.join(state, "dispatches"), "a") as handle:
+                    handle.write(f"{tick} {' '.join(args)}\n")
+            elif args[:2] == ["run", "list"]:
+                jq([dict({"headSha": scenario["sha"]}, **run) for run in scenario["runs"]
+                    if run.get("from", 0) <= tick])
+            elif args[0] == "api" and "/actions/runs/" in args[1]:
+                jq({"run_attempt": 2})
+            elif args[0] == "api" and "/deployments?" in args[1]:
+                tick += 1
+                open(tick_file, "w").write(str(tick))
+                staged = scenario["staged_at"] is not None and tick >= scenario["staged_at"]
+                jq([{"ref": scenario["sha"], "sha": scenario["sha"]}] if staged else [])
+            elif args[0] == "api" and args[1].endswith("/commits/main"):
+                moved = scenario["main_moves_at"] is not None and tick >= scenario["main_moves_at"]
+                jq({"sha": "f" * 40 if moved else scenario["sha"]})
+            else:
+                sys.exit(f"unexpected gh call: {args}")
+            '''
+        ).lstrip()
+        with tempfile.TemporaryDirectory() as directory:
+            state = Path(directory)
+            (state / "scenario.json").write_text(json.dumps(scenario), encoding="utf-8")
+            (state / "gh").write_text(fake_gh, encoding="utf-8")
+            (state / "sleep").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            for tool in ("gh", "sleep"):
+                (state / tool).chmod(0o755)
+            env = {
+                "PATH": f"{state}:/usr/bin:/bin",
+                "FAKE_STATE": str(state),
+                "GH_REPO": "Manacost-Labs/hs-manacost.ru",
+                "RUN_ID": "1",
+                "SHA": SHA,
+            }
+            result = subprocess.run(
+                ["bash", "-e", "-c", script], env=env, capture_output=True, text=True
+            )
+            dispatches = state / "dispatches"
+            sent = dispatches.read_text().splitlines() if dispatches.exists() else []
+            return result.returncode, sent, result.stdout + result.stderr
+
+    def test_retry_waits_for_the_normal_staging_run(self) -> None:
+        code, sent, _ = self.run_retry(staged_at=8, runs=[{"status": "in_progress", "conclusion": "", "createdAt": "9999"}])
+        self.assertEqual((0, []), (code, sent))
+
+    def test_retry_dispatches_once_when_staging_does_not_follow(self) -> None:
+        unrelated = {"status": "in_progress", "conclusion": "", "createdAt": "9999", "headSha": "e" * 40}
+        # An unrelated deployment in progress must not stop the recovery.
+        code, sent, _ = self.run_retry(staged_at=9, runs=[unrelated])
+        self.assertEqual(0, code)
+        self.assertEqual(1, len(sent))
+        self.assertTrue(sent[0].startswith("6 "))
+        self.assertIn(f"commit_sha={SHA}", sent[0])
+
+    def test_retry_stops_when_main_moves_or_staging_fails(self) -> None:
+        self.assertEqual((0, []), self.run_retry(main_moves_at=2)[:2])
+        failed = [{"status": "completed", "conclusion": "failure", "createdAt": "9999"}]
+        code, sent, output = self.run_retry(runs=failed)
+        self.assertEqual((1, []), (code, sent))
+        self.assertIn("Deploy staging failed", output)
+
+    def test_retry_reports_a_second_quality_failure(self) -> None:
+        code, sent, output = self.run_retry(watch_ok=False)
+        self.assertEqual((1, []), (code, sent))
+        self.assertIn("Quality failed twice", output)
+
     def test_main_quality_failure_is_retried_once_and_staging_follows(self) -> None:
         retry = (WORKFLOWS / "quality-retry.yml").read_text(encoding="utf-8")
         for condition in (
@@ -393,13 +489,7 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertIn("  actions: write\n", retry)
         self.assertIn('gh run rerun "$RUN_ID" --failed', retry)
         self.assertIn("gh run watch \"$RUN_ID\" --exit-status", retry)
-        # The fallback deploys only the retried SHA, only while it is main and
-        # only when staging has neither recorded nor started it.
-        fallback = retry.split("sleep 60", 1)[1]
-        self.assertIn('[ "$main" = "$SHA" ]', fallback)
-        self.assertIn('[ "$staged" = 0 ]', fallback)
-        self.assertIn('[ "$active" = 0 ]', fallback)
-        self.assertIn('gh workflow run deploy-staging.yml --ref main -f commit_sha="$SHA"', fallback)
+        self.assertIn('gh workflow run deploy-staging.yml --ref main -f commit_sha="$SHA"', retry)
 
     def test_parallel_suites_install_the_pinned_wp_cli_with_retries(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
