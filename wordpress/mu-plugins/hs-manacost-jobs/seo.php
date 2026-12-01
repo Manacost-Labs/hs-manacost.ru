@@ -19,6 +19,13 @@ final class HS_Jobs_Seo {
 	private const CUSTOM_TITLE       = '_indexpilot_title';
 	private const CUSTOM_DESCRIPTION = '_indexpilot_description';
 
+	/** IndexPilot's social image field and the site option holding the default picture for vacancies. */
+	private const OG_IMAGE = '_indexpilot_og_image_id';
+	public const OG_OPTION = 'hs_jobs_og_image';
+
+	/** Snippet width after which search engines cut a title (IndexPilot's default «title_max_px»). */
+	private const TITLE_MAX_PX = 580;
+
 	/** Pay unit words => schema.org unitText. Other units («за статью») have no schema.org equivalent. */
 	private const SALARY_UNITS = array(
 		'час'   => 'HOUR',
@@ -37,6 +44,28 @@ final class HS_Jobs_Seo {
 		add_filter( 'indexpilot_description', array( self::class, 'description' ), 10, 2 );
 		add_action( 'indexpilot_schema_graph', array( self::class, 'graph' ), 10, 2 );
 		add_filter( 'post_excerpt', array( self::class, 'excerpt' ), 10, 2 );
+		add_filter( 'default_post_metadata', array( self::class, 'og_image' ), 10, 4 );
+	}
+
+	/**
+	 * Vacancies have no featured image, so without this IndexPilot shares the square site icon.
+	 * Applies only while the vacancy has no own social image: WordPress asks for a default value then.
+	 *
+	 * @param mixed  $value     Default value.
+	 * @param int    $object_id Post ID.
+	 * @param string $meta_key  Meta key.
+	 * @param bool   $single    Whether one value is requested.
+	 * @return mixed
+	 */
+	public static function og_image( $value, $object_id, $meta_key, $single ) {
+		if ( self::OG_IMAGE !== $meta_key || HS_Jobs_Model::POST_TYPE !== get_post_type( (int) $object_id ) ) {
+			return $value;
+		}
+		$image = (int) get_option( self::OG_OPTION, 0 );
+		if ( $image <= 0 ) {
+			return $value;
+		}
+		return $single ? $image : array( $image );
 	}
 
 	/**
@@ -164,33 +193,53 @@ final class HS_Jobs_Seo {
 	}
 
 	/**
-	 * «Монтажёр YouTube — вакансия, удалённо | Манакост».
+	 * «Монтажёр YouTube — вакансия, удалённо | Манакост», shortened for long titles so the snippet is not cut:
+	 * first «, удалённо» goes, then the brand.
 	 *
 	 * @param array<string, mixed> $vacancy Vacancy.
 	 */
 	public static function vacancy_title( array $vacancy ): string {
-		return $vacancy['title'] . ' — вакансия' . ( self::is_remote( $vacancy ) ? ', удалённо' : '' ) . ' | ' . self::BRAND;
-	}
-
-	/** List page title. */
-	public static function list_title(): string {
-		return 'Вакансии ' . self::BRAND . 'а — удалённая работа по Hearthstone';
+		$title = $vacancy['title'] . ' — вакансия';
+		foreach ( array( $title . ( self::is_remote( $vacancy ) ? ', удалённо' : '' ) . ' | ' . self::BRAND, $title . ' | ' . self::BRAND ) as $candidate ) {
+			if ( self::width( $candidate ) <= self::TITLE_MAX_PX ) {
+				return $candidate;
+			}
+		}
+		return $title;
 	}
 
 	/**
-	 * Summary, pay and format, cut at a word boundary.
+	 * Snippet width in pixels, measured the way IndexPilot's editor check does.
+	 *
+	 * @param string $text Title.
+	 */
+	private static function width( string $text ): int {
+		$measure = array( 'IndexPilot\Text\TextWidth', 'estimate' );
+		if ( is_callable( $measure ) ) {
+			return (int) call_user_func( $measure, $text );
+		}
+		return (int) ceil( mb_strlen( $text ) * 10.2 );
+	}
+
+	/** List page title: the search query «вакансии Hearthstone» first. */
+	public static function list_title(): string {
+		return 'Вакансии Hearthstone в ' . self::BRAND . 'е — удалённая работа';
+	}
+
+	/**
+	 * Role, pay and format first (the snippet highlights the role people search for), then the summary.
+	 * The closing call to action is added only when it still fits in 160 characters.
 	 *
 	 * @param array<string, mixed> $vacancy Vacancy.
 	 */
 	public static function vacancy_description( array $vacancy ): string {
-		$parts = array();
+		$pay  = '' !== $vacancy['pay'] ? trim( HS_Jobs_Render::pay( $vacancy ) . ' ' . $vacancy['pay_unit'] ) : 'оплата обсуждается';
+		$text = $vacancy['title'] . ' — ' . $pay . ', ' . mb_strtolower( (string) $vacancy['format'] ) . '.';
 		if ( '' !== $vacancy['summary'] ) {
-			$parts[] = rtrim( (string) $vacancy['summary'], '.' ) . '.';
+			$text .= ' ' . rtrim( (string) $vacancy['summary'], '.' ) . '.';
 		}
-		$parts[] = 'Оплата: ' . trim( HS_Jobs_Render::pay( $vacancy ) . ( '' !== $vacancy['pay'] ? ' ' . $vacancy['pay_unit'] : '' ) ) . '.';
-		$parts[] = ( '' !== $vacancy['load'] ? $vacancy['format'] . ', ' . mb_strtolower( (string) $vacancy['load'] ) : $vacancy['format'] ) . '.';
-		$parts[] = $vacancy['open'] ? 'Отклик онлайн за 3 минуты.' : 'Набор закрыт.';
-		return self::cut( implode( ' ', $parts ), 160 );
+		$tail = $vacancy['open'] ? 'Отклик онлайн за 3 минуты.' : 'Набор закрыт.';
+		return mb_strlen( $text . ' ' . $tail ) <= 160 || ! $vacancy['open'] ? self::cut( $text . ' ' . $tail, 160 ) : self::cut( $text, 160 );
 	}
 
 	/**
@@ -200,11 +249,11 @@ final class HS_Jobs_Seo {
 	 */
 	public static function list_description( array $vacancies ): string {
 		if ( ! $vacancies ) {
-			return 'Работа в команде ' . self::BRAND . 'а: пишем, снимаем и рисуем про Hearthstone. Сейчас открытых вакансий нет — отправьте свободный отклик.';
+			return 'Вакансии Hearthstone в ' . self::BRAND . 'е: пишем, снимаем и рисуем про игру. Сейчас открытых вакансий нет — отправьте свободный отклик.';
 		}
 		$count = count( $vacancies );
 		$names = array_values( array_unique( array_map( static fn( array $v ): string => mb_strtolower( (string) $v['category']['name'] ), $vacancies ) ) );
-		$text  = $count . ' ' . HS_Jobs_List::plural( $count, 'открытая вакансия', 'открытые вакансии', 'открытых вакансий' ) . ' ' . self::BRAND . 'а: ' . implode( ', ', $names ) . '. Удалённо, отклик онлайн за 3 минуты.';
+		$text  = $count . ' ' . HS_Jobs_List::plural( $count, 'открытая вакансия', 'открытые вакансии', 'открытых вакансий' ) . ' Hearthstone в ' . self::BRAND . 'е: ' . implode( ', ', $names ) . '. Удалённо, отклик онлайн за 3 минуты.';
 		return self::cut( $text, 160 );
 	}
 

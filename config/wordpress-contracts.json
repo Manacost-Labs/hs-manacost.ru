@@ -1847,6 +1847,13 @@
         "line": 427
       },
       {
+        "name": "hs_jobs_og_image",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-jobs/seo.php",
+        "line": 64
+      },
+      {
         "name": "hs_jobs_rewrite_version",
         "resolved": true,
         "api": "get_option",
