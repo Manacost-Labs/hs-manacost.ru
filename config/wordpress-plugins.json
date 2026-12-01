@@ -13,7 +13,7 @@
     {"slug": "hs-manacost-inline-deck", "status": "active", "version": "1.0.1", "origin": "custom"},
     {"slug": "hs-tooltip", "status": "active", "version": "1.1.15", "origin": "custom"},
     {"slug": "manacost-arena-feed", "status": "active", "version": "1.1.5", "origin": "custom"},
-    {"slug": "manacost-shortcodes", "status": "active", "version": "1.0.0", "origin": "custom"},
+    {"slug": "manacost-shortcodes", "status": "active", "version": "1.1.0", "origin": "custom"},
     {"slug": "members", "status": "active", "version": "3.2.21", "origin": "wordpress.org"},
     {"slug": "perfmatters", "status": "active", "version": "2.6.2", "origin": "commercial"},
     {"slug": "redirection", "status": "active", "version": "5.7.5", "origin": "wordpress.org"},
