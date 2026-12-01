@@ -46,6 +46,9 @@ function status_header($code) { $GLOBALS['status'] = $code; }
 function wp_kses($v, $tags) { return strip_tags($v, '<b><strong>'); }
 function shortcode_atts($defaults, $atts, $shortcode) { return array_merge($defaults, $atts); }
 function sanitize_file_name($v) { return basename($v); }
+function wp_get_upload_dir() { return ['baseurl' => 'https://test.hs-manacost.ru/wp-content/uploads']; }
+function set_url_scheme($url, $scheme = null) { return preg_replace('#^\w+://#', $scheme . '://', $url); }
+function trailingslashit($v) { return rtrim($v, '/\\') . '/'; }
 function check($ok, $message) { if (!$ok) { throw new RuntimeException($message); } }
 function wp_safe_remote_get($url, $args) {
     $GLOBALS['http_calls'][] = $url;
@@ -90,6 +93,15 @@ $bg_rows[] = ['card_id' => 'BG19_010', 'dbf' => 64038, 'name' => ['ru' => 'Ст�
 // Since 2026-11 Koloda serves revised card art from content-addressed card-history-media paths.
 $bg_old = json_decode(file_get_contents($source . '/hs_bgs_dictionary.json'), true);
 unset($bg_old['by_id']['BG36_111']);
+if ($scenario === 'dbf') {
+    // Since 37.2 Koloda lists new cards as «blizzard:<dbf>» until they get a string ID.
+    $bg_rows[1] = ['card_id' => 'blizzard:135876', 'dbf' => 135876, 'name' => ['ru' => 'Пустынная дуэлянтка'], 'card_type' => ['slug' => 'minion'], 'tavern_tier' => 2, 'images' => ['card' => 'https://api.kolodahearthstone.com/uploads/cards/blizzard_135876.png?v=2026-11-30%2010%3A00%3A00']];
+    unset($bg_old['by_id']['135876']);
+    // An editor replaced the art with a site media file; the rebuild keeps it.
+    $bg_old['by_id']['BG19_010']['img'] = 'https://test.hs-manacost.ru/wp-content/uploads/2026/11/bg-sewer-rat.webp';
+    // Published posts reference a card that left HSJSON.
+    $bg_old['by_id']['BGTEST_RETIRED'] = ['img' => 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/256x/BGTEST_RETIRED.png', 'rarity' => 'common', 'name' => 'Ушедшая карта', 'type' => 'BATTLEGROUND_SPELL', 'techLevel' => 0];
+}
 $bg_before = json_encode($bg_old, JSON_UNESCAPED_UNICODE);
 file_put_contents($temp . '/hs_bgs_dictionary.json', $bg_before);
 $old = json_decode(file_get_contents($source . '/hs_dictionary.json'), true);
@@ -136,9 +148,23 @@ function verify_bg(): string {
     global $hsjson, $bg_old, $bg_before, $bg_rows, $temp, $scenario, $http_calls;
     $hsjson = [];
     foreach ($bg_old['by_id'] as $id => $entry) {
-        $hsjson[] = ['collectible' => true, 'id' => $id, 'name' => $entry['name'], 'set' => 'BATTLEGROUNDS', 'type' => $entry['type'], 'techLevel' => $entry['techLevel']];
+        if ($id === 'BGTEST_RETIRED') { continue; }
+        $hsjson[] = ['collectible' => true, 'id' => (string) $id, 'name' => $entry['name'], 'set' => 'BATTLEGROUNDS', 'type' => $entry['type'], 'techLevel' => $entry['techLevel']];
     }
     $result = hs_smart_tooltip_rebuild_bgs_dictionary();
+    if ($scenario === 'dbf') {
+        check($result['ok'], 'BG rebuild accepts Koloda «blizzard:<dbf>» cards: ' . $result['message']);
+        $dict = json_decode(file_get_contents($temp . '/hs_bgs_dictionary.json'), true);
+        check(($dict['by_id']['135876']['name'] ?? '') === 'Пустынная дуэлянтка', 'A «blizzard:<dbf>» card is keyed by its dbf');
+        check($dict['by_id']['135876']['img'] === $bg_rows[1]['images']['card'], 'A dbf-keyed card uses Koloda art');
+        check($dict['by_id']['BG19_010'] === $bg_old['by_id']['BG19_010'], 'A site media image override survives the rebuild');
+        check(($dict['by_id']['BGTEST_RETIRED'] ?? null) === $bg_old['by_id']['BGTEST_RETIRED'], 'A card that left the sources stays for published posts');
+        $results = hs_smart_tooltip_run_search(hs_smart_tooltip_get_bgs_search_catalog(), 'Пустынная дуэлянтка', 15);
+        check(in_array('135876', array_column($results, 'id'), true), 'A dbf-keyed card appears in BG editor search');
+        $html = hs_smart_tooltip_bgs_shortcode(['id' => '135876'], 'Пустынная дуэлянтка');
+        check(str_contains($html, 'hs-card-tooltip') && !str_contains($html, 'hs-card-missing'), 'A dbf-keyed card renders a tooltip');
+        return '';
+    }
     if ($scenario !== 'success') {
         check(!$result['ok'], 'Failed BG import must fail rebuild');
         check(file_get_contents($temp . '/hs_bgs_dictionary.json') === $bg_before, 'BG failure preserves dictionary bytes');
