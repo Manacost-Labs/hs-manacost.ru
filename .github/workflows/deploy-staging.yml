@@ -22,10 +22,6 @@ permissions:
   # Queue `Promote production` for the exact revision this run verified.
   actions: write
 
-concurrency:
-  group: hs-manacost-staging
-  cancel-in-progress: false
-
 jobs:
   deploy:
     if: >-
@@ -34,6 +30,12 @@ jobs:
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository)
+    # Job-level on purpose: every Quality run (pull requests too) starts this
+    # workflow, and a workflow-level group let those skipped runs replace a
+    # pending main deployment. Skipped jobs never enter a job-level group.
+    concurrency:
+      group: hs-manacost-staging
+      cancel-in-progress: false
     runs-on: [self-hosted, linux, x64, hs-manacost-production]
     timeout-minutes: 20
     steps:
