@@ -320,5 +320,6 @@ require __DIR__ . '/listing-thumbnails.php';
 require __DIR__ . '/dashboard-latest-decks.php';
 require __DIR__ . '/deck-feed-layout.php';
 require __DIR__ . '/deck-card-archetype.php';
+require __DIR__ . '/deck-feed-index.php';
 
 echo "WordPress PHP integration assertions: OK\n";
