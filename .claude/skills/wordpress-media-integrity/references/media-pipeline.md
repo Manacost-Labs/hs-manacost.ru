@@ -15,9 +15,16 @@
 | Content | WebP | AVIF | Minimum saving |
 |---|---|---|---|
 | deck | quality 90 | disabled | 5% |
-| transparent UI PNG | lossless | disabled | 5% |
-| opaque PNG/text graphic | quality 90 | disabled | 5% |
+| transparent UI PNG (at least one pixel not fully opaque) | lossless | disabled | 5% |
+| opaque PNG/text graphic, including PNGs whose alpha channel is opaque everywhere | quality 90 | quantizer 18 (4:4:4) | 5%; AVIF must also beat the WebP |
 | editorial photo/art | quality 88 | quantizer 24 | 8%, compared with best baseline |
+
+Transparency is real only when a pixel is not fully opaque: an RGBA/LA or tRNS PNG is
+checked with ImageMagick `identify -format %[opaque]` (~20 ms); without `identify` it
+keeps the lossless profile. Measured 2026-12-01 with SSIMULACRA2 on site images: AVIF
+q18 for opaque graphics is 19% smaller than WebP q90 at the same score; photos have no
+equal-quality gain with the installed avifenc 0.11 / aom 3.6; every lossy variant for
+transparent PNGs fell below the visually lossless range, so they stay lossless.
 
 The source image remains byte-for-byte intact. Candidate dimensions must equal source dimensions. Encoder commands use argv arrays, not shell interpolation.
 

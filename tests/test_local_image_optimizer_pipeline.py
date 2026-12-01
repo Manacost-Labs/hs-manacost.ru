@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 import struct
+import zlib
 import subprocess
 import tempfile
 import time
@@ -147,6 +148,80 @@ class ProcessRunnerTest(unittest.TestCase):
         self.assertEqual(int(lowered["stdout"]), min(19, int(normal["stdout"]) + 10))
 
 
+def fake_png(path: Path, color_type: int, payload: int) -> None:
+    """A header-valid PNG with the given IHDR color type, padded by a text chunk."""
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    ihdr = struct.pack(">IIBBBBB", 64, 48, 8, color_type, 0, 0, 0)
+    text = b"Comment\x00" + os.urandom(payload).hex().encode()[:payload]
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"tEXt", text) + chunk(b"IDAT", zlib.compress(b"")) + chunk(b"IEND", b""))
+
+
+class TransparencyProfileTest(unittest.TestCase):
+    """An alpha channel alone does not make a PNG transparent: opaque ones get the graphic profile and AVIF."""
+
+    def process(self, color_type: int, identify: str | None) -> tuple[dict, str, str, str]:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "graphic.png"
+            fake_png(source, color_type, 20000)
+            fake_jpeg(root / "webp-candidate", 64, 48, 2000)
+            fake_jpeg(root / "avif-candidate", 64, 48, 200)
+            for name in ("cwebp", "avifenc"):
+                script = root / name
+                script.write_text(
+                    f'#!/bin/sh\necho "$@" >> {root / (name + ".log")}\nfor arg in "$@"; do out=$arg; done\n'
+                    f'cp {root / (name.replace("cwebp", "webp").replace("avifenc", "avif") + "-candidate")} "$out"\n',
+                    encoding="utf-8",
+                )
+                script.chmod(0o755)
+            identify_path = root / "identify"
+            if identify is not None:
+                identify_path.write_text(f'#!/bin/sh\necho "$@" >> {root / "identify.log"}\nprintf {identify}\n', encoding="utf-8")
+                identify_path.chmod(0o755)
+            outcome = run_php(
+                f"""
+                foreach (['class-hs-local-image-profile-selector', 'CandidatePublisher', 'class-hs-local-image-encoder-command', 'class-hs-local-image-process-runner', 'class-hs-local-image-worker'] as $file) {{
+                    require {json.dumps(str(SRC))} . '/' . $file . '.php';
+                }}
+                $worker = new HS_Local_Image_Worker({json.dumps(str(root / 'cwebp'))}, {json.dumps(str(root / 'avifenc'))}, 30, 4, 0, {json.dumps(str(identify_path))});
+                echo json_encode($worker->process({json.dumps(str(source))}, ['post_type' => 'post']));
+                """
+            )
+            webp_log = (root / "cwebp.log").read_text(encoding="utf-8")
+            identify_log = (root / "identify.log").read_text(encoding="utf-8") if (root / "identify.log").exists() else ""
+            avif_log = (root / "avifenc.log").read_text(encoding="utf-8") if (root / "avifenc.log").exists() else ""
+            return outcome, webp_log, identify_log, avif_log
+
+    def test_rgba_png_with_opaque_alpha_is_a_graphic_with_avif(self) -> None:
+        result, webp, identify, avif = self.process(6, "true")
+        self.assertEqual("text_graphic", result["profile"])
+        # 4:4:4 AVIF at q18 matched WebP q90 on SSIMULACRA2 at 19% fewer bytes.
+        self.assertIn("--min 18 --max 18", avif)
+        self.assertIn("-q 90", webp)
+        self.assertNotIn("-lossless", webp)
+        self.assertEqual("published", result["avif"]["status"])
+        self.assertIn("%[opaque]", identify)
+
+    def test_really_transparent_png_stays_lossless_without_avif(self) -> None:
+        result, webp, _, avif = self.process(6, "false")
+        self.assertEqual("", avif)
+        self.assertEqual("transparent_ui", result["profile"])
+        self.assertIn("-lossless", webp)
+        self.assertNotEqual("published", result.get("avif", {}).get("status"))
+
+    def test_without_identify_alpha_png_keeps_the_lossless_profile(self) -> None:
+        result, webp, _, _ = self.process(6, None)
+        self.assertEqual("transparent_ui", result["profile"])
+        self.assertIn("-lossless", webp)
+
+    def test_png_without_alpha_skips_the_check_and_gets_avif(self) -> None:
+        result, webp, identify, _ = self.process(2, "false")
+        self.assertEqual("text_graphic", result["profile"])
+        self.assertEqual("published", result["avif"]["status"])
+        self.assertEqual("", identify)
+
+
 class WorkerBatchTest(unittest.TestCase):
     def test_batch_encodes_in_parallel_without_touching_sources(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -165,7 +240,7 @@ class WorkerBatchTest(unittest.TestCase):
 
             outcome = run_php(
                 f"""
-                foreach (['ProfileSelector', 'CandidatePublisher', 'class-hs-local-image-encoder-command', 'class-hs-local-image-process-runner', 'class-hs-local-image-worker'] as $file) {{
+                foreach (['class-hs-local-image-profile-selector', 'CandidatePublisher', 'class-hs-local-image-encoder-command', 'class-hs-local-image-process-runner', 'class-hs-local-image-worker'] as $file) {{
                     require {json.dumps(str(SRC))} . '/' . $file . '.php';
                 }}
                 $worker = new HS_Local_Image_Worker({json.dumps(str(root / 'cwebp'))}, {json.dumps(str(root / 'avifenc'))}, 30);
@@ -205,7 +280,7 @@ class WorkerBatchTest(unittest.TestCase):
 
             result = run_php(
                 f"""
-                foreach (['ProfileSelector', 'CandidatePublisher', 'class-hs-local-image-encoder-command', 'class-hs-local-image-process-runner', 'class-hs-local-image-worker'] as $file) {{
+                foreach (['class-hs-local-image-profile-selector', 'CandidatePublisher', 'class-hs-local-image-encoder-command', 'class-hs-local-image-process-runner', 'class-hs-local-image-worker'] as $file) {{
                     require {json.dumps(str(SRC))} . '/' . $file . '.php';
                 }}
                 $worker = new HS_Local_Image_Worker({json.dumps(str(root / 'cwebp'))}, {json.dumps(str(root / 'avifenc'))}, 30);
