@@ -39,14 +39,13 @@ class NavMenuTest(unittest.TestCase):
         self.assertEqual(allowed, styled)
 
     def test_closed_sheet_state_does_not_wait_for_page_load(self):
-        self.assertIn("body #td-mobile-nav {\n\t\ttransform: translate3d(-10px, 0, 0);\n\t\topacity: 0;\n\t\tpointer-events: none;", CSS)
+        self.assertIn("body #td-mobile-nav {\n\t\topacity: 0;\n\t\tpointer-events: none;", CSS)
         self.assertIn("body.td-js-loaded:not(.td-menu-mob-open-menu) #td-mobile-nav {\n\t\tvisibility: hidden !important;", CSS)
         self.assertNotIn(":focus-within", CSS)
 
     def test_mobile_sheet_opens_fast_without_pinning_the_page(self):
         # Content must arrive with the sheet (no long stagger) and the page must not be re-laid out as fixed.
-        self.assertIn("transition: opacity 0.16s ease-out, transform 0.2s", CSS)
-        self.assertIn("animation-delay: calc(var(--hsn-n, 0) * 0.012s);", CSS)
+        self.assertIn("animation-delay: calc(var(--hsn-n, 0) * 0.016s);", CSS)
         self.assertNotIn("transition: max-height", CSS)
         pinned = CSS.split("body.td-menu-mob-open-menu #td-outer-wrap {", 1)[1].split("}", 1)[0]
         self.assertIn("position: static", pinned)
@@ -72,11 +71,11 @@ class NavMenuTest(unittest.TestCase):
 
     def test_tucked_bar_slides_and_respects_focus_and_reduced_motion(self):
         # On the bar itself: the theme's unpin-measure-repin on resize must not replay the slide.
-        self.assertIn(".td-header-wrap .td-header-menu-wrap {\n\ttransition: translate 0.2s", CSS)
+        self.assertIn(".td-header-wrap .td-header-menu-wrap {\n\ttransition: translate 0.38s cubic-bezier(0.16, 1, 0.3, 1);", CSS)
         self.assertIn(".td-header-wrap .td-header-menu-wrap.td-affix.hs-hdr-away {\n\ttranslate: 0 calc(-100% - 8px);", CSS)
         self.assertIn(".hs-hdr-away:has(:focus-visible) {\n\ttranslate: none;", CSS)
         reduced = CSS.rsplit("@media (prefers-reduced-motion: reduce)", 1)[1]
-        self.assertIn(".td-header-wrap .td-header-menu-wrap {\n\t\ttransition: none;", reduced)
+        self.assertIn(".td-header-wrap .td-header-menu-wrap,\n\t.td-header-wrap .td-header-menu-wrap.td-affix.hs-hdr-away {\n\t\ttransition: none;", reduced)
         close = CSS.split("#td-mobile-nav .td-mobile-close span {", 1)[1].split("}", 1)[0]
         self.assertIn("cursor: pointer", close)
 
@@ -84,17 +83,35 @@ class NavMenuTest(unittest.TestCase):
         opened = CSS.split("body.td-menu-mob-open-menu #td-mobile-nav {", 1)[1].split("}", 1)[0]
         self.assertIn("visibility: visible !important", opened)
 
-    def test_sheet_opens_without_a_fade_and_the_backdrop_fades_on_close(self):
-        # A fade-in delayed the whole sheet by 0.15-0.45s in WebKit (iPhone Safari/Chrome); the close may fade.
-        opened = CSS.split("body.td-menu-mob-open-menu #td-mobile-nav {", 1)[1].split("}", 1)[0]
-        self.assertIn("transition: none;", opened)
+    def test_sheet_opens_softly_but_is_readable_at_once(self):
+        # A slow fade from transparent read as a delay on iPhone: the opening fade is short and front-loaded and
+        # visibility switches at once; the soft part is the motion. Closing keeps the content while it fades.
+        opened = CSS.split("body.td-menu-mob-open-menu #td-mobile-nav {\n\t\ttransition:", 1)[1].split(";", 1)[0]
+        self.assertIn("opacity 0.26s cubic-bezier(0.2, 0.7, 0.3, 1)", opened)
+        self.assertNotIn("visibility", opened, "no delay on the way in")
         closing = CSS.split("body.td-js-loaded #td-mobile-nav {", 1)[1].split("}", 1)[0]
-        self.assertIn("transition: opacity 0.16s ease-out", closing)
+        self.assertIn("visibility 0s linear 0.3s", closing)
+        closed = CSS.split("body #td-mobile-nav {\n\t\tblock-size: 100%;", 1)
+        self.assertEqual(len(closed), 2, "the closed sheet keeps its height, so the close fade shows the content")
         settle = CSS.split("@keyframes hsn-settle {", 1)[1].split("}\n}", 1)[0]
         self.assertNotIn("opacity", settle, "items are visible from the first frame")
         # The theme's `.td-menu-mob-open-menu .td-mobile-container { transition: 0.5s 0.5s }` hid the links for 0.5-1s.
         content = CSS.split("body.td-menu-mob-open-menu #td-mobile-nav .td-mobile-container {", 1)[1].split("}", 1)[0]
         self.assertIn("transition: none;", content)
+
+    def test_sections_open_by_animating_their_height(self):
+        # The stylesheet holds the two end states (no max-height jump); header.js animates between them.
+        closed = CSS.split("#td-mobile-nav .td-mobile-main-menu > li.menu-item-has-children > .sub-menu {", 1)[1].split("}", 1)[0]
+        self.assertIn("block-size: 0;", closed)
+        self.assertIn("max-height: none !important", closed)
+        opened = CSS.split("#td-mobile-nav .td-mobile-main-menu > li.menu-item-has-children.td-sub-menu-open > .sub-menu {", 1)[1].split("}", 1)[0]
+        self.assertIn("block-size: auto;", opened)
+        rise = CSS.split("@keyframes hsn-rise {", 1)[1].split("}\n}", 1)[0]
+        self.assertNotIn("opacity", rise, "section links are readable while the section opens")
+        js = (PLUGIN / "header.js").read_text(encoding="utf-8")
+        self.assertIn("prefers-reduced-motion: reduce", js)
+        reduced = "".join(CSS.split("@media (prefers-reduced-motion: reduce)")[1:])
+        self.assertIn("body.td-menu-mob-open-menu #td-mobile-nav", reduced)
 
     def test_motion_respects_reduced_motion(self):
         self.assertIn("@keyframes hsn-rise", CSS)

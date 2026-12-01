@@ -267,16 +267,18 @@
 
 /*
  * Sticky logo bar on phones (header.js): scrolling down tucks the whole bar away, any scroll up brings all of it
- * back at once. `translate` composes with the inline transform the theme writes on the bar. The transition sits
- * on the bar itself, not only while it is pinned: the theme briefly unpins it to measure it (on resize, e.g. when
+ * back at once. It glides in with a long soft ease-out (starts at once, settles gently) and tucks away a little
+ * quicker. `translate` composes with the inline transform the theme writes on the bar. The transition sits on
+ * the bar itself, not only while it is pinned: the theme briefly unpins it to measure it (on resize, e.g. when
  * the phone's browser toolbar collapses), which must not replay the slide.
  */
 .td-header-wrap .td-header-menu-wrap {
-	transition: translate 0.2s cubic-bezier(0.22, 0.8, 0.24, 1);
+	transition: translate 0.38s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .td-header-wrap .td-header-menu-wrap.td-affix.hs-hdr-away {
 	translate: 0 calc(-100% - 8px);
+	transition: translate 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .td-header-wrap .td-header-menu-wrap.td-affix.hs-hdr-away:has(:focus-visible) {
@@ -294,7 +296,7 @@
 		--hsm-muted: #a3b7ca;
 		--hsm-ico-bg: rgba(88, 173, 226, 0.16);
 		--hsm-ico: #8fcbf4;
-		--hsm-ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+		--hsm-ease: cubic-bezier(0.16, 1, 0.3, 1);
 	}
 
 	body .td-menu-background::before {
@@ -303,21 +305,33 @@
 	}
 
 	/*
-	 * The sheet opens at once instead of the theme's full-width swipe; on close the backdrop fades out (the theme
-	 * collapses the sheet's content at once). The closed state applies from the first paint; only the transition
-	 * waits for td-js-loaded, so nothing flashes when the theme marks the page loaded. A closed sheet takes no taps
-	 * and no keyboard focus.
+	 * Soft sheet instead of the theme's full-width swipe: the navy backdrop fades over the page while the menu
+	 * rises a few pixels into place; closing fades both out with the content still in place (the theme collapsed
+	 * the sheet to 1px at once). The closed state applies from the first paint; the closing transition waits for
+	 * td-js-loaded, so nothing flashes when the theme marks the page loaded. A closed sheet takes no taps and no
+	 * keyboard focus.
 	 */
 	body .td-menu-background,
 	body #td-mobile-nav {
-		transform: translate3d(-10px, 0, 0);
 		opacity: 0;
 		pointer-events: none;
 	}
 
-	body.td-js-loaded .td-menu-background,
+	body .td-menu-background {
+		transform: none;
+	}
+
+	body #td-mobile-nav {
+		block-size: 100%;
+		transform: translate3d(0, 8px, 0);
+	}
+
+	body.td-js-loaded .td-menu-background {
+		transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s linear 0.3s;
+	}
+
 	body.td-js-loaded #td-mobile-nav {
-		transition: opacity 0.16s ease-out, transform 0.2s cubic-bezier(0.22, 0.8, 0.24, 1), visibility 0s linear 0.2s;
+		transition: opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1), transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s linear 0.3s;
 	}
 
 	#td-mobile-nav {
@@ -333,9 +347,9 @@
 	 * WP Rocket also delays the theme scripts until the first tap). Opened before that, the sheet showed an
 	 * empty navy background for seconds; an open sheet is always visible.
 	 *
-	 * No transition on the way in: on iPhone browsers (WebKit) a fade from transparent showed the sheet only after
-	 * 0.15–0.45s, its first frames dropped while the full-screen layer was painted. Opening without it shows the
-	 * whole sheet on the next frame; the items still settle into place.
+	 * On the way in the fade is front-loaded (half visible after about 50ms) and visibility switches at once, so
+	 * the menu is readable on the first frames even when a phone drops some of them; the motion then settles
+	 * softly over half a second.
 	 */
 	body.td-menu-mob-open-menu .td-menu-background,
 	body.td-menu-mob-open-menu #td-mobile-nav {
@@ -343,7 +357,14 @@
 		transform: none;
 		opacity: 1;
 		pointer-events: auto;
-		transition: none;
+	}
+
+	body.td-menu-mob-open-menu .td-menu-background {
+		transition: opacity 0.32s cubic-bezier(0.2, 0.7, 0.3, 1);
+	}
+
+	body.td-menu-mob-open-menu #td-mobile-nav {
+		transition: opacity 0.26s cubic-bezier(0.2, 0.7, 0.3, 1), transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 	}
 
 	/*
@@ -504,7 +525,7 @@
 		text-transform: none;
 		box-sizing: border-box;
 		-webkit-tap-highlight-color: transparent;
-		transition: transform 0.16s ease, background-color 0.2s ease;
+		transition: transform 0.22s var(--hsm-ease), background-color 0.25s ease;
 	}
 
 	#td-mobile-nav .td-mobile-main-menu li > a:active {
@@ -563,7 +584,7 @@
 		inline-size: 48px;
 		color: var(--hsm-muted) !important;
 		font-size: 14px !important;
-		transition: transform 0.18s var(--hsm-ease);
+		transition: transform 0.36s var(--hsm-ease);
 	}
 
 	#td-mobile-nav .td-mobile-main-menu .sub-menu {
@@ -571,13 +592,27 @@
 		padding: 0 6px;
 		border-radius: 14px;
 		background: rgba(0, 0, 0, 0.18);
-		transition: opacity 0.18s ease;
+		transition: opacity 0.2s ease;
 	}
 
 	#td-mobile-nav .td-mobile-main-menu li.td-sub-menu-open > .sub-menu {
 		margin-block-start: 6px;
 		padding-block: 6px;
 		opacity: 1;
+		transition: opacity 0.28s ease;
+	}
+
+	/*
+	 * A top-level section takes its full height at once in CSS (the theme's max-height jumped); header.js animates
+	 * the height, padding and gap between the two states, from wherever the section is when tapped.
+	 */
+	#td-mobile-nav .td-mobile-main-menu > li.menu-item-has-children > .sub-menu {
+		block-size: 0;
+		max-height: none !important;
+	}
+
+	#td-mobile-nav .td-mobile-main-menu > li.menu-item-has-children.td-sub-menu-open > .sub-menu {
+		block-size: auto;
 	}
 
 	#td-mobile-nav .td-mobile-main-menu .sub-menu li > a {
@@ -716,20 +751,20 @@
 	}
 
 	/*
-	 * Content arrives with the sheet: a short settle without fading, so items are visible from the first frame
-	 * even when a busy phone starts the animation late (never an empty sheet).
+	 * Content arrives with the sheet: a soft cascade that only moves the items (no fading), so they are readable
+	 * from the first frame even when a busy phone starts the animation late (never an empty sheet).
 	 */
 	body.td-menu-mob-open-menu #td-mobile-nav .hs-nav-search,
 	body.td-menu-mob-open-menu #td-mobile-nav .td-mobile-main-menu > li,
 	body.td-menu-mob-open-menu #td-mobile-nav .td-menu-socials,
 	body.td-menu-mob-open-menu #td-mobile-nav .td-mobile-content::before {
-		animation: hsn-settle 0.22s var(--hsm-ease) both;
-		animation-delay: calc(var(--hsn-n, 0) * 0.012s);
+		animation: hsn-settle 0.5s var(--hsm-ease) both;
+		animation-delay: calc(var(--hsn-n, 0) * 0.016s);
 	}
 
 	#td-mobile-nav .td-mobile-main-menu li.td-sub-menu-open > .sub-menu > li {
-		animation: hsn-rise 0.18s var(--hsm-ease) both;
-		animation-delay: calc(var(--hsn-n, 0) * 0.01s);
+		animation: hsn-rise 0.42s var(--hsm-ease) both;
+		animation-delay: calc(var(--hsn-n, 0) * 0.02s);
 	}
 
 	#td-mobile-nav a,
@@ -765,20 +800,21 @@
 
 @keyframes hsn-settle {
 	from {
-		translate: 0 6px;
+		translate: 0 10px;
 	}
 }
 
 @keyframes hsn-rise {
 	from {
-		opacity: 0;
-		translate: 0 6px;
+		translate: 0 8px;
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
 	body.td-js-loaded .td-menu-background,
 	body.td-js-loaded #td-mobile-nav,
+	body.td-menu-mob-open-menu .td-menu-background,
+	body.td-menu-mob-open-menu #td-mobile-nav,
 	#td-mobile-nav .td-mobile-main-menu li > a,
 	#td-mobile-nav .td-mobile-main-menu .sub-menu,
 	#td-mobile-nav .td-mobile-main-menu .td-element-after {
@@ -798,7 +834,8 @@
 
 @media (prefers-reduced-motion: reduce) {
 	.td-header-wrap .td-header-menu-wrap #td-header-search-button,
-	.td-header-wrap .td-header-menu-wrap {
+	.td-header-wrap .td-header-menu-wrap,
+	.td-header-wrap .td-header-menu-wrap.td-affix.hs-hdr-away {
 		transition: none;
 	}
 }
