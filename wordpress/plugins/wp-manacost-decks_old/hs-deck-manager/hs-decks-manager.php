@@ -77,6 +77,10 @@ class HS_Decks_Manager {
     // Игры и винрейт с карточки для сортировки и фильтров ленты; заполняет Unified_HS_Deck_Feed_Index.
     const FEED_SORT_GAMES_META = '_hs_deck_sort_games';
     const FEED_SORT_WINRATE_META = '_hs_deck_sort_winrate';
+    // Меньше игр — колода не попадает в ленту. deckview публикует колоды стримеров
+    // начиная с 16 игр (HSGURU_MIN_GAMES=15, «больше 15»): маленькая выборка допустима,
+    // иначе новых колод почти не будет, поэтому лента не должна прятать такие колоды.
+    const FEED_MIN_GAMES = 16;
 
     public function __construct() {
         // --- Общие хуки (фронт + админка) ---
@@ -4900,7 +4904,7 @@ class HS_Decks_Manager {
      * Фильтрует:
      * 1. Последовательные дубликаты (одинаковые названия колод подряд)
      * 2. Повторы одного архетипа в скользящем окне последних карточек
-     * 3. Колоды с малым числом игр (по умолчанию меньше 20 игр)
+     * 3. Колоды с малым числом игр (по умолчанию меньше self::FEED_MIN_GAMES)
      */
     private function filter_decks($post_ids) {
         // Можно отключить фильтрацию через фильтр
@@ -4915,7 +4919,7 @@ class HS_Decks_Manager {
         $filtered = array();
         $previous_deck_name = null;
         // Минимальное количество игр для показа колоды (можно изменить через фильтр)
-        $min_games = apply_filters('hs_decks_min_games_filter', 20);
+        $min_games = apply_filters('hs_decks_min_games_filter', self::FEED_MIN_GAMES);
         // Можно отключить фильтрацию дубликатов отдельно
         $filter_duplicates = apply_filters('hs_decks_filter_duplicates', true);
         // Можно отключить фильтрацию по количеству игр отдельно
