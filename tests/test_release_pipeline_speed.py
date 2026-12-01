@@ -98,14 +98,25 @@ def record(identifier, sha, created_at, ref=None, automatic=None):
     return deployment
 
 
-def promote(production, compare=None, automatic=True, staged_at="2026-12-01T10:00:00Z", statuses=None):
+def promote(
+    production,
+    compare=None,
+    automatic=True,
+    staged_at="2026-12-01T10:00:00Z",
+    statuses=None,
+    auto_promote="",
+):
     staging = [record(1, SHA, staged_at)]
     all_statuses = {"1": ["success"]}
     all_statuses.update({str(item["id"]): ["success"] for item in production})
     all_statuses.update(statuses or {})
     return run_script(
         step_script("promote-production.yml", "Require an exact commit and successful staging deployment"),
-        {"REQUESTED_SHA": SHA, "AUTOMATIC": "true" if automatic else "false"},
+        {
+            "REQUESTED_SHA": SHA,
+            "AUTOMATIC": "true" if automatic else "false",
+            "AUTO_PROMOTE": auto_promote,
+        },
         deployments={"staging": staging, "production": production},
         compare=compare,
         statuses=all_statuses,
@@ -186,6 +197,38 @@ class AutomaticPromotionGateTests(unittest.TestCase):
         self.assertEqual("false", calls["outputs"]["deploy"])
         self.assertIn("manual promotion", calls["notice"][0])
 
+    def test_failed_manual_rollback_still_blocks_queued_automatic_promotions(self) -> None:
+        # The rollback changed production, then its smoke-check failed.
+        production = [
+            record(10, OLDER, "2026-12-01T10:30:00Z", automatic=False),
+            record(9, OLDER, "2026-12-01T09:00:00Z", automatic=True),
+        ]
+        calls = promote(
+            production,
+            compare={f"{OLDER}...{SHA}": "ahead"},
+            statuses={"10": ["in_progress", "failure"]},
+        )
+
+        self.assertEqual("false", calls["outputs"]["deploy"])
+
+    def test_kill_switch_is_enforced_when_a_queued_automatic_promotion_runs(self) -> None:
+        calls = promote([], auto_promote="false")
+
+        self.assertEqual("false", calls["outputs"]["deploy"])
+        self.assertIn("MANACOST_AUTO_PROMOTE", calls["notice"][0])
+        self.assertEqual("true", promote([], automatic=False, auto_promote="false")["outputs"]["deploy"])
+
+    def test_truncated_history_without_a_known_production_revision_fails_closed(self) -> None:
+        job_records = [
+            record(100 + index, OLDER, "2026-12-01T09:00:00Z", ref="main")
+            for index in range(500)
+        ]
+        production = job_records + [record(9, NEWER, "2026-12-01T10:05:00Z", automatic=True)]
+        calls = promote(production, compare={f"{NEWER}...{SHA}": "behind"})
+
+        self.assertEqual("false", calls["outputs"]["deploy"])
+        self.assertEqual([], calls["compare"])
+
     def test_rollback_is_found_behind_later_automatic_records(self) -> None:
         production = [
             record(10, NEWER, "2026-12-01T10:40:00Z", automatic=True),
@@ -234,12 +277,23 @@ class AutomaticPromotionGateTests(unittest.TestCase):
         deploy_job = production.split("\n  deploy:\n", 1)[1]
         self.assertIn("    if: needs.verify-staging.outputs.deploy == 'true'\n", deploy_job)
         self.assertIn("cancel-in-progress: false", production)
+        start = deploy_job.index("      - name: Record production deployment start")
+        runtime_change = deploy_job.index("      - name: Deploy the verified revision")
         smoke = deploy_job.index("run: ./ops/smoke-check.sh production")
-        record_step = deploy_job.index("      - name: Record successful production deployment")
-        self.assertLess(smoke, record_step)
-        step = workflow_step(production, "Record successful production deployment")
+        outcome = deploy_job.index("      - name: Record production deployment outcome")
+        self.assertLess(start, runtime_change)
+        self.assertLess(smoke, outcome)
+        step = workflow_step(production, "Record production deployment start")
         self.assertIn("ref: process.env.DEPLOY_SHA", step)
         self.assertIn("payload: { automatic }", step)
+        self.assertIn("state: 'in_progress'", step)
+        outcome_step = workflow_step(production, "Record production deployment outcome")
+        self.assertIn("if: always() && steps.record.outputs.id", outcome_step)
+        self.assertIn("JOB_STATUS: ${{ job.status }}", outcome_step)
+        self.assertIn(
+            "AUTO_PROMOTE: ${{ vars.MANACOST_AUTO_PROMOTE }}",
+            workflow_step(production, "Require an exact commit and successful staging deployment"),
+        )
 
 
 class PipelineCapacityTests(unittest.TestCase):
