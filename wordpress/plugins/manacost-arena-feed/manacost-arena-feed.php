@@ -375,15 +375,14 @@ final class Manacost_Arena_Feed {
         $feed = self::render_feed($filters, $per_page);
         $show_filters = !in_array((string) $atts['filters'], array('0', 'false', 'no'), true);
         $filters_html = $show_filters
-            ? Manacost_Arena_Feed_View::render_filters($filters, self::read_filters($atts), $per_page, self::filter_options($filters['period']))
-            : '<input type="hidden" name="per_page" value="' . esc_attr($per_page) . '">';
+            ? Manacost_Arena_Feed_View::render_filters($filters, self::read_filters($atts), $per_page, self::filter_options($filters['period']) + array('total' => (int) $feed['total']))
+            : '<input type="hidden" name="per_page" value="' . esc_attr($per_page) . '"><div class="maf-feed-status" aria-live="polite"></div>';
 
         ob_start();
         ?>
         <div class="maf-arena-feed" data-per-page="<?php echo esc_attr($per_page); ?>">
-            <?php echo Manacost_Arena_Feed_View::render_header($atts['title'], self::feed_stats()); ?>
+            <?php echo Manacost_Arena_Feed_View::render_header($atts['title'], self::header_stats()); ?>
             <?php echo $filters_html; ?>
-            <div class="maf-feed-status" aria-live="polite"></div>
             <div class="maf-grid" data-maf-grid>
                 <?php echo $feed['html']; ?>
             </div>
@@ -880,7 +879,27 @@ final class Manacost_Arena_Feed {
     }
 
     /**
-     * Newest deck time and the 7-day volume for the header freshness line.
+     * Header numbers: cached feed stats plus the class with most decks in 7 days.
+     */
+    private static function header_stats() {
+        $stats = self::feed_stats();
+        $counts = self::get_class_counts('class_slug', '7');
+        arsort($counts);
+        $top = key($counts);
+        $labels = self::class_labels();
+        if ($top !== null && isset($labels[$top]) && $counts[$top] > 0) {
+            $stats['top_class'] = array(
+                'label' => $labels[$top],
+                'count' => (int) $counts[$top],
+                'icon' => plugin_dir_url(__FILE__) . 'assets/classes/' . $top . '.webp',
+            );
+        }
+
+        return $stats;
+    }
+
+    /**
+     * Newest deck time, the 7-day volume and the 7-day 12-0 count.
      */
     private static function feed_stats() {
         global $wpdb;
@@ -892,10 +911,17 @@ final class Manacost_Arena_Feed {
 
         $table = self::images_table();
         $latest = (int) $wpdb->get_var("SELECT MAX(created_at) FROM $table");
-        $week = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $table WHERE created_at >= %d", time() - 7 * DAY_IN_SECONDS));
+        $since = time() - 7 * DAY_IN_SECONDS;
+        $week = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $table WHERE created_at >= %d", $since));
+        $perfect = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM $table WHERE created_at >= %d AND REPLACE(record_label, ' ', '') = %s",
+            $since,
+            '12-0'
+        ));
         $stats = array(
             'latest' => $latest,
             'week' => $week,
+            'perfect' => $perfect,
             'stale' => $latest > 0 && time() - $latest > self::STALE_AFTER,
         );
 

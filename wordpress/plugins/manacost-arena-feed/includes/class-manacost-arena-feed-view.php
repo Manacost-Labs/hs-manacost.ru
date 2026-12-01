@@ -18,10 +18,11 @@ final class Manacost_Arena_Feed_View {
     private static $panel_index = 0;
 
     /**
-     * Page heading with a freshness line built from the cached feed stats.
+     * Page heading with a row of feed numbers.
      *
      * @param string $title Heading text; empty hides the header.
-     * @param array  $stats latest (unix time), week (deck count), stale (bool).
+     * @param array  $stats latest (unix time), week, perfect (12-0 in 7 days), stale (bool),
+     *                      top_class (label, count, icon).
      */
     public static function render_header($title, array $stats) {
         $title = trim((string) $title);
@@ -31,6 +32,9 @@ final class Manacost_Arena_Feed_View {
 
         $latest = isset($stats['latest']) ? (int) $stats['latest'] : 0;
         $week = isset($stats['week']) ? (int) $stats['week'] : 0;
+        $perfect = isset($stats['perfect']) ? (int) $stats['perfect'] : 0;
+        $top = isset($stats['top_class']) && is_array($stats['top_class']) ? $stats['top_class'] : null;
+        $stale = !empty($stats['stale']);
 
         ob_start();
         ?>
@@ -38,11 +42,34 @@ final class Manacost_Arena_Feed_View {
             <h1 class="maf-title"><?php echo esc_html($title); ?></h1>
             <p class="maf-lead">Свежие драфты игроков, которые дошли до 12 побед. Нажмите на колоду, чтобы открыть её целиком.</p>
             <?php if ($latest > 0): ?>
-                <p class="maf-freshness<?php echo !empty($stats['stale']) ? ' is-stale' : ''; ?>">
-                    <span class="maf-freshness-item">Последняя колода: <time datetime="<?php echo esc_attr(gmdate('c', $latest)); ?>"><?php echo esc_html(wp_date('j F, H:i', $latest)); ?></time></span>
-                    <span class="maf-freshness-item"><?php echo esc_html(number_format_i18n($week) . ' ' . self::plural($week, 'колода', 'колоды', 'колод') . ' за 7 дней'); ?></span>
-                </p>
-                <?php if (!empty($stats['stale'])): ?>
+                <dl class="maf-stats">
+                    <div class="maf-stat">
+                        <dt><?php echo esc_html(self::plural($week, 'колода', 'колоды', 'колод') . ' за 7 дней'); ?></dt>
+                        <dd><?php echo esc_html(number_format_i18n($week)); ?></dd>
+                    </div>
+                    <?php if ($perfect > 0): ?>
+                        <div class="maf-stat maf-stat-perfect">
+                            <dt><?php echo esc_html(self::plural($perfect, 'колода', 'колоды', 'колод') . ' 12–0 за 7 дней'); ?></dt>
+                            <dd><?php echo esc_html(number_format_i18n($perfect)); ?></dd>
+                        </div>
+                    <?php endif; ?>
+                    <?php if ($top): ?>
+                        <div class="maf-stat maf-stat-top">
+                            <dt><?php echo esc_html('чаще всех за 7 дней · ' . number_format_i18n((int) $top['count']) . ' ' . self::plural((int) $top['count'], 'колода', 'колоды', 'колод')); ?></dt>
+                            <dd>
+                                <?php if (!empty($top['icon'])): ?>
+                                    <img src="<?php echo esc_url($top['icon']); ?>" alt="" width="24" height="24" decoding="async">
+                                <?php endif; ?>
+                                <?php echo esc_html($top['label']); ?>
+                            </dd>
+                        </div>
+                    <?php endif; ?>
+                    <div class="maf-stat maf-stat-fresh<?php echo $stale ? ' is-stale' : ''; ?>">
+                        <dt>последняя колода</dt>
+                        <dd><time datetime="<?php echo esc_attr(gmdate('c', $latest)); ?>"><?php echo esc_html(wp_date('j F, H:i', $latest)); ?></time></dd>
+                    </div>
+                </dl>
+                <?php if ($stale): ?>
                     <p class="maf-stale">Новые колоды временно не поступают — показываем последние доступные.</p>
                 <?php endif; ?>
             <?php endif; ?>
@@ -57,13 +84,13 @@ final class Manacost_Arena_Feed_View {
      * @param array $filters  Current filter state.
      * @param array $defaults Filter state the reset button returns to.
      * @param int   $per_page Cards per page.
-     * @param array $options  classes, hero_classes, periods, records, icon_base.
+     * @param array $options  classes, hero_classes, periods, records, icon_base, total.
      */
     public static function render_filters(array $filters, array $defaults, $per_page, array $options) {
         self::$panel_index++;
-        $panel_id = 'maf-filters-panel-' . self::$panel_index;
         $active = self::active_filter_count($filters, $defaults);
         $icon_base = isset($options['icon_base']) ? (string) $options['icon_base'] : '';
+        $total = isset($options['total']) ? (int) $options['total'] : null;
 
         ob_start();
         ?>
@@ -76,59 +103,53 @@ final class Manacost_Arena_Feed_View {
             <input type="hidden" name="arena_page" value="<?php echo esc_attr($filters['page']); ?>" data-maf-page>
             <input type="hidden" name="per_page" value="<?php echo esc_attr($per_page); ?>">
 
-            <button type="button" class="maf-filters-toggle" data-maf-toggle aria-expanded="false" aria-controls="<?php echo esc_attr($panel_id); ?>">
-                <span>Фильтры</span>
-                <span class="maf-filters-badge" data-maf-active-count<?php echo $active > 0 ? '' : ' hidden'; ?>><?php echo esc_html($active); ?></span>
-            </button>
-
-            <div class="maf-filters-panel" id="<?php echo esc_attr($panel_id); ?>">
-                <?php
-                echo self::render_chip_group('Класс', 'arena_class', $filters['class'], self::class_choices($options, $icon_base), 'maf-group-class');
-                ?>
-                <div class="maf-filters-row">
-                    <?php
-                    echo self::render_chip_group('Период', 'arena_period', $filters['period'], self::period_choices($options), 'maf-group-period');
-                    echo self::render_chip_group('Результат', 'arena_record', $filters['record'], self::record_choices($options), 'maf-group-record');
-                    ?>
-                </div>
-                <div class="maf-filters-row maf-filters-row-secondary">
-                    <label class="maf-field maf-field-search">
-                        <span>Поиск</span>
-                        <input type="search" name="arena_search" value="<?php echo esc_attr($filters['search']); ?>" placeholder="Игрок или класс" autocomplete="off">
-                    </label>
-                    <?php if (!empty($options['hero_classes'])): ?>
-                        <label class="maf-field maf-field-hero">
-                            <span>Сила героя</span>
-                            <select name="arena_hero_class">
-                                <option value="">Любая</option>
-                                <?php foreach ($options['hero_classes'] as $class): ?>
-                                    <option value="<?php echo esc_attr($class['slug']); ?>"<?php selected($filters['hero_class'], $class['slug']); ?>><?php echo esc_html($class['label']); ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </label>
-                    <?php endif; ?>
-                    <label class="maf-field maf-field-sort">
-                        <span>Сортировка</span>
-                        <select name="arena_sort">
-                            <option value="date"<?php selected($filters['sort'], 'date'); ?>>Сначала новые</option>
-                            <option value="rating"<?php selected($filters['sort'], 'rating'); ?>>Лучшие оценки</option>
-                            <option value="votes"<?php selected($filters['sort'], 'votes'); ?>>Больше голосов</option>
+            <div class="maf-fields">
+                <label class="maf-field maf-field-search">
+                    <span>Поиск</span>
+                    <input type="search" name="arena_search" value="<?php echo esc_attr($filters['search']); ?>" placeholder="Игрок или класс" autocomplete="off" enterkeyhint="search">
+                </label>
+                <?php if (!empty($options['hero_classes'])): ?>
+                    <label class="maf-field maf-field-hero">
+                        <span>Сила героя</span>
+                        <select name="arena_hero_class">
+                            <option value="">Любая</option>
+                            <?php foreach ($options['hero_classes'] as $class): ?>
+                                <option value="<?php echo esc_attr($class['slug']); ?>"<?php selected($filters['hero_class'], $class['slug']); ?>><?php echo esc_html($class['label']); ?></option>
+                            <?php endforeach; ?>
                         </select>
                     </label>
-                    <div class="maf-actions">
-                        <button type="submit" class="maf-apply">Показать</button>
-                        <button type="button" class="maf-reset" data-maf-reset<?php echo $active > 0 ? '' : ' hidden'; ?>>Сбросить</button>
-                    </div>
+                <?php endif; ?>
+                <label class="maf-field maf-field-sort">
+                    <span>Сортировка</span>
+                    <select name="arena_sort">
+                        <option value="date"<?php selected($filters['sort'], 'date'); ?>>Сначала новые</option>
+                        <option value="rating"<?php selected($filters['sort'], 'rating'); ?>>Лучшие оценки</option>
+                        <option value="votes"<?php selected($filters['sort'], 'votes'); ?>>Больше голосов</option>
+                    </select>
+                </label>
+            </div>
+
+            <?php
+            echo self::render_chip_group('Класс', 'arena_class', $filters['class'], self::class_choices($options, $icon_base), 'maf-group-class');
+            echo self::render_chip_group('Период', 'arena_period', $filters['period'], self::period_choices($options), 'maf-group-period');
+            echo self::render_chip_group('Результат', 'arena_record', $filters['record'], self::record_choices($options), 'maf-group-record');
+            ?>
+
+            <div class="maf-filters-foot">
+                <p class="maf-feed-status" aria-live="polite"><?php echo $total !== null ? esc_html('Найдено: ' . number_format_i18n($total) . ' ' . self::plural($total, 'колода', 'колоды', 'колод')) : ''; ?></p>
+                <div class="maf-actions">
+                    <button type="submit" class="maf-apply">Показать</button>
+                    <button type="button" class="maf-reset" data-maf-reset<?php echo $active > 0 ? '' : ' hidden'; ?>>Сбросить <span class="maf-reset-count" data-maf-active-count><?php echo esc_html($active); ?></span></button>
                 </div>
             </div>
         </form>
-        <noscript><style>.maf-arena-feed .maf-filters-panel{display:grid!important}.maf-arena-feed .maf-filters-toggle{display:none!important}.maf-arena-feed .maf-apply{display:inline-flex!important}</style></noscript>
+        <noscript><style>.maf-arena-feed .maf-apply{display:inline-flex!important}</style></noscript>
         <?php
         return ob_get_clean();
     }
 
     /**
-     * One deck card.
+     * One deck card, laid out like the site's deck feed cards.
      *
      * @param object $row     Row of the images table.
      * @param array  $context user_rating, index, main_label, hero_label, class_slug, icon_url, rating_text.
@@ -151,7 +172,31 @@ final class Manacost_Arena_Feed_View {
 
         ob_start();
         ?>
-        <article class="maf-card" data-maf-card data-class="<?php echo esc_attr($context['class_slug']); ?>" data-hash="<?php echo esc_attr($hash); ?>" data-rating="<?php echo esc_attr($avg); ?>" data-rating-count="<?php echo esc_attr($count); ?>" data-user-rating="<?php echo esc_attr($user_rating); ?>">
+        <article class="maf-card<?php echo $record && $record['tier'] === 'gold' ? ' is-perfect' : ''; ?>" data-maf-card data-class="<?php echo esc_attr($context['class_slug']); ?>" data-hash="<?php echo esc_attr($hash); ?>" data-rating="<?php echo esc_attr($avg); ?>" data-rating-count="<?php echo esc_attr($count); ?>" data-user-rating="<?php echo esc_attr($user_rating); ?>">
+            <div class="maf-card-head">
+                <h3 class="maf-card-title">
+                    <?php if ($context['icon_url'] !== ''): ?>
+                        <img class="maf-class-icon" src="<?php echo esc_url($context['icon_url']); ?>" alt="" width="28" height="28" loading="lazy" decoding="async">
+                    <?php endif; ?>
+                    <span><?php echo esc_html($context['main_label'] !== '' ? $context['main_label'] : $row->title); ?></span>
+                </h3>
+                <?php if ($record || $context['hero_label'] !== ''): ?>
+                    <div class="maf-tags">
+                        <?php if ($record): ?>
+                            <span class="maf-tag maf-record maf-record-<?php echo esc_attr($record['tier']); ?>"><span class="maf-sr">Результат: </span><?php echo esc_html($record['label']); ?></span>
+                        <?php endif; ?>
+                        <?php if ($context['hero_label'] !== ''): ?>
+                            <span class="maf-tag maf-tag-hero"><?php echo esc_html('Сила героя: ' . $context['hero_label']); ?></span>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
+                <p class="maf-card-meta">
+                    <?php if ($created_at > 0): ?>
+                        <time datetime="<?php echo esc_attr(gmdate('c', $created_at)); ?>" title="<?php echo esc_attr(wp_date('j F Y, H:i', $created_at)); ?>" data-maf-time><?php echo esc_html(wp_date('d.m.Y', $created_at)); ?></time>
+                    <?php endif; ?>
+                    <?php if ($row->player): ?><span class="maf-player"><?php echo esc_html($row->player); ?></span><?php endif; ?>
+                </p>
+            </div>
             <a class="maf-image-link" href="<?php echo esc_url($fallback_image); ?>" target="_blank" rel="noopener" data-maf-lightbox data-maf-full="<?php echo esc_url($lightbox_image); ?>" data-title="<?php echo esc_attr($alt); ?>">
                 <picture>
                     <?php if ($thumb_image): ?>
@@ -160,38 +205,16 @@ final class Manacost_Arena_Feed_View {
                     <img src="<?php echo esc_url($preview_image); ?>" alt="<?php echo esc_attr($alt); ?>" loading="<?php echo $is_priority_image ? 'eager' : 'lazy'; ?>"<?php echo $is_priority_image ? ' fetchpriority="high"' : ''; ?> decoding="async" width="720" height="450">
                 </picture>
             </a>
-            <div class="maf-card-body">
-                <div class="maf-card-head">
-                    <?php if ($context['icon_url'] !== ''): ?>
-                        <img class="maf-class-icon" src="<?php echo esc_url($context['icon_url']); ?>" alt="" width="28" height="28" loading="lazy" decoding="async">
-                    <?php endif; ?>
-                    <div class="maf-card-title">
-                        <h3><?php echo esc_html($context['main_label'] !== '' ? $context['main_label'] : $row->title); ?></h3>
-                        <?php if ($context['hero_label'] !== ''): ?>
-                            <span class="maf-card-sub"><?php echo esc_html('Сила героя: ' . $context['hero_label']); ?></span>
-                        <?php endif; ?>
-                    </div>
-                    <?php if ($record): ?>
-                        <span class="maf-record maf-record-<?php echo esc_attr($record['tier']); ?>"><span class="maf-sr">Результат: </span><?php echo esc_html($record['label']); ?></span>
-                    <?php endif; ?>
+            <div class="maf-card-actions">
+                <a class="maf-open" href="<?php echo esc_url($fallback_image); ?>" target="_blank" rel="noopener" data-maf-lightbox data-maf-full="<?php echo esc_url($lightbox_image); ?>" data-title="<?php echo esc_attr($alt); ?>">Открыть колоду</a>
+            </div>
+            <div class="maf-rating<?php echo $count > 0 ? ' has-votes' : ''; ?>" data-maf-rating>
+                <div class="maf-stars" role="radiogroup" aria-label="Оценка колоды">
+                    <?php for ($i = 1; $i <= 5; $i++): ?>
+                        <button type="button" class="maf-star<?php echo $i <= $filled ? ' is-filled' : ''; ?><?php echo $user_rating === $i ? ' is-user' : ''; ?>" data-rating="<?php echo esc_attr($i); ?>" role="radio" aria-checked="<?php echo $user_rating === $i ? 'true' : 'false'; ?>" aria-label="<?php echo esc_attr(sprintf('Оценить на %d из 5', $i)); ?>">★</button>
+                    <?php endfor; ?>
                 </div>
-
-                <div class="maf-card-foot">
-                    <p class="maf-card-meta">
-                        <?php if ($row->player): ?><span class="maf-player"><?php echo esc_html($row->player); ?></span><?php endif; ?>
-                        <?php if ($created_at > 0): ?>
-                            <time datetime="<?php echo esc_attr(gmdate('c', $created_at)); ?>" title="<?php echo esc_attr(wp_date('j F Y, H:i', $created_at)); ?>" data-maf-time><?php echo esc_html(wp_date('d.m.Y', $created_at)); ?></time>
-                        <?php endif; ?>
-                    </p>
-                    <div class="maf-rating<?php echo $count > 0 ? ' has-votes' : ''; ?>" data-maf-rating>
-                        <div class="maf-stars" role="radiogroup" aria-label="Оценка колоды">
-                            <?php for ($i = 1; $i <= 5; $i++): ?>
-                                <button type="button" class="maf-star<?php echo $i <= $filled ? ' is-filled' : ''; ?><?php echo $user_rating === $i ? ' is-user' : ''; ?>" data-rating="<?php echo esc_attr($i); ?>" role="radio" aria-checked="<?php echo $user_rating === $i ? 'true' : 'false'; ?>" aria-label="<?php echo esc_attr(sprintf('Оценить на %d из 5', $i)); ?>">★</button>
-                            <?php endfor; ?>
-                        </div>
-                        <span class="maf-rating-text" data-maf-rating-text><?php echo esc_html($context['rating_text']); ?></span>
-                    </div>
-                </div>
+                <span class="maf-rating-text" data-maf-rating-text><?php echo esc_html($context['rating_text']); ?></span>
             </div>
         </article>
         <?php
@@ -238,7 +261,7 @@ final class Manacost_Arena_Feed_View {
     }
 
     /**
-     * Number of filters that differ from the defaults (shown on the mobile toggle).
+     * Number of filters that differ from the defaults (shown on the reset button).
      */
     public static function active_filter_count(array $filters, array $defaults) {
         $active = 0;
@@ -265,7 +288,7 @@ final class Manacost_Arena_Feed_View {
                     <label class="maf-chip<?php echo isset($choice['class']) ? ' ' . esc_attr($choice['class']) : ''; ?><?php echo $is_checked ? ' is-checked' : ''; ?>"<?php echo !empty($choice['slug']) ? ' data-class="' . esc_attr($choice['slug']) . '"' : ''; ?>>
                         <input type="radio" name="<?php echo esc_attr($name); ?>" value="<?php echo esc_attr($choice['value']); ?>"<?php checked((string) $current, (string) $choice['value']); ?>>
                         <?php if (!empty($choice['icon'])): ?>
-                            <img src="<?php echo esc_url($choice['icon']); ?>" alt="" width="20" height="20" loading="lazy" decoding="async">
+                            <img src="<?php echo esc_url($choice['icon']); ?>" alt="" width="24" height="24" loading="lazy" decoding="async">
                         <?php endif; ?>
                         <span class="maf-chip-label"><?php echo esc_html($choice['label']); ?></span>
                         <?php if (isset($choice['count'])): ?>

@@ -2131,7 +2131,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/manacost-arena-feed/manacost-arena-feed.php",
-        "line": 472
+        "line": 471
       },
       {
         "name": "manacost_arena_feed_db_version",
@@ -2159,7 +2159,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/manacost-arena-feed/manacost-arena-feed.php",
-        "line": 528
+        "line": 527
       },
       {
         "name": "manacost_arena_feed_patch_date",
@@ -2180,7 +2180,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/manacost-arena-feed/manacost-arena-feed.php",
-        "line": 834
+        "line": 833
       },
       {
         "name": "manacost_arena_feed_patch_label",
@@ -2194,7 +2194,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/manacost-arena-feed/manacost-arena-feed.php",
-        "line": 833
+        "line": 832
       },
       {
         "name": "manacost_arena_feed_sync_limit",
@@ -2222,7 +2222,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/manacost-arena-feed/manacost-arena-feed.php",
-        "line": 473
+        "line": 472
       },
       {
         "name": "manacost_cache_purge_last_results",

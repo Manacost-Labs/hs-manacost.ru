@@ -96,6 +96,9 @@ final class Maf_Fake_Wpdb {
         if (strpos($sql, 'SHOW TABLES') !== false) {
             return 'wp_manacost_arena_images';
         }
+        if (strpos($sql, 'REPLACE(record_label') !== false) {
+            return $this->input['perfect_count'] ?? 0;
+        }
         if (strpos($sql, 'WHERE created_at >=') !== false) {
             return $this->input['week_count'] ?? 0;
         }

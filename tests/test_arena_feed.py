@@ -47,9 +47,22 @@ class ArenaFeedRender(unittest.TestCase):
     def test_header_names_the_page_and_reports_freshness(self):
         markup = self.render()
         self.assertIn('<h1 class="maf-title">Колоды Арены на 12 побед</h1>', markup)
-        self.assertIn('Последняя колода:', markup)
-        self.assertIn('412 колод за 7 дней', markup)
+        self.assertIn('<dt>последняя колода</dt>', markup)
+        self.assertIn('<dt>колод за 7 дней</dt>', markup)
+        self.assertIn('<dd>412</dd>', markup)
         self.assertNotIn('maf-stale', markup)
+
+    def test_header_shows_perfect_runs_and_the_weekly_leader(self):
+        markup = self.render(perfect_count=21)
+        self.assertIn('<dt>колода 12–0 за 7 дней</dt>', markup)
+        self.assertIn('<dd>21</dd>', markup)
+        self.assertIn('чаще всех за 7 дней · 51 колода', markup)
+        self.assertRegex(markup, r'deathknight\.webp"[^>]*>\s*Рыцарь смерти\s*</dd>')
+        self.assertNotIn('maf-stat-perfect', self.render(perfect_count=0))
+        self.assertNotIn('maf-stat-top', self.render(class_counts={}))
+
+    def test_filter_panel_reports_the_result_count(self):
+        self.assertIn('<p class="maf-feed-status" aria-live="polite">Найдено: 1 колода</p>', self.render())
 
     def test_header_warns_when_the_newest_deck_is_older_than_two_days(self):
         markup = self.render(max_created=int(time.time()) - 3 * 86400)
@@ -143,6 +156,7 @@ class ArenaFeedRender(unittest.TestCase):
         card = markup[markup.index('<article'):markup.index('</article>')]
         self.assertEqual(card.count('>Охотник<'), 1)
         self.assertIn('maf-record maf-record-gold', card)
+        self.assertIn('<article class="maf-card is-perfect"', card)
         self.assertIn('Результат: </span>12–0', card)
         self.assertNotIn('Нет оценок', card)
         self.assertNotIn('has-votes', card)

@@ -200,7 +200,7 @@
             feed.find('[data-maf-pagination]').html(response.data.pagination || '');
             updateCounts(feed, response.data.counts);
             applyRelativeTimes(feed);
-            setStatus(feed, 'Найдено ' + total.toLocaleString('ru-RU') + ' ' + plural(total, 'колода', 'колоды', 'колод'), false);
+            setStatus(feed, 'Найдено: ' + total.toLocaleString('ru-RU') + ' ' + plural(total, 'колода', 'колоды', 'колод'), false);
             updateUrlFromFilters(feed);
             scheduleWarmFirstLightboxImage(feed);
         }).fail(function(xhr, status) {
@@ -406,13 +406,6 @@
         scheduleApply($(this).closest('.maf-filters'), 450);
     });
 
-    $(document).on('click', '[data-maf-toggle]', function() {
-        var button = $(this);
-        var form = button.closest('.maf-filters');
-        var open = !form.hasClass('is-open');
-        form.toggleClass('is-open', open);
-        button.attr('aria-expanded', open ? 'true' : 'false');
-    });
 
     $(document).on('click', '[data-maf-reset]', function() {
         var form = $(this).closest('.maf-filters');
@@ -448,10 +441,15 @@
 
         event.preventDefault();
         var link = $(this);
+        // The "Открыть колоду" button has no image of its own: reuse the card preview.
+        var img = link.find('img');
+        if (!img.length) {
+            img = link.closest('[data-maf-card]').find('.maf-image-link img');
+        }
         openLightbox(
             getLightboxFullUrl(link),
-            link.data('title') || link.find('img').attr('alt') || '',
-            link.find('img').attr('currentSrc') || link.find('img').attr('src') || '',
+            link.data('title') || img.attr('alt') || '',
+            img.prop('currentSrc') || img.attr('src') || '',
             link.attr('href') || ''
         );
     });
