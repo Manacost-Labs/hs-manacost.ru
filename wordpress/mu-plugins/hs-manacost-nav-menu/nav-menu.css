@@ -309,8 +309,14 @@
 		visibility: hidden !important;
 	}
 
+	/*
+	 * The theme keeps the sheet visibility:hidden until it marks the page td-js-loaded (window load; on phones
+	 * WP Rocket also delays the theme scripts until the first tap). Opened before that, the sheet showed an
+	 * empty navy background for seconds; an open sheet is always visible.
+	 */
 	body.td-menu-mob-open-menu .td-menu-background,
 	body.td-menu-mob-open-menu #td-mobile-nav {
+		visibility: visible !important;
 		transform: none;
 		opacity: 1;
 		pointer-events: auto;
@@ -675,12 +681,15 @@
 		cursor: pointer;
 	}
 
-	/* Content arrives with the sheet: a short rise with a barely visible stagger, never an empty sheet. */
+	/*
+	 * Content arrives with the sheet: a short settle without fading, so items are visible from the first frame
+	 * even when a busy phone starts the animation late (never an empty sheet).
+	 */
 	body.td-menu-mob-open-menu #td-mobile-nav .hs-nav-search,
 	body.td-menu-mob-open-menu #td-mobile-nav .td-mobile-main-menu > li,
 	body.td-menu-mob-open-menu #td-mobile-nav .td-menu-socials,
 	body.td-menu-mob-open-menu #td-mobile-nav .td-mobile-content::before {
-		animation: hsn-rise 0.22s var(--hsm-ease) both;
+		animation: hsn-settle 0.22s var(--hsm-ease) both;
 		animation-delay: calc(var(--hsn-n, 0) * 0.012s);
 	}
 
@@ -716,6 +725,12 @@
 @keyframes hsn-drop {
 	from {
 		opacity: 0;
+		translate: 0 6px;
+	}
+}
+
+@keyframes hsn-settle {
+	from {
 		translate: 0 6px;
 	}
 }

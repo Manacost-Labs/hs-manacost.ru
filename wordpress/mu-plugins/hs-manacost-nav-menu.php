@@ -72,7 +72,7 @@ final class HS_Manacost_Nav_Menu {
 		add_filter( 'walker_nav_menu_start_el', array( self::class, 'decorate' ), 10, 4 );
 		add_filter( 'wp_nav_menu_args', array( self::class, 'mobile_search' ) );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'assets' ) );
-		add_action( 'wp_footer', array( self::class, 'keep_scroll_on_toggle' ), 5 );
+		add_action( 'wp_footer', array( self::class, 'footer_script' ), 5 );
 		add_filter( 'style_loader_tag', array( self::class, 'skip_minify' ), 10, 2 );
 		add_filter( 'perfmatters_minify_css_exclusions', array( self::class, 'perfmatters_exclusions' ) );
 	}
@@ -83,11 +83,19 @@ final class HS_Manacost_Nav_Menu {
 	}
 
 	/**
-	 * The theme's menu toggle is an href="#" link it never cancels, so every open jumped the page to the top.
-	 * Cancel only the navigation; the theme's own click handler still opens and closes the menu.
+	 * Two guards for the theme's mobile header.
+	 *
+	 * 1. The menu toggle is an href="#" link the theme never cancels, so every open jumped the page to the top;
+	 *    only that navigation is cancelled, the theme's click handler still opens and closes the menu.
+	 * 2. On iOS/Safari the theme hides the sticky header with display:none from a requestAnimationFrame callback.
+	 *    A fast momentum scroll back to the top can run that stale callback after the header was restored, so the
+	 *    logo bar stayed hidden at the top of the page. When scrolling settles and the header is not sticky (it is
+	 *    in place at the top), stale hiding is cleared.
 	 */
-	public static function keep_scroll_on_toggle(): void {
-		echo "<script>document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('#td-top-mobile-toggle a');if(a&&'#'===a.getAttribute('href')){e.preventDefault();}},true);</script>\n";
+	public static function footer_script(): void {
+		echo "<script>(function(){document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('#td-top-mobile-toggle a');if(a&&'#'===a.getAttribute('href')){e.preventDefault();}},true);"
+			. "var t=0;function f(){var m=document.querySelector('.td-header-menu-wrap');if(m&&!m.classList.contains('td-affix')){m.style.display='';m.style.transform='';}}"
+			. "window.addEventListener('scroll',function(){clearTimeout(t);t=setTimeout(f,150);},{passive:true});}());</script>\n";
 	}
 
 	/**

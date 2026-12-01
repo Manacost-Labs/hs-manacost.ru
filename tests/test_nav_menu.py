@@ -54,10 +54,21 @@ class NavMenuTest(unittest.TestCase):
 
     def test_menu_toggle_does_not_jump_to_the_top(self):
         php = (ROOT / "wordpress/mu-plugins/hs-manacost-nav-menu.php").read_text(encoding="utf-8")
-        script = php.split("public static function keep_scroll_on_toggle()", 1)[1].split("}\n", 1)[0]
+        script = php.split("public static function footer_script()", 1)[1].split("\n\t}\n", 1)[0]
         self.assertIn("e.preventDefault()", script)
         self.assertIn("#td-top-mobile-toggle a", script)
         self.assertNotIn("stopPropagation", script)
+
+    def test_ios_sticky_header_is_restored_at_the_top(self):
+        php = (ROOT / "wordpress/mu-plugins/hs-manacost-nav-menu.php").read_text(encoding="utf-8")
+        script = php.split("public static function footer_script()", 1)[1].split("\n\t}\n", 1)[0]
+        self.assertIn("!m.classList.contains('td-affix')", script)
+        self.assertIn("m.style.display=''", script)
+        self.assertIn("{passive:true}", script)
+
+    def test_open_sheet_is_visible_before_the_theme_marks_the_page_loaded(self):
+        opened = CSS.split("body.td-menu-mob-open-menu #td-mobile-nav {", 1)[1].split("}", 1)[0]
+        self.assertIn("visibility: visible !important", opened)
 
     def test_motion_respects_reduced_motion(self):
         self.assertIn("@keyframes hsn-rise", CSS)
