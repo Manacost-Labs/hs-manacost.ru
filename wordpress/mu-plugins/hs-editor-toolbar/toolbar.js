@@ -12,7 +12,9 @@
 		toggle: root.querySelector('.hs-editor-toolbar__toggle'),
 		panel: root.querySelector('.hs-editor-toolbar__panel'),
 	})).filter(menu => menu.toggle && menu.panel);
-	// After an item opens a modal, focus comes back to the menu button instead of the closed panel.
+	// After an item opens a native <dialog>, focus comes back to the menu button instead of the closed panel.
+	// Only a click outside dialogs and menus (or another menu) forgets it: focus moved by code, such as
+	// TinyMCE refocusing itself while a dialog is open, must not.
 	let returnTo = null;
 
 	const items = menu => [...menu.panel.querySelectorAll('button, a[href], input, select, [tabindex]:not([tabindex="-1"])')]
@@ -28,6 +30,7 @@
 	}
 
 	function open(menu) {
+		returnTo = null;
 		menus.forEach(other => other !== menu && close(other));
 		menu.panel.classList.remove('is-end');
 		menu.panel.hidden = false;
@@ -89,16 +92,13 @@
 
 	document.addEventListener('pointerdown', event => {
 		menus.forEach(menu => !menu.root.contains(event.target) && close(menu));
+		if (!event.target.closest?.('dialog, .hs-editor-toolbar__menu')) returnTo = null;
 	});
 	// A click in the article text happens inside the TinyMCE iframe, which the page never sees.
 	const closeAll = () => menus.forEach(menu => close(menu));
 	const watchEditor = editor => editor?.id === 'content' && editor.on('mousedown touchstart', closeAll);
 	window.jQuery?.(document).on('tinymce-editor-init', (event, editor) => watchEditor(editor));
 	if (window.tinymce?.get('content')?.initialized) watchEditor(window.tinymce.get('content'));
-	// Focus that lands anywhere but a dialog means the item's interface handled focus itself.
-	document.addEventListener('focusin', event => {
-		if (returnTo && !event.target.closest?.('dialog')) returnTo = null;
-	});
 	// `close` does not bubble; the capture phase still sees every <dialog> closing.
 	document.addEventListener('close', event => {
 		if (!returnTo || !(event.target instanceof HTMLDialogElement)) return;

@@ -715,35 +715,35 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-article-versions.php",
-        "line": 615
+        "line": 614
       },
       {
         "name": "_hs_article_versions_active",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-article-versions.php",
-        "line": 673
+        "line": 672
       },
       {
         "name": "_hs_article_versions_state",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-article-versions.php",
-        "line": 614
+        "line": 613
       },
       {
         "name": "_hs_article_versions_state",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-article-versions.php",
-        "line": 663
+        "line": 662
       },
       {
         "name": "_hs_article_versions_state",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-article-versions.php",
-        "line": 672
+        "line": 671
       },
       {
         "name": "_hs_deck_activity_created_logged",
@@ -1058,14 +1058,14 @@
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-reader/comments-editorial-control.php",
-        "line": 96
+        "line": 95
       },
       {
         "name": "_hs_reader_comments_disabled",
         "resolved": true,
         "api": "delete_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-reader/comments-editorial-control.php",
-        "line": 100
+        "line": 99
       },
       {
         "name": "_hs_reader_comments_disabled",
@@ -1079,21 +1079,21 @@
         "resolved": true,
         "api": "delete_post_meta",
         "file": "wordpress/mu-plugins/hs-homepage-visibility.php",
-        "line": 122
+        "line": 121
       },
       {
         "name": "_hs_show_on_homepage",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-homepage-visibility.php",
-        "line": 127
+        "line": 126
       },
       {
         "name": "_hs_show_on_homepage",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-homepage-visibility.php",
-        "line": 224
+        "line": 223
       },
       {
         "name": "_hs_tooltips_enabled",
@@ -1114,7 +1114,7 @@
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1160
+        "line": 1154
       },
       {
         "name": "_hs_vacancy_data",
@@ -1522,7 +1522,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-article-versions.php",
-        "line": 716
+        "line": 715
       },
       {
         "name": "date_format",
@@ -1949,21 +1949,21 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1250
+        "line": 1244
       },
       {
         "name": "hs_tooltip_logs",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1264
+        "line": 1258
       },
       {
         "name": "hs_tooltip_logs",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1296
+        "line": 1290
       },
       {
         "name": "imagify_settings",
@@ -2474,7 +2474,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-article-versions.php",
-        "line": 716
+        "line": 715
       },
       {
         "name": "unified_hs_ad_tracker_db_version",
@@ -2665,7 +2665,7 @@
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1865
+        "line": 1859
       },
       {
         "name": "hs_card",
@@ -2877,14 +2877,14 @@
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1526
+        "line": 1520
       },
       {
         "name": "wp_ajax_hs_tooltip_search_bgs",
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1900
+        "line": 1894
       },
       {
         "name": "wp_ajax_manacost_arena_filter",
@@ -3138,7 +3138,7 @@
         "resolved": true,
         "api": "register_rest_route",
         "file": "wordpress/mu-plugins/hs-article-versions.php",
-        "line": 438
+        "line": 437
       },
       {
         "name": "manacost/v1/deck-meta/(?P<id>\\d+)",
@@ -3590,14 +3590,14 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1498
+        "line": 1492
       },
       {
         "name": "edit_pages",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1873
+        "line": 1867
       },
       {
         "name": "edit_pages",
@@ -3646,14 +3646,14 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-article-versions.php",
-        "line": 250
+        "line": 249
       },
       {
         "name": "edit_post",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-article-versions.php",
-        "line": 686
+        "line": 685
       },
       {
         "name": "edit_post",
@@ -3667,7 +3667,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-card-changes/admin.php",
-        "line": 142
+        "line": 141
       },
       {
         "name": "edit_post",
@@ -3709,7 +3709,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-homepage-visibility.php",
-        "line": 102
+        "line": 101
       },
       {
         "name": "edit_post",
@@ -3723,7 +3723,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-manacost-reader/comments-editorial-control.php",
-        "line": 86
+        "line": 85
       },
       {
         "name": "edit_post",
@@ -3737,7 +3737,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1149
+        "line": 1143
       },
       {
         "name": "edit_post",
@@ -3842,14 +3842,14 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1498
+        "line": 1492
       },
       {
         "name": "edit_posts",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1873
+        "line": 1867
       },
       {
         "name": "edit_posts",
@@ -3996,28 +3996,28 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1288
+        "line": 1282
       },
       {
         "name": "manage_options",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1394
+        "line": 1388
       },
       {
         "name": "manage_options",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1415
+        "line": 1409
       },
       {
         "name": "manage_options",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 2016
+        "line": 2008
       },
       {
         "name": "manage_options",
@@ -4073,7 +4073,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-article-versions.php",
-        "line": 295
+        "line": 294
       },
       {
         "name": "upload_files",
