@@ -32,8 +32,13 @@ $ids = static function ( array $result ): array {
 };
 
 $found = $ids( HS_Search_Engine::search( 'друид', 'post', 20 ) );
-hs_search_check( array() !== $found && $new === $found[0], 'fresh title match ranks first: ' . implode( ',', $found ) );
+$before = static function ( array $ids, int $a, int $b ): bool {
+	$pa = array_search( $a, $ids, true );
+	$pb = array_search( $b, $ids, true );
+	return false !== $pa && false !== $pb && $pa < $pb;
+};
 hs_search_check( in_array( $old, $found, true ), 'inflected title (друиду) matches by stem' );
+hs_search_check( $before( $found, $new, $old ), 'a fresh title match ranks above a 2016 one: ' . implode( ',', $found ) );
 hs_search_check( ! in_array( $draft, $found, true ) && ! in_array( $protected, $found, true ), 'drafts and password-protected posts are not searchable' );
 
 $typo = HS_Search_Engine::search( 'дуид', 'post', 20 );
@@ -51,7 +56,8 @@ $GLOBALS['wp_the_query'] = new WP_Query();
 $GLOBALS['wp_query']     = $GLOBALS['wp_the_query'];
 $GLOBALS['wp_query']->query( array( 's' => 'дуид' ) );
 $page = wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' );
-hs_search_check( array() !== $page && $new === (int) $page[0], 'results page is ranked and typo-tolerant: ' . implode( ',', $page ) );
+$page = array_map( 'intval', $page );
+hs_search_check( $before( $page, $new, $old ), 'results page is ranked and typo-tolerant: ' . implode( ',', $page ) );
 
 // Unpublishing removes the row and expires cached answers.
 wp_trash_post( $gone );

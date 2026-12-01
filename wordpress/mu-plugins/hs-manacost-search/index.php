@@ -386,7 +386,8 @@ final class HS_Search_Index {
 	 */
 	public static function site_path( string $url ): string {
 		$host = (string) wp_parse_url( $url, PHP_URL_HOST );
-		if ( '' !== $host && 1 !== preg_match( '/(^|\.)hs-manacost\.(ru|com)$/', $host ) ) {
+		$own  = '' === $host || (string) wp_parse_url( home_url(), PHP_URL_HOST ) === $host || 1 === preg_match( '/(^|\.)hs-manacost\.(ru|com)$/', $host );
+		if ( ! $own ) {
 			return $url;
 		}
 		$path  = (string) wp_parse_url( $url, PHP_URL_PATH );
