@@ -1,0 +1,62 @@
+/*
+ * Mobile header behaviour, inlined at the top of <head> so it works before the theme's scripts run.
+ *
+ * Menu toggle: the theme binds its open/close handler on DOM ready, after every deferred script, so a tap while
+ * the page was still loading did nothing; the toggle is also an href="#" link that jumped the page to the top.
+ * One capture listener opens and closes the sheet immediately and keeps the theme's handler from undoing it.
+ *
+ * Sticky logo bar: the theme's "smart snap" slid the bar in by exactly the distance scrolled up (a slow scroll
+ * revealed it over a second) and on iOS hid it with display:none from a stale animation frame. The theme now only
+ * pins the bar; any scroll up shows the whole bar at once, scrolling down tucks it away (`hs-hdr-away`).
+ */
+(function (w, d) {
+	d.addEventListener('click', function (e) {
+		var t = e.target.closest && e.target.closest('#td-top-mobile-toggle a, #td-top-mobile-toggle span, .td-mobile-close span');
+		if (!t) {
+			return;
+		}
+		e.preventDefault();
+		e.stopPropagation();
+		if ('disabled' !== w.tdMobileMenu) {
+			d.body.classList.toggle('td-menu-mob-open-menu');
+		}
+	}, true);
+
+	d.addEventListener('DOMContentLoaded', function () {
+		var affix = w.tdAffix, bar = d.querySelector('.td-header-menu-wrap'), last = w.pageYOffset, run = 0, away = false;
+		// Only the theme's "smart snap on phones" mode hides the bar; other sticky modes stay as configured.
+		if (!affix || !bar || 'smart_snap_mobile' !== affix.tds_snap_menu) {
+			return;
+		}
+		affix.tds_snap_menu = 'snap';
+
+		// The theme's own phone test (tdDetect.runIsPhoneScreen).
+		function phone() {
+			return (w.innerWidth < 768 || w.innerHeight < 768) && !/iPad/i.test(navigator.userAgent);
+		}
+
+		function tuck(value) {
+			if (value !== away) {
+				away = value;
+				bar.classList.toggle('hs-hdr-away', value);
+			}
+		}
+
+		w.addEventListener('scroll', function () {
+			var y = w.pageYOffset, dy = y - last;
+			last = y;
+			if (y <= 0 || !phone() || !bar.classList.contains('td-affix') || d.body.classList.contains('td-menu-mob-open-menu')) {
+				run = 0;
+				tuck(false);
+				return;
+			}
+			// Distance travelled in the current direction; a reversal starts over, so small jitters change nothing.
+			run = (dy > 0) === (run > 0) ? run + dy : dy;
+			if (run > 12) {
+				tuck(true);
+			} else if (run < -4) {
+				tuck(false);
+			}
+		}, { passive: true });
+	});
+}(window, document));
