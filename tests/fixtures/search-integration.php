@@ -8,8 +8,8 @@ function hs_search_check( bool $ok, string $message ): void {
 }
 
 HS_Search_Index::maybe_install();
-$term = term_exists( 'Друид', 'category' );
-$term = $term ? $term : wp_insert_term( 'Друид', 'category' );
+$existing = term_exists( 'Друид', 'category' );
+$term     = $existing ? $existing : wp_insert_term( 'Друид', 'category' );
 hs_search_check( is_array( $term ), 'category fixture' );
 $cat  = (int) $term['term_id'];
 $post = static function ( string $title, array $extra = array() ) use ( $cat ): int {
@@ -86,5 +86,12 @@ if ( post_type_exists( 'hs_deck' ) ) {
 list( $read, $last ) = HS_Search_Sync::rebuild_batch( 'post', 0, 2 );
 hs_search_check( 2 === $read && $last > 0, 'rebuild batch returns read count and last ID' );
 
-update_option( 'hs_integration_search_post', $new );
+// test.sh removes these after its HTTP check, so later visual snapshots see the original site.
+update_option(
+	'hs_integration_search_cleanup',
+	array(
+		'posts' => array_filter( array( $old, $new, $gone, $draft, $protected, $deck ?? 0 ) ),
+		'term'  => $existing ? 0 : $cat,
+	)
+);
 echo "Search integration: OK\n";
