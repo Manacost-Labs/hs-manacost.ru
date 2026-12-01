@@ -33,7 +33,6 @@ jobs:
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
-          since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           gh run rerun "$RUN_ID" --failed
           until [ "$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .run_attempt)" -ge 2 ]; do
             sleep 5
@@ -43,12 +42,10 @@ jobs:
             exit 1
           fi
 
-          # Deploy staging normally follows the successful attempt through
-          # workflow_run. Wait (bounded) until this SHA is staged. Dispatch once,
-          # only if no real staging run for it started within 3 minutes and it
-          # is still main; a newer main carries it in its own release.
-          dispatched=no
-          for tick in $(seq 1 30); do
+          # Deploy staging follows the successful attempt through workflow_run.
+          # Confirm it, without deploying anything here: an exact-SHA staging
+          # record is the only unambiguous evidence. A newer main carries it.
+          for _ in $(seq 1 20); do
             sleep 30
             staged=$(gh api "repos/$GH_REPO/deployments?environment=staging&sha=$SHA&per_page=20" \
               --jq '[.[] | select(.ref == .sha)] | length')
@@ -61,19 +58,6 @@ jobs:
               echo "main moved past $SHA; the newer release carries it."
               exit 0
             fi
-            # Skipped runs come from pull-request Quality runs; they never deploy.
-            runs=$(gh run list --workflow deploy-staging.yml --limit 30 \
-              --json headSha,createdAt,status,conclusion \
-              --jq "[.[] | select(.headSha == \"$SHA\" and .createdAt >= \"$since\" and .conclusion != \"skipped\")]")
-            if [ "$(jq '[.[] | select(.conclusion == "failure")] | length' <<<"$runs")" != 0 ]; then
-              echo "::error::Deploy staging failed for $SHA after the Quality retry."
-              exit 1
-            fi
-            if [ "$(jq length <<<"$runs")" = 0 ] && [ "$dispatched" = no ] && [ "$tick" -ge 6 ]; then
-              gh workflow run deploy-staging.yml --ref main -f commit_sha="$SHA"
-              dispatched=yes
-              echo "::notice::Deploy staging dispatched for $SHA after the retry."
-            fi
           done
-          echo "::error::$SHA was not staged within 15 minutes of the successful retry."
+          echo "::error::$SHA passed the Quality retry but was not staged within 10 minutes; dispatch Deploy staging for it."
           exit 1

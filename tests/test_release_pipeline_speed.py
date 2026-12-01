@@ -423,7 +423,11 @@ class PipelineCapacityTests(unittest.TestCase):
                 tick += 1
                 open(tick_file, "w").write(str(tick))
                 staged = scenario["staged_at"] is not None and tick >= scenario["staged_at"]
-                jq([{"ref": scenario["sha"], "sha": scenario["sha"]}] if staged else [])
+                # Admin performance jobs leave `ref: main` records for the same SHA.
+                records = [{"ref": "main", "sha": scenario["sha"]}]
+                if staged:
+                    records.append({"ref": scenario["sha"], "sha": scenario["sha"]})
+                jq(records)
             elif args[0] == "api" and args[1].endswith("/commits/main"):
                 moved = scenario["main_moves_at"] is not None and tick >= scenario["main_moves_at"]
                 jq({"sha": "f" * 40 if moved else scenario["sha"]})
@@ -452,25 +456,19 @@ class PipelineCapacityTests(unittest.TestCase):
             sent = dispatches.read_text().splitlines() if dispatches.exists() else []
             return result.returncode, sent, result.stdout + result.stderr
 
-    def test_retry_waits_for_the_normal_staging_run(self) -> None:
-        code, sent, _ = self.run_retry(staged_at=8, runs=[{"status": "in_progress", "conclusion": "", "createdAt": "9999"}])
+    def test_retry_confirms_the_normal_staging_deployment(self) -> None:
+        code, sent, _ = self.run_retry(staged_at=8)
         self.assertEqual((0, []), (code, sent))
 
-    def test_retry_dispatches_once_when_staging_does_not_follow(self) -> None:
-        unrelated = {"status": "in_progress", "conclusion": "", "createdAt": "9999", "headSha": "e" * 40}
-        # An unrelated deployment in progress must not stop the recovery.
-        code, sent, _ = self.run_retry(staged_at=9, runs=[unrelated])
-        self.assertEqual(0, code)
-        self.assertEqual(1, len(sent))
-        self.assertTrue(sent[0].startswith("6 "))
-        self.assertIn(f"commit_sha={SHA}", sent[0])
-
-    def test_retry_stops_when_main_moves_or_staging_fails(self) -> None:
-        self.assertEqual((0, []), self.run_retry(main_moves_at=2)[:2])
-        failed = [{"status": "completed", "conclusion": "failure", "createdAt": "9999"}]
-        code, sent, output = self.run_retry(runs=failed)
+    def test_retry_never_deploys_and_reports_when_staging_does_not_follow(self) -> None:
+        code, sent, output = self.run_retry(staged_at=None)
         self.assertEqual((1, []), (code, sent))
-        self.assertIn("Deploy staging failed", output)
+        self.assertIn("was not staged within 10 minutes", output)
+        # A staging record that appears only after the bound is still reported.
+        self.assertEqual((1, []), self.run_retry(staged_at=21)[:2])
+
+    def test_retry_stops_when_main_moves_on(self) -> None:
+        self.assertEqual((0, []), self.run_retry(main_moves_at=2)[:2])
 
     def test_retry_reports_a_second_quality_failure(self) -> None:
         code, sent, output = self.run_retry(watch_ok=False)
@@ -489,7 +487,8 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertIn("  actions: write\n", retry)
         self.assertIn('gh run rerun "$RUN_ID" --failed', retry)
         self.assertIn("gh run watch \"$RUN_ID\" --exit-status", retry)
-        self.assertIn('gh workflow run deploy-staging.yml --ref main -f commit_sha="$SHA"', retry)
+        # It re-runs Quality only; deploying stays with Deploy staging's own queue.
+        self.assertNotIn("gh workflow run", retry)
 
     def test_parallel_suites_install_the_pinned_wp_cli_with_retries(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
