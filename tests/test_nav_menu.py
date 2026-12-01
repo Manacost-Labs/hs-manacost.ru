@@ -51,6 +51,20 @@ class NavMenuTest(unittest.TestCase):
         self.assertIn("position: static", pinned)
         self.assertIn("body.td-menu-mob-open-menu {\n\t\toverflow: hidden;", CSS)
 
+    def test_latest_article_panel_is_wide_centred_and_calm(self):
+        # «Свежая статья» dropdowns: two columns centred under the item (on screen at 1019px), not squeezed to 300px.
+        panel = CSS.split(".sf-menu > li.hs-nav-latest > ul.sub-menu {", 1)[1].split("}", 1)[0]
+        for rule in ("inline-size: 548px !important;", "left: 50% !important;", "transform: translateX(-50%);", "grid-template-rows: repeat(8, auto) 1fr;"):
+            self.assertIn(rule, panel)
+        self.assertIn("li:not(.hs-nav-mega):not(.hs-nav-latest):not(.td-mega-menu) > ul.sub-menu { inline-size: 300px !important; }", CSS)
+        reduced = CSS.split("@media (prefers-reduced-motion: reduce)", 1)[1]
+        self.assertIn("li.hs-nav-latest .hs-nav-latest-media img {\n\t\ttransition: none;", reduced)
+        # Every card style lives in the desktop block; tablets (768-1018px) keep the theme's plain dropdown without it.
+        desktop = CSS.split("@media (min-width: 1019px) {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn(".hs-nav-latest-media {", desktop)
+        tablet = CSS.split("@media (max-width: 1018px) {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn(".sf-menu li.hs-nav-latest-card {\n\t\tdisplay: none;", tablet)
+
     def test_header_script_toggles_the_menu_and_the_phone_sticky_bar(self):
         # Fake-DOM behaviour test: early menu toggle, no jump to the top, whole-bar reveal on any scroll up.
         script = PLUGIN / "header.js"

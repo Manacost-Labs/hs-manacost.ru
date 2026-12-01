@@ -263,6 +263,90 @@
 		inline-size: 26px;
 		block-size: 26px;
 	}
+
+	/*
+	 * «Поля сражений», «Арена» (menu class hs-nav-latest): the links on the left, the section's newest article on
+	 * the right. The last row is flexible so the taller card never spreads the links apart (up to 8 links; more
+	 * would continue below the card). Centred under the item like «Гайды», so the wide panel stays on screen at 1024px.
+	 */
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest > ul.sub-menu {
+		inline-size: 548px !important;
+		left: 50% !important;
+		transform: translateX(-50%);
+		grid-template-columns: minmax(0, 1fr) 232px;
+		grid-template-rows: repeat(8, auto) 1fr;
+		column-gap: 8px;
+	}
+
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest.sfHover > ul.sub-menu,
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest:hover > ul.sub-menu,
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest:has(:focus-visible) > ul.sub-menu {
+		display: grid !important;
+	}
+
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest > ul.sub-menu > li {
+		grid-column: 1;
+	}
+
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest > ul.sub-menu > li.hs-nav-latest-card {
+		grid-column: 2;
+		grid-row: 1 / -1;
+	}
+
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest > ul.sub-menu > li.hs-nav-latest-card > a {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 7px;
+		block-size: 100%;
+		box-sizing: border-box;
+		padding: 0 8px 10px !important;
+		background: #f6f9fc;
+		border-radius: 10px;
+	}
+
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest > ul.sub-menu > li.hs-nav-latest-card > a:hover,
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest > ul.sub-menu > li.hs-nav-latest-card > a:focus-visible {
+		background: var(--hsn-tint);
+	}
+
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest > ul.sub-menu > li.hs-nav-latest-card .hs-nav-heading-label {
+		padding: 10px 2px 0;
+	}
+
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest .hs-nav-latest-media {
+		display: block;
+		aspect-ratio: 2 / 1;
+		overflow: hidden;
+		border-radius: 8px;
+		background: linear-gradient(135deg, var(--hsn-navy), #0d4f80);
+	}
+
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest .hs-nav-latest-media img {
+		display: block;
+		inline-size: 100%;
+		block-size: 100%;
+		max-inline-size: none;
+		object-fit: cover;
+		transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+	}
+
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest .hs-nav-latest-link:hover .hs-nav-latest-media img {
+		transform: scale(1.04);
+	}
+
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest .hs-nav-latest-title {
+		display: -webkit-box;
+		overflow: hidden;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
+	}
+
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest .hs-nav-latest-date {
+		color: var(--hsn-muted);
+		font-size: 12px;
+		font-weight: 400;
+	}
 }
 
 /*
@@ -287,6 +371,11 @@
 
 /* Mobile panel (< 1019px): navy sheet in the header colours, search, four quick tiles, section cards, class crest grid. */
 @media (max-width: 1018px) {
+	/* Tablets still get the theme's plain dropdowns (768–1018px); the «Свежая статья» card is styled for desktop only. */
+	.td-header-wrap .td-header-menu-wrap .sf-menu li.hs-nav-latest-card {
+		display: none;
+	}
+
 	#td-mobile-nav {
 		--hsm-bg: #002844;
 		--hsm-bg-deep: #001424;
@@ -831,6 +920,10 @@
 	.td-header-wrap .td-header-menu-wrap .sf-menu li:has(:focus-visible) > ul.sub-menu {
 		animation: none !important;
 	}
+
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest .hs-nav-latest-media img {
+		transition: none;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -849,7 +942,7 @@
 		border-top: 3px solid var(--hsn-accent);
 		box-shadow: 0 18px 40px rgba(0, 25, 45, 0.24), 0 2px 6px rgba(0, 25, 45, 0.1);
 	}
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li:not(.hs-nav-mega):not(.td-mega-menu) > ul.sub-menu { inline-size: 300px !important; }
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li:not(.hs-nav-mega):not(.hs-nav-latest):not(.td-mega-menu) > ul.sub-menu { inline-size: 300px !important; }
 	.td-header-wrap .td-header-menu-wrap .sf-menu > li:not(.td-mega-menu) .sub-menu li > a {
 		padding: 8px 10px !important;
 		border-radius: 8px;
