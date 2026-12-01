@@ -40,6 +40,16 @@
       "checks": ["make code-quality", "make contracts", "bash ops/integration/jobs.sh", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-manacost-site-feed.php", "wordpress/mu-plugins/hs-manacost-site-feed/**", "tests/test_site_feed.py", "tests/fixtures/site-feed.php"],
+      "owner": "public-site-feed",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "seo", "ads", "cache", "responsive-ui", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-ads-analytics", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_site_feed", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-article-cards.php", "wordpress/mu-plugins/hs-article-cards/**", "tests/test_article_cards.py", "tests/fixtures/article-cards.php", "tests/article-cards/**", "ops/integration/article-cards.sh", "config/integrations/article-cards.json", "docs/runbooks/article-cards.md"],
       "owner": "editor-article-cards",
       "classified": true,

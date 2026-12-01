@@ -1,0 +1,134 @@
+<?php
+// Site feed rules, SQL building and markup escaping; WordPress boundaries are stubbed.
+define( 'ABSPATH', '/' );
+define( 'DAY_IN_SECONDS', 86400 );
+function check( $ok, $message ) { if ( ! $ok ) { throw new RuntimeException( $message ); } }
+function esc_html( $v ) { return htmlspecialchars( (string) $v, ENT_QUOTES ); }
+function esc_attr( $v ) { return htmlspecialchars( (string) $v, ENT_QUOTES ); }
+function esc_url( $v ) { return preg_match( '#^(https?:)?/#', (string) $v ) ? htmlspecialchars( (string) $v, ENT_QUOTES ) : ''; }
+function wp_strip_all_tags( $v ) { return trim( strip_tags( (string) $v ) ); }
+function wp_trim_words( $text, $num, $more ) { $w = preg_split( '/\s+/u', trim( $text ) ); return count( $w ) > $num ? implode( ' ', array_slice( $w, 0, $num ) ) . $more : implode( ' ', $w ); }
+function add_filter() {}
+function wp_cache_get() { return false; }
+function wp_cache_set() { return true; }
+function wp_date( $format, $ts ) { return ( new DateTimeImmutable( '@' . $ts ) )->setTimezone( new DateTimeZone( 'Europe/Moscow' ) )->format( $format ); }
+function get_the_title( $post ) { return $post->post_title; }
+function get_permalink( $post ) { return 'https://example.test/p/' . $post->ID . '/'; }
+function get_post_time( $f, $gmt, $post ) { return $post->ts; }
+function get_the_terms( $post, $tax ) { return array_map( static fn( $s ) => new WP_Term( $s ), $post->slugs ); }
+function get_post_meta( $id, $key, $single ) { return $GLOBALS['meta'][ $id ][ $key ] ?? ''; }
+function get_post_thumbnail_id( $post ) { return $post->ID; }
+function wp_get_attachment_image( $id, $size, $icon, $attr ) { return '<img src="/i/' . (int) $id . '.jpg" loading="' . $attr['loading'] . '" alt="">'; }
+function wp_get_attachment_image_url( $id, $size ) { return '/i/vip.jpg'; }
+function get_terms( $args ) { $map = array( 'pot' => 5, 'meta-game' => 6, 'top-decks-article' => 7, 'novosti' => 8, 'bluepost' => 9, 'new-dopolnenie' => 10 ); return array_values( array_intersect_key( $map, array_flip( $args['slug'] ) ) ); }
+class WP_Term { public $slug; public $count = 1; public function __construct( $slug ) { $this->slug = $slug; } }
+class WP_Post {
+	public $ID; public $post_title; public $post_content = ''; public $post_excerpt = ''; public $post_modified_gmt = '2026-11-30 10:00:00'; public $slugs; public $ts;
+	public function __construct( $id, $title, $slugs, $ts, $content = '' ) { $this->ID = $id; $this->post_title = $title; $this->slugs = $slugs; $this->ts = $ts; $this->post_content = $content; }
+}
+class WP_Query { private $vars; public function __construct( $vars = array() ) { $this->vars = $vars; } public function get( $key ) { return $this->vars[ $key ] ?? ''; } }
+class FakeDb {
+	public $posts = 'wp_posts'; public $term_relationships = 'wp_tr';
+	public function esc_like( $v ) { return addcslashes( $v, '_%\\' ); }
+	public function prepare( $sql, ...$args ) { foreach ( $args as $a ) { $sql = preg_replace( '/%s/', "'" . addslashes( $a ) . "'", $sql, 1 ); } return $sql; }
+}
+$GLOBALS['wpdb'] = new FakeDb();
+
+$root = dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-site-feed';
+require $root . '/model.php';
+require $root . '/query.php';
+require $root . '/render.php';
+
+// Request arguments only take allowlisted values.
+$r = HS_Site_Feed_Model::parse_request( array( 'tip' => 'gaidy', 'klass' => 'mage', 'str' => '3' ) );
+check( array( 'tip' => 'gaidy', 'klass' => 'mage', 'page' => 3 ) === $r, 'valid request' );
+$r = HS_Site_Feed_Model::parse_request( array( 'tip' => '<script>', 'klass' => 'mage', 'str' => '0' ) );
+check( array( 'tip' => '', 'klass' => '', 'page' => 1 ) === $r, 'unknown filter, class outside guides, zero page' );
+check( 400 === HS_Site_Feed_Model::parse_request( array( 'str' => '9999' ) )['page'], 'page is capped' );
+check( 1 === HS_Site_Feed_Model::parse_request( array( 'str' => array( '2' ) ) )['page'], 'array page ignored' );
+check( 1 === HS_Site_Feed_Model::parse_request( array( 'str' => '2abc' ) )['page'], 'non-numeric page ignored' );
+
+// Classification follows the order brawl, meta, decks, news, guide.
+check( 'meta' === HS_Site_Feed_Model::type( array( 'vip', 'gajdy-hearthstone' ), 'Мета замедляется. Vicious Syndicate #362' ), 'meta by title' );
+check( 'meta' === HS_Site_Feed_Model::type( array( 'vip', 'arena-hearthstone' ), 'Артас возглавил мету. Мета-отчет по Арене #8' ), 'meta by title е' );
+check( 'brawl' === HS_Site_Feed_Model::type( array( 'pot', 'meta-game' ), 'Потасовка недели' ), 'brawl first' );
+check( 'Подборка колод' === HS_Site_Feed_Model::type_label( array( 'top-decks-article' ), 'Топ-10' ), 'decks label' );
+check( 'Патч' === HS_Site_Feed_Model::type_label( array( 'novosti', 'polya-srazhenij' ), 'Обновление 37.2: 15-й сезон' ), 'patch label' );
+check( 'Блюпост' === HS_Site_Feed_Model::type_label( array( 'bluepost', 'polya-srazhenij' ), 'Дизайн 15-го сезона' ), 'bluepost label' );
+check( 'Новости' === HS_Site_Feed_Model::type_label( array( 'novosti' ), 'Таверна теперь во власти' ), 'news label' );
+check( 'Аналитика' === HS_Site_Feed_Model::type_label( array( 'analitika-hearthstone' ), '10 легендарок' ), 'analytics label' );
+check( 'Гайд' === HS_Site_Feed_Model::type_label( array( 'gajdy-hearthstone', 'mage-hearthstone' ), 'Берн Маг' ), 'guide label' );
+check( 'Все режимы' === HS_Site_Feed_Model::mode_label( array( 'novosti', 'polya-srazhenij', 'arena-hearthstone', 'volnyj-rezhim' ), 'Тизер патча' ), 'all modes' );
+check( 'Поля сражений' === HS_Site_Feed_Model::mode_label( array( 'polya-srazhenij', 'gajdy-polja-srazhenij' ), 'Тир-лист' ), 'bg mode' );
+check( 'Стандарт' === HS_Site_Feed_Model::mode_label( array( 'gajdy-hearthstone' ), 'Гайд' ), 'standard for guides' );
+check( '' === HS_Site_Feed_Model::mode_label( array( 'novosti' ), 'Новость' ), 'no mode for news' );
+check( 'warlock' === HS_Site_Feed_Model::class_key( array( 'gajdy-hearthstone', 'lock-hearthstone' ) ), 'warlock slug' );
+check( '' === HS_Site_Feed_Model::class_key( array( 'novosti' ) ), 'no class' );
+
+// Numbers.
+check( '950' === HS_Site_Feed_Model::views_label( 950 ), 'views < 1000' );
+check( '1,5 тыс.' === HS_Site_Feed_Model::views_label( 1500 ), 'views 1,5' );
+check( '3 тыс.' === HS_Site_Feed_Model::views_label( 2953 ), 'views 3' );
+check( '11 тыс.' === HS_Site_Feed_Model::views_label( 10874 ), 'views 11' );
+check( 1 === HS_Site_Feed_Model::read_minutes( 40 ) && 8 === HS_Site_Feed_Model::read_minutes( 1563 ), 'minutes' );
+check( 5 === HS_Site_Feed_Model::offset( 1, true ) && 20 === HS_Site_Feed_Model::offset( 2, true ) && 15 === HS_Site_Feed_Model::offset( 2, false ), 'offsets' );
+check( 1 === HS_Site_Feed_Model::page_count( 4, true ) && 2 === HS_Site_Feed_Model::page_count( 35, true ) && 3 === HS_Site_Feed_Model::page_count( 36, true ) && 3 === HS_Site_Feed_Model::page_count( 36, false ), 'page count' );
+
+// Type filters become SQL built from integer ids and prepared title patterns only.
+$where = HS_Site_Feed_Query::where( ' AND 1=1', new WP_Query( array() ) );
+check( ' AND 1=1' === $where, 'other queries untouched' );
+$guide = HS_Site_Feed_Query::where( ' AND 1=1', new WP_Query( array( 'hs_site_feed_type' => 'guide' ) ) );
+check( str_contains( $guide, 'NOT EXISTS ( SELECT 1 FROM wp_tr hs_tr WHERE hs_tr.object_id = wp_posts.ID AND hs_tr.term_taxonomy_id IN ( 5 ) )' ), 'guide excludes brawl' );
+check( str_contains( $guide, "LIKE '%мета-отчет%'" ) && str_contains( $guide, "LIKE '%мета-отчёт%'" ), 'guide excludes meta titles' );
+check( str_contains( $guide, 'IN ( 8,9,10 )' ), 'guide excludes news' );
+$news = HS_Site_Feed_Query::where( '', new WP_Query( array( 'hs_site_feed_type' => 'news' ) ) );
+check( str_ends_with( trim( $news ), 'IN ( 8,9,10 ) ) )' ), 'news requires a news category' );
+check( '' === HS_Site_Feed_Query::where( '', new WP_Query( array( 'hs_site_feed_type' => 'drop' ) ) ), 'unknown type ignored' );
+
+// URLs keep only meaningful arguments.
+$base = 'https://example.test/lenta-sajta-hearthstone/';
+check( $base === HS_Site_Feed_Render::url( $base, array( 'tip' => '', 'klass' => '', 'page' => 1 ), 1 ), 'base url' );
+check( $base . '?tip=gaidy&klass=mage&str=2' === HS_Site_Feed_Render::url( $base, array( 'tip' => 'gaidy', 'klass' => 'mage', 'page' => 1 ), 2 ), 'guide class url' );
+check( $base . '?tip=arena' === HS_Site_Feed_Render::url( $base, array( 'tip' => 'arena', 'klass' => 'mage', 'page' => 1 ), 1 ), 'class only with guides' );
+
+// Rows: one heading per Moscow day, escaped titles, VIP rows without reading time.
+$day1  = strtotime( '2026-11-29 18:17:00 UTC' );
+$day0  = strtotime( '2026-11-25 17:00:00 UTC' );
+$posts = array(
+	new WP_Post( 11, 'Дизайн <script>alert(1)</script>', array( 'bluepost', 'polya-srazhenij' ), $day1, str_repeat( 'слово ', 1600 ) ),
+	new WP_Post( 12, 'Потасовка недели', array( 'pot' ), $day0 + 3600, 'Описание [su_note]внутри[/su_note]' ),
+	new WP_Post( 13, 'Гайд по Граб Шаману', array( 'vip', 'gajdy-hearthstone', 'shaman-hearthstone' ), $day0, 'Тизер' ),
+);
+$GLOBALS['meta'] = array(
+	11 => array( 'post_views_count' => '2953', '_indexpilot_description' => 'Разработчики <b>рассказывают</b>' ),
+	13 => array( 'post_views_count' => '0', '_aioseo_description' => '#post_excerpt' ),
+);
+$html = HS_Site_Feed_Render::rows( $posts );
+check( 2 === substr_count( $html, 'class="hs-sf-day"' ), 'two day headings' );
+check( str_contains( $html, '29 ноября</b> <span>воскресенье</span>' ), 'Moscow date and weekday' );
+check( ! str_contains( $html, '<script>' ) && str_contains( $html, '&lt;script&gt;' ), 'title escaped' );
+check( str_contains( $html, '8 мин' ) && str_contains( $html, '3 тыс.' ), 'minutes and views' );
+check( str_contains( $html, 'Разработчики рассказывают' ), 'SEO description without tags' );
+check( str_contains( $html, 'Для подписчиков VIP' ) && str_contains( $html, 'hs-sf-crest--shaman' ), 'vip row and crest' );
+check( ! str_contains( $html, '#post_excerpt' ) && str_contains( $html, 'Тизер' ), 'smart-tag description skipped' );
+check( 3 === substr_count( $html, 'tabindex="-1" aria-hidden="true"' ), 'duplicate image links hidden from tab order' );
+check( 0 === substr_count( $html, 'loading="eager"' ), 'feed images lazy' );
+$decks = HS_Site_Feed_Render::rows( array( new WP_Post( 14, 'Топ-10 колод', array( 'top-decks-article' ), $day0, 'AAEC код' ) ) );
+check( ! str_contains( $decks, ' мин' ) && str_contains( $decks, 'Подборка колод' ), 'deck lists without reading time' );
+
+$latest = HS_Site_Feed_Render::latest( $posts );
+check( 1 === substr_count( $latest, 'loading="eager"' ) && 2 === substr_count( $latest, 'hs-sf-card--big' ), 'latest: first eager, two big' );
+$vip = HS_Site_Feed_Render::vip( array( $posts[2] ) );
+check( str_contains( $vip, 'https://boosty.to/kolodahearthstone' ) && str_contains( $vip, 'rel="noopener"' ) && str_contains( $vip, 'от 99 ₽ в месяц' ), 'vip box' );
+
+$feed = HS_Site_Feed_Render::feed( array( 'tip' => '', 'klass' => '', 'page' => 1 ), array( 'posts' => $posts, 'pages' => 9 ), array(), $base );
+check( str_contains( $feed, 'data-feed-more href="' . $base . '?str=2"' ), 'load more link' );
+check( str_contains( $feed, '<span class="hs-sf-pager__current" aria-current="page">1</span>' ) && str_contains( $feed, '?str=9' ), 'pager current and last' );
+check( str_contains( $feed, 'href="' . $base . '" aria-current="page">Все' ), 'all filter current' );
+check( 9 === substr_count( $feed, 'rel="nofollow"' ), 'filter variants are nofollow' );
+$guides = HS_Site_Feed_Render::feed( array( 'tip' => 'gaidy', 'klass' => 'mage', 'page' => 9 ), array( 'posts' => array(), 'pages' => 9 ), array( 'mage', 'rogue' ), $base );
+check( str_contains( $guides, 'Здесь пока нет материалов.' ) && ! str_contains( $guides, 'data-feed-more' ), 'last page: no load more' );
+check( str_contains( $guides, 'href="' . $base . '?tip=gaidy" title="Маг" aria-label="Маг" aria-current="true"' ), 'current crest toggles off' );
+check( 2 === substr_count( $guides, 'hs-sf-crest--' ), 'only classes with guides' );
+
+echo "PASS\n";
