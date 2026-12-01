@@ -41,18 +41,28 @@ final class HS_Search_Ui {
 			return;
 		}
 		$base = plugin_dir_url( __FILE__ );
-		wp_enqueue_style( self::HANDLE, $base . 'search.css', array(), self::VERSION );
+		wp_enqueue_style( self::HANDLE, $base . 'search.css', array(), self::version( 'search.css' ) );
 		wp_enqueue_script(
 			self::HANDLE,
 			$base . 'search.js',
 			array(),
-			self::VERSION,
+			self::version( 'search.js' ),
 			array(
 				'strategy'  => 'defer',
 				'in_footer' => true,
 			)
 		);
 		wp_add_inline_script( self::HANDLE, 'window.hsSearch=' . wp_json_encode( array( 'endpoint' => HS_Search_Api::PATH ) ) . ';', 'before' );
+	}
+
+	/**
+	 * Static files are served immutable for a year: the version follows the file content.
+	 *
+	 * @param string $file File name next to this class.
+	 */
+	private static function version( string $file ): string {
+		$hash = hash_file( 'crc32b', __DIR__ . '/' . $file );
+		return self::VERSION . ( false === $hash ? '' : '-' . $hash );
 	}
 
 	/**

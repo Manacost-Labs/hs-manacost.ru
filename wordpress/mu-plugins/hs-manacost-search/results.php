@@ -36,13 +36,7 @@ final class HS_Search_Results {
 		if ( is_admin() || ! $query->is_main_query() || ! $query->is_search() || $query->is_feed() || ! HS_Search_Index::ready() ) {
 			return;
 		}
-		$result = HS_Search_Engine::search( (string) $query->get( 's' ), 'post', self::LIMIT );
-		$ids    = array_map(
-			static function ( array $hit ): int {
-				return (int) $hit['object_id'];
-			},
-			$result['items']
-		);
+		$ids = HS_Search_Engine::ids( (string) $query->get( 's' ), 'post', self::LIMIT );
 		if ( array() === $ids ) {
 			return;
 		}

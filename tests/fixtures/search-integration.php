@@ -24,7 +24,7 @@ $draft     = $post( 'Друид черновик', array( 'post_status' => 'draf
 $protected = $post( 'Друид с паролем', array( 'post_password' => 'secret' ) );
 
 // The full build marks the index ready; save_post already indexed the fixtures.
-HS_Search_Index::rebuild_batch( 'post', 0, 1000 );
+HS_Search_Sync::rebuild_batch( 'post', 0, 1000 );
 HS_Search_Index::rebuild_terms();
 HS_Search_Index::mark_ready();
 $ids = static function ( array $result ): array {
@@ -41,8 +41,13 @@ hs_search_check( in_array( $old, $found, true ), 'inflected title (друиду)
 hs_search_check( $before( $found, $new, $old ), 'a fresh title match ranks above a 2016 one: ' . implode( ',', $found ) );
 hs_search_check( ! in_array( $draft, $found, true ) && ! in_array( $protected, $found, true ), 'drafts and password-protected posts are not searchable' );
 
-$typo = HS_Search_Engine::search( 'дуид', 'post', 20 );
+// Typo fixes need a persistent object cache (Redis in production); without one they are skipped on purpose.
+hs_search_check( '' === HS_Search_Engine::search( 'дуид', 'post', 20 )['used'], 'no typo scan without a persistent object cache' );
+$had_cache = wp_using_ext_object_cache( true );
+HS_Search_Index::bump();
+$typo      = HS_Search_Engine::search( 'дуид', 'post', 20, 0, true );
 hs_search_check( 'друид' === $typo['used'] && in_array( $new, $ids( $typo ), true ), 'typo is corrected: ' . $typo['used'] );
+wp_using_ext_object_cache( $had_cache );
 $layout = HS_Search_Engine::search( 'lheblf', 'post', 20 );
 hs_search_check( '' !== $layout['used'] && in_array( $new, $ids( $layout ), true ), 'wrong keyboard layout is corrected: ' . $layout['used'] );
 
@@ -62,6 +67,24 @@ hs_search_check( $before( $page, $new, $old ), 'results page is ranked and typo-
 // Unpublishing removes the row and expires cached answers.
 wp_trash_post( $gone );
 hs_search_check( ! in_array( $gone, $ids( HS_Search_Engine::search( 'удаления', 'post', 20 ) ), true ), 'trashed post leaves the index' );
+
+// Decks: a hidden or archived deck leaves the index when only its meta changes (imports set meta after publishing).
+if ( post_type_exists( 'hs_deck' ) ) {
+	$deck = wp_insert_post( array( 'post_title' => 'Друид на драконах', 'post_status' => 'publish', 'post_type' => 'hs_deck' ), true );
+	hs_search_check( is_int( $deck ) && $deck > 0, 'deck fixture' );
+	update_post_meta( $deck, '_hide_from_feed', '0' );
+	HS_Search_Sync::flush_queue();
+	hs_search_check( in_array( $deck, $ids( HS_Search_Engine::search( 'драконах', 'deck', 20 ) ), true ), 'published deck is searchable' );
+	update_post_meta( $deck, '_hide_from_feed', '1' );
+	HS_Search_Sync::flush_queue();
+	hs_search_check( ! in_array( $deck, $ids( HS_Search_Engine::search( 'драконах', 'deck', 20 ) ), true ), 'hiding a deck by meta alone removes it' );
+	$tab = HS_Search_Api::answer( 'друид', 'decks', 0 );
+	hs_search_check( isset( $tab['decks'], $tab['total'], $tab['more'] ) && is_array( $tab['decks'] ), 'decks tab answer shape' );
+}
+
+// The rebuild walks IDs and resumes from its cursor.
+list( $read, $last ) = HS_Search_Sync::rebuild_batch( 'post', 0, 2 );
+hs_search_check( 2 === $read && $last > 0, 'rebuild batch returns read count and last ID' );
 
 update_option( 'hs_integration_search_post', $new );
 echo "Search integration: OK\n";

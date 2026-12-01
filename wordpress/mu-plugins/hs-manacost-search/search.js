@@ -105,18 +105,21 @@
 		return span;
 	}
 
-	function request( query, type, page ) {
-		var key = type + '|' + page + '|' + query.toLowerCase();
+	function request( query, type, offset ) {
+		var key = type + '|' + offset + '|' + query.toLowerCase();
 		if ( responses.has( key ) ) {
 			return Promise.resolve( responses.get( key ) );
 		}
-		var url = endpoint + '?q=' + encodeURIComponent( query ) + '&type=' + type + ( page > 1 ? '&page=' + page : '' );
+		var url = endpoint + '?q=' + encodeURIComponent( query ) + '&type=' + type + ( offset > 0 ? '&offset=' + offset : '' );
 		return fetch( url, { credentials: 'omit', headers: { Accept: 'application/json' } } ).then( function ( response ) {
 			if ( ! response.ok ) {
 				throw new Error( 'search ' + response.status );
 			}
 			return response.json();
 		} ).then( function ( data ) {
+			if ( responses.size > 200 ) {
+				responses.clear();
+			}
 			responses.set( key, data );
 			return data;
 		} );
@@ -132,7 +135,6 @@
 		this.serial = 0;
 		this.tab = 'posts';
 		this.data = null;
-		this.page = { posts: 1, decks: 1 };
 		this.active = -1;
 		this.panel = el( 'div', 'hss' + ( this.options.dark ? ' hss--dark' : '' ) );
 		this.panel.id = this.id;
@@ -196,7 +198,9 @@
 	Surface.prototype.run = function () {
 		var self = this;
 		var query = this.input.value.trim();
+		var serial = ++this.serial;
 		if ( query.length < MIN_LENGTH ) {
+			this.panel.classList.remove( 'is-loading' );
 			this.data = null;
 			if ( ! query ) {
 				this.renderIdle();
@@ -205,9 +209,8 @@
 			}
 			return;
 		}
-		var serial = ++this.serial;
 		this.panel.classList.add( 'is-loading' );
-		request( query, 'all', 1 ).then( function ( data ) {
+		request( query, 'all', 0 ).then( function ( data ) {
 			if ( serial !== self.serial ) {
 				return;
 			}
@@ -217,7 +220,6 @@
 				return;
 			}
 			self.data = data;
-			self.page = { posts: 1, decks: 1 };
 			if ( 'decks' === self.tab && ! ( data.counts && data.counts.decks ) ) {
 				self.tab = 'posts';
 			}
@@ -366,10 +368,13 @@
 		var button = el( 'button', 'hss-more', 'Показать ещё колоды' );
 		button.type = 'button';
 		button.addEventListener( 'click', function () {
-			var next = self.page.decks + 1;
+			var serial = self.serial;
+			var list = self.list;
 			button.disabled = true;
-			request( self.data.q, 'decks', next ).then( function ( data ) {
-				self.page.decks = next;
+			request( self.data.used || self.data.q, 'decks', list.children.length ).then( function ( data ) {
+				if ( serial !== self.serial || list !== self.list ) {
+					return;
+				}
 				( data.decks || [] ).forEach( function ( item ) {
 					self.list.appendChild( self.item( item, self.data.used || self.data.q ) );
 				} );

@@ -16,74 +16,156 @@ defined( 'ABSPATH' ) || exit;
 final class HS_Search_Engine {
 
 	public const MAX_QUERY       = 80;
-	private const VERSION        = '2';
+	private const VERSION        = '3';
 	private const MAX_TOKENS     = 6;
 	private const CANDIDATES     = 800;
+	private const KEEP           = 300;
 	private const CACHE_GROUP    = 'hs_search';
 	private const CACHE_TTL      = 600;
-	private const VOCAB_TTL      = DAY_IN_SECONDS;
+	private const VOCAB_TTL      = HOUR_IN_SECONDS;
 	private const RECENCY_POINTS = 70.0;
 
 	/**
-	 * Ranked results of one kind.
+	 * Typo corrections already computed in this request.
 	 *
-	 * @param string $query  Raw query.
-	 * @param string $kind   post|deck|term.
-	 * @param int    $limit  Page size.
-	 * @param int    $offset Offset.
+	 * @var array<string, string>
+	 */
+	private static array $typo_memo = array();
+
+	/**
+	 * Vocabulary loaded in this request.
+	 *
+	 * @var array<string, int>|null
+	 */
+	private static ?array $vocab = null;
+
+	/**
+	 * Ranked results of one kind: rows for the requested slice only.
+	 *
+	 * @param string $query       Raw query.
+	 * @param string $kind        post|deck|term.
+	 * @param int    $limit       Page size.
+	 * @param int    $offset      Offset.
+	 * @param bool   $corrections Try layout swap, typo fixes and any-word fallback when few rows match.
 	 * @return array<string, mixed>
 	 * @phpstan-return Result
 	 */
-	public static function search( string $query, string $kind, int $limit, int $offset = 0 ): array {
-		$normalized = HS_Search_Text::normalize( mb_substr( $query, 0, self::MAX_QUERY ) );
-		$empty      = array(
-			'query' => $normalized,
-			'used'  => '',
-			'items' => array(),
-			'total' => 0,
-		);
-		if ( mb_strlen( $normalized ) < 2 ) {
-			return $empty;
-		}
-		$key    = 'q' . self::VERSION . ':' . HS_Search_Index::generation() . ':' . md5( $kind . '|' . $normalized );
-		$ranked = wp_cache_get( $key, self::CACHE_GROUP );
-		if ( ! is_array( $ranked ) ) {
-			$ranked = self::rank_with_corrections( $normalized, $kind );
-			wp_cache_set( $key, $ranked, self::CACHE_GROUP, self::CACHE_TTL );
-		}
-		/**
-		 * Cached or fresh ranking.
-		 *
-		 * @var array{used:string, items:list<Hit>} $ranked
-		 */
+	public static function search( string $query, string $kind, int $limit, int $offset = 0, bool $corrections = true ): array {
+		$ranked = self::ranked( $query, $kind, $corrections );
+		$slice  = array_slice( $ranked['ids'], max( 0, $offset ), max( 1, $limit ) );
 		return array(
-			'query' => $normalized,
+			'query' => $ranked['query'],
 			'used'  => $ranked['used'],
-			'items' => array_slice( $ranked['items'], max( 0, $offset ), max( 1, $limit ) ),
-			'total' => count( $ranked['items'] ),
+			'items' => self::rows( $kind, $slice ),
+			'total' => count( $ranked['ids'] ),
 		);
+	}
+
+	/**
+	 * Ranked IDs only (results page).
+	 *
+	 * @param string $query Raw query.
+	 * @param string $kind  Kind.
+	 * @param int    $limit Maximum.
+	 * @return list<int>
+	 */
+	public static function ids( string $query, string $kind, int $limit ): array {
+		return array_slice( self::ranked( $query, $kind, true )['ids'], 0, max( 1, $limit ) );
+	}
+
+	/**
+	 * Cached ranking: only IDs are kept, so a cache entry stays a few kilobytes.
+	 *
+	 * @param string $query       Raw query.
+	 * @param string $kind        Kind.
+	 * @param bool   $corrections Corrections allowed.
+	 * @return array{query:string, used:string, ids:list<int>}
+	 */
+	private static function ranked( string $query, string $kind, bool $corrections ): array {
+		$raw        = trim( mb_strtolower( mb_substr( $query, 0, self::MAX_QUERY ), 'UTF-8' ) );
+		$normalized = HS_Search_Text::normalize( $raw );
+		if ( mb_strlen( $normalized ) < 2 ) {
+			return array(
+				'query' => $normalized,
+				'used'  => '',
+				'ids'   => array(),
+			);
+		}
+		$key    = 'q' . self::VERSION . ':' . HS_Search_Index::generation() . ':' . md5( $kind . '|' . ( $corrections ? 1 : 0 ) . '|' . $raw );
+		$cached = wp_cache_get( $key, self::CACHE_GROUP );
+		if ( is_array( $cached ) && isset( $cached['used'], $cached['ids'] ) ) {
+			/**
+			 * Cached ranking.
+			 *
+			 * @var array{used:string, ids:list<int>} $cached
+			 */
+			return array( 'query' => $normalized ) + $cached;
+		}
+		$best = self::rank_with_corrections( $raw, $normalized, $kind, $corrections );
+		$slim = array(
+			'used' => $best['used'],
+			'ids'  => array_slice( array_map( static fn( array $hit ): int => $hit['object_id'], $best['items'] ), 0, self::KEEP ),
+		);
+		wp_cache_set( $key, $slim, self::CACHE_GROUP, self::CACHE_TTL );
+		return array( 'query' => $normalized ) + $slim;
+	}
+
+	/**
+	 * Index rows for IDs, in the given order.
+	 *
+	 * @param string          $kind Kind.
+	 * @param array<int, int> $ids  Object IDs.
+	 * @phpstan-param list<int> $ids
+	 * @return list<Hit>
+	 */
+	private static function rows( string $kind, array $ids ): array {
+		if ( array() === $ids ) {
+			return array();
+		}
+		global $wpdb;
+		$table = HS_Search_Index::table();
+		$in    = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- placeholders built above; at most one page of rows from the plugin's own table.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE kind = %s AND object_id IN ({$in})", array_merge( array( $kind ), $ids ) ), ARRAY_A );
+		$by   = array();
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$row['object_id']        = (int) $row['object_id'];
+			$row['views']            = (int) $row['views'];
+			$by[ $row['object_id'] ] = $row;
+		}
+		$out = array();
+		foreach ( $ids as $id ) {
+			if ( isset( $by[ $id ] ) ) {
+				/**
+				 * Typed index row.
+				 *
+				 * @var Hit $hit
+				 */
+				$hit   = $by[ $id ];
+				$out[] = $hit;
+			}
+		}
+		return $out;
 	}
 
 	/**
 	 * Tries the query as typed, then in the other keyboard layout, then with typo fixes; keeps the best.
 	 *
-	 * @param string $normalized Normalised query.
-	 * @param string $kind       Kind.
+	 * @param string $raw         Lowercased query with punctuation (needed for the layout swap: ,.;'[] are letters there).
+	 * @param string $normalized  Normalised query.
+	 * @param string $kind        Kind.
+	 * @param bool   $corrections Corrections allowed.
 	 * @return array{used:string, items:list<Hit>}
 	 */
-	private static function rank_with_corrections( string $normalized, string $kind ): array {
-		$items = self::rank( $normalized, $kind );
-		if ( count( $items ) >= 3 ) {
-			return array(
-				'used'  => '',
-				'items' => $items,
-			);
-		}
+	private static function rank_with_corrections( string $raw, string $normalized, string $kind, bool $corrections ): array {
 		$best = array(
 			'used'  => '',
-			'items' => $items,
+			'items' => self::rank( $normalized, $kind ),
 		);
-		foreach ( array( HS_Search_Text::swap_layout( $normalized ), self::fix_typos( $normalized ) ) as $variant ) {
+		if ( ! $corrections || count( $best['items'] ) >= 3 ) {
+			return $best;
+		}
+		foreach ( array( HS_Search_Text::normalize( HS_Search_Text::swap_layout( $raw ) ), self::fix_typos( $normalized ) ) as $variant ) {
 			if ( '' === $variant || $variant === $normalized ) {
 				continue;
 			}
@@ -217,7 +299,27 @@ final class HS_Search_Engine {
 	 * @param string $normalized Normalised query.
 	 */
 	private static function fix_typos( string $normalized ): string {
-		$vocab   = self::vocabulary();
+		// Without a persistent object cache the vocabulary scan would run on every keystroke: no typo fixes then.
+		if ( ! wp_using_ext_object_cache() ) {
+			return '';
+		}
+		if ( isset( self::$typo_memo[ $normalized ] ) ) {
+			return self::$typo_memo[ $normalized ];
+		}
+		self::$typo_memo[ $normalized ] = self::compute_typos( $normalized );
+		return self::$typo_memo[ $normalized ];
+	}
+
+	/**
+	 * Typo fix without memoization.
+	 *
+	 * @param string $normalized Normalised query.
+	 */
+	private static function compute_typos( string $normalized ): string {
+		$vocab = self::vocabulary();
+		if ( array() === $vocab ) {
+			return '';
+		}
 		$changed = false;
 		$words   = HS_Search_Text::words( $normalized );
 		foreach ( $words as $i => $word ) {
@@ -302,14 +404,18 @@ final class HS_Search_Engine {
 	}
 
 	/**
-	 * Stem => document count over titles and labels, cached per index generation.
+	 * Stem => document count over titles and labels; cached for an hour (new words only matter for typo fixes).
 	 *
 	 * @return array<string, int>
 	 */
 	public static function vocabulary(): array {
-		$key   = 'vocab:' . HS_Search_Index::generation();
+		if ( null !== self::$vocab ) {
+			return self::$vocab;
+		}
+		$key   = 'vocab' . self::VERSION;
 		$vocab = wp_cache_get( $key, self::CACHE_GROUP );
 		if ( is_array( $vocab ) ) {
+			self::$vocab = $vocab;
 			return $vocab;
 		}
 		global $wpdb;
@@ -325,6 +431,7 @@ final class HS_Search_Engine {
 			}
 		}
 		wp_cache_set( $key, $vocab, self::CACHE_GROUP, self::VOCAB_TTL );
+		self::$vocab = $vocab;
 		return $vocab;
 	}
 }

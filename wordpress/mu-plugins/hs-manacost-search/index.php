@@ -20,23 +20,19 @@ final class HS_Search_Index {
 	);
 	private const DB_VERSION = '1';
 	private const DB_OPTION  = 'hs_search_db';
-	private const GEN_OPTION = 'hs_search_gen';
+	private const CACHE_KEY  = 'hs_search';
 	private const READY      = 'hs_search_ready';
-	public const REBUILD     = 'hs_search_rebuild';
-	private const CURSOR     = 'hs_search_cursor';
-	private const BATCH      = 300;
-	private const PER_RUN    = 4;
 	private const SKIP_TERMS = array( 'черновик', 'без рубрики', 'uncategorized' );
+
 
 	/** Hook registration. */
 	public static function register(): void {
 		add_action( 'init', array( self::class, 'maybe_install' ), 5 );
-		add_action( self::REBUILD, array( self::class, 'rebuild_step' ) );
-		add_action( 'save_post', array( self::class, 'on_save' ), 30, 2 );
 		add_action( 'deleted_post', array( self::class, 'on_delete' ) );
 		add_action( 'trashed_post', array( self::class, 'on_delete' ) );
 		add_action( 'created_category', array( self::class, 'on_term' ) );
 		add_action( 'edited_category', array( self::class, 'on_term' ) );
+		add_action( 'edited_term_taxonomy', array( self::class, 'on_term_count' ), 10, 2 );
 		add_action( 'delete_category', array( self::class, 'on_term_delete' ) );
 	}
 
@@ -46,9 +42,9 @@ final class HS_Search_Index {
 		return $wpdb->prefix . 'hs_search';
 	}
 
-	/** Index generation; changes whenever rows change, so cached answers expire. */
-	public static function generation(): int {
-		return (int) get_option( self::GEN_OPTION, 0 );
+	/** Cache generation; changes whenever rows change, so cached answers expire (no option writes). */
+	public static function generation(): string {
+		return (string) wp_cache_get_last_changed( self::CACHE_KEY );
 	}
 
 	/** Whether a full build has completed at least once. */
@@ -86,71 +82,21 @@ final class HS_Search_Index {
 			) " . $wpdb->get_charset_collate() . ';'
 		);
 		update_option( self::DB_OPTION, self::DB_VERSION, true );
-		self::start_rebuild();
-	}
-
-	/** Queues a full background rebuild (WP-Cron, a few batches per run); the old rows stay searchable meanwhile. */
-	public static function start_rebuild(): void {
-		update_option(
-			self::CURSOR,
-			array(
-				'type'   => 'post',
-				'offset' => 0,
-			),
-			false
-		);
-		if ( false === wp_next_scheduled( self::REBUILD ) ) {
-			wp_schedule_single_event( time(), self::REBUILD );
-		}
-	}
-
-	/** One cron run of the background rebuild; reschedules itself until every type is done. */
-	public static function rebuild_step(): void {
-		$cursor = get_option( self::CURSOR );
-		if ( ! is_array( $cursor ) || ! isset( $cursor['type'], $cursor['offset'] ) ) {
-			return;
-		}
-		$types = array_keys( self::KINDS );
-		$type  = (string) $cursor['type'];
-		$index = (int) array_search( $type, $types, true );
-		for ( $run = 0; $run < self::PER_RUN; $run++ ) {
-			$read              = self::rebuild_batch( $type, (int) $cursor['offset'], self::BATCH );
-			$cursor['offset'] += $read;
-			if ( $read < self::BATCH ) {
-				self::prune( self::KINDS[ $type ] );
-				if ( ! isset( $types[ $index + 1 ] ) ) {
-					self::rebuild_terms();
-					self::mark_ready();
-					delete_option( self::CURSOR );
-					return;
-				}
-				$type   = $types[ ++$index ];
-				$cursor = array(
-					'type'   => $type,
-					'offset' => 0,
-				);
-			}
-		}
-		update_option( self::CURSOR, $cursor, false );
-		wp_schedule_single_event( time() + 15, self::REBUILD );
+		HS_Search_Sync::start_rebuild();
 	}
 
 	/**
-	 * Index or drop a post after any save.
+	 * Write or drop the row of one post according to its current state.
 	 *
-	 * @param int     $post_id Post ID.
-	 * @param WP_Post $post    Post.
+	 * @param int $post_id Post ID.
 	 */
-	public static function on_save( int $post_id, WP_Post $post ): void {
-		if ( ! isset( self::KINDS[ $post->post_type ] ) || wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) {
+	public static function reindex( int $post_id ): void {
+		$post = get_post( $post_id );
+		if ( ! $post instanceof WP_Post || ! isset( self::KINDS[ $post->post_type ] ) ) {
 			return;
 		}
 		$row = self::row_for_post( $post );
-		if ( null === $row ) {
-			self::delete( self::KINDS[ $post->post_type ], $post_id );
-			return;
-		}
-		self::put( $row );
+		null === $row ? self::delete( self::KINDS[ $post->post_type ], $post_id, false ) : self::put( $row, false );
 	}
 
 	/**
@@ -162,6 +108,22 @@ final class HS_Search_Index {
 		$type = get_post_type( $post_id );
 		if ( is_string( $type ) && isset( self::KINDS[ $type ] ) ) {
 			self::delete( self::KINDS[ $type ], $post_id );
+		}
+	}
+
+	/**
+	 * Post counts change without edited_category; a category that gets its first post becomes searchable.
+	 *
+	 * @param mixed $tt_id    Term taxonomy ID.
+	 * @param mixed $taxonomy Taxonomy.
+	 */
+	public static function on_term_count( $tt_id, $taxonomy ): void {
+		if ( 'category' !== ( is_string( $taxonomy ) ? $taxonomy : '' ) ) {
+			return;
+		}
+		$term = get_term_by( 'term_taxonomy_id', (int) $tt_id, 'category' );
+		if ( $term instanceof WP_Term ) {
+			self::on_term( (int) $term->term_id );
 		}
 	}
 
@@ -252,38 +214,6 @@ final class HS_Search_Index {
 		);
 	}
 
-	/**
-	 * Rebuilds one batch of one post type; returns the number of posts read.
-	 *
-	 * @param string $post_type post|hs_deck.
-	 * @param int    $offset    Offset.
-	 * @param int    $limit     Batch size.
-	 */
-	public static function rebuild_batch( string $post_type, int $offset, int $limit ): int {
-		$ids = get_posts(
-			array(
-				'post_type'        => $post_type,
-				'post_status'      => 'publish',
-				'fields'           => 'ids',
-				'orderby'          => 'ID',
-				'order'            => 'ASC',
-				'offset'           => $offset,
-				'posts_per_page'   => $limit,
-				'suppress_filters' => true,
-				'no_found_rows'    => true,
-			)
-		);
-		foreach ( $ids as $id ) {
-			$post = get_post( (int) $id );
-			$row  = $post instanceof WP_Post ? self::row_for_post( $post ) : null;
-			if ( null !== $row ) {
-				self::put( $row, false );
-			}
-		}
-		self::bump();
-		return count( $ids );
-	}
-
 	/** Re-indexes every category; returns rows written. */
 	public static function rebuild_terms(): int {
 		$count = 0;
@@ -358,8 +288,9 @@ final class HS_Search_Index {
 	 *
 	 * @param string $kind      Kind.
 	 * @param int    $object_id Object ID.
+	 * @param bool   $bump      Whether to expire cached answers now.
 	 */
-	public static function delete( string $kind, int $object_id ): void {
+	public static function delete( string $kind, int $object_id, bool $bump = true ): void {
 		global $wpdb;
 		$deleted = $wpdb->delete( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- plugin-owned index table.
 			self::table(),
@@ -369,14 +300,14 @@ final class HS_Search_Index {
 			),
 			array( '%s', '%d' )
 		);
-		if ( $deleted ) {
+		if ( $deleted && $bump ) {
 			self::bump();
 		}
 	}
 
 	/** Expire cached answers. */
 	public static function bump(): void {
-		update_option( self::GEN_OPTION, self::generation() + 1, true );
+		wp_cache_set_last_changed( self::CACHE_KEY );
 	}
 
 	/**

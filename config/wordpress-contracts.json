@@ -358,7 +358,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-search/index.php",
-        "line": 207
+        "line": 169
       },
       {
         "name": "_deck_player",
@@ -1338,7 +1338,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-search/index.php",
-        "line": 222
+        "line": 184
       },
       {
         "name": "post_views_count",
@@ -1990,71 +1990,71 @@
         "name": "hs_search_cursor",
         "resolved": true,
         "api": "update_option",
-        "file": "wordpress/mu-plugins/hs-manacost-search/index.php",
-        "line": 94
+        "file": "wordpress/mu-plugins/hs-manacost-search/sync.php",
+        "line": 44
       },
       {
         "name": "hs_search_cursor",
         "resolved": true,
         "api": "get_option",
-        "file": "wordpress/mu-plugins/hs-manacost-search/index.php",
-        "line": 109
+        "file": "wordpress/mu-plugins/hs-manacost-search/sync.php",
+        "line": 59
+      },
+      {
+        "name": "hs_search_cursor",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-search/sync.php",
+        "line": 66
       },
       {
         "name": "hs_search_cursor",
         "resolved": true,
         "api": "delete_option",
-        "file": "wordpress/mu-plugins/hs-manacost-search/index.php",
-        "line": 124
+        "file": "wordpress/mu-plugins/hs-manacost-search/sync.php",
+        "line": 68
       },
       {
         "name": "hs_search_cursor",
         "resolved": true,
         "api": "update_option",
-        "file": "wordpress/mu-plugins/hs-manacost-search/index.php",
-        "line": 134
+        "file": "wordpress/mu-plugins/hs-manacost-search/sync.php",
+        "line": 77
+      },
+      {
+        "name": "hs_search_cursor",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/mu-plugins/hs-manacost-search/sync.php",
+        "line": 94
       },
       {
         "name": "hs_search_db",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-search/index.php",
-        "line": 66
+        "line": 62
       },
       {
         "name": "hs_search_db",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-manacost-search/index.php",
-        "line": 88
-      },
-      {
-        "name": "hs_search_gen",
-        "resolved": true,
-        "api": "get_option",
-        "file": "wordpress/mu-plugins/hs-manacost-search/index.php",
-        "line": 51
-      },
-      {
-        "name": "hs_search_gen",
-        "resolved": true,
-        "api": "update_option",
-        "file": "wordpress/mu-plugins/hs-manacost-search/index.php",
-        "line": 379
+        "line": 84
       },
       {
         "name": "hs_search_ready",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-search/index.php",
-        "line": 56
+        "line": 52
       },
       {
         "name": "hs_search_ready",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-manacost-search/index.php",
-        "line": 61
+        "line": 57
       },
       {
         "name": "hs_site_feed_disabled",
@@ -3398,15 +3398,22 @@
         "name": "hs_search_rebuild",
         "resolved": true,
         "api": "wp_schedule_single_event",
-        "file": "wordpress/mu-plugins/hs-manacost-search/index.php",
-        "line": 103
+        "file": "wordpress/mu-plugins/hs-manacost-search/sync.php",
+        "line": 53
       },
       {
         "name": "hs_search_rebuild",
         "resolved": true,
         "api": "wp_schedule_single_event",
-        "file": "wordpress/mu-plugins/hs-manacost-search/index.php",
-        "line": 135
+        "file": "wordpress/mu-plugins/hs-manacost-search/sync.php",
+        "line": 60
+      },
+      {
+        "name": "hs_search_rebuild",
+        "resolved": true,
+        "api": "wp_schedule_single_event",
+        "file": "wordpress/mu-plugins/hs-manacost-search/sync.php",
+        "line": 71
       },
       {
         "name": "manacost_arena_feed_sync",

@@ -36,18 +36,18 @@ final class HS_Search_Api {
 						'permission_callback' => '__return_true',
 						'callback'            => array( self::class, 'rest' ),
 						'args'                => array(
-							'q'    => array(
+							'q'      => array(
 								'type'     => 'string',
 								'required' => true,
 							),
-							'type' => array(
+							'type'   => array(
 								'type' => 'string',
 								'enum' => array( 'all', 'posts', 'decks' ),
 							),
-							'page' => array(
+							'offset' => array(
 								'type'    => 'integer',
-								'minimum' => 1,
-								'maximum' => 50,
+								'minimum' => 0,
+								'maximum' => 300,
 							),
 						),
 					)
@@ -63,7 +63,7 @@ final class HS_Search_Api {
 	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
 	 */
 	public static function rest( WP_REST_Request $request ): WP_REST_Response {
-		$response = new WP_REST_Response( self::answer( (string) $request->get_param( 'q' ), (string) ( $request->get_param( 'type' ) ?? 'all' ), (int) ( $request->get_param( 'page' ) ?? 1 ) ) );
+		$response = new WP_REST_Response( self::answer( (string) $request->get_param( 'q' ), (string) ( $request->get_param( 'type' ) ?? 'all' ), (int) ( $request->get_param( 'offset' ) ?? 0 ) ) );
 		foreach ( self::headers() as $name => $value ) {
 			$response->header( $name, $value );
 		}
@@ -78,30 +78,32 @@ final class HS_Search_Api {
 			return;
 		}
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- public, read-only search.
-		$query = isset( $_GET['q'] ) ? sanitize_text_field( wp_unslash( $_GET['q'] ) ) : '';
-		$type  = isset( $_GET['type'] ) ? sanitize_key( wp_unslash( $_GET['type'] ) ) : 'all';
-		$page  = isset( $_GET['page'] ) ? absint( $_GET['page'] ) : 1;
+		$query  = isset( $_GET['q'] ) ? sanitize_text_field( wp_unslash( $_GET['q'] ) ) : '';
+		$type   = isset( $_GET['type'] ) ? sanitize_key( wp_unslash( $_GET['type'] ) ) : 'all';
+		$offset = isset( $_GET['offset'] ) ? absint( $_GET['offset'] ) : 0;
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 		status_header( 200 );
 		foreach ( self::headers() + array( 'X-HS-Search' => 'early' ) as $name => $value ) {
 			header( $name . ': ' . $value );
 		}
-		echo wp_json_encode( self::answer( $query, $type, $page ) );
+		echo wp_json_encode( self::answer( $query, $type, $offset ) );
 		exit;
 	}
 
 	/**
-	 * Response body. «all» is the dropdown preview; posts/decks are paged lists for one tab.
+	 * Response body. «all» is the dropdown preview; posts/decks continue one tab from $offset.
 	 *
-	 * @param string $query Raw query.
-	 * @param string $type  all|posts|decks.
-	 * @param int    $page  Page for posts/decks.
+	 * Corrections are decided once, on articles; decks and sections reuse the corrected query.
+	 *
+	 * @param string $query  Raw query.
+	 * @param string $type   all|posts|decks.
+	 * @param int    $offset Items already shown in that tab.
 	 * @return array<string, mixed>
 	 */
-	public static function answer( string $query, string $type, int $page ): array {
-		$query = trim( mb_substr( wp_strip_all_tags( $query ), 0, HS_Search_Engine::MAX_QUERY ) );
-		$page  = min( 50, max( 1, $page ) );
-		$out   = array(
+	public static function answer( string $query, string $type, int $offset ): array {
+		$query  = trim( mb_substr( wp_strip_all_tags( $query ), 0, HS_Search_Engine::MAX_QUERY ) );
+		$offset = min( 300, max( 0, $offset ) );
+		$out    = array(
 			'q'       => $query,
 			'ready'   => HS_Search_Index::ready(),
 			'used'    => '',
@@ -111,27 +113,29 @@ final class HS_Search_Api {
 			return $out;
 		}
 		if ( 'posts' === $type || 'decks' === $type ) {
-			$result       = HS_Search_Engine::search( $query, 'posts' === $type ? 'post' : 'deck', self::PAGE_SIZE, ( $page - 1 ) * self::PAGE_SIZE );
+			$result       = HS_Search_Engine::search( $query, 'posts' === $type ? 'post' : 'deck', self::PAGE_SIZE, $offset );
 			$out['used']  = $result['used'];
 			$out[ $type ] = array_map( array( self::class, 'item' ), $result['items'] );
 			$out['total'] = $result['total'];
-			$out['more']  = $result['total'] > $page * self::PAGE_SIZE;
+			$out['more']  = $result['total'] > $offset + count( $result['items'] );
 			return $out;
 		}
-		$counts = array();
-		foreach ( array(
-			'sections' => 'term',
-			'posts'    => 'post',
-			'decks'    => 'deck',
-		) as $group => $kind ) {
-			$result           = HS_Search_Engine::search( $query, $kind, self::PREVIEW[ $kind ] );
-			$out[ $group ]    = array_map( array( self::class, 'item' ), $result['items'] );
-			$counts[ $group ] = $result['total'];
-			if ( '' === $out['used'] && '' !== $result['used'] && 'term' !== $kind ) {
-				$out['used'] = $result['used'];
-			}
+		$posts        = HS_Search_Engine::search( $query, 'post', self::PREVIEW['post'] );
+		$out['used']  = $posts['used'];
+		$follow       = '' === $posts['used'] ? $query : $posts['used'];
+		$decks        = HS_Search_Engine::search( $follow, 'deck', self::PREVIEW['deck'], 0, '' === $posts['used'] );
+		$sections     = HS_Search_Engine::search( $follow, 'term', self::PREVIEW['term'], 0, false );
+		$out['posts'] = array_map( array( self::class, 'item' ), $posts['items'] );
+		$out['decks'] = array_map( array( self::class, 'item' ), $decks['items'] );
+		if ( '' !== $out['used'] ) {
+			$out['all_url'] = '/?s=' . rawurlencode( $out['used'] );
 		}
-		$out['counts'] = $counts;
+		$out['sections'] = array_map( array( self::class, 'item' ), $sections['items'] );
+		$out['counts']   = array(
+			'sections' => $sections['total'],
+			'posts'    => $posts['total'],
+			'decks'    => $decks['total'],
+		);
 		return $out;
 	}
 
