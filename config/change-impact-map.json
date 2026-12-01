@@ -40,7 +40,7 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_search", "make integration", "make visual", "./ops/smoke-check.sh staging"]
     },
     {
-      "patterns": ["wordpress/mu-plugins/hs-manacost-nav-menu.php", "wordpress/mu-plugins/hs-manacost-nav-menu/**", "tests/test_nav_menu.py", "tests/fixtures/nav_menu.php"],
+      "patterns": ["wordpress/mu-plugins/hs-manacost-nav-menu.php", "wordpress/mu-plugins/hs-manacost-nav-menu/**", "tests/test_nav_menu.py", "tests/fixtures/nav_menu.php", "tests/fixtures/nav_header.cjs"],
       "owner": "header-navigation",
       "classified": true,
       "risk": "high",

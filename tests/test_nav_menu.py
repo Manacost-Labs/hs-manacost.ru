@@ -52,19 +52,33 @@ class NavMenuTest(unittest.TestCase):
         self.assertIn("position: static", pinned)
         self.assertIn("body.td-menu-mob-open-menu {\n\t\toverflow: hidden;", CSS)
 
-    def test_menu_toggle_does_not_jump_to_the_top(self):
-        php = (ROOT / "wordpress/mu-plugins/hs-manacost-nav-menu.php").read_text(encoding="utf-8")
-        script = php.split("public static function footer_script()", 1)[1].split("\n\t}\n", 1)[0]
-        self.assertIn("e.preventDefault()", script)
-        self.assertIn("#td-top-mobile-toggle a", script)
-        self.assertNotIn("stopPropagation", script)
+    def test_header_script_toggles_the_menu_and_the_phone_sticky_bar(self):
+        # Fake-DOM behaviour test: early menu toggle, no jump to the top, whole-bar reveal on any scroll up.
+        script = PLUGIN / "header.js"
+        check = subprocess.run(["node", "--check", str(script)], capture_output=True, text=True, timeout=15)
+        self.assertEqual(check.returncode, 0, check.stderr)
+        result = subprocess.run(["node", "tests/fixtures/nav_header.cjs"], cwd=ROOT, capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.strip(), "PASS")
 
-    def test_ios_sticky_header_is_restored_at_the_top(self):
+    def test_header_script_is_inlined_first_in_head(self):
         php = (ROOT / "wordpress/mu-plugins/hs-manacost-nav-menu.php").read_text(encoding="utf-8")
-        script = php.split("public static function footer_script()", 1)[1].split("\n\t}\n", 1)[0]
-        self.assertIn("!m.classList.contains('td-affix')", script)
-        self.assertIn("m.style.display=''", script)
-        self.assertIn("{passive:true}", script)
+        self.assertIn("add_action( 'wp_head', array( self::class, 'head_script' ), 1 );", php)
+        # After the theme enqueues td-site-min (priority 10) and before its script reads the sticky mode.
+        self.assertIn("add_action( 'wp_enqueue_scripts', array( self::class, 'theme_snap' ), 1001 );", php)
+        self.assertIn("wp_add_inline_script( 'td-site-min',", php)
+        self.assertNotIn("wp_footer", php)
+        self.assertNotIn("</script", (PLUGIN / "header.js").read_text(encoding="utf-8"))
+
+    def test_tucked_bar_slides_and_respects_focus_and_reduced_motion(self):
+        # On the bar itself: the theme's unpin-measure-repin on resize must not replay the slide.
+        self.assertIn(".td-header-wrap .td-header-menu-wrap {\n\ttransition: translate 0.2s", CSS)
+        self.assertIn(".td-header-wrap .td-header-menu-wrap.td-affix.hs-hdr-away {\n\ttranslate: 0 calc(-100% - 8px);", CSS)
+        self.assertIn(".hs-hdr-away:has(:focus-visible) {\n\ttranslate: none;", CSS)
+        reduced = CSS.rsplit("@media (prefers-reduced-motion: reduce)", 1)[1]
+        self.assertIn(".td-header-wrap .td-header-menu-wrap {\n\t\ttransition: none;", reduced)
+        close = CSS.split("#td-mobile-nav .td-mobile-close span {", 1)[1].split("}", 1)[0]
+        self.assertIn("cursor: pointer", close)
 
     def test_open_sheet_is_visible_before_the_theme_marks_the_page_loaded(self):
         opened = CSS.split("body.td-menu-mob-open-menu #td-mobile-nav {", 1)[1].split("}", 1)[0]

@@ -265,6 +265,24 @@
 	}
 }
 
+/*
+ * Sticky logo bar on phones (header.js): scrolling down tucks the whole bar away, any scroll up brings all of it
+ * back at once. `translate` composes with the inline transform the theme writes on the bar. The transition sits
+ * on the bar itself, not only while it is pinned: the theme briefly unpins it to measure it (on resize, e.g. when
+ * the phone's browser toolbar collapses), which must not replay the slide.
+ */
+.td-header-wrap .td-header-menu-wrap {
+	transition: translate 0.2s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+.td-header-wrap .td-header-menu-wrap.td-affix.hs-hdr-away {
+	translate: 0 calc(-100% - 8px);
+}
+
+.td-header-wrap .td-header-menu-wrap.td-affix.hs-hdr-away:has(:focus-visible) {
+	translate: none;
+}
+
 /* Mobile panel (< 1019px): navy sheet in the header colours, search, four quick tiles, section cards, class crest grid. */
 @media (max-width: 1018px) {
 	#td-mobile-nav {
@@ -377,10 +395,12 @@
 		background: rgba(255, 255, 255, 0.1);
 	}
 
+	/* cursor: iOS only sends a tap's click to the document listener (header.js) from elements marked clickable. */
 	#td-mobile-nav .td-mobile-close span {
 		display: block;
 		inline-size: 100%;
 		block-size: 100%;
+		cursor: pointer;
 	}
 
 	#td-mobile-nav .td-mobile-close i {
@@ -763,7 +783,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.td-header-wrap .td-header-menu-wrap #td-header-search-button {
+	.td-header-wrap .td-header-menu-wrap #td-header-search-button,
+	.td-header-wrap .td-header-menu-wrap {
 		transition: none;
 	}
 }

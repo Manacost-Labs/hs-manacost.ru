@@ -72,7 +72,8 @@ final class HS_Manacost_Nav_Menu {
 		add_filter( 'walker_nav_menu_start_el', array( self::class, 'decorate' ), 10, 4 );
 		add_filter( 'wp_nav_menu_args', array( self::class, 'mobile_search' ) );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'assets' ) );
-		add_action( 'wp_footer', array( self::class, 'footer_script' ), 5 );
+		add_action( 'wp_head', array( self::class, 'head_script' ), 1 );
+		add_action( 'wp_enqueue_scripts', array( self::class, 'theme_snap' ), 1001 );
 		add_filter( 'style_loader_tag', array( self::class, 'skip_minify' ), 10, 2 );
 		add_filter( 'perfmatters_minify_css_exclusions', array( self::class, 'perfmatters_exclusions' ) );
 	}
@@ -83,19 +84,22 @@ final class HS_Manacost_Nav_Menu {
 	}
 
 	/**
-	 * Two guards for the theme's mobile header.
-	 *
-	 * 1. The menu toggle is an href="#" link the theme never cancels, so every open jumped the page to the top;
-	 *    only that navigation is cancelled, the theme's click handler still opens and closes the menu.
-	 * 2. On iOS/Safari the theme hides the sticky header with display:none from a requestAnimationFrame callback.
-	 *    A fast momentum scroll back to the top can run that stale callback after the header was restored, so the
-	 *    logo bar stayed hidden at the top of the page. When scrolling settles and the header is not sticky (it is
-	 *    in place at the top), stale hiding is cleared.
+	 * Mobile header behaviour (menu toggle, sticky logo bar), see header.js. Inlined first in <head>: a tap must work
+	 * before the theme's scripts load, and the script is smaller than a request.
 	 */
-	public static function footer_script(): void {
-		echo "<script>(function(){document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('#td-top-mobile-toggle a');if(a&&'#'===a.getAttribute('href')){e.preventDefault();}},true);"
-			. "var t=0;function f(){var m=document.querySelector('.td-header-menu-wrap');if(m&&!m.classList.contains('td-affix')){m.style.display='';m.style.transform='';}}"
-			. "window.addEventListener('scroll',function(){clearTimeout(t);t=setTimeout(f,150);},{passive:true});}());</script>\n";
+	public static function head_script(): void {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a bundled local script.
+		$js = (string) file_get_contents( __DIR__ . '/hs-manacost-nav-menu/header.js' );
+		echo '<script id="hs-nav-header">' . trim( (string) preg_replace( '#^/\*.*?\*/#s', '', $js ) ) . "</script>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static file from this plugin.
+	}
+
+	/**
+	 * Runs right before the theme's script reads its sticky-menu setting (the theme enqueues it at priority 10). In
+	 * "smart snap on phones" the theme slid the logo bar by the scrolled distance; it now only pins the bar and
+	 * header.js shows or tucks the whole bar. On wider screens the theme treats both modes alike.
+	 */
+	public static function theme_snap(): void {
+		wp_add_inline_script( 'td-site-min', "if('smart_snap_mobile'===window.tds_snap_menu){window.tds_snap_menu='snap';window.hsSmartSnap=1;}", 'before' );
 	}
 
 	/**
