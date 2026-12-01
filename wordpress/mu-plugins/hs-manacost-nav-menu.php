@@ -72,6 +72,7 @@ final class HS_Manacost_Nav_Menu {
 		add_filter( 'walker_nav_menu_start_el', array( self::class, 'decorate' ), 10, 4 );
 		add_filter( 'wp_nav_menu_items', array( self::class, 'mobile_search' ), 5, 2 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'assets' ) );
+		add_action( 'wp_footer', array( self::class, 'keep_scroll_on_toggle' ), 5 );
 		add_filter( 'style_loader_tag', array( self::class, 'skip_minify' ), 10, 2 );
 		add_filter( 'perfmatters_minify_css_exclusions', array( self::class, 'perfmatters_exclusions' ) );
 	}
@@ -79,6 +80,14 @@ final class HS_Manacost_Nav_Menu {
 	/** Header stylesheet; dropdown rules must survive unused-CSS removal, so it stays a separate file. */
 	public static function assets(): void {
 		wp_enqueue_style( self::HANDLE, plugin_dir_url( __FILE__ ) . 'hs-manacost-nav-menu/nav-menu.css', array(), self::VERSION );
+	}
+
+	/**
+	 * The theme's menu toggle is an href="#" link it never cancels, so every open jumped the page to the top.
+	 * Cancel only the navigation; the theme's own click handler still opens and closes the menu.
+	 */
+	public static function keep_scroll_on_toggle(): void {
+		echo "<script>document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('#td-top-mobile-toggle a');if(a&&'#'===a.getAttribute('href')){e.preventDefault();}},true);</script>\n";
 	}
 
 	/**

@@ -39,9 +39,25 @@ class NavMenuTest(unittest.TestCase):
         self.assertEqual(allowed, styled)
 
     def test_closed_sheet_state_does_not_wait_for_page_load(self):
-        self.assertIn("body #td-mobile-nav {\n\t\ttransform: translate3d(-18px, 0, 0);\n\t\topacity: 0;\n\t\tpointer-events: none;", CSS)
+        self.assertIn("body #td-mobile-nav {\n\t\ttransform: translate3d(-10px, 0, 0);\n\t\topacity: 0;\n\t\tpointer-events: none;", CSS)
         self.assertIn("body.td-js-loaded:not(.td-menu-mob-open-menu) #td-mobile-nav {\n\t\tvisibility: hidden !important;", CSS)
         self.assertNotIn(":focus-within", CSS)
+
+    def test_mobile_sheet_opens_fast_without_pinning_the_page(self):
+        # Content must arrive with the sheet (no long stagger) and the page must not be re-laid out as fixed.
+        self.assertIn("transition: opacity 0.16s ease-out, transform 0.2s", CSS)
+        self.assertIn("animation-delay: calc(var(--hsn-n, 0) * 0.012s);", CSS)
+        self.assertNotIn("transition: max-height", CSS)
+        pinned = CSS.split("body.td-menu-mob-open-menu #td-outer-wrap {", 1)[1].split("}", 1)[0]
+        self.assertIn("position: static", pinned)
+        self.assertIn("body.td-menu-mob-open-menu {\n\t\toverflow: hidden;", CSS)
+
+    def test_menu_toggle_does_not_jump_to_the_top(self):
+        php = (ROOT / "wordpress/mu-plugins/hs-manacost-nav-menu.php").read_text(encoding="utf-8")
+        script = php.split("public static function keep_scroll_on_toggle()", 1)[1].split("}\n", 1)[0]
+        self.assertIn("e.preventDefault()", script)
+        self.assertIn("#td-top-mobile-toggle a", script)
+        self.assertNotIn("stopPropagation", script)
 
     def test_motion_respects_reduced_motion(self):
         self.assertIn("@keyframes hsn-rise", CSS)
