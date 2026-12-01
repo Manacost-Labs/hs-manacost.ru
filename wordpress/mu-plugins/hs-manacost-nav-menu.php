@@ -79,7 +79,7 @@ final class HS_Manacost_Nav_Menu {
 
 	/** Header stylesheet; dropdown rules must survive unused-CSS removal, so it stays a separate file. */
 	public static function assets(): void {
-		wp_enqueue_style( self::HANDLE, plugin_dir_url( __FILE__ ) . 'hs-manacost-nav-menu/nav-menu.css', array(), self::VERSION );
+		wp_enqueue_style( self::HANDLE, plugin_dir_url( __FILE__ ) . 'hs-manacost-nav-menu/nav-menu.css', array(), self::asset_version() );
 	}
 
 	/**
@@ -88,6 +88,15 @@ final class HS_Manacost_Nav_Menu {
 	 */
 	public static function keep_scroll_on_toggle(): void {
 		echo "<script>document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('#td-top-mobile-toggle a');if(a&&'#'===a.getAttribute('href')){e.preventDefault();}},true);</script>\n";
+	}
+
+	/**
+	 * Static files are served immutable for a year, so the version follows the file content: every CSS edit gets
+	 * a new URL without anyone having to remember a version bump.
+	 */
+	public static function asset_version(): string {
+		$hash = hash_file( 'crc32b', __DIR__ . '/hs-manacost-nav-menu/nav-menu.css' );
+		return self::VERSION . ( false === $hash ? '' : '-' . $hash );
 	}
 
 	/**
