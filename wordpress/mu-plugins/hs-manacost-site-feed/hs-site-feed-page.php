@@ -11,6 +11,10 @@ $hs_site_feed_request = HS_Site_Feed::request();
 $hs_site_feed_page    = get_queried_object();
 $hs_site_feed_base    = $hs_site_feed_page instanceof WP_Post ? (string) get_permalink( $hs_site_feed_page ) : home_url( '/' . HS_Site_Feed::PAGE_SLUG . '/' );
 $hs_site_feed_first   = '' === $hs_site_feed_request['tip'] && 1 === $hs_site_feed_request['page'];
+$hs_site_feed_result  = HS_Site_Feed_Query::feed( $hs_site_feed_request );
+if ( $hs_site_feed_request['page'] > $hs_site_feed_result['pages'] ) {
+	status_header( 404 );
+}
 
 get_header();
 ?>
@@ -28,7 +32,7 @@ get_header();
 						<?php
 						$hs_site_feed_html = HS_Site_Feed_Render::feed(
 							$hs_site_feed_request,
-							HS_Site_Feed_Query::feed( $hs_site_feed_request ),
+							$hs_site_feed_result,
 							'gaidy' === $hs_site_feed_request['tip'] ? HS_Site_Feed_Query::classes_with_guides() : array(),
 							$hs_site_feed_base
 						);

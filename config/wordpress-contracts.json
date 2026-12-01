@@ -1317,7 +1317,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-site-feed/render.php",
-        "line": 324
+        "line": 325
       },
       {
         "name": "post_views_count_7_day_arr",
@@ -1956,7 +1956,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-feed/feed.php",
-        "line": 39
+        "line": 45
       },
       {
         "name": "hs_tooltip_logs",

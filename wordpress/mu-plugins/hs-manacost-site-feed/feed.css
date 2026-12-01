@@ -1,5 +1,5 @@
 /* «Лента сайта» page. Newspaper look: Ubuntu block tabs on #2a77bf, Roboto titles, Open Sans labels on #222. */
-#hs-site-feed { --hs-sf-accent: #2a77bf; --hs-sf-ink: #111; --hs-sf-meta: #767676; --hs-sf-line: #ededed; --hs-sf-line2: #e6e6e6; --hs-sf-vip: #9a6b12; padding-top: 4px; }
+#hs-site-feed { --hs-sf-accent: #2a77bf; --hs-sf-ink: #111; --hs-sf-meta: #767676; --hs-sf-line: #ededed; --hs-sf-line2: #e6e6e6; --hs-sf-vip: #9a6b12; padding-top: 40px; }
 #hs-site-feed *, #hs-site-feed *::before, #hs-site-feed *::after { box-sizing: border-box; }
 #hs-site-feed [hidden] { display: none !important; }
 
@@ -123,6 +123,7 @@
 
 /* Phone */
 @media (max-width: 767px) {
+	#hs-site-feed { padding-top: 24px; }
 	#hs-site-feed .hs-sf-latest { margin-bottom: 30px; }
 	#hs-site-feed .hs-sf-latest__grid { gap: 18px 12px; }
 	#hs-site-feed .hs-sf-card__title, #hs-site-feed .hs-sf-card--big .hs-sf-card__title { font-size: 15px; line-height: 19px; }

@@ -33,12 +33,14 @@ final class HS_Site_Feed_Query {
 	 * @return WP_Post[]
 	 */
 	public static function latest(): array {
-		return self::posts(
-			array(
-				'posts_per_page' => HS_Site_Feed_Model::TOP,
-				'no_found_rows'  => true,
-			)
-		)->posts;
+		return self::only_posts(
+			self::posts(
+				array(
+					'posts_per_page' => HS_Site_Feed_Model::TOP,
+					'no_found_rows'  => true,
+				)
+			)->posts
+		);
 	}
 
 	/**
@@ -52,13 +54,15 @@ final class HS_Site_Feed_Query {
 		if ( ! $ids ) {
 			return array();
 		}
-		return self::posts(
-			array(
-				'posts_per_page' => $count,
-				'no_found_rows'  => true,
-				'tax_query'      => array( self::tax( $ids ) ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- three indexed rows for the sidebar.
-			)
-		)->posts;
+		return self::only_posts(
+			self::posts(
+				array(
+					'posts_per_page' => $count,
+					'no_found_rows'  => true,
+					'tax_query'      => array( self::tax( $ids ) ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- three indexed rows for the sidebar.
+				)
+			)->posts
+		);
 	}
 
 	/**
@@ -69,18 +73,24 @@ final class HS_Site_Feed_Query {
 	 */
 	public static function feed( array $request ): array {
 		$after_top = '' === $request['tip'];
-		$args      = array(
+		if ( $request['page'] > HS_Site_Feed_Model::MAX_PAGE ) {
+			return array(
+				'posts' => array(),
+				'pages' => HS_Site_Feed_Model::MAX_PAGE,
+			);
+		}
+		$args     = array(
 			'posts_per_page' => HS_Site_Feed_Model::PER_PAGE,
 			'offset'         => HS_Site_Feed_Model::offset( $request['page'], $after_top ),
 		);
-		$taxonomy  = array();
-		$groups    = array(
+		$taxonomy = array();
+		$groups   = array(
 			'polya'  => 'bg',
 			'arena'  => 'arena',
 			'volnyj' => 'wild',
 			'vip'    => 'vip',
 		);
-		$types     = array(
+		$types    = array(
 			'novosti'   => 'news',
 			'gaidy'     => 'guide',
 			'meta'      => 'meta',
@@ -98,11 +108,51 @@ final class HS_Site_Feed_Query {
 		if ( $taxonomy ) {
 			$args['tax_query'] = $taxonomy; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- one page of an indexed listing.
 		}
-		$query = self::posts( $args );
+		// Filter pages skip the page cache; keep their result until any post or term changes.
+		$key    = 'feed-' . md5( (string) wp_json_encode( $request ) ) . '-' . wp_cache_get_last_changed( 'posts' ) . '-' . wp_cache_get_last_changed( 'terms' );
+		$cached = wp_cache_get( $key, 'hs_site_feed' );
+		if ( is_array( $cached ) && isset( $cached['ids'], $cached['found'] ) && is_array( $cached['ids'] ) ) {
+			$ids   = array_map( 'intval', $cached['ids'] );
+			$found = (int) $cached['found'];
+		} else {
+			$query = self::posts( $args + array( 'fields' => 'ids' ) );
+			$ids   = array_values( array_filter( $query->posts, 'is_int' ) );
+			$found = (int) $query->found_posts;
+			wp_cache_set(
+				$key,
+				array(
+					'ids'   => $ids,
+					'found' => $found,
+				),
+				'hs_site_feed',
+				10 * MINUTE_IN_SECONDS
+			);
+		}
 		return array(
-			'posts' => $query->posts,
-			'pages' => HS_Site_Feed_Model::page_count( (int) $query->found_posts, $after_top ),
+			'posts' => self::by_ids( $ids ),
+			'pages' => HS_Site_Feed_Model::page_count( $found, $after_top ),
 		);
+	}
+
+	/**
+	 * Posts by id in the given order (posts() primes terms, meta and thumbnails).
+	 *
+	 * @param int[] $ids Post ids.
+	 * @return WP_Post[]
+	 */
+	private static function by_ids( array $ids ): array {
+		if ( ! $ids ) {
+			return array();
+		}
+		$query = self::posts(
+			array(
+				'post__in'       => $ids,
+				'orderby'        => 'post__in',
+				'posts_per_page' => count( $ids ),
+				'no_found_rows'  => true,
+			)
+		);
+		return self::only_posts( $query->posts );
 	}
 
 	/**
@@ -158,7 +208,7 @@ final class HS_Site_Feed_Query {
 	 * @param array<string, mixed> $args Query arguments.
 	 */
 	private static function posts( array $args ): WP_Query {
-		return new WP_Query(
+		$query = new WP_Query(
 			$args + array(
 				'post_type'           => 'post',
 				'post_status'         => 'publish',
@@ -167,6 +217,20 @@ final class HS_Site_Feed_Query {
 				'order'               => 'DESC',
 			)
 		);
+		if ( ! isset( $args['fields'] ) ) {
+			update_post_thumbnail_cache( $query );
+		}
+		return $query;
+	}
+
+	/**
+	 * Post objects of a query result (queries here never ask for ids only).
+	 *
+	 * @param array<int, int|WP_Post> $posts Query result.
+	 * @return WP_Post[]
+	 */
+	private static function only_posts( array $posts ): array {
+		return array_values( array_filter( $posts, static fn( $post ): bool => $post instanceof WP_Post ) );
 	}
 
 	/**

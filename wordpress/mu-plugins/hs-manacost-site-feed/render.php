@@ -252,7 +252,7 @@ final class HS_Site_Feed_Render {
 		if ( '' !== $item['mode'] ) {
 			$meta .= '<span class="hs-sf-mode">' . esc_html( $item['mode'] ) . '</span>';
 		}
-		return '<article class="hs-sf-row" data-ts="' . esc_attr( (string) $item['ts'] ) . '">'
+		return '<article class="hs-sf-row" data-id="' . esc_attr( (string) $item['id'] ) . '" data-ts="' . esc_attr( (string) $item['ts'] ) . '">'
 			. self::thumb( $item, '(max-width: 640px) 112px, 218px', false )
 			. '<div class="hs-sf-row__body"><div class="hs-sf-labels hs-sf-labels--inline">' . self::labels( $item ) . '</div>'
 			. '<h3 class="hs-sf-row__title"><a href="' . esc_url( $item['url'] ) . '">' . esc_html( $item['title'] ) . '</a></h3>'
@@ -301,7 +301,7 @@ final class HS_Site_Feed_Render {
 	 * Everything the templates need from a post.
 	 *
 	 * @param WP_Post $post Post.
-	 * @return array{url: string, title: string, ts: int, day: string, date: string, weekday: string, time: string, label: string, mode: string, class: string, vip: bool, minutes: int, views: int, excerpt: string, image: int}
+	 * @return array{id: int, url: string, title: string, ts: int, day: string, date: string, weekday: string, time: string, label: string, mode: string, class: string, vip: bool, minutes: int, views: int, excerpt: string, image: int}
 	 */
 	private static function item( WP_Post $post ): array {
 		$terms = get_the_terms( $post, 'category' );
@@ -309,13 +309,14 @@ final class HS_Site_Feed_Render {
 		$title = html_entity_decode( get_the_title( $post ), ENT_QUOTES, 'UTF-8' );
 		$ts    = (int) get_post_time( 'U', true, $post );
 		return array(
+			'id'      => $post->ID,
 			'url'     => (string) get_permalink( $post ),
 			'title'   => $title,
 			'ts'      => $ts,
-			'day'     => wp_date( 'Y-m-d', $ts ),
-			'date'    => wp_date( 'j', $ts ) . ' ' . self::MONTHS[ (int) wp_date( 'n', $ts ) ],
-			'weekday' => self::WEEKDAYS[ (int) wp_date( 'w', $ts ) ],
-			'time'    => wp_date( 'H:i', $ts ),
+			'day'     => self::local( 'Y-m-d', $ts ),
+			'date'    => self::local( 'j', $ts ) . ' ' . ( self::MONTHS[ (int) self::local( 'n', $ts ) ] ?? '' ),
+			'weekday' => self::WEEKDAYS[ (int) self::local( 'w', $ts ) ] ?? '',
+			'time'    => self::local( 'H:i', $ts ),
 			'label'   => HS_Site_Feed_Model::type_label( $slugs, $title ),
 			'mode'    => HS_Site_Feed_Model::mode_label( $slugs, $title ),
 			'class'   => HS_Site_Feed_Model::class_key( $slugs ),
@@ -325,6 +326,17 @@ final class HS_Site_Feed_Render {
 			'excerpt' => self::excerpt( $post ),
 			'image'   => (int) get_post_thumbnail_id( $post ),
 		);
+	}
+
+	/**
+	 * Date part in the site time zone; an unusable timestamp gives an empty string.
+	 *
+	 * @param string $format Date format.
+	 * @param int    $ts Unix timestamp.
+	 */
+	private static function local( string $format, int $ts ): string {
+		$value = wp_date( $format, $ts );
+		return is_string( $value ) ? $value : '';
 	}
 
 	/**
@@ -339,8 +351,24 @@ final class HS_Site_Feed_Render {
 				return html_entity_decode( wp_strip_all_tags( $value ), ENT_QUOTES, 'UTF-8' );
 			}
 		}
-		$text = '' !== trim( $post->post_excerpt ) ? $post->post_excerpt : self::plain( $post->post_content );
+		if ( '' !== trim( $post->post_excerpt ) ) {
+			$text = $post->post_excerpt;
+		} elseif ( self::is_vip( $post ) ) {
+			return '';
+		} else {
+			$text = self::plain( $post->post_content );
+		}
 		return html_entity_decode( wp_trim_words( $text, 28, '…' ), ENT_QUOTES, 'UTF-8' );
+	}
+
+	/**
+	 * Whether a post is in the VIP category.
+	 *
+	 * @param WP_Post $post Post.
+	 */
+	private static function is_vip( WP_Post $post ): bool {
+		$terms = get_the_terms( $post, 'category' );
+		return is_array( $terms ) && HS_Site_Feed_Model::in_group( array_map( static fn( WP_Term $term ): string => $term->slug, $terms ), 'vip' );
 	}
 
 	/**

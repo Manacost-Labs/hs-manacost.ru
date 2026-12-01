@@ -20,7 +20,7 @@ final class HS_Site_Feed_Model {
 	/** Feed rows per page. */
 	public const PER_PAGE = 15;
 
-	/** Highest page number the feed answers. */
+	/** Highest page number the feed answers; later pages are 404. */
 	public const MAX_PAGE = 400;
 
 	/** Filter tabs: query value => label. */
@@ -81,7 +81,7 @@ final class HS_Site_Feed_Model {
 		return array(
 			'tip'   => $tip,
 			'klass' => $klass,
-			'page'  => min( $page, self::MAX_PAGE ),
+			'page'  => $page,
 		);
 	}
 

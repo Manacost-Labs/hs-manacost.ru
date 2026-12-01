@@ -26,22 +26,48 @@ final class HS_Site_Feed {
 	/** Hook registration. */
 	public static function register(): void {
 		HS_Site_Feed_Query::register();
+		add_action( 'template_redirect', array( self::class, 'redirect_paged' ) );
 		add_filter( 'template_include', array( self::class, 'template' ), 20 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
 		add_filter( 'body_class', array( self::class, 'body_class' ) );
 		// After IndexPilot (999), which replaces the whole directive set.
 		add_filter( 'wp_robots', array( self::class, 'robots' ), 1000 );
 		add_filter( 'aioseo_robots_meta', array( self::class, 'aioseo_robots' ) );
+		// The script and styles of in-place loaded rows must survive optimizer delay and unused-CSS removal.
+		add_filter( 'rocket_delay_js_exclusions', array( self::class, 'exclude_script' ) );
+		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'exclude_script' ) );
+		add_filter( 'rocket_rucss_external_exclusions', array( self::class, 'exclude_style' ) );
+		add_filter( 'perfmatters_rucss_excluded_stylesheets', array( self::class, 'exclude_style' ) );
 	}
 
 	/** Whether the current request is the feed page with the new layout switched on. */
 	public static function is_feed_page(): bool {
-		return ! get_option( self::DISABLE_OPTION ) && is_page( self::PAGE_SLUG );
+		return is_page( self::PAGE_SLUG ) && ! get_option( self::DISABLE_OPTION );
 	}
 
-	/** Parsed filter, class and page of the current request. */
+	/**
+	 * Parsed filter, class and page of the current request.
+	 *
+	 * @return array{tip: string, klass: string, page: int}
+	 */
 	public static function request(): array {
 		return HS_Site_Feed_Model::parse_request( wp_unslash( $_GET ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only listing arguments, validated against allowlists.
+	}
+
+	/** Core page URLs (/page/2/, /2/) of the feed answer with the same content; send them to ?str=N. */
+	public static function redirect_paged(): void {
+		if ( ! self::is_feed_page() ) {
+			return;
+		}
+		$page = max( (int) get_query_var( 'paged' ), (int) get_query_var( 'page' ) );
+		if ( $page < 2 ) {
+			return;
+		}
+		$post = get_queried_object();
+		if ( $post instanceof WP_Post ) {
+			wp_safe_redirect( HS_Site_Feed_Render::url( (string) get_permalink( $post ), HS_Site_Feed_Model::parse_request( array() ), min( $page, HS_Site_Feed_Model::MAX_PAGE ) ), 301 );
+			exit;
+		}
 	}
 
 	/**
@@ -59,17 +85,62 @@ final class HS_Site_Feed {
 			return;
 		}
 		$base = plugin_dir_url( __FILE__ );
-		wp_enqueue_style( 'hs-site-feed', $base . 'feed.css', array(), self::VERSION );
+		wp_enqueue_style( 'hs-site-feed', $base . 'feed.css', array(), self::asset_version( 'feed.css' ) );
 		wp_enqueue_script(
 			'hs-site-feed',
 			$base . 'feed.js',
 			array(),
-			self::VERSION,
+			self::asset_version( 'feed.js' ),
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
 			)
 		);
+	}
+
+	/**
+	 * Asset version that changes with the file, so caches drop a hotfixed copy.
+	 *
+	 * @param string $file File name in the plugin folder.
+	 */
+	private static function asset_version( string $file ): string {
+		$time = filemtime( __DIR__ . '/' . $file );
+		return self::VERSION . '.' . ( false === $time ? '0' : (string) $time );
+	}
+
+	/**
+	 * Keep the feed script out of optimizer delay.
+	 *
+	 * @param mixed $exclusions Existing optimizer rules.
+	 * @return mixed
+	 */
+	public static function exclude_script( $exclusions ) {
+		return self::exclude( $exclusions, 'feed.js' );
+	}
+
+	/**
+	 * Keep the feed styles whole: rows loaded in place use selectors absent from the first HTML.
+	 *
+	 * @param mixed $exclusions Existing optimizer rules.
+	 * @return mixed
+	 */
+	public static function exclude_style( $exclusions ) {
+		return self::exclude( $exclusions, 'feed.css' );
+	}
+
+	/**
+	 * Add one plugin asset to an optimizer exclusion list.
+	 *
+	 * @param mixed  $exclusions Existing optimizer rules.
+	 * @param string $asset File name in the plugin folder.
+	 * @return mixed
+	 */
+	private static function exclude( $exclusions, string $asset ) {
+		if ( ! is_array( $exclusions ) ) {
+			return $exclusions;
+		}
+		$exclusions[] = '/wp-content/mu-plugins/hs-manacost-site-feed/' . $asset;
+		return array_values( array_unique( $exclusions ) );
 	}
 
 	/**

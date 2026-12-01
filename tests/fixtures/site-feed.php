@@ -44,7 +44,8 @@ $r = HS_Site_Feed_Model::parse_request( array( 'tip' => 'gaidy', 'klass' => 'mag
 check( array( 'tip' => 'gaidy', 'klass' => 'mage', 'page' => 3 ) === $r, 'valid request' );
 $r = HS_Site_Feed_Model::parse_request( array( 'tip' => '<script>', 'klass' => 'mage', 'str' => '0' ) );
 check( array( 'tip' => '', 'klass' => '', 'page' => 1 ) === $r, 'unknown filter, class outside guides, zero page' );
-check( 400 === HS_Site_Feed_Model::parse_request( array( 'str' => '9999' ) )['page'], 'page is capped' );
+check( 9999 === HS_Site_Feed_Model::parse_request( array( 'str' => '9999' ) )['page'], 'large page kept for a 404' );
+check( 1 === HS_Site_Feed_Model::parse_request( array( 'str' => '10000' ) )['page'], 'five digits ignored' );
 check( 1 === HS_Site_Feed_Model::parse_request( array( 'str' => array( '2' ) ) )['page'], 'array page ignored' );
 check( 1 === HS_Site_Feed_Model::parse_request( array( 'str' => '2abc' ) )['page'], 'non-numeric page ignored' );
 
@@ -110,7 +111,8 @@ check( ! str_contains( $html, '<script>' ) && str_contains( $html, '&lt;script&g
 check( str_contains( $html, '8 мин' ) && str_contains( $html, '3 тыс.' ), 'minutes and views' );
 check( str_contains( $html, 'Разработчики рассказывают' ), 'SEO description without tags' );
 check( str_contains( $html, 'Для подписчиков VIP' ) && str_contains( $html, 'hs-sf-crest--shaman' ), 'vip row and crest' );
-check( ! str_contains( $html, '#post_excerpt' ) && str_contains( $html, 'Тизер' ), 'smart-tag description skipped' );
+check( ! str_contains( $html, '#post_excerpt' ) && ! str_contains( $html, 'Тизер' ), 'smart-tag description skipped, gated VIP text never used' );
+check( str_contains( $html, 'data-id="11"' ), 'rows carry ids for de-duplication' );
 check( 3 === substr_count( $html, 'tabindex="-1" aria-hidden="true"' ), 'duplicate image links hidden from tab order' );
 check( 0 === substr_count( $html, 'loading="eager"' ), 'feed images lazy' );
 $decks = HS_Site_Feed_Render::rows( array( new WP_Post( 14, 'Топ-10 колод', array( 'top-decks-article' ), $day0, 'AAEC код' ) ) );
