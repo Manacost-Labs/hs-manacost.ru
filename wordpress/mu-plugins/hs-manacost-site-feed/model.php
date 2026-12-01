@@ -202,7 +202,7 @@ final class HS_Site_Feed_Model {
 
 	/**
 	 * Page numbers of the pager: first, last, the current page with its neighbours,
-	 * and four numbers near either end so short ranges have no lone gaps.
+	 * four numbers near either end, and never a «…» in place of one page.
 	 *
 	 * @param int $current Current page.
 	 * @param int $pages Page count.
@@ -218,7 +218,16 @@ final class HS_Site_Feed_Model {
 		}
 		$numbers = array_values( array_unique( array_filter( $numbers, static fn( int $n ): bool => $n >= 1 && $n <= $pages ) ) );
 		sort( $numbers );
-		return $numbers;
+		// A «…» that would hide a single page shows that page instead.
+		$filled = array();
+		foreach ( $numbers as $number ) {
+			$last = end( $filled );
+			if ( false !== $last && $number === $last + 2 ) {
+				$filled[] = $last + 1;
+			}
+			$filled[] = $number;
+		}
+		return $filled;
 	}
 
 	/**

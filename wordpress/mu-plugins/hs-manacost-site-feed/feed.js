@@ -111,12 +111,16 @@
 		bar.style.opacity = '1';
 		bar.style.width = current.offsetWidth + 'px';
 		bar.style.transform = 'translate(' + current.offsetLeft + 'px,' + ( current.offsetTop + current.offsetHeight - 2 ) + 'px)';
-		// On phones the tabs scroll sideways: bring the chosen one into view.
-		if ( tabs.scrollWidth > tabs.clientWidth ) {
-			const left = current.offsetLeft - 16;
-			if ( left < tabs.scrollLeft || current.offsetLeft + current.offsetWidth > tabs.scrollLeft + tabs.clientWidth ) {
-				tabs.scrollTo( { left: Math.max( 0, left ), behavior: calm ? 'auto' : 'smooth' } );
-			}
+	};
+	// On phones the tabs scroll sideways: bring the chosen one into view (only when it changes).
+	const revealTab = () => {
+		const current = tabs ? tabs.querySelector( 'a[aria-current]' ) : null;
+		if ( ! current || tabs.scrollWidth <= tabs.clientWidth ) {
+			return;
+		}
+		const left = current.offsetLeft - 16;
+		if ( left < tabs.scrollLeft || current.offsetLeft + current.offsetWidth > tabs.scrollLeft + tabs.clientWidth ) {
+			tabs.scrollTo( { left: Math.max( 0, left ), behavior: calm ? 'auto' : 'smooth' } );
 		}
 	};
 	const markTab = ( href ) => {
@@ -131,6 +135,7 @@
 			}
 		} );
 		placeBar();
+		revealTab();
 	};
 
 	const fetchFeed = async ( url, controller ) => {
@@ -146,13 +151,14 @@
 				throw new Error( 'feed_markup' );
 			}
 			const tab = page.querySelector( '#hs-site-feed [data-feed-tabs] a[aria-current]' );
-			return { list, tab: tab ? tab.getAttribute( 'href' ) : null };
+			return { list, tab: tab ? tab.getAttribute( 'href' ) : null, latest: page.querySelector( '#hs-site-feed .hs-sf-latest' ) };
 		} finally {
 			clearTimeout( timer );
 		}
 	};
 
 	const heading = () => root.querySelector( '.hs-sf-bt--feed' );
+	const idsOf = ( scope ) => ( scope ? Array.from( scope.querySelectorAll( '[data-id]' ) ).map( ( node ) => node.dataset.id ).join( ',' ) : '' );
 	const scrollToFeed = () => {
 		const target = heading();
 		if ( target && target.getBoundingClientRect().top < 0 ) {
@@ -163,8 +169,12 @@
 	// One change at a time: a newer click cancels the previous request.
 	let request = 0;
 	let active = null;
+	let settling = null;
 	let rendered = window.location.pathname + window.location.search;
 	const show = async ( url, options ) => {
+		if ( settling ) {
+			settling();
+		}
 		const list = root.querySelector( '[data-feed-list]' );
 		const ticket = ++request;
 		if ( active ) {
@@ -190,26 +200,46 @@
 			prepare( fresh );
 			fresh.style.minHeight = list.style.minHeight;
 			list.replaceWith( fresh );
+			// A cached page may show an older top block: lists leave out the current newest posts, so keep both in step.
+			const latest = root.querySelector( '.hs-sf-latest' );
+			if ( latest && next.latest && idsOf( latest ) !== idsOf( next.latest ) ) {
+				prepare( next.latest );
+				latest.replaceWith( next.latest );
+			}
 			applyView();
 			markTab( next.tab );
 			rendered = url.pathname + url.search;
 			if ( options.push ) {
 				window.history.pushState( { hsSiteFeed: true }, '', url.href );
 			}
+			let timer = 0;
 			const settle = () => {
+				clearTimeout( timer );
 				fresh.classList.remove( 'hs-sf-list--in' );
 				fresh.style.minHeight = '';
+				if ( settling === settle ) {
+					settling = null;
+				}
 			};
+			settling = settle;
 			if ( calm ) {
 				settle();
 			} else {
 				fresh.classList.add( 'hs-sf-list--in' );
-				fresh.addEventListener( 'animationend', settle, { once: true } );
-				setTimeout( settle, 600 );
+				fresh.addEventListener( 'animationend', ( event ) => {
+					if ( event.target === fresh ) {
+						settle();
+					}
+				} );
+				timer = setTimeout( settle, 600 );
 			}
 			// A crest or page link was replaced with the list: keep keyboard focus nearby.
 			if ( options.focus ) {
-				const target = Array.from( fresh.querySelectorAll( 'a[href]' ) ).find( ( link ) => link.getAttribute( 'href' ) === options.focus ) || heading().querySelector( 'h1' );
+				const links = Array.from( fresh.querySelectorAll( 'a[href]' ) );
+				const head = heading();
+				const target = links.find( ( link ) => link.getAttribute( 'href' ) === options.focus.href )
+					|| ( options.focus.label && links.find( ( link ) => link.getAttribute( 'aria-label' ) === options.focus.label ) )
+					|| ( head ? head.querySelector( 'h1' ) : null );
 				if ( target ) {
 					if ( 'H1' === target.tagName ) {
 						target.setAttribute( 'tabindex', '-1' );
@@ -241,26 +271,46 @@
 			return;
 		}
 		const url = new URL( link.href, window.location.href );
-		if ( url.origin !== window.location.origin || url.pathname !== window.location.pathname ) {
+		// Markup from an older cached page has no swappable list: let the link navigate.
+		if ( url.origin !== window.location.origin || url.pathname !== window.location.pathname || ! root.querySelector( '[data-feed-list]' ) ) {
 			return;
 		}
 		event.preventDefault();
+		if ( url.pathname + url.search === rendered && ! active ) {
+			return;
+		}
 		const inTabs = Boolean( link.closest( '[data-feed-tabs]' ) );
 		const inPager = Boolean( link.closest( '.hs-sf-pager' ) );
 		show( url, {
 			push: true,
 			tab: inTabs ? link.getAttribute( 'href' ) : null,
 			page: inPager,
-			focus: inTabs ? null : link.getAttribute( 'href' ),
+			focus: inTabs ? null : { href: link.getAttribute( 'href' ), label: link.getAttribute( 'aria-label' ) },
 		} );
 	} );
 	window.addEventListener( 'popstate', () => {
 		// Hash-only history entries keep the rows that are already on screen.
-		if ( window.location.pathname + window.location.search !== rendered ) {
+		if ( window.location.pathname + window.location.search !== rendered && root.querySelector( '[data-feed-list]' ) ) {
 			show( new URL( window.location.href ), { push: false, tab: null, page: false, focus: null } );
 		}
 	} );
-	window.addEventListener( 'resize', placeBar );
+	// Re-measure the underline when tab widths change: resize, late fonts or styles.
+	let frame = 0;
+	const remeasure = () => {
+		if ( ! frame ) {
+			frame = window.requestAnimationFrame( () => {
+				frame = 0;
+				placeBar();
+			} );
+		}
+	};
+	window.addEventListener( 'resize', remeasure );
+	if ( tabs && window.ResizeObserver ) {
+		new window.ResizeObserver( remeasure ).observe( tabs );
+	}
+	if ( document.fonts && document.fonts.ready ) {
+		document.fonts.ready.then( remeasure );
+	}
 
 	prepare( root );
 	applyView();

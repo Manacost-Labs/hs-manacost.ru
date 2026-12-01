@@ -79,6 +79,9 @@ check( array( 1, 2, 3, 4, 400 ) === HS_Site_Feed_Model::pager_numbers( 3, 400 ),
 check( array( 1, 49, 50, 51, 400 ) === HS_Site_Feed_Model::pager_numbers( 50, 400 ), 'pager in the middle' );
 check( array( 1, 397, 398, 399, 400 ) === HS_Site_Feed_Model::pager_numbers( 400, 400 ), 'pager at the end' );
 check( array( 1, 2 ) === HS_Site_Feed_Model::pager_numbers( 2, 2 ), 'pager of two pages' );
+check( array( 1, 2, 3, 4, 5, 400 ) === HS_Site_Feed_Model::pager_numbers( 4, 400 ), 'no «…» hiding a single page at the start' );
+check( array( 1, 396, 397, 398, 399, 400 ) === HS_Site_Feed_Model::pager_numbers( 397, 400 ), 'no «…» hiding a single page at the end' );
+check( array( 1, 4, 5, 6, 400 ) === HS_Site_Feed_Model::pager_numbers( 5, 400 ), 'gap of two pages stays a «…»' );
 
 // Type filters become SQL built from integer ids and prepared title patterns only.
 $where = HS_Site_Feed_Query::where( ' AND 1=1', new WP_Query( array() ) );
@@ -125,6 +128,7 @@ check( ! str_contains( $decks, ' мин' ) && str_contains( $decks, 'Подбо�
 
 $latest = HS_Site_Feed_Render::latest( $posts );
 check( 1 === substr_count( $latest, 'loading="eager"' ) && 2 === substr_count( $latest, 'hs-sf-card--big' ), 'latest: first eager, two big' );
+check( str_contains( $latest, 'data-id="11"' ), 'cards carry ids so a stale block can be refreshed' );
 $vip = HS_Site_Feed_Render::vip( array( $posts[2] ) );
 check( str_contains( $vip, 'https://boosty.to/kolodahearthstone' ) && str_contains( $vip, 'rel="noopener"' ) && str_contains( $vip, 'от 99 ₽ в месяц' ), 'vip box' );
 

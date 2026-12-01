@@ -51,7 +51,7 @@ final class HS_Site_Feed_Render {
 		foreach ( array_values( $posts ) as $index => $post ) {
 			$item   = self::item( $post );
 			$big    = $index < 2;
-			$cards .= '<article class="hs-sf-card' . ( $big ? ' hs-sf-card--big' : '' ) . '" data-ts="' . esc_attr( (string) $item['ts'] ) . '">'
+			$cards .= '<article class="hs-sf-card' . ( $big ? ' hs-sf-card--big' : '' ) . '" data-id="' . esc_attr( (string) $item['id'] ) . '" data-ts="' . esc_attr( (string) $item['ts'] ) . '">'
 				. self::thumb( $item, $big ? '(max-width: 640px) 100vw, 522px' : '(max-width: 640px) 50vw, 340px', 0 === $index )
 				. '<div class="hs-sf-meta"><span class="hs-sf-when" data-day="' . esc_attr( $item['day'] ) . '">' . esc_html( $item['date'] ) . '</span>, ' . esc_html( $item['time'] ) . '</div>'
 				. '<h3 class="hs-sf-card__title"><a href="' . esc_url( $item['url'] ) . '">' . esc_html( $item['title'] ) . '</a></h3></article>';
