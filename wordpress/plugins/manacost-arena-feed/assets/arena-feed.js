@@ -11,6 +11,119 @@
         status.toggleClass('is-error', !!isError);
     }
 
+    var DEFAULT_ATTRS = {
+        arena_class: 'class',
+        arena_hero_class: 'hero-class',
+        arena_period: 'period',
+        arena_record: 'record',
+        arena_sort: 'sort',
+        arena_search: null
+    };
+
+    function defaultFor(form, name) {
+        var attr = DEFAULT_ATTRS[name];
+        return attr ? (form.attr('data-default-' + attr) || '') : '';
+    }
+
+    function currentValues(form) {
+        var values = {};
+        form.serializeArray().forEach(function(item) {
+            values[item.name] = item.value;
+        });
+        return values;
+    }
+
+    function plural(count, one, few, many) {
+        var mod10 = count % 10;
+        var mod100 = count % 100;
+        if (mod10 === 1 && mod100 !== 11) {
+            return one;
+        }
+        if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) {
+            return few;
+        }
+        return many;
+    }
+
+    function refreshFilterState(form) {
+        var values = currentValues(form);
+        var active = 0;
+        Object.keys(DEFAULT_ATTRS).forEach(function(name) {
+            var value = values[name] === undefined ? '' : String(values[name]).trim();
+            var fallback = name === 'arena_sort' ? 'date' : '';
+            if (value !== (defaultFor(form, name) || fallback)) {
+                active++;
+            }
+        });
+
+        form.find('[data-maf-active-count]').text(active).prop('hidden', active === 0);
+        form.find('[data-maf-reset]').prop('hidden', active === 0);
+    }
+
+    function updateCounts(feed, counts) {
+        if (!counts) {
+            return;
+        }
+        feed.find('[data-maf-count]').each(function() {
+            var node = $(this);
+            var count = parseInt(counts[node.attr('data-maf-count')], 10) || 0;
+            node.text(count.toLocaleString('ru-RU'));
+            node.closest('.maf-chip').toggleClass('is-empty', count === 0);
+        });
+    }
+
+    var relativeFormat = window.Intl && window.Intl.RelativeTimeFormat
+        ? new window.Intl.RelativeTimeFormat('ru', { numeric: 'auto' })
+        : null;
+
+    function startOfDay(date) {
+        return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+    }
+
+    function formatRelative(date) {
+        var now = new Date();
+        var seconds = Math.round((date.getTime() - now.getTime()) / 1000);
+        var days = Math.round((startOfDay(date) - startOfDay(now)) / 86400000);
+        if (!relativeFormat || seconds > 300 || days < -7) {
+            return '';
+        }
+        if (seconds > -3600) {
+            return relativeFormat.format(Math.min(0, Math.round(seconds / 60)), 'minute');
+        }
+        if (days === 0) {
+            return relativeFormat.format(Math.round(seconds / 3600), 'hour');
+        }
+        return relativeFormat.format(days, 'day');
+    }
+
+    function applyRelativeTimes(root) {
+        root.find('time[data-maf-time]').each(function() {
+            var node = $(this);
+            var date = new Date(node.attr('datetime'));
+            var text = isNaN(date.getTime()) ? '' : formatRelative(date);
+            if (text) {
+                node.text(text);
+            }
+        });
+    }
+
+    function syncCheckedChips(form) {
+        form.find('.maf-chip').each(function() {
+            var chip = $(this);
+            chip.toggleClass('is-checked', chip.find('input').prop('checked'));
+        });
+    }
+
+    function scheduleApply(form, delay) {
+        syncCheckedChips(form);
+        form.find('[data-maf-page]').val('1');
+        refreshFilterState(form);
+        window.clearTimeout(form.data('mafTimer'));
+        form.data('mafTimer', window.setTimeout(function() {
+            loadFeed(form.closest('.maf-arena-feed'));
+        }, delay));
+    }
+
     function serializeFilters(feed) {
         var form = feed.find('[data-maf-filters]');
         var data = form.length ? form.serializeArray() : [];
@@ -39,7 +152,10 @@
             if (item.name === 'per_page') {
                 return;
             }
-            if (item.value) {
+            var isDefault = item.name === 'arena_page'
+                ? item.value === '1'
+                : item.value === (defaultFor(form, item.name) || (item.name === 'arena_sort' ? 'date' : ''));
+            if (item.value && !isDefault) {
                 params.set(item.name, item.value);
             } else {
                 params.delete(item.name);
@@ -79,9 +195,12 @@
                 return;
             }
 
+            var total = parseInt(response.data.total, 10) || 0;
             feed.find('[data-maf-grid]').html(response.data.html || '');
             feed.find('[data-maf-pagination]').html(response.data.pagination || '');
-            setStatus(feed, '', false);
+            updateCounts(feed, response.data.counts);
+            applyRelativeTimes(feed);
+            setStatus(feed, 'Найдено: ' + total.toLocaleString('ru-RU') + ' ' + plural(total, 'колода', 'колоды', 'колод'), false);
             updateUrlFromFilters(feed);
             scheduleWarmFirstLightboxImage(feed);
         }).fail(function(xhr, status) {
@@ -111,7 +230,8 @@
             button.toggleClass('is-user', rating === userRating);
             button.attr('aria-checked', rating === userRating ? 'true' : 'false');
         });
-        card.find('[data-maf-rating-text]').text(text || 'Нет оценок');
+        card.find('[data-maf-rating]').toggleClass('has-votes', (count || 0) > 0);
+        card.find('[data-maf-rating-text]').text(text || '');
     }
 
     var lightboxPreloadCache = {};
@@ -275,23 +395,31 @@
 
     $(document).on('submit', '.maf-filters', function(event) {
         event.preventDefault();
-        var form = $(this);
-        form.find('[data-maf-page]').val('1');
-        loadFeed(form.closest('.maf-arena-feed'));
+        scheduleApply($(this), 0);
     });
 
-    $(document).on('change input', '.maf-filters select, .maf-filters input[type="search"]', function() {
-        $(this).closest('.maf-filters').find('[data-maf-page]').val('1');
+    $(document).on('change', '.maf-filters input[type="radio"], .maf-filters select', function() {
+        scheduleApply($(this).closest('.maf-filters'), 80);
     });
+
+    $(document).on('input', '.maf-filters input[type="search"]', function() {
+        scheduleApply($(this).closest('.maf-filters'), 450);
+    });
+
 
     $(document).on('click', '[data-maf-reset]', function() {
         var form = $(this).closest('.maf-filters');
         form.find('input[type="search"]').val('');
-        form.find('select').val('');
-        form.find('select[name="arena_period"]').val('0');
-        form.find('select[name="arena_sort"]').val('date');
-        form.find('[data-maf-page]').val('1');
-        loadFeed(form.closest('.maf-arena-feed'));
+        ['arena_class', 'arena_period', 'arena_record'].forEach(function(name) {
+            var value = defaultFor(form, name);
+            form.find('input[type="radio"][name="' + name + '"]').each(function() {
+                this.checked = this.value === value;
+            });
+        });
+        form.find('select[name="arena_hero_class"]').val(defaultFor(form, 'arena_hero_class'));
+        form.find('select[name="arena_sort"]').val(defaultFor(form, 'arena_sort') || 'date');
+        form.find('input[name="arena_class"]:checked').trigger('focus');
+        scheduleApply(form, 0);
     });
 
     $(document).on('click', '.maf-page-btn', function() {
@@ -313,10 +441,15 @@
 
         event.preventDefault();
         var link = $(this);
+        // The "Открыть колоду" button has no image of its own: reuse the card preview.
+        var img = link.find('img');
+        if (!img.length) {
+            img = link.closest('[data-maf-card]').find('.maf-image-link img');
+        }
         openLightbox(
             getLightboxFullUrl(link),
-            link.data('title') || link.find('img').attr('alt') || '',
-            link.find('img').attr('currentSrc') || link.find('img').attr('src') || '',
+            link.data('title') || img.attr('alt') || '',
+            img.prop('currentSrc') || img.attr('src') || '',
             link.attr('href') || ''
         );
     });
@@ -327,6 +460,7 @@
 
     $(function() {
         $('.maf-arena-feed').each(function() {
+            applyRelativeTimes($(this));
             scheduleWarmFirstLightboxImage($(this));
         });
     });
