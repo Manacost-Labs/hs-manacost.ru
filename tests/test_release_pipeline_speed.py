@@ -467,7 +467,7 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertNotIn("run: make check", production)
         self.assertIn("has no successful staging deployment", production)
 
-    def run_retry(self, watch_ok=True, staged_at=None, main_moves_at=None, runs=None):
+    def run_retry(self, watch_ok=True, staged_at=None, main_moves_at=None, runs=None, attempt=1, current=None):
         """Execute the retry step with a scripted `gh`; one tick per deployments call."""
         retry = (WORKFLOWS / "quality-retry.yml").read_text(encoding="utf-8")
         script = textwrap.dedent(retry.split("        run: |\n", 1)[1])
@@ -477,6 +477,8 @@ class PipelineCapacityTests(unittest.TestCase):
             "staged_at": staged_at,
             "main_moves_at": main_moves_at,
             "runs": runs or [],
+            "attempt": attempt,
+            "current": attempt if current is None else current,
         }
         fake_gh = textwrap.dedent(
             r'''
@@ -492,8 +494,12 @@ class PipelineCapacityTests(unittest.TestCase):
                 out = subprocess.run(["jq", "-r", "-c", expr], input=json.dumps(data),
                                      capture_output=True, text=True, check=True).stdout
                 sys.stdout.write(out)
+            attempt_file = os.path.join(state, "attempt")
+            current = int(open(attempt_file).read()) if os.path.exists(attempt_file) else scenario["current"]
             if args[:2] == ["run", "rerun"]:
-                pass
+                open(attempt_file, "w").write(str(current + 1))
+                with open(os.path.join(state, "reruns"), "a") as handle:
+                    handle.write("rerun\n")
             elif args[:2] == ["run", "watch"]:
                 sys.exit(0 if scenario["watch_ok"] else 1)
             elif args[:2] == ["workflow", "run"]:
@@ -503,7 +509,7 @@ class PipelineCapacityTests(unittest.TestCase):
                 jq([dict({"headSha": scenario["sha"]}, **run) for run in scenario["runs"]
                     if run.get("from", 0) <= tick])
             elif args[0] == "api" and "/actions/runs/" in args[1]:
-                jq({"run_attempt": 2})
+                jq({"run_attempt": current, "status": "completed"})
             elif args[0] == "api" and "/deployments?" in args[1]:
                 tick += 1
                 open(tick_file, "w").write(str(tick))
@@ -532,6 +538,7 @@ class PipelineCapacityTests(unittest.TestCase):
                 "FAKE_STATE": str(state),
                 "GH_REPO": "Manacost-Labs/hs-manacost.ru",
                 "RUN_ID": "1",
+                "ATTEMPT": str(attempt),
                 "SHA": SHA,
             }
             result = subprocess.run(
@@ -539,6 +546,8 @@ class PipelineCapacityTests(unittest.TestCase):
             )
             dispatches = state / "dispatches"
             sent = dispatches.read_text().splitlines() if dispatches.exists() else []
+            reruns = state / "reruns"
+            self.reruns = len(reruns.read_text().splitlines()) if reruns.exists() else 0
             return result.returncode, sent, result.stdout + result.stderr
 
     def test_retry_confirms_the_normal_staging_deployment(self) -> None:
@@ -555,18 +564,31 @@ class PipelineCapacityTests(unittest.TestCase):
     def test_retry_stops_when_main_moves_on(self) -> None:
         self.assertEqual((0, []), self.run_retry(main_moves_at=2)[:2])
 
-    def test_retry_reports_a_second_quality_failure(self) -> None:
-        code, sent, output = self.run_retry(watch_ok=False)
+    def test_retry_hands_over_after_attempt_two_and_reports_after_three(self) -> None:
+        code, sent, output = self.run_retry(watch_ok=False, attempt=1)
+        self.assertEqual((0, []), (code, sent))
+        self.assertIn("the next retry takes over", output)
+        code, sent, output = self.run_retry(watch_ok=False, attempt=2)
         self.assertEqual((1, []), (code, sent))
-        self.assertIn("Quality failed twice", output)
+        self.assertIn("Quality failed three times", output)
+        # The second retry confirms staging as well when its attempt passes.
+        self.assertEqual((0, []), self.run_retry(staged_at=1, attempt=2)[:2])
 
-    def test_main_quality_failure_is_retried_once_and_staging_follows(self) -> None:
+    def test_retry_reruns_exactly_once_per_event_and_skips_stale_events(self) -> None:
+        self.run_retry(staged_at=1, attempt=1)
+        self.assertEqual(1, self.reruns)
+        # A human already re-ran (attempt 3) while the attempt-2 event waited.
+        code, sent, output = self.run_retry(attempt=2, current=3)
+        self.assertEqual((0, [], 0), (code, sent, self.reruns))
+        self.assertIn("nothing to retry", output)
+
+    def test_main_quality_failure_is_retried_twice_and_staging_follows(self) -> None:
         retry = (WORKFLOWS / "quality-retry.yml").read_text(encoding="utf-8")
         for condition in (
             "github.event.workflow_run.conclusion == 'failure'",
             "github.event.workflow_run.event == 'push'",
             "github.event.workflow_run.head_branch == 'main'",
-            "github.event.workflow_run.run_attempt == 1",
+            "github.event.workflow_run.run_attempt <= 2",
         ):
             self.assertIn(condition, retry)
         self.assertIn("  actions: write\n", retry)
@@ -587,6 +609,16 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertIn("for attempt in", step)
         self.assertNotIn("tools: wp-cli", job)
         self.assertLess(job.index("Install pinned WP-CLI"), job.index("ops/integration/run.sh"))
+
+    def test_only_the_host_browser_suite_installs_host_browsers(self) -> None:
+        quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
+        step = workflow_step(quality, "Install reader regression browser")
+        self.assertIn("if: matrix.suite == 'reader-shell'", step)
+        # Every other suite starts its browser inside the pinned Playwright image.
+        for script in ("ops/integration/api-gallery.sh", "ops/integration/article-cards.sh",
+                       "ops/integration/card-changes.sh", "tests/editor-ai/run.sh"):
+            text = (ROOT / script).read_text(encoding="utf-8")
+            self.assertIn("mcr.microsoft.com/playwright@sha256:", text, script)
 
     def test_php_syntax_check_uses_every_core_one_file_per_process(self) -> None:
         makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
