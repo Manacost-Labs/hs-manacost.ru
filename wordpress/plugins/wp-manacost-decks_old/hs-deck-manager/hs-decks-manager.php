@@ -74,6 +74,9 @@ class HS_Decks_Manager {
     const RELATED_DECKS_LIMIT = 4;
     const MOBILE_IMAGE_MIN_WIDTH = 640;
     const MOBILE_IMAGE_MAX_WIDTH = 768;
+    // Игры и винрейт с карточки для сортировки и фильтров ленты; заполняет Unified_HS_Deck_Feed_Index.
+    const FEED_SORT_GAMES_META = '_hs_deck_sort_games';
+    const FEED_SORT_WINRATE_META = '_hs_deck_sort_winrate';
 
     public function __construct() {
         // --- Общие хуки (фронт + админка) ---
@@ -226,6 +229,8 @@ class HS_Decks_Manager {
             '_deck_stats',
             '_deck_win_loss',
             '_thumbnail_id',
+            self::FEED_SORT_GAMES_META,
+            self::FEED_SORT_WINRATE_META,
         );
 
         return in_array($meta_key, array_merge($deck_feed_meta_keys, array(
@@ -2163,11 +2168,12 @@ class HS_Decks_Manager {
         if ($filters['dust_max'] > 0) {
             $args['meta_query'][] = array('key' => '_dust_cost', 'value' => $filters['dust_max'], 'compare' => '<=', 'type' => 'NUMERIC');
         }
+        // Игры и винрейт берутся из ключей индекса: у колод deckview есть только победы/поражения.
         if ($filters['games_min'] > 0) {
-            $args['meta_query'][] = array('key' => '_deck_games', 'value' => $filters['games_min'], 'compare' => '>=', 'type' => 'NUMERIC');
+            $args['meta_query'][] = array('key' => self::FEED_SORT_GAMES_META, 'value' => $filters['games_min'], 'compare' => '>=', 'type' => 'NUMERIC');
         }
         if ($filters['winrate_min'] > 0) {
-            $args['meta_query'][] = array('key' => '_deck_winrate', 'value' => $filters['winrate_min'], 'compare' => '>=', 'type' => 'NUMERIC');
+            $args['meta_query'][] = array('key' => self::FEED_SORT_WINRATE_META, 'value' => $filters['winrate_min'], 'compare' => '>=', 'type' => 'DECIMAL(5,1)');
         }
 
         switch ($filters['sort']) {
@@ -2177,14 +2183,11 @@ class HS_Decks_Manager {
                 $args['order'] = 'ASC';
                 break;
             case 'winrate':
-                $args['meta_key'] = '_deck_winrate';
-                $args['orderby'] = 'meta_value_num';
-                $args['order'] = 'DESC';
-                break;
             case 'games':
-                $args['meta_key'] = '_deck_games';
-                $args['orderby'] = 'meta_value_num';
-                $args['order'] = 'DESC';
+                // Много равных значений (нули, одинаковое число игр): без вторичного
+                // порядка страницы «Показать ещё» повторяли бы и теряли колоды.
+                $args['meta_key'] = $filters['sort'] === 'winrate' ? self::FEED_SORT_WINRATE_META : self::FEED_SORT_GAMES_META;
+                $args['orderby'] = array('meta_value_num' => 'DESC', 'date' => 'DESC', 'ID' => 'DESC');
                 break;
             case 'likes':
                 $args['meta_key'] = '_deck_likes';
@@ -3278,7 +3281,15 @@ class HS_Decks_Manager {
             }
         }
 
+        // Все карты проверены по базе сетов: Стандарт подтверждён, а не взят из байта формата.
+        $mode['standard_validated'] = true;
         return $mode;
+    }
+
+    /** Режим, который показывает карточка: из кода колоды, иначе из таксономии. */
+    public function get_deck_display_mode($post_id) {
+        $post_id = absint($post_id);
+        return $this->get_deck_code_mode_data((string) get_post_meta($post_id, '_deck_code', true), $post_id);
     }
 
     private function get_deck_code_mode_data($deck_code, $post_id = 0) {
@@ -4993,7 +5004,7 @@ class HS_Decks_Manager {
         return $normalized;
     }
 
-    private function get_deck_stats($post_id) {
+    public static function get_deck_stats($post_id) {
         $wins = 0;
         $losses = 0;
         $has_record = false;

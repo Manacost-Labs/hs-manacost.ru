@@ -18,6 +18,7 @@
  *   includes/class-archetype-detector.php — автоархетипы по названиям колод
  *   includes/class-hearthpulse-archetypes.php — ссылки «Об архетипе» на HearthPulse
  *   includes/class-ad-tracker.php     — показы и клики рекламного блока в [hs_decks]
+ *   includes/class-deck-feed-index.php — ключи сортировки ленты и режим по коду колоды
  *   includes/class-rest-controller.php— REST endpoints (/manacost/v1/*)
  *   includes/class-installer.php      — активация, миграции, backfill, дефолтные термины
  *   includes/class-admin-dashboard.php— админ-меню и страницы
@@ -50,6 +51,7 @@ require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-archetype-detector.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-hearthpulse-archetypes.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-english-title-monitor.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-ad-tracker.php';
+require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-deck-feed-index.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-installer.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-rest-controller.php';
 if (is_admin() && !wp_doing_ajax()) {
@@ -64,6 +66,7 @@ Unified_HS_Archetype_Detector::init();
 Unified_HS_Hearthpulse_Archetypes::init();
 Unified_HS_English_Title_Monitor::init();
 Unified_HS_Ad_Tracker::init();
+Unified_HS_Deck_Feed_Index::init();
 
 // --- i18n ------------------------------------------------------------------
 add_action('plugins_loaded', function () {
