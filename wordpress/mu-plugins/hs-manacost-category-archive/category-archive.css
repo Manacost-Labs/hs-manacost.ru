@@ -24,6 +24,7 @@
 
 /* Header */
 .hs-cat .hs-cat-head {
+	--hs-cat-fade: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.04) 6%, rgba(0, 0, 0, 0.12) 12%, rgba(0, 0, 0, 0.25) 18%, rgba(0, 0, 0, 0.4) 24%, rgba(0, 0, 0, 0.56) 30%, rgba(0, 0, 0, 0.71) 36%, rgba(0, 0, 0, 0.84) 42%, rgba(0, 0, 0, 0.93) 48%, rgba(0, 0, 0, 0.98) 53%, #000 58%);
 	position: relative;
 	isolation: isolate;
 	display: flex;
@@ -39,7 +40,7 @@
 	position: absolute;
 	inset: 0;
 	z-index: -1;
-	background: linear-gradient(90deg, rgba(0, 20, 36, 0.9) 0%, rgba(0, 20, 36, 0.72) 34%, rgba(0, 20, 36, 0.2) 56%, rgba(0, 20, 36, 0) 70%);
+	background: linear-gradient(90deg, rgba(0, 20, 36, 0.9) 0%, rgba(0, 20, 36, 0.84) 22%, rgba(0, 20, 36, 0.68) 32%, rgba(0, 20, 36, 0.44) 40%, rgba(0, 20, 36, 0.22) 47%, rgba(0, 20, 36, 0.08) 54%, rgba(0, 20, 36, 0) 61%);
 	pointer-events: none;
 }
 
@@ -61,24 +62,24 @@
 	right: 0;
 	bottom: 0;
 	z-index: -2;
-	width: 70%;
+	width: 78%;
 	max-width: none;
 	height: 100%;
 	margin: 0;
 	object-fit: cover;
 	object-position: 50% 45%;
-	-webkit-mask-image: linear-gradient(90deg, transparent 0, rgba(0, 0, 0, 0.55) 14%, #000 38%);
-	mask-image: linear-gradient(90deg, transparent 0, rgba(0, 0, 0, 0.55) 14%, #000 38%);
+	-webkit-mask-image: var(--hs-cat-fade);
+	mask-image: var(--hs-cat-fade);
 }
 
 .hs-cat .hs-cat-head--heroes .hs-cat-head__art {
 	width: auto;
-	max-width: 72%;
+	max-width: 78%;
 	object-position: right center;
 }
 
 .hs-cat .hs-cat-head--class .hs-cat-head__art {
-	width: min(560px, 62%);
+	width: min(680px, 70%);
 	object-position: 50% 28%;
 }
 
@@ -548,8 +549,8 @@
 		left: 0;
 		width: 100%;
 		max-width: none;
-		-webkit-mask-image: linear-gradient(90deg, transparent 0, rgba(0, 0, 0, 0.4) 28%, #000 62%);
-		mask-image: linear-gradient(90deg, transparent 0, rgba(0, 0, 0, 0.4) 28%, #000 62%);
+		-webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.3) 15%, rgba(0, 0, 0, 0.48) 30%, rgba(0, 0, 0, 0.7) 45%, rgba(0, 0, 0, 0.88) 60%, #000 75%);
+		mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.3) 15%, rgba(0, 0, 0, 0.48) 30%, rgba(0, 0, 0, 0.7) 45%, rgba(0, 0, 0, 0.88) 60%, #000 75%);
 	}
 
 	.hs-cat .hs-cat-head__in {
