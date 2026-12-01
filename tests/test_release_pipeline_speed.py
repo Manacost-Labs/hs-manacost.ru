@@ -1,6 +1,7 @@
 import json
 import re
 import subprocess
+import tempfile
 import textwrap
 import unittest
 from pathlib import Path
@@ -328,7 +329,8 @@ class PipelineCapacityTests(unittest.TestCase):
         suites = re.search(r"suite: \[(.+)\]", job).group(1).split(", ")
         self.assertIn("fail-fast: false", job)
         commands = {
-            "behaviour": "ops/integration/run.sh",
+            "behaviour": "Run isolated WordPress behaviour tests",
+            "visual": "Run isolated WordPress visual regression tests",
             "reader-shell": "make reader-browser-test",
             "api-gallery": "ops/integration/api-gallery.sh",
             "article-cards": "ops/integration/article-cards.sh",
@@ -341,6 +343,152 @@ class PipelineCapacityTests(unittest.TestCase):
             self.assertEqual(1, len(owners), command)
             self.assertIn(f"if: matrix.suite == '{suite}'", owners[0])
         self.assertIn("name: playwright-report-${{ matrix.suite }}", job)
+
+    def test_visual_suite_builds_only_the_fixtures_it_screenshots(self) -> None:
+        quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
+        behaviour = workflow_step(quality, "Run isolated WordPress behaviour tests")
+        visual = workflow_step(quality, "Run isolated WordPress visual regression tests")
+        self.assertIn("RUN_PERFORMANCE: '1'", behaviour)
+        self.assertNotIn("RUN_VISUAL", behaviour)
+        self.assertIn("RUN_VISUAL: '1'", visual)
+        self.assertIn("HS_INTEGRATION_FIXTURES_ONLY: '1'", visual)
+        # Fixtures (integration article/category) are created before the early
+        # exit; uploads and editor checks after it stay in the behaviour suite.
+        script = (ROOT / "ops/integration/test.sh").read_text(encoding="utf-8")
+        early_exit = script.index('if [[ "${HS_INTEGRATION_FIXTURES_ONLY:-0}" == "1" ]]')
+        self.assertLess(script.index("wordpress-tests.php"), early_exit)
+        self.assertLess(script.index("Search fixtures removed"), early_exit)
+        self.assertLess(early_exit, script.index("media-upload.mjs"))
+        self.assertLess(early_exit, script.index("tests/editor-ai/run.sh"))
+
+    def test_check_runs_prerequisites_in_parallel_beside_code_quality(self) -> None:
+        quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
+        check = quality.split("\n  check:\n", 1)[1].split("\n  mutation:\n", 1)[0]
+        code_quality = quality.split("\n  code-quality:\n", 1)[1].split("\n  check:\n", 1)[0]
+        self.assertIn("MAKEFLAGS: --jobs=4 --output-sync=target", check)
+        self.assertIn("run: make check", check)
+        self.assertNotIn("make code-quality", check)
+        for target in ("make code-quality", "make quality-audit", "make change-impact"):
+            self.assertIn(target, code_quality)
+
+    def test_deployments_do_not_repeat_checks_quality_already_passed(self) -> None:
+        staging = (WORKFLOWS / "deploy-staging.yml").read_text(encoding="utf-8")
+        gate = workflow_step(staging, "Run quality gate")
+        self.assertIn("if: github.event_name == 'workflow_dispatch'", gate)
+        self.assertIn("run: make check", gate)
+        # workflow_run deployments only start after a successful Quality run.
+        self.assertIn("github.event.workflow_run.conclusion == 'success'", staging)
+        production = (WORKFLOWS / "promote-production.yml").read_text(encoding="utf-8")
+        self.assertNotIn("run: make check", production)
+        self.assertIn("has no successful staging deployment", production)
+
+    def run_retry(self, watch_ok=True, staged_at=None, main_moves_at=None, runs=None):
+        """Execute the retry step with a scripted `gh`; one tick per deployments call."""
+        retry = (WORKFLOWS / "quality-retry.yml").read_text(encoding="utf-8")
+        script = textwrap.dedent(retry.split("        run: |\n", 1)[1])
+        scenario = {
+            "sha": SHA,
+            "watch_ok": watch_ok,
+            "staged_at": staged_at,
+            "main_moves_at": main_moves_at,
+            "runs": runs or [],
+        }
+        fake_gh = textwrap.dedent(
+            r'''
+            #!/usr/bin/env python3
+            import json, os, subprocess, sys
+            state = os.environ["FAKE_STATE"]
+            scenario = json.load(open(os.path.join(state, "scenario.json")))
+            tick_file = os.path.join(state, "tick")
+            tick = int(open(tick_file).read()) if os.path.exists(tick_file) else 0
+            args = sys.argv[1:]
+            def jq(data):
+                expr = args[args.index("--jq") + 1]
+                out = subprocess.run(["jq", "-r", "-c", expr], input=json.dumps(data),
+                                     capture_output=True, text=True, check=True).stdout
+                sys.stdout.write(out)
+            if args[:2] == ["run", "rerun"]:
+                pass
+            elif args[:2] == ["run", "watch"]:
+                sys.exit(0 if scenario["watch_ok"] else 1)
+            elif args[:2] == ["workflow", "run"]:
+                with open(os.path.join(state, "dispatches"), "a") as handle:
+                    handle.write(f"{tick} {' '.join(args)}\n")
+            elif args[:2] == ["run", "list"]:
+                jq([dict({"headSha": scenario["sha"]}, **run) for run in scenario["runs"]
+                    if run.get("from", 0) <= tick])
+            elif args[0] == "api" and "/actions/runs/" in args[1]:
+                jq({"run_attempt": 2})
+            elif args[0] == "api" and "/deployments?" in args[1]:
+                tick += 1
+                open(tick_file, "w").write(str(tick))
+                staged = scenario["staged_at"] is not None and tick >= scenario["staged_at"]
+                # Admin performance jobs leave `ref: main` records for the same SHA.
+                records = [{"ref": "main", "sha": scenario["sha"]}]
+                if staged:
+                    records.append({"ref": scenario["sha"], "sha": scenario["sha"]})
+                jq(records)
+            elif args[0] == "api" and args[1].endswith("/commits/main"):
+                moved = scenario["main_moves_at"] is not None and tick >= scenario["main_moves_at"]
+                jq({"sha": "f" * 40 if moved else scenario["sha"]})
+            else:
+                sys.exit(f"unexpected gh call: {args}")
+            '''
+        ).lstrip()
+        with tempfile.TemporaryDirectory() as directory:
+            state = Path(directory)
+            (state / "scenario.json").write_text(json.dumps(scenario), encoding="utf-8")
+            (state / "gh").write_text(fake_gh, encoding="utf-8")
+            (state / "sleep").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            for tool in ("gh", "sleep"):
+                (state / tool).chmod(0o755)
+            env = {
+                "PATH": f"{state}:/usr/bin:/bin",
+                "FAKE_STATE": str(state),
+                "GH_REPO": "Manacost-Labs/hs-manacost.ru",
+                "RUN_ID": "1",
+                "SHA": SHA,
+            }
+            result = subprocess.run(
+                ["bash", "-e", "-c", script], env=env, capture_output=True, text=True
+            )
+            dispatches = state / "dispatches"
+            sent = dispatches.read_text().splitlines() if dispatches.exists() else []
+            return result.returncode, sent, result.stdout + result.stderr
+
+    def test_retry_confirms_the_normal_staging_deployment(self) -> None:
+        code, sent, _ = self.run_retry(staged_at=8)
+        self.assertEqual((0, []), (code, sent))
+
+    def test_retry_never_deploys_and_reports_when_staging_does_not_follow(self) -> None:
+        code, sent, output = self.run_retry(staged_at=None)
+        self.assertEqual((1, []), (code, sent))
+        self.assertIn("was not staged within 10 minutes", output)
+        # A staging record that appears only after the bound is still reported.
+        self.assertEqual((1, []), self.run_retry(staged_at=21)[:2])
+
+    def test_retry_stops_when_main_moves_on(self) -> None:
+        self.assertEqual((0, []), self.run_retry(main_moves_at=2)[:2])
+
+    def test_retry_reports_a_second_quality_failure(self) -> None:
+        code, sent, output = self.run_retry(watch_ok=False)
+        self.assertEqual((1, []), (code, sent))
+        self.assertIn("Quality failed twice", output)
+
+    def test_main_quality_failure_is_retried_once_and_staging_follows(self) -> None:
+        retry = (WORKFLOWS / "quality-retry.yml").read_text(encoding="utf-8")
+        for condition in (
+            "github.event.workflow_run.conclusion == 'failure'",
+            "github.event.workflow_run.event == 'push'",
+            "github.event.workflow_run.head_branch == 'main'",
+            "github.event.workflow_run.run_attempt == 1",
+        ):
+            self.assertIn(condition, retry)
+        self.assertIn("  actions: write\n", retry)
+        self.assertIn('gh run rerun "$RUN_ID" --failed', retry)
+        self.assertIn("gh run watch \"$RUN_ID\" --exit-status", retry)
+        # It re-runs Quality only; deploying stays with Deploy staging's own queue.
+        self.assertNotIn("gh workflow run", retry)
 
     def test_parallel_suites_install_the_pinned_wp_cli_with_retries(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")

@@ -184,15 +184,8 @@ jobs:
           ref: ${{ needs.verify-staging.outputs.commit_sha }}
           clean: true
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22.22.2'
-      - name: Install frontend build dependencies
-        run: npm ci --ignore-scripts
-      - name: Install reader test dependencies
-        run: npm ci --prefix services/reader --ignore-scripts
-      - name: Run quality gate again
-        run: make check
+      # No second `make check`: verify-staging accepts only a SHA that staging
+      # deployed, and staging deploys only Quality-passed or checked revisions.
 
       # Recorded before the runtime changes: a manual record is the barrier that
       # keeps queued automatic promotions from undoing a rollback, even a failed one.
