@@ -19,6 +19,8 @@ on:
 permissions:
   contents: read
   deployments: write
+  # Queue `Promote production` for the exact revision this run verified.
+  actions: write
 
 concurrency:
   group: hs-manacost-staging
@@ -102,3 +104,47 @@ jobs:
               environment_url: 'https://test.hs-manacost.ru',
               description: process.env.STAGING_DESCRIPTION,
             });
+
+      # Production follows staging automatically. Set the repository variable
+      # MANACOST_AUTO_PROMOTE to 'false' to stop this (e.g. before a rollback).
+      - name: Queue production promotion of the verified revision
+        if: vars.MANACOST_AUTO_PROMOTE != 'false'
+        uses: actions/github-script@v8
+        env:
+          DEPLOY_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.commit_sha || github.event.workflow_run.head_sha }}
+          SKIP_NOVOSIBIRSK: ${{ (inputs.skip_novosibirsk || vars.MANACOST_NSK_MAINTENANCE == 'true') && 'true' || 'false' }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const sha = process.env.DEPLOY_SHA;
+            // Quality runs finish out of commit order, so staging can verify an
+            // older revision after a newer one. Never send production backwards:
+            // skip when a newer staging-verified revision already contains this one.
+            const recent = await github.rest.repos.listDeployments({
+              owner, repo, environment: 'staging', per_page: 30,
+            });
+            for (const deployment of recent.data) {
+              // Only exact-SHA records written by this workflow; job-environment
+              // records carry a branch ref and do not prove a staging deployment.
+              if (deployment.ref !== deployment.sha || deployment.sha === sha) {
+                continue;
+              }
+              const comparison = await github.rest.repos.compareCommitsWithBasehead({
+                owner, repo, basehead: `${sha}...${deployment.sha}`, per_page: 1,
+              });
+              if (comparison.data.status !== 'ahead') {
+                continue;
+              }
+              const statuses = await github.rest.repos.listDeploymentStatuses({
+                owner, repo, deployment_id: deployment.id, per_page: 100,
+              });
+              if (statuses.data.some((status) => status.state === 'success')) {
+                core.notice(`Not promoting ${sha}: staging already verified newer ${deployment.sha}.`);
+                return;
+              }
+            }
+            await github.rest.actions.createWorkflowDispatch({
+              owner, repo, workflow_id: 'promote-production.yml', ref: 'main',
+              inputs: { commit_sha: sha, skip_novosibirsk: process.env.SKIP_NOVOSIBIRSK },
+            });
+            core.notice(`Queued Promote production for ${sha}.`);

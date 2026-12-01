@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Source | `/srv/projects/wordpress/hs-manacost.ru` | Theme, active plugin source, MU-plugins, nginx/pipeline configuration, tests and AI rules | Normal work happens here through Git |
 | Staging runtime | Path from `config/site.json` | Isolated WordPress/database used by `test.hs-manacost.ru` | Deployed automatically from successful `main` Quality |
-| Production runtime | Path from `config/site.json` | Shared `.ru`/`.com` WordPress runtime | Manual promotion of an exact staging-verified SHA |
+| Production runtime | Path from `config/site.json` | Shared `.ru`/`.com` WordPress runtime | Automatic promotion of the exact staging-verified SHA |
 | Database | Runtime-managed | Posts, metadata, options, users, plugin configuration and counters | Never committed; writes need scope, backup and rollback |
 | Media | WordPress attachments plus Object Storage/S3 | Upload originals, variants and attachment metadata | Never committed; preserve mapping and unique filenames |
 | Delivery | Origin, Cloudflare and Moscow/Novosibirsk proxies | TLS, routing and cached public responses | No independent WordPress on edges |

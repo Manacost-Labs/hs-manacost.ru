@@ -62,7 +62,7 @@ quality-query-monitor:
 	@ops/integration/diagnostics.sh --query-monitor
 
 php-lint:
-	@find wordpress config -type f -name '*.php' -print0 | xargs -0 -n 1 php -l >/dev/null
+	@find wordpress config -type f -name '*.php' -print0 | xargs -0 -n 1 -P "$$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)" php -l >/dev/null
 	@echo "PHP syntax: OK"
 
 test:

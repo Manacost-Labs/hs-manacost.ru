@@ -1,3 +1,4 @@
 self-hosted-runner:
   labels:
     - hs-manacost-production
+    - hs-manacost-admin-perf

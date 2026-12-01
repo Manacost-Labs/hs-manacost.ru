@@ -67,8 +67,15 @@ jobs:
       - run: make quality-mutation
 
   wordpress-integration:
+    name: wordpress-integration (${{ matrix.suite }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each suite starts and stops its own disposable stack, so the suites
+        # run on separate machines in parallel instead of one after another.
+        suite: [behaviour, reader-shell, api-gallery, article-cards, card-changes]
     steps:
       - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
@@ -86,20 +93,25 @@ jobs:
       - name: Install Reader server dependencies for OAuth browser fixture
         run: npm ci --prefix services/reader --ignore-scripts
       - name: Check reader shell with Newspaper and synthetic identity
+        if: matrix.suite == 'reader-shell'
         run: make reader-browser-test
       - name: Run isolated WordPress behaviour and visual regression tests
+        if: matrix.suite == 'behaviour'
         env:
           RUN_VISUAL: '1'
           RUN_PERFORMANCE: '1'
         run: ops/integration/run.sh
       - name: Check native API galleries and reader ratings with full TagDiv
+        if: matrix.suite == 'api-gallery'
         run: ops/integration/api-gallery.sh
       - name: Check article picker, permissions and editor round-trip
+        if: matrix.suite == 'article-cards'
         run: bash ops/integration/article-cards.sh
       - name: Check card changes shortcodes, editor dialog and lightbox
+        if: matrix.suite == 'card-changes'
         run: bash ops/integration/card-changes.sh
       - name: Upload admin performance reports
-        if: always()
+        if: always() && matrix.suite == 'behaviour'
         uses: actions/upload-artifact@v4
         with:
           name: admin-performance-reports
@@ -110,7 +122,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.suite }}
           path: |
             playwright-report/
             test-results/

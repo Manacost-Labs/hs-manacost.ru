@@ -21,9 +21,9 @@ Promote only the exact commit proven on staging. Make release state understandab
 4. Keep code, data migration, proxy/DNS configuration and dependency update as separate reviewable changes when their rollback differs.
 5. Run `make check`, security validation and specialist gates such as `make integration` or `make visual`.
 6. Commit and push an atomic change, open a PR and require green GitHub checks.
-7. Merge to `main`; allow the pipeline to deploy the resulting exact SHA only to `test.hs-manacost.ru`.
+7. Merge to `main` only with user authorization for a production release; the pipeline deploys the resulting exact SHA to `test.hs-manacost.ru` first.
 8. Verify staging user flows, noindex, editor/admin behavior and task-specific evidence.
-9. Promote production only through `Promote production`, explicitly naming the staging-verified commit SHA and only with user authorization.
+9. After a successful staging smoke-check, `Deploy staging` queues `Promote production` for that exact SHA (skipped when a newer staging-verified commit contains it). Dispatch `Promote production` manually only for an authorized rollback/hotfix, explicitly naming the staging-verified SHA, with the repository variable `MANACOST_AUTO_PROMOTE=false` set first and deleted afterwards.
 10. Verify `.ru`, `.com`, origin, Moscow and Novosibirsk after promotion. Record deployed SHA and observation result.
 
 ## Plugin/theme releases

@@ -57,9 +57,9 @@ Hearthpulse. [Настройка OAuth и выпуск](docs/runbooks/mcp-oauth.
 
 1. Изменить код в этом репозитории, не в `/var/www`.
 2. Запустить `make check`.
-3. Сделать commit и push. Успешный `Quality` автоматически выкладывает этот SHA на `test.hs-manacost.ru`.
-4. Проверить интерфейс, публикацию, изображения и поведение тестового сайта.
-5. Открыть GitHub Actions → `Promote production`, указать полный SHA проверенного commit и запустить workflow.
+3. Сделать commit и push. Успешный `Quality` автоматически выкладывает этот SHA на `test.hs-manacost.ru`; после staging smoke-check `Deploy staging` сам запускает `Promote production` для того же SHA.
+4. Проверить интерфейс, публикацию, изображения и поведение тестового сайта и production.
+5. Для отката или hotfix задать переменную репозитория `MANACOST_AUTO_PROMOTE=false`, открыть GitHub Actions → `Promote production`, указать полный SHA проверенного commit и запустить workflow; затем удалить переменную.
 6. Pipeline повторно проверит код, перенесёт тот же SHA на общий runtime `.ru`/`.com`, очистит настроенные кэши и проверит origin, Москву и Новосибирск.
 
 Для аварийного ручного процесса сохранён `ops/deploy.sh`: сначала запускать его без `--apply`, чтобы увидеть dry-run.
