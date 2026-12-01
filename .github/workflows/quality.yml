@@ -92,7 +92,7 @@ jobs:
       matrix:
         # Each suite starts and stops its own disposable stack, so the suites
         # run on separate machines in parallel instead of one after another.
-        suite: [behaviour, visual, reader-shell, api-gallery, article-cards, card-changes]
+        suite: [behaviour, visual-1, visual-2, reader-shell, api-gallery, article-cards, card-changes]
     steps:
       - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
@@ -138,10 +138,11 @@ jobs:
         run: ops/integration/run.sh
       # Visual pages need only the fixtures from the first behaviour stage.
       - name: Run isolated WordPress visual regression tests
-        if: matrix.suite == 'visual'
+        if: startsWith(matrix.suite, 'visual-')
         env:
           HS_INTEGRATION_FIXTURES_ONLY: '1'
           RUN_VISUAL: '1'
+          VISUAL_SHARD: ${{ matrix.suite == 'visual-1' && '1/2' || '2/2' }}
         run: ops/integration/run.sh
       - name: Check native API galleries and reader ratings with full TagDiv
         if: matrix.suite == 'api-gallery'

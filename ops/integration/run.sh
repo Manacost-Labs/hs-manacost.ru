@@ -19,6 +19,11 @@ if [[ "${RUN_VISUAL:-0}" == "1" || "${RUN_PERFORMANCE:-0}" == "1" ]]; then
         if [[ "${UPDATE_VISUAL:-0}" == "1" ]]; then
             visual_command+=(--update-snapshots)
         fi
+        # CI splits the suite across machines, each with its own disposable site.
+        if [[ -n "${VISUAL_SHARD:-}" ]]; then
+            [[ "$VISUAL_SHARD" =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]] || { echo "VISUAL_SHARD must look like 1/2" >&2; exit 2; }
+            visual_command+=("--shard=$VISUAL_SHARD")
+        fi
         "${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
             --env CI \
             --env-file "$ROOT_DIR/.artifacts/integration/runtime.env" \

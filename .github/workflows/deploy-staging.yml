@@ -75,6 +75,40 @@ jobs:
       - name: Verify authorized deployment helper
         run: cmp --silent ops/ci/hs-manacost-ci-deploy /usr/local/sbin/hs-manacost-ci-deploy
 
+      # Admin performance measures staging from its own runner. A measurement
+      # of the outgoing revision would load staging during this deployment's
+      # smoke check (seen: 503 on _proxy_health) and report a mixed revision.
+      # The next measurement starts after this deployment. Manual runs stay.
+      - name: Stop automatic measurements of the outgoing revision
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const stopped = [];
+            for (const status of ['queued', 'in_progress']) {
+              const { data } = await github.rest.actions.listWorkflowRuns({
+                owner, repo, workflow_id: 'admin-performance-staging.yml', status, per_page: 20,
+              });
+              for (const run of data.workflow_runs) {
+                if (run.event !== 'workflow_run') {
+                  continue;
+                }
+                await github.rest.actions.cancelWorkflowRun({ owner, repo, run_id: run.id });
+                stopped.push(run.id);
+              }
+            }
+            for (let attempt = 0; stopped.length && attempt < 12; attempt += 1) {
+              await new Promise((resolve) => setTimeout(resolve, 5000));
+              const runs = await Promise.all(stopped.map((run_id) =>
+                github.rest.actions.getWorkflowRun({ owner, repo, run_id })));
+              if (runs.every(({ data }) => data.status === 'completed')) {
+                break;
+              }
+            }
+            if (stopped.length) {
+              core.notice(`Stopped admin performance runs ${stopped.join(', ')} before replacing staging.`);
+            }
+
       - name: Deploy isolated staging
         env:
           DEPLOY_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.commit_sha || github.event.workflow_run.head_sha }}
