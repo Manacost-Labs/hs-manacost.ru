@@ -23,11 +23,68 @@
 		}
 	}, true);
 
-	// Back to a page left from the open menu: show the page, not the sheet kept by the back/forward cache.
+	// Back to a page left from the open menu: show the page at once, not the sheet kept by the back/forward cache
+	// fading out.
 	w.addEventListener('pageshow', function (e) {
-		if (e.persisted) {
-			d.body.classList.remove('td-menu-mob-open-menu');
+		var sheet;
+		if (!e.persisted || !d.body.classList.contains('td-menu-mob-open-menu')) {
+			return;
 		}
+		sheet = d.querySelectorAll('#td-mobile-nav, .td-menu-background');
+		sheet.forEach(function (el) {
+			el.style.transition = 'none';
+		});
+		d.body.classList.remove('td-menu-mob-open-menu');
+		sheet.forEach(function (el) {
+			w.getComputedStyle(el).opacity;
+			el.style.transition = '';
+		});
+	});
+
+	// Menu sections: the theme toggles td-sub-menu-open and the section jumped open or shut. Whoever changes the
+	// class, the height, padding and gap now move from where the section is (also when tapped again mid-way) to
+	// where the stylesheet puts it.
+	d.addEventListener('DOMContentLoaded', function () {
+		var menu = d.querySelector('#td-mobile-nav .td-mobile-main-menu'), still = w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)'), watch;
+		if (!menu || !w.MutationObserver || !menu.animate) {
+			return;
+		}
+
+		function box(el) {
+			var c = w.getComputedStyle(el);
+			return { height: c.height, paddingTop: c.paddingTop, paddingBottom: c.paddingBottom, marginTop: c.marginTop };
+		}
+
+		watch = new w.MutationObserver(function (records) {
+			records.forEach(function (r) {
+				var li = r.target, sub = li.parentNode === menu && li.querySelector(':scope > .sub-menu'), open, was, from, move;
+				if (!sub) {
+					return;
+				}
+				open = li.classList.contains('td-sub-menu-open');
+				was = (' ' + (r.oldValue || '') + ' ').indexOf(' td-sub-menu-open ') >= 0;
+				if (open === was || (still && still.matches)) {
+					return;
+				}
+				if (sub.hsMove) {
+					from = box(sub);
+					sub.hsMove.cancel();
+				} else {
+					li.classList.toggle('td-sub-menu-open', was);
+					from = box(sub);
+					li.classList.toggle('td-sub-menu-open', open);
+					watch.takeRecords();
+				}
+				move = sub.animate([from, box(sub)], open ? { duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' } : { duration: 300, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' });
+				sub.hsMove = move;
+				move.onfinish = function () {
+					if (sub.hsMove === move) {
+						sub.hsMove = null;
+					}
+				};
+			});
+		});
+		watch.observe(menu, { attributes: true, attributeFilter: ['class'], attributeOldValue: true, subtree: true });
 	});
 
 	d.addEventListener('DOMContentLoaded', function () {

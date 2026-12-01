@@ -37,14 +37,19 @@ function page({ smart = 1, width = 390, height = 844, ua = 'iPhone', menu, scrol
 	doc.events = {};
 	doc.addEventListener = (type, fn) => on(doc.events, type, fn);
 	doc.querySelector = sel => ('.td-header-menu-wrap' === sel ? bar : null);
+	doc.sheet = [{ style: { transition: '' }, seen: [] }, { style: { transition: '' }, seen: [] }];
+	doc.querySelectorAll = sel => ('#td-mobile-nav, .td-menu-background' === sel ? doc.sheet : []);
 	Object.assign(win, { innerWidth: width, innerHeight: height, pageYOffset: 0, hsSmartSnap: smart, tdMobileMenu: menu, events: {} });
 	win.addEventListener = (type, fn) => on(win.events, type, fn);
+	// Records the transition each sheet element had when its style was resolved after the class change.
+	win.getComputedStyle = el => (el.seen.push([el.style.transition, body.classList.contains('td-menu-mob-open-menu')]), { opacity: '0' });
 	new Function('window', 'document', 'navigator', src)(win, doc, { userAgent: ua });
 	const fire = (store, type, event) => (store[type] || []).forEach(fn => fn(event));
 	return {
 		win, bar, body,
 		ready: () => fire(doc.events, 'DOMContentLoaded'),
 		pageshow: persisted => fire(win.events, 'pageshow', { persisted }),
+		sheet: doc.sheet,
 		// The theme pins the bar (td-affix) as soon as the page leaves the top.
 		scroll: y => {
 			win.pageYOffset = y;
@@ -75,6 +80,10 @@ p.pageshow(false);
 assert.ok(p.body.classList.contains('td-menu-mob-open-menu'), 'a normal page show keeps the state');
 p.pageshow(true);
 assert.ok(!p.body.classList.contains('td-menu-mob-open-menu'), 'back/forward cache restores the page with the menu closed');
+p.sheet.forEach(el => {
+	assert.deepStrictEqual(el.seen, [['none', false]], 'closed without the fade-out');
+	assert.strictEqual(el.style.transition, '', 'transitions are back for the next open');
+});
 p = page({ menu: 'disabled' });
 p.click(true);
 assert.ok(!p.body.classList.contains('td-menu-mob-open-menu'), 'a disabled theme menu stays closed');
@@ -114,5 +123,84 @@ assert.strictEqual(p.scroll(600), false, 'iPad keeps the bar');
 p = page({ smart: 0 });
 p.ready();
 assert.strictEqual((p.win.events.scroll || []).length, 0, 'no listener for other sticky modes');
+
+// Menu sections: height, padding and gap move between the two stylesheet states, from wherever the section is.
+function sections({ reduced = false } = {}) {
+	const doc = {}, win = {}, events = {}, calls = [];
+	let observer;
+	const menu = { animate() {} };
+	const make = (parent) => {
+		const li = { parentNode: parent, classList: classes() };
+		const sub = { li, hsMove: null };
+		sub.animate = (frames, opts) => {
+			const move = { frames, opts, cancelled: false, cancel() { this.cancelled = true; } };
+			calls.push(move);
+			return move;
+		};
+		li.querySelector = sel => (':scope > .sub-menu' === sel ? sub : null);
+		return { li, sub };
+	};
+	doc.body = { classList: classes() };
+	doc.addEventListener = (type, fn) => (events[type] = events[type] || []).push(fn);
+	doc.querySelector = sel => ('#td-mobile-nav .td-mobile-main-menu' === sel ? menu : null);
+	Object.assign(win, {
+		innerWidth: 390, innerHeight: 844, pageYOffset: 0, addEventListener() {},
+		matchMedia: () => ({ matches: reduced }),
+		// Open sections are 120px tall with 6px padding and gap; a running move reports its current 60px.
+		getComputedStyle: el => {
+			const v = el.hsMove && !el.hsMove.cancelled ? '60px' : el.li.classList.contains('td-sub-menu-open') ? '120px' : '0px';
+			const pad = '0px' === v ? '0px' : '6px';
+			return { height: v, paddingTop: pad, paddingBottom: pad, marginTop: pad };
+		},
+		MutationObserver: function (cb) {
+			observer = { cb, takeRecords: () => [], observe: (node, opts) => { observer.node = node; observer.opts = opts; } };
+			return observer;
+		},
+	});
+	new Function('window', 'document', 'navigator', src)(win, doc, { userAgent: 'iPhone' });
+	(events.DOMContentLoaded || []).forEach(fn => fn());
+	const toggle = (li, on) => {
+		const old = li.classList.contains('td-sub-menu-open') ? 'menu-item td-sub-menu-open' : 'menu-item';
+		li.classList.toggle('td-sub-menu-open', on);
+		observer.cb([{ target: li, oldValue: old }]);
+	};
+	return { menu, make, toggle, calls, observer: () => observer };
+}
+
+let m = sections();
+assert.ok(m.observer().opts.subtree && m.observer().opts.attributeOldValue, 'watches section classes');
+let top = m.make(m.menu);
+m.toggle(top.li, true);
+assert.strictEqual(m.calls.length, 1, 'opening animates');
+assert.strictEqual(m.calls[0].frames[0].height, '0px');
+assert.strictEqual(m.calls[0].frames[1].height, '120px');
+assert.strictEqual(m.calls[0].frames[1].marginTop, '6px');
+assert.strictEqual(m.calls[0].opts.duration, 420);
+top.sub.hsMove = m.calls[0];
+m.toggle(top.li, false);
+assert.ok(m.calls[0].cancelled, 'a tap mid-way replaces the running move');
+assert.strictEqual(m.calls[1].frames[0].height, '60px', 'and continues from where the section is');
+assert.strictEqual(m.calls[1].frames[1].height, '0px');
+assert.strictEqual(m.calls[1].opts.duration, 300);
+top.sub.hsMove = null;
+m.toggle(top.li, true);
+assert.strictEqual(top.sub.hsMove, m.calls[2], 'the running move is remembered');
+m.calls[1].onfinish && m.calls[1].onfinish();
+assert.strictEqual(top.sub.hsMove, m.calls[2], 'a replaced move finishing late does not forget the new one');
+m.calls[2].onfinish();
+assert.strictEqual(top.sub.hsMove, null, 'a finished move is forgotten');
+m.calls.length = 0;
+m.toggle(top.li, false);
+assert.strictEqual(m.calls[0].frames[0].height, '120px', 'closing starts from the open height');
+const nested = m.make({});
+m.calls.length = 0;
+m.toggle(nested.li, true);
+assert.strictEqual(m.calls.length, 0, 'nested lists keep the stylesheet behaviour');
+m.toggle(top.li, false);
+assert.strictEqual(m.calls.length, 0, 'unrelated class changes are ignored');
+m = sections({ reduced: true });
+top = m.make(m.menu);
+m.toggle(top.li, true);
+assert.strictEqual(m.calls.length, 0, 'reduced motion: no animation');
 
 console.log('PASS');
