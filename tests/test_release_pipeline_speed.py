@@ -342,6 +342,19 @@ class PipelineCapacityTests(unittest.TestCase):
             self.assertIn(f"if: matrix.suite == '{suite}'", owners[0])
         self.assertIn("name: playwright-report-${{ matrix.suite }}", job)
 
+    def test_parallel_suites_install_the_pinned_wp_cli_with_retries(self) -> None:
+        quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
+        job = quality.split("\n  wordpress-integration:\n", 1)[1]
+        step = workflow_step(job, "Install pinned WP-CLI")
+        self.assertIn(
+            "WP_CLI_SHA256: ce34ddd838f7351d6759068d09793f26755463b4a4610a5a5c0a97b68220d85c",
+            step,
+        )
+        self.assertIn("sha256sum -c", step)
+        self.assertIn("for attempt in", step)
+        self.assertNotIn("tools: wp-cli", job)
+        self.assertLess(job.index("Install pinned WP-CLI"), job.index("ops/integration/run.sh"))
+
     def test_php_syntax_check_uses_every_core_one_file_per_process(self) -> None:
         makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
         lint = makefile.split("\nphp-lint:\n", 1)[1].split("\n\n", 1)[0]

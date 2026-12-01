@@ -81,7 +81,26 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-          tools: wp-cli:2.12.0@sha256:ce34ddd838f7351d6759068d09793f26755463b4a4610a5a5c0a97b68220d85c
+      # Each of the parallel suites installs WP-CLI, and setup-php gives up on
+      # the first failed download. Retry, verify the pinned checksum, fail loudly.
+      - name: Install pinned WP-CLI
+        env:
+          WP_CLI_URL: https://github.com/wp-cli/wp-cli/releases/download/v2.12.0/wp-cli-2.12.0.phar
+          WP_CLI_SHA256: ce34ddd838f7351d6759068d09793f26755463b4a4610a5a5c0a97b68220d85c
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if curl -fsSL --retry 3 -o "$RUNNER_TEMP/wp" "$WP_CLI_URL" \
+              && echo "$WP_CLI_SHA256  $RUNNER_TEMP/wp" | sha256sum -c --quiet -; then
+              break
+            fi
+            if [ "$attempt" = 5 ]; then
+              echo 'WP-CLI download failed after 5 attempts.' >&2
+              exit 1
+            fi
+            sleep $((attempt * 5))
+          done
+          sudo install -m 0755 "$RUNNER_TEMP/wp" /usr/local/bin/wp
+          wp --version
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
