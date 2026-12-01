@@ -1313,6 +1313,13 @@
         "line": 427
       },
       {
+        "name": "post_views_count",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-manacost-site-feed/render.php",
+        "line": 325
+      },
+      {
         "name": "post_views_count_7_day_arr",
         "resolved": true,
         "api": "get_post_meta",
@@ -1943,6 +1950,13 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
         "line": 481
+      },
+      {
+        "name": "hs_site_feed_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-site-feed/feed.php",
+        "line": 45
       },
       {
         "name": "hs_tooltip_logs",
