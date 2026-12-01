@@ -65,6 +65,8 @@ check( $items === HS_Manacost_Nav_Menu::mobile_search( $items, $desktop ) && $it
 // Assets: one versioned stylesheet, excluded from minification and Perfmatters.
 HS_Manacost_Nav_Menu::assets();
 check( isset( $GLOBALS['styles']['hs-manacost-nav-menu'] ) && str_ends_with( $GLOBALS['styles']['hs-manacost-nav-menu'][0], 'hs-manacost-nav-menu/nav-menu.css' ), 'Stylesheet is enqueued' );
+$css_hash = hash_file( 'crc32b', dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-nav-menu/nav-menu.css' );
+check( HS_Manacost_Nav_Menu::VERSION . '-' . $css_hash === $GLOBALS['styles']['hs-manacost-nav-menu'][1], 'Stylesheet version follows its content (immutable cache): ' . $GLOBALS['styles']['hs-manacost-nav-menu'][1] );
 check( '<link data-no-minify="1" rel="stylesheet">' === HS_Manacost_Nav_Menu::skip_minify( '<link rel="stylesheet">', 'hs-manacost-nav-menu' ), 'Own stylesheet skips minification' );
 check( '<link rel="x">' === HS_Manacost_Nav_Menu::skip_minify( '<link rel="x">', 'other' ), 'Other stylesheets untouched' );
 check( array( 'a.css', 'hs-manacost-nav-menu/nav-menu.css' ) === HS_Manacost_Nav_Menu::perfmatters_exclusions( array( 'a.css' ) ), 'Perfmatters exclusion added once' );
