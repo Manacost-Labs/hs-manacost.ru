@@ -17,6 +17,54 @@ PLAUSIBLE_RESOURCE = ROOT / "ops/nginx/resources/plausible-first-party.conf"
 NGINX = shutil.which("nginx") or ("/usr/sbin/nginx" if Path("/usr/sbin/nginx").is_file() else None)
 
 
+def connect_when_listening(client: socket.socket, socket_path: Path, deadline: float, process: subprocess.Popen) -> None:
+    """nginx creates its socket file before it listens; under a loaded `make -j` a connect can land in between."""
+    while True:
+        try:
+            client.connect(str(socket_path))
+            return
+        except (ConnectionRefusedError, FileNotFoundError):
+            if time.monotonic() >= deadline or process.poll() is not None:
+                raise
+            time.sleep(0.01)
+
+
+class ConnectWhenListeningTests(unittest.TestCase):
+    def test_waits_for_a_socket_that_exists_before_it_listens(self) -> None:
+        import threading
+
+        with tempfile.TemporaryDirectory() as temporary:
+            socket_path = Path(temporary) / "late.sock"
+            server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            server.bind(str(socket_path))  # The file exists, but nothing listens yet.
+            timer = threading.Timer(0.2, server.listen)
+            timer.start()
+            process = subprocess.Popen(["sleep", "5"])
+            try:
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+                    connect_when_listening(client, socket_path, time.monotonic() + 2, process)
+            finally:
+                timer.join()
+                process.kill()
+                process.wait()
+                server.close()
+
+    def test_gives_up_at_the_deadline(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            socket_path = Path(temporary) / "never.sock"
+            server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            server.bind(str(socket_path))
+            process = subprocess.Popen(["sleep", "5"])
+            try:
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+                    with self.assertRaises(ConnectionRefusedError):
+                        connect_when_listening(client, socket_path, time.monotonic() + 0.2, process)
+            finally:
+                process.kill()
+                process.wait()
+                server.close()
+
+
 class WordfenceAttributionNginxTests(unittest.TestCase):
     def test_http_context_configuration_is_privacy_bounded(self) -> None:
         config = ATTRIBUTION.read_text(encoding="utf-8")
@@ -193,7 +241,7 @@ class WordfenceAttributionNginxTests(unittest.TestCase):
 
                 def request(path: str) -> bytes:
                     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
-                        client.connect(str(socket_path))
+                        connect_when_listening(client, socket_path, deadline, process)
                         client.sendall(
                             f"GET {path} HTTP/1.1\r\nHost: hs-manacost.ru\r\nConnection: close\r\n\r\n".encode()
                         )
@@ -266,7 +314,7 @@ class WordfenceAttributionNginxTests(unittest.TestCase):
                         self.fail("candidate nginx exited before opening its socket")
                     time.sleep(0.01)
                 with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
-                    client.connect(str(socket_path))
+                    connect_when_listening(client, socket_path, deadline, process)
                     client.sendall(
                         b"GET /wp-json/wp/v2/posts?secret=never-log HTTP/1.1\r\n"
                         b"Host: hs-manacost.ru\r\nConnection: close\r\n\r\n"
@@ -332,7 +380,7 @@ class WordfenceAttributionNginxTests(unittest.TestCase):
                     time.sleep(0.01)
                 for host in ("hs-manacost.ru", "hs-manacost.com"):
                     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
-                        client.connect(str(socket_path))
+                        connect_when_listening(client, socket_path, deadline, process)
                         client.sendall(
                             f"GET /mca/event HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n".encode()
                         )
