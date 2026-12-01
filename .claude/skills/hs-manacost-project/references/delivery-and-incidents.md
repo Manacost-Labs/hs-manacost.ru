@@ -8,7 +8,7 @@
 4. Merge only after Quality passes.
 5. Successful Quality on a `main` push automatically deploys that SHA to isolated staging and runs staging smoke checks.
 6. Exercise task-specific behavior on `test.hs-manacost.ru` in addition to automated smoke checks.
-7. Production requires the manual `Promote production` workflow with the full SHA that has a successful staging deployment.
+7. Production requires `Promote production` with the full SHA that has a successful staging deployment. `Deploy staging` queues it automatically for the SHA it verified; the automatic run skips itself unless the SHA is newer than production, was staged after the start of the last manual promotion (even a failed one) and `MANACOST_AUTO_PROMOTE` is not `false`. To pause automatic promotion, set the repository variable `MANACOST_AUTO_PROMOTE=false` and cancel queued `Promote production` runs (a queued run may keep the old value). For a manual rollback/hotfix: pause, let running `Deploy staging` and `Promote production` runs finish, dispatch and wait for success (redispatch if cancelled; rerun or fix forward if failed), and delete the variable once production is verified and `main` is fixed.
 8. After production promotion, verify `.ru`, `.com`, origin and both regional proxy routes as required by the workflow.
 
 Do not use a newer branch tip when only an earlier commit was tested. Deployment evidence must identify a full commit SHA.

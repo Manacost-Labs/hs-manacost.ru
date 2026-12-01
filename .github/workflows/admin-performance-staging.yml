@@ -32,7 +32,8 @@ jobs:
     if: >-
       (github.event_name == 'workflow_dispatch' && !inputs.restored_media_only) ||
       github.event.workflow_run.conclusion == 'success'
-    runs-on: [self-hosted, linux, x64, hs-manacost-production]
+    # Dedicated runner: measurement must not queue production promotion behind it.
+    runs-on: [self-hosted, linux, x64, hs-manacost-admin-perf]
     timeout-minutes: 30
     environment: staging
     env:
@@ -170,7 +171,8 @@ jobs:
 
   restored-media:
     if: github.event_name == 'workflow_dispatch' && inputs.restored_media_only
-    runs-on: [self-hosted, linux, x64, hs-manacost-production]
+    # Dedicated runner: measurement must not queue production promotion behind it.
+    runs-on: [self-hosted, linux, x64, hs-manacost-admin-perf]
     timeout-minutes: 5
     environment: staging
     steps:

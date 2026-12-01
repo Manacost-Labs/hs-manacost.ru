@@ -1,0 +1,339 @@
+import json
+import re
+import subprocess
+import textwrap
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS = ROOT / ".github/workflows"
+SHA = "a" * 40
+NEWER = "b" * 40
+OLDER = "c" * 40
+
+# Runs an inline `actions/github-script` body against a recorded GitHub API.
+HARNESS = r"""
+const scenario = JSON.parse(process.argv[1]);
+const calls = { compare: [], dispatch: [], notice: [], failed: [], outputs: {} };
+const list = ({ environment, ref }) => (scenario.deployments[environment] || [])
+  .filter((deployment) => ref === undefined || deployment.ref === ref);
+const listDeployments = async (params) => ({ data: list(params) });
+const github = { rest: {
+  repos: {
+    getCommit: async () => ({ data: {} }),
+    listDeployments,
+    compareCommitsWithBasehead: async ({ basehead }) => {
+      calls.compare.push(basehead);
+      const [base, head] = basehead.split('...');
+      const fallback = base === head ? 'identical' : 'diverged';
+      return { data: { status: scenario.compare[basehead] || fallback } };
+    },
+    listDeploymentStatuses: async ({ deployment_id }) => ({
+      data: (scenario.statuses[deployment_id] || []).map((state) => ({ state })),
+    }),
+  },
+  actions: {
+    createWorkflowDispatch: async (request) => { calls.dispatch.push(request); },
+  },
+} };
+github.paginate = async (method, params) => (await method(params)).data;
+github.paginate.iterator = async function* (method, params) {
+  const all = (await method(params)).data;
+  for (let start = 0; start < all.length; start += params.per_page) {
+    yield { data: all.slice(start, start + params.per_page) };
+  }
+};
+const context = { repo: { owner: 'Manacost-Labs', repo: 'hs-manacost.ru' } };
+const core = {
+  notice: (message) => calls.notice.push(message),
+  setFailed: (message) => calls.failed.push(message),
+  setOutput: (name, value) => { calls.outputs[name] = value; },
+};
+Object.assign(process.env, scenario.env);
+const body = require('fs').readFileSync(0, 'utf8');
+const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+new AsyncFunction('github', 'context', 'core', body)(github, context, core)
+  .then(() => process.stdout.write(JSON.stringify(calls)));
+"""
+
+
+def workflow_step(workflow: str, name: str) -> str:
+    return workflow.split(f"      - name: {name}\n", 1)[1].split("\n      - ", 1)[0]
+
+
+def step_script(filename: str, name: str) -> str:
+    workflow = (WORKFLOWS / filename).read_text(encoding="utf-8")
+    step = workflow_step(workflow, name)
+    block = []
+    for line in step.split("          script: |\n", 1)[1].splitlines():
+        if line.strip() and not line.startswith(" " * 12):
+            break  # The literal block ends at the first less-indented line.
+        block.append(line)
+    return textwrap.dedent("\n".join(block))
+
+
+def run_script(script: str, env: dict, deployments=None, compare=None, statuses=None):
+    scenario = {
+        "env": env,
+        "deployments": deployments or {},
+        "compare": compare or {},
+        "statuses": statuses or {},
+    }
+    result = subprocess.run(
+        ["node", "-e", HARNESS, json.dumps(scenario)],
+        input=script,
+        capture_output=True,
+        text=True,
+        check=True,
+        cwd=ROOT,
+    )
+    return json.loads(result.stdout)
+
+
+def record(identifier, sha, created_at, ref=None, automatic=None):
+    deployment = {"id": identifier, "ref": ref or sha, "sha": sha, "created_at": created_at}
+    if automatic is not None:
+        deployment["payload"] = {"automatic": automatic}
+    return deployment
+
+
+def promote(
+    production,
+    compare=None,
+    automatic=True,
+    staged_at="2026-12-01T10:00:00Z",
+    statuses=None,
+    auto_promote="",
+):
+    staging = [record(1, SHA, staged_at)]
+    all_statuses = {"1": ["success"]}
+    all_statuses.update({str(item["id"]): ["success"] for item in production})
+    all_statuses.update(statuses or {})
+    return run_script(
+        step_script("promote-production.yml", "Require an exact commit and successful staging deployment"),
+        {
+            "REQUESTED_SHA": SHA,
+            "AUTOMATIC": "true" if automatic else "false",
+            "AUTO_PROMOTE": auto_promote,
+        },
+        deployments={"staging": staging, "production": production},
+        compare=compare,
+        statuses=all_statuses,
+    )
+
+
+class StagingQueuesPromotionTests(unittest.TestCase):
+    def test_verified_staging_revision_is_queued_as_an_automatic_promotion(self) -> None:
+        calls = run_script(
+            step_script("deploy-staging.yml", "Queue production promotion of the verified revision"),
+            {"DEPLOY_SHA": SHA, "SKIP_NOVOSIBIRSK": "true"},
+        )
+
+        self.assertEqual(1, len(calls["dispatch"]))
+        dispatch = calls["dispatch"][0]
+        self.assertEqual("promote-production.yml", dispatch["workflow_id"])
+        self.assertEqual("main", dispatch["ref"])
+        self.assertEqual(
+            {"commit_sha": SHA, "skip_novosibirsk": "true", "automatic": "true"},
+            dispatch["inputs"],
+        )
+
+    def test_queueing_follows_the_recorded_staging_deployment_and_can_be_switched_off(self) -> None:
+        staging = (WORKFLOWS / "deploy-staging.yml").read_text(encoding="utf-8")
+        record_step = staging.index("      - name: Record successful staging deployment")
+        queue_step = staging.index("      - name: Queue production promotion of the verified revision")
+        self.assertLess(record_step, queue_step)
+        self.assertIn("  actions: write\n", staging.split("\njobs:", 1)[0])
+        step = workflow_step(staging, "Queue production promotion of the verified revision")
+        self.assertIn("if: vars.MANACOST_AUTO_PROMOTE != 'false'", step)
+        self.assertIn("vars.MANACOST_NSK_MAINTENANCE == 'true'", step)
+
+
+class AutomaticPromotionGateTests(unittest.TestCase):
+    def test_unverified_revision_is_rejected(self) -> None:
+        calls = promote([], statuses={"1": ["failure"]})
+
+        self.assertTrue(calls["failed"])
+        self.assertNotIn("deploy", calls["outputs"])
+
+    def test_manual_promotion_keeps_the_existing_staging_gate_only(self) -> None:
+        production = [record(9, NEWER, "2026-12-01T11:00:00Z", automatic=False)]
+        calls = promote(production, automatic=False)
+
+        self.assertEqual("true", calls["outputs"]["deploy"])
+        self.assertEqual([], calls["compare"])
+
+    def test_first_automatic_promotion_without_production_records_deploys(self) -> None:
+        calls = promote([])
+
+        self.assertEqual("true", calls["outputs"]["deploy"])
+
+    def test_automatic_promotion_moves_production_forward(self) -> None:
+        # A later automatic promotion of an ancestor must not block this one.
+        production = [record(9, OLDER, "2026-12-01T10:05:00Z", automatic=True)]
+        calls = promote(production, compare={f"{OLDER}...{SHA}": "ahead"})
+
+        self.assertEqual("true", calls["outputs"]["deploy"])
+
+    def test_production_is_never_sent_back_to_an_older_revision(self) -> None:
+        production = [record(9, NEWER, "2026-12-01T10:05:00Z", automatic=True)]
+        calls = promote(production, compare={f"{NEWER}...{SHA}": "behind"})
+
+        self.assertEqual("false", calls["outputs"]["deploy"])
+        self.assertIn(NEWER, calls["notice"][0])
+
+    def test_revision_already_in_production_is_not_redeployed(self) -> None:
+        production = [record(9, SHA, "2026-12-01T10:05:00Z", automatic=True)]
+        calls = promote(production)
+
+        self.assertEqual("false", calls["outputs"]["deploy"])
+
+    def test_queued_automatic_promotion_cannot_undo_a_later_manual_rollback(self) -> None:
+        # Dispatched at 10:00, switch disabled, rollback to OLDER at 10:30, then it executes.
+        production = [record(9, OLDER, "2026-12-01T10:30:00Z", automatic=False)]
+        calls = promote(production, compare={f"{OLDER}...{SHA}": "ahead"})
+
+        self.assertEqual("false", calls["outputs"]["deploy"])
+        self.assertIn("manual promotion", calls["notice"][0])
+
+    def test_failed_manual_rollback_still_blocks_queued_automatic_promotions(self) -> None:
+        # The rollback changed production, then its smoke-check failed.
+        production = [
+            record(10, OLDER, "2026-12-01T10:30:00Z", automatic=False),
+            record(9, OLDER, "2026-12-01T09:00:00Z", automatic=True),
+        ]
+        calls = promote(
+            production,
+            compare={f"{OLDER}...{SHA}": "ahead"},
+            statuses={"10": ["in_progress", "failure"]},
+        )
+
+        self.assertEqual("false", calls["outputs"]["deploy"])
+
+    def test_kill_switch_is_enforced_when_a_queued_automatic_promotion_runs(self) -> None:
+        calls = promote([], auto_promote="false")
+
+        self.assertEqual("false", calls["outputs"]["deploy"])
+        self.assertIn("MANACOST_AUTO_PROMOTE", calls["notice"][0])
+        self.assertEqual("true", promote([], automatic=False, auto_promote="false")["outputs"]["deploy"])
+
+    def test_truncated_history_without_a_known_production_revision_fails_closed(self) -> None:
+        job_records = [
+            record(100 + index, OLDER, "2026-12-01T09:00:00Z", ref="main")
+            for index in range(500)
+        ]
+        production = job_records + [record(9, NEWER, "2026-12-01T10:05:00Z", automatic=True)]
+        calls = promote(production, compare={f"{NEWER}...{SHA}": "behind"})
+
+        self.assertEqual("false", calls["outputs"]["deploy"])
+        self.assertEqual([], calls["compare"])
+
+    def test_rollback_is_found_behind_later_automatic_records(self) -> None:
+        production = [
+            record(10, NEWER, "2026-12-01T10:40:00Z", automatic=True),
+            record(9, OLDER, "2026-12-01T10:30:00Z", automatic=False),
+        ]
+        calls = promote(
+            production,
+            compare={f"{NEWER}...{SHA}": "ahead"},
+            statuses={"10": ["success"]},
+        )
+
+        self.assertEqual("false", calls["outputs"]["deploy"])
+
+    def test_production_records_without_success_are_ignored(self) -> None:
+        production = [
+            record(10, NEWER, "2026-12-01T10:40:00Z", automatic=True),
+            record(9, OLDER, "2026-12-01T10:05:00Z", automatic=True),
+        ]
+        calls = promote(
+            production,
+            compare={f"{OLDER}...{SHA}": "ahead"},
+            statuses={"10": ["failure"]},
+        )
+
+        self.assertEqual("true", calls["outputs"]["deploy"])
+
+    def test_branch_ref_job_records_are_ignored_across_pages(self) -> None:
+        # `environment: production` jobs create records with ref `main`; the real
+        # production SHA can sit beyond the first page of history.
+        # Read as deployments, the job records would wrongly allow this promotion.
+        job_records = [
+            record(100 + index, OLDER, "2026-12-01T09:00:00Z", ref="main")
+            for index in range(120)
+        ]
+        production = job_records + [record(9, NEWER, "2026-12-01T10:05:00Z", automatic=True)]
+        calls = promote(
+            production,
+            compare={f"{NEWER}...{SHA}": "behind", f"{OLDER}...{SHA}": "ahead"},
+        )
+
+        self.assertEqual("false", calls["outputs"]["deploy"])
+        self.assertEqual([f"{NEWER}...{SHA}"], calls["compare"])
+
+    def test_deploy_job_runs_only_when_the_gate_allows_and_records_the_exact_sha(self) -> None:
+        production = (WORKFLOWS / "promote-production.yml").read_text(encoding="utf-8")
+        deploy_job = production.split("\n  deploy:\n", 1)[1]
+        self.assertIn("    if: needs.verify-staging.outputs.deploy == 'true'\n", deploy_job)
+        self.assertIn("cancel-in-progress: false", production)
+        start = deploy_job.index("      - name: Record production deployment start")
+        runtime_change = deploy_job.index("      - name: Deploy the verified revision")
+        smoke = deploy_job.index("run: ./ops/smoke-check.sh production")
+        outcome = deploy_job.index("      - name: Record production deployment outcome")
+        self.assertLess(start, runtime_change)
+        self.assertLess(smoke, outcome)
+        step = workflow_step(production, "Record production deployment start")
+        self.assertIn("ref: process.env.DEPLOY_SHA", step)
+        self.assertIn("payload: { automatic }", step)
+        self.assertIn("state: 'in_progress'", step)
+        outcome_step = workflow_step(production, "Record production deployment outcome")
+        self.assertIn("if: always() && steps.record.outputs.id", outcome_step)
+        self.assertIn("JOB_STATUS: ${{ job.status }}", outcome_step)
+        self.assertIn(
+            "AUTO_PROMOTE: ${{ vars.MANACOST_AUTO_PROMOTE }}",
+            workflow_step(production, "Require an exact commit and successful staging deployment"),
+        )
+
+
+class PipelineCapacityTests(unittest.TestCase):
+    def test_admin_measurement_does_not_occupy_the_deployment_runner(self) -> None:
+        admin = (WORKFLOWS / "admin-performance-staging.yml").read_text(encoding="utf-8")
+        runners = re.findall(r"runs-on: (.+)", admin)
+        self.assertTrue(runners)
+        for runner in runners:
+            self.assertEqual("[self-hosted, linux, x64, hs-manacost-admin-perf]", runner)
+        for name in ("deploy-staging.yml", "promote-production.yml"):
+            workflow = (WORKFLOWS / name).read_text(encoding="utf-8")
+            self.assertNotIn("hs-manacost-admin-perf", workflow)
+
+    def test_every_integration_suite_runs_in_its_own_parallel_job(self) -> None:
+        quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
+        job = quality.split("\n  wordpress-integration:\n", 1)[1]
+        suites = re.search(r"suite: \[(.+)\]", job).group(1).split(", ")
+        self.assertIn("fail-fast: false", job)
+        commands = {
+            "behaviour": "ops/integration/run.sh",
+            "reader-shell": "make reader-browser-test",
+            "api-gallery": "ops/integration/api-gallery.sh",
+            "article-cards": "ops/integration/article-cards.sh",
+            "card-changes": "ops/integration/card-changes.sh",
+        }
+        self.assertEqual(sorted(commands), sorted(suites))
+        steps = job.split("\n      - ")
+        for suite, command in commands.items():
+            owners = [step for step in steps if command in step]
+            self.assertEqual(1, len(owners), command)
+            self.assertIn(f"if: matrix.suite == '{suite}'", owners[0])
+        self.assertIn("name: playwright-report-${{ matrix.suite }}", job)
+
+    def test_php_syntax_check_uses_every_core_one_file_per_process(self) -> None:
+        makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+        lint = makefile.split("\nphp-lint:\n", 1)[1].split("\n\n", 1)[0]
+        # PHP before 8.3 lints only the first file given to `php -l`.
+        self.assertIn("xargs -0 -n 1 -P", lint)
+        self.assertIn("php -l", lint)
+
+
+if __name__ == "__main__":
+    unittest.main()

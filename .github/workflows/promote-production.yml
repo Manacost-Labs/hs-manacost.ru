@@ -12,6 +12,11 @@ on:
         required: false
         default: false
         type: boolean
+      automatic:
+        description: Queued by Deploy staging; skipped unless newer than production and staged after the last manual promotion
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -26,12 +31,17 @@ jobs:
     runs-on: [self-hosted, linux, x64, hs-manacost-production]
     outputs:
       commit_sha: ${{ steps.validate.outputs.commit_sha }}
+      deploy: ${{ steps.validate.outputs.deploy }}
     steps:
       - name: Require an exact commit and successful staging deployment
         id: validate
         uses: actions/github-script@v8
         env:
           REQUESTED_SHA: ${{ inputs.commit_sha }}
+          AUTOMATIC: ${{ inputs.automatic && 'true' || 'false' }}
+          # Best effort only: a queued run may keep the value from when it was
+          # queued. Pausing therefore also cancels queued runs (see AGENTS.md).
+          AUTO_PROMOTE: ${{ vars.MANACOST_AUTO_PROMOTE }}
         with:
           script: |
             const sha = process.env.REQUESTED_SHA.trim().toLowerCase();
@@ -55,6 +65,7 @@ jobs:
             });
 
             let verified = false;
+            let stagedAt = null;
             for (const deployment of deployments) {
               const statuses = await github.rest.repos.listDeploymentStatuses({
                 owner: context.repo.owner,
@@ -64,6 +75,7 @@ jobs:
               });
               if (statuses.data.some((status) => status.state === 'success')) {
                 verified = true;
+                stagedAt = Date.parse(deployment.created_at);
                 break;
               }
             }
@@ -73,9 +85,94 @@ jobs:
               return;
             }
             core.setOutput('commit_sha', sha);
+            if (process.env.AUTOMATIC !== 'true') {
+              core.setOutput('deploy', 'true');
+              return;
+            }
+
+            // Automatic promotions run only forward and never undo a manual
+            // promotion (rollback/hotfix) started after their staging verification.
+            // This runs inside the production concurrency group, so the records
+            // below describe what production actually runs now.
+            const skip = (reason) => {
+              core.notice(`Automatic promotion of ${sha} skipped: ${reason}.`);
+              core.setOutput('deploy', 'false');
+            };
+            if (process.env.AUTO_PROMOTE === 'false') {
+              return skip('MANACOST_AUTO_PROMOTE is false');
+            }
+            const isAutomatic = (deployment) => {
+              const payload = typeof deployment.payload === 'string'
+                ? JSON.parse(deployment.payload || '{}')
+                : deployment.payload || {};
+              return payload.automatic === true;
+            };
+            let current = null; // newest successful promotion
+            let manual = null; // newest manual promotion, whatever its outcome
+            let truncated = false;
+            let pages = 0;
+            const history = github.paginate.iterator(github.rest.repos.listDeployments, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              environment: 'production',
+              per_page: 100,
+            });
+            for await (const page of history) {
+              for (const deployment of page.data) {
+                // Job-environment records carry a branch ref, not a deployed SHA.
+                if (deployment.ref !== deployment.sha) {
+                  continue;
+                }
+                // A manual run records itself before deploying, so even a failed
+                // rollback that already changed production blocks older requests.
+                manual = manual || (isAutomatic(deployment) ? null : deployment);
+                if (!current) {
+                  const statuses = await github.rest.repos.listDeploymentStatuses({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    deployment_id: deployment.id,
+                    per_page: 100,
+                  });
+                  if (statuses.data.some((status) => status.state === 'success')) {
+                    current = deployment;
+                  }
+                }
+                if (current && manual) {
+                  break;
+                }
+              }
+              if (current && manual) {
+                break;
+              }
+              if (++pages >= 5) {
+                truncated = true;
+                break;
+              }
+            }
+
+            if (manual && stagedAt <= Date.parse(manual.created_at)) {
+              return skip(`it was staged before the manual promotion of ${manual.sha}`);
+            }
+            if (!current && truncated) {
+              return skip('the production revision is not in the inspected history');
+            }
+            if (current) {
+              // 'identical' (already in production) and 'behind' both stop here.
+              const comparison = await github.rest.repos.compareCommitsWithBasehead({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                basehead: `${current.sha}...${sha}`,
+                per_page: 1,
+              });
+              if (comparison.data.status !== 'ahead') {
+                return skip(`production ${current.sha} is not its ancestor`);
+              }
+            }
+            core.setOutput('deploy', 'true');
 
   deploy:
     needs: verify-staging
+    if: needs.verify-staging.outputs.deploy == 'true'
     runs-on: [self-hosted, linux, x64, hs-manacost-production]
     environment:
       name: production
@@ -97,6 +194,37 @@ jobs:
       - name: Run quality gate again
         run: make check
 
+      # Recorded before the runtime changes: a manual record is the barrier that
+      # keeps queued automatic promotions from undoing a rollback, even a failed one.
+      - name: Record production deployment start
+        id: record
+        uses: actions/github-script@v8
+        env:
+          DEPLOY_SHA: ${{ needs.verify-staging.outputs.commit_sha }}
+          AUTOMATIC: ${{ inputs.automatic && 'true' || 'false' }}
+        with:
+          script: |
+            const automatic = process.env.AUTOMATIC === 'true';
+            const deployment = await github.rest.repos.createDeployment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              ref: process.env.DEPLOY_SHA,
+              environment: 'production',
+              auto_merge: false,
+              required_contexts: [],
+              payload: { automatic },
+              description: automatic ? 'Automatic promotion' : 'Manual promotion',
+              transient_environment: false,
+              production_environment: true,
+            });
+            await github.rest.repos.createDeploymentStatus({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              deployment_id: deployment.data.id,
+              state: 'in_progress',
+            });
+            core.setOutput('id', deployment.data.id);
+
       - name: Deploy the verified revision
         env:
           DEPLOY_SHA: ${{ needs.verify-staging.outputs.commit_sha }}
@@ -107,3 +235,23 @@ jobs:
         env:
           MANACOST_SKIP_NOVOSIBIRSK: ${{ inputs.skip_novosibirsk || false }}
         run: ./ops/smoke-check.sh production
+
+      - name: Record production deployment outcome
+        if: always() && steps.record.outputs.id
+        uses: actions/github-script@v8
+        env:
+          DEPLOYMENT_ID: ${{ steps.record.outputs.id }}
+          JOB_STATUS: ${{ job.status }}
+        with:
+          script: |
+            const succeeded = process.env.JOB_STATUS === 'success';
+            await github.rest.repos.createDeploymentStatus({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              deployment_id: Number(process.env.DEPLOYMENT_ID),
+              state: succeeded ? 'success' : 'failure',
+              environment_url: 'https://hs-manacost.ru',
+              description: succeeded
+                ? 'Verified on .ru, .com, origin and RU proxies'
+                : 'Promotion or smoke-check failed; production may be partially changed',
+            });
