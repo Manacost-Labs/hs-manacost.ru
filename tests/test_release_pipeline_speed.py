@@ -150,6 +150,18 @@ class StagingQueuesPromotionTests(unittest.TestCase):
         self.assertIn("vars.MANACOST_NSK_MAINTENANCE == 'true'", step)
 
 
+class StagingQueueTests(unittest.TestCase):
+    def test_skipped_pull_request_runs_cannot_replace_a_pending_main_deployment(self) -> None:
+        staging = (WORKFLOWS / "deploy-staging.yml").read_text(encoding="utf-8")
+        header, jobs = staging.split("\njobs:\n", 1)
+        self.assertNotIn("concurrency:", header)
+        deploy = jobs.split("    steps:\n", 1)[0]
+        self.assertIn(
+            "    concurrency:\n      group: hs-manacost-staging\n      cancel-in-progress: false\n",
+            deploy,
+        )
+
+
 class AutomaticPromotionGateTests(unittest.TestCase):
     def test_unverified_revision_is_rejected(self) -> None:
         calls = promote([], statuses={"1": ["failure"]})
