@@ -180,6 +180,21 @@ hs_integration_assert(
 $index_again = Unified_HS_Deck_Feed_Index::reindex_posts($index_old_ids, false);
 hs_integration_assert($index_again['stats'] === 0 && $index_again['modes'] === array(), 'reindex is not idempotent');
 
+// deckview publishes streamer decks from 16 games on; the feed must show them, not only 20+.
+$index_min_games_shown = $index_new_deck('Feed Index Sixteen Games Deck', 11);
+update_post_meta($index_min_games_shown, '_deck_wins', 11);
+update_post_meta($index_min_games_shown, '_deck_losses', 5);
+$index_min_games_hidden = $index_new_deck('Feed Index Fifteen Games Deck', 12);
+update_post_meta($index_min_games_hidden, '_deck_wins', 9);
+update_post_meta($index_min_games_hidden, '_deck_losses', 6);
+$index_filter_decks = new ReflectionMethod($index_manager, 'filter_decks');
+$index_filter_decks->setAccessible(true);
+hs_integration_assert(
+    array_map('intval', $index_filter_decks->invoke($index_manager, array($index_min_games_shown, $index_min_games_hidden, $index_empty_deck)))
+        === array($index_min_games_shown, $index_empty_deck),
+    'feed hides decks with 16+ games or shows decks with fewer games than deckview publishes'
+);
+
 // Deleting a deck must not leave recreated sort keys behind.
 foreach ($index_ids as $index_id) {
     wp_delete_post($index_id, true);
