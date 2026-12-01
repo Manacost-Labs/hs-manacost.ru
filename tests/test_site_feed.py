@@ -29,7 +29,7 @@ class SiteFeedTest(unittest.TestCase):
         css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
         for block in re.findall(r"([^{}]+)\{", css):
             selector = block.strip()
-            if selector.startswith("@media"):
+            if selector.startswith(("@media", "@keyframes")) or selector in ("from", "to"):
                 continue
             for part in selector.split(","):
                 self.assertTrue(part.strip().startswith("#hs-site-feed"), f"Unscoped rule: {part.strip()[:80]}")

@@ -66,13 +66,14 @@ final class HS_Site_Feed_Query {
 	}
 
 	/**
-	 * One page of the feed for a parsed request.
+	 * One page of the feed for a parsed request, without the posts of the top block.
 	 *
 	 * @param array{tip: string, klass: string, page: int} $request Parsed request.
+	 * @param int[]                                        $pinned Ids shown in the top block.
 	 * @return array{posts: WP_Post[], pages: int}
 	 */
-	public static function feed( array $request ): array {
-		$after_top = '' === $request['tip'];
+	public static function feed( array $request, array $pinned ): array {
+		$pinned = array_values( array_filter( $pinned, static fn( int $id ): bool => $id > 0 ) );
 		if ( $request['page'] > HS_Site_Feed_Model::MAX_PAGE ) {
 			return array(
 				'posts' => array(),
@@ -81,7 +82,8 @@ final class HS_Site_Feed_Query {
 		}
 		$args     = array(
 			'posts_per_page' => HS_Site_Feed_Model::PER_PAGE,
-			'offset'         => HS_Site_Feed_Model::offset( $request['page'], $after_top ),
+			'offset'         => HS_Site_Feed_Model::offset( $request['page'] ),
+			'post__not_in'   => $pinned,
 		);
 		$taxonomy = array();
 		$groups   = array(
@@ -109,7 +111,7 @@ final class HS_Site_Feed_Query {
 			$args['tax_query'] = $taxonomy; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- one page of an indexed listing.
 		}
 		// Filter pages skip the page cache; keep their result until any post or term changes.
-		$key    = 'feed-' . md5( (string) wp_json_encode( $request ) ) . '-' . wp_cache_get_last_changed( 'posts' ) . '-' . wp_cache_get_last_changed( 'terms' );
+		$key    = 'feed-' . md5( (string) wp_json_encode( array( $request, $pinned ) ) ) . '-' . wp_cache_get_last_changed( 'posts' ) . '-' . wp_cache_get_last_changed( 'terms' );
 		$cached = wp_cache_get( $key, 'hs_site_feed' );
 		if ( is_array( $cached ) && isset( $cached['ids'], $cached['found'] ) && is_array( $cached['ids'] ) ) {
 			$ids   = array_map( 'intval', $cached['ids'] );
@@ -130,7 +132,7 @@ final class HS_Site_Feed_Query {
 		}
 		return array(
 			'posts' => self::by_ids( $ids ),
-			'pages' => HS_Site_Feed_Model::page_count( $found, $after_top ),
+			'pages' => HS_Site_Feed_Model::page_count( $found ),
 		);
 	}
 

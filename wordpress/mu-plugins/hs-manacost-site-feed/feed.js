@@ -1,6 +1,7 @@
 /**
  * «Лента сайта»: relative day names, «Новое» since the previous visit, compact view,
- * and in-place filters, pages and «Загрузить ещё». Every link also works without this script.
+ * and smooth in-place tabs, crests and pages. The latest articles above stay put.
+ * Every link also works without this script.
  */
 ( () => {
 	'use strict';
@@ -12,6 +13,7 @@
 	const SEEN = 'hsSiteFeedSeen';
 	const PREVIOUS = 'hsSiteFeedPrevious';
 	const VIEW = 'hsSiteFeedView';
+	const calm = window.matchMedia && window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
 	const read = ( store, key ) => {
 		try {
 			return window[ store ].getItem( key );
@@ -87,6 +89,55 @@
 		}
 	};
 
+	// The tab underline slides to the chosen tab.
+	const tabs = root.querySelector( '[data-feed-tabs]' );
+	let bar = null;
+	const placeBar = () => {
+		if ( ! tabs ) {
+			return;
+		}
+		if ( ! bar ) {
+			bar = document.createElement( 'span' );
+			bar.className = 'hs-sf-filters__bar';
+			bar.setAttribute( 'aria-hidden', 'true' );
+			tabs.append( bar );
+			tabs.classList.add( 'hs-sf-filters--js' );
+		}
+		const current = tabs.querySelector( 'a[aria-current]' );
+		if ( ! current ) {
+			bar.style.opacity = '0';
+			return;
+		}
+		bar.style.opacity = '1';
+		bar.style.width = current.offsetWidth + 'px';
+		bar.style.transform = 'translate(' + current.offsetLeft + 'px,' + ( current.offsetTop + current.offsetHeight - 2 ) + 'px)';
+	};
+	// On phones the tabs scroll sideways: bring the chosen one into view (only when it changes).
+	const revealTab = () => {
+		const current = tabs ? tabs.querySelector( 'a[aria-current]' ) : null;
+		if ( ! current || tabs.scrollWidth <= tabs.clientWidth ) {
+			return;
+		}
+		const left = current.offsetLeft - 16;
+		if ( left < tabs.scrollLeft || current.offsetLeft + current.offsetWidth > tabs.scrollLeft + tabs.clientWidth ) {
+			tabs.scrollTo( { left: Math.max( 0, left ), behavior: calm ? 'auto' : 'smooth' } );
+		}
+	};
+	const markTab = ( href ) => {
+		if ( ! tabs ) {
+			return;
+		}
+		tabs.querySelectorAll( 'a[data-feed-nav]' ).forEach( ( link ) => {
+			if ( link.getAttribute( 'href' ) === href ) {
+				link.setAttribute( 'aria-current', 'page' );
+			} else {
+				link.removeAttribute( 'aria-current' );
+			}
+		} );
+		placeBar();
+		revealTab();
+	};
+
 	const fetchFeed = async ( url, controller ) => {
 		const timer = setTimeout( () => controller.abort(), 10000 );
 		try {
@@ -95,64 +146,106 @@
 				throw new Error( 'feed_' + response.status );
 			}
 			const page = new DOMParser().parseFromString( await response.text(), 'text/html' );
-			const main = page.querySelector( '#hs-site-feed [data-feed-main]' );
-			if ( ! main ) {
+			const list = page.querySelector( '#hs-site-feed [data-feed-list]' );
+			if ( ! list ) {
 				throw new Error( 'feed_markup' );
 			}
-			return { main, latest: page.querySelector( '#hs-site-feed .hs-sf-latest' ) };
+			const tab = page.querySelector( '#hs-site-feed [data-feed-tabs] a[aria-current]' );
+			return { list, tab: tab ? tab.getAttribute( 'href' ) : null, latest: page.querySelector( '#hs-site-feed .hs-sf-latest' ) };
 		} finally {
 			clearTimeout( timer );
 		}
 	};
 
-	// One navigation at a time: a newer click cancels the previous request and any pending «Загрузить ещё».
+	const heading = () => root.querySelector( '.hs-sf-bt--feed' );
+	const idsOf = ( scope ) => ( scope ? Array.from( scope.querySelectorAll( '[data-id]' ) ).map( ( node ) => node.dataset.id ).join( ',' ) : '' );
+	const scrollToFeed = () => {
+		const target = heading();
+		if ( target && target.getBoundingClientRect().top < 0 ) {
+			window.scrollTo( { top: target.getBoundingClientRect().top + window.scrollY - 16, behavior: calm ? 'auto' : 'smooth' } );
+		}
+	};
+
+	// One change at a time: a newer click cancels the previous request.
 	let request = 0;
 	let active = null;
+	let settling = null;
 	let rendered = window.location.pathname + window.location.search;
-	const show = async ( url, push, scroll ) => {
-		const current = root.querySelector( '[data-feed-main]' );
-		const focused = document.activeElement && current.contains( document.activeElement ) ? document.activeElement.getAttribute( 'href' ) : null;
+	const show = async ( url, options ) => {
+		if ( settling ) {
+			settling();
+		}
+		const list = root.querySelector( '[data-feed-list]' );
 		const ticket = ++request;
 		if ( active ) {
 			active.abort();
 		}
 		const controller = new AbortController();
 		active = controller;
-		current.setAttribute( 'aria-busy', 'true' );
+		if ( options.tab ) {
+			markTab( options.tab );
+		}
+		if ( options.page ) {
+			scrollToFeed();
+		}
+		// Hold the height so the page does not jump while the next rows load.
+		list.style.minHeight = list.offsetHeight + 'px';
+		list.setAttribute( 'aria-busy', 'true' );
 		try {
 			const next = await fetchFeed( url.href, controller );
 			if ( ticket !== request ) {
 				return;
 			}
-			const before = current.getBoundingClientRect().top;
+			const fresh = next.list;
+			prepare( fresh );
+			fresh.style.minHeight = list.style.minHeight;
+			list.replaceWith( fresh );
+			// A cached page may show an older top block: lists leave out the current newest posts, so keep both in step.
 			const latest = root.querySelector( '.hs-sf-latest' );
-			if ( next.latest && ! latest ) {
-				root.prepend( next.latest );
+			if ( latest && next.latest && idsOf( latest ) !== idsOf( next.latest ) ) {
 				prepare( next.latest );
-			} else if ( ! next.latest && latest ) {
-				latest.remove();
+				latest.replaceWith( next.latest );
 			}
-			prepare( next.main );
-			current.replaceWith( next.main );
 			applyView();
+			markTab( next.tab );
 			rendered = url.pathname + url.search;
-			if ( push ) {
+			if ( options.push ) {
 				window.history.pushState( { hsSiteFeed: true }, '', url.href );
 			}
-			if ( scroll ) {
-				if ( next.main.getBoundingClientRect().top < 0 ) {
-					next.main.scrollIntoView( { block: 'start' } );
+			let timer = 0;
+			const settle = () => {
+				clearTimeout( timer );
+				fresh.classList.remove( 'hs-sf-list--in' );
+				fresh.style.minHeight = '';
+				if ( settling === settle ) {
+					settling = null;
 				}
+			};
+			settling = settle;
+			if ( calm ) {
+				settle();
 			} else {
-				// Keep the tabs where the reader clicked them when the block above appears or disappears.
-				window.scrollBy( 0, next.main.getBoundingClientRect().top - before );
+				fresh.classList.add( 'hs-sf-list--in' );
+				fresh.addEventListener( 'animationend', ( event ) => {
+					if ( event.target === fresh ) {
+						settle();
+					}
+				} );
+				timer = setTimeout( settle, 600 );
 			}
-			const target = ( focused && Array.from( next.main.querySelectorAll( 'a[href]' ) ).find( ( link ) => link.getAttribute( 'href' ) === focused ) ) || next.main.querySelector( 'h1' );
-			if ( target ) {
-				if ( 'H1' === target.tagName ) {
-					target.setAttribute( 'tabindex', '-1' );
+			// A crest or page link was replaced with the list: keep keyboard focus nearby.
+			if ( options.focus ) {
+				const links = Array.from( fresh.querySelectorAll( 'a[href]' ) );
+				const head = heading();
+				const target = links.find( ( link ) => link.getAttribute( 'href' ) === options.focus.href )
+					|| ( options.focus.label && links.find( ( link ) => link.getAttribute( 'aria-label' ) === options.focus.label ) )
+					|| ( head ? head.querySelector( 'h1' ) : null );
+				if ( target ) {
+					if ( 'H1' === target.tagName ) {
+						target.setAttribute( 'tabindex', '-1' );
+					}
+					target.focus( { preventScroll: true } );
 				}
-				target.focus( { preventScroll: true } );
 			}
 		} catch ( error ) {
 			if ( ticket === request ) {
@@ -165,59 +258,6 @@
 		}
 	};
 
-	const more = async ( link, url ) => {
-		if ( link.getAttribute( 'aria-busy' ) ) {
-			return;
-		}
-		const ticket = request;
-		link.setAttribute( 'aria-busy', 'true' );
-		link.textContent = 'Загружаем…';
-		try {
-			const next = await fetchFeed( url.href, new AbortController() );
-			if ( ticket !== request || ! link.isConnected ) {
-				return;
-			}
-			const rows = root.querySelector( '[data-feed-rows]' );
-			const incoming = next.main.querySelector( '[data-feed-rows]' );
-			const seen = new Set( Array.from( rows.querySelectorAll( '[data-id]' ) ).map( ( row ) => row.dataset.id ) );
-			const days = rows.querySelectorAll( '.hs-sf-day' );
-			let lastDay = days.length ? days[ days.length - 1 ].dataset.day : '';
-			let heading = null;
-			// Rows already shown (posts published meanwhile shift the offset) are skipped, with their empty headings.
-			Array.from( incoming.children ).forEach( ( node ) => {
-				if ( node.classList.contains( 'hs-sf-day' ) ) {
-					heading = node;
-					return;
-				}
-				if ( node.dataset.id && seen.has( node.dataset.id ) ) {
-					return;
-				}
-				if ( heading && heading.dataset.day !== lastDay ) {
-					rows.append( heading );
-					lastDay = heading.dataset.day;
-				}
-				heading = null;
-				rows.append( node );
-			} );
-			prepare( rows );
-			const nextMore = next.main.querySelector( '[data-feed-more]' );
-			if ( nextMore ) {
-				link.replaceWith( nextMore );
-			} else {
-				link.remove();
-			}
-			const pager = root.querySelector( '.hs-sf-pager' );
-			const nextPager = next.main.querySelector( '.hs-sf-pager' );
-			if ( pager && nextPager ) {
-				pager.replaceWith( nextPager );
-			}
-		} catch ( error ) {
-			if ( ticket === request && link.isConnected ) {
-				window.location.assign( url.href );
-			}
-		}
-	};
-
 	root.addEventListener( 'click', ( event ) => {
 		const button = event.target.closest( 'button[data-view]' );
 		if ( button ) {
@@ -226,30 +266,61 @@
 			applyView();
 			return;
 		}
-		const link = event.target.closest( 'a[data-feed-nav], a[data-feed-more]' );
+		const link = event.target.closest( 'a[data-feed-nav]' );
 		if ( ! link || event.defaultPrevented || 0 !== event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ) {
 			return;
 		}
 		const url = new URL( link.href, window.location.href );
-		if ( url.origin !== window.location.origin || url.pathname !== window.location.pathname ) {
+		// Markup from an older cached page has no swappable list: let the link navigate.
+		if ( url.origin !== window.location.origin || url.pathname !== window.location.pathname || ! root.querySelector( '[data-feed-list]' ) ) {
 			return;
 		}
 		event.preventDefault();
-		if ( link.hasAttribute( 'data-feed-more' ) ) {
-			more( link, url );
-		} else {
-			show( url, true, ! link.closest( '.hs-sf-filters, .hs-sf-classes' ) );
+		if ( url.pathname + url.search === rendered && ! active ) {
+			return;
 		}
+		const inTabs = Boolean( link.closest( '[data-feed-tabs]' ) );
+		const inPager = Boolean( link.closest( '.hs-sf-pager' ) );
+		show( url, {
+			push: true,
+			tab: inTabs ? link.getAttribute( 'href' ) : null,
+			page: inPager,
+			focus: inTabs ? null : { href: link.getAttribute( 'href' ), label: link.getAttribute( 'aria-label' ) },
+		} );
 	} );
 	window.addEventListener( 'popstate', () => {
 		// Hash-only history entries keep the rows that are already on screen.
-		if ( window.location.pathname + window.location.search !== rendered ) {
-			show( new URL( window.location.href ), false, false );
+		if ( window.location.pathname + window.location.search !== rendered && root.querySelector( '[data-feed-list]' ) ) {
+			show( new URL( window.location.href ), { push: false, tab: null, page: false, focus: null } );
 		}
 	} );
+	// Re-measure the underline when tab widths change: resize, late fonts or styles.
+	let frame = 0;
+	const remeasure = () => {
+		if ( ! frame ) {
+			frame = window.requestAnimationFrame( () => {
+				frame = 0;
+				placeBar();
+			} );
+		}
+	};
+	window.addEventListener( 'resize', remeasure );
+	if ( tabs && window.ResizeObserver ) {
+		new window.ResizeObserver( remeasure ).observe( tabs );
+	}
+	if ( document.fonts && document.fonts.ready ) {
+		document.fonts.ready.then( remeasure );
+	}
 
 	prepare( root );
 	applyView();
+	placeBar();
+	// Enable the sliding animation only after the first placement.
+	window.requestAnimationFrame( () => {
+		if ( tabs ) {
+			tabs.classList.add( 'hs-sf-filters--ready' );
+		}
+	} );
 	// A prerendered page has not been seen yet.
 	if ( document.prerendering ) {
 		document.addEventListener( 'prerenderingchange', remember, { once: true } );
