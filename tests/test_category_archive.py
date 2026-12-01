@@ -54,8 +54,15 @@ class CategoryArchiveTest(unittest.TestCase):
             self.assertTrue((PLUGIN / "crests" / f"{name}.webp").is_file(), name)
         for name in ("heroes-838", "heroes-1676", "battlegrounds-820", "battlegrounds-1640"):
             self.assertTrue((PLUGIN / "art" / f"{name}.webp").is_file(), name)
+        archive = (PLUGIN / "archive.php").read_text(encoding="utf-8")
+        block = archive[archive.index("public const ARTS"):archive.index(");", archive.index("public const ARTS"))]
+        keys = re.findall(r"'([a-z-]+)'\s*=>\s*array", block)
+        self.assertGreaterEqual(len(keys), 20)
+        for key in keys:
+            for size in ("700", "1400"):
+                self.assertTrue((PLUGIN / "art" / f"{key}-{size}.webp").is_file(), f"{key}-{size}")
         total = sum(p.stat().st_size for p in (PLUGIN / "art").iterdir())
-        self.assertLess(total, 1_000_000)
+        self.assertLess(total, 2_600_000)
 
 
 if __name__ == "__main__":

@@ -17,6 +17,31 @@ final class HS_Category_Archive {
 	public const VERSION = '1.0.0';
 	public const POPULAR = 'popular';
 
+	/** Bundled card art: width and height of the large file, horizontal focus on phones (%). */
+	public const ARTS = array(
+		'ragnaros'         => array( 1400, 467, 60 ),
+		'gurubashi'        => array( 1319, 439, 45 ),
+		'reno'             => array( 1200, 400, 45 ),
+		'brawl'            => array( 1400, 466, 50 ),
+		'deathwing'        => array( 862, 287, 50 ),
+		'ysera'            => array( 1018, 339, 55 ),
+		'brann'            => array( 1200, 400, 45 ),
+		'cho'              => array( 1024, 341, 50 ),
+		'elise'            => array( 1200, 400, 50 ),
+		'leeroy'           => array( 1050, 350, 40 ),
+		'arcane-intellect' => array( 1371, 457, 50 ),
+		'millhouse'        => array( 721, 240, 50 ),
+		'novice-engineer'  => array( 1400, 466, 60 ),
+		'sylvanas'         => array( 1068, 356, 50 ),
+		'harrison'         => array( 882, 294, 50 ),
+		'finley'           => array( 1000, 333, 50 ),
+		'onyxia'           => array( 750, 250, 55 ),
+		'malygos'          => array( 750, 250, 60 ),
+		'tirion'           => array( 800, 266, 45 ),
+		'kelthuzad'        => array( 1024, 341, 50 ),
+		'alexstrasza'      => array( 1042, 347, 40 ),
+	);
+
 	/** Hook everything unless the kill switch is set. */
 	public static function register(): void {
 		if ( defined( 'HS_CATEGORY_ARCHIVE_DISABLED' ) && HS_CATEGORY_ARCHIVE_DISABLED ) {
@@ -206,7 +231,7 @@ final class HS_Category_Archive {
 	 *
 	 * @param string $key  Art key.
 	 * @param string $base Plugin URL.
-	 * @return array{kind: string, src: string, srcset: string, sizes: string, width: int, height: int}
+	 * @return array{kind: string, src: string, srcset: string, sizes: string, width: int, height: int, focus: int}
 	 */
 	public static function art( string $key, string $base ): array {
 		if ( str_starts_with( $key, 'class-' ) && is_readable( __DIR__ . '/art/' . $key . '.webp' ) ) {
@@ -217,6 +242,19 @@ final class HS_Category_Archive {
 				'sizes'  => '',
 				'width'  => 512,
 				'height' => 512,
+				'focus'  => 50,
+			);
+		}
+		if ( isset( self::ARTS[ $key ] ) ) {
+			list( $width, $height, $focus ) = self::ARTS[ $key ];
+			return array(
+				'kind'   => 'wide',
+				'src'    => $base . 'art/' . $key . '-700.webp',
+				'srcset' => $base . 'art/' . $key . '-700.webp 700w, ' . $base . 'art/' . $key . '-1400.webp ' . $width . 'w',
+				'sizes'  => '(max-width: 640px) 100vw, 820px',
+				'width'  => $width,
+				'height' => $height,
+				'focus'  => $focus,
 			);
 		}
 		if ( 'battlegrounds' === $key ) {
@@ -227,6 +265,7 @@ final class HS_Category_Archive {
 				'sizes'  => '(max-width: 640px) 100vw, 820px',
 				'width'  => 1640,
 				'height' => 630,
+				'focus'  => 50,
 			);
 		}
 		return array(
@@ -236,6 +275,7 @@ final class HS_Category_Archive {
 			'sizes'  => '(max-width: 640px) 200vw, 838px',
 			'width'  => 1676,
 			'height' => 432,
+			'focus'  => 100,
 		);
 	}
 

@@ -27,9 +27,34 @@ final class HS_Category_Archive_Data {
 		'warrior-hearthstone'     => 'warrior',
 	);
 
-	/** Rubric subtrees with their own header art; everything else uses the hero line-up. */
+	/**
+	 * Header art per rubric (classic Hearthstone card art); sub-rubrics inherit their parent's art.
+	 * Class rubrics use their hero, anything unlisted the hero line-up.
+	 */
 	public const ART_BY_SLUG = array(
-		'polya-srazhenij' => 'battlegrounds',
+		'novosti'                => 'heroes',
+		'polya-srazhenij'        => 'battlegrounds',
+		'top-decks-article'      => 'ragnaros',
+		'arena-hearthstone'      => 'gurubashi',
+		'volnyj-rezhim'          => 'reno',
+		'pot'                    => 'brawl',
+		'vip'                    => 'deathwing',
+		'meta-game'              => 'ysera',
+		'gajdy-hearthstone'      => 'brann',
+		'bluepost'               => 'cho',
+		'new-dopolnenie'         => 'elise',
+		'video-hearthstone'      => 'leeroy',
+		'analitika-hearthstone'  => 'arcane-intellect',
+		'fun-kolodi'             => 'millhouse',
+		'new-player-hearthstone' => 'novice-engineer',
+		'istoriya'               => 'sylvanas',
+		'delaem-kolodu-deshevle' => 'harrison',
+		'priklyuchenie'          => 'finley',
+		'klassicheskij-rezhim'   => 'onyxia',
+		'class_in_meta'          => 'malygos',
+		'duels'                  => 'tirion',
+		'tvist'                  => 'kelthuzad',
+		'naemniki'               => 'alexstrasza',
 	);
 
 	public const VIP_SLUG      = 'vip';
@@ -70,7 +95,7 @@ final class HS_Category_Archive_Data {
 		/**
 		 * Filters the header art of a category page.
 		 *
-		 * @param string  $key  Art key: heroes, battlegrounds or class-{class}.
+		 * @param string  $key  Art key: heroes, battlegrounds, class-{class} or a key of HS_Category_Archive::ARTS.
 		 * @param WP_Term $term Category.
 		 */
 		$filtered = apply_filters( 'hs_category_archive_art', $key, $term );

@@ -45,6 +45,8 @@ $T = array(
 	1591 => new WP_Term( 1591, 'Блюпост', 'bluepost', 0, 376 ),
 	14   => new WP_Term( 14, 'Арена', 'arena-hearthstone', 7, 106 ),
 	2006 => new WP_Term( 2006, 'Vip Раздел', 'vip', 0, 638 ),
+	2105 => new WP_Term( 2105, 'Подборка колод', 'top-decks-article', 0, 520 ),
+	2103 => new WP_Term( 2103, 'Анти-гайды', 'anti-guides', 7, 26 ),
 );
 $GLOBALS['T'] = $T;
 function get_term( $id, $tax = '' ) { return $GLOBALS['T'][ (int) $id ] ?? null; }
@@ -91,6 +93,16 @@ require $root . '/archive.php';
 check( 'class-mage' === HS_Category_Archive_Data::art_key( $T[13] ), 'class art' );
 check( 'battlegrounds' === HS_Category_Archive_Data::art_key( $T[2267] ), 'BG art is inherited' );
 check( 'heroes' === HS_Category_Archive_Data::art_key( $T[26] ), 'news uses the hero line-up' );
+check( 'ragnaros' === HS_Category_Archive_Data::art_key( $T[2105] ) && 'gurubashi' === HS_Category_Archive_Data::art_key( $T[14] ) && 'deathwing' === HS_Category_Archive_Data::art_key( $T[2006] ), 'each main rubric has its own art' );
+check( 'brann' === HS_Category_Archive_Data::art_key( $T[7] ) && 'brann' === HS_Category_Archive_Data::art_key( $T[2103] ), 'unlisted sub-rubrics inherit the parent art' );
+$keys = array_values( HS_Category_Archive_Data::ART_BY_SLUG );
+check( count( array_unique( $keys ) ) === count( $keys ), 'no two rubrics share an art' );
+foreach ( $keys as $key ) {
+	check( in_array( $key, array( 'heroes', 'battlegrounds' ), true ) || isset( HS_Category_Archive::ARTS[ $key ] ), 'art is bundled: ' . $key );
+}
+$wide = HS_Category_Archive::art( 'ragnaros', 'https://example.test/p/' );
+check( 'wide' === $wide['kind'] && 60 === $wide['focus'] && str_contains( $wide['srcset'], 'ragnaros-700.webp 700w' ) && str_contains( $wide['srcset'], 'ragnaros-1400.webp 1400w' ), 'card art srcset' );
+check( str_contains( HS_Category_Archive::art( 'deathwing', 'https://example.test/p/' )['srcset'], 'deathwing-1400.webp 862w' ), 'srcset uses the real width of small originals' );
 $GLOBALS['filters']['hs_category_archive_art'] = fn( $key ) => '../evil';
 check( 'heroes' === HS_Category_Archive_Data::art_key( $T[26] ), 'unsafe filter value ignored' );
 unset( $GLOBALS['filters'] );
@@ -112,7 +124,7 @@ check( 1 === count( array_filter( $tabs, fn( $t ) => $t['current'] ) ) && 'Га�
 $tabs = HS_Category_Archive_Data::tabs( $T[13], 198 );
 check( 'Все классы' === $tabs[0]['label'] && array( 'deathknight', 'mage', 'warrior' ) === array_values( array_filter( array_column( $tabs, 'crest' ) ) ), 'class crests in game order' );
 $tabs = HS_Category_Archive_Data::tabs( $T[7], 3911 );
-check( array( 'Все', 'Интересные и Фан-колоды', 'Арена' ) === array_slice( array_column( $tabs, 'label' ), 0, 3 ) && 'deathknight' === $tabs[3]['crest'], 'guides: text rubrics first, then crests' );
+check( array( 'Все', 'Интересные и Фан-колоды', 'Арена' ) === array_slice( array_column( $tabs, 'label' ), 0, 3 ) && 'Анти-гайды' === $tabs[3]['label'] && 'deathknight' === $tabs[4]['crest'], 'guides: text rubrics first, then crests' );
 
 // A stand-alone rubric shows related rubrics; the aggregate query runs once and is cached.
 $tabs = HS_Category_Archive_Data::tabs( $T[26], 1514 );
@@ -144,6 +156,11 @@ $head = HS_Category_Archive_View::head( $page );
 check( 1 === substr_count( $head, '<h1' ) && str_contains( $head, 'Новости &lt;b&gt;' ), 'one escaped H1' );
 check( str_contains( $head, "1\u{a0}514</b> материалов" ) && str_contains( $head, '<b>5</b> за 30 дней' ) && str_contains( $head, 'обновлено <b>29 ноября</b>' ), 'stats' );
 check( str_contains( $head, 'fetchpriority="high"' ) && str_contains( $head, 'aria-current="page">Все' ), 'art is high priority, current tab marked' );
+check( ! str_contains( $head, 'object-position' ), 'hero line-up keeps its CSS position' );
+$class_page = array_merge( $page, array( 'art' => HS_Category_Archive::art( 'class-mage', 'https://example.test/p/' ), 'crest' => 'https://example.test/p/crests/mage.webp', 'title' => 'Маг' ) );
+check( (bool) preg_match( '#<div class="hs-cat-head__titlerow"><img class="hs-cat-head__crest"[^>]*><h1 class="hs-cat-head__title">Маг</h1></div>#', HS_Category_Archive_View::head( $class_page ) ), 'class crest sits in the title line' );
+$card_page = array_merge( $page, array( 'art' => $wide ) );
+check( str_contains( HS_Category_Archive_View::head( $card_page ), 'style="object-position:60% 50%"' ), 'card art focus for phones' );
 $list = HS_Category_Archive_View::listing( $page );
 check( ! str_contains( $list, '<script>' ) && str_contains( $list, '&lt;script&gt;' ), 'titles are escaped' );
 check( str_contains( $list, 'data-month="2026-11"' ) && str_contains( $list, 'data-month="2026-10"' ) && str_contains( $list, '>Ноябрь 2026</h2>' ), 'month groups' );
