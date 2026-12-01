@@ -12,7 +12,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-add_action( 'su/ready', 'mcs_posts_grid_register' );
+add_action( 'init', 'mcs_posts_grid_register', 35 );
 add_action( 'init', 'mcs_posts_grid_register_assets' );
 add_action( 'wp_ajax_mcs_posts_grid', 'mcs_posts_grid_ajax' );
 add_action( 'wp_ajax_nopriv_mcs_posts_grid', 'mcs_posts_grid_ajax' );
@@ -31,6 +31,17 @@ function mcs_posts_grid_slider( $default, $min, $max, $name, $desc = '' ) {
 	return array( 'type' => 'slider', 'min' => $min, 'max' => $max, 'step' => 1, 'default' => $default, 'name' => $name, 'desc' => $desc );
 }
 
+/**
+ * Generator field for "taxonomy": the SU 7.5.3 taxonomy list has no "any" option, which is the default here.
+ */
+function mcs_posts_grid_taxonomy_field( $id, $field ) {
+	$field['values'] = array( 'any' => 'any' );
+	foreach ( get_taxonomies( array( 'public' => true ), 'objects' ) as $taxonomy ) {
+		$field['values'][ $taxonomy->name ] = $taxonomy->label;
+	}
+	return Su_Generator_Views::select( $id, $field );
+}
+
 function mcs_posts_grid_register() {
 	su_add_shortcode(
 		array(
@@ -42,7 +53,7 @@ function mcs_posts_grid_register() {
 			'desc'     => 'Записи сайта в адаптивной сетке или списке',
 			'atts'     => array(
 				'post_type'                => array( 'type' => 'post_type', 'multiple' => true, 'values' => array(), 'default' => 'post', 'name' => 'Тип записей', 'desc' => '' ),
-				'taxonomy'                 => array( 'type' => 'taxonomy', 'values' => array(), 'default' => 'any', 'name' => 'Таксономия', 'desc' => '«any» — без фильтра по таксономии.' ),
+				'taxonomy'                 => array( 'type' => 'mcs_taxonomy_any', 'callback' => 'mcs_posts_grid_taxonomy_field', 'values' => array(), 'default' => 'any', 'name' => 'Таксономия', 'desc' => '«any» — без фильтра по таксономии.' ),
 				'terms'                    => array( 'type' => 'term', 'multiple' => true, 'values' => array(), 'default' => '', 'name' => 'Термины', 'desc' => 'ID или ярлыки через запятую.' ),
 				'operator'                 => array( 'type' => 'select', 'values' => array( 'IN' => 'IN', 'NOT IN' => 'NOT IN', 'AND' => 'AND' ), 'default' => 'IN', 'name' => 'Условие для терминов', 'desc' => '' ),
 				'include'                  => array( 'default' => '', 'name' => 'Только записи (ID)', 'desc' => 'Через запятую.' ),

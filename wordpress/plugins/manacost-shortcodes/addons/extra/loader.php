@@ -3,8 +3,8 @@
  * Extra Shortcodes 1.8.2 integration (17 Pro shortcodes).
  *
  * The original add-on checked function_exists( 'su_add_shortcode' ) on plugins_loaded, but SU 7.x defines it
- * only on init:1, so the add-on silently registered nothing. Here the shortcodes are added on su/ready,
- * which fires right after the core is constructed and before shortcodes are registered (init:40).
+ * only on init:1, so the add-on silently registered nothing. Here the shortcodes are added on init:30, once the
+ * core exists (su/ready) and its default shortcodes are added (init:20), before registration (init:40).
  * License key, updater and admin notices of the original add-on are not included.
  */
 
@@ -24,8 +24,16 @@ add_action(
 	'su/ready',
 	function () {
 		require_once __DIR__ . '/includes/functions.php';
-		require_once __DIR__ . '/includes/shortcodes/0-all.php';
-		do_action( 'su/extra/ready', null );
+		// After the core shortcodes (init:20) and before registration (init:40): the same order as with
+		// SU 6.x, so the generator lists Extra shortcodes after the core ones.
+		add_action(
+			'init',
+			function () {
+				require_once __DIR__ . '/includes/shortcodes/0-all.php';
+				do_action( 'su/extra/ready', null );
+			},
+			30
+		);
 	}
 );
 

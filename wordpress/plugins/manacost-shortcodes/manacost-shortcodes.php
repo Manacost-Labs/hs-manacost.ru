@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Manacost Shortcodes
  * Description: Собственная копия Shortcodes Ultimate 7.9.3 вместе с дополнениями Extra Shortcodes 1.8.2 и Additional Skins 1.6.1. Те же шорткоды [su_*], та же разметка и тот же внешний вид. Только для hs-manacost.ru.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Manacost
@@ -16,7 +16,7 @@
 defined( 'ABSPATH' ) || exit;
 
 define( 'MCS_FILE', __FILE__ );
-define( 'MCS_VERSION', '1.0.0' );
+define( 'MCS_VERSION', '1.1.0' );
 
 /**
  * Original plugins that must be inactive: they declare the same classes, functions and shortcodes.
@@ -87,6 +87,15 @@ function mcs_bootstrap() {
 
 	require_once __DIR__ . '/addons/extra/loader.php';
 	require_once __DIR__ . '/addons/skins/loader.php';
+	// Shortcodes the original SU 7.5.3 did not have go last (init:35, after core and Extra), so the
+	// generator list keeps the original order: [su_conditional] (SU 7.9.x), [su_countdown], [su_posts_grid].
+	add_action(
+		'init',
+		function () {
+			require_once __DIR__ . '/includes/shortcodes/conditional.php';
+		},
+		35
+	);
 	require_once __DIR__ . '/modules/countdown/countdown.php';
 	require_once __DIR__ . '/modules/posts-grid/posts-grid.php';
 }

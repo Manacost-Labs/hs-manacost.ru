@@ -9,11 +9,12 @@
 | Часть | Откуда | Изменения |
 |---|---|---|
 | `includes/`, `inc/`, `vendor/`, `admin/` | Shortcodes Ultimate 7.9.3 (GPLv3) | Freemius удалён (`includes/compat-freemius.php` — заглушка `su_fs()`), реклама Pro, оценка плагина и маркетинговая страница «О плагине» убраны. CSS — из 7.5.3 (как на проде; в 7.9.3 у `su-dropcap` добавлен `!important`). |
-| `addons/extra/` | Extra Shortcodes 1.8.2 | Загрузка на `su/ready` (в оригинале шорткоды не регистрировались под ядром 7.x). Экранирование всех атрибутов (в оригинале XSS через атрибуты). У `su_testimonial` добавлены цвета из документации Pro: `text_color`, `background_color`, `cite_color`, `border_color`, `radius`. Лицензия, обновления и уведомления убраны. |
+| Генератор «Вставить шорткод» | Shortcodes Ultimate 7.5.3 | Тот же, что на сайте: `inc/core/generator.php`, `generator-views.php`, `admin/css/generator.css`, `includes/js/generator/index.js`, `inc/core/assets.php` — файлы 7.5.3 без изменений, кроме полей даты и времени (нужны только `su_countdown` и `su_conditional`). Порядок и группы шорткодов в списке как в 7.5.3; `su_conditional`, `su_countdown`, `su_posts_grid` — в конце списка. Кнопки «Улучшить до PRO» нет. |
+| `addons/extra/` | Extra Shortcodes 1.8.2 | Загрузка на `init:30` после шорткодов ядра (в оригинале шорткоды не регистрировались под ядром 7.x). Экранирование всех атрибутов (в оригинале XSS через атрибуты). У `su_testimonial` добавлены цвета из документации Pro: `text_color`, `background_color`, `cite_color`, `border_color`, `radius`. Лицензия, обновления и уведомления убраны. |
 | `addons/skins/` | Additional Skins 1.6.1 | 65 стилей для heading, spoiler, tabs, quote; код регистрации без изменений. Лицензия и обновления убраны. |
 | `modules/countdown/` | своя реализация по документации | `[su_countdown]`, 40 атрибутов, классы `sue-countdown-*`. |
 | `modules/posts-grid/` | своя реализация по документации | `[su_posts_grid]`, 40 атрибутов, AJAX-пагинация с подписью атрибутов, классы `sue-posts-grid-*`. |
-| `languages/` | wordpress.org (ядро 7.9.3), Extra, Skins | ru_RU. |
+| `languages/` | wordpress.org, Extra, Skins | ru_RU. Ядро — переводы 7.5.3, которые стоят на сайте (те же тексты в админке и на страницах), плюс строки 7.9.3 и наши переводы новых строк (`tools/merge_mo.py`). |
 
 Шорткоды: 58 тегов ядра (из них 5 устаревших: carousel, document, frame, screenr, slider), 17 Extra, 2 модуля —
 всего 77. Это все компоненты документации getshortcodes.com (69 статей-тегов) плюс служебные теги ядра.
@@ -37,3 +38,5 @@
 - `tools/render_diff.py` — HTML каждого тестового примера против оригинала (`tests/allowed-diffs.json` — разобранные отличия).
 - `tools/page_assets.py` — подключаемые CSS/JS и доступность всех файлов и картинок.
 - `npx playwright test` — пиксельное сравнение до и после кликов (1280 и 375 px), поведение `su_countdown` и `su_posts_grid`.
+- `tests/visual/admin-parity.spec.mjs` — генератор против оригинала: список, фильтры, поля каждого шорткода, вставленный текст, скриншоты.
+- `tools/showcase.py` — каталог всех компонентов на локальном сайте.

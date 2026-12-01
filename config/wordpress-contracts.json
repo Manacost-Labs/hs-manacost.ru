@@ -1522,7 +1522,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/manacost-shortcodes/inc/core/assets.php",
-        "line": 191
+        "line": 190
       },
       {
         "name": "home",
@@ -2138,7 +2138,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/manacost-shortcodes/includes/shortcodes/posts.php",
-        "line": 228
+        "line": 223
       },
       {
         "name": "spqi_descriptions",
@@ -2180,7 +2180,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/manacost-shortcodes/inc/core/assets.php",
-        "line": 180
+        "line": 179
       },
       {
         "name": "su_option_custom-css",
@@ -2264,7 +2264,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
-        "line": 656
+        "line": 399
       },
       {
         "name": "su_option_generator_access",
@@ -2292,14 +2292,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
-        "line": 1130
+        "line": 719
       },
       {
         "name": "su_option_prefix",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
-        "line": 1046
+        "line": 635
       },
       {
         "name": "su_option_prefix",
@@ -2313,42 +2313,42 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
-        "line": 182
+        "line": 176
       },
       {
         "name": "su_option_show_toolbar_button",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
-        "line": 181
+        "line": 175
       },
       {
         "name": "su_option_skin",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/manacost-shortcodes/inc/core/assets.php",
-        "line": 260
+        "line": 259
       },
       {
         "name": "su_option_skip",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
-        "line": 344
+        "line": 273
       },
       {
         "name": "su_option_skip",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
-        "line": 551
+        "line": 302
       },
       {
         "name": "su_option_supported_blocks",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
-        "line": 180
+        "line": 174
       },
       {
         "name": "su_option_unsafe_features",
@@ -2982,7 +2982,7 @@
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
-        "line": 33
+        "line": 31
       },
       {
         "name": "wp_ajax_su_generator_get_icons",
@@ -2996,7 +2996,7 @@
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
-        "line": 35
+        "line": 33
       },
       {
         "name": "wp_ajax_su_generator_get_taxonomies",
@@ -3021,20 +3021,6 @@
       },
       {
         "name": "wp_ajax_su_generator_remove_preset",
-        "resolved": true,
-        "api": "add_action",
-        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
-        "line": 34
-      },
-      {
-        "name": "wp_ajax_su_generator_search_posts",
-        "resolved": true,
-        "api": "add_action",
-        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
-        "line": 31
-      },
-      {
-        "name": "wp_ajax_su_generator_search_users",
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",

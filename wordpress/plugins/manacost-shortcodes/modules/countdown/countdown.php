@@ -11,7 +11,7 @@ defined( 'ABSPATH' ) || exit;
 
 define( 'MCS_COUNTDOWN_VERSION', '1.0.0' );
 
-add_action( 'su/ready', 'mcs_countdown_register' );
+add_action( 'init', 'mcs_countdown_register', 35 );
 add_action( 'init', 'mcs_countdown_register_assets' );
 
 function mcs_countdown_register_assets() {

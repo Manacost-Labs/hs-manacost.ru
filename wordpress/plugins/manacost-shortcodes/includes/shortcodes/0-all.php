@@ -2,8 +2,8 @@
 
 require_once su_get_plugin_path() . 'includes/shortcodes/heading.php';
 require_once su_get_plugin_path() . 'includes/shortcodes/tabs.php';
-require_once su_get_plugin_path() . 'includes/shortcodes/accordion.php';
 require_once su_get_plugin_path() . 'includes/shortcodes/spoiler.php';
+require_once su_get_plugin_path() . 'includes/shortcodes/accordion.php';
 require_once su_get_plugin_path() . 'includes/shortcodes/divider.php';
 require_once su_get_plugin_path() . 'includes/shortcodes/spacer.php';
 require_once su_get_plugin_path() . 'includes/shortcodes/highlight.php';
@@ -56,4 +56,3 @@ require_once su_get_plugin_path() . 'includes/shortcodes/post.php';
 require_once su_get_plugin_path() . 'includes/shortcodes/template.php';
 require_once su_get_plugin_path() . 'includes/shortcodes/qrcode.php';
 require_once su_get_plugin_path() . 'includes/shortcodes/scheduler.php';
-require_once su_get_plugin_path() . 'includes/shortcodes/conditional.php';
