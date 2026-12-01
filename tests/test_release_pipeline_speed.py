@@ -16,7 +16,7 @@ OLDER = "c" * 40
 # Runs an inline `actions/github-script` body against a recorded GitHub API.
 HARNESS = r"""
 const scenario = JSON.parse(process.argv[1]);
-const calls = { compare: [], dispatch: [], notice: [], failed: [], outputs: {} };
+const calls = { compare: [], dispatch: [], cancelled: [], notice: [], failed: [], outputs: {} };
 const list = ({ environment, ref }) => (scenario.deployments[environment] || [])
   .filter((deployment) => ref === undefined || deployment.ref === ref);
 const listDeployments = async (params) => ({ data: list(params) });
@@ -36,8 +36,22 @@ const github = { rest: {
   },
   actions: {
     createWorkflowDispatch: async (request) => { calls.dispatch.push(request); },
+    listWorkflowRuns: async ({ workflow_id, status }) => ({ data: { workflow_runs:
+      (scenario.workflowRuns || []).filter((run) => run.workflow === workflow_id
+        && (run.listedAs || [run.status]).includes(status)) } }),
+    cancelWorkflowRun: async ({ run_id }) => {
+      calls.cancelled.push(run_id);
+      const run = (scenario.workflowRuns || []).find((item) => item.id === run_id);
+      if (run.onCancel === 'finished-meanwhile') { run.status = 'completed'; throw new Error('409 conflict'); }
+      if (run.onCancel === 'rejected') { throw new Error('500 server error'); }
+      if (run.onCancel !== 'stuck') run.status = 'completed';
+    },
+    getWorkflowRun: async ({ run_id }) => ({
+      data: (scenario.workflowRuns || []).find((item) => item.id === run_id),
+    }),
   },
 } };
+global.setTimeout = (resolve) => resolve();
 github.paginate = async (method, params) => (await method(params)).data;
 github.paginate.iterator = async function* (method, params) {
   const all = (await method(params)).data;
@@ -55,6 +69,7 @@ Object.assign(process.env, scenario.env);
 const body = require('fs').readFileSync(0, 'utf8');
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 new AsyncFunction('github', 'context', 'core', body)(github, context, core)
+  .catch((error) => { calls.failed.push(String(error.message || error)); })
   .then(() => process.stdout.write(JSON.stringify(calls)));
 """
 
@@ -74,12 +89,13 @@ def step_script(filename: str, name: str) -> str:
     return textwrap.dedent("\n".join(block))
 
 
-def run_script(script: str, env: dict, deployments=None, compare=None, statuses=None):
+def run_script(script: str, env: dict, deployments=None, compare=None, statuses=None, workflow_runs=None):
     scenario = {
         "env": env,
         "deployments": deployments or {},
         "compare": compare or {},
         "statuses": statuses or {},
+        "workflowRuns": workflow_runs or [],
     }
     result = subprocess.run(
         ["node", "-e", HARNESS, json.dumps(scenario)],
@@ -330,7 +346,8 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertIn("fail-fast: false", job)
         commands = {
             "behaviour": "Run isolated WordPress behaviour tests",
-            "visual": "Run isolated WordPress visual regression tests",
+            "visual-1": "Run isolated WordPress visual regression tests",
+            "visual-2": "Run isolated WordPress visual regression tests",
             "reader-shell": "make reader-browser-test",
             "api-gallery": "ops/integration/api-gallery.sh",
             "article-cards": "ops/integration/article-cards.sh",
@@ -341,7 +358,12 @@ class PipelineCapacityTests(unittest.TestCase):
         for suite, command in commands.items():
             owners = [step for step in steps if command in step]
             self.assertEqual(1, len(owners), command)
-            self.assertIn(f"if: matrix.suite == '{suite}'", owners[0])
+            condition = (
+                "if: startsWith(matrix.suite, 'visual-')"
+                if suite.startswith("visual-")
+                else f"if: matrix.suite == '{suite}'"
+            )
+            self.assertIn(condition, owners[0])
         self.assertIn("name: playwright-report-${{ matrix.suite }}", job)
 
     def test_visual_suite_builds_only_the_fixtures_it_screenshots(self) -> None:
@@ -360,6 +382,69 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertLess(script.index("Search fixtures removed"), early_exit)
         self.assertLess(early_exit, script.index("media-upload.mjs"))
         self.assertLess(early_exit, script.index("tests/editor-ai/run.sh"))
+
+    def test_visual_suite_is_split_across_two_machines(self) -> None:
+        quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
+        self.assertIn("visual-1, visual-2", quality)
+        visual = workflow_step(quality, "Run isolated WordPress visual regression tests")
+        self.assertIn("VISUAL_SHARD: ${{ matrix.suite == 'visual-1' && '1/2' || '2/2' }}", visual)
+        runner = (ROOT / "ops/integration/run.sh").read_text(encoding="utf-8")
+        self.assertIn('visual_command+=("--shard=$VISUAL_SHARD")', runner)
+        self.assertLess(runner.index("^[1-9][0-9]*/[1-9][0-9]*$"), runner.index("--shard=$VISUAL_SHARD"))
+
+    def test_staging_stops_stale_automatic_measurements_before_replacing_the_site(self) -> None:
+        staging = (WORKFLOWS / "deploy-staging.yml").read_text(encoding="utf-8")
+        name = "Stop automatic measurements of the outgoing revision"
+        self.assertLess(
+            staging.index(f"      - name: {name}"),
+            staging.index("      - name: Deploy isolated staging"),
+        )
+        runs = [
+            {"id": 1, "workflow": "admin-performance-staging.yml", "status": "in_progress", "event": "workflow_run"},
+            {"id": 2, "workflow": "admin-performance-staging.yml", "status": "queued", "event": "workflow_run"},
+            {"id": 3, "workflow": "admin-performance-staging.yml", "status": "in_progress", "event": "workflow_dispatch"},
+            {"id": 4, "workflow": "quality.yml", "status": "in_progress", "event": "push"},
+        ]
+        calls = run_script(step_script("deploy-staging.yml", name), {}, workflow_runs=runs)
+        # Only automatic measurements are stopped; manual runs and other workflows stay.
+        self.assertEqual([1, 2], sorted(calls["cancelled"]))
+        self.assertIn("Stopped admin performance runs", calls["notice"][0])
+        self.assertEqual([], run_script(step_script("deploy-staging.yml", name), {})["cancelled"])
+
+    def stop_measurements(self, runs):
+        name = "Stop automatic measurements of the outgoing revision"
+        return run_script(step_script("deploy-staging.yml", name), {}, workflow_runs=runs)
+
+    def test_measurement_listed_twice_is_cancelled_once(self) -> None:
+        run = {"id": 5, "workflow": "admin-performance-staging.yml", "status": "in_progress",
+               "listedAs": ["queued", "in_progress"], "event": "workflow_run"}
+        calls = self.stop_measurements([run])
+        self.assertEqual(([5], []), (calls["cancelled"], calls["failed"]))
+
+    def test_measurement_that_finished_meanwhile_does_not_block_staging(self) -> None:
+        run = {"id": 6, "workflow": "admin-performance-staging.yml", "status": "in_progress",
+               "event": "workflow_run", "onCancel": "finished-meanwhile"}
+        self.assertEqual([], self.stop_measurements([run])["failed"])
+
+    def test_staging_is_not_replaced_under_a_measurement_that_keeps_running(self) -> None:
+        stuck = {"id": 7, "workflow": "admin-performance-staging.yml", "status": "in_progress",
+                 "event": "workflow_run", "onCancel": "stuck"}
+        failed = self.stop_measurements([stuck])["failed"]
+        self.assertEqual(1, len(failed))
+        self.assertIn("still measure staging after 90 s", failed[0])
+        rejected = dict(stuck, id=8, onCancel="rejected")
+        self.assertIn("500 server error", self.stop_measurements([rejected])["failed"][0])
+
+    def test_measurements_stop_on_cancellation(self) -> None:
+        admin = (WORKFLOWS / "admin-performance-staging.yml").read_text(encoding="utf-8")
+        measure = admin.split("\n  restored-media:\n", 1)[0]
+        measurements = [
+            step for step in measure.split("\n      - ")[1:]
+            if "node ops/performance/" in step or "node tests/card-changes/staging.mjs" in step
+        ]
+        self.assertGreaterEqual(len(measurements), 5)
+        for step in measurements:
+            self.assertNotIn("if: always()", step, step.splitlines()[0])
 
     def test_check_runs_prerequisites_in_parallel_beside_code_quality(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
