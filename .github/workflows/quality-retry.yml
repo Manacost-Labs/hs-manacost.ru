@@ -35,6 +35,13 @@ jobs:
           ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
         run: |
           set -euo pipefail
+          # Re-run only the attempt this event reports; a newer attempt (for
+          # example a manual re-run) makes this event stale.
+          current=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq '"\(.run_attempt) \(.status)"')
+          if [ "$current" != "$ATTEMPT completed" ]; then
+            echo "::notice::Run $RUN_ID is at '$current', not attempt $ATTEMPT completed; nothing to retry."
+            exit 0
+          fi
           gh run rerun "$RUN_ID" --failed
           until [ "$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .run_attempt)" -gt "$ATTEMPT" ]; do
             sleep 5

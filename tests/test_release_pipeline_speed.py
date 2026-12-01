@@ -467,7 +467,7 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertNotIn("run: make check", production)
         self.assertIn("has no successful staging deployment", production)
 
-    def run_retry(self, watch_ok=True, staged_at=None, main_moves_at=None, runs=None, attempt=1):
+    def run_retry(self, watch_ok=True, staged_at=None, main_moves_at=None, runs=None, attempt=1, current=None):
         """Execute the retry step with a scripted `gh`; one tick per deployments call."""
         retry = (WORKFLOWS / "quality-retry.yml").read_text(encoding="utf-8")
         script = textwrap.dedent(retry.split("        run: |\n", 1)[1])
@@ -478,6 +478,7 @@ class PipelineCapacityTests(unittest.TestCase):
             "main_moves_at": main_moves_at,
             "runs": runs or [],
             "attempt": attempt,
+            "current": attempt if current is None else current,
         }
         fake_gh = textwrap.dedent(
             r'''
@@ -493,8 +494,12 @@ class PipelineCapacityTests(unittest.TestCase):
                 out = subprocess.run(["jq", "-r", "-c", expr], input=json.dumps(data),
                                      capture_output=True, text=True, check=True).stdout
                 sys.stdout.write(out)
+            attempt_file = os.path.join(state, "attempt")
+            current = int(open(attempt_file).read()) if os.path.exists(attempt_file) else scenario["current"]
             if args[:2] == ["run", "rerun"]:
-                pass
+                open(attempt_file, "w").write(str(current + 1))
+                with open(os.path.join(state, "reruns"), "a") as handle:
+                    handle.write("rerun\n")
             elif args[:2] == ["run", "watch"]:
                 sys.exit(0 if scenario["watch_ok"] else 1)
             elif args[:2] == ["workflow", "run"]:
@@ -504,7 +509,7 @@ class PipelineCapacityTests(unittest.TestCase):
                 jq([dict({"headSha": scenario["sha"]}, **run) for run in scenario["runs"]
                     if run.get("from", 0) <= tick])
             elif args[0] == "api" and "/actions/runs/" in args[1]:
-                jq({"run_attempt": scenario["attempt"] + 1})
+                jq({"run_attempt": current, "status": "completed"})
             elif args[0] == "api" and "/deployments?" in args[1]:
                 tick += 1
                 open(tick_file, "w").write(str(tick))
@@ -541,6 +546,8 @@ class PipelineCapacityTests(unittest.TestCase):
             )
             dispatches = state / "dispatches"
             sent = dispatches.read_text().splitlines() if dispatches.exists() else []
+            reruns = state / "reruns"
+            self.reruns = len(reruns.read_text().splitlines()) if reruns.exists() else 0
             return result.returncode, sent, result.stdout + result.stderr
 
     def test_retry_confirms_the_normal_staging_deployment(self) -> None:
@@ -566,6 +573,14 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertIn("Quality failed three times", output)
         # The second retry confirms staging as well when its attempt passes.
         self.assertEqual((0, []), self.run_retry(staged_at=1, attempt=2)[:2])
+
+    def test_retry_reruns_exactly_once_per_event_and_skips_stale_events(self) -> None:
+        self.run_retry(staged_at=1, attempt=1)
+        self.assertEqual(1, self.reruns)
+        # A human already re-ran (attempt 3) while the attempt-2 event waited.
+        code, sent, output = self.run_retry(attempt=2, current=3)
+        self.assertEqual((0, [], 0), (code, sent, self.reruns))
+        self.assertIn("nothing to retry", output)
 
     def test_main_quality_failure_is_retried_twice_and_staging_follows(self) -> None:
         retry = (WORKFLOWS / "quality-retry.yml").read_text(encoding="utf-8")
