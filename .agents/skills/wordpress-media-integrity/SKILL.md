@@ -30,7 +30,7 @@ Preserve the original attachment and prove every transition from WordPress uploa
 
 - `/srv/projects/wordpress/hs-local-image-optimizer` owns local compression and must remain an independent source repository.
 - It supports JPEG/PNG attachments and writes adjacent WebP/AVIF sidecar files; the source image is never replaced.
-- Deck/text graphics use high-quality WebP; transparent UI PNG uses lossless WebP; editorial photos/art may add AVIF.
+- Deck graphics use high-quality WebP; opaque PNG graphics add 4:4:4 AVIF; PNG with real transparency uses lossless WebP; editorial photos/art may add AVIF.
 - A candidate is published atomically only when dimensions match and required savings are achieved.
 - Imagify auto-optimization is disabled only for attachments owned by the local pipeline; `uploads-webpc` remains a legacy delivery fallback.
 - `hs-manacost-s3-offload.timer` independently verifies/copies uploads and optimized variants to OVH Object Storage every five minutes.
