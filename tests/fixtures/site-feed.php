@@ -72,8 +72,13 @@ check( '1,5 тыс.' === HS_Site_Feed_Model::views_label( 1500 ), 'views 1,5' );
 check( '3 тыс.' === HS_Site_Feed_Model::views_label( 2953 ), 'views 3' );
 check( '11 тыс.' === HS_Site_Feed_Model::views_label( 10874 ), 'views 11' );
 check( 1 === HS_Site_Feed_Model::read_minutes( 40 ) && 8 === HS_Site_Feed_Model::read_minutes( 1563 ), 'minutes' );
-check( 5 === HS_Site_Feed_Model::offset( 1, true ) && 20 === HS_Site_Feed_Model::offset( 2, true ) && 15 === HS_Site_Feed_Model::offset( 2, false ), 'offsets' );
-check( 1 === HS_Site_Feed_Model::page_count( 4, true ) && 2 === HS_Site_Feed_Model::page_count( 35, true ) && 3 === HS_Site_Feed_Model::page_count( 36, true ) && 3 === HS_Site_Feed_Model::page_count( 36, false ), 'page count' );
+check( 0 === HS_Site_Feed_Model::offset( 1 ) && 15 === HS_Site_Feed_Model::offset( 2 ), 'offsets (pinned posts are excluded, not skipped)' );
+check( 1 === HS_Site_Feed_Model::page_count( 0 ) && 2 === HS_Site_Feed_Model::page_count( 30 ) && 3 === HS_Site_Feed_Model::page_count( 31 ), 'page count' );
+check( array( 1, 2, 3, 4, 400 ) === HS_Site_Feed_Model::pager_numbers( 1, 400 ), 'pager at the start' );
+check( array( 1, 2, 3, 4, 400 ) === HS_Site_Feed_Model::pager_numbers( 3, 400 ), 'pager on page 3' );
+check( array( 1, 49, 50, 51, 400 ) === HS_Site_Feed_Model::pager_numbers( 50, 400 ), 'pager in the middle' );
+check( array( 1, 397, 398, 399, 400 ) === HS_Site_Feed_Model::pager_numbers( 400, 400 ), 'pager at the end' );
+check( array( 1, 2 ) === HS_Site_Feed_Model::pager_numbers( 2, 2 ), 'pager of two pages' );
 
 // Type filters become SQL built from integer ids and prepared title patterns only.
 $where = HS_Site_Feed_Query::where( ' AND 1=1', new WP_Query( array() ) );
@@ -124,12 +129,16 @@ $vip = HS_Site_Feed_Render::vip( array( $posts[2] ) );
 check( str_contains( $vip, 'https://boosty.to/kolodahearthstone' ) && str_contains( $vip, 'rel="noopener"' ) && str_contains( $vip, 'от 99 ₽ в месяц' ), 'vip box' );
 
 $feed = HS_Site_Feed_Render::feed( array( 'tip' => '', 'klass' => '', 'page' => 1 ), array( 'posts' => $posts, 'pages' => 9 ), array(), $base );
-check( str_contains( $feed, 'data-feed-more href="' . $base . '?str=2"' ), 'load more link' );
+check( ! str_contains( $feed, 'data-feed-more' ) && ! str_contains( $feed, 'Загрузить ещё' ), 'one pager only, no load-more button' );
 check( str_contains( $feed, '<span class="hs-sf-pager__current" aria-current="page">1</span>' ) && str_contains( $feed, '?str=9' ), 'pager current and last' );
+check( str_contains( $feed, 'rel="next" href="' . $base . '?str=2"' ) && ! str_contains( $feed, 'rel="prev"' ), 'next arrow only on the first page' );
+check( 1 === substr_count( $feed, 'class="hs-sf-pager"' ), 'single pager' );
+check( str_contains( $feed, '</nav><div class="hs-sf-list" data-feed-list>' ), 'tabs stay outside the swapped list' );
 check( str_contains( $feed, 'href="' . $base . '" aria-current="page">Все' ), 'all filter current' );
 check( 9 === substr_count( $feed, 'rel="nofollow"' ), 'filter variants are nofollow' );
 $guides = HS_Site_Feed_Render::feed( array( 'tip' => 'gaidy', 'klass' => 'mage', 'page' => 9 ), array( 'posts' => array(), 'pages' => 9 ), array( 'mage', 'rogue' ), $base );
-check( str_contains( $guides, 'Здесь пока нет материалов.' ) && ! str_contains( $guides, 'data-feed-more' ), 'last page: no load more' );
+check( str_contains( $guides, 'Здесь пока нет материалов.' ) && str_contains( $guides, 'rel="prev" href="' . $base . '?tip=gaidy&amp;klass=mage&amp;str=8"' ) && ! str_contains( $guides, 'rel="next"' ), 'last page: back arrow, no next' );
+check( str_contains( $guides, '<div class="hs-sf-list" data-feed-list><nav class="hs-sf-classes"' ), 'crest row is part of the swapped list' );
 check( str_contains( $guides, 'href="' . $base . '?tip=gaidy" title="Маг" aria-label="Маг" aria-current="true"' ), 'current crest toggles off' );
 check( 2 === substr_count( $guides, 'hs-sf-crest--' ), 'only classes with guides' );
 

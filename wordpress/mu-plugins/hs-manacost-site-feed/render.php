@@ -33,6 +33,8 @@ final class HS_Site_Feed_Render {
 		'eye'   => '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3C4.4 3 1.7 5.3.6 8c1.1 2.7 3.8 5 7.4 5s6.3-2.3 7.4-5C14.3 5.3 11.6 3 8 3zm0 8.2A3.2 3.2 0 1 1 8 4.8a3.2 3.2 0 0 1 0 6.4zm0-5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z"/></svg>',
 		'clock' => '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zm0 1.4a5.1 5.1 0 1 0 0 10.2A5.1 5.1 0 0 0 8 2.9zm.7 1.8v3l2.3 1.4-.7 1.2-3-1.8V4.7h1.4z"/></svg>',
 		'full'  => '<svg viewBox="0 0 14 14" aria-hidden="true" focusable="false"><rect x="0" y="1" width="5" height="4"/><rect x="6.5" y="1.5" width="7.5" height="1.3"/><rect x="6.5" y="3.6" width="5" height="1.1"/><rect x="0" y="8" width="5" height="4"/><rect x="6.5" y="8.5" width="7.5" height="1.3"/><rect x="6.5" y="10.6" width="5" height="1.1"/></svg>',
+		'prev'  => '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+		'next'  => '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 		'list'  => '<svg viewBox="0 0 14 14" aria-hidden="true" focusable="false"><rect x="0" y="1" width="14" height="1.6"/><rect x="0" y="4.8" width="14" height="1.6"/><rect x="0" y="8.6" width="14" height="1.6"/><rect x="0" y="12.4" width="14" height="1.6"/></svg>',
 	);
 
@@ -73,18 +75,14 @@ final class HS_Site_Feed_Render {
 			. '<button type="button" data-view="full" aria-pressed="true" title="С описанием" aria-label="С описанием">' . self::ICONS['full'] . '</button>'
 			. '<button type="button" data-view="compact" aria-pressed="false" title="Компактно" aria-label="Компактно">' . self::ICONS['list'] . '</button></div></div>';
 		$html .= self::filters( $request, $base );
-		if ( 'gaidy' === $request['tip'] ) {
-			$html .= self::classes( $request, $classes, $base );
-		}
-		$html .= '<div class="hs-sf-rows" data-feed-rows>' . self::rows( $feed['posts'] ) . '</div>';
+		// Only this part changes when a tab, crest or page is chosen; the heading and tabs stay.
+		$list  = 'gaidy' === $request['tip'] ? self::classes( $request, $classes, $base ) : '';
+		$list .= '<div class="hs-sf-rows" data-feed-rows>' . self::rows( $feed['posts'] ) . '</div>';
 		if ( ! $feed['posts'] ) {
-			$html .= '<p class="hs-sf-empty">Здесь пока нет материалов.</p>';
+			$list .= '<p class="hs-sf-empty">Здесь пока нет материалов.</p>';
 		}
-		if ( $request['page'] < $feed['pages'] ) {
-			$html .= '<a class="hs-sf-more" data-feed-more href="' . esc_url( self::url( $base, $request, $request['page'] + 1 ) ) . '">Загрузить ещё</a>';
-		}
-		$html .= self::pager( $request, $feed['pages'], $base );
-		return '<div class="hs-sf-feed" data-feed-main>' . $html . '</div>';
+		$list .= self::pager( $request, $feed['pages'], $base );
+		return '<div class="hs-sf-feed" data-feed-main>' . $html . '<div class="hs-sf-list" data-feed-list>' . $list . '</div></div>';
 	}
 
 	/**
@@ -169,7 +167,7 @@ final class HS_Site_Feed_Render {
 			$html   .= '<a data-feed-nav href="' . esc_url( $url ) . '"' . ( '' === $tip ? '' : ' rel="nofollow"' ) . ( $current ? ' aria-current="page"' : '' ) . '>'
 				. ( 'vip' === $tip ? self::ICONS['lock'] : '' ) . esc_html( $label ) . '</a>';
 		}
-		return '<nav class="hs-sf-filters" aria-label="Разделы ленты">' . $html . '</nav>';
+		return '<nav class="hs-sf-filters" data-feed-tabs aria-label="Разделы ленты">' . $html . '</nav>';
 	}
 
 	/**
@@ -211,24 +209,24 @@ final class HS_Site_Feed_Render {
 		if ( $pages < 2 ) {
 			return '';
 		}
-		$current = $request['page'];
-		$show    = array_unique( array_filter( array( 1, 2, 3, $current - 1, $current, $current + 1, $pages ), static fn( int $n ): bool => $n >= 1 && $n <= $pages ) );
-		sort( $show );
 		$html = '';
 		$prev = 0;
-		foreach ( $show as $number ) {
+		foreach ( HS_Site_Feed_Model::pager_numbers( $request['page'], $pages ) as $number ) {
 			if ( $prev && $number > $prev + 1 ) {
-				$html .= '<span class="hs-sf-pager__gap">…</span>';
+				$html .= '<span class="hs-sf-pager__gap" aria-hidden="true">…</span>';
 			}
-			$html .= $number === $current
+			$html .= $number === $request['page']
 				? '<span class="hs-sf-pager__current" aria-current="page">' . esc_html( (string) $number ) . '</span>'
-				: '<a data-feed-nav href="' . esc_url( self::url( $base, $request, $number ) ) . '">' . esc_html( (string) $number ) . '</a>';
+				: '<a data-feed-nav href="' . esc_url( self::url( $base, $request, $number ) ) . '" aria-label="' . esc_attr( 'Страница ' . $number ) . '">' . esc_html( (string) $number ) . '</a>';
 			$prev  = $number;
 		}
-		if ( $current < $pages ) {
-			$html .= '<a data-feed-nav href="' . esc_url( self::url( $base, $request, $current + 1 ) ) . '" aria-label="Следующая страница">›</a>';
-		}
-		return '<nav class="hs-sf-pager" aria-label="Страницы ленты">' . $html . '</nav>';
+		$back = $request['page'] > 1
+			? '<a class="hs-sf-pager__arrow" data-feed-nav rel="prev" href="' . esc_url( self::url( $base, $request, $request['page'] - 1 ) ) . '" aria-label="Предыдущая страница">' . self::ICONS['prev'] . '</a>'
+			: '<span class="hs-sf-pager__arrow" aria-hidden="true">' . self::ICONS['prev'] . '</span>';
+		$next = $request['page'] < $pages
+			? '<a class="hs-sf-pager__arrow" data-feed-nav rel="next" href="' . esc_url( self::url( $base, $request, $request['page'] + 1 ) ) . '" aria-label="Следующая страница">' . self::ICONS['next'] . '</a>'
+			: '<span class="hs-sf-pager__arrow" aria-hidden="true">' . self::ICONS['next'] . '</span>';
+		return '<nav class="hs-sf-pager" aria-label="Страницы ленты">' . $back . $html . $next . '</nav>';
 	}
 
 	/**

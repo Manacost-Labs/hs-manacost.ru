@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Site_Feed_Model {
 
-	/** Posts in the «Последние статьи» block above the feed. */
+	/** Posts in the «Последние статьи» block, pinned above every filter and page and left out of the lists. */
 	public const TOP = 5;
 
 	/** Feed rows per page. */
@@ -192,24 +192,42 @@ final class HS_Site_Feed_Model {
 	}
 
 	/**
-	 * Number of feed pages for a result size.
+	 * Number of feed pages for a result size (the top block's posts are already left out).
 	 *
-	 * @param int  $found Posts matching the filter.
-	 * @param bool $after_top Whether the first posts already appear in the top block.
+	 * @param int $found Posts matching the filter.
 	 */
-	public static function page_count( int $found, bool $after_top ): int {
-		$rows = $after_top ? max( 0, $found - self::TOP ) : $found;
-		return min( self::MAX_PAGE, max( 1, (int) ceil( $rows / self::PER_PAGE ) ) );
+	public static function page_count( int $found ): int {
+		return min( self::MAX_PAGE, max( 1, (int) ceil( $found / self::PER_PAGE ) ) );
+	}
+
+	/**
+	 * Page numbers of the pager: first, last, the current page with its neighbours,
+	 * and four numbers near either end so short ranges have no lone gaps.
+	 *
+	 * @param int $current Current page.
+	 * @param int $pages Page count.
+	 * @return int[]
+	 */
+	public static function pager_numbers( int $current, int $pages ): array {
+		$numbers = array( 1, $pages, $current - 1, $current, $current + 1 );
+		if ( $current <= 3 ) {
+			array_push( $numbers, 2, 3, 4 );
+		}
+		if ( $current >= $pages - 2 ) {
+			array_push( $numbers, $pages - 1, $pages - 2, $pages - 3 );
+		}
+		$numbers = array_values( array_unique( array_filter( $numbers, static fn( int $n ): bool => $n >= 1 && $n <= $pages ) ) );
+		sort( $numbers );
+		return $numbers;
 	}
 
 	/**
 	 * Row offset of a page.
 	 *
-	 * @param int  $page Page number from 1.
-	 * @param bool $after_top Whether the feed starts after the top block.
+	 * @param int $page Page number from 1.
 	 */
-	public static function offset( int $page, bool $after_top ): int {
-		return ( $after_top ? self::TOP : 0 ) + ( max( 1, $page ) - 1 ) * self::PER_PAGE;
+	public static function offset( int $page ): int {
+		return ( max( 1, $page ) - 1 ) * self::PER_PAGE;
 	}
 
 	/**

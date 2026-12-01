@@ -80,16 +80,29 @@
 #hs-site-feed.hs-sf-compact .hs-sf-row .hs-sf-labels--inline { display: flex; }
 #hs-site-feed.hs-sf-compact .hs-sf-row .hs-sf-meta { margin-top: 4px; }
 
-/* Load more and pager */
-#hs-site-feed .hs-sf-more { display: table; margin: 24px auto 0; padding: 7px 18px; font: 400 13px/20px Roboto, sans-serif; color: var(--hs-sf-ink); text-decoration: none; border: 1px solid #c9c9c9; }
-#hs-site-feed .hs-sf-more:hover { color: #fff; background: var(--hs-sf-accent); border-color: var(--hs-sf-accent); }
-#hs-site-feed .hs-sf-more[aria-busy="true"] { pointer-events: none; opacity: .6; }
-#hs-site-feed .hs-sf-pager { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 16px 0 8px; font: 400 13px/20px Roboto, sans-serif; }
-#hs-site-feed .hs-sf-pager a, #hs-site-feed .hs-sf-pager span { min-width: 32px; padding: 5px 9px; color: var(--hs-sf-ink); text-align: center; text-decoration: none; border: 1px solid var(--hs-sf-line2); }
+/* Pager */
+#hs-site-feed .hs-sf-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin: 28px 0 48px; font: 400 14px/1 Roboto, sans-serif; }
+#hs-site-feed .hs-sf-pager a, #hs-site-feed .hs-sf-pager span { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; height: 36px; padding: 0 6px; color: var(--hs-sf-ink); text-decoration: none; background: #fff; border: 1px solid var(--hs-sf-line2); transition: color .15s ease, background-color .15s ease, border-color .15s ease; }
 #hs-site-feed .hs-sf-pager a:hover { color: var(--hs-sf-accent); border-color: var(--hs-sf-accent); }
 #hs-site-feed .hs-sf-pager .hs-sf-pager__current { color: #fff; background: var(--hs-sf-accent); border-color: var(--hs-sf-accent); }
-#hs-site-feed .hs-sf-pager .hs-sf-pager__gap { border-color: transparent; }
-#hs-site-feed [data-feed-main][aria-busy="true"] { opacity: .55; transition: opacity .15s; }
+#hs-site-feed .hs-sf-pager .hs-sf-pager__gap { min-width: 20px; padding: 0; color: var(--hs-sf-meta); background: none; border-color: transparent; }
+#hs-site-feed .hs-sf-pager .hs-sf-pager__arrow svg { width: 16px; height: 16px; }
+#hs-site-feed .hs-sf-pager span.hs-sf-pager__arrow { color: #c9c9c9; }
+
+/* Smooth changes: the tab underline slides, the list fades out while loading and settles in */
+#hs-site-feed .hs-sf-filters { position: relative; }
+#hs-site-feed .hs-sf-filters a { transition: color .2s ease, border-color .2s ease; }
+#hs-site-feed .hs-sf-filters--js a[aria-current] { border-bottom-color: transparent; }
+#hs-site-feed .hs-sf-filters__bar { position: absolute; top: 0; left: 0; width: 0; height: 2px; pointer-events: none; background: var(--hs-sf-accent); opacity: 0; }
+#hs-site-feed .hs-sf-filters--ready .hs-sf-filters__bar { transition: transform .32s cubic-bezier(.2, .7, .2, 1), width .32s cubic-bezier(.2, .7, .2, 1), opacity .2s ease; }
+#hs-site-feed [data-feed-list] { transition: opacity .22s ease; }
+#hs-site-feed [data-feed-list][aria-busy="true"] { opacity: .3; }
+#hs-site-feed .hs-sf-list--in { animation: hs-sf-list-in .36s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes hs-sf-list-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+	#hs-site-feed .hs-sf-list--in { animation: none; }
+	#hs-site-feed [data-feed-list], #hs-site-feed .hs-sf-filters--ready .hs-sf-filters__bar { transition: none; }
+}
 
 /* VIP box */
 #hs-site-feed .hs-sf-vip { margin: 0 0 36px; color: #fff; background: #002844; }
@@ -139,5 +152,7 @@
 	#hs-site-feed .hs-sf-row .hs-sf-meta { margin-top: 5px; }
 	#hs-site-feed.hs-sf-compact .hs-sf-row { grid-template-columns: 72px minmax(0, 1fr); gap: 10px; padding: 8px 0; }
 	#hs-site-feed.hs-sf-compact .hs-sf-row__title { font-size: 14px; line-height: 19px; }
-	#hs-site-feed .hs-sf-pager a:nth-child(n+4):not(:last-child) { display: none; }
+	#hs-site-feed .hs-sf-pager { gap: 4px; margin-bottom: 32px; }
+	#hs-site-feed .hs-sf-pager a, #hs-site-feed .hs-sf-pager span { min-width: 32px; height: 32px; padding: 0 4px; }
+	#hs-site-feed .hs-sf-pager .hs-sf-pager__gap { min-width: 14px; }
 }

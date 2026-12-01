@@ -10,8 +10,8 @@ defined( 'ABSPATH' ) || exit;
 $hs_site_feed_request = HS_Site_Feed::request();
 $hs_site_feed_page    = get_queried_object();
 $hs_site_feed_base    = $hs_site_feed_page instanceof WP_Post ? (string) get_permalink( $hs_site_feed_page ) : home_url( '/' . HS_Site_Feed::PAGE_SLUG . '/' );
-$hs_site_feed_first   = '' === $hs_site_feed_request['tip'] && 1 === $hs_site_feed_request['page'];
-$hs_site_feed_result  = HS_Site_Feed_Query::feed( $hs_site_feed_request );
+$hs_site_feed_latest  = HS_Site_Feed_Query::latest();
+$hs_site_feed_result  = HS_Site_Feed_Query::feed( $hs_site_feed_request, array_map( static fn( WP_Post $post ): int => $post->ID, $hs_site_feed_latest ) );
 if ( $hs_site_feed_request['page'] > $hs_site_feed_result['pages'] ) {
 	status_header( 404 );
 }
@@ -22,9 +22,7 @@ get_header();
 	<div class="td-container">
 		<div id="hs-site-feed" class="hs-site-feed">
 			<?php
-			if ( $hs_site_feed_first ) {
-				echo HS_Site_Feed_Render::latest( HS_Site_Feed_Query::latest() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building.
-			}
+			echo HS_Site_Feed_Render::latest( $hs_site_feed_latest ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building.
 			?>
 			<div class="td-pb-row">
 				<div class="td-pb-span8 td-main-content" role="main">
