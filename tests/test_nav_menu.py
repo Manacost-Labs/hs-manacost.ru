@@ -1,0 +1,70 @@
+"""Header menu: item decoration, scoped stylesheet, motion safety and equal social icon sizing."""
+import re
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PLUGIN = ROOT / "wordpress/mu-plugins/hs-manacost-nav-menu"
+CSS = (PLUGIN / "nav-menu.css").read_text(encoding="utf-8")
+SCOPES = (".td-header-wrap", "#td-mobile-nav", "body.td-", "body .td-menu-background", "body #td-mobile-nav", ".hs-nav-")
+
+
+class NavMenuTest(unittest.TestCase):
+    def test_decoration(self):
+        result = subprocess.run(["php", "tests/fixtures/nav_menu.php"], cwd=ROOT, capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.strip(), "PASS")
+
+    def test_every_rule_is_scoped_to_the_header_or_mobile_menu(self):
+        css = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+        for selector in re.findall(r"([^{}]+)\{", css):
+            selector = selector.strip()
+            if not selector or selector.startswith("@") or selector in ("from", "to"):
+                continue
+            for part in selector.split(","):
+                part = part.strip()
+                self.assertTrue(part.startswith(SCOPES), f"Unscoped rule: {part}")
+
+    def test_braces_balance_and_assets_exist(self):
+        self.assertEqual(CSS.count("{"), CSS.count("}"))
+        self.assertIn('url("class-crests.webp")', CSS)
+        self.assertTrue((PLUGIN / "class-crests.webp").stat().st_size < 30_000, "Crest sprite stays small")
+        self.assertIn("MIT License", (PLUGIN / "icons-LICENSE.txt").read_text(encoding="utf-8"))
+
+    def test_icon_allowlist_matches_the_stylesheet(self):
+        php = (ROOT / "wordpress/mu-plugins/hs-manacost-nav-menu.php").read_text(encoding="utf-8")
+        allowed = set(re.findall(r"^\t\t'([a-z0-9-]+)',$", php.split("public const ICONS = array(", 1)[1].split(");", 1)[0], flags=re.M))
+        styled = set(re.findall(r"\.hs-nav-ico--([a-z0-9-]+)(?:::before)? \{", CSS))
+        self.assertEqual(allowed, styled)
+
+    def test_closed_sheet_state_does_not_wait_for_page_load(self):
+        self.assertIn("body #td-mobile-nav {\n\t\ttransform: translate3d(-18px, 0, 0);\n\t\topacity: 0;\n\t\tpointer-events: none;", CSS)
+        self.assertIn("body.td-js-loaded:not(.td-menu-mob-open-menu) #td-mobile-nav {\n\t\tvisibility: hidden !important;", CSS)
+        self.assertNotIn(":focus-within", CSS)
+
+    def test_motion_respects_reduced_motion(self):
+        self.assertIn("@keyframes hsn-rise", CSS)
+        reduced = CSS.split("@media (prefers-reduced-motion: reduce)")
+        self.assertGreaterEqual(len(reduced), 2)
+        tail = "".join(reduced[1:])
+        self.assertIn("animation: none !important", tail)
+        self.assertIn("transition: none !important", tail)
+
+    def test_closed_mobile_sheet_does_not_capture_taps(self):
+        closed = CSS.split("body #td-mobile-nav {", 1)[1].split("}", 1)[0]
+        self.assertIn("pointer-events: none", closed)
+        self.assertIn("opacity: 0", closed)
+
+    def test_boosty_mark_scales_with_the_social_icon_font(self):
+        php = (ROOT / "wordpress/mu-plugins/manacost-boosty-icon.php").read_text(encoding="utf-8")
+        rule = php.split('.td-icon-boosty::before {', 1)[1].split("}", 1)[0]
+        self.assertIn("width: 0.84em", rule)
+        self.assertIn("height: 1.04em", rule)
+        self.assertIn("mask:", rule)
+        self.assertIn("background: currentColor", rule)
+        self.assertNotIn("font-size: 0", php.split('<style id="manacost-boosty-social-icon">', 1)[1])
+
+
+if __name__ == "__main__":
+    unittest.main()

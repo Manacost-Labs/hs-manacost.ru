@@ -30,6 +30,16 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_ad_rates", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-manacost-nav-menu.php", "wordpress/mu-plugins/hs-manacost-nav-menu/**", "tests/test_nav_menu.py", "tests/fixtures/nav_menu.php"],
+      "owner": "header-navigation",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility", "performance", "visual-regression"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wordpress-redesign-system", "wp-plugin-development"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_nav_menu", "make visual", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-manacost-jobs.php", "wordpress/mu-plugins/hs-manacost-jobs/**", "tests/test_jobs.py", "tests/fixtures/jobs.php", "tests/jobs/**", "ops/integration/jobs.sh", "docs/runbooks/jobs.md"],
       "owner": "public-jobs",
       "classified": true,
