@@ -9,10 +9,14 @@
  * ровно с теми числами, что видны на карточке.
  *
  * Фильтр режима читает таксономию deck_mode, а значок режима на карточке
- * определяется по коду колоды. Термин Стандарт/Вольный приводим к коду;
- * Потасовку и колоды с несколькими режимами не трогаем.
+ * определяется по коду колоды. Термин Стандарт/Вольный приводим к коду, когда
+ * код колоды меняется (deckview ставит термин раньше кода); ручной выбор
+ * редактора при обычном сохранении не трогаем. Потасовку и колоды с несколькими
+ * режимами не трогаем никогда.
  *
- * Старые колоды заполняет `wp hs-decks feed-index`.
+ * Старые колоды заполняет `wp hs-decks feed-index`. Там Стандарт ставится только
+ * после проверки карт по базе сетов генератора: у старых колод байт формата
+ * «Стандарт» не означает, что карты не ушли в Вольный.
  */
 
 if (!defined('ABSPATH')) {
@@ -35,11 +39,16 @@ final class Unified_HS_Deck_Feed_Index {
     const SYNCED_MODE_SLUGS = array('standart', 'volnyj');
     const CODE_MODE_SOURCES = array('deck_code', 'generator_set_validation');
 
+    /** @var array<int, true> Колоды, которые сейчас удаляются: их meta не пересчитываем. */
+    private static $deleting = array();
+
     public static function init() {
         add_action('added_post_meta', array(__CLASS__, 'on_meta_change'), 20, 3);
         add_action('updated_post_meta', array(__CLASS__, 'on_meta_change'), 20, 3);
         add_action('deleted_post_meta', array(__CLASS__, 'on_meta_change'), 20, 3);
         add_action('save_post_hs_deck', array(__CLASS__, 'on_save_post'), 30);
+        add_action('before_delete_post', array(__CLASS__, 'on_before_delete_post'), 1);
+        add_action('deleted_post', array(__CLASS__, 'on_deleted_post'));
 
         if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI')) {
             WP_CLI::add_command('hs-decks feed-index', array(__CLASS__, 'cli_reindex'));
@@ -48,7 +57,7 @@ final class Unified_HS_Deck_Feed_Index {
 
     public static function on_meta_change($meta_id, $post_id, $meta_key) {
         $post_id = absint($post_id);
-        if (!$post_id || get_post_type($post_id) !== 'hs_deck') {
+        if (!$post_id || isset(self::$deleting[$post_id]) || get_post_type($post_id) !== 'hs_deck') {
             return;
         }
 
@@ -59,20 +68,31 @@ final class Unified_HS_Deck_Feed_Index {
         }
     }
 
+    /** Новая колода без статистики сразу получает нули и видна в сортировках. */
     public static function on_save_post($post_id) {
         if (wp_is_post_revision($post_id) || wp_is_post_autosave($post_id)) {
             return;
         }
-        self::sync($post_id);
+        self::sync_stats($post_id, false);
+    }
+
+    public static function on_before_delete_post($post_id) {
+        self::$deleting[absint($post_id)] = true;
+    }
+
+    public static function on_deleted_post($post_id) {
+        unset(self::$deleting[absint($post_id)]);
     }
 
     /**
-     * @return array{stats: bool, mode: array{0: string, 1: string}|null}
+     * @return array{stats: bool, mode: array{0: string, 1: string}|null, unvalidated: bool}
      */
-    public static function sync($post_id, $dry_run = false) {
+    public static function sync($post_id, $dry_run = false, $require_validated_standard = false) {
+        $unvalidated = false;
         return array(
             'stats' => self::sync_stats($post_id, $dry_run),
-            'mode' => self::sync_mode($post_id, $dry_run),
+            'mode' => self::sync_mode($post_id, $dry_run, $require_validated_standard, $unvalidated),
+            'unvalidated' => $unvalidated,
         );
     }
 
@@ -113,7 +133,7 @@ final class Unified_HS_Deck_Feed_Index {
      *
      * @return array{0: string, 1: string}|null Пара [было, стало] или null без изменений.
      */
-    public static function sync_mode($post_id, $dry_run = false) {
+    public static function sync_mode($post_id, $dry_run = false, $require_validated_standard = false, &$unvalidated = null) {
         $post_id = absint($post_id);
         $manager = isset($GLOBALS['hs_decks_manager']) ? $GLOBALS['hs_decks_manager'] : null;
         if (!$post_id || !($manager instanceof HS_Decks_Manager) || !taxonomy_exists('deck_mode')) {
@@ -139,6 +159,11 @@ final class Unified_HS_Deck_Feed_Index {
             return null;
         }
 
+        if ($require_validated_standard && $mode['slug'] === 'standart' && empty($mode['standard_validated'])) {
+            $unvalidated = true;
+            return null;
+        }
+
         $term = get_term_by('slug', $mode['slug'], 'deck_mode');
         if (!$term || is_wp_error($term)) {
             return null;
@@ -151,21 +176,26 @@ final class Unified_HS_Deck_Feed_Index {
     }
 
     /**
+     * Пересчёт для старых колод. Стандарт ставится только после проверки по базе сетов.
+     *
      * @param int[] $post_ids
-     * @return array{stats: int, modes: array<int, array{0: string, 1: string}>}
+     * @return array{stats: int, modes: array<int, array{0: string, 1: string}>, unvalidated: int}
      */
     public static function reindex_posts(array $post_ids, $dry_run) {
-        $result = array('stats' => 0, 'modes' => array());
+        $result = array('stats' => 0, 'modes' => array(), 'unvalidated' => 0);
         foreach (array_filter(array_map('absint', $post_ids)) as $post_id) {
             if (get_post_type($post_id) !== 'hs_deck') {
                 continue;
             }
-            $changes = self::sync($post_id, $dry_run);
+            $changes = self::sync($post_id, $dry_run, true);
             if ($changes['stats']) {
                 $result['stats']++;
             }
             if ($changes['mode'] !== null) {
                 $result['modes'][$post_id] = $changes['mode'];
+            }
+            if ($changes['unvalidated']) {
+                $result['unvalidated']++;
             }
         }
 
@@ -187,7 +217,8 @@ final class Unified_HS_Deck_Feed_Index {
      * ---
      *
      * [--mode-log=<file>]
-     * : Записать изменённые режимы (post_id, было, стало) в TSV для отката.
+     * : Записать изменения режимов (post_id, было, стало) в TSV: для проверки
+     * с --dry-run и для отката после записи. Файл не должен существовать.
      *
      * ## EXAMPLES
      *
@@ -203,7 +234,7 @@ final class Unified_HS_Deck_Feed_Index {
         $mode_log = isset($assoc_args['mode-log']) ? (string) $assoc_args['mode-log'] : '';
 
         $log_handle = null;
-        if ($mode_log !== '' && !$dry_run) {
+        if ($mode_log !== '') {
             $log_handle = fopen($mode_log, 'x');
             if (!$log_handle) {
                 WP_CLI::error('Не удалось создать файл ' . $mode_log . ' (он уже существует?).');
@@ -211,7 +242,7 @@ final class Unified_HS_Deck_Feed_Index {
             fwrite($log_handle, "post_id\tfrom\tto\n");
         }
 
-        $totals = array('decks' => 0, 'stats' => 0, 'modes' => array());
+        $totals = array('decks' => 0, 'stats' => 0, 'modes' => array(), 'unvalidated' => 0);
         $last_id = PHP_INT_MAX;
         do {
             $ids = self::next_batch_ids($last_id, $batch);
@@ -225,6 +256,7 @@ final class Unified_HS_Deck_Feed_Index {
             $result = self::reindex_posts($ids, $dry_run);
             $totals['decks'] += count($ids);
             $totals['stats'] += $result['stats'];
+            $totals['unvalidated'] += $result['unvalidated'];
             foreach ($result['modes'] as $post_id => $mode) {
                 $key = ($mode[0] === '' ? '—' : $mode[0]) . ' → ' . $mode[1];
                 $totals['modes'][$key] = (isset($totals['modes'][$key]) ? $totals['modes'][$key] : 0) + 1;
@@ -251,6 +283,12 @@ final class Unified_HS_Deck_Feed_Index {
         WP_CLI::log(sprintf('Ключи сортировки %s: %d', $dry_run ? 'будут записаны' : 'записаны', $totals['stats']));
         foreach ($totals['modes'] as $label => $count) {
             WP_CLI::log(sprintf('Режим %s: %d', $label, $count));
+        }
+        if ($totals['unvalidated'] > 0) {
+            WP_CLI::warning(sprintf(
+                'Не переведено в Стандарт без проверки карт по базе сетов: %d (база генератора недоступна или не знает карты).',
+                $totals['unvalidated']
+            ));
         }
         WP_CLI::success($dry_run ? 'Пробный прогон, ничего не записано.' : 'Готово.');
     }

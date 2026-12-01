@@ -2183,14 +2183,11 @@ class HS_Decks_Manager {
                 $args['order'] = 'ASC';
                 break;
             case 'winrate':
-                $args['meta_key'] = self::FEED_SORT_WINRATE_META;
-                $args['orderby'] = 'meta_value_num';
-                $args['order'] = 'DESC';
-                break;
             case 'games':
-                $args['meta_key'] = self::FEED_SORT_GAMES_META;
-                $args['orderby'] = 'meta_value_num';
-                $args['order'] = 'DESC';
+                // Много равных значений (нули, одинаковое число игр): без вторичного
+                // порядка страницы «Показать ещё» повторяли бы и теряли колоды.
+                $args['meta_key'] = $filters['sort'] === 'winrate' ? self::FEED_SORT_WINRATE_META : self::FEED_SORT_GAMES_META;
+                $args['orderby'] = array('meta_value_num' => 'DESC', 'date' => 'DESC', 'ID' => 'DESC');
                 break;
             case 'likes':
                 $args['meta_key'] = '_deck_likes';
@@ -3284,6 +3281,8 @@ class HS_Decks_Manager {
             }
         }
 
+        // Все карты проверены по базе сетов: Стандарт подтверждён, а не взят из байта формата.
+        $mode['standard_validated'] = true;
         return $mode;
     }
 
