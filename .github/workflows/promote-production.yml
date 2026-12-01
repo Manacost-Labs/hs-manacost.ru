@@ -39,6 +39,8 @@ jobs:
         env:
           REQUESTED_SHA: ${{ inputs.commit_sha }}
           AUTOMATIC: ${{ inputs.automatic && 'true' || 'false' }}
+          # Best effort only: a queued run may keep the value from when it was
+          # queued. Pausing therefore also cancels queued runs (see AGENTS.md).
           AUTO_PROMOTE: ${{ vars.MANACOST_AUTO_PROMOTE }}
         with:
           script: |
