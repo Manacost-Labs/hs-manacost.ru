@@ -41,6 +41,8 @@ function get_permalink( $post ) { return 'https://example.test/jobs/'; }
 function get_site_icon_url( $size ) { return ''; }
 function url_to_postid( $url ) { return 'https://example.test/top-geroev/' === $url ? 70 : 0; }
 function get_the_post_thumbnail_url( $post, $size ) { return 70 === $post->ID ? 'https://example.test/wp-content/uploads/top.jpg' : false; }
+function get_option( $key, $default = false ) { return $GLOBALS['options'][ $key ] ?? $default; }
+function get_post_type( $id ) { $post = get_post( $id ); return $post ? $post->post_type : false; }
 function get_post_time( $format, $gmt, $post ) { return '2026-11-28T10:00:00+00:00'; }
 
 $root = dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-jobs';
@@ -204,11 +206,13 @@ check( null === HS_Jobs_Seo::salary( 'Обсуждается', 'в месяц' )
 // Titles and descriptions.
 $job = vacancy( 11, 'edit', 1, array( 'title' => 'Автор гайдов', 'summary' => 'Тир-листы и разборы патчей', 'pay' => 'от 1 500 ₽', 'pay_unit' => 'за статью', 'load' => '1–2 статьи в неделю', 'tags' => array( 'Удалённо' ), 'tasks' => array( 'Писать <гайды>' ) ) );
 check( 'Автор гайдов — вакансия, удалённо | Манакост' === HS_Jobs_Seo::vacancy_title( $job ), 'Vacancy title' );
+check( 'Автор подборок колод для Стандарта — вакансия | Манакост' === HS_Jobs_Seo::vacancy_title( array_merge( $job, array( 'title' => 'Автор подборок колод для Стандарта' ) ) ), 'A long title drops «удалённо» first' );
+check( 'Автор гайдов по колодам Вольного формата — вакансия' === HS_Jobs_Seo::vacancy_title( array_merge( $job, array( 'title' => 'Автор гайдов по колодам Вольного формата' ) ) ), 'A very long title drops the brand' );
 $desc = HS_Jobs_Seo::vacancy_description( $job );
-check( 'Тир-листы и разборы патчей. Оплата: от 1 500 ₽ за статью. Удалённо, 1–2 статьи в неделю. Отклик онлайн за 3 минуты.' === $desc, 'Vacancy description: ' . $desc );
+check( 'Автор гайдов — от 1 500 ₽ за статью, удалённо. Тир-листы и разборы патчей. Отклик онлайн за 3 минуты.' === $desc, 'Vacancy description: ' . $desc );
 check( mb_strlen( HS_Jobs_Seo::vacancy_description( vacancy( 12, 'edit', 1, array( 'summary' => str_repeat( 'слово ', 60 ) ) ) ) ) <= 160, 'Description fits 160 characters' );
 $list = HS_Jobs_Seo::list_description( array( $job, vacancy( 13, 'video', 2 ), vacancy( 14, 'video', 2 ) ) );
-check( str_starts_with( $list, '3 открытые вакансии Манакоста: edit, video.' ), 'List description counts public vacancies: ' . $list );
+check( str_starts_with( $list, '3 открытые вакансии Hearthstone в Манакосте: edit, video.' ), 'List description counts public vacancies: ' . $list );
 check( str_contains( HS_Jobs_Seo::list_description( array() ), 'открытых вакансий нет' ), 'Empty list description' );
 
 // JobPosting.
@@ -247,7 +251,8 @@ $GLOBALS['posts'][51] = new WP_Post( 51, 'hs_vacancy', 'private' );
 $graph3 = new Stub_Graph();
 HS_Jobs_Seo::graph( $graph3, new Stub_Context( 51 ) );
 check( array() === $graph3->nodes, 'Private vacancy gets no markup' );
-check( 'Монтаж роликов. Оплата: Обсуждается. Удалённо. Отклик онлайн за 3 минуты.' === HS_Jobs_Seo::description( '', new Stub_Context( 50 ) ), 'IndexPilot description for a vacancy' );
+$d50 = HS_Jobs_Seo::description( '', new Stub_Context( 50 ) );
+check( 'Монтажёр — оплата обсуждается, удалённо. Монтаж роликов. Отклик онлайн за 3 минуты.' === $d50, 'IndexPilot description for a vacancy: ' . $d50 );
 check( 'Своё описание' === HS_Jobs_Seo::description( 'Своё описание', new Stub_Context( 999 ) ), 'Other pages keep IndexPilot values' );
 $GLOBALS['meta'][50] = array( 'closed' => true );
 check( array( 'noindex', 'follow' ) === HS_Jobs_Seo::robots( array( 'index', 'follow' ), new Stub_Context( 50 ) ), 'IndexPilot robots: closed vacancy is noindex (also drops it from the sitemap)' );
@@ -256,7 +261,7 @@ check( array( 'noindex', 'nofollow' ) === HS_Jobs_Seo::robots( array( 'index', '
 $page_post = new WP_Post( 60, 'page', 'publish' );
 $page_post->post_content = '[hs_jobs]';
 $GLOBALS['posts'][60] = $page_post;
-check( 'Вакансии Манакоста — удалённая работа по Hearthstone' === HS_Jobs_Seo::title( 'Вакансии | Сайт', new Stub_Context( 60 ) ), 'List page title' );
+check( 'Вакансии Hearthstone в Манакосте — удалённая работа' === HS_Jobs_Seo::title( 'Вакансии | Сайт', new Stub_Context( 60 ) ), 'List page title' );
 $GLOBALS['posts'][52] = new WP_Post( 52 );
 $GLOBALS['meta'][52]  = array( 'summary' => 'Монтаж роликов' );
 check( 'Монтаж роликов' === HS_Jobs_Seo::excerpt( '', 52 ) && 'Своё' === HS_Jobs_Seo::excerpt( 'Своё', 52 ), 'Vacancy excerpt is its summary unless an excerpt is set' );
@@ -270,7 +275,7 @@ check( 'Из IndexPilot' === HS_Jobs_Seo::title( 'Из IndexPilot', new Stub_Con
 class Stub_Preview extends Stub_Context { public $values = array(); public function override( $key ) { return $this->values[ $key ] ?? null; } }
 $preview = new Stub_Preview( 60 );
 $preview->values['seo_title'] = '';
-check( 'Вакансии Манакоста — удалённая работа по Hearthstone' === HS_Jobs_Seo::title( 'x', $preview ), 'Preview with a cleared title shows the generated one' );
+check( 'Вакансии Hearthstone в Манакосте — удалённая работа' === HS_Jobs_Seo::title( 'x', $preview ), 'Preview with a cleared title shows the generated one' );
 $preview->values['seo_title'] = 'Черновик';
 check( 'Из превью' === HS_Jobs_Seo::title( 'Из превью', $preview ), 'Preview with an unsaved editor title keeps it' );
 
@@ -288,5 +293,14 @@ check( 1 === substr_count( $examples, 'class="mcj-ex"' ) && str_contains( $examp
 check( '' === HS_Jobs_Examples::html( array( 71 ) ), 'No visible examples means no section' );
 $detail = HS_Jobs_Single::html( vacancy( 5, 'edit', 1, array( 'examples' => array( 70 ) ) ), array() );
 check( str_contains( $detail, 'Примеры наших материалов' ), 'Vacancy page shows examples' );
+
+// Default social image for vacancies.
+check( null === HS_Jobs_Seo::og_image( null, 70, '_indexpilot_og_image_id', true ), 'No option, no default image' );
+$GLOBALS['options'][ HS_Jobs_Seo::OG_OPTION ] = 900;
+$GLOBALS['posts'][80] = new WP_Post( 80 );
+check( 900 === HS_Jobs_Seo::og_image( null, 80, '_indexpilot_og_image_id', true ), 'Vacancy gets the default social image' );
+check( array( 900 ) === HS_Jobs_Seo::og_image( null, 80, '_indexpilot_og_image_id', false ), 'Non-single request gets a list' );
+check( null === HS_Jobs_Seo::og_image( null, 70, '_indexpilot_og_image_id', true ), 'Articles keep their own image logic' );
+check( null === HS_Jobs_Seo::og_image( null, 80, '_indexpilot_title', true ), 'Other meta keys are untouched' );
 
 echo "PASS\n";
