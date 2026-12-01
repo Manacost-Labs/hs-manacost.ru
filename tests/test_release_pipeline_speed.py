@@ -156,6 +156,9 @@ class StagingQueueTests(unittest.TestCase):
         header, jobs = staging.split("\njobs:\n", 1)
         self.assertNotIn("concurrency:", header)
         deploy = jobs.split("    steps:\n", 1)[0]
+        # Only these runs may enter the group; everything else is skipped first.
+        self.assertIn("github.event.workflow_run.event == 'push'", deploy)
+        self.assertIn("github.event.workflow_run.head_branch == 'main'", deploy)
         self.assertIn(
             "    concurrency:\n      group: hs-manacost-staging\n      cancel-in-progress: false\n",
             deploy,
