@@ -2791,7 +2791,7 @@
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1859
+        "line": 1863
       },
       {
         "name": "hs_card",
@@ -3010,7 +3010,7 @@
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1894
+        "line": 1898
       },
       {
         "name": "wp_ajax_manacost_arena_filter",
@@ -3737,7 +3737,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1867
+        "line": 1871
       },
       {
         "name": "edit_pages",
@@ -3989,7 +3989,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1867
+        "line": 1871
       },
       {
         "name": "edit_posts",
@@ -4157,7 +4157,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 2008
+        "line": 2055
       },
       {
         "name": "manage_options",

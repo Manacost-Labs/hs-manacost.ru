@@ -52,7 +52,8 @@ class TooltipDictionaryTests(unittest.TestCase):
     def test_bgs_sha_search_shortcode_and_failure(self):
         dictionary = json.loads((ROOT / "wordpress/plugins/hs-tooltip/hs_bgs_dictionary.json").read_text())
         card = json.loads((ROOT / "tests/fixtures/tooltip-koloda-bgs-cards.json").read_text())[0]
-        self.assertEqual(dictionary["by_id"][card["card_id"]]["img"], card["images"]["card"])
+        # HSJSON now carries Sha, so the shipped entry may use its art instead of Koloda's.
+        self.assertEqual(dictionary["by_id"][card["card_id"]]["name"], card["name"]["ru"])
         for scenario in ("success", "timeout", "unauthorized", "rate_limit", "server_error",
                          "malformed", "stale", "partial", "duplicate", "wrong_page", "unsafe_image", "disabled", "empty"):
             with self.subTest(scenario=scenario):
@@ -61,6 +62,15 @@ class TooltipDictionaryTests(unittest.TestCase):
                                 cwd=ROOT, capture_output=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(result.stdout.startswith(b"\x89PNG"))
+
+    def test_bgs_koloda_dbf_cards_and_preserved_entries(self):
+        self.run_fixture("bg_dbf")
+
+    def test_shipped_bgs_dictionary_keeps_patch_37_2_cards(self):
+        # Deploys replace the runtime dictionary with this file, so it must carry 37.2 cards.
+        dictionary = json.loads((ROOT / "wordpress/plugins/hs-tooltip/hs_bgs_dictionary.json").read_text())
+        self.assertEqual(dictionary["by_id"]["135876"]["name"], "Пустынная дуэлянтка")
+        self.assertIn("BG36_MidGameEffect_000", dictionary["by_id"])
 
     def test_koloda_image_proxy(self):
         image = json.loads((ROOT / "tests/fixtures/tooltip-koloda-cards.json").read_text())[0]["images"]["card"]
