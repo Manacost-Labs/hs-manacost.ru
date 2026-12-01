@@ -267,9 +267,11 @@
 
 /*
  * Sticky logo bar on phones (header.js): scrolling down tucks the whole bar away, any scroll up brings all of it
- * back at once. `translate` composes with the inline transform the theme writes on the bar.
+ * back at once. `translate` composes with the inline transform the theme writes on the bar. The transition sits
+ * on the bar itself, not only while it is pinned: the theme briefly unpins it to measure it (on resize, e.g. when
+ * the phone's browser toolbar collapses), which must not replay the slide.
  */
-.td-header-wrap .td-header-menu-wrap.td-affix {
+.td-header-wrap .td-header-menu-wrap {
 	transition: translate 0.2s cubic-bezier(0.22, 0.8, 0.24, 1);
 }
 
@@ -782,7 +784,7 @@
 
 @media (prefers-reduced-motion: reduce) {
 	.td-header-wrap .td-header-menu-wrap #td-header-search-button,
-	.td-header-wrap .td-header-menu-wrap.td-affix {
+	.td-header-wrap .td-header-menu-wrap {
 		transition: none;
 	}
 }

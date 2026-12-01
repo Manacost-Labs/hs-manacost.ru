@@ -64,15 +64,19 @@ class NavMenuTest(unittest.TestCase):
     def test_header_script_is_inlined_first_in_head(self):
         php = (ROOT / "wordpress/mu-plugins/hs-manacost-nav-menu.php").read_text(encoding="utf-8")
         self.assertIn("add_action( 'wp_head', array( self::class, 'head_script' ), 1 );", php)
+        # After the theme enqueues td-site-min (priority 10) and before its script reads the sticky mode.
+        self.assertIn("add_action( 'wp_enqueue_scripts', array( self::class, 'theme_snap' ), 1001 );", php)
+        self.assertIn("wp_add_inline_script( 'td-site-min',", php)
         self.assertNotIn("wp_footer", php)
         self.assertNotIn("</script", (PLUGIN / "header.js").read_text(encoding="utf-8"))
 
     def test_tucked_bar_slides_and_respects_focus_and_reduced_motion(self):
-        self.assertIn(".td-header-wrap .td-header-menu-wrap.td-affix {\n\ttransition: translate 0.2s", CSS)
+        # On the bar itself: the theme's unpin-measure-repin on resize must not replay the slide.
+        self.assertIn(".td-header-wrap .td-header-menu-wrap {\n\ttransition: translate 0.2s", CSS)
         self.assertIn(".td-header-wrap .td-header-menu-wrap.td-affix.hs-hdr-away {\n\ttranslate: 0 calc(-100% - 8px);", CSS)
         self.assertIn(".hs-hdr-away:has(:focus-visible) {\n\ttranslate: none;", CSS)
         reduced = CSS.rsplit("@media (prefers-reduced-motion: reduce)", 1)[1]
-        self.assertIn(".td-header-wrap .td-header-menu-wrap.td-affix {\n\t\ttransition: none;", reduced)
+        self.assertIn(".td-header-wrap .td-header-menu-wrap {\n\t\ttransition: none;", reduced)
         close = CSS.split("#td-mobile-nav .td-mobile-close span {", 1)[1].split("}", 1)[0]
         self.assertIn("cursor: pointer", close)
 

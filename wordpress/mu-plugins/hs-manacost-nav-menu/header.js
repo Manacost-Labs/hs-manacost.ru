@@ -6,8 +6,9 @@
  * One capture listener opens and closes the sheet immediately and keeps the theme's handler from undoing it.
  *
  * Sticky logo bar: the theme's "smart snap" slid the bar in by exactly the distance scrolled up (a slow scroll
- * revealed it over a second) and on iOS hid it with display:none from a stale animation frame. The theme now only
- * pins the bar; any scroll up shows the whole bar at once, scrolling down tucks it away (`hs-hdr-away`).
+ * revealed it over a second) and on iOS hid it with display:none from a stale animation frame. An inline script
+ * right before the theme's (HS_Manacost_Nav_Menu::theme_snap) makes the theme only pin the bar and sets
+ * hsSmartSnap; any scroll up then shows the whole bar at once, scrolling down tucks it away (`hs-hdr-away`).
  */
 (function (w, d) {
 	d.addEventListener('click', function (e) {
@@ -22,13 +23,19 @@
 		}
 	}, true);
 
+	// Back to a page left from the open menu: show the page, not the sheet kept by the back/forward cache.
+	w.addEventListener('pageshow', function (e) {
+		if (e.persisted) {
+			d.body.classList.remove('td-menu-mob-open-menu');
+		}
+	});
+
 	d.addEventListener('DOMContentLoaded', function () {
-		var affix = w.tdAffix, bar = d.querySelector('.td-header-menu-wrap'), last = w.pageYOffset, run = 0, away = false;
-		// Only the theme's "smart snap on phones" mode hides the bar; other sticky modes stay as configured.
-		if (!affix || !bar || 'smart_snap_mobile' !== affix.tds_snap_menu) {
+		var bar = d.querySelector('.td-header-menu-wrap'), last = w.pageYOffset, run = 0, away = false;
+		// Only the theme's "smart snap on phones" mode hid the bar; other sticky modes stay as configured.
+		if (!w.hsSmartSnap || !bar) {
 			return;
 		}
-		affix.tds_snap_menu = 'snap';
 
 		// The theme's own phone test (tdDetect.runIsPhoneScreen).
 		function phone() {
@@ -43,7 +50,8 @@
 		}
 
 		w.addEventListener('scroll', function () {
-			var y = w.pageYOffset, dy = y - last;
+			// Capped at the bottom: the iOS bounce back from overscroll there is not a scroll up.
+			var y = Math.min(w.pageYOffset, d.documentElement.scrollHeight - w.innerHeight), dy = y - last;
 			last = y;
 			if (y <= 0 || !phone() || !bar.classList.contains('td-affix') || d.body.classList.contains('td-menu-mob-open-menu')) {
 				run = 0;

@@ -73,6 +73,7 @@ final class HS_Manacost_Nav_Menu {
 		add_filter( 'wp_nav_menu_args', array( self::class, 'mobile_search' ) );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'assets' ) );
 		add_action( 'wp_head', array( self::class, 'head_script' ), 1 );
+		add_action( 'wp_enqueue_scripts', array( self::class, 'theme_snap' ), 1001 );
 		add_filter( 'style_loader_tag', array( self::class, 'skip_minify' ), 10, 2 );
 		add_filter( 'perfmatters_minify_css_exclusions', array( self::class, 'perfmatters_exclusions' ) );
 	}
@@ -90,6 +91,15 @@ final class HS_Manacost_Nav_Menu {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a bundled local script.
 		$js = (string) file_get_contents( __DIR__ . '/hs-manacost-nav-menu/header.js' );
 		echo '<script id="hs-nav-header">' . trim( (string) preg_replace( '#^/\*.*?\*/#s', '', $js ) ) . "</script>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static file from this plugin.
+	}
+
+	/**
+	 * Runs right before the theme's script reads its sticky-menu setting (the theme enqueues it at priority 10). In
+	 * "smart snap on phones" the theme slid the logo bar by the scrolled distance; it now only pins the bar and
+	 * header.js shows or tucks the whole bar. On wider screens the theme treats both modes alike.
+	 */
+	public static function theme_snap(): void {
+		wp_add_inline_script( 'td-site-min', "if('smart_snap_mobile'===window.tds_snap_menu){window.tds_snap_menu='snap';window.hsSmartSnap=1;}", 'before' );
 	}
 
 	/**
