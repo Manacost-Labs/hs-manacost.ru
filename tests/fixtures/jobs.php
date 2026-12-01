@@ -41,6 +41,11 @@ function get_permalink( $post ) { return 'https://example.test/jobs/'; }
 function get_site_icon_url( $size ) { return ''; }
 function url_to_postid( $url ) { return 'https://example.test/top-geroev/' === $url ? 70 : 0; }
 function get_the_post_thumbnail_url( $post, $size ) { return 70 === $post->ID ? 'https://example.test/wp-content/uploads/top.jpg' : false; }
+function is_wp_error( $v ) { return $v instanceof WP_Error; }
+class WP_Error {}
+function wp_safe_remote_get( $url, $args ) { $GLOBALS['fetched'][] = $url; return str_contains( $url, 'down' ) ? new WP_Error() : array( 'code' => 200, 'body' => '<meta property="og:title" content="Мета-отчет #11 &amp; аберрации"><meta property="og:image" content="https://kolodahearthstone.com/wp-content/uploads/meta.png">' ); }
+function wp_remote_retrieve_response_code( $r ) { return $r['code']; }
+function wp_remote_retrieve_body( $r ) { return $r['body']; }
 function get_option( $key, $default = false ) { return $GLOBALS['options'][ $key ] ?? $default; }
 function get_post_type( $id ) { $post = get_post( $id ); return $post ? $post->post_type : false; }
 function get_post_time( $format, $gmt, $post ) { return '2026-11-28T10:00:00+00:00'; }
@@ -293,6 +298,19 @@ check( 1 === substr_count( $examples, 'class="mcj-ex"' ) && str_contains( $examp
 check( '' === HS_Jobs_Examples::html( array( 71 ) ), 'No visible examples means no section' );
 $detail = HS_Jobs_Single::html( vacancy( 5, 'edit', 1, array( 'examples' => array( 70 ) ) ), array() );
 check( str_contains( $detail, 'Примеры наших материалов' ), 'Vacancy page shows examples' );
+
+// Partner-site examples.
+$ext = HS_Jobs_Model::sanitize( array( 'examples' => "https://kolodahearthstone.com/meta-11/\nhttp://kolodahearthstone.com/plain/\nhttps://kolodahearthstone.com.evil.test/x/\nhttps://www.kolodahearthstone.com/down/\n70" ) )['examples'];
+check( 3 === count( $ext ) && 70 === $ext[2], 'Partner https links are kept, http and look-alike hosts dropped: ' . json_encode( $ext, JSON_UNESCAPED_UNICODE ) );
+check( array( 'url' => 'https://kolodahearthstone.com/meta-11/', 'title' => 'Мета-отчет #11 & аберрации', 'image' => 'https://kolodahearthstone.com/wp-content/uploads/meta.png' ) === $ext[0], 'Title and cover come from Open Graph' );
+check( 'www.kolodahearthstone.com' === $ext[1]['title'] && '' === $ext[1]['image'], 'Unavailable partner page keeps the link with the host as title' );
+$GLOBALS['fetched'] = array();
+check( HS_Jobs_Model::sanitize( array( 'examples' => $ext ) )['examples'] === $ext && array() === $GLOBALS['fetched'], 'Stored partner entries are not fetched again' );
+$tampered = HS_Jobs_Examples::clean( array( array( 'url' => 'https://kolodahearthstone.com/a/', 'title' => '<b>x</b>', 'image' => 'https://evil.test/i.png' ), array( 'url' => 'javascript:alert(1)', 'title' => 'x' ) ) );
+check( 1 === count( $tampered ) && '' === $tampered[0]['image'] && 'x' === $tampered[0]['title'], 'Stored entries are revalidated' );
+$ext_html = HS_Jobs_Examples::html( array( array( 'url' => 'https://kolodahearthstone.com/a/', 'title' => 'Отчёт & "B"', 'image' => '' ) ) );
+check( str_contains( $ext_html, 'href="https://kolodahearthstone.com/a/"' ) && str_contains( $ext_html, 'Отчёт &amp; &quot;B&quot;' ) && str_contains( $ext_html, 'mcj-ex-ph' ), 'Partner card is escaped, with a placeholder cover' );
+check( "https://kolodahearthstone.com/a/" === HS_Jobs_Examples::as_text( array( array( 'url' => 'https://kolodahearthstone.com/a/', 'title' => 't', 'image' => '' ) ) ), 'Admin field lists partner links' );
 
 // Default social image for vacancies.
 check( null === HS_Jobs_Seo::og_image( null, 70, '_indexpilot_og_image_id', true ), 'No option, no default image' );

@@ -185,7 +185,7 @@ final class HS_Jobs_Admin {
 			'<p class="hs-jobs-field"><label for="hs-vacancy-examples">Примеры статей</label><textarea class="widefat" rows="4" id="hs-vacancy-examples" name="%1$s[examples]" aria-describedby="hs-vacancy-examples-help">%2$s</textarea><span class="description" id="hs-vacancy-examples-help">%3$s</span></p>',
 			esc_attr( self::FIELD ),
 			esc_textarea( HS_Jobs_Examples::as_text( (array) $data['examples'] ) ),
-			esc_html( 'Ссылки на статьи сайта, каждая с новой строки, до ' . HS_Jobs_Examples::MAX . '. Чужие ссылки и неопубликованные статьи на странице не покажутся.' )
+			esc_html( 'Ссылки на статьи hs-manacost.ru или kolodahearthstone.com, каждая с новой строки, до ' . HS_Jobs_Examples::MAX . '. Название и обложку статьи с kolodahearthstone.com подтянем при сохранении. Другие сайты и неопубликованные статьи на странице не покажутся.' )
 		);
 	}
 
