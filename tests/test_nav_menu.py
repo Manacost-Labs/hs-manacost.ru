@@ -51,6 +51,15 @@ class NavMenuTest(unittest.TestCase):
         self.assertIn("position: static", pinned)
         self.assertIn("body.td-menu-mob-open-menu {\n\t\toverflow: hidden;", CSS)
 
+    def test_latest_article_panel_is_wide_centred_and_calm(self):
+        # «Свежая статья» dropdowns: two columns centred under the item (on screen at 1019px), not squeezed to 300px.
+        panel = CSS.split(".sf-menu > li.hs-nav-latest > ul.sub-menu {", 1)[1].split("}", 1)[0]
+        for rule in ("inline-size: 548px !important;", "left: 50% !important;", "transform: translateX(-50%);", "grid-template-rows: repeat(8, auto) 1fr;"):
+            self.assertIn(rule, panel)
+        self.assertIn("li:not(.hs-nav-mega):not(.hs-nav-latest):not(.td-mega-menu) > ul.sub-menu { inline-size: 300px !important; }", CSS)
+        reduced = CSS.split("@media (prefers-reduced-motion: reduce)", 1)[1]
+        self.assertIn("li.hs-nav-latest .hs-nav-latest-media img {\n\t\ttransition: none;", reduced)
+
     def test_header_script_toggles_the_menu_and_the_phone_sticky_bar(self):
         # Fake-DOM behaviour test: early menu toggle, no jump to the top, whole-bar reveal on any scroll up.
         script = PLUGIN / "header.js"

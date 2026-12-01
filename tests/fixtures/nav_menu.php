@@ -14,6 +14,45 @@ function plugin_dir_url( $file ) { return 'https://hs-manacost.ru/wp-content/mu-
 function wp_enqueue_style( $handle, $src, $deps, $ver ) { $GLOBALS['styles'][ $handle ] = array( $src, $ver ); }
 function check( $ok, $message ) { if ( ! $ok ) { throw new RuntimeException( $message ); } }
 
+// Articles for the «Свежая статья» card: id => [title, timestamp, thumbnail id]; images: id => [size => src].
+#[AllowDynamicProperties]
+final class WP_Post {
+	public function __construct( object $data ) {
+		foreach ( get_object_vars( $data ) as $key => $value ) {
+			$this->$key = $value;
+		}
+	}
+}
+$GLOBALS['articles'] = array(
+	501 => array( 'Новый сезон <b>Полей</b> & герои', strtotime( '2026-12-01 16:14:49 UTC' ), 77 ),
+	502 => array( 'Старый гайд', strtotime( '2024-03-05 10:00:00 UTC' ), 0 ),
+	503 => array( 'Без крупной картинки', strtotime( '2026-11-17 02:15:32 UTC' ), 78 ),
+);
+$GLOBALS['images']   = array(
+	77 => array( 'medium' => array( 'https://hs-manacost.ru/a-300x152.png', 300, 152, true ), 'td_533x261' => array( 'https://hs-manacost.ru/a-533x261.png', 533, 261, true ) ),
+	78 => array( 'medium' => array( 'https://hs-manacost.ru/b-300x152.png', 300, 152, true ), 'td_533x261' => array( 'https://hs-manacost.ru/b.png', 1176, 597, false ) ),
+);
+$GLOBALS['latest']   = array();
+function get_posts( $query ) {
+	$GLOBALS['queries'][] = $query;
+	$id                   = $GLOBALS['latest'][ implode( ',', $query['tax_query'][0]['terms'] ) ] ?? 0;
+	return $id ? array( get_post( $id ) ) : array();
+}
+function get_post( $id ) {
+	$a = $GLOBALS['articles'][ (int) $id ] ?? null;
+	return $a ? new WP_Post( (object) array( 'ID' => (int) $id, 'post_title' => $a[0] ) ) : null;
+}
+function get_permalink( $post ) { return 'https://hs-manacost.ru/p' . $post->ID . '/?a=1&b=2'; }
+function get_the_title( $post ) { return $post->post_title; }
+function get_post_timestamp( $post ) { return $GLOBALS['articles'][ $post->ID ][1]; }
+function get_post_thumbnail_id( $post ) { return $GLOBALS['articles'][ $post->ID ][2]; }
+function wp_get_attachment_image_src( $id, $size ) { return $GLOBALS['images'][ $id ][ $size ] ?? false; }
+function wp_date( $format, $time = null ) {
+	$months = array( 1 => 'января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря' );
+	$time   = $time ?? strtotime( '2026-12-01 18:00:00 UTC' );
+	return str_replace( 'F', $months[ (int) gmdate( 'n', $time ) ], gmdate( str_replace( 'F', '\\F', $format ), $time ) );
+}
+
 require dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-nav-menu.php';
 
 $desktop = (object) array( 'theme_location' => 'header-menu', 'menu_class' => 'sf-menu' );
@@ -73,5 +112,53 @@ check( HS_Manacost_Nav_Menu::VERSION . '-' . $css_hash === $GLOBALS['styles']['h
 check( '<link data-no-minify="1" rel="stylesheet">' === HS_Manacost_Nav_Menu::skip_minify( '<link rel="stylesheet">', 'hs-manacost-nav-menu' ), 'Own stylesheet skips minification' );
 check( '<link rel="x">' === HS_Manacost_Nav_Menu::skip_minify( '<link rel="x">', 'other' ), 'Other stylesheets untouched' );
 check( array( 'a.css', 'hs-manacost-nav-menu/nav-menu.css' ) === HS_Manacost_Nav_Menu::perfmatters_exclusions( array( 'a.css' ) ), 'Perfmatters exclusion added once' );
+
+// «Свежая статья»: items marked hs-nav-latest get one more dropdown entry, the newest article of their categories.
+$menu_item = static function ( int $id, int $parent, string $type, string $object, int $object_id, array $classes = array() ) {
+	return (object) array( 'ID' => $id, 'db_id' => $id, 'menu_item_parent' => (string) $parent, 'type' => $type, 'object' => $object, 'object_id' => (string) $object_id, 'classes' => $classes );
+};
+$items              = array(
+	$menu_item( 10, 0, 'taxonomy', 'category', 2238, array( 'hs-ico-shield', 'hs-nav-latest' ) ),
+	$menu_item( 11, 10, 'taxonomy', 'category', 2267 ),
+	$menu_item( 12, 10, 'custom', 'custom', 12 ),
+	$menu_item( 20, 0, 'custom', 'custom', 20, array( 'hs-nav-latest' ) ),
+	$menu_item( 21, 20, 'custom', 'custom', 21 ),
+	$menu_item( 22, 20, 'taxonomy', 'category', 14 ),
+	$menu_item( 23, 22, 'taxonomy', 'category', 99, array( 'hs-nav-latest' ) ),
+	$menu_item( 30, 0, 'taxonomy', 'category', 7 ),
+	$menu_item( 31, 30, 'taxonomy', 'category', 8 ),
+	$menu_item( 40, 0, 'custom', 'custom', 40, array( 'hs-nav-latest' ) ),
+	$menu_item( 41, 40, 'custom', 'custom', 41 ),
+	$menu_item( 50, 0, 'taxonomy', 'category', 5, array( 'hs-nav-latest' ) ),
+);
+$GLOBALS['latest']  = array( '2238,2267' => 501, '14' => 503 );
+$GLOBALS['queries'] = array();
+$with_cards         = HS_Manacost_Nav_Menu::latest_cards( $items, $desktop );
+check( array_slice( $with_cards, 0, count( $items ) ) === $items && 2 === count( $with_cards ) - count( $items ), 'Two cards are appended after the real items' );
+$terms = array_map( static fn( $q ) => $q['tax_query'][0]['terms'], $GLOBALS['queries'] );
+check( array( array( 2238, 2267 ), array( 14 ), array( 5 ) ) === $terms, 'Own category plus direct category links; not grandchildren, nested marks or unmarked items: ' . json_encode( $terms ) );
+$q = $GLOBALS['queries'][0];
+check( 'post' === $q['post_type'] && 'publish' === $q['post_status'] && false === $q['has_password'] && 1 === $q['posts_per_page'] && 'date' === $q['orderby'] && 'DESC' === $q['order'] && true === $q['tax_query'][0]['include_children'], 'Newest public article with subcategories' );
+[ $bg_card, $arena_card ] = array_slice( $with_cards, count( $items ) );
+check( $bg_card instanceof WP_Post && '10' === $bg_card->menu_item_parent && '501' === $bg_card->object_id && array( 'hs-nav-latest-card' ) === $bg_card->classes && 0 === $bg_card->db_id && false === $bg_card->is_mega_menu, 'Card hangs under its item' );
+check( '20' === $arena_card->menu_item_parent && '503' === $arena_card->object_id, 'Item with a custom link takes the article from its category links' );
+check( $items === HS_Manacost_Nav_Menu::latest_cards( $items, $mobile ) && $items === HS_Manacost_Nav_Menu::latest_cards( $items, $footer ), 'Mobile and footer menus get no cards' );
+check( '' === HS_Manacost_Nav_Menu::card_id( 'menu-item-0', $bg_card ) && 'menu-item-11' === HS_Manacost_Nav_Menu::card_id( 'menu-item-11', $items[1] ), 'Cards carry no repeated id' );
+
+$card = HS_Manacost_Nav_Menu::decorate( '<a href="x">ignored</a>', $bg_card, 1, $desktop );
+check(
+	'<a class="hs-nav-latest-link" href="https://hs-manacost.ru/p501/?a=1&amp;b=2"><span class="hs-nav-heading-label">Свежая статья</span>'
+	. '<span class="hs-nav-latest-media"><img src="https://hs-manacost.ru/a-300x152.png" srcset="https://hs-manacost.ru/a-300x152.png 300w, https://hs-manacost.ru/a-533x261.png 533w" sizes="232px" width="300" height="152" alt="" loading="lazy" decoding="async"></span>'
+	. '<span class="hs-nav-latest-title">Новый сезон Полей &amp; герои</span><time class="hs-nav-latest-date" datetime="2026-12-01T16:14:49+00:00">1 декабря</time></a>' === $card,
+	'Card: label, lazy picture with a sharp variant, escaped plain title, date: ' . $card
+);
+$plain_card = HS_Manacost_Nav_Menu::decorate( '', $arena_card, 1, $desktop );
+check( false !== strpos( $plain_card, '<img src="https://hs-manacost.ru/b-300x152.png" width="300"' ) && false === strpos( $plain_card, 'srcset' ), 'No srcset when the theme crop is missing (never the full-size original)' );
+check( 3 === count( HS_Manacost_Nav_Menu::latest_cards( array( $items[9], $items[10], $menu_item( 42, 40, 'taxonomy', 'category', 3 ) ), $desktop ) ), 'A section without articles gets no card' );
+$GLOBALS['latest']['3'] = 502;
+$old                    = HS_Manacost_Nav_Menu::latest_cards( array( $items[9], $items[10], $menu_item( 42, 40, 'taxonomy', 'category', 3 ) ), $desktop );
+$old_card               = HS_Manacost_Nav_Menu::decorate( '', end( $old ), 1, $desktop );
+check( false !== strpos( $old_card, '>5 марта 2024</time>' ) && false !== strpos( $old_card, '<span class="hs-nav-latest-media"></span>' ), 'An older article shows its year; no thumbnail leaves the placeholder: ' . $old_card );
+check( '' === HS_Manacost_Nav_Menu::decorate( '', $menu_item( 0, 10, 'post_type', 'post', 999, array( 'hs-nav-latest-card' ) ), 1, $desktop ), 'A vanished article renders nothing' );
 
 echo "PASS\n";

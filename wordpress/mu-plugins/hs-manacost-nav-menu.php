@@ -12,8 +12,10 @@ defined( 'ABSPATH' ) || exit;
  * Decorates the «Шапка» menu without a custom walker.
  *
  * Data lives in the menu itself: the «CSS-классы» field holds `hs-ico-<name>`
- * (icon) and `hs-nav-heading` (column title), the «Описание» field holds the
- * one-line hint shown in desktop dropdowns. Unknown items render unchanged.
+ * (icon), `hs-nav-heading` (column title) and, on a top-level item,
+ * `hs-nav-latest` (desktop dropdown shows the newest article of its sections);
+ * the «Описание» field holds the one-line hint shown in desktop dropdowns.
+ * Unknown items render unchanged.
  */
 final class HS_Manacost_Nav_Menu {
 
@@ -25,6 +27,8 @@ final class HS_Manacost_Nav_Menu {
 	private const ICON_CLASS  = '/^hs-ico-([a-z0-9-]{2,32})$/';
 	private const HEADING     = 'hs-nav-heading';
 	private const DESC_LENGTH = 90;
+	private const LATEST      = 'hs-nav-latest';
+	private const LATEST_CARD = 'hs-nav-latest-card';
 
 	/** Icons drawn by nav-menu.css; an unknown name renders no icon rather than an empty square. */
 	public const ICONS = array(
@@ -70,6 +74,9 @@ final class HS_Manacost_Nav_Menu {
 			return;
 		}
 		add_filter( 'walker_nav_menu_start_el', array( self::class, 'decorate' ), 10, 4 );
+		// After the theme's own pass (99999), which rebuilds the item list.
+		add_filter( 'wp_nav_menu_objects', array( self::class, 'latest_cards' ), 100000, 2 );
+		add_filter( 'nav_menu_item_id', array( self::class, 'card_id' ), 10, 2 );
 		add_filter( 'wp_nav_menu_args', array( self::class, 'mobile_search' ) );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'assets' ) );
 		add_action( 'wp_head', array( self::class, 'head_script' ), 1 );
@@ -146,6 +153,9 @@ final class HS_Manacost_Nav_Menu {
 			return $output;
 		}
 		$classes = isset( $item->classes ) && is_array( $item->classes ) ? $item->classes : array();
+		if ( in_array( self::LATEST_CARD, $classes, true ) ) {
+			return self::card( (int) ( $item->object_id ?? 0 ) );
+		}
 		$icon    = self::icon( $classes );
 		$desktop = self::DESKTOP === ( $args->menu_class ?? '' );
 		if ( in_array( self::HEADING, $classes, true ) ) {
@@ -167,6 +177,151 @@ final class HS_Manacost_Nav_Menu {
 		}
 		$desc_html = '' === $desc ? '' : '<span class="hs-nav-desc">' . esc_html( $desc ) . '</span>';
 		return substr( $output, 0, $close ) . $desc_html . '</span>' . substr( $output, $close );
+	}
+
+	/**
+	 * Desktop dropdowns of items marked `hs-nav-latest` get one more entry: the newest article from the categories
+	 * the item and its links point to (with their subcategories). Publishing purges the page cache, so it stays fresh.
+	 *
+	 * @param mixed $items Menu items, sorted.
+	 * @param mixed $args  wp_nav_menu() arguments.
+	 * @return mixed
+	 */
+	public static function latest_cards( $items, $args ) {
+		if ( ! is_array( $items ) || ! is_object( $args ) || self::LOCATION !== ( $args->theme_location ?? '' ) || self::DESKTOP !== ( $args->menu_class ?? '' ) ) {
+			return $items;
+		}
+		$cards = array();
+		foreach ( $items as $item ) {
+			if ( ! is_object( $item ) || ! empty( $item->menu_item_parent ) || ! in_array( self::LATEST, (array) ( $item->classes ?? array() ), true ) ) {
+				continue;
+			}
+			$categories = array();
+			foreach ( $items as $link ) {
+				$own = $link === $item || (int) ( $link->menu_item_parent ?? 0 ) === (int) ( $item->ID ?? 0 );
+				if ( $own && 'taxonomy' === ( $link->type ?? '' ) && 'category' === ( $link->object ?? '' ) ) {
+					$categories[] = (int) $link->object_id;
+				}
+			}
+			$post = self::latest_post( array_values( array_unique( array_filter( $categories ) ) ) );
+			if ( $post ) {
+				$cards[] = self::card_item( (int) ( $item->ID ?? 0 ), $post );
+			}
+		}
+		return array_merge( $items, $cards );
+	}
+
+	/**
+	 * Cards are not real menu items: no `menu-item-0` id, which would repeat.
+	 *
+	 * @param mixed $id   Element id.
+	 * @param mixed $item Menu item.
+	 * @return mixed
+	 */
+	public static function card_id( $id, $item ) {
+		return is_object( $item ) && in_array( self::LATEST_CARD, (array) ( $item->classes ?? array() ), true ) ? '' : $id;
+	}
+
+	/**
+	 * Newest public article in the categories (WordPress caches the query in the object cache).
+	 *
+	 * @param array<int, int> $categories Category ids.
+	 */
+	private static function latest_post( array $categories ): ?WP_Post {
+		if ( ! $categories ) {
+			return null;
+		}
+		$posts = get_posts(
+			array(
+				'post_type'      => 'post',
+				'post_status'    => 'publish',
+				'has_password'   => false,
+				'posts_per_page' => 1,
+				'orderby'        => 'date',
+				'order'          => 'DESC',
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- one row by date, cached by core.
+				'tax_query'      => array(
+					array(
+						'taxonomy'         => 'category',
+						'field'            => 'term_id',
+						'terms'            => $categories,
+						'include_children' => true,
+					),
+				),
+			)
+		);
+		return $posts[0] ?? null;
+	}
+
+	/**
+	 * Menu entry the walker places last in the parent's dropdown; decorate() renders it as the card.
+	 *
+	 * @param int     $owner Parent menu item id.
+	 * @param WP_Post $post   Article.
+	 */
+	private static function card_item( int $owner, WP_Post $post ): WP_Post {
+		// The fields the menu walkers read (as wp_setup_nav_menu_item() sets them), passed in so no property is dynamic.
+		return new WP_Post(
+			(object) array(
+				'ID'                    => 0,
+				'post_type'             => 'nav_menu_item',
+				'post_status'           => 'publish',
+				'post_title'            => $post->post_title,
+				'db_id'                 => 0,
+				'menu_item_parent'      => (string) $owner,
+				'object_id'             => (string) $post->ID,
+				'object'                => 'post',
+				'type'                  => 'post_type',
+				'type_label'            => '',
+				'url'                   => (string) get_permalink( $post ),
+				'title'                 => (string) $post->post_title,
+				'target'                => '',
+				'attr_title'            => '',
+				'description'           => '',
+				'classes'               => array( self::LATEST_CARD ),
+				'xfn'                   => '',
+				'current'               => false,
+				'current_item_ancestor' => false,
+				'current_item_parent'   => false,
+				'is_mega_menu'          => false,
+			)
+		);
+	}
+
+	/**
+	 * Card markup: label, picture (loaded when the dropdown first shows), title and date.
+	 *
+	 * @param int $post_id Article id.
+	 */
+	private static function card( int $post_id ): string {
+		$post = get_post( $post_id );
+		if ( ! $post instanceof WP_Post ) {
+			return '';
+		}
+		$time = (int) get_post_timestamp( $post );
+		$date = wp_date( wp_date( 'Y' ) === wp_date( 'Y', $time ) ? 'j F' : 'j F Y', $time );
+		return '<a class="hs-nav-latest-link" href="' . esc_url( (string) get_permalink( $post ) ) . '">'
+			. '<span class="hs-nav-heading-label">Свежая статья</span>'
+			. '<span class="hs-nav-latest-media">' . self::picture( (int) get_post_thumbnail_id( $post ) ) . '</span>'
+			. '<span class="hs-nav-latest-title">' . esc_html( wp_strip_all_tags( get_the_title( $post ) ) ) . '</span>'
+			. '<time class="hs-nav-latest-date" datetime="' . esc_attr( (string) wp_date( 'c', $time ) ) . '">' . esc_html( (string) $date ) . '</time>'
+			. '</a>';
+	}
+
+	/**
+	 * Card picture: the 300px thumbnail, the 533px crop for sharp screens. Lazy, so only a visitor who opens the
+	 * dropdown downloads it.
+	 *
+	 * @param int $image Attachment id.
+	 */
+	private static function picture( int $image ): string {
+		$small = $image ? wp_get_attachment_image_src( $image, 'medium' ) : false;
+		if ( ! $small ) {
+			return '';
+		}
+		$large  = wp_get_attachment_image_src( $image, 'td_533x261' );
+		$srcset = $large && ! empty( $large[3] ) ? ' srcset="' . esc_url( $small[0] ) . ' ' . (int) $small[1] . 'w, ' . esc_url( $large[0] ) . ' ' . (int) $large[1] . 'w" sizes="232px"' : '';
+		return '<img src="' . esc_url( $small[0] ) . '"' . $srcset . ' width="' . (int) $small[1] . '" height="' . (int) $small[2] . '" alt="" loading="lazy" decoding="async">';
 	}
 
 	/**
