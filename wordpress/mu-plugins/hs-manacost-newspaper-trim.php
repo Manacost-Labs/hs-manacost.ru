@@ -156,9 +156,16 @@ function hs_manacost_newspaper_trim_front_html( $html ) {
 		$html = hs_manacost_newspaper_strip_ajax_count( $html );
 	}
 
-	foreach ( array( 'tdToTop-js' ) as $script_id ) {
-		$pattern = '#<script\b(?=[^>]*\bid=["\']' . preg_quote( $script_id, '#' ) . '["\'])[^>]*>\s*</script>\s*#i';
-		$html    = preg_replace( $pattern, '', $html );
+	/**
+	 * Theme script tags to drop from the page; other modules add the ones they replace.
+	 *
+	 * @param array<int, string> $script_ids Script element IDs.
+	 */
+	$script_ids = (array) apply_filters( 'hs_manacost_newspaper_trim_script_ids', array( 'tdToTop-js' ) );
+	foreach ( $script_ids as $script_id ) {
+		$script_id = (string) $script_id;
+		$pattern   = '#<script\b(?=[^>]*\bid=["\']' . preg_quote( $script_id, '#' ) . '["\'])[^>]*>\s*</script>\s*#i';
+		$html      = preg_replace( $pattern, '', $html );
 	}
 
 	if ( strpos( $html, 'yandex-metrica-watch/watch.js' ) !== false ) {

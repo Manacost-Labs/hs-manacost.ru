@@ -440,8 +440,8 @@
 		border: 0;
 	}
 
-	#td-mobile-nav .td-mobile-main-menu > li.hs-nav-search {
-		order: -1;
+	#td-mobile-nav .hs-nav-search {
+		padding: 0 16px 8px;
 	}
 
 	#td-mobile-nav .td-mobile-main-menu > li.hs-nav-tile {
@@ -624,13 +624,13 @@
 		mask: var(--hsn-user) center / 22px no-repeat;
 	}
 
-	#td-mobile-nav .td-mobile-main-menu > li.hs-nav-search form {
+	#td-mobile-nav .hs-nav-search form {
 		position: relative;
 		display: block;
 		margin: 0 0 4px;
 	}
 
-	#td-mobile-nav .td-mobile-main-menu > li.hs-nav-search input[type="search"] {
+	#td-mobile-nav .hs-nav-search input[type="search"] {
 		inline-size: 100%;
 		block-size: 48px;
 		margin: 0;
@@ -644,18 +644,18 @@
 		transition: border-color 0.2s ease, background-color 0.2s ease;
 	}
 
-	#td-mobile-nav .td-mobile-main-menu > li.hs-nav-search input[type="search"]::placeholder {
+	#td-mobile-nav .hs-nav-search input[type="search"]::placeholder {
 		color: var(--hsm-muted);
 		opacity: 1;
 	}
 
-	#td-mobile-nav .td-mobile-main-menu > li.hs-nav-search input[type="search"]:focus {
+	#td-mobile-nav .hs-nav-search input[type="search"]:focus {
 		border-color: #58ade2;
 		background: rgba(255, 255, 255, 0.12);
 		outline: none;
 	}
 
-	#td-mobile-nav .td-mobile-main-menu > li.hs-nav-search .hs-nav-ico {
+	#td-mobile-nav .hs-nav-search form > button .hs-nav-ico {
 		inline-size: 24px;
 		block-size: 24px;
 		background: none;
@@ -663,7 +663,7 @@
 		--hsn-isz: 24px;
 	}
 
-	#td-mobile-nav .td-mobile-main-menu > li.hs-nav-search button {
+	#td-mobile-nav .hs-nav-search form > button {
 		position: absolute;
 		inset: 0 0 0 auto;
 		display: flex;
@@ -676,6 +676,7 @@
 	}
 
 	/* Content arrives with the sheet: a short rise with a barely visible stagger, never an empty sheet. */
+	body.td-menu-mob-open-menu #td-mobile-nav .hs-nav-search,
 	body.td-menu-mob-open-menu #td-mobile-nav .td-mobile-main-menu > li,
 	body.td-menu-mob-open-menu #td-mobile-nav .td-menu-socials,
 	body.td-menu-mob-open-menu #td-mobile-nav .td-mobile-content::before {
@@ -735,6 +736,7 @@
 		transition: none !important;
 	}
 
+	body.td-menu-mob-open-menu #td-mobile-nav .hs-nav-search,
 	body.td-menu-mob-open-menu #td-mobile-nav .td-mobile-main-menu > li,
 	body.td-menu-mob-open-menu #td-mobile-nav .td-menu-socials,
 	body.td-menu-mob-open-menu #td-mobile-nav .td-mobile-content::before,
