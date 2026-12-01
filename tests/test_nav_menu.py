@@ -84,8 +84,8 @@ class NavMenuTest(unittest.TestCase):
         opened = CSS.split("body.td-menu-mob-open-menu #td-mobile-nav {", 1)[1].split("}", 1)[0]
         self.assertIn("visibility: visible !important", opened)
 
-    def test_sheet_opens_without_a_fade_and_closes_with_one(self):
-        # A fade-in delayed the whole sheet by 0.15-0.45s in WebKit (iPhone Safari/Chrome); closing may fade.
+    def test_sheet_opens_without_a_fade_and_the_backdrop_fades_on_close(self):
+        # A fade-in delayed the whole sheet by 0.15-0.45s in WebKit (iPhone Safari/Chrome); the close may fade.
         opened = CSS.split("body.td-menu-mob-open-menu #td-mobile-nav {", 1)[1].split("}", 1)[0]
         self.assertIn("transition: none;", opened)
         closing = CSS.split("body.td-js-loaded #td-mobile-nav {", 1)[1].split("}", 1)[0]

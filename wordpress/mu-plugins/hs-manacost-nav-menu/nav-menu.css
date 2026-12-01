@@ -303,8 +303,8 @@
 	}
 
 	/*
-	 * The sheet opens at once and closes with a short fade instead of the theme's full-width swipe. The closed
-	 * state applies from the first paint; only the transition waits for td-js-loaded, so nothing flashes when the
+	 * The sheet opens at once instead of the theme's full-width swipe; on close the backdrop fades out (the theme
+	 * collapses the sheet's content at once). The closed state applies from the first paint; only the transition waits for td-js-loaded, so nothing flashes when the
 	 * theme marks the page loaded. A closed sheet takes no taps and no keyboard focus.
 	 */
 	body .td-menu-background,
