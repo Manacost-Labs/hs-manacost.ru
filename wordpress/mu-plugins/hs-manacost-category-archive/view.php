@@ -29,13 +29,12 @@ final class HS_Category_Archive_View {
 		$html  = '<section class="hs-cat-head hs-cat-head--' . esc_attr( $art['kind'] ) . '">';
 		$html .= '<img class="hs-cat-head__art" src="' . esc_url( $art['src'] ) . '"'
 			. ( '' !== $art['srcset'] ? ' srcset="' . esc_attr( $art['srcset'] ) . '" sizes="' . esc_attr( $art['sizes'] ) . '"' : '' )
+			. ( 'wide' === $art['kind'] && 50 !== $art['focus'] ? ' style="object-position:' . (int) $art['focus'] . '% 50%"' : '' )
 			. ' width="' . (int) $art['width'] . '" height="' . (int) $art['height'] . '" alt="" fetchpriority="high" decoding="async" data-no-lazy="1">';
-		$html .= '<div class="td-container hs-cat-head__in">';
-		if ( '' !== $page['crest'] ) {
-			$html .= '<img class="hs-cat-head__crest" src="' . esc_url( $page['crest'] ) . '" width="56" height="56" alt="" data-no-lazy="1">';
-		}
-		$html .= '<div class="hs-cat-head__text">' . self::crumbs( $page['crumbs'] );
-		$html .= '<h1 class="hs-cat-head__title">' . esc_html( $page['title'] ) . '</h1>';
+		$html .= '<div class="td-container hs-cat-head__in"><div class="hs-cat-head__text">' . self::crumbs( $page['crumbs'] );
+		// The class crest sits in the title line, so crumbs, description and counters share the page's left edge.
+		$crest = '' !== $page['crest'] ? '<img class="hs-cat-head__crest" src="' . esc_url( $page['crest'] ) . '" width="56" height="56" alt="" data-no-lazy="1">' : '';
+		$html .= '<div class="hs-cat-head__titlerow">' . $crest . '<h1 class="hs-cat-head__title">' . esc_html( $page['title'] ) . '</h1></div>';
 		if ( '' !== $page['description'] ) {
 			$html .= '<p class="hs-cat-head__desc">' . esc_html( $page['description'] ) . '</p>';
 		}

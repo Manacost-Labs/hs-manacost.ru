@@ -1135,7 +1135,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/data.php",
-        "line": 306
+        "line": 331
       },
       {
         "name": "_kolodahs_api_state",
@@ -1317,7 +1317,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/data.php",
-        "line": 289
+        "line": 314
       },
       {
         "name": "post_views_count",
@@ -2481,7 +2481,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/archive.php",
-        "line": 249
+        "line": 289
       },
       {
         "name": "thumbnail_size_h",
