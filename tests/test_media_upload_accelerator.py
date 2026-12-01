@@ -306,3 +306,76 @@ class MediaUploadAcceleratorTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def exif_jpeg(orientation: int, little: bool) -> bytes:
+    """Headers-only JPEG: SOI + APP1 Exif with one IFD0 Orientation entry + SOS."""
+    import struct
+    order = "<" if little else ">"
+    tiff = (b"II" if little else b"MM") + struct.pack(order + "HI", 42, 8)
+    ifd = struct.pack(order + "H", 1) + struct.pack(order + "HHIHH", 0x0112, 3, 1, orientation, 0) + struct.pack(order + "I", 0)
+    payload = b"Exif\x00\x00" + tiff + ifd
+    return b"\xff\xd8" + b"\xff\xe1" + struct.pack(">H", len(payload) + 2) + payload + b"\xff\xda\x00\x02" + b"\x00" * 16
+
+
+def orientation_of(data: bytes) -> int:
+    import struct
+    tiff = data.index(b"Exif\x00\x00") + 6
+    order = "<" if data[tiff:tiff + 2] == b"II" else ">"
+    return struct.unpack(order + "H", data[tiff + 8 + 2 + 8: tiff + 8 + 2 + 10])[0]
+
+
+class ClientResizeTest(unittest.TestCase):
+    """Oversized photos shrink in the browser; a shrunk rotated photo is not turned twice."""
+
+    def run_php(self, body: str) -> dict:
+        script = (
+            "define('ABSPATH', '/'); function add_action(...$a) {} function add_filter(...$a) {}"
+            + REQUEST_HELPERS
+            + f"require {json.dumps(str(PLUGIN))};"
+            + body
+        )
+        result = subprocess.run([PHP_BINARY, "-r", script], capture_output=True, text=True, timeout=30, check=False)
+        self.assertEqual(0, result.returncode, result.stderr + result.stdout)
+        return json.loads(result.stdout)
+
+    def test_uploader_shrinks_only_oversized_images_and_keeps_small_ones_untouched(self) -> None:
+        result = self.run_php(
+            "echo json_encode(['default' => HS_Media_Upload_Accelerator::client_resize(['url' => 'x']),"
+            " 'own' => HS_Media_Upload_Accelerator::client_resize(['resize' => ['width' => 100]])]);"
+        )
+        # No `quality`: plupload re-encodes every image when one is set.
+        self.assertEqual({"width": 2560, "height": 2560, "preserve_headers": True}, result["default"]["resize"])
+        self.assertEqual({"width": 100}, result["own"]["resize"])
+
+    def test_orientation_is_rewritten_in_place_for_both_byte_orders(self) -> None:
+        for little in (True, False):
+            with self.subTest(little=little), tempfile.TemporaryDirectory() as directory:
+                photo = Path(directory) / "photo.jpg"
+                original = exif_jpeg(6, little)
+                photo.write_bytes(original)
+                result = self.run_php(f"echo json_encode(HS_Media_Upload_Accelerator::write_orientation({json.dumps(str(photo))}, 1));")
+                self.assertIs(True, result)
+                after = photo.read_bytes()
+                self.assertEqual(1, orientation_of(after))
+                self.assertEqual(len(original), len(after))
+                self.assertEqual(1, sum(1 for a, b in zip(original, after) if a != b))
+
+    def test_only_flagged_jpeg_uploads_lose_their_rotation(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            photo = Path(directory) / "photo.jpg"
+            cases = {}
+            for name, flag, mime, context in (
+                ("flagged", "1", "image/jpeg", "upload"),
+                ("unflagged", "", "image/jpeg", "upload"),
+                ("png", "1", "image/png", "upload"),
+                ("sideload", "1", "image/jpeg", "sideload"),
+            ):
+                photo.write_bytes(exif_jpeg(6, True))
+                self.run_php(
+                    f"$_POST = json_decode({json.dumps(json.dumps({'hs_browser_oriented': flag}))}, true);"
+                    f"HS_Media_Upload_Accelerator::clear_applied_orientation(['file' => {json.dumps(str(photo))}, 'type' => {json.dumps(mime)}], {json.dumps(context)});"
+                    "echo '{}';"
+                )
+                cases[name] = orientation_of(photo.read_bytes())
+            self.assertEqual({"flagged": 1, "unflagged": 6, "png": 6, "sideload": 6}, cases)

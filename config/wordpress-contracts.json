@@ -1051,7 +1051,7 @@
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-media-upload-accelerator.php",
-        "line": 304
+        "line": 486
       },
       {
         "name": "_hs_reader_comments_disabled",
@@ -2005,7 +2005,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-media-upload-accelerator.php",
-        "line": 239
+        "line": 421
       },
       {
         "name": "manacost_arena_feed_api_url",
@@ -3301,7 +3301,7 @@
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-media-upload-accelerator.php",
-        "line": 277
+        "line": 459
       },
       {
         "name": "manacost_arena_feed_sync",
