@@ -84,29 +84,41 @@ jobs:
         with:
           script: |
             const { owner, repo } = context.repo;
-            const stopped = [];
+            const isDone = async (run_id) =>
+              (await github.rest.actions.getWorkflowRun({ owner, repo, run_id })).data.status === 'completed';
+            const active = new Set();
             for (const status of ['queued', 'in_progress']) {
               const { data } = await github.rest.actions.listWorkflowRuns({
                 owner, repo, workflow_id: 'admin-performance-staging.yml', status, per_page: 20,
               });
               for (const run of data.workflow_runs) {
-                if (run.event !== 'workflow_run') {
-                  continue;
+                if (run.event === 'workflow_run') {
+                  active.add(run.id);
                 }
-                await github.rest.actions.cancelWorkflowRun({ owner, repo, run_id: run.id });
-                stopped.push(run.id);
               }
             }
-            for (let attempt = 0; stopped.length && attempt < 12; attempt += 1) {
+            for (const run_id of active) {
+              try {
+                await github.rest.actions.cancelWorkflowRun({ owner, repo, run_id });
+              } catch (error) {
+                // A run that finished meanwhile cannot be cancelled; that is fine.
+                if (!(await isDone(run_id))) {
+                  throw error;
+                }
+              }
+            }
+            // Measurement steps stop on cancellation (`!cancelled()`); require it.
+            let pending = [...active];
+            for (let attempt = 0; pending.length && attempt < 18; attempt += 1) {
               await new Promise((resolve) => setTimeout(resolve, 5000));
-              const runs = await Promise.all(stopped.map((run_id) =>
-                github.rest.actions.getWorkflowRun({ owner, repo, run_id })));
-              if (runs.every(({ data }) => data.status === 'completed')) {
-                break;
-              }
+              const done = await Promise.all(pending.map(isDone));
+              pending = pending.filter((_, index) => !done[index]);
             }
-            if (stopped.length) {
-              core.notice(`Stopped admin performance runs ${stopped.join(', ')} before replacing staging.`);
+            if (pending.length) {
+              throw new Error(`Admin performance runs ${pending.join(', ')} still measure staging after 90 s; not deploying over them.`);
+            }
+            if (active.size) {
+              core.notice(`Stopped admin performance runs ${[...active].join(', ')} before replacing staging.`);
             }
 
       - name: Deploy isolated staging

@@ -375,7 +375,7 @@ console.log('PASS');
         # An article-cards failure must not skip the admin budget samples.
         collect = steps.split("      - name: Collect five comparable warm staging samples\n", 1)[1]
         self.assertIn(
-            "if: always() && steps.credentials.outputs.enabled == 'true'",
+            "if: ${{ !cancelled() && steps.credentials.outputs.enabled == 'true'",
             collect.split("      - ", 1)[0],
         )
         self.assertIn("run: npm ci --ignore-scripts", steps)
