@@ -196,6 +196,16 @@ switch ( $scenario ) {
 	case 'scheduled':
 		Manacost_Cache_Purge::run_scheduled_purge();
 		break;
+	case 'decks_listing':
+		foreach ( [ 'hs-manacost.ru', 'www.hs-manacost.ru', 'hs-manacost.com', 'www.hs-manacost.com' ] as $listing_host ) {
+			$listing_path = WP_CONTENT_DIR . '/cache/wp-rocket/' . $listing_host . '/hearthstone-top-decks';
+			mkdir( $listing_path, 0777, true );
+			file_put_contents( $listing_path . '/index-https-webp.html', 'fixture' );
+		}
+		mkdir( WP_CONTENT_DIR . '/cache/wp-rocket/hs-manacost.com/news', 0777, true );
+		file_put_contents( WP_CONTENT_DIR . '/cache/wp-rocket/hs-manacost.com/news/index-https-webp.html', 'fixture' );
+		Manacost_Cache_Purge::purge_decks_listing_cache( 21, new WP_Post( 'hs_deck', 'publish' ), true );
+		break;
 	case 'manual':
 		$method = new ReflectionMethod( Manacost_Cache_Purge::class, 'purge_all' );
 		$method->setAccessible( true );
@@ -224,4 +234,8 @@ echo json_encode( [
 	'scheduled_events' => $GLOBALS['fixture']['scheduled_events'],
 	'local_cache_marker_exists' => file_exists( WP_CONTENT_DIR . '/cache/wp-rocket/marker' ),
 	'reverse_endpoints' => $GLOBALS['fixture']['reverse_endpoints'],
+	'page_cache_files' => array_values( array_map(
+		static fn( string $file ): string => substr( $file, strlen( WP_CONTENT_DIR . '/cache/wp-rocket/' ) ),
+		glob( WP_CONTENT_DIR . '/cache/wp-rocket/*/*/*.html' ) ?: []
+	) ),
 ], JSON_THROW_ON_ERROR );

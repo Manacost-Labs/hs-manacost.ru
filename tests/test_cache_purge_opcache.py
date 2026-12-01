@@ -155,5 +155,11 @@ class CachePurgeOpcacheTest(unittest.TestCase):
         self.assertEqual(result["scheduled_events"][0][1:], ["manacost_cache_async_purge", ["deferred_change"]])
 
 
+    def test_saving_a_deck_clears_the_feed_page_on_the_mirror_too(self) -> None:
+        # hs-manacost.com is a working mirror: its WP Rocket copy of the deck feed
+        # must not stay stale for the whole cache lifespan after a new deck.
+        result = self.run_scenario("decks_listing")
+        self.assertEqual(result["page_cache_files"], ["hs-manacost.com/news/index-https-webp.html"])
+
 if __name__ == "__main__":
     unittest.main()

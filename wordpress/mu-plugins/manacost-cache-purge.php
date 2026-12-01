@@ -174,7 +174,8 @@ final class Manacost_Cache_Purge {
 			rocket_clean_files( array( $url, trailingslashit( $url ) ) );
 		}
 
-		foreach ( array( 'hs-manacost.ru', 'www.hs-manacost.ru' ) as $host ) {
+		// hs-manacost.com is a working mirror with its own WP Rocket copy of the feed.
+		foreach ( array( 'hs-manacost.ru', 'www.hs-manacost.ru', 'hs-manacost.com', 'www.hs-manacost.com' ) as $host ) {
 			$path = WP_CONTENT_DIR . '/cache/wp-rocket/' . $host . '/hearthstone-top-decks';
 			if ( is_dir( $path ) ) {
 				self::delete_path_contents( $path );
