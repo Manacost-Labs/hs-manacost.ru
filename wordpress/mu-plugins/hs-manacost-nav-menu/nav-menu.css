@@ -307,9 +307,9 @@
 	/*
 	 * Soft sheet instead of the theme's full-width swipe: the navy backdrop fades over the page while the menu
 	 * rises a few pixels into place; closing fades both out with the content still in place (the theme collapsed
-	 * the sheet to 1px at once). The closed state applies from the first paint; the closing transition waits for
-	 * td-js-loaded, so nothing flashes when the theme marks the page loaded. A closed sheet takes no taps and no
-	 * keyboard focus.
+	 * the sheet to 1px at once and parked it at left: -1%). The closed state applies from the first paint; the
+	 * closing transition waits for td-js-loaded, so nothing flashes when the theme marks the page loaded. A closed
+	 * sheet takes no taps and no keyboard focus.
 	 */
 	body .td-menu-background,
 	body #td-mobile-nav {
@@ -322,12 +322,13 @@
 	}
 
 	body #td-mobile-nav {
+		left: 0;
 		block-size: 100%;
 		transform: translate3d(0, 8px, 0);
 	}
 
 	body.td-js-loaded .td-menu-background {
-		transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s linear 0.3s;
+		transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 	}
 
 	body.td-js-loaded #td-mobile-nav {
@@ -347,9 +348,9 @@
 	 * WP Rocket also delays the theme scripts until the first tap). Opened before that, the sheet showed an
 	 * empty navy background for seconds; an open sheet is always visible.
 	 *
-	 * On the way in the fade is front-loaded (half visible after about 50ms) and visibility switches at once, so
-	 * the menu is readable on the first frames even when a phone drops some of them; the motion then settles
-	 * softly over half a second.
+	 * On the way in only the backdrop fades (quickly, front-loaded): the menu itself is opaque and readable on the
+	 * very first frame and only rises softly into place. A fade of the menu was measured to start late on a cold
+	 * WebKit (up to 0.4s until readable), which read as a delay on iPhone.
 	 */
 	body.td-menu-mob-open-menu .td-menu-background,
 	body.td-menu-mob-open-menu #td-mobile-nav {
@@ -360,11 +361,11 @@
 	}
 
 	body.td-menu-mob-open-menu .td-menu-background {
-		transition: opacity 0.32s cubic-bezier(0.2, 0.7, 0.3, 1);
+		transition: opacity 0.22s cubic-bezier(0.2, 0.7, 0.3, 1);
 	}
 
 	body.td-menu-mob-open-menu #td-mobile-nav {
-		transition: opacity 0.26s cubic-bezier(0.2, 0.7, 0.3, 1), transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+		transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 	}
 
 	/*

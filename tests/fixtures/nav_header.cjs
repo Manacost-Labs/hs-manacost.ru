@@ -37,14 +37,19 @@ function page({ smart = 1, width = 390, height = 844, ua = 'iPhone', menu, scrol
 	doc.events = {};
 	doc.addEventListener = (type, fn) => on(doc.events, type, fn);
 	doc.querySelector = sel => ('.td-header-menu-wrap' === sel ? bar : null);
+	doc.sheet = [{ style: { transition: '' }, seen: [] }, { style: { transition: '' }, seen: [] }];
+	doc.querySelectorAll = sel => ('#td-mobile-nav, .td-menu-background' === sel ? doc.sheet : []);
 	Object.assign(win, { innerWidth: width, innerHeight: height, pageYOffset: 0, hsSmartSnap: smart, tdMobileMenu: menu, events: {} });
 	win.addEventListener = (type, fn) => on(win.events, type, fn);
+	// Records the transition each sheet element had when its style was resolved after the class change.
+	win.getComputedStyle = el => (el.seen.push([el.style.transition, body.classList.contains('td-menu-mob-open-menu')]), { opacity: '0' });
 	new Function('window', 'document', 'navigator', src)(win, doc, { userAgent: ua });
 	const fire = (store, type, event) => (store[type] || []).forEach(fn => fn(event));
 	return {
 		win, bar, body,
 		ready: () => fire(doc.events, 'DOMContentLoaded'),
 		pageshow: persisted => fire(win.events, 'pageshow', { persisted }),
+		sheet: doc.sheet,
 		// The theme pins the bar (td-affix) as soon as the page leaves the top.
 		scroll: y => {
 			win.pageYOffset = y;
@@ -75,6 +80,10 @@ p.pageshow(false);
 assert.ok(p.body.classList.contains('td-menu-mob-open-menu'), 'a normal page show keeps the state');
 p.pageshow(true);
 assert.ok(!p.body.classList.contains('td-menu-mob-open-menu'), 'back/forward cache restores the page with the menu closed');
+p.sheet.forEach(el => {
+	assert.deepStrictEqual(el.seen, [['none', false]], 'closed without the fade-out');
+	assert.strictEqual(el.style.transition, '', 'transitions are back for the next open');
+});
 p = page({ menu: 'disabled' });
 p.click(true);
 assert.ok(!p.body.classList.contains('td-menu-mob-open-menu'), 'a disabled theme menu stays closed');

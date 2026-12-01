@@ -23,11 +23,22 @@
 		}
 	}, true);
 
-	// Back to a page left from the open menu: show the page, not the sheet kept by the back/forward cache.
+	// Back to a page left from the open menu: show the page at once, not the sheet kept by the back/forward cache
+	// fading out.
 	w.addEventListener('pageshow', function (e) {
-		if (e.persisted) {
-			d.body.classList.remove('td-menu-mob-open-menu');
+		var sheet;
+		if (!e.persisted || !d.body.classList.contains('td-menu-mob-open-menu')) {
+			return;
 		}
+		sheet = d.querySelectorAll('#td-mobile-nav, .td-menu-background');
+		sheet.forEach(function (el) {
+			el.style.transition = 'none';
+		});
+		d.body.classList.remove('td-menu-mob-open-menu');
+		sheet.forEach(function (el) {
+			w.getComputedStyle(el).opacity;
+			el.style.transition = '';
+		});
 	});
 
 	// Menu sections: the theme toggles td-sub-menu-open and the section jumped open or shut. Whoever changes the

@@ -84,14 +84,15 @@ class NavMenuTest(unittest.TestCase):
         self.assertIn("visibility: visible !important", opened)
 
     def test_sheet_opens_softly_but_is_readable_at_once(self):
-        # A slow fade from transparent read as a delay on iPhone: the opening fade is short and front-loaded and
-        # visibility switches at once; the soft part is the motion. Closing keeps the content while it fades.
+        # A fade of the menu itself read as a delay on iPhone (a cold WebKit started it late): only the backdrop
+        # fades in, the menu is opaque from the first frame and rises. Closing keeps the content while it fades.
         opened = CSS.split("body.td-menu-mob-open-menu #td-mobile-nav {\n\t\ttransition:", 1)[1].split(";", 1)[0]
-        self.assertIn("opacity 0.26s cubic-bezier(0.2, 0.7, 0.3, 1)", opened)
-        self.assertNotIn("visibility", opened, "no delay on the way in")
+        self.assertEqual(opened.strip(), "transform 0.5s cubic-bezier(0.16, 1, 0.3, 1)", "no fade, no delay on the way in")
+        backdrop = CSS.split("body.td-menu-mob-open-menu .td-menu-background {\n\t\ttransition:", 1)[1].split(";", 1)[0]
+        self.assertIn("opacity 0.22s", backdrop)
         closing = CSS.split("body.td-js-loaded #td-mobile-nav {", 1)[1].split("}", 1)[0]
         self.assertIn("visibility 0s linear 0.3s", closing)
-        closed = CSS.split("body #td-mobile-nav {\n\t\tblock-size: 100%;", 1)
+        closed = CSS.split("body #td-mobile-nav {\n\t\tleft: 0;\n\t\tblock-size: 100%;", 1)
         self.assertEqual(len(closed), 2, "the closed sheet keeps its height, so the close fade shows the content")
         settle = CSS.split("@keyframes hsn-settle {", 1)[1].split("}\n}", 1)[0]
         self.assertNotIn("opacity", settle, "items are visible from the first frame")
@@ -107,7 +108,7 @@ class NavMenuTest(unittest.TestCase):
         opened = CSS.split("#td-mobile-nav .td-mobile-main-menu > li.menu-item-has-children.td-sub-menu-open > .sub-menu {", 1)[1].split("}", 1)[0]
         self.assertIn("block-size: auto;", opened)
         rise = CSS.split("@keyframes hsn-rise {", 1)[1].split("}\n}", 1)[0]
-        self.assertNotIn("opacity", rise, "section links are readable while the section opens")
+        self.assertNotIn("opacity", rise, "links only rise; the section itself fades in as it opens")
         js = (PLUGIN / "header.js").read_text(encoding="utf-8")
         self.assertIn("prefers-reduced-motion: reduce", js)
         reduced = "".join(CSS.split("@media (prefers-reduced-motion: reduce)")[1:])
