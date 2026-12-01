@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "wordpress/mu-plugins/hs-manacost-nav-menu"
 CSS = (PLUGIN / "nav-menu.css").read_text(encoding="utf-8")
-SCOPES = (".td-header-wrap", "#td-mobile-nav", "body.td-", "body .td-menu-background", ".hs-nav-")
+SCOPES = (".td-header-wrap", "#td-mobile-nav", "body.td-", "body .td-menu-background", "body #td-mobile-nav", ".hs-nav-")
 
 
 class NavMenuTest(unittest.TestCase):
@@ -32,6 +32,17 @@ class NavMenuTest(unittest.TestCase):
         self.assertTrue((PLUGIN / "class-crests.webp").stat().st_size < 30_000, "Crest sprite stays small")
         self.assertIn("MIT License", (PLUGIN / "icons-LICENSE.txt").read_text(encoding="utf-8"))
 
+    def test_icon_allowlist_matches_the_stylesheet(self):
+        php = (ROOT / "wordpress/mu-plugins/hs-manacost-nav-menu.php").read_text(encoding="utf-8")
+        allowed = set(re.findall(r"^\t\t'([a-z0-9-]+)',$", php.split("public const ICONS = array(", 1)[1].split(");", 1)[0], flags=re.M))
+        styled = set(re.findall(r"\.hs-nav-ico--([a-z0-9-]+)(?:::before)? \{", CSS))
+        self.assertEqual(allowed, styled)
+
+    def test_closed_sheet_state_does_not_wait_for_page_load(self):
+        self.assertIn("body #td-mobile-nav {\n\t\ttransform: translate3d(-18px, 0, 0);\n\t\topacity: 0;\n\t\tpointer-events: none;", CSS)
+        self.assertIn("body.td-js-loaded:not(.td-menu-mob-open-menu) #td-mobile-nav {\n\t\tvisibility: hidden !important;", CSS)
+        self.assertNotIn(":focus-within", CSS)
+
     def test_motion_respects_reduced_motion(self):
         self.assertIn("@keyframes hsn-rise", CSS)
         reduced = CSS.split("@media (prefers-reduced-motion: reduce)")
@@ -41,7 +52,7 @@ class NavMenuTest(unittest.TestCase):
         self.assertIn("transition: none !important", tail)
 
     def test_closed_mobile_sheet_does_not_capture_taps(self):
-        closed = CSS.split("body.td-js-loaded #td-mobile-nav {", 1)[1].split("}", 1)[0]
+        closed = CSS.split("body #td-mobile-nav {", 1)[1].split("}", 1)[0]
         self.assertIn("pointer-events: none", closed)
         self.assertIn("opacity: 0", closed)
 
@@ -51,6 +62,7 @@ class NavMenuTest(unittest.TestCase):
         self.assertIn("width: 0.84em", rule)
         self.assertIn("height: 1.04em", rule)
         self.assertIn("mask:", rule)
+        self.assertIn("background: currentColor", rule)
         self.assertNotIn("font-size: 0", php.split('<style id="manacost-boosty-social-icon">', 1)[1])
 
 

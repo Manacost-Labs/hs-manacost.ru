@@ -26,6 +26,44 @@ final class HS_Manacost_Nav_Menu {
 	private const HEADING     = 'hs-nav-heading';
 	private const DESC_LENGTH = 90;
 
+	/** Icons drawn by nav-menu.css; an unknown name renders no icon rather than an empty square. */
+	public const ICONS = array(
+		'home',
+		'news',
+		'feed',
+		'crown',
+		'route',
+		'book',
+		'cards',
+		'chart',
+		'mug',
+		'sprout',
+		'grid',
+		'hourglass',
+		'dice',
+		'ban',
+		'sword',
+		'team',
+		'star',
+		'shield',
+		'infinity',
+		'pen',
+		'megaphone',
+		'user',
+		'search',
+		'cls-deathknight',
+		'cls-demonhunter',
+		'cls-druid',
+		'cls-hunter',
+		'cls-mage',
+		'cls-paladin',
+		'cls-priest',
+		'cls-rogue',
+		'cls-shaman',
+		'cls-warlock',
+		'cls-warrior',
+	);
+
 	/** Hook registration; front end only. */
 	public static function register(): void {
 		if ( is_admin() ) {
@@ -65,7 +103,7 @@ final class HS_Manacost_Nav_Menu {
 	}
 
 	/**
-	 * Adds the icon and, in desktop dropdowns, the description to one item.
+	 * Adds the icon and, in desktop dropdowns, the description to one item; a heading item becomes a plain label.
 	 *
 	 * @param mixed $output Item markup from the walker.
 	 * @param mixed $item   Menu item.
@@ -80,7 +118,7 @@ final class HS_Manacost_Nav_Menu {
 		$classes = isset( $item->classes ) && is_array( $item->classes ) ? $item->classes : array();
 		$icon    = self::icon( $classes );
 		$desktop = self::DESKTOP === ( $args->menu_class ?? '' );
-		if ( $desktop && in_array( self::HEADING, $classes, true ) ) {
+		if ( in_array( self::HEADING, $classes, true ) ) {
 			return '<span class="hs-nav-heading-label">' . esc_html( wp_strip_all_tags( (string) ( $item->title ?? '' ) ) ) . '</span>';
 		}
 		$desc = $desktop && (int) $depth > 0 ? self::description( $item ) : '';
@@ -127,7 +165,7 @@ final class HS_Manacost_Nav_Menu {
 	 */
 	public static function icon( array $classes ): string {
 		foreach ( $classes as $class ) {
-			if ( is_string( $class ) && 1 === preg_match( self::ICON_CLASS, $class, $match ) ) {
+			if ( is_string( $class ) && 1 === preg_match( self::ICON_CLASS, $class, $match ) && in_array( $match[1], self::ICONS, true ) ) {
 				return $match[1];
 			}
 		}
@@ -150,11 +188,10 @@ final class HS_Manacost_Nav_Menu {
 	 * @param string $html Item markup.
 	 */
 	private static function anchor_end( string $html ): ?int {
-		$start = strpos( $html, '<a' );
-		if ( false === $start ) {
+		if ( 1 !== preg_match( '/<a[\s>]/', $html, $match, PREG_OFFSET_CAPTURE ) ) {
 			return null;
 		}
-		$end = strpos( $html, '>', $start );
+		$end = strpos( $html, '>', (int) $match[0][1] );
 		return false === $end ? null : $end + 1;
 	}
 }

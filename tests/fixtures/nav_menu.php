@@ -36,16 +36,18 @@ check( false === strpos( $top, 'hs-nav-desc' ) && false !== strpos( $top, 'hs-na
 $mob = HS_Manacost_Nav_Menu::decorate( $link( 'Потасовка', '<i class="td-icon-menu-right td-element-after"></i>' ), $item( array( 'hs-ico-mug' ), 'Потасовка', 'Описание' ), 1, $mobile );
 check( false === strpos( $mob, 'hs-nav-desc' ) && false !== strpos( $mob, 'td-element-after"></i></span></a>' ), 'Mobile keeps the theme arrow inside the link and drops descriptions' );
 
-// A desktop heading becomes a non-link label; on mobile it stays a tappable toggle.
+// A heading becomes a non-link label in both menus.
 $heading = HS_Manacost_Nav_Menu::decorate( '<a href="#">Классы</a>', $item( array( 'hs-nav-heading', 'hs-ico-grid' ), 'Классы <script>' ), 1, $desktop );
 check( '<span class="hs-nav-heading-label">Классы</span>' === $heading, 'Desktop heading is a plain escaped label: ' . $heading );
-check( 0 === strpos( HS_Manacost_Nav_Menu::decorate( '<a href="#">Классы</a>', $item( array( 'hs-nav-heading', 'hs-ico-grid' ), 'Классы' ), 1, $mobile ), '<a href="#"><span class="hs-nav-ico hs-nav-ico--grid"' ), 'Mobile heading keeps its link' );
+check( '<span class="hs-nav-heading-label">Классы</span>' === HS_Manacost_Nav_Menu::decorate( '<a href="#">Классы<i class="td-element-after"></i></a>', $item( array( 'hs-nav-heading' ), 'Классы' ), 1, $mobile ), 'Mobile heading is a label too, not a focusable # link' );
 
 // Unknown items, other menus and malformed icon classes stay untouched.
 $plain = $link( 'Блог' );
 check( $plain === HS_Manacost_Nav_Menu::decorate( $plain, $item( array( 'menu-item' ), 'Блог' ), 0, $desktop ), 'Item without data is unchanged' );
 check( $plain === HS_Manacost_Nav_Menu::decorate( $plain, $item( array( 'hs-ico-pen' ), 'Блог', 'x' ), 1, $footer ), 'Footer menu is unchanged' );
 check( '' === HS_Manacost_Nav_Menu::icon( array( 'hs-ico-"x', 'hs-ico-', 'hs-ico-A' ) ), 'Only lowercase icon names are accepted' );
+check( '' === HS_Manacost_Nav_Menu::icon( array( 'hs-ico-swords', 'hs-ico-cls-murloc' ) ), 'Unknown icon names render no icon instead of an empty square' );
+check( '<abbr>x</abbr>' === HS_Manacost_Nav_Menu::decorate( '<abbr>x</abbr>', $item( array( 'hs-ico-pen' ), 'x' ), 0, $desktop ), 'Only a real <a> tag is treated as the link' );
 check( 'cls-druid' === HS_Manacost_Nav_Menu::icon( array( 'x', 'hs-ico-cls-druid' ) ), 'Class crest icon name' );
 check( 'span' === substr( HS_Manacost_Nav_Menu::decorate( '<span>no link</span>', $item( array( 'hs-ico-pen' ), 'x' ), 0, $desktop ), 1, 4 ), 'Markup without a link is returned as is' );
 
