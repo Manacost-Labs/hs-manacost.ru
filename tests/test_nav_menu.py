@@ -59,6 +59,11 @@ class NavMenuTest(unittest.TestCase):
         self.assertIn("li:not(.hs-nav-mega):not(.hs-nav-latest):not(.td-mega-menu) > ul.sub-menu { inline-size: 300px !important; }", CSS)
         reduced = CSS.split("@media (prefers-reduced-motion: reduce)", 1)[1]
         self.assertIn("li.hs-nav-latest .hs-nav-latest-media img {\n\t\ttransition: none;", reduced)
+        # Every card style lives in the desktop block; tablets (768-1018px) keep the theme's plain dropdown without it.
+        desktop = CSS.split("@media (min-width: 1019px) {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn(".hs-nav-latest-media {", desktop)
+        tablet = CSS.split("@media (max-width: 1018px) {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn(".sf-menu li.hs-nav-latest-card {\n\t\tdisplay: none;", tablet)
 
     def test_header_script_toggles_the_menu_and_the_phone_sticky_bar(self):
         # Fake-DOM behaviour test: early menu toggle, no jump to the top, whole-bar reveal on any scroll up.

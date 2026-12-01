@@ -196,19 +196,33 @@ final class HS_Manacost_Nav_Menu {
 			if ( ! is_object( $item ) || ! empty( $item->menu_item_parent ) || ! in_array( self::LATEST, (array) ( $item->classes ?? array() ), true ) ) {
 				continue;
 			}
-			$categories = array();
-			foreach ( $items as $link ) {
-				$own = $link === $item || (int) ( $link->menu_item_parent ?? 0 ) === (int) ( $item->ID ?? 0 );
-				if ( $own && 'taxonomy' === ( $link->type ?? '' ) && 'category' === ( $link->object ?? '' ) ) {
-					$categories[] = (int) $link->object_id;
-				}
-			}
-			$post = self::latest_post( array_values( array_unique( array_filter( $categories ) ) ) );
+			$post = self::latest_post( self::section_categories( $item, $items ) );
 			if ( $post ) {
 				$cards[] = self::card_item( (int) ( $item->ID ?? 0 ), $post );
 			}
 		}
 		return array_merge( $items, $cards );
+	}
+
+	/**
+	 * Categories the item and its direct links point to; none when the item has no links, as then there is no
+	 * dropdown (no arrow, no tap-to-open on touch screens) to put the card in.
+	 *
+	 * @param object             $item  Top-level menu item.
+	 * @param array<int, object> $items All menu items.
+	 * @return array<int, int>
+	 */
+	private static function section_categories( object $item, array $items ): array {
+		$categories = array();
+		$links      = 0;
+		foreach ( $items as $link ) {
+			$child  = (int) ( $link->menu_item_parent ?? 0 ) === (int) ( $item->ID ?? 0 );
+			$links += $child ? 1 : 0;
+			if ( ( $child || $link === $item ) && 'taxonomy' === ( $link->type ?? '' ) && 'category' === ( $link->object ?? '' ) ) {
+				$categories[] = (int) ( $link->object_id ?? 0 );
+			}
+		}
+		return $links ? array_values( array_unique( array_filter( $categories ) ) ) : array();
 	}
 
 	/**
@@ -316,7 +330,8 @@ final class HS_Manacost_Nav_Menu {
 	 */
 	private static function picture( int $image ): string {
 		$small = $image ? wp_get_attachment_image_src( $image, 'medium' ) : false;
-		if ( ! $small ) {
+		// A missing size falls back to the original, which can be several megabytes.
+		if ( ! $small || ( empty( $small[3] ) && $small[1] > 600 ) ) {
 			return '';
 		}
 		$large  = wp_get_attachment_image_src( $image, 'td_533x261' );

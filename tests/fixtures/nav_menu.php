@@ -2,7 +2,7 @@
 // Header menu decoration: icons, descriptions, headings and the mobile search field; only WordPress boundaries are stubbed.
 define( 'ABSPATH', '/' );
 function is_admin() { return false; }
-function add_filter( $hook, $callback, $priority = 10, $args = 1 ) { $GLOBALS['filters'][ $hook ] = $callback; }
+function add_filter( $hook, $callback, $priority = 10, $args = 1 ) { $GLOBALS['filters'][ $hook ] = array( $callback, $priority ); }
 function add_action( $hook, $callback, $priority = 10, $args = 1 ) { $GLOBALS['actions'][ $hook ] = $callback; }
 function esc_html( $v ) { return htmlspecialchars( (string) $v, ENT_QUOTES ); }
 function esc_attr( $v ) { return htmlspecialchars( (string) $v, ENT_QUOTES ); }
@@ -31,6 +31,8 @@ $GLOBALS['articles'] = array(
 $GLOBALS['images']   = array(
 	77 => array( 'medium' => array( 'https://hs-manacost.ru/a-300x152.png', 300, 152, true ), 'td_533x261' => array( 'https://hs-manacost.ru/a-533x261.png', 533, 261, true ) ),
 	78 => array( 'medium' => array( 'https://hs-manacost.ru/b-300x152.png', 300, 152, true ), 'td_533x261' => array( 'https://hs-manacost.ru/b.png', 1176, 597, false ) ),
+	79 => array( 'medium' => array( 'https://hs-manacost.ru/c.png', 2400, 1200, false ) ),
+	80 => array( 'medium' => array( 'https://hs-manacost.ru/d.png', 280, 140, false ) ),
 );
 $GLOBALS['latest']   = array();
 function get_posts( $query ) {
@@ -130,13 +132,16 @@ $items              = array(
 	$menu_item( 40, 0, 'custom', 'custom', 40, array( 'hs-nav-latest' ) ),
 	$menu_item( 41, 40, 'custom', 'custom', 41 ),
 	$menu_item( 50, 0, 'taxonomy', 'category', 5, array( 'hs-nav-latest' ) ),
+	$menu_item( 51, 50, 'custom', 'custom', 51 ),
+	$menu_item( 60, 0, 'taxonomy', 'category', 6, array( 'hs-nav-latest' ) ),
 );
 $GLOBALS['latest']  = array( '2238,2267' => 501, '14' => 503 );
 $GLOBALS['queries'] = array();
 $with_cards         = HS_Manacost_Nav_Menu::latest_cards( $items, $desktop );
 check( array_slice( $with_cards, 0, count( $items ) ) === $items && 2 === count( $with_cards ) - count( $items ), 'Two cards are appended after the real items' );
 $terms = array_map( static fn( $q ) => $q['tax_query'][0]['terms'], $GLOBALS['queries'] );
-check( array( array( 2238, 2267 ), array( 14 ), array( 5 ) ) === $terms, 'Own category plus direct category links; not grandchildren, nested marks or unmarked items: ' . json_encode( $terms ) );
+check( array( array( 2238, 2267 ), array( 14 ), array( 5 ) ) === $terms, 'Own category plus direct category links; not grandchildren, nested marks, unmarked items or items without a dropdown: ' . json_encode( $terms ) );
+check( $GLOBALS['filters']['wp_nav_menu_objects'][1] > 99999, 'Cards are added after the theme rebuilds the item list (priority 99999)' );
 $q = $GLOBALS['queries'][0];
 check( 'post' === $q['post_type'] && 'publish' === $q['post_status'] && false === $q['has_password'] && 1 === $q['posts_per_page'] && 'date' === $q['orderby'] && 'DESC' === $q['order'] && true === $q['tax_query'][0]['include_children'], 'Newest public article with subcategories' );
 [ $bg_card, $arena_card ] = array_slice( $with_cards, count( $items ) );
@@ -160,5 +165,10 @@ $old                    = HS_Manacost_Nav_Menu::latest_cards( array( $items[9], 
 $old_card               = HS_Manacost_Nav_Menu::decorate( '', end( $old ), 1, $desktop );
 check( false !== strpos( $old_card, '>5 марта 2024</time>' ) && false !== strpos( $old_card, '<span class="hs-nav-latest-media"></span>' ), 'An older article shows its year; no thumbnail leaves the placeholder: ' . $old_card );
 check( '' === HS_Manacost_Nav_Menu::decorate( '', $menu_item( 0, 10, 'post_type', 'post', 999, array( 'hs-nav-latest-card' ) ), 1, $desktop ), 'A vanished article renders nothing' );
+$GLOBALS['articles'][504] = array( 'Без нарезки', strtotime( '2026-11-20 10:00:00 UTC' ), 79 );
+$GLOBALS['articles'][505] = array( 'Маленький оригинал', strtotime( '2026-11-21 10:00:00 UTC' ), 80 );
+$huge  = HS_Manacost_Nav_Menu::decorate( '', $menu_item( 0, 10, 'post_type', 'post', 504, array( 'hs-nav-latest-card' ) ), 1, $desktop );
+$small = HS_Manacost_Nav_Menu::decorate( '', $menu_item( 0, 10, 'post_type', 'post', 505, array( 'hs-nav-latest-card' ) ), 1, $desktop );
+check( false === strpos( $huge, '<img' ) && false !== strpos( $small, '<img src="https://hs-manacost.ru/d.png" width="280"' ), 'A missing thumbnail size never loads a big original; a small original is fine' );
 
 echo "PASS\n";

@@ -266,8 +266,8 @@
 
 	/*
 	 * «Поля сражений», «Арена» (menu class hs-nav-latest): the links on the left, the section's newest article on
-	 * the right. The last row is flexible so the taller card never spreads the links apart. Centred under the item
-	 * like «Гайды», so the wide panel stays on screen at 1024px.
+	 * the right. The last row is flexible so the taller card never spreads the links apart (up to 8 links; more
+	 * would continue below the card). Centred under the item like «Гайды», so the wide panel stays on screen at 1024px.
 	 */
 	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest > ul.sub-menu {
 		inline-size: 548px !important;
@@ -371,6 +371,11 @@
 
 /* Mobile panel (< 1019px): navy sheet in the header colours, search, four quick tiles, section cards, class crest grid. */
 @media (max-width: 1018px) {
+	/* Tablets still get the theme's plain dropdowns (768–1018px); the «Свежая статья» card is styled for desktop only. */
+	.td-header-wrap .td-header-menu-wrap .sf-menu li.hs-nav-latest-card {
+		display: none;
+	}
+
 	#td-mobile-nav {
 		--hsm-bg: #002844;
 		--hsm-bg-deep: #001424;
