@@ -325,6 +325,8 @@
 		position: static;
 		transform: none;
 		box-shadow: none;
+		/* Keeps the sticky mobile header (z-index 9999 inside the wrapper) under the sheet. */
+		isolation: isolate;
 	}
 
 	body.td-menu-mob-open-menu {

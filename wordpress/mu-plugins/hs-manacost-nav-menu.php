@@ -83,11 +83,11 @@ final class HS_Manacost_Nav_Menu {
 	}
 
 	/**
-	 * The theme's menu toggle and close buttons are href="#" links it never cancels, so every open jumped the page
-	 * to the top. Cancel only the navigation; the theme's own click handler still opens and closes the menu.
+	 * The theme's menu toggle is an href="#" link it never cancels, so every open jumped the page to the top.
+	 * Cancel only the navigation; the theme's own click handler still opens and closes the menu.
 	 */
 	public static function keep_scroll_on_toggle(): void {
-		echo "<script>document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('#td-top-mobile-toggle a,.td-mobile-close a');if(a&&'#'===a.getAttribute('href')){e.preventDefault();}},true);</script>\n";
+		echo "<script>document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('#td-top-mobile-toggle a');if(a&&'#'===a.getAttribute('href')){e.preventDefault();}},true);</script>\n";
 	}
 
 	/**
