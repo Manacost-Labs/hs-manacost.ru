@@ -56,14 +56,20 @@ jobs:
           fi
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
 
+      # A workflow_run deployment only starts after Quality passed `make check`
+      # for this exact SHA. The manual fallback has no such proof, so it checks.
       - uses: actions/setup-node@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           node-version: '22.22.2'
       - name: Install frontend build dependencies
+        if: github.event_name == 'workflow_dispatch'
         run: npm ci --ignore-scripts
       - name: Install reader test dependencies
+        if: github.event_name == 'workflow_dispatch'
         run: npm ci --prefix services/reader --ignore-scripts
       - name: Run quality gate
+        if: github.event_name == 'workflow_dispatch'
         run: make check
 
       - name: Verify authorized deployment helper

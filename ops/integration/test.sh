@@ -47,6 +47,12 @@ printf 'Search endpoint: OK\n'
 # shellcheck disable=SC2016
 "${compose[@]}" run --rm cli eval '$c = (array) get_option("hs_integration_search_cleanup", array()); foreach ((array) ($c["posts"] ?? array()) as $id) { wp_delete_post((int) $id, true); } if (!empty($c["term"])) { wp_delete_term((int) $c["term"], "category"); } delete_option("hs_integration_search_cleanup"); echo "Search fixtures removed\n";'
 
+# The parallel visual suite needs only the site state built above; the media
+# upload and editor checks below run in the behaviour suite.
+if [[ "${HS_INTEGRATION_FIXTURES_ONLY:-0}" == "1" ]]; then
+    exit 0
+fi
+
 # Run the real native uploader, not media_handle_sideload or a mocked API.
 # shellcheck disable=SC2016
 "${compose[@]}" run --rm cli eval 'if ("local" !== wp_get_environment_type() || "127.0.0.1" !== wp_parse_url(home_url(), PHP_URL_HOST)) { throw new RuntimeException("Disposable loopback WordPress is required."); }'

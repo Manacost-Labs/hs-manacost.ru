@@ -328,7 +328,8 @@ class PipelineCapacityTests(unittest.TestCase):
         suites = re.search(r"suite: \[(.+)\]", job).group(1).split(", ")
         self.assertIn("fail-fast: false", job)
         commands = {
-            "behaviour": "ops/integration/run.sh",
+            "behaviour": "Run isolated WordPress behaviour tests",
+            "visual": "Run isolated WordPress visual regression tests",
             "reader-shell": "make reader-browser-test",
             "api-gallery": "ops/integration/api-gallery.sh",
             "article-cards": "ops/integration/article-cards.sh",
@@ -341,6 +342,64 @@ class PipelineCapacityTests(unittest.TestCase):
             self.assertEqual(1, len(owners), command)
             self.assertIn(f"if: matrix.suite == '{suite}'", owners[0])
         self.assertIn("name: playwright-report-${{ matrix.suite }}", job)
+
+    def test_visual_suite_builds_only_the_fixtures_it_screenshots(self) -> None:
+        quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
+        behaviour = workflow_step(quality, "Run isolated WordPress behaviour tests")
+        visual = workflow_step(quality, "Run isolated WordPress visual regression tests")
+        self.assertIn("RUN_PERFORMANCE: '1'", behaviour)
+        self.assertNotIn("RUN_VISUAL", behaviour)
+        self.assertIn("RUN_VISUAL: '1'", visual)
+        self.assertIn("HS_INTEGRATION_FIXTURES_ONLY: '1'", visual)
+        # Fixtures (integration article/category) are created before the early
+        # exit; uploads and editor checks after it stay in the behaviour suite.
+        script = (ROOT / "ops/integration/test.sh").read_text(encoding="utf-8")
+        early_exit = script.index('if [[ "${HS_INTEGRATION_FIXTURES_ONLY:-0}" == "1" ]]')
+        self.assertLess(script.index("wordpress-tests.php"), early_exit)
+        self.assertLess(script.index("Search fixtures removed"), early_exit)
+        self.assertLess(early_exit, script.index("media-upload.mjs"))
+        self.assertLess(early_exit, script.index("tests/editor-ai/run.sh"))
+
+    def test_check_runs_prerequisites_in_parallel_beside_code_quality(self) -> None:
+        quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
+        check = quality.split("\n  check:\n", 1)[1].split("\n  mutation:\n", 1)[0]
+        code_quality = quality.split("\n  code-quality:\n", 1)[1].split("\n  check:\n", 1)[0]
+        self.assertIn("MAKEFLAGS: --jobs=4 --output-sync=target", check)
+        self.assertIn("run: make check", check)
+        self.assertNotIn("make code-quality", check)
+        for target in ("make code-quality", "make quality-audit", "make change-impact"):
+            self.assertIn(target, code_quality)
+
+    def test_deployments_do_not_repeat_checks_quality_already_passed(self) -> None:
+        staging = (WORKFLOWS / "deploy-staging.yml").read_text(encoding="utf-8")
+        gate = workflow_step(staging, "Run quality gate")
+        self.assertIn("if: github.event_name == 'workflow_dispatch'", gate)
+        self.assertIn("run: make check", gate)
+        # workflow_run deployments only start after a successful Quality run.
+        self.assertIn("github.event.workflow_run.conclusion == 'success'", staging)
+        production = (WORKFLOWS / "promote-production.yml").read_text(encoding="utf-8")
+        self.assertNotIn("run: make check", production)
+        self.assertIn("has no successful staging deployment", production)
+
+    def test_main_quality_failure_is_retried_once_and_staging_follows(self) -> None:
+        retry = (WORKFLOWS / "quality-retry.yml").read_text(encoding="utf-8")
+        for condition in (
+            "github.event.workflow_run.conclusion == 'failure'",
+            "github.event.workflow_run.event == 'push'",
+            "github.event.workflow_run.head_branch == 'main'",
+            "github.event.workflow_run.run_attempt == 1",
+        ):
+            self.assertIn(condition, retry)
+        self.assertIn("  actions: write\n", retry)
+        self.assertIn('gh run rerun "$RUN_ID" --failed', retry)
+        self.assertIn("gh run watch \"$RUN_ID\" --exit-status", retry)
+        # The fallback deploys only the retried SHA, only while it is main and
+        # only when staging has neither recorded nor started it.
+        fallback = retry.split("sleep 60", 1)[1]
+        self.assertIn('[ "$main" = "$SHA" ]', fallback)
+        self.assertIn('[ "$staged" = 0 ]', fallback)
+        self.assertIn('[ "$active" = 0 ]', fallback)
+        self.assertIn('gh workflow run deploy-staging.yml --ref main -f commit_sha="$SHA"', fallback)
 
     def test_parallel_suites_install_the_pinned_wp_cli_with_retries(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")

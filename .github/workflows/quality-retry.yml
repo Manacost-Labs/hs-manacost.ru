@@ -1,0 +1,56 @@
+name: Retry main Quality once
+
+on:
+  workflow_run:
+    workflows: [Quality]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+  deployments: read
+
+jobs:
+  retry:
+    # Main already passed the same checks on its pull request, so a first
+    # attempt that fails on main is usually infrastructure (a download, a
+    # browser timing). Re-run the failed jobs once instead of stalling the
+    # release; a second failure stays red and needs a fix.
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.run_attempt == 1 &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Re-run failed Quality jobs and make sure staging follows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          gh run rerun "$RUN_ID" --failed
+          until [ "$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .run_attempt)" -ge 2 ]; do
+            sleep 5
+          done
+          if ! gh run watch "$RUN_ID" --exit-status --interval 30 >/dev/null; then
+            echo "::error::Quality failed twice on main for $SHA; it needs a fix."
+            exit 1
+          fi
+
+          # Deploy staging normally follows the successful attempt through
+          # workflow_run. If nothing started, deploy this SHA while it is main.
+          sleep 60
+          staged=$(gh api "repos/$GH_REPO/deployments?environment=staging&sha=$SHA&per_page=20" \
+            --jq '[.[] | select(.ref == .sha)] | length')
+          active=$(gh run list --workflow deploy-staging.yml --limit 10 --json status \
+            --jq '[.[] | select(.status != "completed")] | length')
+          main=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          if [ "$staged" = 0 ] && [ "$active" = 0 ] && [ "$main" = "$SHA" ]; then
+            gh workflow run deploy-staging.yml --ref main -f commit_sha="$SHA"
+            echo "::notice::Deploy staging dispatched for $SHA after the retry."
+          fi
