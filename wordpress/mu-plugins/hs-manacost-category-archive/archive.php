@@ -1,0 +1,257 @@
+<?php
+/**
+ * Category pages: template switch, «Популярные» order, assets and cache hooks.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Replaces the Newspaper category template with the Manacost header and article list.
+ *
+ * Kill switch: define( 'HS_CATEGORY_ARCHIVE_DISABLED', true ) in wp-config.php.
+ */
+final class HS_Category_Archive {
+
+	public const VERSION = '1.0.0';
+	public const POPULAR = 'popular';
+
+	/** Hook everything unless the kill switch is set. */
+	public static function register(): void {
+		if ( defined( 'HS_CATEGORY_ARCHIVE_DISABLED' ) && HS_CATEGORY_ARCHIVE_DISABLED ) {
+			return;
+		}
+		// After tdc_template_include (99), which hands category.php to the Standard Pack.
+		add_filter( 'template_include', array( self::class, 'template' ), 100 );
+		add_action( 'pre_get_posts', array( self::class, 'order' ) );
+		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
+		// After IndexPilot (999), which replaces the whole directive set.
+		add_filter( 'wp_robots', array( self::class, 'robots' ), 1000 );
+		add_filter( 'aioseo_robots_meta', array( self::class, 'aioseo_robots' ) );
+		add_action( 'transition_post_status', array( self::class, 'forget' ), 10, 3 );
+	}
+
+	/**
+	 * Use our template for category archives.
+	 *
+	 * @param string $template Template chosen so far.
+	 */
+	public static function template( string $template ): string {
+		return self::is_request() ? __DIR__ . '/template.php' : $template;
+	}
+
+	/** Whether the current request is a category page this plugin renders. */
+	public static function is_request(): bool {
+		return is_category() && ! is_feed() && get_queried_object() instanceof WP_Term;
+	}
+
+	/**
+	 * «Популярные» sorts the main category query by the Newspaper view counter.
+	 *
+	 * @param WP_Query $query Query.
+	 */
+	public static function order( WP_Query $query ): void {
+		if ( is_admin() || ! $query->is_main_query() || ! $query->is_category() || self::POPULAR !== self::sort() ) {
+			return;
+		}
+		$query->set( 'meta_key', HS_Category_Archive_Data::VIEWS_META ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- explicit opt-in sort on one archive page.
+		$query->set(
+			'orderby',
+			array(
+				'meta_value_num' => 'DESC',
+				'date'           => 'DESC',
+			)
+		);
+	}
+
+	/** Requested order: «popular» or «new». */
+	public static function sort(): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display switch.
+		$raw = isset( $_GET['sort'] ) ? sanitize_key( wp_unslash( $_GET['sort'] ) ) : '';
+		return self::POPULAR === $raw ? self::POPULAR : 'new';
+	}
+
+	/**
+	 * Keep the «Популярные» variant out of the index; its canonical is the rubric itself.
+	 *
+	 * @param array<string, bool|string> $robots Robots directives.
+	 * @return array<string, bool|string>
+	 */
+	public static function robots( array $robots ): array {
+		if ( is_category() && self::POPULAR === self::sort() ) {
+			unset( $robots['index'], $robots['max-image-preview'], $robots['max-snippet'], $robots['max-video-preview'] );
+			$robots['noindex'] = true;
+			$robots['follow']  = true;
+		}
+		return $robots;
+	}
+
+	/**
+	 * Same rule for All in One SEO, which removes core wp_robots filters (active on staging).
+	 *
+	 * @param mixed $attributes AIOSEO robots attributes.
+	 * @return array<string, string>
+	 */
+	public static function aioseo_robots( $attributes ): array {
+		$attributes = is_array( $attributes ) ? $attributes : array();
+		if ( is_category() && self::POPULAR === self::sort() ) {
+			$attributes['noindex'] = 'noindex';
+			unset( $attributes['index'] );
+		}
+		return $attributes;
+	}
+
+	/** Scoped stylesheet and the «Показать ещё» script, only on category pages. */
+	public static function enqueue(): void {
+		if ( ! self::is_request() ) {
+			return;
+		}
+		$base = plugin_dir_url( __FILE__ );
+		wp_enqueue_style( 'hs-category-archive', $base . 'category-archive.css', array(), self::VERSION );
+		wp_enqueue_script(
+			'hs-category-archive',
+			$base . 'category-archive.js',
+			array(),
+			self::VERSION,
+			array(
+				'in_footer' => true,
+				'strategy'  => 'defer',
+			)
+		);
+	}
+
+	/**
+	 * Drop cached counters when a post enters or leaves the published state.
+	 *
+	 * @param string  $new_status New status.
+	 * @param string  $old_status Old status.
+	 * @param WP_Post $post       Post.
+	 */
+	public static function forget( string $new_status, string $old_status, WP_Post $post ): void {
+		if ( 'post' === $post->post_type && ( 'publish' === $new_status || 'publish' === $old_status ) ) {
+			HS_Category_Archive_Data::forget_post( $post->ID );
+		}
+	}
+
+	/**
+	 * Everything the template prints.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function page_model(): array {
+		global $wp_query;
+		$term = get_queried_object();
+		if ( ! $term instanceof WP_Term || ! $wp_query instanceof WP_Query ) {
+			return array();
+		}
+
+		$now   = time();
+		$sort  = self::sort();
+		$stats = HS_Category_Archive_Data::stats( $term );
+		if ( 'new' === $sort ) {
+			// The main query counts exactly what the list shows.
+			$stats['total'] = (int) $wp_query->found_posts;
+		}
+		$paged = max( 1, (int) get_query_var( 'paged' ) );
+		$max   = (int) $wp_query->max_num_pages;
+		$links = paginate_links(
+			array(
+				'type'      => 'array',
+				'current'   => $paged,
+				'total'     => $max,
+				'mid_size'  => 1,
+				'end_size'  => 1,
+				'prev_text' => '<span aria-hidden="true">‹</span><span class="screen-reader-text">Предыдущая страница</span>',
+				'next_text' => '<span aria-hidden="true">›</span><span class="screen-reader-text">Следующая страница</span>',
+			)
+		);
+		$url   = get_term_link( $term );
+		$url   = is_string( $url ) ? $url : home_url( '/' );
+		$base  = plugin_dir_url( __FILE__ );
+		$class = HS_Category_Archive_Data::class_key( $term );
+
+		// The main query holds post objects; ID-only queries never reach this template.
+		$posts = array_values( array_filter( $wp_query->posts, static fn( $post ): bool => $post instanceof WP_Post ) );
+		if ( function_exists( 'update_post_thumbnail_cache' ) ) {
+			update_post_thumbnail_cache( $wp_query );
+		}
+
+		return array(
+			'now'         => $now,
+			'title'       => $term->name,
+			'description' => trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( term_description( $term->term_id ) ) ) ),
+			'crumbs'      => HS_Category_Archive_Data::crumbs( $term ),
+			'art'         => self::art( HS_Category_Archive_Data::art_key( $term ), $base ),
+			'crest'       => '' !== $class ? $base . 'crests/' . $class . '.webp' : '',
+			'crest_base'  => $base . 'crests/',
+			'stats'       => $stats,
+			'tabs'        => HS_Category_Archive_Data::tabs( $term, $stats['total'] ),
+			'rows'        => HS_Category_Archive_Data::rows( $posts, $term, $now ),
+			'sort'        => $sort,
+			'sort_urls'   => array(
+				'new'     => $url,
+				'popular' => add_query_arg( 'sort', self::POPULAR, $url ),
+			),
+			'paged'       => $paged,
+			'max_pages'   => $max,
+			'page_links'  => is_array( $links ) ? $links : array(),
+			'next_url'    => $paged < $max ? get_pagenum_link( $paged + 1 ) : '',
+			'sidebar'     => self::has_sidebar( $term ),
+		);
+	}
+
+	/**
+	 * Header image: src, srcset and the layout kind.
+	 *
+	 * @param string $key  Art key.
+	 * @param string $base Plugin URL.
+	 * @return array{kind: string, src: string, srcset: string, sizes: string, width: int, height: int}
+	 */
+	public static function art( string $key, string $base ): array {
+		if ( str_starts_with( $key, 'class-' ) && is_readable( __DIR__ . '/art/' . $key . '.webp' ) ) {
+			return array(
+				'kind'   => 'class',
+				'src'    => $base . 'art/' . $key . '.webp',
+				'srcset' => '',
+				'sizes'  => '',
+				'width'  => 512,
+				'height' => 512,
+			);
+		}
+		if ( 'battlegrounds' === $key ) {
+			return array(
+				'kind'   => 'wide',
+				'src'    => $base . 'art/battlegrounds-820.webp',
+				'srcset' => $base . 'art/battlegrounds-820.webp 820w, ' . $base . 'art/battlegrounds-1640.webp 1640w',
+				'sizes'  => '(max-width: 640px) 100vw, 820px',
+				'width'  => 1640,
+				'height' => 630,
+			);
+		}
+		return array(
+			'kind'   => 'heroes',
+			'src'    => $base . 'art/heroes-838.webp',
+			'srcset' => $base . 'art/heroes-838.webp 838w, ' . $base . 'art/heroes-1676.webp 1676w',
+			'sizes'  => '(max-width: 640px) 200vw, 838px',
+			'width'  => 1676,
+			'height' => 432,
+		);
+	}
+
+	/**
+	 * Whether the rubric keeps the theme sidebar (VIP is set to «no sidebar» in Newspaper).
+	 *
+	 * @param WP_Term $term Category.
+	 */
+	private static function has_sidebar( WP_Term $term ): bool {
+		// Newspaper keeps both the per-rubric and the global setting in its td_011 option.
+		$options  = get_option( 'td_011' );
+		$options  = is_array( $options ) ? $options : array();
+		$position = (string) ( $options['category_options'][ $term->term_id ]['tdc_sidebar_pos'] ?? '' );
+		if ( '' === $position ) {
+			$position = (string) ( $options['tds_category_sidebar_pos'] ?? '' );
+		}
+		return 'no_sidebar' !== $position;
+	}
+}

@@ -1,0 +1,184 @@
+<?php
+// Category pages: art choice, tabs, rows, excerpts and escaped markup with WordPress boundaries stubbed.
+define( 'ABSPATH', '/' );
+define( 'MINUTE_IN_SECONDS', 60 );
+define( 'HOUR_IN_SECONDS', 3600 );
+define( 'DAY_IN_SECONDS', 86400 );
+define( 'YEAR_IN_SECONDS', 31536000 );
+
+function check( $ok, $message ) { if ( ! $ok ) { throw new RuntimeException( $message ); } }
+function esc_html( $v ) { return htmlspecialchars( (string) $v, ENT_QUOTES ); }
+function esc_attr( $v ) { return htmlspecialchars( (string) $v, ENT_QUOTES ); }
+function esc_url( $v ) { return preg_match( '#^(https?:)?/#', (string) $v ) ? htmlspecialchars( (string) $v, ENT_QUOTES ) : ''; }
+function wp_strip_all_tags( $v ) { return trim( strip_tags( (string) $v ) ); }
+function wp_trim_words( $text, $num, $more ) { $w = preg_split( '/\s+/u', trim( $text ) ); return count( $w ) > $num ? implode( ' ', array_slice( $w, 0, $num ) ) . $more : implode( ' ', $w ); }
+function number_format_i18n( $n ) { return number_format( (float) $n, 0, ',', "\u{a0}" ); }
+function wp_date( $format, $ts = null ) { $months = array( 1 => 'января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря' ); $d = new DateTime( '@' . $ts ); $d->setTimezone( new DateTimeZone( 'Europe/Moscow' ) ); return str_replace( 'F', $months[ (int) $d->format( 'n' ) ], $d->format( str_replace( 'F', '\\F', $format ) ) ); }
+function home_url( $path = '' ) { return 'https://example.test' . $path; }
+function apply_filters( $hook, $value, ...$args ) { return isset( $GLOBALS['filters'][ $hook ] ) ? $GLOBALS['filters'][ $hook ]( $value, ...$args ) : $value; }
+function wp_unslash( $v ) { return $v; }
+function sanitize_key( $v ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $v ) ); }
+function is_category() { return $GLOBALS['is_category'] ?? true; }
+function get_transient( $k ) { return $GLOBALS['transients'][ $k ] ?? false; }
+function set_transient( $k, $v, $ttl ) { $GLOBALS['transients'][ $k ] = $v; return true; }
+function delete_transient( $k ) { unset( $GLOBALS['transients'][ $k ] ); return true; }
+
+class WP_Term {
+	public $term_id; public $name; public $slug; public $parent; public $count; public $taxonomy = 'category';
+	public function __construct( $id, $name, $slug, $parent = 0, $count = 0 ) { $this->term_id = $id; $this->name = $name; $this->slug = $slug; $this->parent = $parent; $this->count = $count; }
+}
+class WP_Post {
+	public $ID; public $post_title; public $post_excerpt = ''; public $post_content = ''; public $post_type = 'post';
+	public function __construct( $id, $title ) { $this->ID = $id; $this->post_title = $title; }
+}
+$T = array(
+	26   => new WP_Term( 26, 'Новости', 'novosti', 0, 1514 ),
+	2238 => new WP_Term( 2238, 'Поля сражений', 'polya-srazhenij', 0, 600 ),
+	2267 => new WP_Term( 2267, 'Гайды по героям', 'gajdy-geroi-polej-srazhenij', 2238, 74 ),
+	2268 => new WP_Term( 2268, 'Гайды по стратегиям', 'gajdy-po-strategijam-polej-srazhenij', 2238, 77 ),
+	2269 => new WP_Term( 2269, 'Прочие статьи и гайды', 'gajdy-polja-srazhenij', 2238, 165 ),
+	7    => new WP_Term( 7, 'Гайды и статьи по Hearthstone', 'gajdy-hearthstone', 0, 3911 ),
+	13   => new WP_Term( 13, 'Маг', 'mage-hearthstone', 7, 198 ),
+	8    => new WP_Term( 8, 'Воин', 'warrior-hearthstone', 7, 184 ),
+	2337 => new WP_Term( 2337, 'Рыцарь смерти', 'deathknight-hearthstone', 7, 25 ),
+	18   => new WP_Term( 18, 'Интересные и Фан-колоды', 'fun-kolodi', 7, 304 ),
+	1591 => new WP_Term( 1591, 'Блюпост', 'bluepost', 0, 376 ),
+	14   => new WP_Term( 14, 'Арена', 'arena-hearthstone', 7, 106 ),
+	2006 => new WP_Term( 2006, 'Vip Раздел', 'vip', 0, 638 ),
+);
+$GLOBALS['T'] = $T;
+function get_term( $id, $tax = '' ) { return $GLOBALS['T'][ (int) $id ] ?? null; }
+function get_ancestors( $id, $type, $res ) { $out = array(); $t = $GLOBALS['T'][ $id ] ?? null; while ( $t && $t->parent ) { $out[] = $t->parent; $t = $GLOBALS['T'][ $t->parent ] ?? null; } return $out; }
+function get_term_link( $t ) { return 'https://example.test/category/' . $t->slug . '/'; }
+function get_terms( $args ) {
+	$out = array();
+	foreach ( $GLOBALS['T'] as $t ) {
+		if ( isset( $args['parent'] ) && $t->parent !== $args['parent'] ) { continue; }
+		if ( isset( $args['slug'] ) && ! in_array( $t->slug, $args['slug'], true ) ) { continue; }
+		$out[] = $t;
+	}
+	usort( $out, fn( $a, $b ) => $b->count <=> $a->count );
+	return $out;
+}
+class FakeDb {
+	public $posts = 'wp_posts'; public $term_relationships = 'wp_tr'; public $term_taxonomy = 'wp_tt'; public $queries = 0;
+	public function prepare( $sql, ...$args ) { return array( $sql, $args ); }
+	public function get_col( $q ) { $this->queries++; return array( '2238', '2104', '1591', '14' ); }
+}
+$GLOBALS['wpdb'] = new FakeDb();
+$GLOBALS['T'][2104] = new WP_Term( 2104, 'Новости дополнений', 'new-dopolnenie', 0, 767 );
+
+$now = 1796068800; // 2026-11-30 23:00 MSK
+$P   = array(
+	1 => array( 'time' => $now - DAY_IN_SECONDS, 'cats' => array( 26, 2238 ), 'views' => 10886, 'thumb' => 5, 'meta' => 'Знакомьтесь с изменениями всех карт.' ),
+	2 => array( 'time' => $now - 40 * DAY_IN_SECONDS, 'cats' => array( 26, 2006, 1591 ), 'views' => 950, 'thumb' => 0, 'meta' => '' ),
+);
+function get_post_time( $f, $gmt, $post ) { return $GLOBALS['P'][ $post->ID ]['time']; }
+function get_the_category( $id ) { return array_map( fn( $c ) => $GLOBALS['T'][ $c ], $GLOBALS['P'][ $id ]['cats'] ); }
+function get_permalink( $post ) { return 'https://example.test/post-' . $post->ID . '/'; }
+function get_the_title( $post ) { return $post->post_title; }
+function get_post_meta( $id, $key, $single ) { return 'post_views_count' === $key ? $GLOBALS['P'][ $id ]['views'] : $GLOBALS['P'][ $id ]['meta']; }
+function get_post_thumbnail_id( $post ) { return $GLOBALS['P'][ $post->ID ]['thumb']; }
+function wp_get_attachment_image( $id, $size, $icon, $attr ) { return '<img src="https://example.test/i.jpg" class="' . $attr['class'] . '" loading="' . $attr['loading'] . '">'; }
+$GLOBALS['P'] = $P;
+
+$root = dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-category-archive';
+require $root . '/data.php';
+require $root . '/view.php';
+require $root . '/archive.php';
+
+// Art: class hero, mode art inherited by sub-rubrics, hero line-up elsewhere; a bad filter value is ignored.
+check( 'class-mage' === HS_Category_Archive_Data::art_key( $T[13] ), 'class art' );
+check( 'battlegrounds' === HS_Category_Archive_Data::art_key( $T[2267] ), 'BG art is inherited' );
+check( 'heroes' === HS_Category_Archive_Data::art_key( $T[26] ), 'news uses the hero line-up' );
+$GLOBALS['filters']['hs_category_archive_art'] = fn( $key ) => '../evil';
+check( 'heroes' === HS_Category_Archive_Data::art_key( $T[26] ), 'unsafe filter value ignored' );
+unset( $GLOBALS['filters'] );
+$art = HS_Category_Archive::art( 'class-nope', 'https://example.test/p/' );
+check( 'heroes' === $art['kind'] && str_contains( $art['srcset'], 'heroes-1676.webp 1676w' ), 'unknown class art falls back' );
+check( 'class' === HS_Category_Archive::art( 'class-mage', 'https://example.test/p/' )['kind'], 'bundled class art exists' );
+
+// Breadcrumbs.
+$crumbs = HS_Category_Archive_Data::crumbs( $T[13] );
+check( array( 'Главная', 'Гайды и статьи по Hearthstone', 'Маг' ) === array_column( $crumbs, 'label' ) && '' === $crumbs[2]['url'], 'crumbs' );
+
+// Tabs: sub-rubrics with «Прочие» last; a child rubric shows its family; classes are crests in game order.
+$tabs = HS_Category_Archive_Data::tabs( $T[2238], 600 );
+check( array( 'Все', 'Гайды по стратегиям', 'Гайды по героям', 'Прочие статьи и гайды' ) === array_column( $tabs, 'label' ), 'BG tabs: ' . implode( ',', array_column( $tabs, 'label' ) ) );
+check( $tabs[0]['current'] && 600 === $tabs[0]['count'], 'current rubric is «Все»' );
+$tabs = HS_Category_Archive_Data::tabs( $T[2267], 74 );
+check( ! $tabs[0]['current'] && 600 === $tabs[0]['count'] && 'https://example.test/category/polya-srazhenij/' === $tabs[0]['url'], 'child rubric links back to the parent' );
+check( 1 === count( array_filter( $tabs, fn( $t ) => $t['current'] ) ) && 'Гайды по героям' === array_values( array_filter( $tabs, fn( $t ) => $t['current'] ) )[0]['label'], 'child rubric is current' );
+$tabs = HS_Category_Archive_Data::tabs( $T[13], 198 );
+check( 'Все классы' === $tabs[0]['label'] && array( 'deathknight', 'mage', 'warrior' ) === array_values( array_filter( array_column( $tabs, 'crest' ) ) ), 'class crests in game order' );
+$tabs = HS_Category_Archive_Data::tabs( $T[7], 3911 );
+check( array( 'Все', 'Интересные и Фан-колоды', 'Арена' ) === array_slice( array_column( $tabs, 'label' ), 0, 3 ) && 'deathknight' === $tabs[3]['crest'], 'guides: text rubrics first, then crests' );
+
+// A stand-alone rubric shows related rubrics; the aggregate query runs once and is cached.
+$tabs = HS_Category_Archive_Data::tabs( $T[26], 1514 );
+check( array( 'Все', 'Поля сражений', 'Новости дополнений', 'Блюпост', 'Арена' ) === array_column( $tabs, 'label' ), 'related: ' . implode( ',', array_column( $tabs, 'label' ) ) );
+HS_Category_Archive_Data::tabs( $T[26], 1514 );
+check( 1 === $GLOBALS['wpdb']->queries, 'related rubrics are cached' );
+
+// Rows: other rubrics only, VIP instead of «Новое», excerpt keeps text wrapped in shortcodes.
+$p1 = new WP_Post( 1, 'Все изменения <script>alert(1)</script> &amp; 15-го сезона' );
+$p2 = new WP_Post( 2, 'VIP гайд' );
+$p2->post_content = '[su_note note_color="#f0e5d3"]Граб Шаман ставит на стол <b>существо</b> за 8 маны.[/su_note] Дальше.';
+$rows = HS_Category_Archive_Data::rows( array( $p1, $p2 ), $T[26], $now );
+check( array( 'Поля сражений' ) === array_column( $rows[0]['rubrics'], 'label' ) && $rows[0]['new'] && ! $rows[0]['vip'], 'row 1' );
+check( $rows[1]['vip'] && ! $rows[1]['new'] && array( 'Блюпост' ) === array_column( $rows[1]['rubrics'], 'label' ), 'row 2: VIP, no VIP rubric link' );
+check( 'Граб Шаман ставит на стол существо за 8 маны. Дальше.' === $rows[1]['excerpt'], 'excerpt: ' . $rows[1]['excerpt'] );
+check( 'Знакомьтесь с изменениями всех карт.' === $rows[0]['excerpt'], 'SEO description first' );
+
+// Markup: escaping, month groups, labels, «Показать ещё» and page numbers.
+$page = array(
+	'now' => $now, 'title' => 'Новости <b>', 'description' => 'Лента', 'crumbs' => HS_Category_Archive_Data::crumbs( $T[26] ),
+	'art' => HS_Category_Archive::art( 'heroes', 'https://example.test/p/' ), 'crest' => '', 'crest_base' => 'https://example.test/p/crests/',
+	'stats' => array( 'total' => 1514, 'recent' => 5, 'latest' => $now - DAY_IN_SECONDS ),
+	'tabs' => HS_Category_Archive_Data::tabs( $T[26], 1514 ), 'rows' => $rows, 'sort' => 'new',
+	'sort_urls' => array( 'new' => 'https://example.test/category/novosti/', 'popular' => 'https://example.test/category/novosti/?sort=popular' ),
+	'paged' => 1, 'max_pages' => 101, 'page_links' => array( '<span class="page-numbers current">1</span>' ),
+	'next_url' => 'https://example.test/category/novosti/page/2/', 'sidebar' => true,
+);
+$head = HS_Category_Archive_View::head( $page );
+check( 1 === substr_count( $head, '<h1' ) && str_contains( $head, 'Новости &lt;b&gt;' ), 'one escaped H1' );
+check( str_contains( $head, "1\u{a0}514</b> материалов" ) && str_contains( $head, '<b>5</b> за 30 дней' ) && str_contains( $head, 'обновлено <b>29 ноября</b>' ), 'stats' );
+check( str_contains( $head, 'fetchpriority="high"' ) && str_contains( $head, 'aria-current="page">Все' ), 'art is high priority, current tab marked' );
+$list = HS_Category_Archive_View::listing( $page );
+check( ! str_contains( $list, '<script>' ) && str_contains( $list, '&lt;script&gt;' ), 'titles are escaped' );
+check( str_contains( $list, 'data-month="2026-11"' ) && str_contains( $list, 'data-month="2026-10"' ) && str_contains( $list, '>Ноябрь 2026</h2>' ), 'month groups' );
+check( str_contains( $list, 'hs-cat-lb--new">Новое' ) && str_contains( $list, 'hs-cat-lb--vip' ) && str_contains( $list, 'hs-cat-row__noimg' ), 'labels and missing image' );
+check( str_contains( $list, 'data-next="https://example.test/category/novosti/page/2/" hidden' ) && str_contains( $list, 'Страница 1 из 101' ), 'more button and pages' );
+check( str_contains( $list, 'rel="nofollow" >' ) === false && str_contains( $list, '?sort=popular" rel="nofollow">Популярные' ), 'popular link is nofollow' );
+$page['sort'] = 'popular';
+check( ! str_contains( HS_Category_Archive_View::listing( $page ), 'hs-cat-month' ), 'no month groups in popular order' );
+$page['rows'] = array(); $page['max_pages'] = 1; $page['next_url'] = '';
+$empty = HS_Category_Archive_View::listing( $page );
+check( str_contains( $empty, 'пока нет материалов' ) && ! str_contains( $empty, 'hs-cat-pages' ) && ! str_contains( $empty, 'hs-cat-more' ), 'empty rubric' );
+
+// Small formatters.
+check( '950' === HS_Category_Archive_View::views( 950 ) && '10,9 тыс.' === HS_Category_Archive_View::views( 10886 ) && '1,2 млн' === HS_Category_Archive_View::views( 1234567 ), 'views' );
+check( 'материал' === HS_Category_Archive_View::plural( 21, 'материал', 'материала', 'материалов' ) && 'материалов' === HS_Category_Archive_View::plural( 1514, 'материал', 'материала', 'материалов' ) && 'материала' === HS_Category_Archive_View::plural( 1523, 'материал', 'материала', 'материалов' ) && 'материалов' === HS_Category_Archive_View::plural( 12, 'материал', 'материала', 'материалов' ), 'plural' );
+check( '24 ноября 2025' === HS_Category_Archive_View::date( $now - 371 * DAY_IN_SECONDS, $now ), 'year shown for older dates' );
+
+// «Популярные» is a noindex variant; anything else is the normal order.
+$_GET['sort'] = 'popular';
+check( 'popular' === HS_Category_Archive::sort(), 'sort popular' );
+$robots = HS_Category_Archive::robots( array( 'index' => true, 'follow' => true, 'max-image-preview' => 'large' ) );
+check( ! empty( $robots['noindex'] ) && ! isset( $robots['index'] ) && ! empty( $robots['follow'] ), 'popular is noindex,follow' );
+check( array( 'follow' => 'follow', 'noindex' => 'noindex' ) === HS_Category_Archive::aioseo_robots( array( 'index' => 'index', 'follow' => 'follow' ) ), 'AIOSEO popular is noindex' );
+$_GET['sort'] = 'evil<script>';
+check( 'new' === HS_Category_Archive::sort() && array( 'index' => true ) === HS_Category_Archive::robots( array( 'index' => true ) ), 'unknown sort ignored' );
+
+// Counters are dropped for the post's rubrics and their parents.
+$GLOBALS['transients'] = array( 'hs_cat_stats_2267' => 1, 'hs_cat_stats_2238' => 1, 'hs_cat_stats_26' => 1 );
+function wp_get_post_categories( $id, $args ) { return array( 2267 ); }
+HS_Category_Archive_Data::forget_post( 5 );
+check( array( 'hs_cat_stats_26' ) === array_keys( $GLOBALS['transients'] ), 'forget_post drops child and parent counters' );
+
+// Sidebar follows Newspaper settings: VIP is «no sidebar», other rubrics inherit the global value.
+function get_option( $name ) { return 'td_011' === $name ? array( 'tds_category_sidebar_pos' => '', 'category_options' => array( 2006 => array( 'tdc_sidebar_pos' => 'no_sidebar' ) ) ) : false; }
+$has_sidebar = new ReflectionMethod( HS_Category_Archive::class, 'has_sidebar' );
+check( false === $has_sidebar->invoke( null, $T[2006] ) && true === $has_sidebar->invoke( null, $T[26] ), 'sidebar settings' );
+
+echo "PASS\n";

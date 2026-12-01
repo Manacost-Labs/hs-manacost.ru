@@ -1,0 +1,481 @@
+<?php
+/**
+ * Data for category pages: header art, rubric tabs, counters and article rows.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Builds plain arrays for the category template; the view escapes them.
+ */
+final class HS_Category_Archive_Data {
+
+	/** Class rubric slugs mapped to class keys, in the in-game class order. */
+	public const CLASSES = array(
+		'deathknight-hearthstone' => 'deathknight',
+		'oxotnik-na-demonov'      => 'demonhunter',
+		'druid-hearthstone'       => 'druid',
+		'hunter-hearthstone'      => 'hunter',
+		'mage-hearthstone'        => 'mage',
+		'paladin-hearthstone'     => 'paladin',
+		'zhrec'                   => 'priest',
+		'rogue-hearthstone'       => 'rogue',
+		'shaman-hearthstone'      => 'shaman',
+		'lock-hearthstone'        => 'warlock',
+		'warrior-hearthstone'     => 'warrior',
+	);
+
+	/** Rubric subtrees with their own header art; everything else uses the hero line-up. */
+	public const ART_BY_SLUG = array(
+		'polya-srazhenij' => 'battlegrounds',
+	);
+
+	public const VIP_SLUG      = 'vip';
+	public const VIEWS_META    = 'post_views_count';
+	public const NEW_SECONDS   = 3 * DAY_IN_SECONDS;
+	public const RECENT_DAYS   = 30;
+	public const RELATED_MIN   = 10;
+	public const RELATED_LIMIT = 5;
+	public const STATS_TTL     = 30 * MINUTE_IN_SECONDS;
+	public const RELATED_TTL   = 12 * HOUR_IN_SECONDS;
+
+	/**
+	 * Class key of a class rubric, or an empty string.
+	 *
+	 * @param WP_Term $term Category.
+	 */
+	public static function class_key( WP_Term $term ): string {
+		return self::CLASSES[ $term->slug ] ?? '';
+	}
+
+	/**
+	 * Header art key: a class hero, a mode art inherited from an ancestor, or the hero line-up.
+	 *
+	 * @param WP_Term $term Category.
+	 */
+	public static function art_key( WP_Term $term ): string {
+		$class = self::class_key( $term );
+		if ( '' !== $class ) {
+			return 'class-' . $class;
+		}
+		$key = 'heroes';
+		foreach ( array_merge( array( $term ), self::ancestors( $term ) ) as $node ) {
+			if ( isset( self::ART_BY_SLUG[ $node->slug ] ) ) {
+				$key = self::ART_BY_SLUG[ $node->slug ];
+				break;
+			}
+		}
+		/**
+		 * Filters the header art of a category page.
+		 *
+		 * @param string  $key  Art key: heroes, battlegrounds or class-{class}.
+		 * @param WP_Term $term Category.
+		 */
+		$filtered = apply_filters( 'hs_category_archive_art', $key, $term );
+		return preg_match( '/^[a-z-]+$/', $filtered ) ? $filtered : $key;
+	}
+
+	/**
+	 * Parent categories, nearest first.
+	 *
+	 * @param WP_Term $term Category.
+	 * @return list<WP_Term>
+	 */
+	public static function ancestors( WP_Term $term ): array {
+		$out = array();
+		foreach ( get_ancestors( $term->term_id, 'category', 'taxonomy' ) as $id ) {
+			$node = get_term( (int) $id, 'category' );
+			if ( $node instanceof WP_Term ) {
+				$out[] = $node;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Breadcrumb trail from the home page to the current rubric.
+	 *
+	 * @param WP_Term $term Category.
+	 * @return list<array{label: string, url: string}>
+	 */
+	public static function crumbs( WP_Term $term ): array {
+		$out = array(
+			array(
+				'label' => 'Главная',
+				'url'   => home_url( '/' ),
+			),
+		);
+		foreach ( array_reverse( self::ancestors( $term ) ) as $node ) {
+			$out[] = array(
+				'label' => $node->name,
+				'url'   => self::link( $node ),
+			);
+		}
+		$out[] = array(
+			'label' => $term->name,
+			'url'   => '',
+		);
+		return $out;
+	}
+
+	/**
+	 * Tabs under the header. Every tab is a link to a rubric page.
+	 *
+	 * Class rubrics show all class crests; a rubric with children (or a child rubric) shows its family;
+	 * a stand-alone rubric shows the rubrics its posts are most often filed under as well.
+	 *
+	 * @param WP_Term $term  Current category.
+	 * @param int     $total Posts in the current listing.
+	 * @return list<array{label: string, url: string, count: int|null, current: bool, crest: string}>
+	 */
+	public static function tabs( WP_Term $term, int $total ): array {
+		if ( '' !== self::class_key( $term ) ) {
+			return self::class_tabs( $term );
+		}
+
+		$children = self::children( $term );
+		$parent   = $term->parent ? get_term( $term->parent, 'category' ) : null;
+		if ( array() === $children && $parent instanceof WP_Term ) {
+			$root     = $parent;
+			$children = self::children( $parent );
+		} else {
+			$root = $term;
+		}
+
+		$first   = array(
+			'label'   => 'Все',
+			'url'     => self::link( $root ),
+			'count'   => $root->term_id === $term->term_id ? $total : (int) $root->count,
+			'current' => $root->term_id === $term->term_id,
+			'crest'   => '',
+		);
+		$members = array() !== $children ? $children : self::related( $term );
+		if ( array() === $members ) {
+			return array();
+		}
+
+		$text   = array();
+		$crests = array();
+		foreach ( $members as $node ) {
+			$class = self::class_key( $node );
+			$tab   = array(
+				'label'   => $node->name,
+				'url'     => self::link( $node ),
+				'count'   => '' === $class ? (int) $node->count : null,
+				'current' => $node->term_id === $term->term_id,
+				'crest'   => $class,
+			);
+			if ( '' === $class ) {
+				$text[] = $tab;
+			} else {
+				$crests[ $class ] = $tab;
+			}
+		}
+		// «Прочие…» goes last; the order of everything else comes from the query.
+		usort(
+			$text,
+			static function ( array $a, array $b ): int {
+				return (int) self::is_misc( $a['label'] ) <=> (int) self::is_misc( $b['label'] );
+			}
+		);
+		return array_merge( array( $first ), $text, self::in_class_order( $crests ) );
+	}
+
+	/**
+	 * Counters for the header, cached per rubric and dropped when a post in it changes status.
+	 *
+	 * @param WP_Term $term Category.
+	 * @return array{total: int, recent: int, latest: int}
+	 */
+	public static function stats( WP_Term $term ): array {
+		$key    = 'hs_cat_stats_' . $term->term_id;
+		$cached = get_transient( $key );
+		if ( is_array( $cached ) && isset( $cached['total'], $cached['recent'], $cached['latest'] ) ) {
+			return array(
+				'total'  => (int) $cached['total'],
+				'recent' => (int) $cached['recent'],
+				'latest' => (int) $cached['latest'],
+			);
+		}
+
+		$base   = array(
+			'cat'                    => $term->term_id,
+			'post_type'              => 'post',
+			'post_status'            => 'publish',
+			'posts_per_page'         => 1,
+			'ignore_sticky_posts'    => true,
+			'update_post_meta_cache' => false,
+			'update_post_term_cache' => false,
+		);
+		$latest = new WP_Query( $base );
+		$recent = new WP_Query(
+			$base + array(
+				'fields'     => 'ids',
+				'date_query' => array( array( 'after' => self::RECENT_DAYS . ' days ago' ) ),
+			)
+		);
+		$first  = $latest->posts[0] ?? null;
+		$stats  = array(
+			'total'  => (int) $latest->found_posts,
+			'recent' => (int) $recent->found_posts,
+			'latest' => $first instanceof WP_Post ? (int) get_post_time( 'U', true, $first ) : 0,
+		);
+		set_transient( $key, $stats, self::STATS_TTL );
+		return $stats;
+	}
+
+	/**
+	 * Drop cached counters and related rubrics of every rubric the post belongs to.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	public static function forget_post( int $post_id ): void {
+		$ids = wp_get_post_categories( $post_id, array( 'fields' => 'ids' ) );
+		if ( ! is_array( $ids ) ) {
+			return;
+		}
+		$all = array();
+		foreach ( $ids as $id ) {
+			$all[] = (int) $id;
+			foreach ( get_ancestors( (int) $id, 'category', 'taxonomy' ) as $parent ) {
+				$all[] = (int) $parent;
+			}
+		}
+		foreach ( array_unique( $all ) as $id ) {
+			delete_transient( 'hs_cat_stats_' . $id );
+		}
+	}
+
+	/**
+	 * Rows for the article list.
+	 *
+	 * @param WP_Post[] $posts Posts of the current page.
+	 * @param WP_Term   $term  Current category.
+	 * @param int       $now   Current Unix time.
+	 * @return list<array<string, mixed>>
+	 */
+	public static function rows( array $posts, WP_Term $term, int $now ): array {
+		$skip = array( $term->term_id => true );
+		foreach ( self::ancestors( $term ) as $node ) {
+			$skip[ $node->term_id ] = true;
+		}
+
+		$rows = array();
+		foreach ( $posts as $post ) {
+			$time    = (int) get_post_time( 'U', true, $post );
+			$cats    = get_the_category( $post->ID );
+			$vip     = false;
+			$rubrics = array();
+			foreach ( $cats as $cat ) {
+				if ( self::VIP_SLUG === $cat->slug ) {
+					$vip = true;
+					continue;
+				}
+				if ( isset( $skip[ $cat->term_id ] ) ) {
+					continue;
+				}
+				$rubrics[] = array(
+					'label' => $cat->name,
+					'url'   => self::link( $cat ),
+				);
+			}
+			$rows[] = array(
+				'id'      => $post->ID,
+				'url'     => (string) get_permalink( $post ),
+				'title'   => html_entity_decode( get_the_title( $post ), ENT_QUOTES, 'UTF-8' ),
+				'time'    => $time,
+				'views'   => (int) get_post_meta( $post->ID, self::VIEWS_META, true ),
+				'excerpt' => self::excerpt( $post ),
+				'image'   => self::image( $post ),
+				'vip'     => $vip,
+				'new'     => ! $vip && $time > 0 && $now - $time < self::NEW_SECONDS,
+				'rubrics' => array_slice( $rubrics, 0, 2 ),
+			);
+		}
+		return $rows;
+	}
+
+	/**
+	 * Short description: the SEO description written by the editor, else the excerpt or the text start.
+	 *
+	 * @param WP_Post $post Post.
+	 */
+	public static function excerpt( WP_Post $post ): string {
+		$text = (string) get_post_meta( $post->ID, '_indexpilot_description', true );
+		if ( '' === trim( $text ) ) {
+			// Intros are often wrapped in [su_note]; drop the shortcode tags but keep the text inside.
+			$text = '' !== trim( $post->post_excerpt ) ? $post->post_excerpt : mb_substr( $post->post_content, 0, 3000 );
+		}
+		$text = (string) preg_replace( '/\[\/?[a-z][^\]]*\]/iu', ' ', $text );
+		$text = wp_strip_all_tags( $text );
+		$text = html_entity_decode( $text, ENT_QUOTES, 'UTF-8' );
+		$text = trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
+		return wp_trim_words( $text, 32, '…' );
+	}
+
+	/**
+	 * Responsive featured image markup, or an empty string.
+	 *
+	 * @param WP_Post $post Post.
+	 */
+	private static function image( WP_Post $post ): string {
+		$id = (int) get_post_thumbnail_id( $post );
+		if ( $id <= 0 ) {
+			return '';
+		}
+		return (string) wp_get_attachment_image(
+			$id,
+			'medium',
+			false,
+			array(
+				'class'        => 'hs-cat-row__img',
+				'alt'          => '',
+				'loading'      => 'lazy',
+				'decoding'     => 'async',
+				'sizes'        => '(max-width: 640px) 112px, 218px',
+				'data-no-lazy' => '1',
+			)
+		);
+	}
+
+	/**
+	 * Visible child rubrics, most populated first.
+	 *
+	 * @param WP_Term $term Category.
+	 * @return list<WP_Term>
+	 */
+	private static function children( WP_Term $term ): array {
+		$kids = get_terms(
+			array(
+				'taxonomy'   => 'category',
+				'parent'     => $term->term_id,
+				'hide_empty' => true,
+				'orderby'    => 'count',
+				'order'      => 'DESC',
+			)
+		);
+		return is_array( $kids ) ? array_values( $kids ) : array();
+	}
+
+	/**
+	 * Rubrics that share the most posts with this one over the last year.
+	 *
+	 * @param WP_Term $term Category.
+	 * @return list<WP_Term>
+	 */
+	private static function related( WP_Term $term ): array {
+		$key = 'hs_cat_related_' . $term->term_id;
+		$ids = get_transient( $key );
+		if ( ! is_array( $ids ) ) {
+			global $wpdb;
+			$since = gmdate( 'Y-m-d H:i:s', time() - YEAR_IN_SECONDS );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- aggregated once and cached in a transient.
+			$found = $wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT tb.term_id FROM {$wpdb->posts} p
+					INNER JOIN {$wpdb->term_relationships} ra ON ra.object_id = p.ID
+					INNER JOIN {$wpdb->term_taxonomy} ta ON ta.term_taxonomy_id = ra.term_taxonomy_id AND ta.taxonomy = 'category' AND ta.term_id = %d
+					INNER JOIN {$wpdb->term_relationships} rb ON rb.object_id = p.ID
+					INNER JOIN {$wpdb->term_taxonomy} tb ON tb.term_taxonomy_id = rb.term_taxonomy_id AND tb.taxonomy = 'category' AND tb.term_id <> %d
+					WHERE p.post_type = 'post' AND p.post_status = 'publish' AND p.post_date_gmt > %s
+					GROUP BY tb.term_id HAVING COUNT(*) >= %d ORDER BY COUNT(*) DESC LIMIT %d",
+					$term->term_id,
+					$term->term_id,
+					$since,
+					self::RELATED_MIN,
+					self::RELATED_LIMIT + 3
+				)
+			);
+			$ids   = array_map( 'intval', is_array( $found ) ? $found : array() );
+			set_transient( $key, $ids, self::RELATED_TTL );
+		}
+
+		$skip = array( $term->term_id => true );
+		foreach ( self::ancestors( $term ) as $node ) {
+			$skip[ $node->term_id ] = true;
+		}
+		$out = array();
+		foreach ( $ids as $id ) {
+			$node = get_term( (int) $id, 'category' );
+			if ( $node instanceof WP_Term && ! isset( $skip[ $node->term_id ] ) && $node->count > 0 ) {
+				$out[] = $node;
+			}
+		}
+		return array_slice( $out, 0, self::RELATED_LIMIT );
+	}
+
+	/**
+	 * Tabs for a class rubric: a link back to the guides and every class crest.
+	 *
+	 * @param WP_Term $term Class category.
+	 * @return list<array{label: string, url: string, count: int|null, current: bool, crest: string}>
+	 */
+	private static function class_tabs( WP_Term $term ): array {
+		$out    = array();
+		$parent = $term->parent ? get_term( $term->parent, 'category' ) : null;
+		if ( $parent instanceof WP_Term ) {
+			$out[] = array(
+				'label'   => 'Все классы',
+				'url'     => self::link( $parent ),
+				'count'   => null,
+				'current' => false,
+				'crest'   => '',
+			);
+		}
+		$terms  = get_terms(
+			array(
+				'taxonomy'   => 'category',
+				'slug'       => array_keys( self::CLASSES ),
+				'hide_empty' => true,
+			)
+		);
+		$crests = array();
+		foreach ( is_array( $terms ) ? $terms : array() as $node ) {
+			$crests[ self::CLASSES[ $node->slug ] ] = array(
+				'label'   => $node->name,
+				'url'     => self::link( $node ),
+				'count'   => null,
+				'current' => $node->term_id === $term->term_id,
+				'crest'   => self::CLASSES[ $node->slug ],
+			);
+		}
+		return array_merge( $out, self::in_class_order( $crests ) );
+	}
+
+	/**
+	 * Crest tabs sorted in the in-game class order.
+	 *
+	 * @param array<string, array{label: string, url: string, count: int|null, current: bool, crest: string}> $crests Tabs keyed by class.
+	 * @return list<array{label: string, url: string, count: int|null, current: bool, crest: string}>
+	 */
+	private static function in_class_order( array $crests ): array {
+		$out = array();
+		foreach ( self::CLASSES as $class ) {
+			if ( isset( $crests[ $class ] ) ) {
+				$out[] = $crests[ $class ];
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Whether a rubric name is a catch-all «Прочие…».
+	 *
+	 * @param string $label Rubric name.
+	 */
+	private static function is_misc( string $label ): bool {
+		return 0 === mb_stripos( $label, 'Прочие' );
+	}
+
+	/**
+	 * Rubric URL, or an empty string on error.
+	 *
+	 * @param WP_Term $term Category.
+	 */
+	private static function link( WP_Term $term ): string {
+		$url = get_term_link( $term );
+		return is_string( $url ) ? $url : '';
+	}
+}

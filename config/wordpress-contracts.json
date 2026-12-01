@@ -1131,6 +1131,13 @@
         "line": 291
       },
       {
+        "name": "_indexpilot_description",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-manacost-category-archive/data.php",
+        "line": 306
+      },
+      {
         "name": "_kolodahs_api_state",
         "resolved": true,
         "api": "get_post_meta",
@@ -1304,6 +1311,13 @@
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-admin-ajax-guard.php",
         "line": 561
+      },
+      {
+        "name": "post_views_count",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-manacost-category-archive/data.php",
+        "line": 289
       },
       {
         "name": "post_views_count",
@@ -2461,6 +2475,13 @@
         "api": "delete_option",
         "file": "wordpress/plugins/manacost-shortcodes/includes/upgrade/5.0.0.php",
         "line": 20
+      },
+      {
+        "name": "td_011",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-category-archive/archive.php",
+        "line": 249
       },
       {
         "name": "thumbnail_size_h",
