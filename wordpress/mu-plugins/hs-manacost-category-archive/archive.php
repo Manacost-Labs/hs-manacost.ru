@@ -171,6 +171,8 @@ final class HS_Category_Archive {
 		$base  = plugin_dir_url( __FILE__ );
 		$class = HS_Category_Archive_Data::class_key( $term );
 
+		// The main query holds post objects; ID-only queries never reach this template.
+		$posts = array_values( array_filter( $wp_query->posts, static fn( $post ): bool => $post instanceof WP_Post ) );
 		if ( function_exists( 'update_post_thumbnail_cache' ) ) {
 			update_post_thumbnail_cache( $wp_query );
 		}
@@ -185,7 +187,7 @@ final class HS_Category_Archive {
 			'crest_base'  => $base . 'crests/',
 			'stats'       => $stats,
 			'tabs'        => HS_Category_Archive_Data::tabs( $term, $stats['total'] ),
-			'rows'        => HS_Category_Archive_Data::rows( $wp_query->posts, $term, $now ),
+			'rows'        => HS_Category_Archive_Data::rows( $posts, $term, $now ),
 			'sort'        => $sort,
 			'sort_urls'   => array(
 				'new'     => $url,
@@ -207,7 +209,7 @@ final class HS_Category_Archive {
 	 * @return array{kind: string, src: string, srcset: string, sizes: string, width: int, height: int}
 	 */
 	public static function art( string $key, string $base ): array {
-		if ( 0 === strpos( $key, 'class-' ) && is_readable( __DIR__ . '/art/' . $key . '.webp' ) ) {
+		if ( str_starts_with( $key, 'class-' ) && is_readable( __DIR__ . '/art/' . $key . '.webp' ) ) {
 			return array(
 				'kind'   => 'class',
 				'src'    => $base . 'art/' . $key . '.webp',
@@ -243,12 +245,12 @@ final class HS_Category_Archive {
 	 * @param WP_Term $term Category.
 	 */
 	private static function has_sidebar( WP_Term $term ): bool {
-		if ( ! class_exists( 'td_util' ) ) {
-			return true;
-		}
-		$position = (string) td_util::get_category_option( $term->term_id, 'tdc_sidebar_pos' );
+		// Newspaper keeps both the per-rubric and the global setting in its td_011 option.
+		$options  = get_option( 'td_011' );
+		$options  = is_array( $options ) ? $options : array();
+		$position = (string) ( $options['category_options'][ $term->term_id ]['tdc_sidebar_pos'] ?? '' );
 		if ( '' === $position ) {
-			$position = (string) td_util::get_option( 'tds_category_sidebar_pos' );
+			$position = (string) ( $options['tds_category_sidebar_pos'] ?? '' );
 		}
 		return 'no_sidebar' !== $position;
 	}

@@ -2456,11 +2456,11 @@
         "line": 20
       },
       {
-        "name": "tds_category_sidebar_pos",
+        "name": "td_011",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/archive.php",
-        "line": 251
+        "line": 249
       },
       {
         "name": "thumbnail_size_h",

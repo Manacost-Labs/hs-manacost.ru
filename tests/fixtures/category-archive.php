@@ -176,4 +176,9 @@ function wp_get_post_categories( $id, $args ) { return array( 2267 ); }
 HS_Category_Archive_Data::forget_post( 5 );
 check( array( 'hs_cat_stats_26' ) === array_keys( $GLOBALS['transients'] ), 'forget_post drops child and parent counters' );
 
+// Sidebar follows Newspaper settings: VIP is «no sidebar», other rubrics inherit the global value.
+function get_option( $name ) { return 'td_011' === $name ? array( 'tds_category_sidebar_pos' => '', 'category_options' => array( 2006 => array( 'tdc_sidebar_pos' => 'no_sidebar' ) ) ) : false; }
+$has_sidebar = new ReflectionMethod( HS_Category_Archive::class, 'has_sidebar' );
+check( false === $has_sidebar->invoke( null, $T[2006] ) && true === $has_sidebar->invoke( null, $T[26] ), 'sidebar settings' );
+
 echo "PASS\n";
