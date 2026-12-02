@@ -41,9 +41,13 @@ require $root . '/render.php';
 
 // Request arguments only take allowlisted values.
 $r = HS_Site_Feed_Model::parse_request( array( 'tip' => 'gaidy', 'klass' => 'mage', 'str' => '3' ) );
-check( array( 'tip' => 'gaidy', 'klass' => 'mage', 'page' => 3 ) === $r, 'valid request' );
+check( array( 'tip' => 'gaidy', 'klass' => 'mage', 'rubrika' => '', 'page' => 3 ) === $r, 'valid request' );
 $r = HS_Site_Feed_Model::parse_request( array( 'tip' => '<script>', 'klass' => 'mage', 'str' => '0' ) );
-check( array( 'tip' => '', 'klass' => '', 'page' => 1 ) === $r, 'unknown filter, class outside guides, zero page' );
+check( array( 'tip' => '', 'klass' => '', 'rubrika' => '', 'page' => 1 ) === $r, 'unknown filter, class outside guides, zero page' );
+$r = HS_Site_Feed_Model::parse_request( array( 'tip' => 'gaidy', 'klass' => 'mage', 'rubrika' => 'duels', 'str' => '2' ), array( 'duels', 'novosti' ) );
+check( array( 'tip' => '', 'klass' => '', 'rubrika' => 'duels', 'page' => 2 ) === $r, 'category replaces tab and class' );
+check( '' === HS_Site_Feed_Model::parse_request( array( 'rubrika' => 'nope' ), array( 'duels' ) )['rubrika'], 'unknown category ignored' );
+check( '' === HS_Site_Feed_Model::parse_request( array( 'rubrika' => array( 'duels' ) ), array( 'duels' ) )['rubrika'], 'array category ignored' );
 check( 9999 === HS_Site_Feed_Model::parse_request( array( 'str' => '9999' ) )['page'], 'large page kept for a 404' );
 check( 1 === HS_Site_Feed_Model::parse_request( array( 'str' => '10000' ) )['page'], 'five digits ignored' );
 check( 1 === HS_Site_Feed_Model::parse_request( array( 'str' => array( '2' ) ) )['page'], 'array page ignored' );
@@ -96,9 +100,10 @@ check( '' === HS_Site_Feed_Query::where( '', new WP_Query( array( 'hs_site_feed_
 
 // URLs keep only meaningful arguments.
 $base = 'https://example.test/lenta-sajta-hearthstone/';
-check( $base === HS_Site_Feed_Render::url( $base, array( 'tip' => '', 'klass' => '', 'page' => 1 ), 1 ), 'base url' );
-check( $base . '?tip=gaidy&klass=mage&str=2' === HS_Site_Feed_Render::url( $base, array( 'tip' => 'gaidy', 'klass' => 'mage', 'page' => 1 ), 2 ), 'guide class url' );
-check( $base . '?tip=arena' === HS_Site_Feed_Render::url( $base, array( 'tip' => 'arena', 'klass' => 'mage', 'page' => 1 ), 1 ), 'class only with guides' );
+check( $base === HS_Site_Feed_Render::url( $base, array( 'tip' => '', 'klass' => '', 'rubrika' => '', 'page' => 1 ), 1 ), 'base url' );
+check( $base . '?tip=gaidy&klass=mage&str=2' === HS_Site_Feed_Render::url( $base, array( 'tip' => 'gaidy', 'klass' => 'mage', 'rubrika' => '', 'page' => 1 ), 2 ), 'guide class url' );
+check( $base . '?rubrika=duels&str=2' === HS_Site_Feed_Render::url( $base, array( 'tip' => '', 'klass' => '', 'rubrika' => 'duels', 'page' => 1 ), 2 ), 'category url keeps the category' );
+check( $base . '?tip=arena' === HS_Site_Feed_Render::url( $base, array( 'tip' => 'arena', 'klass' => 'mage', 'rubrika' => '', 'page' => 1 ), 1 ), 'class only with guides' );
 
 // Rows: one heading per Moscow day, escaped titles, VIP rows without reading time.
 $day1  = strtotime( '2026-11-29 18:17:00 UTC' );
@@ -132,18 +137,42 @@ check( str_contains( $latest, 'data-id="11"' ), 'cards carry ids so a stale bloc
 $vip = HS_Site_Feed_Render::vip( array( $posts[2] ) );
 check( str_contains( $vip, 'https://boosty.to/kolodahearthstone' ) && str_contains( $vip, 'rel="noopener"' ) && str_contains( $vip, 'от 99 ₽ в месяц' ), 'vip box' );
 
-$feed = HS_Site_Feed_Render::feed( array( 'tip' => '', 'klass' => '', 'page' => 1 ), array( 'posts' => $posts, 'pages' => 9 ), array(), $base );
+$feed = HS_Site_Feed_Render::feed( array( 'tip' => '', 'klass' => '', 'rubrika' => '', 'page' => 1 ), array( 'posts' => $posts, 'pages' => 9 ), array(), $base );
 check( ! str_contains( $feed, 'data-feed-more' ) && ! str_contains( $feed, 'Загрузить ещё' ), 'one pager only, no load-more button' );
 check( str_contains( $feed, '<span class="hs-sf-pager__current" aria-current="page">1</span>' ) && str_contains( $feed, '?str=9' ), 'pager current and last' );
 check( str_contains( $feed, 'rel="next" href="' . $base . '?str=2"' ) && ! str_contains( $feed, 'rel="prev"' ), 'next arrow only on the first page' );
 check( 1 === substr_count( $feed, 'class="hs-sf-pager"' ), 'single pager' );
 check( str_contains( $feed, '</nav><div class="hs-sf-list" data-feed-list>' ), 'tabs stay outside the swapped list' );
+check( ! str_contains( $feed, 'data-feed-picker' ), 'no category list without categories' );
 check( str_contains( $feed, 'href="' . $base . '" aria-current="page">Все' ), 'all filter current' );
 check( 9 === substr_count( $feed, 'rel="nofollow"' ), 'filter variants are nofollow' );
-$guides = HS_Site_Feed_Render::feed( array( 'tip' => 'gaidy', 'klass' => 'mage', 'page' => 9 ), array( 'posts' => array(), 'pages' => 9 ), array( 'mage', 'rogue' ), $base );
+$guides = HS_Site_Feed_Render::feed( array( 'tip' => 'gaidy', 'klass' => 'mage', 'rubrika' => '', 'page' => 9 ), array( 'posts' => array(), 'pages' => 9 ), array( 'mage', 'rogue' ), $base );
 check( str_contains( $guides, 'Здесь пока нет материалов.' ) && str_contains( $guides, 'rel="prev" href="' . $base . '?tip=gaidy&amp;klass=mage&amp;str=8"' ) && ! str_contains( $guides, 'rel="next"' ), 'last page: back arrow, no next' );
 check( str_contains( $guides, '<div class="hs-sf-list" data-feed-list><nav class="hs-sf-classes"' ), 'crest row is part of the swapped list' );
 check( str_contains( $guides, 'href="' . $base . '?tip=gaidy" title="Маг" aria-label="Маг" aria-current="true"' ), 'current crest toggles off' );
 check( 2 === substr_count( $guides, 'hs-sf-crest--' ), 'only classes with guides' );
+
+// «Все рубрики»: every category, children under the parent, the chosen one named on the button.
+$rubrics = array(
+	'gajdy-hearthstone' => array( 'name' => 'Гайды и статьи', 'parent' => '', 'count' => 3910 ),
+	'duels'             => array( 'name' => 'Дуэли', 'parent' => 'gajdy-hearthstone', 'count' => 74 ),
+	'novosti'           => array( 'name' => 'Новости <b>', 'parent' => '', 'count' => 1514 ),
+	'orphan'            => array( 'name' => 'Сирота', 'parent' => 'missing-parent', 'count' => 2 ),
+	'empty-parent'      => array( 'name' => 'Пустой родитель', 'parent' => '', 'count' => 0 ),
+);
+$picked = HS_Site_Feed_Render::feed( array( 'tip' => '', 'klass' => '', 'rubrika' => 'duels', 'page' => 1 ), array( 'posts' => $posts, 'pages' => 3 ), array(), $base, $rubrics );
+check( str_contains( $picked, '<div class="hs-sf-bt__tools"><details class="hs-sf-cats" data-feed-picker><summary class="hs-sf-cats__on"><span>Дуэли</span>' ), 'button names the chosen category, in the heading outside the swapped list' );
+check( strpos( $picked, 'data-feed-picker' ) < strpos( $picked, 'data-feed-list' ), 'category list is not inside the swapped list' );
+check( ! str_contains( $picked, 'aria-current="page">Все</a>' ), 'no tab is current while a category is chosen' );
+check( str_contains( $picked, '<a class="hs-sf-cats__all" data-feed-nav href="' . $base . '">Все рубрики</a>' ), 'reset link' );
+check( str_contains( $picked, 'Гайды и статьи <small>3 910</small></a><ul><li><a data-feed-nav rel="nofollow" href="' . $base . '?rubrika=duels" aria-current="page">Дуэли <small>74</small></a></li></ul>' ), 'child nested under its parent and marked current' );
+check( str_contains( $picked, 'Новости &lt;b&gt;' ) && ! str_contains( $picked, 'Новости <b>' ), 'category names escaped' );
+check( str_contains( $picked, '?rubrika=orphan' ), 'category with a hidden parent stays on the top level' );
+check( str_contains( $picked, '>Пустой родитель</a>' ), 'no zero count for a parent without own posts' );
+check( str_contains( $picked, '?rubrika=duels&amp;str=2' ), 'pager keeps the category' );
+check( 1 === substr_count( $picked, '<ul class="hs-sf-cats__list">' ), 'one top-level list' );
+$plain = HS_Site_Feed_Render::feed( array( 'tip' => 'arena', 'klass' => '', 'rubrika' => '', 'page' => 1 ), array( 'posts' => $posts, 'pages' => 1 ), array(), $base, $rubrics );
+check( str_contains( $plain, '<summary><span>Все рубрики</span>' ) && str_contains( $plain, 'aria-current="page">Арена</a>' ), 'tab stays current without a category' );
+check( 1 === substr_count( $plain, 'aria-current="page"' ), 'only the tab is marked current, not the reset link too' );
 
 echo "PASS\n";
