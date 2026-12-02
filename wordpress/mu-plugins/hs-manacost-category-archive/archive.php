@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Category_Archive {
 
-	public const VERSION = '1.1.0';
+	public const VERSION = '1.2.0';
 	public const POPULAR = 'popular';
 
 	/** Bundled card art: width and height of the large file, horizontal focus on phones (%). */
@@ -56,6 +56,7 @@ final class HS_Category_Archive {
 		add_filter( 'aioseo_robots_meta', array( self::class, 'aioseo_robots' ) );
 		add_action( 'transition_post_status', array( self::class, 'forget' ), 10, 3 );
 		HS_Category_Archive_Hubs::register();
+		HS_Category_Archive_Top_Decks::register();
 	}
 
 	/**
@@ -135,7 +136,7 @@ final class HS_Category_Archive {
 
 	/** Scoped stylesheet and the «Показать ещё» script, only on category and hub pages. */
 	public static function enqueue(): void {
-		if ( ! self::is_request() && ! HS_Category_Archive_Hubs::is_request() ) {
+		if ( ! self::is_request() && ! HS_Category_Archive_Hubs::is_request() && ! HS_Category_Archive_Top_Decks::is_request() ) {
 			return;
 		}
 		$base = plugin_dir_url( __FILE__ );

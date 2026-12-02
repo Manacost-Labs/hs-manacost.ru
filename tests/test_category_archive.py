@@ -18,6 +18,16 @@ class CategoryArchiveTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(result.stdout.strip(), "PASS")
 
+    def test_top_decks_pages(self):
+        result = subprocess.run(
+            ["php", "tests/fixtures/top-decks.php"], cwd=ROOT,
+            capture_output=True, text=True, timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.strip(), "PASS")
+        for name in CLASSES:
+            self.assertTrue((PLUGIN / "art" / f"card-{name}.webp").is_file(), name)
+
     def test_script_parses_and_stays_on_site(self):
         script = PLUGIN / "category-archive.js"
         result = subprocess.run(["node", "--check", str(script)], capture_output=True, text=True, timeout=15)
@@ -43,7 +53,7 @@ class CategoryArchiveTest(unittest.TestCase):
         source = (PLUGIN / "archive.php").read_text(encoding="utf-8")
         self.assertIn("add_filter( 'template_include', array( self::class, 'template' ), 100 )", source)
         self.assertIn("HS_CATEGORY_ARCHIVE_DISABLED", source)
-        self.assertIn("if ( ! self::is_request() && ! HS_Category_Archive_Hubs::is_request() )", source)
+        self.assertIn("if ( ! self::is_request() && ! HS_Category_Archive_Hubs::is_request() && ! HS_Category_Archive_Top_Decks::is_request() )", source)
         hubs = (PLUGIN / "hubs.php").read_text(encoding="utf-8")
         self.assertIn("add_filter( 'template_include', array( self::class, 'template' ), 100 )", hubs)
         self.assertIn("DISABLE_OPTION", hubs)
@@ -51,6 +61,16 @@ class CategoryArchiveTest(unittest.TestCase):
         hub_template = (PLUGIN / "hub-template.php").read_text(encoding="utf-8")
         for call in ("get_header();", "get_sidebar();", "get_footer();"):
             self.assertIn(call, hub_template)
+        top = (PLUGIN / "top-decks.php").read_text(encoding="utf-8")
+        self.assertIn("add_filter( 'template_include', array( self::class, 'template' ), 100 )", top)
+        # Rating redirects run before redirect_canonical guesses a random post for the removed pages.
+        self.assertIn("add_action( 'template_redirect', array( self::class, 'redirect_rating' ), 1 )", top)
+        self.assertIn("DISABLE_OPTION = 'hs_top_decks_disabled'", top)
+        top_template = (PLUGIN / "top-decks-template.php").read_text(encoding="utf-8")
+        for call in ("get_header();", "get_footer();", "do_shortcode(", "td-pb-span12"):
+            self.assertIn(call, top_template)
+        # Owner decision 2026-12-02: the top-decks pages have no sidebar.
+        self.assertNotIn("get_sidebar", top_template)
         template = (PLUGIN / "template.php").read_text(encoding="utf-8")
         for call in ("get_header();", "get_sidebar();", "get_footer();"):
             self.assertIn(call, template)

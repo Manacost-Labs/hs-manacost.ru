@@ -165,9 +165,21 @@
 		background-color: rgba(255, 255, 255, 0.1);
 	}
 
+	/*
+	 * One dropdown at a time, at once. The theme keeps the previous item open (sfHover) for 400 ms after the
+	 * pointer moves to the next one, so both panels overlapped and the new one faded in again when the theme
+	 * caught up. While the pointer is on the bar, only the hovered item's panel shows; sfHover still bridges a
+	 * pointer that leaves the bar on its way into the panel. The fade runs on :hover as well, so the theme
+	 * adding sfHover later does not restart it.
+	 */
+	.td-header-wrap .td-header-menu-wrap .sf-menu:hover > li.sfHover:not(:hover) > ul.sub-menu {
+		display: none !important;
+	}
+
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li:hover > ul.sub-menu,
 	.td-header-wrap .td-header-menu-wrap .sf-menu li.sfHover > ul.sub-menu,
 	.td-header-wrap .td-header-menu-wrap .sf-menu li:has(:focus-visible) > ul.sub-menu {
-		animation: hsn-drop 0.18s ease-out both;
+		animation: hsn-drop 0.12s ease-out both;
 	}
 
 	/* Keyboard users open dropdowns too. */
@@ -919,6 +931,7 @@
 	body.td-menu-mob-open-menu #td-mobile-nav .td-menu-socials,
 	body.td-menu-mob-open-menu #td-mobile-nav .td-mobile-content::before,
 	#td-mobile-nav .td-mobile-main-menu li.td-sub-menu-open > .sub-menu > li,
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li:hover > ul.sub-menu,
 	.td-header-wrap .td-header-menu-wrap .sf-menu li.sfHover > ul.sub-menu,
 	.td-header-wrap .td-header-menu-wrap .sf-menu li:has(:focus-visible) > ul.sub-menu {
 		animation: none !important;

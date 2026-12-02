@@ -2281,6 +2281,13 @@
         "line": 1290
       },
       {
+        "name": "hs_top_decks_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-category-archive/top-decks.php",
+        "line": 127
+      },
+      {
         "name": "imagify_settings",
         "resolved": true,
         "api": "get_option",
@@ -2803,7 +2810,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/archive.php",
-        "line": 311
+        "line": 312
       },
       {
         "name": "thumbnail_size_h",
