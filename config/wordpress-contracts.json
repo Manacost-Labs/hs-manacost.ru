@@ -3011,6 +3011,13 @@
         "line": 16
       },
       {
+        "name": "hs_about",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-manacost-about/render.php",
+        "line": 46
+      },
+      {
         "name": "hs_ad_formats",
         "resolved": true,
         "api": "add_shortcode",
