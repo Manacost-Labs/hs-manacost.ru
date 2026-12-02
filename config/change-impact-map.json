@@ -70,6 +70,16 @@
       "checks": ["make code-quality", "make contracts", "bash ops/integration/jobs.sh", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-manacost-footer.php", "wordpress/mu-plugins/hs-manacost-footer/**", "tests/test_footer.py", "tests/fixtures/footer.php"],
+      "owner": "public-footer",
+      "classified": true,
+      "risk": "medium",
+      "surfaces": ["frontend", "newspaper", "layout", "responsive-ui", "accessibility", "cache"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wp-plugin-development", "playwright"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_footer", "make visual", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-manacost-feedback.php", "wordpress/mu-plugins/hs-manacost-feedback/**", "tests/test_feedback.py", "tests/fixtures/feedback.php", "tests/feedback/**", "ops/integration/feedback.sh", "docs/runbooks/feedback.md"],
       "owner": "public-feedback",
       "classified": true,
