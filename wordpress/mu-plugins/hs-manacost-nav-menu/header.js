@@ -87,6 +87,24 @@
 		watch.observe(menu, { attributes: true, attributeFilter: ['class'], attributeOldValue: true, subtree: true });
 	});
 
+	// Dropdown article cards: their images are lazy and a closed panel is display:none, so the picture only started
+	// loading when the panel opened and popped in afterwards. The pointer reaching the menu bar (or keyboard focus
+	// entering it) loads them, a moment before any panel can open.
+	d.addEventListener('DOMContentLoaded', function () {
+		var menu = d.querySelector('#td-header-menu');
+		function warm() {
+			menu.removeEventListener('pointerover', warm);
+			menu.removeEventListener('focusin', warm);
+			menu.querySelectorAll('.hs-nav-latest-card img[loading="lazy"]').forEach(function (img) {
+				img.loading = 'eager';
+			});
+		}
+		if (menu) {
+			menu.addEventListener('pointerover', warm);
+			menu.addEventListener('focusin', warm);
+		}
+	});
+
 	d.addEventListener('DOMContentLoaded', function () {
 		var bar = d.querySelector('.td-header-menu-wrap'), last = w.pageYOffset, run = 0, away = false;
 		// Only the theme's "smart snap on phones" mode hid the bar; other sticky modes stay as configured.

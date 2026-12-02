@@ -46,7 +46,9 @@ final class HS_Category_Archive_View {
 				. '<span class="hs-cat-head__note">' . esc_html( $page['cta']['note'] ) . '</span></p>';
 		}
 		$html .= '<ul class="hs-cat-head__stats">';
-		$html .= '<li>' . self::ICON_DOC . '<b>' . esc_html( number_format_i18n( $stats['total'] ) ) . '</b> ' . esc_html( self::plural( $stats['total'], 'материал', 'материала', 'материалов' ) ) . '</li>';
+		// Unit of the total in three plural forms; deck pages count decks, not articles.
+		$unit  = $stats['unit'] ?? array( 'материал', 'материала', 'материалов' );
+		$html .= '<li>' . self::ICON_DOC . '<b>' . esc_html( number_format_i18n( $stats['total'] ) ) . '</b> ' . esc_html( self::plural( $stats['total'], $unit[0], $unit[1], $unit[2] ) ) . '</li>';
 		if ( $stats['recent'] >= 3 ) {
 			$html .= '<li>' . self::ICON_UP . '<b>' . esc_html( number_format_i18n( $stats['recent'] ) ) . '</b> за 30 дней</li>';
 		}
