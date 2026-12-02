@@ -70,6 +70,16 @@
       "checks": ["make code-quality", "make contracts", "bash ops/integration/jobs.sh", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-manacost-feedback.php", "wordpress/mu-plugins/hs-manacost-feedback/**", "tests/test_feedback.py", "tests/fixtures/feedback.php", "tests/feedback/**", "ops/integration/feedback.sh", "docs/runbooks/feedback.md"],
+      "owner": "public-feedback",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["wp-admin", "frontend", "rest-api", "newspaper", "security", "privacy", "responsive-ui", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-admin-ui", "wp-plugin-development", "wp-rest-api", "wordpress-plugin-dev", "agent-security-and-hardening", "wordpress-privacy-consent", "wordpress-responsive-experience", "wordpress-accessibility", "newspaper-tagdiv", "playwright"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_feedback", "bash ops/integration/feedback.sh", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-manacost-site-feed.php", "wordpress/mu-plugins/hs-manacost-site-feed/**", "tests/test_site_feed.py", "tests/fixtures/site-feed.php"],
       "owner": "public-site-feed",
       "classified": true,
