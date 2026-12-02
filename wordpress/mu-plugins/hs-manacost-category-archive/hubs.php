@@ -87,7 +87,8 @@ final class HS_Category_Archive_Hubs {
 			return '';
 		}
 		$post = get_queried_object();
-		return $post instanceof WP_Post && isset( self::HUBS[ $post->post_name ] ) ? $post->post_name : '';
+		// Only the top-level pages: a child page that happens to share the slug keeps its own layout.
+		return $post instanceof WP_Post && 0 === (int) $post->post_parent && isset( self::HUBS[ $post->post_name ] ) ? $post->post_name : '';
 	}
 
 	/** Whether the current request is a hub page with the new layout. */
@@ -261,7 +262,8 @@ final class HS_Category_Archive_Hubs {
 		$page   = HS_Category_Archive::model( $term, $query, $paged, $url );
 		if ( 'new' === $page['sort'] && 1 === $paged ) {
 			// The view opens page 1 with a lead card and two smaller cards; give them sharper images.
-			foreach ( array_slice( $query->posts, 0, 3 ) as $i => $first ) {
+			$sharp = count( $page['rows'] ) >= HS_Category_Archive_View::CARDS_MIN_ROWS ? 3 : 1;
+			foreach ( array_slice( $query->posts, 0, $sharp ) as $i => $first ) {
 				if ( $first instanceof WP_Post && isset( $page['rows'][ $i ] ) ) {
 					$page['rows'][ $i ]['image'] = HS_Category_Archive_Data::image( $first, true );
 				}

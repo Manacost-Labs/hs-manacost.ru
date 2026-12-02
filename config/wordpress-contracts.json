@@ -2411,7 +2411,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/hubs.php",
-        "line": 405
+        "line": 407
       },
       {
         "name": "posts_per_page",

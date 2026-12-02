@@ -261,6 +261,9 @@ foreach ( range( 1, 6 ) as $i ) {
 $hub_page['rows'] = $many; $hub_page['sort'] = 'new'; $hub_page['paged'] = 1;
 $list = HS_Category_Archive_View::listing( $hub_page );
 check( 1 === substr_count( $list, 'hs-cat-lead' ) && 2 === substr_count( $list, '<article class="hs-cat-card">' ) && 3 === substr_count( $list, '<article class="hs-cat-row">' ), 'lead, two cards, three rows' );
+$hub_page['rows'] = array_slice( $many, 0, 5 );
+check( 0 === substr_count( HS_Category_Archive_View::listing( $hub_page ), 'hs-cat-card' ), 'five rows: no cards, the list stays plain' );
+$hub_page['rows'] = $many;
 check( strpos( $list, 'Статья 3' ) < strpos( $list, 'hs-cat-month' ) && strpos( $list, 'hs-cat-month' ) < strpos( $list, 'Статья 4' ), 'cards come before the month groups' );
 
 // Filter strip caption before the class crests.

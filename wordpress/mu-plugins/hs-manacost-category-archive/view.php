@@ -12,6 +12,9 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Category_Archive_View {
 
+	/** Rows a hub page needs before the two cards under the lead card appear; shorter lists stay plain rows. */
+	public const CARDS_MIN_ROWS = 6;
+
 	private const ICON_DOC  = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1h7l3 3v11H3V1zm6 1v3h3L9 2zM5 7h6v1H5V7zm0 2.5h6v1H5v-1zM5 12h4v1H5v-1z"/></svg>';
 	private const ICON_UP   = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 12l4.5-4.5 3 3L13 6V9h1.5V3.5H9V5h2.9L8.5 8.4l-3-3L0 10.9z"/></svg>';
 	private const ICON_CAL  = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 0h1.5v2h5V0H12v2h3v14H1V2h3V0zm-1.5 6v8.5h11V6h-11zm2 1.5h2.5V10H4.5V7.5z"/></svg>';
@@ -75,7 +78,7 @@ final class HS_Category_Archive_View {
 			// Hub pages open with the newest material as a large card and the next two as smaller cards;
 			// page 2 continues with ordinary rows.
 			$html .= '<div class="hs-cat-top">' . self::row( array_shift( $rows ), $page['now'], true );
-			$cards = array_splice( $rows, 0, count( $rows ) > 4 ? 2 : 0 );
+			$cards = array_splice( $rows, 0, count( $page['rows'] ) >= self::CARDS_MIN_ROWS ? 2 : 0 );
 			if ( array() !== $cards ) {
 				$html .= '<div class="hs-cat-top__cards">' . implode( '', array_map( static fn( array $row ): string => self::card( $row, $page['now'] ), $cards ) ) . '</div>';
 			}
