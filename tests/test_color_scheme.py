@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import zlib
 import subprocess
 import unittest
 from pathlib import Path
@@ -107,6 +108,15 @@ class ColorSchemePluginTest(unittest.TestCase):
         self.assertNotIn("hs-manacost.ru", html)
         # The opt-in toggle never follows the OS preference at launch.
         self.assertNotIn("prefers-color-scheme", html)
+
+    def test_asset_versions_follow_file_content(self) -> None:
+        # Static files are served immutable for a year: a changed file must get a new URL.
+        result = self.run_plugin()
+        html = self.boot_html(result)
+        dark_hash = format(zlib.crc32(DARK_CSS.read_bytes()), "08x")
+        toggle_hash = format(zlib.crc32(TOGGLE_JS.read_bytes()), "08x")
+        self.assertIn(f"dark.css?ver=1.0.0-{dark_hash}", html)
+        self.assertEqual(f"1.0.0-{toggle_hash}", result["scripts"]["manacost-color-scheme"][1])
 
     def test_toggle_styles_are_printed_for_every_reader(self) -> None:
         html = "".join(entry["html"] for entry in self.run_plugin()["head"])
