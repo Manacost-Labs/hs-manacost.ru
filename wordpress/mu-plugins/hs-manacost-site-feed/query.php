@@ -22,6 +22,13 @@ final class HS_Site_Feed_Query {
 	 */
 	private static array $ids = array();
 
+	/**
+	 * Categories of the «Все рубрики» list, resolved once per request.
+	 *
+	 * @var array<string, array{id: int, name: string, parent: string, count: int}>|null
+	 */
+	private static ?array $rubrics = null;
+
 	/** Hook registration. */
 	public static function register(): void {
 		add_filter( 'posts_where', array( self::class, 'where' ), 10, 2 );
@@ -68,8 +75,8 @@ final class HS_Site_Feed_Query {
 	/**
 	 * One page of the feed for a parsed request, without the posts of the top block.
 	 *
-	 * @param array{tip: string, klass: string, page: int} $request Parsed request.
-	 * @param int[]                                        $pinned Ids shown in the top block.
+	 * @param array{tip: string, klass: string, rubrika: string, page: int} $request Parsed request.
+	 * @param int[]                                                         $pinned Ids shown in the top block.
 	 * @return array{posts: WP_Post[], pages: int}
 	 */
 	public static function feed( array $request, array $pinned ): array {
@@ -106,6 +113,15 @@ final class HS_Site_Feed_Query {
 		}
 		if ( '' !== $request['klass'] ) {
 			$taxonomy[] = self::tax( self::ids( array( HS_Site_Feed_Model::CLASSES[ $request['klass'] ][0] ) ) );
+		}
+		$rubric = '' !== $request['rubrika'] ? ( self::rubrics()[ $request['rubrika'] ] ?? null ) : null;
+		if ( null !== $rubric ) {
+			$taxonomy[] = array(
+				'taxonomy'         => 'category',
+				'field'            => 'term_id',
+				'terms'            => array( $rubric['id'] ),
+				'include_children' => true,
+			);
 		}
 		if ( $taxonomy ) {
 			$args['tax_query'] = $taxonomy; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- one page of an indexed listing.
@@ -155,6 +171,41 @@ final class HS_Site_Feed_Query {
 			)
 		);
 		return self::only_posts( $query->posts );
+	}
+
+	/**
+	 * Non-empty categories by slug for the «Все рубрики» list, sorted by name.
+	 *
+	 * @return array<string, array{id: int, name: string, parent: string, count: int}>
+	 */
+	public static function rubrics(): array {
+		if ( null !== self::$rubrics ) {
+			return self::$rubrics;
+		}
+		$terms = get_terms(
+			array(
+				'taxonomy'   => 'category',
+				'hide_empty' => true,
+				'orderby'    => 'name',
+				'order'      => 'ASC',
+			)
+		);
+		$terms = is_array( $terms ) ? $terms : array();
+		$slugs = array();
+		foreach ( $terms as $term ) {
+			$slugs[ $term->term_id ] = $term->slug;
+		}
+		$list = array();
+		foreach ( $terms as $term ) {
+			$list[ $term->slug ] = array(
+				'id'     => (int) $term->term_id,
+				'name'   => html_entity_decode( $term->name, ENT_QUOTES, 'UTF-8' ),
+				'parent' => $slugs[ $term->parent ] ?? '',
+				'count'  => (int) $term->count,
+			);
+		}
+		self::$rubrics = $list;
+		return $list;
 	}
 
 	/**

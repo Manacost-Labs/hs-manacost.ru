@@ -151,7 +151,12 @@
 				throw new Error( 'feed_markup' );
 			}
 			const tab = page.querySelector( '#hs-site-feed [data-feed-tabs] a[aria-current]' );
-			return { list, tab: tab ? tab.getAttribute( 'href' ) : null, latest: page.querySelector( '#hs-site-feed .hs-sf-latest' ) };
+			return {
+				list,
+				tab: tab ? tab.getAttribute( 'href' ) : null,
+				latest: page.querySelector( '#hs-site-feed .hs-sf-latest' ),
+				picker: page.querySelector( '#hs-site-feed [data-feed-picker]' ),
+			};
 		} finally {
 			clearTimeout( timer );
 		}
@@ -208,6 +213,14 @@
 			}
 			applyView();
 			markTab( next.tab );
+			// The «Все рубрики» button names the chosen category, so it follows the list.
+			const picker = root.querySelector( '[data-feed-picker]' );
+			if ( picker && next.picker ) {
+				picker.replaceWith( next.picker );
+				if ( options.picker ) {
+					next.picker.querySelector( 'summary' ).focus( { preventScroll: true } );
+				}
+			}
 			rendered = url.pathname + url.search;
 			if ( options.push ) {
 				window.history.pushState( { hsSiteFeed: true }, '', url.href );
@@ -234,7 +247,7 @@
 				timer = setTimeout( settle, 600 );
 			}
 			// A crest or page link was replaced with the list: keep keyboard focus nearby.
-			if ( options.focus ) {
+			if ( options.focus && ! options.picker ) {
 				const links = Array.from( fresh.querySelectorAll( 'a[href]' ) );
 				const head = heading();
 				const target = links.find( ( link ) => link.getAttribute( 'href' ) === options.focus.href )
@@ -276,6 +289,10 @@
 			return;
 		}
 		event.preventDefault();
+		const picker = link.closest( '[data-feed-picker]' );
+		if ( picker ) {
+			picker.open = false;
+		}
 		if ( url.pathname + url.search === rendered && ! active ) {
 			return;
 		}
@@ -285,13 +302,28 @@
 			push: true,
 			tab: inTabs ? link.getAttribute( 'href' ) : null,
 			page: inPager,
+			picker: Boolean( picker ),
 			focus: inTabs ? null : { href: link.getAttribute( 'href' ), label: link.getAttribute( 'aria-label' ) },
 		} );
+	} );
+	// The category list closes on a click elsewhere and on Escape, like a native select.
+	document.addEventListener( 'click', ( event ) => {
+		const picker = root.querySelector( '[data-feed-picker][open]' );
+		if ( picker && ! picker.contains( event.target ) ) {
+			picker.open = false;
+		}
+	} );
+	document.addEventListener( 'keydown', ( event ) => {
+		const picker = root.querySelector( '[data-feed-picker][open]' );
+		if ( picker && 'Escape' === event.key ) {
+			picker.open = false;
+			picker.querySelector( 'summary' ).focus();
+		}
 	} );
 	window.addEventListener( 'popstate', () => {
 		// Hash-only history entries keep the rows that are already on screen.
 		if ( window.location.pathname + window.location.search !== rendered && root.querySelector( '[data-feed-list]' ) ) {
-			show( new URL( window.location.href ), { push: false, tab: null, page: false, focus: null } );
+			show( new URL( window.location.href ), { push: false, tab: null, page: false, picker: false, focus: null } );
 		}
 	} );
 	// Re-measure the underline when tab widths change: resize, late fonts or styles.

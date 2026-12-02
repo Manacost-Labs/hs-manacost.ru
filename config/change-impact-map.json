@@ -438,6 +438,16 @@
       "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-link-only-posts.php", "tests/test_link_only_posts.py", "tests/fixtures/link-only-posts.php"],
+      "owner": "link-only-articles",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["wp-admin", "editor", "frontend", "newspaper", "rest-api", "seo", "cache"],
+      "domains": ["hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "skills": ["wordpress-admin-ui", "wordpress-article-editor", "wordpress-seo-editorial", "newspaper-tagdiv", "wp-plugin-development"],
+      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "python3 -m unittest tests.test_link_only_posts", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-article-versions.php", "wordpress/mu-plugins/hs-guide-export-policy.php", "tests/test_article_versions.py", "tests/test_guide_exports.py"],
       "owner": "article-editorial-versions",
       "classified": true,

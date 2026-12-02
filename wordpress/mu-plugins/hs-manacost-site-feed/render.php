@@ -35,6 +35,7 @@ final class HS_Site_Feed_Render {
 		'full'  => '<svg viewBox="0 0 14 14" aria-hidden="true" focusable="false"><rect x="0" y="1" width="5" height="4"/><rect x="6.5" y="1.5" width="7.5" height="1.3"/><rect x="6.5" y="3.6" width="5" height="1.1"/><rect x="0" y="8" width="5" height="4"/><rect x="6.5" y="8.5" width="7.5" height="1.3"/><rect x="6.5" y="10.6" width="5" height="1.1"/></svg>',
 		'prev'  => '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 		'next'  => '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+		'down'  => '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 		'list'  => '<svg viewBox="0 0 14 14" aria-hidden="true" focusable="false"><rect x="0" y="1" width="14" height="1.6"/><rect x="0" y="4.8" width="14" height="1.6"/><rect x="0" y="8.6" width="14" height="1.6"/><rect x="0" y="12.4" width="14" height="1.6"/></svg>',
 	);
 
@@ -64,16 +65,18 @@ final class HS_Site_Feed_Render {
 	/**
 	 * Feed column: heading, filters, rows by day, load-more link and pager.
 	 *
-	 * @param array{tip: string, klass: string, page: int} $request Parsed request.
-	 * @param array{posts: WP_Post[], pages: int}          $feed Query result.
-	 * @param string[]                                     $classes Class keys with guides.
-	 * @param string                                       $base Page URL.
+	 * @param array{tip: string, klass: string, rubrika: string, page: int}  $request Parsed request.
+	 * @param array{posts: WP_Post[], pages: int}                            $feed Query result.
+	 * @param string[]                                                       $classes Class keys with guides.
+	 * @param string                                                         $base Page URL.
+	 * @param array<string, array{name: string, parent: string, count: int}> $rubrics Categories for the «Все рубрики» list.
 	 */
-	public static function feed( array $request, array $feed, array $classes, string $base ): string {
+	public static function feed( array $request, array $feed, array $classes, string $base, array $rubrics = array() ): string {
 		$html  = '<div class="hs-sf-bt hs-sf-bt--feed"><h1><span>Лента сайта</span></h1>'
+			. '<div class="hs-sf-bt__tools">' . self::rubrics( $request, $rubrics, $base )
 			. '<div class="hs-sf-views" data-feed-views hidden>'
 			. '<button type="button" data-view="full" aria-pressed="true" title="С описанием" aria-label="С описанием">' . self::ICONS['full'] . '</button>'
-			. '<button type="button" data-view="compact" aria-pressed="false" title="Компактно" aria-label="Компактно">' . self::ICONS['list'] . '</button></div></div>';
+			. '<button type="button" data-view="compact" aria-pressed="false" title="Компактно" aria-label="Компактно">' . self::ICONS['list'] . '</button></div></div></div>';
 		$html .= self::filters( $request, $base );
 		// Only this part changes when a tab, crest or page is chosen; the heading and tabs stay.
 		$list  = 'gaidy' === $request['tip'] ? self::classes( $request, $classes, $base ) : '';
@@ -128,16 +131,17 @@ final class HS_Site_Feed_Render {
 	/**
 	 * Feed URL with filter, class and page arguments (defaults are left out).
 	 *
-	 * @param string                                       $base Page URL.
-	 * @param array{tip: string, klass: string, page: int} $request Parsed request.
-	 * @param int                                          $page Page number.
+	 * @param string                                                        $base Page URL.
+	 * @param array{tip: string, klass: string, rubrika: string, page: int} $request Parsed request.
+	 * @param int                                                           $page Page number.
 	 */
 	public static function url( string $base, array $request, int $page ): string {
 		$args = array_filter(
 			array(
-				'tip'   => $request['tip'],
-				'klass' => 'gaidy' === $request['tip'] ? $request['klass'] : '',
-				'str'   => $page > 1 ? (string) $page : '',
+				'tip'     => $request['tip'],
+				'klass'   => 'gaidy' === $request['tip'] ? $request['klass'] : '',
+				'rubrika' => $request['rubrika'],
+				'str'     => $page > 1 ? (string) $page : '',
 			),
 			static fn( string $value ): bool => '' !== $value
 		);
@@ -147,20 +151,21 @@ final class HS_Site_Feed_Render {
 	/**
 	 * Filter tabs.
 	 *
-	 * @param array{tip: string, klass: string, page: int} $request Parsed request.
-	 * @param string                                       $base Page URL.
+	 * @param array{tip: string, klass: string, rubrika: string, page: int} $request Parsed request.
+	 * @param string                                                        $base Page URL.
 	 */
 	private static function filters( array $request, string $base ): string {
 		$tabs = array( '' => 'Все' ) + HS_Site_Feed_Model::FILTERS;
 		$html = '';
 		foreach ( $tabs as $tip => $label ) {
-			$current = $tip === $request['tip'];
+			$current = $tip === $request['tip'] && '' === $request['rubrika'];
 			$url     = self::url(
 				$base,
 				array(
-					'tip'   => (string) $tip,
-					'klass' => '',
-					'page'  => 1,
+					'tip'     => (string) $tip,
+					'klass'   => '',
+					'rubrika' => '',
+					'page'    => 1,
 				),
 				1
 			);
@@ -171,11 +176,63 @@ final class HS_Site_Feed_Render {
 	}
 
 	/**
+	 * «Все рубрики» dropdown: every non-empty category, children under their parent.
+	 *
+	 * @param array{tip: string, klass: string, rubrika: string, page: int}  $request Parsed request.
+	 * @param array<string, array{name: string, parent: string, count: int}> $rubrics Categories by slug, sorted by name.
+	 * @param string                                                         $base Page URL.
+	 */
+	public static function rubrics( array $request, array $rubrics, string $base ): string {
+		if ( ! $rubrics ) {
+			return '';
+		}
+		$children = array();
+		foreach ( $rubrics as $slug => $rubric ) {
+			$parent                = isset( $rubrics[ $rubric['parent'] ] ) ? $rubric['parent'] : '';
+			$children[ $parent ][] = (string) $slug;
+		}
+		$selected = $rubrics[ $request['rubrika'] ]['name'] ?? '';
+		$all      = '<a class="hs-sf-cats__all" data-feed-nav href="' . esc_url( $base ) . '">Все рубрики</a>';
+		return '<details class="hs-sf-cats" data-feed-picker>'
+			. '<summary' . ( '' === $selected ? '' : ' class="hs-sf-cats__on"' ) . '><span>' . esc_html( '' === $selected ? 'Все рубрики' : $selected ) . '</span>' . self::ICONS['down'] . '</summary>'
+			. '<div class="hs-sf-cats__panel">' . $all . self::rubric_list( $children, '', $rubrics, $request['rubrika'], $base ) . '</div></details>';
+	}
+
+	/**
+	 * One level of the category list.
+	 *
+	 * @param array<string, string[]>                                        $children Child slugs by parent slug.
+	 * @param string                                                         $parent_slug Parent slug, '' for the top level.
+	 * @param array<string, array{name: string, parent: string, count: int}> $rubrics Categories by slug.
+	 * @param string                                                         $current Selected slug.
+	 * @param string                                                         $base Page URL.
+	 */
+	private static function rubric_list( array $children, string $parent_slug, array $rubrics, string $current, string $base ): string {
+		$html = '';
+		foreach ( $children[ $parent_slug ] ?? array() as $slug ) {
+			$url   = self::url(
+				$base,
+				array(
+					'tip'     => '',
+					'klass'   => '',
+					'rubrika' => $slug,
+					'page'    => 1,
+				),
+				1
+			);
+			$html .= '<li><a data-feed-nav rel="nofollow" href="' . esc_url( $url ) . '"' . ( $slug === $current ? ' aria-current="page"' : '' ) . '>'
+				. esc_html( $rubrics[ $slug ]['name'] ) . ( $rubrics[ $slug ]['count'] > 0 ? ' <small>' . esc_html( number_format( $rubrics[ $slug ]['count'], 0, ',', ' ' ) ) . '</small>' : '' ) . '</a>'
+				. self::rubric_list( $children, $slug, $rubrics, $current, $base ) . '</li>';
+		}
+		return '' === $html ? '' : '<ul' . ( '' === $parent_slug ? ' class="hs-sf-cats__list"' : '' ) . '>' . $html . '</ul>';
+	}
+
+	/**
 	 * Class crest row under «Гайды».
 	 *
-	 * @param array{tip: string, klass: string, page: int} $request Parsed request.
-	 * @param string[]                                     $classes Class keys with guides.
-	 * @param string                                       $base Page URL.
+	 * @param array{tip: string, klass: string, rubrika: string, page: int} $request Parsed request.
+	 * @param string[]                                                      $classes Class keys with guides.
+	 * @param string                                                        $base Page URL.
 	 */
 	private static function classes( array $request, array $classes, string $base ): string {
 		$html = '';
@@ -187,9 +244,10 @@ final class HS_Site_Feed_Render {
 			$url     = self::url(
 				$base,
 				array(
-					'tip'   => 'gaidy',
-					'klass' => $current ? '' : $key,
-					'page'  => 1,
+					'tip'     => 'gaidy',
+					'klass'   => $current ? '' : $key,
+					'rubrika' => '',
+					'page'    => 1,
 				),
 				1
 			);
@@ -201,9 +259,9 @@ final class HS_Site_Feed_Render {
 	/**
 	 * Numbered pager: first pages, the current neighbourhood and the last page.
 	 *
-	 * @param array{tip: string, klass: string, page: int} $request Parsed request.
-	 * @param int                                          $pages Page count.
-	 * @param string                                       $base Page URL.
+	 * @param array{tip: string, klass: string, rubrika: string, page: int} $request Parsed request.
+	 * @param int                                                           $pages Page count.
+	 * @param string                                                        $base Page URL.
 	 */
 	private static function pager( array $request, int $pages, string $base ): string {
 		if ( $pages < 2 ) {

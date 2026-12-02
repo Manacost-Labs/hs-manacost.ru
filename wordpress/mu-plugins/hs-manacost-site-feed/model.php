@@ -67,21 +67,29 @@ final class HS_Site_Feed_Model {
 	public const META_TITLE = '/мета-отч[её]т|vicious syndicate/iu';
 
 	/**
-	 * Read the filter, class and page from a query array; unknown values fall back to defaults.
+	 * Read the filter, class, category and page from a query array; unknown values fall back to defaults.
+	 * A category from the «Все рубрики» list replaces the tab and class filters.
 	 *
-	 * @param array<string, mixed> $query Raw query arguments.
-	 * @return array{tip: string, klass: string, page: int}
+	 * @param array<string, mixed> $query   Raw query arguments.
+	 * @param string[]             $rubrics Allowed category slugs.
+	 * @return array{tip: string, klass: string, rubrika: string, page: int}
 	 */
-	public static function parse_request( array $query ): array {
-		$tip   = isset( $query['tip'] ) && is_string( $query['tip'] ) ? $query['tip'] : '';
-		$tip   = isset( self::FILTERS[ $tip ] ) ? $tip : '';
-		$klass = isset( $query['klass'] ) && is_string( $query['klass'] ) ? $query['klass'] : '';
-		$klass = 'gaidy' === $tip && isset( self::CLASSES[ $klass ] ) ? $klass : '';
-		$page  = isset( $query['str'] ) && is_string( $query['str'] ) && preg_match( '/^[1-9][0-9]{0,3}$/', $query['str'] ) ? (int) $query['str'] : 1;
+	public static function parse_request( array $query, array $rubrics = array() ): array {
+		$tip     = isset( $query['tip'] ) && is_string( $query['tip'] ) ? $query['tip'] : '';
+		$tip     = isset( self::FILTERS[ $tip ] ) ? $tip : '';
+		$klass   = isset( $query['klass'] ) && is_string( $query['klass'] ) ? $query['klass'] : '';
+		$klass   = 'gaidy' === $tip && isset( self::CLASSES[ $klass ] ) ? $klass : '';
+		$page    = isset( $query['str'] ) && is_string( $query['str'] ) && preg_match( '/^[1-9][0-9]{0,3}$/', $query['str'] ) ? (int) $query['str'] : 1;
+		$rubrika = isset( $query['rubrika'] ) && is_string( $query['rubrika'] ) && in_array( $query['rubrika'], $rubrics, true ) ? $query['rubrika'] : '';
+		if ( '' !== $rubrika ) {
+			$tip   = '';
+			$klass = '';
+		}
 		return array(
-			'tip'   => $tip,
-			'klass' => $klass,
-			'page'  => $page,
+			'tip'     => $tip,
+			'klass'   => $klass,
+			'rubrika' => $rubrika,
+			'page'    => $page,
 		);
 	}
 

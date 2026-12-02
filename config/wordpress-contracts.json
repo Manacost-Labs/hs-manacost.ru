@@ -365,7 +365,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-search/index.php",
-        "line": 169
+        "line": 173
       },
       {
         "name": "_deck_player",
@@ -935,6 +935,41 @@
         "line": 213
       },
       {
+        "name": "_hs_link_only",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-link-only-posts.php",
+        "line": 96
+      },
+      {
+        "name": "_hs_link_only",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-link-only-posts.php",
+        "line": 150
+      },
+      {
+        "name": "_hs_link_only",
+        "resolved": true,
+        "api": "update_post_meta",
+        "file": "wordpress/mu-plugins/hs-link-only-posts.php",
+        "line": 151
+      },
+      {
+        "name": "_hs_link_only",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-link-only-posts.php",
+        "line": 153
+      },
+      {
+        "name": "_hs_link_only",
+        "resolved": true,
+        "api": "delete_post_meta",
+        "file": "wordpress/mu-plugins/hs-link-only-posts.php",
+        "line": 154
+      },
+      {
         "name": "_hs_local_image_optimizer_finished_at",
         "resolved": true,
         "api": "update_post_meta",
@@ -1345,14 +1380,14 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-search/index.php",
-        "line": 184
+        "line": 188
       },
       {
         "name": "post_views_count",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-site-feed/render.php",
-        "line": 323
+        "line": 381
       },
       {
         "name": "post_views_count_7_day_arr",
@@ -1943,6 +1978,20 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
         "line": 474
+      },
+      {
+        "name": "hs_link_only_ids",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-link-only-posts.php",
+        "line": 295
+      },
+      {
+        "name": "hs_link_only_ids",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-link-only-posts.php",
+        "line": 325
       },
       {
         "name": "hs_local_image_optimizer_enabled",
@@ -3904,6 +3953,13 @@
         "name": "edit_post",
         "resolved": true,
         "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-link-only-posts.php",
+        "line": 124
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/admin.php",
         "line": 252
       },
@@ -4004,6 +4060,13 @@
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-editor-ai/class-jobs.php",
         "line": 33
+      },
+      {
+        "name": "edit_posts",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-link-only-posts.php",
+        "line": 359
       },
       {
         "name": "edit_posts",

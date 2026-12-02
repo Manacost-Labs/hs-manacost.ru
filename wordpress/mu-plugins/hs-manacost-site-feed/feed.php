@@ -48,10 +48,10 @@ final class HS_Site_Feed {
 	/**
 	 * Parsed filter, class and page of the current request.
 	 *
-	 * @return array{tip: string, klass: string, page: int}
+	 * @return array{tip: string, klass: string, rubrika: string, page: int}
 	 */
 	public static function request(): array {
-		return HS_Site_Feed_Model::parse_request( wp_unslash( $_GET ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only listing arguments, validated against allowlists.
+		return HS_Site_Feed_Model::parse_request( wp_unslash( $_GET ), array_keys( HS_Site_Feed_Query::rubrics() ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only listing arguments, validated against allowlists.
 	}
 
 	/** Core page URLs (/page/2/, /2/) of the feed answer with the same content; send them to ?str=N. */
@@ -162,7 +162,7 @@ final class HS_Site_Feed {
 			return false;
 		}
 		$request = self::request();
-		return '' !== $request['tip'] || $request['page'] > 1;
+		return '' !== $request['tip'] || '' !== $request['rubrika'] || $request['page'] > 1;
 	}
 
 	/**
