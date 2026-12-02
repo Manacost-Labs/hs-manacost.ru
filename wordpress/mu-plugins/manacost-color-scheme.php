@@ -42,7 +42,17 @@ final class Manacost_Color_Scheme {
 	 * @param string $file File name inside the plugin asset directory.
 	 */
 	private static function asset_url( string $file ): string {
-		return wp_make_link_relative( plugin_dir_url( __FILE__ ) . 'manacost-color-scheme/' . $file ) . '?ver=' . self::VERSION;
+		return wp_make_link_relative( plugin_dir_url( __FILE__ ) . 'manacost-color-scheme/' . $file ) . '?ver=' . self::asset_version( $file );
+	}
+
+	/**
+	 * Static files are served immutable for a year, so the version follows the file content.
+	 *
+	 * @param string $file File name inside the plugin asset directory.
+	 */
+	private static function asset_version( string $file ): string {
+		$hash = hash_file( 'crc32b', __DIR__ . '/manacost-color-scheme/' . $file );
+		return self::VERSION . ( false === $hash ? '' : '-' . $hash );
 	}
 
 	/** Prints the parser-blocking starter that applies a saved dark choice. */
@@ -100,7 +110,7 @@ final class Manacost_Color_Scheme {
 			'manacost-color-scheme',
 			plugin_dir_url( __FILE__ ) . 'manacost-color-scheme/toggle.js',
 			array(),
-			self::VERSION,
+			self::asset_version( 'toggle.js' ),
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
