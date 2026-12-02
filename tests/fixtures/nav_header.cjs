@@ -203,4 +203,24 @@ top = m.make(m.menu);
 m.toggle(top.li, true);
 assert.strictEqual(m.calls.length, 0, 'reduced motion: no animation');
 
+// Desktop dropdown cards: the pointer (or focus) reaching the menu bar loads their lazy images once.
+{
+	const events = {}, doc = {}, imgs = [{ loading: 'lazy' }, { loading: 'lazy' }], listeners = {};
+	const bar = {
+		addEventListener: (type, fn) => (listeners[type] = fn),
+		removeEventListener: (type, fn) => listeners[type] === fn && delete listeners[type],
+		querySelectorAll: sel => ('.hs-nav-latest-card img[loading="lazy"]' === sel ? imgs.filter(i => 'lazy' === i.loading) : []),
+	};
+	doc.body = { classList: classes() };
+	doc.addEventListener = (type, fn) => (events[type] = events[type] || []).push(fn);
+	doc.querySelector = sel => ('#td-header-menu' === sel ? bar : null);
+	const win = { innerWidth: 1440, innerHeight: 900, pageYOffset: 0, addEventListener() {} };
+	new Function('window', 'document', 'navigator', src)(win, doc, { userAgent: 'Chrome' });
+	(events.DOMContentLoaded || []).forEach(fn => fn());
+	assert.deepStrictEqual(imgs.map(i => i.loading), ['lazy', 'lazy'], 'nothing loads before the pointer reaches the bar');
+	listeners.pointerover();
+	assert.deepStrictEqual(imgs.map(i => i.loading), ['eager', 'eager'], 'pointer on the bar loads the cards');
+	assert.ok(!listeners.pointerover && !listeners.focusin, 'warms only once');
+}
+
 console.log('PASS');

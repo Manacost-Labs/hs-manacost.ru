@@ -65,6 +65,13 @@ class NavMenuTest(unittest.TestCase):
         tablet = CSS.split("@media (max-width: 1018px) {", 1)[1].split("\n}\n", 1)[0]
         self.assertIn(".sf-menu li.hs-nav-latest-card {\n\t\tdisplay: none;", tablet)
 
+    def test_only_the_hovered_dropdown_shows_and_fades_once(self):
+        # The theme keeps the previous item open (sfHover) for 400 ms; on the bar only the hovered panel may show.
+        desktop = CSS.split("@media (min-width: 1019px) {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn(".sf-menu:hover > li.sfHover:not(:hover) > ul.sub-menu {\n\t\tdisplay: none !important;", desktop)
+        # The fade also runs on :hover (top level only), so sfHover arriving later does not replay it.
+        self.assertIn(".sf-menu > li:hover > ul.sub-menu,\n\t.td-header-wrap .td-header-menu-wrap .sf-menu li.sfHover > ul.sub-menu,\n\t.td-header-wrap .td-header-menu-wrap .sf-menu li:has(:focus-visible) > ul.sub-menu {\n\t\tanimation: hsn-drop 0.12s ease-out both;", desktop)
+
     def test_header_script_toggles_the_menu_and_the_phone_sticky_bar(self):
         # Fake-DOM behaviour test: early menu toggle, no jump to the top, whole-bar reveal on any scroll up.
         script = PLUGIN / "header.js"
