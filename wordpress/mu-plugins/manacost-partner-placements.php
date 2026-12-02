@@ -253,6 +253,10 @@ final class Manacost_Partner_Placements {
 						<span class="site-partnership__fallback">Sirus</span>
 						<img src="<?php echo esc_url( self::SIRUS_CREATIVE ); ?>" width="729" height="90" alt="Sirus" decoding="async" loading="eager" data-no-lazy="1">
 					</a>
+					<?php
+					// Extra slide from the «Рекламные места» admin; the filter returns escaped markup.
+					echo (string) apply_filters( 'manacost_partner_header_extra_items', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts by HS_Ad_Slots_Render.
+					?>
 				</div>
 				<div class="site-partnership__links">
 					<a href="<?php echo esc_url( self::PLAYEROK_URL ); ?>" target="_blank" rel="sponsored noopener noreferrer">Playerok</a>

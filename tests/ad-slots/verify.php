@@ -1,0 +1,19 @@
+<?php
+// Server-side checks after the browser run: stored creative, counters, archive on removal.
+function ad_slots_verify( $ok, $message ) {
+	if ( ! $ok ) {
+		throw new RuntimeException( $message );
+	}
+}
+$lead = HS_Ad_Slots_Model::current( 'article_lead' );
+ad_slots_verify( null !== $lead && 'Acme Games' === $lead['advertiser'] && '' === $lead['erid'] && 'Баннер Acme' === $lead['alt'], 'Admin form stored the article banner' );
+$totals = HS_Ad_Slots_Stats::totals( array( $lead['id'] ), 30 );
+ad_slots_verify( $totals[ $lead['id'] ]['views'] >= 1, 'The visible banner was counted: ' . wp_json_encode( $totals ) );
+ad_slots_verify( 1 === $totals[ $lead['id'] ]['clicks'], 'One click was counted: ' . wp_json_encode( $totals ) );
+$ended = HS_Ad_Slots_Model::current( 'guide_sponsor' );
+ad_slots_verify( 0 === HS_Ad_Slots_Stats::totals( array( $ended['id'] ), 30 )[ $ended['id'] ]['views'], 'Ended creative is never counted' );
+$daily = HS_Ad_Slots_Stats::daily( $lead['id'], 14 );
+ad_slots_verify( 14 === count( $daily ) && $daily[0]['views'] >= 1, 'Daily report starts with today' );
+ad_slots_verify( HS_Ad_Slots_Model::remove( 'article_lead' ) && null === HS_Ad_Slots_Model::current( 'article_lead' ), 'Creative is removed from the place' );
+ad_slots_verify( $lead['id'] === HS_Ad_Slots_Model::history( 'article_lead' )[0]['id'], 'Removed creative stays in the history' );
+echo "ad-slots verify: PASS\n";

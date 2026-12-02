@@ -30,6 +30,16 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_ad_rates", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-manacost-ad-slots.php", "wordpress/mu-plugins/hs-manacost-ad-slots/**", "tests/test_ad_slots.py", "tests/fixtures/ad_slots.php"],
+      "owner": "advertising-slots",
+      "classified": true,
+      "risk": "medium",
+      "surfaces": ["wp-admin", "frontend", "ads", "analytics", "cache", "database", "responsive-ui", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-admin-ui", "wordpress-ads-analytics", "wp-plugin-development", "wordpress-database-migrations", "wordpress-accessibility", "wordpress-responsive-experience"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_ad_slots", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-manacost-search.php", "wordpress/mu-plugins/hs-manacost-search/**", "tests/test_search.py", "tests/fixtures/search_text.php", "tests/fixtures/search-integration.php"],
       "owner": "site-search",
       "classified": true,

@@ -57,6 +57,7 @@ class PartnerPlacementsTest(unittest.TestCase):
         function add_filter($hook, $callback, $priority = 10, $accepted_args = 1) {{
             $GLOBALS['filters'][$hook][] = [$callback, $priority, $accepted_args];
         }}
+        function apply_filters($hook, $value, ...$args) {{ return $value; }}
         function is_admin() {{ return $GLOBALS['admin']; }}
         function wp_doing_ajax() {{ return false; }}
         function is_feed() {{ $GLOBALS['conditional_calls']++; return $GLOBALS['feed']; }}
@@ -297,6 +298,7 @@ class PartnerPlacementsTest(unittest.TestCase):
                 $_SERVER['REQUEST_URI'] = '/site-media/{route}-mark/?url=https://example.invalid/';
                 function add_action(...$args) {{}}
                 function add_filter(...$args) {{}}
+                function apply_filters($hook, $value, ...$args) {{ return $value; }}
                 function is_admin() {{ return false; }}
                 function wp_doing_ajax() {{ return false; }}
                 function wp_unslash($value) {{ return $value; }}

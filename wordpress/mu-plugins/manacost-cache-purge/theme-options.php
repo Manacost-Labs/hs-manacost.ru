@@ -21,6 +21,16 @@ trait Manacost_Cache_Purge_Theme_Options {
 	}
 
 	/**
+	 * Purges after an advertising slot changes, starts or ends; a purge
+	 * inside the throttle window is deferred instead of dropped.
+	 *
+	 * @return void
+	 */
+	public static function purge_after_ad_slots_change(): void {
+		self::run_automatic_purge( 'ad_slots', true );
+	}
+
+	/**
 	 * Schedules cache invalidation when Newspaper public settings change.
 	 *
 	 * @param mixed  $old_value Previous consolidated theme settings.

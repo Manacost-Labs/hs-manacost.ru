@@ -1,0 +1,208 @@
+.hs-ad-slots-admin .hs-ad-slots-admin__intro {
+	max-width: 760px;
+	font-size: 14px;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__summary {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin: 16px 0;
+	padding: 0;
+	list-style: none;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__summary li {
+	margin: 0;
+	padding: 10px 14px;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	background: #fff;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__summary strong {
+	font-size: 18px;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__table td {
+	vertical-align: middle;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__place {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__thumb {
+	flex: none;
+	width: 64px;
+	height: 64px;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	object-fit: cover;
+	object-position: top;
+	background: #f6f7f7;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__muted {
+	display: block;
+	color: #646970;
+	font-size: 12px;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__pill {
+	display: inline-block;
+	margin: 0 4px 4px 0;
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: #f0f0f1;
+	color: #3c434a;
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__pill.is-live {
+	background: #d1fae5;
+	color: #065f46;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__pill.is-scheduled {
+	background: #dbeafe;
+	color: #1e40af;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__pill.is-ended,
+.hs-ad-slots-admin .hs-ad-slots-admin__pill.is-off {
+	background: #fde8e8;
+	color: #991b1b;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__about {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 20px;
+	align-items: start;
+	max-width: 1100px;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__mockups {
+	display: flex;
+	gap: 10px;
+	align-items: flex-start;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__mockups img {
+	display: block;
+	max-width: 180px;
+	max-height: 260px;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	object-fit: cover;
+	object-position: top;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__code {
+	user-select: all;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__preview img {
+	display: block;
+	max-width: 320px;
+	height: auto;
+	margin-bottom: 8px;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__error {
+	margin: 6px 0 0;
+	color: #b32d2e;
+	font-weight: 600;
+}
+
+.hs-ad-slots-admin input[aria-invalid="true"] {
+	border-color: #b32d2e;
+	box-shadow: 0 0 0 1px #b32d2e;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__remove {
+	margin: -8px 0 24px;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__days {
+	max-width: 560px;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__upcoming {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+	gap: 8px;
+	margin: 12px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__upcoming li {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0;
+	padding: 6px;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	background: #fff;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__share {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__copied {
+	color: #00a32a;
+	font-weight: 600;
+}
+
+@media (max-width: 782px) {
+	.hs-ad-slots-admin .hs-ad-slots-admin__about {
+		grid-template-columns: 1fr;
+	}
+
+	.hs-ad-slots-admin .hs-ad-slots-admin__table thead {
+		display: none;
+	}
+
+	.hs-ad-slots-admin .hs-ad-slots-admin__table tr {
+		display: block;
+		padding: 8px 0;
+	}
+
+	.hs-ad-slots-admin .hs-ad-slots-admin__table td {
+		display: flex;
+		gap: 8px;
+		padding: 4px 10px;
+	}
+
+	.hs-ad-slots-admin .hs-ad-slots-admin__table td[data-label]::before {
+		content: attr(data-label) ":";
+		flex: none;
+		min-width: 110px;
+		color: #646970;
+	}
+
+	.hs-ad-slots-admin .hs-ad-slots-admin__table td[data-label="Место"]::before,
+	.hs-ad-slots-admin .hs-ad-slots-admin__table td[data-label="Креатив"]::before {
+		content: none;
+	}
+
+	.hs-ad-slots-admin .hs-ad-slots-admin__table td[data-label="Креатив"] {
+		display: block;
+	}
+
+	.hs-ad-slots-admin .hs-ad-slots-admin__share input {
+		width: 100%;
+	}
+}
