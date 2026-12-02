@@ -65,6 +65,15 @@ class NavMenuTest(unittest.TestCase):
         tablet = CSS.split("@media (max-width: 1018px) {", 1)[1].split("\n}\n", 1)[0]
         self.assertIn(".sf-menu li.hs-nav-latest-card {\n\t\tdisplay: none;", tablet)
 
+    def test_tablet_bar_shows_the_desktop_item_style(self):
+        # 768-1018px shows the same top bar as desktop: icon-only home, no icons on other items, gold VIP.
+        bar = CSS.split("@media (min-width: 768px) {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn(".sf-menu > li.hs-nav-home .hs-nav-text {", bar)
+        self.assertIn(".sf-menu > li:not(.hs-nav-home) > a > .hs-nav-ico {\n\t\tdisplay: none;", bar)
+        self.assertIn(".sf-menu > li.hs-nav-vip > a {\n\t\tcolor: var(--hsn-gold) !important;", bar)
+        desktop = CSS.split("@media (min-width: 1019px) {", 1)[1].split("\n}\n", 1)[0]
+        self.assertNotIn("li.hs-nav-home .hs-nav-text", desktop)
+
     def test_only_the_hovered_dropdown_shows_and_fades_once(self):
         # The theme keeps the previous item open (sfHover) for 400 ms; on the bar only the hovered panel may show.
         desktop = CSS.split("@media (min-width: 1019px) {", 1)[1].split("\n}\n", 1)[0]
