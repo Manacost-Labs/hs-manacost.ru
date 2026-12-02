@@ -29,7 +29,8 @@ final class HS_Category_Archive_Hubs {
 
 	/**
 	 * Page slug => rubric slug, header copy, type filters (key => [label, rubric slugs]), shortcut links
-	 * ([title, text, url]) and whether the header offers the Boosty subscription.
+	 * ([title, text, url]; shown on phones, where the sidebar drops below the list), whether the header
+	 * offers the Boosty subscription and the sidebar block: «decks» of a deck feed mode or the «vip» offer.
 	 */
 	public const HUBS = array(
 		'volnyj'    => array(
@@ -47,6 +48,8 @@ final class HS_Category_Archive_Hubs {
 				array( 'Архетипы и винрейты', 'Статистика Вольного на HearthPulse', 'https://hearthpulse.net/standard/archetypes/?format=wild' ),
 			),
 			'cta'         => false,
+			'aside'       => 'decks',
+			'deck_mode'   => 'volnyj',
 		),
 		'viprazdel' => array(
 			'rubric'      => 'vip',
@@ -59,6 +62,8 @@ final class HS_Category_Archive_Hubs {
 			),
 			'links'       => array(),
 			'cta'         => true,
+			'aside'       => 'vip',
+			'deck_mode'   => '',
 		),
 	);
 
@@ -249,19 +254,30 @@ final class HS_Category_Archive_Hubs {
 			return;
 		}
 
-		$base  = (string) get_permalink( $post );
-		$url   = self::url( $base, $filter );
-		$hub   = self::HUBS[ $slug ];
-		$page  = HS_Category_Archive::model( $term, $query, $paged, $url );
-		$first = $query->posts[0] ?? null;
-		if ( 'new' === $page['sort'] && 1 === $paged && isset( $page['rows'][0] ) && $first instanceof WP_Post ) {
-			// The view shows the first row as the lead card; give it a sharper image.
-			$page['rows'][0]['image'] = HS_Category_Archive_Data::image( $first, true );
+		$base   = (string) get_permalink( $post );
+		$url    = self::url( $base, $filter );
+		$hub    = self::HUBS[ $slug ];
+		$counts = self::counts( $term, $slug );
+		$page   = HS_Category_Archive::model( $term, $query, $paged, $url );
+		if ( 'new' === $page['sort'] && 1 === $paged ) {
+			// The view opens page 1 with a lead card and two smaller cards; give them sharper images.
+			foreach ( array_slice( $query->posts, 0, 3 ) as $i => $first ) {
+				if ( $first instanceof WP_Post && isset( $page['rows'][ $i ] ) ) {
+					$page['rows'][ $i ]['image'] = HS_Category_Archive_Data::image( $first, true );
+				}
+			}
+		}
+		if ( 'vip' === $hub['aside'] ) {
+			// Everything here is VIP: the lock label would repeat on every row, so show «Новое» instead.
+			foreach ( $page['rows'] as $i => $row ) {
+				$page['rows'][ $i ]['vip'] = false;
+				$page['rows'][ $i ]['new'] = $row['time'] > 0 && $page['now'] - $row['time'] < HS_Category_Archive_Data::NEW_SECONDS;
+			}
 		}
 		self::$page = $page + array(
-			'title'       => $hub['title'],
-			'description' => $hub['description'],
-			'crumbs'      => array(
+			'title'         => $hub['title'],
+			'description'   => $hub['description'],
+			'crumbs'        => array(
 				array(
 					'label' => 'Главная',
 					'url'   => home_url( '/' ),
@@ -271,14 +287,17 @@ final class HS_Category_Archive_Hubs {
 					'url'   => '',
 				),
 			),
-			'crest'       => '',
-			'tabs'        => self::tabs( $slug, self::counts( $term, $slug ), $filter, $base ),
-			'tabs_label'  => 'Фильтр материалов',
-			'links'       => $hub['links'],
-			'cta'         => $hub['cta'] ? self::cta() : array(),
-			'lead'        => true,
-			'sidebar'     => ! $hub['cta'],
-			'empty'       => '' === $filter ? 'В этом разделе пока нет материалов.' : 'По этому фильтру пока нет материалов.',
+			'crest'         => '',
+			'tabs'          => self::tabs( $slug, $counts, $filter, $base ),
+			'tabs_label'    => 'Фильтр материалов',
+			'crest_label'   => 'Класс',
+			'links'         => $hub['links'],
+			'cta'           => $hub['cta'] ? self::cta() : array(),
+			'lead'          => true,
+			'sidebar'       => true,
+			'aside'         => 'vip' === $hub['aside'] ? self::vip_offer( $slug, $counts ) : HS_Category_Archive_Hub_Decks::block( $hub['deck_mode'], $hub['links'] ),
+			'theme_sidebar' => 'vip' !== $hub['aside'],
+			'empty'         => '' === $filter ? 'В этом разделе пока нет материалов.' : 'По этому фильтру пока нет материалов.',
 		);
 	}
 
@@ -305,6 +324,42 @@ final class HS_Category_Archive_Hubs {
 		foreach ( self::HUBS as $slug => $hub ) {
 			delete_transient( 'hs_cat_hub_' . $slug );
 		}
+	}
+
+	/**
+	 * «Что внутри VIP»: real counts of the VIP filters and the subscription button.
+	 *
+	 * @param string             $slug   Hub page slug.
+	 * @param array<string, int> $counts Result of tally().
+	 * @return array<string, mixed>
+	 */
+	public static function vip_offer( string $slug, array $counts ): array {
+		$texts = array(
+			'meta'  => array( 'мета-отчёт', 'мета-отчёта', 'мета-отчётов', 'Расклад сил и лучшие колоды недели' ),
+			'gaidy' => array( 'гайд', 'гайда', 'гайдов', 'Большие разборы колод и архетипов' ),
+			'polya' => array( 'материал', 'материала', 'материалов', 'По Полям сражений: стратегии и герои' ),
+		);
+		$items = array();
+		foreach ( $texts as $key => $text ) {
+			$n = (int) ( $counts[ $key ] ?? 0 );
+			if ( $n > 0 && isset( self::HUBS[ $slug ]['filters'][ $key ] ) ) {
+				$items[] = array(
+					'n'     => $n,
+					'label' => HS_Category_Archive_View::plural( $n, $text[0], $text[1], $text[2] ),
+					'text'  => $text[3],
+				);
+			}
+		}
+		$items[] = array(
+			'n'     => 0,
+			'label' => 'Статистика hearthpulse.net',
+			'text'  => 'Для подписчиков Manacost',
+		);
+		return array(
+			'kind'  => 'vip',
+			'items' => $items,
+			'cta'   => self::cta(),
+		);
 	}
 
 	/**

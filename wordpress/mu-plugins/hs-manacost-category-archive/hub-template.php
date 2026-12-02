@@ -27,9 +27,15 @@ if ( array() !== $hs_cat_page ) {
 				</div>
 			</div>
 			<?php if ( ! empty( $hs_cat_page['sidebar'] ) ) : ?>
-				<div class="td-pb-span4 td-main-sidebar" role="complementary">
-					<div class="td-ss-main-sidebar">
-						<?php get_sidebar(); ?>
+				<div class="td-pb-span4 td-main-sidebar hs-cat-side" role="complementary">
+					<?php // A short VIP offer stays out of the site's smart sidebar, which would pin it under the sticky menu. ?>
+					<div class="<?php echo esc_attr( empty( $hs_cat_page['theme_sidebar'] ) ? 'hs-cat-side__in' : 'td-ss-main-sidebar' ); ?>">
+						<?php
+						echo HS_Category_Archive_View::aside( $hs_cat_page['aside'], $hs_cat_page['crest_base'], $hs_cat_page['now'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building.
+						if ( ! empty( $hs_cat_page['theme_sidebar'] ) ) {
+							get_sidebar();
+						}
+						?>
 					</div>
 				</div>
 			<?php endif; ?>

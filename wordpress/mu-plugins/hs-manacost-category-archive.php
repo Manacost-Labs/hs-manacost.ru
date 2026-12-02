@@ -12,6 +12,7 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/hs-manacost-category-archive/data.php';
 require_once __DIR__ . '/hs-manacost-category-archive/view.php';
+require_once __DIR__ . '/hs-manacost-category-archive/hub-decks.php';
 require_once __DIR__ . '/hs-manacost-category-archive/hubs.php';
 require_once __DIR__ . '/hs-manacost-category-archive/archive.php';
 

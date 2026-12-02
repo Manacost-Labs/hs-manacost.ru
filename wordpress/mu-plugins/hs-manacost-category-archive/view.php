@@ -51,7 +51,7 @@ final class HS_Category_Archive_View {
 			$html .= '<li>' . self::ICON_CAL . 'обновлено <b>' . esc_html( self::date( $stats['latest'], $page['now'] ) ) . '</b></li>';
 		}
 		$html .= '</ul></div></div></section>';
-		return '<div class="hs-cat td-container-wrap">' . $html . self::tabs( $page['tabs'], $page['crest_base'], $page['tabs_label'] ?? 'Рубрики' ) . '</div>';
+		return '<div class="hs-cat td-container-wrap">' . $html . self::tabs( $page['tabs'], $page['crest_base'], $page['tabs_label'] ?? 'Рубрики', $page['crest_label'] ?? '' ) . '</div>';
 	}
 
 	/**
@@ -72,8 +72,14 @@ final class HS_Category_Archive_View {
 		}
 		$rows = $page['rows'];
 		if ( ! empty( $page['lead'] ) && ! $popular && 1 === $page['paged'] && array() !== $rows ) {
-			// Hub pages open with the newest material as a large card; page 2 continues with ordinary rows.
-			$html .= self::row( array_shift( $rows ), $page['now'], true );
+			// Hub pages open with the newest material as a large card and the next two as smaller cards;
+			// page 2 continues with ordinary rows.
+			$html .= '<div class="hs-cat-top">' . self::row( array_shift( $rows ), $page['now'], true );
+			$cards = array_splice( $rows, 0, count( $rows ) > 4 ? 2 : 0 );
+			if ( array() !== $cards ) {
+				$html .= '<div class="hs-cat-top__cards">' . implode( '', array_map( static fn( array $row ): string => self::card( $row, $page['now'] ), $cards ) ) . '</div>';
+			}
+			$html .= '</div>';
 		}
 		$month = '';
 		foreach ( $rows as $row ) {
@@ -138,6 +144,109 @@ final class HS_Category_Archive_View {
 			$html .= '<a class="hs-cat-row__rubric" href="' . esc_url( $rubric['url'] ) . '">' . esc_html( $rubric['label'] ) . '</a>';
 		}
 		return $html . '</div></div></article>';
+	}
+
+	/**
+	 * Smaller card under the lead card: image on top, title and date.
+	 *
+	 * @param array<string, mixed> $row Row from HS_Category_Archive_Data::rows().
+	 * @param int                  $now Current Unix time.
+	 */
+	public static function card( array $row, int $now ): string {
+		$labels = $row['vip'] ? '<span class="hs-cat-lb hs-cat-lb--vip">' . self::ICON_LOCK . 'VIP</span>' : ( $row['new'] ? '<span class="hs-cat-lb hs-cat-lb--new">Новое</span>' : '' );
+		if ( isset( $row['rubrics'][0] ) ) {
+			$labels .= '<span class="hs-cat-lb">' . esc_html( $row['rubrics'][0]['label'] ) . '</span>';
+		}
+		$image = '' !== $row['image'] ? $row['image'] : '<span class="hs-cat-row__noimg"></span>';
+		$html  = '<article class="hs-cat-card"><a class="hs-cat-row__thumb" href="' . esc_url( $row['url'] ) . '" tabindex="-1" aria-hidden="true">' . $image
+			. ( '' !== $labels ? '<span class="hs-cat-row__labels">' . $labels . '</span>' : '' ) . '</a>';
+		$html .= '<h3 class="hs-cat-card__title"><a href="' . esc_url( $row['url'] ) . '">' . esc_html( $row['title'] ) . '</a></h3><div class="hs-cat-row__meta">';
+		if ( $row['time'] > 0 ) {
+			$html .= '<time datetime="' . esc_attr( gmdate( 'c', $row['time'] ) ) . '">' . esc_html( self::date( $row['time'], $now ) ) . '</time>';
+		}
+		if ( $row['views'] > 0 ) {
+			$html .= '<span class="hs-cat-row__views">' . self::ICON_EYE . '<span class="screen-reader-text">Просмотры: </span>' . esc_html( self::views( $row['views'] ) ) . '</span>';
+		}
+		return $html . '</div></article>';
+	}
+
+	/**
+	 * Sidebar block of a hub page: the VIP offer or the newest decks of the mode.
+	 *
+	 * @param array<string, mixed> $aside      Block model from HS_Category_Archive_Hubs.
+	 * @param string               $crest_base Crest directory URL.
+	 * @param int                  $now        Current Unix time.
+	 */
+	public static function aside( array $aside, string $crest_base, int $now ): string {
+		$kind = $aside['kind'] ?? '';
+		if ( 'vip' === $kind ) {
+			return self::offer( $aside );
+		}
+		return 'decks' === $kind && array() !== $aside['decks'] ? self::decks( $aside, $crest_base, $now ) : '';
+	}
+
+	/**
+	 * «Что внутри VIP» with the subscription button.
+	 *
+	 * @param array<string, mixed> $offer Result of HS_Category_Archive_Hubs::vip_offer().
+	 */
+	private static function offer( array $offer ): string {
+		$list = '';
+		foreach ( $offer['items'] as $item ) {
+			$list .= '<li>' . ( $item['n'] > 0 ? '<b class="hs-cat-offer__n">' . esc_html( number_format_i18n( $item['n'] ) ) . '</b> ' : '' )
+				. '<span class="hs-cat-offer__label">' . esc_html( $item['label'] ) . '</span><span class="hs-cat-offer__text">' . esc_html( $item['text'] ) . '</span></li>';
+		}
+		return '<section class="hs-cat-aside hs-cat-offer" aria-labelledby="hs-cat-offer-title"><h2 class="hs-cat-offer__title" id="hs-cat-offer-title">' . self::ICON_LOCK . 'Что внутри VIP</h2>'
+			. '<ul class="hs-cat-offer__list">' . $list . '</ul>'
+			. '<a class="hs-cat-offer__btn" href="' . esc_url( $offer['cta']['url'] ) . '" target="_blank" rel="noopener">' . esc_html( $offer['cta']['label'] ) . '</a>'
+			. '<p class="hs-cat-offer__note">' . esc_html( $offer['cta']['note'] ) . '</p></section>';
+	}
+
+	/**
+	 * «Свежие колоды» with links to the deck feed and statistics.
+	 *
+	 * @param array<string, mixed> $block      Deck block model.
+	 * @param string               $crest_base Crest directory URL.
+	 * @param int                  $now        Current Unix time.
+	 */
+	private static function decks( array $block, string $crest_base, int $now ): string {
+		$list = '';
+		foreach ( $block['decks'] as $deck ) {
+			$list .= '<li>' . self::deck_row( $deck, $crest_base, $now ) . '</li>';
+		}
+		$more = '';
+		foreach ( $block['links'] as $i => $link ) {
+			$local = str_starts_with( $link[2], '/' );
+			$label = 0 === $i && $block['total'] > 0 ? $link[0] . ' · ' . number_format_i18n( $block['total'] ) : $link[0];
+			$more .= '<a class="hs-cat-decks__more' . ( 0 === $i ? ' hs-cat-decks__more--main' : '' ) . '" href="' . esc_url( $local ? home_url( $link[2] ) : $link[2] ) . '"' . ( $local ? '' : ' target="_blank" rel="noopener"' ) . '>'
+				. esc_html( $label ) . ' <span aria-hidden="true">' . ( $local ? '→' : '↗' ) . '</span></a>';
+		}
+		return '<section class="hs-cat-aside hs-cat-decks" aria-labelledby="hs-cat-decks-title"><h2 class="hs-cat-decks__title" id="hs-cat-decks-title">Свежие колоды</h2>'
+			. '<ul class="hs-cat-decks__list">' . $list . '</ul>' . $more . '</section>';
+	}
+
+	/**
+	 * One deck: class crest, name, win rate, games, dust and date.
+	 *
+	 * @param array{title: string, url: string, class: string, dust: int, wins: int, losses: int, time: int} $deck       Deck.
+	 * @param string                                                                                         $crest_base Crest directory URL.
+	 * @param int                                                                                            $now        Current Unix time.
+	 */
+	private static function deck_row( array $deck, string $crest_base, int $now ): string {
+		$games = $deck['wins'] + $deck['losses'];
+		$meta  = array();
+		if ( $games > 0 ) {
+			$meta[] = '<b>' . esc_html( number_format_i18n( round( 100 * $deck['wins'] / $games, 1 ), 1 ) ) . '%</b> побед · ' . esc_html( number_format_i18n( $games ) ) . ' ' . esc_html( self::plural( $games, 'игра', 'игры', 'игр' ) );
+		}
+		if ( $deck['dust'] > 0 ) {
+			$meta[] = esc_html( number_format_i18n( $deck['dust'] ) ) . ' пыли';
+		}
+		$crest = '' !== $deck['class']
+			? '<img class="hs-cat-deck__crest" src="' . esc_url( $crest_base . $deck['class'] . '.webp' ) . '" width="32" height="32" alt="" loading="lazy" data-no-lazy="1">'
+			: '<span class="hs-cat-deck__crest"></span>';
+		$date  = $deck['time'] > 0 ? '<time class="hs-cat-deck__date" datetime="' . esc_attr( gmdate( 'c', $deck['time'] ) ) . '">' . esc_html( self::date( $deck['time'], $now ) ) . '</time>' : '';
+		return '<a class="hs-cat-deck" href="' . esc_url( $deck['url'] ) . '">' . $crest . '<span class="hs-cat-deck__body"><span class="hs-cat-deck__name">' . esc_html( $deck['title'] ) . '</span>'
+			. '<span class="hs-cat-deck__meta">' . implode( ' · ', $meta ) . '</span></span>' . $date . '</a>';
 	}
 
 	/**
@@ -234,14 +343,19 @@ final class HS_Category_Archive_View {
 	 * @param list<array{label: string, url: string, count: int|null, current: bool, crest: string}> $tabs       Tabs.
 	 * @param string                                                                                 $crest_base Crest directory URL.
 	 * @param string                                                                                 $label      Accessible name of the tab strip.
+	 * @param string                                                                                 $crests     Caption before the class crests (hub pages); empty for none.
 	 */
-	private static function tabs( array $tabs, string $crest_base, string $label ): string {
+	private static function tabs( array $tabs, string $crest_base, string $label, string $crests = '' ): string {
 		if ( array() === $tabs ) {
 			return '';
 		}
 		$html = '';
 		foreach ( $tabs as $tab ) {
 			$current = $tab['current'] ? ' aria-current="page"' : '';
+			if ( '' !== $tab['crest'] && '' !== $crests ) {
+				$html  .= '<span class="hs-cat-tabs__group" aria-hidden="true">' . esc_html( $crests ) . '</span>';
+				$crests = '';
+			}
 			if ( '' !== $tab['crest'] ) {
 				$html .= '<a class="hs-cat-tab hs-cat-tab--crest" href="' . esc_url( $tab['url'] ) . '" title="' . esc_attr( $tab['label'] ) . '"' . $current . '>'
 					. '<img src="' . esc_url( $crest_base . $tab['crest'] . '.webp' ) . '" width="28" height="28" alt="' . esc_attr( $tab['label'] ) . '" loading="lazy" data-no-lazy="1"></a>';
