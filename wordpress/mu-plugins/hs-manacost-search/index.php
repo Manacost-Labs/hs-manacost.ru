@@ -158,6 +158,10 @@ final class HS_Search_Index {
 		if ( 'publish' !== $post->post_status || '' !== $post->post_password || ! isset( self::KINDS[ $post->post_type ] ) ) {
 			return null;
 		}
+		// Other plugins can keep a published post out of search, e.g. articles published by link only.
+		if ( true === apply_filters( 'hs_search_exclude_post', false, $post ) ) {
+			return null;
+		}
 		$kind  = self::KINDS[ $post->post_type ];
 		$title = self::plain( $post->post_title );
 		if ( '' === $title || ( 'deck' === $kind && self::deck_hidden( $post->ID ) ) ) {
