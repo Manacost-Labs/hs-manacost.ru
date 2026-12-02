@@ -384,3 +384,116 @@ html[data-hs-theme="dark"] .mc-reader-ui {
 	--mc-r-success: var(--hs-dark-good);
 	--mc-r-error: var(--hs-dark-bad);
 }
+
+/* ---------- Site feed «Лента сайта» (hs-manacost-site-feed) ---------- */
+
+html[data-hs-theme="dark"] #hs-site-feed {
+	--hs-sf-ink: var(--hs-dark-ink);
+	--hs-sf-meta: var(--hs-dark-muted);
+	--hs-sf-line: var(--hs-dark-line);
+	--hs-sf-line2: var(--hs-dark-line-strong);
+	--hs-sf-vip: var(--hs-dark-gold);
+}
+
+html[data-hs-theme="dark"] #hs-site-feed :is(.hs-sf-card__title a, .hs-sf-row__title a, .hs-sf-time) {
+	color: var(--hs-dark-ink);
+}
+
+html[data-hs-theme="dark"] #hs-site-feed :is(.hs-sf-filters a, .hs-sf-cats li li a) {
+	color: var(--hs-dark-ink-2);
+}
+
+html[data-hs-theme="dark"] #hs-site-feed :is(.hs-sf-filters a[aria-current], .hs-sf-cats a[aria-current]) {
+	color: var(--hs-dark-link);
+}
+
+html[data-hs-theme="dark"] #hs-site-feed .hs-sf-thumb {
+	background: var(--hs-dark-placeholder);
+}
+
+html[data-hs-theme="dark"] #hs-site-feed .hs-sf-ic svg {
+	fill: var(--hs-dark-muted);
+}
+
+html[data-hs-theme="dark"] #hs-site-feed .hs-sf-lock {
+	color: var(--hs-dark-gold);
+}
+
+/* ---------- Newspaper quote boxes, read-more, numbered pager ---------- */
+
+html[data-hs-theme="dark"] :is(.td_quote_box, .td_pull_quote, .td-post-content blockquote) {
+	border-color: var(--hs-dark-line-strong) !important;
+	background-color: var(--hs-dark-surface-2) !important;
+	color: var(--hs-dark-ink-2) !important;
+}
+
+html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) .td-read-more a {
+	border-color: var(--hs-dark-line-strong) !important;
+	background-color: var(--hs-dark-surface-2) !important;
+	color: var(--hs-dark-ink) !important;
+}
+
+html[data-hs-theme="dark"] .page-nav :is(a, span) {
+	border-color: var(--hs-dark-line-strong) !important;
+	color: var(--hs-dark-ink-2) !important;
+}
+
+html[data-hs-theme="dark"] .page-nav .current {
+	border-color: var(--hs-dark-navy) !important;
+	background-color: var(--hs-dark-navy) !important;
+	color: var(--hs-dark-on-accent) !important;
+}
+
+/* ---------- Shortcodes Ultimate boxes and tabs ---------- */
+
+html[data-hs-theme="dark"] :is(.su-box, .su-box-content, .su-tabs, .su-tabs-panes, .su-tabs-pane) {
+	border-color: var(--hs-dark-line-strong) !important;
+	background-color: var(--hs-dark-surface-2) !important;
+	color: var(--hs-dark-ink-2) !important;
+}
+
+html[data-hs-theme="dark"] .su-tabs-nav span {
+	background-color: var(--hs-dark-surface-3) !important;
+	color: var(--hs-dark-ink-2) !important;
+}
+
+html[data-hs-theme="dark"] .su-tabs-nav span.su-tabs-current {
+	background-color: var(--hs-dark-surface-2) !important;
+	color: var(--hs-dark-ink) !important;
+}
+
+/* ---------- Advertiser page (.hsad styles live in the page content) ---------- */
+
+html[data-hs-theme="dark"] .hsad {
+	--line: var(--hs-dark-line-strong);
+	--ink: var(--hs-dark-ink-2);
+	--muted: var(--hs-dark-muted);
+	--todo: var(--hs-dark-gold-soft);
+}
+
+html[data-hs-theme="dark"] .hsad :is(.hsad-tile, .hsad-tiles-sm .hsad-tile, p.hsad-callout, table.hsad-fmt, table.hsad-fmt td, table.hsad-fmt th) {
+	border-color: var(--hs-dark-line-strong) !important;
+	background: var(--hs-dark-surface-2) !important;
+}
+
+html[data-hs-theme="dark"] .hsad :is(.hsad-tile b, p.hsad-sub, .hsad-peak b, .hsad-price, b) {
+	color: var(--hs-dark-ink) !important;
+}
+
+html[data-hs-theme="dark"] .hsad a.hsad-btn:not(.hsad-btn-main) {
+	border-color: var(--hs-dark-line-strong);
+	background: var(--hs-dark-surface-2);
+	color: var(--hs-dark-ink);
+}
+
+html[data-hs-theme="dark"] .hsad a.hsad-btn-main {
+	color: var(--hs-dark-on-accent) !important;
+}
+
+html[data-hs-theme="dark"] .hsad :is(.hsad-grid, .hsad-plot) {
+	border-color: var(--hs-dark-line) !important;
+}
+
+html[data-hs-theme="dark"] .hsad .hsad-hr i {
+	background: var(--hs-dark-surface-3);
+}

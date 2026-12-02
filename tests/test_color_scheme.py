@@ -189,7 +189,12 @@ class ToggleScriptContractTest(unittest.TestCase):
         self.assertIn("'hs-color-scheme'", source)
         self.assertIn("aria-pressed", source)
         self.assertIn("type = 'button'", source)
+        # Top-right strip on tablets/desktop, next to search on phones.
+        self.assertIn(".td-header-sp-top-widget", source)
         self.assertIn(".td-search-btns-wrap", source)
+        # Every recolouring is reverted verbatim and ads/media are never touched.
+        self.assertIn("data-hs-light-style", source)
+        self.assertIn(".manacost-rsya-inline", source)
         completed = subprocess.run(["node", "--check", str(TOGGLE_JS)], capture_output=True, text=True)
         self.assertEqual(0, completed.returncode, completed.stderr)
 
