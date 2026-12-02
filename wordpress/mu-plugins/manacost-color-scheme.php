@@ -71,20 +71,21 @@ final class Manacost_Color_Scheme {
 		}
 		?>
 		<style id="manacost-color-scheme-toggle">
-			.td-search-btns-wrap { display: flex; align-items: center; }
-			.hs-scheme-toggle { display: inline-grid; place-items: center; inline-size: 40px; block-size: 40px; margin: 0 4px 0 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #fff; cursor: pointer; }
-			.hs-scheme-toggle:hover { background: rgba(255, 255, 255, 0.12); }
-			.hs-scheme-toggle:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
-			.hs-scheme-toggle svg { inline-size: 20px; block-size: 20px; }
+			.hs-scheme-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0; border: 0; background: transparent; color: #fff; cursor: pointer; font: 600 12px/1 "Open Sans", Arial, sans-serif; }
+			.hs-scheme-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+			.hs-scheme-toggle svg { flex: none; inline-size: 16px; block-size: 16px; }
 			.hs-scheme-toggle .hs-scheme-toggle__sun { display: none; }
 			html[data-hs-theme="dark"] .hs-scheme-toggle .hs-scheme-toggle__sun { display: block; }
 			html[data-hs-theme="dark"] .hs-scheme-toggle .hs-scheme-toggle__moon { display: none; }
-			@media (max-width: 767px) { .hs-scheme-toggle { inline-size: 44px; block-size: 44px; margin: 0; } }
-			.hs-scheme-toggle-item { display: none !important; }
-			/* The tablet header reserves room for the search icon only: the toggle joins the wrapped menu row instead. */
-			@media (min-width: 768px) and (max-width: 1018px) {
-				.hs-scheme-toggle-item { display: flex !important; align-items: center; }
-				.td-search-btns-wrap .hs-scheme-toggle { display: none; }
+			/* Tablets and desktop: a labelled pill at the right end of the top social strip. */
+			.hs-scheme-toggle--top { block-size: 24px; margin: 2px 0 2px 14px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 12px; vertical-align: middle; }
+			.hs-scheme-toggle--top:hover { background: rgba(255, 255, 255, 0.12); }
+			/* Phones have no top strip: an icon next to the header search instead. */
+			.hs-scheme-toggle--header { display: none; }
+			@media (max-width: 767px) {
+				.td-search-btns-wrap { display: flex; align-items: center; }
+				.hs-scheme-toggle--header { display: inline-flex; inline-size: 44px; block-size: 44px; border-radius: 6px; }
+				.hs-scheme-toggle--header svg { inline-size: 20px; block-size: 20px; }
 			}
 		</style>
 		<?php
