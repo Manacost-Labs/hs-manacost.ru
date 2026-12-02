@@ -142,8 +142,8 @@ final class HS_Category_Archive_Top_Decks {
 		if ( '' === $key ) {
 			return;
 		}
-		$stats = self::stats();
-		$base  = plugin_dir_url( __FILE__ );
+		$stats      = self::stats();
+		$base       = plugin_dir_url( __FILE__ );
 		self::$page = self::model( $key, $stats, $base, time() );
 	}
 
@@ -158,15 +158,15 @@ final class HS_Category_Archive_Top_Decks {
 	 */
 	public static function model( string $key, array $stats, string $base, int $now ): array {
 		$hub   = 'hub' === $key;
-		$class = $hub ? array() : self::CLASSES[ $key ];
+		$class = $hub ? null : self::CLASSES[ $key ];
 		return array(
 			'key'         => $key,
 			'art'         => HS_Category_Archive::art( $hub ? 'heroes' : 'class-' . $key, $base ),
 			'crumbs'      => self::crumbs( $key ),
 			'crest'       => $hub ? '' : $base . 'crests/' . $key . '.webp',
 			'crest_base'  => $base . 'crests/',
-			'title'       => $hub ? 'Топ колоды Hearthstone' : 'Топ колоды: ' . $class[3],
-			'description' => $hub
+			'title'       => null === $class ? 'Топ колоды Hearthstone' : 'Топ колоды: ' . $class[3],
+			'description' => null === $class
 				? 'Лучшие колоды каждого класса: сборки из легенды, турниров и от стримеров с кодами для копирования, винрейтом и стоимостью в пыли. Выберите класс.'
 				: 'Лучшие колоды ' . $class[4] . ' из легенды, турниров и от стримеров: коды для копирования, винрейт и стоимость в пыли. Список пополняется каждый день.',
 			'stats'       => self::totals( $stats[ $hub ? self::ALL : $key ] ?? array() ) + array( 'unit' => self::UNIT ),
@@ -175,8 +175,8 @@ final class HS_Category_Archive_Top_Decks {
 			'tabs_label'  => 'Классы',
 			'links'       => $hub ? array() : self::links( $key ),
 			'cards'       => $hub ? self::cards( $stats, $base ) : array(),
-			'shortcode'   => '[hs_decks' . ( $hub ? '' : ' class="' . $class[1] . '"' ) . ' deck="' . self::PER_PAGE . '"]',
-			'feed_title'  => $hub ? 'Свежие колоды всех классов' : 'Колоды ' . $class[4],
+			'shortcode'   => '[hs_decks' . ( null === $class ? '' : ' class="' . $class[1] . '"' ) . ' deck="' . self::PER_PAGE . '"]',
+			'feed_title'  => null === $class ? 'Свежие колоды всех классов' : 'Колоды ' . $class[4],
 		);
 	}
 
@@ -342,11 +342,11 @@ final class HS_Category_Archive_Top_Decks {
 	/**
 	 * Newest decks of a class that the deck feed shows (not hidden, not archived).
 	 *
-	 * @param string $class Deck class slug; empty for every class.
-	 * @param int    $limit Decks to load.
+	 * @param string $class_slug Deck class slug; empty for every class.
+	 * @param int    $limit      Decks to load.
 	 * @return array<string, mixed>
 	 */
-	private static function deck_query( string $class, int $limit ): array {
+	private static function deck_query( string $class_slug, int $limit ): array {
 		return array(
 			'post_type'              => 'hs_deck',
 			'post_status'            => 'publish',
@@ -357,11 +357,11 @@ final class HS_Category_Archive_Top_Decks {
 			'orderby'                => 'date',
 			'order'                  => 'DESC',
 			// phpcs:disable WordPress.DB.SlowDBQuery -- same visibility rules as the deck feed, cached above.
-			'tax_query'              => '' === $class ? array() : array(
+			'tax_query'              => '' === $class_slug ? array() : array(
 				array(
 					'taxonomy' => 'deck_class',
 					'field'    => 'slug',
-					'terms'    => $class,
+					'terms'    => $class_slug,
 				),
 			),
 			'meta_query'             => array(
