@@ -12,6 +12,9 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Category_Archive_View {
 
+	/** Rows a hub page needs before the two cards under the lead card appear; shorter lists stay plain rows. */
+	public const CARDS_MIN_ROWS = 6;
+
 	private const ICON_DOC  = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1h7l3 3v11H3V1zm6 1v3h3L9 2zM5 7h6v1H5V7zm0 2.5h6v1H5v-1zM5 12h4v1H5v-1z"/></svg>';
 	private const ICON_UP   = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 12l4.5-4.5 3 3L13 6V9h1.5V3.5H9V5h2.9L8.5 8.4l-3-3L0 10.9z"/></svg>';
 	private const ICON_CAL  = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 0h1.5v2h5V0H12v2h3v14H1V2h3V0zm-1.5 6v8.5h11V6h-11zm2 1.5h2.5V10H4.5V7.5z"/></svg>';
@@ -38,6 +41,10 @@ final class HS_Category_Archive_View {
 		if ( '' !== $page['description'] ) {
 			$html .= '<p class="hs-cat-head__desc">' . esc_html( $page['description'] ) . '</p>';
 		}
+		if ( ! empty( $page['cta'] ) ) {
+			$html .= '<p class="hs-cat-head__cta"><a class="hs-cat-head__btn" href="' . esc_url( $page['cta']['url'] ) . '" target="_blank" rel="noopener">' . esc_html( $page['cta']['label'] ) . '</a>'
+				. '<span class="hs-cat-head__note">' . esc_html( $page['cta']['note'] ) . '</span></p>';
+		}
 		$html .= '<ul class="hs-cat-head__stats">';
 		$html .= '<li>' . self::ICON_DOC . '<b>' . esc_html( number_format_i18n( $stats['total'] ) ) . '</b> ' . esc_html( self::plural( $stats['total'], 'материал', 'материала', 'материалов' ) ) . '</li>';
 		if ( $stats['recent'] >= 3 ) {
@@ -47,7 +54,7 @@ final class HS_Category_Archive_View {
 			$html .= '<li>' . self::ICON_CAL . 'обновлено <b>' . esc_html( self::date( $stats['latest'], $page['now'] ) ) . '</b></li>';
 		}
 		$html .= '</ul></div></div></section>';
-		return '<div class="hs-cat td-container-wrap">' . $html . self::tabs( $page['tabs'], $page['crest_base'] ) . '</div>';
+		return '<div class="hs-cat td-container-wrap">' . $html . self::tabs( $page['tabs'], $page['crest_base'], $page['tabs_label'] ?? 'Рубрики', $page['crest_label'] ?? '' ) . '</div>';
 	}
 
 	/**
@@ -64,10 +71,21 @@ final class HS_Category_Archive_View {
 			. '</nav><span class="hs-cat-list__note">' . ( $popular ? 'по просмотрам за всё время' : 'сначала свежие' ) . '</span></div>';
 
 		if ( array() === $page['rows'] ) {
-			$html .= '<p class="hs-cat-list__empty">В этой рубрике пока нет материалов.</p>';
+			$html .= '<p class="hs-cat-list__empty">' . esc_html( $page['empty'] ?? 'В этой рубрике пока нет материалов.' ) . '</p>';
+		}
+		$rows = $page['rows'];
+		if ( ! empty( $page['lead'] ) && ! $popular && 1 === $page['paged'] && array() !== $rows ) {
+			// Hub pages open with the newest material as a large card and the next two as smaller cards;
+			// page 2 continues with ordinary rows.
+			$html .= '<div class="hs-cat-top">' . self::row( array_shift( $rows ), $page['now'], true );
+			$cards = array_splice( $rows, 0, count( $page['rows'] ) >= self::CARDS_MIN_ROWS ? 2 : 0 );
+			if ( array() !== $cards ) {
+				$html .= '<div class="hs-cat-top__cards">' . implode( '', array_map( static fn( array $row ): string => self::card( $row, $page['now'] ), $cards ) ) . '</div>';
+			}
+			$html .= '</div>';
 		}
 		$month = '';
-		foreach ( $page['rows'] as $row ) {
+		foreach ( $rows as $row ) {
 			if ( ! $popular && $row['time'] > 0 ) {
 				$key = wp_date( 'Y-m', $row['time'] );
 				if ( $key !== $month ) {
@@ -89,10 +107,11 @@ final class HS_Category_Archive_View {
 	/**
 	 * One article row.
 	 *
-	 * @param array<string, mixed> $row Row from HS_Category_Archive_Data::rows().
-	 * @param int                  $now Current Unix time.
+	 * @param array<string, mixed> $row  Row from HS_Category_Archive_Data::rows().
+	 * @param int                  $now  Current Unix time.
+	 * @param bool                 $lead Large first card of a hub page: an h2 title in a wider layout.
 	 */
-	public static function row( array $row, int $now ): string {
+	public static function row( array $row, int $now, bool $lead = false ): string {
 		$labels = '';
 		if ( $row['vip'] ) {
 			$labels .= '<span class="hs-cat-lb hs-cat-lb--vip">' . self::ICON_LOCK . 'VIP</span>';
@@ -105,14 +124,15 @@ final class HS_Category_Archive_View {
 		}
 
 		$image = '' !== $row['image'] ? $row['image'] : '<span class="hs-cat-row__noimg"></span>';
-		$html  = '<article class="hs-cat-row">';
+		$html  = '<article class="hs-cat-row' . ( $lead ? ' hs-cat-lead' : '' ) . '">';
 		$html .= '<a class="hs-cat-row__thumb" href="' . esc_url( $row['url'] ) . '" tabindex="-1" aria-hidden="true">' . $image
 			. ( '' !== $thumb_labels ? '<span class="hs-cat-row__labels">' . $thumb_labels . '</span>' : '' ) . '</a>';
 		$html .= '<div class="hs-cat-row__body">';
 		if ( '' !== $labels ) {
 			$html .= '<div class="hs-cat-row__mlabels">' . $labels . '</div>';
 		}
-		$html .= '<h3 class="hs-cat-row__title"><a href="' . esc_url( $row['url'] ) . '">' . esc_html( $row['title'] ) . '</a></h3>';
+		$tag   = $lead ? 'h2' : 'h3';
+		$html .= '<' . $tag . ' class="hs-cat-row__title"><a href="' . esc_url( $row['url'] ) . '">' . esc_html( $row['title'] ) . '</a></' . $tag . '>';
 		if ( '' !== $row['excerpt'] ) {
 			$html .= '<p class="hs-cat-row__ex">' . esc_html( $row['excerpt'] ) . '</p>';
 		}
@@ -127,6 +147,129 @@ final class HS_Category_Archive_View {
 			$html .= '<a class="hs-cat-row__rubric" href="' . esc_url( $rubric['url'] ) . '">' . esc_html( $rubric['label'] ) . '</a>';
 		}
 		return $html . '</div></div></article>';
+	}
+
+	/**
+	 * Smaller card under the lead card: image on top, title and date.
+	 *
+	 * @param array<string, mixed> $row Row from HS_Category_Archive_Data::rows().
+	 * @param int                  $now Current Unix time.
+	 */
+	public static function card( array $row, int $now ): string {
+		$labels = $row['vip'] ? '<span class="hs-cat-lb hs-cat-lb--vip">' . self::ICON_LOCK . 'VIP</span>' : ( $row['new'] ? '<span class="hs-cat-lb hs-cat-lb--new">Новое</span>' : '' );
+		if ( isset( $row['rubrics'][0] ) ) {
+			$labels .= '<span class="hs-cat-lb">' . esc_html( $row['rubrics'][0]['label'] ) . '</span>';
+		}
+		$image = '' !== $row['image'] ? $row['image'] : '<span class="hs-cat-row__noimg"></span>';
+		$html  = '<article class="hs-cat-card"><a class="hs-cat-row__thumb" href="' . esc_url( $row['url'] ) . '" tabindex="-1" aria-hidden="true">' . $image
+			. ( '' !== $labels ? '<span class="hs-cat-row__labels">' . $labels . '</span>' : '' ) . '</a>';
+		$html .= '<h3 class="hs-cat-card__title"><a href="' . esc_url( $row['url'] ) . '">' . esc_html( $row['title'] ) . '</a></h3><div class="hs-cat-row__meta">';
+		if ( $row['time'] > 0 ) {
+			$html .= '<time datetime="' . esc_attr( gmdate( 'c', $row['time'] ) ) . '">' . esc_html( self::date( $row['time'], $now ) ) . '</time>';
+		}
+		if ( $row['views'] > 0 ) {
+			$html .= '<span class="hs-cat-row__views">' . self::ICON_EYE . '<span class="screen-reader-text">Просмотры: </span>' . esc_html( self::views( $row['views'] ) ) . '</span>';
+		}
+		return $html . '</div></article>';
+	}
+
+	/**
+	 * Sidebar block of a hub page: the VIP offer or the newest decks of the mode.
+	 *
+	 * @param array<string, mixed> $aside      Block model from HS_Category_Archive_Hubs.
+	 * @param string               $crest_base Crest directory URL.
+	 * @param int                  $now        Current Unix time.
+	 */
+	public static function aside( array $aside, string $crest_base, int $now ): string {
+		$kind = $aside['kind'] ?? '';
+		if ( 'vip' === $kind ) {
+			return self::offer( $aside );
+		}
+		return 'decks' === $kind && array() !== $aside['decks'] ? self::decks( $aside, $crest_base, $now ) : '';
+	}
+
+	/**
+	 * «Что внутри VIP» with the subscription button.
+	 *
+	 * @param array<string, mixed> $offer Result of HS_Category_Archive_Hubs::vip_offer().
+	 */
+	private static function offer( array $offer ): string {
+		$list = '';
+		foreach ( $offer['items'] as $item ) {
+			$list .= '<li>' . ( $item['n'] > 0 ? '<b class="hs-cat-offer__n">' . esc_html( number_format_i18n( $item['n'] ) ) . '</b> ' : '' )
+				. '<span class="hs-cat-offer__label">' . esc_html( $item['label'] ) . '</span><span class="hs-cat-offer__text">' . esc_html( $item['text'] ) . '</span></li>';
+		}
+		return '<section class="hs-cat-aside hs-cat-offer" aria-labelledby="hs-cat-offer-title"><h2 class="hs-cat-offer__title" id="hs-cat-offer-title">' . self::ICON_LOCK . 'Что внутри VIP</h2>'
+			. '<ul class="hs-cat-offer__list">' . $list . '</ul>'
+			. '<a class="hs-cat-offer__btn" href="' . esc_url( $offer['cta']['url'] ) . '" target="_blank" rel="noopener">' . esc_html( $offer['cta']['label'] ) . '</a>'
+			. '<p class="hs-cat-offer__note">' . esc_html( $offer['cta']['note'] ) . '</p></section>';
+	}
+
+	/**
+	 * «Свежие колоды» with links to the deck feed and statistics.
+	 *
+	 * @param array<string, mixed> $block      Deck block model.
+	 * @param string               $crest_base Crest directory URL.
+	 * @param int                  $now        Current Unix time.
+	 */
+	private static function decks( array $block, string $crest_base, int $now ): string {
+		$list = '';
+		foreach ( $block['decks'] as $deck ) {
+			$list .= '<li>' . self::deck_row( $deck, $crest_base, $now ) . '</li>';
+		}
+		$more = '';
+		foreach ( $block['links'] as $i => $link ) {
+			$local = str_starts_with( $link[2], '/' );
+			$label = 0 === $i && $block['total'] > 0 ? $link[0] . ' · ' . number_format_i18n( $block['total'] ) : $link[0];
+			$more .= '<a class="hs-cat-decks__more' . ( 0 === $i ? ' hs-cat-decks__more--main' : '' ) . '" href="' . esc_url( $local ? home_url( $link[2] ) : $link[2] ) . '"' . ( $local ? '' : ' target="_blank" rel="noopener"' ) . '>'
+				. esc_html( $label ) . ' <span aria-hidden="true">' . ( $local ? '→' : '↗' ) . '</span></a>';
+		}
+		return '<section class="hs-cat-aside hs-cat-decks" aria-labelledby="hs-cat-decks-title"><h2 class="hs-cat-decks__title" id="hs-cat-decks-title">Свежие колоды</h2>'
+			. '<ul class="hs-cat-decks__list">' . $list . '</ul>' . $more . '</section>';
+	}
+
+	/**
+	 * One deck: class crest, name, win rate, games, dust and date.
+	 *
+	 * @param array{title: string, url: string, class: string, dust: int, wins: int, losses: int, time: int} $deck       Deck.
+	 * @param string                                                                                         $crest_base Crest directory URL.
+	 * @param int                                                                                            $now        Current Unix time.
+	 */
+	private static function deck_row( array $deck, string $crest_base, int $now ): string {
+		$games = $deck['wins'] + $deck['losses'];
+		$meta  = array();
+		if ( $games > 0 ) {
+			$meta[] = '<b>' . esc_html( number_format_i18n( round( 100 * $deck['wins'] / $games, 1 ), 1 ) ) . '%</b> побед · ' . esc_html( number_format_i18n( $games ) ) . ' ' . esc_html( self::plural( $games, 'игра', 'игры', 'игр' ) );
+		}
+		if ( $deck['dust'] > 0 ) {
+			$meta[] = esc_html( number_format_i18n( $deck['dust'] ) ) . ' пыли';
+		}
+		$crest = '' !== $deck['class']
+			? '<img class="hs-cat-deck__crest" src="' . esc_url( $crest_base . $deck['class'] . '.webp' ) . '" width="32" height="32" alt="" loading="lazy" data-no-lazy="1">'
+			: '<span class="hs-cat-deck__crest"></span>';
+		$date  = $deck['time'] > 0 ? '<time class="hs-cat-deck__date" datetime="' . esc_attr( gmdate( 'c', $deck['time'] ) ) . '">' . esc_html( self::date( $deck['time'], $now ) ) . '</time>' : '';
+		return '<a class="hs-cat-deck" href="' . esc_url( $deck['url'] ) . '">' . $crest . '<span class="hs-cat-deck__body"><span class="hs-cat-deck__name">' . esc_html( $deck['title'] ) . '</span>'
+			. '<span class="hs-cat-deck__meta">' . implode( ' · ', $meta ) . '</span></span>' . $date . '</a>';
+	}
+
+	/**
+	 * Shortcut cards above the hub list: decks, statistics.
+	 *
+	 * @param list<array{0: string, 1: string, 2: string}> $links Title, text and URL; a URL starting with / stays on the site.
+	 */
+	public static function links( array $links ): string {
+		if ( array() === $links ) {
+			return '';
+		}
+		$html = '';
+		foreach ( $links as $link ) {
+			$local = str_starts_with( $link[2], '/' );
+			$url   = $local ? home_url( $link[2] ) : $link[2];
+			$html .= '<li><a class="hs-cat-link" href="' . esc_url( $url ) . '"' . ( $local ? '' : ' target="_blank" rel="noopener"' ) . '>'
+				. '<b class="hs-cat-link__title">' . esc_html( $link[0] ) . '</b><span class="hs-cat-link__text">' . esc_html( $link[1] ) . '</span>'
+				. '<span class="hs-cat-link__go" aria-hidden="true">' . ( $local ? '→' : '↗' ) . '</span></a></li>';
+		}
+		return '<nav class="hs-cat-links" aria-label="Разделы"><ul>' . $html . '</ul></nav>';
 	}
 
 	/**
@@ -202,14 +345,20 @@ final class HS_Category_Archive_View {
 	 *
 	 * @param list<array{label: string, url: string, count: int|null, current: bool, crest: string}> $tabs       Tabs.
 	 * @param string                                                                                 $crest_base Crest directory URL.
+	 * @param string                                                                                 $label      Accessible name of the tab strip.
+	 * @param string                                                                                 $crests     Caption before the class crests (hub pages); empty for none.
 	 */
-	private static function tabs( array $tabs, string $crest_base ): string {
+	private static function tabs( array $tabs, string $crest_base, string $label, string $crests = '' ): string {
 		if ( array() === $tabs ) {
 			return '';
 		}
 		$html = '';
 		foreach ( $tabs as $tab ) {
 			$current = $tab['current'] ? ' aria-current="page"' : '';
+			if ( '' !== $tab['crest'] && '' !== $crests ) {
+				$html  .= '<span class="hs-cat-tabs__group" aria-hidden="true">' . esc_html( $crests ) . '</span>';
+				$crests = '';
+			}
 			if ( '' !== $tab['crest'] ) {
 				$html .= '<a class="hs-cat-tab hs-cat-tab--crest" href="' . esc_url( $tab['url'] ) . '" title="' . esc_attr( $tab['label'] ) . '"' . $current . '>'
 					. '<img src="' . esc_url( $crest_base . $tab['crest'] . '.webp' ) . '" width="28" height="28" alt="' . esc_attr( $tab['label'] ) . '" loading="lazy" data-no-lazy="1"></a>';
@@ -218,7 +367,7 @@ final class HS_Category_Archive_View {
 			$count = null !== $tab['count'] ? '<span class="hs-cat-tab__n">' . esc_html( number_format_i18n( $tab['count'] ) ) . '</span>' : '';
 			$html .= '<a class="hs-cat-tab" href="' . esc_url( $tab['url'] ) . '"' . $current . '>' . esc_html( $tab['label'] ) . $count . '</a>';
 		}
-		return '<nav class="hs-cat-tabs" aria-label="Рубрики"><div class="td-container"><div class="hs-cat-tabs__scroll">' . $html . '</div></div></nav>';
+		return '<nav class="hs-cat-tabs" aria-label="' . esc_attr( $label ) . '"><div class="td-container"><div class="hs-cat-tabs__scroll">' . $html . '</div></div></nav>';
 	}
 
 	/**

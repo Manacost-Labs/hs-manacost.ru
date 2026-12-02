@@ -344,22 +344,24 @@ final class HS_Category_Archive_Data {
 	 * Responsive featured image markup, or an empty string.
 	 *
 	 * @param WP_Post $post Post.
+	 * @param bool    $lead Image of the hub lead card.
 	 */
-	private static function image( WP_Post $post ): string {
+	public static function image( WP_Post $post, bool $lead = false ): string {
 		$id = (int) get_post_thumbnail_id( $post );
 		if ( $id <= 0 ) {
 			return '';
 		}
+		// The lead card of a hub page is the largest image above the fold: no lazy loading, a wider size.
 		return (string) wp_get_attachment_image(
 			$id,
-			'medium',
+			$lead ? 'large' : 'medium',
 			false,
 			array(
 				'class'        => 'hs-cat-row__img',
 				'alt'          => '',
-				'loading'      => 'lazy',
+				'loading'      => $lead ? 'eager' : 'lazy',
 				'decoding'     => 'async',
-				'sizes'        => '(max-width: 640px) 112px, 218px',
+				'sizes'        => $lead ? '(max-width: 640px) 100vw, 520px' : '(max-width: 640px) 112px, 218px',
 				'data-no-lazy' => '1',
 			)
 		);
