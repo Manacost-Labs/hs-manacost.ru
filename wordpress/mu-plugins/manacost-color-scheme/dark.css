@@ -1,0 +1,386 @@
+/*
+ * Manacost dark theme — direction A «Графит» (owner choice, 2026-12-02).
+ *
+ * Loaded only after a reader presses the header toggle. Every rule is scoped to
+ * html[data-hs-theme="dark"]; raw colours live only in the token block below.
+ * Images, ads and banners are never recoloured.
+ */
+
+html[data-hs-theme="dark"] {
+	color-scheme: dark;
+	--hs-dark-surface: #1b1f22;
+	--hs-dark-surface-2: #23282c;
+	--hs-dark-surface-3: #2c3236;
+	--hs-dark-line: #343b40;
+	--hs-dark-line-strong: #465056;
+	--hs-dark-ink: #e7eaec;
+	--hs-dark-ink-2: #c3c9cd;
+	--hs-dark-muted: #98a2a9;
+	--hs-dark-link: #79b8ec;
+	--hs-dark-link-hover: #a5d0f4;
+	--hs-dark-gold: #e0bd6e;
+	--hs-dark-gold-soft: #3a3121;
+	--hs-dark-gold-line: #5e4f2e;
+	--hs-dark-teal: #4fb6cf;
+	--hs-dark-navy: #0f3b50;
+	--hs-dark-note: #2a2620;
+	--hs-dark-note-line: #4a4234;
+	--hs-dark-on-accent: #ffffff;
+	--hs-dark-good: #62cf93;
+	--hs-dark-bad: #f08a7e;
+	/* Hand-picked article colours (most frequent inline values in recent posts). */
+	--hs-dark-ed-blue: #8fbfe8;
+	--hs-dark-ed-maroon: #f08a7e;
+	--hs-dark-ed-purple: #d59be6;
+	--hs-dark-ed-green: #5fd16a;
+	--hs-dark-ed-red: #ff6b5e;
+	--hs-dark-rarity-legendary: #f3a74d;
+	--hs-dark-rarity-epic: #cf95f2;
+	--hs-dark-rarity-rare: #73adff;
+	--hs-dark-rarity-common: #b8bec7;
+	--hs-dark-placeholder: #2c3236;
+}
+
+/* ---------- Newspaper frame: content column, article, sidebar ---------- */
+
+html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) {
+	--td_text_color: var(--hs-dark-ink);
+	--td_grid_border_color: var(--hs-dark-line);
+	background-color: var(--hs-dark-surface);
+	color: var(--hs-dark-ink-2);
+}
+
+html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) :is(.td-container-wrap, .tdc-row, .td-ss-main-sidebar, .td-ss-row, .td-pb-row) {
+	background-color: var(--hs-dark-surface);
+}
+
+html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) :is(p, li, td, th, dd, dt, blockquote, figcaption, label, .td-excerpt, .td-post-content) {
+	color: var(--hs-dark-ink-2);
+}
+
+html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) :is(strong, b, .td-post-content :is(h1, h2, h3, h4, h5, h6)) {
+	color: var(--hs-dark-ink);
+}
+
+/* Block titles sit either on the blue theme chip or on the dark surface: white reads on both. */
+html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) :is(.td-block-title, .td-block-title span, .td-pulldown-size, .block-title span) {
+	color: var(--hs-dark-on-accent) !important;
+}
+
+html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) .td_block_wrap :is(.entry-title a, .td-module-title a) {
+	color: var(--hs-dark-ink) !important;
+}
+
+html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) :is(.td-post-date, .td-module-date, .td-post-author-name, .td-author-name, .td-post-views, .td-module-comments, .wp-caption-text, .td-subcat-more, .td-subcat-more span, .td-subcat-link) {
+	color: var(--hs-dark-muted) !important;
+}
+
+/* The article header sits on the cover image and keeps its white meta line. */
+html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) .td-post-header :is(.td-post-date, .td-post-date time, .td-post-author-name, .td-post-views) {
+	color: var(--hs-dark-on-accent) !important;
+}
+
+/* Body links only: plugin listings keep their own (now dark-aware) title colours. */
+html[data-hs-theme="dark"] :is(.td-post-content, .td-page-content, .widget) a {
+	color: var(--hs-dark-link);
+}
+
+html[data-hs-theme="dark"] :is(.td-post-content, .td-page-content, .widget) a:hover {
+	color: var(--hs-dark-link-hover);
+}
+
+/* Titles printed over cover images stay white. */
+html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) :is(.td-module-meta-info, .td-big-grid-meta, .td-post-header .td-post-title) :is(h1, h2, h3, a, span, .entry-title, .td-module-title a) {
+	color: var(--hs-dark-on-accent) !important;
+}
+
+html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) :is(hr, table, td, th, .block-title, .td-block-title-wrap .block-title) {
+	border-color: var(--hs-dark-line-strong) !important;
+}
+
+html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) :is(table thead th, table tr:nth-child(even) td) {
+	background-color: var(--hs-dark-surface-2) !important;
+}
+
+html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article, .td-drop-down-search) :is(input, select, textarea) {
+	border-color: var(--hs-dark-line-strong) !important;
+	background-color: var(--hs-dark-surface-2) !important;
+	color: var(--hs-dark-ink) !important;
+}
+
+html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) ::placeholder {
+	color: var(--hs-dark-muted);
+}
+
+html[data-hs-theme="dark"] .td-drop-down-search {
+	background-color: var(--hs-dark-surface) !important;
+}
+
+/* Pagination (Newspaper and the category pager). */
+html[data-hs-theme="dark"] :is(.page-numbers, .hs-cat-pages a, .hs-cat-pages span) {
+	border-color: var(--hs-dark-line-strong) !important;
+	background-color: var(--hs-dark-surface-2) !important;
+	color: var(--hs-dark-ink) !important;
+}
+
+html[data-hs-theme="dark"] .page-numbers.current {
+	background-color: var(--hs-dark-navy) !important;
+	color: var(--hs-dark-on-accent) !important;
+}
+
+/* ---------- Shortcodes Ultimate (notes, spoilers, quotes) ---------- */
+
+html[data-hs-theme="dark"] :is(.su-spoiler, .su-spoiler-content) {
+	border-color: var(--hs-dark-line) !important;
+	background-color: var(--hs-dark-surface) !important;
+}
+
+html[data-hs-theme="dark"] .su-spoiler-title {
+	border-color: var(--hs-dark-line) !important;
+	background-color: var(--hs-dark-surface-2) !important;
+	color: var(--hs-dark-ink) !important;
+}
+
+html[data-hs-theme="dark"] :is(.su-note, .su-note-inner) {
+	border-color: var(--hs-dark-note-line) !important;
+	background-color: var(--hs-dark-note) !important;
+	color: var(--hs-dark-ink-2) !important;
+}
+
+html[data-hs-theme="dark"] .su-quote-inner {
+	color: var(--hs-dark-ink-2) !important;
+}
+
+/* ---------- Inline article colours (the toggle script lifts the long tail) ---------- */
+
+html[data-hs-theme="dark"] .td-post-content :is([style*="color: #000000"], [style*="color:#000000"], [style*="color: #0e0e0e"], [style*="color: #111111"], [style*="color: #333333"]) {
+	color: var(--hs-dark-ink) !important;
+}
+
+html[data-hs-theme="dark"] .td-post-content :is([style*="color: #003366"], [style*="color:#003366"]) {
+	color: var(--hs-dark-ed-blue) !important;
+}
+
+html[data-hs-theme="dark"] .td-post-content [style*="color: #800000"] {
+	color: var(--hs-dark-ed-maroon) !important;
+}
+
+html[data-hs-theme="dark"] .td-post-content [style*="color: #800080"] {
+	color: var(--hs-dark-ed-purple) !important;
+}
+
+html[data-hs-theme="dark"] .td-post-content [style*="color: #00ab00"] {
+	color: var(--hs-dark-ed-green) !important;
+}
+
+html[data-hs-theme="dark"] .td-post-content [style*="color: #ff0000"] {
+	color: var(--hs-dark-ed-red) !important;
+}
+
+html[data-hs-theme="dark"] .td-post-content :is([style*="background-color: #ecdab3"], [style*="background-color: #e8e6e0"], [style*="background-color: #f0e5d3"], [style*="background-color: #f6eddc"], [style*="background-color:#ecdab3"], [style*="background-color:#e8e6e0"], [style*="background-color:#f0e5d3"], [style*="background-color:#f6eddc"]) {
+	background-color: var(--hs-dark-note) !important;
+}
+
+html[data-hs-theme="dark"] .td-post-content [style*="border-color"] {
+	border-color: var(--hs-dark-note-line) !important;
+}
+
+html[data-hs-theme="dark"] .td-post-content .hs-card-tooltip.hs-rarity-legendary {
+	color: var(--hs-dark-rarity-legendary) !important;
+}
+
+html[data-hs-theme="dark"] .td-post-content .hs-card-tooltip.hs-rarity-epic {
+	color: var(--hs-dark-rarity-epic) !important;
+}
+
+html[data-hs-theme="dark"] .td-post-content .hs-card-tooltip.hs-rarity-rare {
+	color: var(--hs-dark-rarity-rare) !important;
+}
+
+html[data-hs-theme="dark"] .td-post-content .hs-card-tooltip.hs-rarity-common {
+	color: var(--hs-dark-rarity-common) !important;
+}
+
+/* ---------- Article cards, Google source, RSYA frame ---------- */
+
+html[data-hs-theme="dark"] :is(.hs-article-card, .hs-article-card__link, [class*="hs-google-source"], .manacost-rsya-inline) {
+	border-color: var(--hs-dark-line) !important;
+	background-color: var(--hs-dark-surface-2) !important;
+	color: var(--hs-dark-ink) !important;
+}
+
+html[data-hs-theme="dark"] .hs-article-card__date {
+	color: var(--hs-dark-muted) !important;
+}
+
+/* ---------- Deck feed (wp-manacost-decks_old) ---------- */
+
+html[data-hs-theme="dark"] :is(.hs-decks-container-server, .hs-decks-filters-server) {
+	--hs-feed-ink: var(--hs-dark-ink);
+	--hs-feed-navy: var(--hs-dark-navy);
+	--hs-feed-blue: var(--hs-dark-teal);
+	--hs-feed-gold: var(--hs-dark-gold);
+	--hs-feed-wash: var(--hs-dark-surface-3);
+	--hs-feed-field: var(--hs-dark-surface);
+	--hs-feed-line: var(--hs-dark-line-strong);
+	--hs-feed-line-soft: var(--hs-dark-line);
+	--hs-feed-muted: var(--hs-dark-muted);
+	--hs-feed-focus: var(--hs-dark-teal);
+}
+
+html[data-hs-theme="dark"] :is(.deck-card, .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card)) {
+	--mc-card-ink: var(--hs-dark-ink);
+	--mc-card-navy: var(--hs-dark-navy);
+	--mc-card-blue: var(--hs-dark-teal);
+	--mc-card-gold: var(--hs-dark-gold);
+	--mc-card-gold-dark: var(--hs-dark-gold);
+	--mc-card-paper: var(--hs-dark-surface-2);
+	--mc-card-wash: var(--hs-dark-surface-3);
+	--mc-card-line: var(--hs-dark-line);
+	--mc-card-muted: var(--hs-dark-muted);
+	--mc-card-focus: var(--hs-dark-teal);
+}
+
+html[data-hs-theme="dark"] :is(.hs-decks-filters-server, .deck-card.deck-single, .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card)) {
+	border-color: var(--hs-dark-line) !important;
+	background-color: var(--hs-dark-surface-2) !important;
+	box-shadow: none !important;
+}
+
+html[data-hs-theme="dark"] .hs-decks-filters-server .hs-chip-body {
+	background-color: var(--hs-dark-surface-2);
+}
+
+html[data-hs-theme="dark"] .hs-decks-filters-server .hs-filter-chips--modes .hs-chip-body {
+	background-color: transparent;
+}
+
+html[data-hs-theme="dark"] .hs-decks-filters-server .hs-chip input:checked + .hs-chip-body {
+	border-color: var(--hs-dark-teal);
+	background-color: var(--hs-dark-navy);
+	color: var(--hs-dark-on-accent);
+}
+
+html[data-hs-theme="dark"] .hs-decks-filters-server .hs-filter-field :is(input, select):focus {
+	background-color: var(--hs-dark-surface);
+}
+
+html[data-hs-theme="dark"] :is(.hs-filter-toggle, .hs-page-btn) {
+	border-color: var(--hs-dark-line-strong) !important;
+	background: var(--hs-dark-surface-3) !important;
+	color: var(--hs-dark-ink) !important;
+}
+
+html[data-hs-theme="dark"] .hs-page-btn.active {
+	border-color: var(--hs-dark-teal) !important;
+	background: var(--hs-dark-navy) !important;
+	color: var(--hs-dark-on-accent) !important;
+}
+
+html[data-hs-theme="dark"] .hs-filter-link {
+	border-color: transparent !important;
+	background: transparent !important;
+	color: var(--hs-dark-link) !important;
+}
+
+html[data-hs-theme="dark"] .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-meta .deck-mode {
+	border-color: var(--hs-dark-line-strong);
+	background: var(--hs-dark-surface-3);
+	color: var(--hs-dark-ink);
+}
+
+html[data-hs-theme="dark"] .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-meta .deck-dust {
+	border-color: var(--hs-dark-gold-line);
+	background: var(--hs-dark-gold-soft);
+	color: var(--hs-dark-gold);
+}
+
+html[data-hs-theme="dark"] .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-archetype-link {
+	border-color: var(--hs-dark-gold-line) !important;
+	background: var(--hs-dark-gold-soft) !important;
+	color: var(--hs-dark-ink) !important;
+}
+
+html[data-hs-theme="dark"] .deck-archetype-link-meta {
+	color: var(--hs-dark-muted) !important;
+}
+
+html[data-hs-theme="dark"] .deck-stat-value {
+	color: var(--hs-dark-teal);
+}
+
+html[data-hs-theme="dark"] .winrate-good {
+	color: var(--hs-dark-good) !important;
+}
+
+html[data-hs-theme="dark"] .winrate-bad {
+	color: var(--hs-dark-bad) !important;
+}
+
+/* ---------- Arena feed (manacost-arena-feed) ---------- */
+
+html[data-hs-theme="dark"] .maf-arena-feed {
+	--maf-ink: var(--hs-dark-ink);
+	--maf-muted: var(--hs-dark-muted);
+	--maf-navy: var(--hs-dark-navy);
+	--maf-navy-hover: var(--hs-dark-surface-3);
+	--maf-teal: var(--hs-dark-teal);
+	--maf-gold: var(--hs-dark-gold);
+	--maf-line: var(--hs-dark-line-strong);
+	--maf-line-soft: var(--hs-dark-line);
+	--maf-field: var(--hs-dark-surface);
+	--maf-soft: var(--hs-dark-surface-3);
+}
+
+html[data-hs-theme="dark"] .maf-arena-feed :is(.maf-filters, .maf-chip, .maf-card, .maf-page-btn) {
+	background-color: var(--hs-dark-surface-2);
+}
+
+/* ---------- Category archive (hs-manacost-category-archive) ---------- */
+
+html[data-hs-theme="dark"] :is(.hs-cat, .hs-cat-body) {
+	--hs-cat-ink: var(--hs-dark-ink);
+	--hs-cat-meta: var(--hs-dark-muted);
+	--hs-cat-line: var(--hs-dark-line);
+	--hs-cat-line-2: var(--hs-dark-line-strong);
+	--hs-cat-vip: var(--hs-dark-gold);
+}
+
+html[data-hs-theme="dark"] :is(.hs-cat, .hs-cat .hs-cat-tabs, .hs-cat-body .hs-cat-more__btn) {
+	background-color: var(--hs-dark-surface);
+}
+
+html[data-hs-theme="dark"] .hs-cat .hs-cat-tab {
+	color: var(--hs-dark-ink-2);
+}
+
+html[data-hs-theme="dark"] .hs-cat :is(.hs-cat-tab:hover, .hs-cat-tab[aria-current="page"]) {
+	color: var(--hs-dark-link);
+}
+
+html[data-hs-theme="dark"] .hs-cat-body .hs-cat-sort a:not([aria-current="page"]) {
+	color: var(--hs-dark-ink-2);
+}
+
+html[data-hs-theme="dark"] .hs-cat-body .hs-cat-row__thumb {
+	background-color: var(--hs-dark-placeholder);
+}
+
+/* ---------- Reader: comments, favourites, cabinet (hs-manacost-reader) ---------- */
+
+html[data-hs-theme="dark"] .mc-reader-ui {
+	color-scheme: dark;
+	--mc-r-background: var(--hs-dark-surface);
+	--mc-r-surface: var(--hs-dark-surface-2);
+	--mc-r-surface-subtle: var(--hs-dark-surface-3);
+	--mc-r-ink: var(--hs-dark-ink);
+	--mc-r-muted: var(--hs-dark-muted);
+	--mc-r-primary: var(--hs-dark-gold);
+	--mc-r-primary-hover: var(--hs-dark-link-hover);
+	--mc-r-primary-soft: var(--hs-dark-gold-soft);
+	--mc-r-outline: var(--hs-dark-line-strong);
+	--mc-r-outline-subtle: var(--hs-dark-line);
+	--mc-r-focus: var(--hs-dark-teal);
+	--mc-r-success: var(--hs-dark-good);
+	--mc-r-error: var(--hs-dark-bad);
+}

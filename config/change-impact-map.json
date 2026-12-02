@@ -518,6 +518,16 @@
       "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/manacost-color-scheme.php", "wordpress/mu-plugins/manacost-color-scheme/**", "tests/test_color_scheme.py"],
+      "owner": "public-color-scheme",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "skills": ["newspaper-tagdiv", "wordpress-redesign-system", "wordpress-responsive-experience", "wordpress-accessibility", "wp-plugin-development"],
+      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/manacost-mobile-layout.php", "wordpress/mu-plugins/manacost-mobile-layout/**", "tests/test_mobile_layout.py"],
       "owner": "public-mobile-layout",
       "classified": true,
