@@ -454,6 +454,15 @@
 }
 
 /* More and page numbers */
+.hs-cat-body .hs-cat-list {
+	scroll-margin-top: 72px;
+}
+
+.hs-cat-loading .hs-cat-body .hs-cat-list {
+	cursor: progress;
+	opacity: 0.6;
+}
+
 .hs-cat-body .hs-cat-more {
 	margin-top: 24px;
 	text-align: center;

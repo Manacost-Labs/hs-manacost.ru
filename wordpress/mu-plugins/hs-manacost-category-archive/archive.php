@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Category_Archive {
 
-	public const VERSION = '1.0.0';
+	public const VERSION = '1.1.0';
 	public const POPULAR = 'popular';
 
 	/** Bundled card art: width and height of the large file, horizontal focus on phones (%). */
