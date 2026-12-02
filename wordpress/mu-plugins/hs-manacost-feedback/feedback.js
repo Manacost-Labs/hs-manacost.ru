@@ -292,8 +292,10 @@
 	}
 
 	form.addEventListener( 'input', function ( event ) {
+		// The counter appears only near the limit.
 		if ( 'body' === event.target.name ) {
 			counter.textContent = event.target.value.length + ' / 4000';
+			counter.hidden = event.target.value.length < 3500;
 		}
 		if ( 'true' === event.target.getAttribute( 'aria-invalid' ) ) {
 			event.target.removeAttribute( 'aria-invalid' );
@@ -414,7 +416,7 @@
 		} );
 		attached = [];
 		renderFiles();
-		counter.textContent = '0 / 4000';
+		counter.hidden = true;
 		setKind( kind );
 		loadedAt = Date.now();
 		ok.hidden = true;

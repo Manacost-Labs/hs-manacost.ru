@@ -41,7 +41,8 @@ check(await root.locator('[name=with_client]').isVisible(), 'Browser details che
 // ?type=idea switches labels, placeholders and tips.
 await page.goto(`${base}/feedback/?type=idea`);
 check(await root.getAttribute('data-kind') === 'idea' && await root.locator('input[value=idea]').isChecked(), '?type=idea preselects an idea');
-check(await root.locator('.mcf-tips[data-for=idea]').isVisible() && await root.locator('.mcf-tips[data-for=bug]').isHidden(), 'Idea tips are shown');
+check(await root.locator('[name=page_url]').isHidden(), 'Page link is asked only for bugs');
+check(!(await root.textContent()).includes('МБ') && await root.locator('.mcf-cnt').isHidden(), 'No limits fine print or idle counter on the page');
 check(await root.locator('[name=with_client]').isHidden(), 'Browser details are not offered for ideas');
 check((await root.locator('[name=title]').getAttribute('placeholder')).includes('фильтр'), 'Idea placeholder is used');
 await page.screenshot({ path: `${shots}/idea-1440.png`, fullPage: true });

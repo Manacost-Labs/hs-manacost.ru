@@ -3106,7 +3106,7 @@
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/mu-plugins/hs-manacost-feedback/render.php",
-        "line": 30
+        "line": 29
       },
       {
         "name": "hs_jobs",
