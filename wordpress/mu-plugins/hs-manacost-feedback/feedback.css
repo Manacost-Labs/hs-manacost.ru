@@ -1,5 +1,7 @@
 /* Feedback page (hs-manacost-feedback). Scoped to #mc-feedback; the first rule hides the theme page title above our header. */
 body:has(#mc-feedback) .td-page-header{display:none}
+/* The form is short: keep only the first two sidebar widgets (latest articles, Boosty) so the column ends beside it. */
+body:has(#mc-feedback) .td-main-sidebar .td-ss-main-sidebar > :nth-child(n+3 of .widget, .td_block_widget){display:none}
 #mc-feedback{
   --navy:#0d3c5b;--navy-2:#082a41;--blue:#2a77bf;--gold:#dd8500;--gold-2:#b75500;--amber:#ffcd3f;--red:#ea1717;--green:#1f9d55;
   --ink:#141414;--text:#3a3a3a;--muted:#6f6f6f;--line:#e7e9ec;--soft:#f5f6f8;

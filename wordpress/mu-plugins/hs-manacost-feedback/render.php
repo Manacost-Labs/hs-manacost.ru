@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 final class HS_Feedback_Render {
 
 	public const SHORTCODE = 'hs_feedback';
-	public const VERSION   = '1.0.0';
+	public const VERSION   = '1.0.1';
 
 	/** SVG path data for the safelisted icons. */
 	private const ICON_PATHS = array(
