@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Category_Archive {
 
-	public const VERSION = '1.0.0';
+	public const VERSION = '1.1.0';
 	public const POPULAR = 'popular';
 
 	/** Bundled card art: width and height of the large file, horizontal focus on phones (%). */
@@ -55,6 +55,7 @@ final class HS_Category_Archive {
 		add_filter( 'wp_robots', array( self::class, 'robots' ), 1000 );
 		add_filter( 'aioseo_robots_meta', array( self::class, 'aioseo_robots' ) );
 		add_action( 'transition_post_status', array( self::class, 'forget' ), 10, 3 );
+		HS_Category_Archive_Hubs::register();
 	}
 
 	/**
@@ -98,13 +99,13 @@ final class HS_Category_Archive {
 	}
 
 	/**
-	 * Keep the «Популярные» variant out of the index; its canonical is the rubric itself.
+	 * Keep the «Популярные» variant (and hub filters and deeper pages) out of the index; the canonical is the first page.
 	 *
 	 * @param array<string, bool|string> $robots Robots directives.
 	 * @return array<string, bool|string>
 	 */
 	public static function robots( array $robots ): array {
-		if ( is_category() && self::POPULAR === self::sort() ) {
+		if ( self::is_variant() ) {
 			unset( $robots['index'], $robots['max-image-preview'], $robots['max-snippet'], $robots['max-video-preview'] );
 			$robots['noindex'] = true;
 			$robots['follow']  = true;
@@ -120,16 +121,21 @@ final class HS_Category_Archive {
 	 */
 	public static function aioseo_robots( $attributes ): array {
 		$attributes = is_array( $attributes ) ? $attributes : array();
-		if ( is_category() && self::POPULAR === self::sort() ) {
+		if ( self::is_variant() ) {
 			$attributes['noindex'] = 'noindex';
 			unset( $attributes['index'] );
 		}
 		return $attributes;
 	}
 
-	/** Scoped stylesheet and the «Показать ещё» script, only on category pages. */
+	/** Whether this page repeats another one: «Популярные» order, or a hub filter or deeper page. */
+	private static function is_variant(): bool {
+		return ( is_category() && self::POPULAR === self::sort() ) || HS_Category_Archive_Hubs::is_variant();
+	}
+
+	/** Scoped stylesheet and the «Показать ещё» script, only on category and hub pages. */
 	public static function enqueue(): void {
-		if ( ! self::is_request() ) {
+		if ( ! self::is_request() && ! HS_Category_Archive_Hubs::is_request() ) {
 			return;
 		}
 		$base = plugin_dir_url( __FILE__ );
@@ -156,6 +162,7 @@ final class HS_Category_Archive {
 	public static function forget( string $new_status, string $old_status, WP_Post $post ): void {
 		if ( 'post' === $post->post_type && ( 'publish' === $new_status || 'publish' === $old_status ) ) {
 			HS_Category_Archive_Data::forget_post( $post->ID );
+			HS_Category_Archive_Hubs::forget();
 		}
 	}
 
@@ -171,15 +178,39 @@ final class HS_Category_Archive {
 			return array();
 		}
 
-		$now   = time();
-		$sort  = self::sort();
-		$stats = HS_Category_Archive_Data::stats( $term );
-		if ( 'new' === $sort ) {
+		$url  = get_term_link( $term );
+		$url  = is_string( $url ) ? $url : home_url( '/' );
+		$page = self::model( $term, $wp_query, max( 1, (int) get_query_var( 'paged' ) ), $url );
+		if ( 'new' === $page['sort'] ) {
 			// The main query counts exactly what the list shows.
-			$stats['total'] = (int) $wp_query->found_posts;
+			$page['stats']['total'] = (int) $wp_query->found_posts;
 		}
-		$paged = max( 1, (int) get_query_var( 'paged' ) );
-		$max   = (int) $wp_query->max_num_pages;
+		$class = HS_Category_Archive_Data::class_key( $term );
+
+		return $page + array(
+			'title'       => $term->name,
+			'description' => trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( term_description( $term->term_id ) ) ) ),
+			'crumbs'      => HS_Category_Archive_Data::crumbs( $term ),
+			'crest'       => '' !== $class ? $page['crest_base'] . $class . '.webp' : '',
+			'tabs'        => HS_Category_Archive_Data::tabs( $term, $page['stats']['total'] ),
+			'sidebar'     => self::has_sidebar( $term ),
+		);
+	}
+
+	/**
+	 * Header art, counters, rows, sort switch and paging of one page of a rubric listing.
+	 *
+	 * Shared by category pages and the hub pages built on a rubric (HS_Category_Archive_Hubs).
+	 *
+	 * @param WP_Term  $term  Rubric.
+	 * @param WP_Query $query Query of the listed page.
+	 * @param int      $paged Current page number.
+	 * @param string   $url   First page URL of this listing, without the sort argument.
+	 * @return array<string, mixed>
+	 */
+	public static function model( WP_Term $term, WP_Query $query, int $paged, string $url ): array {
+		$now   = time();
+		$max   = (int) $query->max_num_pages;
 		$links = paginate_links(
 			array(
 				'type'      => 'array',
@@ -191,38 +222,29 @@ final class HS_Category_Archive {
 				'next_text' => '<span aria-hidden="true">›</span><span class="screen-reader-text">Следующая страница</span>',
 			)
 		);
-		$url   = get_term_link( $term );
-		$url   = is_string( $url ) ? $url : home_url( '/' );
 		$base  = plugin_dir_url( __FILE__ );
-		$class = HS_Category_Archive_Data::class_key( $term );
 
-		// The main query holds post objects; ID-only queries never reach this template.
-		$posts = array_values( array_filter( $wp_query->posts, static fn( $post ): bool => $post instanceof WP_Post ) );
+		// The listing queries hold post objects; ID-only queries never reach this template.
+		$posts = array_values( array_filter( $query->posts, static fn( $post ): bool => $post instanceof WP_Post ) );
 		if ( function_exists( 'update_post_thumbnail_cache' ) ) {
-			update_post_thumbnail_cache( $wp_query );
+			update_post_thumbnail_cache( $query );
 		}
 
 		return array(
-			'now'         => $now,
-			'title'       => $term->name,
-			'description' => trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( term_description( $term->term_id ) ) ) ),
-			'crumbs'      => HS_Category_Archive_Data::crumbs( $term ),
-			'art'         => self::art( HS_Category_Archive_Data::art_key( $term ), $base ),
-			'crest'       => '' !== $class ? $base . 'crests/' . $class . '.webp' : '',
-			'crest_base'  => $base . 'crests/',
-			'stats'       => $stats,
-			'tabs'        => HS_Category_Archive_Data::tabs( $term, $stats['total'] ),
-			'rows'        => HS_Category_Archive_Data::rows( $posts, $term, $now ),
-			'sort'        => $sort,
-			'sort_urls'   => array(
+			'now'        => $now,
+			'art'        => self::art( HS_Category_Archive_Data::art_key( $term ), $base ),
+			'crest_base' => $base . 'crests/',
+			'stats'      => HS_Category_Archive_Data::stats( $term ),
+			'rows'       => HS_Category_Archive_Data::rows( $posts, $term, $now ),
+			'sort'       => self::sort(),
+			'sort_urls'  => array(
 				'new'     => $url,
 				'popular' => add_query_arg( 'sort', self::POPULAR, $url ),
 			),
-			'paged'       => $paged,
-			'max_pages'   => $max,
-			'page_links'  => is_array( $links ) ? $links : array(),
-			'next_url'    => $paged < $max ? get_pagenum_link( $paged + 1 ) : '',
-			'sidebar'     => self::has_sidebar( $term ),
+			'paged'      => $paged,
+			'max_pages'  => $max,
+			'page_links' => is_array( $links ) ? $links : array(),
+			'next_url'   => $paged < $max ? get_pagenum_link( $paged + 1 ) : '',
 		);
 	}
 

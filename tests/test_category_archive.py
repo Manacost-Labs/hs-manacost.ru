@@ -43,7 +43,14 @@ class CategoryArchiveTest(unittest.TestCase):
         source = (PLUGIN / "archive.php").read_text(encoding="utf-8")
         self.assertIn("add_filter( 'template_include', array( self::class, 'template' ), 100 )", source)
         self.assertIn("HS_CATEGORY_ARCHIVE_DISABLED", source)
-        self.assertIn("if ( ! self::is_request() )", source)
+        self.assertIn("if ( ! self::is_request() && ! HS_Category_Archive_Hubs::is_request() )", source)
+        hubs = (PLUGIN / "hubs.php").read_text(encoding="utf-8")
+        self.assertIn("add_filter( 'template_include', array( self::class, 'template' ), 100 )", hubs)
+        self.assertIn("DISABLE_OPTION", hubs)
+        self.assertIn("set_404()", hubs)
+        hub_template = (PLUGIN / "hub-template.php").read_text(encoding="utf-8")
+        for call in ("get_header();", "get_sidebar();", "get_footer();"):
+            self.assertIn(call, hub_template)
         template = (PLUGIN / "template.php").read_text(encoding="utf-8")
         for call in ("get_header();", "get_sidebar();", "get_footer();"):
             self.assertIn(call, template)

@@ -19,6 +19,8 @@ function apply_filters( $hook, $value, ...$args ) { return isset( $GLOBALS['filt
 function wp_unslash( $v ) { return $v; }
 function sanitize_key( $v ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $v ) ); }
 function is_category() { return $GLOBALS['is_category'] ?? true; }
+function is_page( $slugs = '' ) { return false; }
+function is_feed() { return false; }
 function get_transient( $k ) { return $GLOBALS['transients'][ $k ] ?? false; }
 function set_transient( $k, $v, $ttl ) { $GLOBALS['transients'][ $k ] = $v; return true; }
 function delete_transient( $k ) { unset( $GLOBALS['transients'][ $k ] ); return true; }
@@ -87,6 +89,7 @@ $GLOBALS['P'] = $P;
 $root = dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-category-archive';
 require $root . '/data.php';
 require $root . '/view.php';
+require $root . '/hubs.php';
 require $root . '/archive.php';
 
 // Art: class hero, mode art inherited by sub-rubrics, hero line-up elsewhere; a bad filter value is ignored.
@@ -197,5 +200,56 @@ check( array( 'hs_cat_stats_26' ) === array_keys( $GLOBALS['transients'] ), 'for
 function get_option( $name ) { return 'td_011' === $name ? array( 'tds_category_sidebar_pos' => '', 'category_options' => array( 2006 => array( 'tdc_sidebar_pos' => 'no_sidebar' ) ) ) : false; }
 $has_sidebar = new ReflectionMethod( HS_Category_Archive::class, 'has_sidebar' );
 check( false === $has_sidebar->invoke( null, $T[2006] ) && true === $has_sidebar->invoke( null, $T[26] ), 'sidebar settings' );
+
+// Hub pages: allowlisted filters, counters with parent rubrics, tabs and URLs.
+check( 'meta' === HS_Category_Archive_Hubs::filter( 'viprazdel', 'meta' ) && 'paladin' === HS_Category_Archive_Hubs::filter( 'volnyj', 'paladin' ), 'known filters' );
+check( '' === HS_Category_Archive_Hubs::filter( 'viprazdel', 'kolody' ) && '' === HS_Category_Archive_Hubs::filter( 'volnyj', '../x' ) && '' === HS_Category_Archive_Hubs::filter( 'nope', 'meta' ), 'unknown filters fall back to «Все»' );
+check( array( 'novosti', 'bluepost', 'new-dopolnenie' ) === HS_Category_Archive_Hubs::filter_rubrics( 'volnyj', 'novosti' ) && array( 'zhrec' ) === HS_Category_Archive_Hubs::filter_rubrics( 'volnyj', 'priest' ) && array() === HS_Category_Archive_Hubs::filter_rubrics( 'volnyj', '' ), 'filter rubrics' );
+$tally = HS_Category_Archive_Hubs::tally(
+	array(
+		1 => array( 'vip', 'meta-game' ),
+		2 => array( 'vip', 'mage-hearthstone', 'gajdy-hearthstone' ),
+		3 => array( 'vip', 'mage-hearthstone', 'gajdy-hearthstone', 'meta-game' ),
+		4 => array( 'vip', 'warrior-hearthstone', 'gajdy-hearthstone' ),
+	),
+	'viprazdel'
+);
+check( 4 === $tally[''] && 2 === $tally['meta'] && 3 === $tally['gaidy'] && 0 === $tally['polya'] && 2 === $tally['mage'] && 1 === $tally['warrior'], 'tally: ' . json_encode( $tally ) );
+$tabs = HS_Category_Archive_Hubs::tabs( 'viprazdel', $tally, '', 'https://example.test/viprazdel/' );
+check( array( 'Все', 'Мета-отчёты', 'Гайды', 'Маг' ) === array_column( $tabs, 'label' ), 'empty filters and single-post classes are hidden: ' . implode( ',', array_column( $tabs, 'label' ) ) );
+check( $tabs[0]['current'] && 'https://example.test/viprazdel/?f=meta' === $tabs[1]['url'] && 'mage' === $tabs[3]['crest'] && null === $tabs[3]['count'], 'hub tab URLs and crests' );
+$tabs = HS_Category_Archive_Hubs::tabs( 'viprazdel', $tally, 'warrior', 'https://example.test/viprazdel/' );
+check( ! $tabs[0]['current'] && 'warrior' === end( $tabs )['crest'] && end( $tabs )['current'], 'the current class stays visible' );
+check( 'https://example.test/x/?a=1&f=meta' === HS_Category_Archive_Hubs::url( 'https://example.test/x/?a=1', 'meta' ) && 'https://example.test/x/' === HS_Category_Archive_Hubs::url( 'https://example.test/x/', '' ), 'hub URLs' );
+foreach ( HS_Category_Archive_Hubs::HUBS as $hub ) {
+	foreach ( $hub['links'] as $link ) {
+		check( str_starts_with( $link[2], '/' ) || str_starts_with( $link[2], 'https://' ), 'hub link URL: ' . $link[2] );
+	}
+}
+
+// Hub markup: lead card, shortcut cards, subscription button, filter strip name.
+$hub_page = array_merge(
+	$page,
+	array(
+		'rows' => $rows, 'sort' => 'new', 'paged' => 1, 'max_pages' => 2, 'next_url' => 'https://example.test/volnyj/page/2/',
+		'lead' => true, 'tabs_label' => 'Фильтр материалов', 'empty' => 'По этому фильтру пока нет материалов.',
+		'cta' => array( 'url' => 'https://boosty.to/kolodahearthstone', 'label' => 'Подписаться <b>', 'note' => 'через Boosty' ),
+	)
+);
+$list = HS_Category_Archive_View::listing( $hub_page );
+check( 1 === substr_count( $list, 'hs-cat-lead' ) && (bool) preg_match( '#<article class="hs-cat-row hs-cat-lead">.*?<h2 class="hs-cat-row__title">#s', $list ) && 1 === substr_count( $list, '<h3 class="hs-cat-row__title">' ), 'first row is the lead card with an h2' );
+check( strpos( $list, 'hs-cat-lead' ) < strpos( $list, 'hs-cat-month' ), 'lead comes before the month groups' );
+$hub_page['paged'] = 2;
+check( ! str_contains( HS_Category_Archive_View::listing( $hub_page ), 'hs-cat-lead' ), 'no lead card on page 2' );
+$hub_page['paged'] = 1; $hub_page['sort'] = 'popular';
+check( ! str_contains( HS_Category_Archive_View::listing( $hub_page ), 'hs-cat-lead' ), 'no lead card in popular order' );
+$hub_page['rows'] = array();
+check( str_contains( HS_Category_Archive_View::listing( $hub_page ), 'По этому фильтру пока нет материалов.' ), 'hub empty text' );
+$head = HS_Category_Archive_View::head( $hub_page );
+check( str_contains( $head, 'class="hs-cat-head__btn" href="https://boosty.to/kolodahearthstone" target="_blank" rel="noopener">Подписаться &lt;b&gt;</a>' ) && str_contains( $head, 'aria-label="Фильтр материалов"' ), 'CTA and filter strip' );
+check( ! str_contains( HS_Category_Archive_View::head( $page ), 'hs-cat-head__btn' ) && str_contains( HS_Category_Archive_View::head( $page ), 'aria-label="Рубрики"' ), 'category pages keep their header' );
+$links = HS_Category_Archive_View::links( HS_Category_Archive_Hubs::HUBS['volnyj']['links'] );
+check( str_contains( $links, 'href="https://example.test/hearthstone-top-decks/?hs_mode=volnyj">' ) && 1 === substr_count( $links, 'target="_blank" rel="noopener"' ) && 2 === substr_count( $links, '<li>' ), 'shortcut cards: local link stays, external opens in a new tab' );
+check( '' === HS_Category_Archive_View::links( array() ), 'no shortcut cards' );
 
 echo "PASS\n";

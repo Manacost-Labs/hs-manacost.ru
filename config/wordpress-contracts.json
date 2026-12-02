@@ -1672,6 +1672,13 @@
         "line": 173
       },
       {
+        "name": "hs_category_hubs_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-category-archive/hubs.php",
+        "line": 81
+      },
+      {
         "name": "hs_decks_announcement_button_text",
         "resolved": true,
         "api": "get_option",
@@ -2368,6 +2375,13 @@
         "name": "posts_per_page",
         "resolved": true,
         "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-category-archive/hubs.php",
+        "line": 350
+      },
+      {
+        "name": "posts_per_page",
+        "resolved": true,
+        "api": "get_option",
         "file": "wordpress/plugins/manacost-shortcodes/includes/shortcodes/posts.php",
         "line": 34
       },
@@ -2663,7 +2677,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/archive.php",
-        "line": 289
+        "line": 311
       },
       {
         "name": "thumbnail_size_h",

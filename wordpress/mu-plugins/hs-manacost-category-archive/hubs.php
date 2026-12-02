@@ -1,0 +1,423 @@
+<?php
+/**
+ * Hub pages built on a rubric: «VIP-раздел» (/viprazdel/) and «Вольный формат» (/volnyj/).
+ *
+ * The pages keep their URLs and SEO settings; their tagDiv layout is replaced with the category page
+ * design plus filters by material type and class, a lead card and, for VIP, the Boosty subscription.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Template switch, filtered query and model of the hub pages.
+ *
+ * Kill switch without a deploy: `wp option update hs_category_hubs_disabled 1` returns the tagDiv layout.
+ */
+final class HS_Category_Archive_Hubs {
+
+	/** Option that switches the hub pages back to their tagDiv layout. */
+	public const DISABLE_OPTION = 'hs_category_hubs_disabled';
+
+	/** Query argument of the filter tabs. */
+	public const FILTER_ARG = 'f';
+
+	public const COUNTS_TTL = 30 * MINUTE_IN_SECONDS;
+
+	public const BOOSTY_URL = 'https://boosty.to/kolodahearthstone';
+
+	/**
+	 * Page slug => rubric slug, header copy, type filters (key => [label, rubric slugs]), shortcut links
+	 * ([title, text, url]) and whether the header offers the Boosty subscription.
+	 */
+	public const HUBS = array(
+		'volnyj'    => array(
+			'rubric'      => 'volnyj-rezhim',
+			'title'       => 'Вольный формат',
+			'description' => 'Мета-отчёты, гайды и подборки колод для Вольного формата Hearthstone. Выберите тип материала или класс — лента покажет только нужное.',
+			'filters'     => array(
+				'gaidy'   => array( 'Гайды', array( 'gajdy-hearthstone' ) ),
+				'kolody'  => array( 'Подборки колод', array( 'top-decks-article' ) ),
+				'meta'    => array( 'Мета-отчёты', array( 'meta-game' ) ),
+				'novosti' => array( 'Новости и патчи', array( 'novosti', 'bluepost', 'new-dopolnenie' ) ),
+			),
+			'links'       => array(
+				array( 'Колоды Вольного', 'Свежие списки с кодами для копирования', '/hearthstone-top-decks/?hs_mode=volnyj' ),
+				array( 'Архетипы и винрейты', 'Статистика Вольного на HearthPulse', 'https://hearthpulse.net/standard/archetypes/?format=wild' ),
+			),
+			'cta'         => false,
+		),
+		'viprazdel' => array(
+			'rubric'      => 'vip',
+			'title'       => 'VIP-раздел',
+			'description' => 'Мета-отчёты, большие гайды по колодам и статистика hearthpulse.net для подписчиков Manacost на Boosty.',
+			'filters'     => array(
+				'meta'  => array( 'Мета-отчёты', array( 'meta-game' ) ),
+				'gaidy' => array( 'Гайды', array( 'gajdy-hearthstone' ) ),
+				'polya' => array( 'Поля сражений', array( 'polya-srazhenij' ) ),
+			),
+			'links'       => array(),
+			'cta'         => true,
+		),
+	);
+
+	/**
+	 * Page model of the current request, built once in template_redirect.
+	 *
+	 * @var array<string, mixed>|null
+	 */
+	private static $page = null;
+
+	/** Hook registration (called by HS_Category_Archive::register()). */
+	public static function register(): void {
+		add_action( 'template_redirect', array( self::class, 'prepare' ) );
+		// After tdc_template_include (99), like the category pages.
+		add_filter( 'template_include', array( self::class, 'template' ), 100 );
+	}
+
+	/** Slug of the hub page of the current request, or an empty string. */
+	public static function slug(): string {
+		if ( ! is_page( array_keys( self::HUBS ) ) || is_feed() || get_option( self::DISABLE_OPTION ) ) {
+			return '';
+		}
+		$post = get_queried_object();
+		return $post instanceof WP_Post && isset( self::HUBS[ $post->post_name ] ) ? $post->post_name : '';
+	}
+
+	/** Whether the current request is a hub page with the new layout. */
+	public static function is_request(): bool {
+		return '' !== self::slug();
+	}
+
+	/** A filter, sort or deeper page repeats the hub: keep it out of the index. */
+	public static function is_variant(): bool {
+		$slug = self::slug();
+		if ( '' === $slug ) {
+			return false;
+		}
+		return '' !== self::filter( $slug, self::raw_filter() ) || HS_Category_Archive::POPULAR === HS_Category_Archive::sort() || self::paged() > 1;
+	}
+
+	/**
+	 * Allowed filter value of a hub: a type filter key or a class key; anything else means «Все».
+	 *
+	 * @param string $slug Hub page slug.
+	 * @param string $raw  Requested value.
+	 */
+	public static function filter( string $slug, string $raw ): string {
+		if ( ! isset( self::HUBS[ $slug ] ) ) {
+			return '';
+		}
+		if ( isset( self::HUBS[ $slug ]['filters'][ $raw ] ) || in_array( $raw, HS_Category_Archive_Data::CLASSES, true ) ) {
+			return $raw;
+		}
+		return '';
+	}
+
+	/**
+	 * Rubric slugs a filter narrows the hub to (children included by the query).
+	 *
+	 * @param string $slug   Hub page slug.
+	 * @param string $filter Allowed filter value.
+	 * @return string[]
+	 */
+	public static function filter_rubrics( string $slug, string $filter ): array {
+		if ( '' === $filter ) {
+			return array();
+		}
+		if ( isset( self::HUBS[ $slug ]['filters'][ $filter ] ) ) {
+			return self::HUBS[ $slug ]['filters'][ $filter ][1];
+		}
+		$rubric = array_search( $filter, HS_Category_Archive_Data::CLASSES, true );
+		return false === $rubric ? array() : array( (string) $rubric );
+	}
+
+	/**
+	 * Number of hub posts per filter.
+	 *
+	 * @param array<int, string[]> $post_rubrics Post ID => rubric slugs of the post and their parents.
+	 * @param string               $slug         Hub page slug.
+	 * @return array<string, int> Filter value => posts; '' is the whole hub.
+	 */
+	public static function tally( array $post_rubrics, string $slug ): array {
+		$keys   = array_merge( array_keys( self::HUBS[ $slug ]['filters'] ), array_values( HS_Category_Archive_Data::CLASSES ) );
+		$counts = array( '' => count( $post_rubrics ) );
+		foreach ( $keys as $key ) {
+			$wanted         = self::filter_rubrics( $slug, $key );
+			$counts[ $key ] = count( array_filter( $post_rubrics, static fn( array $rubrics ): bool => array() !== array_intersect( $wanted, $rubrics ) ) );
+		}
+		return $counts;
+	}
+
+	/**
+	 * Filter tabs: «Все», type filters with posts, then class crests with at least two posts.
+	 *
+	 * @param string             $slug    Hub page slug.
+	 * @param array<string, int> $counts  Result of tally().
+	 * @param string             $current Current filter value.
+	 * @param string             $url     First page URL of the hub.
+	 * @return list<array{label: string, url: string, count: int|null, current: bool, crest: string}>
+	 */
+	public static function tabs( string $slug, array $counts, string $current, string $url ): array {
+		$tabs = array(
+			array(
+				'label'   => 'Все',
+				'url'     => $url,
+				'count'   => $counts[''] ?? 0,
+				'current' => '' === $current,
+				'crest'   => '',
+			),
+		);
+		foreach ( self::HUBS[ $slug ]['filters'] as $key => $filter ) {
+			if ( ( $counts[ $key ] ?? 0 ) > 0 ) {
+				$tabs[] = array(
+					'label'   => $filter[0],
+					'url'     => self::url( $url, $key ),
+					'count'   => $counts[ $key ],
+					'current' => $key === $current,
+					'crest'   => '',
+				);
+			}
+		}
+		foreach ( HS_Category_Archive_Data::CLASSES as $class ) {
+			if ( ( $counts[ $class ] ?? 0 ) >= 2 || $class === $current ) {
+				$tabs[] = array(
+					'label'   => self::class_label( $class ),
+					'url'     => self::url( $url, $class ),
+					'count'   => null,
+					'current' => $class === $current,
+					'crest'   => $class,
+				);
+			}
+		}
+		return $tabs;
+	}
+
+	/**
+	 * Hub URL with a filter.
+	 *
+	 * @param string $url    First page URL of the hub.
+	 * @param string $filter Filter value; empty for «Все».
+	 */
+	public static function url( string $url, string $filter ): string {
+		return '' === $filter ? $url : $url . ( str_contains( $url, '?' ) ? '&' : '?' ) . self::FILTER_ARG . '=' . rawurlencode( $filter );
+	}
+
+	/**
+	 * Russian class name for a crest tab.
+	 *
+	 * @param string $key Class key.
+	 */
+	public static function class_label( string $key ): string {
+		$labels = array(
+			'deathknight' => 'Рыцарь смерти',
+			'demonhunter' => 'Охотник на демонов',
+			'druid'       => 'Друид',
+			'hunter'      => 'Охотник',
+			'mage'        => 'Маг',
+			'paladin'     => 'Паладин',
+			'priest'      => 'Жрец',
+			'rogue'       => 'Разбойник',
+			'shaman'      => 'Шаман',
+			'warlock'     => 'Чернокнижник',
+			'warrior'     => 'Воин',
+		);
+		return $labels[ $key ] ?? $key;
+	}
+
+	/** Build the page model, or answer 404 for a page past the end. */
+	public static function prepare(): void {
+		$slug = self::slug();
+		if ( '' === $slug ) {
+			return;
+		}
+		$term = get_term_by( 'slug', self::HUBS[ $slug ]['rubric'], 'category' );
+		$post = get_queried_object();
+		if ( ! $term instanceof WP_Term || ! $post instanceof WP_Post ) {
+			return;
+		}
+
+		$filter = self::filter( $slug, self::raw_filter() );
+		$paged  = self::paged();
+		$query  = new WP_Query( self::query_args( $term, self::filter_rubrics( $slug, $filter ), $paged ) );
+		if ( $paged > max( 1, (int) $query->max_num_pages ) ) {
+			global $wp_query;
+			$wp_query->set_404();
+			status_header( 404 );
+			nocache_headers();
+			return;
+		}
+
+		$base  = (string) get_permalink( $post );
+		$url   = self::url( $base, $filter );
+		$hub   = self::HUBS[ $slug ];
+		$page  = HS_Category_Archive::model( $term, $query, $paged, $url );
+		$first = $query->posts[0] ?? null;
+		if ( 'new' === $page['sort'] && 1 === $paged && isset( $page['rows'][0] ) && $first instanceof WP_Post ) {
+			// The view shows the first row as the lead card; give it a sharper image.
+			$page['rows'][0]['image'] = HS_Category_Archive_Data::image( $first, true );
+		}
+		self::$page = $page + array(
+			'title'       => $hub['title'],
+			'description' => $hub['description'],
+			'crumbs'      => array(
+				array(
+					'label' => 'Главная',
+					'url'   => home_url( '/' ),
+				),
+				array(
+					'label' => $hub['title'],
+					'url'   => '',
+				),
+			),
+			'crest'       => '',
+			'tabs'        => self::tabs( $slug, self::counts( $term, $slug ), $filter, $base ),
+			'tabs_label'  => 'Фильтр материалов',
+			'links'       => $hub['links'],
+			'cta'         => $hub['cta'] ? self::cta() : array(),
+			'lead'        => true,
+			'sidebar'     => ! $hub['cta'],
+			'empty'       => '' === $filter ? 'В этом разделе пока нет материалов.' : 'По этому фильтру пока нет материалов.',
+		);
+	}
+
+	/**
+	 * Use the hub template on hub pages.
+	 *
+	 * @param string $template Template chosen so far.
+	 */
+	public static function template( string $template ): string {
+		return null !== self::$page && self::is_request() ? __DIR__ . '/hub-template.php' : $template;
+	}
+
+	/**
+	 * Model built in prepare().
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function page(): array {
+		return self::$page ?? array();
+	}
+
+	/** Drop cached filter counters when a post enters or leaves the published state. */
+	public static function forget(): void {
+		foreach ( self::HUBS as $slug => $hub ) {
+			delete_transient( 'hs_cat_hub_' . $slug );
+		}
+	}
+
+	/**
+	 * Boosty subscription button of the VIP hub; the price comes from the site feed when it is loaded.
+	 *
+	 * @return array{url: string, label: string, note: string}
+	 */
+	private static function cta(): array {
+		$price = class_exists( 'HS_Site_Feed_Render' ) ? (int) HS_Site_Feed_Render::VIP_PRICE_FROM : 0;
+		return array(
+			'url'   => self::BOOSTY_URL,
+			'label' => $price > 0 ? 'Подписаться — от ' . $price . ' ₽ в месяц' : 'Подписаться на Boosty',
+			'note'  => 'через Boosty',
+		);
+	}
+
+	/**
+	 * Listing query: the hub rubric, optionally narrowed by a filter, newest or most viewed first.
+	 *
+	 * @param WP_Term  $term    Hub rubric.
+	 * @param string[] $rubrics Rubric slugs of the filter.
+	 * @param int      $paged   Page number.
+	 * @return array<string, mixed>
+	 */
+	private static function query_args( WP_Term $term, array $rubrics, int $paged ): array {
+		$tax = array(
+			array(
+				'taxonomy' => 'category',
+				'field'    => 'term_id',
+				'terms'    => array( $term->term_id ),
+			),
+		);
+		if ( array() !== $rubrics ) {
+			$tax[] = array(
+				'taxonomy' => 'category',
+				'field'    => 'slug',
+				'terms'    => $rubrics,
+			);
+		}
+		$args = array(
+			'post_type'           => 'post',
+			'post_status'         => 'publish',
+			'posts_per_page'      => max( 1, (int) get_option( 'posts_per_page' ) ),
+			'paged'               => $paged,
+			'ignore_sticky_posts' => true,
+			'tax_query'           => array( 'relation' => 'AND' ) + $tax, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- the hub is a rubric listing.
+		);
+		if ( HS_Category_Archive::POPULAR === HS_Category_Archive::sort() ) {
+			$args['meta_key'] = HS_Category_Archive_Data::VIEWS_META; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- explicit opt-in sort, as on category pages.
+			$args['orderby']  = array(
+				'meta_value_num' => 'DESC',
+				'date'           => 'DESC',
+			);
+		}
+		return $args;
+	}
+
+	/**
+	 * Filter counters of a hub, cached and dropped when any post changes its published state.
+	 *
+	 * @param WP_Term $term Hub rubric.
+	 * @param string  $slug Hub page slug.
+	 * @return array<string, int>
+	 */
+	private static function counts( WP_Term $term, string $slug ): array {
+		$key    = 'hs_cat_hub_' . $slug;
+		$cached = get_transient( $key );
+		if ( is_array( $cached ) && isset( $cached[''] ) ) {
+			return array_map( 'intval', $cached );
+		}
+
+		$ids = get_posts(
+			array(
+				'cat'              => $term->term_id,
+				'post_type'        => 'post',
+				'post_status'      => 'publish',
+				'posts_per_page'   => -1,
+				'fields'           => 'ids',
+				'no_found_rows'    => true,
+				'suppress_filters' => false,
+			)
+		);
+		$ids = array_map( 'intval', $ids );
+		// One query fills the term cache of every post; get_the_terms() then reads from it.
+		update_object_term_cache( $ids, 'post' );
+		$slugs        = array();
+		$post_rubrics = array();
+		foreach ( $ids as $id ) {
+			$post_rubrics[ $id ] = array();
+			$terms               = get_the_terms( $id, 'category' );
+			foreach ( is_array( $terms ) ? $terms : array() as $node ) {
+				if ( ! isset( $slugs[ $node->term_id ] ) ) {
+					$slugs[ $node->term_id ] = array( $node->slug );
+					foreach ( HS_Category_Archive_Data::ancestors( $node ) as $parent ) {
+						$slugs[ $node->term_id ][] = $parent->slug;
+					}
+				}
+				$post_rubrics[ $id ] = array_merge( $post_rubrics[ $id ], $slugs[ $node->term_id ] );
+			}
+		}
+		$counts = self::tally( $post_rubrics, $slug );
+		set_transient( $key, $counts, self::COUNTS_TTL );
+		return $counts;
+	}
+
+	/** Requested filter value before validation. */
+	private static function raw_filter(): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only listing filter, validated against an allowlist.
+		return isset( $_GET[ self::FILTER_ARG ] ) && is_string( $_GET[ self::FILTER_ARG ] ) ? sanitize_key( wp_unslash( $_GET[ self::FILTER_ARG ] ) ) : '';
+	}
+
+	/** Page number from /page/N/. */
+	private static function paged(): int {
+		return max( 1, (int) get_query_var( 'paged' ) );
+	}
+}

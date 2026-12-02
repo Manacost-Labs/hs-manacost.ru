@@ -38,6 +38,10 @@ final class HS_Category_Archive_View {
 		if ( '' !== $page['description'] ) {
 			$html .= '<p class="hs-cat-head__desc">' . esc_html( $page['description'] ) . '</p>';
 		}
+		if ( ! empty( $page['cta'] ) ) {
+			$html .= '<p class="hs-cat-head__cta"><a class="hs-cat-head__btn" href="' . esc_url( $page['cta']['url'] ) . '" target="_blank" rel="noopener">' . esc_html( $page['cta']['label'] ) . '</a>'
+				. '<span class="hs-cat-head__note">' . esc_html( $page['cta']['note'] ) . '</span></p>';
+		}
 		$html .= '<ul class="hs-cat-head__stats">';
 		$html .= '<li>' . self::ICON_DOC . '<b>' . esc_html( number_format_i18n( $stats['total'] ) ) . '</b> ' . esc_html( self::plural( $stats['total'], 'материал', 'материала', 'материалов' ) ) . '</li>';
 		if ( $stats['recent'] >= 3 ) {
@@ -47,7 +51,7 @@ final class HS_Category_Archive_View {
 			$html .= '<li>' . self::ICON_CAL . 'обновлено <b>' . esc_html( self::date( $stats['latest'], $page['now'] ) ) . '</b></li>';
 		}
 		$html .= '</ul></div></div></section>';
-		return '<div class="hs-cat td-container-wrap">' . $html . self::tabs( $page['tabs'], $page['crest_base'] ) . '</div>';
+		return '<div class="hs-cat td-container-wrap">' . $html . self::tabs( $page['tabs'], $page['crest_base'], $page['tabs_label'] ?? 'Рубрики' ) . '</div>';
 	}
 
 	/**
@@ -64,10 +68,15 @@ final class HS_Category_Archive_View {
 			. '</nav><span class="hs-cat-list__note">' . ( $popular ? 'по просмотрам за всё время' : 'сначала свежие' ) . '</span></div>';
 
 		if ( array() === $page['rows'] ) {
-			$html .= '<p class="hs-cat-list__empty">В этой рубрике пока нет материалов.</p>';
+			$html .= '<p class="hs-cat-list__empty">' . esc_html( $page['empty'] ?? 'В этой рубрике пока нет материалов.' ) . '</p>';
+		}
+		$rows = $page['rows'];
+		if ( ! empty( $page['lead'] ) && ! $popular && 1 === $page['paged'] && array() !== $rows ) {
+			// Hub pages open with the newest material as a large card; page 2 continues with ordinary rows.
+			$html .= self::row( array_shift( $rows ), $page['now'], true );
 		}
 		$month = '';
-		foreach ( $page['rows'] as $row ) {
+		foreach ( $rows as $row ) {
 			if ( ! $popular && $row['time'] > 0 ) {
 				$key = wp_date( 'Y-m', $row['time'] );
 				if ( $key !== $month ) {
@@ -89,10 +98,11 @@ final class HS_Category_Archive_View {
 	/**
 	 * One article row.
 	 *
-	 * @param array<string, mixed> $row Row from HS_Category_Archive_Data::rows().
-	 * @param int                  $now Current Unix time.
+	 * @param array<string, mixed> $row  Row from HS_Category_Archive_Data::rows().
+	 * @param int                  $now  Current Unix time.
+	 * @param bool                 $lead Large first card of a hub page: an h2 title in a wider layout.
 	 */
-	public static function row( array $row, int $now ): string {
+	public static function row( array $row, int $now, bool $lead = false ): string {
 		$labels = '';
 		if ( $row['vip'] ) {
 			$labels .= '<span class="hs-cat-lb hs-cat-lb--vip">' . self::ICON_LOCK . 'VIP</span>';
@@ -105,14 +115,15 @@ final class HS_Category_Archive_View {
 		}
 
 		$image = '' !== $row['image'] ? $row['image'] : '<span class="hs-cat-row__noimg"></span>';
-		$html  = '<article class="hs-cat-row">';
+		$html  = '<article class="hs-cat-row' . ( $lead ? ' hs-cat-lead' : '' ) . '">';
 		$html .= '<a class="hs-cat-row__thumb" href="' . esc_url( $row['url'] ) . '" tabindex="-1" aria-hidden="true">' . $image
 			. ( '' !== $thumb_labels ? '<span class="hs-cat-row__labels">' . $thumb_labels . '</span>' : '' ) . '</a>';
 		$html .= '<div class="hs-cat-row__body">';
 		if ( '' !== $labels ) {
 			$html .= '<div class="hs-cat-row__mlabels">' . $labels . '</div>';
 		}
-		$html .= '<h3 class="hs-cat-row__title"><a href="' . esc_url( $row['url'] ) . '">' . esc_html( $row['title'] ) . '</a></h3>';
+		$tag   = $lead ? 'h2' : 'h3';
+		$html .= '<' . $tag . ' class="hs-cat-row__title"><a href="' . esc_url( $row['url'] ) . '">' . esc_html( $row['title'] ) . '</a></' . $tag . '>';
 		if ( '' !== $row['excerpt'] ) {
 			$html .= '<p class="hs-cat-row__ex">' . esc_html( $row['excerpt'] ) . '</p>';
 		}
@@ -127,6 +138,26 @@ final class HS_Category_Archive_View {
 			$html .= '<a class="hs-cat-row__rubric" href="' . esc_url( $rubric['url'] ) . '">' . esc_html( $rubric['label'] ) . '</a>';
 		}
 		return $html . '</div></div></article>';
+	}
+
+	/**
+	 * Shortcut cards above the hub list: decks, statistics.
+	 *
+	 * @param list<array{0: string, 1: string, 2: string}> $links Title, text and URL; a URL starting with / stays on the site.
+	 */
+	public static function links( array $links ): string {
+		if ( array() === $links ) {
+			return '';
+		}
+		$html = '';
+		foreach ( $links as $link ) {
+			$local = str_starts_with( $link[2], '/' );
+			$url   = $local ? home_url( $link[2] ) : $link[2];
+			$html .= '<li><a class="hs-cat-link" href="' . esc_url( $url ) . '"' . ( $local ? '' : ' target="_blank" rel="noopener"' ) . '>'
+				. '<b class="hs-cat-link__title">' . esc_html( $link[0] ) . '</b><span class="hs-cat-link__text">' . esc_html( $link[1] ) . '</span>'
+				. '<span class="hs-cat-link__go" aria-hidden="true">' . ( $local ? '→' : '↗' ) . '</span></a></li>';
+		}
+		return '<nav class="hs-cat-links" aria-label="Разделы"><ul>' . $html . '</ul></nav>';
 	}
 
 	/**
@@ -202,8 +233,9 @@ final class HS_Category_Archive_View {
 	 *
 	 * @param list<array{label: string, url: string, count: int|null, current: bool, crest: string}> $tabs       Tabs.
 	 * @param string                                                                                 $crest_base Crest directory URL.
+	 * @param string                                                                                 $label      Accessible name of the tab strip.
 	 */
-	private static function tabs( array $tabs, string $crest_base ): string {
+	private static function tabs( array $tabs, string $crest_base, string $label ): string {
 		if ( array() === $tabs ) {
 			return '';
 		}
@@ -218,7 +250,7 @@ final class HS_Category_Archive_View {
 			$count = null !== $tab['count'] ? '<span class="hs-cat-tab__n">' . esc_html( number_format_i18n( $tab['count'] ) ) . '</span>' : '';
 			$html .= '<a class="hs-cat-tab" href="' . esc_url( $tab['url'] ) . '"' . $current . '>' . esc_html( $tab['label'] ) . $count . '</a>';
 		}
-		return '<nav class="hs-cat-tabs" aria-label="Рубрики"><div class="td-container"><div class="hs-cat-tabs__scroll">' . $html . '</div></div></nav>';
+		return '<nav class="hs-cat-tabs" aria-label="' . esc_attr( $label ) . '"><div class="td-container"><div class="hs-cat-tabs__scroll">' . $html . '</div></div></nav>';
 	}
 
 	/**
