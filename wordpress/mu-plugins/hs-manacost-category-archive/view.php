@@ -232,7 +232,8 @@ final class HS_Category_Archive_View {
 		if ( $max_pages < 2 ) {
 			return '';
 		}
-		return '<nav class="hs-cat-pages" aria-label="Страницы">' . implode( '', $links )
+		// no-prerender: category-archive.js swaps these pages in place, a prerender would load them twice.
+		return '<nav class="hs-cat-pages no-prerender" aria-label="Страницы">' . implode( '', $links )
 			. '<span class="hs-cat-pages__of">Страница ' . (int) $paged . ' из ' . (int) $max_pages . '</span></nav>';
 	}
 }
