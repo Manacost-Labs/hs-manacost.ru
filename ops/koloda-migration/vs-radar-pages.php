@@ -16,9 +16,12 @@
  * undo=1 deletes exactly them. report= receives the Koloda slug -> URL map
  * for koloda-redirects.php.
  *
- * menu_parent= adds «VS Радар» with the 11 classes under that menu item, right
- * after its first child (later items move down); items carry the marker
- * `_koloda_radar_menu` and are added once.
+ * menu_parent= adds one «VS Радар» item (icon hs-ico-grid and a one-line hint,
+ * like its neighbours in the mega-menu) under that menu item, right after its
+ * first child; later items move down. The mega-menu shows an item with
+ * children as a bare column heading, so the class pages are reached from
+ * /vs-radar/ instead. The item carries the marker `_koloda_radar_menu` and is
+ * added once.
  *
  * Needs the hs-parses-graphs-wp plugin active for the chart shortcode.
  *
@@ -276,44 +279,37 @@ if ( '' !== (string) ( $radar_opt['menu_parent'] ?? '' ) ) {
 	if ( $existing ) {
 		WP_CLI::log( 'Menu items already added; left as is.' );
 	} elseif ( $radar_dry ) {
-		WP_CLI::log( 'would add «VS Радар» + ' . count( $radar_classes ) . " classes under menu item {$parent_item->ID}" );
+		WP_CLI::log( "would add «VS Радар» under menu item {$parent_item->ID}" );
 	} else {
 		$items    = wp_get_nav_menu_items( $menu_id, array( 'post_status' => 'any' ) );
 		$children = array_values( array_filter( $items, static fn( $i ) => (int) $i->menu_item_parent === (int) $parent_item->ID ) );
 		$after    = $children ? (int) $children[0]->menu_order : (int) $parent_item->menu_order;
-		$needed   = 1 + count( $radar_classes );
+		$needed   = 1;
 		foreach ( $items as $item ) {
 			if ( (int) $item->menu_order > $after ) {
 				wp_update_post( array( 'ID' => $item->ID, 'menu_order' => (int) $item->menu_order + $needed ) );
 			}
 		}
-		$add = static function ( int $page_id, string $title, int $parent, int $position ) use ( $menu_id, $radar_menu_marker ): int {
-			$id = wp_update_nav_menu_item(
-				$menu_id,
-				0,
-				array(
-					'menu-item-object-id' => $page_id,
-					'menu-item-object'    => 'page',
-					'menu-item-type'      => 'post_type',
-					'menu-item-title'     => $title,
-					'menu-item-parent-id' => $parent,
-					'menu-item-position'  => $position,
-					'menu-item-status'    => 'publish',
-				)
-			);
-			if ( is_wp_error( $id ) ) {
-				WP_CLI::error( 'Menu item: ' . $id->get_error_message() );
-			}
-			update_post_meta( (int) $id, $radar_menu_marker, 1 );
-			return (int) $id;
-		};
-		$position = $after + 1;
-		$root     = $add( $radar_index, 'VS Радар', (int) $parent_item->ID, $position );
-		foreach ( $radar_classes as [ $slug, , $name ] ) {
-			$page = get_page_by_path( "vs-radar/$slug", OBJECT, 'page' );
-			$add( (int) $page->ID, $name, $root, ++$position );
+		$id = wp_update_nav_menu_item(
+			$menu_id,
+			0,
+			array(
+				'menu-item-object-id'   => $radar_index,
+				'menu-item-object'      => 'page',
+				'menu-item-type'        => 'post_type',
+				'menu-item-title'       => 'VS Радар',
+				'menu-item-classes'     => 'hs-ico-grid',
+				'menu-item-description' => 'Связи карт в архетипах каждого класса',
+				'menu-item-parent-id'   => (int) $parent_item->ID,
+				'menu-item-position'    => $after + 1,
+				'menu-item-status'      => 'publish',
+			)
+		);
+		if ( is_wp_error( $id ) ) {
+			WP_CLI::error( 'Menu item: ' . $id->get_error_message() );
 		}
-		WP_CLI::log( 'Added «VS Радар» + ' . count( $radar_classes ) . " classes under menu item {$parent_item->ID}" );
+		update_post_meta( (int) $id, $radar_menu_marker, 1 );
+		WP_CLI::log( "Added «VS Радар» under menu item {$parent_item->ID}" );
 	}
 }
 

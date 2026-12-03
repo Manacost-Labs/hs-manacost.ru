@@ -272,7 +272,9 @@ class VsRadarPagesTest(unittest.TestCase):
         src = self.SCRIPT.read_text(encoding="utf-8")
         self.assertIn("$radar_menu_marker = '_koloda_radar_menu';", src)
         self.assertIn("Menu items already added; left as is.", src)
-        self.assertIn("$add( $radar_index, 'VS Радар', (int) $parent_item->ID, $position );", src)
+        self.assertIn("'menu-item-title'       => 'VS Радар',", src)
+        self.assertIn("'menu-item-classes'     => 'hs-ico-grid',", src)
+        self.assertNotIn("$add(", src)
         self.assertIn("array_merge( $radar_items, $radar_ids )", src)
 
     def test_footer_links_the_radar(self) -> None:
