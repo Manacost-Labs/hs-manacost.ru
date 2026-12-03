@@ -499,8 +499,9 @@ class HS_Decks_Manager {
     private function get_decks_feed_url(array $query_args = array()) {
         $url = (string) apply_filters('hs_decks_feed_url', home_url('/hearthstone-top-decks/'));
         $query_args = array_filter(array_map('sanitize_title', $query_args));
+        $built = empty($query_args) ? $url : add_query_arg($query_args, $url);
 
-        return empty($query_args) ? $url : add_query_arg($query_args, $url);
+        return (string) apply_filters('hs_decks_feed_built_url', $built, $url, $query_args);
     }
 
     /** Плашка класса или режима; на странице колоды — ссылка на ленту с этим фильтром. */
@@ -1996,10 +1997,13 @@ class HS_Decks_Manager {
             $tags = explode(',', (string) $tags);
         }
 
+        $route_class = $source === $_GET ? (string) apply_filters('hs_decks_route_class', '') : '';
+        $default_class = isset($atts['class']) && $atts['class'] !== '' ? $atts['class'] : $route_class;
+
         $filters = array(
             'search' => sanitize_text_field((string) $read('hs_search')),
             'period' => absint($read('hs_period')),
-            'class' => sanitize_title((string) $read('hs_class', isset($atts['class']) ? $atts['class'] : '')),
+            'class' => sanitize_title((string) $read('hs_class', $default_class)),
             'mode' => sanitize_title((string) $read('hs_mode')),
             'archetype' => sanitize_title((string) $read('hs_archetype')),
             'streamer' => sanitize_title((string) $read('hs_streamer')),
@@ -2545,6 +2549,7 @@ class HS_Decks_Manager {
             ob_start();
             ?>
             <div class="hs-decks-container hs-decks-container-server">
+                <?php do_action('hs_decks_feed_before', $filters, $atts); ?>
                 <form class="hs-decks-filters hs-decks-filters-server" id="hs-decks-filter-form" method="get" role="search" aria-label="Фильтры колод">
                     <input type="hidden" name="hs_page" id="hs-page" value="<?php echo esc_attr($filters['page']); ?>">
                     <input type="hidden" name="hs_tags" id="hs-tags-value" value="<?php echo esc_attr(implode(',', $filters['tags'])); ?>">
@@ -2686,6 +2691,7 @@ class HS_Decks_Manager {
                     <?php echo $feed['html']; ?>
                 </div>
                 <div class="hs-load-more-container" id="hs-load-more"><?php echo $feed['pagination']; ?></div>
+                <?php do_action('hs_decks_feed_after', $filters, $atts); ?>
             </div>
 
             <div id="help-modal" class="hs-help-modal" onclick="if(event.target === this) this.style.display='none'">

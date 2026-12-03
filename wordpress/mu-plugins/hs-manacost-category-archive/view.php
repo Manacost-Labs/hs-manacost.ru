@@ -94,7 +94,7 @@ final class HS_Category_Archive_View {
 				$key = wp_date( 'Y-m', $row['time'] );
 				if ( $key !== $month ) {
 					$month = (string) $key;
-					$html .= '<h2 class="hs-cat-month" data-month="' . esc_attr( $month ) . '">' . esc_html( self::month( $row['time'] ) ) . '</h2>';
+					$html .= '<div class="hs-cat-month" data-month="' . esc_attr( $month ) . '">' . esc_html( self::month( $row['time'] ) ) . '</div>';
 				}
 			}
 			$html .= self::row( $row, $page['now'] );

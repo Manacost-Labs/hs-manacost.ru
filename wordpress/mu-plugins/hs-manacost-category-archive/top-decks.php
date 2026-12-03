@@ -85,14 +85,14 @@ final class HS_Category_Archive_Top_Decks {
 		if ( isset( $parts[1] ) ) {
 			foreach ( self::CLASSES as $class ) {
 				if ( '' !== $class[5] && $class[5] === $parts[1] ) {
-					return '/' . $class[0] . '/';
+					return '/hearthstone-top-decks/' . $class[1] . '/';
 				}
 			}
 			if ( 'vse' !== $parts[1] && ! preg_match( '/^page$|^\d+$/', $parts[1] ) ) {
 				return '';
 			}
 		}
-		return '/' . self::HUB . '/';
+		return '/hearthstone-top-decks/';
 	}
 
 	/** 301 from the removed rating pages to the matching «Топ колоды» page. */
