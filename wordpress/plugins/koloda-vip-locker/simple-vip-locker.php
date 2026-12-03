@@ -2,7 +2,7 @@
 /*
 Plugin Name: Koloda VIP Locker
 Description: Шорткод [vip_locker] для VIP-статей, перенесённых с kolodahearthstone.com: код доступа, одноразовые ссылки бота, статистика разблокировок. Перенесён из KolodaHearthstone Locker без модулей главной страницы Koloda; SEO-вывод отдан IndexPilot.
-Version: 4.0.3
+Version: 4.0.4
 Author: Manacost Labs
 */
 
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
 // КОНСТАНТЫ
 // ==========================================
 
-define('SVL_VERSION', '4.0.3');
+define('SVL_VERSION', '4.0.4');
 define('SVL_TELEGRAM_URL', 'https://t.me/manacost_ru');
 define('SVL_AUTH_BOT_URL', 'https://t.me/kolodahearthstoneauthbot');
 define('SVL_BOOSTY_URL', 'https://boosty.to/kolodahearthstone');
@@ -27,6 +27,7 @@ require_once __DIR__ . '/svl-magic.php';
 require_once __DIR__ . '/svl-block.php';
 require_once __DIR__ . '/svl-bot.php';
 require_once __DIR__ . '/svl-public-api.php';
+require_once __DIR__ . '/svl-unlock.php';
 
 register_activation_hook(__FILE__, 'svl_activate');
 function svl_activate() {
@@ -1829,6 +1830,17 @@ function svl_enqueue_styles_for_locked_post() {
     }
 }
 
+/**
+ * Lockers are numbered per render of a post's content, so a second render in
+ * the same request (theme modules, article versions) does not shift the
+ * numbers the unlock endpoint relies on.
+ */
+add_filter('the_content', 'svl_reset_locker_counter', 0);
+function svl_reset_locker_counter($content) {
+    unset($GLOBALS['svl_locker_counter'][(int) get_the_ID()]);
+    return $content;
+}
+
 add_shortcode('vip_locker', 'svl_render_locker');
 
 function svl_render_locker($atts, $content = null) {
@@ -1864,6 +1876,10 @@ function svl_render_locker($atts, $content = null) {
     $correct_code = trim($atts['code']);
     $locker_id    = uniqid('vip_');
     $GLOBALS['svl_locker_rendered'] = true;
+    // Position of this locker in its post; the unlock endpoint finds it by it.
+    $locker_post  = (int) get_the_ID();
+    $locker_index = isset($GLOBALS['svl_locker_counter'][$locker_post]) ? $GLOBALS['svl_locker_counter'][$locker_post] + 1 : 0;
+    $GLOBALS['svl_locker_counter'][$locker_post] = $locker_index;
 
     // Регистрируем связь "код → ID статьи" для статистики
     $current_post_id = 0;
@@ -1891,21 +1907,20 @@ function svl_render_locker($atts, $content = null) {
     // Это решает проблему "выпадающих" шорткодов, которые делают echo.
     // Также прогоняем контент через фильтры the_content (без wpautop/shortcode-unautop повторно),
     // чтобы плагины вроде Simple Lightbox успели добавить свои классы/атрибуты к ссылкам и картинкам.
+    // hs-manacost.ru: the locked part is rendered here only so that shortcodes
+    // inside it (decks, tabs, tooltips) enqueue their CSS/JS on this page. The
+    // output is discarded: the text is served by POST /wp-json/svl/v1/unlock
+    // after the server checks the code or the signed access grant.
+    $svl_ob_level = ob_get_level();
     ob_start();
     echo do_shortcode($content);
-    $buffered_content = ob_get_clean();
-
-    // Даём сторонним плагинам шанс обработать внутренний контент (lightbox, галереи, спойлеры и т.д.).
-    // Используем отдельный фильтр, чтобы не ловить бесконечную рекурсию the_content.
-    $buffered_content = apply_filters('svl_inner_content', $buffered_content);
+    while (ob_get_level() > $svl_ob_level) {
+        ob_end_clean(); // also drops buffers a nested shortcode left open
+    }
     // --- КОНЕЦ БУФЕРИЗАЦИИ ---
 
     $nonce = wp_create_nonce('svl_track_stat');
 
-    // Кодируем защищённый контент (Base64+ROT13). Поисковики не индексируют <script type="text/template">.
-    $encoded_content = function_exists('svl_seo_encode_locked')
-        ? svl_seo_encode_locked($buffered_content)
-        : base64_encode(str_rot13($buffered_content));
 
     // Публичный тизер для индексации
     $teaser_html = '';
@@ -1915,7 +1930,7 @@ function svl_render_locker($atts, $content = null) {
 
     ob_start();
     ?>
-    <div class="svl-wrapper svl-theme-<?php echo esc_attr($theme); ?>" id="<?php echo esc_attr($locker_id); ?>" data-code="<?php echo esc_attr($correct_code); ?>" data-nonce="<?php echo esc_attr($nonce); ?>" data-post-id="<?php echo esc_attr($current_post_id); ?>">
+    <div class="svl-wrapper svl-theme-<?php echo esc_attr($theme); ?>" id="<?php echo esc_attr($locker_id); ?>" data-nonce="<?php echo esc_attr($nonce); ?>" data-post-id="<?php echo esc_attr($locker_post); ?>" data-index="<?php echo esc_attr($locker_index); ?>">
         <input type="text" name="vip_check" tabindex="-1" autocomplete="off" style="position:absolute; left:-9999px; opacity:0; pointer-events:none;" aria-hidden="true">
 
         <?php echo $teaser_html; ?>
@@ -2036,7 +2051,6 @@ function svl_render_locker($atts, $content = null) {
 
         <div class="svl-content-protector" style="display: none !important;">
             <div class="svl-inner-content"></div>
-            <script type="text/template" class="svl-encoded-content"><?php echo esc_html($encoded_content); ?></script>
         </div>
 
     </div>
@@ -2059,16 +2073,15 @@ function svl_footer_scripts() {
     <script type="text/javascript">
     document.addEventListener("DOMContentLoaded", function() {
         var ajaxUrl = "<?php echo esc_url_raw(admin_url('admin-ajax.php')); ?>";
+        var unlockUrl = "<?php echo esc_url_raw(rest_url('svl/v1/unlock')); ?>";
 
         // Находим все локеры
         var lockers = document.querySelectorAll('.svl-wrapper');
 
         lockers.forEach(function(locker) {
-            var correctCode = locker.getAttribute('data-code');
             var nonce       = locker.getAttribute('data-nonce') || '';
             var postId      = locker.getAttribute('data-post-id') || '0';
-            // Приводим к нижнему регистру для имени куки
-            var cookieName = 'vip_access_' + correctCode.toLowerCase().replace(/[^a-z0-9]/g, '');
+            var lockerIndex = locker.getAttribute('data-index') || '0';
 
             var input            = locker.querySelector('.svl-input');
             var inputWrap        = locker.querySelector('.svl-input-wrap');
@@ -2114,9 +2127,12 @@ function svl_footer_scripts() {
                 });
             }
 
-            // 1. Проверяем Куку сразу
-            if (getCookie(cookieName)) {
-                unlockContent(false);
+            // 1. A visitor with a signed access grant gets the text from the server.
+            //    The readable hint cookie only saves a request for everyone else.
+            if (getCookie('svl_has_access')) {
+                requestUnlock('', function(res) {
+                    if (res && res.ok) { unlockContent(res.html); }
+                });
             }
 
             // 2. Обработчики событий
@@ -2158,50 +2174,61 @@ function svl_footer_scripts() {
                 input.disabled = !!state;
             }
 
+            // The server checks the code and returns the locked text; the page
+            // itself never contains the code or the text.
+            function requestUnlock(code, done) {
+                var hp = locker.querySelector('input[name="vip_check"]');
+                if (hp && hp.value) { done({ ok: false, reason: 'wrong_code' }); return; }
+                var xhr = new XMLHttpRequest();
+                xhr.open('POST', unlockUrl, true);
+                xhr.setRequestHeader('Content-Type', 'application/json');
+                xhr.withCredentials = true;
+                xhr.onload = function() {
+                    var res = null;
+                    try { res = JSON.parse(xhr.responseText); } catch (e) {}
+                    if (!res) res = { ok: false, reason: 'error' };
+                    if (xhr.status === 429) res.reason = 'rate';
+                    done(res);
+                };
+                xhr.onerror = function() { done({ ok: false, reason: 'error' }); };
+                xhr.send(JSON.stringify({
+                    vip_check: hp ? hp.value : '',
+                    post_id: parseInt(postId, 10) || 0,
+                    index: parseInt(lockerIndex, 10) || 0,
+                    code: code,
+                    referer: (document.referrer || '').slice(0, 255)
+                }));
+            }
+
             function checkCode() {
                 var userVal = input.value.trim();
                 if (!userVal) { showError(); return; }
                 setLoading(true);
-                // Небольшая задержка чтобы пользователь увидел loading-state
-                setTimeout(function(){
-                    if (userVal.toLowerCase() === correctCode.toLowerCase()) {
-                        setCookie(cookieName, 'true', <?php echo intval(svl_opt('svl_cookie_days') ?: 7); ?>);
+                requestUnlock(userVal, function(res) {
+                    if (res.ok) {
                         setCookie('kh_review_access_source', 'code', <?php echo intval(svl_opt('svl_cookie_days') ?: 7); ?>);
                         // Показываем success + sparkles, потом раскрываем
                         if (successMsg) successMsg.classList.add('show');
                         spawnSparkles();
-                        setTimeout(function(){ unlockContent(true); }, 700);
+                        setTimeout(function(){ unlockContent(res.html); }, 700);
                     } else {
                         setLoading(false);
-                        showError();
+                        showError(res.reason === 'rate'
+                            ? '⚠️ Слишком много попыток. Попробуйте через 15 минут.'
+                            : '');
                     }
-                }, 250);
+                });
             }
 
-            function decodeContent() {
-                var tpl = locker.querySelector('script.svl-encoded-content');
+            function setUnlockedHtml(html) {
                 var inner = locker.querySelector('.svl-inner-content');
-                if (!tpl || !inner || inner.getAttribute('data-decoded') === '1') return;
-                var b64 = (tpl.textContent || '').trim();
-                try {
-                    // base64 → бинарная строка
-                    var bin = atob(b64);
-                    // rot13 (только ASCII a-zA-Z, мультибайтовые UTF-8 байты пропускаются)
-                    var rot = bin.replace(/[a-zA-Z]/g, function(c){
-                        var code = c.charCodeAt(0);
-                        var base = code < 91 ? 65 : 97;
-                        return String.fromCharCode(((code - base + 13) % 26) + base);
-                    });
-                    // UTF-8 → строка
-                    var html;
-                    try { html = decodeURIComponent(escape(rot)); } catch(e) { html = rot; }
-                    inner.innerHTML = html;
-                    inner.setAttribute('data-decoded', '1');
-                } catch(e) {}
+                if (!inner || inner.getAttribute('data-decoded') === '1') return;
+                inner.innerHTML = html || '';
+                inner.setAttribute('data-decoded', '1');
             }
 
-            function unlockContent(sendStats) {
-                decodeContent();
+            function unlockContent(html) {
+                setUnlockedHtml(html);
                 locker.classList.add('svl-is-unlocked');
                 // Скрываем форму
                 formContainer.style.display = 'none';
@@ -2222,24 +2249,11 @@ function svl_footer_scripts() {
                     notifyThirdPartyPlugins(contentContainer);
                 }, 100);
 
-                // Отправляем статистику (только если это ввод кода, а не загрузка из куки)
-                if (sendStats) {
-                    var hp = locker.querySelector('input[name="vip_check"]');
-                    var hpVal = hp ? hp.value : '';
-                    var ref = (document.referrer || '').slice(0, 255);
-                    var xhr = new XMLHttpRequest();
-                    xhr.open("POST", ajaxUrl, true);
-                    xhr.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
-                    xhr.send("action=svl_track_stat" +
-                        "&code=" + encodeURIComponent(correctCode) +
-                        "&post_id=" + encodeURIComponent(postId) +
-                        "&referer=" + encodeURIComponent(ref) +
-                        "&vip_check=" + encodeURIComponent(hpVal) +
-                        "&nonce=" + encodeURIComponent(nonce));
-                }
             }
 
-            function showError() {
+            function showError(message) {
+                if (!errorMsg.getAttribute('data-default')) errorMsg.setAttribute('data-default', errorMsg.textContent);
+                errorMsg.textContent = message || errorMsg.getAttribute('data-default');
                 errorMsg.style.display = 'block';
                 input.classList.add('svl-error-state');
                 if (inputWrap) {
@@ -2258,24 +2272,6 @@ function svl_footer_scripts() {
                 ], { duration: 500, easing: 'cubic-bezier(.36,.07,.19,.97)' });
                 // Возврат фокуса для удобного перенабора
                 setTimeout(function(){ input.focus(); input.select(); }, 50);
-                // Логируем неудачную попытку (троттлинг — на сервере)
-                try {
-                    var attempted = (input.value || '').slice(0, 64);
-                    if (attempted) {
-                        var hp = locker.querySelector('input[name="vip_check"]');
-                        var hpVal = hp ? hp.value : '';
-                        var ref = (document.referrer || '').slice(0, 255);
-                        var x = new XMLHttpRequest();
-                        x.open("POST", ajaxUrl, true);
-                        x.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
-                        x.send("action=svl_track_fail&attempted=" + encodeURIComponent(attempted) +
-                               "&code=" + encodeURIComponent(correctCode) +
-                               "&post_id=" + encodeURIComponent(postId) +
-                               "&referer=" + encodeURIComponent(ref) +
-                               "&vip_check=" + encodeURIComponent(hpVal) +
-                               "&nonce=" + encodeURIComponent(nonce));
-                    }
-                } catch(e) {}
             }
         });
 
@@ -2399,8 +2395,12 @@ function svl_footer_scripts() {
 // 4. AJAX ОБРАБОТЧИК
 // ==========================================
 
-add_action('wp_ajax_svl_track_stat', 'svl_track_stat_handler');
-add_action('wp_ajax_nopriv_svl_track_stat', 'svl_track_stat_handler');
+// hs-manacost.ru: unhooked; the unlock endpoint records statistics. A public
+// handler let anyone raise the counter of any guessed code and read the result.
+// add_action('wp_ajax_svl_track_stat', 'svl_track_stat_handler');
+// hs-manacost.ru: unhooked; the unlock endpoint records statistics. A public
+// handler let anyone raise the counter of any guessed code and read the result.
+// add_action('wp_ajax_nopriv_svl_track_stat', 'svl_track_stat_handler');
 
 function svl_track_stat_handler() {
     if (!empty($_POST['nonce'])) {
@@ -2428,8 +2428,12 @@ function svl_track_stat_handler() {
 }
 
 // Логирование неудачных попыток
-add_action('wp_ajax_svl_track_fail', 'svl_track_fail_handler');
-add_action('wp_ajax_nopriv_svl_track_fail', 'svl_track_fail_handler');
+// hs-manacost.ru: unhooked; the unlock endpoint records statistics. A public
+// handler let anyone raise the counter of any guessed code and read the result.
+// add_action('wp_ajax_svl_track_fail', 'svl_track_fail_handler');
+// hs-manacost.ru: unhooked; the unlock endpoint records statistics. A public
+// handler let anyone raise the counter of any guessed code and read the result.
+// add_action('wp_ajax_nopriv_svl_track_fail', 'svl_track_fail_handler');
 
 function svl_track_fail_handler() {
     // Honeypot — тихо игнорируем (бот не должен знать что сработал)

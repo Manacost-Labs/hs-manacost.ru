@@ -333,6 +333,9 @@ final class HS_Category_Archive_Data {
 			// Intros are often wrapped in [su_note]; drop the shortcode tags but keep the text inside.
 			$text = '' !== trim( $post->post_excerpt ) ? $post->post_excerpt : mb_substr( $post->post_content, 0, 3000 );
 		}
+		// The paid part of a [vip_locker] must never reach a listing, even when the
+		// 3000-character cut ends inside it.
+		$text = (string) preg_replace( array( '/\[vip_locker\b.*?\[\/vip_locker\]/isu', '/\[vip_locker\b.*$/isu' ), ' ', $text );
 		$text = (string) preg_replace( '/\[\/?[a-z][^\]]*\]/iu', ' ', $text );
 		$text = wp_strip_all_tags( $text );
 		$text = html_entity_decode( $text, ENT_QUOTES, 'UTF-8' );
