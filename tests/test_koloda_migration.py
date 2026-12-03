@@ -181,6 +181,14 @@ class KolodaPluginsTest(unittest.TestCase):
         source = (ROOT / "ops/koloda-migration/import.php").read_text(encoding="utf-8")
         self.assertIn("? $deck['title'] : 'Колода'", source)
 
+    def test_locker_icons_drop_theme_image_margin(self) -> None:
+        css = (LOCKER / "assets/css/locker.css").read_text(encoding="utf-8")
+        reset = css[css.index(".svl-wrapper .svl-paywall-heading-icon img,"):]
+        for icon in ("svl-paywall-heading-icon", "svl-brand-icon", "svl-code-panel-icon", "svl-why-icon", "svl-social-proof-icon"):
+            self.assertIn(f".svl-wrapper .{icon} img", reset)
+        self.assertIn("margin: 0 !important;", reset)
+        self.assertNotIn(".svl-wrapper img {", css)
+
     def test_locker_ui_assets_exist(self) -> None:
         main = (LOCKER / "simple-vip-locker.php").read_text(encoding="utf-8")
         for name in ("subscription-shield.svg", "telegram.svg", "subscribe-cta.png", "key-round.svg", "info.svg", "users-round.svg"):

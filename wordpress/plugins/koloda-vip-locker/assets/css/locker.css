@@ -409,3 +409,19 @@ body.single-post .svl-wrapper .svl-why summary:focus-visible {
         transition: none !important;
     }
 }
+
+/*
+ * hs-manacost.ru: the Newspaper theme gives every article image
+ * `margin-bottom: 21px`, which pushes the locker icons out of their circles
+ * and stretches the code panel. Reset it for the locker's own artwork only;
+ * images of the unlocked article keep the theme spacing.
+ */
+.svl-wrapper .svl-paywall-heading-icon img,
+.svl-wrapper .svl-brand-icon img,
+.svl-wrapper .svl-code-panel-icon img,
+.svl-wrapper .svl-why-icon img,
+.svl-wrapper .svl-social-proof-icon img,
+.svl-wrapper .svl-lock-icon img,
+.svl-wrapper .svl-subscribe-cta img {
+    margin: 0 !important;
+}
