@@ -134,6 +134,14 @@ class KolodaImportGuardsTest(unittest.TestCase):
         self.assertFalse(self.svg_is_inert('<svg><a href="javascript:alert(1)">x</a></svg>'))
         self.assertFalse(self.svg_is_inert('<svg><foreignObject></foreignObject></svg>'))
 
+    def test_articles_get_parchment_frame_and_right_sidebar(self) -> None:
+        source = (ROOT / "ops/koloda-migration/import.php").read_text(encoding="utf-8")
+        self.assertIn("NOTE_OPEN  = '[su_note note_color=\"#f6eddc\" radius=\"10\"]'", source)
+        self.assertIn("$new       = self::frame( $transform->apply( $content ) );", source)
+        self.assertIn("preg_match( '/^\\s*\\[su_note\\b/', $content )", source)
+        self.assertEqual(source.count("$this->right_sidebar("), 2)
+        self.assertIn("$settings['td_sidebar_position'] = 'sidebar_right';", source)
+
     def test_import_stops_on_low_disk(self) -> None:
         source = (ROOT / "ops/koloda-migration/import.php").read_text(encoding="utf-8")
         self.assertIn("disk_free_space( wp_upload_dir()['basedir'] )", source)
