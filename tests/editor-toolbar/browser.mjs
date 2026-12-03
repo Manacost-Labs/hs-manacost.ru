@@ -29,7 +29,7 @@ async function openEditor(width, height = 1000, post = fixture.post) {
 
 const key = node => node.id || node.dataset.mode || [...node.classList].find(name => name !== 'button') || node.tagName;
 const MENUS = {
-  'hs-editor-toolbar-insert': ['hs-article-cards-open', 'hs-components-open', 'hs-inline-image-open', 'su-generator-button', 'hs-api-gallery-open'],
+  'hs-editor-toolbar-insert': ['hs-article-cards-open', 'hs-components-open', 'hs-inline-image-open', 'su-generator-button', 'hs-ad-pick-open', 'hs-api-gallery-open'],
   'hs-editor-toolbar-ai': ['cards', 'editor', 'proofread'],
 };
 
@@ -183,6 +183,7 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     assert.equal(await focused(), 'hs-editor-toolbar-insert-toggle', 'Esc returns to the menu button');
     assert.equal(await page.locator('#hs-editor-toolbar-insert').isHidden(), true, 'Esc closes the menu');
     await page.keyboard.press('Enter');
+    await page.locator('#hs-editor-toolbar-insert').waitFor();
     await page.keyboard.press('Tab');
     assert.equal(await focused(), MENUS['hs-editor-toolbar-insert'][0], 'Tab enters the open menu');
     for (let i = 0; i < MENUS['hs-editor-toolbar-insert'].length; i++) await page.keyboard.press('Tab');
@@ -204,6 +205,7 @@ for (const width of [1440, 1024, 768, 390, 320]) {
       'hs-components-open': '#hs-v-dialog[open]',
       'hs-inline-image-open': '.media-modal:visible',
       'su-generator-button': '#su-generator:visible',
+      'hs-ad-pick-open': '.hs-ad-pick[open]',
       cards: '#hs-editor-ai-dialog[open]',
     };
     for (const [button, opened] of Object.entries(opens)) {
