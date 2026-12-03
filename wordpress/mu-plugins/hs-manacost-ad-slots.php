@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HS Manacost Ad Slots
  * Description: Реклама → «Рекламные места»: картинка и ссылка для каждого места на сайте (и для Playerok, Sirus и фона), показы и клики, витрина и пробная страница для рекламодателей.
- * Version: 1.2.0
+ * Version: 1.2.1
  * Text Domain: hs-manacost-ad-slots
  *
  * @package HSManacost

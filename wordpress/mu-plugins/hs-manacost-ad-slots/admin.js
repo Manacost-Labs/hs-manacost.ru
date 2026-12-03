@@ -109,6 +109,35 @@
     show(0);
   });
 
+  // Copy a place description for an advertiser; the button confirms in its own label.
+  const copyFallback = text => {
+    const area = $('<textarea readonly>').val(text).css({ position: 'fixed', top: 0, left: '-9999px' }).appendTo('body');
+    area[0].select();
+    let copied = false;
+    try {
+      copied = document.execCommand('copy');
+    } catch {
+      copied = false;
+    }
+    area.remove();
+    return copied;
+  };
+  $(document).on('click', '[data-hs-copy-text]', function () {
+    const button = $(this);
+    const text = String(button.attr('data-hs-copy-text') || '');
+    const label = button.data('label') || button.text();
+    const show = copied => {
+      button.data('label', label).text(copied ? 'Скопировано ✓' : 'Не удалось скопировать');
+      window.clearTimeout(button.data('timer'));
+      button.data('timer', window.setTimeout(() => button.text(label), 2000));
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => show(true), () => show(copyFallback(text)));
+      return;
+    }
+    show(copyFallback(text));
+  });
+
   // Confirmation before removing a creative.
   $('form[data-hs-confirm]').on('submit', function (event) {
     if (!window.confirm($(this).attr('data-hs-confirm'))) event.preventDefault();

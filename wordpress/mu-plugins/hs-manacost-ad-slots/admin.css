@@ -466,3 +466,10 @@
 	border-left: 4px solid #dba617;
 	background: #fcf9e8;
 }
+
+.hs-ad-slots-admin .hs-ad-board__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+}

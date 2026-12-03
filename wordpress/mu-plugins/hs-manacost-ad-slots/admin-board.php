@@ -181,7 +181,9 @@ final class HS_Ad_Slots_Admin_Board {
 		echo '<div class="hs-ad-board__row">';
 		self::link( $now['link'] );
 		self::numbers( $slot, $creative, $month );
-		printf( '<a class="button button-primary hs-ad-board__edit" href="%s">%s</a>', esc_url( HS_Ad_Slots_Admin::url( $slot ) ), esc_html( 'empty' === $now['state'] ? 'Поставить рекламу' : 'Изменить' ) );
+		$def = HS_Ad_Slots_Catalog::get( $slot );
+		echo '<span class="hs-ad-board__actions hs-ad-board__edit">' . ( null !== $def ? self::copy_button( $def ) : '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in copy_button().
+		printf( '<a class="button button-primary" href="%s">%s</a></span>', esc_url( HS_Ad_Slots_Admin::url( $slot ) ), esc_html( 'empty' === $now['state'] ? 'Поставить рекламу' : 'Изменить' ) );
 		echo '</div></section>';
 	}
 
@@ -222,7 +224,41 @@ final class HS_Ad_Slots_Admin_Board {
 			self::link( $now['link'] );
 			self::numbers( $slot, $creative, $month );
 		}
-		printf( '<a class="button" href="%s">%s</a></div></section>', esc_url( HS_Ad_Slots_Admin::url( $slot ) ), esc_html( null === $creative ? 'Поставить рекламу' : 'Изменить' ) );
+		printf( '<div class="hs-ad-board__actions"><a class="button" href="%s">%s</a>', esc_url( HS_Ad_Slots_Admin::url( $slot ) ), esc_html( null === $creative ? 'Поставить рекламу' : 'Изменить' ) );
+		echo self::copy_button( $def ) . '</div></div></section>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in copy_button().
+	}
+
+	/**
+	 * Button that puts a short description of the place for an advertiser on the clipboard.
+	 *
+	 * @param array<string, mixed> $def Slot definition.
+	 * @phpstan-param SlotDef $def
+	 */
+	private static function copy_button( array $def ): string {
+		return '<button type="button" class="button hs-ad-board__copy" data-hs-copy-text="' . esc_attr( self::copy_text( $def ) ) . '" title="' . esc_attr( 'Скопировать описание места, чтобы отправить рекламодателю' ) . '">Скопировать</button>';
+	}
+
+	/**
+	 * Plain description of a place: name, where it is shown, devices, picture size and the showcase link.
+	 *
+	 * @param array<string, mixed> $def Slot definition.
+	 * @phpstan-param SlotDef $def
+	 */
+	public static function copy_text( array $def ): string {
+		$devices = array(
+			'mobile'  => 'телефон',
+			'desktop' => 'компьютер',
+		);
+		$lines   = array(
+			'Рекламное место на ' . wp_parse_url( home_url(), PHP_URL_HOST ) . ': ' . $def['title'],
+			'Где: ' . $def['where'],
+			'Устройства: ' . implode( ' и ', array_intersect_key( $devices, array_flip( $def['devices'] ) ) ),
+		);
+		if ( '' !== $def['size'] ) {
+			$lines[] = 'Размер картинки: ' . $def['size'];
+		}
+		$lines[] = 'Как выглядит: ' . HS_Ad_Slots_Route::showcase_url() . '#mesto-' . $def['n'];
+		return implode( "\n", $lines );
 	}
 
 	/**
