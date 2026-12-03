@@ -138,7 +138,7 @@ class KolodaImportGuardsTest(unittest.TestCase):
         source = (ROOT / "ops/koloda-migration/import.php").read_text(encoding="utf-8")
         self.assertIn("NOTE_OPEN  = '[su_note note_color=\"#f6eddc\" radius=\"10\"]'", source)
         self.assertIn("$new       = self::frame( $transform->apply( $content ) );", source)
-        self.assertIn("preg_match( '/^\\s*\\[su_note\\b/', $content )", source)
+        self.assertIn("str_starts_with( $content, self::NOTE_OPEN ) && str_ends_with( $content, self::NOTE_CLOSE )", source)
         self.assertEqual(source.count("$this->right_sidebar("), 2)
         self.assertIn("$settings['td_sidebar_position'] = 'sidebar_right';", source)
 
