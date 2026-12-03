@@ -5,6 +5,7 @@
     "source_roots": [
       "wordpress/mu-plugins",
       "wordpress/plugins/hs-manacost-inline-deck",
+      "wordpress/plugins/hs-parses-graphs-wp",
       "wordpress/plugins/hs-tooltip",
       "wordpress/plugins/koloda-content-shortcodes",
       "wordpress/plugins/koloda-vip-locker",
@@ -3748,6 +3749,34 @@
         "line": 119
       },
       {
+        "name": "hs_meta_scatter_chart",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
+        "line": 58
+      },
+      {
+        "name": "hs_meta_scatter_standard",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
+        "line": 61
+      },
+      {
+        "name": "hs_meta_scatter_wild",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
+        "line": 62
+      },
+      {
+        "name": "hs_vs_radar_chart",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
+        "line": 65
+      },
+      {
         "name": "khs_poll",
         "resolved": true,
         "api": "add_shortcode",
@@ -4191,6 +4220,27 @@
         "api": "register_rest_route",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
         "line": 128
+      },
+      {
+        "name": "hs-parses-graphs/v1/archetype-translations",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
+        "line": 527
+      },
+      {
+        "name": "hs-parses-graphs/v1/card-translations",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
+        "line": 544
+      },
+      {
+        "name": "hs-parses-graphs/v1/datasets/(?P<source>[a-z0-9_\\-]+)",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
+        "line": 554
       },
       {
         "name": "hs-search/v1/suggest",
@@ -5371,6 +5421,13 @@
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/manacost-guide-pdf.php",
         "line": 55
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
+        "line": 978
       },
       {
         "name": "manage_options",

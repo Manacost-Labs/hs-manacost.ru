@@ -508,7 +508,7 @@
       "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh staging"]
     },
     {
-      "patterns": ["wordpress/plugins/koloda-vip-locker/**", "wordpress/plugins/koloda-content-shortcodes/**", "ops/koloda-migration/**", "tests/test_koloda_migration.py", "docs/runbooks/koloda-migration.md"],
+      "patterns": ["wordpress/plugins/koloda-vip-locker/**", "wordpress/plugins/koloda-content-shortcodes/**", "wordpress/plugins/hs-parses-graphs-wp/**", "ops/koloda-migration/**", "tests/test_koloda_migration.py", "docs/runbooks/koloda-migration.md"],
       "owner": "koloda-migration",
       "classified": true,
       "risk": "high",

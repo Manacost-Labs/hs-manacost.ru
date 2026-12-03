@@ -101,6 +101,26 @@ hs-manacost.
 (`_koloda_source_*`). Новые статьи Koloda после первого прогона — свежий
 экспорт и импорт с `only=<slug>`.
 
+## Радар Vicious Syndicate
+
+Плагин `hs-parses-graphs-wp` (как на Koloda, 1.1.15) рисует `[hs_vs_radar_chart]`;
+данные идут через его REST-прокси `hs-parses-graphs/v1/*` с `api.kolodahearthstone.com`
+и `api.blizzcore.ru`. После выкладки и активации плагина:
+
+```sh
+sudo -u koloda wp --path=/var/www/koloda/data/www/hs-manacost.ru --skip-themes \
+  eval-file $R/ops/koloda-migration/vs-radar-pages.php \
+  report=$DIR/report-radar.json author=ArdasmanLL
+sudo -u koloda wp --path=/var/www/koloda/data/www/kolodahearthstone.ru --skip-themes \
+  eval-file $R/ops/koloda-migration/koloda-redirects.php report=$DIR/report-radar.json
+```
+
+Создаются `/vs-radar/` (баннеры классов со ссылками) и 11 страниц `/vs-radar/<класс>/`
+с баннером и радаром, закреплённым на классе. Баннеры копируются из uploads Koloda
+один раз. Повторный запуск обновляет только страницы с меткой `_koloda_radar_page`,
+`undo=1` удаляет ровно их. Редиректы: `/vicious-syndicate-radar/` и `/vs-radar/<класс>/`
+на Koloda → hs-manacost.
+
 ## Проверка
 
 `ops/koloda-migration/verify.php` (только чтение) сравнивает каждую статью
