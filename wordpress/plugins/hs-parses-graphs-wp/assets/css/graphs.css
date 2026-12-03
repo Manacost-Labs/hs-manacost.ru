@@ -678,6 +678,15 @@ body .hs-vs-radar-wrapper .hs-vs-selected-card-title .hs-card-tooltip:not(.hs-ca
   counter-reset: hs-vs-step;
 }
 
+.hs-vs-index .hs-vs-index-steps {
+  /* Newspaper gives article lists margin-bottom: 26px and items 10px. */
+  margin: 0 !important;
+}
+
+.hs-vs-index .hs-vs-index-steps li {
+  margin: 0 !important;
+}
+
 .hs-vs-index-steps li {
   position: relative;
   margin: 0;
