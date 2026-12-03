@@ -203,7 +203,25 @@ class LockerServerUnlockTest(unittest.TestCase):
         self.assertIn("post_password_required($post)", src)
         self.assertIn("'httponly' => true", src)
         self.assertIn("'no-store, private, max-age=0'", src)
-        self.assertIn("svl_unlock_rate_hit('fail', SVL_RATE_FAILS)", src)
+        self.assertIn("wp_cache_incr($key, 1, 'svl_rate')", src)
+        self.assertLess(src.index("svl_unlock_count('try', $ip) > SVL_RATE_TRIES"), src.index("hash_equals(svl_unlock_normalize_code"))
+        self.assertIn("svl_unlock_peek('post', $post->ID) >= SVL_RATE_POST", src)
+        self.assertNotIn("svl_default_code", src)
+        self.assertIn("$locker['code'] !== '' && hash_equals(", src)
+        self.assertIn("get_param('vip_check')", src)
+
+    def test_public_stat_handlers_and_buffers(self) -> None:
+        main = (LOCKER / "simple-vip-locker.php").read_text(encoding="utf-8")
+        for hook in ("wp_ajax_nopriv_svl_track_stat", "wp_ajax_svl_track_stat", "wp_ajax_nopriv_svl_track_fail", "wp_ajax_svl_track_fail"):
+            self.assertIn(f"// add_action('{hook}'", main)
+            self.assertNotIn(f"\nadd_action('{hook}'", main)
+        self.assertIn("while (ob_get_level() > $svl_ob_level)", main)
+        self.assertIn("add_filter('the_content', 'svl_reset_locker_counter', 0);", main)
+
+    def test_listings_never_show_locked_text(self) -> None:
+        for rel in ("wordpress/mu-plugins/hs-manacost-category-archive/data.php", "wordpress/mu-plugins/hs-manacost-site-feed/render.php"):
+            src = (ROOT / rel).read_text(encoding="utf-8")
+            self.assertIn("\\[vip_locker\\b.*?\\[\\/vip_locker\\]", src, rel)
 
     def test_bot_and_magic_links_issue_signed_grants(self) -> None:
         for name in ("svl-bot.php", "svl-magic.php"):

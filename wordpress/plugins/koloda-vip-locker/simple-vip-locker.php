@@ -1830,6 +1830,17 @@ function svl_enqueue_styles_for_locked_post() {
     }
 }
 
+/**
+ * Lockers are numbered per render of a post's content, so a second render in
+ * the same request (theme modules, article versions) does not shift the
+ * numbers the unlock endpoint relies on.
+ */
+add_filter('the_content', 'svl_reset_locker_counter', 0);
+function svl_reset_locker_counter($content) {
+    unset($GLOBALS['svl_locker_counter'][(int) get_the_ID()]);
+    return $content;
+}
+
 add_shortcode('vip_locker', 'svl_render_locker');
 
 function svl_render_locker($atts, $content = null) {
@@ -1900,9 +1911,12 @@ function svl_render_locker($atts, $content = null) {
     // inside it (decks, tabs, tooltips) enqueue their CSS/JS on this page. The
     // output is discarded: the text is served by POST /wp-json/svl/v1/unlock
     // after the server checks the code or the signed access grant.
+    $svl_ob_level = ob_get_level();
     ob_start();
     echo do_shortcode($content);
-    ob_end_clean();
+    while (ob_get_level() > $svl_ob_level) {
+        ob_end_clean(); // also drops buffers a nested shortcode left open
+    }
     // --- КОНЕЦ БУФЕРИЗАЦИИ ---
 
     $nonce = wp_create_nonce('svl_track_stat');
@@ -2178,6 +2192,7 @@ function svl_footer_scripts() {
                 };
                 xhr.onerror = function() { done({ ok: false, reason: 'error' }); };
                 xhr.send(JSON.stringify({
+                    vip_check: hp ? hp.value : '',
                     post_id: parseInt(postId, 10) || 0,
                     index: parseInt(lockerIndex, 10) || 0,
                     code: code,
@@ -2380,8 +2395,12 @@ function svl_footer_scripts() {
 // 4. AJAX ОБРАБОТЧИК
 // ==========================================
 
-add_action('wp_ajax_svl_track_stat', 'svl_track_stat_handler');
-add_action('wp_ajax_nopriv_svl_track_stat', 'svl_track_stat_handler');
+// hs-manacost.ru: unhooked; the unlock endpoint records statistics. A public
+// handler let anyone raise the counter of any guessed code and read the result.
+// add_action('wp_ajax_svl_track_stat', 'svl_track_stat_handler');
+// hs-manacost.ru: unhooked; the unlock endpoint records statistics. A public
+// handler let anyone raise the counter of any guessed code and read the result.
+// add_action('wp_ajax_nopriv_svl_track_stat', 'svl_track_stat_handler');
 
 function svl_track_stat_handler() {
     if (!empty($_POST['nonce'])) {
@@ -2409,8 +2428,12 @@ function svl_track_stat_handler() {
 }
 
 // Логирование неудачных попыток
-add_action('wp_ajax_svl_track_fail', 'svl_track_fail_handler');
-add_action('wp_ajax_nopriv_svl_track_fail', 'svl_track_fail_handler');
+// hs-manacost.ru: unhooked; the unlock endpoint records statistics. A public
+// handler let anyone raise the counter of any guessed code and read the result.
+// add_action('wp_ajax_svl_track_fail', 'svl_track_fail_handler');
+// hs-manacost.ru: unhooked; the unlock endpoint records statistics. A public
+// handler let anyone raise the counter of any guessed code and read the result.
+// add_action('wp_ajax_nopriv_svl_track_fail', 'svl_track_fail_handler');
 
 function svl_track_fail_handler() {
     // Honeypot — тихо игнорируем (бот не должен знать что сработал)

@@ -419,7 +419,8 @@ final class HS_Site_Feed_Render {
 		} elseif ( self::is_vip( $post ) ) {
 			return '';
 		} else {
-			$text = self::plain( $post->post_content );
+			// Locked text stays out of the feed even outside the VIP category.
+			$text = self::plain( (string) preg_replace( '/\[vip_locker\b.*?\[\/vip_locker\]/isu', ' ', $post->post_content ) );
 		}
 		return html_entity_decode( wp_trim_words( $text, 28, '…' ), ENT_QUOTES, 'UTF-8' );
 	}

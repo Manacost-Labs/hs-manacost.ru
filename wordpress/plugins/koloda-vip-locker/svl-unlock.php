@@ -28,8 +28,9 @@ if (!defined('ABSPATH')) {
 const SVL_ACCESS_COOKIE = 'svl_access';
 const SVL_ACCESS_HINT   = 'svl_has_access';
 const SVL_ACCESS_MAX    = 40;   // codes kept in one grant cookie
-const SVL_RATE_FAILS    = 10;   // wrong codes per IP per window
+const SVL_RATE_TRIES    = 10;   // code attempts per IP per window
 const SVL_RATE_CALLS    = 120;  // unlock calls per IP per window
+const SVL_RATE_POST     = 300;  // wrong codes per post per window, all IPs
 const SVL_RATE_WINDOW   = 900;  // seconds
 
 function svl_unlock_normalize_code($code) {
@@ -108,24 +109,34 @@ function svl_unlock_client_ip() {
     return isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : '';
 }
 
-/** Counts one event against the per-IP budget; true when the budget is exhausted. */
-function svl_unlock_rate_hit($kind, $limit) {
-    $ip = svl_unlock_client_ip();
-    if ($ip === '') {
-        return false;
+/**
+ * Atomically counts one event and returns the new total. The increment comes
+ * before any comparison, so parallel requests cannot all slip under a limit.
+ * Uses the persistent object cache (Redis) when present, else a transient.
+ */
+function svl_unlock_count($kind, $subject) {
+    $key = 'svl_rl_' . $kind . '_' . md5((string) $subject);
+    if (wp_using_ext_object_cache()) {
+        wp_cache_add($key, 0, 'svl_rate', SVL_RATE_WINDOW);
+        $count = wp_cache_incr($key, 1, 'svl_rate');
+        if (false !== $count) {
+            return (int) $count;
+        }
     }
-    $key = 'svl_rl_' . $kind . '_' . md5($ip);
-    $count = (int) get_transient($key);
-    if ($count >= $limit) {
-        return true;
-    }
-    set_transient($key, $count + 1, SVL_RATE_WINDOW);
-    return false;
+    $count = (int) get_transient($key) + 1;
+    set_transient($key, $count, SVL_RATE_WINDOW);
+    return $count;
 }
 
-function svl_unlock_rate_blocked($kind, $limit) {
-    $ip = svl_unlock_client_ip();
-    return $ip !== '' && (int) get_transient('svl_rl_' . $kind . '_' . md5($ip)) >= $limit;
+function svl_unlock_peek($kind, $subject) {
+    $key = 'svl_rl_' . $kind . '_' . md5((string) $subject);
+    if (wp_using_ext_object_cache()) {
+        $count = wp_cache_get($key, 'svl_rate');
+        if (false !== $count) {
+            return (int) $count;
+        }
+    }
+    return (int) get_transient($key);
 }
 
 /**
@@ -157,10 +168,10 @@ function svl_unlock_find_locker($post, $index) {
     if (!isset($found[$index])) {
         return null;
     }
+    // A locker without its own code is never opened by a code or a grant (the
+    // plugin-wide default code is public knowledge); editors still see it.
     $locker = $found[$index];
-    if (trim($locker['code']) === '') {
-        $locker['code'] = (string) (function_exists('svl_opt') ? (svl_opt('svl_default_code') ?: '12345') : '12345');
-    }
+    $locker['code'] = trim($locker['code']);
     return $locker;
 }
 
@@ -186,8 +197,13 @@ function svl_unlock_response($data, $status = 200) {
 }
 
 function svl_unlock_rest(WP_REST_Request $request) {
-    if (svl_unlock_rate_hit('call', SVL_RATE_CALLS)) {
+    $ip = svl_unlock_client_ip();
+    if ($ip !== '' && svl_unlock_count('call', $ip) > SVL_RATE_CALLS) {
         return svl_unlock_response(array('ok' => false, 'reason' => 'rate'), 429);
+    }
+    // Honeypot field of the locker form: bots fill it, people never see it.
+    if ((string) $request->get_param('vip_check') !== '') {
+        return svl_unlock_response(array('ok' => false, 'reason' => 'wrong_code'), 403);
     }
 
     $post = get_post((int) $request->get_param('post_id'));
@@ -202,19 +218,21 @@ function svl_unlock_rest(WP_REST_Request $request) {
     $code = (string) $request->get_param('code');
     $via = '';
     if ($code !== '') {
-        if (svl_unlock_rate_blocked('fail', SVL_RATE_FAILS)) {
+        // Every attempt counts, right or wrong, before the comparison.
+        if (($ip !== '' && svl_unlock_count('try', $ip) > SVL_RATE_TRIES)
+            || svl_unlock_peek('post', $post->ID) >= SVL_RATE_POST) {
             return svl_unlock_response(array('ok' => false, 'reason' => 'rate'), 429);
         }
         $code = mb_substr($code, 0, 64);
-        if (hash_equals(svl_unlock_normalize_code($locker['code']), svl_unlock_normalize_code($code))) {
+        if ($locker['code'] !== '' && hash_equals(svl_unlock_normalize_code($locker['code']), svl_unlock_normalize_code($code))) {
             $via = 'code';
             svl_unlock_grant($locker['code']);
         } else {
-            svl_unlock_rate_hit('fail', SVL_RATE_FAILS);
+            svl_unlock_count('post', $post->ID);
             svl_unlock_log_attempt($locker['code'], $post->ID, $request, $code);
             return svl_unlock_response(array('ok' => false, 'reason' => 'wrong_code'), 403);
         }
-    } elseif (svl_unlock_has_grant($locker['code'])) {
+    } elseif ($locker['code'] !== '' && svl_unlock_has_grant($locker['code'])) {
         $via = 'grant';
     } elseif (current_user_can('edit_post', $post->ID)) {
         $via = 'editor';
