@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Hearthstone Parses - Interactive Graphs
  * Description:       Integrates high-performance interactive hsguru meta scatter plots (Standard/Wild) and Vicious Syndicate radars into WordPress via simple shortcodes.
- * Version:           1.1.15
+ * Version:           1.2.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Hearthstone Parses Dev Team
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'HS_PARSES_GRAPHS_VERSION', '1.1.15' );
+define( 'HS_PARSES_GRAPHS_VERSION', '1.2.0' );
 define( 'HS_PARSES_GRAPHS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'HS_PARSES_GRAPHS_URL', plugin_dir_url( __FILE__ ) );
 
@@ -401,6 +401,56 @@ function hs_parses_render_meta_scatter_wild( $atts ) {
  * Render Vicious Syndicate Radar Shortcode with Class Select & Locks
  * [hs_vs_radar_chart class="Druid" lock_class="no" width="750" height="750"]
  */
+/**
+ * Radar classes in sprite order: shortcode class, page slug, Russian name.
+ *
+ * @return array<string, array{0: string, 1: string}>
+ */
+function hs_parses_graphs_radar_classes() {
+	return array(
+		'DeathKnight' => array( 'death-knight', 'Рыцарь смерти' ),
+		'DemonHunter' => array( 'demon-hunter', 'Охотник на демонов' ),
+		'Druid'       => array( 'druid', 'Друид' ),
+		'Hunter'      => array( 'hunter', 'Охотник' ),
+		'Mage'        => array( 'mage', 'Маг' ),
+		'Paladin'     => array( 'paladin', 'Паладин' ),
+		'Priest'      => array( 'priest', 'Жрец' ),
+		'Rogue'       => array( 'rogue', 'Разбойник' ),
+		'Shaman'      => array( 'shaman', 'Шаман' ),
+		'Warlock'     => array( 'warlock', 'Чернокнижник' ),
+		'Warrior'     => array( 'warrior', 'Воин' ),
+	);
+}
+
+/**
+ * Class switcher of the hs-manacost radar pages (/vs-radar/<class>/): plain links,
+ * so it works without JavaScript and every class page stays crawlable. Empty when
+ * those pages do not exist.
+ *
+ * @param string $current Lower-case shortcode class of the page.
+ */
+function hs_parses_graphs_class_nav( $current ) {
+	if ( ! get_page_by_path( 'vs-radar', OBJECT, 'page' ) ) {
+		return '';
+	}
+	$items = '';
+	$index = 0;
+	foreach ( hs_parses_graphs_radar_classes() as $class => $info ) {
+		list( $slug, $name ) = $info;
+		$is_current = strtolower( $class ) === $current;
+		$items     .= sprintf(
+			'<a class="hs-vs-class-chip%1$s" href="%2$s"%3$s><span class="hs-vs-crest" style="--hs-crest:%4$d" aria-hidden="true"></span><span class="hs-vs-class-chip-name">%5$s</span></a>',
+			$is_current ? ' is-current' : '',
+			esc_url( home_url( '/vs-radar/' . $slug . '/' ) ),
+			$is_current ? ' aria-current="page"' : '',
+			$index,
+			esc_html( $name )
+		);
+		++$index;
+	}
+	return '<nav class="hs-vs-class-nav" aria-label="' . esc_attr__( 'Класс', 'hs-parses-graphs-wp' ) . '">' . $items . '</nav>';
+}
+
 function hs_parses_render_vs_radar( $atts ) {
 	$a = shortcode_atts(
 		array(
@@ -427,24 +477,27 @@ function hs_parses_render_vs_radar( $atts ) {
 	wp_enqueue_style( 'hs-parses-graphs-style' );
 	wp_enqueue_script( 'hs-parses-vs-radar' );
 	hs_parses_graphs_enqueue_hs_tooltip_assets();
+	$class_nav = 'yes' === $lock_class ? hs_parses_graphs_class_nav( $class ) : '';
 
 	ob_start();
 	?>
-	<div class="hs-vs-radar-wrapper" 
+	<div class="hs-vs-radar-wrapper<?php echo '' !== $class_nav ? ' has-class-nav' : ''; ?>" 
 		data-api-url="<?php echo esc_url( $api_url ); ?>"
 		data-radars-url="<?php echo esc_url( $radars_url ); ?>"
 		data-archetypes-url="<?php echo esc_url( $archetypes_url ); ?>"
 		data-card-translations-url="<?php echo esc_url( $card_translations_url ); ?>"
 		data-start-class="<?php echo esc_attr( $class ); ?>"
-		data-lock-class="<?php echo esc_attr( $lock_class ); ?>">
+		data-lock-class="<?php echo esc_attr( $lock_class ); ?>"
+		style="--hs-crest-url: url('<?php echo esc_url( HS_PARSES_GRAPHS_URL . 'assets/img/class-crests.webp' ); ?>');">
+		<?php echo $class_nav; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_url()/esc_html(). ?>
 		<div class="hs-graph-toolbar">
 			<button type="button" class="hs-graph-fullscreen-btn" data-exit-label="<?php echo esc_attr__( 'Закрыть полноэкранный режим', 'hs-parses-graphs-wp' ); ?>">
 				<?php echo esc_html__( 'На весь экран', 'hs-parses-graphs-wp' ); ?>
 			</button>
 		</div>
 		
-		<p class="muted">
-			<?php echo esc_html__( 'Vicious Syndicate: связи карт внутри выбранного класса и архетипа.', 'hs-parses-graphs-wp' ); ?>
+		<p class="muted hs-vs-radar-meta">
+			<?php echo esc_html__( 'Радар Vicious Syndicate Data Reaper: какие карты класса и архетипа играют вместе.', 'hs-parses-graphs-wp' ); ?>
 		</p>
 
 		<!-- Class Tab Buttons (Automatically hidden in JS if lock_class="yes") -->
@@ -454,13 +507,13 @@ function hs_parses_render_vs_radar( $atts ) {
 		<div class="hs-vs-archetype-tabs"></div>
 
 		<!-- Deck Code section -->
-		<div class="hs-vs-deck-code-section" style="margin: 15px 0; display: none; background: rgba(255,255,255,0.03); padding: 12px; border: 1px dashed var(--hs-graph-border); border-radius: 8px;">
-			<span style="font-size: 0.9rem; margin-right: 10px; color: var(--hs-graph-accent); font-weight: bold;">
-				<?php echo esc_html__( 'Код колоды:', 'hs-parses-graphs-wp' ); ?>
+		<div class="hs-vs-deck-code-section" style="display: none;">
+			<span class="hs-vs-deck-code-label">
+				<?php echo esc_html__( 'Колода архетипа от VS:', 'hs-parses-graphs-wp' ); ?>
 			</span>
-			<input type="text" class="hs-vs-deck-code-input" readonly style="width: 250px; max-width: calc(100% - 130px); background: #1a1a24; border: 1px solid var(--hs-graph-border); color: #fff; padding: 6px 10px; border-radius: 6px; font-size: 0.85rem;" />
-			<button class="hs-vs-deck-code-copy-btn" style="background: #2ec4b6; border: none; color: #fff; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: bold; margin-left: 5px;">
-				<?php echo esc_html__( 'Копировать', 'hs-parses-graphs-wp' ); ?>
+			<input type="text" class="hs-vs-deck-code-input" readonly aria-label="<?php echo esc_attr__( 'Код колоды', 'hs-parses-graphs-wp' ); ?>" />
+			<button type="button" class="hs-vs-deck-code-copy-btn">
+				<?php echo esc_html__( 'Скопировать код', 'hs-parses-graphs-wp' ); ?>
 			</button>
 		</div>
 
@@ -474,8 +527,17 @@ function hs_parses_render_vs_radar( $atts ) {
 						style="aspect-ratio: <?php echo esc_attr( $width ); ?>/<?php echo esc_attr( $height ); ?>;"></canvas>
 				</div>
 				<div class="hs-vs-radar-hover-info">
-					<?php echo esc_html__( 'Наведите на карту для деталей', 'hs-parses-graphs-wp' ); ?>
+					<?php echo esc_html__( 'Нажмите на карту, чтобы увидеть, с чем её играют', 'hs-parses-graphs-wp' ); ?>
 				</div>
+				<details class="hs-vs-legend">
+					<summary><?php echo esc_html__( 'Как читать радар', 'hs-parses-graphs-wp' ); ?></summary>
+					<ul>
+						<li><span class="hs-vs-legend-size" aria-hidden="true"><i></i><i></i></span><?php echo esc_html__( 'Чем больше круг, тем чаще карту кладут в колоды.', 'hs-parses-graphs-wp' ); ?></li>
+						<li><span class="hs-vs-legend-line" aria-hidden="true"></span><?php echo esc_html__( 'Линия соединяет карты, которые часто играют вместе: чем ярче, тем чаще.', 'hs-parses-graphs-wp' ); ?></li>
+						<li><span class="hs-vs-legend-rings" aria-hidden="true"><i class="is-common"></i><i class="is-rare"></i><i class="is-epic"></i><i class="is-legendary"></i></span><?php echo esc_html__( 'Обводка — редкость: обычная, редкая, эпическая, легендарная.', 'hs-parses-graphs-wp' ); ?></li>
+						<li><span class="hs-vs-legend-fill" aria-hidden="true"><i class="is-class"></i><i class="is-neutral"></i></span><?php echo esc_html__( 'Цветная заливка — карта класса, тёмная — нейтральная.', 'hs-parses-graphs-wp' ); ?></li>
+					</ul>
+				</details>
 			</div>
 
 			<!-- Node Info Panel -->
@@ -491,7 +553,7 @@ function hs_parses_render_vs_radar( $atts ) {
 						<?php echo esc_html__( 'Выберите карту на графе', 'hs-parses-graphs-wp' ); ?>
 					</h4>
 					<div class="hs-vs-selected-card-details">
-						<?php echo esc_html__( 'Нажмите на любой узел на графе, чтобы увидеть его сильные связи с другими картами.', 'hs-parses-graphs-wp' ); ?>
+						<?php echo esc_html__( 'Нажмите на круг на графе или на строку в таблице: здесь появятся карты, с которыми её играют чаще всего.', 'hs-parses-graphs-wp' ); ?>
 					</div>
 				</div>
 
