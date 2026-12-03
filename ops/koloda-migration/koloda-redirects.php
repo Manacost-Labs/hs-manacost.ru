@@ -77,9 +77,12 @@ if ( ! empty( $koloda_opt['catch_all'] ) ) {
 $koloda_added = 0;
 foreach ( $koloda_rules as $koloda_rule ) {
 	$koloda_exists = $koloda_rule['regex']
-		? $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$koloda_table} WHERE regex = 1 AND source = %s", $koloda_rule['source'] ) ) // phpcs:ignore WordPress.DB
+		? $wpdb->get_row( $wpdb->prepare( "SELECT id, target, enabled FROM {$koloda_table} WHERE regex = 1 AND source = %s", $koloda_rule['source'] ), ARRAY_A ) // phpcs:ignore WordPress.DB
 		: $koloda_store->find_by_source( Matcher::key( $koloda_rule['source'] ) );
 	if ( $koloda_exists ) {
+		if ( ! $koloda_exists['enabled'] || $koloda_exists['target'] !== $koloda_rule['target'] ) {
+			WP_CLI::warning( "Rule #{$koloda_exists['id']} for {$koloda_rule['source']} already exists ({$koloda_exists['target']}, enabled={$koloda_exists['enabled']}); left as is." );
+		}
 		continue;
 	}
 	++$koloda_added;

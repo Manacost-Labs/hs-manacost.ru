@@ -52,9 +52,13 @@ final class Koloda_Migration_Export {
 			$polls[ $name ] = get_option( $name );
 		}
 
+		// Only settings the importer carries over; tokens, IP logs and stats stay on Koloda.
 		$svl = array();
-		foreach ( $wpdb->get_col( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'svl\_%' AND option_name NOT LIKE 'svl\_seo\_%'" ) as $name ) {
-			$svl[ $name ] = get_option( $name );
+		foreach ( array( 'svl_boosty_url', 'svl_bot_secret', 'svl_bot_token_ttl', 'svl_cookie_days', 'svl_default_banner', 'svl_default_code', 'svl_default_message', 'svl_garland_enabled', 'svl_geo_external', 'svl_telegram_url', 'svl_theme' ) as $name ) {
+			$value = get_option( $name, null );
+			if ( null !== $value ) {
+				$svl[ $name ] = $value;
+			}
 		}
 
 		return array(
@@ -247,6 +251,7 @@ $koloda_bundle = ( new Koloda_Migration_Export() )->run();
 $koloda_json   = wp_json_encode( $koloda_bundle, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT );
 $koloda_old    = umask( 0077 );
 file_put_contents( $koloda_out, $koloda_json );
+chmod( $koloda_out, 0600 );
 umask( $koloda_old );
 
 WP_CLI::success(

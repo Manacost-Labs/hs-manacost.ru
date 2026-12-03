@@ -61,7 +61,7 @@ final class Koloda_Migration_Transform {
 
 		return (string) preg_replace_callback(
 			'~https?://(?:www\.)?kolodahearthstone\.(?:com|ru)/([^/\s"\'<>?#]+)/?(?=[\s"\'<>?#]|$)~i',
-			fn( array $m ): string => $this->links[ rawurldecode( $m[1] ) ] ?? $m[0],
+			fn( array $m ): string => $this->links[ strtolower( $m[1] ) ] ?? $this->links[ strtolower( rawurlencode( rawurldecode( $m[1] ) ) ) ] ?? $this->links[ rawurldecode( $m[1] ) ] ?? $m[0],
 			$content
 		);
 	}

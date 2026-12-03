@@ -90,6 +90,17 @@ class KolodaTransformTest(unittest.TestCase):
         self.assertIn("https://kolodahearthstone.com/category/gajdy/", out)
         self.assertIn("https://kolodahearthstone.com/unknown-article/", out)
 
+    def test_rewrites_links_to_percent_encoded_slugs(self) -> None:
+        out = transform(
+            '<a href="https://kolodahearthstone.com/meta-otchet-%E2%84%962/">x</a>',
+            decks={},
+            attachments={},
+            urls={},
+            links={"meta-otchet-%e2%84%962": "https://hs-manacost.ru/meta-otchet-2/"},
+        )["content"]
+
+        self.assertIn("https://hs-manacost.ru/meta-otchet-2/", out)
+
     def test_unmapped_references_stay_and_are_reported(self) -> None:
         old = "https://kolodahearthstone.com/wp-content/uploads/2026/05/a.png"
         result = transform(f'[hs_deck id="9"]<img src="{old}">', {}, {}, {}, {})

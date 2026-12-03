@@ -15,11 +15,14 @@
  * - rewrites the content and either replaces the hs-manacost teaser with the
  *   same slug (old content kept in _koloda_migration_backup and a revision) or
  *   creates the post with the Koloda date, terms, featured image and IndexPilot meta;
- * - copies approved comments and disables IndexPilot redirects to the Koloda copy.
+ * - copies approved comments; IndexPilot rules that send the teaser to Koloda are
+ *   switched off, other rules aimed at the Koloda copy are pointed at the new URL
+ *   (previous state kept in the koloda_migration_redirects option).
  *
  * Re-running is safe: every created object carries its Koloda id.
  * dry_run=1 writes nothing and reports what would happen.
- * rollback.php reverses posts and redirects using the report.
+ * Posts with unmapped decks or images are skipped, never written half-mapped.
+ * rollback.php reverses posts, comments and redirects from database markers.
  *
  * @package Manacost
  */
@@ -42,6 +45,10 @@ final class Koloda_Migration_Import {
 	public const SOURCE_COMMENT    = '_koloda_source_comment';
 	public const BACKUP            = '_koloda_migration_backup';
 	public const CREATED           = '_koloda_migration_created';
+	public const REDIRECT_LOG      = 'koloda_migration_redirects';
+
+	/** IndexPilot meta that names Koloda objects or URLs and must not be copied. */
+	private const SKIP_META = array( '_indexpilot_mentions', '_indexpilot_canonical', '_indexpilot_og_image_id', '_indexpilot_primary_category' );
 
 	/** Koloda category slug => hs-manacost category slug for newly created posts. */
 	private const CATEGORY_MAP = array(
@@ -122,17 +129,27 @@ final class Koloda_Migration_Import {
 			$links[ $p['slug'] ]   = $targets[ $p['slug'] ] ? (string) get_permalink( $targets[ $p['slug'] ] ) : home_url( '/' . $p['slug'] . '/' );
 		}
 
+		$this->report['dry_run'] = $this->dry();
 		foreach ( $posts as $p ) {
 			$this->report['posts'][] = $this->import_post( $p, $links, $targets[ $p['slug'] ] );
+			$this->write_report();
 		}
 
 		if ( ! empty( $this->opt['options'] ) ) {
 			$this->report['options'] = $this->import_options();
 		}
-		$this->disable_redirects( $posts );
-		$this->report['dry_run'] = $this->dry();
+		$this->write_report();
 
 		return $this->report;
+	}
+
+	/**
+	 * Progress is saved after every post; rollback.php works from database markers.
+	 */
+	public function write_report(): void {
+		$old = umask( 0077 );
+		file_put_contents( $this->opt['report'], wp_json_encode( $this->report, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT ) );
+		umask( $old );
 	}
 
 	/**
@@ -177,6 +194,11 @@ final class Koloda_Migration_Import {
 			}
 		}
 
+		// An id left unmapped would point at an unrelated hs-manacost deck or image.
+		$unmapped = array_keys( array_filter( $this->attachment_map, static fn( $id ) => 0 === $id ) );
+		preg_match_all( '/\[hs_deck_link\s[^\]]*image_id=["\']?(\d+)|wp-image-(\d+)|attachment_(\d+)/i', $content, $ids );
+		$unmapped = array_values( array_intersect( $unmapped, array_map( 'intval', array_filter( array_merge( $ids[1], $ids[2], $ids[3] ) ) ) ) );
+
 		$transform = new Koloda_Migration_Transform( array_filter( $decks ), $this->attachment_map, $urls, $links );
 		$new       = $transform->apply( $content );
 		$leftovers = Koloda_Migration_Transform::leftovers( $new );
@@ -193,14 +215,27 @@ final class Koloda_Migration_Import {
 			'decks'      => count( $decks ),
 			'decks_left' => count( array_filter( $decks, static fn( $d ) => ! $d ) ),
 			'leftovers'  => count( $leftovers ),
+			'unmapped'   => $unmapped,
 		);
+		if ( $row['decks_left'] || $unmapped ) {
+			$row['action'] = 'skipped';
+			WP_CLI::warning( "{$p['slug']}: skipped, unmapped decks or images" );
+			return $row;
+		}
 		if ( $this->dry() ) {
+			$row['redirects'] = $this->redirects( $p, $target );
 			return $row;
 		}
 
-		$row['post_id'] = $target ? $this->update_post( $target, $p, $new ) : $this->create_post( $p, $new );
-		$row['url']     = get_permalink( $row['post_id'] );
-		$this->report['comments'] += $this->import_comments( (int) $row['post_id'], $p['comments'] );
+		$post_id = $target ? $this->update_post( $target, $p, $new ) : $this->create_post( $p, $new );
+		if ( ! $post_id ) {
+			$row['action'] = 'failed';
+			return $row;
+		}
+		$row['post_id']           = $post_id;
+		$row['url']               = get_permalink( $post_id );
+		$row['redirects']         = $this->redirects( $p, $post_id );
+		$this->report['comments'] += $this->import_comments( $post_id, $p['comments'] );
 
 		return $row;
 	}
@@ -226,6 +261,13 @@ final class Koloda_Migration_Import {
 		if ( $teaser && 'trash' !== $teaser->post_status ) {
 			return (int) $teaser->ID;
 		}
+		// A teaser under its own slug that IndexPilot sends to this Koloda article.
+		foreach ( $this->koloda_rules( $p ) as $rule ) {
+			$source = url_to_postid( home_url( (string) $rule['source'] ) );
+			if ( $source && 'post' === get_post_type( $source ) && 'publish' === get_post_status( $source ) ) {
+				return $source;
+			}
+		}
 		// Older teasers were published under their own slug with the same title.
 		global $wpdb;
 
@@ -244,7 +286,8 @@ final class Koloda_Migration_Import {
 	 */
 	private function update_post( int $post_id, array $p, string $content ): int {
 		$old = get_post( $post_id );
-		if ( ! metadata_exists( 'post', $post_id, self::BACKUP ) ) {
+		// Posts this import created are trashed on rollback, never "restored".
+		if ( '1' !== get_post_meta( $post_id, self::CREATED, true ) && ! metadata_exists( 'post', $post_id, self::BACKUP ) ) {
 			add_post_meta(
 				$post_id,
 				self::BACKUP,
@@ -255,6 +298,7 @@ final class Koloda_Migration_Import {
 							'content'   => $old->post_content,
 							'excerpt'   => $old->post_excerpt,
 							'thumbnail' => (int) get_post_thumbnail_id( $post_id ),
+							'canonical' => (string) get_post_meta( $post_id, '_indexpilot_canonical', true ),
 							'saved_at'  => gmdate( 'c' ),
 						),
 						JSON_UNESCAPED_UNICODE
@@ -276,8 +320,10 @@ final class Koloda_Migration_Import {
 		);
 		if ( is_wp_error( $result ) ) {
 			WP_CLI::warning( $p['slug'] . ': ' . $result->get_error_message() );
+			return 0;
 		}
 		update_post_meta( $post_id, self::SOURCE_POST, (string) $p['id'] );
+		$this->drop_koloda_canonical( $post_id );
 		if ( ! get_post_thumbnail_id( $post_id ) && $p['thumbnail_id'] ) {
 			$thumb = $this->attachment( (int) $p['thumbnail_id'] );
 			if ( $thumb ) {
@@ -334,10 +380,11 @@ final class Koloda_Migration_Import {
 			true
 		);
 		if ( is_wp_error( $post_id ) ) {
-			WP_CLI::error( $p['slug'] . ': ' . $post_id->get_error_message() );
+			WP_CLI::warning( $p['slug'] . ': ' . $post_id->get_error_message() );
+			return 0;
 		}
 		foreach ( $p['meta'] as $key => $value ) {
-			if ( str_starts_with( $key, '_indexpilot_' ) && 'mentions' !== substr( $key, 12 ) ) {
+			if ( str_starts_with( $key, '_indexpilot_' ) && ! in_array( $key, self::SKIP_META, true ) ) {
 				update_post_meta( $post_id, $key, wp_slash( $value ) );
 			}
 		}
@@ -349,6 +396,73 @@ final class Koloda_Migration_Import {
 		}
 
 		return (int) $post_id;
+	}
+
+	/**
+	 * A canonical that points at Koloda would send search engines away after the 301s.
+	 */
+	private function drop_koloda_canonical( int $post_id ): void {
+		if ( str_contains( (string) get_post_meta( $post_id, '_indexpilot_canonical', true ), 'kolodahearthstone.' ) ) {
+			delete_post_meta( $post_id, '_indexpilot_canonical' );
+		}
+	}
+
+	/**
+	 * Enabled IndexPilot rules that send visitors to the Koloda copy of this article.
+	 *
+	 * @param array<string, mixed> $p Exported post.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function koloda_rules( array $p ): array {
+		global $wpdb;
+
+		$table = $wpdb->prefix . 'indexpilot_redirects';
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			return array();
+		}
+
+		return (array) $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->prepare(
+				"SELECT id, source, regex, target FROM {$table} WHERE enabled = 1 AND target REGEXP %s ORDER BY id ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				'^https?://(www\\.)?kolodahearthstone\\.(com|ru)/' . preg_quote( (string) $p['slug'], '' ) . '/?([?#].*)?$'
+			),
+			ARRAY_A
+		);
+	}
+
+	/**
+	 * A rule whose source is the imported post is switched off (the post now has
+	 * the full text); any other rule is pointed at the new permalink. The previous
+	 * state of every touched rule is kept in an option for rollback.php.
+	 *
+	 * @param array<string, mixed> $p Exported post.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function redirects( array $p, int $post_id ): array {
+		global $wpdb;
+
+		$done = array();
+		$log  = (array) get_option( self::REDIRECT_LOG, array() );
+		foreach ( $this->koloda_rules( $p ) as $rule ) {
+			$source = $rule['regex'] ? 0 : url_to_postid( home_url( (string) $rule['source'] ) );
+			$action = $post_id && $source === $post_id ? 'disabled' : 'retargeted';
+			$done[] = array( 'id' => (int) $rule['id'], 'source' => $rule['source'], 'action' => $action );
+			if ( $this->dry() ) {
+				continue;
+			}
+			if ( ! isset( $log[ $rule['id'] ] ) ) {
+				$log[ $rule['id'] ] = array( 'action' => $action, 'target' => $rule['target'] );
+				update_option( self::REDIRECT_LOG, $log, false );
+			}
+			$fields = 'disabled' === $action ? array( 'enabled' => 0 ) : array( 'target' => (string) get_permalink( $post_id ) );
+			$wpdb->update( $wpdb->prefix . 'indexpilot_redirects', $fields, array( 'id' => (int) $rule['id'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		}
+		if ( $done && ! $this->dry() && class_exists( '\IndexPilot\Redirects\WpStore' ) ) {
+			( new \IndexPilot\Redirects\WpStore( $wpdb ) )->rebuild_index();
+		}
+		$this->report['redirects'] = array_merge( $this->report['redirects'], $done );
+
+		return $done;
 	}
 
 	/**
@@ -584,7 +698,8 @@ final class Koloda_Migration_Import {
 					(string) $c['id']
 				)
 			);
-			if ( $existing ) {
+			$alive = $existing ? get_comment( $existing ) : null;
+			if ( $alive && (int) $alive->comment_post_ID === $post_id && '1' === (string) $alive->comment_approved ) {
 				$map[ $c['id'] ] = $existing;
 				continue;
 			}
@@ -613,41 +728,6 @@ final class Koloda_Migration_Import {
 		}
 
 		return $added;
-	}
-
-	/**
-	 * Turns off (never deletes) IndexPilot rules that send the teaser to Koloda.
-	 *
-	 * @param array<int, array<string, mixed>> $posts Imported posts.
-	 */
-	private function disable_redirects( array $posts ): void {
-		global $wpdb;
-
-		$table = $wpdb->prefix . 'indexpilot_redirects';
-		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			return;
-		}
-		$changed = false;
-		foreach ( $posts as $p ) {
-			// Any rule that sends a visitor to the Koloda copy of this article.
-			$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-				$wpdb->prepare(
-					"SELECT id, source, target FROM {$table} WHERE enabled = 1 AND target REGEXP %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-					'^https?://(www\\.)?kolodahearthstone\\.(com|ru)/' . preg_quote( (string) $p['slug'], '' ) . '/?([?#].*)?$'
-				),
-				ARRAY_A
-			);
-			foreach ( $rows as $row ) {
-				$this->report['redirects'][] = $row;
-				if ( ! $this->dry() ) {
-					$wpdb->update( $table, array( 'enabled' => 0 ), array( 'id' => (int) $row['id'] ), array( '%d' ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-					$changed = true;
-				}
-			}
-		}
-		if ( $changed && class_exists( '\IndexPilot\Redirects\WpStore' ) ) {
-			( new \IndexPilot\Redirects\WpStore( $wpdb ) )->rebuild_index();
-		}
 	}
 
 	/**
@@ -685,17 +765,15 @@ if ( empty( $koloda_opt['bundle'] ) || empty( $koloda_opt['report'] ) || empty( 
 }
 
 $koloda_report = ( new Koloda_Migration_Import( $koloda_opt ) )->run();
-$koloda_old    = umask( 0077 );
-file_put_contents( $koloda_opt['report'], wp_json_encode( $koloda_report, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT ) );
-umask( $koloda_old );
 
 $koloda_actions = array_count_values( array_column( $koloda_report['posts'], 'action' ) );
 WP_CLI::success(
 	sprintf(
-		'%s: %d updated, %d created; decks matched %d / created %d / reused %d; media imported %d / reused %d / failed %d; redirects %d; comments %d; posts with leftovers %d -> %s',
+		'%s: %d updated, %d created, %d skipped/failed; decks matched %d / created %d / reused %d; media imported %d / reused %d / failed %d; redirects %d; comments %d; posts with leftovers %d -> %s',
 		$koloda_report['dry_run'] ? 'DRY RUN' : 'DONE',
 		$koloda_actions['update'] ?? 0,
 		$koloda_actions['create'] ?? 0,
+		( $koloda_actions['skipped'] ?? 0 ) + ( $koloda_actions['failed'] ?? 0 ),
 		$koloda_report['decks']['matched'],
 		$koloda_report['decks']['created'],
 		$koloda_report['decks']['reused'],
