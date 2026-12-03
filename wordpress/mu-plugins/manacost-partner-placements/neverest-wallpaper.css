@@ -144,8 +144,10 @@ span.mc-wallpaper-link > span { pointer-events: none !important; }
     .mc-wallpaper-gutter-right { left: calc(50% + var(--mc-column) / 2); }
 }
 @media screen and (min-width: 1320px) and (max-width: 1599.98px) {
-    /* The homepage grid fits Newspaper's native 1068px desktop container. */
-    body.home.td-boxed-layout { --mc-column: clamp(1068px, calc(100vw - 336px), 1164px); }
+    /* The homepage narrows the frame for the side artwork, but not below 1120px: Newspaper's 1068px grid still needs
+       its side padding and the full desktop menu needs room beside the search button (1320–1440px windows, e.g. a
+       MacBook at 110–125% zoom, otherwise put text flush against the frame and the search icon over «Кабинет»). */
+    body.home.td-boxed-layout { --mc-column: clamp(1120px, calc(100vw - 336px), 1164px); }
     body.home.td-boxed-layout .td-container-wrap,
     body.home.td-boxed-layout .td-header-menu-wrap.td-affix { width: var(--mc-column); }
     body.home.td-boxed-layout .td-container-wrap { margin-inline: auto; }

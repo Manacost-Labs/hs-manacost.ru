@@ -349,6 +349,15 @@ class PartnerPlacementsTest(unittest.TestCase):
                     )
                     self.assertIn("sirus.cc", result["ad_inserter"]["2"]["code"])
 
+    def test_home_frame_never_narrows_below_the_desktop_grid_and_menu(self) -> None:
+        # Newspaper's desktop grid is 1068px with 24px gutters, and the full desktop menu ends ~1057px into the bar
+        # with a 48px search button at its right edge. A narrower frame (MacBook at 110-125% zoom) put text flush
+        # against the frame and the search icon over the last menu item.
+        css = STYLESHEET.with_name("neverest-wallpaper.css").read_text(encoding="utf-8")
+        match = re.search(r"body\.home\.td-boxed-layout \{ --mc-column: clamp\((\d+)px,", css)
+        self.assertIsNotNone(match, "home frame clamp not found")
+        self.assertGreaterEqual(int(match.group(1)), max(1068 + 2 * 24, 1057 + 48 + 8))
+
     def test_styles_place_the_rotator_in_the_header_without_a_white_strip(self) -> None:
         css = STYLESHEET.read_text(encoding="utf-8")
 

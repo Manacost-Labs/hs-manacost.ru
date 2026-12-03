@@ -384,6 +384,16 @@
 	translate: none;
 }
 
+/* Newspaper pins the sticky boxed bar at 1164px from the left edge, so on 1141–1175px windows (a 1440px screen at
+   125%) the search button hung off-screen. Centre the bar and never let it outgrow the window. */
+@media (min-width: 1141px) {
+	.td-header-wrap .td-header-menu-wrap.td-affix {
+		max-width: 100%;
+		left: 0;
+		right: 0;
+	}
+}
+
 /* Mobile panel (< 1019px): navy sheet in the header colours, search, four quick tiles, section cards, class crest grid. */
 @media (max-width: 1018px) {
 	/* Tablets still get the theme's plain dropdowns (768–1018px); the «Свежая статья» card is styled for desktop only. */
