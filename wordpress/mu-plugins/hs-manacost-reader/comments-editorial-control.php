@@ -63,10 +63,10 @@ final class HS_Reader_Comments_Editorial_Control {
 	public static function render_meta_box( WP_Post $post ): void {
 		wp_nonce_field( self::nonce_action( $post->ID ), self::NONCE_NAME );
 
-		echo '<p><label for="' . esc_attr( self::FIELD_NAME ) . '">';
+		echo '<label for="' . esc_attr( self::FIELD_NAME ) . '">';
 		echo '<input type="checkbox" id="' . esc_attr( self::FIELD_NAME ) . '" name="' . esc_attr( self::FIELD_NAME ) . '" value="1" ' . checked( self::is_disabled( $post->ID ), true, false ) . '>';
 		echo ' ' . esc_html__( 'Отключить комментарии', 'hs-manacost-reader' );
-		echo '</label></p>';
+		echo '</label>';
 	}
 
 	/**

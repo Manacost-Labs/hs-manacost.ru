@@ -85,18 +85,17 @@ final class HS_Link_Only_Posts {
 	}
 
 	/**
-	 * Renders the link-only checkbox and what it does.
+	 * Renders the link-only checkbox; its effect is in the hover hint.
 	 *
 	 * @param WP_Post $post Current article.
 	 */
 	public static function render_control( WP_Post $post ): void {
 		wp_nonce_field( self::nonce_action( $post->ID ), self::NONCE_NAME );
 
-		echo '<p><label for="hs_link_only">';
-		echo '<input type="checkbox" id="hs_link_only" name="' . esc_attr( self::FIELD_NAME ) . '" value="1" aria-describedby="hs_link_only_help" ' . checked( '1' === get_post_meta( $post->ID, self::META_KEY, true ), true, false ) . '>';
+		echo '<label for="hs_link_only" title="Статья откроется по прямой ссылке, но её не будет на главной, в лентах, поиске, RSS и карте сайта">';
+		echo '<input type="checkbox" id="hs_link_only" name="' . esc_attr( self::FIELD_NAME ) . '" value="1" ' . checked( '1' === get_post_meta( $post->ID, self::META_KEY, true ), true, false ) . '>';
 		echo ' Только по ссылке';
-		echo '</label></p>';
-		echo '<p class="description" id="hs_link_only_help">Статья откроется по прямой ссылке, но не появится на главной, в лентах, разделах, поиске, RSS и карте сайта. Поисковики её не индексируют.</p>';
+		echo '</label>';
 	}
 
 	/**

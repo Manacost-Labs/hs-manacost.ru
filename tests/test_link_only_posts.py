@@ -41,13 +41,13 @@ class LinkOnlyPostsTest(unittest.TestCase):
         self.assertIn(["indexpilot_robots", 20], hooks["filters"]["indexpilot_robots"])
         self.assertIn(["exclude_from_search_index", 10], hooks["filters"]["hs_search_exclude_post"])
 
-    def test_control_explains_the_effect_and_reflects_the_saved_choice(self) -> None:
+    def test_control_is_one_compact_line_and_reflects_the_saved_choice(self) -> None:
         html = self.run_step("render", option=[77], meta=HIDDEN)["html"]
         self.assertIn('name="hs_link_only"', html)
         self.assertIn('checked="checked"', html)
-        self.assertIn('aria-describedby="hs_link_only_help"', html)
         self.assertIn("Только по ссылке", html)
-        self.assertIn("по прямой ссылке", html)
+        self.assertIn('title="Статья откроется по прямой ссылке', html)
+        self.assertNotIn("<p", html)
         self.assertIn('value="hs_link_only_save_77"', html)
         unchecked = self.run_step("render", option=[])["html"]
         self.assertNotIn("checked=", unchecked)
