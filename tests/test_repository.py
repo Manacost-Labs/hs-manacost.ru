@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -220,6 +221,49 @@ class RepositoryPolicyTests(unittest.TestCase):
             staging.index("Deploy isolated staging"),
         )
 
+
+    def test_deploy_keeps_runtime_tooltip_dictionaries(self) -> None:
+        # The server rebuilds hs-tooltip dictionaries nightly; a deploy must not roll them back.
+        script = (ROOT / "ops/ci/hs-manacost-ci-deploy").read_text(encoding="utf-8")
+        start = script.index("sync_owned_tree() {")
+        end = script.index('sync_owned_tree "$workspace_real/wordpress/themes/Newspaper_new"')
+        block = script[start:end].replace(" --chown=koloda:koloda", "").replace(" -o koloda -g koloda", "")
+        block = block.replace('sync_owned_tree "$workspace_real/wordpress/mu-plugins" "$target_root/wp-content/mu-plugins"\n', "")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "workspace/wordpress/plugins/hs-tooltip"
+            (source / "assets").mkdir(parents=True)
+            for name in ("hs_dictionary.json", "hs_bgs_dictionary.json", "assets/hs-tooltip-bgs-catalog.json", "hs-smart-tooltip.php"):
+                (source / name).write_text("repo", encoding="utf-8")
+            (root / "workspace/wordpress/plugins/other").mkdir()
+            (root / "workspace/wordpress/plugins/other/plugin.php").write_text("repo", encoding="utf-8")
+
+            def deploy() -> None:
+                subprocess.run(
+                    ["bash", "-c", "set -euo pipefail\n" + block],
+                    env={"PATH": os.environ["PATH"], "workspace_real": str(root / "workspace"), "target_root": str(root / "site")},
+                    check=True,
+                )
+
+            deploy()
+            target = root / "site/wp-content/plugins/hs-tooltip"
+            self.assertEqual((target / "hs_bgs_dictionary.json").read_text(encoding="utf-8"), "repo")
+            self.assertEqual((target / "assets/hs-tooltip-bgs-catalog.json").read_text(encoding="utf-8"), "repo")
+
+            for name in ("hs_dictionary.json", "hs_bgs_dictionary.json", "assets/hs-tooltip-bgs-catalog.json"):
+                (target / name).write_text("nightly", encoding="utf-8")
+            (target / "hs_dictionary.bak.json").write_text("backup", encoding="utf-8")
+            (target / "stale.php").write_text("old", encoding="utf-8")
+            (root / "site/wp-content/plugins/other/hs_dictionary.json").write_text("old", encoding="utf-8")
+            (source / "hs-smart-tooltip.php").write_text("new release", encoding="utf-8")
+            deploy()
+
+            for name in ("hs_dictionary.json", "hs_bgs_dictionary.json", "assets/hs-tooltip-bgs-catalog.json"):
+                self.assertEqual((target / name).read_text(encoding="utf-8"), "nightly", name)
+            self.assertEqual((target / "hs_dictionary.bak.json").read_text(encoding="utf-8"), "backup")
+            self.assertEqual((target / "hs-smart-tooltip.php").read_text(encoding="utf-8"), "new release")
+            self.assertFalse((target / "stale.php").exists())
+            self.assertFalse((root / "site/wp-content/plugins/other/hs_dictionary.json").exists())
     def test_required_ai_skills_are_pinned(self) -> None:
         registry = json.loads((ROOT / "config/ai-skills.json").read_text(encoding="utf-8"))
         baseline = set(registry["baseline_for_code_changes"])

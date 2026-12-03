@@ -14,7 +14,11 @@ class TooltipDictionaryTests(unittest.TestCase):
         for card in cards:
             entry = dictionary["by_id"][card["card_id"]]
             self.assertEqual(entry["name"], card["name"]["ru"])
-            self.assertEqual(entry["img"], card["images"]["card"])
+            # Once HearthstoneJSON publishes the render, the nightly rebuild prefers it to Koloda's.
+            self.assertIn(entry["img"], (
+                card["images"]["card"],
+                "https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/" + card["card_id"] + ".png",
+            ))
             self.assertEqual(dictionary["by_id"][str(card["dbf"])], entry)
 
     def test_non_collectible_token_rebuild_search_and_shortcode(self):
@@ -67,10 +71,11 @@ class TooltipDictionaryTests(unittest.TestCase):
         self.run_fixture("bg_dbf")
 
     def test_shipped_bgs_dictionary_keeps_patch_37_2_cards(self):
-        # Deploys replace the runtime dictionary with this file, so it must carry 37.2 cards.
+        # This file seeds a fresh install, so it must carry 37.2 cards and season 15 (BG37) minions.
         dictionary = json.loads((ROOT / "wordpress/plugins/hs-tooltip/hs_bgs_dictionary.json").read_text())
         self.assertEqual(dictionary["by_id"]["135876"]["name"], "Пустынная дуэлянтка")
         self.assertIn("BG36_MidGameEffect_000", dictionary["by_id"])
+        self.assertEqual(dictionary["by_id"]["BG37_034"]["name"], "Геожрица Бездны")
 
     def test_koloda_image_proxy(self):
         image = json.loads((ROOT / "tests/fixtures/tooltip-koloda-cards.json").read_text())[0]["images"]["card"]

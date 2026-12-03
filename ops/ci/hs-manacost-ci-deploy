@@ -129,14 +129,41 @@ trap retain_staging_refresh_on_failure EXIT
 sync_owned_tree() {
   local source="$1"
   local destination="$2"
+  shift 2
   mkdir -p "$destination"
-  rsync -a --delete-delay --safe-links --chown=koloda:koloda "$source/" "$destination/"
+  rsync -a --delete-delay --safe-links --chown=koloda:koloda "$@" "$source/" "$destination/"
 }
+
+# hs-tooltip rebuilds its card dictionaries on the server every night (and keeps
+# manual overrides from the previous file); the editor catalog is derived from
+# them. A deployment must not roll them back to the repository copies, which
+# only seed a target that has none yet.
+hs_tooltip_runtime_files=(
+  'hs_dictionary.json'
+  'hs_dictionary.bak.json'
+  'hs_bgs_dictionary.json'
+  'assets/hs-tooltip-bgs-catalog.json'
+)
 
 sync_owned_tree "$workspace_real/wordpress/mu-plugins" "$target_root/wp-content/mu-plugins"
 for plugin_dir in "$workspace_real"/wordpress/plugins/*; do
   [[ -d "$plugin_dir" ]] || continue
-  sync_owned_tree "$plugin_dir" "$target_root/wp-content/plugins/$(basename "$plugin_dir")"
+  plugin_name="$(basename "$plugin_dir")"
+  plugin_target="$target_root/wp-content/plugins/$plugin_name"
+  if [[ "$plugin_name" != hs-tooltip ]]; then
+    sync_owned_tree "$plugin_dir" "$plugin_target"
+    continue
+  fi
+  runtime_excludes=()
+  for runtime_file in "${hs_tooltip_runtime_files[@]}"; do
+    runtime_excludes+=("--exclude=/$runtime_file")
+  done
+  sync_owned_tree "$plugin_dir" "$plugin_target" "${runtime_excludes[@]}"
+  for runtime_file in "${hs_tooltip_runtime_files[@]}"; do
+    if [[ -f "$plugin_dir/$runtime_file" && ! -e "$plugin_target/$runtime_file" ]]; then
+      install -D -o koloda -g koloda -m 0644 "$plugin_dir/$runtime_file" "$plugin_target/$runtime_file"
+    fi
+  done
 done
 sync_owned_tree "$workspace_real/wordpress/themes/Newspaper_new" "$target_root/wp-content/themes/Newspaper_new"
 
