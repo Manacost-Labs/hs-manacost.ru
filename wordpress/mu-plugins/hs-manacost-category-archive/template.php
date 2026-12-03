@@ -21,7 +21,13 @@ if ( array() !== $hs_cat_page ) {
 					<?php
 					if ( array() !== $hs_cat_page ) {
 						echo HS_Category_Archive_View::listing( $hs_cat_page ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building.
-						if ( 1 === (int) ( $hs_cat_page['paged'] ?? 1 ) ) {
+						$hs_cat_term          = get_queried_object();
+						$hs_cat_beginner_slug = $hs_cat_term instanceof WP_Term ? $hs_cat_term->slug : '';
+						$hs_cat_guide_slugs   = array_merge(
+							array( 'gajdy-hearthstone', 'top-decks-article', 'meta-game', 'polya-srazhenij', 'arena-hearthstone' ),
+							array_keys( HS_Category_Archive_Data::CLASSES )
+						);
+						if ( 1 === (int) ( $hs_cat_page['paged'] ?? 1 ) && in_array( $hs_cat_beginner_slug, $hs_cat_guide_slugs, true ) ) {
 							echo '<nav class="hs-cat-beginner" aria-label="Полезные разделы" style="margin-top:20px;padding:12px 16px;border-radius:10px;border:1px solid rgba(128,128,128,.2);font-size:14px;line-height:1.5;">'
 								. '<strong>Полезные разделы:</strong> '
 								. '<a href="' . esc_url( home_url( '/gajd-kak-nachat-igrat-hearthstone/' ) ) . '">Новичкам: как начать играть в Hearthstone</a> · '
