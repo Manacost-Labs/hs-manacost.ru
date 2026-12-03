@@ -2,7 +2,7 @@
 /*
 Plugin Name: Koloda VIP Locker
 Description: Шорткод [vip_locker] для VIP-статей, перенесённых с kolodahearthstone.com: код доступа, одноразовые ссылки бота, статистика разблокировок. Перенесён из KolodaHearthstone Locker без модулей главной страницы Koloda; SEO-вывод отдан IndexPilot.
-Version: 4.0.2
+Version: 4.0.3
 Author: Manacost Labs
 */
 
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
 // КОНСТАНТЫ
 // ==========================================
 
-define('SVL_VERSION', '4.0.2');
+define('SVL_VERSION', '4.0.3');
 define('SVL_TELEGRAM_URL', 'https://t.me/manacost_ru');
 define('SVL_AUTH_BOT_URL', 'https://t.me/kolodahearthstoneauthbot');
 define('SVL_BOOSTY_URL', 'https://boosty.to/kolodahearthstone');
