@@ -367,9 +367,10 @@ final class Manacost_Partner_Placements {
 	 * @param bool                 $first Whether it is shown first.
 	 */
 	private static function slide_markup( array $slide, bool $first ): string {
+		$high_priority = $first && ( ! function_exists( 'is_singular' ) || ! is_singular() );
 		return '<a class="site-partnership__item" href="' . esc_url( $slide['href'] ) . '" target="_blank" rel="sponsored noopener noreferrer" aria-label="' . esc_attr( $slide['name'] . ' — партнёр Manacost' ) . '"' . self::tracking( $slide ) . '>'
 			. '<span class="site-partnership__fallback">' . esc_html( $slide['name'] ) . '</span>'
-			. '<img src="' . esc_url( $slide['src'] ) . '" width="729" height="90" alt="' . esc_attr( $slide['alt'] ) . '" decoding="async" loading="eager"' . ( $first ? ' fetchpriority="high"' : '' ) . ' data-no-lazy="1">'
+			. '<img src="' . esc_url( $slide['src'] ) . '" width="729" height="90" alt="' . esc_attr( $slide['alt'] ) . '" decoding="async" loading="eager"' . ( $high_priority ? ' fetchpriority="high"' : '' ) . ' data-no-lazy="1">'
 			. ( '' !== $slide['label'] ? '<span class="site-partnership__erid">' . esc_html( $slide['label'] ) . '</span>' : '' )
 			. '</a>';
 	}

@@ -677,8 +677,14 @@ jQuery(document).ready(function($) {
                 return;
             }
             const url = new URL(window.location.href);
+            const isDecksFeedPath = /^\/hearthstone-top-decks\/(?:[^/]+\/)?$/.test(url.pathname);
             Object.keys(filters).forEach(function(key) {
                 const value = String(filters[key] || '').trim();
+                if (key === 'hs_class' && isDecksFeedPath) {
+                    url.pathname = value ? ('/hearthstone-top-decks/' + encodeURIComponent(value) + '/') : '/hearthstone-top-decks/';
+                    url.searchParams.delete('hs_class');
+                    return;
+                }
                 if (value && !(key === 'hs_page' && value === '1')) {
                     url.searchParams.set(key, value);
                 } else {

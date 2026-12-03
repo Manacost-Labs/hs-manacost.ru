@@ -1,0 +1,109 @@
+<?php
+// SEO audit rules unit test fixture with WordPress stubs.
+define( 'ABSPATH', '/' );
+define( 'DAY_IN_SECONDS', 86400 );
+
+function check( $ok, $message ) {
+	if ( ! $ok ) {
+		throw new RuntimeException( $message );
+	}
+}
+function home_url( $path = '' ) {
+	return 'https://hs-manacost.ru' . $path;
+}
+function wp_parse_url( $url, $part = -1 ) {
+	return parse_url( $url, $part );
+}
+function sanitize_title( $v ) {
+	return strtolower( preg_replace( '/[^a-z0-9_-]/i', '', (string) $v ) );
+}
+function wp_strip_all_tags( $text ) {
+	return trim( strip_tags( (string) $text ) );
+}
+
+require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-seo-audit.php';
+
+$S = 'HS_Manacost_SEO_Audit';
+
+// 1. Clean class slug extraction.
+check( 11 === count( $S::CLASSES ), 'eleven classes configured' );
+check( 'mag' === $S::class_slug_from_path( '/hearthstone-top-decks/mag/' ), 'mag clean slug' );
+check( 'death-knight' === $S::class_slug_from_path( '/hearthstone-top-decks/death-knight' ), 'death-knight clean slug' );
+check( '' === $S::class_slug_from_path( '/hearthstone-top-decks/unknown/' ), 'unknown class rejected' );
+check( '' === $S::class_slug_from_path( '/hearthstone-top-decks/' ), 'root feed has no class slug' );
+
+// 2. Legacy single-hop 301 targets.
+$redirects = array(
+	array( '/top-kolody/', array(), '/hearthstone-top-decks/' ),
+	array( '/top-kolody/top-kolody-maga/', array(), '/hearthstone-top-decks/mag/' ),
+	array( '/top-kolody-rycarya-smerti/', array(), '/hearthstone-top-decks/death-knight/' ),
+	array( '/top-kolody/top-koloda-druida/', array(), '/hearthstone-top-decks/druid/' ),
+	array( '/top-kolody/top-kolody-maga/maga-za-fevral-2015/', array(), '' ),
+	array( '/rejting-top-kolod/', array(), '/hearthstone-top-decks/' ),
+	array( '/rejting-top-kolod/vse/', array(), '/hearthstone-top-decks/' ),
+	array( '/rejting-top-kolod/maga/', array(), '/hearthstone-top-decks/mag/' ),
+	array( '/deck_class/mag/', array(), '/hearthstone-top-decks/mag/' ),
+	array( '/deck_class/death-knight/', array(), '/hearthstone-top-decks/death-knight/' ),
+	array( '/deck_class/unknown/', array(), '' ),
+	array( '/hearthstone-top-decks/', array( 'hs_class' => 'mag' ), '/hearthstone-top-decks/mag/' ),
+	array( '/hearthstone-top-decks/', array( 'hs_class' => 'mag', 'utm_source' => 'tg' ), '/hearthstone-top-decks/mag/' ),
+	array( '/hearthstone-top-decks/', array( 'hs_class' => 'mag', 'hs_mode' => 'volnyj' ), '' ),
+	array( '/hearthstone-top-decks/mag/', array(), '' ),
+);
+foreach ( $redirects as $case ) {
+	$got = $S::legacy_redirect_target( $case[0], $case[1] );
+	check( $case[2] === $got, "redirect {$case[0]} got {$got}, want {$case[2]}" );
+}
+
+// 3. Class metadata.
+check( 'Топ колоды Мага — Hearthstone | Манакост' === $S::class_title( 'mag' ), 'mag SEO title' );
+check( str_contains( $S::class_description( 'mag' ), 'Лучшие колоды Мага в Hearthstone' ), 'mag SEO description' );
+
+// 4. Short title enrichment (< 40 UTF-8 chars without Hearthstone/Манакост).
+check( 'Новая карта Жреца — Hearthstone | Манакост' === $S::enrich_short_title( 'Новая карта Жреца' ), 'short title gets suffix' );
+check( 'Гайд по Hearthstone' === $S::enrich_short_title( 'Гайд по Hearthstone' ), 'title with Hearthstone unchanged' );
+check( 'Колоды на Манакост' === $S::enrich_short_title( 'Колоды на Манакост' ), 'title with Манакост unchanged' );
+$long = 'Очень длинный заголовок гайда по колоде без бренда и названия игры';
+check( $long === $S::enrich_short_title( $long ), 'title >= 40 chars unchanged' );
+
+// 5. NewsArticle age downgrade (> 30 days).
+$now = strtotime( '2026-12-03 12:00:00 UTC' );
+check( false === $S::should_downgrade_news_article( $now - 5 * DAY_IN_SECONDS, $now ), '5-day news stays NewsArticle' );
+check( false === $S::should_downgrade_news_article( $now - 30 * DAY_IN_SECONDS, $now ), '30-day news stays NewsArticle' );
+check( true === $S::should_downgrade_news_article( $now - 31 * DAY_IN_SECONDS, $now ), '31-day news downgrades to Article' );
+
+// Mock Graph to test filter_schema_graph().
+$graph = new class() {
+	public array $nodes = array();
+	public function first( string $type ): ?array {
+		foreach ( $this->nodes as $n ) {
+			if ( ( $n['@type'] ?? '' ) === $type ) {
+				return $n;
+			}
+		}
+		return null;
+	}
+	public function add( array $node ): void {
+		$this->nodes[ $node['@id'] ] = $node;
+	}
+};
+$graph->add(
+	array(
+		'@id'           => 'https://hs-manacost.ru/old-news/#article',
+		'@type'         => 'NewsArticle',
+		'datePublished' => '2018-06-15T12:00:00+03:00',
+	)
+);
+$S::filter_schema_graph( $graph, (object) array( 'object_id' => 1 ) );
+check( 'Article' === $graph->nodes['https://hs-manacost.ru/old-news/#article']['@type'], 'old NewsArticle downgraded to Article' );
+
+// 6. Card image alt resolution.
+$cards = array(
+	'NEW1_021' => 'Вестник рока',
+	'EX1_298'  => 'Рагнарос Повелитель Огня',
+);
+check( 'Вестник рока' === $S::resolve_card_alt_from_src( 'https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/NEW1_021.png', $cards ), 'card alt from hearthstonejson' );
+check( 'Рагнарос Повелитель Огня' === $S::resolve_card_alt_from_src( 'https://hs-manacost.ru/?hs_tooltip_img=https%3A%2F%2Fart.hearthstonejson.com%2Fv1%2Frender%2Flatest%2FruRU%2F256x%2FEX1_298.png', $cards ), 'card alt from tooltip proxy url' );
+check( '' === $S::resolve_card_alt_from_src( 'https://hs-manacost.ru/wp-content/uploads/2026/12/banner.png', $cards ), 'non-card image returns empty' );
+
+echo "PASS\n";

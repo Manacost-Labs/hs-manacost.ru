@@ -338,6 +338,16 @@
       "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-manacost-seo-audit.php", "wordpress/mu-plugins/hs-manacost-seo-audit/**", "tests/test_seo_audit_fixes.py", "tests/fixtures/seo-audit.php"],
+      "owner": "public-seo-audit-rules",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "seo", "decks", "cache", "performance"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "skills": ["wordpress-runtime-stack", "wp-plugin-development", "wp-performance"],
+      "checks": ["make code-quality", "make contracts", "make test", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/manacost-article-cover.php", "tests/fixtures/article-cover-integration.php"],
       "owner": "public-article-cover-loading",
       "classified": true,

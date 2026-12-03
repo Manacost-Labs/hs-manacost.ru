@@ -24,20 +24,20 @@ require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-category-archive/hub-
 require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-category-archive/top-decks.php';
 $T = 'HS_Category_Archive_Top_Decks';
 
-// Every removed rating page lands on the matching class page; the section and «vse» land on the hub.
+// Every removed rating page lands directly on the matching clean class deck feed URL; the section and «vse» land on the deck feed.
 $rating = array(
-	'/rejting-top-kolod/'                 => '/top-kolody/',
-	'/rejting-top-kolod/vse/'             => '/top-kolody/',
-	'/rejting-top-kolod/maga/'            => '/top-kolody/top-kolody-maga/',
-	'/rejting-top-kolod/druida/'          => '/top-kolody/top-koloda-druida/',
-	'/rejting-top-kolod/zhreca/'          => '/top-kolody/top-kolody-zhreca/',
-	'/rejting-top-kolod/chernoknizhnika/' => '/top-kolody/top-kolody-chernoknizhnika/',
-	'/rejting-top-kolod/voina/'           => '/top-kolody/top-kolody-voina/',
-	'/rejting-top-kolod/razbojnika/'      => '/top-kolody/top-kolody-razbojnika/',
-	'/rejting-top-kolod/shamana/'         => '/top-kolody/top-kolody-shamana/',
-	'/rejting-top-kolod/oxotnika/'        => '/top-kolody/top-kolody-oxotnika/',
-	'/rejting-top-kolod/paladina'         => '/top-kolody/top-kolody-paladina/',
-	'/REJTING-TOP-KOLOD/MAGA/'            => '/top-kolody/top-kolody-maga/',
+	'/rejting-top-kolod/'                 => '/hearthstone-top-decks/',
+	'/rejting-top-kolod/vse/'             => '/hearthstone-top-decks/',
+	'/rejting-top-kolod/maga/'            => '/hearthstone-top-decks/mag/',
+	'/rejting-top-kolod/druida/'          => '/hearthstone-top-decks/druid/',
+	'/rejting-top-kolod/zhreca/'          => '/hearthstone-top-decks/zhrec/',
+	'/rejting-top-kolod/chernoknizhnika/' => '/hearthstone-top-decks/chernoknizhnik/',
+	'/rejting-top-kolod/voina/'           => '/hearthstone-top-decks/voin/',
+	'/rejting-top-kolod/razbojnika/'      => '/hearthstone-top-decks/razbojnik/',
+	'/rejting-top-kolod/shamana/'         => '/hearthstone-top-decks/shaman/',
+	'/rejting-top-kolod/oxotnika/'        => '/hearthstone-top-decks/oxotnik/',
+	'/rejting-top-kolod/paladina'         => '/hearthstone-top-decks/paladin/',
+	'/REJTING-TOP-KOLOD/MAGA/'            => '/hearthstone-top-decks/mag/',
 	'/rejting-top-kolod/page/2/'          => '',
 	'/rejting-top-kolod/unknown/'         => '',
 	'/rejting-top-kolod-hearthstone/'     => '',

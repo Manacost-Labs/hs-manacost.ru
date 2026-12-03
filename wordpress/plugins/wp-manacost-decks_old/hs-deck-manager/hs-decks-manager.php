@@ -500,6 +500,12 @@ class HS_Decks_Manager {
         $url = (string) apply_filters('hs_decks_feed_url', home_url('/hearthstone-top-decks/'));
         $query_args = array_filter(array_map('sanitize_title', $query_args));
 
+        if (!empty($query_args['hs_class']) && class_exists('HS_Manacost_SEO_Audit') && isset(HS_Manacost_SEO_Audit::CLASSES[$query_args['hs_class']])) {
+            $class_slug = $query_args['hs_class'];
+            unset($query_args['hs_class']);
+            $url = trailingslashit($url) . $class_slug . '/';
+        }
+
         return empty($query_args) ? $url : add_query_arg($query_args, $url);
     }
 
@@ -1996,10 +2002,16 @@ class HS_Decks_Manager {
             $tags = explode(',', (string) $tags);
         }
 
+        $route_class = '';
+        if ($source === $_GET && class_exists('HS_Manacost_SEO_Audit')) {
+            $route_class = HS_Manacost_SEO_Audit::current_class_slug();
+        }
+        $default_class = isset($atts['class']) && $atts['class'] !== '' ? $atts['class'] : $route_class;
+
         $filters = array(
             'search' => sanitize_text_field((string) $read('hs_search')),
             'period' => absint($read('hs_period')),
-            'class' => sanitize_title((string) $read('hs_class', isset($atts['class']) ? $atts['class'] : '')),
+            'class' => sanitize_title((string) $read('hs_class', $default_class)),
             'mode' => sanitize_title((string) $read('hs_mode')),
             'archetype' => sanitize_title((string) $read('hs_archetype')),
             'streamer' => sanitize_title((string) $read('hs_streamer')),
@@ -2542,9 +2554,21 @@ class HS_Decks_Manager {
                 !empty($filters['tags']),
             )));
 
+            $active_class_info = class_exists('HS_Manacost_SEO_Audit') && $filters['class'] !== ''
+                ? HS_Manacost_SEO_Audit::class_info($filters['class'])
+                : null;
             ob_start();
             ?>
             <div class="hs-decks-container hs-decks-container-server">
+                <?php if (is_array($active_class_info) && empty($atts['class'])): ?>
+                <header class="hs-decks-class-header" style="margin:0 0 18px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px;">
+                    <h1 class="hs-decks-class-heading" style="margin:0;font-size:26px;line-height:1.25;">Топ колоды <?php echo esc_html($active_class_info['genitive']); ?> Hearthstone</h1>
+                    <p class="hs-decks-class-shortcuts" style="margin:0;font-size:14px;display:flex;flex-wrap:wrap;gap:12px;">
+                        <a href="<?php echo esc_url(home_url('/hearthstone-top-decks/')); ?>">Все классы</a>
+                        <a href="<?php echo esc_url(home_url('/category/gajdy-hearthstone/' . $active_class_info['guide_rubric'] . '/')); ?>">Гайды: <?php echo esc_html($active_class_info['name']); ?></a>
+                    </p>
+                </header>
+                <?php endif; ?>
                 <form class="hs-decks-filters hs-decks-filters-server" id="hs-decks-filter-form" method="get" role="search" aria-label="Фильтры колод">
                     <input type="hidden" name="hs_page" id="hs-page" value="<?php echo esc_attr($filters['page']); ?>">
                     <input type="hidden" name="hs_tags" id="hs-tags-value" value="<?php echo esc_attr(implode(',', $filters['tags'])); ?>">
@@ -2686,6 +2710,20 @@ class HS_Decks_Manager {
                     <?php echo $feed['html']; ?>
                 </div>
                 <div class="hs-load-more-container" id="hs-load-more"><?php echo $feed['pagination']; ?></div>
+                <?php if (class_exists('HS_Manacost_SEO_Audit') && empty($atts['class'])): ?>
+                <nav class="hs-decks-class-nav" aria-label="Топ колоды по классам" style="margin-top:24px;padding-top:16px;border-top:1px solid rgba(128,128,128,.2);font-size:14px;line-height:1.8;">
+                    <strong>Топ колоды по классам:</strong>
+                    <?php
+                    $class_nav_links = array();
+                    foreach (HS_Manacost_SEO_Audit::CLASSES as $nav_slug => $nav_row) {
+                        $nav_url = home_url('/hearthstone-top-decks/' . $nav_slug . '/');
+                        $current_attr = $filters['class'] === $nav_slug ? ' aria-current="page" style="font-weight:700;"' : '';
+                        $class_nav_links[] = '<a href="' . esc_url($nav_url) . '"' . $current_attr . '>' . esc_html($nav_row[0]) . '</a>';
+                    }
+                    echo implode(' · ', $class_nav_links); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
+                    ?>
+                </nav>
+                <?php endif; ?>
             </div>
 
             <div id="help-modal" class="hs-help-modal" onclick="if(event.target === this) this.style.display='none'">

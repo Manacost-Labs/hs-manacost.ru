@@ -111,6 +111,12 @@ final class Manacost_Article_Cover {
 		$cover->set_attribute( 'loading', 'eager' );
 		$cover->set_attribute( 'fetchpriority', 'high' );
 		$cover->set_attribute( 'data-no-lazy', '1' );
+		if ( '' === trim( (string) $cover->get_attribute( 'alt' ) ) && function_exists( 'get_the_title' ) ) {
+			$cover_title = trim( html_entity_decode( wp_strip_all_tags( (string) get_the_title() ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+			if ( '' !== $cover_title ) {
+				$cover->set_attribute( 'alt', $cover_title );
+			}
+		}
 
 		$html = self::align_preload( $cover->get_updated_html(), $attributes, $source_url );
 		return self::defer_mobile_module_thumbnails( $html );

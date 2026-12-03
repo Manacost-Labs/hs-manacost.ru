@@ -167,7 +167,7 @@ $card_page = array_merge( $page, array( 'art' => $wide ) );
 check( str_contains( HS_Category_Archive_View::head( $card_page ), 'style="object-position:60% 50%"' ), 'card art focus for phones' );
 $list = HS_Category_Archive_View::listing( $page );
 check( ! str_contains( $list, '<script>' ) && str_contains( $list, '&lt;script&gt;' ), 'titles are escaped' );
-check( str_contains( $list, 'data-month="2026-11"' ) && str_contains( $list, 'data-month="2026-10"' ) && str_contains( $list, '>Ноябрь 2026</h2>' ), 'month groups' );
+check( str_contains( $list, 'data-month="2026-11"' ) && str_contains( $list, 'data-month="2026-10"' ) && str_contains( $list, '>Ноябрь 2026</div>' ), 'month groups' );
 check( str_contains( $list, 'hs-cat-lb--new">Новое' ) && str_contains( $list, 'hs-cat-lb--vip' ) && str_contains( $list, 'hs-cat-row__noimg' ), 'labels and missing image' );
 check( str_contains( $list, 'data-next="https://example.test/category/novosti/page/2/" hidden' ) && str_contains( $list, 'Страница 1 из 101' ), 'more button and pages' );
 check( str_contains( $list, 'rel="nofollow" >' ) === false && str_contains( $list, '?sort=popular" rel="nofollow">Популярные' ), 'popular link is nofollow' );
