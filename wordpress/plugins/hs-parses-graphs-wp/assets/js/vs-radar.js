@@ -118,11 +118,15 @@
       return radar && radar.class && Array.isArray(radar.nodes) && Array.isArray(radar.edges);
     });
 
+    var publication = payload.publication && typeof payload.publication === 'object' ? payload.publication : {};
     return {
       classes_summary: Array.isArray(data.classes_summary) ? data.classes_summary : buildClassesSummary(radars),
       radars: radars,
       total_radars: data.total_radars || radars.length,
-      type: data.type || 'vicious_syndicate_radars'
+      type: data.type || 'vicious_syndicate_radars',
+      issue: String(data.issue || ''),
+      latest_report_issue: String(data.latest_report_issue || ''),
+      updated_at: String(payload.fetched_at || publication.published_at || '')
     };
   }
 
@@ -171,6 +175,13 @@
     var centerX = canvasWidth / 2;
     var centerY = canvasHeight / 2;
     var ctx = null;
+    // Layout distances and circle sizes were tuned for a 750px canvas; on a
+    // phone the same pixels pushed every card against the walls.
+    var layoutScale = 1;
+    var drawScale = 1;
+    var isTouch = window.matchMedia && window.matchMedia('(hover: none)').matches;
+    var idleHint = isTouch ? 'Нажмите на карту, чтобы увидеть, с чем её играют' : 'Наведите на карту или нажмите на неё, чтобы увидеть связи';
+    var CLASS_ORDER = ['DeathKnight', 'DemonHunter', 'Druid', 'Hunter', 'Mage', 'Paladin', 'Priest', 'Rogue', 'Shaman', 'Warlock', 'Warrior'];
 
     var CLASS_TRANSLATIONS = {
       'DeathKnight': 'Рыцарь смерти',
@@ -200,6 +211,9 @@
       'Warrior': '#c79c6e'
     };
 
+    renderMeta();
+    if (hoverInfo) hoverInfo.textContent = idleHint;
+    centerCurrentClassChip();
     resizeCanvas(false);
     setupFullscreen(wrapper, function() {
       resizeCanvas(true);
@@ -235,7 +249,15 @@
           btn.type = 'button';
           btn.className = 'hs-vs-tab-btn class-tab-btn ' + (c.class === currentClass ? 'active' : '');
           btn.style.borderColor = CLASS_COLORS_BORDER[c.class] || '#444';
-          btn.textContent = CLASS_TRANSLATIONS[c.class] || c.class;
+          var crestIndex = CLASS_ORDER.indexOf(c.class);
+          if (crestIndex !== -1) {
+            var crest = document.createElement('span');
+            crest.className = 'hs-vs-crest';
+            crest.setAttribute('aria-hidden', 'true');
+            crest.style.setProperty('--hs-crest', crestIndex);
+            btn.appendChild(crest);
+          }
+          btn.appendChild(document.createTextNode(CLASS_TRANSLATIONS[c.class] || c.class));
           btn.setAttribute('data-class', c.class);
 
           btn.addEventListener('click', function() {
@@ -269,7 +291,7 @@
           var btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'hs-vs-tab-btn arch-tab-btn ' + (i === 0 ? 'active' : '');
-          btn.textContent = r.archetype ? translateName(r.archetype, archetypeTranslations) : 'Общий класс';
+          btn.textContent = r.archetype ? translateName(r.archetype, archetypeTranslations) : 'Все колоды класса';
 
           btn.addEventListener('click', function() {
             archTabs.querySelectorAll('.arch-tab-btn').forEach(function(b) { b.classList.remove('active'); });
@@ -311,6 +333,8 @@
       canvasHeight = prepared.height;
       centerX = canvasWidth / 2;
       centerY = canvasHeight / 2;
+      layoutScale = Math.max(0.42, Math.min(1, Math.min(canvasWidth, canvasHeight) / 620));
+      drawScale = Math.max(0.62, layoutScale);
 
       if (scaleNodes && nodes.length && oldWidth && oldHeight) {
         var scaleX = canvasWidth / oldWidth;
@@ -343,16 +367,14 @@
       if (deckSec && deckInp && deckBtn) {
         if (radar.deck_code) {
           deckInp.value = radar.deck_code;
-          deckSec.style.display = 'block';
+          deckSec.style.display = 'flex';
           deckBtn.onclick = function() {
             navigator.clipboard.writeText(radar.deck_code);
             deckBtn.textContent = 'Скопировано';
-            deckBtn.style.background = '#ff9f1c';
-            deckBtn.style.color = '#000';
+            deckBtn.classList.add('is-done');
             setTimeout(function() {
-              deckBtn.textContent = 'Копировать';
-              deckBtn.style.background = '#2ec4b6';
-              deckBtn.style.color = '#fff';
+              deckBtn.textContent = 'Скопировать код';
+              deckBtn.classList.remove('is-done');
             }, 1500);
           };
         } else {
@@ -364,10 +386,10 @@
       nodes = (Array.isArray(radar.nodes) ? radar.nodes : []).map(function(n, index) {
         var seed = hashString(n.name || String(index));
         var angle = (seed % 6283) / 1000;
-        var spread = Math.max(120, Math.min(canvasWidth, canvasHeight) * 0.29);
+        var spread = Math.max(90, Math.min(canvasWidth, canvasHeight) * 0.29);
         var radiusOffset = ((seed >> 3) % 100) / 100;
         var placementRadius = spread * (0.62 + radiusOffset * 0.56);
-        var linksCount = radarEdges.filter(function(e) { return e.source === n.name || e.target === n.name; }).length;
+        var linksCount = radarEdges.filter(function(e) { return e.source !== e.target && (e.source === n.name || e.target === n.name); }).length;
         var displayName = getDisplayName(n.name);
 
         return Object.assign({}, n, {
@@ -401,8 +423,8 @@
         .slice()
         .sort(function(a, b) { return (b.linksCount + b.radius) - (a.linksCount + a.radius); })
         .slice(0, Math.min(10, nodes.length))
-        .forEach(function(n) {
-          topLabelNames[n.name] = true;
+        .forEach(function(n, rank) {
+          topLabelNames[n.name] = rank + 1;
         });
 
       updateNodesTable();
@@ -515,6 +537,8 @@
           if (matchingNode) {
             selectedNode = matchingNode;
             updateSelectedCardView();
+            describeNode(matchingNode);
+            wake();
           }
         });
 
@@ -534,7 +558,10 @@
       cardTitle.innerHTML = renderCardTooltipHtml(selectedNode, selectedNode.displayName);
 
       var conn = edges
-        .filter(function(e) { return e.source === selectedNode.name || e.target === selectedNode.name; })
+        .filter(function(e) {
+          // Vicious data contains self-loops («card with itself, 100%»).
+          return e.source !== e.target && (e.source === selectedNode.name || e.target === selectedNode.name);
+        })
         .map(function(e) {
           var otherName = e.source === selectedNode.name ? e.target : e.source;
           var otherNode = nodeByName[otherName];
@@ -579,6 +606,7 @@
         draggedNode = clicked;
         selectedNode = clicked;
         updateSelectedCardView();
+        describeNode(clicked);
         canvas.style.cursor = 'grabbing';
       }
     });
@@ -599,13 +627,13 @@
 
       if (found) {
         canvas.style.cursor = 'pointer';
-        if (hoverInfo) {
-          hoverInfo.innerHTML = 'Карта: <strong style="color: #ff9f1c">' + escapeHtml(found.displayName) + '</strong> · Популярность: ' + found.radius.toFixed(1) + ' · Связей: ' + found.linksCount;
-        }
+        describeNode(found);
       } else {
         canvas.style.cursor = 'grab';
-        if (hoverInfo) {
-          hoverInfo.textContent = 'Наведите на карту для деталей';
+        if (selectedNode) {
+          describeNode(selectedNode);
+        } else if (hoverInfo) {
+          hoverInfo.textContent = idleHint;
         }
       }
     });
@@ -635,13 +663,59 @@
       window.dispatchEvent(new MouseEvent('mouseup', {}));
     });
 
+    function describeNode(node) {
+      if (!hoverInfo || !node) return;
+      hoverInfo.innerHTML = '<strong class="hs-vs-hover-name">' + escapeHtml(node.displayName) + '</strong> · популярность ' + node.radius.toFixed(1) + ' · связей ' + node.linksCount;
+    }
+
+    function centerCurrentClassChip() {
+      var nav = wrapper.querySelector('.hs-vs-class-nav');
+      var chip = nav && nav.querySelector('.hs-vs-class-chip.is-current');
+      if (!chip || nav.scrollWidth <= nav.clientWidth) return;
+      nav.scrollLeft = Math.max(0, chip.offsetLeft - (nav.clientWidth - chip.offsetWidth) / 2);
+    }
+
+    function renderMeta() {
+      var meta = wrapper.querySelector('.hs-vs-radar-meta');
+      if (!meta || !data.issue) return;
+      var text = 'Радары Vicious Syndicate Data Reaper, выпуск #' + data.issue;
+      var latest = parseInt(data.latest_report_issue, 10);
+      if (latest && latest > parseInt(data.issue, 10)) {
+        text += ' — это последние радары VS: к отчёту #' + latest + ' новых радаров не вышло';
+      }
+      var updated = data.updated_at ? new Date(data.updated_at) : null;
+      if (updated && !isNaN(updated.getTime())) {
+        text += '. Данные проверены ' + updated.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+      }
+      meta.textContent = text + '.';
+    }
+
+    var partnersCache = { name: null, list: [] };
+    function strongestPartners(node) {
+      if (partnersCache.name !== node.name) {
+        partnersCache = {
+          name: node.name,
+          list: edges
+            .filter(function(e) { return e.source !== e.target && (e.source === node.name || e.target === node.name); })
+            .sort(function(a, b) { return b.weight - a.weight; })
+            .slice(0, 5)
+            .map(function(e) { return e.source === node.name ? e.target : e.source; })
+        };
+      }
+      return partnersCache.list;
+    }
+
+    function nodeRadius(nodeObj) {
+      return nodeObj.radius * drawScale;
+    }
+
     function getNodeAt(x, y) {
       for (var i = nodes.length - 1; i >= 0; i--) {
         var n = nodes[i];
         var dx = n.x - x;
         var dy = n.y - y;
         var dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist <= n.radius + 6) {
+        if (dist <= nodeRadius(n) + (isTouch ? 10 : 6)) {
           return n;
         }
       }
@@ -699,7 +773,7 @@
           var dx = n2.x - n1.x;
           var dy = n2.y - n1.y;
           var dist = Math.sqrt(dx * dx + dy * dy) || 1;
-          var minDist = n1.radius + n2.radius + 48;
+          var minDist = nodeRadius(n1) + nodeRadius(n2) + 48 * layoutScale;
           if (dist < minDist) {
             var force = (minDist - dist) * 0.34;
             var fx = (dx / dist) * force;
@@ -720,7 +794,7 @@
           var ex = targetNode.x - sourceNode.x;
           var ey = targetNode.y - sourceNode.y;
           var edist = Math.sqrt(ex * ex + ey * ey) || 1;
-          var desiredLen = Math.max(150, Math.min(300, e.length || 220));
+          var desiredLen = Math.max(150, Math.min(300, e.length || 220)) * layoutScale;
           var springK = 0.012 * e.weight;
           var edgeForce = (edist - desiredLen) * springK;
           var efx = (ex / edist) * edgeForce;
@@ -743,7 +817,7 @@
         n.y += n.vy;
         energy += n.vx * n.vx + n.vy * n.vy;
 
-        var margin = n.radius + 12;
+        var margin = nodeRadius(n) + 12;
         if (n.x < margin) { n.x = margin; n.vx = -n.vx * 0.45; }
         if (n.x > canvasWidth - margin) { n.x = canvasWidth - margin; n.vx = -n.vx * 0.45; }
         if (n.y < margin) { n.y = margin; n.vy = -n.vy * 0.45; }
@@ -840,13 +914,13 @@
 
       if (drawBorder) {
         ctx.beginPath();
-        ctx.arc(nodeObj.x, nodeObj.y, nodeObj.radius + 7, 0, Math.PI * 2);
+        ctx.arc(nodeObj.x, nodeObj.y, nodeRadius(nodeObj) + 7, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(255, 159, 28, 0.24)';
         ctx.fill();
       }
 
       ctx.beginPath();
-      ctx.arc(nodeObj.x, nodeObj.y, nodeObj.radius, 0, Math.PI * 2);
+      ctx.arc(nodeObj.x, nodeObj.y, nodeRadius(nodeObj), 0, Math.PI * 2);
       ctx.fillStyle = fillStyle;
       ctx.fill();
       ctx.lineWidth = drawBorder ? 2.6 : parseNumber(nodeObj.strokewidth || 2);
@@ -857,9 +931,10 @@
       if (!shouldLabel) return;
 
       var label = nodeObj.displayName || nodeObj.name;
-      var fontSize = nodeObj === hoveredNode || nodeObj === selectedNode ? 12 : 10.5;
-      var y = nodeObj.y - nodeObj.radius - 8;
-      if (y < 16) y = nodeObj.y + nodeObj.radius + 12;
+      var small = canvasWidth <= 520;
+      var fontSize = nodeObj === hoveredNode || nodeObj === selectedNode ? (small ? 11 : 12) : (small ? 9.5 : 10.5);
+      var y = nodeObj.y - nodeRadius(nodeObj) - 8;
+      if (y < 16) y = nodeObj.y + nodeRadius(nodeObj) + 12;
 
       ctx.font = 'bold ' + fontSize + 'px sans-serif';
       ctx.textAlign = 'center';
@@ -875,8 +950,13 @@
     function shouldDrawLabel(nodeObj, isNodeHighlighted) {
       if (nodeObj === hoveredNode || nodeObj === selectedNode) return true;
       if (searchText && isNodeHighlighted) return true;
-      if (selectedNode && isNodeHighlighted && nodeObj.linksCount > 0) return true;
-      return Boolean(topLabelNames[nodeObj.name]) && canvasWidth > 520;
+      if (selectedNode && isNodeHighlighted && nodeObj.linksCount > 0) {
+        // A phone has no room for 30 labels: name only the strongest partners.
+        return canvasWidth > 520 || strongestPartners(selectedNode).indexOf(nodeObj.name) !== -1;
+      }
+      var rank = topLabelNames[nodeObj.name] || 0;
+      if (!rank || selectedNode || searchText) return false;
+      return canvasWidth > 520 || rank <= 6;
     }
 
     function matchesSearch(nodeObj) {

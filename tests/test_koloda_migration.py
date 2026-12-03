@@ -241,14 +241,38 @@ class VsRadarPagesTest(unittest.TestCase):
     def test_plugin_is_shipped_and_registered(self) -> None:
         main = (self.PLUGIN / "hs-parses-graphs-wp.php").read_text(encoding="utf-8")
         self.assertIn("add_shortcode( 'hs_vs_radar_chart', 'hs_parses_render_vs_radar' );", main)
-        self.assertIn("define( 'HS_PARSES_GRAPHS_VERSION', '1.1.15' );", main)
+        self.assertIn("define( 'HS_PARSES_GRAPHS_VERSION', '1.2.0' );", main)
         for rel in ("assets/js/vs-radar.js", "assets/css/graphs.css"):
             self.assertTrue((self.PLUGIN / rel).is_file(), rel)
         for cfg in ("config/plugins.json", "config/wordpress-plugins.json"):
             entries = json.loads((ROOT / cfg).read_text(encoding="utf-8"))
             text = json.dumps(entries)
             self.assertIn('"hs-parses-graphs-wp"', text, cfg)
-            self.assertIn('"1.1.15"', text, cfg)
+            self.assertIn('"1.2.0"', text, cfg)
+
+    def test_radar_ux_class_nav_legend_and_phone_layout(self) -> None:
+        main = (self.PLUGIN / "hs-parses-graphs-wp.php").read_text(encoding="utf-8")
+        js = (self.PLUGIN / "assets/js/vs-radar.js").read_text(encoding="utf-8")
+        css = (self.PLUGIN / "assets/css/graphs.css").read_text(encoding="utf-8")
+        self.assertTrue((self.PLUGIN / "assets/img/class-crests.webp").is_file())
+        # Class switcher: crawlable links to the class pages, current one marked.
+        self.assertIn("function hs_parses_graphs_class_nav( $current )", main)
+        self.assertIn("home_url( '/vs-radar/' . $slug . '/' )", main)
+        self.assertIn('aria-current="page"', main)
+        self.assertIn("'yes' === $lock_class ? hs_parses_graphs_class_nav( $class ) : ''", main)
+        self.assertIn('class="hs-vs-legend"', main)
+        # Physics and circles scale with the canvas instead of assuming 750px.
+        self.assertIn("Math.min(canvasWidth, canvasHeight) / 620", js)
+        self.assertIn("48 * layoutScale", js)
+        self.assertIn("* layoutScale;", js)
+        self.assertIn("return canvasWidth > 520 || rank <= 6;", js)
+        self.assertIn("strongestPartners(selectedNode).indexOf(nodeObj.name) !== -1", js)
+        # Self-loops in Vicious data are not «connections».
+        self.assertEqual(js.count("e.source !== e.target"), 3)
+        self.assertIn("'Все колоды класса'", js)
+        self.assertIn("к отчёту #", js)
+        self.assertIn(".hs-vs-selected-card-details strong", css)
+        self.assertNotIn("aspect-ratio: 4 / 5", css)
 
     def test_every_class_gets_its_own_locked_page(self) -> None:
         src = self.SCRIPT.read_text(encoding="utf-8")
