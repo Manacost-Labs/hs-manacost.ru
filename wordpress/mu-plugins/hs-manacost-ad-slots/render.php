@@ -152,16 +152,13 @@ final class HS_Ad_Slots_Render {
 	}
 
 	/**
-	 * Visible advertising label required by Russian law.
+	 * Visible advertising mark.
 	 *
-	 * @param array{advertiser: string, erid: string} $creative Creative.
+	 * @param array<string, mixed> $creative Creative (kept for callers; the mark is the same for all).
 	 */
 	public static function label( array $creative ): string {
-		$parts = array( 'Реклама', $creative['advertiser'] );
-		if ( '' !== $creative['erid'] ) {
-			$parts[] = 'erid: ' . $creative['erid'];
-		}
-		return implode( ' · ', array_filter( $parts, static fn( string $part ): bool => '' !== $part ) );
+		unset( $creative );
+		return 'Реклама';
 	}
 
 	/**
@@ -189,7 +186,7 @@ final class HS_Ad_Slots_Render {
 		$attrs = array_merge(
 			array(
 				'class'    => 'hs-ad__img',
-				'alt'      => '' !== $creative['alt'] ? $creative['alt'] : $creative['advertiser'],
+				'alt'      => '' !== $creative['alt'] ? $creative['alt'] : ( '' !== $creative['title'] ? $creative['title'] : 'Реклама' ),
 				'loading'  => 'lazy',
 				'decoding' => 'async',
 			),
@@ -238,7 +235,7 @@ final class HS_Ad_Slots_Render {
 	private static function card( array $creative ): string {
 		$url = esc_url( self::click_url( $creative ) );
 		return self::open( $creative, 'card' )
-			. '<div class="hs-ad__head"><span class="hs-ad__brand">' . esc_html( $creative['advertiser'] ) . '</span><span class="hs-ad__chip">Реклама</span></div>'
+			. '<div class="hs-ad__head"><span class="hs-ad__chip">Реклама</span></div>'
 			. '<a class="hs-ad__media" href="' . $url . '" target="_blank" rel="nofollow sponsored noopener" tabindex="-1" aria-hidden="true">' . self::image( $creative ) . '</a>'
 			. self::optional( 'p', 'hs-ad__title', $creative['title'] )
 			. self::optional( 'p', 'hs-ad__text', $creative['text'] )
@@ -255,7 +252,7 @@ final class HS_Ad_Slots_Render {
 	 */
 	private static function row( array $creative, string $layout ): string {
 		$url   = esc_url( self::click_url( $creative ) );
-		$title = '' !== $creative['title'] ? $creative['title'] : $creative['advertiser'];
+		$title = '' !== $creative['title'] ? $creative['title'] : 'Подробнее';
 		return self::open( $creative, $layout )
 			. '<a class="hs-ad__media" href="' . $url . '" target="_blank" rel="nofollow sponsored noopener" tabindex="-1" aria-hidden="true">' . self::image( $creative ) . '</a>'
 			. '<div class="hs-ad__body"><span class="hs-ad__chip">Реклама</span>'
@@ -294,7 +291,7 @@ final class HS_Ad_Slots_Render {
 	 * @phpstan-param Creative $creative
 	 */
 	private static function toast( array $creative ): string {
-		return '<div class="hs-ad hs-ad--toast"' . self::tracking( $creative ) . ' role="status" aria-label="' . esc_attr( 'Реклама: ' . $creative['advertiser'] ) . '" hidden>'
+		return '<div class="hs-ad hs-ad--toast"' . self::tracking( $creative ) . ' role="status" aria-label="' . esc_attr( 'Реклама' ) . '" hidden>'
 			. self::logo( $creative )
 			. '<span class="hs-ad__body"><span class="hs-ad__done">Код колоды скопирован.</span> <a class="hs-ad__line-link" href="' . esc_url( self::click_url( $creative ) ) . '" target="_blank" rel="nofollow sponsored noopener">' . esc_html( $creative['text'] ) . '</a>'
 			. self::label_html( $creative ) . '</span>'
@@ -322,7 +319,7 @@ final class HS_Ad_Slots_Render {
 	 */
 	private static function tip( array $creative ): string {
 		return self::open( $creative, 'tip' )
-			. '<div class="hs-ad__head">' . self::logo( $creative ) . '<span class="hs-ad__brand">Совет партнёра · ' . esc_html( $creative['advertiser'] ) . '</span></div>'
+			. '<div class="hs-ad__head">' . self::logo( $creative ) . '<span class="hs-ad__brand">Совет партнёра</span></div>'
 			. '<p class="hs-ad__title">' . esc_html( $creative['title'] ) . '</p>'
 			. '<p class="hs-ad__text">' . esc_html( $creative['text'] ) . '</p>'
 			. '<a class="hs-ad__line-link" href="' . esc_url( self::click_url( $creative ) ) . '" target="_blank" rel="nofollow sponsored noopener">' . esc_html( self::cta( $creative ) ) . ' →</a>'
@@ -350,7 +347,7 @@ final class HS_Ad_Slots_Render {
 	 * @phpstan-param Creative $creative
 	 */
 	private static function sticky( array $creative ): string {
-		return '<aside class="hs-ad hs-ad--sticky"' . self::tracking( $creative ) . ' aria-label="' . esc_attr( 'Реклама: ' . $creative['advertiser'] ) . '" hidden>'
+		return '<aside class="hs-ad hs-ad--sticky"' . self::tracking( $creative ) . ' aria-label="' . esc_attr( 'Реклама' ) . '" hidden>'
 			. self::logo( $creative )
 			. '<span class="hs-ad__body"><span class="hs-ad__title">' . esc_html( $creative['title'] ) . '</span>' . self::label_html( $creative ) . '</span>'
 			. '<a class="hs-ad__cta" href="' . esc_url( self::click_url( $creative ) ) . '" target="_blank" rel="nofollow sponsored noopener">' . esc_html( self::cta( $creative ) ) . '</a>'
@@ -365,7 +362,7 @@ final class HS_Ad_Slots_Render {
 	 * @param string               $kind     Layout.
 	 */
 	private static function open( array $creative, string $kind ): string {
-		return '<aside class="hs-ad hs-ad--' . esc_attr( $kind ) . ' hs-ad--' . esc_attr( $creative['slot'] ) . '"' . self::tracking( $creative ) . ' aria-label="' . esc_attr( 'Реклама: ' . $creative['advertiser'] ) . '">';
+		return '<aside class="hs-ad hs-ad--' . esc_attr( $kind ) . ' hs-ad--' . esc_attr( $creative['slot'] ) . '"' . self::tracking( $creative ) . ' aria-label="' . esc_attr( 'Реклама' ) . '">';
 	}
 
 	/**

@@ -96,7 +96,7 @@ final class HS_Ad_Slots_Admin {
 		}
 		$saved = HS_Ad_Slots_Model::save( $slot, $result['data'] );
 		HS_Ad_Slots_Cache::refresh( $saved );
-		self::redirect( $slot, '' === $saved['erid'] ? 'saved-no-erid' : 'saved' );
+		self::redirect( $slot, 'saved' );
 	}
 
 	/** Removes the creative from one slot. */
@@ -126,7 +126,7 @@ final class HS_Ad_Slots_Admin {
 			$draft = self::take_draft( $slot );
 			HS_Ad_Slots_Admin_View::edit( $slot, $state, $draft['input'], $draft['errors'] );
 		} else {
-			HS_Ad_Slots_Admin_View::overview( $state );
+			HS_Ad_Slots_Admin_Board::overview( $state );
 		}
 		echo '</div>';
 	}

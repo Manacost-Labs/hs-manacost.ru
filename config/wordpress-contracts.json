@@ -1760,7 +1760,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/model.php",
-        "line": 392
+        "line": 390
       },
       {
         "name": "hs_ad_slots_archive",
@@ -1774,7 +1774,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/model.php",
-        "line": 382
+        "line": 380
       },
       {
         "name": "hs_ad_slots_db_version",

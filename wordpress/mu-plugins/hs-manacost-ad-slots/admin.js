@@ -15,18 +15,21 @@
         frame = window.wp.media({ title: 'Картинка для рекламного места', library: { type: 'image' }, button: { text: 'Выбрать' }, multiple: false });
         frame.on('select', () => {
           const image = frame.state().get('selection').first().toJSON();
-          const size = (image.sizes && (image.sizes.medium || image.sizes.full)) || image;
+          const size = (image.sizes && (image.sizes.large || image.sizes.full)) || image;
           input.val(String(image.id));
           preview.empty().append($('<img>', { src: size.url, alt: '' }));
           clear.prop('hidden', false);
+          box.find('[data-hs-media-pick]').text('Заменить картинку');
         });
       }
       frame.open();
     });
 
+    // Without a chosen picture a built-in place keeps the one it shows now.
     clear.on('click', () => {
+      const keep = String(preview.attr('data-keep') || '');
       input.val('');
-      preview.empty();
+      preview.empty().append(keep ? $('<img>', { src: keep, alt: '' }) : $('<span>').text('Картинка не выбрана'));
       clear.prop('hidden', true);
     });
   });

@@ -54,11 +54,11 @@ final class HS_Ad_Slots_Partners {
 		if ( null === $creative ) {
 			return null;
 		}
-		$item['name']  = $creative['advertiser'];
+		$item['name']  = '' !== $creative['advertiser'] ? $creative['advertiser'] : $item['name'];
 		$item['link']  = $creative['link'];
 		$item['href']  = HS_Ad_Slots_Render::click_url( $creative );
-		$item['alt']   = '' !== $creative['alt'] ? $creative['alt'] : $creative['advertiser'];
-		$item['label'] = HS_Ad_Slots_Render::label( $creative );
+		$item['alt']   = '' !== $creative['alt'] ? $creative['alt'] : $item['name'];
+		$item['label'] = '';
 		$item['id']    = $creative['id'];
 		$src           = self::picture( $creative );
 		if ( '' !== $src ) {
@@ -87,7 +87,7 @@ final class HS_Ad_Slots_Partners {
 		$image = HS_Ad_Slots_Render::image_url( $creative );
 		return array(
 			'link'    => HS_Ad_Slots_Render::click_url( $creative ),
-			'label'   => HS_Ad_Slots_Render::label( $creative ) . ' — откроется в новой вкладке',
+			'label'   => 'Реклама — откроется в новой вкладке',
 			'image'   => $image,
 			'compact' => $creative['image_id'] > 0 ? HS_Ad_Slots_Render::image_url( $creative, 'medium_large' ) : ( $creative['src_compact'] ?? $image ),
 			'id'      => $creative['id'],
@@ -109,7 +109,7 @@ final class HS_Ad_Slots_Partners {
 			return array(
 				'advertiser' => 'Sirus',
 				'link'       => $wallpaper['link'],
-				'image'      => '',
+				'image'      => self::theme_wallpaper(),
 			);
 		}
 		$key = array_search( $slot, self::ITEMS, true );
@@ -122,6 +122,23 @@ final class HS_Ad_Slots_Partners {
 			'link'       => $item['link'],
 			'image'      => home_url( $item['src'] ),
 		);
+	}
+
+	/**
+	 * Preview of the wallpaper set in the theme options, for the admin screens.
+	 */
+	private static function theme_wallpaper(): string {
+		$ids = get_posts(
+			array(
+				'post_type'      => 'attachment',
+				'post_status'    => 'inherit',
+				'name'           => 'neverest_manacost_wallpaper_2400x1500',
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+			)
+		);
+		$id  = isset( $ids[0] ) ? (int) $ids[0] : 0;
+		return $id > 0 ? (string) wp_get_attachment_image_url( $id, 'medium_large' ) : '';
 	}
 
 	/**

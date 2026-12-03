@@ -93,8 +93,8 @@ check( array( 'header_1', 'header_2', 'article_top', 'branding' ) === HS_Ad_Slot
 
 // Validation: required fields per layout, unsafe links, erid characters, dates in the site time zone.
 $bad = HS_Ad_Slots_Model::sanitize( 'article_lead', array( 'link' => 'javascript:alert(1)', 'erid' => '2Vtz-q!' ) );
-check( array( 'advertiser', 'link', 'image_id' ) === array_keys( $bad['errors'] ), 'Banner needs advertiser, safe link and image: ' . implode( ',', array_keys( $bad['errors'] ) ) );
-check( '2Vtzq' === $bad['data']['erid'], 'erid keeps letters and digits only' );
+check( array( 'link', 'image_id' ) === array_keys( $bad['errors'] ), 'Banner needs only a safe link and a picture: ' . implode( ',', array_keys( $bad['errors'] ) ) );
+check( '' === $bad['data']['erid'] && '' === $bad['data']['advertiser'], 'No advertiser or erid is asked or stored from the form' );
 check( 'javascript:alert(1)' === $bad['input']['link'], 'Rejected input is kept for correction' );
 $line = HS_Ad_Slots_Model::sanitize( 'section_sponsor', array( 'advertiser' => 'A', 'link' => 'https://a.example/' ) );
 check( array( 'text' ) === array_keys( $line['errors'] ), 'A line needs its text, not an image' );
@@ -117,7 +117,7 @@ check( isset( $unknown['errors']['slot'] ), 'Unknown slot is reported' );
 // Campaigns: text edits keep statistics, a new link starts a new campaign, removal archives it.
 $ok    = HS_Ad_Slots_Model::sanitize( 'article_lead', array( 'enabled' => '1', 'advertiser' => ' <b>Acme</b> ', 'link' => 'https://acme.example/?a=1&b=2', 'image_id' => '41', 'erid' => 'ABC123', 'alt' => 'Баннер' ) );
 check( array() === $ok['errors'], 'Valid banner passes' );
-check( 'Acme' === $ok['data']['advertiser'], 'Tags are stripped from text fields' );
+check( 'acme.example' === $ok['data']['advertiser'], 'The site name for the lists comes from the link' );
 $first = HS_Ad_Slots_Model::save( 'article_lead', $ok['data'] );
 check( 1 === $first['id'] && 2 === HS_Ad_Slots_Model::store()['next_id'], 'First campaign gets id 1' );
 check( true === $GLOBALS['autoload']['hs_ad_slots'], 'The store is autoloaded for public pages' );
@@ -147,7 +147,7 @@ $GLOBALS['options']['hs_ad_slots']['slots']['article_lead'] = $raw;
 $banner = HS_Ad_Slots_Render::slot( 'article_lead' );
 check( false === strpos( $banner, '<script>' ), 'Stored text is escaped' );
 check( false !== strpos( $banner, 'href="https://hs-manacost.ru/ad-go/2/"' ) && false !== strpos( $banner, 'rel="nofollow sponsored noopener"' ), 'Banner links through the click counter, nofollow' );
-check( false !== strpos( $banner, 'Реклама · Evil &lt;script&gt;x&lt;/script&gt; · erid: ABC123' ), 'Visible label carries advertiser and erid' );
+check( false !== strpos( $banner, '<span class="hs-ad__label">Реклама</span>' ) && false === strpos( $banner, 'erid' ) && false === strpos( $banner, 'Evil' ), 'Visible mark is just «Реклама»' );
 check( false !== strpos( $banner, 'data-hs-ad="2"' ), 'Banner is observable for views' );
 check( '' === HS_Ad_Slots_Render::slot( 'article_end' ), 'Empty place renders nothing' );
 
@@ -212,7 +212,7 @@ check( '' === ( $GLOBALS['filters']['hs_ad_slot_html'] )( '', 'category_row' ), 
 check( '' === ( $GLOBALS['filters']['hs_ad_slot_html'] )( '', 'article_lead' ), 'Only hosted places answer the host filter' );
 check( false !== strpos( ( $GLOBALS['filters']['hs_ad_slot_html'] )( '', 'category_tab' ), 'class="hs-cat-tab hs-ad hs-ad--tab' ), 'Partner tab matches the category tabs' );
 $link = ( $GLOBALS['shortcodes']['hs_ad'] )( array( 'slot' => 'text_link' ) );
-check( 0 === strpos( $link, '<span class="hs-ad hs-ad--inline' ) && false !== strpos( $link, '(Реклама · Acme' ), 'Text link stays inline with its mark' );
+check( 0 === strpos( $link, '<span class="hs-ad hs-ad--inline' ) && false !== strpos( $link, '(Реклама)' ), 'Text link stays inline with its mark' );
 check( 'menu' === ( $GLOBALS['filters']['wp_nav_menu'] )( 'menu', (object) array( 'menu_class' => 'td-desktop-menu' ) ), 'Desktop menu is untouched' );
 check( false !== strpos( ( $GLOBALS['filters']['wp_nav_menu'] )( 'menu', (object) array( 'menu_class' => 'td-mobile-main-menu' ) ), 'menu<div class="hs-ad-menu">' ), 'Card under the mobile menu' );
 check( 'feed' === ( $GLOBALS['filters']['do_shortcode_tag'] )( 'feed', 'hs_decks', array( 'class' => 'mage' ) ), 'Class pages keep their deck feed' );
@@ -224,7 +224,7 @@ check( $playerok === ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok
 $managed = HS_Ad_Slots_Model::save( 'header_1', array_merge( $third, array( 'advertiser' => 'Новый', 'image_id' => 42, 'erid' => 'E1' ) ) );
 $item    = ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'primary' );
 check( 'Новый' === $item['name'] && 'https://hs-manacost.ru/ad-go/' . $managed['id'] . '/' === $item['href'] && $managed['id'] === $item['id'], 'Live creative replaces the partner link and counts clicks' );
-check( 'https://hs-manacost.ru/site-media/mark/' . $managed['id'] . '/?v=' . $managed['updated'] === $item['src'] && 'Реклама · Новый · erid: E1' === $item['label'], 'Picture from the site address and an erid label' );
+check( 'https://hs-manacost.ru/site-media/mark/' . $managed['id'] . '/?v=' . $managed['updated'] === $item['src'] && '' === $item['label'], 'Picture from the site address, no extra label on the slide' );
 $kept = HS_Ad_Slots_Model::save( 'header_1', array_merge( $managed, array( 'image_id' => 0 ) ) );
 check( '/site-media/primary-mark/' === ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'primary' )['src'], 'Without a picture the partner keeps its current one' );
 HS_Ad_Slots_Model::save( 'header_1', array_merge( $kept, array( 'starts' => time() + 3600 ) ) );

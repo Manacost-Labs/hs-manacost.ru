@@ -136,8 +136,8 @@ final class HS_Ad_Slots_Places {
 			)
 		);
 		return $html
-			. '<a class="site-partnership__item hs-ad-header"' . HS_Ad_Slots_Render::tracking( $creative ) . ' href="' . esc_url( HS_Ad_Slots_Render::click_url( $creative ) ) . '" target="_blank" rel="nofollow sponsored noopener" aria-label="' . esc_attr( 'Реклама: ' . $creative['advertiser'] ) . '">'
-			. '<span class="site-partnership__fallback">' . esc_html( $creative['advertiser'] ) . '</span>'
+			. '<a class="site-partnership__item hs-ad-header"' . HS_Ad_Slots_Render::tracking( $creative ) . ' href="' . esc_url( HS_Ad_Slots_Render::click_url( $creative ) ) . '" target="_blank" rel="nofollow sponsored noopener" aria-label="' . esc_attr( 'Реклама' ) . '">'
+			. '<span class="site-partnership__fallback">Реклама</span>'
 			. $image
 			. '<span class="hs-ad-header__label">' . esc_html( HS_Ad_Slots_Render::label( $creative ) ) . '</span>'
 			. '</a>';

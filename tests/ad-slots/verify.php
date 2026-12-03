@@ -6,7 +6,7 @@ function ad_slots_verify( $ok, $message ) {
 	}
 }
 $lead = HS_Ad_Slots_Model::current( 'article_lead' );
-ad_slots_verify( null !== $lead && 'Acme Games' === $lead['advertiser'] && '' === $lead['erid'] && 'Баннер Acme' === $lead['alt'], 'Admin form stored the article banner' );
+ad_slots_verify( null !== $lead && home_url( '/advertiser-landing/' ) === $lead['link'] && '' === $lead['erid'], 'Admin form stored the article banner' );
 $totals = HS_Ad_Slots_Stats::totals( array( $lead['id'] ), 30 );
 ad_slots_verify( $totals[ $lead['id'] ]['views'] >= 1, 'The visible banner was counted: ' . wp_json_encode( $totals ) );
 ad_slots_verify( 1 === $totals[ $lead['id'] ]['clicks'], 'One click was counted: ' . wp_json_encode( $totals ) );

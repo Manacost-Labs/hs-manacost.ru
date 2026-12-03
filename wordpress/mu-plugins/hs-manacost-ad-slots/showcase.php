@@ -37,7 +37,7 @@ final class HS_Ad_Slots_Showcase {
 			. '<a class="hs-ad-sc-button is-light" href="' . esc_url( HS_Ad_Slots_Route::trial_url() ) . '">Все места вживую на сайте</a>'
 			. '<a class="hs-ad-sc-link" href="' . esc_url( 'mailto:' . self::CONTACT_EMAIL ) . '">' . esc_html( self::CONTACT_EMAIL ) . '</a></p></section>'
 			. self::gallery( false )
-			. '<section class="hs-ad-sc-contact"><h2>Обсудить размещение</h2><p>Напишите, какие места интересны, — пришлём охват, свободные даты и цену. Все размещения помечаются «Реклама» и регистрируются с erid.</p>'
+			. '<section class="hs-ad-sc-contact"><h2>Обсудить размещение</h2><p>Напишите, какие места интересны, — пришлём охват, свободные даты и цену. Все размещения помечаются «Реклама».</p>'
 			. '<p class="hs-ad-sc-actions"><a class="hs-ad-sc-button" href="' . esc_url( 'mailto:' . self::CONTACT_EMAIL ) . '">Написать на ' . esc_html( self::CONTACT_EMAIL ) . '</a>'
 			. '<a class="hs-ad-sc-link" href="' . esc_url( $rates ) . '">Страница «Реклама на сайте»</a></p></section>'
 			. '</main></body></html>';

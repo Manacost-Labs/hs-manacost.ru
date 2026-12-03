@@ -36,7 +36,7 @@ final class HS_Ad_Slots_Model {
 	);
 
 	/** Fields that, when changed, start a new campaign with its own statistics. */
-	private const IDENTITY = array( 'advertiser', 'link', 'image_id' );
+	private const IDENTITY = array( 'link', 'image_id' );
 
 	/**
 	 * Raw option the memoized store was built from.
@@ -164,7 +164,7 @@ final class HS_Ad_Slots_Model {
 	}
 
 	/**
-	 * Saves a validated creative; a new advertiser, link or image starts a new campaign.
+	 * Saves a validated creative; a new link or image starts a new campaign.
 	 *
 	 * @param string               $slot Slot key.
 	 * @param array<string, mixed> $data Validated creative.
@@ -238,8 +238,9 @@ final class HS_Ad_Slots_Model {
 		$data = self::normalize(
 			array(
 				'enabled'    => '1' === $input['enabled'],
-				'advertiser' => self::text( $input['advertiser'], self::LIMITS['advertiser'] ),
-				'erid'       => substr( (string) preg_replace( '/[^A-Za-z0-9]/', '', $input['erid'] ), 0, self::LIMITS['erid'] ),
+				// The admin asks only for the link; the site name shown in the lists comes from it.
+				'advertiser' => self::site_name( self::url( $input['link'] ) ),
+				'erid'       => '',
 				'link'       => self::url( $input['link'] ),
 				'image_id'   => absint( $input['image_id'] ),
 				'alt'        => self::text( $input['alt'], self::LIMITS['alt'] ),
@@ -283,9 +284,6 @@ final class HS_Ad_Slots_Model {
 		$errors = array();
 		if ( null === $def ) {
 			$errors['slot'] = 'Такого рекламного места нет.';
-		}
-		if ( '' === $data['advertiser'] ) {
-			$errors['advertiser'] = 'Укажите рекламодателя: его название попадёт в пометку «Реклама».';
 		}
 		if ( '' === $data['link'] ) {
 			$errors['link'] = 'Укажите ссылку, которая начинается с https:// или http://.';
@@ -415,6 +413,16 @@ final class HS_Ad_Slots_Model {
 			return '';
 		}
 		return esc_url_raw( $value, array( 'http', 'https' ) );
+	}
+
+	/**
+	 * Short site name of a link: «playerok.com» for https://www.playerok.com/x.
+	 *
+	 * @param string $url Absolute URL or ''.
+	 */
+	public static function site_name( string $url ): string {
+		$host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+		return mb_substr( (string) preg_replace( '/^www\./', '', $host ), 0, self::LIMITS['advertiser'] );
 	}
 
 	/**
