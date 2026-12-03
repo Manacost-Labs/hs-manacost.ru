@@ -64,6 +64,39 @@
     });
   }, { threshold: [0, 0.5] }) : null;
 
+  // Theme blocks without a server hook: move each footer template next to its target.
+  document.querySelectorAll('template.hs-ad-move').forEach(template => {
+    const target = document.querySelector(template.getAttribute('data-target') || '');
+    const block = template.content.firstElementChild;
+    if (!target || !block) return;
+    const at = template.getAttribute('data-at');
+    const before = at === 'end' ? null : target.children[Number(at)] || null;
+    target.insertBefore(document.importNode(block, true), before);
+  });
+
+  // Partner message after a deck code is copied; shown for a few seconds.
+  const toast = document.querySelector('.hs-ad--toast');
+  if (toast) {
+    let hideTimer = 0;
+    const hide = () => {
+      toast.hidden = true;
+    };
+    const later = () => {
+      window.clearTimeout(hideTimer);
+      hideTimer = window.setTimeout(hide, 8000);
+    };
+    document.addEventListener('click', event => {
+      if (!event.target.closest || !event.target.closest('.copy-code-btn')) return;
+      toast.hidden = false;
+      later();
+    });
+    // The message stays while the reader points at it or tabs into it.
+    ['pointerenter', 'focusin'].forEach(type => toast.addEventListener(type, () => window.clearTimeout(hideTimer)));
+    ['pointerleave', 'focusout'].forEach(type => toast.addEventListener(type, later));
+    const closeToast = toast.querySelector('.hs-ad__close');
+    if (closeToast) closeToast.addEventListener('click', hide);
+  }
+
   const storageKey = bar => 'hs-ad-sticky-' + bar.getAttribute('data-hs-ad');
   const readClosed = bar => {
     try {

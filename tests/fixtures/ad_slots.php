@@ -34,7 +34,16 @@ function wp_doing_ajax() { return false; }
 function is_singular( $type = '' ) { return $GLOBALS['article']; }
 function in_the_loop() { return $GLOBALS['article']; }
 function is_main_query() { return $GLOBALS['article']; }
-function is_category() { return true; }
+function is_category() { return $GLOBALS['category'] ?? true; }
+function is_front_page() { return false; }
+final class WP_Post { public $post_content = ''; }
+function get_post() { $post = new WP_Post(); $post->post_content = $GLOBALS['post_content'] ?? ''; return $post; }
+function get_attached_file( $id ) { return 42 === (int) $id ? __FILE__ : false; }
+function wp_get_attachment_image_url( $id, $size = 'full' ) { return 'https://hs-manacost.ru/img-' . (int) $id . '-' . $size . '.webp'; }
+function has_shortcode( $content, $tag ) { return false !== strpos( (string) $content, '[' . $tag ); }
+function get_the_category() { return $GLOBALS['post_categories'] ?? array(); }
+function get_the_title() { return $GLOBALS['post_title'] ?? ''; }
+function wp_list_pluck( $list, $field ) { return array_map( static fn( $item ) => is_object( $item ) ? $item->$field : $item[ $field ], $list ); }
 function wp_cache_add( $key, $value, $group, $ttl ) { if ( isset( $GLOBALS['cache'][ $group . $key ] ) ) { return false; } $GLOBALS['cache'][ $group . $key ] = $value; return true; }
 function wp_salt( $scheme ) { return 'salt'; }
 function current_user_can( $cap ) { return $GLOBALS['admin']; }
@@ -61,22 +70,26 @@ $GLOBALS['admin']   = false;
 $GLOBALS['doing']   = '';
 
 $root = dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-ad-slots';
-foreach ( array( 'catalog', 'model', 'stats', 'render', 'route', 'showcase', 'cache' ) as $file ) {
+foreach ( array( 'catalog', 'model', 'stats', 'render', 'places', 'partners', 'preview', 'route', 'showcase', 'cache' ) as $file ) {
 	require $root . '/' . $file . '.php';
 }
 HS_Ad_Slots_Render::register();
+HS_Ad_Slots_Places::register();
+HS_Ad_Slots_Partners::register();
 
-// Catalog: 28 places, unique numbers, a bundled screenshot for every device, ten already rendered by the site.
+// Catalog: 31 places (three carousel slides share one showcase card), a bundled screenshot for every device, all rendered by the site.
 $all = HS_Ad_Slots_Catalog::all();
-check( 28 === count( $all ), 'Catalog has 28 places' );
-check( count( $all ) === count( array_unique( array_column( $all, 'n' ) ) ), 'Mockup numbers are unique' );
+check( 31 === count( $all ), 'Catalog has 31 places' );
+$shown = HS_Ad_Slots_Catalog::showcase();
+check( 29 === count( $shown ) && count( $shown ) === count( array_unique( array_column( $shown, 'n' ) ) ), 'Showcase numbers are unique' );
 foreach ( $all as $key => $slot ) {
 	check( isset( HS_Ad_Slots_Catalog::KINDS[ $slot['kind'] ] ), "Known layout for $key" );
 	foreach ( HS_Ad_Slots_Catalog::mockups( $slot ) as $file ) {
 		check( is_file( $root . '/' . $file ), "Mockup $file exists" );
 	}
 }
-check( array( 'header', 'mobile_sticky', 'feed_card', 'collection_card', 'article_lead', 'section_sponsor', 'guide_sponsor', 'promo_code', 'article_end', 'category_sidebar' ) === array_keys( HS_Ad_Slots_Catalog::wired() ), 'Ten wired places' );
+check( array_keys( $all ) === array_keys( HS_Ad_Slots_Catalog::wired() ), 'Every place is rendered by the site' );
+check( array( 'header_1', 'header_2', 'article_top', 'branding' ) === HS_Ad_Slots_Catalog::BUILTIN, 'Four places carry a built-in partner' );
 
 // Validation: required fields per layout, unsafe links, erid characters, dates in the site time zone.
 $bad = HS_Ad_Slots_Model::sanitize( 'article_lead', array( 'link' => 'javascript:alert(1)', 'erid' => '2Vtz-q!' ) );
@@ -87,6 +100,12 @@ $line = HS_Ad_Slots_Model::sanitize( 'section_sponsor', array( 'advertiser' => '
 check( array( 'text' ) === array_keys( $line['errors'] ), 'A line needs its text, not an image' );
 $promo = HS_Ad_Slots_Model::sanitize( 'promo_code', array( 'advertiser' => 'A', 'link' => 'https://a.example/' ) );
 check( array( 'title', 'code' ) === array_keys( $promo['errors'] ), 'A promo needs a title and a code' );
+$tip = HS_Ad_Slots_Model::sanitize( 'partner_tip', array( 'advertiser' => 'A', 'link' => 'https://a.example/' ) );
+check( array( 'text', 'title' ) === array_keys( $tip['errors'] ), 'A partner tip needs a title and a text' );
+$slide = HS_Ad_Slots_Model::sanitize( 'header_1', array( 'advertiser' => 'A', 'link' => 'https://a.example/' ) );
+check( array() === $slide['errors'], 'A built-in partner place keeps its picture when none is chosen' );
+$slide = HS_Ad_Slots_Model::sanitize( 'header_1', array( 'advertiser' => 'A', 'link' => 'https://a.example/', 'image_id' => '77' ) );
+check( array( 'image_id' ) === array_keys( $slide['errors'] ), 'A chosen non-image is still rejected' );
 $dates = HS_Ad_Slots_Model::sanitize( 'article_lead', array( 'advertiser' => 'A', 'link' => 'https://a.example/', 'image_id' => '41', 'starts' => '2026-12-10T10:00', 'ends' => '2026-12-10T09:00' ) );
 check( array( 'ends' ) === array_keys( $dates['errors'] ), 'End before start is rejected' );
 check( 1796886000 === $dates['data']['starts'], 'Dates use the Moscow time zone' );
@@ -119,8 +138,6 @@ check( 'scheduled' === HS_Ad_Slots_Model::state( $c, 50 ), 'Before start' );
 check( 'live' === HS_Ad_Slots_Model::state( $c, 150 ), 'Between dates' );
 check( 'ended' === HS_Ad_Slots_Model::state( $c, 200 ), 'At the end' );
 check( 'off' === HS_Ad_Slots_Model::state( array( 'enabled' => false, 'starts' => 0, 'ends' => 0 ), 150 ), 'Disabled' );
-$GLOBALS['options']['hs_ad_slots']['slots']['home_tile'] = $first;
-check( null === HS_Ad_Slots_Model::live( 'home_tile' ), 'A slot the site does not render is never live' );
 
 // Markup: escaped, labelled, click through the counter, nothing for empty places.
 $raw                         = $third;
@@ -146,10 +163,21 @@ $nested = ( $GLOBALS['filters']['the_content'] )( '<p>Версия статьи.
 check( false !== strpos( $nested, 'hs-ad--article_lead' ) && false !== strpos( $nested, 'hs-ad--article_end' ), 'A re-rendered version gets its own places' );
 $quoted = ( $GLOBALS['filters']['the_content'] )( '<blockquote><p>Цитата.</p></blockquote><div class="x"><p>Внутри.</p></div><p>Абзац.</p><p>Ещё.</p>' );
 check( false !== strpos( $quoted, '<p>Абзац.</p><aside class="hs-ad hs-ad--banner' ), 'Banner skips quotes and wrappers and follows the first top-level paragraph' );
-check( null === HS_Ad_Slots_Render::first_paragraph_end( '<div><p>Всё внутри.</p></div>' ), 'No top-level paragraph, no banner position' );
+check( null === HS_Ad_Slots_Places::first_paragraph_end( '<div><p>Всё внутри.</p></div>' ), 'No top-level paragraph, no banner position' );
 $GLOBALS['doing'] = 'get_the_excerpt';
 check( '<p>Отрывок.</p>' === ( $GLOBALS['filters']['the_content'] )( '<p>Отрывок.</p>' ), 'Excerpts never get advertising' );
 $GLOBALS['doing'] = '';
+$patch                      = HS_Ad_Slots_Model::save( 'patch_summary', array_merge( $third, array( 'text' => 'Патч за 30 секунд', 'image_id' => 0 ) ) );
+$GLOBALS['post_categories'] = array( (object) array( 'slug' => 'novosti' ) );
+$GLOBALS['post_title']      = 'Обновление 37.2';
+$patched                    = ( $GLOBALS['filters']['the_content'] )( '<aside class="site-opening-note"><a>x</a></aside><p>Текст.</p>' );
+check( 0 === strpos( $patched, '<aside class="site-opening-note"><a>x</a></aside><aside class="hs-ad hs-ad--line hs-ad--patch_summary"' ), 'Patch sponsor follows the opening banner of a patch article' );
+$GLOBALS['post_title'] = 'Гайд на мага';
+check( false === strpos( ( $GLOBALS['filters']['the_content'] )( '<p>Текст.</p>' ), 'patch_summary' ), 'Other news get no patch sponsor' );
+$GLOBALS['post_categories'] = array();
+$GLOBALS['post_content']    = '<p>Изменения карт</p>[hs_card_changes patch="37.2"]';
+check( false !== strpos( ( $GLOBALS['filters']['the_content'] )( '<p>Уже развёрнутый шорткод.</p>' ), 'hs-ad--patch_summary' ), 'Articles with card changes get the patch sponsor although shortcodes are already expanded' );
+$GLOBALS['post_content']    = '';
 $GLOBALS['article'] = false;
 check( '<p>x</p>' === ( $GLOBALS['filters']['the_content'] )( '<p>x</p>' ), 'Nothing outside a single article' );
 
@@ -168,6 +196,51 @@ check( '<old>' === ( $GLOBALS['filters']['hs_decks_feed_ad_card_html'] )( '<old>
 $feed = HS_Ad_Slots_Model::save( 'feed_card', $third );
 check( 'hs-ad:' . $feed['id'] . '-' . $feed['updated'] === ( $GLOBALS['filters']['hs_decks_feed_ad_cache_salt'] )( '' ), 'Feed cache salt follows the creative' );
 check( 0 === strpos( ( $GLOBALS['filters']['hs_decks_feed_ad_card_html'] )( '', 1 ), '<article class="deck-card hs-decks-ad-card hs-ad-deck-card">' ), 'Feed card replaces the promo' );
+
+// Places requested by our own plugins, the mobile menu and the deck feed.
+HS_Ad_Slots_Model::save( 'category_row', array_merge( $third, array( 'title' => 'Материал партнёра' ) ) );
+HS_Ad_Slots_Model::save( 'category_tab', array_merge( $third, array( 'text' => 'Тир-лист партнёра' ) ) );
+HS_Ad_Slots_Model::save( 'text_link', array_merge( $third, array( 'text' => 'наборы' ) ) );
+HS_Ad_Slots_Model::save( 'mobile_menu', $third );
+HS_Ad_Slots_Model::save( 'feed_sponsor', array_merge( $third, array( 'text' => 'При поддержке' ) ) );
+$GLOBALS['category'] = false;
+check( 'x' === ( $GLOBALS['filters']['hs_ad_slot_html'] )( 'x', 'category_row' ), 'Category places stay off other pages' );
+$GLOBALS['category'] = true;
+$row = ( $GLOBALS['filters']['hs_ad_slot_html'] )( '', 'category_row' );
+check( false !== strpos( $row, 'class="hs-ad hs-ad--row hs-ad--category_row"' ) && false !== strpos( $row, '>Материал партнёра</a>' ), 'Category row in the style of an article' );
+check( '' === ( $GLOBALS['filters']['hs_ad_slot_html'] )( '', 'category_row' ), 'A hosted place is printed once per page' );
+check( '' === ( $GLOBALS['filters']['hs_ad_slot_html'] )( '', 'article_lead' ), 'Only hosted places answer the host filter' );
+check( false !== strpos( ( $GLOBALS['filters']['hs_ad_slot_html'] )( '', 'category_tab' ), 'class="hs-cat-tab hs-ad hs-ad--tab' ), 'Partner tab matches the category tabs' );
+$link = ( $GLOBALS['shortcodes']['hs_ad'] )( array( 'slot' => 'text_link' ) );
+check( 0 === strpos( $link, '<span class="hs-ad hs-ad--inline' ) && false !== strpos( $link, '(Реклама · Acme' ), 'Text link stays inline with its mark' );
+check( 'menu' === ( $GLOBALS['filters']['wp_nav_menu'] )( 'menu', (object) array( 'menu_class' => 'td-desktop-menu' ) ), 'Desktop menu is untouched' );
+check( false !== strpos( ( $GLOBALS['filters']['wp_nav_menu'] )( 'menu', (object) array( 'menu_class' => 'td-mobile-main-menu' ) ), 'menu<div class="hs-ad-menu">' ), 'Card under the mobile menu' );
+check( 'feed' === ( $GLOBALS['filters']['do_shortcode_tag'] )( 'feed', 'hs_decks', array( 'class' => 'mage' ) ), 'Class pages keep their deck feed' );
+check( 0 === strpos( ( $GLOBALS['filters']['do_shortcode_tag'] )( 'feed', 'hs_decks', array() ), '<aside class="hs-ad hs-ad--line hs-ad--feed_sponsor"' ), 'Sponsor line above the deck feed' );
+
+// Built-in partners: unchanged without a creative, replaced while live, hidden when switched off.
+$playerok = array( 'name' => 'Playerok', 'link' => 'https://bit.ly/x', 'href' => 'https://bit.ly/x', 'src' => '/site-media/primary-mark/', 'alt' => 'Playerok', 'label' => '', 'id' => 0 );
+check( $playerok === ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'primary' ), 'Partner stays while its place is empty' );
+$managed = HS_Ad_Slots_Model::save( 'header_1', array_merge( $third, array( 'advertiser' => 'Новый', 'image_id' => 42, 'erid' => 'E1' ) ) );
+$item    = ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'primary' );
+check( 'Новый' === $item['name'] && 'https://hs-manacost.ru/ad-go/' . $managed['id'] . '/' === $item['href'] && $managed['id'] === $item['id'], 'Live creative replaces the partner link and counts clicks' );
+check( 'https://hs-manacost.ru/site-media/mark/' . $managed['id'] . '/?v=' . $managed['updated'] === $item['src'] && 'Реклама · Новый · erid: E1' === $item['label'], 'Picture from the site address and an erid label' );
+$kept = HS_Ad_Slots_Model::save( 'header_1', array_merge( $managed, array( 'image_id' => 0 ) ) );
+check( '/site-media/primary-mark/' === ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'primary' )['src'], 'Without a picture the partner keeps its current one' );
+HS_Ad_Slots_Model::save( 'header_1', array_merge( $kept, array( 'starts' => time() + 3600 ) ) );
+check( $playerok === ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'primary' ), 'A scheduled replacement keeps the partner until it starts' );
+HS_Ad_Slots_Model::save( 'header_1', array_merge( $kept, array( 'enabled' => false ) ) );
+check( null === ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'primary' ), 'Switched-off creative hides the partner' );
+check( $playerok === ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'other' ), 'Unknown partner keys are untouched' );
+$wall = array( 'link' => 'https://sirus.one/', 'label' => 'Sirus', 'image' => '', 'compact' => '', 'id' => 0 );
+check( $wall === ( $GLOBALS['filters']['manacost_partner_wallpaper'] )( $wall ), 'Wallpaper stays while branding is empty' );
+$brand = HS_Ad_Slots_Model::save( 'branding', array_merge( $third, array( 'image_id' => 41 ) ) );
+$wp    = ( $GLOBALS['filters']['manacost_partner_wallpaper'] )( $wall );
+check( 'https://hs-manacost.ru/ad-go/' . $brand['id'] . '/' === $wp['link'] && 'https://hs-manacost.ru/img-41-full.webp' === $wp['image'] && 'https://hs-manacost.ru/img-41-medium_large.webp' === $wp['compact'], 'Branding replaces the wallpaper artwork and link' );
+$offloaded = HS_Ad_Slots_Model::save( 'header_2', array_merge( $third, array( 'image_id' => 41 ) ) );
+check( 'https://hs-manacost.ru/img-41-full.webp' === ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'secondary' )['src'], 'Offloaded pictures are linked directly, without a redirect' );
+check( array( '/x.js', '/wp-content/mu-plugins/hs-manacost-ad-slots/public.js', '/wp-content/mu-plugins/hs-manacost-ad-slots/public.css' ) === HS_Ad_Slots_Places::preserve_assets( array( '/x.js' ) ), 'Optimizers keep the counter and the styles' );
+check( 42 === HS_Ad_Slots_Route::media_id( '/site-media/mark/42/' ) && null === HS_Ad_Slots_Route::media_id( '/site-media/mark/x/' ), 'Partner picture route' );
 
 // Counters: bounded ids, live creatives only, one count per visitor, owner views ignored.
 check( array( 3, 5 ) === HS_Ad_Slots_Stats::parse_ids( '3,3,abc,0,-1,5' ), 'Id list is cleaned' );
@@ -200,6 +273,24 @@ check( '—' === HS_Ad_Slots_Stats::ctr( 0, 0 ) && '2,50%' === HS_Ad_Slots_Stats
 check( 12 === HS_Ad_Slots_Route::click_id( '/ad-go/12/' ) && 12 === HS_Ad_Slots_Route::click_id( '/ad-go/12' ), 'Click route' );
 check( null === HS_Ad_Slots_Route::click_id( '/ad-go/0/' ) && null === HS_Ad_Slots_Route::click_id( '/ad-go/12/x' ) && null === HS_Ad_Slots_Route::click_id( '/x/ad-go/1/' ), 'Other paths are not clicks' );
 check( HS_Ad_Slots_Route::is_showcase( '/reklama-na-sajte/mesta' ) && ! HS_Ad_Slots_Route::is_showcase( '/reklama-na-sajte/' ), 'Showcase route' );
+check( HS_Ad_Slots_Route::is_trial( '/reklama-na-sajte/primer/' ) && ! HS_Ad_Slots_Route::is_trial( '/reklama-na-sajte/primer/x/' ), 'Trial page route' );
+
+// Trial page: demo creatives are never counted and link straight to their address.
+check( ! HS_Ad_Slots_Preview::active(), 'Ordinary pages are never in trial mode' );
+$GLOBALS['admin'] = false;
+$demo = HS_Ad_Slots_Preview::creative( 'promo_code' );
+check( null !== $demo && 0 === $demo['id'] && 'MANACOST15' === $demo['code'] && str_ends_with( (string) ( $demo['src'] ?? '' ), 'demo/logo.webp' ), 'Demo promo with a bundled logo' );
+check( null === HS_Ad_Slots_Preview::creative( 'header_1' ), 'Real partners stay in the trial carousel' );
+$GLOBALS['admin'] = true;
+$saved            = HS_Ad_Slots_Preview::creative( 'header_1' );
+check( null !== $saved && 0 === $saved['id'] && 'Новый' === $saved['advertiser'], 'The owner previews a saved creative, even switched off, without counters' );
+$GLOBALS['admin'] = false;
+foreach ( array_keys( $all ) as $key ) {
+	$demo = HS_Ad_Slots_Preview::creative( $key );
+	if ( null !== $demo ) {
+		check( '' === HS_Ad_Slots_Render::tracking( $demo ), "Demo of $key is not counted" );
+	}
+}
 $robots = "User-agent: *\nDisallow: /wp-admin/\n\nSitemap: https://hs-manacost.ru/sitemap.xml\n";
 check( "User-agent: *\nDisallow: /ad-go/\nDisallow: /wp-admin/\n\nSitemap: https://hs-manacost.ru/sitemap.xml\n" === HS_Ad_Slots_Route::robots( $robots, true ), 'Crawlers are kept off the click route inside the common group' );
 check( $robots === HS_Ad_Slots_Route::robots( $robots, false ), 'Private sites keep their robots text' );
@@ -207,8 +298,9 @@ check( $robots === HS_Ad_Slots_Route::robots( $robots, false ), 'Private sites k
 // Showcase: noindex, every place with its screenshots.
 $doc = HS_Ad_Slots_Showcase::document();
 check( false !== strpos( $doc, '<meta name="robots" content="noindex, nofollow">' ), 'Showcase is noindex' );
-check( 28 === substr_count( $doc, 'class="hs-ad-sc-card"' ), 'Showcase lists every place' );
-check( 52 === substr_count( $doc, '<img src="https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-ad-slots/mockups/' ), 'Showcase shows all 52 screenshots' );
+check( 29 === substr_count( $doc, 'class="hs-ad-sc-card"' ), 'Showcase lists every place once' );
+check( 54 === substr_count( $doc, '<img src="https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-ad-slots/mockups/' ), 'Showcase shows all 54 screenshots' );
+check( false !== strpos( $doc, 'href="https://hs-manacost.ru/reklama-na-sajte/primer/"' ), 'Showcase links to the trial page' );
 check( false === strpos( $doc, 'Работает на сайте' ) && false !== strpos( HS_Ad_Slots_Showcase::gallery( true ), 'Работает на сайте' ), 'Wiring status only in the admin' );
 
 // Cache: purge now and at future boundaries only.

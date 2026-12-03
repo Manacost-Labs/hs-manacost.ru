@@ -29,6 +29,7 @@ class PartnerPlacementsTest(unittest.TestCase):
         enabled: bool = True,
         local: bool = False,
         singular_post: bool = False,
+        overrides: str = "",
     ) -> dict[str, object]:
         feature_flag = (
             "define('MANACOST_PARTNER_PLACEMENTS_ENABLED', false);"
@@ -57,7 +58,10 @@ class PartnerPlacementsTest(unittest.TestCase):
         function add_filter($hook, $callback, $priority = 10, $accepted_args = 1) {{
             $GLOBALS['filters'][$hook][] = [$callback, $priority, $accepted_args];
         }}
-        function apply_filters($hook, $value, ...$args) {{ return $value; }}
+        function apply_filters($hook, $value, ...$args) {{
+            $override = function ($hook, $value, ...$args) {{ {overrides} return $value; }};
+            return $override($hook, $value, ...$args);
+        }}
         function is_admin() {{ return $GLOBALS['admin']; }}
         function wp_doing_ajax() {{ return false; }}
         function is_feed() {{ $GLOBALS['conditional_calls']++; return $GLOBALS['feed']; }}
@@ -217,13 +221,41 @@ class PartnerPlacementsTest(unittest.TestCase):
                 self.assertNotIn("banner-rotator", markup)
                 self.assertIn("manacost-partner-placements", result["styles"])
                 self.assertEqual(
-                    "1.2.1",
+                    "1.3.0",
                     result["styles"]["manacost-partner-placements"][2],
                 )
 
         local_result = self.run_plugin(host="127.0.0.1:8888", local=True)
         self.assertIn('class="site-partnership"', local_result["markup"])
         self.assertIn("wp_body_open", local_result["actions"])
+
+    def test_admin_can_replace_or_hide_a_partner(self) -> None:
+        managed = self.run_plugin(
+            singular_post=True,
+            overrides=(
+                "if ($hook === 'manacost_partner_item' && $args[0] === 'primary') {"
+                " return array_merge($value, ['name' => 'Acme', 'href' => '/ad-go/7/', 'src' => '/site-media/mark/7/?v=1', 'label' => 'Реклама · Acme · erid: E1', 'id' => 7]); }"
+                " if ($hook === 'manacost_partner_item' && $args[0] === 'secondary') { return null; }"
+            ),
+        )
+        markup = str(managed["markup"])
+        self.assertIn('href="/ad-go/7/"', markup)
+        self.assertIn('data-hs-ad="7"', markup)
+        self.assertIn('<span class="site-partnership__erid">Реклама · Acme · erid: E1</span>', markup)
+        self.assertIn('src="/site-media/mark/7/?v=1"', markup)
+        self.assertNotIn('/site-link/secondary/', markup)
+        self.assertNotIn("bit.ly", markup)
+        self.assertIn('href="/site-link/secondary/"', str(managed["content"]))
+
+        hidden = self.run_plugin(
+            singular_post=True,
+            overrides="if ($hook === 'manacost_partner_item' && $args[0] === 'opening') { return null; }",
+        )
+        self.assertEqual("<p>Article body</p>", hidden["content"])
+        broken = self.run_plugin(
+            overrides="if ($hook === 'manacost_partner_item') { return ['name' => '']; }",
+        )
+        self.assertIn('href="https://bit.ly/hsmanacostru1811"', str(broken["markup"]))
 
     def test_optimizer_preserves_controller_and_dynamic_state_styles(self) -> None:
         result = self.run_plugin()
@@ -245,7 +277,7 @@ class PartnerPlacementsTest(unittest.TestCase):
         self.assertEqual(2, markup.count('data-no-lazy="1"'))
         self.assertEqual(2, markup.count('loading="eager"'))
         self.assertNotIn('728x90', markup)
-        self.assertEqual("1.2.1", result["scripts"]["manacost-partner-placements"][2])
+        self.assertEqual("1.3.0", result["scripts"]["manacost-partner-placements"][2])
 
     def test_suppresses_only_the_known_legacy_direct_placements(self) -> None:
         result = self.run_plugin()

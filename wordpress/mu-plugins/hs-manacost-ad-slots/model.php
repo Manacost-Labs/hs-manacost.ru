@@ -11,7 +11,9 @@ defined( 'ABSPATH' ) || exit;
  * One option holds the current creative of every slot plus a bounded archive,
  * so the public render path reads a single autoloaded value.
  *
- * @phpstan-type Creative array{id: int, slot: string, enabled: bool, advertiser: string, erid: string, link: string, image_id: int, alt: string, title: string, text: string, cta: string, code: string, starts: int, ends: int, created: int, updated: int}
+ * Demo creatives of the trial page carry a bundled picture in `src` instead of an attachment.
+ *
+ * @phpstan-type Creative array{id: int, slot: string, enabled: bool, advertiser: string, erid: string, link: string, image_id: int, alt: string, title: string, text: string, cta: string, code: string, starts: int, ends: int, created: int, updated: int, src?: string, src_compact?: string}
  * @phpstan-type Store array{next_id: int, slots: array<string, Creative>}
  */
 final class HS_Ad_Slots_Model {
@@ -288,13 +290,15 @@ final class HS_Ad_Slots_Model {
 		if ( '' === $data['link'] ) {
 			$errors['link'] = 'Укажите ссылку, которая начинается с https:// или http://.';
 		}
-		if ( in_array( $kind, array( 'banner', 'card' ), true ) && ! self::is_image( $data['image_id'] ) ) {
+		// A place with a built-in partner keeps its current picture when none is chosen.
+		$image_optional = HS_Ad_Slots_Catalog::builtin( $slot ) && 0 === $data['image_id'];
+		if ( in_array( $kind, array( 'banner', 'card' ), true ) && ! $image_optional && ! self::is_image( $data['image_id'] ) ) {
 			$errors['image_id'] = 'Выберите картинку в медиатеке.';
 		}
-		if ( 'line' === $kind && '' === $data['text'] ) {
-			$errors['text'] = 'Напишите текст строки, например «Раздел при поддержке …».';
+		if ( in_array( $kind, array( 'line', 'tip' ), true ) && '' === $data['text'] ) {
+			$errors['text'] = 'line' === $kind ? 'Напишите текст строки, например «Раздел при поддержке …».' : 'Напишите текст совета.';
 		}
-		if ( in_array( $kind, array( 'promo', 'sticky' ), true ) && '' === $data['title'] ) {
+		if ( in_array( $kind, array( 'promo', 'sticky', 'tip' ), true ) && '' === $data['title'] ) {
 			$errors['title'] = 'Напишите заголовок.';
 		}
 		if ( 'promo' === $kind && '' === $data['code'] ) {

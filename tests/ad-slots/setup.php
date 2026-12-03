@@ -36,11 +36,35 @@ $article = wp_insert_post(
 		'post_name'     => 'statya-s-reklamoj',
 		'post_status'   => 'publish',
 		'post_category' => array( (int) $category['term_id'] ),
-		'post_content'  => "<p>Первый абзац статьи.</p>\n<p>Второй абзац.</p>\n[hs_ad slot=\"promo_code\"]\n<p>Третий абзац.</p>\n[hs_ad slot=\"article_lead\"]",
+		'post_content'  => "<p>Первый абзац статьи.</p>\n<p>Второй абзац.</p>\n[hs_ad slot=\"promo_code\"]\n<p>Третий абзац со ссылкой [hs_ad slot=\"text_link\"].</p>\n[hs_ad slot=\"article_lead\"]\n[hs_ad slot=\"partner_tip\"]",
 	),
 	true
 );
 ad_slots_check( ! is_wp_error( $article ), 'Article created' );
+// A subcategory gives the category page its tab bar for the partner tab.
+$child = wp_insert_term( 'Подрубрика тест', 'category', array( 'slug' => 'podrubrika-test', 'parent' => (int) $category['term_id'] ) );
+ad_slots_check( ! is_wp_error( $child ), 'Subcategory created' );
+wp_insert_post(
+	array(
+		'post_title'    => 'Статья подрубрики',
+		'post_status'   => 'publish',
+		'post_date'     => gmdate( 'Y-m-d H:i:s', time() - 6 * HOUR_IN_SECONDS ),
+		'post_category' => array( (int) $child['term_id'] ),
+		'post_content'  => '<p>Текст.</p>',
+	)
+);
+// More posts, so the category list has a third place for the partner row.
+foreach ( array( 'Вторая статья', 'Третья статья', 'Четвёртая статья' ) as $index => $title ) {
+	wp_insert_post(
+		array(
+			'post_title'    => $title,
+			'post_status'   => 'publish',
+			'post_date'     => gmdate( 'Y-m-d H:i:s', time() - ( $index + 1 ) * HOUR_IN_SECONDS ),
+			'post_category' => array( (int) $category['term_id'] ),
+			'post_content'  => '<p>Текст.</p>',
+		)
+	);
+}
 
 // Creatives saved through the model; the article banner is left for the admin form in the browser.
 $landing = home_url( '/advertiser-landing/' );
@@ -65,6 +89,14 @@ foreach ( array( 'header', 'article_end', 'mobile_sticky', 'category_sidebar' ) 
 }
 $promo             = HS_Ad_Slots_Model::save( 'promo_code', array_merge( $base, array( 'id' => 0, 'slot' => 'promo_code', 'created' => 0, 'updated' => 0, 'title' => 'Скидка 10% для читателей', 'code' => 'MANACOST10', 'image_id' => 0 ) ) );
 $ids['promo_code'] = $promo['id'];
+foreach ( array( 'category_head', 'category_tab', 'category_row', 'text_link', 'partner_tip', 'copy_toast' ) as $slot ) {
+	$saved        = HS_Ad_Slots_Model::save( $slot, array_merge( $base, array( 'id' => 0, 'slot' => $slot, 'created' => 0, 'updated' => 0, 'text' => 'Партнёр раздела Acme' ) ) );
+	$ids[ $slot ] = $saved['id'];
+}
+// Built-in partners: Playerok replaced by a managed creative, the Sirus article banner switched off.
+$slide           = HS_Ad_Slots_Model::save( 'header_1', array_merge( $base, array( 'id' => 0, 'slot' => 'header_1', 'created' => 0, 'updated' => 0, 'advertiser' => 'Partner One' ) ) );
+$ids['header_1'] = $slide['id'];
+HS_Ad_Slots_Model::save( 'article_top', array_merge( $base, array( 'id' => 0, 'slot' => 'article_top', 'created' => 0, 'updated' => 0, 'enabled' => false, 'advertiser' => 'Sirus', 'image_id' => 0 ) ) );
 $ended             = HS_Ad_Slots_Model::save( 'guide_sponsor', array_merge( $base, array( 'id' => 0, 'slot' => 'guide_sponsor', 'created' => 0, 'updated' => 0, 'starts' => time() - 7200, 'ends' => time() - 3600 ) ) );
 ad_slots_check( 'ended' === HS_Ad_Slots_Model::state( $ended ), 'Expired creative is ended' );
 wp_set_current_user( 0 );

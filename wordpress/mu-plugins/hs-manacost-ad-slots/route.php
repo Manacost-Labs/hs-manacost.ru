@@ -1,6 +1,6 @@
 <?php
 /**
- * Advertising slots: the click redirect and the public showcase route.
+ * Advertising slots: the click redirect, partner pictures, the showcase and the trial page.
  *
  * @package HSManacost
  */
@@ -12,13 +12,20 @@ final class HS_Ad_Slots_Route {
 
 	public const CLICK_BASE    = 'ad-go';
 	public const SHOWCASE_PATH = '/reklama-na-sajte/mesta/';
+	public const TRIAL_PATH    = '/reklama-na-sajte/primer/';
 
-	/** Hook registration; the click route is never stored in page caches. */
+	/** Allowed picture types of the first-party media route. */
+	private const IMAGE_TYPES = array( 'image/webp', 'image/png', 'image/jpeg', 'image/gif' );
+
+	/** Hook registration; click, picture and trial routes are never stored in page caches. */
 	public static function register(): void {
-		if ( null !== self::click_id( self::request_path() ) && ! defined( 'DONOTCACHEPAGE' ) ) {
+		$path = self::request_path();
+		if ( ( null !== self::click_id( $path ) || null !== self::media_id( $path ) || self::is_trial( $path ) ) && ! defined( 'DONOTCACHEPAGE' ) ) {
 			define( 'DONOTCACHEPAGE', true );
 		}
 		add_action( 'template_redirect', array( self::class, 'dispatch' ), -1000 );
+		// After the wallpaper output buffer (priority 0), so the trial page gets the demo wallpaper.
+		add_action( 'template_redirect', array( self::class, 'trial' ), 5 );
 		add_filter( 'robots_txt', array( self::class, 'robots' ), 20, 2 );
 	}
 
@@ -43,9 +50,47 @@ final class HS_Ad_Slots_Route {
 		if ( null !== $id ) {
 			self::click( $id );
 		}
+		$media = self::media_id( $path );
+		if ( null !== $media ) {
+			self::media( $media );
+		}
 		if ( self::is_showcase( $path ) ) {
 			self::showcase();
 		}
+	}
+
+	/** Serves the trial page with demo creatives inside the site theme. */
+	public static function trial(): void {
+		if ( self::is_trial( self::request_path() ) ) {
+			self::no_store();
+			HS_Ad_Slots_Preview::page();
+		}
+	}
+
+	/**
+	 * Creative id from /site-media/mark/{id}/ or null.
+	 *
+	 * @param string $path Request path.
+	 */
+	public static function media_id( string $path ): ?int {
+		if ( 1 !== preg_match( '#^/' . HS_Ad_Slots_Partners::MEDIA_BASE . '/([1-9][0-9]{0,8})/?$#', $path, $match ) ) {
+			return null;
+		}
+		return (int) $match[1];
+	}
+
+	/**
+	 * Whether the path is the trial page.
+	 *
+	 * @param string $path Request path.
+	 */
+	public static function is_trial( string $path ): bool {
+		return untrailingslashit( self::TRIAL_PATH ) === untrailingslashit( $path );
+	}
+
+	/** Public trial page URL. */
+	public static function trial_url(): string {
+		return home_url( self::TRIAL_PATH );
 	}
 
 	/**
@@ -91,6 +136,37 @@ final class HS_Ad_Slots_Route {
 			HS_Ad_Slots_Stats::record( $id, 'click' );
 		}
 		wp_redirect( $creative['link'], 302, 'Manacost' ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Owner-configured advertiser URL, never taken from the request.
+		exit;
+	}
+
+	/**
+	 * Sends the picture of a partner creative from the site's own address, the
+	 * way the built-in partner pictures are served.
+	 *
+	 * @param int $id Creative id.
+	 */
+	private static function media( int $id ): never {
+		$creative = HS_Ad_Slots_Model::find( $id );
+		$file     = null === $creative || $creative['image_id'] < 1 ? false : get_attached_file( $creative['image_id'] );
+		$type     = is_string( $file ) && is_readable( $file ) ? (string) wp_check_filetype( $file )['type'] : '';
+		if ( null === $creative || ! is_string( $file ) || ! in_array( $type, self::IMAGE_TYPES, true ) ) {
+			// Offloaded media has no local file: send the reader to the attachment itself.
+			$url = null === $creative ? false : wp_get_attachment_url( $creative['image_id'] );
+			if ( false === $url ) {
+				status_header( 404 );
+				header( 'Cache-Control: no-store' );
+				exit;
+			}
+			header( 'Cache-Control: public, max-age=86400' );
+			wp_safe_redirect( $url, 302, 'Manacost' );
+			exit;
+		}
+		status_header( 200 );
+		header( 'Content-Type: ' . $type );
+		header( 'Content-Length: ' . (string) filesize( $file ) );
+		header( 'Cache-Control: public, max-age=86400' );
+		header( 'X-Content-Type-Options: nosniff' );
+		readfile( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile -- Local attachment chosen by the owner.
 		exit;
 	}
 

@@ -34,7 +34,7 @@ class AdSlotsTest(unittest.TestCase):
             "showcase.css": ("body.hs-ad-showcase-page", ".hs-ad-showcase-page", ".hs-ad-sc"),
             "public.css": (
                 ".hs-ad", 'html[data-hs-theme="dark"] .hs-ad', ".hs-ad-has-sticky",
-                ".td-ss-main-sidebar > .hs-ad", ".site-partnership__item.hs-ad-header",
+                ".td-ss-main-sidebar > .hs-ad", ".site-partnership__item.hs-ad-header", ".hs-ad-menu", ".hs-ad-trial", "html[data-hs-theme=\"dark\"] .hs-ad-trial",
             ),
         }
         for name, prefixes in scopes.items():

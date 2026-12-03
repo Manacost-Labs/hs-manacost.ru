@@ -9,6 +9,7 @@ function esc_url( $v ) { return preg_match( '#^(https?:)?/#', (string) $v ) ? ht
 function wp_strip_all_tags( $v ) { return trim( strip_tags( (string) $v ) ); }
 function wp_trim_words( $text, $num, $more ) { $w = preg_split( '/\s+/u', trim( $text ) ); return count( $w ) > $num ? implode( ' ', array_slice( $w, 0, $num ) ) . $more : implode( ' ', $w ); }
 function add_filter() {}
+function apply_filters( $hook, $value, ...$args ) { return $GLOBALS['slot_html'][ $args[0] ?? '' ] ?? $value; }
 function wp_cache_get() { return false; }
 function wp_cache_set() { return true; }
 function wp_date( $format, $ts ) { return ( new DateTimeImmutable( '@' . $ts ) )->setTimezone( new DateTimeZone( 'Europe/Moscow' ) )->format( $format ); }
@@ -134,6 +135,12 @@ check( ! str_contains( $decks, ' мин' ) && str_contains( $decks, 'Подбо�
 $latest = HS_Site_Feed_Render::latest( $posts );
 check( 1 === substr_count( $latest, 'loading="eager"' ) && 2 === substr_count( $latest, 'hs-sf-card--big' ), 'latest: first eager, two big' );
 check( str_contains( $latest, 'data-id="11"' ), 'cards carry ids so a stale block can be refreshed' );
+$GLOBALS['slot_html'] = array( 'lenta_tile' => '<i data-slot="tile"></i>', 'lenta_row' => '<i data-slot="row"></i>' );
+$tiled = HS_Site_Feed_Render::latest( $posts );
+check( substr_count( $tiled, '<article class="hs-sf-card' ) === substr_count( $latest, '<article class="hs-sf-card' ) - 1 && str_contains( $tiled, '<i data-slot="tile"></i></div></section>' ), 'partner tile takes the last card place' );
+$rowed = HS_Site_Feed_Render::rows( $posts );
+check( 1 === substr_count( $rowed, 'data-slot="row"' ), 'one partner row in the feed' );
+$GLOBALS['slot_html'] = array();
 $vip = HS_Site_Feed_Render::vip( array( $posts[2] ) );
 check( str_contains( $vip, 'https://boosty.to/kolodahearthstone' ) && str_contains( $vip, 'rel="noopener"' ) && str_contains( $vip, 'от 99 ₽ в месяц' ), 'vip box' );
 

@@ -245,3 +245,9 @@ body.hs-ad-showcase-page a {
 		padding: 18px;
 	}
 }
+
+.hs-ad-showcase-page .hs-ad-sc-button.is-light {
+	border: 1px solid currentColor;
+	background: transparent;
+	color: inherit;
+}

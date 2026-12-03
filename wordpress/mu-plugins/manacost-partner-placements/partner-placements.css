@@ -265,3 +265,30 @@
 		transition: none;
 	}
 }
+
+/* Advertiser and erid marking for creatives managed in «Рекламные места». */
+.site-partnership__erid,
+.site-opening-note__erid {
+	color: #fff;
+	font-size: 10px;
+	line-height: 1.4;
+	pointer-events: none;
+}
+
+.site-partnership__erid {
+	position: absolute;
+	right: 6px;
+	bottom: 4px;
+	z-index: 2;
+	padding: 1px 6px;
+	border-radius: 4px;
+	background: rgba(0, 0, 0, 0.6);
+}
+
+.site-opening-note__erid {
+	display: block;
+	margin-top: 6px;
+	color: #8a8f98;
+	font-size: 11px;
+	text-align: right;
+}

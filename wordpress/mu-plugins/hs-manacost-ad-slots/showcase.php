@@ -34,6 +34,7 @@ final class HS_Ad_Slots_Showcase {
 			. '<section class="hs-ad-sc-hero"><h1>Рекламные места на Манакосте</h1>'
 			. '<p>Сайт о Hearthstone с 2014 года. Ниже — все места, где может стоять ваша реклама: так блоки выглядят на телефоне и на компьютере. Розовая рамка с номером показывает место, «Ваш бренд» — пример креатива.</p>'
 			. '<p class="hs-ad-sc-actions"><a class="hs-ad-sc-button" href="' . esc_url( $rates ) . '">Цены, охват и отзывы</a>'
+			. '<a class="hs-ad-sc-button is-light" href="' . esc_url( HS_Ad_Slots_Route::trial_url() ) . '">Все места вживую на сайте</a>'
 			. '<a class="hs-ad-sc-link" href="' . esc_url( 'mailto:' . self::CONTACT_EMAIL ) . '">' . esc_html( self::CONTACT_EMAIL ) . '</a></p></section>'
 			. self::gallery( false )
 			. '<section class="hs-ad-sc-contact"><h2>Обсудить размещение</h2><p>Напишите, какие места интересны, — пришлём охват, свободные даты и цену. Все размещения помечаются «Реклама» и регистрируются с erid.</p>'
@@ -50,7 +51,7 @@ final class HS_Ad_Slots_Showcase {
 	public static function gallery( bool $admin ): string {
 		$html = '';
 		foreach ( HS_Ad_Slots_Catalog::GROUPS as $group => $label ) {
-			$slots = array_filter( HS_Ad_Slots_Catalog::all(), static fn( array $slot ): bool => $slot['group'] === $group );
+			$slots = array_filter( HS_Ad_Slots_Catalog::showcase(), static fn( array $slot ): bool => $slot['group'] === $group );
 			if ( array() === $slots ) {
 				continue;
 			}

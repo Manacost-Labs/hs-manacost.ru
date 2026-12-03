@@ -55,7 +55,8 @@ final class HS_Category_Archive_View {
 		if ( $stats['latest'] > 0 ) {
 			$html .= '<li>' . self::ICON_CAL . 'обновлено <b>' . esc_html( self::date( $stats['latest'], $page['now'] ) ) . '</b></li>';
 		}
-		$html .= '</ul></div></div></section>';
+		// Sponsor line from «Реклама → Рекламные места»; empty unless a creative is live.
+		$html .= '</ul>' . (string) apply_filters( 'hs_ad_slot_html', '', 'category_head' ) . '</div></div></section>';
 		return '<div class="hs-cat td-container-wrap">' . $html . self::tabs( $page['tabs'], $page['crest_base'], $page['tabs_label'] ?? 'Рубрики', $page['crest_label'] ?? '' ) . '</div>';
 	}
 
@@ -87,6 +88,7 @@ final class HS_Category_Archive_View {
 			$html .= '</div>';
 		}
 		$month = '';
+		$shown = 0;
 		foreach ( $rows as $row ) {
 			if ( ! $popular && $row['time'] > 0 ) {
 				$key = wp_date( 'Y-m', $row['time'] );
@@ -96,6 +98,10 @@ final class HS_Category_Archive_View {
 				}
 			}
 			$html .= self::row( $row, $page['now'] );
+			// A partner entry in third place on the first page; «Показать ещё» copies only article rows.
+			if ( 2 === ++$shown && 1 === $page['paged'] ) {
+				$html .= (string) apply_filters( 'hs_ad_slot_html', '', 'category_row' );
+			}
 		}
 		$html .= '</div>';
 
@@ -369,6 +375,7 @@ final class HS_Category_Archive_View {
 			$count = null !== $tab['count'] ? '<span class="hs-cat-tab__n">' . esc_html( number_format_i18n( $tab['count'] ) ) . '</span>' : '';
 			$html .= '<a class="hs-cat-tab" href="' . esc_url( $tab['url'] ) . '"' . $current . '>' . esc_html( $tab['label'] ) . $count . '</a>';
 		}
+		$html .= (string) apply_filters( 'hs_ad_slot_html', '', 'category_tab' );
 		return '<nav class="hs-cat-tabs" aria-label="' . esc_attr( $label ) . '"><div class="td-container"><div class="hs-cat-tabs__scroll">' . $html . '</div></div></nav>';
 	}
 

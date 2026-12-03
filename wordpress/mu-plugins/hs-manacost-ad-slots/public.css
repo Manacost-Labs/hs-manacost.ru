@@ -335,3 +335,258 @@ html[data-hs-theme="dark"] .hs-ad__code {
 html[data-hs-theme="dark"] .hs-ad--promo {
 	border-color: #8b5cf6;
 }
+
+/* Entry in the style of an article row: category list, site feed, home page, «Читайте также». */
+.hs-ad--row {
+	display: grid;
+	grid-template-columns: minmax(96px, 200px) 1fr;
+	gap: 14px;
+	align-items: start;
+	padding: 12px;
+	border: 1px solid #e6e1d6;
+	border-radius: 10px;
+	background: #fff;
+	color: #1f2937;
+}
+
+.hs-ad--row .hs-ad__media,
+.hs-ad--tile .hs-ad__media {
+	display: block;
+	overflow: hidden;
+	border-radius: 8px;
+	aspect-ratio: 1200 / 630;
+}
+
+.hs-ad--row .hs-ad__img,
+.hs-ad--tile .hs-ad__img {
+	height: 100%;
+	object-fit: cover;
+}
+
+.hs-ad--row .hs-ad__chip,
+.hs-ad--tile .hs-ad__chip {
+	display: inline-block;
+	margin: 0 0 6px;
+}
+
+.hs-ad--row .hs-ad__title,
+.hs-ad--tile .hs-ad__title {
+	color: inherit !important;
+	text-decoration: none;
+}
+
+.hs-ad--row .hs-ad__text {
+	margin: 4px 0 0;
+	font-size: 13px;
+}
+
+@media (max-width: 520px) {
+	.hs-ad--row {
+		grid-template-columns: 96px 1fr;
+		gap: 10px;
+		padding: 10px;
+	}
+
+	.hs-ad--row .hs-ad__text {
+		display: none;
+	}
+}
+
+.hs-ad--tile {
+	margin: 0;
+	color: inherit;
+}
+
+.hs-ad--tile .hs-ad__body {
+	padding-top: 8px;
+}
+
+.hs-ad--tab {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+	white-space: nowrap;
+}
+
+.hs-ad--tab .hs-ad__chip {
+	margin-left: 0;
+	padding: 2px 5px;
+	font-size: 9px;
+}
+
+.hs-ad--inline {
+	display: inline;
+	margin: 0;
+}
+
+.hs-ad--inline .hs-ad__mark {
+	color: #6b6457;
+	font-size: 0.8em;
+}
+
+.hs-ad--tip {
+	padding: 14px 16px;
+	border-left: 4px solid #0e7c86;
+	border-radius: 8px;
+	background: #f2faf9;
+	color: #1f2937;
+}
+
+.hs-ad--tip .hs-ad__head {
+	margin-bottom: 8px;
+}
+
+.hs-ad--tip .hs-ad__brand {
+	font-size: 13px;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+
+.hs-ad--tip .hs-ad__text {
+	margin-bottom: 8px;
+}
+
+.hs-ad--toast {
+	position: fixed;
+	bottom: 16px;
+	left: 50%;
+	z-index: 9995;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: min(520px, calc(100vw - 16px));
+	margin: 0;
+	padding: 10px 48px 10px 10px;
+	border-radius: 12px;
+	background: #111827;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+	color: #fff;
+	font-size: 13px;
+	line-height: 1.35;
+	transform: translateX(-50%);
+}
+
+.hs-ad--toast[hidden] {
+	display: none;
+}
+
+.hs-ad--toast .hs-ad__done {
+	font-weight: 700;
+}
+
+.hs-ad--toast .hs-ad__label {
+	color: #cbd5e1;
+}
+
+.hs-ad-menu {
+	padding: 16px 20px 24px;
+}
+
+.hs-ad-menu .hs-ad {
+	margin: 0;
+}
+
+/* Trial page with every place. */
+.hs-ad-trial__intro {
+	margin: 0 0 24px;
+	padding: 14px 16px;
+	border-radius: 10px;
+	background: #fff7e0;
+	color: #3f3a2e;
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+.hs-ad-trial__intro p {
+	margin: 0 0 6px;
+}
+
+.hs-ad-trial__group {
+	margin: 36px 0 12px !important;
+}
+
+.hs-ad-trial__place {
+	margin: 0 0 22px;
+	padding: 12px;
+	border: 2px dashed #ec4899;
+	border-radius: 12px;
+}
+
+.hs-ad-trial__place > .hs-ad,
+.hs-ad-trial__place > .site-opening-note {
+	margin-bottom: 0;
+}
+
+.hs-ad-trial__cap {
+	margin: 0 0 10px !important;
+	color: #9d174d;
+	font-size: 13px !important;
+	font-weight: 700;
+	line-height: 1.4 !important;
+}
+
+.hs-ad-trial__cap b {
+	display: inline-block;
+	min-width: 26px;
+	margin-right: 6px;
+	padding: 1px 6px;
+	border-radius: 6px;
+	background: #ec4899;
+	color: #fff;
+	text-align: center;
+}
+
+.hs-ad-trial__deck {
+	max-width: 360px;
+}
+
+.hs-ad-trial__tiles {
+	max-width: 340px;
+}
+
+.hs-ad-trial__tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+
+.hs-ad-trial__tabs > span,
+.hs-ad-trial__tabs > .hs-ad--tab {
+	padding: 6px 12px;
+	border: 1px solid #e6e1d6;
+	border-radius: 999px;
+	font-size: 14px;
+}
+
+.hs-ad-trial__copy {
+	padding: 8px 14px;
+	border: 0;
+	border-radius: 7px;
+	background: #0f3550;
+	color: #fff;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+html[data-hs-theme="dark"] .hs-ad--row,
+html[data-hs-theme="dark"] .hs-ad--tip {
+	border-color: #34373c;
+	background: #1f2124;
+	color: #e5e7eb;
+}
+
+html[data-hs-theme="dark"] .hs-ad--tip {
+	border-left-color: #2bb3bf;
+}
+
+html[data-hs-theme="dark"] .hs-ad-trial__intro {
+	background: #2a2619;
+	color: #e9e2cf;
+}
+
+html[data-hs-theme="dark"] .hs-ad-trial__tabs > span,
+html[data-hs-theme="dark"] .hs-ad-trial__tabs > .hs-ad--tab {
+	border-color: #34373c;
+}

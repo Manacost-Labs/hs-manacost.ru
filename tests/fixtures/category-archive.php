@@ -171,6 +171,15 @@ check( str_contains( $list, 'data-month="2026-11"' ) && str_contains( $list, 'da
 check( str_contains( $list, 'hs-cat-lb--new">Новое' ) && str_contains( $list, 'hs-cat-lb--vip' ) && str_contains( $list, 'hs-cat-row__noimg' ), 'labels and missing image' );
 check( str_contains( $list, 'data-next="https://example.test/category/novosti/page/2/" hidden' ) && str_contains( $list, 'Страница 1 из 101' ), 'more button and pages' );
 check( str_contains( $list, 'rel="nofollow" >' ) === false && str_contains( $list, '?sort=popular" rel="nofollow">Популярные' ), 'popular link is nofollow' );
+// Partner places from «Рекламные места»: nothing without a creative, one row in third place on page 1.
+check( ! str_contains( $head . $list, 'data-slot=' ), 'no partner markup without the ad slots plugin' );
+$GLOBALS['filters']['hs_ad_slot_html'] = static fn( $html, $slot ) => $html . '<i data-slot="' . $slot . '"></i>';
+$head = HS_Category_Archive_View::head( $page );
+check( str_contains( $head, '</ul><i data-slot="category_head"></i></div>' ) && str_contains( $head, '<i data-slot="category_tab"></i></div></div></nav>' ), 'sponsor line in the head, partner tab after the tabs' );
+$list = HS_Category_Archive_View::listing( $page );
+check( 1 === substr_count( $list, 'data-slot="category_row"' ) && 2 === substr_count( strstr( $list, 'data-slot="category_row"', true ), '<article class="hs-cat-row' ), 'partner row in third place' );
+check( ! str_contains( HS_Category_Archive_View::listing( array_merge( $page, array( 'paged' => 2 ) ) ), 'data-slot=' ), 'no partner row on later pages' );
+unset( $GLOBALS['filters']['hs_ad_slot_html'] );
 $page['sort'] = 'popular';
 check( ! str_contains( HS_Category_Archive_View::listing( $page ), 'hs-cat-month' ), 'no month groups in popular order' );
 $page['rows'] = array(); $page['max_pages'] = 1; $page['next_url'] = '';

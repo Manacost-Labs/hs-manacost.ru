@@ -206,3 +206,52 @@
 		width: 100%;
 	}
 }
+
+.hs-ad-slots-admin .hs-ad-slots-admin__partners {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+	gap: 12px;
+	margin: 12px 0 28px;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__partner {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 12px;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+	background: #fff;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__partner-img {
+	display: block;
+	width: 100%;
+	aspect-ratio: 729 / 90;
+	border-radius: 6px;
+	background: #f0f0f1;
+	object-fit: cover;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__partner-body {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 6px;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__link {
+	max-width: 100%;
+	overflow-wrap: anywhere;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__pill.is-builtin {
+	background: #e7f0fa;
+	color: #1d4f80;
+}
+
+.hs-ad-slots-admin .hs-ad-slots-admin__current {
+	max-width: 100%;
+	height: auto;
+	border-radius: 6px;
+}

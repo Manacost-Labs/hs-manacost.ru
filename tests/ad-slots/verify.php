@@ -16,4 +16,8 @@ $daily = HS_Ad_Slots_Stats::daily( $lead['id'], 14 );
 ad_slots_verify( 14 === count( $daily ) && $daily[0]['views'] >= 1, 'Daily report starts with today' );
 ad_slots_verify( HS_Ad_Slots_Model::remove( 'article_lead' ) && null === HS_Ad_Slots_Model::current( 'article_lead' ), 'Creative is removed from the place' );
 ad_slots_verify( $lead['id'] === HS_Ad_Slots_Model::history( 'article_lead' )[0]['id'], 'Removed creative stays in the history' );
+$slide = HS_Ad_Slots_Model::current( 'header_1' );
+ad_slots_verify( 1 === HS_Ad_Slots_Stats::totals( array( $slide['id'] ), 30 )[ $slide['id'] ]['clicks'], 'A click on the managed carousel slide was counted' );
+$tab = HS_Ad_Slots_Model::current( 'category_tab' );
+ad_slots_verify( HS_Ad_Slots_Stats::totals( array( $tab['id'] ), 30 )[ $tab['id'] ]['views'] >= 1, 'The partner tab was counted on the category page' );
 echo "ad-slots verify: PASS\n";

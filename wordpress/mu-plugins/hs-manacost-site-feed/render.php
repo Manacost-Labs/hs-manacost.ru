@@ -48,6 +48,9 @@ final class HS_Site_Feed_Render {
 		if ( ! $posts ) {
 			return '';
 		}
+		// A live partner tile takes the place of the last medium card.
+		$tile  = (string) apply_filters( 'hs_ad_slot_html', '', 'lenta_tile' );
+		$posts = '' !== $tile && count( $posts ) > 2 ? array_slice( array_values( $posts ), 0, count( $posts ) - 1 ) : $posts;
 		$cards = '';
 		foreach ( array_values( $posts ) as $index => $post ) {
 			$item   = self::item( $post );
@@ -59,7 +62,7 @@ final class HS_Site_Feed_Render {
 		}
 		return '<section class="hs-sf-latest" aria-labelledby="hs-sf-latest-title">'
 			. '<div class="hs-sf-bt"><h2 id="hs-sf-latest-title"><span>Последние статьи</span></h2></div>'
-			. '<div class="hs-sf-latest__grid">' . $cards . '</div></section>';
+			. '<div class="hs-sf-latest__grid">' . $cards . $tile . '</div></section>';
 	}
 
 	/**
@@ -94,8 +97,9 @@ final class HS_Site_Feed_Render {
 	 * @param WP_Post[] $posts Posts of one page.
 	 */
 	public static function rows( array $posts ): string {
-		$html = '';
-		$day  = '';
+		$html  = '';
+		$day   = '';
+		$shown = 0;
 		foreach ( $posts as $post ) {
 			$item = self::item( $post );
 			if ( $item['day'] !== $day ) {
@@ -103,6 +107,9 @@ final class HS_Site_Feed_Render {
 				$html .= '<h2 class="hs-sf-day" data-day="' . esc_attr( $day ) . '"><b class="hs-sf-when" data-day="' . esc_attr( $day ) . '">' . esc_html( $item['date'] ) . '</b> <span>' . esc_html( $item['weekday'] ) . '</span></h2>';
 			}
 			$html .= self::row( $item );
+			if ( 3 === ++$shown ) {
+				$html .= (string) apply_filters( 'hs_ad_slot_html', '', 'lenta_row' );
+			}
 		}
 		return $html;
 	}

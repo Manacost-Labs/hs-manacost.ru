@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Manacost Partner Placements
  * Description: Renders transparent first-party partner placements outside ad-network wrappers.
- * Version: 1.2.1
+ * Version: 1.3.0
  * Author: Manacost
  *
  * @package Manacost
@@ -10,7 +10,11 @@
 
 defined( 'ABSPATH' ) || exit;
 
-/** Owns the direct Playerok and Sirus placements on public Manacost pages. */
+/**
+ * Owns the direct Playerok and Sirus placements on public Manacost pages.
+ *
+ * @phpstan-type PartnerItem array{name: string, link: string, href: string, src: string, alt: string, label: string, id: int}
+ */
 final class Manacost_Partner_Placements {
 	private const PLAYEROK_URL    = 'https://bit.ly/hsmanacostru1811';
 	private const SIRUS_URL       = 'https://sirus.cc/hsmanacost';
@@ -110,13 +114,13 @@ final class Manacost_Partner_Placements {
 			'manacost-partner-placements',
 			plugin_dir_url( __FILE__ ) . 'manacost-partner-placements/partner-placements.css',
 			array(),
-			'1.2.1'
+			'1.3.0'
 		);
 		wp_enqueue_script(
 			'manacost-partner-placements',
 			plugin_dir_url( __FILE__ ) . 'manacost-partner-placements/partner-placements.js',
 			array(),
-			'1.2.1',
+			'1.3.0',
 			array( 'in_footer' => true )
 		);
 		wp_script_add_data( 'manacost-partner-placements', 'strategy', 'defer' );
@@ -237,6 +241,13 @@ final class Manacost_Partner_Placements {
 		}
 
 		self::$rendered = true;
+		$slides         = self::slides();
+		// Extra slide from the «Рекламные места» admin; the filter returns escaped markup.
+		$extra = (string) apply_filters( 'manacost_partner_header_extra_items', '' );
+		if ( array() === $slides && '' === $extra ) {
+			return;
+		}
+		$first = true;
 		?>
 		<aside class="site-partnership" aria-label="<?php echo esc_attr( 'Партнёры сайта' ); ?>">
 			<a class="site-masthead-mark" href="<?php echo esc_url( home_url( '/' ) ); ?>" aria-label="<?php echo esc_attr( 'Манакост — главная' ); ?>">
@@ -244,35 +255,145 @@ final class Manacost_Partner_Placements {
 			</a>
 			<div class="site-partnership__inner">
 				<div class="site-partnership__items">
-					<?php // Preload both creatives: a hidden second slide must not wait for lazy loading. ?>
-					<a class="site-partnership__item" href="<?php echo esc_url( self::PLAYEROK_URL ); ?>" target="_blank" rel="sponsored noopener noreferrer" aria-label="<?php echo esc_attr( 'Playerok — партнёр Manacost' ); ?>">
-						<span class="site-partnership__fallback">Playerok</span>
-						<img src="<?php echo esc_url( self::PLAYEROK_IMAGE ); ?>" width="729" height="90" alt="Playerok" decoding="async" loading="eager" fetchpriority="high" data-no-lazy="1">
-					</a>
-					<a class="site-partnership__item" href="<?php echo esc_url( self::SIRUS_LINK ); ?>" target="_blank" rel="sponsored noopener noreferrer" aria-label="<?php echo esc_attr( 'Sirus — партнёр Manacost' ); ?>">
-						<span class="site-partnership__fallback">Sirus</span>
-						<img src="<?php echo esc_url( self::SIRUS_CREATIVE ); ?>" width="729" height="90" alt="Sirus" decoding="async" loading="eager" data-no-lazy="1">
-					</a>
 					<?php
-					// Extra slide from the «Рекламные места» admin; the filter returns escaped markup.
-					echo (string) apply_filters( 'manacost_partner_header_extra_items', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts by HS_Ad_Slots_Render.
+					// Preload every creative: a hidden later slide must not wait for lazy loading.
+					foreach ( $slides as $slide ) {
+						echo self::slide_markup( $slide, $first ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+						$first = false;
+					}
+					echo $extra; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts by HS_Ad_Slots_Render.
 					?>
 				</div>
 				<div class="site-partnership__links">
-					<a href="<?php echo esc_url( self::PLAYEROK_URL ); ?>" target="_blank" rel="sponsored noopener noreferrer">Playerok</a>
-					<a href="<?php echo esc_url( self::SIRUS_LINK ); ?>" target="_blank" rel="sponsored noopener noreferrer">Sirus</a>
+					<?php foreach ( $slides as $slide ) : ?>
+						<a href="<?php echo esc_url( $slide['href'] ); ?>" target="_blank" rel="sponsored noopener noreferrer"><?php echo esc_html( $slide['name'] ); ?></a>
+					<?php endforeach; ?>
 				</div>
 			</div>
 		</aside>
 		<?php
 	}
 
-	/** Builds the visible first-party Sirus placement used at the article opening. */
+	/**
+	 * Built-in header slides and the article opening banner. The «Рекламные места»
+	 * admin may replace a link or picture, add an erid label, or hide an item.
+	 *
+	 * @return array{primary: PartnerItem, secondary: PartnerItem, opening: PartnerItem}
+	 */
+	public static function defaults(): array {
+		$sirus = array(
+			'name'  => 'Sirus',
+			'link'  => self::SIRUS_URL,
+			'href'  => self::SIRUS_LINK,
+			'src'   => self::SIRUS_CREATIVE,
+			'alt'   => 'Sirus',
+			'label' => '',
+			'id'    => 0,
+		);
+		return array(
+			'primary'   => array(
+				'name'  => 'Playerok',
+				'link'  => self::PLAYEROK_URL,
+				'href'  => self::PLAYEROK_URL,
+				'src'   => self::PLAYEROK_IMAGE,
+				'alt'   => 'Playerok',
+				'label' => '',
+				'id'    => 0,
+			),
+			'secondary' => $sirus,
+			'opening'   => array_merge( $sirus, array( 'alt' => '' ) ),
+		);
+	}
+
+	/**
+	 * Header slides after the admin overrides, in display order.
+	 *
+	 * @return list<PartnerItem>
+	 */
+	private static function slides(): array {
+		$defaults = self::defaults();
+		$slides   = array();
+		foreach ( array( 'primary', 'secondary' ) as $key ) {
+			$slide = self::item( $key, $defaults[ $key ] );
+			if ( null !== $slide ) {
+				$slides[] = $slide;
+			}
+		}
+		return $slides;
+	}
+
+	/**
+	 * One item passed through the override filter; null hides it.
+	 *
+	 * @param string               $key     primary, secondary or opening.
+	 * @param array<string, mixed> $fallback Built-in values.
+	 * @phpstan-param PartnerItem $fallback
+	 * @return PartnerItem|null
+	 */
+	private static function item( string $key, array $fallback ): ?array {
+		$item = apply_filters( 'manacost_partner_item', $fallback, $key );
+		if ( ! is_array( $item ) ) {
+			return null;
+		}
+		foreach ( array( 'name', 'href', 'src' ) as $field ) {
+			if ( ! isset( $item[ $field ] ) || ! is_string( $item[ $field ] ) || '' === $item[ $field ] ) {
+				return $fallback;
+			}
+		}
+		return array(
+			'name'  => $item['name'],
+			'link'  => is_string( $item['link'] ?? null ) ? $item['link'] : '',
+			'href'  => $item['href'],
+			'src'   => $item['src'],
+			'alt'   => is_string( $item['alt'] ?? null ) ? $item['alt'] : '',
+			'label' => is_string( $item['label'] ?? null ) ? $item['label'] : '',
+			'id'    => is_int( $item['id'] ?? null ) ? $item['id'] : 0,
+		);
+	}
+
+	/**
+	 * One carousel slide.
+	 *
+	 * @param array<string, mixed> $slide Slide.
+	 * @phpstan-param PartnerItem $slide
+	 * @param bool                 $first Whether it is shown first.
+	 */
+	private static function slide_markup( array $slide, bool $first ): string {
+		return '<a class="site-partnership__item" href="' . esc_url( $slide['href'] ) . '" target="_blank" rel="sponsored noopener noreferrer" aria-label="' . esc_attr( $slide['name'] . ' — партнёр Manacost' ) . '"' . self::tracking( $slide ) . '>'
+			. '<span class="site-partnership__fallback">' . esc_html( $slide['name'] ) . '</span>'
+			. '<img src="' . esc_url( $slide['src'] ) . '" width="729" height="90" alt="' . esc_attr( $slide['alt'] ) . '" decoding="async" loading="eager"' . ( $first ? ' fetchpriority="high"' : '' ) . ' data-no-lazy="1">'
+			. ( '' !== $slide['label'] ? '<span class="site-partnership__erid">' . esc_html( $slide['label'] ) . '</span>' : '' )
+			. '</a>';
+	}
+
+	/**
+	 * View counter attribute for items managed in the admin.
+	 *
+	 * @param array{id: int} $item Item.
+	 */
+	private static function tracking( array $item ): string {
+		return $item['id'] > 0 ? ' data-hs-ad="' . esc_attr( (string) $item['id'] ) . '"' : '';
+	}
+
+	/** Builds the visible first-party placement used at the article opening. */
 	private static function sirus_placement_markup(): string {
-		return '<aside class="site-opening-note" aria-label="' . esc_attr( 'Реклама: Sirus' ) . '">'
-			. '<a class="site-opening-note__link" href="' . esc_url( self::SIRUS_LINK ) . '" target="_blank" rel="sponsored noopener noreferrer" aria-label="' . esc_attr( 'Sirus — партнёр Manacost' ) . '">'
-			. '<img src="' . esc_url( self::SIRUS_CREATIVE ) . '" width="729" height="90" alt="" decoding="async" loading="lazy">'
-			. '</a></aside>';
+		$item = self::item( 'opening', self::defaults()['opening'] );
+		if ( null === $item ) {
+			return '';
+		}
+		return '<aside class="site-opening-note" aria-label="' . esc_attr( 'Реклама: ' . $item['name'] ) . '"' . self::tracking( $item ) . '>'
+			. '<a class="site-opening-note__link" href="' . esc_url( $item['href'] ) . '" target="_blank" rel="sponsored noopener noreferrer" aria-label="' . esc_attr( $item['name'] . ' — партнёр Manacost' ) . '">'
+			. '<img src="' . esc_url( $item['src'] ) . '" width="729" height="90" alt="' . esc_attr( $item['alt'] ) . '" decoding="async" loading="lazy">'
+			. '</a>'
+			. ( '' !== $item['label'] ? '<span class="site-opening-note__erid">' . esc_html( $item['label'] ) . '</span>' : '' )
+			. '</aside>';
+	}
+
+	/**
+	 * Opening banner markup for the trial page of the «Рекламные места» admin.
+	 */
+	public static function opening_markup(): string {
+		return self::sirus_placement_markup();
 	}
 
 	/** Returns the normalized request path without trusting query input. */

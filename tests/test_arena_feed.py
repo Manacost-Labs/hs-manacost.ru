@@ -52,6 +52,16 @@ class ArenaFeedRender(unittest.TestCase):
         self.assertIn('<dd>412</dd>', markup)
         self.assertNotIn('maf-stale', markup)
 
+    def test_partner_places_appear_only_with_a_creative(self):
+        self.assertNotIn('data-slot', self.render(rows=[deck(hash='h%d' % i) for i in range(5)]))
+        markup = self.render(
+            rows=[deck(hash='h%d' % i) for i in range(5)],
+            slot_html={'arena_sponsor': '<i data-slot="sponsor"></i>', 'arena_card': '<i data-slot="card"></i>'},
+        )
+        self.assertRegex(markup, r'data-slot="sponsor"></i>\s*</header>')
+        self.assertEqual(1, markup.count('data-slot="card"'))
+        self.assertEqual(3, markup.split('data-slot="card"')[0].count('<article class="maf-card'))
+
     def test_header_shows_perfect_runs_and_the_weekly_leader(self):
         markup = self.render(perfect_count=21)
         self.assertIn('<dt>колода 12–0 за 7 дней</dt>', markup)

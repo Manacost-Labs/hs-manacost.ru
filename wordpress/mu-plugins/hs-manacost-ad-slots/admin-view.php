@@ -22,6 +22,7 @@ final class HS_Ad_Slots_Admin_View {
 		'line'   => array( 'image_id', 'text' ),
 		'promo'  => array( 'image_id', 'title', 'text', 'code', 'cta' ),
 		'sticky' => array( 'image_id', 'title', 'cta' ),
+		'tip'    => array( 'image_id', 'title', 'text', 'cta' ),
 	);
 
 	/** Human labels of the scheduling states. */
@@ -42,7 +43,7 @@ final class HS_Ad_Slots_Admin_View {
 	);
 
 	/**
-	 * List of wired and upcoming places.
+	 * List of every place with its creative and numbers.
 	 *
 	 * @param string $state Status flag.
 	 */
@@ -56,19 +57,25 @@ final class HS_Ad_Slots_Admin_View {
 		echo '<h1>Рекламные места</h1>';
 		self::notice( $state );
 		echo '<p class="hs-ad-slots-admin__intro">Выберите место, загрузите картинку и ссылку и сохраните — блок появится на сайте в течение минуты. Показ засчитывается, когда блок видно на экране; клик — когда читатель переходит по ссылке. Повторы от одного читателя в течение двух минут не считаются.</p>';
-		printf( '<p><a class="button" href="%s" target="_blank" rel="noopener">Витрина для рекламодателей ↗</a></p>', esc_url( HS_Ad_Slots_Route::showcase_url() ) );
+		printf(
+			'<p><a class="button" href="%s" target="_blank" rel="noopener">Пробная страница со всеми местами ↗</a> <a class="button" href="%s" target="_blank" rel="noopener">Витрина для рекламодателей ↗</a></p>',
+			esc_url( HS_Ad_Slots_Route::trial_url() ),
+			esc_url( HS_Ad_Slots_Route::showcase_url() )
+		);
 		printf(
 			'<ul class="hs-ad-slots-admin__summary"><li><strong>%s</strong> показов за 30 дней</li><li><strong>%s</strong> кликов</li><li><strong>%s</strong> CTR</li></ul>',
 			esc_html( number_format_i18n( $views ) ),
 			esc_html( number_format_i18n( $clicks ) ),
 			esc_html( HS_Ad_Slots_Stats::ctr( $views, $clicks ) )
 		);
-		echo '<h2>Работают на сайте</h2><table class="widefat striped hs-ad-slots-admin__table"><thead><tr><th scope="col">Место</th><th scope="col">Креатив</th><th scope="col">Показы 7 дн.</th><th scope="col">Показы 30 дн.</th><th scope="col">Клики 30 дн.</th><th scope="col">CTR</th><th scope="col"><span class="screen-reader-text">Действие</span></th></tr></thead><tbody>';
-		foreach ( HS_Ad_Slots_Catalog::wired() as $key => $slot ) {
-			self::row( $key, $slot, $store['slots'][ $key ] ?? null, $week, $month );
+		HS_Ad_Slots_Admin_Partners::section( $store['slots'], $month );
+		echo '<h2>Все рекламные места</h2><table class="widefat striped hs-ad-slots-admin__table"><thead><tr><th scope="col">Место</th><th scope="col">Креатив</th><th scope="col">Показы 7 дн.</th><th scope="col">Показы 30 дн.</th><th scope="col">Клики 30 дн.</th><th scope="col">CTR</th><th scope="col"><span class="screen-reader-text">Действие</span></th></tr></thead><tbody>';
+		foreach ( HS_Ad_Slots_Catalog::all() as $key => $slot ) {
+			if ( ! in_array( $key, HS_Ad_Slots_Admin_Partners::SLOTS, true ) ) {
+				self::row( $key, $slot, $store['slots'][ $key ] ?? null, $week, $month );
+			}
 		}
 		echo '</tbody></table>';
-		self::upcoming();
 	}
 
 	/**
@@ -85,7 +92,8 @@ final class HS_Ad_Slots_Admin_View {
 		if ( null === $def ) {
 			return;
 		}
-		$values = array() !== $draft ? $draft : self::values( $creative );
+		$builtin = null === $creative ? HS_Ad_Slots_Partners::builtin( $slot ) : null;
+		$values  = array() !== $draft ? $draft : self::values( $creative, $builtin );
 		printf( '<p><a href="%s">← Все рекламные места</a></p>', esc_url( HS_Ad_Slots_Admin::url() ) );
 		printf( '<h1>%s. %s</h1>', esc_html( (string) $def['n'] ), esc_html( $def['title'] ) );
 		self::notice( $state );
@@ -95,6 +103,8 @@ final class HS_Ad_Slots_Admin_View {
 		if ( 'shortcode' === $def['placement'] ) {
 			printf( '<p><strong>Как поставить в статью:</strong> вставьте шорткод <code class="hs-ad-slots-admin__code">[hs_ad slot="%s"]</code> туда, где должен стоять блок. Пока места нет, шорткод ничего не выводит.</p>', esc_html( $slot ) );
 		}
+		HS_Ad_Slots_Admin_Partners::about( $slot, $creative, $builtin );
+		printf( '<p><a class="button" href="%s" target="_blank" rel="noopener">Посмотреть на пробной странице ↗</a></p>', esc_url( HS_Ad_Slots_Route::trial_url() . '#mesto-' . $slot ) );
 		echo '</div>' . self::thumbs( $def ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in thumbs().
 		self::form( $slot, $def, $values, $errors, null !== $creative );
 		if ( null !== $creative ) {
@@ -130,7 +140,7 @@ final class HS_Ad_Slots_Admin_View {
 		$w = self::totals_of( $week, $creative );
 		$m = self::totals_of( $month, $creative );
 		echo '<tr><td data-label="Место"><div class="hs-ad-slots-admin__place">' . self::thumb( $slot ) . '<span><strong>' . esc_html( $slot['n'] . '. ' . $slot['title'] ) . '</strong>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in thumb().
-		echo '<span class="hs-ad-slots-admin__muted">' . esc_html( 'shortcode' === $slot['placement'] ? 'Ставится шорткодом в статью' : 'Ставится автоматически' ) . '</span></span></div></td>';
+		echo '<span class="hs-ad-slots-admin__muted">' . esc_html( 'shortcode' === $slot['placement'] ? 'Ставится шорткодом [hs_ad slot="' . $key . '"]' : 'Ставится автоматически' ) . '</span></span></div></td>';
 		echo '<td data-label="Креатив">' . self::creative_summary( $creative ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in creative_summary().
 		printf( '<td data-label="Показы 7 дн.">%s</td>', esc_html( number_format_i18n( $w['views'] ) ) );
 		printf( '<td data-label="Показы 30 дн.">%s</td>', esc_html( number_format_i18n( $m['views'] ) ) );
@@ -195,7 +205,7 @@ final class HS_Ad_Slots_Admin_View {
 		self::text_field( 'erid', 'erid', $values, $errors, 'Токен из ОРД. Обязателен по закону о рекламе.' );
 		self::text_field( 'link', 'Ссылка', $values, $errors, 'Куда ведёт клик. Переход идёт через счётчик кликов сайта.', true, 'url' );
 		foreach ( self::FIELDS[ $def['kind'] ] ?? array() as $field ) {
-			self::kind_field( $field, $def, $values, $errors );
+			self::kind_field( $field, $def, $values, $errors, $slot );
 		}
 		self::text_field( 'starts', 'Начало показа', $values, $errors, 'Пусто — сразу после сохранения. Время сайта: ' . wp_timezone_string() . '.', false, 'datetime-local' );
 		self::text_field( 'ends', 'Окончание показа', $values, $errors, 'Пусто — без ограничения. В этот момент блок исчезнет сам.', false, 'datetime-local' );
@@ -218,21 +228,23 @@ final class HS_Ad_Slots_Admin_View {
 	 * @phpstan-param SlotDef $def
 	 * @param array<string, string> $values Field values.
 	 * @param array<string, string> $errors Field errors.
+	 * @param string                $slot   Slot key.
 	 */
-	private static function kind_field( string $field, array $def, array $values, array $errors ): void {
+	private static function kind_field( string $field, array $def, array $values, array $errors, string $slot ): void {
 		$needs_image = in_array( $def['kind'], array( 'banner', 'card' ), true );
 		switch ( $field ) {
 			case 'image_id':
-				self::image_field( $values, $errors, $needs_image ? 'Картинка' : 'Логотип', $needs_image, $def['size'] );
+				$keep = HS_Ad_Slots_Catalog::builtin( $slot ) ? ' Пусто — останется текущая картинка.' : '';
+				self::image_field( $values, $errors, $needs_image ? 'Картинка' : 'Логотип', $needs_image && '' === $keep, $def['size'], $keep . HS_Ad_Slots_Admin_Partners::image_help( $slot ) );
 				return;
 			case 'alt':
 				self::text_field( 'alt', 'Описание картинки', $values, $errors, 'Для незрячих читателей и если картинка не загрузится. Пусто — название рекламодателя.' );
 				return;
 			case 'title':
-				self::text_field( 'title', 'Заголовок', $values, $errors, '', in_array( $def['kind'], array( 'promo', 'sticky' ), true ) );
+				self::text_field( 'title', 'Заголовок', $values, $errors, '', in_array( $def['kind'], array( 'promo', 'sticky', 'tip' ), true ) );
 				return;
 			case 'text':
-				self::text_field( 'text', 'line' === $def['kind'] ? 'Текст строки' : 'Текст', $values, $errors, 'line' === $def['kind'] ? 'Например: «Раздел «Арена» — при поддержке Вашего бренда».' : 'До 200 знаков.', 'line' === $def['kind'] );
+				self::text_field( 'text', 'line' === $def['kind'] ? 'Текст строки' : 'Текст', $values, $errors, 'line' === $def['kind'] ? 'Например: «Раздел «Арена» — при поддержке Вашего бренда».' : 'До 200 знаков.', in_array( $def['kind'], array( 'line', 'tip' ), true ) );
 				return;
 			case 'code':
 				self::text_field( 'code', 'Промокод', $values, $errors, '', true );
@@ -250,8 +262,9 @@ final class HS_Ad_Slots_Admin_View {
 	 * @param string                $label    Label.
 	 * @param bool                  $required Whether required.
 	 * @param string                $size     Recommended size.
+	 * @param string                $extra    Extra help.
 	 */
-	private static function image_field( array $values, array $errors, string $label, bool $required, string $size ): void {
+	private static function image_field( array $values, array $errors, string $label, bool $required, string $size, string $extra = '' ): void {
 		$id      = absint( $values['image_id'] ?? 0 );
 		$preview = $id > 0 ? wp_get_attachment_image( $id, 'medium', false, array( 'alt' => '' ) ) : '';
 		$name    = HS_Ad_Slots_Admin::FIELD . '[image_id]';
@@ -259,7 +272,7 @@ final class HS_Ad_Slots_Admin_View {
 		printf( '<input type="hidden" name="%s" value="%s" data-hs-media-id>', esc_attr( $name ), esc_attr( $id > 0 ? (string) $id : '' ) );
 		echo '<div class="hs-ad-slots-admin__preview" data-hs-media-preview>' . ( '' !== $preview ? $preview : '' ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Core image markup.
 		echo '<button type="button" class="button" data-hs-media-pick>Выбрать в медиатеке</button> <button type="button" class="button-link" data-hs-media-clear' . ( $id > 0 ? '' : ' hidden' ) . '>Убрать</button>';
-		$help = '' !== $size ? 'Рекомендуемый размер: ' . $size . '.' : '';
+		$help = trim( ( '' !== $size ? 'Рекомендуемый размер: ' . $size . '.' : '' ) . $extra );
 		echo '</div>' . self::help( 'image_id', $help, $errors ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help().
 	}
 
@@ -369,17 +382,6 @@ final class HS_Ad_Slots_Admin_View {
 		echo '</tbody></table>';
 	}
 
-	/** Places that exist only as mockups. */
-	private static function upcoming(): void {
-		echo '<h2>Скоро: пока только на макетах</h2><p class="hs-ad-slots-admin__muted">Эти места есть на витрине, но сайт их ещё не выводит. Когда рекламодатель выберет одно из них, его подключат отдельной доработкой.</p><ul class="hs-ad-slots-admin__upcoming">';
-		foreach ( HS_Ad_Slots_Catalog::all() as $slot ) {
-			if ( ! $slot['wired'] ) {
-				echo '<li>' . self::thumb( $slot ) . '<span>' . esc_html( $slot['n'] . '. ' . $slot['title'] ) . '</span></li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in thumb().
-			}
-		}
-		echo '</ul>';
-	}
-
 	/**
 	 * Small mockup preview.
 	 *
@@ -389,6 +391,9 @@ final class HS_Ad_Slots_Admin_View {
 	private static function thumb( array $slot ): string {
 		$files = HS_Ad_Slots_Catalog::mockups( $slot );
 		$file  = $files['mobile'] ?? reset( $files );
+		if ( false === $file ) {
+			return '';
+		}
 		return '<img class="hs-ad-slots-admin__thumb" src="' . esc_url( HS_Ad_Slots_Showcase::mockup_url( (string) $file ) ) . '" alt="" loading="lazy" width="64" height="64">';
 	}
 
@@ -410,13 +415,19 @@ final class HS_Ad_Slots_Admin_View {
 	/**
 	 * Form values from a saved creative.
 	 *
-	 * @param array<string, mixed>|null $creative Creative.
+	 * @param array<string, mixed>|null  $creative Creative.
 	 * @phpstan-param Creative|null $creative
+	 * @param array<string, string>|null $builtin  Built-in partner of the place.
 	 * @return array<string, string>
 	 */
-	private static function values( ?array $creative ): array {
+	private static function values( ?array $creative, ?array $builtin = null ): array {
 		if ( null === $creative ) {
-			return array( 'enabled' => '1' );
+			$values = array( 'enabled' => '1' );
+			if ( null !== $builtin ) {
+				$values['advertiser'] = $builtin['advertiser'];
+				$values['link']       = $builtin['link'];
+			}
+			return $values;
 		}
 		$values = array();
 		foreach ( array_keys( HS_Ad_Slots_Model::LIMITS ) as $field ) {

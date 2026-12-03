@@ -1422,7 +1422,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-site-feed/render.php",
-        "line": 381
+        "line": 388
       },
       {
         "name": "post_views_count_7_day_arr",
@@ -1753,28 +1753,28 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/model.php",
-        "line": 60
+        "line": 62
       },
       {
         "name": "hs_ad_slots",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/model.php",
-        "line": 388
+        "line": 392
       },
       {
         "name": "hs_ad_slots_archive",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/model.php",
-        "line": 85
+        "line": 87
       },
       {
         "name": "hs_ad_slots_archive",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/model.php",
-        "line": 378
+        "line": 382
       },
       {
         "name": "hs_ad_slots_db_version",
@@ -3071,7 +3071,7 @@
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/render.php",
-        "line": 29
+        "line": 42
       },
       {
         "name": "hs_ad_formats",
@@ -3834,6 +3834,20 @@
         "name": "@constant:HS_Ad_Slots_Model::CAP",
         "resolved": false,
         "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-manacost-ad-slots/preview.php",
+        "line": 75
+      },
+      {
+        "name": "@constant:HS_Ad_Slots_Model::CAP",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-manacost-ad-slots/preview.php",
+        "line": 120
+      },
+      {
+        "name": "@constant:HS_Ad_Slots_Model::CAP",
+        "resolved": false,
+        "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/stats.php",
         "line": 71
       },
@@ -4521,7 +4535,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-lcp-background-preload.php",
-        "line": 182
+        "line": 240
       },
       {
         "name": "manage_options",
