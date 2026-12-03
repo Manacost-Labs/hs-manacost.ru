@@ -27,7 +27,7 @@ function hs_reader_article_favorite_shell( int $post_id ): string {
 	return '<aside class="mc-reader-ui mc-article-favorite" data-mc-article-favorite data-post-id="' . esc_attr( (string) $post_id ) . '" aria-label="Избранное">'
 		. '<button class="mc-ui-button mc-ui-button--secondary mc-article-favorite__button" data-favorite-toggle type="button" aria-pressed="false">'
 		. hs_reader_article_favorite_icon() . '<span data-favorite-label>Сохранить статью</span></button>'
-		. '<a class="mc-ui-button mc-ui-button--secondary" data-favorite-login href="' . esc_attr( $login ) . '" hidden>Войти через HearthPulse</a>'
+		. '<a class="mc-ui-button mc-ui-button--secondary" data-favorite-login href="' . esc_attr( $login ) . '" rel="nofollow" hidden>Войти через HearthPulse</a>'
 		. '<p class="mc-article-favorite__status" data-favorite-status role="status" aria-live="polite"></p></aside>';
 }
 

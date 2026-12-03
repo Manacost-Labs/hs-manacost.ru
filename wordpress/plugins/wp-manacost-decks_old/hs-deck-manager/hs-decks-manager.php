@@ -4342,10 +4342,8 @@ class HS_Decks_Manager {
     }
 
     public function render_deck_single_noindex_meta() {
-        if (!is_singular('hs_deck')) {
-            return;
-        }
-        echo '<meta name="robots" content="noindex, follow">' . "\n";
+        // Robots directives are emitted once via wp_robots / IndexPilot to avoid duplicate meta robots tags.
+        return;
     }
 
     private function get_current_archetype_term_for_seo() {
@@ -4855,7 +4853,6 @@ class HS_Decks_Manager {
         <?php endif; ?>
         <meta name="twitter:title" content="<?php echo esc_attr($data['title']); ?>">
         <meta name="twitter:description" content="<?php echo esc_attr($data['description']); ?>">
-        <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
         <meta name="keywords" content="<?php echo esc_attr($data['keywords']); ?>">
         <?php if (!empty($data['aliases'])): ?>
             <meta name="hs-archetype-aliases" content="<?php echo esc_attr(implode(', ', $data['aliases'])); ?>">
@@ -5751,7 +5748,14 @@ class HS_Decks_Manager {
         $tag_keys = array_values(array_map('hs_mb_lower', $custom_tags_array));
         $streamer_key = hs_mb_lower($display_streamer);
         $search_string = hs_mb_lower($title . ' ' . $deck_code . ' ' . implode(' ', $custom_tags_array) . ' ' . $display_streamer . ' ' . $display_player . ' ' . implode(' ', $class_names) . ' ' . implode(' ', $mode_names));
-        $permalink = get_permalink($post_id);
+        $deck_post_type = get_post_type($post_id);
+        $permalink = '';
+        if ($deck_post_type === 'hs_deck' && get_post_status($post_id) === 'publish') {
+            $candidate_permalink = get_permalink($post_id);
+            if (is_string($candidate_permalink) && $candidate_permalink !== '' && strpos($candidate_permalink, '?p=') === false) {
+                $permalink = $candidate_permalink;
+            }
+        }
         
         $is_feed_context = !$is_single;
         if ($is_feed_context && $use_feed_shortcode && !empty(trim($feed_shortcode))) {
@@ -5807,7 +5811,11 @@ class HS_Decks_Manager {
                     <?php if ($class_icon_url): ?>
                     <img class="deck-class-icon" src="<?php echo esc_url($class_icon_url); ?>" alt="<?php echo esc_attr($show_all_class_modes ? 'Все классы' : $class_name_display); ?>" loading="lazy" decoding="async">
                     <?php endif; ?>
+                    <?php if ($permalink !== ''): ?>
                     <a href="<?php echo esc_url($permalink); ?>"><?php echo esc_html($title); ?></a>
+                    <?php else: ?>
+                    <span><?php echo esc_html($title); ?></span>
+                    <?php endif; ?>
                 </h3>
                 <?php endif; ?>
                 <div class="deck-meta">

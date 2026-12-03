@@ -126,6 +126,7 @@ function hs_manacost_reader_bootstrap(): void {
 	add_action( 'wp_enqueue_scripts', 'hs_reader_account_trim_assets', 1000 );
 	add_action( 'wp', 'hs_reader_account_integrations', 20 );
 	add_action( 'template_redirect', 'hs_manacost_reader_cache_policy' );
+	add_filter( 'robots_txt', 'hs_manacost_reader_robots_txt', 20, 2 );
 }
 
 /** Require an explicitly provisioned page; never take over an existing account route. */
@@ -248,6 +249,20 @@ function hs_manacost_reader_cache_policy(): void {
 	}
 
 	hs_manacost_reader_send_private_headers();
+}
+
+/**
+ * Keep search crawlers out of the OAuth sign-in redirect endpoint.
+ *
+ * @param mixed $output    Robots text.
+ * @param mixed $is_public Whether the site is public.
+ */
+function hs_manacost_reader_robots_txt( $output, $is_public ): string {
+	$output = is_string( $output ) ? $output : '';
+	if ( ! $is_public || false !== strpos( $output, '/reader-auth/' ) ) {
+		return $output;
+	}
+	return (string) preg_replace( '/^User-agent: \*[ \t]*$/mi', "$0\nDisallow: /reader-auth/", $output, 1 );
 }
 
 add_filter( 'rocket_cache_reject_uri', 'hs_manacost_reader_rocket_cache_reject_uri' );
