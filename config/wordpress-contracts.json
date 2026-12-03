@@ -3777,6 +3777,13 @@
         "line": 65
       },
       {
+        "name": "hs_vs_radar_index",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
+        "line": 66
+      },
+      {
         "name": "khs_poll",
         "resolved": true,
         "api": "add_shortcode",
@@ -4226,21 +4233,21 @@
         "resolved": true,
         "api": "register_rest_route",
         "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
-        "line": 589
+        "line": 766
       },
       {
         "name": "hs-parses-graphs/v1/card-translations",
         "resolved": true,
         "api": "register_rest_route",
         "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
-        "line": 606
+        "line": 783
       },
       {
         "name": "hs-parses-graphs/v1/datasets/(?P<source>[a-z0-9_\\-]+)",
         "resolved": true,
         "api": "register_rest_route",
         "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
-        "line": 616
+        "line": 793
       },
       {
         "name": "hs-search/v1/suggest",
@@ -5427,7 +5434,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
-        "line": 1040
+        "line": 1217
       },
       {
         "name": "manage_options",
