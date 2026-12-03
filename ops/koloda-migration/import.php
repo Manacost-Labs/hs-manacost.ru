@@ -47,6 +47,10 @@ final class Koloda_Migration_Import {
 	public const CREATED           = '_koloda_migration_created';
 	public const REDIRECT_LOG      = 'koloda_migration_redirects';
 
+	/** Parchment frame used by most hs-manacost articles (owner request 2026-12-03). */
+	public const NOTE_OPEN  = '[su_note note_color="#f6eddc" radius="10"]';
+	public const NOTE_CLOSE = '[/su_note]';
+
 	/** IndexPilot meta that names Koloda objects or URLs and must not be copied. */
 	private const SKIP_META = array( '_indexpilot_mentions', '_indexpilot_canonical', '_indexpilot_og_image_id', '_indexpilot_primary_category' );
 
@@ -209,7 +213,7 @@ final class Koloda_Migration_Import {
 		$unmapped = array_values( array_intersect( $unmapped, array_map( 'intval', array_filter( array_merge( $ids[1], $ids[2], $ids[3] ) ) ) ) );
 
 		$transform = new Koloda_Migration_Transform( array_filter( $decks ), $this->attachment_map, $urls, $links );
-		$new       = $transform->apply( $content );
+		$new       = self::frame( $transform->apply( $content ) );
 		$leftovers = Koloda_Migration_Transform::leftovers( $new );
 		if ( $leftovers ) {
 			$this->report['leftovers'][ $p['slug'] ] = $leftovers;
@@ -333,6 +337,7 @@ final class Koloda_Migration_Import {
 		}
 		update_post_meta( $post_id, self::SOURCE_POST, (string) $p['id'] );
 		$this->drop_koloda_canonical( $post_id );
+		$this->right_sidebar( $post_id );
 		if ( ! get_post_thumbnail_id( $post_id ) && $p['thumbnail_id'] ) {
 			$thumb = $this->attachment( (int) $p['thumbnail_id'] );
 			if ( $thumb ) {
@@ -403,8 +408,33 @@ final class Koloda_Migration_Import {
 				set_post_thumbnail( $post_id, $thumb );
 			}
 		}
+		$this->right_sidebar( (int) $post_id );
 
 		return (int) $post_id;
+	}
+
+	/**
+	 * Wraps the article in the parchment note unless it already starts with one.
+	 */
+	public static function frame( string $content ): string {
+		if ( 1 === preg_match( '/^\s*\[su_note\b/', $content ) ) {
+			return $content;
+		}
+
+		return self::NOTE_OPEN . "\n" . trim( $content ) . "\n" . self::NOTE_CLOSE;
+	}
+
+	/**
+	 * The «Vip Раздел» category is set to no sidebar in tagDiv; hs-manacost VIP
+	 * articles override that per post, so the moved articles do the same.
+	 */
+	private function right_sidebar( int $post_id ): void {
+		$settings = get_post_meta( $post_id, 'td_post_theme_settings', true );
+		$settings = is_array( $settings ) ? $settings : array();
+		if ( empty( $settings['td_sidebar_position'] ) ) {
+			$settings['td_sidebar_position'] = 'sidebar_right';
+			update_post_meta( $post_id, 'td_post_theme_settings', $settings );
+		}
 	}
 
 	/**
