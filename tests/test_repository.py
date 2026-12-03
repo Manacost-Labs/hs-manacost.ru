@@ -221,7 +221,6 @@ class RepositoryPolicyTests(unittest.TestCase):
             staging.index("Deploy isolated staging"),
         )
 
-
     def test_deploy_keeps_runtime_tooltip_dictionaries(self) -> None:
         # The server rebuilds hs-tooltip dictionaries nightly; a deploy must not roll them back.
         script = (ROOT / "ops/ci/hs-manacost-ci-deploy").read_text(encoding="utf-8")
@@ -247,12 +246,16 @@ class RepositoryPolicyTests(unittest.TestCase):
 
             deploy()
             target = root / "site/wp-content/plugins/hs-tooltip"
-            self.assertEqual((target / "hs_bgs_dictionary.json").read_text(encoding="utf-8"), "repo")
-            self.assertEqual((target / "assets/hs-tooltip-bgs-catalog.json").read_text(encoding="utf-8"), "repo")
+            for name in ("hs_dictionary.json", "hs_bgs_dictionary.json", "assets/hs-tooltip-bgs-catalog.json"):
+                self.assertEqual((target / name).read_text(encoding="utf-8"), "repo", name)
 
             for name in ("hs_dictionary.json", "hs_bgs_dictionary.json", "assets/hs-tooltip-bgs-catalog.json"):
                 (target / name).write_text("nightly", encoding="utf-8")
             (target / "hs_dictionary.bak.json").write_text("backup", encoding="utf-8")
+            (target / "hs_dictionary.json.tmp").write_text("rebuilding", encoding="utf-8")
+            (target / "assets/hs-tooltip-bgs-catalog.json.tmp-42").write_text("rebuilding", encoding="utf-8")
+            (target / "tools").mkdir()
+            (target / "tools/hs_dictionary.json").write_text("stale nested", encoding="utf-8")
             (target / "stale.php").write_text("old", encoding="utf-8")
             (root / "site/wp-content/plugins/other/hs_dictionary.json").write_text("old", encoding="utf-8")
             (source / "hs-smart-tooltip.php").write_text("new release", encoding="utf-8")
@@ -261,9 +264,14 @@ class RepositoryPolicyTests(unittest.TestCase):
             for name in ("hs_dictionary.json", "hs_bgs_dictionary.json", "assets/hs-tooltip-bgs-catalog.json"):
                 self.assertEqual((target / name).read_text(encoding="utf-8"), "nightly", name)
             self.assertEqual((target / "hs_dictionary.bak.json").read_text(encoding="utf-8"), "backup")
+            self.assertTrue((target / "hs_dictionary.json.tmp").exists())
+            self.assertTrue((target / "assets/hs-tooltip-bgs-catalog.json.tmp-42").exists())
+            # Only the top-level runtime paths are protected; a same-named file elsewhere is not.
+            self.assertFalse((target / "tools/hs_dictionary.json").exists())
             self.assertEqual((target / "hs-smart-tooltip.php").read_text(encoding="utf-8"), "new release")
             self.assertFalse((target / "stale.php").exists())
             self.assertFalse((root / "site/wp-content/plugins/other/hs_dictionary.json").exists())
+
     def test_required_ai_skills_are_pinned(self) -> None:
         registry = json.loads((ROOT / "config/ai-skills.json").read_text(encoding="utf-8"))
         baseline = set(registry["baseline_for_code_changes"])

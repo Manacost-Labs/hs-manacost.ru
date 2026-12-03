@@ -156,7 +156,8 @@ for plugin_dir in "$workspace_real"/wordpress/plugins/*; do
   fi
   runtime_excludes=()
   for runtime_file in "${hs_tooltip_runtime_files[@]}"; do
-    runtime_excludes+=("--exclude=/$runtime_file")
+    # The rebuilds write "<file>.tmp" / "<file>.tmp-<pid>" before renaming.
+    runtime_excludes+=("--exclude=/$runtime_file" "--exclude=/$runtime_file.tmp*")
   done
   sync_owned_tree "$plugin_dir" "$plugin_target" "${runtime_excludes[@]}"
   for runtime_file in "${hs_tooltip_runtime_files[@]}"; do
