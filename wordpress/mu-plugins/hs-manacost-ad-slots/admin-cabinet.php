@@ -111,6 +111,9 @@ final class HS_Ad_Slots_Admin_Cabinet {
 		}
 		echo HS_Ad_Slots_Admin_Chart::bars( 'Клики по дням', $clicks, 'кликов' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 		self::table( array_reverse( $daily ), $clicks_only );
+		if ( ! $clicks_only ) {
+			printf( '<p><a class="button" href="%s">Скачать CSV за всё время</a></p>', esc_url( HS_Ad_Slots_Report::csv_url( $creative ) ) );
+		}
 		$all = HS_Ad_Slots_Stats::totals( array( $id ), 0 )[ $id ];
 		printf(
 			'<p class="hs-ad-cab__note">За всё время этого размещения (%s): %s показов, %s кликов. Показ засчитывается, когда блок не меньше чем наполовину виден хотя бы секунду; повтор тому же читателю в течение 2 минут и роботы не считаются.</p>',

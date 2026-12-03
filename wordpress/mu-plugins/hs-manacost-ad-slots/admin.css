@@ -568,7 +568,7 @@ screenshots on the right. */
 }
 
 .hs-ad-slots-admin .hs-ad-chart {
-	max-width: 960px;
+	max-width: 780px;
 	margin: 0 0 16px;
 	padding: 12px 16px;
 	border: 1px solid #dcdcde;
@@ -828,9 +828,15 @@ screenshots on the right. */
 		display: none;
 	}
 
+	.hs-ad-slots-admin .hs-ad-list,
+	.hs-ad-slots-admin .hs-ad-list tbody {
+		display: block;
+		width: 100%;
+	}
+
 	.hs-ad-slots-admin .hs-ad-list tr {
 		display: grid;
-		grid-template-columns: 1fr auto;
+		grid-template-columns: minmax(0, 1fr) auto;
 		padding: 8px 0;
 		border-bottom: 1px solid #f0f0f1;
 	}

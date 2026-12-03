@@ -357,3 +357,9 @@ body.hs-ad-showcase-page a {
 	color: #5b6470;
 	font-size: 13px;
 }
+
+.hs-ad-showcase-page .hs-ad-sc-report__csv {
+	margin-left: 12px;
+	font-size: 14px;
+	font-weight: 400;
+}

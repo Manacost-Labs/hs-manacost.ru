@@ -335,5 +335,7 @@ check( 1 === preg_match( '/^[a-f0-9]{24}$/', $token ) && $token !== HS_Ad_Slots_
 check( 'https://hs-manacost.ru/reklama-otchet/' . $token . '/' === HS_Ad_Slots_Report::url( $card ), 'Report link lives under /reklama-otchet/' );
 check( $token === HS_Ad_Slots_Report::token_from_path( '/reklama-otchet/' . $token . '/' ) && null === HS_Ad_Slots_Report::token_from_path( '/reklama-otchet/../wp-admin/' ), 'Only a well-formed report path is accepted' );
 check( null !== HS_Ad_Slots_Report::find( $token ) && $card['id'] === HS_Ad_Slots_Report::find( $token )['id'] && null === HS_Ad_Slots_Report::find( str_repeat( '0', 24 ) ), 'A token finds its creative and nothing else' );
+$csv = HS_Ad_Slots_Report::csv( $card );
+check( str_starts_with( $csv, "\xEF\xBB\xBFДата;Показы;Клики;CTR\r\n" ) && 1 === preg_match( '/\r\n\d{4}-\d{2}-\d{2};\d+;\d+;/', $csv ), 'CSV has a header Excel reads as UTF-8 and one line per day' );
 
 echo "PASS\n";

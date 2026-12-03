@@ -72,9 +72,52 @@ final class HS_Ad_Slots_Report {
 	 */
 	public static function serve( string $token ): never {
 		$creative = self::find( $token );
+		if ( null !== $creative && isset( $_GET['csv'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The secret token is the access check.
+			self::send_csv( $creative );
+		}
 		status_header( null === $creative ? 404 : 200 );
 		header( 'Content-Type: text/html; charset=utf-8' );
 		echo self::document( $creative ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		exit;
+	}
+
+	/**
+	 * Address of the CSV file with the numbers by day.
+	 *
+	 * @param array<string, mixed> $creative Creative.
+	 * @phpstan-param Creative $creative
+	 */
+	public static function csv_url( array $creative ): string {
+		return add_query_arg( 'csv', '1', self::url( $creative ) );
+	}
+
+	/**
+	 * Views and clicks by day since the placement started, newest first, for Excel.
+	 *
+	 * @param array<string, mixed> $creative Creative.
+	 * @phpstan-param Creative $creative
+	 */
+	public static function csv( array $creative ): string {
+		$days  = min( 400, max( 1, (int) ceil( ( time() - max( $creative['starts'], $creative['created'] ) ) / DAY_IN_SECONDS ) + 1 ) );
+		$lines = array( 'Дата;Показы;Клики;CTR' );
+		foreach ( HS_Ad_Slots_Stats::daily( $creative['id'], $days ) as $day ) {
+			$lines[] = implode( ';', array( $day['day'], (string) $day['views'], (string) $day['clicks'], HS_Ad_Slots_Stats::ctr( $day['views'], $day['clicks'] ) ) );
+		}
+		// A byte order mark makes Excel read the file as UTF-8.
+		return "\xEF\xBB\xBF" . implode( "\r\n", $lines ) . "\r\n";
+	}
+
+	/**
+	 * Sends the CSV file as a download.
+	 *
+	 * @param array<string, mixed> $creative Creative.
+	 * @phpstan-param Creative $creative
+	 */
+	private static function send_csv( array $creative ): never {
+		status_header( 200 );
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="reklama-' . sanitize_file_name( $creative['slot'] ) . '-' . gmdate( 'Y-m-d' ) . '.csv"' );
+		echo self::csv( $creative ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Plain-text CSV of numbers and dates.
 		exit;
 	}
 
@@ -200,7 +243,7 @@ final class HS_Ad_Slots_Report {
 				. '<td>' . esc_html( number_format_i18n( $day['clicks'] ) ) . '</td>'
 				. '<td>' . esc_html( HS_Ad_Slots_Stats::ctr( $day['views'], $day['clicks'] ) ) . '</td></tr>';
 		}
-		return '<section class="hs-ad-sc-report__days"><h2>По дням</h2><div class="hs-ad-sc-report__scroll"><table>'
+		return '<section class="hs-ad-sc-report__days"><h2>По дням <a class="hs-ad-sc-report__csv" href="' . esc_url( add_query_arg( 'csv', '1' ) ) . '">Скачать CSV</a></h2><div class="hs-ad-sc-report__scroll"><table>'
 			. '<thead><tr><th scope="col">День</th><th scope="col">Показы</th><th scope="col">Клики</th><th scope="col">CTR</th></tr></thead>'
 			. '<tbody>' . $rows . '</tbody></table></div></section>';
 	}

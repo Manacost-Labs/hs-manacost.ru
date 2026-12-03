@@ -104,6 +104,7 @@ await ap.waitForURL(/period=7/);
 check(await ap.locator('.hs-ad-chart').first().locator('.hs-ad-chart__day').count() === 7, 'Period switch redraws the charts for 7 days');
 await ap.locator('.hs-ad-chart').first().locator('.hs-ad-chart__day').last().hover();
 check(await ap.locator('.hs-ad-chart__tip').first().isVisible() && (await ap.locator('.hs-ad-chart__tip').first().textContent()).includes('показов'), 'Hovering a day shows its numbers');
+check(await ap.getByRole('link', { name: 'Скачать CSV за всё время' }).count() === 1, 'Statistics tab offers a CSV file');
 await ap.screenshot({ path: `${shots}/admin-stats-1280.png`, fullPage: true });
 await ap.locator('.hs-ad-cab__tabs .nav-tab', { hasText: 'Для рекламодателя' }).click();
 await ap.waitForURL(/tab=client/);
@@ -115,6 +116,12 @@ check(await ap.locator('.hs-ad-cab__history tbody tr').count() === 1 && (await a
 await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots`);
 check((await rowOf('Баннер после вступления статьи').textContent()).includes('Показывается'), 'List shows the live state');
 await ap.setViewportSize({ width: 390, height: 900 });
+const wideOnPhone = await ap.evaluate(() => {
+  const limit = document.documentElement.clientWidth;
+  return [...document.querySelectorAll('#wpbody-content *')].filter(el => el.getBoundingClientRect().right > limit + 1 && getComputedStyle(el).position !== 'fixed')
+    .slice(0, 6).map(el => `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} ${Math.round(el.getBoundingClientRect().right)}`);
+});
+check(wideOnPhone.length === 0, `Place list fits a phone: ${wideOnPhone.join(', ')}`);
 await ap.screenshot({ path: `${shots}/admin-list-390.png`, fullPage: true });
 await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-showcase`);
 await ap.setViewportSize({ width: 1280, height: 1000 });
@@ -228,6 +235,10 @@ check(await guest.locator('h1').textContent() === 'Отчёт о размеще�
 check(await guest.locator('.hs-ad-sc-report__tile').count() === 2 && await guest.locator('.hs-ad-sc-report__days tbody tr').count() === 30, 'Report has totals and 30 days');
 check((await guest.locator('meta[name="robots"]').getAttribute('content')).includes('noindex'), 'Report is hidden from search');
 await guest.screenshot({ path: `${shots}/report-1280.png`, fullPage: true });
+const csvFile = await guest.request.get(`${reportUrl}?csv=1`);
+const csvText = await csvFile.text();
+check((csvFile.headers()['content-type'] || '').startsWith('text/csv') && (csvFile.headers()['content-disposition'] || '').includes('reklama-article_lead-') && csvText.replace(/^\uFEFF/, '').startsWith('Дата;Показы;Клики;CTR'), 'Report gives the numbers as a CSV file');
+check(await guest.locator('.hs-ad-sc-report__csv').count() === 1, 'Report links the CSV file');
 const missingReport = await guest.goto(`${base}/reklama-otchet/${'0'.repeat(24)}/`);
 check(missingReport.status() === 404, 'Unknown report link is a 404');
 await guest.close();
