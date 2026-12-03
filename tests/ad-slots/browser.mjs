@@ -94,6 +94,30 @@ await ap.goto(`${base}/reklama-na-sajte/primer/`);
 check(await ap.locator('#mesto-article_lead img[src*="hs-ad-slot-test"]').count() === 1, 'Trial page shows the owner the saved creative');
 check(await ap.locator('[data-hs-ad]').count() === 0, 'Trial page has no counters for the owner');
 
+// Editor: «Вставить → Рекламное место», the visual placeholder and the «Реклама в статье» panel.
+await ap.goto(`${base}/wp-admin/post.php?post=${fixture.manual_id}&action=edit`);
+const panel = ap.locator('#hs-ad-slots-article');
+check(await panel.locator('input[name="hs_ad_on[]"]:checked').count() === 5, 'Article panel lists five automatic places, all on');
+check((await panel.textContent()).includes('Вставлено вручную: Баннер после вступления статьи'), 'Article panel names the place put by hand');
+await ap.waitForFunction(() => window.tinymce && window.tinymce.get('content') && window.tinymce.get('content').initialized);
+const views = () => ap.frameLocator('#content_ifr').locator('.wpview[data-wpview-type="hs_ad"]');
+check(await views().count() === 1 && (await views().first().textContent()).includes('Реклама · Баннер после вступления статьи'), 'Visual editor shows the shortcode as a labelled block');
+await ap.evaluate(() => { const ed = window.tinymce.get('content'); ed.focus(); ed.selection.select(ed.getBody().lastChild, true); ed.selection.collapse(false); });
+const insertToggle = ap.locator('#hs-editor-toolbar-insert-toggle');
+if (await insertToggle.count()) await insertToggle.click();
+await ap.locator('.hs-ad-pick-open').click();
+const pick = ap.locator('dialog.hs-ad-pick');
+check(await pick.evaluate(d => d.open) && await pick.locator('.hs-ad-pick__item').count() === 10, 'Picker lists the ten places that go inside an article');
+check((await pick.locator('.hs-ad-pick__item', { hasText: 'Баннер после вступления статьи' }).textContent()).includes('Показывается: 127.0.0.1'), 'Picker shows which places are live');
+await pick.screenshot({ path: `${shots}/editor-picker-1280.png` });
+await pick.locator('.hs-ad-pick__item', { hasText: 'Промокод для читателей' }).getByRole('button', { name: 'Вставить сюда' }).click();
+check(!(await pick.evaluate(d => d.open)) && (await ap.evaluate(() => window.tinymce.get('content').getContent())).includes('[hs_ad slot="promo_code"]'), 'Picker inserts the shortcode at the cursor');
+check(await views().count() === 2, 'Inserted place appears as a block in the visual editor');
+await panel.locator('input[value="article_end"]').uncheck();
+await Promise.all([ap.waitForNavigation(), ap.locator('#publish').click()]);
+check(await ap.locator('#hs-ad-slots-article input[value="article_end"]:checked').count() === 0 && await ap.locator('#hs-ad-slots-article input[value="article_lead"]:checked').count() === 1, 'Panel keeps the switched-off place after saving');
+await ap.screenshot({ path: `${shots}/editor-1280.png` });
+
 // Visitor on a desktop: placements, label, view beacon, click redirect.
 const visitor = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 const vp = await visitor.newPage();
@@ -102,7 +126,7 @@ const beacons = [];
 vp.on('request', r => { if (r.url().includes('admin-ajax.php') && (r.postData() || '').includes('action=hs_ad_view')) beacons.push(r.postData()); });
 await vp.goto(fixture.article);
 const lead = vp.locator('.td-post-content .hs-ad--article_lead');
-check(await lead.count() === 1, 'Article banner renders once (shortcode for an automatic place is ignored)');
+check(await lead.count() === 1, 'Article banner renders once');
 check(await vp.locator('.td-post-content p').first().evaluate(p => p.nextElementSibling && p.nextElementSibling.matches('.hs-ad--article_lead')), 'Banner follows the first paragraph');
 check((await lead.locator('.hs-ad__label').textContent()) === 'Реклама', 'Visible mark is «Реклама»');
 check(await vp.locator('.hs-ad--promo .hs-ad__code').textContent() === 'MANACOST10', 'Promo shortcode renders');
@@ -137,6 +161,29 @@ const slideClick = await visitor.request.get(await firstSlide.getAttribute('href
 check(slideClick.status() === 302 && slideClick.headers().location === fixture.landing, 'Managed slide click reaches the advertiser');
 const missing = await visitor.request.get(`${base}/ad-go/99999/`, { maxRedirects: 0 });
 check(missing.status() === 302 && missing.headers().location === `${base}/`, 'Unknown creative goes to the home page');
+
+// The article with the hand-placed banner and its end card switched off.
+await vp.goto(fixture.manual);
+const manualLead = vp.locator('.td-post-content .hs-ad--article_lead');
+check(await manualLead.count() === 1 && await manualLead.evaluate(node => (node.previousElementSibling?.textContent || '').trim() === 'Три.'), 'Hand-placed banner stands after the third paragraph, not after the first');
+check(await vp.locator('.td-post-content .hs-ad--promo').count() === 1, 'Place inserted from the picker is on the page');
+check(await vp.locator('.hs-ad--article_end').count() === 0, 'End card switched off in the panel is not shown');
+
+// Advertiser report: secret link from the place form, opens without an account.
+await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots&slot=article_lead`);
+const reportUrl = await ap.locator('#hs-ad-report-url').inputValue();
+check(/\/reklama-otchet\/[a-f0-9]{24}\/$/.test(reportUrl), `Place form gives a report link: ${reportUrl}`);
+const guest = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+watchErrors(guest);
+const reportPage = await guest.goto(reportUrl);
+check(reportPage.status() === 200 && (reportPage.headers()['cache-control'] || '').includes('no-store'), 'Report opens for a guest and is never cached');
+check(await guest.locator('h1').textContent() === 'Отчёт о размещении' && (await guest.locator('.hs-ad-sc-report__place').textContent()).includes('Баннер после вступления статьи'), 'Report names the place');
+check(await guest.locator('.hs-ad-sc-report__tile').count() === 2 && await guest.locator('.hs-ad-sc-report__days tbody tr').count() === 30, 'Report has totals and 30 days');
+check((await guest.locator('meta[name="robots"]').getAttribute('content')).includes('noindex'), 'Report is hidden from search');
+await guest.screenshot({ path: `${shots}/report-1280.png`, fullPage: true });
+const missingReport = await guest.goto(`${base}/reklama-otchet/${'0'.repeat(24)}/`);
+check(missingReport.status() === 404, 'Unknown report link is a 404');
+await guest.close();
 
 // Category sidebar on a desktop.
 await vp.goto(fixture.category);

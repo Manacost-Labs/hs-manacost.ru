@@ -20,7 +20,8 @@ final class HS_Ad_Slots_Route {
 	/** Hook registration; click, picture and trial routes are never stored in page caches. */
 	public static function register(): void {
 		$path = self::request_path();
-		if ( ( null !== self::click_id( $path ) || null !== self::media_id( $path ) || self::is_trial( $path ) ) && ! defined( 'DONOTCACHEPAGE' ) ) {
+		$own  = null !== self::click_id( $path ) || null !== self::media_id( $path ) || self::is_trial( $path ) || null !== HS_Ad_Slots_Report::token_from_path( $path );
+		if ( $own && ! defined( 'DONOTCACHEPAGE' ) ) {
 			define( 'DONOTCACHEPAGE', true );
 		}
 		add_action( 'template_redirect', array( self::class, 'dispatch' ), -1000 );
@@ -43,7 +44,7 @@ final class HS_Ad_Slots_Route {
 		return (string) preg_replace( '/^User-agent: \*[ \t]*$/mi', "$0\nDisallow: /" . self::CLICK_BASE . '/', $output, 1 );
 	}
 
-	/** Serves the click redirect or the showcase. */
+	/** Serves the click redirect, partner pictures, the showcase or an advertiser report. */
 	public static function dispatch(): void {
 		$path = self::request_path();
 		$id   = self::click_id( $path );
@@ -56,6 +57,11 @@ final class HS_Ad_Slots_Route {
 		}
 		if ( self::is_showcase( $path ) ) {
 			self::showcase();
+		}
+		$token = HS_Ad_Slots_Report::token_from_path( $path );
+		if ( null !== $token ) {
+			self::no_store();
+			HS_Ad_Slots_Report::serve( $token );
 		}
 	}
 

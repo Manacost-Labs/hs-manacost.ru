@@ -1,0 +1,100 @@
+.hs-ad-pick {
+	width: min(760px, calc(100vw - 32px));
+	max-height: calc(100vh - 64px);
+	padding: 20px 24px;
+	border: 0;
+	border-radius: 10px;
+	box-shadow: 0 20px 60px rgb(0 0 0 / 35%);
+}
+
+.hs-ad-pick::backdrop {
+	background: rgb(0 0 0 / 45%);
+}
+
+.hs-ad-pick .hs-ad-pick__head {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.hs-ad-pick .hs-ad-pick__head h2 {
+	margin: 0;
+	font-size: 18px;
+}
+
+.hs-ad-pick .hs-ad-pick__hint {
+	margin: 8px 0 14px;
+	color: #50575e;
+}
+
+.hs-ad-pick .hs-ad-pick__list {
+	display: grid;
+	gap: 10px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.hs-ad-pick .hs-ad-pick__item {
+	display: flex;
+	gap: 14px;
+	align-items: flex-start;
+	margin: 0;
+	padding: 12px;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+}
+
+.hs-ad-pick .hs-ad-pick__item img {
+	flex: 0 0 72px;
+	border-radius: 6px;
+	object-fit: cover;
+	object-position: top;
+}
+
+.hs-ad-pick .hs-ad-pick__body {
+	display: grid;
+	flex: 1;
+	gap: 4px;
+	min-width: 0;
+}
+
+.hs-ad-pick .hs-ad-pick__where {
+	color: #50575e;
+}
+
+.hs-ad-pick .hs-ad-pick__status {
+	justify-self: start;
+	padding: 1px 8px;
+	border-radius: 10px;
+	background: #f0f0f1;
+	color: #50575e;
+	font-size: 12px;
+}
+
+.hs-ad-pick .hs-ad-pick__status.is-live {
+	background: #edfaef;
+	color: #00632a;
+}
+
+.hs-ad-pick .hs-ad-pick__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 14px;
+	align-items: center;
+	margin-top: 4px;
+}
+
+.hs-ad-panel__hint {
+	margin: 0 0 6px;
+	color: #50575e;
+}
+
+.hs-ad-panel__list {
+	margin: 0 0 12px;
+}
+
+.hs-ad-panel__list li {
+	margin: 0 0 4px;
+}

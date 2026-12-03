@@ -33,6 +33,12 @@ final class HS_Ad_Slots_Places {
 		),
 	);
 
+	/** Automatic article blocks an editor may also put by hand with [hs_ad slot="…"]. */
+	public const MOVABLE = array( 'patch_summary', 'article_lead', 'article_end' );
+
+	/** Post meta with the automatic places switched off for one article. */
+	public const OFF_META = '_hs_ad_off';
+
 	/** Categories of news posts; a patch also has «обновление» or «патч» in the title. */
 	private const NEWS_CATEGORIES = array( 'novosti', 'bluepost', 'new-dopolnenie' );
 
@@ -41,6 +47,7 @@ final class HS_Ad_Slots_Places {
 		add_filter( 'the_content', array( self::class, 'article' ), 20 );
 		add_filter( 'manacost_partner_header_extra_items', array( self::class, 'header_item' ) );
 		add_filter( 'manacost_partner_rotation_seconds', array( HS_Ad_Slots_Model::class, 'rotation' ) );
+		add_filter( 'manacost_partner_item', array( self::class, 'opening' ), 20, 2 );
 		add_filter( 'hs_decks_feed_ad_card_html', array( self::class, 'feed_card' ), 10, 2 );
 		add_filter( 'hs_decks_feed_ad_cache_salt', array( self::class, 'feed_salt' ) );
 		add_filter( 'hs_ad_slot_html', array( self::class, 'hosted' ), 10, 2 );
@@ -79,16 +86,18 @@ final class HS_Ad_Slots_Places {
 			return $content;
 		}
 		// Markers instead of a per-request flag: a later filter may re-render the content.
-		if ( false === strpos( $content, 'hs-ad--patch_summary' ) && self::is_patch() ) {
+		// A block the editor put by hand has its marker too, so it is not added twice.
+		$off = self::off();
+		if ( false === strpos( $content, 'hs-ad--patch_summary' ) && ! in_array( 'patch_summary', $off, true ) && self::is_patch() ) {
 			$content = self::after_opening( $content, HS_Ad_Slots_Render::slot( 'patch_summary' ) );
 		}
-		if ( false === strpos( $content, 'hs-ad--article_lead' ) ) {
+		if ( false === strpos( $content, 'hs-ad--article_lead' ) && ! in_array( 'article_lead', $off, true ) ) {
 			$at = self::first_paragraph_end( $content );
 			if ( null !== $at ) {
 				$content = substr_replace( $content, HS_Ad_Slots_Render::slot( 'article_lead' ), $at, 0 );
 			}
 		}
-		if ( false === strpos( $content, 'hs-ad--article_end' ) ) {
+		if ( false === strpos( $content, 'hs-ad--article_end' ) && ! in_array( 'article_end', $off, true ) ) {
 			$content .= HS_Ad_Slots_Render::slot( 'article_end' );
 		}
 		return $content;
@@ -236,7 +245,7 @@ final class HS_Ad_Slots_Places {
 		}
 		$pages = array(
 			'home_tile' => is_front_page(),
-			'read_also' => is_singular( 'post' ),
+			'read_also' => is_singular( 'post' ) && ! in_array( 'read_also', self::off(), true ),
 		);
 		foreach ( self::MOVED as $slot => $move ) {
 			$html = $pages[ $slot ] ? HS_Ad_Slots_Render::once( $slot ) : '';
@@ -244,6 +253,28 @@ final class HS_Ad_Slots_Places {
 				echo '<template class="hs-ad-move" data-target="' . esc_attr( $move['target'] ) . '" data-at="' . esc_attr( $move['at'] ) . '">' . $html . '</template>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 			}
 		}
+	}
+
+	/**
+	 * Automatic places switched off in the «Реклама в статье» panel of the current article.
+	 *
+	 * @return list<string>
+	 */
+	public static function off(): array {
+		$id  = is_singular( 'post' ) ? get_queried_object_id() : 0;
+		$off = $id > 0 ? get_post_meta( $id, self::OFF_META, true ) : array();
+		return is_array( $off ) ? array_values( array_filter( $off, 'is_string' ) ) : array();
+	}
+
+	/**
+	 * Hides the partner banner over the text when it is switched off for this article.
+	 *
+	 * @param mixed $item Partner item or null.
+	 * @param mixed $key  primary, secondary or opening.
+	 * @return mixed
+	 */
+	public static function opening( $item, $key = '' ) {
+		return 'opening' === $key && in_array( 'article_top', self::off(), true ) ? null : $item;
 	}
 
 	/**

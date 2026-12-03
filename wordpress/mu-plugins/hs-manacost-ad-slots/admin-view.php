@@ -294,6 +294,23 @@ final class HS_Ad_Slots_Admin_View {
 			);
 		}
 		echo '</tbody></table></details>';
+		if ( ! $clicks_only ) {
+			self::report_link( $creative );
+		}
+	}
+
+	/**
+	 * Private report link to send to the advertiser.
+	 *
+	 * @param array<string, mixed> $creative Creative.
+	 * @phpstan-param Creative $creative
+	 */
+	private static function report_link( array $creative ): void {
+		echo '<h2>Отчёт для рекламодателя</h2><p class="hs-ad-board__hint">Отправьте ссылку рекламодателю: по ней он видит показы, клики и CTR по дням без доступа к админке. Ссылка секретная и не видна поисковикам.</p>';
+		printf(
+			'<p class="hs-ad-slots-admin__share"><input type="text" class="regular-text" id="hs-ad-report-url" value="%1$s" readonly aria-label="Ссылка на отчёт"> <button type="button" class="button" data-hs-copy="#hs-ad-report-url">Копировать ссылку</button> <a class="button" href="%1$s" target="_blank" rel="noopener">Открыть отчёт ↗</a> <span class="hs-ad-slots-admin__copied" role="status" aria-live="polite"></span></p>',
+			esc_url( HS_Ad_Slots_Report::url( $creative ) )
+		);
 	}
 
 	/**

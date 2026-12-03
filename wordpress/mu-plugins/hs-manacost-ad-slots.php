@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HS Manacost Ad Slots
  * Description: Реклама → «Рекламные места»: картинка и ссылка для каждого места на сайте (и для Playerok, Sirus и фона), показы и клики, витрина и пробная страница для рекламодателей.
- * Version: 1.2.1
+ * Version: 1.3.0
  * Text Domain: hs-manacost-ad-slots
  *
  * @package HSManacost
@@ -19,6 +19,7 @@ require_once __DIR__ . '/hs-manacost-ad-slots/partners.php';
 require_once __DIR__ . '/hs-manacost-ad-slots/preview.php';
 require_once __DIR__ . '/hs-manacost-ad-slots/route.php';
 require_once __DIR__ . '/hs-manacost-ad-slots/showcase.php';
+require_once __DIR__ . '/hs-manacost-ad-slots/report.php';
 require_once __DIR__ . '/hs-manacost-ad-slots/cache.php';
 
 HS_Ad_Slots_Stats::register();
@@ -32,5 +33,7 @@ if ( is_admin() ) {
 	require_once __DIR__ . '/hs-manacost-ad-slots/admin-view.php';
 	require_once __DIR__ . '/hs-manacost-ad-slots/admin-board.php';
 	require_once __DIR__ . '/hs-manacost-ad-slots/admin.php';
+	require_once __DIR__ . '/hs-manacost-ad-slots/editor.php';
 	HS_Ad_Slots_Admin::register();
+	HS_Ad_Slots_Editor::register();
 }
