@@ -64,7 +64,7 @@ final class HS_Ad_Slots_Admin_View {
 		$now     = HS_Ad_Slots_Admin_Board::now( $slot, $creative );
 		printf( '<p class="hs-ad-cab__back"><a href="%s">← Все рекламные места</a>%s</p>', esc_url( HS_Ad_Slots_Admin::url() ), in_array( $slot, array( 'header_1', 'header_2', 'header' ), true ) ? ' · <a href="' . esc_url( HS_Ad_Slots_Admin::url( '', '', array( 'view' => 'carousel' ) ) ) . '">Карусель в шапке</a>' : '' );
 		echo '<div class="hs-ad-cab__head"><div><h1>' . esc_html( $def['title'] ) . ' ' . HS_Ad_Slots_Admin_Board::pill( $now['state'], $creative ) . '</h1>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in pill().
-		printf( '<p class="hs-ad-edit__where">%s%s</p></div>', esc_html( $def['where'] ), '' !== $now['name'] ? ' ' . esc_html( 'Сейчас: ' . $now['name'] . '.' ) : '' );
+		printf( '<p class="hs-ad-edit__where">%s%s</p></div>', esc_html( $def['where'] ), '' !== $now['name'] ? ' ' . esc_html( 'Сейчас: ' . $now['name'] . HS_Ad_Slots_Admin_Board::until( $creative ) . '.' ) : '' );
 		echo '<div class="hs-ad-cab__actions">' . HS_Ad_Slots_Admin_Board::copy_button( $def ) . '</div></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in copy_button().
 		self::notice( $state );
 		HS_Ad_Slots_Admin_Cabinet::nav( $slot, $tab );

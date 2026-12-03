@@ -40,7 +40,9 @@ final class HS_Ad_Slots_Admin {
 	public static function menu(): void {
 		$cap = HS_Ad_Slots_Model::CAP;
 		add_submenu_page( self::PARENT, 'Реклама — форматы и цены', 'Форматы и цены', $cap, self::PARENT );
-		self::$hooks[] = (string) add_submenu_page( self::PARENT, 'Рекламные места', 'Рекламные места', $cap, self::SLUG, array( self::class, 'page' ) );
+		$due           = count( HS_Ad_Slots_Model::attention() );
+		$label         = 'Рекламные места' . ( $due > 0 ? sprintf( ' <span class="awaiting-mod count-%1$d" title="%2$s"><span>%1$d</span></span>', $due, esc_attr( 'Размещения, которые скоро закончатся или уже закончились' ) ) : '' );
+		self::$hooks[] = (string) add_submenu_page( self::PARENT, 'Рекламные места', $label, $cap, self::SLUG, array( self::class, 'page' ) );
 		self::$hooks[] = (string) add_submenu_page( self::PARENT, 'Витрина рекламных мест', 'Витрина мест', $cap, self::SHOWCASE, array( self::class, 'showcase' ) );
 	}
 

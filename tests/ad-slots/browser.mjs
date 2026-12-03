@@ -34,6 +34,10 @@ check((await rowOf('Баннер в начале статьи').textContent()).i
 check(await rowOf('Слайд 2 карусели').locator('img.hs-ad-list__thumb').evaluate(img => img.complete && img.naturalWidth > 0), 'Row shows the current picture');
 check(await rowOf('Фон сайта').locator('img.hs-ad-list__thumb').evaluate(img => img.src.includes('demo/wallpaper.webp')), 'Wallpaper row shows the theme background');
 check(await ap.locator('.hs-ad-list__kpis .hs-ad-cab__kpi').count() === 4, 'Totals above the list');
+const attention = await ap.locator('.hs-ad-list__attention').textContent();
+check(attention.includes('Спонсор гайда у оглавления — закончилось') && attention.includes('Рекламная запись в списке рубрики — закончится'), 'Warning lists the ended and the soon-ending placements');
+check((await rowOf('Рекламная запись в списке рубрики').locator('.hs-ad-board__pill.is-ending').textContent()).startsWith('Закончится') && (await rowOf('Рекламная запись в списке рубрики').locator('.hs-ad-list__who').textContent()).includes(' · до '), 'Soon-ending row shows its end date');
+check((await ap.locator('#adminmenu a[href="admin.php?page=hs-ad-slots"] .awaiting-mod').textContent()).trim() === '2', 'Menu counts placements that need a decision');
 const freeButton = ap.locator('[data-hs-filter="empty"]');
 const freeCount = Number(await freeButton.locator('span').textContent());
 await freeButton.click();
@@ -106,6 +110,11 @@ await ap.locator('.hs-ad-chart').first().locator('.hs-ad-chart__day').last().hov
 check(await ap.locator('.hs-ad-chart__tip').first().isVisible() && (await ap.locator('.hs-ad-chart__tip').first().textContent()).includes('показов'), 'Hovering a day shows its numbers');
 check(await ap.getByRole('link', { name: 'Скачать CSV за всё время' }).count() === 1, 'Statistics tab offers a CSV file');
 await ap.screenshot({ path: `${shots}/admin-stats-1280.png`, fullPage: true });
+const statsUrl = ap.url();
+await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots&slot=guide_sponsor&tab=stats`);
+check((await ap.locator('.hs-ad-cab__hint').textContent()).includes('размещение закончилось'), 'Ended placement explains why its period is empty');
+check((await ap.locator('.hs-ad-cab__head .hs-ad-board__pill').textContent()) === 'Закончилось', 'Cabinet of an ended placement says so');
+await ap.goto(statsUrl);
 await ap.locator('.hs-ad-cab__tabs .nav-tab', { hasText: 'Для рекламодателя' }).click();
 await ap.waitForURL(/tab=client/);
 check(/\/reklama-otchet\/[a-f0-9]{24}\/$/.test(await ap.locator('#hs-ad-report-url').inputValue()) && (await ap.locator('#hs-ad-place-text').inputValue()).includes('Размер картинки: 1400×360'), 'Advertiser tab has the report link and the place description');

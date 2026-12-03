@@ -57,6 +57,7 @@ final class HS_Ad_Slots_Admin_Board {
 		printf( '<a href="%s" target="_blank" rel="noopener">Пробная страница ↗</a> · <a href="%s">Витрина для рекламодателей</a>', esc_url( HS_Ad_Slots_Route::trial_url() ), esc_url( admin_url( 'admin.php?page=' . HS_Ad_Slots_Admin::SHOWCASE ) ) );
 		echo '</p></div>';
 		HS_Ad_Slots_Admin_View::notice( $state );
+		self::attention();
 		echo '<div class="hs-ad-list__kpis">';
 		self::kpi( 'Показываются', ( $counts['live'] ?? 0 ) . ' из ' . count( $rows ), 'мест с рекламой или партнёром' );
 		self::kpi( 'Свободно', (string) ( $counts['empty'] ?? 0 ), 'мест можно продать' );
@@ -132,10 +133,16 @@ final class HS_Ad_Slots_Admin_Board {
 			'empty'     => 'Свободно',
 		);
 		$text   = $labels[ $state ] ?? $state;
+		$class  = $state;
 		if ( 'scheduled' === $state && null !== $creative ) {
 			$text .= ' с ' . wp_date( 'j F, H:i', $creative['starts'] );
 		}
-		return '<span class="hs-ad-board__pill is-' . esc_attr( $state ) . '">' . esc_html( $text ) . '</span>';
+		$days = null !== $creative ? HS_Ad_Slots_Model::days_left( $creative ) : null;
+		if ( null !== $days && $days < HS_Ad_Slots_Model::ENDING_DAYS ) {
+			$class = 'ending';
+			$text  = 'Закончится ' . ( 0 === $days ? 'сегодня' : wp_date( 'j F', $creative['ends'] ) );
+		}
+		return '<span class="hs-ad-board__pill is-' . esc_attr( $class ) . '">' . esc_html( $text ) . '</span>';
 	}
 
 	/**
@@ -169,6 +176,37 @@ final class HS_Ad_Slots_Admin_Board {
 		}
 		$lines[] = 'Как выглядит: ' . HS_Ad_Slots_Route::showcase_url() . '#mesto-' . $def['n'];
 		return implode( "\n", $lines );
+	}
+
+	/**
+	 * « · до 12 декабря» for a running placement with an end date.
+	 *
+	 * @param array<string, mixed>|null $creative Saved creative.
+	 * @phpstan-param Creative|null $creative
+	 */
+	public static function until( ?array $creative ): string {
+		if ( null === $creative || $creative['ends'] <= 0 || 'live' !== HS_Ad_Slots_Model::state( $creative ) ) {
+			return '';
+		}
+		return ' · до ' . wp_date( 'j F', $creative['ends'] );
+	}
+
+	/** Warning above the list about placements that end soon or have ended. */
+	private static function attention(): void {
+		$items = array();
+		foreach ( HS_Ad_Slots_Model::attention() as $slot => $item ) {
+			$def = HS_Ad_Slots_Catalog::get( $slot );
+			if ( null === $def ) {
+				continue;
+			}
+			$title   = isset( self::SLIDE_NAMES[ $slot ] ) ? self::SLIDE_NAMES[ $slot ] . ' карусели' : $def['title'];
+			$when    = 'ended' === $item['state'] ? 'закончилось ' . wp_date( 'j F', $item['ends'] ) : ( 0 === $item['days'] ? 'заканчивается сегодня' : 'закончится ' . wp_date( 'j F', $item['ends'] ) );
+			$items[] = sprintf( '<a href="%s">%s</a> — %s', esc_url( HS_Ad_Slots_Admin::url( $slot ) ), esc_html( $title ), esc_html( $when ) );
+		}
+		if ( array() === $items ) {
+			return;
+		}
+		echo '<div class="notice notice-warning inline hs-ad-list__attention"><p><strong>Сроки размещений:</strong> ' . implode( '; ', $items ) . '. Продлите дату окончания в кабинете места или поставьте новую рекламу.</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Parts escaped above.
 	}
 
 	/**
@@ -242,7 +280,7 @@ final class HS_Ad_Slots_Admin_Board {
 		echo '<td class="hs-ad-list__place">' . self::thumb( $row['slot'], $def, $now['image'] ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in thumb().
 			. '<div><a class="hs-ad-list__name" href="' . esc_url( $url ) . '">' . esc_html( $title ) . '</a><span class="hs-ad-list__where">' . esc_html( $def['where'] ) . '</span></div></td>';
 		echo '<td class="hs-ad-list__now">' . self::pill( $now['state'], $creative ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in pill().
-			. ( '' !== $now['name'] ? '<span class="hs-ad-list__who">' . esc_html( $now['name'] ) . '</span>' : '' ) . '</td>';
+			. ( '' !== $now['name'] ? '<span class="hs-ad-list__who">' . esc_html( $now['name'] . self::until( $creative ) ) . '</span>' : '' ) . '</td>';
 		echo '<td class="num">' . esc_html( $counted && ! $branding ? number_format_i18n( $row['views'] ) : '—' ) . '</td>';
 		echo '<td class="num">' . esc_html( $counted ? number_format_i18n( $row['clicks'] ) : '—' ) . '</td>';
 		echo '<td class="num">' . esc_html( $counted && ! $branding ? HS_Ad_Slots_Stats::ctr( $row['views'], $row['clicks'] ) : '—' ) . '</td>';

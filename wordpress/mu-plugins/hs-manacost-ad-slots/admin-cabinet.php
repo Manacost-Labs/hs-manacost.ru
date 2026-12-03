@@ -56,6 +56,26 @@ final class HS_Ad_Slots_Admin_Cabinet {
 	}
 
 	/**
+	 * Why a period has no numbers yet, in words.
+	 *
+	 * @param array<string, mixed> $creative    Saved creative.
+	 * @phpstan-param Creative $creative
+	 * @param int                  $days        Period in days.
+	 * @param bool                 $clicks_only Whether only clicks are counted.
+	 */
+	private static function quiet( array $creative, int $days, bool $clicks_only ): string {
+		switch ( HS_Ad_Slots_Model::state( $creative ) ) {
+			case 'scheduled':
+				return 'Реклама ещё не началась: показ начнётся ' . wp_date( 'j F в H:i', $creative['starts'] ) . '. Тогда здесь появятся цифры.';
+			case 'off':
+				return 'Реклама выключена во вкладке «Реклама», поэтому на сайте её не видно и цифр нет.';
+			case 'ended':
+				return sprintf( 'За последние %d дн. %s не было: размещение закончилось %s.', $days, $clicks_only ? 'кликов' : 'показов', wp_date( 'j F', $creative['ends'] ) );
+		}
+		return sprintf( 'За последние %d дн. %s пока нет. Цифры появляются, когда читатели видят рекламу на сайте; проверить место можно на пробной странице.', $days, $clicks_only ? 'кликов' : 'показов' );
+	}
+
+	/**
 	 * Statistics of the current creative over 7, 30 or 90 days.
 	 *
 	 * @param string                    $slot     Slot key.
@@ -93,6 +113,9 @@ final class HS_Ad_Slots_Admin_Cabinet {
 			echo '<div class="hs-ad-cab__kpi"><span>В среднем в день</span><strong>' . esc_html( number_format_i18n( (int) round( $now['views'] / $days ) ) ) . '</strong><small>показов</small></div>';
 		}
 		echo '</div>';
+		if ( 0 === $now['views'] && 0 === $now['clicks'] ) {
+			echo '<p class="hs-ad-cab__hint">' . esc_html( self::quiet( $creative, $days, $clicks_only ) ) . '</p>';
+		}
 		$daily  = array_reverse( HS_Ad_Slots_Stats::daily( $id, $days ) );
 		$views  = array();
 		$clicks = array();

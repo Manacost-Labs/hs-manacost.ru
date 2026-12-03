@@ -108,7 +108,7 @@ foreach ( array( 'header', 'article_end', 'mobile_sticky', 'category_sidebar' ) 
 $promo             = HS_Ad_Slots_Model::save( 'promo_code', array_merge( $base, array( 'id' => 0, 'slot' => 'promo_code', 'created' => 0, 'updated' => 0, 'title' => 'Скидка 10% для читателей', 'code' => 'MANACOST10', 'image_id' => 0 ) ) );
 $ids['promo_code'] = $promo['id'];
 foreach ( array( 'category_head', 'category_tab', 'category_row', 'text_link', 'partner_tip', 'copy_toast' ) as $slot ) {
-	$saved        = HS_Ad_Slots_Model::save( $slot, array_merge( $base, array( 'id' => 0, 'slot' => $slot, 'created' => 0, 'updated' => 0, 'text' => 'Партнёр раздела Acme' ) ) );
+	$saved        = HS_Ad_Slots_Model::save( $slot, array_merge( $base, array( 'id' => 0, 'slot' => $slot, 'created' => 0, 'updated' => 0, 'text' => 'Партнёр раздела Acme', 'ends' => 'category_row' === $slot ? time() + DAY_IN_SECONDS + 3600 : 0 ) ) );
 	$ids[ $slot ] = $saved['id'];
 }
 // Built-in partners: Playerok replaced by a managed creative, the Sirus article banner switched off.

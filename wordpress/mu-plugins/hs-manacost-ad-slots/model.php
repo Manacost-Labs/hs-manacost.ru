@@ -23,6 +23,7 @@ final class HS_Ad_Slots_Model {
 	public const CAP            = 'manage_options';
 	public const ARCHIVE_MAX    = 200;
 	public const ROTATION       = 'hs_ad_slots_rotation';
+	public const ENDING_DAYS    = 3;
 
 	/** Text fields and their maximum lengths. */
 	public const LIMITS = array(
@@ -162,6 +163,45 @@ final class HS_Ad_Slots_Model {
 			return 'ended';
 		}
 		return 'live';
+	}
+
+	/**
+	 * Whole days a live placement has left, or null when it has no end date
+	 * or is not live; 0 means it ends within a day.
+	 *
+	 * @param array{enabled: bool, starts: int, ends: int} $creative Creative.
+	 * @param int|null                                     $now      Unix time.
+	 */
+	public static function days_left( array $creative, ?int $now = null ): ?int {
+		$now = $now ?? time();
+		if ( 'live' !== self::state( $creative, $now ) || $creative['ends'] <= 0 ) {
+			return null;
+		}
+		return intdiv( $creative['ends'] - $now, DAY_IN_SECONDS );
+	}
+
+	/**
+	 * Saved placements that need a decision: ending within ENDING_DAYS days
+	 * or already ended, keyed by slot.
+	 *
+	 * @param int|null $now Unix time.
+	 * @return array<string, array{state: string, ends: int, days: int}>
+	 */
+	public static function attention( ?int $now = null ): array {
+		$now  = $now ?? time();
+		$list = array();
+		foreach ( self::store()['slots'] as $slot => $creative ) {
+			$state = self::state( $creative, $now );
+			$days  = self::days_left( $creative, $now );
+			if ( 'ended' === $state || ( null !== $days && $days < self::ENDING_DAYS ) ) {
+				$list[ (string) $slot ] = array(
+					'state' => 'ended' === $state ? 'ended' : 'ending',
+					'ends'  => $creative['ends'],
+					'days'  => $days ?? 0,
+				);
+			}
+		}
+		return $list;
 	}
 
 	/**
