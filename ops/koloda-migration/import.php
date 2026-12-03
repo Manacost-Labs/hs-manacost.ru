@@ -5,7 +5,7 @@
  *   sudo -u koloda wp --path=<site> --skip-themes eval-file ops/koloda-migration/import.php \
  *     bundle=/var/www/koloda/data/.koloda-migration/bundle.json \
  *     report=/var/www/koloda/data/.koloda-migration/report-<site>.json \
- *     admin=<login> author=<login> [dry_run=1] [only=slug,slug] [limit=N] [options=1]
+ *     admin=<login> author=<login> [dry_run=1] [only=slug,slug] [limit=N] [options=1] [min_free_gb=3]
  *
  * For every published Koloda post it:
  * - imports the images it uses (once; tracked by _koloda_source_attachment);
@@ -130,7 +130,16 @@ final class Koloda_Migration_Import {
 		}
 
 		$this->report['dry_run'] = $this->dry();
+		$min_free = (float) ( $this->opt['min_free_gb'] ?? 3 ) * 1073741824;
 		foreach ( $posts as $p ) {
+			// The S3 offload worker frees local uploads ~20 minutes later; stop
+			// early instead of filling the disk. A re-run continues where it stopped.
+			$free = disk_free_space( wp_upload_dir()['basedir'] );
+			if ( ! $this->dry() && false !== $free && $free < $min_free ) {
+				WP_CLI::warning( sprintf( 'Stopped before %s: %.1f GB free on the uploads disk.', $p['slug'], $free / 1073741824 ) );
+				$this->report['stopped_low_disk'] = $p['slug'];
+				break;
+			}
 			$this->report['posts'][] = $this->import_post( $p, $links, $targets[ $p['slug'] ] );
 			$this->write_report();
 		}
@@ -620,7 +629,22 @@ final class Koloda_Migration_Import {
 			return 0;
 		}
 		$name = rawurldecode( basename( (string) wp_parse_url( $url, PHP_URL_PATH ) ) );
-		$id   = media_handle_sideload(
+		$svg  = 'svg' === strtolower( pathinfo( $file, PATHINFO_EXTENSION ) );
+		if ( $svg && ! self::svg_is_inert( (string) file_get_contents( $tmp ) ) ) {
+			wp_delete_file( $tmp );
+			WP_CLI::warning( "Media $url: SVG with script content refused." );
+			return 0;
+		}
+		// Koloda article diagrams are SVG; allow that type for this upload only.
+		$allow_svg = static fn( array $mimes ): array => $mimes + array( 'svg' => 'image/svg+xml' );
+		$fix_type  = static fn( $data, $f, $filename ) => str_ends_with( strtolower( (string) $filename ), '.svg' )
+			? array( 'ext' => 'svg', 'type' => 'image/svg+xml', 'proper_filename' => false )
+			: $data;
+		if ( $svg ) {
+			add_filter( 'upload_mimes', $allow_svg );
+			add_filter( 'wp_check_filetype_and_ext', $fix_type, 99, 3 );
+		}
+		$id = media_handle_sideload(
 			array(
 				'name'     => '' !== $name ? $name : basename( $file ),
 				'tmp_name' => $tmp,
@@ -628,6 +652,10 @@ final class Koloda_Migration_Import {
 			0,
 			$title
 		);
+		if ( $svg ) {
+			remove_filter( 'upload_mimes', $allow_svg );
+			remove_filter( 'wp_check_filetype_and_ext', $fix_type, 99 );
+		}
 		if ( is_wp_error( $id ) ) {
 			wp_delete_file( $tmp );
 			WP_CLI::warning( "Media $url: " . $id->get_error_message() );
@@ -635,6 +663,13 @@ final class Koloda_Migration_Import {
 		}
 
 		return (int) $id;
+	}
+
+	/**
+	 * An SVG served from this origin must not be able to run script.
+	 */
+	public static function svg_is_inert( string $svg ): bool {
+		return '' !== $svg && 1 !== preg_match( '/<\s*(script|foreignObject|iframe|embed|object)\b|\bon[a-z]+\s*=|javascript:|<!ENTITY/i', $svg );
 	}
 
 	/**
