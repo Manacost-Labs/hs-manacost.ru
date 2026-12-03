@@ -414,14 +414,17 @@ final class Koloda_Migration_Import {
 	}
 
 	/**
-	 * Wraps the article in the parchment note unless it already starts with one.
+	 * Wraps the article in the parchment note unless it is already framed by it.
+	 * Some Koloda articles open with their own grey note that covers only the
+	 * intro, so any other su_note at the start does not count.
 	 */
 	public static function frame( string $content ): string {
-		if ( 1 === preg_match( '/^\s*\[su_note\b/', $content ) ) {
+		$content = trim( $content );
+		if ( str_starts_with( $content, self::NOTE_OPEN ) && str_ends_with( $content, self::NOTE_CLOSE ) ) {
 			return $content;
 		}
 
-		return self::NOTE_OPEN . "\n" . trim( $content ) . "\n" . self::NOTE_CLOSE;
+		return self::NOTE_OPEN . "\n" . $content . "\n" . self::NOTE_CLOSE;
 	}
 
 	/**
