@@ -13,7 +13,7 @@
     {"slug": "hs-manacost-inline-deck", "status": "active", "version": "1.0.1", "origin": "custom"},
     {"slug": "hs-tooltip", "status": "active", "version": "1.1.16", "origin": "custom"},
     {"slug": "koloda-content-shortcodes", "status": "active", "version": "1.0.0", "origin": "custom"},
-    {"slug": "koloda-vip-locker", "status": "active", "version": "4.0.3", "origin": "custom"},
+    {"slug": "koloda-vip-locker", "status": "active", "version": "4.0.4", "origin": "custom"},
     {"slug": "manacost-arena-feed", "status": "active", "version": "1.2.0", "origin": "custom"},
     {"slug": "manacost-shortcodes", "status": "active", "version": "1.1.0", "origin": "custom"},
     {"slug": "members", "status": "active", "version": "3.2.21", "origin": "wordpress.org"},

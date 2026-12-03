@@ -148,6 +148,70 @@ class KolodaImportGuardsTest(unittest.TestCase):
         self.assertIn("stopped_low_disk", source)
 
 
+class LockerServerUnlockTest(unittest.TestCase):
+    """The locked text and the code must never reach the page; grants are signed."""
+
+    def run_php(self, body: str) -> str:
+        script = f"""
+        define('ABSPATH', '/');
+        define('DAY_IN_SECONDS', 86400);
+        function wp_salt($s = '') {{ return 'unit-test-salt'; }}
+        function wp_unslash($v) {{ return $v; }}
+        function wp_json_encode($v) {{ return json_encode($v); }}
+        function is_ssl() {{ return true; }}
+        function svl_opt($k) {{ return 7; }}
+        function add_action(...$a) {{}}
+        require {json.dumps(str(LOCKER / "svl-unlock.php"))};
+        {body}
+        """
+        done = subprocess.run([PHP_BINARY, "-r", script], capture_output=True, text=True, check=False)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout.strip()
+
+    def test_grant_round_trip_and_forgery(self) -> None:
+        out = self.run_php("""
+        svl_unlock_grant('AbC123');
+        echo (int) svl_unlock_has_grant(' abc123 '), (int) svl_unlock_has_grant('other');
+        $good = $_COOKIE['svl_access'];
+        $_COOKIE['svl_access'] = substr($good, 0, -1) . (substr($good, -1) === 'a' ? 'b' : 'a');
+        echo (int) svl_unlock_has_grant('AbC123');
+        [$payload] = explode('.', $good);
+        $_COOKIE['svl_access'] = $payload . '.' . hash('sha256', $payload);
+        echo (int) svl_unlock_has_grant('AbC123');
+        $_COOKIE = ['vip_access_abc123' => 'true'];
+        echo (int) svl_unlock_has_grant('AbC123');
+        echo strpos($good, 'abc123') === false && stripos(base64_decode(strtr(explode('.', $good)[0], '-_', '+/')), 'abc123') === false ? 'H' : 'L';
+        """)
+        self.assertEqual(out, "1000" + "0" + "H")
+
+    def test_page_markup_carries_neither_code_nor_text(self) -> None:
+        main = (LOCKER / "simple-vip-locker.php").read_text(encoding="utf-8")
+        self.assertNotIn("svl-encoded-content", main)
+        self.assertNotIn("$encoded_content", main)
+        self.assertNotIn('data-code="<?php echo esc_attr($correct_code); ?>"', main)
+        self.assertNotIn("correctCode", main)
+        self.assertNotIn("vip_access_' + ", main)
+        self.assertIn("data-index=", main)
+        self.assertIn("rest_url('svl/v1/unlock')", main)
+        self.assertIn("require_once __DIR__ . '/svl-unlock.php';", main)
+
+    def test_unlock_route_checks_on_the_server(self) -> None:
+        src = (LOCKER / "svl-unlock.php").read_text(encoding="utf-8")
+        self.assertIn("register_rest_route('svl/v1', '/unlock'", src)
+        self.assertIn("'methods'             => 'POST'", src)
+        self.assertIn("hash_equals(svl_unlock_normalize_code($locker['code'])", src)
+        self.assertIn("post_password_required($post)", src)
+        self.assertIn("'httponly' => true", src)
+        self.assertIn("'no-store, private, max-age=0'", src)
+        self.assertIn("svl_unlock_rate_hit('fail', SVL_RATE_FAILS)", src)
+
+    def test_bot_and_magic_links_issue_signed_grants(self) -> None:
+        for name in ("svl-bot.php", "svl-magic.php"):
+            src = (LOCKER / name).read_text(encoding="utf-8")
+            self.assertIn("svl_unlock_grant($code)", src, name)
+            self.assertNotIn("($cookie_name, 'true'", src, name)
+
+
 class KolodaPluginsTest(unittest.TestCase):
     def test_locker_drops_koloda_home_redesign_and_defers_seo_to_indexpilot(self) -> None:
         main = (LOCKER / "simple-vip-locker.php").read_text(encoding="utf-8")

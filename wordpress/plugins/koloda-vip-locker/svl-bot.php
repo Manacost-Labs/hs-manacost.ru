@@ -302,7 +302,8 @@ function svl_bot_rest_redeem($request) {
         $access_source = 'magic';
     }
 
-    svl_bot_set_cookie($cookie_name, 'true', $expires);
+    // hs-manacost.ru: a signed, HttpOnly grant instead of the forgeable vip_access_<code> cookie.
+    svl_unlock_grant($code);
     svl_bot_set_cookie('kh_review_access_source', $access_source, $expires);
     svl_bot_set_cookie('vip_magic_status', 'success', time() + 60);
 

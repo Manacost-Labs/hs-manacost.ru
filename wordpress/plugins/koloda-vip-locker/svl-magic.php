@@ -87,7 +87,7 @@ function svl_magic_handle_url() {
     $cookie_name = 'vip_access_' . preg_replace('/[^a-z0-9]/', '', strtolower($code));
     $days = (int) (svl_opt('svl_cookie_days') ?: 7);
     if (!headers_sent()) {
-        setcookie($cookie_name, 'true', time() + $days * DAY_IN_SECONDS, '/');
+        svl_unlock_grant($code); // signed, HttpOnly grant (hs-manacost.ru)
         setcookie('kh_review_access_source', 'magic', time() + $days * DAY_IN_SECONDS, '/');
         setcookie('vip_magic_status', 'success', time() + 60, '/');
     }
