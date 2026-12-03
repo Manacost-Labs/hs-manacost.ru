@@ -52,3 +52,4 @@ body:has(.td-post-title > .td-module-meta-info) .mc-article-favorite:not(.mc-art
 .mc-article-favorite--meta [aria-pressed="true"] .mc-article-favorite__icon { fill: #f2c766; stroke: #f2c766; }
 .mc-article-favorite--meta .mc-article-favorite__status { position: absolute; z-index: 3; right: 0; bottom: calc(100% + 8px); width: max-content; max-width: min(280px, 100vw - 32px); padding: 6px 10px; border-radius: 6px; background: #0c121aeb; color: #fff; font: 500 12px/1.4 var(--mc-ui-body); }
 @media (max-width: 430px) { .mc-article-favorite.mc-article-favorite--meta .mc-ui-button { width: auto; } .mc-reader-ui.mc-article-favorite--meta { margin-left: 14px; } }
+.mc-article-favorite .mc-article-favorite__discuss { min-width: 0; }

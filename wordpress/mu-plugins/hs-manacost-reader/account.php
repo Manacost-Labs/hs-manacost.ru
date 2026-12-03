@@ -32,6 +32,10 @@ function hs_manacost_reader_account_icon( string $name ): string {
 		'crown'   => '<svg class="mc-reader__icon" viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="m4 8 4.25 3.25L12 5l3.75 6.25L20 8l-1.7 10H5.7L4 8Z"></path><path d="M6.25 20h11.5"></path></svg>',
 		'saved'   => '<svg class="mc-reader__icon" viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M6.5 3.75h11v16.5L12 16.5l-5.5 3.75V3.75Z"></path></svg>',
 		'back'    => '<svg class="mc-reader__icon" viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"></path></svg>',
+		'discuss' => '<svg class="mc-reader__icon" viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M4 5h16v11H9.5L5 19.5V16H4z"></path></svg>',
+		'reply'   => '<svg class="mc-reader__icon" viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M10 7.5 5 12l5 4.5M5 12h9a5 5 0 0 1 5 5v1.5"></path></svg>',
+		'search'  => '<svg class="mc-reader__icon" viewBox="0 0 24 24" focusable="false" aria-hidden="true"><circle cx="11" cy="11" r="6"></circle><path d="m20 20-4.5-4.5"></path></svg>',
+		'open'    => '<svg class="mc-reader__icon" viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M18 14v5.5H4.5V6H10"></path></svg>',
 	);
 
 	return $icons[ $name ] ?? '';
@@ -81,6 +85,19 @@ function hs_manacost_reader_guest_benefit( string $art, string $title, string $t
 	return '<li class="mc-reader__benefit">' . hs_manacost_reader_account_art( $art, 56 )
 		. '<div><h4 class="mc-reader__benefit-title">' . esc_html( $title ) . '</h4>'
 		. '<p class="mc-reader__benefit-text">' . esc_html( $text ) . '</p></div></li>';
+}
+
+/**
+ * Render one account section tab; the reader script owns selection and counts.
+ *
+ * @param string $name  Panel identifier.
+ * @param string $icon  Icon identifier.
+ * @param string $label Visible tab name.
+ */
+function hs_manacost_reader_account_tab( string $name, string $icon, string $label ): string {
+	$selected = 'favorites' === $name;
+	return '<button class="mc-reader__tab" type="button" role="tab" id="mc-reader-tab-' . esc_attr( $name ) . '" aria-controls="mc-reader-panel-' . esc_attr( $name ) . '" aria-selected="' . ( $selected ? 'true' : 'false' ) . '" data-reader-tab="' . esc_attr( $name ) . '"' . ( $selected ? '' : ' tabindex="-1" hidden' ) . '>'
+		. hs_manacost_reader_account_icon( $icon ) . '<span>' . esc_html( $label ) . '</span><em data-reader-count="' . esc_attr( $name ) . '"></em>' . ( $selected ? '' : '<i class="mc-reader__new" data-reader-new role="img" aria-label="есть новые ответы" hidden></i>' ) . '</button>';
 }
 
 /**
@@ -138,12 +155,22 @@ function hs_manacost_reader_account_shell( array $config = array() ): string {
 		. '<p class="mc-reader__status" data-reader-status role="status" aria-live="polite">Проверяем вход…</p>'
 		. '<div class="mc-reader__actions" data-reader-actions></div></div>'
 		. '<section class="mc-reader__profile" aria-labelledby="mc-reader-profile-title" data-reader-profile-overview hidden>'
-		. '<div class="mc-reader__profile-banner" aria-hidden="true"></div>'
-		. '<div class="mc-reader__identity-wrap"><div class="mc-reader__avatar" role="img" aria-label="Фото профиля">'
-		. '<img data-reader-avatar-image alt="" hidden><span data-reader-avatar-placeholder aria-hidden="true">М</span></div>'
-		. '<div class="mc-reader__identity-copy"><div class="mc-reader__identity-line"><h2 id="mc-reader-profile-title" class="mc-reader__identity" data-reader-identity></h2><span class="mc-reader__paid-badge" data-reader-paid role="img" aria-label="Платный подписчик" title="Платный подписчик" hidden>' . hs_manacost_reader_account_icon( 'crown' ) . '<span>Платный подписчик</span></span><span class="mc-reader__admin-badge" data-reader-administrator hidden>Администратор</span></div>'
-		. '<p class="mc-reader__bio" data-reader-preview-bio></p><div class="mc-reader__social-marks">' . hs_manacost_reader_author_mark( 'twitch' ) . hs_manacost_reader_author_mark( 'youtube' ) . '</div><div class="mc-reader__profile-controls"><aside class="mc-reader__class-mark" aria-label="Любимый класс"><img class="mc-reader__crest" data-reader-class-crest alt="" width="36" height="36" hidden><div><p>Любимый класс</p><strong data-reader-preview-class></strong></div></aside><button class="mc-reader__button mc-reader__edit-button mc-ui-button mc-ui-button--secondary" data-reader-open-editor type="button">' . hs_manacost_reader_account_icon( 'edit' ) . '<span>Изменить профиль</span></button></div><p class="mc-reader__draft-note" data-reader-preview-label hidden role="status" aria-live="polite"></p></div></div></section>'
-			. '<section class="mc-reader__favorites" aria-labelledby="mc-reader-favorites-title" data-reader-favorites hidden><header class="mc-reader__favorites-head"><h2 id="mc-reader-favorites-title">' . hs_manacost_reader_account_icon( 'saved' ) . '<span>Сохранённые статьи</span></h2></header><span class="mc-reader__favorites-sentinel" data-reader-favorites-sentinel aria-hidden="true"></span><p class="mc-reader__favorites-status" data-reader-favorites-status role="status" aria-live="polite"></p><ul class="mc-reader__favorites-list" data-reader-favorites-list></ul><button class="mc-reader__button mc-ui-button mc-ui-button--secondary" data-reader-favorites-more type="button" hidden>Показать ещё</button></section>'
+		. '<div class="mc-reader__identity-wrap"><div class="mc-reader__face"><div class="mc-reader__avatar" role="img" aria-label="Фото профиля">'
+		. '<img data-reader-avatar-image alt="" hidden><span data-reader-avatar-placeholder aria-hidden="true">М</span></div></div>'
+		. '<div class="mc-reader__identity-copy"><h2 id="mc-reader-profile-title" class="mc-reader__identity" data-reader-identity></h2>'
+		. '<div class="mc-reader__tags"><span class="mc-reader__class-mark" title="Любимый класс"><span class="mc-reader__sr">Любимый класс: </span><img class="mc-reader__crest" data-reader-class-crest alt="" width="22" height="22" hidden><strong data-reader-preview-class></strong></span>'
+		. '<span class="mc-reader__paid-badge" data-reader-paid role="img" aria-label="Подписчик Boosty" title="Платный подписчик" hidden>' . hs_manacost_reader_account_icon( 'crown' ) . '<span>Подписчик Boosty</span></span><span class="mc-reader__admin-badge" data-reader-administrator hidden>Администратор</span>'
+		. '<span class="mc-reader__social-marks">' . hs_manacost_reader_author_mark( 'twitch' ) . hs_manacost_reader_author_mark( 'youtube' ) . '</span></div>'
+		. '<p class="mc-reader__bio" data-reader-preview-bio></p><p class="mc-reader__draft-note" data-reader-preview-label hidden role="status" aria-live="polite"></p></div>'
+		. '<div class="mc-reader__profile-controls"><button class="mc-reader__button mc-reader__edit-button mc-ui-button" data-reader-open-editor type="button">' . hs_manacost_reader_account_icon( 'edit' ) . '<span>Изменить профиль</span></button>'
+		. '<a class="mc-reader__button mc-ui-button mc-ui-button--secondary" data-reader-public-profile hidden>' . hs_manacost_reader_account_icon( 'open' ) . '<span>Публичный профиль</span></a></div></div>'
+		. '<dl class="mc-reader__stats" data-reader-stats hidden><div><dt>закладок</dt><dd data-reader-stat="favorites">0</dd></div><div><dt>комментариев</dt><dd data-reader-stat="comments">0</dd></div><div><dt>реакций</dt><dd data-reader-stat="reactions">0</dd></div></dl></section>'
+		. '<section class="mc-reader__favorites" aria-labelledby="mc-reader-sections-title" data-reader-favorites hidden><h2 id="mc-reader-sections-title" class="mc-reader__sr">Закладки и комментарии</h2><div class="mc-reader__sections"><div class="mc-reader__seg" role="tablist" aria-label="Разделы кабинета">'
+		. hs_manacost_reader_account_tab( 'favorites', 'saved', 'Закладки' ) . hs_manacost_reader_account_tab( 'comments', 'discuss', 'Комментарии' ) . '</div>'
+		. '<label class="mc-reader__search" data-reader-search>' . hs_manacost_reader_account_icon( 'search' ) . '<input type="search" data-reader-favorites-search placeholder="Поиск по закладкам" aria-label="Поиск по закладкам" autocomplete="off"></label></div>'
+		. '<div id="mc-reader-panel-favorites" role="tabpanel" aria-labelledby="mc-reader-tab-favorites" data-reader-panel="favorites"><span class="mc-reader__favorites-sentinel" data-reader-favorites-sentinel aria-hidden="true"></span><p class="mc-reader__favorites-status" data-reader-favorites-status role="status" aria-live="polite"></p><ul class="mc-reader__favorites-list" data-reader-favorites-list></ul><button class="mc-reader__button mc-ui-button mc-ui-button--secondary" data-reader-favorites-more type="button" hidden>Показать ещё</button></div>'
+		. '<div id="mc-reader-panel-comments" role="tabpanel" aria-labelledby="mc-reader-tab-comments" data-reader-panel="comments" hidden><section class="mc-reader__activity" data-reader-replies-block hidden><h3>' . hs_manacost_reader_account_icon( 'reply' ) . 'Вам ответили</h3><ul data-reader-replies></ul></section>'
+		. '<section class="mc-reader__activity" data-reader-mine-block hidden><h3>' . hs_manacost_reader_account_icon( 'discuss' ) . 'Мои комментарии</h3><ul data-reader-mine></ul></section><p class="mc-reader__favorites-status" data-reader-activity-status role="status" aria-live="polite"></p></div></section>'
 		. '<form class="mc-reader__workspace" data-reader-profile-editor hidden aria-labelledby="mc-reader-editor-title">'
 		. '<div class="mc-reader__editor-head"><div><h2 id="mc-reader-editor-title">Настройки профиля</h2></div><button class="mc-reader__button mc-ui-button mc-ui-button--text" data-reader-cancel-editor type="button">' . hs_manacost_reader_account_icon( 'close' ) . '<span>Закрыть</span></button></div>'
 		. '<p class="mc-reader__editor-status" data-reader-editor-status role="status" aria-live="polite"></p>'

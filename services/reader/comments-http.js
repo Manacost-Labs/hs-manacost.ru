@@ -146,15 +146,34 @@ export function createCommentRoutes({ community, store, profiles, identity, vali
       reactions: reactions.get(item.id) }, paid.get(item.author?.id), admins.get(item.author?.id))) });
   }
 
+  // Private account summary: only articles that are still public are listed.
+  async function activity(url, id, signal) {
+    if (url.search) fail(400, 'invalid_input');
+    if (!store.getSession(id)) fail(401, 'not_authenticated');
+    const session = await reader(id, signal);
+    const own = comments.activity(session.userId, { limit: 10 });
+    const ids = [...new Set([...own.comments, ...own.replies].map(item => item.postId))];
+    const articles = ids.length ? await editorial.get(ids, signal) : new Map();
+    signal.throwIfAborted();
+    requireSameSession(store, id, session, signal);
+    const located = item => {
+      const article = articles.get(item.postId);
+      return article?.allowed === true ? [{ ...item, title: article.title, path: article.path }] : [];
+    };
+    return json(200, { totals: own.totals, comments: own.comments.flatMap(located), replies: own.replies.flatMap(located) });
+  }
+
   return async (request, url, id, signal) => {
     const publicMatch = url.pathname.match(publicRoute);
     const threadMatch = url.pathname.match(/^\/reader-api\/v1\/threads\/([1-9][0-9]{0,15})\/comments$/);
     const removeMatch = url.pathname.match(commentRoute);
     const exportRoute = url.pathname === '/reader-api/v1/community/export';
     const eraseRoute = url.pathname === '/reader-api/v1/community/profile';
-    if (!publicMatch && !threadMatch && !removeMatch && !exportRoute && !eraseRoute) return null;
+    const activityRoute = url.pathname === '/reader-api/v1/community/activity';
+    if (!publicMatch && !threadMatch && !removeMatch && !exportRoute && !eraseRoute && !activityRoute) return null;
     try {
       if (publicMatch) return await publicProfile(request, url, publicMatch, signal);
+      if (activityRoute) return request.method === 'GET' ? await activity(url, id, signal) : null;
       if (threadMatch) return await thread(request, url, Number(threadMatch[1]), id, signal);
       if (eraseRoute && request.method === 'PUT') {
         if (!store.getSession(id)) fail(401, 'not_authenticated');

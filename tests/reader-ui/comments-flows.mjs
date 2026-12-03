@@ -69,6 +69,9 @@ const release = (kind, status, value) => {
   json(request.response, status, value);
 };
 const server = createServer(async (request, response) => {
+  // Decorative reader art and small class crests are static plugin files.
+  const readerArt = /^\/wp-content\/mu-plugins\/hs-manacost-reader\/((?:art|class-icons\/small)\/[a-z0-9-]+\.webp)$/.exec(request.url || '');
+  if (readerArt) { response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${plugin}/${readerArt[1]}`)); return; }
   const asset = assets.get(request.url);
   if (asset) { response.writeHead(200, { 'content-type': asset[0] }); response.end(asset[1]); return; }
   if (request.url === '/') {
@@ -187,7 +190,7 @@ try {
   release('comments', 200, { items: [
     row({ status: 'pending', body: 'Мой ожидающий после профиля', author: author({ profileUrl: null, avatarUrl: null, avatarVersion: null, paidSubscriber: false }) }),
   ], nextCursor: null });
-  await page.getByText('Комментариев пока нет. Начните обсуждение.', { exact: true }).waitFor();
+  await page.getByText('Здесь пока тихо. Начните обсуждение первым — вопросы по статье тоже сюда.', { exact: true }).waitFor();
   assert.equal(await page.getByText('Мой ожидающий после профиля').count(), 0);
   release('me', 200, me());
   await page.getByText('Мой ожидающий после профиля').waitFor();
@@ -206,7 +209,7 @@ try {
     colorScheme: getComputedStyle(root).colorScheme,
     composerBackground: getComputedStyle(root.querySelector('[data-comments-form]')).backgroundColor,
   })), {
-    background: 'rgba(0, 0, 0, 0)', color: 'rgb(39, 56, 67)', colorScheme: 'light', composerBackground: 'rgba(0, 0, 0, 0)',
+    background: 'rgba(0, 0, 0, 0)', color: 'rgb(39, 56, 67)', colorScheme: 'light', composerBackground: 'rgb(255, 255, 255)',
   });
   assert.equal(await page.getByText('Мой ожидающий').count(), 1);
   assert.equal(await page.getByText('Чужой ожидающий').count(), 0);
@@ -219,7 +222,7 @@ try {
   assert.equal(await page.locator('[data-comments-body]').evaluate(element => element.value), '');
   assert.equal(await page.locator('[data-comments-consent]').count(), 0, 'publication does not require a separate checkbox');
   assert.equal(await page.getByRole('button', { name: 'Повторить отправку' }).isHidden(), true);
-  assert.equal(await page.locator('[data-comments-form]').isHidden(), true);
+  assert.equal(await page.locator('[data-mc-comments]').getAttribute('data-guest'), '', 'the composer falls back to the write-first guest form');
   assert.equal(await page.getByRole('link', { name: 'Войти через HearthPulse' }).isVisible(), true);
 
   // 3. A 409 preserves text but fetches a newer profile version; the next fresh submit gets a fresh operation ID.
@@ -237,16 +240,16 @@ try {
   // 4. Real delayed HTTP bodies completing after bfcache lifecycle events cannot restore rows or private state.
   hold = { me: false, comments: true, profile: false }; comments = [row({ body: 'Старое приватное' })];
   await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => document.querySelector('[data-comments-form]').hidden === false);
+  await page.waitForFunction(() => !document.querySelector('[data-mc-comments]').hasAttribute('data-guest'));
   assert.equal(held.comments.length, 1, 'initial comments body must remain genuinely in flight');
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
-  assert.equal(await page.locator('[data-comments-form]').isHidden(), true);
+  assert.equal(await page.locator('[data-mc-comments]').getAttribute('data-guest'), '');
   release('comments', 200, { items: [row({ body: 'Старое приватное' })], nextCursor: null }); // Deliberately complete the stale body after pagehide.
   hold.me = true;
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
-  await page.waitForFunction(() => document.querySelector('[data-comments-form]').hidden === true);
+  await page.waitForFunction(() => document.querySelector('[data-mc-comments]').hasAttribute('data-guest'));
   release('me', 200, me(10)); // The restored generation gets its own delayed /me body.
-  await page.getByLabel('Комментарий').waitFor();
+  await page.waitForFunction(() => !document.querySelector('[data-mc-comments]').hasAttribute('data-guest'));
   assert.ok(held.comments.length >= 1, 'the restored page must request its own comments');
   release('comments', 200, { items: [row({ body: 'Старое приватное' })], nextCursor: null });
   await page.waitForFunction(() => document.querySelector('[data-comments-list]').textContent.includes('Старое приватное'));

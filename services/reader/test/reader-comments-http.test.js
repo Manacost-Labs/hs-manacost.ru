@@ -174,3 +174,35 @@ test('own deletion/export/erasure are authorized and clear public snapshots and 
   assert.equal(page.items[0].body, null); assert.equal(page.items[0].author, null);
   assert.equal((await f.call('/reader-api/v1/me', { headers: user.headers })).status, 200);
 });
+
+test('account activity lists own comments, replies from others and totals for public articles only', async t => {
+  const f = fixture(t); const user = await f.reader('one'); const other = await f.reader('two');
+  assert.equal((await f.call('/reader-api/v1/community/activity')).status, 401);
+  assert.equal((await f.call('/reader-api/v1/community/activity?x=1', { headers: user.headers })).status, 400);
+  const empty = await (await f.call('/reader-api/v1/community/activity', { headers: user.headers })).json();
+  assert.deepEqual(empty, { totals: { comments: 0, reactions: 0 }, comments: [], replies: [] });
+  const { comment } = await (await f.submit(user)).json();
+  const answer = await f.submit(other, { body: 'Согласен, спасибо', parentId: comment.id });
+  assert.equal(answer.status, 201);
+  f.comments.reactions.set('two', comment.id, 'like');
+  const own = await (await f.call('/reader-api/v1/community/activity', { headers: user.headers })).json();
+  assert.deepEqual(own.totals, { comments: 1, reactions: 1 });
+  assert.equal(own.comments.length, 1);
+  assert.equal(own.comments[0].id, comment.id);
+  assert.equal(own.comments[0].title, 'Пилот');
+  assert.equal(own.comments[0].path, '/pilot/');
+  assert.equal(own.comments[0].replies, 1);
+  assert.equal(own.comments[0].reactions, 1);
+  assert.equal(own.replies.length, 1);
+  assert.equal(own.replies[0].body, 'Согласен, спасибо');
+  assert.equal(own.replies[0].author.name, 'Читатель');
+  assert.equal(own.replies[0].author.profileUrl, `/account/?reader=${other.me.profile.id}`);
+  assert.ok(!JSON.stringify(own).includes('"two"') && !JSON.stringify(own).includes('"one"'), 'upstream subjects stay private');
+  const theirs = await (await f.call('/reader-api/v1/community/activity', { headers: other.headers })).json();
+  assert.equal(theirs.comments.length, 1);
+  assert.equal(theirs.replies.length, 0, 'a reader never sees replies addressed to someone else');
+  f.editorial.get = async ids => new Map(ids.map(postId => [postId, { postId, allowed: false }]));
+  const hidden = await (await f.call('/reader-api/v1/community/activity', { headers: user.headers })).json();
+  assert.deepEqual([hidden.comments.length, hidden.replies.length], [0, 0], 'unpublished articles drop out of the account lists');
+  assert.equal((await f.call('/reader-api/v1/community/activity', { method: 'POST', headers: user.headers })).status, 404);
+});

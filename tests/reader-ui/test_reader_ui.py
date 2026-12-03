@@ -220,13 +220,15 @@ echo json_encode($GLOBALS['assets']);'''
         # Privacy controls now live only in the account bundle instead of every
         # article. The guard grew by 8 KB for the comment send/reaction motion
         # and in-place reaction updates, then by 8 KB for the account guest
-        # invitation, account menu icons and the cover save chip; keep it tight.
-        self.assertLessEqual(sum(path.stat().st_size for path in assets), 172_000)
+        # invitation, account menu icons and the cover save chip. The deck-feed
+        # account (covers, search, comment activity) and the write-first comment
+        # invitation added about 18 KB at the owner's request; keep it tight.
+        self.assertLessEqual(sum(path.stat().st_size for path in assets), 192_000)
         self.assertLessEqual((PHP.parent / 'bootstrap.js').stat().st_size, 2_500)
         # Loaded on every public page, so it keeps its own small guard.
         self.assertLessEqual((PHP.parent / 'header-session.js').stat().st_size, 2_700)
-        self.assertLessEqual((PHP.parent / 'comments.js').stat().st_size, 35_700)
-        self.assertLessEqual((PHP.parent / 'comments.css').stat().st_size, 16_000)
+        self.assertLessEqual((PHP.parent / 'comments.js').stat().st_size, 39_500)
+        self.assertLessEqual((PHP.parent / 'comments.css').stat().st_size, 18_500)
 
     @classmethod
     def setUpClass(cls):
@@ -244,7 +246,7 @@ echo json_encode($GLOBALS['assets']);'''
             html = subprocess.run(['php', '-r', setup, str(PHP)], capture_output=True, text=True, check=True).stdout
             for removed in ('Данные обсуждений', 'Профиль в комментариях', 'Профиль Манакоста не изменяет', 'Личная подборка', 'data-reader-publish-profile'):
                 self.assertNotIn(removed, html)
-            for retained in ('Личный кабинет', 'Сохранённые статьи', 'data-reader-save-profile', 'data-reader-avatar-input'):
+            for retained in ('Личный кабинет', 'Закладки', 'data-reader-save-profile', 'data-reader-avatar-input'):
                 self.assertIn(retained, html)
     def test_account_headings_and_live_status_are_semantic(self):
         self.assertNotIn('mc-reader__masthead-kicker', self.php)
@@ -263,13 +265,19 @@ echo json_encode($GLOBALS['assets']);'''
         self.assertIn('aria-labelledby="mc-reader-profile-title"', self.php)
         self.assertIn('data-reader-status role="status" aria-live="polite"', self.php)
 
-    def test_saved_articles_follow_the_profile_without_a_tab_switcher(self):
+    def test_saved_articles_follow_the_profile_and_only_switch_with_comments(self):
+        # The profile is never a tab: saved articles stay under it. The deck-feed
+        # redesign (owner choice, 2026-12) switches only bookmarks and comments.
         self.assertIn('data-reader-profile-overview', self.php)
         self.assertIn('data-reader-favorites', self.php)
         self.assertIn('data-reader-favorites-sentinel', self.php)
         self.assertLess(self.php.index('data-reader-profile-overview'), self.php.index('data-reader-favorites'))
-        for obsolete_tab_markup in ('data-reader-tabs', 'data-reader-tab-profile', 'data-reader-tab-favorites', 'role="tablist"', 'role="tabpanel"'):
+        for obsolete_tab_markup in ('data-reader-tabs', 'data-reader-tab-profile', 'data-reader-tab-favorites'):
             self.assertNotIn(obsolete_tab_markup, self.php)
+        self.assertIn("hs_manacost_reader_account_tab( 'favorites'", self.php)
+        self.assertIn("hs_manacost_reader_account_tab( 'comments'", self.php)
+        self.assertIn('/reader-api/v1/community/activity', self.js)
+        self.assertIn('/wp-json/manacost-reader/v1/cards', self.js)
 
     def test_comment_data_controls_do_not_clutter_account_or_composer(self):
         comments_php = (PHP.parent / 'comments.php').read_text()

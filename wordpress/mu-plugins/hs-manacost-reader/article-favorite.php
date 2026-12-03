@@ -24,10 +24,11 @@ function hs_reader_article_favorite_shell( int $post_id ): string {
 		return '';
 	}
 	$login = '/reader-auth/start?returnTo=' . rawurlencode( $article['path'] );
-	return '<aside class="mc-reader-ui mc-article-favorite" data-mc-article-favorite data-post-id="' . esc_attr( (string) $post_id ) . '" aria-label="Избранное">'
+	return '<aside class="mc-reader-ui mc-article-favorite" data-mc-article-favorite data-post-id="' . esc_attr( (string) $post_id ) . '" aria-label="Сохранить или обсудить статью">'
 		. '<button class="mc-ui-button mc-ui-button--secondary mc-article-favorite__button" data-favorite-toggle type="button" aria-pressed="false">'
 		. hs_reader_article_favorite_icon() . '<span data-favorite-label>Сохранить статью</span></button>'
 		. '<a class="mc-ui-button mc-ui-button--secondary" data-favorite-login href="' . esc_attr( $login ) . '" rel="nofollow" hidden>Войти через HearthPulse</a>'
+		. ( function_exists( 'hs_reader_comment_article' ) && true === hs_reader_comment_article( $post_id )['allowed'] ? '<a class="mc-ui-button mc-ui-button--secondary mc-article-favorite__button mc-article-favorite__discuss" href="#reader-comments"><svg class="mc-article-favorite__icon" viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M4 5h16v11H9.5L5 19.5V16H4z"></path></svg><span>Обсудить</span></a>' : '' )
 		. '<p class="mc-article-favorite__status" data-favorite-status role="status" aria-live="polite"></p></aside>';
 }
 
