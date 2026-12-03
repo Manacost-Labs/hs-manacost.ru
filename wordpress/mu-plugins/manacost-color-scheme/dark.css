@@ -50,7 +50,9 @@ html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) 
 	color: var(--hs-dark-ink-2);
 }
 
-html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) :is(.td-container-wrap, .tdc-row, .td-ss-main-sidebar, .td-ss-row, .td-pb-row) {
+/* Rows stay transparent as in the light theme: an opaque row painted over block titles that overflow the row above
+   (home «Поля сражений»). The frame above already carries the surface colour. */
+html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) :is(.td-container-wrap, .td-ss-main-sidebar) {
 	background-color: var(--hs-dark-surface);
 }
 

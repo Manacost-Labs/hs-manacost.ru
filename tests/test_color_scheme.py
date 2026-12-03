@@ -192,6 +192,13 @@ class DarkStylesheetContractTest(unittest.TestCase):
             self.assertNotIn("filter:", body)
 
 
+    def test_layout_rows_keep_the_light_theme_transparency(self) -> None:
+        # Block titles overflow their Newspaper row (home «Поля сражений»); an opaque dark row painted over them.
+        for selector_list, body in self.rules():
+            if "background" in body:
+                self.assertNotRegex(selector_list, r"\.(tdc-row|td-pb-row|td-ss-row|vc_row)\b", selector_list)
+
+
 class ToggleScriptContractTest(unittest.TestCase):
     def test_toggle_is_an_accessible_button_with_persisted_choice(self) -> None:
         source = TOGGLE_JS.read_text(encoding="utf-8")

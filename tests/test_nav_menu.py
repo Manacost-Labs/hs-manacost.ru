@@ -174,5 +174,13 @@ class NavMenuTest(unittest.TestCase):
         for declaration in ("max-width: 100%", "left: 0", "right: 0"):
             self.assertIn(declaration, block.group(1))
 
+    def test_desktop_items_share_the_strip_instead_of_fixed_padding(self):
+        # Fixed padding sized for Roboto let the wider Mac system font run «Кабинет» under the search button.
+        css = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+        desktop = css.split("@media (min-width: 1019px) {", 1)[1].split("@media (max-width: 1018px)", 1)[0]
+        self.assertRegex(desktop, r"#td-header-menu \.sf-menu \{[^}]*width: 100% !important")
+        self.assertRegex(desktop, r"#td-header-menu \.sf-menu > li:not\(\.hs-nav-home\) \{[^}]*flex: 1 1 auto")
+        self.assertRegex(desktop, r"li\.menu-item-has-children > a > i\.td-icon-menu-down \{[^}]*position: static !important")
+
 if __name__ == "__main__":
     unittest.main()

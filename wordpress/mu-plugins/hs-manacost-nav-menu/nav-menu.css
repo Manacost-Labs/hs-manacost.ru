@@ -133,8 +133,34 @@
 		float: none;
 	}
 
-	.td-header-wrap .td-header-menu-wrap .sf-menu {
+	/* The list fills the strip up to search and the items share its free space. manacost-site-navigation.css sizes the
+	   list to 100% - 144px with fixed 9px padding, which only fits Roboto: San Francisco on a Mac sets the same caps
+	   ~7% wider and pushed «Кабинет» under the search button. Now any system font keeps at least 4px around the text. */
+	.td-header-wrap .td-header-menu-wrap #td-header-menu .sf-menu {
 		inline-size: 100% !important;
+		width: 100% !important;
+		column-gap: 0;
+	}
+
+	.td-header-wrap .td-header-menu-wrap #td-header-menu .sf-menu > li:not(.hs-nav-home) {
+		flex: 1 1 auto;
+	}
+
+	.td-header-wrap .td-header-menu-wrap #td-header-menu .sf-menu > li:not(.hs-nav-home) > a {
+		justify-content: center;
+		padding-inline: 4px;
+		text-align: center;
+		white-space: nowrap;
+	}
+
+	/* Keep the dropdown arrow beside its centred label instead of on the item's right edge. */
+	.td-header-wrap .td-header-menu-wrap #td-header-menu .sf-menu > li.menu-item-has-children > a {
+		padding-right: 4px !important;
+	}
+
+	.td-header-wrap .td-header-menu-wrap #td-header-menu .sf-menu > li.menu-item-has-children > a > i.td-icon-menu-down {
+		position: static !important;
+		margin: 0 !important;
 	}
 
 	.td-header-wrap .td-header-menu-wrap .header-search-wrap {
