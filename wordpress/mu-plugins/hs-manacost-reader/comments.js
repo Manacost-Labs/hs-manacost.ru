@@ -7,7 +7,12 @@
   const postId = Number(root.dataset.postId);
   if (!Number.isSafeInteger(postId)) return;
   const endpoint = `/reader-api/v1/threads/${postId}/comments`;
+  // The theme prints comments after related posts; readers rarely get that far.
+  const related = [...document.querySelectorAll('.td_block_related_posts')].find(node => node.parentElement?.contains(root) && node.compareDocumentPosition(root) & 4);
+  if (related) { related.before(root); if (location.hash === '#reader-comments') root.scrollIntoView(); }
   const $ = selector => root.querySelector(selector);
+  const total = $('[data-comments-total]'), starters = $('[data-comments-starters]'), draftKey = 'hs-reader-comment-draft';
+  const classes = new Set('death-knight demon-hunter druid hunter mage paladin priest rogue shaman warlock warrior'.split(' '));
   const status = $('[data-comments-status]'), list = $('[data-comments-list]');
   const form = $('[data-comments-form]'), body = $('[data-comments-body]');
   const submit = $('[data-comments-submit]');
@@ -66,6 +71,29 @@
     offerLogin: () => offerLogin('поставить реакцию'),
   });
   function offerLogin(goal) { login.hidden = false; say(`Войдите через HearthPulse, чтобы ${goal}.`); login.querySelector('a')?.focus(); }
+  function guestMode(on) { root.toggleAttribute('data-guest', on); submit.textContent = on ? 'Войти и опубликовать' : 'Опубликовать'; }
+  // Guests write first; the draft survives the HearthPulse round trip in this tab.
+  function stashDraft() {
+    const text = body.value.trim();
+    if (Array.from(text).length < 2) { say('Напишите хотя бы пару слов.'); body.focus(); return; }
+    try { sessionStorage.setItem(draftKey, JSON.stringify({ postId, body: text, parentId, at: Date.now() })); } catch { /* Login still works without a saved draft. */ }
+    location.assign(login.querySelector('a').href);
+  }
+  function restoreDraft() {
+    let draft = null;
+    try { draft = JSON.parse(sessionStorage.getItem(draftKey)); } catch { return; }
+    const fresh = Date.now() - draft?.at < 36e5;
+    // A draft for another article waits for that article; stale drafts are dropped.
+    if (draft?.postId === postId || !fresh) try { sessionStorage.removeItem(draftKey); } catch { /* Read-only storage. */ }
+    if (draft?.postId !== postId || typeof draft.body !== 'string' || !fresh || body.value) return;
+    body.value = draft.body.slice(0, 1000);
+    if (uuid.test(draft.parentId || '')) {
+      const parent = rows.find(item => item.id === draft.parentId && visibleRow(item));
+      parentId = draft.parentId; reply.textContent = parent ? `Ответ для ${parent.author.name}` : 'Ответ на комментарий'; reply.hidden = cancel.hidden = false;
+    }
+    controls();
+    if (me) { say('Вы вошли — текст на месте. Нажмите «Опубликовать».'); body.focus(); }
+  }
 
   function controls() {
     const locked = busy || Boolean(retryPayload);
@@ -91,6 +119,7 @@
     if (!count) return;
     const length = Array.from(body.value).length;
     count.textContent = `${length} / 1000`;
+    if (starters) starters.hidden = length > 0 || body.disabled;
     count.dataset.state = length >= 1000 ? 'limit' : length >= 900 ? 'warn' : length ? 'typing' : 'empty';
   }
   function revokeAttachmentPreview() {
@@ -121,7 +150,7 @@
   function resetPrivate() {
     me = null; csrf = ''; busy = false; attachmentUploading = false; commentingBlocked = false; community?.reset(); clearDraft();
     composerIdentity?.replaceChildren();
-    form.hidden = true; login.hidden = false;
+    form.hidden = login.hidden = false; guestMode(true);
     rows = rows.filter(item => item.status !== 'pending'); render();
   }
   function invalidate() {
@@ -187,7 +216,7 @@
     return valid(item) && item.status !== 'deleted' && (item.status !== 'pending' || (me && item.author.id === me.id));
   }
   function showThreadStatus() {
-    say(commentingBlocked ? blockedText : rows.some(visibleRow) ? '' : 'Комментариев пока нет. Начните обсуждение.');
+    say(commentingBlocked ? blockedText : rows.some(visibleRow) ? '' : 'Здесь пока тихо. Начните обсуждение первым — вопросы по статье тоже сюда.');
   }
   function avatar(author) {
     if (typeof author.avatarVersion === 'string' && /^[A-Za-z0-9_-]{32}$/.test(author.avatarVersion)
@@ -251,7 +280,14 @@
     else {
       const header = element('header', 'mc-comments__identity');
       const author = element('a', 'mc-comments__author'); author.href = item.author.profileUrl;
-      author.append(avatarNode(item.author.name, avatar(item.author)));
+      const face = element('span', 'mc-comments__face'), favorite = item.author.favoriteClass;
+      face.append(avatarNode(item.author.name, avatar(item.author)));
+      if (classes.has(favorite)) {
+        const crest = element('img', 'mc-comments__crest'); crest.alt = ''; crest.width = crest.height = 22; crest.loading = 'lazy';
+        crest.src = `/wp-content/mu-plugins/hs-manacost-reader/class-icons/small/${favorite.replace('-', '')}.webp`;
+        crest.addEventListener('error', () => crest.remove(), { once: true }); face.append(crest);
+      }
+      author.append(face);
       const identityText = element('span', 'mc-comments__identity-text');
       identityText.append(element('span', 'mc-comments__name', item.author.name));
       if (item.author.hasTwitch) identityText.append(authorBadge('twitch', 'Автор ведёт Twitch'));
@@ -279,7 +315,6 @@
       button.addEventListener('click', callback); actions.append(button);
     }
     if (item.status === 'published' && !item.parentId) action('reply', 'Ответить', () => {
-      if (!me) { offerLogin('ответить'); return; }
       if (commentingBlocked) { say(blockedText); return; }
       parentId = item.id; reply.textContent = `Ответ для ${item.author.name}`;
       reply.hidden = cancel.hidden = false; body.focus();
@@ -291,7 +326,7 @@
   // Row signature; community-ui owns controls.
   function rowFields(item) {
     const a = item.author || {}, f = item.attachment || {};
-    return [item.status, item.version, item.parentId, item.createdAt, item.body, a.id, a.name, a.profileUrl, a.avatarUrl, a.avatarVersion,
+    return [item.status, item.version, item.parentId, item.createdAt, item.body, a.id, a.name, a.profileUrl, a.avatarUrl, a.avatarVersion, a.favoriteClass,
       a.hasTwitch, a.hasYoutube, a.administrator, a.paidSubscriber, f.id, f.width, f.height, f.url, Boolean(me && a.id === me.id)];
   }
   // Restore the same control, then the first action.
@@ -325,6 +360,8 @@
     }
     while (anchor) { const extra = anchor; anchor = anchor.nextElementSibling; extra.remove(); }
     more.hidden = !cursor; controls(); animateRows = threadLoaded;
+    const published = next.filter(item => item.status === 'published').length;
+    if (total) { total.hidden = !published; total.textContent = published + (cursor ? '+' : ''); }
     community?.render();
     if (!activeRow || active.isConnected) return;
     (focusTarget(rendered.get(fallbackId)?.node, key) || (!form.hidden && !body.disabled ? body : login.querySelector('a')))?.focus({ preventScroll: true });
@@ -345,7 +382,7 @@
       || data.profile.version < 1 || typeof data.csrfToken !== 'string' || !data.csrfToken) throw new Error('profile_unavailable');
     me = data.profile; csrf = data.csrfToken;
     renderComposer();
-    form.hidden = false; login.hidden = true;
+    form.hidden = false; login.hidden = true; guestMode(false);
     render();
     if (threadLoaded) showThreadStatus();
   }
@@ -520,7 +557,8 @@
     }
   }
   form.addEventListener('submit', event => {
-    event.preventDefault(); if (!me || busy || retryPayload) return;
+    event.preventDefault(); if (!me) { stashDraft(); return; }
+    if (busy || retryPayload) return;
     if (commentingBlocked) { say(blockedText); return; }
     const payload = { body: body.value.trim(), parentId, operationId: crypto.randomUUID(), profileVersion: me.version, attachmentId: stagedAttachment?.id ?? null };
     if (Array.from(payload.body).length < 2 || Array.from(payload.body).length > 1000 || new TextEncoder().encode(JSON.stringify(payload)).length > 4096) {
@@ -531,10 +569,15 @@
   retry.addEventListener('click', () => { if (retryPayload) void send(retryPayload); });
   refreshProfile?.addEventListener('click', () => { void publishIdentity(); });
   body.addEventListener('input', updateCount);
+  starters?.addEventListener('click', event => {
+    const starter = event.target.closest('[data-comments-starter]');
+    if (!starter || body.value || body.disabled) return;
+    body.value = starter.dataset.commentsStarter; body.focus(); body.setSelectionRange(body.value.length, body.value.length); updateCount();
+  });
   body.addEventListener('paste', event => {
     const item = [...(event.clipboardData?.items || [])].find(candidate => attachmentTypes.has(candidate.type));
     const file = item?.getAsFile();
-    if (!file || busy || retryPayload || attachmentUploading) return;
+    if (!file || !me || busy || retryPayload || attachmentUploading) return;
     event.preventDefault();
     void stageAttachment(file);
   });
@@ -547,6 +590,7 @@
 
   async function start() {
     visible = true; invalidate(); resetPrivate();
+    form.hidden = true; // Guest or signed-in composer appears only once identity is known.
     threadLoaded = false; animateRows = false; reload.hidden = true;
     showLoading();
     const ticket = generation;
@@ -558,6 +602,7 @@
       if (error !== stale && current(ticket)) resetPrivate();
     }
     await commentsReady;
+    if (current(ticket)) restoreDraft();
   }
   function activate() {
     if (activated) return;

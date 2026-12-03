@@ -36,6 +36,9 @@ let meReads = 0;
 let reactionHydrations = 0;
 const articleFavoriteCsrf = 'f'.repeat(43);
 const server = createServer(async (req, res) => {
+  // Decorative reader art and small class crests are static plugin files.
+  const readerArt = /^\/wp-content\/mu-plugins\/hs-manacost-reader\/((?:art|class-icons\/small)\/[a-z0-9-]+\.webp)$/.exec(req.url || '');
+  if (readerArt) { res.writeHead(200, { 'Content-Type': 'image/webp' }); res.end(readFileSync(`${plugin}/${readerArt[1]}`)); return; }
   if (assets.has(req.url)) { res.writeHead(200, {'content-type': req.url.endsWith('css') ? 'text/css' : 'text/javascript'}); return res.end(assets.get(req.url)); }
   if (req.url === '/' || req.url === '/deferred') { const spacer = req.url === '/deferred' ? '<div style="height:2400px"></div>' : ''; res.writeHead(200, {'content-type':'text/html; charset=utf-8'}); return res.end(`<!doctype html><meta charset="utf-8"><meta name=viewport content="width=device-width"><link rel=stylesheet href=/theme.css><link rel=stylesheet href=/theme-boxed.css><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/comments.css><link rel=stylesheet href=/article-favorite.css><link rel=stylesheet href=/tailwind.css><body class="td-boxed-layout"><header class="td-container-wrap"></header><main class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-page-content">${spacer}<div class="td-post-content tagdiv-type">${favoriteShell}<p data-article-first>Отдельная тестовая статья для проверки обсуждения.</p><p>Здесь можно проверить отправку комментария и вложения.</p></div>${shell}</div></div></main><footer class="td-container-wrap"></footer><script src=/bootstrap.js></script><script src=/community-ui.js></script><script src=/comments.js></script><script src=/article-favorite.js></script>`); }
 	if (req.url.startsWith('/reader-api/v1/readers/')) { res.writeHead(200, {'content-type':'image/svg+xml'}); return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#19313e"/><text x="20" y="27" text-anchor="middle" font-size="20" fill="#eef3f5">М</text></svg>'); }
@@ -166,7 +169,7 @@ try {
       'the comment composer uses the same neutral border on every side');
     assert.equal(composerAccents.noticeLeftStyle, 'none', 'the profile notice has no decorative left marker');
     assert.equal(composerAccents.noticeLeftWidth, '0px', 'the profile notice reserves no width for a left marker');
-    assert.equal(composerAccents.radius, '8px', 'the generated Reader Tailwind layer must preserve the shared surface geometry');
+    assert.equal(composerAccents.radius, '4px', 'the composer uses the deck-feed card geometry');
     assert.equal(composerAccents.shadow, 'none', 'the comment composer must remain shadow-free');
     if (width === 390) {
       assert.ok(composerHeight < 560, `mobile composer remains compact: ${composerHeight}`);
@@ -184,6 +187,9 @@ try {
       assert.equal(await refreshProfile.isVisible(), true, `profile refresh has one visible and accessible label at ${width}px`);
       assert.equal(await page.getByRole('button', { name: 'Прикрепить изображение', exact: true }).isVisible(), true,
         `the compact image action retains an accessible name at ${width}px`);
+      // Quick starts sit between the field and the toolbar only while the draft is empty.
+      await page.getByLabel('Комментарий', { exact: true }).fill('Порядок фокуса');
+      assert.equal(await page.locator('[data-comments-starters]').isHidden(), true, 'quick starts hide once the reader types');
       await page.getByLabel('Комментарий', { exact: true }).focus();
       await page.keyboard.press('Tab');
       assert.equal(await page.locator('[data-comments-attachment-picker]').evaluate(node => node === document.activeElement), true);
@@ -192,6 +198,7 @@ try {
       await page.keyboard.press('Tab');
       assert.equal(await refreshProfile.evaluate(node => node === document.activeElement), true, `DOM and visual action order agree at ${width}px`);
       assert.ok(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle !== 'none'));
+      await page.getByLabel('Комментарий', { exact: true }).fill('');
     }
   }
   const profileSyncGeometry = await page.locator('.mc-comments__profile-sync').evaluate(node => {

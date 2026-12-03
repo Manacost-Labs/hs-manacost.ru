@@ -81,6 +81,9 @@ async function waitForQueuedRequest(queue, label) {
 
 reset();
 const server = createServer(async (request, response) => {
+  // Decorative reader art and small class crests are static plugin files.
+  const readerArt = /^\/wp-content\/mu-plugins\/hs-manacost-reader\/((?:art|class-icons\/small)\/[a-z0-9-]+\.webp)$/.exec(request.url || '');
+  if (readerArt) { response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${plugin}/${readerArt[1]}`)); return; }
   const asset = assets.get(request.url);
   if (asset) { response.writeHead(200, { 'content-type': asset[0] }); response.end(asset[1]); return; }
   if (request.url === '/') {
@@ -207,7 +210,7 @@ try {
   assert.equal(await draft().inputValue(), 'Черновик переживает 503', '503 preserves draft');
   assert.equal(await reaction('fire').getAttribute('aria-pressed'), 'false', '503 preserves reactions');
   reactionStatus = 401; await reaction('like').click(); await page.getByRole('link', { name: 'Войти через HearthPulse' }).waitFor();
-  assert.equal(await page.locator('[data-comments-form]').isHidden(), true, '401 clears authenticated composer');
+  assert.equal(await page.locator('[data-mc-comments]').getAttribute('data-guest'), '', '401 returns to the guest composer');
   assert.equal(await page.locator('[data-comments-body]').inputValue(), '', '401 clears private draft');
 
   reset({ moderator: true }); await load(); await moderation().click(); await page.getByRole('button', { name: 'Удалить комментарий' }).waitFor();
@@ -316,7 +319,7 @@ try {
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
   release(heldPermissions, 200, { canModerateComments: true, commentingBlocked: false });
   const staleReaction = heldReactions.shift(); json(staleReaction.response, 200, reactionReply(staleReaction.write.reaction));
-  await page.waitForFunction(() => document.querySelector('[data-comments-form]').hidden === true);
+  await page.waitForFunction(() => document.querySelector('[data-mc-comments]').hasAttribute('data-guest'));
   assert.equal(await page.locator('[data-community-admin]').count(), 0, 'stale permission cannot restore admin UI after pagehide');
   assert.equal(await reaction('like').count(), 0, 'stale reaction cannot restore cleared pagehide rows');
   console.log('community-browser: pass');

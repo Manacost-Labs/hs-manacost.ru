@@ -385,6 +385,16 @@ html[data-hs-theme="dark"] .mc-reader-ui {
 	--mc-r-focus: var(--hs-dark-teal);
 	--mc-r-success: var(--hs-dark-good);
 	--mc-r-error: var(--hs-dark-bad);
+	--mc-b-card: var(--hs-dark-surface-2);
+	--mc-b-chip: var(--hs-dark-surface-3);
+	--mc-b-line: var(--hs-dark-line);
+	--mc-b-navy: var(--hs-dark-navy);
+	--mc-b-link: var(--hs-dark-link);
+	--mc-b-gold: var(--hs-dark-gold);
+	--mc-b-teal: var(--hs-dark-teal);
+	--mc-b-cream: var(--hs-dark-note);
+	--mc-b-cream-line: var(--hs-dark-note-line);
+	--mc-b-cream-ink: var(--hs-dark-gold);
 }
 
 /* ---------- Site feed «Лента сайта» (hs-manacost-site-feed) ---------- */

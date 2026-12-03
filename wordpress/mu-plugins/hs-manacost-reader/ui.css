@@ -28,6 +28,18 @@
   --mc-ui-body: "Golos Text", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mc-ui-display: var(--mc-ui-body);
   --mc-ui-heading: Georgia, "Times New Roman", serif;
+  /* Deck-feed tokens (owner choice, 2026-12); dark.css remaps them. */
+  --mc-b-card: #fff;
+  --mc-b-chip: #f4f6f7;
+  --mc-b-line: #e2e5e8;
+  --mc-b-navy: #063b51;
+  --mc-b-link: #063b51;
+  --mc-b-gold: #b7862f;
+  --mc-b-teal: #0b6f87;
+  --mc-b-cream: #faf3e3;
+  --mc-b-cream-line: #ecdcb8;
+  --mc-b-cream-ink: #6d4e14;
+  --mc-b-stripe: linear-gradient(90deg, var(--mc-b-gold) 0 56px, var(--mc-b-navy) 56px);
   box-sizing: border-box;
   color: var(--mc-ui-text);
   font: 400 16px/1.55 var(--mc-ui-body);
@@ -35,6 +47,7 @@
   color-scheme: light;
   -webkit-font-smoothing: antialiased;
 }
+.mc-reader-ui.mc-comments { --mc-ui-accent: var(--mc-b-navy); --mc-ui-accent-hover: var(--mc-b-teal); --mc-ui-radius: 4px; }
 .mc-reader-ui *,
 .mc-reader-ui *::before,
 .mc-reader-ui *::after { box-sizing: border-box; }

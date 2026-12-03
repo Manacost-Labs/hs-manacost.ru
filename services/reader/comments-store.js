@@ -36,6 +36,8 @@ export class ReaderComments {
       UNIQUE(issuer, author_profile_id, operation_id)
       ); CREATE INDEX IF NOT EXISTS reader_comments_post_created ON reader_comments(issuer, post_id, status, created_at, id);
     CREATE INDEX IF NOT EXISTS reader_comments_owner_created ON reader_comments(issuer, subject, created_at, id);
+    CREATE INDEX IF NOT EXISTS reader_comments_author_created ON reader_comments(issuer, author_profile_id, created_at, id);
+    CREATE INDEX IF NOT EXISTS reader_comments_parent ON reader_comments(issuer, parent_id, status);
     CREATE TABLE IF NOT EXISTS reader_comment_public_profiles (
       profile_id TEXT NOT NULL, issuer TEXT NOT NULL, name TEXT NOT NULL, bio TEXT NOT NULL, favorite_class TEXT,
       avatar BLOB, avatar_version TEXT, twitch_url TEXT, youtube_url TEXT, profile_version INTEGER NOT NULL, consent_revision INTEGER NOT NULL,
@@ -201,6 +203,31 @@ export class ReaderComments {
     const at = cursor && this.db.prepare('SELECT created_at FROM reader_comments WHERE id=? AND issuer=? AND author_profile_id=?').get(cursor, this.issuer, profile.id); if (cursor && !at) fail(400, 'invalid_cursor');
     const rows = this.db.prepare('SELECT id,post_id,parent_id,body,status,version,created_at FROM reader_comments WHERE issuer=? AND author_profile_id=? AND (? IS NULL OR created_at>? OR (created_at=? AND id>?)) ORDER BY created_at,id LIMIT ?').all(this.issuer, profile.id, at?.created_at ?? null, at?.created_at ?? null, at?.created_at ?? null, cursor ?? '', limit);
     return { items: rows.map(row => ({ id: row.id, postId: row.post_id, parentId: row.parent_id, body: row.body, status: row.status, version: row.version, createdAt: row.created_at })), nextCursor: rows.length === limit ? rows.at(-1).id : null };
+  }
+  /** Own recent comments, replies from other readers and totals for the private account view. */
+  activity(subject, { limit = 10 } = {}) {
+    const profile = this.profile(subject);
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 20) fail(400, 'invalid_input');
+    const totals = this.db.prepare(`SELECT (SELECT count(*) FROM reader_comments WHERE issuer=? AND author_profile_id=? AND status='published') comments,
+      (SELECT count(*) FROM reader_comment_reactions r JOIN reader_comments c ON c.id=r.comment_id AND c.issuer=r.issuer
+        WHERE r.issuer=? AND c.author_profile_id=? AND c.status='published') reactions`).get(this.issuer, profile.id, this.issuer, profile.id);
+    const own = this.db.prepare(`SELECT c.id,c.post_id,c.parent_id,c.body,c.status,c.created_at,
+      (SELECT count(*) FROM reader_comment_reactions r WHERE r.issuer=c.issuer AND r.comment_id=c.id AND c.status='published') reactions,
+      (SELECT count(*) FROM reader_comments k WHERE k.issuer=c.issuer AND k.parent_id=c.id AND k.status='published' AND k.author_profile_id<>c.author_profile_id) replies
+      FROM reader_comments c WHERE c.issuer=? AND c.author_profile_id=? AND c.status IN ('published','pending') AND c.body IS NOT NULL
+      ORDER BY c.created_at DESC, c.id DESC LIMIT ?`).all(this.issuer, profile.id, limit);
+    const replies = this.db.prepare(`SELECT k.id,k.post_id,k.parent_id,k.body,k.created_at,s.profile_id author_id,s.name author_name,s.favorite_class author_class
+      FROM reader_comments k JOIN reader_comments c ON c.id=k.parent_id AND c.issuer=k.issuer
+      JOIN reader_comment_public_profiles s ON s.profile_id=k.author_profile_id AND s.issuer=k.issuer
+      WHERE k.issuer=? AND c.author_profile_id=? AND k.author_profile_id<>? AND k.status='published' AND c.status='published' AND k.body IS NOT NULL
+      ORDER BY k.created_at DESC, k.id DESC LIMIT ?`).all(this.issuer, profile.id, profile.id, limit);
+    return {
+      totals: { comments: totals.comments, reactions: totals.reactions },
+      comments: own.map(row => ({ id: row.id, postId: row.post_id, parentId: row.parent_id, body: row.body, status: row.status,
+        createdAt: row.created_at, reactions: row.reactions, replies: row.replies })),
+      replies: replies.map(row => ({ id: row.id, postId: row.post_id, parentId: row.parent_id, body: row.body, createdAt: row.created_at,
+        author: { id: row.author_id, name: row.author_name, favoriteClass: row.author_class, profileUrl: `/account/?reader=${row.author_id}` } })),
+    };
   }
   get(id) {
     if (typeof id !== 'string' || !UUID.test(id)) return null;

@@ -4249,6 +4249,13 @@
         "line": 144
       },
       {
+        "name": "manacost-reader/v1/cards",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/mu-plugins/hs-manacost-reader/article-cards.php",
+        "line": 65
+      },
+      {
         "name": "manacost-reader/v1/favorites",
         "resolved": true,
         "api": "register_rest_route",

@@ -344,7 +344,7 @@ try {
       return { profile: rect('[data-reader-profile-overview]'), favorites: rect('[data-reader-favorites]') };
     });
     const stackedGap = sectionOrder.favorites.top - sectionOrder.profile.bottom;
-    assert.ok(stackedGap >= (width <= 560 ? 24 : 32) && stackedGap <= (width <= 560 ? 28 : 36),
+    assert.ok(stackedGap >= 16 && stackedGap <= 20,
       `saved articles must follow the profile as a separate section at ${width}px: ${stackedGap}`);
     const geometry = await page.evaluate(() => {
       const rect = selector => { const { x, y, width, height, bottom, right } = document.querySelector(selector).getBoundingClientRect(); return { x, y, width, height, bottom, right }; };
@@ -369,9 +369,9 @@ try {
   await ready();
   await page.locator('[data-reader-profile-overview]').waitFor({ state: 'visible' });
   await page.locator('[data-reader-favorites]').waitFor({ state: 'visible' });
-  assert.equal(await page.getByRole('tab').count(), 0, 'saved articles are a normal section, not a tab panel');
+  assert.equal(await page.getByRole('tab', { name: /Закладки/ }).getAttribute('aria-selected'), 'true', 'saved articles open first, directly under the profile');
+  assert.equal(await page.getByRole('tab', { name: /Комментарии/ }).count(), 0, 'without the activity API only bookmarks are offered');
   await page.locator('[data-reader-favorites-sentinel]').scrollIntoViewIfNeeded();
-  await page.getByRole('heading', { name: 'Сохранённые статьи', level: 2 }).waitFor();
   await page.waitForTimeout(100);
   assert.ok(releaseFavoriteReads.length >= 1, 'at least one favorites read is deliberately delayed');
   assert.equal(await page.locator('[data-reader-profile-overview]').isVisible(), true, 'a delayed saved-articles response must never delay the profile');
@@ -386,7 +386,7 @@ try {
   assert.equal(favoriteCalls.at(-1).method, 'GET');
   await capture('favorites');
   await page.locator('[data-reader-favorites-list] [data-favorite-id] button').click();
-  await page.getByText('Пока пусто. Нажмите «Сохранить статью» в конце любого материала, и он появится здесь.').waitFor();
+  await page.getByText('Пока пусто. Нажмите «Сохранить» в начале любой статьи, и она появится здесь.').waitFor();
   assert.equal(favoriteCalls.at(-1).method, 'DELETE');
   assert.equal(favoriteCalls.at(-1).headers['x-reader-csrf'], 'synthetic-only');
   await page.locator('[data-reader-profile-overview]').waitFor({ state: 'visible' });
@@ -436,11 +436,16 @@ try {
         };
       });
       assert.equal(mark.active, true, `author mark must be keyboard reachable at ${width}px`);
-      assert.equal(mark.parentClass, 'mc-reader__social-marks', `author mark must sit in the social row below the bio at ${width}px`);
-      assert.ok(await link.evaluate(element => element.parentElement.previousElementSibling?.matches('[data-reader-preview-bio]')
-        && !element.closest('.mc-reader__identity-line')), `social row follows the bio, apart from name and badges at ${width}px`);
-      assert.ok(mark.width >= 44 && mark.height >= 44, `author mark must keep a 44px touch target at ${width}px`);
-      assert.ok(mark.width <= 48, `author mark must stay icon-sized beside the name at ${width}px`);
+      // Deck-feed design (2026-12): Twitch/YouTube are labelled tags beside the class tag, before the bio.
+      assert.equal(mark.parentClass, 'mc-reader__social-marks', `author mark must sit in the social group at ${width}px`);
+      assert.ok(await link.evaluate(element => Boolean(element.closest('.mc-reader__tags'))
+        && Boolean(element.closest('.mc-reader__identity-copy').querySelector('.mc-reader__tags + [data-reader-preview-bio]'))), `social tags precede the bio at ${width}px`);
+      const hit = await link.evaluate(element => {
+        const rect = element.getBoundingClientRect(), x = rect.left + rect.width / 2;
+        const inside = y => element.contains(document.elementFromPoint(x, y));
+        return { above: inside(rect.top - 6), below: inside(rect.bottom + 6) };
+      });
+      assert.ok(mark.height >= 30 && hit.above && hit.below, `author tag keeps a 44px touch target at ${width}px: ${JSON.stringify({ ...hit, height: mark.height })}`);
       assert.equal(mark.focusVisible, true, `author mark must expose keyboard focus at ${width}px`);
       assert.ok(mark.outlineStyle !== 'none' && mark.outlineWidth > 0, `author mark focus must be visible at ${width}px`);
     }
@@ -475,9 +480,9 @@ try {
     const style = getComputedStyle(element);
     return { background: style.backgroundColor, borderLeft: style.borderLeftWidth, radius: style.borderRadius, shadow: style.boxShadow };
   });
-  assert.equal(overviewVisual.background, 'rgb(250, 248, 243)', 'the profile uses the warm Reader surface token');
+  assert.equal(overviewVisual.background, 'rgb(255, 255, 255)', 'the profile uses the deck-feed card token');
   assert.equal(overviewVisual.borderLeft, '1px', 'the profile must not use an ornamental amber rail');
-  assert.equal(overviewVisual.radius, '8px', 'the generated Reader Tailwind layer must preserve the shared surface geometry');
+  assert.equal(overviewVisual.radius, '4px', 'the profile uses the deck-feed card geometry');
   assert.equal(overviewVisual.shadow, 'none', 'the profile surface must remain shadow-free');
   const accountMenu = page.locator('[data-reader-account-menu]');
   const accountSummary = page.getByText('Аккаунт', { exact: true });

@@ -57,6 +57,12 @@
 		const communityDataStatus = root.querySelector( '[data-reader-community-data-status]' );
 		const commentsExport = root.querySelector( '[data-reader-comments-export]' );
 		const commentsErase = root.querySelector( '[data-reader-comments-erase]' );
+		const $ = selector => root.querySelector( selector );
+		const tabs = [ ...root.querySelectorAll( '[data-reader-tab]' ) ];
+		const search = $( '[data-reader-favorites-search]' ), stats = $( '[data-reader-stats]' ), publicProfile = $( '[data-reader-public-profile]' );
+		const activityStatus = $( '[data-reader-activity-status]' ), newReplies = $( '[data-reader-new]' );
+		const cards = new Map();
+		let activityController = null, activityLoaded = false;
 		const loginEndpoint = endpoint( root, 'loginEndpoint', '/reader-auth/start?returnTo=%2Faccount%2F' );
 		const logoutEndpoint = endpoint( root, 'logoutEndpoint', '/reader-auth/logout' );
 		const meEndpoint = endpoint( root, 'meEndpoint', '/reader-api/v1/bootstrap' );
@@ -114,6 +120,7 @@
 		function revealFavorites() {
 			if ( ! favoritesPanel || ! sessionActive ) return;
 			favoritesPanel.hidden = false;
+			void loadActivity();
 			cancelDeferredFavoritesLoad();
 			if ( favoritesLoaded || favoritesController ) return;
 			if ( ! favoritesSentinel || ! ( 'IntersectionObserver' in window ) ) {
@@ -145,6 +152,62 @@
 				favoritesMore.textContent = 'Показать ещё';
 			}
 			if ( favoritesPanel ) favoritesPanel.hidden = true;
+			activityController?.abort();
+			activityController = null;
+			activityLoaded = false;
+			for ( const name of [ 'replies', 'mine' ] ) { $( `[data-reader-${ name }]` )?.replaceChildren(); if ( $( `[data-reader-${ name }-block]` ) ) $( `[data-reader-${ name }-block]` ).hidden = true; }
+			if ( activityStatus ) activityStatus.textContent = '';
+			if ( stats ) stats.hidden = true;
+			if ( publicProfile ) publicProfile.hidden = true;
+			if ( search ) search.value = '';
+			tabs[ 1 ]?.setAttribute( 'hidden', '' );
+			if ( newReplies ) newReplies.hidden = true;
+			selectTab( 'favorites' );
+		}
+
+		function selectTab( name, focus = false ) {
+			for ( const tab of tabs ) {
+				const on = tab.dataset.readerTab === name;
+				tab.setAttribute( 'aria-selected', String( on ) );
+				tab.tabIndex = on ? 0 : -1;
+				const panel = $( `[data-reader-panel="${ tab.dataset.readerTab }"]` );
+				if ( panel ) panel.hidden = ! on;
+				if ( on && focus ) tab.focus();
+			}
+			$( '[data-reader-search]' )?.toggleAttribute( 'hidden', name !== 'favorites' );
+			if ( name === 'comments' && newReplies ) newReplies.hidden = true;
+		}
+
+		function setCount( name, value ) {
+			const count = $( `[data-reader-count="${ name }"]` ), stat = $( `[data-reader-stat="${ name }"]` );
+			if ( count ) count.textContent = value ? String( value ) : '';
+			if ( stat ) stat.textContent = String( value || 0 );
+		}
+
+		function element( tag, className, value ) {
+			const node = document.createElement( tag );
+			if ( className ) node.className = className;
+			if ( value !== undefined ) node.textContent = value;
+			return node;
+		}
+
+		// Public covers and sections; a failure leaves plain title cards.
+		async function loadCards( ids ) {
+			const missing = [ ...new Set( ids ) ].filter( id => ! cards.has( id ) ).slice( 0, 20 );
+			if ( ! missing.length ) return;
+			for ( const id of missing ) cards.set( id, null );
+			try {
+				const response = await fetch( `/wp-json/manacost-reader/v1/cards?ids=${ missing.join( ',' ) }`, { credentials: 'omit', headers: { Accept: 'application/json' } } );
+				const data = response.ok ? await response.json() : null;
+				for ( const item of Array.isArray( data?.items ) ? data.items : [] ) {
+					if ( ! missing.includes( item?.postId ) ) continue;
+					const local = value => typeof value === 'string' && value.startsWith( window.location.origin + '/' );
+					const image = local( item.image ) ? item.image : '';
+					const srcset = image && typeof item.srcset === 'string' && item.srcset.split( ',' ).every( part => local( part.trim().split( ' ' )[ 0 ] ) ) ? item.srcset : '';
+					cards.set( item.postId, { image, srcset, section: typeof item.section === 'string' ? item.section.slice( 0, 60 ) : '' } );
+				}
+				renderFavorites();
+			} catch ( error ) { /* Covers are decoration. */ }
 		}
 
 		function setCommunityDataBusy( busy ) {
@@ -226,15 +289,24 @@
 			const row = document.createElement( 'li' );
 			row.className = 'mc-reader__favorite';
 			row.dataset.favoriteId = item.id;
+			const card = cards.get( item.postId );
 			const article = document.createElement( 'a' );
 			article.className = 'mc-reader__favorite-link';
 			article.href = item.path;
-			article.textContent = item.title;
+			const cover = element( 'span', 'mc-reader__favorite-cover' );
+			if ( card?.image ) {
+				const image = element( 'img' );
+				image.src = card.image; image.alt = ''; image.loading = 'lazy'; image.decoding = 'async';
+				if ( card.srcset ) { image.srcset = card.srcset; image.sizes = '(max-width: 560px) 120px, 300px'; }
+				cover.append( image );
+			}
+			if ( card?.section ) { const section = element( 'span', 'mc-reader__favorite-section', card.section ); section.setAttribute( 'aria-hidden', 'true' ); article.append( section ); }
+			article.append( element( 'span', 'mc-reader__favorite-title', item.title ), cover );
 			const controls = document.createElement( 'div' );
 			controls.className = 'mc-reader__favorite-actions';
 			const saved = document.createElement( 'span' );
 			saved.className = 'mc-reader__favorite-label';
-			saved.textContent = savedDate( item.createdAt );
+			saved.textContent = savedDate( item.createdAt ) && `Сохранено ${ savedDate( item.createdAt ) }`;
 			saved.hidden = ! saved.textContent;
 			const remove = actionButton( 'Убрать', 'mc-reader__favorite-remove mc-ui-button mc-ui-button--text' );
 			remove.setAttribute( 'aria-label', `Убрать «${ item.title }» из избранного` );
@@ -246,8 +318,11 @@
 
 		function renderFavorites() {
 			if ( ! favoritesList ) return;
-			favoritesList.replaceChildren( ...favoritesRows.map( favoriteRow ) );
-			if ( favoritesLoaded && favoritesStatus ) favoritesStatus.textContent = favoritesRows.length ? '' : 'Пока пусто. Нажмите «Сохранить статью» в конце любого материала, и он появится здесь.';
+			const query = search?.value.trim().toLocaleLowerCase( 'ru-RU' ) || '';
+			const shown = query ? favoritesRows.filter( item => item.title.toLocaleLowerCase( 'ru-RU' ).includes( query ) ) : favoritesRows;
+			favoritesList.replaceChildren( ...shown.map( favoriteRow ) );
+			if ( favoritesLoaded ) setCount( 'favorites', favoritesRows.length + ( favoritesCursor ? '+' : '' ) );
+			if ( favoritesLoaded && favoritesStatus ) favoritesStatus.textContent = shown.length ? '' : query ? 'Ничего не нашлось среди загруженных закладок.' : 'Пока пусто. Нажмите «Сохранить» в начале любой статьи, и она появится здесь.';
 			if ( favoritesMore && favoritesLoaded ) {
 				favoritesMore.hidden = ! favoritesCursor;
 				favoritesMore.disabled = false;
@@ -286,6 +361,7 @@
 				favoritesCursor = data.nextCursor;
 				favoritesLoaded = true;
 				renderFavorites();
+				void loadCards( items.map( item => item.postId ) );
 			} catch ( error ) {
 				if ( error.name !== 'AbortError' && favoriteRequestCurrent( requestController, ticket ) ) {
 					favoritesStatus.textContent = 'Не удалось загрузить избранное. Повторите попытку.';
@@ -331,6 +407,65 @@
 				}
 			} finally {
 				window.clearTimeout( deadline );
+			}
+		}
+
+		function activityItem( item, reply ) {
+			const row = element( 'li', 'mc-reader__activity-item' );
+			const head = element( 'p', 'mc-reader__activity-meta' );
+			if ( reply ) head.append( element( 'b', '', item.author.name ), ' ответил(а) · ' );
+			const link = element( 'a', '', `«${ item.title }»` );
+			link.href = `${ item.path }#reader-comments`;
+			head.append( reply ? '' : 'в ', link, ` · ${ savedDate( item.createdAt ) }` );
+			row.append( head, element( 'p', 'mc-reader__activity-body', item.body ) );
+			if ( ! reply ) {
+				const facts = [ item.status === 'pending' ? 'на проверке' : '', item.reactions ? `реакций: ${ item.reactions }` : '', item.replies ? `ответов: ${ item.replies }` : '' ].filter( Boolean );
+				if ( facts.length ) row.append( element( 'p', 'mc-reader__activity-facts', facts.join( ' · ' ) ) );
+			}
+			return row;
+		}
+
+		function validActivity( item, reply ) {
+			return item && favoriteId.test( item.id || '' ) && Number.isSafeInteger( item.postId ) && typeof item.body === 'string' && item.body.length <= 1000
+				&& typeof item.title === 'string' && item.title.length <= 1000 && allowedArticlePath( item.path ) && Number.isSafeInteger( item.createdAt )
+				&& ( reply ? typeof item.author?.name === 'string' && item.author.name.length <= 160 : Number.isSafeInteger( item.reactions ) && Number.isSafeInteger( item.replies ) );
+		}
+
+		// Optional: older Reader releases answer 404 and the account keeps only bookmarks.
+		async function loadActivity() {
+			if ( activityLoaded || activityController || ! sessionActive ) return;
+			const ticket = generation, requestController = new AbortController();
+			activityController = requestController;
+			const deadline = window.setTimeout( () => requestController.abort(), requestTimeoutMs );
+			try {
+				const response = await fetch( '/reader-api/v1/community/activity', { credentials: 'same-origin', cache: 'no-store', signal: requestController.signal, headers: { Accept: 'application/json' } } );
+				const body = await response.text();
+				if ( activityController !== requestController || ticket !== generation || ! sessionActive ) return;
+				if ( ! response.ok || body.length > 131072 ) return;
+				const data = JSON.parse( body );
+				const mine = Array.isArray( data?.comments ) ? data.comments.filter( item => validActivity( item, false ) ) : null;
+				const replies = Array.isArray( data?.replies ) ? data.replies.filter( item => validActivity( item, true ) ) : null;
+				if ( ! mine || ! replies || ! Number.isSafeInteger( data.totals?.comments ) || ! Number.isSafeInteger( data.totals?.reactions ) ) return;
+				activityLoaded = true;
+				for ( const [ name, items, reply ] of [ [ 'replies', replies, true ], [ 'mine', mine, false ] ] ) {
+					$( `[data-reader-${ name }]` )?.replaceChildren( ...items.map( item => activityItem( item, reply ) ) );
+					if ( $( `[data-reader-${ name }-block]` ) ) $( `[data-reader-${ name }-block]` ).hidden = ! items.length;
+				}
+				if ( activityStatus ) activityStatus.textContent = mine.length ? '' : 'Вы ещё не писали комментариев. Откройте любую статью и начните обсуждение — ответы на ваши комментарии появятся здесь.';
+				setCount( 'comments', data.totals.comments );
+				setCount( 'reactions', data.totals.reactions );
+				tabs[ 1 ]?.removeAttribute( 'hidden' );
+				if ( stats ) stats.hidden = false;
+				if ( publicProfile && data.totals.comments > 0 && favoriteId.test( currentProfileId ) ) {
+					publicProfile.href = `/account/?reader=${ currentProfileId }`;
+					publicProfile.hidden = false;
+				}
+				// No stored read state: a reply from the last three days counts as new.
+				if ( newReplies ) newReplies.hidden = ! replies.some( item => item.createdAt > Date.now() - 3 * 864e5 );
+			} catch ( error ) { /* Bookmarks remain usable without community activity. */ }
+			finally {
+				window.clearTimeout( deadline );
+				if ( activityController === requestController ) activityController = null;
 			}
 		}
 
@@ -566,6 +701,17 @@
 			if ( sessionActive ) revealFavorites();
 		} );
 		favoritesMore?.addEventListener( 'click', () => { void loadFavorites( favoritesLoaded ); } );
+		search?.addEventListener( 'input', renderFavorites );
+		for ( const tab of tabs ) {
+			tab.addEventListener( 'click', () => selectTab( tab.dataset.readerTab ) );
+			tab.addEventListener( 'keydown', event => {
+				const visible = tabs.filter( item => ! item.hidden ), index = visible.indexOf( tab );
+				const next = { ArrowRight: 1, ArrowLeft: -1 }[ event.key ];
+				if ( ! next || visible.length < 2 ) return;
+				event.preventDefault();
+				selectTab( visible[ ( index + next + visible.length ) % visible.length ].dataset.readerTab, true );
+			} );
+		}
 		commentsExport?.addEventListener( 'click', () => { void exportComments(); } );
 		commentsErase?.addEventListener( 'click', () => { void eraseComments(); } );
 		accountMenu.addEventListener( 'keydown', ( event ) => {
