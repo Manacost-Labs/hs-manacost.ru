@@ -167,5 +167,12 @@ class NavMenuTest(unittest.TestCase):
         self.assertNotIn("font-size: 0", php.split('<style id="manacost-boosty-social-icon">', 1)[1])
 
 
+    def test_sticky_bar_fits_windows_narrower_than_the_boxed_layout(self):
+        # Newspaper fixes the sticky boxed bar at 1164px; between 1141px and 1164px the search button left the screen.
+        block = re.search(r"@media \(min-width: 1141px\) \{\s*\.td-header-wrap \.td-header-menu-wrap\.td-affix \{([^}]*)\}", CSS)
+        self.assertIsNotNone(block, "sticky bar width rule not found")
+        for declaration in ("max-width: 100%", "left: 0", "right: 0"):
+            self.assertIn(declaration, block.group(1))
+
 if __name__ == "__main__":
     unittest.main()
