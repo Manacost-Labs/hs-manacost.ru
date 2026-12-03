@@ -1,0 +1,92 @@
+# Перенос статей kolodahearthstone.com на hs-manacost.ru
+
+Решение владельца (2026-12-03): hs-manacost.ru становится основным сайтом для
+всех статей Koloda, VIP-замок переносится, колоды встраиваются в колоды
+hs-manacost.
+
+## Что входит в релиз
+
+- `wordpress/plugins/koloda-vip-locker` — плагин «KolodaHearthstone Locker»
+  (`Manacost-Labs/kolodahearthstone.com` @ 303ee00): шорткод `[vip_locker]`,
+  коды доступа, REST `vip/v1/*` для `kha-vip-bot` и HearthPulse, одноразовые
+  ссылки, статистика. Убраны модуль главной Koloda (`svl-home-redesign.php`)
+  и папка бота. SEO-вывод модуля `svl-seo.php` (title, canonical, robots, OG,
+  схема, `sitemap-vip.xml`, размеры картинок) выключен: всё это делает IndexPilot,
+  который сам распознаёт `[vip_locker]` как платный блок. Включить обратно:
+  `define('SVL_SEO_OUTPUT', true)`. Стили карточки — только правила `.svl-*` из
+  `article-redesign.css` Koloda (`assets/css/locker.css`).
+- `wordpress/plugins/koloda-content-shortcodes` — `[table]` и `[khs_poll]` из
+  «KolodaHearthstone: Shortcodes» без изменений (баннеры и спойлеры на
+  hs-manacost уже есть).
+- `ops/koloda-migration/` — экспорт, импорт, откат и редиректы Koloda.
+
+Плагины после деплоя неактивны и ничего не меняют, пока их не включить.
+
+Известное ограничение замка (как и на Koloda): закрытый текст лежит в HTML в
+кодировке Base64+ROT13, а код сверяется в браузере. Разблокировки — cookie на
+домен, поэтому читатели Koloda вводят код на hs-manacost заново.
+
+## Порядок
+
+Все команды — от пользователя `koloda`; рабочая папка с бандлом и отчётами
+`/var/www/koloda/data/.koloda-migration` (0700: там e-mail комментаторов и
+секрет бота). `R=/srv/projects/wordpress/hs-manacost.ru`.
+
+1. Экспорт с Koloda (только чтение, ~2 мин):
+
+   ```sh
+   wp --path=/var/www/koloda/data/www/kolodahearthstone.ru --skip-themes \
+     eval-file $R/ops/koloda-migration/export.php out=$DIR/bundle.json
+   ```
+
+2. Staging: активировать плагины и импортировать.
+
+   ```sh
+   S=/var/www/koloda/data/www/test-hs-manacost-wordpress
+   wp --path=$S plugin activate koloda-vip-locker koloda-content-shortcodes
+   wp --path=$S --skip-themes eval-file $R/ops/koloda-migration/import.php \
+     bundle=$DIR/bundle.json report=$DIR/report-staging.json \
+     admin=ArdasmanLL author=ArdasmanLL options=1
+   ```
+
+   Проверить в браузере: замок и разблокировку кодом, колоды, таблицы, опрос,
+   картинки, мобильную и тёмную тему, отсутствие `kolodahearthstone.com/wp-content`
+   в HTML.
+
+3. Production: сначала `dry_run=1`, затем тот же импорт с
+   `report=$DIR/report-prod.json`. Ожидаемо (бандл 2026-12-03): 77 обновлений
+   анонсов, 11 новых статей, 276 колод найдено по коду, 279 создано (скрыты из
+   ленты), ~1490 файлов, 68 правил IndexPilot отключено.
+   Затем точечная очистка кеша статей (WP Rocket чистит обновлённые записи сам)
+   и проверка основного домена, зеркала и прокси.
+
+4. Переключить выдачу VIP-ссылок на hs-manacost.ru: `WP_BASE_URL` у
+   `kha-vip-bot` и `KHA_VIP_WP_BASE_URL` у HearthPulse. Секрет бота перенесён
+   опцией `svl_bot_secret`.
+
+5. Редиректы на Koloda (после проверки прода):
+
+   ```sh
+   wp --path=/var/www/koloda/data/www/kolodahearthstone.ru --skip-themes \
+     eval-file $R/ops/koloda-migration/koloda-redirects.php report=$DIR/report-prod.json [catch_all=1]
+   ```
+
+   `catch_all=1` отправляет остальные публичные страницы Koloda на главную
+   hs-manacost, оставляя wp-admin, вход, REST и cron.
+
+## Повторный запуск
+
+Импорт идемпотентен: статьи, файлы, колоды и комментарии помечены id с Koloda
+(`_koloda_source_*`). Новые статьи Koloda после первого прогона — свежий
+экспорт и импорт с `only=<slug>`.
+
+## Откат
+
+```sh
+wp --path=<site> --skip-themes eval-file $R/ops/koloda-migration/rollback.php report=$DIR/report-<site>.json [dry_run=1] [purge_media=1]
+wp --path=/var/www/koloda/data/www/kolodahearthstone.ru --skip-themes eval-file $R/ops/koloda-migration/koloda-redirects.php undo=1
+```
+
+Откат возвращает анонсам прежний текст (из `_koloda_migration_backup`), убирает
+в корзину созданные статьи и снова включает редиректы IndexPilot. Созданные
+колоды остаются скрытыми из ленты.
