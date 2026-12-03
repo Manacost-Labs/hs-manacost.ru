@@ -15,6 +15,7 @@ final class Manacost_Domain_Mirror {
 
 	public static function bootstrap(): void {
 		add_action( 'init', [ __CLASS__, 'start_output_buffer' ], -1000 );
+		add_action( 'parse_request', [ __CLASS__, 'redirect_mirror_sitemaps' ], -1000 );
 		add_action( 'send_headers', [ __CLASS__, 'send_mirror_headers' ], 1000 );
 		add_filter( 'wp_headers', [ __CLASS__, 'filter_headers' ], 1000 );
 		add_filter( 'wp_robots', [ __CLASS__, 'filter_robots' ], 1000 );
@@ -63,6 +64,27 @@ final class Manacost_Domain_Mirror {
 
 		self::$buffer_started = true;
 		ob_start( [ __CLASS__, 'rewrite_output' ] );
+	}
+
+	/**
+	 * Redirect sitemap requests on the mirror host to the canonical primary domain
+	 * before any sitemap generator builds and caches mirror URLs.
+	 */
+	public static function redirect_mirror_sitemaps(): void {
+		if ( ! self::is_mirror() || headers_sent() ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- validated strictly against sitemap filename regex below.
+		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
+		$path = (string) wp_parse_url( $uri, PHP_URL_PATH );
+		if ( 1 !== preg_match( '#^/sitemap[A-Za-z0-9._-]*\.xml$#i', $path ) ) {
+			return;
+		}
+
+		header( 'X-Robots-Tag: noindex, follow', true );
+		header( 'Location: https://' . self::PRIMARY_HOST . $path, true, 301 );
+		exit;
 	}
 
 	public static function send_mirror_headers(): void {

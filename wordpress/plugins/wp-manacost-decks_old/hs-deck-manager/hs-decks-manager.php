@@ -4342,10 +4342,8 @@ class HS_Decks_Manager {
     }
 
     public function render_deck_single_noindex_meta() {
-        if (!is_singular('hs_deck')) {
-            return;
-        }
-        echo '<meta name="robots" content="noindex, follow">' . "\n";
+        // Robots directives are emitted once via wp_robots / IndexPilot to avoid duplicate meta robots tags.
+        return;
     }
 
     private function get_current_archetype_term_for_seo() {
@@ -4855,7 +4853,6 @@ class HS_Decks_Manager {
         <?php endif; ?>
         <meta name="twitter:title" content="<?php echo esc_attr($data['title']); ?>">
         <meta name="twitter:description" content="<?php echo esc_attr($data['description']); ?>">
-        <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
         <meta name="keywords" content="<?php echo esc_attr($data['keywords']); ?>">
         <?php if (!empty($data['aliases'])): ?>
             <meta name="hs-archetype-aliases" content="<?php echo esc_attr(implode(', ', $data['aliases'])); ?>">

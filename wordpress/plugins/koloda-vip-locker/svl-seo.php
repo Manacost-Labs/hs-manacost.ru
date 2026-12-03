@@ -25,7 +25,7 @@ if (!defined('ABSPATH')) { exit; }
 
 function svl_seo_default_options() {
     return array(
-        'svl_seo_enabled'           => 1,
+        'svl_seo_enabled'           => svl_seo_output_enabled() ? 1 : 0,
         'svl_seo_apply_all'         => 1,
         'svl_seo_override_plugin'   => 0,
         'svl_seo_default_teaser'    => '',
@@ -59,6 +59,9 @@ function svl_seo_register_settings() {
 }
 
 function svl_seo_opt($key, $default = '') {
+    if ('svl_seo_enabled' === $key && !svl_seo_output_enabled()) {
+        return 0;
+    }
     $defs = svl_seo_default_options();
     if (!array_key_exists($key, $defs)) return $default;
     $v = get_option($key, isset($defs[$key]) ? $defs[$key] : $default);
