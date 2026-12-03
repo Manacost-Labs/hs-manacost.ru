@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import unittest
@@ -229,6 +230,55 @@ class LockerServerUnlockTest(unittest.TestCase):
             src = (LOCKER / name).read_text(encoding="utf-8")
             self.assertIn("svl_unlock_grant($code)", src, name)
             self.assertNotIn("($cookie_name, 'true'", src, name)
+
+
+class VsRadarPagesTest(unittest.TestCase):
+    """The Vicious Syndicate radar moves to /vs-radar/<class>/ on hs-manacost."""
+
+    SCRIPT = ROOT / "ops/koloda-migration/vs-radar-pages.php"
+    PLUGIN = ROOT / "wordpress/plugins/hs-parses-graphs-wp"
+
+    def test_plugin_is_shipped_and_registered(self) -> None:
+        main = (self.PLUGIN / "hs-parses-graphs-wp.php").read_text(encoding="utf-8")
+        self.assertIn("add_shortcode( 'hs_vs_radar_chart', 'hs_parses_render_vs_radar' );", main)
+        self.assertIn("define( 'HS_PARSES_GRAPHS_VERSION', '1.1.15' );", main)
+        for rel in ("assets/js/vs-radar.js", "assets/css/graphs.css"):
+            self.assertTrue((self.PLUGIN / rel).is_file(), rel)
+        for cfg in ("config/plugins.json", "config/wordpress-plugins.json"):
+            entries = json.loads((ROOT / cfg).read_text(encoding="utf-8"))
+            text = json.dumps(entries)
+            self.assertIn('"hs-parses-graphs-wp"', text, cfg)
+            self.assertIn('"1.1.15"', text, cfg)
+
+    def test_every_class_gets_its_own_locked_page(self) -> None:
+        src = self.SCRIPT.read_text(encoding="utf-8")
+        slugs = re.findall(r"array\( '([a-z-]+)', '([A-Za-z]+)', '[^']+', '2025/12/[a-z_-]+\.jpg' \)", src)
+        self.assertEqual(
+            [s for s, _ in slugs],
+            ["death-knight", "demon-hunter", "druid", "hunter", "mage", "paladin", "priest", "rogue", "shaman", "warlock", "warrior"],
+        )
+        self.assertIn('[hs_vs_radar_chart class="%s" lock_class="yes"]', src)
+        self.assertIn('"vs-radar/$slug"', src)
+        self.assertIn("'slug' => 'vicious-syndicate-radar'", src)
+
+    def test_reruns_and_undo_touch_only_marked_pages(self) -> None:
+        src = self.SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("$radar_marker = '_koloda_radar_page';", src)
+        self.assertIn("was not created by this script", src)
+        self.assertIn("'meta_key'    => $radar_marker", src)
+        self.assertIn("meta_key = '_koloda_source_url'", src)
+
+    def test_guides_submenu_is_added_once_and_undone(self) -> None:
+        src = self.SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("$radar_menu_marker = '_koloda_radar_menu';", src)
+        self.assertIn("Menu items already added; left as is.", src)
+        self.assertIn("$add( $radar_index, 'VS Радар', (int) $parent_item->ID, $position );", src)
+        self.assertIn("array_merge( $radar_items, $radar_ids )", src)
+
+    def test_footer_links_the_radar(self) -> None:
+        footer = (ROOT / "wordpress/mu-plugins/hs-manacost-footer.php").read_text(encoding="utf-8")
+        guides = footer[footer.index("'Мета-отчёт недели'"):footer.index("'Поля сражений'")]
+        self.assertIn("array( 'VS Радар', '/vs-radar/' ),", guides)
 
 
 class KolodaPluginsTest(unittest.TestCase):

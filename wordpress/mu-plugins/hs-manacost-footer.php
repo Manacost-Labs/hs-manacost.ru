@@ -28,6 +28,7 @@ final class HS_Manacost_Footer {
 		'Гайды'    => array(
 			array( 'Все гайды', '/category/gajdy-hearthstone/' ),
 			array( 'Мета-отчёт недели', '/category/meta-game/' ),
+			array( 'VS Радар', '/vs-radar/' ),
 			array( 'Поля сражений', '/category/polya-srazhenij/' ),
 			array( 'Гайды по Арене', '/category/gajdy-hearthstone/arena-hearthstone/' ),
 			array( 'Новичкам', '/category/gajdy-hearthstone/new-player-hearthstone/' ),
