@@ -3884,7 +3884,7 @@
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/admin.php",
-        "line": 155
+        "line": 158
       },
       {
         "name": "@constant:HS_Ad_Slots_Model::CAP",

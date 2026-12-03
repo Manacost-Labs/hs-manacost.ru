@@ -32,6 +32,9 @@ HS_Ad_Slots_Cache::register();
 if ( is_admin() ) {
 	require_once __DIR__ . '/hs-manacost-ad-slots/admin-view.php';
 	require_once __DIR__ . '/hs-manacost-ad-slots/admin-board.php';
+	require_once __DIR__ . '/hs-manacost-ad-slots/admin-chart.php';
+	require_once __DIR__ . '/hs-manacost-ad-slots/admin-cabinet.php';
+	require_once __DIR__ . '/hs-manacost-ad-slots/admin-showcase.php';
 	require_once __DIR__ . '/hs-manacost-ad-slots/admin.php';
 	require_once __DIR__ . '/hs-manacost-ad-slots/editor.php';
 	HS_Ad_Slots_Admin::register();

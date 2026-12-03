@@ -48,11 +48,12 @@
     });
   });
 
-  // Copy the showcase link.
+  // Copy a link or text from a read-only field; the message appears next to that button.
   $('[data-hs-copy]').on('click', function () {
     const field = $($(this).attr('data-hs-copy'));
-    const status = $('.hs-ad-slots-admin__copied');
-    const done = () => status.text('Ссылка скопирована');
+    const near = $(this).siblings('.hs-ad-slots-admin__copied');
+    const status = near.length ? near : $('.hs-ad-slots-admin__copied');
+    const done = () => status.text('Скопировано ✓');
     const value = String(field.val() || '');
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(value).then(done, () => {
@@ -136,6 +137,101 @@
       return;
     }
     show(copyFallback(text));
+  });
+
+  // Place list: state filter, and a click anywhere on a row opens the place.
+  const listFilters = $('[data-hs-filter]');
+  listFilters.on('click', function () {
+    const filter = String($(this).attr('data-hs-filter'));
+    listFilters.removeClass('is-active').attr('aria-pressed', 'false');
+    $(this).addClass('is-active').attr('aria-pressed', 'true');
+    $('.hs-ad-list__row').each(function () {
+      const status = String($(this).attr('data-status'));
+      $(this).prop('hidden', filter !== 'all' && status !== filter && status !== 'all');
+    });
+    $('[data-hs-section]').each(function () {
+      $(this).prop('hidden', $(this).find('.hs-ad-list__row:not(.is-carousel):not([hidden])').length === 0);
+    });
+    $('.hs-ad-list__empty').prop('hidden', $('.hs-ad-list__row:not(.is-carousel):not([hidden])').length > 0);
+  });
+  $(document).on('click', '.hs-ad-list__row[data-href]', function (event) {
+    if ($(event.target).closest('a, button, input, label').length) return;
+    window.location.href = String($(this).attr('data-href'));
+  });
+
+  // Chart tooltip that follows the hovered day.
+  $('.hs-ad-chart__box').each(function () {
+    const box = $(this);
+    const tip = box.find('.hs-ad-chart__tip');
+    box.on('mousemove', '.hs-ad-chart__day', function (event) {
+      const rect = box[0].getBoundingClientRect();
+      tip.text(String($(this).attr('data-tip'))).prop('hidden', false)
+        .css({ left: Math.min(event.clientX - rect.left + 12, rect.width - 180), top: Math.max(event.clientY - rect.top - 36, 0) });
+      box.find('.hs-ad-chart__day').removeClass('is-hover');
+      $(this).addClass('is-hover');
+    });
+    box.on('mouseleave', () => {
+      tip.prop('hidden', true);
+      box.find('.hs-ad-chart__day').removeClass('is-hover');
+    });
+  });
+
+  // Showcase: filters and a proposal from the ticked places.
+  const cards = $('.hs-ad-sc-admin__card');
+  const groupButtons = $('[data-hs-sc-group]');
+  const applyShowcase = () => {
+    const group = String(groupButtons.filter('.is-active').attr('data-hs-sc-group') || '');
+    const state = String($('[data-hs-sc-state]').val() || '');
+    const device = String($('[data-hs-sc-device]').val() || '');
+    cards.each(function () {
+      const card = $(this);
+      const show = (!group || card.attr('data-group') === group)
+        && (!state || card.attr('data-state') === state)
+        && (!device || String(card.attr('data-devices')).split(' ').indexOf(device) !== -1);
+      card.prop('hidden', !show);
+    });
+    $('.hs-ad-sc-admin__none').prop('hidden', cards.filter(':not([hidden])').length > 0);
+  };
+  groupButtons.on('click', function () {
+    groupButtons.removeClass('is-active').attr('aria-pressed', 'false');
+    $(this).addClass('is-active').attr('aria-pressed', 'true');
+    applyShowcase();
+  });
+  $('[data-hs-sc-state], [data-hs-sc-device]').on('change', applyShowcase);
+
+  const bar = $('[data-hs-proposal]');
+  const picked = () => $('[data-hs-pick]:checked');
+  const updateBar = () => {
+    const count = picked().length;
+    bar.prop('hidden', count === 0);
+    bar.find('[data-hs-proposal-count]').text(`Отмечено мест: ${count}`);
+    bar.find('.hs-ad-sc-admin__done').text('');
+  };
+  $(document).on('change', '[data-hs-pick]', function () {
+    $(this).closest('.hs-ad-sc-admin__card').toggleClass('is-picked', this.checked);
+    updateBar();
+  });
+  bar.find('[data-hs-proposal-clear]').on('click', () => {
+    picked().prop('checked', false).closest('.hs-ad-sc-admin__card').removeClass('is-picked');
+    updateBar();
+  });
+  bar.find('[data-hs-proposal-copy]').on('click', () => {
+    const places = picked().map((index, box) => `${index + 1}. ${String($(box).attr('data-text'))}`).get();
+    const text = [
+      `Здравствуйте! Предлагаем рекламу на Манакосте (${bar.attr('data-site')}) — сайте о Hearthstone.`,
+      '',
+      places.join('\n\n'),
+      '',
+      `Все места со скриншотами: ${bar.attr('data-showcase')}`,
+      `Цены и охват: ${bar.attr('data-rates')}`,
+      `Связь: ${bar.attr('data-mail')}`,
+    ].join('\n');
+    const done = copied => bar.find('.hs-ad-sc-admin__done').text(copied ? 'Предложение скопировано ✓' : 'Не удалось скопировать');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => done(true), () => done(copyFallback(text)));
+      return;
+    }
+    done(copyFallback(text));
   });
 
   // Confirmation before removing a creative.
