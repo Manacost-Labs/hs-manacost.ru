@@ -206,6 +206,7 @@ class LockerServerUnlockTest(unittest.TestCase):
         self.assertIn("wp_cache_incr($key, 1, 'svl_rate')", src)
         self.assertLess(src.index("svl_unlock_count('try', $ip) > SVL_RATE_TRIES"), src.index("hash_equals(svl_unlock_normalize_code"))
         self.assertIn("svl_unlock_peek('post', $post->ID) >= SVL_RATE_POST", src)
+        self.assertIn("floor(time() / SVL_RATE_WINDOW)", src)
         self.assertNotIn("svl_default_code", src)
         self.assertIn("$locker['code'] !== '' && hash_equals(", src)
         self.assertIn("get_param('vip_check')", src)

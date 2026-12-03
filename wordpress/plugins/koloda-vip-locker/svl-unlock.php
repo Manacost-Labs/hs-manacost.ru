@@ -30,7 +30,7 @@ const SVL_ACCESS_HINT   = 'svl_has_access';
 const SVL_ACCESS_MAX    = 40;   // codes kept in one grant cookie
 const SVL_RATE_TRIES    = 10;   // code attempts per IP per window
 const SVL_RATE_CALLS    = 120;  // unlock calls per IP per window
-const SVL_RATE_POST     = 300;  // wrong codes per post per window, all IPs
+const SVL_RATE_POST     = 2000; // wrong codes per post per window, all IPs (anti-distributed guessing, high enough not to lock buyers out)
 const SVL_RATE_WINDOW   = 900;  // seconds
 
 function svl_unlock_normalize_code($code) {
@@ -114,8 +114,15 @@ function svl_unlock_client_ip() {
  * before any comparison, so parallel requests cannot all slip under a limit.
  * Uses the persistent object cache (Redis) when present, else a transient.
  */
+function svl_unlock_rate_key($kind, $subject) {
+    // The window number is part of the key: a counter that lost its expiry
+    // (Redis INCR recreates an expired key without TTL) still stops counting
+    // when the window changes.
+    return 'svl_rl_' . $kind . '_' . (int) floor(time() / SVL_RATE_WINDOW) . '_' . md5((string) $subject);
+}
+
 function svl_unlock_count($kind, $subject) {
-    $key = 'svl_rl_' . $kind . '_' . md5((string) $subject);
+    $key = svl_unlock_rate_key($kind, $subject);
     if (wp_using_ext_object_cache()) {
         wp_cache_add($key, 0, 'svl_rate', SVL_RATE_WINDOW);
         $count = wp_cache_incr($key, 1, 'svl_rate');
@@ -129,7 +136,7 @@ function svl_unlock_count($kind, $subject) {
 }
 
 function svl_unlock_peek($kind, $subject) {
-    $key = 'svl_rl_' . $kind . '_' . md5((string) $subject);
+    $key = svl_unlock_rate_key($kind, $subject);
     if (wp_using_ext_object_cache()) {
         $count = wp_cache_get($key, 'svl_rate');
         if (false !== $count) {
@@ -227,6 +234,9 @@ function svl_unlock_rest(WP_REST_Request $request) {
         if ($locker['code'] !== '' && hash_equals(svl_unlock_normalize_code($locker['code']), svl_unlock_normalize_code($code))) {
             $via = 'code';
             svl_unlock_grant($locker['code']);
+            if ($ip !== '' && wp_using_ext_object_cache()) {
+                wp_cache_decr(svl_unlock_rate_key('try', $ip), 1, 'svl_rate'); // a right code costs no attempt
+            }
         } else {
             svl_unlock_count('post', $post->ID);
             svl_unlock_log_attempt($locker['code'], $post->ID, $request, $code);
