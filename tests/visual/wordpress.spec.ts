@@ -223,7 +223,8 @@ test('article editor', async ({ page }) => {
   await page.goto(editUrl, { waitUntil: 'domcontentloaded' });
   await removeDynamicEditorNotices(page);
   await expect(page.locator('.mce-btn button', { hasText: 'Реклама' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Создать новую версию', exact: true })).toBeVisible();
+  await expect(page.locator('#hs-article-versions')).toHaveCount(0);
+  await expect(page.locator('#hs_link_only_help')).toHaveCount(0);
   await stabilize(page);
   await expect(page).toHaveScreenshot('editor.png');
 });

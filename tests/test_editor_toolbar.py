@@ -159,9 +159,7 @@ class EditorToolbarTest(unittest.TestCase):
 
     def test_removed_buttons_live_in_side_panels(self) -> None:
         cards = (ROOT / "wordpress/mu-plugins/hs-card-changes/admin.php").read_text(encoding="utf-8")
-        versions = (ROOT / "wordpress/mu-plugins/hs-article-versions.php").read_text(encoding="utf-8")
         self.assertNotIn("'media_buttons'", cards)
-        self.assertNotIn("'media_buttons'", versions.split("'media_buttons' => false")[0])
         self.assertRegex(cards, r"add_meta_box\( 'hs-card-changes', [^;]*'side' \)")
         self.assertNotIn("use_block_editor_for_post( $post ) ) {\n\t\t\tadd_meta_box", cards)
 

@@ -70,10 +70,10 @@ final class HS_Homepage_Visibility {
 
 		wp_nonce_field( self::nonce_action( $post->ID ), self::NONCE_NAME );
 
-		echo '<p><label for="hs_show_on_homepage">';
+		echo '<label for="hs_show_on_homepage">';
 		echo '<input type="checkbox" id="hs_show_on_homepage" name="' . esc_attr( self::FIELD_NAME ) . '" value="1" ' . checked( $show_on_homepage, true, false ) . '>';
 		echo ' Показывать на главной';
-		echo '</label></p>';
+		echo '</label>';
 	}
 
 	/**

@@ -29,7 +29,7 @@ async function openEditor(width, height = 1000, post = fixture.post) {
 
 const key = node => node.id || node.dataset.mode || [...node.classList].find(name => name !== 'button') || node.tagName;
 const MENUS = {
-  'hs-editor-toolbar-insert': ['hs-article-cards-open', 'hs-components-open', 'hs-inline-image-open', 'su-generator-button', 'hs-api-gallery-open'],
+  'hs-editor-toolbar-insert': ['hs-article-cards-open', 'hs-components-open', 'hs-inline-image-open', 'su-generator-button', 'hs-ad-pick-open', 'hs-api-gallery-open'],
   'hs-editor-toolbar-ai': ['cards', 'editor', 'proofread'],
 };
 
@@ -72,7 +72,7 @@ for (const width of [1440, 1024, 768, 390, 320]) {
   const { top, menus, stray } = await mediaRow(page);
   const keys = top.map(item => item.key);
   report.widths[width] = { lines: new Set(top.map(item => Math.round(item.top))).size };
-  assert.ok(!keys.some(name => /hs-card-changes-open|hs-article-versions__create/.test(name)), `${width}: removed buttons are gone from the media row`);
+  assert.ok(!keys.some(name => /hs-card-changes-open/.test(name)), `${width}: removed buttons are gone from the media row`);
   assert.deepEqual(keys, ['insert-media-button', 'hs-editor-toolbar-insert-toggle', 'hs-editor-toolbar-ai-toggle'], `${width}: Добавить медиафайл | Вставить ▾ | ИИ-помощник ▾`);
   for (const [id, expected] of Object.entries(MENUS)) {
     assert.deepEqual(menus[id], { hidden: true, expanded: 'false', keys: expected }, `${width}: ${id} starts closed with its buttons`);
@@ -151,7 +151,7 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     assert.equal(toolbar.settings[2] + toolbar.settings[3], '', 'two toolbar rows');
     assert.equal(toolbar.labels.filter(label => /Баннер/i.test(label)).length, 1, 'one banner button');
 
-    // Moved entry points: card changes opens from the side panel, the snapshot action sits in «Версии статьи».
+    // Moved entry point: card changes opens from the side panel.
     const opener = page.locator('#hs-card-changes .hs-card-changes-open');
     assert.equal(await opener.count(), 1, 'card-changes button in its side panel');
     await page.evaluate(() => window.tinymce.get('content').selection.select(window.tinymce.get('content').getBody().lastChild, true));
@@ -159,7 +159,9 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     await page.locator('#hs-card-changes-dialog[open]').waitFor();
     await page.keyboard.press('Escape');
     await page.locator('#hs-card-changes-dialog[open]').waitFor({ state: 'detached' });
-    assert.equal(await page.locator('#hs-article-versions .hs-article-versions__create').count(), 1, 'snapshot action in «Версии статьи»');
+    // The dialog hands focus back to its opener after closing; let that land before the Tab checks.
+    await page.waitForFunction(() => document.activeElement?.matches('.hs-card-changes-open'), null, { timeout: 5000 }).catch(() => {});
+    assert.equal(await page.locator('#hs-article-versions').count(), 0, 'article versions panel is gone');
 
     // Keyboard: closed menus keep Tab short; arrows walk an open menu; Esc and Tab close it.
     await page.locator('#insert-media-button').focus();
@@ -183,6 +185,7 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     assert.equal(await focused(), 'hs-editor-toolbar-insert-toggle', 'Esc returns to the menu button');
     assert.equal(await page.locator('#hs-editor-toolbar-insert').isHidden(), true, 'Esc closes the menu');
     await page.keyboard.press('Enter');
+    await page.locator('#hs-editor-toolbar-insert').waitFor();
     await page.keyboard.press('Tab');
     assert.equal(await focused(), MENUS['hs-editor-toolbar-insert'][0], 'Tab enters the open menu');
     for (let i = 0; i < MENUS['hs-editor-toolbar-insert'].length; i++) await page.keyboard.press('Tab');
@@ -204,6 +207,7 @@ for (const width of [1440, 1024, 768, 390, 320]) {
       'hs-components-open': '#hs-v-dialog[open]',
       'hs-inline-image-open': '.media-modal:visible',
       'su-generator-button': '#su-generator:visible',
+      'hs-ad-pick-open': '.hs-ad-pick[open]',
       cards: '#hs-editor-ai-dialog[open]',
     };
     for (const [button, opened] of Object.entries(opens)) {

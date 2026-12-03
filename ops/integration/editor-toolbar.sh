@@ -20,7 +20,7 @@ site="$ROOT_DIR/.artifacts/integration/site"
 mkdir -p .artifacts/editor-toolbar "$site/.integration"
 cp tests/editor-toolbar/setup.php "$site/.integration/editor-toolbar-setup.php"
 # Fresh copies of the plugins under test, also when reusing a stack.
-cp wordpress/mu-plugins/hs-editor-toolbar.php wordpress/mu-plugins/hs-article-versions.php wordpress/mu-plugins/hs-card-changes.php "$site/wp-content/mu-plugins/"
+cp wordpress/mu-plugins/hs-editor-toolbar.php wordpress/mu-plugins/hs-card-changes.php "$site/wp-content/mu-plugins/"
 cp -a wordpress/mu-plugins/hs-editor-toolbar wordpress/mu-plugins/hs-card-changes "$site/wp-content/mu-plugins/"
 find "$site/wp-content/mu-plugins" -type d -exec chmod 0755 {} +
 find "$site/wp-content/mu-plugins" -type f -exec chmod 0644 {} +

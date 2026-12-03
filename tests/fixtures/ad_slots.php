@@ -338,4 +338,19 @@ check( null !== HS_Ad_Slots_Report::find( $token ) && $card['id'] === HS_Ad_Slot
 $csv = HS_Ad_Slots_Report::csv( $card );
 check( str_starts_with( $csv, "\xEF\xBB\xBFДата;Показы;Клики;CTR\r\n" ) && 1 === preg_match( '/\r\n\d{4}-\d{2}-\d{2};\d+;\d+;/', $csv ), 'CSV has a header Excel reads as UTF-8 and one line per day' );
 
+// Deadlines: days left for a running placement, and which places need a decision.
+$day = DAY_IN_SECONDS;
+$run = array( 'enabled' => true, 'starts' => 0, 'ends' => 1000 * $day );
+check( 2 === HS_Ad_Slots_Model::days_left( $run, 997 * $day + 10 ) && 0 === HS_Ad_Slots_Model::days_left( $run, 1000 * $day - 60 ), 'Whole days left until the end' );
+check( null === HS_Ad_Slots_Model::days_left( array( 'enabled' => true, 'starts' => 0, 'ends' => 0 ), 5 ) && null === HS_Ad_Slots_Model::days_left( $run, 1000 * $day ), 'No countdown without an end date or after it' );
+$saved_store                                         = $GLOBALS['options']['hs_ad_slots'];
+$GLOBALS['options']['hs_ad_slots']['slots']          = array();
+$GLOBALS['options']['hs_ad_slots']['slots']['article_lead'] = array_merge( $card, array( 'ends' => 1000 * $day ) );
+$GLOBALS['options']['hs_ad_slots']['slots']['article_end']  = array_merge( $card, array( 'ends' => 2000 * $day ) );
+$due = HS_Ad_Slots_Model::attention( 998 * $day );
+check( array( 'article_lead' ) === array_keys( $due ) && 'ending' === $due['article_lead']['state'] && 2 === $due['article_lead']['days'], 'A placement two days from its end needs attention, a distant one does not' );
+$due = HS_Ad_Slots_Model::attention( 1500 * $day );
+check( 'ended' === ( $due['article_lead']['state'] ?? '' ) && ! isset( $due['article_end'] ), 'An ended placement still needs a decision' );
+$GLOBALS['options']['hs_ad_slots'] = $saved_store;
+
 echo "PASS\n";
