@@ -160,7 +160,7 @@
 
 	.td-header-wrap .td-header-menu-wrap #td-header-menu .sf-menu > li.menu-item-has-children > a > i.td-icon-menu-down {
 		position: static !important;
-		margin: 0 0 0 3px !important;
+		margin: 0 !important;
 	}
 
 	.td-header-wrap .td-header-menu-wrap .header-search-wrap {

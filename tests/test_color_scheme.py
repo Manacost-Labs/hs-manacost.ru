@@ -198,6 +198,7 @@ class DarkStylesheetContractTest(unittest.TestCase):
             if "background" in body:
                 self.assertNotRegex(selector_list, r"\.(tdc-row|td-pb-row|td-ss-row|vc_row)\b", selector_list)
 
+
 class ToggleScriptContractTest(unittest.TestCase):
     def test_toggle_is_an_accessible_button_with_persisted_choice(self) -> None:
         source = TOGGLE_JS.read_text(encoding="utf-8")
