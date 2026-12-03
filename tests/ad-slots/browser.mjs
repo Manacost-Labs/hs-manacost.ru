@@ -16,6 +16,7 @@ const browser = await chromium.launch({ headless: true });
 
 // Admin: list, validation, media picker, saving the article banner.
 const admin = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+await admin.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
 const ap = await admin.newPage();
 watchErrors(ap);
 await ap.goto(`${base}/wp-login.php`);
@@ -37,6 +38,14 @@ check(await ap.locator('#hs-ad-advertiser, #hs-ad-erid').count() === 0, 'No adve
 check(await ap.locator('#adminmenu a[href="admin.php?page=hs-ad-slots"]').count() === 1, 'Menu item under «Реклама»');
 check(await ap.locator('#adminmenu a[href="admin.php?page=hs-ad-showcase"]').count() === 1, 'Showcase menu item');
 await ap.screenshot({ path: `${shots}/admin-list-managed-1280.png`, fullPage: true });
+
+// «Скопировать» puts a description of the place for an advertiser on the clipboard.
+check(await ap.locator('.hs-ad-board__copy').count() === 31, 'Every place has a copy button');
+const copyLead = ap.locator('.hs-ad-board__card', { hasText: 'Баннер после вступления статьи' }).locator('.hs-ad-board__copy');
+await copyLead.click();
+const copied = await ap.evaluate(() => navigator.clipboard.readText());
+check(copied.startsWith('Рекламное место на 127.0.0.1: Баннер после вступления статьи') && copied.includes('\nУстройства: телефон и компьютер') && copied.includes('/reklama-na-sajte/mesta/#mesto-11'), `Copied text describes the place: ${copied}`);
+check(await copyLead.textContent() === 'Скопировано ✓', 'Copy button confirms');
 
 // Header carousel preview: slides in order with their links, and the delay setting.
 const carousel = ap.locator('[data-hs-carousel]');
