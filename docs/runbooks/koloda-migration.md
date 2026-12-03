@@ -110,7 +110,7 @@ hs-manacost.
 ```sh
 sudo -u koloda wp --path=/var/www/koloda/data/www/hs-manacost.ru --skip-themes \
   eval-file $R/ops/koloda-migration/vs-radar-pages.php \
-  report=$DIR/report-radar.json author=ArdasmanLL
+  report=$DIR/report-radar.json author=ArdasmanLL menu_parent=<id пункта «Гайды» в меню «Шапка»>
 sudo -u koloda wp --path=/var/www/koloda/data/www/kolodahearthstone.ru --skip-themes \
   eval-file $R/ops/koloda-migration/koloda-redirects.php report=$DIR/report-radar.json
 ```
@@ -118,7 +118,7 @@ sudo -u koloda wp --path=/var/www/koloda/data/www/kolodahearthstone.ru --skip-th
 Создаются `/vs-radar/` (баннеры классов со ссылками) и 11 страниц `/vs-radar/<класс>/`
 с баннером и радаром, закреплённым на классе. Баннеры копируются из uploads Koloda
 один раз. Повторный запуск обновляет только страницы с меткой `_koloda_radar_page`,
-`undo=1` удаляет ровно их. Редиректы: `/vicious-syndicate-radar/` и `/vs-radar/<класс>/`
+`undo=1` удаляет ровно их и пункты меню. `menu_parent=` добавляет в «Гайды» подменю «VS Радар» с 11 классами сразу после первого пункта (один раз, метка `_koloda_radar_menu`). Ссылка «VS Радар» есть и в колонке «Гайды» подвала (`hs-manacost-footer.php`). Редиректы: `/vicious-syndicate-radar/` и `/vs-radar/<класс>/`
 на Koloda → hs-manacost.
 
 ## Проверка

@@ -4,7 +4,8 @@
  *
  *   sudo -u koloda wp --path=/var/www/koloda/data/www/hs-manacost.ru --skip-themes \
  *     eval-file ops/koloda-migration/vs-radar-pages.php \
- *     report=/var/www/koloda/data/.koloda-migration/report-radar.json [author=<login>] [dry_run=1] [undo=1]
+ *     report=/var/www/koloda/data/.koloda-migration/report-radar.json [author=<login>] \
+ *     [menu_parent=<nav menu item id of «Гайды»>] [dry_run=1] [undo=1]
  *
  * Koloda had one page (/vicious-syndicate-radar/) with a banner and a locked
  * [hs_vs_radar_chart] per class. hs-manacost gets an index page /vs-radar/
@@ -14,6 +15,10 @@
  * `_koloda_radar_page`; a rerun updates only pages with that marker and
  * undo=1 deletes exactly them. report= receives the Koloda slug -> URL map
  * for koloda-redirects.php.
+ *
+ * menu_parent= adds «VS Радар» with the 11 classes under that menu item, right
+ * after its first child (later items move down); items carry the marker
+ * `_koloda_radar_menu` and are added once.
  *
  * Needs the hs-parses-graphs-wp plugin active for the chart shortcode.
  *
@@ -37,6 +42,7 @@ foreach ( $args as $radar_arg ) {
 }
 $radar_dry    = ! empty( $radar_opt['dry_run'] );
 $radar_marker = '_koloda_radar_page';
+$radar_menu_marker = '_koloda_radar_menu';
 
 if ( ! empty( $radar_opt['undo'] ) ) {
 	$radar_ids = get_posts(
@@ -48,12 +54,21 @@ if ( ! empty( $radar_opt['undo'] ) ) {
 			'meta_key'    => $radar_marker, // phpcs:ignore WordPress.DB.SlowDBQuery
 		)
 	);
+	$radar_items = get_posts(
+		array(
+			'post_type'   => 'nav_menu_item',
+			'post_status' => 'any',
+			'numberposts' => -1,
+			'fields'      => 'ids',
+			'meta_key'    => $radar_menu_marker, // phpcs:ignore WordPress.DB.SlowDBQuery
+		)
+	);
 	if ( ! $radar_dry ) {
-		foreach ( $radar_ids as $radar_id ) {
+		foreach ( array_merge( $radar_items, $radar_ids ) as $radar_id ) {
 			wp_delete_post( (int) $radar_id, true );
 		}
 	}
-	WP_CLI::success( ( $radar_dry ? 'DRY RUN ' : '' ) . 'removed ' . count( $radar_ids ) . ' radar pages (banners stay in the media library)' );
+	WP_CLI::success( ( $radar_dry ? 'DRY RUN ' : '' ) . 'removed ' . count( $radar_ids ) . ' radar pages and ' . count( $radar_items ) . ' menu items (banners stay in the media library)' );
 	return;
 }
 
@@ -240,6 +255,67 @@ array_unshift(
 		'url'  => $radar_index ? get_permalink( $radar_index ) : home_url( '/vs-radar/' ),
 	)
 );
+
+// 4. Optional submenu under «Гайды».
+if ( '' !== (string) ( $radar_opt['menu_parent'] ?? '' ) ) {
+	$parent_item = get_post( (int) $radar_opt['menu_parent'] );
+	$menu_terms  = $parent_item ? wp_get_object_terms( $parent_item->ID, 'nav_menu', array( 'fields' => 'ids' ) ) : array();
+	if ( ! $parent_item || 'nav_menu_item' !== $parent_item->post_type || ! $menu_terms ) {
+		WP_CLI::error( "menu_parent={$radar_opt['menu_parent']} is not a nav menu item." );
+	}
+	$menu_id  = (int) $menu_terms[0];
+	$existing = get_posts(
+		array(
+			'post_type'   => 'nav_menu_item',
+			'post_status' => 'any',
+			'numberposts' => 1,
+			'fields'      => 'ids',
+			'meta_key'    => $radar_menu_marker, // phpcs:ignore WordPress.DB.SlowDBQuery
+		)
+	);
+	if ( $existing ) {
+		WP_CLI::log( 'Menu items already added; left as is.' );
+	} elseif ( $radar_dry ) {
+		WP_CLI::log( 'would add «VS Радар» + ' . count( $radar_classes ) . " classes under menu item {$parent_item->ID}" );
+	} else {
+		$items    = wp_get_nav_menu_items( $menu_id, array( 'post_status' => 'any' ) );
+		$children = array_values( array_filter( $items, static fn( $i ) => (int) $i->menu_item_parent === (int) $parent_item->ID ) );
+		$after    = $children ? (int) $children[0]->menu_order : (int) $parent_item->menu_order;
+		$needed   = 1 + count( $radar_classes );
+		foreach ( $items as $item ) {
+			if ( (int) $item->menu_order > $after ) {
+				wp_update_post( array( 'ID' => $item->ID, 'menu_order' => (int) $item->menu_order + $needed ) );
+			}
+		}
+		$add = static function ( int $page_id, string $title, int $parent, int $position ) use ( $menu_id, $radar_menu_marker ): int {
+			$id = wp_update_nav_menu_item(
+				$menu_id,
+				0,
+				array(
+					'menu-item-object-id' => $page_id,
+					'menu-item-object'    => 'page',
+					'menu-item-type'      => 'post_type',
+					'menu-item-title'     => $title,
+					'menu-item-parent-id' => $parent,
+					'menu-item-position'  => $position,
+					'menu-item-status'    => 'publish',
+				)
+			);
+			if ( is_wp_error( $id ) ) {
+				WP_CLI::error( 'Menu item: ' . $id->get_error_message() );
+			}
+			update_post_meta( (int) $id, $radar_menu_marker, 1 );
+			return (int) $id;
+		};
+		$position = $after + 1;
+		$root     = $add( $radar_index, 'VS Радар', (int) $parent_item->ID, $position );
+		foreach ( $radar_classes as [ $slug, , $name ] ) {
+			$page = get_page_by_path( "vs-radar/$slug", OBJECT, 'page' );
+			$add( (int) $page->ID, $name, $root, ++$position );
+		}
+		WP_CLI::log( 'Added «VS Радар» + ' . count( $radar_classes ) . " classes under menu item {$parent_item->ID}" );
+	}
+}
 
 if ( ! $radar_dry && '' !== $radar_opt['report'] ) {
 	$old = umask( 0077 );

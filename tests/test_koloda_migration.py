@@ -268,6 +268,18 @@ class VsRadarPagesTest(unittest.TestCase):
         self.assertIn("'meta_key'    => $radar_marker", src)
         self.assertIn("meta_key = '_koloda_source_url'", src)
 
+    def test_guides_submenu_is_added_once_and_undone(self) -> None:
+        src = self.SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("$radar_menu_marker = '_koloda_radar_menu';", src)
+        self.assertIn("Menu items already added; left as is.", src)
+        self.assertIn("$add( $radar_index, 'VS Радар', (int) $parent_item->ID, $position );", src)
+        self.assertIn("array_merge( $radar_items, $radar_ids )", src)
+
+    def test_footer_links_the_radar(self) -> None:
+        footer = (ROOT / "wordpress/mu-plugins/hs-manacost-footer.php").read_text(encoding="utf-8")
+        guides = footer[footer.index("'Мета-отчёт недели'"):footer.index("'Поля сражений'")]
+        self.assertIn("array( 'VS Радар', '/vs-radar/' ),", guides)
+
 
 class KolodaPluginsTest(unittest.TestCase):
     def test_locker_drops_koloda_home_redesign_and_defers_seo_to_indexpilot(self) -> None:

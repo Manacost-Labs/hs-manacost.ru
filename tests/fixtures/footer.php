@@ -22,6 +22,7 @@ foreach ( $m[1] as $url ) {
 	check( str_starts_with( $url, 'https://example.test/' ), 'Only site links: ' . $url );
 }
 check( count( $m[1] ) === count( array_unique( $m[1] ) ), 'No duplicate links' );
+check( str_contains( $html, 'href="' . home_url( '/vs-radar/' ) . '"' ) || str_contains( $html, '/vs-radar/">VS Радар</a>' ), 'VS radar in the guides column' );
 check( str_contains( $html, 'aria-label="Разделы сайта"' ), 'Navigation landmark' );
 ob_start();
 $ret = HS_Manacost_Footer::menu( null, (object) array( 'theme_location' => 'footer-menu', 'echo' => true ) );
