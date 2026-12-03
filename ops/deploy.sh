@@ -71,17 +71,46 @@ fi
 sync_tree() {
   local source="$1"
   local destination="$2"
+  shift 2
   if [[ "$apply" == true ]]; then
     sudo mkdir -p "$destination"
   fi
-  sudo rsync "${rsync_args[@]}" "$source/" "$destination/"
+  sudo rsync "${rsync_args[@]}" "$@" "$source/" "$destination/"
 }
+
+# Same rule as ops/ci/hs-manacost-ci-deploy: the server rebuilds the hs-tooltip
+# dictionaries nightly, so the repository copies only seed a missing file.
+hs_tooltip_runtime_files=(
+  'hs_dictionary.json'
+  'hs_dictionary.bak.json'
+  'hs_bgs_dictionary.json'
+  'assets/hs-tooltip-bgs-catalog.json'
+)
 
 sync_tree "$repo_root/wordpress/mu-plugins" "$target_root/wp-content/mu-plugins"
 
 for plugin_dir in "$repo_root"/wordpress/plugins/*; do
   [[ -d "$plugin_dir" ]] || continue
-  sync_tree "$plugin_dir" "$target_root/wp-content/plugins/$(basename "$plugin_dir")"
+  plugin_name="$(basename "$plugin_dir")"
+  plugin_target="$target_root/wp-content/plugins/$plugin_name"
+  if [[ "$plugin_name" != hs-tooltip ]]; then
+    sync_tree "$plugin_dir" "$plugin_target"
+    continue
+  fi
+  runtime_excludes=()
+  for runtime_file in "${hs_tooltip_runtime_files[@]}"; do
+    runtime_excludes+=("--exclude=/$runtime_file" "--exclude=/$runtime_file.tmp*")
+  done
+  sync_tree "$plugin_dir" "$plugin_target" "${runtime_excludes[@]}"
+  for runtime_file in "${hs_tooltip_runtime_files[@]}"; do
+    if [[ -f "$plugin_dir/$runtime_file" ]] && ! sudo test -e "$plugin_target/$runtime_file"; then
+      if [[ "$apply" == true ]]; then
+        sudo install -D -o koloda -g koloda -m 0644 "$plugin_dir/$runtime_file" "$plugin_target/$runtime_file"
+      else
+        echo "would seed $plugin_target/$runtime_file"
+      fi
+    fi
+  done
 done
 
 sync_tree "$repo_root/wordpress/themes/Newspaper_new" "$target_root/wp-content/themes/Newspaper_new"
