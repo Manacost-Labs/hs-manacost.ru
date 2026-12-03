@@ -133,9 +133,17 @@ function hs_manacost_rewrite_retina_uploads_to_webp( string $html ): string {
  */
 function hs_manacost_partner_wallpaper_css( string $html ): string {
 	$head_end = stripos( $html, '</head>' );
-	$asset    = 'neverest_manacost_wallpaper_2400x1500';
-	$offset   = strpos( $html, $asset );
-	if ( false === $head_end || false === $offset || $offset >= $head_end || strpos( $html, 'id="manacost-partner-wallpaper"' ) !== false ) {
+	if ( false === $head_end || strpos( $html, 'id="manacost-partner-wallpaper"' ) !== false ) {
+		return '';
+	}
+	// Artwork uploaded in «Реклама → Рекламные места» replaces the theme background.
+	$wallpaper = hs_manacost_partner_wallpaper();
+	if ( null !== $wallpaper && '' !== $wallpaper['image'] ) {
+		return hs_manacost_partner_wallpaper_style( $wallpaper['image'], '' !== $wallpaper['compact'] ? $wallpaper['compact'] : $wallpaper['image'] );
+	}
+	$asset  = 'neverest_manacost_wallpaper_2400x1500';
+	$offset = strpos( $html, $asset );
+	if ( false === $offset || $offset >= $head_end ) {
 		return '';
 	}
 
@@ -155,15 +163,64 @@ function hs_manacost_partner_wallpaper_css( string $html ): string {
 		$image = $match[2];
 		// Use the smaller derivative for the landscape and portraits on standard-density laptops.
 		$compact = preg_replace( '~' . $asset . '\.(?:png(?:\.webp)?|webp)(?=\?|$)~', $asset . '-768x480.png.webp', $image, 1 ) ?? $image;
-		$layout  = file_get_contents( __DIR__ . '/manacost-partner-placements/neverest-wallpaper.css' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Bundled local stylesheet.
-		if ( false === $layout ) {
-			return '';
-		}
-		return '<style id="manacost-partner-wallpaper">body.td-boxed-layout{--mc-full-art:url("' . $image
-			. '");--mc-compact-art:image-set(url("' . $compact . '") 1x,var(--mc-full-art) 2x)}'
-			. $layout . '</style>';
+		return hs_manacost_partner_wallpaper_style( $image, $compact );
 	}
 	return '';
+}
+
+/**
+ * Wallpaper style element for one artwork.
+ *
+ * @param string $image   Full 2400×1500 artwork URL.
+ * @param string $compact 768px derivative URL.
+ */
+function hs_manacost_partner_wallpaper_style( string $image, string $compact ): string {
+	$layout = file_get_contents( __DIR__ . '/manacost-partner-placements/neverest-wallpaper.css' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Bundled local stylesheet.
+	if ( false === $layout ) {
+		return '';
+	}
+	$css_url = static fn( string $url ): string => str_replace( array( '"', '\\', '<', '>', "\n", "\r" ), '', esc_url_raw( $url ) );
+	return '<style id="manacost-partner-wallpaper">body.td-boxed-layout{--mc-full-art:url("' . $css_url( $image )
+		. '");--mc-compact-art:image-set(url("' . $css_url( $compact ) . '") 1x,var(--mc-full-art) 2x)}'
+		. $layout . '</style>';
+}
+
+/**
+ * Built-in wallpaper link, which the «Рекламные места» admin may replace.
+ *
+ * @return array{link: string, label: string, image: string, compact: string, id: int}
+ */
+function hs_manacost_partner_wallpaper_defaults(): array {
+	return array(
+		'link'    => 'https://sirus.one/registration?ref=3586993&utm_source=hsmanacost&utm_medium=twitch',
+		'label'   => 'Регистрация на Sirus — откроется в новой вкладке',
+		'image'   => '',
+		'compact' => '',
+		'id'      => 0,
+	);
+}
+
+/**
+ * Wallpaper after the admin overrides; null keeps the artwork without a link.
+ *
+ * @return array{link: string, label: string, image: string, compact: string, id: int}|null
+ */
+function hs_manacost_partner_wallpaper(): ?array {
+	static $memo = false;
+	if ( false !== $memo ) {
+		return $memo;
+	}
+	$default = hs_manacost_partner_wallpaper_defaults();
+	$value   = apply_filters( 'manacost_partner_wallpaper', $default );
+	$memo    = null;
+	if ( is_array( $value ) ) {
+		$memo = $default;
+		foreach ( array( 'link', 'label', 'image', 'compact' ) as $field ) {
+			$memo[ $field ] = is_string( $value[ $field ] ?? null ) ? $value[ $field ] : '';
+		}
+		$memo['id'] = is_int( $value['id'] ?? null ) ? $value['id'] : 0;
+	}
+	return $memo;
 }
 
 /**
@@ -179,11 +236,12 @@ function hs_manacost_apply_partner_wallpaper( string $html ): string {
 	$parts = '<span class="mc-wallpaper-gutter mc-wallpaper-gutter-left"></span><span class="mc-wallpaper-gutter mc-wallpaper-gutter-right"></span>'
 		. '<span class="mc-wallpaper-wing mc-wallpaper-wing-left"></span><span class="mc-wallpaper-wing mc-wallpaper-wing-right"></span>';
 	// Administrators see the artwork without the sponsored link. WP Rocket does not cache signed-in pages.
-	$link     = current_user_can( 'manage_options' )
+	$wallpaper = hs_manacost_partner_wallpaper();
+	$link      = current_user_can( 'manage_options' ) || null === $wallpaper || '' === $wallpaper['link']
 		? '<span class="mc-wallpaper-link" aria-hidden="true">' . $parts . '</span>'
-		: '<a class="mc-wallpaper-link" href="https://sirus.one/registration?ref=3586993&amp;utm_source=hsmanacost&amp;utm_medium=twitch"'
-			. ' target="_blank" rel="sponsored noopener noreferrer" aria-label="Регистрация на Sirus — откроется в новой вкладке">' . $parts . '</a>';
-	$head_end = stripos( $html, '</head>' );
+		: '<a class="mc-wallpaper-link" href="' . esc_url( $wallpaper['link'] ) . '"'
+			. ' target="_blank" rel="sponsored noopener noreferrer" aria-label="' . esc_attr( $wallpaper['label'] ) . '">' . $parts . '</a>';
+	$head_end  = stripos( $html, '</head>' );
 	if ( false === $head_end ) {
 		return $html;
 	}

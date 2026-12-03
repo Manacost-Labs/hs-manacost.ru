@@ -311,7 +311,8 @@ jQuery(document).ready(function($) {
     }
 
     function setupAdImpressions() {
-        const ads = $(feedAdSelector);
+        // Creatives from the «Рекламные места» admin count their own views.
+        const ads = $(feedAdSelector).not('.hs-ad-deck-card');
         if (!ads.length || typeof IntersectionObserver === 'undefined') {
             return;
         }

@@ -135,6 +135,7 @@ integration:
 	@ops/integration/api-gallery.sh
 	@bash ops/integration/article-cards.sh
 	@bash ops/integration/card-changes.sh
+	@bash ops/integration/ad-slots.sh
 
 visual:
 	@RUN_VISUAL=1 ops/integration/run.sh

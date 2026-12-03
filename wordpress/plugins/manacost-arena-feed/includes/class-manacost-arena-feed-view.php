@@ -73,6 +73,7 @@ final class Manacost_Arena_Feed_View {
                     <p class="maf-stale">Новые колоды временно не поступают — показываем последние доступные.</p>
                 <?php endif; ?>
             <?php endif; ?>
+            <?php echo (string) apply_filters('hs_ad_slot_html', '', 'arena_sponsor'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the ad slots plugin escapes its markup. ?>
         </header>
         <?php
         return ob_get_clean();

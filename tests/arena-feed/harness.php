@@ -22,10 +22,12 @@ define('ARRAY_A', 'ARRAY_A');
 
 $GLOBALS['maf_options'] = isset($input['options']) ? $input['options'] : array();
 $GLOBALS['maf_json'] = null;
+$GLOBALS['maf_slot_html'] = isset($input['slot_html']) ? $input['slot_html'] : array();
 
 function add_filter() {}
 function add_action() {}
 function add_shortcode() {}
+function apply_filters($hook, $value, ...$args) { return isset($GLOBALS['maf_slot_html'][$args[0] ?? '']) ? $value . $GLOBALS['maf_slot_html'][$args[0]] : $value; }
 function register_activation_hook() {}
 function register_deactivation_hook() {}
 function wp_register_style() {}

@@ -1,0 +1,229 @@
+// Advertising slots in a real browser: admin form, public placements, view and click counters, phone bar, showcase.
+import { chromium } from 'playwright';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
+
+const env = Object.fromEntries(readFileSync('.artifacts/integration/runtime.env', 'utf8').split('\n').filter(l => l.includes('=')).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+const fixture = JSON.parse(readFileSync('.artifacts/ad-slots/fixture.json', 'utf8'));
+const base = `http://127.0.0.1:${env.WP_TEST_PORT}`;
+const shots = '.artifacts/ad-slots/screenshots';
+mkdirSync(shots, { recursive: true });
+const report = { errors: [], checks: [] };
+const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
+const watchErrors = page => page.on('pageerror', e => report.errors.push(`${new URL(page.url()).pathname}: ${e.message}`));
+
+const browser = await chromium.launch({ headless: true });
+
+// Admin: list, validation, media picker, saving the article banner.
+const admin = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+const ap = await admin.newPage();
+watchErrors(ap);
+await ap.goto(`${base}/wp-login.php`);
+await ap.locator('#user_login').fill(env.WP_TEST_ADMIN_USER);
+await ap.locator('#user_pass').fill(env.WP_TEST_ADMIN_PASSWORD);
+await ap.locator('#wp-submit').click();
+await ap.waitForURL(/wp-admin/);
+await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots`);
+check(await ap.locator('h1').first().textContent() === 'Рекламные места', 'Admin list opens');
+check(await ap.locator('.hs-ad-board__card').count() === 26, 'Every other place has a card');
+check(await ap.locator('.hs-ad-board__banner').count() === 5, 'Three slides, the article banner and the wallpaper are shown large');
+const banners = await ap.locator('.hs-ad-board__banner').allTextContents();
+check(banners[1].includes('sirus.cc/hsmanacost') && banners[1].includes('Показывается'), 'Built-in Sirus slide shows its link and that it is on the site');
+check(banners[3].includes('Выключено'), 'Switched-off article banner says so');
+check(await ap.locator('.hs-ad-board__banner').nth(1).locator('img.hs-ad-board__picture').evaluate(img => img.complete && img.naturalWidth > 0), 'Sirus banner picture is visible in the admin');
+check(banners[1].includes('Слайд 2 · Sirus'), 'Slide caption names the partner');
+check((await ap.locator('.is-wallpaper .hs-ad-board__wall').getAttribute('style')).includes('demo/wallpaper.webp'), 'Wallpaper from the theme options is shown as a small site');
+check(await ap.locator('#hs-ad-advertiser, #hs-ad-erid').count() === 0, 'No advertiser or erid fields');
+check(await ap.locator('#adminmenu a[href="admin.php?page=hs-ad-slots"]').count() === 1, 'Menu item under «Реклама»');
+check(await ap.locator('#adminmenu a[href="admin.php?page=hs-ad-showcase"]').count() === 1, 'Showcase menu item');
+await ap.screenshot({ path: `${shots}/admin-list-managed-1280.png`, fullPage: true });
+
+// Header carousel preview: slides in order with their links, and the delay setting.
+const carousel = ap.locator('[data-hs-carousel]');
+check(await carousel.locator('.hs-ad-board__slide').count() === 3 && await carousel.getAttribute('data-interval') === '6000', 'Carousel preview shows the three slides and the 6-second delay');
+check((await carousel.locator('.hs-ad-board__order').textContent()).includes('sirus.cc/hsmanacost'), 'Carousel preview lists the slide links');
+check((await carousel.textContent()).includes('каждый виден 6 с, полный круг 18 с'), 'Carousel preview explains the timing in words');
+await carousel.locator('.hs-ad-board__order button').nth(1).click();
+check(await carousel.locator('.hs-ad-board__slide').nth(1).evaluate(img => img.classList.contains('is-active')), 'Clicking a slide number shows that slide');
+await ap.locator('#hs-ad-seconds').fill('4');
+await Promise.all([ap.waitForNavigation(), ap.locator('.hs-ad-board__speed button').click()]);
+check((await ap.locator('.notice').allTextContents()).join(' ').includes('Скорость карусели сохранена') && await ap.locator('[data-hs-carousel]').getAttribute('data-interval') === '4000', 'New delay is saved');
+
+await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots&slot=header_2`);
+check((await ap.locator('#hs-ad-link').inputValue()).includes('sirus.cc'), 'Built-in partner link prefills the form');
+check(await ap.locator('[data-hs-media][data-size="1458×180"] [data-hs-media-warn][hidden]').count() === 1, 'Banner form knows the exact size to warn about bars');
+check(await ap.locator('[data-hs-media-preview] img').evaluate(img => img.complete && Math.abs(img.naturalWidth / img.naturalHeight - 8.1) < 0.05), 'Sirus picture has the exact banner proportions');
+check(await ap.locator('.hs-ad-edit__preview img').evaluate(img => img.complete && img.naturalWidth > 0), 'Current Sirus picture is shown large in the form');
+check(await ap.locator('#hs-ad-advertiser, #hs-ad-erid, #hs-ad-alt').count() === 0, 'The form has no advertiser, erid or description fields');
+await ap.screenshot({ path: `${shots}/admin-partner-1280.png`, fullPage: true });
+await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots&slot=article_lead`);
+await ap.getByRole('button', { name: 'Сохранить и показать' }).click();
+await ap.waitForURL(/hs-ad-slots=error/);
+check(await ap.locator('#hs-ad-link').getAttribute('aria-invalid') === 'true', 'Missing link is marked');
+check((await ap.locator('.hs-ad-slots-admin__error').allTextContents()).some(t => t.includes('медиатеке')), 'Missing image is explained');
+await ap.locator('[data-hs-media-pick]').click();
+await ap.locator('.media-modal').waitFor({ state: 'visible' });
+check(true, 'Media library opens');
+await ap.keyboard.press('Escape');
+await ap.locator('#hs-ad-link').fill(fixture.landing);
+await ap.locator('[data-hs-media-id]').evaluate((el, id) => { el.value = String(id); }, fixture.attachment);
+await ap.getByRole('button', { name: 'Сохранить и показать' }).click();
+await ap.waitForURL(/hs-ad-slots=saved/);
+check((await ap.locator('.hs-ad-slots-admin .notice[role=status]').textContent()).includes('Сохранено'), 'Saving confirms');
+check(await ap.locator('.hs-ad-edit__preview img').count() === 1, 'Saved image is previewed');
+await ap.screenshot({ path: `${shots}/admin-edit-1280.png`, fullPage: true });
+await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots`);
+check((await ap.locator('.hs-ad-board__cards').first().textContent()).includes('Показывается'), 'List shows the live state');
+await ap.setViewportSize({ width: 390, height: 900 });
+await ap.screenshot({ path: `${shots}/admin-list-390.png`, fullPage: true });
+await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-showcase`);
+check(await ap.locator('.hs-ad-sc-card').count() === 29, 'Admin showcase lists every place');
+check(await ap.locator('.hs-ad-sc-status.is-on').count() === 29, 'Admin showcase marks every place as working');
+// The owner previews saved creatives on the trial page, without counters.
+await ap.setViewportSize({ width: 1280, height: 1000 });
+await ap.goto(`${base}/reklama-na-sajte/primer/`);
+check(await ap.locator('#mesto-article_lead img[src*="hs-ad-slot-test"]').count() === 1, 'Trial page shows the owner the saved creative');
+check(await ap.locator('[data-hs-ad]').count() === 0, 'Trial page has no counters for the owner');
+
+// Visitor on a desktop: placements, label, view beacon, click redirect.
+const visitor = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+const vp = await visitor.newPage();
+watchErrors(vp);
+const beacons = [];
+vp.on('request', r => { if (r.url().includes('admin-ajax.php') && (r.postData() || '').includes('action=hs_ad_view')) beacons.push(r.postData()); });
+await vp.goto(fixture.article);
+const lead = vp.locator('.td-post-content .hs-ad--article_lead');
+check(await lead.count() === 1, 'Article banner renders once (shortcode for an automatic place is ignored)');
+check(await vp.locator('.td-post-content p').first().evaluate(p => p.nextElementSibling && p.nextElementSibling.matches('.hs-ad--article_lead')), 'Banner follows the first paragraph');
+check((await lead.locator('.hs-ad__label').textContent()) === 'Реклама', 'Visible mark is «Реклама»');
+check(await vp.locator('.hs-ad--promo .hs-ad__code').textContent() === 'MANACOST10', 'Promo shortcode renders');
+check(await vp.locator('.hs-ad--article_end').count() === 1, 'End card renders');
+check(!(await vp.locator('body').textContent()).includes('erid'), 'No erid on the page');
+check(await vp.locator('.site-partnership__items .hs-ad-header').count() === 1, 'Header carousel has the extra slide');
+check(await vp.locator('.site-partnership').getAttribute('data-interval') === '4000', 'Site carousel uses the delay from the admin');
+const activeSlide = () => vp.locator('.site-partnership__items .site-partnership__item').evaluateAll(items => items.findIndex(item => item.classList.contains('is-active')));
+const startSlide = await activeSlide();
+await vp.waitForFunction(start => [...document.querySelectorAll('.site-partnership__items .site-partnership__item')].findIndex(item => item.classList.contains('is-active')) !== start, startSlide, { timeout: 6000 });
+check(await activeSlide() !== startSlide, 'Site carousel switches to the next slide within the delay');
+const firstSlide = vp.locator('.site-partnership__items .site-partnership__item').first();
+check(/\/ad-go\/[0-9]+\/$/.test(await firstSlide.getAttribute('href')) && await firstSlide.getAttribute('data-hs-ad') === String(fixture.ids.header_1), 'Managed creative replaces slide 1 and is counted');
+check(await firstSlide.locator('.site-partnership__erid').count() === 0, 'Managed slide has no extra caption');
+check(await firstSlide.locator('img').evaluate(img => img.complete && img.naturalWidth > 0 && img.src.includes('/site-media/mark/')), 'Managed slide picture loads from the site address');
+check(await vp.locator('.site-partnership__items .site-partnership__item[href="/site-link/secondary/"]').count() === 1, 'Sirus slide stays as before');
+check(await vp.locator('.site-opening-note').count() === 0, 'Switched-off article banner hides Sirus at the article start');
+check((await vp.locator('.hs-ad--inline').textContent()).includes('(Реклама)'), 'Text link is inline with its mark');
+check(await vp.locator('.hs-ad--tip .hs-ad__brand').textContent() === 'Совет партнёра', 'Partner tip renders');
+check(await vp.locator('.hs-ad--guide_sponsor').count() === 0, 'Ended creative is not shown');
+check(await vp.locator('.hs-ad--sticky').isHidden(), 'Phone bar stays hidden on a desktop');
+await lead.scrollIntoViewIfNeeded();
+await vp.waitForTimeout(3500);
+check(beacons.length >= 1 && beacons.some(b => /ids=[0-9,%C]+/.test(b)), 'View beacon is sent for visible blocks');
+await vp.screenshot({ path: `${shots}/article-1440.png`, fullPage: true });
+const href = await lead.locator('a').first().getAttribute('href');
+check(/\/ad-go\/[0-9]+\/$/.test(href), 'Banner links through the click route');
+const landing = await visitor.request.get(href, { maxRedirects: 0 });
+check(landing.status() === 302 && landing.headers().location === fixture.landing, 'Click redirects to the advertiser');
+check((landing.headers()['cache-control'] || '').includes('no-store'), 'Click redirect is not cacheable');
+const slideClick = await visitor.request.get(await firstSlide.getAttribute('href'), { maxRedirects: 0 });
+check(slideClick.status() === 302 && slideClick.headers().location === fixture.landing, 'Managed slide click reaches the advertiser');
+const missing = await visitor.request.get(`${base}/ad-go/99999/`, { maxRedirects: 0 });
+check(missing.status() === 302 && missing.headers().location === `${base}/`, 'Unknown creative goes to the home page');
+
+// Category sidebar on a desktop.
+await vp.goto(fixture.category);
+const sidebarCard = vp.locator('.td-ss-main-sidebar > .hs-ad--category_sidebar');
+report.sidebar = await sidebarCard.count();
+check(report.sidebar === 1, 'Category sidebar card renders at the top of the sidebar');
+check(await vp.locator('.hs-cat-head .hs-ad--category_head').count() === 1, 'Category sponsor line in the category head');
+check(await vp.locator('.hs-cat-tabs .hs-ad--tab').count() === 1, 'Partner tab next to the category tabs');
+check(await vp.locator('.hs-cat-list .hs-ad--category_row').evaluate(row => [...row.parentElement.children].filter(e => e.matches('article.hs-cat-row')).indexOf(row.previousElementSibling) === 1), 'Partner row is third in the category list');
+await vp.locator('.hs-cat-tabs .hs-ad--tab').scrollIntoViewIfNeeded();
+await vp.waitForTimeout(2500);
+if (report.sidebar) await vp.screenshot({ path: `${shots}/category-1440.png`, fullPage: true });
+
+// Dark theme.
+await vp.evaluate(() => localStorage.setItem('hs-color-scheme', 'dark'));
+await vp.goto(fixture.article);
+await vp.locator('.hs-ad--article_end').scrollIntoViewIfNeeded();
+await vp.screenshot({ path: `${shots}/article-dark-1440.png` });
+await visitor.close();
+
+// Visitor on a phone: bottom bar, dismissal for a day.
+const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+const pp = await phone.newPage();
+watchErrors(pp);
+await pp.goto(fixture.article);
+const bar = pp.locator('.hs-ad--sticky');
+await bar.waitFor({ state: 'visible' });
+check(true, 'Phone bar is shown');
+const overflow = await pp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+check(overflow <= 1, `No horizontal scroll on a phone (${overflow})`);
+await pp.screenshot({ path: `${shots}/article-390.png` });
+await pp.locator('.hs-ad--article_lead').scrollIntoViewIfNeeded();
+await pp.screenshot({ path: `${shots}/article-lead-390.png` });
+await bar.getByRole('button', { name: 'Закрыть рекламу' }).click();
+check(await bar.isHidden(), 'Phone bar closes');
+await pp.reload();
+await pp.waitForTimeout(800);
+check(await pp.locator('.hs-ad--sticky').isHidden(), 'Closed bar stays hidden after reload');
+
+// Trial page: every place with a demo creative inside the site theme, nothing counted.
+const trialBeacons = [];
+pp.on('request', r => { if (r.url().includes('admin-ajax.php') && (r.postData() || '').includes('action=hs_ad_view')) trialBeacons.push(r.postData()); });
+await pp.evaluate(() => localStorage.clear());
+const trial = await pp.goto(`${base}/reklama-na-sajte/primer/`);
+check(trial.status() === 200 && (trial.headers()['x-robots-tag'] || '').includes('noindex') && (trial.headers()['cache-control'] || '').includes('no-store'), 'Trial page is public, noindex and never cached');
+check(await pp.locator('.hs-ad-trial__place').count() === 29, 'Trial page shows every place');
+const empty = await pp.locator('.hs-ad-trial__place').evaluateAll(places => places.filter(p => p.children.length < 2).map(p => p.id));
+check(empty.length === 0, `Every trial place has a block (${empty.join(',')})`);
+check(await pp.locator('.hs-ad-trial .hs-ad').count() >= 24, 'Demo blocks render');
+check(await pp.locator('[data-hs-ad]').count() === 0, 'Trial page has no counters');
+check(await pp.locator('.site-partnership__items .hs-ad-header').count() === 1, 'Demo slide joins the carousel on the trial page');
+await pp.locator('.hs-ad--sticky').waitFor({ state: 'visible' });
+check(true, 'Demo phone bar is shown');
+await pp.locator('.hs-ad-trial__copy').click();
+check(await pp.locator('.hs-ad--toast').isVisible(), 'Copy message appears after «Скопировать код»');
+const trialOverflow = await pp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+check(trialOverflow <= 1, `Trial page has no horizontal scroll (${trialOverflow})`);
+const imgs = await pp.locator('.hs-ad-trial img').evaluateAll(list => list.map(i => { i.loading = 'eager'; return i.src; }));
+await pp.waitForTimeout(1500);
+const broken = await pp.locator('.hs-ad-trial img').evaluateAll(list => list.filter(i => !(i.complete && i.naturalWidth > 0)).map(i => i.src));
+check(imgs.length > 10 && broken.length === 0, `Demo pictures load (${broken.join(',')})`);
+await pp.screenshot({ path: `${shots}/trial-390.png`, fullPage: true });
+await pp.waitForTimeout(2000);
+check(trialBeacons.length === 0, 'Trial page sends no view beacons');
+
+// Showcase for advertisers.
+const showcase = await pp.goto(`${base}/reklama-na-sajte/mesta/`);
+check(showcase.status() === 200 && (showcase.headers()['x-robots-tag'] || '').includes('noindex'), 'Showcase is public and noindex');
+check(await pp.locator('.hs-ad-sc-card').count() === 29, 'Showcase lists every place');
+check(await pp.locator('a[href$="/reklama-na-sajte/primer/"]').count() >= 1, 'Showcase links to the trial page');
+check(await pp.locator('.hs-ad-sc-status').count() === 0, 'Showcase hides the wiring status');
+await pp.locator('#mesto-11 img').first().scrollIntoViewIfNeeded();
+await pp.waitForTimeout(500);
+check(await pp.locator('#mesto-11 img').first().evaluate(img => img.complete && img.naturalWidth > 0), 'Showcase screenshots load');
+const showOverflow = await pp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+check(showOverflow <= 1, `Showcase has no horizontal scroll (${showOverflow})`);
+await pp.screenshot({ path: `${shots}/showcase-390.png`, fullPage: false });
+await phone.close();
+const wide = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+await wide.goto(`${base}/reklama-na-sajte/mesta/`);
+await wide.screenshot({ path: `${shots}/showcase-1440.png`, fullPage: true });
+await wide.goto(`${base}/reklama-na-sajte/primer/`);
+await wide.screenshot({ path: `${shots}/trial-1440.png`, fullPage: true });
+
+// «Вернуть прежнего партнёра» brings Playerok back to slide 1.
+await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots&slot=header_1`);
+ap.once('dialog', dialog => dialog.accept());
+await Promise.all([ap.waitForNavigation(), ap.locator('.hs-ad-edit__remove button').click()]);
+check((await ap.locator('.notice').allTextContents()).join(' ').includes('Реклама снята'), 'Removal is confirmed');
+await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots`);
+const first = ap.locator('.hs-ad-board__banner').first();
+check((await first.textContent()).includes('Слайд 1 · Playerok') && (await first.textContent()).includes('bit.ly/hsmanacostru1811'), 'Slide 1 shows Playerok again after «Вернуть прежнего партнёра»');
+await ap.screenshot({ path: `${shots}/admin-list-1280.png`, fullPage: true });
+await admin.close();
+await browser.close();
+
+check(report.errors.length === 0, `No page errors: ${report.errors.join('; ')}`);
+writeFileSync('.artifacts/ad-slots/browser-report.json', JSON.stringify(report, null, 2));
+console.log(`ad-slots browser: ${report.checks.length} checks passed, sidebar=${report.sidebar}`);

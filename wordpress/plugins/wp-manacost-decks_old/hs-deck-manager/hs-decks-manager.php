@@ -2223,11 +2223,11 @@ class HS_Decks_Manager {
             (int) apply_filters('hs_decks_server_feed_cache_ttl', 12 * HOUR_IN_SECONDS),
             $filters
         );
-        $cache_key = 'hs_decks_server_' . md5(wp_json_encode(array(
+        $cache_key = 'hs_decks_server_' . md5(wp_json_encode($this->with_feed_ad_salt(array(
             'v' => self::get_decks_cache_version(),
             'plugin' => $this->get_frontend_version(''),
             'args' => $query_args,
-        )));
+        ))));
 
         if ($cache_ttl > 0) {
             $cached = get_transient($cache_key);
@@ -2435,12 +2435,24 @@ class HS_Decks_Manager {
     }
 
     private function get_filter_decks_ajax_cache_key(array $filters, $per_page) {
-        return 'hs_decks_filter_ajax_' . md5(wp_json_encode(array(
+        return 'hs_decks_filter_ajax_' . md5(wp_json_encode($this->with_feed_ad_salt(array(
             'v' => self::get_decks_cache_version(),
             'plugin' => $this->get_frontend_version(''),
             'filters' => $this->normalize_deck_feed_filters_for_cache($filters),
             'per_page' => max(1, absint($per_page)),
-        )));
+        ))));
+    }
+
+    /**
+     * Adds the managed feed creative to a cache key, so cached feed HTML never keeps
+     * a stale advertisement; without one the key stays exactly as before.
+     */
+    private function with_feed_ad_salt(array $parts) {
+        $salt = (string) apply_filters('hs_decks_feed_ad_cache_salt', '');
+        if ($salt !== '') {
+            $parts['ad'] = $salt;
+        }
+        return $parts;
     }
 
     public function handle_filter_decks_ajax() {
@@ -5213,6 +5225,11 @@ class HS_Decks_Manager {
     }
 
     private function render_feed_ad_card($slot) {
+        $managed = (string) apply_filters('hs_decks_feed_ad_card_html', '', absint($slot));
+        if ($managed !== '') {
+            return $managed;
+        }
+
         if (!class_exists('Unified_HS_Ad_Tracker')) {
             return '';
         }

@@ -7,6 +7,7 @@
 
     const focusedPartner = [...root.querySelectorAll('.site-partnership__links a')].indexOf(document.activeElement);
     const states = items.map(() => 'pending');
+    const delay = Math.min(30000, Math.max(3000, Number(root.dataset.interval) || 6000));
     let active = 0;
     let hovered = false;
     let timer;
@@ -15,7 +16,7 @@
     const schedule = () => {
       window.clearTimeout(timer);
       if (hovered || document.hidden || root.contains(document.activeElement) || ready().length < 2) return;
-      timer = window.setTimeout(() => advance(), 6000);
+      timer = window.setTimeout(() => advance(), delay);
     };
     const select = index => {
       active = index;

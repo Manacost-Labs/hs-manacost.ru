@@ -24,6 +24,9 @@ if ( array() !== $hs_cat_page ) {
 					<?php
 					if ( array() !== $hs_cat_page ) {
 						echo HS_Category_Archive_View::links( $hs_cat_page['links'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building.
+						if ( 'hub' !== $hs_cat_page['key'] ) {
+							echo (string) apply_filters( 'hs_ad_slot_html', '', 'class_sponsor' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the ad slots plugin escapes its markup.
+						}
 						if ( array() !== $hs_cat_page['cards'] ) {
 							echo HS_Category_Archive_Top_Decks::grid( $hs_cat_page['cards'], $hs_cat_page['now'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building.
 						}

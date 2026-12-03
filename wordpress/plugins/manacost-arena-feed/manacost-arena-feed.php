@@ -953,6 +953,9 @@ final class Manacost_Arena_Feed {
                 'icon_url' => isset(self::class_labels()[$class_slug]) ? $icon_base . $class_slug . '.webp' : '',
                 'rating_text' => self::format_rating_text((float) $row->rating_avg, (int) $row->rating_count),
             ));
+            if (2 === $index) {
+                echo (string) apply_filters('hs_ad_slot_html', '', 'arena_card'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the ad slots plugin escapes its markup.
+            }
         }
         return ob_get_clean();
     }
