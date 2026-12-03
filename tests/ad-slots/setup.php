@@ -36,11 +36,23 @@ $article = wp_insert_post(
 		'post_name'     => 'statya-s-reklamoj',
 		'post_status'   => 'publish',
 		'post_category' => array( (int) $category['term_id'] ),
-		'post_content'  => "<p>Первый абзац статьи.</p>\n<p>Второй абзац.</p>\n[hs_ad slot=\"promo_code\"]\n<p>Третий абзац со ссылкой [hs_ad slot=\"text_link\"].</p>\n[hs_ad slot=\"article_lead\"]\n[hs_ad slot=\"partner_tip\"]",
+		'post_content'  => "<p>Первый абзац статьи.</p>\n<p>Второй абзац.</p>\n[hs_ad slot=\"promo_code\"]\n<p>Третий абзац со ссылкой [hs_ad slot=\"text_link\"].</p>\n[hs_ad slot=\"partner_tip\"]",
 	),
 	true
 );
 ad_slots_check( ! is_wp_error( $article ), 'Article created' );
+// The editor moved the banner after the third paragraph by hand.
+$manual = wp_insert_post(
+	array(
+		'post_title'    => 'Статья с рекламой вручную',
+		'post_name'     => 'statya-vruchnuyu',
+		'post_status'   => 'publish',
+		'post_category' => array( (int) $category['term_id'] ),
+		'post_content'  => "<p>Один.</p>\n<p>Два.</p>\n<p>Три.</p>\n[hs_ad slot=\"article_lead\"]\n<p>Четыре.</p>",
+	),
+	true
+);
+ad_slots_check( ! is_wp_error( $manual ), 'Article with a hand-placed banner created' );
 // A subcategory gives the category page its tab bar for the partner tab.
 $child = wp_insert_term( 'Подрубрика тест', 'category', array( 'slug' => 'podrubrika-test', 'parent' => (int) $category['term_id'] ) );
 ad_slots_check( ! is_wp_error( $child ), 'Subcategory created' );
@@ -110,6 +122,8 @@ wp_set_current_user( 0 );
 echo wp_json_encode(
 	array(
 		'article'    => get_permalink( $article ),
+		'manual'     => get_permalink( $manual ),
+		'manual_id'  => $manual,
 		'category'   => get_category_link( (int) $category['term_id'] ),
 		'attachment' => $attachment,
 		'landing'    => $landing,

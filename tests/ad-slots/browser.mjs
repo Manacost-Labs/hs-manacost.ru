@@ -26,28 +26,32 @@ await ap.locator('#wp-submit').click();
 await ap.waitForURL(/wp-admin/);
 await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots`);
 check(await ap.locator('h1').first().textContent() === 'Рекламные места', 'Admin list opens');
-check(await ap.locator('.hs-ad-board__card').count() === 26, 'Every other place has a card');
-check(await ap.locator('.hs-ad-board__banner').count() === 5, 'Three slides, the article banner and the wallpaper are shown large');
-const banners = await ap.locator('.hs-ad-board__banner').allTextContents();
-check(banners[1].includes('sirus.cc/hsmanacost') && banners[1].includes('Показывается'), 'Built-in Sirus slide shows its link and that it is on the site');
-check(banners[3].includes('Выключено'), 'Switched-off article banner says so');
-check(await ap.locator('.hs-ad-board__banner').nth(1).locator('img.hs-ad-board__picture').evaluate(img => img.complete && img.naturalWidth > 0), 'Sirus banner picture is visible in the admin');
-check(banners[1].includes('Слайд 2 · Sirus'), 'Slide caption names the partner');
-check((await ap.locator('.is-wallpaper .hs-ad-board__wall').getAttribute('style')).includes('demo/wallpaper.webp'), 'Wallpaper from the theme options is shown as a small site');
+const rows = ap.locator('.hs-ad-list__row:not(.is-carousel)');
+check(await rows.count() === 31 && await ap.locator('.hs-ad-list__row.is-carousel').count() === 1, 'One compact row per place and a row for the carousel');
+const rowOf = text => ap.locator('.hs-ad-list__row', { hasText: text });
+check((await rowOf('Слайд 2 карусели').textContent()).includes('Sirus') && (await rowOf('Слайд 2 карусели').textContent()).includes('Показывается'), 'Built-in Sirus slide shows its partner and that it is on the site');
+check((await rowOf('Баннер в начале статьи').textContent()).includes('Выключено'), 'Switched-off article banner says so');
+check(await rowOf('Слайд 2 карусели').locator('img.hs-ad-list__thumb').evaluate(img => img.complete && img.naturalWidth > 0), 'Row shows the current picture');
+check(await rowOf('Фон сайта').locator('img.hs-ad-list__thumb').evaluate(img => img.src.includes('demo/wallpaper.webp')), 'Wallpaper row shows the theme background');
+check(await ap.locator('.hs-ad-list__kpis .hs-ad-cab__kpi').count() === 4, 'Totals above the list');
+const freeButton = ap.locator('[data-hs-filter="empty"]');
+const freeCount = Number(await freeButton.locator('span').textContent());
+await freeButton.click();
+check(await rows.filter({ visible: true }).count() === freeCount && await ap.locator('.hs-ad-list__row:not(.is-carousel)[data-status="live"]').filter({ visible: true }).count() === 0, `Filter «Свободные» leaves ${freeCount} free places`);
+await ap.locator('[data-hs-filter="all"]').click();
+check(await rows.filter({ visible: true }).count() === 31, 'Filter «Все» shows every place again');
 check(await ap.locator('#hs-ad-advertiser, #hs-ad-erid').count() === 0, 'No advertiser or erid fields');
 check(await ap.locator('#adminmenu a[href="admin.php?page=hs-ad-slots"]').count() === 1, 'Menu item under «Реклама»');
 check(await ap.locator('#adminmenu a[href="admin.php?page=hs-ad-showcase"]').count() === 1, 'Showcase menu item');
 await ap.screenshot({ path: `${shots}/admin-list-managed-1280.png`, fullPage: true });
+await Promise.all([ap.waitForNavigation(), rowOf('Баннер после вступления статьи').locator('.hs-ad-list__now').click()]);
+check(ap.url().includes('slot=article_lead'), 'A click anywhere on a row opens the place cabinet');
 
-// «Скопировать» puts a description of the place for an advertiser on the clipboard.
-check(await ap.locator('.hs-ad-board__copy').count() === 31, 'Every place has a copy button');
-const copyLead = ap.locator('.hs-ad-board__card', { hasText: 'Баннер после вступления статьи' }).locator('.hs-ad-board__copy');
-await copyLead.click();
-const copied = await ap.evaluate(() => navigator.clipboard.readText());
-check(copied.startsWith('Рекламное место на 127.0.0.1: Баннер после вступления статьи') && copied.includes('\nУстройства: телефон и компьютер') && copied.includes('/reklama-na-sajte/mesta/#mesto-11'), `Copied text describes the place: ${copied}`);
-check(await copyLead.textContent() === 'Скопировано ✓', 'Copy button confirms');
-
-// Header carousel preview: slides in order with their links, and the delay setting.
+// Carousel cabinet: slides in order with their links, and the delay setting.
+await Promise.all([ap.waitForNavigation(), ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots`)]);
+await Promise.all([ap.waitForNavigation(), ap.locator('.hs-ad-list__row.is-carousel .button').click()]);
+check(ap.url().includes('view=carousel') && await ap.locator('h1').first().textContent() === 'Карусель в шапке', 'Carousel has its own cabinet');
+check(await ap.locator('.hs-ad-list__row').count() === 3, 'Carousel cabinet lists its three slides');
 const carousel = ap.locator('[data-hs-carousel]');
 check(await carousel.locator('.hs-ad-board__slide').count() === 3 && await carousel.getAttribute('data-interval') === '6000', 'Carousel preview shows the three slides and the 6-second delay');
 check((await carousel.locator('.hs-ad-board__order').textContent()).includes('sirus.cc/hsmanacost'), 'Carousel preview lists the slide links');
@@ -56,7 +60,7 @@ await carousel.locator('.hs-ad-board__order button').nth(1).click();
 check(await carousel.locator('.hs-ad-board__slide').nth(1).evaluate(img => img.classList.contains('is-active')), 'Clicking a slide number shows that slide');
 await ap.locator('#hs-ad-seconds').fill('4');
 await Promise.all([ap.waitForNavigation(), ap.locator('.hs-ad-board__speed button').click()]);
-check((await ap.locator('.notice').allTextContents()).join(' ').includes('Скорость карусели сохранена') && await ap.locator('[data-hs-carousel]').getAttribute('data-interval') === '4000', 'New delay is saved');
+check(ap.url().includes('view=carousel') && (await ap.locator('.notice').allTextContents()).join(' ').includes('Скорость карусели сохранена') && await ap.locator('[data-hs-carousel]').getAttribute('data-interval') === '4000', 'New delay is saved and the carousel cabinet stays open');
 
 await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots&slot=header_2`);
 check((await ap.locator('#hs-ad-link').inputValue()).includes('sirus.cc'), 'Built-in partner link prefills the form');
@@ -64,6 +68,7 @@ check(await ap.locator('[data-hs-media][data-size="1458×180"] [data-hs-media-wa
 check(await ap.locator('[data-hs-media-preview] img').evaluate(img => img.complete && Math.abs(img.naturalWidth / img.naturalHeight - 8.1) < 0.05), 'Sirus picture has the exact banner proportions');
 check(await ap.locator('.hs-ad-edit__preview img').evaluate(img => img.complete && img.naturalWidth > 0), 'Current Sirus picture is shown large in the form');
 check(await ap.locator('#hs-ad-advertiser, #hs-ad-erid, #hs-ad-alt').count() === 0, 'The form has no advertiser, erid or description fields');
+check(await ap.locator('.hs-ad-cab__tabs .nav-tab').count() === 4 && await ap.locator('.hs-ad-cab__tabs .nav-tab-active').textContent() === 'Реклама', 'Cabinet has four tabs and opens on «Реклама»');
 await ap.screenshot({ path: `${shots}/admin-partner-1280.png`, fullPage: true });
 await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots&slot=article_lead`);
 await ap.getByRole('button', { name: 'Сохранить и показать' }).click();
@@ -81,18 +86,91 @@ await ap.waitForURL(/hs-ad-slots=saved/);
 check((await ap.locator('.hs-ad-slots-admin .notice[role=status]').textContent()).includes('Сохранено'), 'Saving confirms');
 check(await ap.locator('.hs-ad-edit__preview img').count() === 1, 'Saved image is previewed');
 await ap.screenshot({ path: `${shots}/admin-edit-1280.png`, fullPage: true });
+
+// «Скопировать для рекламодателя» in the cabinet puts a description of the place on the clipboard.
+const copyLead = ap.locator('.hs-ad-cab__actions .hs-ad-board__copy');
+await copyLead.click();
+const copied = await ap.evaluate(() => navigator.clipboard.readText());
+check(copied.startsWith('Рекламное место на 127.0.0.1: Баннер после вступления статьи') && copied.includes('\nУстройства: телефон и компьютер') && copied.includes('/reklama-na-sajte/mesta/#mesto-11'), `Copied text describes the place: ${copied}`);
+check(await copyLead.textContent() === 'Скопировано ✓', 'Copy button confirms');
+
+// Cabinet tabs: charts with a period switch, advertiser tools, history.
+await ap.locator('.hs-ad-cab__tabs .nav-tab', { hasText: 'Статистика' }).click();
+await ap.waitForURL(/tab=stats/);
+check(await ap.locator('.hs-ad-cab__kpis .hs-ad-cab__kpi').count() === 4 && await ap.locator('.hs-ad-chart').count() === 2, 'Statistics tab has numbers and two charts');
+check(await ap.locator('.hs-ad-chart').first().locator('.hs-ad-chart__day').count() === 30, 'Charts show 30 days by default');
+await ap.locator('.hs-ad-cab__periods a', { hasText: '7 дней' }).click();
+await ap.waitForURL(/period=7/);
+check(await ap.locator('.hs-ad-chart').first().locator('.hs-ad-chart__day').count() === 7, 'Period switch redraws the charts for 7 days');
+await ap.locator('.hs-ad-chart').first().locator('.hs-ad-chart__day').last().hover();
+check(await ap.locator('.hs-ad-chart__tip').first().isVisible() && (await ap.locator('.hs-ad-chart__tip').first().textContent()).includes('показов'), 'Hovering a day shows its numbers');
+check(await ap.getByRole('link', { name: 'Скачать CSV за всё время' }).count() === 1, 'Statistics tab offers a CSV file');
+await ap.screenshot({ path: `${shots}/admin-stats-1280.png`, fullPage: true });
+await ap.locator('.hs-ad-cab__tabs .nav-tab', { hasText: 'Для рекламодателя' }).click();
+await ap.waitForURL(/tab=client/);
+check(/\/reklama-otchet\/[a-f0-9]{24}\/$/.test(await ap.locator('#hs-ad-report-url').inputValue()) && (await ap.locator('#hs-ad-place-text').inputValue()).includes('Размер картинки: 1400×360'), 'Advertiser tab has the report link and the place description');
+await ap.screenshot({ path: `${shots}/admin-client-1280.png`, fullPage: true });
+await ap.locator('.hs-ad-cab__tabs .nav-tab', { hasText: 'История' }).click();
+await ap.waitForURL(/tab=history/);
+check(await ap.locator('.hs-ad-cab__history tbody tr').count() === 1 && (await ap.locator('.hs-ad-cab__history').textContent()).includes('Показывается'), 'History tab lists the placement with its state');
 await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots`);
-check((await ap.locator('.hs-ad-board__cards').first().textContent()).includes('Показывается'), 'List shows the live state');
+check((await rowOf('Баннер после вступления статьи').textContent()).includes('Показывается'), 'List shows the live state');
 await ap.setViewportSize({ width: 390, height: 900 });
+const wideOnPhone = await ap.evaluate(() => {
+  const limit = document.documentElement.clientWidth;
+  return [...document.querySelectorAll('#wpbody-content *')].filter(el => el.getBoundingClientRect().right > limit + 1 && getComputedStyle(el).position !== 'fixed')
+    .slice(0, 6).map(el => `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} ${Math.round(el.getBoundingClientRect().right)}`);
+});
+check(wideOnPhone.length === 0, `Place list fits a phone: ${wideOnPhone.join(', ')}`);
 await ap.screenshot({ path: `${shots}/admin-list-390.png`, fullPage: true });
 await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-showcase`);
-check(await ap.locator('.hs-ad-sc-card').count() === 29, 'Admin showcase lists every place');
-check(await ap.locator('.hs-ad-sc-status.is-on').count() === 29, 'Admin showcase marks every place as working');
+await ap.setViewportSize({ width: 1280, height: 1000 });
+const scCards = ap.locator('.hs-ad-sc-admin__card');
+check(await scCards.count() === 29, 'Admin showcase lists every place');
+check((await scCards.filter({ hasText: 'Баннер после вступления статьи' }).textContent()).includes('1400×360') && (await scCards.filter({ hasText: 'Баннер после вступления статьи' }).textContent()).includes('За 30 дней'), 'Showcase card has the size and the numbers');
+await ap.locator('[data-hs-sc-group="articles"]').click();
+check(await scCards.filter({ visible: true }).count() > 0 && await ap.locator('.hs-ad-sc-admin__card:not([data-group="articles"])').filter({ visible: true }).count() === 0, 'Section filter keeps only article places');
+await ap.locator('[data-hs-sc-state]').selectOption('free');
+check(await ap.locator('.hs-ad-sc-admin__card[data-state="busy"]').filter({ visible: true }).count() === 0, 'State filter keeps only free places');
+await ap.locator('[data-hs-sc-state]').selectOption('');
+await ap.locator('[data-hs-sc-group=""]').click();
+check(await ap.locator('[data-hs-proposal]').isHidden(), 'Proposal bar waits for a ticked place');
+await scCards.nth(0).locator('[data-hs-pick]').check();
+await scCards.nth(3).locator('[data-hs-pick]').check();
+check((await ap.locator('[data-hs-proposal-count]').textContent()) === 'Отмечено мест: 2', 'Proposal bar counts the ticked places');
+await ap.locator('[data-hs-proposal-copy]').click();
+const proposal = await ap.evaluate(() => navigator.clipboard.readText());
+check(proposal.startsWith('Здравствуйте!') && proposal.includes('\n1. Рекламное место') && proposal.includes('\n2. Рекламное место') && proposal.includes('Связь: ad@hs-manacost.ru'), 'Proposal lists the ticked places with contacts');
+await ap.screenshot({ path: `${shots}/admin-showcase-1280.png`, fullPage: false });
 // The owner previews saved creatives on the trial page, without counters.
 await ap.setViewportSize({ width: 1280, height: 1000 });
 await ap.goto(`${base}/reklama-na-sajte/primer/`);
 check(await ap.locator('#mesto-article_lead img[src*="hs-ad-slot-test"]').count() === 1, 'Trial page shows the owner the saved creative');
 check(await ap.locator('[data-hs-ad]').count() === 0, 'Trial page has no counters for the owner');
+
+// Editor: «Вставить → Рекламное место», the visual placeholder and the «Реклама в статье» panel.
+await ap.goto(`${base}/wp-admin/post.php?post=${fixture.manual_id}&action=edit`);
+const panel = ap.locator('#hs-ad-slots-article');
+check(await panel.locator('input[name="hs_ad_on[]"]:checked').count() === 5, 'Article panel lists five automatic places, all on');
+check((await panel.textContent()).includes('Вставлено вручную: Баннер после вступления статьи'), 'Article panel names the place put by hand');
+await ap.waitForFunction(() => window.tinymce && window.tinymce.get('content') && window.tinymce.get('content').initialized);
+const views = () => ap.frameLocator('#content_ifr').locator('.wpview[data-wpview-type="hs_ad"]');
+check(await views().count() === 1 && (await views().first().textContent()).includes('Реклама · Баннер после вступления статьи'), 'Visual editor shows the shortcode as a labelled block');
+await ap.evaluate(() => { const ed = window.tinymce.get('content'); ed.focus(); ed.selection.select(ed.getBody().lastChild, true); ed.selection.collapse(false); });
+const insertToggle = ap.locator('#hs-editor-toolbar-insert-toggle');
+if (await insertToggle.count()) await insertToggle.click();
+await ap.locator('.hs-ad-pick-open').click();
+const pick = ap.locator('dialog.hs-ad-pick');
+check(await pick.evaluate(d => d.open) && await pick.locator('.hs-ad-pick__item').count() === 10, 'Picker lists the ten places that go inside an article');
+check((await pick.locator('.hs-ad-pick__item', { hasText: 'Баннер после вступления статьи' }).textContent()).includes('Показывается: 127.0.0.1'), 'Picker shows which places are live');
+await pick.screenshot({ path: `${shots}/editor-picker-1280.png` });
+await pick.locator('.hs-ad-pick__item', { hasText: 'Промокод для читателей' }).getByRole('button', { name: 'Вставить сюда' }).click();
+check(!(await pick.evaluate(d => d.open)) && (await ap.evaluate(() => window.tinymce.get('content').getContent())).includes('[hs_ad slot="promo_code"]'), 'Picker inserts the shortcode at the cursor');
+check(await views().count() === 2, 'Inserted place appears as a block in the visual editor');
+await panel.locator('input[value="article_end"]').uncheck();
+await Promise.all([ap.waitForNavigation(), ap.locator('#publish').click()]);
+check(await ap.locator('#hs-ad-slots-article input[value="article_end"]:checked').count() === 0 && await ap.locator('#hs-ad-slots-article input[value="article_lead"]:checked').count() === 1, 'Panel keeps the switched-off place after saving');
+await ap.screenshot({ path: `${shots}/editor-1280.png` });
 
 // Visitor on a desktop: placements, label, view beacon, click redirect.
 const visitor = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
@@ -102,7 +180,7 @@ const beacons = [];
 vp.on('request', r => { if (r.url().includes('admin-ajax.php') && (r.postData() || '').includes('action=hs_ad_view')) beacons.push(r.postData()); });
 await vp.goto(fixture.article);
 const lead = vp.locator('.td-post-content .hs-ad--article_lead');
-check(await lead.count() === 1, 'Article banner renders once (shortcode for an automatic place is ignored)');
+check(await lead.count() === 1, 'Article banner renders once');
 check(await vp.locator('.td-post-content p').first().evaluate(p => p.nextElementSibling && p.nextElementSibling.matches('.hs-ad--article_lead')), 'Banner follows the first paragraph');
 check((await lead.locator('.hs-ad__label').textContent()) === 'Реклама', 'Visible mark is «Реклама»');
 check(await vp.locator('.hs-ad--promo .hs-ad__code').textContent() === 'MANACOST10', 'Promo shortcode renders');
@@ -137,6 +215,33 @@ const slideClick = await visitor.request.get(await firstSlide.getAttribute('href
 check(slideClick.status() === 302 && slideClick.headers().location === fixture.landing, 'Managed slide click reaches the advertiser');
 const missing = await visitor.request.get(`${base}/ad-go/99999/`, { maxRedirects: 0 });
 check(missing.status() === 302 && missing.headers().location === `${base}/`, 'Unknown creative goes to the home page');
+
+// The article with the hand-placed banner and its end card switched off.
+await vp.goto(fixture.manual);
+const manualLead = vp.locator('.td-post-content .hs-ad--article_lead');
+check(await manualLead.count() === 1 && await manualLead.evaluate(node => (node.previousElementSibling?.textContent || '').trim() === 'Три.'), 'Hand-placed banner stands after the third paragraph, not after the first');
+check(await vp.locator('.td-post-content .hs-ad--promo').count() === 1, 'Place inserted from the picker is on the page');
+check(await vp.locator('.hs-ad--article_end').count() === 0, 'End card switched off in the panel is not shown');
+
+// Advertiser report: secret link from the place form, opens without an account.
+await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots&slot=article_lead&tab=client`);
+const reportUrl = await ap.locator('#hs-ad-report-url').inputValue();
+check(/\/reklama-otchet\/[a-f0-9]{24}\/$/.test(reportUrl), `Place form gives a report link: ${reportUrl}`);
+const guest = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+watchErrors(guest);
+const reportPage = await guest.goto(reportUrl);
+check(reportPage.status() === 200 && (reportPage.headers()['cache-control'] || '').includes('no-store'), 'Report opens for a guest and is never cached');
+check(await guest.locator('h1').textContent() === 'Отчёт о размещении' && (await guest.locator('.hs-ad-sc-report__place').textContent()).includes('Баннер после вступления статьи'), 'Report names the place');
+check(await guest.locator('.hs-ad-sc-report__tile').count() === 2 && await guest.locator('.hs-ad-sc-report__days tbody tr').count() === 30, 'Report has totals and 30 days');
+check((await guest.locator('meta[name="robots"]').getAttribute('content')).includes('noindex'), 'Report is hidden from search');
+await guest.screenshot({ path: `${shots}/report-1280.png`, fullPage: true });
+const csvFile = await guest.request.get(`${reportUrl}?csv=1`);
+const csvText = await csvFile.text();
+check((csvFile.headers()['content-type'] || '').startsWith('text/csv') && (csvFile.headers()['content-disposition'] || '').includes('reklama-article_lead-') && csvText.replace(/^\uFEFF/, '').startsWith('Дата;Показы;Клики;CTR'), 'Report gives the numbers as a CSV file');
+check(await guest.locator('.hs-ad-sc-report__csv').count() === 1, 'Report links the CSV file');
+const missingReport = await guest.goto(`${base}/reklama-otchet/${'0'.repeat(24)}/`);
+check(missingReport.status() === 404, 'Unknown report link is a 404');
+await guest.close();
 
 // Category sidebar on a desktop.
 await vp.goto(fixture.category);
@@ -227,8 +332,8 @@ ap.once('dialog', dialog => dialog.accept());
 await Promise.all([ap.waitForNavigation(), ap.locator('.hs-ad-edit__remove button').click()]);
 check((await ap.locator('.notice').allTextContents()).join(' ').includes('Реклама снята'), 'Removal is confirmed');
 await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots`);
-const first = ap.locator('.hs-ad-board__banner').first();
-check((await first.textContent()).includes('Слайд 1 · Playerok') && (await first.textContent()).includes('bit.ly/hsmanacostru1811'), 'Slide 1 shows Playerok again after «Вернуть прежнего партнёра»');
+const first = ap.locator('.hs-ad-list__row', { hasText: 'Слайд 1 карусели' });
+check((await first.textContent()).includes('Playerok'), 'Slide 1 shows Playerok again after «Вернуть прежнего партнёра»');
 await ap.screenshot({ path: `${shots}/admin-list-1280.png`, fullPage: true });
 await admin.close();
 await browser.close();

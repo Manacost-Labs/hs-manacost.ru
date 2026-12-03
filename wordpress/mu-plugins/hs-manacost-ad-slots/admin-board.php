@@ -1,6 +1,6 @@
 <?php
 /**
- * Advertising slots: the main admin screen with every place at a glance.
+ * Advertising slots: the list of every place and the header carousel cabinet.
  *
  * @package HSManacost
  */
@@ -8,136 +8,95 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Header slides and the article banner are shown at full width, the way the
- * site shows them; the wallpaper as a small picture; other places as cards.
+ * One compact row per place: what it shows, its state and 30-day numbers.
+ * A row opens the cabinet of the place; the carousel has its own cabinet.
  *
  * @phpstan-import-type Creative from HS_Ad_Slots_Model
  * @phpstan-import-type SlotDef from HS_Ad_Slots_Catalog
  */
 final class HS_Ad_Slots_Admin_Board {
 
-	/** Banner places at the top of the screen and their short names. */
-	public const BANNERS = array(
-		'header_1'    => 'Слайд 1',
-		'header_2'    => 'Слайд 2',
-		'header'      => 'Слайд 3',
-		'article_top' => 'Баннер над текстом статьи',
+	/** Header carousel slides in the order the site shows them. */
+	public const SLIDES = array( 'header_1', 'header_2', 'header' );
+
+	/** Short names of the slides. */
+	private const SLIDE_NAMES = array(
+		'header_1' => 'Слайд 1',
+		'header_2' => 'Слайд 2',
+		'header'   => 'Слайд 3',
 	);
 
-	/** Header carousel slides in the order the site shows them. */
-	private const SLIDES = array( 'header_1', 'header_2', 'header' );
-
-	/** Groups of the other places. */
-	private const GROUPS = array(
-		'articles'   => 'В статьях',
-		'decks'      => 'В колодах',
-		'sections'   => 'В рубриках, ленте сайта и Арене',
+	/** Sections of the list; the header slides come first. */
+	private const SECTIONS = array(
+		'header'     => 'Шапка сайта',
+		'articles'   => 'Статьи, патчи и гайды',
+		'decks'      => 'Лента колод и подборки',
+		'sections'   => 'Рубрики, лента сайта, классы и Арена',
 		'everywhere' => 'На всех страницах',
 	);
 
+	/** State filters above the list. */
+	private const FILTERS = array(
+		'all'   => 'Все',
+		'live'  => 'Показываются',
+		'empty' => 'Свободные',
+		'other' => 'Выключены, ждут или закончились',
+	);
+
 	/**
-	 * The whole screen.
+	 * The list of places.
 	 *
 	 * @param string $state Status flag.
 	 */
 	public static function overview( string $state ): void {
-		$store = HS_Ad_Slots_Model::store();
-		$ids   = array_map( static fn( array $c ): int => $c['id'], array_values( $store['slots'] ) );
-		$month = HS_Ad_Slots_Stats::totals( $ids, 30 );
-		echo '<h1>Рекламные места</h1>';
+		$rows   = self::rows();
+		$counts = array_count_values( array_map( static fn( array $row ): string => $row['filter'], $rows ) );
+		$views  = array_sum( array_column( $rows, 'views' ) );
+		$clicks = array_sum( array_column( $rows, 'clicks' ) );
+		echo '<div class="hs-ad-list__head"><h1>Рекламные места</h1><p>';
+		printf( '<a href="%s" target="_blank" rel="noopener">Пробная страница ↗</a> · <a href="%s">Витрина для рекламодателей</a>', esc_url( HS_Ad_Slots_Route::trial_url() ), esc_url( admin_url( 'admin.php?page=' . HS_Ad_Slots_Admin::SHOWCASE ) ) );
+		echo '</p></div>';
 		HS_Ad_Slots_Admin_View::notice( $state );
-		printf(
-			'<p class="hs-ad-board__intro">Здесь вся реклама сайта. Чтобы поменять картинку или ссылку, нажмите «Изменить». <a href="%s" target="_blank" rel="noopener">Пробная страница со всеми местами ↗</a></p>',
-			esc_url( HS_Ad_Slots_Route::trial_url() )
-		);
-
-		self::header( $store['slots'] );
-		foreach ( self::SLIDES as $slot ) {
-			self::banner( $slot, $store['slots'][ $slot ] ?? null, $month );
+		echo '<div class="hs-ad-list__kpis">';
+		self::kpi( 'Показываются', ( $counts['live'] ?? 0 ) . ' из ' . count( $rows ), 'мест с рекламой или партнёром' );
+		self::kpi( 'Свободно', (string) ( $counts['empty'] ?? 0 ), 'мест можно продать' );
+		self::kpi( 'Показы за 30 дней', number_format_i18n( $views ), 'реклама из этой админки' );
+		self::kpi( 'Клики за 30 дней', number_format_i18n( $clicks ), 'CTR ' . HS_Ad_Slots_Stats::ctr( $views, $clicks ) );
+		echo '</div><div class="hs-ad-list__filters" role="group" aria-label="Показать места">';
+		foreach ( self::FILTERS as $filter => $label ) {
+			$count = 'all' === $filter ? count( $rows ) : ( $counts[ $filter ] ?? 0 );
+			printf( '<button type="button" class="button%s" data-hs-filter="%s" aria-pressed="%s">%s <span>%d</span></button>', 'all' === $filter ? ' is-active' : '', esc_attr( $filter ), 'all' === $filter ? 'true' : 'false', esc_html( $label ), (int) $count );
 		}
-		echo '<h2 class="hs-ad-board__title">Начало статьи</h2><p class="hs-ad-board__hint">Баннер над текстом каждой статьи.</p>';
-		self::banner( 'article_top', $store['slots']['article_top'] ?? null, $month );
-		echo '<h2 class="hs-ad-board__title">Фон сайта</h2><p class="hs-ad-board__hint">Картинка по бокам страницы на компьютере. Клик по полям открывает ссылку.</p>';
-		self::banner( 'branding', $store['slots']['branding'] ?? null, $month );
-
-		echo '<h2 class="hs-ad-board__title">Другие места</h2><p class="hs-ad-board__hint">Пока место свободно, на сайте его не видно.</p>';
-		foreach ( self::GROUPS as $group => $label ) {
-			echo '<h3 class="hs-ad-board__group">' . esc_html( $label ) . '</h3><div class="hs-ad-board__cards">';
-			foreach ( HS_Ad_Slots_Catalog::all() as $slot => $def ) {
-				if ( $def['group'] === $group && ! isset( self::BANNERS[ $slot ] ) && 'branding' !== $slot ) {
-					self::card( $slot, $def, $store['slots'][ $slot ] ?? null, $month );
-				}
+		echo '</div>';
+		foreach ( self::SECTIONS as $section => $label ) {
+			$in = array_filter( $rows, static fn( array $row ): bool => $row['section'] === $section );
+			if ( array() === $in ) {
+				continue;
 			}
-			echo '</div>';
+			echo '<section class="hs-ad-list__section" data-hs-section><h2>' . esc_html( $label ) . '</h2>';
+			self::table( $in, 'header' === $section );
+			echo '</section>';
 		}
+		echo '<p class="hs-ad-list__empty" hidden>Таких мест нет.</p>';
 	}
 
 	/**
-	 * Header carousel as visitors see it: slides in turn, their links and the delay.
+	 * Cabinet of the header carousel: how it turns, the delay and its slides.
 	 *
-	 * @param array<string, mixed> $saved Saved creatives by slot.
-	 * @phpstan-param array<string, Creative> $saved
+	 * @param string $state Status flag.
 	 */
-	private static function header( array $saved ): void {
-		$slides = array();
-		foreach ( self::SLIDES as $index => $slot ) {
-			$now = self::now( $slot, $saved[ $slot ] ?? null );
-			if ( 'live' === $now['state'] && '' !== $now['image'] ) {
-				$slides[] = array( 'number' => $index + 1 ) + $now;
-			}
-		}
-		$seconds = HS_Ad_Slots_Model::rotation();
-		echo '<h2 class="hs-ad-board__title">Шапка сайта</h2>';
-		echo '<section class="hs-ad-board__carousel" data-hs-carousel data-interval="' . esc_attr( (string) ( $seconds * 1000 ) ) . '">';
-		echo '<div class="hs-ad-board__row"><strong class="hs-ad-board__name">Так карусель рядом с логотипом крутится на сайте</strong></div>';
-		if ( array() === $slides ) {
-			echo '<div class="hs-ad-board__picture is-empty">Сейчас в шапке нет баннеров</div>';
-		} else {
-			echo '<div class="hs-ad-board__stage">';
-			foreach ( $slides as $i => $slide ) {
-				echo '<img class="hs-ad-board__slide' . ( 0 === $i ? ' is-active' : '' ) . '" src="' . esc_url( $slide['image'] ) . '" alt="' . esc_attr( 'Слайд ' . $slide['number'] ) . '">';
-			}
-			echo '</div><div class="hs-ad-board__progress" aria-hidden="true"><i></i></div><ol class="hs-ad-board__order">';
-			foreach ( $slides as $i => $slide ) {
-				printf(
-					'<li class="%1$s"><button type="button" data-index="%2$d"><b>%3$d</b> %4$s</button> <span>%5$s</span></li>',
-					0 === $i ? 'is-active' : '',
-					(int) $i,
-					(int) $slide['number'],
-					esc_html( '' !== $slide['name'] ? $slide['name'] : 'Слайд ' . $slide['number'] ),
-					esc_html( (string) preg_replace( '#^https?://(www\.)?#', '', $slide['link'] ) )
-				);
-			}
-			echo '</ol>';
-		}
-		printf( '<form method="post" action="%s" class="hs-ad-board__speed">', esc_url( admin_url( 'admin-post.php' ) ) );
-		echo '<input type="hidden" name="action" value="' . esc_attr( HS_Ad_Slots_Admin::ROTATION ) . '">';
-		wp_nonce_field( HS_Ad_Slots_Admin::ROTATION );
-		echo '<label for="hs-ad-seconds">Менять баннер каждые</label> <input type="number" id="hs-ad-seconds" name="seconds" min="3" max="30" step="1" required value="' . esc_attr( (string) $seconds ) . '"> <span>секунд</span> <button type="submit" class="button">Сохранить</button></form>';
-		echo '<p class="hs-ad-board__hint">' . esc_html( self::rotation_text( count( $slides ), $seconds ) ) . '</p></section>';
-		echo '<p class="hs-ad-board__hint">Слайды по порядку. Чтобы поменять картинку или ссылку, нажмите «Изменить». Пустой слайд на сайте не показывается.</p>';
+	public static function carousel( string $state ): void {
+		$saved = HS_Ad_Slots_Model::store()['slots'];
+		printf( '<p class="hs-ad-cab__back"><a href="%s">← Все рекламные места</a></p>', esc_url( HS_Ad_Slots_Admin::url() ) );
+		echo '<h1>Карусель в шапке</h1><p class="hs-ad-edit__where">Баннеры рядом с логотипом на всех страницах сайта. Слайды сменяют друг друга по кругу; пустой слайд пропускается.</p>';
+		HS_Ad_Slots_Admin_View::notice( $state );
+		self::header( $saved );
+		echo '<h2>Слайды</h2>';
+		self::table( array_filter( self::rows(), static fn( array $row ): bool => in_array( $row['slot'], self::SLIDES, true ) ), false );
 	}
 
 	/**
-	 * Plain description of the rotation.
-	 *
-	 * @param int $count   Slides on the site.
-	 * @param int $seconds Seconds per slide.
-	 */
-	private static function rotation_text( int $count, int $seconds ): string {
-		if ( $count < 2 ) {
-			return 'Пока в шапке один баннер или меньше, карусель стоит на месте.';
-		}
-		return sprintf(
-			'%1$d баннера по кругу: каждый виден %2$d с, полный круг %3$d с. Смена плавная, около 0,7 с. Пока посетитель держит мышь над баннером, карусель стоит.',
-			$count,
-			$seconds,
-			$count * $seconds
-		);
-	}
-
-	/**
-	 * What a place shows now: picture, link and state.
+	 * What a place shows now: picture, link, state and advertiser.
 	 *
 	 * @param string                    $slot     Slot key.
 	 * @param array<string, mixed>|null $creative Saved creative.
@@ -158,74 +117,25 @@ final class HS_Ad_Slots_Admin_Board {
 	}
 
 	/**
-	 * Full-width banner place.
+	 * State badge.
 	 *
-	 * @param string                                     $slot     Slot key.
-	 * @param array<string, mixed>|null                  $creative Saved creative.
+	 * @param string                    $state    State or empty.
+	 * @param array<string, mixed>|null $creative Saved creative.
 	 * @phpstan-param Creative|null $creative
-	 * @param array<int, array{views: int, clicks: int}> $month    30-day totals.
 	 */
-	private static function banner( string $slot, ?array $creative, array $month ): void {
-		$now   = self::now( $slot, $creative );
-		$name  = implode( ' · ', array_filter( array( self::BANNERS[ $slot ] ?? '', $now['name'] ) ) );
-		$class = 'branding' === $slot ? ' is-wallpaper' : '';
-		echo '<section class="hs-ad-board__banner' . esc_attr( $class ) . '">';
-		echo '<div class="hs-ad-board__row"><strong class="hs-ad-board__name">' . esc_html( $name ) . '</strong>' . self::pill( $now['state'], $creative ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in pill().
-		if ( 'branding' === $slot ) {
-			self::wallpaper( $now['image'] );
-		} else {
-			echo '' !== $now['image']
-				? '<img class="hs-ad-board__picture" src="' . esc_url( $now['image'] ) . '" alt="" loading="lazy">'
-				: '<div class="hs-ad-board__picture is-empty">Здесь пока ничего нет</div>';
+	public static function pill( string $state, ?array $creative ): string {
+		$labels = array(
+			'live'      => 'Показывается',
+			'scheduled' => 'Запланировано',
+			'ended'     => 'Закончилось',
+			'off'       => 'Выключено',
+			'empty'     => 'Свободно',
+		);
+		$text   = $labels[ $state ] ?? $state;
+		if ( 'scheduled' === $state && null !== $creative ) {
+			$text .= ' с ' . wp_date( 'j F, H:i', $creative['starts'] );
 		}
-		echo '<div class="hs-ad-board__row">';
-		self::link( $now['link'] );
-		self::numbers( $slot, $creative, $month );
-		$def = HS_Ad_Slots_Catalog::get( $slot );
-		echo '<span class="hs-ad-board__actions hs-ad-board__edit">' . ( null !== $def ? self::copy_button( $def ) : '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in copy_button().
-		printf( '<a class="button button-primary" href="%s">%s</a></span>', esc_url( HS_Ad_Slots_Admin::url( $slot ) ), esc_html( 'empty' === $now['state'] ? 'Поставить рекламу' : 'Изменить' ) );
-		echo '</div></section>';
-	}
-
-	/**
-	 * Wallpaper as a small site: the art on the sides and the page in the middle.
-	 *
-	 * @param string $image Wallpaper picture.
-	 */
-	private static function wallpaper( string $image ): void {
-		if ( '' === $image ) {
-			echo '<div class="hs-ad-board__picture is-empty">Фон не найден: загрузите картинку в «Изменить»</div>';
-			return;
-		}
-		echo '<div class="hs-ad-board__wall" style="background-image:url(&quot;' . esc_url( $image ) . '&quot;)" role="img" aria-label="Фон сайта">'
-			. '<span class="hs-ad-board__page" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>';
-	}
-
-	/**
-	 * Card of a place that is not a banner.
-	 *
-	 * @param string                                     $slot     Slot key.
-	 * @param array<string, mixed>                       $def      Slot definition.
-	 * @phpstan-param SlotDef $def
-	 * @param array<string, mixed>|null                  $creative Saved creative.
-	 * @phpstan-param Creative|null $creative
-	 * @param array<int, array{views: int, clicks: int}> $month    30-day totals.
-	 */
-	private static function card( string $slot, array $def, ?array $creative, array $month ): void {
-		$now   = self::now( $slot, $creative );
-		$files = HS_Ad_Slots_Catalog::mockups( $def );
-		$thumb = $files['mobile'] ?? reset( $files );
-		echo '<section class="hs-ad-board__card">';
-		if ( false !== $thumb ) {
-			echo '<img class="hs-ad-board__thumb" src="' . esc_url( HS_Ad_Slots_Showcase::mockup_url( (string) $thumb ) ) . '" alt="" loading="lazy" width="96" height="96">';
-		}
-		echo '<div class="hs-ad-board__body"><strong>' . esc_html( $def['title'] ) . '</strong>' . self::pill( $now['state'], $creative ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in pill().
-		if ( null !== $creative ) {
-			self::link( $now['link'] );
-			self::numbers( $slot, $creative, $month );
-		}
-		printf( '<div class="hs-ad-board__actions"><a class="button" href="%s">%s</a>', esc_url( HS_Ad_Slots_Admin::url( $slot ) ), esc_html( null === $creative ? 'Поставить рекламу' : 'Изменить' ) );
-		echo self::copy_button( $def ) . '</div></div></section>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in copy_button().
+		return '<span class="hs-ad-board__pill is-' . esc_attr( $state ) . '">' . esc_html( $text ) . '</span>';
 	}
 
 	/**
@@ -234,8 +144,8 @@ final class HS_Ad_Slots_Admin_Board {
 	 * @param array<string, mixed> $def Slot definition.
 	 * @phpstan-param SlotDef $def
 	 */
-	private static function copy_button( array $def ): string {
-		return '<button type="button" class="button hs-ad-board__copy" data-hs-copy-text="' . esc_attr( self::copy_text( $def ) ) . '" title="' . esc_attr( 'Скопировать описание места, чтобы отправить рекламодателю' ) . '">Скопировать</button>';
+	public static function copy_button( array $def ): string {
+		return '<button type="button" class="button hs-ad-board__copy" data-hs-copy-text="' . esc_attr( self::copy_text( $def ) ) . '" title="' . esc_attr( 'Скопировать описание места, чтобы отправить рекламодателю' ) . '">Скопировать для рекламодателя</button>';
 	}
 
 	/**
@@ -262,62 +172,194 @@ final class HS_Ad_Slots_Admin_Board {
 	}
 
 	/**
-	 * State badge.
+	 * Every place with its state and numbers.
 	 *
-	 * @param string                    $state    State or empty.
-	 * @param array<string, mixed>|null $creative Saved creative.
-	 * @phpstan-param Creative|null $creative
+	 * @return list<array{slot: string, def: SlotDef, section: string, now: array{state: string, image: string, link: string, name: string}, creative: Creative|null, filter: string, views: int, clicks: int, spark: list<int>}>
 	 */
-	private static function pill( string $state, ?array $creative ): string {
-		$labels = array(
-			'live'      => 'Показывается',
-			'scheduled' => 'Запланировано',
-			'ended'     => 'Закончилось',
-			'off'       => 'Выключено',
-			'empty'     => 'Свободно',
-		);
-		$text   = $labels[ $state ] ?? $state;
-		if ( 'scheduled' === $state && null !== $creative ) {
-			$text .= ' с ' . wp_date( 'j F, H:i', $creative['starts'] );
+	private static function rows(): array {
+		$saved = HS_Ad_Slots_Model::store()['slots'];
+		$ids   = array_map( static fn( array $c ): int => $c['id'], array_values( $saved ) );
+		$month = HS_Ad_Slots_Stats::totals( $ids, 30 );
+		$rows  = array();
+		foreach ( HS_Ad_Slots_Catalog::all() as $slot => $def ) {
+			if ( ! $def['wired'] ) {
+				continue;
+			}
+			$creative = $saved[ $slot ] ?? null;
+			$now      = self::now( $slot, $creative );
+			$numbers  = null !== $creative ? ( $month[ $creative['id'] ] ?? array( 'views' => 0, 'clicks' => 0 ) ) : array( 'views' => 0, 'clicks' => 0 ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- Two short counters.
+			$spark    = array();
+			if ( null !== $creative ) {
+				$measure = 'branding' === $slot ? 'clicks' : 'views';
+				$spark   = array_reverse( array_map( static fn( array $d ): int => $d[ $measure ], HS_Ad_Slots_Stats::daily( $creative['id'], 14 ) ) );
+			}
+			$rows[] = array(
+				'slot'     => $slot,
+				'def'      => $def,
+				'section'  => in_array( $slot, self::SLIDES, true ) ? 'header' : $def['group'],
+				'now'      => $now,
+				'creative' => $creative,
+				'filter'   => in_array( $now['state'], array( 'live', 'empty' ), true ) ? $now['state'] : 'other',
+				'views'    => $numbers['views'],
+				'clicks'   => $numbers['clicks'],
+				'spark'    => $spark,
+			);
 		}
-		return '<span class="hs-ad-board__pill is-' . esc_attr( $state ) . '">' . esc_html( $text ) . '</span>';
+		return $rows;
 	}
 
 	/**
-	 * Where the place leads.
+	 * Table of places.
 	 *
-	 * @param string $link Link.
+	 * @param array<int, array<string, mixed>> $rows     Rows from rows().
+	 * @param bool                             $carousel Whether to start with the carousel row.
 	 */
-	private static function link( string $link ): void {
-		if ( '' !== $link ) {
-			printf( '<a class="hs-ad-board__link" href="%1$s" target="_blank" rel="noopener noreferrer">%2$s</a>', esc_url( $link ), esc_html( (string) preg_replace( '#^https?://(www\.)?#', '', $link ) ) );
+	private static function table( array $rows, bool $carousel ): void {
+		echo '<table class="hs-ad-list"><thead><tr><th scope="col">Место</th><th scope="col">Сейчас</th><th scope="col" class="num">Показы, 30 дн.</th><th scope="col" class="num">Клики</th><th scope="col" class="num">CTR</th><th scope="col">14 дней</th><th scope="col"><span class="screen-reader-text">Действие</span></th></tr></thead><tbody>';
+		if ( $carousel ) {
+			self::carousel_row();
 		}
+		foreach ( $rows as $row ) {
+			self::row( $row );
+		}
+		echo '</tbody></table>';
 	}
 
 	/**
-	 * Views and clicks of the last 30 days.
+	 * One place.
 	 *
-	 * @param string                                     $slot     Slot key.
-	 * @param array<string, mixed>|null                  $creative Saved creative.
-	 * @phpstan-param Creative|null $creative
-	 * @param array<int, array{views: int, clicks: int}> $month    30-day totals.
+	 * @param array<string, mixed> $row Row from rows().
 	 */
-	private static function numbers( string $slot, ?array $creative, array $month ): void {
-		if ( null === $creative ) {
-			return;
+	private static function row( array $row ): void {
+		$def      = $row['def'];
+		$now      = $row['now'];
+		$creative = $row['creative'];
+		$url      = HS_Ad_Slots_Admin::url( $row['slot'] );
+		$title    = isset( self::SLIDE_NAMES[ $row['slot'] ] ) ? self::SLIDE_NAMES[ $row['slot'] ] . ' карусели' : $def['title'];
+		$counted  = null !== $creative;
+		$branding = 'branding' === $row['slot'];
+		printf( '<tr class="hs-ad-list__row" data-status="%s" data-href="%s">', esc_attr( $row['filter'] ), esc_url( $url ) );
+		echo '<td class="hs-ad-list__place">' . self::thumb( $row['slot'], $def, $now['image'] ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in thumb().
+			. '<div><a class="hs-ad-list__name" href="' . esc_url( $url ) . '">' . esc_html( $title ) . '</a><span class="hs-ad-list__where">' . esc_html( $def['where'] ) . '</span></div></td>';
+		echo '<td class="hs-ad-list__now">' . self::pill( $now['state'], $creative ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in pill().
+			. ( '' !== $now['name'] ? '<span class="hs-ad-list__who">' . esc_html( $now['name'] ) . '</span>' : '' ) . '</td>';
+		echo '<td class="num">' . esc_html( $counted && ! $branding ? number_format_i18n( $row['views'] ) : '—' ) . '</td>';
+		echo '<td class="num">' . esc_html( $counted ? number_format_i18n( $row['clicks'] ) : '—' ) . '</td>';
+		echo '<td class="num">' . esc_html( $counted && ! $branding ? HS_Ad_Slots_Stats::ctr( $row['views'], $row['clicks'] ) : '—' ) . '</td>';
+		echo '<td>' . HS_Ad_Slots_Admin_Chart::sparkline( $row['spark'] ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		printf( '<td class="hs-ad-list__go"><a class="button" href="%s">%s</a></td></tr>', esc_url( $url ), esc_html( 'empty' === $now['state'] ? 'Поставить рекламу' : 'Открыть' ) );
+	}
+
+	/** Row that opens the carousel cabinet. */
+	private static function carousel_row(): void {
+		$saved  = HS_Ad_Slots_Model::store()['slots'];
+		$slides = count( self::slides( $saved ) );
+		$url    = HS_Ad_Slots_Admin::url( '', '', array( 'view' => 'carousel' ) );
+		printf( '<tr class="hs-ad-list__row is-carousel" data-status="all" data-href="%s">', esc_url( $url ) );
+		echo '<td class="hs-ad-list__place"><span class="hs-ad-list__thumb is-icon dashicons dashicons-images-alt2" aria-hidden="true"></span><div><a class="hs-ad-list__name" href="' . esc_url( $url ) . '">Карусель в шапке</a><span class="hs-ad-list__where">Порядок слайдов, задержка смены и как она крутится</span></div></td>';
+		printf( '<td class="hs-ad-list__now" colspan="5">%s</td>', esc_html( sprintf( 'Слайдов на сайте: %d · смена каждые %d с', $slides, HS_Ad_Slots_Model::rotation() ) ) );
+		printf( '<td class="hs-ad-list__go"><a class="button" href="%s">Настроить</a></td></tr>', esc_url( $url ) );
+	}
+
+	/**
+	 * Small picture of a place: its current creative, or the place screenshot.
+	 *
+	 * @param string               $slot  Slot key.
+	 * @param array<string, mixed> $def   Slot definition.
+	 * @phpstan-param SlotDef $def
+	 * @param string               $image Current picture.
+	 */
+	private static function thumb( string $slot, array $def, string $image ): string {
+		if ( '' !== $image ) {
+			return '<img class="hs-ad-list__thumb is-picture' . ( 'branding' === $slot ? ' is-wallpaper' : '' ) . '" src="' . esc_url( $image ) . '" alt="" loading="lazy">';
 		}
-		$n = $month[ $creative['id'] ] ?? array(
-			'views'  => 0,
-			'clicks' => 0,
-		);
-		if ( 'branding' === $slot ) {
-			printf( '<span class="hs-ad-board__numbers">%s кликов за 30 дней</span>', esc_html( number_format_i18n( $n['clicks'] ) ) );
-			return;
+		$files = HS_Ad_Slots_Catalog::mockups( $def );
+		$file  = $files['mobile'] ?? reset( $files );
+		return false !== $file ? '<img class="hs-ad-list__thumb is-mockup" src="' . esc_url( HS_Ad_Slots_Showcase::mockup_url( (string) $file ) ) . '" alt="" loading="lazy">' : '<span class="hs-ad-list__thumb"></span>';
+	}
+
+	/**
+	 * Number block above the list.
+	 *
+	 * @param string $label Name.
+	 * @param string $value Value.
+	 * @param string $note  Small text.
+	 */
+	private static function kpi( string $label, string $value, string $note ): void {
+		echo '<div class="hs-ad-cab__kpi"><span>' . esc_html( $label ) . '</span><strong>' . esc_html( $value ) . '</strong><small>' . esc_html( $note ) . '</small></div>';
+	}
+
+	/**
+	 * Slides that are on the site now, in order.
+	 *
+	 * @param array<string, mixed> $saved Saved creatives by slot.
+	 * @phpstan-param array<string, Creative> $saved
+	 * @return list<array{number: int, state: string, image: string, link: string, name: string}>
+	 */
+	private static function slides( array $saved ): array {
+		$slides = array();
+		foreach ( self::SLIDES as $index => $slot ) {
+			$now = self::now( $slot, $saved[ $slot ] ?? null );
+			if ( 'live' === $now['state'] && '' !== $now['image'] ) {
+				$slides[] = array( 'number' => $index + 1 ) + $now;
+			}
 		}
-		printf(
-			'<span class="hs-ad-board__numbers">За 30 дней: %s показов · %s кликов</span>',
-			esc_html( number_format_i18n( $n['views'] ) ),
-			esc_html( number_format_i18n( $n['clicks'] ) )
+		return $slides;
+	}
+
+	/**
+	 * Header carousel as visitors see it: slides in turn, their links and the delay.
+	 *
+	 * @param array<string, mixed> $saved Saved creatives by slot.
+	 * @phpstan-param array<string, Creative> $saved
+	 */
+	private static function header( array $saved ): void {
+		$slides  = self::slides( $saved );
+		$seconds = HS_Ad_Slots_Model::rotation();
+		echo '<section class="hs-ad-board__carousel" data-hs-carousel data-interval="' . esc_attr( (string) ( $seconds * 1000 ) ) . '">';
+		echo '<div class="hs-ad-board__row"><strong class="hs-ad-board__name">Так карусель крутится на сайте</strong></div>';
+		if ( array() === $slides ) {
+			echo '<div class="hs-ad-board__picture is-empty">Сейчас в шапке нет баннеров</div>';
+		} else {
+			echo '<div class="hs-ad-board__stage">';
+			foreach ( $slides as $i => $slide ) {
+				echo '<img class="hs-ad-board__slide' . ( 0 === $i ? ' is-active' : '' ) . '" src="' . esc_url( $slide['image'] ) . '" alt="' . esc_attr( 'Слайд ' . $slide['number'] ) . '">';
+			}
+			echo '</div><div class="hs-ad-board__progress" aria-hidden="true"><i></i></div><ol class="hs-ad-board__order">';
+			foreach ( $slides as $i => $slide ) {
+				printf(
+					'<li class="%1$s"><button type="button" data-index="%2$d"><b>%3$d</b> %4$s</button> <span>%5$s</span></li>',
+					0 === $i ? 'is-active' : '',
+					(int) $i,
+					(int) $slide['number'],
+					esc_html( '' !== $slide['name'] ? $slide['name'] : 'Слайд ' . $slide['number'] ),
+					esc_html( (string) preg_replace( '#^https?://(www\.)?#', '', $slide['link'] ) )
+				);
+			}
+			echo '</ol>';
+		}
+		printf( '<form method="post" action="%s" class="hs-ad-board__speed">', esc_url( admin_url( 'admin-post.php' ) ) );
+		echo '<input type="hidden" name="action" value="' . esc_attr( HS_Ad_Slots_Admin::ROTATION ) . '">';
+		wp_nonce_field( HS_Ad_Slots_Admin::ROTATION );
+		echo '<label for="hs-ad-seconds">Менять баннер каждые</label> <input type="number" id="hs-ad-seconds" name="seconds" min="3" max="30" step="1" required value="' . esc_attr( (string) $seconds ) . '"> <span>секунд</span> <button type="submit" class="button">Сохранить</button></form>';
+		echo '<p class="hs-ad-board__hint">' . esc_html( self::rotation_text( count( $slides ), $seconds ) ) . '</p></section>';
+	}
+
+	/**
+	 * Plain description of the rotation.
+	 *
+	 * @param int $count   Slides on the site.
+	 * @param int $seconds Seconds per slide.
+	 */
+	private static function rotation_text( int $count, int $seconds ): string {
+		if ( $count < 2 ) {
+			return 'Пока в шапке один баннер или меньше, карусель стоит на месте.';
+		}
+		return sprintf(
+			'%1$d баннера по кругу: каждый виден %2$d с, полный круг %3$d с. Смена плавная, около 0,7 с. Пока посетитель держит мышь над баннером, карусель стоит.',
+			$count,
+			$seconds,
+			$count * $seconds
 		);
 	}
 }

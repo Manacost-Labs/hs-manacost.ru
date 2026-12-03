@@ -46,6 +46,8 @@ function get_the_title() { return $GLOBALS['post_title'] ?? ''; }
 function wp_list_pluck( $list, $field ) { return array_map( static fn( $item ) => is_object( $item ) ? $item->$field : $item[ $field ], $list ); }
 function wp_cache_add( $key, $value, $group, $ttl ) { if ( isset( $GLOBALS['cache'][ $group . $key ] ) ) { return false; } $GLOBALS['cache'][ $group . $key ] = $value; return true; }
 function wp_salt( $scheme ) { return 'salt'; }
+function get_queried_object_id() { return 7; }
+function get_post_meta( $id, $key, $single = false ) { return $GLOBALS['meta'][ $id ][ $key ] ?? ''; }
 function current_user_can( $cap ) { return $GLOBALS['admin']; }
 function wp_send_json_success( $data ) { $GLOBALS['json'] = $data; }
 function wp_next_scheduled( $hook, $args = array() ) { return $GLOBALS['cron'][ $hook . wp_json( $args ) ] ?? false; }
@@ -70,7 +72,7 @@ $GLOBALS['admin']   = false;
 $GLOBALS['doing']   = '';
 
 $root = dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-ad-slots';
-foreach ( array( 'catalog', 'model', 'stats', 'render', 'places', 'partners', 'preview', 'route', 'showcase', 'cache' ) as $file ) {
+foreach ( array( 'catalog', 'model', 'stats', 'render', 'places', 'partners', 'preview', 'route', 'showcase', 'report', 'cache' ) as $file ) {
 	require $root . '/' . $file . '.php';
 }
 HS_Ad_Slots_Render::register();
@@ -178,11 +180,24 @@ $GLOBALS['post_categories'] = array();
 $GLOBALS['post_content']    = '<p>Изменения карт</p>[hs_card_changes patch="37.2"]';
 check( false !== strpos( ( $GLOBALS['filters']['the_content'] )( '<p>Уже развёрнутый шорткод.</p>' ), 'hs-ad--patch_summary' ), 'Articles with card changes get the patch sponsor although shortcodes are already expanded' );
 $GLOBALS['post_content']    = '';
+
+// An editor moves the banner by hand or switches automatic places off for one article.
+$GLOBALS['post_title'] = 'Гайд на мага';
+$moved                 = ( $GLOBALS['shortcodes']['hs_ad'] )( array( 'slot' => 'article_lead' ) );
+check( false !== strpos( $moved, 'hs-ad--article_lead' ) && '' === ( $GLOBALS['shortcodes']['hs_ad'] )( array( 'slot' => 'article_lead' ) ), 'A moved automatic banner renders once where it was put' );
+$by_hand = ( $GLOBALS['filters']['the_content'] )( '<p>Один.</p><p>Два.</p>' . $moved . '<p>Три.</p>' );
+check( 1 === substr_count( $by_hand, 'hs-ad--article_lead' ) && false !== strpos( $by_hand, '<p>Два.</p>' . $moved ), 'The banner put by hand replaces the automatic one' );
+$GLOBALS['meta'][7]['_hs_ad_off'] = array( 'article_lead', 'article_end', 'article_top' );
+$quiet                            = ( $GLOBALS['filters']['the_content'] )( '<p>Один.</p><p>Два.</p>' );
+check( false === strpos( $quiet, 'hs-ad--article_lead' ) && false === strpos( $quiet, 'hs-ad--article_end' ), 'Places switched off for the article are not added' );
+check( null === HS_Ad_Slots_Places::opening( array( 'name' => 'Sirus' ), 'opening' ) && array( 'name' => 'x' ) === HS_Ad_Slots_Places::opening( array( 'name' => 'x' ), 'primary' ), 'Switching off the banner over the text hides only that partner' );
+$GLOBALS['meta']                  = array();
+check( array() === HS_Ad_Slots_Places::off(), 'Without the panel every automatic place stays on' );
 $GLOBALS['article'] = false;
 check( '<p>x</p>' === ( $GLOBALS['filters']['the_content'] )( '<p>x</p>' ), 'Nothing outside a single article' );
 
 // Shortcodes only for places editors put by hand.
-check( '' === ( $GLOBALS['shortcodes']['hs_ad'] )( array( 'slot' => 'article_lead' ) ), 'Automatic places ignore the shortcode' );
+check( '' === ( $GLOBALS['shortcodes']['hs_ad'] )( array( 'slot' => 'article_end' ) ) && '' === ( $GLOBALS['shortcodes']['hs_ad'] )( array( 'slot' => 'mobile_sticky' ) ), 'Outside articles automatic places ignore the shortcode' );
 $promo_saved = HS_Ad_Slots_Model::save( 'promo_code', array_merge( $third, array( 'title' => 'Скидка 10%', 'code' => 'MANACOST10', 'image_id' => 0 ) ) );
 $promo_html  = ( $GLOBALS['shortcodes']['hs_ad'] )( array( 'slot' => 'promo_code' ) );
 check( false !== strpos( $promo_html, '<code class="hs-ad__code">MANACOST10</code>' ) && false !== strpos( $promo_html, '>Перейти</a>' ), 'Promo code box' );
@@ -313,5 +328,14 @@ check( 1 === $GLOBALS['purges'] && 1 === count( $GLOBALS['cron'] ), 'Purge now a
 check( 6 === HS_Ad_Slots_Model::rotation(), 'Header slides change every 6 seconds by default' );
 check( 30 === HS_Ad_Slots_Model::save_rotation( 90 ) && 30 === HS_Ad_Slots_Model::rotation() && true === $GLOBALS['autoload'][ HS_Ad_Slots_Model::ROTATION ], 'Delay is capped at 30 seconds and autoloaded' );
 check( 3 === HS_Ad_Slots_Model::save_rotation( 1 ) && 8 === HS_Ad_Slots_Model::save_rotation( 8 ), 'Delay is at least 3 seconds' );
+
+// Advertiser report: a secret link per creative, found among current and archived creatives.
+$token = HS_Ad_Slots_Report::token( $card );
+check( 1 === preg_match( '/^[a-f0-9]{24}$/', $token ) && $token !== HS_Ad_Slots_Report::token( $patch ), 'Each creative has its own 24-character report token' );
+check( 'https://hs-manacost.ru/reklama-otchet/' . $token . '/' === HS_Ad_Slots_Report::url( $card ), 'Report link lives under /reklama-otchet/' );
+check( $token === HS_Ad_Slots_Report::token_from_path( '/reklama-otchet/' . $token . '/' ) && null === HS_Ad_Slots_Report::token_from_path( '/reklama-otchet/../wp-admin/' ), 'Only a well-formed report path is accepted' );
+check( null !== HS_Ad_Slots_Report::find( $token ) && $card['id'] === HS_Ad_Slots_Report::find( $token )['id'] && null === HS_Ad_Slots_Report::find( str_repeat( '0', 24 ) ), 'A token finds its creative and nothing else' );
+$csv = HS_Ad_Slots_Report::csv( $card );
+check( str_starts_with( $csv, "\xEF\xBB\xBFДата;Показы;Клики;CTR\r\n" ) && 1 === preg_match( '/\r\n\d{4}-\d{2}-\d{2};\d+;\d+;/', $csv ), 'CSV has a header Excel reads as UTF-8 and one line per day' );
 
 echo "PASS\n";

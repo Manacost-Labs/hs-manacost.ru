@@ -251,3 +251,115 @@ body.hs-ad-showcase-page a {
 	background: transparent;
 	color: inherit;
 }
+
+.hs-ad-showcase-page .hs-ad-sc-report {
+	max-width: 880px;
+}
+
+.hs-ad-showcase-page .hs-ad-sc-report__place {
+	font-size: 17px;
+}
+
+.hs-ad-showcase-page .hs-ad-sc-report__creative,
+.hs-ad-showcase-page .hs-ad-sc-report__tile,
+.hs-ad-showcase-page .hs-ad-sc-report__days {
+	padding: 20px 24px;
+	border-radius: 14px;
+	background: #fff;
+	box-shadow: 0 1px 2px rgba(18, 22, 28, 0.08);
+}
+
+.hs-ad-showcase-page .hs-ad-sc-report h2 {
+	margin: 0 0 12px;
+	font-size: 18px;
+}
+
+.hs-ad-showcase-page .hs-ad-sc-report__creative {
+	margin: 0 0 20px;
+}
+
+.hs-ad-showcase-page .hs-ad-sc-report__creative img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	border-radius: 8px;
+}
+
+.hs-ad-showcase-page .hs-ad-sc-report__creative p {
+	margin: 10px 0 0;
+}
+
+.hs-ad-showcase-page .hs-ad-sc-report__totals {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+	gap: 16px;
+	margin: 0 0 20px;
+}
+
+.hs-ad-showcase-page .hs-ad-sc-report__tile dl {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 8px;
+	margin: 0;
+}
+
+.hs-ad-showcase-page .hs-ad-sc-report__tile dt {
+	color: #5b6470;
+	font-size: 13px;
+}
+
+.hs-ad-showcase-page .hs-ad-sc-report__tile dd {
+	margin: 2px 0 0;
+	font-size: 26px;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+.hs-ad-showcase-page .hs-ad-sc-report__scroll {
+	overflow-x: auto;
+}
+
+.hs-ad-showcase-page .hs-ad-sc-report__days table {
+	width: 100%;
+	border-collapse: collapse;
+	font-variant-numeric: tabular-nums;
+}
+
+.hs-ad-showcase-page .hs-ad-sc-report__days th,
+.hs-ad-showcase-page .hs-ad-sc-report__days td {
+	padding: 6px 8px;
+	border-bottom: 1px solid #eceef1;
+	text-align: right;
+	white-space: nowrap;
+}
+
+.hs-ad-showcase-page .hs-ad-sc-report__days th:first-child {
+	text-align: left;
+}
+
+.hs-ad-showcase-page .hs-ad-sc-report__days td:nth-child(2) {
+	position: relative;
+	width: 45%;
+}
+
+.hs-ad-showcase-page .hs-ad-sc-report__bar {
+	position: absolute;
+	top: 8px;
+	bottom: 8px;
+	left: 8px;
+	max-width: calc(100% - 70px);
+	border-radius: 3px;
+	background: rgba(124, 58, 237, 0.18);
+}
+
+.hs-ad-showcase-page .hs-ad-sc-report__note {
+	margin: 16px 4px 0;
+	color: #5b6470;
+	font-size: 13px;
+}
+
+.hs-ad-showcase-page .hs-ad-sc-report__csv {
+	margin-left: 12px;
+	font-size: 14px;
+	font-weight: 400;
+}

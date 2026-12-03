@@ -20,6 +20,27 @@
   "contracts": {
     "post_meta": [
       {
+        "name": "@constant:HS_Ad_Slots_Places::OFF_META",
+        "resolved": false,
+        "api": "delete_post_meta",
+        "file": "wordpress/mu-plugins/hs-manacost-ad-slots/editor.php",
+        "line": 152
+      },
+      {
+        "name": "@constant:HS_Ad_Slots_Places::OFF_META",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/mu-plugins/hs-manacost-ad-slots/editor.php",
+        "line": 155
+      },
+      {
+        "name": "@constant:HS_Ad_Slots_Places::OFF_META",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-manacost-ad-slots/editor.php",
+        "line": 165
+      },
+      {
         "name": "@constant:HS_Jobs_Model::META",
         "resolved": false,
         "api": "get_post_meta",
@@ -718,6 +739,13 @@
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-rest-controller.php",
         "line": 217
+      },
+      {
+        "name": "_hs_ad_off",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-manacost-ad-slots/places.php",
+        "line": 265
       },
       {
         "name": "_hs_api_gallery_sha256",
@@ -4523,7 +4551,14 @@
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/admin.php",
-        "line": 155
+        "line": 158
+      },
+      {
+        "name": "@constant:HS_Ad_Slots_Model::CAP",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-manacost-ad-slots/editor.php",
+        "line": 189
       },
       {
         "name": "@constant:HS_Ad_Slots_Model::CAP",
@@ -5000,6 +5035,13 @@
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-link-only-posts.php",
         "line": 124
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-manacost-ad-slots/editor.php",
+        "line": 146
       },
       {
         "name": "edit_post",

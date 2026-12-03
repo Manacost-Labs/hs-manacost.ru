@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Ad_Slots_Render {
 
-	public const VERSION = '1.2.1';
+	public const VERSION = '1.3.0';
 
 	/** Slots whose host needs another shape than the default of their kind. */
 	private const LAYOUTS = array(
@@ -107,7 +107,8 @@ final class HS_Ad_Slots_Render {
 	}
 
 	/**
-	 * [hs_ad slot="collection_card"] for slots that editors place by hand.
+	 * [hs_ad slot="collection_card"] for slots that editors place by hand, and for
+	 * the automatic article blocks an editor moves to a chosen spot.
 	 *
 	 * @param mixed $atts Shortcode attributes.
 	 */
@@ -115,10 +116,14 @@ final class HS_Ad_Slots_Render {
 		$atts = shortcode_atts( array( 'slot' => '' ), is_array( $atts ) ? $atts : array(), 'hs_ad' );
 		$slot = sanitize_key( (string) $atts['slot'] );
 		$def  = HS_Ad_Slots_Catalog::get( $slot );
-		if ( null === $def || 'shortcode' !== $def['placement'] || is_feed() ) {
+		if ( null === $def || is_feed() ) {
 			return '';
 		}
-		return self::slot( $slot );
+		// An automatic article block put by hand shows once, there instead of its usual spot.
+		if ( in_array( $slot, HS_Ad_Slots_Places::MOVABLE, true ) ) {
+			return is_singular( 'post' ) ? self::once( $slot ) : '';
+		}
+		return 'shortcode' === $def['placement'] ? self::slot( $slot ) : '';
 	}
 
 	/**

@@ -122,13 +122,13 @@ final class HS_Ad_Slots_Admin {
 		check_admin_referer( self::ROTATION );
 		$seconds = isset( $_POST['seconds'] ) ? absint( wp_unslash( $_POST['seconds'] ) ) : 0;
 		if ( $seconds < 3 || $seconds > 30 ) {
-			self::redirect( '', 'rotation-error' );
+			self::redirect( '', 'rotation-error', array( 'view' => 'carousel' ) );
 		}
 		if ( HS_Ad_Slots_Model::rotation() !== $seconds ) {
 			HS_Ad_Slots_Model::save_rotation( $seconds );
 			HS_Ad_Slots_Cache::purge();
 		}
-		self::redirect( '', 'rotation' );
+		self::redirect( '', 'rotation', array( 'view' => 'carousel' ) );
 	}
 
 	/** «Рекламные места»: list of places or the form of one place. */
@@ -140,8 +140,11 @@ final class HS_Ad_Slots_Admin {
 		$slot  = isset( $_GET['slot'] ) ? sanitize_key( wp_unslash( $_GET['slot'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$state = isset( $_GET['hs-ad-slots'] ) ? sanitize_key( wp_unslash( $_GET['hs-ad-slots'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$def   = HS_Ad_Slots_Catalog::get( $slot );
+		$view  = isset( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		echo '<div class="wrap hs-ad-slots-admin">';
-		if ( null !== $def && $def['wired'] ) {
+		if ( 'carousel' === $view ) {
+			HS_Ad_Slots_Admin_Board::carousel( $state );
+		} elseif ( null !== $def && $def['wired'] ) {
 			$draft = self::take_draft( $slot );
 			HS_Ad_Slots_Admin_View::edit( $slot, $state, $draft['input'], $draft['errors'] );
 		} else {
@@ -163,11 +166,12 @@ final class HS_Ad_Slots_Admin {
 	/**
 	 * Admin URL of the list or of one slot.
 	 *
-	 * @param string $slot  Slot key or ''.
-	 * @param string $state One-time status flag.
+	 * @param string                $slot  Slot key or ''.
+	 * @param string                $state One-time status flag.
+	 * @param array<string, string> $extra More query arguments, such as the tab.
 	 */
-	public static function url( string $slot = '', string $state = '' ): string {
-		$args = array( 'page' => self::SLUG );
+	public static function url( string $slot = '', string $state = '', array $extra = array() ): string {
+		$args = array_merge( array( 'page' => self::SLUG ), $extra );
 		if ( '' !== $slot ) {
 			$args['slot'] = $slot;
 		}
@@ -203,11 +207,12 @@ final class HS_Ad_Slots_Admin {
 	/**
 	 * Back to the screen with a status flag.
 	 *
-	 * @param string $slot  Slot key.
-	 * @param string $state Status flag.
+	 * @param string                $slot  Slot key.
+	 * @param string                $state Status flag.
+	 * @param array<string, string> $extra More query arguments.
 	 */
-	private static function redirect( string $slot, string $state ): never {
-		wp_safe_redirect( self::url( $slot, $state ) );
+	private static function redirect( string $slot, string $state, array $extra = array() ): never {
+		wp_safe_redirect( self::url( $slot, $state, $extra ) );
 		exit;
 	}
 }

@@ -60,18 +60,30 @@ final class HS_Ad_Slots_Admin_View {
 		}
 		$builtin = null === $creative ? HS_Ad_Slots_Partners::builtin( $slot ) : null;
 		$values  = array() !== $draft ? $draft : self::values( $creative, $builtin );
-		printf( '<p><a href="%s">← Все рекламные места</a></p>', esc_url( HS_Ad_Slots_Admin::url() ) );
-		printf( '<h1>%s</h1>', esc_html( $def['title'] ) );
+		$tab     = array() !== $errors ? 'ad' : HS_Ad_Slots_Admin_Cabinet::tab();
+		$now     = HS_Ad_Slots_Admin_Board::now( $slot, $creative );
+		printf( '<p class="hs-ad-cab__back"><a href="%s">← Все рекламные места</a>%s</p>', esc_url( HS_Ad_Slots_Admin::url() ), in_array( $slot, array( 'header_1', 'header_2', 'header' ), true ) ? ' · <a href="' . esc_url( HS_Ad_Slots_Admin::url( '', '', array( 'view' => 'carousel' ) ) ) . '">Карусель в шапке</a>' : '' );
+		echo '<div class="hs-ad-cab__head"><div><h1>' . esc_html( $def['title'] ) . ' ' . HS_Ad_Slots_Admin_Board::pill( $now['state'], $creative ) . '</h1>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in pill().
+		printf( '<p class="hs-ad-edit__where">%s%s</p></div>', esc_html( $def['where'] ), '' !== $now['name'] ? ' ' . esc_html( 'Сейчас: ' . $now['name'] . '.' ) : '' );
+		echo '<div class="hs-ad-cab__actions">' . HS_Ad_Slots_Admin_Board::copy_button( $def ) . '</div></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in copy_button().
 		self::notice( $state );
-		printf( '<p class="hs-ad-edit__where">%s</p>', esc_html( $def['where'] ) );
+		HS_Ad_Slots_Admin_Cabinet::nav( $slot, $tab );
+		if ( 'stats' === $tab ) {
+			HS_Ad_Slots_Admin_Cabinet::stats( $slot, $creative );
+			return;
+		}
+		if ( 'client' === $tab ) {
+			HS_Ad_Slots_Admin_Cabinet::client( $slot, $def, $creative );
+			return;
+		}
+		if ( 'history' === $tab ) {
+			HS_Ad_Slots_Admin_Cabinet::history( $slot, $creative );
+			return;
+		}
 		echo '<div class="hs-ad-edit">';
 		self::form( $slot, $def, $values, $errors, $creative );
 		self::aside( $slot, $def );
 		echo '</div>';
-		if ( null !== $creative ) {
-			self::stats( $creative, 'branding' === $slot );
-		}
-		self::history( $slot );
 		if ( null !== $creative ) {
 			printf( '<form method="post" action="%s" class="hs-ad-edit__remove" data-hs-confirm="Снять рекламу с этого места? Статистика останется в истории.">', esc_url( admin_url( 'admin-post.php' ) ) );
 			printf( '<input type="hidden" name="action" value="%s"><input type="hidden" name="slot" value="%s">', esc_attr( HS_Ad_Slots_Admin::REMOVE ), esc_attr( $slot ) );
@@ -80,16 +92,9 @@ final class HS_Ad_Slots_Admin_View {
 		}
 	}
 
-	/** Gallery screen with the public link. */
+	/** Showcase screen for selling places. */
 	public static function showcase(): void {
-		$url = HS_Ad_Slots_Route::showcase_url();
-		echo '<h1>Витрина рекламных мест</h1>';
-		echo '<p class="hs-ad-board__intro">Страница для рекламодателей: все места на телефоне и компьютере. Она открывается по прямой ссылке и не видна поисковикам.</p>';
-		printf(
-			'<p class="hs-ad-slots-admin__share"><input type="text" class="regular-text" id="hs-ad-showcase-url" value="%1$s" readonly aria-label="Ссылка на витрину"> <button type="button" class="button" data-hs-copy="#hs-ad-showcase-url">Копировать ссылку</button> <a class="button button-primary" href="%1$s" target="_blank" rel="noopener">Открыть витрину ↗</a> <span class="hs-ad-slots-admin__copied" role="status" aria-live="polite"></span></p>',
-			esc_url( $url )
-		);
-		echo HS_Ad_Slots_Showcase::gallery( true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		HS_Ad_Slots_Admin_Showcase::page();
 	}
 
 	/**
@@ -267,64 +272,6 @@ final class HS_Ad_Slots_Admin_View {
 	}
 
 	/**
-	 * Numbers of the current creative.
-	 *
-	 * @param array<string, mixed> $creative    Creative.
-	 * @phpstan-param Creative $creative
-	 * @param bool                 $clicks_only Whether views are not counted.
-	 */
-	private static function stats( array $creative, bool $clicks_only ): void {
-		$id    = $creative['id'];
-		$month = HS_Ad_Slots_Stats::totals( array( $id ), 30 )[ $id ];
-		echo '<h2>Статистика за 30 дней</h2><ul class="hs-ad-slots-admin__summary">';
-		if ( ! $clicks_only ) {
-			printf( '<li><strong>%s</strong> показов</li>', esc_html( number_format_i18n( $month['views'] ) ) );
-		}
-		printf( '<li><strong>%s</strong> кликов</li>', esc_html( number_format_i18n( $month['clicks'] ) ) );
-		if ( ! $clicks_only ) {
-			printf( '<li><strong>%s</strong> кликнули из тех, кто видел</li>', esc_html( HS_Ad_Slots_Stats::ctr( $month['views'], $month['clicks'] ) ) );
-		}
-		echo '</ul><details class="hs-ad-edit__more"><summary>По дням</summary><table class="widefat striped hs-ad-slots-admin__days"><thead><tr><th scope="col">День</th><th scope="col">Показы</th><th scope="col">Клики</th></tr></thead><tbody>';
-		foreach ( HS_Ad_Slots_Stats::daily( $id, 14 ) as $row ) {
-			printf(
-				'<tr><td>%s</td><td>%s</td><td>%s</td></tr>',
-				esc_html( (string) wp_date( 'j M, D', (int) strtotime( $row['day'] . ' 12:00' ) ) ),
-				esc_html( number_format_i18n( $row['views'] ) ),
-				esc_html( number_format_i18n( $row['clicks'] ) )
-			);
-		}
-		echo '</tbody></table></details>';
-	}
-
-	/**
-	 * Earlier creatives of the place.
-	 *
-	 * @param string $slot Slot key.
-	 */
-	private static function history( string $slot ): void {
-		$items = HS_Ad_Slots_Model::history( $slot );
-		if ( array() === $items ) {
-			return;
-		}
-		$totals = HS_Ad_Slots_Stats::totals( array_map( static fn( array $c ): int => $c['id'], $items ), 0 );
-		echo '<details class="hs-ad-edit__more"><summary>Прошлые размещения</summary><table class="widefat striped"><thead><tr><th scope="col">Ссылка</th><th scope="col">Когда</th><th scope="col">Показы</th><th scope="col">Клики</th></tr></thead><tbody>';
-		foreach ( $items as $item ) {
-			$t = $totals[ $item['id'] ] ?? array(
-				'views'  => 0,
-				'clicks' => 0,
-			);
-			printf(
-				'<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
-				esc_html( '' !== $item['advertiser'] ? $item['advertiser'] : $item['link'] ),
-				esc_html( self::period( $item ) ),
-				esc_html( number_format_i18n( $t['views'] ) ),
-				esc_html( number_format_i18n( $t['clicks'] ) )
-			);
-		}
-		echo '</tbody></table></details>';
-	}
-
-	/**
 	 * Form values from a saved creative or the built-in partner.
 	 *
 	 * @param array<string, mixed>|null  $creative Creative.
@@ -348,17 +295,5 @@ final class HS_Ad_Slots_Admin_View {
 		$values['starts']   = HS_Ad_Slots_Model::field_time( $creative['starts'] );
 		$values['ends']     = HS_Ad_Slots_Model::field_time( $creative['ends'] );
 		return $values;
-	}
-
-	/**
-	 * «с 3 декабря по 10 декабря» style period.
-	 *
-	 * @param array<string, mixed> $creative Creative.
-	 * @phpstan-param Creative $creative
-	 */
-	private static function period( array $creative ): string {
-		$from = $creative['starts'] > 0 ? $creative['starts'] : $creative['created'];
-		$text = 'с ' . wp_date( 'j F Y', $from );
-		return $creative['ends'] > 0 ? $text . ' по ' . wp_date( 'j F Y', $creative['ends'] ) : $text;
 	}
 }
