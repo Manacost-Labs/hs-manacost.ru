@@ -2,7 +2,7 @@
 /*
 Plugin Name: Koloda VIP Locker
 Description: Шорткод [vip_locker] для VIP-статей, перенесённых с kolodahearthstone.com: код доступа, одноразовые ссылки бота, статистика разблокировок. Перенесён из KolodaHearthstone Locker без модулей главной страницы Koloda; SEO-вывод отдан IndexPilot.
-Version: 4.0.1
+Version: 4.0.2
 Author: Manacost Labs
 */
 
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
 // КОНСТАНТЫ
 // ==========================================
 
-define('SVL_VERSION', '4.0.1');
+define('SVL_VERSION', '4.0.2');
 define('SVL_TELEGRAM_URL', 'https://t.me/manacost_ru');
 define('SVL_AUTH_BOT_URL', 'https://t.me/kolodahearthstoneauthbot');
 define('SVL_BOOSTY_URL', 'https://boosty.to/kolodahearthstone');
@@ -1863,6 +1863,7 @@ function svl_render_locker($atts, $content = null) {
 
     $correct_code = trim($atts['code']);
     $locker_id    = uniqid('vip_');
+    $GLOBALS['svl_locker_rendered'] = true;
 
     // Регистрируем связь "код → ID статьи" для статистики
     $current_post_id = 0;
@@ -2050,6 +2051,10 @@ function svl_render_locker($atts, $content = null) {
 add_action('wp_footer', 'svl_footer_scripts');
 
 function svl_footer_scripts() {
+    // hs-manacost.ru: ~17 KB of inline script is needed only where a locker was rendered.
+    if (empty($GLOBALS['svl_locker_rendered'])) {
+        return;
+    }
     ?>
     <script type="text/javascript">
     document.addEventListener("DOMContentLoaded", function() {

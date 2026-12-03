@@ -509,7 +509,8 @@ final class Koloda_Migration_Import {
 		$request->set_body(
 			(string) wp_json_encode(
 				array(
-					'title'               => $deck['title'],
+					// The deck route requires a title; some Koloda decks have none.
+					'title'               => '' !== trim( (string) $deck['title'] ) ? $deck['title'] : 'Колода',
 					'deck_code'           => $deck['code'],
 					'status'              => 'publish' === $deck['status'] ? 'publish' : 'draft',
 					'hide_from_feed'      => '1',

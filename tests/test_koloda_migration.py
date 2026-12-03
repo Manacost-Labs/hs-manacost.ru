@@ -162,6 +162,17 @@ class KolodaPluginsTest(unittest.TestCase):
         self.assertIn("classList.add('su-tabs-pane-open')", hook)
         self.assertIn("classList.add('su-tabs-current')", hook)
 
+    def test_locker_script_prints_only_where_a_locker_rendered(self) -> None:
+        main = (LOCKER / "simple-vip-locker.php").read_text(encoding="utf-8")
+        footer = main[main.index("function svl_footer_scripts()"):]
+        self.assertLess(footer.index("empty($GLOBALS['svl_locker_rendered'])"), footer.index("<script"))
+        render = main[main.index("function svl_render_locker("):main.index("function svl_footer_scripts()")]
+        self.assertIn("$GLOBALS['svl_locker_rendered'] = true;", render)
+
+    def test_untitled_decks_get_a_title(self) -> None:
+        source = (ROOT / "ops/koloda-migration/import.php").read_text(encoding="utf-8")
+        self.assertIn("? $deck['title'] : 'Колода'", source)
+
     def test_locker_ui_assets_exist(self) -> None:
         main = (LOCKER / "simple-vip-locker.php").read_text(encoding="utf-8")
         for name in ("subscription-shield.svg", "telegram.svg", "subscribe-cta.png", "key-round.svg", "info.svg", "users-round.svg"):
