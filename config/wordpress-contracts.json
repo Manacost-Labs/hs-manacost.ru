@@ -1753,28 +1753,28 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/model.php",
-        "line": 62
+        "line": 63
       },
       {
         "name": "hs_ad_slots",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/model.php",
-        "line": 390
+        "line": 391
       },
       {
         "name": "hs_ad_slots_archive",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/model.php",
-        "line": 87
+        "line": 88
       },
       {
         "name": "hs_ad_slots_archive",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/model.php",
-        "line": 380
+        "line": 381
       },
       {
         "name": "hs_ad_slots_db_version",
@@ -1796,6 +1796,20 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/stats.php",
         "line": 237
+      },
+      {
+        "name": "hs_ad_slots_rotation",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-ad-slots/model.php",
+        "line": 421
+      },
+      {
+        "name": "hs_ad_slots_rotation",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-manacost-ad-slots/model.php",
+        "line": 432
       },
       {
         "name": "hs_api_gallery_schema",
@@ -3814,21 +3828,21 @@
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/admin.php",
-        "line": 73
+        "line": 75
       },
       {
         "name": "@constant:HS_Ad_Slots_Model::CAP",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/admin.php",
-        "line": 104
+        "line": 106
       },
       {
         "name": "@constant:HS_Ad_Slots_Model::CAP",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/admin.php",
-        "line": 117
+        "line": 119
       },
       {
         "name": "@constant:HS_Ad_Slots_Model::CAP",
@@ -3836,6 +3850,13 @@
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/admin.php",
         "line": 136
+      },
+      {
+        "name": "@constant:HS_Ad_Slots_Model::CAP",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-manacost-ad-slots/admin.php",
+        "line": 155
       },
       {
         "name": "@constant:HS_Ad_Slots_Model::CAP",

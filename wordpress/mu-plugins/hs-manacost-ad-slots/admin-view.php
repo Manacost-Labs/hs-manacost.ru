@@ -36,10 +36,12 @@ final class HS_Ad_Slots_Admin_View {
 
 	/** Status messages after a redirect. */
 	private const NOTICES = array(
-		'saved'   => array( 'success', 'Сохранено. На сайте обновится в течение минуты.' ),
-		'removed' => array( 'success', 'Реклама снята с места. Статистика осталась в истории.' ),
-		'error'   => array( 'error', 'Не сохранено: исправьте поля, отмеченные красным.' ),
-		'unknown' => array( 'error', 'Такого места нет.' ),
+		'saved'          => array( 'success', 'Сохранено. На сайте обновится в течение минуты.' ),
+		'removed'        => array( 'success', 'Реклама снята с места. Статистика осталась в истории.' ),
+		'error'          => array( 'error', 'Не сохранено: исправьте поля, отмеченные красным.' ),
+		'unknown'        => array( 'error', 'Такого места нет.' ),
+		'rotation'       => array( 'success', 'Скорость карусели сохранена. На сайте обновится в течение минуты.' ),
+		'rotation-error' => array( 'error', 'Не сохранено: укажите от 3 до 30 секунд.' ),
 	);
 
 	/**

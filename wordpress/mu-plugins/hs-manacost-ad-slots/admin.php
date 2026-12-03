@@ -15,6 +15,7 @@ final class HS_Ad_Slots_Admin {
 	public const SHOWCASE = 'hs-ad-showcase';
 	public const SAVE     = 'hs_ad_slots_save';
 	public const REMOVE   = 'hs_ad_slots_remove';
+	public const ROTATION = 'hs_ad_slots_rotation';
 	public const FIELD    = 'hs_ad_slot';
 	private const DRAFT   = 'hs_ad_slots_draft_';
 
@@ -30,6 +31,7 @@ final class HS_Ad_Slots_Admin {
 		add_action( 'admin_menu', array( self::class, 'menu' ), 20 );
 		add_action( 'admin_post_' . self::SAVE, array( self::class, 'save' ) );
 		add_action( 'admin_post_' . self::REMOVE, array( self::class, 'remove' ) );
+		add_action( 'admin_post_' . self::ROTATION, array( self::class, 'rotation' ) );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'assets' ) );
 		add_filter( 'removable_query_args', array( self::class, 'removable_args' ) );
 	}
@@ -110,6 +112,23 @@ final class HS_Ad_Slots_Admin {
 			HS_Ad_Slots_Cache::purge();
 		}
 		self::redirect( $slot, 'removed' );
+	}
+
+	/** Saves how long each header slide stays on screen. */
+	public static function rotation(): void {
+		if ( ! current_user_can( HS_Ad_Slots_Model::CAP ) ) {
+			wp_die( 'Недостаточно прав для изменения рекламы.', 'Нет доступа', array( 'response' => 403 ) );
+		}
+		check_admin_referer( self::ROTATION );
+		$seconds = isset( $_POST['seconds'] ) ? absint( wp_unslash( $_POST['seconds'] ) ) : 0;
+		if ( $seconds < 3 || $seconds > 30 ) {
+			self::redirect( '', 'rotation-error' );
+		}
+		if ( HS_Ad_Slots_Model::rotation() !== $seconds ) {
+			HS_Ad_Slots_Model::save_rotation( $seconds );
+			HS_Ad_Slots_Cache::purge();
+		}
+		self::redirect( '', 'rotation' );
 	}
 
 	/** «Рекламные места»: list of places or the form of one place. */

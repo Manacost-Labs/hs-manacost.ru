@@ -40,6 +40,7 @@ final class HS_Ad_Slots_Places {
 	public static function register(): void {
 		add_filter( 'the_content', array( self::class, 'article' ), 20 );
 		add_filter( 'manacost_partner_header_extra_items', array( self::class, 'header_item' ) );
+		add_filter( 'manacost_partner_rotation_seconds', array( HS_Ad_Slots_Model::class, 'rotation' ) );
 		add_filter( 'hs_decks_feed_ad_card_html', array( self::class, 'feed_card' ), 10, 2 );
 		add_filter( 'hs_decks_feed_ad_cache_salt', array( self::class, 'feed_salt' ) );
 		add_filter( 'hs_ad_slot_html', array( self::class, 'hosted' ), 10, 2 );

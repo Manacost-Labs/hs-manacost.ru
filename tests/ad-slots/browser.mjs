@@ -38,6 +38,17 @@ check(await ap.locator('#adminmenu a[href="admin.php?page=hs-ad-slots"]').count(
 check(await ap.locator('#adminmenu a[href="admin.php?page=hs-ad-showcase"]').count() === 1, 'Showcase menu item');
 await ap.screenshot({ path: `${shots}/admin-list-managed-1280.png`, fullPage: true });
 
+// Header carousel preview: slides in order with their links, and the delay setting.
+const carousel = ap.locator('[data-hs-carousel]');
+check(await carousel.locator('.hs-ad-board__slide').count() === 3 && await carousel.getAttribute('data-interval') === '6000', 'Carousel preview shows the three slides and the 6-second delay');
+check((await carousel.locator('.hs-ad-board__order').textContent()).includes('sirus.cc/hsmanacost'), 'Carousel preview lists the slide links');
+check((await carousel.textContent()).includes('каждый виден 6 с, полный круг 18 с'), 'Carousel preview explains the timing in words');
+await carousel.locator('.hs-ad-board__order button').nth(1).click();
+check(await carousel.locator('.hs-ad-board__slide').nth(1).evaluate(img => img.classList.contains('is-active')), 'Clicking a slide number shows that slide');
+await ap.locator('#hs-ad-seconds').fill('4');
+await Promise.all([ap.waitForNavigation(), ap.locator('.hs-ad-board__speed button').click()]);
+check((await ap.locator('.notice').allTextContents()).join(' ').includes('Скорость карусели сохранена') && await ap.locator('[data-hs-carousel]').getAttribute('data-interval') === '4000', 'New delay is saved');
+
 await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots&slot=header_2`);
 check((await ap.locator('#hs-ad-link').inputValue()).includes('sirus.cc'), 'Built-in partner link prefills the form');
 check(await ap.locator('.hs-ad-edit__preview img').evaluate(img => img.complete && img.naturalWidth > 0), 'Current Sirus picture is shown large in the form');
@@ -87,6 +98,11 @@ check(await vp.locator('.hs-ad--promo .hs-ad__code').textContent() === 'MANACOST
 check(await vp.locator('.hs-ad--article_end').count() === 1, 'End card renders');
 check(!(await vp.locator('body').textContent()).includes('erid'), 'No erid on the page');
 check(await vp.locator('.site-partnership__items .hs-ad-header').count() === 1, 'Header carousel has the extra slide');
+check(await vp.locator('.site-partnership').getAttribute('data-interval') === '4000', 'Site carousel uses the delay from the admin');
+const activeSlide = () => vp.locator('.site-partnership__items .site-partnership__item').evaluateAll(items => items.findIndex(item => item.classList.contains('is-active')));
+const startSlide = await activeSlide();
+await vp.waitForFunction(start => [...document.querySelectorAll('.site-partnership__items .site-partnership__item')].findIndex(item => item.classList.contains('is-active')) !== start, startSlide, { timeout: 6000 });
+check(await activeSlide() !== startSlide, 'Site carousel switches to the next slide within the delay');
 const firstSlide = vp.locator('.site-partnership__items .site-partnership__item').first();
 check(/\/ad-go\/[0-9]+\/$/.test(await firstSlide.getAttribute('href')) && await firstSlide.getAttribute('data-hs-ad') === String(fixture.ids.header_1), 'Managed creative replaces slide 1 and is counted');
 check(await firstSlide.locator('.site-partnership__erid').count() === 0, 'Managed slide has no extra caption');

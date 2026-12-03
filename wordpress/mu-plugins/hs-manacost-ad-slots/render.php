@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Ad_Slots_Render {
 
-	public const VERSION = '1.1.0';
+	public const VERSION = '1.2.0';
 
 	/** Slots whose host needs another shape than the default of their kind. */
 	private const LAYOUTS = array(

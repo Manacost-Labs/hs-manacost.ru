@@ -309,4 +309,9 @@ $GLOBALS['cron']   = array();
 HS_Ad_Slots_Cache::refresh( array( 'starts' => 1, 'ends' => time() + 3600 ) );
 check( 1 === $GLOBALS['purges'] && 1 === count( $GLOBALS['cron'] ), 'Purge now and once at the future end' );
 
+// Header carousel delay: 6 s by default, kept within 3–30 s, loaded with every page.
+check( 6 === HS_Ad_Slots_Model::rotation(), 'Header slides change every 6 seconds by default' );
+check( 30 === HS_Ad_Slots_Model::save_rotation( 90 ) && 30 === HS_Ad_Slots_Model::rotation() && true === $GLOBALS['autoload'][ HS_Ad_Slots_Model::ROTATION ], 'Delay is capped at 30 seconds and autoloaded' );
+check( 3 === HS_Ad_Slots_Model::save_rotation( 1 ) && 8 === HS_Ad_Slots_Model::save_rotation( 8 ), 'Delay is at least 3 seconds' );
+
 echo "PASS\n";

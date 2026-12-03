@@ -22,6 +22,7 @@ final class HS_Ad_Slots_Model {
 	public const ARCHIVE_OPTION = 'hs_ad_slots_archive';
 	public const CAP            = 'manage_options';
 	public const ARCHIVE_MAX    = 200;
+	public const ROTATION       = 'hs_ad_slots_rotation';
 
 	/** Text fields and their maximum lengths. */
 	public const LIMITS = array(
@@ -413,6 +414,23 @@ final class HS_Ad_Slots_Model {
 			return '';
 		}
 		return esc_url_raw( $value, array( 'http', 'https' ) );
+	}
+
+	/** Seconds each header slide stays on screen. */
+	public static function rotation(): int {
+		$seconds = (int) get_option( self::ROTATION, 6 );
+		return max( 3, min( 30, $seconds ) );
+	}
+
+	/**
+	 * Stores how long each header slide stays on screen.
+	 *
+	 * @param int $seconds Seconds, kept within 3–30.
+	 */
+	public static function save_rotation( int $seconds ): int {
+		$seconds = max( 3, min( 30, $seconds ) );
+		update_option( self::ROTATION, $seconds, true );
+		return $seconds;
 	}
 
 	/**

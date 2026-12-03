@@ -221,7 +221,7 @@ class PartnerPlacementsTest(unittest.TestCase):
                 self.assertNotIn("banner-rotator", markup)
                 self.assertIn("manacost-partner-placements", result["styles"])
                 self.assertEqual(
-                    "1.3.0",
+                    "1.3.1",
                     result["styles"]["manacost-partner-placements"][2],
                 )
 
@@ -257,6 +257,14 @@ class PartnerPlacementsTest(unittest.TestCase):
         )
         self.assertIn('href="https://bit.ly/hsmanacostru1811"', str(broken["markup"]))
 
+    def test_admin_sets_the_carousel_delay_within_limits(self) -> None:
+        self.assertIn('data-interval="6000"', str(self.run_plugin()["markup"]))
+        for seconds, expected in (("10", "10000"), ("1", "3000"), ("90", "30000")):
+            result = self.run_plugin(
+                overrides=f"if ($hook === 'manacost_partner_rotation_seconds') {{ return {seconds}; }}",
+            )
+            self.assertIn(f'data-interval="{expected}"', str(result["markup"]))
+
     def test_optimizer_preserves_controller_and_dynamic_state_styles(self) -> None:
         result = self.run_plugin()
         for hook in ("rocket_delay_js_exclusions", "perfmatters_delay_js_exclusions", "rocket_rucss_external_exclusions", "perfmatters_rucss_excluded_stylesheets"):
@@ -277,7 +285,7 @@ class PartnerPlacementsTest(unittest.TestCase):
         self.assertEqual(2, markup.count('data-no-lazy="1"'))
         self.assertEqual(2, markup.count('loading="eager"'))
         self.assertNotIn('728x90', markup)
-        self.assertEqual("1.3.0", result["scripts"]["manacost-partner-placements"][2])
+        self.assertEqual("1.3.1", result["scripts"]["manacost-partner-placements"][2])
 
     def test_suppresses_only_the_known_legacy_direct_placements(self) -> None:
         result = self.run_plugin()

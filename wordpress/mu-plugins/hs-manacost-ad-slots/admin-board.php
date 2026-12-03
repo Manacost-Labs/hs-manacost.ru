@@ -24,6 +24,9 @@ final class HS_Ad_Slots_Admin_Board {
 		'article_top' => 'Баннер над текстом статьи',
 	);
 
+	/** Header carousel slides in the order the site shows them. */
+	private const SLIDES = array( 'header_1', 'header_2', 'header' );
+
 	/** Groups of the other places. */
 	private const GROUPS = array(
 		'articles'   => 'В статьях',
@@ -48,8 +51,8 @@ final class HS_Ad_Slots_Admin_Board {
 			esc_url( HS_Ad_Slots_Route::trial_url() )
 		);
 
-		echo '<h2 class="hs-ad-board__title">Шапка сайта</h2><p class="hs-ad-board__hint">Карусель рядом с логотипом на всех страницах. Слайды сменяют друг друга каждые 6 секунд.</p>';
-		foreach ( array( 'header_1', 'header_2', 'header' ) as $slot ) {
+		self::header( $store['slots'] );
+		foreach ( self::SLIDES as $slot ) {
 			self::banner( $slot, $store['slots'][ $slot ] ?? null, $month );
 		}
 		echo '<h2 class="hs-ad-board__title">Начало статьи</h2><p class="hs-ad-board__hint">Баннер над текстом каждой статьи.</p>';
@@ -67,6 +70,70 @@ final class HS_Ad_Slots_Admin_Board {
 			}
 			echo '</div>';
 		}
+	}
+
+	/**
+	 * Header carousel as visitors see it: slides in turn, their links and the delay.
+	 *
+	 * @param array<string, mixed> $saved Saved creatives by slot.
+	 * @phpstan-param array<string, Creative> $saved
+	 */
+	private static function header( array $saved ): void {
+		$slides = array();
+		foreach ( self::SLIDES as $index => $slot ) {
+			$now = self::now( $slot, $saved[ $slot ] ?? null );
+			if ( 'live' === $now['state'] && '' !== $now['image'] ) {
+				$slides[] = array( 'number' => $index + 1 ) + $now;
+			}
+		}
+		$seconds = HS_Ad_Slots_Model::rotation();
+		echo '<h2 class="hs-ad-board__title">Шапка сайта</h2>';
+		echo '<section class="hs-ad-board__carousel" data-hs-carousel data-interval="' . esc_attr( (string) ( $seconds * 1000 ) ) . '">';
+		echo '<div class="hs-ad-board__row"><strong class="hs-ad-board__name">Так карусель рядом с логотипом крутится на сайте</strong></div>';
+		if ( array() === $slides ) {
+			echo '<div class="hs-ad-board__picture is-empty">Сейчас в шапке нет баннеров</div>';
+		} else {
+			echo '<div class="hs-ad-board__stage">';
+			foreach ( $slides as $i => $slide ) {
+				echo '<img class="hs-ad-board__slide' . ( 0 === $i ? ' is-active' : '' ) . '" src="' . esc_url( $slide['image'] ) . '" alt="' . esc_attr( 'Слайд ' . $slide['number'] ) . '">';
+			}
+			echo '</div><div class="hs-ad-board__progress" aria-hidden="true"><i></i></div><ol class="hs-ad-board__order">';
+			foreach ( $slides as $i => $slide ) {
+				printf(
+					'<li class="%1$s"><button type="button" data-index="%2$d"><b>%3$d</b> %4$s</button> <span>%5$s</span></li>',
+					0 === $i ? 'is-active' : '',
+					(int) $i,
+					(int) $slide['number'],
+					esc_html( '' !== $slide['name'] ? $slide['name'] : 'Слайд ' . $slide['number'] ),
+					esc_html( (string) preg_replace( '#^https?://(www\.)?#', '', $slide['link'] ) )
+				);
+			}
+			echo '</ol>';
+		}
+		printf( '<form method="post" action="%s" class="hs-ad-board__speed">', esc_url( admin_url( 'admin-post.php' ) ) );
+		echo '<input type="hidden" name="action" value="' . esc_attr( HS_Ad_Slots_Admin::ROTATION ) . '">';
+		wp_nonce_field( HS_Ad_Slots_Admin::ROTATION );
+		echo '<label for="hs-ad-seconds">Менять баннер каждые</label> <input type="number" id="hs-ad-seconds" name="seconds" min="3" max="30" step="1" required value="' . esc_attr( (string) $seconds ) . '"> <span>секунд</span> <button type="submit" class="button">Сохранить</button></form>';
+		echo '<p class="hs-ad-board__hint">' . esc_html( self::rotation_text( count( $slides ), $seconds ) ) . '</p></section>';
+		echo '<p class="hs-ad-board__hint">Слайды по порядку. Чтобы поменять картинку или ссылку, нажмите «Изменить». Пустой слайд на сайте не показывается.</p>';
+	}
+
+	/**
+	 * Plain description of the rotation.
+	 *
+	 * @param int $count   Slides on the site.
+	 * @param int $seconds Seconds per slide.
+	 */
+	private static function rotation_text( int $count, int $seconds ): string {
+		if ( $count < 2 ) {
+			return 'Пока в шапке один баннер или меньше, карусель стоит на месте.';
+		}
+		return sprintf(
+			'%1$d баннера по кругу: каждый виден %2$d с, полный круг %3$d с. Смена плавная, около 0,7 с. Пока посетитель держит мышь над баннером, карусель стоит.',
+			$count,
+			$seconds,
+			$count * $seconds
+		);
 	}
 
 	/**

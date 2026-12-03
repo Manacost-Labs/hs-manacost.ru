@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Manacost Partner Placements
  * Description: Renders transparent first-party partner placements outside ad-network wrappers.
- * Version: 1.3.0
+ * Version: 1.3.1
  * Author: Manacost
  *
  * @package Manacost
@@ -114,13 +114,13 @@ final class Manacost_Partner_Placements {
 			'manacost-partner-placements',
 			plugin_dir_url( __FILE__ ) . 'manacost-partner-placements/partner-placements.css',
 			array(),
-			'1.3.0'
+			'1.3.1'
 		);
 		wp_enqueue_script(
 			'manacost-partner-placements',
 			plugin_dir_url( __FILE__ ) . 'manacost-partner-placements/partner-placements.js',
 			array(),
-			'1.3.0',
+			'1.3.1',
 			array( 'in_footer' => true )
 		);
 		wp_script_add_data( 'manacost-partner-placements', 'strategy', 'defer' );
@@ -249,7 +249,7 @@ final class Manacost_Partner_Placements {
 		}
 		$first = true;
 		?>
-		<aside class="site-partnership" aria-label="<?php echo esc_attr( 'Партнёры сайта' ); ?>">
+		<aside class="site-partnership" data-interval="<?php echo esc_attr( (string) ( self::rotation_seconds() * 1000 ) ); ?>" aria-label="<?php echo esc_attr( 'Партнёры сайта' ); ?>">
 			<a class="site-masthead-mark" href="<?php echo esc_url( home_url( '/' ) ); ?>" aria-label="<?php echo esc_attr( 'Манакост — главная' ); ?>">
 				<img src="<?php echo esc_url( self::BRAND_IMAGE ); ?>" width="321" height="234" alt="" decoding="async">
 			</a>
@@ -272,6 +272,14 @@ final class Manacost_Partner_Placements {
 			</div>
 		</aside>
 		<?php
+	}
+
+	/**
+	 * Seconds each header slide stays on screen; the «Рекламные места» admin may change it.
+	 */
+	public static function rotation_seconds(): int {
+		$seconds = (int) apply_filters( 'manacost_partner_rotation_seconds', 6 );
+		return max( 3, min( 30, $seconds ) );
 	}
 
 	/**
