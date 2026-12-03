@@ -186,7 +186,6 @@ $radar_save = static function ( string $path, int $parent, array $fields ) use (
 	return (int) $id;
 };
 
-$radar_intro = '<p>Радар Vicious Syndicate показывает, из каких карт собраны популярные архетипы класса и какие карты играют вместе. Данные обновляются вместе с мета-отчётами Vicious Syndicate.</p>';
 
 // 1. Index page (content filled after the class pages exist).
 $radar_index = $radar_save(
@@ -194,7 +193,7 @@ $radar_index = $radar_save(
 	0,
 	array(
 		'title'           => 'Радар Vicious Syndicate',
-		'content'         => $radar_intro,
+		'content'         => '[hs_vs_radar_index]',
 		'seo_title'       => 'Радар Vicious Syndicate: карты архетипов всех классов Hearthstone',
 		'seo_description' => 'Интерактивный радар Vicious Syndicate для каждого класса Hearthstone: из каких карт собраны популярные архетипы и какие карты играют вместе.',
 	)
@@ -235,18 +234,14 @@ foreach ( $radar_classes as [ $slug, $class, $name, $banner_rel ] ) {
 	);
 }
 
-// 3. Index content: a linked banner per class.
-$radar_grid = '';
-foreach ( $radar_classes as [ $slug ] ) {
-	[ $name, $banner ] = $radar_links[ $slug ];
-	$radar_grid .= sprintf( '<p><a href="%s">%s</a></p>', esc_url( home_url( "/vs-radar/$slug/" ) ), $banner ? $radar_img( $banner, "Радар Vicious Syndicate: $name" ) : esc_html( $name ) ) . "\n";
-}
+// 3. Index content: the plugin renders the intro and the class cards with
+// their current archetypes (hs-parses-graphs-wp >= 1.3.0).
 $radar_index = $radar_save(
 	'vs-radar',
 	0,
 	array(
 		'title'           => 'Радар Vicious Syndicate',
-		'content'         => $radar_intro . "\n\n" . $radar_grid,
+		'content'         => '[hs_vs_radar_index]',
 		'seo_title'       => 'Радар Vicious Syndicate: карты архетипов всех классов Hearthstone',
 		'seo_description' => 'Интерактивный радар Vicious Syndicate для каждого класса Hearthstone: из каких карт собраны популярные архетипы и какие карты играют вместе.',
 	)

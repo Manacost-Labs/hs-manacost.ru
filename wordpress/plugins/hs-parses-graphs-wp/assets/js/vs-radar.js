@@ -1122,10 +1122,27 @@
     return map;
   }
 
+  // Current archetypes the translation API does not know yet; keep in sync with
+  // hs_parses_graphs_archetype_fallback() in hs-parses-graphs-wp.php.
+  var ARCHETYPE_FALLBACK = {
+    'blood death knight': 'Блад Рыцарь смерти',
+    'vyranoth death knight': 'Виранот Рыцарь смерти',
+    'c’thun demon hunter': 'К\'Тун Охотник на демонов',
+    'c\'thun demon hunter': 'К\'Тун Охотник на демонов',
+    'mech hunter': 'Мех Охотник',
+    'summoner mage': 'Саммонер Маг',
+    'holy paladin': 'Холи Паладин',
+    'rafaam warlock': 'Рафаам Чернокнижник',
+    'zoo warlock': 'Зоолок',
+    'pirate warrior': 'Пират Воин'
+  };
+
   function translateName(name, translations) {
-    if (!name || !translations) return name;
+    if (!name) return name;
     var key = normalizeKey(name);
-    if (translations[key]) return translations[key];
+    if (translations && translations[key]) return translations[key];
+    if (ARCHETYPE_FALLBACK[key]) return ARCHETYPE_FALLBACK[key];
+    if (!translations) return name;
 
     var best = '';
     var bestLen = 0;

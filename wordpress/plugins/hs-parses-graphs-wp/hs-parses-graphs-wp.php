@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Hearthstone Parses - Interactive Graphs
  * Description:       Integrates high-performance interactive hsguru meta scatter plots (Standard/Wild) and Vicious Syndicate radars into WordPress via simple shortcodes.
- * Version:           1.2.0
+ * Version:           1.3.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Hearthstone Parses Dev Team
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'HS_PARSES_GRAPHS_VERSION', '1.2.0' );
+define( 'HS_PARSES_GRAPHS_VERSION', '1.3.0' );
 define( 'HS_PARSES_GRAPHS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'HS_PARSES_GRAPHS_URL', plugin_dir_url( __FILE__ ) );
 
@@ -63,6 +63,7 @@ function hs_parses_graphs_register_shortcodes() {
 	
 	// Vicious Syndicate synergy radars
 	add_shortcode( 'hs_vs_radar_chart', 'hs_parses_render_vs_radar' );
+	add_shortcode( 'hs_vs_radar_index', 'hs_parses_render_vs_radar_index' );
 }
 
 /**
@@ -449,6 +450,182 @@ function hs_parses_graphs_class_nav( $current ) {
 		++$index;
 	}
 	return '<nav class="hs-vs-class-nav" aria-label="' . esc_attr__( 'Класс', 'hs-parses-graphs-wp' ) . '">' . $items . '</nav>';
+}
+
+/**
+ * Radar dataset payload through the same cached proxy the charts use, or null.
+ *
+ * @return array<string, mixed>|null
+ */
+function hs_parses_graphs_radar_payload() {
+	$request = new WP_REST_Request( 'GET', '/hs-parses-graphs/v1/datasets/vicious_syndicate_radars' );
+	$request->set_param( 'source', 'vicious_syndicate_radars' );
+	$response = hs_parses_graphs_rest_dataset( $request );
+	if ( is_wp_error( $response ) ) {
+		return null;
+	}
+	$payload = $response instanceof WP_REST_Response ? $response->get_data() : $response;
+	return is_array( $payload ) ? $payload : null;
+}
+
+/**
+ * English → Russian archetype names (empty when the translation API is down).
+ *
+ * @return array<string, string> Keys lower-cased.
+ */
+function hs_parses_graphs_archetype_names() {
+	$response = hs_parses_graphs_rest_archetype_translations( new WP_REST_Request( 'GET', '/hs-parses-graphs/v1/archetype-translations' ) );
+	if ( is_wp_error( $response ) ) {
+		return array();
+	}
+	$payload = $response instanceof WP_REST_Response ? $response->get_data() : $response;
+	$names   = array();
+	foreach ( (array) ( $payload['items'] ?? array() ) as $en => $ru ) {
+		$names[ trim( (string) preg_replace( '/\s+/u', ' ', mb_strtolower( (string) $en ) ) ) ] = (string) $ru;
+	}
+	return $names;
+}
+
+/**
+ * Russian names for current Vicious archetypes the translation API does not know
+ * yet. Names already used in hs-manacost reports where they exist (К'Тун Охотник
+ * на демонов, Мех Охотник, Рафаам Чернокнижник, Зоолок, Пират Воин), otherwise
+ * the site's transliteration style («Хэндбафф ДК», «Берн Маг»). Keep in sync with
+ * ARCHETYPE_FALLBACK in vs-radar.js.
+ *
+ * @return array<string, string> Lower-cased English => Russian.
+ */
+function hs_parses_graphs_archetype_fallback() {
+	return array(
+		'blood death knight' => 'Блад Рыцарь смерти',
+		'vyranoth death knight' => 'Виранот Рыцарь смерти',
+		'c’thun demon hunter' => 'К\'Тун Охотник на демонов',
+		'c\'thun demon hunter' => 'К\'Тун Охотник на демонов',
+		'mech hunter' => 'Мех Охотник',
+		'summoner mage' => 'Саммонер Маг',
+		'holy paladin' => 'Холи Паладин',
+		'rafaam warlock' => 'Рафаам Чернокнижник',
+		'zoo warlock' => 'Зоолок',
+		'pirate warrior' => 'Пират Воин',
+	);
+}
+
+/**
+ * Same matching as translateName() in vs-radar.js, so cards and radar tabs agree:
+ * the exact name, else the longest known name contained in it.
+ *
+ * @param string               $name  English archetype name.
+ * @param array<string,string> $names Lower-cased English => Russian.
+ */
+function hs_parses_graphs_translate_archetype( $name, $names ) {
+	$key = trim( (string) preg_replace( '/\s+/u', ' ', mb_strtolower( $name ) ) );
+	if ( isset( $names[ $key ] ) ) {
+		return $names[ $key ];
+	}
+	$fallback = hs_parses_graphs_archetype_fallback();
+	if ( isset( $fallback[ $key ] ) ) {
+		return $fallback[ $key ];
+	}
+	$best     = '';
+	$best_len = 0;
+	foreach ( $names as $candidate => $ru ) {
+		$len = mb_strlen( (string) $candidate );
+		if ( $len > $best_len && '' !== (string) $candidate && false !== mb_strpos( $key, (string) $candidate ) ) {
+			$best     = $ru;
+			$best_len = $len;
+		}
+	}
+	return '' !== $best ? $best : $name;
+}
+
+/**
+ * [hs_vs_radar_index] — the /vs-radar/ landing: what the radar is, the radar
+ * issue on display, and one card per class with its current archetypes.
+ * Server-rendered links, so it works without JavaScript.
+ */
+function hs_parses_render_vs_radar_index() {
+	wp_enqueue_style( 'hs-parses-graphs-style' );
+
+	$payload    = hs_parses_graphs_radar_payload();
+	$structured = is_array( $payload['data']['structured'] ?? null ) ? $payload['data']['structured'] : array();
+	$names      = $structured ? hs_parses_graphs_archetype_names() : array();
+	$archetypes = array();
+	foreach ( (array) ( $structured['radars'] ?? array() ) as $radar ) {
+		if ( is_array( $radar ) && ! empty( $radar['class'] ) && ! empty( $radar['archetype'] ) ) {
+			$archetypes[ (string) $radar['class'] ][] = hs_parses_graphs_translate_archetype( (string) $radar['archetype'], $names );
+		}
+	}
+
+	$issue  = preg_replace( '/\D/', '', (string) ( $structured['issue'] ?? '' ) );
+	$latest = preg_replace( '/\D/', '', (string) ( $structured['latest_report_issue'] ?? '' ) );
+	$meta   = '';
+	if ( '' !== $issue ) {
+		$meta = sprintf( 'Сейчас на радаре выпуск #%s Data Reaper.', $issue );
+		if ( '' !== $latest && (int) $latest > (int) $issue ) {
+			$meta .= sprintf( ' Это последние радары VS: к отчётам до #%s новых радаров не выходило.', $latest );
+		}
+		$checked = strtotime( (string) ( $payload['fetched_at'] ?? '' ) );
+		if ( $checked ) {
+			$meta .= ' Данные проверены ' . wp_date( 'j F', $checked ) . '.';
+		}
+	}
+
+	$crest_url = HS_PARSES_GRAPHS_URL . 'assets/img/class-crests.webp';
+	ob_start();
+	?>
+	<div class="hs-vs-index" style="--hs-crest-url: url('<?php echo esc_url( $crest_url ); ?>');">
+		<section class="hs-vs-index-hero">
+			<p class="hs-vs-index-kicker"><?php echo esc_html__( 'Vicious Syndicate · Data Reaper', 'hs-parses-graphs-wp' ); ?></p>
+			<p class="hs-vs-index-lead"><?php echo esc_html__( 'Радар показывает колоды класса как сеть карт: какие карты кладут чаще всего и какие из них играют вместе. По нему видно ядро архетипа и гибкие слоты, которые игроки меняют.', 'hs-parses-graphs-wp' ); ?></p>
+			<ol class="hs-vs-index-steps">
+				<li><?php echo esc_html__( 'Выберите класс ниже.', 'hs-parses-graphs-wp' ); ?></li>
+				<li><?php echo esc_html__( 'Переключайте архетипы над графом.', 'hs-parses-graphs-wp' ); ?></li>
+				<li><?php echo esc_html__( 'Нажмите на карту — подсветятся её связи.', 'hs-parses-graphs-wp' ); ?></li>
+			</ol>
+			<?php if ( '' !== $meta ) : ?>
+				<p class="hs-vs-index-meta"><?php echo esc_html( $meta ); ?></p>
+			<?php endif; ?>
+		</section>
+		<div class="hs-vs-index-grid">
+			<?php
+			$index = 0;
+			foreach ( hs_parses_graphs_radar_classes() as $class => $info ) :
+				list( $slug, $name ) = $info;
+				$page   = get_page_by_path( 'vs-radar/' . $slug, OBJECT, 'page' );
+				$url    = $page ? get_permalink( $page ) : home_url( '/vs-radar/' . $slug . '/' );
+				$banner = $page ? (int) get_post_thumbnail_id( $page ) : 0;
+				$list   = $archetypes[ $class ] ?? array();
+				?>
+				<a class="hs-vs-index-card" href="<?php echo esc_url( $url ); ?>">
+					<span class="hs-vs-index-banner">
+						<?php
+						if ( $banner ) {
+							echo wp_get_attachment_image( $banner, 'full', false, array( 'alt' => '', 'loading' => $index < 2 ? 'eager' : 'lazy', 'decoding' => 'async', 'sizes' => '(max-width: 600px) 100vw, 340px' ) );
+						}
+						?>
+					</span>
+					<span class="hs-vs-index-body">
+						<span class="hs-vs-index-title"><span class="hs-vs-crest" style="--hs-crest:<?php echo (int) $index; ?>" aria-hidden="true"></span><?php echo esc_html( $name ); ?></span>
+						<span class="hs-vs-index-archetypes">
+							<?php if ( $list ) : ?>
+								<?php foreach ( array_slice( $list, 0, 4 ) as $archetype ) : ?>
+									<span class="hs-vs-index-chip"><?php echo esc_html( $archetype ); ?></span>
+								<?php endforeach; ?>
+							<?php else : ?>
+								<span class="hs-vs-index-chip is-muted"><?php echo esc_html__( 'Общий радар класса', 'hs-parses-graphs-wp' ); ?></span>
+							<?php endif; ?>
+						</span>
+						<span class="hs-vs-index-cta"><?php echo esc_html__( 'Открыть радар', 'hs-parses-graphs-wp' ); ?> <span aria-hidden="true">→</span></span>
+					</span>
+				</a>
+				<?php
+				++$index;
+			endforeach;
+			?>
+		</div>
+	</div>
+	<?php
+	return (string) ob_get_clean();
 }
 
 function hs_parses_render_vs_radar( $atts ) {

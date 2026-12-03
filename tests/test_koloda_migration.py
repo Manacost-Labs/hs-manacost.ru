@@ -241,14 +241,14 @@ class VsRadarPagesTest(unittest.TestCase):
     def test_plugin_is_shipped_and_registered(self) -> None:
         main = (self.PLUGIN / "hs-parses-graphs-wp.php").read_text(encoding="utf-8")
         self.assertIn("add_shortcode( 'hs_vs_radar_chart', 'hs_parses_render_vs_radar' );", main)
-        self.assertIn("define( 'HS_PARSES_GRAPHS_VERSION', '1.2.0' );", main)
+        self.assertIn("define( 'HS_PARSES_GRAPHS_VERSION', '1.3.0' );", main)
         for rel in ("assets/js/vs-radar.js", "assets/css/graphs.css"):
             self.assertTrue((self.PLUGIN / rel).is_file(), rel)
         for cfg in ("config/plugins.json", "config/wordpress-plugins.json"):
             entries = json.loads((ROOT / cfg).read_text(encoding="utf-8"))
             text = json.dumps(entries)
             self.assertIn('"hs-parses-graphs-wp"', text, cfg)
-            self.assertIn('"1.2.0"', text, cfg)
+            self.assertIn('"1.3.0"', text, cfg)
 
     def test_radar_ux_class_nav_legend_and_phone_layout(self) -> None:
         main = (self.PLUGIN / "hs-parses-graphs-wp.php").read_text(encoding="utf-8")
@@ -273,6 +273,24 @@ class VsRadarPagesTest(unittest.TestCase):
         self.assertIn("к отчёту #", js)
         self.assertIn(".hs-vs-selected-card-details strong", css)
         self.assertNotIn("aspect-ratio: 4 / 5", css)
+
+    def test_radar_index_cards_and_archetype_names(self) -> None:
+        main = (self.PLUGIN / "hs-parses-graphs-wp.php").read_text(encoding="utf-8")
+        js = (self.PLUGIN / "assets/js/vs-radar.js").read_text(encoding="utf-8")
+        script = self.SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("add_shortcode( 'hs_vs_radar_index', 'hs_parses_render_vs_radar_index' );", main)
+        self.assertIn("'content'         => '[hs_vs_radar_index]',", script)
+        self.assertNotIn("$radar_intro", script)
+        # Cards link to the class pages and list archetypes from the live dataset.
+        self.assertIn("get_page_by_path( 'vs-radar/' . $slug, OBJECT, 'page' )", main)
+        self.assertIn("hs_parses_graphs_radar_payload()", main)
+        # Fallback names stay identical in PHP and JS.
+        php_map = dict(re.findall(r"\t\t'([^']+(?:\\'[^']+)?)' => '([^']+(?:\\'[^']+)?)',", main))
+        js_map = dict(re.findall(r"    '([^']+(?:\\'[^']+)?)': '([^']+(?:\\'[^']+)?)'", js))
+        self.assertGreaterEqual(len(php_map), 8)
+        for key in ("blood death knight", "zoo warlock", "pirate warrior"):
+            self.assertIn(key, php_map)
+            self.assertEqual(php_map[key], js_map[key])
 
     def test_every_class_gets_its_own_locked_page(self) -> None:
         src = self.SCRIPT.read_text(encoding="utf-8")
