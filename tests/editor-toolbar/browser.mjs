@@ -159,6 +159,8 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     await page.locator('#hs-card-changes-dialog[open]').waitFor();
     await page.keyboard.press('Escape');
     await page.locator('#hs-card-changes-dialog[open]').waitFor({ state: 'detached' });
+    // The dialog hands focus back to its opener after closing; let that land before the Tab checks.
+    await page.waitForFunction(() => document.activeElement?.matches('.hs-card-changes-open'), null, { timeout: 5000 }).catch(() => {});
     assert.equal(await page.locator('#hs-article-versions').count(), 0, 'article versions panel is gone');
 
     // Keyboard: closed menus keep Tab short; arrows walk an open menu; Esc and Tab close it.
