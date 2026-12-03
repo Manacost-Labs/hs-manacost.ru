@@ -459,3 +459,10 @@
 		transition: none;
 	}
 }
+
+.hs-ad-slots-admin .hs-ad-edit__warn {
+	margin: 8px 0 0;
+	padding: 8px 12px;
+	border-left: 4px solid #dba617;
+	background: #fcf9e8;
+}

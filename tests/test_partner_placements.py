@@ -203,10 +203,10 @@ class PartnerPlacementsTest(unittest.TestCase):
                     'src="/site-media/primary-mark/"', markup
                 )
                 self.assertIn(
-                    'src="/site-media/secondary-mark/?v=neverest"', markup
+                    'src="/site-media/secondary-mark/?v=neverest-wide"', markup
                 )
                 self.assertIn(
-                    'src="/site-media/secondary-mark/?v=neverest" width="729" height="90"',
+                    'src="/site-media/secondary-mark/?v=neverest-wide" width="729" height="90"',
                     markup,
                 )
                 self.assertNotIn('width="728" height="90"', markup)
@@ -308,9 +308,9 @@ class PartnerPlacementsTest(unittest.TestCase):
         self.assertIn('aria-label="Реклама: Sirus"', content)
         self.assertNotIn('class="site-opening-note__label"', content)
         self.assertIn('href="/site-link/secondary/"', content)
-        self.assertIn('src="/site-media/secondary-mark/?v=neverest"', content)
+        self.assertIn('src="/site-media/secondary-mark/?v=neverest-wide"', content)
         self.assertIn(
-            'src="/site-media/secondary-mark/?v=neverest" width="729" height="90"',
+            'src="/site-media/secondary-mark/?v=neverest-wide" width="729" height="90"',
             content,
         )
         self.assertNotIn('width="728" height="90"', content)

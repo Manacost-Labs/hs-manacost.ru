@@ -51,6 +51,8 @@ check((await ap.locator('.notice').allTextContents()).join(' ').includes('Ско
 
 await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots&slot=header_2`);
 check((await ap.locator('#hs-ad-link').inputValue()).includes('sirus.cc'), 'Built-in partner link prefills the form');
+check(await ap.locator('[data-hs-media][data-size="1458×180"] [data-hs-media-warn][hidden]').count() === 1, 'Banner form knows the exact size to warn about bars');
+check(await ap.locator('[data-hs-media-preview] img').evaluate(img => img.complete && Math.abs(img.naturalWidth / img.naturalHeight - 8.1) < 0.05), 'Sirus picture has the exact banner proportions');
 check(await ap.locator('.hs-ad-edit__preview img').evaluate(img => img.complete && img.naturalWidth > 0), 'Current Sirus picture is shown large in the form');
 check(await ap.locator('#hs-ad-advertiser, #hs-ad-erid, #hs-ad-alt').count() === 0, 'The form has no advertiser, erid or description fields');
 await ap.screenshot({ path: `${shots}/admin-partner-1280.png`, fullPage: true });

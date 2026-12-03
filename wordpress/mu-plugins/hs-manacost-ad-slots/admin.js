@@ -9,6 +9,18 @@
     const clear = box.find('[data-hs-media-clear]');
     let frame;
 
+    // A banner with other proportions gets dark bars on the site: say so right away.
+    const warn = (width, height) => {
+      const size = String(box.attr('data-size') || '').split('×').map(Number);
+      const note = box.find('[data-hs-media-warn]');
+      if (size.length !== 2 || !size[0] || !size[1] || !width || !height) return note.prop('hidden', true);
+      const need = size[0] / size[1];
+      const have = width / height;
+      if (Math.abs(have - need) / need <= 0.04) return note.prop('hidden', true);
+      const where = have < need ? 'по бокам' : 'сверху и снизу';
+      note.text(`Картинка ${width}×${height} по пропорциям не совпадает с местом ${size[0]}×${size[1]}: ${where} на сайте останутся тёмные полосы. Лучше сделать картинку точно в размер.`).prop('hidden', false);
+    };
+
     box.find('[data-hs-media-pick]').on('click', () => {
       if (!window.wp || !window.wp.media) return;
       if (!frame) {
@@ -20,6 +32,7 @@
           preview.empty().append($('<img>', { src: size.url, alt: '' }));
           clear.prop('hidden', false);
           box.find('[data-hs-media-pick]').text('Заменить картинку');
+          warn(image.width, image.height);
         });
       }
       frame.open();
@@ -29,6 +42,7 @@
     clear.on('click', () => {
       const keep = String(preview.attr('data-keep') || '');
       input.val('');
+      box.find('[data-hs-media-warn]').prop('hidden', true);
       preview.empty().append(keep ? $('<img>', { src: keep, alt: '' }) : $('<span>').text('Картинка не выбрана'));
       clear.prop('hidden', true);
     });

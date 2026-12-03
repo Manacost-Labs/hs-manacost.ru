@@ -160,12 +160,26 @@ final class HS_Ad_Slots_Admin_View {
 		$keep    = '' === $current ? HS_Ad_Slots_Admin_Board::now( $slot, $creative )['image'] : '';
 		$logo    = in_array( $def['kind'], array( 'line', 'promo', 'sticky', 'tip' ), true );
 		echo '<div class="hs-ad-edit__field' . ( isset( $errors['image_id'] ) ? ' has-error' : '' ) . '"><span class="hs-ad-edit__label">' . esc_html( $logo ? 'Логотип (необязательно)' : 'Картинка' ) . '</span>';
-		echo '<div class="hs-ad-edit__media' . ( 'branding' === $slot ? ' is-wallpaper' : '' ) . ( $logo ? ' is-logo' : '' ) . '" data-hs-media>';
+		echo '<div class="hs-ad-edit__media' . ( 'branding' === $slot ? ' is-wallpaper' : '' ) . ( $logo ? ' is-logo' : '' ) . '" data-hs-media' . self::ratio( $def ) . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in ratio().
 		printf( '<input type="hidden" name="%s" value="%s" data-hs-media-id>', esc_attr( HS_Ad_Slots_Admin::FIELD . '[image_id]' ), esc_attr( $id > 0 ? (string) $id : '' ) );
 		$src = '' !== $current ? $current : $keep;
 		echo '<div class="hs-ad-edit__preview" data-hs-media-preview data-keep="' . esc_url( $keep ) . '">' . ( '' !== $src ? '<img src="' . esc_url( $src ) . '" alt="">' : '<span>Картинка не выбрана</span>' ) . '</div>';
+		echo '<p class="hs-ad-edit__warn" data-hs-media-warn hidden></p>';
 		echo '<p><button type="button" class="button" data-hs-media-pick>' . esc_html( '' !== $src ? 'Заменить картинку' : 'Выбрать картинку' ) . '</button> <button type="button" class="button-link" data-hs-media-clear' . ( $id > 0 ? '' : ' hidden' ) . '>Убрать</button></p>';
 		echo '</div>' . self::help( 'image_id', self::picture_hint( $slot, $def ), $errors ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help().
+	}
+
+	/**
+	 * Attribute with the size a banner must have, so the picker can warn about bars.
+	 *
+	 * @param array<string, mixed> $def Slot definition.
+	 * @phpstan-param SlotDef $def
+	 */
+	private static function ratio( array $def ): string {
+		if ( 'banner' !== $def['kind'] || 1 !== preg_match( '/^(\d+)×(\d+)/u', $def['size'], $size ) ) {
+			return '';
+		}
+		return ' data-size="' . esc_attr( $size[1] . '×' . $size[2] ) . '"';
 	}
 
 	/**

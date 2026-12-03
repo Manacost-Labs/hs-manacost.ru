@@ -21,7 +21,7 @@ final class Manacost_Partner_Placements {
 	private const PLAYEROK_IMAGE  = '/site-media/primary-mark/';
 	private const PLAYEROK_SOURCE = 'https://hs-manacost.ru/wp-content/uploads/2026/07/728x90.jpg.webp';
 	private const SIRUS_IMAGE     = '/site-media/secondary-mark/';
-	private const SIRUS_CREATIVE  = self::SIRUS_IMAGE . '?v=neverest';
+	private const SIRUS_CREATIVE  = self::SIRUS_IMAGE . '?v=neverest-wide';
 	private const SIRUS_LINK      = '/site-link/secondary/';
 	private const BRAND_IMAGE     = '/wp-content/uploads/2026/01/unnamed.png';
 

@@ -182,7 +182,7 @@ final class HS_Ad_Slots_Preview {
 			. self::place( 'mobile_menu', HS_Ad_Slots_Render::slot( 'mobile_menu' ) )
 			. self::place( 'mobile_sticky', '<p>На телефоне эта плашка появляется внизу экрана, на компьютере её нет.</p>' )
 			. self::place( 'branding', '<p>Фон и боковые поля этой страницы на компьютере — пример брендирования. Клик по полям ведёт на сайт рекламодателя.</p>' )
-			. self::place( 'header', '<p>Посмотрите на карусель под шапкой: слайд «Ваш бренд» идёт после Playerok и Sirus, слайды меняются каждые 6 секунд.</p>' );
+			. self::place( 'header', '<p>' . esc_html( sprintf( 'Посмотрите на карусель под шапкой: слайд «Ваш бренд» идёт после Playerok и Sirus, слайды меняются каждые %d с.', HS_Ad_Slots_Model::rotation() ) ) . '</p>' );
 	}
 
 	/**
