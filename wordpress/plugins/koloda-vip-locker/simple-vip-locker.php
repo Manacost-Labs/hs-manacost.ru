@@ -2,7 +2,7 @@
 /*
 Plugin Name: Koloda VIP Locker
 Description: Шорткод [vip_locker] для VIP-статей, перенесённых с kolodahearthstone.com: код доступа, одноразовые ссылки бота, статистика разблокировок. Перенесён из KolodaHearthstone Locker без модулей главной страницы Koloda; SEO-вывод отдан IndexPilot.
-Version: 4.0.0
+Version: 4.0.1
 Author: Manacost Labs
 */
 
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
 // КОНСТАНТЫ
 // ==========================================
 
-define('SVL_VERSION', '4.0');
+define('SVL_VERSION', '4.0.1');
 define('SVL_TELEGRAM_URL', 'https://t.me/manacost_ru');
 define('SVL_AUTH_BOT_URL', 'https://t.me/kolodahearthstoneauthbot');
 define('SVL_BOOSTY_URL', 'https://boosty.to/kolodahearthstone');
@@ -2343,7 +2343,22 @@ function svl_footer_scripts() {
                 } catch (e) {}
             }
 
-            // 5. Нативный ресайз — триггерит ре-лэйаут многих JS-плагинов
+            // 5. Shortcodes Ultimate opens the active tab only on page load; tabs
+            //    revealed later stay collapsed until one is opened here.
+            try {
+                var tabSets = container.querySelectorAll('.su-tabs');
+                Array.prototype.forEach.call(tabSets, function (tabs) {
+                    if (tabs.querySelector('.su-tabs-pane-open')) return;
+                    var spans = tabs.querySelectorAll('.su-tabs-nav span');
+                    var panes = tabs.querySelectorAll('.su-tabs-pane');
+                    var active = Math.max(0, (parseInt(tabs.getAttribute('data-active'), 10) || 1) - 1);
+                    if (!panes[active]) active = 0;
+                    if (panes[active]) panes[active].classList.add('su-tabs-pane-open');
+                    if (spans[active]) spans[active].classList.add('su-tabs-current');
+                });
+            } catch (e) {}
+
+            // 6. Нативный ресайз — триггерит ре-лэйаут многих JS-плагинов
             try {
                 window.dispatchEvent(new Event('resize'));
             } catch (e) {}

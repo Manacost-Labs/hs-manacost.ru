@@ -109,6 +109,37 @@ class KolodaTransformTest(unittest.TestCase):
         self.assertEqual(result["leftovers"], [old])
 
 
+class KolodaImportGuardsTest(unittest.TestCase):
+    def svg_is_inert(self, svg: str) -> bool:
+        script = f"""
+        define('ABSPATH', '/');
+        define('WP_CLI', true);
+        class WP_CLI {{ public static function error($m) {{}} public static function warning($m) {{}} public static function success($m) {{}} }}
+        function wp_upload_dir() {{ return ['basedir' => '/tmp']; }}
+        $src = file_get_contents({json.dumps(str(ROOT / "ops/koloda-migration/import.php"))});
+        $src = substr($src, 0, strpos($src, '$koloda_opt = array();'));
+        $src = preg_replace('/^<\\?php/', '', $src);
+        $src = preg_replace('/^require_once .*$/m', '', $src);
+        eval($src);
+        echo Koloda_Migration_Import::svg_is_inert(stream_get_contents(STDIN)) ? 'yes' : 'no';
+        """
+        done = subprocess.run([PHP_BINARY, "-r", script], input=svg, capture_output=True, text=True, check=False)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout.strip() == "yes"
+
+    def test_svg_upload_allows_drawings_and_refuses_script(self) -> None:
+        self.assertTrue(self.svg_is_inert('<svg xmlns="http://www.w3.org/2000/svg"><rect width="4" height="4"/></svg>'))
+        self.assertFalse(self.svg_is_inert('<svg><script>alert(1)</script></svg>'))
+        self.assertFalse(self.svg_is_inert('<svg onload="alert(1)"></svg>'))
+        self.assertFalse(self.svg_is_inert('<svg><a href="javascript:alert(1)">x</a></svg>'))
+        self.assertFalse(self.svg_is_inert('<svg><foreignObject></foreignObject></svg>'))
+
+    def test_import_stops_on_low_disk(self) -> None:
+        source = (ROOT / "ops/koloda-migration/import.php").read_text(encoding="utf-8")
+        self.assertIn("disk_free_space( wp_upload_dir()['basedir'] )", source)
+        self.assertIn("stopped_low_disk", source)
+
+
 class KolodaPluginsTest(unittest.TestCase):
     def test_locker_drops_koloda_home_redesign_and_defers_seo_to_indexpilot(self) -> None:
         main = (LOCKER / "simple-vip-locker.php").read_text(encoding="utf-8")
@@ -123,6 +154,13 @@ class KolodaPluginsTest(unittest.TestCase):
             line = next(line for line in seo.splitlines() if f"'{hook}'" in line and "add_" in line)
             self.assertTrue(line.startswith("if (svl_seo_output_enabled())"), line)
         self.assertIn("if (svl_seo_output_enabled()) add_action('template_redirect', 'svl_pro_serve_sitemap');", pro)
+
+    def test_locker_opens_shortcodes_ultimate_tabs_after_unlock(self) -> None:
+        main = (LOCKER / "simple-vip-locker.php").read_text(encoding="utf-8")
+        hook = main[main.index("function notifyThirdPartyPlugins(container)"):]
+        self.assertIn("container.querySelectorAll('.su-tabs')", hook)
+        self.assertIn("classList.add('su-tabs-pane-open')", hook)
+        self.assertIn("classList.add('su-tabs-current')", hook)
 
     def test_locker_ui_assets_exist(self) -> None:
         main = (LOCKER / "simple-vip-locker.php").read_text(encoding="utf-8")
