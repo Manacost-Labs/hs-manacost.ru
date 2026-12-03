@@ -53,6 +53,11 @@ final class HS_Manacost_SEO_Decks_Routes {
 		add_filter( 'indexpilot_canonical', array( self::class, 'filter_indexpilot_canonical' ), 20, 2 );
 		add_filter( 'pre_get_document_title', array( self::class, 'filter_document_title' ), 25 );
 		add_filter( 'get_canonical_url', array( self::class, 'filter_wp_canonical' ), 20 );
+
+		add_filter( 'hs_decks_feed_built_url', array( self::class, 'filter_decks_feed_url' ), 10, 3 );
+		add_filter( 'hs_decks_route_class', array( self::class, 'filter_decks_route_class' ) );
+		add_action( 'hs_decks_feed_before', array( self::class, 'render_class_header' ), 10, 2 );
+		add_action( 'hs_decks_feed_after', array( self::class, 'render_class_nav' ), 10, 2 );
 	}
 
 	/**
@@ -328,6 +333,88 @@ final class HS_Manacost_SEO_Decks_Routes {
 		}
 
 		return $canonical;
+	}
+
+	/**
+	 * Rewrites single-class deck feed links to /hearthstone-top-decks/{class_slug}/.
+	 *
+	 * @param mixed                $built      Default built URL.
+	 * @param mixed                $base_url   Base feed URL.
+	 * @param array<string, mixed> $query_args Query arguments passed to get_decks_feed_url().
+	 * @return string
+	 */
+	public static function filter_decks_feed_url( $built, $base_url, array $query_args ): string {
+		$slug = isset( $query_args['hs_class'] ) && is_string( $query_args['hs_class'] ) ? strtolower( trim( $query_args['hs_class'] ) ) : '';
+		if ( '' === $slug || ! isset( self::CLASSES[ $slug ] ) || ! is_string( $base_url ) ) {
+			return is_string( $built ) ? $built : '';
+		}
+
+		unset( $query_args['hs_class'] );
+		$clean = trailingslashit( $base_url ) . $slug . '/';
+		return empty( $query_args ) ? $clean : add_query_arg( $query_args, $clean );
+	}
+
+	/**
+	 * Supplies the active clean route class slug to the deck feed filter reader.
+	 *
+	 * @param mixed $current Current default class slug.
+	 * @return string
+	 */
+	public static function filter_decks_route_class( $current ): string {
+		$slug = self::current_class_slug();
+		if ( '' !== $slug ) {
+			return $slug;
+		}
+
+		return is_string( $current ) ? $current : '';
+	}
+
+	/**
+	 * Renders a class-specific H1 header and guide shortcut on /hearthstone-top-decks/{class}/.
+	 *
+	 * @param array<string, mixed> $filters Active deck feed filters.
+	 * @param array<string, mixed> $atts    Shortcode attributes.
+	 */
+	public static function render_class_header( array $filters, array $atts ): void {
+		if ( ! empty( $atts['class'] ) ) {
+			return;
+		}
+
+		$class_slug = isset( $filters['class'] ) && is_string( $filters['class'] ) ? $filters['class'] : '';
+		$info       = '' !== $class_slug ? self::class_info( $class_slug ) : null;
+		if ( null === $info ) {
+			return;
+		}
+
+		echo '<header class="hs-decks-class-header" style="margin:0 0 18px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px;">'
+			. '<h1 class="hs-decks-class-heading" style="margin:0;font-size:26px;line-height:1.25;">Топ колоды ' . esc_html( $info['genitive'] ) . ' Hearthstone</h1>'
+			. '<p class="hs-decks-class-shortcuts" style="margin:0;font-size:14px;display:flex;flex-wrap:wrap;gap:12px;">'
+			. '<a href="' . esc_url( home_url( '/hearthstone-top-decks/' ) ) . '">Все классы</a>'
+			. '<a href="' . esc_url( home_url( '/category/gajdy-hearthstone/' . $info['guide_rubric'] . '/' ) ) . '">Гайды: ' . esc_html( $info['name'] ) . '</a>'
+			. '</p></header>';
+	}
+
+	/**
+	 * Renders crawlable links to all 11 clean class deck pages under the deck feed.
+	 *
+	 * @param array<string, mixed> $filters Active deck feed filters.
+	 * @param array<string, mixed> $atts    Shortcode attributes.
+	 */
+	public static function render_class_nav( array $filters, array $atts ): void {
+		if ( ! empty( $atts['class'] ) ) {
+			return;
+		}
+
+		$active = isset( $filters['class'] ) && is_string( $filters['class'] ) ? $filters['class'] : '';
+		$links  = array();
+		foreach ( self::CLASSES as $nav_slug => $nav_row ) {
+			$nav_url      = home_url( '/hearthstone-top-decks/' . $nav_slug . '/' );
+			$current_attr = $active === $nav_slug ? ' aria-current="page" style="font-weight:700;"' : '';
+			$links[]      = '<a href="' . esc_url( $nav_url ) . '"' . $current_attr . '>' . esc_html( $nav_row[0] ) . '</a>';
+		}
+
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- links escaped individually above.
+		echo '<nav class="hs-decks-class-nav" aria-label="Топ колоды по классам" style="margin-top:24px;padding-top:16px;border-top:1px solid rgba(128,128,128,.2);font-size:14px;line-height:1.8;"><strong>Топ колоды по классам:</strong> ' . implode( ' · ', $links ) . '</nav>';
 	}
 
 	/**

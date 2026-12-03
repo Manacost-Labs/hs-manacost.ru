@@ -211,7 +211,7 @@ hs_integration_assert(strpos($card_page_html, 'hs-deck-code-block') === false, '
 
 // Class and format chips link to the filtered feed on the deck page only.
 hs_integration_assert(
-    (bool) preg_match('#<a class="deck-class deck-chip-link" href="[^"]*/hearthstone-top-decks/\?hs_class=voin"[^>]*>.*?Воин</a>#', $card_page_html)
+    (bool) preg_match('#<a class="deck-class deck-chip-link" href="[^"]*/hearthstone-top-decks/voin/"[^>]*>.*?Воин</a>#', $card_page_html)
         && (bool) preg_match('#<a class="deck-mode deck-chip-link" href="[^"]*/hearthstone-top-decks/\?hs_mode=standart"[^>]*>.*?Стандарт</a>#', $card_page_html),
     'deck page chips must link to the feed filtered by class and format'
 );
@@ -248,7 +248,7 @@ update_post_meta($card_deck_ids[1], '_hide_from_feed', '0');
 $card_page_html = $card_page_panel->invoke($card_manager, $card_deck_ids[1]);
 hs_integration_assert(
     strpos($card_page_html, '>Другие колоды: Воин, вольный</h2>') !== false
-        && (bool) preg_match('#class="hs-deck-related-all" href="[^"]*/hearthstone-top-decks/\?hs_class=voin&(amp;|\#038;)hs_mode=volnyj"#', $card_page_html)
+        && (bool) preg_match('#class="hs-deck-related-all" href="[^"]*/hearthstone-top-decks/voin/\?hs_mode=volnyj"#', $card_page_html)
         && strpos($card_page_html, 'Черновик') === false,
     'placeholder archetype must fall back to decks of the same class and format'
 );
