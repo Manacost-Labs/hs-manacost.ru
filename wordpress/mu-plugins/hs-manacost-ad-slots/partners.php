@@ -138,7 +138,13 @@ final class HS_Ad_Slots_Partners {
 			)
 		);
 		$id  = isset( $ids[0] ) ? (int) $ids[0] : 0;
-		return $id > 0 ? (string) wp_get_attachment_image_url( $id, 'medium_large' ) : '';
+		if ( $id > 0 ) {
+			return (string) wp_get_attachment_image_url( $id, 'medium_large' );
+		}
+		// Otherwise the background picked in the Newspaper options, which the site shows.
+		$theme = get_option( 'td_011' );
+		$image = is_array( $theme ) && isset( $theme['tds_site_background_image'] ) && is_string( $theme['tds_site_background_image'] ) ? $theme['tds_site_background_image'] : '';
+		return '' !== $image ? (string) esc_url_raw( $image ) : '';
 	}
 
 	/**

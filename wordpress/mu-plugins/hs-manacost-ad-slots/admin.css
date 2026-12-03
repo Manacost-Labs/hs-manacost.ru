@@ -49,9 +49,51 @@
 }
 
 .hs-ad-slots-admin .is-wallpaper .hs-ad-board__picture {
-	max-width: 480px;
+	max-width: 640px;
 	aspect-ratio: 16 / 10;
 	object-fit: cover;
+}
+
+.hs-ad-slots-admin .hs-ad-board__wall {
+	position: relative;
+	display: flex;
+	justify-content: center;
+	width: 100%;
+	max-width: 640px;
+	aspect-ratio: 16 / 10;
+	overflow: hidden;
+	border-radius: 8px;
+	background: #002844 center top / cover no-repeat;
+}
+
+.hs-ad-slots-admin .hs-ad-board__page {
+	display: flex;
+	flex-direction: column;
+	gap: 8%;
+	width: 52%;
+	margin-top: 6%;
+	padding: 5% 4%;
+	box-sizing: border-box;
+	border-radius: 6px 6px 0 0;
+	background: #fff;
+	box-shadow: 0 0 24px rgb(0 0 0 / 35%);
+}
+
+.hs-ad-slots-admin .hs-ad-board__page i {
+	display: block;
+	height: 7%;
+	min-height: 6px;
+	border-radius: 3px;
+	background: #dcdcde;
+}
+
+.hs-ad-slots-admin .hs-ad-board__page i:first-child {
+	width: 60%;
+	background: #8c8f94;
+}
+
+.hs-ad-slots-admin .hs-ad-board__name {
+	font-size: 15px;
 }
 
 .hs-ad-slots-admin .hs-ad-board__picture.is-empty {

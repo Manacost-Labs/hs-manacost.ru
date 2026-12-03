@@ -31,10 +31,12 @@ const banners = await ap.locator('.hs-ad-board__banner').allTextContents();
 check(banners[1].includes('sirus.cc/hsmanacost') && banners[1].includes('Показывается'), 'Built-in Sirus slide shows its link and that it is on the site');
 check(banners[3].includes('Выключено'), 'Switched-off article banner says so');
 check(await ap.locator('.hs-ad-board__banner').nth(1).locator('img.hs-ad-board__picture').evaluate(img => img.complete && img.naturalWidth > 0), 'Sirus banner picture is visible in the admin');
+check(banners[1].includes('Слайд 2 · Sirus'), 'Slide caption names the partner');
+check((await ap.locator('.is-wallpaper .hs-ad-board__wall').getAttribute('style')).includes('demo/wallpaper.webp'), 'Wallpaper from the theme options is shown as a small site');
 check(await ap.locator('#hs-ad-advertiser, #hs-ad-erid').count() === 0, 'No advertiser or erid fields');
 check(await ap.locator('#adminmenu a[href="admin.php?page=hs-ad-slots"]').count() === 1, 'Menu item under «Реклама»');
 check(await ap.locator('#adminmenu a[href="admin.php?page=hs-ad-showcase"]').count() === 1, 'Showcase menu item');
-await ap.screenshot({ path: `${shots}/admin-list-1280.png`, fullPage: true });
+await ap.screenshot({ path: `${shots}/admin-list-managed-1280.png`, fullPage: true });
 
 await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots&slot=header_2`);
 check((await ap.locator('#hs-ad-link').inputValue()).includes('sirus.cc'), 'Built-in partner link prefills the form');
@@ -69,7 +71,6 @@ await ap.setViewportSize({ width: 1280, height: 1000 });
 await ap.goto(`${base}/reklama-na-sajte/primer/`);
 check(await ap.locator('#mesto-article_lead img[src*="hs-ad-slot-test"]').count() === 1, 'Trial page shows the owner the saved creative');
 check(await ap.locator('[data-hs-ad]').count() === 0, 'Trial page has no counters for the owner');
-await admin.close();
 
 // Visitor on a desktop: placements, label, view beacon, click redirect.
 const visitor = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
@@ -192,6 +193,17 @@ await wide.goto(`${base}/reklama-na-sajte/mesta/`);
 await wide.screenshot({ path: `${shots}/showcase-1440.png`, fullPage: true });
 await wide.goto(`${base}/reklama-na-sajte/primer/`);
 await wide.screenshot({ path: `${shots}/trial-1440.png`, fullPage: true });
+
+// «Вернуть прежнего партнёра» brings Playerok back to slide 1.
+await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots&slot=header_1`);
+ap.once('dialog', dialog => dialog.accept());
+await Promise.all([ap.waitForNavigation(), ap.locator('.hs-ad-edit__remove button').click()]);
+check((await ap.locator('.notice').allTextContents()).join(' ').includes('Реклама снята'), 'Removal is confirmed');
+await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots`);
+const first = ap.locator('.hs-ad-board__banner').first();
+check((await first.textContent()).includes('Слайд 1 · Playerok') && (await first.textContent()).includes('bit.ly/hsmanacostru1811'), 'Slide 1 shows Playerok again after «Вернуть прежнего партнёра»');
+await ap.screenshot({ path: `${shots}/admin-list-1280.png`, fullPage: true });
+await admin.close();
 await browser.close();
 
 check(report.errors.length === 0, `No page errors: ${report.errors.join('; ')}`);

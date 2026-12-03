@@ -75,7 +75,7 @@ final class HS_Ad_Slots_Admin_Board {
 	 * @param string                    $slot     Slot key.
 	 * @param array<string, mixed>|null $creative Saved creative.
 	 * @phpstan-param Creative|null $creative
-	 * @return array{state: string, image: string, link: string}
+	 * @return array{state: string, image: string, link: string, name: string}
 	 */
 	public static function now( string $slot, ?array $creative ): array {
 		$builtin = HS_Ad_Slots_Partners::builtin( $slot );
@@ -86,6 +86,7 @@ final class HS_Ad_Slots_Admin_Board {
 			'state' => $state,
 			'image' => $image,
 			'link'  => $link,
+			'name'  => null !== $creative ? HS_Ad_Slots_Model::site_name( $link ) : ( $builtin['advertiser'] ?? '' ),
 		);
 	}
 
@@ -99,18 +100,36 @@ final class HS_Ad_Slots_Admin_Board {
 	 */
 	private static function banner( string $slot, ?array $creative, array $month ): void {
 		$now   = self::now( $slot, $creative );
-		$name  = self::BANNERS[ $slot ] ?? '';
+		$name  = implode( ' · ', array_filter( array( self::BANNERS[ $slot ] ?? '', $now['name'] ) ) );
 		$class = 'branding' === $slot ? ' is-wallpaper' : '';
 		echo '<section class="hs-ad-board__banner' . esc_attr( $class ) . '">';
-		echo '' !== $name ? '<div class="hs-ad-board__row"><strong>' . esc_html( $name ) . '</strong>' . self::pill( $now['state'], $creative ) . '</div>' : '<div class="hs-ad-board__row">' . self::pill( $now['state'], $creative ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in pill().
-		echo '' !== $now['image']
-			? '<img class="hs-ad-board__picture" src="' . esc_url( $now['image'] ) . '" alt="" loading="lazy">'
-			: '<div class="hs-ad-board__picture is-empty">' . esc_html( 'branding' === $slot ? 'Сейчас фон из настроек темы' : 'Здесь пока ничего нет' ) . '</div>';
+		echo '<div class="hs-ad-board__row"><strong class="hs-ad-board__name">' . esc_html( $name ) . '</strong>' . self::pill( $now['state'], $creative ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in pill().
+		if ( 'branding' === $slot ) {
+			self::wallpaper( $now['image'] );
+		} else {
+			echo '' !== $now['image']
+				? '<img class="hs-ad-board__picture" src="' . esc_url( $now['image'] ) . '" alt="" loading="lazy">'
+				: '<div class="hs-ad-board__picture is-empty">Здесь пока ничего нет</div>';
+		}
 		echo '<div class="hs-ad-board__row">';
 		self::link( $now['link'] );
 		self::numbers( $slot, $creative, $month );
 		printf( '<a class="button button-primary hs-ad-board__edit" href="%s">%s</a>', esc_url( HS_Ad_Slots_Admin::url( $slot ) ), esc_html( 'empty' === $now['state'] ? 'Поставить рекламу' : 'Изменить' ) );
 		echo '</div></section>';
+	}
+
+	/**
+	 * Wallpaper as a small site: the art on the sides and the page in the middle.
+	 *
+	 * @param string $image Wallpaper picture.
+	 */
+	private static function wallpaper( string $image ): void {
+		if ( '' === $image ) {
+			echo '<div class="hs-ad-board__picture is-empty">Фон не найден: загрузите картинку в «Изменить»</div>';
+			return;
+		}
+		echo '<div class="hs-ad-board__wall" style="background-image:url(&quot;' . esc_url( $image ) . '&quot;)" role="img" aria-label="Фон сайта">'
+			. '<span class="hs-ad-board__page" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>';
 	}
 
 	/**

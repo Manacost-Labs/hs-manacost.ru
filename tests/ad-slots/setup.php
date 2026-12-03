@@ -66,6 +66,12 @@ foreach ( array( 'Вторая статья', 'Третья статья', 'Че
 	);
 }
 
+// Background picked in the Newspaper options, as on the live site.
+$theme                              = get_option( 'td_011' );
+$theme                              = is_array( $theme ) ? $theme : array();
+$theme['tds_site_background_image'] = content_url( '/mu-plugins/hs-manacost-ad-slots/demo/wallpaper.webp' );
+update_option( 'td_011', $theme );
+
 // Creatives saved through the model; the article banner is left for the admin form in the browser.
 $landing = home_url( '/advertiser-landing/' );
 $base    = array(

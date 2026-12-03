@@ -2858,6 +2858,13 @@
         "name": "td_011",
         "resolved": true,
         "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-ad-slots/partners.php",
+        "line": 145
+      },
+      {
+        "name": "td_011",
+        "resolved": true,
+        "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/archive.php",
         "line": 312
       },
