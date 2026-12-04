@@ -4233,21 +4233,21 @@
         "resolved": true,
         "api": "register_rest_route",
         "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
-        "line": 766
+        "line": 774
       },
       {
         "name": "hs-parses-graphs/v1/card-translations",
         "resolved": true,
         "api": "register_rest_route",
         "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
-        "line": 783
+        "line": 791
       },
       {
         "name": "hs-parses-graphs/v1/datasets/(?P<source>[a-z0-9_\\-]+)",
         "resolved": true,
         "api": "register_rest_route",
         "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
-        "line": 793
+        "line": 801
       },
       {
         "name": "hs-search/v1/suggest",
@@ -5434,7 +5434,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
-        "line": 1217
+        "line": 1225
       },
       {
         "name": "manage_options",

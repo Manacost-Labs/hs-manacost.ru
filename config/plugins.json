@@ -4,7 +4,7 @@
     { "slug": "hs-manacost-inline-deck", "version": "1.0.1", "production_status": "active" },
     { "slug": "hs-tooltip", "version": "1.1.8", "production_status": "active" },
     { "slug": "koloda-content-shortcodes", "version": "1.0.0", "production_status": "active" },
-    { "slug": "hs-parses-graphs-wp", "version": "1.3.1", "production_status": "active" },
+    { "slug": "hs-parses-graphs-wp", "version": "1.4.0", "production_status": "active" },
     { "slug": "koloda-vip-locker", "version": "4.0.4", "production_status": "active" },
     { "slug": "kolodahs-manacost-sync", "version": "1.2.4", "production_status": "inactive" },
     { "slug": "manacost-arena-feed", "version": "1.2.0", "production_status": "active" },

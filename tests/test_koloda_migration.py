@@ -241,14 +241,14 @@ class VsRadarPagesTest(unittest.TestCase):
     def test_plugin_is_shipped_and_registered(self) -> None:
         main = (self.PLUGIN / "hs-parses-graphs-wp.php").read_text(encoding="utf-8")
         self.assertIn("add_shortcode( 'hs_vs_radar_chart', 'hs_parses_render_vs_radar' );", main)
-        self.assertIn("define( 'HS_PARSES_GRAPHS_VERSION', '1.3.1' );", main)
+        self.assertIn("define( 'HS_PARSES_GRAPHS_VERSION', '1.4.0' );", main)
         for rel in ("assets/js/vs-radar.js", "assets/css/graphs.css"):
             self.assertTrue((self.PLUGIN / rel).is_file(), rel)
         for cfg in ("config/plugins.json", "config/wordpress-plugins.json"):
             entries = json.loads((ROOT / cfg).read_text(encoding="utf-8"))
             text = json.dumps(entries)
             self.assertIn('"hs-parses-graphs-wp"', text, cfg)
-            self.assertIn('"1.3.1"', text, cfg)
+            self.assertIn('"1.4.0"', text, cfg)
 
     def test_radar_ux_class_nav_legend_and_phone_layout(self) -> None:
         main = (self.PLUGIN / "hs-parses-graphs-wp.php").read_text(encoding="utf-8")
@@ -281,6 +281,14 @@ class VsRadarPagesTest(unittest.TestCase):
         self.assertIn("add_shortcode( 'hs_vs_radar_index', 'hs_parses_render_vs_radar_index' );", main)
         self.assertIn("'content'         => '[hs_vs_radar_index]',", script)
         self.assertNotIn("$radar_intro", script)
+        # Landing uses the deck-feed look at full width, not the dark board.
+        css = (self.PLUGIN / "assets/css/graphs.css").read_text(encoding="utf-8")
+        self.assertIn("update_post_meta( $radar_index, 'td_page', array( 'td_sidebar_position' => 'no_sidebar' ) );", script)
+        self.assertIn("--hs-vi-stripe: linear-gradient(90deg, var(--hs-vi-gold) 0, var(--hs-vi-gold) 56px", css)
+        self.assertIn('html[data-hs-theme="dark"] .hs-vs-index {', css)
+        self.assertNotIn("hs-vs-index-steps", main)
+        self.assertNotIn("hs-vs-index-steps", css)
+        self.assertIn('class="hs-vs-index-open"', main)
         # Cards link to the class pages and list archetypes from the live dataset.
         self.assertIn("get_page_by_path( 'vs-radar/' . $slug, OBJECT, 'page' )", main)
         self.assertIn("hs_parses_graphs_radar_payload()", main)
