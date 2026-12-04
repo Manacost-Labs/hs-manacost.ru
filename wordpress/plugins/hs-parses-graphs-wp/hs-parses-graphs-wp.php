@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Hearthstone Parses - Interactive Graphs
  * Description:       Integrates high-performance interactive hsguru meta scatter plots (Standard/Wild) and Vicious Syndicate radars into WordPress via simple shortcodes.
- * Version:           1.3.1
+ * Version:           1.4.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Hearthstone Parses Dev Team
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'HS_PARSES_GRAPHS_VERSION', '1.3.1' );
+define( 'HS_PARSES_GRAPHS_VERSION', '1.4.0' );
 define( 'HS_PARSES_GRAPHS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'HS_PARSES_GRAPHS_URL', plugin_dir_url( __FILE__ ) );
 
@@ -556,34 +556,41 @@ function hs_parses_render_vs_radar_index() {
 		}
 	}
 
-	$issue  = preg_replace( '/\D/', '', (string) ( $structured['issue'] ?? '' ) );
-	$latest = preg_replace( '/\D/', '', (string) ( $structured['latest_report_issue'] ?? '' ) );
-	$meta   = '';
-	if ( '' !== $issue ) {
-		$meta = sprintf( 'Сейчас на радаре выпуск #%s Data Reaper.', $issue );
-		if ( '' !== $latest && (int) $latest > (int) $issue ) {
-			$meta .= sprintf( ' Это последние радары VS: к отчётам до #%s новых радаров не выходило.', $latest );
-		}
-		$checked = strtotime( (string) ( $payload['fetched_at'] ?? '' ) );
-		if ( $checked ) {
-			$meta .= ' Данные проверены ' . wp_date( 'j F', $checked ) . '.';
-		}
+	$issue   = preg_replace( '/\D/', '', (string) ( $structured['issue'] ?? '' ) );
+	$latest  = preg_replace( '/\D/', '', (string) ( $structured['latest_report_issue'] ?? '' ) );
+	$checked = strtotime( (string) ( $payload['fetched_at'] ?? '' ) );
+	$lagging = '' !== $issue && '' !== $latest && (int) $latest > (int) $issue;
+	$total   = 0;
+	foreach ( $archetypes as $list ) {
+		$total += count( $list );
 	}
 
 	$crest_url = HS_PARSES_GRAPHS_URL . 'assets/img/class-crests.webp';
 	ob_start();
 	?>
 	<div class="hs-vs-index" style="--hs-crest-url: url('<?php echo esc_url( $crest_url ); ?>');">
-		<section class="hs-vs-index-hero">
-			<p class="hs-vs-index-kicker"><?php echo esc_html__( 'Vicious Syndicate · Data Reaper', 'hs-parses-graphs-wp' ); ?></p>
-			<p class="hs-vs-index-lead"><?php echo esc_html__( 'Радар показывает колоды класса как сеть карт: какие карты кладут чаще всего и какие из них играют вместе. По нему видно ядро архетипа и гибкие слоты, которые игроки меняют.', 'hs-parses-graphs-wp' ); ?></p>
-			<ol class="hs-vs-index-steps">
-				<li><?php echo esc_html__( 'Выберите класс ниже.', 'hs-parses-graphs-wp' ); ?></li>
-				<li><?php echo esc_html__( 'Переключайте архетипы над графом.', 'hs-parses-graphs-wp' ); ?></li>
-				<li><?php echo esc_html__( 'Нажмите на карту — подсветятся её связи.', 'hs-parses-graphs-wp' ); ?></li>
-			</ol>
-			<?php if ( '' !== $meta ) : ?>
-				<p class="hs-vs-index-meta"><?php echo esc_html( $meta ); ?></p>
+		<section class="hs-vs-index-head">
+			<div class="hs-vs-index-intro">
+				<p class="hs-vs-index-kicker"><?php echo esc_html__( 'Vicious Syndicate · Data Reaper', 'hs-parses-graphs-wp' ); ?></p>
+				<p class="hs-vs-index-lead"><?php echo esc_html__( 'Из каких карт собраны популярные колоды каждого класса и какие карты играют вместе.', 'hs-parses-graphs-wp' ); ?></p>
+				<p class="hs-vs-index-hint"><?php echo esc_html__( 'Откройте класс, переключайте архетипы над графом и нажимайте на карты — подсветятся их связи.', 'hs-parses-graphs-wp' ); ?></p>
+			</div>
+			<?php if ( '' !== $issue ) : ?>
+				<dl class="hs-vs-index-stats">
+					<div><dt><?php echo esc_html__( 'Выпуск', 'hs-parses-graphs-wp' ); ?></dt><dd>#<?php echo esc_html( $issue ); ?></dd></div>
+					<div><dt><?php echo esc_html__( 'Архетипов', 'hs-parses-graphs-wp' ); ?></dt><dd><?php echo esc_html( (string) $total ); ?></dd></div>
+					<?php if ( $checked ) : ?>
+						<div><dt><?php echo esc_html__( 'Проверено', 'hs-parses-graphs-wp' ); ?></dt><dd><?php echo esc_html( wp_date( 'j F', $checked ) ); ?></dd></div>
+					<?php endif; ?>
+				</dl>
+			<?php endif; ?>
+			<?php if ( $lagging ) : ?>
+				<p class="hs-vs-index-note">
+					<?php
+					/* translators: 1: radar issue, 2: latest report issue. */
+					echo esc_html( sprintf( __( 'Отчёты VS #%1$s–#%2$s вышли без радаров, поэтому здесь последний опубликованный выпуск.', 'hs-parses-graphs-wp' ), (string) ( (int) $issue + 1 ), $latest ) );
+					?>
+				</p>
 			<?php endif; ?>
 		</section>
 		<div class="hs-vs-index-grid">
@@ -596,28 +603,29 @@ function hs_parses_render_vs_radar_index() {
 				$banner = $page ? (int) get_post_thumbnail_id( $page ) : 0;
 				$list   = $archetypes[ $class ] ?? array();
 				?>
-				<a class="hs-vs-index-card" href="<?php echo esc_url( $url ); ?>">
-					<span class="hs-vs-index-banner">
-						<?php
-						if ( $banner ) {
-							echo wp_get_attachment_image( $banner, 'full', false, array( 'alt' => '', 'loading' => $index < 2 ? 'eager' : 'lazy', 'decoding' => 'async', 'sizes' => '(max-width: 600px) 100vw, 340px' ) );
-						}
-						?>
-					</span>
-					<span class="hs-vs-index-body">
-						<span class="hs-vs-index-title"><span class="hs-vs-crest" style="--hs-crest:<?php echo (int) $index; ?>" aria-hidden="true"></span><?php echo esc_html( $name ); ?></span>
-						<span class="hs-vs-index-archetypes">
+				<article class="hs-vs-index-card">
+					<?php if ( $banner ) : ?>
+						<a class="hs-vs-index-banner" href="<?php echo esc_url( $url ); ?>" tabindex="-1" aria-hidden="true">
+							<?php echo wp_get_attachment_image( $banner, 'full', false, array( 'alt' => '', 'loading' => $index < 3 ? 'eager' : 'lazy', 'decoding' => 'async', 'sizes' => '(max-width: 600px) 100vw, 360px' ) ); ?>
+						</a>
+					<?php endif; ?>
+					<div class="hs-vs-index-body">
+						<h2 class="hs-vs-index-title">
+							<span class="hs-vs-crest" style="--hs-crest:<?php echo (int) $index; ?>" aria-hidden="true"></span>
+							<a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $name ); ?></a>
+						</h2>
+						<ul class="hs-vs-index-tags">
 							<?php if ( $list ) : ?>
 								<?php foreach ( array_slice( $list, 0, 4 ) as $archetype ) : ?>
-									<span class="hs-vs-index-chip"><?php echo esc_html( $archetype ); ?></span>
+									<li class="hs-vs-index-tag"><?php echo esc_html( $archetype ); ?></li>
 								<?php endforeach; ?>
 							<?php else : ?>
-								<span class="hs-vs-index-chip is-muted"><?php echo esc_html__( 'Общий радар класса', 'hs-parses-graphs-wp' ); ?></span>
+								<li class="hs-vs-index-tag is-muted"><?php echo esc_html__( 'Все колоды класса', 'hs-parses-graphs-wp' ); ?></li>
 							<?php endif; ?>
-						</span>
-						<span class="hs-vs-index-cta"><?php echo esc_html__( 'Открыть радар', 'hs-parses-graphs-wp' ); ?> <span aria-hidden="true">→</span></span>
-					</span>
-				</a>
+						</ul>
+						<a class="hs-vs-index-open" href="<?php echo esc_url( $url ); ?>" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: class name. */ __( 'Открыть радар: %s', 'hs-parses-graphs-wp' ), $name ) ); ?>"><?php echo esc_html__( 'Открыть радар', 'hs-parses-graphs-wp' ); ?></a>
+					</div>
+				</article>
 				<?php
 				++$index;
 			endforeach;

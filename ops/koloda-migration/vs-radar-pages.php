@@ -198,6 +198,10 @@ $radar_index = $radar_save(
 		'seo_description' => 'Интерактивный радар Vicious Syndicate для каждого класса Hearthstone: из каких карт собраны популярные архетипы и какие карты играют вместе.',
 	)
 );
+if ( $radar_index && ! $radar_dry ) {
+	// The class cards need the full width, like the deck feed (tagDiv per-page layout).
+	update_post_meta( $radar_index, 'td_page', array( 'td_sidebar_position' => 'no_sidebar' ) );
+}
 
 // 2. One page per class.
 $radar_links  = array();
