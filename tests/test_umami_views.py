@@ -87,6 +87,18 @@ class UmamiViewsTest(unittest.TestCase):
                 for target in (TRACKER, "manacost-umami-pageview"):
                     self.assertTrue(any(matches(rule, target) for rule in json.loads(rules)), target)
 
+    def test_rocket_keeps_the_inline_activation_hook_in_the_head(self):
+        plugin = Path(os.environ.get("UMAMI_VIEWS_TEST_PLUGIN", PLUGIN))
+        inline = re.search(r'<script id="manacost-umami-pageview"[^>]*>(.*?)</script>', render(plugin), re.S)
+        self.assertIsNotNone(inline)
+        for hook in ("rocket_excluded_inline_js_content", "rocket_defer_inline_exclusions"):
+            with self.subTest(hook=hook):
+                rules = subprocess.check_output(
+                    ["php", "-r", RENDER, str(plugin), "staging", "hs-manacost.ru", "public", hook],
+                    text=True,
+                )
+                self.assertTrue(any(rule in inline[1] for rule in json.loads(rules)))
+
 
 if __name__ == "__main__":
     unittest.main()

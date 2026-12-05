@@ -24,11 +24,11 @@ function manacost_render_umami_tracker(): void {
 	?>
 	<script id="manacost-umami-pageview" data-no-optimize="1">
 	document.addEventListener('DOMContentLoaded', function () {
-		function countPageview() { window.umami?.track(); }
+		function manacostUmamiPageview() { window.umami?.track(); }
 		if (document.prerendering) {
-			document.addEventListener('prerenderingchange', countPageview, { once: true });
+			document.addEventListener('prerenderingchange', manacostUmamiPageview, { once: true });
 		} else {
-			countPageview();
+			manacostUmamiPageview();
 		}
 	}, { once: true });
 	</script>
@@ -46,9 +46,19 @@ add_action( 'wp_head', 'manacost_render_umami_tracker', 21 );
 function manacost_exclude_umami_tracker( array $excluded ): array {
 	$excluded[] = '/mcv/script';
 	$excluded[] = 'manacost-umami-pageview';
+	$excluded[] = 'manacostUmamiPageview';
 	return $excluded;
 }
 
-foreach ( array( 'rocket_delay_js_exclusions', 'rocket_exclude_js', 'rocket_exclude_defer_js', 'perfmatters_delay_js_exclusions', 'perfmatters_defer_js_exclusions', 'perfmatters_minify_js_exclusions' ) as $manacost_umami_hook ) {
+foreach ( array(
+	'rocket_delay_js_exclusions',
+	'rocket_exclude_js',
+	'rocket_exclude_defer_js',
+	'rocket_defer_inline_exclusions',
+	'rocket_excluded_inline_js_content',
+	'perfmatters_delay_js_exclusions',
+	'perfmatters_defer_js_exclusions',
+	'perfmatters_minify_js_exclusions',
+) as $manacost_umami_hook ) {
 	add_filter( $manacost_umami_hook, 'manacost_exclude_umami_tracker' );
 }
