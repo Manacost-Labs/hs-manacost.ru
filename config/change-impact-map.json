@@ -150,6 +150,16 @@
       "checks": ["make code-quality", "make contracts", "make integration", "make visual", "bash ops/integration/article-cards.sh", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-page-promos.php", "wordpress/mu-plugins/hs-page-promos/**", "tests/test_page_promos.py", "tests/fixtures/page-promos.php", "tests/page-promos/**", "ops/integration/page-promos.sh", "docs/runbooks/page-promos.md"],
+      "owner": "editor-page-promos",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["editor", "admin", "frontend", "cache", "responsive-ui", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-article-editor", "wordpress-admin-ui", "wp-plugin-development", "wordpress-responsive-experience", "wordpress-accessibility", "newspaper-tagdiv", "playwright"],
+      "checks": ["make code-quality", "make integration", "python3 -m unittest tests.test_page_promos -v", "bash ops/integration/page-promos.sh", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-card-changes.php", "wordpress/mu-plugins/hs-card-changes/**", "tests/test_card_changes.py", "tests/fixtures/card-changes.php", "tests/fixtures/card-changes-search.php", "tests/fixtures/card-changes/**", "tests/card-changes/**", "ops/integration/card-changes.sh", "config/integrations/card-changes.json", "docs/runbooks/card-changes.md"],
       "owner": "editor-card-changes",
       "classified": true,
