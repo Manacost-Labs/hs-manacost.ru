@@ -206,16 +206,26 @@ final class HS_BG_Timewarp_Data {
 		if ( '' === $name && '' === $en ) {
 			return null;
 		}
-		$cost = $item['chronum_cost'] ?? null;
 		return array(
 			'id'     => $id,
 			'name'   => '' === $name ? $en : $name,
 			'en'     => $en,
 			'type'   => 'spell' === ( $item['card_type'] ?? '' ) ? 'spell' : 'minion',
 			'warp'   => $warp,
-			'cost'   => is_int( $cost ) && $cost >= 0 && $cost <= 20 ? $cost : null,
+			'cost'   => self::cost( $item['chronum_cost'] ?? null ),
 			'tribes' => self::tribes( $item['minion_types'] ?? null ),
+			'mech'   => HS_BG_Timewarp_Card::mechanics( $item['mechanics'] ?? null ),
+			'text'   => HS_BG_Timewarp_Card::text( $item['text_ru'] ?? null ),
 		);
+	}
+
+	/**
+	 * Chronum price between 0 and 20, or null.
+	 *
+	 * @param mixed $cost Provider value.
+	 */
+	private static function cost( $cost ): ?int {
+		return is_int( $cost ) && $cost >= 0 && $cost <= 20 ? $cost : null;
 	}
 
 	/**

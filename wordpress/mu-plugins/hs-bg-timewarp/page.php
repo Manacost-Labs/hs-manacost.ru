@@ -238,6 +238,15 @@ final class HS_BG_Timewarp_Page {
 	}
 
 	/**
+	 * Public URL of a bundled in-game icon.
+	 *
+	 * @param string $file File name in the assets folder.
+	 */
+	public static function asset( string $file ): string {
+		return plugin_dir_url( __FILE__ ) . 'assets/' . $file;
+	}
+
+	/**
 	 * Keep the page styles whole (hidden views use selectors absent from the first paint)
 	 * and the filter script out of optimizer delay.
 	 *

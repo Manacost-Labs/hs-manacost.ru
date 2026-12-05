@@ -22,6 +22,12 @@ class BattlegroundsTimewarpTest(unittest.TestCase):
     def test_css_is_scoped(self):
         css = (PLUGIN / "timewarp.css").read_text(encoding="utf-8")
         css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+        keyframes = re.findall(r"@keyframes\s+([\w-]+)", css)
+        self.assertTrue(all(name.startswith("hs-bgt-") for name in keyframes), keyframes)
+        css = re.sub(r"@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", css)
+        faces = re.findall(r"@font-face\s*\{[^}]*\}", css)
+        self.assertTrue(all('font-family: "HS Timewarp Belwe"' in face for face in faces), faces)
+        css = re.sub(r"@font-face\s*\{[^}]*\}", "", css)
         for block in re.findall(r"([^{}]+)\{", css):
             selector = block.strip()
             if selector.startswith(("@media", "@container")):
@@ -32,6 +38,23 @@ class BattlegroundsTimewarpTest(unittest.TestCase):
                     part.startswith(("#hs-bg-timewarp", 'html[data-hs-theme="dark"] #hs-bg-timewarp')),
                     f"Unscoped rule: {part[:80]}",
                 )
+
+    def test_assets_exist_and_stay_small(self):
+        css = (PLUGIN / "timewarp.css").read_text(encoding="utf-8")
+        tools = (PLUGIN / "tools.php").read_text(encoding="utf-8")
+        referenced = set(re.findall(r'url\("assets/([^"]+)"\)', css)) | set(re.findall(r"'(tribe-[a-z]+\.webp)'", tools))
+        render = (PLUGIN / "render.php").read_text(encoding="utf-8")
+        referenced |= {f"chronum-{cost}.webp" for cost in (1, 2, 3)}
+        self.assertIn("HS_BG_Timewarp_Page::asset( 'tier-' . strtolower( $tier ) . '.webp' )", render)
+        referenced |= {f"tier-{tier}.webp" for tier in "sabcdf"}
+        self.assertIn("HS_BG_Timewarp_Page::asset( 'banner-820.webp' )", render)
+        referenced |= {"banner-820.webp", "banner-1640.webp"}
+        self.assertEqual(referenced, {path.name for path in (PLUGIN / "assets").iterdir()})
+        for name in referenced:
+            limit = 90 if name.startswith("banner-") else 8
+            self.assertLess((PLUGIN / "assets" / name).stat().st_size, limit * 1024, name)
+        self.assertIn("motion: reduce", css)
+        self.assertIn("transform: scale(1.5)", css)
 
     def test_script(self):
         script = PLUGIN / "timewarp.js"
@@ -45,7 +68,7 @@ class BattlegroundsTimewarpTest(unittest.TestCase):
         self.assertIn("/^https:\\/\\/art\\.hearthstonejson\\.com\\//", source)
 
     def test_page_never_calls_the_provider(self):
-        for name in ("page.php", "render.php", "seo.php", "data.php", "template.php"):
+        for name in ("page.php", "render.php", "tools.php", "card.php", "seo.php", "data.php", "template.php"):
             source = (PLUGIN / name).read_text(encoding="utf-8")
             self.assertNotIn("Manacost_Koloda_API", source, name)
             self.assertNotIn("wp_remote_", source, name)

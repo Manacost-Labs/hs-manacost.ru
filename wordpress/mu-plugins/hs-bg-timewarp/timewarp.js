@@ -1,7 +1,7 @@
 /*
- * /battleground/timewarp/ — filters, card details on hover or focus, and the statistics table.
+ * /battleground/timewarp/ — filters, card details, keyboard moves, animations and the table.
  * The page is complete without this script: every card and its key numbers are in the tier lists.
- * The details and the table are built from the tiles' data attributes with DOM methods only.
+ * Everything here is built from the tiles' data attributes with DOM methods only.
  */
 (function () {
 	'use strict';
@@ -12,12 +12,16 @@
 		return;
 	}
 
-	var FILTERS = ['warp', 'type', 'cost', 'tribe'];
-	var DEFAULTS = { warp: 'minor', type: '', cost: '', tribe: '', q: '', view: 'tiers' };
-	var ALLOWED = /^[a-z0-9_]{0,20}$/i;
+	var SINGLE = ['warp', 'view'];
+	var MULTI = ['cost', 'tribe'];
+	var LISTS = ['type', 'mech'];
+	var DEFAULTS = { warp: 'minor', view: 'tiers', type: '', mech: '', cost: [], tribe: [], q: '' };
+	var TOKEN = /^[A-Za-z0-9_]{1,24}$/;
 	var CARD_ID = /^[A-Za-z0-9_]{1,64}$/;
 	var ART_BASE = /^https:\/\/art\.hearthstonejson\.com\//;
 	var SVG = 'http://www.w3.org/2000/svg';
+	var LOW_SAMPLE = 1000;
+	var MECHANICS = {};
 	var COLUMNS = [
 		['tier', 'Тир', ''],
 		['avg', 'Ср. место', 'Среднее итоговое место'],
@@ -27,12 +31,22 @@
 		['games', 'Игр', 'Число игр с картой']
 	];
 	var TIERS = 'SABCDF';
-	var state = readHash();
+	var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	var search = tools.querySelector('[data-hs-bgt-search]');
 	var found = tools.querySelector('[data-hs-bgt-found]');
+	var reset = tools.querySelector('.hs-bgt-reset');
 	var none = root.querySelector('[data-hs-bgt-none]');
 	var artBase = root.getAttribute('data-art-base') || '';
 	var cardBase = root.getAttribute('data-card-base') || '';
+	var assetBase = root.getAttribute('data-asset-base') || '';
+	var ready = false;
+	var state;
+
+	tools.querySelectorAll('[data-hs-bgt-mech] option').forEach(function (option) {
+		if (option.value) {
+			MECHANICS[option.value] = option.textContent.replace(/\s*\(\d+\)$/, '');
+		}
+	});
 
 	// ---------- Formatting ----------
 
@@ -53,6 +67,12 @@
 		return value === null ? '—' : Math.round(value).toLocaleString('ru-RU');
 	}
 
+	function plural(value, one, few, many) {
+		var last = value % 10;
+		var teen = value % 100 >= 11 && value % 100 <= 14;
+		return last === 1 && !teen ? one : (last >= 2 && last <= 4 && !teen ? few : many);
+	}
+
 	function element(tag, className, text) {
 		var node = document.createElement(tag);
 		if (className) {
@@ -64,12 +84,19 @@
 		return node;
 	}
 
+	function normalize(text) {
+		return String(text || '').toLowerCase().replace(/ё/g, 'е').trim();
+	}
+
 	function stats(card) {
 		return {
 			name: ((card.querySelector('.hs-bgt-card__name') || {}).textContent || '').trim(),
 			id: card.getAttribute('data-card') || '',
 			meta: card.getAttribute('data-meta') || '',
+			text: card.getAttribute('data-text') || '',
+			mech: (card.getAttribute('data-mech') || '').split(' ').filter(Boolean),
 			tier: card.getAttribute('data-tier') || '',
+			rank: number(card.getAttribute('data-rank')),
 			avg: number(card.getAttribute('data-avg')),
 			top1: number(card.getAttribute('data-top1')),
 			pick: number(card.getAttribute('data-pick')),
@@ -85,15 +112,14 @@
 	function distribution(dist) {
 		var svg = document.createElementNS(SVG, 'svg');
 		var max = Math.max.apply(null, dist.concat(1));
-		var label = dist.map(function (share, index) {
-			return (index + 1) + ' место ' + percent(share);
-		});
 		svg.setAttribute('class', 'hs-bgt-dist');
 		svg.setAttribute('viewBox', '0 0 62 24');
 		svg.setAttribute('width', '62');
 		svg.setAttribute('height', '24');
 		svg.setAttribute('role', 'img');
-		svg.setAttribute('aria-label', 'Итоговые места: ' + label.join(', '));
+		svg.setAttribute('aria-label', 'Итоговые места: ' + dist.map(function (share, index) {
+			return (index + 1) + ' место ' + percent(share);
+		}).join(', '));
 		dist.forEach(function (share, index) {
 			var height = Math.max(1, Math.round(220 * share / max) / 10);
 			var bar = document.createElementNS(SVG, 'rect');
@@ -112,20 +138,25 @@
 
 	// ---------- State in the address ----------
 
+	function emptyState(warp, view) {
+		return { warp: warp, view: view, type: '', mech: '', cost: [], tribe: [], q: '' };
+	}
+
 	function readHash() {
-		var result = Object.assign({}, DEFAULTS);
+		var result = emptyState(DEFAULTS.warp, DEFAULTS.view);
 		var params = new URLSearchParams(window.location.hash.slice(1));
-		Object.keys(DEFAULTS).forEach(function (key) {
+		SINGLE.concat(LISTS).forEach(function (key) {
 			var value = params.get(key);
-			if (value === null) {
-				return;
-			}
-			if (key === 'q') {
-				result.q = value.slice(0, 60);
-			} else if (ALLOWED.test(value)) {
+			if (value !== null && TOKEN.test(value)) {
 				result[key] = value;
 			}
 		});
+		MULTI.forEach(function (key) {
+			result[key] = (params.get(key) || '').split(',').filter(function (value) {
+				return TOKEN.test(value);
+			}).slice(0, 12);
+		});
+		result.q = (params.get('q') || '').slice(0, 60);
 		if (result.warp !== 'minor' && result.warp !== 'major') {
 			result.warp = DEFAULTS.warp;
 		}
@@ -137,14 +168,232 @@
 
 	function writeHash() {
 		var params = new URLSearchParams();
-		Object.keys(DEFAULTS).forEach(function (key) {
+		SINGLE.concat(LISTS).forEach(function (key) {
 			if (state[key] !== DEFAULTS[key]) {
 				params.set(key, state[key]);
 			}
 		});
+		MULTI.forEach(function (key) {
+			if (state[key].length) {
+				params.set(key, state[key].join(','));
+			}
+		});
+		if (state.q) {
+			params.set('q', state.q);
+		}
 		var hash = params.toString();
 		window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + (hash ? '#' + hash : ''));
 	}
+
+	function filtering() {
+		return Boolean(state.type || state.mech || state.cost.length || state.tribe.length || state.q);
+	}
+
+	// ---------- Filters ----------
+
+	function matches(item) {
+		if (state.type && item.getAttribute('data-type') !== state.type) {
+			return false;
+		}
+		if (state.mech && (' ' + (item.getAttribute('data-mech') || '') + ' ').indexOf(' ' + state.mech + ' ') === -1) {
+			return false;
+		}
+		if (state.cost.length && state.cost.indexOf(item.getAttribute('data-cost') || '') === -1) {
+			return false;
+		}
+		if (state.tribe.length) {
+			// A minion of every type belongs to each chosen type.
+			var tribes = (item.getAttribute('data-tribes') || '').split(' ');
+			var hit = tribes.indexOf('ALL') !== -1 || tribes.some(function (tribe) {
+				return state.tribe.indexOf(tribe) !== -1;
+			});
+			if (!hit) {
+				return false;
+			}
+		}
+		var query = normalize(state.q);
+		return !query || (item.hsSearch || '').indexOf(query) !== -1;
+	}
+
+	function syncControls() {
+		SINGLE.forEach(function (name) {
+			tools.querySelectorAll('[data-hs-bgt-' + name + ']').forEach(function (button) {
+				button.setAttribute('aria-pressed', String(button.getAttribute('data-hs-bgt-' + name) === state[name]));
+			});
+		});
+		MULTI.forEach(function (name) {
+			tools.querySelectorAll('[data-hs-bgt-' + name + ']').forEach(function (button) {
+				button.setAttribute('aria-pressed', String(state[name].indexOf(button.getAttribute('data-hs-bgt-' + name)) !== -1));
+				// With a choice made, the other icons of the group fade back.
+				button.parentNode.classList.toggle('is-filtered', state[name].length > 0);
+			});
+		});
+		LISTS.forEach(function (name) {
+			var select = tools.querySelector('[data-hs-bgt-' + name + ']');
+			if (select && select.value !== state[name]) {
+				select.value = state[name];
+				if (select.value !== state[name]) {
+					state[name] = '';
+				}
+			}
+		});
+		if (search && search.value !== state.q) {
+			search.value = state.q;
+		}
+		if (reset) {
+			reset.hidden = !filtering();
+		}
+	}
+
+	// FLIP: cards keep their place on screen and glide to the new one; new cards fade in.
+	function positions(group) {
+		var map = new Map();
+		if (!ready || calm || !group || group.hidden || state.view !== 'tiers') {
+			return map;
+		}
+		group.querySelectorAll('.hs-bgt-card:not([hidden])').forEach(function (card) {
+			var box = card.getBoundingClientRect();
+			if (box.bottom > -200 && box.top < window.innerHeight + 200) {
+				map.set(card, box);
+			}
+		});
+		return map;
+	}
+
+	function glide(group, before) {
+		if (!ready || calm || !group || state.view !== 'tiers' || typeof Element.prototype.animate !== 'function') {
+			return;
+		}
+		var shown = 0;
+		group.querySelectorAll('.hs-bgt-card:not([hidden])').forEach(function (card) {
+			var box = card.getBoundingClientRect();
+			if (box.bottom < -200 || box.top > window.innerHeight + 200) {
+				return;
+			}
+			var old = before.get(card);
+			if (old) {
+				var dx = old.left - box.left;
+				var dy = old.top - box.top;
+				if (dx || dy) {
+					card.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.7,.2,1)' });
+				}
+			} else {
+				card.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: Math.min(shown++, 12) * 18, easing: 'ease-out', fill: 'backwards' });
+			}
+		});
+	}
+
+	function filterTiers(group) {
+		var shown = 0;
+		group.querySelectorAll('[data-hs-bgt-tier]').forEach(function (tier) {
+			var visible = 0;
+			var cards = tier.querySelectorAll('.hs-bgt-card');
+			cards.forEach(function (card) {
+				card.hidden = !matches(card);
+				// Hidden cards leave the lightbox gallery.
+				card.toggleAttribute('data-no-lightbox', card.hidden);
+				visible += card.hidden ? 0 : 1;
+			});
+			tier.hidden = visible === 0;
+			shown += visible;
+		});
+		group.querySelectorAll('.hs-bgt-row').forEach(function (row) {
+			row.hidden = !matches(row);
+			row.toggleAttribute('data-no-lightbox', row.hidden);
+		});
+		return shown;
+	}
+
+	function showView(group) {
+		if (state.view === 'table') {
+			buildTable(group);
+		}
+		var tiers = group.querySelector('[data-hs-bgt-tiers]');
+		var table = group.querySelector('[data-hs-bgt-table]');
+		if (tiers.hidden !== (state.view !== 'tiers')) {
+			tiers.hidden = state.view !== 'tiers';
+			table.hidden = state.view !== 'table';
+			(state.view === 'tiers' ? tiers : table).classList.add('is-switching');
+		}
+	}
+
+	function apply() {
+		var shown = 0;
+		var active = root.querySelector('[data-hs-bgt-group="' + state.warp + '"]');
+		var before = positions(active);
+		root.querySelectorAll('[data-hs-bgt-group]').forEach(function (group) {
+			group.hidden = group !== active;
+		});
+		if (active) {
+			showView(active);
+			shown = filterTiers(active);
+		}
+		if (found) {
+			found.textContent = 'Показано ' + shown + ' ' + plural(shown, 'карта', 'карты', 'карт');
+		}
+		if (none) {
+			none.hidden = shown > 0;
+		}
+		syncControls();
+		writeHash();
+		glide(active, before);
+	}
+
+	tools.addEventListener('click', function (event) {
+		var button = event.target.closest('button');
+		if (!button) {
+			return;
+		}
+		SINGLE.forEach(function (name) {
+			var value = button.getAttribute('data-hs-bgt-' + name);
+			if (value !== null) {
+				state[name] = value;
+			}
+		});
+		MULTI.forEach(function (name) {
+			var value = button.getAttribute('data-hs-bgt-' + name);
+			if (value !== null) {
+				var at = state[name].indexOf(value);
+				if (at === -1) {
+					state[name].push(value);
+				} else {
+					state[name].splice(at, 1);
+				}
+			}
+		});
+		apply();
+	});
+
+	tools.addEventListener('change', function (event) {
+		LISTS.forEach(function (name) {
+			if (event.target.matches('[data-hs-bgt-' + name + ']')) {
+				state[name] = event.target.value;
+			}
+		});
+		apply();
+	});
+
+	if (search) {
+		search.addEventListener('input', function () {
+			state.q = search.value.slice(0, 60);
+			apply();
+		});
+	}
+
+	root.addEventListener('click', function (event) {
+		var sort = event.target.closest('[data-hs-bgt-sort]');
+		if (sort) {
+			sortTable(sort);
+			return;
+		}
+		if (event.target.closest('[data-hs-bgt-reset]')) {
+			state = emptyState(state.warp, state.view);
+			apply();
+			if (search) {
+				search.focus();
+			}
+		}
+	});
 
 	// ---------- Table ----------
 
@@ -158,38 +407,45 @@
 		return button;
 	}
 
-	function tableRow(card) {
-		var data = stats(card);
-		var row = element('tr', 'hs-bgt-row');
-		['type', 'cost', 'tribes'].forEach(function (name) {
-			row.setAttribute('data-' + name, card.getAttribute('data-' + name) || '');
-		});
-		row.hsSearch = card.hsSearch;
-		row.setAttribute('data-sort-name', data.name.toLowerCase());
+	function rowHead(data) {
 		var head = element('th', 'hs-bgt-table__card');
 		head.scope = 'row';
 		var link = element('a');
 		if (CARD_ID.test(data.id) && ART_BASE.test(cardBase)) {
 			link.href = cardBase + '512x/' + data.id + '.png';
 			link.setAttribute('data-hs-lightbox', '');
-			link.setAttribute('data-caption', data.name);
+			link.setAttribute('data-caption', data.name + ' · ' + data.meta);
 		}
 		if (CARD_ID.test(data.id) && ART_BASE.test(artBase)) {
+			// Real dimensions: the site lightbox skips images declared 96 px or smaller.
 			var art = element('img');
 			art.src = artBase + data.id + '.webp';
 			art.alt = '';
-			art.width = 40;
-			art.height = 40;
+			art.width = 256;
+			art.height = 256;
 			art.loading = 'lazy';
 			art.decoding = 'async';
-			link.appendChild(art);
+			var frame = element('span', 'hs-bgt-table__art');
+			frame.appendChild(art);
+			link.appendChild(frame);
 		}
 		var text = element('span');
 		text.appendChild(element('span', 'hs-bgt-table__name', data.name));
 		text.appendChild(element('span', 'hs-bgt-table__meta', data.meta));
 		link.appendChild(text);
 		head.appendChild(link);
-		row.appendChild(head);
+		return head;
+	}
+
+	function tableRow(card) {
+		var data = stats(card);
+		var row = element('tr', 'hs-bgt-row');
+		['type', 'cost', 'tribes', 'mech'].forEach(function (name) {
+			row.setAttribute('data-' + name, card.getAttribute('data-' + name) || '');
+		});
+		row.hsSearch = card.hsSearch;
+		row.setAttribute('data-sort-name', data.name.toLowerCase());
+		row.appendChild(rowHead(data));
 		var values = {
 			tier: [String(TIERS.indexOf(data.tier)), data.tier],
 			avg: [data.avg, place(data.avg)],
@@ -202,8 +458,14 @@
 			var value = values[column[0]];
 			var tier = column[0] === 'tier';
 			var cell = element('td', tier ? 'hs-bgt-table__tier hs-bgt-tier--' + data.tier.toLowerCase() : '', tier ? undefined : value[1]);
-			if (tier) {
-				cell.appendChild(element('span', 'hs-bgt-badge', value[1]));
+			if (tier && TIERS.indexOf(data.tier) !== -1 && data.tier) {
+				var badge = element('img', 'hs-bgt-badge');
+				badge.src = assetBase + 'tier-' + data.tier.toLowerCase() + '.webp';
+				badge.alt = data.tier;
+				badge.width = 80;
+				badge.height = 80;
+				badge.decoding = 'async';
+				cell.appendChild(badge);
 			}
 			cell.setAttribute('data-sort-' + column[0], value[0] === null ? '' : String(value[0]));
 			row.appendChild(cell);
@@ -224,7 +486,6 @@
 			return;
 		}
 		var table = element('table');
-		var caption = element('caption', 'screen-reader-text', holder.getAttribute('data-caption') || '');
 		var headRow = element('tr');
 		var first = element('th', 'hs-bgt-table__card');
 		first.scope = 'col';
@@ -243,12 +504,15 @@
 		distHead.scope = 'col';
 		headRow.appendChild(distHead);
 		var thead = element('thead');
-		var tbody = element('tbody');
+		// One lightbox gallery for the rows, in table order.
+		var tbody = element('tbody', 'gallery');
 		thead.appendChild(headRow);
-		group.querySelectorAll('.hs-bgt-card').forEach(function (card) {
+		Array.prototype.slice.call(group.querySelectorAll('.hs-bgt-card')).sort(function (a, b) {
+			return number(a.getAttribute('data-rank')) - number(b.getAttribute('data-rank'));
+		}).forEach(function (card) {
 			tbody.appendChild(tableRow(card));
 		});
-		table.appendChild(caption);
+		table.appendChild(element('caption', 'screen-reader-text', holder.getAttribute('data-caption') || ''));
 		table.appendChild(thead);
 		table.appendChild(tbody);
 		holder.appendChild(table);
@@ -285,120 +549,19 @@
 		});
 	}
 
-	// ---------- Filters ----------
-
-	function normalize(text) {
-		return String(text || '').toLowerCase().replace(/ё/g, 'е').trim();
-	}
-
-	function matches(item) {
-		if (state.type && item.getAttribute('data-type') !== state.type) {
-			return false;
-		}
-		if (state.cost && item.getAttribute('data-cost') !== state.cost) {
-			return false;
-		}
-		if (state.tribe && (' ' + item.getAttribute('data-tribes') + ' ').indexOf(' ' + state.tribe + ' ') === -1) {
-			return false;
-		}
-		var query = normalize(state.q);
-		return !query || (item.hsSearch || '').indexOf(query) !== -1;
-	}
-
-	function syncButtons() {
-		FILTERS.concat('view').forEach(function (name) {
-			tools.querySelectorAll('[data-hs-bgt-' + name + ']').forEach(function (button) {
-				button.setAttribute('aria-pressed', String(button.getAttribute('data-hs-bgt-' + name) === state[name]));
-			});
-		});
-		if (search && search.value !== state.q) {
-			search.value = state.q;
-		}
-	}
-
-	function apply() {
-		var shown = 0;
-		root.querySelectorAll('[data-hs-bgt-group]').forEach(function (group) {
-			var active = group.getAttribute('data-hs-bgt-group') === state.warp;
-			group.hidden = !active;
-			if (!active) {
-				return;
-			}
-			if (state.view === 'table') {
-				buildTable(group);
-			}
-			group.querySelector('[data-hs-bgt-tiers]').hidden = state.view !== 'tiers';
-			group.querySelector('[data-hs-bgt-table]').hidden = state.view !== 'table';
-			group.querySelectorAll('[data-hs-bgt-tier]').forEach(function (tier) {
-				var visible = 0;
-				tier.querySelectorAll('.hs-bgt-card').forEach(function (card) {
-					card.hidden = !matches(card);
-					visible += card.hidden ? 0 : 1;
-				});
-				tier.hidden = visible === 0;
-				shown += visible;
-			});
-			group.querySelectorAll('.hs-bgt-row').forEach(function (row) {
-				row.hidden = !matches(row);
-			});
-		});
-		if (found) {
-			found.textContent = 'Показано карт: ' + shown;
-		}
-		if (none) {
-			none.hidden = shown > 0;
-		}
-		syncButtons();
-		writeHash();
-	}
-
-	tools.addEventListener('click', function (event) {
-		var button = event.target.closest('button');
-		if (!button) {
-			return;
-		}
-		FILTERS.concat('view').forEach(function (name) {
-			var value = button.getAttribute('data-hs-bgt-' + name);
-			if (value !== null) {
-				state[name] = value;
-			}
-		});
-		apply();
-	});
-
-	if (search) {
-		search.addEventListener('input', function () {
-			state.q = search.value.slice(0, 60);
-			apply();
-		});
-	}
-
-	root.addEventListener('click', function (event) {
-		var sort = event.target.closest('[data-hs-bgt-sort]');
-		if (sort) {
-			sortTable(sort);
-			return;
-		}
-		if (event.target.closest('[data-hs-bgt-reset]')) {
-			state = Object.assign({}, DEFAULTS, { warp: state.warp, view: state.view });
-			apply();
-			if (search) {
-				search.focus();
-			}
-		}
-	});
-
 	// ---------- Card details on hover or keyboard focus ----------
 
 	var tip = element('div', 'hs-bgt-tip');
 	tip.id = 'hs-bgt-tip';
 	tip.setAttribute('role', 'tooltip');
 
-	function fillTip(card) {
-		var data = stats(card);
+	function tipFacts(card, data) {
+		var tiers = card.closest('[data-hs-bgt-tiers]');
+		var total = tiers ? tiers.getAttribute('data-total') : '';
 		var list = element('dl');
 		[
 			['Тир', data.tier],
+			['Место в рейтинге', data.rank === null ? '' : data.rank + (total ? ' из ' + total : '')],
 			['Среднее место', data.avg === null ? '' : place(data.avg)],
 			['Топ-1', data.top1 === null ? '' : percent(data.top1)],
 			['Выбирают', percent(data.pick)],
@@ -413,15 +576,36 @@
 			item.appendChild(element('dd', '', pair[1]));
 			list.appendChild(item);
 		});
+		return list;
+	}
+
+	function fillTip(card) {
+		var data = stats(card);
 		var body = element('div', 'hs-bgt-tip__body');
 		body.appendChild(element('p', 'hs-bgt-tip__name', data.name));
 		body.appendChild(element('p', 'hs-bgt-tip__meta', data.meta));
-		body.appendChild(list);
+		if (data.text) {
+			body.appendChild(element('p', 'hs-bgt-tip__text', data.text));
+		}
+		var tags = data.mech.filter(function (key) {
+			return MECHANICS[key];
+		});
+		if (tags.length) {
+			var chips = element('p', 'hs-bgt-tip__tags');
+			tags.forEach(function (key) {
+				chips.appendChild(element('span', '', MECHANICS[key]));
+			});
+			body.appendChild(chips);
+		}
+		body.appendChild(tipFacts(card, data));
 		if (data.dist.length === 8) {
 			var chart = distribution(data.dist);
 			chart.setAttribute('preserveAspectRatio', 'none');
 			body.appendChild(element('p', 'hs-bgt-tip__label', 'Итоговые места: 1 → 8'));
 			body.appendChild(chart);
+		}
+		if (data.games !== null && data.games < LOW_SAMPLE) {
+			body.appendChild(element('p', 'hs-bgt-tip__low', 'Мало игр: оценка приблизительная.'));
 		}
 		tip.replaceChildren(body);
 		if (CARD_ID.test(data.id) && ART_BASE.test(cardBase)) {
@@ -480,18 +664,114 @@
 			showTip(card);
 		}
 	});
+
+	// ---------- Keyboard: arrows move between visible cards ----------
+
+	function visibleLinks() {
+		var group = root.querySelector('[data-hs-bgt-group="' + state.warp + '"]');
+		return group ? Array.prototype.slice.call(group.querySelectorAll('.hs-bgt-card:not([hidden]) .hs-bgt-card__link')) : [];
+	}
+
+	function nearestRow(links, from, direction) {
+		var box = from.getBoundingClientRect();
+		var center = box.left + box.width / 2;
+		var best = null;
+		var bestScore = Infinity;
+		links.forEach(function (link) {
+			var other = link.getBoundingClientRect();
+			var dy = (other.top - box.top) * direction;
+			if (dy < 8) {
+				return;
+			}
+			var score = dy * 4 + Math.abs(other.left + other.width / 2 - center);
+			if (score < bestScore) {
+				bestScore = score;
+				best = link;
+			}
+		});
+		return best;
+	}
+
+	function target(links, at, key) {
+		switch (key) {
+			case 'ArrowRight':
+				return links[at + 1];
+			case 'ArrowLeft':
+				return links[at - 1];
+			case 'ArrowDown':
+				return nearestRow(links, links[at], 1);
+			case 'ArrowUp':
+				return nearestRow(links, links[at], -1);
+			case 'Home':
+				return links[0];
+			case 'End':
+				return links[links.length - 1];
+			default:
+				return null;
+		}
+	}
+
 	root.addEventListener('keydown', function (event) {
-		var card = event.key === 'Escape' ? cardOf(event) : null;
-		if (card) {
+		var card = cardOf(event);
+		if (!card) {
+			return;
+		}
+		if (event.key === 'Escape') {
 			card.classList.add('is-tip-closed');
+			return;
+		}
+		var links = visibleLinks();
+		var at = links.indexOf(event.target.closest('.hs-bgt-card__link'));
+		var next = at === -1 ? null : target(links, at, event.key);
+		if (next) {
+			event.preventDefault();
+			next.focus();
 		}
 	});
 
-	// Russian and English names, searched without case and ё.
-	root.querySelectorAll('.hs-bgt-card').forEach(function (card) {
-		card.hsSearch = normalize(stats(card).name + ' ' + (card.getAttribute('data-en') || ''));
+	// ---------- Reveal tiers as they scroll into view ----------
+
+	function reveal() {
+		var tiers = root.querySelectorAll('[data-hs-bgt-tier]');
+		tiers.forEach(function (tier) {
+			tier.querySelectorAll('.hs-bgt-card').forEach(function (card, index) {
+				card.style.setProperty('--hs-bgt-delay', Math.min(index, 14) * 28 + 'ms');
+			});
+		});
+		if (calm || !('IntersectionObserver' in window)) {
+			tiers.forEach(function (tier) {
+				tier.classList.add('is-in');
+			});
+			return;
+		}
+		var observer = new IntersectionObserver(function (entries) {
+			entries.forEach(function (entry) {
+				if (entry.isIntersecting) {
+					entry.target.classList.add('is-in');
+					observer.unobserve(entry.target);
+				}
+			});
+		}, { rootMargin: '0px 0px -8% 0px' });
+		tiers.forEach(function (tier) {
+			observer.observe(tier);
+		});
+	}
+
+	root.addEventListener('animationend', function (event) {
+		if (event.target.classList && event.target.classList.contains('is-switching')) {
+			event.target.classList.remove('is-switching');
+		}
 	});
+
+	// Russian and English names and the card text, searched without case and ё.
+	root.querySelectorAll('.hs-bgt-card').forEach(function (card) {
+		var data = stats(card);
+		card.hsSearch = normalize(data.name + ' ' + (card.getAttribute('data-en') || '') + ' ' + data.text);
+	});
+	state = readHash();
 	tools.hidden = false;
 	root.classList.add('is-enhanced');
 	apply();
+	reveal();
+	ready = true;
 })();

@@ -11,8 +11,10 @@
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/hs-bg-timewarp/data.php';
+require_once __DIR__ . '/hs-bg-timewarp/card.php';
 require_once __DIR__ . '/hs-bg-timewarp/sync.php';
 require_once __DIR__ . '/hs-bg-timewarp/render.php';
+require_once __DIR__ . '/hs-bg-timewarp/tools.php';
 require_once __DIR__ . '/hs-bg-timewarp/page.php';
 require_once __DIR__ . '/hs-bg-timewarp/seo.php';
 

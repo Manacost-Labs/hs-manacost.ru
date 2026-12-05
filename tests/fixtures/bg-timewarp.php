@@ -71,8 +71,10 @@ function check(bool $condition, string $message): void {
 }
 
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/data.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/card.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/sync.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/render.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/tools.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/page.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/seo.php';
 
@@ -122,10 +124,18 @@ $short['data'] = array_slice($payload['data'], 0, 40);
 check(null === HS_BG_Timewarp_Data::parse($short), 'A short slice is partial');
 check(null === HS_BG_Timewarp_Data::parse(['data' => 'x']) && null === HS_BG_Timewarp_Data::parse(null), 'Malformed payloads are rejected');
 
+// --- Card text and mechanics ------------------------------------------------------
+check(['DEATHRATTLE', 'TAUNT'] === HS_BG_Timewarp_Card::mechanics(['TAUNT', 'TRIGGER_VISUAL', 'DEATHRATTLE', 'EVIL', ['x']]), 'Known mechanics in a stable order');
+check([] === HS_BG_Timewarp_Card::mechanics(null) && '' === HS_BG_Timewarp_Card::text(null), 'Missing mechanics and text');
+check('Каждые 3 раза вы получаете 1 кровавый самоцвет и 5 раз.' === HS_BG_Timewarp_Card::text("[x]Каждые 3 |4(раз,раза,раз)\nвы получаете \$1 |4(кровавый самоцвет,кровавых самоцвета,кровавых самоцветов) и #5 |4(раз,раза,раз)."), 'Plural forms and number markers are resolved');
+check('Активация (2): удваивает.' === HS_BG_Timewarp_Card::text('<b>Активация (2):</b> <i>удваивает</i>.'), 'Markup is dropped');
+check('Обновляете таверну 5 раз. (Еще 5!)' === HS_BG_Timewarp_Card::text('&lt;b&gt;Обновляете&lt;/b&gt; таверну 5 |4(раз,раза,раз). &lt;i&gt;(Еще 5!)&lt;/i&gt;'), 'Entity-encoded markup is dropped too');
+check(320 === mb_strlen(HS_BG_Timewarp_Card::text(str_repeat('слово ', 100))), 'Long text is cut');
+
 // --- Tiers -------------------------------------------------------------------
 $free = array_map(static fn(array $row): array => ['tier' => '', 'avg' => null] + $row, array_slice($parsed['rows'], 0, 12));
 $tiers = HS_BG_Timewarp_Data::by_tier($free);
-check(['S', 'A', 'B', 'C', 'D', 'F'] === array_keys($tiers) && 2 === count($tiers['S']), 'Without HSReplay tiers cards are ranked into six steps');
+check(['S', 'A', 'B', 'C', 'D', 'F'] === array_keys($tiers) && 2 === count($tiers['S']), 'Without provider tiers cards are ranked into six steps');
 $sorted = HS_BG_Timewarp_Data::sort([['avg' => 4.2, 'pick' => 10.0], ['avg' => 3.1, 'pick' => 5.0], ['avg' => null, 'pick' => 50.0], ['avg' => 3.1, 'pick' => 9.0]]);
 check([3.1, 3.1, 4.2, null] === array_column($sorted, 'avg') && 9.0 === $sorted[0]['pick'], 'Best average place first, then pick rate');
 
@@ -203,29 +213,36 @@ request('/battleground/timewarp/');
 HS_BG_Timewarp_Page::prepare();
 $html = HS_BG_Timewarp_Page::body();
 check(200 === $status, 'The page answers 200');
-check(str_contains($html, '<h1 class="hs-bgt-hero__title">Хрономальные карты: тир-лист</h1>'), 'One page heading');
+check(str_contains($html, '<h1 class="hs-bgt-hero__title">Хрономальные карты</h1>') && 1 === substr_count($html, '<h1'), 'One page heading');
 check(str_contains($html, '<span class="hs-bgt-card__name">Злой &quot;карта&quot; &amp; &#039;знак&#039;</span>'), 'Names are escaped in text');
 check(str_contains($html, 'data-caption="Злой &quot;карта&quot; &amp; &#039;знак&#039; · тир S'), 'Names are escaped in captions');
 check(!str_contains($html, 'onerror'), 'Markup in names is dropped');
-check(203 === substr_count($html, 'class="hs-bgt-card"'), 'Every card has a tile');
+check(203 === preg_match_all('/<li class="hs-bgt-card( is-low)?"/', $html), 'Every card has a tile');
+check(11 === substr_count($html, '<li class="hs-bgt-card is-low"'), 'Cards with fewer than 1000 games are marked');
 check(2 === substr_count($html, 'data-hs-bgt-table data-caption=') && !str_contains($html, '<table'), 'Tables are built by the script on demand');
-check(str_contains($html, 'data-card="BG37_Giant_526" data-en="Timewarped K&#039;Thir" data-type="minion" data-cost="2" data-tribes="ABERRATION"') && str_contains($html, 'data-tier="S" data-avg="2.7939" data-top1="33.41" data-pick="56.98" data-pop="0.61" data-games="9427" data-dist="33.41,22.46,14.32,11.05,7.19,5.1,4.38,2.08"'), 'Tiles carry their statistics');
-check(str_contains($html, "data-meta=\"Существо · Аберрация · 2\u{00A0}хронума\""), 'Tiles carry their description');
-check(strlen($html) < 260000, 'The page stays light: ' . strlen($html));
+check(2 === substr_count($html, 'class="hs-bgt-tiers gallery" data-hs-bgt-tiers'), 'Each timewarp is one lightbox gallery');
+check(str_contains($html, 'data-card="BG37_Giant_526" data-en="Timewarped K&#039;Thir" data-type="minion" data-cost="2" data-tribes="ABERRATION" data-mech="BACON_ACTIVATE_TOOLTIP"'), 'Tiles carry their filters');
+check(str_contains($html, 'data-tier="S" data-rank="1" data-avg="2.7939" data-top1="33.41" data-pick="56.98" data-pop="0.61" data-games="9427" data-dist="33.41,22.46,14.32,11.05,7.19,5.1,4.38,2.08"'), 'Tiles carry their statistics and rank');
+check(str_contains($html, "data-meta=\"Существо · Аберрация · 2\u{00A0}хронума\"") && str_contains($html, 'data-text="Активация (0): вы сбрасываете все карты в руке.'), 'Tiles carry their description and plain text');
+check(strlen($html) < 340000, 'The page stays light: ' . strlen($html));
 preg_match_all('/data-hs-bgt-tier="([A-Z])"/', $html, $order);
 check(['S', 'A', 'B', 'C', 'D', 'F'] === array_values(array_unique($order[1])) && 'S' === $order[1][0], 'Tiers run from S to F');
-check(substr_count($html, 'loading="eager"') === 12, 'Only the first row loads eagerly');
+check(str_contains($html, '<div class="hs-bgt-tier__label"><img class="hs-bgt-tier__letter" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/assets/tier-s.webp" alt="" width="80" height="80" decoding="async"></div>') && str_contains($html, 'assets/tier-f.webp') && !str_contains($html, 'hs-bgt-tier__range'), 'Tier column shows only the tier letter image');
+check(substr_count($html, 'loading="eager"') === 16, 'Only the first rows load eagerly');
 check(str_contains($html, 'data-hs-bgt-tools hidden'), 'Filters wait for the script');
 check(str_contains($html, 'data-hs-bgt-warp="minor" aria-pressed="true"'), 'Minor timewarps are chosen first');
-check(str_contains($html, 'data-hs-bgt-tribe="MECHANICAL"') && str_contains($html, '>Механизмы<'), 'Type filters come from the cards');
-check(str_contains($html, 'data-hs-bgt-cost="3"') && str_contains($html, "3\u{00A0}хронума") && str_contains($html, "1\u{00A0}хронум<"), 'Cost filters and labels');
-check(str_contains($html, 'href="https://hsreplay.net/battlegrounds/timewarp/" rel="nofollow noopener" target="_blank"'), 'The source is credited');
-check(str_contains($html, '<span class="hs-bgt-chip is-active" aria-current="true">Топ-50%</span>'), 'The chosen slice is marked');
-check(str_contains($html, 'href="https://hs-manacost.ru/battleground/timewarp/?mmr=top20" rel="nofollow"'), 'Other slices are linked');
+check(str_contains($html, 'data-hs-bgt-tribe="MECHANICAL" aria-pressed="false" title="Механизмы"><img src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/assets/tribe-mech.webp" alt=""'), 'Minion types are in-game icons with names');
+check(str_contains($html, 'data-hs-bgt-cost="3" aria-pressed="false" title="3' . "\u{00A0}" . 'хронума"><img src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/assets/chronum-3.webp"'), 'Prices are in-game chronum icons');
+check(str_contains($html, '<select data-hs-bgt-type><option value="">Все карты</option><option value="minion">Существа (') && str_contains($html, '<option value="spell">Заклинания ('), 'Card type list');
+check(str_contains($html, '<select data-hs-bgt-mech><option value="">Все механики</option>') && str_contains($html, '<option value="DEATHRATTLE">Предсмертный хрип ('), 'Mechanic list from the cards');
+check(!str_contains(mb_strtolower($html), 'hsreplay') && str_contains($html, 'Статистика рейтинговых партий Полей сражений; выборка: Топ-50%, 7 дней'), 'The page names its sample without the provider');
+check(str_contains($html, '<span class="is-active" aria-current="true">Топ-50%</span>'), 'The chosen slice is marked');
+check(str_contains($html, 'href="https://hs-manacost.ru/battleground/timewarp/?mmr=top20" rel="nofollow"') && str_contains($html, '>Топ-5%</a>'), 'Other slices are linked');
 check(str_contains($html, 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BG37_Giant_526.png" data-hs-lightbox'), 'Tiles open the full card');
 check(str_contains($html, '<img src="https://art.hearthstonejson.com/v1/256x/BG37_Giant_526.webp" alt="" width="256" height="256"') && !str_contains($html, '/256x/BG37_Giant_526.png'), 'Tiles show light WebP art, not the rendered card');
-check(str_contains($html, 'src="https://art.hearthstonejson.com/v1/512x/') && 3 === substr_count($html, 'class="hs-bgt-hero__card '), 'Heading shows three large portraits');
-check(str_contains($html, '<span class="hs-bgt-card__cost" aria-hidden="true">2</span>'), 'Chronum price on the portrait');
+check(str_contains($html, '<img class="hs-bgt-hero__art" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/assets/banner-820.webp"') && str_contains($html, 'banner-1640.webp 1640w'), 'Banner shows the Battlegrounds art');
+check(str_contains($html, '<ul class="hs-bgt-hero__facts"><li>Топ-50%, 7 дней</li><li>203 карты</li><li>' . "1,5\u{00A0}млн" . ' выборов</li><li>обновлено '), 'Banner states the sample and its size in one line');
+check(str_contains($html, '<span class="hs-bgt-card__cost hs-bgt-cost-2" aria-hidden="true"></span>'), 'Chronum price is the in-game gem');
 check(!str_contains($html, 'hs-bgt-notice'), 'Fresh premium data needs no note');
 
 $options[HS_BG_Timewarp_Data::OPTION]['slices']['top50:week']['level'] = 'free';

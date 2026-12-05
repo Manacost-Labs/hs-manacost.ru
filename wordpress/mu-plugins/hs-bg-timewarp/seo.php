@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 final class HS_BG_Timewarp_Seo {
 
 	private const TITLE       = 'Хрономальные карты на Полях сражений — тир-лист и статистика | Манакост';
-	private const DESCRIPTION = 'Тир-лист хрономальных карт Полей сражений Hearthstone: среднее место, доля первых мест и частота выбора по статистике HSReplay для малой и большой хрономалии.';
+	private const DESCRIPTION = 'Тир-лист хрономальных карт Полей сражений Hearthstone: среднее место, доля первых мест и частота выбора на малой и большой хрономалии по статистике рейтинговых партий.';
 
 	/** Social tags whose content is replaced in the head of the page. */
 	private const SOCIAL = '/(<meta\s+(?:property|name)="(og:title|og:description|twitter:title|twitter:description)"\s+content=")[^"]*(")/i';
