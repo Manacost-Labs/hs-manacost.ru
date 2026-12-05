@@ -43,3 +43,43 @@ export async function waitForFocusReturn(target) {
     return active === node || (node.getClientRects().length === 0 && active === menu);
   }, await button.elementHandle(), { timeout: 5000 });
 }
+
+/**
+ * Run something that changes the viewport (a resize, a full-page screenshot) and let WordPress finish answering it:
+ * common.js fires `wp-window-resized` 200 ms after the last resize, and editor-expand answers with a TinyMCE command
+ * that focuses the article. A focus check made before that lands races with core, not with the code under test.
+ *
+ * @template T
+ * @param {import('playwright').Page} page Editor page.
+ * @param {() => Promise<T>} action Viewport-changing step.
+ * @param {{expectResize?: boolean}} [options] The action certainly resizes: its `resize` event may still be on the way
+ *   when the action resolves (setViewportSize), so the wait counts from now instead.
+ * @returns {Promise<T>}
+ */
+export async function afterEditorResize(page, action, { expectResize = false } = {}) {
+  await page.evaluate(expected => {
+    let state = window.hsTestResize;
+    if (!state) {
+      state = window.hsTestResize = { at: 0 };
+      window.addEventListener('resize', () => { state.at = performance.now(); });
+      window.jQuery?.(document).on('wp-window-resized', () => requestAnimationFrame(() => { state.at = 0; }));
+    }
+    state.at = expected ? performance.now() : 0;
+  }, expectResize);
+  const result = await action();
+  // No resize, no wait; without jQuery the event never comes, so a quiet second and a half ends the wait.
+  await page.waitForFunction(() => !window.hsTestResize?.at || performance.now() - window.hsTestResize.at > 1500, null, { polling: 50, timeout: 5000 });
+  return result;
+}
+
+/**
+ * Resize the viewport once WordPress has settled after it (see afterEditorResize).
+ *
+ * @param {import('playwright').Page} page Editor page.
+ * @param {{width: number, height: number}} size New viewport.
+ */
+export async function resizeEditorViewport(page, size) {
+  const current = page.viewportSize();
+  if (current && current.width === size.width && current.height === size.height) return;
+  await afterEditorResize(page, () => page.setViewportSize(size), { expectResize: true });
+}

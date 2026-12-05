@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium, expect } from '@playwright/test';
-import { revealEditorButton, waitForFocusReturn } from '../support/editor-menus.mjs';
+import { resizeEditorViewport, revealEditorButton, waitForFocusReturn } from '../support/editor-menus.mjs';
 
 assert.equal(process.env.HS_EDITOR_AI_TEST_DISPOSABLE, '1');
 const port = process.env.WP_TEST_PORT ?? '8888';
@@ -136,7 +136,7 @@ try {
   report.checks.push('background close/reopen and HTML entities remain inert text in preview');
 
   for (const width of [320, 390, 600, 768, 1024, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeEditorViewport(page, { width, height: 900 });
     await setContent(original); await open('proofread');
     await expect(dialog).toBeVisible();
     const geometry = await dialog.evaluate(element => ({ scroll: element.scrollWidth, client: element.clientWidth, width: element.getBoundingClientRect().width, window: innerWidth }));
@@ -147,7 +147,7 @@ try {
     await waitForFocusReturn(page.locator('.hs-editor-ai-open[data-mode="proofread"]'));
     report.widths.push(width);
   }
-  await page.setViewportSize({ width: 720, height: 450 });
+  await resizeEditorViewport(page, { width: 720, height: 450 });
   await open('proofread');
   await dialog.evaluate(element => element.style.zoom = '2');
   await expect(dialog.getByRole('button', { name: 'Закрыть', exact: true })).toBeVisible();
