@@ -62,6 +62,17 @@ final class HS_BG_Games_Page {
 		// Card previews must answer the first hover, not wait for optimizer-delayed scripts.
 		add_filter( 'rocket_delay_js_exclusions', array( self::class, 'exclude_script' ) );
 		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'exclude_script' ) );
+		// Card art keeps native lazy loading instead of WP Rocket's data-lazy-src placeholders.
+		add_filter( 'rocket_use_native_lazyload_images', array( self::class, 'native_lazyload' ) );
+	}
+
+	/**
+	 * Native lazy loading for images on the feed and game pages, whatever the site-wide WP Rocket mode.
+	 *
+	 * @param mixed $native Site-wide choice.
+	 */
+	public static function native_lazyload( $native ): bool {
+		return self::current() > 0 || (bool) $native;
 	}
 
 	/** Whether the page and its import are switched off without a deploy. */
@@ -261,7 +272,7 @@ final class HS_BG_Games_Page {
 		}
 		self::$body = null === $game
 			? HS_BG_Games_Render::page( array_slice( $games, ( $page - 1 ) * self::PER_PAGE, self::PER_PAGE ), $page, $pages, $feed['updated'], $feed['games'], self::filter(), count( $games ) )
-			: HS_BG_Games_Render::game( $game );
+			: HS_BG_Games_Render::game( $game, HS_BG_Games_Meta::landing_links( $feed['games'] ) );
 		status_header( 200 );
 	}
 
@@ -279,15 +290,20 @@ final class HS_BG_Games_Page {
 		return self::$body ?? '';
 	}
 
-	/** Preload of the band art (the LCP image) of a game page. */
+	/** Preload of the band art (the LCP image) of a game page or hero landing page. */
 	public static function preload(): void {
 		if ( self::current() < 1 ) {
 			return;
 		}
 		$game = self::current_game();
-		// The feed art is already preloaded by WP Rocket (its LCP image); the hero art of a game page is not.
+		// The feed art is already preloaded by WP Rocket (its LCP image); hero art on game and hero pages is not.
 		if ( null !== $game ) {
 			printf( '<link rel="preload" as="image" href="%s" fetchpriority="high">' . "\n", esc_url( HS_BG_Games_Render::hero_art( $game ) ) );
+			return;
+		}
+		$landing = HS_BG_Games_Seo::landing();
+		if ( null !== $landing && 'hero' === $landing['kind'] ) {
+			printf( '<link rel="preload" as="image" href="%s" fetchpriority="high">' . "\n", esc_url( HS_BG_Games_Render::hero_art( array( 'hero' => $landing['key'] ) ) ) );
 		}
 	}
 

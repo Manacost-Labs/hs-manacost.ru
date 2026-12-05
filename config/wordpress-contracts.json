@@ -1927,6 +1927,27 @@
         "line": 369
       },
       {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-games/seo.php",
+        "line": 390
+      },
+      {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-games/seo.php",
+        "line": 410
+      },
+      {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-games/sitemap.php",
+        "line": 77
+      },
+      {
         "name": "cloudflare_api_email",
         "resolved": true,
         "api": "get_option",
@@ -2127,21 +2148,35 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/page.php",
-        "line": 69
+        "line": 80
       },
       {
         "name": "hs_bg_games_feed",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/sync.php",
-        "line": 220
+        "line": 223
       },
       {
         "name": "hs_bg_games_feed",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-games/sync.php",
-        "line": 300
+        "line": 303
+      },
+      {
+        "name": "hs_bg_games_indexnow",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-bg-games/sitemap.php",
+        "line": 164
+      },
+      {
+        "name": "hs_bg_games_indexnow",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-games/sitemap.php",
+        "line": 181
       },
       {
         "name": "hs_bg_games_pinned",
@@ -4782,6 +4817,13 @@
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-manacost-search/sync.php",
         "line": 71
+      },
+      {
+        "name": "indexpilot_indexnow_send",
+        "resolved": true,
+        "api": "wp_schedule_single_event",
+        "file": "wordpress/mu-plugins/hs-bg-games/sitemap.php",
+        "line": 162
       },
       {
         "name": "manacost_arena_feed_sync",

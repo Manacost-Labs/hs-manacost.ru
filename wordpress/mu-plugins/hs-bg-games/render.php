@@ -56,6 +56,7 @@ final class HS_BG_Games_Render {
 	 */
 	public static function page( array $games, int $page, int $pages, int $updated, array $all, array $filter, int $found ): string {
 		$landing = HS_BG_Games_Meta::landing( $all, $filter, $page );
+		$links   = HS_BG_Games_Meta::landing_links( $all );
 		$html    = HS_BG_Games_Filters::render( $all, $filter, $found );
 		if ( array() === $all ) {
 			$html .= '<p class="hs-bgg__empty">Партии загружаются. Загляните через несколько минут.</p>';
@@ -64,23 +65,23 @@ final class HS_BG_Games_Render {
 		} else {
 			$html .= '<ol class="hs-bgg__list">';
 			foreach ( $games as $game ) {
-				$html .= '<li>' . self::card( $game ) . '</li>';
+				$html .= '<li>' . self::card( $game, 'feed', $links ) . '</li>';
 			}
 			$html .= '</ol>' . self::pager( $page, $pages, $filter );
 		}
-		// Builds counted from the final boards: on the feed and on each minion-type page, the indexed pages.
+		// Builds counted from the final boards: on the feed, build pages and hero pages, the indexed pages.
 		$html .= null === $landing ? '' : HS_BG_Games_Meta::section( $all, $landing );
-		return self::frame( $html, self::masthead( $all, $updated, (string) $landing ) );
+		return self::frame( $html, self::masthead( $all, $updated, $landing ) );
 	}
 
 	/**
 	 * Feed heading in the style of the site's category pages: art band, crumbs, title, one line and two counters.
 	 *
-	 * @param list<array<string, mixed>> $all     Every stored game.
-	 * @param int                        $updated Last import time.
-	 * @param string                     $type    Minion type of a minion-type page, '' otherwise.
+	 * @param list<array<string, mixed>>            $all     Every stored game.
+	 * @param int                                   $updated Last import time.
+	 * @param array{kind: string, key: string}|null $landing Landing descriptor, or null for non-landing selections.
 	 */
-	private static function masthead( array $all, int $updated, string $type ): string {
+	private static function masthead( array $all, int $updated, ?array $landing ): string {
 		$stats = '';
 		if ( array() !== $all ) {
 			$stats .= '<li>' . self::ICON_GAMES . '<b>' . count( $all ) . '</b> ' . esc_html( HS_BG_Games_Figures::plural( count( $all ), 'партия', 'партии', 'партий' ) ) . ' в ленте</li>';
@@ -88,21 +89,60 @@ final class HS_BG_Games_Render {
 		if ( $updated > 0 ) {
 			$stats .= '<li>' . self::ICON_TIME . 'обновлено <b>' . esc_html( self::date( $updated ) ) . '</b></li>';
 		}
-		return '<header class="hs-bgg-head">' . self::band_art()
+		$copy = self::masthead_copy( $landing );
+		return '<header class="' . esc_attr( $copy['class'] ) . '">' . $copy['art']
 			. '<div class="td-container hs-bgg-head__in"><div class="hs-bgg-head__text">'
-			. self::crumbs( '' === $type ? '' : self::TRIBES[ $type ][0] )
-			. '<h1 class="hs-bgg-head__title">' . esc_html( '' === $type ? 'Финальные столы на Полях сражений' : HS_BG_Games_Meta::build_name( $type ) . ': финальные столы' ) . '</h1>'
-			. '<p class="hs-bgg-head__desc">' . esc_html( '' === $type ? 'Сборки сильных игроков: финальные столы, герои, хрономальные карты и путь к столу по уровням таверны.' : 'Финальные столы сильных игроков со сборкой через ' . HS_BG_Games_Meta::THROUGH[ $type ] . ': ключевые существа, герои и хрономальные карты.' ) . '</p>'
+			. self::crumbs( $copy['crumb'] )
+			. '<h1 class="hs-bgg-head__title">' . esc_html( $copy['title'] ) . '</h1>'
+			. '<p class="hs-bgg-head__desc">' . esc_html( $copy['desc'] ) . '</p>'
 			. ( '' !== $stats ? '<ul class="hs-bgg-head__stats">' . $stats . '</ul>' : '' )
 			. '</div></div></header>';
 	}
 
 	/**
+	 * Heading copy, crumb and art for the feed, build pages and hero pages.
+	 *
+	 * @param array{kind: string, key: string}|null $landing Landing descriptor.
+	 * @return array{class: string, art: string, crumb: string, title: string, desc: string}
+	 */
+	private static function masthead_copy( ?array $landing ): array {
+		$kind = $landing['kind'] ?? 'feed';
+		$key  = $landing['key'] ?? '';
+		if ( 'type' === $kind && isset( self::TRIBES[ $key ], HS_BG_Games_Meta::THROUGH[ $key ] ) ) {
+			return array(
+				'class' => 'hs-bgg-head',
+				'art'   => self::band_art(),
+				'crumb' => self::TRIBES[ $key ][0],
+				'title' => HS_BG_Games_Meta::build_name( $key ) . ': финальные столы',
+				'desc'  => 'Финальные столы сильных игроков со сборкой через ' . HS_BG_Games_Meta::THROUGH[ $key ] . ': ключевые существа, герои и хрономальные карты.',
+			);
+		}
+		if ( 'hero' === $kind && '' !== $key ) {
+			$hero = self::hero_name( array( 'hero' => $key ) );
+			return array(
+				'class' => 'hs-bgg-head hs-bgg-head--hero',
+				'art'   => '<img class="hs-bgg-head__art hs-bgg-head__art--hero" src="' . esc_url( self::hero_art( array( 'hero' => $key ) ) ) . '" alt="" width="512" height="512" fetchpriority="high" decoding="async" data-no-lazy="1">',
+				'crumb' => $hero,
+				'title' => $hero . ': сборки и финальные столы',
+				'desc'  => 'Финальные столы сильных игроков за героя ' . $hero . ': типы существ, ключевые карты, хрономальные карты и путь к столу.',
+			);
+		}
+		return array(
+			'class' => 'hs-bgg-head',
+			'art'   => self::band_art(),
+			'crumb' => '',
+			'title' => 'Финальные столы на Полях сражений',
+			'desc'  => 'Сборки сильных игроков: финальные столы, герои, хрономальные карты и путь к столу по уровням таверны.',
+		);
+	}
+
+	/**
 	 * Game page heading band: portrait, crumbs, title, badges and the picture, replay and shortcode actions.
 	 *
-	 * @param array<string, mixed> $game Stored game record.
+	 * @param array<string, mixed>                                                  $game  Stored game record.
+	 * @param array{tribes?: array<string, string>, heroes?: array<string, string>} $links Qualifying landing URLs.
 	 */
-	private static function game_head( array $game ): string {
+	private static function game_head( array $game, array $links = array() ): string {
 		$name = self::hero_name( $game );
 		// The game's own hero fills the band, like the class art on the site's class pages.
 		$art = '<img class="hs-bgg-head__art hs-bgg-head__art--hero" src="' . esc_url( self::hero_art( $game ) ) . '" alt="" width="512" height="512" fetchpriority="high" decoding="async" data-no-lazy="1">';
@@ -110,7 +150,7 @@ final class HS_BG_Games_Render {
 			. '<div class="td-container hs-bgg-head__in"><div class="hs-bgg-head__game">' . self::hero_image( $game, 96 )
 			. '<div class="hs-bgg-head__text">' . self::crumbs( $name )
 			. '<h1 class="hs-bgg-head__title">' . esc_html( $name ) . ': путь к итоговому столу</h1>'
-			. self::badges( $game )
+			. self::badges( $game, $links, true )
 			. '<p class="hs-bgg-actions">' . self::download( $game )
 			. '<a class="hs-bgg-button hs-bgg-button--ghost" href="' . esc_url( self::REPLAY_BASE . rawurlencode( (string) $game['id'] ) ) . '" rel="nofollow noopener" target="_blank">'
 			. self::ICON_EXTERNAL . 'Смотреть реплей в Firestone<span class="screen-reader-text"> (откроется в новой вкладке)</span></a>'
@@ -155,10 +195,11 @@ final class HS_BG_Games_Render {
 	 * One feed item: hero with badges, final board, chronomal cards, the picture download and the way to the
 	 * game page. In an article (embed) the name is a level-3 heading and there is no shortcode button.
 	 *
-	 * @param array<string, mixed> $game    Stored game record.
-	 * @param string               $context feed|embed.
+	 * @param array<string, mixed>                                                  $game    Stored game record.
+	 * @param string                                                                $context feed|embed.
+	 * @param array{tribes?: array<string, string>, heroes?: array<string, string>} $links   Qualifying landing URLs.
 	 */
-	public static function card( array $game, string $context = 'feed' ): string {
+	public static function card( array $game, string $context = 'feed', array $links = array() ): string {
 		$url   = HS_BG_Games_Page::game_url( (string) $game['id'] );
 		$level = 'embed' === $context ? 'h3' : 'h2';
 		$sub   = 'embed' === $context ? 'h4' : 'h3';
@@ -166,7 +207,7 @@ final class HS_BG_Games_Render {
 			. ( 'embed' === $context ? '' : self::copy( $game, 'hs-bgg-copy--corner' ) )
 			. '<div class="hs-bgg-who">' . self::hero_image( $game, 64 )
 			. '<div class="hs-bgg-who__text"><' . $level . ' class="hs-bgg-card__name"><a href="' . esc_url( $url ) . '">' . esc_html( self::hero_name( $game ) ) . '</a></' . $level . '>'
-			. self::badges( $game ) . '</div></div>'
+			. self::badges( $game, $links ) . '</div></div>'
 			. '<div class="hs-bgg-card__body">'
 			. '<div class="hs-bgg-card__board"><' . $sub . ' class="screen-reader-text">Итоговый стол</' . $sub . '>' . HS_BG_Games_Token::table( is_array( $game['final'] ) ? $game['final'] : array(), 'final' ) . '</div>'
 			. '<div class="hs-bgg-card__chrono"><' . $sub . ' class="hs-bgg-label">Хрономальные карты</' . $sub . '>' . self::tiles( self::picks( $game ), $context . '-' . substr( (string) $game['id'], 0, 8 ) ) . '</div>'
@@ -205,9 +246,10 @@ final class HS_BG_Games_Render {
 	/**
 	 * Game page: hero, jump links, final board, chronomal cards, statistics and the path by tavern tier.
 	 *
-	 * @param array<string, mixed> $game Stored game record.
+	 * @param array<string, mixed>                                                  $game  Stored game record.
+	 * @param array{tribes?: array<string, string>, heroes?: array<string, string>} $links Qualifying landing URLs.
 	 */
-	public static function game( array $game ): string {
+	public static function game( array $game, array $links = array() ): string {
 		$picks  = self::picks( $game );
 		$tiers  = is_array( $game['tiers'] ) ? $game['tiers'] : array();
 		$charts = HS_BG_Games_Charts::section( $game );
@@ -235,7 +277,7 @@ final class HS_BG_Games_Render {
 			}
 			$html .= '</ol></section>';
 		}
-		return self::frame( $html, self::game_head( $game ) );
+		return self::frame( $html, self::game_head( $game, $links ) );
 	}
 
 	/**
@@ -277,20 +319,32 @@ final class HS_BG_Games_Render {
 	}
 
 	/**
-	 * Rating and minion type badges with game icons, then date, turns and patch.
+	 * Rating and minion type badges with game icons, optional landing links, then date, turns and patch.
 	 *
-	 * @param array<string, mixed> $game Stored game record.
+	 * @param array<string, mixed>                                                  $game      Stored game record.
+	 * @param array{tribes?: array<string, string>, heroes?: array<string, string>} $links     Qualifying landing URLs.
+	 * @param bool                                                                  $hero_link Whether to add the hero landing pill.
 	 */
-	private static function badges( array $game ): string {
+	private static function badges( array $game, array $links = array(), bool $hero_link = false ): string {
 		$badges = '';
 		if ( (int) $game['rating'] > 0 ) {
 			$badges .= '<li class="hs-bgg-badge hs-bgg-badge--rating"><span class="hs-bgg-badge__crown" aria-hidden="true"></span>'
 				. '<span class="screen-reader-text">Рейтинг </span>' . esc_html( number_format( (int) $game['rating'], 0, ',', "\u{00A0}" ) ) . '</li>';
 		}
-		$tribe = self::TRIBES[ (string) $game['tribe'] ] ?? null;
+		$tribe_key = (string) $game['tribe'];
+		$tribe     = self::TRIBES[ $tribe_key ] ?? null;
 		if ( null !== $tribe ) {
-			$badges .= '<li class="hs-bgg-badge hs-bgg-badge--tribe">' . self::crop( $tribe[1], 'hs-bgg-badge__art' )
-				. '<span class="screen-reader-text">Основной тип существ: </span>' . esc_html( $tribe[0] ) . '</li>';
+			$inner   = self::crop( $tribe[1], 'hs-bgg-badge__art' ) . '<span class="screen-reader-text">Основной тип существ: </span>' . esc_html( $tribe[0] );
+			$url     = $links['tribes'][ $tribe_key ] ?? '';
+			$badges .= '' !== $url
+				? '<li class="hs-bgg-badge hs-bgg-badge--tribe hs-bgg-badge--link"><a href="' . esc_url( $url ) . '">' . $inner . '</a></li>'
+				: '<li class="hs-bgg-badge hs-bgg-badge--tribe">' . $inner . '</li>';
+		}
+		if ( $hero_link ) {
+			$hero_url = $links['heroes'][ HS_BG_Games_Filters::hero_of( $game ) ] ?? '';
+			if ( '' !== $hero_url ) {
+				$badges .= '<li class="hs-bgg-badge hs-bgg-badge--hero hs-bgg-badge--link"><a href="' . esc_url( $hero_url ) . '">Все столы героя<span class="screen-reader-text">: ' . esc_html( self::hero_name( $game ) ) . '</span></a></li>';
+			}
 		}
 		$meta = array( '<time datetime="' . esc_attr( gmdate( 'c', (int) $game['played_at'] ) ) . '">' . esc_html( self::date( (int) $game['played_at'] ) ) . '</time>', esc_html( self::turns( (int) $game['turns'] ) ) );
 		if ( '' !== $game['patch'] ) {

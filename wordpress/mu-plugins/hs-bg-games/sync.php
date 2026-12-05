@@ -137,6 +137,9 @@ final class HS_BG_Games_Sync {
 			if ( $stats['added'] + $stats['backfilled'] > 0 ) {
 				HS_BG_Games_Page::purge();
 			}
+			if ( $stats['added'] > 0 ) {
+				HS_BG_Games_Sitemap::notify( self::feed()['games'] );
+			}
 			// Pictures of games no longer kept, and art downloaded a month ago.
 			HS_BG_Games_Share::cleanup( array_merge( $feed['games'], HS_BG_Games_Embed::all() ) );
 		} finally {

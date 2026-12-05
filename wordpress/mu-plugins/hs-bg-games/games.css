@@ -618,6 +618,31 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-opt.is-curre
 	font-variant-numeric: tabular-nums;
 }
 
+:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-badge--link {
+	padding: 0;
+	transition: border-color .15s ease, background-color .15s ease, color .15s ease;
+}
+
+:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-badge--link > a {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 100%;
+	padding: 0 10px 0 4px;
+	border-radius: inherit;
+	color: inherit;
+	text-decoration: none;
+}
+
+:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-badge--hero > a {
+	padding-inline: 10px;
+}
+
+:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-badge--link:hover {
+	border-color: var(--bgg-accent);
+	color: var(--bgg-accent);
+}
+
 :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-badge__crown {
 	width: 18px;
 	height: 18px;
@@ -2124,6 +2149,12 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-offer__mark 
 	color: #fff;
 }
 
+:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head .hs-bgg-badge--link:hover {
+	border-color: rgba(255, 255, 255, .55);
+	background: rgba(255, 255, 255, .18);
+	color: #fff;
+}
+
 :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head .hs-bgg-badge--rating {
 	border-color: rgba(224, 189, 110, .45);
 	background: rgba(224, 189, 110, .16);
@@ -2507,7 +2538,7 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-offer__mark 
 	}
 
 	/* Crumbs and title cross the brightest part of the art on a phone: a darker veil keeps them readable. */
-	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head--game::after {
+	:is(#hs-bg-games, .hs-bgg-embed) :is(.hs-bgg-head--game, .hs-bgg-head--hero)::after {
 		background: linear-gradient(0deg, rgba(0, 20, 36, .92) 0%, rgba(0, 20, 36, .7) 55%, rgba(0, 20, 36, .55) 100%);
 	}
 
