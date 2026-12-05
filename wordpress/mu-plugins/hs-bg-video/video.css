@@ -274,6 +274,15 @@ html[data-hs-theme="dark"] #hs-bg-video {
 	transition: transform .35s ease, filter .35s ease;
 }
 
+#hs-bg-video .hs-bgv-cover--empty {
+	display: block;
+	width: 100%;
+	height: 100%;
+	background:
+		radial-gradient(circle at 72% 38%, rgba(224, 189, 110, .28) 0, rgba(224, 189, 110, 0) 46%),
+		linear-gradient(135deg, #10232c 0%, #1c4152 55%, #2a1f3d 100%);
+}
+
 #hs-bg-video .hs-bgv-poster:hover .hs-bgv-poster__img {
 	transform: scale(1.015);
 	filter: brightness(1.04);

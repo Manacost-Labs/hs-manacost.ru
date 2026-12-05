@@ -61,13 +61,13 @@ function set_transient($key, $value, $ttl) { $GLOBALS['transients'][$key] = $val
 function delete_transient($key) { unset($GLOBALS['transients'][$key]); return true; }
 function wp_using_ext_object_cache() { return false; }
 function add_filter(...$args) { return true; }
-function add_action(...$args) { return true; }
+function add_action($hook, $callback, ...$rest) { $GLOBALS['hooks'][$hook][] = $callback; return true; }
 function do_action($hook, ...$args) { $GLOBALS['actions'][] = [$hook, $args]; }
 function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 function esc_url($url) { return preg_match('#^(https://|/)#', (string) $url) ? htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8') : ''; }
 function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
-function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
+function home_url($path = '') { return 'https://' . ($GLOBALS['home_host'] ?? 'hs-manacost.ru') . $path; }
 function plugin_dir_url($file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/' . basename(dirname($file)) . '/'; }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_unslash($value) { return $value; }
@@ -143,6 +143,10 @@ check(HS_BG_Video_Feed::parse(str_replace('<yt:videoId>YnfRZP5tvXY', '<yt:videoI
 $matsuri = HS_BG_Video_Feed::record($parsed[0]);
 check($matsuri['title'] === 'Новый зверинец на +1700/+1700 за ход! Партия Matsuri | Поля сражений', 'Title kept');
 check(HS_BG_Video_Feed::clean_title('Самое мерзкое комбо 15 сезона Полей сражений #hearthstone  #hearthstonebattlegrounds #полясражений') === 'Самое мерзкое комбо 15 сезона Полей сражений', 'Hashtags removed from titles');
+foreach (['Это лучший тир' => 'Это лучший тир', 'Гайд от Мастер' => 'Гайд от Мастер', 'ГАЙД #полясражений' => 'ГАЙД', ' — Рейтинг | ' => 'Рейтинг', 'Колода Д' => 'Колода Д', 'Тир — ' => 'Тир'] as $raw => $clean) {
+    $got = HS_BG_Video_Feed::clean_title($raw);
+    check($got === $clean && mb_check_encoding($got, 'UTF-8'), 'Cyrillic title ends intact: ' . $raw . ' → ' . bin2hex($got));
+}
 check(str_starts_with($matsuri['summary'], 'Русский дубляж и локализация карт разбора от Shadybunny') && !str_contains($matsuri['summary'], 'http'), 'Summary is the first paragraph');
 check(count($matsuri['chapters']) === 15 && $matsuri['chapters'][0] === ['at' => 0, 'label' => 'Взрыв стола на +1.7K/+1.7K за один ход'], 'Chapters from timecodes');
 check($matsuri['chapters'][14]['at'] === 17 * 60 + 52, 'Last chapter time');
@@ -154,6 +158,10 @@ check(HS_BG_Video_Feed::chapters("0:00 — Один") === [], 'One timecode is n
 check(count(HS_BG_Video_Feed::chapters("0:00 - Старт\n1:02:03 – Час")) === 2 && HS_BG_Video_Feed::chapters("0:00 - Старт\n1:02:03 – Час")[1]['at'] === 3723, 'Hour timecodes and dash variants');
 check(HS_BG_Video_Feed::summary("Ссылка https://t.me/x\n\nВторой") === '', 'A link paragraph is no summary');
 check(mb_strlen(HS_BG_Video_Feed::summary(str_repeat('слово ', 400))) <= 1201, 'Long summary is cut');
+$cut = HS_BG_Video_Feed::summary(str_repeat('Мастер ', 300));
+check(mb_check_encoding($cut, 'UTF-8') && str_ends_with($cut, 'Мастер…'), 'Cut summary ends on a whole Cyrillic word');
+$cut = HS_BG_Video_Feed::summary(str_repeat('Тир — ', 400));
+check(mb_check_encoding($cut, 'UTF-8') && str_ends_with($cut, 'Тир…'), 'Cut summary drops a trailing dash');
 check(HS_BG_Video_Feed::original("Оригинал видео — https://evil.example/watch?v=6z_nQvFPYHI")['url'] === '', 'Original link only to YouTube');
 
 // ---------- Merge ----------
@@ -190,7 +198,18 @@ for ($reading = 1; $reading <= 3; $reading++) {
 }
 check(!in_array('YnfRZP5tvXY', array_column($state, 'id'), true) && $result['removed'] === 1 && $result['changed'], 'Video gone from YouTube for three readings is dropped');
 $short = HS_BG_Video_Feed::merge($first['videos'], [$parsed[1]]);
-check($short['videos'][0]['id'] === 'YnfRZP5tvXY' && $short['videos'][0]['missing'] === 1, 'A short feed covers the whole channel');
+check($short['videos'][0]['id'] === 'YnfRZP5tvXY' && $short['videos'][0]['missing'] === 1, 'A video newer than a short reading is missing from it');
+$archive = [];
+for ($i = 0; $i < 20; $i++) {
+    $archive[] = ['id' => sprintf('ARCH%07d', $i), 'title' => 'Архив ' . $i, 'published' => strtotime('2026-01-01') - $i * DAY_IN_SECONDS, 'views' => 1, 'summary' => '', 'chapters' => [], 'original' => ['author' => '', 'url' => ''], 'thumb' => [], 'missing' => 2];
+}
+$state = array_merge($first['videos'], $archive);
+for ($reading = 1; $reading <= 3; $reading++) {
+    $result = HS_BG_Video_Feed::merge($state, [$parsed[0], $parsed[1]]);
+    $state = $result['videos'];
+}
+check(count($state) === 22 && $result['removed'] === 0, 'Short provider readings never delete the archive');
+check(array_sum(array_column($state, 'missing')) === 0, 'Videos older than the reading forget stale misses');
 
 // ---------- Import job ----------
 reset_state();
@@ -212,6 +231,25 @@ check($cover['widths'] === [1280, 640, 320] && $cover['ext'] === 'webp' && $cove
 check(in_array(['crop', 0, 0, 1280, 720], $GLOBALS['editor']->ops, true), 'A 16:9 cover is not cropped');
 check(is_file($GLOBALS['tmp'] . '/uploads/hs-bg-video/' . $cover['name'] . '-640.webp'), 'Cover file written to uploads');
 check($GLOBALS['purged'] === [['https://hs-manacost.ru/battleground/video/', 'https://hs-manacost.com/battleground/video/']], 'Page purged on both hosts');
+$GLOBALS['purged'] = [];
+$GLOBALS['home_host'] = 'hs-manacost.com';
+HS_BG_Video_Page::purge();
+check($GLOBALS['purged'] === [['https://hs-manacost.com/battleground/video/', 'https://hs-manacost.ru/battleground/video/']], 'Cron started from the mirror purges the primary host too');
+$GLOBALS['home_host'] = 'test.hs-manacost.ru';
+$GLOBALS['purged'] = [];
+HS_BG_Video_Page::purge();
+check($GLOBALS['purged'] === [['https://test.hs-manacost.ru/battleground/video/']], 'Staging purges only itself');
+unset($GLOBALS['home_host']);
+$GLOBALS['hooks'] = [];
+HS_BG_Video_Page::register();
+foreach (['add_option_', 'update_option_', 'delete_option_'] as $prefix) {
+    $hook = $prefix . HS_BG_Video_Page::DISABLE_OPTION;
+    check(isset($GLOBALS['hooks'][$hook]), 'Kill switch change is hooked: ' . $prefix);
+    $GLOBALS['purged'] = [];
+    ($GLOBALS['hooks'][$hook][0])('x', 'y', 'z');
+    check(count($GLOBALS['purged']) === 1, 'Kill switch change purges the cached page: ' . $prefix);
+}
+$GLOBALS['purged'] = [];
 check(end($GLOBALS['actions'])[0] === 'hs_bg_video_sync_result', 'Outcome is reported');
 check(!isset($GLOBALS['transients']['hs_bg_video_sync_lock']), 'Lock released');
 check(str_starts_with(HS_BG_Video_Thumbs::url($feed['videos'][0], 320), 'https://hs-manacost.ru/wp-content/uploads/hs-bg-video/YnfRZP5tvXY-') && str_ends_with(HS_BG_Video_Thumbs::url($feed['videos'][0], 320), '-320.webp'), 'Smallest fitting width');
@@ -257,15 +295,26 @@ unset($GLOBALS['webp']);
 
 reset_state();
 $GLOBALS['responses'] = ['feeds/videos.xml' => ok($xml), '.jpg' => ok('not an image')];
-for ($run = 1; $run <= 6; $run++) {
+HS_BG_Video_Sync::run();
+$GLOBALS['requests'] = [];
+HS_BG_Video_Sync::run();
+$feed = HS_BG_Video_Sync::feed();
+check($feed['videos'][0]['thumb'] === [] && $feed['videos'][0]['thumb_attempts'] === 1 && $feed['videos'][0]['thumb_retry'] > time() + 25 * MINUTE_IN_SECONDS && count($GLOBALS['requests']) === 1, 'A failed cover waits before the next try');
+for ($attempt = 2; $attempt <= 9; $attempt++) {
+    foreach ($GLOBALS['options'][HS_BG_Video_Sync::OPTION]['videos'] as $index => $video) {
+        $GLOBALS['options'][HS_BG_Video_Sync::OPTION]['videos'][$index]['thumb_retry'] = 0;
+    }
     HS_BG_Video_Sync::run();
 }
 $feed = HS_BG_Video_Sync::feed();
-check($feed['videos'][0]['thumb'] === [] && $feed['videos'][0]['thumb_attempts'] === 5, 'Cover attempts are bounded');
-check(str_starts_with(HS_BG_Video_Thumbs::url($feed['videos'][0], 1280), 'https://i.ytimg.com/vi/YnfRZP5tvXY/hqdefault.jpg'), 'YouTube cover until a copy exists');
+check($feed['videos'][0]['thumb_attempts'] === 9 && $feed['videos'][0]['thumb_retry'] <= time() + DAY_IN_SECONDS && $feed['videos'][0]['thumb_retry'] > time() + 20 * 3600, 'Covers are retried for good, at most a day apart');
+check(HS_BG_Video_Thumbs::url($feed['videos'][0], 1280) === '' && HS_BG_Video_Thumbs::srcset($feed['videos'][0]) === '', 'No cover URL without a local copy');
+$bare = HS_BG_Video_Render::page($feed['videos'], time());
+check(!str_contains($bare, 'ytimg') && substr_count($bare, 'hs-bgv-cover--empty') === 4, 'Placeholder covers instead of YouTube images');
+check(str_contains(HS_BG_Video_Seo::graph($feed['videos'])['itemListElement'][0]['item']['thumbnailUrl'][0], 'https://i.ytimg.com/vi/YnfRZP5tvXY/'), 'Structured data still names a cover for crawlers');
 $GLOBALS['fail_save'] = true;
 $GLOBALS['responses'] = ['feeds/videos.xml' => ok($xml), '/maxresdefault.jpg' => ok($maxres)];
-$GLOBALS['options'][HS_BG_Video_Sync::OPTION]['videos'][0]['thumb_attempts'] = 0;
+$GLOBALS['options'][HS_BG_Video_Sync::OPTION]['videos'][0]['thumb_retry'] = 0;
 HS_BG_Video_Sync::run();
 check(HS_BG_Video_Sync::feed()['videos'][0]['thumb'] === [] && glob($GLOBALS['tmp'] . '/uploads/hs-bg-video/YnfRZP5tvXY-*') === [], 'Failed save leaves no partial files');
 unset($GLOBALS['fail_save']);
@@ -298,6 +347,48 @@ $stats = HS_BG_Video_Sync::run();
 check($stats['thumbs'] === 0 && $GLOBALS['purged'] === [] && HS_BG_Video_Sync::feed()['videos'][$matsuri_at()]['thumb']['at'] >= time() - 5, 'Unchanged cover on the second look: no purge');
 $GLOBALS['responses']['feeds/videos.xml'] = ok($xml);
 HS_BG_Video_Sync::run();
+
+// Covers of videos that leave the list are deleted.
+$GLOBALS['responses']['feeds/videos.xml'] = ok(str_replace('Самая лёгкая', 'x', str_replace(['Полях сражений', 'ПоляСражений', 'HearthstoneBattlegrounds'], ['Арене', 'Арена', 'Arena'], str_replace('САМАЯ ЛЁГКАЯ СТРАТА В МЕТЕ! x4 к статам за ход | JeefHS на русском', 'Арена: x4 к статам', $xml))));
+$jeef_cover = HS_BG_Video_Sync::feed()['videos'][1]['thumb']['name'];
+check(is_file($GLOBALS['tmp'] . '/uploads/hs-bg-video/' . $jeef_cover . '-640.webp'), 'Cover exists before the video leaves');
+$stats = HS_BG_Video_Sync::run();
+check($stats['removed'] === 1 && glob($GLOBALS['tmp'] . '/uploads/hs-bg-video/IGqx_TR5cjM-*') === [], 'Cover files of a video that left are deleted');
+$GLOBALS['responses']['feeds/videos.xml'] = ok($xml);
+HS_BG_Video_Sync::run();
+
+// The «Новое» mark is cached: the page is purged when a video outgrows it.
+$GLOBALS['responses']['feeds/videos.xml'] = ok($published_at(time() - HS_BG_Video_Render::FRESH - 3600));
+HS_BG_Video_Sync::run();
+$GLOBALS['options'][HS_BG_Video_Sync::OPTION]['checked'] = time() - 1800;
+$GLOBALS['purged'] = [];
+HS_BG_Video_Sync::run();
+check($GLOBALS['purged'] === [], 'No purge while the mark state is unchanged');
+$GLOBALS['responses']['feeds/videos.xml'] = ok($published_at(time() - HS_BG_Video_Render::FRESH - 600));
+HS_BG_Video_Sync::run();
+$GLOBALS['options'][HS_BG_Video_Sync::OPTION]['checked'] = time() - 1800;
+$GLOBALS['purged'] = [];
+$stats = HS_BG_Video_Sync::run();
+check(count($GLOBALS['purged']) === 1 && $stats['added'] === 0 && $stats['thumbs'] === 0, 'Page purged when a video loses the «Новое» mark');
+$GLOBALS['purged'] = [];
+HS_BG_Video_Sync::run();
+check($GLOBALS['purged'] === [], 'Only once');
+$GLOBALS['responses']['feeds/videos.xml'] = ok($xml);
+HS_BG_Video_Sync::run();
+
+// Damaged stored data never breaks the page.
+$saved_feed = $GLOBALS['options'][HS_BG_Video_Sync::OPTION];
+$GLOBALS['options'][HS_BG_Video_Sync::OPTION]['videos'][] = ['id' => '../../etc/x', 'title' => 'bad'];
+$GLOBALS['options'][HS_BG_Video_Sync::OPTION]['videos'][] = 'not a video';
+$GLOBALS['options'][HS_BG_Video_Sync::OPTION]['videos'][1]['chapters'] = 'oops';
+$GLOBALS['options'][HS_BG_Video_Sync::OPTION]['videos'][1]['original'] = 'oops';
+$GLOBALS['options'][HS_BG_Video_Sync::OPTION]['videos'][1]['thumb'] = ['name' => '../../x', 'widths' => [640]];
+$GLOBALS['options'][HS_BG_Video_Sync::OPTION]['videos'][1]['title'] = ['array'];
+$damaged = HS_BG_Video_Sync::feed()['videos'];
+check(array_column($damaged, 'id') === ['YnfRZP5tvXY', 'IGqx_TR5cjM'] && $damaged[1]['chapters'] === [] && $damaged[1]['original'] === ['author' => '', 'url' => ''] && $damaged[1]['thumb'] === [] && $damaged[1]['title'] === '', 'Stored records are normalised');
+check(str_contains(HS_BG_Video_Render::page($damaged, time()), 'id="video-IGqx_TR5cjM"'), 'Damaged record still renders');
+check(HS_BG_Video_Thumbs::store('../../etc/passwd') === null, 'Cover store refuses an invalid id');
+$GLOBALS['options'][HS_BG_Video_Sync::OPTION] = $saved_feed;
 
 // ---------- Markup ----------
 $videos = HS_BG_Video_Sync::feed()['videos'];

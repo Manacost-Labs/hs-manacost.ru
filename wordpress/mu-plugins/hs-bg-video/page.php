@@ -45,6 +45,10 @@ final class HS_BG_Video_Page {
 		// The player must answer the first tap, not wait for optimizer-delayed scripts.
 		add_filter( 'rocket_delay_js_exclusions', array( self::class, 'exclude_script' ) );
 		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'exclude_script' ) );
+		// Switching the page off or on must not leave cached copies of the old state.
+		foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $prefix ) {
+			add_action( $prefix . self::DISABLE_OPTION, array( self::class, 'purge' ) );
+		}
 		HS_BG_Video_Seo::register();
 	}
 
@@ -232,16 +236,22 @@ final class HS_BG_Video_Page {
 		return array_values( array_unique( $exclusions ) );
 	}
 
-	/** Drop cached copies of the page after the list changed, on the primary host and its mirror. */
+	/**
+	 * Drop cached copies of the page on the primary host and its mirror, whichever of them the
+	 * request or cron run that changed the list came through.
+	 */
 	public static function purge(): void {
 		if ( ! function_exists( 'rocket_clean_files' ) ) {
 			return;
 		}
-		$urls = array( self::url() );
-		if ( 'hs-manacost.ru' === wp_parse_url( home_url(), PHP_URL_HOST ) ) {
-			$urls[] = 'https://hs-manacost.com' . self::PATH;
+		$urls    = array( self::url() );
+		$primary = defined( 'MANACOST_PRIMARY_HOST' ) ? (string) MANACOST_PRIMARY_HOST : 'hs-manacost.ru';
+		$mirror  = defined( 'MANACOST_MIRROR_HOST' ) ? (string) MANACOST_MIRROR_HOST : 'hs-manacost.com';
+		if ( in_array( wp_parse_url( home_url(), PHP_URL_HOST ), array( $primary, $mirror ), true ) ) {
+			$urls[] = 'https://' . $primary . self::PATH;
+			$urls[] = 'https://' . $mirror . self::PATH;
 		}
-		rocket_clean_files( $urls );
+		rocket_clean_files( array_values( array_unique( $urls ) ) );
 	}
 
 	/** Normalized request path without the query string. */

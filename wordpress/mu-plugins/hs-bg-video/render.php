@@ -15,8 +15,12 @@ defined( 'ABSPATH' ) || exit;
 final class HS_BG_Video_Render {
 
 	private const WATCH = 'https://www.youtube.com/watch?v=';
-	private const FRESH = 3 * DAY_IN_SECONDS;
-	private const PLAY  = '<svg viewBox="0 0 68 48" width="68" height="48" aria-hidden="true" focusable="false"><path class="hs-bgv-play__bg" d="M66.5 7.7a8.5 8.5 0 0 0-6-6C55.2.3 34 .3 34 .3s-21.2 0-26.5 1.4a8.5 8.5 0 0 0-6 6C.1 13 .1 24 .1 24s0 11 1.4 16.3a8.5 8.5 0 0 0 6 6C12.8 47.7 34 47.7 34 47.7s21.2 0 26.5-1.4a8.5 8.5 0 0 0 6-6C67.9 35 67.9 24 67.9 24s0-11-1.4-16.3z"/><path class="hs-bgv-play__arrow" d="M45 24 27 14v20z"/></svg>';
+	/** Videos younger than this carry the «Новое» mark. */
+	public const FRESH = 3 * DAY_IN_SECONDS;
+
+	/** Stand-in while a cover is not copied yet: never an image from YouTube. */
+	private const EMPTY_COVER = '<span class="hs-bgv-cover--empty" aria-hidden="true"></span>';
+	private const PLAY        = '<svg viewBox="0 0 68 48" width="68" height="48" aria-hidden="true" focusable="false"><path class="hs-bgv-play__bg" d="M66.5 7.7a8.5 8.5 0 0 0-6-6C55.2.3 34 .3 34 .3s-21.2 0-26.5 1.4a8.5 8.5 0 0 0-6 6C.1 13 .1 24 .1 24s0 11 1.4 16.3a8.5 8.5 0 0 0 6 6C12.8 47.7 34 47.7 34 47.7s21.2 0 26.5-1.4a8.5 8.5 0 0 0 6-6C67.9 35 67.9 24 67.9 24s0-11-1.4-16.3z"/><path class="hs-bgv-play__arrow" d="M45 24 27 14v20z"/></svg>';
 
 	/**
 	 * The page inside the Newspaper content frame.
@@ -89,8 +93,9 @@ final class HS_BG_Video_Render {
 		$id       = (string) $video['id'];
 		$title    = (string) $video['title'];
 		$watch    = self::WATCH . rawurlencode( $id );
+		$src      = HS_BG_Video_Thumbs::url( $video, 1280 );
 		$srcset   = HS_BG_Video_Thumbs::srcset( $video );
-		$cover    = '<img class="hs-bgv-poster__img" src="' . esc_url( HS_BG_Video_Thumbs::url( $video, 1280 ) ) . '"'
+		$cover    = '' === $src ? self::EMPTY_COVER : '<img class="hs-bgv-poster__img" src="' . esc_url( $src ) . '"'
 			. ( '' === $srcset ? '' : ' srcset="' . esc_attr( $srcset ) . '" sizes="(max-width: 960px) calc(100vw - 32px), 680px"' )
 			. ' alt="" width="1280" height="720" decoding="async"' . ( $active ? ' fetchpriority="high"' : ' loading="lazy"' ) . '>';
 		$summary  = (string) ( $video['summary'] ?? '' );
@@ -124,9 +129,11 @@ final class HS_BG_Video_Render {
 	 * @param bool                 $active Whether it is shown first.
 	 */
 	public static function item( array $video, bool $active ): string {
-		$id = (string) $video['id'];
+		$id  = (string) $video['id'];
+		$src = HS_BG_Video_Thumbs::url( $video, 320 );
 		return '<a class="hs-bgv-item" href="' . esc_url( self::WATCH . rawurlencode( $id ) ) . '" data-video="' . esc_attr( $id ) . '"' . ( $active ? ' aria-current="true"' : '' ) . '>'
-			. '<span class="hs-bgv-item__thumb"><img src="' . esc_url( HS_BG_Video_Thumbs::url( $video, 320 ) ) . '" alt="" width="320" height="180" loading="lazy" decoding="async"><span class="hs-bgv-item__now" aria-hidden="true">Сейчас</span></span>'
+			. '<span class="hs-bgv-item__thumb">' . ( '' === $src ? self::EMPTY_COVER : '<img src="' . esc_url( $src ) . '" alt="" width="320" height="180" loading="lazy" decoding="async">' )
+			. '<span class="hs-bgv-item__now" aria-hidden="true">Сейчас</span></span>'
 			. '<span class="hs-bgv-item__text"><span class="hs-bgv-item__title">' . esc_html( (string) $video['title'] ) . '</span>'
 			. '<span class="hs-bgv-item__meta">' . esc_html( self::date( (int) $video['published'], 'j F Y' ) ) . '</span></span>'
 			. '</a>';

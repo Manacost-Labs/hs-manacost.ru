@@ -19,13 +19,12 @@ final class HS_BG_Video_Sync {
 
 	public const MAX_VIDEOS = 200;
 
-	private const TIMEOUT      = 8;
-	private const MAX_BYTES    = 1048576;
-	private const THUMBS       = 3;
-	private const MAX_ATTEMPTS = 5;
-	private const BUDGET       = 40;
-	private const LOCK_TTL     = 300;
-	private const LOCK         = 'hs_bg_video_sync_lock';
+	private const TIMEOUT   = 8;
+	private const MAX_BYTES = 1048576;
+	private const THUMBS    = 3;
+	private const BUDGET    = 40;
+	private const LOCK_TTL  = 300;
+	private const LOCK      = 'hs_bg_video_sync_lock';
 
 	/** Hook registration. */
 	public static function register(): void {
@@ -78,7 +77,7 @@ final class HS_BG_Video_Sync {
 		$feed = get_option( self::OPTION );
 		$feed = is_array( $feed ) ? $feed : array();
 		return array(
-			'videos'  => is_array( $feed['videos'] ?? null ) ? array_values( array_filter( $feed['videos'], 'is_array' ) ) : array(),
+			'videos'  => array_values( array_filter( array_map( array( HS_BG_Video_Feed::class, 'normalize' ), is_array( $feed['videos'] ?? null ) ? $feed['videos'] : array() ) ) ),
 			'updated' => (int) ( $feed['updated'] ?? 0 ),
 			'checked' => (int) ( $feed['checked'] ?? 0 ),
 			'error'   => (string) ( $feed['error'] ?? '' ),
@@ -109,6 +108,7 @@ final class HS_BG_Video_Sync {
 		try {
 			$started         = time();
 			$feed            = self::feed();
+			$previous        = $feed['checked'];
 			$feed['checked'] = $started;
 			$fresh           = self::fetch();
 			if ( is_string( $fresh ) ) {
@@ -117,8 +117,10 @@ final class HS_BG_Video_Sync {
 				$stats['error'] = $fresh;
 				self::save( $feed );
 			} else {
-				$merged           = HS_BG_Video_Feed::merge( $feed['videos'], $fresh );
-				$feed['videos']   = array_slice( $merged['videos'], 0, self::MAX_VIDEOS );
+				$merged = HS_BG_Video_Feed::merge( $feed['videos'], $fresh );
+				$kept   = array_slice( $merged['videos'], 0, self::MAX_VIDEOS );
+				self::forget( $feed['videos'], $kept );
+				$feed['videos']   = $kept;
 				$feed['error']    = '';
 				$stats['added']   = $merged['added'];
 				$stats['removed'] = $merged['removed'];
@@ -127,7 +129,9 @@ final class HS_BG_Video_Sync {
 				}
 				self::save( $feed );
 				$stats['thumbs'] = self::covers( $feed, $started );
-				if ( $merged['changed'] || $stats['thumbs'] > 0 ) {
+				// The «Новое» mark is part of the cached page: purge when a video outgrows it.
+				$aged = self::marked( $kept, $previous ) !== self::marked( $kept, $started );
+				if ( $merged['changed'] || $stats['thumbs'] > 0 || $aged ) {
 					HS_BG_Video_Page::purge();
 				}
 			}
@@ -170,8 +174,41 @@ final class HS_BG_Video_Sync {
 	}
 
 	/**
+	 * Ids of videos that carry the «Новое» mark at a moment.
+	 *
+	 * @param list<array<string, mixed>> $videos Videos.
+	 * @param int                        $time   Moment.
+	 * @return list<string>
+	 */
+	private static function marked( array $videos, int $time ): array {
+		$ids = array();
+		foreach ( $videos as $video ) {
+			if ( $time - (int) $video['published'] < HS_BG_Video_Render::FRESH ) {
+				$ids[] = (string) $video['id'];
+			}
+		}
+		return $ids;
+	}
+
+	/**
+	 * Delete the local covers of videos that left the list.
+	 *
+	 * @param list<array<string, mixed>> $before Videos before the reading.
+	 * @param list<array<string, mixed>> $after  Videos kept.
+	 */
+	private static function forget( array $before, array $after ): void {
+		$kept = array_flip( array_column( $after, 'id' ) );
+		foreach ( $before as $video ) {
+			if ( ! isset( $kept[ $video['id'] ] ) && is_array( $video['thumb'] ?? null ) && array() !== $video['thumb'] ) {
+				HS_BG_Video_Thumbs::remove( $video['thumb'] );
+			}
+		}
+	}
+
+	/**
 	 * Copy covers that are missing, and take one more look a day after publication, when
 	 * YouTube has finished processing and a custom cover has replaced the automatic frame.
+	 * A failed copy is retried after 30 minutes, then twice as long each time, at most a day.
 	 *
 	 * @param array{videos: list<array<string, mixed>>, updated: int, checked: int, error: string} $feed    Feed, saved after each cover.
 	 * @param int                                                                                  $started Pass start time.
@@ -185,7 +222,7 @@ final class HS_BG_Video_Sync {
 				break;
 			}
 			$thumb   = is_array( $video['thumb'] ?? null ) ? $video['thumb'] : array();
-			$first   = array() === $thumb && (int) ( $video['thumb_attempts'] ?? 0 ) < self::MAX_ATTEMPTS;
+			$first   = array() === $thumb && $started >= (int) ( $video['thumb_retry'] ?? 0 );
 			$refresh = array() !== $thumb && (int) ( $thumb['at'] ?? 0 ) < (int) $video['published'] + DAY_IN_SECONDS && $started >= (int) $video['published'] + DAY_IN_SECONDS;
 			if ( ! $first && ! $refresh ) {
 				continue;
@@ -197,14 +234,17 @@ final class HS_BG_Video_Sync {
 					// Keep the cover we have; do not ask again.
 					$feed['videos'][ $index ]['thumb']['at'] = $started;
 				} else {
-					$feed['videos'][ $index ]['thumb_attempts'] = (int) ( $video['thumb_attempts'] ?? 0 ) + 1;
+					$attempts                                   = (int) ( $video['thumb_attempts'] ?? 0 ) + 1;
+					$feed['videos'][ $index ]['thumb_attempts'] = $attempts;
+					$feed['videos'][ $index ]['thumb_retry']    = $started + min( DAY_IN_SECONDS, 30 * MINUTE_IN_SECONDS * 2 ** min( $attempts - 1, 6 ) );
 				}
 			} else {
 				if ( ( $thumb['name'] ?? '' ) !== $result['name'] ) {
 					++$stored;
 				}
-				$feed['videos'][ $index ]['thumb'] = $result;
-				unset( $feed['videos'][ $index ]['thumb_attempts'] );
+				$feed['videos'][ $index ]['thumb']          = $result;
+				$feed['videos'][ $index ]['thumb_attempts'] = 0;
+				$feed['videos'][ $index ]['thumb_retry']    = 0;
 			}
 			self::save( $feed );
 		}

@@ -103,8 +103,9 @@ final class HS_BG_Video_Feed {
 	 */
 	public static function clean_title( string $title ): string {
 		$title = (string) preg_replace( '/(?:^|\s)#[\p{L}\p{N}_]+/u', ' ', $title );
-		$title = trim( (string) preg_replace( '/\s+/u', ' ', $title ) );
-		return mb_substr( trim( $title, " |—-\u{00A0}" ), 0, 200 );
+		$title = (string) preg_replace( '/\s+/u', ' ', $title );
+		// A Unicode-aware trim: trim() strips bytes and would cut «р» (D1 80) after an em dash (E2 80 94).
+		return mb_substr( (string) preg_replace( '/^[\s\x{00A0}|—–-]+|[\s\x{00A0}|—–-]+$/u', '', $title ), 0, 200 );
 	}
 
 	/**
@@ -123,7 +124,7 @@ final class HS_BG_Video_Feed {
 		}
 		$cut = mb_substr( $text, 0, self::MAX_TEXT );
 		$end = mb_strrpos( $cut, ' ' );
-		return rtrim( false === $end ? $cut : mb_substr( $cut, 0, $end ), ' ,.;:—' ) . '…';
+		return (string) preg_replace( '/[\s,.;:—–-]+$/u', '', false === $end ? $cut : mb_substr( $cut, 0, $end ) ) . '…';
 	}
 
 	/**
@@ -179,8 +180,10 @@ final class HS_BG_Video_Feed {
 	/**
 	 * Merge a fresh feed reading into the stored videos.
 	 *
-	 * Records of videos that were listed are refreshed. A stored video missing from the window the
-	 * feed covers for three readings in a row was deleted or hidden on YouTube and is dropped.
+	 * Records of videos that were listed are refreshed. A reading covers the time from its oldest
+	 * entry on; a stored video inside that window but missing from three readings in a row was
+	 * deleted or hidden on YouTube and is dropped. Older videos are never judged by a reading, so a
+	 * short or glitchy reading cannot delete the archive.
 	 *
 	 * @param list<array<string, mixed>>                                                              $stored Stored videos.
 	 * @param list<array{id: string, title: string, description: string, published: int, views: int}> $fresh  Every video of the reading, newest first.
@@ -191,7 +194,7 @@ final class HS_BG_Video_Feed {
 		foreach ( $fresh as $video ) {
 			$listed[ $video['id'] ] = $video;
 		}
-		$since   = count( $fresh ) >= self::FEED_SIZE ? (int) end( $fresh )['published'] : PHP_INT_MIN;
+		$since   = array() === $fresh ? PHP_INT_MAX : min( array_column( $fresh, 'published' ) );
 		$videos  = array();
 		$added   = 0;
 		$removed = 0;
@@ -214,13 +217,16 @@ final class HS_BG_Video_Feed {
 				$videos[] = array_merge( $video, $record, array( 'missing' => 0 ) );
 				continue;
 			}
-			if ( (int) $video['published'] >= $since ) {
-				$video['missing'] = (int) ( $video['missing'] ?? 0 ) + 1;
-				if ( $video['missing'] >= 3 ) {
-					$changed = true;
-					++$removed;
-					continue;
-				}
+			if ( (int) $video['published'] < $since ) {
+				$video['missing'] = 0;
+				$videos[]         = $video;
+				continue;
+			}
+			$video['missing'] = (int) ( $video['missing'] ?? 0 ) + 1;
+			if ( $video['missing'] >= 3 ) {
+				$changed = true;
+				++$removed;
+				continue;
 			}
 			$videos[] = $video;
 		}
@@ -245,6 +251,105 @@ final class HS_BG_Video_Feed {
 			'removed' => $removed,
 			'changed' => $changed,
 		);
+	}
+
+	/**
+	 * Stored record with the expected shape, or null when it cannot be a video.
+	 *
+	 * @param mixed $video Stored value.
+	 * @return array{id: string, title: string, published: int, views: int, summary: string, chapters: list<array{at: int, label: string}>, original: array{author: string, url: string}, thumb: array<string, mixed>, thumb_attempts: int, thumb_retry: int, missing: int}|null
+	 */
+	public static function normalize( $video ): ?array {
+		if ( ! is_array( $video ) || ! is_string( $video['id'] ?? null ) || 1 !== preg_match( self::ID_PATTERN, $video['id'] ) ) {
+			return null;
+		}
+		return array(
+			'id'             => $video['id'],
+			'title'          => self::text( $video['title'] ?? null ),
+			'published'      => self::number( $video['published'] ?? null ),
+			'views'          => self::number( $video['views'] ?? null ),
+			'summary'        => self::text( $video['summary'] ?? null ),
+			'chapters'       => self::stored_chapters( $video['chapters'] ?? null ),
+			'original'       => self::stored_original( $video['original'] ?? null ),
+			'thumb'          => self::stored_thumb( $video['thumb'] ?? null ),
+			'thumb_attempts' => self::number( $video['thumb_attempts'] ?? null ),
+			'thumb_retry'    => self::number( $video['thumb_retry'] ?? null ),
+			'missing'        => self::number( $video['missing'] ?? null ),
+		);
+	}
+
+	/**
+	 * Valid stored chapters.
+	 *
+	 * @param mixed $chapters Stored value.
+	 * @return list<array{at: int, label: string}>
+	 */
+	private static function stored_chapters( $chapters ): array {
+		$valid = array();
+		foreach ( is_array( $chapters ) ? $chapters : array() as $chapter ) {
+			if ( is_array( $chapter ) && is_int( $chapter['at'] ?? null ) && is_string( $chapter['label'] ?? null ) ) {
+				$valid[] = array(
+					'at'    => $chapter['at'],
+					'label' => $chapter['label'],
+				);
+			}
+		}
+		return $valid;
+	}
+
+	/**
+	 * Stored credits of the original video.
+	 *
+	 * @param mixed $original Stored value.
+	 * @return array{author: string, url: string}
+	 */
+	private static function stored_original( $original ): array {
+		$original = is_array( $original ) ? $original : array();
+		return array(
+			'author' => self::text( $original['author'] ?? null ),
+			'url'    => self::text( $original['url'] ?? null ),
+		);
+	}
+
+	/**
+	 * Valid stored cover, or an empty array.
+	 *
+	 * @param mixed $thumb Stored value.
+	 * @return array<string, mixed>
+	 */
+	private static function stored_thumb( $thumb ): array {
+		if ( ! is_array( $thumb ) || ! is_string( $thumb['name'] ?? null ) || 1 !== preg_match( '/^[A-Za-z0-9_-]{11}-[0-9a-f]{10}$/D', $thumb['name'] ) ) {
+			return array();
+		}
+		$widths = array_values( array_intersect( array_map( 'intval', is_array( $thumb['widths'] ?? null ) ? $thumb['widths'] : array() ), HS_BG_Video_Thumbs::WIDTHS ) );
+		if ( array() === $widths ) {
+			return array();
+		}
+		return array(
+			'name'   => $thumb['name'],
+			'ext'    => 'jpg' === ( $thumb['ext'] ?? '' ) ? 'jpg' : 'webp',
+			'widths' => $widths,
+			'source' => self::text( $thumb['source'] ?? null ),
+			'at'     => self::number( $thumb['at'] ?? null ),
+		);
+	}
+
+	/**
+	 * Stored string or ''.
+	 *
+	 * @param mixed $value Stored value.
+	 */
+	private static function text( $value ): string {
+		return is_string( $value ) ? $value : '';
+	}
+
+	/**
+	 * Stored integer or 0.
+	 *
+	 * @param mixed $value Stored value.
+	 */
+	private static function number( $value ): int {
+		return is_int( $value ) ? $value : 0;
 	}
 
 	/**

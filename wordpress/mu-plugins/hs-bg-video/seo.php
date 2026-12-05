@@ -131,7 +131,7 @@ final class HS_BG_Video_Seo {
 		$tags['og:type'] = 'website';
 		$videos          = HS_BG_Video_Sync::feed()['videos'];
 		if ( array() !== $videos ) {
-			$image                 = HS_BG_Video_Thumbs::url( $videos[0], 1280 );
+			$image                 = self::cover( $videos[0] );
 			$tags['og:image']      = $image;
 			$tags['twitter:image'] = $image;
 			unset( $tags['og:image:secure_url'], $tags['og:image:width'], $tags['og:image:height'] );
@@ -199,7 +199,7 @@ final class HS_BG_Video_Seo {
 				'@type'        => 'VideoObject',
 				'name'         => (string) $video['title'],
 				'description'  => '' !== (string) ( $video['summary'] ?? '' ) ? (string) $video['summary'] : (string) $video['title'],
-				'thumbnailUrl' => array( HS_BG_Video_Thumbs::url( $video, 1280 ) ),
+				'thumbnailUrl' => array( self::cover( $video ) ),
 				'uploadDate'   => gmdate( 'c', (int) $video['published'] ),
 				'embedUrl'     => 'https://www.youtube.com/embed/' . $id,
 				'url'          => 'https://www.youtube.com/watch?v=' . $id,
@@ -226,6 +226,17 @@ final class HS_BG_Video_Seo {
 			'numberOfItems'   => count( $items ),
 			'itemListElement' => $items,
 		);
+	}
+
+	/**
+	 * Cover for crawlers and share previews; until a local copy exists, YouTube's own image
+	 * (fetched by the crawler or messenger, never by a reader's browser).
+	 *
+	 * @param array<string, mixed> $video Stored video.
+	 */
+	private static function cover( array $video ): string {
+		$local = HS_BG_Video_Thumbs::url( $video, 1280 );
+		return '' !== $local ? $local : 'https://i.ytimg.com/vi/' . rawurlencode( (string) $video['id'] ) . '/hqdefault.jpg';
 	}
 
 	/** The page is indexed once it lists a video. */

@@ -31,7 +31,7 @@ final class HS_BG_Video_Thumbs {
 	 */
 	public static function store( string $id, array $previous = array() ): ?array {
 		$dir = self::dir();
-		if ( null === $dir || ! wp_mkdir_p( $dir ) ) {
+		if ( 1 !== preg_match( '/^[A-Za-z0-9_-]{11}$/D', $id ) || null === $dir || ! wp_mkdir_p( $dir ) ) {
 			return null;
 		}
 		foreach ( self::SOURCES as $source ) {
@@ -87,7 +87,11 @@ final class HS_BG_Video_Thumbs {
 	 */
 	private static function convert( string $body, string $name, string $dir, int $width, int $height ): ?array {
 		$temp = tempnam( get_temp_dir(), 'hs-bg-video-' );
-		if ( false === $temp || false === file_put_contents( $temp, $body ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- temporary file inside the WordPress temp directory.
+		if ( false === $temp ) {
+			return null;
+		}
+		if ( false === file_put_contents( $temp, $body ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- temporary file inside the WordPress temp directory.
+			wp_delete_file( $temp );
 			return null;
 		}
 		$widths = array();
@@ -152,7 +156,8 @@ final class HS_BG_Video_Thumbs {
 	}
 
 	/**
-	 * Cover URL of a width; a video without a local copy falls back to the YouTube image.
+	 * Local cover URL of a width, or '' while the video has no local copy: readers' browsers
+	 * never load images from YouTube.
 	 *
 	 * @param array<string, mixed> $video Stored video.
 	 * @param int                  $width Wanted width.
@@ -162,7 +167,7 @@ final class HS_BG_Video_Thumbs {
 		$widths = array_map( 'intval', (array) ( $thumb['widths'] ?? array() ) );
 		$base   = self::base_url();
 		if ( array() === $widths || null === $base ) {
-			return 'https://i.ytimg.com/vi/' . rawurlencode( (string) $video['id'] ) . '/hqdefault.jpg';
+			return '';
 		}
 		$fit = $widths[0];
 		foreach ( $widths as $candidate ) {
@@ -180,6 +185,9 @@ final class HS_BG_Video_Thumbs {
 	 */
 	public static function srcset( array $video ): string {
 		$thumb = is_array( $video['thumb'] ?? null ) ? $video['thumb'] : array();
+		if ( '' === self::url( $video, 320 ) ) {
+			return '';
+		}
 		$parts = array();
 		foreach ( array_reverse( array_map( 'intval', (array) ( $thumb['widths'] ?? array() ) ) ) as $width ) {
 			$parts[] = esc_url( self::url( $video, $width ) ) . ' ' . $width . 'w';

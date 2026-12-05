@@ -2071,21 +2071,21 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-video/page.php",
-        "line": 53
+        "line": 57
       },
       {
         "name": "hs_bg_video_feed",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-video/sync.php",
-        "line": 78
+        "line": 77
       },
       {
         "name": "hs_bg_video_feed",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-video/sync.php",
-        "line": 220
+        "line": 260
       },
       {
         "name": "hs_category_hubs_disabled",
@@ -4501,7 +4501,7 @@
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-bg-video/sync.php",
-        "line": 63
+        "line": 62
       },
       {
         "name": "hs_card_changes_refresh",
