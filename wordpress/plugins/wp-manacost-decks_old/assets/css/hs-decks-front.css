@@ -2621,6 +2621,8 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
     overflow: hidden;
     border-radius: 50%;
     background: #15232b;
+    /* Кольцо редкости и стоимость живут внутри круга и не перекрывают значок ×2/★. */
+    isolation: isolate;
 }
 .deck-card .deck-list-card-art::before {
     content: "";
@@ -2704,6 +2706,7 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
 }
 .deck-card .deck-list-card-badge {
     position: absolute;
+    z-index: 3;
     right: -4px;
     bottom: -3px;
     display: inline-flex;
