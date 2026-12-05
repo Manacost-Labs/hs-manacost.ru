@@ -98,6 +98,18 @@ class UmamiViewsTest(unittest.TestCase):
                     text=True,
                 )
                 self.assertTrue(any(rule in inline[1] for rule in json.loads(rules)))
+                if hook == "rocket_defer_inline_exclusions":
+                    # The vendored DeferJS consumer quotes '#' but matches with '/'.
+                    result = subprocess.run(
+                        ["php", "-r", """
+                            $rules = json_decode($argv[1], true);
+                            $pattern = implode('|', array_map(static fn($rule) => preg_quote($rule, '#'), $rules));
+                            exit(preg_match("/({$pattern})/msi", $argv[2]) === 1 ? 0 : 1);
+                        """, rules, inline[1]],
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == "__main__":
