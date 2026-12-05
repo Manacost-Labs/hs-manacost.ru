@@ -34,6 +34,11 @@ class BattlegroundsVideoTest(unittest.TestCase):
                 )
         self.assertNotRegex(css, r":is\([^)]*::", "Pseudo-elements are invalid inside :is()")
 
+    def test_current_item_label_shows_only_on_the_current_item(self):
+        css = re.sub(r"\s+", " ", (PLUGIN / "video.css").read_text(encoding="utf-8"))
+        self.assertRegex(css, r"#hs-bg-video \.hs-bgv-item__now \{[^}]*display: none;")
+        self.assertRegex(css, r'#hs-bg-video \.hs-bgv-item\[aria-current="true"\] \.hs-bgv-item__now \{[^}]*display: inline;')
+
     def test_player_script(self):
         script = PLUGIN / "video.js"
         result = subprocess.run(["node", "--check", str(script)], capture_output=True, text=True, timeout=15)

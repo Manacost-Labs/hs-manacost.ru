@@ -143,7 +143,7 @@ final class HS_BG_Video_Page {
 			exit;
 		}
 		$feed       = HS_BG_Video_Sync::feed();
-		self::$body = HS_BG_Video_Render::page( $feed['videos'], $feed['updated'] );
+		self::$body = HS_BG_Video_Render::page( $feed['videos'] );
 		status_header( 200 );
 	}
 

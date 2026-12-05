@@ -104,6 +104,10 @@ final class HS_BG_Video_Feed {
 	public static function clean_title( string $title ): string {
 		$title = (string) preg_replace( '/(?:^|\s)#[\p{L}\p{N}_]+/u', ' ', $title );
 		$title = (string) preg_replace( '/\s+/u', ' ', $title );
+		// The whole page is about the mode: a trailing «| Поля сражений» adds nothing. A plain hyphen
+		// counts only with spaces around it («Анти-поля сражений» stays), and a title is never emptied.
+		$short = (string) preg_replace( '/(?:\s*[|—–]|\s+-)\s*(?:hearthstone\s+)?пол[яе]\s+сражений\s*$/iu', '', $title );
+		$title = '' === trim( $short, " \t\n\r" ) ? $title : $short;
 		// A Unicode-aware trim: trim() strips bytes and would cut «р» (D1 80) after an em dash (E2 80 94).
 		return mb_substr( (string) preg_replace( '/^[\s\x{00A0}|—–-]+|[\s\x{00A0}|—–-]+$/u', '', $title ), 0, 200 );
 	}
