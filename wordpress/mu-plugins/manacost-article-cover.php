@@ -131,9 +131,10 @@ final class Manacost_Article_Cover {
 	 * explicit lazy-load exclusions remain intact.
 	 *
 	 * @param WP_HTML_Tag_Processor $processor Parser positioned at an active IMG.
+	 * @param bool                  $mobile    Whether this is the mobile cache variant.
 	 * @return void
 	 */
-	private static function normalize_content_loading( WP_HTML_Tag_Processor $processor ): void {
+	private static function normalize_content_loading( WP_HTML_Tag_Processor $processor, bool $mobile ): void {
 		$classes = $processor->get_attribute( 'class' );
 		if ( ! is_string( $classes ) || ! preg_match( '/(?:^|\s)(?:wp-image-\d+|hs-article-card__image)(?:\s|$)/', $classes )
 			|| preg_match( '/(?:^|\s)(?:skip-lazy|no-lazy|nolazyload)(?:\s|$)/', $classes )
@@ -147,6 +148,47 @@ final class Manacost_Article_Cover {
 		if ( ! is_string( $processor->get_attribute( 'data-lazy-src' ) ) ) {
 			$processor->set_attribute( 'loading', 'lazy' );
 			$processor->set_attribute( 'decoding', 'async' );
+		}
+		if ( $mobile && preg_match( '/(?:^|\s)wp-image-\d+(?:\s|$)/', $classes ) ) {
+			self::compact_inline_image( $processor );
+		}
+	}
+
+	/**
+	 * Uses an existing 1.5–2x candidate for small, fixed-width article illustrations.
+	 *
+	 * @param WP_HTML_Tag_Processor $processor Parser positioned at a lazy content IMG.
+	 */
+	private static function compact_inline_image( WP_HTML_Tag_Processor $processor ): void {
+		$width = (int) $processor->get_attribute( 'width' );
+		if ( $width < 1 || $width > 192 ) {
+			return;
+		}
+
+		$prefix = is_string( $processor->get_attribute( 'data-lazy-src' ) ) ? 'data-lazy-' : '';
+		$sizes  = $processor->get_attribute( $prefix . 'sizes' );
+		$srcset = $processor->get_attribute( $prefix . 'srcset' );
+		if ( '(max-width: ' . $width . 'px) 100vw, ' . $width . 'px' !== $sizes || ! is_string( $srcset ) ) {
+			return;
+		}
+
+		$chosen_url   = '';
+		$chosen_width = $width * 2 + 1;
+		foreach ( explode( ',', $srcset ) as $candidate ) {
+			if ( ! preg_match( '~^(https?://\S+)\s+(\d+)w$~i', trim( $candidate ), $match ) ) {
+				continue;
+			}
+			$pixels = (int) $match[2];
+			if ( $pixels >= $width * 1.5 && $pixels < $chosen_width ) {
+				$chosen_url   = $match[1];
+				$chosen_width = $pixels;
+			}
+		}
+
+		if ( '' !== $chosen_url ) {
+			$processor->set_attribute( $prefix . 'src', $chosen_url );
+			$processor->set_attribute( $prefix . 'srcset', $chosen_url . ' ' . $chosen_width . 'w' );
+			$processor->set_attribute( 'fetchpriority', 'low' );
 		}
 	}
 
@@ -213,6 +255,12 @@ final class Manacost_Article_Cover {
 			if ( $width < self::MOBILE_MIN_WIDTH || $width > self::MOBILE_MAX_WIDTH ) {
 				continue;
 			}
+			$optimized = 696 === $width ? self::compact_cover_url( $matches[1] ) : '';
+			if ( '' !== $optimized ) {
+				$attributes['src']    = $optimized;
+				$attributes['srcset'] = $optimized . ' ' . $width . 'w';
+				return $attributes;
+			}
 			$bounded[] = $matches[1] . ' ' . $width . 'w';
 			if ( $width > $largest ) {
 				$largest     = $width;
@@ -227,6 +275,26 @@ final class Manacost_Article_Cover {
 		$attributes['src']    = $largest_url;
 		$attributes['srcset'] = implode( ', ', $bounded );
 		return $attributes;
+	}
+
+	/**
+	 * Selects a prepared mobile crop only when the original-format fallback and sidecar both exist.
+	 *
+	 * @param string $url A generated 696w cover candidate.
+	 */
+	private static function compact_cover_url( string $url ): string {
+		if ( ! preg_match( '~^(https://(?:hs-manacost\.ru|hs-manacost\.com|test\.hs-manacost\.ru)/wp-content/uploads/)(\d{4}/\d{2}/[a-z0-9_-]+-696x\d{1,4})\.png(?:\.webp)?$~i', $url, $parts ) ) {
+			return '';
+		}
+
+		$uploads  = wp_get_upload_dir();
+		$relative = $parts[2] . '.manacost-mobile-v1.png';
+		$path     = trailingslashit( $uploads['basedir'] ) . $relative;
+		if ( ! is_readable( $path ) || ! is_readable( $path . '.webp' ) ) {
+			return '';
+		}
+
+		return $parts[1] . $relative;
 	}
 
 	/**
@@ -272,6 +340,7 @@ final class Manacost_Article_Cover {
 		$processor      = new WP_HTML_Tag_Processor( $html );
 		$template_depth = 0;
 		$in_noscript    = false;
+		$mobile         = wp_is_mobile();
 		while ( $processor->next_tag( array( 'tag_closers' => 'visit' ) ) ) {
 			$tag = $processor->get_tag();
 			// With scripting enabled, NOSCRIPT remains inert until its own closer.
@@ -287,7 +356,7 @@ final class Manacost_Article_Cover {
 				continue;
 			}
 			if ( 'IMG' === $tag ) {
-				self::normalize_content_loading( $processor );
+				self::normalize_content_loading( $processor, $mobile );
 			} elseif ( 'LINK' === $tag ) {
 				self::align_preload_tag( $processor, $attributes, $source_url );
 			}

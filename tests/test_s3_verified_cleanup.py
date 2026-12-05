@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import runpy
 import subprocess
 import tempfile
 import time
@@ -12,6 +13,22 @@ CLEANUP = Path(__file__).resolve().parents[1] / "ops/s3-offload/verified_cleanup
 
 
 class VerifiedCleanupTest(unittest.TestCase):
+    def test_only_the_manifested_cover_pair_is_retained_locally(self):
+        eligible_files = runpy.run_path(str(CLEANUP))["eligible_files"]
+        name = "reno-chernoknizhnik-696x353.manacost-mobile-v1.png"
+        keep = {f"2026/12/{name}", f"2026/12/{name}.webp"}
+        eligible = {"2026/12/reno-chernoknizhnik-696x353.png", f"2026/11/{name}"}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            aged = time.time() - 9 * 86400
+            for relative in keep | eligible:
+                file = root / relative
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(b"fixture")
+                os.utime(file, (aged, aged))
+            candidates = {file.relative_to(root).as_posix() for _, file in eligible_files(root, 7 * 86400)}
+            self.assertEqual(candidates, eligible)
+
     def test_deletion_requires_both_readable_matching_copies(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

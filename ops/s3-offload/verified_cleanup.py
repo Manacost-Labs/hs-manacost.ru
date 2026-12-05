@@ -14,6 +14,13 @@ from pathlib import Path
 
 EXTENSIONS = {".avif", ".bmp", ".gif", ".heic", ".heif", ".ico", ".jpeg", ".jpg", ".png", ".svg", ".tif", ".tiff", ".webp"}
 
+# These versioned renditions must remain local for origin format negotiation
+# and the anonymous mobile cover selection. The copy stage still backs up both.
+RETAINED_LOCAL_MEDIA = (
+    "2026/12/reno-chernoknizhnik-696x353.manacost-mobile-v1.png",
+    "2026/12/reno-chernoknizhnik-696x353.manacost-mobile-v1.png.webp",
+)
+
 
 def digest_file(path: Path) -> str:
     digest = hashlib.sha256()
@@ -40,11 +47,12 @@ def digest_remote(rclone: str, remote: str) -> str | None:
 
 def eligible_files(directory: Path, minimum_age: int):
     cutoff = time.time() - minimum_age
+    retained = {directory / relative for relative in RETAINED_LOCAL_MEDIA}
     for root, folders, files in os.walk(directory, followlinks=False):
         folders[:] = [name for name in folders if not (Path(root) / name).is_symlink()]
         for name in files:
             path = Path(root) / name
-            if path.suffix.lower() not in EXTENSIONS or path.is_symlink():
+            if path in retained or path.suffix.lower() not in EXTENSIONS or path.is_symlink():
                 continue
             try:
                 stat = path.stat()

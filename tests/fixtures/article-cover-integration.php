@@ -121,6 +121,35 @@ $cover_parser = new WP_HTML_Tag_Processor($cover_small_result);
 $cover_parser->next_tag('IMG');
 hs_integration_assert($cover_parser->get_attribute('src') === $cover_url, 'mobile cover fell back to an undersized candidate');
 hs_integration_assert($cover_parser->get_attribute('srcset') === $cover_small_srcset, 'mobile srcset changed without an adequate candidate');
+$compact_cover_url = 'https://hs-manacost.ru/wp-content/uploads/2026/09/mobile-art-696x353.png.webp';
+$compact_cover_variant = 'https://hs-manacost.ru/wp-content/uploads/2026/09/mobile-art-696x353.manacost-mobile-v1.png';
+$compact_cover_dir = sys_get_temp_dir() . '/mc-cover-' . wp_generate_uuid4();
+$compact_cover_upload = static function (array $uploads) use ($compact_cover_dir): array {
+    $uploads['basedir'] = $compact_cover_dir;
+    return $uploads;
+};
+wp_mkdir_p($compact_cover_dir . '/2026/09');
+touch($compact_cover_dir . '/2026/09/mobile-art-696x353.manacost-mobile-v1.png');
+add_filter('upload_dir', $compact_cover_upload);
+$compact_cover_page = str_replace($cover_srcset, $cover_srcset . ', ' . $compact_cover_url . ' 696w', $cover_page);
+hs_integration_assert(!str_contains(Manacost_Article_Cover::optimize_html($compact_cover_page), $compact_cover_variant), 'incomplete cover files are in public markup');
+touch($compact_cover_dir . '/2026/09/mobile-art-696x353.manacost-mobile-v1.png.webp');
+$compact_cover_page = str_replace('</body>', '<img class="wp-image-99" width="160" height="173" src="placeholder" '
+    . 'data-lazy-src="https://hs-manacost.ru/uploads/art.webp" '
+    . 'data-lazy-srcset="https://hs-manacost.ru/uploads/art.webp 1107w, https://hs-manacost.ru/uploads/art-small.webp 277w, https://hs-manacost.ru/uploads/art-medium.webp 768w" '
+    . 'data-lazy-sizes="(max-width: 160px) 100vw, 160px"></body>', $compact_cover_page);
+$compact_cover_result = Manacost_Article_Cover::optimize_html($compact_cover_page);
+$compact_cover_parser = new WP_HTML_Tag_Processor($compact_cover_result);
+$compact_cover_parser->next_tag('LINK');
+hs_integration_assert($compact_cover_parser->get_attribute('href') === $compact_cover_variant, 'mobile cover preload did not pick the verified compact assets');
+$compact_cover_parser->next_tag('IMG');
+hs_integration_assert($compact_cover_parser->get_attribute('srcset') === $compact_cover_variant . ' 696w', 'mobile art still offers heavyweight candidates');
+$compact_cover_parser->next_tag(['tag_name' => 'IMG', 'class_name' => 'wp-image-99']);
+hs_integration_assert($compact_cover_parser->get_attribute('src') === 'placeholder', 'Rocket inline placeholder changed');
+hs_integration_assert($compact_cover_parser->get_attribute('data-lazy-src') === 'https://hs-manacost.ru/uploads/art-small.webp', 'small inline illustration retained a heavyweight source');
+hs_integration_assert($compact_cover_parser->get_attribute('fetchpriority') === 'low', 'small illustration still competes with the cover');
+hs_integration_assert(Manacost_Article_Cover::optimize_html($compact_cover_result) === $compact_cover_result, 'compact mobile markup is not stable across Rocket passes');
+remove_filter('upload_dir', $compact_cover_upload);
 if (null === $cover_previous_user_agent) {
     unset($_SERVER['HTTP_USER_AGENT']);
 } else {
@@ -145,6 +174,23 @@ $GLOBALS['wp_query'] = new WP_Query(['p' => $postId, 'post_type' => 'post']);
 wp_set_current_user(0);
 hs_integration_assert(has_filter('rocket_buffer', ['Manacost_Article_Cover', 'filter_html']) === PHP_INT_MAX, 'final cacheable Rocket pass is missing');
 hs_integration_assert(apply_filters('rocket_buffer', $cover_page) !== $cover_page, 'anonymous article not optimized through Rocket');
+$mobile_font_page = '<html><head><link rel="preload" as="style" data-rocket-preload '
+    . 'data-wpr-hosted-gf-parameters="family=Roboto" href="/wp-content/cache/fonts/1/font.css">'
+    . '<link rel="stylesheet" media="print" onload="this.media=&#39;all&#39;" data-wpr-hosted-gf-parameters="family=Roboto" '
+    . 'href="/wp-content/cache/perfmatters/font.min.css">'
+    . '<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto"></noscript></head><body></body></html>';
+hs_integration_assert(has_filter('rocket_buffer', ['Manacost_Performance_Optimizer', 'filter_mobile_fonts']) === PHP_INT_MAX, 'Rocket font delivery pass missing');
+hs_integration_assert(has_filter('perfmatters_output_buffer', ['Manacost_Performance_Optimizer', 'filter_mobile_fonts']) === PHP_INT_MAX, 'Perfmatters font delivery pass missing');
+hs_integration_assert(apply_filters('rocket_buffer', $mobile_font_page) === $mobile_font_page, 'integration performance kill switch was bypassed');
+$mobile_font_result = Manacost_Performance_Optimizer::prioritize_mobile_fonts($mobile_font_page);
+$mobile_font_parser = new WP_HTML_Tag_Processor($mobile_font_result);
+$mobile_font_parser->next_tag('LINK');
+hs_integration_assert($mobile_font_parser->get_attribute('media') === 'not all', 'duplicate hosted font preload remains active');
+$mobile_font_parser->next_tag('LINK');
+hs_integration_assert($mobile_font_parser->get_attribute('fetchpriority') === 'low', 'hosted font stylesheet still competes with mobile LCP');
+hs_integration_assert($mobile_font_parser->get_attribute('onload') === "this.media='all'", 'mobile fonts no longer activate');
+hs_integration_assert(str_contains($mobile_font_result, '<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto"></noscript>'), 'font no-JS fallback changed');
+hs_integration_assert(Manacost_Performance_Optimizer::prioritize_mobile_fonts($mobile_font_result) === $mobile_font_result, 'font priority processing is not idempotent');
 wp_set_current_user(1);
 hs_integration_assert(Manacost_Article_Cover::filter_html($cover_page) === $cover_page, 'authenticated page was changed');
 wp_set_current_user(0);

@@ -19,7 +19,10 @@ digests, checks that the local file stayed unchanged, and only then
 unlinks it. A failed upload, unreadable bucket or checksum mismatch retains the
 local file. WordPress can hydrate an offloaded source in the supported editor
 and optimizer contexts. Disk-capacity monitoring remains necessary for the
-seven-day working set and temporary restorations. Both remote reads use
+seven-day working set and temporary restorations. The exact prepared article
+cover paths in `RETAINED_LOCAL_MEDIA` continue to be copied to both buckets,
+but are not local-cleanup candidates because their origin negotiation depends
+on a local PNG and WebP pair. Both remote reads use
 `rclone copyto` with a 180-second process timeout. On 2026-09-28, five reads of
 the same 90 KB object had median times of 15 seconds with `cat` and 0.114 seconds
 with `copyto`; all SHA256 digests matched. Only one restored object occupies
