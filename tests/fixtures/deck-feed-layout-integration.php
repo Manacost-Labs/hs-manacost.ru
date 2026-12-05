@@ -129,6 +129,22 @@ foreach (array('ab', 'bad login', 'x/../y', str_repeat('a', 26)) as $twitch_bad_
 $twitch_api_calls = array();
 $twitch_api_mode = 'ok';
 $twitch_api_stub = function ($preempt, $args, $url) use (&$twitch_api_calls, &$twitch_api_mode) {
+    if ($url === 'https://api.kolodahearthstone.com/datasets/hsreplay_streamer_decks') {
+        // HSReplay is optional: a failure must not block the HSGuru directory.
+        if ($twitch_api_mode === 'fail') {
+            return new WP_Error('http_request_failed', 'stubbed outage');
+        }
+        return array(
+            'headers' => array('content-type' => 'application/json'),
+            'body' => wp_json_encode(array('data' => array('structured' => array('rows' => array(
+                array('streamer' => 'FilFeel', 'streamer_login' => 'filfeel'),
+                array('streamer' => 'Evil', 'streamer_login' => 'evil login'),
+            ))))),
+            'response' => array('code' => 200, 'message' => 'OK'),
+            'cookies' => array(),
+            'filename' => null,
+        );
+    }
     if (strpos($url, 'https://api.kolodahearthstone.com/v1/hsguru/streamers') !== 0) {
         return $preempt;
     }
@@ -149,6 +165,9 @@ $twitch_api_stub = function ($preempt, $args, $url) use (&$twitch_api_calls, &$t
     );
 };
 add_filter('pre_http_request', $twitch_api_stub, 10, 3);
+// A login the import sent for a published deck also joins the directory.
+update_post_meta($feed_deck_ids[4], '_deck_streamer', 'SiteOnlyStreamer');
+update_post_meta($feed_deck_ids[4], '_deck_twitch_login', 'siteonly_tv');
 delete_option(Unified_HS_Twitch_Directory::OPTION);
 Unified_HS_Twitch_Directory::flush_runtime_cache();
 $twitch_cache_before = HS_Decks_Manager::get_decks_cache_version();
@@ -161,6 +180,17 @@ hs_integration_assert(HS_Decks_Manager::get_decks_cache_version() > $twitch_cach
 hs_integration_assert(Unified_HS_Twitch_Directory::login_for_name('pizzahs') === 'pizzahs', 'directory login lookup failed');
 hs_integration_assert(Unified_HS_Twitch_Directory::login_for_name('小苏雨') === 'xiaosuyu_hs', 'directory display name lookup failed');
 hs_integration_assert(Unified_HS_Twitch_Directory::login_for_name('Broken') === '', 'directory kept an invalid login');
+hs_integration_assert(Unified_HS_Twitch_Directory::login_for_name('FilFeel') === 'filfeel', 'HSReplay streamers are missing from the directory');
+foreach (array('FilFeelHS', 'filfeel_hs', 'FilFeel-TV') as $twitch_alias) {
+    hs_integration_assert(Unified_HS_Twitch_Directory::login_for_name($twitch_alias) === 'filfeel', 'streamer name with a suffix does not match: ' . $twitch_alias);
+}
+hs_integration_assert(Unified_HS_Twitch_Directory::login_for_name('FilFeelPro') === '', 'an unknown name variant must not match');
+hs_integration_assert(Unified_HS_Twitch_Directory::login_for_name('Evil') === '', 'invalid HSReplay login accepted');
+hs_integration_assert(Unified_HS_Twitch_Directory::login_for_name('SiteOnlyStreamer') === 'siteonly_tv', 'site deck logins are missing from the directory');
+hs_integration_assert(
+    Unified_HS_Twitch_Directory::build_compact_index(array('ab_cd' => 'login_one', 'abcd' => 'login_two', 'zeta_x' => 'zeta_x')) === array('zetax' => 'zeta_x'),
+    'a compact name shared by different logins must be dropped'
+);
 // An outage keeps the last good directory.
 $twitch_api_mode = 'fail';
 hs_integration_assert(Unified_HS_Twitch_Directory::refresh() === false, 'failed twitch refresh must report failure');
@@ -189,12 +219,14 @@ hs_integration_assert(
     'an unknown player must not get a guessed twitch link'
 );
 
-// Filters: thematic tags only, searchable streamer and archetype fields, readable sources, visible active filters.
+// Filters: Russian thematic tags only, style row, searchable streamer and archetype fields, readable sources, visible active filters.
 foreach (array(
     array('deck_streamer', 'PizzaHS', 'pizzahs'),
     array('deck_custom_tag', 'PizzaHS', 'pizzahs-tag'),
     array('deck_custom_tag', 'randal_22 (Score: 39-16-1)', 'randal-22-score'),
+    array('deck_custom_tag', 'Levik', 'levik-tag'),
     array('deck_custom_tag', 'комбо', 'kombo'),
+    array('deck_custom_tag', 'милл', 'mill-tag'),
     array('deck_source', 'hsguru.com', 'hsguru-com'),
     array('deck_archetype', 'Coin Rogue', 'coin-rogue'),
 ) as $feed_term) {
@@ -210,14 +242,29 @@ hs_integration_assert($feed_by_name['archetype'] === 'coin-rogue', 'archetype ty
 $feed_by_slug = $feed_filter_read->invoke($feed_manager, array(), array('hs_streamer' => 'pizzahs'));
 hs_integration_assert($feed_by_slug['streamer'] === 'pizzahs', 'old streamer slug links stopped working');
 
-$_GET = array('hs_streamer' => 'pizzahs', 'hs_games_min' => '20', 'hs_tags' => 'kombo');
+$_GET = array('hs_streamer' => 'pizzahs', 'hs_games_min' => '20', 'hs_tags' => 'kombo,mill-tag', 'hs_dust_max' => '9000');
 $feed_filtered_html = do_shortcode('[hs_decks deck="16"]');
+$_GET = array('hs_dust_max' => '7000');
+$feed_budget_html = do_shortcode('[hs_decks deck="16"]');
 $_GET = array();
 hs_integration_assert(
-    strpos($feed_filtered_html, 'data-tag="kombo"') !== false
+    strpos($feed_filtered_html, 'data-tag="mill-tag"') !== false
         && strpos($feed_filtered_html, 'data-tag="pizzahs-tag"') === false
+        && strpos($feed_filtered_html, 'data-tag="levik-tag"') === false
         && strpos($feed_filtered_html, 'data-tag="randal-22-score"') === false,
-    'tag filter still lists player names or service tags'
+    'tag filter still lists player names, nicknames or service tags'
+);
+hs_integration_assert(
+    (bool) preg_match('#<div class="hs-filter-chips hs-filter-chips--styles" role="group" aria-labelledby="hs-filter-style-label">#', $feed_filtered_html)
+        && strpos($feed_filtered_html, '<button type="button" class="tag-filter-btn hs-style-chip active" data-tag="kombo" aria-pressed="true">Комбо</button>') !== false
+        && substr_count($feed_filtered_html, 'data-tag="kombo"') === 1,
+    'style row does not show the chosen style once as a pressed toggle'
+);
+hs_integration_assert(
+    (bool) preg_match('#class="hs-style-chip hs-budget-chip" data-dust="7000" aria-pressed="false"#', $feed_filtered_html)
+        && (bool) preg_match('#class="hs-style-chip hs-budget-chip active" data-dust="7000" aria-pressed="true"#', $feed_budget_html)
+        && strpos($feed_budget_html, 'data-clear="dust"') === false,
+    'budget toggle does not follow the dust filter'
 );
 hs_integration_assert(
     (bool) preg_match('#<input type="search" id="filter-streamer" name="hs_streamer" list="hs-streamer-options" value="PizzaHS"#', $feed_filtered_html)
@@ -237,13 +284,152 @@ hs_integration_assert(
     (bool) preg_match('#<div class="hs-active-filters" id="hs-active-filters" role="group" aria-label="Выбранные фильтры">#', $feed_filtered_html)
         && strpos($feed_filtered_html, 'data-clear="streamer"><span>Стример: PizzaHS</span>') !== false
         && strpos($feed_filtered_html, 'data-clear="games"><span>Игр от 20</span>') !== false
-        && strpos($feed_filtered_html, 'data-clear="tag" data-value="kombo"><span>Тег: комбо</span>') !== false,
-    'active advanced filters are not listed'
+        && strpos($feed_filtered_html, 'data-clear="tag" data-value="mill-tag"><span>Тег: милл</span>') !== false
+        && strpos($feed_filtered_html, 'data-clear="dust"><span>Пыль до 9 000</span>') !== false
+        && strpos($feed_filtered_html, 'Тег: комбо') === false,
+    'active row must list hidden filters only'
 );
+
+// Auto tags: style from the title and archetype, Reno from a singleton list, budget from dust.
+$auto_varint = static function ($value) {
+    $out = '';
+    do {
+        $byte = $value & 0x7f;
+        $value >>= 7;
+        $out .= chr($value ? $byte | 0x80 : $byte);
+    } while ($value);
+    return $out;
+};
+$auto_code = static function (array $singles, array $doubles = array()) use ($auto_varint) {
+    $raw = "\0\1" . $auto_varint(2) . $auto_varint(1) . $auto_varint(893) . $auto_varint(count($singles));
+    foreach ($singles as $dbf_id) {
+        $raw .= $auto_varint($dbf_id);
+    }
+    $raw .= $auto_varint(count($doubles));
+    foreach ($doubles as $dbf_id) {
+        $raw .= $auto_varint($dbf_id);
+    }
+    return base64_encode($raw . $auto_varint(0));
+};
+foreach (array(
+    array('Рено Маг', array(), 0, '', array('рено')),
+    array('OTK Paladin', array(), 0, '', array('комбо', 'отк')),
+    array('Control Warrior', array(), 5000, '', array('контроль', 'бюджетная')),
+    array('Контоль ДК', array(), 0, '', array('контроль')),
+    array('Questline Mage', array(), 0, '', array('квестлайн')),
+    array('Quest Hunter', array(), 0, '', array('квест')),
+    array('Пират Охотник на демонов', array(), 0, '', array('агро')),
+    array('Midrange Hunter', array(), 0, '', array('темп')),
+    array('Bigger Spell Mage', array(), 0, '', array()),
+    array('Faceless Priest', array(), 0, '', array()),
+    array('Face Hunter', array(), 0, '', array('агро')),
+    array('Coin Rogue', array('Coin Rogue'), 12000, '', array()),
+    array('Рогалик', array('Mecha\'thun Druid'), 0, '', array("меха'ктун")),
+    array('Coin Rogue', array(), 0, $auto_code(range(1000, 1029)), array('рено')),
+    array('Coin Rogue', array(), 0, $auto_code(range(1000, 1027), array(1028)), array()),
+) as $auto_case) {
+    $auto_tags = Unified_HS_Auto_Tags::tags_for($auto_case[0], $auto_case[1], $auto_case[2], $auto_case[3]);
+    hs_integration_assert($auto_tags === $auto_case[4], 'auto tags for ' . $auto_case[0] . ' are ' . implode(', ', $auto_tags));
+}
+
+$auto_deck_id = wp_insert_post(array('post_type' => 'hs_deck', 'post_status' => 'publish', 'post_title' => 'Рено Маг'), true);
+update_post_meta($auto_deck_id, '_custom_tags', 'фан');
+update_post_meta($auto_deck_id, '_dust_cost', 4000);
+HS_Decks_Manager::sync_deck_filter_taxonomies($auto_deck_id);
+$auto_terms = wp_get_object_terms($auto_deck_id, 'deck_custom_tag', array('fields' => 'names'));
+sort($auto_terms);
+hs_integration_assert(get_post_meta($auto_deck_id, '_deck_auto_tags', true) === 'рено, бюджетная', 'auto tags are not stored apart from manual tags');
+hs_integration_assert(get_post_meta($auto_deck_id, '_custom_tags', true) === 'фан', 'auto tags changed the manual tags');
+hs_integration_assert($auto_terms === array('бюджетная', 'рено', 'фан'), 'tag filter terms are not manual plus auto tags');
+$auto_card = $feed_card->invoke($feed_manager, $auto_deck_id);
+hs_integration_assert(
+    strpos($auto_card, '<span class="deck-tag">фан</span>') !== false && strpos($auto_card, '<span class="deck-tag">рено</span>') !== false,
+    'deck card does not show auto tags'
+);
+// Backfill: a dry run writes nothing, a real run restores the auto tags.
+delete_post_meta($auto_deck_id, '_deck_auto_tags');
+ob_start();
+Unified_HS_Auto_Tags::cli_backfill(array(), array('dry-run' => true));
+$auto_cli_log = ob_get_clean();
+hs_integration_assert(get_post_meta($auto_deck_id, '_deck_auto_tags', true) === '', 'auto tag dry run wrote meta');
+ob_start();
+Unified_HS_Auto_Tags::cli_backfill(array(), array('batch' => 2));
+ob_end_clean();
+hs_integration_assert(get_post_meta($auto_deck_id, '_deck_auto_tags', true) === 'рено, бюджетная', 'auto tag backfill did not store the tags');
+unset($auto_cli_log);
+wp_delete_post($auto_deck_id, true);
 hs_integration_assert(
     (bool) preg_match('#<div class="hs-active-filters" id="hs-active-filters" role="group" aria-label="Выбранные фильтры" hidden></div>#', $feed_html),
     'active filter row must stay hidden without advanced filters'
 );
+
+// List view: one row per deck with card portraits by mana cost, tooltips and the mana curve.
+if (!function_exists('hs_smart_tooltip_get_dictionary')) {
+    function hs_smart_tooltip_get_dictionary($force = false) {
+        unset($force);
+        $art = 'https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/';
+        return array('by_id' => array(
+            '1000' => array('img' => $art . 'LIST_A.png', 'rarity' => 'common', 'name' => 'Карта А'),
+            '1001' => array('img' => $art . 'LIST_B.png', 'rarity' => 'rare', 'name' => 'Карта Б'),
+            '1002' => array('img' => $art . 'LIST_C.png', 'rarity' => 'epic', 'name' => 'Карта В'),
+            '1003' => array('img' => $art . 'LIST_D.png', 'rarity' => 'legendary', 'name' => 'Легенда'),
+        ));
+    }
+    function hs_smart_tooltip_resolve_card_id($by_id, $key) {
+        return isset($by_id[$key]) ? $key : '';
+    }
+    function hs_smart_tooltip_normalize_entry($entry) {
+        return array_merge(array('img' => '', 'rarity' => 'common', 'name' => '', 'set_icon' => ''), (array) $entry);
+    }
+}
+set_transient('hs_decks_card_mana_v1', array(1000 => 1, 1001 => 3, 1002 => 7, 1003 => 9), HOUR_IN_SECONDS);
+$list_varint = static function ($value) {
+    $out = '';
+    do {
+        $byte = $value & 0x7f;
+        $value >>= 7;
+        $out .= chr($value ? $byte | 0x80 : $byte);
+    } while ($value);
+    return $out;
+};
+$list_code = base64_encode("\0\1" . $list_varint(2) . $list_varint(1) . $list_varint(893)
+    . $list_varint(2) . $list_varint(1003) . $list_varint(1002)
+    . $list_varint(2) . $list_varint(1001) . $list_varint(1000) . $list_varint(0));
+update_post_meta($feed_deck_ids[5], '_deck_code', $list_code);
+update_post_meta($feed_deck_ids[5], '_dust_cost', 9600);
+update_post_meta($feed_deck_ids[5], '_deck_streamer', 'PizzaHS');
+$list_card = $feed_card->invoke($feed_manager, $feed_deck_ids[5]);
+$list_row_start = strpos($list_card, '<div class="deck-list-row">');
+hs_integration_assert($list_row_start !== false, 'feed card has no list view row');
+$list_row = substr($list_card, $list_row_start);
+hs_integration_assert(
+    (bool) preg_match('#Карта А.*Карта Б.*Карта В.*Легенда#s', $list_row),
+    'list view cards are not ordered by mana cost'
+);
+hs_integration_assert(
+    substr_count($list_row, '<span class="deck-list-card-badge"><span aria-hidden="true">×2</span><span class="screen-reader-text">, 2 копии</span></span>') === 2
+        && (bool) preg_match('#deck-list-card-badge--legendary"><svg[^>]*aria-hidden="true"[^>]*>.*?</svg><span class="screen-reader-text">, легендарная</span>#s', $list_row)
+        && strpos($list_row, '<span class="deck-list-card-art" data-cost="9">') !== false
+        && strpos($list_row, 'class="deck-list-card-face hs-card-tooltip hs-rarity-legendary" data-image="') !== false
+        && (bool) preg_match('#<img src="https://art\\.hearthstonejson\\.com/v1/256x/LIST_D\\.webp" alt="Легенда" width="40" height="40" loading="lazy"#', $list_row),
+    'list view cards miss copies, legendary mark, tooltip or lazy art'
+);
+hs_integration_assert(
+    strpos($list_row, 'aria-label="Кривая маны — 0: 0, 1: 2, 2: 0, 3: 2, 4: 0, 5: 0, 6: 0, 7+: 2"') !== false,
+    'list view mana curve is wrong'
+);
+hs_integration_assert(
+    strpos($list_row, '<dt>Стример</dt>') !== false && strpos($list_row, 'class="copy-code-btn" data-code="' . esc_attr($list_code) . '"') !== false
+        && strpos($list_row, '9 600<span class="screen-reader-text"> пыли</span>') !== false,
+    'list view row misses streamer, dust or copy button'
+);
+hs_integration_assert(
+    strpos($feed_html, '<div class="hs-view-toggle" role="group" aria-label="Вид ленты">') !== false
+        && strpos($feed_html, 'data-view="cards" aria-pressed="true"') !== false
+        && strpos($feed_html, "localStorage.getItem(\"hs-decks-view\")==='list'") !== false,
+    'feed has no view toggle or early view script'
+);
+delete_transient('hs_decks_card_mana_v1');
 
 remove_filter('hs_decks_disable_filtering', '__return_true');
 foreach ($feed_deck_ids as $feed_deck_id) {

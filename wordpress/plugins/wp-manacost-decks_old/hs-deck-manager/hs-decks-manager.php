@@ -81,12 +81,16 @@ class HS_Decks_Manager {
     // начиная с 16 игр (HSGURU_MIN_GAMES=15, «больше 15»): маленькая выборка допустима,
     // иначе новых колод почти не будет, поэтому лента не должна прятать такие колоды.
     const FEED_MIN_GAMES = 16;
+    /** Меняется вместе с разметкой карточки: новый номер сбрасывает кэш HTML ленты один раз. */
+    const FEED_MARKUP_VERSION = '2026-12-05.list-view';
+    const LIST_VIEW_STORAGE_KEY = 'hs-decks-view';
 
     public function __construct() {
         // --- Общие хуки (фронт + админка) ---
         add_action('init', array($this, 'register_post_type'), 5);
         add_action('init', array($this, 'register_taxonomies'), 5);
         add_action('init', array($this, 'register_rest_meta'), 6);
+        add_action('init', array($this, 'maybe_refresh_feed_markup_cache'), 20);
         add_action('after_setup_theme', array($this, 'register_archetype_image_sizes'));
         add_action('save_post', array($this, 'save_meta_boxes'));
         add_action('save_post_hs_deck', array($this, 'bump_decks_cache_version'));
@@ -191,6 +195,15 @@ class HS_Decks_Manager {
         }
         $ver = self::get_decks_cache_version();
         update_option('hs_decks_cache_version', $ver + 1, false);
+    }
+
+    /** После выкладки новой разметки карточек кэш HTML ленты сбрасывается один раз. */
+    public function maybe_refresh_feed_markup_cache() {
+        if (get_option('hs_decks_feed_markup_version') === self::FEED_MARKUP_VERSION) {
+            return;
+        }
+        update_option('hs_decks_feed_markup_version', self::FEED_MARKUP_VERSION, false);
+        $this->bump_decks_cache_version();
     }
 
     public function bump_decks_cache_version_on_delete($post_id) {
@@ -313,6 +326,10 @@ class HS_Decks_Manager {
         wp_set_object_terms($post_id, $streamer_terms, 'deck_streamer', false);
 
         $tag_terms = self::custom_tags_to_array(get_post_meta($post_id, '_custom_tags', true));
+        if (class_exists('Unified_HS_Auto_Tags')) {
+            // Автотеги (стиль, рено, бюджет) пересчитываются из названия, архетипа, пыли и кода.
+            $tag_terms = Unified_HS_Auto_Tags::merge($tag_terms, Unified_HS_Auto_Tags::refresh_post($post_id));
+        }
         wp_set_object_terms($post_id, $tag_terms, 'deck_custom_tag', false);
 
         $source_terms = array();
@@ -536,6 +553,183 @@ class HS_Decks_Manager {
             . '<span class="deck-streamer-name">' . esc_html($streamer) . '</span>'
             . '<span class="screen-reader-text">, канал на Twitch (откроется в новой вкладке)</span>'
             . '</a>';
+    }
+
+    /**
+     * Стоимость маны карт по dbfId из базы карт генератора (кэш на сутки).
+     *
+     * @return array<int, int>
+     */
+    private function get_card_mana_map() {
+        static $map = null;
+        if ($map !== null) {
+            return $map;
+        }
+        $cached = get_transient('hs_decks_card_mana_v1');
+        if (is_array($cached)) {
+            $map = $cached;
+            return $map;
+        }
+
+        $map = array();
+        $db = $this->get_kolodahs_generator_db();
+        $rows = $db ? $db->get_results('SELECT dbf, mana FROM cards', ARRAY_A) : array();
+        foreach ((array) $rows as $row) {
+            $dbf = isset($row['dbf']) ? absint($row['dbf']) : 0;
+            $mana = isset($row['mana']) ? trim((string) $row['mana']) : '';
+            if ($dbf && $mana !== '' && ctype_digit($mana)) {
+                $map[$dbf] = (int) $mana;
+            }
+        }
+        if (empty($map)) {
+            // Нет базы карт — без кривой маны; повторим в следующем запросе.
+            $map = null;
+            return array();
+        }
+        set_transient('hs_decks_card_mana_v1', $map, DAY_IN_SECONDS);
+
+        return $map;
+    }
+
+    /**
+     * Карты колоды для вида «Список»: по стоимости, затем по имени, и кривая маны.
+     *
+     * @return array{cards: array<int, array<string, mixed>>, curve: int[]}
+     */
+    private function get_deck_list_cards($deck_code) {
+        $result = array('cards' => array(), 'curve' => array());
+        if (trim((string) $deck_code) === '' || !class_exists('Unified_HS_Deckstring_Helper')) {
+            return $result;
+        }
+        $decoded = Unified_HS_Deckstring_Helper::decode($deck_code);
+        if (is_wp_error($decoded) || empty($decoded['cards']) || !is_array($decoded['cards'])) {
+            return $result;
+        }
+
+        $mana = $this->get_card_mana_map();
+        $curve = array_fill(0, 8, 0);
+        $has_mana = false;
+        foreach ($decoded['cards'] as $dbf_id => $count) {
+            $card = $this->get_tooltip_card_data($dbf_id);
+            if (empty($card)) {
+                continue;
+            }
+            $cost = isset($mana[(int) $dbf_id]) ? $mana[(int) $dbf_id] : null;
+            if ($cost !== null) {
+                $has_mana = true;
+                $curve[min(7, $cost)] += (int) $count;
+            }
+            $card['count'] = (int) $count;
+            $card['cost'] = $cost;
+            $result['cards'][] = $card;
+        }
+
+        usort($result['cards'], static function ($left, $right) {
+            $left_cost = $left['cost'] === null ? 99 : $left['cost'];
+            $right_cost = $right['cost'] === null ? 99 : $right['cost'];
+            return ($left_cost <=> $right_cost) ?: strcmp((string) $left['name'], (string) $right['name']);
+        });
+        $result['curve'] = $has_mana ? $curve : array();
+
+        return $result;
+    }
+
+    /**
+     * Строка колоды для вида «Список»: класс, название, пыль, винрейт, игры,
+     * стример, кнопка копирования, портреты карт с подсказкой и кривая маны.
+     * В виде «Картинки» строка скрыта CSS, её портреты не загружаются.
+     */
+    private function render_deck_list_row(array $deck) {
+        $list = $this->get_deck_list_cards($deck['deck_code']);
+        $title_html = $deck['permalink'] !== ''
+            ? '<a class="deck-list-title" href="' . esc_url($deck['permalink']) . '">' . esc_html($deck['title']) . '</a>'
+            : '<span class="deck-list-title">' . esc_html($deck['title']) . '</span>';
+
+        $html = '<div class="deck-list-row">';
+        $html .= '<div class="deck-list-main">';
+        $html .= '<span class="deck-list-class">';
+        if ($deck['class_icon_url'] !== '' && $deck['class_icon_url'] !== null) {
+            $html .= '<img src="' . esc_url($deck['class_icon_url']) . '" alt="' . esc_attr($deck['class_name']) . '" width="40" height="40" loading="lazy" decoding="async">';
+        }
+        $html .= '</span>';
+        $html .= '<span class="deck-list-name">' . $title_html;
+        if ($deck['dust'] > 0) {
+            $html .= '<span class="deck-list-dust">' . $this->render_deck_chip_icon($this->get_plugin_image_url('dust.webp'))
+                . esc_html(number_format($deck['dust'], 0, ',', ' ')) . '<span class="screen-reader-text"> пыли</span></span>';
+        }
+        $html .= '</span>';
+
+        $html .= '<dl class="deck-list-stats">';
+        if ($deck['has_stats']) {
+            $html .= '<div class="deck-list-stat"><dt>Винрейт</dt><dd class="winrate-' . esc_attr($deck['winrate_class']) . '">'
+                . esc_html($deck['winrate_label']) . '%</dd></div>';
+            $html .= '<div class="deck-list-stat"><dt>Игр</dt><dd>' . esc_html($deck['games']) . '</dd></div>';
+        }
+        if ($deck['streamer'] !== '') {
+            $html .= '<div class="deck-list-stat deck-list-stat--streamer"><dt>Стример</dt><dd class="deck-streamer">'
+                . $this->render_streamer_name($deck['post_id'], $deck['streamer']) . '</dd></div>';
+        }
+        $html .= '</dl>';
+        $html .= $deck['deck_code'] !== '' ? $this->render_copy_code_button($deck['deck_code']) : '';
+        $html .= '</div>';
+
+        if (!empty($list['cards'])) {
+            $html .= '<ul class="deck-list-cards" aria-label="' . esc_attr('Карты колоды ' . $deck['title']) . '">';
+            foreach ($list['cards'] as $card) {
+                $html .= '<li class="deck-list-card">' . $this->render_deck_list_card($card) . '</li>';
+            }
+            $html .= '</ul>';
+        }
+
+        if (!empty($list['curve'])) {
+            $peak = max(1, max($list['curve']));
+            $summary = array();
+            $bars = '';
+            foreach ($list['curve'] as $cost => $amount) {
+                $summary[] = ($cost === 7 ? '7+' : $cost) . ': ' . $amount;
+                $bars .= '<span class="deck-list-curve-bar" style="height:' . (int) round($amount / $peak * 100) . '%"></span>';
+            }
+            $html .= '<div class="deck-list-curve" role="img" aria-label="' . esc_attr('Кривая маны — ' . implode(', ', $summary)) . '">' . $bars . '</div>';
+        }
+
+        return $html . '</div>';
+    }
+
+    /** Портрет карты: арт в круге, ×2 или звезда легендарки, подсказка с картинкой карты. */
+    private function render_deck_list_card(array $card) {
+        $name = isset($card['name']) && $card['name'] !== '' ? (string) $card['name'] : ('DBF ' . absint($card['dbf_id']));
+        $rarity = isset($card['rarity']) && in_array($card['rarity'], array('common', 'rare', 'epic', 'legendary'), true) ? $card['rarity'] : 'common';
+        // Портреты грузятся прямо с CDN HearthstoneJSON (как в ленте игр Полей сражений):
+        // прокси сайта — это PHP с лимитом запросов, он не выдерживает 100+ картинок на экране.
+        // Прокси остаётся запасным вариантом для отдельной картинки, которая не загрузилась.
+        $art = !empty($card['art_image_raw']) ? (string) $card['art_image_raw'] : (!empty($card['art_image']) ? (string) $card['art_image'] : '');
+        $badge = '';
+        if ((int) $card['count'] > 1) {
+            $badge = '<span class="deck-list-card-badge"><span aria-hidden="true">×' . (int) $card['count'] . '</span>'
+                . '<span class="screen-reader-text">, ' . (int) $card['count'] . ' копии</span></span>';
+        } elseif ($rarity === 'legendary') {
+            $badge = '<span class="deck-list-card-badge deck-list-card-badge--legendary">'
+                . '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6 .7 7.6 4l3.7.5-2.7 2.6.7 3.6L6 9l-3.3 1.7.7-3.6L.7 4.5 4.4 4z"/></svg>'
+                . '<span class="screen-reader-text">, легендарная</span></span>';
+        }
+        // Если картинка не загрузилась, в круге видна стоимость карты, а не обрывок alt-текста.
+        $label = '<span class="deck-list-card-art"' . ($card['cost'] !== null ? ' data-cost="' . (int) $card['cost'] . '"' : '') . '>';
+        $fallback = !empty($card['art_image']) && $card['art_image'] !== $art ? (string) $card['art_image'] : '';
+        $label .= $art !== ''
+            ? '<img src="' . esc_url($art) . '"' . ($fallback !== '' ? ' data-fallback="' . esc_url($fallback) . '"' : '')
+                . ' alt="' . esc_attr($name) . '" width="40" height="40" loading="lazy" decoding="async">'
+            : '<span class="screen-reader-text">' . esc_html($name) . '</span>';
+        $label .= '</span>' . $badge;
+
+        if (empty($card['raw_image'])) {
+            return '<span class="deck-list-card-face hs-rarity-' . esc_attr($rarity) . '">' . $label . '</span>';
+        }
+        $tooltip_image = function_exists('hs_smart_tooltip_image_proxy_url')
+            ? hs_smart_tooltip_image_proxy_url((string) $card['raw_image'])
+            : (string) $card['raw_image'];
+
+        return '<span class="deck-list-card-face hs-card-tooltip hs-rarity-' . esc_attr($rarity) . '" data-image="' . esc_url($tooltip_image)
+            . '" data-image-raw="' . esc_url($card['raw_image']) . '">' . $label . '</span>';
     }
 
     private function render_copy_code_button($deck_code) {
@@ -1372,6 +1566,12 @@ class HS_Decks_Manager {
         }
         wp_enqueue_style('hs-decks-front');
         wp_enqueue_script('hs-decks-front');
+        if (defined('HS_SMART_TOOLTIP_VERSION') && defined('HS_SMART_TOOLTIP_FRONTEND_SCRIPT')) {
+            // Подсказки карт в виде «Список» — тот же скрипт, что в статьях.
+            $tooltip_base = plugins_url('hs-tooltip/assets/');
+            wp_enqueue_style('hs-smart-tooltip', $tooltip_base . 'hs-tooltip.css', array(), HS_SMART_TOOLTIP_VERSION);
+            wp_enqueue_script('hs-smart-tooltip', $tooltip_base . HS_SMART_TOOLTIP_FRONTEND_SCRIPT, array(), HS_SMART_TOOLTIP_VERSION, true);
+        }
 
         // Один modal на страницу. Он выводится непосредственно в footer/body,
         // поэтому не наследует overflow/visibility от spoiler-контейнеров.
@@ -2025,9 +2225,10 @@ class HS_Decks_Manager {
     }
 
     /**
-     * Теги для панели фильтров: только тематические. Имена стримеров и игроков
-     * (их ищут полем «Стример») и служебные «… (Score: …)» убраны, порядок —
-     * по числу колод. Выбранный тег показывается всегда, чтобы его можно было снять.
+     * Теги для панели фильтров: только тематические, то есть русские слова.
+     * Имена стримеров и игроков (их ищут полем «Стример»), латинские и
+     * иероглифические ники и служебные «… (Score: …)» убраны, порядок — по числу
+     * колод. Выбранный тег показывается всегда, чтобы его можно было снять.
      *
      * @param WP_Term[] $tags
      * @param WP_Term[] $streamers
@@ -2043,7 +2244,10 @@ class HS_Decks_Manager {
         $visible = array();
         foreach ($tags as $tag) {
             $name = trim((string) $tag->name);
-            $is_service = $name === '' || isset($streamer_names[hs_mb_lower($name)]) || stripos($name, '(score') !== false;
+            $is_service = $name === ''
+                || !preg_match('/\p{Cyrillic}/u', $name)
+                || isset($streamer_names[hs_mb_lower($name)])
+                || stripos($name, '(score') !== false;
             if (!$is_service || in_array($tag->slug, $active_slugs, true)) {
                 $visible[] = $tag;
             }
@@ -2054,6 +2258,43 @@ class HS_Decks_Manager {
         });
 
         return $visible;
+    }
+
+    /**
+     * Стили для видимой строки фильтров в постоянном порядке; остальные теги —
+     * в «Ещё фильтрах».
+     *
+     * @param WP_Term[] $tags
+     * @return array{0: array<int, array{term: WP_Term, label: string}>, 1: WP_Term[]}
+     */
+    private static function split_style_tags(array $tags) {
+        $labels = array(
+            'агро' => 'Агро',
+            'темп' => 'Темп',
+            'контроль' => 'Контроль',
+            'комбо' => 'Комбо',
+            'отк' => 'ОТК',
+            'рено' => 'Рено',
+            'квест' => 'Квест',
+        );
+        $styles = array();
+        $rest = array();
+        foreach ($tags as $tag) {
+            $key = hs_mb_lower(trim((string) $tag->name));
+            if (isset($labels[$key]) && !isset($styles[$key])) {
+                $styles[$key] = array('term' => $tag, 'label' => $labels[$key]);
+            } else {
+                $rest[] = $tag;
+            }
+        }
+        $ordered = array();
+        foreach (array_keys($labels) as $key) {
+            if (isset($styles[$key])) {
+                $ordered[] = $styles[$key];
+            }
+        }
+
+        return array($ordered, $rest);
     }
 
     /** Название источника вместо домена в фильтре и в выбранных фильтрах. */
@@ -2088,7 +2329,7 @@ class HS_Decks_Manager {
      * @param array<string, string> $labels archetype, streamer, source → видимое имя.
      * @param array<string, string> $tag_names slug → имя тега.
      */
-    private function render_active_filters(array $filters, array $labels, array $tag_names) {
+    private function render_active_filters(array $filters, array $labels, array $tag_names, array $style_slugs = array(), $budget_dust = 0) {
         $chips = array();
         if ($filters['archetype'] !== '') {
             $chips[] = array('archetype', '', 'Архетип: ' . ($labels['archetype'] !== '' ? $labels['archetype'] : $filters['archetype']));
@@ -2105,10 +2346,13 @@ class HS_Decks_Manager {
         if ($filters['winrate_min'] > 0) {
             $chips[] = array('winrate', '', 'Винрейт от ' . rtrim(rtrim(number_format((float) $filters['winrate_min'], 1, '.', ''), '0'), '.') . '%');
         }
-        if ($filters['dust_max'] > 0) {
+        if ($filters['dust_max'] > (int) $budget_dust) {
             $chips[] = array('dust', '', 'Пыль до ' . number_format((int) $filters['dust_max'], 0, ',', ' '));
         }
         foreach ($filters['tags'] as $tag_slug) {
+            if (in_array($tag_slug, $style_slugs, true)) {
+                continue;
+            }
             $chips[] = array('tag', $tag_slug, 'Тег: ' . (isset($tag_names[$tag_slug]) ? $tag_names[$tag_slug] : $tag_slug));
         }
 
@@ -2697,10 +2941,14 @@ class HS_Decks_Manager {
             foreach ($tags as $tag) {
                 $tag_names[$tag->slug] = $tag->name;
             }
+            list($style_tags, $tags) = self::split_style_tags($tags);
+            $budget_dust = class_exists('Unified_HS_Auto_Tags') ? Unified_HS_Auto_Tags::BUDGET_DUST : 7000;
+            $budget_active = $filters['dust_max'] > 0 && $filters['dust_max'] <= $budget_dust;
 
             ob_start();
             ?>
             <div class="hs-decks-container hs-decks-container-server">
+                <script>try{if(localStorage.getItem(<?php echo wp_json_encode(self::LIST_VIEW_STORAGE_KEY); ?>)==='list'){document.currentScript.parentNode.classList.add('hs-view-list');}}catch(e){}</script>
                 <?php do_action('hs_decks_feed_before', $filters, $atts); ?>
                 <form class="hs-decks-filters hs-decks-filters-server" id="hs-decks-filter-form" method="get" role="search" aria-label="Фильтры колод">
                     <input type="hidden" name="hs_page" id="hs-page" value="<?php echo esc_attr($filters['page']); ?>">
@@ -2763,6 +3011,17 @@ class HS_Decks_Manager {
                         </div>
                     </div>
 
+                    <div class="hs-filter-chips hs-filter-chips--styles" role="group" aria-labelledby="hs-filter-style-label">
+                        <span class="hs-filter-chips-label" id="hs-filter-style-label">Стиль</span>
+                        <div class="hs-chip-row">
+                            <?php foreach ($style_tags as $style): ?>
+                            <?php $style_on = in_array($style['term']->slug, $filters['tags'], true); ?>
+                            <button type="button" class="tag-filter-btn hs-style-chip<?php echo $style_on ? ' active' : ''; ?>" data-tag="<?php echo esc_attr($style['term']->slug); ?>" aria-pressed="<?php echo $style_on ? 'true' : 'false'; ?>"><?php echo esc_html($style['label']); ?></button>
+                            <?php endforeach; ?>
+                            <button type="button" class="hs-style-chip hs-budget-chip<?php echo $budget_active ? ' active' : ''; ?>" data-dust="<?php echo esc_attr($budget_dust); ?>" aria-pressed="<?php echo $budget_active ? 'true' : 'false'; ?>" title="<?php echo esc_attr('До ' . number_format($budget_dust, 0, ',', ' ') . ' пыли'); ?>">Бюджетные</button>
+                        </div>
+                    </div>
+
                     <div class="hs-filters-footer">
                         <button type="button" class="hs-filter-toggle<?php echo $advanced_active ? ' active' : ''; ?>" id="hs-advanced-toggle" aria-expanded="<?php echo $advanced_active ? 'true' : 'false'; ?>" aria-controls="hs-advanced-filters">
                             <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M2 4h7M13 4h1M2 12h1M7 12h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="11" cy="4" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="5" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
@@ -2770,13 +3029,17 @@ class HS_Decks_Manager {
                             <span class="hs-filter-badge" id="hs-advanced-count"<?php echo $advanced_active ? '' : ' hidden'; ?>><?php echo esc_html($advanced_active); ?></span>
                         </button>
                         <p class="hs-filters-summary" id="hs-filters-count" aria-live="polite"><?php echo esc_html('Найдено: ' . self::format_deck_count($feed['total'])); ?></p>
+                        <div class="hs-view-toggle" role="group" aria-label="Вид ленты">
+                            <button type="button" class="hs-view-btn" data-view="cards" aria-pressed="true"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="2" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="2" y="9" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="9" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Картинки</span></button>
+                            <button type="button" class="hs-view-btn" data-view="list" aria-pressed="false"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Список</span></button>
+                        </div>
                         <div class="hs-filters-actions">
                             <button type="button" class="hs-filter-link" onclick="document.getElementById('help-modal').style.display='flex'">Помощь</button>
                             <button type="button" class="hs-filter-link hs-filter-reset" id="hs-filter-reset">Сбросить</button>
                         </div>
                     </div>
 
-                    <?php echo $this->render_active_filters($filters, $active_labels, $tag_names); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render_active_filters() экранирует сам. ?>
+                    <?php echo $this->render_active_filters($filters, $active_labels, $tag_names, wp_list_pluck(wp_list_pluck($style_tags, 'term'), 'slug'), $budget_dust); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render_active_filters() экранирует сам. ?>
 
                     <div class="hs-advanced-filters" id="hs-advanced-filters"<?php echo $advanced_active ? '' : ' hidden'; ?>>
                         <label class="hs-filter-field">
@@ -2822,9 +3085,9 @@ class HS_Decks_Manager {
                             </select>
                         </label>
 
-                        <div class="hs-tags-filter" id="tags-filter">
+                        <div class="hs-tags-filter" id="tags-filter"<?php echo empty($tags) ? ' hidden' : ''; ?>>
                             <div class="tags-filter-header">
-                                <div class="tags-filter-title">Теги</div>
+                                <div class="tags-filter-title">Ещё теги</div>
                                 <label class="tags-filter-logic" id="tags-logic-label"<?php echo count($filters['tags']) >= 2 ? '' : ' style="display:none;"'; ?>>
                                     <input type="checkbox" id="tags-all-checkbox"<?php checked($filters['tags_mode'], 'all'); ?>>
                                     <span>Только колоды со всеми выбранными тегами</span>
@@ -5827,6 +6090,9 @@ class HS_Decks_Manager {
                 $custom_tags_array[] = $custom_tag;
             }
         }
+        if (class_exists('Unified_HS_Auto_Tags')) {
+            $custom_tags_array = Unified_HS_Auto_Tags::merge($custom_tags_array, Unified_HS_Auto_Tags::stored_tags($post_id));
+        }
         $title = get_the_title($post_id);
         $dust_cost = get_post_meta($post_id, '_dust_cost', true) ?: 0;
         $likes = get_post_meta($post_id, '_deck_likes', true) ?: 0;
@@ -6061,6 +6327,25 @@ class HS_Decks_Manager {
             <?php endif; ?>
 
             <?php echo $show_all_class_modes ? '' : $this->render_deck_archetype_link($post_id, $title, $mode_slugs); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+            <?php
+            if (!$deck_page) {
+                // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render_deck_list_row() экранирует сам.
+                echo $this->render_deck_list_row(array(
+                    'post_id' => $post_id,
+                    'title' => $title,
+                    'permalink' => $permalink,
+                    'class_icon_url' => $class_chip_icon_url ? $class_chip_icon_url : $class_icon_url,
+                    'class_name' => $show_all_class_modes ? 'Все классы' : $class_name_display,
+                    'dust' => (int) $dust_cost,
+                    'deck_code' => (string) $deck_code,
+                    'has_stats' => !empty($stats['has_stats']),
+                    'games' => $total_games,
+                    'winrate_label' => isset($winrate_label) ? $winrate_label : '',
+                    'winrate_class' => isset($winrate_class) ? $winrate_class : '',
+                    'streamer' => $display_streamer,
+                ));
+            }
+            ?>
         </div>
         <?php
         return ob_get_clean();

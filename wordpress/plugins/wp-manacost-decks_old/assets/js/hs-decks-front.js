@@ -113,7 +113,16 @@ jQuery(document).ready(function($) {
             return;
         }
 
-        if (!img.matches('.hs-archetype-row-card-art img[data-fallback], .deck-img-clickable[data-fallback]')) {
+        if (img.matches('.deck-list-card-art img:not([data-fallback])')) {
+            // Запасной арт тоже не загрузился: аккуратный кружок вместо значка битой картинки.
+            const face = img.closest('.deck-list-card-face');
+            if (face) {
+                face.classList.add('is-broken');
+            }
+            return;
+        }
+
+        if (!img.matches('.hs-archetype-row-card-art img[data-fallback], .deck-list-card-art img[data-fallback], .deck-img-clickable[data-fallback]')) {
             return;
         }
 
@@ -686,6 +695,20 @@ jQuery(document).ready(function($) {
             return chip;
         }
 
+        // «Бюджетные» в строке стилей — это фильтр «Пыль до» с порогом из data-dust.
+        function budgetLimit() {
+            return parseInt($('.hs-budget-chip').first().data('dust'), 10) || 0;
+        }
+
+        function syncStyleChips() {
+            const dust = parseInt($('#filter-dust').val(), 10) || 0;
+            const budgetOn = budgetLimit() > 0 && dust > 0 && dust <= budgetLimit();
+            $('.hs-budget-chip').toggleClass('active', budgetOn).attr('aria-pressed', budgetOn ? 'true' : 'false');
+            $('.hs-style-chip.tag-filter-btn').each(function() {
+                $(this).attr('aria-pressed', $(this).hasClass('active') ? 'true' : 'false');
+            });
+        }
+
         function renderActiveFilters() {
             const box = $('#hs-active-filters');
             if (!box.length) {
@@ -713,10 +736,11 @@ jQuery(document).ready(function($) {
             if (winrate > 0) {
                 chips.push(activeChip('winrate', 'Винрейт от ' + winrate + '%'));
             }
-            if (dust > 0) {
+            if (dust > budgetLimit()) {
                 chips.push(activeChip('dust', 'Пыль до ' + dust.toLocaleString('ru-RU')));
             }
-            $('.tag-filter-btn.active').each(function() {
+            // Стили и бюджет видны в своей строке; здесь — только скрытые фильтры.
+            $('#hs-advanced-filters .tag-filter-btn.active').each(function() {
                 chips.push(activeChip('tag', 'Тег: ' + $(this).text().trim(), String($(this).data('tag') || '')));
             });
             box.empty().append(chips).prop('hidden', chips.length === 0);
@@ -744,6 +768,7 @@ jQuery(document).ready(function($) {
         function collectServerFilters(page) {
             updateServerTagFields();
             updateAdvancedFilterCount();
+            syncStyleChips();
             renderActiveFilters();
             const values = {
                 hs_search: $('#deck-search').val() || '',
@@ -927,8 +952,16 @@ jQuery(document).ready(function($) {
 
         $(document).on('click', '.tag-filter-btn', function() {
             $(this).toggleClass('active');
+            syncStyleChips();
             updateServerTagFields();
             scheduleServerFilters(1, false, 300);
+        });
+
+        $(document).on('click', '.hs-budget-chip', function() {
+            const on = $(this).attr('aria-pressed') === 'true';
+            $('#filter-dust').val(on ? '' : String(budgetLimit()));
+            syncStyleChips();
+            scheduleServerFilters(1, false, 150);
         });
 
         $('#tags-all-checkbox').on('change', function() {
@@ -953,6 +986,28 @@ jQuery(document).ready(function($) {
                 card.toggle(!search || haystack.indexOf(search) !== -1);
             });
         });
+
+        // Вид ленты: «Картинки» (по умолчанию) или «Список». Выбор хранится в
+        // localStorage; inline-скрипт в начале ленты применяет его до отрисовки.
+        function setFeedView(view, persist) {
+            const list = view === 'list';
+            $('.hs-decks-container-server').toggleClass('hs-view-list', list);
+            $('.hs-view-btn').each(function() {
+                $(this).attr('aria-pressed', String($(this).data('view')) === (list ? 'list' : 'cards') ? 'true' : 'false');
+            });
+            if (persist) {
+                try {
+                    window.localStorage.setItem('hs-decks-view', list ? 'list' : 'cards');
+                } catch (error) {
+                    // Без хранилища выбор действует до перезагрузки.
+                }
+            }
+        }
+
+        $(document).on('click', '.hs-view-btn', function() {
+            setFeedView(String($(this).data('view')), true);
+        });
+        setFeedView($('.hs-decks-container-server').hasClass('hs-view-list') ? 'list' : 'cards', false);
 
         updateServerTagFields();
         setupAdImpressions();
