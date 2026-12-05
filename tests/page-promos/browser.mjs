@@ -46,7 +46,7 @@ try {
 	check(await page.locator('#hs-editor-toolbar-insert .hs-page-promos-open').count() === 1, 'Button sits in the «Вставить» menu');
 
 	await openDialog(page);
-	check(await page.locator('#hs-page-promos-dialog input[name="hs-pp-page"]').count() === 11, 'Eleven sections to choose from');
+	check(await page.locator('#hs-page-promos-dialog input[name="hs-pp-page"]').count() === 12, 'Twelve sections to choose from');
 	check(await page.locator('#hs-pp-preview .hs-page-promo--banner[data-hs-page="top-decks"]').count() === 1, 'Preview starts with the first section as a banner');
 	check(await page.locator('#hs-pp-preview').evaluate(node => node.inert), 'Preview links are inert');
 	check(await page.evaluate(() => document.activeElement?.matches('input[name="hs-pp-page"]:checked')), 'Focus starts on the chosen section');
@@ -77,7 +77,9 @@ try {
 	await page.locator('#hs-pp-insert').click();
 	await page.waitForFunction(() => !document.querySelector('#hs-page-promos-dialog').open);
 	// A click on the banner's art selects that image; a new block goes after the banner, never inside it.
-	await frame.locator('.hs-page-promo--banner img').click();
+	const art = frame.locator('.hs-page-promo--banner img');
+	const artBox = await art.boundingBox();
+	await art.click({ position: { x: artBox.width - 60, y: artBox.height / 2 } }); // the visible art, right of the text
 	await openDialog(page);
 	await choose(page, 'news', 'plaque');
 	await page.locator('#hs-pp-insert').click();

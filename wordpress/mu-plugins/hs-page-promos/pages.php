@@ -38,6 +38,7 @@ final class HS_Page_Promos_Pages {
 		'alexstrasza'      => array( 'alexstrasza-700.webp', 700, 233, 'alexstrasza-1400.webp', 1042, 347 ),
 		'heroes'           => array( 'heroes-838.webp', 838, 216, 'heroes-1676.webp', 1676, 432 ),
 		'leeroy'           => array( 'leeroy-700.webp', 700, 233, 'leeroy-1400.webp', 1050, 350 ),
+		'ysera'            => array( 'ysera-700.webp', 700, 233, 'ysera-1400.webp', 1018, 339 ),
 	);
 
 	/**
@@ -106,6 +107,18 @@ final class HS_Page_Promos_Pages {
 			'cta'    => 'Смотреть партии',
 			'art'    => 'battlegrounds',
 			'focus'  => 50,
+		),
+		'bg-timewarp'   => array(
+			'path'   => '/battleground/timewarp/',
+			'group'  => 'bg',
+			'label'  => 'Хрономальные карты — тир-лист Полей сражений',
+			'kicker' => 'Поля сражений · тир-лист',
+			'title'  => 'Тир-лист хрономальных карт',
+			'text'   => 'Какие хрономальные карты сильнее всего: среднее место, доля первых мест и частота выбора по рейтинговым партиям.',
+			'note'   => 'Фильтры по рейтингу игроков',
+			'cta'    => 'Открыть тир-лист',
+			'art'    => 'ysera',
+			'focus'  => 58,
 		),
 		'bg-video'      => array(
 			'path'   => '/battleground/video/',
