@@ -24,6 +24,8 @@ final class Manacost_Performance_Optimizer {
 	/** Registers the frontend output-buffer hook. */
 	public static function boot(): void {
 		add_action( 'template_redirect', array( __CLASS__, 'start' ), -200 );
+		add_filter( 'rocket_buffer', array( __CLASS__, 'filter_mobile_fonts' ), PHP_INT_MAX );
+		add_filter( 'perfmatters_output_buffer', array( __CLASS__, 'filter_mobile_fonts' ), PHP_INT_MAX );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'move_jquery_to_footer' ), PHP_INT_MAX );
 		add_filter( 'option_td_011', array( __CLASS__, 'version_background_setting' ) );
 	}
@@ -118,6 +120,68 @@ final class Manacost_Performance_Optimizer {
 		}
 
 		return $html;
+	}
+
+	/**
+	 * Restricts hosted font changes to public mobile documents.
+	 *
+	 * @param string $html Final optimizer HTML.
+	 */
+	public static function filter_mobile_fonts( string $html ): string {
+		if ( ! wp_is_mobile() || ! self::should_optimize() ) {
+			return $html;
+		}
+
+		return self::prioritize_mobile_fonts( $html );
+	}
+
+	/**
+	 * Deprioritizes hosted font CSS and suppresses a preload superseded by minification.
+	 *
+	 * Neither the actual stylesheet nor the no-JavaScript fallback is removed.
+	 *
+	 * @param string $html Final WP Rocket HTML.
+	 */
+	public static function prioritize_mobile_fonts( string $html ): string {
+		if ( ! str_contains( $html, 'data-wpr-hosted-gf-parameters' ) ) {
+			return $html;
+		}
+
+		$head_end = stripos( $html, '</head>' );
+		if ( false === $head_end ) {
+			return $html;
+		}
+
+		$links  = new WP_HTML_Tag_Processor( substr( $html, 0, $head_end ) );
+		$active = array();
+		while ( $links->next_tag( array( 'tag_name' => 'LINK' ) ) ) {
+			$params = $links->get_attribute( 'data-wpr-hosted-gf-parameters' );
+			$href   = $links->get_attribute( 'href' );
+			if ( ! is_string( $params ) || ! is_string( $href ) || 'stylesheet' !== $links->get_attribute( 'rel' )
+				|| 'print' !== $links->get_attribute( 'media' ) || "this.media='all'" !== $links->get_attribute( 'onload' ) ) {
+				continue;
+			}
+
+			$links->set_attribute( 'fetchpriority', 'low' );
+			$active[ $params ][] = $href;
+		}
+
+		$links = new WP_HTML_Tag_Processor( $links->get_updated_html() );
+		while ( $links->next_tag( array( 'tag_name' => 'LINK' ) ) ) {
+			$params = $links->get_attribute( 'data-wpr-hosted-gf-parameters' );
+			$href   = $links->get_attribute( 'href' );
+			if ( ! is_string( $params ) || ! is_string( $href ) || 'preload' !== $links->get_attribute( 'rel' )
+				|| 'style' !== $links->get_attribute( 'as' ) || null === $links->get_attribute( 'data-rocket-preload' )
+				|| ( ! str_contains( $href, '/google-fonts/' ) && ! str_contains( $href, '/cache/fonts/' ) ) ) {
+				continue;
+			}
+
+			$replacement = $active[ $params ] ?? array();
+			if ( 1 === count( $replacement ) && $href !== $replacement[0] && str_contains( $replacement[0], '/cache/perfmatters/' ) ) {
+				$links->set_attribute( 'media', 'not all' );
+			}
+		}
+		return $links->get_updated_html() . substr( $html, $head_end );
 	}
 
 	/**
