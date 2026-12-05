@@ -22,8 +22,10 @@ enables the viewer on these virtual pages) with the board, picks or purchases as
 The route answers 404 or the canonical 301 on `template_redirect` (priority 1) and prints the
 page from `hs-bg-games/template.php` through `template_include`. It must not print and exit on
 `template_redirect`: IndexPilot hooks its title, description, canonical and social tags there
-at the default priority, and our `indexpilot_*` filters only take effect once it has. Social
-tags (`og:title`, `og:description`) stay IndexPilot's site defaults: it has no filter for them.
+at the default priority, and our `indexpilot_*` filters only take effect once it has.
+IndexPilot resolves these virtual pages as the home page and has no filter for social tags, so
+`HS_BG_Games_Seo` replaces the `og:`/`twitter:` title and description in the printed head of
+these pages only, and points the JSON-LD page node at the canonical (`indexpilot_schema_graph`).
 
 Only games with a real final board are shown: the last board snapshot must be from the
 last or second-to-last turn and the board must total at least 500 attack plus health.

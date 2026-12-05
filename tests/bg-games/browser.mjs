@@ -31,9 +31,13 @@ const head = () => page.evaluate(() => ({
 	marker: document.head.innerHTML.includes('<!-- IndexPilot fixture -->'),
 	canonical: [...document.querySelectorAll('link[rel="canonical"]')].map(l => l.href),
 	description: document.querySelector('meta[name="description"]')?.content || '',
+	ogTitle: document.querySelector('meta[property="og:title"]')?.content || '',
+	ogDescription: document.querySelector('meta[property="og:description"]')?.content || '',
+	twitterTitle: document.querySelector('meta[name="twitter:title"]')?.content || '',
 }));
 const feedHead = await head();
 check(feedHead.marker && feedHead.canonical.length === 1 && feedHead.canonical[0] === `${base}/battleground/games/` && feedHead.description.startsWith('Лента свежих партий'), 'SEO plugin prints the feed canonical and description');
+check(feedHead.ogTitle.startsWith('Игры на Полях сражений') && feedHead.twitterTitle === feedHead.ogTitle && feedHead.ogDescription.startsWith('Лента свежих партий'), 'Social title and description of the feed, not the home page');
 check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Игры на Полях сражений', 'One page heading');
 check(await page.locator('.hs-bgg-masthead__art').evaluate(i => i.complete && i.naturalWidth > 0) && (await page.locator('.hs-bgg-masthead__stats').textContent()).includes('партий в ленте12'), 'Masthead with art and archive size');
 check(await page.locator('.hs-bgg__source').count() === 0 && !(await page.locator('#hs-bg-games').textContent()).includes('Партии из архива Firestone'), 'No source line');
@@ -128,6 +132,7 @@ await page.waitForURL(/\/battleground\/games\/[0-9a-f]{8}\/$/);
 check(page.url().endsWith(`/battleground/games/${fixture.first.slice(0, 8)}/`), 'Button opens the game page');
 const gameHead = await head();
 check(gameHead.marker && gameHead.canonical.length === 1 && gameHead.canonical[0] === `${base}/battleground/games/${fixture.first.slice(0, 8)}/` && gameHead.description.startsWith('Партия на Полях сражений'), 'SEO plugin prints the game canonical and description');
+check(gameHead.ogTitle.startsWith('Грибомант Флургл') && gameHead.ogDescription.startsWith('Партия на Полях сражений'), 'Social title and description of the game page');
 
 // Game page.
 check((await page.title()).startsWith('Грибомант Флургл: путь к итоговому столу'), 'Game page title');

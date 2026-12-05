@@ -301,6 +301,9 @@ unset($options[HS_BG_Games_Page::DISABLE_OPTION]);
 $wp_query = new WP_Query();
 check(HS_BG_Games_Seo::title('Home') === 'Home' && HS_BG_Games_Seo::canonical('https://x/') === 'https://x/', 'Filters ignore other pages');
 check(HS_BG_Games_Seo::indexpilot_title('Site', null) === 'Site' && HS_BG_Games_Seo::indexpilot_canonical('https://x/', null) === 'https://x/' && HS_BG_Games_Seo::indexpilot_description('d', null) === 'd', 'IndexPilot filters ignore other pages');
+$levels = ob_get_level();
+HS_BG_Games_Seo::head_start();
+check(ob_get_level() === $levels && HS_BG_Games_Seo::social_head('<meta property="og:title" content="Hearthstone">') === '<meta property="og:title" content="Hearthstone">', 'Other pages keep their head');
 $wp_query->vars['hs_bg_games'] = 2;
 HS_BG_Games_Page::parse_query($wp_query);
 check(!$wp_query->is_home && !$wp_query->is_404, 'Feed is not home or 404');
@@ -324,6 +327,29 @@ check(HS_BG_Games_Page::current() === 0 && HS_BG_Games_Page::posts_pre_query(nul
 unset($options[HS_BG_Games_Page::DISABLE_OPTION]);
 $social = HS_BG_Games_Seo::social(['og:url' => 'https://hs-manacost.ru/', 'og:type' => 'article']);
 check($social['og:url'] === 'https://hs-manacost.ru/battleground/games/' && $social['og:type'] === 'website', 'Social tags');
+// IndexPilot resolves the virtual page as the home page: its social tags and page schema node are corrected.
+$indexpilot_head = '<!-- IndexPilot -->' . "\n" . '<meta property="og:title" content="Hearthstone">' . "\n" . '<meta property="og:description" content="Главная &amp; новости">' . "\n" . '<meta property="og:url" content="https://hs-manacost.ru/battleground/games/">' . "\n" . '<meta name="twitter:title" content="Hearthstone">' . "\n" . '<meta name="twitter:description" content="Главная">' . "\n" . '<meta name="description" content="Лента">';
+$corrected       = HS_BG_Games_Seo::social_head($indexpilot_head);
+check(substr_count($corrected, 'content="Игры на Полях сражений') === 2 && substr_count($corrected, 'content="Лента свежих партий') === 2 && !str_contains($corrected, 'Hearthstone"') && !str_contains($corrected, 'Главная'), 'Social title and description of the feed replace the home page ones');
+check(str_contains($corrected, '<meta property="og:url" content="https://hs-manacost.ru/battleground/games/">') && str_contains($corrected, '<meta name="description" content="Лента">'), 'Other head tags are left alone');
+$levels = ob_get_level();
+ob_start();
+HS_BG_Games_Seo::head_start();
+echo $indexpilot_head;
+HS_BG_Games_Seo::head_finish();
+$printed = (string) ob_get_clean();
+check(ob_get_level() === $levels && str_contains($printed, '<meta property="og:title" content="Игры на Полях сражений'), 'The feed head is buffered and printed corrected');
+final class Fixture_Graph {
+    /** @var array<string, array<string, mixed>> */
+    public array $nodes = [];
+    public function add(array $node): void { $this->nodes[(string) $node['@id']] = $node; }
+    public function nodes(): array { return array_values($this->nodes); }
+}
+$graph = new Fixture_Graph();
+$graph->add(['@id' => 'https://hs-manacost.ru/#webpage', '@type' => 'CollectionPage', 'url' => 'https://hs-manacost.ru/', 'name' => 'Игры на Полях сражений']);
+$graph->add(['@id' => 'https://hs-manacost.ru/#website', '@type' => 'WebSite', 'url' => 'https://hs-manacost.ru/']);
+HS_BG_Games_Seo::graph($graph, null);
+check($graph->nodes['https://hs-manacost.ru/#webpage']['url'] === 'https://hs-manacost.ru/battleground/games/' && $graph->nodes['https://hs-manacost.ru/#website']['url'] === 'https://hs-manacost.ru/' && count($graph->nodes) === 2, 'Schema page node points at the feed, the site node stays');
 
 $options[HS_BG_Games_Sync::OPTION] = ['games' => [$game], 'failed' => [], 'updated' => 1];
 $wp_query->vars['hs_bg_game'] = 'ba83a873';
@@ -360,6 +386,9 @@ $prepared = $redirect('/battleground/games/');
 $printed  = (string) ob_get_clean();
 check($prepared === 'no redirect' && $printed === '' && $GLOBALS['status'] === 200 && str_contains(HS_BG_Games_Page::body(), '<header class="hs-bgg-masthead">'), 'The feed is built on template_redirect without printing');
 check(str_ends_with(HS_BG_Games_Page::template('/theme/index.php'), '/hs-bg-games/template.php') && is_file(HS_BG_Games_Page::template('/theme/index.php')), 'The feed is printed from its own template');
+$wp_query->is_404 = true;
+check(HS_BG_Games_Page::template('/theme/404.php') === '/theme/404.php', 'A 404 set after the page was built keeps the theme template');
+$wp_query->is_404 = false;
 HS_BG_Games_Page::forget();
 check(HS_BG_Games_Page::template('/theme/index.php') === '/theme/index.php' && HS_BG_Games_Page::body() === '', 'Other requests keep their template');
 $wp_query->vars['hs_bg_game'] = 'deadbeef';

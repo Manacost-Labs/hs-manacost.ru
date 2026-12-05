@@ -16,6 +16,16 @@ final class HS_BG_Games_Seo {
 	private const TITLE       = 'Игры на Полях сражений — итоговые столы и хрономальные карты';
 	private const DESCRIPTION = 'Лента свежих партий на Полях сражений Hearthstone: герой, хрономальные карты, итоговый стол и как он собирался на каждом уровне таверны.';
 
+	/** Social tags whose content is replaced in the head of these pages. */
+	private const SOCIAL = '/(<meta\s+(?:property|name)="(og:title|og:description|twitter:title|twitter:description)"\s+content=")[^"]*(")/i';
+
+	/**
+	 * Whether head_start() opened a buffer.
+	 *
+	 * @var bool
+	 */
+	private static $buffering = false;
+
 	/** Hook registration. */
 	public static function register(): void {
 		add_filter( 'pre_get_document_title', array( self::class, 'document_title' ), 1000 );
@@ -32,6 +42,65 @@ final class HS_BG_Games_Seo {
 		// After IndexPilot (999), which replaces the whole directive set.
 		add_filter( 'wp_robots', array( self::class, 'robots' ), 1000 );
 		add_filter( 'aioseo_robots_meta', array( self::class, 'aioseo_robots' ), 1000 );
+		// IndexPilot resolves a virtual page as the home page and has no filter for its social tags: they are
+		// corrected in the printed head, inside its own dedupe buffer (PHP_INT_MIN … PHP_INT_MAX).
+		add_action( 'wp_head', array( self::class, 'head_start' ), PHP_INT_MIN + 1 );
+		add_action( 'wp_head', array( self::class, 'head_finish' ), PHP_INT_MAX - 1 );
+		add_action( 'indexpilot_schema_graph', array( self::class, 'graph' ), 20, 2 );
+	}
+
+	/** Buffer the head of the feed and game pages. */
+	public static function head_start(): void {
+		if ( HS_BG_Games_Page::current() > 0 && ! self::$buffering ) {
+			self::$buffering = ob_start();
+		}
+	}
+
+	/** Print the buffered head with this page's social title and description. */
+	public static function head_finish(): void {
+		if ( ! self::$buffering ) {
+			return;
+		}
+		self::$buffering = false;
+		$html            = ob_get_clean();
+		echo self::social_head( false === $html ? '' : $html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head printed by WordPress and plugins; only attribute values are replaced, escaped.
+	}
+
+	/**
+	 * Head markup with the Open Graph and Twitter title and description of this page.
+	 *
+	 * @param string $html Head markup.
+	 */
+	public static function social_head( string $html ): string {
+		$tags = self::social( array() );
+		if ( ! is_array( $tags ) || ! isset( $tags['og:title'] ) ) {
+			return $html;
+		}
+		return (string) preg_replace_callback(
+			self::SOCIAL,
+			static fn( array $tag ): string => $tag[1] . esc_attr( (string) $tags[ strtolower( $tag[2] ) ] ) . $tag[3],
+			$html
+		);
+	}
+
+	/**
+	 * IndexPilot describes a virtual page with the home page's address: the page node gets this page's.
+	 *
+	 * @param mixed $graph   IndexPilot schema graph.
+	 * @param mixed $context IndexPilot page context (unused: the route decides).
+	 */
+	public static function graph( $graph, $context = null ): void {
+		unset( $context );
+		if ( HS_BG_Games_Page::current() < 1 || ! is_object( $graph ) || ! method_exists( $graph, 'nodes' ) || ! method_exists( $graph, 'add' ) ) {
+			return;
+		}
+		$home = home_url( '/' );
+		foreach ( (array) $graph->nodes() as $node ) {
+			if ( is_array( $node ) && ( $node['url'] ?? '' ) === $home && str_ends_with( (string) ( $node['@id'] ?? '' ), '#webpage' ) ) {
+				$node['url'] = (string) self::canonical( '' );
+				$graph->add( $node );
+			}
+		}
 	}
 
 	/**

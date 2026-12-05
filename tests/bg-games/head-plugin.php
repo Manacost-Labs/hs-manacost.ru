@@ -1,7 +1,8 @@
 <?php
 /**
  * Integration fixture: an SEO plugin with IndexPilot's production timing. It hooks its head output on
- * template_redirect at the default priority and prints the title, description and canonical its filters return.
+ * template_redirect at the default priority, prints the title, description and canonical its filters return and the
+ * home page's social tags, as IndexPilot does for a page it cannot place.
  *
  * @package HSManacost
  */
@@ -28,6 +29,9 @@ add_action(
 				if ( '' !== $canonical ) {
 					printf( '<link rel="canonical" href="%s">' . "\n", esc_url( $canonical ) );
 				}
+				// Like IndexPilot on a virtual page: social tags of the home page, which has no filter.
+				echo '<meta property="og:title" content="Fixture site">' . "\n" . '<meta property="og:description" content="Home description">' . "\n";
+				echo '<meta name="twitter:title" content="Fixture site">' . "\n";
 				echo "<!-- /IndexPilot fixture -->\n";
 			},
 			1
