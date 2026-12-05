@@ -213,7 +213,7 @@ final class HS_BG_Games_Share_Image {
 			imagefilledrectangle( $image, $x + 8, 490, $x + 72, 554, self::color( $image, 0x4fb6cf ) );
 			$art = HS_BG_Games_Share::art( (string) $pick['id'], 256 );
 			if ( null !== $art ) {
-				imagecopy( $image, self::oval( $art, 60, 60, 1.25, 0.5, false ), $x + 10, 492, 0, 0, 60, 60 );
+				imagecopy( $image, self::oval( $art, 60, 60, 1.5, 0.5, false ), $x + 10, 492, 0, 0, 60, 60 );
 			}
 			self::lines( $image, $x + 86, $width - 98, HS_BG_Games_Render::chrono_name( (string) $pick['id'] ) );
 		}

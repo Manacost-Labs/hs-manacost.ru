@@ -111,6 +111,8 @@ for (const width of [320, 390, 768, 1024]) {
 	await page.setViewportSize({ width, height: 900 });
 	check(await overflow(page) <= 0, `Feed has no horizontal scroll at ${width}px`);
 	check(await perRow(card.locator('.hs-bgg-board')) === (width <= 600 ? 4 : 7), `Feed board columns at ${width}px`);
+	const foot = await card.locator('.hs-bgg-card__foot .hs-bgg-button').evaluateAll(links => links.map(link => Math.round(link.getBoundingClientRect().top)));
+	check(foot.length === 2 && foot[0] === foot[1], `Both card buttons share one line at ${width}px`);
 	await card.screenshot({ path: `${shots}/feed-${width}.png` });
 }
 
@@ -161,9 +163,13 @@ await page.waitForFunction(() => document.activeElement?.classList.contains('hs-
 check(true, 'Keyboard focus on a minion shows its card');
 await page.keyboard.press('Escape');
 check(await preview.isHidden(), 'Escape hides the card');
-await page.locator('.hs-bgg-card').first().locator('.hs-bgg-button:not(.hs-bgg-button--quiet)').click();
-await page.waitForURL(/\/battleground\/games\/[0-9a-f]{8}\/$/);
-check(page.url().endsWith(`/battleground/games/${fixture.first.slice(0, 8)}/`), 'Button opens the game page');
+const pathButton = page.locator('.hs-bgg-card').first().locator('.hs-bgg-button:not(.hs-bgg-button--quiet)');
+check((await pathButton.getAttribute('target')) === '_blank' && (await pathButton.getAttribute('rel')) === 'noopener', 'The path button opens a new tab');
+const [gameTab] = await Promise.all([page.waitForEvent('popup'), pathButton.click()]);
+await gameTab.waitForURL(/\/battleground\/games\/[0-9a-f]{8}\/$/).catch(() => {});
+check(gameTab.url().endsWith(`/battleground/games/${fixture.first.slice(0, 8)}/`) && page.url().endsWith('/battleground/games/'), 'Button opens the game page in a new tab and the feed stays: ' + gameTab.url());
+await gameTab.close().catch(() => {});
+await page.goto(`${base}/battleground/games/${fixture.first.slice(0, 8)}/`);
 const gameHead = await head();
 check(gameHead.marker && gameHead.canonical.length === 1 && gameHead.canonical[0] === `${base}/battleground/games/${fixture.first.slice(0, 8)}/` && gameHead.description.startsWith('Партия на Полях сражений'), 'SEO plugin prints the game canonical and description');
 check(gameHead.ogTitle.startsWith('Грибомант Флургл') && gameHead.ogDescription.startsWith('Партия на Полях сражений'), 'Social title and description of the game page');
@@ -274,6 +280,32 @@ for (const [from, to] of [['/battleground/games', '/battleground/games/'], ['/ba
 // Article embed and the editor tools.
 const article = await page.goto(fixture.article);
 check(article.status() === 200 && await page.locator('.hs-bgg-embed .hs-bgg-card').count() === 1 && await page.locator('.hs-bgg-embed .hs-bgg-m').count() === 7, 'An article shows the embedded game card');
+await page.setViewportSize({ width: 768, height: 1000 });
+const compactCard = await page.locator('.hs-bgg-embed .hs-bgg-card').evaluate(el => ({
+	width: Math.round(el.getBoundingClientRect().width),
+	buttons: [...el.querySelectorAll('.hs-bgg-card__foot .hs-bgg-button')].map(link => Math.round(link.getBoundingClientRect().top)),
+	tiles: [...el.querySelectorAll('.hs-bgg-card__chrono .hs-bgg-tile')].map(tile => Math.round(tile.getBoundingClientRect().top)),
+	// Every word of a tile name sits on one line (soft wraps do not show in innerText).
+	words: [...el.querySelectorAll('.hs-bgg-tile__name')].every(name => {
+		const text = name.firstChild;
+		let start = 0;
+		return text.textContent.split(' ').every(word => {
+			const range = document.createRange();
+			range.setStart(text, start);
+			range.setEnd(text, start + word.length);
+			start += word.length + 1;
+			return new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size <= 1;
+		});
+	}),
+	zoom: getComputedStyle(el.querySelector('.hs-bgg-tile__art img')).transform,
+}));
+check(compactCard.buttons.length === 2 && compactCard.buttons[0] === compactCard.buttons[1] && new Set(compactCard.tiles).size <= 2, 'In an article column the picks are compact and both buttons share one line: ' + JSON.stringify(compactCard));
+check(compactCard.words && compactCard.zoom.startsWith('matrix(1.5'), 'Tile names do not break inside words; timewarped art is cropped past its white margins');
+await page.setViewportSize({ width: 390, height: 900 });
+const iconButton = await page.locator('.hs-bgg-embed .hs-bgg-button--quiet').boundingBox();
+check(iconButton.width >= 44 && iconButton.height >= 44, 'The icon download button is a 44px target: ' + JSON.stringify(iconButton));
+await page.locator('.hs-bgg-embed').screenshot({ path: `${shots}/embed-768.png` });
+await page.setViewportSize({ width: 1440, height: 1000 });
 const embedStyle = await page.locator('.hs-bgg-embed .hs-bgg-card').evaluate(el => ({ radius: getComputedStyle(el).borderTopLeftRadius, list: getComputedStyle(el.querySelector('.hs-bgg-board')).listStyleType, name: el.querySelector('.hs-bgg-card__name').tagName }));
 check(embedStyle.radius === '14px' && embedStyle.list === 'none' && embedStyle.name === 'H3', 'The embed keeps its styles inside article content: ' + JSON.stringify(embedStyle));
 await page.locator('.hs-bgg-embed .hs-bgg-m__hit').first().hover();
