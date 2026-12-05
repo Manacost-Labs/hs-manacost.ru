@@ -285,11 +285,25 @@ const compactCard = await page.locator('.hs-bgg-embed .hs-bgg-card').evaluate(el
 	width: Math.round(el.getBoundingClientRect().width),
 	buttons: [...el.querySelectorAll('.hs-bgg-card__foot .hs-bgg-button')].map(link => Math.round(link.getBoundingClientRect().top)),
 	tiles: [...el.querySelectorAll('.hs-bgg-card__chrono .hs-bgg-tile')].map(tile => Math.round(tile.getBoundingClientRect().top)),
-	words: [...el.querySelectorAll('.hs-bgg-tile__name')].every(name => !/[а-яё]\n[а-яё]/i.test(name.innerText)),
+	// Every word of a tile name sits on one line (soft wraps do not show in innerText).
+	words: [...el.querySelectorAll('.hs-bgg-tile__name')].every(name => {
+		const text = name.firstChild;
+		let start = 0;
+		return text.textContent.split(' ').every(word => {
+			const range = document.createRange();
+			range.setStart(text, start);
+			range.setEnd(text, start + word.length);
+			start += word.length + 1;
+			return new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size <= 1;
+		});
+	}),
 	zoom: getComputedStyle(el.querySelector('.hs-bgg-tile__art img')).transform,
 }));
 check(compactCard.buttons.length === 2 && compactCard.buttons[0] === compactCard.buttons[1] && new Set(compactCard.tiles).size <= 2, 'In an article column the picks are compact and both buttons share one line: ' + JSON.stringify(compactCard));
 check(compactCard.words && compactCard.zoom.startsWith('matrix(1.5'), 'Tile names do not break inside words; timewarped art is cropped past its white margins');
+await page.setViewportSize({ width: 390, height: 900 });
+const iconButton = await page.locator('.hs-bgg-embed .hs-bgg-button--quiet').boundingBox();
+check(iconButton.width >= 44 && iconButton.height >= 44, 'The icon download button is a 44px target: ' + JSON.stringify(iconButton));
 await page.locator('.hs-bgg-embed').screenshot({ path: `${shots}/embed-768.png` });
 await page.setViewportSize({ width: 1440, height: 1000 });
 const embedStyle = await page.locator('.hs-bgg-embed .hs-bgg-card').evaluate(el => ({ radius: getComputedStyle(el).borderTopLeftRadius, list: getComputedStyle(el.querySelector('.hs-bgg-board')).listStyleType, name: el.querySelector('.hs-bgg-card__name').tagName }));
