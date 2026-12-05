@@ -1325,7 +1325,164 @@
     "BG36_730": 0,
     "BG37_005": 0,
     "BG22_402": 1287
-   }
+   },
+   "mainPlayerHeroPowersOverTurn": [
+    {
+     "turn": 0,
+     "value": 0
+    },
+    {
+     "turn": 1,
+     "value": 0
+    },
+    {
+     "turn": 2,
+     "value": 0
+    },
+    {
+     "turn": 3,
+     "value": 0
+    },
+    {
+     "turn": 4,
+     "value": 0
+    },
+    {
+     "turn": 5,
+     "value": 0
+    },
+    {
+     "turn": 6,
+     "value": 0
+    },
+    {
+     "turn": 7,
+     "value": 0
+    },
+    {
+     "turn": 8,
+     "value": 0
+    },
+    {
+     "turn": 9,
+     "value": 0
+    },
+    {
+     "turn": 10,
+     "value": 0
+    },
+    {
+     "turn": 11,
+     "value": 0
+    },
+    {
+     "turn": 12,
+     "value": 0
+    },
+    {
+     "turn": 13,
+     "value": 0
+    },
+    {
+     "turn": 14,
+     "value": 0
+    },
+    {
+     "turn": 15,
+     "value": 0
+    }
+   ],
+   "freezesOverTurn": [
+    {
+     "turn": 0,
+     "value": 0
+    },
+    {
+     "turn": 1,
+     "value": 0
+    },
+    {
+     "turn": 2,
+     "value": 0
+    },
+    {
+     "turn": 3,
+     "value": 0
+    },
+    {
+     "turn": 4,
+     "value": 0
+    },
+    {
+     "turn": 5,
+     "value": 1
+    },
+    {
+     "turn": 6,
+     "value": 0
+    },
+    {
+     "turn": 7,
+     "value": 0
+    },
+    {
+     "turn": 8,
+     "value": 1
+    },
+    {
+     "turn": 9,
+     "value": 0
+    },
+    {
+     "turn": 10,
+     "value": 0
+    },
+    {
+     "turn": 11,
+     "value": 0
+    },
+    {
+     "turn": 12,
+     "value": 0
+    },
+    {
+     "turn": 13,
+     "value": 0
+    },
+    {
+     "turn": 14,
+     "value": 0
+    },
+    {
+     "turn": 15,
+     "value": 0
+    }
+   ],
+   "tripleTimings": [
+    {
+     "tierOfTripledMinion": 6,
+     "turn": 4
+    },
+    {
+     "tierOfTripledMinion": 6,
+     "turn": 5
+    },
+    {
+     "tierOfTripledMinion": 6,
+     "turn": 5
+    },
+    {
+     "tierOfTripledMinion": 6,
+     "turn": 7
+    }
+   ],
+   "heroesOffered": [
+    "TB_BaconShop_HERO_36",
+    "TB_BaconShop_HERO_39_SKIN_F",
+    "TB_BaconShop_HERO_55_SKIN_E",
+    "TB_BaconShop_HERO_72"
+   ],
+   "totalEnemyMinionsKilled": 69
   }
  }
 }

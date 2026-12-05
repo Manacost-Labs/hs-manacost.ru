@@ -1,0 +1,41 @@
+{
+  "name": "hearthstonejson-art",
+  "owner": "hs-bg-games MU plugin (share picture)",
+  "purpose": "Card art for the server-drawn share picture of a Battlegrounds game (/battleground/games/{id}/share/), also used as the game page og:image.",
+  "direction": "outbound",
+  "endpoints": {
+    "art": "https://art.hearthstonejson.com/v1/256x/{card-id}.webp; fetched by the server only while a missing picture is drawn; honours WP_HTTP_BLOCK_EXTERNAL / WP_ACCESSIBLE_HOSTS through wp_safe_remote_get",
+    "pages": "The feed and game pages keep loading art and rendered cards in the reader's browser, as before; the server never fetches those"
+  },
+  "authentication": "None. GET without credentials, cookies or user identifiers, User-Agent hs-manacost-bg-share/{version}.",
+  "data_classes": [
+    "public card identifiers",
+    "safe operational outcome"
+  ],
+  "timeout_seconds": 5,
+  "retry": {
+    "max_attempts": 1,
+    "backoff": "No in-request retry. A picture drawn without some art is served but not kept, so the next request for it tries again; one drawing per picture at a time (60-second lock)."
+  },
+  "idempotency": "Read-only GET. Card ids are checked against [A-Za-z0-9_]{1,64}; answers must be HTTP 200 image/webp under 1 MiB, without redirects, before they are written to wp-content/cache/hs-bg-games/art/.",
+  "rate_limit": "At most 11 art files per picture (hero, seven minions, three chronomal picks), within a 15-second budget; kept art is never fetched again until it is unused for 30 days. Pictures exist only for stored or pinned games (at most 740).",
+  "observability": {
+    "hook": "hs_bg_games_share_art",
+    "fields": [
+      "safe outcome code (transport or http_{status})"
+    ],
+    "excluded": [
+      "card identifiers",
+      "user identity",
+      "response body"
+    ]
+  },
+  "degradation": "Missing art leaves the dark portrait plate and the frame; the picture is still served. A busy drawing answers 503 with Retry-After: 30. Pages never wait for the picture.",
+  "disable_switch": {
+    "constant": "HS_BG_GAMES_SHARE_ENABLED",
+    "disabled_value": false,
+    "owner": "site operator"
+  },
+  "privacy": "Only public card ids leave the server. No cookies, tracking, storage or personal data.",
+  "rollback": "Revert the plugin release through the normal pipeline. Cached pictures and art in wp-content/cache/hs-bg-games/ are disposable and may be deleted at any time."
+}

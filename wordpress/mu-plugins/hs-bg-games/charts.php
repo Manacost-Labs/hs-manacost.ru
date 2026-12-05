@@ -27,46 +27,11 @@ final class HS_BG_Games_Charts {
 		}
 		$charts = self::power( $stats, is_array( $game['tiers'] ) ? $game['tiers'] : array() )
 			. self::health( $series, HS_BG_Games_Render::hero_name( $game ) )
+			. self::powers( $series, is_string( $game['power'] ?? null ) ? $game['power'] : '' )
 			. self::economy( $series )
 			. self::damage( $series );
 		return '<section class="hs-bgg-section" id="stats"><h2 class="hs-bgg-section__title">Статистика партии</h2>'
-			. self::figures( $series, $stats ) . '<div class="hs-bgg-charts">' . $charts . '</div></section>';
-	}
-
-	/**
-	 * Stat tiles: rating change, final board strength, purchases, rerolls, best streak.
-	 *
-	 * @param array<string, mixed> $series Stored series.
-	 * @param array<int, int>      $stats  Board strength per turn.
-	 */
-	private static function figures( array $series, array $stats ): string {
-		$tiles = '';
-		$mmr   = self::ints( $series['mmr'] ?? null );
-		if ( 2 === count( $mmr ) ) {
-			$delta  = $mmr[1] - $mmr[0];
-			$tiles .= self::tile( 'Рейтинг после игры', self::number( $mmr[1] ), ( $delta >= 0 ? '+' : '−' ) . self::number( abs( $delta ) ) . ' за игру', $delta >= 0 ? 'up' : 'down' );
-		}
-		$tiles .= self::tile( 'Сила итогового стола', self::number( (int) end( $stats ) ), 'атака и здоровье всех существ', '' );
-		$tiles .= self::tile( 'Куплено существ', self::number( array_sum( self::ints( $series['bought'] ?? null ) ) ), 'за всю игру', '' );
-		$tiles .= self::tile( 'Обновлений таверны', self::number( array_sum( self::ints( $series['rerolls'] ?? null ) ) ), 'рероллов за игру', '' );
-		$streak = (int) ( $series['streak'] ?? 0 );
-		if ( $streak > 0 ) {
-			$tiles .= self::tile( 'Лучшая серия побед', (string) $streak, 'боёв подряд', '' );
-		}
-		return '<dl class="hs-bgg-figures">' . $tiles . '</dl>';
-	}
-
-	/**
-	 * One stat tile.
-	 *
-	 * @param string $label Label.
-	 * @param string $value Value.
-	 * @param string $note  Secondary line.
-	 * @param string $trend up|down|''.
-	 */
-	private static function tile( string $label, string $value, string $note, string $trend ): string {
-		return '<div class="hs-bgg-figure"><dt>' . esc_html( $label ) . '</dt><dd><span class="hs-bgg-figure__value">' . esc_html( $value ) . '</span>'
-			. '<span class="hs-bgg-figure__note' . ( '' !== $trend ? ' is-' . esc_attr( $trend ) : '' ) . '">' . esc_html( $note ) . '</span></dd></div>';
+			. HS_BG_Games_Figures::figures( $series, $stats ) . HS_BG_Games_Figures::offered( $series, (string) $game['hero'] ) . '<div class="hs-bgg-charts">' . $charts . '</div></section>';
 	}
 
 	/**
@@ -176,20 +141,66 @@ final class HS_BG_Games_Charts {
 	 * @param array<string, mixed> $series Stored series.
 	 */
 	private static function economy( array $series ): string {
-		$names  = array(
-			'bought'  => 'Куплено',
-			'sold'    => 'Продано',
-			'rerolls' => 'Рероллы',
+		return self::columns(
+			$series,
+			array(
+				'bought'  => 'Куплено',
+				'sold'    => 'Продано',
+				'rerolls' => 'Рероллы',
+			),
+			array( 'Покупки, продажи и рероллы', 'Сколько существ куплено и продано и сколько раз обновлена таверна на каждом ходу.' ),
+			''
 		);
+	}
+
+	/**
+	 * Hero power uses per turn, with the hero power card above the plot.
+	 *
+	 * @param array<string, mixed> $series Stored series.
+	 * @param string               $power  Most used hero power card, or ''.
+	 */
+	private static function powers( array $series, string $power ): string {
+		$uses = self::ints( $series['powers'] ?? null );
+		if ( array() === $uses || array_sum( $uses ) < 1 ) {
+			return '';
+		}
+		$total = array_sum( $uses );
+		$turns = count( array_filter( $uses ) );
+		$card  = '';
+		if ( '' !== $power ) {
+			$name = HS_BG_Games_Catalog::name( $power );
+			$name = '' === $name ? 'Сила героя' : $name;
+			$card = '<p class="hs-bgg-power" data-card="' . esc_attr( $power ) . '" tabindex="0"><span class="hs-bgg-crop hs-bgg-power__art"><img src="' . esc_url( HS_BG_Games_Render::art( $power ) ) . '" alt="" width="256" height="256" loading="lazy" decoding="async"></span>'
+				. '<span class="hs-bgg-power__name">' . esc_html( $name ) . '</span></p>';
+		}
+		return self::columns(
+			$series,
+			array( 'powers' => 'Сила героя' ),
+			array( 'Сила героя по ходам', 'Нажата ' . HS_BG_Games_Figures::times( $total ) . ' за ' . $turns . ' ' . HS_BG_Games_Figures::plural( $turns, 'ход', 'хода', 'ходов' ) . ': сколько раз за каждый ход.' ),
+			$card
+		);
+	}
+
+	/**
+	 * Per-turn columns of one or more series; several series are grouped and get a legend.
+	 *
+	 * @param array<string, mixed>        $series Stored series.
+	 * @param array<string, string>       $names  Series key => name, in color slot order.
+	 * @param array{0: string, 1: string} $text Title and note.
+	 * @param string                      $head   Markup above the plot.
+	 */
+	private static function columns( array $series, array $names, array $text, string $head ): string {
 		$values = array_map( static fn( string $key ): array => self::ints( $series[ $key ] ?? null ), array_combine( array_keys( $names ), array_keys( $names ) ) );
-		$turns  = count( $values['bought'] );
-		$top    = max( 1, max( array_map( static fn( array $row ): int => array() === $row ? 0 : max( $row ), $values ) ) );
-		$top    = (int) ( ceil( $top / 5 ) * 5 );
+		$first  = reset( $values );
+		$turns  = false === $first ? 0 : count( $first );
+		$top    = max( 1, ...array_values( array_map( static fn( array $row ): int => array() === $row ? 0 : max( $row ), $values ) ) );
+		$step   = $top > 5 ? max( 5, (int) ( ceil( $top / 4 / 5 ) * 5 ) ) : 1;
+		$top    = (int) ( ceil( $top / $step ) * $step );
 		if ( $turns < 2 ) {
 			return '';
 		}
 		$ticks = array();
-		for ( $value = 0; $value <= $top; $value += max( 5, (int) ( $top / 4 / 5 ) * 5 ) ) {
+		for ( $value = 0; $value <= $top; $value += $step ) {
 			$ticks[ $value ] = $value / $top * 100;
 		}
 		$columns = '';
@@ -211,13 +222,16 @@ final class HS_BG_Games_Charts {
 		}
 		$plot   = '<svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">' . self::grid( $ticks ) . '</svg>'
 			. '<ol class="hs-bgg-cols" style="--hs-bgg-turns:' . $turns . '">' . $columns . '</ol>';
-		$legend = '<ul class="hs-bgg-legend">';
-		$slot   = 1;
-		foreach ( $names as $name ) {
-			$legend .= '<li><span class="hs-bgg-key hs-bgg-s' . $slot . '"></span>' . esc_html( $name ) . '</li>';
-			++$slot;
+		$legend = '';
+		if ( count( $names ) > 1 ) {
+			$slot = 1;
+			foreach ( $names as $name ) {
+				$legend .= '<li><span class="hs-bgg-key hs-bgg-s' . $slot . '"></span>' . esc_html( $name ) . '</li>';
+				++$slot;
+			}
+			$legend = '<ul class="hs-bgg-legend">' . $legend . '</ul>';
 		}
-		return self::frame( 'Покупки, продажи и рероллы', 'Сколько существ куплено и продано и сколько раз обновлена таверна на каждом ходу.', self::plot( $plot, self::axis_labels( $ticks, false ), $turns, false ), $legend . '</ul>', self::table( array( 'Ход', 'Куплено', 'Продано', 'Рероллы' ), $rows ), '' );
+		return self::frame( $text[0], $text[1], self::plot( $plot, self::axis_labels( $ticks, false ), $turns, false ), $head . $legend, self::table( array_merge( array( 'Ход' ), array_values( $names ) ), $rows ), '' );
 	}
 
 	/**
@@ -394,7 +408,7 @@ final class HS_BG_Games_Charts {
 	 *
 	 * @param int $value Number.
 	 */
-	private static function number( int $value ): string {
+	public static function number( int $value ): string {
 		return number_format( $value, 0, ',', "\u{00A0}" );
 	}
 

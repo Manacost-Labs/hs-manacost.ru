@@ -17,7 +17,7 @@ final class HS_BG_Games_Seo {
 	private const DESCRIPTION = 'Лента свежих партий на Полях сражений Hearthstone: герой, хрономальные карты, итоговый стол и как он собирался на каждом уровне таверны.';
 
 	/** Social tags whose content is replaced in the head of these pages. */
-	private const SOCIAL = '/(<meta\s+(?:property|name)="(og:title|og:description|twitter:title|twitter:description)"\s+content=")[^"]*(")/i';
+	private const SOCIAL = '/(<meta\s+(?:property|name)="(og:title|og:description|og:image|og:image:width|og:image:height|og:image:alt|twitter:title|twitter:description|twitter:image|twitter:card)"\s+content=")[^"]*(")/i';
 
 	/**
 	 * Whether head_start() opened a buffer.
@@ -67,7 +67,7 @@ final class HS_BG_Games_Seo {
 	}
 
 	/**
-	 * Head markup with the Open Graph and Twitter title and description of this page.
+	 * Head markup with the Open Graph and Twitter title, description and (game pages) picture of this page.
 	 *
 	 * @param string $html Head markup.
 	 */
@@ -76,11 +76,22 @@ final class HS_BG_Games_Seo {
 		if ( ! is_array( $tags ) || ! isset( $tags['og:title'] ) ) {
 			return $html;
 		}
-		return (string) preg_replace_callback(
+		$html = (string) preg_replace_callback(
 			self::SOCIAL,
-			static fn( array $tag ): string => $tag[1] . esc_attr( (string) $tags[ strtolower( $tag[2] ) ] ) . $tag[3],
+			static fn( array $tag ): string => isset( $tags[ strtolower( $tag[2] ) ] ) ? $tag[1] . esc_attr( (string) $tags[ strtolower( $tag[2] ) ] ) . $tag[3] : $tag[0],
 			$html
 		);
+		if ( ! isset( $tags['og:image'] ) || 1 === preg_match( '/<meta\s+property="og:image"/i', $html ) ) {
+			return $html;
+		}
+		// No site picture to replace: the game picture is added inside the SEO block, or at the end.
+		$added = '';
+		foreach ( array( 'og:image', 'og:image:width', 'og:image:height', 'og:image:alt' ) as $key ) {
+			$added .= '<meta property="' . $key . '" content="' . esc_attr( (string) $tags[ $key ] ) . '">' . "\n";
+		}
+		$added .= '<meta name="twitter:image" content="' . esc_attr( (string) $tags['twitter:image'] ) . '">' . "\n";
+		$close  = strpos( $html, '<!-- /IndexPilot' );
+		return false === $close ? $html . $added : substr( $html, 0, $close ) . $added . substr( $html, $close );
 	}
 
 	/**
@@ -219,6 +230,15 @@ final class HS_BG_Games_Seo {
 		}
 		$tags['og:url']  = (string) self::canonical( '' );
 		$tags['og:type'] = 'website';
+		$game            = HS_BG_Games_Page::current_game();
+		if ( null !== $game && HS_BG_Games_Share::enabled() ) {
+			$tags['og:image']        = HS_BG_Games_Share::url( $game );
+			$tags['og:image:width']  = '1200';
+			$tags['og:image:height'] = '630';
+			$tags['og:image:alt']    = 'Итоговый стол: ' . HS_BG_Games_Render::hero_name( $game );
+			$tags['twitter:image']   = $tags['og:image'];
+			$tags['twitter:card']    = 'summary_large_image';
+		}
 		return $tags;
 	}
 

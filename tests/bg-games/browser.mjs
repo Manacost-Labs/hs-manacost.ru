@@ -39,9 +39,28 @@ const feedHead = await head();
 check(feedHead.marker && feedHead.canonical.length === 1 && feedHead.canonical[0] === `${base}/battleground/games/` && feedHead.description.startsWith('Лента свежих партий'), 'SEO plugin prints the feed canonical and description');
 check(feedHead.ogTitle.startsWith('Игры на Полях сражений') && feedHead.twitterTitle === feedHead.ogTitle && feedHead.ogDescription.startsWith('Лента свежих партий'), 'Social title and description of the feed, not the home page');
 check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Игры на Полях сражений', 'One page heading');
-check(await page.locator('.hs-bgg-masthead__art').evaluate(i => i.complete && i.naturalWidth > 0) && (await page.locator('.hs-bgg-masthead__stats').textContent()).includes('партий в ленте12'), 'Masthead with art and archive size');
+check(await page.locator('.hs-bgg-head__art').evaluate(i => i.complete && i.naturalWidth > 0) && (await page.locator('.hs-bgg-head__stats').textContent()).includes('12 партий в ленте'), 'Heading band with art and archive size');
+check((await page.locator('.hs-bgg-head__crumbs').textContent()).replace(/\s+/g, ' ').includes('Главная') && !(await page.locator('.hs-bgg-head').textContent()).includes('средний рейтинг') && !(await page.locator('.hs-bgg-head').textContent()).includes('Наведите'), 'Heading band in the category style, without extra text');
+const band = await page.locator('.hs-bgg-head').evaluate(el => { const r = el.getBoundingClientRect(); const c = document.querySelector('.td-main-content-wrap .td-container').getBoundingClientRect(); return { width: r.width, content: c.width, radius: getComputedStyle(el).borderTopLeftRadius }; });
+check(band.width > band.content && band.radius === '0px', 'The band spans the page like the category pages: ' + JSON.stringify(band));
+check(await page.locator('.hs-bgg-copy').count() === 10 && await page.locator('.hs-bgg-copy:visible').count() === 0, 'Shortcode buttons stay hidden for visitors');
 check(await page.locator('.hs-bgg__source').count() === 0 && !(await page.locator('#hs-bg-games').textContent()).includes('Партии из архива Firestone'), 'No source line');
 check(await page.locator('.hs-bgg-filter').count() === 3, 'Hero, type and rating filters');
+// Heroes: a dropdown with portraits; Escape or a click elsewhere closes it.
+const drop = page.locator('details.hs-bgg-drop');
+check(await drop.locator('.hs-bgg-drop__list').isHidden(), 'Hero list is closed');
+await drop.locator('summary').click();
+check(await drop.locator('.hs-bgg-drop__list').isVisible() && await drop.locator('.hs-bgg-drop__list .hs-bgg-opt').count() === 3, 'Hero list opens with every hero');
+await page.keyboard.press('Escape');
+check(await drop.locator('.hs-bgg-drop__list').isHidden(), 'Escape closes the hero list');
+await drop.locator('summary').click();
+await page.locator('.hs-bgg-head__title').click();
+check(await drop.locator('.hs-bgg-drop__list').isHidden(), 'A click elsewhere closes the hero list');
+await drop.locator('summary').click();
+await drop.locator('.hs-bgg-drop__list .hs-bgg-opt').nth(2).click();
+await page.waitForURL(/\?hero=/);
+check(await page.locator('.hs-bgg-card').count() > 0 && await page.locator('.hs-bgg-drop__toggle .hs-bgg-opt__art').count() === 1, 'Choosing a hero filters the feed and shows the hero in the toggle');
+await page.goto(`${base}/battleground/games/`);
 check(!(await page.locator('body').getAttribute('class')).includes('error404'), 'No 404 body class');
 const robots = await page.locator('meta[name="robots"]').getAttribute('content').catch(() => '');
 check(!String(robots).includes('noindex'), 'First page is indexable');
@@ -104,6 +123,21 @@ await page.keyboard.press('Escape');
 await page.waitForFunction(() => !document.querySelector('dialog[open]'));
 check(true, 'Escape closes the lightbox');
 
+// The share picture: a download on the card, drawn on first request.
+const shareUrl = `${base}/battleground/games/${fixture.first.slice(0, 8)}/share/`;
+const [download] = await Promise.all([page.waitForEvent('download'), card.locator('.hs-bgg-button--quiet').click()]);
+check(download.suggestedFilename() === `manacost-bg-${fixture.first.slice(0, 8)}.jpg`, 'Download offers the picture file');
+let picture = await context.request.get(shareUrl);
+for (let attempt = 0; attempt < 10 && picture.status() === 503; attempt++) {
+	await page.waitForTimeout(1000);
+	picture = await context.request.get(shareUrl);
+}
+check(picture.status() === 200 && picture.headers()['content-type'] === 'image/jpeg' && (await picture.body()).length > 20000, `Picture answers a JPEG: ${picture.status()} ${picture.headers()['content-type']} ${(await picture.body()).length}`);
+const size = await page.evaluate(async (url) => { const image = new Image(); image.src = url; await image.decode(); return [image.naturalWidth, image.naturalHeight]; }, shareUrl);
+check(size[0] === 1200 && size[1] === 630, 'Picture is 1200×630');
+writeFileSync(`${shots}/share.jpg`, await picture.body());
+check((await context.request.get(`${base}/battleground/games/deadbeef/share/`)).status() === 404, 'No picture for an unknown game');
+
 // Filters: links narrow the feed and stay out of the index.
 await page.locator('.hs-bgg-filter').nth(1).getByRole('link', { name: /Пираты/ }).click();
 await page.waitForURL(/\?type=pirate$/);
@@ -117,7 +151,7 @@ check(await page.locator('.hs-bgg-card').count() === fixture.pirates, 'Filters c
 await page.locator('.hs-bgg-filters__summary a').click();
 await page.waitForURL(/\/battleground\/games\/$/);
 check(await page.locator('.hs-bgg-card').count() === 10, 'Reset returns the whole feed');
-await page.locator('.hs-bgg-masthead').scrollIntoViewIfNeeded();
+await page.locator('.hs-bgg-head').scrollIntoViewIfNeeded();
 await page.screenshot({ path: `${shots}/view-feed-1440.png` });
 
 // Keyboard: a focused minion shows its card; the button opens the game page.
@@ -127,12 +161,19 @@ await page.waitForFunction(() => document.activeElement?.classList.contains('hs-
 check(true, 'Keyboard focus on a minion shows its card');
 await page.keyboard.press('Escape');
 check(await preview.isHidden(), 'Escape hides the card');
-await page.locator('.hs-bgg-card').first().locator('.hs-bgg-button').click();
+await page.locator('.hs-bgg-card').first().locator('.hs-bgg-button:not(.hs-bgg-button--quiet)').click();
 await page.waitForURL(/\/battleground\/games\/[0-9a-f]{8}\/$/);
 check(page.url().endsWith(`/battleground/games/${fixture.first.slice(0, 8)}/`), 'Button opens the game page');
 const gameHead = await head();
 check(gameHead.marker && gameHead.canonical.length === 1 && gameHead.canonical[0] === `${base}/battleground/games/${fixture.first.slice(0, 8)}/` && gameHead.description.startsWith('Партия на Полях сражений'), 'SEO plugin prints the game canonical and description');
 check(gameHead.ogTitle.startsWith('Грибомант Флургл') && gameHead.ogDescription.startsWith('Партия на Полях сражений'), 'Social title and description of the game page');
+check((await page.locator('meta[property="og:image"]').getAttribute('content')) === `${base}/battleground/games/${fixture.first.slice(0, 8)}/share/`, 'Game page shares its picture');
+check(await page.locator('.hs-bgg-actions .hs-bgg-button--quiet').count() === 1, 'Game page offers the picture download');
+check(await page.locator('.hs-bgg-offered .hs-bgg-offer').count() === 4 && await page.locator('.hs-bgg-offer.is-chosen').count() === 1, 'Heroes offered at the start, the chosen one marked');
+check(await page.locator('.hs-bgg-power').count() === 1 && (await page.locator('.hs-bgg-chart').filter({ hasText: 'Сила героя по ходам' }).locator('.hs-bgg-cols li').count()) === 14, 'Hero power chart with a column per turn');
+check((await page.locator('.hs-bgg-figures').textContent()).includes('Тройки') && (await page.locator('.hs-bgg-figures').textContent()).includes('Убито существ соперников'), 'Triples and kills figures');
+const compact = await page.locator('.hs-bgg-group--chrono .hs-bgg-tile').evaluateAll(tiles => tiles.map(tile => tile.getBoundingClientRect().width));
+check(compact.length > 0 && compact.every(width => width <= 290), 'Chronomal tiles in the path are compact: ' + compact.join(','));
 
 // Game page.
 check((await page.title()).startsWith('Грибомант Флургл: путь к итоговому столу'), 'Game page title');
@@ -141,8 +182,8 @@ const gameRobots = await page.locator('meta[name="robots"]').getAttribute('conte
 check(gameRobots.includes('noindex') && gameRobots.includes('follow'), 'Game page is noindex, follow');
 check(await page.locator('.hs-bgg-tier').count() === 6, 'Six tavern tiers');
 check(await page.locator('.hs-bgg-jump a').count() === 4, 'Jump links to every section');
-check(await page.locator('.hs-bgg-figure').count() === 5 && (await page.locator('.hs-bgg-figures').textContent()).includes('+300 за игру'), 'Key figures with the rating change');
-check(await page.locator('.hs-bgg-chart').count() === 4 && await page.locator('.hs-bgg-chart details table').count() === 4, 'Four charts, each with a table view');
+check(await page.locator('.hs-bgg-figure').count() === 8 && (await page.locator('.hs-bgg-figures').textContent()).includes('+300 за игру'), 'Key figures with the rating change');
+check(await page.locator('.hs-bgg-chart').count() === 5 && await page.locator('.hs-bgg-chart details table').count() === 5, 'Five charts, each with a table view');
 const strength = page.locator('.hs-bgg-chart').first().locator('.hs-bgg-plot__area');
 await strength.scrollIntoViewIfNeeded();
 await page.waitForTimeout(200);
@@ -193,7 +234,10 @@ await touch.locator('dialog[open] .hs-lightbox__close').tap();
 await touch.waitForFunction(() => !document.querySelector('dialog[open]'));
 check(true, 'The lightbox closes');
 check(await overflow(touch) <= 0 && await touch.locator('.hs-bgg-filter__options').first().evaluate(el => el.scrollWidth >= el.clientWidth), 'Filters scroll inside their rows on a phone');
-await touch.locator('.hs-bgg-masthead').scrollIntoViewIfNeeded();
+await touch.locator('details.hs-bgg-drop summary').tap();
+check(await overflow(touch) <= 0 && await touch.locator('.hs-bgg-drop__list').evaluate(el => el.getBoundingClientRect().right <= document.documentElement.clientWidth), 'The open hero list fits a phone');
+await touch.locator('details.hs-bgg-drop summary').tap();
+await touch.locator('.hs-bgg-head').scrollIntoViewIfNeeded();
 await touch.screenshot({ path: `${shots}/view-feed-phone.png` });
 await touch.goto(`${base}/battleground/games/${fixture.first.slice(0, 8)}/`);
 check(await overflow(touch) <= 0, 'Game page fits a phone');
@@ -226,6 +270,32 @@ for (const [from, to] of [['/battleground/games', '/battleground/games/'], ['/ba
 	const redirect = await context.request.get(`${base}${from}`, { maxRedirects: 0 });
 	check(redirect.status() === 301 && new URL(redirect.headers().location, base).pathname === to, `${from} redirects to ${to}`);
 }
+
+// Article embed and the editor tools.
+const article = await page.goto(fixture.article);
+check(article.status() === 200 && await page.locator('.hs-bgg-embed .hs-bgg-card').count() === 1 && await page.locator('.hs-bgg-embed .hs-bgg-m').count() === 7, 'An article shows the embedded game card');
+const embedStyle = await page.locator('.hs-bgg-embed .hs-bgg-card').evaluate(el => ({ radius: getComputedStyle(el).borderTopLeftRadius, list: getComputedStyle(el.querySelector('.hs-bgg-board')).listStyleType, name: el.querySelector('.hs-bgg-card__name').tagName }));
+check(embedStyle.radius === '14px' && embedStyle.list === 'none' && embedStyle.name === 'H3', 'The embed keeps its styles inside article content: ' + JSON.stringify(embedStyle));
+await page.locator('.hs-bgg-embed .hs-bgg-m__hit').first().hover();
+await page.waitForFunction(() => !document.querySelector('.hs-bgg-preview').hidden);
+check(true, 'Card preview works in the article');
+check(await overflow(page) <= 0, 'The embed fits the article');
+await page.locator('.hs-bgg-embed').screenshot({ path: `${shots}/embed-1440.png` });
+const editor = await browser.newContext({ viewport: { width: 1440, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'] });
+const admin = await editor.newPage();
+admin.on('pageerror', e => report.errors.push(e.message));
+await admin.goto(`${base}/wp-login.php`);
+await admin.locator('#user_login').fill(env.WP_TEST_ADMIN_USER);
+await admin.locator('#user_pass').fill(env.WP_TEST_ADMIN_PASSWORD);
+await Promise.all([admin.waitForURL(/wp-admin/), admin.locator('#wp-submit').click()]);
+await admin.goto(`${base}/battleground/games/`);
+await admin.waitForFunction(() => document.querySelectorAll('.hs-bgg-copy:not([hidden])').length === 10);
+check(true, 'Editors see the shortcode buttons');
+await admin.locator('.hs-bgg-copy').first().click();
+await admin.waitForFunction(() => document.querySelector('.hs-bgg-copy .hs-bgg-copy__text').textContent === 'Скопировано');
+check((await admin.evaluate(() => navigator.clipboard.readText())) === `[hs_bg_game id="${fixture.first.slice(0, 8)}"]`, 'The button copies the shortcode');
+await admin.locator('.hs-bgg-card').first().screenshot({ path: `${shots}/feed-editor-1440.png` });
+await editor.close();
 
 check(report.errors.length === 0, 'No page errors: ' + report.errors.join('; '));
 writeFileSync('.artifacts/bg-games/report.json', JSON.stringify(report, null, 2));

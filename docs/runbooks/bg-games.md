@@ -2,18 +2,25 @@
 
 `wordpress/mu-plugins/hs-bg-games.php` serves two kinds of pages:
 
-- `/battleground/games/` — a masthead over Battlegrounds art with the archive size,
-  filters by hero, minion type and rating (plain links `?hero=…&type=…&rating=…` with
-  counts; filtered selections are `noindex, follow` with the canonical on the feed), and
-  game cards: hero with rating and minion type badges, the final board on a transparent
-  background and the chronomal picks. Ten games per page (`/page/N/`, `noindex, follow`).
+- `/battleground/games/` — a heading band like the site's category pages (breadcrumbs, title,
+  one line, number of games and last update over Battlegrounds art), filters by hero (a
+  dropdown with portraits), minion type and rating (plain links `?hero=…&type=…&rating=…`
+  with counts; filtered selections are `noindex, follow` with the canonical on the feed),
+  and game cards: hero with rating and minion type badges, the final board on a transparent
+  background, the chronomal picks, «Скачать картинку» and the way to the game page. Ten
+  games per page (`/page/N/`, `noindex, follow`).
 - `/battleground/games/{first 8 characters of the review id}/` — the game page: jump links,
-  the final board, chronomal picks as rendered cards, «Статистика партии» (rating change,
-  final strength, purchases, rerolls, best streak and four charts with table views:
-  board strength on a log axis with tavern upgrades, health and armor of all eight heroes,
-  purchases/sales/rerolls per turn, minions that dealt the most damage) and the path by
-  tavern tier. Game pages are `noindex, follow`; a game leaves the stored window (newest 60)
-  after a few days and its URL then answers 404.
+  the picture download, the final board, chronomal picks as rendered cards, «Статистика
+  партии» (rating change, final strength, purchases, rerolls, best streak, triples, enemy
+  minions killed, tavern freezes, the heroes offered at the start and up to five charts with
+  table views: board strength on a log axis with tavern upgrades, health and armor of all
+  eight heroes, hero power uses per turn with the hero power card, purchases/sales/rerolls
+  per turn, minions that dealt the most damage) and the path by tavern tier. Game pages are
+  `noindex, follow`; a game leaves the stored window (newest 240, about three days) and its
+  URL then answers 404, unless an article embeds it.
+- `/battleground/games/{id}/share/` — the share picture (1200×630 JPEG): hero, rating,
+  minion type, the final board drawn from the same sprites, chronomal picks and the page
+  address. It is the `og:image` of the game page.
 
 Hover or keyboard focus on a minion, chronomal card or purchase shows its rendered card;
 a click or tap opens it in the site lightbox (`hs_manacost_lightbox_should_enqueue`
@@ -27,6 +34,15 @@ IndexPilot resolves these virtual pages as the home page and has no filter for s
 `HS_BG_Games_Seo` replaces the `og:`/`twitter:` title and description in the printed head of
 these pages only, and points the JSON-LD page node at the canonical (`indexpilot_schema_graph`).
 
+Editors (users who can `edit_posts`) see «Скопировать шорткод» on every card and game page;
+it copies `[hs_bg_game id="ba83a873"]`, which shows the game card inside an article. The
+buttons ship hidden in the cached HTML; `editor.js` asks `admin-ajax.php?action=hs_bg_games_editor`
+(signed-in users only, no `nopriv` handler) before showing them. An embedded game is copied
+into the non-autoloaded option `hs_bg_games_pinned` (at most 500) when the article is saved
+or first shown, so the card and its game page keep working after the game leaves the feed.
+Styles are scoped with `:is(#hs-bg-games, .hs-bgg-embed)`, which keeps ID specificity over
+the theme's article styles; assets load only on articles that contain the shortcode.
+
 Only games with a real final board are shown: the last board snapshot must be from the
 last or second-to-last turn and the board must total at least 500 attack plus health.
 Archives that stopped recording boards early are skipped for good before their replay is
@@ -34,21 +50,30 @@ downloaded; already stored ones are hidden when the feed is read.
 
 ## Data flow
 
-1. WP-Cron `hs_bg_games_sync` (every 15 minutes) reads
-   `/v1/battlegrounds/matches?complete=true&limit=30` through `Manacost_Koloda_API`.
-2. For at most three new matches per run it reads the match JSON (hero, final board,
+1. WP-Cron `hs_bg_games_sync` (every 15 minutes; on production the system cron runner calls
+   due events every minute) reads `/v1/battlegrounds/matches?complete=true&limit=100`
+   through `Manacost_Koloda_API`, plus the next two pages (`offset`) while the feed has
+   fewer than 240 games, so history fills up. The source publishes about 80–100 complete
+   games a day; one run imports up to six (40-second budget), 24 an hour.
+2. For each new match it reads the match JSON (hero, final board,
    `post_match.boardHistory`, `post_match.tavernTimings`) and downloads the replay ZIP.
 3. `HS_BG_Games_Replay` streams `replay.xml` once: a purchase is a drag-to-buy play
    (`TB_BaconShop_DragBuy`, `TB_BaconShop_DragBuy_Spell`) at the player's tavern tier
    (tag 1377); a chronomal pick is a main-player choice whose source is the Black Market
    (`BG34_BlackMarket`). Counts were checked against `minionsBoughtOverTurn` on six real games.
-4. `HS_BG_Games_Summary` stores a compact record (about 6 KB) in the non-autoloaded
-   option `hs_bg_games_feed` (newest 60 games). The temporary archive is always deleted.
+   The hero power is the main player's most used `HERO_POWER` entity (CARDTYPE 10,
+   CONTROLLER = the player); per-turn uses match `mainPlayerHeroPowersOverTurn` on a real game.
+4. `HS_BG_Games_Summary` stores a compact record (about 7.5 KB) in the non-autoloaded
+   option `hs_bg_games_feed` (newest 240 games, about 1.8 MB). The temporary archive is always
+   deleted. Series version 2 adds hero power uses, freezes, triples, offered heroes and kills;
+   battle results, face-offs and lobby positions from Firestone are not used (turns out of
+   order and missing results on real games).
 5. `HS_BG_Games_Catalog` keeps Russian names and base stats (golden variants included)
    in `hs_bg_games_catalog`, refreshed from `/api/v1/cards`, `/api/v1/timewarped-cards`
    and `/api/v1/heroes` at most 8 pages per run, once a day after a full cycle.
-6. Games stored before the charts get their per-turn series from the match JSON
-   (`backfill`, eight per run, no replay download). Cards the library pages do not list
+6. Games stored before the charts or with an older series version get their per-turn series
+   from the match JSON (`backfill`, eight per run, no replay download). Hero power names come
+   from the hero records of `/api/v1/heroes` (`hero_power.card`). Cards the library pages do not list
    (new timewarped cards) are looked up one by one, ten per run; misses are remembered for
    a week. Unknown timewarped hero powers are labelled «Хрономальная сила героя».
 7. After new games or series are stored, WP Rocket copies of the feed are purged on the
@@ -68,9 +93,23 @@ tavern tier shields are copies of `wordpress/plugins/hs-tooltip/bg_icon/tier{N}.
 rating crown is the Battlegrounds emblem from Hearthstone Wiki used as a mask, and a minion
 type badge shows the reference minion Firestone uses for that type.
 
+## Share picture
+
+`HS_BG_Games_Share` serves `/battleground/games/{id}/share/` on `template_redirect`
+(priority 1, before page caches buffer). A missing picture is drawn with GD
+(`HS_BG_Games_Share_Image`, about 0.1–0.3 s with cached art) from the plugin's sprites,
+bundled fonts (`assets/fonts`: Roboto subsets under the OFL, Belwe digits) and card art
+fetched from `https://art.hearthstonejson.com/v1/256x/{id}.webp` (5-second timeout, 1 MB
+cap, no redirects, a 15-second budget per picture, one drawing per picture at a time).
+Pictures and art are kept in `wp-content/cache/hs-bg-games/`; a picture with missing art is
+served but not kept. The import job removes files unused for 30 days. `HS_BG_GAMES_SHARE_ENABLED`
+set to `false` in `wp-config.php` removes the download button, the `og:image` and the route.
+
 ## Operations
 
 - First fill or a manual run (matches, catalog pages): `wp eval 'print_r( HS_BG_Games_Sync::run( 10, 25 ) );'`.
+  Repeat to fill history faster than the cron does; each run stops after 40 seconds.
+- Daily flow check: `wp eval '$f = HS_BG_Games_Sync::feed(); echo count( $f["games"] ), " games, newest ", wp_date( "j F H:i", $f["games"][0]["played_at"] ), "\n";'`.
 - Switch off the page and the import without a deploy: `wp option update hs_bg_games_disabled 1`
   (the route falls back to WordPress and the cron event is cleared); delete the option to restore.
 - Reset the stored feed: `wp option delete hs_bg_games_feed` (the next run refills it).
@@ -84,6 +123,8 @@ python3 -m unittest tests.test_bg_games tests.test_koloda_api -v
 bash ops/integration/bg-games.sh
 ```
 
-The integration run seeds twelve games built from a real match and its parsed replay,
-then checks both routes, titles, robots, minion layers, the click and keyboard path from
-the feed to a game page, 320–1440 px layouts, pagination and 404 answers in the Newspaper theme.
+The integration run seeds twelve games built from a real match and its parsed replay and an
+article that embeds one, then checks both routes, titles, robots, minion layers, the hero
+dropdown, the share picture and its download, the click and keyboard path from the feed to a
+game page, the article embed, the editor shortcode button for a signed-in administrator,
+320–1440 px layouts, pagination and 404 answers in the Newspaper theme.

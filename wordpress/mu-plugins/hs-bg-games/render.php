@@ -14,10 +14,13 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_BG_Games_Render {
 
-	private const ART_BASE    = 'https://art.hearthstonejson.com/v1/256x/';
-	private const CARD_BASE   = 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/';
-	private const REPLAY_BASE = 'https://replays.firestoneapp.com/?reviewId=';
-	private const MAX_BUYS    = 40;
+	private const ART_BASE      = 'https://art.hearthstonejson.com/v1/256x/';
+	private const CARD_BASE     = 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/';
+	private const REPLAY_BASE   = 'https://replays.firestoneapp.com/?reviewId=';
+	private const ICON_GAMES    = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12v12H2V2zm1.5 1.5v9h9v-9h-9zM5 5h6v1.5H5V5zm0 3h6v1.5H5V8zm0 3h4v1.5H5V11z"/></svg>';
+	private const ICON_COPY     = '<svg class="hs-bgg-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1h9v11H5V1zm1.5 1.5v8h6v-8h-6zM2 4h1.5v10.5H11V16H2V4z"/></svg>';
+	private const ICON_DOWNLOAD = '<svg class="hs-bgg-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7.25 1h1.5v8.2l2.7-2.7 1.05 1.05L8 12.06 3.5 7.55 4.55 6.5l2.7 2.7V1zM2 13.5h12V15H2v-1.5z"/></svg>';
+	private const ICON_TIME     = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0zm0 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM7.25 3.5h1.5v4.2l2.9 1.7-.75 1.3-3.65-2.1V3.5z"/></svg>';
 
 	/**
 	 * Minion types: Russian label and the minion whose portrait stands for the type
@@ -50,7 +53,7 @@ final class HS_BG_Games_Render {
 	 * @param int                        $found   Games matching the filter.
 	 */
 	public static function page( array $games, int $page, int $pages, int $updated, array $all, array $filter, int $found ): string {
-		$html = self::masthead( $all, $updated ) . HS_BG_Games_Filters::render( $all, $filter, $found );
+		$html = HS_BG_Games_Filters::render( $all, $filter, $found );
 		if ( array() === $all ) {
 			$html .= '<p class="hs-bgg__empty">Партии загружаются. Загляните через несколько минут.</p>';
 		} elseif ( array() === $games ) {
@@ -62,54 +65,88 @@ final class HS_BG_Games_Render {
 			}
 			$html .= '</ol>' . self::pager( $page, $pages, $filter );
 		}
-		return self::frame( $html );
+		return self::frame( $html, self::masthead( $all, $updated ) );
 	}
 
 	/**
-	 * Feed heading over Battlegrounds art, with the size of the archive.
+	 * Feed heading in the style of the site's category pages: art band, crumbs, title, one line and two counters.
 	 *
 	 * @param list<array<string, mixed>> $all     Every stored game.
 	 * @param int                        $updated Last import time.
 	 */
 	private static function masthead( array $all, int $updated ): string {
-		$ratings = array_filter( array_map( static fn( array $game ): int => (int) $game['rating'], $all ) );
-		$stats   = '';
-		if ( array() !== $all ) {
-			$stats .= '<div><dt>партий в ленте</dt><dd>' . count( $all ) . '</dd></div>';
+		$crumbs   = array( '<a href="' . esc_url( home_url( '/' ) ) . '">Главная</a>' );
+		$category = get_category_by_slug( 'polya-srazhenij' );
+		if ( $category instanceof WP_Term ) {
+			$crumbs[] = '<a href="' . esc_url( (string) get_category_link( $category ) ) . '">' . esc_html( $category->name ) . '</a>';
 		}
-		if ( array() !== $ratings ) {
-			$stats .= '<div><dt>средний рейтинг</dt><dd>' . esc_html( number_format( (int) round( array_sum( $ratings ) / count( $ratings ) ), 0, ',', "\u{00A0}" ) ) . '</dd></div>';
+		$crumbs[] = '<span aria-current="page">Игры</span>';
+		$stats    = '';
+		if ( array() !== $all ) {
+			$stats .= '<li>' . self::ICON_GAMES . '<b>' . count( $all ) . '</b> ' . esc_html( HS_BG_Games_Figures::plural( count( $all ), 'партия', 'партии', 'партий' ) ) . ' в ленте</li>';
 		}
 		if ( $updated > 0 ) {
-			$stats .= '<div><dt>обновлено</dt><dd>' . esc_html( self::date( $updated ) ) . '</dd></div>';
+			$stats .= '<li>' . self::ICON_TIME . 'обновлено <b>' . esc_html( self::date( $updated ) ) . '</b></li>';
 		}
 		$art = HS_BG_Games_Page::asset( 'masthead-820.webp' );
-		return '<header class="hs-bgg-masthead">'
-			. '<img class="hs-bgg-masthead__art" src="' . esc_url( $art ) . '" srcset="' . esc_attr( esc_url( $art ) . ' 820w, ' . esc_url( HS_BG_Games_Page::asset( 'masthead-1640.webp' ) ) . ' 1640w' ) . '" sizes="(max-width: 1040px) 100vw, 1040px" alt="" width="820" height="315" fetchpriority="high" decoding="async">'
-			. '<div class="hs-bgg-masthead__text"><p class="hs-bgg-masthead__eyebrow">Hearthstone · Поля сражений</p>'
-			. '<h1 class="hs-bgg__title">Игры на Полях сражений</h1>'
-			. '<p class="hs-bgg__lead">Свежие партии сильных игроков: герой, хрономальные карты, итоговый стол и путь к нему. Наведите на карту, чтобы увидеть её, нажмите, чтобы открыть крупно.</p>'
-			. ( '' !== $stats ? '<dl class="hs-bgg-masthead__stats">' . $stats . '</dl>' : '' )
-			. '</div></header>';
+		return '<header class="hs-bgg-head">'
+			. '<img class="hs-bgg-head__art" src="' . esc_url( $art ) . '" srcset="' . esc_attr( esc_url( $art ) . ' 820w, ' . esc_url( HS_BG_Games_Page::asset( 'masthead-1640.webp' ) ) . ' 1640w' ) . '" sizes="(max-width: 767px) 100vw, 900px" alt="" width="820" height="315" fetchpriority="high" decoding="async" data-no-lazy="1">'
+			. '<div class="td-container hs-bgg-head__in"><div class="hs-bgg-head__text">'
+			. '<nav class="hs-bgg-head__crumbs" aria-label="Вы здесь">' . implode( '<span class="hs-bgg-head__sep" aria-hidden="true">›</span>', $crumbs ) . '</nav>'
+			. '<h1 class="hs-bgg-head__title">Игры на Полях сражений</h1>'
+			. '<p class="hs-bgg-head__desc">Свежие партии сильных игроков: герой, хрономальные карты и итоговый стол.</p>'
+			. ( '' !== $stats ? '<ul class="hs-bgg-head__stats">' . $stats . '</ul>' : '' )
+			. '</div></div></header>';
 	}
 
 	/**
-	 * One feed item: hero with badges, final board, chronomal cards and the way to the game page.
+	 * One feed item: hero with badges, final board, chronomal cards, the picture download and the way to the
+	 * game page. In an article (embed) the name is a level-3 heading and there is no shortcode button.
+	 *
+	 * @param array<string, mixed> $game    Stored game record.
+	 * @param string               $context feed|embed.
+	 */
+	public static function card( array $game, string $context = 'feed' ): string {
+		$url   = HS_BG_Games_Page::game_url( (string) $game['id'] );
+		$level = 'embed' === $context ? 'h3' : 'h2';
+		$sub   = 'embed' === $context ? 'h4' : 'h3';
+		return '<article class="hs-bgg-card">'
+			. ( 'embed' === $context ? '' : self::copy( $game, 'hs-bgg-copy--corner' ) )
+			. '<div class="hs-bgg-who">' . self::hero_image( $game, 64 )
+			. '<div class="hs-bgg-who__text"><' . $level . ' class="hs-bgg-card__name"><a href="' . esc_url( $url ) . '">' . esc_html( self::hero_name( $game ) ) . '</a></' . $level . '>'
+			. self::badges( $game ) . '</div></div>'
+			. '<div class="hs-bgg-card__body">'
+			. '<div class="hs-bgg-card__board"><' . $sub . ' class="screen-reader-text">Итоговый стол</' . $sub . '>' . HS_BG_Games_Token::table( is_array( $game['final'] ) ? $game['final'] : array(), 'final' ) . '</div>'
+			. '<div class="hs-bgg-card__chrono"><' . $sub . ' class="hs-bgg-label">Хрономальные карты</' . $sub . '>' . self::tiles( self::picks( $game ), $context . '-' . substr( (string) $game['id'], 0, 8 ) ) . '</div>'
+			. '</div>'
+			. '<p class="hs-bgg-card__foot">' . self::download( $game )
+			. '<a class="hs-bgg-button" href="' . esc_url( $url ) . '">Путь к столу по уровням таверны<span class="screen-reader-text">: ' . esc_html( self::hero_name( $game ) ) . '</span> <span aria-hidden="true">→</span></a></p>'
+			. '</article>';
+	}
+
+	/**
+	 * Hidden «copy shortcode» button; editor.js shows it to users who can edit posts.
+	 *
+	 * @param array<string, mixed> $game     Stored game record.
+	 * @param string               $modifier Extra class.
+	 */
+	public static function copy( array $game, string $modifier ): string {
+		$code = '[' . HS_BG_Games_Embed::TAG . ' id="' . substr( (string) $game['id'], 0, 8 ) . '"]';
+		return '<button type="button" class="hs-bgg-copy ' . esc_attr( $modifier ) . '" data-shortcode="' . esc_attr( $code ) . '" title="' . esc_attr( 'Вставьте в статью: ' . $code ) . '" hidden>'
+			. self::ICON_COPY . '<span class="hs-bgg-copy__text" aria-live="polite">Скопировать шорткод</span></button>';
+	}
+
+	/**
+	 * Link to the share picture of a game.
 	 *
 	 * @param array<string, mixed> $game Stored game record.
 	 */
-	public static function card( array $game ): string {
-		$url = HS_BG_Games_Page::game_url( (string) $game['id'] );
-		return '<article class="hs-bgg-card">'
-			. '<div class="hs-bgg-who">' . self::hero_image( $game, 64 )
-			. '<div class="hs-bgg-who__text"><h2 class="hs-bgg-card__name"><a href="' . esc_url( $url ) . '">' . esc_html( self::hero_name( $game ) ) . '</a></h2>'
-			. self::badges( $game ) . '</div></div>'
-			. '<div class="hs-bgg-card__body">'
-			. '<div class="hs-bgg-card__board"><h3 class="screen-reader-text">Итоговый стол</h3>' . HS_BG_Games_Token::table( is_array( $game['final'] ) ? $game['final'] : array(), 'final' ) . '</div>'
-			. '<div class="hs-bgg-card__chrono"><h3 class="hs-bgg-label">Хрономальные карты</h3>' . self::tiles( self::picks( $game ), 'feed-' . substr( (string) $game['id'], 0, 8 ) ) . '</div>'
-			. '</div>'
-			. '<p class="hs-bgg-card__foot"><a class="hs-bgg-button" href="' . esc_url( $url ) . '">Путь к столу по уровням таверны<span class="screen-reader-text">: ' . esc_html( self::hero_name( $game ) ) . '</span> <span aria-hidden="true">→</span></a></p>'
-			. '</article>';
+	private static function download( array $game ): string {
+		if ( ! HS_BG_Games_Share::enabled() ) {
+			return '';
+		}
+		return '<a class="hs-bgg-button hs-bgg-button--quiet" href="' . esc_url( HS_BG_Games_Share::url( $game ) ) . '" download="' . esc_attr( HS_BG_Games_Share::filename( $game ) ) . '">'
+			. self::ICON_DOWNLOAD . 'Скачать картинку<span class="screen-reader-text">: ' . esc_html( self::hero_name( $game ) ) . '</span></a>';
 	}
 
 	/**
@@ -136,6 +173,7 @@ final class HS_BG_Games_Render {
 			. '<div class="hs-bgg-who__text"><h1 class="hs-bgg__title">' . esc_html( self::hero_name( $game ) ) . ': путь к итоговому столу</h1>'
 			. self::badges( $game )
 			. '<p class="hs-bgg-replay"><a href="' . esc_url( self::REPLAY_BASE . rawurlencode( (string) $game['id'] ) ) . '" rel="nofollow noopener" target="_blank">Смотреть реплей в Firestone<span class="screen-reader-text"> (откроется в новой вкладке)</span></a></p>'
+			. '<p class="hs-bgg-actions">' . self::download( $game ) . self::copy( $game, 'hs-bgg-copy--inline' ) . '</p>'
 			. '</div></header>'
 			. '<nav class="hs-bgg-jump" aria-label="Разделы партии"><ul>' . $nav . '</ul></nav>';
 
@@ -145,77 +183,13 @@ final class HS_BG_Games_Render {
 			. ( array() === $picks ? '<p class="hs-bgg-none">В этой игре хрономальные карты не выбирались.</p>' : self::cards( $picks ) ) . '</section>';
 		$html .= $charts;
 		if ( array() !== $tiers ) {
-			$html .= '<section class="hs-bgg-section" id="path"><h2 class="hs-bgg-section__title">Путь к столу по уровням таверны</h2>' . self::steps( $tiers ) . '<ol class="hs-bgg-tiers">';
+			$html .= '<section class="hs-bgg-section" id="path"><h2 class="hs-bgg-section__title">Путь к столу по уровням таверны</h2>' . HS_BG_Games_Path::steps( $tiers ) . '<ol class="hs-bgg-tiers">';
 			foreach ( $tiers as $tier ) {
-				$html .= self::tier( $tier, $picks );
+				$html .= HS_BG_Games_Path::tier( $tier, $picks );
 			}
 			$html .= '</ol></section>';
 		}
 		return self::frame( $html );
-	}
-
-	/**
-	 * Tier shields linking to each tier of the path.
-	 *
-	 * @param array<int, mixed> $tiers Stored tiers.
-	 */
-	private static function steps( array $tiers ): string {
-		$html = '<nav class="hs-bgg-steps" aria-label="Уровни таверны"><ol>';
-		foreach ( $tiers as $tier ) {
-			$number = (int) $tier['tier'];
-			$html  .= '<li><a href="#tier-' . $number . '">' . self::tier_icon( $number, 44 )
-				. '<span class="hs-bgg-steps__name">Таверна ' . $number . '</span>'
-				. '<span class="hs-bgg-steps__turns">' . esc_html( self::turn_range( $tier ) ) . '</span></a></li>';
-		}
-		return $html . '</ol></nav>';
-	}
-
-	/**
-	 * One tavern tier: shield, turns, the board at the end of the tier and what was bought on it.
-	 *
-	 * @param array<string, mixed>               $tier  Stored tier record.
-	 * @param list<array{tier: int, id: string}> $picks Chronomal picks of the game.
-	 */
-	private static function tier( array $tier, array $picks ): string {
-		$number = (int) $tier['tier'];
-		$turns  = self::turn_range( $tier );
-		$html   = '<li class="hs-bgg-tier" id="tier-' . $number . '">' . self::tier_icon( $number, 56 )
-			. '<div class="hs-bgg-tier__main"><h3 class="hs-bgg-tier__title">Таверна ' . $number
-			. ( '' !== $turns ? ' <span class="hs-bgg-tier__turns">' . esc_html( $turns ) . '</span>' : '' ) . '</h3>';
-
-		$html .= self::tier_board( $tier );
-
-		$groups = '';
-		$chrono = array_values( array_filter( $picks, static fn( array $pick ): bool => $pick['tier'] === $number ) );
-		if ( array() !== $chrono ) {
-			$groups .= '<div class="hs-bgg-group hs-bgg-group--chrono"><h4 class="hs-bgg-label">Хрономальная таверна</h4>' . self::tiles( $chrono, 'tier-' . $number ) . '</div>';
-		}
-		foreach ( array(
-			'Куплены существа'   => $tier['minions'],
-			'Куплены заклинания' => $tier['spells'],
-		) as $label => $rows ) {
-			$icons = self::buys( $rows );
-			if ( '' !== $icons ) {
-				$groups .= '<div class="hs-bgg-group"><h4 class="hs-bgg-label">' . esc_html( $label ) . '</h4>' . $icons . '</div>';
-			}
-		}
-		return $html . ( '' !== $groups ? '<div class="hs-bgg-tier__groups">' . $groups . '</div>' : '' ) . '</div></li>';
-	}
-
-	/**
-	 * The board at the end of a tier, or why there is none.
-	 *
-	 * @param array<string, mixed> $tier Stored tier record.
-	 */
-	private static function tier_board( array $tier ): string {
-		if ( is_array( $tier['board'] ) && array() !== $tier['board'] ) {
-			$caption = (int) $tier['turn'] > 0 && (int) $tier['turn'] !== (int) $tier['to'] ? 'Стол на ' . (int) $tier['turn'] . '-м ходу' : '';
-			return HS_BG_Games_Token::table( $tier['board'], 'tier' ) . ( '' !== $caption ? '<p class="hs-bgg-tier__note">' . esc_html( $caption ) . '</p>' : '' );
-		}
-		if ( (int) $tier['from'] > 0 && (int) $tier['to'] < (int) $tier['from'] ) {
-			return '<p class="hs-bgg-tier__note">Таверну сразу повысили дальше.</p>';
-		}
-		return '<p class="hs-bgg-tier__note">Стол на этом уровне не записан.</p>';
 	}
 
 	/**
@@ -224,7 +198,7 @@ final class HS_BG_Games_Render {
 	 * @param list<array{tier: int, id: string}> $picks Picks.
 	 * @param string                             $group Gallery group of the lightbox.
 	 */
-	private static function tiles( array $picks, string $group ): string {
+	public static function tiles( array $picks, string $group ): string {
 		if ( array() === $picks ) {
 			return '<p class="hs-bgg-none">Не выбирались</p>';
 		}
@@ -257,32 +231,6 @@ final class HS_BG_Games_Render {
 	}
 
 	/**
-	 * Purchases as round portraits with copies; the card shows on hover, focus or tap.
-	 *
-	 * @param mixed $rows Stored [card id, copies] list.
-	 */
-	private static function buys( $rows ): string {
-		$rows  = is_array( $rows ) ? array_values( array_filter( $rows, static fn( $row ): bool => is_array( $row ) && is_string( $row[0] ?? null ) && is_int( $row[1] ?? null ) ) ) : array();
-		$shown = array_slice( $rows, 0, self::MAX_BUYS );
-		if ( array() === $shown ) {
-			return '';
-		}
-		$html = '<ul class="hs-bgg-buys gallery">';
-		foreach ( $shown as list( $card, $copies ) ) {
-			$name    = HS_BG_Games_Catalog::name( $card );
-			$name    = '' === $name ? 'Карта' : $name;
-			$label   = $name . ( $copies > 1 ? ', ' . $copies . ' шт.' : '' );
-			$preview = HS_BG_Games_Catalog::preview_id( $card );
-			$html   .= '<li><a class="hs-bgg-buy" href="' . esc_url( self::card_image( $preview, 512 ) ) . '" data-hs-lightbox data-card="' . esc_attr( $preview ) . '" data-caption="' . esc_attr( $label ) . '" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $name ) . '">'
-				. self::crop( $card, 'hs-bgg-buy__art' )
-				. ( $copies > 1 ? '<span class="hs-bgg-buy__count" aria-hidden="true">×' . $copies . '</span>' : '' )
-				. '</a></li>';
-		}
-		$rest = count( $rows ) - count( $shown );
-		return $html . ( $rest > 0 ? '<li class="hs-bgg-buys__more">и ещё ' . $rest . '</li>' : '' ) . '</ul>';
-	}
-
-	/**
 	 * Rating and minion type badges with game icons, then date, turns and patch.
 	 *
 	 * @param array<string, mixed> $game Stored game record.
@@ -312,7 +260,7 @@ final class HS_BG_Games_Render {
 	 * @param string $card   Card id.
 	 * @param string $styles Wrapper class.
 	 */
-	private static function crop( string $card, string $styles ): string {
+	public static function crop( string $card, string $styles ): string {
 		return '<span class="hs-bgg-crop ' . esc_attr( $styles ) . '"><img src="' . esc_url( self::art( $card ) ) . '" alt="" width="256" height="256" loading="lazy" decoding="async"></span>';
 	}
 
@@ -322,23 +270,9 @@ final class HS_BG_Games_Render {
 	 * @param int $tier Tier 1–7.
 	 * @param int $size Display height.
 	 */
-	private static function tier_icon( int $tier, int $size ): string {
+	public static function tier_icon( int $tier, int $size ): string {
 		$tier = max( 1, min( 7, $tier ) );
 		return '<img class="hs-bgg-tier-icon" src="' . esc_url( HS_BG_Games_Page::asset( 'tier' . $tier . '.webp' ) ) . '" alt="" width="' . (int) round( $size * 129 / 134 ) . '" height="' . $size . '" decoding="async">';
-	}
-
-	/**
-	 * «ход 6», «ходы 8–14» or empty for a tier skipped in one turn.
-	 *
-	 * @param array<string, mixed> $tier Stored tier record.
-	 */
-	private static function turn_range( array $tier ): string {
-		$from = (int) $tier['from'];
-		$to   = (int) $tier['to'];
-		if ( $from < 1 || $to < $from ) {
-			return '';
-		}
-		return $from === $to ? 'ход ' . $from : 'ходы ' . $from . '–' . $to;
 	}
 
 	/**
@@ -402,13 +336,17 @@ final class HS_BG_Games_Render {
 	}
 
 	/**
-	 * Newspaper content frame around a page body; the root tells the script where rendered cards live.
+	 * Newspaper content frame around a page body, with a full-width heading band above it (feed only).
+	 * The root tells the script where rendered cards live.
 	 *
 	 * @param string $body Escaped page body.
+	 * @param string $head Escaped heading band, or ''.
 	 */
-	private static function frame( string $body ): string {
-		return '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
-			. '<main id="hs-bg-games" class="hs-bgg" data-card-base="' . esc_url( self::CARD_BASE . '256x/' ) . '">' . $body . '</main></div></div></div></div>';
+	private static function frame( string $body, string $head = '' ): string {
+		return '<main id="hs-bg-games" class="hs-bgg" data-card-base="' . esc_url( self::card_base() ) . '">'
+			. ( '' !== $head ? '<div class="td-container-wrap hs-bgg-headwrap">' . $head . '</div>' : '' )
+			. '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content"><div class="hs-bgg-body">'
+			. $body . '</div></div></div></div></div></main>';
 	}
 
 	/**
@@ -426,12 +364,17 @@ final class HS_BG_Games_Render {
 	 *
 	 * @param string $card Card id.
 	 */
-	private static function chrono_name( string $card ): string {
+	public static function chrono_name( string $card ): string {
 		$name = HS_BG_Games_Catalog::name( $card );
 		if ( '' !== $name ) {
 			return $name;
 		}
 		return false !== strpos( $card, 'HeroPower' ) ? 'Хрономальная сила героя' : 'Хрономальная карта';
+	}
+
+	/** Folder of the rendered cards the preview script loads. */
+	public static function card_base(): string {
+		return self::CARD_BASE . '256x/';
 	}
 
 	/**

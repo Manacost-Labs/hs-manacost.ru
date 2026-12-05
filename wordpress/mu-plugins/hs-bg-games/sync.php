@@ -18,10 +18,11 @@ final class HS_BG_Games_Sync {
 	public const OPTION   = 'hs_bg_games_feed';
 	public const SCHEDULE = 'hs_bg_games_quarter_hour';
 
-	public const MAX_GAMES = 60;
+	public const MAX_GAMES = 240;
 
-	private const LIST_LIMIT    = 30;
-	private const PER_RUN       = 3;
+	private const LIST_LIMIT    = 100;
+	private const LIST_PAGES    = 3;
+	private const PER_RUN       = 6;
 	private const BACKFILL      = 8;
 	private const NAME_LOOKUPS  = 10;
 	private const CATALOG_PAGES = 8;
@@ -102,7 +103,7 @@ final class HS_BG_Games_Sync {
 			$stats['catalog'] = HS_BG_Games_Catalog::refresh( $pages );
 			$feed             = self::feed();
 			$known            = array_flip( array_column( $feed['games'], 'id' ) );
-			$candidates       = self::candidates();
+			$candidates       = self::candidates( count( $feed['games'] ) < self::MAX_GAMES ? self::LIST_PAGES : 1 );
 			$listed           = array_fill_keys( $candidates, true );
 			foreach ( $candidates as $id ) {
 				if ( isset( $known[ $id ] ) || ( $feed['failed'][ $id ] ?? 0 ) >= self::MAX_ATTEMPTS ) {
@@ -136,6 +137,8 @@ final class HS_BG_Games_Sync {
 			if ( $stats['added'] + $stats['backfilled'] > 0 ) {
 				HS_BG_Games_Page::purge();
 			}
+			// Share pictures and their art not used for a month.
+			HS_BG_Games_Share::cleanup( 300 );
 		} finally {
 			self::unlock();
 		}
@@ -153,7 +156,8 @@ final class HS_BG_Games_Sync {
 	private static function backfill( array &$feed, array $listed, int $started ): int {
 		$done = 0;
 		foreach ( $feed['games'] as $index => $game ) {
-			if ( isset( $game['series'] ) || ! is_int( $game['turns'] ?? null ) || $done >= self::BACKFILL || time() - $started > self::BUDGET ) {
+			$version = is_array( $game['series'] ?? null ) ? (int) ( $game['series']['v'] ?? 1 ) : 0;
+			if ( $version >= HS_BG_Games_Summary::SERIES_VERSION || ! is_int( $game['turns'] ?? null ) || $done >= self::BACKFILL || time() - $started > self::BUDGET ) {
 				continue;
 			}
 			$match = Manacost_Koloda_API::get( '/v1/battlegrounds/matches/' . (string) $game['id'], array(), 300 );
@@ -218,29 +222,35 @@ final class HS_BG_Games_Sync {
 	}
 
 	/**
-	 * Newest complete matches that have a replay and post-match data.
+	 * Newest complete matches that have a replay and post-match data; older pages fill an unfull feed.
 	 *
+	 * @param int $pages List pages of LIST_LIMIT matches to read.
 	 * @return list<string>
 	 */
-	private static function candidates(): array {
-		$result = Manacost_Koloda_API::get(
-			'/v1/battlegrounds/matches',
-			array(
-				'complete' => 'true',
-				'limit'    => self::LIST_LIMIT,
-			)
-		);
-		if ( is_wp_error( $result ) || ! is_array( $result['data']['data'] ?? null ) ) {
-			return array();
-		}
+	private static function candidates( int $pages ): array {
 		$ids = array();
-		foreach ( $result['data']['data'] as $row ) {
-			$id = is_array( $row ) && is_string( $row['review_id'] ?? null ) ? $row['review_id'] : '';
-			if ( 1 === preg_match( HS_BG_Games_Summary::UUID_PATTERN, $id ) && ! empty( $row['has_replay'] ) && ! empty( $row['has_post_match'] ) ) {
-				$ids[] = $id;
+		for ( $page = 0; $page < $pages; $page++ ) {
+			$result = Manacost_Koloda_API::get(
+				'/v1/battlegrounds/matches',
+				array(
+					'complete' => 'true',
+					'limit'    => self::LIST_LIMIT,
+					'offset'   => $page * self::LIST_LIMIT,
+				)
+			);
+			$rows   = is_wp_error( $result ) || ! is_array( $result['data']['data'] ?? null ) ? array() : $result['data']['data'];
+			foreach ( $rows as $row ) {
+				$id = is_array( $row ) && is_string( $row['review_id'] ?? null ) ? $row['review_id'] : '';
+				if ( 1 === preg_match( HS_BG_Games_Summary::UUID_PATTERN, $id ) && ! empty( $row['has_replay'] ) && ! empty( $row['has_post_match'] ) ) {
+					$ids[] = $id;
+				}
+			}
+			// A short or failed page is the end of the archive for this run.
+			if ( count( $rows ) < self::LIST_LIMIT ) {
+				break;
 			}
 		}
-		return $ids;
+		return array_values( array_unique( $ids ) );
 	}
 
 	/**

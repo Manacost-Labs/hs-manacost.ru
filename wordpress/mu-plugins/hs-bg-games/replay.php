@@ -11,7 +11,7 @@ defined( 'ABSPATH' ) || exit;
  * Streams replay.xml once. Memory is bounded by the entity map, not by the 20+ MB document.
  *
  * @phpstan-type TierBuys array{minions: array<string, int>, spells: array<string, int>}
- * @phpstan-type Parsed array{tiers: array<int, TierBuys>, timewarp: list<array{tier: int, id: string}>}
+ * @phpstan-type Parsed array{tiers: array<int, TierBuys>, timewarp: list<array{tier: int, id: string}>, power: string}
  */
 final class HS_BG_Games_Replay {
 
@@ -25,6 +25,9 @@ final class HS_BG_Games_Replay {
 	private const BUY_MINION   = 'TB_BaconShop_DragBuy';
 	private const BUY_SPELL    = 'TB_BaconShop_DragBuy_Spell';
 	private const BLACK_MARKET = 'BG34_BlackMarket';
+	private const CARDTYPE     = '202';
+	private const CONTROLLER   = '50';
+	private const HERO_POWER   = '10';
 
 	/**
 	 * Purchases per tavern tier and chronomal picks of the recording player.
@@ -80,6 +83,11 @@ final class HS_BG_Games_Replay {
 			'rows'     => 0,
 			'tiers'    => array(),
 			'timewarp' => array(),
+			'player'   => null,
+			'entity'   => '',
+			'bits'     => 0,
+			'powers'   => array(),
+			'used'     => array(),
 		);
 		$nodes = 0;
 		while ( $reader->read() ) {
@@ -104,9 +112,11 @@ final class HS_BG_Games_Replay {
 				'spells'  => $buys['spells'] ?? array(),
 			);
 		}
+		arsort( $state['used'] );
 		return array(
 			'tiers'    => $tiers,
 			'timewarp' => $state['timewarp'],
+			'power'    => (string) ( array_key_first( $state['used'] ) ?? '' ),
 		);
 		// phpcs:enable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 	}
@@ -125,16 +135,23 @@ final class HS_BG_Games_Replay {
 		switch ( $reader->name ) {
 			case 'Player':
 				if ( 'true' === $reader->getAttribute( 'isMainPlayer' ) ) {
-					$state['me'] = $reader->getAttribute( 'id' );
+					$state['me']     = $reader->getAttribute( 'id' );
+					$state['player'] = $reader->getAttribute( 'playerID' );
 				}
 				break;
 			case 'FullEntity':
 			case 'ShowEntity':
 			case 'ChangeEntity':
-				$card = (string) $reader->getAttribute( 'cardID' );
+				$entity          = (string) ( $reader->getAttribute( 'id' ) ?? $reader->getAttribute( 'entity' ) );
+				$state['entity'] = $entity;
+				$state['bits']   = 0;
+				$card            = (string) $reader->getAttribute( 'cardID' );
 				if ( self::valid_id( $card ) ) {
-					$state['cards'][ (string) ( $reader->getAttribute( 'id' ) ?? $reader->getAttribute( 'entity' ) ) ] = $card;
+					$state['cards'][ $entity ] = $card;
 				}
+				break;
+			case 'Tag':
+				self::power_tag( $reader, $state );
 				break;
 			case 'TagChange':
 				if ( self::TIER_TAG === $reader->getAttribute( 'tag' ) && self::mine( $reader, 'entity', $state ) ) {
@@ -155,8 +172,13 @@ final class HS_BG_Games_Replay {
 		$cards = $state['cards'];
 		switch ( $reader->name ) {
 			case 'Block':
-				$kind = self::purchase_kind( $cards[ (string) $reader->getAttribute( 'entity' ) ] ?? '', (string) $reader->getAttribute( 'type' ) );
+				$entity = (string) $reader->getAttribute( 'entity' );
+				$type   = (string) $reader->getAttribute( 'type' );
+				$kind   = self::purchase_kind( $cards[ $entity ] ?? '', $type );
 				self::add( $state, $kind, $cards[ (string) $reader->getAttribute( 'target' ) ] ?? '' );
+				if ( self::PLAY_BLOCK === $type && isset( $state['powers'][ $entity ], $cards[ $entity ] ) && count( $state['used'] ) < 20 ) {
+					$state['used'][ $cards[ $entity ] ] = ( $state['used'][ $cards[ $entity ] ] ?? 0 ) + 1;
+				}
 				break;
 			case 'Choices':
 				if ( self::mine( $reader, 'playerID', $state ) ) {
@@ -171,6 +193,28 @@ final class HS_BG_Games_Replay {
 				self::add( $state, $picked ? 'timewarp' : '', $cards[ (string) $reader->getAttribute( 'entity' ) ] ?? '' );
 		}
 		// phpcs:enable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+	}
+
+	/**
+	 * Marks the entity being described as the main player's hero power once both its type and controller are seen.
+	 *
+	 * @param XMLReader            $reader Reader on a Tag element.
+	 * @param array<string, mixed> $state  Parser state.
+	 */
+	private static function power_tag( XMLReader $reader, array &$state ): void {
+		if ( '' === $state['entity'] || null === $state['player'] ) {
+			return;
+		}
+		$tag   = (string) $reader->getAttribute( 'tag' );
+		$value = (string) $reader->getAttribute( 'value' );
+		if ( self::CARDTYPE === $tag && self::HERO_POWER === $value ) {
+			$state['bits'] |= 1;
+		} elseif ( self::CONTROLLER === $tag && $value === $state['player'] ) {
+			$state['bits'] |= 2;
+		}
+		if ( 3 === $state['bits'] && count( $state['powers'] ) < 50 ) {
+			$state['powers'][ $state['entity'] ] = true;
+		}
 	}
 
 	/**

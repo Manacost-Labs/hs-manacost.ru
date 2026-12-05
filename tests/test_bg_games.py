@@ -6,6 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "wordpress/mu-plugins/hs-bg-games"
+SCOPE = ":is(#hs-bg-games, .hs-bgg-embed)"
 
 
 class BattlegroundsGamesTest(unittest.TestCase):
@@ -30,9 +31,10 @@ class BattlegroundsGamesTest(unittest.TestCase):
             for part in re.split(r",(?![^()]*\))", selector):
                 part = part.strip()
                 self.assertTrue(
-                    part.startswith(("#hs-bg-games", 'html[data-hs-theme="dark"] #hs-bg-games', ".hs-bgg-preview", ".hs-bgg-tip")),
+                    part.startswith((SCOPE, f'html[data-hs-theme="dark"] {SCOPE}', ".hs-bgg-preview", ".hs-bgg-tip")),
                     f"Unscoped rule: {part[:80]}",
                 )
+        self.assertNotRegex(css, r"(?<!:is\()#hs-bg-games(?!, \.hs-bgg-embed\)|\))", "Every rule covers article embeds too")
 
     def test_assets_exist_and_stay_small(self):
         css = (PLUGIN / "games.css").read_text(encoding="utf-8")
@@ -42,8 +44,17 @@ class BattlegroundsGamesTest(unittest.TestCase):
         referenced |= {f"tier{tier}.webp" for tier in range(1, 8)}
         self.assertIn("HS_BG_Games_Page::asset( 'masthead-820.webp' )", render)
         referenced |= {"masthead-820.webp", "masthead-1640.webp"}
+        share = (PLUGIN / "share-image.php").read_text(encoding="utf-8")
+        for sprite in re.findall(r"'([a-z0-9-]+\.webp)'", share):
+            self.assertIn(sprite, referenced | {"masthead-1640.webp"}, sprite)
+        self.assertIn("__DIR__ . '/assets/fonts/roboto-'", share)
+        fonts = {path.name for path in (PLUGIN / "assets/fonts").iterdir()}
+        self.assertEqual(fonts, {"roboto-bold.ttf", "roboto-medium.ttf", "belwe-digits.ttf", "roboto-OFL.txt"})
+        for font in fonts:
+            self.assertLess((PLUGIN / "assets/fonts" / font).stat().st_size, 48 * 1024, font)
+        referenced.add("fonts")
         self.assertTrue(referenced)
-        for name in referenced:
+        for name in referenced - {"fonts"}:
             asset = PLUGIN / "assets" / name
             self.assertTrue(asset.is_file(), name)
             self.assertLess(asset.stat().st_size, (80 if name.startswith("masthead") else 32) * 1024, name)
@@ -60,10 +71,35 @@ class BattlegroundsGamesTest(unittest.TestCase):
         self.assertIn("https:\\/\\/art\\.hearthstonejson\\.com\\/", source)
 
     def test_page_never_calls_the_provider(self):
-        for name in ("page.php", "render.php", "token.php", "charts.php", "filters.php", "seo.php"):
+        for name in ("page.php", "render.php", "path.php", "token.php", "charts.php", "figures.php", "filters.php", "seo.php", "embed.php", "share-image.php"):
             source = (PLUGIN / name).read_text(encoding="utf-8")
             self.assertNotIn("Manacost_Koloda_API", source, name)
             self.assertNotIn("wp_remote_", source, name)
+            self.assertNotIn("wp_safe_remote_", source, name)
+
+    def test_share_picture_fetches_only_card_art(self):
+        source = (PLUGIN / "share.php").read_text(encoding="utf-8")
+        self.assertNotIn("Manacost_Koloda_API", source)
+        self.assertEqual(re.findall(r"https?://[^'\s]+", source.split("final class", 1)[1]), ["https://art.hearthstonejson.com/v1/"])
+        self.assertIn("wp_safe_remote_get", source)
+        self.assertIn("'redirection'         => 0", source)
+        self.assertIn("'limit_response_size' => self::MAX_ART", source)
+        self.assertIn("HS_BG_Games_Replay::valid_id( $card )", source)
+
+    def test_editor_script(self):
+        script = PLUGIN / "editor.js"
+        result = subprocess.run(["node", "--check", str(script)], capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        source = script.read_text(encoding="utf-8")
+        self.assertNotIn("innerHTML", source)
+        self.assertEqual(re.findall(r"fetch\(", source), ["fetch("])
+        self.assertIn("new URL('/wp-admin/admin-ajax.php', window.location.origin)", source)
+        self.assertIn("credentials: 'same-origin'", source)
+        self.assertIn("classList.contains('logged-in')", source)
+        embed = (PLUGIN / "embed.php").read_text(encoding="utf-8")
+        self.assertIn("add_action( 'wp_ajax_hs_bg_games_editor'", embed)
+        self.assertNotIn("wp_ajax_nopriv_hs_bg_games_editor", embed)
+        self.assertIn("current_user_can( 'edit_posts' )", embed)
 
 
 if __name__ == "__main__":

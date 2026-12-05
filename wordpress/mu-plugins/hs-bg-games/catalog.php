@@ -215,6 +215,21 @@ final class HS_BG_Games_Catalog {
 			}
 			$cards[ $card ] = $values;
 		}
+		self::merge_power( $cards, $row['hero_power']['card'] ?? null );
+	}
+
+	/**
+	 * Hero power named in a hero record; its card id is the file name of its rendered image.
+	 *
+	 * @param array<string, mixed> $cards Dictionary being built.
+	 * @param mixed                $power hero_power.card of a hero record.
+	 */
+	private static function merge_power( array &$cards, $power ): void {
+		$name  = is_array( $power ) && is_string( $power['name'] ?? null ) ? trim( wp_strip_all_tags( $power['name'] ) ) : '';
+		$image = is_array( $power ) && is_string( $power['image'] ?? null ) ? $power['image'] : '';
+		if ( '' !== $name && 1 === preg_match( '#/([A-Za-z0-9_]{1,64})\.png$#D', $image, $match ) ) {
+			$cards[ $match[1] ] = array( mb_substr( $name, 0, 80 ), null, null );
+		}
 	}
 
 	/**

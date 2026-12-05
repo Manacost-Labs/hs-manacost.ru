@@ -115,11 +115,28 @@ final class HS_BG_Games_Filters {
 		$summary = self::active( $filter )
 			? '<p class="hs-bgg-filters__summary">' . esc_html( self::found( $found ) ) . ' · <a href="' . esc_url( HS_BG_Games_Page::url() ) . '">Сбросить фильтры</a></p>'
 			: '';
+		$hero    = '' === $filter['hero'] ? array( 'Все герои', '', array_sum( $heroes ) ) : array( HS_BG_Games_Render::hero_name( array( 'hero' => $filter['hero'] ) ), $filter['hero'], $heroes[ $filter['hero'] ] ?? 0 );
 		return '<nav class="hs-bgg-filters" aria-label="Фильтры партий">'
-			. self::group( 'hero', 'Герой', $hero_options, 'hs-bgg-filter--scroll' )
+			. self::dropdown( $hero, $hero_options )
 			. self::group( 'type', 'Тип существ', $type_options, '' )
 			. self::group( 'rating', 'Рейтинг', $rating_options, '' )
 			. $summary . '</nav>';
+	}
+
+	/**
+	 * Hero choice as a dropdown: the current hero, then every hero with a portrait and a count.
+	 *
+	 * @param array{0: string, 1: string, 2: int} $current Name, portrait card and count of the selection.
+	 * @param array<int, string>                  $options Option markup.
+	 */
+	private static function dropdown( array $current, array $options ): string {
+		$icon = '' !== $current[1] ? '<span class="hs-bgg-crop hs-bgg-opt__art"><img src="' . esc_url( HS_BG_Games_Render::art( $current[1] ) ) . '" alt="" width="256" height="256" decoding="async"></span>' : '';
+		return '<div class="hs-bgg-filter hs-bgg-filter--hero">'
+			. '<span class="hs-bgg-filter__label" id="hs-bgg-filter-hero">Герой</span>'
+			. '<details class="hs-bgg-drop"><summary class="hs-bgg-drop__toggle" aria-describedby="hs-bgg-filter-hero">' . $icon
+			. '<span class="hs-bgg-drop__name">' . esc_html( $current[0] ) . '</span><span class="hs-bgg-opt__count">' . $current[2] . '</span>'
+			. '<span class="hs-bgg-drop__chevron" aria-hidden="true"></span></summary>'
+			. '<ul class="hs-bgg-drop__list" aria-labelledby="hs-bgg-filter-hero">' . implode( '', $options ) . '</ul></details></div>';
 	}
 
 	/**

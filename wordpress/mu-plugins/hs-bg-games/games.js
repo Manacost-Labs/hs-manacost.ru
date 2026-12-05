@@ -1,16 +1,19 @@
 /*
- * /battleground/games/: the rendered card of a minion, chronomal card or purchase appears
- * next to it on mouse hover or keyboard focus; a click or tap opens it in the site lightbox.
- * Charts get a per-turn tooltip and, on line charts, a crosshair.
+ * /battleground/games/ and games embedded in articles: the rendered card of a minion, chronomal
+ * card or purchase appears next to it on mouse hover or keyboard focus; a click or tap opens it in
+ * the site lightbox. Charts get a per-turn tooltip and, on line charts, a crosshair. The hero
+ * filter dropdown closes on Escape or a click elsewhere.
  */
 (() => {
 	'use strict';
 
-	const root = document.getElementById('hs-bg-games');
-	const base = root ? root.dataset.cardBase || '' : '';
-	if (!root || !/^https:\/\/art\.hearthstonejson\.com\//.test(base)) {
+	const ROOTS = '#hs-bg-games, .hs-bgg-embed';
+	const roots = [...document.querySelectorAll(ROOTS)];
+	const base = roots.length ? roots[0].dataset.cardBase || '' : '';
+	if (!roots.length || !/^https:\/\/art\.hearthstonejson\.com\//.test(base)) {
 		return;
 	}
+	const inside = (element) => (element && element.closest(ROOTS) ? element : null);
 
 	const WIDTH = 220;
 	const RATIO = 388 / 256;
@@ -32,7 +35,7 @@
 
 	let anchor = null;
 
-	const cardOf = (target) => (target instanceof Element ? target.closest('#hs-bg-games [data-card]') : null);
+	const cardOf = (target) => (target instanceof Element ? inside(target.closest('[data-card]')) : null);
 
 	function hide() {
 		anchor = null;
@@ -85,34 +88,48 @@
 	});
 	image.addEventListener('error', hide);
 
-	root.addEventListener('pointerover', (event) => {
+	document.addEventListener('pointerover', (event) => {
 		const target = cardOf(event.target);
 		if (event.pointerType === 'mouse' && target && target !== anchor) {
 			show(target);
 		}
 	});
-	root.addEventListener('pointerout', (event) => {
+	document.addEventListener('pointerout', (event) => {
 		if (event.pointerType === 'mouse' && anchor && cardOf(event.target) === anchor && !anchor.contains(event.relatedTarget)) {
 			hide();
 		}
 	});
-	root.addEventListener('focusin', (event) => {
+	document.addEventListener('focusin', (event) => {
 		const target = cardOf(event.target);
 		if (target && target.matches(':focus-visible')) {
 			show(target);
 		}
 	});
-	root.addEventListener('focusout', hide);
-	// The lightbox takes over on a click or tap.
-	root.addEventListener('click', (event) => {
+	document.addEventListener('focusout', (event) => {
 		if (cardOf(event.target)) {
 			hide();
 		}
 	});
-	document.addEventListener('keydown', (event) => {
-		if (event.key === 'Escape') {
+	// The lightbox takes over on a click or tap.
+	document.addEventListener('click', (event) => {
+		if (cardOf(event.target)) {
 			hide();
 		}
+		document.querySelectorAll('details.hs-bgg-drop[open]').forEach((drop) => {
+			if (!drop.contains(event.target)) {
+				drop.open = false;
+			}
+		});
+	});
+	document.addEventListener('keydown', (event) => {
+		if (event.key !== 'Escape') {
+			return;
+		}
+		hide();
+		document.querySelectorAll('details.hs-bgg-drop[open]').forEach((drop) => {
+			drop.open = false;
+			drop.querySelector('summary')?.focus();
+		});
 	});
 	// The card follows its anchor while the page scrolls under the pointer.
 	['scroll', 'resize'].forEach((type) => window.addEventListener(type, () => {
@@ -130,7 +147,7 @@
 	document.body.append(tip);
 	let tipTarget = null;
 
-	const tipOf = (target) => (target instanceof Element ? target.closest('#hs-bg-games [data-tip]') : null);
+	const tipOf = (target) => (target instanceof Element ? inside(target.closest('[data-tip]')) : null);
 
 	function hideTip() {
 		if (tipTarget) {
@@ -171,7 +188,7 @@
 		tip.style.top = `${Math.round(top)}px`;
 	}
 
-	root.addEventListener('pointermove', (event) => {
+	document.addEventListener('pointermove', (event) => {
 		const target = tipOf(event.target);
 		if (target) {
 			showTip(target, event.clientX, event.clientY);
@@ -179,7 +196,6 @@
 			hideTip();
 		}
 	});
-	root.addEventListener('pointerleave', hideTip);
 	document.addEventListener('pointerdown', (event) => {
 		const target = tipOf(event.target);
 		if (target && event.pointerType !== 'mouse') {
