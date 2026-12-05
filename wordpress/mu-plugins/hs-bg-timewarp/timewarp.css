@@ -113,7 +113,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	inset: 0;
 	z-index: -1;
 	background:
-		linear-gradient(90deg, rgb(16 35 44 / 88%) 0%, rgb(16 35 44 / 62%) 34%, rgb(16 35 44 / 18%) 68%, rgb(16 35 44 / 0%) 100%),
+		linear-gradient(90deg, rgb(16 35 44 / 90%) 0%, rgb(16 35 44 / 80%) 40%, rgb(16 35 44 / 55%) 60%, rgb(16 35 44 / 10%) 85%, rgb(16 35 44 / 0%) 100%),
 		radial-gradient(circle at 12% 0%, rgb(224 189 110 / 14%), transparent 45%);
 	content: "";
 	pointer-events: none;
@@ -139,6 +139,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	font-size: 12.5px;
 	font-weight: 700;
 	letter-spacing: 0.06em;
+	text-shadow: 0 1px 3px rgb(0 0 0 / 80%);
 	text-transform: uppercase;
 }
 
@@ -160,9 +161,10 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	margin: 0;
 	padding: 0;
 	list-style: none;
-	color: rgb(255 255 255 / 82%);
+	color: rgb(255 255 255 / 88%);
 	font-size: 14px;
 	font-variant-numeric: tabular-nums;
+	text-shadow: 0 1px 3px rgb(0 0 0 / 80%);
 }
 
 #hs-bg-timewarp .hs-bgt-hero__facts li {
@@ -678,6 +680,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	line-height: 1.25;
 	letter-spacing: -0.01em;
 	overflow-wrap: anywhere;
+	-webkit-hyphens: auto;
 	hyphens: auto;
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 3;

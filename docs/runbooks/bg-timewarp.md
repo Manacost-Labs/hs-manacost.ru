@@ -33,10 +33,12 @@ visible as soon as the page paints: no scroll-in reveal and no endless animation
 until the script takes over, so nothing below it moves. Without the script the page still
 shows every card with its key numbers.
 
-Speed: the banner art is the LCP image (`loading="eager"`, `fetchpriority="high"`). Every
-server-rendered image carries `data-no-lazy="1"`, so WP Rocket's script lazy-load leaves it
-alone: the first 16 card arts load at once and the rest use native `loading="lazy"`, which
-starts well before a tile scrolls into view.
+Speed: the banner art is the LCP image (`loading="eager"`, `fetchpriority="high"`). The page
+turns on WP Rocket's native image lazy-load (`rocket_use_native_lazyload_images`), so no image
+waits for its script: the banner, the first 16 card arts, the tier letters and the filter
+icons carry `data-no-lazy="1"` and load at once; the other card arts keep native
+`loading="lazy"`, which starts well before a tile scrolls into view. Do not put
+`data-no-lazy` on lazy art: WP Rocket strips `loading="lazy"` from images it excludes.
 
 Lightbox: each timewarp's tier list is one site-lightbox gallery; hidden cards carry
 `data-no-lightbox`, so arrows walk only through what the filters show. Table rows declare

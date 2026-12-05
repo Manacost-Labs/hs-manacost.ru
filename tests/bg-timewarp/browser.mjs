@@ -29,7 +29,7 @@ const spilledNames = page => page.evaluate(() => [...document.querySelectorAll('
 	const name = card.querySelector('.hs-bgt-card__name');
 	const tile = card.getBoundingClientRect();
 	const box = name.getBoundingClientRect();
-	return name.scrollHeight > name.clientHeight + 1 || box.left < tile.left - 1 || box.right > tile.right + 1;
+	return name.scrollHeight > name.clientHeight + 1 || name.scrollWidth > name.clientWidth + 1 || box.left < tile.left - 1 || box.right > tile.right + 1;
 }).map(card => card.getAttribute('data-card')));
 const lightboxSource = page => page.evaluate(() => document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || '');
 const closeLightbox = async page => {
@@ -90,7 +90,7 @@ check(await art.evaluate(image => image.complete && image.naturalWidth > 0 && im
 check(await art.evaluate(image => /^matrix\(1\.5, 0, 0, 1\.5/.test(getComputedStyle(image).transform)), 'Art is cropped past its white margins');
 check(await page.locator('.hs-bgt-cost-1').first().evaluate(gem => getComputedStyle(gem).backgroundImage.includes('chronum-1.webp')), 'Chronum price is the in-game gem');
 check(await page.locator('[data-hs-bgt-group="minor"] .hs-bgt-card').evaluateAll(cards => cards.every(card => getComputedStyle(card).opacity === '1' && getComputedStyle(card).animationName === 'none')), 'Every card is visible at once, without waiting for a scroll');
-check(await page.locator(':is(.hs-bgt-hero, .hs-bgt-tools, .hs-bgt-tiers) img').evaluateAll(images => images.length > 200 && images.every(image => image.dataset.noLazy === '1')), 'No server-rendered image waits for a lazy-load script');
+check(await page.locator(':is(.hs-bgt-hero, .hs-bgt-tools, .hs-bgt-tiers) img').evaluateAll(images => images.length > 200 && images.every(image => image.dataset.noLazy === '1' || image.loading === 'lazy')), 'Every server-rendered image is immediate or natively lazy');
 check(await page.locator('.hs-bgt-card__art img').evaluateAll(images => images.filter(image => image.loading === 'eager').length === 16 && images.slice(16).every(image => image.loading === 'lazy')), 'First rows load at once, the rest natively lazy');
 check(await page.evaluate(() => window.hsBgtShift) < 0.02, 'Nothing on the page moves while it loads: ' + await page.evaluate(() => window.hsBgtShift));
 check((await spilledNames(page)).length === 0, 'Names stay inside their cards at 1440px: ' + (await spilledNames(page)).join(', '));

@@ -2176,7 +2176,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-timewarp/page.php",
-        "line": 54
+        "line": 66
       },
       {
         "name": "hs_bg_timewarp_snapshot",

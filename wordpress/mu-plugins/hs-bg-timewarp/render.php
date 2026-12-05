@@ -213,7 +213,7 @@ final class HS_BG_Timewarp_Render {
 		$low    = (int) $card['games'] < self::LOW_SAMPLE;
 		return '<li class="hs-bgt-card' . ( $low ? ' is-low' : '' ) . '" ' . self::attributes( $card, $tier, $rank ) . '>'
 			. '<a class="hs-bgt-card__link" href="' . esc_url( self::card_image( $id, 512 ) ) . '" data-hs-lightbox data-caption="' . esc_attr( $name . ' · ' . implode( ' · ', $line ) ) . '">'
-			. '<span class="hs-bgt-card__art"><img src="' . esc_url( self::art( $id, 256 ) ) . '" alt="" width="256" height="256" loading="' . ( $eager ? 'eager' : 'lazy' ) . '" decoding="async" data-no-lazy="1"></span>'
+			. '<span class="hs-bgt-card__art"><img src="' . esc_url( self::art( $id, 256 ) ) . '" alt="" width="256" height="256" ' . ( $eager ? 'loading="eager" decoding="async" data-no-lazy="1"' : 'loading="lazy" decoding="async"' ) . '></span>'
 			. self::cost( $card['cost'] ) . '<span class="hs-bgt-card__name">' . esc_html( $name ) . '</span></a>'
 			. '<p class="hs-bgt-card__stats">'
 			. ( null !== $card['avg'] ? '<span class="hs-bgt-card__avg" title="Среднее итоговое место">' . esc_html( self::place( (float) $card['avg'] ) ) . '</span>' : '' )
