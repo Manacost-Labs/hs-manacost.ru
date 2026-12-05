@@ -38,6 +38,7 @@ final class HS_Manacost_Nav_Menu {
 		'crown',
 		'route',
 		'book',
+		'video',
 		'cards',
 		'chart',
 		'mug',
