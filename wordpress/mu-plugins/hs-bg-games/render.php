@@ -15,10 +15,12 @@ defined( 'ABSPATH' ) || exit;
 final class HS_BG_Games_Render {
 
 	private const ART_BASE      = 'https://art.hearthstonejson.com/v1/256x/';
+	private const HERO_ART      = 'https://art.hearthstonejson.com/v1/512x/';
 	private const CARD_BASE     = 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/';
 	private const REPLAY_BASE   = 'https://replays.firestoneapp.com/?reviewId=';
 	private const ICON_GAMES    = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12v12H2V2zm1.5 1.5v9h9v-9h-9zM5 5h6v1.5H5V5zm0 3h6v1.5H5V8zm0 3h4v1.5H5V11z"/></svg>';
 	private const ICON_COPY     = '<svg class="hs-bgg-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1h9v11H5V1zm1.5 1.5v8h6v-8h-6zM2 4h1.5v10.5H11V16H2V4z"/></svg>';
+	private const ICON_EXTERNAL = '<svg class="hs-bgg-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 1h6v6h-1.5V3.56L7.53 9.53 6.47 8.47l5.97-5.97H9V1zM2 3h5v1.5H3.5v8h8V9H13v5H2V3z"/></svg>';
 	private const ICON_DOWNLOAD = '<svg class="hs-bgg-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7.25 1h1.5v8.2l2.7-2.7 1.05 1.05L8 12.06 3.5 7.55 4.55 6.5l2.7 2.7V1zM2 13.5h12V15H2v-1.5z"/></svg>';
 	private const ICON_TIME     = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0zm0 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM7.25 3.5h1.5v4.2l2.9 1.7-.75 1.3-3.65-2.1V3.5z"/></svg>';
 
@@ -75,28 +77,66 @@ final class HS_BG_Games_Render {
 	 * @param int                        $updated Last import time.
 	 */
 	private static function masthead( array $all, int $updated ): string {
-		$crumbs   = array( '<a href="' . esc_url( home_url( '/' ) ) . '">Главная</a>' );
-		$category = get_category_by_slug( 'polya-srazhenij' );
-		if ( $category instanceof WP_Term ) {
-			$crumbs[] = '<a href="' . esc_url( (string) get_category_link( $category ) ) . '">' . esc_html( $category->name ) . '</a>';
-		}
-		$crumbs[] = '<span aria-current="page">Игры</span>';
-		$stats    = '';
+		$stats = '';
 		if ( array() !== $all ) {
 			$stats .= '<li>' . self::ICON_GAMES . '<b>' . count( $all ) . '</b> ' . esc_html( HS_BG_Games_Figures::plural( count( $all ), 'партия', 'партии', 'партий' ) ) . ' в ленте</li>';
 		}
 		if ( $updated > 0 ) {
 			$stats .= '<li>' . self::ICON_TIME . 'обновлено <b>' . esc_html( self::date( $updated ) ) . '</b></li>';
 		}
-		$art = HS_BG_Games_Page::asset( 'masthead-820.webp' );
-		return '<header class="hs-bgg-head">'
-			. '<img class="hs-bgg-head__art" src="' . esc_url( $art ) . '" srcset="' . esc_attr( esc_url( $art ) . ' 820w, ' . esc_url( HS_BG_Games_Page::asset( 'masthead-1640.webp' ) ) . ' 1640w' ) . '" sizes="(max-width: 767px) 100vw, 900px" alt="" width="820" height="315" fetchpriority="high" decoding="async" data-no-lazy="1">'
+		return '<header class="hs-bgg-head">' . self::band_art()
 			. '<div class="td-container hs-bgg-head__in"><div class="hs-bgg-head__text">'
-			. '<nav class="hs-bgg-head__crumbs" aria-label="Вы здесь">' . implode( '<span class="hs-bgg-head__sep" aria-hidden="true">›</span>', $crumbs ) . '</nav>'
+			. self::crumbs( '' )
 			. '<h1 class="hs-bgg-head__title">Игры на Полях сражений</h1>'
 			. '<p class="hs-bgg-head__desc">Свежие партии сильных игроков: герой, хрономальные карты и итоговый стол.</p>'
 			. ( '' !== $stats ? '<ul class="hs-bgg-head__stats">' . $stats . '</ul>' : '' )
 			. '</div></div></header>';
+	}
+
+	/**
+	 * Game page heading band: portrait, crumbs, title, badges and the picture, replay and shortcode actions.
+	 *
+	 * @param array<string, mixed> $game Stored game record.
+	 */
+	private static function game_head( array $game ): string {
+		$name = self::hero_name( $game );
+		$hero = HS_BG_Games_Filters::hero_of( $game );
+		// The game's own hero fills the band, like the class art on the site's class pages.
+		$art = '<img class="hs-bgg-head__art hs-bgg-head__art--hero" src="' . esc_url( self::HERO_ART . rawurlencode( $hero ) . '.webp' ) . '" alt="" width="512" height="512" fetchpriority="high" decoding="async" data-no-lazy="1">';
+		return '<header class="hs-bgg-head hs-bgg-head--game">' . $art
+			. '<div class="td-container hs-bgg-head__in"><div class="hs-bgg-head__game">' . self::hero_image( $game, 96 )
+			. '<div class="hs-bgg-head__text">' . self::crumbs( $name )
+			. '<h1 class="hs-bgg-head__title">' . esc_html( $name ) . ': путь к итоговому столу</h1>'
+			. self::badges( $game )
+			. '<p class="hs-bgg-actions">' . self::download( $game )
+			. '<a class="hs-bgg-button hs-bgg-button--ghost" href="' . esc_url( self::REPLAY_BASE . rawurlencode( (string) $game['id'] ) ) . '" rel="nofollow noopener" target="_blank">'
+			. self::ICON_EXTERNAL . 'Смотреть реплей в Firestone<span class="screen-reader-text"> (откроется в новой вкладке)</span></a>'
+			. self::copy( $game, 'hs-bgg-copy--inline' ) . '</p>'
+			. '</div></div></div></header>';
+	}
+
+	/**
+	 * Breadcrumbs of the heading band: Главная › Поля сражений › Игры (› hero on a game page).
+	 *
+	 * @param string $current Hero name on a game page, '' on the feed.
+	 */
+	private static function crumbs( string $current ): string {
+		$crumbs   = array( '<a href="' . esc_url( home_url( '/' ) ) . '">Главная</a>' );
+		$category = get_category_by_slug( 'polya-srazhenij' );
+		if ( $category instanceof WP_Term ) {
+			$crumbs[] = '<a href="' . esc_url( (string) get_category_link( $category ) ) . '">' . esc_html( $category->name ) . '</a>';
+		}
+		$crumbs[] = '' === $current ? '<span aria-current="page">Игры</span>' : '<a href="' . esc_url( HS_BG_Games_Page::url() ) . '">Игры</a>';
+		if ( '' !== $current ) {
+			$crumbs[] = '<span aria-current="page">' . esc_html( $current ) . '</span>';
+		}
+		return '<nav class="hs-bgg-head__crumbs" aria-label="Вы здесь">' . implode( '<span class="hs-bgg-head__sep" aria-hidden="true">›</span>', $crumbs ) . '</nav>';
+	}
+
+	/** Battlegrounds art behind the heading band. */
+	private static function band_art(): string {
+		$art = HS_BG_Games_Page::asset( 'masthead-820.webp' );
+		return '<img class="hs-bgg-head__art" src="' . esc_url( $art ) . '" srcset="' . esc_attr( esc_url( $art ) . ' 820w, ' . esc_url( HS_BG_Games_Page::asset( 'masthead-1640.webp' ) ) . ' 1640w' ) . '" sizes="(max-width: 767px) 100vw, 900px" alt="" width="820" height="315" fetchpriority="high" decoding="async" data-no-lazy="1">';
 	}
 
 	/**
@@ -169,18 +209,11 @@ final class HS_BG_Games_Render {
 		foreach ( array_filter( $jumps ) as $anchor => $label ) {
 			$nav .= '<li><a href="#' . esc_attr( $anchor ) . '">' . esc_html( $label ) . '</a></li>';
 		}
-		$html = '<p class="hs-bgg-back"><a href="' . esc_url( HS_BG_Games_Page::url() ) . '">← Все игры на Полях сражений</a></p>'
-			. '<header class="hs-bgg-who hs-bgg-who--page">' . self::hero_image( $game, 96 )
-			. '<div class="hs-bgg-who__text"><h1 class="hs-bgg__title">' . esc_html( self::hero_name( $game ) ) . ': путь к итоговому столу</h1>'
-			. self::badges( $game )
-			. '<p class="hs-bgg-replay"><a href="' . esc_url( self::REPLAY_BASE . rawurlencode( (string) $game['id'] ) ) . '" rel="nofollow noopener" target="_blank">Смотреть реплей в Firestone<span class="screen-reader-text"> (откроется в новой вкладке)</span></a></p>'
-			. '<p class="hs-bgg-actions">' . self::download( $game ) . self::copy( $game, 'hs-bgg-copy--inline' ) . '</p>'
-			. '</div></header>'
-			. '<nav class="hs-bgg-jump" aria-label="Разделы партии"><ul>' . $nav . '</ul></nav>';
+		$html = '<nav class="hs-bgg-jump" aria-label="Разделы партии"><ul>' . $nav . '</ul></nav>';
 
-		$html .= '<section class="hs-bgg-section" id="board"><h2 class="hs-bgg-section__title">Итоговый стол</h2>'
+		$html .= '<section class="hs-bgg-section hs-bgg-section--board" id="board"><h2 class="hs-bgg-section__title">Итоговый стол</h2>'
 			. HS_BG_Games_Token::table( is_array( $game['final'] ) ? $game['final'] : array(), 'final' ) . '</section>';
-		$html .= '<section class="hs-bgg-section" id="chrono"><h2 class="hs-bgg-section__title">Хрономальные карты</h2>'
+		$html .= '<section class="hs-bgg-section hs-bgg-section--chrono" id="chrono"><h2 class="hs-bgg-section__title">Хрономальные карты</h2>'
 			. ( array() === $picks ? '<p class="hs-bgg-none">В этой игре хрономальные карты не выбирались.</p>' : self::cards( $picks ) ) . '</section>';
 		$html .= $charts;
 		if ( array() !== $tiers ) {
@@ -190,7 +223,7 @@ final class HS_BG_Games_Render {
 			}
 			$html .= '</ol></section>';
 		}
-		return self::frame( $html );
+		return self::frame( $html, self::game_head( $game ) );
 	}
 
 	/**
@@ -337,7 +370,7 @@ final class HS_BG_Games_Render {
 	}
 
 	/**
-	 * Newspaper content frame around a page body, with a full-width heading band above it (feed only).
+	 * Newspaper content frame around a page body, with a full-width heading band above it.
 	 * The root tells the script where rendered cards live.
 	 *
 	 * @param string $body Escaped page body.

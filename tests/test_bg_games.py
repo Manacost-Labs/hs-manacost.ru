@@ -86,6 +86,19 @@ class BattlegroundsGamesTest(unittest.TestCase):
         self.assertIn("'limit_response_size' => self::MAX_ART", source)
         self.assertIn("HS_BG_Games_Replay::valid_id( $card )", source)
 
+    def test_filters_script(self):
+        script = PLUGIN / "filters.js"
+        result = subprocess.run(["node", "--check", str(script)], capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        source = script.read_text(encoding="utf-8")
+        self.assertNotIn("innerHTML", source)
+        self.assertIn("url.origin === window.location.origin && FEED.test(url.pathname)", source)
+        self.assertIn("const FEED = /^\\/battleground\\/games\\/(?:page\\/[1-9][0-9]?\\/)?$/;", source)
+        self.assertIn("window.location.assign(url.href)", source)
+        self.assertIn("history.pushState", source)
+        page = (PLUGIN / "page.php").read_text(encoding="utf-8")
+        self.assertIn("if ( self::current() > 0 && ! self::is_game_request() ) {", page)
+
     def test_editor_script(self):
         script = PLUGIN / "editor.js"
         result = subprocess.run(["node", "--check", str(script)], capture_output=True, text=True, timeout=15)
