@@ -30,7 +30,7 @@ class BattlegroundsGamesTest(unittest.TestCase):
             for part in re.split(r",(?![^()]*\))", selector):
                 part = part.strip()
                 self.assertTrue(
-                    part.startswith(("#hs-bg-games", 'html[data-hs-theme="dark"] #hs-bg-games', ".hs-bgg-preview")),
+                    part.startswith(("#hs-bg-games", 'html[data-hs-theme="dark"] #hs-bg-games', ".hs-bgg-preview", ".hs-bgg-tip")),
                     f"Unscoped rule: {part[:80]}",
                 )
 
@@ -40,11 +40,13 @@ class BattlegroundsGamesTest(unittest.TestCase):
         render = (PLUGIN / "render.php").read_text(encoding="utf-8")
         self.assertIn("HS_BG_Games_Page::asset( 'tier' . $tier . '.webp' )", render)
         referenced |= {f"tier{tier}.webp" for tier in range(1, 8)}
+        self.assertIn("HS_BG_Games_Page::asset( 'masthead-820.webp' )", render)
+        referenced |= {"masthead-820.webp", "masthead-1640.webp"}
         self.assertTrue(referenced)
         for name in referenced:
             asset = PLUGIN / "assets" / name
             self.assertTrue(asset.is_file(), name)
-            self.assertLess(asset.stat().st_size, 32 * 1024, name)
+            self.assertLess(asset.stat().st_size, (80 if name.startswith("masthead") else 32) * 1024, name)
         self.assertEqual(referenced, {path.name for path in (PLUGIN / "assets").iterdir()})
 
     def test_preview_script(self):
@@ -58,7 +60,7 @@ class BattlegroundsGamesTest(unittest.TestCase):
         self.assertIn("https:\\/\\/art\\.hearthstonejson\\.com\\/", source)
 
     def test_page_never_calls_the_provider(self):
-        for name in ("page.php", "render.php", "token.php"):
+        for name in ("page.php", "render.php", "token.php", "charts.php", "filters.php", "seo.php"):
             source = (PLUGIN / name).read_text(encoding="utf-8")
             self.assertNotIn("Manacost_Koloda_API", source, name)
             self.assertNotIn("wp_remote_", source, name)

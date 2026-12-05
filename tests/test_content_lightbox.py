@@ -26,6 +26,7 @@ class ContentLightboxContractTest(unittest.TestCase):
         singular: bool = True,
         live_editor_iframe: bool = False,
         live_editor_ajax: bool = False,
+        force_enqueue: bool = False,
     ) -> dict[str, object]:
         script = f"""
         define('ABSPATH', '/fixture/');
@@ -43,6 +44,7 @@ class ContentLightboxContractTest(unittest.TestCase):
         $GLOBALS['singular'] = {json.dumps(singular)};
         $GLOBALS['live_editor_iframe'] = {json.dumps(live_editor_iframe)};
         $GLOBALS['live_editor_ajax'] = {json.dumps(live_editor_ajax)};
+        $GLOBALS['force_enqueue'] = {json.dumps(force_enqueue)};
 
         class tdc_state {{
             public static function is_live_editor_iframe() {{ return $GLOBALS['live_editor_iframe']; }}
@@ -54,6 +56,9 @@ class ContentLightboxContractTest(unittest.TestCase):
         }}
         function add_filter($hook, $callback, $priority = 10, $accepted_args = 1) {{
             $GLOBALS['filters'][$hook][] = [$callback, $priority, $accepted_args];
+        }}
+        function apply_filters($hook, $value) {{
+            return 'hs_manacost_lightbox_should_enqueue' === $hook && $GLOBALS['force_enqueue'] ? true : $value;
         }}
         function is_admin() {{ return $GLOBALS['admin']; }}
         function is_feed() {{ return $GLOBALS['feed']; }}
@@ -160,6 +165,15 @@ class ContentLightboxContractTest(unittest.TestCase):
                 self.assertEqual([], result["styles"])
                 self.assertEqual([], result["dequeued"])
                 self.assertEqual([], result["deregistered"])
+
+    def test_a_filter_opts_a_non_singular_page_in_but_never_admin_or_feeds(self) -> None:
+        # Virtual pages such as /battleground/games/ open card images in the same viewer.
+        result = self.run_plugin(singular=False, force_enqueue=True)
+        self.assertIn("lightbox.js", result["scripts"]["hs-manacost-lightbox"]["src"])
+        for kwargs in ({"admin": True}, {"feed": True}, {"live_editor_iframe": True}):
+            with self.subTest(**kwargs):
+                result = self.run_plugin(singular=False, force_enqueue=True, **kwargs)
+                self.assertEqual([], result["scripts"])
 
     def test_plugin_has_no_data_writes_or_remote_requests(self) -> None:
         source = PLUGIN.read_text(encoding="utf-8")

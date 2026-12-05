@@ -439,7 +439,893 @@
       }
      ]
     }
-   ]
+   ],
+   "totalStatsOverTurn": [
+    {
+     "turn": 0,
+     "value": 0
+    },
+    {
+     "turn": 1,
+     "value": 4
+    },
+    {
+     "turn": 2,
+     "value": 4
+    },
+    {
+     "turn": 3,
+     "value": 8
+    },
+    {
+     "turn": 4,
+     "value": 12
+    },
+    {
+     "turn": 5,
+     "value": 69
+    },
+    {
+     "turn": 6,
+     "value": 125
+    },
+    {
+     "turn": 7,
+     "value": 205
+    },
+    {
+     "turn": 8,
+     "value": 182
+    },
+    {
+     "turn": 9,
+     "value": 1577
+    },
+    {
+     "turn": 10,
+     "value": 2457
+    },
+    {
+     "turn": 11,
+     "value": 6195
+    },
+    {
+     "turn": 12,
+     "value": 7370
+    },
+    {
+     "turn": 13,
+     "value": 13124
+    },
+    {
+     "turn": 14,
+     "value": 22209
+    },
+    {
+     "turn": 15,
+     "value": 22209
+    }
+   ],
+   "minionsBoughtOverTurn": [
+    {
+     "turn": 0,
+     "value": 0
+    },
+    {
+     "turn": 1,
+     "value": 1
+    },
+    {
+     "turn": 2,
+     "value": 0
+    },
+    {
+     "turn": 3,
+     "value": 1
+    },
+    {
+     "turn": 4,
+     "value": 0
+    },
+    {
+     "turn": 5,
+     "value": 4
+    },
+    {
+     "turn": 6,
+     "value": 0
+    },
+    {
+     "turn": 7,
+     "value": 0
+    },
+    {
+     "turn": 8,
+     "value": 3
+    },
+    {
+     "turn": 9,
+     "value": 4
+    },
+    {
+     "turn": 10,
+     "value": 8
+    },
+    {
+     "turn": 11,
+     "value": 8
+    },
+    {
+     "turn": 12,
+     "value": 11
+    },
+    {
+     "turn": 13,
+     "value": 13
+    },
+    {
+     "turn": 14,
+     "value": 10
+    },
+    {
+     "turn": 15,
+     "value": 0
+    }
+   ],
+   "minionsSoldOverTurn": [
+    {
+     "turn": 0,
+     "value": 0
+    },
+    {
+     "turn": 1,
+     "value": 0
+    },
+    {
+     "turn": 2,
+     "value": 0
+    },
+    {
+     "turn": 3,
+     "value": 0
+    },
+    {
+     "turn": 4,
+     "value": 0
+    },
+    {
+     "turn": 5,
+     "value": 5
+    },
+    {
+     "turn": 6,
+     "value": 1
+    },
+    {
+     "turn": 7,
+     "value": 2
+    },
+    {
+     "turn": 8,
+     "value": 5
+    },
+    {
+     "turn": 9,
+     "value": 28
+    },
+    {
+     "turn": 10,
+     "value": 35
+    },
+    {
+     "turn": 11,
+     "value": 33
+    },
+    {
+     "turn": 12,
+     "value": 39
+    },
+    {
+     "turn": 13,
+     "value": 38
+    },
+    {
+     "turn": 14,
+     "value": 29
+    },
+    {
+     "turn": 15,
+     "value": 0
+    }
+   ],
+   "rerollsOverTurn": [
+    {
+     "turn": 0,
+     "value": 0
+    },
+    {
+     "turn": 1,
+     "value": 0
+    },
+    {
+     "turn": 2,
+     "value": 0
+    },
+    {
+     "turn": 3,
+     "value": 0
+    },
+    {
+     "turn": 4,
+     "value": 0
+    },
+    {
+     "turn": 5,
+     "value": 0
+    },
+    {
+     "turn": 6,
+     "value": 0
+    },
+    {
+     "turn": 7,
+     "value": 0
+    },
+    {
+     "turn": 8,
+     "value": 5
+    },
+    {
+     "turn": 9,
+     "value": 4
+    },
+    {
+     "turn": 10,
+     "value": 8
+    },
+    {
+     "turn": 11,
+     "value": 7
+    },
+    {
+     "turn": 12,
+     "value": 13
+    },
+    {
+     "turn": 13,
+     "value": 8
+    },
+    {
+     "turn": 14,
+     "value": 12
+    },
+    {
+     "turn": 15,
+     "value": 0
+    }
+   ],
+   "hpOverTurn": {
+    "1": [
+     {
+      "turn": 0,
+      "value": 48
+     },
+     {
+      "turn": 1,
+      "value": 48
+     },
+     {
+      "turn": 2,
+      "value": 48
+     },
+     {
+      "turn": 3,
+      "value": 43
+     },
+     {
+      "turn": 4,
+      "value": 38
+     },
+     {
+      "turn": 5,
+      "value": 38
+     },
+     {
+      "turn": 6,
+      "value": 38
+     },
+     {
+      "turn": 7,
+      "value": 28
+     },
+     {
+      "turn": 8,
+      "value": 28
+     },
+     {
+      "turn": 9,
+      "value": 38
+     },
+     {
+      "turn": 10,
+      "value": 23
+     },
+     {
+      "turn": 11,
+      "value": 23
+     },
+     {
+      "turn": 12,
+      "value": 23
+     },
+     {
+      "turn": 13,
+      "value": 23
+     },
+     {
+      "turn": 14,
+      "value": 23
+     },
+     {
+      "turn": 15,
+      "value": 3
+     }
+    ],
+    "2": [
+     {
+      "turn": 0,
+      "value": -7
+     },
+     {
+      "turn": 1,
+      "value": -7
+     },
+     {
+      "turn": 2,
+      "value": -7
+     },
+     {
+      "turn": 3,
+      "value": 4
+     },
+     {
+      "turn": 4,
+      "value": 0
+     },
+     {
+      "turn": 5,
+      "value": -6
+     },
+     {
+      "turn": 6,
+      "value": -6
+     },
+     {
+      "turn": 7,
+      "value": 38
+     },
+     {
+      "turn": 8,
+      "value": 38
+     },
+     {
+      "turn": 9,
+      "value": 38
+     },
+     {
+      "turn": 10,
+      "value": 38
+     },
+     {
+      "turn": 11,
+      "value": 38
+     },
+     {
+      "turn": 12,
+      "value": 38
+     },
+     {
+      "turn": 13,
+      "value": 8
+     },
+     {
+      "turn": 14,
+      "value": 8
+     },
+     {
+      "turn": 15,
+      "value": 8
+     }
+    ],
+    "3": [
+     {
+      "turn": 0,
+      "value": 11
+     },
+     {
+      "turn": 1,
+      "value": 11
+     },
+     {
+      "turn": 2,
+      "value": 11
+     },
+     {
+      "turn": 3,
+      "value": 8
+     },
+     {
+      "turn": 4,
+      "value": 8
+     },
+     {
+      "turn": 5,
+      "value": 8
+     },
+     {
+      "turn": 6,
+      "value": 8
+     },
+     {
+      "turn": 7,
+      "value": 8
+     },
+     {
+      "turn": 8,
+      "value": -2
+     },
+     {
+      "turn": 9,
+      "value": 3
+     },
+     {
+      "turn": 10,
+      "value": 3
+     },
+     {
+      "turn": 11,
+      "value": 3
+     },
+     {
+      "turn": 12,
+      "value": 13
+     },
+     {
+      "turn": 13,
+      "value": 13
+     },
+     {
+      "turn": 14,
+      "value": 13
+     },
+     {
+      "turn": 15,
+      "value": 13
+     }
+    ],
+    "4": [
+     {
+      "turn": 0,
+      "value": 26
+     },
+     {
+      "turn": 1,
+      "value": 26
+     },
+     {
+      "turn": 2,
+      "value": 26
+     },
+     {
+      "turn": 3,
+      "value": 23
+     },
+     {
+      "turn": 4,
+      "value": 18
+     },
+     {
+      "turn": 5,
+      "value": 24
+     },
+     {
+      "turn": 6,
+      "value": 24
+     },
+     {
+      "turn": 7,
+      "value": 24
+     },
+     {
+      "turn": 8,
+      "value": 29
+     },
+     {
+      "turn": 9,
+      "value": 34
+     },
+     {
+      "turn": 10,
+      "value": 34
+     },
+     {
+      "turn": 11,
+      "value": 34
+     },
+     {
+      "turn": 12,
+      "value": 34
+     },
+     {
+      "turn": 13,
+      "value": 34
+     },
+     {
+      "turn": 14,
+      "value": 34
+     },
+     {
+      "turn": 15,
+      "value": 34
+     }
+    ],
+    "5": [
+     {
+      "turn": 0,
+      "value": -16
+     },
+     {
+      "turn": 1,
+      "value": -16
+     },
+     {
+      "turn": 2,
+      "value": -16
+     },
+     {
+      "turn": 3,
+      "value": -5
+     },
+     {
+      "turn": 4,
+      "value": -5
+     },
+     {
+      "turn": 5,
+      "value": -5
+     },
+     {
+      "turn": 6,
+      "value": -15
+     },
+     {
+      "turn": 7,
+      "value": -15
+     },
+     {
+      "turn": 8,
+      "value": 21
+     },
+     {
+      "turn": 9,
+      "value": 26
+     },
+     {
+      "turn": 10,
+      "value": 16
+     },
+     {
+      "turn": 11,
+      "value": 16
+     },
+     {
+      "turn": 12,
+      "value": 4
+     },
+     {
+      "turn": 13,
+      "value": 4
+     },
+     {
+      "turn": 14,
+      "value": 4
+     },
+     {
+      "turn": 15,
+      "value": 4
+     }
+    ],
+    "6": [
+     {
+      "turn": 0,
+      "value": -8
+     },
+     {
+      "turn": 1,
+      "value": -8
+     },
+     {
+      "turn": 2,
+      "value": -8
+     },
+     {
+      "turn": 3,
+      "value": -8
+     },
+     {
+      "turn": 4,
+      "value": -8
+     },
+     {
+      "turn": 5,
+      "value": -7
+     },
+     {
+      "turn": 6,
+      "value": 2
+     },
+     {
+      "turn": 7,
+      "value": 2
+     },
+     {
+      "turn": 8,
+      "value": 2
+     },
+     {
+      "turn": 9,
+      "value": 2
+     },
+     {
+      "turn": 10,
+      "value": 17
+     },
+     {
+      "turn": 11,
+      "value": 17
+     },
+     {
+      "turn": 12,
+      "value": 17
+     },
+     {
+      "turn": 13,
+      "value": 17
+     },
+     {
+      "turn": 14,
+      "value": 17
+     },
+     {
+      "turn": 15,
+      "value": 17
+     }
+    ],
+    "7": [
+     {
+      "turn": 0,
+      "value": -11
+     },
+     {
+      "turn": 1,
+      "value": -11
+     },
+     {
+      "turn": 2,
+      "value": -11
+     },
+     {
+      "turn": 3,
+      "value": -11
+     },
+     {
+      "turn": 4,
+      "value": 3
+     },
+     {
+      "turn": 5,
+      "value": 3
+     },
+     {
+      "turn": 6,
+      "value": -7
+     },
+     {
+      "turn": 7,
+      "value": -7
+     },
+     {
+      "turn": 8,
+      "value": -7
+     },
+     {
+      "turn": 9,
+      "value": -7
+     },
+     {
+      "turn": 10,
+      "value": 8
+     },
+     {
+      "turn": 11,
+      "value": 4
+     },
+     {
+      "turn": 12,
+      "value": 4
+     },
+     {
+      "turn": 13,
+      "value": 4
+     },
+     {
+      "turn": 14,
+      "value": 4
+     },
+     {
+      "turn": 15,
+      "value": 4
+     }
+    ],
+    "8": [
+     {
+      "turn": 0,
+      "value": 0
+     },
+     {
+      "turn": 1,
+      "value": 0
+     },
+     {
+      "turn": 2,
+      "value": 5
+     },
+     {
+      "turn": 3,
+      "value": 5
+     },
+     {
+      "turn": 4,
+      "value": 5
+     },
+     {
+      "turn": 5,
+      "value": 10
+     },
+     {
+      "turn": 6,
+      "value": 10
+     },
+     {
+      "turn": 7,
+      "value": 25
+     },
+     {
+      "turn": 8,
+      "value": 15
+     },
+     {
+      "turn": 9,
+      "value": 15
+     },
+     {
+      "turn": 10,
+      "value": 15
+     },
+     {
+      "turn": 11,
+      "value": 15
+     },
+     {
+      "turn": 12,
+      "value": 15
+     },
+     {
+      "turn": 13,
+      "value": 15
+     },
+     {
+      "turn": 14,
+      "value": 15
+     },
+     {
+      "turn": 15,
+      "value": 15
+     }
+    ]
+   },
+   "playerIdToCardIdMapping": {
+    "1": "BG37_HERO_301",
+    "2": "BG36_HERO_101",
+    "3": "TB_BaconShop_HERO_57_SKIN_C4",
+    "4": "TB_BaconShop_HERO_55_SKIN_E",
+    "5": "BG24_HERO_100",
+    "6": "TB_BaconShop_HERO_23",
+    "7": "BG20_HERO_101",
+    "8": "BG20_HERO_202"
+   },
+   "oldMmr": "4587",
+   "newMmr": "4887",
+   "highestWinStreak": 5,
+   "totalMinionsDamageDealt": {
+    "BG31_149": 8,
+    "TB_BaconShop_HERO_55": 85,
+    "BG_CFM_315": 2,
+    "BG_CFM_315t": 2,
+    "BG22_202": 2,
+    "BG37_232": 0,
+    "BG37_862": 29,
+    "BG32_860": 0,
+    "BG36_763": 47,
+    "BG37_863": 76,
+    "BGS_131": 9,
+    "BG37_Giant_805": 485,
+    "BG33_890t": 1,
+    "BG27_556": 0,
+    "BG33_823": 334,
+    "BG37_022": 0,
+    "BGS_020": 0,
+    "BG32_336": 0,
+    "BG33_825": 677,
+    "BG35_143": 44,
+    "BG34_Giant_801": 2249,
+    "BGS_004": 0,
+    "BG26_137": 0,
+    "BG27_556_G": 5216,
+    "BG37_022_G": 975,
+    "BG37_328": 0,
+    "BG31_148": 0,
+    "BG37_864": 0,
+    "BG37_023": 0,
+    "BG37_Giant_805_G": 614,
+    "BG36_520": 0,
+    "BG29_300": 0,
+    "BG32_330": 0,
+    "BG36_704": 0,
+    "BG22_403": 0,
+    "BG33_821": 0,
+    "BG37_238": 0,
+    "BG32_236": 0,
+    "BG34_142": 2036,
+    "BG32_235": 0,
+    "BG36_521": 0,
+    "BG37_231": 0,
+    "BG36_344": 0,
+    "BG34_633": 0,
+    "BG34_634t": 0,
+    "BG23_016": 0,
+    "BG26_523": 0,
+    "BG37_314": 0,
+    "BG27_005": 0,
+    "BG24_715": 0,
+    "BG33_823_G": 1898,
+    "BG34_142_G": 8297,
+    "BG26_800": 0,
+    "BG31_871": 0,
+    "BG34_638t": 0,
+    "BG33_826": 0,
+    "BG26_354": 13221,
+    "BG32_332": 0,
+    "BG27_000": 0,
+    "BG28_550": 0,
+    "BG36_640": 0,
+    "BG35_883": 0,
+    "BG32_821": 0,
+    "BG36_204": 0,
+    "BG35_814": 0,
+    "BG32_237": 0,
+    "BG_LOE_077": 0,
+    "BG36_731": 0,
+    "BG36_620": 0,
+    "BG37_312": 0,
+    "BG34_637t": 0,
+    "TB_BaconUps_045": 424,
+    "BG25_016": 0,
+    "BG35_143_G": 0,
+    "BG36_730": 0,
+    "BG37_005": 0,
+    "BG22_402": 1287
+   }
   }
  }
 }

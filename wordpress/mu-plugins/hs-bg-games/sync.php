@@ -22,6 +22,8 @@ final class HS_BG_Games_Sync {
 
 	private const LIST_LIMIT    = 30;
 	private const PER_RUN       = 3;
+	private const BACKFILL      = 8;
+	private const NAME_LOOKUPS  = 10;
 	private const CATALOG_PAGES = 8;
 	private const MAX_ATTEMPTS  = 3;
 	private const BUDGET        = 40;
@@ -76,14 +78,16 @@ final class HS_BG_Games_Sync {
 	 *
 	 * @param int $games Matches to import at most.
 	 * @param int $pages Catalog pages to refresh at most.
-	 * @return array{added: int, failed: int, catalog: int, skipped: string}
+	 * @return array{added: int, failed: int, backfilled: int, named: int, catalog: int, skipped: string}
 	 */
 	public static function run( int $games, int $pages ): array {
 		$stats = array(
-			'added'   => 0,
-			'failed'  => 0,
-			'catalog' => 0,
-			'skipped' => '',
+			'added'      => 0,
+			'failed'     => 0,
+			'backfilled' => 0,
+			'named'      => 0,
+			'catalog'    => 0,
+			'skipped'    => '',
 		);
 		if ( HS_BG_Games_Page::disabled() ) {
 			$stats['skipped'] = 'disabled';
@@ -111,6 +115,13 @@ final class HS_BG_Games_Sync {
 				$feed['failed'][ $id ] = ( $feed['failed'][ $id ] ?? 0 ) + 1;
 				self::save( $feed, $listed );
 				$game = self::import( $id );
+				if ( false === $game ) {
+					// No real final board in the archive: never try this match again.
+					$feed['failed'][ $id ] = self::MAX_ATTEMPTS;
+					self::save( $feed, $listed );
+					++$stats['failed'];
+					continue;
+				}
 				if ( null === $game ) {
 					++$stats['failed'];
 					continue;
@@ -120,7 +131,9 @@ final class HS_BG_Games_Sync {
 				self::save( $feed, $listed );
 				++$stats['added'];
 			}
-			if ( $stats['added'] > 0 ) {
+			$stats['backfilled'] = self::backfill( $feed, $listed, $started );
+			$stats['named']      = time() - $started > self::BUDGET ? 0 : HS_BG_Games_Catalog::resolve( self::card_ids( $feed['games'] ), self::NAME_LOOKUPS );
+			if ( $stats['added'] + $stats['backfilled'] > 0 ) {
 				HS_BG_Games_Page::purge();
 			}
 		} finally {
@@ -131,6 +144,64 @@ final class HS_BG_Games_Sync {
 	}
 
 	/**
+	 * Add per-turn series to games stored before the charts existed; only the match JSON is read again.
+	 *
+	 * @param array{games: list<array<string, mixed>>, failed: array<string, int>, updated: int} $feed    Feed.
+	 * @param array<string, bool>                                                                $listed  Ids in the latest listing.
+	 * @param int                                                                                $started Run start time.
+	 */
+	private static function backfill( array &$feed, array $listed, int $started ): int {
+		$done = 0;
+		foreach ( $feed['games'] as $index => $game ) {
+			if ( isset( $game['series'] ) || ! is_int( $game['turns'] ?? null ) || $done >= self::BACKFILL || time() - $started > self::BUDGET ) {
+				continue;
+			}
+			$match = Manacost_Koloda_API::get( '/v1/battlegrounds/matches/' . (string) $game['id'], array(), 300 );
+			++$done;
+			// A failed read is retried by a later run; the stored game keeps rendering without charts.
+			if ( ! is_wp_error( $match ) && is_array( $match['data']['data'] ?? null ) ) {
+				$feed['games'][ $index ]['series'] = HS_BG_Games_Summary::series_of( $match['data']['data'] + array( 'turns' => $game['turns'] ) );
+			}
+		}
+		if ( $done > 0 ) {
+			self::save( $feed, $listed );
+		}
+		return $done;
+	}
+
+	/**
+	 * Card ids shown by the games: chronomal picks first, then boards and purchases.
+	 *
+	 * @param array<int, array<string, mixed>> $games Stored games.
+	 * @return array<int, string>
+	 */
+	private static function card_ids( array $games ): array {
+		$picks = array();
+		$other = array();
+		foreach ( $games as $game ) {
+			$picks = array_merge( $picks, array_column( is_array( $game['timewarp'] ?? null ) ? $game['timewarp'] : array(), 'id' ) );
+			$other = array_merge( $other, array_column( is_array( $game['final'] ?? null ) ? $game['final'] : array(), 'id' ), self::bought_ids( $game ) );
+		}
+		return array_values( array_unique( array_map( 'strval', array_merge( $picks, $other ) ) ) );
+	}
+
+	/**
+	 * Card ids bought over a game.
+	 *
+	 * @param array<string, mixed> $game Stored game.
+	 * @return array<int, mixed>
+	 */
+	private static function bought_ids( array $game ): array {
+		$ids = array();
+		foreach ( is_array( $game['tiers'] ?? null ) ? $game['tiers'] : array() as $tier ) {
+			foreach ( array( 'minions', 'spells' ) as $kind ) {
+				$ids = array_merge( $ids, array_column( is_array( $tier[ $kind ] ?? null ) ? $tier[ $kind ] : array(), 0 ) );
+			}
+		}
+		return $ids;
+	}
+
+	/**
 	 * Stored feed: newest first.
 	 *
 	 * @return array{games: list<array<string, mixed>>, failed: array<string, int>, updated: int}
@@ -138,8 +209,9 @@ final class HS_BG_Games_Sync {
 	public static function feed(): array {
 		$stored = get_option( self::OPTION, array() );
 		$stored = is_array( $stored ) ? $stored : array();
+		$games  = is_array( $stored['games'] ?? null ) ? array_filter( $stored['games'], 'is_array' ) : array();
 		return array(
-			'games'   => is_array( $stored['games'] ?? null ) ? array_values( array_filter( $stored['games'], 'is_array' ) ) : array(),
+			'games'   => array_values( array_filter( $games, array( HS_BG_Games_Summary::class, 'showable' ) ) ),
 			'failed'  => is_array( $stored['failed'] ?? null ) ? $stored['failed'] : array(),
 			'updated' => (int) ( $stored['updated'] ?? 0 ),
 		);
@@ -175,13 +247,17 @@ final class HS_BG_Games_Sync {
 	 * Match JSON plus its parsed replay as one record; the temporary archive is always removed.
 	 *
 	 * @param string $id Validated review id.
-	 * @return array<string, mixed>|null
+	 * @return array<string, mixed>|false|null Record, false for a match without a real final board, null on failure.
 	 */
-	private static function import( string $id ): ?array {
+	private static function import( string $id ) {
 		// A match is read once; do not keep its large post-match payload for a day.
 		$match = Manacost_Koloda_API::get( '/v1/battlegrounds/matches/' . $id, array(), 300 );
 		if ( is_wp_error( $match ) || ! is_array( $match['data']['data'] ?? null ) ) {
 			return null;
+		}
+		$probe = HS_BG_Games_Summary::build( $match['data']['data'], array() );
+		if ( null !== $probe && ! HS_BG_Games_Summary::showable( $probe ) ) {
+			return false;
 		}
 		$file = Manacost_Koloda_API::download( '/v1/battlegrounds/matches/' . $id . '/replay', self::MAX_REPLAY );
 		if ( is_wp_error( $file ) ) {

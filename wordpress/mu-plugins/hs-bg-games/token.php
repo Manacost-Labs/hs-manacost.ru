@@ -33,7 +33,7 @@ final class HS_BG_Games_Token {
 	 * @param string            $size    final|tier.
 	 */
 	public static function table( array $minions, string $size ): string {
-		$html = '<div class="hs-bgg-table hs-bgg-table--' . esc_attr( $size ) . '"><ul class="hs-bgg-board">';
+		$html = '<div class="hs-bgg-table hs-bgg-table--' . esc_attr( $size ) . '"><ul class="hs-bgg-board gallery">';
 		foreach ( $minions as $minion ) {
 			if ( is_array( $minion ) ) {
 				$html .= self::minion( $minion );
@@ -90,14 +90,17 @@ final class HS_BG_Games_Token {
 	}
 
 	/**
-	 * Transparent button over a card picture: hover, focus or tap shows the rendered card.
+	 * Transparent link over a card picture: hover or focus shows the rendered card, a click or
+	 * tap opens it in the site lightbox. The hidden image only tells the lightbox what to show.
 	 *
 	 * @param string $card   Card id.
 	 * @param string $label  Spoken label.
 	 * @param string $styles Button class.
 	 */
 	public static function hit( string $card, string $label, string $styles ): string {
-		return '<button type="button" class="' . esc_attr( $styles ) . '" data-card="' . esc_attr( HS_BG_Games_Catalog::preview_id( $card ) ) . '" aria-label="' . esc_attr( $label ) . '"></button>';
+		$preview = HS_BG_Games_Catalog::preview_id( $card );
+		return '<a class="' . esc_attr( $styles ) . '" href="' . esc_url( HS_BG_Games_Render::card_image( $preview, 512 ) ) . '" data-hs-lightbox data-card="' . esc_attr( $preview ) . '" data-caption="' . esc_attr( $label ) . '" aria-label="' . esc_attr( $label ) . '">'
+			. '<img class="hs-bgg-lb" src="' . esc_url( HS_BG_Games_Render::card_image( $preview, 256 ) ) . '" alt="' . esc_attr( $label ) . '" width="256" height="388" loading="lazy" decoding="async"></a>';
 	}
 
 	/**
