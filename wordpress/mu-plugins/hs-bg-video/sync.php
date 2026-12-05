@@ -116,6 +116,10 @@ final class HS_BG_Video_Sync {
 				$feed['error']  = $fresh;
 				$stats['error'] = $fresh;
 				self::save( $feed );
+				// The «Новое» mark still expires on time; that needs no reading.
+				if ( self::marked( $feed['videos'], $previous ) !== self::marked( $feed['videos'], $started ) ) {
+					HS_BG_Video_Page::purge();
+				}
 			} else {
 				$merged = HS_BG_Video_Feed::merge( $feed['videos'], $fresh );
 				$kept   = array_slice( $merged['videos'], 0, self::MAX_VIDEOS );

@@ -373,6 +373,14 @@ check(count($GLOBALS['purged']) === 1 && $stats['added'] === 0 && $stats['thumbs
 $GLOBALS['purged'] = [];
 HS_BG_Video_Sync::run();
 check($GLOBALS['purged'] === [], 'Only once');
+$GLOBALS['responses']['feeds/videos.xml'] = ok($published_at(time() - HS_BG_Video_Render::FRESH + 600));
+HS_BG_Video_Sync::run();
+$GLOBALS['responses']['feeds/videos.xml'] = ['response' => ['code' => 503], 'body' => ''];
+$GLOBALS['options'][HS_BG_Video_Sync::OPTION]['checked'] = time() - 1800;
+$GLOBALS['options'][HS_BG_Video_Sync::OPTION]['videos'][array_search('YnfRZP5tvXY', array_column($GLOBALS['options'][HS_BG_Video_Sync::OPTION]['videos'], 'id'), true)]['published'] = time() - HS_BG_Video_Render::FRESH - 600;
+$GLOBALS['purged'] = [];
+$stats = HS_BG_Video_Sync::run();
+check($stats['error'] === 'http_503' && count($GLOBALS['purged']) === 1, 'The mark expires on time even when the reading fails');
 $GLOBALS['responses']['feeds/videos.xml'] = ok($xml);
 HS_BG_Video_Sync::run();
 

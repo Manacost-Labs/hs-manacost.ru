@@ -2085,7 +2085,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-video/sync.php",
-        "line": 260
+        "line": 264
       },
       {
         "name": "hs_category_hubs_disabled",
