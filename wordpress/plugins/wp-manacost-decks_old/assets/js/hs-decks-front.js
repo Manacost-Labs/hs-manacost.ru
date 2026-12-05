@@ -113,7 +113,16 @@ jQuery(document).ready(function($) {
             return;
         }
 
-        if (!img.matches('.hs-archetype-row-card-art img[data-fallback], .deck-img-clickable[data-fallback]')) {
+        if (img.matches('.deck-list-card-art img:not([data-fallback])')) {
+            // Запасной арт тоже не загрузился: аккуратный кружок вместо значка битой картинки.
+            const face = img.closest('.deck-list-card-face');
+            if (face) {
+                face.classList.add('is-broken');
+            }
+            return;
+        }
+
+        if (!img.matches('.hs-archetype-row-card-art img[data-fallback], .deck-list-card-art img[data-fallback], .deck-img-clickable[data-fallback]')) {
             return;
         }
 
@@ -977,6 +986,28 @@ jQuery(document).ready(function($) {
                 card.toggle(!search || haystack.indexOf(search) !== -1);
             });
         });
+
+        // Вид ленты: «Картинки» (по умолчанию) или «Список». Выбор хранится в
+        // localStorage; inline-скрипт в начале ленты применяет его до отрисовки.
+        function setFeedView(view, persist) {
+            const list = view === 'list';
+            $('.hs-decks-container-server').toggleClass('hs-view-list', list);
+            $('.hs-view-btn').each(function() {
+                $(this).attr('aria-pressed', String($(this).data('view')) === (list ? 'list' : 'cards') ? 'true' : 'false');
+            });
+            if (persist) {
+                try {
+                    window.localStorage.setItem('hs-decks-view', list ? 'list' : 'cards');
+                } catch (error) {
+                    // Без хранилища выбор действует до перезагрузки.
+                }
+            }
+        }
+
+        $(document).on('click', '.hs-view-btn', function() {
+            setFeedView(String($(this).data('view')), true);
+        });
+        setFeedView($('.hs-decks-container-server').hasClass('hs-view-list') ? 'list' : 'cards', false);
 
         updateServerTagFields();
         setupAdImpressions();

@@ -33,7 +33,7 @@ if (!defined('ABSPATH')) {
 
 // --- Константы --------------------------------------------------------------
 // Keep DB migration version separate from asset/cache busting.
-define('UNIFIED_HS_PLUGINS_VERSION', '1.0.24');
+define('UNIFIED_HS_PLUGINS_VERSION', '1.0.25');
 define('UNIFIED_HS_ASSETS_VERSION', '1.0.43');
 define('UNIFIED_HS_PLUGINS_DIR', plugin_dir_path(__FILE__));
 define('UNIFIED_HS_PLUGINS_URL', plugin_dir_url(__FILE__));

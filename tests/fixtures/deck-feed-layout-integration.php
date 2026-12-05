@@ -363,6 +363,74 @@ hs_integration_assert(
     'active filter row must stay hidden without advanced filters'
 );
 
+// List view: one row per deck with card portraits by mana cost, tooltips and the mana curve.
+if (!function_exists('hs_smart_tooltip_get_dictionary')) {
+    function hs_smart_tooltip_get_dictionary($force = false) {
+        unset($force);
+        $art = 'https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/';
+        return array('by_id' => array(
+            '1000' => array('img' => $art . 'LIST_A.png', 'rarity' => 'common', 'name' => 'Карта А'),
+            '1001' => array('img' => $art . 'LIST_B.png', 'rarity' => 'rare', 'name' => 'Карта Б'),
+            '1002' => array('img' => $art . 'LIST_C.png', 'rarity' => 'epic', 'name' => 'Карта В'),
+            '1003' => array('img' => $art . 'LIST_D.png', 'rarity' => 'legendary', 'name' => 'Легенда'),
+        ));
+    }
+    function hs_smart_tooltip_resolve_card_id($by_id, $key) {
+        return isset($by_id[$key]) ? $key : '';
+    }
+    function hs_smart_tooltip_normalize_entry($entry) {
+        return array_merge(array('img' => '', 'rarity' => 'common', 'name' => '', 'set_icon' => ''), (array) $entry);
+    }
+}
+set_transient('hs_decks_card_mana_v1', array(1000 => 1, 1001 => 3, 1002 => 7, 1003 => 9), HOUR_IN_SECONDS);
+$list_varint = static function ($value) {
+    $out = '';
+    do {
+        $byte = $value & 0x7f;
+        $value >>= 7;
+        $out .= chr($value ? $byte | 0x80 : $byte);
+    } while ($value);
+    return $out;
+};
+$list_code = base64_encode("\0\1" . $list_varint(2) . $list_varint(1) . $list_varint(893)
+    . $list_varint(2) . $list_varint(1003) . $list_varint(1002)
+    . $list_varint(2) . $list_varint(1001) . $list_varint(1000) . $list_varint(0));
+update_post_meta($feed_deck_ids[5], '_deck_code', $list_code);
+update_post_meta($feed_deck_ids[5], '_dust_cost', 9600);
+update_post_meta($feed_deck_ids[5], '_deck_streamer', 'PizzaHS');
+$list_card = $feed_card->invoke($feed_manager, $feed_deck_ids[5]);
+$list_row_start = strpos($list_card, '<div class="deck-list-row">');
+hs_integration_assert($list_row_start !== false, 'feed card has no list view row');
+$list_row = substr($list_card, $list_row_start);
+hs_integration_assert(
+    (bool) preg_match('#Карта А.*Карта Б.*Карта В.*Легенда#s', $list_row),
+    'list view cards are not ordered by mana cost'
+);
+hs_integration_assert(
+    substr_count($list_row, '<span class="deck-list-card-badge"><span aria-hidden="true">×2</span><span class="screen-reader-text">, 2 копии</span></span>') === 2
+        && (bool) preg_match('#deck-list-card-badge--legendary"><svg[^>]*aria-hidden="true"[^>]*>.*?</svg><span class="screen-reader-text">, легендарная</span>#s', $list_row)
+        && strpos($list_row, '<span class="deck-list-card-art" data-cost="9">') !== false
+        && strpos($list_row, 'class="deck-list-card-face hs-card-tooltip hs-rarity-legendary" data-image="') !== false
+        && (bool) preg_match('#<img src="https://art\\.hearthstonejson\\.com/v1/256x/LIST_D\\.webp" alt="Легенда" width="40" height="40" loading="lazy"#', $list_row),
+    'list view cards miss copies, legendary mark, tooltip or lazy art'
+);
+hs_integration_assert(
+    strpos($list_row, 'aria-label="Кривая маны — 0: 0, 1: 2, 2: 0, 3: 2, 4: 0, 5: 0, 6: 0, 7+: 2"') !== false,
+    'list view mana curve is wrong'
+);
+hs_integration_assert(
+    strpos($list_row, '<dt>Стример</dt>') !== false && strpos($list_row, 'class="copy-code-btn" data-code="' . esc_attr($list_code) . '"') !== false
+        && strpos($list_row, '9 600<span class="screen-reader-text"> пыли</span>') !== false,
+    'list view row misses streamer, dust or copy button'
+);
+hs_integration_assert(
+    strpos($feed_html, '<div class="hs-view-toggle" role="group" aria-label="Вид ленты">') !== false
+        && strpos($feed_html, 'data-view="cards" aria-pressed="true"') !== false
+        && strpos($feed_html, "localStorage.getItem(\"hs-decks-view\")==='list'") !== false,
+    'feed has no view toggle or early view script'
+);
+delete_transient('hs_decks_card_mana_v1');
+
 remove_filter('hs_decks_disable_filtering', '__return_true');
 foreach ($feed_deck_ids as $feed_deck_id) {
     wp_delete_post($feed_deck_id, true);

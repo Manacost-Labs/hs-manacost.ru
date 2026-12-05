@@ -922,7 +922,8 @@ body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.dec
 .hs-deck-related-all .screen-reader-text,
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-archetype-link .screen-reader-text,
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-streamer-twitch .screen-reader-text,
-.hs-decks-container-server .hs-active-filters .screen-reader-text {
+.hs-decks-container-server .hs-active-filters .screen-reader-text,
+.deck-card .deck-list-row .screen-reader-text {
     position: absolute !important;
     width: 1px;
     height: 1px;
@@ -2428,5 +2429,302 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
     .hs-filter-toggle,
     .hs-filter-reset {
         width: 100%;
+    }
+}
+
+/* =====================================================================
+   Вид ленты «Список»: строка колоды с портретами карт и кривой маны.
+   По умолчанию скрыт; .hs-view-list на контейнере ленты включает его.
+   ===================================================================== */
+.deck-card .deck-list-row {
+    display: none;
+}
+.hs-decks-filters-server .hs-view-toggle {
+    display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--hs-feed-line);
+    border-radius: 8px;
+    background: var(--hs-feed-field);
+}
+.hs-decks-filters-server .hs-view-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--hs-feed-muted);
+    font: 700 13px/1 var(--hs-feed-font);
+    cursor: pointer;
+}
+.hs-decks-filters-server .hs-view-btn[aria-pressed="true"] {
+    background: var(--hs-feed-navy);
+    color: #ffffff;
+}
+.hs-decks-filters-server .hs-view-btn:focus-visible {
+    outline: 2px solid var(--hs-feed-focus);
+    outline-offset: 2px;
+}
+.hs-decks-container-server.hs-view-list .hs-decks-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+}
+.hs-decks-container-server.hs-view-list .deck-card:not(.hs-decks-ad-card) {
+    padding: 0;
+}
+.hs-decks-container-server.hs-view-list .deck-card:not(.hs-decks-ad-card) > :not(.deck-list-row) {
+    display: none !important;
+}
+.hs-decks-container-server.hs-view-list .deck-card .deck-list-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "main main" "cards curve";
+    align-items: end;
+    gap: 12px 20px;
+    padding: 14px 18px 16px;
+}
+.deck-card .deck-list-main {
+    grid-area: main;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 18px;
+    min-width: 0;
+}
+.deck-card .deck-list-class {
+    flex: none;
+    width: 40px;
+    height: 40px;
+}
+.deck-card .deck-list-class img {
+    display: block;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+}
+.deck-card .deck-list-name {
+    display: flex;
+    flex: 1 1 200px;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+.deck-card .deck-list-title {
+    overflow: hidden;
+    color: var(--mc-card-ink);
+    font: 700 16px/1.25 var(--mc-card-title-font);
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.deck-card a.deck-list-title:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.deck-card .deck-list-dust {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--mc-card-muted);
+    font: 600 12px/1.2 var(--mc-card-body-font);
+}
+.deck-card .deck-list-dust img {
+    width: 14px;
+    height: 14px;
+}
+.deck-card .deck-list-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 28px;
+    margin: 0;
+}
+.deck-card .deck-list-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 64px;
+}
+.deck-card .deck-list-stat dt {
+    color: var(--mc-card-muted);
+    font: 600 11px/1.2 var(--mc-card-body-font);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+.deck-card .deck-list-stat dd {
+    margin: 0;
+    color: var(--mc-card-ink);
+    font: 700 18px/1.2 var(--mc-card-title-font);
+    font-variant-numeric: tabular-nums;
+}
+.deck-card .deck-list-stat dd.winrate-good {
+    color: var(--mc-card-like);
+}
+.deck-card .deck-list-stat dd.winrate-medium {
+    color: var(--mc-card-gold-dark);
+}
+.deck-card .deck-list-stat dd.winrate-low {
+    color: var(--mc-card-dislike);
+}
+.deck-card .deck-list-stat--streamer dd {
+    font: 600 14px/1.6 var(--mc-card-body-font);
+}
+.deck-card .deck-list-stat--streamer .deck-streamer-twitch {
+    margin: 0;
+    padding: 0;
+}
+.deck-card .deck-list-row .copy-code-btn {
+    flex: none;
+    width: auto;
+    min-height: 40px;
+    margin: 0 0 0 auto;
+    padding: 0 16px;
+}
+.deck-card .deck-list-cards {
+    grid-area: cards;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 6px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.deck-card .deck-list-card {
+    margin: 0;
+    padding: 0;
+}
+.deck-card .deck-list-card-face {
+    position: relative;
+    display: block;
+    width: 40px;
+    height: 40px;
+    --deck-list-rarity: #9aa7ae;
+}
+.deck-card .deck-list-card-face.hs-rarity-rare {
+    --deck-list-rarity: #2f7fd8;
+}
+.deck-card .deck-list-card-face.hs-rarity-epic {
+    --deck-list-rarity: #9b46d6;
+}
+.deck-card .deck-list-card-face.hs-rarity-legendary {
+    --deck-list-rarity: #e09a12;
+}
+.deck-card .deck-list-card-art {
+    position: relative;
+    display: block;
+    box-sizing: border-box;
+    width: 40px;
+    height: 40px;
+    overflow: hidden;
+    border: 2px solid var(--deck-list-rarity);
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 30%, var(--mc-card-wash), var(--mc-card-line));
+}
+.deck-card .deck-list-card-art img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scale(1.3);
+    /* Пока картинка грузится или если она битая, не рисуем alt-текст и значок браузера. */
+    color: transparent;
+    font-size: 0;
+}
+.deck-card .deck-list-card-face.is-broken .deck-list-card-art img {
+    visibility: hidden;
+}
+.deck-card .deck-list-card-face.is-broken .deck-list-card-art[data-cost]::after {
+    content: attr(data-cost);
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--mc-card-navy);
+    font: 800 15px/1 var(--mc-card-title-font);
+}
+.deck-card .deck-list-card-badge {
+    position: absolute;
+    right: -4px;
+    bottom: -3px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 17px;
+    height: 16px;
+    padding: 0 3px;
+    box-sizing: border-box;
+    border-radius: 5px;
+    background: #0d1f28;
+    box-shadow: 0 0 0 2px var(--mc-card-paper);
+    color: #ffd36a;
+    font: 800 10px/1 var(--mc-card-body-font);
+    letter-spacing: -0.02em;
+}
+.deck-card .deck-list-card-badge--legendary {
+    color: #f5b70a;
+}
+.deck-card .deck-list-curve {
+    grid-area: curve;
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    width: 88px;
+    height: 40px;
+    padding-left: 12px;
+    border-left: 1px solid var(--mc-card-line);
+}
+.deck-card .deck-list-curve-bar {
+    flex: 1;
+    min-height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--mc-card-blue);
+}
+@media (max-width: 768px) {
+    .hs-decks-filters-server .hs-view-toggle {
+        order: 3;
+    }
+    .hs-decks-container-server.hs-view-list .deck-card .deck-list-row {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "main" "cards" "curve";
+        padding: 12px 14px 14px;
+    }
+    .deck-card .deck-list-stats {
+        gap: 6px 20px;
+    }
+    .deck-card .deck-list-row .copy-code-btn {
+        width: 100%;
+        margin: 0;
+    }
+    .deck-card .deck-list-cards {
+        flex-wrap: nowrap;
+        margin: 0 -14px;
+        padding: 4px 14px 6px;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+    }
+    .deck-card .deck-list-cards::-webkit-scrollbar {
+        display: none;
+    }
+    .deck-card .deck-list-curve {
+        justify-self: start;
+        width: 96px;
+        height: 24px;
+        padding-left: 0;
+        border-left: 0;
+    }
+}
+@media (pointer: coarse) {
+    .hs-decks-filters-server .hs-view-btn {
+        min-height: 44px;
+    }
+}
+@media (forced-colors: active) {
+    .hs-decks-filters-server .hs-view-btn[aria-pressed="true"] {
+        background: Highlight;
+        color: HighlightText;
     }
 }
