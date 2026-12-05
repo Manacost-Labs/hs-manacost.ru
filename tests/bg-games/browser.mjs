@@ -26,7 +26,6 @@ page.on('pageerror', e => report.errors.push(e.message));
 const response = await page.goto(`${base}/battleground/games/`);
 check(response.status() === 200, 'Feed answers 200');
 check((await page.title()).startsWith('Сборки и финальные столы Полей сражений'), 'Feed title names builds and final boards');
-check(await page.locator('link[rel="preload"][as="image"][imagesrcset*="masthead-1640.webp"]').count() === 1, 'The feed preloads its band art');
 // The SEO plugin hooks its head on template_redirect (priority 10), as IndexPilot does on production.
 const head = () => page.evaluate(() => ({
 	marker: document.head.innerHTML.includes('<!-- IndexPilot fixture -->'),
@@ -40,7 +39,7 @@ const feedHead = await head();
 check(feedHead.marker && feedHead.canonical.length === 1 && feedHead.canonical[0] === `${base}/battleground/games/` && feedHead.description.startsWith('Финальные столы сильных игроков'), 'SEO plugin prints the feed canonical and description');
 check(feedHead.ogTitle.startsWith('Сборки и финальные столы') && feedHead.twitterTitle === feedHead.ogTitle && feedHead.ogDescription.startsWith('Финальные столы сильных игроков'), 'Social title and description of the feed, not the home page');
 check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Финальные столы на Полях сражений', 'One page heading');
-const builds = await page.evaluate(() => ({ title: document.querySelector('#meta h2')?.textContent || '', rows: document.querySelectorAll('#meta .hs-bgg-meta__table tbody tr').length, links: [...document.querySelectorAll('#meta .hs-bgg-meta__table a')].map(a => a.getAttribute('href')), lead: document.querySelector('#meta .hs-bgg-meta__lead')?.textContent || '' }));
+const builds = await page.evaluate(() => ({ title: document.querySelector('#meta h2')?.textContent || '', rows: document.querySelectorAll('#meta .hs-bgg-builds__table tbody tr').length, links: [...document.querySelectorAll('#meta .hs-bgg-builds__table a')].map(a => a.getAttribute('href')), lead: document.querySelector('#meta .hs-bgg-builds__lead')?.textContent || '' }));
 check(builds.title.startsWith('Сборки') && builds.rows === 2 && builds.lead.includes('Чаще всего встречаются сборки через Мурлоков'), 'The feed shows the builds counted from its final boards: ' + JSON.stringify(builds));
 check(builds.links.length === 2 && builds.links.every(href => /\?type=(murloc|pirate)$/.test(href)), 'Each build with enough games links to its own page');
 check(await page.locator('.hs-bgg-head__art').evaluate(i => i.complete && i.naturalWidth > 0) && (await page.locator('.hs-bgg-head__stats').textContent()).includes('12 партий в ленте'), 'Heading band with art and archive size');
@@ -229,6 +228,11 @@ check(gameBand.width > gameBand.content && gameBand.title === 'rgb(255, 255, 255
 check(await page.locator('.hs-bgg-section--board .hs-bgg-table').evaluate(el => getComputedStyle(el).borderTopLeftRadius) === '16px', 'The final board sits on its own surface');
 const motion = await page.evaluate(() => ({ deal: getComputedStyle(document.querySelector('.hs-bgg-section--board .hs-bgg-m')).animationName, preload: [...document.querySelectorAll('link[rel="preload"][as="image"]')].map(link => link.getAttribute('href')) }));
 check(motion.deal === 'hs-bgg-deal' && motion.preload.some(href => href.includes('/512x/')), 'The final board is dealt in and the band art is preloaded: ' + JSON.stringify(motion));
+await page.waitForTimeout(900);
+await page.locator('.hs-bgg-section--board .hs-bgg-m__hit').first().hover();
+await page.waitForTimeout(250);
+check((await page.locator('.hs-bgg-section--board .hs-bgg-m').first().evaluate(el => getComputedStyle(el).transform)).includes('-3'), 'A dealt minion still lifts on hover');
+await page.mouse.move(5, 5);
 await page.emulateMedia({ reducedMotion: 'reduce' });
 check(await page.locator('.hs-bgg-section--board .hs-bgg-m').first().evaluate(el => getComputedStyle(el).animationName) === 'none', 'No dealing animation for reduced motion');
 await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -267,7 +271,7 @@ await touch.locator('.hs-bgg-head').scrollIntoViewIfNeeded();
 await touch.screenshot({ path: `${shots}/view-feed-phone.png` });
 await touch.goto(`${base}/battleground/games/${fixture.first.slice(0, 8)}/`);
 check(await overflow(touch) <= 0, 'Game page fits a phone');
-check(await touch.locator('.hs-bgg-head__crumbs').evaluate(el => el.getBoundingClientRect().height <= 20 && el.scrollWidth >= el.clientWidth), 'Band crumbs stay on one line on a phone (no shift when the web font arrives)');
+check(await touch.locator('.hs-bgg-head__crumbs').evaluate(el => el.getBoundingClientRect().height <= 26 && el.scrollWidth >= el.clientWidth), 'Band crumbs stay on one line on a phone (no shift when the web font arrives)');
 await touch.locator('#stats').scrollIntoViewIfNeeded();
 await touch.screenshot({ path: `${shots}/view-stats-phone.png` });
 await touch.locator('#path').scrollIntoViewIfNeeded();

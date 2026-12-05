@@ -279,23 +279,15 @@ final class HS_BG_Games_Page {
 		return self::$body ?? '';
 	}
 
-	/** Preload of the heading band art (the LCP image) on the feed and game pages. */
+	/** Preload of the band art (the LCP image) of a game page. */
 	public static function preload(): void {
 		if ( self::current() < 1 ) {
 			return;
 		}
 		$game = self::current_game();
+		// The feed art is already preloaded by WP Rocket (its LCP image); the hero art of a game page is not.
 		if ( null !== $game ) {
 			printf( '<link rel="preload" as="image" href="%s" fetchpriority="high">' . "\n", esc_url( HS_BG_Games_Render::hero_art( $game ) ) );
-			return;
-		}
-		if ( ! self::is_game_request() ) {
-			$small = self::asset( 'masthead-820.webp' );
-			printf(
-				'<link rel="preload" as="image" href="%1$s" imagesrcset="%2$s" imagesizes="(max-width: 767px) 100vw, 900px" fetchpriority="high">' . "\n",
-				esc_url( $small ),
-				esc_attr( esc_url( $small ) . ' 820w, ' . esc_url( self::asset( 'masthead-1640.webp' ) ) . ' 1640w' )
-			);
 		}
 	}
 

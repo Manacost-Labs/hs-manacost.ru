@@ -2106,7 +2106,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/page.php",
-        "line": 67
+        "line": 69
       },
       {
         "name": "hs_bg_games_feed",

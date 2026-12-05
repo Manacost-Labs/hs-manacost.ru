@@ -121,8 +121,10 @@ final class HS_BG_Games_Meta {
 		$powers  = array();
 		$minions = array();
 		foreach ( $games as $game ) {
-			$ratings[] = (int) $game['rating'];
-			$power     = 0;
+			if ( (int) $game['rating'] > 0 ) {
+				$ratings[] = (int) $game['rating'];
+			}
+			$power = 0;
 			foreach ( is_array( $game['final'] ?? null ) ? $game['final'] : array() as $minion ) {
 				$power += (int) ( $minion['a'] ?? 0 ) + (int) ( $minion['h'] ?? 0 );
 				$card   = HS_BG_Games_Catalog::preview_id( (string) ( $minion['id'] ?? '' ) );
@@ -155,9 +157,9 @@ final class HS_BG_Games_Meta {
 		$stats = self::stats( $games );
 		$patch = self::patch( $all );
 		$title = '' === $type ? 'Сборки' . ( '' !== $patch ? ' патча ' . $patch : '' ) . ' по финальным столам' : self::build_name( $type ) . ': что стоит в финальных столах';
-		$html  = '<section class="hs-bgg-section hs-bgg-meta" id="meta"><h2 class="hs-bgg-section__title">' . esc_html( $title ) . '</h2>'
-			. '<p class="hs-bgg-meta__lead">' . esc_html( self::lead( $stats, $type ) ) . '</p>'
-			. '<div class="hs-bgg-meta__grid">'
+		$html  = '<section class="hs-bgg-section hs-bgg-builds" id="meta"><h2 class="hs-bgg-section__title">' . esc_html( $title ) . '</h2>'
+			. '<p class="hs-bgg-builds__lead">' . esc_html( self::lead( $stats, $type ) ) . '</p>'
+			. '<div class="hs-bgg-builds__grid">'
 			. ( '' === $type ? self::tribes_table( $stats ) : self::minions_list( $stats['tribes'][ $type ]['minions'] ?? array(), $stats['tribes'][ $type ] ?? null ) )
 			. self::ranked( 'Чаще всего герои', $stats['heroes'], $type, 'hero' )
 			. self::ranked( 'Чаще всего хрономальные карты', $stats['picks'], $type, 'pick' )
@@ -213,8 +215,8 @@ final class HS_BG_Games_Meta {
 				. '<td>' . esc_html( number_format( $row['rating'], 0, ',', "\u{00A0}" ) ) . '</td><td>' . esc_html( number_format( $row['power'], 0, ',', "\u{00A0}" ) ) . '</td>'
 				. '<td>' . esc_html( implode( ', ', array_filter( array_map( array( HS_BG_Games_Catalog::class, 'name' ), $row['minions'] ) ) ) ) . '</td></tr>';
 		}
-		return '<div class="hs-bgg-meta__block hs-bgg-meta__block--wide"><h3 class="hs-bgg-label">Типы существ в финальных столах</h3>'
-			. '<div class="hs-bgg-meta__scroll"><table class="hs-bgg-meta__table"><thead><tr><th scope="col">Тип</th><th scope="col">Доля</th><th scope="col">Средний рейтинг</th><th scope="col">Сила стола</th><th scope="col">Ключевые существа</th></tr></thead><tbody>'
+		return '<div class="hs-bgg-builds__block hs-bgg-builds__block--wide"><h3 class="hs-bgg-label">Типы существ в финальных столах</h3>'
+			. '<div class="hs-bgg-builds__scroll"><table class="hs-bgg-builds__table"><thead><tr><th scope="col">Тип</th><th scope="col">Доля</th><th scope="col">Средний рейтинг</th><th scope="col">Сила стола</th><th scope="col">Ключевые существа</th></tr></thead><tbody>'
 			. $rows . '</tbody></table></div></div>';
 	}
 
@@ -230,11 +232,11 @@ final class HS_BG_Games_Meta {
 		foreach ( $minions as $card ) {
 			$name = HS_BG_Games_Catalog::name( $card );
 			if ( '' !== $name ) {
-				$items .= '<li data-card="' . esc_attr( $card ) . '" tabindex="0">' . HS_BG_Games_Render::crop( $card, 'hs-bgg-meta__art' ) . '<span>' . esc_html( $name ) . '</span></li>';
+				$items .= '<li data-card="' . esc_attr( $card ) . '" tabindex="0">' . HS_BG_Games_Render::crop( $card, 'hs-bgg-builds__art' ) . '<span>' . esc_html( $name ) . '</span></li>';
 			}
 		}
-		$note = null === $row ? '' : '<p class="hs-bgg-meta__note">Средний рейтинг ' . esc_html( number_format( (int) $row['rating'], 0, ',', "\u{00A0}" ) ) . ', сила стола ' . esc_html( number_format( (int) $row['power'], 0, ',', "\u{00A0}" ) ) . '.</p>';
-		return '<div class="hs-bgg-meta__block"><h3 class="hs-bgg-label">Ключевые существа</h3><ol class="hs-bgg-meta__list">' . $items . '</ol>' . $note . '</div>';
+		$note = null === $row ? '' : '<p class="hs-bgg-builds__note">Средний рейтинг ' . esc_html( number_format( (int) $row['rating'], 0, ',', "\u{00A0}" ) ) . ', сила стола ' . esc_html( number_format( (int) $row['power'], 0, ',', "\u{00A0}" ) ) . '.</p>';
+		return '<div class="hs-bgg-builds__block"><h3 class="hs-bgg-label">Ключевые существа</h3><ol class="hs-bgg-builds__list">' . $items . '</ol>' . $note . '</div>';
 	}
 
 	/**
@@ -250,7 +252,7 @@ final class HS_BG_Games_Meta {
 		foreach ( array_slice( $counts, 0, 5, true ) as $card => $count ) {
 			$card   = (string) $card;
 			$name   = 'hero' === $kind ? HS_BG_Games_Render::hero_name( array( 'hero' => $card ) ) : HS_BG_Games_Render::chrono_name( $card );
-			$text   = '<span>' . esc_html( $name ) . '</span><span class="hs-bgg-meta__count">' . (int) $count . '</span>';
+			$text   = '<span>' . esc_html( $name ) . '</span><span class="hs-bgg-builds__count">' . (int) $count . '</span>';
 			$link   = 'hero' === $kind ? HS_BG_Games_Filters::url(
 				array(
 					'hero'   => $card,
@@ -258,10 +260,10 @@ final class HS_BG_Games_Meta {
 					'rating' => 0,
 				)
 			) : '';
-			$items .= '<li data-card="' . esc_attr( $card ) . '"' . ( '' === $link ? ' tabindex="0"' : '' ) . '>' . HS_BG_Games_Render::crop( $card, 'hs-bgg-meta__art' )
+			$items .= '<li data-card="' . esc_attr( $card ) . '"' . ( '' === $link ? ' tabindex="0"' : '' ) . '>' . HS_BG_Games_Render::crop( $card, 'hs-bgg-builds__art' )
 				. ( '' === $link ? $text : '<a href="' . esc_url( $link ) . '">' . $text . '</a>' ) . '</li>';
 		}
-		return '' === $items ? '' : '<div class="hs-bgg-meta__block"><h3 class="hs-bgg-label">' . esc_html( $label ) . '</h3><ol class="hs-bgg-meta__list">' . $items . '</ol></div>';
+		return '' === $items ? '' : '<div class="hs-bgg-builds__block"><h3 class="hs-bgg-label">' . esc_html( $label ) . '</h3><ol class="hs-bgg-builds__list">' . $items . '</ol></div>';
 	}
 
 	/** Links to the strategy and hero guides of the site. */
@@ -276,7 +278,7 @@ final class HS_BG_Games_Meta {
 				$links[] = '<a href="' . esc_url( (string) get_category_link( $category ) ) . '">' . esc_html( $label ) . '</a>';
 			}
 		}
-		return array() === $links ? '' : '<p class="hs-bgg-meta__guides">Как играть эти сборки и героев, разбираем в разделах ' . implode( ' и ', $links ) . '.</p>';
+		return array() === $links ? '' : '<p class="hs-bgg-builds__guides">Как играть эти сборки и героев, разбираем в разделах ' . implode( ' и ', $links ) . '.</p>';
 	}
 
 	/**
