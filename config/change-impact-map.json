@@ -120,6 +120,16 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_site_feed", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-bg-games.php", "wordpress/mu-plugins/hs-bg-games/**", "tests/test_bg_games.py", "tests/fixtures/bg-games.php", "tests/fixtures/bg-games/**", "tests/bg-games/**", "ops/integration/bg-games.sh", "docs/runbooks/bg-games.md"],
+      "owner": "public-bg-games-feed",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_games tests.test_koloda_api -v", "bash ops/integration/bg-games.sh", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-article-cards.php", "wordpress/mu-plugins/hs-article-cards/**", "tests/test_article_cards.py", "tests/fixtures/article-cards.php", "tests/article-cards/**", "ops/integration/article-cards.sh", "config/integrations/article-cards.json", "docs/runbooks/article-cards.md"],
       "owner": "editor-article-cards",
       "classified": true,

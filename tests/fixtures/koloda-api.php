@@ -2,9 +2,14 @@
 // Standalone fake WordPress HTTP/cache boundary; production plugin runs unchanged.
 define('ABSPATH', '/');
 $scenario = $argv[1];
-if ($scenario === 'disabled') {
+if ($scenario === 'disabled' || $scenario === 'download_disabled') {
     define('MANACOST_KOLODA_API_ENABLED', false);
 }
+$tmp = sys_get_temp_dir() . '/koloda-api-test-' . getmypid();
+@mkdir($tmp);
+register_shutdown_function(static function () use ($tmp) { array_map('unlink', glob($tmp . '/*') ?: []); @rmdir($tmp); });
+function get_temp_dir() { return $GLOBALS['tmp'] . '/'; }
+function wp_delete_file($file) { @unlink($file); }
 $cache = [];
 $calls = [];
 $events = [];
@@ -19,7 +24,13 @@ function __($text, $domain = '') { return $text; }
 function get_transient($key) { return $GLOBALS['cache'][$key]['value'] ?? false; }
 function set_transient($key, $value, $ttl) { $GLOBALS['cache'][$key] = ['value' => $value, 'ttl' => $ttl]; return true; }
 function delete_transient($key) { unset($GLOBALS['cache'][$key]); return true; }
-function wp_safe_remote_get($url, $args) { $GLOBALS['calls'][] = [$url, $args]; return $GLOBALS['response']; }
+function wp_safe_remote_get($url, $args) {
+    $GLOBALS['calls'][] = [$url, $args];
+    if (!empty($args['stream']) && is_array($GLOBALS['response'])) {
+        file_put_contents($args['filename'], substr($GLOBALS['response']['body'], 0, $args['limit_response_size']));
+    }
+    return $GLOBALS['response'];
+}
 function wp_remote_retrieve_body($r) { return $r['body']; }
 function wp_remote_retrieve_response_code($r) { return $r['response']['code']; }
 function wp_remote_retrieve_header($r, $name) { return $r['headers'][$name] ?? ''; }
@@ -28,6 +39,74 @@ function do_action($hook, ...$args) { $GLOBALS['events'][] = [$hook, $args]; }
 function check($condition, $message) { if (!$condition) { throw new RuntimeException($message); } }
 require dirname(__DIR__, 2) . '/wordpress/mu-plugins/manacost-koloda-api.php';
 check(count($calls) === 0, 'Loading must not fetch data');
+if (str_starts_with($scenario, 'download')) {
+    $replay = '/v1/battlegrounds/matches/ba83a873-08af-4f1a-adba-b77182c76f73/replay';
+    $zip = "PK\x03\x04" . str_repeat('z', 60);
+    $response = ['response' => ['code' => 200], 'headers' => ['content-type' => 'application/zip'], 'body' => $zip];
+    switch ($scenario) {
+        case 'download_success':
+            $file = Manacost_Koloda_API::download($replay, 1024);
+            check(is_string($file) && file_get_contents($file) === $zip, 'Archive is saved to a temporary file');
+            [$url, $args] = $calls[0];
+            check($url === 'https://api.kolodahearthstone.com' . $replay, 'Host is fixed');
+            check($args['stream'] === true && $args['limit_response_size'] === 1025 && $args['redirection'] === 0 && $args['sslverify'] && $args['timeout'] <= 20, 'Bounded streamed GET');
+            check(!isset($args['headers']['Cookie']) && !isset($args['headers']['Authorization']), 'No site credentials forwarded');
+            unlink($file);
+            break;
+        case 'download_invalid':
+            foreach (['/v1/battlegrounds/matches/ba83a873/replay', '/v1/battlegrounds/matches', '/api/v1/cards', $replay . '/../meta', 'https://localhost' . $replay] as $bad) {
+                check(is_wp_error(Manacost_Koloda_API::download($bad, 1024)), 'Only replay archives are downloadable');
+            }
+            check(is_wp_error(Manacost_Koloda_API::download($replay, 0)) && is_wp_error(Manacost_Koloda_API::download($replay, 99999999)), 'Size limit is bounded');
+            check(count($calls) === 0, 'Invalid downloads cause no HTTP');
+            break;
+        case 'download_disabled':
+            check(is_wp_error(Manacost_Koloda_API::download($replay, 1024)) && count($calls) === 0, 'Disable switch stops downloads');
+            break;
+        case 'download_wrong_type':
+        case 'download_not_zip':
+        case 'download_too_large':
+        case 'download_transport':
+        case 'download_server_error':
+            if ($scenario === 'download_wrong_type') { $response['headers']['content-type'] = 'text/html'; }
+            if ($scenario === 'download_not_zip') { $response['body'] = '<html>not a zip</html>'; }
+            if ($scenario === 'download_too_large') { $response['body'] = "PK\x03\x04" . str_repeat('a', 2000); }
+            if ($scenario === 'download_transport') { $response = new WP_Error('http_request_failed', 'private transport diagnostic'); }
+            if ($scenario === 'download_server_error') { $response['response']['code'] = 503; }
+            $result = Manacost_Koloda_API::download($replay, 1024);
+            check(is_wp_error($result) && !str_contains($result->message, 'private'), 'Controlled error');
+            break;
+        case 'download_rate_limit':
+            $response['response']['code'] = 429;
+            $response['headers']['retry-after'] = '120';
+            check(is_wp_error(Manacost_Koloda_API::download($replay, 1024)), 'Rate limit is an error');
+            check(is_wp_error(Manacost_Koloda_API::download($replay, 1024)) && count($calls) === 1, 'Cooldown prevents retries');
+            check(is_wp_error(Manacost_Koloda_API::get('/v1/arena/classes', ['limit' => 1])) && count($calls) === 1, '429 applies to JSON resources too');
+            break;
+    }
+    check((glob($tmp . '/*') ?: []) === [], 'No temporary archive is left behind');
+    echo "PASS\n";
+    exit;
+}
+foreach (['/v1/battlegrounds/matches', '/v1/battlegrounds/matches/ba83a873-08af-4f1a-adba-b77182c76f73'] as $allowed) {
+    if ($scenario === 'success') {
+        $probe = Manacost_Koloda_API::get($allowed, ['complete' => 'true', 'limit' => 30]);
+        check(!is_wp_error($probe), 'Match archive routes are readable');
+    }
+}
+if ($scenario === 'invalid_path') {
+    check(is_wp_error(Manacost_Koloda_API::get('/v1/battlegrounds/matches/ba83a873-08af-4f1a-adba-b77182c76f73/replay')), 'Binary replay is not a JSON route');
+}
+if ($scenario === 'success') {
+    Manacost_Koloda_API::get('/api/v1/cards', ['page' => 7], 300);
+    Manacost_Koloda_API::get('/api/v1/cards', ['page' => 8], 1);
+    Manacost_Koloda_API::get('/api/v1/cards', ['page' => 9]);
+    $ttl = static fn(string $url) => $cache['hs_koloda_' . hash('sha256', $url)]['ttl'] ?? null;
+    check($ttl('https://api.kolodahearthstone.com/api/v1/cards?page=7') === 300, 'Short keep lifetime');
+    check($ttl('https://api.kolodahearthstone.com/api/v1/cards?page=8') === 300, 'Keep lifetime is at least the fresh window');
+    check($ttl('https://api.kolodahearthstone.com/api/v1/cards?page=9') === 86400, 'Default keep lifetime is a day');
+}
+$calls = [];
 $path = '/api/v1/constructed-cards';
 $query = ['per_page' => 1, 'page' => 1];
 $seed = in_array($scenario, ['warm', 'query_order', 'query_isolation', 'stale', 'recovery'], true);

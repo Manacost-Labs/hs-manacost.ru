@@ -1,0 +1,1022 @@
+/*
+ * /battleground/games/ — Battlegrounds games feed and game pages.
+ * Every rule is scoped to #hs-bg-games, except the card preview games.js adds to <body>.
+ * Minion layers follow Zulut30/buildbgframe: 300×350 HearthSim Joust sprites, oval
+ * portrait under the frame, numbers on the frame, transparent background.
+ */
+
+@font-face {
+	font-family: "HS BG Belwe Digits";
+	src: url("assets/belwe-digits.woff2") format("woff2");
+	font-weight: 700;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+002C-002E, U+0030-0039, U+006B;
+}
+
+#hs-bg-games {
+	--bgg-ink: #18303b;
+	--bgg-muted: #58636d;
+	--bgg-surface: #fff;
+	--bgg-subtle: #f7f9fa;
+	--bgg-line: #d8e0e4;
+	--bgg-outline: #667983;
+	--bgg-accent: #9b630e;
+	--bgg-accent-soft: #f5ebdd;
+	--bgg-focus: #0b6e99;
+	--bgg-chrono: #1c7486;
+	--bgg-chrono-soft: #eef6f7;
+	--bgg-chrono-line: #c9e3e8;
+	--bgg-stone: #8b7e6d;
+	--bgg-stone-dark: #3b342b;
+	max-width: 1040px;
+	margin: 0 auto;
+	padding: 8px 0 40px;
+	color: var(--bgg-ink);
+}
+
+html[data-hs-theme="dark"] #hs-bg-games {
+	--bgg-ink: var(--hs-dark-ink, #e7eaec);
+	--bgg-muted: var(--hs-dark-muted, #98a2a9);
+	--bgg-surface: var(--hs-dark-surface-2, #23282c);
+	--bgg-subtle: var(--hs-dark-surface-3, #2c3236);
+	--bgg-line: var(--hs-dark-line, #343b40);
+	--bgg-outline: var(--hs-dark-line-strong, #465056);
+	--bgg-accent: var(--hs-dark-gold, #e0bd6e);
+	--bgg-accent-soft: var(--hs-dark-gold-soft, #3a3121);
+	--bgg-focus: var(--hs-dark-link, #79b8ec);
+	--bgg-chrono: var(--hs-dark-teal, #4fb6cf);
+	--bgg-chrono-soft: #1a2d33;
+	--bgg-chrono-line: #24505d;
+}
+
+#hs-bg-games * {
+	box-sizing: border-box;
+}
+
+#hs-bg-games .screen-reader-text {
+	position: absolute !important;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+#hs-bg-games :is(h1, h2, h3, h4, p) {
+	color: inherit;
+}
+
+#hs-bg-games :is(a, button):focus-visible {
+	outline: 2px solid var(--bgg-focus);
+	outline-offset: 2px;
+}
+
+#hs-bg-games button {
+	margin: 0;
+	font: inherit;
+	color: inherit;
+	-webkit-tap-highlight-color: transparent;
+}
+
+/* ---------- Page heading ---------- */
+
+#hs-bg-games .hs-bgg__head {
+	margin-bottom: 22px;
+}
+
+#hs-bg-games .hs-bgg__title {
+	margin: 0 0 8px;
+	font-size: 32px;
+	line-height: 1.2;
+	font-weight: 700;
+}
+
+#hs-bg-games .hs-bgg__lead {
+	max-width: 68ch;
+	margin: 0;
+	font-size: 16px;
+	line-height: 1.55;
+	color: var(--bgg-muted);
+}
+
+#hs-bg-games :is(.hs-bgg__updated, .hs-bgg__source, .hs-bgg__empty, .hs-bgg-none) {
+	margin: 8px 0 0;
+	font-size: 13px;
+	line-height: 1.45;
+	color: var(--bgg-muted);
+}
+
+#hs-bg-games .hs-bgg__source {
+	margin-top: 28px;
+}
+
+#hs-bg-games .hs-bgg__list {
+	display: grid;
+	gap: 18px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+#hs-bg-games .hs-bgg__list > li {
+	margin: 0;
+	padding: 0;
+}
+
+#hs-bg-games .hs-bgg-label {
+	margin: 0 0 8px;
+	font-size: 13px;
+	line-height: 1.3;
+	font-weight: 600;
+	color: var(--bgg-muted);
+}
+
+/* ---------- Cropped art: some HearthstoneJSON art has white margins ---------- */
+
+#hs-bg-games .hs-bgg-crop {
+	display: inline-block;
+	flex: 0 0 auto;
+	overflow: hidden;
+	background: var(--bgg-stone-dark);
+}
+
+#hs-bg-games .hs-bgg-crop img {
+	display: block;
+	width: 100%;
+	max-width: none;
+	height: 100%;
+	margin: 0;
+	object-fit: cover;
+	transform: scale(1.3);
+}
+
+/* ---------- Hero, badges, meta ---------- */
+
+#hs-bg-games .hs-bgg-who {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding-left: 4px;
+}
+
+#hs-bg-games .hs-bgg-who__text {
+	min-width: 0;
+}
+
+#hs-bg-games .hs-bgg-hero {
+	width: 64px;
+	height: 64px;
+	border-radius: 50%;
+	box-shadow: 0 0 0 3px var(--bgg-surface), 0 0 0 5px var(--bgg-accent-soft);
+}
+
+#hs-bg-games .hs-bgg-hero img {
+	transform: scale(1.15);
+	object-position: 50% 30%;
+}
+
+#hs-bg-games .hs-bgg-hero--96 {
+	width: 96px;
+	height: 96px;
+}
+
+#hs-bg-games .hs-bgg-card__name {
+	margin: 0;
+	font-size: 20px;
+	line-height: 1.25;
+	font-weight: 700;
+}
+
+#hs-bg-games .hs-bgg-card__name a {
+	color: inherit;
+	text-decoration: none;
+}
+
+#hs-bg-games .hs-bgg-card__name a:hover {
+	color: var(--bgg-accent);
+}
+
+#hs-bg-games .hs-bgg-badges {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 10px;
+	margin-top: 6px;
+}
+
+#hs-bg-games .hs-bgg-badges ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+#hs-bg-games .hs-bgg-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 28px;
+	margin: 0;
+	padding: 0 10px 0 4px;
+	border: 1px solid var(--bgg-line);
+	border-radius: 999px;
+	background: var(--bgg-subtle);
+	font-size: 13px;
+	font-weight: 700;
+	line-height: 1;
+	white-space: nowrap;
+}
+
+#hs-bg-games .hs-bgg-badge--rating {
+	padding-left: 6px;
+	border-color: var(--bgg-accent-soft);
+	background: var(--bgg-accent-soft);
+	color: var(--bgg-accent);
+	font-variant-numeric: tabular-nums;
+}
+
+#hs-bg-games .hs-bgg-badge__crown {
+	width: 18px;
+	height: 18px;
+	background: currentColor;
+	-webkit-mask: url("assets/crown.webp") center / contain no-repeat;
+	mask: url("assets/crown.webp") center / contain no-repeat;
+}
+
+#hs-bg-games .hs-bgg-badge__art {
+	width: 20px;
+	height: 20px;
+	border-radius: 50%;
+	box-shadow: 0 0 0 1px var(--bgg-stone);
+}
+
+#hs-bg-games .hs-bgg-meta {
+	margin: 0;
+	font-size: 13px;
+	line-height: 1.45;
+	color: var(--bgg-muted);
+}
+
+/* ---------- Feed card ---------- */
+
+#hs-bg-games .hs-bgg-card {
+	container: bgg-card / inline-size;
+	padding: 16px 18px 14px;
+	border: 1px solid var(--bgg-line);
+	border-radius: 14px;
+	background: var(--bgg-surface);
+	transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+#hs-bg-games .hs-bgg-card:hover {
+	border-color: var(--bgg-outline);
+	box-shadow: 0 8px 24px rgba(24, 48, 59, .08);
+}
+
+#hs-bg-games .hs-bgg-card__body {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 236px;
+	gap: 16px;
+	margin-top: 12px;
+	align-items: center;
+}
+
+#hs-bg-games .hs-bgg-card__board {
+	min-width: 0;
+}
+
+#hs-bg-games .hs-bgg-card__foot {
+	display: flex;
+	justify-content: flex-end;
+	margin: 10px 0 0;
+}
+
+#hs-bg-games .hs-bgg-button {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	padding: 10px 16px;
+	border: 1px solid var(--bgg-accent);
+	border-radius: 10px;
+	background: var(--bgg-accent);
+	color: #fff;
+	font-size: 15px;
+	font-weight: 600;
+	line-height: 1.2;
+	text-decoration: none;
+	transition: background-color .15s ease;
+}
+
+#hs-bg-games .hs-bgg-button:hover {
+	background: #7d4f0b;
+	color: #fff;
+}
+
+html[data-hs-theme="dark"] #hs-bg-games .hs-bgg-button {
+	color: #1b1f22;
+}
+
+@container bgg-card (max-width: 760px) {
+	#hs-bg-games .hs-bgg-card__body {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	#hs-bg-games .hs-bgg-card__chrono .hs-bgg-tiles {
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+	}
+
+	#hs-bg-games .hs-bgg-card__foot {
+		justify-content: stretch;
+	}
+
+	#hs-bg-games .hs-bgg-card__foot .hs-bgg-button {
+		justify-content: center;
+		width: 100%;
+	}
+}
+
+/* ---------- Chronomal tiles and rendered cards ---------- */
+
+#hs-bg-games .hs-bgg-tiles {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+#hs-bg-games .hs-bgg-tiles li {
+	margin: 0;
+}
+
+#hs-bg-games .hs-bgg-tile {
+	display: grid;
+	grid-template-columns: 52px minmax(0, 1fr);
+	grid-template-rows: auto auto;
+	column-gap: 10px;
+	align-items: center;
+	width: 100%;
+	min-height: 64px;
+	padding: 6px 10px 6px 6px;
+	border: 1px solid var(--bgg-chrono-line);
+	border-radius: 12px;
+	background: var(--bgg-chrono-soft);
+	text-align: left;
+	cursor: zoom-in;
+}
+
+#hs-bg-games .hs-bgg-tile:hover {
+	border-color: var(--bgg-chrono);
+}
+
+#hs-bg-games .hs-bgg-tile__art {
+	grid-row: 1 / 3;
+	width: 52px;
+	height: 52px;
+	border-radius: 10px;
+	box-shadow: 0 0 0 2px var(--bgg-chrono);
+}
+
+#hs-bg-games .hs-bgg-tile__name {
+	align-self: end;
+	font-size: 14px;
+	line-height: 1.25;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+#hs-bg-games .hs-bgg-tile__name:last-child {
+	grid-row: 1 / 3;
+	align-self: center;
+}
+
+#hs-bg-games .hs-bgg-tile__tier {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	align-self: start;
+	font-size: 12px;
+	line-height: 1.4;
+	color: var(--bgg-muted);
+}
+
+/* Tier shields keep their own height: the theme sets img { height: auto }. */
+#hs-bg-games .hs-bgg-tier-icon {
+	display: inline-block;
+	flex: 0 0 auto;
+	width: auto;
+	max-width: none;
+	height: 18px;
+	margin: 0;
+}
+
+#hs-bg-games .hs-bgg-cards__tier .hs-bgg-tier-icon {
+	height: 20px;
+}
+
+#hs-bg-games .hs-bgg-steps .hs-bgg-tier-icon {
+	height: 44px;
+}
+
+#hs-bg-games .hs-bgg-tier > .hs-bgg-tier-icon {
+	height: 56px;
+}
+
+#hs-bg-games .hs-bgg-cards {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+#hs-bg-games .hs-bgg-cards__item {
+	display: grid;
+	justify-items: center;
+	gap: 0;
+	width: min(170px, calc(50% - 8px));
+	margin: 0;
+}
+
+#hs-bg-games .hs-bgg-cards__item > img {
+	display: block;
+	width: 100%;
+	height: auto;
+	margin: 0;
+	filter: drop-shadow(0 6px 10px rgba(16, 35, 44, .25));
+}
+
+#hs-bg-games .hs-bgg-cards__tier {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--bgg-muted);
+}
+
+/* ---------- Board and minion tokens ---------- */
+
+#hs-bg-games .hs-bgg-table {
+	container-type: inline-size;
+}
+
+#hs-bg-games .hs-bgg-board {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	margin: 0 auto;
+	padding: 0;
+	list-style: none;
+}
+
+#hs-bg-games .hs-bgg-table--final .hs-bgg-board {
+	max-width: 800px;
+}
+
+#hs-bg-games .hs-bgg-table--tier .hs-bgg-board {
+	max-width: 640px;
+	margin: 0;
+	justify-content: flex-start;
+}
+
+#hs-bg-games .hs-bgg-m {
+	container-type: inline-size;
+	position: relative;
+	flex: 0 0 calc(100% / 7);
+	aspect-ratio: 300 / 350;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+@container (max-width: 470px) {
+	#hs-bg-games .hs-bgg-m {
+		flex-basis: 25%;
+	}
+}
+
+#hs-bg-games .hs-bgg-m.is-t::before,
+#hs-bg-games .hs-bgg-m__frame,
+#hs-bg-games .hs-bgg-m__frame::before,
+#hs-bg-games .hs-bgg-m__frame::after,
+#hs-bg-games .hs-bgg-m__icon {
+	position: absolute;
+	inset: 0;
+	background-repeat: no-repeat;
+	background-position: center;
+	background-size: 100% 100%;
+	pointer-events: none;
+}
+
+#hs-bg-games .hs-bgg-m.is-t::before {
+	content: "";
+	z-index: 0;
+	background-image: url("assets/taunt.webp");
+}
+
+#hs-bg-games .hs-bgg-m.is-t.is-g::before {
+	background-image: url("assets/taunt-golden.webp");
+}
+
+/* Portrait aperture of the frame (x 66–237, y 49–277 of 300×350), two pixels under the rim. */
+#hs-bg-games .hs-bgg-m__art {
+	position: absolute;
+	z-index: 1;
+	left: 22%;
+	top: 14%;
+	width: 57%;
+	height: 65.14%;
+	overflow: hidden;
+	border-radius: 50%;
+	background: #2a2622;
+}
+
+#hs-bg-games .hs-bgg-m__art img {
+	display: block;
+	width: 100%;
+	max-width: none;
+	height: 100%;
+	margin: 0;
+	object-fit: cover;
+	object-position: 50% 40%;
+	transform: scale(1.12);
+}
+
+#hs-bg-games .hs-bgg-m.is-r .hs-bgg-m__art::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: radial-gradient(ellipse at 50% 55%, rgba(120, 225, 255, 0) 45%, rgba(120, 225, 255, .45) 100%);
+}
+
+#hs-bg-games .hs-bgg-m__frame {
+	z-index: 2;
+	background-image: url("assets/frame.webp");
+}
+
+#hs-bg-games .hs-bgg-m.is-g .hs-bgg-m__frame {
+	background-image: url("assets/frame-golden.webp");
+}
+
+#hs-bg-games .hs-bgg-m.is-l .hs-bgg-m__frame::before {
+	content: "";
+	background-image: url("assets/legendary.webp");
+}
+
+#hs-bg-games .hs-bgg-m.is-l.is-g .hs-bgg-m__frame::before {
+	background-image: url("assets/legendary-golden.webp");
+}
+
+#hs-bg-games .hs-bgg-m.is-s .hs-bgg-m__frame::after {
+	content: "";
+	background-image: url("assets/shield.webp");
+	opacity: .85;
+}
+
+#hs-bg-games .hs-bgg-m__icon {
+	z-index: 3;
+}
+
+#hs-bg-games .hs-bgg-m__icon--d {
+	background-image: url("assets/deathrattle.webp");
+}
+
+#hs-bg-games .hs-bgg-m__icon--v {
+	background-image: url("assets/poisonous.webp");
+}
+
+#hs-bg-games .hs-bgg-m__icon--x {
+	background-image: url("assets/trigger.webp");
+}
+
+#hs-bg-games .hs-bgg-m__stat {
+	position: absolute;
+	z-index: 4;
+	top: 70.6%;
+	transform: translate(-50%, -50%);
+	font-family: "HS BG Belwe Digits", "Belwe Bd BT", Georgia, "Times New Roman", serif;
+	font-size: 18px;
+	font-size: 17.6cqi;
+	font-weight: 700;
+	line-height: 1;
+	color: #fff;
+	white-space: nowrap;
+	-webkit-text-stroke: .15em #0e120d;
+	paint-order: stroke fill;
+	text-shadow: 0 .04em .02em rgba(0, 0, 0, .6);
+	pointer-events: none;
+}
+
+#hs-bg-games .hs-bgg-m__stat--atk {
+	left: 26.33%;
+}
+
+#hs-bg-games .hs-bgg-m__stat--hp {
+	left: 73.67%;
+}
+
+#hs-bg-games .hs-bgg-m__stat.is-long {
+	font-size: 15px;
+	font-size: 15.3cqi;
+	-webkit-text-stroke-width: .12em;
+}
+
+#hs-bg-games .hs-bgg-m__stat.is-up {
+	color: #38f424;
+}
+
+#hs-bg-games .hs-bgg-m__stat.is-down {
+	color: #f43131;
+}
+
+/* Hover/focus/tap target over the visible token. */
+#hs-bg-games .hs-bgg-m__hit {
+	position: absolute;
+	z-index: 6;
+	left: 16%;
+	top: 9%;
+	width: 68%;
+	height: 82%;
+	padding: 0;
+	border: 0;
+	border-radius: 46%;
+	background: transparent;
+	cursor: zoom-in;
+	transition: transform .15s ease;
+}
+
+#hs-bg-games .hs-bgg-m:has(.hs-bgg-m__hit:hover) {
+	z-index: 1;
+	transform: translateY(-3px);
+	transition: transform .15s ease;
+}
+
+/* ---------- Game page ---------- */
+
+#hs-bg-games .hs-bgg-back {
+	margin: 0 0 14px;
+	font-size: 14px;
+}
+
+#hs-bg-games :is(.hs-bgg-back, .hs-bgg-replay) a {
+	color: var(--bgg-accent);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+#hs-bg-games :is(.hs-bgg-back, .hs-bgg-replay) a:hover {
+	text-decoration: underline;
+}
+
+#hs-bg-games .hs-bgg-who--page {
+	gap: 20px;
+	margin-bottom: 10px;
+	padding-left: 5px;
+}
+
+#hs-bg-games .hs-bgg-who--page .hs-bgg__title {
+	margin-bottom: 2px;
+}
+
+#hs-bg-games .hs-bgg-replay {
+	margin: 8px 0 0;
+	font-size: 14px;
+}
+
+#hs-bg-games .hs-bgg-section {
+	margin-top: 30px;
+}
+
+#hs-bg-games .hs-bgg-section__title {
+	margin: 0 0 14px;
+	font-size: 22px;
+	line-height: 1.3;
+	font-weight: 700;
+}
+
+/* Tier shields: an overview of the path that jumps to each tier. */
+#hs-bg-games .hs-bgg-steps {
+	margin-top: 22px;
+}
+
+#hs-bg-games .hs-bgg-steps ol {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+#hs-bg-games .hs-bgg-steps li {
+	display: flex;
+	align-items: center;
+	margin: 0;
+}
+
+#hs-bg-games .hs-bgg-steps li + li::before {
+	content: "";
+	width: 14px;
+	height: 2px;
+	margin-right: 6px;
+	background: var(--bgg-line);
+}
+
+#hs-bg-games .hs-bgg-steps a {
+	display: grid;
+	justify-items: center;
+	gap: 2px;
+	min-width: 78px;
+	padding: 6px 6px 8px;
+	border-radius: 10px;
+	color: inherit;
+	text-decoration: none;
+}
+
+#hs-bg-games .hs-bgg-steps a:hover {
+	background: var(--bgg-subtle);
+}
+
+#hs-bg-games .hs-bgg-steps__name {
+	font-size: 13px;
+	font-weight: 700;
+}
+
+#hs-bg-games .hs-bgg-steps__turns {
+	min-height: 1.4em;
+	font-size: 12px;
+	color: var(--bgg-muted);
+}
+
+#hs-bg-games .hs-bgg-tiers {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+#hs-bg-games .hs-bgg-tier {
+	display: grid;
+	grid-template-columns: 56px minmax(0, 1fr);
+	gap: 16px;
+	margin: 0;
+	padding: 20px 0;
+	border-top: 1px solid var(--bgg-line);
+	scroll-margin-top: 90px;
+}
+
+#hs-bg-games .hs-bgg-tier:first-child {
+	padding-top: 4px;
+	border-top: 0;
+}
+
+#hs-bg-games .hs-bgg-tier > .hs-bgg-tier-icon {
+	position: sticky;
+	top: 90px;
+}
+
+#hs-bg-games .hs-bgg-tier__main {
+	min-width: 0;
+}
+
+#hs-bg-games .hs-bgg-tier__title {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 4px 10px;
+	margin: 8px 0 8px;
+	font-size: 19px;
+	line-height: 1.3;
+	font-weight: 700;
+}
+
+#hs-bg-games .hs-bgg-tier__turns {
+	font-size: 14px;
+	font-weight: 400;
+	color: var(--bgg-muted);
+}
+
+#hs-bg-games .hs-bgg-tier__note {
+	margin: 4px 0 0;
+	font-size: 13px;
+	color: var(--bgg-muted);
+}
+
+#hs-bg-games .hs-bgg-tier__groups {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 14px 28px;
+	margin-top: 14px;
+}
+
+#hs-bg-games .hs-bgg-group {
+	min-width: 0;
+	max-width: 100%;
+}
+
+#hs-bg-games .hs-bgg-group--chrono .hs-bgg-tiles {
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+	min-width: min(100%, 220px);
+}
+
+/* Purchases: round portraits with a stone rim and copies, like shop icons. */
+#hs-bg-games .hs-bgg-buys {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 10px;
+	margin: 0;
+	padding: 3px 8px 6px 3px;
+	list-style: none;
+}
+
+#hs-bg-games .hs-bgg-buys li {
+	margin: 0;
+}
+
+#hs-bg-games .hs-bgg-buy {
+	position: relative;
+	display: block;
+	width: 46px;
+	height: 46px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	cursor: zoom-in;
+}
+
+#hs-bg-games .hs-bgg-buy__art {
+	width: 46px;
+	height: 46px;
+	border-radius: 50%;
+	box-shadow: 0 0 0 2px var(--bgg-stone), 0 0 0 3px var(--bgg-stone-dark);
+	transition: transform .15s ease;
+}
+
+#hs-bg-games .hs-bgg-buy:hover .hs-bgg-buy__art {
+	transform: translateY(-2px);
+}
+
+#hs-bg-games .hs-bgg-buy__count {
+	position: absolute;
+	right: -6px;
+	bottom: -4px;
+	padding: 1px 5px;
+	border: 1px solid var(--bgg-stone);
+	border-radius: 999px;
+	background: var(--bgg-stone-dark);
+	color: #fff;
+	font-size: 11px;
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+#hs-bg-games .hs-bgg-buys__more {
+	align-self: center;
+	font-size: 13px;
+	color: var(--bgg-muted);
+}
+
+/* ---------- Pager ---------- */
+
+#hs-bg-games .hs-bgg-pager ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 24px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+#hs-bg-games .hs-bgg-pager li {
+	margin: 0;
+}
+
+#hs-bg-games .hs-bgg-pager :is(a, span) {
+	display: grid;
+	place-items: center;
+	min-width: 44px;
+	height: 44px;
+	padding: 0 10px;
+	border: 1px solid var(--bgg-line);
+	border-radius: 8px;
+	color: var(--bgg-ink);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+#hs-bg-games .hs-bgg-pager a:hover {
+	border-color: var(--bgg-accent);
+}
+
+#hs-bg-games .hs-bgg-pager [aria-current="page"] {
+	border-color: var(--bgg-accent);
+	background: var(--bgg-accent);
+	color: var(--bgg-surface);
+}
+
+@media (max-width: 600px) {
+	#hs-bg-games .hs-bgg__title {
+		font-size: 25px;
+	}
+
+	#hs-bg-games .hs-bgg-card {
+		padding: 14px 12px 12px;
+	}
+
+	#hs-bg-games .hs-bgg-hero {
+		width: 52px;
+		height: 52px;
+	}
+
+	#hs-bg-games .hs-bgg-hero--96 {
+		width: 68px;
+		height: 68px;
+	}
+
+	#hs-bg-games .hs-bgg-card__name {
+		font-size: 18px;
+	}
+
+	#hs-bg-games .hs-bgg-who--page {
+		gap: 14px;
+	}
+
+	#hs-bg-games .hs-bgg-steps a {
+		min-width: 64px;
+	}
+
+	#hs-bg-games .hs-bgg-steps li + li::before {
+		display: none;
+	}
+
+	#hs-bg-games .hs-bgg-tier {
+		grid-template-columns: 40px minmax(0, 1fr);
+		gap: 10px;
+	}
+
+	#hs-bg-games .hs-bgg-tier > .hs-bgg-tier-icon {
+		height: 40px;
+	}
+
+	#hs-bg-games .hs-bgg-steps .hs-bgg-tier-icon {
+		height: 36px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#hs-bg-games :is(.hs-bgg-card, .hs-bgg-button, .hs-bgg-buy__art, .hs-bgg-m, .hs-bgg-m__hit) {
+		transition: none;
+	}
+
+	#hs-bg-games .hs-bgg-m:has(.hs-bgg-m__hit:hover),
+	#hs-bg-games .hs-bgg-buy:hover .hs-bgg-buy__art {
+		transform: none;
+	}
+}
+
+/* ---------- Card preview (games.js appends it to <body>) ---------- */
+
+.hs-bgg-preview {
+	position: fixed;
+	z-index: 100000;
+	margin: 0;
+	pointer-events: none;
+	opacity: 0;
+	transform: translateY(4px) scale(.97);
+	transition: opacity .12s ease, transform .12s ease;
+	filter: drop-shadow(0 12px 18px rgba(0, 0, 0, .35));
+}
+
+.hs-bgg-preview.is-ready {
+	opacity: 1;
+	transform: none;
+}
+
+.hs-bgg-preview[hidden] {
+	display: none;
+}
+
+.hs-bgg-preview img {
+	display: block;
+	width: 100%;
+	max-width: none;
+	height: auto;
+	margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hs-bgg-preview {
+		transform: none;
+		transition: none;
+	}
+}

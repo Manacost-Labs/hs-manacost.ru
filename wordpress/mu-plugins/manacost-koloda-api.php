@@ -17,15 +17,23 @@ final class Manacost_Koloda_API {
 	private const FRESH_TTL = 300;
 	private const STALE_TTL = 86400;
 
+	/** Archived match replays are the only binary resource; they are fetched by background jobs. */
+	private const REPLAY_ROUTE     = '#^/v1/battlegrounds/matches/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/replay$#D';
+	private const MAX_DOWNLOAD     = 16777216;
+	private const DOWNLOAD_TIMEOUT = 20;
+
 	/**
 	 * Read a documented public data resource; no admin or authentication routes.
 	 *
 	 * @param string               $path  Absolute API path, without query string.
 	 * @param array<string, mixed> $query Public filters and pagination only.
+	 * @param int                  $keep  Seconds a successful response stays reusable as stale
+	 *                                    data (bounded to 5 minutes … 24 hours). Callers that
+	 *                                    read a large resource once pass a short value.
 	 * @return array<string, mixed>|WP_Error Original JSON in data, fetched_at,
 	 *                                      stale flag and optional error code.
 	 */
-	public static function get( string $path, array $query = array() ) {
+	public static function get( string $path, array $query = array(), int $keep = self::STALE_TTL ) {
 		if ( defined( 'MANACOST_KOLODA_API_ENABLED' ) && ! MANACOST_KOLODA_API_ENABLED ) {
 			return new WP_Error( 'koloda_disabled', __( 'Koloda data access is disabled.', 'manacost' ) );
 		}
@@ -57,9 +65,91 @@ final class Manacost_Koloda_API {
 			'fetched_at'  => time(),
 			'fresh_until' => time() + self::FRESH_TTL,
 		);
-		set_transient( $key, $entry, self::STALE_TTL );
+		set_transient( $key, $entry, max( self::FRESH_TTL, min( self::STALE_TTL, $keep ) ) );
 		delete_transient( $key . '_error' );
 		return self::result( $path, $entry );
+	}
+
+	/**
+	 * Save an archived match replay ZIP to a temporary file for a background job.
+	 *
+	 * Nothing is cached: the caller parses the file once and must delete it.
+	 *
+	 * @param string $path      Replay path /v1/battlegrounds/matches/{uuid}/replay.
+	 * @param int    $max_bytes Largest accepted archive.
+	 * @return string|WP_Error Absolute temporary file path.
+	 */
+	public static function download( string $path, int $max_bytes ) {
+		if ( defined( 'MANACOST_KOLODA_API_ENABLED' ) && ! MANACOST_KOLODA_API_ENABLED ) {
+			return new WP_Error( 'koloda_disabled', __( 'Koloda data access is disabled.', 'manacost' ) );
+		}
+		if ( 1 !== preg_match( self::REPLAY_ROUTE, $path ) || $max_bytes < 1 || $max_bytes > self::MAX_DOWNLOAD ) {
+			return new WP_Error( 'koloda_invalid_request', __( 'Invalid Koloda data request.', 'manacost' ) );
+		}
+		$limited = get_transient( 'hs_koloda_rate_limit' );
+		if ( is_wp_error( $limited ) ) {
+			return $limited;
+		}
+		$file = tempnam( get_temp_dir(), 'koloda-replay-' );
+		if ( false === $file ) {
+			return self::error( 'koloda_unavailable' );
+		}
+
+		$response = wp_safe_remote_get(
+			self::BASE_URL . $path,
+			array(
+				'timeout'             => self::DOWNLOAD_TIMEOUT,
+				'redirection'         => 0,
+				'sslverify'           => true,
+				'stream'              => true,
+				'filename'            => $file,
+				'limit_response_size' => $max_bytes + 1,
+				'headers'             => array( 'Accept' => 'application/zip' ),
+			)
+		);
+		$error    = self::download_error( $response, $file, $max_bytes );
+		if ( null !== $error ) {
+			wp_delete_file( $file );
+			$details = $error->get_error_data();
+			if ( 429 === $details['upstream_status'] && false === get_transient( 'hs_koloda_rate_limit' ) ) {
+				set_transient( 'hs_koloda_rate_limit', $error, (int) $details['retry_after'] );
+			}
+			do_action( 'manacost_koloda_api_result', '/v1/battlegrounds/matches/replay', $error->get_error_code(), 0 );
+			return $error;
+		}
+		do_action( 'manacost_koloda_api_result', '/v1/battlegrounds/matches/replay', 'ok', 0 );
+		return $file;
+	}
+
+	/**
+	 * Validate a streamed download: status, type, size and the ZIP signature.
+	 *
+	 * @param array<string, mixed>|WP_Error $response  HTTP response.
+	 * @param string                        $file      Streamed file.
+	 * @param int                           $max_bytes Largest accepted archive.
+	 */
+	private static function download_error( $response, string $file, int $max_bytes ): ?WP_Error {
+		if ( is_wp_error( $response ) ) {
+			return self::error( 'koloda_unavailable' );
+		}
+		$status = (int) wp_remote_retrieve_response_code( $response );
+		if ( 200 !== $status ) {
+			$retry = wp_remote_retrieve_header( $response, 'retry-after' );
+			$delay = is_string( $retry ) && ctype_digit( $retry ) ? (int) $retry : 0;
+			return self::error( 'koloda_http_' . $status, $status, max( 30, min( 3600, $delay ) ) );
+		}
+		$type = wp_remote_retrieve_header( $response, 'content-type' );
+		clearstatcache( true, $file );
+		$size = is_file( $file ) ? (int) filesize( $file ) : 0;
+		if ( ! is_string( $type ) || ! preg_match( '#^application/(?:zip|octet-stream)(?:\s*;|$)#i', $type ) || $size < 4 || $size > $max_bytes ) {
+			return self::error( 'koloda_invalid_response' );
+		}
+		$handle = fopen( $file, 'rb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- reads four bytes of a local temporary file.
+		$magic  = false === $handle ? '' : (string) fread( $handle, 4 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- same temporary file.
+		if ( false !== $handle ) {
+			fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- same temporary file.
+		}
+		return "PK\x03\x04" === $magic ? null : self::error( 'koloda_invalid_response' );
 	}
 
 	/**
@@ -74,6 +164,7 @@ final class Manacost_Koloda_API {
 			'#^/api/v1/(?:' . $library . ')(?:/(?:by-dbf/)?[A-Za-z0-9_-]+(?:/wiki)?)?$#D',
 			'#^/api/v1/(?:meta|libraries/(?:anomaly|quest|darkmoon_prize|reward|trinket))$#D',
 			'#^/v1/(?:constructed/(?:decks|archetypes|deck-radar|hsguru-deck)|(?:bg|battlegrounds)/(?:heroes|minions)|arena/classes|hsguru/(?:meta|archetypes(?:/(?:history|analysis))?))$#D',
+			'#^/v1/battlegrounds/matches(?:/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$#D',
 			'#^/api/(?:db/(?:decks|archetypes(?:/[0-9]+(?:/(?:mulligan|matchups|decks|history))?)?|cards/trends|bg/minions(?:/[0-9]+(?:/history)?)?)|bg/(?:trinkets|heroes(?:/(?:duos|[0-9]+(?:/(?:tavern-up|hero-power|best-composition))?))?)|hsreplay/archetypes|patches(?:/[0-9][A-Za-z0-9_.-]*)?)$#D',
 		);
 		foreach ( $routes as $route ) {
@@ -91,7 +182,7 @@ final class Manacost_Koloda_API {
 	 * @return bool
 	 */
 	private static function valid_query( array $query ): bool {
-		$allowed = explode( ' ', 'page per_page limit offset q search format format_name rank rank_range period coin min_games has_decks sort order class class_name source_id min_win_rate game_type mode mmr timeRange time_range tavern_tier card_type include card_set rarity creature_type minion_type spell_school mana_cost collectible in_pool duos_only variant active_only trinket_tier archetype card_name status region display_only include_cards hl match_state include_content' );
+		$allowed = explode( ' ', 'page per_page limit offset q search format format_name rank rank_range period coin min_games has_decks sort order class class_name source_id min_win_rate game_type mode mmr timeRange time_range tavern_tier card_type include card_set rarity creature_type minion_type spell_school mana_cost collectible in_pool duos_only variant active_only trinket_tier archetype card_name status region display_only include_cards hl match_state include_content complete' );
 		if ( count( $query ) > 20 ) {
 			return false;
 		}

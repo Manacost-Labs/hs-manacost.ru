@@ -1,0 +1,445 @@
+{
+ "data": {
+  "review_id": "ba83a873-08af-4f1a-adba-b77182c76f73",
+  "hero_card_id": "TB_BaconShop_HERO_55_SKIN_E",
+  "played_at_ms": 1796478726000,
+  "turns": 14,
+  "rating": 4587,
+  "patch": "37.2",
+  "dominant_tribe": "MURLOC",
+  "final_board": {
+   "turn": 14,
+   "minions": [
+    {
+     "card_id": "BG27_556_G",
+     "attack": 1047,
+     "health": 921
+    },
+    {
+     "card_id": "BG34_142",
+     "attack": 435,
+     "health": 412
+    },
+    {
+     "card_id": "TB_BaconUps_045",
+     "attack": 424,
+     "health": 348
+    },
+    {
+     "card_id": "BG22_402",
+     "attack": 419,
+     "health": 419
+    },
+    {
+     "card_id": "BG34_142_G",
+     "attack": 832,
+     "health": 751
+    },
+    {
+     "card_id": "BG26_354",
+     "attack": 643,
+     "health": 553
+    },
+    {
+     "card_id": "BG33_823_G",
+     "attack": 988,
+     "health": 893
+    }
+   ]
+  },
+  "post_match": {
+   "tavernTimings": [
+    {
+     "turn": 2,
+     "tavernTier": 2
+    },
+    {
+     "turn": 4,
+     "tavernTier": 3
+    },
+    {
+     "turn": 6,
+     "tavernTier": 4
+    },
+    {
+     "turn": 7,
+     "tavernTier": 5
+    },
+    {
+     "turn": 8,
+     "tavernTier": 6
+    }
+   ],
+   "boardHistory": [
+    {
+     "turn": 1,
+     "board": [
+      {
+       "cardID": "BG31_149",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 2,
+        "HEALTH": 2,
+        "ZONE_POSITION": 1,
+        "WINDFURY": 1
+       }
+      }
+     ]
+    },
+    {
+     "turn": 2,
+     "board": [
+      {
+       "cardID": "BG31_149",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 2,
+        "HEALTH": 2,
+        "WINDFURY": 1,
+        "ZONE_POSITION": 1
+       }
+      }
+     ]
+    },
+    {
+     "turn": 3,
+     "board": [
+      {
+       "cardID": "BG31_149",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 2,
+        "HEALTH": 2,
+        "WINDFURY": 1,
+        "ZONE_POSITION": 1
+       }
+      },
+      {
+       "cardID": "BG_CFM_315",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 1,
+        "HEALTH": 1,
+        "ZONE_POSITION": 2
+       }
+      },
+      {
+       "cardID": "BG_CFM_315t",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 1,
+        "HEALTH": 1,
+        "ZONE_POSITION": 3
+       }
+      }
+     ]
+    },
+    {
+     "turn": 4,
+     "board": [
+      {
+       "cardID": "BG31_149",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 2,
+        "HEALTH": 2,
+        "WINDFURY": 1,
+        "ZONE_POSITION": 1
+       }
+      },
+      {
+       "cardID": "BG22_202",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 2,
+        "HEALTH": 2,
+        "ELITE": 1,
+        "ZONE_POSITION": 2
+       }
+      },
+      {
+       "cardID": "BG_CFM_315",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 1,
+        "HEALTH": 1,
+        "ZONE_POSITION": 3
+       }
+      },
+      {
+       "cardID": "BG_CFM_315t",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 1,
+        "HEALTH": 1,
+        "ZONE_POSITION": 4
+       }
+      }
+     ]
+    },
+    {
+     "turn": 5,
+     "board": [
+      {
+       "cardID": "BGS_131",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 2,
+        "HEALTH": 6,
+        "VENOMOUS": 1,
+        "ZONE_POSITION": 1
+       }
+      },
+      {
+       "cardID": "BG37_863",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 11,
+        "HEALTH": 17,
+        "TRIGGER_VISUAL": 1,
+        "ZONE_POSITION": 2
+       }
+      },
+      {
+       "cardID": "BG36_763",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 6,
+        "HEALTH": 10,
+        "PREMIUM": 0,
+        "TRIGGER_VISUAL": 1,
+        "ZONE_POSITION": 3
+       }
+      },
+      {
+       "cardID": "BG31_149",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 2,
+        "HEALTH": 2,
+        "WINDFURY": 1,
+        "ZONE_POSITION": 4
+       }
+      },
+      {
+       "cardID": "BG37_862",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 5,
+        "HEALTH": 8,
+        "ELITE": 1,
+        "ZONE_POSITION": 5
+       }
+      }
+     ]
+    },
+    {
+     "turn": 6,
+     "board": [
+      {
+       "cardID": "BGS_131",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 3,
+        "HEALTH": 11,
+        "VENOMOUS": 1,
+        "ZONE_POSITION": 1
+       }
+      },
+      {
+       "cardID": "BG36_763",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 7,
+        "HEALTH": 15,
+        "TRIGGER_VISUAL": 1,
+        "ZONE_POSITION": 2
+       }
+      },
+      {
+       "cardID": "BG37_Giant_805",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 15,
+        "HEALTH": 23,
+        "ZONE_POSITION": 3
+       }
+      },
+      {
+       "cardID": "BG37_863",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 12,
+        "HEALTH": 22,
+        "TRIGGER_VISUAL": 0,
+        "ZONE_POSITION": 4
+       }
+      },
+      {
+       "cardID": "BG37_862",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 5,
+        "HEALTH": 8,
+        "ELITE": 1,
+        "ZONE_POSITION": 5
+       }
+      },
+      {
+       "cardID": "BG31_149",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 2,
+        "HEALTH": 2,
+        "WINDFURY": 1,
+        "ZONE_POSITION": 6
+       }
+      }
+     ]
+    },
+    {
+     "turn": 7,
+     "board": [
+      {
+       "cardID": "BGS_131",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 3,
+        "HEALTH": 11,
+        "VENOMOUS": 1,
+        "ZONE_POSITION": 1
+       }
+      },
+      {
+       "cardID": "BG36_763",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 7,
+        "HEALTH": 15,
+        "TRIGGER_VISUAL": 1,
+        "ZONE_POSITION": 2
+       }
+      },
+      {
+       "cardID": "BG37_Giant_805",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 37,
+        "HEALTH": 49,
+        "ZONE_POSITION": 3
+       }
+      },
+      {
+       "cardID": "BG37_863",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 21,
+        "HEALTH": 31,
+        "TRIGGER_VISUAL": 0,
+        "ZONE_POSITION": 4
+       }
+      },
+      {
+       "cardID": "BG37_862",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 14,
+        "HEALTH": 17,
+        "ELITE": 1,
+        "ZONE_POSITION": 5
+       }
+      }
+     ]
+    },
+    {
+     "turn": 14,
+     "board": [
+      {
+       "cardID": "BG27_556_G",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 1047,
+        "HEALTH": 921,
+        "PREMIUM": 1,
+        "TRIGGER_VISUAL": 1,
+        "TAUNT": 1,
+        "ZONE_POSITION": 1
+       }
+      },
+      {
+       "cardID": "BG34_142",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 435,
+        "HEALTH": 412,
+        "TRIGGER_VISUAL": 1,
+        "DIVINE_SHIELD": 1,
+        "ZONE_POSITION": 2
+       }
+      },
+      {
+       "cardID": "TB_BaconUps_045",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 424,
+        "HEALTH": 348,
+        "PREMIUM": 1,
+        "ELITE": 1,
+        "ZONE_POSITION": 3,
+        "WINDFURY": 0,
+        "DIVINE_SHIELD": 0
+       }
+      },
+      {
+       "cardID": "BG22_402",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 419,
+        "HEALTH": 419,
+        "TRIGGER_VISUAL": 1,
+        "ZONE_POSITION": 4,
+        "VENOMOUS": 1
+       }
+      },
+      {
+       "cardID": "BG34_142_G",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 832,
+        "HEALTH": 751,
+        "PREMIUM": 1,
+        "TRIGGER_VISUAL": 1,
+        "DIVINE_SHIELD": 1,
+        "ZONE_POSITION": 5
+       }
+      },
+      {
+       "cardID": "BG26_354",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 643,
+        "HEALTH": 553,
+        "TRIGGER_VISUAL": 1,
+        "TAUNT": 1,
+        "ZONE_POSITION": 6
+       }
+      },
+      {
+       "cardID": "BG33_823_G",
+       "tags": {
+        "CARDTYPE": 4,
+        "ATK": 988,
+        "HEALTH": 893,
+        "PREMIUM": 1,
+        "TRIGGER_VISUAL": 1,
+        "ELITE": 1,
+        "TAUNT": 1,
+        "ZONE_POSITION": 7
+       }
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

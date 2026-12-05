@@ -1,0 +1,379 @@
+<?php
+// Battlegrounds games: replay parsing, game records, markup, routing and the import job behind a fake provider.
+declare(strict_types=1);
+
+define('ABSPATH', '/');
+define('MINUTE_IN_SECONDS', 60);
+define('DAY_IN_SECONDS', 86400);
+
+$tmp = sys_get_temp_dir() . '/bg-games-test-' . getmypid();
+@mkdir($tmp);
+register_shutdown_function(static function () use ($tmp) { array_map('unlink', glob($tmp . '/*') ?: []); @rmdir($tmp); });
+
+$options = [];
+$transients = [];
+$purged = [];
+$actions = [];
+
+class WP_Error {
+    public function __construct(public $code, public $message = '', public $data = []) {}
+    public function get_error_code() { return $this->code; }
+}
+class WP_Query {
+    public array $vars = [];
+    public bool $is_home = true;
+    public bool $is_front_page = false;
+    public bool $is_archive = false;
+    public bool $is_404 = false;
+    public bool $is_singular = false;
+    public bool $is_page = false;
+    public function __construct(public bool $main = true) {}
+    public function is_main_query() { return $this->main; }
+    public function get($key) { return $this->vars[$key] ?? ''; }
+    public function set_404() { $this->is_404 = true; }
+    public function is_404() { return $this->is_404; }
+}
+function is_wp_error($value) { return $value instanceof WP_Error; }
+function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
+function update_option($key, $value, $autoload = null) { $GLOBALS['options'][$key] = $value; $GLOBALS['autoload'][$key] = $autoload; return true; }
+function get_transient($key) { return $GLOBALS['transients'][$key] ?? false; }
+function set_transient($key, $value, $ttl) { $GLOBALS['transients'][$key] = $value; return true; }
+function delete_transient($key) { unset($GLOBALS['transients'][$key]); return true; }
+function wp_using_ext_object_cache() { return false; }
+function add_filter(...$args) { return true; }
+function add_action(...$args) { return true; }
+function do_action($hook, ...$args) { $GLOBALS['actions'][] = [$hook, $args]; }
+function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function esc_url($url) { return str_starts_with((string) $url, 'https://') ? htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8') : ''; }
+function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
+function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
+function plugin_dir_url($file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-games/'; }
+function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
+function wp_strip_all_tags($text) { return trim(strip_tags((string) $text)); }
+function sanitize_text_field($text) { return trim((string) $text); }
+function wp_unslash($value) { return $value; }
+function wp_delete_file($file) { @unlink($file); }
+function rocket_clean_files($urls) { $GLOBALS['purged'][] = $urls; }
+final class Redirected extends RuntimeException {}
+function wp_safe_redirect($location, $status = 302) { throw new Redirected($status . ' ' . $location); }
+function status_header($code) { $GLOBALS['status'] = $code; }
+function check($condition, $message) { if (!$condition) { throw new RuntimeException($message); } }
+
+/** Deterministic provider: listing, match JSON and replay archives. */
+final class Manacost_Koloda_API {
+    public static array $calls = [];
+    public static array $broken = [];
+    public static array $pages = [];
+    public static string $explode = '';
+    public static function get(string $path, array $query = []) {
+        self::$calls[] = $path;
+        if ($path === '/v1/battlegrounds/matches') {
+            return ['data' => ['data' => $GLOBALS['listing']], 'stale' => false];
+        }
+        if (preg_match('#^/v1/battlegrounds/matches/([0-9a-f-]{36})$#', $path, $m)) {
+            if (in_array($m[1], self::$broken, true)) { return new WP_Error('koloda_http_500'); }
+            $match = json_decode((string) file_get_contents(__DIR__ . '/bg-games/match.json'), true)['data'];
+            $match['review_id'] = $m[1];
+            $match['played_at_ms'] = $GLOBALS['played'][$m[1]] ?? 1796478726000;
+            return ['data' => ['data' => $match], 'stale' => false];
+        }
+        if (isset(self::$pages[$path][$query['page'] ?? 1])) {
+            return ['data' => self::$pages[$path][$query['page'] ?? 1], 'stale' => false];
+        }
+        return new WP_Error('koloda_http_404');
+    }
+    public static function download(string $path, int $max) {
+        self::$calls[] = $path;
+        if (self::$explode !== '' && str_contains($path, self::$explode)) { throw new RuntimeException('simulated fatal'); }
+        $file = tempnam($GLOBALS['tmp'], 'replay-');
+        copy($GLOBALS['replay_zip'], $file);
+        return $file;
+    }
+}
+
+$base = dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-bg-games/';
+foreach (['replay', 'summary', 'catalog', 'sync', 'token', 'render', 'page'] as $part) {
+    require $base . $part . '.php';
+}
+
+function zip_with(string $name, string $xml): string {
+    $file = $GLOBALS['tmp'] . '/' . bin2hex(random_bytes(6)) . '.zip';
+    $zip = new ZipArchive();
+    $zip->open($file, ZipArchive::CREATE);
+    $zip->addFromString($name, $xml);
+    $zip->close();
+    return $file;
+}
+
+// ---------- Replay: purchases per tier and Black Market picks ----------
+$xml = <<<'XML'
+<?xml version="1.0" encoding="utf-8"?><HSReplay><Game><GameEntity id="1"/>
+<Player id="2" playerID="5" isMainPlayer="true"/><Player id="3" playerID="6" isMainPlayer="false"/>
+<FullEntity id="10" cardID="TB_BaconShop_DragBuy"/><FullEntity id="11" cardID="TB_BaconShop_DragBuy_Spell"/>
+<FullEntity id="12" cardID="BG34_BlackMarket"/><FullEntity id="13" cardID="BGS_131"/>
+<FullEntity id="20" cardID="BG31_149"/><FullEntity id="21" cardID="BG28_Spell_01"/>
+<FullEntity id="30" cardID="BG37_Giant_805"/><FullEntity id="31" cardID="BG34_Treasure_934"/><FullEntity id="32" cardID="BG22_202"/>
+<Block entity="10" type="7" target="20"/><Block entity="11" type="7" target="21"/>
+<Block entity="10" type="7" target="0"/><Block entity="10" type="3" target="20"/><Block entity="13" type="7" target="20"/>
+<TagChange entity="3" tag="1377" value="5"/><TagChange entity="2" tag="1377" value="3"/>
+<Block entity="10" type="7" target="20"><TagChange entity="20" tag="49" value="1"/></Block>
+<ShowEntity entity="40" cardID="BG26_354"/><Block entity="10" type="7" target="40"/>
+<Choices id="0" playerID="2" source="12" type="2"><Choice entity="30" index="0"/><Choice entity="31" index="1"/></Choices>
+<ChosenEntities entity="1" playerID="2" count="1"><Choice entity="30" index="0"/></ChosenEntities>
+<ChosenEntities entity="2" playerID="2" count="1"><Choice entity="31" index="0"/></ChosenEntities>
+<Choices id="0" playerID="2" source="13" type="2"><Choice entity="32" index="0"/></Choices>
+<ChosenEntities entity="3" playerID="2" count="1"><Choice entity="32" index="0"/></ChosenEntities>
+<Choices id="0" playerID="3" source="12" type="2"><Choice entity="31" index="0"/></Choices>
+<ChosenEntities entity="4" playerID="3" count="1"><Choice entity="31" index="0"/></ChosenEntities>
+<TagChange entity="2" tag="1377" value="5"/>
+<Choices id="0" playerID="2" source="12" type="2"><Choice entity="31" index="0"/></Choices>
+<ChosenEntities entity="5" playerID="2" count="1"><Choice entity="31" index="0"/></ChosenEntities>
+</Game></HSReplay>
+XML;
+$replay_zip = zip_with('replay.xml', $xml);
+$parsed = HS_BG_Games_Replay::parse($replay_zip);
+check(!is_wp_error($parsed), 'Synthetic replay parses');
+check($parsed['tiers'] === [
+    1 => ['minions' => ['BG31_149' => 1], 'spells' => ['BG28_Spell_01' => 1]],
+    3 => ['minions' => ['BG31_149' => 1, 'BG26_354' => 1], 'spells' => []],
+], 'Purchases are counted per tavern tier of the recording player: ' . json_encode($parsed['tiers']));
+check($parsed['timewarp'] === [['tier' => 3, 'id' => 'BG37_Giant_805'], ['tier' => 5, 'id' => 'BG34_Treasure_934']],
+    'Only the main player\'s Black Market choices are chronomal picks: ' . json_encode($parsed['timewarp']));
+
+libxml_use_internal_errors(true);
+simplexml_load_string('<broken');
+check(array() !== libxml_get_errors() && !is_wp_error(HS_BG_Games_Replay::parse($replay_zip)), 'Errors left by other libxml users do not reject a valid replay');
+libxml_use_internal_errors(false);
+check(is_wp_error(HS_BG_Games_Replay::parse(zip_with('replay.xml', '<HSReplay><Game><Player id="2" isMainPlayer="true"/>'))), 'Truncated XML is rejected');
+check(is_wp_error(HS_BG_Games_Replay::parse(zip_with('replay.xml', '<HSReplay><Game></Game></HSReplay>'))), 'A replay without the recording player is rejected');
+check(is_wp_error(HS_BG_Games_Replay::parse(zip_with('other.xml', $xml))), 'An archive without replay.xml is rejected');
+$plain = $tmp . '/plain.zip';
+file_put_contents($plain, 'not a zip');
+check(is_wp_error(HS_BG_Games_Replay::parse($plain)), 'A non-ZIP file is rejected');
+check(!HS_BG_Games_Replay::valid_id('BG"><script>') && !HS_BG_Games_Replay::valid_id('') && HS_BG_Games_Replay::valid_id('TB_BaconUps_045'), 'Card ids are strict');
+
+// ---------- Game record from the real match JSON ----------
+$match = json_decode((string) file_get_contents(__DIR__ . '/bg-games/match.json'), true)['data'];
+$game = HS_BG_Games_Summary::build($match, $parsed);
+check(is_array($game), 'Game record builds');
+check($game['id'] === 'ba83a873-08af-4f1a-adba-b77182c76f73' && $game['hero'] === 'TB_BaconShop_HERO_55_SKIN_E' && $game['turns'] === 14, 'Identity fields');
+check($game['patch'] === '37.2' && $game['rating'] === 4587 && $game['tribe'] === 'MURLOC' && $game['played_at'] === 1796478726, 'Metadata fields');
+check(array_column($game['final'], 'id') === ['BG27_556_G', 'BG34_142', 'TB_BaconUps_045', 'BG22_402', 'BG34_142_G', 'BG26_354', 'BG33_823_G'], 'Final board keeps board order');
+check(array_column($game['final'], 'f') === ['gtx', 'sx', 'gl', 'vx', 'gsx', 'tx', 'gtlx'], 'Visible keywords: ' . json_encode(array_column($game['final'], 'f')));
+check($game['final'][0]['a'] === 1047 && $game['final'][0]['h'] === 921, 'Final stats');
+$spans = array_map(static fn($t) => [$t['tier'], $t['from'], $t['to'], $t['turn']], $game['tiers']);
+check($spans === [[1, 1, 1, 1], [2, 2, 3, 3], [3, 4, 5, 5], [4, 6, 6, 6], [5, 7, 7, 7], [6, 8, 14, 14]], 'Tier spans and board snapshots: ' . json_encode($spans));
+check($game['tiers'][2]['minions'] === [['BG31_149', 1], ['BG26_354', 1]] && $game['tiers'][0]['spells'] === [['BG28_Spell_01', 1]], 'Purchases land on their tier');
+check(array_column($game['tiers'][5]['board'], 'id') === array_column($game['final'], 'id'), 'The last tier ends on the final board');
+
+$skipped = $match;
+$skipped['post_match']['tavernTimings'] = [['turn' => 2, 'tavernTier' => 2], ['turn' => 4, 'tavernTier' => 3], ['turn' => 6, 'tavernTier' => 4], ['turn' => 7, 'tavernTier' => 5], ['turn' => 7, 'tavernTier' => 6]];
+$tiers = HS_BG_Games_Summary::build($skipped, $parsed)['tiers'];
+check($tiers[4]['tier'] === 5 && $tiers[4]['to'] < $tiers[4]['from'] && null === $tiers[4]['board'], 'A tier skipped in the same turn has no board');
+check($tiers[5]['from'] === 7 && $tiers[5]['to'] === 14, 'The next tier starts on that turn');
+
+$hostile = $match;
+$hostile['post_match']['boardHistory'][7]['board'][0]['cardID'] = '"><img src=x onerror=alert(1)>';
+$hostile['post_match']['boardHistory'][7]['board'][1]['tags']['ATK'] = 'NaN';
+$clean = HS_BG_Games_Summary::build($hostile, $parsed);
+check(count($clean['final']) === 6 && $clean['final'][0]['a'] === 0, 'Invalid provider entities and numbers are dropped or clamped');
+check(HS_BG_Games_Summary::build(['review_id' => '../../etc'] + $match, $parsed) === null, 'Invalid review id is rejected');
+check(HS_BG_Games_Summary::build(['played_at_ms' => (time() + 2 * 86400) * 1000] + $match, $parsed) === null && HS_BG_Games_Summary::build(['played_at_ms' => $match['played_at_ms'] * 1000] + $match, $parsed) === null, 'A future or microsecond play time is rejected, not clamped');
+$history_free = $match;
+$history_free['post_match']['boardHistory'] = [];
+$fallback = HS_BG_Games_Summary::build($history_free, $parsed);
+check(array_column($fallback['final'], 'f') === ['g', '', 'g', '', 'g', '', 'g'], 'Without history the plain final board is used, golden from the id');
+
+// ---------- Catalog: paged refresh, names, skins ----------
+Manacost_Koloda_API::$pages = [
+    '/api/v1/cards' => [
+        1 => ['data' => [
+            ['card_id' => 'BG27_556', 'name' => ['ru' => 'Трясинный собиратель'], 'attack' => 4, 'health' => 5, 'golden_variant' => ['card_id' => 'BG27_556_G', 'name' => ['ru' => 'Трясинный собиратель'], 'attack' => 8, 'health' => 10]],
+            ['card_id' => 'blizzard:1', 'name' => ['ru' => 'skip'], 'golden_variant' => null],
+        ], 'pagination' => ['has_next' => true]],
+        2 => ['data' => [['card_id' => 'BG34_142', 'name' => ['ru' => 'Любитель <b>костюмов</b>'], 'attack' => 4, 'health' => 4]], 'pagination' => ['has_next' => false]],
+    ],
+    '/api/v1/timewarped-cards' => [1 => ['data' => [['card_id' => 'BG37_Giant_805', 'name' => ['ru' => 'Хрономальный грибовед'], 'attack' => 5, 'health' => 7]], 'meta' => ['has_next' => false]]],
+    '/api/v1/heroes' => [1 => ['data' => [['card_id' => 'TB_BaconShop_HERO_55', 'name' => ['ru' => 'Грибомант Флургл'], 'attack' => null, 'health' => 30]], 'meta' => ['has_next' => false]]],
+];
+check(HS_BG_Games_Catalog::refresh(1) === 1 && $options[HS_BG_Games_Catalog::OPTION]['page'] === 2, 'Refresh stops at the page budget and keeps the cursor');
+check(HS_BG_Games_Catalog::refresh(10) === 3 && $options[HS_BG_Games_Catalog::OPTION]['complete_at'] > 0, 'Refresh walks every library');
+check(HS_BG_Games_Catalog::refresh(10) === 0, 'A complete catalog is not refetched within a day');
+check(HS_BG_Games_Catalog::name('BG34_142') === 'Любитель костюмов', 'Names are plain text');
+check(HS_BG_Games_Catalog::name('TB_BaconShop_HERO_55_SKIN_E') === 'Грибомант Флургл', 'Hero skins resolve to their hero');
+check(HS_BG_Games_Catalog::stats('BG27_556_G') === [8, 10] && HS_BG_Games_Catalog::stats('BG27_556') === [4, 5] && HS_BG_Games_Catalog::stats('TB_BaconShop_HERO_55') === null, 'Base stats of the card and its golden variant');
+check(HS_BG_Games_Catalog::name('blizzard:1') === '' && HS_BG_Games_Catalog::name('UNKNOWN_1') === '', 'Unknown ids have no name');
+
+// ---------- Markup ----------
+check(HS_BG_Games_Token::stat(999) === '999' && HS_BG_Games_Token::stat(1047) === '1k' && HS_BG_Games_Token::stat(1234) === '1,2k' && HS_BG_Games_Token::stat(12345) === '12k', 'Stat shortening');
+$card = HS_BG_Games_Render::card($game);
+check(str_contains($card, '<h2 class="hs-bgg-card__name"><a href="https://hs-manacost.ru/battleground/games/ba83a873/">Грибомант Флургл</a></h2>'), 'Hero name links to the game page');
+check(str_contains($card, '<a class="hs-bgg-button" href="https://hs-manacost.ru/battleground/games/ba83a873/">Путь к столу по уровням таверны'), 'Visible button opens the path');
+check(str_contains($card, 'src="https://art.hearthstonejson.com/v1/256x/TB_BaconShop_HERO_55.webp"'), 'Hero portrait uses the base hero art');
+check(preg_match_all('/<li class="hs-bgg-m[ "]/', $card) === 7 && !str_contains($card, 'class="hs-bgg-tier"'), 'Feed card shows only the final board');
+check(str_contains($card, '<li class="hs-bgg-m is-g is-t">'), 'Golden taunt token');
+check(str_contains($card, 'hs-bgg-m__icon--x') && str_contains($card, 'hs-bgg-m__icon--v'), 'Keyword icons');
+check(str_contains($card, 'hs-bgg-m__stat--atk is-up" aria-hidden="true">1k</span>'), 'Buffed attack is marked');
+check(str_contains($card, '<button type="button" class="hs-bgg-m__hit" data-card="BG27_556" aria-label="Трясинный собиратель, 1047 атаки, 921 здоровья, золотое, провокация"></button>'), 'Golden token previews its normal card and is announced');
+check(str_contains($card, 'data-card="BG37_Giant_805">') && str_contains($card, 'Хрономальный грибовед</span><span class="hs-bgg-tile__tier"><img class="hs-bgg-tier-icon" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-games/assets/tier3.webp"'), 'Chronomal tile previews the card and shows the tier shield');
+check(str_contains($card, '<span class="hs-bgg-crop hs-bgg-tile__art"><img src="https://art.hearthstonejson.com/v1/256x/BG37_Giant_805.webp"'), 'Chronomal art is cropped past white margins');
+check(str_contains($card, '<li class="hs-bgg-badge hs-bgg-badge--rating"><span class="hs-bgg-badge__crown" aria-hidden="true"></span><span class="screen-reader-text">Рейтинг </span>4' . "\u{00A0}" . '587</li>'), 'Rating badge');
+check(str_contains($card, 'hs-bgg-badge--tribe"><span class="hs-bgg-crop hs-bgg-badge__art"><img src="https://art.hearthstonejson.com/v1/256x/BGS_020.webp"') && str_contains($card, '</span>Мурлоки</li>'), 'Minion type badge with its portrait');
+check(str_contains($card, 'data-card-base') === false && str_contains(HS_BG_Games_Render::page([$game], 1, 1, 0), 'data-card-base="https://art.hearthstonejson.com/v1/bgs/latest/ruRU/256x/"'), 'Root tells the script where rendered cards live');
+check(!str_contains($card, '<script') && !str_contains($card, 'onerror'), 'No raw markup');
+check(str_contains(HS_BG_Games_Render::card(['hero' => 'UNKNOWN_HERO', 'timewarp' => [], 'tribe' => 'NOPE', 'rating' => 0] + $game), '>Герой</a>') && str_contains(HS_BG_Games_Render::card(['timewarp' => []] + $game), 'Не выбирались'), 'Fallbacks for unknown hero, type, rating and no picks');
+
+$detail = HS_BG_Games_Render::game($game);
+check(str_contains($detail, '<h1 class="hs-bgg__title">Грибомант Флургл: путь к итоговому столу</h1>') && str_contains($detail, 'href="https://hs-manacost.ru/battleground/games/"'), 'Game page heading and way back');
+check(preg_match_all('/<li class="hs-bgg-m[ "]/', $detail) === 7 + array_sum(array_map(static fn($t) => count($t['board'] ?? []), $game['tiers'])), 'Every board minion is rendered on the game page');
+check(substr_count($detail, '<li class="hs-bgg-tier" id="tier-') === 6 && str_contains($detail, 'ходы 8–14'), 'Path has every tier with its turns');
+check(substr_count($detail, '<a href="#tier-') === 6 && str_contains($detail, 'assets/tier6.webp" alt="" width="42" height="44"'), 'Tier shields link to each tier');
+check(str_contains($detail, 'src="https://art.hearthstonejson.com/v1/bgs/latest/ruRU/256x/BG37_Giant_805.png" alt="Хрономальный грибовед"'), 'Chronomal pick as a rendered card');
+check(str_contains($detail, '<h4 class="hs-bgg-label">Куплены существа</h4><ul class="hs-bgg-buys"><li><button type="button" class="hs-bgg-buy" data-card="BG31_149" aria-label="Карта" title="Карта">'), 'Purchases are portraits that preview the card');
+check(str_contains($detail, 'href="https://replays.firestoneapp.com/?reviewId=ba83a873-08af-4f1a-adba-b77182c76f73" rel="nofollow noopener" target="_blank"'), 'Replay link');
+check(str_contains(HS_BG_Games_Render::game(['timewarp' => []] + $game), 'хрономальные карты не выбирались'), 'Game page without picks');
+$skipped_page = HS_BG_Games_Render::game(HS_BG_Games_Summary::build($skipped, $parsed));
+check(str_contains($skipped_page, 'Таверну сразу повысили дальше.'), 'Skipped tier note');
+$empty = HS_BG_Games_Render::page([], 1, 1, 0);
+check(str_contains($empty, 'Партии загружаются') && str_contains($empty, 'id="hs-bg-games"'), 'Empty state');
+$paged = HS_BG_Games_Render::page([$game], 2, 3, 1796480000);
+check(str_contains($paged, '<span aria-current="page">2</span>') && str_contains($paged, 'href="https://hs-manacost.ru/battleground/games/"') && str_contains($paged, 'href="https://hs-manacost.ru/battleground/games/page/3/"'), 'Pager links');
+
+// ---------- Route and SEO ----------
+check(HS_BG_Games_Page::route('/battleground/games/') === ['page' => 1, 'game' => ''] && HS_BG_Games_Page::route('/battleground/games') === ['page' => 1, 'game' => ''], 'Base path');
+check(HS_BG_Games_Page::route('/battleground/games/page/4/') === ['page' => 4, 'game' => ''], 'Page path');
+check(HS_BG_Games_Page::route('/battleground/games/ba83a873/') === ['page' => 1, 'game' => 'ba83a873'], 'Game path');
+foreach (['/battleground/', '/battleground/games/page/0/', '/battleground/games/page/100/', '/battleground/games/x/', '/battlegrounds/games/', '/battleground/games/BA83A873/', '/battleground/games/ba83a873-08af/'] as $other) {
+    check(HS_BG_Games_Page::route($other) === null, 'Foreign path ' . $other);
+}
+$_SERVER['REQUEST_URI'] = '/battleground/games/page/2/?utm=x';
+check(HS_BG_Games_Page::request(['pagename' => 'battleground/games']) === ['hs_bg_games' => 2], 'Request is replaced by the private query var');
+$_SERVER['REQUEST_URI'] = '/battleground/games/ba83a873/';
+check(HS_BG_Games_Page::request(['attachment' => 'ba83a873']) === ['hs_bg_games' => 1, 'hs_bg_game' => 'ba83a873'], 'Game request');
+$_SERVER['REQUEST_URI'] = '/battlegrounds/';
+check(HS_BG_Games_Page::request(['pagename' => 'battlegrounds']) === ['pagename' => 'battlegrounds'], 'Other requests are untouched');
+$_SERVER['REQUEST_URI'] = '/any-article/?hs_bg_games=1&hs_bg_game=a';
+check(HS_BG_Games_Page::request(['name' => 'any-article', 'hs_bg_games' => '1', 'hs_bg_game' => 'a']) === ['name' => 'any-article'], 'Private vars cannot be injected on other URLs');
+$_SERVER['REQUEST_URI'] = '/battleground/games/page/2/%41';
+check(HS_BG_Games_Page::request(['error' => '404']) === ['error' => '404'], 'Encoded junk after a feed path is not routed');
+$options[HS_BG_Games_Page::DISABLE_OPTION] = 1;
+$_SERVER['REQUEST_URI'] = '/battleground/games/';
+check(HS_BG_Games_Page::request(['error' => '404']) === ['error' => '404'], 'Disabled page falls back to WordPress');
+unset($options[HS_BG_Games_Page::DISABLE_OPTION]);
+
+$wp_query = new WP_Query();
+check(HS_BG_Games_Page::title('Home') === 'Home' && HS_BG_Games_Page::canonical('https://x/') === 'https://x/', 'Filters ignore other pages');
+$wp_query->vars['hs_bg_games'] = 2;
+HS_BG_Games_Page::parse_query($wp_query);
+check(!$wp_query->is_home && !$wp_query->is_404, 'Feed is not home or 404');
+check(HS_BG_Games_Page::posts_pre_query(null, $wp_query) === [] && HS_BG_Games_Page::pre_handle_404(false, $wp_query) === true, 'No posts query and no 404');
+check(HS_BG_Games_Page::canonical('https://hs-manacost.ru/') === 'https://hs-manacost.ru/battleground/games/page/2/', 'Self canonical');
+check(str_contains((string) HS_BG_Games_Page::title('Home'), 'страница 2'), 'Paged title');
+check(HS_BG_Games_Page::robots(['index' => true, 'max-image-preview' => 'large']) === ['noindex' => true, 'follow' => true], 'Deeper pages are noindex, follow');
+check(HS_BG_Games_Page::aioseo_robots(['noindex' => '', 'nofollow' => 'nofollow'])['noindex'] === 'noindex', 'AIOSEO robots too');
+$wp_query->vars['hs_bg_games'] = 1;
+check(HS_BG_Games_Page::robots(['noindex' => true]) === ['noindex' => true] && HS_BG_Games_Page::robots(['max-image-preview' => 'large']) === ['max-image-preview' => 'large'], 'First page keeps the site directives (a noindex staging stays noindex)');
+check(HS_BG_Games_Page::aioseo_robots(['noindex' => '']) === ['noindex' => ''], 'First page adds no AIOSEO noindex');
+check(HS_BG_Games_Page::document_title('Home') === esc_html((string) HS_BG_Games_Page::title('Home')), 'Core title is escaped');
+$wp_query->is_404 = true;
+check(HS_BG_Games_Page::title('Home') === 'Home' && HS_BG_Games_Page::canonical('https://x/') === 'https://x/' && HS_BG_Games_Page::body_class(['error404']) === ['error404'], 'A 404 answer keeps the 404 metadata');
+$wp_query->is_404 = false;
+$options[HS_BG_Games_Page::DISABLE_OPTION] = 1;
+check(HS_BG_Games_Page::current() === 0 && HS_BG_Games_Page::posts_pre_query(null, $wp_query) === [] , 'Disabled page turns every filter off');
+unset($options[HS_BG_Games_Page::DISABLE_OPTION]);
+$social = HS_BG_Games_Page::social(['og:url' => 'https://hs-manacost.ru/', 'og:type' => 'article']);
+check($social['og:url'] === 'https://hs-manacost.ru/battleground/games/' && $social['og:type'] === 'website', 'Social tags');
+
+$options[HS_BG_Games_Sync::OPTION] = ['games' => [$game], 'failed' => [], 'updated' => 1];
+$wp_query->vars['hs_bg_game'] = 'ba83a873';
+check(HS_BG_Games_Page::current_game()['id'] === $game['id'], 'Game page finds its game by the short id');
+check(HS_BG_Games_Page::canonical('https://hs-manacost.ru/') === 'https://hs-manacost.ru/battleground/games/ba83a873/', 'Game page canonical');
+check(str_starts_with((string) HS_BG_Games_Page::title('Home'), 'Грибомант Флургл: путь к итоговому столу'), 'Game page title');
+check(isset(HS_BG_Games_Page::robots([])['noindex']) && HS_BG_Games_Page::aioseo_robots(['noindex' => ''])['noindex'] === 'noindex', 'Game pages are noindex, follow');
+$redirect = static function (string $uri): string {
+    $_SERVER['REQUEST_URI'] = $uri;
+    $_SERVER['QUERY_STRING'] = (string) parse_url($uri, PHP_URL_QUERY);
+    try {
+        HS_BG_Games_Page::render();
+    } catch (Redirected $redirect) {
+        return $redirect->getMessage();
+    }
+    return 'no redirect';
+};
+check($redirect('/battleground/games/ba83a873?utm_source=tg') === '301 /battleground/games/ba83a873/?utm_source=tg', 'Game path without a slash redirects and keeps campaign tags');
+$wp_query->vars['hs_bg_game'] = 'deadbeef';
+check(HS_BG_Games_Page::current_game() === null, 'Unknown game is not found');
+$GLOBALS['status'] = 0;
+check($redirect('/battleground/games/deadbeef') === 'no redirect' && $GLOBALS['status'] === 404 && $wp_query->is_404, 'Unknown game is a 404 before any redirect');
+$wp_query->is_404 = false;
+unset($wp_query->vars['hs_bg_game']);
+$wp_query->vars['hs_bg_games'] = 1;
+check($redirect('/battleground/games/page/1/') === '301 /battleground/games/', 'First page alias redirects to the feed');
+$wp_query->vars['hs_bg_game'] = 'deadbeef';
+unset($wp_query->vars['hs_bg_game'], $options[HS_BG_Games_Sync::OPTION]);
+$other = new WP_Query(false);
+$other->vars['hs_bg_games'] = 1;
+check(HS_BG_Games_Page::posts_pre_query(null, $other) === null, 'Secondary queries are untouched');
+
+// ---------- Import job ----------
+$wp_query = null;
+$ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333'];
+$listing = [
+    ['review_id' => $ids[0], 'has_replay' => true, 'has_post_match' => true],
+    ['review_id' => 'not-a-uuid', 'has_replay' => true, 'has_post_match' => true],
+    ['review_id' => '44444444-4444-4444-8444-444444444444', 'has_replay' => false, 'has_post_match' => true],
+    ['review_id' => $ids[1], 'has_replay' => true, 'has_post_match' => true],
+    ['review_id' => $ids[2], 'has_replay' => true, 'has_post_match' => true],
+];
+$played = [$ids[0] => 1796478000000, $ids[1] => 1796479000000, $ids[2] => 1796477000000];
+Manacost_Koloda_API::$broken = [$ids[1]];
+Manacost_Koloda_API::$calls = [];
+$stats = HS_BG_Games_Sync::run(2, 0);
+check($stats['added'] === 1 && $stats['failed'] === 1, 'Run stops at its match budget: ' . json_encode($stats));
+check(!in_array('/v1/battlegrounds/matches/44444444-4444-4444-8444-444444444444', Manacost_Koloda_API::$calls, true), 'Matches without a replay are skipped');
+check((glob($tmp . '/replay-*') ?: []) === [], 'Replay archives are deleted after parsing');
+$feed = HS_BG_Games_Sync::feed();
+check(array_column($feed['games'], 'id') === [$ids[0]] && $feed['failed'] === [$ids[1] => 1], 'Feed and failure count are stored');
+check(false === $autoload[HS_BG_Games_Sync::OPTION], 'Feed option is not autoloaded');
+check($purged === [['https://hs-manacost.ru/battleground/games/', 'https://hs-manacost.com/battleground/games/']], 'Feed caches are purged on both hosts');
+
+Manacost_Koloda_API::$broken = [];
+$stats = HS_BG_Games_Sync::run(5, 0);
+check($stats['added'] === 2 && array_column(HS_BG_Games_Sync::feed()['games'], 'id') === [$ids[1], $ids[0], $ids[2]], 'Retried match is imported and the feed is newest first');
+check(HS_BG_Games_Sync::feed()['failed'] === [], 'Recovered failures are cleared');
+Manacost_Koloda_API::$calls = [];
+$stats = HS_BG_Games_Sync::run(5, 0);
+check($stats['added'] === 0 && Manacost_Koloda_API::$calls === ['/v1/battlegrounds/matches'], 'Known matches are not fetched again');
+
+$options[HS_BG_Games_Sync::OPTION]['games'] = array_values(array_filter(HS_BG_Games_Sync::feed()['games'], static fn($g) => $g['id'] !== $ids[2]));
+Manacost_Koloda_API::$explode = $ids[2];
+try {
+    HS_BG_Games_Sync::run(5, 0);
+    check(false, 'The simulated fatal propagates');
+} catch (RuntimeException $error) {
+    check($error->getMessage() === 'simulated fatal', 'The simulated fatal propagates');
+}
+check((HS_BG_Games_Sync::feed()['failed'][$ids[2]] ?? 0) === 1 && !isset($transients['hs_bg_games_sync_lock']), 'An interrupted import keeps its attempt and releases the lock');
+Manacost_Koloda_API::$explode = '';
+$transients['hs_bg_games_sync_lock'] = 1;
+check(HS_BG_Games_Sync::run(5, 0)['skipped'] === 'locked', 'Concurrent runs are skipped');
+unset($transients['hs_bg_games_sync_lock']);
+$options[HS_BG_Games_Page::DISABLE_OPTION] = 1;
+check(HS_BG_Games_Sync::run(5, 0)['skipped'] === 'disabled', 'Disabled import does nothing');
+unset($options[HS_BG_Games_Page::DISABLE_OPTION]);
+
+$many = [];
+for ($i = 0; $i < HS_BG_Games_Sync::MAX_GAMES + 5; $i++) {
+    $many[] = ['id' => sprintf('%08d-0000-4000-8000-000000000000', $i), 'played_at' => 1700000000 + $i];
+}
+$options[HS_BG_Games_Sync::OPTION] = ['games' => $many, 'failed' => ['55555555-5555-4555-8555-555555555555' => 2], 'updated' => 1];
+Manacost_Koloda_API::$broken = [$ids[0]];
+$listing = [['review_id' => $ids[0], 'has_replay' => true, 'has_post_match' => true]];
+$options[HS_BG_Games_Sync::OPTION]['games'] = array_values(array_filter($options[HS_BG_Games_Sync::OPTION]['games'], static fn($g) => $g['id'] !== $ids[0]));
+HS_BG_Games_Sync::run(1, 0);
+$feed = HS_BG_Games_Sync::feed();
+check(count($feed['games']) === HS_BG_Games_Sync::MAX_GAMES && $feed['games'][0]['played_at'] === 1700000000 + HS_BG_Games_Sync::MAX_GAMES + 4, 'Feed keeps the newest games only');
+check($feed['failed'] === [$ids[0] => 1], 'Failures of unlisted matches are forgotten');
+
+echo "PASS\n";

@@ -1,0 +1,309 @@
+<?php
+/**
+ * Battlegrounds games: one compact, validated record per recorded match.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Builds the stored game record from the provider match JSON and the parsed replay.
+ *
+ * Nothing from the provider is trusted: ids are checked against strict patterns,
+ * numbers are clamped and unknown fields are dropped.
+ *
+ * @phpstan-type Minion array{id: string, a: int, h: int, f: string}
+ * @phpstan-type Tier array{tier: int, from: int, to: int, turn: int, board: list<Minion>|null, minions: list<array{0: string, 1: int}>, spells: list<array{0: string, 1: int}>}
+ * @phpstan-type Game array{id: string, played_at: int, patch: string, rating: int, turns: int, hero: string, tribe: string, final: list<Minion>, timewarp: list<array{tier: int, id: string}>, tiers: list<Tier>}
+ */
+final class HS_BG_Games_Summary {
+
+	public const UUID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/D';
+
+	private const MAX_TURNS = 60;
+	private const MAX_BOARD = 7;
+	private const MAX_STAT  = 9999999;
+
+	/** Board entity tags shown on a minion, in display order. */
+	private const FLAGS = array(
+		'PREMIUM'        => 'g',
+		'TAUNT'          => 't',
+		'DIVINE_SHIELD'  => 's',
+		'ELITE'          => 'l',
+		'DEATHRATTLE'    => 'd',
+		'VENOMOUS'       => 'v',
+		'POISONOUS'      => 'v',
+		'REBORN'         => 'r',
+		'WINDFURY'       => 'w',
+		'TRIGGER_VISUAL' => 'x',
+	);
+
+	/**
+	 * Game record or null when the match lacks the data the page needs.
+	 *
+	 * @param array<mixed> $record Provider match object (the "data" member).
+	 * @param array<mixed> $replay Result of HS_BG_Games_Replay::parse().
+	 * @phpstan-return Game|null
+	 * @return array<string, mixed>|null
+	 */
+	public static function build( array $record, array $replay ): ?array {
+		$meta = self::meta( $record );
+		$post = is_array( $record['post_match'] ?? null ) ? $record['post_match'] : array();
+		if ( null === $meta ) {
+			return null;
+		}
+		$history = self::history( $post['boardHistory'] ?? null );
+		$final   = self::final_board( $record['final_board'] ?? null, $history );
+		if ( array() === $final ) {
+			return null;
+		}
+		$last = max( self::int( $record['turns'] ?? 0, 0, self::MAX_TURNS ), (int) array_key_last( $history ) );
+		$buys = is_array( $replay['tiers'] ?? null ) ? $replay['tiers'] : array();
+		return $meta + array(
+			'turns'    => $last,
+			'final'    => $final,
+			'timewarp' => self::timewarp( $replay['timewarp'] ?? null ),
+			'tiers'    => self::tiers( self::spans( $post['tavernTimings'] ?? null, max( 1, $last ) ), $history, $buys ),
+		);
+	}
+
+	/**
+	 * Validated identity and metadata, or null without a review id, hero or play time.
+	 *
+	 * @param array<mixed> $record Provider match object.
+	 * @return array{id: string, played_at: int, patch: string, rating: int, hero: string, tribe: string}|null
+	 */
+	private static function meta( array $record ): ?array {
+		$id     = is_string( $record['review_id'] ?? null ) ? $record['review_id'] : '';
+		$hero   = is_string( $record['hero_card_id'] ?? null ) ? $record['hero_card_id'] : '';
+		$played = intdiv( self::int( $record['played_at_ms'] ?? 0, 0, PHP_INT_MAX ), 1000 );
+		// A broken play time (for example microseconds) would pin the game to the top of the feed.
+		if ( 1 !== preg_match( self::UUID_PATTERN, $id ) || ! HS_BG_Games_Replay::valid_id( $hero ) || $played < 1 || $played > time() + DAY_IN_SECONDS ) {
+			return null;
+		}
+		$patch = is_string( $record['patch'] ?? null ) && 1 === preg_match( '/^[0-9]{1,3}(?:\.[0-9]{1,3}){0,3}$/D', $record['patch'] ) ? $record['patch'] : '';
+		$tribe = is_string( $record['dominant_tribe'] ?? null ) && 1 === preg_match( '/^[A-Z_]{1,24}$/D', $record['dominant_tribe'] ) ? $record['dominant_tribe'] : '';
+		return array(
+			'id'        => $id,
+			'played_at' => $played,
+			'patch'     => $patch,
+			'rating'    => self::int( $record['rating'] ?? 0, 0, 99999 ),
+			'hero'      => $hero,
+			'tribe'     => $tribe,
+		);
+	}
+
+	/**
+	 * One record per tier: turns, the last board snapshot inside them and the purchases.
+	 *
+	 * @param array<int, array{0: int, 1: int}>      $spans   Tier => [first turn, last turn].
+	 * @param array<int, list<array<string, mixed>>> $history Snapshots by turn.
+	 * @param array<mixed>                           $buys    Parsed purchases by tier.
+	 * @phpstan-param array<int, list<Minion>> $history
+	 * @phpstan-return list<Tier>
+	 * @return list<array<string, mixed>>
+	 */
+	private static function tiers( array $spans, array $history, array $buys ): array {
+		foreach ( array_keys( $buys ) as $tier ) {
+			if ( is_int( $tier ) && $tier >= 1 && $tier <= 7 && ! isset( $spans[ $tier ] ) ) {
+				$spans[ $tier ] = array( 0, -1 );
+			}
+		}
+		ksort( $spans );
+		$tiers = array();
+		foreach ( $spans as $tier => list( $from, $to ) ) {
+			$turn = 0;
+			foreach ( array_keys( $history ) as $snapshot ) {
+				if ( $snapshot >= $from && $snapshot <= $to ) {
+					$turn = $snapshot;
+				}
+			}
+			$tiers[] = array(
+				'tier'    => $tier,
+				'from'    => $from,
+				'to'      => $to,
+				'turn'    => $turn,
+				'board'   => $history[ $turn ] ?? null,
+				'minions' => self::counts( $buys[ $tier ]['minions'] ?? null ),
+				'spells'  => self::counts( $buys[ $tier ]['spells'] ?? null ),
+			);
+		}
+		return $tiers;
+	}
+
+	/**
+	 * Board snapshots keyed by turn, ascending.
+	 *
+	 * @param mixed $rows Provider boardHistory.
+	 * @phpstan-return array<int, list<Minion>>
+	 * @return array<int, array<int, array<string, mixed>>>
+	 */
+	private static function history( $rows ): array {
+		$history = array();
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$turn = is_array( $row ) ? self::int( $row['turn'] ?? 0, 0, self::MAX_TURNS ) : 0;
+			if ( $turn < 1 || ! is_array( $row['board'] ?? null ) ) {
+				continue;
+			}
+			$board = array();
+			foreach ( $row['board'] as $entity ) {
+				$minion = is_array( $entity ) ? self::minion( $entity ) : null;
+				if ( null !== $minion ) {
+					$board[] = $minion;
+				}
+			}
+			usort( $board, static fn( array $left, array $right ): int => $left['p'] <=> $right['p'] );
+			$clean = array();
+			foreach ( array_slice( $board, 0, self::MAX_BOARD ) as $minion ) {
+				$clean[] = array(
+					'id' => $minion['id'],
+					'a'  => $minion['a'],
+					'h'  => $minion['h'],
+					'f'  => $minion['f'],
+				);
+			}
+			$history[ $turn ] = $clean;
+		}
+		ksort( $history );
+		return $history;
+	}
+
+	/**
+	 * One board minion from an exported entity: card, current stats and visible keywords.
+	 *
+	 * @param array<mixed> $entity Exported entity with cardID and tags.
+	 * @return array{id: string, a: int, h: int, f: string, p: int}|null
+	 */
+	private static function minion( array $entity ): ?array {
+		$card = is_string( $entity['cardID'] ?? null ) ? $entity['cardID'] : '';
+		$tags = is_array( $entity['tags'] ?? null ) ? $entity['tags'] : array();
+		if ( ! HS_BG_Games_Replay::valid_id( $card ) || ( isset( $tags['CARDTYPE'] ) && 4 !== (int) $tags['CARDTYPE'] ) ) {
+			return null;
+		}
+		$flags = '';
+		foreach ( self::FLAGS as $tag => $letter ) {
+			if ( ! empty( $tags[ $tag ] ) && false === strpos( $flags, $letter ) ) {
+				$flags .= $letter;
+			}
+		}
+		$damage = self::int( $tags['DAMAGE'] ?? 0, 0, self::MAX_STAT );
+		if ( $damage > 0 ) {
+			$flags .= 'm';
+		}
+		return array(
+			'id' => $card,
+			'a'  => self::int( $tags['ATK'] ?? 0, 0, self::MAX_STAT ),
+			'h'  => max( 0, self::int( $tags['HEALTH'] ?? 0, 0, self::MAX_STAT ) - $damage ),
+			'f'  => $flags,
+			'p'  => self::int( $tags['ZONE_POSITION'] ?? 0, 0, 100 ),
+		);
+	}
+
+	/**
+	 * Final board: the last snapshot, or the provider's plain final board when it is newer.
+	 *
+	 * @param mixed                                  $board   Provider final_board.
+	 * @param array<int, list<array<string, mixed>>> $history Snapshots by turn.
+	 * @phpstan-param array<int, list<Minion>> $history
+	 * @phpstan-return list<Minion>
+	 * @return list<array<string, mixed>>
+	 */
+	private static function final_board( $board, array $history ): array {
+		$turn  = is_array( $board ) ? self::int( $board['turn'] ?? 0, 0, self::MAX_TURNS ) : 0;
+		$known = array() === $history ? 0 : (int) array_key_last( $history );
+		if ( $known > 0 && $known >= $turn ) {
+			return $history[ $known ];
+		}
+		$final = array();
+		foreach ( is_array( $board['minions'] ?? null ) ? $board['minions'] : array() as $row ) {
+			$card = is_array( $row ) && is_string( $row['card_id'] ?? null ) ? $row['card_id'] : '';
+			if ( HS_BG_Games_Replay::valid_id( $card ) && count( $final ) < self::MAX_BOARD ) {
+				$final[] = array(
+					'id' => $card,
+					'a'  => self::int( $row['attack'] ?? 0, 0, self::MAX_STAT ),
+					'h'  => self::int( $row['health'] ?? 0, 0, self::MAX_STAT ),
+					'f'  => str_ends_with( $card, '_G' ) || str_starts_with( $card, 'TB_BaconUps_' ) ? 'g' : '',
+				);
+			}
+		}
+		return $final;
+	}
+
+	/**
+	 * Turns spent on each tavern tier: tier => [first turn, last turn]; last < first when skipped.
+	 *
+	 * @param mixed $timings Provider tavernTimings (turn of each upgrade).
+	 * @param int   $last    Final turn of the game.
+	 * @return array<int, array{0: int, 1: int}>
+	 */
+	private static function spans( $timings, int $last ): array {
+		$starts = array( 1 => 1 );
+		foreach ( is_array( $timings ) ? $timings : array() as $row ) {
+			$tier = is_array( $row ) ? self::int( $row['tavernTier'] ?? 0, 0, 7 ) : 0;
+			$turn = is_array( $row ) ? self::int( $row['turn'] ?? 0, 0, self::MAX_TURNS ) : 0;
+			if ( $tier >= 2 && $turn >= 1 && ! isset( $starts[ $tier ] ) ) {
+				$starts[ $tier ] = $turn;
+			}
+		}
+		ksort( $starts );
+		$spans = array();
+		$tiers = array_keys( $starts );
+		foreach ( $tiers as $index => $tier ) {
+			$next           = $tiers[ $index + 1 ] ?? null;
+			$end            = null === $next ? $last : $starts[ $next ] - 1;
+			$spans[ $tier ] = array( $starts[ $tier ], max( $starts[ $tier ] - 1, $end ) );
+		}
+		return $spans;
+	}
+
+	/**
+	 * Validated chronomal picks.
+	 *
+	 * @param mixed $rows Parsed picks.
+	 * @return list<array{tier: int, id: string}>
+	 */
+	private static function timewarp( $rows ): array {
+		$picks = array();
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$card = is_array( $row ) && is_string( $row['id'] ?? null ) ? $row['id'] : '';
+			if ( HS_BG_Games_Replay::valid_id( $card ) && count( $picks ) < 12 ) {
+				$picks[] = array(
+					'tier' => self::int( $row['tier'] ?? 1, 1, 7 ),
+					'id'   => $card,
+				);
+			}
+		}
+		return $picks;
+	}
+
+	/**
+	 * Purchase counts as an ordered list of [card id, copies].
+	 *
+	 * @param mixed $counts Card id => copies.
+	 * @return list<array{0: string, 1: int}>
+	 */
+	private static function counts( $counts ): array {
+		$list = array();
+		foreach ( is_array( $counts ) ? $counts : array() as $card => $copies ) {
+			if ( is_string( $card ) && HS_BG_Games_Replay::valid_id( $card ) && count( $list ) < 60 ) {
+				$list[] = array( $card, self::int( $copies, 1, 999 ) );
+			}
+		}
+		return $list;
+	}
+
+	/**
+	 * Integer in a closed range; anything else becomes the minimum.
+	 *
+	 * @param mixed $value   Candidate.
+	 * @param int   $minimum Lower bound.
+	 * @param int   $maximum Upper bound.
+	 */
+	private static function int( $value, int $minimum, int $maximum ): int {
+		if ( is_int( $value ) || ( is_float( $value ) && is_finite( $value ) ) || ( is_string( $value ) && is_numeric( $value ) ) ) {
+			return max( $minimum, min( $maximum, (int) $value ) );
+		}
+		return $minimum;
+	}
+}
