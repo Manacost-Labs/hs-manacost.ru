@@ -107,6 +107,20 @@ final class HS_BG_Games_Catalog {
 	}
 
 	/**
+	 * Card whose rendered image represents this card: the normal card of a golden one.
+	 *
+	 * @param string $card Card id.
+	 */
+	public static function preview_id( string $card ): string {
+		$cards = self::state()['cards'];
+		$entry = $cards[ $card ] ?? null;
+		if ( is_array( $entry ) && is_string( $entry[3] ?? null ) && HS_BG_Games_Replay::valid_id( $entry[3] ) ) {
+			return $entry[3];
+		}
+		return str_ends_with( $card, '_G' ) ? substr( $card, 0, -2 ) : $card;
+	}
+
+	/**
 	 * Exact entry, then the base hero of a skin.
 	 *
 	 * @param string $card Card id.
@@ -132,14 +146,35 @@ final class HS_BG_Games_Catalog {
 		if ( ! is_array( $row ) ) {
 			return;
 		}
+		$base = is_string( $row['card_id'] ?? null ) ? $row['card_id'] : '';
 		foreach ( array( $row, $row['golden_variant'] ?? null ) as $variant ) {
-			$card = is_array( $variant ) && is_string( $variant['card_id'] ?? null ) ? $variant['card_id'] : '';
-			$name = is_array( $variant['name'] ?? null ) && is_string( $variant['name']['ru'] ?? null ) ? trim( wp_strip_all_tags( $variant['name']['ru'] ) ) : '';
-			if ( HS_BG_Games_Replay::valid_id( $card ) && '' !== $name ) {
-				$stat           = static fn( $value ): ?int => is_int( $value ) && $value >= 0 && $value < 100000 ? $value : null;
-				$cards[ $card ] = array( mb_substr( $name, 0, 80 ), $stat( $variant['attack'] ?? null ), $stat( $variant['health'] ?? null ) );
+			$entry = self::entry_of( $variant );
+			if ( null === $entry ) {
+				continue;
 			}
+			list( $card, $values ) = $entry;
+			// A golden variant remembers its normal card: only normal cards have a rendered image.
+			if ( $card !== $base && HS_BG_Games_Replay::valid_id( $base ) ) {
+				$values[] = $base;
+			}
+			$cards[ $card ] = $values;
 		}
+	}
+
+	/**
+	 * Card id and [name, base attack, base health] of one library card, or null.
+	 *
+	 * @param mixed $variant Provider card or golden variant.
+	 * @return array{0: string, 1: list<string|int|null>}|null
+	 */
+	private static function entry_of( $variant ): ?array {
+		$card = is_array( $variant ) && is_string( $variant['card_id'] ?? null ) ? $variant['card_id'] : '';
+		$name = is_array( $variant ) && is_array( $variant['name'] ?? null ) && is_string( $variant['name']['ru'] ?? null ) ? trim( wp_strip_all_tags( $variant['name']['ru'] ) ) : '';
+		if ( ! HS_BG_Games_Replay::valid_id( $card ) || '' === $name ) {
+			return null;
+		}
+		$stat = static fn( $value ): ?int => is_int( $value ) && $value >= 0 && $value < 100000 ? $value : null;
+		return array( $card, array( mb_substr( $name, 0, 80 ), $stat( $variant['attack'] ?? null ), $stat( $variant['health'] ?? null ) ) );
 	}
 
 	/**

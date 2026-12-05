@@ -30,13 +30,16 @@ class BattlegroundsGamesTest(unittest.TestCase):
             for part in re.split(r",(?![^()]*\))", selector):
                 part = part.strip()
                 self.assertTrue(
-                    part.startswith("#hs-bg-games") or part.startswith('html[data-hs-theme="dark"] #hs-bg-games'),
+                    part.startswith(("#hs-bg-games", 'html[data-hs-theme="dark"] #hs-bg-games', ".hs-bgg-preview")),
                     f"Unscoped rule: {part[:80]}",
                 )
 
     def test_assets_exist_and_stay_small(self):
         css = (PLUGIN / "games.css").read_text(encoding="utf-8")
         referenced = set(re.findall(r'url\("assets/([^"]+)"\)', css))
+        render = (PLUGIN / "render.php").read_text(encoding="utf-8")
+        self.assertIn("HS_BG_Games_Page::asset( 'tier' . $tier . '.webp' )", render)
+        referenced |= {f"tier{tier}.webp" for tier in range(1, 8)}
         self.assertTrue(referenced)
         for name in referenced:
             asset = PLUGIN / "assets" / name
@@ -44,8 +47,18 @@ class BattlegroundsGamesTest(unittest.TestCase):
             self.assertLess(asset.stat().st_size, 32 * 1024, name)
         self.assertEqual(referenced, {path.name for path in (PLUGIN / "assets").iterdir()})
 
+    def test_preview_script(self):
+        script = PLUGIN / "games.js"
+        result = subprocess.run(["node", "--check", str(script)], capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        source = script.read_text(encoding="utf-8")
+        self.assertNotIn("fetch(", source)
+        self.assertNotIn("innerHTML", source)
+        self.assertIn("/^[A-Za-z0-9_]{1,64}$/", source)
+        self.assertIn("https:\\/\\/art\\.hearthstonejson\\.com\\/", source)
+
     def test_page_never_calls_the_provider(self):
-        for name in ("page.php", "render.php"):
+        for name in ("page.php", "render.php", "token.php"):
             source = (PLUGIN / name).read_text(encoding="utf-8")
             self.assertNotIn("Manacost_Koloda_API", source, name)
             self.assertNotIn("wp_remote_", source, name)

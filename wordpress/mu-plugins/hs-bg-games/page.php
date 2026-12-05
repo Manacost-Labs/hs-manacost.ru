@@ -45,6 +45,9 @@ final class HS_BG_Games_Page {
 		add_filter( 'aioseo_robots_meta', array( self::class, 'aioseo_robots' ), 1000 );
 		add_filter( 'rocket_rucss_external_exclusions', array( self::class, 'exclude_style' ) );
 		add_filter( 'perfmatters_rucss_excluded_stylesheets', array( self::class, 'exclude_style' ) );
+		// Card previews must answer the first hover, not wait for optimizer-delayed scripts.
+		add_filter( 'rocket_delay_js_exclusions', array( self::class, 'exclude_script' ) );
+		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'exclude_script' ) );
 	}
 
 	/** Whether the page and its import are switched off without a deploy. */
@@ -215,8 +218,50 @@ final class HS_BG_Games_Page {
 		if ( self::current() < 1 ) {
 			return;
 		}
-		$time = filemtime( __DIR__ . '/games.css' );
-		wp_enqueue_style( 'hs-bg-games', plugin_dir_url( __FILE__ ) . 'games.css', array(), self::VERSION . '.' . ( false === $time ? '0' : (string) $time ) );
+		wp_enqueue_style( 'hs-bg-games', plugin_dir_url( __FILE__ ) . 'games.css', array(), self::version( 'games.css' ) );
+		wp_enqueue_script(
+			'hs-bg-games',
+			plugin_dir_url( __FILE__ ) . 'games.js',
+			array(),
+			self::version( 'games.js' ),
+			array(
+				'in_footer' => true,
+				'strategy'  => 'defer',
+			)
+		);
+	}
+
+	/**
+	 * Asset version that changes with the file.
+	 *
+	 * @param string $file File name in the plugin folder.
+	 */
+	private static function version( string $file ): string {
+		$time = filemtime( __DIR__ . '/' . $file );
+		return self::VERSION . '.' . ( false === $time ? '0' : (string) $time );
+	}
+
+	/**
+	 * Public URL of a bundled image.
+	 *
+	 * @param string $file File name in the assets folder.
+	 */
+	public static function asset( string $file ): string {
+		return plugin_dir_url( __FILE__ ) . 'assets/' . $file;
+	}
+
+	/**
+	 * Keep the preview script out of optimizer delay.
+	 *
+	 * @param mixed $exclusions Optimizer rules.
+	 * @return mixed
+	 */
+	public static function exclude_script( $exclusions ) {
+		if ( ! is_array( $exclusions ) ) {
+			return $exclusions;
+		}
+		$exclusions[] = '/wp-content/mu-plugins/hs-bg-games/games.js';
+		return array_values( array_unique( $exclusions ) );
 	}
 
 	/**

@@ -14,6 +14,7 @@ require_once __DIR__ . '/hs-bg-games/replay.php';
 require_once __DIR__ . '/hs-bg-games/summary.php';
 require_once __DIR__ . '/hs-bg-games/catalog.php';
 require_once __DIR__ . '/hs-bg-games/sync.php';
+require_once __DIR__ . '/hs-bg-games/token.php';
 require_once __DIR__ . '/hs-bg-games/render.php';
 require_once __DIR__ . '/hs-bg-games/page.php';
 

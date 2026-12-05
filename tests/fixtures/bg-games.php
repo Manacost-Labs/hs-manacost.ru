@@ -48,6 +48,7 @@ function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, '
 function esc_url($url) { return str_starts_with((string) $url, 'https://') ? htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8') : ''; }
 function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
 function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
+function plugin_dir_url($file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-games/'; }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_strip_all_tags($text) { return trim(strip_tags((string) $text)); }
 function sanitize_text_field($text) { return trim((string) $text); }
@@ -92,7 +93,7 @@ final class Manacost_Koloda_API {
 }
 
 $base = dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-bg-games/';
-foreach (['replay', 'summary', 'catalog', 'sync', 'render', 'page'] as $part) {
+foreach (['replay', 'summary', 'catalog', 'sync', 'token', 'render', 'page'] as $part) {
     require $base . $part . '.php';
 }
 
@@ -205,25 +206,31 @@ check(HS_BG_Games_Catalog::stats('BG27_556_G') === [8, 10] && HS_BG_Games_Catalo
 check(HS_BG_Games_Catalog::name('blizzard:1') === '' && HS_BG_Games_Catalog::name('UNKNOWN_1') === '', 'Unknown ids have no name');
 
 // ---------- Markup ----------
-check(HS_BG_Games_Render::stat(999) === '999' && HS_BG_Games_Render::stat(1047) === '1k' && HS_BG_Games_Render::stat(1234) === '1,2k' && HS_BG_Games_Render::stat(12345) === '12k', 'Stat shortening');
+check(HS_BG_Games_Token::stat(999) === '999' && HS_BG_Games_Token::stat(1047) === '1k' && HS_BG_Games_Token::stat(1234) === '1,2k' && HS_BG_Games_Token::stat(12345) === '12k', 'Stat shortening');
 $card = HS_BG_Games_Render::card($game);
-check(str_contains($card, '<a class="hs-bgg-card__link" href="https://hs-manacost.ru/battleground/games/ba83a873/">Грибомант Флургл<span class="screen-reader-text"> — путь к итоговому столу</span></a>'), 'Feed card links to its game page');
+check(str_contains($card, '<h2 class="hs-bgg-card__name"><a href="https://hs-manacost.ru/battleground/games/ba83a873/">Грибомант Флургл</a></h2>'), 'Hero name links to the game page');
+check(str_contains($card, '<a class="hs-bgg-button" href="https://hs-manacost.ru/battleground/games/ba83a873/">Путь к столу по уровням таверны'), 'Visible button opens the path');
 check(str_contains($card, 'src="https://art.hearthstonejson.com/v1/256x/TB_BaconShop_HERO_55.webp"'), 'Hero portrait uses the base hero art');
-check(preg_match_all('/<li class="hs-bgg-m[ "]/', $card) === 7 && !str_contains($card, 'hs-bgg-tier'), 'Feed card shows only the final board');
-check(str_contains($card, '<li class="hs-bgg-m is-g is-t" title="Трясинный собиратель — 1047/921">'), 'Golden taunt token');
+check(preg_match_all('/<li class="hs-bgg-m[ "]/', $card) === 7 && !str_contains($card, 'class="hs-bgg-tier"'), 'Feed card shows only the final board');
+check(str_contains($card, '<li class="hs-bgg-m is-g is-t">'), 'Golden taunt token');
 check(str_contains($card, 'hs-bgg-m__icon--x') && str_contains($card, 'hs-bgg-m__icon--v'), 'Keyword icons');
 check(str_contains($card, 'hs-bgg-m__stat--atk is-up" aria-hidden="true">1k</span>'), 'Buffed attack is marked');
-check(str_contains($card, 'Трясинный собиратель, 1047 атаки, 921 здоровья, золотое, провокация'), 'Spoken minion summary');
-check(str_contains($card, 'Хрономальный грибовед</span><span class="hs-bgg-tile__tier">таверна 3</span>') && str_contains($card, 'class="hs-bgg-tile__art" src="https://art.hearthstonejson.com/v1/256x/BG37_Giant_805.webp"'), 'Chronomal tile with art and tier');
+check(str_contains($card, '<button type="button" class="hs-bgg-m__hit" data-card="BG27_556" aria-label="Трясинный собиратель, 1047 атаки, 921 здоровья, золотое, провокация"></button>'), 'Golden token previews its normal card and is announced');
+check(str_contains($card, 'data-card="BG37_Giant_805">') && str_contains($card, 'Хрономальный грибовед</span><span class="hs-bgg-tile__tier"><img class="hs-bgg-tier-icon" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-games/assets/tier3.webp"'), 'Chronomal tile previews the card and shows the tier shield');
+check(str_contains($card, '<span class="hs-bgg-crop hs-bgg-tile__art"><img src="https://art.hearthstonejson.com/v1/256x/BG37_Giant_805.webp"'), 'Chronomal art is cropped past white margins');
+check(str_contains($card, '<li class="hs-bgg-badge hs-bgg-badge--rating"><span class="hs-bgg-badge__crown" aria-hidden="true"></span><span class="screen-reader-text">Рейтинг </span>4' . "\u{00A0}" . '587</li>'), 'Rating badge');
+check(str_contains($card, 'hs-bgg-badge--tribe"><span class="hs-bgg-crop hs-bgg-badge__art"><img src="https://art.hearthstonejson.com/v1/256x/BGS_020.webp"') && str_contains($card, '</span>Мурлоки</li>'), 'Minion type badge with its portrait');
+check(str_contains($card, 'data-card-base') === false && str_contains(HS_BG_Games_Render::page([$game], 1, 1, 0), 'data-card-base="https://art.hearthstonejson.com/v1/bgs/latest/ruRU/256x/"'), 'Root tells the script where rendered cards live');
 check(!str_contains($card, '<script') && !str_contains($card, 'onerror'), 'No raw markup');
-check(str_contains(HS_BG_Games_Render::card(['hero' => 'UNKNOWN_HERO', 'timewarp' => []] + $game), 'Герой<span') && str_contains(HS_BG_Games_Render::card(['timewarp' => []] + $game), 'Не выбирались'), 'Fallbacks for unknown hero and no picks');
+check(str_contains(HS_BG_Games_Render::card(['hero' => 'UNKNOWN_HERO', 'timewarp' => [], 'tribe' => 'NOPE', 'rating' => 0] + $game), '>Герой</a>') && str_contains(HS_BG_Games_Render::card(['timewarp' => []] + $game), 'Не выбирались'), 'Fallbacks for unknown hero, type, rating and no picks');
 
 $detail = HS_BG_Games_Render::game($game);
 check(str_contains($detail, '<h1 class="hs-bgg__title">Грибомант Флургл: путь к итоговому столу</h1>') && str_contains($detail, 'href="https://hs-manacost.ru/battleground/games/"'), 'Game page heading and way back');
 check(preg_match_all('/<li class="hs-bgg-m[ "]/', $detail) === 7 + array_sum(array_map(static fn($t) => count($t['board'] ?? []), $game['tiers'])), 'Every board minion is rendered on the game page');
-check(substr_count($detail, 'class="hs-bgg-tier"') === 6 && str_contains($detail, 'ходы 8–14'), 'Path has every tier with its turns');
+check(substr_count($detail, '<li class="hs-bgg-tier" id="tier-') === 6 && str_contains($detail, 'ходы 8–14'), 'Path has every tier with its turns');
+check(substr_count($detail, '<a href="#tier-') === 6 && str_contains($detail, 'assets/tier6.webp" alt="" width="42" height="44"'), 'Tier shields link to each tier');
 check(str_contains($detail, 'src="https://art.hearthstonejson.com/v1/bgs/latest/ruRU/256x/BG37_Giant_805.png" alt="Хрономальный грибовед"'), 'Chronomal pick as a rendered card');
-check(str_contains($detail, '<h4 class="hs-bgg-label">Куплены существа</h4><ul class="hs-bgg-chips">'), 'Purchases on a tier');
+check(str_contains($detail, '<h4 class="hs-bgg-label">Куплены существа</h4><ul class="hs-bgg-buys"><li><button type="button" class="hs-bgg-buy" data-card="BG31_149" aria-label="Карта" title="Карта">'), 'Purchases are portraits that preview the card');
 check(str_contains($detail, 'href="https://replays.firestoneapp.com/?reviewId=ba83a873-08af-4f1a-adba-b77182c76f73" rel="nofollow noopener" target="_blank"'), 'Replay link');
 check(str_contains(HS_BG_Games_Render::game(['timewarp' => []] + $game), 'хрономальные карты не выбирались'), 'Game page without picks');
 $skipped_page = HS_BG_Games_Render::game(HS_BG_Games_Summary::build($skipped, $parsed));

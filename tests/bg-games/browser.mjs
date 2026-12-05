@@ -36,19 +36,43 @@ const card = cards.first();
 check(await card.locator('.hs-bgg-board .hs-bgg-m').count() === 7, 'Final board has seven minions');
 check((await card.locator('.hs-bgg-card__name').textContent()).startsWith('Грибомант Флургл'), 'Hero name from the catalog');
 check((await card.locator('.hs-bgg-tile__name').allTextContents()).join('|') === 'Хрономальный грибовед|Хрономальный склад доспехов|Хрономальный звездожабр', 'Chronomal cards are named');
-check(await card.locator('.hs-bgg-tile__art').evaluateAll(images => images.every(i => i.getBoundingClientRect().width >= 50)), 'Chronomal art is large enough to see');
+check(await card.locator('.hs-bgg-tile .hs-bgg-tier-icon').evaluateAll(images => images.every(i => Math.round(i.getBoundingClientRect().height) === 18)), 'Tier shield in a tile stays small');
+check(await card.locator('.hs-bgg-tile__art').evaluateAll(spans => spans.every(span => span.getBoundingClientRect().width >= 50 && getComputedStyle(span.querySelector('img')).transform !== 'none')), 'Chronomal art is large and cropped past white margins');
+const badges = await card.locator('.hs-bgg-badge').evaluateAll(items => items.map(item => ({ text: item.textContent.trim(), mask: (style => style.maskImage || style.webkitMaskImage || '')(getComputedStyle(item.querySelector('.hs-bgg-badge__crown') || item)), art: item.querySelector('img')?.src || '' })));
+check(badges.length === 2 && badges[0].text.includes('4') && badges[0].mask.includes('crown.webp'), 'Rating badge with the Battlegrounds crown');
+check(badges[1].text.endsWith('Мурлоки') && badges[1].art.endsWith('/BGS_020.webp'), 'Minion type badge with its portrait');
 const layers = await card.locator('.hs-bgg-m').first().evaluate(el => ({
 	taunt: getComputedStyle(el, '::before').backgroundImage,
 	frame: getComputedStyle(el.querySelector('.hs-bgg-m__frame')).backgroundImage,
 	radius: getComputedStyle(el.querySelector('.hs-bgg-m__art')).borderRadius,
 	attack: el.querySelector('.hs-bgg-m__stat--atk').textContent,
 	color: getComputedStyle(el.querySelector('.hs-bgg-m__stat--atk')).color,
-	table: getComputedStyle(el.closest('.hs-bgg-table')).backgroundImage,
+	table: getComputedStyle(el.closest('.hs-bgg-table')).backgroundImage + getComputedStyle(el.closest('.hs-bgg-table')).backgroundColor,
 }));
 check(layers.taunt.includes('taunt-golden.webp') && layers.frame.includes('frame-golden.webp'), 'Golden taunt layers');
 check(layers.radius === '50%' && layers.attack === '1k' && layers.color === 'rgb(56, 244, 36)', 'Oval portrait and buffed attack');
-check(layers.table.includes('radial-gradient'), 'Board sits on the dark table');
+check(layers.table === 'nonergba(0, 0, 0, 0)', 'Board has a transparent background');
+
+// Hover shows the rendered card; golden minions show their normal card.
+const preview = page.locator('.hs-bgg-preview');
+check(await preview.count() === 1 && await preview.isHidden(), 'Preview waits for a hover');
+await card.locator('.hs-bgg-m__hit').first().hover();
+await page.waitForFunction(() => document.querySelector('.hs-bgg-preview.is-ready:not([hidden])'), null, { timeout: 15000 });
+check((await preview.locator('img').getAttribute('src')).endsWith('/bgs/latest/ruRU/256x/BG27_556.png'), 'Hovered golden minion shows its card');
+const previewBox = await preview.boundingBox();
+check(previewBox.width > 150 && previewBox.y >= 0 && previewBox.x >= 0, 'Preview fits the viewport');
+await card.locator('.hs-bgg-tile').first().hover();
+await page.waitForFunction(() => (document.querySelector('.hs-bgg-preview img')?.getAttribute('src') || '').endsWith('/BG37_Giant_805.png'));
+check(true, 'Hovered chronomal card shows its card');
+await page.mouse.move(5, 5);
+await page.waitForFunction(() => document.querySelector('.hs-bgg-preview').hidden);
+check(true, 'Moving away hides the card');
 await card.screenshot({ path: `${shots}/feed-1440.png` });
+await card.locator('.hs-bgg-m__hit').nth(2).hover();
+await page.waitForFunction(() => document.querySelector('.hs-bgg-preview.is-ready:not([hidden])'), null, { timeout: 15000 });
+await page.waitForTimeout(300);
+await page.screenshot({ path: `${shots}/feed-hover-1440.png` });
+await page.mouse.move(5, 5);
 for (const width of [320, 390, 768, 1024]) {
 	await page.setViewportSize({ width, height: 900 });
 	check(await overflow(page) <= 0, `Feed has no horizontal scroll at ${width}px`);
@@ -56,18 +80,17 @@ for (const width of [320, 390, 768, 1024]) {
 	await card.screenshot({ path: `${shots}/feed-${width}.png` });
 }
 
-// The whole card opens the game page; keyboard reaches it through the hero link.
+// Keyboard: a focused minion shows its card; the button opens the game page.
 await page.setViewportSize({ width: 1440, height: 1000 });
-const boardBox = await card.locator('.hs-bgg-board').boundingBox();
-await page.mouse.click(boardBox.x + boardBox.width / 2, boardBox.y + boardBox.height / 2);
+await card.locator('.hs-bgg-card__name a').focus();
+await page.keyboard.press('Tab');
+await page.waitForFunction(() => document.activeElement?.classList.contains('hs-bgg-m__hit') && !document.querySelector('.hs-bgg-preview').hidden);
+check(true, 'Keyboard focus on a minion shows its card');
+await page.keyboard.press('Escape');
+check(await preview.isHidden(), 'Escape hides the card');
+await card.locator('.hs-bgg-button').click();
 await page.waitForURL(/\/battleground\/games\/[0-9a-f]{8}\/$/);
-check(page.url().endsWith(`/battleground/games/${fixture.first.slice(0, 8)}/`), 'Clicking the board opens the game page');
-await page.goBack();
-await page.locator('.hs-bgg-card__link').first().focus();
-const focusRing = await page.locator('.hs-bgg-card').first().evaluate(el => getComputedStyle(el).outlineStyle);
-check(focusRing !== 'none', 'Focused card shows a ring');
-await page.keyboard.press('Enter');
-await page.waitForURL(/\/battleground\/games\/[0-9a-f]{8}\/$/);
+check(page.url().endsWith(`/battleground/games/${fixture.first.slice(0, 8)}/`), 'Button opens the game page');
 
 // Game page.
 check((await page.title()).startsWith('Грибомант Флургл: путь к итоговому столу'), 'Game page title');
@@ -75,16 +98,40 @@ check((await page.locator('h1').textContent()).trim() === 'Грибомант Ф
 const gameRobots = await page.locator('meta[name="robots"]').getAttribute('content');
 check(gameRobots.includes('noindex') && gameRobots.includes('follow'), 'Game page is noindex, follow');
 check(await page.locator('.hs-bgg-tier').count() === 6, 'Six tavern tiers');
+check(await page.locator('.hs-bgg-steps a').count() === 6 && await page.locator('.hs-bgg-steps img').evaluateAll(images => images.every(i => i.complete && i.naturalWidth > 0 && i.src.includes('/assets/tier'))), 'Tier shields from the game lead the path');
+const shieldHeights = await page.locator('#hs-bg-games .hs-bgg-tier-icon').evaluateAll(images => [...new Set(images.map(i => Math.round(i.getBoundingClientRect().height)))].sort((a, b) => a - b));
+check(shieldHeights.every(height => height >= 18 && height <= 56), 'Tier shields keep their sizes: ' + shieldHeights.join(','));
 check((await page.locator('.hs-bgg-tier').nth(5).textContent()).includes('ходы 8–14'), 'Last tier spans to the final turn');
-check(await page.locator('.hs-bgg-cards__item img').count() === 3, 'Chronomal picks as rendered cards');
+check(await page.locator('.hs-bgg-cards__item > img').count() === 3, 'Chronomal picks as rendered cards');
 check(await page.locator('.hs-bgg-tier').nth(2).locator('.hs-bgg-tile__name').textContent() === 'Хрономальный грибовед', 'Pick shown on its tier');
-check(await page.locator('.hs-bgg-game__replay a').getAttribute('rel') === 'nofollow noopener', 'Replay link is external and safe');
+check(await page.locator('.hs-bgg-tier').nth(5).locator('.hs-bgg-buy').count() > 10, 'Purchases are shown as portraits');
+check(await page.locator('.hs-bgg-replay a').getAttribute('rel') === 'nofollow noopener', 'Replay link is external and safe');
+await page.locator('.hs-bgg-steps a').nth(3).click();
+await page.waitForFunction(() => location.hash === '#tier-4');
+check(true, 'A tier shield jumps to its tier');
+await page.locator('.hs-bgg-tier').nth(5).locator('.hs-bgg-buy').first().hover();
+await page.waitForFunction(() => document.querySelector('.hs-bgg-preview.is-ready:not([hidden])'), null, { timeout: 15000 });
+check(true, 'Hovered purchase shows its card');
+await page.mouse.move(5, 5);
 await page.locator('#hs-bg-games').screenshot({ path: `${shots}/game-1440.png` });
 for (const width of [320, 390, 768, 1024]) {
 	await page.setViewportSize({ width, height: 900 });
 	check(await overflow(page) <= 0, `Game page has no horizontal scroll at ${width}px`);
 	await page.locator('#hs-bg-games').screenshot({ path: `${shots}/game-${width}.png` });
 }
+
+// Touch: a tap opens the card, a tap elsewhere closes it, and the tap does not navigate.
+const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+const touch = await phone.newPage();
+touch.on('pageerror', e => report.errors.push(e.message));
+await touch.goto(`${base}/battleground/games/`);
+await touch.locator('.hs-bgg-card').first().locator('.hs-bgg-m__hit').first().tap();
+await touch.waitForFunction(() => !document.querySelector('.hs-bgg-preview').hidden);
+check(touch.url().endsWith('/battleground/games/'), 'Tapping a minion shows its card and stays on the feed');
+await touch.locator('.hs-bgg__title').tap();
+await touch.waitForFunction(() => document.querySelector('.hs-bgg-preview').hidden);
+check(true, 'A tap elsewhere closes the card');
+await phone.close();
 await page.setViewportSize({ width: 1440, height: 1000 });
 await page.locator('.hs-bgg-back a').click();
 await page.waitForURL(/\/battleground\/games\/$/);
