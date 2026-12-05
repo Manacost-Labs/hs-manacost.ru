@@ -142,7 +142,7 @@ check(HS_BG_Video_Feed::parse(str_replace('<yt:videoId>YnfRZP5tvXY', '<yt:videoI
 // ---------- Records ----------
 $matsuri = HS_BG_Video_Feed::record($parsed[0]);
 check($matsuri['title'] === 'Новый зверинец на +1700/+1700 за ход! Партия Matsuri', 'Title without the redundant mode suffix');
-foreach (['Лучшие расы — Поля сражений' => 'Лучшие расы', 'Гайд | Hearthstone поля сражений' => 'Гайд', 'Поля сражений: лучшие расы' => 'Поля сражений: лучшие расы', 'JeefHS на русском | Поля сражений Hearthstone' => 'JeefHS на русском | Поля сражений Hearthstone'] as $raw => $clean) {
+foreach (['Лучшие расы — Поля сражений' => 'Лучшие расы', 'Гайд | Hearthstone поля сражений' => 'Гайд', 'Поля сражений: лучшие расы' => 'Поля сражений: лучшие расы', 'JeefHS на русском | Поля сражений Hearthstone' => 'JeefHS на русском | Поля сражений Hearthstone', 'Анти-поля сражений' => 'Анти-поля сражений', 'Гайд - Поля сражений' => 'Гайд', '— Поля сражений' => 'Поля сражений', '| Поля сражений' => 'Поля сражений'] as $raw => $clean) {
     check(HS_BG_Video_Feed::clean_title($raw) === $clean, 'Mode suffix only at the end: ' . $raw);
 }
 check(HS_BG_Video_Feed::clean_title('Самое мерзкое комбо 15 сезона Полей сражений #hearthstone  #hearthstonebattlegrounds #полясражений') === 'Самое мерзкое комбо 15 сезона Полей сражений', 'Hashtags removed from titles');
@@ -312,7 +312,7 @@ for ($attempt = 2; $attempt <= 9; $attempt++) {
 $feed = HS_BG_Video_Sync::feed();
 check($feed['videos'][0]['thumb_attempts'] === 9 && $feed['videos'][0]['thumb_retry'] <= time() + DAY_IN_SECONDS && $feed['videos'][0]['thumb_retry'] > time() + 20 * 3600, 'Covers are retried for good, at most a day apart');
 check(HS_BG_Video_Thumbs::url($feed['videos'][0], 1280) === '' && HS_BG_Video_Thumbs::srcset($feed['videos'][0]) === '', 'No cover URL without a local copy');
-$bare = HS_BG_Video_Render::page($feed['videos'], time());
+$bare = HS_BG_Video_Render::page($feed['videos']);
 check(!str_contains($bare, 'ytimg') && substr_count($bare, 'hs-bgv-cover--empty') === 4, 'Placeholder covers instead of YouTube images');
 check(str_contains(HS_BG_Video_Seo::graph($feed['videos'])['itemListElement'][0]['item']['thumbnailUrl'][0], 'https://i.ytimg.com/vi/YnfRZP5tvXY/'), 'Structured data still names a cover for crawlers');
 $GLOBALS['fail_save'] = true;
@@ -397,14 +397,14 @@ $GLOBALS['options'][HS_BG_Video_Sync::OPTION]['videos'][1]['thumb'] = ['name' =>
 $GLOBALS['options'][HS_BG_Video_Sync::OPTION]['videos'][1]['title'] = ['array'];
 $damaged = HS_BG_Video_Sync::feed()['videos'];
 check(array_column($damaged, 'id') === ['YnfRZP5tvXY', 'IGqx_TR5cjM'] && $damaged[1]['chapters'] === [] && $damaged[1]['original'] === ['author' => '', 'url' => ''] && $damaged[1]['thumb'] === [] && $damaged[1]['title'] === '', 'Stored records are normalised');
-check(str_contains(HS_BG_Video_Render::page($damaged, time()), 'id="video-IGqx_TR5cjM"'), 'Damaged record still renders');
+check(str_contains(HS_BG_Video_Render::page($damaged), 'id="video-IGqx_TR5cjM"'), 'Damaged record still renders');
 check(HS_BG_Video_Thumbs::store('../../etc/passwd') === null, 'Cover store refuses an invalid id');
 $GLOBALS['options'][HS_BG_Video_Sync::OPTION] = $saved_feed;
 
 // ---------- Markup ----------
 $videos = HS_BG_Video_Sync::feed()['videos'];
 $videos[1]['title'] = 'Партия <script>alert(1)</script> & "кавычки"';
-$html = HS_BG_Video_Render::page($videos, time());
+$html = HS_BG_Video_Render::page($videos);
 check(substr_count($html, '<h1') === 1 && str_contains($html, 'Видео по Полям сражений</h1>'), 'One page heading');
 check(substr_count($html, '<article class="hs-bgv-video"') === 2 && substr_count($html, ' hidden>') === 1, 'Two videos, the second waits hidden');
 check(str_contains($html, 'id="video-YnfRZP5tvXY"') && str_contains($html, 'fetchpriority="high"'), 'Newest video first with a priority cover');
@@ -416,7 +416,7 @@ check(str_contains($html, 'Оригинал: <a href="https://www.youtube.com/wa
 check(str_contains($html, 'href="https://www.youtube.com/@ManacostRu?sub_confirmation=1"'), 'Subscribe button');
 check(str_contains($html, '<span class="hs-bgv-playlist__count">2</span>'), 'Video count');
 check(!str_contains($html, '·') && !str_contains($html, '→') && !str_contains($html, 'Оригинал —'), 'No middle dots, arrows or dash labels in the chrome');
-check(substr_count($html, 'Смотрите сейчас') === 2 && substr_count($html, 'hs-bgv-new') <= 2, 'Playlist names the shown video in words');
+check(substr_count($html, 'Вы смотрите') === 2 && substr_count($html, 'hs-bgv-new') <= 2, 'Playlist names the shown video in words');
 check(!str_contains($html, 'youtube-nocookie') && !str_contains($html, '<iframe'), 'No YouTube request before a click');
 check(str_contains($html, '1&nbsp;359&nbsp;просмотров') || str_contains($html, "1\u{00A0}359\u{00A0}просмотров"), 'Views with Russian plural');
 $empty = HS_BG_Video_Render::page([], 0);

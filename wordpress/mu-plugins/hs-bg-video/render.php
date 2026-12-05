@@ -27,11 +27,9 @@ final class HS_BG_Video_Render {
 	/**
 	 * The page inside the Newspaper content frame.
 	 *
-	 * @param list<array<string, mixed>> $videos  Stored videos, newest first.
-	 * @param int                        $updated Last time the list changed (unused by the markup).
+	 * @param list<array<string, mixed>> $videos Stored videos, newest first.
 	 */
-	public static function page( array $videos, int $updated ): string {
-		unset( $updated );
+	public static function page( array $videos ): string {
 		$html = self::head();
 		if ( array() === $videos ) {
 			$html .= '<p class="hs-bgv-empty">Первые ролики появятся здесь в течение получаса. Пока их можно посмотреть <a href="' . esc_url( HS_BG_Video_Feed::CHANNEL . '/videos' ) . '" target="_blank" rel="noopener">на YouTube-канале' . self::NEW_TAB . '</a>.</p>';
@@ -107,7 +105,7 @@ final class HS_BG_Video_Render {
 		return '<a class="hs-bgv-item" href="' . esc_url( self::WATCH . rawurlencode( $id ) ) . '" data-video="' . esc_attr( $id ) . '"' . ( $active ? ' aria-current="true"' : '' ) . '>'
 			. '<span class="hs-bgv-item__thumb">' . ( '' === $src ? self::EMPTY_COVER : '<img src="' . esc_url( $src ) . '" alt="" width="320" height="180" loading="lazy" decoding="async">' ) . '</span>'
 			. '<span class="hs-bgv-item__text"><span class="hs-bgv-item__title">' . esc_html( (string) $video['title'] ) . '</span>'
-			. '<span class="hs-bgv-item__meta"><span class="hs-bgv-item__now">Смотрите сейчас</span><span class="hs-bgv-item__date">' . esc_html( self::day( (int) $video['published'] ) ) . '</span></span></span>'
+			. '<span class="hs-bgv-item__meta"><span class="hs-bgv-item__now">Вы смотрите</span><span class="hs-bgv-item__date">' . esc_html( self::day( (int) $video['published'] ) ) . '</span></span></span>'
 			. '</a>';
 	}
 
