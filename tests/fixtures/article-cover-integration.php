@@ -149,6 +149,19 @@ hs_integration_assert($compact_cover_parser->get_attribute('src') === 'placehold
 hs_integration_assert($compact_cover_parser->get_attribute('data-lazy-src') === 'https://hs-manacost.ru/uploads/art-small.webp', 'small inline illustration retained a heavyweight source');
 hs_integration_assert($compact_cover_parser->get_attribute('fetchpriority') === 'low', 'small illustration still competes with the cover');
 hs_integration_assert(Manacost_Article_Cover::optimize_html($compact_cover_result) === $compact_cover_result, 'compact mobile markup is not stable across Rocket passes');
+$stale_cover_hint = 'https://hs-manacost.ru/wp-content/uploads/2026/09/mobile-art-768x390.png.webp';
+$other_cover_hint = 'https://hs-manacost.ru/wp-content/uploads/2026/09/related-art-768x390.png.webp';
+$compact_stale_page = str_replace('<head>', '<head>'
+    . '<link id="stale-cover" rel="preload" as="image" href="' . $stale_cover_hint . '" imagesrcset="' . $stale_cover_hint . ' 768w">'
+    . '<link id="other-preload" rel="preload" as="image" href="' . $other_cover_hint . '">', $compact_cover_result);
+$compact_stale_result = Manacost_Article_Cover::optimize_html($compact_stale_page);
+$compact_stale_parser = new WP_HTML_Tag_Processor($compact_stale_result);
+$compact_stale_parser->next_tag('LINK');
+hs_integration_assert($compact_stale_parser->get_attribute('href') === $compact_cover_variant, 'a stale same-cover preload is still heavyweight');
+hs_integration_assert($compact_stale_parser->get_attribute('imagesrcset') === $compact_cover_variant . ' 696w', 'a stale same-cover preload keeps old candidates');
+$compact_stale_parser->next_tag('LINK');
+hs_integration_assert($compact_stale_parser->get_attribute('href') === $other_cover_hint, 'compacting a cover changed an unrelated preload');
+
 remove_filter('upload_dir', $compact_cover_upload);
 if (null === $cover_previous_user_agent) {
     unset($_SERVER['HTTP_USER_AGENT']);
