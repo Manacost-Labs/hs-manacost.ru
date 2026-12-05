@@ -1,0 +1,105 @@
+# Battlegrounds timewarp tier list
+
+`wordpress/mu-plugins/hs-bg-timewarp.php` serves `/battleground/timewarp/` — «Хрономальные
+карты», a tier list of every timewarped (chronomal) card from HSReplay statistics read through
+the Koloda Data API (`/v1/battlegrounds/timewarped`). The page itself does not name the
+provider: it speaks of «статистика рейтинговых партий» and the chosen sample.
+
+- a compact banner like the HearthPulse tier lists: the Belwe title over the games feed
+  Battlegrounds art, and one line with the sample, card count, picks and update time;
+- slice links: player rating (`?mmr=all|top50|top20|top5`, default `top50`) and period
+  (`?period=week|patch`, default `week`). Only the default slice is indexable; the other
+  slices are `noindex, follow` with the canonical on `/battleground/timewarp/`;
+- a filter bar on the page background with in-game icons: minor/major switch, chronum price
+  gems 1–3 and minion type icons (several may be pressed; a minion of every type matches each
+  type), card type and mechanic lists, search over Russian and English names and card text,
+  tier list / table switch. The state lives in the address hash (`#warp=major&cost=1,2`);
+- two tier lists, minor (3rd tavern tier) and major (5th tavern tier) timewarps, S to F with
+  the provider's tiers. The tier column shows only the tier letter image (S–D supplied for
+  the site, F drawn to match). Each tile is the card's square art (HearthstoneJSON WebP, about
+  12 KB, cropped with `scale(1.5)` past the white side margins up to ~40 px of 256 that 182 of
+  203 arts carry, ringed in the tier colour), the chronum gem, the Russian name, the average
+  place and the pick rate. Cards with fewer than 1000 games get a dashed ring.
+
+`timewarp.js` builds, from the tiles' data attributes: hover/focus details (the rendered card,
+its plain Russian text, mechanics, tier, rank in the timewarp, average place, top-1, pick rate,
+popularity, games, final place distribution), the sortable table, arrow-key moves between
+cards (←/→, ↑/↓ by row, Home/End), reveal animations as tiers scroll in, FLIP moves when
+filters change and the S column light pass; `prefers-reduced-motion` turns every animation off.
+Without the script the page still shows every card with its key numbers.
+
+Lightbox: each timewarp's tier list is one site-lightbox gallery; hidden cards carry
+`data-no-lightbox`, so arrows walk only through what the filters show. Table rows declare
+256 px art (the site lightbox skips images declared 96 px or smaller) and form their own
+gallery. The banner has no link; rendered cards (about 150 KB PNG) load only on demand.
+
+When the provider answers only free statistics (`stats_level: free`) the tiers are ranked
+by pick rate in six equal steps and the page says so; a slice older than two days or marked
+stale is flagged with its date.
+
+### Bundled assets
+
+- `chronum-{1,2,3}.webp`, `tribe-*.webp` — in-game chronum price gems and minion type icons,
+  downloaded once from HSReplay's static images (game UI art © Blizzard) and re-encoded as
+  small WebP; never hotlinked.
+- `tier-{s,a,b,c,d}.webp` — tier letters supplied for the site (HearthPulse style);
+  `tier-f.webp` is drawn in the same style from Belwe.
+- `belwe-subset.woff2` — the Belwe Bold Cyrillic face HearthPulse ships, subset to the
+  glyphs of the titles and digits (3 KB).
+- `banner-{820,1640}.webp` — copies of the games feed masthead art.
+
+## Data flow
+
+1. WP-Cron `hs_bg_timewarp_sync` (hourly) requests each of the eight slices once through
+   `Manacost_Koloda_API::get( '/v1/battlegrounds/timewarped', { mmr, period } )`
+   (one page per slice, 40-second budget, transient lock `hs_bg_timewarp_sync_lock`). The
+   provider's default page of 300 rows holds the whole pool; the client caps `limit` at 100.
+2. `HS_BG_Timewarp_Data::parse()` validates each response: safe card ids, Russian names as
+   plain text, known minion types, places in 1–8, rates in 0–100, at least 60 cards and both
+   timewarps. The meta must carry `fetched_at`, echo the requested `mmr` and `period`, and its
+   `count` must not exceed the rows received (no list cut by the page limit). A failed, stale,
+   partial or mislabelled slice keeps serving the previous one, and so does an answer older
+   than the stored slice (a provider fallback copy).
+3. The non-autoloaded option `hs_bg_timewarp_snapshot` stores one card dictionary and the
+   statistics of every slice (about 150 KB). Cards no slice uses are pruned.
+4. A slice whose upstream time, level and rows did not change is left alone. Until the default
+   slice has statistics the page is `noindex`. After an import
+   that changed anything the page is purged from WP Rocket on the primary host and the
+   mirror. Page views never call the provider.
+
+The Data API itself collects the slices from HSReplay
+(`/api/v1/battlegrounds/timewarped/` with the premium session, free fallback after 72 hours
+without premium) every 6 hours (`refresh-bg-timewarped`, timer
+`hs-data-api-docker-refresh-bg-timewarped`) and adds HearthstoneJSON `mechanics` and raw
+ruRU `text_ru` to each row; `HS_BG_Timewarp_Card` keeps known mechanics and reduces the text
+to one plain line (markup, entities, `[x]`, `$`/`#` markers and `|4(…)` plural forms
+resolved). A slice the API has not collected yet answers 503, which the import counts as
+failed. See the API repository (`Manacost-Labs/api.kolodahearthstone.com`) for its checks.
+
+## Operations
+
+- Disable the page and its import without a deploy: `wp option update hs_bg_timewarp_disabled 1`
+  (the route stops matching and the cron job is unscheduled). Re-enable with
+  `wp option delete hs_bg_timewarp_disabled`.
+- Import now: `wp eval 'print_r( HS_BG_Timewarp_Sync::run() );'` — prints
+  `updated`, `unchanged`, `failed` and `skipped` (`locked`, `disabled`).
+- Inspect the stored slices: `wp eval 'foreach ( HS_BG_Timewarp_Data::snapshot()["slices"] as $k => $s ) { echo $k, " ", count( $s["rows"] ), " ", $s["level"], " ", gmdate( "c", $s["fetched"] ), "\n"; }'`.
+- The provider switch `MANACOST_KOLODA_API_ENABLED=false` stops the import; the page keeps
+  serving the stored snapshot.
+
+## Checks
+
+```bash
+python3 -m unittest tests.test_bg_timewarp tests.test_koloda_api -v
+bash ops/integration/bg-timewarp.sh   # disposable WordPress + Newspaper + Playwright
+./ops/smoke-check.sh staging
+```
+
+The integration run stores screenshots at 320–1440 px and the report in
+`.artifacts/bg-timewarp/`.
+
+## Rollback
+
+Revert the commit through the staging/production pipeline. The option
+`hs_bg_timewarp_snapshot` and the cron event are harmless leftovers; remove them with
+`wp option delete hs_bg_timewarp_snapshot` and `wp cron event delete hs_bg_timewarp_sync`.

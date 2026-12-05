@@ -1,0 +1,238 @@
+// Battlegrounds timewarp tier list in a real browser: route, SEO tags, icon filters, table, details, keyboard,
+// lightbox galleries, animations, slices and widths.
+import { chromium } from 'playwright';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
+
+const env = Object.fromEntries(readFileSync('.artifacts/integration/runtime.env', 'utf8').split('\n').filter(l => l.includes('=')).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+const fixture = JSON.parse(readFileSync('.artifacts/bg-timewarp/fixture.json', 'utf8'));
+const base = `http://127.0.0.1:${env.WP_TEST_PORT}`;
+const url = `${base}/battleground/timewarp/`;
+const shots = '.artifacts/bg-timewarp/screenshots';
+mkdirSync(shots, { recursive: true });
+const report = { errors: [], checks: [] };
+const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
+const overflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const visibleCards = page => page.locator('[data-hs-bgt-group]:not([hidden]) .hs-bgt-card:not([hidden])');
+const lightboxSource = page => page.evaluate(() => document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || '');
+const closeLightbox = async page => {
+	await page.keyboard.press('Escape');
+	await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+};
+
+check(fixture.cards > 150 && fixture.minor > 60 && fixture.major > 60, 'Fixture has both timewarps');
+const browser = await chromium.launch({ headless: true });
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+const page = await context.newPage();
+page.on('pageerror', e => report.errors.push(e.message));
+
+// Page, heading and SEO head printed by an IndexPilot-like plugin.
+const response = await page.goto(url);
+check(response.status() === 200, 'Page answers 200');
+check((await page.title()).startsWith('Хрономальные карты на Полях сражений'), 'Page title');
+const head = () => page.evaluate(() => ({
+	marker: document.head.innerHTML.includes('<!-- IndexPilot fixture -->'),
+	canonical: [...document.querySelectorAll('link[rel="canonical"]')].map(l => l.href),
+	description: document.querySelector('meta[name="description"]')?.content || '',
+	ogTitle: document.querySelector('meta[property="og:title"]')?.content || '',
+	ogDescription: document.querySelector('meta[property="og:description"]')?.content || '',
+	robots: document.querySelector('meta[name="robots"]')?.content || '',
+}));
+const pageHead = await head();
+check(pageHead.marker && pageHead.canonical.length === 1 && pageHead.canonical[0] === url, 'Canonical of the page');
+check(pageHead.description.startsWith('Тир-лист хрономальных карт') && pageHead.ogTitle.startsWith('Хрономальные карты') && pageHead.ogDescription.startsWith('Тир-лист'), 'Description and social tags describe the page');
+check(!pageHead.robots.includes('noindex'), 'Default slice is indexable');
+check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Хрономальные карты', 'One page heading');
+check(!(await page.locator('body').getAttribute('class')).includes('error404'), 'No 404 body class');
+check((await page.locator('.hs-bgt-hero__facts').textContent()).includes(`${fixture.cards} карт`), 'Banner counts the cards');
+check(await page.locator('.hs-bgt-hero__art').evaluate(image => image.complete && image.naturalWidth > 0 && image.currentSrc.includes('/assets/banner-')), 'Banner shows the Battlegrounds art');
+check((await page.locator('.hs-bgt-hero').boundingBox()).height < 200, 'Banner stays compact');
+await page.evaluate(() => document.fonts.ready);
+check(await page.evaluate(() => document.fonts.check('700 30px "HS Timewarp Belwe"', 'Хрономальные')), 'Belwe subset loads for the titles');
+
+// Enhanced tools: minor timewarps first, tiers from S to F, every card revealed.
+check(await page.locator('[data-hs-bgt-tools]').isVisible(), 'Filters appear with the script');
+check(await page.locator('.hs-bgt-tools').evaluate(bar => getComputedStyle(bar).backgroundColor === 'rgba(0, 0, 0, 0)'), 'Filters sit on the page background');
+check(await page.locator('[data-hs-bgt-group="minor"]').isVisible() && await page.locator('[data-hs-bgt-group="major"]').isHidden(), 'Minor timewarps are shown first');
+check(await visibleCards(page).count() === fixture.minor && (await page.locator('[data-hs-bgt-found]').textContent()).includes(String(fixture.minor)), 'Every minor card is shown and counted');
+const tiers = await page.locator('[data-hs-bgt-group="minor"] [data-hs-bgt-tier]').evaluateAll(items => items.map(item => item.getAttribute('data-hs-bgt-tier')).join(''));
+check(tiers === 'SABCDF', 'Tiers run from S to F');
+check(await page.locator('[data-hs-bgt-group="minor"] [data-hs-bgt-tier="S"] .hs-bgt-tier__label').evaluate(label => label.textContent.trim() === '' && label.querySelector('img').src.endsWith('/assets/tier-s.webp') && label.querySelector('img').complete && label.querySelector('img').naturalWidth === 80), 'Tier column shows only the tier letter');
+check(!(await page.locator('#hs-bg-timewarp').textContent()).toLowerCase().includes('hsreplay'), 'The page does not name the provider');
+const avgs = await page.locator('[data-hs-bgt-group="minor"] [data-hs-bgt-tier="S"] .hs-bgt-card').evaluateAll(items => items.map(item => parseFloat(item.getAttribute('data-avg'))));
+check(avgs.every((value, index) => index === 0 || value >= avgs[index - 1]), 'Best average place first inside a tier');
+const art = page.locator('.hs-bgt-card__art img').first();
+await page.waitForFunction(() => { const image = document.querySelector('.hs-bgt-card__art img'); return image && image.complete && image.naturalWidth > 0; }, null, { timeout: 20000 });
+check(await art.evaluate(image => image.complete && image.naturalWidth > 0 && image.src.endsWith('.webp')) && (await page.locator('.hs-bgt-card__name').first().textContent()).length > 3, 'Card art loads with names');
+check(await art.evaluate(image => /^matrix\(1\.5, 0, 0, 1\.5/.test(getComputedStyle(image).transform)), 'Art is cropped past its white margins');
+check(await page.locator('.hs-bgt-cost-1').first().evaluate(gem => getComputedStyle(gem).backgroundImage.includes('chronum-1.webp')), 'Chronum price is the in-game gem');
+for (let step = 0; step < 12; step += 1) {
+	await page.mouse.wheel(0, 900);
+	await page.waitForTimeout(120);
+}
+await page.waitForTimeout(800);
+check(await page.locator('[data-hs-bgt-group="minor"] [data-hs-bgt-tier]').evaluateAll(items => items.every(tier => tier.classList.contains('is-in'))), 'Every tier rises into view while scrolling');
+check(await page.locator('[data-hs-bgt-group="minor"] .hs-bgt-card').evaluateAll(cards => cards.every(card => getComputedStyle(card).opacity === '1')), 'Revealed cards end fully visible');
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.locator('.hs-bgt-hero').screenshot({ path: `${shots}/hero-1440.png` });
+await page.screenshot({ path: `${shots}/page-1440.png` });
+
+// Filters: icons combine, lists narrow, state lives in the address.
+await page.locator('[data-hs-bgt-type]').selectOption('spell');
+check(await visibleCards(page).count() === fixture.spells && await visibleCards(page).evaluateAll(cards => cards.every(card => card.dataset.type === 'spell')), 'Card type list');
+check(page.url().endsWith('#type=spell'), 'Filter state is in the address');
+await page.locator('[data-hs-bgt-type]').selectOption('');
+await page.locator('[data-hs-bgt-cost="2"]').click();
+check(await visibleCards(page).evaluateAll(cards => cards.length > 0 && cards.every(card => card.dataset.cost === '2')), 'Chronum price icon');
+await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('[data-hs-bgt-cost="1"]')).opacity) < 0.6, null, { timeout: 3000 });
+check(await page.locator('.hs-bgt-icons').first().evaluate(group => group.classList.contains('is-filtered')), 'Other prices fade back');
+await page.locator('[data-hs-bgt-cost="1"]').click();
+check(await visibleCards(page).evaluateAll(cards => cards.length > 0 && cards.every(card => ['1', '2'].includes(card.dataset.cost))), 'Price icons combine');
+await page.locator('[data-hs-bgt-cost="1"]').click();
+await page.locator('[data-hs-bgt-cost="2"]').click();
+await page.locator('[data-hs-bgt-tribe="ABERRATION"]').click();
+check(await visibleCards(page).evaluateAll(cards => cards.length > 0 && cards.every(card => /\b(ABERRATION|ALL)\b/.test(card.dataset.tribes || ''))), 'Minion type icon');
+await page.locator('[data-hs-bgt-tribe="ABERRATION"]').click();
+await page.locator('[data-hs-bgt-mech]').selectOption('DEATHRATTLE');
+check(await visibleCards(page).evaluateAll(cards => cards.length > 0 && cards.every(card => (card.dataset.mech || '').split(' ').includes('DEATHRATTLE'))), 'Mechanic list');
+check(await page.locator('.hs-bgt-reset').isVisible(), 'Reset appears with a filter');
+await page.locator('.hs-bgt-reset').click();
+check(await visibleCards(page).count() === fixture.minor && await page.locator('.hs-bgt-reset').isHidden(), 'Reset restores the list');
+await page.locator('[data-hs-bgt-search]').fill('ГНИЛЬ');
+check(await visibleCards(page).count() === 1, 'Search ignores case');
+await page.locator('[data-hs-bgt-search]').fill('несуществующая карта');
+check(await page.locator('[data-hs-bgt-none]').isVisible(), 'Nothing found says so');
+await page.locator('[data-hs-bgt-none] [data-hs-bgt-reset]').click();
+check(await visibleCards(page).count() === fixture.minor && await page.locator('[data-hs-bgt-search]').evaluate(input => input === document.activeElement && input.value === ''), 'Reset from the empty state returns focus to search');
+await page.locator('[data-hs-bgt-warp="major"]').click();
+check(await page.locator('[data-hs-bgt-group="major"]').isVisible() && await visibleCards(page).count() === fixture.major, 'Major timewarps');
+await page.reload();
+check(await page.locator('[data-hs-bgt-group="major"]').isVisible() && await page.locator('[data-hs-bgt-warp="major"]').getAttribute('aria-pressed') === 'true', 'State survives a reload');
+await page.locator('[data-hs-bgt-warp="minor"]').click();
+
+// Details on hover and keyboard focus; arrows move between cards.
+const firstCard = page.locator('[data-hs-bgt-group="minor"] .hs-bgt-card').first();
+await firstCard.scrollIntoViewIfNeeded();
+await firstCard.locator('.hs-bgt-card__art').hover();
+const tip = page.locator('#hs-bgt-tip');
+await tip.waitFor({ state: 'visible' });
+const firstId = await firstCard.getAttribute('data-card');
+check((await tip.textContent()).includes('Среднее место') && (await tip.textContent()).includes(`Место в рейтинге1 из ${fixture.minor}`) && await tip.locator('svg rect').count() === 8, 'Hover shows statistics, rank and places');
+check((await tip.locator('img.hs-bgt-tip__card').getAttribute('src')).endsWith(`/bgs/latest/ruRU/256x/${firstId}.png`) && (await tip.locator('.hs-bgt-tip__text').textContent()).length > 10, 'Hover shows the full card and its text');
+const tipBox = await tip.boundingBox();
+check(tipBox.x >= 0 && tipBox.x + tipBox.width <= 1440, 'Details fit the viewport');
+const onTop = await page.evaluate(() => {
+	// The details ignore the pointer; let hit testing see them for this check only.
+	const details = document.getElementById('hs-bgt-tip');
+	details.style.pointerEvents = 'auto';
+	const box = details.getBoundingClientRect();
+	const points = [[box.left + 20, box.bottom - 20], [box.right - 20, box.bottom - 20], [box.left + box.width / 2, box.top + box.height / 2]];
+	const ok = points.every(([x, y]) => details.contains(document.elementFromPoint(x, y)));
+	details.style.pointerEvents = '';
+	return ok;
+});
+check(onTop, 'Details stay above the neighbouring cards and tiers');
+await page.mouse.move(5, 5);
+const links = page.locator('[data-hs-bgt-group="minor"] .hs-bgt-card__link');
+await links.nth(1).focus();
+await tip.waitFor({ state: 'visible' });
+check(await links.nth(1).getAttribute('aria-describedby') === 'hs-bgt-tip', 'Focus shows the details and describes the link');
+await page.keyboard.press('ArrowRight');
+check(await links.nth(2).evaluate(link => link === document.activeElement), 'Arrow right moves to the next card');
+await page.keyboard.press('ArrowDown');
+check(await page.evaluate(() => document.activeElement?.closest('[data-hs-bgt-tier]')?.getAttribute('data-hs-bgt-tier')) !== null && !(await links.nth(2).evaluate(link => link === document.activeElement)), 'Arrow down moves to the next row');
+await page.keyboard.press('Home');
+check(await links.nth(0).evaluate(link => link === document.activeElement), 'Home goes to the first card');
+await page.keyboard.press('Escape');
+check(await tip.isHidden(), 'Escape hides the details');
+await page.locator('[data-hs-bgt-group="minor"] .hs-bgt-card').nth(3).locator('.hs-bgt-card__art').hover();
+await tip.waitFor({ state: 'visible' });
+await page.waitForTimeout(250);
+await page.screenshot({ path: `${shots}/details-1440.png` });
+await page.mouse.move(5, 5);
+
+// Lightbox: tiles open the full card, the gallery walks only through visible cards.
+await page.locator('[data-hs-bgt-cost="2"]').click();
+const shown = await visibleCards(page).count();
+await visibleCards(page).first().locator('.hs-bgt-card__link').click();
+await page.waitForFunction(() => /\/512x\/[A-Za-z0-9_]+\.png$/.test(document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || ''), null, { timeout: 15000 });
+check(page.url().startsWith(url) && (await page.locator('dialog[open] .hs-lightbox__counter').textContent()).trim() === `1 из ${shown}`, 'A tile opens the lightbox over the visible cards only');
+const secondId = await visibleCards(page).nth(1).getAttribute('data-card');
+await page.keyboard.press('ArrowRight');
+await page.waitForFunction(id => (document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || '').endsWith(`/512x/${id}.png`), secondId, { timeout: 15000 });
+check(true, 'Arrow right in the lightbox shows the next visible card');
+await closeLightbox(page);
+await page.locator('[data-hs-bgt-cost="2"]').click();
+
+// Table built on demand, sorted by any column, rows open the lightbox.
+check(await page.locator('table').count() === 0, 'No table before it is asked for');
+await page.locator('[data-hs-bgt-view="table"]').click();
+const table = page.locator('[data-hs-bgt-group="minor"] table');
+await table.waitFor();
+check(await table.locator('tbody tr').count() === fixture.minor && await page.locator('[data-hs-bgt-group="minor"] [data-hs-bgt-tiers]').isHidden(), 'Table replaces the tier list');
+check(await table.locator('thead th[aria-sort="ascending"]').textContent() === 'Ср. место', 'Sorted by average place');
+await table.locator('[data-hs-bgt-sort="games"]').click();
+const games = await table.locator('tbody tr td[data-sort-games]').evaluateAll(cells => cells.map(cell => Number(cell.dataset.sortGames)));
+check(games.every((value, index) => index === 0 || value <= games[index - 1]) && await table.locator('thead th[aria-sort="descending"]').textContent() === 'Игр', 'Sort by games, most first');
+await table.locator('[data-hs-bgt-sort="games"]').click();
+check(await table.locator('thead th[aria-sort="ascending"]').textContent() === 'Игр', 'A second click reverses the order');
+await page.locator('[data-hs-bgt-type]').selectOption('spell');
+check(await table.locator('tbody tr:not([hidden])').count() === fixture.spells, 'Filters apply to the table');
+await page.locator('[data-hs-bgt-type]').selectOption('');
+const rowArt = table.locator('tbody tr').first().locator('.hs-bgt-table__art img');
+check(await rowArt.evaluate(image => image.src.startsWith('https://art.hearthstonejson.com/v1/256x/') && image.getAttribute('width') === '256'), 'Table rows show card art the lightbox accepts');
+await table.locator('tbody tr').first().locator('a').click();
+await page.waitForFunction(() => /\/512x\/[A-Za-z0-9_]+\.png$/.test(document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || ''), null, { timeout: 15000 });
+check(page.url().startsWith(url), 'A table row opens the lightbox instead of the image file');
+await closeLightbox(page);
+await page.screenshot({ path: `${shots}/table-1440.png` });
+for (const width of [320, 390, 768, 1024]) {
+	await page.setViewportSize({ width, height: 900 });
+	check(await overflow(page) <= 0, `Table view has no page scroll at ${width}px`);
+}
+await page.setViewportSize({ width: 1440, height: 1000 });
+await page.locator('[data-hs-bgt-view="tiers"]').click();
+
+// Widths: no horizontal page scroll, touch-size controls.
+for (const width of [320, 390, 768, 1024, 1440]) {
+	await page.setViewportSize({ width, height: 900 });
+	await page.waitForTimeout(150);
+	check(await overflow(page) <= 0, `No horizontal scroll at ${width}px`);
+	await page.screenshot({ path: `${shots}/page-${width}.png` });
+}
+await page.setViewportSize({ width: 390, height: 900 });
+const controls = await page.locator('[data-hs-bgt-tools] :is(button, select, input)').evaluateAll(items => items.filter(item => !item.hidden).map(item => item.getBoundingClientRect().height));
+check(controls.every(height => height >= 36), 'Filter controls are large enough to tap');
+await page.locator('[data-hs-bgt-tier="S"]').first().screenshot({ path: `${shots}/tier-390.png` });
+await page.setViewportSize({ width: 1440, height: 1000 });
+
+// Other slices: plain links, noindex, canonical on the default slice; a missing slice says so.
+await page.locator('.hs-bgt-switch').getByRole('link', { name: 'Топ-20%' }).click();
+await page.waitForURL(/\?mmr=top20/);
+check(await page.locator('.hs-bgt-switch [aria-current="true"]').allTextContents().then(items => items.join('|')) === 'Топ-20%|7 дней', 'Chosen slice is marked');
+const sliceHead = await head();
+check(sliceHead.robots.includes('noindex') && sliceHead.robots.includes('follow') && sliceHead.canonical.join() === url, 'Other slices are noindex with the canonical on the default one');
+const missing = await page.goto(`${url}?mmr=all&period=patch`);
+check(missing.status() === 200 && (await page.locator('.hs-bgt-empty').first().textContent()).includes('Для этой выборки статистики пока нет') && await page.locator('.hs-bgt-card').count() === 0, 'Missing slice says so');
+check(await page.locator('.hs-bgt-switch a.is-empty').count() === 0 && await page.locator('.hs-bgt-switch .is-active').count() === 2, 'Switch still offers every slice');
+
+// Routing edges.
+const redirect = await context.request.get(`${base}/battleground/timewarp?mmr=top20`, { maxRedirects: 0 });
+check(redirect.status() === 301 && redirect.headers().location.endsWith('/battleground/timewarp/?mmr=top20'), 'Path without the slash redirects with its slice');
+check((await page.goto(`${base}/battleground/timewarp/extra/`)).status() === 404, 'Deeper paths are not the page');
+const injected = await page.goto(`${base}/?hs_bg_timewarp=1`);
+check(injected.status() === 200 && await page.locator('#hs-bg-timewarp').count() === 0, 'Query parameters cannot open the page on other URLs');
+const feed = await page.goto(`${base}/battleground/games/`);
+check(feed.status() === 200 && await page.locator('#hs-bg-timewarp').count() === 0, 'Games feed is untouched');
+
+// Reduced motion: everything is visible at once and nothing animates.
+const calm = await browser.newContext({ viewport: { width: 1024, height: 900 }, reducedMotion: 'reduce' });
+const quiet = await calm.newPage();
+await quiet.goto(url);
+check(await quiet.locator('.hs-bgt-card').first().evaluate(card => getComputedStyle(card).opacity === '1' && getComputedStyle(card).animationName === 'none'), 'Reduced motion shows cards without animation');
+await calm.close();
+
+check(report.errors.length === 0, 'No page errors: ' + report.errors.join('; '));
+writeFileSync('.artifacts/bg-timewarp/report.json', JSON.stringify(report, null, 2));
+await browser.close();
+console.log(`bg-timewarp browser: ${report.checks.length} checks passed`);

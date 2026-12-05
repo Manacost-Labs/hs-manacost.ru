@@ -1,0 +1,1276 @@
+/*
+ * /battleground/timewarp/ — tier list of Battlegrounds timewarped cards.
+ * Every rule is scoped to #hs-bg-timewarp. Tokens follow /battleground/games/ (light and dark theme);
+ * tier emblems follow HearthPulse. In-game icons and the Belwe subset live in assets/.
+ */
+
+@font-face {
+	font-family: "HS Timewarp Belwe";
+	src: url("assets/belwe-subset.woff2") format("woff2");
+	font-weight: 700;
+	font-style: normal;
+	font-display: swap;
+}
+
+#hs-bg-timewarp {
+	--bgt-ink: #18303b;
+	--bgt-muted: #58636d;
+	--bgt-surface: #fff;
+	--bgt-subtle: #f4f7f8;
+	--bgt-line: #d8e0e4;
+	--bgt-accent: #9b630e;
+	--bgt-focus: #0b6e99;
+	--bgt-chrono: #1c7486;
+	--bgt-chrono-soft: #eef6f7;
+	--bgt-good: #0f6b48;
+	--bgt-bar: #9fb0b9;
+	--bgt-gold: #e0bd6e;
+	--bgt-shadow: 0 14px 34px rgb(16 35 44 / 20%);
+	--bgt-belwe: "HS Timewarp Belwe", Georgia, "Times New Roman", serif;
+	--bgt-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+	max-width: 1040px;
+	margin: 0 auto;
+	padding: 8px 0 40px;
+	color: var(--bgt-ink);
+}
+
+html[data-hs-theme="dark"] #hs-bg-timewarp {
+	--bgt-ink: var(--hs-dark-ink, #e7eaec);
+	--bgt-muted: var(--hs-dark-muted, #98a2a9);
+	--bgt-surface: var(--hs-dark-surface-2, #23282c);
+	--bgt-subtle: var(--hs-dark-surface-3, #2c3236);
+	--bgt-line: var(--hs-dark-line, #343b40);
+	--bgt-accent: var(--hs-dark-gold, #e0bd6e);
+	--bgt-focus: var(--hs-dark-link, #79b8ec);
+	--bgt-chrono: var(--hs-dark-teal, #4fb6cf);
+	--bgt-chrono-soft: #1a2d33;
+	--bgt-good: var(--hs-dark-good, #62cf93);
+	--bgt-bar: #5d6a72;
+	--bgt-shadow: 0 14px 34px rgb(0 0 0 / 50%);
+}
+
+#hs-bg-timewarp * {
+	box-sizing: border-box;
+}
+
+#hs-bg-timewarp [hidden] {
+	display: none !important;
+}
+
+#hs-bg-timewarp .screen-reader-text {
+	position: absolute !important;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+#hs-bg-timewarp :is(h1, h2, h3, p, ul, ol, dl) {
+	color: inherit;
+}
+
+#hs-bg-timewarp :is(a, button, input, select):focus-visible {
+	outline: 2px solid var(--bgt-focus);
+	outline-offset: 2px;
+}
+
+#hs-bg-timewarp button {
+	margin: 0;
+	font: inherit;
+	color: inherit;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+
+#hs-bg-timewarp img {
+	max-width: none;
+}
+
+/* ---------- Banner: compact, like the HearthPulse tier lists, over the games feed art ---------- */
+
+#hs-bg-timewarp .hs-bgt-hero {
+	position: relative;
+	display: flex;
+	align-items: center;
+	min-height: 156px;
+	margin-bottom: 18px;
+	padding: 26px 32px;
+	overflow: hidden;
+	border-radius: 16px;
+	background: #10232c;
+	box-shadow: inset 0 0 0 1px rgb(224 189 110 / 30%), 0 10px 26px rgb(16 35 44 / 18%);
+	color: #fff;
+	isolation: isolate;
+}
+
+#hs-bg-timewarp .hs-bgt-hero::after {
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background:
+		linear-gradient(90deg, #10232c 0%, rgb(16 35 44 / 92%) 32%, rgb(16 35 44 / 35%) 62%, rgb(16 35 44 / 5%) 100%),
+		radial-gradient(circle at 12% 0%, rgb(224 189 110 / 14%), transparent 45%);
+	content: "";
+	pointer-events: none;
+}
+
+#hs-bg-timewarp .hs-bgt-hero__art {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	z-index: -2;
+	width: min(78%, 820px);
+	height: 100%;
+	object-fit: cover;
+	object-position: 70% 40%;
+	animation: hs-bgt-drift 24s ease-in-out infinite alternate;
+}
+
+#hs-bg-timewarp .hs-bgt-hero__text {
+	position: relative;
+}
+
+#hs-bg-timewarp .hs-bgt-hero__eyebrow {
+	margin: 0 0 4px;
+	color: var(--bgt-gold);
+	font-size: 12.5px;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+#hs-bg-timewarp .hs-bgt-hero__title {
+	margin: 0 0 10px;
+	color: #fff;
+	font-family: var(--bgt-belwe);
+	font-size: clamp(32px, 4.6vw, 46px);
+	font-weight: 700;
+	line-height: 1.05;
+	letter-spacing: 0.01em;
+	text-shadow: 0 2px 12px rgb(0 0 0 / 55%);
+}
+
+#hs-bg-timewarp .hs-bgt-hero__facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 0;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	color: rgb(255 255 255 / 82%);
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+}
+
+#hs-bg-timewarp .hs-bgt-hero__facts li {
+	margin: 0;
+}
+
+#hs-bg-timewarp .hs-bgt-hero__facts li + li::before {
+	margin: 0 8px;
+	color: var(--bgt-gold);
+	content: "·";
+}
+
+/* ---------- Slice switch ---------- */
+
+#hs-bg-timewarp .hs-bgt-switch {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px 28px;
+	align-items: center;
+	margin-bottom: 14px;
+}
+
+#hs-bg-timewarp .hs-bgt-switch__group {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 10px;
+	align-items: center;
+}
+
+#hs-bg-timewarp .hs-bgt-switch__label {
+	color: var(--bgt-muted);
+	font-size: 13.5px;
+	font-weight: 700;
+}
+
+#hs-bg-timewarp .hs-bgt-seg {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 2px;
+	margin: 0;
+	padding: 3px;
+	border: 1px solid var(--bgt-line);
+	border-radius: 12px;
+	background: var(--bgt-subtle);
+	list-style: none;
+}
+
+#hs-bg-timewarp .hs-bgt-seg li {
+	margin: 0;
+}
+
+#hs-bg-timewarp .hs-bgt-seg :is(a, span.is-active, button) {
+	display: inline-flex;
+	gap: 6px;
+	align-items: center;
+	min-height: 36px;
+	padding: 6px 14px;
+	border: 0;
+	border-radius: 9px;
+	background: transparent;
+	color: var(--bgt-ink);
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1.2;
+	text-decoration: none;
+	transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+#hs-bg-timewarp .hs-bgt-seg :is(a, button):hover {
+	background: var(--bgt-surface);
+	color: var(--bgt-ink);
+}
+
+#hs-bg-timewarp .hs-bgt-seg a.is-empty {
+	opacity: 0.7;
+}
+
+#hs-bg-timewarp .hs-bgt-seg :is(span.is-active, button[aria-pressed="true"]),
+#hs-bg-timewarp .hs-bgt-seg button[aria-pressed="true"]:hover {
+	background: linear-gradient(180deg, #ecca7e, #c8973a);
+	box-shadow: 0 2px 8px rgb(0 0 0 / 18%), inset 0 1px 0 rgb(255 255 255 / 45%);
+	color: #2a1d06;
+}
+
+#hs-bg-timewarp .hs-bgt-seg__count {
+	min-width: 26px;
+	padding: 1px 7px;
+	border-radius: 999px;
+	background: rgb(0 0 0 / 9%);
+	font-size: 12px;
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Filters on the page background, with in-game icons ---------- */
+
+#hs-bg-timewarp .hs-bgt-tools {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+	margin-bottom: 22px;
+	padding: 4px 0 14px;
+	border-bottom: 1px solid var(--bgt-line);
+}
+
+#hs-bg-timewarp .hs-bgt-bar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	align-items: center;
+	min-width: 0;
+}
+
+#hs-bg-timewarp .hs-bgt-bar:first-child > * + * {
+	padding-left: 12px;
+	border-left: 1px solid var(--bgt-line);
+}
+
+#hs-bg-timewarp .hs-bgt-icons {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+	min-width: 0;
+}
+
+#hs-bg-timewarp .hs-bgt-icon {
+	position: relative;
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 42px;
+	height: 42px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	transition: transform 0.18s var(--bgt-ease), opacity 0.2s ease, filter 0.2s ease;
+}
+
+#hs-bg-timewarp .hs-bgt-icon img {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+#hs-bg-timewarp .hs-bgt-icon--tribe img {
+	border-radius: 50%;
+	box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+}
+
+#hs-bg-timewarp .hs-bgt-icon--cost img {
+	filter: drop-shadow(0 1px 2px rgb(0 0 0 / 35%));
+}
+
+#hs-bg-timewarp .hs-bgt-icon:hover {
+	transform: translateY(-2px) scale(1.07);
+}
+
+#hs-bg-timewarp .hs-bgt-icons.is-filtered .hs-bgt-icon[aria-pressed="false"] {
+	opacity: 0.38;
+	filter: grayscale(0.8);
+}
+
+#hs-bg-timewarp .hs-bgt-icon--tribe[aria-pressed="true"] img {
+	box-shadow: 0 0 0 2px var(--bgt-surface), 0 0 0 4px #c8973a, 0 0 14px rgb(200 151 58 / 70%);
+}
+
+#hs-bg-timewarp .hs-bgt-icon--cost[aria-pressed="true"] img {
+	filter: drop-shadow(0 0 6px rgb(200 151 58 / 95%));
+}
+
+#hs-bg-timewarp .hs-bgt-icon[aria-pressed="true"] {
+	transform: translateY(-1px) scale(1.05);
+}
+
+#hs-bg-timewarp .hs-bgt-icon__number {
+	display: grid;
+	place-items: center;
+	width: 34px;
+	height: 34px;
+	border-radius: 50%;
+	background: radial-gradient(circle at 35% 30%, #9fe3f1, #1c7486 72%);
+	color: #fff;
+	font-weight: 800;
+}
+
+#hs-bg-timewarp .hs-bgt-select {
+	position: relative;
+	flex: 0 1 190px;
+	min-width: 140px;
+	margin: 0;
+}
+
+#hs-bg-timewarp .hs-bgt-select::after {
+	position: absolute;
+	top: 50%;
+	right: 13px;
+	width: 8px;
+	height: 8px;
+	border-right: 2px solid var(--bgt-muted);
+	border-bottom: 2px solid var(--bgt-muted);
+	content: "";
+	pointer-events: none;
+	transform: translateY(-70%) rotate(45deg);
+}
+
+#hs-bg-timewarp :is(.hs-bgt-select select, .hs-bgt-search input) {
+	width: 100%;
+	min-height: 42px;
+	margin: 0;
+	border: 1px solid var(--bgt-line);
+	border-radius: 10px;
+	background: var(--bgt-surface);
+	color: var(--bgt-ink);
+	font: inherit;
+	transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+#hs-bg-timewarp :is(.hs-bgt-select select, .hs-bgt-search input):hover {
+	border-color: var(--bgt-muted);
+}
+
+#hs-bg-timewarp .hs-bgt-select select {
+	padding: 8px 34px 8px 12px;
+	font-size: 14px;
+	font-weight: 600;
+	-webkit-appearance: none;
+	appearance: none;
+	cursor: pointer;
+}
+
+#hs-bg-timewarp .hs-bgt-search {
+	position: relative;
+	flex: 1 1 180px;
+	max-width: 420px;
+	margin: 0;
+}
+
+#hs-bg-timewarp .hs-bgt-search svg {
+	position: absolute;
+	top: 50%;
+	left: 12px;
+	width: 18px;
+	height: 18px;
+	fill: var(--bgt-muted);
+	transform: translateY(-50%);
+}
+
+#hs-bg-timewarp .hs-bgt-search input {
+	padding: 8px 12px 8px 38px;
+	font-size: 16px;
+}
+
+#hs-bg-timewarp .hs-bgt-search input::placeholder {
+	color: var(--bgt-muted);
+}
+
+#hs-bg-timewarp .hs-bgt-found {
+	margin: 0;
+	color: var(--bgt-muted);
+	font-size: 13.5px;
+}
+
+#hs-bg-timewarp .hs-bgt-reset {
+	min-height: 36px;
+	padding: 4px 10px;
+	border: 1px solid var(--bgt-line);
+	border-radius: 9px;
+	background: transparent;
+	color: var(--bgt-accent);
+	font-size: 13.5px;
+	font-weight: 700;
+}
+
+#hs-bg-timewarp .hs-bgt-seg--view {
+	margin-left: auto;
+}
+
+/* ---------- Notes ---------- */
+
+#hs-bg-timewarp :is(.hs-bgt-notice, .hs-bgt-empty) {
+	margin: 0 0 18px;
+	padding: 14px 18px;
+	border-radius: 12px;
+	background: var(--bgt-chrono-soft);
+	font-size: 15px;
+	line-height: 1.5;
+}
+
+#hs-bg-timewarp .hs-bgt-link {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--bgt-focus);
+	font-weight: 600;
+	text-decoration: underline;
+}
+
+#hs-bg-timewarp .hs-bgt-empty a {
+	color: var(--bgt-focus);
+	font-weight: 600;
+}
+
+/* ---------- Tier list ---------- */
+
+#hs-bg-timewarp .hs-bgt-group {
+	margin-bottom: 26px;
+}
+
+#hs-bg-timewarp .hs-bgt-group__title {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+	align-items: baseline;
+	margin: 0 0 12px;
+	font-family: var(--bgt-belwe);
+	font-size: 26px;
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+#hs-bg-timewarp .hs-bgt-group__title small {
+	color: var(--bgt-muted);
+	font-family: inherit;
+	font-family: system-ui, sans-serif;
+	font-size: 14px;
+	font-weight: 500;
+}
+
+#hs-bg-timewarp .hs-bgt-tiers {
+	display: grid;
+	gap: 10px;
+}
+
+#hs-bg-timewarp .hs-bgt-tier {
+	--bgt-tier: #3a86d8;
+	--bgt-tier-ink: #23619f;
+	display: grid;
+	grid-template-columns: 96px minmax(0, 1fr);
+	border: 1px solid var(--bgt-line);
+	border-radius: 14px;
+	background:
+		linear-gradient(90deg, color-mix(in srgb, var(--bgt-tier) 8%, transparent), transparent 40%),
+		var(--bgt-surface);
+}
+
+/* Bright tone for rings and glows, deep tone under white numbers (4.5:1 or better). */
+#hs-bg-timewarp .hs-bgt-tier--s { --bgt-tier: #f0b429; --bgt-tier-ink: #8a5a00; }
+#hs-bg-timewarp .hs-bgt-tier--a { --bgt-tier: #e8692a; --bgt-tier-ink: #b0420f; }
+#hs-bg-timewarp .hs-bgt-tier--b { --bgt-tier: #8e5bd6; --bgt-tier-ink: #6a3cb0; }
+#hs-bg-timewarp .hs-bgt-tier--c { --bgt-tier: #2f9b63; --bgt-tier-ink: #1d7347; }
+#hs-bg-timewarp .hs-bgt-tier--d { --bgt-tier: #3a86d8; --bgt-tier-ink: #23619f; }
+#hs-bg-timewarp .hs-bgt-tier--f { --bgt-tier: #d0414a; --bgt-tier-ink: #a32a33; }
+
+/* Tier column: the tier letter on a soft glow of its colour. */
+#hs-bg-timewarp .hs-bgt-tier__label {
+	position: relative;
+	display: grid;
+	place-items: center;
+	padding: 12px 6px;
+	overflow: hidden;
+	border-right: 1px solid color-mix(in srgb, var(--bgt-tier) 35%, var(--bgt-line));
+	border-radius: 13px 0 0 13px;
+	background:
+		radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--bgt-tier) 32%, transparent), transparent 68%),
+		color-mix(in srgb, var(--bgt-tier) 10%, var(--bgt-surface));
+}
+
+#hs-bg-timewarp .hs-bgt-tier__letter {
+	display: block;
+	width: 64px;
+	height: 64px;
+	filter: drop-shadow(0 4px 6px rgb(0 0 0 / 22%));
+}
+
+/* A slow light pass over the S column. */
+#hs-bg-timewarp .hs-bgt-tier--s .hs-bgt-tier__label::after {
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 45%) 48%, transparent 60%);
+	background-size: 260% 100%;
+	content: "";
+	animation: hs-bgt-sheen 5s ease-in-out infinite;
+	pointer-events: none;
+}
+
+
+#hs-bg-timewarp .hs-bgt-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+	gap: 18px 8px;
+	margin: 0;
+	padding: 18px 14px 14px;
+	list-style: none;
+}
+
+#hs-bg-timewarp .hs-bgt-card {
+	position: relative;
+	margin: 0;
+	text-align: center;
+}
+
+#hs-bg-timewarp .hs-bgt-card:is(:hover, :focus-within) {
+	z-index: 40;
+}
+
+#hs-bg-timewarp .hs-bgt-card__link {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 9px;
+	align-items: center;
+	padding: 2px 2px 0;
+	border-radius: 12px;
+	color: inherit;
+	text-decoration: none;
+	cursor: zoom-in;
+}
+
+#hs-bg-timewarp .hs-bgt-card__art {
+	position: relative;
+	display: block;
+	width: 84px;
+	height: 84px;
+	overflow: hidden;
+	border-radius: 22px;
+	background: #16232a;
+	box-shadow: 0 0 0 2px var(--bgt-tier), 0 8px 16px rgb(16 35 44 / 22%);
+	transition: transform 0.25s var(--bgt-ease), box-shadow 0.25s ease;
+}
+
+/* HearthstoneJSON art carries white margins up to ~40 px of 256: every frame crops past them. */
+#hs-bg-timewarp :is(.hs-bgt-card__art, .hs-bgt-table__art) img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	object-fit: cover;
+	transform: scale(1.5);
+	transition: transform 0.4s var(--bgt-ease);
+}
+
+/* A light sweep crosses the portrait on hover. */
+#hs-bg-timewarp .hs-bgt-card__art::after {
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 35%) 50%, transparent 65%);
+	background-position: 120% 0;
+	background-size: 250% 100%;
+	content: "";
+	opacity: 0;
+	transition: opacity 0.2s ease;
+}
+
+#hs-bg-timewarp .hs-bgt-card__link:is(:hover, :focus-visible) .hs-bgt-card__art {
+	box-shadow: 0 0 0 3px var(--bgt-tier), 0 0 22px color-mix(in srgb, var(--bgt-tier) 60%, transparent), 0 12px 22px rgb(16 35 44 / 28%);
+	transform: translateY(-4px);
+}
+
+#hs-bg-timewarp .hs-bgt-card__link:is(:hover, :focus-visible) .hs-bgt-card__art img {
+	transform: scale(1.62);
+}
+
+#hs-bg-timewarp .hs-bgt-card__link:is(:hover, :focus-visible) .hs-bgt-card__art::after {
+	opacity: 1;
+	animation: hs-bgt-sweep 0.7s ease-out;
+}
+
+#hs-bg-timewarp .hs-bgt-card__link:focus-visible {
+	outline-offset: 4px;
+}
+
+/* Chronum price: the in-game gem on the portrait corner. */
+#hs-bg-timewarp .hs-bgt-card__cost {
+	position: absolute;
+	top: -6px;
+	left: calc(50% - 58px);
+	z-index: 1;
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	background: center / contain no-repeat;
+	filter: drop-shadow(0 2px 3px rgb(0 0 0 / 55%));
+	color: #fff;
+	font-size: 13px;
+	font-weight: 800;
+	transition: transform 0.25s var(--bgt-ease);
+}
+
+#hs-bg-timewarp .hs-bgt-card__cost:not([class*="hs-bgt-cost-"]) {
+	border-radius: 50%;
+	background: radial-gradient(circle at 35% 30%, #9fe3f1, #1c7486 72%);
+}
+
+#hs-bg-timewarp .hs-bgt-cost-1 { background-image: url("assets/chronum-1.webp"); }
+#hs-bg-timewarp .hs-bgt-cost-2 { background-image: url("assets/chronum-2.webp"); }
+#hs-bg-timewarp .hs-bgt-cost-3 { background-image: url("assets/chronum-3.webp"); }
+
+#hs-bg-timewarp .hs-bgt-card__link:is(:hover, :focus-visible) .hs-bgt-card__cost {
+	transform: translateY(-4px) rotate(-8deg);
+}
+
+#hs-bg-timewarp .hs-bgt-card.is-low .hs-bgt-card__art {
+	outline: 2px dashed var(--bgt-tier);
+	outline-offset: 3px;
+	box-shadow: 0 8px 16px rgb(16 35 44 / 18%);
+}
+
+#hs-bg-timewarp .hs-bgt-card__name {
+	display: -webkit-box;
+	min-height: 2.5em;
+	overflow: hidden;
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.25;
+	overflow-wrap: break-word;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	transition: color 0.2s ease;
+}
+
+#hs-bg-timewarp .hs-bgt-card__link:hover .hs-bgt-card__name {
+	color: var(--bgt-focus);
+}
+
+#hs-bg-timewarp .hs-bgt-card__stats {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 6px;
+	justify-content: center;
+	margin: 6px 0 0;
+	font-size: 12.5px;
+	line-height: 1.3;
+	font-variant-numeric: tabular-nums;
+}
+
+#hs-bg-timewarp .hs-bgt-card__avg {
+	padding: 1px 7px;
+	border-radius: 999px;
+	background: var(--bgt-tier-ink);
+	color: #fff;
+	font-weight: 700;
+}
+
+#hs-bg-timewarp .hs-bgt-card__pick {
+	color: var(--bgt-muted);
+	font-weight: 600;
+}
+
+/* Tiers rise into view; the script adds .is-enhanced and .is-in. */
+#hs-bg-timewarp.is-enhanced .hs-bgt-tier:not(.is-in) .hs-bgt-card {
+	opacity: 0;
+}
+
+/* Backwards fill only: a finished animation leaves no stacking context, so details stay on top. */
+#hs-bg-timewarp.is-enhanced .hs-bgt-tier.is-in .hs-bgt-card {
+	animation: hs-bgt-rise 0.5s var(--bgt-ease) var(--hs-bgt-delay, 0ms) backwards;
+}
+
+#hs-bg-timewarp.is-enhanced .hs-bgt-tier.is-in .hs-bgt-tier__letter {
+	animation: hs-bgt-medal 0.6s var(--bgt-ease) both;
+}
+
+#hs-bg-timewarp .is-switching {
+	animation: hs-bgt-fade 0.3s ease both;
+}
+
+/* ---------- Details on hover or keyboard focus; touch opens the lightbox instead ---------- */
+
+#hs-bg-timewarp .hs-bgt-tip {
+	position: absolute;
+	bottom: calc(100% + 6px);
+	left: 50%;
+	z-index: 30;
+	display: none;
+	grid-template-columns: 132px minmax(0, 1fr);
+	gap: 12px;
+	align-items: start;
+	width: 400px;
+	max-width: calc(100vw - 16px);
+	padding: 12px 14px 12px 10px;
+	border: 1px solid var(--bgt-line);
+	border-radius: 14px;
+	background: var(--bgt-surface);
+	box-shadow: var(--bgt-shadow);
+	color: var(--bgt-ink);
+	font-size: 13.5px;
+	line-height: 1.4;
+	text-align: left;
+	pointer-events: none;
+	transform: translateX(calc(-50% + var(--hs-bgt-shift, 0px)));
+}
+
+#hs-bg-timewarp .hs-bgt-card:is(:hover, :focus-within) .hs-bgt-tip {
+	display: grid;
+	animation: hs-bgt-pop 0.18s ease-out;
+}
+
+#hs-bg-timewarp .hs-bgt-card.is-tip-below .hs-bgt-tip {
+	top: calc(100% + 6px);
+	bottom: auto;
+}
+
+#hs-bg-timewarp .hs-bgt-card.is-tip-closed .hs-bgt-tip {
+	display: none;
+}
+
+/* The rendered card loads on demand; a soft card-shaped placeholder holds its place. */
+#hs-bg-timewarp .hs-bgt-tip__card {
+	display: block;
+	width: 132px;
+	height: auto;
+	margin: -4px 0 -6px;
+	border-radius: 12px;
+	background: radial-gradient(ellipse at 50% 40%, var(--bgt-subtle) 55%, transparent 56%);
+	aspect-ratio: 256 / 388;
+}
+
+#hs-bg-timewarp .hs-bgt-tip__name {
+	margin: 0;
+	font-size: 15px;
+	font-weight: 700;
+}
+
+#hs-bg-timewarp .hs-bgt-tip__meta {
+	margin: 2px 0 6px;
+	color: var(--bgt-muted);
+	font-size: 12.5px;
+}
+
+#hs-bg-timewarp .hs-bgt-tip__text {
+	margin: 0 0 8px;
+	padding: 7px 9px;
+	border-radius: 8px;
+	background: var(--bgt-subtle);
+	font-size: 12.5px;
+	line-height: 1.4;
+}
+
+#hs-bg-timewarp .hs-bgt-tip__tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin: 0 0 8px;
+}
+
+#hs-bg-timewarp .hs-bgt-tip__tags span {
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: var(--bgt-chrono-soft);
+	color: var(--bgt-chrono);
+	font-size: 11.5px;
+	font-weight: 700;
+}
+
+#hs-bg-timewarp .hs-bgt-tip dl {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 6px 10px;
+	margin: 0 0 8px;
+}
+
+#hs-bg-timewarp .hs-bgt-tip dt {
+	color: var(--bgt-muted);
+	font-size: 12px;
+	font-weight: 400;
+}
+
+#hs-bg-timewarp .hs-bgt-tip dd {
+	margin: 0;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+#hs-bg-timewarp .hs-bgt-tip__label {
+	margin: 0 0 4px;
+	color: var(--bgt-muted);
+	font-size: 12px;
+}
+
+#hs-bg-timewarp .hs-bgt-tip .hs-bgt-dist {
+	width: 100%;
+	height: 34px;
+}
+
+#hs-bg-timewarp .hs-bgt-tip__low {
+	margin: 8px 0 0;
+	color: var(--bgt-accent);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+#hs-bg-timewarp .hs-bgt-dist {
+	display: block;
+	overflow: visible;
+}
+
+#hs-bg-timewarp .hs-bgt-dist rect {
+	fill: var(--bgt-bar);
+}
+
+#hs-bg-timewarp .hs-bgt-dist rect.is-top {
+	fill: var(--bgt-good);
+}
+
+/* ---------- Table view ---------- */
+
+#hs-bg-timewarp .hs-bgt-table {
+	overflow-x: auto;
+	border: 1px solid var(--bgt-line);
+	border-radius: 14px;
+	background: var(--bgt-surface);
+	-webkit-overflow-scrolling: touch;
+}
+
+#hs-bg-timewarp .hs-bgt-table table {
+	width: 100%;
+	min-width: 760px;
+	margin: 0;
+	border: 0;
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+}
+
+#hs-bg-timewarp .hs-bgt-table :is(th, td) {
+	padding: 8px 10px;
+	border: 0;
+	border-bottom: 1px solid var(--bgt-line);
+	background: var(--bgt-surface);
+	color: var(--bgt-ink);
+	text-align: right;
+	vertical-align: middle;
+}
+
+#hs-bg-timewarp .hs-bgt-table thead th {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	background: var(--bgt-subtle);
+	font-size: 13px;
+	white-space: nowrap;
+}
+
+#hs-bg-timewarp .hs-bgt-table tbody tr:last-child :is(th, td) {
+	border-bottom: 0;
+}
+
+#hs-bg-timewarp .hs-bgt-table tbody tr:hover :is(th, td) {
+	background: var(--bgt-chrono-soft);
+}
+
+#hs-bg-timewarp .hs-bgt-table .hs-bgt-table__card {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	min-width: 230px;
+	text-align: left;
+}
+
+#hs-bg-timewarp .hs-bgt-table thead .hs-bgt-table__card {
+	z-index: 3;
+}
+
+#hs-bg-timewarp .hs-bgt-table__card a {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	color: inherit;
+	text-decoration: none;
+	cursor: zoom-in;
+}
+
+#hs-bg-timewarp .hs-bgt-table__art {
+	display: block;
+	flex: none;
+	width: 40px;
+	height: 40px;
+	overflow: hidden;
+	border-radius: 12px;
+	box-shadow: 0 0 0 2px var(--bgt-line);
+}
+
+#hs-bg-timewarp .hs-bgt-table__name {
+	display: block;
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+#hs-bg-timewarp .hs-bgt-table__card a:hover .hs-bgt-table__name {
+	color: var(--bgt-focus);
+}
+
+#hs-bg-timewarp .hs-bgt-table__meta {
+	display: block;
+	color: var(--bgt-muted);
+	font-size: 12.5px;
+	font-weight: 400;
+}
+
+#hs-bg-timewarp .hs-bgt-table .hs-bgt-table__tier {
+	text-align: center;
+}
+
+#hs-bg-timewarp .hs-bgt-badge {
+	display: inline-block;
+	width: 32px;
+	height: 32px;
+	vertical-align: middle;
+}
+
+#hs-bg-timewarp .hs-bgt-table__dist {
+	width: 84px;
+	text-align: center;
+}
+
+#hs-bg-timewarp .hs-bgt-sort {
+	padding: 4px 2px;
+	border: 0;
+	background: none;
+	font-weight: 700;
+	white-space: nowrap;
+}
+
+#hs-bg-timewarp th[aria-sort] .hs-bgt-sort {
+	color: var(--bgt-accent);
+}
+
+#hs-bg-timewarp th[aria-sort="ascending"] .hs-bgt-sort::after {
+	content: " ↑";
+}
+
+#hs-bg-timewarp th[aria-sort="descending"] .hs-bgt-sort::after {
+	content: " ↓";
+}
+
+/* ---------- How to read ---------- */
+
+#hs-bg-timewarp .hs-bgt-about {
+	margin-bottom: 18px;
+	padding: 16px 20px;
+	border: 1px solid var(--bgt-line);
+	border-radius: 14px;
+	background: var(--bgt-surface);
+	font-size: 15px;
+	line-height: 1.6;
+}
+
+#hs-bg-timewarp .hs-bgt-about h2 {
+	margin: 0 0 8px;
+	font-size: 20px;
+	font-weight: 800;
+}
+
+#hs-bg-timewarp .hs-bgt-about p {
+	margin: 0 0 10px;
+}
+
+#hs-bg-timewarp .hs-bgt-about ul {
+	margin: 0 0 10px;
+	padding-left: 20px;
+}
+
+#hs-bg-timewarp .hs-bgt-about__source {
+	color: var(--bgt-muted);
+	font-size: 13.5px;
+}
+
+#hs-bg-timewarp .hs-bgt-about a {
+	color: var(--bgt-focus);
+}
+
+/* ---------- Motion ---------- */
+
+@keyframes hs-bgt-rise {
+	from {
+		opacity: 0;
+		transform: translateY(14px) scale(0.96);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@keyframes hs-bgt-medal {
+	from {
+		opacity: 0;
+		transform: scale(0.6) rotate(-20deg);
+	}
+
+	70% {
+		transform: scale(1.08) rotate(3deg);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@keyframes hs-bgt-fade {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@keyframes hs-bgt-pop {
+	from {
+		opacity: 0;
+		transform: translateX(calc(-50% + var(--hs-bgt-shift, 0px))) translateY(6px) scale(0.98);
+	}
+
+	to {
+		opacity: 1;
+		transform: translateX(calc(-50% + var(--hs-bgt-shift, 0px)));
+	}
+}
+
+@keyframes hs-bgt-sheen {
+	0%,
+	55% {
+		background-position: 120% 0;
+	}
+
+	100% {
+		background-position: -40% 0;
+	}
+}
+
+@keyframes hs-bgt-sweep {
+	from {
+		background-position: 120% 0;
+	}
+
+	to {
+		background-position: -40% 0;
+	}
+}
+
+@keyframes hs-bgt-drift {
+	from {
+		transform: scale(1);
+	}
+
+	to {
+		transform: scale(1.06) translate(-1.5%, 1%);
+	}
+}
+
+/* ---------- Narrow screens ---------- */
+
+@media (max-width: 760px) {
+	#hs-bg-timewarp .hs-bgt-hero {
+		min-height: 140px;
+		padding: 22px 18px;
+	}
+
+	#hs-bg-timewarp .hs-bgt-hero__art {
+		width: 100%;
+		opacity: 0.55;
+	}
+
+	#hs-bg-timewarp .hs-bgt-bar:first-child > * + * {
+		padding-left: 0;
+		border-left: 0;
+	}
+
+	#hs-bg-timewarp .hs-bgt-select {
+		flex: 1 1 150px;
+	}
+}
+
+@media (max-width: 600px) {
+	#hs-bg-timewarp .hs-bgt-switch,
+	#hs-bg-timewarp .hs-bgt-switch__group {
+		display: grid;
+		gap: 6px;
+	}
+
+	#hs-bg-timewarp :is(.hs-bgt-tools, .hs-bgt-switch) .hs-bgt-seg {
+		display: flex;
+		flex-wrap: nowrap;
+		width: 100%;
+	}
+
+	#hs-bg-timewarp :is(.hs-bgt-tools, .hs-bgt-switch) .hs-bgt-seg > * {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+
+	#hs-bg-timewarp :is(.hs-bgt-tools, .hs-bgt-switch) .hs-bgt-seg :is(a, span.is-active, button) {
+		justify-content: center;
+		width: 100%;
+		padding: 6px;
+		font-size: 13.5px;
+		text-align: center;
+	}
+
+	/* Icon rows scroll sideways instead of stacking. */
+	#hs-bg-timewarp .hs-bgt-icons {
+		flex: 1 1 100%;
+		padding: 4px 2px 6px;
+		overflow-x: auto;
+		scrollbar-width: thin;
+		scroll-snap-type: x proximity;
+	}
+
+	#hs-bg-timewarp .hs-bgt-icon {
+		width: 44px;
+		height: 44px;
+		scroll-snap-align: start;
+	}
+
+	#hs-bg-timewarp .hs-bgt-search {
+		max-width: none;
+	}
+
+	#hs-bg-timewarp .hs-bgt-seg--view {
+		margin-left: 0;
+	}
+
+	#hs-bg-timewarp .hs-bgt-tier {
+		grid-template-columns: 60px minmax(0, 1fr);
+	}
+
+	#hs-bg-timewarp .hs-bgt-tier__letter {
+		width: 44px;
+		height: 44px;
+	}
+
+
+	#hs-bg-timewarp .hs-bgt-cards {
+		grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+		gap: 16px 6px;
+		padding: 14px 8px 10px;
+	}
+
+	#hs-bg-timewarp .hs-bgt-card__art {
+		width: 68px;
+		height: 68px;
+		border-radius: 18px;
+	}
+
+	#hs-bg-timewarp .hs-bgt-card__cost {
+		left: calc(50% - 48px);
+		width: 28px;
+		height: 28px;
+	}
+
+	#hs-bg-timewarp .hs-bgt-card__name {
+		font-size: 11.5px;
+		letter-spacing: -0.01em;
+	}
+
+	#hs-bg-timewarp .hs-bgt-card__stats {
+		font-size: 11.5px;
+	}
+}
+
+@media (max-width: 480px) {
+	#hs-bg-timewarp .hs-bgt-tip {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	#hs-bg-timewarp .hs-bgt-tip__card {
+		display: none;
+	}
+}
+
+@media (pointer: coarse) {
+	#hs-bg-timewarp .hs-bgt-seg :is(a, span.is-active, button) {
+		min-height: 44px;
+	}
+}
+
+@media (hover: none) {
+	#hs-bg-timewarp .hs-bgt-card .hs-bgt-tip {
+		display: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#hs-bg-timewarp *,
+	#hs-bg-timewarp *::before,
+	#hs-bg-timewarp *::after {
+		animation: none !important;
+		transition: none !important;
+	}
+
+	#hs-bg-timewarp.is-enhanced .hs-bgt-tier .hs-bgt-card {
+		opacity: 1;
+	}
+
+	#hs-bg-timewarp .hs-bgt-card__link:is(:hover, :focus-visible) :is(.hs-bgt-card__art, .hs-bgt-card__cost) {
+		transform: none;
+	}
+}
