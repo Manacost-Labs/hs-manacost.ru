@@ -1,0 +1,22 @@
+{
+  "name": "youtube-bg-video-feed",
+  "owner": "hs-bg-video first-party MU plugin",
+  "purpose": "Battlegrounds videos of the Manacost YouTube channel on /battleground/video/, refreshed without editorial work.",
+  "direction": "outbound",
+  "endpoints": {
+    "feed": "https://www.youtube.com/feeds/videos.xml?playlist_id=UULF4lGxBUu6EoVtzeE1q2lI1g (public Atom feed of the channel's long videos; Shorts and live streams excluded)",
+    "covers": "https://i.ytimg.com/vi/{11-character id}/{maxresdefault|sddefault|hqdefault}.jpg, copied once into wp-content/uploads/hs-bg-video/",
+    "player": "https://www.youtube-nocookie.com/embed/{id}, loaded in the reader's browser only after a click"
+  },
+  "authentication": {"provider": "public GET, no credentials", "wordpress": "WP-Cron only; no public endpoint, no capability or nonce surface"},
+  "data_classes": ["public video ids, titles, descriptions, publication dates and view counts", "public cover images"],
+  "timeout_seconds": 8,
+  "retry": {"max_attempts": 1, "redirects": "feed at most 2 (wp_safe_remote_get), covers none", "backoff": "next half-hour cron run; a cover is attempted at most 5 times, then the page keeps the YouTube cover URL"},
+  "idempotency": "Videos are keyed by YouTube id; covers are content-addressed ({id}-{sha256 prefix}-{width}.webp), an unchanged image is not rewritten. A run lock (Redis wp_cache_add, transient fallback) prevents overlap.",
+  "rate_limit": "One feed request per 30 minutes; at most 3 cover downloads and 40 seconds per run; feed body capped at 1 MB, covers at 2 MB.",
+  "observability": {"hooks": ["hs_bg_video_sync_result"], "fields": "added, removed, thumbs, error code (http_429, http_error, malformed, empty) and skipped reason; stored error/checked/updated in hs_bg_video_feed"},
+  "degradation": "A failed, empty or malformed reading keeps the stored list; the page never calls YouTube while rendering. A video missing from the covered feed window is dropped only after three consecutive readings.",
+  "disable_switch": {"option": "hs_bg_video_disabled", "disabled_value": 1, "owner": "site operator", "effect": "page returns to normal routing and the cron job is unscheduled"},
+  "privacy": "No cookies and no request to YouTube or Google before the reader clicks a video; the player uses youtube-nocookie.com with strict-origin-when-cross-origin referrer. No reader data leaves the site from the server.",
+  "rollback": "Revert the exact SHA through the pipeline. Optional cleanup: delete option hs_bg_video_feed and wp-content/uploads/hs-bg-video/ (local and Object Storage copies)."
+}

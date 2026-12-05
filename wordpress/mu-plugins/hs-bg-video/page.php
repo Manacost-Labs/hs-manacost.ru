@@ -1,0 +1,253 @@
+<?php
+/**
+ * Battlegrounds videos: the public /battleground/video/ page.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Virtual page without a WordPress post: the request is mapped to a private query var
+ * before the main query, so no 404, guessed redirect (to the old /video/ post) or
+ * unrelated queried object leaks in.
+ */
+final class HS_BG_Video_Page {
+
+	public const VERSION        = '1.0.0';
+	public const PATH           = '/battleground/video/';
+	public const DISABLE_OPTION = 'hs_bg_video_disabled';
+
+	private const QUERY_VAR = 'hs_bg_video';
+
+	/**
+	 * Markup of the page, built in prepare() and printed by template.php.
+	 *
+	 * @var string|null
+	 */
+	private static $body = null;
+
+	/** Hook registration. */
+	public static function register(): void {
+		add_filter( 'request', array( self::class, 'request' ) );
+		add_action( 'parse_query', array( self::class, 'parse_query' ) );
+		add_filter( 'posts_pre_query', array( self::class, 'posts_pre_query' ), 10, 2 );
+		add_filter( 'pre_handle_404', array( self::class, 'pre_handle_404' ), 10, 2 );
+		// Canonical redirect before anything else runs; the page itself is printed from a template, so SEO
+		// plugins that hook their head output on template_redirect (IndexPilot, priority 10) are in place by then.
+		add_action( 'template_redirect', array( self::class, 'prepare' ), 1 );
+		// After tdc_template_include (99), like the category pages.
+		add_filter( 'template_include', array( self::class, 'template' ), 100 );
+		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
+		add_filter( 'body_class', array( self::class, 'body_class' ) );
+		add_filter( 'rocket_rucss_external_exclusions', array( self::class, 'exclude_style' ) );
+		add_filter( 'perfmatters_rucss_excluded_stylesheets', array( self::class, 'exclude_style' ) );
+		// The player must answer the first tap, not wait for optimizer-delayed scripts.
+		add_filter( 'rocket_delay_js_exclusions', array( self::class, 'exclude_script' ) );
+		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'exclude_script' ) );
+		HS_BG_Video_Seo::register();
+	}
+
+	/** Whether the page and its import are switched off without a deploy. */
+	public static function disabled(): bool {
+		return (bool) get_option( self::DISABLE_OPTION );
+	}
+
+	/**
+	 * Whether a request path is the video page (with or without the trailing slash).
+	 *
+	 * @param string $path Request path without the query string.
+	 */
+	public static function matches( string $path ): bool {
+		return 1 === preg_match( '#^/battleground/video/?$#D', $path );
+	}
+
+	/** Public URL of the page. */
+	public static function url(): string {
+		return home_url( self::PATH );
+	}
+
+	/**
+	 * Replace whatever the rewrite rules matched for the page path.
+	 *
+	 * @param mixed $query_vars Parsed request.
+	 * @return mixed
+	 */
+	public static function request( $query_vars ) {
+		if ( self::disabled() || ! self::matches( self::request_path() ) ) {
+			if ( is_array( $query_vars ) ) {
+				unset( $query_vars[ self::QUERY_VAR ] );
+			}
+			return $query_vars;
+		}
+		return array( self::QUERY_VAR => 1 );
+	}
+
+	/** Whether the main query is the video page. */
+	public static function current(): bool {
+		global $wp_query;
+		return $wp_query instanceof WP_Query && $wp_query->is_main_query() && ! $wp_query->is_404() && ! self::disabled() && (bool) $wp_query->get( self::QUERY_VAR );
+	}
+
+	/**
+	 * The page is neither home, archive nor 404.
+	 *
+	 * @param WP_Query $query Query being parsed.
+	 */
+	public static function parse_query( WP_Query $query ): void {
+		if ( ! $query->is_main_query() || ! $query->get( self::QUERY_VAR ) ) {
+			return;
+		}
+		$query->is_home     = false;
+		$query->is_archive  = false;
+		$query->is_404      = false;
+		$query->is_singular = false;
+		$query->is_page     = false;
+	}
+
+	/**
+	 * No database query for the page request.
+	 *
+	 * @param mixed    $posts Short-circuit value.
+	 * @param WP_Query $query Query.
+	 * @return mixed
+	 */
+	public static function posts_pre_query( $posts, WP_Query $query ) {
+		return $query->is_main_query() && $query->get( self::QUERY_VAR ) ? array() : $posts;
+	}
+
+	/**
+	 * The empty main query of the page is not a 404.
+	 *
+	 * @param mixed    $handled Short-circuit value.
+	 * @param WP_Query $query   Main query.
+	 * @return mixed
+	 */
+	public static function pre_handle_404( $handled, WP_Query $query ) {
+		return $query->get( self::QUERY_VAR ) ? true : $handled;
+	}
+
+	/** Redirect variants of the path to the canonical one and build the page. */
+	public static function prepare(): void {
+		if ( ! self::current() ) {
+			return;
+		}
+		if ( self::request_path() !== self::PATH ) {
+			// Campaign tags (utm, yclid, gclid) survive the redirect.
+			$query = isset( $_SERVER['QUERY_STRING'] ) ? (string) wp_unslash( $_SERVER['QUERY_STRING'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- passed through unchanged to a same-site relative redirect.
+			wp_safe_redirect( self::PATH . ( '' === $query ? '' : '?' . $query ), 301 );
+			exit;
+		}
+		$feed       = HS_BG_Video_Sync::feed();
+		self::$body = HS_BG_Video_Render::page( $feed['videos'], $feed['updated'] );
+		status_header( 200 );
+	}
+
+	/**
+	 * Theme template of the page.
+	 *
+	 * @param string $template Template chosen by WordPress and the theme.
+	 */
+	public static function template( string $template ): string {
+		return null !== self::$body && self::current() ? __DIR__ . '/template.php' : $template;
+	}
+
+	/** Markup built in prepare(), escaped while building. */
+	public static function body(): string {
+		return self::$body ?? '';
+	}
+
+	/** Forget the built page (tests and long CLI runs). */
+	public static function forget(): void {
+		self::$body = null;
+	}
+
+	/** Scoped styles and the player script on the page only. */
+	public static function enqueue(): void {
+		if ( ! self::current() ) {
+			return;
+		}
+		wp_enqueue_style( 'hs-bg-video', plugin_dir_url( __FILE__ ) . 'video.css', array(), self::version( 'video.css' ) );
+		wp_enqueue_script(
+			'hs-bg-video',
+			plugin_dir_url( __FILE__ ) . 'video.js',
+			array(),
+			self::version( 'video.js' ),
+			array(
+				'in_footer' => true,
+				'strategy'  => 'defer',
+			)
+		);
+	}
+
+	/**
+	 * Asset version that changes with the file.
+	 *
+	 * @param string $file File name in the plugin folder.
+	 */
+	private static function version( string $file ): string {
+		$time = filemtime( __DIR__ . '/' . $file );
+		return self::VERSION . '.' . ( false === $time ? '0' : (string) $time );
+	}
+
+	/**
+	 * Body class of the page.
+	 *
+	 * @param mixed $classes Body classes.
+	 * @return mixed
+	 */
+	public static function body_class( $classes ) {
+		if ( is_array( $classes ) && self::current() ) {
+			$classes   = array_values( array_diff( $classes, array( 'home', 'blog', 'error404' ) ) );
+			$classes[] = 'hs-bg-video-page';
+		}
+		return $classes;
+	}
+
+	/**
+	 * Keep the page styles whole: hidden videos and the playing state use selectors absent from the first paint.
+	 *
+	 * @param mixed $exclusions Optimizer rules.
+	 * @return mixed
+	 */
+	public static function exclude_style( $exclusions ) {
+		if ( ! is_array( $exclusions ) ) {
+			return $exclusions;
+		}
+		$exclusions[] = '/wp-content/mu-plugins/hs-bg-video/video.css';
+		return array_values( array_unique( $exclusions ) );
+	}
+
+	/**
+	 * Keep the player script out of optimizer delay.
+	 *
+	 * @param mixed $exclusions Optimizer rules.
+	 * @return mixed
+	 */
+	public static function exclude_script( $exclusions ) {
+		if ( ! is_array( $exclusions ) ) {
+			return $exclusions;
+		}
+		$exclusions[] = '/wp-content/mu-plugins/hs-bg-video/video.js';
+		return array_values( array_unique( $exclusions ) );
+	}
+
+	/** Drop cached copies of the page after the list changed, on the primary host and its mirror. */
+	public static function purge(): void {
+		if ( ! function_exists( 'rocket_clean_files' ) ) {
+			return;
+		}
+		$urls = array( self::url() );
+		if ( 'hs-manacost.ru' === wp_parse_url( home_url(), PHP_URL_HOST ) ) {
+			$urls[] = 'https://hs-manacost.com' . self::PATH;
+		}
+		rocket_clean_files( $urls );
+	}
+
+	/** Normalized request path without the query string. */
+	private static function request_path(): string {
+		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- compared only against the strict route pattern and the canonical path.
+		$path = wp_parse_url( $uri, PHP_URL_PATH );
+		return is_string( $path ) && '' !== $path ? $path : '/';
+	}
+}

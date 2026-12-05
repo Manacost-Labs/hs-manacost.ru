@@ -1,0 +1,513 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <link rel="self" href="http://www.youtube.com/feeds/videos.xml?playlist_id=UULF4lGxBUu6EoVtzeE1q2lI1g"/>
+ <id>yt:playlist:UULF4lGxBUu6EoVtzeE1q2lI1g</id>
+ <yt:playlistId>UULF4lGxBUu6EoVtzeE1q2lI1g</yt:playlistId>
+ <yt:channelId>UC4lGxBUu6EoVtzeE1q2lI1g</yt:channelId>
+ <title>Videos</title>
+ <author>
+  <name>Manacost | Hearthstone </name>
+  <uri>https://www.youtube.com/channel/UC4lGxBUu6EoVtzeE1q2lI1g</uri>
+ </author>
+ <published>2021-10-13T07:10:08+00:00</published>
+ <entry>
+  <id>yt:video:YnfRZP5tvXY</id>
+  <yt:videoId>YnfRZP5tvXY</yt:videoId>
+  <yt:channelId>UC4lGxBUu6EoVtzeE1q2lI1g</yt:channelId>
+  <title>Новый зверинец на +1700/+1700 за ход! Партия Matsuri | Поля сражений</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=YnfRZP5tvXY"/>
+  <author>
+   <name>Manacost | Hearthstone </name>
+   <uri>https://www.youtube.com/channel/UC4lGxBUu6EoVtzeE1q2lI1g</uri>
+  </author>
+  <published>2026-12-05T16:38:56+00:00</published>
+  <updated>2026-12-05T16:38:57+00:00</updated>
+  <media:group>
+   <media:title>Новый зверинец на +1700/+1700 за ход! Партия Matsuri | Поля сражений</media:title>
+   <media:content url="https://www.youtube.com/v/YnfRZP5tvXY?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/YnfRZP5tvXY/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Русский дубляж и локализация карт разбора от Shadybunny, в котором он смотрит свежую партию Matsuri в 15-м сезоне Полей сражений Hearthstone. Через Рено Джексона, золотого Эклектичного музыканта, Искусного инженера и Чародейку драккари Мацури выбирается из тяжёлого старта и разгоняет новый зверинец до +1.7K/+1.7K за один ход.
+
+Манакост:
+Telegram — https://t.me/manacost_ru
+Сайт — https://hs-manacost.ru
+Статистика Hearthstone (HearthPulse) — https://hearthpulse.net
+
+Таймкоды:
+00:00 — Взрыв стола на +1.7K/+1.7K за один ход
+00:08 — Старт партии: Рено Джексон и два Бродячих кота
+01:00 — Творец обманок и Раздражодуль: золотить или брать пару?
+01:47 — Адаптозавр + Ученица Кангора: чат подкидывает идею
+03:13 — Первая Хрономалия: Эволюция таверны и Сила Гаффа
+04:25 — Почему Рено не золотит хрономальные карты (а Зерек — да)
+05:45 — Два Эклектичных музыканта и Геожрица Бездны
+07:35 — Поворотный момент: золотой Эклектичный музыкант от Рено
+08:11 — Хрономальный Билетикус и Бессмертный для стабилизации
+09:21 — Как работает связка: Инженер + Музыкант + Драккари
+11:37 — Бессмертный на 400+ после тяжёлого старта
+12:28 — Мета 15-го сезона: Надоеда из катакомб, Тихондрий и Архимонд
+15:14 — Второй Искусный инженер и охота за Драккари
+17:04 — Нашёл Чародейку драккари и золотого Инженера на флажке
+17:52 — Разгон на +1.7K/+1.7K за один ход и финальный бой
+
+Оригинальный разбор — Shadybunny:
+Оригинал видео — https://www.youtube.com/watch?v=6z_nQvFPYHI
+YouTube — https://www.youtube.com/@Shadybunny
+Twitch — https://www.twitch.tv/shadybunny
+X (Twitter) — http://twitter.com/Shadybunnylive
+Discord — https://discord.gg/sj9gzg76pW
+
+Автор партии — Matsuri:
+YouTube — https://www.youtube.com/@matsurihs
+Twitch — https://www.twitch.tv/matsuri_hs
+
+#Hearthstone #ПоляСражений #HearthstoneBattlegrounds #Зверинец #РеноДжексон</media:description>
+   <media:community>
+    <media:starRating count="0" average="0.00" min="1" max="5"/>
+    <media:statistics views="13"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:IGqx_TR5cjM</id>
+  <yt:videoId>IGqx_TR5cjM</yt:videoId>
+  <yt:channelId>UC4lGxBUu6EoVtzeE1q2lI1g</yt:channelId>
+  <title>САМАЯ ЛЁГКАЯ СТРАТА В МЕТЕ! x4 к статам за ход | JeefHS на русском</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=IGqx_TR5cjM"/>
+  <author>
+   <name>Manacost | Hearthstone </name>
+   <uri>https://www.youtube.com/channel/UC4lGxBUu6EoVtzeE1q2lI1g</uri>
+  </author>
+  <published>2026-12-04T12:04:05+00:00</published>
+  <updated>2026-12-04T12:15:39+00:00</updated>
+  <media:group>
+   <media:title>САМАЯ ЛЁГКАЯ СТРАТА В МЕТЕ! x4 к статам за ход | JeefHS на русском</media:title>
+   <media:content url="https://www.youtube.com/v/IGqx_TR5cjM?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/IGqx_TR5cjM/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Русский дубляж и локализация карт партии от топ-игрока JeefHS в Полях сражений Hearthstone. За Менеджера Марина он собирает двух Хрономальных наставниц клана, каждый ход учетверяет характеристики стола без лишних кликов и закрывает партию против ядов с помощью Син'дорай-снайперов.
+
+Манакост:
+Telegram — https://t.me/manacost_ru
+Сайт — https://hs-manacost.ru
+
+Таймкоды:
+00:00 — Старт партии за Менеджера Марина
+01:16 — Малый аксессуар: Портрет метателя
+01:57 — Малая хрономалия: Хрономальная Морхи и Наставница клана
+03:50 — Две Наставницы на столе: разгон x4 за ход
+05:35 — Большая хрономалия: Хрономальный бессмертный и Склад доспехов
+08:33 — Поиск Син'дорай-снайперов против яда и скама
+09:46 — Выставляем всё: финальный стол
+11:44 — Финальный бой против Сайласа
+
+Оригинальный автор — JeefHS:
+Оригинал видео — https://www.youtube.com/watch?v=Hkvgm0NX220
+YouTube — https://www.youtube.com/@JeefHS
+Twitch — https://www.twitch.tv/jeefhs
+X (Twitter) — https://twitter.com/jeffispro1
+Discord — https://discord.gg/Us6rTucwfj
+
+Музыка в оригинале: Lofi Owl — https://lofi-owl.com
+
+#Hearthstone #ПоляСражений #HearthstoneBattlegrounds</media:description>
+   <media:community>
+    <media:starRating count="12" average="5.00" min="1" max="5"/>
+    <media:statistics views="1359"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:qw3CJcO0I_A</id>
+  <yt:videoId>qw3CJcO0I_A</yt:videoId>
+  <yt:channelId>UC4lGxBUu6EoVtzeE1q2lI1g</yt:channelId>
+  <title>ИМБА НОВОГО ПАТЧА! Гайд от WildAnimalHS</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=qw3CJcO0I_A"/>
+  <author>
+   <name>Manacost | Hearthstone </name>
+   <uri>https://www.youtube.com/channel/UC4lGxBUu6EoVtzeE1q2lI1g</uri>
+  </author>
+  <published>2026-07-26T11:49:54+00:00</published>
+  <updated>2026-10-15T05:16:29+00:00</updated>
+  <media:group>
+   <media:title>ИМБА НОВОГО ПАТЧА! Гайд от WildAnimalHS</media:title>
+   <media:content url="https://www.youtube.com/v/qw3CJcO0I_A?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/qw3CJcO0I_A/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Код колоды: AAECAea5AwaongbNngaKqgeSqgeTqgeO2gcM4fgF054G3v8G/oMHtpcH550Hkr8Hlb8HxN0Hxt0Hx90HteEHAAA=
+
+Социальные сети WildAnimalHS:
+https://t.me/WildAnimal22887
+https://twitch.tv/wildanimalhs
+https://vk.com/wildanimalhs
+
+Социальные сети Манакоста:
+https://t.me/manacost_ru
+https://vk.com/manacost
+https://hs-manacost.ru/
+https://boosty.to/kolodahearthstone</media:description>
+   <media:community>
+    <media:starRating count="40" average="5.00" min="1" max="5"/>
+    <media:statistics views="1317"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:Ru1Q21FFeDo</id>
+  <yt:videoId>Ru1Q21FFeDo</yt:videoId>
+  <yt:channelId>UC4lGxBUu6EoVtzeE1q2lI1g</yt:channelId>
+  <title>Смутьян Разбойник Всего за 3420 пыли | Гайд от WildAnimalHS</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=Ru1Q21FFeDo"/>
+  <author>
+   <name>Manacost | Hearthstone </name>
+   <uri>https://www.youtube.com/channel/UC4lGxBUu6EoVtzeE1q2lI1g</uri>
+  </author>
+  <published>2026-07-18T09:38:25+00:00</published>
+  <updated>2026-11-19T22:14:51+00:00</updated>
+  <media:group>
+   <media:title>Смутьян Разбойник Всего за 3420 пыли | Гайд от WildAnimalHS</media:title>
+   <media:content url="https://www.youtube.com/v/Ru1Q21FFeDo?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i3.ytimg.com/vi/Ru1Q21FFeDo/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Подробный разбор новой меты после выхода Аметистовой крепости. Положение и топовые колоды всех классов, лидеры по винрейту и популярности: https://kolodahearthstone.ru/meta-otc...
+
+Подробный гайд на Смутьян Разбойника - https://kolodahearthstone.ru/gajd-smutyan-razbojnik-ametistovoj-kreposti/
+
+Код колоды: AAECAaIHBoaoB4eoB4ioB/bJB4jZB43aBwyRnwT3nwTQngbZogb3gQfBlweaswe0wQf5wwfVxQe/9wfl9wcAAA==
+
+Социальные сети WildAnimalHS:
+https://t.me/WildAnimal22887
+  / wildanimalhs   
+https://vk.com/wildanimalhs
+
+Социальные сети Манакоста:
+https://t.me/manacost_ru
+https://vk.com/manacost
+https://hs-manacost.ru/
+https://boosty.to/kolodahearthstone
+
+00:00 - Интро
+02:07 - Муллиган
+02:40 - Другие карты и комбо
+08:28 - 1-ая игра
+23:13 - 2-ая игра
+
+#харстоун #гайд #hearthstone</media:description>
+   <media:community>
+    <media:starRating count="73" average="5.00" min="1" max="5"/>
+    <media:statistics views="4211"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:-ZHigghcAeU</id>
+  <yt:videoId>-ZHigghcAeU</yt:videoId>
+  <yt:channelId>UC4lGxBUu6EoVtzeE1q2lI1g</yt:channelId>
+  <title>Жрец на подготовке. Новая ИМБА? | Гайд от WildAnimalHS</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=-ZHigghcAeU"/>
+  <author>
+   <name>Manacost | Hearthstone </name>
+   <uri>https://www.youtube.com/channel/UC4lGxBUu6EoVtzeE1q2lI1g</uri>
+  </author>
+  <published>2026-07-16T06:53:16+00:00</published>
+  <updated>2026-10-15T05:28:42+00:00</updated>
+  <media:group>
+   <media:title>Жрец на подготовке. Новая ИМБА? | Гайд от WildAnimalHS</media:title>
+   <media:content url="https://www.youtube.com/v/-ZHigghcAeU?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/-ZHigghcAeU/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Подробный разбор новой меты после выхода Аметистовой крепости. Положение и топовые колоды всех классов, лидеры по винрейту и популярности: https://kolodahearthstone.ru/meta-otchet-ametistovaya-krepost-top-kolody-hearthstone-manacost/
+
+
+Код колоды: AAECAa0GBMODB6iWB/WYB6jfBw2G/QbFlAfkngeSpAedrQeFvwebvwf6vweyxQevyQewyQeT3wew3wcAAA==
+
+Социальные сети WildAnimalHS:
+- https://t.me/WildAnimal22887
+- https://twitch.tv/wildanimalhs 
+- https://vk.com/wildanimalhs
+
+Социальные сети Манакоста:
+- https://t.me/manacost_ru
+- https://vk.com/manacost
+- https://hs-manacost.ru/
+- https://boosty.to/kolodahearthstone
+
+00:00 - Интро
+02:29 - Муллиган
+04:20 - Разбор других карт
+13:05 - Геймлпей колоды
+
+#харстоун #гайд #hearthstone</media:description>
+   <media:community>
+    <media:starRating count="110" average="5.00" min="1" max="5"/>
+    <media:statistics views="4446"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:cmCOqs5Zvpw</id>
+  <yt:videoId>cmCOqs5Zvpw</yt:videoId>
+  <yt:channelId>UC4lGxBUu6EoVtzeE1q2lI1g</yt:channelId>
+  <title>Трамп обучает Hearthstone. Часть 10 - Паладин.</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=cmCOqs5Zvpw"/>
+  <author>
+   <name>Manacost | Hearthstone </name>
+   <uri>https://www.youtube.com/channel/UC4lGxBUu6EoVtzeE1q2lI1g</uri>
+  </author>
+  <published>2015-11-02T19:11:41+00:00</published>
+  <updated>2026-11-19T10:39:55+00:00</updated>
+  <media:group>
+   <media:title>Трамп обучает Hearthstone. Часть 10 - Паладин.</media:title>
+   <media:content url="https://www.youtube.com/v/cmCOqs5Zvpw?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i4.ytimg.com/vi/cmCOqs5Zvpw/hqdefault.jpg" width="480" height="360"/>
+   <media:description>-- Колоды и статья от Трампа: http://hs-manacost.ru/trump/
+-- Наша группа в ВК: https://vk.com/manacost
+-- Перевод: Черничный Кнедлик - http://vk.cc/4g7UXh
+-- Продажа Бустеров: https://vk.com/hsboosters
+-- Оригинал видео: http://vk.cc/4g7Uge</media:description>
+   <media:community>
+    <media:starRating count="287" average="5.00" min="1" max="5"/>
+    <media:statistics views="45071"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:9262V_8Dac0</id>
+  <yt:videoId>9262V_8Dac0</yt:videoId>
+  <yt:channelId>UC4lGxBUu6EoVtzeE1q2lI1g</yt:channelId>
+  <title>Трамп обучает Hearthstone. Часть 9 - Воин.</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=9262V_8Dac0"/>
+  <author>
+   <name>Manacost | Hearthstone </name>
+   <uri>https://www.youtube.com/channel/UC4lGxBUu6EoVtzeE1q2lI1g</uri>
+  </author>
+  <published>2015-10-27T23:56:02+00:00</published>
+  <updated>2026-10-03T11:22:02+00:00</updated>
+  <media:group>
+   <media:title>Трамп обучает Hearthstone. Часть 9 - Воин.</media:title>
+   <media:content url="https://www.youtube.com/v/9262V_8Dac0?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/9262V_8Dac0/hqdefault.jpg" width="480" height="360"/>
+   <media:description>-- Колоды и статья от Трампа: http://hs-manacost.ru/trump/
+-- Наша группа в ВК: https://vk.com/manacost
+-- Перевод: Черничный Кнедлик - http://vk.cc/4g7UXh
+-- Продажа Бустеров: https://vk.com/hsboosters
+-- Оригинал видео: http://vk.cc/4g7Uge</media:description>
+   <media:community>
+    <media:starRating count="311" average="5.00" min="1" max="5"/>
+    <media:statistics views="46963"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:hp0lUH81TnQ</id>
+  <yt:videoId>hp0lUH81TnQ</yt:videoId>
+  <yt:channelId>UC4lGxBUu6EoVtzeE1q2lI1g</yt:channelId>
+  <title>Трамп обучает Hearthstone. Часть 8 - Охотник.</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=hp0lUH81TnQ"/>
+  <author>
+   <name>Manacost | Hearthstone </name>
+   <uri>https://www.youtube.com/channel/UC4lGxBUu6EoVtzeE1q2lI1g</uri>
+  </author>
+  <published>2015-10-24T14:10:48+00:00</published>
+  <updated>2026-09-30T14:27:39+00:00</updated>
+  <media:group>
+   <media:title>Трамп обучает Hearthstone. Часть 8 - Охотник.</media:title>
+   <media:content url="https://www.youtube.com/v/hp0lUH81TnQ?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i1.ytimg.com/vi/hp0lUH81TnQ/hqdefault.jpg" width="480" height="360"/>
+   <media:description>-- Колоды и статья от Трампа: http://hs-manacost.ru/trump/
+-- Наша группа в ВК: https://vk.com/manacost
+-- Перевод: Черничный Кнедлик - http://vk.cc/4g7UXh
+-- Продажа Бустеров: https://vk.com/hsboosters
+-- Оригинал видео: http://vk.cc/4g7Uge</media:description>
+   <media:community>
+    <media:starRating count="298" average="5.00" min="1" max="5"/>
+    <media:statistics views="53970"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:8BmGQIDazMk</id>
+  <yt:videoId>8BmGQIDazMk</yt:videoId>
+  <yt:channelId>UC4lGxBUu6EoVtzeE1q2lI1g</yt:channelId>
+  <title>Трамп обучает Hearthstone. Часть 7 - Жрец.</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=8BmGQIDazMk"/>
+  <author>
+   <name>Manacost | Hearthstone </name>
+   <uri>https://www.youtube.com/channel/UC4lGxBUu6EoVtzeE1q2lI1g</uri>
+  </author>
+  <published>2015-10-22T21:24:23+00:00</published>
+  <updated>2026-10-03T15:08:01+00:00</updated>
+  <media:group>
+   <media:title>Трамп обучает Hearthstone. Часть 7 - Жрец.</media:title>
+   <media:content url="https://www.youtube.com/v/8BmGQIDazMk?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i1.ytimg.com/vi/8BmGQIDazMk/hqdefault.jpg" width="480" height="360"/>
+   <media:description>-- Колоды и статья от Трампа: http://hs-manacost.ru/trump/
+-- Наша группа в ВК: https://vk.com/manacost
+-- Перевод: Черничный Кнедлик - http://vk.cc/4g7UXh
+-- Продажа Бустеров: https://vk.com/hsboosters
+-- Оригинал видео: http://vk.cc/4g7Uge</media:description>
+   <media:community>
+    <media:starRating count="376" average="5.00" min="1" max="5"/>
+    <media:statistics views="52543"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:3PvswNki-uY</id>
+  <yt:videoId>3PvswNki-uY</yt:videoId>
+  <yt:channelId>UC4lGxBUu6EoVtzeE1q2lI1g</yt:channelId>
+  <title>Трамп обучает Hearthstone. Часть 6 - Шаман.</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=3PvswNki-uY"/>
+  <author>
+   <name>Manacost | Hearthstone </name>
+   <uri>https://www.youtube.com/channel/UC4lGxBUu6EoVtzeE1q2lI1g</uri>
+  </author>
+  <published>2015-10-21T08:50:03+00:00</published>
+  <updated>2026-11-20T14:35:02+00:00</updated>
+  <media:group>
+   <media:title>Трамп обучает Hearthstone. Часть 6 - Шаман.</media:title>
+   <media:content url="https://www.youtube.com/v/3PvswNki-uY?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i4.ytimg.com/vi/3PvswNki-uY/hqdefault.jpg" width="480" height="360"/>
+   <media:description>-- Колоды и статья от Трампа: http://hs-manacost.ru/trump/
+-- Наша группа в ВК: https://vk.com/manacost
+-- Перевод: Черничный Кнедлик - http://vk.cc/4g7UXh
+-- Продажа Бустеров: https://vk.com/hsboosters
+-- Оригинал видео: http://vk.cc/4g7Uge</media:description>
+   <media:community>
+    <media:starRating count="331" average="5.00" min="1" max="5"/>
+    <media:statistics views="53528"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:03B9kAqZ_dU</id>
+  <yt:videoId>03B9kAqZ_dU</yt:videoId>
+  <yt:channelId>UC4lGxBUu6EoVtzeE1q2lI1g</yt:channelId>
+  <title>Трамп обучает Hearthstone. Часть 5 - Разбойник.</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=03B9kAqZ_dU"/>
+  <author>
+   <name>Manacost | Hearthstone </name>
+   <uri>https://www.youtube.com/channel/UC4lGxBUu6EoVtzeE1q2lI1g</uri>
+  </author>
+  <published>2015-10-16T20:09:53+00:00</published>
+  <updated>2026-11-20T22:31:18+00:00</updated>
+  <media:group>
+   <media:title>Трамп обучает Hearthstone. Часть 5 - Разбойник.</media:title>
+   <media:content url="https://www.youtube.com/v/03B9kAqZ_dU?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i1.ytimg.com/vi/03B9kAqZ_dU/hqdefault.jpg" width="480" height="360"/>
+   <media:description>-- Колоды и статья от Трампа: http://hs-manacost.ru/trump/
+-- Наша группа в ВК: https://vk.com/manacost
+-- Перевод: Черничный Кнедлик - http://vk.cc/4g7UXh
+-- Продажа Бустеров: https://vk.com/hsboosters
+-- Оригинал видео: http://vk.cc/4g7Uge</media:description>
+   <media:community>
+    <media:starRating count="335" average="5.00" min="1" max="5"/>
+    <media:statistics views="55642"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:idw9OKk6JYA</id>
+  <yt:videoId>idw9OKk6JYA</yt:videoId>
+  <yt:channelId>UC4lGxBUu6EoVtzeE1q2lI1g</yt:channelId>
+  <title>Трамп обучает Hearthstone. Часть 4 - Чернокнижник.</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=idw9OKk6JYA"/>
+  <author>
+   <name>Manacost | Hearthstone </name>
+   <uri>https://www.youtube.com/channel/UC4lGxBUu6EoVtzeE1q2lI1g</uri>
+  </author>
+  <published>2015-10-13T00:16:00+00:00</published>
+  <updated>2026-11-18T18:59:45+00:00</updated>
+  <media:group>
+   <media:title>Трамп обучает Hearthstone. Часть 4 - Чернокнижник.</media:title>
+   <media:content url="https://www.youtube.com/v/idw9OKk6JYA?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/idw9OKk6JYA/hqdefault.jpg" width="480" height="360"/>
+   <media:description>-- Колоды и статья от Трампа: http://hs-manacost.ru/trump/
+-- Наша группа в ВК: https://vk.com/manacost
+-- Перевод: Черничный Кнедлик - http://vk.cc/4g7UXh
+-- Продажа Бустеров: https://vk.com/hsboosters
+-- Оригинал видео: http://vk.cc/4g7Uge</media:description>
+   <media:community>
+    <media:starRating count="363" average="5.00" min="1" max="5"/>
+    <media:statistics views="60667"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:OtZCkUCrlIQ</id>
+  <yt:videoId>OtZCkUCrlIQ</yt:videoId>
+  <yt:channelId>UC4lGxBUu6EoVtzeE1q2lI1g</yt:channelId>
+  <title>Трамп обучает Hearthstone. Часть 1 - Введение.</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=OtZCkUCrlIQ"/>
+  <author>
+   <name>Manacost | Hearthstone </name>
+   <uri>https://www.youtube.com/channel/UC4lGxBUu6EoVtzeE1q2lI1g</uri>
+  </author>
+  <published>2015-10-11T16:55:51+00:00</published>
+  <updated>2026-11-20T08:54:58+00:00</updated>
+  <media:group>
+   <media:title>Трамп обучает Hearthstone. Часть 1 - Введение.</media:title>
+   <media:content url="https://www.youtube.com/v/OtZCkUCrlIQ?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i4.ytimg.com/vi/OtZCkUCrlIQ/hqdefault.jpg" width="480" height="360"/>
+   <media:description>-- Колоды и статья от Трампа: http://hs-manacost.ru/trump/
+-- Наша группа в ВК: https://vk.com/manacost
+-- Перевод: Черничный Кнедлик - http://vk.cc/4g7UXh
+-- Продажа Бустеров: https://vk.com/hsboosters
+-- Оригинал видео: http://vk.cc/4g7Uge</media:description>
+   <media:community>
+    <media:starRating count="304" average="5.00" min="1" max="5"/>
+    <media:statistics views="62746"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:cN8U8vs_9NQ</id>
+  <yt:videoId>cN8U8vs_9NQ</yt:videoId>
+  <yt:channelId>UC4lGxBUu6EoVtzeE1q2lI1g</yt:channelId>
+  <title>Трамп обучает Hearthstone. Часть 3 - Друид.</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=cN8U8vs_9NQ"/>
+  <author>
+   <name>Manacost | Hearthstone </name>
+   <uri>https://www.youtube.com/channel/UC4lGxBUu6EoVtzeE1q2lI1g</uri>
+  </author>
+  <published>2015-10-07T10:14:04+00:00</published>
+  <updated>2026-10-04T10:42:08+00:00</updated>
+  <media:group>
+   <media:title>Трамп обучает Hearthstone. Часть 3 - Друид.</media:title>
+   <media:content url="https://www.youtube.com/v/cN8U8vs_9NQ?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i4.ytimg.com/vi/cN8U8vs_9NQ/hqdefault.jpg" width="480" height="360"/>
+   <media:description>-- Колоды и статья от Трампа: http://hs-manacost.ru/trump/
+-- Наша группа в ВК: https://vk.com/manacost
+-- Перевод: Черничный Кнедлик - http://vk.cc/4g7UXh
+-- Продажа Бустеров: https://vk.com/hsboosters
+-- Оригинал видео: http://vk.cc/4g7Uge</media:description>
+   <media:community>
+    <media:starRating count="364" average="5.00" min="1" max="5"/>
+    <media:statistics views="60180"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:RbD4_6EVZSI</id>
+  <yt:videoId>RbD4_6EVZSI</yt:videoId>
+  <yt:channelId>UC4lGxBUu6EoVtzeE1q2lI1g</yt:channelId>
+  <title>Трамп обучает Hearthstone. Часть 2 - Маг.</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=RbD4_6EVZSI"/>
+  <author>
+   <name>Manacost | Hearthstone </name>
+   <uri>https://www.youtube.com/channel/UC4lGxBUu6EoVtzeE1q2lI1g</uri>
+  </author>
+  <published>2015-10-04T12:24:41+00:00</published>
+  <updated>2026-11-21T14:18:18+00:00</updated>
+  <media:group>
+   <media:title>Трамп обучает Hearthstone. Часть 2 - Маг.</media:title>
+   <media:content url="https://www.youtube.com/v/RbD4_6EVZSI?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i3.ytimg.com/vi/RbD4_6EVZSI/hqdefault.jpg" width="480" height="360"/>
+   <media:description>-- Колоды и статья от Трампа: http://hs-manacost.ru/trump/
+-- Наша группа в ВК: https://vk.com/manacost
+-- Перевод: Черничный Кнедлик - http://vk.cc/4g7UXh
+-- Продажа Бустеров: https://vk.com/hsboosters
+-- Оригинал видео: http://vk.cc/4g7Uge</media:description>
+   <media:community>
+    <media:starRating count="632" average="5.00" min="1" max="5"/>
+    <media:statistics views="90422"/>
+   </media:community>
+  </media:group>
+ </entry>
+</feed>

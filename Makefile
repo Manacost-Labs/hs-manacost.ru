@@ -137,6 +137,7 @@ integration:
 	@bash ops/integration/card-changes.sh
 	@bash ops/integration/ad-slots.sh
 	@bash ops/integration/bg-games.sh
+	@bash ops/integration/bg-video.sh
 
 visual:
 	@RUN_VISUAL=1 ops/integration/run.sh
