@@ -11,6 +11,82 @@ OPTIMIZER = ROOT / "wordpress/mu-plugins/manacost-performance-optimizer.php"
 
 
 class PerformanceOptimizerTest(unittest.TestCase):
+    def test_guest_newspaper_home_places_responsive_hints_at_the_head_hook(self) -> None:
+        script = r'''
+        define('ABSPATH', '/');
+        define('MANACOST_MOBILE_LITE_ENABLED', 'disabled' !== $argv[2]);
+        define('MANACOST_DEFER_THIRD_PARTY_ENABLED', false);
+        define('MANACOST_NATIVE_THUMBNAILS_ENABLED', false);
+        define('MANACOST_BACKGROUND_PLACEHOLDER_ENABLED', false);
+        function add_action($hook, $callback, $priority = 10) { $GLOBALS['hooks'][$hook][$priority][] = $callback; }
+        function add_filter(...$args) {}
+        function is_admin() { return false; }
+        function is_user_logged_in() { return 'signed-in' === $GLOBALS['argv'][2]; }
+        function wp_doing_ajax() { return false; }
+        function is_feed() { return false; }
+        function is_preview() { return false; }
+        function is_robots() { return false; }
+        function is_trackback() { return false; }
+        function is_front_page() { return 'blog' !== $GLOBALS['argv'][2]; }
+        function is_home() { return true; }
+        function is_paged() { return 'paged' === $GLOBALS['argv'][2]; }
+        function get_template() { return 'other-theme' === $GLOBALS['argv'][2] ? 'other' : 'Newspaper_new'; }
+        function home_url() { return 'https://hs-manacost.ru'; }
+        function wp_parse_url($url, $part = -1) { return parse_url($url, $part); }
+        function esc_url($value) { return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }
+        function esc_attr($value) { return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }
+        function wp_generate_uuid4() { return '00000000-0000-4000-8000-000000000000'; }
+        require $argv[1];
+        $decoys = <<<'HTML'
+        <noscript><!-- </noscript><script>window.reviewProbe = '--></noscript><meta name=viewport content=width=980>';</script>
+        HTML;
+        $viewport = '<meta name="viewport" content="width=device-width, initial-scale=1.0">';
+        ob_start();
+        Manacost_Performance_Optimizer::start();
+        echo '<html><head>', $decoys, $viewport;
+        $head = $GLOBALS['hooks']['wp_head'] ?? [];
+        ksort($head);
+        if ('missing-hook' !== $argv[2]) {
+            foreach ($head as $callbacks) {
+                foreach ($callbacks as $callback) {
+                    $callback();
+                }
+            }
+        }
+        echo '</head><body>';
+        if ('no-grid' !== $argv[2]) {
+            echo '<div class="td-big-grid-flex"><a class="td-image-wrap" href="/article/">'
+               . '<span class="entry-thumb" data-bg="https://hs-manacost.ru/wp-content/uploads/cover-1068x542.jpg">'
+               . '</span></a></div>';
+        }
+        echo '</body></html>';
+        if (ob_get_level() > 1) ob_end_flush();
+        echo json_encode([ob_get_clean(), $decoys, $viewport, count($head)]);
+        '''
+        modes = ("guest", "signed-in", "paged", "blog", "other-theme", "missing-hook", "no-grid", "disabled")
+        for mode in modes:
+            with self.subTest(mode=mode):
+                result = subprocess.run(
+                    ["php", "-r", script, str(OPTIMIZER), mode],
+                    text=True, capture_output=True, check=True,
+                )
+                html, decoys, viewport, hook_count = json.loads(result.stdout)
+                self.assertIn(decoys + viewport, html)
+                self.assertNotIn("manacost-home-preload-anchor", html)
+                self.assertEqual(int(mode in {"guest", "missing-hook", "no-grid"}), hook_count)
+                for hint_id, source in (
+                    ("manacost-lcp-preload-mobile", "cover-696x353.jpg"),
+                    ("manacost-lcp-preload", "cover-1068x542.jpg"),
+                ):
+                    hint = f'<link id="{hint_id}"'
+                    if mode in {"no-grid", "disabled"}:
+                        self.assertNotIn(hint, html)
+                        continue
+                    self.assertEqual(1, html.count(hint))
+                    tag = html[html.index(hint):].split(">", 1)[0]
+                    self.assertIn(source + '"', tag)
+                    self.assertEqual(mode == "guest", html.index(hint) > html.index(viewport))
+
     def test_authenticated_home_promotes_covers_without_public_optimizations(self) -> None:
         script = r'''
         define('ABSPATH', '/');
