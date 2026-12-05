@@ -205,4 +205,10 @@
 		}
 	}, { passive: true });
 	window.addEventListener('scroll', hideTip, { passive: true });
+	// The pointer left the window.
+	document.addEventListener('pointerout', (event) => {
+		if (!event.relatedTarget) {
+			hideTip();
+		}
+	});
 })();

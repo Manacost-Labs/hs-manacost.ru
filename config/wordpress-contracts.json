@@ -2057,14 +2057,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/sync.php",
-        "line": 214
+        "line": 220
       },
       {
         "name": "hs_bg_games_feed",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-games/sync.php",
-        "line": 294
+        "line": 300
       },
       {
         "name": "hs_bg_games_pinned",
@@ -2078,14 +2078,21 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/embed.php",
-        "line": 120
+        "line": 102
+      },
+      {
+        "name": "hs_bg_games_pinned",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-games/embed.php",
+        "line": 130
       },
       {
         "name": "hs_bg_games_pinned",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-games/embed.php",
-        "line": 128
+        "line": 138
       },
       {
         "name": "hs_bg_video_disabled",

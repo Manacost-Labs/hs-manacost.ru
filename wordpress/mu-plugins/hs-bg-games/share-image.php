@@ -47,7 +47,7 @@ final class HS_BG_Games_Share_Image {
 		self::header( $image, $game );
 		self::board( $image, is_array( $game['final'] ?? null ) ? $game['final'] : array() );
 		self::picks( $image, is_array( $game['timewarp'] ?? null ) ? $game['timewarp'] : array() );
-		self::text( $image, 'medium', 17, self::PAD, 606, self::color( $image, 0xb9c6ce ), wp_parse_url( HS_BG_Games_Page::game_url( (string) $game['id'] ), PHP_URL_HOST ) . HS_BG_Games_Page::PATH . substr( (string) $game['id'], 0, 8 ) . '/' );
+		self::text( $image, 'medium', 17, self::PAD, 606, self::color( $image, 0xb9c6ce ), HS_BG_Games_Share::host() . HS_BG_Games_Page::PATH . substr( (string) $game['id'], 0, 8 ) . '/' );
 		return $image;
 	}
 

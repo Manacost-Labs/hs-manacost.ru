@@ -5,6 +5,7 @@ declare(strict_types=1);
 define('ABSPATH', '/');
 define('MINUTE_IN_SECONDS', 60);
 define('DAY_IN_SECONDS', 86400);
+define('HOUR_IN_SECONDS', 3600);
 
 $tmp = sys_get_temp_dir() . '/bg-games-test-' . getmypid();
 @mkdir($tmp);
@@ -93,10 +94,12 @@ final class Manacost_Koloda_API {
     public static string $explode = '';
     public static array $cards = [];
     public static array $early = [];
+    public static array $offsets = [];
     public static function get(string $path, array $query = []) {
         self::$calls[] = $path;
         if ($path === '/v1/battlegrounds/matches') {
-            return ['data' => ['data' => $GLOBALS['listing']], 'stale' => false];
+            self::$offsets[] = (int) ($query['offset'] ?? 0);
+            return ['data' => ['data' => array_slice($GLOBALS['listing'], (int) ($query['offset'] ?? 0), (int) ($query['limit'] ?? 100))], 'stale' => false];
         }
         if (preg_match('#^/v1/battlegrounds/matches/([0-9a-f-]{36})$#', $path, $m)) {
             if (in_array($m[1], self::$broken, true)) { return new WP_Error('koloda_http_500'); }
@@ -558,7 +561,28 @@ $v1['games'][0]['series'] = array_diff_key($v1['games'][0]['series'], ['v' => 1,
 $options[HS_BG_Games_Sync::OPTION] = $v1;
 HS_BG_Games_Sync::run(5, 0);
 check(HS_BG_Games_Sync::feed()['games'][0]['series']['v'] === HS_BG_Games_Summary::SERIES_VERSION && isset(HS_BG_Games_Sync::feed()['games'][0]['series']['triples']), 'Games with older series get the new statistics');
+$stuck = HS_BG_Games_Sync::feed();
+$stuck['games'][0]['series'] = ['stats' => [1]];
+$options[HS_BG_Games_Sync::OPTION] = $stuck;
+Manacost_Koloda_API::$broken = [$stuck['games'][0]['id']];
+$purged = [];
+$tries = [];
+for ($run = 0; $run < 4; $run++) {
+    $tries[] = HS_BG_Games_Sync::run(5, 0)['backfilled'];
+}
+check($tries === [0, 0, 0, 0] && HS_BG_Games_Sync::feed()['games'][0]['series_tries'] === 3 && $purged === [], 'A match that cannot be read is retried three times, is not counted and purges nothing');
+Manacost_Koloda_API::$broken = [];
 check(!in_array('/v1/battlegrounds/matches/' . $old['games'][0]['id'] . '/replay', Manacost_Koloda_API::$calls, true), 'Backfill reads only the match JSON');
+$long = [];
+for ($i = 0; $i < 150; $i++) {
+    $long[] = ['review_id' => sprintf('%08x-0000-4000-8000-000000000000', 0x70000000 + $i), 'has_replay' => true, 'has_post_match' => true];
+}
+$listing = $long;
+Manacost_Koloda_API::$offsets = [];
+$candidates = (new ReflectionMethod(HS_BG_Games_Sync::class, 'candidates'))->invoke(null, 3);
+check(count($candidates) === 150 && Manacost_Koloda_API::$offsets === [0, 100], 'Older list pages are read until a short page: ' . json_encode(Manacost_Koloda_API::$offsets));
+Manacost_Koloda_API::$offsets = [];
+check(count((new ReflectionMethod(HS_BG_Games_Sync::class, 'candidates'))->invoke(null, 1)) === 100 && Manacost_Koloda_API::$offsets === [0], 'A full feed reads only the newest page');
 $early_id = '66666666-6666-4666-8666-666666666666';
 $listing = [['review_id' => $early_id, 'has_replay' => true, 'has_post_match' => true]];
 Manacost_Koloda_API::$early = [$early_id];
@@ -632,12 +656,22 @@ HS_BG_Games_Share_Image::draw($game);
 check($GLOBALS['remote'] === [], 'Kept art is not fetched again');
 $GLOBALS['remote_response'] = ['code' => 200, 'headers' => ['content-type' => 'text/html'], 'body' => '<html>'];
 check(HS_BG_Games_Share::art('BG99_NEW', 256) === null && !is_file(WP_CONTENT_DIR . '/cache/hs-bg-games/art/256/BG99_NEW.webp'), 'A non-image answer is not kept');
+$GLOBALS['remote'] = [];
+$GLOBALS['remote_response'] = ['code' => 200, 'headers' => ['content-type' => 'image/webp'], 'body' => $webp];
+check(HS_BG_Games_Share::art('BG99_NEW', 256) === null && $GLOBALS['remote'] === [], 'Missing art is not asked for again for a while');
 check(HS_BG_Games_Share::art('../etc', 256) === null, 'Only card ids are fetched');
 $started->setValue(null, time() - 60);
 $GLOBALS['remote'] = [];
 check(HS_BG_Games_Share::art('BG99_LATE', 256) === null && $GLOBALS['remote'] === [], 'No downloads past the drawing budget');
 touch(WP_CONTENT_DIR . '/cache/hs-bg-games/art/256/BG27_556_G.webp', time() - 40 * 86400);
-check(HS_BG_Games_Share::cleanup(100) === 1 && !is_file(WP_CONTENT_DIR . '/cache/hs-bg-games/art/256/BG27_556_G.webp'), 'Art unused for a month is removed');
+$kept_picture = HS_BG_Games_Share::path($game);
+file_put_contents($kept_picture, 'jpg');
+touch($kept_picture, time() - 40 * 86400);
+file_put_contents(WP_CONTENT_DIR . '/cache/hs-bg-games/aaaaaaaa-0123456789abcdef.jpg', 'jpg');
+file_put_contents(WP_CONTENT_DIR . '/cache/hs-bg-games/x.jpg.ab12.tmp', 'part');
+touch(WP_CONTENT_DIR . '/cache/hs-bg-games/x.jpg.ab12.tmp', time() - 7200);
+check(HS_BG_Games_Share::cleanup([$game]) === 3 && is_file($kept_picture) && !is_file(WP_CONTENT_DIR . '/cache/hs-bg-games/aaaaaaaa-0123456789abcdef.jpg') && !is_file(WP_CONTENT_DIR . '/cache/hs-bg-games/art/256/BG27_556_G.webp'), 'Cleanup keeps pictures of kept games, removes others, old art and leftovers');
+check(str_ends_with(HS_BG_Games_Share::path($game), '.jpg') && HS_BG_Games_Share::path($game) !== HS_BG_Games_Share::path(['hero' => 'TB_BaconShop_HERO_36'] + $game), 'The picture key follows the drawn data');
 unset($GLOBALS['remote_response']);
 
 echo "PASS\n";

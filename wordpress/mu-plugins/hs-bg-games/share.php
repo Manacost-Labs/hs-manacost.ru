@@ -24,6 +24,8 @@ final class HS_BG_Games_Share {
 	private const BUDGET    = 15;
 	private const KEEP_DAYS = 30;
 	private const LOCK_TTL  = 60;
+	private const MISSES    = 'hs_bg_games_share_missing';
+	private const MISS_TTL  = 21600;
 
 	/**
 	 * Start of the current drawing, for the art budget.
@@ -71,7 +73,8 @@ final class HS_BG_Games_Share {
 	 */
 	public static function serve( array $game ): void {
 		$file  = self::path( $game );
-		$bytes = is_file( $file ) ? (string) file_get_contents( $file ) : self::create( $game, $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local cache file.
+		$kept  = is_file( $file );
+		$bytes = $kept ? (string) file_get_contents( $file ) : self::create( $game, $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local cache file.
 		if ( '' === $bytes ) {
 			status_header( 503 );
 			header( 'Retry-After: 30' );
@@ -81,7 +84,8 @@ final class HS_BG_Games_Share {
 		status_header( 200 );
 		header( 'Content-Type: image/jpeg' );
 		header( 'Content-Length: ' . strlen( $bytes ) );
-		header( 'Cache-Control: public, max-age=86400' );
+		// A picture drawn without some art is not kept: caches must not hold it either.
+		header( 'Cache-Control: ' . ( $kept || is_file( $file ) ? 'public, max-age=86400' : 'no-store' ) );
 		header( 'Content-Disposition: inline; filename="' . self::filename( $game ) . '"' );
 		header( 'X-Content-Type-Options: nosniff' );
 		echo $bytes; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JPEG bytes.
@@ -140,7 +144,7 @@ final class HS_BG_Games_Share {
 		}
 		$size = 512 === $size ? 512 : 256;
 		$file = self::dir() . '/art/' . $size . '/' . $card . '.webp';
-		if ( ! is_file( $file ) && ! self::download( self::ART_HOST . $size . 'x/' . rawurlencode( $card ) . '.webp', $file ) ) {
+		if ( ! is_file( $file ) && ! self::fetch( $card, $size, $file ) ) {
 			self::$missing = true;
 			return null;
 		}
@@ -154,15 +158,34 @@ final class HS_BG_Games_Share {
 	}
 
 	/**
+	 * Download art unless it was missing a short while ago; a failed download is remembered for six hours.
+	 *
+	 * @param string $card Card id.
+	 * @param int    $size 256 or 512.
+	 * @param string $file Cache file.
+	 */
+	private static function fetch( string $card, int $size, string $file ): bool {
+		$misses = get_transient( self::MISSES );
+		$misses = is_array( $misses ) ? $misses : array();
+		if ( (int) ( $misses[ $card ] ?? 0 ) > time() || time() - self::$started > self::BUDGET ) {
+			return false;
+		}
+		if ( self::download( self::ART_HOST . $size . 'x/' . rawurlencode( $card ) . '.webp', $file ) ) {
+			return true;
+		}
+		$misses[ $card ] = time() + self::MISS_TTL;
+		$misses          = array_filter( $misses, static fn( $until ): bool => (int) $until > time() );
+		set_transient( self::MISSES, array_slice( $misses, -500, null, true ), self::MISS_TTL );
+		return false;
+	}
+
+	/**
 	 * Download one art file into the cache.
 	 *
 	 * @param string $url  HearthstoneJSON address.
 	 * @param string $file Cache file.
 	 */
 	private static function download( string $url, string $file ): bool {
-		if ( time() - self::$started > self::BUDGET ) {
-			return false;
-		}
 		$response = wp_safe_remote_get(
 			$url,
 			array(
@@ -187,22 +210,38 @@ final class HS_BG_Games_Share {
 	}
 
 	/**
-	 * Remove pictures and art not used for a month (called by the import job, a bounded number per run).
+	 * Remove pictures of games no longer stored or pinned (and outdated drawings), art downloaded more than a
+	 * month ago (fetched again when a new picture needs it) and leftovers of interrupted writes.
 	 *
-	 * @param int $limit Files to check.
+	 * @param list<array<string, mixed>> $games Stored and pinned games.
 	 */
-	public static function cleanup( int $limit ): int {
-		$removed = 0;
-		$before  = time() - self::KEEP_DAYS * DAY_IN_SECONDS;
-		$files   = array_merge( (array) glob( self::dir() . '/*.jpg' ), (array) glob( self::dir() . '/art/*/*.webp' ), (array) glob( self::dir() . '/*.tmp' ), (array) glob( self::dir() . '/art/*/*.tmp' ) );
-		foreach ( array_slice( array_filter( $files, 'is_string' ), 0, $limit ) as $file ) {
-			$time = filemtime( $file );
-			if ( false !== $time && $time < $before ) {
-				wp_delete_file( $file );
-				++$removed;
+	public static function cleanup( array $games ): int {
+		$keep  = array_flip( array_map( array( self::class, 'path' ), $games ) );
+		$files = array();
+		foreach ( (array) glob( self::dir() . '/*.jpg' ) as $file ) {
+			$files[ (string) $file ] = ! isset( $keep[ (string) $file ] );
+		}
+		foreach ( array(
+			'/art/*/*.webp' => self::KEEP_DAYS * DAY_IN_SECONDS,
+			'/*.tmp'        => HOUR_IN_SECONDS,
+			'/art/*/*.tmp'  => HOUR_IN_SECONDS,
+		) as $pattern => $age ) {
+			foreach ( (array) glob( self::dir() . $pattern ) as $file ) {
+				$time                    = filemtime( (string) $file );
+				$files[ (string) $file ] = false !== $time && $time < time() - $age;
 			}
 		}
+		$removed = 0;
+		foreach ( array_keys( array_filter( $files ) ) as $file ) {
+			wp_delete_file( (string) $file );
+			++$removed;
+		}
 		return $removed;
+	}
+
+	/** Host printed on pictures: always the primary site, whichever host drew them. */
+	public static function host(): string {
+		return defined( 'MANACOST_PRIMARY_HOST' ) ? (string) constant( 'MANACOST_PRIMARY_HOST' ) : (string) wp_parse_url( home_url(), PHP_URL_HOST );
 	}
 
 	/**
@@ -210,8 +249,13 @@ final class HS_BG_Games_Share {
 	 *
 	 * @param array<string, mixed> $game Stored game.
 	 */
-	private static function path( array $game ): string {
-		$drawn = array( self::VERSION, $game['id'], $game['hero'], $game['rating'], $game['tribe'], $game['turns'], $game['played_at'], $game['final'], $game['timewarp'] );
+	public static function path( array $game ): string {
+		$names = array( HS_BG_Games_Render::hero_name( $game ) );
+		foreach ( is_array( $game['timewarp'] ?? null ) ? $game['timewarp'] : array() as $pick ) {
+			$names[] = is_array( $pick ) ? HS_BG_Games_Render::chrono_name( (string) ( $pick['id'] ?? '' ) ) : '';
+		}
+		// Names resolved later (catalog) and the printed host change the picture, so they are part of its key.
+		$drawn = array( self::VERSION, self::host(), $names, $game['id'], $game['hero'], $game['rating'], $game['tribe'], $game['turns'], $game['played_at'], $game['final'], $game['timewarp'] );
 		return self::dir() . '/' . substr( (string) $game['id'], 0, 8 ) . '-' . substr( hash( 'sha256', (string) wp_json_encode( $drawn ) ), 0, 16 ) . '.jpg';
 	}
 

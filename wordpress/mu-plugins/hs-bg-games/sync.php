@@ -137,8 +137,8 @@ final class HS_BG_Games_Sync {
 			if ( $stats['added'] + $stats['backfilled'] > 0 ) {
 				HS_BG_Games_Page::purge();
 			}
-			// Share pictures and their art not used for a month.
-			HS_BG_Games_Share::cleanup( 300 );
+			// Pictures of games no longer kept, and art downloaded a month ago.
+			HS_BG_Games_Share::cleanup( array_merge( $feed['games'], HS_BG_Games_Embed::all() ) );
 		} finally {
 			self::unlock();
 		}
@@ -154,23 +154,29 @@ final class HS_BG_Games_Sync {
 	 * @param int                                                                                $started Run start time.
 	 */
 	private static function backfill( array &$feed, array $listed, int $started ): int {
-		$done = 0;
+		$asked  = 0;
+		$filled = 0;
 		foreach ( $feed['games'] as $index => $game ) {
 			$version = is_array( $game['series'] ?? null ) ? (int) ( $game['series']['v'] ?? 1 ) : 0;
-			if ( $version >= HS_BG_Games_Summary::SERIES_VERSION || ! is_int( $game['turns'] ?? null ) || $done >= self::BACKFILL || time() - $started > self::BUDGET ) {
+			$tries   = (int) ( $game['series_tries'] ?? 0 );
+			if ( $version >= HS_BG_Games_Summary::SERIES_VERSION || $tries >= self::MAX_ATTEMPTS || ! is_int( $game['turns'] ?? null ) || $asked >= self::BACKFILL || time() - $started > self::BUDGET ) {
 				continue;
 			}
 			$match = Manacost_Koloda_API::get( '/v1/battlegrounds/matches/' . (string) $game['id'], array(), 300 );
-			++$done;
-			// A failed read is retried by a later run; the stored game keeps rendering without charts.
-			if ( ! is_wp_error( $match ) && is_array( $match['data']['data'] ?? null ) ) {
-				$feed['games'][ $index ]['series'] = HS_BG_Games_Summary::series_of( $match['data']['data'] + array( 'turns' => $game['turns'] ) );
+			++$asked;
+			// A failed read is retried by the next runs, three times at most; the game keeps rendering meanwhile.
+			if ( is_wp_error( $match ) || ! is_array( $match['data']['data'] ?? null ) ) {
+				$feed['games'][ $index ]['series_tries'] = $tries + 1;
+				continue;
 			}
+			$feed['games'][ $index ]['series'] = HS_BG_Games_Summary::series_of( $match['data']['data'] + array( 'turns' => $game['turns'] ) );
+			unset( $feed['games'][ $index ]['series_tries'] );
+			++$filled;
 		}
-		if ( $done > 0 ) {
+		if ( $asked > 0 ) {
 			self::save( $feed, $listed );
 		}
-		return $done;
+		return $filled;
 	}
 
 	/**

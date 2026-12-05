@@ -94,6 +94,16 @@ final class HS_BG_Games_Embed {
 	}
 
 	/**
+	 * Every pinned game.
+	 *
+	 * @return list<array<string, mixed>>
+	 */
+	public static function all(): array {
+		$pinned = get_option( self::OPTION, array() );
+		return array_values( array_filter( is_array( $pinned ) ? $pinned : array(), static fn( $game ): bool => is_array( $game ) && is_string( $game['id'] ?? null ) ) );
+	}
+
+	/**
 	 * A game of the feed or a pinned one.
 	 *
 	 * @param string $slug Short id.
