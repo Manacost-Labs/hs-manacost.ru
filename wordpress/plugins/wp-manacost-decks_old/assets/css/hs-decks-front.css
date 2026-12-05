@@ -2688,6 +2688,12 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard {
 html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
     color: #e59bbb;
 }
+@media (forced-colors: active) {
+    .deck-card .deck-list-card-art::before {
+        border: 2px solid CanvasText;
+        box-shadow: none;
+    }
+}
 .deck-card .deck-list-sideboard .deck-list-card-face {
     width: 30px;
     height: 30px;

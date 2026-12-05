@@ -633,11 +633,19 @@ class HS_Decks_Manager {
         $result['curve'] = $has_mana ? $curve : array();
 
         // Карты вне колоды (модули Зиллиакса, группа E.T.C.) — отдельно, в кривую не входят.
+        $owner_names = array();
+        foreach ($result['cards'] as $card) {
+            $owner_names[(int) $card['dbf_id']] = (string) $card['name'];
+        }
         $sideboards = isset($decoded['sideboards']) && is_array($decoded['sideboards']) ? $decoded['sideboards'] : array();
         foreach ($sideboards as $owner_id => $owner_cards) {
+            if (!isset($owner_names[(int) $owner_id])) {
+                continue;
+            }
             foreach ((array) $owner_cards as $dbf_id => $count) {
                 $card = $this->get_tooltip_card_data($dbf_id);
-                if (empty($card)) {
+                // Косметический облик владельца (у Зиллиакса — TOY_330t*) называется так же, как он сам: это не модуль.
+                if (empty($card) || (string) $card['name'] === $owner_names[(int) $owner_id]) {
                     continue;
                 }
                 $card['count'] = (int) $count;
@@ -736,7 +744,7 @@ class HS_Decks_Manager {
             $label = 'Группа';
         }
 
-        $html = '<span class="deck-list-sideboard" title="' . esc_attr($label . ' · ' . $owner_name) . '">'
+        $html = '<span class="deck-list-sideboard">'
             . '<span class="deck-list-sideboard-label" aria-hidden="true">' . esc_html($label) . '</span>'
             . '<span class="screen-reader-text">' . esc_html($label . ' для «' . $owner_name . '»:') . '</span>';
         foreach ($cards as $card) {

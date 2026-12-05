@@ -154,8 +154,10 @@ class Unified_HS_Deckstring_Helper {
         $class_key = self::class_from_heroes($heroes);
         $class_terms = self::class_term_names();
         $mode_terms = self::format_term_names();
-        $cards = self::read_card_blocks($binary, $offset);
-        $sideboards = self::read_sideboards($binary, $offset);
+        $complete = false;
+        $cards = self::read_card_blocks($binary, $offset, $complete);
+        // Сайдборд читаем только после целиком разобранной колоды: иначе хвост основных блоков примет вид сайдборда.
+        $sideboards = $complete ? self::read_sideboards($binary, $offset) : array();
 
         return array(
             'version' => $version,
@@ -170,8 +172,9 @@ class Unified_HS_Deckstring_Helper {
         );
     }
 
-    private static function read_card_blocks($binary, &$offset) {
+    private static function read_card_blocks($binary, &$offset, &$complete = false) {
         $cards = array();
+        $complete = false;
 
         foreach (array(1, 2) as $quantity) {
             $count = self::read_varint($binary, $offset);
@@ -199,6 +202,7 @@ class Unified_HS_Deckstring_Helper {
             }
             self::add_card_count($cards, $dbf_id, $quantity);
         }
+        $complete = true;
 
         return $cards;
     }
@@ -206,6 +210,8 @@ class Unified_HS_Deckstring_Helper {
     /**
      * Сайдборд deckstring (HearthSim): флаг, затем блоки x1 и x2 из пар
      * «карта, владелец» и блок xN из троек «карта, число, владелец».
+     *
+     * Битый или обрезанный сайдборд отбрасывается целиком.
      *
      * @return array<int, array<int, int>> dbf владельца → [dbf карты → число].
      */
@@ -218,14 +224,14 @@ class Unified_HS_Deckstring_Helper {
         foreach (array(1, 2, 0) as $quantity) {
             $count = self::read_varint($binary, $offset);
             if ($count === null || $count < 0 || $count > 60) {
-                return $sideboards;
+                return array();
             }
             for ($i = 0; $i < $count; $i++) {
                 $dbf_id = self::read_varint($binary, $offset);
                 $copies = $quantity === 0 ? self::read_varint($binary, $offset) : $quantity;
                 $owner_id = self::read_varint($binary, $offset);
                 if ($dbf_id === null || $dbf_id <= 0 || $owner_id === null || $owner_id <= 0 || $copies === null || $copies <= 0 || $copies > 30) {
-                    return $sideboards;
+                    return array();
                 }
                 if (!isset($sideboards[$owner_id])) {
                     $sideboards[$owner_id] = array();
