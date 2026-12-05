@@ -119,9 +119,11 @@
 			body.querySelector('.hs-bgg-card__name a')?.focus({ preventScroll: true });
 			return;
 		}
-		// The same address can also sit in the closed hero list (hidden, not focusable): prefer the selected option.
-		const same = [...body.querySelectorAll(LINKS)]
-			.filter((link) => link.href === focus && !link.closest('details:not([open])'))
+		// Look in the group of the clicked option first: «Любой» and «Все типы» can share one address. The same
+		// address can also sit in the closed hero list (hidden, not focusable): prefer the selected option.
+		const group = body.querySelectorAll('.hs-bgg-filter')[focus.group];
+		const same = [...(group || body).querySelectorAll('a')]
+			.filter((link) => link.href === focus.href && !link.closest('details:not([open])'))
 			.sort((left, right) => Number(right.hasAttribute('aria-current')) - Number(left.hasAttribute('aria-current')))[0];
 		(same || body.querySelector('.hs-bgg-filters__summary a, .hs-bgg-drop__toggle'))?.focus({ preventScroll: true });
 	}
@@ -137,7 +139,8 @@
 		}
 		event.preventDefault();
 		link.closest('details')?.removeAttribute('open');
-		load(url, true, link.closest('.hs-bgg-pager') ? 'page' : link.href);
+		const groups = [...root.querySelectorAll('.hs-bgg-filter')];
+		load(url, true, link.closest('.hs-bgg-pager') ? 'page' : { href: link.href, group: groups.indexOf(link.closest('.hs-bgg-filter')) });
 	});
 
 	try {
@@ -147,8 +150,20 @@
 	}
 	window.addEventListener('popstate', () => {
 		const url = feedUrl(window.location.href);
-		if (url && url.pathname + url.search !== shown) {
-			load(url, false, '');
+		if (!url) {
+			return;
 		}
+		if (url.pathname + url.search !== shown) {
+			load(url, false, '');
+			return;
+		}
+		// Back and forward again before the answer: keep what is shown.
+		if (controller) {
+			controller.abort();
+			controller = null;
+		}
+		const body = root.querySelector('.hs-bgg-body');
+		body?.removeAttribute('aria-busy');
+		body?.classList.remove('is-loading');
 	});
 })();

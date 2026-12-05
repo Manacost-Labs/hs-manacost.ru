@@ -6,8 +6,9 @@
 (() => {
 	'use strict';
 
-	// Only signed-in visitors ask; buttons may also arrive later with a filtered feed (filters.js).
-	if (!document.body.classList.contains('logged-in') || !document.getElementById('hs-bg-games') && !document.querySelector('.hs-bgg-embed')) {
+	// Only signed-in visitors on the feed or a game page ask (articles have no shortcode buttons); buttons may also
+	// arrive later with a filtered feed (filters.js).
+	if (!document.body.classList.contains('logged-in') || !document.getElementById('hs-bg-games')) {
 		return;
 	}
 
