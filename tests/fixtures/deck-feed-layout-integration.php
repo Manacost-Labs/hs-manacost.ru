@@ -153,15 +153,16 @@ delete_option(Unified_HS_Twitch_Directory::OPTION);
 Unified_HS_Twitch_Directory::flush_runtime_cache();
 $twitch_cache_before = HS_Decks_Manager::get_decks_cache_version();
 hs_integration_assert(Unified_HS_Twitch_Directory::refresh() === true, 'twitch directory refresh failed');
-hs_integration_assert(count($twitch_api_calls) === 1 && strpos($twitch_api_calls[0], 'limit=100') !== false, 'twitch directory must read one short page');
+hs_integration_assert(
+    count($twitch_api_calls) === 1 && $twitch_api_calls[0] === 'https://api.kolodahearthstone.com/v1/hsguru/streamers?limit=100&offset=0',
+    'twitch directory must read one short page'
+);
 hs_integration_assert(HS_Decks_Manager::get_decks_cache_version() > $twitch_cache_before, 'a new twitch directory must refresh cached feed html');
 hs_integration_assert(Unified_HS_Twitch_Directory::login_for_name('pizzahs') === 'pizzahs', 'directory login lookup failed');
 hs_integration_assert(Unified_HS_Twitch_Directory::login_for_name('小苏雨') === 'xiaosuyu_hs', 'directory display name lookup failed');
 hs_integration_assert(Unified_HS_Twitch_Directory::login_for_name('Broken') === '', 'directory kept an invalid login');
 // An outage keeps the last good directory.
 $twitch_api_mode = 'fail';
-// Drop the fresh API cache so the next refresh really reaches the failing endpoint.
-delete_transient('hs_koloda_' . hash('sha256', 'https://api.kolodahearthstone.com/v1/hsguru/streamers?limit=100&offset=0'));
 hs_integration_assert(Unified_HS_Twitch_Directory::refresh() === false, 'failed twitch refresh must report failure');
 Unified_HS_Twitch_Directory::flush_runtime_cache();
 hs_integration_assert(Unified_HS_Twitch_Directory::login_for_name('PizzaHS') === 'pizzahs', 'failed twitch refresh wiped the directory');

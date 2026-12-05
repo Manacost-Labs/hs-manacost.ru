@@ -5,9 +5,10 @@
  * Логин берётся только из проверенных данных, а не угадывается по имени:
  *  1. мета `_deck_twitch_login`, которую импорт (Deckview) передаёт для колод
  *     стримеров HSReplay;
- *  2. справочник стримеров HSGuru из Data API (`/v1/hsguru/streamers`):
- *     имя на сайте → Twitch-логин. Справочник обновляется по WP-cron и хранится
- *     в неавтозагружаемой опции; рендер карточки в сеть не ходит.
+ *  2. справочник стримеров HSGuru из публичного Data API
+ *     (`api.kolodahearthstone.com/v1/hsguru/streamers`): имя на сайте →
+ *     Twitch-логин. Справочник обновляется по WP-cron и хранится в
+ *     неавтозагружаемой опции; рендер карточки в сеть не ходит.
  * Нет логина — имя остаётся обычным текстом.
  */
 
@@ -20,7 +21,8 @@ class Unified_HS_Twitch_Directory {
     const OPTION = 'hs_decks_twitch_directory';
     const UPDATED_ACTION = 'unified_hs_twitch_directory_updated';
     const META_KEY = '_deck_twitch_login';
-    const API_PATH = '/v1/hsguru/streamers';
+    const API_URL = 'https://api.kolodahearthstone.com/v1/hsguru/streamers';
+    const MAX_BODY = 2097152;
     const PAGE_SIZE = 100;
     const MAX_PAGES = 30;
     const CHANNEL_BASE = 'https://www.twitch.tv/';
@@ -96,21 +98,9 @@ class Unified_HS_Twitch_Directory {
      * прежние данные, чтобы сбой Data API не убирал ссылки с карточек.
      */
     public static function refresh() {
-        if (!class_exists('Manacost_Koloda_API')) {
-            return false;
-        }
-
         $rows = array();
         for ($page = 0; $page < self::MAX_PAGES; $page++) {
-            $result = Manacost_Koloda_API::get(
-                self::API_PATH,
-                array('limit' => self::PAGE_SIZE, 'offset' => $page * self::PAGE_SIZE),
-                HOUR_IN_SECONDS
-            );
-            if (is_wp_error($result) || !empty($result['stale'])) {
-                return false;
-            }
-            $data = isset($result['data']['data']) && is_array($result['data']['data']) ? $result['data']['data'] : null;
+            $data = self::fetch_page($page * self::PAGE_SIZE);
             if ($data === null) {
                 return false;
             }
@@ -169,6 +159,30 @@ class Unified_HS_Twitch_Directory {
         }
 
         return $names;
+    }
+
+    /**
+     * Одна страница справочника; null — сеть, статус, тип или JSON не те.
+     *
+     * @return array<int, mixed>|null
+     */
+    private static function fetch_page($offset) {
+        $response = wp_safe_remote_get(
+            add_query_arg(array('limit' => self::PAGE_SIZE, 'offset' => absint($offset)), self::API_URL),
+            array(
+                'timeout' => 10,
+                'redirection' => 0,
+                'limit_response_size' => self::MAX_BODY,
+                'headers' => array('Accept' => 'application/json'),
+                'user-agent' => 'hs-manacost-decks/1.0 (+https://hs-manacost.ru)',
+            )
+        );
+        if (is_wp_error($response) || (int) wp_remote_retrieve_response_code($response) !== 200) {
+            return null;
+        }
+
+        $data = json_decode((string) wp_remote_retrieve_body($response), true);
+        return is_array($data) && isset($data['data']) && is_array($data['data']) ? $data['data'] : null;
     }
 
     /** Сбрасывает кэш процесса; нужен тестам после записи опции. */

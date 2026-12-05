@@ -508,7 +508,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-twitch-directory.php",
-        "line": 71
+        "line": 73
       },
       {
         "name": "_deck_winrate",
@@ -2358,14 +2358,14 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-twitch-directory.php",
-        "line": 136
+        "line": 126
       },
       {
         "name": "hs_decks_twitch_directory",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-twitch-directory.php",
-        "line": 181
+        "line": 195
       },
       {
         "name": "hs_feedback_notify_email",
@@ -4704,7 +4704,7 @@
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-twitch-directory.php",
-        "line": 50
+        "line": 52
       }
     ],
     "capabilities": [
@@ -5504,7 +5504,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-twitch-directory.php",
-        "line": 43
+        "line": 45
       },
       {
         "name": "edit_user",
