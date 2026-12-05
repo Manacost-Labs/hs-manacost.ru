@@ -16,10 +16,10 @@ if ( ! $post instanceof WP_Post || 'publish' !== $post->post_status ) {
 	$fail( 'The article was published' );
 }
 $content = $post->post_content;
-if ( 2 !== substr_count( $content, 'class="hs-page-promo ' ) ) {
-	$fail( 'Two blocks are stored: ' . $content );
+if ( 3 !== substr_count( $content, 'class="hs-page-promo ' ) ) {
+	$fail( 'Three blocks are stored: ' . $content );
 }
-foreach ( array( 'top-decks' => 'banner', 'vip' => 'plaque' ) as $key => $layout ) {
+foreach ( array( 'top-decks' => 'banner', 'news' => 'plaque', 'vip' => 'plaque' ) as $key => $layout ) {
 	$page = HS_Page_Promos_Pages::get( $key );
 	if ( 1 !== preg_match( '#<div class="hs-page-promo hs-page-promo--' . $layout . '" data-hs-page="' . $key . '">(.*?)</div>#s', $content, $match ) ) {
 		$fail( "$key/$layout block is stored as one div" );
@@ -28,6 +28,9 @@ foreach ( array( 'top-decks' => 'banner', 'vip' => 'plaque' ) as $key => $layout
 	$needles = array(
 		'href="' . home_url( $page['path'] ) . '"',
 		'target="_blank"',
+		'rel="noopener"',
+		'alt=""',
+		'aria-hidden="true"',
 		'class="hs-page-promo__art"',
 		'hs-page-promos/art/',
 		'object-position: ' . $page['focus'] . '% 50%',

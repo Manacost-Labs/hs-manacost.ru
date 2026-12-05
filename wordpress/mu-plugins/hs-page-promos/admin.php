@@ -47,7 +47,7 @@ final class HS_Page_Promos_Admin {
 		if ( 'content' !== $editor_id || ! self::document() ) {
 			return;
 		}
-		echo '<button type="button" class="button hs-page-promos-open"><span class="dashicons dashicons-megaphone" aria-hidden="true"></span> ' . esc_html__( 'Баннер раздела', 'hs-page-promos' ) . '</button>';
+		echo '<button type="button" class="button hs-page-promos-open"><span class="dashicons dashicons-cover-image" aria-hidden="true"></span> ' . esc_html__( 'Баннер раздела', 'hs-page-promos' ) . '</button>';
 	}
 
 	/** The same button in the block editor's meta-box area. */
@@ -71,9 +71,9 @@ final class HS_Page_Promos_Admin {
 			return;
 		}
 		$block = use_block_editor_for_post( $post );
-		wp_enqueue_style( 'hs-page-promos', HS_Page_Promos_Render::css_url(), array(), HS_Page_Promos_Render::VERSION );
-		wp_enqueue_style( 'hs-page-promos-editor', plugins_url( 'editor.css', __FILE__ ), array( 'hs-page-promos' ), HS_Page_Promos_Render::VERSION );
-		wp_enqueue_script( 'hs-page-promos-editor', plugins_url( 'editor.js', __FILE__ ), $block ? array( 'wp-blocks', 'wp-data', 'wp-block-editor' ) : array(), HS_Page_Promos_Render::VERSION, true );
+		wp_enqueue_style( 'hs-page-promos', HS_Page_Promos_Render::css_url(), array(), HS_Page_Promos_Render::asset_version( 'promo.css' ) );
+		wp_enqueue_style( 'hs-page-promos-editor', plugins_url( 'editor.css', __FILE__ ), array( 'hs-page-promos' ), HS_Page_Promos_Render::asset_version( 'editor.css' ) );
+		wp_enqueue_script( 'hs-page-promos-editor', plugins_url( 'editor.js', __FILE__ ), $block ? array( 'wp-blocks', 'wp-data', 'wp-block-editor' ) : array(), HS_Page_Promos_Render::asset_version( 'editor.js' ), true );
 		wp_localize_script(
 			'hs-page-promos-editor',
 			'hsPagePromos',

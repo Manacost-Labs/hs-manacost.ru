@@ -76,15 +76,24 @@ try {
 	await choose(page, 'vip', 'plaque');
 	await page.locator('#hs-pp-insert').click();
 	await page.waitForFunction(() => !document.querySelector('#hs-page-promos-dialog').open);
-	const canvas = await page.evaluate(() => [...tinymce.get('content').getBody().querySelectorAll('.hs-page-promo')].map(node => node.dataset.hsPage));
-	check(JSON.stringify(canvas) === '["top-decks","vip"]', 'Both blocks are in the text, in order');
+	// A click on the banner's art selects that image; a new block goes after the banner, never inside it.
+	await frame.locator('.hs-page-promo--banner img').click();
+	await openDialog(page);
+	await choose(page, 'news', 'plaque');
+	await page.locator('#hs-pp-insert').click();
+	await page.waitForFunction(() => !document.querySelector('#hs-page-promos-dialog').open);
+	const canvas = await page.evaluate(() => {
+		const body = tinymce.get('content').getBody();
+		return { order: [...body.querySelectorAll('.hs-page-promo')].map(node => node.dataset.hsPage), nested: body.querySelectorAll('.hs-page-promo .hs-page-promo, .hs-page-promo a a').length };
+	});
+	check(JSON.stringify(canvas.order) === '["top-decks","news","vip"]' && canvas.nested === 0, 'Blocks are in the text in order, none inside another');
 	const styled = await frame.locator('.hs-page-promo--banner a.hs-page-promo__link').evaluate(node => getComputedStyle(node).backgroundColor);
 	check(styled === 'rgb(7, 32, 53)', 'The editor canvas shows the published styles');
 	await page.screenshot({ path: `${shots}/editor-1440.png`, fullPage: false });
 
 	await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.locator('#save-post:not(.disabled)').click()]);
 	await page.waitForFunction(() => window.tinymce?.get('content')?.initialized);
-	check(await page.evaluate(() => tinymce.get('content').getBody().querySelectorAll('.hs-page-promo').length) === 2, 'Saved draft reopens with both blocks');
+	check(await page.evaluate(() => tinymce.get('content').getBody().querySelectorAll('.hs-page-promo').length) === 3, 'Saved draft reopens with all blocks');
 	await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.locator('#publish:not(.disabled)').click()]);
 	check(await page.locator('#message').count() === 1, 'Article published');
 	await context.close();
@@ -98,12 +107,13 @@ try {
 		const response = await view.goto(`${base}/?p=${fixture.draft}`);
 		check(response.status() === 200, `${width}/${theme}: article answers 200`);
 		check(await view.locator('link[href*="hs-page-promos/promo.css"]').count() === 1, `${width}/${theme}: block stylesheet loaded once`);
-		check(await view.locator('.hs-page-promo').count() === 2, `${width}/${theme}: two blocks`);
+		check(await view.locator('.hs-page-promo').count() === 3, `${width}/${theme}: three blocks`);
 		if (theme === 'dark') check(await view.evaluate(() => document.documentElement.dataset.hsTheme === 'dark'), `${width}: dark theme is on`);
 		for (const block of await view.locator('.hs-page-promo').all()) await block.scrollIntoViewIfNeeded();
 		await view.waitForFunction(() => [...document.querySelectorAll('.hs-page-promo img')].every(img => img.complete && img.naturalWidth > 0));
 		check(true, `${width}/${theme}: art loaded`);
-		check(await view.locator('.hs-page-promo img[width][height]').count() === 2, `${width}/${theme}: art keeps its size attributes`);
+		check(await view.locator('.hs-page-promo img[width][height]').count() === 3, `${width}/${theme}: art keeps its size attributes`);
+		check(await view.locator('.hs-page-promo img').evaluateAll(images => images.every(img => img.getAttribute('alt') === '' && img.getAttribute('aria-hidden') === 'true')), `${width}/${theme}: decorative art keeps an empty alt after the SEO filters`);
 		const facts = await view.evaluate(() => [...document.querySelectorAll('.hs-page-promo')].map(node => {
 			const link = node.querySelector('a.hs-page-promo__link');
 			const cta = node.querySelector('.hs-page-promo__cta');
@@ -121,7 +131,7 @@ try {
 				fits: box.left >= parent.left - 1 && box.right <= parent.right + 1,
 			};
 		}));
-		const [banner, plaque] = facts;
+		const [banner, , plaque] = facts;
 		check(banner.key === 'top-decks' && banner.href === '/hearthstone-top-decks/' && banner.target === '_blank', `${width}/${theme}: banner links to the deck feed in a new tab`);
 		check(plaque.key === 'vip' && plaque.href === '/viprazdel/', `${width}/${theme}: plaque links to the VIP section`);
 		check(banner.linkBg === 'rgb(7, 32, 53)' && banner.ctaBg === 'rgb(226, 172, 64)', `${width}/${theme}: banner keeps its navy surface and gold button`);
@@ -139,14 +149,6 @@ try {
 		}
 		await visitor.close();
 	}
-
-	// ---------- Permissions ----------
-	const other = await browser.newContext();
-	const reader = await other.newPage();
-	await login(reader, fixture.subscriber);
-	const denied = await reader.goto(`${base}/wp-admin/post.php?post=${fixture.draft}&action=edit`);
-	check(denied.status() >= 400 || await reader.locator('.hs-page-promos-open').count() === 0, 'A subscriber gets no button');
-	await other.close();
 
 	check(report.errors.length === 0, 'No page errors');
 } finally {

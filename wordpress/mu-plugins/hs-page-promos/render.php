@@ -13,7 +13,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * The markup is TinyMCE-safe: one div, one link, spans and an image inside, no nested blocks, all on one
  * line so wpautop leaves it alone. The image has no loading attribute (TinyMCE drops it on save);
- * WordPress adds loading/fetchpriority to sized content images when the article is printed.
+ * WordPress adds loading/fetchpriority to sized content images when the article is printed. The art is
+ * decorative: aria-hidden keeps the site's SEO filter from writing the article title into its alt.
  */
 final class HS_Page_Promos_Render {
 
@@ -43,7 +44,7 @@ final class HS_Page_Promos_Render {
 		$note = 'banner' === $layout && '' !== $page['note'] ? '<span class="hs-page-promo__note">' . esc_html( $page['note'] ) . '</span>' : '';
 		return '<div class="' . self::CLASS_NAME . ' hs-page-promo--' . $layout . '" data-hs-page="' . esc_attr( $key ) . '">'
 			. '<a class="hs-page-promo__link" href="' . esc_url( HS_Page_Promos_Pages::url( $key ) ) . '" target="_blank" rel="noopener">'
-			. '<span class="hs-page-promo__media"><img class="hs-page-promo__art" src="' . esc_url( $art['url'] ) . '" alt="" width="' . $art['width'] . '" height="' . $art['height'] . '" style="object-position: ' . (int) $page['focus'] . '% 50%" /></span>'
+			. '<span class="hs-page-promo__media"><img class="hs-page-promo__art" src="' . esc_url( $art['url'] ) . '" alt="" aria-hidden="true" width="' . $art['width'] . '" height="' . $art['height'] . '" style="object-position: ' . (int) $page['focus'] . '% 50%" /></span>'
 			. '<span class="hs-page-promo__body">'
 			. '<span class="hs-page-promo__kicker">' . esc_html( $page['kicker'] ) . '</span>'
 			. '<span class="hs-page-promo__title">' . esc_html( $page['title'] ) . '</span>'
@@ -57,7 +58,7 @@ final class HS_Page_Promos_Render {
 	public static function enqueue(): void {
 		$post = get_queried_object();
 		if ( is_singular() && $post instanceof WP_Post && str_contains( $post->post_content, self::CLASS_NAME ) ) {
-			wp_enqueue_style( 'hs-page-promos', self::css_url(), array(), self::VERSION );
+			wp_enqueue_style( 'hs-page-promos', self::css_url(), array(), self::asset_version( 'promo.css' ) );
 		}
 	}
 
@@ -75,7 +76,7 @@ final class HS_Page_Promos_Render {
 		if ( ! $screen || 'post' !== $screen->base || ! in_array( $screen->post_type, array( 'post', 'page' ), true ) ) {
 			return $styles;
 		}
-		return $styles . ( '' === $styles ? '' : ',' ) . add_query_arg( 'ver', self::VERSION, self::css_url() );
+		return $styles . ( '' === $styles ? '' : ',' ) . add_query_arg( 'ver', self::asset_version( 'promo.css' ), self::css_url() );
 	}
 
 	/**
@@ -91,6 +92,16 @@ final class HS_Page_Promos_Render {
 		}
 		$exclusions[] = '/wp-content/mu-plugins/hs-page-promos/promo.css';
 		return array_values( array_unique( $exclusions ) );
+	}
+
+	/**
+	 * Asset version that changes with the file, so browsers and the CDN pick up every edit.
+	 *
+	 * @param string $file File name inside the plugin folder.
+	 */
+	public static function asset_version( string $file ): string {
+		$time = @filemtime( __DIR__ . '/' . $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a missing file falls back to the plugin version.
+		return false === $time ? self::VERSION : self::VERSION . '.' . $time;
 	}
 
 	/** Public stylesheet URL. */

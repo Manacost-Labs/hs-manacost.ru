@@ -29,7 +29,7 @@ function esc_html__($text, $domain = '') { return esc_html($text); }
 function esc_html_e($text, $domain = '') { echo esc_html($text); }
 function esc_attr_e($text, $domain = '') { echo esc_attr($text); }
 function __($text, $domain = '') { return $text; }
-function checked($a, $b) { echo (string) $a === (string) $b ? ' checked="checked"' : ''; }
+function checked($a, $b) { echo (string) $a === (string) $b ? " checked='checked'" : ''; } // Same quoting as WordPress.
 function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
 function plugins_url($path, $file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/' . basename(dirname($file)) . '/' . $path; }
 function add_query_arg($key, $value, $url) { return $url . '?' . $key . '=' . $value; }
@@ -103,7 +103,7 @@ foreach (array_keys(HS_Page_Promos_Pages::PAGES) as $key) {
         check(!preg_match('/<(p|ul|li|h[1-6]|section|aside|figure|svg|button|script)\b/', $html), "$key/$layout: only inline content inside the link");
         check(!str_contains($html, "\n"), "$key/$layout: one line, so wpautop adds no breaks");
         check(substr_count($html, '<span') === substr_count($html, '</span>'), "$key/$layout: balanced spans");
-        check(str_contains($html, '<img class="hs-page-promo__art" src="' . $art['url'] . '" alt="" width="' . $art['width'] . '" height="' . $art['height'] . '" style="object-position: ' . $page['focus'] . '% 50%" />'), "$key/$layout: sized art with its focus and no trailing semicolon (stable under KSES)");
+        check(str_contains($html, '<img class="hs-page-promo__art" src="' . $art['url'] . '" alt="" aria-hidden="true" width="' . $art['width'] . '" height="' . $art['height'] . '" style="object-position: ' . $page['focus'] . '% 50%" />'), "$key/$layout: sized art with its focus and no trailing semicolon (stable under KSES)");
         check(!str_contains($html, 'loading='), "$key/$layout: no loading attribute, which TinyMCE would drop on save");
         check(str_contains($html, '>' . esc_html($page['title']) . '<') && str_contains($html, '>' . esc_html($page['cta']) . '<'), "$key/$layout: title and button");
         check(str_contains($html, '<span class="hs-page-promo__sr"> (откроется в новой вкладке)</span>'), "$key/$layout: new-tab hint for screen readers");
@@ -133,7 +133,10 @@ $singular = true;
 
 // Classic Editor canvas and optimizer exclusions.
 $screen = new WP_Screen('post', 'post');
-check('a.css,https://hs-manacost.ru/wp-content/mu-plugins/hs-page-promos/promo.css?ver=' . HS_Page_Promos_Render::VERSION === HS_Page_Promos_Render::editor_css('a.css'), 'Editor canvas loads the block styles');
+$version = HS_Page_Promos_Render::VERSION . '.' . filemtime($plugin . '/promo.css');
+check($version === HS_Page_Promos_Render::asset_version('promo.css'), 'Asset version follows the file');
+check(HS_Page_Promos_Render::VERSION === HS_Page_Promos_Render::asset_version('missing.css'), 'Missing file falls back to the plugin version');
+check('a.css,https://hs-manacost.ru/wp-content/mu-plugins/hs-page-promos/promo.css?ver=' . $version === HS_Page_Promos_Render::editor_css('a.css'), 'Editor canvas loads the block styles');
 $screen = new WP_Screen('edit', 'post');
 check('a.css' === HS_Page_Promos_Render::editor_css('a.css'), 'Other screens keep their editor styles');
 check(['x', '/wp-content/mu-plugins/hs-page-promos/promo.css'] === HS_Page_Promos_Render::exclude_style(['x']), 'Stylesheet is excluded from unused-CSS removal');
@@ -179,7 +182,7 @@ HS_Page_Promos_Admin::dialog();
 $dialog = (string) ob_get_clean();
 check(str_starts_with(trim($dialog), '<dialog id="hs-page-promos-dialog"'), 'Dialog printed');
 check(count(HS_Page_Promos_Pages::PAGES) === substr_count($dialog, 'name="hs-pp-page"'), 'One radio per section');
-check(1 === substr_count($dialog, 'checked="checked"') && str_contains($dialog, 'value="banner" checked'), 'First section and the banner are preselected');
+check(1 === substr_count($dialog, "checked='checked'") && str_contains($dialog, 'value="' . array_key_first(HS_Page_Promos_Pages::PAGES) . '"  checked=\'checked\'') && str_contains($dialog, 'value="banner" checked'), 'First section and the banner are preselected');
 check(2 * count(HS_Page_Promos_Pages::PAGES) === substr_count($dialog, '<template '), 'A template per section and layout');
 foreach (array_keys(HS_Page_Promos_Pages::PAGES) as $key) {
     foreach (array_keys(HS_Page_Promos_Render::LAYOUTS) as $layout) {

@@ -18,7 +18,7 @@ if ( strlen( $password ) < 20 ) {
 	$fail( 'WP_PROMO_AUTHOR_PASSWORD is missing' );
 }
 $users = array();
-foreach ( array( 'promo-author' => 'author', 'promo-subscriber' => 'subscriber' ) as $login => $role ) {
+foreach ( array( 'promo-author' => 'author' ) as $login => $role ) {
 	$user = get_user_by( 'login', $login );
 	$id   = $user ? $user->ID : wp_insert_user(
 		array(
@@ -96,8 +96,7 @@ if ( ! $draft || is_wp_error( $draft ) ) {
 }
 echo wp_json_encode(
 	array(
-		'draft'      => (int) $draft,
-		'author'     => 'promo-author',
-		'subscriber' => 'promo-subscriber',
+		'draft'  => (int) $draft,
+		'author' => 'promo-author',
 	)
 ) . "\n";

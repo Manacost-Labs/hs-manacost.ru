@@ -44,6 +44,12 @@
 		} else if (editor && !editor.isHidden()) {
 			editor.focus();
 			if (bookmark) editor.selection.moveToBookmark(bookmark);
+			// Never nest a block in another (a click on a banner's art selects that image): insert right after it.
+			const host = editor.dom.getParent(editor.selection.getNode(), '.hs-page-promo');
+			if (host) {
+				editor.selection.select(host);
+				editor.selection.collapse(false);
+			}
 			editor.undoManager.transact(() => editor.insertContent(`${html}<p></p>`));
 			editor.save();
 		} else {
