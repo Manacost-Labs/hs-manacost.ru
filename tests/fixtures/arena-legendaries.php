@@ -188,6 +188,7 @@ check(substr_count($html, '<h1') === 1 && str_contains($html, '<h1 class="hs-alg
 check(str_contains($html, '<main id="hs-arena-legendaries" class="hs-alg"') && strpos($html, 'hs-alg-headwrap') < strpos($html, 'td-main-content-wrap'), 'Heading band above the content frame, like the category pages');
 check(str_contains($html, '<nav class="hs-alg-band__crumbs" aria-label="Вы здесь"><a href="https://hs-manacost.ru/">Главная</a><span class="hs-alg-band__sep" aria-hidden="true">›</span><a href="https://hs-manacost.ru/category/gajdy-hearthstone/arena-hearthstone/">Арена</a><span class="hs-alg-band__sep" aria-hidden="true">›</span><span aria-current="page">Легендарные группы</span></nav>'), 'Crumbs through the Arena rubric');
 check(str_contains($html, 'class="hs-alg-band__art" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp" srcset="https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp 700w, https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-1400.webp 1319w"'), 'The Arena art of the category pages');
+check(!str_contains($html, 'каждый час'), 'No promise of hourly updates: the Data API refreshes the dataset twice a day');
 check(str_contains($html, '<b>7</b> групп</li>') && str_contains($html, 'обновлено <b><time datetime="2026-12-05T17:00:05+00:00">5 December, 17:00</time></b>'), 'Group count and collection time in the band');
 check(substr_count($html, '<li class="hs-alg-group"') === 7 && substr_count($html, '<h2 class="screen-reader-text"') === 7, 'Seven groups, each with a heading');
 check(strpos($html, 'id="hs-alg-BE_287"') < strpos($html, 'id="hs-alg-' . $groups[1]['id'] . '"'), 'Most picked first in the markup');
@@ -259,7 +260,7 @@ check(in_array('/wp-content/mu-plugins/hs-arena-legendaries/legendaries.js', HS_
 
 // ---------- SEO ----------
 check(HS_Arena_Legendaries_Seo::title('x') === 'Легендарные группы на Арене Hearthstone — процент побед и частота выбора | Манакост', 'Title');
-check(str_starts_with((string) HS_Arena_Legendaries_Seo::description('x'), 'Статистика легендарных групп Арены Hearthstone'), 'Description');
+check(str_starts_with((string) HS_Arena_Legendaries_Seo::description('x'), 'Статистика легендарных групп Арены Hearthstone') && str_ends_with((string) HS_Arena_Legendaries_Seo::description('x'), 'данные обновляются ежедневно.'), 'Description promises daily, not hourly, updates');
 check(HS_Arena_Legendaries_Seo::canonical('https://hs-manacost.ru/') === 'https://hs-manacost.ru/arena/legendary-groups/', 'Self canonical');
 check(HS_Arena_Legendaries_Seo::robots(['index' => true, 'follow' => true]) === ['index' => true, 'follow' => true], 'Page with groups is indexable');
 $head = '<meta property="og:title" content="Hearthstone">' . "\n" . '<meta property="og:description" content="Главная">' . "\n" . '<meta name="twitter:title" content="Hearthstone">' . "\n" . '<meta name="description" content="Лента">';

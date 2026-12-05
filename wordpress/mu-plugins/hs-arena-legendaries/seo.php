@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 final class HS_Arena_Legendaries_Seo {
 
 	private const TITLE       = 'Легендарные группы на Арене Hearthstone — процент побед и частота выбора | Манакост';
-	private const DESCRIPTION = 'Статистика легендарных групп Арены Hearthstone: процент побед, частота выбора и карты в каждой группе. Фильтр по классу и поиск по карте, данные обновляются каждый час.';
+	private const DESCRIPTION = 'Статистика легендарных групп Арены Hearthstone: процент побед, частота выбора и карты в каждой группе. Фильтр по классу и поиск по карте, данные обновляются ежедневно.';
 	/** Social tags whose content is replaced in the head of the page (IndexPilot resolves it as the home page). */
 	private const SOCIAL = '/(<meta\s+(?:property|name)="(og:title|og:description|twitter:title|twitter:description)"\s+content=")[^"]*(")/i';
 

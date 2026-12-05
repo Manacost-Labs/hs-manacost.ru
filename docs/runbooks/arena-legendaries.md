@@ -3,8 +3,10 @@
 `wordpress/mu-plugins/hs-arena-legendaries.php` serves `/arena/legendary-groups/`: every
 legendary group of the current Arena with the cards that come with it and two figures —
 «Побед» (win rate) and «Частота выбора» (pick rate when offered). The statistics come from
-the first-party Data API and refresh by themselves every hour. The dataset also carries the
-offer rate and a score; they are stored but deliberately not shown (owner decision,
+the first-party Data API: the site checks the dataset every hour, and the Data API itself
+refreshes it twice a day (07:00 and 18:00 Europe/Warsaw). The band shows when the figures
+were collected, so the page promises no cadence. The dataset also carries the offer rate
+and a score; they are stored but deliberately not shown (owner decision,
 2026-12-05) — `HS_Arena_Legendaries_Render::FIGURES` decides what the page prints.
 
 - Heading band like the category pages and «Игры на Полях сражений»: the Arena rubric art
