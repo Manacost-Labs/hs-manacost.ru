@@ -185,6 +185,12 @@ class PerformanceOptimizerFontsTest(unittest.TestCase):
             self.assertEqual(result.count('class="manacost-lcp-picture"'), 2)
             self.assertIn('alt="Обложка"', result)
 
+            signed_in = self.render_page(uploads=uploads, page=page, logged_in=True)
+            self.assertIn(f'href="{base_url}lead-696x353.png"', signed_in)
+            self.assertIn(f'srcset="{base_url}lead-696x353.png"', signed_in)
+            self.assertIn(f'srcset="{base_url}second-696x353.png"', signed_in)
+            self.assertNotIn("manacost-mobile-v1.png", signed_in)
+
             (folder / "lead-696x353.manacost-mobile-v1.png.webp").unlink()
             (folder / "second-696x353.manacost-mobile-v1.png").unlink()
             result = self.render_page(uploads=uploads, page=page)

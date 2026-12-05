@@ -411,7 +411,7 @@ final class Manacost_Performance_Optimizer {
 		$before      = substr( $html, 0, $grid_offset );
 		$grid        = substr( $html, $grid_offset );
 		$seen        = 0;
-		$use_compact = class_exists( Manacost_Article_Cover::class ) && is_front_page() && ! is_paged();
+		$use_compact = class_exists( Manacost_Article_Cover::class ) && ! is_user_logged_in() && is_front_page() && ! is_paged();
 
 		$grid = preg_replace_callback(
 			'#(<a\b(?=[^>]*\bclass=["\'][^"\']*\btd-image-wrap\b)[^>]*>)(\s*)(<span\b(?=[^>]*\bclass=["\'][^"\']*\bentry-thumb\b)[^>]*>)(\s*</span>)(\s*</a>)#i',
