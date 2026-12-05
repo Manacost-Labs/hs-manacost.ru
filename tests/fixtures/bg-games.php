@@ -20,6 +20,8 @@ $options = [];
 $transients = [];
 $purged = [];
 $actions = [];
+$scheduled = [];
+$filters = [];
 
 class WP_Error {
     public function __construct(public $code, public $message = '', public $data = []) {}
@@ -46,8 +48,10 @@ function get_transient($key) { return $GLOBALS['transients'][$key] ?? false; }
 function set_transient($key, $value, $ttl) { $GLOBALS['transients'][$key] = $value; return true; }
 function delete_transient($key) { unset($GLOBALS['transients'][$key]); return true; }
 function wp_using_ext_object_cache() { return false; }
-function add_filter(...$args) { return true; }
-function add_action(...$args) { return true; }
+function add_filter($hook, ...$args) { $GLOBALS['filters'][$hook][] = $args; return true; }
+function add_action($hook, ...$args) { $GLOBALS['filters'][$hook][] = $args; return true; }
+function wp_next_scheduled($hook) { return $GLOBALS['scheduled'][$hook] ?? false; }
+function wp_schedule_single_event($timestamp, $hook) { $GLOBALS['scheduled'][$hook] = $timestamp; return true; }
 function do_action($hook, ...$args) { $GLOBALS['actions'][] = [$hook, $args]; }
 function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
@@ -127,7 +131,7 @@ final class Manacost_Koloda_API {
 }
 
 $base = dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-bg-games/';
-foreach (['replay', 'summary', 'catalog', 'sync', 'token', 'charts', 'figures', 'meta', 'filters', 'render', 'path', 'page', 'seo', 'share', 'share-image', 'embed'] as $part) {
+foreach (['replay', 'summary', 'catalog', 'sync', 'token', 'charts', 'figures', 'meta', 'filters', 'render', 'path', 'page', 'seo', 'sitemap', 'share', 'share-image', 'embed'] as $part) {
     require $base . $part . '.php';
 }
 
@@ -412,9 +416,11 @@ final class Fixture_Graph {
 }
 $graph = new Fixture_Graph();
 $graph->add(['@id' => 'https://hs-manacost.ru/#webpage', '@type' => 'CollectionPage', 'url' => 'https://hs-manacost.ru/', 'name' => 'Игры на Полях сражений']);
+$graph->add(['@id' => 'https://hs-manacost.ru/#primaryimage', '@type' => 'ImageObject', 'url' => 'https://hs-manacost.ru/logo.png', 'width' => 512, 'height' => 512]);
 $graph->add(['@id' => 'https://hs-manacost.ru/#website', '@type' => 'WebSite', 'url' => 'https://hs-manacost.ru/']);
 HS_BG_Games_Seo::graph($graph, null);
-check($graph->nodes['https://hs-manacost.ru/#webpage']['url'] === 'https://hs-manacost.ru/battleground/games/' && $graph->nodes['https://hs-manacost.ru/#website']['url'] === 'https://hs-manacost.ru/' && count($graph->nodes) === 3, 'Schema page node points at the feed, the site node stays');
+check($graph->nodes['https://hs-manacost.ru/#webpage']['url'] === 'https://hs-manacost.ru/battleground/games/' && $graph->nodes['https://hs-manacost.ru/#website']['url'] === 'https://hs-manacost.ru/' && count($graph->nodes) === 4, 'Schema page node points at the feed, the site node stays');
+check($graph->nodes['https://hs-manacost.ru/#primaryimage']['url'] === 'https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-games/assets/masthead-1640.webp' && $graph->nodes['https://hs-manacost.ru/#primaryimage']['width'] === 1640, 'Primary schema image uses the Battlegrounds masthead instead of the site logo');
 check(($graph->nodes['https://hs-manacost.ru/battleground/games/#breadcrumb']['@type'] ?? '') === 'BreadcrumbList' && $graph->nodes['https://hs-manacost.ru/#webpage']['breadcrumb'] === ['@id' => 'https://hs-manacost.ru/battleground/games/#breadcrumb'], 'The page node points at its breadcrumbs');
 
 $options[HS_BG_Games_Sync::OPTION] = ['games' => [$game], 'failed' => [], 'updated' => 1];
@@ -497,27 +503,154 @@ $wp_query = new WP_Query();
 $wp_query->vars['hs_bg_games'] = 1;
 check(HS_BG_Games_Page::filter() === ['hero' => '', 'type' => 'MURLOC', 'rating' => 0], 'Request filter');
 check(isset(HS_BG_Games_Seo::robots([])['noindex']) && HS_BG_Games_Seo::canonical('') === 'https://hs-manacost.ru/battleground/games/', 'Filtered selections are noindex and point to the feed');
-// A minion type with enough games is its own landing page: indexable, self-canonical, its own title and text.
+// A minion type or named hero with enough games is its own landing page: indexable, self-canonical, its own title and text.
 $murlocs = [$game, ['id' => 'aaaaaaaa-0000-4000-8000-000000000003'] + $game, ['id' => 'aaaaaaaa-0000-4000-8000-000000000004', 'rating' => 7300] + $game, $other_game];
 $options[HS_BG_Games_Sync::OPTION] = ['games' => $murlocs, 'failed' => [], 'updated' => 1];
 HS_BG_Games_Page::forget();
-check(HS_BG_Games_Meta::landing($murlocs, ['hero' => '', 'type' => 'MURLOC', 'rating' => 0], 1) === 'MURLOC' && HS_BG_Games_Meta::landing($murlocs, ['hero' => '', 'type' => 'PIRATE', 'rating' => 0], 1) === null && HS_BG_Games_Meta::landing($murlocs, ['hero' => '', 'type' => 'MURLOC', 'rating' => 0], 2) === null && HS_BG_Games_Meta::landing($murlocs, ['hero' => 'TB_BaconShop_HERO_55', 'type' => '', 'rating' => 0], 1) === null && HS_BG_Games_Meta::landing($murlocs, ['hero' => '', 'type' => '', 'rating' => 0], 1) === '', 'Landing pages: the feed and minion types with three games, first page only');
-check(HS_BG_Games_Seo::landing() === 'MURLOC' && HS_BG_Games_Seo::robots(['index' => true]) === ['index' => true] && HS_BG_Games_Seo::canonical('') === 'https://hs-manacost.ru/battleground/games/?type=murloc', 'A minion-type page is indexable and its own canonical');
+check(HS_BG_Games_Meta::landing($murlocs, ['hero' => '', 'type' => 'MURLOC', 'rating' => 0], 1) === ['kind' => 'type', 'key' => 'MURLOC']
+    && HS_BG_Games_Meta::landing($murlocs, ['hero' => '', 'type' => 'PIRATE', 'rating' => 0], 1) === null
+    && HS_BG_Games_Meta::landing($murlocs, ['hero' => '', 'type' => 'MURLOC', 'rating' => 0], 2) === null
+    && HS_BG_Games_Meta::landing($murlocs, ['hero' => 'TB_BaconShop_HERO_55', 'type' => '', 'rating' => 0], 1) === ['kind' => 'hero', 'key' => 'TB_BaconShop_HERO_55']
+    && HS_BG_Games_Meta::landing($murlocs, ['hero' => 'TB_BaconShop_HERO_55', 'type' => 'MURLOC', 'rating' => 0], 1) === null
+    && HS_BG_Games_Meta::landing($murlocs, ['hero' => 'BG36_HERO_002', 'type' => '', 'rating' => 0], 1) === null
+    && HS_BG_Games_Meta::landing($murlocs, ['hero' => '', 'type' => '', 'rating' => 0], 1) === ['kind' => 'feed', 'key' => ''],
+    'Landing pages: feed, minion types and named heroes with three games, single facet and first page only');
+$unnamed_hero = [['id' => '11111111-0000-4000-8000-000000000001', 'hero' => 'BG99_HERO_999'] + $game, ['id' => '11111111-0000-4000-8000-000000000002', 'hero' => 'BG99_HERO_999'] + $game, ['id' => '11111111-0000-4000-8000-000000000003', 'hero' => 'BG99_HERO_999'] + $game];
+check(HS_BG_Games_Meta::landing($unnamed_hero, ['hero' => 'BG99_HERO_999', 'type' => '', 'rating' => 0], 1) === null, 'An unnamed hero never becomes an indexable landing page');
+check(HS_BG_Games_Seo::landing() === ['kind' => 'type', 'key' => 'MURLOC'] && HS_BG_Games_Seo::robots(['index' => true]) === ['index' => true] && HS_BG_Games_Seo::canonical('') === 'https://hs-manacost.ru/battleground/games/?type=murloc', 'A minion-type page is indexable and its own canonical');
 check(HS_BG_Games_Seo::title('') === 'Сборка через Мурлоков на Полях сражений — финальные столы, патч 37.2 | Манакост', 'Minion-type title with the patch: ' . HS_BG_Games_Seo::title(''));
-check(str_starts_with((string) HS_BG_Games_Seo::description(''), 'Сборка через Мурлоков на Полях сражений, патч 37.2: 3 финальных стола сильных игроков, ключевые существа — '), 'Minion-type description with its key minions: ' . HS_BG_Games_Seo::description(''));
+$type_desc = (string) HS_BG_Games_Seo::description('');
+check(str_starts_with($type_desc, 'Сборка через Мурлоков на Полях сражений, патч 37.2: 3 финальных стола сильных игроков, ключевые существа — ') && mb_strlen($type_desc) <= 152 && str_ends_with($type_desc, '.'), 'Minion-type description fits without mid-word clipping: ' . $type_desc);
 $tribe_page = HS_BG_Games_Render::page(array_slice($murlocs, 0, 3), 1, 1, 1796480000, $murlocs, ['hero' => '', 'type' => 'MURLOC', 'rating' => 0], 3);
 check(str_contains($tribe_page, '<h1 class="hs-bgg-head__title">Сборка через Мурлоков: финальные столы</h1>') && str_contains($tribe_page, '<span aria-current="page">Мурлоки</span></nav>'), 'Minion-type heading and crumbs');
 check(str_contains($tribe_page, '<section class="hs-bgg-section hs-bgg-builds" id="meta"><h2 class="hs-bgg-section__title">Сборка через Мурлоков: что стоит в финальных столах</h2>') && str_contains($tribe_page, 'В ленте 3 финальных стола со сборкой через Мурлоков, рейтинг игроков от 4' . "\u{00A0}" . '587 до 7' . "\u{00A0}" . '300.') && str_contains($tribe_page, '<h3 class="hs-bgg-label">Ключевые существа</h3>'), 'Minion-type builds section with a factual lead');
+check(str_contains($tribe_page, '<a href="https://hs-manacost.ru/battleground/games/?hero=TB_BaconShop_HERO_55"><span>Грибомант Флургл</span>'), 'Qualifying hero in #meta links to its hero landing page (not a combined noindex filter)');
+check(str_contains($tribe_page, '<li class="hs-bgg-badge hs-bgg-badge--tribe hs-bgg-badge--link"><a href="https://hs-manacost.ru/battleground/games/?type=murloc">'), 'Card tribe badge links to qualifying build page');
 $schema = HS_BG_Games_Seo::breadcrumbs('x#breadcrumb');
 check(array_column($schema['itemListElement'], 'name') === ['Главная', 'Поля сражений', 'Финальные столы', 'Мурлоки'] && end($schema['itemListElement'])['item'] === 'https://hs-manacost.ru/battleground/games/?type=murloc', 'Breadcrumb schema matches the visible crumbs');
+
+// Hero landing page (?hero=TB_BaconShop_HERO_55).
+$_GET = ['hero' => 'TB_BaconShop_HERO_55'];
+HS_BG_Games_Page::forget();
+check(HS_BG_Games_Seo::landing() === ['kind' => 'hero', 'key' => 'TB_BaconShop_HERO_55'] && HS_BG_Games_Seo::robots(['index' => true]) === ['index' => true] && HS_BG_Games_Seo::canonical('') === 'https://hs-manacost.ru/battleground/games/?hero=TB_BaconShop_HERO_55', 'A named hero with three games is an indexable self-canonical landing page');
+check(HS_BG_Games_Seo::title('') === 'Грибомант Флургл на Полях сражений — сборки и финальные столы, патч 37.2 | Манакост', 'Hero landing title: ' . HS_BG_Games_Seo::title(''));
+$hero_desc = (string) HS_BG_Games_Seo::description('');
+check(str_starts_with($hero_desc, 'Грибомант Флургл на Полях сражений, патч 37.2: 3 финальных стола сильных игроков, чаще через Мурлоков') && mb_strlen($hero_desc) <= 152 && str_ends_with($hero_desc, '.'), 'Hero landing description: ' . $hero_desc);
+$hero_crumbs = HS_BG_Games_Seo::breadcrumbs('h#breadcrumb');
+check(array_column($hero_crumbs['itemListElement'], 'name') === ['Главная', 'Поля сражений', 'Финальные столы', 'Грибомант Флургл'] && end($hero_crumbs['itemListElement'])['item'] === 'https://hs-manacost.ru/battleground/games/?hero=TB_BaconShop_HERO_55', 'Hero breadcrumb schema');
+$hero_page = HS_BG_Games_Render::page(array_slice($murlocs, 0, 3), 1, 1, 1796480000, $murlocs, ['hero' => 'TB_BaconShop_HERO_55', 'type' => '', 'rating' => 0], 3);
+check(str_contains($hero_page, '<header class="hs-bgg-head hs-bgg-head--hero">') && str_contains($hero_page, '/512x/TB_BaconShop_HERO_55.webp') && str_contains($hero_page, '<h1 class="hs-bgg-head__title">Грибомант Флургл: сборки и финальные столы</h1>'), 'Hero landing heading band with hero art');
+check(str_contains($hero_page, '<h2 class="hs-bgg-section__title">Грибомант Флургл: сборки в финальных столах</h2>') && str_contains($hero_page, 'В ленте 3 финальных стола за героя Грибомант Флургл') && str_contains($hero_page, '<th scope="row"><a href="https://hs-manacost.ru/battleground/games/?type=murloc">Мурлоки</a></th><td>100%</td>'), 'Hero landing builds section links qualifying builds');
+ob_start();
+HS_BG_Games_Page::preload();
+$hero_preload = (string) ob_get_clean();
+check(str_contains($hero_preload, 'rel="preload" as="image" href="https://art.hearthstonejson.com/v1/512x/TB_BaconShop_HERO_55.webp"'), 'Hero landing page preloads its band art');
+
+// Game page links to qualifying hero and build landing pages, and its schema uses WebPage + share image + dateModified.
+$links = HS_BG_Games_Meta::landing_links($murlocs);
+$game_linked = HS_BG_Games_Render::game($game, $links);
+check(str_contains($game_linked, 'href="https://hs-manacost.ru/battleground/games/?type=murloc"') && str_contains($game_linked, 'href="https://hs-manacost.ru/battleground/games/?hero=TB_BaconShop_HERO_55">Все столы героя'), 'Game page header links to qualifying build and hero landing pages');
+$wp_query->vars['hs_bg_game'] = 'ba83a873';
+$game_graph = new Fixture_Graph();
+$game_graph->add(['@id' => 'https://hs-manacost.ru/#webpage', '@type' => 'CollectionPage', 'url' => 'https://hs-manacost.ru/']);
+$game_graph->add(['@id' => 'https://hs-manacost.ru/#primaryimage', '@type' => 'ImageObject', 'url' => 'https://hs-manacost.ru/logo.png', 'width' => 512, 'height' => 512]);
+HS_BG_Games_Seo::graph($game_graph, null);
+check($game_graph->nodes['https://hs-manacost.ru/#webpage']['@type'] === 'WebPage' && ($game_graph->nodes['https://hs-manacost.ru/#webpage']['dateModified'] ?? '') === gmdate('c', $game['played_at']) && $game_graph->nodes['https://hs-manacost.ru/#primaryimage']['url'] === 'https://hs-manacost.ru/battleground/games/ba83a873/share/', 'Game page schema uses WebPage, dateModified and share primary image');
+unset($wp_query->vars['hs_bg_game']);
+
 $_GET = [];
 HS_BG_Games_Page::forget();
 check(HS_BG_Games_Seo::title('') === 'Сборки и финальные столы Полей сражений, патч 37.2 | Манакост' && HS_BG_Games_Seo::social([])['og:image'] === 'https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-games/assets/masthead-1640.webp', 'Feed title with the patch and a real social picture');
+$feed_graph = new Fixture_Graph();
+$feed_graph->add(['@id' => 'https://hs-manacost.ru/#webpage', '@type' => 'CollectionPage', 'url' => 'https://hs-manacost.ru/']);
+HS_BG_Games_Seo::graph($feed_graph, null);
+check(($feed_graph->nodes['https://hs-manacost.ru/battleground/games/#builds']['@type'] ?? '') === 'ItemList' && ($feed_graph->nodes['https://hs-manacost.ru/#webpage']['mainEntity'] ?? null) === ['@id' => 'https://hs-manacost.ru/battleground/games/#builds'] && ($feed_graph->nodes['https://hs-manacost.ru/#webpage']['dateModified'] ?? '') === gmdate('c', $game['played_at']), 'Feed schema includes ItemList of qualifying builds and dateModified');
 $feed_meta = HS_BG_Games_Render::page(array_slice($murlocs, 0, 3), 1, 1, 1796480000, $murlocs, ['hero' => '', 'type' => '', 'rating' => 0], 4);
 check(str_contains($feed_meta, '<h2 class="hs-bgg-section__title">Сборки патча 37.2 по финальным столам</h2>') && str_contains($feed_meta, 'Чаще всего встречаются сборки через Мурлоков (75%), Пиратов (25%).'), 'Feed builds section names the leading builds');
 check(str_contains($feed_meta, '<th scope="row"><a href="https://hs-manacost.ru/battleground/games/?type=murloc">Мурлоки</a></th><td>75%</td>') && str_contains($feed_meta, '<th scope="row">Пираты</th><td>25%</td>'), 'Builds with a page link to it; thin builds do not');
 check(str_contains($feed_meta, '<a href="https://hs-manacost.ru/category/gajdy-po-strategijam-polej-srazhenij/">гайды по стратегиям</a>') && str_contains($feed_meta, '<a href="https://hs-manacost.ru/category/gajdy-geroi-polej-srazhenij/">гайды по героям</a>'), 'The section links the strategy and hero guides');
 check(!str_contains(HS_BG_Games_Render::page(array_slice($murlocs, 0, 3), 2, 2, 1796480000, $murlocs, ['hero' => '', 'type' => '', 'rating' => 0], 4), 'id="meta"'), 'Deeper pages have no builds section');
+
+// ---------- Sitemap, robots.txt, IndexNow and native lazyload ----------
+check(HS_BG_Games_Sitemap::matches('/sitemap-bg-games.xml') && !HS_BG_Games_Sitemap::matches('/sitemap.xml') && !HS_BG_Games_Sitemap::matches('/battleground/games/'), 'Sitemap path matching');
+check(HS_BG_Games_Sitemap::xml([]) === null, 'Empty feed produces no sitemap');
+$xml_out = (string) HS_BG_Games_Sitemap::xml($murlocs);
+check(str_contains($xml_out, '<loc>https://hs-manacost.ru/battleground/games/</loc>')
+    && str_contains($xml_out, '<loc>https://hs-manacost.ru/battleground/games/?type=murloc</loc>')
+    && str_contains($xml_out, '<loc>https://hs-manacost.ru/battleground/games/?hero=TB_BaconShop_HERO_55</loc>')
+    && !str_contains($xml_out, 'type=pirate')
+    && !str_contains($xml_out, 'BG36_HERO_002')
+    && str_contains($xml_out, '<lastmod>' . gmdate('c', $game['played_at']) . '</lastmod>'),
+    'Sitemap lists feed, qualifying builds and qualifying named heroes with lastmod');
+$parsed_xml = simplexml_load_string($xml_out);
+check($parsed_xml instanceof SimpleXMLElement && count($parsed_xml->url) === 3, 'Sitemap is well-formed XML with 3 URLs');
+check(str_contains(HS_BG_Games_Sitemap::robots("User-agent: *\nDisallow: /wp-admin/\n", true), 'Sitemap: https://hs-manacost.ru/sitemap-bg-games.xml'), 'robots.txt advertises the sitemap on public hosts');
+check(!str_contains(HS_BG_Games_Sitemap::robots("User-agent: *\nDisallow: /\n", false), 'sitemap-bg-games.xml'), 'Non-public (staging) robots.txt never advertises the sitemap');
+$options[HS_BG_Games_Page::DISABLE_OPTION] = 1;
+check(!str_contains(HS_BG_Games_Sitemap::robots("User-agent: *\n", true), 'sitemap-bg-games.xml'), 'Disabled plugin never advertises the sitemap');
+unset($options[HS_BG_Games_Page::DISABLE_OPTION]);
+
+$fake_queue = new class {
+    /** @var list<string> */
+    public array $urls = [];
+    public function add(string $url): void { $this->urls[] = $url; }
+};
+$fake_notifier = new class($fake_queue) {
+    public bool $is_enabled = true;
+    public function __construct(private object $q) {}
+    public function enabled(): bool { return $this->is_enabled; }
+    public function queue(): object { return $this->q; }
+};
+unset($options[HS_BG_Games_Sitemap::INDEXNOW_OPTION]);
+$GLOBALS['scheduled'] = [];
+$t0 = 1796500000;
+check(HS_BG_Games_Sitemap::notify($murlocs, $fake_notifier, $t0) === 3 && count($fake_queue->urls) === 3 && isset($GLOBALS['scheduled']['indexpilot_indexnow_send']) && false === $autoload[HS_BG_Games_Sitemap::INDEXNOW_OPTION], 'First IndexNow notification queues all landing URLs, schedules send and stores non-autoloaded state');
+$fake_queue->urls = [];
+check(HS_BG_Games_Sitemap::notify($murlocs, $fake_notifier, $t0 + 600) === 0 && $fake_queue->urls === [], 'Repeated sync within 24h without new landings queues nothing');
+$with_pirates = array_merge($murlocs, [['id' => 'bbbbbbbb-0000-4000-8000-000000000002'] + $other_game, ['id' => 'bbbbbbbb-0000-4000-8000-000000000003'] + $other_game]);
+check(HS_BG_Games_Sitemap::notify($with_pirates, $fake_notifier, $t0 + 1200) === 2 && in_array('https://hs-manacost.ru/battleground/games/?type=pirate', $fake_queue->urls, true) && in_array('https://hs-manacost.ru/battleground/games/', $fake_queue->urls, true), 'A newly qualifying build queues itself and the feed immediately');
+$fake_queue->urls = [];
+check(HS_BG_Games_Sitemap::notify($murlocs, $fake_notifier, $t0 + 1800) === 0 && HS_BG_Games_Sitemap::notify($with_pirates, $fake_notifier, $t0 + 2400) === 0, 'Oscillating landing count does not re-notify within the same day');
+check(HS_BG_Games_Sitemap::notify($with_pirates, $fake_notifier, $t0 + DAY_IN_SECONDS + 1) === 4, 'After 24h all current landing URLs are refreshed');
+$options['blog_public'] = '0';
+$fake_queue->urls = [];
+check(!HS_BG_Games_Sitemap::is_public() && HS_BG_Games_Sitemap::notify($with_pirates, $fake_notifier, $t0 + 2 * DAY_IN_SECONDS + 1) === 0 && $fake_queue->urls === [], 'Non-public (staging) site never serves sitemap or queues IndexNow');
+$_SERVER['REQUEST_URI'] = '/sitemap-bg-games.xml';
+$GLOBALS['status'] = 0;
+HS_BG_Games_Sitemap::serve();
+check($GLOBALS['status'] === 0, 'Sitemap serve() returns early on non-public site without sending 200');
+// Non-landing routes never downgrade staging noindex, nofollow to noindex, follow.
+$wp_query->vars['hs_bg_games'] = 2;
+check(HS_BG_Games_Seo::robots(['noindex' => true, 'nofollow' => true]) === ['noindex' => true, 'nofollow' => true]
+    && HS_BG_Games_Seo::aioseo_robots(['noindex' => 'noindex', 'nofollow' => 'nofollow']) === ['noindex' => 'noindex', 'nofollow' => 'nofollow'],
+    'Non-landing routes preserve noindex, nofollow when blog_public is 0');
+$wp_query->vars['hs_bg_games'] = 1;
+unset($options['blog_public']);
+$options[HS_BG_Games_Page::DISABLE_OPTION] = 1;
+check(HS_BG_Games_Sitemap::notify($with_pirates, $fake_notifier, $t0 + 2 * DAY_IN_SECONDS + 1) === 0, 'Disabled plugin never queues IndexNow');
+unset($options[HS_BG_Games_Page::DISABLE_OPTION]);
+$fake_notifier->is_enabled = false;
+$fake_queue->urls = [];
+check(HS_BG_Games_Sitemap::notify($with_pirates, $fake_notifier, $t0 + 2 * DAY_IN_SECONDS + 1) === 0 && $fake_queue->urls === [], 'Disabled IndexNow queues nothing');
+// Empty-tribe games never crowd out real tribes from the top-3 lead summary.
+$with_empty_tribe = array_merge(
+    array_map(static fn(int $n) => ['id' => sprintf('eeeeeeee-0000-4000-8000-%012d', $n), 'tribe' => ''] + $game, range(1, 5)),
+    $murlocs,
+    [['id' => 'dddddddd-0000-4000-8000-000000000001', 'tribe' => 'DRAGON'] + $game, ['id' => 'dddddddd-0000-4000-8000-000000000002', 'tribe' => 'UNDEAD'] + $game]
+);
+$lead_html = HS_BG_Games_Meta::section($with_empty_tribe, ['kind' => 'feed', 'key' => '']);
+check(str_contains($lead_html, 'Мурлоков') && str_contains($lead_html, 'Пиратов') && (str_contains($lead_html, 'Драконов') || str_contains($lead_html, 'Нежить')), 'Empty-tribe bucket does not consume a top-3 slot in the lead');
+unset($options[HS_BG_Games_Sitemap::INDEXNOW_OPTION]);
+
+check(HS_BG_Games_Page::native_lazyload(false) === true, 'Feed pages force native lazy-loading under WP Rocket');
+$wp_query = null;
+check(HS_BG_Games_Page::native_lazyload(false) === false && HS_BG_Games_Page::native_lazyload(true) === true, 'Other pages keep the site-wide WP Rocket lazy-load choice');
+$GLOBALS['filters'] = [];
+HS_BG_Games_Page::register();
+check(isset($GLOBALS['filters']['rocket_use_native_lazyload_images']), 'Native lazy-load filter is registered');
+HS_BG_Games_Sitemap::register();
+check(isset($GLOBALS['filters']['robots_txt']) && isset($GLOBALS['filters']['parse_request']), 'Sitemap and robots hooks are registered');
+
 unset($options[HS_BG_Games_Sync::OPTION]);
 $_GET = [];
 HS_BG_Games_Page::forget();

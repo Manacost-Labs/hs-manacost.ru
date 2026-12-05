@@ -1,6 +1,6 @@
 <?php
 /**
- * Battlegrounds games: title, description, canonical, robots and social tags.
+ * Battlegrounds games: title, description, canonical, robots, social tags and schema graph.
  *
  * @package HSManacost
  */
@@ -8,12 +8,16 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Meta of the feed and game pages for core, AIOSEO and IndexPilot (which prints them on
- * production). Only the first unfiltered feed page is indexable.
+ * Meta of the feed, build pages, hero pages and game pages for core, AIOSEO and IndexPilot.
+ * Only landing pages (the first feed page, qualifying minion-type pages and qualifying named
+ * hero pages) are indexable.
  */
 final class HS_BG_Games_Seo {
 
 	private const TITLE = 'финальные столы Полей сражений';
+
+	/** Target length so IndexPilot never clips a card name mid-word at 155 characters. */
+	private const DESC_LIMIT = 152;
 
 	/** Social tags whose content is replaced in the head of these pages. */
 	private const SOCIAL = '/(<meta\s+(?:property|name)="(og:title|og:description|og:image|og:image:secure_url|og:image:width|og:image:height|og:image:alt|twitter:title|twitter:description|twitter:image|twitter:card)"\s+content=")[^"]*(")/i';
@@ -55,7 +59,7 @@ final class HS_BG_Games_Seo {
 		}
 	}
 
-	/** Print the buffered head with this page's social title and description. */
+	/** Print the buffered head with this page's social title, description and image. */
 	public static function head_finish(): void {
 		if ( ! self::$buffering ) {
 			return;
@@ -66,7 +70,7 @@ final class HS_BG_Games_Seo {
 	}
 
 	/**
-	 * Head markup with the Open Graph and Twitter title, description and (game pages) picture of this page.
+	 * Head markup with the Open Graph and Twitter title, description and picture of this page.
 	 *
 	 * @param string $html Head markup.
 	 */
@@ -88,7 +92,7 @@ final class HS_BG_Games_Seo {
 			$alt = '<meta property="og:image:alt" content="' . esc_attr( (string) $tags['og:image:alt'] ) . '">';
 			return 1 === preg_match( '/property="og:image:alt"/i', $html ) ? $html : (string) preg_replace_callback( '/<meta\s+property="og:image"\s+content="[^"]*">/i', static fn( array $tag ): string => $tag[0] . "\n" . $alt, $html, 1 );
 		}
-		// No site picture to replace: the game picture is added inside the SEO block, or at the end.
+		// No site picture to replace: the page picture is added inside the SEO block, or at the end.
 		$added = '';
 		foreach ( array( 'og:image', 'og:image:width', 'og:image:height', 'og:image:alt' ) as $key ) {
 			$added .= '<meta property="' . $key . '" content="' . esc_attr( (string) $tags[ $key ] ) . '">' . "\n";
@@ -99,7 +103,8 @@ final class HS_BG_Games_Seo {
 	}
 
 	/**
-	 * IndexPilot describes a virtual page with the home page's address: the page node gets this page's.
+	 * IndexPilot describes a virtual page with the home page's address and logo: update the page,
+	 * primary image, freshness timestamp, breadcrumbs and (on the feed) visible build list.
 	 *
 	 * @param mixed $graph   IndexPilot schema graph.
 	 * @param mixed $context IndexPilot page context (unused: the route decides).
@@ -109,13 +114,37 @@ final class HS_BG_Games_Seo {
 		if ( HS_BG_Games_Page::current() < 1 || ! is_object( $graph ) || ! method_exists( $graph, 'nodes' ) || ! method_exists( $graph, 'add' ) ) {
 			return;
 		}
-		$home  = home_url( '/' );
-		$crumb = (string) self::canonical( '' ) . '#breadcrumb';
+		$home      = home_url( '/' );
+		$canonical = (string) self::canonical( '' );
+		$crumb     = $canonical . '#breadcrumb';
+		$game      = HS_BG_Games_Page::current_game();
+		$landing   = self::landing();
 		$graph->add( self::breadcrumbs( $crumb ) );
+		$list = null !== $landing && 'feed' === $landing['kind'] ? self::builds_item_list( $canonical . '#builds' ) : null;
+		if ( null !== $list ) {
+			$graph->add( $list );
+		}
+		$modified = self::modified_iso( $game, $landing );
+		$image    = self::schema_image( $game );
 		foreach ( (array) $graph->nodes() as $node ) {
-			if ( is_array( $node ) && ( $node['url'] ?? '' ) === $home && str_ends_with( (string) ( $node['@id'] ?? '' ), '#webpage' ) ) {
-				$node['url']        = (string) self::canonical( '' );
+			if ( ! is_array( $node ) ) {
+				continue;
+			}
+			$id = (string) ( $node['@id'] ?? '' );
+			if ( null !== $image && $id === $home . '#primaryimage' ) {
+				$graph->add( $image + array( '@id' => $id ) );
+				continue;
+			}
+			if ( ( $node['url'] ?? '' ) === $home && str_ends_with( $id, '#webpage' ) ) {
+				$node['@type']      = null !== $game ? 'WebPage' : 'CollectionPage';
+				$node['url']        = $canonical;
 				$node['breadcrumb'] = array( '@id' => $crumb );
+				if ( '' !== $modified ) {
+					$node['dateModified'] = $modified;
+				}
+				if ( null !== $list ) {
+					$node['mainEntity'] = array( '@id' => $list['@id'] );
+				}
 				$graph->add( $node );
 			}
 		}
@@ -135,11 +164,13 @@ final class HS_BG_Games_Seo {
 		}
 		$trail[] = array( 'Финальные столы', HS_BG_Games_Page::url() );
 		$game    = HS_BG_Games_Page::current_game();
-		$type    = self::landing();
+		$landing = self::landing();
 		if ( null !== $game ) {
 			$trail[] = array( HS_BG_Games_Render::hero_name( $game ), HS_BG_Games_Page::game_url( (string) $game['id'] ) );
-		} elseif ( null !== $type && '' !== $type ) {
-			$trail[] = array( HS_BG_Games_Render::TRIBES[ $type ][0], (string) self::canonical( '' ) );
+		} elseif ( null !== $landing && 'type' === $landing['kind'] ) {
+			$trail[] = array( HS_BG_Games_Render::TRIBES[ $landing['key'] ][0], (string) self::canonical( '' ) );
+		} elseif ( null !== $landing && 'hero' === $landing['kind'] ) {
+			$trail[] = array( HS_BG_Games_Render::hero_name( array( 'hero' => $landing['key'] ) ), (string) self::canonical( '' ) );
 		}
 		$items = array();
 		foreach ( $trail as $index => list( $name, $url ) ) {
@@ -172,19 +203,23 @@ final class HS_BG_Games_Seo {
 		if ( null !== $game ) {
 			return HS_BG_Games_Render::hero_name( $game ) . ': путь к итоговому столу на Полях сражений | Манакост';
 		}
-		$type  = self::landing();
-		$patch = HS_BG_Games_Meta::patch( HS_BG_Games_Sync::feed()['games'] );
-		$name  = null !== $type && '' !== $type
-			? HS_BG_Games_Meta::build_name( $type ) . ' на Полях сражений — финальные столы'
-			: 'Сборки и ' . self::TITLE;
+		$landing = self::landing();
+		$patch   = HS_BG_Games_Meta::patch( HS_BG_Games_Sync::feed()['games'] );
+		$name    = 'Сборки и ' . self::TITLE;
+		if ( null !== $landing && 'type' === $landing['kind'] ) {
+			$name = HS_BG_Games_Meta::build_name( $landing['key'] ) . ' на Полях сражений — финальные столы';
+		} elseif ( null !== $landing && 'hero' === $landing['kind'] ) {
+			$name = HS_BG_Games_Render::hero_name( array( 'hero' => $landing['key'] ) ) . ' на Полях сражений — сборки и финальные столы';
+		}
 		return $name . ( '' !== $patch ? ', патч ' . $patch : '' ) . ( $page > 1 ? ' — страница ' . $page : '' ) . ' | Манакост';
 	}
 
 	/**
-	 * Landing page of the request: '' for the feed, a minion type for its page, null for other selections,
-	 * deeper pages and game pages. Only landing pages are indexed.
+	 * Landing page of the request: feed, minion type, hero, or null. Only landing pages are indexed.
+	 *
+	 * @return array{kind: string, key: string}|null
 	 */
-	public static function landing(): ?string {
+	public static function landing(): ?array {
 		$page = HS_BG_Games_Page::current();
 		if ( $page < 1 || HS_BG_Games_Page::is_game_request() ) {
 			return null;
@@ -239,7 +274,7 @@ final class HS_BG_Games_Seo {
 	}
 
 	/**
-	 * Meta description.
+	 * Meta description kept within DESC_LIMIT so IndexPilot never clips a card name mid-word.
 	 *
 	 * @param mixed $description AIOSEO description.
 	 * @return mixed
@@ -252,21 +287,21 @@ final class HS_BG_Games_Seo {
 		if ( null !== $game ) {
 			return 'Партия на Полях сражений, герой ' . HS_BG_Games_Render::hero_name( $game ) . ': хрономальные карты, итоговый стол и доска на каждом уровне таверны.';
 		}
-		$games = HS_BG_Games_Sync::feed()['games'];
-		$patch = HS_BG_Games_Meta::patch( $games );
-		$patch = '' !== $patch ? ', патч ' . $patch : '';
-		$type  = self::landing();
-		if ( null !== $type && '' !== $type ) {
-			$stats = HS_BG_Games_Meta::stats( array_values( array_filter( $games, static fn( array $game ): bool => $game['tribe'] === $type ) ) );
-			$keys  = array_filter( array_map( array( HS_BG_Games_Catalog::class, 'name' ), $stats['tribes'][ $type ]['minions'] ?? array() ) );
-			return 'Сборка через ' . HS_BG_Games_Meta::THROUGH[ $type ] . ' на Полях сражений' . $patch . ': ' . $stats['games'] . ' ' . HS_BG_Games_Figures::plural( $stats['games'], 'финальный стол', 'финальных стола', 'финальных столов' ) . ' сильных игроков'
-				. ( array() !== $keys ? ', ключевые существа — ' . implode( ', ', $keys ) : '' ) . '; герои и хрономальные карты.';
+		$games   = HS_BG_Games_Sync::feed()['games'];
+		$patch   = HS_BG_Games_Meta::patch( $games );
+		$patch   = '' !== $patch ? ', патч ' . $patch : '';
+		$landing = self::landing();
+		if ( null !== $landing && 'type' === $landing['kind'] ) {
+			return self::type_description( $games, $landing['key'], $patch );
 		}
-		return 'Финальные столы сильных игроков на Полях сражений' . $patch . ': сборки по типам существ, герои, хрономальные карты и путь к столу по уровням таверны.';
+		if ( null !== $landing && 'hero' === $landing['kind'] ) {
+			return self::hero_description( $games, $landing['key'], $patch );
+		}
+		return 'Финальные столы сильных игроков на Полях сражений' . $patch . ': сборки по типам существ, герои, хрономальные карты и путь по тавернам.';
 	}
 
 	/**
-	 * Self-referencing canonical of each feed page.
+	 * Self-referencing canonical of each landing or game page; non-landing filters point to the feed.
 	 *
 	 * @param mixed $url AIOSEO canonical.
 	 * @return mixed
@@ -280,13 +315,21 @@ final class HS_BG_Games_Seo {
 		if ( null !== $game ) {
 			return HS_BG_Games_Page::game_url( (string) $game['id'] );
 		}
-		// A minion-type page is its own canonical; other selections point to the unfiltered feed.
-		$type = self::landing();
-		if ( null !== $type && '' !== $type ) {
+		$landing = self::landing();
+		if ( null !== $landing && 'type' === $landing['kind'] ) {
 			return HS_BG_Games_Filters::url(
 				array(
 					'hero'   => '',
-					'type'   => $type,
+					'type'   => $landing['key'],
+					'rating' => 0,
+				)
+			);
+		}
+		if ( null !== $landing && 'hero' === $landing['kind'] ) {
+			return HS_BG_Games_Filters::url(
+				array(
+					'hero'   => $landing['key'],
+					'type'   => '',
 					'rating' => 0,
 				)
 			);
@@ -295,7 +338,7 @@ final class HS_BG_Games_Seo {
 	}
 
 	/**
-	 * Open Graph and Twitter fields of the feed.
+	 * Open Graph and Twitter fields of the feed, landing pages and game pages.
 	 *
 	 * @param mixed $tags AIOSEO social tags.
 	 * @return mixed
@@ -319,7 +362,7 @@ final class HS_BG_Games_Seo {
 			$tags['og:image:secure_url'] = $tags['og:image'];
 			$tags['og:image:width']      = '1640';
 			$tags['og:image:height']     = '630';
-			$tags['og:image:alt']        = 'Финальные столы на Полях сражений';
+			$tags['og:image:alt']        = self::social_alt( self::landing() );
 			$tags['twitter:image']       = $tags['og:image'];
 			$tags['twitter:card']        = 'summary_large_image';
 		}
@@ -336,14 +379,15 @@ final class HS_BG_Games_Seo {
 	}
 
 	/**
-	 * Core robots: the first page is indexable, deeper pages are followed only.
+	 * Core robots: landing pages keep the site directives; deeper, filtered and game pages are noindex, follow.
+	 * Never weakens a site-wide non-public (staging) noindex, nofollow directive.
 	 *
 	 * @param mixed $robots Directives.
 	 * @return mixed
 	 */
 	public static function robots( $robots ) {
 		$page = HS_BG_Games_Page::current();
-		if ( $page < 1 || ! is_array( $robots ) ) {
+		if ( $page < 1 || ! is_array( $robots ) || '0' === (string) get_option( 'blog_public' ) ) {
 			return $robots;
 		}
 		if ( self::indexable() ) {
@@ -363,7 +407,7 @@ final class HS_BG_Games_Seo {
 	 */
 	public static function aioseo_robots( $meta ) {
 		$page = HS_BG_Games_Page::current();
-		if ( $page < 1 || ! is_array( $meta ) ) {
+		if ( $page < 1 || ! is_array( $meta ) || '0' === (string) get_option( 'blog_public' ) ) {
 			return $meta;
 		}
 		if ( ! self::indexable() ) {
@@ -373,8 +417,182 @@ final class HS_BG_Games_Seo {
 		return $meta;
 	}
 
-	/** Only the first feed page is indexed; deeper pages and short-lived game pages are followed only. */
+	/** Only landing pages are indexed; deeper pages, combined selections and game pages are followed only. */
 	private static function indexable(): bool {
 		return null !== self::landing();
+	}
+
+	/**
+	 * Concise minion-type description without mid-word truncation.
+	 *
+	 * @param list<array<string, mixed>> $games Stored games.
+	 * @param string                     $type  Minion type key.
+	 * @param string                     $patch Formatted patch suffix.
+	 */
+	private static function type_description( array $games, string $type, string $patch ): string {
+		$subset = HS_BG_Games_Meta::games_of(
+			$games,
+			array(
+				'kind' => 'type',
+				'key'  => $type,
+			)
+		);
+		$stats  = HS_BG_Games_Meta::stats( $subset );
+		$keys   = array_values( array_filter( array_map( array( HS_BG_Games_Catalog::class, 'name' ), $stats['tribes'][ $type ]['minions'] ?? array() ) ) );
+		$base   = 'Сборка через ' . HS_BG_Games_Meta::THROUGH[ $type ] . ' на Полях сражений' . $patch . ': '
+			. $stats['games'] . ' ' . HS_BG_Games_Figures::plural( $stats['games'], 'финальный стол', 'финальных стола', 'финальных столов' ) . ' сильных игроков';
+		return self::fit_description( $base, ', ключевые существа — ', $keys, '; герои и хрономальные карты.' );
+	}
+
+	/**
+	 * Concise hero landing description backed by that hero's final boards.
+	 *
+	 * @param list<array<string, mixed>> $games Stored games.
+	 * @param string                     $hero  Base hero card id.
+	 * @param string                     $patch Formatted patch suffix.
+	 */
+	private static function hero_description( array $games, string $hero, string $patch ): string {
+		$subset = HS_BG_Games_Meta::games_of(
+			$games,
+			array(
+				'kind' => 'hero',
+				'key'  => $hero,
+			)
+		);
+		$stats  = HS_BG_Games_Meta::stats( $subset );
+		$tribes = array();
+		foreach ( array_keys( $stats['tribes'] ) as $tribe ) {
+			if ( isset( HS_BG_Games_Meta::THROUGH[ $tribe ] ) ) {
+				$tribes[] = HS_BG_Games_Meta::THROUGH[ $tribe ];
+				if ( 3 === count( $tribes ) ) {
+					break;
+				}
+			}
+		}
+		$base = HS_BG_Games_Render::hero_name( array( 'hero' => $hero ) ) . ' на Полях сражений' . $patch . ': '
+			. $stats['games'] . ' ' . HS_BG_Games_Figures::plural( $stats['games'], 'финальный стол', 'финальных стола', 'финальных столов' ) . ' сильных игроков';
+		if ( array() !== $tribes ) {
+			return self::fit_description( $base, ', чаще через ', $tribes, '; хрономальные карты и путь по тавернам.' );
+		}
+		$keys = array_values( array_filter( array_map( array( HS_BG_Games_Catalog::class, 'name' ), $stats['overall']['minions'] ) ) );
+		return self::fit_description( $base, ', ключевые существа — ', $keys, '; хрономальные карты и путь к столу.' );
+	}
+
+	/**
+	 * Append whole items and an optional tail while staying under DESC_LIMIT characters.
+	 *
+	 * @param string             $base   Leading factual sentence without terminal period.
+	 * @param string             $prefix Joiner before the items list.
+	 * @param array<int, string> $items  Ordered item labels.
+	 * @param string             $tail   Optional closing clause (with terminal period).
+	 */
+	private static function fit_description( string $base, string $prefix, array $items, string $tail ): string {
+		$picked = array();
+		foreach ( $items as $item ) {
+			$candidate = $base . $prefix . implode( ', ', array_merge( $picked, array( $item ) ) ) . '.';
+			if ( mb_strlen( $candidate ) <= self::DESC_LIMIT ) {
+				$picked[] = $item;
+			}
+		}
+		$text = array() !== $picked ? $base . $prefix . implode( ', ', $picked ) : $base;
+		return mb_strlen( $text . $tail ) <= self::DESC_LIMIT ? $text . $tail : $text . '.';
+	}
+
+	/**
+	 * Representative alt text for the social image on non-game pages.
+	 *
+	 * @param array{kind: string, key: string}|null $landing Landing descriptor.
+	 */
+	private static function social_alt( ?array $landing ): string {
+		if ( null !== $landing && 'type' === $landing['kind'] ) {
+			return HS_BG_Games_Meta::build_name( $landing['key'] ) . ' на Полях сражений';
+		}
+		if ( null !== $landing && 'hero' === $landing['kind'] ) {
+			return HS_BG_Games_Render::hero_name( array( 'hero' => $landing['key'] ) ) . ': финальные столы на Полях сражений';
+		}
+		return 'Финальные столы на Полях сражений';
+	}
+
+	/**
+	 * ItemList matching the visible build links in the feed's #meta table.
+	 *
+	 * @param string $id Node id.
+	 * @return array<string, mixed>|null
+	 */
+	private static function builds_item_list( string $id ): ?array {
+		$items    = array();
+		$position = 0;
+		foreach ( HS_BG_Games_Meta::landings( HS_BG_Games_Sync::feed()['games'] ) as $entry ) {
+			if ( 'type' !== $entry['kind'] ) {
+				continue;
+			}
+			$items[] = array(
+				'@type'    => 'ListItem',
+				'position' => ++$position,
+				'name'     => HS_BG_Games_Meta::build_name( $entry['key'] ),
+				'url'      => $entry['url'],
+			);
+		}
+		if ( array() === $items ) {
+			return null;
+		}
+		return array(
+			'@type'           => 'ItemList',
+			'@id'             => $id,
+			'name'            => 'Сборки Полей сражений',
+			'numberOfItems'   => count( $items ),
+			'itemListElement' => $items,
+		);
+	}
+
+	/**
+	 * ISO-8601 dateModified of the current page from its real match timestamps.
+	 *
+	 * @param array<string, mixed>|null             $game    Current game, if any.
+	 * @param array{kind: string, key: string}|null $landing Landing descriptor.
+	 */
+	private static function modified_iso( ?array $game, ?array $landing ): string {
+		if ( null !== $game ) {
+			$played = (int) ( $game['played_at'] ?? 0 );
+			return $played > 0 ? gmdate( 'c', $played ) : '';
+		}
+		$feed  = HS_BG_Games_Sync::feed();
+		$games = null !== $landing ? HS_BG_Games_Meta::games_of( $feed['games'], $landing ) : $feed['games'];
+		$ts    = 0;
+		foreach ( $games as $item ) {
+			$ts = max( $ts, (int) ( $item['played_at'] ?? 0 ) );
+		}
+		$ts = $ts > 0 ? $ts : $feed['updated'];
+		return $ts > 0 ? gmdate( 'c', $ts ) : '';
+	}
+
+	/**
+	 * Primary ImageObject properties for the current page.
+	 *
+	 * @param array<string, mixed>|null $game Current game, if any.
+	 * @return array<string, mixed>|null
+	 */
+	private static function schema_image( ?array $game ): ?array {
+		if ( null !== $game ) {
+			if ( ! HS_BG_Games_Share::enabled() ) {
+				return null;
+			}
+			$url = HS_BG_Games_Share::url( $game );
+			return array(
+				'@type'      => 'ImageObject',
+				'url'        => $url,
+				'contentUrl' => $url,
+				'width'      => 1200,
+				'height'     => 630,
+			);
+		}
+		$url = HS_BG_Games_Page::asset( 'masthead-1640.webp' );
+		return array(
+			'@type'      => 'ImageObject',
+			'url'        => $url,
+			'contentUrl' => $url,
+			'width'      => 1640,
+			'height'     => 630,
+		);
 	}
 }
