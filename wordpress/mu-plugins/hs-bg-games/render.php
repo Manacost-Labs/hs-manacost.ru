@@ -370,7 +370,7 @@ final class HS_BG_Games_Render {
 	}
 
 	/**
-	 * Newspaper content frame around a page body, with a full-width heading band above it (feed only).
+	 * Newspaper content frame around a page body, with a full-width heading band above it.
 	 * The root tells the script where rendered cards live.
 	 *
 	 * @param string $body Escaped page body.

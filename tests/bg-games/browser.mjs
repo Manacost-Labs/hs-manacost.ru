@@ -152,6 +152,8 @@ await page.locator('.hs-bgg-filter').nth(2).getByRole('link', { name: /8\s000\+/
 await page.waitForURL(/type=pirate&rating=8000$/);
 check(await page.locator('.hs-bgg-card').count() === fixture.pirates, 'Filters combine');
 check(await page.evaluate(() => window.hsBggSamePage === true), 'Filters change the feed without reloading the page');
+const focused = await page.evaluate(() => ({ tag: document.activeElement?.tagName, href: document.activeElement?.getAttribute('href') || '', inFilters: Boolean(document.activeElement?.closest('.hs-bgg-filters')), url: location.href }));
+check(focused.href.includes('rating=8000') && focused.inFilters, 'Focus stays on the chosen filter after the swap: ' + JSON.stringify(focused));
 await page.goBack();
 await page.waitForURL(/\?type=pirate$/);
 await page.waitForFunction(() => !document.querySelector('.hs-bgg-body.is-loading') && document.querySelectorAll('.hs-bgg-opt.is-current').length === 3);

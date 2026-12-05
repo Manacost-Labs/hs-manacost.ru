@@ -21,6 +21,8 @@
 	root.append(live);
 
 	let controller = null;
+	// Address of the feed now on screen (path and query), to tell real back/forward steps from hash changes.
+	let shown = window.location.pathname + window.location.search;
 
 	const feedUrl = (href) => {
 		try {
@@ -43,13 +45,27 @@
 		});
 	}
 
+	// Report the swap as a page view to Yandex.Metrika, like a page load would (same as the category pages).
+	function count(url, referer) {
+		Object.keys(window).forEach((key) => {
+			const counter = /^yaCounter\d+$/.test(key) ? window[key] : null;
+			if (counter && typeof counter.hit === 'function') {
+				try {
+					counter.hit(url, { title: document.title, referer });
+				} catch (error) {
+					// A counter failure must not break the feed.
+				}
+			}
+		});
+	}
+
 	function announce(body) {
 		const summary = body.querySelector('.hs-bgg-filters__summary');
 		const cards = body.querySelectorAll('.hs-bgg-card').length;
 		live.textContent = summary ? summary.textContent.split('·')[0].trim() : `Показано партий: ${cards}`;
 	}
 
-	async function load(url, push, focusList) {
+	async function load(url, push, focus) {
 		const body = root.querySelector('.hs-bgg-body');
 		if (!body) {
 			window.location.assign(url.href);
@@ -72,25 +88,42 @@
 				throw new Error('No feed in the answer');
 			}
 			const next = document.importNode(fresh, true);
+			const referer = window.location.href;
 			body.replaceWith(next);
 			syncHead(doc);
-			if (push) {
+			if (push && url.href !== window.location.href) {
 				window.history.pushState({ hsBgg: true }, '', url.href);
 			}
+			shown = url.pathname + url.search;
+			count(url.href, referer);
 			announce(next);
 			next.dispatchEvent(new CustomEvent('hs-bgg:content', { bubbles: true }));
-			if (focusList) {
-				const filters = next.querySelector('.hs-bgg-filters');
-				if (filters && filters.getBoundingClientRect().top < 0) {
-					filters.scrollIntoView({ block: 'start' });
-				}
-				next.querySelector('.hs-bgg-card__name a')?.focus({ preventScroll: true });
-			}
+			placeFocus(next, focus);
 		} catch (error) {
 			if (error.name !== 'AbortError') {
 				window.location.assign(url.href);
 			}
 		}
+	}
+
+	// Keyboard users stay where they were: on the chosen filter, or on the first game after a page change.
+	function placeFocus(body, focus) {
+		if (!focus) {
+			return;
+		}
+		if (focus === 'page') {
+			const filters = body.querySelector('.hs-bgg-filters');
+			if (filters && filters.getBoundingClientRect().top < 0) {
+				filters.scrollIntoView({ block: 'start' });
+			}
+			body.querySelector('.hs-bgg-card__name a')?.focus({ preventScroll: true });
+			return;
+		}
+		// The same address can also sit in the closed hero list (hidden, not focusable): prefer the selected option.
+		const same = [...body.querySelectorAll(LINKS)]
+			.filter((link) => link.href === focus && !link.closest('details:not([open])'))
+			.sort((left, right) => Number(right.hasAttribute('aria-current')) - Number(left.hasAttribute('aria-current')))[0];
+		(same || body.querySelector('.hs-bgg-filters__summary a, .hs-bgg-drop__toggle'))?.focus({ preventScroll: true });
 	}
 
 	root.addEventListener('click', (event) => {
@@ -104,14 +137,18 @@
 		}
 		event.preventDefault();
 		link.closest('details')?.removeAttribute('open');
-		load(url, true, Boolean(link.closest('.hs-bgg-pager')));
+		load(url, true, link.closest('.hs-bgg-pager') ? 'page' : link.href);
 	});
 
-	window.history.replaceState({ hsBgg: true }, '', window.location.href);
-	window.addEventListener('popstate', (event) => {
+	try {
+		window.history.replaceState(Object.assign({}, window.history.state, { hsBgg: true }), '');
+	} catch (error) {
+		// History state is optional; back and forward still compare addresses below.
+	}
+	window.addEventListener('popstate', () => {
 		const url = feedUrl(window.location.href);
-		if (url && event.state && event.state.hsBgg) {
-			load(url, false, false);
+		if (url && url.pathname + url.search !== shown) {
+			load(url, false, '');
 		}
 	});
 })();

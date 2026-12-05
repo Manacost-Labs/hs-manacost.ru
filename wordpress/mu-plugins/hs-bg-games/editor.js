@@ -6,7 +6,8 @@
 (() => {
 	'use strict';
 
-	if (!document.querySelector('button.hs-bgg-copy[data-shortcode]') || !document.body.classList.contains('logged-in')) {
+	// Only signed-in visitors ask; buttons may also arrive later with a filtered feed (filters.js).
+	if (!document.body.classList.contains('logged-in') || !document.getElementById('hs-bg-games') && !document.querySelector('.hs-bgg-embed')) {
 		return;
 	}
 

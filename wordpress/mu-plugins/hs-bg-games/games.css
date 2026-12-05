@@ -1384,7 +1384,7 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-button {
 
 /* ---------- Game page: jump links, figures, charts ---------- */
 
-:is(#hs-bg-games, .hs-bgg-embed) :is(.hs-bgg-section, .hs-bgg-tier) {
+:is(#hs-bg-games, .hs-bgg-embed) :is(.hs-bgg-section, .hs-bgg-tier, .hs-bgg-filters) {
 	scroll-margin-top: 90px;
 }
 
