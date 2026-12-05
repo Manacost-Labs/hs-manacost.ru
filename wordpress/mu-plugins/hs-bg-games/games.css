@@ -757,16 +757,45 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-button {
 	color: #1b1f22;
 }
 
+/* A narrow card (an article column, a tablet): picks in one compact row, both buttons on one line. */
 @container bgg-card (max-width: 760px) {
 	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-card__body {
 		grid-template-columns: minmax(0, 1fr);
+		gap: 8px;
+		margin-top: 8px;
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-card__chrono .hs-bgg-label {
+		margin-bottom: 6px;
 	}
 
 	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-card__chrono .hs-bgg-tiles {
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-card__chrono .hs-bgg-tile {
+		grid-template-columns: 36px auto;
+		column-gap: 8px;
+		width: auto;
+		min-height: 44px;
+		padding: 3px 12px 3px 3px;
+		border-radius: 10px;
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-card__chrono .hs-bgg-tile__art {
+		width: 36px;
+		height: 36px;
+		border-radius: 8px;
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-card__chrono .hs-bgg-tile__name {
+		font-size: 13.5px;
 	}
 
 	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-card__foot {
+		flex-wrap: nowrap;
 		justify-content: stretch;
 	}
 
@@ -777,7 +806,36 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-button {
 
 	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-card__foot .hs-bgg-button {
 		justify-content: center;
-		width: 100%;
+		min-height: 42px;
+		padding: 9px 14px;
+		font-size: 14px;
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-card__foot .hs-bgg-button:not(.hs-bgg-button--quiet) {
+		flex: 1 1 auto;
+	}
+}
+
+/* Narrower still: the download is an icon (its name stays for screen readers). */
+@container bgg-card (max-width: 520px) {
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-card__foot .hs-bgg-button--quiet {
+		flex: 0 0 auto;
+		padding-inline: 12px;
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-card__foot .hs-bgg-button__text {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+}
+
+@container bgg-card (max-width: 380px) {
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-button__more {
+		display: none;
 	}
 }
 
@@ -816,6 +874,11 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-button {
 	border-color: var(--bgg-chrono);
 }
 
+/* Timewarped art has white side margins of up to 14 %: a stronger crop than other art. */
+:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-tile__art img {
+	transform: scale(1.5);
+}
+
 :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-tile__art {
 	width: 52px;
 	height: 52px;
@@ -827,7 +890,7 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-button {
 	font-size: 14px;
 	line-height: 1.25;
 	font-weight: 600;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 }
 
 

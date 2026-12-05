@@ -256,7 +256,7 @@ check(HS_BG_Games_Catalog::resolve(['BG37_HeroPowerSpell_004'], 5) === 0 && Mana
 check(HS_BG_Games_Token::stat(999) === '999' && HS_BG_Games_Token::stat(1047) === '1k' && HS_BG_Games_Token::stat(1234) === '1,2k' && HS_BG_Games_Token::stat(12345) === '12k', 'Stat shortening');
 $card = HS_BG_Games_Render::card($game);
 check(str_contains($card, '<h2 class="hs-bgg-card__name"><a href="https://hs-manacost.ru/battleground/games/ba83a873/">Грибомант Флургл</a></h2>'), 'Hero name links to the game page');
-check(str_contains($card, '<a class="hs-bgg-button" href="https://hs-manacost.ru/battleground/games/ba83a873/">Путь к столу по уровням таверны'), 'Visible button opens the path');
+check(str_contains($card, '<a class="hs-bgg-button" href="https://hs-manacost.ru/battleground/games/ba83a873/" target="_blank" rel="noopener"><span>Путь к столу<span class="hs-bgg-button__more"> по уровням таверны</span></span><span class="screen-reader-text">: Грибомант Флургл (откроется в новой вкладке)</span>'), 'Visible button opens the path in a new tab and says so');
 check(str_contains($card, 'src="https://art.hearthstonejson.com/v1/256x/TB_BaconShop_HERO_55.webp"'), 'Hero portrait uses the base hero art');
 check(preg_match_all('/<li class="hs-bgg-m[ "]/', $card) === 7 && !str_contains($card, 'class="hs-bgg-tier"'), 'Feed card shows only the final board');
 check(str_contains($card, '<li class="hs-bgg-m is-g is-t">'), 'Golden taunt token');
@@ -270,7 +270,7 @@ check(str_contains($card, '<li class="hs-bgg-badge hs-bgg-badge--rating"><span c
 check(str_contains($card, 'hs-bgg-badge--tribe"><span class="hs-bgg-crop hs-bgg-badge__art"><img src="https://art.hearthstonejson.com/v1/256x/BGS_020.webp"') && str_contains($card, '</span>Мурлоки</li>'), 'Minion type badge with its portrait');
 check(str_contains($card, 'data-card-base') === false && str_contains(HS_BG_Games_Render::page([$game], 1, 1, 0, [$game], ['hero' => '', 'type' => '', 'rating' => 0], 1), 'data-card-base="https://art.hearthstonejson.com/v1/bgs/latest/ruRU/256x/"'), 'Root tells the script where rendered cards live');
 check(!str_contains($card, '<script') && !str_contains($card, 'onerror'), 'No raw markup');
-check(str_contains($card, '<a class="hs-bgg-button hs-bgg-button--quiet" href="https://hs-manacost.ru/battleground/games/ba83a873/share/" download="manacost-bg-ba83a873.jpg">') && str_contains($card, 'Скачать картинку<span class="screen-reader-text">: Грибомант Флургл</span></a><a class="hs-bgg-button"'), 'Download button before the path button');
+check(str_contains($card, '<a class="hs-bgg-button hs-bgg-button--quiet" href="https://hs-manacost.ru/battleground/games/ba83a873/share/" download="manacost-bg-ba83a873.jpg">') && str_contains($card, '<span class="hs-bgg-button__text">Скачать картинку</span><span class="screen-reader-text">: Грибомант Флургл</span></a><a class="hs-bgg-button"'), 'Download button before the path button');
 check(str_contains($card, '<button type="button" class="hs-bgg-copy hs-bgg-copy--corner" data-shortcode="[hs_bg_game id=&quot;ba83a873&quot;]"') && str_contains($card, '" hidden>'), 'Hidden shortcode button in the card corner');
 $embedded = HS_BG_Games_Render::card($game, 'embed');
 check(str_contains($embedded, '<h3 class="hs-bgg-card__name">') && str_contains($embedded, '<h4 class="hs-bgg-label">Хрономальные карты</h4>') && !str_contains($embedded, 'hs-bgg-copy') && str_contains($embedded, 'data-group="embed-ba83a873"'), 'In an article: lower headings, no shortcode button');

@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
 final class HS_BG_Games_Share {
 
 	/** Bump to redraw every kept picture. */
-	public const VERSION = '1';
+	public const VERSION = '2';
 
 	private const ART_HOST  = 'https://art.hearthstonejson.com/v1/';
 	private const MAX_ART   = 1048576;

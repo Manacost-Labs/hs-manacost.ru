@@ -120,7 +120,8 @@ final class HS_BG_Games_Render {
 			. '<div class="hs-bgg-card__chrono"><' . $sub . ' class="hs-bgg-label">Хрономальные карты</' . $sub . '>' . self::tiles( self::picks( $game ), $context . '-' . substr( (string) $game['id'], 0, 8 ) ) . '</div>'
 			. '</div>'
 			. '<p class="hs-bgg-card__foot">' . self::download( $game )
-			. '<a class="hs-bgg-button" href="' . esc_url( $url ) . '">Путь к столу по уровням таверны<span class="screen-reader-text">: ' . esc_html( self::hero_name( $game ) ) . '</span> <span aria-hidden="true">→</span></a></p>'
+			. '<a class="hs-bgg-button" href="' . esc_url( $url ) . '" target="_blank" rel="noopener"><span>Путь к столу<span class="hs-bgg-button__more"> по уровням таверны</span></span>'
+			. '<span class="screen-reader-text">: ' . esc_html( self::hero_name( $game ) ) . ' (откроется в новой вкладке)</span> <span aria-hidden="true">→</span></a></p>'
 			. '</article>';
 	}
 
@@ -146,7 +147,7 @@ final class HS_BG_Games_Render {
 			return '';
 		}
 		return '<a class="hs-bgg-button hs-bgg-button--quiet" href="' . esc_url( HS_BG_Games_Share::url( $game ) ) . '" download="' . esc_attr( HS_BG_Games_Share::filename( $game ) ) . '">'
-			. self::ICON_DOWNLOAD . 'Скачать картинку<span class="screen-reader-text">: ' . esc_html( self::hero_name( $game ) ) . '</span></a>';
+			. self::ICON_DOWNLOAD . '<span class="hs-bgg-button__text">Скачать картинку</span><span class="screen-reader-text">: ' . esc_html( self::hero_name( $game ) ) . '</span></a>';
 	}
 
 	/**
