@@ -638,6 +638,16 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_koloda_api -v", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-manacost-firestone-webhook.php", "tests/test_firestone_webhook.py", "config/integrations/firestone-constructed.json", "docs/runbooks/firestone-match-webhook.md"],
+      "owner": "firestone-constructed-integration",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["wordpress-runtime", "rest-contracts", "external-api", "private-match-data"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-external-integrations", "wordpress-privacy-consent", "wordpress-observability", "wp-rest-api"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest discover -s tests -p test_firestone_webhook.py -v", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/**"],
       "owner": "first-party-generic",
       "classified": false,

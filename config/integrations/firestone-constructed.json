@@ -1,0 +1,32 @@
+{
+  "name": "firestone-constructed",
+  "owner": "Manacost data and Firestone integrations",
+  "purpose": "Receive individual ranked Standard and Wild matches for analytics",
+  "direction": "inbound",
+  "endpoints": {
+    "production": "https://hs-manacost.ru/wp-json/manacost/v1/game",
+    "staging": "https://test.hs-manacost.ru/wp-json/manacost/v1/game"
+  },
+  "authentication": {
+    "method": "HMAC-SHA256 of delivery timestamp and raw JSON with five-minute clock skew",
+    "secret_variable": "MANACOST_FIRESTONE_WEBHOOK_SECRET"
+  },
+  "data_classes": ["pseudonymous player identifiers", "private match telemetry", "public card identifiers"],
+  "timeout_seconds": 5,
+  "retry": {
+    "max_attempts": 5,
+    "retryable_conditions": ["transport failure", "429", "5xx"],
+    "backoff": "Proposed exponential backoff with jitter and Retry-After"
+  },
+  "idempotency": "Stable Firestone gameId. First accepted record wins, duplicate POST returns 200.",
+  "rate_limit": {
+    "expected_limit": "Staging samples only until partner confirms peak and sustained volume",
+    "handling": "512 KiB per POST, honor edge 429 and Retry-After"
+  },
+  "observability": {
+    "metrics": ["HTTP status totals", "accepted match count", "private inbox size"],
+    "correlation": "Internal hashed gameId, never raw request bodies"
+  },
+  "degradation": "503 until configured or if archive storage fails. Valid accepted matches remain queued privately.",
+  "disable_switch": {"environment": "MANACOST_FIRESTONE_WEBHOOK_SECRET", "disabled_value": "", "owner": "Manacost site operator"}
+}
