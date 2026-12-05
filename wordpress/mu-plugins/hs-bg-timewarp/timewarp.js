@@ -275,10 +275,10 @@
 				var dx = old.left - box.left;
 				var dy = old.top - box.top;
 				if (dx || dy) {
-					card.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.7,.2,1)' });
+					card.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.2,.7,.2,1)' });
 				}
 			} else {
-				card.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: Math.min(shown++, 12) * 18, easing: 'ease-out', fill: 'backwards' });
+				card.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 160, delay: Math.min(shown++, 8) * 10, easing: 'ease-out', fill: 'backwards' });
 			}
 		});
 	}
@@ -631,9 +631,15 @@
 		}
 		card.classList.remove('is-tip-closed', 'is-tip-below');
 		tip.style.setProperty('--hs-bgt-shift', '0px');
-		if (tip.getBoundingClientRect().top < 72) {
-			// No room above under the site header: show the details below the card.
+		var above = tip.getBoundingClientRect();
+		if (above.top < 72) {
+			// No room above under the site header: show the details below the card,
+			// unless they fit there even worse.
 			card.classList.add('is-tip-below');
+			var below = tip.getBoundingClientRect();
+			if (below.bottom > window.innerHeight && window.innerHeight - below.top < above.bottom - 72) {
+				card.classList.remove('is-tip-below');
+			}
 		}
 		var box = tip.getBoundingClientRect();
 		var width = document.documentElement.clientWidth;
@@ -729,34 +735,6 @@
 		}
 	});
 
-	// ---------- Reveal tiers as they scroll into view ----------
-
-	function reveal() {
-		var tiers = root.querySelectorAll('[data-hs-bgt-tier]');
-		tiers.forEach(function (tier) {
-			tier.querySelectorAll('.hs-bgt-card').forEach(function (card, index) {
-				card.style.setProperty('--hs-bgt-delay', Math.min(index, 14) * 28 + 'ms');
-			});
-		});
-		if (calm || !('IntersectionObserver' in window)) {
-			tiers.forEach(function (tier) {
-				tier.classList.add('is-in');
-			});
-			return;
-		}
-		var observer = new IntersectionObserver(function (entries) {
-			entries.forEach(function (entry) {
-				if (entry.isIntersecting) {
-					entry.target.classList.add('is-in');
-					observer.unobserve(entry.target);
-				}
-			});
-		}, { rootMargin: '0px 0px -8% 0px' });
-		tiers.forEach(function (tier) {
-			observer.observe(tier);
-		});
-	}
-
 	root.addEventListener('animationend', function (event) {
 		if (event.target.classList && event.target.classList.contains('is-switching')) {
 			event.target.classList.remove('is-switching');
@@ -769,9 +747,7 @@
 		card.hsSearch = normalize(data.name + ' ' + (card.getAttribute('data-en') || '') + ' ' + data.text);
 	});
 	state = readHash();
-	tools.hidden = false;
 	root.classList.add('is-enhanced');
 	apply();
-	reveal();
 	ready = true;
 })();

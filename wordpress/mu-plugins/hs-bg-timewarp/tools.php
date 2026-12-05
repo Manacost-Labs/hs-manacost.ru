@@ -9,8 +9,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * One bar like the in-game collection filters: timewarp switch, chronum price and minion type
- * icons (several may be pressed), card type and mechanic lists, search and view. It stays hidden
- * until timewarp.js takes over; the plain page shows every card.
+ * icons (several may be pressed), card type and mechanic lists, search and view. Its place is
+ * kept but it stays invisible until timewarp.js takes over, so nothing below it moves.
  */
 final class HS_BG_Timewarp_Tools {
 
@@ -39,7 +39,7 @@ final class HS_BG_Timewarp_Tools {
 	 * @param list<array<string, mixed>> $cards Cards of the slice.
 	 */
 	public static function render( array $cards ): string {
-		return '<section class="hs-bgt-tools" aria-label="Фильтры хрономальных карт" data-hs-bgt-tools hidden>'
+		return '<section class="hs-bgt-tools" aria-label="Фильтры хрономальных карт" data-hs-bgt-tools>'
 			. '<div class="hs-bgt-bar">'
 			. self::warps( $cards )
 			. self::costs( $cards )
@@ -87,7 +87,7 @@ final class HS_BG_Timewarp_Tools {
 		foreach ( $costs as $cost ) {
 			$label = HS_BG_Timewarp_Render::chronum( $cost );
 			$face  = in_array( $cost, self::CHRONUM_ICONS, true )
-				? '<img src="' . esc_url( HS_BG_Timewarp_Page::asset( 'chronum-' . $cost . '.webp' ) ) . '" alt="" width="96" height="96" decoding="async">'
+				? '<img src="' . esc_url( HS_BG_Timewarp_Page::asset( 'chronum-' . $cost . '.webp' ) ) . '" alt="" width="96" height="96" decoding="async" data-no-lazy="1">'
 				: '<span class="hs-bgt-icon__number" aria-hidden="true">' . $cost . '</span>';
 			$html .= '<button type="button" class="hs-bgt-icon hs-bgt-icon--cost" data-hs-bgt-cost="' . $cost . '" aria-pressed="false" title="' . esc_attr( $label ) . '">'
 				. $face . '<span class="screen-reader-text">' . esc_html( $label ) . '</span></button>';
@@ -115,7 +115,7 @@ final class HS_BG_Timewarp_Tools {
 		foreach ( $tribes as $tribe => $icon ) {
 			$label = HS_BG_Timewarp_Render::TRIBES[ $tribe ][0];
 			$html .= '<button type="button" class="hs-bgt-icon hs-bgt-icon--tribe" data-hs-bgt-tribe="' . esc_attr( $tribe ) . '" aria-pressed="false" title="' . esc_attr( $label ) . '">'
-				. '<img src="' . esc_url( HS_BG_Timewarp_Page::asset( $icon ) ) . '" alt="" width="88" height="88" decoding="async">'
+				. '<img src="' . esc_url( HS_BG_Timewarp_Page::asset( $icon ) ) . '" alt="" width="88" height="88" decoding="async" data-no-lazy="1">'
 				. '<span class="screen-reader-text">' . esc_html( $label ) . '</span></button>';
 		}
 		return $html . '</div>';

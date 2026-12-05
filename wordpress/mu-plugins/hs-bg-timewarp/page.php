@@ -47,6 +47,18 @@ final class HS_BG_Timewarp_Page {
 		// Filters must answer the first click, not wait for optimizer-delayed scripts.
 		add_filter( 'rocket_delay_js_exclusions', array( self::class, 'exclude_asset' ) );
 		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'exclude_asset' ) );
+		// Card art below the fold keeps the browser's own lazy loading: WP Rocket's script
+		// lazy-load starts too late, and its exclusions would strip loading="lazy".
+		add_filter( 'rocket_use_native_lazyload_images', array( self::class, 'native_lazyload' ) );
+	}
+
+	/**
+	 * Native lazy loading for images on the page, whatever the site-wide WP Rocket mode.
+	 *
+	 * @param mixed $native Site-wide choice.
+	 */
+	public static function native_lazyload( $native ): bool {
+		return self::current() || (bool) $native;
 	}
 
 	/** Whether the page and its import are switched off without a deploy. */

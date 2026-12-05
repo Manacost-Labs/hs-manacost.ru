@@ -14,6 +14,23 @@ const report = { errors: [], checks: [] };
 const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
 const overflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const visibleCards = page => page.locator('[data-hs-bgt-group]:not([hidden]) .hs-bgt-card:not([hidden])');
+// Layout shifts of the page itself (theme and ads are not ours), recorded from the first paint.
+const recordShifts = () => {
+	window.hsBgtShift = 0;
+	new PerformanceObserver(list => {
+		for (const entry of list.getEntries()) {
+			const ours = entry.sources.some(source => (source.node?.nodeType === 1 ? source.node : source.node?.parentElement)?.closest?.('#hs-bg-timewarp'));
+			if (!entry.hadRecentInput && ours) window.hsBgtShift += entry.value;
+		}
+	}).observe({ type: 'layout-shift', buffered: true });
+};
+// Card names stay inside their tile, whole: no word runs into the next card and no line is cut off.
+const spilledNames = page => page.evaluate(() => [...document.querySelectorAll('[data-hs-bgt-group]:not([hidden]) .hs-bgt-card:not([hidden])')].filter(card => {
+	const name = card.querySelector('.hs-bgt-card__name');
+	const tile = card.getBoundingClientRect();
+	const box = name.getBoundingClientRect();
+	return name.scrollHeight > name.clientHeight + 1 || name.scrollWidth > name.clientWidth + 1 || box.left < tile.left - 1 || box.right > tile.right + 1;
+}).map(card => card.getAttribute('data-card')));
 const lightboxSource = page => page.evaluate(() => document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || '');
 const closeLightbox = async page => {
 	await page.keyboard.press('Escape');
@@ -23,6 +40,7 @@ const closeLightbox = async page => {
 check(fixture.cards > 150 && fixture.minor > 60 && fixture.major > 60, 'Fixture has both timewarps');
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+await context.addInitScript(recordShifts);
 const page = await context.newPage();
 page.on('pageerror', e => report.errors.push(e.message));
 
@@ -47,6 +65,11 @@ check(!(await page.locator('body').getAttribute('class')).includes('error404'), 
 check((await page.locator('.hs-bgt-hero__facts').textContent()).includes(`${fixture.cards} карт`), 'Banner counts the cards');
 check(await page.locator('.hs-bgt-hero__art').evaluate(image => image.complete && image.naturalWidth > 0 && image.currentSrc.includes('/assets/banner-')), 'Banner shows the Battlegrounds art');
 check((await page.locator('.hs-bgt-hero').boundingBox()).height < 200, 'Banner stays compact');
+const banner = await page.locator('.hs-bgt-hero').boundingBox();
+const bannerArt = await page.locator('.hs-bgt-hero__art').boundingBox();
+check(Math.abs(bannerArt.x - banner.x) <= 1 && Math.abs(bannerArt.width - banner.width) <= 1, 'Banner art fills the whole banner');
+check(await page.locator('.hs-bgt-hero__art').evaluate(image => image.loading === 'eager' && image.dataset.noLazy === '1' && getComputedStyle(image).animationName === 'none'), 'Banner art loads at once and stays still');
+check(await page.locator('.hs-bgt-about').count() === 0 && !(await page.locator('#hs-bg-timewarp').textContent()).includes('Как читать'), 'No reading guide block');
 await page.evaluate(() => document.fonts.ready);
 check(await page.evaluate(() => document.fonts.check('700 30px "HS Timewarp Belwe"', 'Хрономальные')), 'Belwe subset loads for the titles');
 
@@ -66,13 +89,11 @@ await page.waitForFunction(() => { const image = document.querySelector('.hs-bgt
 check(await art.evaluate(image => image.complete && image.naturalWidth > 0 && image.src.endsWith('.webp')) && (await page.locator('.hs-bgt-card__name').first().textContent()).length > 3, 'Card art loads with names');
 check(await art.evaluate(image => /^matrix\(1\.5, 0, 0, 1\.5/.test(getComputedStyle(image).transform)), 'Art is cropped past its white margins');
 check(await page.locator('.hs-bgt-cost-1').first().evaluate(gem => getComputedStyle(gem).backgroundImage.includes('chronum-1.webp')), 'Chronum price is the in-game gem');
-for (let step = 0; step < 12; step += 1) {
-	await page.mouse.wheel(0, 900);
-	await page.waitForTimeout(120);
-}
-await page.waitForTimeout(800);
-check(await page.locator('[data-hs-bgt-group="minor"] [data-hs-bgt-tier]').evaluateAll(items => items.every(tier => tier.classList.contains('is-in'))), 'Every tier rises into view while scrolling');
-check(await page.locator('[data-hs-bgt-group="minor"] .hs-bgt-card').evaluateAll(cards => cards.every(card => getComputedStyle(card).opacity === '1')), 'Revealed cards end fully visible');
+check(await page.locator('[data-hs-bgt-group="minor"] .hs-bgt-card').evaluateAll(cards => cards.every(card => getComputedStyle(card).opacity === '1' && getComputedStyle(card).animationName === 'none')), 'Every card is visible at once, without waiting for a scroll');
+check(await page.locator(':is(.hs-bgt-hero, .hs-bgt-tools, .hs-bgt-tiers) img').evaluateAll(images => images.length > 200 && images.every(image => image.dataset.noLazy === '1' || image.loading === 'lazy')), 'Every server-rendered image is immediate or natively lazy');
+check(await page.locator('.hs-bgt-card__art img').evaluateAll(images => images.filter(image => image.loading === 'eager').length === 16 && images.slice(16).every(image => image.loading === 'lazy')), 'First rows load at once, the rest natively lazy');
+check(await page.evaluate(() => window.hsBgtShift) < 0.02, 'Nothing on the page moves while it loads: ' + await page.evaluate(() => window.hsBgtShift));
+check((await spilledNames(page)).length === 0, 'Names stay inside their cards at 1440px: ' + (await spilledNames(page)).join(', '));
 await page.evaluate(() => window.scrollTo(0, 0));
 await page.locator('.hs-bgt-hero').screenshot({ path: `${shots}/hero-1440.png` });
 await page.screenshot({ path: `${shots}/page-1440.png` });
@@ -198,6 +219,8 @@ for (const width of [320, 390, 768, 1024, 1440]) {
 	await page.setViewportSize({ width, height: 900 });
 	await page.waitForTimeout(150);
 	check(await overflow(page) <= 0, `No horizontal scroll at ${width}px`);
+	const spilled = await spilledNames(page);
+	check(spilled.length === 0, `Names stay inside their cards at ${width}px: ${spilled.join(', ')}`);
 	await page.screenshot({ path: `${shots}/page-${width}.png` });
 }
 await page.setViewportSize({ width: 390, height: 900 });
@@ -224,6 +247,16 @@ const injected = await page.goto(`${base}/?hs_bg_timewarp=1`);
 check(injected.status() === 200 && await page.locator('#hs-bg-timewarp').count() === 0, 'Query parameters cannot open the page on other URLs');
 const feed = await page.goto(`${base}/battleground/games/`);
 check(feed.status() === 200 && await page.locator('#hs-bg-timewarp').count() === 0, 'Games feed is untouched');
+
+// Phone: the filters keep their place before the script, so the first screen does not jump.
+const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+await phone.addInitScript(recordShifts);
+const handset = await phone.newPage();
+await handset.goto(url);
+await handset.waitForTimeout(1000);
+check(await handset.evaluate(() => window.hsBgtShift) < 0.02, 'Nothing moves on a phone while the page loads: ' + await handset.evaluate(() => window.hsBgtShift));
+check((await spilledNames(handset)).length === 0, 'Names stay inside their cards on a phone');
+await phone.close();
 
 // Reduced motion: everything is visible at once and nothing animates.
 const calm = await browser.newContext({ viewport: { width: 1024, height: 900 }, reducedMotion: 'reduce' });

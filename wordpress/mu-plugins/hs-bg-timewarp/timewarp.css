@@ -113,7 +113,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	inset: 0;
 	z-index: -1;
 	background:
-		linear-gradient(90deg, #10232c 0%, rgb(16 35 44 / 92%) 32%, rgb(16 35 44 / 35%) 62%, rgb(16 35 44 / 5%) 100%),
+		linear-gradient(90deg, rgb(16 35 44 / 90%) 0%, rgb(16 35 44 / 80%) 40%, rgb(16 35 44 / 55%) 60%, rgb(16 35 44 / 10%) 85%, rgb(16 35 44 / 0%) 100%),
 		radial-gradient(circle at 12% 0%, rgb(224 189 110 / 14%), transparent 45%);
 	content: "";
 	pointer-events: none;
@@ -121,15 +121,12 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 
 #hs-bg-timewarp .hs-bgt-hero__art {
 	position: absolute;
-	top: 0;
-	right: 0;
-	bottom: 0;
+	inset: 0;
 	z-index: -2;
-	width: min(78%, 820px);
+	width: 100%;
 	height: 100%;
 	object-fit: cover;
-	object-position: 70% 40%;
-	animation: hs-bgt-drift 24s ease-in-out infinite alternate;
+	object-position: 50% 38%;
 }
 
 #hs-bg-timewarp .hs-bgt-hero__text {
@@ -142,6 +139,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	font-size: 12.5px;
 	font-weight: 700;
 	letter-spacing: 0.06em;
+	text-shadow: 0 1px 3px rgb(0 0 0 / 80%);
 	text-transform: uppercase;
 }
 
@@ -163,9 +161,10 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	margin: 0;
 	padding: 0;
 	list-style: none;
-	color: rgb(255 255 255 / 82%);
+	color: rgb(255 255 255 / 88%);
 	font-size: 14px;
 	font-variant-numeric: tabular-nums;
+	text-shadow: 0 1px 3px rgb(0 0 0 / 80%);
 }
 
 #hs-bg-timewarp .hs-bgt-hero__facts li {
@@ -261,6 +260,10 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 }
 
 /* ---------- Filters on the page background, with in-game icons ---------- */
+
+#hs-bg-timewarp:not(.is-enhanced) .hs-bgt-tools {
+	visibility: hidden;
+}
 
 #hs-bg-timewarp .hs-bgt-tools {
 	display: grid;
@@ -541,18 +544,6 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	filter: drop-shadow(0 4px 6px rgb(0 0 0 / 22%));
 }
 
-/* A slow light pass over the S column. */
-#hs-bg-timewarp .hs-bgt-tier--s .hs-bgt-tier__label::after {
-	position: absolute;
-	inset: 0;
-	background: linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 45%) 48%, transparent 60%);
-	background-size: 260% 100%;
-	content: "";
-	animation: hs-bgt-sheen 5s ease-in-out infinite;
-	pointer-events: none;
-}
-
-
 #hs-bg-timewarp .hs-bgt-cards {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
@@ -562,8 +553,11 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	list-style: none;
 }
 
+/* A column: the statistics sit at the bottom, level across a row whatever the name length. */
 #hs-bg-timewarp .hs-bgt-card {
 	position: relative;
+	display: flex;
+	flex-direction: column;
 	margin: 0;
 	text-align: center;
 }
@@ -594,7 +588,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	border-radius: 22px;
 	background: #16232a;
 	box-shadow: 0 0 0 2px var(--bgt-tier), 0 8px 16px rgb(16 35 44 / 22%);
-	transition: transform 0.25s var(--bgt-ease), box-shadow 0.25s ease;
+	transition: transform 0.15s var(--bgt-ease), box-shadow 0.15s ease;
 }
 
 /* HearthstoneJSON art carries white margins up to ~40 px of 256: every frame crops past them. */
@@ -605,7 +599,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	margin: 0;
 	object-fit: cover;
 	transform: scale(1.5);
-	transition: transform 0.4s var(--bgt-ease);
+	transition: transform 0.2s var(--bgt-ease);
 }
 
 /* A light sweep crosses the portrait on hover. */
@@ -631,7 +625,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 
 #hs-bg-timewarp .hs-bgt-card__link:is(:hover, :focus-visible) .hs-bgt-card__art::after {
 	opacity: 1;
-	animation: hs-bgt-sweep 0.7s ease-out;
+	animation: hs-bgt-sweep 0.45s ease-out;
 }
 
 #hs-bg-timewarp .hs-bgt-card__link:focus-visible {
@@ -653,7 +647,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	color: #fff;
 	font-size: 13px;
 	font-weight: 800;
-	transition: transform 0.25s var(--bgt-ease);
+	transition: transform 0.15s var(--bgt-ease);
 }
 
 #hs-bg-timewarp .hs-bgt-card__cost:not([class*="hs-bgt-cost-"]) {
@@ -677,16 +671,21 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 
 #hs-bg-timewarp .hs-bgt-card__name {
 	display: -webkit-box;
+	align-self: stretch;
+	min-width: 0;
 	min-height: 2.5em;
 	overflow: hidden;
-	font-size: 13px;
+	font-size: 12.5px;
 	font-weight: 600;
 	line-height: 1.25;
-	overflow-wrap: break-word;
+	letter-spacing: -0.01em;
+	overflow-wrap: anywhere;
+	-webkit-hyphens: auto;
+	hyphens: auto;
 	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
-	line-clamp: 2;
-	transition: color 0.2s ease;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+	transition: color 0.15s ease;
 }
 
 #hs-bg-timewarp .hs-bgt-card__link:hover .hs-bgt-card__name {
@@ -698,7 +697,8 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	flex-wrap: wrap;
 	gap: 4px 6px;
 	justify-content: center;
-	margin: 6px 0 0;
+	margin: auto 0 0;
+	padding-top: 6px;
 	font-size: 12.5px;
 	line-height: 1.3;
 	font-variant-numeric: tabular-nums;
@@ -717,22 +717,8 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	font-weight: 600;
 }
 
-/* Tiers rise into view; the script adds .is-enhanced and .is-in. */
-#hs-bg-timewarp.is-enhanced .hs-bgt-tier:not(.is-in) .hs-bgt-card {
-	opacity: 0;
-}
-
-/* Backwards fill only: a finished animation leaves no stacking context, so details stay on top. */
-#hs-bg-timewarp.is-enhanced .hs-bgt-tier.is-in .hs-bgt-card {
-	animation: hs-bgt-rise 0.5s var(--bgt-ease) var(--hs-bgt-delay, 0ms) backwards;
-}
-
-#hs-bg-timewarp.is-enhanced .hs-bgt-tier.is-in .hs-bgt-tier__letter {
-	animation: hs-bgt-medal 0.6s var(--bgt-ease) both;
-}
-
 #hs-bg-timewarp .is-switching {
-	animation: hs-bgt-fade 0.3s ease both;
+	animation: hs-bgt-fade 0.15s ease both;
 }
 
 /* ---------- Details on hover or keyboard focus; touch opens the lightbox instead ---------- */
@@ -1005,71 +991,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	content: " ↓";
 }
 
-/* ---------- How to read ---------- */
-
-#hs-bg-timewarp .hs-bgt-about {
-	margin-bottom: 18px;
-	padding: 16px 20px;
-	border: 1px solid var(--bgt-line);
-	border-radius: 14px;
-	background: var(--bgt-surface);
-	font-size: 15px;
-	line-height: 1.6;
-}
-
-#hs-bg-timewarp .hs-bgt-about h2 {
-	margin: 0 0 8px;
-	font-size: 20px;
-	font-weight: 800;
-}
-
-#hs-bg-timewarp .hs-bgt-about p {
-	margin: 0 0 10px;
-}
-
-#hs-bg-timewarp .hs-bgt-about ul {
-	margin: 0 0 10px;
-	padding-left: 20px;
-}
-
-#hs-bg-timewarp .hs-bgt-about__source {
-	color: var(--bgt-muted);
-	font-size: 13.5px;
-}
-
-#hs-bg-timewarp .hs-bgt-about a {
-	color: var(--bgt-focus);
-}
-
 /* ---------- Motion ---------- */
-
-@keyframes hs-bgt-rise {
-	from {
-		opacity: 0;
-		transform: translateY(14px) scale(0.96);
-	}
-
-	to {
-		opacity: 1;
-		transform: none;
-	}
-}
-
-@keyframes hs-bgt-medal {
-	from {
-		opacity: 0;
-		transform: scale(0.6) rotate(-20deg);
-	}
-
-	70% {
-		transform: scale(1.08) rotate(3deg);
-	}
-
-	to {
-		opacity: 1;
-		transform: none;
-	}
-}
 
 @keyframes hs-bgt-fade {
 	from {
@@ -1095,17 +1017,6 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	}
 }
 
-@keyframes hs-bgt-sheen {
-	0%,
-	55% {
-		background-position: 120% 0;
-	}
-
-	100% {
-		background-position: -40% 0;
-	}
-}
-
 @keyframes hs-bgt-sweep {
 	from {
 		background-position: 120% 0;
@@ -1113,16 +1024,6 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 
 	to {
 		background-position: -40% 0;
-	}
-}
-
-@keyframes hs-bgt-drift {
-	from {
-		transform: scale(1);
-	}
-
-	to {
-		transform: scale(1.06) translate(-1.5%, 1%);
 	}
 }
 
@@ -1134,9 +1035,8 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 		padding: 22px 18px;
 	}
 
-	#hs-bg-timewarp .hs-bgt-hero__art {
-		width: 100%;
-		opacity: 0.55;
+	#hs-bg-timewarp .hs-bgt-hero::after {
+		background: linear-gradient(90deg, rgb(16 35 44 / 90%) 0%, rgb(16 35 44 / 70%) 60%, rgb(16 35 44 / 45%) 100%);
 	}
 
 	#hs-bg-timewarp .hs-bgt-bar:first-child > * + * {
@@ -1264,10 +1164,6 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	#hs-bg-timewarp *::after {
 		animation: none !important;
 		transition: none !important;
-	}
-
-	#hs-bg-timewarp.is-enhanced .hs-bgt-tier .hs-bgt-card {
-		opacity: 1;
 	}
 
 	#hs-bg-timewarp .hs-bgt-card__link:is(:hover, :focus-visible) :is(.hs-bgt-card__art, .hs-bgt-card__cost) {

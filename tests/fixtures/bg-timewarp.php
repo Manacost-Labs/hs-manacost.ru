@@ -56,7 +56,9 @@ function update_option($key, $value, $autoload = null) { $GLOBALS['options'][$ke
 function get_transient($key) { return $GLOBALS['transients'][$key] ?? false; }
 function set_transient($key, $value, $ttl) { $GLOBALS['transients'][$key] = $value; return true; }
 function delete_transient($key) { unset($GLOBALS['transients'][$key]); return true; }
-function add_filter(...$args) { return true; }
+function add_filter($hook, $callback, ...$args) { $GLOBALS['hooks'][$hook][] = $callback; return true; }
+function apply_filters($hook, $value, ...$args) { return $value; }
+function absint($value) { return abs((int) $value); }
 function add_action(...$args) { return true; }
 function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
@@ -269,20 +271,35 @@ check(str_contains($html, "data-meta=\"Существо · Аберрация ·
 check(strlen($html) < 340000, 'The page stays light: ' . strlen($html));
 preg_match_all('/data-hs-bgt-tier="([A-Z])"/', $html, $order);
 check(['S', 'A', 'B', 'C', 'D', 'F'] === array_values(array_unique($order[1])) && 'S' === $order[1][0], 'Tiers run from S to F');
-check(str_contains($html, '<div class="hs-bgt-tier__label"><img class="hs-bgt-tier__letter" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/assets/tier-s.webp" alt="" width="80" height="80" decoding="async"></div>') && str_contains($html, 'assets/tier-f.webp') && !str_contains($html, 'hs-bgt-tier__range'), 'Tier column shows only the tier letter image');
-check(substr_count($html, 'loading="eager"') === 16, 'Only the first rows load eagerly');
-check(str_contains($html, 'data-hs-bgt-tools hidden'), 'Filters wait for the script');
+check(str_contains($html, '<div class="hs-bgt-tier__label"><img class="hs-bgt-tier__letter" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/assets/tier-s.webp" alt="" width="80" height="80" decoding="async" data-no-lazy="1"></div>') && str_contains($html, 'assets/tier-f.webp') && !str_contains($html, 'hs-bgt-tier__range'), 'Tier column shows only the tier letter image');
+check(substr_count($html, 'loading="eager"') === 17 && substr_count($html, 'width="256" height="256" loading="eager"') === 16, 'Only the banner and the first rows load eagerly');
+// WP Rocket's own lazy-load pass, in the mode the page asks for: the banner and the first rows
+// load at once, the other card art keeps the browser's lazy loading, nothing waits for a script.
+require_once __DIR__ . '/../../wordpress/plugins/wp-rocket/inc/Dependencies/RocketLazyload/Image.php';
+HS_BG_Timewarp_Page::register();
+check(in_array([HS_BG_Timewarp_Page::class, 'native_lazyload'], $hooks['rocket_use_native_lazyload_images'] ?? [], true), 'The page registers its WP Rocket lazy-load mode');
+check(true === HS_BG_Timewarp_Page::native_lazyload(false), 'The page asks WP Rocket for native lazy loading');
+$rocket = (new WP_Rocket\Dependencies\RocketLazyload\Image())->lazyloadImages($html, $html, HS_BG_Timewarp_Page::native_lazyload(false));
+preg_match_all('/<img [^>]*hs-bgt-hero__art[^>]*>|<span class="hs-bgt-card__art"><img [^>]*>/', $rocket, $optimized);
+$lazy = array_filter($optimized[0], static fn(string $image): bool => str_contains($image, 'loading="lazy"'));
+$eager = array_filter($optimized[0], static fn(string $image): bool => str_contains($image, 'loading="eager"'));
+check(204 === count($optimized[0]) && 187 === count($lazy) && 17 === count($eager), 'After WP Rocket: 17 images load at once, 187 lazily: ' . count($eager) . '/' . count($lazy));
+check(!str_contains($rocket, 'data-lazy-src') && !str_contains($rocket, 'rocket-lazyload'), 'No image waits for the lazy-load script');
+preg_match_all('/<img [^>]*>/', $html, $images);
+check([] === array_filter($images[0], static fn(string $image): bool => !str_contains($image, ' data-no-lazy="1"') && !str_contains($image, 'loading="lazy"')), 'Every image is either immediate or natively lazy');
+check(str_contains($html, 'data-hs-bgt-tools>') && !str_contains($html, 'data-hs-bgt-tools hidden'), 'Filters keep their place before the script');
 check(str_contains($html, 'data-hs-bgt-warp="minor" aria-pressed="true"'), 'Minor timewarps are chosen first');
 check(str_contains($html, 'data-hs-bgt-tribe="MECHANICAL" aria-pressed="false" title="Механизмы"><img src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/assets/tribe-mech.webp" alt=""'), 'Minion types are in-game icons with names');
 check(str_contains($html, 'data-hs-bgt-cost="3" aria-pressed="false" title="3' . "\u{00A0}" . 'хронума"><img src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/assets/chronum-3.webp"'), 'Prices are in-game chronum icons');
 check(str_contains($html, '<select data-hs-bgt-type><option value="">Все карты</option><option value="minion">Существа (') && str_contains($html, '<option value="spell">Заклинания ('), 'Card type list');
 check(str_contains($html, '<select data-hs-bgt-mech><option value="">Все механики</option>') && str_contains($html, '<option value="DEATHRATTLE">Предсмертный хрип ('), 'Mechanic list from the cards');
-check(!str_contains(mb_strtolower($html), 'hsreplay') && str_contains($html, 'Статистика рейтинговых партий Полей сражений; выборка: Топ-50%, 7 дней'), 'The page names its sample without the provider');
+check(!str_contains(mb_strtolower($html), 'hsreplay') && !str_contains($html, 'hs-bgt-about') && !str_contains($html, 'Как читать'), 'No provider name and no reading guide');
 check(str_contains($html, '<span class="is-active" aria-current="true">Топ-50%</span>'), 'The chosen slice is marked');
 check(str_contains($html, 'href="https://hs-manacost.ru/battleground/timewarp/?mmr=top20" rel="nofollow"') && str_contains($html, '>Топ-5%</a>'), 'Other slices are linked');
 check(str_contains($html, 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BG37_Giant_526.png" data-hs-lightbox'), 'Tiles open the full card');
 check(str_contains($html, '<img src="https://art.hearthstonejson.com/v1/256x/BG37_Giant_526.webp" alt="" width="256" height="256"') && !str_contains($html, '/256x/BG37_Giant_526.png'), 'Tiles show light WebP art, not the rendered card');
 check(str_contains($html, '<img class="hs-bgt-hero__art" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/assets/banner-820.webp"') && str_contains($html, 'banner-1640.webp 1640w'), 'Banner shows the Battlegrounds art');
+check(1 === preg_match('/<img class="hs-bgt-hero__art"[^>]* loading="eager" fetchpriority="high"[^>]* data-no-lazy="1">/', $html), 'Banner art is the first image to load');
 check(str_contains($html, '<ul class="hs-bgt-hero__facts"><li>Топ-50%, 7 дней</li><li>203 карты</li><li>' . "1,5\u{00A0}млн" . ' выборов</li><li>обновлено '), 'Banner states the sample and its size in one line');
 check(str_contains($html, '<span class="hs-bgt-card__cost hs-bgt-cost-2" aria-hidden="true"></span>'), 'Chronum price is the in-game gem');
 check(!str_contains($html, 'hs-bgt-notice'), 'Fresh premium data needs no note');

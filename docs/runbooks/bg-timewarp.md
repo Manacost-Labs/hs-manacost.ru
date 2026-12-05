@@ -6,7 +6,8 @@ the Koloda Data API (`/v1/battlegrounds/timewarped`). The page itself does not n
 provider: it speaks of «статистика рейтинговых партий» and the chosen sample.
 
 - a compact banner like the HearthPulse tier lists: the Belwe title over the games feed
-  Battlegrounds art, and one line with the sample, card count, picks and update time;
+  Battlegrounds art, which fills the whole banner (a left shade keeps the text readable), and
+  one line with the sample, card count, picks and update time;
 - slice links: player rating (`?mmr=all|top50|top20|top5`, default `top50`) and period
   (`?period=week|patch`, default `week`). Only the default slice is indexable; the other
   slices are `noindex, follow` with the canonical on `/battleground/timewarp/`;
@@ -19,14 +20,25 @@ provider: it speaks of «статистика рейтинговых парти�
   the site, F drawn to match). Each tile is the card's square art (HearthstoneJSON WebP, about
   12 KB, cropped with `scale(1.5)` past the white side margins up to ~40 px of 256 that 182 of
   203 arts carry, ringed in the tier colour), the chronum gem, the Russian name, the average
-  place and the pick rate. Cards with fewer than 1000 games get a dashed ring.
+  place and the pick rate. Names wrap inside their column (Russian hyphenation, up to three
+  lines) and the statistics sit level at the bottom of each row. Cards with fewer than 1000
+  games get a dashed ring. There is no separate «how to read» block.
 
 `timewarp.js` builds, from the tiles' data attributes: hover/focus details (the rendered card,
 its plain Russian text, mechanics, tier, rank in the timewarp, average place, top-1, pick rate,
 popularity, games, final place distribution), the sortable table, arrow-key moves between
-cards (←/→, ↑/↓ by row, Home/End), reveal animations as tiers scroll in, FLIP moves when
-filters change and the S column light pass; `prefers-reduced-motion` turns every animation off.
-Without the script the page still shows every card with its key numbers.
+cards (←/→, ↑/↓ by row, Home/End) and short FLIP moves (180 ms) when filters change. Cards are
+visible as soon as the page paints: no scroll-in reveal and no endless animations;
+`prefers-reduced-motion` turns every animation off. The filter bar keeps its place (invisible)
+until the script takes over, so nothing below it moves. Without the script the page still
+shows every card with its key numbers.
+
+Speed: the banner art is the LCP image (`loading="eager"`, `fetchpriority="high"`). The page
+turns on WP Rocket's native image lazy-load (`rocket_use_native_lazyload_images`), so no image
+waits for its script: the banner, the first 16 card arts, the tier letters and the filter
+icons carry `data-no-lazy="1"` and load at once; the other card arts keep native
+`loading="lazy"`, which starts well before a tile scrolls into view. Do not put
+`data-no-lazy` on lazy art: WP Rocket strips `loading="lazy"` from images it excludes.
 
 Lightbox: each timewarp's tier list is one site-lightbox gallery; hidden cards carry
 `data-no-lightbox`, so arrows walk only through what the filters show. Table rows declare
