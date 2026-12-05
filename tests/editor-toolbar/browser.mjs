@@ -30,7 +30,7 @@ async function openEditor(width, height = 1000, post = fixture.post) {
 
 const key = node => node.id || node.dataset.mode || [...node.classList].find(name => name !== 'button') || node.tagName;
 const MENUS = {
-  'hs-editor-toolbar-insert': ['hs-article-cards-open', 'hs-components-open', 'hs-inline-image-open', 'su-generator-button', 'hs-ad-pick-open', 'hs-api-gallery-open'],
+  'hs-editor-toolbar-insert': ['hs-article-cards-open', 'hs-components-open', 'hs-inline-image-open', 'su-generator-button', 'hs-ad-pick-open', 'hs-page-promos-open', 'hs-api-gallery-open'],
   'hs-editor-toolbar-ai': ['cards', 'editor', 'proofread'],
 };
 
@@ -215,6 +215,7 @@ for (const width of [1440, 1024, 768, 390, 320]) {
       'hs-inline-image-open': '.media-modal:visible',
       'su-generator-button': '#su-generator:visible',
       'hs-ad-pick-open': '.hs-ad-pick[open]',
+      'hs-page-promos-open': '#hs-page-promos-dialog[open]',
       cards: '#hs-editor-ai-dialog[open]',
     };
     for (const [button, opened] of Object.entries(opens)) {
