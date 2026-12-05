@@ -20,6 +20,7 @@ final class HS_BG_Timewarp_Data {
 		'all'   => array( 'ALL', 'Все игроки' ),
 		'top50' => array( 'TOP_50_PERCENT', 'Топ-50%' ),
 		'top20' => array( 'TOP_20_PERCENT', 'Топ-20%' ),
+		'top5'  => array( 'TOP_5_PERCENT', 'Топ-5%' ),
 	);
 
 	/** Periods: public query value => [provider value, label]. */

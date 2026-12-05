@@ -6,7 +6,7 @@ read through the Koloda Data API (`/v1/battlegrounds/timewarped`):
 
 - a heading with the card count, the number of picks in the sample, the update time and a
   fan of the three best cards;
-- slice links: player rating (`?mmr=all|top50|top20`, default `top50`) and period
+- slice links: player rating (`?mmr=all|top50|top20|top5`, default `top50`) and period
   (`?period=week|patch`, default `week`). Only the default slice is indexable; the other
   slices are `noindex, follow` with the canonical on `/battleground/timewarp/`;
 - two tier lists, minor (3rd tavern tier) and major (5th tavern tier) timewarps, S to F
@@ -27,7 +27,7 @@ stale is flagged with its date.
 
 ## Data flow
 
-1. WP-Cron `hs_bg_timewarp_sync` (hourly) requests each of the six slices once through
+1. WP-Cron `hs_bg_timewarp_sync` (hourly) requests each of the eight slices once through
    `Manacost_Koloda_API::get( '/v1/battlegrounds/timewarped', { mmr, period } )`
    (one page per slice, 40-second budget, transient lock `hs_bg_timewarp_sync_lock`).
 2. `HS_BG_Timewarp_Data::parse()` validates each response: safe card ids, Russian names as
@@ -40,8 +40,11 @@ stale is flagged with its date.
    mirror. Page views never call the provider.
 
 The Data API itself collects the slices from HSReplay
-(`/api/v1/battlegrounds/timewarped/` with the premium session, free fallback) — see the
-API repository (`Manacost-Labs/api.kolodahearthstone.com`) for its schedule and checks.
+(`/api/v1/battlegrounds/timewarped/` with the premium session, free fallback after 72 hours
+without premium) every 6 hours (`refresh-bg-timewarped`, timer
+`hs-data-api-docker-refresh-bg-timewarped`); a slice it has not collected yet answers 503,
+which the import counts as failed. See the API repository
+(`Manacost-Labs/api.kolodahearthstone.com`) for its checks.
 
 ## Operations
 

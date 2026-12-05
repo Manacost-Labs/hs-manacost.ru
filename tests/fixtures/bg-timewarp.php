@@ -132,26 +132,26 @@ check([3.1, 3.1, 4.2, null] === array_column($sorted, 'avg') && 9.0 === $sorted[
 // --- Import job --------------------------------------------------------------
 $responses = ['*' => $envelope($payload)];
 $stats = HS_BG_Timewarp_Sync::run();
-check(6 === $stats['updated'] && 0 === $stats['failed'], 'Every slice is imported');
-check(6 === count($requests) && '/v1/battlegrounds/timewarped' === $requests[0][0] && 300 === $requests[0][2], 'One short-lived request per slice');
+check(8 === $stats['updated'] && 0 === $stats['failed'], 'Every slice is imported');
+check(8 === count($requests) && '/v1/battlegrounds/timewarped' === $requests[0][0] && 300 === $requests[0][2], 'One short-lived request per slice');
 check(['mmr' => 'ALL', 'period' => 'LAST_7_DAYS'] === $requests[0][1], 'Provider values are sent');
 check(false === $autoload[HS_BG_Timewarp_Data::OPTION], 'The snapshot is not autoloaded');
 check(1 === count($purged) && in_array('https://hs-manacost.com/battleground/timewarp/', $purged[0], true), 'The page and its mirror are purged');
 check(!isset($transients['hs_bg_timewarp_sync_lock']), 'The lock is released');
 $snapshot = HS_BG_Timewarp_Data::snapshot();
-check(203 === count($snapshot['cards']) && 6 === count($snapshot['slices']), 'Cards are stored once for all slices');
+check(203 === count($snapshot['cards']) && 8 === count($snapshot['slices']), 'Cards are stored once for all slices');
 
 $requests = [];
 $purged = [];
 $stats = HS_BG_Timewarp_Sync::run();
-check(0 === $stats['updated'] && 6 === $stats['unchanged'] && [] === $purged, 'An unchanged provider answer writes and purges nothing');
+check(0 === $stats['updated'] && 8 === $stats['unchanged'] && [] === $purged, 'An unchanged provider answer writes and purges nothing');
 
 $before = $snapshot['slices']['top50:week'];
 $requests = [];
 $purged = [];
 $responses = ['TOP_50_PERCENT:LAST_7_DAYS' => new WP_Error('koloda_http_503'), 'ALL:LAST_7_DAYS' => $envelope($payload, true), '*' => $envelope($minor)];
 $stats = HS_BG_Timewarp_Sync::run();
-check(0 === $stats['updated'] && 6 === $stats['failed'] && [] === $purged, 'Failed, stale and partial slices change nothing');
+check(0 === $stats['updated'] && 8 === $stats['failed'] && [] === $purged, 'Failed, stale and partial slices change nothing');
 check($before === HS_BG_Timewarp_Data::snapshot()['slices']['top50:week'], 'The previous slice keeps serving');
 
 $changed = $payload;
