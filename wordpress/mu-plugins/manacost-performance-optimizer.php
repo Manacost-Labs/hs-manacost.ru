@@ -18,6 +18,13 @@ final class Manacost_Performance_Optimizer {
 	private const PRIMARY_HOST      = 'hs-manacost.ru';
 	private const MIRROR_HOST       = 'hs-manacost.com';
 
+	/**
+	 * Temporary, request-local output from the Newspaper head hook.
+	 *
+	 * @var string
+	 */
+	private static string $home_preload_anchor = '';
+
 	/** 48px blur of temnaya-versiya-v2.png (2400x1500), shown until the real backdrop decodes. */
 	private const BACKGROUND_PLACEHOLDER = 'data:image/webp;base64,UklGRoQAAABXRUJQVlA4IHgAAACQBQCdASowAB4APuFYpE2opSOiOrZoARAcCUAZiwJr39O4eApc9EOSAGmvkn6ZFcL8Z/KpgAD+9Xvg6R1tVChfs4fKwM3mFt9uIfm+8Jj0VgDCeKljK2oiHdhL547r23128PJQEmvP7vKi6oYecncQAVXCQwKAAAA=';
 
@@ -76,7 +83,26 @@ final class Manacost_Performance_Optimizer {
 	/** Starts the guest pipeline or the signed-in listing-image buffer. */
 	public static function start(): void {
 		if ( self::should_optimize() ) {
-			ob_start( array( __CLASS__, 'optimize_html' ) );
+			if (
+				ob_start( array( __CLASS__, 'optimize_html' ) )
+				&& self::feature_enabled( 'MANACOST_MOBILE_LITE_ENABLED', true )
+				&& is_front_page()
+				&& ! is_paged()
+				&& 'Newspaper_new' === get_template()
+			) {
+				// Both Newspaper headers call wp_head after declaring the mobile viewport.
+				add_action(
+					'wp_head',
+					static function (): void {
+						if ( '' !== self::$home_preload_anchor ) {
+							return;
+						}
+						self::$home_preload_anchor = '<meta name="manacost-home-preload-anchor" content="' . esc_attr( wp_generate_uuid4() ) . '">';
+						echo self::$home_preload_anchor; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The only dynamic value is already escaped.
+					},
+					-PHP_INT_MAX
+				);
+			}
 		} elseif ( is_user_logged_in() && self::should_optimize( true ) && self::is_listing_request() ) {
 			// Editors need discoverable covers too, without guest-only rewrites.
 			ob_start( array( __CLASS__, 'optimize_listing_images' ) );
@@ -91,7 +117,7 @@ final class Manacost_Performance_Optimizer {
 	 */
 	public static function optimize_html( string $html ): string {
 		if ( stripos( $html, '<html' ) === false || stripos( $html, '</head>' ) === false ) {
-			return $html;
+			return self::remove_home_preload_anchor( $html );
 		}
 
 		if ( self::feature_enabled( 'MANACOST_MOBILE_LITE_ENABLED', true ) ) {
@@ -119,7 +145,16 @@ final class Manacost_Performance_Optimizer {
 			$html = self::inject_into_head( $html, '<meta name="manacost-perf-active" content="1">' . "\n" );
 		}
 
-		return $html;
+		return self::remove_home_preload_anchor( $html );
+	}
+
+	/**
+	 * Drops the temporary markup when there was no responsive pair to put there.
+	 *
+	 * @param string $html Rendered page HTML.
+	 */
+	private static function remove_home_preload_anchor( string $html ): string {
+		return '' === self::$home_preload_anchor ? $html : str_replace( self::$home_preload_anchor, '', $html );
 	}
 
 	/**
@@ -390,6 +425,11 @@ final class Manacost_Performance_Optimizer {
 			$desktop_media = ' media="not all and ' . self::GRID_MOBILE_MEDIA . '"';
 		}
 		$preload .= '<link id="manacost-lcp-preload" rel="preload" as="image"' . $desktop_media . ' href="' . esc_url( $lcp_url ) . '" fetchpriority="high">' . "\n";
+
+		// Before the viewport is known, mobile Chromium can start the desktop image.
+		if ( '' !== $desktop_media && '' !== self::$home_preload_anchor && 1 === substr_count( $html, self::$home_preload_anchor ) ) {
+			return str_replace( self::$home_preload_anchor, $preload, $html );
+		}
 
 		return self::inject_into_head( $html, $preload );
 	}

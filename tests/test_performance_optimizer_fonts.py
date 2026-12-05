@@ -78,6 +78,7 @@ class PerformanceOptimizerFontsTest(unittest.TestCase):
         function is_front_page() {{ return {json.dumps(front_page)}; }}
         function is_home() {{ return {json.dumps(front_page)}; }}
         function is_paged() {{ return {json.dumps(paged)}; }}
+        function get_template() {{ return 'Newspaper_new'; }}
         function wp_get_upload_dir() {{ return ["basedir" => {json.dumps(uploads)}]; }}
         function trailingslashit($dir) {{ return rtrim($dir, "/") . "/"; }}
         function wp_is_mobile() {{ return {json.dumps(mobile)}; }}
