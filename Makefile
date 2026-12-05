@@ -139,6 +139,7 @@ integration:
 	@bash ops/integration/bg-games.sh
 	@bash ops/integration/bg-video.sh
 	@bash ops/integration/bg-timewarp.sh
+	@bash ops/integration/arena-legendaries.sh
 
 visual:
 	@RUN_VISUAL=1 ops/integration/run.sh

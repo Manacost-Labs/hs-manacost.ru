@@ -92,7 +92,7 @@ jobs:
       matrix:
         # Each suite starts and stops its own disposable stack, so the suites
         # run on separate machines in parallel instead of one after another.
-        suite: [behaviour, visual-1, visual-2, reader-shell, api-gallery, article-cards, card-changes, bg-games, bg-video, bg-timewarp]
+        suite: [behaviour, visual-1, visual-2, reader-shell, api-gallery, article-cards, card-changes, bg-games, bg-video, bg-timewarp, arena-legendaries]
     steps:
       - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
@@ -166,6 +166,9 @@ jobs:
       - name: Check Battlegrounds timewarp tier list, filters and table
         if: matrix.suite == 'bg-timewarp'
         run: bash ops/integration/bg-timewarp.sh
+      - name: Check Arena legendary groups page, filters and card preview
+        if: matrix.suite == 'arena-legendaries'
+        run: bash ops/integration/arena-legendaries.sh
       - name: Upload admin performance reports
         if: always() && matrix.suite == 'behaviour'
         uses: actions/upload-artifact@v4
@@ -198,4 +201,6 @@ jobs:
             .artifacts/bg-video/screenshots/
             .artifacts/bg-timewarp/report.json
             .artifacts/bg-timewarp/screenshots/
+            .artifacts/arena-legendaries/report.json
+            .artifacts/arena-legendaries/screenshots/
           retention-days: 14
