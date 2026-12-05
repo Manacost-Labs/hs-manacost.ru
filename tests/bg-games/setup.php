@@ -1,0 +1,51 @@
+<?php
+/**
+ * Integration fixture: twelve games built from a real recorded match and its parsed replay.
+ *
+ * Runs through `wp eval-file` inside the disposable integration WordPress; no provider request is made.
+ *
+ * @package HSManacost
+ */
+
+$fixtures = '/var/www/html/.integration/bg-games';
+$match    = json_decode( (string) file_get_contents( $fixtures . '/match.json' ), true )['data'];
+$replay   = json_decode( (string) file_get_contents( $fixtures . '/replay.json' ), true );
+$names    = json_decode( (string) file_get_contents( $fixtures . '/catalog.json' ), true );
+$replay['tiers'] = array_combine( array_map( 'intval', array_keys( $replay['tiers'] ) ), array_values( $replay['tiers'] ) );
+
+$games = array();
+for ( $index = 0; $index < 12; $index++ ) {
+	$copy                 = $match;
+	$copy['review_id']    = sprintf( '%08x-0000-4000-8000-%012x', $index + 1, $index + 1 );
+	$copy['played_at_ms'] = $match['played_at_ms'] - $index * 600000;
+	$copy['rating']       = $match['rating'] + $index;
+	$games[]              = HS_BG_Games_Summary::build( $copy, $replay );
+}
+update_option(
+	HS_BG_Games_Sync::OPTION,
+	array(
+		'games'   => $games,
+		'failed'  => array(),
+		'updated' => time(),
+	),
+	false
+);
+update_option(
+	HS_BG_Games_Catalog::OPTION,
+	array(
+		'cards'       => $names,
+		'source'      => 0,
+		'page'        => 1,
+		'complete_at' => time(),
+	),
+	false
+);
+delete_option( HS_BG_Games_Page::DISABLE_OPTION );
+
+echo wp_json_encode(
+	array(
+		'games' => count( array_filter( $games ) ),
+		'first' => $games[0]['id'],
+		'url'   => HS_BG_Games_Page::url(),
+	)
+);

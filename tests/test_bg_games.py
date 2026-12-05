@@ -1,0 +1,55 @@
+"""Battlegrounds games feed: replay parsing, game records, markup, routing, import job and scoped assets."""
+import re
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PLUGIN = ROOT / "wordpress/mu-plugins/hs-bg-games"
+
+
+class BattlegroundsGamesTest(unittest.TestCase):
+    def test_behaviour(self):
+        result = subprocess.run(
+            ["php", "tests/fixtures/bg-games.php"], cwd=ROOT,
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.strip(), "PASS")
+        self.assertNotIn("Warning", result.stderr)
+        self.assertNotIn("Deprecated", result.stderr)
+
+    def test_css_is_scoped(self):
+        css = (PLUGIN / "games.css").read_text(encoding="utf-8")
+        css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+        css = re.sub(r"@font-face\s*\{[^}]*\}", "", css)
+        for block in re.findall(r"([^{}]+)\{", css):
+            selector = block.strip()
+            if selector.startswith(("@media", "@container")):
+                continue
+            for part in re.split(r",(?![^()]*\))", selector):
+                part = part.strip()
+                self.assertTrue(
+                    part.startswith("#hs-bg-games") or part.startswith('html[data-hs-theme="dark"] #hs-bg-games'),
+                    f"Unscoped rule: {part[:80]}",
+                )
+
+    def test_assets_exist_and_stay_small(self):
+        css = (PLUGIN / "games.css").read_text(encoding="utf-8")
+        referenced = set(re.findall(r'url\("assets/([^"]+)"\)', css))
+        self.assertTrue(referenced)
+        for name in referenced:
+            asset = PLUGIN / "assets" / name
+            self.assertTrue(asset.is_file(), name)
+            self.assertLess(asset.stat().st_size, 32 * 1024, name)
+        self.assertEqual(referenced, {path.name for path in (PLUGIN / "assets").iterdir()})
+
+    def test_page_never_calls_the_provider(self):
+        for name in ("page.php", "render.php"):
+            source = (PLUGIN / name).read_text(encoding="utf-8")
+            self.assertNotIn("Manacost_Koloda_API", source, name)
+            self.assertNotIn("wp_remote_", source, name)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -89,3 +89,16 @@ use WP-CLI `eval` to invoke the four examples and report only row count, freshne
 and duration. A second identical read should use the cache. Roll back by reverting
 the integration commit through the usual pipeline; cached public data expires on
 its own and no database/content migration needs reversing.
+
+## Battlegrounds match archives
+
+`/v1/battlegrounds/matches` (filters `complete`, `limit`, `offset`) and
+`/v1/battlegrounds/matches/{review_id}` are JSON routes of the same client.
+The archived replay `/v1/battlegrounds/matches/{review_id}/replay` is a ZIP, so it
+is not available through `get()`. Background jobs call
+`Manacost_Koloda_API::download( $path, $max_bytes )`: it streams the archive to a
+temporary file (20-second timeout, no redirects, verified TLS), checks status,
+content type, size and the ZIP signature, shares the 429 cooldown with JSON
+requests and returns the file path or a safe `WP_Error`. Nothing is cached; the
+caller parses the file once and deletes it. Only the replay route is accepted.
+The first caller is the Battlegrounds games feed (`docs/runbooks/bg-games.md`).
