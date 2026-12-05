@@ -48,6 +48,10 @@ class BattlegroundsVideoTest(unittest.TestCase):
             match = re.fullmatch(r"rgba\(\s*\d+,\s*\d+,\s*\d+,\s*([0-9.]+)\s*\)", value)
             self.assertIsNotNone(match, f"{token} must be translucent in the dark theme: {value}")
             self.assertLessEqual(float(match.group(1)), 0.5, token)
+        button = re.search(r"#hs-bg-video \.hs-bgv-button \{(.*?)\n\}", css, re.S).group(1)
+        self.assertIn("background: var(--bgv-button);", button)
+        hover = re.search(r"#hs-bg-video \.hs-bgv-button:hover \{(.*?)\n\}", css, re.S).group(1)
+        self.assertIn("background: var(--bgv-button-hover);", hover)
 
     def test_player_script(self):
         script = PLUGIN / "video.js"
