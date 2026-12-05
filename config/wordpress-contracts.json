@@ -2151,6 +2151,27 @@
         "line": 138
       },
       {
+        "name": "hs_bg_timewarp_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-timewarp/page.php",
+        "line": 54
+      },
+      {
+        "name": "hs_bg_timewarp_snapshot",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-timewarp/data.php",
+        "line": 86
+      },
+      {
+        "name": "hs_bg_timewarp_snapshot",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-bg-timewarp/data.php",
+        "line": 110
+      },
+      {
         "name": "hs_bg_video_disabled",
         "resolved": true,
         "api": "get_option",
@@ -4621,6 +4642,13 @@
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-bg-games/sync.php",
         "line": 68
+      },
+      {
+        "name": "hs_bg_timewarp_sync",
+        "resolved": true,
+        "api": "wp_schedule_event",
+        "file": "wordpress/mu-plugins/hs-bg-timewarp/sync.php",
+        "line": 41
       },
       {
         "name": "hs_bg_video_sync",

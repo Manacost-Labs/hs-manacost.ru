@@ -1,0 +1,260 @@
+<?php
+// Battlegrounds timewarp tier list: payload validation, import job, routing, markup and SEO behind a fake provider.
+declare(strict_types=1);
+
+define('ABSPATH', '/');
+define('MINUTE_IN_SECONDS', 60);
+define('DAY_IN_SECONDS', 86400);
+
+$options = [];
+$autoload = [];
+$transients = [];
+$purged = [];
+$scheduled = [];
+$responses = [];
+$requests = [];
+
+class WP_Error {
+    public function __construct(public $code = '', public $message = '', public $data = []) {}
+    public function get_error_code() { return $this->code; }
+}
+class WP_Query {
+    public array $vars = [];
+    public bool $is_home = true;
+    public bool $is_archive = false;
+    public bool $is_404 = false;
+    public bool $is_singular = false;
+    public bool $is_page = false;
+    public function __construct(public bool $main = true) {}
+    public function is_main_query() { return $this->main; }
+    public function get($key) { return $this->vars[$key] ?? ''; }
+    public function set_404() { $this->is_404 = true; }
+    public function is_404() { return $this->is_404; }
+}
+final class Manacost_Koloda_API {
+    public static function get(string $path, array $query = [], int $keep = 86400) {
+        $GLOBALS['requests'][] = [$path, $query, $keep];
+        $key = ($query['mmr'] ?? '') . ':' . ($query['period'] ?? '');
+        return $GLOBALS['responses'][$key] ?? $GLOBALS['responses']['*'] ?? new WP_Error('koloda_unavailable');
+    }
+}
+function is_wp_error($value) { return $value instanceof WP_Error; }
+function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
+function update_option($key, $value, $autoload = null) { $GLOBALS['options'][$key] = $value; $GLOBALS['autoload'][$key] = $autoload; return true; }
+function get_transient($key) { return $GLOBALS['transients'][$key] ?? false; }
+function set_transient($key, $value, $ttl) { $GLOBALS['transients'][$key] = $value; return true; }
+function delete_transient($key) { unset($GLOBALS['transients'][$key]); return true; }
+function add_filter(...$args) { return true; }
+function add_action(...$args) { return true; }
+function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function esc_url($url) { return str_starts_with((string) $url, 'https://') ? htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8') : ''; }
+function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
+function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
+function plugin_dir_url($file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/'; }
+function add_query_arg($args, $url) { return $url . '?' . http_build_query($args, '', '&', PHP_QUERY_RFC3986); }
+function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
+function wp_strip_all_tags($text) { return trim(strip_tags((string) $text)); }
+function wp_unslash($value) { return $value; }
+function status_header($code) { $GLOBALS['status'] = $code; }
+function wp_next_scheduled($hook) { return $GLOBALS['scheduled'][$hook] ?? false; }
+function wp_schedule_event($time, $recurrence, $hook) { $GLOBALS['scheduled'][$hook] = $time; $GLOBALS['recurrence'] = $recurrence; return true; }
+function wp_clear_scheduled_hook($hook) { unset($GLOBALS['scheduled'][$hook]); return 1; }
+function rocket_clean_files($urls) { $GLOBALS['purged'][] = $urls; }
+final class Redirected extends RuntimeException {}
+function wp_safe_redirect($location, $status = 302) { throw new Redirected($status . ' ' . $location); }
+
+function check(bool $condition, string $message): void {
+    if (!$condition) {
+        throw new RuntimeException($message);
+    }
+}
+
+require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/data.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/sync.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/render.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/page.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/seo.php';
+
+$payload = json_decode((string) file_get_contents(__DIR__ . '/bg-timewarp/timewarped.json'), true, 64, JSON_THROW_ON_ERROR);
+$envelope = static fn(array $body, bool $stale = false): array => ['data' => $body, 'fetched_at' => time(), 'stale' => $stale, 'error' => $stale ? 'koloda_unavailable' : null];
+
+function request(string $uri): void {
+    global $wp_query;
+    $_SERVER['REQUEST_URI'] = $uri;
+    $query = parse_url($uri, PHP_URL_QUERY);
+    $_SERVER['QUERY_STRING'] = is_string($query) ? $query : '';
+    parse_str($_SERVER['QUERY_STRING'], $_GET);
+    $wp_query = new WP_Query();
+    $wp_query->vars = (array) HS_BG_Timewarp_Page::request(['pagename' => 'battleground']);
+    HS_BG_Timewarp_Page::forget();
+}
+
+// --- Provider payload ---------------------------------------------------------
+$parsed = HS_BG_Timewarp_Data::parse($payload);
+check(null !== $parsed && 203 === count($parsed['rows']) && 203 === count($parsed['cards']), 'A complete slice keeps every card');
+check('premium' === $parsed['level'] && strtotime('2026-12-05T17:30:00+00:00') === $parsed['fetched'], 'Level and upstream time are kept');
+$first = $parsed['cards'][$parsed['rows'][0]['dbf']];
+check('Хрономальный к\'тир' === $first['name'] && 'major' === $first['warp'] && 2 === $first['cost'], 'Card identity is Russian with warp and cost');
+check('S' === $parsed['rows'][0]['tier'] && 2.7939 === $parsed['rows'][0]['avg'] && 8 === count($parsed['rows'][0]['dist']), 'Statistics are kept');
+$mechs = array_filter($parsed['cards'], static fn(array $card): bool => in_array('MECHANICAL', $card['tribes'], true));
+check(count($mechs) > 0, 'Mech minions keep their type');
+
+$broken = $payload;
+$broken['data'][0]['card_id'] = '<script>alert(1)</script>';
+$broken['data'][1]['pick_rate'] = 140;
+$broken['data'][2]['avg_placement'] = 9.5;
+$broken['data'][3]['name_ru'] = '<b>Хрономальный</b>   тест';
+$broken['data'][4]['minion_types'] = ['MECH', 'EVIL', 'MECHANICAL'];
+$broken['data'][5]['tier'] = 'z';
+$checked = HS_BG_Timewarp_Data::parse($broken);
+check(201 === count($checked['rows']), 'Rows with an unsafe id or an impossible rate are dropped');
+check(null === $checked['rows'][0]['avg'], 'An impossible average place is dropped, the row stays');
+check('Хрономальный тест' === $checked['cards'][$payload['data'][3]['dbf_id']]['name'], 'Names are plain single-line text');
+check(['MECHANICAL'] === $checked['cards'][$payload['data'][4]['dbf_id']]['tribes'], 'Unknown types are dropped and MECH is normalized');
+check('' === $checked['rows'][3]['tier'], 'Unknown tiers are dropped');
+
+$minor = $payload;
+$minor['data'] = array_values(array_filter($payload['data'], static fn(array $row): bool => 'minor' === $row['timewarp']));
+check(null === HS_BG_Timewarp_Data::parse($minor), 'A slice without major timewarps is partial');
+$short = $payload;
+$short['data'] = array_slice($payload['data'], 0, 40);
+check(null === HS_BG_Timewarp_Data::parse($short), 'A short slice is partial');
+check(null === HS_BG_Timewarp_Data::parse(['data' => 'x']) && null === HS_BG_Timewarp_Data::parse(null), 'Malformed payloads are rejected');
+
+// --- Tiers -------------------------------------------------------------------
+$free = array_map(static fn(array $row): array => ['tier' => '', 'avg' => null] + $row, array_slice($parsed['rows'], 0, 12));
+$tiers = HS_BG_Timewarp_Data::by_tier($free);
+check(['S', 'A', 'B', 'C', 'D', 'F'] === array_keys($tiers) && 2 === count($tiers['S']), 'Without HSReplay tiers cards are ranked into six steps');
+$sorted = HS_BG_Timewarp_Data::sort([['avg' => 4.2, 'pick' => 10.0], ['avg' => 3.1, 'pick' => 5.0], ['avg' => null, 'pick' => 50.0], ['avg' => 3.1, 'pick' => 9.0]]);
+check([3.1, 3.1, 4.2, null] === array_column($sorted, 'avg') && 9.0 === $sorted[0]['pick'], 'Best average place first, then pick rate');
+
+// --- Import job --------------------------------------------------------------
+$responses = ['*' => $envelope($payload)];
+$stats = HS_BG_Timewarp_Sync::run();
+check(6 === $stats['updated'] && 0 === $stats['failed'], 'Every slice is imported');
+check(6 === count($requests) && '/v1/battlegrounds/timewarped' === $requests[0][0] && 300 === $requests[0][2], 'One short-lived request per slice');
+check(['mmr' => 'ALL', 'period' => 'LAST_7_DAYS'] === $requests[0][1], 'Provider values are sent');
+check(false === $autoload[HS_BG_Timewarp_Data::OPTION], 'The snapshot is not autoloaded');
+check(1 === count($purged) && in_array('https://hs-manacost.com/battleground/timewarp/', $purged[0], true), 'The page and its mirror are purged');
+check(!isset($transients['hs_bg_timewarp_sync_lock']), 'The lock is released');
+$snapshot = HS_BG_Timewarp_Data::snapshot();
+check(203 === count($snapshot['cards']) && 6 === count($snapshot['slices']), 'Cards are stored once for all slices');
+
+$requests = [];
+$purged = [];
+$stats = HS_BG_Timewarp_Sync::run();
+check(0 === $stats['updated'] && 6 === $stats['unchanged'] && [] === $purged, 'An unchanged provider answer writes and purges nothing');
+
+$before = $snapshot['slices']['top50:week'];
+$requests = [];
+$purged = [];
+$responses = ['TOP_50_PERCENT:LAST_7_DAYS' => new WP_Error('koloda_http_503'), 'ALL:LAST_7_DAYS' => $envelope($payload, true), '*' => $envelope($minor)];
+$stats = HS_BG_Timewarp_Sync::run();
+check(0 === $stats['updated'] && 6 === $stats['failed'] && [] === $purged, 'Failed, stale and partial slices change nothing');
+check($before === HS_BG_Timewarp_Data::snapshot()['slices']['top50:week'], 'The previous slice keeps serving');
+
+$changed = $payload;
+$changed['data'] = array_slice($payload['data'], 0, 150);
+$responses = ['*' => $envelope($changed)];
+HS_BG_Timewarp_Sync::run();
+check(150 === count(HS_BG_Timewarp_Data::snapshot()['cards']), 'Cards no slice refers to are pruned');
+
+$transients['hs_bg_timewarp_sync_lock'] = time();
+check('locked' === HS_BG_Timewarp_Sync::run()['skipped'], 'A running import is not doubled');
+unset($transients['hs_bg_timewarp_sync_lock']);
+$options[HS_BG_Timewarp_Page::DISABLE_OPTION] = true;
+check('disabled' === HS_BG_Timewarp_Sync::run()['skipped'], 'The switch stops the import');
+$scheduled[HS_BG_Timewarp_Sync::HOOK] = time();
+HS_BG_Timewarp_Sync::schedule();
+check(!isset($scheduled[HS_BG_Timewarp_Sync::HOOK]), 'The switch clears the job');
+unset($options[HS_BG_Timewarp_Page::DISABLE_OPTION]);
+HS_BG_Timewarp_Sync::schedule();
+check(isset($scheduled[HS_BG_Timewarp_Sync::HOOK]) && 'hourly' === $recurrence, 'The job runs hourly');
+
+// --- Routing ------------------------------------------------------------------
+request('/battleground/timewarp/');
+check(HS_BG_Timewarp_Page::current() && HS_BG_Timewarp_Page::is_default(), 'The path is the page');
+request('/battleground/games/');
+check(!HS_BG_Timewarp_Page::current(), 'Other paths are untouched');
+request('/battleground/timewarp/extra/');
+check(!HS_BG_Timewarp_Page::current(), 'Deeper paths are not the page');
+request('/battleground/timewarp?mmr=top20&utm_source=tg');
+try {
+    HS_BG_Timewarp_Page::prepare();
+    check(false, 'The path without a slash redirects');
+} catch (Redirected $redirect) {
+    check('301 /battleground/timewarp/?mmr=top20&utm_source=tg' === $redirect->getMessage(), 'The redirect keeps the slice and campaign tags');
+}
+check(['mmr' => 'top50', 'period' => 'week'] === HS_BG_Timewarp_Page::selection(['mmr' => '<x>', 'period' => ['patch']]), 'Unknown slices fall back to the default');
+check('https://hs-manacost.ru/battleground/timewarp/' === HS_BG_Timewarp_Page::url(), 'The default slice has no query string');
+check('https://hs-manacost.ru/battleground/timewarp/?mmr=all&period=patch' === HS_BG_Timewarp_Page::url('all', 'patch'), 'Other slices have their arguments');
+$options[HS_BG_Timewarp_Page::DISABLE_OPTION] = true;
+request('/battleground/timewarp/');
+check(!HS_BG_Timewarp_Page::current(), 'The switch removes the page');
+unset($options[HS_BG_Timewarp_Page::DISABLE_OPTION]);
+
+// --- Markup ------------------------------------------------------------------
+$evil = $payload;
+$evil['data'][0]['name_ru'] = 'Злой "карта" & \'знак\' <img src=x onerror=alert(1)>';
+$responses = ['*' => $envelope($evil)];
+HS_BG_Timewarp_Sync::run();
+request('/battleground/timewarp/');
+HS_BG_Timewarp_Page::prepare();
+$html = HS_BG_Timewarp_Page::body();
+check(200 === $status, 'The page answers 200');
+check(str_contains($html, '<h1 class="hs-bgt-hero__title">Хрономальные карты: тир-лист</h1>'), 'One page heading');
+check(str_contains($html, '<span class="hs-bgt-card__name">Злой &quot;карта&quot; &amp; &#039;знак&#039;</span>'), 'Names are escaped in text');
+check(str_contains($html, 'data-caption="Злой &quot;карта&quot; &amp; &#039;знак&#039; · тир S'), 'Names are escaped in captions');
+check(!str_contains($html, 'onerror'), 'Markup in names is dropped');
+check(203 === substr_count($html, 'class="hs-bgt-card"'), 'Every card has a tile');
+check(2 === substr_count($html, 'data-hs-bgt-table data-caption=') && !str_contains($html, '<table'), 'Tables are built by the script on demand');
+check(str_contains($html, 'data-card="BG37_Giant_526" data-en="Timewarped K&#039;Thir" data-type="minion" data-cost="2" data-tribes="ABERRATION"') && str_contains($html, 'data-tier="S" data-avg="2.7939" data-top1="33.41" data-pick="56.98" data-pop="0.61" data-games="9427" data-dist="33.41,22.46,14.32,11.05,7.19,5.1,4.38,2.08"'), 'Tiles carry their statistics');
+check(str_contains($html, "data-meta=\"Существо · Аберрация · 2\u{00A0}хронума\""), 'Tiles carry their description');
+check(strlen($html) < 260000, 'The page stays light: ' . strlen($html));
+preg_match_all('/data-hs-bgt-tier="([A-Z])"/', $html, $order);
+check(['S', 'A', 'B', 'C', 'D', 'F'] === array_values(array_unique($order[1])) && 'S' === $order[1][0], 'Tiers run from S to F');
+check(substr_count($html, 'loading="eager"') === 12, 'Only the first row loads eagerly');
+check(str_contains($html, 'data-hs-bgt-tools hidden'), 'Filters wait for the script');
+check(str_contains($html, 'data-hs-bgt-warp="minor" aria-pressed="true"'), 'Minor timewarps are chosen first');
+check(str_contains($html, 'data-hs-bgt-tribe="MECHANICAL"') && str_contains($html, '>Механизмы<'), 'Type filters come from the cards');
+check(str_contains($html, 'data-hs-bgt-cost="3"') && str_contains($html, "3\u{00A0}хронума") && str_contains($html, "1\u{00A0}хронум<"), 'Cost filters and labels');
+check(str_contains($html, 'href="https://hsreplay.net/battlegrounds/timewarp/" rel="nofollow noopener" target="_blank"'), 'The source is credited');
+check(str_contains($html, '<span class="hs-bgt-chip is-active" aria-current="true">Топ-50%</span>'), 'The chosen slice is marked');
+check(str_contains($html, 'href="https://hs-manacost.ru/battleground/timewarp/?mmr=top20" rel="nofollow"'), 'Other slices are linked');
+check(str_contains($html, 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BG37_Giant_526.png" data-hs-lightbox'), 'Tiles open the full card');
+check(str_contains($html, '<img src="https://art.hearthstonejson.com/v1/256x/BG37_Giant_526.webp" alt="" width="256" height="256"') && !str_contains($html, '/256x/BG37_Giant_526.png'), 'Tiles show light WebP art, not the rendered card');
+check(str_contains($html, 'src="https://art.hearthstonejson.com/v1/512x/') && 3 === substr_count($html, 'class="hs-bgt-hero__card '), 'Heading shows three large portraits');
+check(str_contains($html, '<span class="hs-bgt-card__cost" aria-hidden="true">2</span>'), 'Chronum price on the portrait');
+check(!str_contains($html, 'hs-bgt-notice'), 'Fresh premium data needs no note');
+
+$options[HS_BG_Timewarp_Data::OPTION]['slices']['top50:week']['level'] = 'free';
+$options[HS_BG_Timewarp_Data::OPTION]['slices']['top50:week']['fetched'] = time() - 3 * DAY_IN_SECONDS;
+HS_BG_Timewarp_Page::forget();
+HS_BG_Timewarp_Page::prepare();
+$html = HS_BG_Timewarp_Page::body();
+check(str_contains($html, 'Статистика давно не обновлялась') && str_contains($html, 'тиры рассчитаны по частоте выбора'), 'Outdated and free data are explained');
+
+unset($options[HS_BG_Timewarp_Data::OPTION]['slices']['all:patch']);
+request('/battleground/timewarp/?mmr=all&period=patch');
+HS_BG_Timewarp_Page::prepare();
+$html = HS_BG_Timewarp_Page::body();
+check(str_contains($html, 'Для этой выборки статистики пока нет') && 0 === substr_count($html, 'class="hs-bgt-card"'), 'A missing slice says so');
+unset($options[HS_BG_Timewarp_Data::OPTION]);
+request('/battleground/timewarp/');
+HS_BG_Timewarp_Page::prepare();
+check(str_contains(HS_BG_Timewarp_Page::body(), 'загружается'), 'The first visit before an import says data is loading');
+
+// --- SEO ---------------------------------------------------------------------
+request('/battleground/timewarp/?mmr=top20&utm_source=tg');
+check('https://hs-manacost.ru/battleground/timewarp/' === HS_BG_Timewarp_Seo::canonical('https://hs-manacost.ru/'), 'Every slice points to the default one');
+check(['noindex' => true, 'follow' => true] === HS_BG_Timewarp_Seo::robots(['index' => true, 'max-image-preview' => 'large']), 'Other slices are not indexed');
+request('/battleground/timewarp/?utm_source=tg');
+check(['index' => true] === HS_BG_Timewarp_Seo::robots(['index' => true]), 'The default slice keeps the site directives');
+check(str_contains((string) HS_BG_Timewarp_Seo::title('Манакост'), 'Хрономальные карты'), 'Own title');
+$head = HS_BG_Timewarp_Seo::social_head('<meta property="og:title" content="Манакост"><meta name="twitter:description" content="Главная">');
+check(str_contains($head, 'content="Хрономальные карты на Полях сражений') && !str_contains($head, 'Главная'), 'Social tags describe the page');
+request('/');
+check('Манакост' === HS_BG_Timewarp_Seo::title('Манакост') && ['index' => true] === HS_BG_Timewarp_Seo::robots(['index' => true]), 'Other pages are untouched');
+
+echo "PASS\n";
