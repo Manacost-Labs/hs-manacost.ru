@@ -155,12 +155,15 @@ class Unified_HS_Deckstring_Helper {
         $class_terms = self::class_term_names();
         $mode_terms = self::format_term_names();
         $cards = self::read_card_blocks($binary, $offset);
+        $sideboards = self::read_sideboards($binary, $offset);
 
         return array(
             'version' => $version,
             'format' => $format,
             'heroes' => $heroes,
             'cards' => $cards,
+            // Модули Зиллиакса, группа E.T.C. и другие карты вне колоды: владелец → [карта → число].
+            'sideboards' => $sideboards,
             'hero_class' => $class_key,
             'class_term' => $class_key && isset($class_terms[$class_key]) ? $class_terms[$class_key] : '',
             'mode_term' => isset($mode_terms[$format]) ? $mode_terms[$format] : '',
@@ -198,6 +201,40 @@ class Unified_HS_Deckstring_Helper {
         }
 
         return $cards;
+    }
+
+    /**
+     * Сайдборд deckstring (HearthSim): флаг, затем блоки x1 и x2 из пар
+     * «карта, владелец» и блок xN из троек «карта, число, владелец».
+     *
+     * @return array<int, array<int, int>> dbf владельца → [dbf карты → число].
+     */
+    private static function read_sideboards($binary, &$offset) {
+        $sideboards = array();
+        if ($offset >= strlen($binary) || self::read_varint($binary, $offset) !== 1) {
+            return $sideboards;
+        }
+
+        foreach (array(1, 2, 0) as $quantity) {
+            $count = self::read_varint($binary, $offset);
+            if ($count === null || $count < 0 || $count > 60) {
+                return $sideboards;
+            }
+            for ($i = 0; $i < $count; $i++) {
+                $dbf_id = self::read_varint($binary, $offset);
+                $copies = $quantity === 0 ? self::read_varint($binary, $offset) : $quantity;
+                $owner_id = self::read_varint($binary, $offset);
+                if ($dbf_id === null || $dbf_id <= 0 || $owner_id === null || $owner_id <= 0 || $copies === null || $copies <= 0 || $copies > 30) {
+                    return $sideboards;
+                }
+                if (!isset($sideboards[$owner_id])) {
+                    $sideboards[$owner_id] = array();
+                }
+                self::add_card_count($sideboards[$owner_id], $dbf_id, $copies);
+            }
+        }
+
+        return $sideboards;
     }
 
     private static function add_card_count(array &$cards, $dbf_id, $quantity) {

@@ -82,7 +82,7 @@ class HS_Decks_Manager {
     // иначе новых колод почти не будет, поэтому лента не должна прятать такие колоды.
     const FEED_MIN_GAMES = 16;
     /** Меняется вместе с разметкой карточки: новый номер сбрасывает кэш HTML ленты один раз. */
-    const FEED_MARKUP_VERSION = '2026-12-05.list-view';
+    const FEED_MARKUP_VERSION = '2026-12-05.list-sideboards';
     const LIST_VIEW_STORAGE_KEY = 'hs-decks-view';
 
     public function __construct() {
@@ -594,10 +594,10 @@ class HS_Decks_Manager {
     /**
      * Карты колоды для вида «Список»: по стоимости, затем по имени, и кривая маны.
      *
-     * @return array{cards: array<int, array<string, mixed>>, curve: int[]}
+     * @return array{cards: array<int, array<string, mixed>>, curve: int[], sideboards: array<int, array<int, array<string, mixed>>>}
      */
     private function get_deck_list_cards($deck_code) {
-        $result = array('cards' => array(), 'curve' => array());
+        $result = array('cards' => array(), 'curve' => array(), 'sideboards' => array());
         if (trim((string) $deck_code) === '' || !class_exists('Unified_HS_Deckstring_Helper')) {
             return $result;
         }
@@ -624,12 +624,30 @@ class HS_Decks_Manager {
             $result['cards'][] = $card;
         }
 
-        usort($result['cards'], static function ($left, $right) {
+        $by_cost = static function ($left, $right) {
             $left_cost = $left['cost'] === null ? 99 : $left['cost'];
             $right_cost = $right['cost'] === null ? 99 : $right['cost'];
             return ($left_cost <=> $right_cost) ?: strcmp((string) $left['name'], (string) $right['name']);
-        });
+        };
+        usort($result['cards'], $by_cost);
         $result['curve'] = $has_mana ? $curve : array();
+
+        // Карты вне колоды (модули Зиллиакса, группа E.T.C.) — отдельно, в кривую не входят.
+        $sideboards = isset($decoded['sideboards']) && is_array($decoded['sideboards']) ? $decoded['sideboards'] : array();
+        foreach ($sideboards as $owner_id => $owner_cards) {
+            foreach ((array) $owner_cards as $dbf_id => $count) {
+                $card = $this->get_tooltip_card_data($dbf_id);
+                if (empty($card)) {
+                    continue;
+                }
+                $card['count'] = (int) $count;
+                $card['cost'] = isset($mana[(int) $dbf_id]) ? $mana[(int) $dbf_id] : null;
+                $result['sideboards'][(int) $owner_id][] = $card;
+            }
+            if (!empty($result['sideboards'][(int) $owner_id])) {
+                usort($result['sideboards'][(int) $owner_id], $by_cost);
+            }
+        }
 
         return $result;
     }
@@ -676,6 +694,13 @@ class HS_Decks_Manager {
         if (!empty($list['cards'])) {
             $html .= '<ul class="deck-list-cards" aria-label="' . esc_attr('Карты колоды ' . $deck['title']) . '">';
             foreach ($list['cards'] as $card) {
+                $owner_id = isset($card['dbf_id']) ? (int) $card['dbf_id'] : 0;
+                if (!empty($list['sideboards'][$owner_id])) {
+                    // Карта и её группа в одном пункте списка: при переносе строки они не разъезжаются.
+                    $html .= '<li class="deck-list-card deck-list-card--owner">' . $this->render_deck_list_card($card)
+                        . $this->render_deck_list_sideboard($card, $list['sideboards'][$owner_id]) . '</li>';
+                    continue;
+                }
                 $html .= '<li class="deck-list-card">' . $this->render_deck_list_card($card) . '</li>';
             }
             $html .= '</ul>';
@@ -693,6 +718,32 @@ class HS_Decks_Manager {
         }
 
         return $html . '</div>';
+    }
+
+    /**
+     * Карты вне колоды сразу за своей картой: «Модули» Зиллиакса, «Группа» E.T.C.
+     * и подпись «Доп. карты» для остальных владельцев сайдборда.
+     */
+    private function render_deck_list_sideboard(array $owner, array $cards) {
+        $owner_name = isset($owner['name']) ? (string) $owner['name'] : '';
+        $owner_dbf = isset($owner['dbf_id']) ? (int) $owner['dbf_id'] : 0;
+        $key = function_exists('mb_strtolower') ? mb_strtolower($owner_name, 'UTF-8') : strtolower($owner_name);
+        $label = 'Доп. карты';
+        // 102983 — «Зиллиакс Делюкс 3000», 90749 — «Музыкальный менеджер E.T.C.».
+        if ($owner_dbf === 102983 || strpos($key, 'зиллиакс') !== false || strpos($key, 'zilliax') !== false) {
+            $label = 'Модули';
+        } elseif ($owner_dbf === 90749 || strpos($key, 'e.t.c') !== false) {
+            $label = 'Группа';
+        }
+
+        $html = '<span class="deck-list-sideboard" title="' . esc_attr($label . ' · ' . $owner_name) . '">'
+            . '<span class="deck-list-sideboard-label" aria-hidden="true">' . esc_html($label) . '</span>'
+            . '<span class="screen-reader-text">' . esc_html($label . ' для «' . $owner_name . '»:') . '</span>';
+        foreach ($cards as $card) {
+            $html .= $this->render_deck_list_card($card);
+        }
+
+        return $html . '</span>';
     }
 
     /** Портрет карты: арт в круге, ×2 или звезда легендарки, подсказка с картинкой карты. */

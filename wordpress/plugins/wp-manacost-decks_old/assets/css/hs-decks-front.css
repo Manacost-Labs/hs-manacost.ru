@@ -2612,23 +2612,33 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
 .deck-card .deck-list-card-face.hs-rarity-legendary {
     --deck-list-rarity: #e09a12;
 }
+/* Арт чуть больше круга, а рамка редкости рисуется поверх: светлый фон и края арта не просвечивают. */
 .deck-card .deck-list-card-art {
     position: relative;
     display: block;
-    box-sizing: border-box;
-    width: 40px;
-    height: 40px;
-    overflow: hidden;
-    border: 2px solid var(--deck-list-rarity);
-    border-radius: 50%;
-    background: radial-gradient(circle at 50% 30%, var(--mc-card-wash), var(--mc-card-line));
-}
-.deck-card .deck-list-card-art img {
-    display: block;
     width: 100%;
     height: 100%;
+    overflow: hidden;
+    border-radius: 50%;
+    background: #15232b;
+}
+.deck-card .deck-list-card-art::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 2px var(--deck-list-rarity), inset 0 0 0 3px rgba(0, 0, 0, 0.3);
+    pointer-events: none;
+}
+.deck-card .deck-list-card-art img {
+    position: absolute;
+    inset: -14%;
+    display: block;
+    width: 128%;
+    max-width: none;
+    height: 128%;
     object-fit: cover;
-    transform: scale(1.3);
     /* Пока картинка грузится или если она битая, не рисуем alt-текст и значок браузера. */
     color: transparent;
     font-size: 0;
@@ -2640,10 +2650,51 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
     content: attr(data-cost);
     position: absolute;
     inset: 0;
+    z-index: 2;
     display: grid;
     place-items: center;
-    color: var(--mc-card-navy);
+    color: #e8eef1;
     font: 800 15px/1 var(--mc-card-title-font);
+}
+/* Модули Зиллиакса, группа E.T.C.: группа сразу за своей картой и переносится вместе с ней. */
+.deck-card .deck-list-card--owner {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 4px;
+}
+.deck-card .deck-list-sideboard {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 7px 0 8px;
+    box-sizing: border-box;
+    border: 1px dashed rgba(180, 76, 120, 0.55);
+    border-radius: 20px;
+    background: rgba(180, 76, 120, 0.08);
+}
+.deck-card .deck-list-sideboard-label {
+    color: #a3466f;
+    font: 700 10px/1 var(--mc-card-body-font);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+html[data-hs-theme="dark"] .deck-card .deck-list-sideboard {
+    border-color: rgba(229, 155, 187, 0.45);
+    background: rgba(229, 155, 187, 0.08);
+}
+html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
+    color: #e59bbb;
+}
+.deck-card .deck-list-sideboard .deck-list-card-face {
+    width: 30px;
+    height: 30px;
+}
+.deck-card .deck-list-sideboard .deck-list-card-badge {
+    right: -6px;
+    bottom: -5px;
 }
 .deck-card .deck-list-card-badge {
     position: absolute;

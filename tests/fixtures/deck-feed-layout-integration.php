@@ -373,6 +373,9 @@ if (!function_exists('hs_smart_tooltip_get_dictionary')) {
             '1001' => array('img' => $art . 'LIST_B.png', 'rarity' => 'rare', 'name' => 'Карта Б'),
             '1002' => array('img' => $art . 'LIST_C.png', 'rarity' => 'epic', 'name' => 'Карта В'),
             '1003' => array('img' => $art . 'LIST_D.png', 'rarity' => 'legendary', 'name' => 'Легенда'),
+            '102983' => array('img' => $art . 'LIST_Z.png', 'rarity' => 'legendary', 'name' => 'Зиллиакс Делюкс 3000'),
+            '1004' => array('img' => $art . 'LIST_M1.png', 'rarity' => 'common', 'name' => 'Модуль А'),
+            '1005' => array('img' => $art . 'LIST_M2.png', 'rarity' => 'common', 'name' => 'Модуль Б'),
         ));
     }
     function hs_smart_tooltip_resolve_card_id($by_id, $key) {
@@ -382,7 +385,7 @@ if (!function_exists('hs_smart_tooltip_get_dictionary')) {
         return array_merge(array('img' => '', 'rarity' => 'common', 'name' => '', 'set_icon' => ''), (array) $entry);
     }
 }
-set_transient('hs_decks_card_mana_v1', array(1000 => 1, 1001 => 3, 1002 => 7, 1003 => 9), HOUR_IN_SECONDS);
+set_transient('hs_decks_card_mana_v1', array(1000 => 1, 1001 => 3, 1002 => 7, 1003 => 9, 102983 => 5, 1004 => 2, 1005 => 1), HOUR_IN_SECONDS);
 $list_varint = static function ($value) {
     $out = '';
     do {
@@ -392,9 +395,18 @@ $list_varint = static function ($value) {
     } while ($value);
     return $out;
 };
+// Сайдборд: два модуля Зиллиакса (x1-блок пар «карта, владелец»), пустые x2 и xN.
 $list_code = base64_encode("\0\1" . $list_varint(2) . $list_varint(1) . $list_varint(893)
-    . $list_varint(2) . $list_varint(1003) . $list_varint(1002)
-    . $list_varint(2) . $list_varint(1001) . $list_varint(1000) . $list_varint(0));
+    . $list_varint(3) . $list_varint(1003) . $list_varint(1002) . $list_varint(102983)
+    . $list_varint(2) . $list_varint(1001) . $list_varint(1000) . $list_varint(0)
+    . $list_varint(1) . $list_varint(2) . $list_varint(1004) . $list_varint(102983) . $list_varint(1005) . $list_varint(102983)
+    . $list_varint(0) . $list_varint(0));
+$list_decoded = Unified_HS_Deckstring_Helper::decode($list_code);
+hs_integration_assert(
+    !is_wp_error($list_decoded) && $list_decoded['cards'] === array(1003 => 1, 1002 => 1, 102983 => 1, 1001 => 2, 1000 => 2)
+        && $list_decoded['sideboards'] === array(102983 => array(1004 => 1, 1005 => 1)),
+    'deckstring sideboard was not decoded separately from the main deck'
+);
 update_post_meta($feed_deck_ids[5], '_deck_code', $list_code);
 update_post_meta($feed_deck_ids[5], '_dust_cost', 9600);
 update_post_meta($feed_deck_ids[5], '_deck_streamer', 'PizzaHS');
@@ -403,7 +415,7 @@ $list_row_start = strpos($list_card, '<div class="deck-list-row">');
 hs_integration_assert($list_row_start !== false, 'feed card has no list view row');
 $list_row = substr($list_card, $list_row_start);
 hs_integration_assert(
-    (bool) preg_match('#Карта А.*Карта Б.*Карта В.*Легенда#s', $list_row),
+    (bool) preg_match('#Карта А.*Карта Б.*Зиллиакс Делюкс 3000.*Карта В.*Легенда#s', $list_row),
     'list view cards are not ordered by mana cost'
 );
 hs_integration_assert(
@@ -415,8 +427,16 @@ hs_integration_assert(
     'list view cards miss copies, legendary mark, tooltip or lazy art'
 );
 hs_integration_assert(
-    strpos($list_row, 'aria-label="Кривая маны — 0: 0, 1: 2, 2: 0, 3: 2, 4: 0, 5: 0, 6: 0, 7+: 2"') !== false,
-    'list view mana curve is wrong'
+    strpos($list_row, 'aria-label="Кривая маны — 0: 0, 1: 2, 2: 0, 3: 2, 4: 0, 5: 1, 6: 0, 7+: 2"') !== false,
+    'list view mana curve is wrong or counts sideboard cards'
+);
+hs_integration_assert(
+    (bool) preg_match('#<li class="deck-list-card deck-list-card--owner">(?:(?!</li>).)*alt="Зиллиакс Делюкс 3000"(?:(?!</li>).)*'
+        . '<span class="deck-list-sideboard" title="Модули · Зиллиакс Делюкс 3000">'
+        . '<span class="deck-list-sideboard-label" aria-hidden="true">Модули</span><span class="screen-reader-text">Модули для «Зиллиакс Делюкс 3000»:</span>'
+        . '(?:(?!</li>).)*alt="Модуль Б"(?:(?!</li>).)*alt="Модуль А"(?:(?!</li>).)*</span></li><li class="deck-list-card">(?:(?!</li>).)*alt="Карта В"#s', $list_row)
+        && substr_count($list_row, 'class="deck-list-sideboard"') === 1,
+    'Zilliax modules are not grouped right after their owner card'
 );
 hs_integration_assert(
     strpos($list_row, '<dt>Стример</dt>') !== false && strpos($list_row, 'class="copy-code-btn" data-code="' . esc_attr($list_code) . '"') !== false
