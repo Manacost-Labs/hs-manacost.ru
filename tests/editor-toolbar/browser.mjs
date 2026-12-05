@@ -159,10 +159,15 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     await page.evaluate(() => window.tinymce.get('content').selection.select(window.tinymce.get('content').getBody().lastChild, true));
     await opener.click();
     await page.locator('#hs-card-changes-dialog[open]').waitFor();
+    // Esc closes the picker and the browser refocuses the opener at once, but the picker's own `close` handler focuses
+    // it again a task later: wait for that event, or the late focus lands in the middle of the Tab checks below.
+    await page.evaluate(() => {
+      window.hsCardChangesClosed = new Promise(resolve => document.getElementById('hs-card-changes-dialog').addEventListener('close', () => resolve(true), { once: true }));
+    });
     await page.keyboard.press('Escape');
+    await page.evaluate(() => window.hsCardChangesClosed);
     await page.locator('#hs-card-changes-dialog[open]').waitFor({ state: 'detached' });
-    // The dialog hands focus back to its opener after closing; let that land before the Tab checks.
-    await page.waitForFunction(() => document.activeElement?.matches('.hs-card-changes-open'), null, { timeout: 5000 }).catch(() => {});
+    assert.equal(await page.evaluate(() => document.activeElement?.matches('.hs-card-changes-open')), true, 'the picker hands focus back to its opener');
     assert.equal(await page.locator('#hs-article-versions').count(), 0, 'article versions panel is gone');
 
     // Keyboard: closed menus keep Tab short; arrows walk an open menu; Esc and Tab close it.
@@ -231,17 +236,22 @@ for (const width of [1440, 1024, 768, 390, 320]) {
 
     // A dialog dismissed before the panel's deferred close has run hands focus back to an item that is about to
     // disappear. Holding that close back makes the race certain: focus must still end on the menu button.
-    await page.evaluate(() => {
+    const raced = await page.evaluate(() => {
       const later = window.setTimeout;
       window.setTimeout = (callback, delay, ...rest) => later(callback, Math.max(Number(delay) || 0, 150), ...rest);
+      let opened = false;
       try {
         document.getElementById('hs-editor-toolbar-ai-toggle').click();
+        opened = !document.getElementById('hs-editor-toolbar-ai').hidden;
         document.querySelector('#wp-content-media-buttons [data-mode="cards"]').click();
+        opened &&= document.getElementById('hs-editor-ai-dialog').open && !document.getElementById('hs-editor-toolbar-ai').hidden;
       } finally {
         window.setTimeout = later;
       }
       document.getElementById('hs-editor-ai-dialog').dispatchEvent(new Event('cancel', { cancelable: true }));
+      return opened;
     });
+    assert.ok(raced, 'the dialog opened while its menu was still open');
     await page.waitForFunction(() => document.activeElement?.id === 'hs-editor-toolbar-ai-toggle' && document.getElementById('hs-editor-toolbar-ai').hidden, null, { timeout: 5000 });
     await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => document.activeElement?.id), 'hs-editor-toolbar-ai-toggle', 'a dialog dismissed before the menu closes returns focus to the menu button');
