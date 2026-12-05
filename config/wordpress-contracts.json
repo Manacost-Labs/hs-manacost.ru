@@ -2162,14 +2162,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-timewarp/data.php",
-        "line": 86
+        "line": 87
       },
       {
         "name": "hs_bg_timewarp_snapshot",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-timewarp/data.php",
-        "line": 110
+        "line": 111
       },
       {
         "name": "hs_bg_video_disabled",
