@@ -17,6 +17,7 @@ require_once __DIR__ . '/hs-bg-games/sync.php';
 require_once __DIR__ . '/hs-bg-games/token.php';
 require_once __DIR__ . '/hs-bg-games/charts.php';
 require_once __DIR__ . '/hs-bg-games/figures.php';
+require_once __DIR__ . '/hs-bg-games/meta.php';
 require_once __DIR__ . '/hs-bg-games/filters.php';
 require_once __DIR__ . '/hs-bg-games/render.php';
 require_once __DIR__ . '/hs-bg-games/path.php';

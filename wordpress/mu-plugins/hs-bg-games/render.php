@@ -55,7 +55,8 @@ final class HS_BG_Games_Render {
 	 * @param int                        $found   Games matching the filter.
 	 */
 	public static function page( array $games, int $page, int $pages, int $updated, array $all, array $filter, int $found ): string {
-		$html = HS_BG_Games_Filters::render( $all, $filter, $found );
+		$landing = HS_BG_Games_Meta::landing( $all, $filter, $page );
+		$html    = HS_BG_Games_Filters::render( $all, $filter, $found );
 		if ( array() === $all ) {
 			$html .= '<p class="hs-bgg__empty">Партии загружаются. Загляните через несколько минут.</p>';
 		} elseif ( array() === $games ) {
@@ -67,7 +68,9 @@ final class HS_BG_Games_Render {
 			}
 			$html .= '</ol>' . self::pager( $page, $pages, $filter );
 		}
-		return self::frame( $html, self::masthead( $all, $updated ) );
+		// Builds counted from the final boards: on the feed and on each minion-type page, the indexed pages.
+		$html .= null === $landing ? '' : HS_BG_Games_Meta::section( $all, $landing );
+		return self::frame( $html, self::masthead( $all, $updated, (string) $landing ) );
 	}
 
 	/**
@@ -75,8 +78,9 @@ final class HS_BG_Games_Render {
 	 *
 	 * @param list<array<string, mixed>> $all     Every stored game.
 	 * @param int                        $updated Last import time.
+	 * @param string                     $type    Minion type of a minion-type page, '' otherwise.
 	 */
-	private static function masthead( array $all, int $updated ): string {
+	private static function masthead( array $all, int $updated, string $type ): string {
 		$stats = '';
 		if ( array() !== $all ) {
 			$stats .= '<li>' . self::ICON_GAMES . '<b>' . count( $all ) . '</b> ' . esc_html( HS_BG_Games_Figures::plural( count( $all ), 'партия', 'партии', 'партий' ) ) . ' в ленте</li>';
@@ -86,9 +90,9 @@ final class HS_BG_Games_Render {
 		}
 		return '<header class="hs-bgg-head">' . self::band_art()
 			. '<div class="td-container hs-bgg-head__in"><div class="hs-bgg-head__text">'
-			. self::crumbs( '' )
-			. '<h1 class="hs-bgg-head__title">Игры на Полях сражений</h1>'
-			. '<p class="hs-bgg-head__desc">Свежие партии сильных игроков: герой, хрономальные карты и итоговый стол.</p>'
+			. self::crumbs( '' === $type ? '' : self::TRIBES[ $type ][0] )
+			. '<h1 class="hs-bgg-head__title">' . esc_html( '' === $type ? 'Финальные столы на Полях сражений' : HS_BG_Games_Meta::build_name( $type ) . ': финальные столы' ) . '</h1>'
+			. '<p class="hs-bgg-head__desc">' . esc_html( '' === $type ? 'Сборки сильных игроков: финальные столы, герои, хрономальные карты и путь к столу по уровням таверны.' : 'Финальные столы сильных игроков со сборкой через ' . HS_BG_Games_Meta::THROUGH[ $type ] . ': ключевые существа, герои и хрономальные карты.' ) . '</p>'
 			. ( '' !== $stats ? '<ul class="hs-bgg-head__stats">' . $stats . '</ul>' : '' )
 			. '</div></div></header>';
 	}
@@ -100,9 +104,8 @@ final class HS_BG_Games_Render {
 	 */
 	private static function game_head( array $game ): string {
 		$name = self::hero_name( $game );
-		$hero = HS_BG_Games_Filters::hero_of( $game );
 		// The game's own hero fills the band, like the class art on the site's class pages.
-		$art = '<img class="hs-bgg-head__art hs-bgg-head__art--hero" src="' . esc_url( self::HERO_ART . rawurlencode( $hero ) . '.webp' ) . '" alt="" width="512" height="512" fetchpriority="high" decoding="async" data-no-lazy="1">';
+		$art = '<img class="hs-bgg-head__art hs-bgg-head__art--hero" src="' . esc_url( self::hero_art( $game ) ) . '" alt="" width="512" height="512" fetchpriority="high" decoding="async" data-no-lazy="1">';
 		return '<header class="hs-bgg-head hs-bgg-head--game">' . $art
 			. '<div class="td-container hs-bgg-head__in"><div class="hs-bgg-head__game">' . self::hero_image( $game, 96 )
 			. '<div class="hs-bgg-head__text">' . self::crumbs( $name )
@@ -116,9 +119,18 @@ final class HS_BG_Games_Render {
 	}
 
 	/**
+	 * Band art of a game page: the base hero's 512px art.
+	 *
+	 * @param array<string, mixed> $game Stored game record.
+	 */
+	public static function hero_art( array $game ): string {
+		return self::HERO_ART . rawurlencode( HS_BG_Games_Filters::hero_of( $game ) ) . '.webp';
+	}
+
+	/**
 	 * Breadcrumbs of the heading band: Главная › Поля сражений › Игры (› hero on a game page).
 	 *
-	 * @param string $current Hero name on a game page, '' on the feed.
+	 * @param string $current Hero name on a game page, minion type on its page, '' on the feed.
 	 */
 	private static function crumbs( string $current ): string {
 		$crumbs   = array( '<a href="' . esc_url( home_url( '/' ) ) . '">Главная</a>' );
@@ -126,7 +138,7 @@ final class HS_BG_Games_Render {
 		if ( $category instanceof WP_Term ) {
 			$crumbs[] = '<a href="' . esc_url( (string) get_category_link( $category ) ) . '">' . esc_html( $category->name ) . '</a>';
 		}
-		$crumbs[] = '' === $current ? '<span aria-current="page">Игры</span>' : '<a href="' . esc_url( HS_BG_Games_Page::url() ) . '">Игры</a>';
+		$crumbs[] = '' === $current ? '<span aria-current="page">Финальные столы</span>' : '<a href="' . esc_url( HS_BG_Games_Page::url() ) . '">Финальные столы</a>';
 		if ( '' !== $current ) {
 			$crumbs[] = '<span aria-current="page">' . esc_html( $current ) . '</span>';
 		}
@@ -336,7 +348,8 @@ final class HS_BG_Games_Render {
 	 */
 	private static function hero_image( array $game, int $size ): string {
 		$hero = (string) preg_replace( '/_SKIN_[A-Za-z0-9]+$/D', '', (string) $game['hero'] );
-		return '<span class="hs-bgg-crop hs-bgg-hero hs-bgg-hero--' . $size . '"><img src="' . esc_url( self::art( $hero ) ) . '" alt="" width="' . $size . '" height="' . $size . '" decoding="async"></span>';
+		// The 96px portrait opens the game page band: above the fold, so it is never lazy-loaded.
+		return '<span class="hs-bgg-crop hs-bgg-hero hs-bgg-hero--' . $size . '"><img src="' . esc_url( self::art( $hero ) ) . '" alt="" width="' . $size . '" height="' . $size . '" decoding="async"' . ( 96 === $size ? ' data-no-lazy="1"' : '' ) . '></span>';
 	}
 
 	/**

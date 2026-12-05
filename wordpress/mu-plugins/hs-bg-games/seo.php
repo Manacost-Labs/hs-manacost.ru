@@ -13,8 +13,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_BG_Games_Seo {
 
-	private const TITLE       = 'Игры на Полях сражений — итоговые столы и хрономальные карты';
-	private const DESCRIPTION = 'Лента свежих партий на Полях сражений Hearthstone: герой, хрономальные карты, итоговый стол и как он собирался на каждом уровне таверны.';
+	private const TITLE = 'финальные столы Полей сражений';
 
 	/** Social tags whose content is replaced in the head of these pages. */
 	private const SOCIAL = '/(<meta\s+(?:property|name)="(og:title|og:description|og:image|og:image:secure_url|og:image:width|og:image:height|og:image:alt|twitter:title|twitter:description|twitter:image|twitter:card)"\s+content=")[^"]*(")/i';
@@ -110,13 +109,52 @@ final class HS_BG_Games_Seo {
 		if ( HS_BG_Games_Page::current() < 1 || ! is_object( $graph ) || ! method_exists( $graph, 'nodes' ) || ! method_exists( $graph, 'add' ) ) {
 			return;
 		}
-		$home = home_url( '/' );
+		$home  = home_url( '/' );
+		$crumb = (string) self::canonical( '' ) . '#breadcrumb';
+		$graph->add( self::breadcrumbs( $crumb ) );
 		foreach ( (array) $graph->nodes() as $node ) {
 			if ( is_array( $node ) && ( $node['url'] ?? '' ) === $home && str_ends_with( (string) ( $node['@id'] ?? '' ), '#webpage' ) ) {
-				$node['url'] = (string) self::canonical( '' );
+				$node['url']        = (string) self::canonical( '' );
+				$node['breadcrumb'] = array( '@id' => $crumb );
 				$graph->add( $node );
 			}
 		}
+	}
+
+	/**
+	 * BreadcrumbList that matches the visible crumbs of the band.
+	 *
+	 * @param string $id Node id.
+	 * @return array<string, mixed>
+	 */
+	public static function breadcrumbs( string $id ): array {
+		$trail    = array( array( 'Главная', home_url( '/' ) ) );
+		$category = get_category_by_slug( 'polya-srazhenij' );
+		if ( $category instanceof WP_Term ) {
+			$trail[] = array( $category->name, (string) get_category_link( $category ) );
+		}
+		$trail[] = array( 'Финальные столы', HS_BG_Games_Page::url() );
+		$game    = HS_BG_Games_Page::current_game();
+		$type    = self::landing();
+		if ( null !== $game ) {
+			$trail[] = array( HS_BG_Games_Render::hero_name( $game ), HS_BG_Games_Page::game_url( (string) $game['id'] ) );
+		} elseif ( null !== $type && '' !== $type ) {
+			$trail[] = array( HS_BG_Games_Render::TRIBES[ $type ][0], (string) self::canonical( '' ) );
+		}
+		$items = array();
+		foreach ( $trail as $index => list( $name, $url ) ) {
+			$items[] = array(
+				'@type'    => 'ListItem',
+				'position' => $index + 1,
+				'name'     => $name,
+				'item'     => $url,
+			);
+		}
+		return array(
+			'@type'           => 'BreadcrumbList',
+			'@id'             => $id,
+			'itemListElement' => $items,
+		);
 	}
 
 	/**
@@ -134,7 +172,24 @@ final class HS_BG_Games_Seo {
 		if ( null !== $game ) {
 			return HS_BG_Games_Render::hero_name( $game ) . ': путь к итоговому столу на Полях сражений | Манакост';
 		}
-		return self::TITLE . ( $page > 1 ? ' — страница ' . $page : '' ) . ' | Манакост';
+		$type  = self::landing();
+		$patch = HS_BG_Games_Meta::patch( HS_BG_Games_Sync::feed()['games'] );
+		$name  = null !== $type && '' !== $type
+			? HS_BG_Games_Meta::build_name( $type ) . ' на Полях сражений — финальные столы'
+			: 'Сборки и ' . self::TITLE;
+		return $name . ( '' !== $patch ? ', патч ' . $patch : '' ) . ( $page > 1 ? ' — страница ' . $page : '' ) . ' | Манакост';
+	}
+
+	/**
+	 * Landing page of the request: '' for the feed, a minion type for its page, null for other selections,
+	 * deeper pages and game pages. Only landing pages are indexed.
+	 */
+	public static function landing(): ?string {
+		$page = HS_BG_Games_Page::current();
+		if ( $page < 1 || HS_BG_Games_Page::is_game_request() ) {
+			return null;
+		}
+		return HS_BG_Games_Meta::landing( HS_BG_Games_Sync::feed()['games'], HS_BG_Games_Page::filter(), $page );
 	}
 
 	/**
@@ -194,7 +249,20 @@ final class HS_BG_Games_Seo {
 			return $description;
 		}
 		$game = HS_BG_Games_Page::current_game();
-		return null === $game ? self::DESCRIPTION : 'Партия на Полях сражений, герой ' . HS_BG_Games_Render::hero_name( $game ) . ': хрономальные карты, итоговый стол и доска на каждом уровне таверны.';
+		if ( null !== $game ) {
+			return 'Партия на Полях сражений, герой ' . HS_BG_Games_Render::hero_name( $game ) . ': хрономальные карты, итоговый стол и доска на каждом уровне таверны.';
+		}
+		$games = HS_BG_Games_Sync::feed()['games'];
+		$patch = HS_BG_Games_Meta::patch( $games );
+		$patch = '' !== $patch ? ', патч ' . $patch : '';
+		$type  = self::landing();
+		if ( null !== $type && '' !== $type ) {
+			$stats = HS_BG_Games_Meta::stats( array_values( array_filter( $games, static fn( array $game ): bool => $game['tribe'] === $type ) ) );
+			$keys  = array_filter( array_map( array( HS_BG_Games_Catalog::class, 'name' ), $stats['tribes'][ $type ]['minions'] ?? array() ) );
+			return 'Сборка через ' . HS_BG_Games_Meta::THROUGH[ $type ] . ' на Полях сражений' . $patch . ': ' . $stats['games'] . ' ' . HS_BG_Games_Figures::plural( $stats['games'], 'финальный стол', 'финальных стола', 'финальных столов' ) . ' сильных игроков'
+				. ( array() !== $keys ? ', ключевые существа — ' . implode( ', ', $keys ) : '' ) . '; герои и хрономальные карты.';
+		}
+		return 'Финальные столы сильных игроков на Полях сражений' . $patch . ': сборки по типам существ, герои, хрономальные карты и путь к столу по уровням таверны.';
 	}
 
 	/**
@@ -212,7 +280,17 @@ final class HS_BG_Games_Seo {
 		if ( null !== $game ) {
 			return HS_BG_Games_Page::game_url( (string) $game['id'] );
 		}
-		// Filtered selections point to the unfiltered feed.
+		// A minion-type page is its own canonical; other selections point to the unfiltered feed.
+		$type = self::landing();
+		if ( null !== $type && '' !== $type ) {
+			return HS_BG_Games_Filters::url(
+				array(
+					'hero'   => '',
+					'type'   => $type,
+					'rating' => 0,
+				)
+			);
+		}
 		return HS_BG_Games_Filters::active( HS_BG_Games_Page::filter() ) ? HS_BG_Games_Page::url() : HS_BG_Games_Page::url( $page );
 	}
 
@@ -236,6 +314,15 @@ final class HS_BG_Games_Seo {
 		$tags['og:url']  = (string) self::canonical( '' );
 		$tags['og:type'] = 'website';
 		$game            = HS_BG_Games_Page::current_game();
+		if ( null === $game ) {
+			$tags['og:image']            = HS_BG_Games_Page::asset( 'masthead-1640.webp' );
+			$tags['og:image:secure_url'] = $tags['og:image'];
+			$tags['og:image:width']      = '1640';
+			$tags['og:image:height']     = '630';
+			$tags['og:image:alt']        = 'Финальные столы на Полях сражений';
+			$tags['twitter:image']       = $tags['og:image'];
+			$tags['twitter:card']        = 'summary_large_image';
+		}
 		if ( null !== $game && HS_BG_Games_Share::enabled() ) {
 			$tags['og:image']            = HS_BG_Games_Share::url( $game );
 			$tags['og:image:secure_url'] = $tags['og:image'];
@@ -288,6 +375,6 @@ final class HS_BG_Games_Seo {
 
 	/** Only the first feed page is indexed; deeper pages and short-lived game pages are followed only. */
 	private static function indexable(): bool {
-		return 1 === HS_BG_Games_Page::current() && ! HS_BG_Games_Page::is_game_request() && ! HS_BG_Games_Filters::active( HS_BG_Games_Page::filter() );
+		return null !== self::landing();
 	}
 }

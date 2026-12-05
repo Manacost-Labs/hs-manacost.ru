@@ -50,6 +50,8 @@ final class HS_BG_Games_Page {
 		// After tdc_template_include (99), like the category pages.
 		add_filter( 'template_include', array( self::class, 'template' ), 100 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
+		// The band art is the largest paint: fetched before the theme's stylesheets are parsed.
+		add_action( 'wp_head', array( self::class, 'preload' ), 2 );
 		HS_BG_Games_Seo::register();
 		// The site lightbox opens full cards on the feed and game pages too, not only on posts.
 		add_filter( 'hs_manacost_lightbox_should_enqueue', static fn( $enqueue ): bool => (bool) $enqueue || self::current() > 0 );
@@ -275,6 +277,18 @@ final class HS_BG_Games_Page {
 	/** Markup built in prepare(), escaped while building. */
 	public static function body(): string {
 		return self::$body ?? '';
+	}
+
+	/** Preload of the band art (the LCP image) of a game page. */
+	public static function preload(): void {
+		if ( self::current() < 1 ) {
+			return;
+		}
+		$game = self::current_game();
+		// The feed art is already preloaded by WP Rocket (its LCP image); the hero art of a game page is not.
+		if ( null !== $game ) {
+			printf( '<link rel="preload" as="image" href="%s" fetchpriority="high">' . "\n", esc_url( HS_BG_Games_Render::hero_art( $game ) ) );
+		}
 	}
 
 	/** Scoped styles and scripts on the feed, game pages and articles with an embedded game. */
