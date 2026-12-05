@@ -17,6 +17,7 @@
 	--bgv-button: #17252c;
 	--bgv-button-hover: #24404c;
 	--bgv-button-text: #fff;
+	--bgv-button-edge: transparent;
 	--bgv-shadow: 0 1px 2px rgba(16, 35, 44, .08), 0 18px 36px -18px rgba(16, 35, 44, .45);
 	max-width: 1080px;
 	margin: 0 auto;
@@ -34,9 +35,12 @@ html[data-hs-theme="dark"] #hs-bg-video {
 	--bgv-ring: var(--hs-dark-gold, #e0bd6e);
 	--bgv-focus: var(--hs-dark-link, #79b8ec);
 	--bgv-screen: #050a0d;
-	--bgv-button: #e7eaec;
-	--bgv-button-hover: #fff;
-	--bgv-button-text: #17252c;
+	/* Translucent on purpose: the site's dark theme (manacost-color-scheme/toggle.js) repaints any
+	   opaque light background in the content with !important inline styles. */
+	--bgv-button: rgba(255, 255, 255, .1);
+	--bgv-button-hover: rgba(255, 255, 255, .17);
+	--bgv-button-text: #e7eaec;
+	--bgv-button-edge: rgba(255, 255, 255, .16);
 	--bgv-shadow: 0 18px 36px -18px rgba(0, 0, 0, .7);
 }
 
@@ -117,6 +121,7 @@ html[data-hs-theme="dark"] #hs-bg-video {
 	padding: 10px 20px 10px 16px;
 	border-radius: 999px;
 	background: var(--bgv-button);
+	box-shadow: inset 0 0 0 1px var(--bgv-button-edge);
 	color: var(--bgv-button-text);
 	font-size: 15px;
 	font-weight: 600;

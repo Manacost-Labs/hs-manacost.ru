@@ -39,6 +39,20 @@ class BattlegroundsVideoTest(unittest.TestCase):
         self.assertRegex(css, r"#hs-bg-video \.hs-bgv-item__now \{[^}]*display: none;")
         self.assertRegex(css, r'#hs-bg-video \.hs-bgv-item\[aria-current="true"\] \.hs-bgv-item__now \{[^}]*display: inline;')
 
+    def test_dark_theme_backgrounds_survive_the_site_repaint(self):
+        # manacost-color-scheme/toggle.js repaints opaque backgrounds lighter than luminance .45.
+        css = (PLUGIN / "video.css").read_text(encoding="utf-8")
+        dark = re.search(r'html\[data-hs-theme="dark"\] #hs-bg-video \{(.*?)\n\}', css, re.S).group(1)
+        for token in ("--bgv-button", "--bgv-button-hover"):
+            value = re.search(re.escape(token) + r":\s*([^;]+);", dark).group(1).strip()
+            match = re.fullmatch(r"rgba\(\s*\d+,\s*\d+,\s*\d+,\s*([0-9.]+)\s*\)", value)
+            self.assertIsNotNone(match, f"{token} must be translucent in the dark theme: {value}")
+            self.assertLessEqual(float(match.group(1)), 0.5, token)
+        button = re.search(r"#hs-bg-video \.hs-bgv-button \{(.*?)\n\}", css, re.S).group(1)
+        self.assertIn("background: var(--bgv-button);", button)
+        hover = re.search(r"#hs-bg-video \.hs-bgv-button:hover \{(.*?)\n\}", css, re.S).group(1)
+        self.assertIn("background: var(--bgv-button-hover);", hover)
+
     def test_player_script(self):
         script = PLUGIN / "video.js"
         result = subprocess.run(["node", "--check", str(script)], capture_output=True, text=True, timeout=15)
