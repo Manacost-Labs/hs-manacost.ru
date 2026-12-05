@@ -462,6 +462,29 @@ ob_start();
 HS_BG_Video_Seo::structured_data();
 $printed = (string) ob_get_clean();
 check(str_starts_with($printed, '<script type="application/ld+json">') && json_decode(substr($printed, 35, -10), true)['@type'] === 'ItemList', 'Structured data printed');
+// IndexPilot resolves the virtual page as the home page: its social tags and page schema node are corrected.
+$indexpilot_head = '<!-- IndexPilot -->' . "\n" . '<meta property="og:title" content="Hearthstone">' . "\n" . '<meta property="og:description" content="Главная &amp; новости">' . "\n" . '<meta property="og:url" content="https://hs-manacost.ru/battleground/video/">' . "\n" . '<meta property="og:image" content="https://hs-manacost.ru/wp-content/uploads/2026/10/icon.png">' . "\n" . '<meta property="og:image:width" content="512">' . "\n" . '<meta property="og:image:height" content="512">' . "\n" . '<meta name="twitter:title" content="Hearthstone">' . "\n" . '<meta name="twitter:image" content="https://hs-manacost.ru/wp-content/uploads/2026/10/icon.png">' . "\n" . '<meta name="description" content="Лента">';
+$corrected = HS_BG_Video_Seo::social_head($indexpilot_head);
+check(substr_count($corrected, 'content="Видео по Полям сражений') === 2 && str_contains($corrected, 'og:description" content="Ролики по Полям сражений') && !str_contains($corrected, 'Hearthstone"') && !str_contains($corrected, 'Главная'), 'Social title and description replace the home page ones');
+check(substr_count($corrected, '/wp-content/uploads/hs-bg-video/YnfRZP5tvXY-') === 2 && !str_contains($corrected, 'icon.png') && str_contains($corrected, 'og:image:width" content="1280"') && str_contains($corrected, 'og:image:height" content="720"'), 'Share image is the newest cover with its size');
+check(str_contains($corrected, '<meta property="og:url" content="https://hs-manacost.ru/battleground/video/">') && str_contains($corrected, '<meta name="description" content="Лента">'), 'Other head tags are left alone');
+$levels = ob_get_level();
+ob_start();
+HS_BG_Video_Seo::head_start();
+echo $indexpilot_head;
+HS_BG_Video_Seo::head_finish();
+$printed = (string) ob_get_clean();
+check(ob_get_level() === $levels && str_contains($printed, '<meta property="og:title" content="Видео по Полям сражений'), 'The head is buffered and printed corrected');
+final class Fixture_Graph {
+    public array $nodes = [];
+    public function add(array $node): void { $this->nodes[(string) $node['@id']] = $node; }
+    public function nodes(): array { return array_values($this->nodes); }
+}
+$graph = new Fixture_Graph();
+$graph->add(['@id' => 'https://hs-manacost.ru/#webpage', '@type' => 'CollectionPage', 'url' => 'https://hs-manacost.ru/', 'name' => 'Видео']);
+$graph->add(['@id' => 'https://hs-manacost.ru/#website', '@type' => 'WebSite', 'url' => 'https://hs-manacost.ru/']);
+HS_BG_Video_Seo::schema_graph($graph, null);
+check($graph->nodes['https://hs-manacost.ru/#webpage']['url'] === 'https://hs-manacost.ru/battleground/video/' && $graph->nodes['https://hs-manacost.ru/#website']['url'] === 'https://hs-manacost.ru/' && count($graph->nodes) === 2, 'Schema page node points at the page, the site node stays');
 $GLOBALS['options'][HS_BG_Video_Sync::OPTION]['videos'][0]['title'] = '</script><script>alert(1)</script>';
 ob_start();
 HS_BG_Video_Seo::structured_data();
@@ -471,6 +494,9 @@ check(HS_BG_Video_Seo::robots(['index' => true]) === ['noindex' => true, 'follow
 check(HS_BG_Video_Seo::graph([]) === null, 'No structured data without videos');
 $GLOBALS['options'][HS_BG_Video_Page::DISABLE_OPTION] = 1;
 check(!HS_BG_Video_Page::current() && HS_BG_Video_Seo::title('Как было') === 'Как было', 'Disabled page leaves other pages alone');
+$levels = ob_get_level();
+HS_BG_Video_Seo::head_start();
+check(ob_get_level() === $levels && HS_BG_Video_Seo::social_head('<meta property="og:title" content="Hearthstone">') === '<meta property="og:title" content="Hearthstone">', 'Other pages keep their head');
 $_SERVER['REQUEST_URI'] = '/battleground/video/';
 check(HS_BG_Video_Page::request(['name' => 'video']) === ['name' => 'video'], 'Disabled page is not routed');
 
