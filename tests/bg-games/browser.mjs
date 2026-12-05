@@ -98,8 +98,17 @@ check(deepRobots.includes('noindex') && deepRobots.includes('follow'), 'Deeper p
 check(await page.locator('.hs-bgg-pager [aria-current="page"]').textContent() === '2', 'Pager marks the page');
 check((await page.goto(`${base}/battleground/games/page/3/`)).status() === 404, 'Past the last page is 404');
 check((await page.goto(`${base}/battleground/games/deadbeef/`)).status() === 404, 'Unknown game is 404');
+const missingClass = await page.locator('body').getAttribute('class');
+const missingCss = await page.evaluate(() => [...document.styleSheets].some(s => (s.href || '').includes('/hs-bg-games/games.css')));
+check(missingClass.includes('error404') && !missingCss, 'A 404 answer stays a theme 404 without the feed styles');
 const other = await page.goto(`${base}/battleground/`);
 check(other.status() === 404 || other.url().endsWith('/battlegrounds/'), 'Parent path is not taken over');
+const injected = await page.goto(`${base}/?hs_bg_games=1&hs_bg_game=0`);
+check(injected.status() === 200 && await page.locator('#hs-bg-games').count() === 0, 'Query parameters cannot open the feed on other URLs');
+for (const [from, to] of [['/battleground/games', '/battleground/games/'], ['/battleground/games/page/1/', '/battleground/games/'], [`/battleground/games/${fixture.first.slice(0, 8)}`, `/battleground/games/${fixture.first.slice(0, 8)}/`]]) {
+	const redirect = await context.request.get(`${base}${from}`, { maxRedirects: 0 });
+	check(redirect.status() === 301 && new URL(redirect.headers().location, base).pathname === to, `${from} redirects to ${to}`);
+}
 
 check(report.errors.length === 0, 'No page errors: ' + report.errors.join('; '));
 writeFileSync('.artifacts/bg-games/report.json', JSON.stringify(report, null, 2));

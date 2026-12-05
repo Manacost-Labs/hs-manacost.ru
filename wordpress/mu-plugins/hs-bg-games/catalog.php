@@ -33,7 +33,7 @@ final class HS_BG_Games_Catalog {
 	/**
 	 * Dictionary and cursor read once per request.
 	 *
-	 * @var array<string, mixed>|null
+	 * @var array{cards: array<mixed>, source: int, page: int, complete_at: int}|null
 	 */
 	private static $state = null;
 
@@ -114,11 +114,12 @@ final class HS_BG_Games_Catalog {
 	 */
 	private static function entry( string $card ): ?array {
 		$cards = self::state()['cards'];
-		if ( isset( $cards[ $card ] ) ) {
-			return $cards[ $card ];
+		$entry = $cards[ $card ] ?? $cards[ (string) preg_replace( '/_SKIN_[A-Za-z0-9]+$/D', '', $card ) ] ?? null;
+		if ( ! is_array( $entry ) || ! is_string( $entry[0] ?? null ) ) {
+			return null;
 		}
-		$base = (string) preg_replace( '/_SKIN_[A-Za-z0-9]+$/D', '', $card );
-		return $cards[ $base ] ?? null;
+		$stat = static fn( $value ): ?int => is_int( $value ) ? $value : null;
+		return array( $entry[0], $stat( $entry[1] ?? null ), $stat( $entry[2] ?? null ) );
 	}
 
 	/**
@@ -144,7 +145,9 @@ final class HS_BG_Games_Catalog {
 	/**
 	 * Stored dictionary and refresh cursor.
 	 *
-	 * @return array{cards: array<string, array{0: string, 1: int|null, 2: int|null}>, source: int, page: int, complete_at: int}
+	 * Card entries are validated when they are read (see entry()).
+	 *
+	 * @return array{cards: array<mixed>, source: int, page: int, complete_at: int}
 	 */
 	private static function state(): array {
 		if ( null === self::$state ) {

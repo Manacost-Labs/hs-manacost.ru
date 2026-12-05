@@ -19,6 +19,7 @@ final class HS_BG_Games_Replay {
 	private const MAX_XML      = 134217728;
 	private const MAX_NODES    = 10000000;
 	private const MAX_ROWS     = 600;
+	private const MAX_ENTITIES = 200000;
 	private const TIER_TAG     = '1377';
 	private const PLAY_BLOCK   = '7';
 	private const BUY_MINION   = 'TB_BaconShop_DragBuy';
@@ -48,8 +49,10 @@ final class HS_BG_Games_Replay {
 		}
 
 		$previous = libxml_use_internal_errors( true );
-		$reader   = new XMLReader();
-		$result   = $reader->open( 'zip://' . $file . '#' . self::ENTRY, null, LIBXML_NONET | LIBXML_COMPACT )
+		// Errors left by other code in this process (for example a sitemap parser) are not ours.
+		libxml_clear_errors();
+		$reader = new XMLReader();
+		$result = $reader->open( 'zip://' . $file . '#' . self::ENTRY, null, LIBXML_NONET | LIBXML_COMPACT )
 			? self::read( $reader )
 			: self::invalid();
 		$reader->close();
@@ -68,80 +71,32 @@ final class HS_BG_Games_Replay {
 	 */
 	private static function read( XMLReader $reader ) {
 		// phpcs:disable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- native XMLReader properties.
-		$cards    = array();
-		$me       = null;
-		$tier     = 1;
-		$source   = '';
-		$chosen   = false;
-		$nodes    = 0;
-		$rows     = 0;
-		$tiers    = array();
-		$timewarp = array();
-
+		$state = array(
+			'cards'    => array(),
+			'me'       => null,
+			'tier'     => 1,
+			'source'   => '',
+			'chosen'   => false,
+			'rows'     => 0,
+			'tiers'    => array(),
+			'timewarp' => array(),
+		);
+		$nodes = 0;
 		while ( $reader->read() ) {
-			if ( ++$nodes > self::MAX_NODES || $rows > self::MAX_ROWS ) {
+			if ( ++$nodes > self::MAX_NODES || $state['rows'] > self::MAX_ROWS || count( $state['cards'] ) > self::MAX_ENTITIES ) {
 				return self::invalid();
 			}
-			if ( XMLReader::END_ELEMENT === $reader->nodeType ) {
-				if ( 'ChosenEntities' === $reader->name ) {
-					$chosen = false;
-					$source = '';
-				}
-				continue;
-			}
-			if ( XMLReader::ELEMENT !== $reader->nodeType ) {
-				continue;
-			}
-			switch ( $reader->name ) {
-				case 'Player':
-					if ( 'true' === $reader->getAttribute( 'isMainPlayer' ) ) {
-						$me = $reader->getAttribute( 'id' );
-					}
-					break;
-				case 'FullEntity':
-				case 'ShowEntity':
-				case 'ChangeEntity':
-					$card = (string) $reader->getAttribute( 'cardID' );
-					if ( '' !== $card ) {
-						$cards[ (string) ( $reader->getAttribute( 'id' ) ?? $reader->getAttribute( 'entity' ) ) ] = $card;
-					}
-					break;
-				case 'TagChange':
-					if ( null !== $me && $reader->getAttribute( 'entity' ) === $me && self::TIER_TAG === $reader->getAttribute( 'tag' ) ) {
-						$tier = max( 1, min( 7, (int) $reader->getAttribute( 'value' ) ) );
-					}
-					break;
-				case 'Block':
-					$kind = self::purchase_kind( $cards[ (string) $reader->getAttribute( 'entity' ) ] ?? '', (string) $reader->getAttribute( 'type' ) );
-					$card = $cards[ (string) $reader->getAttribute( 'target' ) ] ?? '';
-					if ( '' !== $kind && self::valid_id( $card ) ) {
-						$tiers[ $tier ][ $kind ][ $card ] = ( $tiers[ $tier ][ $kind ][ $card ] ?? 0 ) + 1;
-						++$rows;
-					}
-					break;
-				case 'Choices':
-					if ( null !== $me && $reader->getAttribute( 'playerID' ) === $me ) {
-						$source = $cards[ (string) $reader->getAttribute( 'source' ) ] ?? '';
-					}
-					break;
-				case 'ChosenEntities':
-					$chosen = null !== $me && $reader->getAttribute( 'playerID' ) === $me && ! $reader->isEmptyElement;
-					break;
-				case 'Choice':
-					$card = $cards[ (string) $reader->getAttribute( 'entity' ) ] ?? '';
-					if ( $chosen && self::BLACK_MARKET === $source && self::valid_id( $card ) ) {
-						$timewarp[] = array(
-							'tier' => $tier,
-							'id'   => $card,
-						);
-						++$rows;
-					}
-					break;
+			if ( XMLReader::ELEMENT === $reader->nodeType ) {
+				self::element( $reader, $state );
+			} elseif ( XMLReader::END_ELEMENT === $reader->nodeType && 'ChosenEntities' === $reader->name ) {
+				$state['chosen'] = false;
+				$state['source'] = '';
 			}
 		}
-		if ( null === $me ) {
+		if ( null === $state['me'] ) {
 			return self::invalid();
 		}
+		$tiers = $state['tiers'];
 		ksort( $tiers );
 		foreach ( $tiers as $number => $buys ) {
 			$tiers[ $number ] = array(
@@ -151,9 +106,104 @@ final class HS_BG_Games_Replay {
 		}
 		return array(
 			'tiers'    => $tiers,
-			'timewarp' => $timewarp,
+			'timewarp' => $state['timewarp'],
 		);
 		// phpcs:enable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+	}
+
+	/**
+	 * Apply one opening element to the parser state.
+	 *
+	 * @param XMLReader            $reader Reader on an element.
+	 * @param array<string, mixed> $state  Parser state.
+	 */
+	private static function element( XMLReader $reader, array &$state ): void {
+		if ( in_array( $reader->name, array( 'Block', 'Choices', 'ChosenEntities', 'Choice' ), true ) ) {
+			self::action( $reader, $state );
+			return;
+		}
+		switch ( $reader->name ) {
+			case 'Player':
+				if ( 'true' === $reader->getAttribute( 'isMainPlayer' ) ) {
+					$state['me'] = $reader->getAttribute( 'id' );
+				}
+				break;
+			case 'FullEntity':
+			case 'ShowEntity':
+			case 'ChangeEntity':
+				$card = (string) $reader->getAttribute( 'cardID' );
+				if ( self::valid_id( $card ) ) {
+					$state['cards'][ (string) ( $reader->getAttribute( 'id' ) ?? $reader->getAttribute( 'entity' ) ) ] = $card;
+				}
+				break;
+			case 'TagChange':
+				if ( self::TIER_TAG === $reader->getAttribute( 'tag' ) && self::mine( $reader, 'entity', $state ) ) {
+					$state['tier'] = max( 1, min( 7, (int) $reader->getAttribute( 'value' ) ) );
+				}
+				break;
+		}
+	}
+
+	/**
+	 * Purchases (play blocks) and the recording player's choices.
+	 *
+	 * @param XMLReader            $reader Reader on an element.
+	 * @param array<string, mixed> $state  Parser state.
+	 */
+	private static function action( XMLReader $reader, array &$state ): void {
+		// phpcs:disable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- native XMLReader property.
+		$cards = $state['cards'];
+		switch ( $reader->name ) {
+			case 'Block':
+				$kind = self::purchase_kind( $cards[ (string) $reader->getAttribute( 'entity' ) ] ?? '', (string) $reader->getAttribute( 'type' ) );
+				self::add( $state, $kind, $cards[ (string) $reader->getAttribute( 'target' ) ] ?? '' );
+				break;
+			case 'Choices':
+				if ( self::mine( $reader, 'playerID', $state ) ) {
+					$state['source'] = $cards[ (string) $reader->getAttribute( 'source' ) ] ?? '';
+				}
+				break;
+			case 'ChosenEntities':
+				$state['chosen'] = self::mine( $reader, 'playerID', $state ) && ! $reader->isEmptyElement;
+				break;
+			default:
+				$picked = $state['chosen'] && self::BLACK_MARKET === $state['source'];
+				self::add( $state, $picked ? 'timewarp' : '', $cards[ (string) $reader->getAttribute( 'entity' ) ] ?? '' );
+		}
+		// phpcs:enable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+	}
+
+	/**
+	 * Whether an attribute names the recording player.
+	 *
+	 * @param XMLReader            $reader    Reader on an element.
+	 * @param string               $attribute Attribute holding a player entity id.
+	 * @param array<string, mixed> $state     Parser state.
+	 */
+	private static function mine( XMLReader $reader, string $attribute, array $state ): bool {
+		return null !== $state['me'] && $reader->getAttribute( $attribute ) === $state['me'];
+	}
+
+	/**
+	 * Record a purchase (minions/spells) or a chronomal pick (timewarp) at the current tier.
+	 *
+	 * @param array<string, mixed> $state Parser state.
+	 * @param string               $kind  minions|spells|timewarp, or empty to ignore.
+	 * @param string               $card  Card id.
+	 */
+	private static function add( array &$state, string $kind, string $card ): void {
+		if ( '' === $kind || ! self::valid_id( $card ) ) {
+			return;
+		}
+		if ( 'timewarp' === $kind ) {
+			$state['timewarp'][] = array(
+				'tier' => $state['tier'],
+				'id'   => $card,
+			);
+		} else {
+			$state['tiers'][ $state['tier'] ][ $kind ][ $card ] = ( $state['tiers'][ $state['tier'] ][ $kind ][ $card ] ?? 0 ) + 1;
+		}
+		++$state['rows'];
 	}
 
 	/**

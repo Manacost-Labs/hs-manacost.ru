@@ -27,10 +27,13 @@ final class Manacost_Koloda_API {
 	 *
 	 * @param string               $path  Absolute API path, without query string.
 	 * @param array<string, mixed> $query Public filters and pagination only.
+	 * @param int                  $keep  Seconds a successful response stays reusable as stale
+	 *                                    data (bounded to 5 minutes … 24 hours). Callers that
+	 *                                    read a large resource once pass a short value.
 	 * @return array<string, mixed>|WP_Error Original JSON in data, fetched_at,
 	 *                                      stale flag and optional error code.
 	 */
-	public static function get( string $path, array $query = array() ) {
+	public static function get( string $path, array $query = array(), int $keep = self::STALE_TTL ) {
 		if ( defined( 'MANACOST_KOLODA_API_ENABLED' ) && ! MANACOST_KOLODA_API_ENABLED ) {
 			return new WP_Error( 'koloda_disabled', __( 'Koloda data access is disabled.', 'manacost' ) );
 		}
@@ -62,7 +65,7 @@ final class Manacost_Koloda_API {
 			'fetched_at'  => time(),
 			'fresh_until' => time() + self::FRESH_TTL,
 		);
-		set_transient( $key, $entry, self::STALE_TTL );
+		set_transient( $key, $entry, max( self::FRESH_TTL, min( self::STALE_TTL, $keep ) ) );
 		delete_transient( $key . '_error' );
 		return self::result( $path, $entry );
 	}

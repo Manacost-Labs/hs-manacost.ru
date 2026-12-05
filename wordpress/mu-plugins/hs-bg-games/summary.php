@@ -48,39 +48,74 @@ final class HS_BG_Games_Summary {
 	 * @return array<string, mixed>|null
 	 */
 	public static function build( array $record, array $replay ): ?array {
-		$id     = is_string( $record['review_id'] ?? null ) ? $record['review_id'] : '';
-		$hero   = is_string( $record['hero_card_id'] ?? null ) ? $record['hero_card_id'] : '';
-		$played = self::int( $record['played_at_ms'] ?? 0, 0, PHP_INT_MAX ) / 1000;
-		$post   = is_array( $record['post_match'] ?? null ) ? $record['post_match'] : array();
-		if ( 1 !== preg_match( self::UUID_PATTERN, $id ) || ! HS_BG_Games_Replay::valid_id( $hero ) || $played < 1 ) {
+		$meta = self::meta( $record );
+		$post = is_array( $record['post_match'] ?? null ) ? $record['post_match'] : array();
+		if ( null === $meta ) {
 			return null;
 		}
-
 		$history = self::history( $post['boardHistory'] ?? null );
 		$final   = self::final_board( $record['final_board'] ?? null, $history );
 		if ( array() === $final ) {
 			return null;
 		}
-		$last  = max( self::int( $record['turns'] ?? 0, 0, self::MAX_TURNS ), (int) array_key_last( $history ) );
-		$spans = self::spans( $post['tavernTimings'] ?? null, max( 1, $last ) );
+		$last = max( self::int( $record['turns'] ?? 0, 0, self::MAX_TURNS ), (int) array_key_last( $history ) );
+		$buys = is_array( $replay['tiers'] ?? null ) ? $replay['tiers'] : array();
+		return $meta + array(
+			'turns'    => $last,
+			'final'    => $final,
+			'timewarp' => self::timewarp( $replay['timewarp'] ?? null ),
+			'tiers'    => self::tiers( self::spans( $post['tavernTimings'] ?? null, max( 1, $last ) ), $history, $buys ),
+		);
+	}
 
-		$buys     = is_array( $replay['tiers'] ?? null ) ? $replay['tiers'] : array();
-		$timewarp = self::timewarp( $replay['timewarp'] ?? null );
+	/**
+	 * Validated identity and metadata, or null without a review id, hero or play time.
+	 *
+	 * @param array<mixed> $record Provider match object.
+	 * @return array{id: string, played_at: int, patch: string, rating: int, hero: string, tribe: string}|null
+	 */
+	private static function meta( array $record ): ?array {
+		$id     = is_string( $record['review_id'] ?? null ) ? $record['review_id'] : '';
+		$hero   = is_string( $record['hero_card_id'] ?? null ) ? $record['hero_card_id'] : '';
+		$played = intdiv( self::int( $record['played_at_ms'] ?? 0, 0, ( time() + DAY_IN_SECONDS ) * 1000 ), 1000 );
+		if ( 1 !== preg_match( self::UUID_PATTERN, $id ) || ! HS_BG_Games_Replay::valid_id( $hero ) || $played < 1 ) {
+			return null;
+		}
+		$patch = is_string( $record['patch'] ?? null ) && 1 === preg_match( '/^[0-9]{1,3}(?:\.[0-9]{1,3}){0,3}$/D', $record['patch'] ) ? $record['patch'] : '';
+		$tribe = is_string( $record['dominant_tribe'] ?? null ) && 1 === preg_match( '/^[A-Z_]{1,24}$/D', $record['dominant_tribe'] ) ? $record['dominant_tribe'] : '';
+		return array(
+			'id'        => $id,
+			'played_at' => $played,
+			'patch'     => $patch,
+			'rating'    => self::int( $record['rating'] ?? 0, 0, 99999 ),
+			'hero'      => $hero,
+			'tribe'     => $tribe,
+		);
+	}
+
+	/**
+	 * One record per tier: turns, the last board snapshot inside them and the purchases.
+	 *
+	 * @param array<int, array{0: int, 1: int}>      $spans   Tier => [first turn, last turn].
+	 * @param array<int, list<array<string, mixed>>> $history Snapshots by turn.
+	 * @param array<mixed>                           $buys    Parsed purchases by tier.
+	 * @phpstan-param array<int, list<Minion>> $history
+	 * @phpstan-return list<Tier>
+	 * @return list<array<string, mixed>>
+	 */
+	private static function tiers( array $spans, array $history, array $buys ): array {
 		foreach ( array_keys( $buys ) as $tier ) {
 			if ( is_int( $tier ) && $tier >= 1 && $tier <= 7 && ! isset( $spans[ $tier ] ) ) {
 				$spans[ $tier ] = array( 0, -1 );
 			}
 		}
 		ksort( $spans );
-
 		$tiers = array();
 		foreach ( $spans as $tier => list( $from, $to ) ) {
-			$turn  = 0;
-			$board = null;
-			foreach ( $history as $snapshot => $minions ) {
+			$turn = 0;
+			foreach ( array_keys( $history ) as $snapshot ) {
 				if ( $snapshot >= $from && $snapshot <= $to ) {
-					$turn  = $snapshot;
-					$board = $minions;
+					$turn = $snapshot;
 				}
 			}
 			$tiers[] = array(
@@ -88,26 +123,12 @@ final class HS_BG_Games_Summary {
 				'from'    => $from,
 				'to'      => $to,
 				'turn'    => $turn,
-				'board'   => $board,
+				'board'   => $history[ $turn ] ?? null,
 				'minions' => self::counts( $buys[ $tier ]['minions'] ?? null ),
 				'spells'  => self::counts( $buys[ $tier ]['spells'] ?? null ),
 			);
 		}
-
-		$patch = is_string( $record['patch'] ?? null ) && 1 === preg_match( '/^[0-9]{1,3}(?:\.[0-9]{1,3}){0,3}$/D', $record['patch'] ) ? $record['patch'] : '';
-		$tribe = is_string( $record['dominant_tribe'] ?? null ) && 1 === preg_match( '/^[A-Z_]{1,24}$/D', $record['dominant_tribe'] ) ? $record['dominant_tribe'] : '';
-		return array(
-			'id'        => $id,
-			'played_at' => (int) $played,
-			'patch'     => $patch,
-			'rating'    => self::int( $record['rating'] ?? 0, 0, 99999 ),
-			'turns'     => $last,
-			'hero'      => $hero,
-			'tribe'     => $tribe,
-			'final'     => $final,
-			'timewarp'  => $timewarp,
-			'tiers'     => $tiers,
-		);
+		return $tiers;
 	}
 
 	/**
@@ -132,13 +153,16 @@ final class HS_BG_Games_Summary {
 				}
 			}
 			usort( $board, static fn( array $left, array $right ): int => $left['p'] <=> $right['p'] );
-			$history[ $turn ] = array_map(
-				static function ( array $minion ): array {
-					unset( $minion['p'] );
-					return $minion;
-				},
-				array_slice( $board, 0, self::MAX_BOARD )
-			);
+			$clean = array();
+			foreach ( array_slice( $board, 0, self::MAX_BOARD ) as $minion ) {
+				$clean[] = array(
+					'id' => $minion['id'],
+					'a'  => $minion['a'],
+					'h'  => $minion['h'],
+					'f'  => $minion['f'],
+				);
+			}
+			$history[ $turn ] = $clean;
 		}
 		ksort( $history );
 		return $history;
@@ -148,7 +172,7 @@ final class HS_BG_Games_Summary {
 	 * One board minion from an exported entity: card, current stats and visible keywords.
 	 *
 	 * @param array<mixed> $entity Exported entity with cardID and tags.
-	 * @return array<string, mixed>|null
+	 * @return array{id: string, a: int, h: int, f: string, p: int}|null
 	 */
 	private static function minion( array $entity ): ?array {
 		$card = is_string( $entity['cardID'] ?? null ) ? $entity['cardID'] : '';
@@ -178,9 +202,11 @@ final class HS_BG_Games_Summary {
 	/**
 	 * Final board: the last snapshot, or the provider's plain final board when it is newer.
 	 *
-	 * @param mixed                                        $board   Provider final_board.
-	 * @param array<int, array<int, array<string, mixed>>> $history Snapshots by turn.
-	 * @return array<int, array<string, mixed>>
+	 * @param mixed                                  $board   Provider final_board.
+	 * @param array<int, list<array<string, mixed>>> $history Snapshots by turn.
+	 * @phpstan-param array<int, list<Minion>> $history
+	 * @phpstan-return list<Minion>
+	 * @return list<array<string, mixed>>
 	 */
 	private static function final_board( $board, array $history ): array {
 		$turn  = is_array( $board ) ? self::int( $board['turn'] ?? 0, 0, self::MAX_TURNS ) : 0;

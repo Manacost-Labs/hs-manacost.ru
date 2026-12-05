@@ -107,18 +107,18 @@ final class HS_BG_Games_Sync {
 				if ( $stats['added'] + $stats['failed'] >= $games || time() - $started > self::BUDGET ) {
 					break;
 				}
+				// Count the attempt before the work: a fatal error cannot make one match retry forever.
+				$feed['failed'][ $id ] = ( $feed['failed'][ $id ] ?? 0 ) + 1;
+				self::save( $feed, $listed );
 				$game = self::import( $id );
 				if ( null === $game ) {
-					$feed['failed'][ $id ] = ( $feed['failed'][ $id ] ?? 0 ) + 1;
 					++$stats['failed'];
 					continue;
 				}
 				$feed['games'][] = $game;
 				unset( $feed['failed'][ $id ] );
-				++$stats['added'];
-			}
-			if ( $stats['added'] + $stats['failed'] > 0 ) {
 				self::save( $feed, $listed );
+				++$stats['added'];
 			}
 			if ( $stats['added'] > 0 ) {
 				HS_BG_Games_Page::purge();
@@ -178,7 +178,8 @@ final class HS_BG_Games_Sync {
 	 * @return array<string, mixed>|null
 	 */
 	private static function import( string $id ): ?array {
-		$match = Manacost_Koloda_API::get( '/v1/battlegrounds/matches/' . $id );
+		// A match is read once; do not keep its large post-match payload for a day.
+		$match = Manacost_Koloda_API::get( '/v1/battlegrounds/matches/' . $id, array(), 300 );
 		if ( is_wp_error( $match ) || ! is_array( $match['data']['data'] ?? null ) ) {
 			return null;
 		}
@@ -186,6 +187,8 @@ final class HS_BG_Games_Sync {
 		if ( is_wp_error( $file ) ) {
 			return null;
 		}
+		// A fatal error while parsing still removes the archive.
+		register_shutdown_function( 'wp_delete_file', $file );
 		try {
 			$replay = HS_BG_Games_Replay::parse( $file );
 		} finally {

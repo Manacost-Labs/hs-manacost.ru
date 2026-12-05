@@ -102,3 +102,7 @@ content type, size and the ZIP signature, shares the 429 cooldown with JSON
 requests and returns the file path or a safe `WP_Error`. Nothing is cached; the
 caller parses the file once and deletes it. Only the replay route is accepted.
 The first caller is the Battlegrounds games feed (`docs/runbooks/bg-games.md`).
+
+`get()` takes an optional third argument `$keep` (seconds, bounded to 5 minutes …
+24 hours, default 24 hours): how long a successful response stays reusable as stale
+data. Callers that read a large resource once, such as a match detail, pass 300.

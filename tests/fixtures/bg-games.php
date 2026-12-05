@@ -31,6 +31,7 @@ class WP_Query {
     public function is_main_query() { return $this->main; }
     public function get($key) { return $this->vars[$key] ?? ''; }
     public function set_404() { $this->is_404 = true; }
+    public function is_404() { return $this->is_404; }
 }
 function is_wp_error($value) { return $value instanceof WP_Error; }
 function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
@@ -60,6 +61,7 @@ final class Manacost_Koloda_API {
     public static array $calls = [];
     public static array $broken = [];
     public static array $pages = [];
+    public static string $explode = '';
     public static function get(string $path, array $query = []) {
         self::$calls[] = $path;
         if ($path === '/v1/battlegrounds/matches') {
@@ -79,6 +81,7 @@ final class Manacost_Koloda_API {
     }
     public static function download(string $path, int $max) {
         self::$calls[] = $path;
+        if (self::$explode !== '' && str_contains($path, self::$explode)) { throw new RuntimeException('simulated fatal'); }
         $file = tempnam($GLOBALS['tmp'], 'replay-');
         copy($GLOBALS['replay_zip'], $file);
         return $file;
@@ -134,6 +137,10 @@ check($parsed['tiers'] === [
 check($parsed['timewarp'] === [['tier' => 3, 'id' => 'BG37_Giant_805'], ['tier' => 5, 'id' => 'BG34_Treasure_934']],
     'Only the main player\'s Black Market choices are chronomal picks: ' . json_encode($parsed['timewarp']));
 
+libxml_use_internal_errors(true);
+simplexml_load_string('<broken');
+check(array() !== libxml_get_errors() && !is_wp_error(HS_BG_Games_Replay::parse($replay_zip)), 'Errors left by other libxml users do not reject a valid replay');
+libxml_use_internal_errors(false);
 check(is_wp_error(HS_BG_Games_Replay::parse(zip_with('replay.xml', '<HSReplay><Game><Player id="2" isMainPlayer="true"/>'))), 'Truncated XML is rejected');
 check(is_wp_error(HS_BG_Games_Replay::parse(zip_with('replay.xml', '<HSReplay><Game></Game></HSReplay>'))), 'A replay without the recording player is rejected');
 check(is_wp_error(HS_BG_Games_Replay::parse(zip_with('other.xml', $xml))), 'An archive without replay.xml is rejected');
@@ -235,6 +242,10 @@ $_SERVER['REQUEST_URI'] = '/battleground/games/ba83a873/';
 check(HS_BG_Games_Page::request(['attachment' => 'ba83a873']) === ['hs_bg_games' => 1, 'hs_bg_game' => 'ba83a873'], 'Game request');
 $_SERVER['REQUEST_URI'] = '/battlegrounds/';
 check(HS_BG_Games_Page::request(['pagename' => 'battlegrounds']) === ['pagename' => 'battlegrounds'], 'Other requests are untouched');
+$_SERVER['REQUEST_URI'] = '/any-article/?hs_bg_games=1&hs_bg_game=a';
+check(HS_BG_Games_Page::request(['name' => 'any-article', 'hs_bg_games' => '1', 'hs_bg_game' => 'a']) === ['name' => 'any-article'], 'Private vars cannot be injected on other URLs');
+$_SERVER['REQUEST_URI'] = '/battleground/games/page/2/%41';
+check(HS_BG_Games_Page::request(['error' => '404']) === ['error' => '404'], 'Encoded junk after a feed path is not routed');
 $options[HS_BG_Games_Page::DISABLE_OPTION] = 1;
 $_SERVER['REQUEST_URI'] = '/battleground/games/';
 check(HS_BG_Games_Page::request(['error' => '404']) === ['error' => '404'], 'Disabled page falls back to WordPress');
@@ -248,10 +259,18 @@ check(!$wp_query->is_home && !$wp_query->is_404, 'Feed is not home or 404');
 check(HS_BG_Games_Page::posts_pre_query(null, $wp_query) === [] && HS_BG_Games_Page::pre_handle_404(false, $wp_query) === true, 'No posts query and no 404');
 check(HS_BG_Games_Page::canonical('https://hs-manacost.ru/') === 'https://hs-manacost.ru/battleground/games/page/2/', 'Self canonical');
 check(str_contains((string) HS_BG_Games_Page::title('Home'), 'страница 2'), 'Paged title');
-check(HS_BG_Games_Page::robots(['index' => true, 'max-image-preview' => 'large']) === ['max-image-preview' => 'large', 'noindex' => true, 'follow' => true], 'Deeper pages are noindex, follow');
+check(HS_BG_Games_Page::robots(['index' => true, 'max-image-preview' => 'large']) === ['noindex' => true, 'follow' => true], 'Deeper pages are noindex, follow');
 check(HS_BG_Games_Page::aioseo_robots(['noindex' => '', 'nofollow' => 'nofollow'])['noindex'] === 'noindex', 'AIOSEO robots too');
 $wp_query->vars['hs_bg_games'] = 1;
-check(HS_BG_Games_Page::robots(['noindex' => true]) === ['index' => true, 'follow' => true], 'First page is indexable');
+check(HS_BG_Games_Page::robots(['noindex' => true]) === ['noindex' => true] && HS_BG_Games_Page::robots(['max-image-preview' => 'large']) === ['max-image-preview' => 'large'], 'First page keeps the site directives (a noindex staging stays noindex)');
+check(HS_BG_Games_Page::aioseo_robots(['noindex' => '']) === ['noindex' => ''], 'First page adds no AIOSEO noindex');
+check(HS_BG_Games_Page::document_title('Home') === esc_html((string) HS_BG_Games_Page::title('Home')), 'Core title is escaped');
+$wp_query->is_404 = true;
+check(HS_BG_Games_Page::title('Home') === 'Home' && HS_BG_Games_Page::canonical('https://x/') === 'https://x/' && HS_BG_Games_Page::body_class(['error404']) === ['error404'], 'A 404 answer keeps the 404 metadata');
+$wp_query->is_404 = false;
+$options[HS_BG_Games_Page::DISABLE_OPTION] = 1;
+check(HS_BG_Games_Page::current() === 0 && HS_BG_Games_Page::posts_pre_query(null, $wp_query) === [] , 'Disabled page turns every filter off');
+unset($options[HS_BG_Games_Page::DISABLE_OPTION]);
 $social = HS_BG_Games_Page::social(['og:url' => 'https://hs-manacost.ru/', 'og:type' => 'article']);
 check($social['og:url'] === 'https://hs-manacost.ru/battleground/games/' && $social['og:type'] === 'website', 'Social tags');
 
@@ -298,6 +317,16 @@ Manacost_Koloda_API::$calls = [];
 $stats = HS_BG_Games_Sync::run(5, 0);
 check($stats['added'] === 0 && Manacost_Koloda_API::$calls === ['/v1/battlegrounds/matches'], 'Known matches are not fetched again');
 
+$options[HS_BG_Games_Sync::OPTION]['games'] = array_values(array_filter(HS_BG_Games_Sync::feed()['games'], static fn($g) => $g['id'] !== $ids[2]));
+Manacost_Koloda_API::$explode = $ids[2];
+try {
+    HS_BG_Games_Sync::run(5, 0);
+    check(false, 'The simulated fatal propagates');
+} catch (RuntimeException $error) {
+    check($error->getMessage() === 'simulated fatal', 'The simulated fatal propagates');
+}
+check((HS_BG_Games_Sync::feed()['failed'][$ids[2]] ?? 0) === 1 && !isset($transients['hs_bg_games_sync_lock']), 'An interrupted import keeps its attempt and releases the lock');
+Manacost_Koloda_API::$explode = '';
 $transients['hs_bg_games_sync_lock'] = 1;
 check(HS_BG_Games_Sync::run(5, 0)['skipped'] === 'locked', 'Concurrent runs are skipped');
 unset($transients['hs_bg_games_sync_lock']);

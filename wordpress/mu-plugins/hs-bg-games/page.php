@@ -25,7 +25,6 @@ final class HS_BG_Games_Page {
 
 	/** Hook registration. */
 	public static function register(): void {
-		add_filter( 'query_vars', array( self::class, 'query_vars' ) );
 		add_filter( 'request', array( self::class, 'request' ) );
 		add_action( 'parse_query', array( self::class, 'parse_query' ) );
 		add_filter( 'posts_pre_query', array( self::class, 'posts_pre_query' ), 10, 2 );
@@ -34,7 +33,7 @@ final class HS_BG_Games_Page {
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
 		add_filter( 'wp_resource_hints', array( self::class, 'resource_hints' ), 10, 2 );
 		add_filter( 'body_class', array( self::class, 'body_class' ) );
-		add_filter( 'pre_get_document_title', array( self::class, 'title' ), 1000 );
+		add_filter( 'pre_get_document_title', array( self::class, 'document_title' ), 1000 );
 		add_filter( 'aioseo_title', array( self::class, 'title' ), 1000 );
 		add_filter( 'aioseo_description', array( self::class, 'description' ), 1000 );
 		// Before the mirror filter (1000), which maps the mirror host back to the primary one.
@@ -88,20 +87,6 @@ final class HS_BG_Games_Page {
 	}
 
 	/**
-	 * Register the private query var.
-	 *
-	 * @param mixed $vars Public query vars.
-	 * @return mixed
-	 */
-	public static function query_vars( $vars ) {
-		if ( is_array( $vars ) ) {
-			$vars[] = self::QUERY_VAR;
-			$vars[] = self::GAME_VAR;
-		}
-		return $vars;
-	}
-
-	/**
 	 * Replace whatever the rewrite rules matched for the feed path.
 	 *
 	 * @param mixed $query_vars Parsed request.
@@ -110,6 +95,9 @@ final class HS_BG_Games_Page {
 	public static function request( $query_vars ) {
 		$route = self::disabled() ? null : self::route( self::request_path() );
 		if ( null === $route ) {
+			if ( is_array( $query_vars ) ) {
+				unset( $query_vars[ self::QUERY_VAR ], $query_vars[ self::GAME_VAR ] );
+			}
 			return $query_vars;
 		}
 		return '' === $route['game'] ? array( self::QUERY_VAR => $route['page'] ) : array(
@@ -121,7 +109,10 @@ final class HS_BG_Games_Page {
 	/** Current feed page or 0 outside the feed. */
 	public static function current(): int {
 		global $wp_query;
-		return $wp_query instanceof WP_Query && $wp_query->is_main_query() ? (int) $wp_query->get( self::QUERY_VAR ) : 0;
+		if ( ! $wp_query instanceof WP_Query || ! $wp_query->is_main_query() || $wp_query->is_404() || self::disabled() ) {
+			return 0;
+		}
+		return (int) $wp_query->get( self::QUERY_VAR );
 	}
 
 	/**
@@ -202,6 +193,11 @@ final class HS_BG_Games_Page {
 			status_header( 404 );
 			return;
 		}
+		$canonical = (string) wp_parse_url( null === $game ? self::url( $page ) : self::game_url( (string) $game['id'] ), PHP_URL_PATH );
+		if ( self::request_path() !== $canonical ) {
+			wp_safe_redirect( $canonical, 301 );
+			exit;
+		}
 		$body = null === $game
 			? HS_BG_Games_Render::page( array_slice( $feed['games'], ( $page - 1 ) * self::PER_PAGE, self::PER_PAGE ), $page, $pages, $feed['updated'] )
 			: HS_BG_Games_Render::game( $game );
@@ -268,6 +264,16 @@ final class HS_BG_Games_Page {
 	}
 
 	/**
+	 * Escaped title for core's title tag.
+	 *
+	 * @param mixed $title Title from WordPress.
+	 * @return mixed
+	 */
+	public static function document_title( $title ) {
+		return self::current() > 0 ? esc_html( (string) self::title( $title ) ) : $title;
+	}
+
+	/**
 	 * Meta description.
 	 *
 	 * @param mixed $description AIOSEO description.
@@ -329,9 +335,12 @@ final class HS_BG_Games_Page {
 		if ( $page < 1 || ! is_array( $robots ) ) {
 			return $robots;
 		}
-		unset( $robots['noindex'], $robots['nofollow'], $robots['index'] );
-		$robots[ self::indexable() ? 'index' : 'noindex' ] = true;
-		$robots['follow']                                  = true;
+		if ( self::indexable() ) {
+			return $robots;
+		}
+		unset( $robots['index'], $robots['nofollow'], $robots['max-image-preview'], $robots['max-snippet'], $robots['max-video-preview'] );
+		$robots['noindex'] = true;
+		$robots['follow']  = true;
 		return $robots;
 	}
 
@@ -346,8 +355,10 @@ final class HS_BG_Games_Page {
 		if ( $page < 1 || ! is_array( $meta ) ) {
 			return $meta;
 		}
-		$meta['noindex']  = self::indexable() ? '' : 'noindex';
-		$meta['nofollow'] = '';
+		if ( ! self::indexable() ) {
+			$meta['noindex']  = 'noindex';
+			$meta['nofollow'] = '';
+		}
 		return $meta;
 	}
 
@@ -384,7 +395,7 @@ final class HS_BG_Games_Page {
 
 	/** Normalized request path without the query string. */
 	private static function request_path(): string {
-		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/';
+		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- compared only against the strict route pattern and the canonical path.
 		$path = wp_parse_url( $uri, PHP_URL_PATH );
 		return is_string( $path ) && '' !== $path ? $path : '/';
 	}

@@ -61,7 +61,7 @@ final class HS_BG_Games_Render {
 		$html = '<header class="hs-bgg__head"><h1 class="hs-bgg__title">Игры на Полях сражений</h1>'
 			. '<p class="hs-bgg__lead">Свежие партии сильных игроков: герой, хрономальные карты и итоговый стол. '
 			. 'Нажмите на игру, чтобы увидеть, как стол собирался на каждом уровне таверны.</p>'
-			. ( $updated > 0 ? '<p class="hs-bgg__updated">Обновлено ' . esc_html( wp_date( 'j F, H:i', $updated ) ) . '</p>' : '' )
+			. ( $updated > 0 ? '<p class="hs-bgg__updated">Обновлено ' . esc_html( self::date( $updated ) ) . '</p>' : '' )
 			. '</header>';
 		if ( array() === $games ) {
 			$html .= '<p class="hs-bgg__empty">Партии загружаются. Загляните через несколько минут.</p>';
@@ -81,7 +81,7 @@ final class HS_BG_Games_Render {
 	 * @param array<string, mixed> $game Stored game record.
 	 */
 	public static function card( array $game ): string {
-		$picks = is_array( $game['timewarp'] ) ? $game['timewarp'] : array();
+		$picks = self::picks( $game );
 		return '<article class="hs-bgg-card">'
 			. '<div class="hs-bgg-card__top">' . self::hero_image( $game, 64 )
 			. '<div class="hs-bgg-card__who"><h2 class="hs-bgg-card__name"><a class="hs-bgg-card__link" href="' . esc_url( HS_BG_Games_Page::game_url( (string) $game['id'] ) ) . '">'
@@ -101,7 +101,7 @@ final class HS_BG_Games_Render {
 	 * @param array<string, mixed> $game Stored game record.
 	 */
 	public static function game( array $game ): string {
-		$picks = is_array( $game['timewarp'] ) ? $game['timewarp'] : array();
+		$picks = self::picks( $game );
 		$html  = '<p class="hs-bgg-back"><a href="' . esc_url( HS_BG_Games_Page::url() ) . '">← Все игры на Полях сражений</a></p>'
 			. '<header class="hs-bgg-game__head">' . self::hero_image( $game, 96 )
 			. '<div><h1 class="hs-bgg__title">' . esc_html( self::hero_name( $game ) ) . ': путь к итоговому столу</h1>'
@@ -129,8 +129,8 @@ final class HS_BG_Games_Render {
 	/**
 	 * One tavern tier: turns, the board at the end of the tier and what was bought on it.
 	 *
-	 * @param array<string, mixed>       $tier  Stored tier record.
-	 * @param list<array<string, mixed>> $picks Chronomal picks of the game.
+	 * @param array<string, mixed>               $tier  Stored tier record.
+	 * @param list<array{tier: int, id: string}> $picks Chronomal picks of the game.
 	 */
 	private static function tier( array $tier, array $picks ): string {
 		$number = (int) $tier['tier'];
@@ -234,8 +234,8 @@ final class HS_BG_Games_Render {
 	/**
 	 * Chronomal picks as art tiles: large square art, name and the tier.
 	 *
-	 * @param list<array<string, mixed>> $picks     Picks.
-	 * @param bool                       $with_tier Whether to print the tier under the name.
+	 * @param list<array{tier: int, id: string}> $picks     Picks.
+	 * @param bool                               $with_tier Whether to print the tier under the name.
 	 */
 	private static function tiles( array $picks, bool $with_tier = true ): string {
 		if ( array() === $picks ) {
@@ -256,7 +256,7 @@ final class HS_BG_Games_Render {
 	/**
 	 * Chronomal picks as full rendered cards (game page).
 	 *
-	 * @param list<array<string, mixed>> $picks Picks.
+	 * @param list<array{tier: int, id: string}> $picks Picks.
 	 */
 	private static function cards( array $picks ): string {
 		$html = '<ul class="hs-bgg-cards">';
@@ -318,7 +318,7 @@ final class HS_BG_Games_Render {
 	 * @param array<string, mixed> $game Stored game record.
 	 */
 	private static function meta( array $game ): string {
-		$meta  = array( '<time datetime="' . esc_attr( gmdate( 'c', (int) $game['played_at'] ) ) . '">' . esc_html( wp_date( 'j F, H:i', (int) $game['played_at'] ) ) . '</time>' );
+		$meta  = array( '<time datetime="' . esc_attr( gmdate( 'c', (int) $game['played_at'] ) ) . '">' . esc_html( self::date( (int) $game['played_at'] ) ) . '</time>' );
 		$tribe = self::TRIBES[ (string) $game['tribe'] ] ?? '';
 		if ( (int) $game['rating'] > 0 ) {
 			$meta[] = 'рейтинг ' . esc_html( number_format( (int) $game['rating'], 0, ',', "\u{00A0}" ) );
@@ -360,6 +360,35 @@ final class HS_BG_Games_Render {
 	private static function frame( string $body ): string {
 		return '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
 			. '<main id="hs-bg-games" class="hs-bgg">' . $body . '</main></div></div></div></div>';
+	}
+
+	/**
+	 * Valid chronomal picks of a stored game.
+	 *
+	 * @param array<string, mixed> $game Stored game record.
+	 * @return list<array{tier: int, id: string}>
+	 */
+	private static function picks( array $game ): array {
+		$picks = array();
+		foreach ( is_array( $game['timewarp'] ?? null ) ? $game['timewarp'] : array() as $pick ) {
+			if ( is_array( $pick ) && is_string( $pick['id'] ?? null ) && is_int( $pick['tier'] ?? null ) ) {
+				$picks[] = array(
+					'tier' => $pick['tier'],
+					'id'   => $pick['id'],
+				);
+			}
+		}
+		return $picks;
+	}
+
+	/**
+	 * Local date and time, «5 декабря, 21:52».
+	 *
+	 * @param int $timestamp Unix time.
+	 */
+	private static function date( int $timestamp ): string {
+		$text = wp_date( 'j F, H:i', $timestamp );
+		return false === $text ? '' : $text;
 	}
 
 	/**

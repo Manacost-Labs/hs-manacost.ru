@@ -2036,14 +2036,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/catalog.php",
-        "line": 151
+        "line": 154
       },
       {
         "name": "hs_bg_games_disabled",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/page.php",
-        "line": 53
+        "line": 52
       },
       {
         "name": "hs_bg_games_feed",
@@ -2057,7 +2057,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-games/sync.php",
-        "line": 205
+        "line": 208
       },
       {
         "name": "hs_category_hubs_disabled",

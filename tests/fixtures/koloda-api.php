@@ -97,6 +97,15 @@ foreach (['/v1/battlegrounds/matches', '/v1/battlegrounds/matches/ba83a873-08af-
 if ($scenario === 'invalid_path') {
     check(is_wp_error(Manacost_Koloda_API::get('/v1/battlegrounds/matches/ba83a873-08af-4f1a-adba-b77182c76f73/replay')), 'Binary replay is not a JSON route');
 }
+if ($scenario === 'success') {
+    Manacost_Koloda_API::get('/api/v1/cards', ['page' => 7], 300);
+    Manacost_Koloda_API::get('/api/v1/cards', ['page' => 8], 1);
+    Manacost_Koloda_API::get('/api/v1/cards', ['page' => 9]);
+    $ttl = static fn(string $url) => $cache['hs_koloda_' . hash('sha256', $url)]['ttl'] ?? null;
+    check($ttl('https://api.kolodahearthstone.com/api/v1/cards?page=7') === 300, 'Short keep lifetime');
+    check($ttl('https://api.kolodahearthstone.com/api/v1/cards?page=8') === 300, 'Keep lifetime is at least the fresh window');
+    check($ttl('https://api.kolodahearthstone.com/api/v1/cards?page=9') === 86400, 'Default keep lifetime is a day');
+}
 $calls = [];
 $path = '/api/v1/constructed-cards';
 $query = ['per_page' => 1, 'page' => 1];
