@@ -202,13 +202,13 @@ final class HS_BG_Timewarp_Seo {
 	}
 
 	/**
-	 * Core robots: the default slice is indexable, the others are followed only.
+	 * Core robots: the default slice is indexable once it has statistics, the others are followed only.
 	 *
 	 * @param mixed $robots Directives.
 	 * @return mixed
 	 */
 	public static function robots( $robots ) {
-		if ( ! HS_BG_Timewarp_Page::current() || ! is_array( $robots ) || HS_BG_Timewarp_Page::is_default() ) {
+		if ( ! HS_BG_Timewarp_Page::current() || ! is_array( $robots ) || self::indexable() ) {
 			return $robots;
 		}
 		unset( $robots['index'], $robots['nofollow'], $robots['max-image-preview'], $robots['max-snippet'], $robots['max-video-preview'] );
@@ -218,13 +218,22 @@ final class HS_BG_Timewarp_Seo {
 	}
 
 	/**
+	 * Only the default slice with statistics is indexable: before the first import (or with the
+	 * provider switched off) the page holds nothing but a loading note.
+	 */
+	private static function indexable(): bool {
+		$key = HS_BG_Timewarp_Data::key( HS_BG_Timewarp_Data::DEFAULT_MMR, HS_BG_Timewarp_Data::DEFAULT_PERIOD );
+		return HS_BG_Timewarp_Page::is_default() && isset( HS_BG_Timewarp_Data::snapshot()['slices'][ $key ] );
+	}
+
+	/**
 	 * Same rule for All in One SEO.
 	 *
 	 * @param mixed $meta AIOSEO robots attributes.
 	 * @return mixed
 	 */
 	public static function aioseo_robots( $meta ) {
-		if ( ! HS_BG_Timewarp_Page::current() || ! is_array( $meta ) || HS_BG_Timewarp_Page::is_default() ) {
+		if ( ! HS_BG_Timewarp_Page::current() || ! is_array( $meta ) || self::indexable() ) {
 			return $meta;
 		}
 		$meta['noindex']  = 'noindex';

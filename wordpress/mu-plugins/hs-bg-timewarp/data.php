@@ -142,16 +142,21 @@ final class HS_BG_Timewarp_Data {
 	/**
 	 * Validate one provider response: card identity and statistics of every usable row.
 	 *
-	 * Returns null for a partial or malformed slice so the previous one keeps serving.
+	 * Returns null for a partial, cut or malformed slice, or one that answers another request,
+	 * so the previous one keeps serving.
 	 *
-	 * @param mixed $payload Decoded JSON envelope {data: rows, meta: {...}}.
+	 * @param mixed                 $payload Decoded JSON envelope {data: rows, meta: {...}}.
+	 * @param array<string, string> $request Provider arguments the meta must echo (mmr, period).
 	 * @return array{cards: array<int, array<string, mixed>>, rows: list<array<string, mixed>>, fetched: int, level: string, stale: bool}|null
 	 */
-	public static function parse( $payload ): ?array {
+	public static function parse( $payload, array $request = array() ): ?array {
 		if ( ! is_array( $payload ) || ! is_array( $payload['data'] ?? null ) ) {
 			return null;
 		}
-		$meta  = is_array( $payload['meta'] ?? null ) ? $payload['meta'] : array();
+		$meta = is_array( $payload['meta'] ?? null ) ? $payload['meta'] : array();
+		if ( ! self::answers( $meta, $request, count( $payload['data'] ) ) ) {
+			return null;
+		}
 		$cards = array();
 		$rows  = array();
 		$warps = array();
@@ -172,6 +177,23 @@ final class HS_BG_Timewarp_Data {
 			'cards' => $cards,
 			'rows'  => $rows,
 		) + self::meta( $meta );
+	}
+
+	/**
+	 * Whether a response is the whole requested slice: a provider that ignored an argument would
+	 * label another slice, and a list cut by the page limit would drop cards.
+	 *
+	 * @param array<string, mixed>  $meta     Response meta.
+	 * @param array<string, string> $request  Provider arguments.
+	 * @param int                   $received Rows in the response.
+	 */
+	private static function answers( array $meta, array $request, int $received ): bool {
+		foreach ( $request as $name => $value ) {
+			if ( ( $meta[ $name ] ?? null ) !== $value ) {
+				return false;
+			}
+		}
+		return ! is_int( $meta['count'] ?? null ) || $meta['count'] <= $received;
 	}
 
 	/**

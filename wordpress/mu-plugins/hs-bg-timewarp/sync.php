@@ -21,6 +21,8 @@ final class HS_BG_Timewarp_Sync {
 	private const LOCK     = 'hs_bg_timewarp_sync_lock';
 	private const LOCK_TTL = 300;
 	private const KEEP     = 300;
+	// The provider's largest page; the pool has about 200 cards, and a cut list is rejected.
+	private const LIMIT = 500;
 
 	/** Hook registration. */
 	public static function register(): void {
@@ -81,8 +83,9 @@ final class HS_BG_Timewarp_Sync {
 					++$stats['failed'];
 					continue;
 				}
-				if ( self::same( $snapshot['slices'][ $key ] ?? null, $parsed ) ) {
-					// The provider has not refreshed this slice: no write and no cache purge.
+				$stored = $snapshot['slices'][ $key ] ?? null;
+				if ( self::same( $stored, $parsed ) || self::older( $stored, $parsed ) ) {
+					// The provider has not refreshed this slice, or fell back to an older copy: no write and no cache purge.
 					++$stats['unchanged'];
 					continue;
 				}
@@ -108,19 +111,26 @@ final class HS_BG_Timewarp_Sync {
 	 * @return array<string, mixed>|null
 	 */
 	private static function fetch( string $mmr, string $period ): ?array {
-		$result = Manacost_Koloda_API::get(
-			self::PATH,
-			array(
-				'mmr'    => HS_BG_Timewarp_Data::MMR[ $mmr ][0],
-				'period' => HS_BG_Timewarp_Data::PERIODS[ $period ][0],
-			),
-			self::KEEP
+		$request = array(
+			'mmr'    => HS_BG_Timewarp_Data::MMR[ $mmr ][0],
+			'period' => HS_BG_Timewarp_Data::PERIODS[ $period ][0],
 		);
+		$result  = Manacost_Koloda_API::get( self::PATH, $request + array( 'limit' => self::LIMIT ), self::KEEP );
 		if ( is_wp_error( $result ) || ! empty( $result['stale'] ) ) {
 			// Stale client copies are not newer than what the snapshot already holds.
 			return null;
 		}
-		return HS_BG_Timewarp_Data::parse( $result['data'] ?? null );
+		return HS_BG_Timewarp_Data::parse( $result['data'] ?? null, $request );
+	}
+
+	/**
+	 * Whether a validated slice predates the stored one (a provider fallback copy, say).
+	 *
+	 * @param mixed                $stored Stored slice.
+	 * @param array<string, mixed> $parsed Validated slice.
+	 */
+	private static function older( $stored, array $parsed ): bool {
+		return is_array( $stored ) && $parsed['fetched'] < (int) ( $stored['fetched'] ?? 0 );
 	}
 
 	/**

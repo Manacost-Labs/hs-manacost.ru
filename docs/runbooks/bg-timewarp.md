@@ -51,14 +51,18 @@ stale is flagged with its date.
 ## Data flow
 
 1. WP-Cron `hs_bg_timewarp_sync` (hourly) requests each of the eight slices once through
-   `Manacost_Koloda_API::get( '/v1/battlegrounds/timewarped', { mmr, period } )`
+   `Manacost_Koloda_API::get( '/v1/battlegrounds/timewarped', { mmr, period, limit: 500 } )`
    (one page per slice, 40-second budget, transient lock `hs_bg_timewarp_sync_lock`).
 2. `HS_BG_Timewarp_Data::parse()` validates each response: safe card ids, Russian names as
    plain text, known minion types, places in 1–8, rates in 0–100, at least 60 cards and both
-   timewarps. A failed, stale or partial slice keeps serving the previous one.
+   timewarps; the meta must echo the requested `mmr` and `period`, and `count` must not exceed
+   the rows received (no list cut by the page limit). A failed, stale, partial or mislabelled
+   slice keeps serving the previous one, and so does an answer older than the stored slice
+   (a provider fallback copy).
 3. The non-autoloaded option `hs_bg_timewarp_snapshot` stores one card dictionary and the
    statistics of every slice (about 150 KB). Cards no slice uses are pruned.
-4. A slice whose upstream time, level and rows did not change is left alone. After an import
+4. A slice whose upstream time, level and rows did not change is left alone. Until the default
+   slice has statistics the page is `noindex`. After an import
    that changed anything the page is purged from WP Rocket on the primary host and the
    mirror. Page views never call the provider.
 

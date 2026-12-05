@@ -35,7 +35,13 @@ final class Manacost_Koloda_API {
     public static function get(string $path, array $query = [], int $keep = 86400) {
         $GLOBALS['requests'][] = [$path, $query, $keep];
         $key = ($query['mmr'] ?? '') . ':' . ($query['period'] ?? '');
-        return $GLOBALS['responses'][$key] ?? $GLOBALS['responses']['*'] ?? new WP_Error('koloda_unavailable');
+        $response = $GLOBALS['responses'][$key] ?? $GLOBALS['responses']['*'] ?? new WP_Error('koloda_unavailable');
+        // The provider echoes the slice it answers; a test turns that off to send another slice.
+        if (is_array($response) && is_array($response['data']['meta'] ?? null) && ($GLOBALS['echo'] ?? true)) {
+            $response['data']['meta']['mmr'] = $query['mmr'] ?? null;
+            $response['data']['meta']['period'] = $query['period'] ?? null;
+        }
+        return $response;
     }
 }
 function is_wp_error($value) { return $value instanceof WP_Error; }
@@ -116,13 +122,24 @@ check('Хрономальный тест' === $checked['cards'][$payload['data']
 check(['MECHANICAL'] === $checked['cards'][$payload['data'][4]['dbf_id']]['tribes'], 'Unknown types are dropped and MECH is normalized');
 check('' === $checked['rows'][3]['tier'], 'Unknown tiers are dropped');
 
-$minor = $payload;
-$minor['data'] = array_values(array_filter($payload['data'], static fn(array $row): bool => 'minor' === $row['timewarp']));
+// A smaller provider answer: the rows given and a matching total.
+$sized = static function (array $rows) use ($payload): array {
+    $body = $payload;
+    $body['data'] = array_values($rows);
+    $body['meta']['count'] = count($body['data']);
+    return $body;
+};
+$minor = $sized(array_filter($payload['data'], static fn(array $row): bool => 'minor' === $row['timewarp']));
 check(null === HS_BG_Timewarp_Data::parse($minor), 'A slice without major timewarps is partial');
-$short = $payload;
-$short['data'] = array_slice($payload['data'], 0, 40);
+$short = $sized(array_slice($payload['data'], 0, 40));
 check(null === HS_BG_Timewarp_Data::parse($short), 'A short slice is partial');
 check(null === HS_BG_Timewarp_Data::parse(['data' => 'x']) && null === HS_BG_Timewarp_Data::parse(null), 'Malformed payloads are rejected');
+$asked = ['mmr' => 'TOP_50_PERCENT', 'period' => 'LAST_7_DAYS'];
+check(null !== HS_BG_Timewarp_Data::parse($payload, $asked), 'The requested slice is accepted');
+check(null === HS_BG_Timewarp_Data::parse($payload, ['mmr' => 'TOP_5_PERCENT'] + $asked), 'An answer for another slice is rejected');
+$cut = $payload;
+$cut['meta']['count'] = 250;
+check(null === HS_BG_Timewarp_Data::parse($cut, $asked), 'A list cut by the page limit is rejected');
 
 // --- Card text and mechanics ------------------------------------------------------
 check(['DEATHRATTLE', 'TAUNT'] === HS_BG_Timewarp_Card::mechanics(['TAUNT', 'TRIGGER_VISUAL', 'DEATHRATTLE', 'EVIL', ['x']]), 'Known mechanics in a stable order');
@@ -144,7 +161,7 @@ $responses = ['*' => $envelope($payload)];
 $stats = HS_BG_Timewarp_Sync::run();
 check(8 === $stats['updated'] && 0 === $stats['failed'], 'Every slice is imported');
 check(8 === count($requests) && '/v1/battlegrounds/timewarped' === $requests[0][0] && 300 === $requests[0][2], 'One short-lived request per slice');
-check(['mmr' => 'ALL', 'period' => 'LAST_7_DAYS'] === $requests[0][1], 'Provider values are sent');
+check(['mmr' => 'ALL', 'period' => 'LAST_7_DAYS', 'limit' => 500] === $requests[0][1], 'Provider values and the largest page are sent');
 check(false === $autoload[HS_BG_Timewarp_Data::OPTION], 'The snapshot is not autoloaded');
 check(1 === count($purged) && in_array('https://hs-manacost.com/battleground/timewarp/', $purged[0], true), 'The page and its mirror are purged');
 check(!isset($transients['hs_bg_timewarp_sync_lock']), 'The lock is released');
@@ -164,8 +181,22 @@ $stats = HS_BG_Timewarp_Sync::run();
 check(0 === $stats['updated'] && 8 === $stats['failed'] && [] === $purged, 'Failed, stale and partial slices change nothing');
 check($before === HS_BG_Timewarp_Data::snapshot()['slices']['top50:week'], 'The previous slice keeps serving');
 
-$changed = $payload;
-$changed['data'] = array_slice($payload['data'], 0, 150);
+$older = $sized(array_slice($payload['data'], 0, 150));
+$older['meta']['fetched_at'] = '2026-12-04T17:30:00+00:00';
+$older['meta']['stale'] = true;
+$responses = ['*' => $envelope($older)];
+$stats = HS_BG_Timewarp_Sync::run();
+check(0 === $stats['updated'] && 8 === $stats['unchanged'] && [] === $purged, 'An older provider copy does not replace newer statistics');
+check($before === HS_BG_Timewarp_Data::snapshot()['slices']['top50:week'], 'The newer slice keeps serving');
+$echo = false;
+$changed = $sized(array_slice($payload['data'], 0, 150));
+$responses = ['*' => $envelope($changed)];
+$stats = HS_BG_Timewarp_Sync::run();
+// Every answer is labelled top-50%/7 days: only that slice takes it.
+check(1 === $stats['updated'] && 7 === $stats['failed'], 'An answer for another slice is not stored under this one');
+check(203 === count(HS_BG_Timewarp_Data::snapshot()['slices']['top5:week']['rows']) && 150 === count(HS_BG_Timewarp_Data::snapshot()['slices']['top50:week']['rows']), 'Other slices keep their own statistics');
+$echo = true;
+
 $responses = ['*' => $envelope($changed)];
 HS_BG_Timewarp_Sync::run();
 check(150 === count(HS_BG_Timewarp_Data::snapshot()['cards']), 'Cards no slice refers to are pruned');
@@ -261,6 +292,9 @@ unset($options[HS_BG_Timewarp_Data::OPTION]);
 request('/battleground/timewarp/');
 HS_BG_Timewarp_Page::prepare();
 check(str_contains(HS_BG_Timewarp_Page::body(), 'загружается'), 'The first visit before an import says data is loading');
+check(['noindex' => true, 'follow' => true] === HS_BG_Timewarp_Seo::robots(['index' => true]), 'A page without statistics is not indexed');
+$responses = ['*' => $envelope($payload)];
+HS_BG_Timewarp_Sync::run();
 
 // --- SEO ---------------------------------------------------------------------
 request('/battleground/timewarp/?mmr=top20&utm_source=tg');
