@@ -1,0 +1,21 @@
+{
+  "name": "arena-legendary-groups-dataset",
+  "owner": "hs-arena-legendaries first-party MU plugin",
+  "purpose": "Arena legendary groups with win rate and pick rate on /arena/legendary-groups/, refreshed without editorial work.",
+  "direction": "outbound",
+  "endpoints": {
+    "dataset": "https://api.kolodahearthstone.com/datasets/hsreplay_arena_legendaries (first-party Data API, read through Manacost_Koloda_API; the path is allow-listed exactly)",
+    "card_art": "https://art.hearthstonejson.com/v1/{render/latest/ruRU/256x|render/latest/ruRU/512x|256x|tiles}/{card id}.{png|jpg|webp}, loaded by the reader's browser, the same host as the Battlegrounds pages"
+  },
+  "authentication": {"provider": "public GET, no credentials", "wordpress": "WP-Cron only; no public endpoint, no capability or nonce surface"},
+  "data_classes": ["public card ids and names", "aggregate public Arena statistics"],
+  "timeout_seconds": 5,
+  "retry": {"max_attempts": 1, "redirects": "none", "backoff": "next hourly cron run; the client keeps a per-URL cooldown and the shared 429 cooldown"},
+  "idempotency": "The stored list is replaced as a whole and only when the reading is valid and non-empty; an unchanged dataset changes nothing and purges nothing. A run lock (Redis wp_cache_add, transient fallback) prevents overlap.",
+  "rate_limit": "One dataset request per hour; body capped at 2 MB by the client; the raw response stays cached 5 minutes.",
+  "observability": {"hooks": ["hs_arena_legendaries_sync_result", "manacost_koloda_api_result"], "fields": "groups, changed, error code (koloda_http_*, koloda_unavailable, koloda_invalid_response, malformed, empty) and skipped reason; stored error/checked/fetched_at in hs_arena_legendaries"},
+  "degradation": "A failed, empty or malformed reading keeps the stored list; the page never calls the Data API while rendering. Before the first reading the page shows a short note and is noindex, follow. A card image that fails shows its name as alt text.",
+  "disable_switch": {"option": "hs_arena_legendaries_disabled", "disabled_value": 1, "owner": "site operator", "effect": "page returns to normal routing and the cron job is unscheduled"},
+  "privacy": "No reader data leaves the site from the server. The reader's browser loads card images from art.hearthstonejson.com, as on the Battlegrounds pages; no cookies are set by the page.",
+  "rollback": "Revert the exact SHA through the pipeline. Optional cleanup: delete option hs_arena_legendaries."
+}

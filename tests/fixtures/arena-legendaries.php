@@ -1,0 +1,290 @@
+<?php
+// Arena legendary groups: dataset reading, the hourly job, markup, routing and SEO behind a fake Data API client.
+declare(strict_types=1);
+
+define('ABSPATH', '/');
+define('MINUTE_IN_SECONDS', 60);
+
+$options = [];
+$transients = [];
+$purged = [];
+$actions = [];
+$calls = [];
+$scheduled = [];
+
+class WP_Error {
+    public function __construct(public $code, public $message = '', public $data = []) {}
+    public function get_error_code() { return $this->code; }
+}
+class WP_Query {
+    public array $vars = [];
+    public bool $is_home = true;
+    public bool $is_archive = false;
+    public bool $is_404 = false;
+    public bool $is_singular = false;
+    public bool $is_page = false;
+    public function __construct(public bool $main = true) {}
+    public function is_main_query() { return $this->main; }
+    public function get($key) { return $this->vars[$key] ?? ''; }
+    public function is_404() { return $this->is_404; }
+}
+/** Data API client double: answers from $GLOBALS['api'] and records each call. */
+final class Manacost_Koloda_API {
+    public static function get(string $path, array $query = [], int $keep = 86400) {
+        $GLOBALS['calls'][] = [$path, $query, $keep];
+        $answer = $GLOBALS['api'];
+        return is_callable($answer) ? $answer() : $answer;
+    }
+}
+function is_wp_error($value) { return $value instanceof WP_Error; }
+function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
+function update_option($key, $value, $autoload = null) { $GLOBALS['options'][$key] = $value; $GLOBALS['autoload'][$key] = $autoload; return true; }
+function get_transient($key) { return $GLOBALS['transients'][$key] ?? false; }
+function set_transient($key, $value, $ttl) { $GLOBALS['transients'][$key] = $value; return true; }
+function delete_transient($key) { unset($GLOBALS['transients'][$key]); return true; }
+function wp_using_ext_object_cache() { return false; }
+function wp_next_scheduled($hook) { return $GLOBALS['scheduled'][$hook] ?? false; }
+function wp_schedule_event($time, $recurrence, $hook) { $GLOBALS['scheduled'][$hook] = $time; $GLOBALS['recurrence'][$hook] = $recurrence; return true; }
+function wp_clear_scheduled_hook($hook) { unset($GLOBALS['scheduled'][$hook]); return 1; }
+function add_filter(...$args) { return true; }
+function add_action($hook, $callback, ...$rest) { $GLOBALS['hooks'][$hook][] = $callback; return true; }
+function do_action($hook, ...$args) { $GLOBALS['actions'][] = [$hook, $args]; }
+// Like core: existing entities are not encoded twice.
+function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8', false); }
+function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8', false); }
+function esc_url($url) { return preg_match('#^(https://|/)#', (string) $url) ? htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8', false) : ''; }
+function selected($selected, $current, $display = true) { return (string) $selected === (string) $current ? " selected='selected'" : ''; }
+function wp_strip_all_tags($text) { return trim(strip_tags((string) $text)); }
+function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
+function home_url($path = '') { return 'https://' . ($GLOBALS['home_host'] ?? 'hs-manacost.ru') . $path; }
+function plugin_dir_url($file) { return str_replace(dirname(__DIR__, 2) . '/wordpress/mu-plugins', 'https://hs-manacost.ru/wp-content/mu-plugins', dirname($file)) . '/'; }
+class WP_Term { public function __construct(public string $name, public string $slug) {} }
+function get_category_by_slug($slug) { return $GLOBALS['categories'][$slug] ?? false; }
+function get_category_link($term) { return 'https://hs-manacost.ru/category/gajdy-hearthstone/' . $term->slug . '/'; }
+function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
+function wp_unslash($value) { return $value; }
+function wp_json_encode($data, $flags = 0) { return json_encode($data, $flags); }
+function rocket_clean_files($urls) { $GLOBALS['purged'][] = $urls; }
+final class Redirected extends RuntimeException {}
+function wp_safe_redirect($location, $status = 302) { throw new Redirected($status . ' ' . $location); }
+function status_header($code) { $GLOBALS['status'] = $code; }
+function check($condition, $message) { if (!$condition) { throw new RuntimeException($message); } }
+
+$base = dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-arena-legendaries/';
+foreach (['data', 'sync', 'render', 'page', 'seo'] as $part) {
+    require $base . $part . '.php';
+}
+
+$dataset = json_decode((string) file_get_contents(__DIR__ . '/arena-legendaries/dataset.json'), true);
+$ok = static fn(array $data): array => ['data' => $data, 'fetched_at' => time(), 'stale' => false, 'error' => null];
+function reset_state(): void {
+    $GLOBALS['options'] = [];
+    $GLOBALS['transients'] = [];
+    $GLOBALS['purged'] = [];
+    $GLOBALS['calls'] = [];
+    $GLOBALS['actions'] = [];
+}
+
+// ---------- Dataset ----------
+$read = HS_Arena_Legendaries_Data::normalize($dataset);
+check(is_array($read) && $read['fetched_at'] === strtotime('2026-12-05T17:00:05+00:00'), 'Collection time of the dataset');
+$groups = $read['groups'];
+$ids = array_column($groups, 'id');
+check(count($groups) === 7, 'Seven valid groups; a bad id, a group without figures, a non-row and a duplicate are dropped: ' . implode(',', $ids));
+check(!in_array('../evil', $ids, true) && !in_array('NO_STATS_1', $ids, true), 'Unsafe id and empty figures rejected');
+check($ids[0] === 'BE_287', 'Most picked first');
+$picks = array_map(static fn(array $group) => $group['stats']['all'][1], $groups);
+$sorted = $picks;
+rsort($sorted);
+check($picks === $sorted, 'Sorted by pick rate');
+$guun = $groups[0];
+check($guun['name'] === "Г'уун" && $guun['class'] === 'death-knight', 'Name and class of a class legendary');
+check($guun['stats']['all'] === [60.75, 94.7, 2.53, 54.0] && $guun['stats']['death-knight'][2] === 11.03, 'Figures of the whole Arena and of the class');
+check(array_keys($guun['stats']) === ['all', 'death-knight'], 'Only the buckets the group has');
+check(array_column($guun['cards'], 'cost') === [2, 2, 4] && $guun['cards'][2]['rarity'] === 'EPIC', 'Included cards cheapest first with rarity');
+$by = array_column($groups, null, 'id');
+$finley = array_values(array_filter($groups, static fn($g) => $g['name'] === 'Сэр Финли Бесстрашный'))[0];
+check(array_keys($finley['stats']) === ['all', 'paladin', 'shaman'], 'A dual-class legendary has two class buckets');
+$neutral = array_values(array_filter($groups, static fn($g) => $g['class'] === 'neutral'));
+check(count($neutral) >= 1 && count($neutral[0]['stats']) === 12, 'Neutral legendary has every class bucket');
+$cthun = array_values(array_filter($groups, static fn($g) => str_starts_with($g['name'], "К'Тун")))[0];
+check(in_array(2, array_column($cthun['cards'], 'count'), true), 'Copies of an included card');
+$token = array_values(array_filter($groups, static fn($g) => in_array('', array_column($g['cards'], 'rarity'), true)));
+check(count($token) === 1, 'A token without rarity keeps an empty rarity');
+check(HS_Arena_Legendaries_Data::normalize(['data' => ['structured' => ['type' => 'arena_classes', 'groups' => []]]]) === null, 'Another dataset is refused');
+$fallback = HS_Arena_Legendaries_Data::normalize(['data' => ['structured' => ['type' => 'arena_legendary_groups', 'groups' => [
+    ['legendary_card' => [], 'key_card' => ['card_id' => 'KEY_1', 'name' => 'Ключ', 'cardClass' => 'MAGE'], 'cards' => [], 'by_class' => ['all' => ['winrate' => '51%']]],
+]]]]);
+check(array_column($fallback['groups'], 'id') === ['KEY_1'] && $fallback['groups'][0]['class'] === 'mage', 'An empty legendary_card falls back to a valid key_card');
+check(HS_Arena_Legendaries_Data::normalize('nope') === null && HS_Arena_Legendaries_Data::normalize(null) === null, 'Junk is refused');
+$odd = $dataset;
+$odd['data']['structured']['groups'][0]['by_class']['all']['winrate'] = '160%';
+$odd['data']['structured']['groups'][0]['by_class']['all']['pick_rate'] = '9,5';
+$odd['data']['structured']['groups'][0]['by_class']['__proto__'] = ['winrate' => '1%'];
+$odd['data']['structured']['groups'][0]['legendary_card']['name'] = '<img src=x onerror=alert(1)>Г\'уун';
+$first = array_values(array_filter(HS_Arena_Legendaries_Data::normalize($odd)['groups'], static fn($g) => $g['id'] === 'BE_287'))[0];
+check($first['stats']['all'][0] === null && $first['stats']['all'][1] === 9.5, 'Out-of-range figures become empty, decimal commas are read');
+check(!isset($first['stats']['__proto__']) && $first['name'] === "Г'уун", 'Unknown buckets and markup in names are dropped');
+
+// ---------- Hourly job ----------
+reset_state();
+$GLOBALS['api'] = $ok($dataset);
+$stats = HS_Arena_Legendaries_Sync::run();
+check($stats === ['groups' => 7, 'changed' => true, 'error' => '', 'skipped' => ''], 'First reading stores the groups: ' . json_encode($stats));
+check($GLOBALS['calls'] === [['/datasets/hsreplay_arena_legendaries', [], 300]], 'One read of the dataset, kept only briefly');
+check($GLOBALS['autoload'][HS_Arena_Legendaries_Sync::OPTION] === false, 'Stored outside autoload');
+check(count($GLOBALS['purged']) === 1 && in_array('https://hs-manacost.ru/arena/legendary-groups/', $GLOBALS['purged'][0], true) && in_array('https://hs-manacost.com/arena/legendary-groups/', $GLOBALS['purged'][0], true), 'Cached page dropped on both hosts');
+$stored = HS_Arena_Legendaries_Sync::stored();
+check($stored['groups'] === $groups, 'Stored groups read back unchanged');
+check(end($GLOBALS['actions'])[0] === 'hs_arena_legendaries_sync_result', 'Result reported for monitoring');
+
+$GLOBALS['purged'] = [];
+$stats = HS_Arena_Legendaries_Sync::run();
+check($stats['changed'] === false && $GLOBALS['purged'] === [], 'Same data: no purge');
+
+foreach ([
+    'koloda_http_503' => new WP_Error('koloda_http_503'),
+    'malformed' => $ok(['data' => ['structured' => ['type' => 'nope']]]),
+    'empty' => $ok(['data' => ['structured' => ['type' => 'arena_legendary_groups', 'groups' => []]]]),
+] as $code => $answer) {
+    $GLOBALS['api'] = $answer;
+    $GLOBALS['purged'] = [];
+    $stats = HS_Arena_Legendaries_Sync::run();
+    $kept = HS_Arena_Legendaries_Sync::stored();
+    check($stats['error'] === $code && $kept['error'] === $code && count($kept['groups']) === 7 && $GLOBALS['purged'] === [], 'Failed reading keeps the list: ' . $code);
+}
+$GLOBALS['api'] = $ok($dataset);
+HS_Arena_Legendaries_Sync::run();
+check(HS_Arena_Legendaries_Sync::stored()['error'] === '', 'Recovery clears the error');
+
+$GLOBALS['transients']['hs_arena_legendaries_sync_lock'] = 1;
+check(HS_Arena_Legendaries_Sync::run()['skipped'] === 'locked', 'Concurrent run waits for the lock');
+unset($GLOBALS['transients']['hs_arena_legendaries_sync_lock']);
+
+HS_Arena_Legendaries_Sync::schedule();
+check(isset($GLOBALS['scheduled'][HS_Arena_Legendaries_Sync::HOOK]) && $GLOBALS['recurrence'][HS_Arena_Legendaries_Sync::HOOK] === 'hourly', 'Hourly job booked');
+
+// Damaged stored data never breaks the page.
+$GLOBALS['options'][HS_Arena_Legendaries_Sync::OPTION]['groups'][] = ['id' => '"><script>', 'stats' => ['all' => [1, 2, 3, 4]]];
+$GLOBALS['options'][HS_Arena_Legendaries_Sync::OPTION]['groups'][] = ['id' => 'OK_1', 'stats' => ['all' => ['x', 2, 3, 4], 'evil' => [1, 2, 3, 4]], 'class' => 'pirate', 'cards' => 'nope'];
+$GLOBALS['options'][HS_Arena_Legendaries_Sync::OPTION]['groups'][] = 'junk';
+$GLOBALS['options'][HS_Arena_Legendaries_Sync::OPTION]['groups'][] = ['id' => 'ARRAY_CLASS', 'stats' => ['all' => [1, 2, 3, 4]], 'class' => ['mage']];
+$damaged = HS_Arena_Legendaries_Sync::stored()['groups'];
+$array_class = array_pop($damaged);
+check($array_class['id'] === 'ARRAY_CLASS' && $array_class['class'] === 'neutral', 'A non-string stored class falls back to neutral instead of a fatal error');
+$GLOBALS['api'] = $ok($dataset);
+check(HS_Arena_Legendaries_Sync::run()['error'] === '', 'The hourly job still runs over a damaged stored list and repairs it');
+$GLOBALS['options'][HS_Arena_Legendaries_Sync::OPTION]['groups'][] = ['id' => '"><script>', 'stats' => ['all' => [1, 2, 3, 4]]];
+$GLOBALS['options'][HS_Arena_Legendaries_Sync::OPTION]['groups'][] = ['id' => 'OK_1', 'stats' => ['all' => ['x', 2, 3, 4], 'evil' => [1, 2, 3, 4]], 'class' => 'pirate', 'cards' => 'nope'];
+$damaged = HS_Arena_Legendaries_Sync::stored()['groups'];
+$last = end($damaged);
+check(count($damaged) === 8 && $last['id'] === 'OK_1' && $last['class'] === 'neutral' && $last['cards'] === [] && array_keys($last['stats']) === ['all'] && $last['stats']['all'][0] === null, 'Damaged stored groups are cleaned or skipped');
+$GLOBALS['options'][HS_Arena_Legendaries_Sync::OPTION]['groups'] = $groups;
+
+// ---------- Markup ----------
+$GLOBALS['categories'] = ['arena-hearthstone' => new WP_Term('Арена', 'arena-hearthstone')];
+$html = HS_Arena_Legendaries_Render::page($groups, $read['fetched_at']);
+check(substr_count($html, '<h1') === 1 && str_contains($html, '<h1 class="hs-alg-band__title">Легендарные группы на Арене</h1>'), 'One page heading, in the band');
+check(str_contains($html, '<main id="hs-arena-legendaries" class="hs-alg"') && strpos($html, 'hs-alg-headwrap') < strpos($html, 'td-main-content-wrap'), 'Heading band above the content frame, like the category pages');
+check(str_contains($html, '<nav class="hs-alg-band__crumbs" aria-label="Вы здесь"><a href="https://hs-manacost.ru/">Главная</a><span class="hs-alg-band__sep" aria-hidden="true">›</span><a href="https://hs-manacost.ru/category/gajdy-hearthstone/arena-hearthstone/">Арена</a><span class="hs-alg-band__sep" aria-hidden="true">›</span><span aria-current="page">Легендарные группы</span></nav>'), 'Crumbs through the Arena rubric');
+check(str_contains($html, 'class="hs-alg-band__art" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp" srcset="https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp 700w, https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-1400.webp 1319w"'), 'The Arena art of the category pages');
+check(str_contains($html, '<b>7</b> групп</li>') && str_contains($html, 'обновлено <b><time datetime="2026-12-05T17:00:05+00:00">5 December, 17:00</time></b>'), 'Group count and collection time in the band');
+check(substr_count($html, '<li class="hs-alg-group"') === 7 && substr_count($html, '<h2 class="screen-reader-text"') === 7, 'Seven groups, each with a heading');
+check(strpos($html, 'id="hs-alg-BE_287"') < strpos($html, 'id="hs-alg-' . $groups[1]['id'] . '"'), 'Most picked first in the markup');
+check(str_contains($html, 'src="https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/BE_287.png" alt="Г&#039;уун, Рыцарь смерти"'), 'Russian card render with its name and class');
+check(str_contains($html, 'href="https://art.hearthstonejson.com/v1/render/latest/ruRU/512x/BE_287.png" data-hs-lightbox'), 'The card opens full size in the lightbox');
+check(str_contains($html, 'class="hs-alg-tile hs-alg-tile--epic" href="https://art.hearthstonejson.com/v1/render/latest/ruRU/512x/BE_283.png" data-hs-lightbox data-card="BE_283"'), 'Included card tile with rarity, preview and lightbox');
+check(str_contains($html, 'src="https://art.hearthstonejson.com/v1/tiles/BE_283.webp"'), 'Tile art');
+check(str_contains($html, '<span class="hs-alg-tile__cost">4</span><span class="hs-alg-tile__name">Кровавое отродье</span>'), 'Cost and name on the tile');
+check(str_contains($html, '×2</span>'), 'Copies on the tile');
+check(str_contains($html, '<dt>Побед</dt><dd data-metric="winrate" class="is-good">60,8%</dd></div><div class="hs-alg-stat"><dt>Частота выбора</dt><dd data-metric="pick">94,7%</dd></div></dl>'), 'Win rate and pick rate of the whole Arena, good ones marked');
+check(!str_contains($html, 'data-metric="offer"') && !str_contains($html, 'data-metric="score"') && !str_contains($html, 'Оценка') && !str_contains($html, 'Частота предложения'), 'No offer rate or score on the page');
+check(str_contains($html, '<dd data-metric="winrate" class="is-weak">0,0%</dd>'), 'Weak win rate marked');
+$items = array_slice(explode('<li class="hs-alg-group"', $html), 1);
+check(count($items) === 7 && implode('', array_map(static fn(string $item): string => str_contains($item, 'loading="lazy"') ? 'L' : 'E', $items)) === 'EEEELLL', 'The first four groups load their images right away, the rest lazily');
+check(preg_match('/data-stats="([^"]+)"/', $html, $match) === 1 && json_decode(html_entity_decode($match[1]), true) === ['all' => [60.75, 94.7], 'death-knight' => [60.75, 94.7]], 'Only the shown figures go to the script, for the whole Arena and the class');
+check(str_contains($html, 'data-search="г&#039;уун гематург кровь вампира кровавое отродье"'), 'Search text in lower case');
+check(str_contains($html, 'data-marks="{&quot;winrate&quot;:[50,45]}"'), 'Win rate marks shared with the script');
+check(str_contains($html, 'placeholder="Найти карту: Г&#039;уун, Радж"'), 'Search examples are the two most picked');
+check(substr_count($html, 'class="hs-alg-class"') === 11 && str_contains($html, 'data-class="death-knight" aria-pressed="false" title="Рыцарь смерти"><img src="https://hs-manacost.ru/wp-content/mu-plugins/hs-arena-legendaries/classes/deathknight.webp"'), 'Eleven class buttons with icons');
+check(substr_count($html, 'data-controls hidden') === 2, 'Controls wait for the script');
+check(str_contains($html, "<select data-sort><option value=\"pick\" selected='selected'>Частота выбора</option><option value=\"winrate\">Процент побед</option></select>"), 'Sorting by pick rate (default) or win rate');
+check(str_contains($html, 'Всего групп: <b>7</b>'), 'Group count');
+check(!str_contains(strtolower($html), 'hsreplay'), 'No third-party brand in the page');
+$evil = $groups;
+$evil[0]['name'] = '<script>alert(1)</script> & "x"';
+$evil[0]['cards'][0]['name'] = '"><img src=x>';
+$escaped = HS_Arena_Legendaries_Render::page($evil, 0);
+check(!str_contains($escaped, '<script>alert') && !str_contains($escaped, '"><img src=x>') && str_contains($escaped, '&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;x&quot;'), 'Names escaped');
+check(!str_contains($escaped, 'обновлено'), 'No collection time when unknown');
+$empty = HS_Arena_Legendaries_Render::page([], 0);
+check(str_contains($empty, 'Статистика загружается') && str_contains($empty, 'href="https://hs-manacost.ru/arena-decks/"') && str_contains($empty, 'hs-alg-band__title') && !str_contains($empty, 'hs-alg-band__stats') && !str_contains($empty, 'hs-alg-grid') && !str_contains($empty, 'data-controls'), 'Empty state: band without counters, a way to the Arena decks, no controls');
+$GLOBALS['categories'] = [];
+check(str_contains(HS_Arena_Legendaries_Render::page($groups, 0), '<a href="https://hs-manacost.ru/">Главная</a><span class="hs-alg-band__sep" aria-hidden="true">›</span><span aria-current="page">Легендарные группы</span>'), 'Crumbs without a missing rubric');
+check(HS_Arena_Legendaries_Render::figure(50.15) === '50,2%' && HS_Arena_Legendaries_Render::figure(66.55) === '66,6%', 'Half up like the script (50.15 is 50.1499… as a float)');
+check(HS_Arena_Legendaries_Render::figure(52.049) === '52,0%' && HS_Arena_Legendaries_Render::figure(null) === '—', 'Figure format');
+foreach ([[1, 'группа'], [3, 'группы'], [7, 'групп'], [11, 'групп'], [21, 'группа'], [133, 'группы']] as [$number, $word]) {
+    check(HS_Arena_Legendaries_Render::plural($number, 'группа', 'группы', 'групп') === $word, 'Plural for ' . $number);
+}
+
+// ---------- Routing ----------
+check(HS_Arena_Legendaries_Page::matches('/arena/legendary-groups/') && HS_Arena_Legendaries_Page::matches('/arena/legendary-groups'), 'Page path');
+check(!HS_Arena_Legendaries_Page::matches('/arena/') && !HS_Arena_Legendaries_Page::matches('/arena/legendary-groups/page/2/') && !HS_Arena_Legendaries_Page::matches('/legendary-groups/'), 'Other paths are not the page');
+$_SERVER['REQUEST_URI'] = '/arena/legendary-groups/?utm_source=tg';
+check(HS_Arena_Legendaries_Page::request(['name' => 'legendary-groups', 'category_name' => 'arena']) === ['hs_arena_legendaries' => 1], 'Request mapped to the page');
+$_SERVER['REQUEST_URI'] = '/arena/';
+check(HS_Arena_Legendaries_Page::request(['attachment' => 'arena']) === ['attachment' => 'arena'], 'Other requests are untouched');
+$_SERVER['REQUEST_URI'] = '/?hs_arena_legendaries=1';
+check(HS_Arena_Legendaries_Page::request(['hs_arena_legendaries' => 1]) === [], 'A query parameter cannot open the page');
+$GLOBALS['wp_query'] = new WP_Query();
+$GLOBALS['wp_query']->vars = ['hs_arena_legendaries' => 1];
+HS_Arena_Legendaries_Page::parse_query($GLOBALS['wp_query']);
+check(!$GLOBALS['wp_query']->is_home && !$GLOBALS['wp_query']->is_404, 'Neither home nor 404');
+check(HS_Arena_Legendaries_Page::posts_pre_query(null, $GLOBALS['wp_query']) === [] && HS_Arena_Legendaries_Page::pre_handle_404(false, $GLOBALS['wp_query']) === true, 'No posts query and no 404');
+check(HS_Arena_Legendaries_Page::current(), 'Current page');
+$_SERVER['REQUEST_URI'] = '/arena/legendary-groups?utm_source=tg';
+$_SERVER['QUERY_STRING'] = 'utm_source=tg';
+try { HS_Arena_Legendaries_Page::prepare(); check(false, 'Redirect expected'); } catch (Redirected $redirect) { check($redirect->getMessage() === '301 /arena/legendary-groups/?utm_source=tg', 'Slashless path redirects with campaign tags'); }
+$_SERVER['REQUEST_URI'] = '/arena/legendary-groups/';
+$_SERVER['QUERY_STRING'] = '';
+$GLOBALS['calls'] = [];
+HS_Arena_Legendaries_Page::prepare();
+check($GLOBALS['status'] === 200 && str_contains(HS_Arena_Legendaries_Page::body(), 'hs-alg-grid'), 'Page built');
+check($GLOBALS['calls'] === [], 'A page view never calls the Data API');
+check(HS_Arena_Legendaries_Page::template('/theme/index.php') === $base . 'template.php', 'Own template');
+check(HS_Arena_Legendaries_Page::body_class(['home', 'blog']) === ['hs-arena-legendaries-page'], 'Body class');
+check(HS_Arena_Legendaries_Page::lightbox(false) === true, 'Lightbox loads on the page');
+check(HS_Arena_Legendaries_Page::resource_hints([], 'preconnect') === ['https://art.hearthstonejson.com'], 'Early connection to the card art');
+check(in_array('/wp-content/mu-plugins/hs-arena-legendaries/legendaries.js', HS_Arena_Legendaries_Page::exclude_script([]), true), 'Filter script not delayed');
+
+// ---------- SEO ----------
+check(HS_Arena_Legendaries_Seo::title('x') === 'Легендарные группы на Арене Hearthstone — процент побед и частота выбора | Манакост', 'Title');
+check(str_starts_with((string) HS_Arena_Legendaries_Seo::description('x'), 'Статистика легендарных групп Арены Hearthstone'), 'Description');
+check(HS_Arena_Legendaries_Seo::canonical('https://hs-manacost.ru/') === 'https://hs-manacost.ru/arena/legendary-groups/', 'Self canonical');
+check(HS_Arena_Legendaries_Seo::robots(['index' => true, 'follow' => true]) === ['index' => true, 'follow' => true], 'Page with groups is indexable');
+$head = '<meta property="og:title" content="Hearthstone">' . "\n" . '<meta property="og:description" content="Главная">' . "\n" . '<meta name="twitter:title" content="Hearthstone">' . "\n" . '<meta name="description" content="Лента">';
+$corrected = HS_Arena_Legendaries_Seo::social_head($head);
+check(substr_count($corrected, 'content="Легендарные группы на Арене') === 2 && !str_contains($corrected, 'Главная') && str_contains($corrected, '<meta name="description" content="Лента">'), 'Social title and description replace the home page ones');
+final class Fixture_Graph {
+    public array $nodes = [];
+    public function add(array $node): void { $this->nodes[(string) $node['@id']] = $node; }
+    public function nodes(): array { return array_values($this->nodes); }
+}
+$graph = new Fixture_Graph();
+$graph->add(['@id' => 'https://hs-manacost.ru/#webpage', '@type' => 'CollectionPage', 'url' => 'https://hs-manacost.ru/']);
+$graph->add(['@id' => 'https://hs-manacost.ru/#website', '@type' => 'WebSite', 'url' => 'https://hs-manacost.ru/']);
+HS_Arena_Legendaries_Seo::schema_graph($graph, null);
+check($graph->nodes['https://hs-manacost.ru/#webpage']['url'] === 'https://hs-manacost.ru/arena/legendary-groups/' && $graph->nodes['https://hs-manacost.ru/#website']['url'] === 'https://hs-manacost.ru/', 'Schema page node points at the page');
+$GLOBALS['options'][HS_Arena_Legendaries_Sync::OPTION]['groups'] = [];
+check(HS_Arena_Legendaries_Seo::robots(['index' => true]) === ['noindex' => true, 'follow' => true], 'Empty page is not indexed');
+check(HS_Arena_Legendaries_Seo::aioseo_robots(['noindex' => '']) === ['noindex' => 'noindex', 'nofollow' => ''], 'Same for AIOSEO');
+
+// ---------- Switch ----------
+$GLOBALS['options'][HS_Arena_Legendaries_Page::DISABLE_OPTION] = 1;
+check(!HS_Arena_Legendaries_Page::current() && HS_Arena_Legendaries_Seo::title('Как было') === 'Как было', 'Disabled page leaves other pages alone');
+check(HS_Arena_Legendaries_Page::request(['name' => 'legendary-groups']) === ['name' => 'legendary-groups'], 'Disabled page is not routed');
+check(HS_Arena_Legendaries_Sync::run()['skipped'] === 'disabled', 'Disabled job does nothing');
+HS_Arena_Legendaries_Sync::schedule();
+check(!isset($GLOBALS['scheduled'][HS_Arena_Legendaries_Sync::HOOK]), 'Disabling the page unschedules the job');
+
+echo "PASS\n";

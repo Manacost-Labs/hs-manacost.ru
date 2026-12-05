@@ -8,6 +8,7 @@
     "libraries": "/api/v1/...",
     "statistics": "/v1/constructed/..., /v1/bg/..., /v1/battlegrounds/{heroes,minions,matches[/{uuid}],timewarped[/slices]}, /v1/arena/..., /v1/hsguru/...",
     "replays": "/v1/battlegrounds/matches/{uuid}/replay (binary ZIP, background jobs only)",
+    "datasets": "/datasets/hsreplay_arena_legendaries only (whole published dataset, read by the hourly hs-arena-legendaries WP-Cron job for /arena/legendary-groups/)",
     "details": "/api/db/..., /api/bg/..., /api/hsreplay/archetypes, /api/patches/...",
     "documentation": "https://api.kolodahearthstone.com/docs"
   },

@@ -1,0 +1,842 @@
+/*
+ * /arena/legendary-groups/ — Arena legendary groups. Every rule is scoped to #hs-arena-legendaries.
+ * Each group is one card: the legendary on its faded art, the included cards as deck-list tiles,
+ * and a row of four figures. Colour carries meaning only in the figures (good/weak) and the
+ * rarity gems of the tiles.
+ */
+
+#hs-arena-legendaries {
+	--alg-ink: #17252c;
+	--alg-muted: #5f6b72;
+	--alg-line: #dfe4e7;
+	--alg-surface: #fff;
+	--alg-soft: #f6f7f8;
+	--alg-panel: rgba(246, 247, 248, .86);
+	--alg-panel-line: rgba(23, 37, 44, .16);
+	--alg-field: #fff;
+	--alg-accent: #9b630e;
+	--alg-focus: #0b6e99;
+	--alg-pressed: #17252c;
+	--alg-pressed-text: #fff;
+	--alg-good: #1c7c37;
+	--alg-weak: #b3362f;
+	--alg-art: .2;
+	--alg-shadow: 0 1px 2px rgba(16, 35, 44, .06), 0 12px 28px -18px rgba(16, 35, 44, .4);
+	--alg-tile: #1c1f24;
+	--alg-gem: #5d636b;
+	display: block;
+	color: var(--alg-ink);
+}
+
+html[data-hs-theme="dark"] #hs-arena-legendaries {
+	--alg-ink: var(--hs-dark-ink, #e7eaec);
+	--alg-muted: var(--hs-dark-muted, #98a2a9);
+	--alg-line: var(--hs-dark-line, #343b40);
+	--alg-surface: var(--hs-dark-surface, #1b1f22);
+	/* Translucent on purpose: the site's dark theme (manacost-color-scheme/toggle.js) repaints any
+	   opaque light background in the content with !important inline styles. */
+	--alg-soft: rgba(255, 255, 255, .04);
+	--alg-panel: rgba(16, 19, 22, .78);
+	--alg-panel-line: rgba(255, 255, 255, .12);
+	--alg-field: rgba(255, 255, 255, .06);
+	--alg-accent: var(--hs-dark-gold, #e0bd6e);
+	--alg-focus: var(--hs-dark-link, #79b8ec);
+	--alg-pressed: rgba(224, 189, 110, .2);
+	--alg-pressed-text: var(--hs-dark-gold, #e0bd6e);
+	--alg-good: #5fd17f;
+	--alg-weak: #ff8a80;
+	--alg-art: .16;
+	--alg-shadow: 0 12px 28px -18px rgba(0, 0, 0, .7);
+}
+
+#hs-arena-legendaries * {
+	box-sizing: border-box;
+}
+
+#hs-arena-legendaries .screen-reader-text {
+	position: absolute !important;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+#hs-arena-legendaries :is(h1, h2, p, dl, dt, dd, ol, ul) {
+	color: inherit;
+}
+
+#hs-arena-legendaries [hidden] {
+	display: none !important;
+}
+
+#hs-arena-legendaries :is(a, button, select, input, summary):focus-visible {
+	outline: 2px solid var(--alg-focus);
+	outline-offset: 2px;
+}
+
+/* ---------- Heading band, as on the site's category pages ---------- */
+
+/* The band is dark in both themes, like the category pages: its colours are fixed, not theme tokens. */
+#hs-arena-legendaries .hs-alg-band {
+	--alg-fade: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, .04) 6%, rgba(0, 0, 0, .12) 12%, rgba(0, 0, 0, .25) 18%, rgba(0, 0, 0, .4) 24%, rgba(0, 0, 0, .56) 30%, rgba(0, 0, 0, .71) 36%, rgba(0, 0, 0, .84) 42%, rgba(0, 0, 0, .93) 48%, rgba(0, 0, 0, .98) 53%, #000 58%);
+	position: relative;
+	isolation: isolate;
+	display: flex;
+	align-items: flex-end;
+	min-height: 216px;
+	overflow: hidden;
+	color: #fff;
+	background: radial-gradient(120% 140% at 0% 100%, #0d3c5b 0%, #002844 45%, #001424 100%);
+}
+
+#hs-arena-legendaries .hs-alg-band::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background: linear-gradient(90deg, rgba(0, 20, 36, .9) 0%, rgba(0, 20, 36, .84) 22%, rgba(0, 20, 36, .68) 32%, rgba(0, 20, 36, .44) 40%, rgba(0, 20, 36, .22) 47%, rgba(0, 20, 36, .08) 54%, rgba(0, 20, 36, 0) 61%);
+	pointer-events: none;
+}
+
+#hs-arena-legendaries .hs-alg-band::after {
+	content: "";
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	z-index: -1;
+	height: 40%;
+	background: linear-gradient(0deg, rgba(0, 20, 36, .55), rgba(0, 20, 36, 0));
+	pointer-events: none;
+}
+
+#hs-arena-legendaries .hs-alg-band__art {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	z-index: -2;
+	width: 78%;
+	max-width: none;
+	height: 100%;
+	margin: 0;
+	object-fit: cover;
+	object-position: 45% 50%;
+	-webkit-mask-image: var(--alg-fade);
+	mask-image: var(--alg-fade);
+}
+
+#hs-arena-legendaries .hs-alg-band__in {
+	position: relative;
+	display: flex;
+	align-items: flex-end;
+	padding-top: 28px;
+	padding-bottom: 24px;
+}
+
+#hs-arena-legendaries .hs-alg-band__text {
+	min-width: 0;
+	max-width: 620px;
+	text-shadow: 0 1px 3px rgba(0, 0, 0, .6);
+}
+
+#hs-arena-legendaries .hs-alg-band__crumbs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 6px;
+	margin: 0 0 6px;
+	color: #9fb3c4;
+	font: 400 12px/16px "Open Sans", Arial, sans-serif;
+}
+
+#hs-arena-legendaries .hs-alg-band__crumbs a {
+	color: #9fb3c4;
+	text-decoration: none;
+}
+
+#hs-arena-legendaries .hs-alg-band__crumbs a:hover {
+	color: #fff;
+}
+
+#hs-arena-legendaries .hs-alg-band__sep {
+	opacity: .6;
+}
+
+#hs-arena-legendaries .hs-alg-band__title {
+	margin: 0;
+	padding: 0;
+	color: #fff;
+	font: 700 34px/40px Roboto, Arial, sans-serif;
+	letter-spacing: .2px;
+	text-shadow: 0 1px 8px rgba(0, 0, 0, .4);
+	overflow-wrap: anywhere;
+}
+
+#hs-arena-legendaries .hs-alg-band__desc {
+	max-width: 520px;
+	margin: 6px 0 0;
+	color: #dce6ef;
+	font: 400 14px/20px Roboto, Arial, sans-serif;
+}
+
+#hs-arena-legendaries .hs-alg-band__stats {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 18px;
+	margin: 12px 0 0;
+	padding: 0;
+	color: #c9d8e6;
+	font: 400 12px/16px "Open Sans", Arial, sans-serif;
+	list-style: none;
+}
+
+#hs-arena-legendaries .hs-alg-band__stats li {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	margin: 0;
+	line-height: 16px;
+}
+
+#hs-arena-legendaries .hs-alg-band__stats b {
+	color: #fff;
+	font-weight: 600;
+}
+
+#hs-arena-legendaries .hs-alg-band__stats svg {
+	width: 13px;
+	height: 13px;
+	fill: #8fb8e0;
+}
+
+#hs-arena-legendaries .hs-alg-body {
+	padding: 22px 0 56px;
+}
+
+#hs-arena-legendaries .hs-alg-empty a {
+	color: var(--alg-focus);
+	font-weight: 600;
+}
+
+/* ---------- Filters ---------- */
+
+#hs-arena-legendaries .hs-alg-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px 20px;
+	padding: 12px 14px;
+	border: 1px solid var(--alg-line);
+	border-radius: 8px;
+	background: var(--alg-soft);
+}
+
+#hs-arena-legendaries .hs-alg-classes {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+#hs-arena-legendaries .hs-alg-class {
+	display: inline-grid;
+	place-items: center;
+	min-width: 44px;
+	height: 44px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--alg-ink);
+	font: inherit;
+	cursor: pointer;
+	transition: opacity .15s ease, box-shadow .15s ease;
+}
+
+#hs-arena-legendaries .hs-alg-class img {
+	display: block;
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+}
+
+#hs-arena-legendaries .hs-alg-class--all {
+	padding: 0 14px;
+	box-shadow: inset 0 0 0 1px var(--alg-line);
+	background: var(--alg-field);
+	font-size: 14px;
+	font-weight: 700;
+}
+
+#hs-arena-legendaries .hs-alg-class[aria-pressed="true"] {
+	box-shadow: 0 0 0 2px var(--alg-accent);
+}
+
+#hs-arena-legendaries .hs-alg-class--all[aria-pressed="true"] {
+	box-shadow: none;
+	background: var(--alg-pressed);
+	color: var(--alg-pressed-text);
+}
+
+/* With one class chosen the others step back. */
+#hs-arena-legendaries .hs-alg-classes:has(.hs-alg-class:not(.hs-alg-class--all)[aria-pressed="true"]) .hs-alg-class:not(.hs-alg-class--all)[aria-pressed="false"] {
+	opacity: .45;
+}
+
+#hs-arena-legendaries .hs-alg-classes:has(.hs-alg-class:not(.hs-alg-class--all)[aria-pressed="true"]) .hs-alg-class:not(.hs-alg-class--all)[aria-pressed="false"]:hover {
+	opacity: .85;
+}
+
+#hs-arena-legendaries .hs-alg-search {
+	position: relative;
+	display: block;
+	flex: 1 1 260px;
+	min-width: 0;
+	margin: 0;
+}
+
+#hs-arena-legendaries .hs-alg-search__icon {
+	position: absolute;
+	top: 50%;
+	left: 12px;
+	color: var(--alg-muted);
+	transform: translateY(-50%);
+	pointer-events: none;
+}
+
+#hs-arena-legendaries .hs-alg-search input {
+	width: 100%;
+	height: 44px;
+	margin: 0;
+	padding: 0 12px 0 40px;
+	border: 1px solid var(--alg-line);
+	border-radius: 6px;
+	background: var(--alg-field);
+	color: var(--alg-ink);
+	font-size: 16px;
+	line-height: 1.2;
+	box-shadow: none;
+}
+
+#hs-arena-legendaries .hs-alg-search input::placeholder {
+	color: var(--alg-muted);
+	opacity: 1;
+}
+
+#hs-arena-legendaries .hs-alg-tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 12px;
+	margin: 16px 0 10px;
+}
+
+#hs-arena-legendaries .hs-alg-sort {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	max-width: 100%;
+	margin: 0;
+	font-size: 15px;
+	font-weight: 700;
+}
+
+#hs-arena-legendaries .hs-alg-sort select {
+	min-width: 0;
+	max-width: 100%;
+	height: 40px;
+	margin: 0;
+	padding: 0 34px 0 12px;
+	border: 1px solid var(--alg-line);
+	border-radius: 6px;
+	background-color: var(--alg-field);
+	color: var(--alg-ink);
+	font-size: 15px;
+	font-weight: 600;
+}
+
+#hs-arena-legendaries .hs-alg-order {
+	display: inline-flex;
+	border: 1px solid var(--alg-line);
+	border-radius: 6px;
+	overflow: hidden;
+}
+
+#hs-arena-legendaries .hs-alg-order button {
+	display: inline-grid;
+	place-items: center;
+	width: 40px;
+	height: 38px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: var(--alg-field);
+	color: var(--alg-ink);
+	cursor: pointer;
+}
+
+#hs-arena-legendaries .hs-alg-order button + button {
+	border-left: 1px solid var(--alg-line);
+}
+
+#hs-arena-legendaries .hs-alg-order button[aria-pressed="true"] {
+	background: var(--alg-pressed);
+	color: var(--alg-pressed-text);
+}
+
+#hs-arena-legendaries .hs-alg-count {
+	margin: 0 0 0 auto;
+	color: var(--alg-muted);
+	font-size: 14px;
+}
+
+#hs-arena-legendaries .hs-alg-count b {
+	color: var(--alg-ink);
+}
+
+#hs-arena-legendaries .hs-alg-legend {
+	margin: 0 0 16px;
+	color: var(--alg-muted);
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+#hs-arena-legendaries .hs-alg-legend summary {
+	display: inline-block;
+	color: var(--alg-focus);
+	font-weight: 600;
+	cursor: pointer;
+}
+
+#hs-arena-legendaries .hs-alg-legend dl {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+	gap: 6px 24px;
+	margin: 10px 0 0;
+}
+
+#hs-arena-legendaries .hs-alg-legend dt {
+	display: inline;
+	color: var(--alg-ink);
+	font-weight: 700;
+}
+
+#hs-arena-legendaries .hs-alg-legend dt::after {
+	content: " — ";
+	font-weight: 400;
+}
+
+#hs-arena-legendaries .hs-alg-legend dd {
+	display: inline;
+	margin: 0;
+}
+
+/* ---------- Groups ---------- */
+
+#hs-arena-legendaries .hs-alg-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+	gap: 20px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+#hs-arena-legendaries .hs-alg-group {
+	margin: 0;
+	padding: 0;
+	min-width: 0;
+}
+
+#hs-arena-legendaries .hs-alg-group::before {
+	content: none;
+}
+
+#hs-arena-legendaries .hs-alg-group__in {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	border: 1px solid var(--alg-line);
+	border-radius: 8px;
+	background: var(--alg-surface);
+	box-shadow: var(--alg-shadow);
+	overflow: hidden;
+}
+
+#hs-arena-legendaries .hs-alg-group__body {
+	position: relative;
+	isolation: isolate;
+	display: grid;
+	flex: 1 1 auto;
+	grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+	align-items: start;
+	gap: 14px;
+	padding: 16px;
+	overflow: hidden;
+}
+
+#hs-arena-legendaries .hs-alg-group__art {
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	opacity: var(--alg-art);
+	filter: saturate(.85);
+	/* The art host letterboxes most crops with white bars on both sides (up to 15% each). */
+	transform: scale(1.5);
+}
+
+#hs-arena-legendaries .hs-alg-group__card {
+	display: block;
+	border-radius: 6px;
+	text-decoration: none;
+}
+
+#hs-arena-legendaries .hs-alg-group__card img {
+	display: block;
+	width: 100%;
+	max-width: 196px;
+	height: auto;
+	margin: 0 auto;
+	filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .3));
+}
+
+#hs-arena-legendaries .hs-alg-group__panel {
+	align-self: stretch;
+	min-width: 0;
+	padding: 10px;
+	border: 1px solid var(--alg-panel-line);
+	border-radius: 6px;
+	background: var(--alg-panel);
+}
+
+#hs-arena-legendaries .hs-alg-group__label {
+	margin: 0 0 8px;
+	color: var(--alg-ink);
+	font-size: 15px;
+	font-weight: 800;
+	line-height: 1.3;
+	text-align: center;
+}
+
+#hs-arena-legendaries .hs-alg-group__none {
+	margin: 0;
+	color: var(--alg-muted);
+	font-size: 14px;
+	text-align: center;
+}
+
+#hs-arena-legendaries .hs-alg-tiles {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+#hs-arena-legendaries .hs-alg-tiles li {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+}
+
+#hs-arena-legendaries .hs-alg-tiles li::before {
+	content: none;
+}
+
+/* A deck-list tile: cost gem, name over the card art fading in from the right. */
+#hs-arena-legendaries .hs-alg-tile {
+	position: relative;
+	display: flex;
+	align-items: stretch;
+	height: 36px;
+	border: 1px solid rgba(0, 0, 0, .55);
+	border-radius: 4px;
+	background: var(--alg-tile);
+	color: #fff;
+	text-decoration: none;
+	overflow: hidden;
+	transition: border-color .15s ease;
+}
+
+#hs-arena-legendaries .hs-alg-tile:hover {
+	border-color: var(--alg-accent);
+	color: #fff;
+}
+
+#hs-arena-legendaries .hs-alg-tile__cost {
+	position: relative;
+	z-index: 1;
+	display: grid;
+	flex: 0 0 32px;
+	place-items: center;
+	background: var(--alg-gem);
+	color: #fff;
+	font-size: 17px;
+	font-weight: 800;
+	text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
+}
+
+#hs-arena-legendaries .hs-alg-tile--common {
+	--alg-gem: #5d636b;
+}
+
+#hs-arena-legendaries .hs-alg-tile--free {
+	--alg-gem: #5d636b;
+}
+
+#hs-arena-legendaries .hs-alg-tile--rare {
+	--alg-gem: #1f5fa8;
+}
+
+#hs-arena-legendaries .hs-alg-tile--epic {
+	--alg-gem: #7536a8;
+}
+
+#hs-arena-legendaries .hs-alg-tile--legendary {
+	--alg-gem: #b35c00;
+}
+
+#hs-arena-legendaries .hs-alg-tile__name {
+	position: relative;
+	z-index: 1;
+	flex: 1 1 auto;
+	align-self: center;
+	min-width: 0;
+	padding: 0 8px;
+	overflow: hidden;
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1.2;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	text-shadow: 0 0 3px #000, 0 1px 2px #000;
+}
+
+#hs-arena-legendaries .hs-alg-tile__count {
+	position: relative;
+	z-index: 1;
+	align-self: center;
+	margin-right: 8px;
+	color: #f3c96b;
+	font-size: 14px;
+	font-weight: 800;
+	text-shadow: 0 0 3px #000, 0 1px 2px #000;
+}
+
+#hs-arena-legendaries .hs-alg-tile__art {
+	position: absolute;
+	top: 0;
+	right: 0;
+	width: auto;
+	max-width: none;
+	height: 100%;
+	pointer-events: none;
+	/* Tiles start with a white strip (up to a third of the width): fade in after it. */
+	-webkit-mask-image: linear-gradient(90deg, transparent 36%, #000 64%);
+	mask-image: linear-gradient(90deg, transparent 36%, #000 64%);
+}
+
+/* ---------- Figures ---------- */
+
+#hs-arena-legendaries .hs-alg-stats {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	margin: 0;
+	padding: 10px 8px 12px;
+	border-top: 1px solid var(--alg-line);
+	background: var(--alg-soft);
+	text-align: center;
+}
+
+#hs-arena-legendaries .hs-alg-stat {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	min-width: 0;
+	padding: 0 4px;
+}
+
+#hs-arena-legendaries .hs-alg-stat dt {
+	margin: 0 0 2px;
+	color: var(--alg-muted);
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 1.25;
+}
+
+#hs-arena-legendaries .hs-alg-stat dd {
+	margin: 0;
+	color: var(--alg-ink);
+	font-size: 21px;
+	font-weight: 700;
+	line-height: 1.25;
+	font-variant-numeric: tabular-nums;
+}
+
+#hs-arena-legendaries .hs-alg-stat dd.is-good {
+	color: var(--alg-good);
+}
+
+#hs-arena-legendaries .hs-alg-stat dd.is-weak {
+	color: var(--alg-weak);
+}
+
+#hs-arena-legendaries .hs-alg-empty {
+	margin: 24px 0;
+	padding: 20px;
+	border: 1px dashed var(--alg-line);
+	border-radius: 8px;
+	color: var(--alg-muted);
+	font-size: 16px;
+	text-align: center;
+}
+
+/* ---------- Card preview ---------- */
+
+#hs-arena-legendaries .hs-alg-preview {
+	position: fixed;
+	z-index: 100000;
+	pointer-events: none;
+}
+
+#hs-arena-legendaries .hs-alg-preview img {
+	display: block;
+	width: 100%;
+	height: auto;
+	opacity: 0;
+	filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .45));
+	transition: opacity .12s ease;
+}
+
+#hs-arena-legendaries .hs-alg-preview.is-ready img {
+	opacity: 1;
+}
+
+/* ---------- Narrow screens ---------- */
+
+@media (max-width: 767px) {
+	#hs-arena-legendaries .hs-alg-band {
+		min-height: 0;
+	}
+
+	#hs-arena-legendaries .hs-alg-band::before {
+		background: linear-gradient(90deg, rgba(0, 20, 36, .55) 0%, rgba(0, 20, 36, 0) 60%);
+	}
+
+	#hs-arena-legendaries .hs-alg-band::after {
+		height: 100%;
+		background: linear-gradient(0deg, rgba(0, 20, 36, .85) 0%, rgba(0, 20, 36, .35) 50%, rgba(0, 20, 36, 0) 100%);
+	}
+
+	#hs-arena-legendaries .hs-alg-band__art {
+		left: 0;
+		width: 100%;
+		-webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, .2) 0%, rgba(0, 0, 0, .3) 15%, rgba(0, 0, 0, .48) 30%, rgba(0, 0, 0, .7) 45%, rgba(0, 0, 0, .88) 60%, #000 75%);
+		mask-image: linear-gradient(90deg, rgba(0, 0, 0, .2) 0%, rgba(0, 0, 0, .3) 15%, rgba(0, 0, 0, .48) 30%, rgba(0, 0, 0, .7) 45%, rgba(0, 0, 0, .88) 60%, #000 75%);
+	}
+
+	#hs-arena-legendaries .hs-alg-band__in {
+		padding-top: 56px;
+		padding-bottom: 18px;
+	}
+
+	#hs-arena-legendaries :is(.hs-alg-band__crumbs, .hs-alg-band__desc, .hs-alg-band__stats) {
+		text-shadow: 0 1px 3px rgba(0, 0, 0, .75);
+	}
+
+	#hs-arena-legendaries .hs-alg-band__crumbs a {
+		color: #c9d8e6;
+	}
+
+	#hs-arena-legendaries .hs-alg-band__title {
+		font-size: 26px;
+		line-height: 31px;
+	}
+
+	#hs-arena-legendaries .hs-alg-band__desc {
+		font-size: 13px;
+		line-height: 19px;
+	}
+
+	#hs-arena-legendaries .hs-alg-body {
+		padding-top: 16px;
+	}
+
+	#hs-arena-legendaries .hs-alg-bar {
+		padding: 10px;
+	}
+
+	#hs-arena-legendaries .hs-alg-classes {
+		gap: 4px;
+	}
+
+	#hs-arena-legendaries .hs-alg-search {
+		flex-basis: 100%;
+	}
+
+	#hs-arena-legendaries .hs-alg-count {
+		flex-basis: 100%;
+		margin-left: 0;
+	}
+
+	#hs-arena-legendaries .hs-alg-sort {
+		flex: 1 1 auto;
+	}
+
+	#hs-arena-legendaries .hs-alg-sort select {
+		flex: 1 1 auto;
+	}
+}
+
+@media (max-width: 479px) {
+	#hs-arena-legendaries .hs-alg-group__body {
+		grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
+		gap: 10px;
+		padding: 12px;
+	}
+
+	#hs-arena-legendaries .hs-alg-group__panel {
+		padding: 8px;
+	}
+
+	/* Narrow tiles keep the whole name on up to two lines instead of cutting it. */
+	#hs-arena-legendaries .hs-alg-tile {
+		height: auto;
+		min-height: 36px;
+	}
+
+	#hs-arena-legendaries .hs-alg-tile__name {
+		display: -webkit-box;
+		padding: 3px 6px;
+		font-size: 13px;
+		line-height: 1.15;
+		white-space: normal;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
+
+	#hs-arena-legendaries .hs-alg-stat dd {
+		font-size: 19px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#hs-arena-legendaries .hs-alg-class,
+	#hs-arena-legendaries .hs-alg-tile,
+	#hs-arena-legendaries .hs-alg-preview img {
+		transition: none;
+	}
+}
