@@ -293,11 +293,13 @@ final class Manacost_Article_Cover {
 	}
 
 	/**
-	 * Selects a prepared mobile crop only when the original-format fallback and sidecar both exist.
+	 * Resolves a prepared mobile crop shared by article covers and the homepage grid.
+	 *
+	 * Requires both the original-format fallback and the negotiated WebP sidecar.
 	 *
 	 * @param string $url A generated 696w cover candidate.
 	 */
-	private static function compact_cover_url( string $url ): string {
+	public static function compact_cover_url( string $url ): string {
 		if ( ! preg_match( '~^(' . self::SITE_MEDIA_PREFIX . ')(\d{4}/\d{2}/[a-z0-9_-]+-696x\d{1,4})\.png(?:\.webp)?$~i', $url, $parts ) ) {
 			return '';
 		}

@@ -16,6 +16,11 @@ install the new files without overwriting existing ones. They are media data
 for the existing offload service, never Git artifacts. Verify modern WebP and
 legacy PNG delivery while the original still matches its pre-change digest.
 
+The two eagerly loaded cards in the homepage grid can use the same prepared
+pair below 768px. The first card's mobile preload uses the same URL as its
+picture source. Desktop, paged listings and cards without a complete prepared
+pair keep their existing sources. No additional renditions are generated.
+
 The copy stage continues to upload both rendition files to primary and backup
 S3. Deploy the reviewed `ops/s3-offload/verified_cleanup.py` from the exact
 staging-tested commit as a separate worker update, so the two allowlisted
