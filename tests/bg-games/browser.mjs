@@ -209,7 +209,10 @@ check((await page.locator('.hs-bgg-tier').nth(5).textContent()).includes('ход
 check(await page.locator('.hs-bgg-cards__item > a > img').count() === 3, 'Chronomal picks as rendered cards');
 check(await page.locator('.hs-bgg-tier').nth(2).locator('.hs-bgg-tile__name').textContent() === 'Хрономальный грибовед', 'Pick shown on its tier');
 check(await page.locator('.hs-bgg-tier').nth(5).locator('.hs-bgg-buy').count() > 10, 'Purchases are shown as portraits');
-check(await page.locator('.hs-bgg-replay a').getAttribute('rel') === 'nofollow noopener', 'Replay link is external and safe');
+check(await page.locator('.hs-bgg-head .hs-bgg-button--ghost').getAttribute('rel') === 'nofollow noopener', 'Replay link is external and safe');
+const gameBand = await page.locator('.hs-bgg-head--game').evaluate(el => ({ width: el.getBoundingClientRect().width, content: document.querySelector('.td-main-content-wrap .td-container').getBoundingClientRect().width, title: getComputedStyle(el.querySelector('.hs-bgg-head__title')).color, art: el.querySelector('.hs-bgg-head__art').naturalWidth > 0 }));
+check(gameBand.width > gameBand.content && gameBand.title === 'rgb(255, 255, 255)' && gameBand.art, 'Game page opens with the heading band of the feed: ' + JSON.stringify(gameBand));
+check(await page.locator('.hs-bgg-section--board .hs-bgg-table').evaluate(el => getComputedStyle(el).borderTopLeftRadius) === '16px', 'The final board sits on its own surface');
 await page.locator('.hs-bgg-steps a').nth(3).click();
 await page.waitForFunction(() => location.hash === '#tier-4');
 check(true, 'A tier shield jumps to its tier');
@@ -251,7 +254,7 @@ await touch.locator('#path').scrollIntoViewIfNeeded();
 await touch.screenshot({ path: `${shots}/view-path-phone.png` });
 await phone.close();
 await page.setViewportSize({ width: 1440, height: 1000 });
-await page.locator('.hs-bgg-back a').click();
+await page.locator('.hs-bgg-head__crumbs a[href$="/battleground/games/"]').click();
 await page.waitForURL(/\/battleground\/games\/$/);
 check(true, 'Back link returns to the feed');
 

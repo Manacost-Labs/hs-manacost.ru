@@ -278,7 +278,9 @@ check(str_contains(HS_BG_Games_Render::card(['timewarp' => [['tier' => 4, 'id' =
 check(str_contains(HS_BG_Games_Render::card(['hero' => 'UNKNOWN_HERO', 'timewarp' => [], 'tribe' => 'NOPE', 'rating' => 0] + $game), '>Герой</a>') && str_contains(HS_BG_Games_Render::card(['timewarp' => []] + $game), 'Не выбирались'), 'Fallbacks for unknown hero, type, rating and no picks');
 
 $detail = HS_BG_Games_Render::game($game);
-check(str_contains($detail, '<h1 class="hs-bgg__title">Грибомант Флургл: путь к итоговому столу</h1>') && str_contains($detail, 'href="https://hs-manacost.ru/battleground/games/"'), 'Game page heading and way back');
+check(str_contains($detail, '<header class="hs-bgg-head hs-bgg-head--game">') && str_contains($detail, '<h1 class="hs-bgg-head__title">Грибомант Флургл: путь к итоговому столу</h1>'), 'Game page heading band with the title');
+check(str_contains($detail, '<a href="https://hs-manacost.ru/battleground/games/">Игры</a><span class="hs-bgg-head__sep" aria-hidden="true">›</span><span aria-current="page">Грибомант Флургл</span></nav>') && !str_contains($detail, 'hs-bgg-back'), 'Breadcrumbs lead back to the feed');
+check(str_contains($detail, 'class="hs-bgg-button hs-bgg-button--ghost" href="https://replays.firestoneapp.com/?reviewId=ba83a873-08af-4f1a-adba-b77182c76f73" rel="nofollow noopener" target="_blank"') && strpos($detail, 'hs-bgg-head--game') < strpos($detail, '<nav class="hs-bgg-jump"'), 'Replay is an action of the band; section links open the content');
 check(preg_match_all('/<li class="hs-bgg-m[ "]/', $detail) === 7 + array_sum(array_map(static fn($t) => count($t['board'] ?? []), $game['tiers'])), 'Every board minion is rendered on the game page');
 check(substr_count($detail, '<li class="hs-bgg-tier" id="tier-') === 6 && str_contains($detail, 'ходы 8–14'), 'Path has every tier with its turns');
 check(substr_count($detail, '<a href="#tier-') === 6 && str_contains($detail, 'assets/tier6.webp" alt="" width="42" height="44"'), 'Tier shields link to each tier');
