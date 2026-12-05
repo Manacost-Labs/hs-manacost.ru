@@ -1,0 +1,367 @@
+<?php
+// Battlegrounds heroes tier list: payload validation, import job, routing, markup and SEO behind a fake provider.
+declare(strict_types=1);
+
+define('ABSPATH', '/');
+define('MINUTE_IN_SECONDS', 60);
+define('DAY_IN_SECONDS', 86400);
+
+$options = [];
+$autoload = [];
+$transients = [];
+$purged = [];
+$scheduled = [];
+$responses = [];
+$requests = [];
+
+class WP_Error {
+    public function __construct(public $code = '', public $message = '', public $data = []) {}
+    public function get_error_code() { return $this->code; }
+}
+class WP_Query {
+    public array $vars = [];
+    public bool $is_home = true;
+    public bool $is_archive = false;
+    public bool $is_404 = false;
+    public bool $is_singular = false;
+    public bool $is_page = false;
+    public function __construct(public bool $main = true) {}
+    public function is_main_query() { return $this->main; }
+    public function get($key) { return $this->vars[$key] ?? ''; }
+    public function set_404() { $this->is_404 = true; }
+    public function is_404() { return $this->is_404; }
+}
+// The real client's request rules under another name: the fake provider refuses what the client would refuse.
+eval('?>' . str_replace('final class Manacost_Koloda_API {', 'final class Manacost_Koloda_API_Rules {', (string) file_get_contents(__DIR__ . '/../../wordpress/mu-plugins/manacost-koloda-api.php')));
+final class Manacost_Koloda_API {
+    public static function get(string $path, array $query = [], int $keep = 86400) {
+        $GLOBALS['requests'][] = [$path, $query, $keep];
+        $rules = static fn(string $name, $value): bool => (new ReflectionMethod('Manacost_Koloda_API_Rules', $name))->invoke(null, $value);
+        if (!$rules('valid_path', $path) || !$rules('valid_query', $query)) {
+            return new WP_Error('koloda_invalid_request');
+        }
+        $key = ($query['mmr'] ?? '') . ':' . ($query['period'] ?? '');
+        $response = $GLOBALS['responses'][$key] ?? $GLOBALS['responses']['*'] ?? new WP_Error('koloda_unavailable');
+        // The provider echoes the slice it answers; a test turns that off to send another slice.
+        if (is_array($response) && is_array($response['data']['meta'] ?? null) && ($GLOBALS['echo'] ?? true)) {
+            $response['data']['meta']['mmr'] = $query['mmr'] ?? null;
+            $response['data']['meta']['period'] = $query['period'] ?? null;
+        }
+        return $response;
+    }
+}
+function is_wp_error($value) { return $value instanceof WP_Error; }
+function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
+function update_option($key, $value, $autoload = null) { $GLOBALS['options'][$key] = $value; $GLOBALS['autoload'][$key] = $autoload; return true; }
+function get_transient($key) { return $GLOBALS['transients'][$key] ?? false; }
+function set_transient($key, $value, $ttl) { $GLOBALS['transients'][$key] = $value; return true; }
+function delete_transient($key) { unset($GLOBALS['transients'][$key]); return true; }
+function add_filter($hook, $callback, ...$args) { $GLOBALS['hooks'][$hook][] = $callback; return true; }
+function apply_filters($hook, $value, ...$args) { return $value; }
+function absint($value) { return abs((int) $value); }
+function add_action($hook, $callback, ...$args) { $GLOBALS['hooks'][$hook][] = $callback; return true; }
+function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function esc_url($url) { return str_starts_with((string) $url, 'https://') ? htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8') : ''; }
+function wp_json_encode($value, $flags = 0) { return json_encode($value, $flags); }
+function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
+function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
+function plugin_dir_url($file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-heroes/'; }
+function add_query_arg($args, $url) { return $url . '?' . http_build_query($args, '', '&', PHP_QUERY_RFC3986); }
+function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
+function wp_strip_all_tags($text) { return trim(strip_tags((string) $text)); }
+function wp_unslash($value) { return $value; }
+function status_header($code) { $GLOBALS['status'] = $code; }
+function wp_next_scheduled($hook) { return $GLOBALS['scheduled'][$hook] ?? false; }
+function wp_schedule_event($time, $recurrence, $hook) { $GLOBALS['scheduled'][$hook] = $time; $GLOBALS['recurrence'] = $recurrence; return true; }
+function wp_clear_scheduled_hook($hook) { unset($GLOBALS['scheduled'][$hook]); return 1; }
+function rocket_clean_files($urls) { $GLOBALS['purged'][] = $urls; }
+final class Redirected extends RuntimeException {}
+function wp_safe_redirect($location, $status = 302) { throw new Redirected($status . ' ' . $location); }
+
+function check(bool $condition, string $message): void {
+    if (!$condition) {
+        throw new RuntimeException($message);
+    }
+}
+
+require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-heroes/data.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-heroes/hero.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-heroes/sync.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-heroes/render.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-heroes/tools.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-heroes/page.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-heroes/seo.php';
+
+$payload = json_decode((string) file_get_contents(__DIR__ . '/bg-heroes/hero-stats.json'), true, 64, JSON_THROW_ON_ERROR);
+$envelope = static fn(array $body, bool $stale = false): array => ['data' => $body, 'fetched_at' => time(), 'stale' => $stale, 'error' => $stale ? 'koloda_unavailable' : null];
+$total = count($payload['data']);
+
+function request(string $uri): void {
+    global $wp_query;
+    $_SERVER['REQUEST_URI'] = $uri;
+    $query = parse_url($uri, PHP_URL_QUERY);
+    $_SERVER['QUERY_STRING'] = is_string($query) ? $query : '';
+    parse_str($_SERVER['QUERY_STRING'], $_GET);
+    $wp_query = new WP_Query();
+    $wp_query->vars = (array) HS_BG_Heroes_Page::request(['pagename' => 'battleground']);
+    HS_BG_Heroes_Page::forget();
+}
+
+// --- Provider payload ---------------------------------------------------------
+check($total >= 100, 'The fixture holds a whole hero pool');
+$parsed = HS_BG_Heroes_Data::parse($payload);
+check(null !== $parsed && $total === count($parsed['rows']) && $total === count($parsed['heroes']), 'A complete slice keeps every hero');
+check('premium' === $parsed['level'] && strtotime('2026-12-05T17:30:00+00:00') === $parsed['fetched'], 'Level and upstream time are kept');
+$first = $parsed['heroes'][$parsed['rows'][0]['dbf']];
+check('BG36_HERO_000' === $first['id'] && "Дест'агат" === $first['name'] && "Drest'agath" === $first['en'], 'Hero identity is Russian with the English name');
+check('Инкубация' === $first['power']['name'] && 'Вы сбрасываете карту и получаете случайную аберрацию.' === $first['power']['text'] && 1 === $first['power']['cost'], 'The hero power is kept as plain Russian text');
+$row = $parsed['rows'][0];
+check('S' === $row['tier'] && 3.576 === $row['avg'] && 20.52 === $row['top1'] && 68.32 === $row['top4'] && 44.42 === $row['pick'] && 12 === $row['armor'] && 8 === count($row['dist']), 'Statistics are kept');
+check(3 === count($row['keys']) && 'Зловещий слизнюк' === $parsed['minions'][$row['keys'][0]]['name'] && 5 === $parsed['minions'][$row['keys'][0]]['tech'] && ['ABERRATION'] === $parsed['minions'][$row['keys'][0]]['tribes'], 'Key minions are kept once in their own dictionary');
+check(['ABERRATION'] === $row['build']['tribes'], 'The best build keeps its minion types');
+
+$broken = $payload;
+$broken['data'][0]['hero_id'] = '<script>alert(1)</script>';
+$broken['data'][1]['pick_rate'] = 140;
+$broken['data'][2]['avg_placement'] = 9.5;
+$broken['data'][3]['name_ru'] = '<b>Герой</b>   тест';
+$broken['data'][4]['key_minions'][0] = ['id' => 'BG_TEST_001', 'dbf_id' => 999001, 'name_en' => 'Test', 'name_ru' => 'Тест', 'tech_level' => 9, 'races' => ['MECH', 'EVIL', 'MECHANICAL']];
+$broken['data'][4]['key_minions'][1]['id'] = 'bad id';
+$broken['data'][5]['tier'] = 'z';
+$broken['data'][6]['armor'] = -3;
+$broken['data'][7]['hero_power']['id'] = '../x';
+$broken['data'][8]['best_composition'] = ['id' => 9, 'tribes' => []];
+$checked = HS_BG_Heroes_Data::parse($broken);
+check($total - 3 === count($checked['rows']), 'Rows with an unsafe id, an impossible rate or place are dropped');
+check('Герой тест' === $checked['heroes'][$payload['data'][3]['dbf_id']]['name'], 'Names are plain single-line text');
+$rows = array_column($checked['rows'], null, 'dbf');
+check(['MECHANICAL'] === $checked['minions'][999001]['tribes'] && null === $checked['minions'][999001]['tech'], 'Unknown types and impossible tavern tiers are dropped, MECH is normalized');
+check(2 === count($rows[$payload['data'][4]['dbf_id']]['keys']), 'A key minion with an unsafe id is skipped');
+check('' === $rows[$payload['data'][5]['dbf_id']]['tier'], 'Unknown tiers are dropped');
+check(null === $rows[$payload['data'][6]['dbf_id']]['armor'], 'Impossible armor is dropped, the row stays');
+check(null === $checked['heroes'][$payload['data'][7]['dbf_id']]['power'], 'A hero power with an unsafe id is dropped, the hero stays');
+$guess = array_count_values(array_merge(...array_column($payload['data'][8]['key_minions'], 'races')));
+arsort($guess);
+check([array_key_first($guess)] === $rows[$payload['data'][8]['dbf_id']]['build']['tribes'], 'A build without types takes the main type of the key minions');
+
+// A smaller provider answer: the rows given and a matching total.
+$sized = static function (array $rows) use ($payload): array {
+    $body = $payload;
+    $body['data'] = array_values($rows);
+    $body['meta']['count'] = count($body['data']);
+    return $body;
+};
+$short = $sized(array_slice($payload['data'], 0, 40));
+check(null === HS_BG_Heroes_Data::parse($short), 'A short slice is partial');
+check(null === HS_BG_Heroes_Data::parse(['data' => 'x']) && null === HS_BG_Heroes_Data::parse(null), 'Malformed payloads are rejected');
+$asked = ['mmr' => 'TOP_50_PERCENT', 'period' => 'LAST_7_DAYS'];
+check(null !== HS_BG_Heroes_Data::parse($payload, $asked), 'The requested slice is accepted');
+check(null === HS_BG_Heroes_Data::parse($payload, ['mmr' => 'TOP_5_PERCENT'] + $asked), 'An answer for another slice is rejected');
+$cut = $payload;
+$cut['meta']['count'] = $total + 20;
+check(null === HS_BG_Heroes_Data::parse($cut, $asked), 'A list cut by the page limit is rejected');
+$untimed = $payload;
+unset($untimed['meta']['fetched_at']);
+$uncounted = $payload;
+unset($uncounted['meta']['count']);
+check(null === HS_BG_Heroes_Data::parse($untimed, $asked) && null === HS_BG_Heroes_Data::parse($uncounted, $asked), 'A slice without its upstream time or total is rejected');
+
+// --- Hero power text ------------------------------------------------------------
+check('' === HS_BG_Heroes_Hero::text(null), 'Missing text');
+check('Каждые 3 раза вы получаете 1 кровавый самоцвет и 5 раз.' === HS_BG_Heroes_Hero::text("[x]Каждые 3 |4(раз,раза,раз)\nвы получаете \$1 |4(кровавый самоцвет,кровавых самоцвета,кровавых самоцветов) и #5 |4(раз,раза,раз)."), 'Plural forms and number markers are resolved');
+check('Пассивно: удваивает.' === HS_BG_Heroes_Hero::text('<b>Пассивно:</b> <i>удваивает</i>.'), 'Markup is dropped');
+check('Обновляете таверну 5 раз.' === HS_BG_Heroes_Hero::text('&lt;b&gt;Обновляете&lt;/b&gt; таверну 5 |4(раз,раза,раз).'), 'Entity-encoded markup is dropped too');
+check(320 === mb_strlen(HS_BG_Heroes_Hero::text(str_repeat('слово ', 100))), 'Long text is cut');
+
+// --- Tiers -------------------------------------------------------------------
+$untiered = array_map(static fn(array $row): array => ['tier' => ''] + $row, array_slice($parsed['rows'], 0, 12));
+$tiers = HS_BG_Heroes_Data::by_tier($untiered);
+check(['S', 'A', 'B', 'C', 'D', 'F'] === array_keys($tiers) && 2 === count($tiers['S']), 'Without provider tiers heroes are ranked into six steps');
+$sorted = HS_BG_Heroes_Data::sort([['avg' => 4.2, 'pick' => 10.0], ['avg' => 3.1, 'pick' => 5.0], ['avg' => 3.1, 'pick' => 9.0]]);
+check([3.1, 3.1, 4.2] === array_column($sorted, 'avg') && 9.0 === $sorted[0]['pick'], 'Best average place first, then pick rate');
+
+// --- Import job --------------------------------------------------------------
+$responses = ['*' => $envelope($payload)];
+$stats = HS_BG_Heroes_Sync::run();
+check(8 === $stats['updated'] && 0 === $stats['failed'], 'Every slice is imported');
+check(8 === count($requests) && '/v1/battlegrounds/heroes/stats' === $requests[0][0] && 300 === $requests[0][2], 'One short-lived request per slice');
+check(['mmr' => 'ALL', 'period' => 'LAST_7_DAYS'] === $requests[0][1], 'Provider values are sent; the default page holds the pool');
+check(false === $autoload[HS_BG_Heroes_Data::OPTION], 'The snapshot is not autoloaded');
+check(1 === count($purged) && in_array('https://hs-manacost.com/battleground/heroes/', $purged[0], true), 'The page and its mirror are purged');
+check(!isset($transients['hs_bg_heroes_sync_lock']), 'The lock is released');
+$snapshot = HS_BG_Heroes_Data::snapshot();
+check($total === count($snapshot['heroes']) && count($snapshot['minions']) > 20 && 8 === count($snapshot['slices']), 'Heroes and key minions are stored once for all slices');
+
+$requests = [];
+$purged = [];
+$stats = HS_BG_Heroes_Sync::run();
+check(0 === $stats['updated'] && 8 === $stats['unchanged'] && [] === $purged, 'An unchanged provider answer writes and purges nothing');
+
+$before = $snapshot['slices']['top50:week'];
+$requests = [];
+$purged = [];
+$responses = ['TOP_50_PERCENT:LAST_7_DAYS' => new WP_Error('koloda_http_503'), 'ALL:LAST_7_DAYS' => $envelope($payload, true), '*' => $envelope($short)];
+$stats = HS_BG_Heroes_Sync::run();
+check(0 === $stats['updated'] && 8 === $stats['failed'] && [] === $purged, 'Failed, stale and partial slices change nothing');
+check($before === HS_BG_Heroes_Data::snapshot()['slices']['top50:week'], 'The previous slice keeps serving');
+
+$older = $sized(array_slice($payload['data'], 0, 80));
+$older['meta']['fetched_at'] = '2026-12-04T17:30:00+00:00';
+$older['meta']['stale'] = true;
+$responses = ['*' => $envelope($older)];
+$stats = HS_BG_Heroes_Sync::run();
+check(0 === $stats['updated'] && 8 === $stats['unchanged'] && [] === $purged, 'An older provider copy does not replace newer statistics');
+check($before === HS_BG_Heroes_Data::snapshot()['slices']['top50:week'], 'The newer slice keeps serving');
+$echo = false;
+$changed = $sized(array_slice($payload['data'], 0, 80));
+$responses = ['*' => $envelope($changed)];
+$stats = HS_BG_Heroes_Sync::run();
+// Every answer is labelled top-50%/7 days: only that slice takes it.
+check(1 === $stats['updated'] && 7 === $stats['failed'], 'An answer for another slice is not stored under this one');
+check($total === count(HS_BG_Heroes_Data::snapshot()['slices']['top5:week']['rows']) && 80 === count(HS_BG_Heroes_Data::snapshot()['slices']['top50:week']['rows']), 'Other slices keep their own statistics');
+$echo = true;
+
+$responses = ['*' => $envelope($changed)];
+HS_BG_Heroes_Sync::run();
+$keys = [];
+foreach ($changed['data'] as $item) {
+    foreach ($item['key_minions'] as $minion) {
+        $keys[$minion['dbf_id']] = true;
+    }
+}
+check(80 === count(HS_BG_Heroes_Data::snapshot()['heroes']) && count($keys) === count(HS_BG_Heroes_Data::snapshot()['minions']), 'Heroes and minions no slice refers to are pruned');
+
+$transients['hs_bg_heroes_sync_lock'] = time();
+check('locked' === HS_BG_Heroes_Sync::run()['skipped'], 'A running import is not doubled');
+unset($transients['hs_bg_heroes_sync_lock']);
+$options[HS_BG_Heroes_Page::DISABLE_OPTION] = true;
+check('disabled' === HS_BG_Heroes_Sync::run()['skipped'], 'The switch stops the import');
+$scheduled[HS_BG_Heroes_Sync::HOOK] = time();
+HS_BG_Heroes_Sync::schedule();
+check(!isset($scheduled[HS_BG_Heroes_Sync::HOOK]), 'The switch clears the job');
+unset($options[HS_BG_Heroes_Page::DISABLE_OPTION]);
+HS_BG_Heroes_Sync::schedule();
+check(isset($scheduled[HS_BG_Heroes_Sync::HOOK]) && 'hourly' === $recurrence, 'The job runs hourly');
+
+// --- Routing ------------------------------------------------------------------
+request('/battleground/heroes/');
+check(HS_BG_Heroes_Page::current() && HS_BG_Heroes_Page::is_default(), 'The path is the page (not the old attachment it used to guess)');
+request('/battleground/timewarp/');
+check(!HS_BG_Heroes_Page::current(), 'Other paths are untouched');
+request('/battleground/heroes/extra/');
+check(!HS_BG_Heroes_Page::current(), 'Deeper paths are not the page');
+request('/battleground/heroes?mmr=top20&utm_source=tg');
+try {
+    HS_BG_Heroes_Page::prepare();
+    check(false, 'The path without a slash redirects');
+} catch (Redirected $redirect) {
+    check('301 /battleground/heroes/?mmr=top20&utm_source=tg' === $redirect->getMessage(), 'The redirect keeps the slice and campaign tags');
+}
+check(['mmr' => 'top50', 'period' => 'week'] === HS_BG_Heroes_Page::selection(['mmr' => '<x>', 'period' => ['patch']]), 'Unknown slices fall back to the default');
+check('https://hs-manacost.ru/battleground/heroes/' === HS_BG_Heroes_Page::url(), 'The default slice has no query string');
+check('https://hs-manacost.ru/battleground/heroes/?mmr=all&period=patch' === HS_BG_Heroes_Page::url('all', 'patch'), 'Other slices have their arguments');
+$options[HS_BG_Heroes_Page::DISABLE_OPTION] = true;
+request('/battleground/heroes/');
+check(!HS_BG_Heroes_Page::current(), 'The switch removes the page');
+unset($options[HS_BG_Heroes_Page::DISABLE_OPTION]);
+
+// --- Markup ------------------------------------------------------------------
+$evil = $payload;
+$evil['data'][0]['name_ru'] = 'Злой "герой" & \'знак\' <img src=x onerror=alert(1)>';
+$evil['data'][0]['key_minions'][0] = ['id' => 'BG_TEST_002', 'dbf_id' => 999002, 'name_en' => 'Evil', 'name_ru' => '</script><b>"мин"</b>', 'tech_level' => 3, 'races' => ['BEAST']];
+$responses = ['*' => $envelope($evil)];
+HS_BG_Heroes_Sync::run();
+request('/battleground/heroes/');
+HS_BG_Heroes_Page::prepare();
+$html = HS_BG_Heroes_Page::body();
+check(200 === $status, 'The page answers 200');
+check(str_contains($html, '<h1 class="hs-bgh-hero__title">Тир-лист героев</h1>') && 1 === substr_count($html, '<h1'), 'One page heading');
+check(str_contains($html, '<span class="hs-bgh-card__name">Злой &quot;герой&quot; &amp; &#039;знак&#039;</span>'), 'Names are escaped in text');
+check(str_contains($html, 'data-name="Злой &quot;герой&quot; &amp; &#039;знак&#039;"'), 'Names are escaped in attributes');
+check(!str_contains($html, 'onerror') && !str_contains($html, '</script>') && str_contains($html, '&quot;n&quot;:&quot;\&quot;мин\&quot;&quot;'), 'Markup in names is dropped and key minions travel as escaped JSON');
+check($total === substr_count($html, '<li class="hs-bgh-card"'), 'Every hero has a tile');
+check($total === substr_count($html, '<button type="button" class="hs-bgh-card__link" data-hs-bgh-open aria-haspopup="dialog">'), 'Every tile opens the hero window');
+check(!str_contains($html, 'data-hs-lightbox') && !str_contains($html, 'gallery'), 'Portraits never go to the site lightbox (their white margins would show)');
+check(1 === substr_count($html, 'data-hs-bgh-table data-caption=') && !str_contains($html, '<table'), 'The table is built by the script on demand');
+check(str_contains($html, 'data-hero="BG36_HERO_000" data-name="Злой') && str_contains($html, 'data-en="Drest&#039;agath" data-tier="S" data-rank="1" data-avg="3.576" data-top1="20.52" data-top4="68.32" data-pick="44.42" data-armor="12" data-dist="20.52,18.93,16.06,12.81,9.7,8.77,7.03,6.2" data-power="BG36_HERO_000p" data-power-name="Инкубация"'), 'Tiles carry their statistics, rank and hero power');
+check(str_contains($html, 'data-build="ABERRATION"'), 'Tiles carry their best build');
+check(str_contains($html, '<span class="hs-bgh-card__armor" title="Броня: 12">12</span>'), 'Armor sits on the portrait');
+check(strlen($html) < 340000, 'The page stays light: ' . strlen($html));
+preg_match_all('/data-hs-bgh-tier="([A-Z])"/', $html, $order);
+check('S' === $order[1][0] && array_values(array_unique($order[1])) === array_values(array_intersect(['S', 'A', 'B', 'C', 'D', 'F'], $order[1])), 'Tiers run from S down');
+check(str_contains($html, '<div class="hs-bgh-tier__label"><img class="hs-bgh-tier__letter" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-heroes/assets/tier-s.webp" alt="" width="80" height="80" decoding="async" data-no-lazy="1"></div>'), 'Tier column shows only the tier letter image');
+check(substr_count($html, 'loading="eager"') === 17 && substr_count($html, 'width="256" height="256" loading="eager"') === 16, 'Only the banner and the first rows load eagerly');
+// WP Rocket's own lazy-load pass, in the mode the page asks for.
+require_once __DIR__ . '/../../wordpress/plugins/wp-rocket/inc/Dependencies/RocketLazyload/Image.php';
+HS_BG_Heroes_Page::register();
+check(in_array([HS_BG_Heroes_Page::class, 'native_lazyload'], $hooks['rocket_use_native_lazyload_images'] ?? [], true), 'The page registers its WP Rocket lazy-load mode');
+check(in_array([HS_BG_Heroes_Page::class, 'preload_font'], $hooks['wp_head'] ?? [], true), 'The heading font is preloaded');
+check(true === HS_BG_Heroes_Page::native_lazyload(false), 'The page asks WP Rocket for native lazy loading');
+$rocket = (new WP_Rocket\Dependencies\RocketLazyload\Image())->lazyloadImages($html, $html, HS_BG_Heroes_Page::native_lazyload(false));
+preg_match_all('/<img [^>]*hs-bgh-hero__art[^>]*>|<span class="hs-bgh-card__art"><img [^>]*>/', $rocket, $optimized);
+$lazy = array_filter($optimized[0], static fn(string $image): bool => str_contains($image, 'loading="lazy"'));
+$eager = array_filter($optimized[0], static fn(string $image): bool => str_contains($image, 'loading="eager"'));
+check($total + 1 === count($optimized[0]) && $total - 16 === count($lazy) && 17 === count($eager), 'After WP Rocket: 17 images load at once, the rest lazily: ' . count($eager) . '/' . count($lazy));
+check(!str_contains($rocket, 'data-lazy-src') && !str_contains($rocket, 'rocket-lazyload'), 'No image waits for the lazy-load script');
+preg_match_all('/<img [^>]*>/', $html, $images);
+check([] === array_filter($images[0], static fn(string $image): bool => !str_contains($image, ' data-no-lazy="1"') && !str_contains($image, 'loading="lazy"')), 'Every image is either immediate or natively lazy');
+check(str_contains($html, 'data-hs-bgh-tools>') && !str_contains($html, 'data-hs-bgh-tools hidden'), 'Filters keep their place before the script');
+check(str_contains($html, 'data-hs-bgh-tribe="ABERRATION" aria-pressed="false" title="Аберрации: ') && str_contains($html, 'assets/tribe-aberration.webp'), 'Best builds are in-game type icons with hero counts');
+check(str_contains($html, '<select data-hs-bgh-armor><option value="">Любая броня</option>'), 'Armor list');
+check(str_contains($html, 'placeholder="Герой, сила героя или существо"'), 'Search covers heroes, hero powers and minions');
+check(!str_contains(mb_strtolower($html), 'hsreplay') && !str_contains($html, 'Как читать'), 'No provider name and no reading guide');
+check(str_contains($html, '<span class="is-active" aria-current="true">Топ-50%</span>'), 'The chosen slice is marked');
+check(str_contains($html, 'href="https://hs-manacost.ru/battleground/heroes/?mmr=top20" rel="nofollow"') && str_contains($html, '>Топ-5%</a>'), 'Other slices are linked');
+check(str_contains($html, '<img src="https://art.hearthstonejson.com/v1/256x/BG36_HERO_000.webp" alt="" width="256" height="256"'), 'Tiles show light WebP portraits');
+check(str_contains($html, '<img class="hs-bgh-hero__art" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-heroes/assets/banner-820.webp"') && str_contains($html, 'banner-1240.webp 1240w') && str_contains($html, 'banner-1640.webp 1640w') && str_contains($html, 'sizes="(max-width: 1040px) 100vw, 1040px"'), 'Banner shows the hero art in three sizes');
+check(1 === preg_match('/<img class="hs-bgh-hero__art"[^>]* loading="eager" fetchpriority="high"[^>]* data-no-lazy="1">/', $html), 'Banner art is the first image to load');
+check(str_contains($html, '<ol><li><a href="https://hs-manacost.ru/">Главная</a></li><li><a href="https://hs-manacost.ru/category/polya-srazhenij/">Поля сражений</a></li><li><span aria-current="page">Герои</span></li></ol>'), 'Breadcrumbs lead home and to the Battlegrounds category');
+check(str_contains($html, '<ul class="hs-bgh-hero__facts"><li>Топ-50%, 7 дней</li><li>' . $total . ' героев</li><li>обновлено '), 'Banner states the sample and its size in one line');
+check(str_contains($html, 'href="https://hs-manacost.ru/battleground/timewarp/">Хрономальные карты</a>') && str_contains($html, 'href="https://hs-manacost.ru/battleground/games/">Финальные столы</a>'), 'Other Battlegrounds pages are linked');
+check(!str_contains($html, 'hs-bgh-notice'), 'Fresh premium data needs no note');
+
+$options[HS_BG_Heroes_Data::OPTION]['slices']['top50:week']['level'] = 'free';
+$options[HS_BG_Heroes_Data::OPTION]['slices']['top50:week']['fetched'] = time() - 3 * DAY_IN_SECONDS;
+HS_BG_Heroes_Page::forget();
+HS_BG_Heroes_Page::prepare();
+$html = HS_BG_Heroes_Page::body();
+check(str_contains($html, 'Статистика давно не обновлялась') && str_contains($html, 'тиры рассчитаны по среднему месту'), 'Outdated and free data are explained');
+
+unset($options[HS_BG_Heroes_Data::OPTION]['slices']['all:patch']);
+request('/battleground/heroes/?mmr=all&period=patch');
+HS_BG_Heroes_Page::prepare();
+$html = HS_BG_Heroes_Page::body();
+check(str_contains($html, 'Для этой выборки статистики пока нет') && 0 === substr_count($html, 'class="hs-bgh-card"'), 'A missing slice says so');
+unset($options[HS_BG_Heroes_Data::OPTION]);
+request('/battleground/heroes/');
+HS_BG_Heroes_Page::prepare();
+check(str_contains(HS_BG_Heroes_Page::body(), 'загружается'), 'The first visit before an import says data is loading');
+check(['noindex' => true, 'follow' => true] === HS_BG_Heroes_Seo::robots(['index' => true]), 'A page without statistics is not indexed');
+check(!str_contains(HS_BG_Heroes_Seo::robots_txt('User-agent: *', true), 'sitemap-heroes'), 'An empty page is not in robots.txt');
+$responses = ['*' => $envelope($payload)];
+HS_BG_Heroes_Sync::run();
+
+// --- SEO ---------------------------------------------------------------------
+request('/battleground/heroes/?mmr=top20&utm_source=tg');
+check('https://hs-manacost.ru/battleground/heroes/' === HS_BG_Heroes_Seo::canonical('https://hs-manacost.ru/'), 'Every slice points to the default one');
+check(['noindex' => true, 'follow' => true] === HS_BG_Heroes_Seo::robots(['index' => true, 'max-image-preview' => 'large']), 'Other slices are not indexed');
+request('/battleground/heroes/?utm_source=tg');
+check(['index' => true] === HS_BG_Heroes_Seo::robots(['index' => true]), 'The default slice keeps the site directives');
+check(str_contains((string) HS_BG_Heroes_Seo::title('Манакост'), 'Тир-лист героев'), 'Own title');
+$description = (string) HS_BG_Heroes_Seo::description('');
+check(str_starts_with($description, 'Тир-лист ' . $total . ' героев Полей сражений') && mb_strlen($description) <= 160, 'Description counts the heroes and is never truncated: ' . mb_strlen($description));
+$head = HS_BG_Heroes_Seo::social_head('<meta property="og:title" content="Манакост"><meta name="twitter:description" content="Главная"><meta property="og:image" content="https://hs-manacost.ru/logo.png">');
+check(str_contains($head, 'content="Тир-лист героев Полей сражений') && !str_contains($head, 'Главная') && str_contains($head, 'assets/banner-1640.webp') && str_contains($head, 'og:image:alt'), 'Social tags describe the page with the hero banner');
+$crumbs = HS_BG_Heroes_Seo::breadcrumbs('x');
+check(['Главная', 'Поля сражений', 'Герои'] === array_column($crumbs['itemListElement'], 'name') && 'https://hs-manacost.ru/battleground/heroes/' === $crumbs['itemListElement'][2]['item'], 'Breadcrumb schema matches the visible crumbs');
+$xml = HS_BG_Heroes_Seo::sitemap_xml();
+check(str_contains($xml, '<loc>https://hs-manacost.ru/battleground/heroes/</loc>') && str_contains($xml, '<lastmod>2026-12-05T17:30:00+00:00</lastmod>') && false !== simplexml_load_string($xml), 'The sitemap lists the page with its data time');
+check(str_contains(HS_BG_Heroes_Seo::robots_txt("User-agent: *\nDisallow:", true), 'Sitemap: https://hs-manacost.ru/sitemap-heroes.xml') && !str_contains(HS_BG_Heroes_Seo::robots_txt('User-agent: *', false), 'sitemap-heroes'), 'robots.txt names the sitemap only on a public site');
+$options['blog_public'] = '0';
+check(!str_contains(HS_BG_Heroes_Seo::robots_txt('User-agent: *', true), 'sitemap-heroes'), 'A non-public site (staging) does not advertise it');
+unset($options['blog_public']);
+request('/');
+check('Манакост' === HS_BG_Heroes_Seo::title('Манакост') && ['index' => true] === HS_BG_Heroes_Seo::robots(['index' => true]), 'Other pages are untouched');
+
+echo "PASS\n";
