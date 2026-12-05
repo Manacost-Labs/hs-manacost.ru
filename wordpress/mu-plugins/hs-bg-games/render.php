@@ -15,6 +15,7 @@ defined( 'ABSPATH' ) || exit;
 final class HS_BG_Games_Render {
 
 	private const ART_BASE      = 'https://art.hearthstonejson.com/v1/256x/';
+	private const HERO_ART      = 'https://art.hearthstonejson.com/v1/512x/';
 	private const CARD_BASE     = 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/';
 	private const REPLAY_BASE   = 'https://replays.firestoneapp.com/?reviewId=';
 	private const ICON_GAMES    = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12v12H2V2zm1.5 1.5v9h9v-9h-9zM5 5h6v1.5H5V5zm0 3h6v1.5H5V8zm0 3h4v1.5H5V11z"/></svg>';
@@ -99,7 +100,10 @@ final class HS_BG_Games_Render {
 	 */
 	private static function game_head( array $game ): string {
 		$name = self::hero_name( $game );
-		return '<header class="hs-bgg-head hs-bgg-head--game">' . self::band_art()
+		$hero = HS_BG_Games_Filters::hero_of( $game );
+		// The game's own hero fills the band, like the class art on the site's class pages.
+		$art = '<img class="hs-bgg-head__art hs-bgg-head__art--hero" src="' . esc_url( self::HERO_ART . rawurlencode( $hero ) . '.webp' ) . '" alt="" width="512" height="512" fetchpriority="high" decoding="async" data-no-lazy="1">';
+		return '<header class="hs-bgg-head hs-bgg-head--game">' . $art
 			. '<div class="td-container hs-bgg-head__in"><div class="hs-bgg-head__game">' . self::hero_image( $game, 96 )
 			. '<div class="hs-bgg-head__text">' . self::crumbs( $name )
 			. '<h1 class="hs-bgg-head__title">' . esc_html( $name ) . ': путь к итоговому столу</h1>'

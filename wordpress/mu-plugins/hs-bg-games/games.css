@@ -1940,10 +1940,25 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-offer__mark 
 }
 
 
+/* A filter or page is loading in place: the shown games dim until the new ones arrive. */
+:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-body.is-loading :is(.hs-bgg__list, .hs-bgg-pager, .hs-bgg__empty) {
+	opacity: .5;
+	transition: opacity .15s ease;
+	pointer-events: none;
+}
+
 /* ---------- Game page heading band and summary ---------- */
 
 :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head--game .hs-bgg-head__text {
 	max-width: 760px;
+}
+
+/* HearthstoneJSON art can carry white edges: grown from its faded left side, they fall outside the band. */
+:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__art--hero {
+	width: min(58%, 680px);
+	object-position: 50% 32%;
+	transform: scale(1.12);
+	transform-origin: 0 40%;
 }
 
 :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__game {

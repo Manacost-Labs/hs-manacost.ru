@@ -6,8 +6,7 @@
 (() => {
 	'use strict';
 
-	const buttons = [...document.querySelectorAll('button.hs-bgg-copy[data-shortcode]')];
-	if (!buttons.length || !document.body.classList.contains('logged-in')) {
+	if (!document.querySelector('button.hs-bgg-copy[data-shortcode]') || !document.body.classList.contains('logged-in')) {
 		return;
 	}
 
@@ -48,21 +47,37 @@
 		}, 2500));
 	}
 
+	let editor = false;
+
+	function reveal(scope) {
+		scope.querySelectorAll('button.hs-bgg-copy[data-shortcode]').forEach((button) => {
+			if (SHORTCODE.test(button.dataset.shortcode || '')) {
+				button.hidden = false;
+			}
+		});
+	}
+
+	// One delegated handler: buttons in feed pages loaded later (filters.js) work too.
+	document.addEventListener('click', async (event) => {
+		const button = editor && event.target instanceof Element ? event.target.closest('button.hs-bgg-copy[data-shortcode]') : null;
+		if (button && SHORTCODE.test(button.dataset.shortcode || '')) {
+			announce(button, (await copy(button.dataset.shortcode)) ? 'Скопировано' : 'Не удалось скопировать');
+		}
+	});
+	document.addEventListener('hs-bgg:content', (event) => {
+		if (editor && event.target instanceof Element) {
+			reveal(event.target);
+		}
+	});
+
 	const body = new URLSearchParams({ action: 'hs_bg_games_editor' });
 	window.fetch(new URL('/wp-admin/admin-ajax.php', window.location.origin), { method: 'POST', credentials: 'same-origin', body })
 		.then((response) => (response.ok ? response.json() : null))
 		.then((data) => {
-			if (!data || data.editor !== true) {
-				return;
+			if (data && data.editor === true) {
+				editor = true;
+				reveal(document);
 			}
-			buttons.forEach((button) => {
-				if (SHORTCODE.test(button.dataset.shortcode || '')) {
-					button.hidden = false;
-					button.addEventListener('click', async () => {
-						announce(button, (await copy(button.dataset.shortcode)) ? 'Скопировано' : 'Не удалось скопировать');
-					});
-				}
-			});
 		})
 		.catch(() => {});
 })();

@@ -282,6 +282,19 @@ final class HS_BG_Games_Page {
 		if ( self::current() > 0 || HS_BG_Games_Embed::on_page() ) {
 			self::assets();
 		}
+		if ( self::current() > 0 && ! self::is_game_request() ) {
+			// Filters and pages of the feed swap the list without a page reload.
+			wp_enqueue_script(
+				'hs-bg-games-filters',
+				plugin_dir_url( __FILE__ ) . 'filters.js',
+				array(),
+				self::version( 'filters.js' ),
+				array(
+					'in_footer' => true,
+					'strategy'  => 'defer',
+				)
+			);
+		}
 	}
 
 	/** Styles, card previews and the editor tools. */
@@ -340,6 +353,7 @@ final class HS_BG_Games_Page {
 		}
 		$exclusions[] = '/wp-content/mu-plugins/hs-bg-games/games.js';
 		$exclusions[] = '/wp-content/mu-plugins/hs-bg-games/editor.js';
+		$exclusions[] = '/wp-content/mu-plugins/hs-bg-games/filters.js';
 		return array_values( array_unique( $exclusions ) );
 	}
 

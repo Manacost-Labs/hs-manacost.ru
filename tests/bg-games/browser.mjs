@@ -141,6 +141,7 @@ writeFileSync(`${shots}/share.jpg`, await picture.body());
 check((await context.request.get(`${base}/battleground/games/deadbeef/share/`)).status() === 404, 'No picture for an unknown game');
 
 // Filters: links narrow the feed and stay out of the index.
+await page.evaluate(() => { window.hsBggSamePage = true; });
 await page.locator('.hs-bgg-filter').nth(1).getByRole('link', { name: /Пираты/ }).click();
 await page.waitForURL(/\?type=pirate$/);
 check(await page.locator('.hs-bgg-card').count() === fixture.pirates && (await page.locator('.hs-bgg-card__name').first().textContent()).includes("Кит'икс"), 'Type filter narrows the feed');
@@ -150,6 +151,11 @@ check(await page.locator('.hs-bgg-opt.is-current').count() === 3 && (await page.
 await page.locator('.hs-bgg-filter').nth(2).getByRole('link', { name: /8\s000\+/ }).click();
 await page.waitForURL(/type=pirate&rating=8000$/);
 check(await page.locator('.hs-bgg-card').count() === fixture.pirates, 'Filters combine');
+check(await page.evaluate(() => window.hsBggSamePage === true), 'Filters change the feed without reloading the page');
+await page.goBack();
+await page.waitForURL(/\?type=pirate$/);
+await page.waitForFunction(() => !document.querySelector('.hs-bgg-body.is-loading') && document.querySelectorAll('.hs-bgg-opt.is-current').length === 3);
+check(await page.evaluate(() => window.hsBggSamePage === true) && await page.locator('.hs-bgg-card').count() === fixture.pirates, 'Back returns to the previous selection in place');
 await page.locator('.hs-bgg-filters__summary a').click();
 await page.waitForURL(/\/battleground\/games\/$/);
 check(await page.locator('.hs-bgg-card').count() === 10, 'Reset returns the whole feed');
