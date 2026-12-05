@@ -26,6 +26,14 @@ final class HS_BG_Games_Page {
 	 * @var array{hero: string, type: string, rating: int}|null
 	 */
 	private static $filter = null;
+
+	/**
+	 * Markup of the current feed or game page, built in prepare() and printed by template.php.
+	 *
+	 * @var string|null
+	 */
+	private static $body = null;
+
 	private const GAME_VAR = 'hs_bg_game';
 
 	/** Hook registration. */
@@ -34,7 +42,11 @@ final class HS_BG_Games_Page {
 		add_action( 'parse_query', array( self::class, 'parse_query' ) );
 		add_filter( 'posts_pre_query', array( self::class, 'posts_pre_query' ), 10, 2 );
 		add_filter( 'pre_handle_404', array( self::class, 'pre_handle_404' ), 10, 2 );
-		add_action( 'template_redirect', array( self::class, 'render' ), 1 );
+		// 404 and canonical redirect before anything else runs; the page itself is printed from a template, so SEO
+		// plugins that hook their head output on template_redirect (IndexPilot, priority 10) are in place by then.
+		add_action( 'template_redirect', array( self::class, 'prepare' ), 1 );
+		// After tdc_template_include (99), like the category pages.
+		add_filter( 'template_include', array( self::class, 'template' ), 100 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
 		HS_BG_Games_Seo::register();
 		// The site lightbox opens full cards on the feed and game pages too, not only on posts.
@@ -129,9 +141,10 @@ final class HS_BG_Games_Page {
 		return self::$filter;
 	}
 
-	/** Forget the request filter (tests and long CLI runs). */
+	/** Forget the request filter and page (tests and long CLI runs). */
 	public static function forget(): void {
 		self::$filter = null;
+		self::$body   = null;
 	}
 
 	/**
@@ -197,8 +210,8 @@ final class HS_BG_Games_Page {
 		return $query->get( self::QUERY_VAR ) ? true : $handled;
 	}
 
-	/** Print the feed inside the site theme and stop; pages past the end are a 404. */
-	public static function render(): void {
+	/** Build the feed or game page; pages past the end and unknown games are a 404. */
+	public static function prepare(): void {
 		$page = self::current();
 		if ( $page < 1 ) {
 			return;
@@ -220,14 +233,24 @@ final class HS_BG_Games_Page {
 			wp_safe_redirect( $canonical . ( '' === $query ? '' : '?' . $query ), 301 );
 			exit;
 		}
-		$body = null === $game
+		self::$body = null === $game
 			? HS_BG_Games_Render::page( array_slice( $games, ( $page - 1 ) * self::PER_PAGE, self::PER_PAGE ), $page, $pages, $feed['updated'], $feed['games'], self::filter(), count( $games ) )
 			: HS_BG_Games_Render::game( $game );
 		status_header( 200 );
-		get_header();
-		echo $body; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
-		get_footer();
-		exit;
+	}
+
+	/**
+	 * Theme template of the feed and game pages.
+	 *
+	 * @param string $template Template chosen by WordPress and the theme.
+	 */
+	public static function template( string $template ): string {
+		return null !== self::$body && self::current() > 0 ? __DIR__ . '/template.php' : $template;
+	}
+
+	/** Markup built in prepare(), escaped while building. */
+	public static function body(): string {
+		return self::$body ?? '';
 	}
 
 	/** Scoped styles on the feed only. */
