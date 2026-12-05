@@ -336,7 +336,7 @@ $redirect = static function (string $uri): string {
     $_SERVER['REQUEST_URI'] = $uri;
     $_SERVER['QUERY_STRING'] = (string) parse_url($uri, PHP_URL_QUERY);
     try {
-        HS_BG_Games_Page::render();
+        HS_BG_Games_Page::prepare();
     } catch (Redirected $redirect) {
         return $redirect->getMessage();
     }
@@ -351,6 +351,17 @@ $wp_query->is_404 = false;
 unset($wp_query->vars['hs_bg_game']);
 $wp_query->vars['hs_bg_games'] = 1;
 check($redirect('/battleground/games/page/1/') === '301 /battleground/games/', 'First page alias redirects to the feed');
+// IndexPilot hooks its title, description and canonical on template_redirect (priority 10): the page must not
+// print and exit before that, so it is built there and printed from its template.
+HS_BG_Games_Page::forget();
+$GLOBALS['status'] = 0;
+ob_start();
+$prepared = $redirect('/battleground/games/');
+$printed  = (string) ob_get_clean();
+check($prepared === 'no redirect' && $printed === '' && $GLOBALS['status'] === 200 && str_contains(HS_BG_Games_Page::body(), '<header class="hs-bgg-masthead">'), 'The feed is built on template_redirect without printing');
+check(str_ends_with(HS_BG_Games_Page::template('/theme/index.php'), '/hs-bg-games/template.php') && is_file(HS_BG_Games_Page::template('/theme/index.php')), 'The feed is printed from its own template');
+HS_BG_Games_Page::forget();
+check(HS_BG_Games_Page::template('/theme/index.php') === '/theme/index.php' && HS_BG_Games_Page::body() === '', 'Other requests keep their template');
 $wp_query->vars['hs_bg_game'] = 'deadbeef';
 unset($wp_query->vars['hs_bg_game'], $options[HS_BG_Games_Sync::OPTION]);
 $other = new WP_Query(false);

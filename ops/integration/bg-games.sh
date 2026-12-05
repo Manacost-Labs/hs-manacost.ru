@@ -21,6 +21,9 @@ mkdir -p .artifacts/bg-games/screenshots "$site/.integration/bg-games"
 cp tests/fixtures/bg-games/match.json tests/fixtures/bg-games/replay.json tests/fixtures/bg-games/catalog.json "$site/.integration/bg-games/"
 cp tests/bg-games/setup.php "$site/.integration/bg-games-setup.php"
 cp tests/bg-games/verify.php "$site/.integration/bg-games-verify.php"
+# IndexPilot's head timing: output hooked on template_redirect (default priority) must reach the feed pages.
+cp tests/bg-games/head-plugin.php "$site/wp-content/mu-plugins/zz-bg-games-head-fixture.php"
+chmod 0644 "$site/wp-content/mu-plugins/zz-bg-games-head-fixture.php"
 compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file .artifacts/integration/runtime.env -f ops/integration/compose.yml)
 "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/bg-games-setup.php > .artifacts/bg-games/fixture.json
 "${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \

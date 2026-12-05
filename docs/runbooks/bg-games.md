@@ -19,6 +19,12 @@ Hover or keyboard focus on a minion, chronomal card or purchase shows its render
 a click or tap opens it in the site lightbox (`hs_manacost_lightbox_should_enqueue`
 enables the viewer on these virtual pages) with the board, picks or purchases as a gallery.
 
+The route answers 404 or the canonical 301 on `template_redirect` (priority 1) and prints the
+page from `hs-bg-games/template.php` through `template_include`. It must not print and exit on
+`template_redirect`: IndexPilot hooks its title, description, canonical and social tags there
+at the default priority, and our `indexpilot_*` filters only take effect once it has. Social
+tags (`og:title`, `og:description`) stay IndexPilot's site defaults: it has no filter for them.
+
 Only games with a real final board are shown: the last board snapshot must be from the
 last or second-to-last turn and the board must total at least 500 attack plus health.
 Archives that stopped recording boards early are skipped for good before their replay is

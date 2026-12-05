@@ -26,6 +26,14 @@ page.on('pageerror', e => report.errors.push(e.message));
 const response = await page.goto(`${base}/battleground/games/`);
 check(response.status() === 200, 'Feed answers 200');
 check((await page.title()).startsWith('Игры на Полях сражений'), 'Feed title');
+// The SEO plugin hooks its head on template_redirect (priority 10), as IndexPilot does on production.
+const head = () => page.evaluate(() => ({
+	marker: document.head.innerHTML.includes('<!-- IndexPilot fixture -->'),
+	canonical: [...document.querySelectorAll('link[rel="canonical"]')].map(l => l.href),
+	description: document.querySelector('meta[name="description"]')?.content || '',
+}));
+const feedHead = await head();
+check(feedHead.marker && feedHead.canonical.length === 1 && feedHead.canonical[0] === `${base}/battleground/games/` && feedHead.description.startsWith('Лента свежих партий'), 'SEO plugin prints the feed canonical and description');
 check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Игры на Полях сражений', 'One page heading');
 check(await page.locator('.hs-bgg-masthead__art').evaluate(i => i.complete && i.naturalWidth > 0) && (await page.locator('.hs-bgg-masthead__stats').textContent()).includes('партий в ленте12'), 'Masthead with art and archive size');
 check(await page.locator('.hs-bgg__source').count() === 0 && !(await page.locator('#hs-bg-games').textContent()).includes('Партии из архива Firestone'), 'No source line');
@@ -97,6 +105,7 @@ await page.locator('.hs-bgg-filter').nth(1).getByRole('link', { name: /Пира�
 await page.waitForURL(/\?type=pirate$/);
 check(await page.locator('.hs-bgg-card').count() === fixture.pirates && (await page.locator('.hs-bgg-card__name').first().textContent()).includes("Кит'икс"), 'Type filter narrows the feed');
 check((await page.locator('meta[name="robots"]').getAttribute('content')).includes('noindex'), 'Filtered selection is noindex');
+check((await head()).canonical.join() === `${base}/battleground/games/`, 'Filtered selection points its canonical at the feed');
 check(await page.locator('.hs-bgg-opt.is-current').count() === 3 && (await page.locator('.hs-bgg-filters__summary').textContent()).includes(`Найдено ${fixture.pirates}`), 'Current options and the result count');
 await page.locator('.hs-bgg-filter').nth(2).getByRole('link', { name: /8\s000\+/ }).click();
 await page.waitForURL(/type=pirate&rating=8000$/);
@@ -117,6 +126,8 @@ check(await preview.isHidden(), 'Escape hides the card');
 await page.locator('.hs-bgg-card').first().locator('.hs-bgg-button').click();
 await page.waitForURL(/\/battleground\/games\/[0-9a-f]{8}\/$/);
 check(page.url().endsWith(`/battleground/games/${fixture.first.slice(0, 8)}/`), 'Button opens the game page');
+const gameHead = await head();
+check(gameHead.marker && gameHead.canonical.length === 1 && gameHead.canonical[0] === `${base}/battleground/games/${fixture.first.slice(0, 8)}/` && gameHead.description.startsWith('Партия на Полях сражений'), 'SEO plugin prints the game canonical and description');
 
 // Game page.
 check((await page.title()).startsWith('Грибомант Флургл: путь к итоговому столу'), 'Game page title');
