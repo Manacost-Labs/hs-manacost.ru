@@ -11,13 +11,15 @@ defined( 'ABSPATH' ) || exit;
 
 /** Prioritizes the public article cover without changing content image sources. */
 final class Manacost_Article_Cover {
-	private const MOBILE_MIN_WIDTH = 640;
-	private const MOBILE_MAX_WIDTH = 768;
+	private const MOBILE_MIN_WIDTH  = 640;
+	private const MOBILE_MAX_WIDTH  = 768;
+	private const SITE_MEDIA_PREFIX = 'https://(?:hs-manacost\.ru|hs-manacost\.com|test\.hs-manacost\.ru)/wp-content/uploads/';
 
 	/** Registers a non-Rocket fallback and a final, cacheable Rocket pass. */
 	public static function boot(): void {
 		add_action( 'template_redirect', array( __CLASS__, 'start' ), -201 );
 		add_filter( 'rocket_buffer', array( __CLASS__, 'filter_html' ), PHP_INT_MAX );
+		add_filter( 'perfmatters_output_buffer', array( __CLASS__, 'align_prepared_cover_at_delivery' ), PHP_INT_MAX );
 		add_filter( 'wp_lazy_loading_enabled', array( __CLASS__, 'preview_image_loading' ), PHP_INT_MAX, 3 );
 	}
 
@@ -56,6 +58,19 @@ final class Manacost_Article_Cover {
 	 */
 	public static function filter_html( string $html ): string {
 		return self::is_eligible() ? self::optimize_html( $html ) : $html;
+	}
+
+	/**
+	 * Reconciles a prepared cover if the final optimizer changed a preload again.
+	 *
+	 * @param string $html Final Perfmatters HTML.
+	 */
+	public static function align_prepared_cover_at_delivery( string $html ): string {
+		if ( ! str_contains( $html, '.manacost-mobile-v1.png' ) || ! wp_is_mobile() ) {
+			return $html;
+		}
+
+		return self::filter_html( $html );
 	}
 
 	/** Excludes authenticated, non-article and non-document requests. */
@@ -283,7 +298,7 @@ final class Manacost_Article_Cover {
 	 * @param string $url A generated 696w cover candidate.
 	 */
 	private static function compact_cover_url( string $url ): string {
-		if ( ! preg_match( '~^(https://(?:hs-manacost\.ru|hs-manacost\.com|test\.hs-manacost\.ru)/wp-content/uploads/)(\d{4}/\d{2}/[a-z0-9_-]+-696x\d{1,4})\.png(?:\.webp)?$~i', $url, $parts ) ) {
+		if ( ! preg_match( '~^(' . self::SITE_MEDIA_PREFIX . ')(\d{4}/\d{2}/[a-z0-9_-]+-696x\d{1,4})\.png(?:\.webp)?$~i', $url, $parts ) ) {
 			return '';
 		}
 
@@ -382,7 +397,9 @@ final class Manacost_Article_Cover {
 		}
 		// Nginx negotiates formats on the original URL; do not force a sidecar.
 		$original = preg_replace( '/(\.(?:jpe?g|png))\.(?:webp|avif)(?=[?#]|$)/i', '$1', $href );
-		if ( ! in_array( $href, array( $source_url, $attributes['src'] ), true ) && ! in_array( $original, array( $source_url, $attributes['src'] ), true ) ) {
+		$sources  = array( $source_url, $attributes['src'] );
+		if ( ! in_array( $href, $sources, true ) && ! in_array( $original, $sources, true )
+			&& ! self::is_original_for_prepared_cover( $attributes['src'], $href ) ) {
 			return;
 		}
 		$preload_attributes = array(
@@ -398,6 +415,22 @@ final class Manacost_Article_Cover {
 			}
 		}
 		$processor->set_attribute( 'fetchpriority', 'high' );
+	}
+
+	/**
+	 * Identifies stale hints for the original or another size of a prepared cover.
+	 *
+	 * @param string $compact The selected compact URL.
+	 * @param string $href    The image preload on the document.
+	 */
+	private static function is_original_for_prepared_cover( string $compact, string $href ): bool {
+		$stem = '~^' . self::SITE_MEDIA_PREFIX . '(\d{4}/\d{2}/[a-z0-9_-]+)-696x\d{1,4}\.manacost-mobile-v1\.png$~i';
+		if ( ! preg_match( $stem, $compact, $match ) ) {
+			return false;
+		}
+
+		$original = '~^' . self::SITE_MEDIA_PREFIX . preg_quote( $match[1], '~' ) . '(?:-\d{1,5}x\d{1,5})?\.png(?:\.(?:webp|avif))?(?:[?#].*)?$~i';
+		return 1 === preg_match( $original, $href );
 	}
 }
 

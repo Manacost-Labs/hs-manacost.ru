@@ -36,3 +36,20 @@ Compare fresh mobile page loads and verify the image chosen over both regional
 proxies, the public route, the mirror and direct origin. If reverting code,
 the existing page cache invalidation brings back the old HTML. The added
 versioned images may remain unused; no media deletion is needed for rollback.
+
+## Regenerated WP Rocket drop-in
+
+If a regional mobile cache receives desktop HTML despite a valid
+`index-mobile-https-webp.html`, compare the installed WP Rocket buffer's
+detector class to the class loaded in generated `wp-content/advanced-cache.php`.
+The plugin release here requires `WP_Rocket_Mobile_Detect` during early cache
+lookup. A drop-in from another release can instead load a namespaced class and
+silently choose the desktop file.
+
+Generate a candidate with the installed plugin's `rocket_container`
+`advanced_cache` service and its `get_advanced_cache_content()` method. Verify
+the class and paths, lint the candidate, rehearse on staging and back up the
+previous drop-in before atomic installation. Do not copy the staging file onto
+production because the paths differ. Keep Rocket options and the plugin package
+unchanged. Verify separate mobile and desktop responses at origin before the
+regional smoke tests. Roll back by restoring only the saved generated drop-in.
