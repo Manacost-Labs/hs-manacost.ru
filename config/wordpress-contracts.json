@@ -4648,7 +4648,7 @@
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-bg-timewarp/sync.php",
-        "line": 43
+        "line": 41
       },
       {
         "name": "hs_bg_video_sync",

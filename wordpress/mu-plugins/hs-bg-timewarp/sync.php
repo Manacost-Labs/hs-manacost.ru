@@ -21,8 +21,6 @@ final class HS_BG_Timewarp_Sync {
 	private const LOCK     = 'hs_bg_timewarp_sync_lock';
 	private const LOCK_TTL = 300;
 	private const KEEP     = 300;
-	// The provider's largest page; the pool has about 200 cards, and a cut list is rejected.
-	private const LIMIT = 500;
 
 	/** Hook registration. */
 	public static function register(): void {
@@ -115,7 +113,8 @@ final class HS_BG_Timewarp_Sync {
 			'mmr'    => HS_BG_Timewarp_Data::MMR[ $mmr ][0],
 			'period' => HS_BG_Timewarp_Data::PERIODS[ $period ][0],
 		);
-		$result  = Manacost_Koloda_API::get( self::PATH, $request + array( 'limit' => self::LIMIT ), self::KEEP );
+		// The provider's default page (300 rows) holds the whole pool of about 200 cards; a cut list is rejected.
+		$result = Manacost_Koloda_API::get( self::PATH, $request, self::KEEP );
 		if ( is_wp_error( $result ) || ! empty( $result['stale'] ) ) {
 			// Stale client copies are not newer than what the snapshot already holds.
 			return null;

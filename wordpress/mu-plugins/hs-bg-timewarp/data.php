@@ -170,13 +170,15 @@ final class HS_BG_Timewarp_Data {
 			$rows[]                 = $row;
 			$warps[ $card['warp'] ] = true;
 		}
-		if ( count( $rows ) < self::MIN_CARDS || count( $warps ) < count( self::WARPS ) ) {
+		$info = self::meta( $meta );
+		// Without an upstream time a slice could never be told apart from an older copy.
+		if ( count( $rows ) < self::MIN_CARDS || count( $warps ) < count( self::WARPS ) || 0 === $info['fetched'] ) {
 			return null;
 		}
 		return array(
 			'cards' => $cards,
 			'rows'  => $rows,
-		) + self::meta( $meta );
+		) + $info;
 	}
 
 	/**
@@ -193,7 +195,7 @@ final class HS_BG_Timewarp_Data {
 				return false;
 			}
 		}
-		return ! is_int( $meta['count'] ?? null ) || $meta['count'] <= $received;
+		return is_int( $meta['count'] ?? null ) && $meta['count'] <= $received;
 	}
 
 	/**

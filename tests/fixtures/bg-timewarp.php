@@ -31,9 +31,15 @@ class WP_Query {
     public function set_404() { $this->is_404 = true; }
     public function is_404() { return $this->is_404; }
 }
+// The real client's request rules under another name: the fake provider refuses what the client would refuse.
+eval('?>' . str_replace('final class Manacost_Koloda_API {', 'final class Manacost_Koloda_API_Rules {', (string) file_get_contents(__DIR__ . '/../../wordpress/mu-plugins/manacost-koloda-api.php')));
 final class Manacost_Koloda_API {
     public static function get(string $path, array $query = [], int $keep = 86400) {
         $GLOBALS['requests'][] = [$path, $query, $keep];
+        $rules = static fn(string $name, $value): bool => (new ReflectionMethod('Manacost_Koloda_API_Rules', $name))->invoke(null, $value);
+        if (!$rules('valid_path', $path) || !$rules('valid_query', $query)) {
+            return new WP_Error('koloda_invalid_request');
+        }
         $key = ($query['mmr'] ?? '') . ':' . ($query['period'] ?? '');
         $response = $GLOBALS['responses'][$key] ?? $GLOBALS['responses']['*'] ?? new WP_Error('koloda_unavailable');
         // The provider echoes the slice it answers; a test turns that off to send another slice.
@@ -140,6 +146,11 @@ check(null === HS_BG_Timewarp_Data::parse($payload, ['mmr' => 'TOP_5_PERCENT'] +
 $cut = $payload;
 $cut['meta']['count'] = 250;
 check(null === HS_BG_Timewarp_Data::parse($cut, $asked), 'A list cut by the page limit is rejected');
+$untimed = $payload;
+unset($untimed['meta']['fetched_at']);
+$uncounted = $payload;
+unset($uncounted['meta']['count']);
+check(null === HS_BG_Timewarp_Data::parse($untimed, $asked) && null === HS_BG_Timewarp_Data::parse($uncounted, $asked), 'A slice without its upstream time or total is rejected');
 
 // --- Card text and mechanics ------------------------------------------------------
 check(['DEATHRATTLE', 'TAUNT'] === HS_BG_Timewarp_Card::mechanics(['TAUNT', 'TRIGGER_VISUAL', 'DEATHRATTLE', 'EVIL', ['x']]), 'Known mechanics in a stable order');
@@ -161,7 +172,7 @@ $responses = ['*' => $envelope($payload)];
 $stats = HS_BG_Timewarp_Sync::run();
 check(8 === $stats['updated'] && 0 === $stats['failed'], 'Every slice is imported');
 check(8 === count($requests) && '/v1/battlegrounds/timewarped' === $requests[0][0] && 300 === $requests[0][2], 'One short-lived request per slice');
-check(['mmr' => 'ALL', 'period' => 'LAST_7_DAYS', 'limit' => 500] === $requests[0][1], 'Provider values and the largest page are sent');
+check(['mmr' => 'ALL', 'period' => 'LAST_7_DAYS'] === $requests[0][1], 'Provider values are sent; the default page holds the pool');
 check(false === $autoload[HS_BG_Timewarp_Data::OPTION], 'The snapshot is not autoloaded');
 check(1 === count($purged) && in_array('https://hs-manacost.com/battleground/timewarp/', $purged[0], true), 'The page and its mirror are purged');
 check(!isset($transients['hs_bg_timewarp_sync_lock']), 'The lock is released');
