@@ -16,6 +16,13 @@ install the new files without overwriting existing ones. They are media data
 for the existing offload service, never Git artifacts. Verify modern WebP and
 legacy PNG delivery while the original still matches its pre-change digest.
 
+The copy stage continues to upload both rendition files to primary and backup
+S3. Deploy the reviewed `ops/s3-offload/verified_cleanup.py` from the exact
+staging-tested commit as a separate worker update, so the two allowlisted
+paths are not removed after seven days. The ordinary WordPress deploy does
+not install this file. Keep a backup of the previously installed cleanup
+script and do not manually run deletion to verify the change.
+
 On the same mobile pass, small article illustrations with a known fixed slot
 can use a size already in WordPress's srcset if it supplies between 1.5× and 2×
 the declared width. Explicitly eager or excluded images, card layouts, the
