@@ -192,8 +192,8 @@ $mobile_font_page = '<html><head><link rel="preload" as="style" data-rocket-prel
     . '<link rel="stylesheet" media="print" onload="this.media=&#39;all&#39;" data-wpr-hosted-gf-parameters="family=Roboto" '
     . 'href="/wp-content/cache/perfmatters/font.min.css">'
     . '<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto"></noscript></head><body></body></html>';
-hs_integration_assert(has_filter('rocket_buffer', ['Manacost_Performance_Optimizer', 'filter_mobile_fonts']) === PHP_INT_MAX, 'Rocket font delivery pass missing');
-hs_integration_assert(has_filter('perfmatters_output_buffer', ['Manacost_Performance_Optimizer', 'filter_mobile_fonts']) === PHP_INT_MAX, 'Perfmatters font delivery pass missing');
+hs_integration_assert(has_filter('rocket_buffer', ['Manacost_Performance_Optimizer', 'filter_font_delivery']) === PHP_INT_MAX, 'Rocket font delivery pass missing');
+hs_integration_assert(has_filter('perfmatters_output_buffer', ['Manacost_Performance_Optimizer', 'filter_font_delivery']) === PHP_INT_MAX, 'Perfmatters font delivery pass missing');
 hs_integration_assert(apply_filters('rocket_buffer', $mobile_font_page) === $mobile_font_page, 'integration performance kill switch was bypassed');
 $mobile_font_result = Manacost_Performance_Optimizer::prioritize_mobile_fonts($mobile_font_page);
 $mobile_font_parser = new WP_HTML_Tag_Processor($mobile_font_result);
@@ -204,6 +204,24 @@ hs_integration_assert($mobile_font_parser->get_attribute('fetchpriority') === 'l
 hs_integration_assert($mobile_font_parser->get_attribute('onload') === "this.media='all'", 'mobile fonts no longer activate');
 hs_integration_assert(str_contains($mobile_font_result, '<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto"></noscript>'), 'font no-JS fallback changed');
 hs_integration_assert(Manacost_Performance_Optimizer::prioritize_mobile_fonts($mobile_font_result) === $mobile_font_result, 'font priority processing is not idempotent');
+$home_fonts_page = str_replace(
+    'family=Roboto',
+    'family=Roboto%3A400%7CMerriweather%3A300%2C400%7COpen%20Sans%3A400%2C600%2C700&amp;display=swap',
+    $mobile_font_page
+);
+$home_fonts_result = Manacost_Performance_Optimizer::compact_homepage_fonts($home_fonts_page);
+hs_integration_assert(substr_count($home_fonts_result, '<style id="manacost-home-fonts">') === 1, 'home font overrides missing');
+hs_integration_assert(str_contains($home_fonts_result, 'open-sans-400-latin-v44.woff2'), 'static Open Sans override missing');
+hs_integration_assert(str_contains($home_fonts_result, 'merriweather-300-cyrillic-v33.woff2'), 'static Cyrillic Merriweather override missing');
+hs_integration_assert(str_contains($home_fonts_result, '<noscript><link rel="stylesheet"'), 'home font no-JS fallback changed');
+hs_integration_assert(strpos($home_fonts_result, 'manacost-home-fonts') > strpos($home_fonts_result, 'font.min.css'), 'home overrides must follow hosted CSS');
+hs_integration_assert(Manacost_Performance_Optimizer::compact_homepage_fonts($home_fonts_result) === $home_fonts_result, 'home font pass is not idempotent');
+hs_integration_assert(Manacost_Performance_Optimizer::compact_homepage_fonts($mobile_font_page) === $mobile_font_page, 'unrelated font sets must stay unchanged');
+$home_fonts_other_display = str_replace('display=swap', 'display=optional', $home_fonts_page);
+hs_integration_assert(Manacost_Performance_Optimizer::compact_homepage_fonts($home_fonts_other_display) === $home_fonts_other_display, 'different font display must stay unchanged');
+$home_fonts_preload_only = str_replace('rel="stylesheet" media="print"', 'rel="preload" media="print"', $home_fonts_page);
+hs_integration_assert(Manacost_Performance_Optimizer::compact_homepage_fonts($home_fonts_preload_only) === $home_fonts_preload_only, 'font overrides require an actual hosted stylesheet');
+
 wp_set_current_user(1);
 hs_integration_assert(Manacost_Article_Cover::filter_html($cover_page) === $cover_page, 'authenticated page was changed');
 wp_set_current_user(0);

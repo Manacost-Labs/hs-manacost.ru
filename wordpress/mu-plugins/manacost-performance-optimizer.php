@@ -24,8 +24,8 @@ final class Manacost_Performance_Optimizer {
 	/** Registers the frontend output-buffer hook. */
 	public static function boot(): void {
 		add_action( 'template_redirect', array( __CLASS__, 'start' ), -200 );
-		add_filter( 'rocket_buffer', array( __CLASS__, 'filter_mobile_fonts' ), PHP_INT_MAX );
-		add_filter( 'perfmatters_output_buffer', array( __CLASS__, 'filter_mobile_fonts' ), PHP_INT_MAX );
+		add_filter( 'rocket_buffer', array( __CLASS__, 'filter_font_delivery' ), PHP_INT_MAX );
+		add_filter( 'perfmatters_output_buffer', array( __CLASS__, 'filter_font_delivery' ), PHP_INT_MAX );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'move_jquery_to_footer' ), PHP_INT_MAX );
 		add_filter( 'option_td_011', array( __CLASS__, 'version_background_setting' ) );
 	}
@@ -123,16 +123,80 @@ final class Manacost_Performance_Optimizer {
 	}
 
 	/**
-	 * Restricts hosted font changes to public mobile documents.
+	 * Optimizes hosted fonts on public pages without changing the configured typography.
 	 *
 	 * @param string $html Final optimizer HTML.
 	 */
-	public static function filter_mobile_fonts( string $html ): string {
-		if ( ! wp_is_mobile() || ! self::should_optimize() ) {
+	public static function filter_font_delivery( string $html ): string {
+		if ( ! self::should_optimize() ) {
 			return $html;
 		}
 
-		return self::prioritize_mobile_fonts( $html );
+		if ( wp_is_mobile() ) {
+			$html = self::prioritize_mobile_fonts( $html );
+		}
+
+		if ( is_front_page() && ! is_paged() && self::feature_enabled( 'MANACOST_HOME_COMPACT_FONTS_ENABLED', true ) ) {
+			$html = self::compact_homepage_fonts( $html );
+		}
+
+		return $html;
+	}
+
+	/**
+	 * Prefers smaller upstream faces for the two weights actually used on the homepage.
+	 *
+	 * Other faces and character ranges remain in the original stylesheet, which is
+	 * also the fallback if a compact asset cannot load. Keep the override after it.
+	 *
+	 * @param string $html Final optimizer HTML.
+	 */
+	public static function compact_homepage_fonts( string $html ): string {
+		if ( ! str_contains( $html, 'data-wpr-hosted-gf-parameters' ) || str_contains( $html, 'id="manacost-home-fonts"' ) ) {
+			return $html;
+		}
+
+		$head_end = stripos( $html, '</head>' );
+		if ( false === $head_end ) {
+			return $html;
+		}
+
+		$links = new WP_HTML_Tag_Processor( substr( $html, 0, $head_end ) );
+		while ( $links->next_tag( array( 'tag_name' => 'LINK' ) ) ) {
+			$params = $links->get_attribute( 'data-wpr-hosted-gf-parameters' );
+			$href   = $links->get_attribute( 'href' );
+			if ( ! is_string( $params ) || ! is_string( $href ) || 'stylesheet' !== $links->get_attribute( 'rel' )
+				|| ( ! str_contains( $href, '/cache/fonts/' ) && ! str_contains( $href, '/cache/perfmatters/' ) ) ) {
+				continue;
+			}
+
+			parse_str( $params, $query );
+			if ( 'swap' !== ( $query['display'] ?? '' ) || ! is_string( $query['family'] ?? null ) ) {
+				continue;
+			}
+
+			$families = explode( '|', $query['family'] );
+			if ( ! in_array( 'Merriweather:300,400', $families, true ) || ! in_array( 'Open Sans:400,600,700', $families, true ) ) {
+				continue;
+			}
+
+			$asset_path = 'mu-plugins/manacost-performance-optimizer/fonts/';
+			$css_file   = __DIR__ . '/manacost-performance-optimizer/fonts/home.css';
+			$asset_url  = wp_parse_url( content_url( $asset_path ), PHP_URL_PATH );
+			if ( ! is_string( $asset_url ) || ! is_readable( $css_file ) ) {
+				return $html;
+			}
+
+			$css = file_get_contents( $css_file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Fixed local stylesheet.
+			if ( false === $css ) {
+				return $html;
+			}
+
+			$style = '<style id="manacost-home-fonts">' . str_replace( '__FONT_BASE__', esc_url( $asset_url ), $css ) . '</style>';
+			return substr_replace( $html, $style, $head_end, 0 );
+		}
+
+		return $html;
 	}
 
 	/**
