@@ -1,0 +1,67 @@
+"""Deck feed «Список»: portrait CSS must survive the article tooltip stylesheet.
+
+The feed enqueues hs-tooltip.css, which forces `.hs-card-tooltip` inline for
+card names in article text. List-view portraits carry that class, so their own
+rules must keep them blocks with a fixed size; otherwise each list item
+collapses to zero width and only the ×2/★ badges stay visible.
+"""
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DECKS_CSS = ROOT / "wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css"
+TOOLTIP_CSS = ROOT / "wordpress/plugins/hs-tooltip/assets/hs-tooltip.css"
+
+
+def rules(css: str):
+    """Top-level and @media rule bodies by exact selector."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    found = {}
+    for selector, body in re.findall(r"([^{}@]+)\{([^{}]*)\}", css):
+        for part in selector.split(","):
+            found.setdefault(" ".join(part.split()), []).append(body)
+    return found
+
+
+def declarations(bodies):
+    merged = {}
+    for body in bodies:
+        for name, value in re.findall(r"([\w-]+)\s*:\s*([^;]+)", body):
+            merged[name.strip()] = value.strip()
+    return merged
+
+
+class DeckListViewCssTest(unittest.TestCase):
+    def setUp(self):
+        self.decks = rules(DECKS_CSS.read_text(encoding="utf-8"))
+        self.tooltip = rules(TOOLTIP_CSS.read_text(encoding="utf-8"))
+
+    def test_tooltip_stylesheet_still_forces_inline(self):
+        # The precondition this guard exists for; if it changes, revisit the override.
+        tooltip = declarations(self.tooltip[".hs-card-tooltip"])
+        self.assertEqual(tooltip["display"], "inline !important")
+
+    def test_portrait_stays_a_block_with_fixed_size(self):
+        override = declarations(self.decks[".deck-card .deck-list-card-face.hs-card-tooltip"])
+        self.assertEqual(override["display"], "block !important")
+
+        face = declarations(self.decks[".deck-card .deck-list-card-face"])
+        art = declarations(self.decks[".deck-card .deck-list-card-art"])
+        for box in (face, art):
+            for side in ("width", "height"):
+                self.assertNotIn("%", box[side], f"{side} must not depend on the inline parent")
+        self.assertEqual(face["--deck-list-size"], "40px")
+        sideboard = declarations(self.decks[".deck-card .deck-list-sideboard .deck-list-card-face"])
+        self.assertEqual(sideboard["--deck-list-size"], "30px")
+
+    def test_badge_paints_above_rarity_ring(self):
+        art = declarations(self.decks[".deck-card .deck-list-card-art"])
+        ring = declarations(self.decks[".deck-card .deck-list-card-art::before"])
+        badge = declarations(self.decks[".deck-card .deck-list-card-badge"])
+        self.assertEqual(art["isolation"], "isolate", "ring z-index must stay inside the art circle")
+        self.assertGreater(int(badge["z-index"]), int(ring["z-index"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
