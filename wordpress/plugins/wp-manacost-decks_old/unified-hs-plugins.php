@@ -33,7 +33,7 @@ if (!defined('ABSPATH')) {
 
 // --- Константы --------------------------------------------------------------
 // Keep DB migration version separate from asset/cache busting.
-define('UNIFIED_HS_PLUGINS_VERSION', '1.0.23');
+define('UNIFIED_HS_PLUGINS_VERSION', '1.0.24');
 define('UNIFIED_HS_ASSETS_VERSION', '1.0.43');
 define('UNIFIED_HS_PLUGINS_DIR', plugin_dir_path(__FILE__));
 define('UNIFIED_HS_PLUGINS_URL', plugin_dir_url(__FILE__));
@@ -50,6 +50,7 @@ require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-deckstring-helper.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-archetype-detector.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-hearthpulse-archetypes.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-twitch-directory.php';
+require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-auto-tags.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-english-title-monitor.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-ad-tracker.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-deck-feed-index.php';
@@ -66,6 +67,7 @@ Unified_HS_Deckstring_Helper::init();
 Unified_HS_Archetype_Detector::init();
 Unified_HS_Hearthpulse_Archetypes::init();
 Unified_HS_Twitch_Directory::init();
+Unified_HS_Auto_Tags::init();
 Unified_HS_English_Title_Monitor::init();
 Unified_HS_Ad_Tracker::init();
 Unified_HS_Deck_Feed_Index::init();

@@ -1502,6 +1502,51 @@ body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.dec
     color: #ffffff;
 }
 
+/* Строка «Стиль»: частые стили колоды и «Бюджетные» — переключатели рядом с режимом и классом. */
+.hs-decks-filters-server .hs-filter-chips--styles .hs-chip-row {
+    flex-wrap: wrap;
+}
+.hs-decks-filters-server .hs-style-chip,
+.hs-decks-filters-server .hs-filter-chips--styles .tag-filter-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 38px;
+    padding: 0 12px;
+    border: 1px solid var(--hs-feed-line);
+    border-radius: 6px;
+    background: #ffffff;
+    color: var(--hs-feed-ink);
+    font: 600 13px/1.1 var(--hs-feed-font);
+    white-space: nowrap;
+    cursor: pointer;
+    transform: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.hs-decks-filters-server .hs-style-chip:hover {
+    border-color: var(--hs-feed-blue);
+    background: var(--hs-feed-wash);
+    color: var(--hs-feed-navy);
+    transform: none;
+}
+.hs-decks-filters-server .hs-style-chip[aria-pressed="true"] {
+    border-color: var(--hs-feed-navy);
+    background: var(--hs-feed-navy);
+    color: #ffffff;
+}
+.hs-decks-filters-server .hs-style-chip:focus-visible {
+    outline: 2px solid var(--hs-feed-focus);
+    outline-offset: 2px;
+}
+html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip:not([aria-pressed="true"]) {
+    background: var(--hs-feed-wash);
+}
+html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed="true"] {
+    border-color: var(--hs-feed-blue);
+}
+.hs-decks-filters-server .hs-tags-filter[hidden] {
+    display: none;
+}
+
 /* Выбранные фильтры из «Ещё фильтров»: видны и при свёрнутой панели, снимаются по одному. */
 .hs-decks-filters-server .hs-active-filters {
     display: flex;
@@ -1695,7 +1740,8 @@ body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.dec
     .hs-decks-filters-server .hs-filter-chips--modes .hs-chip-body {
         padding: 0 8px;
     }
-    .hs-decks-filters-server .hs-filter-chips--classes .hs-chip-row {
+    .hs-decks-filters-server .hs-filter-chips--classes .hs-chip-row,
+    .hs-decks-filters-server .hs-filter-chips--styles .hs-chip-row {
         flex-wrap: nowrap;
         margin: 0 -14px;
         padding: 2px 14px 4px;
@@ -1706,7 +1752,11 @@ body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.dec
         -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
         mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
     }
-    .hs-decks-filters-server .hs-filter-chips--classes .hs-chip-row::-webkit-scrollbar {
+    .hs-decks-filters-server .hs-filter-chips--styles .hs-style-chip {
+        flex: none;
+    }
+    .hs-decks-filters-server .hs-filter-chips--classes .hs-chip-row::-webkit-scrollbar,
+    .hs-decks-filters-server .hs-filter-chips--styles .hs-chip-row::-webkit-scrollbar {
         display: none;
     }
     .hs-decks-filters-server .hs-chip {
@@ -1787,6 +1837,7 @@ body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.dec
 @media (prefers-reduced-motion: reduce) {
     .hs-decks-filters-server .hs-chip-body,
     .hs-decks-filters-server .hs-active-chip,
+    .hs-decks-filters-server .hs-style-chip,
     .hs-decks-filters-server .hs-filter-toggle,
     .hs-decks-filters-server .hs-filter-link,
     .hs-decks-container-server .hs-feed-pagination-server .hs-page-btn {

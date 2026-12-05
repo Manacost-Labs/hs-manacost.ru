@@ -313,6 +313,10 @@ class HS_Decks_Manager {
         wp_set_object_terms($post_id, $streamer_terms, 'deck_streamer', false);
 
         $tag_terms = self::custom_tags_to_array(get_post_meta($post_id, '_custom_tags', true));
+        if (class_exists('Unified_HS_Auto_Tags')) {
+            // Автотеги (стиль, рено, бюджет) пересчитываются из названия, архетипа, пыли и кода.
+            $tag_terms = Unified_HS_Auto_Tags::merge($tag_terms, Unified_HS_Auto_Tags::refresh_post($post_id));
+        }
         wp_set_object_terms($post_id, $tag_terms, 'deck_custom_tag', false);
 
         $source_terms = array();
@@ -2025,9 +2029,10 @@ class HS_Decks_Manager {
     }
 
     /**
-     * Теги для панели фильтров: только тематические. Имена стримеров и игроков
-     * (их ищут полем «Стример») и служебные «… (Score: …)» убраны, порядок —
-     * по числу колод. Выбранный тег показывается всегда, чтобы его можно было снять.
+     * Теги для панели фильтров: только тематические, то есть русские слова.
+     * Имена стримеров и игроков (их ищут полем «Стример»), латинские и
+     * иероглифические ники и служебные «… (Score: …)» убраны, порядок — по числу
+     * колод. Выбранный тег показывается всегда, чтобы его можно было снять.
      *
      * @param WP_Term[] $tags
      * @param WP_Term[] $streamers
@@ -2043,7 +2048,10 @@ class HS_Decks_Manager {
         $visible = array();
         foreach ($tags as $tag) {
             $name = trim((string) $tag->name);
-            $is_service = $name === '' || isset($streamer_names[hs_mb_lower($name)]) || stripos($name, '(score') !== false;
+            $is_service = $name === ''
+                || !preg_match('/\p{Cyrillic}/u', $name)
+                || isset($streamer_names[hs_mb_lower($name)])
+                || stripos($name, '(score') !== false;
             if (!$is_service || in_array($tag->slug, $active_slugs, true)) {
                 $visible[] = $tag;
             }
@@ -2054,6 +2062,43 @@ class HS_Decks_Manager {
         });
 
         return $visible;
+    }
+
+    /**
+     * Стили для видимой строки фильтров в постоянном порядке; остальные теги —
+     * в «Ещё фильтрах».
+     *
+     * @param WP_Term[] $tags
+     * @return array{0: array<int, array{term: WP_Term, label: string}>, 1: WP_Term[]}
+     */
+    private static function split_style_tags(array $tags) {
+        $labels = array(
+            'агро' => 'Агро',
+            'темп' => 'Темп',
+            'контроль' => 'Контроль',
+            'комбо' => 'Комбо',
+            'отк' => 'ОТК',
+            'рено' => 'Рено',
+            'квест' => 'Квест',
+        );
+        $styles = array();
+        $rest = array();
+        foreach ($tags as $tag) {
+            $key = hs_mb_lower(trim((string) $tag->name));
+            if (isset($labels[$key]) && !isset($styles[$key])) {
+                $styles[$key] = array('term' => $tag, 'label' => $labels[$key]);
+            } else {
+                $rest[] = $tag;
+            }
+        }
+        $ordered = array();
+        foreach (array_keys($labels) as $key) {
+            if (isset($styles[$key])) {
+                $ordered[] = $styles[$key];
+            }
+        }
+
+        return array($ordered, $rest);
     }
 
     /** Название источника вместо домена в фильтре и в выбранных фильтрах. */
@@ -2088,7 +2133,7 @@ class HS_Decks_Manager {
      * @param array<string, string> $labels archetype, streamer, source → видимое имя.
      * @param array<string, string> $tag_names slug → имя тега.
      */
-    private function render_active_filters(array $filters, array $labels, array $tag_names) {
+    private function render_active_filters(array $filters, array $labels, array $tag_names, array $style_slugs = array(), $budget_dust = 0) {
         $chips = array();
         if ($filters['archetype'] !== '') {
             $chips[] = array('archetype', '', 'Архетип: ' . ($labels['archetype'] !== '' ? $labels['archetype'] : $filters['archetype']));
@@ -2105,10 +2150,13 @@ class HS_Decks_Manager {
         if ($filters['winrate_min'] > 0) {
             $chips[] = array('winrate', '', 'Винрейт от ' . rtrim(rtrim(number_format((float) $filters['winrate_min'], 1, '.', ''), '0'), '.') . '%');
         }
-        if ($filters['dust_max'] > 0) {
+        if ($filters['dust_max'] > (int) $budget_dust) {
             $chips[] = array('dust', '', 'Пыль до ' . number_format((int) $filters['dust_max'], 0, ',', ' '));
         }
         foreach ($filters['tags'] as $tag_slug) {
+            if (in_array($tag_slug, $style_slugs, true)) {
+                continue;
+            }
             $chips[] = array('tag', $tag_slug, 'Тег: ' . (isset($tag_names[$tag_slug]) ? $tag_names[$tag_slug] : $tag_slug));
         }
 
@@ -2697,6 +2745,9 @@ class HS_Decks_Manager {
             foreach ($tags as $tag) {
                 $tag_names[$tag->slug] = $tag->name;
             }
+            list($style_tags, $tags) = self::split_style_tags($tags);
+            $budget_dust = class_exists('Unified_HS_Auto_Tags') ? Unified_HS_Auto_Tags::BUDGET_DUST : 7000;
+            $budget_active = $filters['dust_max'] > 0 && $filters['dust_max'] <= $budget_dust;
 
             ob_start();
             ?>
@@ -2763,6 +2814,17 @@ class HS_Decks_Manager {
                         </div>
                     </div>
 
+                    <div class="hs-filter-chips hs-filter-chips--styles" role="group" aria-labelledby="hs-filter-style-label">
+                        <span class="hs-filter-chips-label" id="hs-filter-style-label">Стиль</span>
+                        <div class="hs-chip-row">
+                            <?php foreach ($style_tags as $style): ?>
+                            <?php $style_on = in_array($style['term']->slug, $filters['tags'], true); ?>
+                            <button type="button" class="tag-filter-btn hs-style-chip<?php echo $style_on ? ' active' : ''; ?>" data-tag="<?php echo esc_attr($style['term']->slug); ?>" aria-pressed="<?php echo $style_on ? 'true' : 'false'; ?>"><?php echo esc_html($style['label']); ?></button>
+                            <?php endforeach; ?>
+                            <button type="button" class="hs-style-chip hs-budget-chip<?php echo $budget_active ? ' active' : ''; ?>" data-dust="<?php echo esc_attr($budget_dust); ?>" aria-pressed="<?php echo $budget_active ? 'true' : 'false'; ?>" title="<?php echo esc_attr('До ' . number_format($budget_dust, 0, ',', ' ') . ' пыли'); ?>">Бюджетные</button>
+                        </div>
+                    </div>
+
                     <div class="hs-filters-footer">
                         <button type="button" class="hs-filter-toggle<?php echo $advanced_active ? ' active' : ''; ?>" id="hs-advanced-toggle" aria-expanded="<?php echo $advanced_active ? 'true' : 'false'; ?>" aria-controls="hs-advanced-filters">
                             <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M2 4h7M13 4h1M2 12h1M7 12h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="11" cy="4" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="5" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
@@ -2776,7 +2838,7 @@ class HS_Decks_Manager {
                         </div>
                     </div>
 
-                    <?php echo $this->render_active_filters($filters, $active_labels, $tag_names); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render_active_filters() экранирует сам. ?>
+                    <?php echo $this->render_active_filters($filters, $active_labels, $tag_names, wp_list_pluck(wp_list_pluck($style_tags, 'term'), 'slug'), $budget_dust); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render_active_filters() экранирует сам. ?>
 
                     <div class="hs-advanced-filters" id="hs-advanced-filters"<?php echo $advanced_active ? '' : ' hidden'; ?>>
                         <label class="hs-filter-field">
@@ -2822,9 +2884,9 @@ class HS_Decks_Manager {
                             </select>
                         </label>
 
-                        <div class="hs-tags-filter" id="tags-filter">
+                        <div class="hs-tags-filter" id="tags-filter"<?php echo empty($tags) ? ' hidden' : ''; ?>>
                             <div class="tags-filter-header">
-                                <div class="tags-filter-title">Теги</div>
+                                <div class="tags-filter-title">Ещё теги</div>
                                 <label class="tags-filter-logic" id="tags-logic-label"<?php echo count($filters['tags']) >= 2 ? '' : ' style="display:none;"'; ?>>
                                     <input type="checkbox" id="tags-all-checkbox"<?php checked($filters['tags_mode'], 'all'); ?>>
                                     <span>Только колоды со всеми выбранными тегами</span>
@@ -5826,6 +5888,9 @@ class HS_Decks_Manager {
             if (!$this->is_unknown_deck_author($custom_tag)) {
                 $custom_tags_array[] = $custom_tag;
             }
+        }
+        if (class_exists('Unified_HS_Auto_Tags')) {
+            $custom_tags_array = Unified_HS_Auto_Tags::merge($custom_tags_array, Unified_HS_Auto_Tags::stored_tags($post_id));
         }
         $title = get_the_title($post_id);
         $dust_cost = get_post_meta($post_id, '_dust_cost', true) ?: 0;

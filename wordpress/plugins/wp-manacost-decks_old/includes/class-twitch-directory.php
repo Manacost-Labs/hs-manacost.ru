@@ -5,10 +5,13 @@
  * Логин берётся только из проверенных данных, а не угадывается по имени:
  *  1. мета `_deck_twitch_login`, которую импорт (Deckview) передаёт для колод
  *     стримеров HSReplay;
- *  2. справочник стримеров HSGuru из публичного Data API
- *     (`api.kolodahearthstone.com/v1/hsguru/streamers`): имя на сайте →
- *     Twitch-логин. Справочник обновляется по WP-cron и хранится в
- *     неавтозагружаемой опции; рендер карточки в сеть не ходит.
+ *  2. справочник «имя → Twitch-логин» из трёх источников: стримеры HSGuru
+ *     (`/v1/hsguru/streamers`) и HSReplay (`/datasets/hsreplay_streamer_decks`)
+ *     из публичного Data API, а также пары имя/логин уже опубликованных колод.
+ *     Справочник обновляется по WP-cron и хранится в неавтозагружаемой опции;
+ *     рендер карточки в сеть не ходит.
+ * Имя сверяется точно, затем без знаков и с типичным суффиксом («FilFeelHS»,
+ * «Name_TV» → filfeel, name), но только если такой стример есть в справочнике.
  * Нет логина — имя остаётся обычным текстом.
  */
 
@@ -22,6 +25,8 @@ class Unified_HS_Twitch_Directory {
     const UPDATED_ACTION = 'unified_hs_twitch_directory_updated';
     const META_KEY = '_deck_twitch_login';
     const API_URL = 'https://api.kolodahearthstone.com/v1/hsguru/streamers';
+    const HSREPLAY_URL = 'https://api.kolodahearthstone.com/datasets/hsreplay_streamer_decks';
+    const NAME_SUFFIXES = '/(?:hs|tv|ttv|twitch)$/';
     const MAX_BODY = 2097152;
     const PAGE_SIZE = 100;
     const MAX_PAGES = 30;
@@ -85,7 +90,25 @@ class Unified_HS_Twitch_Directory {
         }
 
         $stored = self::stored();
-        return isset($stored['names'][$key]) ? self::sanitize_login($stored['names'][$key]) : '';
+        if (isset($stored['names'][$key])) {
+            return self::sanitize_login($stored['names'][$key]);
+        }
+
+        // «FilFeel_HS», «filfeelHS» → filfeel: без знаков, затем без суффикса.
+        $compact = self::compact_key($key);
+        $aliases = isset($stored['compact']) && is_array($stored['compact']) ? $stored['compact'] : array();
+        foreach (array($compact, (string) preg_replace(self::NAME_SUFFIXES, '', $compact)) as $candidate) {
+            if (strlen($candidate) >= 4 && isset($aliases[$candidate])) {
+                return self::sanitize_login($aliases[$candidate]);
+            }
+        }
+
+        return '';
+    }
+
+    /** Имя только из латинских букв и цифр: «Fil_Feel-HS» → filfeelhs. */
+    public static function compact_key($name) {
+        return (string) preg_replace('/[^a-z0-9]+/', '', self::name_key($name));
     }
 
     public static function name_key($name) {
@@ -110,6 +133,8 @@ class Unified_HS_Twitch_Directory {
             }
         }
 
+        // HSReplay и колоды сайта дополняют HSGuru; их сбой не мешает обновлению.
+        $rows = array_merge($rows, self::fetch_hsreplay_rows(), self::site_pairs());
         $names = self::build_index($rows);
         if (empty($names)) {
             return false;
@@ -120,6 +145,7 @@ class Unified_HS_Twitch_Directory {
         ksort($names);
         $stored = array(
             'names' => $names,
+            'compact' => self::build_compact_index($names),
             'hash' => md5(wp_json_encode($names)),
             'fetched_at' => time(),
         );
@@ -183,6 +209,83 @@ class Unified_HS_Twitch_Directory {
 
         $data = json_decode((string) wp_remote_retrieve_body($response), true);
         return is_array($data) && isset($data['data']) && is_array($data['data']) ? $data['data'] : null;
+    }
+
+    /**
+     * Ключ без знаков → логин. Ключ, который ведёт к разным логинам, отбрасывается.
+     *
+     * @param array<string, string> $names
+     * @return array<string, string>
+     */
+    public static function build_compact_index(array $names) {
+        $compact = array();
+        $ambiguous = array();
+        foreach ($names as $name => $login) {
+            $key = self::compact_key($name);
+            if (strlen($key) < 4 || isset($ambiguous[$key])) {
+                continue;
+            }
+            if (isset($compact[$key]) && $compact[$key] !== $login) {
+                unset($compact[$key]);
+                $ambiguous[$key] = true;
+                continue;
+            }
+            $compact[$key] = $login;
+        }
+        ksort($compact);
+
+        return $compact;
+    }
+
+    /**
+     * Стримеры HSReplay из датасета Data API в виде строк справочника.
+     *
+     * @return array<int, array<string, string>>
+     */
+    private static function fetch_hsreplay_rows() {
+        $response = wp_safe_remote_get(self::HSREPLAY_URL, array(
+            'timeout' => 10,
+            'redirection' => 0,
+            'limit_response_size' => self::MAX_BODY,
+            'headers' => array('Accept' => 'application/json'),
+            'user-agent' => 'hs-manacost-decks/1.0 (+https://hs-manacost.ru)',
+        ));
+        if (is_wp_error($response) || (int) wp_remote_retrieve_response_code($response) !== 200) {
+            return array();
+        }
+        $data = json_decode((string) wp_remote_retrieve_body($response), true);
+        $rows = isset($data['data']['structured']['rows']) && is_array($data['data']['structured']['rows'])
+            ? $data['data']['structured']['rows']
+            : array();
+
+        $out = array();
+        foreach ($rows as $row) {
+            if (is_array($row) && isset($row['streamer'], $row['streamer_login'])) {
+                $out[] = array('display_name' => (string) $row['streamer'], 'login' => (string) $row['streamer_login']);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Пары «стример колоды → её Twitch-логин», которые прислал импорт.
+     *
+     * @return array<int, array<string, string>>
+     */
+    private static function site_pairs() {
+        global $wpdb;
+        $pairs = $wpdb->get_results($wpdb->prepare(
+            "SELECT DISTINCT streamer.meta_value AS display_name, login.meta_value AS login
+             FROM {$wpdb->postmeta} login
+             INNER JOIN {$wpdb->postmeta} streamer ON streamer.post_id = login.post_id AND streamer.meta_key = %s
+             WHERE login.meta_key = %s
+             LIMIT 5000",
+            '_deck_streamer',
+            self::META_KEY
+        ), ARRAY_A);
+
+        return is_array($pairs) ? $pairs : array();
     }
 
     /** Сбрасывает кэш процесса; нужен тестам после записи опции. */
