@@ -104,9 +104,8 @@ final class HS_BG_Games_Render {
 	 */
 	private static function game_head( array $game ): string {
 		$name = self::hero_name( $game );
-		$hero = HS_BG_Games_Filters::hero_of( $game );
 		// The game's own hero fills the band, like the class art on the site's class pages.
-		$art = '<img class="hs-bgg-head__art hs-bgg-head__art--hero" src="' . esc_url( self::HERO_ART . rawurlencode( $hero ) . '.webp' ) . '" alt="" width="512" height="512" fetchpriority="high" decoding="async" data-no-lazy="1">';
+		$art = '<img class="hs-bgg-head__art hs-bgg-head__art--hero" src="' . esc_url( self::hero_art( $game ) ) . '" alt="" width="512" height="512" fetchpriority="high" decoding="async" data-no-lazy="1">';
 		return '<header class="hs-bgg-head hs-bgg-head--game">' . $art
 			. '<div class="td-container hs-bgg-head__in"><div class="hs-bgg-head__game">' . self::hero_image( $game, 96 )
 			. '<div class="hs-bgg-head__text">' . self::crumbs( $name )
@@ -117,6 +116,15 @@ final class HS_BG_Games_Render {
 			. self::ICON_EXTERNAL . 'Смотреть реплей в Firestone<span class="screen-reader-text"> (откроется в новой вкладке)</span></a>'
 			. self::copy( $game, 'hs-bgg-copy--inline' ) . '</p>'
 			. '</div></div></div></header>';
+	}
+
+	/**
+	 * Band art of a game page: the base hero's 512px art.
+	 *
+	 * @param array<string, mixed> $game Stored game record.
+	 */
+	public static function hero_art( array $game ): string {
+		return self::HERO_ART . rawurlencode( HS_BG_Games_Filters::hero_of( $game ) ) . '.webp';
 	}
 
 	/**
@@ -340,7 +348,8 @@ final class HS_BG_Games_Render {
 	 */
 	private static function hero_image( array $game, int $size ): string {
 		$hero = (string) preg_replace( '/_SKIN_[A-Za-z0-9]+$/D', '', (string) $game['hero'] );
-		return '<span class="hs-bgg-crop hs-bgg-hero hs-bgg-hero--' . $size . '"><img src="' . esc_url( self::art( $hero ) ) . '" alt="" width="' . $size . '" height="' . $size . '" decoding="async"></span>';
+		// The 96px portrait opens the game page band: above the fold, so it is never lazy-loaded.
+		return '<span class="hs-bgg-crop hs-bgg-hero hs-bgg-hero--' . $size . '"><img src="' . esc_url( self::art( $hero ) ) . '" alt="" width="' . $size . '" height="' . $size . '" decoding="async"' . ( 96 === $size ? ' data-no-lazy="1"' : '' ) . '></span>';
 	}
 
 	/**

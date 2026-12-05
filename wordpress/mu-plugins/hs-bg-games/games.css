@@ -166,9 +166,12 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) {
 	text-shadow: 0 1px 3px rgba(0, 0, 0, .6);
 }
 
+/* One line, the last crumb shortened: a late web font cannot wrap it and push the band down (layout shift). */
 :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__crumbs {
 	display: flex;
-	flex-wrap: wrap;
+	flex-wrap: nowrap;
+	overflow: hidden;
+	white-space: nowrap;
 	gap: 2px 6px;
 	margin: 0 0 6px;
 	font: 400 12px/16px "Open Sans", Arial, sans-serif;
@@ -186,6 +189,17 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) {
 
 :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__sep {
 	opacity: .6;
+}
+
+:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__crumbs > * {
+	flex: 0 0 auto;
+}
+
+:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__crumbs > :last-child {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__title {
@@ -2271,6 +2285,93 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-offer__mark 
 
 	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-steps .hs-bgg-tier-icon {
 		height: 36px;
+	}
+}
+
+/* ---------- Motion: three authored moments, all off for reduced motion ---------- */
+
+@keyframes hs-bgg-deal {
+	from {
+		opacity: 0;
+		transform: translateY(-14px) scale(.94);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@keyframes hs-bgg-rise {
+	from {
+		opacity: 0;
+		transform: translateY(10px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@keyframes hs-bgg-pop {
+	from {
+		opacity: 0;
+		transform: translateY(-6px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	/* The final board is dealt minion by minion, left to right, like the game places them. */
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-section--board .hs-bgg-m {
+		animation: hs-bgg-deal .42s cubic-bezier(.16, 1, .3, 1) both;
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-section--board .hs-bgg-m:nth-child(2) {
+		animation-delay: .06s;
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-section--board .hs-bgg-m:nth-child(3) {
+		animation-delay: .12s;
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-section--board .hs-bgg-m:nth-child(4) {
+		animation-delay: .18s;
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-section--board .hs-bgg-m:nth-child(5) {
+		animation-delay: .24s;
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-section--board .hs-bgg-m:nth-child(6) {
+		animation-delay: .3s;
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-section--board .hs-bgg-m:nth-child(7) {
+		animation-delay: .36s;
+	}
+
+	/* A filter or page swapped in place: the new games rise in, the first ones one after another. */
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-body.is-entering .hs-bgg__list > li {
+		animation: hs-bgg-rise .32s cubic-bezier(.16, 1, .3, 1) both;
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-body.is-entering .hs-bgg__list > li:nth-child(2) {
+		animation-delay: .05s;
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-body.is-entering .hs-bgg__list > li:nth-child(3) {
+		animation-delay: .1s;
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-body.is-entering .hs-bgg__list > li:nth-child(n + 4) {
+		animation-delay: .15s;
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-drop[open] .hs-bgg-drop__list {
+		animation: hs-bgg-pop .16s cubic-bezier(.16, 1, .3, 1) both;
 	}
 }
 

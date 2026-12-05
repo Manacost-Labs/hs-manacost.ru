@@ -50,6 +50,8 @@ final class HS_BG_Games_Page {
 		// After tdc_template_include (99), like the category pages.
 		add_filter( 'template_include', array( self::class, 'template' ), 100 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
+		// The band art is the largest paint: fetched before the theme's stylesheets are parsed.
+		add_action( 'wp_head', array( self::class, 'preload' ), 2 );
 		HS_BG_Games_Seo::register();
 		// The site lightbox opens full cards on the feed and game pages too, not only on posts.
 		add_filter( 'hs_manacost_lightbox_should_enqueue', static fn( $enqueue ): bool => (bool) $enqueue || self::current() > 0 );
@@ -275,6 +277,26 @@ final class HS_BG_Games_Page {
 	/** Markup built in prepare(), escaped while building. */
 	public static function body(): string {
 		return self::$body ?? '';
+	}
+
+	/** Preload of the heading band art (the LCP image) on the feed and game pages. */
+	public static function preload(): void {
+		if ( self::current() < 1 ) {
+			return;
+		}
+		$game = self::current_game();
+		if ( null !== $game ) {
+			printf( '<link rel="preload" as="image" href="%s" fetchpriority="high">' . "\n", esc_url( HS_BG_Games_Render::hero_art( $game ) ) );
+			return;
+		}
+		if ( ! self::is_game_request() ) {
+			$small = self::asset( 'masthead-820.webp' );
+			printf(
+				'<link rel="preload" as="image" href="%1$s" imagesrcset="%2$s" imagesizes="(max-width: 767px) 100vw, 900px" fetchpriority="high">' . "\n",
+				esc_url( $small ),
+				esc_attr( esc_url( $small ) . ' 820w, ' . esc_url( self::asset( 'masthead-1640.webp' ) ) . ' 1640w' )
+			);
+		}
 	}
 
 	/** Scoped styles and scripts on the feed, game pages and articles with an embedded game. */

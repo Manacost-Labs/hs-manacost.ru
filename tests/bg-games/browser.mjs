@@ -26,6 +26,7 @@ page.on('pageerror', e => report.errors.push(e.message));
 const response = await page.goto(`${base}/battleground/games/`);
 check(response.status() === 200, 'Feed answers 200');
 check((await page.title()).startsWith('Сборки и финальные столы Полей сражений'), 'Feed title names builds and final boards');
+check(await page.locator('link[rel="preload"][as="image"][imagesrcset*="masthead-1640.webp"]').count() === 1, 'The feed preloads its band art');
 // The SEO plugin hooks its head on template_redirect (priority 10), as IndexPilot does on production.
 const head = () => page.evaluate(() => ({
 	marker: document.head.innerHTML.includes('<!-- IndexPilot fixture -->'),
@@ -226,6 +227,11 @@ check(await page.locator('.hs-bgg-head .hs-bgg-button--ghost').getAttribute('rel
 const gameBand = await page.locator('.hs-bgg-head--game').evaluate(el => ({ width: el.getBoundingClientRect().width, content: document.querySelector('.td-main-content-wrap .td-container').getBoundingClientRect().width, title: getComputedStyle(el.querySelector('.hs-bgg-head__title')).color, art: el.querySelector('.hs-bgg-head__art').naturalWidth > 0 }));
 check(gameBand.width > gameBand.content && gameBand.title === 'rgb(255, 255, 255)' && gameBand.art, 'Game page opens with the heading band of the feed: ' + JSON.stringify(gameBand));
 check(await page.locator('.hs-bgg-section--board .hs-bgg-table').evaluate(el => getComputedStyle(el).borderTopLeftRadius) === '16px', 'The final board sits on its own surface');
+const motion = await page.evaluate(() => ({ deal: getComputedStyle(document.querySelector('.hs-bgg-section--board .hs-bgg-m')).animationName, preload: [...document.querySelectorAll('link[rel="preload"][as="image"]')].map(link => link.getAttribute('href')) }));
+check(motion.deal === 'hs-bgg-deal' && motion.preload.some(href => href.includes('/512x/')), 'The final board is dealt in and the band art is preloaded: ' + JSON.stringify(motion));
+await page.emulateMedia({ reducedMotion: 'reduce' });
+check(await page.locator('.hs-bgg-section--board .hs-bgg-m').first().evaluate(el => getComputedStyle(el).animationName) === 'none', 'No dealing animation for reduced motion');
+await page.emulateMedia({ reducedMotion: 'no-preference' });
 await page.locator('.hs-bgg-steps a').nth(3).click();
 await page.waitForFunction(() => location.hash === '#tier-4');
 check(true, 'A tier shield jumps to its tier');
@@ -261,6 +267,7 @@ await touch.locator('.hs-bgg-head').scrollIntoViewIfNeeded();
 await touch.screenshot({ path: `${shots}/view-feed-phone.png` });
 await touch.goto(`${base}/battleground/games/${fixture.first.slice(0, 8)}/`);
 check(await overflow(touch) <= 0, 'Game page fits a phone');
+check(await touch.locator('.hs-bgg-head__crumbs').evaluate(el => el.getBoundingClientRect().height <= 20 && el.scrollWidth >= el.clientWidth), 'Band crumbs stay on one line on a phone (no shift when the web font arrives)');
 await touch.locator('#stats').scrollIntoViewIfNeeded();
 await touch.screenshot({ path: `${shots}/view-stats-phone.png` });
 await touch.locator('#path').scrollIntoViewIfNeeded();

@@ -94,6 +94,9 @@
 			}
 			const next = document.importNode(fresh, true);
 			const referer = window.location.href;
+			// The new games rise in (games.css, off for reduced motion); the class goes after the last of them.
+			next.classList.add('is-entering');
+			window.setTimeout(() => next.classList.remove('is-entering'), 700);
 			body.replaceWith(next);
 			syncHead(doc);
 			if (push && url.href !== window.location.href) {
