@@ -36,6 +36,10 @@ final class HS_BG_Games_Page {
 		add_filter( 'pre_get_document_title', array( self::class, 'document_title' ), 1000 );
 		add_filter( 'aioseo_title', array( self::class, 'title' ), 1000 );
 		add_filter( 'aioseo_description', array( self::class, 'description' ), 1000 );
+		// IndexPilot prints title (also through wp_title for Newspaper), description, canonical and social tags.
+		add_filter( 'indexpilot_title', array( self::class, 'indexpilot_title' ), 20, 2 );
+		add_filter( 'indexpilot_description', array( self::class, 'indexpilot_description' ), 20, 2 );
+		add_filter( 'indexpilot_canonical', array( self::class, 'indexpilot_canonical' ), 20, 2 );
 		// Before the mirror filter (1000), which maps the mirror host back to the primary one.
 		add_filter( 'aioseo_canonical_url', array( self::class, 'canonical' ), 20 );
 		add_filter( 'aioseo_facebook_tags', array( self::class, 'social' ), 20 );
@@ -318,6 +322,42 @@ final class HS_BG_Games_Page {
 	 */
 	public static function document_title( $title ) {
 		return self::current() > 0 ? esc_html( (string) self::title( $title ) ) : $title;
+	}
+
+	/**
+	 * IndexPilot title; IndexPilot escapes it when printing.
+	 *
+	 * @param mixed $title   Resolved title.
+	 * @param mixed $context IndexPilot page context (unused: the route decides).
+	 * @return mixed
+	 */
+	public static function indexpilot_title( $title, $context = null ) {
+		unset( $context );
+		return self::current() > 0 ? self::title( $title ) : $title;
+	}
+
+	/**
+	 * IndexPilot description.
+	 *
+	 * @param mixed $description Resolved description.
+	 * @param mixed $context     IndexPilot page context (unused).
+	 * @return mixed
+	 */
+	public static function indexpilot_description( $description, $context = null ) {
+		unset( $context );
+		return self::description( $description );
+	}
+
+	/**
+	 * IndexPilot canonical.
+	 *
+	 * @param mixed $canonical Resolved canonical.
+	 * @param mixed $context   IndexPilot page context (unused).
+	 * @return mixed
+	 */
+	public static function indexpilot_canonical( $canonical, $context = null ) {
+		unset( $context );
+		return self::canonical( $canonical );
 	}
 
 	/**

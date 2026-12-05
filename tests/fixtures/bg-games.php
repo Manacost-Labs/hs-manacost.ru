@@ -264,6 +264,7 @@ unset($options[HS_BG_Games_Page::DISABLE_OPTION]);
 
 $wp_query = new WP_Query();
 check(HS_BG_Games_Page::title('Home') === 'Home' && HS_BG_Games_Page::canonical('https://x/') === 'https://x/', 'Filters ignore other pages');
+check(HS_BG_Games_Page::indexpilot_title('Site', null) === 'Site' && HS_BG_Games_Page::indexpilot_canonical('https://x/', null) === 'https://x/' && HS_BG_Games_Page::indexpilot_description('d', null) === 'd', 'IndexPilot filters ignore other pages');
 $wp_query->vars['hs_bg_games'] = 2;
 HS_BG_Games_Page::parse_query($wp_query);
 check(!$wp_query->is_home && !$wp_query->is_404, 'Feed is not home or 404');
@@ -276,6 +277,9 @@ $wp_query->vars['hs_bg_games'] = 1;
 check(HS_BG_Games_Page::robots(['noindex' => true]) === ['noindex' => true] && HS_BG_Games_Page::robots(['max-image-preview' => 'large']) === ['max-image-preview' => 'large'], 'First page keeps the site directives (a noindex staging stays noindex)');
 check(HS_BG_Games_Page::aioseo_robots(['noindex' => '']) === ['noindex' => ''], 'First page adds no AIOSEO noindex');
 check(HS_BG_Games_Page::document_title('Home') === esc_html((string) HS_BG_Games_Page::title('Home')), 'Core title is escaped');
+$context = (object) ['type' => 'home', 'subtype' => ''];
+check(HS_BG_Games_Page::indexpilot_title('Манакост Hearthstone', $context) === HS_BG_Games_Page::title('Home') && str_starts_with((string) HS_BG_Games_Page::indexpilot_title('Манакост Hearthstone', $context), 'Игры на Полях сражений'), 'IndexPilot title (Newspaper prints it through wp_title)');
+check(HS_BG_Games_Page::indexpilot_canonical('', $context) === 'https://hs-manacost.ru/battleground/games/' && str_starts_with((string) HS_BG_Games_Page::indexpilot_description('', $context), 'Лента свежих партий'), 'IndexPilot canonical and description');
 $wp_query->is_404 = true;
 check(HS_BG_Games_Page::title('Home') === 'Home' && HS_BG_Games_Page::canonical('https://x/') === 'https://x/' && HS_BG_Games_Page::body_class(['error404']) === ['error404'], 'A 404 answer keeps the 404 metadata');
 $wp_query->is_404 = false;
@@ -290,6 +294,7 @@ $wp_query->vars['hs_bg_game'] = 'ba83a873';
 check(HS_BG_Games_Page::current_game()['id'] === $game['id'], 'Game page finds its game by the short id');
 check(HS_BG_Games_Page::canonical('https://hs-manacost.ru/') === 'https://hs-manacost.ru/battleground/games/ba83a873/', 'Game page canonical');
 check(str_starts_with((string) HS_BG_Games_Page::title('Home'), 'Грибомант Флургл: путь к итоговому столу'), 'Game page title');
+check(HS_BG_Games_Page::indexpilot_canonical('', null) === 'https://hs-manacost.ru/battleground/games/ba83a873/' && str_starts_with((string) HS_BG_Games_Page::indexpilot_title('Site', null), 'Грибомант Флургл'), 'IndexPilot meta of a game page');
 check(isset(HS_BG_Games_Page::robots([])['noindex']) && HS_BG_Games_Page::aioseo_robots(['noindex' => ''])['noindex'] === 'noindex', 'Game pages are noindex, follow');
 $redirect = static function (string $uri): string {
     $_SERVER['REQUEST_URI'] = $uri;
