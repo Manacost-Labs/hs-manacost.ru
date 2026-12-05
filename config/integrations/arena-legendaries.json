@@ -1,7 +1,7 @@
 {
   "name": "arena-legendary-groups-dataset",
   "owner": "hs-arena-legendaries first-party MU plugin",
-  "purpose": "Arena legendary groups with win rate, pick rate, offer rate and score on /arena/legendary-groups/, refreshed without editorial work.",
+  "purpose": "Arena legendary groups with win rate and pick rate on /arena/legendary-groups/, refreshed without editorial work.",
   "direction": "outbound",
   "endpoints": {
     "dataset": "https://api.kolodahearthstone.com/datasets/hsreplay_arena_legendaries (first-party Data API, read through Manacost_Koloda_API; the path is allow-listed exactly)",

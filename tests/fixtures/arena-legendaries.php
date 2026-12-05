@@ -57,7 +57,10 @@ function selected($selected, $current, $display = true) { return (string) $selec
 function wp_strip_all_tags($text) { return trim(strip_tags((string) $text)); }
 function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
 function home_url($path = '') { return 'https://' . ($GLOBALS['home_host'] ?? 'hs-manacost.ru') . $path; }
-function plugin_dir_url($file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/' . basename(dirname($file)) . '/'; }
+function plugin_dir_url($file) { return str_replace(dirname(__DIR__, 2) . '/wordpress/mu-plugins', 'https://hs-manacost.ru/wp-content/mu-plugins', dirname($file)) . '/'; }
+class WP_Term { public function __construct(public string $name, public string $slug) {} }
+function get_category_by_slug($slug) { return $GLOBALS['categories'][$slug] ?? false; }
+function get_category_link($term) { return 'https://hs-manacost.ru/category/gajdy-hearthstone/' . $term->slug . '/'; }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_unslash($value) { return $value; }
 function wp_json_encode($data, $flags = 0) { return json_encode($data, $flags); }
@@ -179,8 +182,13 @@ check(count($damaged) === 8 && $last['id'] === 'OK_1' && $last['class'] === 'neu
 $GLOBALS['options'][HS_Arena_Legendaries_Sync::OPTION]['groups'] = $groups;
 
 // ---------- Markup ----------
+$GLOBALS['categories'] = ['arena-hearthstone' => new WP_Term('Арена', 'arena-hearthstone')];
 $html = HS_Arena_Legendaries_Render::page($groups, $read['fetched_at']);
-check(substr_count($html, '<h1') === 1 && str_contains($html, 'Легендарные группы на Арене</h1>'), 'One page heading');
+check(substr_count($html, '<h1') === 1 && str_contains($html, '<h1 class="hs-alg-band__title">Легендарные группы на Арене</h1>'), 'One page heading, in the band');
+check(str_contains($html, '<main id="hs-arena-legendaries" class="hs-alg"') && strpos($html, 'hs-alg-headwrap') < strpos($html, 'td-main-content-wrap'), 'Heading band above the content frame, like the category pages');
+check(str_contains($html, '<nav class="hs-alg-band__crumbs" aria-label="Вы здесь"><a href="https://hs-manacost.ru/">Главная</a><span class="hs-alg-band__sep" aria-hidden="true">›</span><a href="https://hs-manacost.ru/category/gajdy-hearthstone/arena-hearthstone/">Арена</a><span class="hs-alg-band__sep" aria-hidden="true">›</span><span aria-current="page">Легендарные группы</span></nav>'), 'Crumbs through the Arena rubric');
+check(str_contains($html, 'class="hs-alg-band__art" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp" srcset="https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp 700w, https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-1400.webp 1319w"'), 'The Arena art of the category pages');
+check(str_contains($html, '<b>7</b> групп</li>') && str_contains($html, 'обновлено <b><time datetime="2026-12-05T17:00:05+00:00">5 December, 17:00</time></b>'), 'Group count and collection time in the band');
 check(substr_count($html, '<li class="hs-alg-group"') === 7 && substr_count($html, '<h2 class="screen-reader-text"') === 7, 'Seven groups, each with a heading');
 check(strpos($html, 'id="hs-alg-BE_287"') < strpos($html, 'id="hs-alg-' . $groups[1]['id'] . '"'), 'Most picked first in the markup');
 check(str_contains($html, 'src="https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/BE_287.png" alt="Г&#039;уун, Рыцарь смерти"'), 'Russian card render with its name and class');
@@ -189,31 +197,35 @@ check(str_contains($html, 'class="hs-alg-tile hs-alg-tile--epic" href="https://a
 check(str_contains($html, 'src="https://art.hearthstonejson.com/v1/tiles/BE_283.webp"'), 'Tile art');
 check(str_contains($html, '<span class="hs-alg-tile__cost">4</span><span class="hs-alg-tile__name">Кровавое отродье</span>'), 'Cost and name on the tile');
 check(str_contains($html, '×2</span>'), 'Copies on the tile');
-check(str_contains($html, '<dd data-metric="winrate" class="is-good">60,8%</dd>') && str_contains($html, '<dd data-metric="pick">94,7%</dd>') && str_contains($html, '<dd data-metric="offer">2,5%</dd>') && str_contains($html, '<dd data-metric="score" class="is-good">54</dd>'), 'Four figures of the whole Arena, good ones marked');
-check(str_contains($html, '<dd data-metric="winrate" class="is-weak">0,0%</dd>') && str_contains($html, '<dd data-metric="score" class="is-weak">1,2</dd>'), 'Weak figures marked');
+check(str_contains($html, '<dt>Побед</dt><dd data-metric="winrate" class="is-good">60,8%</dd></div><div class="hs-alg-stat"><dt>Частота выбора</dt><dd data-metric="pick">94,7%</dd></div></dl>'), 'Win rate and pick rate of the whole Arena, good ones marked');
+check(!str_contains($html, 'data-metric="offer"') && !str_contains($html, 'data-metric="score"') && !str_contains($html, 'Оценка') && !str_contains($html, 'Частота предложения'), 'No offer rate or score on the page');
+check(str_contains($html, '<dd data-metric="winrate" class="is-weak">0,0%</dd>'), 'Weak win rate marked');
 $items = array_slice(explode('<li class="hs-alg-group"', $html), 1);
 check(count($items) === 7 && implode('', array_map(static fn(string $item): string => str_contains($item, 'loading="lazy"') ? 'L' : 'E', $items)) === 'EEEELLL', 'The first four groups load their images right away, the rest lazily');
-check(preg_match('/data-stats="([^"]+)"/', $html, $match) === 1 && json_decode(html_entity_decode($match[1]), true)['death-knight'][2] === 11.03, 'Class figures for the script');
+check(preg_match('/data-stats="([^"]+)"/', $html, $match) === 1 && json_decode(html_entity_decode($match[1]), true) === ['all' => [60.75, 94.7], 'death-knight' => [60.75, 94.7]], 'Only the shown figures go to the script, for the whole Arena and the class');
 check(str_contains($html, 'data-search="г&#039;уун гематург кровь вампира кровавое отродье"'), 'Search text in lower case');
-check(str_contains($html, 'data-marks="{&quot;winrate&quot;:[50,45],&quot;score&quot;:[40,10]}"'), 'Figure marks shared with the script');
+check(str_contains($html, 'data-marks="{&quot;winrate&quot;:[50,45]}"'), 'Win rate marks shared with the script');
 check(str_contains($html, 'placeholder="Найти карту: Г&#039;уун, Радж"'), 'Search examples are the two most picked');
 check(substr_count($html, 'class="hs-alg-class"') === 11 && str_contains($html, 'data-class="death-knight" aria-pressed="false" title="Рыцарь смерти"><img src="https://hs-manacost.ru/wp-content/mu-plugins/hs-arena-legendaries/classes/deathknight.webp"'), 'Eleven class buttons with icons');
 check(substr_count($html, 'data-controls hidden') === 2, 'Controls wait for the script');
-check(str_contains($html, "<option value=\"pick\" selected='selected'>Частота выбора</option>"), 'Pick rate is the default sort');
+check(str_contains($html, "<select data-sort><option value=\"pick\" selected='selected'>Частота выбора</option><option value=\"winrate\">Процент побед</option></select>"), 'Sorting by pick rate (default) or win rate');
 check(str_contains($html, 'Всего групп: <b>7</b>'), 'Group count');
-check(str_contains($html, 'Статистика от <time datetime="2026-12-05T17:00:05+00:00">'), 'Collection time');
-check(str_contains($html, 'href="https://hs-manacost.ru/arena-decks/"'), 'Link to the Arena decks');
 check(!str_contains(strtolower($html), 'hsreplay'), 'No third-party brand in the page');
 $evil = $groups;
 $evil[0]['name'] = '<script>alert(1)</script> & "x"';
 $evil[0]['cards'][0]['name'] = '"><img src=x>';
 $escaped = HS_Arena_Legendaries_Render::page($evil, 0);
 check(!str_contains($escaped, '<script>alert') && !str_contains($escaped, '"><img src=x>') && str_contains($escaped, '&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;x&quot;'), 'Names escaped');
-check(!str_contains($escaped, 'Статистика от'), 'No collection time when unknown');
+check(!str_contains($escaped, 'обновлено'), 'No collection time when unknown');
 $empty = HS_Arena_Legendaries_Render::page([], 0);
-check(str_contains($empty, 'Статистика загружается') && !str_contains($empty, 'hs-alg-grid') && !str_contains($empty, 'data-controls'), 'Empty state without controls');
-check(HS_Arena_Legendaries_Render::figure('winrate', 50.15) === '50,2%' && HS_Arena_Legendaries_Render::figure('pick', 66.55) === '66,6%', 'Half up like the script (50.15 is 50.1499… as a float)');
-check(HS_Arena_Legendaries_Render::figure('winrate', 52.049) === '52,0%' && HS_Arena_Legendaries_Render::figure('score', 54.0) === '54' && HS_Arena_Legendaries_Render::figure('score', 1.25) === '1,3' && HS_Arena_Legendaries_Render::figure('pick', null) === '—', 'Figure format');
+check(str_contains($empty, 'Статистика загружается') && str_contains($empty, 'href="https://hs-manacost.ru/arena-decks/"') && str_contains($empty, 'hs-alg-band__title') && !str_contains($empty, 'hs-alg-band__stats') && !str_contains($empty, 'hs-alg-grid') && !str_contains($empty, 'data-controls'), 'Empty state: band without counters, a way to the Arena decks, no controls');
+$GLOBALS['categories'] = [];
+check(str_contains(HS_Arena_Legendaries_Render::page($groups, 0), '<a href="https://hs-manacost.ru/">Главная</a><span class="hs-alg-band__sep" aria-hidden="true">›</span><span aria-current="page">Легендарные группы</span>'), 'Crumbs without a missing rubric');
+check(HS_Arena_Legendaries_Render::figure(50.15) === '50,2%' && HS_Arena_Legendaries_Render::figure(66.55) === '66,6%', 'Half up like the script (50.15 is 50.1499… as a float)');
+check(HS_Arena_Legendaries_Render::figure(52.049) === '52,0%' && HS_Arena_Legendaries_Render::figure(null) === '—', 'Figure format');
+foreach ([[1, 'группа'], [3, 'группы'], [7, 'групп'], [11, 'групп'], [21, 'группа'], [133, 'группы']] as [$number, $word]) {
+    check(HS_Arena_Legendaries_Render::plural($number, 'группа', 'группы', 'групп') === $word, 'Plural for ' . $number);
+}
 
 // ---------- Routing ----------
 check(HS_Arena_Legendaries_Page::matches('/arena/legendary-groups/') && HS_Arena_Legendaries_Page::matches('/arena/legendary-groups'), 'Page path');

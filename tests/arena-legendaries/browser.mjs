@@ -51,13 +51,24 @@ if (canonical) {
 }
 check(await page.locator('link[rel="preconnect"][href="https://art.hearthstonejson.com"]').count() >= 1, 'Early connection to the card art host');
 
+// Heading band like the category pages: Arena art, crumbs, white title, counters, across the content width.
+const band = page.locator('.hs-alg-band');
+check(await band.locator('.hs-alg-band__crumbs a').first().textContent() === 'Главная' && await band.locator('[aria-current="page"]').textContent() === 'Легендарные группы', 'Crumbs in the band');
+check(await band.locator('.hs-alg-band__art').evaluate(img => img.complete && img.naturalWidth >= 700 && new URL(img.currentSrc).pathname.startsWith('/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-')), 'The Arena art of the category pages loads');
+check(await band.locator('h1').evaluate(h1 => getComputedStyle(h1).color) === 'rgb(255, 255, 255)', 'White title on the dark band');
+check((await band.locator('.hs-alg-band__stats').textContent()).includes('7 групп'), 'Group count in the band');
+const bandBox = await band.boundingBox();
+const gridBox = await page.locator('.hs-alg-grid').boundingBox();
+check(bandBox.width >= gridBox.width && bandBox.y + bandBox.height <= gridBox.y, 'Band above the list, at least as wide');
+
 // Server-rendered list and controls revealed by the script.
 check(await groups.count() === 7 && (await names())[0] === "Г'уун", 'Seven groups, most picked first');
 check(await page.locator('.hs-alg-bar').isVisible() && await page.locator('.hs-alg-tools').isVisible(), 'Filters shown once the script runs');
 check((await count()).trim() === 'Всего групп: 7', 'Group count');
 const guun = groups.first();
 check(await guun.locator('.hs-alg-tile').count() === 3 && (await guun.locator('.hs-alg-tile__name').allTextContents()).join('|') === 'Гематург|Кровь вампира|Кровавое отродье', 'Included cards cheapest first');
-check(JSON.stringify(await guun.locator('dd').allTextContents()) === JSON.stringify(['60,8%', '94,7%', '2,5%', '54']), 'Figures of the whole Arena');
+check(JSON.stringify(await guun.locator('dd').allTextContents()) === JSON.stringify(['60,8%', '94,7%']) && JSON.stringify(await guun.locator('dt').allTextContents()) === JSON.stringify(['Побед', 'Частота выбора']), 'Win rate and pick rate of the whole Arena');
+check(await page.locator('[data-metric="offer"], [data-metric="score"]').count() === 0 && !(await page.locator('#hs-arena-legendaries').textContent()).includes('Оценка'), 'No offer rate or score on the page');
 const serverFigures = await page.locator('.hs-alg-group dd').allTextContents();
 check(await guun.locator('dd[data-metric="winrate"]').getAttribute('class') === 'is-good', 'Good win rate marked');
 const columns = await page.locator('.hs-alg-group').evaluateAll(items => new Set(items.slice(0, 4).map(item => Math.round(item.getBoundingClientRect().top))).size);
@@ -71,12 +82,12 @@ check(JSON.stringify(await names()) === JSON.stringify(['Радж', 'Сэр Фи
 check((await count()).trim() === 'Найдено: 3 группы из 7', 'Count of the filtered list');
 check(await page.evaluate(() => location.hash) === '#class=paladin', 'Choice kept in the address');
 // 50.15 is 50.1499… as a float: the script rounds half up like the server.
-check(await groups.nth(2).locator('dd[data-metric="winrate"]').textContent() === '50,2%', 'Class figures rounded like the server');
+check(await groups.nth(2).locator('dd[data-metric="winrate"]').textContent() === '50,2%', 'Paladin figures (К\'Тун 50,2%, not 53,4% of the whole Arena), rounded like the server');
 await page.evaluate(() => { location.hash = 'hs-alg-BE_004'; });
 await page.waitForTimeout(100);
 check(await page.locator('.hs-alg-class[data-class="paladin"]').getAttribute('aria-pressed') === 'true' && await groups.count() === 3, 'An anchor in the address keeps the chosen class');
 await page.locator('.hs-alg-class[data-class="death-knight"]').click();
-check(JSON.stringify(await guun.locator('dd').allTextContents()) === JSON.stringify(['60,8%', '94,7%', '11,0%', '54']), 'Class figures replace the whole Arena ones');
+check(JSON.stringify(await names()) === JSON.stringify(["Г'уун", "К'Тун, Око Империи"]), 'Another class replaces the first one');
 await page.locator('.hs-alg-class[data-class="death-knight"]').click();
 check(await groups.count() === 7 && await page.locator('.hs-alg-class--all').getAttribute('aria-pressed') === 'true', 'Pressing the chosen class again shows every class');
 check(JSON.stringify(await page.locator('.hs-alg-group dd').allTextContents()) === JSON.stringify(serverFigures), 'Back on every class the script prints exactly the server figures');
@@ -100,9 +111,9 @@ check(await page.evaluate(() => location.hash) === '#sort=winrate&order=asc', 'S
 
 // A shared link restores the choice.
 await page.goto('about:blank');
-await page.goto(`${base}${path}#class=shaman&sort=offer&q=${encodeURIComponent('финли')}`);
+await page.goto(`${base}${path}#class=shaman&sort=winrate&q=${encodeURIComponent('финли')}`);
 await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group:not([hidden])').length === 1);
-check((await names())[0] === 'Сэр Финли Бесстрашный' && await page.locator('select[data-sort]').inputValue() === 'offer' && await page.locator('input[data-query]').inputValue() === 'финли', 'Shared link opens the same view');
+check((await names())[0] === 'Сэр Финли Бесстрашный' && await page.locator('select[data-sort]').inputValue() === 'winrate' && await page.locator('input[data-query]').inputValue() === 'финли', 'Shared link opens the same view');
 check(await page.locator('.hs-alg-class[data-class="shaman"]').getAttribute('aria-pressed') === 'true', 'Shared class pressed');
 
 // Card preview and lightbox.

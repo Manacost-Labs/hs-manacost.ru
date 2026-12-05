@@ -1,21 +1,23 @@
 # Arena legendary groups page
 
 `wordpress/mu-plugins/hs-arena-legendaries.php` serves `/arena/legendary-groups/`: every
-legendary group of the current Arena with the cards that come with it and four figures —
-«Побед» (win rate), «Частота выбора» (pick rate when offered), «Частота предложения»
-(offer rate) and «Оценка» (score). The statistics come from the first-party Data API and
-refresh by themselves every hour.
+legendary group of the current Arena with the cards that come with it and two figures —
+«Побед» (win rate) and «Частота выбора» (pick rate when offered). The statistics come from
+the first-party Data API and refresh by themselves every hour. The dataset also carries the
+offer rate and a score; they are stored but deliberately not shown (owner decision,
+2026-12-05) — `HS_Arena_Legendaries_Render::FIGURES` decides what the page prints.
 
-- Heading, one paragraph about the mechanic, the collection time and a link to
-  `/arena-decks/`.
+- Heading band like the category pages and «Игры на Полях сражений»: the Arena rubric art
+  (`hs-manacost-category-archive/art/gurubashi-*.webp`), crumbs «Главная › Арена ›
+  Легендарные группы», title, one line, the group count and the collection time.
 - Filters: «Все» and eleven class icons (the pressed class again returns to every class),
-  a search over the legendary and its included cards («ё» = «е», any case), sorting by any
-  of the four figures in either direction and the group count. The choice lives in the
+  a search over the legendary and its included cards («ё» = «е», any case), sorting by pick
+  rate or win rate in either direction and the group count. The choice lives in the
   address hash (`#class=mage&sort=winrate&order=asc&q=…`), so a link opens the same view.
 - A group: the Russian card render on its faded art, «Карты в группе» as deck-list tiles
-  (cost in a rarity gem, name, copies), and the four figures. A win rate from 50% and a
-  score from 40 are green, below 45% and 10 red (`HS_Arena_Legendaries_Render` constants,
-  shared with the script through `data-marks`).
+  (cost in a rarity gem, name, copies), and the two figures. A win rate from 50% is green,
+  below 45% red (`HS_Arena_Legendaries_Render` constants, shared with the script through
+  `data-marks`). Both sides round half up to one decimal (50.15 → 50,2%).
 - With a class chosen, only that class's legendaries and the neutral ones offered to it are
   shown, with that class's figures.
 - Mouse hover or keyboard focus on a tile shows the rendered card; a click opens the card in

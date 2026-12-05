@@ -12,7 +12,8 @@
 		return;
 	}
 
-	const METRICS = { winrate: 0, pick: 1, offer: 2, score: 3 };
+	// Positions in data-stats, as render.php prints them (HS_Arena_Legendaries_Render::FIGURES).
+	const METRICS = { winrate: 0, pick: 1 };
 	const SORTS = Object.keys(METRICS);
 	let marks = {};
 	try {
@@ -53,12 +54,9 @@
 	// most two decimals, so the nudge never moves any other value.
 	const tenths = (value) => Math.round(value * 10 + 1e-7) / 10;
 
-	function figure(metric, value) {
+	function figure(value) {
 		if (typeof value !== 'number' || !Number.isFinite(value)) {
 			return '—';
-		}
-		if (metric === 'score') {
-			return String(tenths(value)).replace('.', ',');
 		}
 		return `${tenths(value).toFixed(1).replace('.', ',')}%`;
 	}
@@ -129,7 +127,7 @@
 			Object.entries(METRICS).forEach(([metric, position]) => {
 				const cell = group.cells[metric];
 				if (cell) {
-					cell.textContent = figure(metric, bucket[position]);
+					cell.textContent = figure(bucket[position]);
 					mark(cell, metric, bucket[position]);
 				}
 			});
