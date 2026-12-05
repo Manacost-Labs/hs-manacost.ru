@@ -3,12 +3,14 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "wordpress/mu-plugins/manacost-performance-optimizer.php"
+ARTICLE_COVER = PLUGIN.with_name("manacost-article-cover.php")
 PHP_BINARY = shutil.which("php") or "/usr/bin/php"
 FONT_MARKUP = (
     '<link rel="preconnect" href="https://fonts.googleapis.com">',
@@ -51,6 +53,8 @@ class PerformanceOptimizerFontsTest(unittest.TestCase):
         front_page: bool = True,
         user_agent: str = "",
         page: str = PAGE,
+        uploads: str = "",
+        paged: bool = False,
     ) -> str:
         constants = ""
         if legacy_font_trim is not None:
@@ -73,6 +77,9 @@ class PerformanceOptimizerFontsTest(unittest.TestCase):
         function is_trackback() {{ return false; }}
         function is_front_page() {{ return {json.dumps(front_page)}; }}
         function is_home() {{ return {json.dumps(front_page)}; }}
+        function is_paged() {{ return {json.dumps(paged)}; }}
+        function wp_get_upload_dir() {{ return ["basedir" => {json.dumps(uploads)}]; }}
+        function trailingslashit($dir) {{ return rtrim($dir, "/") . "/"; }}
         function wp_is_mobile() {{ return {json.dumps(mobile)}; }}
         function home_url() {{ return 'https://hs-manacost.ru'; }}
         function wp_parse_url($url, $component = -1) {{ return parse_url($url, $component); }}
@@ -80,6 +87,7 @@ class PerformanceOptimizerFontsTest(unittest.TestCase):
         function sanitize_text_field($value) {{ return trim(strip_tags($value)); }}
         function esc_url($value) {{ return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }}
         function esc_attr($value) {{ return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }}
+        require {json.dumps(str(ARTICLE_COVER))};
         require {json.dumps(str(PLUGIN))};
         $_SERVER['REQUEST_URI'] = {json.dumps(request_uri)};
         $_SERVER['HTTP_USER_AGENT'] = {json.dumps(user_agent)};
@@ -144,6 +152,56 @@ class PerformanceOptimizerFontsTest(unittest.TestCase):
         self.assertIn('alt="Первая статья"', result)
         self.assertIn('loading="eager" fetchpriority="high"', result)
         self.assertNotIn('data-bg="https://hs-manacost.ru/wp-content/uploads/2026/09/first-', result)
+
+    def test_home_grid_shares_prepared_mobile_source_with_preload(self) -> None:
+        base_url = "https://hs-manacost.ru/wp-content/uploads/2026/12/"
+        grid = '<div class="td-big-grid-flex">'
+        for name in ("lead", "second", "third"):
+            grid += (
+                f'<a class="td-image-wrap" href="/{name}/" title="Обложка">'
+                f'<span class="entry-thumb" data-bg="{base_url}{name}-1068x542.png"></span></a>'
+            )
+        page = PAGE.replace("</body>", grid + "</div></body>")
+
+        with tempfile.TemporaryDirectory() as uploads:
+            folder = Path(uploads) / "2026/12"
+            folder.mkdir(parents=True)
+            for name in ("lead", "second", "third"):
+                compact = folder / f"{name}-696x353.manacost-mobile-v1.png"
+                compact.write_bytes(b"fixture")
+                compact.with_suffix(".png.webp").write_bytes(b"fixture")
+
+            result = self.render_page(uploads=uploads, page=page)
+            for name in ("lead", "second"):
+                self.assertIn(f'srcset="{base_url}{name}-696x353.manacost-mobile-v1.png"', result)
+                self.assertIn(f'src="{base_url}{name}-1068x542.png"', result)
+            self.assertIn(
+                'id="manacost-lcp-preload-mobile" rel="preload" as="image" media="(max-width: 767px)" '
+                f'href="{base_url}lead-696x353.manacost-mobile-v1.png"',
+                result,
+            )
+            self.assertNotIn(f'href="{base_url}second-696x353', result)
+            self.assertNotIn("third-696x353.manacost-mobile-v1.png", result)
+            self.assertEqual(result.count('class="manacost-lcp-picture"'), 2)
+            self.assertIn('alt="Обложка"', result)
+
+            signed_in = self.render_page(uploads=uploads, page=page, logged_in=True)
+            self.assertIn(f'href="{base_url}lead-696x353.png"', signed_in)
+            self.assertIn(f'srcset="{base_url}lead-696x353.png"', signed_in)
+            self.assertIn(f'srcset="{base_url}second-696x353.png"', signed_in)
+            self.assertNotIn("manacost-mobile-v1.png", signed_in)
+
+            (folder / "lead-696x353.manacost-mobile-v1.png.webp").unlink()
+            (folder / "second-696x353.manacost-mobile-v1.png").unlink()
+            result = self.render_page(uploads=uploads, page=page)
+            self.assertIn(f'href="{base_url}lead-696x353.png"', result)
+            self.assertIn(f'srcset="{base_url}second-696x353.png"', result)
+            self.assertNotIn("manacost-mobile-v1.png", result)
+
+            (folder / "lead-696x353.manacost-mobile-v1.png.webp").write_bytes(b"fixture")
+            paged = self.render_page(uploads=uploads, page=page, request_uri="/page/2/", paged=True)
+            self.assertIn(f'srcset="{base_url}lead-696x353.png"', paged)
+            self.assertNotIn("manacost-mobile-v1.png", paged)
 
     def test_paged_grid_uses_mobile_crop_for_webp_in_escaped_inline_style(self) -> None:
         base = 'https://hs-manacost.ru/wp-content/uploads/2026/11/shpipn'

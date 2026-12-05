@@ -366,8 +366,8 @@ final class Manacost_Performance_Optimizer {
 		}
 
 		$lcp_url    = '';
-		$html       = self::promote_home_grid_cards( $html, $lcp_url );
-		$mobile_url = self::mobile_size_url( $lcp_url );
+		$mobile_url = '';
+		$html       = self::promote_home_grid_cards( $html, $lcp_url, $mobile_url );
 
 		if ( '' === $lcp_url ) {
 			$html = self::promote_first_listing_thumbnail( $html, $lcp_url );
@@ -397,35 +397,45 @@ final class Manacost_Performance_Optimizer {
 	/**
 	 * Converts the first two homepage grid backgrounds into discoverable images.
 	 *
-	 * @param string $html    Rendered page HTML.
-	 * @param string $lcp_url Selected LCP URL, populated by reference.
+	 * @param string $html       Rendered page HTML.
+	 * @param string $lcp_url    First desktop source, also used for preload.
+	 * @param string $mobile_lcp First mobile source, also used for preload.
 	 * @return string
 	 */
-	private static function promote_home_grid_cards( string $html, string &$lcp_url ): string {
+	private static function promote_home_grid_cards( string $html, string &$lcp_url, string &$mobile_lcp ): string {
 		$grid_offset = stripos( $html, 'td-big-grid-flex' );
 		if ( false === $grid_offset ) {
 			return $html;
 		}
 
-		$before = substr( $html, 0, $grid_offset );
-		$grid   = substr( $html, $grid_offset );
-		$seen   = 0;
+		$before      = substr( $html, 0, $grid_offset );
+		$grid        = substr( $html, $grid_offset );
+		$seen        = 0;
+		$use_compact = class_exists( Manacost_Article_Cover::class ) && ! is_user_logged_in() && is_front_page() && ! is_paged();
 
 		$grid = preg_replace_callback(
 			'#(<a\b(?=[^>]*\bclass=["\'][^"\']*\btd-image-wrap\b)[^>]*>)(\s*)(<span\b(?=[^>]*\bclass=["\'][^"\']*\bentry-thumb\b)[^>]*>)(\s*</span>)(\s*</a>)#i',
-			static function ( array $matches ) use ( &$seen, &$lcp_url ): string {
+			static function ( array $matches ) use ( &$seen, &$lcp_url, &$mobile_lcp, $use_compact ): string {
 				$desktop_url = self::image_url_from_tag( $matches[3] );
 				if ( '' === $desktop_url ) {
 					return $matches[0];
 				}
 
 				$mobile_url = self::mobile_size_url( $desktop_url );
-				$alt        = self::extract_attr( $matches[1], 'title' );
-				$is_first   = 0 === $seen;
+				if ( $use_compact && $mobile_url !== $desktop_url ) {
+					$compact = Manacost_Article_Cover::compact_cover_url( $mobile_url );
+					if ( '' !== $compact ) {
+						$mobile_url = $compact;
+					}
+				}
+
+				$alt      = self::extract_attr( $matches[1], 'title' );
+				$is_first = 0 === $seen;
 				$seen++;
 
 				if ( $is_first ) {
-					$lcp_url = $desktop_url;
+					$lcp_url    = $desktop_url;
+					$mobile_lcp = $mobile_url;
 				}
 
 				$thumb = '<span class="entry-thumb td-thumb-css manacost-lcp-thumb">'
