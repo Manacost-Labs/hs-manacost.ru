@@ -2,14 +2,15 @@
 
 `wordpress/mu-plugins/hs-bg-games.php` serves two kinds of pages:
 
-- `/battleground/games/` — a feed of recent complete Battlegrounds games: the hero,
-  the final board on a dark table panel and the chronomal (timewarped) picks as art
-  tiles. Ten games per page (`/battleground/games/page/N/`, `noindex, follow`); the
-  first page is indexable with a self canonical. The whole card opens the game page.
+- `/battleground/games/` — a feed of recent complete Battlegrounds games: the hero with
+  rating and minion type badges, the final board on a transparent background and the
+  chronomal (timewarped) picks as art tiles. Ten games per page
+  (`/battleground/games/page/N/`, `noindex, follow`); the first page keeps the site's
+  robots with a self canonical. The «Путь к столу» button opens the game page.
 - `/battleground/games/{first 8 characters of the review id}/` — the game page:
-  chronomal picks as rendered cards, the final board and the path to it — the board,
-  chronomal picks and purchases on every tavern tier — plus a link to the Firestone
-  replay. Game pages are `noindex, follow` because a game leaves the stored window
+  chronomal picks as rendered cards, the final board and the path to it: tavern tier
+  shields lead to every tier, each with its board, chronomal picks and purchases as
+  round portraits with copies; plus a link to the Firestone replay. Game pages are `noindex, follow` because a game leaves the stored window
   (newest 60) after a few days; afterwards its URL answers 404.
 
 ## Data flow
@@ -34,7 +35,15 @@ The board on a tier is the last board snapshot inside that tier's turns. Minion 
 follow `Zulut30/buildbgframe`: HearthSim Joust sprites (frame, golden frame, taunt,
 divine shield, legendary dragon, deathrattle/venom/trigger icons) over an oval portrait
 from `art.hearthstonejson.com/v1/256x/`, numbers in a digits-only subset of the Belwe
-font already shipped with `koloda-content-shortcodes`.
+font already shipped with `koloda-content-shortcodes`. Art is cropped past the white margins
+some HearthstoneJSON art has.
+
+Hover, keyboard focus or a tap on a minion, chronomal card or purchase shows its rendered
+card (`games.js`, `art.hearthstonejson.com/v1/bgs/latest/ruRU/256x/{id}.png`); golden
+minions show their normal card through the catalog's golden variants. Other game assets:
+tavern tier shields are copies of `wordpress/plugins/hs-tooltip/bg_icon/tier{N}.png`, the
+rating crown is the Battlegrounds emblem from Hearthstone Wiki used as a mask, and a minion
+type badge shows the reference minion Firestone uses for that type.
 
 ## Operations
 
