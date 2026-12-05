@@ -71,7 +71,7 @@ class BattlegroundsGamesTest(unittest.TestCase):
         self.assertIn("https:\\/\\/art\\.hearthstonejson\\.com\\/", source)
 
     def test_page_never_calls_the_provider(self):
-        for name in ("page.php", "render.php", "path.php", "token.php", "charts.php", "figures.php", "filters.php", "seo.php", "embed.php", "share-image.php"):
+        for name in ("page.php", "render.php", "path.php", "token.php", "charts.php", "figures.php", "meta.php", "filters.php", "seo.php", "embed.php", "share-image.php"):
             source = (PLUGIN / name).read_text(encoding="utf-8")
             self.assertNotIn("Manacost_Koloda_API", source, name)
             self.assertNotIn("wp_remote_", source, name)

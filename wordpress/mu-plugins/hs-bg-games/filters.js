@@ -33,10 +33,15 @@
 		}
 	};
 
-	// Title, canonical and robots follow the shown selection.
+	// Title, canonical, robots, description and the band's heading follow the shown selection.
 	function syncHead(doc) {
 		document.title = doc.title;
-		['link[rel="canonical"]', 'meta[name="robots"]'].forEach((selector) => {
+		const band = doc.querySelector('#hs-bg-games .hs-bgg-head__text');
+		const shownBand = root.querySelector('.hs-bgg-head__text');
+		if (band && shownBand) {
+			shownBand.replaceWith(document.importNode(band, true));
+		}
+		['link[rel="canonical"]', 'meta[name="robots"]', 'meta[name="description"]'].forEach((selector) => {
 			const fresh = doc.querySelector(selector);
 			const current = document.querySelector(selector);
 			if (fresh && current) {

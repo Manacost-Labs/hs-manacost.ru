@@ -25,7 +25,7 @@ page.on('pageerror', e => report.errors.push(e.message));
 // Feed.
 const response = await page.goto(`${base}/battleground/games/`);
 check(response.status() === 200, 'Feed answers 200');
-check((await page.title()).startsWith('Игры на Полях сражений'), 'Feed title');
+check((await page.title()).startsWith('Сборки и финальные столы Полей сражений'), 'Feed title names builds and final boards');
 // The SEO plugin hooks its head on template_redirect (priority 10), as IndexPilot does on production.
 const head = () => page.evaluate(() => ({
 	marker: document.head.innerHTML.includes('<!-- IndexPilot fixture -->'),
@@ -36,9 +36,12 @@ const head = () => page.evaluate(() => ({
 	twitterTitle: document.querySelector('meta[name="twitter:title"]')?.content || '',
 }));
 const feedHead = await head();
-check(feedHead.marker && feedHead.canonical.length === 1 && feedHead.canonical[0] === `${base}/battleground/games/` && feedHead.description.startsWith('Лента свежих партий'), 'SEO plugin prints the feed canonical and description');
-check(feedHead.ogTitle.startsWith('Игры на Полях сражений') && feedHead.twitterTitle === feedHead.ogTitle && feedHead.ogDescription.startsWith('Лента свежих партий'), 'Social title and description of the feed, not the home page');
-check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Игры на Полях сражений', 'One page heading');
+check(feedHead.marker && feedHead.canonical.length === 1 && feedHead.canonical[0] === `${base}/battleground/games/` && feedHead.description.startsWith('Финальные столы сильных игроков'), 'SEO plugin prints the feed canonical and description');
+check(feedHead.ogTitle.startsWith('Сборки и финальные столы') && feedHead.twitterTitle === feedHead.ogTitle && feedHead.ogDescription.startsWith('Финальные столы сильных игроков'), 'Social title and description of the feed, not the home page');
+check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Финальные столы на Полях сражений', 'One page heading');
+const builds = await page.evaluate(() => ({ title: document.querySelector('#meta h2')?.textContent || '', rows: document.querySelectorAll('#meta .hs-bgg-meta__table tbody tr').length, links: [...document.querySelectorAll('#meta .hs-bgg-meta__table a')].map(a => a.getAttribute('href')), lead: document.querySelector('#meta .hs-bgg-meta__lead')?.textContent || '' }));
+check(builds.title.startsWith('Сборки') && builds.rows === 2 && builds.lead.includes('Чаще всего встречаются сборки через Мурлоков'), 'The feed shows the builds counted from its final boards: ' + JSON.stringify(builds));
+check(builds.links.length === 2 && builds.links.every(href => /\?type=(murloc|pirate)$/.test(href)), 'Each build with enough games links to its own page');
 check(await page.locator('.hs-bgg-head__art').evaluate(i => i.complete && i.naturalWidth > 0) && (await page.locator('.hs-bgg-head__stats').textContent()).includes('12 партий в ленте'), 'Heading band with art and archive size');
 check((await page.locator('.hs-bgg-head__crumbs').textContent()).replace(/\s+/g, ' ').includes('Главная') && !(await page.locator('.hs-bgg-head').textContent()).includes('средний рейтинг') && !(await page.locator('.hs-bgg-head').textContent()).includes('Наведите'), 'Heading band in the category style, without extra text');
 const band = await page.locator('.hs-bgg-head').evaluate(el => { const r = el.getBoundingClientRect(); const c = document.querySelector('.td-main-content-wrap .td-container').getBoundingClientRect(); return { width: r.width, content: c.width, radius: getComputedStyle(el).borderTopLeftRadius }; });
@@ -145,12 +148,14 @@ await page.evaluate(() => { window.hsBggSamePage = true; });
 await page.locator('.hs-bgg-filter').nth(1).getByRole('link', { name: /Пираты/ }).click();
 await page.waitForURL(/\?type=pirate$/);
 check(await page.locator('.hs-bgg-card').count() === fixture.pirates && (await page.locator('.hs-bgg-card__name').first().textContent()).includes("Кит'икс"), 'Type filter narrows the feed');
-check((await page.locator('meta[name="robots"]').getAttribute('content')).includes('noindex'), 'Filtered selection is noindex');
-check((await head()).canonical.join() === `${base}/battleground/games/`, 'Filtered selection points its canonical at the feed');
+check(!(await page.locator('meta[name="robots"]').getAttribute('content')).includes('noindex') && (await head()).canonical.join() === `${base}/battleground/games/?type=pirate`, 'A build with enough games is an indexable page with its own canonical');
+check((await page.locator('h1').textContent()).trim() === 'Сборка через Пиратов: финальные столы' && (await page.title()).startsWith('Сборка через Пиратов на Полях сражений'), 'The build page has its own heading and title, also after an in-place swap');
+check((await page.locator('#meta h2').textContent()).startsWith('Сборка через Пиратов'), 'The build page explains its build');
 check(await page.locator('.hs-bgg-opt.is-current').count() === 3 && (await page.locator('.hs-bgg-filters__summary').textContent()).includes(`Найдено ${fixture.pirates}`), 'Current options and the result count');
 await page.locator('.hs-bgg-filter').nth(2).getByRole('link', { name: /8\s000\+/ }).click();
 await page.waitForURL(/type=pirate&rating=8000$/);
 check(await page.locator('.hs-bgg-card').count() === fixture.pirates, 'Filters combine');
+check((await page.locator('meta[name="robots"]').getAttribute('content')).includes('noindex') && (await head()).canonical.join() === `${base}/battleground/games/`, 'Combined selections are noindex and point their canonical at the feed');
 check(await page.evaluate(() => window.hsBggSamePage === true), 'Filters change the feed without reloading the page');
 const focused = await page.evaluate(() => ({ tag: document.activeElement?.tagName, href: document.activeElement?.getAttribute('href') || '', inFilters: Boolean(document.activeElement?.closest('.hs-bgg-filters')), url: location.href }));
 check(focused.href.includes('rating=8000') && focused.inFilters, 'Focus stays on the chosen filter after the swap: ' + JSON.stringify(focused));
