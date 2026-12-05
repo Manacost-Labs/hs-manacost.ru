@@ -1,0 +1,89 @@
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import unittest
+from html.parser import HTMLParser
+
+ROOT = Path(__file__).resolve().parents[1]
+PLUGIN = ROOT / "wordpress/mu-plugins/umami-views.php"
+TRACKER = "https://hs-manacost.ru/mcv/script.js"
+WEBSITE = "abffad81-3558-4aa0-b264-3e605c7c1465"
+RENDER = """
+define('ABSPATH', '/');
+$hooks = [];
+function add_action($name, $handler, $priority = 10) { $GLOBALS['hooks'][$name][] = $handler; }
+function add_filter($name, $handler, $priority = 10) { add_action($name, $handler, $priority); }
+function wp_get_environment_type() { return $GLOBALS['argv'][2]; }
+function home_url() { return 'https://' . $GLOBALS['argv'][3]; }
+function is_admin() { return $GLOBALS['argv'][4] === 'admin'; }
+function wp_parse_url($url, $component) { return parse_url($url, $component); }
+function esc_url($value) { return htmlspecialchars($value, ENT_QUOTES); }
+function esc_attr($value) { return htmlspecialchars($value, ENT_QUOTES); }
+if (is_file($argv[1])) { require $argv[1]; }
+foreach ($hooks['wp_head'] ?? [] as $handler) { $handler(); }
+if (isset($argv[5])) {
+    $rules = [];
+    foreach ($hooks[$argv[5]] ?? [] as $handler) { $rules = $handler($rules); }
+    echo json_encode($rules);
+}
+"""
+
+
+def render(plugin=PLUGIN, environment="production", domain="hs-manacost.ru", context="public"):
+    return subprocess.check_output(
+        ["php", "-r", RENDER, str(plugin), environment, domain, context], text=True
+    )
+
+
+class Scripts(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.tags = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "script":
+            self.tags.append(dict(attrs))
+
+
+class UmamiViewsTest(unittest.TestCase):
+    def test_primary_frontend_loads_only_one_pageview_tracker(self):
+        plugin = Path(os.environ.get("UMAMI_VIEWS_TEST_PLUGIN", PLUGIN))
+        scripts = Scripts()
+        scripts.feed(render(plugin))
+        self.assertEqual(len(scripts.tags), 1, "expected exactly one tracker in wp_head")
+        tag = scripts.tags[0]
+        self.assertEqual(tag["src"], TRACKER)
+        self.assertEqual(tag["data-website-id"], WEBSITE)
+        self.assertEqual(tag["data-domains"], "hs-manacost.ru")
+        self.assertEqual(tag["data-exclude-search"], "true")
+        self.assertEqual(tag["data-exclude-hash"], "true")
+
+    def test_stage_mirror_and_admin_do_not_send_production_views(self):
+        plugin = Path(os.environ.get("UMAMI_VIEWS_TEST_PLUGIN", PLUGIN))
+        for scenario in (
+            ("staging", "hs-manacost.ru", "public"),
+            ("production", "test.hs-manacost.ru", "public"),
+            ("production", "hs-manacost.com", "public"),
+            ("production", "hs-manacost.ru", "admin"),
+        ):
+            with self.subTest(scenario=scenario):
+                self.assertEqual(render(plugin, *scenario), "")
+
+    def test_optimizers_do_not_delay_tracker_until_interaction(self):
+        plugin = Path(os.environ.get("UMAMI_VIEWS_TEST_PLUGIN", PLUGIN))
+        for hook, matches in (
+            ("rocket_delay_js_exclusions", lambda rule: re.search(rule, TRACKER)),
+            ("perfmatters_delay_js_exclusions", lambda rule: rule in TRACKER),
+        ):
+            with self.subTest(hook=hook):
+                rules = subprocess.check_output(
+                    ["php", "-r", RENDER, str(plugin), "staging", "hs-manacost.ru", "public", hook],
+                    text=True,
+                )
+                self.assertTrue(any(matches(rule) for rule in json.loads(rules)))
+
+
+if __name__ == "__main__":
+    unittest.main()

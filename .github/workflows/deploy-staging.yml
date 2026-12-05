@@ -56,15 +56,14 @@ jobs:
           fi
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
 
-      # A workflow_run deployment only starts after Quality passed `make check`
-      # for this exact SHA. The manual fallback has no such proof, so it checks.
+      # The staging analytics smoke uses the locked Playwright dependency.
       - uses: actions/setup-node@v4
-        if: github.event_name == 'workflow_dispatch'
         with:
           node-version: '22.22.2'
       - name: Install frontend build dependencies
-        if: github.event_name == 'workflow_dispatch'
         run: npm ci --ignore-scripts
+      # A workflow_run deployment only starts after Quality passed `make check`
+      # for this exact SHA. The manual fallback has no such proof, so it checks.
       - name: Install reader test dependencies
         if: github.event_name == 'workflow_dispatch'
         run: npm ci --prefix services/reader --ignore-scripts
@@ -129,6 +128,7 @@ jobs:
       - name: Verify staging and available RU proxies
         env:
           MANACOST_SKIP_NOVOSIBIRSK: ${{ inputs.skip_novosibirsk || vars.MANACOST_NSK_MAINTENANCE == 'true' }}
+          PLAYWRIGHT_EXECUTABLE_PATH: /usr/bin/chromium
         run: ./ops/smoke-check.sh staging
 
       - name: Record successful staging deployment

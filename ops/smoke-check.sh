@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
 mode="${1:-all}"
 case "$mode" in
   staging|production|all) ;;
@@ -128,6 +130,18 @@ check_staging() {
     fi
     check_edge "$domain" "${edge_ips[$index]}" "${edge_regions[$index]}" '401'
   done
+
+  local relative_plugin='wordpress/mu-plugins/umami-views.php'
+  local staged_plugin='/var/www/koloda/data/www/test-hs-manacost-wordpress/wp-content/mu-plugins/umami-views.php'
+  cmp "$repo_root/$relative_plugin" "$staged_plugin"
+  UMAMI_VIEWS_TEST_PLUGIN="$staged_plugin" python3 -B "$repo_root/tests/test_umami_views.py"
+  request 'hs-manacost.ru' "$origin_ip" '/mcv/script.js' '200' true
+  if [[ "$(header_value 'Content-Type')" != *javascript* ]]; then
+    echo 'FAIL: first-party Umami tracker is not JavaScript' >&2
+    return 1
+  fi
+  UMAMI_VIEWS_TEST_PLUGIN="$staged_plugin" UMAMI_VIEWS_TEST_SCRIPT="$temporary_directory/body" \
+    node "$repo_root/tests/umami-pageview-smoke.cjs"
 }
 
 check_pwa_icons() {
@@ -181,10 +195,35 @@ check_production_domain() {
     [[ "$ip" == "$origin_ip" ]] && insecure=true
     for _attempt in 1 2; do
       request "$domain" "$ip" '/' '200' "$insecure"
+      assert_umami_pageview_tag "$domain"
       request "$domain" "$ip" '/__manacost_header_check_missing__/' '404' "$insecure"
       request "$domain" "$ip" '/wp-content' '301' "$insecure"
     done
   done
+}
+
+assert_umami_pageview_tag() {
+  python3 - "$temporary_directory/body" "$1" <<'PY'
+from html.parser import HTMLParser
+from pathlib import Path
+import sys
+
+class Tracker(HTMLParser):
+    count = 0
+
+    def handle_starttag(self, tag, raw_attrs):
+        attrs = dict(raw_attrs)
+        if tag == "script" and "/mcv/script.js" in (attrs.get("src") or ""):
+            if attrs.get("type") not in (None, "text/javascript", "application/javascript"):
+                raise SystemExit("FAIL: the Umami tracker is not executable on page load")
+            self.count += 1
+
+parser = Tracker()
+parser.feed(Path(sys.argv[1]).read_text(encoding="utf-8"))
+expected = int(sys.argv[2] == "hs-manacost.ru")
+if parser.count != expected:
+    raise SystemExit(f"FAIL: {sys.argv[2]} rendered {parser.count} Umami trackers, expected {expected}")
+PY
 }
 
 if [[ "$mode" == staging || "$mode" == all ]]; then
