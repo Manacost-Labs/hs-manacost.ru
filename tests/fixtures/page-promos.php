@@ -53,13 +53,13 @@ function check(bool $condition, string $message): void {
     if (!$condition) { $GLOBALS['failures'][] = $message; }
 }
 
-// The requested sections, the Battlegrounds videos page the design started from and the timewarp tier list.
+// The requested sections (later additions: timewarp tier list, Arena legendary groups) and the Battlegrounds videos page the design started from.
 $expected = [
     '/hearthstone-top-decks/', '/viprazdel/', '/battleground/games/',
     '/category/polya-srazhenij/gajdy-geroi-polej-srazhenij/',
     '/category/polya-srazhenij/gajdy-po-strategijam-polej-srazhenij/',
     '/volnyj/', '/arena-decks/', '/vs-radar/', '/category/top-decks-article/', '/category/novosti/',
-    '/battleground/video/', '/battleground/timewarp/',
+    '/battleground/video/', '/battleground/timewarp/', '/arena/legendary-groups/',
 ];
 $paths = array_column(HS_Page_Promos_Pages::PAGES, 'path');
 sort($paths);

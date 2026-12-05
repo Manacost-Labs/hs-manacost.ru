@@ -38,6 +38,7 @@ final class HS_Page_Promos_Pages {
 		'alexstrasza'      => array( 'alexstrasza-700.webp', 700, 233, 'alexstrasza-1400.webp', 1042, 347 ),
 		'heroes'           => array( 'heroes-838.webp', 838, 216, 'heroes-1676.webp', 1676, 432 ),
 		'leeroy'           => array( 'leeroy-700.webp', 700, 233, 'leeroy-1400.webp', 1050, 350 ),
+		'kelthuzad'        => array( 'kelthuzad-700.webp', 700, 233, 'kelthuzad-1400.webp', 1024, 341 ),
 		'ysera'            => array( 'ysera-700.webp', 700, 233, 'ysera-1400.webp', 1018, 339 ),
 	);
 
@@ -71,6 +72,18 @@ final class HS_Page_Promos_Pages {
 			'cta'    => 'Смотреть колоды Арены',
 			'art'    => 'gurubashi',
 			'focus'  => 58,
+		),
+		'arena-legends' => array(
+			'path'   => '/arena/legendary-groups/',
+			'group'  => 'decks',
+			'label'  => 'Легендарные группы Арены',
+			'kicker' => 'Арена · статистика',
+			'title'  => 'Легендарные группы на Арене',
+			'text'   => 'Какую легендарку брать на Арене: процент побед, частота выбора и карты, которые приходят вместе с ней.',
+			'note'   => 'Фильтр по классу и поиск',
+			'cta'    => 'Выбрать легендарку',
+			'art'    => 'kelthuzad',
+			'focus'  => 65,
 		),
 		'deck-articles' => array(
 			'path'   => '/category/top-decks-article/',
