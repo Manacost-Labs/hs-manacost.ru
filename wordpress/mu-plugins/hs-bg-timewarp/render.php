@@ -61,7 +61,7 @@ final class HS_BG_Timewarp_Render {
 			$html .= array() === $available
 				? '<p class="hs-bgt-empty">Статистика хрономальных карт загружается. Загляните через несколько минут.</p>'
 				: '<p class="hs-bgt-empty">Для этой выборки статистики пока нет. <a href="' . esc_url( HS_BG_Timewarp_Page::url() ) . '">Показать основную выборку</a></p>';
-			return self::frame( $html . self::about( $selection, null ) );
+			return self::frame( $html );
 		}
 		$html .= self::notice( $slice ) . HS_BG_Timewarp_Tools::render( $cards );
 		$index = 0;
@@ -70,12 +70,12 @@ final class HS_BG_Timewarp_Render {
 			$html .= self::group( $warp, $labels, $group, $index );
 		}
 		$html .= '<p class="hs-bgt-empty" data-hs-bgt-none hidden>Таких хрономальных карт нет. <button type="button" class="hs-bgt-link" data-hs-bgt-reset>Сбросить фильтры</button></p>';
-		return self::frame( $html . self::about( $selection, $slice ) );
+		return self::frame( $html );
 	}
 
 	/**
 	 * Compact banner like the HearthPulse tier lists: the title and one line about the sample
-	 * over the Battlegrounds art of the games feed.
+	 * over the Battlegrounds art of the games feed, which fills the whole banner.
 	 *
 	 * @param list<array<string, mixed>>         $cards     Cards of the slice.
 	 * @param array<string, mixed>|null          $slice     Slice.
@@ -96,7 +96,7 @@ final class HS_BG_Timewarp_Render {
 		}
 		$art = HS_BG_Timewarp_Page::asset( 'banner-820.webp' );
 		return '<header class="hs-bgt-hero">'
-			. '<img class="hs-bgt-hero__art" src="' . esc_url( $art ) . '" srcset="' . esc_attr( esc_url( $art ) . ' 820w, ' . esc_url( HS_BG_Timewarp_Page::asset( 'banner-1640.webp' ) ) . ' 1640w' ) . '" sizes="(max-width: 1040px) 100vw, 1040px" alt="" width="820" height="315" fetchpriority="high" decoding="async">'
+			. '<img class="hs-bgt-hero__art" src="' . esc_url( $art ) . '" srcset="' . esc_attr( esc_url( $art ) . ' 820w, ' . esc_url( HS_BG_Timewarp_Page::asset( 'banner-1640.webp' ) ) . ' 1640w' ) . '" sizes="(max-width: 1240px) 100vw, 1240px" alt="" width="820" height="315" loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1">'
 			. '<div class="hs-bgt-hero__text"><p class="hs-bgt-hero__eyebrow">Поля сражений · тир-лист</p>'
 			. '<h1 class="hs-bgt-hero__title">Хрономальные карты</h1>'
 			. '<ul class="hs-bgt-hero__facts">' . $items . '</ul></div>'
@@ -180,7 +180,7 @@ final class HS_BG_Timewarp_Render {
 	 */
 	private static function tier( string $tier, array $members, array $ranks, int &$index ): string {
 		$html = '<section class="hs-bgt-tier hs-bgt-tier--' . esc_attr( strtolower( $tier ) ) . '" data-hs-bgt-tier="' . esc_attr( $tier ) . '" aria-label="' . esc_attr( 'Тир ' . $tier ) . '">'
-			. '<div class="hs-bgt-tier__label"><img class="hs-bgt-tier__letter" src="' . esc_url( HS_BG_Timewarp_Page::asset( 'tier-' . strtolower( $tier ) . '.webp' ) ) . '" alt="" width="80" height="80" decoding="async"></div>'
+			. '<div class="hs-bgt-tier__label"><img class="hs-bgt-tier__letter" src="' . esc_url( HS_BG_Timewarp_Page::asset( 'tier-' . strtolower( $tier ) . '.webp' ) ) . '" alt="" width="80" height="80" decoding="async" data-no-lazy="1"></div>'
 			. '<ul class="hs-bgt-cards">';
 		foreach ( $members as $card ) {
 			$html .= self::tile( $card, $tier, (int) ( $ranks[ $card['dbf'] ] ?? 0 ) + 1, $index < self::EAGER );
@@ -213,7 +213,7 @@ final class HS_BG_Timewarp_Render {
 		$low    = (int) $card['games'] < self::LOW_SAMPLE;
 		return '<li class="hs-bgt-card' . ( $low ? ' is-low' : '' ) . '" ' . self::attributes( $card, $tier, $rank ) . '>'
 			. '<a class="hs-bgt-card__link" href="' . esc_url( self::card_image( $id, 512 ) ) . '" data-hs-lightbox data-caption="' . esc_attr( $name . ' · ' . implode( ' · ', $line ) ) . '">'
-			. '<span class="hs-bgt-card__art"><img src="' . esc_url( self::art( $id, 256 ) ) . '" alt="" width="256" height="256" loading="' . ( $eager ? 'eager' : 'lazy' ) . '" decoding="async"></span>'
+			. '<span class="hs-bgt-card__art"><img src="' . esc_url( self::art( $id, 256 ) ) . '" alt="" width="256" height="256" loading="' . ( $eager ? 'eager' : 'lazy' ) . '" decoding="async" data-no-lazy="1"></span>'
 			. self::cost( $card['cost'] ) . '<span class="hs-bgt-card__name">' . esc_html( $name ) . '</span></a>'
 			. '<p class="hs-bgt-card__stats">'
 			. ( null !== $card['avg'] ? '<span class="hs-bgt-card__avg" title="Среднее итоговое место">' . esc_html( self::place( (float) $card['avg'] ) ) . '</span>' : '' )
@@ -281,26 +281,6 @@ final class HS_BG_Timewarp_Render {
 			$parts[] = self::chronum( (int) $card['cost'] );
 		}
 		return implode( ' · ', $parts );
-	}
-
-	/**
-	 * How to read the page and where the numbers come from.
-	 *
-	 * @param array{mmr: string, period: string} $selection Chosen slice.
-	 * @param array<string, mixed>|null          $slice     Slice.
-	 */
-	private static function about( array $selection, ?array $slice ): string {
-		$sample = HS_BG_Timewarp_Data::MMR[ $selection['mmr'] ][1] . ', ' . mb_strtolower( HS_BG_Timewarp_Data::PERIODS[ $selection['period'] ][1] );
-		return '<section class="hs-bgt-about" aria-labelledby="hs-bgt-about">'
-			. '<h2 id="hs-bgt-about">Как читать тир-лист</h2>'
-			. '<p>На хрономалии — на 3-м и 5-м уровне таверны — игрок выбирает одну из предложенных хрономальных карт и платит за неё хронумами. Тир показывает, насколько выбор карты связан с высоким итоговым местом: S — лучшие карты, F — самые слабые. Тиры малых и больших хрономалий считаются отдельно.</p>'
-			. '<ul><li><b>Среднее место</b> — средний итоговый результат игроков, взявших карту: чем меньше, тем лучше.</li>'
-			. '<li><b>Топ-1</b> — доля партий с картой, закончившихся первым местом.</li>'
-			. '<li><b>Выбирают</b> — как часто карту берут, когда её предлагают; <b>популярность</b> — доля партий, в которых её взяли.</li>'
-			. '<li>Карты, сыгранные меньше ' . esc_html( self::count( self::LOW_SAMPLE ) ) . ' раз, отмечены пунктирной рамкой: их оценка приблизительная.</li></ul>'
-			. '<p class="hs-bgt-about__source">Статистика рейтинговых партий Полей сражений; выборка: ' . esc_html( $sample )
-			. ( null !== $slice && $slice['fetched'] > 0 ? '; обновлено ' . esc_html( self::date( (int) $slice['fetched'] ) ) : '' ) . '.</p>'
-			. '</section>';
 	}
 
 	/**

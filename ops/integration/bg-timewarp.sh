@@ -21,6 +21,12 @@ mkdir -p .artifacts/bg-timewarp/screenshots "$site/.integration/bg-timewarp"
 cp tests/fixtures/bg-timewarp/timewarped.json "$site/.integration/bg-timewarp/"
 cp tests/bg-timewarp/setup.php "$site/.integration/bg-timewarp-setup.php"
 cp tests/bg-timewarp/verify.php "$site/.integration/bg-timewarp-verify.php"
+# Fresh copies of the plugin under test, also when reusing a stack.
+cp wordpress/mu-plugins/hs-bg-timewarp.php "$site/wp-content/mu-plugins/"
+rm -rf "$site/wp-content/mu-plugins/hs-bg-timewarp"
+cp -a wordpress/mu-plugins/hs-bg-timewarp "$site/wp-content/mu-plugins/"
+find "$site/wp-content/mu-plugins/hs-bg-timewarp" -type d -exec chmod 0755 {} +
+find "$site/wp-content/mu-plugins/hs-bg-timewarp" -type f -exec chmod 0644 {} +
 # IndexPilot's head timing: output hooked on template_redirect (default priority) must reach the feed pages.
 cp tests/bg-games/head-plugin.php "$site/wp-content/mu-plugins/zz-bg-timewarp-head-fixture.php"
 chmod 0644 "$site/wp-content/mu-plugins/zz-bg-timewarp-head-fixture.php"
