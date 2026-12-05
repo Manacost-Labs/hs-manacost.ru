@@ -86,7 +86,8 @@ final class HS_BG_Games_Seo {
 		}
 		if ( 1 === preg_match( '/<meta\s+property="og:image"/i', $html ) ) {
 			// The site picture was replaced; its alternative text may still be missing.
-			return 1 === preg_match( '/property="og:image:alt"/i', $html ) ? $html : (string) preg_replace( '/(<meta\s+property="og:image"\s+content="[^"]*">)/i', '$1' . "\n" . '<meta property="og:image:alt" content="' . esc_attr( (string) $tags['og:image:alt'] ) . '">', $html, 1 );
+			$alt = '<meta property="og:image:alt" content="' . esc_attr( (string) $tags['og:image:alt'] ) . '">';
+			return 1 === preg_match( '/property="og:image:alt"/i', $html ) ? $html : (string) preg_replace_callback( '/<meta\s+property="og:image"\s+content="[^"]*">/i', static fn( array $tag ): string => $tag[0] . "\n" . $alt, $html, 1 );
 		}
 		// No site picture to replace: the game picture is added inside the SEO block, or at the end.
 		$added = '';

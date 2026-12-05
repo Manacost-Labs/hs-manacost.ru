@@ -2043,7 +2043,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/catalog.php",
-        "line": 260
+        "line": 261
       },
       {
         "name": "hs_bg_games_disabled",

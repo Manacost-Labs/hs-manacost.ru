@@ -227,7 +227,8 @@ final class HS_BG_Games_Catalog {
 	private static function merge_power( array &$cards, $power ): void {
 		$name  = is_array( $power ) && is_string( $power['name'] ?? null ) ? trim( wp_strip_all_tags( $power['name'] ) ) : '';
 		$image = is_array( $power ) && is_string( $power['image'] ?? null ) ? $power['image'] : '';
-		if ( '' !== $name && 1 === preg_match( '#/([A-Za-z0-9_]{1,64})\.png$#D', $image, $match ) ) {
+		// A name the card libraries already gave is kept, so the two sources never flip it back and forth.
+		if ( '' !== $name && 1 === preg_match( '#/([A-Za-z0-9_]{1,64})\.png$#D', $image, $match ) && ! isset( $cards[ $match[1] ] ) ) {
 			$cards[ $match[1] ] = array( mb_substr( $name, 0, 80 ), null, null );
 		}
 	}
