@@ -28,12 +28,14 @@ final class HS_BG_Games_Catalog {
 	);
 
 	private const MAX_PAGES = 40;
+	private const MISS_TTL  = 7 * DAY_IN_SECONDS;
+	private const MAX_MISS  = 500;
 	private const REFRESH   = DAY_IN_SECONDS;
 
 	/**
 	 * Dictionary and cursor read once per request.
 	 *
-	 * @var array{cards: array<mixed>, source: int, page: int, complete_at: int}|null
+	 * @var array{cards: array<mixed>, source: int, page: int, complete_at: int, misses: array<mixed>}|null
 	 */
 	private static $state = null;
 
@@ -83,6 +85,60 @@ final class HS_BG_Games_Catalog {
 			update_option( self::OPTION, $state, false );
 		}
 		return $stored;
+	}
+
+	/**
+	 * Look up cards the library pages do not list (often the newest ones), one request each.
+	 *
+	 * Unknown ids are remembered for a week, so a card no library has is not asked for every run.
+	 *
+	 * @param array<int, string> $cards Card ids seen in stored games.
+	 * @param int                $limit Lookups of this run.
+	 */
+	public static function resolve( array $cards, int $limit ): int {
+		$state  = self::state();
+		$misses = $state['misses'];
+		$asked  = 0;
+		$found  = 0;
+		foreach ( array_unique( $cards ) as $card ) {
+			if ( $asked >= $limit ) {
+				break;
+			}
+			if ( ! HS_BG_Games_Replay::valid_id( $card ) || null !== self::entry( $card ) || (int) ( $misses[ $card ] ?? 0 ) > time() - self::MISS_TTL ) {
+				continue;
+			}
+			++$asked;
+			$row = self::lookup( $card );
+			if ( null === $row ) {
+				$misses[ $card ] = time();
+				continue;
+			}
+			self::merge( $state['cards'], $row );
+			unset( $misses[ $card ] );
+			++$found;
+		}
+		if ( $asked > 0 ) {
+			$state['misses'] = array_slice( $misses, -self::MAX_MISS, null, true );
+			self::$state     = $state;
+			update_option( self::OPTION, $state, false );
+		}
+		return $found;
+	}
+
+	/**
+	 * One card from the card or timewarped-card library.
+	 *
+	 * @param string $card Card id.
+	 * @return array<mixed>|null
+	 */
+	private static function lookup( string $card ): ?array {
+		foreach ( array( '/api/v1/cards/', '/api/v1/timewarped-cards/' ) as $path ) {
+			$result = Manacost_Koloda_API::get( $path . $card, array(), 300 );
+			if ( ! is_wp_error( $result ) && is_array( $result['data']['data'] ?? null ) ) {
+				return $result['data']['data'];
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -182,7 +238,7 @@ final class HS_BG_Games_Catalog {
 	 *
 	 * Card entries are validated when they are read (see entry()).
 	 *
-	 * @return array{cards: array<mixed>, source: int, page: int, complete_at: int}
+	 * @return array{cards: array<mixed>, source: int, page: int, complete_at: int, misses: array<mixed>}
 	 */
 	private static function state(): array {
 		if ( null === self::$state ) {
@@ -193,6 +249,7 @@ final class HS_BG_Games_Catalog {
 				'source'      => max( 0, min( count( self::SOURCES ) - 1, (int) ( $stored['source'] ?? 0 ) ) ),
 				'page'        => max( 1, min( self::MAX_PAGES, (int) ( $stored['page'] ?? 1 ) ) ),
 				'complete_at' => (int) ( $stored['complete_at'] ?? 0 ),
+				'misses'      => is_array( $stored['misses'] ?? null ) ? $stored['misses'] : array(),
 			);
 		}
 		return self::$state;

@@ -15,7 +15,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * @phpstan-type Minion array{id: string, a: int, h: int, f: string}
  * @phpstan-type Tier array{tier: int, from: int, to: int, turn: int, board: list<Minion>|null, minions: list<array{0: string, 1: int}>, spells: list<array{0: string, 1: int}>}
- * @phpstan-type Game array{id: string, played_at: int, patch: string, rating: int, turns: int, hero: string, tribe: string, final: list<Minion>, timewarp: list<array{tier: int, id: string}>, tiers: list<Tier>}
+ * @phpstan-type Series array{stats: list<int>, bought: list<int>, sold: list<int>, rerolls: list<int>, hp: list<int>, rivals: list<list<int>>, mmr: list<int>, streak: int, damage: list<array{0: string, 1: int}>}
+ * @phpstan-type Game array{id: string, played_at: int, patch: string, rating: int, turns: int, hero: string, tribe: string, final: list<Minion>, timewarp: list<array{tier: int, id: string}>, tiers: list<Tier>, series: Series}
  */
 final class HS_BG_Games_Summary {
 
@@ -24,6 +25,9 @@ final class HS_BG_Games_Summary {
 	private const MAX_TURNS = 60;
 	private const MAX_BOARD = 7;
 	private const MAX_STAT  = 9999999;
+
+	/** Smallest final board (attack plus health) worth showing; real finished boards are in the thousands. */
+	public const MIN_POWER = 500;
 
 	/** Board entity tags shown on a minion, in display order. */
 	private const FLAGS = array(
@@ -60,12 +64,130 @@ final class HS_BG_Games_Summary {
 		}
 		$last = max( self::int( $record['turns'] ?? 0, 0, self::MAX_TURNS ), (int) array_key_last( $history ) );
 		$buys = is_array( $replay['tiers'] ?? null ) ? $replay['tiers'] : array();
+		$seen = max( (int) array_key_last( $history ), self::int( $record['final_board']['turn'] ?? 0, 0, self::MAX_TURNS ) );
 		return $meta + array(
-			'turns'    => $last,
-			'final'    => $final,
-			'timewarp' => self::timewarp( $replay['timewarp'] ?? null ),
-			'tiers'    => self::tiers( self::spans( $post['tavernTimings'] ?? null, max( 1, $last ) ), $history, $buys ),
+			'final_turn' => $seen,
+			'series'     => self::series_of( $record ),
+			'turns'      => $last,
+			'final'      => $final,
+			'timewarp'   => self::timewarp( $replay['timewarp'] ?? null ),
+			'tiers'      => self::tiers( self::spans( $post['tavernTimings'] ?? null, max( 1, $last ) ), $history, $buys ),
 		);
+	}
+
+	/**
+	 * Whether a game shows a real final board: recorded on the last turns and strong enough.
+	 *
+	 * Archives sometimes stop recording boards early (a disconnect, a broken export); such a
+	 * game would show an early, nearly empty board as «final».
+	 *
+	 * @param array<string, mixed> $game Stored or freshly built game record.
+	 */
+	public static function showable( array $game ): bool {
+		$power = 0;
+		foreach ( is_array( $game['final'] ?? null ) ? $game['final'] : array() as $minion ) {
+			$power += is_array( $minion ) ? (int) ( $minion['a'] ?? 0 ) + (int) ( $minion['h'] ?? 0 ) : 0;
+		}
+		$seen = (int) ( $game['final_turn'] ?? 0 );
+		if ( ! isset( $game['final_turn'] ) ) {
+			foreach ( is_array( $game['tiers'] ?? null ) ? $game['tiers'] : array() as $tier ) {
+				$seen = max( $seen, is_array( $tier ) ? (int) ( $tier['turn'] ?? 0 ) : 0 );
+			}
+		}
+		return $power >= self::MIN_POWER && $seen >= (int) ( $game['turns'] ?? 0 ) - 1;
+	}
+
+	/**
+	 * Per-turn series of the recording player for the game page charts.
+	 *
+	 * Index 0 is turn 1. Unknown or malformed values become 0; nothing from the provider is kept raw.
+	 *
+	 * @param array<mixed> $record Provider match object.
+	 * @phpstan-return Series
+	 * @return array<string, mixed>
+	 */
+	public static function series_of( array $record ): array {
+		$post                = is_array( $record['post_match'] ?? null ) ? $record['post_match'] : array();
+		$turns               = self::int( $record['turns'] ?? 0, 0, self::MAX_TURNS );
+		$hero                = is_string( $record['hero_card_id'] ?? null ) ? $record['hero_card_id'] : '';
+		$mmr                 = array( self::int( $post['oldMmr'] ?? 0, 0, 99999 ), self::int( $post['newMmr'] ?? 0, 0, 99999 ) );
+		list( $hp, $rivals ) = self::health( $post, $hero, $turns );
+		return array(
+			'stats'   => self::per_turn( $post['totalStatsOverTurn'] ?? null, $turns ),
+			'bought'  => self::per_turn( $post['minionsBoughtOverTurn'] ?? null, $turns ),
+			'sold'    => self::per_turn( $post['minionsSoldOverTurn'] ?? null, $turns ),
+			'rerolls' => self::per_turn( $post['rerollsOverTurn'] ?? null, $turns ),
+			'hp'      => $hp,
+			'rivals'  => $rivals,
+			'mmr'     => $mmr[0] > 0 && $mmr[1] > 0 ? $mmr : array(),
+			'streak'  => self::int( $post['highestWinStreak'] ?? 0, 0, 99 ),
+			'damage'  => self::damage( $post['totalMinionsDamageDealt'] ?? null ),
+		);
+	}
+
+	/**
+	 * Health with armor of the recording player and of up to seven rivals, per turn.
+	 *
+	 * @param array<mixed> $post  Provider post-match data.
+	 * @param string       $hero  Hero card id of the recording player.
+	 * @param int          $turns Last turn.
+	 * @return array{0: list<int>, 1: list<list<int>>}
+	 */
+	private static function health( array $post, string $hero, int $turns ): array {
+		$rows = is_array( $post['hpOverTurn'] ?? null ) ? $post['hpOverTurn'] : array();
+		$ids  = is_array( $post['playerIdToCardIdMapping'] ?? null ) ? $post['playerIdToCardIdMapping'] : array();
+		$me   = array_search( $hero, $ids, true );
+		if ( false === $me || '' === $hero ) {
+			return array( array(), array() );
+		}
+		$rivals = array();
+		foreach ( $rows as $player => $values ) {
+			if ( (string) $player !== (string) $me && count( $rivals ) < 7 ) {
+				$rivals[] = self::per_turn( $values, $turns );
+			}
+		}
+		return array( self::per_turn( $rows[ $me ] ?? null, $turns ), $rivals );
+	}
+
+	/**
+	 * Values for turns 1…$turns from a provider [{turn, value}] list.
+	 *
+	 * @param mixed $rows  Provider rows.
+	 * @param int   $turns Last turn.
+	 * @return list<int>
+	 */
+	private static function per_turn( $rows, int $turns ): array {
+		$values = array_fill( 0, $turns, 0 );
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$turn = is_array( $row ) ? self::int( $row['turn'] ?? 0, 0, self::MAX_TURNS ) : 0;
+			if ( $turn >= 1 && $turn <= $turns ) {
+				$values[ $turn - 1 ] = self::int( $row['value'] ?? 0, 0, self::MAX_STAT );
+			}
+		}
+		return array_values( $values );
+	}
+
+	/**
+	 * Minions that dealt the most damage over the game; golden copies count with their normal card.
+	 *
+	 * @param mixed $dealt Provider card id => damage.
+	 * @return list<array{0: string, 1: int}>
+	 */
+	private static function damage( $dealt ): array {
+		$sum = array();
+		foreach ( is_array( $dealt ) ? $dealt : array() as $card => $value ) {
+			$card = (string) $card;
+			if ( HS_BG_Games_Replay::valid_id( $card ) && false === strpos( $card, '_HERO_' ) ) {
+				$base         = str_ends_with( $card, '_G' ) ? substr( $card, 0, -2 ) : $card;
+				$sum[ $base ] = ( $sum[ $base ] ?? 0 ) + self::int( $value, 0, self::MAX_STAT );
+			}
+		}
+		arsort( $sum );
+		$top = array();
+		foreach ( array_slice( array_filter( $sum ), 0, 8, true ) as $card => $value ) {
+			$top[] = array( (string) $card, $value );
+		}
+		return $top;
 	}
 
 	/**

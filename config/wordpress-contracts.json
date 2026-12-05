@@ -2029,35 +2029,42 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-games/catalog.php",
-        "line": 83
+        "line": 85
+      },
+      {
+        "name": "hs_bg_games_catalog",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-bg-games/catalog.php",
+        "line": 123
       },
       {
         "name": "hs_bg_games_catalog",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/catalog.php",
-        "line": 189
+        "line": 245
       },
       {
         "name": "hs_bg_games_disabled",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/page.php",
-        "line": 59
+        "line": 53
       },
       {
         "name": "hs_bg_games_feed",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/sync.php",
-        "line": 139
+        "line": 210
       },
       {
         "name": "hs_bg_games_feed",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-games/sync.php",
-        "line": 208
+        "line": 284
       },
       {
         "name": "hs_category_hubs_disabled",
@@ -4459,7 +4466,7 @@
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-bg-games/sync.php",
-        "line": 65
+        "line": 67
       },
       {
         "name": "hs_card_changes_refresh",

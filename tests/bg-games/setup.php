@@ -19,7 +19,14 @@ for ( $index = 0; $index < 12; $index++ ) {
 	$copy['review_id']    = sprintf( '%08x-0000-4000-8000-%012x', $index + 1, $index + 1 );
 	$copy['played_at_ms'] = $match['played_at_ms'] - $index * 600000;
 	$copy['rating']       = $match['rating'] + $index;
-	$games[]              = HS_BG_Games_Summary::build( $copy, $replay );
+	if ( 1 === $index % 3 ) {
+		// A second hero and minion type, rated higher, so the filters have something to tell apart.
+		$copy['hero_card_id']   = 'BG36_HERO_002';
+		$copy['dominant_tribe'] = 'PIRATE';
+		$copy['rating']         = 8400 + $index;
+		$copy['post_match']['playerIdToCardIdMapping']['4'] = 'BG36_HERO_002';
+	}
+	$games[] = HS_BG_Games_Summary::build( $copy, $replay );
 }
 update_option(
 	HS_BG_Games_Sync::OPTION,
@@ -46,6 +53,7 @@ echo wp_json_encode(
 	array(
 		'games' => count( array_filter( $games ) ),
 		'first' => $games[0]['id'],
+		'pirates' => count( array_filter( $games, static fn( array $game ): bool => 'PIRATE' === $game['tribe'] ) ),
 		'url'   => HS_BG_Games_Page::url(),
 	)
 );

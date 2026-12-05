@@ -2,16 +2,27 @@
 
 `wordpress/mu-plugins/hs-bg-games.php` serves two kinds of pages:
 
-- `/battleground/games/` — a feed of recent complete Battlegrounds games: the hero with
-  rating and minion type badges, the final board on a transparent background and the
-  chronomal (timewarped) picks as art tiles. Ten games per page
-  (`/battleground/games/page/N/`, `noindex, follow`); the first page keeps the site's
-  robots with a self canonical. The «Путь к столу» button opens the game page.
-- `/battleground/games/{first 8 characters of the review id}/` — the game page:
-  chronomal picks as rendered cards, the final board and the path to it: tavern tier
-  shields lead to every tier, each with its board, chronomal picks and purchases as
-  round portraits with copies; plus a link to the Firestone replay. Game pages are `noindex, follow` because a game leaves the stored window
-  (newest 60) after a few days; afterwards its URL answers 404.
+- `/battleground/games/` — a masthead over Battlegrounds art with the archive size,
+  filters by hero, minion type and rating (plain links `?hero=…&type=…&rating=…` with
+  counts; filtered selections are `noindex, follow` with the canonical on the feed), and
+  game cards: hero with rating and minion type badges, the final board on a transparent
+  background and the chronomal picks. Ten games per page (`/page/N/`, `noindex, follow`).
+- `/battleground/games/{first 8 characters of the review id}/` — the game page: jump links,
+  the final board, chronomal picks as rendered cards, «Статистика партии» (rating change,
+  final strength, purchases, rerolls, best streak and four charts with table views:
+  board strength on a log axis with tavern upgrades, health and armor of all eight heroes,
+  purchases/sales/rerolls per turn, minions that dealt the most damage) and the path by
+  tavern tier. Game pages are `noindex, follow`; a game leaves the stored window (newest 60)
+  after a few days and its URL then answers 404.
+
+Hover or keyboard focus on a minion, chronomal card or purchase shows its rendered card;
+a click or tap opens it in the site lightbox (`hs_manacost_lightbox_should_enqueue`
+enables the viewer on these virtual pages) with the board, picks or purchases as a gallery.
+
+Only games with a real final board are shown: the last board snapshot must be from the
+last or second-to-last turn and the board must total at least 500 attack plus health.
+Archives that stopped recording boards early are skipped for good before their replay is
+downloaded; already stored ones are hidden when the feed is read.
 
 ## Data flow
 
@@ -28,8 +39,12 @@
 5. `HS_BG_Games_Catalog` keeps Russian names and base stats (golden variants included)
    in `hs_bg_games_catalog`, refreshed from `/api/v1/cards`, `/api/v1/timewarped-cards`
    and `/api/v1/heroes` at most 8 pages per run, once a day after a full cycle.
-6. After new games are stored, WP Rocket copies of the feed are purged on the primary
-   host and the mirror. Page views never call the provider.
+6. Games stored before the charts get their per-turn series from the match JSON
+   (`backfill`, eight per run, no replay download). Cards the library pages do not list
+   (new timewarped cards) are looked up one by one, ten per run; misses are remembered for
+   a week. Unknown timewarped hero powers are labelled «Хрономальная сила героя».
+7. After new games or series are stored, WP Rocket copies of the feed are purged on the
+   primary host and the mirror. Page views never call the provider.
 
 The board on a tier is the last board snapshot inside that tier's turns. Minion tokens
 follow `Zulut30/buildbgframe`: HearthSim Joust sprites (frame, golden frame, taunt,

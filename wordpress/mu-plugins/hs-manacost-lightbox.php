@@ -16,10 +16,16 @@ defined( 'ABSPATH' ) || exit;
  * Post previews keep the viewer so editors see drafts as readers will.
  */
 function hs_manacost_lightbox_should_enqueue(): bool {
-	return ! is_admin()
-		&& ! is_feed()
-		&& is_singular()
-		&& ! hs_manacost_lightbox_is_live_editor();
+	if ( is_admin() || is_feed() || hs_manacost_lightbox_is_live_editor() ) {
+		return false;
+	}
+
+	/**
+	 * Whether a public page outside singular posts also opens images in the viewer.
+	 *
+	 * @param bool $enqueue Default: only singular content.
+	 */
+	return (bool) apply_filters( 'hs_manacost_lightbox_should_enqueue', is_singular() );
 }
 
 /**
