@@ -88,6 +88,14 @@
 		return String(text || '').toLowerCase().replace(/ё/g, 'е').trim();
 	}
 
+	function searchText(card) {
+		if (card.hsSearch === undefined) {
+			var name = ((card.querySelector('.hs-bgt-card__name') || {}).textContent || '').trim();
+			card.hsSearch = normalize(name + ' ' + (card.getAttribute('data-en') || '') + ' ' + (card.getAttribute('data-text') || ''));
+		}
+		return card.hsSearch;
+	}
+
 	function stats(card) {
 		return {
 			name: ((card.querySelector('.hs-bgt-card__name') || {}).textContent || '').trim(),
@@ -182,7 +190,10 @@
 			params.set('q', state.q);
 		}
 		var hash = params.toString();
-		window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + (hash ? '#' + hash : ''));
+		var next = hash ? '#' + hash : '';
+		if (window.location.hash !== next) {
+			window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + next);
+		}
 	}
 
 	function filtering() {
@@ -191,7 +202,7 @@
 
 	// ---------- Filters ----------
 
-	function matches(item) {
+	function matches(item, query) {
 		if (state.type && item.getAttribute('data-type') !== state.type) {
 			return false;
 		}
@@ -211,8 +222,7 @@
 				return false;
 			}
 		}
-		var query = normalize(state.q);
-		return !query || (item.hsSearch || '').indexOf(query) !== -1;
+		return !query || searchText(item).indexOf(query) !== -1;
 	}
 
 	function syncControls() {
@@ -285,21 +295,30 @@
 
 	function filterTiers(group) {
 		var shown = 0;
+		var query = normalize(state.q);
 		group.querySelectorAll('[data-hs-bgt-tier]').forEach(function (tier) {
 			var visible = 0;
 			var cards = tier.querySelectorAll('.hs-bgt-card');
 			cards.forEach(function (card) {
-				card.hidden = !matches(card);
-				// Hidden cards leave the lightbox gallery.
-				card.toggleAttribute('data-no-lightbox', card.hidden);
-				visible += card.hidden ? 0 : 1;
+				var hide = !matches(card, query);
+				if (card.hidden !== hide) {
+					card.hidden = hide;
+					// Hidden cards leave the lightbox gallery.
+					card.toggleAttribute('data-no-lightbox', hide);
+				}
+				visible += hide ? 0 : 1;
 			});
-			tier.hidden = visible === 0;
+			if (tier.hidden !== (visible === 0)) {
+				tier.hidden = visible === 0;
+			}
 			shown += visible;
 		});
 		group.querySelectorAll('.hs-bgt-row').forEach(function (row) {
-			row.hidden = !matches(row);
-			row.toggleAttribute('data-no-lightbox', row.hidden);
+			var hide = !matches(row, query);
+			if (row.hidden !== hide) {
+				row.hidden = hide;
+				row.toggleAttribute('data-no-lightbox', hide);
+			}
 		});
 		return shown;
 	}
@@ -317,16 +336,22 @@
 		}
 	}
 
-	function apply() {
+	function apply(animate) {
 		var shown = 0;
 		var active = root.querySelector('[data-hs-bgt-group="' + state.warp + '"]');
-		var before = positions(active);
+		var move = animate !== false;
+		var before = move ? positions(active) : null;
 		root.querySelectorAll('[data-hs-bgt-group]').forEach(function (group) {
 			group.hidden = group !== active;
 		});
 		if (active) {
-			showView(active);
-			shown = filterTiers(active);
+			if (!ready && !filtering() && state.view === 'tiers') {
+				var tiers = active.querySelector('[data-hs-bgt-tiers]');
+				shown = tiers ? parseInt(tiers.getAttribute('data-total') || '0', 10) : active.querySelectorAll('.hs-bgt-card').length;
+			} else {
+				showView(active);
+				shown = filterTiers(active);
+			}
 		}
 		if (found) {
 			found.textContent = 'Показано ' + shown + ' ' + plural(shown, 'карта', 'карты', 'карт');
@@ -336,7 +361,9 @@
 		}
 		syncControls();
 		writeHash();
-		glide(active, before);
+		if (move && before) {
+			glide(active, before);
+		}
 	}
 
 	tools.addEventListener('click', function (event) {
@@ -376,7 +403,7 @@
 	if (search) {
 		search.addEventListener('input', function () {
 			state.q = search.value.slice(0, 60);
-			apply();
+			apply(false);
 		});
 	}
 
@@ -443,7 +470,7 @@
 		['type', 'cost', 'tribes', 'mech'].forEach(function (name) {
 			row.setAttribute('data-' + name, card.getAttribute('data-' + name) || '');
 		});
-		row.hsSearch = card.hsSearch;
+		row.hsSearch = searchText(card);
 		row.setAttribute('data-sort-name', data.name.toLowerCase());
 		row.appendChild(rowHead(data));
 		var values = {
@@ -741,13 +768,8 @@
 		}
 	});
 
-	// Russian and English names and the card text, searched without case and ё.
-	root.querySelectorAll('.hs-bgt-card').forEach(function (card) {
-		var data = stats(card);
-		card.hsSearch = normalize(data.name + ' ' + (card.getAttribute('data-en') || '') + ' ' + data.text);
-	});
 	state = readHash();
 	root.classList.add('is-enhanced');
-	apply();
+	apply(false);
 	ready = true;
 })();

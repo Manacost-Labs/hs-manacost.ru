@@ -37,6 +37,9 @@ final class HS_BG_Timewarp_Page {
 		// After tdc_template_include (99), like the other virtual pages.
 		add_filter( 'template_include', array( self::class, 'template' ), 100 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
+		add_action( 'wp_enqueue_scripts', array( self::class, 'dequeue_unused' ), 999 );
+		// The 3 KB Belwe subset renders the H1/H2 titles: preload it so it arrives before first paint.
+		add_action( 'wp_head', array( self::class, 'preload' ), 2 );
 		HS_BG_Timewarp_Seo::register();
 		// Tiles open the full card in the site lightbox.
 		add_filter( 'hs_manacost_lightbox_should_enqueue', static fn( $enqueue ): bool => (bool) $enqueue || self::current() );
@@ -216,9 +219,34 @@ final class HS_BG_Timewarp_Page {
 		return self::$body ?? '';
 	}
 
-	/** Forget the built page (tests and long CLI runs). */
+	/** Forget the built page and cached snapshot (tests and long CLI runs). */
 	public static function forget(): void {
 		self::$body = null;
+		HS_BG_Timewarp_Data::forget();
+	}
+
+	/** Preload the Belwe title font subset so headings paint without a late font swap. */
+	public static function preload(): void {
+		if ( ! self::current() ) {
+			return;
+		}
+		printf(
+			'<link rel="preload" as="font" type="font/woff2" href="%s" crossorigin>' . "\n",
+			esc_url( self::asset( 'belwe-subset.woff2' ) )
+		);
+	}
+
+	/** Drop third-party styles and scripts that this full-width virtual page never renders. */
+	public static function dequeue_unused(): void {
+		if ( ! self::current() ) {
+			return;
+		}
+		foreach ( array( 'dlm-frontend', 'khs-poll-style', 'manacost-smart-sidebar' ) as $style ) {
+			wp_dequeue_style( $style );
+		}
+		foreach ( array( 'dlm-xhr', 'khs-poll-script', 'manacost-smart-sidebar', 'tdSmartSidebar' ) as $script ) {
+			wp_dequeue_script( $script );
+		}
 	}
 
 	/** Scoped styles and the filter script on the page only. */

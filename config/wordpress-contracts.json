@@ -1927,6 +1927,13 @@
         "line": 369
       },
       {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-timewarp/seo.php",
+        "line": 451
+      },
+      {
         "name": "cloudflare_api_email",
         "resolved": true,
         "api": "get_option",
@@ -2176,21 +2183,21 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-timewarp/page.php",
-        "line": 66
+        "line": 69
       },
       {
         "name": "hs_bg_timewarp_snapshot",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-timewarp/data.php",
-        "line": 87
+        "line": 97
       },
       {
         "name": "hs_bg_timewarp_snapshot",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-timewarp/data.php",
-        "line": 111
+        "line": 129
       },
       {
         "name": "hs_bg_video_disabled",

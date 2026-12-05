@@ -133,14 +133,35 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	position: relative;
 }
 
-#hs-bg-timewarp .hs-bgt-hero__eyebrow {
-	margin: 0 0 4px;
-	color: var(--bgt-gold);
-	font-size: 12.5px;
-	font-weight: 700;
-	letter-spacing: 0.06em;
+#hs-bg-timewarp .hs-bgt-crumbs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 6px;
+	align-items: center;
+	margin: 0 0 6px;
+	color: rgb(255 255 255 / 88%);
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.3;
 	text-shadow: 0 1px 3px rgb(0 0 0 / 80%);
-	text-transform: uppercase;
+}
+
+#hs-bg-timewarp .hs-bgt-crumbs a {
+	color: var(--bgt-gold);
+	text-decoration: none;
+}
+
+#hs-bg-timewarp .hs-bgt-crumbs a:hover {
+	text-decoration: underline;
+}
+
+#hs-bg-timewarp .hs-bgt-crumbs a:focus-visible {
+	outline-color: #fff;
+	border-radius: 3px;
+}
+
+#hs-bg-timewarp .hs-bgt-crumbs__sep {
+	color: rgb(255 255 255 / 55%);
 }
 
 #hs-bg-timewarp .hs-bgt-hero__title {
@@ -263,6 +284,18 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 
 #hs-bg-timewarp:not(.is-enhanced) .hs-bgt-tools {
 	visibility: hidden;
+}
+
+/* Skip layout/paint and eager lazy-image fetches for off-screen groups before timewarp.js takes over;
+   removed once .is-enhanced is set so hover tooltips are never clipped, while no-JS renders on scroll. */
+#hs-bg-timewarp:not(.is-enhanced) [data-hs-bgt-group="major"] {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 2400px;
+}
+
+#hs-bg-timewarp:not(.is-enhanced) [data-hs-bgt-group="minor"] .hs-bgt-tier:nth-child(n+3) {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 420px;
 }
 
 #hs-bg-timewarp .hs-bgt-tools {
@@ -470,6 +503,37 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 #hs-bg-timewarp .hs-bgt-empty a {
 	color: var(--bgt-focus);
 	font-weight: 600;
+}
+
+#hs-bg-timewarp .hs-bgt-related {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 10px;
+	align-items: center;
+	margin-top: 24px;
+	padding-top: 14px;
+	border-top: 1px solid var(--bgt-line);
+	color: var(--bgt-muted);
+	font-size: 14px;
+}
+
+#hs-bg-timewarp .hs-bgt-related__label {
+	color: var(--bgt-ink);
+	font-weight: 700;
+}
+
+#hs-bg-timewarp .hs-bgt-related a {
+	color: var(--bgt-focus);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+#hs-bg-timewarp .hs-bgt-related a:hover {
+	text-decoration: underline;
+}
+
+#hs-bg-timewarp .hs-bgt-related__sep {
+	color: var(--bgt-line);
 }
 
 /* ---------- Tier list ---------- */

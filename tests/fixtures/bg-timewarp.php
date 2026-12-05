@@ -13,7 +13,13 @@ $purged = [];
 $scheduled = [];
 $responses = [];
 $requests = [];
+$optionReads = 0;
+$dequeuedStyles = [];
+$dequeuedScripts = [];
 
+class WP_Term {
+    public function __construct(public string $slug, public string $name) {}
+}
 class WP_Error {
     public function __construct(public $code = '', public $message = '', public $data = []) {}
     public function get_error_code() { return $this->code; }
@@ -51,8 +57,12 @@ final class Manacost_Koloda_API {
     }
 }
 function is_wp_error($value) { return $value instanceof WP_Error; }
-function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
+function get_option($key, $default = false) { $GLOBALS['optionReads']++; return $GLOBALS['options'][$key] ?? $default; }
 function update_option($key, $value, $autoload = null) { $GLOBALS['options'][$key] = $value; $GLOBALS['autoload'][$key] = $autoload; return true; }
+function get_category_by_slug($slug) { return 'polya-srazhenij' === $slug ? new WP_Term('polya-srazhenij', 'Поля сражений') : false; }
+function get_category_link($term) { return 'https://hs-manacost.ru/category/' . $term->slug . '/'; }
+function wp_dequeue_style($handle) { $GLOBALS['dequeuedStyles'][] = $handle; }
+function wp_dequeue_script($handle) { $GLOBALS['dequeuedScripts'][] = $handle; }
 function get_transient($key) { return $GLOBALS['transients'][$key] ?? false; }
 function set_transient($key, $value, $ttl) { $GLOBALS['transients'][$key] = $value; return true; }
 function delete_transient($key) { unset($GLOBALS['transients'][$key]); return true; }
@@ -298,7 +308,9 @@ check(str_contains($html, '<span class="is-active" aria-current="true">Топ-50
 check(str_contains($html, 'href="https://hs-manacost.ru/battleground/timewarp/?mmr=top20" rel="nofollow"') && str_contains($html, '>Топ-5%</a>'), 'Other slices are linked');
 check(str_contains($html, 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BG37_Giant_526.png" data-hs-lightbox'), 'Tiles open the full card');
 check(str_contains($html, '<img src="https://art.hearthstonejson.com/v1/256x/BG37_Giant_526.webp" alt="" width="256" height="256"') && !str_contains($html, '/256x/BG37_Giant_526.png'), 'Tiles show light WebP art, not the rendered card');
-check(str_contains($html, '<img class="hs-bgt-hero__art" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/assets/banner-820.webp"') && str_contains($html, 'banner-1640.webp 1640w'), 'Banner shows the Battlegrounds art');
+check(str_contains($html, '<img class="hs-bgt-hero__art" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/assets/banner-820.webp"') && str_contains($html, 'banner-1640.webp 1640w') && str_contains($html, 'sizes="(max-width: 1040px) 100vw, 1040px"'), 'Banner shows the Battlegrounds art with matching 1040px sizes');
+check(str_contains($html, '<nav class="hs-bgt-crumbs" aria-label="Вы здесь">') && str_contains($html, 'https://hs-manacost.ru/category/polya-srazhenij/') && str_contains($html, '<span aria-current="page">Хрономальные карты</span>'), 'Visible breadcrumbs match the schema trail');
+check(str_contains($html, '<nav class="hs-bgt-related"') && str_contains($html, 'https://hs-manacost.ru/battleground/games/') && str_contains($html, 'https://hs-manacost.ru/battleground/video/'), 'Related Battlegrounds sections are linked');
 check(1 === preg_match('/<img class="hs-bgt-hero__art"[^>]* loading="eager" fetchpriority="high"[^>]* data-no-lazy="1">/', $html), 'Banner art is the first image to load');
 check(str_contains($html, '<ul class="hs-bgt-hero__facts"><li>Топ-50%, 7 дней</li><li>203 карты</li><li>' . "1,5\u{00A0}млн" . ' выборов</li><li>обновлено '), 'Banner states the sample and its size in one line');
 check(str_contains($html, '<span class="hs-bgt-card__cost hs-bgt-cost-2" aria-hidden="true"></span>'), 'Chronum price is the in-game gem');
@@ -324,6 +336,25 @@ check(['noindex' => true, 'follow' => true] === HS_BG_Timewarp_Seo::robots(['ind
 $responses = ['*' => $envelope($payload)];
 HS_BG_Timewarp_Sync::run();
 
+// --- Performance: font preload, unused asset dequeue, snapshot memoization ----
+ob_start();
+HS_BG_Timewarp_Page::preload();
+$preload = (string) ob_get_clean();
+check(str_contains($preload, 'rel="preload" as="font" type="font/woff2"') && str_contains($preload, 'assets/belwe-subset.woff2') && str_contains($preload, 'crossorigin'), 'Belwe font subset is preloaded on the timewarp page');
+
+$dequeuedStyles = [];
+$dequeuedScripts = [];
+HS_BG_Timewarp_Page::dequeue_unused();
+check(in_array('dlm-frontend', $dequeuedStyles, true) && in_array('khs-poll-style', $dequeuedStyles, true) && in_array('manacost-smart-sidebar', $dequeuedStyles, true), 'Unused styles are dequeued on the timewarp page');
+check(in_array('dlm-xhr', $dequeuedScripts, true) && in_array('khs-poll-script', $dequeuedScripts, true) && in_array('tdSmartSidebar', $dequeuedScripts, true), 'Unused scripts are dequeued on the timewarp page');
+
+HS_BG_Timewarp_Data::forget();
+$optionReads = 0;
+HS_BG_Timewarp_Data::snapshot();
+HS_BG_Timewarp_Data::snapshot();
+HS_BG_Timewarp_Data::slice('top50', 'week');
+check(1 === $optionReads, 'Snapshot option is read once per request: ' . $optionReads);
+
 // --- SEO ---------------------------------------------------------------------
 request('/battleground/timewarp/?mmr=top20&utm_source=tg');
 check('https://hs-manacost.ru/battleground/timewarp/' === HS_BG_Timewarp_Seo::canonical('https://hs-manacost.ru/'), 'Every slice points to the default one');
@@ -331,9 +362,90 @@ check(['noindex' => true, 'follow' => true] === HS_BG_Timewarp_Seo::robots(['ind
 request('/battleground/timewarp/?utm_source=tg');
 check(['index' => true] === HS_BG_Timewarp_Seo::robots(['index' => true]), 'The default slice keeps the site directives');
 check(str_contains((string) HS_BG_Timewarp_Seo::title('Манакост'), 'Хрономальные карты'), 'Own title');
-$head = HS_BG_Timewarp_Seo::social_head('<meta property="og:title" content="Манакост"><meta name="twitter:description" content="Главная">');
-check(str_contains($head, 'content="Хрономальные карты на Полях сражений') && !str_contains($head, 'Главная'), 'Social tags describe the page');
+$desc = (string) HS_BG_Timewarp_Seo::description('Главная');
+check(str_starts_with($desc, 'Тир-лист хрономальных карт') && str_contains($desc, '203 карт') && mb_strlen($desc) <= 155, 'Description counts cards and never truncates: ' . mb_strlen($desc));
+$head = HS_BG_Timewarp_Seo::social_head('<meta property="og:title" content="Манакост"><meta property="og:image" content="https://hs-manacost.ru/logo.png"><meta property="og:image:width" content="512"><meta property="og:image:height" content="512"><meta name="twitter:description" content="Главная"><meta name="twitter:image" content="https://hs-manacost.ru/logo.png">');
+check(str_contains($head, 'content="Хрономальные карты на Полях сражений') && !str_contains($head, 'Главная') && str_contains($head, 'banner-1640.webp') && str_contains($head, 'property="og:image:width" content="1640"') && str_contains($head, 'property="og:image:height" content="630"') && str_contains($head, 'property="og:image:alt"'), 'Social tags replace site logo with banner and alt');
+$headAdded = HS_BG_Timewarp_Seo::social_head('<meta property="og:title" content="Манакост"><!-- /IndexPilot -->');
+check(str_contains($headAdded, '<meta property="og:image" content="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/assets/banner-1640.webp">') && str_contains($headAdded, '<meta name="twitter:image"'), 'Social image tags are inserted when absent');
+
+// Schema graph: breadcrumbs, banner image, dateModified and S-tier ItemList.
+$graph = new class {
+    public array $nodes = [
+        'https://hs-manacost.ru/#webpage' => [
+            '@type' => 'CollectionPage',
+            '@id'   => 'https://hs-manacost.ru/#webpage',
+            'url'   => 'https://hs-manacost.ru/',
+        ],
+    ];
+    public function nodes(): array { return array_values($this->nodes); }
+    public function add(array $node): void { $this->nodes[(string) $node['@id']] = $node; }
+};
+HS_BG_Timewarp_Seo::graph($graph);
+$webpage = $graph->nodes['https://hs-manacost.ru/#webpage'];
+check('https://hs-manacost.ru/battleground/timewarp/' === $webpage['url'], 'WebPage schema uses canonical URL');
+check('https://hs-manacost.ru/battleground/timewarp/#breadcrumb' === ($webpage['breadcrumb']['@id'] ?? ''), 'WebPage links BreadcrumbList');
+check('https://hs-manacost.ru/battleground/timewarp/#primaryimage' === ($webpage['primaryImageOfPage']['@id'] ?? ''), 'WebPage links banner ImageObject');
+check('https://hs-manacost.ru/battleground/timewarp/#tierlist' === ($webpage['mainEntity']['@id'] ?? ''), 'Default slice links ItemList');
+check('2026-12-05T17:30:00+00:00' === ($webpage['dateModified'] ?? ''), 'WebPage carries upstream dateModified');
+$crumbNode = $graph->nodes['https://hs-manacost.ru/battleground/timewarp/#breadcrumb'] ?? [];
+check('BreadcrumbList' === ($crumbNode['@type'] ?? '') && 3 === count($crumbNode['itemListElement'] ?? []), 'BreadcrumbList has 3 items');
+$imageNode = $graph->nodes['https://hs-manacost.ru/battleground/timewarp/#primaryimage'] ?? [];
+check('ImageObject' === ($imageNode['@type'] ?? '') && 1640 === ($imageNode['width'] ?? 0) && str_ends_with((string) ($imageNode['url'] ?? ''), 'banner-1640.webp'), 'Primary image node is banner-1640.webp');
+$listNode = $graph->nodes['https://hs-manacost.ru/battleground/timewarp/#tierlist'] ?? [];
+check('ItemList' === ($listNode['@type'] ?? '') && ($listNode['numberOfItems'] ?? 0) > 0 && ($listNode['numberOfItems'] ?? 0) === count($listNode['itemListElement'] ?? []), 'ItemList counts match its S-tier items');
+
+// Non-default slice replaces home #primaryimage in place and omits ItemList.
+request('/battleground/timewarp/?mmr=top20');
+$sliceGraph = new class {
+    public array $nodes = [
+        'https://hs-manacost.ru/#primaryimage' => [
+            '@type' => 'ImageObject',
+            '@id'   => 'https://hs-manacost.ru/#primaryimage',
+            'url'   => 'https://hs-manacost.ru/logo.png',
+        ],
+        'https://hs-manacost.ru/#webpage' => [
+            '@type' => 'CollectionPage',
+            '@id'   => 'https://hs-manacost.ru/#webpage',
+            'url'   => 'https://hs-manacost.ru/',
+        ],
+    ];
+    public function nodes(): array { return array_values($this->nodes); }
+    public function add(array $node): void { $this->nodes[(string) $node['@id']] = $node; }
+};
+HS_BG_Timewarp_Seo::graph($sliceGraph);
+check('https://hs-manacost.ru/#primaryimage' === ($sliceGraph->nodes['https://hs-manacost.ru/#webpage']['primaryImageOfPage']['@id'] ?? '') && str_ends_with((string) ($sliceGraph->nodes['https://hs-manacost.ru/#primaryimage']['url'] ?? ''), 'banner-1640.webp'), 'Existing home #primaryimage is replaced in place without an orphan node');
+check(!isset($sliceGraph->nodes['https://hs-manacost.ru/#webpage']['mainEntity']) && !isset($sliceGraph->nodes['https://hs-manacost.ru/battleground/timewarp/#tierlist']), 'Non-default slice omits ItemList schema');
+request('/battleground/timewarp/?utm_source=tg');
+
+// Sitemap XML & robots.txt integration.
+$xml = HS_BG_Timewarp_Seo::sitemap_xml();
+check(str_contains($xml, '<loc>https://hs-manacost.ru/battleground/timewarp/</loc>') && str_contains($xml, '<lastmod>2026-12-05T17:30:00+00:00</lastmod>'), 'Sitemap XML contains canonical URL and lastmod');
+$robots = HS_BG_Timewarp_Seo::robots_txt("User-agent: *\nSitemap: https://hs-manacost.ru/sitemap.xml\n", true);
+check(str_contains($robots, 'Sitemap: https://hs-manacost.ru/sitemap-timewarp.xml'), 'Public robots.txt advertises timewarp sitemap');
+check($robots === HS_BG_Timewarp_Seo::robots_txt($robots, true), 'Robots.txt sitemap line is not duplicated');
+check(!str_contains(HS_BG_Timewarp_Seo::robots_txt("User-agent: *\n", false), 'sitemap-timewarp.xml'), 'Private site robots.txt does not advertise sitemap');
+$options['blog_public'] = '0';
+check(!str_contains(HS_BG_Timewarp_Seo::robots_txt("User-agent: *\n", true), 'sitemap-timewarp.xml'), 'Noindex blog_public=0 omits sitemap');
+unset($options['blog_public']);
+$options[HS_BG_Timewarp_Page::DISABLE_OPTION] = true;
+check(!str_contains(HS_BG_Timewarp_Seo::robots_txt("User-agent: *\n", true), 'sitemap-timewarp.xml'), 'Disabled page omits sitemap');
+unset($options[HS_BG_Timewarp_Page::DISABLE_OPTION]);
+$savedSnapshot = $options[HS_BG_Timewarp_Data::OPTION];
+unset($options[HS_BG_Timewarp_Data::OPTION]);
+HS_BG_Timewarp_Data::forget();
+check(!str_contains(HS_BG_Timewarp_Seo::robots_txt("User-agent: *\n", true), 'sitemap-timewarp.xml'), 'Empty snapshot omits sitemap');
+$options[HS_BG_Timewarp_Data::OPTION] = $savedSnapshot;
+HS_BG_Timewarp_Data::forget();
+
 request('/');
+ob_start();
+HS_BG_Timewarp_Page::preload();
+check('' === (string) ob_get_clean(), 'Other pages do not preload Belwe');
+$dequeuedStyles = [];
+$dequeuedScripts = [];
+HS_BG_Timewarp_Page::dequeue_unused();
+check([] === $dequeuedStyles && [] === $dequeuedScripts, 'Other pages keep their assets');
 check('Манакост' === HS_BG_Timewarp_Seo::title('Манакост') && ['index' => true] === HS_BG_Timewarp_Seo::robots(['index' => true]), 'Other pages are untouched');
 
 echo "PASS\n";
