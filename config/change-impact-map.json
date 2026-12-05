@@ -140,6 +140,16 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_video -v", "bash ops/integration/bg-video.sh", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-arena-legendaries.php", "wordpress/mu-plugins/hs-arena-legendaries/**", "tests/test_arena_legendaries.py", "tests/fixtures/arena-legendaries.php", "tests/fixtures/arena-legendaries/**", "tests/arena-legendaries/**", "ops/integration/arena-legendaries.sh", "config/integrations/arena-legendaries.json", "docs/runbooks/arena-legendaries.md"],
+      "owner": "public-arena-legendaries-page",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_arena_legendaries tests.test_koloda_api -v", "bash ops/integration/arena-legendaries.sh", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-article-cards.php", "wordpress/mu-plugins/hs-article-cards/**", "tests/test_article_cards.py", "tests/fixtures/article-cards.php", "tests/article-cards/**", "ops/integration/article-cards.sh", "config/integrations/article-cards.json", "docs/runbooks/article-cards.md"],
       "owner": "editor-article-cards",
       "classified": true,

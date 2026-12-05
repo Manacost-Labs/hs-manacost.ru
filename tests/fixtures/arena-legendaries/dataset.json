@@ -1,0 +1,690 @@
+{
+ "source_id": "hsreplay_arena_legendaries",
+ "fetched_at": "2026-12-05T17:00:05.393319+00:00",
+ "data": {
+  "source_id": "hsreplay_arena_legendaries",
+  "structured": {
+   "type": "arena_legendary_groups",
+   "groups": [
+    {
+     "key_card": {
+      "card_id": "BE_287",
+      "id": "BE_287",
+      "dbfId": 130341,
+      "name": "Г'уун",
+      "cost": 8,
+      "type": "MINION",
+      "rarity": "LEGENDARY",
+      "cardClass": "DEATHKNIGHT"
+     },
+     "legendary_card": {
+      "card_id": "BE_287",
+      "id": "BE_287",
+      "dbfId": 130341,
+      "name": "Г'уун",
+      "cost": 8,
+      "type": "MINION",
+      "rarity": "LEGENDARY",
+      "cardClass": "DEATHKNIGHT"
+     },
+     "cards": [
+      {
+       "card_id": "BE_283",
+       "id": "BE_283",
+       "dbfId": 130395,
+       "name": "Кровавое отродье",
+       "cost": 4,
+       "type": "MINION",
+       "rarity": "EPIC",
+       "cardClass": "DEATHKNIGHT",
+       "count": 1
+      },
+      {
+       "card_id": "RLK_066",
+       "id": "RLK_066",
+       "dbfId": 78356,
+       "name": "Гематург",
+       "cost": 2,
+       "type": "MINION",
+       "rarity": "RARE",
+       "cardClass": "DEATHKNIGHT",
+       "count": 1
+      },
+      {
+       "card_id": "RLK_051",
+       "id": "RLK_051",
+       "dbfId": 78345,
+       "name": "Кровь вампира",
+       "cost": 2,
+       "type": "SPELL",
+       "rarity": "RARE",
+       "cardClass": "DEATHKNIGHT",
+       "count": 1
+      }
+     ],
+     "winrate": "60.75%",
+     "pick_rate": "94.7%",
+     "offer_rate": "2.53%",
+     "score": 54.0,
+     "class": "Death Knight",
+     "by_class": {
+      "all": {
+       "winrate": "60.75%",
+       "pick_rate": "94.7%",
+       "offer_rate": "2.53%",
+       "score": 54.0
+      },
+      "death-knight": {
+       "winrate": "60.75%",
+       "pick_rate": "94.7%",
+       "offer_rate": "11.03%",
+       "score": 54.0
+      }
+     }
+    },
+    {
+     "key_card": {
+      "card_id": "BE_004",
+      "id": "BE_004",
+      "dbfId": 132353,
+      "name": "Радж",
+      "cost": 5,
+      "type": "MINION",
+      "rarity": "LEGENDARY",
+      "cardClass": "PALADIN"
+     },
+     "legendary_card": {
+      "card_id": "BE_004",
+      "id": "BE_004",
+      "dbfId": 132353,
+      "name": "Радж",
+      "cost": 5,
+      "type": "MINION",
+      "rarity": "LEGENDARY",
+      "cardClass": "PALADIN"
+     },
+     "cards": [
+      {
+       "card_id": "TOY_811",
+       "id": "TOY_811",
+       "dbfId": 103633,
+       "name": "Плюшевая тигрица",
+       "cost": 3,
+       "type": "MINION",
+       "rarity": "COMMON",
+       "cardClass": "PALADIN",
+       "count": 1
+      },
+      {
+       "card_id": "YOG_509",
+       "id": "YOG_509",
+       "dbfId": 101006,
+       "name": "Сила Хранителя",
+       "cost": 4,
+       "type": "SPELL",
+       "rarity": "RARE",
+       "cardClass": "PALADIN",
+       "count": 1
+      },
+      {
+       "card_id": "JAM_011",
+       "id": "JAM_011",
+       "dbfId": 95350,
+       "name": "Горн Владыки Ветра",
+       "cost": 6,
+       "type": "WEAPON",
+       "rarity": "RARE",
+       "cardClass": "SHAMAN",
+       "count": 1
+      }
+     ],
+     "winrate": "59.95%",
+     "pick_rate": "93.51%",
+     "offer_rate": "1.87%",
+     "score": 54.0,
+     "class": "Paladin",
+     "by_class": {
+      "all": {
+       "winrate": "59.95%",
+       "pick_rate": "93.51%",
+       "offer_rate": "1.87%",
+       "score": 54.0
+      },
+      "paladin": {
+       "winrate": "59.95%",
+       "pick_rate": "93.51%",
+       "offer_rate": "20.66%",
+       "score": 54.0
+      }
+     }
+    },
+    {
+     "key_card": {
+      "card_id": "WW_417",
+      "id": "WW_417",
+      "dbfId": 100944,
+      "name": "Малыш Бурилли",
+      "cost": 4,
+      "type": "MINION",
+      "rarity": "LEGENDARY",
+      "cardClass": "ROGUE"
+     },
+     "legendary_card": {
+      "card_id": "WW_417",
+      "id": "WW_417",
+      "dbfId": 100944,
+      "name": "Малыш Бурилли",
+      "cost": 4,
+      "type": "MINION",
+      "rarity": "LEGENDARY",
+      "cardClass": "ROGUE"
+     },
+     "cards": [
+      {
+       "card_id": "TTN_728",
+       "id": "TTN_728",
+       "dbfId": 97825,
+       "name": "Пит-стоп",
+       "cost": 2,
+       "type": "SPELL",
+       "rarity": "RARE",
+       "cardClass": "ROGUE",
+       "count": 1
+      },
+      {
+       "card_id": "WW_001",
+       "id": "WW_001",
+       "dbfId": 98762,
+       "name": "Кобольд-шахтер",
+       "cost": 2,
+       "type": "MINION",
+       "rarity": "COMMON",
+       "cardClass": "NEUTRAL",
+       "count": 1
+      },
+      {
+       "card_id": "WW_412",
+       "id": "WW_412",
+       "dbfId": 100937,
+       "name": "Лопата старателя",
+       "cost": 1,
+       "type": "WEAPON",
+       "rarity": "COMMON",
+       "cardClass": "ROGUE",
+       "count": 1
+      }
+     ],
+     "winrate": "52.83%",
+     "pick_rate": "92.75%",
+     "offer_rate": "0.86%",
+     "score": 54.0,
+     "class": "Rogue",
+     "by_class": {
+      "all": {
+       "winrate": "52.83%",
+       "pick_rate": "92.75%",
+       "offer_rate": "0.86%",
+       "score": 54.0
+      },
+      "rogue": {
+       "winrate": "52.83%",
+       "pick_rate": "92.75%",
+       "offer_rate": "20.4%",
+       "score": 54.0
+      }
+     }
+    },
+    {
+     "key_card": {
+      "card_id": "DEEP_007",
+      "id": "DEEP_007",
+      "dbfId": 102163,
+      "name": "Сэр Финли Бесстрашный",
+      "cost": 3,
+      "type": "MINION",
+      "rarity": "LEGENDARY",
+      "cardClass": "PALADIN"
+     },
+     "legendary_card": {
+      "card_id": "DEEP_007",
+      "id": "DEEP_007",
+      "dbfId": 102163,
+      "name": "Сэр Финли Бесстрашный",
+      "cost": 3,
+      "type": "MINION",
+      "rarity": "LEGENDARY",
+      "cardClass": "PALADIN"
+     },
+     "cards": [
+      {
+       "card_id": "WW_002",
+       "id": "WW_002",
+       "dbfId": 98768,
+       "name": "Прокладчик туннелей",
+       "cost": 5,
+       "type": "MINION",
+       "rarity": "RARE",
+       "cardClass": "NEUTRAL",
+       "count": 1
+      },
+      {
+       "card_id": "DEEP_018",
+       "id": "DEEP_018",
+       "dbfId": 104526,
+       "name": "Добыча грибов",
+       "cost": 2,
+       "type": "SPELL",
+       "rarity": "COMMON",
+       "cardClass": "PALADIN",
+       "count": 1
+      },
+      {
+       "card_id": "WW_001",
+       "id": "WW_001",
+       "dbfId": 98762,
+       "name": "Кобольд-шахтер",
+       "cost": 2,
+       "type": "MINION",
+       "rarity": "COMMON",
+       "cardClass": "NEUTRAL",
+       "count": 1
+      }
+     ],
+     "winrate": "55.71%",
+     "pick_rate": "70.68%",
+     "offer_rate": "4.27%",
+     "score": 48.0,
+     "class": "Paladin",
+     "by_class": {
+      "all": {
+       "winrate": "55.71%",
+       "pick_rate": "70.68%",
+       "offer_rate": "4.27%",
+       "score": 48.0
+      },
+      "paladin": {
+       "winrate": "57.08%",
+       "pick_rate": "80.31%",
+       "offer_rate": "17.98%",
+       "score": 52.0
+      },
+      "shaman": {
+       "winrate": "54.54%",
+       "pick_rate": "64.74%",
+       "offer_rate": "18.63%",
+       "score": 46.0
+      }
+     }
+    },
+    {
+     "key_card": {
+      "card_id": "BE_013",
+      "id": "BE_013",
+      "dbfId": 132339,
+      "name": "К'Тун, Око Империи",
+      "cost": 10,
+      "type": "MINION",
+      "rarity": "LEGENDARY",
+      "cardClass": "NEUTRAL"
+     },
+     "legendary_card": {
+      "card_id": "BE_013",
+      "id": "BE_013",
+      "dbfId": 132339,
+      "name": "К'Тун, Око Империи",
+      "cost": 10,
+      "type": "MINION",
+      "rarity": "LEGENDARY",
+      "cardClass": "NEUTRAL"
+     },
+     "cards": [
+      {
+       "card_id": "BE_014",
+       "id": "BE_014",
+       "dbfId": 132347,
+       "name": "Порождение К'Туна",
+       "cost": 4,
+       "type": "MINION",
+       "rarity": "RARE",
+       "cardClass": "NEUTRAL",
+       "count": 2
+      },
+      {
+       "card_id": "BE_204",
+       "id": "BE_204",
+       "dbfId": 128215,
+       "name": "Громадный Скользящий",
+       "cost": 6,
+       "type": "MINION",
+       "rarity": "COMMON",
+       "cardClass": "NEUTRAL",
+       "count": 1
+      }
+     ],
+     "winrate": "53.36%",
+     "pick_rate": "76.13%",
+     "offer_rate": "7.78%",
+     "score": 49.0,
+     "class": "Neutral",
+     "by_class": {
+      "all": {
+       "winrate": "53.36%",
+       "pick_rate": "76.13%",
+       "offer_rate": "7.78%",
+       "score": 49.0
+      },
+      "death-knight": {
+       "winrate": "55.73%",
+       "pick_rate": "76.52%",
+       "offer_rate": "7.58%",
+       "score": 50.0
+      },
+      "druid": {
+       "winrate": "48.18%",
+       "pick_rate": "61.54%",
+       "offer_rate": "6.44%",
+       "score": 23.0
+      },
+      "hunter": {
+       "winrate": "53.64%",
+       "pick_rate": "69.84%",
+       "offer_rate": "7.72%",
+       "score": 46.0
+      },
+      "mage": {
+       "winrate": "46.78%",
+       "pick_rate": "68.98%",
+       "offer_rate": "7.99%",
+       "score": 45.0
+      },
+      "paladin": {
+       "winrate": "50.15%",
+       "pick_rate": "67.02%",
+       "offer_rate": "6.46%",
+       "score": 46.0
+      },
+      "priest": {
+       "winrate": "54.4%",
+       "pick_rate": "84.06%",
+       "offer_rate": "8.65%",
+       "score": 52.0
+      },
+      "rogue": {
+       "winrate": "47.25%",
+       "pick_rate": "59.62%",
+       "offer_rate": "7.69%",
+       "score": 42.0
+      },
+      "shaman": {
+       "winrate": "55.35%",
+       "pick_rate": "87.53%",
+       "offer_rate": "8.28%",
+       "score": 51.0
+      },
+      "warlock": {
+       "winrate": "53.79%",
+       "pick_rate": "90.06%",
+       "offer_rate": "9.05%",
+       "score": 52.0
+      },
+      "warrior": {
+       "winrate": "50.56%",
+       "pick_rate": "68.13%",
+       "offer_rate": "7.23%",
+       "score": 44.0
+      },
+      "demon-hunter": {
+       "winrate": "52.27%",
+       "pick_rate": "91.3%",
+       "offer_rate": "10.75%",
+       "score": 27.0
+      }
+     }
+    },
+    {
+     "key_card": {
+      "card_id": "CORE_BT_781",
+      "id": "CORE_BT_781",
+      "dbfId": 116718,
+      "name": "Оплот Аззинота",
+      "cost": 3,
+      "type": "WEAPON",
+      "rarity": "LEGENDARY",
+      "cardClass": "WARRIOR"
+     },
+     "legendary_card": {
+      "card_id": "CORE_BT_781",
+      "id": "CORE_BT_781",
+      "dbfId": 116718,
+      "name": "Оплот Аззинота",
+      "cost": 3,
+      "type": "WEAPON",
+      "rarity": "LEGENDARY",
+      "cardClass": "WARRIOR"
+     },
+     "cards": [
+      {
+       "card_id": "BT_124",
+       "id": "BT_124",
+       "dbfId": 56512,
+       "name": "Корсарский тайник",
+       "cost": 2,
+       "type": "SPELL",
+       "rarity": "RARE",
+       "cardClass": "WARRIOR",
+       "count": 1
+      },
+      {
+       "card_id": "CORE_EX1_407",
+       "id": "CORE_EX1_407",
+       "dbfId": 69640,
+       "name": "Потасовка",
+       "cost": 5,
+       "type": "SPELL",
+       "rarity": "EPIC",
+       "cardClass": "WARRIOR",
+       "count": 1
+      },
+      {
+       "card_id": "CORE_EX1_606",
+       "id": "CORE_EX1_606",
+       "dbfId": 76302,
+       "name": "Блок щитом",
+       "cost": 2,
+       "type": "SPELL",
+       "rarity": "COMMON",
+       "cardClass": "WARRIOR",
+       "count": 1
+      }
+     ],
+     "winrate": "0.0%",
+     "pick_rate": "1.7%",
+     "offer_rate": "0.55%",
+     "score": 1.2,
+     "class": "Warrior",
+     "by_class": {
+      "all": {
+       "winrate": "0.0%",
+       "pick_rate": "1.7%",
+       "offer_rate": "0.55%",
+       "score": 1.2
+      },
+      "warrior": {
+       "winrate": "0.0%",
+       "pick_rate": "1.7%",
+       "offer_rate": "4.66%",
+       "score": 1.2
+      }
+     }
+    },
+    {
+     "key_card": {
+      "card_id": "TIME_609",
+      "id": "TIME_609",
+      "dbfId": 119707,
+      "name": "Командир следопытов Сильвана",
+      "cost": 3,
+      "type": "MINION",
+      "rarity": "LEGENDARY",
+      "cardClass": "HUNTER"
+     },
+     "legendary_card": {
+      "card_id": "TIME_609",
+      "id": "TIME_609",
+      "dbfId": 119707,
+      "name": "Командир следопытов Сильвана",
+      "cost": 3,
+      "type": "MINION",
+      "rarity": "LEGENDARY",
+      "cardClass": "HUNTER"
+     },
+     "cards": [
+      {
+       "card_id": "TIME_609t1",
+       "id": "TIME_609t1",
+       "dbfId": 119705,
+       "name": "Капитан следопытов Аллерия",
+       "cost": 3,
+       "type": "MINION",
+       "rarity": null,
+       "cardClass": "HUNTER",
+       "count": 1
+      },
+      {
+       "card_id": "TIME_609t2",
+       "id": "TIME_609t2",
+       "dbfId": 119706,
+       "name": "Посвященный следопыт Вериса",
+       "cost": 3,
+       "type": "MINION",
+       "rarity": null,
+       "cardClass": "HUNTER",
+       "count": 1
+      }
+     ],
+     "winrate": "57.25%",
+     "pick_rate": "90.01%",
+     "offer_rate": "2.34%",
+     "score": 52.0,
+     "class": "Hunter",
+     "by_class": {
+      "all": {
+       "winrate": "57.25%",
+       "pick_rate": "90.01%",
+       "offer_rate": "2.34%",
+       "score": 52.0
+      },
+      "hunter": {
+       "winrate": "57.25%",
+       "pick_rate": "90.01%",
+       "offer_rate": "19.02%",
+       "score": 52.0
+      }
+     }
+    },
+    {
+     "legendary_card": {
+      "id": "../evil",
+      "name": "<b>x</b>"
+     },
+     "cards": [],
+     "by_class": {
+      "all": {
+       "winrate": "50%"
+      }
+     }
+    },
+    {
+     "legendary_card": {
+      "id": "NO_STATS_1",
+      "name": "Без цифр"
+     },
+     "cards": [],
+     "by_class": {
+      "all": {
+       "winrate": "n/a",
+       "pick_rate": null
+      }
+     }
+    },
+    "not a row",
+    {
+     "key_card": {
+      "card_id": "BE_287",
+      "id": "BE_287",
+      "dbfId": 130341,
+      "name": "Г'уун",
+      "cost": 8,
+      "type": "MINION",
+      "rarity": "LEGENDARY",
+      "cardClass": "DEATHKNIGHT"
+     },
+     "legendary_card": {
+      "card_id": "BE_287",
+      "id": "BE_287",
+      "dbfId": 130341,
+      "name": "Г'уун",
+      "cost": 8,
+      "type": "MINION",
+      "rarity": "LEGENDARY",
+      "cardClass": "DEATHKNIGHT"
+     },
+     "cards": [
+      {
+       "card_id": "BE_283",
+       "id": "BE_283",
+       "dbfId": 130395,
+       "name": "Кровавое отродье",
+       "cost": 4,
+       "type": "MINION",
+       "rarity": "EPIC",
+       "cardClass": "DEATHKNIGHT",
+       "count": 1
+      },
+      {
+       "card_id": "RLK_066",
+       "id": "RLK_066",
+       "dbfId": 78356,
+       "name": "Гематург",
+       "cost": 2,
+       "type": "MINION",
+       "rarity": "RARE",
+       "cardClass": "DEATHKNIGHT",
+       "count": 1
+      },
+      {
+       "card_id": "RLK_051",
+       "id": "RLK_051",
+       "dbfId": 78345,
+       "name": "Кровь вампира",
+       "cost": 2,
+       "type": "SPELL",
+       "rarity": "RARE",
+       "cardClass": "DEATHKNIGHT",
+       "count": 1
+      }
+     ],
+     "winrate": "60.75%",
+     "pick_rate": "94.7%",
+     "offer_rate": "2.53%",
+     "score": 54.0,
+     "class": "Death Knight",
+     "by_class": {
+      "all": {
+       "winrate": "60.75%",
+       "pick_rate": "94.7%",
+       "offer_rate": "2.53%",
+       "score": 54.0
+      },
+      "death-knight": {
+       "winrate": "60.75%",
+       "pick_rate": "94.7%",
+       "offer_rate": "11.03%",
+       "score": 54.0
+      }
+     }
+    }
+   ]
+  }
+ }
+}

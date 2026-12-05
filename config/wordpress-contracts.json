@@ -2081,6 +2081,27 @@
         "line": 173
       },
       {
+        "name": "hs_arena_legendaries",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-arena-legendaries/sync.php",
+        "line": 55
+      },
+      {
+        "name": "hs_arena_legendaries",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-arena-legendaries/sync.php",
+        "line": 99
+      },
+      {
+        "name": "hs_arena_legendaries_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-arena-legendaries/page.php",
+        "line": 59
+      },
+      {
         "name": "hs_bg_games_catalog",
         "resolved": true,
         "api": "update_option",
@@ -4614,6 +4635,13 @@
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-api-gallery/class-votes.php",
         "line": 58
+      },
+      {
+        "name": "hs_arena_legendaries_sync",
+        "resolved": true,
+        "api": "wp_schedule_event",
+        "file": "wordpress/mu-plugins/hs-arena-legendaries/sync.php",
+        "line": 40
       },
       {
         "name": "hs_bg_games_sync",
