@@ -82,7 +82,7 @@ class HS_Decks_Manager {
     // иначе новых колод почти не будет, поэтому лента не должна прятать такие колоды.
     const FEED_MIN_GAMES = 16;
     /** Меняется вместе с разметкой карточки: новый номер сбрасывает кэш HTML ленты один раз. */
-    const FEED_MARKUP_VERSION = '2026-12-05.list-sideboards';
+    const FEED_MARKUP_VERSION = '2026-12-06.deck-added-time';
     const LIST_VIEW_STORAGE_KEY = 'hs-decks-view';
 
     public function __construct() {
@@ -665,6 +665,35 @@ class HS_Decks_Manager {
      * стример, кнопка копирования, портреты карт с подсказкой и кривая маны.
      * В виде «Картинки» строка скрыта CSS, её портреты не загружаются.
      */
+    /**
+     * When the deck reached the feed (its publish time, site time zone): visible text
+     * and a <time> element with the exact moment for machines and screen readers.
+     *
+     * @param bool $short Drop the year for the current year (compact list view).
+     * @return array{html:string,text:string}
+     */
+    private function get_deck_added_time($post_id, $short = false) {
+        $timestamp = (int) get_post_time('U', true, $post_id);
+        if ($timestamp <= 0) {
+            return array('html' => '', 'text' => '');
+        }
+
+        $months = array('января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря');
+        $same_year = wp_date('Y', $timestamp) === wp_date('Y');
+        $text = wp_date(($short && $same_year) ? 'd.m, H:i' : 'd.m.Y, H:i', $timestamp);
+        $label = sprintf(
+            'Добавлена в ленту %d %s %s в %s',
+            (int) wp_date('j', $timestamp),
+            $months[(int) wp_date('n', $timestamp) - 1],
+            wp_date('Y', $timestamp),
+            wp_date('H:i', $timestamp)
+        );
+        $html = '<time datetime="' . esc_attr(wp_date('c', $timestamp)) . '" title="' . esc_attr($label) . '">'
+            . esc_html($text) . '</time>';
+
+        return array('html' => $html, 'text' => $text);
+    }
+
     private function render_deck_list_row(array $deck) {
         $list = $this->get_deck_list_cards($deck['deck_code']);
         $title_html = $deck['permalink'] !== ''
@@ -694,6 +723,9 @@ class HS_Decks_Manager {
         if ($deck['streamer'] !== '') {
             $html .= '<div class="deck-list-stat deck-list-stat--streamer"><dt>Стример</dt><dd class="deck-streamer">'
                 . $this->render_streamer_name($deck['post_id'], $deck['streamer']) . '</dd></div>';
+        }
+        if (!empty($deck['added']['html'])) {
+            $html .= '<div class="deck-list-stat deck-list-stat--date"><dt>Добавлена</dt><dd>' . $deck['added']['html'] . '</dd></div>';
         }
         $html .= '</dl>';
         $html .= $deck['deck_code'] !== '' ? $this->render_copy_code_button($deck['deck_code']) : '';
@@ -815,16 +847,11 @@ class HS_Decks_Manager {
             return '';
         }
 
-        $names = array();
         $terms = get_the_terms($post_id, 'deck_archetype');
-        if ($terms && !is_wp_error($terms)) {
-            foreach ($terms as $term) {
-                $names[] = $term->name;
-            }
-        }
-        $names[] = $title;
-
-        $link = Unified_HS_Hearthpulse_Archetypes::link_for_deck($names, $format);
+        $link = Unified_HS_Hearthpulse_Archetypes::link_for_deck(
+            $this->get_archetype_lookup_names($post_id, $title, $terms && !is_wp_error($terms) ? $terms : array()),
+            $format
+        );
         if (empty($link['url'])) {
             return '';
         }
@@ -850,6 +877,32 @@ class HS_Decks_Manager {
             . '<svg class="deck-archetype-link-arrow" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M7 17 17 7"></path><path d="M8 7h9v9"></path></svg>'
             . '<span class="screen-reader-text"> (откроется в новой вкладке)</span>'
             . '</a>';
+    }
+
+    /**
+     * Names to look an archetype up on HearthPulse: Russian term names and title first,
+     * then the English originals kept after translation (deck title and term keys).
+     *
+     * @param WP_Term[] $terms Archetype terms of the deck.
+     * @return string[]
+     */
+    private function get_archetype_lookup_names($post_id, $title, array $terms) {
+        $names = array();
+        foreach ($terms as $term) {
+            $names[] = $term->name;
+        }
+        $names[] = $title;
+        $english_title = (string) get_post_meta($post_id, '_hs_english_title_source', true);
+        if ($english_title !== '') {
+            $names[] = $english_title;
+        }
+        if (class_exists('Unified_HS_Archetype_Translations')) {
+            foreach ($terms as $term) {
+                $names = array_merge($names, Unified_HS_Archetype_Translations::english_names_for_term($term->term_id));
+            }
+        }
+
+        return array_values(array_unique(array_filter(array_map('strval', $names))));
     }
 
     private function filter_duplicate_visible_tags(array $tags, array $already_visible_labels) {
@@ -5771,7 +5824,7 @@ class HS_Decks_Manager {
                     $hearthpulse_format = Unified_HS_Hearthpulse_Archetypes::format_for_mode_slugs(array($mode_slug));
                     if ($hearthpulse_format !== '') {
                         $hearthpulse = Unified_HS_Hearthpulse_Archetypes::link_for_deck(
-                            array($archetype->name, get_the_title($post_id)),
+                            $this->get_archetype_lookup_names($post_id, get_the_title($post_id), array($archetype)),
                             $hearthpulse_format
                         );
                     }
@@ -6228,8 +6281,8 @@ class HS_Decks_Manager {
             array_merge($class_names, $mode_names, array($display_streamer, $display_player))
         );
         
-        $date = get_the_date('d.m.Y', $post_id);
         $date_timestamp = get_post_time('U', true, $post_id);
+        $added = $this->get_deck_added_time($post_id);
         $tag_keys = array_values(array_map('hs_mb_lower', $custom_tags_array));
         $streamer_key = hs_mb_lower($display_streamer);
         $search_string = hs_mb_lower($title . ' ' . $deck_code . ' ' . implode(' ', $custom_tags_array) . ' ' . $display_streamer . ' ' . $display_player . ' ' . implode(' ', $class_names) . ' ' . implode(' ', $mode_names));
@@ -6321,7 +6374,7 @@ class HS_Decks_Manager {
                 <?php if (!$deck_page || $display_streamer || $display_player): ?>
                 <div class="deck-meta-secondary">
                     <?php if (!$deck_page): ?>
-                    <span class="deck-date"><?php echo $date; ?></span>
+                    <span class="deck-date"><?php echo $added['html']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- get_deck_added_time() экранирует сам. ?></span>
                     <?php endif; ?>
                     <?php if ($display_streamer): ?>
                     <span class="deck-streamer"><?php echo $deck_page ? '<span class="deck-meta-label">Стример</span> ' : ''; ?><?php echo $this->render_streamer_name($post_id, $display_streamer); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render_streamer_name() экранирует сам. ?></span>
@@ -6402,6 +6455,7 @@ class HS_Decks_Manager {
                     'winrate_label' => isset($winrate_label) ? $winrate_label : '',
                     'winrate_class' => isset($winrate_class) ? $winrate_class : '',
                     'streamer' => $display_streamer,
+                    'added' => $this->get_deck_added_time($post_id, true),
                 ));
             }
             ?>

@@ -41,6 +41,7 @@ cp "$ROOT_DIR/tests/fixtures/deck-events-schema-integration.php" "$SITE_DIR/.int
 cp "$ROOT_DIR/tests/fixtures/deck-feed-layout-integration.php" "$SITE_DIR/.integration/deck-feed-layout.php"
 cp "$ROOT_DIR/tests/fixtures/deck-card-archetype-integration.php" "$SITE_DIR/.integration/deck-card-archetype.php"
 cp "$ROOT_DIR/tests/fixtures/deck-feed-index-integration.php" "$SITE_DIR/.integration/deck-feed-index.php"
+cp "$ROOT_DIR/tests/fixtures/deck-archetype-translation-integration.php" "$SITE_DIR/.integration/deck-archetype-translation.php"
 cp "$ROOT_DIR/tests/fixtures/listing-thumbnails-integration.php" "$SITE_DIR/.integration/listing-thumbnails.php"
 cp "$ROOT_DIR/tests/fixtures/search-integration.php" "$SITE_DIR/.integration/search.php"
 mkdir -p "$SITE_DIR/wp-content/uploads"
