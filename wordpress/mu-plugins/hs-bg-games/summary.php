@@ -77,8 +77,9 @@ final class HS_BG_Games_Summary {
 	private static function meta( array $record ): ?array {
 		$id     = is_string( $record['review_id'] ?? null ) ? $record['review_id'] : '';
 		$hero   = is_string( $record['hero_card_id'] ?? null ) ? $record['hero_card_id'] : '';
-		$played = intdiv( self::int( $record['played_at_ms'] ?? 0, 0, ( time() + DAY_IN_SECONDS ) * 1000 ), 1000 );
-		if ( 1 !== preg_match( self::UUID_PATTERN, $id ) || ! HS_BG_Games_Replay::valid_id( $hero ) || $played < 1 ) {
+		$played = intdiv( self::int( $record['played_at_ms'] ?? 0, 0, PHP_INT_MAX ), 1000 );
+		// A broken play time (for example microseconds) would pin the game to the top of the feed.
+		if ( 1 !== preg_match( self::UUID_PATTERN, $id ) || ! HS_BG_Games_Replay::valid_id( $hero ) || $played < 1 || $played > time() + DAY_IN_SECONDS ) {
 			return null;
 		}
 		$patch = is_string( $record['patch'] ?? null ) && 1 === preg_match( '/^[0-9]{1,3}(?:\.[0-9]{1,3}){0,3}$/D', $record['patch'] ) ? $record['patch'] : '';

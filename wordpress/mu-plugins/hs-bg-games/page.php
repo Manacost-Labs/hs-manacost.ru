@@ -195,7 +195,9 @@ final class HS_BG_Games_Page {
 		}
 		$canonical = (string) wp_parse_url( null === $game ? self::url( $page ) : self::game_url( (string) $game['id'] ), PHP_URL_PATH );
 		if ( self::request_path() !== $canonical ) {
-			wp_safe_redirect( $canonical, 301 );
+			// Campaign tags (utm, yclid, gclid) survive the redirect.
+			$query = isset( $_SERVER['QUERY_STRING'] ) ? (string) wp_unslash( $_SERVER['QUERY_STRING'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- passed through unchanged to a same-site relative redirect.
+			wp_safe_redirect( $canonical . ( '' === $query ? '' : '?' . $query ), 301 );
 			exit;
 		}
 		$body = null === $game

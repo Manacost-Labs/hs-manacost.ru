@@ -54,6 +54,9 @@ function sanitize_text_field($text) { return trim((string) $text); }
 function wp_unslash($value) { return $value; }
 function wp_delete_file($file) { @unlink($file); }
 function rocket_clean_files($urls) { $GLOBALS['purged'][] = $urls; }
+final class Redirected extends RuntimeException {}
+function wp_safe_redirect($location, $status = 302) { throw new Redirected($status . ' ' . $location); }
+function status_header($code) { $GLOBALS['status'] = $code; }
 function check($condition, $message) { if (!$condition) { throw new RuntimeException($message); } }
 
 /** Deterministic provider: listing, match JSON and replay archives. */
@@ -175,6 +178,7 @@ $hostile['post_match']['boardHistory'][7]['board'][1]['tags']['ATK'] = 'NaN';
 $clean = HS_BG_Games_Summary::build($hostile, $parsed);
 check(count($clean['final']) === 6 && $clean['final'][0]['a'] === 0, 'Invalid provider entities and numbers are dropped or clamped');
 check(HS_BG_Games_Summary::build(['review_id' => '../../etc'] + $match, $parsed) === null, 'Invalid review id is rejected');
+check(HS_BG_Games_Summary::build(['played_at_ms' => (time() + 2 * 86400) * 1000] + $match, $parsed) === null && HS_BG_Games_Summary::build(['played_at_ms' => $match['played_at_ms'] * 1000] + $match, $parsed) === null, 'A future or microsecond play time is rejected, not clamped');
 $history_free = $match;
 $history_free['post_match']['boardHistory'] = [];
 $fallback = HS_BG_Games_Summary::build($history_free, $parsed);
@@ -280,8 +284,26 @@ check(HS_BG_Games_Page::current_game()['id'] === $game['id'], 'Game page finds i
 check(HS_BG_Games_Page::canonical('https://hs-manacost.ru/') === 'https://hs-manacost.ru/battleground/games/ba83a873/', 'Game page canonical');
 check(str_starts_with((string) HS_BG_Games_Page::title('Home'), 'Грибомант Флургл: путь к итоговому столу'), 'Game page title');
 check(isset(HS_BG_Games_Page::robots([])['noindex']) && HS_BG_Games_Page::aioseo_robots(['noindex' => ''])['noindex'] === 'noindex', 'Game pages are noindex, follow');
+$redirect = static function (string $uri): string {
+    $_SERVER['REQUEST_URI'] = $uri;
+    $_SERVER['QUERY_STRING'] = (string) parse_url($uri, PHP_URL_QUERY);
+    try {
+        HS_BG_Games_Page::render();
+    } catch (Redirected $redirect) {
+        return $redirect->getMessage();
+    }
+    return 'no redirect';
+};
+check($redirect('/battleground/games/ba83a873?utm_source=tg') === '301 /battleground/games/ba83a873/?utm_source=tg', 'Game path without a slash redirects and keeps campaign tags');
 $wp_query->vars['hs_bg_game'] = 'deadbeef';
 check(HS_BG_Games_Page::current_game() === null, 'Unknown game is not found');
+$GLOBALS['status'] = 0;
+check($redirect('/battleground/games/deadbeef') === 'no redirect' && $GLOBALS['status'] === 404 && $wp_query->is_404, 'Unknown game is a 404 before any redirect');
+$wp_query->is_404 = false;
+unset($wp_query->vars['hs_bg_game']);
+$wp_query->vars['hs_bg_games'] = 1;
+check($redirect('/battleground/games/page/1/') === '301 /battleground/games/', 'First page alias redirects to the feed');
+$wp_query->vars['hs_bg_game'] = 'deadbeef';
 unset($wp_query->vars['hs_bg_game'], $options[HS_BG_Games_Sync::OPTION]);
 $other = new WP_Query(false);
 $other->vars['hs_bg_games'] = 1;
