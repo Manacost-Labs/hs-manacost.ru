@@ -54,7 +54,7 @@
 		['pick', 'Выбирают', 'Частота выбора'],
 		['armor', 'Броня', 'Броня героя']
 	];
-	var TIERS = 'SABCDF';
+	var TIERS = ['S', 'A', 'B', 'C', 'D', 'F'];
 	var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	var search = tools.querySelector('[data-hs-bgh-search]');
 	var armorSelect = tools.querySelector('[data-hs-bgh-armor]');
@@ -511,7 +511,7 @@
 			var value = values[column[0]];
 			var tier = column[0] === 'tier';
 			var cell = element('td', tier ? 'hs-bgh-table__tier hs-bgh-tier--' + data.tier.toLowerCase() : '', tier ? undefined : value[1]);
-			if (tier && data.tier && TIERS.indexOf(data.tier) !== -1) {
+			if (tier && TIERS.indexOf(data.tier) !== -1) {
 				var badge = image(assetBase + 'tier-' + data.tier.toLowerCase() + '.webp', 'hs-bgh-badge', 80, 80);
 				badge.alt = data.tier;
 				cell.appendChild(badge);
@@ -806,7 +806,7 @@
 		if (data.en && data.en !== data.name) {
 			summary.appendChild(element('p', 'hs-bgh-window__en', data.en));
 		}
-		if (TIERS.indexOf(data.tier) !== -1 && data.tier) {
+		if (TIERS.indexOf(data.tier) !== -1) {
 			var badge = image(assetBase + 'tier-' + data.tier.toLowerCase() + '.webp', 'hs-bgh-window__tier', 80, 80);
 			badge.alt = 'Тир ' + data.tier;
 			summary.appendChild(badge);
@@ -858,7 +858,12 @@
 	}
 
 	function openWindow(card) {
-		windowCards = visibleCards();
+		// The arrows follow what is on screen: the table rows in their sorted order, or the tiles.
+		windowCards = state.view === 'table' && tableBox.firstChild
+			? Array.prototype.slice.call(tableBox.querySelectorAll('tbody tr:not([hidden])')).map(function (row) {
+				return row.hsCard;
+			})
+			: visibleCards();
 		windowAt = windowCards.indexOf(card);
 		if (windowAt === -1) {
 			windowCards = [card];
@@ -890,14 +895,27 @@
 	next.addEventListener('click', function () {
 		step(1);
 	});
-	close.addEventListener('click', function () {
-		dialog.close();
-	});
+	function closeWindow() {
+		if (typeof dialog.close === 'function') {
+			dialog.close();
+		} else {
+			dialog.removeAttribute('open');
+			dialog.dispatchEvent(new Event('close'));
+		}
+	}
+
+	close.addEventListener('click', closeWindow);
 	dialog.addEventListener('close', function () {
 		var card = windowCards[windowAt];
-		var link = card && card.querySelector('.hs-bgh-card__link');
-		if (link && state.view === 'tiers') {
-			link.focus({ preventScroll: true });
+		var link = card && state.view === 'tiers' ? card.querySelector('.hs-bgh-card__link') : null;
+		var row = state.view === 'table' && card ? Array.prototype.find.call(tableBox.querySelectorAll('tbody tr'), function (item) {
+			return item.hsCard === card;
+		}) : null;
+		// Back to the hero last shown (it may be far from where the window opened), kept in view.
+		var target = link || (row && row.querySelector('.hs-bgh-table__open'));
+		if (target) {
+			target.focus({ preventScroll: true });
+			target.scrollIntoView({ block: 'nearest' });
 		}
 	});
 	// A click on the backdrop (outside the window box) closes it.
@@ -905,7 +923,7 @@
 		if (event.target === dialog) {
 			var box = dialog.getBoundingClientRect();
 			if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) {
-				dialog.close();
+				closeWindow();
 			}
 		}
 	});

@@ -221,7 +221,8 @@ final class HS_BG_Heroes_Seo {
 	 * @return array<string, mixed>|null
 	 */
 	private static function tier_list_schema( string $id, array $heroes ): ?array {
-		$top = array_slice( HS_BG_Heroes_Data::sort( $heroes ), 0, 10 );
+		// The order of the visible tier list: tier first, then the best average place inside it.
+		$top = array_slice( array_merge( ...array_values( HS_BG_Heroes_Data::by_tier( $heroes ) ) ), 0, 10 );
 		if ( array() === $top ) {
 			return null;
 		}

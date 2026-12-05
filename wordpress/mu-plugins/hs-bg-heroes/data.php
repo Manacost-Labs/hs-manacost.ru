@@ -229,8 +229,9 @@ final class HS_BG_Heroes_Data {
 	 */
 	private static function meta( array $meta ): array {
 		$fetched = is_string( $meta['fetched_at'] ?? null ) ? strtotime( $meta['fetched_at'] ) : false;
+		// A time from the future would make every later answer look older and freeze the slice.
 		return array(
-			'fetched' => false === $fetched ? 0 : $fetched,
+			'fetched' => false === $fetched || $fetched > time() + HOUR_IN_SECONDS ? 0 : $fetched,
 			'level'   => 'premium' === ( $meta['stats_level'] ?? '' ) ? 'premium' : 'free',
 			'stale'   => true === ( $meta['stale'] ?? false ),
 		);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 define('ABSPATH', '/');
 define('MINUTE_IN_SECONDS', 60);
 define('DAY_IN_SECONDS', 86400);
+define('HOUR_IN_SECONDS', 3600);
 
 $options = [];
 $autoload = [];
@@ -51,7 +52,7 @@ final class Manacost_Koloda_API {
     }
 }
 function is_wp_error($value) { return $value instanceof WP_Error; }
-function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
+function get_option($key, $default = false) { $GLOBALS['option_reads'][$key] = ($GLOBALS['option_reads'][$key] ?? 0) + 1; return $GLOBALS['options'][$key] ?? $default; }
 function update_option($key, $value, $autoload = null) { $GLOBALS['options'][$key] = $value; $GLOBALS['autoload'][$key] = $autoload; return true; }
 function get_transient($key) { return $GLOBALS['transients'][$key] ?? false; }
 function set_transient($key, $value, $ttl) { $GLOBALS['transients'][$key] = $value; return true; }
@@ -77,6 +78,10 @@ function wp_schedule_event($time, $recurrence, $hook) { $GLOBALS['scheduled'][$h
 function wp_clear_scheduled_hook($hook) { unset($GLOBALS['scheduled'][$hook]); return 1; }
 function rocket_clean_files($urls) { $GLOBALS['purged'][] = $urls; }
 final class Redirected extends RuntimeException {}
+// The mirror host (hs-manacost.com): a test switches it on.
+final class Manacost_Domain_Mirror {
+    public static function is_mirror(): bool { return (bool) ($GLOBALS['mirror'] ?? false); }
+}
 function wp_safe_redirect($location, $status = 302) { throw new Redirected($status . ' ' . $location); }
 
 function check(bool $condition, string $message): void {
@@ -166,6 +171,9 @@ unset($untimed['meta']['fetched_at']);
 $uncounted = $payload;
 unset($uncounted['meta']['count']);
 check(null === HS_BG_Heroes_Data::parse($untimed, $asked) && null === HS_BG_Heroes_Data::parse($uncounted, $asked), 'A slice without its upstream time or total is rejected');
+$future = $payload;
+$future['meta']['fetched_at'] = gmdate('c', time() + 3 * 3600);
+check(null === HS_BG_Heroes_Data::parse($future, $asked), 'A slice dated in the future is rejected (it would freeze the slice)');
 
 // --- Hero power text ------------------------------------------------------------
 check('' === HS_BG_Heroes_Hero::text(null), 'Missing text');
@@ -235,11 +243,16 @@ check(80 === count(HS_BG_Heroes_Data::snapshot()['heroes']) && count($keys) === 
 $transients['hs_bg_heroes_sync_lock'] = time();
 check('locked' === HS_BG_Heroes_Sync::run()['skipped'], 'A running import is not doubled');
 unset($transients['hs_bg_heroes_sync_lock']);
+// A booked job costs no query on ordinary requests: the switch is not read while the job exists.
+$scheduled[HS_BG_Heroes_Sync::HOOK] = time();
+$GLOBALS['option_reads'] = [];
+HS_BG_Heroes_Sync::schedule();
+check(0 === ($GLOBALS['option_reads'][HS_BG_Heroes_Page::DISABLE_OPTION] ?? 0), 'A booked job does not read the switch on every request');
 $options[HS_BG_Heroes_Page::DISABLE_OPTION] = true;
 check('disabled' === HS_BG_Heroes_Sync::run()['skipped'], 'The switch stops the import');
-$scheduled[HS_BG_Heroes_Sync::HOOK] = time();
+check(!isset($scheduled[HS_BG_Heroes_Sync::HOOK]), 'A switched-off job removes itself on its next run');
 HS_BG_Heroes_Sync::schedule();
-check(!isset($scheduled[HS_BG_Heroes_Sync::HOOK]), 'The switch clears the job');
+check(!isset($scheduled[HS_BG_Heroes_Sync::HOOK]), 'A switched-off job is not booked again');
 unset($options[HS_BG_Heroes_Page::DISABLE_OPTION]);
 HS_BG_Heroes_Sync::schedule();
 check(isset($scheduled[HS_BG_Heroes_Sync::HOOK]) && 'hourly' === $recurrence, 'The job runs hourly');
@@ -247,8 +260,10 @@ check(isset($scheduled[HS_BG_Heroes_Sync::HOOK]) && 'hourly' === $recurrence, 'T
 // --- Routing ------------------------------------------------------------------
 request('/battleground/heroes/');
 check(HS_BG_Heroes_Page::current() && HS_BG_Heroes_Page::is_default(), 'The path is the page (not the old attachment it used to guess)');
+$GLOBALS['option_reads'] = [];
 request('/battleground/timewarp/');
 check(!HS_BG_Heroes_Page::current(), 'Other paths are untouched');
+check(0 === ($GLOBALS['option_reads'][HS_BG_Heroes_Page::DISABLE_OPTION] ?? 0), 'Other pages never read the switch');
 request('/battleground/heroes/extra/');
 check(!HS_BG_Heroes_Page::current(), 'Deeper paths are not the page');
 request('/battleground/heroes?mmr=top20&utm_source=tg');
@@ -353,6 +368,17 @@ $description = (string) HS_BG_Heroes_Seo::description('');
 check(str_starts_with($description, 'Тир-лист ' . $total . ' героев Полей сражений') && mb_strlen($description) <= 160, 'Description counts the heroes and is never truncated: ' . mb_strlen($description));
 $head = HS_BG_Heroes_Seo::social_head('<meta property="og:title" content="Манакост"><meta name="twitter:description" content="Главная"><meta property="og:image" content="https://hs-manacost.ru/logo.png">');
 check(str_contains($head, 'content="Тир-лист героев Полей сражений') && !str_contains($head, 'Главная') && str_contains($head, 'assets/banner-1640.webp') && str_contains($head, 'og:image:alt'), 'Social tags describe the page with the hero banner');
+$graph = new class {
+    public array $list = [];
+    public function nodes(): array { return [['@id' => 'https://hs-manacost.ru/#webpage', 'url' => 'https://hs-manacost.ru/']]; }
+    public function add(array $node): void { $this->list[] = $node; }
+};
+HS_BG_Heroes_Seo::graph($graph);
+$items = array_values(array_filter($graph->list, static fn(array $node): bool => 'ItemList' === ($node['@type'] ?? '')));
+$shown = array_column(array_merge(...array_values(HS_BG_Heroes_Data::by_tier(HS_BG_Heroes_Data::slice('top50', 'week')['heroes']))), 'name');
+check(1 === count($items) && array_slice($shown, 0, 10) === array_column($items[0]['itemListElement'], 'name'), 'The best-heroes list in the schema follows the visible tier list');
+$page = array_values(array_filter($graph->list, static fn(array $node): bool => str_ends_with((string) ($node['@id'] ?? ''), '#webpage')));
+check('https://hs-manacost.ru/battleground/heroes/' === $page[0]['url'] && isset($page[0]['breadcrumb'], $page[0]['dateModified'], $page[0]['primaryImageOfPage']), 'The page node gets its URL, breadcrumbs, data time and banner');
 $crumbs = HS_BG_Heroes_Seo::breadcrumbs('x');
 check(['Главная', 'Поля сражений', 'Герои'] === array_column($crumbs['itemListElement'], 'name') && 'https://hs-manacost.ru/battleground/heroes/' === $crumbs['itemListElement'][2]['item'], 'Breadcrumb schema matches the visible crumbs');
 $xml = HS_BG_Heroes_Seo::sitemap_xml();
@@ -361,6 +387,9 @@ check(str_contains(HS_BG_Heroes_Seo::robots_txt("User-agent: *\nDisallow:", true
 $options['blog_public'] = '0';
 check(!str_contains(HS_BG_Heroes_Seo::robots_txt('User-agent: *', true), 'sitemap-heroes'), 'A non-public site (staging) does not advertise it');
 unset($options['blog_public']);
+$mirror = true;
+check(!str_contains(HS_BG_Heroes_Seo::robots_txt('User-agent: *', true), 'sitemap-heroes'), 'The mirror (.com) does not advertise the sitemap');
+$mirror = false;
 request('/');
 check('Манакост' === HS_BG_Heroes_Seo::title('Манакост') && ['index' => true] === HS_BG_Heroes_Seo::robots(['index' => true]), 'Other pages are untouched');
 

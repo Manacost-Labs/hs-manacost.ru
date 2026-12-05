@@ -80,16 +80,23 @@ function decodePng(buffer) {
 	return { width, height, channels, pixels };
 }
 
-// Share of near-white pixels in the columns just inside the frame's left and right edges (middle rows only,
-// away from the rounded corners and the tier ring). A white HearthstoneJSON margin shows up as a bright stripe.
-async function whiteEdges(locator) {
+// Share of near-white pixels in each column from the frame's left and right edges inwards (middle rows only,
+// away from the rounded corners). A white HearthstoneJSON margin shows up as a bright stripe. The picture must
+// have loaded: an empty frame would pass without testing anything. A margin stripe always touches the edge, so
+// `depth` may stop short of text laid over the picture (the banner title starts 32 px in).
+async function whiteEdges(locator, depth = 0) {
 	await locator.scrollIntoViewIfNeeded();
-	await locator.locator('img').evaluate(image => image.decode().catch(() => null));
+	const loaded = await locator.locator('img').first().evaluate(image => image.decode().then(() => true, () => false).then(ok => ok && image.complete && image.naturalWidth > 0));
+	assert.ok(loaded, 'The picture loads before it is measured');
 	const shot = decodePng(await locator.screenshot({ animations: 'disabled' }));
-	const inset = Math.max(4, Math.round(shot.width * 0.06));
+	const inset = depth || Math.max(4, Math.round(shot.width * 0.06));
 	const rows = [Math.round(shot.height * 0.25), Math.round(shot.height * 0.75)];
+	const columns = [];
+	for (let x = 1; x <= inset; x++) {
+		columns.push(x, shot.width - 1 - x);
+	}
 	let worst = 0;
-	for (const x of [inset, shot.width - 1 - inset]) {
+	for (const x of columns) {
 		let white = 0;
 		let total = 0;
 		for (let y = rows[0]; y < rows[1]; y++) {
@@ -137,7 +144,7 @@ const banner = await page.locator('.hs-bgh-hero').boundingBox();
 const bannerArt = await page.locator('.hs-bgh-hero__art').boundingBox();
 check(Math.abs(bannerArt.x - banner.x) <= 1 && Math.abs(bannerArt.width - banner.width) <= 1, 'Banner art fills the whole banner');
 check(await page.locator('.hs-bgh-hero__art').evaluate(image => image.loading === 'eager' && image.dataset.noLazy === '1' && getComputedStyle(image).animationName === 'none'), 'Banner art loads at once and stays still');
-check(await whiteEdges(page.locator('.hs-bgh-hero')) < 0.05, 'No white stripes on the banner');
+check(await whiteEdges(page.locator('.hs-bgh-hero'), 24) < 0.05, 'No white stripes on the banner');
 await page.evaluate(() => document.fonts.ready);
 check(await page.evaluate(() => document.fonts.check('700 30px "HS Heroes Belwe"', 'Тир-лист героев')), 'Belwe subset loads for the title');
 
@@ -306,6 +313,16 @@ await page.mouse.click(4, 500);
 await windowBox.waitFor({ state: 'hidden' });
 check(true, 'A click outside closes the window');
 await page.locator('[data-hs-bgh-tribe="ABERRATION"]').click();
+// After walking far through the heroes, Esc hands focus to the hero last shown, scrolled into view.
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.locator('.hs-bgh-card__link').first().click();
+await windowBox.waitFor({ state: 'visible' });
+for (let step = 0; step < 30; step++) await page.keyboard.press('ArrowRight');
+const thirtyFirst = await page.locator('.hs-bgh-card').nth(30).getAttribute('data-hero');
+await page.keyboard.press('Escape');
+await windowBox.waitFor({ state: 'hidden' });
+await page.waitForTimeout(100);
+check(await page.evaluate(id => { const active = document.activeElement; const card = active?.closest('.hs-bgh-card'); if (!card || card.dataset.hero !== id) return false; const box = active.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; }, thirtyFirst), 'Focus returns to the hero last shown, in view');
 
 // Table built on demand, sorted by any column, rows open the hero window.
 check(await page.locator('table').count() === 0, 'No table before it is asked for');
@@ -319,6 +336,16 @@ const top4 = await table.locator('tbody tr td[data-sort-top4]').evaluateAll(cell
 check(top4.every((value, index) => index === 0 || value <= top4[index - 1]) && await table.locator('thead th[aria-sort="descending"]').textContent() === 'Топ-4', 'Sort by top-4, best first');
 await table.locator('[data-hs-bgh-sort="top4"]').click();
 check(await table.locator('thead th[aria-sort="ascending"]').textContent() === 'Топ-4', 'A second click reverses the order');
+// From the sorted table, the window walks the rows in their on-screen order.
+const rowNames = await table.locator('tbody tr').evaluateAll(rows => rows.slice(0, 2).map(row => row.querySelector('.hs-bgh-table__name').textContent));
+await table.locator('tbody tr').first().locator('.hs-bgh-table__open').click();
+await windowBox.waitFor({ state: 'visible' });
+check(await windowBox.locator('h2').textContent() === rowNames[0] && (await windowBox.locator('.hs-bgh-window__count').textContent()).trim() === `1 из ${fixture.heroes}`, 'A sorted table opens its first row as hero 1');
+await page.keyboard.press('ArrowRight');
+check(await windowBox.locator('h2').textContent() === rowNames[1], 'Arrows follow the sorted table rows');
+await page.keyboard.press('Escape');
+await windowBox.waitFor({ state: 'hidden' });
+check(await page.evaluate(() => document.activeElement?.classList.contains('hs-bgh-table__open')), 'Closing returns focus to the table row');
 await page.locator('[data-hs-bgh-armor]').selectOption('high');
 check(await table.locator('tbody tr:not([hidden])').count() === fixture.armored, 'Filters apply to the table');
 await page.locator('[data-hs-bgh-armor]').selectOption('');

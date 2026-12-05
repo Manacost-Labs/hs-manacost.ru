@@ -92,7 +92,9 @@ has not collected yet answers 503, which the import counts as failed.
 ## Operations
 
 - Disable the page and its import without a deploy: `wp option update hs_bg_heroes_disabled 1`
-  (the route stops matching and the cron job is unscheduled). Re-enable with
+  (the route stops matching at once; the cron job removes itself on its next run, or run
+  `wp cron event delete hs_bg_heroes_sync`). The switch is read only on the page and when the job
+  is missing, so ordinary requests and wp-admin screens pay no query for it. Re-enable with
   `wp option delete hs_bg_heroes_disabled`.
 - Import now: `wp eval 'print_r( HS_BG_Heroes_Sync::run() );'` — prints
   `updated`, `unchanged`, `failed` and `skipped` (`locked`, `disabled`).

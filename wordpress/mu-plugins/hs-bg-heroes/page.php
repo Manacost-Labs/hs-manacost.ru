@@ -137,7 +137,8 @@ final class HS_BG_Heroes_Page {
 	 * @return mixed
 	 */
 	public static function request( $query_vars ) {
-		if ( self::disabled() || ! self::matches( self::request_path() ) ) {
+		// The path first: other pages never read the switch.
+		if ( ! self::matches( self::request_path() ) || self::disabled() ) {
 			if ( is_array( $query_vars ) ) {
 				unset( $query_vars[ self::QUERY_VAR ] );
 			}
@@ -149,7 +150,7 @@ final class HS_BG_Heroes_Page {
 	/** Whether the main query is the page. */
 	public static function current(): bool {
 		global $wp_query;
-		return $wp_query instanceof WP_Query && $wp_query->is_main_query() && ! $wp_query->is_404() && ! self::disabled() && (bool) $wp_query->get( self::QUERY_VAR );
+		return $wp_query instanceof WP_Query && $wp_query->is_main_query() && ! $wp_query->is_404() && (bool) $wp_query->get( self::QUERY_VAR ) && ! self::disabled();
 	}
 
 	/**

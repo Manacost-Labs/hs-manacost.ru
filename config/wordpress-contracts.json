@@ -1952,7 +1952,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-heroes/seo.php",
-        "line": 452
+        "line": 453
       },
       {
         "name": "cloudflare_api_email",
@@ -4739,7 +4739,7 @@
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-bg-heroes/sync.php",
-        "line": 41
+        "line": 39
       },
       {
         "name": "hs_bg_timewarp_sync",
