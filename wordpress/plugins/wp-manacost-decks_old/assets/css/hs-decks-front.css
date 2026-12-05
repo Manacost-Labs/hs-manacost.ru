@@ -2599,9 +2599,14 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
 .deck-card .deck-list-card-face {
     position: relative;
     display: block;
-    width: 40px;
-    height: 40px;
+    width: var(--deck-list-size);
+    height: var(--deck-list-size);
+    --deck-list-size: 40px;
     --deck-list-rarity: #9aa7ae;
+}
+/* hs-tooltip.css делает .hs-card-tooltip строчным (display: inline !important) для подписей в тексте статей. */
+.deck-card .deck-list-card-face.hs-card-tooltip {
+    display: block !important;
 }
 .deck-card .deck-list-card-face.hs-rarity-rare {
     --deck-list-rarity: #2f7fd8;
@@ -2616,8 +2621,8 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
 .deck-card .deck-list-card-art {
     position: relative;
     display: block;
-    width: 100%;
-    height: 100%;
+    width: var(--deck-list-size, 40px);
+    height: var(--deck-list-size, 40px);
     overflow: hidden;
     border-radius: 50%;
     background: #15232b;
@@ -2697,8 +2702,7 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
     }
 }
 .deck-card .deck-list-sideboard .deck-list-card-face {
-    width: 30px;
-    height: 30px;
+    --deck-list-size: 30px;
 }
 .deck-card .deck-list-sideboard .deck-list-card-badge {
     right: -6px;
