@@ -650,16 +650,108 @@ jQuery(document).ready(function($) {
             badge.text(active).prop('hidden', active === 0);
         }
 
+        // Поле с подсказками (datalist): выбранное имя → slug термина. Свободный
+        // текст уходит как есть, сервер ищет термин по точному имени.
+        function termFieldMatch(input) {
+            const field = $(input);
+            const text = String(field.val() || '').trim().toLowerCase();
+            const listId = field.attr('list');
+            if (!text || !listId) {
+                return null;
+            }
+            let match = null;
+            $(document.getElementById(listId)).find('option').each(function() {
+                if (String(this.value || '').toLowerCase() === text || String($(this).data('slug') || '') === text) {
+                    match = this;
+                    return false;
+                }
+                return true;
+            });
+            return match;
+        }
+
+        function termFieldValue(input) {
+            const match = termFieldMatch(input);
+            return match ? String($(match).data('slug') || '') : String($(input).val() || '').trim();
+        }
+
+        function activeChip(clear, label, value) {
+            const chip = $('<button type="button" class="hs-active-chip"></button>').attr('data-clear', clear);
+            if (value) {
+                chip.attr('data-value', value);
+            }
+            chip.append($('<span></span>').text(label));
+            chip.append('<span class="hs-active-chip-x" aria-hidden="true">×</span>');
+            chip.append('<span class="screen-reader-text">, убрать фильтр</span>');
+            return chip;
+        }
+
+        function renderActiveFilters() {
+            const box = $('#hs-active-filters');
+            if (!box.length) {
+                return;
+            }
+            const chips = [];
+            const archetype = String($('#filter-archetype').val() || '').trim();
+            const streamer = String($('#filter-streamer').val() || '').trim();
+            const source = $('#filter-source');
+            const games = parseInt($('#filter-games').val(), 10) || 0;
+            const winrate = parseFloat(String($('#filter-winrate').val() || '').replace(',', '.')) || 0;
+            const dust = parseInt($('#filter-dust').val(), 10) || 0;
+            if (archetype) {
+                chips.push(activeChip('archetype', 'Архетип: ' + archetype));
+            }
+            if (streamer) {
+                chips.push(activeChip('streamer', 'Стример: ' + streamer));
+            }
+            if (source.val()) {
+                chips.push(activeChip('source', 'Источник: ' + source.find('option:selected').text().trim()));
+            }
+            if (games > 0) {
+                chips.push(activeChip('games', 'Игр от ' + games));
+            }
+            if (winrate > 0) {
+                chips.push(activeChip('winrate', 'Винрейт от ' + winrate + '%'));
+            }
+            if (dust > 0) {
+                chips.push(activeChip('dust', 'Пыль до ' + dust.toLocaleString('ru-RU')));
+            }
+            $('.tag-filter-btn.active').each(function() {
+                chips.push(activeChip('tag', 'Тег: ' + $(this).text().trim(), String($(this).data('tag') || '')));
+            });
+            box.empty().append(chips).prop('hidden', chips.length === 0);
+        }
+
+        function clearActiveFilter(clear, value) {
+            const fields = {
+                archetype: '#filter-archetype',
+                streamer: '#filter-streamer',
+                source: '#filter-source',
+                games: '#filter-games',
+                winrate: '#filter-winrate',
+                dust: '#filter-dust'
+            };
+            if (clear === 'tag') {
+                $('.tag-filter-btn').filter(function() {
+                    return String($(this).data('tag') || '') === value;
+                }).removeClass('active');
+                updateServerTagFields();
+            } else if (fields[clear]) {
+                $(fields[clear]).val('');
+            }
+        }
+
         function collectServerFilters(page) {
             updateServerTagFields();
             updateAdvancedFilterCount();
+            renderActiveFilters();
             const values = {
                 hs_search: $('#deck-search').val() || '',
                 hs_period: $('#filter-period').val() || '',
                 hs_class: checkedServerValue('hs_class'),
                 hs_mode: checkedServerValue('hs_mode') || grid.data('mode') || '',
-                hs_archetype: $('#filter-archetype').val() || grid.data('archetype') || '',
-                hs_streamer: $('#filter-streamer').val() || '',
+                hs_archetype: termFieldValue('#filter-archetype') || grid.data('archetype') || '',
+                hs_streamer: termFieldValue('#filter-streamer'),
                 hs_source: $('#filter-source').val() || '',
                 hs_games_min: $('#filter-games').val() || '',
                 hs_winrate_min: $('#filter-winrate').val() || '',
@@ -809,6 +901,24 @@ jQuery(document).ready(function($) {
 
         $('#filter-period, #filter-archetype, #filter-streamer, #filter-source, #filter-sort').on('change', function() {
             scheduleServerFilters(1, false, 300);
+        });
+
+        // Выбор подсказки или очистка поля применяются сразу; набор текста — по Enter или уходу из поля.
+        $('#filter-archetype, #filter-streamer').on('input', function() {
+            if (!String($(this).val() || '').trim() || termFieldMatch(this)) {
+                scheduleServerFilters(1, false, 150);
+            }
+        });
+
+        $(document).on('click', '.hs-active-chip', function() {
+            const chip = $(this);
+            const box = $('#hs-active-filters');
+            const index = box.find('.hs-active-chip').index(chip);
+            clearActiveFilter(String(chip.attr('data-clear') || ''), String(chip.attr('data-value') || ''));
+            applyServerFilters(1, false);
+            // Фокус не теряется: на соседний фильтр или на кнопку «Ещё фильтры».
+            const rest = box.find('.hs-active-chip');
+            (rest.length ? rest.eq(Math.min(index, rest.length - 1)) : $('#hs-advanced-toggle')).trigger('focus');
         });
 
         form.on('change', 'input[name="hs_class"], input[name="hs_mode"]', function() {

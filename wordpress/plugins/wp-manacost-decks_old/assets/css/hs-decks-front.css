@@ -400,6 +400,29 @@ body.hs-modal-open { overflow: hidden; }
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-meta-secondary span:empty {
     display: none;
 }
+/* Имя стримера со ссылкой на Twitch. Вертикальные поля расширяют зону касания, не сдвигая строку. */
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-streamer-twitch {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin: -10px 0;
+    padding: 10px 0;
+    border-radius: 4px;
+    color: var(--mc-card-ink);
+    text-decoration: none;
+}
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-twitch-icon {
+    flex: none;
+    color: #9146ff;
+}
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-streamer-twitch:hover .deck-streamer-name {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-streamer-twitch:focus-visible {
+    outline: 2px solid var(--mc-card-focus);
+    outline-offset: 2px;
+}
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-tags {
     display: flex;
     flex-wrap: wrap;
@@ -897,7 +920,9 @@ body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.dec
     transform: translate(2px, -2px);
 }
 .hs-deck-related-all .screen-reader-text,
-.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-archetype-link .screen-reader-text {
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-archetype-link .screen-reader-text,
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-streamer-twitch .screen-reader-text,
+.hs-decks-container-server .hs-active-filters .screen-reader-text {
     position: absolute !important;
     width: 1px;
     height: 1px;
@@ -1477,6 +1502,59 @@ body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.dec
     color: #ffffff;
 }
 
+/* Выбранные фильтры из «Ещё фильтров»: видны и при свёрнутой панели, снимаются по одному. */
+.hs-decks-filters-server .hs-active-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+.hs-decks-filters-server .hs-active-filters[hidden] {
+    display: none;
+}
+.hs-decks-filters-server .hs-active-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    min-height: 36px;
+    padding: 0 10px 0 12px;
+    border: 1px solid var(--hs-feed-line);
+    border-radius: 6px;
+    background: var(--hs-feed-wash);
+    color: var(--hs-feed-ink);
+    font: 600 13px/1.2 var(--hs-feed-font);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.hs-decks-filters-server .hs-active-chip > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.hs-decks-filters-server .hs-active-chip-x {
+    flex: none;
+    color: var(--hs-feed-muted);
+    font-size: 18px;
+    line-height: 1;
+}
+.hs-decks-filters-server .hs-active-chip:hover {
+    border-color: var(--hs-feed-blue);
+}
+.hs-decks-filters-server .hs-active-chip:hover .hs-active-chip-x {
+    color: var(--hs-feed-ink);
+}
+.hs-decks-filters-server .hs-active-chip:focus-visible {
+    outline: 2px solid var(--hs-feed-focus);
+    outline-offset: 2px;
+}
+@media (pointer: coarse) {
+    .hs-decks-filters-server .hs-active-chip {
+        min-height: 44px;
+    }
+}
+
 /* Пагинация серверной ленты. */
 .hs-decks-container-server .hs-load-more-container {
     gap: 10px;
@@ -1708,6 +1786,7 @@ body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.dec
 }
 @media (prefers-reduced-motion: reduce) {
     .hs-decks-filters-server .hs-chip-body,
+    .hs-decks-filters-server .hs-active-chip,
     .hs-decks-filters-server .hs-filter-toggle,
     .hs-decks-filters-server .hs-filter-link,
     .hs-decks-container-server .hs-feed-pagination-server .hs-page-btn {

@@ -375,6 +375,7 @@ class Unified_HS_REST_Controller {
             'streamer'   => array('_deck_streamer',   'sanitize_text_field'),
             'player'     => array('_deck_player',     'sanitize_text_field'),
             'source_url' => array('_deck_source_url', 'esc_url_raw'),
+            'twitch_login' => array('_deck_twitch_login', array('Unified_HS_Twitch_Directory', 'sanitize_login')),
             'wins'       => array('_deck_wins',       'absint'),
             'losses'     => array('_deck_losses',     'absint'),
             'games'      => array('_deck_games',      'absint'),

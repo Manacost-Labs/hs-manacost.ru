@@ -99,6 +99,9 @@ class HS_Decks_Manager {
             // Ссылки «Об архетипе» входят в HTML ленты, который кэшируется в transient.
             add_action(Unified_HS_Hearthpulse_Archetypes::UPDATED_ACTION, array($this, 'bump_decks_cache_version'));
         }
+        if (class_exists('Unified_HS_Twitch_Directory')) {
+            add_action(Unified_HS_Twitch_Directory::UPDATED_ACTION, array($this, 'bump_decks_cache_version'));
+        }
 
         // --- Шорткоды и фронт-AJAX (нужны и на фронте, и при wp-admin/admin-ajax.php) ---
         add_shortcode('hs_decks', array($this, 'decks_shortcode'));
@@ -514,6 +517,25 @@ class HS_Decks_Manager {
         return '<a class="' . esc_attr($class_name) . ' deck-chip-link" href="' . esc_url($url) . '"'
             . ($link_label !== '' ? ' title="' . esc_attr($link_label) . '" aria-label="' . esc_attr($link_label) . '"' : '')
             . '>' . $icon . esc_html($label) . '</a>';
+    }
+
+    /**
+     * Имя стримера в карточке. Известен Twitch-логин — имя становится ссылкой
+     * на канал со значком Twitch; иначе остаётся текстом.
+     */
+    private function render_streamer_name($post_id, $streamer) {
+        $url = class_exists('Unified_HS_Twitch_Directory')
+            ? Unified_HS_Twitch_Directory::channel_url(Unified_HS_Twitch_Directory::login_for_deck($post_id, $streamer))
+            : '';
+        if ($url === '') {
+            return esc_html($streamer);
+        }
+
+        return '<a class="deck-streamer-twitch" href="' . esc_url($url) . '" target="_blank" rel="noopener noreferrer nofollow">'
+            . '<svg class="deck-twitch-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2.15 0 .54 4.12v16.84h5.73V24h3.22l3.05-3.04h4.66L23.46 14.7V0H2.15zm19.16 13.62-3.58 3.58H12l-3.05 3.04v-3.04H4.12V2.15h17.19v11.47zM17.73 6.27v6.26h-2.15V6.27h2.15zm-5.73 0v6.26H9.85V6.27H12z"/></svg>'
+            . '<span class="deck-streamer-name">' . esc_html($streamer) . '</span>'
+            . '<span class="screen-reader-text">, канал на Twitch (откроется в новой вкладке)</span>'
+            . '</a>';
     }
 
     private function render_copy_code_button($deck_code) {
@@ -1983,6 +2005,126 @@ class HS_Decks_Manager {
         return is_wp_error($terms) ? array() : $terms;
     }
 
+    /**
+     * Slug термина фильтра по slug или по точному имени (без учёта регистра).
+     * Неизвестное значение остаётся своим slug: лента честно покажет 0 колод.
+     */
+    private function resolve_filter_term_slug($taxonomy, $raw) {
+        $raw = is_scalar($raw) ? trim(sanitize_text_field((string) $raw)) : '';
+        if ($raw === '') {
+            return '';
+        }
+
+        $slug = sanitize_title($raw);
+        if ($slug !== '' && get_term_by('slug', $slug, $taxonomy)) {
+            return $slug;
+        }
+
+        $term = get_term_by('name', $raw, $taxonomy);
+        return $term && !is_wp_error($term) ? (string) $term->slug : $slug;
+    }
+
+    /**
+     * Теги для панели фильтров: только тематические. Имена стримеров и игроков
+     * (их ищут полем «Стример») и служебные «… (Score: …)» убраны, порядок —
+     * по числу колод. Выбранный тег показывается всегда, чтобы его можно было снять.
+     *
+     * @param WP_Term[] $tags
+     * @param WP_Term[] $streamers
+     * @param string[]  $active_slugs
+     * @return WP_Term[]
+     */
+    private function get_feed_tag_terms(array $tags, array $streamers, array $active_slugs) {
+        $streamer_names = array();
+        foreach ($streamers as $streamer) {
+            $streamer_names[hs_mb_lower(trim((string) $streamer->name))] = true;
+        }
+
+        $visible = array();
+        foreach ($tags as $tag) {
+            $name = trim((string) $tag->name);
+            $is_service = $name === '' || isset($streamer_names[hs_mb_lower($name)]) || stripos($name, '(score') !== false;
+            if (!$is_service || in_array($tag->slug, $active_slugs, true)) {
+                $visible[] = $tag;
+            }
+        }
+
+        usort($visible, static function ($left, $right) {
+            return ((int) $right->count <=> (int) $left->count) ?: strcmp((string) $left->name, (string) $right->name);
+        });
+
+        return $visible;
+    }
+
+    /** Название источника вместо домена в фильтре и в выбранных фильтрах. */
+    private static function source_label($name) {
+        $labels = array(
+            'hsguru.com' => 'HSGuru',
+            'hsreplay.net' => 'HSReplay',
+            'hearthstone-decks.net' => 'Hearthstone-Decks',
+            'vicioussyndicate.com' => 'Vicious Syndicate',
+        );
+        $key = strtolower(trim((string) $name));
+
+        return isset($labels[$key]) ? $labels[$key] : (string) $name;
+    }
+
+    /** Имя термина по slug из уже загруженного списка терминов. */
+    private static function term_name_by_slug(array $terms, $slug) {
+        foreach ($terms as $term) {
+            if ((string) $term->slug === (string) $slug) {
+                return (string) $term->name;
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Выбранные фильтры из «Ещё фильтров» — видны и при свёрнутой панели.
+     * Тот же набор строит JS после каждого изменения (renderActiveFilters).
+     *
+     * @param array<string, mixed> $filters
+     * @param array<string, string> $labels archetype, streamer, source → видимое имя.
+     * @param array<string, string> $tag_names slug → имя тега.
+     */
+    private function render_active_filters(array $filters, array $labels, array $tag_names) {
+        $chips = array();
+        if ($filters['archetype'] !== '') {
+            $chips[] = array('archetype', '', 'Архетип: ' . ($labels['archetype'] !== '' ? $labels['archetype'] : $filters['archetype']));
+        }
+        if ($filters['streamer'] !== '') {
+            $chips[] = array('streamer', '', 'Стример: ' . ($labels['streamer'] !== '' ? $labels['streamer'] : $filters['streamer']));
+        }
+        if ($filters['source'] !== '') {
+            $chips[] = array('source', '', 'Источник: ' . ($labels['source'] !== '' ? $labels['source'] : $filters['source']));
+        }
+        if ($filters['games_min'] > 0) {
+            $chips[] = array('games', '', 'Игр от ' . $filters['games_min']);
+        }
+        if ($filters['winrate_min'] > 0) {
+            $chips[] = array('winrate', '', 'Винрейт от ' . rtrim(rtrim(number_format((float) $filters['winrate_min'], 1, '.', ''), '0'), '.') . '%');
+        }
+        if ($filters['dust_max'] > 0) {
+            $chips[] = array('dust', '', 'Пыль до ' . number_format((int) $filters['dust_max'], 0, ',', ' '));
+        }
+        foreach ($filters['tags'] as $tag_slug) {
+            $chips[] = array('tag', $tag_slug, 'Тег: ' . (isset($tag_names[$tag_slug]) ? $tag_names[$tag_slug] : $tag_slug));
+        }
+
+        $html = '<div class="hs-active-filters" id="hs-active-filters" role="group" aria-label="Выбранные фильтры"' . (empty($chips) ? ' hidden' : '') . '>';
+        foreach ($chips as $chip) {
+            $html .= '<button type="button" class="hs-active-chip" data-clear="' . esc_attr($chip[0]) . '"'
+                . ($chip[1] !== '' ? ' data-value="' . esc_attr($chip[1]) . '"' : '') . '>'
+                . '<span>' . esc_html($chip[2]) . '</span>'
+                . '<span class="hs-active-chip-x" aria-hidden="true">×</span>'
+                . '<span class="screen-reader-text">, убрать фильтр</span>'
+                . '</button>';
+        }
+
+        return $html . '</div>';
+    }
+
     private function read_deck_feed_filters(array $atts = array(), array $source = null) {
         $source = $source === null ? $_GET : $source;
         $read = static function($key, $default = '') use ($source) {
@@ -2005,8 +2147,9 @@ class HS_Decks_Manager {
             'period' => absint($read('hs_period')),
             'class' => sanitize_title((string) $read('hs_class', $default_class)),
             'mode' => sanitize_title((string) $read('hs_mode')),
-            'archetype' => sanitize_title((string) $read('hs_archetype')),
-            'streamer' => sanitize_title((string) $read('hs_streamer')),
+            // Поля с подсказками присылают slug, а без JS — введённое имя.
+            'archetype' => $this->resolve_filter_term_slug('deck_archetype', $read('hs_archetype')),
+            'streamer' => $this->resolve_filter_term_slug('deck_streamer', $read('hs_streamer')),
             'source' => sanitize_title((string) $read('hs_source')),
             'tags' => array_values(array_filter(array_map('sanitize_title', $tags))),
             'tags_mode' => $read('hs_tags_mode') === 'all' ? 'all' : 'any',
@@ -2527,7 +2670,7 @@ class HS_Decks_Manager {
             $archetypes = $this->get_filter_terms('deck_archetype');
             $streamers = $this->get_filter_terms('deck_streamer');
             $sources = $this->get_filter_terms('deck_source');
-            $tags = $this->get_filter_terms('deck_custom_tag');
+            $tags = $this->get_feed_tag_terms($this->get_filter_terms('deck_custom_tag'), $streamers, $filters['tags']);
             $help_text = get_option('hs_decks_help_text', 'Используйте фильтры для поиска колод по классу, режиму или тегам.');
             $feed = $this->render_decks_feed($filters, $per_page, $atts);
 
@@ -2545,6 +2688,15 @@ class HS_Decks_Manager {
                 $filters['source'] !== '',
                 !empty($filters['tags']),
             )));
+            $active_labels = array(
+                'archetype' => self::term_name_by_slug($archetypes, $filters['archetype']),
+                'streamer' => self::term_name_by_slug($streamers, $filters['streamer']),
+                'source' => self::source_label(self::term_name_by_slug($sources, $filters['source'])),
+            );
+            $tag_names = array();
+            foreach ($tags as $tag) {
+                $tag_names[$tag->slug] = $tag->name;
+            }
 
             ob_start();
             ?>
@@ -2624,6 +2776,8 @@ class HS_Decks_Manager {
                         </div>
                     </div>
 
+                    <?php echo $this->render_active_filters($filters, $active_labels, $tag_names); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render_active_filters() экранирует сам. ?>
+
                     <div class="hs-advanced-filters" id="hs-advanced-filters"<?php echo $advanced_active ? '' : ' hidden'; ?>>
                         <label class="hs-filter-field">
                             <span>Игр от</span>
@@ -2640,22 +2794,22 @@ class HS_Decks_Manager {
 
                         <label class="hs-filter-field">
                             <span>Архетип</span>
-                            <select id="filter-archetype" name="hs_archetype">
-                                <option value="">Все архетипы</option>
+                            <input type="search" id="filter-archetype" name="hs_archetype" list="hs-archetype-options" value="<?php echo esc_attr($active_labels['archetype'] !== '' ? $active_labels['archetype'] : $filters['archetype']); ?>" placeholder="Например, Coin Rogue" autocomplete="off" spellcheck="false" enterkeyhint="search">
+                            <datalist id="hs-archetype-options">
                                 <?php foreach ($archetypes as $archetype): ?>
-                                    <option value="<?php echo esc_attr($archetype->slug); ?>"<?php selected($filters['archetype'], $archetype->slug); ?>><?php echo esc_html($archetype->name); ?></option>
+                                    <option value="<?php echo esc_attr($archetype->name); ?>" data-slug="<?php echo esc_attr($archetype->slug); ?>"></option>
                                 <?php endforeach; ?>
-                            </select>
+                            </datalist>
                         </label>
 
                         <label class="hs-filter-field hs-filter-streamer">
                             <span>Стример / автор</span>
-                            <select id="filter-streamer" name="hs_streamer">
-                                <option value="">Все стримеры</option>
+                            <input type="search" id="filter-streamer" name="hs_streamer" list="hs-streamer-options" value="<?php echo esc_attr($active_labels['streamer'] !== '' ? $active_labels['streamer'] : $filters['streamer']); ?>" placeholder="Начните вводить имя" autocomplete="off" spellcheck="false" enterkeyhint="search">
+                            <datalist id="hs-streamer-options">
                                 <?php foreach ($streamers as $streamer): ?>
-                                    <option value="<?php echo esc_attr($streamer->slug); ?>"<?php selected($filters['streamer'], $streamer->slug); ?>><?php echo esc_html($streamer->name); ?></option>
+                                    <option value="<?php echo esc_attr($streamer->name); ?>" data-slug="<?php echo esc_attr($streamer->slug); ?>"></option>
                                 <?php endforeach; ?>
-                            </select>
+                            </datalist>
                         </label>
 
                         <label class="hs-filter-field">
@@ -2663,7 +2817,7 @@ class HS_Decks_Manager {
                             <select id="filter-source" name="hs_source">
                                 <option value="">Все источники</option>
                                 <?php foreach ($sources as $source): ?>
-                                    <option value="<?php echo esc_attr($source->slug); ?>"<?php selected($filters['source'], $source->slug); ?>><?php echo esc_html($source->name); ?></option>
+                                    <option value="<?php echo esc_attr($source->slug); ?>"<?php selected($filters['source'], $source->slug); ?>><?php echo esc_html(self::source_label($source->name)); ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </label>
@@ -5845,7 +5999,7 @@ class HS_Decks_Manager {
                     <span class="deck-date"><?php echo $date; ?></span>
                     <?php endif; ?>
                     <?php if ($display_streamer): ?>
-                    <span class="deck-streamer"><?php echo $deck_page ? '<span class="deck-meta-label">Стример</span> ' : ''; ?><?php echo esc_html($display_streamer); ?></span>
+                    <span class="deck-streamer"><?php echo $deck_page ? '<span class="deck-meta-label">Стример</span> ' : ''; ?><?php echo $this->render_streamer_name($post_id, $display_streamer); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render_streamer_name() экранирует сам. ?></span>
                     <?php endif; ?>
                     <?php if ($display_player): ?>
                     <span class="deck-player"><?php echo $deck_page ? '<span class="deck-meta-label">Игрок</span> ' : ''; ?><?php echo esc_html($display_player); ?></span>
