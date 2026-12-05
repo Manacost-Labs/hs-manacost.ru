@@ -3,6 +3,7 @@
 import { chromium } from 'playwright';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { afterEditorResize } from '../support/editor-menus.mjs';
 
 const env = Object.fromEntries(readFileSync('.artifacts/integration/runtime.env', 'utf8').split('\n').filter(line => line.includes('=')).map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
 const fixture = JSON.parse(readFileSync('.artifacts/editor-toolbar/fixture.json', 'utf8'));
@@ -105,13 +106,14 @@ for (const width of [1440, 1024, 768, 390, 320]) {
   const emptyGroups = await page.evaluate(() => [...document.querySelectorAll('#wp-content-editor-container .mce-btn-group')].filter(group => group.offsetParent !== null && !group.querySelector('.mce-widget')).length);
   assert.equal(emptyGroups, 0, `${width}: no empty toolbar groups`);
   // Region shots: editor-expand pins the TinyMCE toolbar while scrolling, so element shots never settle.
+  // A full-page shot resizes the viewport, and WordPress refocuses the article 200 ms later: wait that out.
   const region = await page.evaluate(() => {
     const tools = document.querySelector('#wp-content-editor-tools').getBoundingClientRect();
     const bottom = document.querySelector('#wp-content-editor-container .mce-top-part').getBoundingClientRect();
     return { x: Math.max(0, tools.left), y: tools.top + window.scrollY, width: Math.min(tools.width, document.documentElement.clientWidth), split: bottom.top - tools.top, height: bottom.bottom - tools.top };
   });
-  await page.screenshot({ path: `${shots}/media-row-${width}.png`, fullPage: true, clip: { x: region.x, y: region.y, width: region.width, height: region.split } });
-  await page.screenshot({ path: `${shots}/editor-${width}.png`, fullPage: true, clip: { x: region.x, y: region.y, width: region.width, height: region.height } });
+  await afterEditorResize(page, () => page.screenshot({ path: `${shots}/media-row-${width}.png`, fullPage: true, clip: { x: region.x, y: region.y, width: region.width, height: region.split } }));
+  await afterEditorResize(page, () => page.screenshot({ path: `${shots}/editor-${width}.png`, fullPage: true, clip: { x: region.x, y: region.y, width: region.width, height: region.height } }));
 
   // Each menu opens over the editor, inside the viewport, and closes again.
   for (const id of Object.keys(MENUS)) {
@@ -127,7 +129,7 @@ for (const width of [1440, 1024, 768, 390, 320]) {
       const panel = document.getElementById(panelId).getBoundingClientRect();
       return { y: tools.top + window.scrollY, height: panel.bottom - tools.top + 12 };
     }, id);
-    await page.screenshot({ path: `${shots}/${id.replace('hs-editor-toolbar-', 'menu-')}-${width}.png`, fullPage: true, clip: { x: region.x, y: shot.y, width: region.width, height: shot.height } });
+    await afterEditorResize(page, () => page.screenshot({ path: `${shots}/${id.replace('hs-editor-toolbar-', 'menu-')}-${width}.png`, fullPage: true, clip: { x: region.x, y: shot.y, width: region.width, height: shot.height } }));
     await page.locator('#wpbody-content .wrap > h1').first().click();
     await page.locator(`#${id}`).waitFor({ state: 'hidden' });
   }
@@ -226,6 +228,24 @@ for (const width of [1440, 1024, 768, 390, 320]) {
       }
       report.checks.push(`opens:${button}`);
     }
+
+    // A dialog dismissed before the panel's deferred close has run hands focus back to an item that is about to
+    // disappear. Holding that close back makes the race certain: focus must still end on the menu button.
+    await page.evaluate(() => {
+      const later = window.setTimeout;
+      window.setTimeout = (callback, delay, ...rest) => later(callback, Math.max(Number(delay) || 0, 150), ...rest);
+      try {
+        document.getElementById('hs-editor-toolbar-ai-toggle').click();
+        document.querySelector('#wp-content-media-buttons [data-mode="cards"]').click();
+      } finally {
+        window.setTimeout = later;
+      }
+      document.getElementById('hs-editor-ai-dialog').dispatchEvent(new Event('cancel', { cancelable: true }));
+    });
+    await page.waitForFunction(() => document.activeElement?.id === 'hs-editor-toolbar-ai-toggle' && document.getElementById('hs-editor-toolbar-ai').hidden, null, { timeout: 5000 });
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'hs-editor-toolbar-ai-toggle', 'a dialog dismissed before the menu closes returns focus to the menu button');
+    report.checks.push('fast-dismiss-focus-return');
 
     // Saving does not touch the article markup.
     await page.locator('#publish').click();

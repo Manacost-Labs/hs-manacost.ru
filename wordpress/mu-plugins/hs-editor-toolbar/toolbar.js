@@ -106,7 +106,11 @@
 		returnTo = null;
 		requestAnimationFrame(() => {
 			const active = document.activeElement;
-			if (!active || active === document.body || !active.getClientRects().length) target.focus();
+			// A dialog dismissed within a few milliseconds hands focus back to its item before the deferred close above
+			// has hidden the panel; that item is about to disappear, so the menu button takes over now.
+			const item = active?.closest?.('.hs-editor-toolbar__panel');
+			if (item) menus.forEach(menu => menu.panel === item && close(menu));
+			if (item || !active || active === document.body || !active.getClientRects().length) target.focus();
 		});
 	}, true);
 })();
