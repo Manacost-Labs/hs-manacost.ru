@@ -36,6 +36,8 @@ final class HS_BG_Games_Page {
 
 	private const GAME_VAR = 'hs_bg_game';
 
+	private const SHARE_VAR = 'hs_bg_share';
+
 	/** Hook registration. */
 	public static function register(): void {
 		add_filter( 'request', array( self::class, 'request' ) );
@@ -69,15 +71,23 @@ final class HS_BG_Games_Page {
 	 * Feed page number and game slug of a path, or null for any other path.
 	 *
 	 * @param string $path Request path without the query string.
-	 * @return array{page: int, game: string}|null
+	 * @return array{page: int, game: string, share: bool}|null
 	 */
 	public static function route( string $path ): ?array {
+		if ( 1 === preg_match( '#^/battleground/games/([0-9a-f]{8})/share/?$#D', $path, $match ) ) {
+			return array(
+				'page'  => 1,
+				'game'  => $match[1],
+				'share' => true,
+			);
+		}
 		if ( 1 !== preg_match( '#^/battleground/games(?:/page/([1-9][0-9]?)|/([0-9a-f]{8}))?/?$#D', $path, $match ) ) {
 			return null;
 		}
 		return array(
-			'page' => isset( $match[1] ) && '' !== $match[1] ? (int) $match[1] : 1,
-			'game' => $match[2] ?? '',
+			'page'  => isset( $match[1] ) && '' !== $match[1] ? (int) $match[1] : 1,
+			'game'  => $match[2] ?? '',
+			'share' => false,
 		);
 	}
 
@@ -109,13 +119,16 @@ final class HS_BG_Games_Page {
 		$route = self::disabled() ? null : self::route( self::request_path() );
 		if ( null === $route ) {
 			if ( is_array( $query_vars ) ) {
-				unset( $query_vars[ self::QUERY_VAR ], $query_vars[ self::GAME_VAR ] );
+				unset( $query_vars[ self::QUERY_VAR ], $query_vars[ self::GAME_VAR ], $query_vars[ self::SHARE_VAR ] );
 			}
 			return $query_vars;
 		}
-		return '' === $route['game'] ? array( self::QUERY_VAR => $route['page'] ) : array(
-			self::QUERY_VAR => 1,
-			self::GAME_VAR  => $route['game'],
+		return '' === $route['game'] ? array( self::QUERY_VAR => $route['page'] ) : array_filter(
+			array(
+				self::QUERY_VAR => 1,
+				self::GAME_VAR  => $route['game'],
+				self::SHARE_VAR => $route['share'] ? 1 : 0,
+			)
 		);
 	}
 
@@ -163,7 +176,14 @@ final class HS_BG_Games_Page {
 				return $game;
 			}
 		}
-		return null;
+		// Games embedded in articles stay reachable after they leave the feed.
+		return HS_BG_Games_Embed::pinned( $slug );
+	}
+
+	/** Whether the current request is the share picture of a game. */
+	public static function is_share_request(): bool {
+		global $wp_query;
+		return self::current() > 0 && 1 === (int) $wp_query->get( self::SHARE_VAR );
 	}
 
 	/** Whether the current request is a game page (found or not). */
@@ -220,7 +240,11 @@ final class HS_BG_Games_Page {
 		$games = HS_BG_Games_Filters::apply( $feed['games'], self::filter() );
 		$pages = max( 1, (int) ceil( count( $games ) / self::PER_PAGE ) );
 		$game  = self::current_game();
-		if ( self::is_game_request() ? null === $game : $page > $pages ) {
+		$share = self::is_share_request();
+		if ( $share && null !== $game && HS_BG_Games_Share::enabled() ) {
+			HS_BG_Games_Share::serve( $game );
+		}
+		if ( $share || ( self::is_game_request() ? null === $game : $page > $pages ) ) {
 			global $wp_query;
 			$wp_query->set_404();
 			status_header( 404 );
@@ -253,11 +277,25 @@ final class HS_BG_Games_Page {
 		return self::$body ?? '';
 	}
 
-	/** Scoped styles on the feed only. */
+	/** Scoped styles and scripts on the feed, game pages and articles with an embedded game. */
 	public static function enqueue(): void {
-		if ( self::current() < 1 ) {
-			return;
+		if ( self::current() > 0 || HS_BG_Games_Embed::on_page() ) {
+			self::assets();
 		}
+	}
+
+	/** Styles, card previews and the editor tools. */
+	public static function assets(): void {
+		wp_enqueue_script(
+			'hs-bg-games-editor',
+			plugin_dir_url( __FILE__ ) . 'editor.js',
+			array(),
+			self::version( 'editor.js' ),
+			array(
+				'in_footer' => true,
+				'strategy'  => 'defer',
+			)
+		);
 		wp_enqueue_style( 'hs-bg-games', plugin_dir_url( __FILE__ ) . 'games.css', array(), self::version( 'games.css' ) );
 		wp_enqueue_script(
 			'hs-bg-games',
@@ -301,6 +339,7 @@ final class HS_BG_Games_Page {
 			return $exclusions;
 		}
 		$exclusions[] = '/wp-content/mu-plugins/hs-bg-games/games.js';
+		$exclusions[] = '/wp-content/mu-plugins/hs-bg-games/editor.js';
 		return array_values( array_unique( $exclusions ) );
 	}
 

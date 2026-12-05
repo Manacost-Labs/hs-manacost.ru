@@ -28,6 +28,9 @@ for ( $index = 0; $index < 12; $index++ ) {
 	}
 	$games[] = HS_BG_Games_Summary::build( $copy, $replay );
 }
+// The first game pressed its hero power, so the game page shows that chart.
+$games[0]['series']['powers'] = array( 0, 1, 1, 0, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2 );
+$games[0]['power']            = 'BG26_HERO_102p';
 update_option(
 	HS_BG_Games_Sync::OPTION,
 	array(
@@ -48,6 +51,15 @@ update_option(
 	false
 );
 delete_option( HS_BG_Games_Page::DISABLE_OPTION );
+delete_option( HS_BG_Games_Embed::OPTION );
+$article = wp_insert_post(
+	array(
+		'post_title'   => 'Партия недели на Полях сражений',
+		'post_content' => '<p>Разбор партии.</p>[hs_bg_game id="' . substr( $games[1]['id'], 0, 8 ) . '"]<p>Конец разбора.</p>',
+		'post_status'  => 'publish',
+		'post_type'    => 'post',
+	)
+);
 
 echo wp_json_encode(
 	array(
@@ -55,5 +67,6 @@ echo wp_json_encode(
 		'first' => $games[0]['id'],
 		'pirates' => count( array_filter( $games, static fn( array $game ): bool => 'PIRATE' === $game['tribe'] ) ),
 		'url'   => HS_BG_Games_Page::url(),
+		'article' => get_permalink( $article ),
 	)
 );

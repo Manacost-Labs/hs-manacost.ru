@@ -19,7 +19,7 @@ if ( 900 !== (int) ( $schedules[ HS_BG_Games_Sync::SCHEDULE ]['interval'] ?? 0 )
 	$fail( 'Quarter-hour schedule is registered' );
 }
 global $wpdb;
-foreach ( array( HS_BG_Games_Sync::OPTION, HS_BG_Games_Catalog::OPTION ) as $option ) {
+foreach ( array( HS_BG_Games_Sync::OPTION, HS_BG_Games_Catalog::OPTION, HS_BG_Games_Embed::OPTION ) as $option ) {
 	$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", $option ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- integration assertion.
 	if ( ! in_array( $autoload, array( 'no', 'off' ), true ) ) {
 		$fail( $option . ' must not be autoloaded' );

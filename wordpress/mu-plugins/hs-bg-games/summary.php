@@ -15,8 +15,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * @phpstan-type Minion array{id: string, a: int, h: int, f: string}
  * @phpstan-type Tier array{tier: int, from: int, to: int, turn: int, board: list<Minion>|null, minions: list<array{0: string, 1: int}>, spells: list<array{0: string, 1: int}>}
- * @phpstan-type Series array{stats: list<int>, bought: list<int>, sold: list<int>, rerolls: list<int>, hp: list<int>, rivals: list<list<int>>, mmr: list<int>, streak: int, damage: list<array{0: string, 1: int}>}
- * @phpstan-type Game array{id: string, played_at: int, patch: string, rating: int, turns: int, hero: string, tribe: string, final: list<Minion>, timewarp: list<array{tier: int, id: string}>, tiers: list<Tier>, series: Series}
+ * @phpstan-type Series array{stats: list<int>, bought: list<int>, sold: list<int>, rerolls: list<int>, hp: list<int>, rivals: list<list<int>>, mmr: list<int>, streak: int, damage: list<array{0: string, 1: int}>, powers: list<int>, freezes: list<int>, triples: list<array{0: int, 1: int}>, offered: list<string>, kills: int, v: int}
+ * @phpstan-type Game array{id: string, played_at: int, patch: string, rating: int, turns: int, hero: string, tribe: string, final: list<Minion>, timewarp: list<array{tier: int, id: string}>, tiers: list<Tier>, series: Series, power: string}
  */
 final class HS_BG_Games_Summary {
 
@@ -28,6 +28,9 @@ final class HS_BG_Games_Summary {
 
 	/** Smallest final board (attack plus health) worth showing; real finished boards are in the thousands. */
 	public const MIN_POWER = 500;
+
+	/** Version of the stored series; older games get the newer fields from their match on backfill. */
+	public const SERIES_VERSION = 2;
 
 	/** Board entity tags shown on a minion, in display order. */
 	private const FLAGS = array(
@@ -71,6 +74,7 @@ final class HS_BG_Games_Summary {
 			'turns'      => $last,
 			'final'      => $final,
 			'timewarp'   => self::timewarp( $replay['timewarp'] ?? null ),
+			'power'      => is_string( $replay['power'] ?? null ) && HS_BG_Games_Replay::valid_id( $replay['power'] ) ? $replay['power'] : '',
 			'tiers'      => self::tiers( self::spans( $post['tavernTimings'] ?? null, max( 1, $last ) ), $history, $buys ),
 		);
 	}
@@ -122,7 +126,55 @@ final class HS_BG_Games_Summary {
 			'mmr'     => $mmr[0] > 0 && $mmr[1] > 0 ? $mmr : array(),
 			'streak'  => self::int( $post['highestWinStreak'] ?? 0, 0, 99 ),
 			'damage'  => self::damage( $post['totalMinionsDamageDealt'] ?? null ),
+		) + self::play_series( $post, $turns );
+	}
+
+	/**
+	 * Hero power uses, freezes, triples, offered heroes and kills (series version 2).
+	 *
+	 * @param array<string, mixed> $post  Firestone post-match data.
+	 * @param int                  $turns Turns of the game.
+	 * @return array{powers: list<int>, freezes: list<int>, triples: list<array{0: int, 1: int}>, offered: list<string>, kills: int, v: int}
+	 */
+	private static function play_series( array $post, int $turns ): array {
+		return array(
+			'powers'  => self::per_turn( $post['mainPlayerHeroPowersOverTurn'] ?? null, $turns ),
+			'freezes' => self::per_turn( $post['freezesOverTurn'] ?? null, $turns ),
+			'triples' => self::triples( $post['tripleTimings'] ?? null, $turns ),
+			'offered' => self::offered( $post['heroesOffered'] ?? null ),
+			'kills'   => self::int( $post['totalEnemyMinionsKilled'] ?? 0, 0, self::MAX_STAT ),
+			'v'       => self::SERIES_VERSION,
 		);
+	}
+
+	/**
+	 * Triples as [turn, tier of the tripled minion], in turn order.
+	 *
+	 * @param mixed $rows  Firestone tripleTimings.
+	 * @param int   $turns Turns of the game.
+	 * @return list<array{0: int, 1: int}>
+	 */
+	private static function triples( $rows, int $turns ): array {
+		$triples = array();
+		foreach ( is_array( $rows ) ? array_slice( $rows, 0, 30 ) : array() as $row ) {
+			$turn = is_array( $row ) ? self::int( $row['turn'] ?? 0, 0, self::MAX_TURNS ) : 0;
+			if ( $turn >= 1 && $turn <= max( 1, $turns ) ) {
+				$triples[] = array( $turn, self::int( $row['tierOfTripledMinion'] ?? 0, 0, 7 ) );
+			}
+		}
+		usort( $triples, static fn( array $left, array $right ): int => $left[0] <=> $right[0] );
+		return $triples;
+	}
+
+	/**
+	 * Heroes offered at the start of the game.
+	 *
+	 * @param mixed $heroes Firestone heroesOffered.
+	 * @return list<string>
+	 */
+	private static function offered( $heroes ): array {
+		$valid = array_filter( is_array( $heroes ) ? $heroes : array(), static fn( $hero ): bool => is_string( $hero ) && HS_BG_Games_Replay::valid_id( $hero ) );
+		return array_slice( array_values( array_unique( $valid ) ), 0, 4 );
 	}
 
 	/**
