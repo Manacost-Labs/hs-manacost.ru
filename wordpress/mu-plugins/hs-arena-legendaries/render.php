@@ -93,7 +93,7 @@ final class HS_Arena_Legendaries_Render {
 			. '<div class="td-container hs-alg-band__in"><div class="hs-alg-band__text">'
 			. self::crumbs()
 			. '<h1 class="hs-alg-band__title">Легендарные группы на Арене</h1>'
-			. '<p class="hs-alg-band__desc">Какую легендарку брать на Арене: процент побед, частота выбора и карты, которые приходят вместе с ней. Статистика обновляется каждый час.</p>'
+			. '<p class="hs-alg-band__desc">Какую легендарку брать на Арене: процент побед, частота выбора и карты, которые приходят вместе с ней.</p>'
 			. ( '' !== $stats ? '<ul class="hs-alg-band__stats">' . $stats . '</ul>' : '' )
 			. '</div></div></header>';
 	}
