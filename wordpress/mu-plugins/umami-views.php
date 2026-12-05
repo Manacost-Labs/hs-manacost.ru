@@ -20,7 +20,19 @@ function manacost_render_umami_tracker(): void {
 
 	// All attributes are constants. Keep optimizers from replaying or delaying the tracker.
 	// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- Umami reads these attributes from document.currentScript.
-	echo '<script defer data-no-optimize="1" src="https://hs-manacost.ru/mcv/script.js" data-website-id="abffad81-3558-4aa0-b264-3e605c7c1465" data-domains="hs-manacost.ru" data-exclude-search="true" data-exclude-hash="true"></script>' . "\n";
+	echo '<script defer data-no-optimize="1" src="https://hs-manacost.ru/mcv/script.js" data-website-id="abffad81-3558-4aa0-b264-3e605c7c1465" data-domains="hs-manacost.ru" data-auto-track="false" data-exclude-search="true" data-exclude-hash="true"></script>' . "\n";
+	?>
+	<script id="manacost-umami-pageview" data-no-optimize="1">
+	document.addEventListener('DOMContentLoaded', function () {
+		function countPageview() { window.umami?.track(); }
+		if (document.prerendering) {
+			document.addEventListener('prerenderingchange', countPageview, { once: true });
+		} else {
+			countPageview();
+		}
+	}, { once: true });
+	</script>
+	<?php
 }
 
 add_action( 'wp_head', 'manacost_render_umami_tracker', 21 );
@@ -33,6 +45,7 @@ add_action( 'wp_head', 'manacost_render_umami_tracker', 21 );
  */
 function manacost_exclude_umami_tracker( array $excluded ): array {
 	$excluded[] = '/mcv/script';
+	$excluded[] = 'manacost-umami-pageview';
 	return $excluded;
 }
 

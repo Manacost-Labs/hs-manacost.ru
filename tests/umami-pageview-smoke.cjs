@@ -24,7 +24,22 @@ async function main() {
     : await loadTracker();
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined });
   try {
-    const page = await browser.newPage({ serviceWorkers: 'block' });
+    for (const prerendered of [false, true]) {
+      await checkPageview(browser, html, scriptBody, prerendered);
+    }
+    console.log('Umami Chromium smoke: one regular or activated pageview, zero before activation; no production writes');
+  } finally {
+    await browser.close();
+  }
+}
+
+async function checkPageview(browser, html, scriptBody, prerendered) {
+  const page = await browser.newPage({ serviceWorkers: 'block' });
+  try {
+    await page.addInitScript(active => {
+      window.umamiProbePrerendering = active;
+      Object.defineProperty(document, 'prerendering', { get: () => window.umamiProbePrerendering });
+    }, prerendered);
     const writes = [];
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -43,6 +58,17 @@ async function main() {
       return route.abort();
     });
     await page.goto(pageUrl, { waitUntil: 'networkidle', timeout: 10000 });
+    if (prerendered) {
+      assert.equal(writes.length, 0, 'a page that was not opened must not count');
+      const sent = page.waitForResponse(origin + '/mcv/api/send', { timeout: 2000 });
+      await page.evaluate(() => {
+        window.umamiProbePrerendering = false;
+        document.dispatchEvent(new Event('prerenderingchange'));
+        document.dispatchEvent(new Event('prerenderingchange'));
+      });
+      await sent;
+      await page.waitForLoadState('networkidle');
+    }
     assert.deepEqual(errors, []);
     assert.equal(writes.length, 1, 'one pageview without interacting with the page');
     assert.equal(writes[0].url, origin + '/mcv/api/send');
@@ -50,9 +76,8 @@ async function main() {
     assert.equal(writes[0].data.payload.website, website);
     assert.equal(writes[0].data.payload.url, origin + '/__umami_probe__/');
     assert.equal(writes[0].data.payload.name, undefined);
-    console.log('Umami Chromium smoke: one pageview, intercepted locally; query and fragment excluded');
   } finally {
-    await browser.close();
+    await page.close();
   }
 }
 

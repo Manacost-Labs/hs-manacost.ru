@@ -210,19 +210,28 @@ import sys
 
 class Tracker(HTMLParser):
     count = 0
+    boot_count = 0
 
     def handle_starttag(self, tag, raw_attrs):
         attrs = dict(raw_attrs)
-        if tag == "script" and "/mcv/script.js" in (attrs.get("src") or ""):
-            if attrs.get("type") not in (None, "text/javascript", "application/javascript"):
-                raise SystemExit("FAIL: the Umami tracker is not executable on page load")
+        if tag != "script":
+            return
+        if "/mcv/script.js" in (attrs.get("src") or ""):
+            if attrs.get("data-auto-track") != "false" or not executable(attrs):
+                raise SystemExit("FAIL: the Umami tracker is delayed or can count prerenders")
             self.count += 1
+        if attrs.get("id") == "manacost-umami-pageview" and executable(attrs):
+            self.boot_count += 1
+
+def executable(attrs):
+    return attrs.get("type") in (None, "text/javascript", "application/javascript")
 
 parser = Tracker()
 parser.feed(Path(sys.argv[1]).read_text(encoding="utf-8"))
 expected = int(sys.argv[2] == "hs-manacost.ru")
-if parser.count != expected:
-    raise SystemExit(f"FAIL: {sys.argv[2]} rendered {parser.count} Umami trackers, expected {expected}")
+if (parser.count, parser.boot_count) != (expected, expected):
+    raise SystemExit(f"FAIL: {sys.argv[2]} rendered {parser.count} Umami trackers and "
+                     f"{parser.boot_count} executable pageview hooks, expected {expected} each")
 PY
 }
 

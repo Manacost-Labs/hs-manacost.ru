@@ -52,11 +52,13 @@ class UmamiViewsTest(unittest.TestCase):
         plugin = Path(os.environ.get("UMAMI_VIEWS_TEST_PLUGIN", PLUGIN))
         scripts = Scripts()
         scripts.feed(render(plugin))
-        self.assertEqual(len(scripts.tags), 1, "expected exactly one tracker in wp_head")
-        tag = scripts.tags[0]
+        external = [tag for tag in scripts.tags if "src" in tag]
+        self.assertEqual(len(external), 1, "expected exactly one tracker in wp_head")
+        tag = external[0]
         self.assertEqual(tag["src"], TRACKER)
         self.assertEqual(tag["data-website-id"], WEBSITE)
         self.assertEqual(tag["data-domains"], "hs-manacost.ru")
+        self.assertEqual(tag["data-auto-track"], "false")
         self.assertEqual(tag["data-exclude-search"], "true")
         self.assertEqual(tag["data-exclude-hash"], "true")
 
@@ -74,15 +76,16 @@ class UmamiViewsTest(unittest.TestCase):
     def test_optimizers_do_not_delay_tracker_until_interaction(self):
         plugin = Path(os.environ.get("UMAMI_VIEWS_TEST_PLUGIN", PLUGIN))
         for hook, matches in (
-            ("rocket_delay_js_exclusions", lambda rule: re.search(rule, TRACKER)),
-            ("perfmatters_delay_js_exclusions", lambda rule: rule in TRACKER),
+            ("rocket_delay_js_exclusions", re.search),
+            ("perfmatters_delay_js_exclusions", lambda rule, target: rule in target),
         ):
             with self.subTest(hook=hook):
                 rules = subprocess.check_output(
                     ["php", "-r", RENDER, str(plugin), "staging", "hs-manacost.ru", "public", hook],
                     text=True,
                 )
-                self.assertTrue(any(matches(rule) for rule in json.loads(rules)))
+                for target in (TRACKER, "manacost-umami-pageview"):
+                    self.assertTrue(any(matches(rule, target) for rule in json.loads(rules)), target)
 
 
 if __name__ == "__main__":
