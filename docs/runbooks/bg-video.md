@@ -5,14 +5,17 @@ of the Manacost YouTube channel (`youtube.com/@ManacostRu`) with an inline playe
 playlist, chapters from the description timecodes and credits for the original video of
 a dub. New videos appear by themselves within half an hour of publication.
 
-- A masthead over the Battlegrounds art of the games feed, the video count, a subscribe
-  button and a link to `/battleground/games/`.
-- The newest video on the stage: its cover with a play button, date, views, a «Новое» mark
-  for three days, the first paragraph of the description, «Оригинал — Author» (from the
-  «Оригинальный разбор/автор — Name:» and «Оригинал видео — URL» lines), «Таймкоды»
-  (`00:00 — …` lines; at least two, starting at zero) and «Смотреть на YouTube».
-- «Все ролики»: every stored video. A click shows that video on the stage and starts it;
-  `#video-{id}` links open one video without playback.
+- A quiet heading (title, one line about the page, «Подписаться на канал», a link to
+  `/battleground/games/`); the covers carry the colour, the frame around them stays plain.
+- The newest video on the stage: its cover with a play button, the title (a trailing
+  «| Поля сражений» is dropped — the whole page is about the mode), one meta line with
+  «Новое» for three days, date, views, «Оригинал: Author» (from the «Оригинальный
+  разбор/автор — Name:» and «Оригинал видео — URL» lines) and «Смотреть на YouTube», the
+  first paragraph of the description and «Таймкоды» (`00:00 — …` lines; at least two,
+  starting at zero).
+- «Все ролики»: every stored video; the shown one has a gold ring and «Смотрите сейчас».
+  A click shows that video on the stage and starts it; `#video-{id}` links open one video
+  without playback.
 
 Without JavaScript every cover, playlist entry and chapter is a plain YouTube link. With
 it (`video.js`), YouTube is contacted only after a click: the cover becomes a

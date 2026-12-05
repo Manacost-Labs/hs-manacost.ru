@@ -41,9 +41,9 @@ const canonical = await page.locator('link[rel="canonical"]').getAttribute('href
 check(!canonical || canonical.endsWith('/battleground/video/'), 'Canonical is the page itself');
 const ld = await page.locator('script[type="application/ld+json"]').evaluateAll(nodes => nodes.map(node => { try { return JSON.parse(node.textContent); } catch { return null; } }).filter(data => data && data['@type'] === 'ItemList'));
 check(ld.length === 1 && ld[0].itemListElement.length === 2 && ld[0].itemListElement[0].item['@type'] === 'VideoObject' && ld[0].itemListElement[0].item.thumbnailUrl[0].includes('/wp-content/uploads/hs-bg-video/'), 'ItemList of VideoObject with local covers');
-check(await page.locator('.hs-bgv-masthead__art').evaluate(img => img.complete && img.naturalWidth > 0), 'Masthead art from the games feed');
-check((await page.locator('.hs-bgv-masthead__stats').textContent()).includes('ролика2'), 'Video count');
-check(await page.locator('.hs-bgv-masthead__link').getAttribute('href') === `${base}/battleground/games/`, 'Link to the games feed');
+check(await page.locator('.hs-bgv-button').getAttribute('href') === 'https://www.youtube.com/@ManacostRu?sub_confirmation=1', 'Subscribe button in the heading');
+check((await page.locator('.hs-bgv-playlist__count').textContent()) === '2', 'Video count');
+check(await page.locator('.hs-bgv-head__link').getAttribute('href') === `${base}/battleground/games/`, 'Link to the games feed');
 
 const videos = page.locator('.hs-bgv-video');
 check(await videos.count() === 2 && await videos.nth(0).isVisible() && !(await videos.nth(1).isVisible()), 'Newest video on the stage, the other waits');
@@ -51,7 +51,7 @@ const cover = videos.nth(0).locator('.hs-bgv-poster__img');
 check(await cover.evaluate(img => img.complete && img.naturalWidth >= 640 && new URL(img.currentSrc).pathname.startsWith('/wp-content/uploads/hs-bg-video/YnfRZP5tvXY-')), 'Cover served by the site, not YouTube');
 check(await cover.evaluate(img => Math.abs(img.getBoundingClientRect().width / img.getBoundingClientRect().height - 16 / 9) < 0.02), 'Cover is 16:9');
 check(await videos.nth(0).locator('.hs-bgv-poster').getAttribute('href') === `https://www.youtube.com/watch?v=${first}`, 'Without JavaScript the cover links to YouTube');
-check((await videos.nth(0).locator('.hs-bgv-video__credits').textContent()).includes('Оригинал — Shadybunny'), 'Credits of the original video');
+check((await videos.nth(0).locator('.hs-bgv-video__credits').textContent()).includes('Оригинал: Shadybunny'), 'Credits of the original video');
 const items = page.locator('.hs-bgv-item');
 check(await items.count() === 2 && await items.nth(0).getAttribute('aria-current') === 'true' && await items.nth(1).getAttribute('aria-current') === null, 'Playlist marks the shown video');
 check(await page.locator('.hs-bgv-item__thumb img').evaluateAll(imgs => imgs.every(img => img.getAttribute('src').includes('/hs-bg-video/') && img.getAttribute('src').endsWith('-320.webp'))), 'Playlist uses the small covers');
