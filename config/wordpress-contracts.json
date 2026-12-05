@@ -4362,6 +4362,13 @@
         "line": 42
       },
       {
+        "name": "manacost/v1/game",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/mu-plugins/hs-manacost-firestone-webhook.php",
+        "line": 27
+      },
+      {
         "name": "manacost/v1/ingest-log",
         "resolved": true,
         "api": "register_rest_route",
