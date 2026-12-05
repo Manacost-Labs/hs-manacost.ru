@@ -92,7 +92,7 @@ jobs:
       matrix:
         # Each suite starts and stops its own disposable stack, so the suites
         # run on separate machines in parallel instead of one after another.
-        suite: [behaviour, visual-1, visual-2, reader-shell, api-gallery, article-cards, card-changes, bg-games]
+        suite: [behaviour, visual-1, visual-2, reader-shell, api-gallery, article-cards, card-changes, bg-games, bg-video]
     steps:
       - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
@@ -160,6 +160,9 @@ jobs:
       - name: Check Battlegrounds games feed, game page and minion layers
         if: matrix.suite == 'bg-games'
         run: bash ops/integration/bg-games.sh
+      - name: Check Battlegrounds videos page, covers and click-to-play player
+        if: matrix.suite == 'bg-video'
+        run: bash ops/integration/bg-video.sh
       - name: Upload admin performance reports
         if: always() && matrix.suite == 'behaviour'
         uses: actions/upload-artifact@v4
@@ -188,4 +191,6 @@ jobs:
             .artifacts/card-changes/screenshots/
             .artifacts/bg-games/report.json
             .artifacts/bg-games/screenshots/
+            .artifacts/bg-video/report.json
+            .artifacts/bg-video/screenshots/
           retention-days: 14
