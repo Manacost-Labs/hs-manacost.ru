@@ -12,6 +12,7 @@ define( 'ABSPATH', '/fixture/' );
 $GLOBALS['options']      = array();
 $GLOBALS['option_autoload'] = array();
 $GLOBALS['posts']        = array();
+$GLOBALS['post_meta']    = array();
 $GLOBALS['attached']     = array();
 $GLOBALS['caps']         = array();
 $GLOBALS['logged_in']    = false;
@@ -22,6 +23,12 @@ $GLOBALS['actions']      = array();
 $GLOBALS['filters']      = array();
 $GLOBALS['routes']       = array();
 $GLOBALS['uuid']         = 0;
+$GLOBALS['http_requests'] = array();
+$GLOBALS['http_responses'] = array();
+$GLOBALS['uploads']      = array();
+$GLOBALS['deleted_files'] = array();
+$GLOBALS['generated_metadata'] = array();
+$GLOBALS['next_attachment_id'] = 100;
 
 class WP_Error {
 	public $code;
@@ -40,10 +47,14 @@ class WP_Post {
 	public $ID;
 	public $post_type;
 	public $post_mime_type;
-	public function __construct( $id, $type, $mime ) {
+	public $post_status;
+	public $post_title;
+	public function __construct( $id, $type, $mime, $status = 'inherit', $title = '' ) {
 		$this->ID             = $id;
 		$this->post_type      = $type;
 		$this->post_mime_type = $mime;
+		$this->post_status    = $status;
+		$this->post_title     = '' !== $title ? $title : 'Image ' . $id;
 	}
 }
 class WP_REST_Server {
@@ -120,8 +131,119 @@ function register_rest_route( $ns, $route, $args ) { $GLOBALS['routes'][ $ns . $
 function rest_ensure_response( $data ) { return new WP_REST_Response( $data ); }
 function wp_get_attachment_url( $id ) { return 'https://hs-manacost.ru/wp-content/uploads/' . array_search( $id, $GLOBALS['attached'], true ); }
 function wp_get_attachment_image_url( $id, $size ) { return wp_get_attachment_url( $id ); }
-function get_post_meta( $id, $key, $single ) { return ''; }
-function get_the_title( $id ) { return 'Image ' . $id; }
+function get_post_meta( $id, $key, $single = false ) {
+	$val = isset( $GLOBALS['post_meta'][ $id ][ $key ] ) ? $GLOBALS['post_meta'][ $id ][ $key ] : '';
+	return $single ? $val : ( '' === $val ? array() : array( $val ) );
+}
+function update_post_meta( $id, $key, $value ) {
+	$GLOBALS['post_meta'][ $id ][ $key ] = $value;
+	return true;
+}
+function get_the_title( $id ) {
+	return isset( $GLOBALS['posts'][ $id ] ) ? $GLOBALS['posts'][ $id ]->post_title : 'Image ' . $id;
+}
+function get_posts( array $args = array() ) {
+	$matched = array();
+	foreach ( $GLOBALS['posts'] as $id => $post ) {
+		if ( ! empty( $args['post_type'] ) && $post->post_type !== $args['post_type'] ) {
+			continue;
+		}
+		if ( ! empty( $args['post_status'] ) && $post->post_status !== $args['post_status'] ) {
+			continue;
+		}
+		if ( isset( $args['meta_key'] ) && isset( $args['meta_value'] ) ) {
+			$meta = isset( $GLOBALS['post_meta'][ $id ][ $args['meta_key'] ] ) ? $GLOBALS['post_meta'][ $id ][ $args['meta_key'] ] : null;
+			if ( $meta !== $args['meta_value'] ) {
+				continue;
+			}
+		}
+		$matched[] = 'ids' === ( $args['fields'] ?? '' ) ? (int) $id : $post;
+	}
+	if ( isset( $args['posts_per_page'] ) && $args['posts_per_page'] > 0 ) {
+		$matched = array_slice( $matched, 0, (int) $args['posts_per_page'] );
+	}
+	return $matched;
+}
+function wp_basename( $path ) {
+	$parts = explode( '/', rtrim( (string) $path, '/' ) );
+	return (string) end( $parts );
+}
+function sanitize_file_name( $filename ) {
+	$filename = preg_replace( '/[^\p{L}\p{N}._-]+/u', '-', (string) $filename );
+	$filename = preg_replace( '/-+/', '-', (string) $filename );
+	return trim( (string) $filename, '.-' );
+}
+function wp_safe_remote_get( $url, array $args = array() ) {
+	$GLOBALS['http_requests'][] = array(
+		'url'  => $url,
+		'args' => $args,
+	);
+	if ( array_key_exists( $url, $GLOBALS['http_responses'] ) ) {
+		return $GLOBALS['http_responses'][ $url ];
+	}
+	return new WP_Error( 'http_request_failed', 'Stubbed network failure' );
+}
+function wp_remote_retrieve_response_code( $response ) {
+	return is_array( $response ) && isset( $response['response']['code'] ) ? (int) $response['response']['code'] : 0;
+}
+function wp_remote_retrieve_header( $response, $header ) {
+	if ( ! is_array( $response ) || empty( $response['headers'] ) || ! is_array( $response['headers'] ) ) {
+		return '';
+	}
+	$needle = strtolower( (string) $header );
+	foreach ( $response['headers'] as $key => $val ) {
+		if ( strtolower( (string) $key ) === $needle ) {
+			return $val;
+		}
+	}
+	return '';
+}
+function wp_remote_retrieve_body( $response ) {
+	return is_array( $response ) && isset( $response['body'] ) ? (string) $response['body'] : '';
+}
+function wp_upload_bits( $name, $deprecated, $bits ) {
+	$relative = '2026/12/' . $name;
+	$file     = '/fixture/uploads/' . $relative;
+	$url      = 'https://hs-manacost.ru/wp-content/uploads/' . $relative;
+	$GLOBALS['uploads'][] = array(
+		'name' => $name,
+		'size' => strlen( (string) $bits ),
+		'file' => $file,
+		'url'  => $url,
+	);
+	return array(
+		'file'  => $file,
+		'url'   => $url,
+		'error' => false,
+	);
+}
+function wp_insert_attachment( array $args, $file = '', $parent = 0, $wp_error = false ) {
+	$id = ++$GLOBALS['next_attachment_id'];
+	$GLOBALS['posts'][ $id ] = new WP_Post(
+		$id,
+		'attachment',
+		isset( $args['post_mime_type'] ) ? (string) $args['post_mime_type'] : '',
+		isset( $args['post_status'] ) ? (string) $args['post_status'] : 'inherit',
+		isset( $args['post_title'] ) ? (string) $args['post_title'] : ''
+	);
+	$relative = preg_replace( '#^/fixture/uploads/#', '', (string) $file );
+	$GLOBALS['attached'][ $relative ] = $id;
+	return $id;
+}
+function wp_generate_attachment_metadata( $id, $file ) {
+	return array(
+		'file'   => preg_replace( '#^/fixture/uploads/#', '', (string) $file ),
+		'width'  => 16,
+		'height' => 16,
+	);
+}
+function wp_update_attachment_metadata( $id, $meta ) {
+	$GLOBALS['generated_metadata'][ $id ] = $meta;
+	return true;
+}
+function wp_delete_file( $file ) {
+	$GLOBALS['deleted_files'][] = $file;
+}
 function check( $ok, $message ) {
 	if ( ! $ok ) {
 		throw new RuntimeException( $message );
@@ -273,6 +395,179 @@ check( 0 === $none->data['attachment_id'], 'Images outside the library are repor
 $items = $rest->get_items()->data;
 check( isset( $items['separators'], $items['placeholders'], $items['misc'], $items['preview'], $items['descriptions'] ), 'Legacy picker keys kept' );
 check( array( 'separators', 'placeholders', 'misc', 'preview', $second ) === array_column( $items['sections'], 'key' ), 'Pickers get every section in order' );
+
+// ---------- External legacy image: GET /sections, import once, deduplicate, reject bad inputs ----------
+function fixture_image_bytes( $format ) {
+	$img = imagecreatetruecolor( 16, 12 );
+	imagefill( $img, 0, 0, imagecolorallocate( $img, 30, 80, 120 ) );
+	ob_start();
+	if ( 'png' === $format ) {
+		imagepng( $img );
+	} elseif ( 'jpg' === $format ) {
+		imagejpeg( $img );
+	} elseif ( 'gif' === $format ) {
+		imagegif( $img );
+	} elseif ( 'webp' === $format ) {
+		imagewebp( $img );
+	}
+	$bytes = (string) ob_get_clean();
+	imagedestroy( $img );
+	return $bytes;
+}
+
+$legacy_url = 'https://old.kolodahearthstone.ru/design/user/Classes/Rogue/%D1%81%D0%B1%D0%BE%D1%80%D0%BA%D0%B8%20%D1%80%D0%BE%D0%B3%D0%B0.png';
+$png_bytes  = fixture_image_bytes( 'png' );
+$jpg_bytes  = fixture_image_bytes( 'jpg' );
+$gif_bytes  = fixture_image_bytes( 'gif' );
+$webp_bytes = fixture_image_bytes( 'webp' );
+
+$GLOBALS['http_responses'][ $legacy_url ] = array(
+	'response' => array( 'code' => 200 ),
+	'headers'  => array(
+		'content-type'   => 'application/octet-stream',
+		'content-length' => (string) strlen( $png_bytes ),
+	),
+	'body'     => $png_bytes,
+);
+
+// GET /sections with unimported external URL returns sections cleanly and performs zero outbound fetches.
+$GLOBALS['http_requests'] = array();
+$ext_listing = $rest->get_sections( new WP_REST_Request( array( 'attachment_id' => 0, 'url' => $legacy_url ) ) );
+check( 0 === $ext_listing->data['attachment_id'], 'Unimported external URL has attachment_id 0 on GET /sections' );
+check( 5 === count( $ext_listing->data['sections'] ), 'GET /sections returns all sections for unimported external URL' );
+check( array() === array_filter( array_column( $ext_listing->data['sections'], 'contains' ) ), 'None of the sections contain unimported URL yet' );
+check( 0 === count( $GLOBALS['http_requests'] ), 'GET /sections never fetches remote URLs' );
+
+// POST /sections/separators/items imports the external image once and adds it to the section.
+$uploads_before = count( $GLOBALS['uploads'] );
+$imported_add   = $rest->add_item( new WP_REST_Request( array( 'key' => 'separators', 'attachment_id' => 0, 'url' => $legacy_url ) ) );
+check( ! is_wp_error( $imported_add ) && 201 === $imported_add->status && 'added' === $imported_add->data['status'], 'External image imported and added' );
+$imported_id = $imported_add->data['attachment_id'];
+check( $imported_id > 100 && SPQI_Store::is_image_attachment( $imported_id ), 'New attachment ID returned and valid image' );
+check( 1 === count( $GLOBALS['http_requests'] ), 'Exactly one outbound HTTP fetch performed' );
+check( 15 === $GLOBALS['http_requests'][0]['args']['timeout'], 'Fetch timeout is 15s' );
+check( 3 === $GLOBALS['http_requests'][0]['args']['redirection'], 'Fetch max redirects is 3' );
+check( true === $GLOBALS['http_requests'][0]['args']['reject_unsafe_urls'], 'Unsafe URLs rejected by wp_safe_remote_get' );
+check( SPQI_Store::MAX_IMPORT_BYTES + 1 === $GLOBALS['http_requests'][0]['args']['limit_response_size'], 'Response size capped at 5 MiB + 1' );
+check( count( $GLOBALS['uploads'] ) === $uploads_before + 1, 'Uploaded once into uploads' );
+check( 'сборки-рога.png' === $GLOBALS['uploads'][ $uploads_before ]['name'], 'Uploaded filename keeps decoded basename with verified extension' );
+check( 'сборки рога' === get_the_title( $imported_id ), 'Attachment title decoded from filename' );
+check( $legacy_url === get_post_meta( $imported_id, SPQI_Store::META_SOURCE_URL, true ), '_spqi_source_url meta saved' );
+check( isset( $GLOBALS['generated_metadata'][ $imported_id ] ), 'Attachment metadata generated' );
+check( in_array( $imported_id, SPQI_Store::get_ids( 'separators' ), true ), 'Imported attachment added to separators' );
+
+// GET /sections after import resolves the attachment by _spqi_source_url (case-insensitive host, ignoring fragment).
+$after_listing  = $rest->get_sections( new WP_REST_Request( array( 'attachment_id' => 0, 'url' => 'HTTPS://OLD.KOLODAHEARTHSTONE.RU/design/user/Classes/Rogue/%D1%81%D0%B1%D0%BE%D1%80%D0%BA%D0%B8%20%D1%80%D0%BE%D0%B3%D0%B0.png#view' ) ) );
+$after_contains = array_column( $after_listing->data['sections'], 'contains', 'key' );
+check( $imported_id === $after_listing->data['attachment_id'], 'GET /sections resolves previously imported external image via _spqi_source_url' );
+check( true === $after_contains['separators'] && false === $after_contains['misc'], 'Membership reflects imported attachment' );
+check( 1 === count( $GLOBALS['http_requests'] ), 'No extra HTTP fetch on GET /sections after import' );
+
+// POST to another section with attachment_id=0 and the same external URL deduplicates without re-downloading.
+$dedup_add = $rest->add_item( new WP_REST_Request( array( 'key' => 'misc', 'attachment_id' => 0, 'url' => $legacy_url ) ) );
+check( ! is_wp_error( $dedup_add ) && 201 === $dedup_add->status && $imported_id === $dedup_add->data['attachment_id'], 'Second section reuses imported attachment' );
+check( 1 === count( $GLOBALS['http_requests'] ), 'Deduplication avoids a second HTTP fetch' );
+check( count( $GLOBALS['uploads'] ) === $uploads_before + 1, 'Deduplication avoids duplicate Media Library upload' );
+$dedup_repeat = $rest->add_item( new WP_REST_Request( array( 'key' => 'misc', 'attachment_id' => 0, 'url' => $legacy_url ) ) );
+check( 200 === $dedup_repeat->status && 'exists' === $dedup_repeat->data['status'] && $imported_id === $dedup_repeat->data['attachment_id'], 'Repeated external add is idempotent' );
+
+// JPEG, WebP, and GIF import cleanly and force the verified extension rather than trusting the URL extension.
+$format_cases = array(
+	array( 'url' => 'https://cdn.example.com/photo.php?id=7', 'bytes' => $jpg_bytes, 'mime' => 'image/jpeg', 'ext' => '.jpg' ),
+	array( 'url' => 'https://cdn.example.com/banner.svg', 'bytes' => $webp_bytes, 'mime' => 'image/webp', 'ext' => '.webp' ),
+	array( 'url' => 'https://cdn.example.com/anim.bin', 'bytes' => $gif_bytes, 'mime' => 'image/gif', 'ext' => '.gif' ),
+);
+foreach ( $format_cases as $fc ) {
+	$GLOBALS['http_responses'][ $fc['url'] ] = array(
+		'response' => array( 'code' => 200 ),
+		'headers'  => array( 'content-type' => 'text/plain' ),
+		'body'     => $fc['bytes'],
+	);
+	$res = $rest->add_item( new WP_REST_Request( array( 'key' => 'preview', 'attachment_id' => 0, 'url' => $fc['url'] ) ) );
+	check( ! is_wp_error( $res ) && 201 === $res->status, 'Valid image imported regardless of Content-Type: ' . $fc['url'] );
+	$new_id = $res->data['attachment_id'];
+	check( $fc['mime'] === $GLOBALS['posts'][ $new_id ]->post_mime_type, 'Verified MIME stored: ' . $fc['mime'] );
+	$last_upload = end( $GLOBALS['uploads'] );
+	check( substr( $last_upload['name'], -strlen( $fc['ext'] ) ) === $fc['ext'], 'Verified extension enforced: ' . $fc['ext'] );
+}
+
+// Non-image payloads (SVG, HTML, fake PNG magic) rejected even when Content-Type lies.
+$uploads_snapshot = count( $GLOBALS['uploads'] );
+$bad_payloads = array(
+	'https://cdn.example.com/evil.svg'   => '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>',
+	'https://cdn.example.com/page.html'  => '<!DOCTYPE html><html><body>Not an image</body></html>',
+	'https://cdn.example.com/fake.png'   => "\x89PNG\r\n\x1a\n<script>alert(1)</script>",
+	'https://cdn.example.com/empty.png'  => '',
+);
+foreach ( $bad_payloads as $bad_url => $bad_body ) {
+	$GLOBALS['http_responses'][ $bad_url ] = array(
+		'response' => array( 'code' => 200 ),
+		'headers'  => array( 'content-type' => 'image/png' ),
+		'body'     => $bad_body,
+	);
+	$err = $rest->add_item( new WP_REST_Request( array( 'key' => 'misc', 'attachment_id' => 0, 'url' => $bad_url ) ) );
+	check( is_wp_error( $err ) && 'spqi_invalid_image' === $err->get_error_code(), 'Non-image payload rejected: ' . $bad_url );
+}
+check( count( $GLOBALS['uploads'] ) === $uploads_snapshot, 'Rejected payloads never touch uploads' );
+
+// Unsafe URLs (private/loopback/link-local/CGNAT/IPv4-mapped/non-http/credentials/non-standard ports) rejected BEFORE any HTTP call.
+$http_before = count( $GLOBALS['http_requests'] );
+$unsafe_urls = array(
+	'http://127.0.0.1/secret.png',
+	'http://localhost/secret.png',
+	'http://sub.localhost/secret.png',
+	'http://10.0.0.1/secret.png',
+	'http://192.168.1.10/secret.png',
+	'http://172.16.0.5/secret.png',
+	'http://169.254.169.254/latest/meta-data/',
+	'http://[::1]/secret.png',
+	'http://[fe80::1]/secret.png',
+	'http://[::ffff:127.0.0.1]/secret.png',
+	'http://100.64.0.1/secret.png',
+	'http://0177.0.0.1/secret.png',
+	'http://2130706433/secret.png',
+	'http://redis/secret.png',
+	'https://user:pass@old.kolodahearthstone.ru/a.png',
+	'https://old.kolodahearthstone.ru:6379/a.png',
+	'file:///etc/passwd',
+	'javascript:alert(1)',
+	'data:image/png;base64,iVBORw0KGgo=',
+);
+foreach ( $unsafe_urls as $unsafe ) {
+	$err = $rest->add_item( new WP_REST_Request( array( 'key' => 'misc', 'attachment_id' => 0, 'url' => $unsafe ) ) );
+	check( is_wp_error( $err ) && 'spqi_unsafe_url' === $err->get_error_code(), 'Unsafe URL rejected: ' . $unsafe );
+}
+check( count( $GLOBALS['http_requests'] ) === $http_before, 'Unsafe URLs never trigger an HTTP request' );
+
+// Oversize payloads (> 5 MiB by body or Content-Length header) rejected cleanly.
+$oversize_body_url = 'https://cdn.example.com/huge-body.png';
+$GLOBALS['http_responses'][ $oversize_body_url ] = array(
+	'response' => array( 'code' => 200 ),
+	'headers'  => array( 'content-type' => 'image/png' ),
+	'body'     => $png_bytes . str_repeat( "\0", SPQI_Store::MAX_IMPORT_BYTES ),
+);
+$err_big_body = $rest->add_item( new WP_REST_Request( array( 'key' => 'misc', 'attachment_id' => 0, 'url' => $oversize_body_url ) ) );
+check( is_wp_error( $err_big_body ) && 'spqi_image_too_large' === $err_big_body->get_error_code() && 413 === $err_big_body->data['status'], 'Oversize body rejected with 413' );
+
+$oversize_hdr_url = 'https://cdn.example.com/huge-header.png';
+$GLOBALS['http_responses'][ $oversize_hdr_url ] = array(
+	'response' => array( 'code' => 200 ),
+	'headers'  => array( 'content-length' => (string) ( SPQI_Store::MAX_IMPORT_BYTES + 10 ) ),
+	'body'     => $png_bytes,
+);
+$err_big_hdr = $rest->add_item( new WP_REST_Request( array( 'key' => 'misc', 'attachment_id' => 0, 'url' => $oversize_hdr_url ) ) );
+check( is_wp_error( $err_big_hdr ) && 'spqi_image_too_large' === $err_big_hdr->get_error_code() && 413 === $err_big_hdr->data['status'], 'Oversize Content-Length rejected with 413' );
+
+// Non-200 remote response rejected cleanly.
+$missing_url = 'https://cdn.example.com/missing.png';
+$GLOBALS['http_responses'][ $missing_url ] = array(
+	'response' => array( 'code' => 404 ),
+	'headers'  => array(),
+	'body'     => 'Not Found',
+);
+$err_404 = $rest->add_item( new WP_REST_Request( array( 'key' => 'misc', 'attachment_id' => 0, 'url' => $missing_url ) ) );
+check( is_wp_error( $err_404 ) && 'spqi_import_failed' === $err_404->get_error_code(), 'Remote 404 rejected cleanly' );
+check( count( $GLOBALS['uploads'] ) === $uploads_snapshot, 'Failed/oversize imports never touch uploads' );
 
 // ---------- Lightbox button: administrators only, no token in the page ----------
 $lightbox = new SPQI_Lightbox();

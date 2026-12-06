@@ -13,7 +13,6 @@
   if (!config || !config.rest || !config.nonceUrl) return;
 
   const t = config.i18n || {};
-  const uploadsPath = /\/wp-content\/uploads(?:-webpc\/uploads)?\//;
   // Material Icons Outlined «library_add» (Google, Apache License 2.0).
   const icon = '<svg class="spqi-lbt__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.98 6H2.02V20.02C2.02 21.09 2.91 21.98 3.98 21.98H18V20.02H3.98V6ZM20.02 2.02H8.02C6.89 2.02 6 2.91 6 3.98V15.98C6 17.11 6.89 18 8.02 18H20.02C21.09 18 21.98 17.11 21.98 15.98V3.98C21.98 2.91 21.09 2.02 20.02 2.02ZM20.02 15.98H8.02V3.98H20.02V15.98ZM12.98 14.02H15V11.02H18V9H15V6H12.98V9H9.98V11.02H12.98V14.02Z"/></svg>';
 
@@ -33,11 +32,25 @@
     return match ? Number(match[1]) : 0;
   }
 
+  function validHttpUrl(raw) {
+    if (typeof raw !== 'string') return '';
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    try {
+      const parsed = /^https?:\/\//i.test(trimmed)
+        ? new URL(trimmed)
+        : new URL(trimmed, window.location.href);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : '';
+    } catch (_error) {
+      return '';
+    }
+  }
+
   function imageFrom(detail) {
     if (!detail || !(detail.image instanceof Element)) return null;
     const attachmentId = attachmentIdOf(detail.image);
-    const url = typeof detail.source === 'string' ? detail.source : '';
-    if (!attachmentId && !uploadsPath.test(url)) return null;
+    const url = validHttpUrl(detail.source);
+    if (!url) return null;
     return { attachmentId, url, resolvedId: 0 };
   }
 
@@ -148,12 +161,13 @@
       const data = await api('sections', { url: image.url, attachment_id: image.attachmentId });
       if (token !== loadToken) return;
       image.resolvedId = Number(data.attachment_id) || 0;
-      if (!image.resolvedId) {
+      const sections = Array.isArray(data.sections) ? data.sections : [];
+      if (!image.resolvedId && !image.url) {
         setStatus(t.notInLibrary, 'error');
         return;
       }
-      renderSections(Array.isArray(data.sections) ? data.sections : []);
-      setStatus('');
+      renderSections(sections);
+      setStatus(image.resolvedId ? '' : (t.willImport || ''), image.resolvedId ? '' : 'info');
     } catch (error) {
       if (token !== loadToken) return;
       setStatus(messageFor(error, t.loadError), 'error', error.status === 401 || error.status === 403 ? null : retryButton());
@@ -161,18 +175,21 @@
   }
 
   async function add(section, button) {
-    if (busy || !current || !current.resolvedId) return;
+    if (busy || !current || (!current.resolvedId && !current.url)) return;
     busy = true;
     const image = current;
+    const isExternalImport = !image.resolvedId;
     button.setAttribute('aria-busy', 'true');
     ui.panel.classList.add('is-busy');
-    setStatus(format(t.adding, section.label), 'busy');
+    setStatus(format(isExternalImport && t.importing ? t.importing : t.adding, section.label), 'busy');
     try {
       const data = await api(`sections/${encodeURIComponent(section.key)}/items`, null, {
         method: 'POST',
         body: JSON.stringify({ attachment_id: image.resolvedId, url: image.url }),
       });
       if (image !== current) return;
+      const savedId = data && Number(data.attachment_id) ? Number(data.attachment_id) : 0;
+      if (savedId) image.resolvedId = savedId;
       section.contains = true;
       section.count = data && data.section ? Number(data.section.count) : section.count;
       button.classList.add('is-in');

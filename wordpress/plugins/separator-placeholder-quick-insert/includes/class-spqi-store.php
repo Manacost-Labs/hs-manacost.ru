@@ -30,6 +30,15 @@ class SPQI_Store {
 	/** Capability that manages sections and their images (the settings screen and the lightbox button). */
 	const CAPABILITY = 'manage_options';
 
+	/** Post meta key that records the normalized remote URL an attachment was imported from. */
+	const META_SOURCE_URL = '_spqi_source_url';
+
+	/** Safety bounds for importing an external image into the media library. */
+	const MAX_IMPORT_BYTES     = 5242880;
+	const MAX_IMPORT_DIMENSION = 12000;
+	const IMPORT_TIMEOUT       = 15;
+	const IMPORT_MAX_REDIRECTS = 3;
+
 	/** Upper bounds that keep the option small and the editor tabs usable. */
 	const MAX_CUSTOM_SECTIONS = 40;
 	const MAX_LABEL_LENGTH    = 60;
@@ -485,6 +494,358 @@ class SPQI_Store {
 			}
 		}
 		return 0;
+	}
+
+	/**
+	 * Normalize an external http(s) URL for deduplication and safe fetching.
+	 *
+	 * Strips fragments, lowercases scheme and host, omits default ports, and rejects
+	 * non-http(s) schemes or embedded credentials.
+	 *
+	 * @param string $url Raw URL.
+	 * @return string Normalized URL, or empty string when invalid.
+	 */
+	public static function normalize_source_url( $url ) {
+		$raw = trim( (string) $url );
+		if ( '' === $raw || strlen( $raw ) > 2048 || preg_match( '/[\x00-\x20\x7f\\\\]/', $raw ) ) {
+			return '';
+		}
+		$hash = strpos( $raw, '#' );
+		if ( false !== $hash ) {
+			$raw = substr( $raw, 0, $hash );
+		}
+		$parts = wp_parse_url( $raw );
+		if ( ! is_array( $parts ) || empty( $parts['scheme'] ) || empty( $parts['host'] ) ) {
+			return '';
+		}
+		if ( isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
+			return '';
+		}
+		$scheme = strtolower( (string) $parts['scheme'] );
+		if ( 'http' !== $scheme && 'https' !== $scheme ) {
+			return '';
+		}
+		$host = strtolower( (string) $parts['host'] );
+		$port = isset( $parts['port'] ) ? (int) $parts['port'] : 0;
+		if ( ( 'http' === $scheme && 80 === $port ) || ( 'https' === $scheme && 443 === $port ) ) {
+			$port = 0;
+		}
+		$authority = $port > 0 ? $host . ':' . $port : $host;
+		$path      = isset( $parts['path'] ) ? (string) $parts['path'] : '';
+		$query     = isset( $parts['query'] ) && '' !== $parts['query'] ? '?' . $parts['query'] : '';
+		return $scheme . '://' . $authority . $path . $query;
+	}
+
+	/**
+	 * Whether a parsed URL host points to localhost, a private/reserved IP, or an obfuscated IP literal.
+	 *
+	 * @param string $host Lowercase host from wp_parse_url().
+	 * @return bool
+	 */
+	private static function is_unsafe_host( $host ) {
+		$bare = rtrim( trim( $host, '[]' ), '.' );
+		if ( '' === $bare || false !== strpos( $bare, '@' ) ) {
+			return true;
+		}
+		if ( 'localhost' === $bare || preg_match( '/\.(?:localhost|local|internal|localdomain)$/', $bare ) ) {
+			return true;
+		}
+		if ( false !== filter_var( $bare, FILTER_VALIDATE_IP ) ) {
+			return self::is_private_or_reserved_ip( $bare );
+		}
+		// Reject single-label hosts (internal service names, decimal/hex IP literals) and octal/hex dotted IPs.
+		if ( false === strpos( $bare, '.' ) ) {
+			return true;
+		}
+		$labels = explode( '.', $bare );
+		$all_nu = true;
+		foreach ( $labels as $label ) {
+			if ( '' === $label ) {
+				return true;
+			}
+			if ( ! preg_match( '/^(?:0x[0-9a-f]+|\d+)$/i', $label ) ) {
+				$all_nu = false;
+			}
+		}
+		return $all_nu;
+	}
+
+	/**
+	 * Whether a validated IPv4/IPv6 address belongs to a private, loopback, link-local, CGNAT, or reserved range.
+	 *
+	 * @param string $ip Valid IP literal.
+	 * @return bool
+	 */
+	private static function is_private_or_reserved_ip( $ip ) {
+		if ( false === filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
+			return true;
+		}
+		$packed = inet_pton( $ip );
+		if ( false === $packed ) {
+			return true;
+		}
+		// Unwrap IPv4-mapped IPv6 addresses (e.g. ::ffff:127.0.0.1) and check the embedded IPv4 range.
+		if ( 16 === strlen( $packed ) && 0 === strncmp( $packed, "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff", 12 ) ) {
+			$mapped = inet_ntop( substr( $packed, 12, 4 ) );
+			return ! is_string( $mapped ) || self::is_private_or_reserved_ip( $mapped );
+		}
+		// Block RFC 6598 CGNAT (100.64.0.0/10), which PHP's filter flags do not exclude.
+		if ( 4 === strlen( $packed ) ) {
+			$long = ip2long( $ip );
+			if ( false !== $long && 0x64400000 === ( $long & 0xffc00000 ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Validate an external image URL before fetching.
+	 *
+	 * @param string $url Raw URL.
+	 * @return string|WP_Error Normalized safe URL or error.
+	 */
+	public static function validate_external_url( $url ) {
+		$normalized = self::normalize_source_url( $url );
+		if ( '' === $normalized ) {
+			return new WP_Error( 'spqi_unsafe_url', __( 'Недопустимый адрес изображения.', 'spqi' ), array( 'status' => 400 ) );
+		}
+		$parts = wp_parse_url( $normalized );
+		$host  = is_array( $parts ) && isset( $parts['host'] ) ? strtolower( (string) $parts['host'] ) : '';
+		$port  = is_array( $parts ) && isset( $parts['port'] ) ? (int) $parts['port'] : 0;
+		if ( ( 0 !== $port && 80 !== $port && 443 !== $port ) || self::is_unsafe_host( $host ) ) {
+			return new WP_Error( 'spqi_unsafe_url', __( 'Загрузка изображений с этого адреса запрещена.', 'spqi' ), array( 'status' => 400 ) );
+		}
+		return $normalized;
+	}
+
+	/**
+	 * Find an existing media library attachment previously imported from the same source URL.
+	 *
+	 * @param string $url External image URL.
+	 * @return int Attachment ID or 0.
+	 */
+	public static function attachment_id_from_source_url( $url ) {
+		$normalized = self::normalize_source_url( $url );
+		if ( '' === $normalized ) {
+			return 0;
+		}
+		$ids = get_posts(
+			array(
+				'post_type'              => 'attachment',
+				'post_status'            => 'inherit',
+				'posts_per_page'         => 5,
+				'fields'                 => 'ids',
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+				'orderby'                => 'ID',
+				'order'                  => 'ASC',
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Admin-only deduplication lookup for imported external images.
+				'meta_key'               => self::META_SOURCE_URL,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Paired with META_SOURCE_URL above.
+				'meta_value'             => $normalized,
+			)
+		);
+		foreach ( $ids as $id ) {
+			if ( self::is_image_attachment( (int) $id ) ) {
+				return (int) $id;
+			}
+		}
+		return 0;
+	}
+
+	/**
+	 * Verify real image bytes (magic header and image structure) for PNG, JPEG, WebP, or GIF.
+	 *
+	 * Never trusts HTTP Content-Type or URL extensions; rejects SVG, HTML, and malformed payloads.
+	 *
+	 * @param string $bytes Raw image bytes.
+	 * @return array{mime: string, ext: string}|null
+	 */
+	public static function detect_image_format( $bytes ) {
+		if ( strlen( $bytes ) < 12 ) {
+			return null;
+		}
+		$candidate = null;
+		if ( 0 === strncmp( $bytes, "\x89PNG\r\n\x1a\n", 8 ) ) {
+			$candidate = array(
+				'mime' => 'image/png',
+				'ext'  => 'png',
+				'type' => IMAGETYPE_PNG,
+			);
+		} elseif ( 0 === strncmp( $bytes, "\xff\xd8\xff", 3 ) ) {
+			$candidate = array(
+				'mime' => 'image/jpeg',
+				'ext'  => 'jpg',
+				'type' => IMAGETYPE_JPEG,
+			);
+		} elseif ( 0 === strncmp( $bytes, 'RIFF', 4 ) && 0 === substr_compare( $bytes, 'WEBP', 8, 4 ) ) {
+			$candidate = array(
+				'mime' => 'image/webp',
+				'ext'  => 'webp',
+				'type' => IMAGETYPE_WEBP,
+			);
+		} elseif ( 0 === strncmp( $bytes, 'GIF87a', 6 ) || 0 === strncmp( $bytes, 'GIF89a', 6 ) ) {
+			$candidate = array(
+				'mime' => 'image/gif',
+				'ext'  => 'gif',
+				'type' => IMAGETYPE_GIF,
+			);
+		}
+		if ( null === $candidate ) {
+			return null;
+		}
+		$info = getimagesizefromstring( $bytes );
+		if ( ! is_array( $info ) || empty( $info[0] ) || empty( $info[1] ) ) {
+			return null;
+		}
+		if ( (int) $info[2] !== $candidate['type'] ) {
+			return null;
+		}
+		if ( (int) $info[0] > self::MAX_IMPORT_DIMENSION || (int) $info[1] > self::MAX_IMPORT_DIMENSION ) {
+			return null;
+		}
+		return array(
+			'mime' => $candidate['mime'],
+			'ext'  => $candidate['ext'],
+		);
+	}
+
+	/**
+	 * Build a safe upload filename (with verified extension) and clean title from a source URL.
+	 *
+	 * @param string $url Normalized URL.
+	 * @param string $ext Verified extension (png, jpg, webp, gif).
+	 * @return array{filename: string, title: string}
+	 */
+	private static function build_import_names( $url, $ext ) {
+		$path     = (string) wp_parse_url( $url, PHP_URL_PATH );
+		$decoded  = rawurldecode( $path );
+		$basename = '' !== $decoded ? wp_basename( $decoded ) : '';
+		$raw_stem = '' !== $basename ? (string) pathinfo( $basename, PATHINFO_FILENAME ) : '';
+		$title    = sanitize_text_field( (string) preg_replace( '/[-_]+/', ' ', $raw_stem ) );
+		$stem     = str_replace( '.', '-', sanitize_file_name( $raw_stem ) );
+		$stem     = trim( (string) preg_replace( '/-+/', '-', $stem ), '-' );
+		if ( function_exists( 'mb_substr' ) ) {
+			$stem = trim( mb_substr( $stem, 0, 80 ), '-' );
+		} else {
+			$stem = trim( substr( $stem, 0, 80 ), '-' );
+		}
+		if ( '' === $stem ) {
+			$stem = 'spqi-import-' . substr( md5( $url ), 0, 10 );
+		}
+		return array(
+			'filename' => $stem . '.' . $ext,
+			'title'    => '' !== $title ? $title : $stem,
+		);
+	}
+
+	/**
+	 * Extract the declared Content-Length header in bytes, or 0 when absent/unusable.
+	 *
+	 * @param array|WP_Error $response HTTP response.
+	 * @return int
+	 */
+	private static function response_content_length( $response ) {
+		$header = wp_remote_retrieve_header( $response, 'content-length' );
+		if ( is_array( $header ) ) {
+			$header = end( $header );
+		}
+		return is_string( $header ) && ctype_digit( trim( $header ) ) ? (int) trim( $header ) : 0;
+	}
+
+	/**
+	 * Safely fetch an external image URL and import it into the WordPress Media Library.
+	 *
+	 * Deduplicates against existing local uploads and previously imported `_spqi_source_url`
+	 * attachments before making any outbound HTTP request.
+	 *
+	 * @param string $url External image URL.
+	 * @return int|WP_Error Attachment ID or error.
+	 */
+	public static function import_external_image( $url ) {
+		$normalized = self::validate_external_url( $url );
+		if ( is_wp_error( $normalized ) ) {
+			return $normalized;
+		}
+		$existing = self::attachment_id_from_url( $normalized );
+		if ( $existing ) {
+			return $existing;
+		}
+		$existing = self::attachment_id_from_source_url( $normalized );
+		if ( $existing ) {
+			return $existing;
+		}
+
+		$response = wp_safe_remote_get(
+			$normalized,
+			array(
+				'timeout'             => self::IMPORT_TIMEOUT,
+				'redirection'         => self::IMPORT_MAX_REDIRECTS,
+				'limit_response_size' => self::MAX_IMPORT_BYTES + 1,
+				'reject_unsafe_urls'  => true,
+				'headers'             => array(
+					'Accept' => 'image/png,image/jpeg,image/webp,image/gif;q=0.9,*/*;q=0.1',
+				),
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			return new WP_Error( 'spqi_import_failed', __( 'Не удалось загрузить изображение по внешней ссылке.', 'spqi' ), array( 'status' => 400 ) );
+		}
+		if ( 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+			return new WP_Error( 'spqi_import_failed', __( 'Удалённый сервер не вернул изображение.', 'spqi' ), array( 'status' => 400 ) );
+		}
+		if ( self::response_content_length( $response ) > self::MAX_IMPORT_BYTES ) {
+			return new WP_Error( 'spqi_image_too_large', __( 'Изображение слишком большое (максимум 5 МБ).', 'spqi' ), array( 'status' => 413 ) );
+		}
+
+		$body = (string) wp_remote_retrieve_body( $response );
+		if ( strlen( $body ) > self::MAX_IMPORT_BYTES ) {
+			return new WP_Error( 'spqi_image_too_large', __( 'Изображение слишком большое (максимум 5 МБ).', 'spqi' ), array( 'status' => 413 ) );
+		}
+		$detected = self::detect_image_format( $body );
+		if ( null === $detected ) {
+			return new WP_Error( 'spqi_invalid_image', __( 'Удалённый файл не является поддерживаемым изображением (PNG, JPEG, WebP или GIF).', 'spqi' ), array( 'status' => 400 ) );
+		}
+
+		$names  = self::build_import_names( $normalized, $detected['ext'] );
+		$upload = wp_upload_bits( $names['filename'], null, $body );
+		if ( ! empty( $upload['error'] ) || empty( $upload['file'] ) ) {
+			return new WP_Error( 'spqi_upload_failed', __( 'Не удалось сохранить изображение в медиатеку.', 'spqi' ), array( 'status' => 500 ) );
+		}
+
+		$attachment_id = wp_insert_attachment(
+			array(
+				'guid'           => (string) $upload['url'],
+				'post_mime_type' => $detected['mime'],
+				'post_title'     => $names['title'],
+				'post_content'   => '',
+				'post_status'    => 'inherit',
+			),
+			$upload['file'],
+			0,
+			true
+		);
+		if ( is_wp_error( $attachment_id ) ) {
+			if ( function_exists( 'wp_delete_file' ) ) {
+				wp_delete_file( $upload['file'] );
+			}
+			return new WP_Error( 'spqi_upload_failed', __( 'Не удалось зарегистрировать изображение в медиатеке.', 'spqi' ), array( 'status' => 500 ) );
+		}
+
+		$attachment_id = (int) $attachment_id;
+		update_post_meta( $attachment_id, self::META_SOURCE_URL, $normalized );
+
+		if ( ! function_exists( 'wp_generate_attachment_metadata' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/image.php';
+		}
+		$metadata = wp_generate_attachment_metadata( $attachment_id, $upload['file'] );
+		if ( ! empty( $metadata ) ) {
+			wp_update_attachment_metadata( $attachment_id, $metadata );
+		}
+
+		return $attachment_id;
 	}
 
 	/**

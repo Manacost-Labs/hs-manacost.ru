@@ -177,17 +177,24 @@ class SPQI_REST {
 	/**
 	 * Resolve the image the administrator sees.
 	 *
-	 * The URL of the shown picture wins; the `wp-image-N` ID from the article markup is the
-	 * fallback for pictures whose address does not point into the uploads folder.
+	 * The URL of the shown picture wins (local upload path first, then previously
+	 * imported external source URL); the `wp-image-N` ID from the article markup is
+	 * the fallback when the URL is not yet known to the media library.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @return int Attachment ID or 0.
 	 */
 	private function resolve_attachment( WP_REST_Request $request ) {
 		$url = (string) $request->get_param( 'url' );
-		$id  = '' === $url ? 0 : SPQI_Store::attachment_id_from_url( $url );
-		if ( $id ) {
-			return $id;
+		if ( '' !== $url ) {
+			$id = SPQI_Store::attachment_id_from_url( $url );
+			if ( $id ) {
+				return $id;
+			}
+			$id = SPQI_Store::attachment_id_from_source_url( $url );
+			if ( $id ) {
+				return $id;
+			}
 		}
 		$id = absint( $request->get_param( 'attachment_id' ) );
 		return $id && SPQI_Store::is_image_attachment( $id ) ? $id : 0;
@@ -234,7 +241,15 @@ class SPQI_REST {
 		}
 		$attachment = $this->resolve_attachment( $request );
 		if ( ! $attachment ) {
-			return new WP_Error( 'spqi_not_image', __( 'Не удалось найти это изображение в медиатеке.', 'spqi' ), array( 'status' => 400 ) );
+			$url = (string) $request->get_param( 'url' );
+			if ( '' === $url ) {
+				return new WP_Error( 'spqi_not_image', __( 'Не удалось найти это изображение в медиатеке.', 'spqi' ), array( 'status' => 400 ) );
+			}
+			$imported = SPQI_Store::import_external_image( $url );
+			if ( is_wp_error( $imported ) ) {
+				return $imported;
+			}
+			$attachment = (int) $imported;
 		}
 		$status = SPQI_Store::add_id( $key, $attachment );
 		if ( is_wp_error( $status ) ) {

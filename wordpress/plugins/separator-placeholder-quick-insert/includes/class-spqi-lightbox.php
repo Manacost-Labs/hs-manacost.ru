@@ -81,9 +81,12 @@ class SPQI_Lightbox {
 					'loadError'    => __( 'Не удалось загрузить секции.', 'spqi' ),
 					'retry'        => __( 'Повторить', 'spqi' ),
 					'notInLibrary' => __( 'Этого изображения нет в медиатеке — добавить его нельзя.', 'spqi' ),
+					'willImport'   => __( 'Картинка будет сохранена в медиатеку и добавлена в выбранную секцию.', 'spqi' ),
 					'inSection'    => __( 'уже здесь', 'spqi' ),
 					/* translators: %s: section name. */
 					'adding'       => __( 'Добавляю в «%s»…', 'spqi' ),
+					/* translators: %s: section name. */
+					'importing'    => __( 'Сохраняю в медиатеку и добавляю в «%s»…', 'spqi' ),
 					/* translators: %s: section name. */
 					'added'        => __( 'Добавлено в «%s».', 'spqi' ),
 					/* translators: %s: section name. */
