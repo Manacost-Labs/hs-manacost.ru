@@ -249,11 +249,46 @@
 	display: none;
 }
 
+#wp-content-wrap .hs-editor-final__bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 32px;
+	padding: 0 12px;
+	border-bottom: 1px solid #dcdcde;
+	background: #f6f7f7;
+}
+
 #wp-content-wrap .hs-editor-final__status {
 	margin: 0;
-	padding: 8px 12px;
-	border-bottom: 1px solid #dcdcde;
 	color: #50575e;
+	font-size: 13px;
+	line-height: 1.4;
+}
+
+#wp-content-wrap .hs-editor-final__refresh {
+	flex: 0 0 auto;
+	min-height: 28px;
+	font-size: 13px;
+}
+
+/* A thin gold line under the bar while the page is built; the previous page stays, dimmed. */
+#wp-content-wrap .hs-editor-final__progress {
+	position: relative;
+	height: 2px;
+	overflow: hidden;
+}
+
+#wp-content-wrap .hs-editor-final.is-loading .hs-editor-final__progress::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	width: 100%;
+	background: #b48a2c;
+	opacity: .6;
 }
 
 #wp-content-wrap .hs-editor-final__frame {
@@ -261,6 +296,60 @@
 	width: 100%;
 	height: max(480px, 78vh);
 	border: 0;
+	background: #fff;
+}
+
+#wp-content-wrap .hs-editor-final.is-loading .hs-editor-final__frame {
+	opacity: .45;
+	pointer-events: none;
+}
+
+#wp-content-wrap .hs-editor-final.is-empty .hs-editor-final__frame {
+	opacity: 0;
+}
+
+/* Smooth switching between «Визуально», «Код» and «Итог»: the tabs change colour softly and the area
+ * that appears fades in (final.js adds .hs-editor-enter). Opacity only: a transform would move the
+ * editor's pinned toolbars. */
+@media (prefers-reduced-motion: no-preference) {
+	#wp-content-wrap .wp-switch-editor,
+	#wp-content-wrap .hs-switch-final {
+		transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+	}
+
+	#wp-content-wrap .hs-editor-enter {
+		animation: hs-editor-enter .18s ease-out;
+	}
+
+	#wp-content-wrap .hs-editor-final__frame {
+		transition: opacity .2s ease;
+	}
+
+	#wp-content-wrap .hs-editor-final.is-loading .hs-editor-final__progress::before {
+		width: 30%;
+		opacity: 1;
+		animation: hs-editor-progress 1.1s ease-in-out infinite;
+	}
+}
+
+@keyframes hs-editor-enter {
+	from {
+		opacity: 0;
+	}
+
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes hs-editor-progress {
+	from {
+		transform: translateX(-100%);
+	}
+
+	to {
+		transform: translateX(340%);
+	}
 }
 
 /* «ИИ-помощник ▾» while a request runs (pulsing gold dot), a proposal waits (green) or it failed (red). */

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HS Editor Toolbar
  * Description: Порядок в Classic Editor: над редактором «Добавить медиафайл» и меню «Вставить» и «ИИ-помощник», панель TinyMCE — два ряда без меню «Файл…Таблица», дублей и неиспользуемых кнопок, «Значки Hearthstone», у выделенного текста своя панель, вкладка «Итог» — статья в оформлении сайта.
- * Version: 1.4.0
+ * Version: 1.4.1
  * Requires at least: 6.9
  * Requires PHP: 8.2
  * Text Domain: manacost
