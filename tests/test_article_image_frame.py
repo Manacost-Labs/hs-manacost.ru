@@ -132,6 +132,12 @@ function wp_strip_all_tags($text) { return strip_tags($text); }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_script_is($handle, $list = 'enqueued') { return $GLOBALS['script_enqueued'] ?? true; }
 function shortcode_exists($tag) { return in_array($tag, $GLOBALS['shortcodes'] ?? ['spoiler', 'caption', 'hs_card', 'su_spoiler'], true); }
+// WordPress 6.9.7 core get_shortcode_regex(), unchanged apart from layout.
+function get_shortcode_regex($tagnames = null) {
+    $tagregexp = implode('|', array_map('preg_quote', $tagnames));
+    return '\\[' . '(\\[?)' . "($tagregexp)" . '(?![\\w-])' . '(' . '[^\\]\\/]*' . '(?:' . '\\/(?!\\])' . '[^\\]\\/]*' . ')*?' . ')'
+        . '(?:' . '(\\/)' . '\\]' . '|' . '\\]' . '(?:' . '(' . '[^\\[]*+' . '(?:' . '\\[(?!\\/\\2\\])' . '[^\\[]*+' . ')*+' . ')' . '\\[\\/\\2\\]' . ')?' . ')' . '(\\]?)';
+}
 function is_singular() { return $GLOBALS['singular']; }
 function get_queried_object() { return $GLOBALS['queried']; }
 function plugins_url($path, $file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/' . $path; }
@@ -609,6 +615,9 @@ class ArticleImageFrameTest(unittest.TestCase):
         closed_note = '<p>[UPD 2026: ' + gif + ']</p>'
         # ...and must not hide a real shortcode with a tag in its attributes (ASCII: compared as is).
         swallowed = '<p>[UPD 2026: deck updated</p>' + quoted
+        # A «[» inside the attribute itself, and a shortcode nested in another one's content.
+        bracketed = '[spoiler title="<img src=\'https://bnetcmsus-a.akamaihd.net/t.gif\'> Deck [Wild"]' + gif + '[/spoiler]'
+        nested = '[su_spoiler title="Decks"]' + quoted + '[/su_spoiler]'
         result = self.run_php(
             f"""
             $GLOBALS['script_enqueued'] = false;
@@ -622,6 +631,8 @@ class ArticleImageFrameTest(unittest.TestCase):
                 'closed_note' => HS_Article_Image_Frame::mark_author_media({json.dumps(closed_note)}),
                 'swallowed' => HS_Article_Image_Frame::mark_author_media({json.dumps(swallowed)}),
                 'player' => HS_Article_Image_Frame::mark_author_media({json.dumps(player)}),
+                'bracketed' => HS_Article_Image_Frame::mark_author_media({json.dumps(bracketed)}),
+                'nested' => HS_Article_Image_Frame::mark_author_media({json.dumps(nested)}),
             ]);
             """
         )
@@ -633,6 +644,8 @@ class ArticleImageFrameTest(unittest.TestCase):
         self.assertIn("hs-img-probe", result["closed_note"], "bracketed text with a picture is not a registered shortcode")
         self.assertEqual(result["swallowed"], swallowed, "unclosed text before a real shortcode must not hide its attributes")
         self.assertEqual(result["player"], player, "an iframe in an attribute counts too")
+        self.assertEqual(result["bracketed"], bracketed, "a «[» inside the attribute does not hide the tag")
+        self.assertEqual(result["nested"], nested, "a nested shortcode's attributes count too")
 
     def test_stylesheet_keeps_the_reference_geometry(self) -> None:
         css = (ASSETS / "frame.css").read_text(encoding="utf-8")

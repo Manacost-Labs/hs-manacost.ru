@@ -487,18 +487,24 @@ final class HS_Article_Image_Frame {
 	}
 
 	/**
-	 * Whether a registered shortcode's opening tag carries an <img> or <iframe> in its attributes.
-	 * Bracketed text that is not a shortcode («[UPD 2026: …») does not count.
+	 * Whether a registered shortcode's opening tag carries an <img> or <iframe> in its attributes,
+	 * read the way WordPress reads shortcodes (do_shortcode's name scan and get_shortcode_regex), at
+	 * any nesting depth. Bracketed text that is not a shortcode («[UPD 2026: …») does not count.
 	 *
-	 * @param string $content Post content.
+	 * @param string $content Post content or a shortcode's enclosed content.
+	 * @param int    $depth   Nesting level already searched.
 	 */
-	private static function has_tag_in_shortcode_attributes( string $content ): bool {
-		// The attributes stop at «[»: unclosed bracketed text must not swallow the next real shortcode.
-		if ( ! preg_match_all( '/\[([a-z0-9_-]++)(?![\w-])([^\[\]]*+)\]/i', $content, $openings, PREG_SET_ORDER ) ) {
+	private static function has_tag_in_shortcode_attributes( string $content, int $depth = 0 ): bool {
+		if ( $depth > 8 || ! str_contains( $content, '[' ) || ! function_exists( 'get_shortcode_regex' ) ) {
 			return false;
 		}
-		foreach ( $openings as $opening ) {
-			if ( 1 === preg_match( '/<(?:img|iframe)\b/i', $opening[2] ) && shortcode_exists( $opening[1] ) ) {
+		preg_match_all( '@\[([^<>&/\[\]\x00-\x20=]++)@', $content, $names );
+		$tags = array_values( array_filter( array_unique( $names[1] ), 'shortcode_exists' ) );
+		if ( array() === $tags || ! preg_match_all( '/' . get_shortcode_regex( $tags ) . '/', $content, $found, PREG_SET_ORDER ) ) {
+			return false;
+		}
+		foreach ( $found as $shortcode ) {
+			if ( 1 === preg_match( '/<(?:img|iframe)\b/i', $shortcode[3] ) || ( isset( $shortcode[5] ) && self::has_tag_in_shortcode_attributes( $shortcode[5], $depth + 1 ) ) ) {
 				return true;
 			}
 		}
