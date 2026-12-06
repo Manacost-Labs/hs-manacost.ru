@@ -251,6 +251,23 @@ class EditorToolbarTest(unittest.TestCase):
         # Touch sizes stay WordPress-native: no fixed heights or paddings on the buttons.
         self.assertNotRegex(css, r"\.button\s*\{[^}]*(min-height|height|padding)\s*:")
 
+    def test_final_tab_switches_smoothly_and_respects_reduced_motion(self) -> None:
+        script = (ROOT / "wordpress/mu-plugins/hs-editor-toolbar/final.js").read_text(encoding="utf-8")
+        css = CSS.read_text(encoding="utf-8")
+        # An unchanged article reuses the page already built; a changed one is rebuilt behind it.
+        self.assertIn("if (force === true || (key !== built && !(waiting && key === pending))) build(key);", script)
+        self.assertIn("['title', 'content', 'excerpt']", script)
+        # Back in the editor the page returns to where the author was.
+        self.assertIn("window.requestAnimationFrame(() => window.scrollTo(0, y));", script)
+        # Motion only when the system allows it, and opacity only: a transform on the editor container
+        # would become the containing block of TinyMCE's pinned toolbars.
+        self.assertIn("matchMedia('(prefers-reduced-motion: no-preference)')", script)
+        motion = css[css.index("@media (prefers-reduced-motion: no-preference)"):css.index("@keyframes hs-editor-enter")]
+        self.assertIn("animation: hs-editor-enter", motion)
+        enter = css[css.index("@keyframes hs-editor-enter"):css.index("@keyframes hs-editor-progress")]
+        self.assertNotIn("transform", enter)
+        self.assertNotRegex(css.split("@media (prefers-reduced-motion: no-preference)")[0], r"animation\s*:")
+
     def test_removed_buttons_live_in_side_panels(self) -> None:
         cards = (ROOT / "wordpress/mu-plugins/hs-card-changes/admin.php").read_text(encoding="utf-8")
         self.assertNotIn("'media_buttons'", cards)

@@ -304,11 +304,60 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     assert.equal(await finalFrame.locator('#wpadminbar').count(), 0, 'no admin bar in the result');
     const finalBox = await page.locator('#wp-content-wrap').boundingBox();
     await afterEditorResize(page, () => page.screenshot({ path: `${shots}/final-1440.png`, clip: { x: finalBox.x, y: finalBox.y, width: finalBox.width, height: Math.min(700, finalBox.height) } }));
+    await page.waitForFunction(() => !document.getElementById('hs-editor-final').classList.contains('is-loading'), null, { timeout: 30000 });
+    assert.match(await page.locator('.hs-editor-final__status').textContent(), /^Так статью увидят читатели · \d\d:\d\d$/, 'the bar says the result is ready');
+    assert.equal(await page.locator('#hs-editor-final.is-loading, #hs-editor-final.is-empty').count(), 0, 'the ready result is not dimmed');
+    // The preview page renames its window to WordPress's «Просмотр» target; the frame takes its name back.
+    assert.equal(await page.evaluate(() => document.querySelector('#hs-editor-final iframe').contentWindow.name), 'hs-editor-final-frame', '«Просмотр» keeps its own tab');
     await page.locator('#content-tmce').click();
     await page.locator('#wp-content-editor-container').waitFor();
     assert.equal(await page.locator('#hs-editor-final').isHidden(), true, '«Визуально» hides the result');
     assert.equal(await finalTab.getAttribute('aria-pressed'), 'false', '«Итог» released');
     report.checks.push('final-tab-site-preview');
+
+    // Smooth switching: back in the editor the page returns to where the author was; an unchanged
+    // article shows the page already built at once; a changed one is rebuilt behind the old page.
+    const frameWindow = () => page.evaluate(() => document.querySelector('#hs-editor-final iframe').contentWindow.hsProbe || null);
+    await page.evaluate(() => { document.querySelector('#hs-editor-final iframe').contentWindow.hsProbe = 'built'; });
+    const before = await page.evaluate(() => {
+      window.scrollTo(0, 300);
+      const y = window.scrollY;
+      document.getElementById('content-final').click();
+      return y;
+    });
+    assert.equal(await page.locator('#hs-editor-final').isVisible(), true, '«Итог» again');
+    assert.equal(await page.locator('#hs-editor-final.is-loading').count(), 0, 'an unchanged article is not rebuilt');
+    assert.equal(await frameWindow(), 'built', 'the same page, not a new preview');
+    await page.evaluate(() => document.getElementById('content-tmce').click());
+    await page.waitForFunction(y => Math.abs(window.scrollY - y) <= 2, before, { timeout: 5000 });
+    report.checks.push('final-tab-returns-to-place');
+    await page.evaluate(() => {
+      const editor = window.tinymce.get('content');
+      editor.dom.add(editor.getBody(), 'p', { id: 'hs-final-probe' }, 'Абзац для проверки итога');
+      editor.nodeChanged();
+    });
+    await finalTab.click();
+    assert.equal(await page.locator('#hs-editor-final.is-loading').count(), 1, 'a changed article is rebuilt');
+    assert.equal(await page.locator('#hs-editor-final iframe').isVisible(), true, 'the previous page stays while the new one loads');
+    try {
+      await finalFrame.locator('text=Абзац для проверки итога').waitFor({ timeout: 45000 });
+    } catch (error) {
+      console.error(JSON.stringify(await page.evaluate(() => {
+        const frame = document.querySelector('#hs-editor-final iframe');
+        const body = frame.contentDocument?.body?.innerText || '';
+        return { url: frame.contentWindow.location.href, panel: document.getElementById('hs-editor-final').className, status: document.querySelector('.hs-editor-final__status').textContent, textarea: document.getElementById('content').value.slice(-300), body: body.slice(0, 400) };
+      })));
+      throw error;
+    }
+    await page.waitForFunction(() => !document.getElementById('hs-editor-final').classList.contains('is-loading'));
+    assert.equal(await frameWindow(), null, 'the changed article got a new page');
+    await page.locator('#content-tmce').click();
+    await page.evaluate(() => {
+      const editor = window.tinymce.get('content');
+      editor.dom.remove(editor.dom.get('hs-final-probe'));
+      editor.nodeChanged();
+    });
+    report.checks.push('final-tab-rebuilds-changed-article');
 
     // Saving does not touch the article markup.
     await page.locator('#publish').click();
