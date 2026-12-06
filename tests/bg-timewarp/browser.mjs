@@ -45,6 +45,10 @@ const page = await context.newPage();
 page.on('pageerror', e => report.errors.push(e.message));
 
 // Page, heading and SEO head printed by an IndexPilot-like plugin.
+const requestedArts = [];
+page.on('request', req => {
+	if (req.url().includes('art.hearthstonejson.com')) requestedArts.push(req.url());
+});
 const response = await page.goto(url);
 check(response.status() === 200, 'Page answers 200');
 check((await page.title()).startsWith('Хрономальные карты на Полях сражений'), 'Page title');
@@ -54,14 +58,29 @@ const head = () => page.evaluate(() => ({
 	description: document.querySelector('meta[name="description"]')?.content || '',
 	ogTitle: document.querySelector('meta[property="og:title"]')?.content || '',
 	ogDescription: document.querySelector('meta[property="og:description"]')?.content || '',
+	ogImage: document.querySelector('meta[property="og:image"]')?.content || '',
+	ogImageWidth: document.querySelector('meta[property="og:image:width"]')?.content || '',
+	ogImageHeight: document.querySelector('meta[property="og:image:height"]')?.content || '',
+	ogImageAlt: document.querySelector('meta[property="og:image:alt"]')?.content || '',
+	twitterImage: document.querySelector('meta[name="twitter:image"]')?.content || '',
+	belwePreload: Boolean(document.querySelector('link[rel="preload"][as="font"][href*="belwe-subset.woff2"][crossorigin]')),
 	robots: document.querySelector('meta[name="robots"]')?.content || '',
 }));
 const pageHead = await head();
 check(pageHead.marker && pageHead.canonical.length === 1 && pageHead.canonical[0] === url, 'Canonical of the page');
-check(pageHead.description.startsWith('Тир-лист хрономальных карт') && pageHead.ogTitle.startsWith('Хрономальные карты') && pageHead.ogDescription.startsWith('Тир-лист'), 'Description and social tags describe the page');
+check(pageHead.description.startsWith('Тир-лист хрономальных карт') && pageHead.description.length <= 155 && !pageHead.description.endsWith('…') && pageHead.ogTitle.startsWith('Хрономальные карты') && pageHead.ogDescription.startsWith('Тир-лист'), 'Description stays untruncated and social tags describe the page');
+check(pageHead.ogImage.endsWith('/assets/banner-1640.webp') && pageHead.ogImageWidth === '1640' && pageHead.ogImageHeight === '630' && pageHead.ogImageAlt.includes('Хрономальные карты') && pageHead.twitterImage === pageHead.ogImage, 'Open Graph and Twitter share image uses banner-1640.webp');
+check(pageHead.belwePreload, 'Belwe title font subset is preloaded in head');
 check(!pageHead.robots.includes('noindex'), 'Default slice is indexable');
 check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Хрономальные карты', 'One page heading');
+check((await page.locator('.hs-bgt-crumbs').textContent()).includes('Главная') && (await page.locator('.hs-bgt-crumbs [aria-current="page"]').textContent()).trim() === 'Хрономальные карты', 'Visible hero breadcrumbs');
+check(await page.locator('.hs-bgt-related a[href$="/battleground/games/"]').count() === 1 && await page.locator('.hs-bgt-related a[href$="/battleground/video/"]').count() === 1, 'Related Battlegrounds links are present');
 check(!(await page.locator('body').getAttribute('class')).includes('error404'), 'No 404 body class');
+const majorArtLoaded = await page.evaluate(urls => {
+	const majorIds = new Set([...document.querySelectorAll('[data-hs-bgt-group="major"] .hs-bgt-card')].map(el => el.dataset.card));
+	return urls.filter(u => majorIds.has(u.split('/').pop().replace('.webp', ''))).length;
+}, requestedArts);
+check(majorArtLoaded === 0, 'Hidden major group downloads zero card arts on initial load: ' + majorArtLoaded);
 check((await page.locator('.hs-bgt-hero__facts').textContent()).includes(`${fixture.cards} карт`), 'Banner counts the cards');
 check(await page.locator('.hs-bgt-hero__art').evaluate(image => image.complete && image.naturalWidth > 0 && image.currentSrc.includes('/assets/banner-')), 'Banner shows the Battlegrounds art');
 check((await page.locator('.hs-bgt-hero').boundingBox()).height < 200, 'Banner stays compact');
@@ -239,7 +258,13 @@ const missing = await page.goto(`${url}?mmr=all&period=patch`);
 check(missing.status() === 200 && (await page.locator('.hs-bgt-empty').first().textContent()).includes('Для этой выборки статистики пока нет') && await page.locator('.hs-bgt-card').count() === 0, 'Missing slice says so');
 check(await page.locator('.hs-bgt-switch a.is-empty').count() === 0 && await page.locator('.hs-bgt-switch .is-active').count() === 2, 'Switch still offers every slice');
 
-// Routing edges.
+// Routing edges and XML sitemap.
+const sitemap = await context.request.get(`${base}/sitemap-timewarp.xml`);
+const sitemapXml = await sitemap.text();
+check(sitemap.status() === 200 && (sitemap.headers()['content-type'] || '').includes('application/xml') && (sitemap.headers()['x-robots-tag'] || '').includes('noindex'), 'Timewarp XML sitemap answers 200 with XML and noindex header');
+check(sitemapXml.includes(`<loc>${url}</loc>`) && sitemapXml.includes('<lastmod>'), 'Timewarp XML sitemap lists the canonical URL with lastmod');
+const robotsRes = await context.request.get(`${base}/robots.txt`);
+check(robotsRes.status() === 200 && (await robotsRes.text()).includes(`Sitemap: ${base}/sitemap-timewarp.xml`), 'robots.txt advertises the timewarp sitemap');
 const redirect = await context.request.get(`${base}/battleground/timewarp?mmr=top20`, { maxRedirects: 0 });
 check(redirect.status() === 301 && redirect.headers().location.endsWith('/battleground/timewarp/?mmr=top20'), 'Path without the slash redirects with its slice');
 check((await page.goto(`${base}/battleground/timewarp/extra/`)).status() === 404, 'Deeper paths are not the page');

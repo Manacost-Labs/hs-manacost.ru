@@ -5,12 +5,19 @@
 the Koloda Data API (`/v1/battlegrounds/timewarped`). The page itself does not name the
 provider: it speaks of «статистика рейтинговых партий» and the chosen sample.
 
-- a compact banner like the HearthPulse tier lists: the Belwe title over the games feed
+- a compact banner like the HearthPulse tier lists: visible breadcrumbs (`Главная › Поля сражений › Хрономальные карты`), the Belwe title over the games feed
   Battlegrounds art, which fills the whole banner (a left shade keeps the text readable), and
   one line with the sample, card count, picks and update time;
 - slice links: player rating (`?mmr=all|top50|top20|top5`, default `top50`) and period
   (`?period=week|patch`, default `week`). Only the default slice is indexable; the other
   slices are `noindex, follow` with the canonical on `/battleground/timewarp/`;
+- SEO metadata and discovery: untruncated meta description with live card count, `banner-1640.webp`
+  (1640×630) as Open Graph/Twitter share image and `primaryImageOfPage`, IndexPilot schema graph
+  with `BreadcrumbList`, `ImageObject`, `dateModified` and S-tier `ItemList`, a compact bottom
+  navigation strip to neighbouring Battlegrounds sections, and `/sitemap-timewarp.xml` advertised
+  in `robots.txt` on the canonical public host (redirected from `.com` to `.ru` and stripped from
+  `.com`/`test.` `robots.txt`). The line is added at `robots_txt` priority 10010, after AIOSEO
+  (10000) rebuilds the file and drops every `Sitemap:` line but its own;
 - a filter bar on the page background with in-game icons: minor/major switch, chronum price
   gems 1–3 and minion type icons (several may be pressed; a minion of every type matches each
   type), card type and mechanic lists, search over Russian and English names and card text,
@@ -33,9 +40,16 @@ visible as soon as the page paints: no scroll-in reveal and no endless animation
 until the script takes over, so nothing below it moves. Without the script the page still
 shows every card with its key numbers.
 
-Speed: the banner art is the LCP image (`loading="eager"`, `fetchpriority="high"`). The page
-turns on WP Rocket's native image lazy-load (`rocket_use_native_lazyload_images`), so no image
-waits for its script: the banner, the first 16 card arts, the tier letters and the filter
+Speed: the banner art is the LCP image (`loading="eager"`, `fetchpriority="high"`, `sizes` matching
+the 1040 px container) and `belwe-subset.woff2` (3 KB) is preloaded in `<head>`. Unused third-party
+assets (Download Monitor, polls, smart sidebar) are dequeued on this full-width page. Before
+`timewarp.js` takes over, `content-visibility: auto` skips layout, paint and off-screen lazy image
+requests for the initially hidden major group and lower minor tiers (removed once `.is-enhanced` is
+added so tooltips are never clipped, while keeping full no-JS rendering on scroll). `timewarp.js`
+indexes search text lazily on first search, skips redundant DOM passes on default startup and skips
+FLIP reflows during text input. `HS_BG_Timewarp_Data::snapshot()` memoizes the 150 KB option per
+request. The page turns on WP Rocket's native image lazy-load (`rocket_use_native_lazyload_images`),
+so no image waits for its script: the banner, the first 16 card arts, the tier letters and the filter
 icons carry `data-no-lazy="1"` and load at once; the other card arts keep native
 `loading="lazy"`, which starts well before a tile scrolls into view. Do not put
 `data-no-lazy` on lazy art: WP Rocket strips `loading="lazy"` from images it excludes.

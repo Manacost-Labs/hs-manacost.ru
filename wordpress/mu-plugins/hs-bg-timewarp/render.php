@@ -69,13 +69,14 @@ final class HS_BG_Timewarp_Render {
 			$group = array_values( array_filter( $cards, static fn( array $card ): bool => $warp === $card['warp'] ) );
 			$html .= self::group( $warp, $labels, $group, $index );
 		}
-		$html .= '<p class="hs-bgt-empty" data-hs-bgt-none hidden>Таких хрономальных карт нет. <button type="button" class="hs-bgt-link" data-hs-bgt-reset>Сбросить фильтры</button></p>';
+		$html .= '<p class="hs-bgt-empty" data-hs-bgt-none hidden>Таких хрономальных карт нет. <button type="button" class="hs-bgt-link" data-hs-bgt-reset>Сбросить фильтры</button></p>'
+			. self::related();
 		return self::frame( $html );
 	}
 
 	/**
-	 * Compact banner like the HearthPulse tier lists: the title and one line about the sample
-	 * over the Battlegrounds art of the games feed, which fills the whole banner.
+	 * Compact banner like the HearthPulse tier lists: breadcrumbs, the title and one line about the
+	 * sample over the Battlegrounds art of the games feed, which fills the whole banner.
 	 *
 	 * @param list<array<string, mixed>>         $cards     Cards of the slice.
 	 * @param array<string, mixed>|null          $slice     Slice.
@@ -96,11 +97,38 @@ final class HS_BG_Timewarp_Render {
 		}
 		$art = HS_BG_Timewarp_Page::asset( 'banner-820.webp' );
 		return '<header class="hs-bgt-hero">'
-			. '<img class="hs-bgt-hero__art" src="' . esc_url( $art ) . '" srcset="' . esc_attr( esc_url( $art ) . ' 820w, ' . esc_url( HS_BG_Timewarp_Page::asset( 'banner-1640.webp' ) ) . ' 1640w' ) . '" sizes="(max-width: 1240px) 100vw, 1240px" alt="" width="820" height="315" loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1">'
-			. '<div class="hs-bgt-hero__text"><p class="hs-bgt-hero__eyebrow">Поля сражений · тир-лист</p>'
+			. '<img class="hs-bgt-hero__art" src="' . esc_url( $art ) . '" srcset="' . esc_attr( esc_url( $art ) . ' 820w, ' . esc_url( HS_BG_Timewarp_Page::asset( 'banner-1640.webp' ) ) . ' 1640w' ) . '" sizes="(max-width: 1040px) 100vw, 1040px" alt="" width="820" height="315" loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1">'
+			. '<div class="hs-bgt-hero__text">' . self::crumbs()
 			. '<h1 class="hs-bgt-hero__title">Хрономальные карты</h1>'
 			. '<ul class="hs-bgt-hero__facts">' . $items . '</ul></div>'
 			. '</header>';
+	}
+
+	/** Breadcrumbs matching the page's BreadcrumbList schema: Главная › Поля сражений › Хрономальные карты. */
+	private static function crumbs(): string {
+		$crumbs   = array( '<a href="' . esc_url( home_url( '/' ) ) . '">Главная</a>' );
+		$category = function_exists( 'get_category_by_slug' ) ? get_category_by_slug( 'polya-srazhenij' ) : false;
+		if ( $category instanceof WP_Term ) {
+			$crumbs[] = '<a href="' . esc_url( (string) get_category_link( $category ) ) . '">' . esc_html( $category->name ) . '</a>';
+		}
+		$crumbs[] = '<span aria-current="page">Хрономальные карты</span>';
+		return '<nav class="hs-bgt-crumbs" aria-label="Вы здесь">' . implode( '<span class="hs-bgt-crumbs__sep" aria-hidden="true">›</span>', $crumbs ) . '</nav>';
+	}
+
+	/** Compact internal links to the neighbouring Battlegrounds sections. */
+	private static function related(): string {
+		$links    = array(
+			'<a href="' . esc_url( home_url( '/battleground/games/' ) ) . '">Финальные столы</a>',
+			'<a href="' . esc_url( home_url( '/battleground/video/' ) ) . '">Видео по Полям сражений</a>',
+		);
+		$category = function_exists( 'get_category_by_slug' ) ? get_category_by_slug( 'polya-srazhenij' ) : false;
+		if ( $category instanceof WP_Term ) {
+			$links[] = '<a href="' . esc_url( (string) get_category_link( $category ) ) . '">Гайды и статьи</a>';
+		}
+		return '<nav class="hs-bgt-related" aria-label="Другие разделы Полей сражений">'
+			. '<span class="hs-bgt-related__label">Поля сражений:</span> '
+			. implode( '<span class="hs-bgt-related__sep" aria-hidden="true">·</span>', $links )
+			. '</nav>';
 	}
 
 	/**

@@ -51,6 +51,13 @@ final class HS_BG_Timewarp_Data {
 	private const CARD_ID          = '/^[A-Za-z0-9_]{1,64}$/D';
 
 	/**
+	 * Request-local cache of the validated snapshot, cleared on save() and forget().
+	 *
+	 * @var array{version: int, updated: int, cards: array<int, array<string, mixed>>, slices: array<string, array<string, mixed>>}|null
+	 */
+	private static $cache = null;
+
+	/**
 	 * Key of a slice in the snapshot, «top50:week».
 	 *
 	 * @param string $mmr    Public MMR value.
@@ -84,6 +91,9 @@ final class HS_BG_Timewarp_Data {
 	 * @return array{version: int, updated: int, cards: array<int, array<string, mixed>>, slices: array<string, array<string, mixed>>}
 	 */
 	public static function snapshot(): array {
+		if ( null !== self::$cache ) {
+			return self::$cache;
+		}
 		$stored = get_option( self::OPTION );
 		$empty  = array(
 			'version' => self::SNAPSHOT_VERSION,
@@ -92,14 +102,21 @@ final class HS_BG_Timewarp_Data {
 			'slices'  => array(),
 		);
 		if ( ! is_array( $stored ) || self::SNAPSHOT_VERSION !== ( $stored['version'] ?? null ) || ! is_array( $stored['cards'] ?? null ) || ! is_array( $stored['slices'] ?? null ) ) {
+			self::$cache = $empty;
 			return $empty;
 		}
-		return array(
+		self::$cache = array(
 			'version' => self::SNAPSHOT_VERSION,
 			'updated' => (int) ( $stored['updated'] ?? 0 ),
 			'cards'   => $stored['cards'],
 			'slices'  => $stored['slices'],
 		);
+		return self::$cache;
+	}
+
+	/** Drop the request-local snapshot cache (tests and long CLI runs). */
+	public static function forget(): void {
+		self::$cache = null;
 	}
 
 	/**
@@ -108,6 +125,7 @@ final class HS_BG_Timewarp_Data {
 	 * @param array<string, mixed> $snapshot Snapshot in the shape of snapshot().
 	 */
 	public static function save( array $snapshot ): void {
+		self::$cache = null;
 		update_option( self::OPTION, $snapshot, false );
 	}
 
