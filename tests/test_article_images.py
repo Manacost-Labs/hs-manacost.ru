@@ -34,12 +34,33 @@ class ArticleImagesTest(unittest.TestCase):
         self.assertEqual(SIZES, set(re.findall(r"\['(\d+)', '[^']+', '[^']+'\]", self.js)))
         self.assertIn("hs-img-w(25|33|50|75|100)", self.js)
         self.assertIn("hs-img-m-(keep|stack)", self.js)
-        self.assertIn("w(?:25|33|50|75|100)|m-(?:keep|stack)", self.php)
+        self.assertIn("w(?:25|33|50|75|100)|m-(?:keep|stack)|row)", self.php)
 
     def test_stylesheet_never_touches_pictures_without_the_classes(self):
         for selector, _ in rules(self.css):
             for part in parts(selector):
                 self.assertIn("hs-img-", part, f"Rule reaches pictures outside the contract: {part}")
+
+    def test_every_rule_targets_a_picture_a_caption_or_a_row(self):
+        # The one exception styles the article's own top-level headings, gated on a sized picture and at
+        # low specificity so components (post lists with floated thumbnails, tabs) keep their rules.
+        heading = ":where(.td-post-content, .mce-content-body):has(img:is(.hs-img-w25, .hs-img-w33, .hs-img-w50, .hs-img-w75, .hs-img-w100)) > :is(h2, h3, h4, hr)"
+        seen = 0
+        for selector, body in rules(self.css):
+            for part in parts(selector):
+                depth, last = 0, 0
+                for index, char in enumerate(part):
+                    depth += char == "("
+                    depth -= char == ")"
+                    if depth == 0 and char in " >+~":
+                        last = index + 1
+                target = part[last:].strip()
+                if part == heading:
+                    seen += 1
+                    self.assertEqual("clear: both;", body.strip())
+                    continue
+                self.assertTrue(target.startswith(("img", ".wp-caption", "p.hs-img-row")), f"Rule styles something else: {part}")
+        self.assertEqual(1, seen)
 
     def test_width_is_only_set_for_a_sized_picture(self):
         # A width on a pixel-sized picture would replace its width attribute with the file's own size.
@@ -82,6 +103,7 @@ require $argv[1];
 $cases = array(
     '<p><img class="alignleft hs-img-w33 wp-image-1" src="a.png"></p>' => true,
     "<img class='hs-img-m-keep alignright' src='a.png'>" => true,
+    '<p class="hs-img-row" style="text-align: center;"><img src="a.png"></p>' => true,
     '[caption align="alignleft"]<img class="wp-image-2 hs-img-w100" src="b.png"> Подпись[/caption]' => true,
     '<p>Класс hs-img-w33 упомянут в тексте.</p>' => false,
     '<img class="hs-img-w30" src="a.png">' => false,

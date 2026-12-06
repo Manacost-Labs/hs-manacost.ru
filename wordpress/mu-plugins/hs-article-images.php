@@ -111,7 +111,7 @@ final class HS_Article_Images {
 	 * @param string $content Post content.
 	 */
 	public static function uses_classes( string $content ): bool {
-		return str_contains( $content, self::MARKER ) && 1 === preg_match( '/class\s*=\s*["\'][^"\']*\b' . preg_quote( self::MARKER, '/' ) . '(?:w(?:25|33|50|75|100)|m-(?:keep|stack))\b/i', $content );
+		return str_contains( $content, self::MARKER ) && 1 === preg_match( '/class\s*=\s*["\'][^"\']*\b' . preg_quote( self::MARKER, '/' ) . '(?:w(?:25|33|50|75|100)|m-(?:keep|stack)|row)\b/i', $content );
 	}
 
 	/**

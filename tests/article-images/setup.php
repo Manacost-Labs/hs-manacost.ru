@@ -101,7 +101,9 @@ $draft = wp_insert_post(
 			. '<p>' . $text . '</p>' . "\n\n"
 			. '[caption id="attachment_' . $pictures['square']['id'] . '" align="aligncenter" width="300"]' . $img( 'square', 'size-medium', 300 ) . ' Подпись к картинке[/caption]' . "\n\n"
 			. '<p>' . $text . '</p>' . "\n\n"
-			. '<p>' . $img( 'icon', 'alignleft', 48 ) . $text . '</p>',
+			. '<p>' . $img( 'icon', 'alignleft', 48 ) . $text . '</p>' . "\n\n"
+			. '<p style="text-align: center;">' . $img( 'card', 'aligncenter', 200 ) . ' ' . $img( 'card', 'aligncenter', 200 ) . ' ' . $img( 'card', 'aligncenter', 200 ) . '</p>' . "\n\n"
+			. '<p>' . $img( 'square', 'alignnone', 120 ) . ' ' . $img( 'square', 'alignnone', 120 ) . '</p>',
 	)
 );
 if ( ! $draft || is_wp_error( $draft ) ) {
@@ -110,6 +112,20 @@ if ( ! $draft || is_wp_error( $draft ) ) {
 // The original text as an earlier save, so restoring it can be checked after the author's edit.
 if ( ! wp_save_post_revision( (int) $draft ) ) {
 	$fail( 'Original revision saved' );
+}
+
+// An article of the author without the new classes: a heading after a float keeps the theme's layout in
+// the editor until a picture gets a share.
+$gate = wp_insert_post(
+	array(
+		'post_author'  => (int) $author,
+		'post_status'  => 'draft',
+		'post_title'   => 'Старая статья с заголовком',
+		'post_content' => '<p>' . $img( 'card', 'alignleft', 220 ) . 'Короткий абзац.</p>' . "\n\n" . '<h3>Следующий раздел</h3>' . "\n\n" . '<p>' . $text . '</p>',
+	)
+);
+if ( ! $gate || is_wp_error( $gate ) ) {
+	$fail( 'Gate draft created' );
 }
 
 // Published layouts, one block each, read by the browser at every width.
@@ -133,6 +149,8 @@ $content = '';
 foreach ( $blocks as $key => $html ) {
 	$content .= '<div class="hs-test-block" data-block="' . $key . '">' . "\n" . $html . "\n" . '<p style="clear: both;">Конец блока.</p></div>' . "\n\n";
 }
+// Section headings are top-level in articles: this one follows a short paragraph beside a picture.
+$content .= '<p class="hs-heading-case">' . $img( 'card', 'alignleft hs-img-w33' ) . 'Короткий абзац рядом с картинкой.</p>' . "\n\n" . '<h3 id="hs-heading-after">Следующий раздел</h3>' . "\n\n" . '<p>' . $text . '</p>';
 $layouts = wp_insert_post(
 	array(
 		'post_author'  => 1,
@@ -148,7 +166,7 @@ $plain = wp_insert_post(
 		'post_author'  => 1,
 		'post_status'  => 'publish',
 		'post_title'   => 'Статья без новых картинок',
-		'post_content' => '<p>' . $img( 'card', 'alignright', 220 ) . $text . '</p><p>Класс hs-img- в тексте статьи не считается.</p>',
+		'post_content' => '<p>' . $img( 'card', 'alignright', 220 ) . 'Короткий абзац.</p><h3 id="hs-plain-heading">Раздел старой статьи</h3><p>Класс hs-img- в тексте статьи не считается.</p>',
 	)
 );
 
@@ -180,6 +198,7 @@ echo wp_json_encode(
 	array(
 		'author'   => 'images-author',
 		'draft'    => (int) $draft,
+		'gate'     => (int) $gate,
 		'layouts'  => (string) get_permalink( $layouts ),
 		'plain'    => (string) get_permalink( $plain ),
 		'guide'    => (string) get_permalink( $guide ),
