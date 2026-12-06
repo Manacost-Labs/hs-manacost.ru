@@ -193,11 +193,15 @@ function hs_admin_load_trim_wordfence_dictionary(): void {
 		if ( ! is_array( $strings ) ) {
 			return;
 		}
-		$probe = new WP_Scripts();
-		$probe->add( 'hs-wf-probe', false );
-		$probe->localize( 'hs-wf-probe', 'WordfenceI18nStrings', $strings );
-		$canonical = $probe->get_data( 'hs-wf-probe', 'data' );
-		if ( ! is_string( $canonical ) || $canonical !== $data || ! wp_mkdir_p( $directory ) || ! wp_is_writable( $directory ) ) {
+		// Match WP_Scripts::localize() without instantiating WP_Scripts (which fires wp_default_scripts globally).
+		$normalized = array();
+		foreach ( $strings as $key => $value ) {
+			$normalized[ $key ] = is_scalar( $value )
+				? html_entity_decode( (string) $value, ENT_QUOTES, 'UTF-8' )
+				: $value;
+		}
+		$canonical = 'var WordfenceI18nStrings = ' . wp_json_encode( $normalized, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES ) . ';';
+		if ( $canonical !== $data || ! wp_mkdir_p( $directory ) || ! wp_is_writable( $directory ) ) {
 			return;
 		}
 		$temporary = wp_tempnam( $filename, trailingslashit( $directory ) );

@@ -95,16 +95,31 @@ add_action('save_post', 'svl_bot_flush_lockers_cache', 20, 1);
 add_action('deleted_post', 'svl_bot_flush_lockers_cache', 20, 1);
 add_action('trashed_post', 'svl_bot_flush_lockers_cache', 20, 1);
 add_action('untrashed_post', 'svl_bot_flush_lockers_cache', 20, 1);
+add_action('add_option_svl_default_code', 'svl_bot_flush_lockers_cache', 20, 0);
 add_action('update_option_svl_default_code', 'svl_bot_flush_lockers_cache', 20, 0);
+add_action('delete_option_svl_default_code', 'svl_bot_flush_lockers_cache', 20, 0);
 
 /**
  * Scans published posts/pages for both classic shortcodes and Gutenberg blocks
  * and returns a deduplicated list of (post_id, code, title, url).
  */
 function svl_bot_collect_lockers() {
-    $cached = get_transient(SVL_BOT_LOCKERS_CACHE_KEY);
-    if (is_array($cached)) {
-        return $cached;
+    // Only read/write the shared transient when serving the canonical site host so mirror/alternate-host URLs never poison it.
+    $canonical_host = strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST));
+    $request_host   = '';
+    if (defined('MANACOST_PUBLIC_HOST') && is_string(MANACOST_PUBLIC_HOST) && MANACOST_PUBLIC_HOST !== '') {
+        $request_host = strtolower(rtrim(MANACOST_PUBLIC_HOST, '.'));
+    } elseif (!empty($_SERVER['HTTP_HOST'])) {
+        $raw_host     = strtolower(sanitize_text_field(wp_unslash($_SERVER['HTTP_HOST'])));
+        $request_host = rtrim((string) preg_replace('/:\d+$/', '', $raw_host), '.');
+    }
+    $use_cache = ($request_host === '' || $canonical_host === '' || $request_host === $canonical_host);
+
+    if ($use_cache) {
+        $cached = get_transient(SVL_BOT_LOCKERS_CACHE_KEY);
+        if (is_array($cached)) {
+            return $cached;
+        }
     }
 
     global $wpdb;
@@ -145,7 +160,9 @@ function svl_bot_collect_lockers() {
             );
         }
     }
-    set_transient(SVL_BOT_LOCKERS_CACHE_KEY, $out, 15 * MINUTE_IN_SECONDS);
+    if ($use_cache) {
+        set_transient(SVL_BOT_LOCKERS_CACHE_KEY, $out, 15 * MINUTE_IN_SECONDS);
+    }
     return $out;
 }
 

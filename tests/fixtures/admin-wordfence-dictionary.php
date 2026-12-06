@@ -28,14 +28,23 @@ class WP_Filesystem_Direct {
 	}
 }
 class WP_Scripts {
-	public $registered = array();
-	private $extra     = array();
+	public static $constructs = 0;
+	public $registered        = array();
+	private $extra            = array();
+	public function __construct() {
+		++self::$constructs;
+	}
 	public function add( $handle, $src ) {
 		$this->registered[ $handle ] = (object) array( 'deps' => array() );
 		return true;
 	}
 	public function localize( $handle, $object_name, $l10n ) {
-		$script = "var $object_name = " . wp_json_encode( $l10n ) . ';';
+		foreach ( $l10n as $k => $v ) {
+			if ( is_scalar( $v ) ) {
+				$l10n[ $k ] = html_entity_decode( (string) $v, ENT_QUOTES, 'UTF-8' );
+			}
+		}
+		$script = "var $object_name = " . wp_json_encode( $l10n, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES ) . ';';
 		$this->add_data( $handle, 'data', $script );
 		return true;
 	}
@@ -51,7 +60,7 @@ class wfJavascriptBridge {
 	public static $calls = 0;
 	public static function WordfenceI18nStrings() {
 		++self::$calls;
-		return array( 'Wordfence Security News' => str_repeat( 'Сообщение безопасности ', 2000 ) );
+		return array( 'Wordfence &amp; Security' => str_repeat( 'Сообщение &quot;безопасности&quot; </tag> / ', 1400 ) );
 	}
 }
 function content_url( $path ) { return 'https://example.invalid/wp-content/' . $path; }
@@ -81,9 +90,11 @@ $scripts->add_data( 'wfi18njs', 'data', $original . "\nvar privateNonce = '123';
 hs_admin_load_trim_wordfence_dictionary();
 check( ! is_dir( WP_CONTENT_DIR . '/hs-editor-assets' ) && str_contains( $scripts->get_data( 'wfi18njs', 'data' ), 'privateNonce' ), 'Non-canonical data must stay inline' );
 
-// Canonical Wordfence dictionary is published atomically and reused on subsequent pages.
+// Canonical Wordfence dictionary is published atomically and reused on subsequent pages without constructing WP_Scripts.
+$constructs_before = WP_Scripts::$constructs;
 $scripts->add_data( 'wfi18njs', 'data', $original );
 hs_admin_load_trim_wordfence_dictionary();
+check( $constructs_before === WP_Scripts::$constructs, 'Must never instantiate WP_Scripts on cache miss' );
 $expected = 'wfi18n-' . hash( 'sha256', $original ) . '.js';
 $files    = glob( WP_CONTENT_DIR . '/hs-editor-assets/*' );
 check( 1 === count( $files ) && basename( $files[0] ) === $expected && $original === file_get_contents( $files[0] ), 'Exact Wordfence dictionary published' );
