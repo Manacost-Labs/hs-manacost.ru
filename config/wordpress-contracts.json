@@ -2176,7 +2176,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-arena-class-tiers/sync.php",
-        "line": 110
+        "line": 113
       },
       {
         "name": "hs_arena_class_tiers_disabled",

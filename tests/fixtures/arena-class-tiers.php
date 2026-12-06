@@ -151,6 +151,10 @@ check(HS_Arena_Class_Tiers_Data::stored_row([NAN, 2, 3, 4]) === null && HS_Arena
 $epoch = $classes_body;
 $epoch['meta']['fetched_at'] = 1733418005;
 check(HS_Arena_Class_Tiers_Data::normalize($epoch) === null, 'An epoch number is not read as a date (it would be the year 8005)');
+foreach (['1733418005', 'now', '+1 week', '2026-12-05', '2026-12-05 17:00:05'] as $loose) {
+    $epoch['meta']['fetched_at'] = $loose;
+    check(HS_Arena_Class_Tiers_Data::normalize($epoch) === null, 'Only an ISO 8601 time with a zone is read: ' . $loose);
+}
 $arrays = $classes_body;
 $arrays['data'][] = ['class' => ['Mage'], 'win_rate' => 50.0, 'pick_rate' => 1.0, 'pct_7_plus' => 1.0, 'num_drafts' => 10];
 $arrays_patches = $patches_body;
@@ -194,6 +198,17 @@ foreach ([
     $kept = HS_Arena_Class_Tiers_Sync::stored();
     check($stats['error'] === $code && $stats['changed'] === false && $kept['classes']['deathknight'][0] === 52.32 && array_keys($kept['history']) === ['2026-12-03', '2026-12-04', '2026-12-05'] && $kept['history']['2026-12-05']['deathknight'][0] === 52.32 && $GLOBALS['purged'] === [], 'A reading from the ' . $code . ' changes nothing');
 }
+
+// A stored time from the future (restored option) heals: it counts as unknown and future days are dropped.
+$saved = $GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION];
+$GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION]['fetched_at'] = time() + 365 * DAY_IN_SECONDS;
+$GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION]['history'][gmdate('Y-m-d', time() + 365 * DAY_IN_SECONDS)] = $read['classes'];
+$bogus = HS_Arena_Class_Tiers_Sync::stored();
+check($bogus['fetched_at'] === 0 && array_keys($bogus['history']) === ['2026-12-03', '2026-12-04', '2026-12-05'], 'A future stored time and future days are not trusted');
+$GLOBALS['api'] = $answers($classes_body, $patches_body);
+$stats = HS_Arena_Class_Tiers_Sync::run();
+check($stats['error'] === '' && $stats['changed'] === true && HS_Arena_Class_Tiers_Sync::stored()['fetched_at'] === $read['fetched_at'], 'The next reading is accepted again');
+$GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION] = $saved;
 
 // Patches are read again until the first answer, even without a new reading.
 $saved = $GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION];

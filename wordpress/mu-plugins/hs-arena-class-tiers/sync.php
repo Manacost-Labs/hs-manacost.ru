@@ -54,11 +54,14 @@ final class HS_Arena_Class_Tiers_Sync {
 	 * @return array{classes: array<string, list<float>>, fetched_at: int, checked: int, error: string, history: array<string, array<string, list<float>>>, patches: list<array{version: string, at: int, url: string}>}
 	 */
 	public static function stored(): array {
-		$stored = get_option( self::OPTION );
-		$stored = is_array( $stored ) ? $stored : array();
+		$stored  = get_option( self::OPTION );
+		$stored  = is_array( $stored ) ? $stored : array();
+		$fetched = (int) ( $stored['fetched_at'] ?? 0 );
+		// A stored time from the future (restored option, older code) would refuse every new reading as
+		// older: it counts as unknown, so the next reading is accepted and the data heal.
 		return array(
 			'classes'    => self::rows( $stored['classes'] ?? null ),
-			'fetched_at' => (int) ( $stored['fetched_at'] ?? 0 ),
+			'fetched_at' => $fetched > time() + HOUR_IN_SECONDS ? 0 : $fetched,
 			'checked'    => (int) ( $stored['checked'] ?? 0 ),
 			'error'      => (string) ( $stored['error'] ?? '' ),
 			'history'    => self::history( $stored['history'] ?? null ),
@@ -144,7 +147,8 @@ final class HS_Arena_Class_Tiers_Sync {
 			return array( $stored, false, 'older' );
 		}
 		$stored['error'] = '';
-		$new_reading     = $fresh['fetched_at'] > $stored['fetched_at'];
+		// The collection time identifies a reading: a changed list under the same time is not taken.
+		$new_reading = $fresh['fetched_at'] > $stored['fetched_at'];
 		if ( $new_reading ) {
 			$stored['classes']    = $fresh['classes'];
 			$stored['fetched_at'] = $fresh['fetched_at'];
@@ -228,9 +232,11 @@ final class HS_Arena_Class_Tiers_Sync {
 	 */
 	private static function history( $history ): array {
 		$checked = array();
+		// Days after today are dropped: they would stay the newest days for good.
+		$today = (string) wp_date( 'Y-m-d', time() + HOUR_IN_SECONDS );
 		foreach ( is_array( $history ) ? $history : array() as $day => $rows ) {
 			$rows = self::rows( $rows );
-			if ( 1 === preg_match( '/^\d{4}-\d{2}-\d{2}$/D', (string) $day ) && array() !== $rows ) {
+			if ( 1 === preg_match( '/^\d{4}-\d{2}-\d{2}$/D', (string) $day ) && (string) $day <= $today && array() !== $rows ) {
 				$checked[ (string) $day ] = $rows;
 			}
 		}

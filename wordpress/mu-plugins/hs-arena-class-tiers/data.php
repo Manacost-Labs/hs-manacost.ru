@@ -76,8 +76,9 @@ final class HS_Arena_Class_Tiers_Data {
 		if ( self::SOURCE !== ( $body['meta']['source_id'] ?? null ) ) {
 			return null;
 		}
-		// An ISO time only: an epoch number would be read as a year by strtotime().
-		$fetched = is_string( $body['meta']['fetched_at'] ?? null ) ? strtotime( $body['meta']['fetched_at'] ) : false;
+		// An ISO 8601 time only: strtotime() would read an epoch as a year and accept «now» or «+1 week».
+		$time    = $body['meta']['fetched_at'] ?? null;
+		$fetched = is_string( $time ) && 1 === preg_match( '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D', $time ) ? strtotime( $time ) : false;
 		if ( false === $fetched || $fetched <= 0 ) {
 			return null;
 		}

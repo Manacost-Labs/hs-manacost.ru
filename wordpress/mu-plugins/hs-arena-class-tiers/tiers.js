@@ -176,14 +176,33 @@
 		frame.addEventListener('pointermove', pick);
 		frame.addEventListener('pointerdown', pick);
 
-		// A finger "leaves" right after the tap, before the chart gets focus: only the mouse hides the readout
-		// by leaving; a tapped day stays until a tap elsewhere (blur) or Escape.
+		function hide() {
+			state.day = -1;
+			render();
+		}
+
+		// A finger "leaves" right after the tap, before the chart gets focus: a mouse or pen hides the readout
+		// by leaving; a tapped day stays until a tap elsewhere or Escape.
 		frame.addEventListener('pointerleave', function (event) {
-			if (event.pointerType === 'mouse' && document.activeElement !== frame) {
-				state.day = -1;
-				render();
+			if (event.pointerType !== 'touch' && document.activeElement !== frame) {
+				hide();
 			}
 		});
+
+		// A swipe that starts on the chart scrolls the page: the browser cancels the pointer and the chart never
+		// gets focus, so nothing else would hide the readout.
+		frame.addEventListener('pointercancel', function () {
+			if (document.activeElement !== frame) {
+				hide();
+			}
+		});
+
+		// A tap elsewhere hides it even where a tap does not focus the chart (iOS).
+		document.addEventListener('pointerdown', function (event) {
+			if (state.day >= 0 && !frame.contains(event.target)) {
+				hide();
+			}
+		}, true);
 
 		frame.addEventListener('focus', function () {
 			if (state.day < 0) {
@@ -192,17 +211,13 @@
 			render();
 		});
 
-		frame.addEventListener('blur', function () {
-			state.day = -1;
-			render();
-		});
+		frame.addEventListener('blur', hide);
 
 		frame.addEventListener('keydown', function (event) {
 			var last = data.days.length - 1;
 			var moves = { ArrowLeft: -1, ArrowRight: 1, Home: -last, End: last };
 			if (event.key === 'Escape') {
-				state.day = -1;
-				render();
+				hide();
 				return;
 			}
 			if (!(event.key in moves)) {
