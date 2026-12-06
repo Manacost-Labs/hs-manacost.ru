@@ -13,7 +13,10 @@ defined( 'ABSPATH' ) || exit;
  *
  * Data lives in the menu itself: the «CSS-классы» field holds `hs-ico-<name>`
  * (icon), `hs-nav-heading` (column title) and, on a top-level item,
- * `hs-nav-latest` (desktop dropdown shows the newest article of its sections);
+ * `hs-nav-latest` (desktop dropdown shows the newest article of its sections) or `hs-nav-pics` (desktop dropdown:
+ * links on the left, picture tiles on the right); a link of such a dropdown marked `hs-nav-pic hs-nav-art-<name>`
+ * becomes a picture tile with the bundled tiles/<name>.webp (`hs-nav-tile` on a top item is a different thing: a
+ * quick tile of the mobile sheet);
  * the «Описание» field holds the one-line hint shown in desktop dropdowns.
  * Unknown items render unchanged.
  */
@@ -29,6 +32,24 @@ final class HS_Manacost_Nav_Menu {
 	private const DESC_LENGTH = 90;
 	private const LATEST      = 'hs-nav-latest';
 	private const LATEST_CARD = 'hs-nav-latest-card';
+	private const PICS        = 'hs-nav-pics';
+	private const PIC         = 'hs-nav-pic';
+	private const ART_CLASS   = '/^hs-nav-art-([a-z0-9-]{2,32})$/';
+
+	/**
+	 * File hashes of tile pictures already hashed in this request.
+	 *
+	 * @var array<string, string|false>
+	 */
+	private static array $hashes = array();
+
+	/** Pictures in hs-manacost-nav-menu/tiles/: name => width, height (shown at about half size, sharp on 2x screens). */
+	public const TILE_ARTS = array(
+		'heroes'   => array( 480, 210 ),
+		'timewarp' => array( 480, 210 ),
+		'games'    => array( 480, 210 ),
+		'seasons'  => array( 480, 210 ),
+	);
 
 	/** Icons drawn by nav-menu.css; an unknown name renders no icon rather than an empty square. */
 	public const ICONS = array(
@@ -158,12 +179,25 @@ final class HS_Manacost_Nav_Menu {
 			return self::card( (int) ( $item->object_id ?? 0 ) );
 		}
 		$icon    = self::icon( $classes );
-		$desktop = self::DESKTOP === ( $args->menu_class ?? '' );
+		$desktop = self::is_desktop( $args );
 		if ( in_array( self::HEADING, $classes, true ) ) {
 			return '<span class="hs-nav-heading-label">' . esc_html( wp_strip_all_tags( (string) ( $item->title ?? '' ) ) ) . '</span>';
 		}
 		$desc = $desktop && (int) $depth > 0 ? self::description( $item ) : '';
-		if ( '' === $icon && '' === $desc ) {
+		$art  = $desktop && 1 === (int) $depth ? self::tile_art( $classes ) : '';
+		return self::wrap( $output, $icon, $desc, $art );
+	}
+
+	/**
+	 * Puts the tile picture and icon before the link text and the description after it, inside the link.
+	 *
+	 * @param string $output Item markup from the walker.
+	 * @param string $icon   Icon name, or ''.
+	 * @param string $desc   Plain description, or ''.
+	 * @param string $art    Tile picture markup, or ''.
+	 */
+	private static function wrap( string $output, string $icon, string $desc, string $art ): string {
+		if ( '' === $icon && '' === $desc && '' === $art ) {
 			return $output;
 		}
 		$open = self::anchor_end( $output );
@@ -171,7 +205,7 @@ final class HS_Manacost_Nav_Menu {
 			return $output;
 		}
 		$icon_html = '' === $icon ? '' : '<span class="hs-nav-ico hs-nav-ico--' . esc_attr( $icon ) . '" aria-hidden="true"></span>';
-		$output    = substr( $output, 0, $open ) . $icon_html . '<span class="hs-nav-text">' . substr( $output, $open );
+		$output    = substr( $output, 0, $open ) . $art . $icon_html . '<span class="hs-nav-text">' . substr( $output, $open );
 		$close     = strrpos( $output, '</a>' );
 		if ( false === $close ) {
 			return $output;
@@ -189,12 +223,17 @@ final class HS_Manacost_Nav_Menu {
 	 * @return mixed
 	 */
 	public static function latest_cards( $items, $args ) {
-		if ( ! is_array( $items ) || ! is_object( $args ) || self::LOCATION !== ( $args->theme_location ?? '' ) || self::DESKTOP !== ( $args->menu_class ?? '' ) ) {
+		if ( ! is_array( $items ) || ! is_object( $args ) || self::LOCATION !== ( $args->theme_location ?? '' ) || ! self::is_desktop( $args ) ) {
 			return $items;
 		}
 		$cards = array();
 		foreach ( $items as $item ) {
-			if ( ! is_object( $item ) || ! empty( $item->menu_item_parent ) || ! in_array( self::LATEST, (array) ( $item->classes ?? array() ), true ) ) {
+			if ( ! is_object( $item ) ) {
+				continue;
+			}
+			$classes = (array) ( $item->classes ?? array() );
+			// A picture panel (hs-nav-pics) has no room for the card, even if the old class was left on the item.
+			if ( ! empty( $item->menu_item_parent ) || ! in_array( self::LATEST, $classes, true ) || in_array( self::PICS, $classes, true ) ) {
 				continue;
 			}
 			$post = self::latest_post( self::section_categories( $item, $items ) );
@@ -358,6 +397,51 @@ final class HS_Manacost_Nav_Menu {
 		$wrap               = is_string( $args['items_wrap'] ?? null ) ? $args['items_wrap'] : '<ul id="%1$s" class="%2$s">%3$s</ul>';
 		$args['items_wrap'] = str_replace( '%', '%%', $form ) . $wrap;
 		return $args;
+	}
+
+	/**
+	 * `?ver=<crc32 of the file>` for a tile picture, hashed once per request; '' if the file is missing.
+	 *
+	 * @param string $name Known picture name.
+	 */
+	private static function picture_version( string $name ): string {
+		if ( ! isset( self::$hashes[ $name ] ) ) {
+			$file                  = __DIR__ . '/hs-manacost-nav-menu/tiles/' . $name . '.webp';
+			self::$hashes[ $name ] = is_readable( $file ) ? hash_file( 'crc32b', $file ) : false;
+		}
+		return false === self::$hashes[ $name ] ? '' : '?ver=' . self::$hashes[ $name ];
+	}
+
+	/**
+	 * Picture of a tile link: a known tiles/<name>.webp named by its `hs-nav-art-<name>` class, decorative, loaded only
+	 * when the dropdown first shows. Empty without the `hs-nav-pic` class or with an unknown name. Pictures are served
+	 * immutable for a year, so the address carries a hash of the file: a replaced picture gets a new address.
+	 *
+	 * @param array<int|string, mixed> $classes Item classes.
+	 */
+	public static function tile_art( array $classes ): string {
+		if ( ! in_array( self::PIC, $classes, true ) ) {
+			return '';
+		}
+		foreach ( $classes as $class ) {
+			if ( is_string( $class ) && 1 === preg_match( self::ART_CLASS, $class, $match ) && isset( self::TILE_ARTS[ $match[1] ] ) ) {
+				list( $width, $height ) = self::TILE_ARTS[ $match[1] ];
+				$src                    = plugin_dir_url( __FILE__ ) . 'hs-manacost-nav-menu/tiles/' . $match[1] . '.webp' . self::picture_version( $match[1] );
+				return '<span class="hs-nav-pic-art" aria-hidden="true"><img src="' . esc_url( $src ) . '" width="' . $width . '" height="' . $height . '" alt="" loading="lazy" decoding="async"></span>';
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Whether the menu is the desktop bar: its classes include `sf-menu` (Newspaper passes exactly that; its small
+	 * fallback theme adds `tagdiv-small-theme-menu`).
+	 *
+	 * @param object $args wp_nav_menu() arguments.
+	 */
+	private static function is_desktop( object $args ): bool {
+		$classes = preg_split( '/\s+/', trim( (string) ( $args->menu_class ?? '' ) ) );
+		return is_array( $classes ) && in_array( self::DESKTOP, $classes, true );
 	}
 
 	/**
