@@ -6617,14 +6617,14 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-roles/author-scope.php",
-        "line": 104
+        "line": 111
       },
       {
         "name": "read_post",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-roles/author-scope.php",
-        "line": 128
+        "line": 135
       },
       {
         "name": "read_post",

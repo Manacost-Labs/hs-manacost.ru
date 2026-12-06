@@ -74,7 +74,7 @@ final class HS_Roles_Author_Source {
 		$post = self::get_record();
 		$deck = HS_Roles_Feed::POST_TYPE === $post->post_type;
 		$back = $deck ? add_query_arg( 'post_type', HS_Roles_Feed::POST_TYPE, admin_url( 'edit.php' ) ) : admin_url( 'edit.php' );
-		$text = $deck ? '[hs_deck id="' . $post->ID . '"]' : self::public_content( $post->post_content );
+		$text = $deck ? '[hs_deck id="' . $post->ID . '"]' : self::public_shortcodes( $post->post_content );
 		?>
 		<div class="wrap">
 			<h1><?php echo esc_html( get_the_title( $post ) ); ?></h1>
@@ -83,33 +83,45 @@ final class HS_Roles_Author_Source {
 				&middot;
 				<a href="<?php echo esc_url( get_permalink( $post ) ); ?>"><?php esc_html_e( 'Открыть на сайте', 'hs-roles' ); ?></a>
 			</p>
-			<p><?php esc_html_e( 'Только чтение. Изменения не сохраняются.', 'hs-roles' ); ?></p>
+			<p><?php esc_html_e( 'Только чтение. Изменения не сохраняются. Полный текст доступен на сайте, здесь показаны шорткоды из открытой части записи.', 'hs-roles' ); ?></p>
 			<?php if ( '' !== $text ) : ?>
 				<p><label for="hs-author-source-text"><?php esc_html_e( 'Исходник для чтения', 'hs-roles' ); ?></label></p>
 				<textarea id="hs-author-source-text" class="large-text code" rows="<?php echo $deck ? '2' : '16'; ?>" readonly><?php echo esc_textarea( $text ); ?></textarea>
 				<p>
-					<button type="button" class="button" id="hs-author-source-copy" hidden><?php echo $deck ? esc_html__( 'Скопировать шорткод', 'hs-roles' ) : esc_html__( 'Скопировать исходник', 'hs-roles' ); ?></button>
+					<button type="button" class="button" id="hs-author-source-copy" hidden><?php esc_html_e( 'Скопировать шорткод', 'hs-roles' ); ?></button>
 					<span id="hs-author-source-status" role="status" data-copied="<?php esc_attr_e( 'Скопировано', 'hs-roles' ); ?>" data-fallback="<?php esc_attr_e( 'Текст выделен. Скопируйте его вручную.', 'hs-roles' ); ?>"></span>
 				</p>
 			<?php else : ?>
-				<p><?php esc_html_e( 'Открытая часть исходника недоступна.', 'hs-roles' ); ?></p>
+				<p><?php esc_html_e( 'Нет шорткодов, доступных для копирования.', 'hs-roles' ); ?></p>
 			<?php endif; ?>
 		</div>
 		<?php
 	}
 
 	/**
-	 * Stop at the first access wrapper rather than guessing where nested protected content ends.
+	 * Copy only reviewed editorial tags. An unknown tag or block may contain access-controlled text.
+	 * Do not emit source text or continue looking for snippets inside/after such a boundary.
 	 *
 	 * @param string $content Stored article content.
 	 */
-	private static function public_content( string $content ): string {
-		$prefix  = function_exists( 'su_get_shortcode_prefix' ) ? preg_quote( su_get_shortcode_prefix(), '/' ) : 'su_';
-		$pattern = '/wp:svl\/locker|\[(?:vip_locker|members_(?:access|feed|logged_in|not_logged_in)|access|feed|is_user_logged_in|' . $prefix . '(?:private|members|guests|conditional))(?![\w-])/i';
-		return match ( preg_match( $pattern, $content, $matches, PREG_OFFSET_CAPTURE ) ) {
-			1       => substr( $content, 0, $matches[0][1] ),
-			0       => $content,
-			default => '',
-		};
+	private static function public_shortcodes( string $content ): string {
+		$tag      = '\[(?:hs_bg_game\h+id="[a-f0-9]{8}"|hs_deck\h+id="[1-9][0-9]{0,9}"|(?:hs_card|hs_bg)\h+id="[A-Za-z0-9_]{1,60}")\h*/?\]';
+		$pattern  = '~(' . $tag . ')|\[/(?:hs_card|hs_bg)\]|<!--|\[~';
+		$offset   = 0;
+		$snippets = array();
+		for ( $index = 0; $index < 100; ++$index ) {
+			if ( 1 !== preg_match( $pattern, $content, $matches, PREG_OFFSET_CAPTURE, $offset ) ) {
+				break;
+			}
+			$token = $matches[0][0];
+			if ( '[' === $token || '<!--' === $token ) {
+				break;
+			}
+			if ( isset( $matches[1][0] ) ) {
+				$snippets[] = $matches[1][0];
+			}
+			$offset = $matches[0][1] + strlen( $token );
+		}
+		return implode( "\n", array_unique( $snippets ) );
 	}
 }

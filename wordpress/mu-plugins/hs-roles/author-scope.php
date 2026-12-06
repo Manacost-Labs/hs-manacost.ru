@@ -41,6 +41,8 @@ final class HS_Roles_Author_Scope {
 		add_action( 'load-edit.php', array( self::class, 'default_all' ) );
 		add_action( 'pre_get_posts', array( self::class, 'own_media_list' ) );
 		add_filter( 'posts_where', array( self::class, 'inventory_where' ), 10, 2 );
+		add_filter( 'post_search_columns', array( self::class, 'title_search' ), 10, 3 );
+		add_filter( 'posts_search_orderby', array( self::class, 'title_search_order' ), 10, 2 );
 		add_filter( 'get_the_excerpt', array( self::class, 'own_excerpt' ), PHP_INT_MAX, 2 );
 		add_filter( 'views_edit-post', array( self::class, 'hide_sticky_count' ) );
 		add_filter( 'ajax_query_attachments_args', array( self::class, 'own_attachments' ) );
@@ -59,8 +61,13 @@ final class HS_Roles_Author_Scope {
 
 	/** Opt out of core's implicit Mine filter without granting edit_others_posts. */
 	public static function default_all(): void {
+		if ( ! self::on_list_screen() ) {
+			return;
+		}
+		// Core's unscoped sticky-post count can otherwise appear in empty-page pagination.
+		unset( $_REQUEST['show_sticky'], $_GET['show_sticky'] );
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list routing.
-		if ( self::on_list_screen() && empty( $_REQUEST['author'] ) && empty( $_REQUEST['post_status'] ) && empty( $_REQUEST['show_sticky'] ) ) {
+		if ( empty( $_REQUEST['author'] ) && empty( $_REQUEST['post_status'] ) ) {
 			$_REQUEST['all_posts'] = 1;
 		}
 	}
@@ -87,7 +94,7 @@ final class HS_Roles_Author_Scope {
 	 */
 	public static function inventory_where( string $where, WP_Query $query ): string {
 		$type = $query->get( 'post_type' );
-		if ( ! $query->is_main_query() || ! self::on_list_screen() || ! is_string( $type ) || ! isset( self::HIDDEN_FLAGS[ $type ] ) ) {
+		if ( ! is_string( $type ) || ! self::inventory_query( $query ) ) {
 			return $where;
 		}
 		return $where . ' AND ' . self::inventory_predicate( $type );
@@ -135,6 +142,38 @@ final class HS_Roles_Author_Scope {
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * Foreign published shells are searchable by title, not by their potentially restricted text.
+	 *
+	 * @param string[] $columns Core search columns.
+	 * @param string   $search  Search term.
+	 * @param WP_Query $query   Query.
+	 * @return string[]
+	 */
+	public static function title_search( array $columns, string $search, WP_Query $query ): array {
+		return self::inventory_query( $query ) ? array( 'post_title' ) : $columns;
+	}
+
+	/**
+	 * Core relevance also ranks hits by excerpt/body, independently of its search columns.
+	 *
+	 * @param string   $orderby Search relevance expression.
+	 * @param WP_Query $query   Query.
+	 */
+	public static function title_search_order( string $orderby, WP_Query $query ): string {
+		return self::inventory_query( $query ) ? '' : $orderby;
+	}
+
+	/**
+	 * Does this query belong to the author inventory rather than media or a frontend list?
+	 *
+	 * @param WP_Query $query Query.
+	 */
+	private static function inventory_query( WP_Query $query ): bool {
+		$type = $query->get( 'post_type' );
+		return $query->is_main_query() && self::on_list_screen() && is_string( $type ) && isset( self::HIDDEN_FLAGS[ $type ] );
 	}
 
 	/**

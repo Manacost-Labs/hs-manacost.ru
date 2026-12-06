@@ -70,8 +70,8 @@ check((await author.locator('body').textContent()).includes('нет доступ
 // ---------- Own and public items, no cross-author edits or deletion ----------
 await author.goto(`${admin}/edit.php`);
 const postIds = await listIds(author);
-check(JSON.stringify(postIds) === JSON.stringify(sorted([fx.own_post, fx.own_draft, fx.other_post, fx.admin_post])), `Posts list includes own items and only public posts by others (got ${postIds})`);
-check((await author.locator('.subsubsub .all .count').textContent()).includes('4'), '«Все» counts only visible posts');
+check(JSON.stringify(postIds) === JSON.stringify(sorted([fx.own_post, fx.own_draft, fx.other_post, fx.admin_post, fx.scheduled_post])), `Posts list includes own items and only public posts by others (got ${postIds})`);
+check((await author.locator('.subsubsub .all .count').textContent()).includes('5'), '«Все» counts only visible posts');
 check(await author.locator('.subsubsub .mine').count() === 1, '«Мои» view remains available');
 check(await author.locator('#the-list .row-actions .trash, #the-list .submitdelete').count() === 0, 'No trash links on own posts');
 check(await author.locator('#bulk-action-selector-top option[value="trash"]').count() === 0, 'No trash bulk action');
@@ -80,6 +80,13 @@ check(await author.locator('.update-nag').count() === 0, 'No core update nag in 
 check(await noPageScroll(author), 'Posts list fits 1440');
 await author.screenshot({ path: `${shots}/author-posts-1440.png` });
 const sourcePath = id => `${admin}/admin.php?page=hs-author-source&post=${id}`;
+const scheduledSource = await author.request.get(sourcePath(fx.scheduled_post));
+check(scheduledSource.ok() && !(await scheduledSource.text()).includes('ScheduledVisibilityCanary'), 'Source does not emit text behind an unfamiliar conditional shortcode');
+await author.goto(`${admin}/edit.php?s=ScheduledVisibilityCanary`);
+check((await listIds(author)).length === 0, 'Workspace search cannot infer a conditional body');
+await author.goto(`${admin}/edit.php?s=Публичный+заголовок+статьи+по+расписанию`);
+check((await listIds(author)).includes(fx.scheduled_post), 'Workspace search still matches public titles');
+await author.goto(`${admin}/edit.php`);
 for (const id of [fx.other_draft, fx.other_private, fx.other_password, fx.other_members, fx.other_legacy, fx.other_link, fx.other_hidden, fx.other_archive, fx.admin_image]) {
   check((await author.request.get(sourcePath(id), { maxRedirects: 0 })).status() === 403, 'Direct source URL does not expose a protected or unsupported item');
 }
@@ -89,7 +96,7 @@ const articleSource = articleRow.getByRole('link', { name: 'Посмотреть
 await articleSource.focus();
 await articleSource.press('Enter');
 const source = author.getByRole('textbox', { name: 'Исходник для чтения' });
-check(await source.getAttribute('readonly') !== null && (await source.inputValue()).includes('<p>Открытый текст</p>'), 'Article source displays literal read-only markup');
+check(await source.getAttribute('readonly') !== null && (await source.inputValue()).trim() === `[hs_deck id="${fx.admin_deck}"]`, 'Article source exposes only supported public shortcode snippets');
 const sourceHtml = await author.locator('body').innerHTML();
 check(!sourceHtml.includes('Секрет VIP') && !sourceHtml.includes('fixture-vip-code'), 'Article source never emits the locked VIP section or shortcode attributes');
 check(await author.locator('#post, #publish').count() === 0, 'Source has no editor or save action');
@@ -100,7 +107,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
 
 await author.goto(sourcePath(fx.admin_post));
 const membersSource = await author.getByRole('textbox', { name: 'Исходник для чтения' }).inputValue();
-check(membersSource.includes('Открытый текст Members') && !membersSource.includes('Секрет Members'), 'Legacy Members wrappers redact content while preserving public source');
+check(membersSource.trim() === '[hs_bg_game id="abcdef01"]', 'Legacy Members wrappers redact content while preserving public source');
 await author.goto(`${admin}/edit.php?post_type=hs_deck`);
 check(JSON.stringify(await listIds(author)) === JSON.stringify(sorted([fx.own_deck, fx.own_deck_live, fx.own_deck_quick, fx.own_deck_rest, fx.admin_deck])), 'Deck list shows own decks and other public decks, never hidden or archived decks');
 check(await author.locator('#bulk-action-selector-top option[value="hs_show_in_feed"]').count() === 0, 'No «Показать в ленте» bulk action');

@@ -122,6 +122,7 @@ $fixture = array(
 	'other_legacy'   => $post( $users['roles-other'], 'Закрытая статья старого Members' ),
 	'other_link'     => $post( $users['roles-other'], 'Статья только по ссылке' ),
 	'admin_post'     => $post( $admin, 'Запись администратора' ),
+	'scheduled_post' => $post( $admin, 'Публичный заголовок статьи по расписанию' ),
 	'own_deck'       => $deck( $users['roles-author'], 'Колода автора в пуле', '1' ),
 	'own_deck_live'  => $deck( $users['roles-author'], 'Колода автора, которую редактор показал в ленте', '0' ),
 	'own_deck_quick' => $deck( $users['roles-author'], 'Колода автора для быстрого редактирования', '0' ),
@@ -142,7 +143,13 @@ wp_update_post(
 wp_update_post(
 	array(
 		'ID'           => $fixture['admin_post'],
-		'post_content' => '<p>Открытый текст Members</p>[members_not_logged_in]Секрет Members[/members_not_logged_in]',
+		'post_content' => '<p>Открытый текст Members</p>[hs_bg_game id="abcdef01"][members_not_logged_in]Секрет Members [hs_bg_game id="12345678"][/members_not_logged_in]',
+	)
+);
+wp_update_post(
+	array(
+		'ID'           => $fixture['scheduled_post'],
+		'post_content' => '<p>Публичный текст</p>[hs_bg_game id="facefeed"][su_scheduler years="2099"]ScheduledVisibilityCanary [hs_bg_game id="badc0ffe"][/su_scheduler]',
 	)
 );
 update_post_meta( $fixture['other_members'], '_members_access_role', 'editor' );
