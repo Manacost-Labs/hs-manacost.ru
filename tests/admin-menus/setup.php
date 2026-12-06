@@ -104,10 +104,30 @@ if ( ! $hs_admin_menus_editor ) {
 $hs_admin_menus_password = wp_generate_password( 24, false );
 wp_set_password( $hs_admin_menus_password, (int) $hs_admin_menus_editor );
 
+// A role that may open only the deck statistics: it keeps that entry in the «Колоды» menu.
+if ( ! get_role( 'deck_stats_viewer' ) ) {
+	add_role( 'deck_stats_viewer', 'Статистика колод', array( 'read' => true, 'view_hs_deck_stats' => true ) );
+}
+$hs_admin_menus_stats = username_exists( 'menus-stats' );
+if ( ! $hs_admin_menus_stats ) {
+	$hs_admin_menus_stats = wp_insert_user(
+		array(
+			'user_login' => 'menus-stats',
+			'user_pass'  => wp_generate_password( 24 ),
+			'user_email' => 'menus-stats@example.invalid',
+			'role'       => 'deck_stats_viewer',
+		)
+	);
+}
+$hs_admin_menus_stats_password = wp_generate_password( 24, false );
+wp_set_password( $hs_admin_menus_stats_password, (int) $hs_admin_menus_stats );
+
 echo wp_json_encode(
 	array(
 		'decks'           => $hs_admin_menus_ids,
 		'editor_login'    => 'menus-editor',
 		'editor_password' => $hs_admin_menus_password,
+		'stats_login'     => 'menus-stats',
+		'stats_password'  => $hs_admin_menus_stats_password,
 	)
 );

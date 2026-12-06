@@ -303,6 +303,14 @@ if (phase === 'main') {
   check(DENIED.test((await open(editor.page, 'options-general.php?page=wprocket')).body), 'Editor still cannot open WP Rocket');
   check(DENIED.test((await open(editor.page, 'admin.php?page=unified-hs-stats')).body), 'Editor still cannot open a hidden deck page');
   await editor.context.close();
+
+  // 5. A role that may open only the statistics (no edit_hs_decks, so no «Главная») keeps that entry.
+  const stats = await login(fixture.stats_login, fixture.stats_password);
+  await open(stats.page, 'index.php');
+  const statsMenu = await submenu(stats.page, '#toplevel_page_unified-hs-plugins');
+  check(statsMenu.some(([, href]) => href.includes('page=unified-hs-stats')), `A statistics-only role still finds «Статистика» in the menu: ${JSON.stringify(statsMenu)}`);
+  check(!DENIED.test((await open(stats.page, 'admin.php?page=unified-hs-stats')).body), 'and can open it');
+  await stats.context.close();
 } else {
   const { context, page } = await login(env.WP_TEST_ADMIN_USER, env.WP_TEST_ADMIN_PASSWORD);
   await open(page, HUB);

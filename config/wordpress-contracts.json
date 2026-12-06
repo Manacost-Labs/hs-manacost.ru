@@ -137,14 +137,14 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 1452
+        "line": 1457
       },
       {
         "name": "_custom_tags",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 1453
+        "line": 1458
       },
       {
         "name": "_deck_auto_tags",
@@ -263,7 +263,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 1409
+        "line": 1414
       },
       {
         "name": "_deck_copies",
@@ -291,7 +291,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 1406
+        "line": 1411
       },
       {
         "name": "_deck_dislikes",
@@ -333,14 +333,14 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 1289
+        "line": 1294
       },
       {
         "name": "_deck_games",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 1345
+        "line": 1350
       },
       {
         "name": "_deck_games",
@@ -382,7 +382,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 1405
+        "line": 1410
       },
       {
         "name": "_deck_likes",
@@ -410,14 +410,14 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 1291
+        "line": 1296
       },
       {
         "name": "_deck_losses",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 1347
+        "line": 1352
       },
       {
         "name": "_deck_losses",
@@ -627,14 +627,14 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 1290
+        "line": 1295
       },
       {
         "name": "_deck_wins",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 1346
+        "line": 1351
       },
       {
         "name": "_deck_wins",
@@ -816,7 +816,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 1641
+        "line": 1646
       },
       {
         "name": "_hide_from_feed",
@@ -963,7 +963,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 1638
+        "line": 1643
       },
       {
         "name": "_hs_deck_archived",
@@ -5574,49 +5574,49 @@
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 2348
+        "line": 2353
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_CLEAR_ACTIVITY_LOG",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 2363
+        "line": 2368
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_CLEAR_LOGS",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 596
+        "line": 601
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_CLEAR_LOGS",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 612
+        "line": 617
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_CREATE_DECKS",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 429
+        "line": 434
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_IMPORT_DECKS",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 2035
+        "line": 2040
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_IMPORT_DECKS",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 2155
+        "line": 2160
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_IMPORT_DECKS",
@@ -5665,7 +5665,14 @@
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 375
+        "line": 188
+      },
+      {
+        "name": "@constant:Unified_HS_Capabilities::CAP_MANAGE_DECKS",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
+        "line": 380
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_MANAGE_LAYOUT",
@@ -5700,35 +5707,35 @@
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 448
+        "line": 453
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_MANAGE_TERMS",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 782
+        "line": 787
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_MANAGE_TERMS",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 2424
+        "line": 2429
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_VIEW_ACTIVITY_LOG",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 2343
+        "line": 2348
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_VIEW_LOGS",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 591
+        "line": 596
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_VIEW_SHORTCODES",
@@ -5742,21 +5749,21 @@
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 2483
+        "line": 2488
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_VIEW_STATS",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 433
+        "line": 438
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_VIEW_STATS",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
-        "line": 654
+        "line": 659
       },
       {
         "name": "@constant:self::CAP",

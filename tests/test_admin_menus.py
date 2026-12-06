@@ -69,6 +69,10 @@ class DeckMenuTests(unittest.TestCase):
         self.assertEqual(sorted(re.findall(r"\$page\('([^']+)'", service)), sorted(HIDDEN_DECK_SLUGS))
         # Removal at admin_head: after the access check and page title, before the menu is printed.
         self.assertIn("add_action('admin_head', array($this, 'hide_service_pages_from_menu'))", dashboard)
+        # Only users who can open «Главная» (and its «Служебные страницы») lose the entries from the menu.
+        hide = dashboard[dashboard.index("public function hide_service_pages_from_menu()"):]
+        hide = hide[:hide.index("remove_submenu_page")]
+        self.assertIn("if (!current_user_can(Unified_HS_Capabilities::CAP_MANAGE_DECKS)) {", hide)
         self.assertNotRegex(dashboard, r"add_action\('admin_menu',[^;]*hide_service_pages")
         self.assertIn("add_filter('parent_file'", dashboard)
         self.assertIn("add_filter('submenu_file'", dashboard)
