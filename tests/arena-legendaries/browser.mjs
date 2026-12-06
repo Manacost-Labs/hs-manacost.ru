@@ -65,7 +65,9 @@ const preload = page.locator('link[rel="preload"][as="image"][fetchpriority="hig
 check(await preload.count() === 1 && (await preload.getAttribute('imagesrcset')).includes('gurubashi-1400.webp 1319w'), 'The heading art is preloaded');
 const ogImage = await page.locator('meta[property="og:image"]').first().getAttribute('content').catch(() => '');
 if (ogImage) {
-	check(ogImage.endsWith('/hs-manacost-category-archive/art/gurubashi-1400.webp'), 'Page picture for social networks is the heading art: ' + ogImage);
+	check(ogImage.endsWith('/hs-arena-legendaries/share.jpg'), 'Page picture for social networks is the heading art as JPEG: ' + ogImage);
+	const share = await context.request.get(ogImage);
+	check(share.status() === 200 && share.headers()['content-type'].startsWith('image/jpeg'), 'The social picture is served');
 } else {
 	report.notes.push('No social tags printer in the integration stack');
 }
@@ -89,6 +91,12 @@ check(await page.locator('.hs-alg-group').first().evaluate(item => getComputedSt
 await page.waitForFunction(() => [...document.querySelectorAll('.hs-alg-grid img')].every(image => !image.complete || !image.classList.contains('is-loading')));
 check(await page.locator('.hs-alg-group').first().locator('img.is-loading').count() === 0, 'Arrived images are shown');
 check(await page.locator('.hs-alg-more a[href$="/arena-decks/"]').count() === 1, 'A way on to the Arena decks after the list');
+await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+await page.waitForFunction(() => [...document.querySelectorAll('.hs-alg-grid img')].every(image => image.complete && !image.classList.contains('is-loading')));
+check(true, 'Every image down the list arrives and is shown');
+await page.evaluate(() => window.scrollTo(0, 0));
+const searchName = await page.locator('input[data-query]').evaluate(input => input.labels[0].textContent.trim());
+check(searchName === 'Найти карту', 'The search field is named by its label only: ' + searchName);
 check((await count()).trim() === 'Всего групп: 7', 'Group count');
 const guun = groups.first();
 check(await guun.locator('.hs-alg-tile').count() === 3 && (await guun.locator('.hs-alg-tile__name').allTextContents()).join('|') === 'Гематург|Кровь вампира|Кровавое отродье', 'Included cards cheapest first');
@@ -145,6 +153,11 @@ await page.locator('h1').click();
 await page.keyboard.press('/');
 check(await page.evaluate(() => document.activeElement && document.activeElement.matches('input[data-query]')), '«/» jumps to the search');
 await page.locator('h1').click();
+await page.evaluate(() => { const other = document.createElement('input'); other.id = 'alg-other-field'; document.body.prepend(other); });
+await page.locator('#alg-other-field').focus();
+await page.keyboard.type('a/b');
+check(await page.locator('#alg-other-field').inputValue() === 'a/b' && await page.locator('input[data-query]').inputValue() === '', '«/» still types in other fields');
+await page.evaluate(() => document.getElementById('alg-other-field').remove());
 
 // Sorting.
 await page.locator('select[data-sort]').selectOption('winrate');

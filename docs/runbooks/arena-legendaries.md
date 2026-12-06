@@ -43,13 +43,15 @@ JavaScript the controls are in place from the first paint, so the list never shi
   the Battlegrounds pages. The first row (two groups) and the class icons load at once
   (`loading="eager" data-no-lazy="1"`); everything else is native `loading="lazy"`. The page
   asks WP Rocket for native lazy loading (`rocket_use_native_lazyload_images`), so images keep
-  real addresses: no `data-lazy-src` placeholders, `<noscript>` copies or lazy-load script
-  (about 185 KB less HTML on 133 groups).
+  real addresses: no `data-lazy-src` placeholders or `<noscript>` copies (about 185 KB less HTML
+  on 133 groups), and no image waits for WP Rocket's lazy-load script (which the site may still
+  print for its background images).
 - WP Rocket's measured above-the-fold pass is off on the page (`rocket_above_the_fold_optimization`):
   it had picked a faded group backdrop as the main image and preloaded it first. The page
   preloads its real main image itself: the heading art, with the same `imagesrcset`/`imagesizes`
   as the image. The backdrops are 256px WebP with `fetchpriority="low"`.
-- Every group has `content-visibility: auto` (`contain-intrinsic-size: auto 420px`): groups off
+- Every group has `content-visibility: auto` with its measured height as the placeholder
+  (`contain-intrinsic-size: auto` 420px from 768px, 370px below, 290px below 480px): groups off
   screen are not styled or laid out. Measured on 133 groups, mobile profile, 4× CPU slowdown:
   filter clicks 34–122 ms instead of 73–210 ms, a full scroll 5.6 s instead of 7.6–8.0 s.
   Because a group paints only inside its own box, the 20px between cards is the groups' 10px
@@ -71,16 +73,18 @@ The page is indexable once it lists groups (self canonical on `.ru`; the mirror 
 global `noindex`). An empty list is `noindex, follow` with a short note.
 
 - Description of 144 characters (IndexPilot clips at 156).
-- Open Graph and Twitter picture: the heading art (`gurubashi-1400.webp`, 1319×439) with
-  `og:image:alt`, instead of the site logo.
+- Open Graph and Twitter picture: `share.jpg`, the heading art cropped to 1.91:1 (838×439 JPEG,
+  readable by every network) with `og:image:alt` and a large X/Twitter card, instead of the site
+  logo.
 - Schema (IndexPilot graph): the `CollectionPage` node gets the page URL, `dateModified` (the
   collection time shown in the band), `breadcrumb` (BreadcrumbList of the visible crumbs) and
-  `mainEntity` (ItemList of the groups as listed, most picked first); the primary image is the
-  heading art. IndexPilot keys the page node as `…/#webpage` of the home page; the plugin cannot
-  rename it.
+  `mainEntity` (ItemList of the groups as listed, most picked first) and `primaryImageOfPage`
+  (the heading art as the page's own `…/arena/legendary-groups/#primaryimage` node). IndexPilot
+  keys the page node as `…/#webpage` of the home page; the plugin cannot rename it.
 - IndexNow: after the statistics change, `HS_Arena_Legendaries_Seo::notify()` queues the page in
-  IndexPilot's IndexNow queue (`indexpilot_indexnow_send`), at most once a day
-  (`hs_arena_legendaries_indexnow`, not autoloaded), only on the open primary host (never
+  IndexPilot's IndexNow queue (`indexpilot_indexnow_send`), at most once a day (23 hours
+  between offers, so the hourly job's jitter never skips a day; `hs_arena_legendaries_indexnow`,
+  not autoloaded), only on the open primary host (never
   staging, a closed site or the mirror) and only when IndexNow is on in IndexPilot.
 
 ## Data flow

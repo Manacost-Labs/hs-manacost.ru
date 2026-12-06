@@ -184,9 +184,10 @@ final class HS_Arena_Legendaries_Render {
 		// JavaScript a noscript style in the head (HS_Arena_Legendaries_Page::head) hides them.
 		return '<div class="hs-alg-bar" data-controls>'
 			. '<div class="hs-alg-classes" role="group" aria-label="Класс">' . $classes . '</div>'
-			. '<label class="hs-alg-search">' . self::SEARCH . '<span class="screen-reader-text">Найти карту</span>'
-			. '<input type="search" data-query placeholder="' . esc_attr( 'Найти карту' . ( array() === $examples ? '' : ': ' . implode( ', ', $examples ) ) ) . '" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-keyshortcuts="/">'
-			. '<button type="button" class="hs-alg-search__clear" data-clear hidden title="Очистить поиск">' . self::CLOSE . '<span class="screen-reader-text">Очистить поиск</span></button></label>'
+			// The clear button stays outside the label: inside it, its text would join the field's name.
+			. '<div class="hs-alg-search"><label>' . self::SEARCH . '<span class="screen-reader-text">Найти карту</span>'
+			. '<input type="search" data-query placeholder="' . esc_attr( 'Найти карту' . ( array() === $examples ? '' : ': ' . implode( ', ', $examples ) ) ) . '" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-keyshortcuts="/"></label>'
+			. '<button type="button" class="hs-alg-search__clear" data-clear hidden title="Очистить поиск">' . self::CLOSE . '<span class="screen-reader-text">Очистить поиск</span></button></div>'
 			. '</div>'
 			. '<div class="hs-alg-tools" data-controls>'
 			. '<label class="hs-alg-sort"><span class="hs-alg-sort__label">Сортировка</span><select data-sort>' . $sorts . '</select></label>'

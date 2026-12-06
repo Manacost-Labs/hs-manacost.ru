@@ -60,6 +60,7 @@ function esc_url($url) { return preg_match('#^(https://|/)#', (string) $url) ? h
 function selected($selected, $current, $display = true) { return (string) $selected === (string) $current ? " selected='selected'" : ''; }
 function wp_strip_all_tags($text) { return trim(strip_tags((string) $text)); }
 function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
+function wp_get_environment_type() { return $GLOBALS['environment'] ?? 'production'; }
 function home_url($path = '') { return 'https://' . ($GLOBALS['home_host'] ?? 'hs-manacost.ru') . $path; }
 function plugin_dir_url($file) { return str_replace(dirname(__DIR__, 2) . '/wordpress/mu-plugins', 'https://hs-manacost.ru/wp-content/mu-plugins', dirname($file)) . '/'; }
 class WP_Term { public function __construct(public string $name, public string $slug) {} }
@@ -221,7 +222,7 @@ check(str_contains($html, 'data-marks="{&quot;winrate&quot;:[50,45]}"'), 'Win ra
 check(str_contains($html, 'placeholder="Найти карту: Г&#039;уун, Радж"'), 'Search examples are the two most picked');
 check(substr_count($html, 'class="hs-alg-class"') === 11 && str_contains($html, 'data-class="death-knight" aria-pressed="false" title="Рыцарь смерти"><img src="https://hs-manacost.ru/wp-content/mu-plugins/hs-arena-legendaries/classes/deathknight.webp"'), 'Eleven class buttons with icons');
 check(substr_count($html, 'data-controls>') === 2 && !str_contains($html, 'data-controls hidden'), 'Controls keep their place from the first paint, so the list never jumps');
-check(str_contains($html, 'aria-keyshortcuts="/"><button type="button" class="hs-alg-search__clear" data-clear hidden title="Очистить поиск">'), 'Search with a shortcut and its own clear button');
+check(str_contains($html, '<div class="hs-alg-search"><label>') && str_contains($html, 'aria-keyshortcuts="/"></label><button type="button" class="hs-alg-search__clear" data-clear hidden title="Очистить поиск">'), 'Search with a shortcut and its own clear button, outside the label so the field keeps its name');
 check(str_contains($html, '<button type="button" class="hs-alg-reset" data-reset>Сбросить фильтры</button>'), 'Nothing found offers a reset');
 check(str_contains($html, '<nav class="hs-alg-more" aria-labelledby="hs-alg-more-title"><h2 class="hs-alg-more__title" id="hs-alg-more-title">Ещё по Арене</h2><ul><li><a href="https://hs-manacost.ru/arena-decks/">Колоды для Арены</a>') && str_contains($html, '<a href="https://hs-manacost.ru/category/gajdy-hearthstone/arena-hearthstone/">Гайды по Арене</a>'), 'Links to the Arena decks and guides after the list');
 check(str_contains($html, "<select data-sort><option value=\"pick\" selected='selected'>Частота выбора</option><option value=\"winrate\">Процент побед</option></select>"), 'Sorting by pick rate (default) or win rate');
@@ -301,31 +302,40 @@ $head = '<meta property="og:title" content="Hearthstone">' . "\n" . '<meta prope
 $corrected = HS_Arena_Legendaries_Seo::social_head($head);
 check(substr_count($corrected, 'content="Легендарные группы на Арене Hearthstone — процент побед') === 2 && !str_contains($corrected, 'Главная') && str_contains($corrected, '<meta name="description" content="Лента">'), 'Social title and description replace the home page ones');
 $art = 'https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-1400.webp';
+$share = 'https://hs-manacost.ru/wp-content/mu-plugins/hs-arena-legendaries/share.jpg';
+check(is_file($base . 'share.jpg') && getimagesize($base . 'share.jpg')[0] === 838 && getimagesize($base . 'share.jpg')[1] === 439 && getimagesize($base . 'share.jpg')['mime'] === 'image/jpeg', 'Link preview picture: JPEG, 1.91:1, the size the tags declare');
 $logo = '<meta property="og:image" content="https://hs-manacost.ru/logo.png">' . "\n" . '<meta property="og:image:width" content="512">' . "\n" . '<meta property="og:image:height" content="512">' . "\n" . '<meta name="twitter:image" content="https://hs-manacost.ru/logo.png">';
 $pictured = HS_Arena_Legendaries_Seo::social_head($logo);
-check(!str_contains($pictured, 'logo.png') && substr_count($pictured, $art) === 2 && str_contains($pictured, 'og:image:width" content="1319"') && str_contains($pictured, 'og:image:height" content="439"') && substr_count($pictured, '<meta property="og:image:alt" content="Легендарные группы на Арене Hearthstone">') === 1, 'The heading art replaces the site logo as the page picture, with its size and alt text');
+check(!str_contains($pictured, 'logo.png') && substr_count($pictured, $share) === 2 && str_contains($pictured, 'og:image:width" content="838"') && str_contains($pictured, 'og:image:height" content="439"') && substr_count($pictured, '<meta property="og:image:alt" content="Легендарные группы на Арене Hearthstone">') === 1, 'The heading art replaces the site logo as the page picture, with its size and alt text');
 check(HS_Arena_Legendaries_Seo::social_head($pictured) === $pictured, 'Correcting the head twice changes nothing');
 $bare = HS_Arena_Legendaries_Seo::social_head('<meta property="og:title" content="x">' . "\n" . '<!-- /IndexPilot -->');
-check(str_contains($bare, '<meta property="og:image" content="' . $art . '">') && strpos($bare, 'twitter:image') < strpos($bare, '<!-- /IndexPilot'), 'Without a site picture the page picture is added inside the SEO block');
+check(str_contains($bare, '<meta property="og:image" content="' . $share . '">') && strpos($bare, 'twitter:image') < strpos($bare, '<!-- /IndexPilot'), 'Without a site picture the page picture is added inside the SEO block');
+check(str_contains($bare, '<meta name="twitter:card" content="summary_large_image">'), 'and shown large on X/Twitter');
+$small = HS_Arena_Legendaries_Seo::social_head('<meta property="og:title" content="x">' . "\n" . '<meta name="twitter:card" content="summary">');
+check(str_contains($small, '<meta name="twitter:card" content="summary_large_image">') && substr_count($small, 'twitter:card') === 1, 'A small X/Twitter card becomes a large one');
 final class Fixture_Graph {
     public array $nodes = [];
     public function add(array $node): void { $this->nodes[(string) $node['@id']] = $node; }
     public function nodes(): array { return array_values($this->nodes); }
 }
 $graph = new Fixture_Graph();
-$graph->add(['@id' => 'https://hs-manacost.ru/#webpage', '@type' => 'CollectionPage', 'url' => 'https://hs-manacost.ru/']);
+$graph->add(['@id' => 'https://hs-manacost.ru/#webpage', '@type' => 'WebPage', 'url' => 'https://hs-manacost.ru/', 'primaryImageOfPage' => ['@id' => 'https://hs-manacost.ru/#primaryimage']]);
 $graph->add(['@id' => 'https://hs-manacost.ru/#website', '@type' => 'WebSite', 'url' => 'https://hs-manacost.ru/']);
 $graph->add(['@id' => 'https://hs-manacost.ru/#primaryimage', '@type' => 'ImageObject', 'url' => 'https://hs-manacost.ru/logo.png']);
 $GLOBALS['categories'] = ['arena-hearthstone' => new WP_Term('Арена', 'arena-hearthstone')];
 HS_Arena_Legendaries_Seo::schema_graph($graph, null);
 $webpage = $graph->nodes['https://hs-manacost.ru/#webpage'];
-check($webpage['url'] === 'https://hs-manacost.ru/arena/legendary-groups/' && $graph->nodes['https://hs-manacost.ru/#website']['url'] === 'https://hs-manacost.ru/', 'Schema page node points at the page');
+check($webpage['url'] === 'https://hs-manacost.ru/arena/legendary-groups/' && $webpage['@type'] === 'CollectionPage' && $graph->nodes['https://hs-manacost.ru/#website']['url'] === 'https://hs-manacost.ru/', 'Schema page node points at the page, as a collection');
 check($webpage['dateModified'] === '2026-12-05T17:00:05+00:00' && $webpage['breadcrumb'] === ['@id' => 'https://hs-manacost.ru/arena/legendary-groups/#breadcrumb'] && $webpage['mainEntity'] === ['@id' => 'https://hs-manacost.ru/arena/legendary-groups/#groups'], 'Page node: collection time, crumbs and the list of groups');
 $crumbs = $graph->nodes['https://hs-manacost.ru/arena/legendary-groups/#breadcrumb'];
 check($crumbs['@type'] === 'BreadcrumbList' && array_column($crumbs['itemListElement'], 'name') === ['Главная', 'Арена', 'Легендарные группы'] && end($crumbs['itemListElement'])['item'] === 'https://hs-manacost.ru/arena/legendary-groups/', 'Breadcrumbs match the visible crumbs');
 $list = $graph->nodes['https://hs-manacost.ru/arena/legendary-groups/#groups'];
 check($list['@type'] === 'ItemList' && $list['numberOfItems'] === 7 && $list['itemListElement'][0] === ['@type' => 'ListItem', 'position' => 1, 'name' => "Г'уун"], 'The groups as listed, most picked first');
-check($graph->nodes['https://hs-manacost.ru/#primaryimage']['url'] === $art && $graph->nodes['https://hs-manacost.ru/#primaryimage']['width'] === 1319, 'Primary image is the heading art, not the logo');
+check($webpage['primaryImageOfPage'] === ['@id' => 'https://hs-manacost.ru/arena/legendary-groups/#primaryimage'] && $graph->nodes['https://hs-manacost.ru/arena/legendary-groups/#primaryimage']['url'] === $art && $graph->nodes['https://hs-manacost.ru/arena/legendary-groups/#primaryimage']['width'] === 1319, 'Primary image is the heading art, a node of the page');
+check($graph->nodes['https://hs-manacost.ru/#primaryimage']['url'] === 'https://hs-manacost.ru/logo.png', "The home page's image node keeps meaning the logo");
+$references = [];
+array_walk_recursive($graph->nodes, static function ($value, $key) use (&$references) { if ($key === '@id') { $references[] = $value; } });
+check([] === array_diff($references, array_keys($graph->nodes)), 'Every schema reference resolves, so IndexPilot prints the graph');
 $GLOBALS['categories'] = [];
 
 // IndexNow: the page is offered when its statistics change, at most once a day, only from the public primary host.
@@ -337,15 +347,19 @@ unset($GLOBALS['scheduled']['indexpilot_indexnow_send']);
 check(HS_Arena_Legendaries_Seo::notify($notifier, $now) === true && $notifier->box->urls === ['https://hs-manacost.ru/arena/legendary-groups/'] && isset($GLOBALS['scheduled']['indexpilot_indexnow_send']), 'Changed statistics queue the page and the IndexPilot sender');
 check($GLOBALS['options'][HS_Arena_Legendaries_Seo::INDEXNOW_OPTION] === $now && $GLOBALS['autoload'][HS_Arena_Legendaries_Seo::INDEXNOW_OPTION] === false, 'Last notification kept, not autoloaded');
 check(HS_Arena_Legendaries_Seo::notify($notifier, $now + 12 * 3600) === false && count($notifier->box->urls) === 1, 'Not again within a day (the dataset refreshes twice a day)');
-check(HS_Arena_Legendaries_Seo::notify($notifier, $now + 86400) === true && count($notifier->box->urls) === 2, 'Again the next day');
+check(HS_Arena_Legendaries_Seo::notify($notifier, $now + 86400 - 30) === true && count($notifier->box->urls) === 2, 'Again the next day, even when the hourly job runs a few seconds early');
 check(HS_Arena_Legendaries_Seo::notify(new Fixture_IndexNow(false), $now + 3 * 86400) === false, 'Nothing when IndexNow is off in IndexPilot');
 check(HS_Arena_Legendaries_Seo::notify(null, $now + 3 * 86400) === false, 'Nothing without IndexPilot');
 $GLOBALS['home_host'] = 'hs-manacost.com';
 check(HS_Arena_Legendaries_Seo::notify($notifier, $now + 3 * 86400) === false, 'Never from the mirror');
 $GLOBALS['home_host'] = 'hs-manacost.ru';
 $GLOBALS['options']['blog_public'] = '0';
-check(HS_Arena_Legendaries_Seo::notify($notifier, $now + 3 * 86400) === false, 'Never from a closed site (staging)');
+check(HS_Arena_Legendaries_Seo::notify($notifier, $now + 3 * 86400) === false, 'Never from a closed site');
 unset($GLOBALS['options']['blog_public']);
+$GLOBALS['environment'] = 'staging';
+check(HS_Arena_Legendaries_Seo::notify($notifier, $now + 3 * 86400) === false, 'Never from staging, whatever its host');
+unset($GLOBALS['environment']);
+check(HS_Arena_Legendaries_Seo::notify($notifier, $now + 3 * 86400) === true, 'The public primary host still offers it');
 $GLOBALS['options'][HS_Arena_Legendaries_Sync::OPTION]['groups'] = [];
 check(HS_Arena_Legendaries_Seo::robots(['index' => true]) === ['noindex' => true, 'follow' => true], 'Empty page is not indexed');
 check(HS_Arena_Legendaries_Seo::aioseo_robots(['noindex' => '']) === ['noindex' => 'noindex', 'nofollow' => ''], 'Same for AIOSEO');

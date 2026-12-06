@@ -21,8 +21,18 @@ final class HS_Arena_Legendaries_Seo {
 	private const DESCRIPTION = 'Легендарные группы Арены Hearthstone: процент побед и частота выбора каждой легендарки, карты в группе, фильтр по классу. Обновляется ежедневно.';
 	private const IMAGE_ALT   = 'Легендарные группы на Арене Hearthstone';
 	/** Social tags whose content is replaced in the head of the page (IndexPilot resolves it as the home page). */
-	private const SOCIAL        = '/(<meta\s+(?:property|name)="(og:title|og:description|og:image|og:image:secure_url|og:image:width|og:image:height|og:image:alt|twitter:title|twitter:description|twitter:image)"\s+content=")[^"]*(")/i';
+	private const SOCIAL        = '/(<meta\s+(?:property|name)="(og:title|og:description|og:image|og:image:secure_url|og:image:width|og:image:height|og:image:alt|twitter:title|twitter:description|twitter:image|twitter:card)"\s+content=")[^"]*(")/i';
 	private const INDEXNOW_HOOK = 'indexpilot_indexnow_send';
+	/**
+	 * Link preview picture: the heading art cropped to 1.91:1 as JPEG, which every network reads
+	 * (WebP previews are not certain on VK or LinkedIn).
+	 */
+	private const SHARE = array( 'share.jpg', 838, 439 );
+	/**
+	 * Least time between two IndexNow offers. A day less an hour: the hourly job runs at a few
+	 * seconds' jitter, so a strict day would skip every other daily slot.
+	 */
+	private const INDEXNOW_GAP = 82800;
 
 	/**
 	 * Whether head_start() opened a buffer.
@@ -101,14 +111,17 @@ final class HS_Arena_Legendaries_Seo {
 			$added .= '<meta property="' . $key . '" content="' . esc_attr( (string) $tags[ $key ] ) . '">' . "\n";
 		}
 		$added .= $alt . "\n" . '<meta name="twitter:image" content="' . esc_attr( (string) $tags['twitter:image'] ) . '">' . "\n";
-		$close  = strpos( $html, '<!-- /IndexPilot' );
+		if ( 1 !== preg_match( '/name="twitter:card"/i', $html ) ) {
+			$added .= '<meta name="twitter:card" content="summary_large_image">' . "\n";
+		}
+		$close = strpos( $html, '<!-- /IndexPilot' );
 		return false === $close ? $html . $added : substr( $html, 0, $close ) . $added . substr( $html, $close );
 	}
 
 	/**
 	 * IndexPilot describes a virtual page with the home page's address and logo. The page node gets
-	 * this page's address, its crumbs, the collection time and the list of groups as its main
-	 * entity; the primary image becomes the heading art. Everything here is visible on the page.
+	 * this page's address, its crumbs, the collection time, the list of groups as its main entity
+	 * and the heading art as its own primary image. Everything here is visible on the page.
 	 *
 	 * @param mixed $graph   IndexPilot schema graph.
 	 * @param mixed $context IndexPilot page context (unused: the route decides).
@@ -128,28 +141,28 @@ final class HS_Arena_Legendaries_Seo {
 		if ( null !== $list ) {
 			$graph->add( $list );
 		}
+		if ( null !== $image ) {
+			// A node of this page: the home page's #primaryimage keeps meaning the logo.
+			$graph->add(
+				array(
+					'@type'      => 'ImageObject',
+					'@id'        => $url . '#primaryimage',
+					'url'        => $image['large'],
+					'contentUrl' => $image['large'],
+					'width'      => $image['width'],
+					'height'     => $image['height'],
+				)
+			);
+		}
 		foreach ( (array) $graph->nodes() as $node ) {
-			if ( ! is_array( $node ) ) {
-				continue;
-			}
-			$id = (string) ( $node['@id'] ?? '' );
-			if ( null !== $image && $home . '#primaryimage' === $id ) {
-				$graph->add(
-					array(
-						'@type'      => 'ImageObject',
-						'@id'        => $id,
-						'url'        => $image['large'],
-						'contentUrl' => $image['large'],
-						'width'      => $image['width'],
-						'height'     => $image['height'],
-					)
-				);
-				continue;
-			}
-			if ( ( $node['url'] ?? '' ) === $home && str_ends_with( $id, '#webpage' ) ) {
+			$id = is_array( $node ) ? (string) ( $node['@id'] ?? '' ) : '';
+			if ( is_array( $node ) && ( $node['url'] ?? '' ) === $home && str_ends_with( $id, '#webpage' ) ) {
 				$node['@type']      = 'CollectionPage';
 				$node['url']        = $url;
 				$node['breadcrumb'] = array( '@id' => $crumbs['@id'] );
+				if ( null !== $image ) {
+					$node['primaryImageOfPage'] = array( '@id' => $url . '#primaryimage' );
+				}
 				if ( $stored['fetched_at'] > 0 ) {
 					$node['dateModified'] = gmdate( 'c', $stored['fetched_at'] );
 				}
@@ -235,7 +248,7 @@ final class HS_Arena_Legendaries_Seo {
 			return false;
 		}
 		$time = $now ?? time();
-		if ( $time - (int) get_option( self::INDEXNOW_OPTION, 0 ) < DAY_IN_SECONDS ) {
+		if ( $time - (int) get_option( self::INDEXNOW_OPTION, 0 ) < self::INDEXNOW_GAP ) {
 			return false;
 		}
 		$notifier ??= self::notifier();
@@ -371,16 +384,34 @@ final class HS_Arena_Legendaries_Seo {
 		}
 		$tags['og:url']  = HS_Arena_Legendaries_Page::url();
 		$tags['og:type'] = 'website';
-		$image           = HS_Arena_Legendaries_Render::band_sources();
+		$image           = self::share_image();
 		if ( null !== $image ) {
-			$tags['og:image']            = $image['large'];
-			$tags['og:image:secure_url'] = $image['large'];
+			$tags['og:image']            = $image['url'];
+			$tags['og:image:secure_url'] = $image['url'];
 			$tags['og:image:width']      = (string) $image['width'];
 			$tags['og:image:height']     = (string) $image['height'];
 			$tags['og:image:alt']        = self::IMAGE_ALT;
-			$tags['twitter:image']       = $image['large'];
+			$tags['twitter:image']       = $image['url'];
+			$tags['twitter:card']        = 'summary_large_image';
 		}
 		return $tags;
+	}
+
+	/**
+	 * Link preview picture of the page, or null when its file is missing.
+	 *
+	 * @return array{url: string, width: int, height: int}|null
+	 */
+	public static function share_image(): ?array {
+		$file = __DIR__ . '/' . self::SHARE[0];
+		if ( ! is_file( $file ) ) {
+			return null;
+		}
+		return array(
+			'url'    => plugin_dir_url( $file ) . self::SHARE[0],
+			'width'  => self::SHARE[1],
+			'height' => self::SHARE[2],
+		);
 	}
 
 	/**

@@ -311,6 +311,11 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 	margin: 0;
 }
 
+#hs-arena-legendaries .hs-alg-search label {
+	display: block;
+	margin: 0;
+}
+
 #hs-arena-legendaries .hs-alg-search__icon {
 	position: absolute;
 	top: 50%;
@@ -518,6 +523,7 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 	margin: 0;
 	padding: 10px;
 	content-visibility: auto;
+	/* Measured group heights per layout, so groups never rendered yet hold almost their real place. */
 	contain-intrinsic-size: auto 420px;
 }
 
@@ -979,6 +985,10 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 	#hs-arena-legendaries .hs-alg-sort select {
 		flex: 1 1 auto;
 	}
+
+	#hs-arena-legendaries .hs-alg-group {
+		contain-intrinsic-size: auto 370px;
+	}
 }
 
 @media (max-width: 479px) {
@@ -1011,6 +1021,10 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 
 	#hs-arena-legendaries .hs-alg-stat dd {
 		font-size: 19px;
+	}
+
+	#hs-arena-legendaries .hs-alg-group {
+		contain-intrinsic-size: auto 290px;
 	}
 }
 

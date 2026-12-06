@@ -292,8 +292,9 @@
 		}
 		// «/» jumps to the search from anywhere on the page, as on most sites with a list to search.
 		document.addEventListener('keydown', (event) => {
-			const target = event.target;
-			const typing = target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+			// The innermost target, also inside a shadow root, decides whether the reader is typing.
+			const target = typeof event.composedPath === 'function' ? event.composedPath()[0] : event.target;
+			const typing = event.isComposing || (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)));
 			if (event.key === '/' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey && !event.defaultPrevented && !document.querySelector('dialog[open]')) {
 				event.preventDefault();
 				search.focus({ preventScroll: true });

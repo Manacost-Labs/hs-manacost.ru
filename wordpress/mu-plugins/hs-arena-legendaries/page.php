@@ -48,7 +48,7 @@ final class HS_Arena_Legendaries_Page {
 		add_filter( 'rocket_delay_js_exclusions', array( self::class, 'exclude_script' ) );
 		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'exclude_script' ) );
 		// Card art keeps real addresses and the browser's lazy loading instead of WP Rocket's
-		// data-lazy-src placeholders, noscript copies and lazy-load script.
+		// data-lazy-src placeholders and noscript copies; no image waits for its lazy-load script.
 		add_filter( 'rocket_use_native_lazyload_images', array( self::class, 'native_lazyload' ) );
 		// WP Rocket's measured above-the-fold pass took a faded group backdrop for the main image and
 		// preloaded it first; the page marks its own: the heading art, preloaded in head().

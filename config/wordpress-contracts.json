@@ -1931,7 +1931,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-arena-legendaries/seo.php",
-        "line": 259
+        "line": 272
       },
       {
         "name": "blog_public",
@@ -2134,14 +2134,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-arena-legendaries/seo.php",
-        "line": 238
+        "line": 251
       },
       {
         "name": "hs_arena_legendaries_indexnow",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-arena-legendaries/seo.php",
-        "line": 253
+        "line": 266
       },
       {
         "name": "hs_bg_games_catalog",
@@ -4844,7 +4844,7 @@
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-arena-legendaries/seo.php",
-        "line": 251
+        "line": 264
       },
       {
         "name": "indexpilot_indexnow_send",
