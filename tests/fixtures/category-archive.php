@@ -525,4 +525,33 @@ check( $index === HS_Category_Archive_Seo::robots( $index, $ctx( 4320 ) ) && $in
 $GLOBALS['T'][4332] = new WP_Term( 4332, 'home', 'home', 0, 5 );
 check( $index === HS_Category_Archive_Seo::robots( $index, $ctx( 4332, 'term', 'category' ) ), 'a rubric with a service tag slug is not a service tag' );
 
+// Every tag with posts is open, also below IndexPilot's thin-archive threshold (owner decision 2026-12-06);
+// a tag closed on purpose, an empty tag and anything without IndexPilot's settings keep IndexPilot's answer.
+function get_term_meta( $id, $key, $single ) { return $GLOBALS['term_meta'][ $id ][ $key ] ?? ''; }
+$thin        = $seo_tag( 4340, 'дикий зверь', 'dikij-zver' );
+$thin->count = 2;
+$void        = $seo_tag( 4341, '9 сезон Арены', '9-sezon-areny' );
+$void->count = 0;
+$ctxp   = static fn( $id, $page ) => (object) array( 'type' => 'term', 'object_id' => $id, 'subtype' => 'post_tag', 'page' => $page );
+$closed = array( 'noindex', 'follow' );
+$open   = array( 'index', 'follow', 'max-image-preview:large', 'max-snippet:-1', 'max-video-preview:-1' );
+check( $closed === HS_Category_Archive_Seo::robots( $closed, $ctx( 4340 ) ), 'without IndexPilot settings a closed tag stays closed' );
+require __DIR__ . '/indexpilot-stub.php';
+check( $open === HS_Category_Archive_Seo::robots( $closed, $ctx( 4340 ) ), 'a tag with two posts is open' );
+check( array( 'index', 'nofollow', 'max-image-preview:large', 'max-snippet:-1', 'max-video-preview:-1' ) === HS_Category_Archive_Seo::robots( array( 'noindex', 'nofollow' ), $ctx( 4340 ) ), 'an opened tag keeps nofollow' );
+check( $closed === HS_Category_Archive_Seo::robots( $closed, $ctx( 4341 ) ), 'an empty tag stays closed' );
+check( array( 'noindex', 'follow' ) === HS_Category_Archive_Seo::robots( $index, $ctx( 4330 ) ) && array( 'noindex', 'follow' ) === HS_Category_Archive_Seo::robots( $closed, $ctx( 4330 ) ), 'the service tag stays closed' );
+check( $closed === HS_Category_Archive_Seo::robots( $closed, $ctx( 26, 'term', 'category' ) ) && $closed === HS_Category_Archive_Seo::robots( $closed, $ctx( 4340, 'post', 'post' ) ), 'rubrics and other pages keep IndexPilot\'s answer' );
+$GLOBALS['ip_tag_noindex'] = true;
+check( $closed === HS_Category_Archive_Seo::robots( $closed, $ctx( 4340 ) ), 'tags closed in the IndexPilot settings stay closed' );
+unset( $GLOBALS['ip_tag_noindex'] );
+$GLOBALS['term_meta'][4340]['_indexpilot_noindex'] = '1';
+check( $closed === HS_Category_Archive_Seo::robots( $closed, $ctx( 4340 ) ), 'a tag with its noindex box ticked stays closed' );
+unset( $GLOBALS['term_meta'] );
+check( $open === HS_Category_Archive_Seo::robots( $closed, $ctxp( 4340, 2 ) ), 'deeper pages of an open tag are open' );
+$GLOBALS['ip_index_paged'] = false;
+check( $closed === HS_Category_Archive_Seo::robots( $closed, $ctxp( 4340, 2 ) ) && $open === HS_Category_Archive_Seo::robots( $closed, $ctxp( 4340, 1 ) ), 'deeper pages stay closed while IndexPilot closes paged archives' );
+unset( $GLOBALS['ip_index_paged'] );
+check( $index === HS_Category_Archive_Seo::robots( $index, $ctx( 4340 ) ), 'an open tag is left as it is' );
+
 echo "PASS\n";

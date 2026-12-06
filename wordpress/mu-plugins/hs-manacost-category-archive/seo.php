@@ -14,7 +14,9 @@ defined( 'ABSPATH' ) || exit;
  *
  * - %hs_tag_topics%  — what the tag's posts are, by their rubrics: «гайды, колоды и новости»;
  * - %hs_tag_summary% — a factual description: number of posts, topics, date of the latest post;
- * - service tags (SERVICE_TAGS) stay out of the index and the sitemap.
+ * - service tags (SERVICE_TAGS) stay out of the index and the sitemap;
+ * - a tag with one or two posts is opened although IndexPilot closes such «thin» archives: every tag
+ *   names a topic (owner decision 2026-12-06). An empty tag stays closed.
  *
  * Template settings and rollback: docs/runbooks/tag-pages-seo.md.
  */
@@ -22,6 +24,9 @@ final class HS_Category_Archive_Seo {
 
 	/** Tags that pick posts for home page blocks rather than name a topic: their pages repeat the home feed. */
 	public const SERVICE_TAGS = array( 'home' );
+
+	/** Preview directives IndexPilot adds to every indexable page. */
+	private const PREVIEW_LIMITS = array( 'max-image-preview:large', 'max-snippet:-1', 'max-video-preview:-1' );
 
 	/** Hook registration; independent of the template kill switch, the meta does not depend on it. */
 	public static function register(): void {
@@ -56,7 +61,8 @@ final class HS_Category_Archive_Seo {
 	}
 
 	/**
-	 * Keep service tags out of the index (and so out of the IndexPilot sitemap); links stay followed.
+	 * Service tags stay out of the index; tags with posts are open even below IndexPilot's thin-archive
+	 * threshold. The same filter decides the IndexPilot sitemap entry. Links stay followed.
 	 *
 	 * @param mixed $robots  Directives, e.g. array( 'index', 'follow', 'max-snippet:-1' ).
 	 * @param mixed $context IndexPilot\Resolver\Context.
@@ -64,10 +70,46 @@ final class HS_Category_Archive_Seo {
 	 */
 	public static function robots( $robots, $context = null ) {
 		$tag = self::tag( $context );
-		if ( null === $tag || ! in_array( $tag->slug, self::SERVICE_TAGS, true ) ) {
+		if ( null === $tag ) {
 			return $robots;
 		}
-		return array( 'noindex', in_array( 'nofollow', (array) $robots, true ) ? 'nofollow' : 'follow' );
+		$list   = (array) $robots;
+		$follow = in_array( 'nofollow', $list, true ) ? 'nofollow' : 'follow';
+		if ( in_array( $tag->slug, self::SERVICE_TAGS, true ) ) {
+			return array( 'noindex', $follow );
+		}
+		if ( in_array( 'noindex', $list, true ) && $tag->count > 0 && ! self::closed_on_purpose( $tag, $context ) ) {
+			return array_merge( array( 'index', $follow ), self::PREVIEW_LIMITS );
+		}
+		return $robots;
+	}
+
+	/**
+	 * Whether IndexPilot closes a tag page for a reason other than its post count: the tag settings, the
+	 * «noindex» box of this tag, or a deeper page while paged archives are closed. Without IndexPilot's
+	 * settings the page counts as closed on purpose.
+	 *
+	 * @param WP_Term $tag     Tag.
+	 * @param mixed   $context IndexPilot\Resolver\Context.
+	 */
+	private static function closed_on_purpose( WP_Term $tag, $context ): bool {
+		$factory = array( 'IndexPilot\\Plugin', 'instance' );
+		if ( ! is_callable( $factory ) ) {
+			return true;
+		}
+		$plugin = $factory();
+		if ( ! is_object( $plugin ) || ! method_exists( $plugin, 'settings' ) ) {
+			return true;
+		}
+		$settings = $plugin->settings();
+		if ( ! is_object( $settings ) || ! method_exists( $settings, 'taxonomy' ) || ! method_exists( $settings, 'general' ) ) {
+			return true;
+		}
+		$config = (array) $settings->taxonomy( 'post_tag' );
+		$page   = is_object( $context ) ? (int) ( $context->page ?? 1 ) : 1;
+		return ! empty( $config['noindex'] )
+			|| ( $page > 1 && ! $settings->general( 'index_paged_archives' ) )
+			|| filter_var( get_term_meta( $tag->term_id, '_indexpilot_noindex', true ), FILTER_VALIDATE_BOOLEAN );
 	}
 
 	/**
