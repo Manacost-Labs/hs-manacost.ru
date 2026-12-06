@@ -185,6 +185,7 @@ try {
         willChange: style?.willChange || 'auto',
         image: box(image),
         ghost: ghost ? { rect: box(ghost), opacity: Number(getComputedStyle(ghost).opacity) } : null,
+        ghostOpacities: viewer ? [...viewer.querySelectorAll('.hs-lightbox__ghost')].map(copy => Number(getComputedStyle(copy).opacity)) : [],
         // A stable id per animation object, to tell one continuous motion from a restarted one.
         animations: image ? image.getAnimations().map(animation => (animation.hsTestId ??= (window.lightboxAnimationIds = (window.lightboxAnimationIds || 0) + 1))) : [],
         backdrop: viewer?.open ? Number(getComputedStyle(viewer, '::backdrop').opacity) : null,
@@ -204,6 +205,16 @@ try {
     return Boolean(shown) && shown.getAnimations().length === 0 && !document.querySelector('.hs-lightbox__ghost');
   });
   const near = (a, b, tolerance) => ['x', 'y', 'width', 'height'].every(key => Math.abs(a[key] - b[key]) <= tolerance);
+  // Every animation 4× slower, so a test can act in the middle of a motion on a busy machine.
+  const slowMotion = () => page.evaluate(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (keyframes, options) {
+      return animate.call(this, keyframes, typeof options === 'number' ? options * 4 : { ...options, duration: options.duration * 4 });
+    };
+    window.restoreAnimate = () => { Element.prototype.animate = animate; };
+  });
+  const normalMotion = () => page.evaluate(() => window.restoreAnimate());
+  const shownIsReady = () => page.waitForFunction(() => Boolean(document.querySelector('dialog.hs-lightbox[open] .hs-lightbox__image.is-ready')));
 
   assert.equal(await page.getByRole('dialog').count(), 0, 'dialog DOM is created lazily');
   assert.equal(await page.evaluate(() => window.lightboxLayoutReads), 0, 'initial enhancement performs no forced layout reads');
@@ -227,18 +238,23 @@ try {
   assert.equal(await featured.evaluate(element => document.activeElement === element), true, 'featured image focus is restored');
 
   const first = page.getByRole('link', { name: 'Первая карта' });
-  for (const [label, options] of [
-    ['Control-click', { modifiers: ['Control'] }],
-    ['middle-click', { button: 'middle' }],
+  // Modified and middle clicks stay the browser's: the viewer neither cancels nor stops them, so the
+  // event reaches window uncancelled and the browser opens the link as usual. The test cancels it only
+  // there, after the viewer had its turn, so no tab opens (new tabs were slow and flaky under load).
+  for (const [label, options, type] of [
+    ['Control-click', { modifiers: ['Control'] }, 'click'],
+    ['middle-click', { button: 'middle' }, 'auxclick'],
   ]) {
-    const popupPromise = page.context().waitForEvent('page');
+    await page.evaluate(type => {
+      window.lightboxNativeActivation = null;
+      window.addEventListener(type, event => {
+        window.lightboxNativeActivation = { prevented: event.defaultPrevented, href: event.target.closest('a')?.getAttribute('href') || '' };
+        event.preventDefault();
+      }, { once: true });
+    }, type);
     await first.click(options);
-    const popup = await popupPromise;
-    // A new tab can report its initial about:blank first on a busy machine; wait for the link target.
-    await popup.waitForURL(url => url.pathname === '/images/one.jpg').catch(() => {});
-    assert.equal(new URL(popup.url()).pathname, '/images/one.jpg', `${label} keeps native link behavior (tab at ${popup.url()})`);
+    assert.deepEqual(await page.evaluate(() => window.lightboxNativeActivation), { prevented: false, href: '/images/one.jpg' }, `${label} reaches the page uncancelled, so the link opens natively`);
     assert.equal(await page.getByRole('dialog').count(), 0, `${label} does not create the lightbox`);
-    await popup.close();
   }
   await page.evaluate(() => { window.themeLightboxOpens = 0; });
 
@@ -384,16 +400,25 @@ try {
       document.addEventListener('hs-lightbox:close', () => { closes += 1; });
       if (how === 'non-cancelable cancel') element.dispatchEvent(new Event('cancel', { cancelable: false }));
       HTMLDialogElement.prototype.close.call(element);
-      return new Promise(resolve => setTimeout(() => {
-        tools.removeAttribute('data-hs-lightbox-own-keys');
-        button.remove();
-        resolve({
-          open: element.open,
-          closes,
-          flag: document.documentElement.dataset.hsLightboxOpen || null,
-          hidden: [...document.querySelectorAll('img')].filter(img => !img.closest('dialog')).some(img => getComputedStyle(img).visibility === 'hidden'),
-        });
-      }, 50));
+      // Wait (up to 2 s) until the page is released rather than a fixed delay.
+      const started = performance.now();
+      return new Promise(resolve => {
+        const check = () => {
+          if (document.documentElement.dataset.hsLightboxOpen && performance.now() - started < 2000) {
+            requestAnimationFrame(check);
+            return;
+          }
+          tools.removeAttribute('data-hs-lightbox-own-keys');
+          button.remove();
+          resolve({
+            open: element.open,
+            closes,
+            flag: document.documentElement.dataset.hsLightboxOpen || null,
+            hidden: [...document.querySelectorAll('img')].filter(img => !img.closest('dialog')).some(img => getComputedStyle(img).visibility === 'hidden'),
+          });
+        };
+        requestAnimationFrame(check);
+      });
     }, how);
     assert.equal(state.open, false, `${how}: the viewer is closed`);
     assert.equal(state.flag, null, `${how}: the page scrolls again`);
@@ -437,8 +462,22 @@ try {
         toolbarHeight: dialog.querySelector('.hs-lightbox__toolbar').getBoundingClientRect().height,
         stagePadding: getComputedStyle(dialog.querySelector('.hs-lightbox__stage')).paddingLeft,
         controls: controls.map(rect => ({ width: rect.width, height: rect.height })),
+        backdropFilter: getComputedStyle(dialog, '::backdrop').backdropFilter,
+        counter: (() => {
+          const counter = dialog.querySelector('.hs-lightbox__counter');
+          const style = getComputedStyle(counter);
+          return { background: style.backgroundColor, border: style.borderTopWidth, height: counter.getBoundingClientRect().height };
+        })(),
       };
     });
+    const phoneLayout = viewport.width <= 600 || (viewport.width <= 950 && viewport.height <= 520);
+    if (phoneLayout) {
+      assert.equal(geometry.backdropFilter, 'none', `phones keep the dimming without the blur at ${viewport.width}x${viewport.height}`);
+      assert.deepEqual(geometry.counter, { background: 'rgba(20, 38, 48, 0.82)', border: '1px', height: 44 }, `over unblurred page text the counter matches the 44px buttons at ${viewport.width}x${viewport.height}`);
+    } else {
+      assert.equal(geometry.backdropFilter, 'blur(6px)', `larger screens keep the soft blur at ${viewport.width}x${viewport.height}`);
+      assert.equal(geometry.counter.background, 'rgba(0, 0, 0, 0)', `over the blur the counter is plain text at ${viewport.width}x${viewport.height}`);
+    }
     assert.ok(geometry.overflow <= 0, `modal must not create horizontal overflow at ${viewport.width}px`);
     assert.ok(geometry.dialogWidth <= geometry.viewport && geometry.imageWidth <= geometry.viewport, JSON.stringify({ viewport, geometry }));
     assert.ok(Math.abs(geometry.viewport - geometry.dialogRight) <= 1 && Math.abs(geometry.viewport - geometry.surfaceRight) <= 1, `modal must paint through the full viewport at ${viewport.width}px`);
@@ -598,46 +637,52 @@ try {
     document.addEventListener('hs-lightbox:close', () => { window.lightboxCloses += 1; });
     document.addEventListener('keydown', event => { if (event.key === 'Escape') window.lightboxEscapeAt ??= performance.now(); }, true);
     document.querySelector('dialog.hs-lightbox').addEventListener('close', () => { window.lightboxClosedAt = performance.now(); });
+    // Decoding finishes a set time after the Escape, whatever the test's own latency.
     const decode = HTMLImageElement.prototype.decode;
     HTMLImageElement.prototype.decode = function () {
-      return new Promise(resolve => setTimeout(resolve, 600)).then(() => decode.call(this));
+      return new Promise(resolve => {
+        const wait = () => {
+          if (window.lightboxEscapeAt === undefined) setTimeout(wait, 5);
+          else setTimeout(resolve, Math.max(0, window.lightboxEscapeAt + window.lightboxDecodeDelay - performance.now()));
+        };
+        wait();
+      }).then(() => decode.call(this));
     };
     window.restoreImageDecode = () => { HTMLImageElement.prototype.decode = decode; };
   });
   const resetRaceMarks = () => page.evaluate(() => { window.lightboxCloses = 0; window.lightboxEscapeAt = undefined; window.lightboxClosedAt = undefined; });
-  await resetRaceMarks();
-  await recordFrames('#framed-link img');
-  await framed.click();
-  await dialog.waitFor();
-  await page.keyboard.press('Escape');
-  await dialog.waitFor({ state: 'hidden' });
-  await page.waitForTimeout(900);
+  // 150 ms lands while the viewer is still closing (about 260 ms); 600 ms lands after it closed.
+  for (const [delay, when] of [[150, 'while the viewer closes'], [600, 'after the viewer closed']]) {
+    await page.evaluate(delay => { window.lightboxDecodeDelay = delay; }, delay);
+    await resetRaceMarks();
+    await recordFrames('#framed-link img');
+    await framed.click();
+    await dialog.waitFor();
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    await page.waitForTimeout(delay + 300);
+    const decodeRace = await page.evaluate(() => ({ closeTook: window.lightboxClosedAt - window.lightboxEscapeAt, closes: window.lightboxCloses }));
+    frames = await recordedFrames();
+    assert.ok(decodeRace.closeTook < 400, `Escape before the picture is decoded closes the viewer at once: ${decodeRace.closeTook} ms`);
+    assert.ok(frames.every(frame => !frame.ready), `a decode that finishes ${when} never shows the picture`);
+    assert.ok(frames.every(frame => !frame.pageHidden), `a decode that finishes ${when} never hides the page copy`);
+    assert.equal(await page.locator('[data-hs-lightbox-shown]').count(), 0);
+    assert.equal(await page.locator('.hs-lightbox__image.is-ready').count(), 0, `the decode that finished ${when} left nothing shown`);
+    assert.equal(decodeRace.closes, 1);
+    assert.equal(await page.locator('#framed-link').evaluate(element => document.activeElement === element), true, 'focus returns to the opener');
+  }
   await page.evaluate(() => window.restoreImageDecode());
-  const decodeRace = await page.evaluate(() => ({ closeTook: window.lightboxClosedAt - window.lightboxEscapeAt, closes: window.lightboxCloses }));
-  frames = await recordedFrames();
-  assert.ok(decodeRace.closeTook < 400, `Escape before the picture is decoded closes the viewer at once: ${decodeRace.closeTook} ms`);
-  assert.ok(frames.every(frame => !frame.pageHidden), 'the page copy is never hidden by a decode that finishes after closing');
-  assert.equal(await page.locator('[data-hs-lightbox-shown]').count(), 0);
-  assert.equal(await page.locator('.hs-lightbox__image.is-ready').count(), 0, 'the late decode does not show the picture');
-  assert.equal(decodeRace.closes, 1);
-  assert.equal(await page.locator('#framed-link').evaluate(element => document.activeElement === element), true, 'focus returns to the opener');
 
   // Escape during the opening zoom (slowed down 4×): the picture turns back from where it is, without
   // jumping to full size, and lands on the page copy; the page and focus are restored.
-  await page.evaluate(() => {
-    const animate = Element.prototype.animate;
-    Element.prototype.animate = function (keyframes, options) {
-      return animate.call(this, keyframes, typeof options === 'number' ? options * 4 : { ...options, duration: options.duration * 4 });
-    };
-    window.restoreAnimate = () => { Element.prototype.animate = animate; };
-  });
+  await slowMotion();
   await resetRaceMarks();
   await recordFrames('#framed-link img');
   await framed.click();
   await page.waitForFunction(() => (document.querySelector('dialog.hs-lightbox[open] .hs-lightbox__image.is-ready')?.getAnimations()[0]?.currentTime ?? 0) > 150);
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
-  await page.evaluate(() => window.restoreAnimate());
+  await normalMotion();
   // Scrolling is locked while the viewer is open, so the page copy is where the picture had to land.
   const framedNow = await framed.evaluate(element => element.getBoundingClientRect().toJSON());
   frames = await recordedFrames();
@@ -665,6 +710,60 @@ try {
   assert.equal(await page.locator('.hs-lightbox__counter').textContent(), '1 из 2', 'the counter does not change while the viewer closes');
   assert.equal(await page.evaluate(() => document.querySelector('dialog.hs-lightbox').open), false, 'an arrow key while closing does not keep the viewer open');
   assert.equal(await first.evaluate(element => document.activeElement === element), true);
+
+  // Outgoing copies finish their own fade: a quick second press keeps the first copy fading, and
+  // closing meanwhile lets both fade out instead of removing them.
+  await first.click();
+  await settle();
+  await slowMotion();
+  await recordFrames();
+  await page.keyboard.press('ArrowRight');
+  await shownIsReady();
+  await page.keyboard.press('ArrowLeft');
+  await shownIsReady();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  await normalMotion();
+  frames = (await recordedFrames()).filter(frame => frame.open);
+  assert.ok(frames.some(frame => frame.ghostOpacities.length >= 2), 'a quick second press keeps the first outgoing copy fading');
+  const lastWithCopies = frames.filter(frame => frame.ghostOpacities.length).at(-1);
+  assert.ok(Math.max(...lastWithCopies.ghostOpacities) < 0.25, `closing lets the outgoing copies fade out, not vanish: ${JSON.stringify(lastWithCopies.ghostOpacities)}`);
+
+  // Holding an arrow key: at most two full-size copies fade at once, the newest ones.
+  await first.click();
+  await settle();
+  await slowMotion();
+  await recordFrames();
+  for (let press = 0; press < 6; press += 1) {
+    await page.keyboard.press('ArrowRight');
+    await shownIsReady();
+  }
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  await normalMotion();
+  frames = (await recordedFrames()).filter(frame => frame.open);
+  assert.equal(Math.max(...frames.map(frame => frame.ghostOpacities.length)), 2, `held arrows keep only the last two copies: ${frames.map(frame => frame.ghostOpacities.length).join('')}`);
+
+  // Closing during the next picture's fade-in starts from its current opacity, not from fully opaque.
+  await first.click();
+  await settle();
+  await slowMotion();
+  await resetRaceMarks();
+  await recordFrames();
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => {
+    const animation = document.querySelector('dialog.hs-lightbox[open] .hs-lightbox__image.is-ready')?.getAnimations()[0];
+    return Boolean(animation) && animation.currentTime > 120;
+  });
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  await normalMotion();
+  frames = (await recordedFrames()).filter(frame => frame.open && frame.ready);
+  const fadeEscapeAt = await page.evaluate(() => window.lightboxEscapeAt);
+  const beforeClose = frames.filter(frame => frame.time < fadeEscapeAt).at(-1);
+  const afterClose = frames.find(frame => frame.time > fadeEscapeAt);
+  assert.ok(beforeClose.opacity < 0.9, `Escape came while the next picture faded in: ${beforeClose.opacity}`);
+  assert.ok(afterClose.opacity <= beforeClose.opacity + 0.15, `closing continues from the current opacity: ${beforeClose.opacity} → ${afterClose.opacity}`);
 
   // A second Escape or close click during the closing zoom changes nothing: the picture keeps shrinking
   // onto the page copy, closing is announced once, and the page and focus are restored.
@@ -841,6 +940,10 @@ try {
   await phonePair.tap();
   const phonePairDialog = phone.getByRole('dialog', { name: 'Карта до и после' });
   await phonePairDialog.waitFor();
+  assert.deepEqual(await phonePairDialog.evaluate(element => {
+    const backdrop = getComputedStyle(element, '::backdrop');
+    return [backdrop.backgroundColor, backdrop.backdropFilter];
+  }), ['rgba(8, 14, 18, 0.55)', 'none'], 'a pair on a phone keeps its darker dimming without the blur');
   const [phoneTop, phoneBottom] = await phonePairDialog.locator('.hs-lightbox__pair-image').evaluateAll(list => list.map(image => image.getBoundingClientRect().toJSON()));
   const phoneArrow = await phonePairDialog.locator('.hs-lightbox__pair-arrow svg').evaluate(element => element.getBoundingClientRect().toJSON());
   assert.ok(phoneBottom.y >= phoneTop.y + phoneTop.height - 1, 'pair stacks on phones');
