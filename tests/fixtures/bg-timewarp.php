@@ -293,6 +293,9 @@ require_once __DIR__ . '/../../wordpress/plugins/wp-rocket/inc/Dependencies/Rock
 HS_BG_Timewarp_Page::register();
 // AIOSEO rebuilds robots.txt at 10000 and keeps only its own Sitemap lines: ours must come after it.
 check(min($GLOBALS['priorities']['robots_txt'] ?? array(0)) > 10000, 'The robots.txt sitemap line is added after AIOSEO rebuilds the file');
+// Newspaper's tagdiv_pre_handle_404 (10) answers false for any URL that url_to_postid() resolves (an attachment
+// slugged like the page is enough): ours must have the last word.
+check(min($GLOBALS['priorities']['pre_handle_404'] ?? array(0)) > 10, 'The page answers pre_handle_404 after the theme');
 check(in_array([HS_BG_Timewarp_Page::class, 'native_lazyload'], $hooks['rocket_use_native_lazyload_images'] ?? [], true), 'The page registers its WP Rocket lazy-load mode');
 check(true === HS_BG_Timewarp_Page::native_lazyload(false), 'The page asks WP Rocket for native lazy loading');
 $rocket = (new WP_Rocket\Dependencies\RocketLazyload\Image())->lazyloadImages($html, $html, HS_BG_Timewarp_Page::native_lazyload(false));
@@ -431,7 +434,7 @@ $robots = HS_BG_Timewarp_Seo::robots_txt("User-agent: *\nSitemap: https://hs-man
 check(str_contains($robots, 'Sitemap: https://hs-manacost.ru/sitemap-timewarp.xml'), 'Public robots.txt advertises timewarp sitemap');
 check($robots === HS_BG_Timewarp_Seo::robots_txt($robots, true), 'Robots.txt sitemap line is not duplicated');
 check(!str_contains(HS_BG_Timewarp_Seo::robots_txt("User-agent: *\n", false), 'sitemap-timewarp.xml'), 'Private site robots.txt does not advertise sitemap');
-// The line is added after Manacost_Domain_Mirror strips Sitemap lines, so the mirror check is ours alone.
+// The line is added after Manacost_Domain_Mirror's robots filter, so our own mirror check is the first guard.
 $GLOBALS['mirror'] = true;
 check(!str_contains(HS_BG_Timewarp_Seo::robots_txt("User-agent: *\n", true), 'sitemap-timewarp.xml'), 'The mirror (.com) does not advertise the sitemap');
 $GLOBALS['mirror'] = false;

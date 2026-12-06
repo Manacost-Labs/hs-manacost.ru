@@ -52,7 +52,8 @@ final class HS_BG_Timewarp_Seo {
 		// After Manacost_Domain_Mirror::redirect_mirror_sitemaps (-1000), which redirects .com sitemaps to .ru.
 		add_action( 'parse_request', array( self::class, 'serve_sitemap' ), 10 );
 		// After AIOSEO (10000), which rebuilds robots.txt and drops every Sitemap line but its own. This runs
-		// after Manacost_Domain_Mirror (1000) too, so robots_txt() itself keeps the line off the mirror.
+		// after Manacost_Domain_Mirror (1000) too, so robots_txt() is the first guard keeping the line off the
+		// mirror (the mirror's output buffer strips Sitemap lines as well).
 		add_filter( 'robots_txt', array( self::class, 'robots_txt' ), 10010, 2 );
 	}
 

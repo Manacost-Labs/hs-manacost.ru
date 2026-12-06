@@ -2001,14 +2001,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-heroes/seo.php",
-        "line": 454
+        "line": 455
       },
       {
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-timewarp/seo.php",
-        "line": 452
+        "line": 453
       },
       {
         "name": "cloudflare_api_email",
@@ -2295,7 +2295,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-timewarp/page.php",
-        "line": 69
+        "line": 71
       },
       {
         "name": "hs_bg_timewarp_snapshot",

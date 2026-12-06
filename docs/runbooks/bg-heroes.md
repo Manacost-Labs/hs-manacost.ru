@@ -51,7 +51,8 @@ from the data time and an `ItemList` of the ten best heroes in the IndexPilot gr
 sitemap `/sitemap-heroes.xml` listed in `robots.txt` on the public primary host only (the mirror
 redirects `/sitemap*.xml` to `.ru` and removes `Sitemap:` lines; staging is not public). The line is
 added at `robots_txt` priority 10010, after AIOSEO (10000) rebuilds the file and drops every
-`Sitemap:` line but its own; the mirror check therefore lives in `robots_txt()` itself.
+`Sitemap:` line but its own; `robots_txt()` itself is therefore the first guard against the mirror
+(the mirror's output buffer strips `Sitemap:` lines too).
 
 ## Bundled assets
 

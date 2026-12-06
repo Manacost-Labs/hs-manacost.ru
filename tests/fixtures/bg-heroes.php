@@ -395,6 +395,11 @@ unset($options['blog_public']);
 $mirror = true;
 check(!str_contains(HS_BG_Heroes_Seo::robots_txt('User-agent: *', true), 'sitemap-heroes'), 'The mirror (.com) does not advertise the sitemap');
 $mirror = false;
+$robots = HS_BG_Heroes_Seo::robots_txt("User-agent: *\nSitemap: https://hs-manacost.ru/sitemap.xml\n", true);
+check($robots === HS_BG_Heroes_Seo::robots_txt($robots, true), 'The robots.txt sitemap line is not duplicated');
+$options[HS_BG_Heroes_Page::DISABLE_OPTION] = true;
+check(!str_contains(HS_BG_Heroes_Seo::robots_txt('User-agent: *', true), 'sitemap-heroes'), 'A switched-off page is not advertised in robots.txt');
+unset($options[HS_BG_Heroes_Page::DISABLE_OPTION]);
 request('/');
 check('Манакост' === HS_BG_Heroes_Seo::title('Манакост') && ['index' => true] === HS_BG_Heroes_Seo::robots(['index' => true]), 'Other pages are untouched');
 
