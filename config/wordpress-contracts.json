@@ -5798,7 +5798,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
-        "line": 1225
+        "line": 1242
       },
       {
         "name": "manage_options",
