@@ -31,7 +31,9 @@ final class HS_BG_Heroes_Page {
 		add_filter( 'request', array( self::class, 'request' ) );
 		add_action( 'parse_query', array( self::class, 'parse_query' ) );
 		add_filter( 'posts_pre_query', array( self::class, 'posts_pre_query' ), 10, 2 );
-		add_filter( 'pre_handle_404', array( self::class, 'pre_handle_404' ), 10, 2 );
+		// After Newspaper's tagdiv_pre_handle_404 (10): it answers false for any URL url_to_postid() resolves,
+		// and /battleground/heroes/ resolves to the old attachment «heroes».
+		add_filter( 'pre_handle_404', array( self::class, 'pre_handle_404' ), 20, 2 );
 		// Before SEO plugins print their head (IndexPilot hooks it on template_redirect, priority 10).
 		add_action( 'template_redirect', array( self::class, 'prepare' ), 1 );
 		// After tdc_template_include (99), like the other virtual pages.

@@ -2225,7 +2225,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-heroes/page.php",
-        "line": 73
+        "line": 75
       },
       {
         "name": "hs_bg_heroes_snapshot",
