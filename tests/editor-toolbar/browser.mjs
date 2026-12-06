@@ -525,7 +525,8 @@ for (const width of [390, 1440]) {
     assert.equal((await vip.locator('.svl-vip-submit').textContent()).trim(), 'Вставить замок');
     // The dialog shows the lock as readers see it, rendered by the plugin with the site's styles.
     await vip.frameLocator('iframe.svl-vip-preview').locator('.svl-wrapper').first().waitFor({ timeout: 20000 });
-    assert.equal(await vip.locator('iframe.svl-vip-preview').getAttribute('sandbox'), '', 'the preview runs no scripts');
+    assert.equal(await vip.locator('iframe.svl-vip-preview').getAttribute('sandbox'), 'allow-same-origin', 'the preview frame may not run scripts');
+    assert.equal(await vip.locator('iframe.svl-vip-preview').evaluate(frame => frame.contentDocument.scripts.length), 0, 'the preview page has no scripts');
     await vip.getByRole('button', { name: 'Отмена', exact: true }).click();
     await vip.waitFor({ state: 'hidden' });
     await page.evaluate(() => {

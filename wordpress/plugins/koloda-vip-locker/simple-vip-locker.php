@@ -2,7 +2,7 @@
 /*
 Plugin Name: Koloda VIP Locker
 Description: Шорткод [vip_locker] для VIP-статей, перенесённых с kolodahearthstone.com: код доступа, одноразовые ссылки бота, статистика разблокировок. Перенесён из KolodaHearthstone Locker без модулей главной страницы Koloda; SEO-вывод отдан IndexPilot.
-Version: 4.0.6
+Version: 4.1.0
 Author: Manacost Labs
 */
 
@@ -14,7 +14,9 @@ if (!defined('ABSPATH')) {
 // КОНСТАНТЫ
 // ==========================================
 
-define('SVL_VERSION', '4.0.6');
+define('SVL_VERSION', '4.1.0');
+// The lock's stylesheet; a new name per redesign, because the EU proxy caches assets by path for a day.
+define('SVL_LOCK_CSS', 'assets/css/vip-lock.css');
 define('SVL_TELEGRAM_URL', 'https://t.me/manacost_ru');
 define('SVL_AUTH_BOT_URL', 'https://t.me/kolodahearthstoneauthbot');
 define('SVL_BOOSTY_URL', 'https://boosty.to/kolodahearthstone');
@@ -60,485 +62,10 @@ function svl_resolve_banner_url($explicit = '') {
 }
 
 /**
- * Резолвим URL гирлянды.
- * Приоритет: атрибут shortcode → garland.png/jpg/webp в папке плагина → SVG-фолбэк.
- */
-function svl_resolve_garland_url($explicit = '') {
-    if (!empty($explicit)) return esc_url_raw($explicit);
-    $dir = plugin_dir_path(__FILE__);
-    $url = plugin_dir_url(__FILE__);
-    foreach (array('png','webp','jpg','jpeg','gif') as $ext) {
-        if (file_exists($dir . 'garland.' . $ext)) return $url . 'garland.' . $ext;
-    }
-    return ''; // SVG-фолбэк через CSS background-image (data:)
-}
-
-/**
- * Inline SVG-фолбэк гирлянды (data URI).
- */
-function svl_garland_svg_fallback() {
-    $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" preserveAspectRatio="xMidYMin meet">'
-        . '<defs><linearGradient id="s" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fde047"/><stop offset=".5" stop-color="#fbbf24"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs>'
-        . '<path d="M 0 8 Q 80 18 160 8 T 320 8" stroke="#7c3aed" stroke-width="2" fill="none"/>';
-    $stars = array(
-        array(20, 32), array(50, 24), array(80, 38), array(110, 28),
-        array(140, 36), array(170, 22), array(200, 34), array(230, 28),
-        array(260, 38), array(290, 26),
-    );
-    foreach ($stars as $s) {
-        $x = $s[0]; $top = $s[1];
-        $svg .= '<line x1="' . $x . '" y1="10" x2="' . $x . '" y2="' . $top . '" stroke="#7c3aed" stroke-width="1"/>';
-        $cx = $x; $cy = $top + 12;
-        // 5-конечная звезда
-        $points = array();
-        for ($i = 0; $i < 10; $i++) {
-            $r = ($i % 2) ? 5 : 11;
-            $a = -M_PI / 2 + $i * M_PI / 5;
-            $points[] = round($cx + $r * cos($a), 1) . ',' . round($cy + $r * sin($a), 1);
-        }
-        $svg .= '<polygon points="' . implode(' ', $points) . '" fill="url(#s)" stroke="#d97706" stroke-width=".5"/>';
-    }
-    $svg .= '</svg>';
-    return 'data:image/svg+xml;utf8,' . rawurlencode($svg);
-}
-
-/**
- * Подключаем frontend-стили (inline, чтобы не плодить файлов).
+ * The lock's stylesheet (assets/css/vip-lock.css): every rule of the reader-facing lock lives there.
  */
 function svl_enqueue_front_styles() {
-    static $done = false;
-    if ($done) return;
-    $done = true;
-
-    // Card look of the Koloda article redesign (only .svl-* rules).
-    wp_enqueue_style(
-        'svl-locker',
-        plugin_dir_url(__FILE__) . 'assets/css/locker.css',
-        array(),
-        SVL_VERSION
-    );
-
-    $css = '
-    .svl-wrapper { position: relative; clear: both; margin: 24px 0; }
-    .svl-card {
-        position: relative;
-        background:
-            radial-gradient(ellipse at top, rgba(255,255,255,.5), transparent 70%),
-            linear-gradient(135deg, #fdf4dd 0%, #f5e8c2 50%, #ead7a5 100%);
-        border: 3px solid #8b6332;
-        border-radius: 18px;
-        padding: 22px 26px;
-        box-shadow:
-            inset 0 1px 0 rgba(255,255,255,.6),
-            inset 0 -1px 0 rgba(139,99,50,.2),
-            0 2px 0 #6b4a26,
-            0 8px 24px rgba(75,46,16,.25);
-        max-width: 100%;
-        overflow: visible;
-        transition: box-shadow .3s, transform .3s;
-    }
-    /* Двойная рамка — золотистая внутренняя обводка */
-    .svl-card::before {
-        content: ""; position: absolute; inset: 4px;
-        border: 1px solid rgba(217,165,89,.5);
-        border-radius: 13px;
-        pointer-events: none;
-    }
-    /* Декоративные уголки — золотые ромбы */
-    .svl-card::after {
-        content: "";
-        position: absolute;
-        top: -4px; left: -4px; right: -4px; bottom: -4px;
-        border-radius: 22px;
-        background:
-            radial-gradient(circle at 12px 12px, #d4a447 0 4px, transparent 4px),
-            radial-gradient(circle at calc(100% - 12px) 12px, #d4a447 0 4px, transparent 4px),
-            radial-gradient(circle at 12px calc(100% - 12px), #d4a447 0 4px, transparent 4px),
-            radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), #d4a447 0 4px, transparent 4px);
-        pointer-events: none;
-        z-index: 1;
-    }
-    .svl-card:hover {
-        box-shadow:
-            inset 0 1px 0 rgba(255,255,255,.6),
-            inset 0 -1px 0 rgba(139,99,50,.2),
-            0 2px 0 #6b4a26,
-            0 12px 32px rgba(75,46,16,.3);
-    }
-    .svl-card > * { position: relative; z-index: 2; }
-
-    /* === ГИРЛЯНДА === висит ПОД карточкой, не на кнопках === */
-    .svl-garland {
-        position: absolute;
-        left: -2px; right: -2px; bottom: -78px;
-        height: 78px;
-        background-repeat: repeat-x;
-        background-position: center top;
-        background-size: auto 100%;
-        pointer-events: none;
-        opacity: .98;
-        animation: svlSway 5s ease-in-out infinite alternate;
-        transform-origin: top center;
-        filter: drop-shadow(0 2px 4px rgba(0,0,0,.15));
-        z-index: 1;
-        transition: opacity .25s;
-    }
-    /* Когда выпадающий список «Подписка» открыт — приглушаем гирлянду */
-    .svl-wrapper.svl-dropdown-open .svl-garland {
-        opacity: .15;
-        filter: blur(1px) drop-shadow(0 2px 4px rgba(0,0,0,.1));
-    }
-    /* Поднимаем интерактивные элементы над гирляндой */
-    .svl-card .svl-body,
-    .svl-row,
-    .svl-subscribe { position: relative; }
-    .svl-card .svl-body { z-index: 10; }
-    .svl-subscribe { z-index: 50; }
-    @keyframes svlSway {
-        0%   { transform: rotate(-0.5deg); }
-        100% { transform: rotate(0.5deg); }
-    }
-    .svl-wrapper { padding-bottom: 80px; }
-    .svl-wrapper.svl-is-unlocked .svl-garland { display: none; }
-
-    /* === ЛОК-ИКОНКА И INPUT === */
-    .svl-input-wrap {
-        position: relative;
-        margin-bottom: 12px;
-    }
-    .svl-lock-icon {
-        position: absolute !important;
-        left: 16px !important; top: 50% !important;
-        transform: translateY(-50%) !important;
-        width: 20px !important; height: 20px !important;
-        color: #8b6332;
-        opacity: .5;
-        transition: opacity .2s, color .2s;
-        pointer-events: none;
-        z-index: 2;
-    }
-    .svl-input-wrap:focus-within .svl-lock-icon { opacity: 1; color: #c2570b; }
-    /* Тряска замка при ошибке */
-    .svl-input-wrap.svl-shake .svl-lock-icon {
-        color: #d63638 !important;
-        opacity: 1 !important;
-        animation: svlLockShake .6s cubic-bezier(.36,.07,.19,.97);
-    }
-    @keyframes svlLockShake {
-        0%, 100% { transform: translateY(-50%) rotate(0deg) scale(1); }
-        15% { transform: translateY(-50%) rotate(-18deg) scale(1.15); }
-        30% { transform: translateY(-50%) rotate(15deg) scale(1.1); }
-        45% { transform: translateY(-50%) rotate(-12deg) scale(1.12); }
-        60% { transform: translateY(-50%) rotate(8deg) scale(1.08); }
-        75% { transform: translateY(-50%) rotate(-4deg) scale(1.05); }
-        90% { transform: translateY(-55%) rotate(2deg) scale(1.02); }
-    }
-
-    /* === КНОПКА «Почему платный сайт?» === */
-    .svl-why {
-        margin: 0 0 16px;
-        background: rgba(255,251,235,.6);
-        border: 1px solid rgba(217,119,6,.25);
-        border-radius: 10px;
-        overflow: hidden;
-        transition: border-color .2s, background .2s;
-    }
-    .svl-why[open] { background: rgba(255,251,235,.9); border-color: rgba(217,119,6,.5); }
-    .svl-why summary {
-        padding: 10px 16px;
-        font-size: 13px;
-        font-weight: 600;
-        color: #92400e;
-        cursor: pointer;
-        list-style: none;
-        user-select: none;
-        transition: color .15s;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-    }
-    .svl-why summary::-webkit-details-marker { display: none; }
-    .svl-why summary::after {
-        content: "▼";
-        margin-left: auto;
-        font-size: 10px;
-        opacity: .5;
-        transition: transform .25s;
-    }
-    .svl-why[open] summary::after { transform: rotate(180deg); }
-    .svl-why summary:hover { color: #c2410c; }
-    .svl-why-body {
-        padding: 4px 18px 16px;
-        font-size: 14px;
-        line-height: 1.65;
-        color: #5c4023;
-        animation: svlSlideDown .3s ease-out;
-    }
-    .svl-why-body p { margin: 0 0 10px; }
-    .svl-why-body p:last-child { margin: 0; }
-    .svl-why-body strong { color: #92400e; }
-    .svl-why-thanks {
-        margin-top: 12px !important;
-        padding-top: 12px;
-        border-top: 1px dashed rgba(217,119,6,.3);
-        text-align: center;
-        font-size: 14px;
-        color: #92400e !important;
-    }
-
-    /* === СЧЁТЧИК "уже разблокировали" === */
-    .svl-social-proof {
-        margin-top: 10px;
-        padding: 8px 14px;
-        background: linear-gradient(135deg, #fef3c7, #fde68a);
-        border-radius: 99px;
-        font-size: 13px;
-        color: #78350f;
-        text-align: center;
-        animation: svlPulseSoft 2.5s ease-in-out infinite;
-    }
-    .svl-social-proof strong { color: #92400e; font-weight: 700; }
-    @keyframes svlPulseSoft {
-        0%, 100% { box-shadow: 0 0 0 0 rgba(217,119,6,.15); }
-        50%      { box-shadow: 0 0 0 6px rgba(217,119,6,0); }
-    }
-
-    /* === Бейдж magic-link === */
-    .svl-magic-badge {
-        display: inline-flex; align-items: center; gap: 6px;
-        margin: 0 0 12px;
-        padding: 8px 14px;
-        background: linear-gradient(135deg, #ddd6fe, #c4b5fd);
-        color: #5b21b6;
-        border-radius: 99px;
-        font-size: 13px;
-        font-weight: 600;
-        animation: svlSlideDown .4s ease-out;
-    }
-    .svl-input-len {
-        position: absolute;
-        right: 14px; top: 50%; transform: translateY(-50%);
-        font-size: 11px;
-        color: #9ca3af;
-        font-family: ui-monospace, SFMono-Regular, monospace;
-        opacity: 0;
-        transition: opacity .2s;
-    }
-    .svl-input-wrap.has-value .svl-input-len { opacity: 1; }
-    .svl-banner {
-        width: 100%;
-        border-radius: 12px;
-        overflow: hidden;
-        margin-bottom: 18px;
-        line-height: 0;
-        border: 2px solid #8b6332;
-        box-shadow:
-            inset 0 0 0 1px rgba(217,165,89,.5),
-            0 4px 12px rgba(75,46,16,.2);
-        position: relative;
-    }
-    .svl-banner img {
-        width: 100%;
-        height: auto;
-        display: block;
-        object-fit: cover;
-    }
-    .svl-body { padding: 4px 2px 8px; }
-    .svl-message {
-        margin: 0 0 18px;
-        font-weight: 600;
-        font-size: 16px;
-        line-height: 1.55;
-        color: #3d2817;
-        text-shadow: 0 1px 0 rgba(255,255,255,.4);
-    }
-    .svl-row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-        align-items: stretch;
-    }
-    .svl-wrapper .svl-input {
-        width: 100%;
-        box-sizing: border-box;
-        padding: 16px 56px 16px 50px !important;
-        border: 2px solid #c8b58a;
-        border-radius: 10px;
-        background: linear-gradient(180deg, #fffaf0 0%, #fdf4dd 100%);
-        font-size: 18px;
-        font-weight: 500;
-        font-family: ui-monospace, SFMono-Regular, "Cascadia Code", Consolas, monospace;
-        color: #3d2817;
-        outline: none;
-        letter-spacing: .5px;
-        transition: border-color .2s, box-shadow .2s, transform .15s;
-        box-shadow: inset 0 1px 3px rgba(139,99,50,.15);
-    }
-    .svl-input::placeholder { font-family: -apple-system, system-ui, sans-serif; font-weight: 400; color: #b8a47a; letter-spacing: 0; }
-    .svl-input:hover { border-color: #a08552; }
-    .svl-input:focus {
-        border-color: #d97706;
-        box-shadow: 0 0 0 4px rgba(217,119,6,.2), inset 0 1px 3px rgba(139,99,50,.1);
-        transform: translateY(-1px);
-        background: #fffdf7;
-    }
-    .svl-input.svl-error-state { border-color: #d63638; box-shadow: 0 0 0 4px rgba(214,54,56,.18), inset 0 1px 3px rgba(214,54,56,.1); }
-    .svl-btn {
-        position: relative;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 13px 24px;
-        font-size: 15px;
-        font-weight: 600;
-        line-height: 1;
-        border: 0;
-        border-radius: 10px;
-        cursor: pointer;
-        transition: background-color .2s, transform .15s, box-shadow .2s;
-        text-decoration: none;
-        white-space: nowrap;
-        gap: 6px;
-    }
-    .svl-btn-primary {
-        background: linear-gradient(180deg, #e89742 0%, #d97706 50%, #b45309 100%);
-        color: #fff;
-        text-shadow: 0 1px 1px rgba(75,46,16,.4);
-        border: 1px solid #8b4d10;
-        box-shadow:
-            inset 0 1px 0 rgba(255,255,255,.3),
-            inset 0 -1px 0 rgba(75,46,16,.3),
-            0 2px 0 #6b3a08,
-            0 4px 12px rgba(180,83,9,.4);
-    }
-    .svl-btn-primary:hover {
-        background: linear-gradient(180deg, #f5a649 0%, #e07a1f 50%, #c2570b 100%);
-        color: #fff;
-        transform: translateY(-1px);
-        box-shadow:
-            inset 0 1px 0 rgba(255,255,255,.3),
-            inset 0 -1px 0 rgba(75,46,16,.3),
-            0 3px 0 #6b3a08,
-            0 6px 18px rgba(180,83,9,.5);
-    }
-    .svl-btn-primary:active { transform: translateY(1px); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 1px 0 #6b3a08, 0 2px 6px rgba(180,83,9,.4); }
-    .svl-btn-submit { flex: 1 1 auto; min-width: 180px; }
-    .svl-btn.is-loading .svl-btn-label { opacity: .4; }
-    .svl-btn-loader {
-        position: absolute;
-        width: 18px; height: 18px;
-        border: 2px solid rgba(255,255,255,.3);
-        border-top-color: #fff;
-        border-radius: 50%;
-        opacity: 0;
-        animation: svlSpin .7s linear infinite;
-    }
-    .svl-btn.is-loading .svl-btn-loader { opacity: 1; }
-    @keyframes svlSpin { to { transform: rotate(360deg); } }
-    .svl-subscribe { position: relative; display: inline-block; }
-    .svl-caret { margin-left: 6px; font-size: 12px; }
-    .svl-sub-menu {
-        display: none;
-        position: absolute;
-        top: calc(100% + 8px);
-        left: 0;
-        min-width: 220px;
-        background: linear-gradient(180deg, #fffaf0 0%, #f5e8c2 100%);
-        border: 2px solid #8b6332;
-        border-radius: 10px;
-        box-shadow:
-            inset 0 1px 0 rgba(255,255,255,.6),
-            0 8px 24px rgba(75,46,16,.3);
-        z-index: 100000;
-        overflow: hidden;
-        isolation: isolate;
-    }
-    .svl-sub-item {
-        display: block;
-        padding: 13px 18px;
-        text-decoration: none;
-        color: #3d2817;
-        font-weight: 600;
-        border-bottom: 1px solid rgba(139,99,50,.25);
-        transition: background-color .15s, padding-left .15s;
-    }
-    .svl-sub-item:last-child { border-bottom: 0; }
-    .svl-sub-item:hover { background: rgba(217,119,6,.12); padding-left: 22px; }
-    .svl-sub-tg { color: #0088cc; }
-    .svl-sub-boosty { color: #f15f2c; }
-    .svl-error {
-        display: none;
-        margin-top: 14px;
-        padding: 10px 14px;
-        background: #fef2f2;
-        color: #b91c1c;
-        border-radius: 8px;
-        border-left: 3px solid #d63638;
-        font-weight: 500;
-        font-size: 14px;
-        animation: svlSlideDown .25s ease-out;
-    }
-    @keyframes svlSlideDown { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
-
-    /* === SUCCESS-АНИМАЦИЯ === */
-    .svl-success {
-        display: none;
-        margin-top: 14px;
-        padding: 12px 16px;
-        background: linear-gradient(135deg, #ecfdf5, #d1fae5);
-        color: #065f46;
-        border-radius: 10px;
-        align-items: center;
-        gap: 12px;
-        font-weight: 600;
-        font-size: 15px;
-        animation: svlSlideDown .3s ease-out;
-    }
-    .svl-success.show { display: flex; }
-    .svl-success svg circle { stroke-dasharray: 151; stroke-dashoffset: 151; animation: svlDraw .5s .1s forwards ease-out; }
-    .svl-success svg path { stroke-dasharray: 60; stroke-dashoffset: 60; animation: svlDraw .4s .5s forwards ease-out; }
-    @keyframes svlDraw { to { stroke-dashoffset: 0; } }
-
-    /* === SPARKLES === */
-    .svl-sparkles { position: absolute; pointer-events: none; inset: 0; overflow: visible; }
-    .svl-sparkle {
-        position: absolute;
-        font-size: 20px;
-        opacity: 0;
-        animation: svlSparkle 1.2s ease-out forwards;
-    }
-    @keyframes svlSparkle {
-        0%   { opacity: 0; transform: translate(0,0) scale(.3) rotate(0deg); }
-        20%  { opacity: 1; }
-        100% { opacity: 0; transform: translate(var(--svl-tx, 60px), var(--svl-ty, -80px)) scale(1.2) rotate(180deg); }
-    }
-    .svl-content-protector { transition: opacity .5s; }
-    .svl-public-teaser {
-        margin: 0 auto 16px;
-        padding: 14px 18px;
-        background: linear-gradient(135deg, #fffaf0, #fdf4dd);
-        border-left: 4px solid #d97706;
-        border-radius: 0 8px 8px 0;
-        font-size: 15px;
-        line-height: 1.6;
-        color: #3d2817;
-        box-shadow: 0 2px 6px rgba(75,46,16,.08);
-    }
-    .svl-public-teaser p { margin: 0 0 10px; }
-    .svl-public-teaser p:last-child { margin: 0; }
-    .svl-wrapper.svl-is-unlocked .svl-public-teaser { display: none; }
-    @media (max-width: 520px) {
-        .svl-row { flex-direction: column; }
-        .svl-subscribe, .svl-subscribe .svl-sub-toggle { width: 100%; }
-        .svl-sub-menu { left: 0; right: 0; }
-    }
-    ';
-    wp_register_style('svl-front', false, array(), SVL_VERSION);
-    wp_enqueue_style('svl-front');
-    wp_add_inline_style('svl-front', $css);
-    if (function_exists('svl_pro_theme_css')) {
-        wp_add_inline_style('svl-front', svl_pro_theme_css());
-    }
+    wp_enqueue_style('svl-locker', plugin_dir_url(__FILE__) . SVL_LOCK_CSS, array(), SVL_VERSION);
 }
 
 // ==========================================
@@ -1841,6 +1368,36 @@ function svl_reset_locker_counter($content) {
     return $content;
 }
 
+/**
+ * «человек» / «человека» for a count of readers.
+ */
+function svl_people_word($n) {
+    $n10 = $n % 10;
+    $n100 = $n % 100;
+    return ($n10 >= 2 && $n10 <= 4 && ($n100 < 12 || $n100 > 14)) ? 'человека' : 'человек';
+}
+
+/**
+ * Inline icons of the lock, sized by their attributes so they never grow with the column.
+ * lock and check: Material Icons (Apache License 2.0); telegram: Simple Icons (CC0).
+ */
+function svl_lock_icon($name, $size) {
+    $paths = array(
+        'lock'     => 'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z',
+        'check'    => 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z',
+        'telegram' => 'M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z',
+    );
+    if (!isset($paths[$name])) {
+        return '';
+    }
+    return sprintf(
+        '<svg class="svl-icon svl-icon-%1$s" width="%2$d" height="%2$d" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="%3$s"/></svg>',
+        esc_attr($name),
+        (int) $size,
+        esc_attr($paths[$name])
+    );
+}
+
 add_shortcode('vip_locker', 'svl_render_locker');
 
 function svl_render_locker($atts, $content = null) {
@@ -1853,15 +1410,12 @@ function svl_render_locker($atts, $content = null) {
         'seo_desc'  => '', // Override meta description
         'keywords'  => '', // Keywords
         'theme'     => svl_opt('svl_theme') ?: 'cream',
-        'garland'   => svl_opt('svl_garland_enabled') ? '1' : '1', // 1 — показывать, 0 — нет
-        'garland_url' => '', // переопределение URL гирлянды
+        // Accepted for old articles; the 4.1 lock draws no garland.
+        'garland'   => '1',
+        'garland_url' => '',
     ), $atts);
-    // Безопасность темы: только из белого списка
-    $valid_themes = array_keys(svl_pro_themes());
-    $theme = in_array($atts['theme'], $valid_themes, true) ? $atts['theme'] : 'cream';
-    $show_garland = (string) $atts['garland'] !== '0' && (string) $atts['garland'] !== 'false';
-    $garland_url = $show_garland ? svl_resolve_garland_url($atts['garland_url']) : '';
-    if ($show_garland && !$garland_url) $garland_url = svl_garland_svg_fallback();
+    // Only a known theme reaches the class name; retired themes map onto the current ones.
+    $theme = svl_pro_theme_key($atts['theme']);
 
     // Регистрируем данные панели в SEO-модуле (для контекста и paywall разметки)
     if (function_exists('svl_seo_register_panel')) {
@@ -1901,8 +1455,6 @@ function svl_render_locker($atts, $content = null) {
     wp_enqueue_script('jquery');
     svl_enqueue_front_styles();
 
-    $ui_asset_url = plugin_dir_url(__FILE__) . 'assets/img/';
-
     // --- НАЧАЛО БУФЕРИЗАЦИИ ---
     // Это решает проблему "выпадающих" шорткодов, которые делают echo.
     // Также прогоняем контент через фильтры the_content (без wpautop/shortcode-unautop повторно),
@@ -1928,6 +1480,16 @@ function svl_render_locker($atts, $content = null) {
         $teaser_html = '<div class="svl-public-teaser" itemprop="description">' . wp_kses_post(wpautop($atts['teaser'])) . '</div>';
     }
 
+    // Social proof: unlocks of this code, shown from five readers on.
+    $stats_arr  = get_option('svl_locker_stats', array());
+    $unlock_cnt = isset($stats_arr[$correct_code]) ? (int) $stats_arr[$correct_code] : 0;
+    $boosty_url = svl_opt('svl_boosty_url') ?: SVL_BOOSTY_URL;
+    $title_id   = $locker_id . '-title';
+    $code_id    = $locker_id . '-code';
+    $new_tab    = '<span class="svl-sr"> (откроется в новой вкладке)</span>';
+
+    // The class names the footer script and svl-magic.php look for stay: svl-form-container, svl-body,
+    // svl-input(-wrap), svl-btn-submit, svl-btn-label/-loader, svl-error, svl-success, svl-content-protector.
     ob_start();
     ?>
     <div class="svl-wrapper svl-theme-<?php echo esc_attr($theme); ?>" id="<?php echo esc_attr($locker_id); ?>" data-nonce="<?php echo esc_attr($nonce); ?>" data-post-id="<?php echo esc_attr($locker_post); ?>" data-index="<?php echo esc_attr($locker_index); ?>">
@@ -1935,119 +1497,55 @@ function svl_render_locker($atts, $content = null) {
 
         <?php echo $teaser_html; ?>
 
-        <div class="svl-form-container svl-card">
-            <div class="svl-body">
-                <div class="svl-paywall-heading">
-                    <span class="svl-paywall-heading-icon" aria-hidden="true">
-                        <img src="<?php echo esc_url($ui_asset_url . 'subscription-shield.svg'); ?>" alt="">
-                    </span>
-                    <div>
-                        <p class="svl-paywall-kicker">Доступ по подписке</p>
-                        <p class="svl-message">Статья доступна на Boosty и Tribute</p>
-                        <p class="svl-paywall-note">Ваша поддержка помогает выпускать новые гайды и мета-отчёты.</p>
-                    </div>
+        <section class="svl-form-container svl-card" aria-labelledby="<?php echo esc_attr($title_id); ?>">
+            <div class="svl-paywall-head">
+                <p class="svl-paywall-kicker"><?php echo svl_lock_icon('lock', 14); ?>VIP-раздел</p>
+                <p class="svl-message" id="<?php echo esc_attr($title_id); ?>">Дальше — материал для подписчиков</p>
+                <p class="svl-paywall-note">Статья открыта подписчикам Boosty и Tribute. Ваша поддержка помогает выпускать новые гайды и мета-отчёты.</p>
+                <div class="svl-paywall-cta">
+                    <a class="svl-subscribe-cta svl-btn" href="<?php echo esc_url($boosty_url); ?>" target="_blank" rel="noopener noreferrer">Оформить подписку<?php echo $new_tab; ?></a>
+                    <span class="svl-paywall-cta-note">на Boosty</span>
                 </div>
+            </div>
 
-                <a
-                    class="svl-bot-login"
-                    href="<?php echo esc_url(SVL_AUTH_BOT_URL); ?>"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                >
-                    <span class="svl-brand-icon svl-brand-icon-telegram" aria-hidden="true">
-                        <img src="<?php echo esc_url($ui_asset_url . 'telegram.svg'); ?>" alt="">
-                    </span>
-                    <span class="svl-bot-login-copy">
-                        <strong>Войти через Telegram</strong>
-                        <small>Бот автоматически откроет доступ к статье</small>
-                    </span>
-                    <span class="svl-bot-login-arrow" aria-hidden="true">→</span>
-                </a>
-
-                <?php $bo = svl_opt('svl_boosty_url') ?: SVL_BOOSTY_URL; ?>
-                <a
-                    href="<?php echo esc_url($bo); ?>"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="svl-subscribe-cta"
-                >
-                    <img
-                        src="<?php echo esc_url($ui_asset_url . 'subscribe-cta.png'); ?>"
-                        alt="Оформить подписку"
-                        width="365"
-                        height="71"
-                    >
-                </a>
-
-                <div class="svl-code-panel">
-                    <div class="svl-code-panel-heading">
-                        <span class="svl-code-panel-icon" aria-hidden="true">
-                            <img src="<?php echo esc_url($ui_asset_url . 'key-round.svg'); ?>" alt="">
-                        </span>
-                        <span>Есть код доступа?</span>
+            <div class="svl-body">
+                <div class="svl-access">
+                    <div class="svl-access-item">
+                        <p class="svl-access-label">Уже подписаны?</p>
+                        <a class="svl-bot-login" href="<?php echo esc_url(SVL_AUTH_BOT_URL); ?>" target="_blank" rel="noopener noreferrer"><?php echo svl_lock_icon('telegram', 20); ?><span>Войти через Telegram</span><?php echo $new_tab; ?></a>
+                        <p class="svl-access-hint">Бот автоматически откроет доступ к статье.</p>
                     </div>
-
-                    <div class="svl-code-panel-body">
-                        <div class="svl-input-wrap">
-                            <svg class="svl-lock-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-                            <path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm0 2a3 3 0 0 1 3 3v3H9V7a3 3 0 0 1 3-3zm0 9a2 2 0 0 1 1 3.732V18a1 1 0 1 1-2 0v-1.268A2 2 0 0 1 12 13z"/>
-                            </svg>
-                            <input type="text" class="svl-input" placeholder="Введите код доступа" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Код доступа">
-                            <span class="svl-input-len" aria-hidden="true"></span>
-                        </div>
-
-                        <div class="svl-row">
+                    <div class="svl-access-item svl-code-panel">
+                        <label class="svl-access-label" for="<?php echo esc_attr($code_id); ?>">Есть код доступа?</label>
+                        <div class="svl-code-row">
+                            <div class="svl-input-wrap">
+                                <input type="text" class="svl-input" id="<?php echo esc_attr($code_id); ?>" placeholder="Введите код" autocomplete="off" autocapitalize="off" spellcheck="false">
+                            </div>
                             <button type="button" class="svl-btn svl-btn-primary svl-btn-submit">
-                                <span class="svl-btn-label">Разблокировать статью</span>
+                                <span class="svl-btn-label">Открыть</span>
                                 <span class="svl-btn-loader" aria-hidden="true"></span>
                             </button>
                         </div>
                     </div>
                 </div>
 
-                <details class="svl-why">
-                    <summary>
-                        <span class="svl-why-icon" aria-hidden="true">
-                            <img src="<?php echo esc_url($ui_asset_url . 'info.svg'); ?>" alt="">
-                        </span>
-                        <span>Почему нужна платная подписка?</span>
-                    </summary>
-                    <div class="svl-why-body">
-                        <p>Подписка помогает команде выпускать <strong>гайды, мета-отчёты и новости</strong>, искать сильные колоды и поддерживать русскоязычное сообщество Hearthstone.</p>
-                        <p class="svl-why-thanks">Спасибо, что помогаете проекту развиваться.</p>
-                    </div>
-                </details>
+                <div class="svl-error" role="alert">Неверный код. Проверьте правильность ввода.</div>
+                <div class="svl-success" role="status"><?php echo svl_lock_icon('check', 22); ?><span>Доступ открыт</span></div>
 
-                <?php
-                // Социальное доказательство — счётчик разблокировок (показываем только если ≥ 5)
-                $stats_arr = get_option('svl_locker_stats', array());
-                $unlock_cnt = isset($stats_arr[$correct_code]) ? intval($stats_arr[$correct_code]) : 0;
-                if ($unlock_cnt >= 5): ?>
-                    <div class="svl-social-proof">
-                        <span class="svl-social-proof-icon" aria-hidden="true">
-                            <img src="<?php echo esc_url($ui_asset_url . 'users-round.svg'); ?>" alt="">
-                        </span>
-                        <span>Уже разблокировали <strong><?php echo number_format_i18n($unlock_cnt); ?></strong> <?php
-                            $n10 = $unlock_cnt % 10; $n100 = $unlock_cnt % 100;
-                            if ($n10 === 1 && $n100 !== 11) echo 'человек';
-                            elseif ($n10 >= 2 && $n10 <= 4 && ($n100 < 12 || $n100 > 14)) echo 'человека';
-                            else echo 'человек';
-                        ?></span>
-                    </div>
-                <?php endif; ?>
-
-                <div class="svl-error" role="alert">⚠️ Неверный код. Проверьте правильность ввода.</div>
-                <div class="svl-success" role="status" aria-hidden="true">
-                    <svg viewBox="0 0 52 52" width="40" height="40"><circle cx="26" cy="26" r="24" fill="none" stroke="#10b981" stroke-width="3"/><path d="M14 27l8 8 16-18" fill="none" stroke="#10b981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    <span>Доступ открыт!</span>
+                <div class="svl-paywall-foot">
+                    <details class="svl-why">
+                        <summary>Почему нужна платная подписка?</summary>
+                        <div class="svl-why-body">
+                            <p>Подписка помогает команде выпускать <strong>гайды, мета-отчёты и новости</strong>, искать сильные колоды и поддерживать русскоязычное сообщество Hearthstone.</p>
+                            <p>Спасибо, что помогаете проекту развиваться.</p>
+                        </div>
+                    </details>
+                    <?php if ($unlock_cnt >= 5): ?>
+                        <p class="svl-social-proof">Уже разблокировали <strong><?php echo esc_html(number_format_i18n($unlock_cnt)); ?></strong> <?php echo esc_html(svl_people_word($unlock_cnt)); ?></p>
+                    <?php endif; ?>
                 </div>
-                <div class="svl-sparkles" aria-hidden="true"></div>
             </div>
-
-            <?php if ($show_garland && $garland_url): ?>
-                <div class="svl-garland" role="presentation" style="background-image: url('<?php echo esc_url($garland_url); ?>');"></div>
-            <?php endif; ?>
-        </div>
+        </section>
 
         <div class="svl-content-protector" style="display: none !important;">
             <div class="svl-inner-content"></div>
@@ -2214,7 +1712,7 @@ function svl_footer_scripts() {
                     } else {
                         setLoading(false);
                         showError(res.reason === 'rate'
-                            ? '⚠️ Слишком много попыток. Попробуйте через 15 минут.'
+                            ? 'Слишком много попыток. Попробуйте через 15 минут.'
                             : '');
                     }
                 });
@@ -2260,8 +1758,9 @@ function svl_footer_scripts() {
                     inputWrap.classList.add('svl-shake');
                     setTimeout(function(){ inputWrap.classList.remove('svl-shake'); }, 700);
                 }
-                // Анимация тряски input
-                input.animate([
+                // Анимация тряски input (не для тех, кто просил меньше движения)
+                var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                if (!calm && input.animate) input.animate([
                     { transform: 'translateX(0)' },
                     { transform: 'translateX(-8px)' },
                     { transform: 'translateX(8px)' },
