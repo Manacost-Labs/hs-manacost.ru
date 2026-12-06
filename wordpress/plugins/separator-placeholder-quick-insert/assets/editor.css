@@ -1,5 +1,8 @@
 .spqi-modal .components-modal__content { min-height: 360px; }
 
+/* Custom sections add tabs; let them wrap instead of overflowing the modal. */
+.spqi-tabs .components-tab-panel__tabs { flex-wrap: wrap; }
+
 .spqi-desc {
 	margin: 8px 0 12px;
 	padding: 10px 12px;

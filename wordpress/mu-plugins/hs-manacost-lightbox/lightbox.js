@@ -67,6 +67,7 @@
   let activeIndex = 0;
   let opener = null;
   let pointerStart = null;
+  let shownOriginal = null;
   const preloadedSources = new Set();
 
   function safeUrl(value) {
@@ -194,6 +195,7 @@
         <h2 class="hs-lightbox__title" id="hs-lightbox-title"></h2>
         <div class="hs-lightbox__toolbar">
           <span class="hs-lightbox__counter" aria-live="polite"></span>
+          <span class="hs-lightbox__tools"></span>
           <a class="hs-lightbox__original" target="_blank" rel="noopener">${icon('M14 3h7v7m0-7-9 9M5 5h5M5 5v14h14v-5')}<span class="hs-lightbox__original-label"></span></a>
           <button class="hs-lightbox__control hs-lightbox__close" type="button">${icon('M6 6l12 12M18 6 6 18')}</button>
         </div>
@@ -225,6 +227,7 @@
       previous: element.querySelector('.hs-lightbox__previous'),
       stage: element.querySelector('.hs-lightbox__stage'),
       title: element.querySelector('.hs-lightbox__title'),
+      tools: element.querySelector('.hs-lightbox__tools'),
     };
     nodes.title.textContent = messages.title;
     nodes.close.setAttribute('aria-label', messages.close);
@@ -247,8 +250,19 @@
       if (event.target === nodes.stage) closeDialog();
     });
     element.addEventListener('cancel', event => {
+      // A tool with its own keys (an open list) takes the first close request (Escape, Android back) and
+      // closes itself. A repeated request the browser marks non-cancelable closes the viewer as usual.
+      if (event.cancelable && document.activeElement?.closest?.('[data-hs-lightbox-own-keys]')) {
+        event.preventDefault();
+        announce('cancel', { tools: dialogNodes.tools });
+        return;
+      }
       event.preventDefault();
       closeDialog();
+    });
+    // Whatever closed the dialog (closeDialog() or the browser itself), the page comes back.
+    element.addEventListener('close', () => {
+      if (!element.open) restorePage();
     });
     element.addEventListener('click', event => {
       if (event.target === element) closeDialog();
@@ -275,8 +289,23 @@
     });
   }
 
+  // The page copy of the shown image steps aside, so a picture that cannot be
+  // enlarged (a 760×100 separator) is not seen twice under the light backdrop.
+  function markOriginal(image) {
+    if (shownOriginal === image) return;
+    shownOriginal?.removeAttribute('data-hs-lightbox-shown');
+    shownOriginal = image || null;
+    shownOriginal?.setAttribute('data-hs-lightbox-shown', 'true');
+  }
+
+  // Extensions (e.g. admin-only tools) follow the viewer through these events.
+  function announce(type, detail) {
+    dialog.dispatchEvent(new CustomEvent(`hs-lightbox:${type}`, { bubbles: true, detail }));
+  }
+
   function renderItem() {
     const item = activeItems[activeIndex];
+    markOriginal(item.image);
     const hasGallery = activeItems.length > 1;
     dialogNodes.counter.textContent = hasGallery ? formatCount(activeIndex + 1, activeItems.length) : '';
     dialogNodes.previous.hidden = !hasGallery;
@@ -303,6 +332,7 @@
     };
     dialogNodes.image.src = item.source;
     if (dialogNodes.image.complete && dialogNodes.image.naturalWidth > 0) dialogNodes.image.onload();
+    announce('show', { image: item.image, source: item.source, alt: item.alt, tools: dialogNodes.tools });
   }
 
   function showRelative(offset) {
@@ -376,14 +406,20 @@
     opener = trigger;
     dialogNodes.title.textContent = trigger.dataset.hsLightboxTitle || messages.title;
     dialogNodes.counter.textContent = '';
+    markOriginal(null);
     documentRoot.dataset.hsLightboxOpen = 'true';
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', '');
     dialogNodes.close.focus({ preventScroll: true });
+    announce('show', { image: null, source: '', alt: '', tools: dialogNodes.tools });
     return true;
   }
 
   function restorePage() {
+    // Safe twice: closeDialog() restores at once, the dialog's `close` event follows.
+    if (documentRoot.dataset.hsLightboxOpen !== 'true') return;
+    markOriginal(null);
+    announce('close', { tools: dialogNodes.tools });
     delete documentRoot.dataset.hsLightboxOpen;
     dialog.classList.remove('is-pair');
     dialogNodes.pair.replaceChildren();
@@ -427,6 +463,8 @@
   document.addEventListener('click', interceptActivation, true);
   document.addEventListener('keydown', event => {
     if (dialog?.hasAttribute('open')) {
+      // An open extension panel (e.g. a list of choices) handles its own keys.
+      if (event.target instanceof Element && event.target.closest('[data-hs-lightbox-own-keys]')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         closeDialog();
