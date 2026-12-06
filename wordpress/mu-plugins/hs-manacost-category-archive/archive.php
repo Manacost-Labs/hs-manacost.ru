@@ -1,6 +1,6 @@
 <?php
 /**
- * Category pages: template switch, «Популярные» order, assets and cache hooks.
+ * Category and tag pages: template switch, «Популярные» order, assets and cache hooks.
  *
  * @package HSManacost
  */
@@ -8,7 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Replaces the Newspaper category template with the Manacost header and article list.
+ * Replaces the Newspaper category and tag templates with the Manacost header and article list.
  *
  * Kill switch: define( 'HS_CATEGORY_ARCHIVE_DISABLED', true ) in wp-config.php.
  */
@@ -47,7 +47,7 @@ final class HS_Category_Archive {
 		if ( defined( 'HS_CATEGORY_ARCHIVE_DISABLED' ) && HS_CATEGORY_ARCHIVE_DISABLED ) {
 			return;
 		}
-		// After tdc_template_include (99), which hands category.php to the Standard Pack.
+		// After tdc_template_include (99), which hands category.php and tag.php to the Standard Pack.
 		add_filter( 'template_include', array( self::class, 'template' ), 100 );
 		add_action( 'pre_get_posts', array( self::class, 'order' ) );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
@@ -60,7 +60,7 @@ final class HS_Category_Archive {
 	}
 
 	/**
-	 * Use our template for category archives.
+	 * Use our template for category and tag archives.
 	 *
 	 * @param string $template Template chosen so far.
 	 */
@@ -68,18 +68,18 @@ final class HS_Category_Archive {
 		return self::is_request() ? __DIR__ . '/template.php' : $template;
 	}
 
-	/** Whether the current request is a category page this plugin renders. */
+	/** Whether the current request is a category or tag page this plugin renders. */
 	public static function is_request(): bool {
-		return is_category() && ! is_feed() && get_queried_object() instanceof WP_Term;
+		return ( is_category() || is_tag() ) && ! is_feed() && get_queried_object() instanceof WP_Term;
 	}
 
 	/**
-	 * «Популярные» sorts the main category query by the Newspaper view counter.
+	 * «Популярные» sorts the main category or tag query by the Newspaper view counter.
 	 *
 	 * @param WP_Query $query Query.
 	 */
 	public static function order( WP_Query $query ): void {
-		if ( is_admin() || ! $query->is_main_query() || ! $query->is_category() || self::POPULAR !== self::sort() ) {
+		if ( is_admin() || ! $query->is_main_query() || ! ( $query->is_category() || $query->is_tag() ) || self::POPULAR !== self::sort() ) {
 			return;
 		}
 		$query->set( 'meta_key', HS_Category_Archive_Data::VIEWS_META ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- explicit opt-in sort on one archive page.
@@ -131,10 +131,10 @@ final class HS_Category_Archive {
 
 	/** Whether this page repeats another one: «Популярные» order, or a hub filter or deeper page. */
 	private static function is_variant(): bool {
-		return ( is_category() && self::POPULAR === self::sort() ) || HS_Category_Archive_Hubs::is_variant();
+		return ( ( is_category() || is_tag() ) && self::POPULAR === self::sort() ) || HS_Category_Archive_Hubs::is_variant();
 	}
 
-	/** Scoped stylesheet and the «Показать ещё» script, only on category and hub pages. */
+	/** Scoped stylesheet and the «Показать ещё» script, only on category, tag and hub pages. */
 	public static function enqueue(): void {
 		if ( ! self::is_request() && ! HS_Category_Archive_Hubs::is_request() && ! HS_Category_Archive_Top_Decks::is_request() ) {
 			return;
@@ -186,16 +186,37 @@ final class HS_Category_Archive {
 			// The main query counts exactly what the list shows.
 			$page['stats']['total'] = (int) $wp_query->found_posts;
 		}
-		$class = HS_Category_Archive_Data::class_key( $term );
+		return $page + self::heading( $term, (int) $page['stats']['total'], $page['crest_base'] );
+	}
 
-		return $page + array(
-			'title'       => $term->name,
-			'description' => trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( term_description( $term->term_id ) ) ) ),
+	/**
+	 * Title, description, breadcrumbs, crest, tabs and layout of a category or tag page.
+	 *
+	 * @param WP_Term $term       Category or tag.
+	 * @param int     $total      Posts in the listing.
+	 * @param string  $crest_base Crest directory URL.
+	 * @return array<string, mixed>
+	 */
+	public static function heading( WP_Term $term, int $total, string $crest_base ): array {
+		$tag         = HS_Category_Archive_Data::is_tag( $term );
+		$name        = html_entity_decode( $term->name, ENT_QUOTES, 'UTF-8' );
+		$description = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( term_description( $term->term_id ) ) ) );
+		$class       = HS_Category_Archive_Data::class_key( $term );
+		$heading     = array(
+			'title'       => $name,
+			'description' => $description,
 			'crumbs'      => HS_Category_Archive_Data::crumbs( $term ),
-			'crest'       => '' !== $class ? $page['crest_base'] . $class . '.webp' : '',
-			'tabs'        => HS_Category_Archive_Data::tabs( $term, $page['stats']['total'] ),
+			'crest'       => '' !== $class ? $crest_base . $class . '.webp' : '',
+			'tabs'        => HS_Category_Archive_Data::tabs( $term, $total ),
 			'sidebar'     => self::has_sidebar( $term ),
 		);
+		if ( $tag ) {
+			// Tags are often lower case («видео») and have no description in WordPress.
+			$heading['title']       = mb_strtoupper( mb_substr( $name, 0, 1 ) ) . mb_substr( $name, 1 );
+			$heading['description'] = '' !== $description ? $description : 'Все материалы с тегом «' . $name . '».';
+			$heading['empty']       = 'С этим тегом пока нет материалов.';
+		}
+		return $heading;
 	}
 
 	/**
@@ -303,14 +324,17 @@ final class HS_Category_Archive {
 	}
 
 	/**
-	 * Whether the rubric keeps the theme sidebar (VIP is set to «no sidebar» in Newspaper).
+	 * Whether the rubric or tag keeps the theme sidebar (VIP is set to «no sidebar» in Newspaper).
 	 *
-	 * @param WP_Term $term Category.
+	 * @param WP_Term $term Category or tag.
 	 */
 	private static function has_sidebar( WP_Term $term ): bool {
-		// Newspaper keeps both the per-rubric and the global setting in its td_011 option.
-		$options  = get_option( 'td_011' );
-		$options  = is_array( $options ) ? $options : array();
+		// Newspaper keeps both the per-rubric and the global settings in its td_011 option; tags have one global setting.
+		$options = get_option( 'td_011' );
+		$options = is_array( $options ) ? $options : array();
+		if ( HS_Category_Archive_Data::is_tag( $term ) ) {
+			return 'no_sidebar' !== (string) ( $options['tds_tag_sidebar_pos'] ?? '' );
+		}
 		$position = (string) ( $options['category_options'][ $term->term_id ]['tdc_sidebar_pos'] ?? '' );
 		if ( '' === $position ) {
 			$position = (string) ( $options['tds_category_sidebar_pos'] ?? '' );

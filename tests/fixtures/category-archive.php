@@ -19,6 +19,9 @@ function apply_filters( $hook, $value, ...$args ) { return isset( $GLOBALS['filt
 function wp_unslash( $v ) { return $v; }
 function sanitize_key( $v ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $v ) ); }
 function is_category() { return $GLOBALS['is_category'] ?? true; }
+function is_tag() { return $GLOBALS['is_tag'] ?? false; }
+function term_description( $id ) { return $GLOBALS['term_desc'][ $id ] ?? ''; }
+function plugin_dir_url( $file ) { return 'https://example.test/p/'; }
 function is_page( $slugs = '' ) { return false; }
 function is_feed() { return false; }
 function get_transient( $k ) { return $GLOBALS['transients'][ $k ] ?? false; }
@@ -53,7 +56,7 @@ $T = array(
 $GLOBALS['T'] = $T;
 function get_term( $id, $tax = '' ) { return $GLOBALS['T'][ (int) $id ] ?? null; }
 function get_ancestors( $id, $type, $res ) { $out = array(); $t = $GLOBALS['T'][ $id ] ?? null; while ( $t && $t->parent ) { $out[] = $t->parent; $t = $GLOBALS['T'][ $t->parent ] ?? null; } return $out; }
-function get_term_link( $t ) { return 'https://example.test/category/' . $t->slug . '/'; }
+function get_term_link( $t ) { return 'https://example.test/' . ( 'post_tag' === $t->taxonomy ? 'tag' : 'category' ) . '/' . $t->slug . '/'; }
 function get_terms( $args ) {
 	$out = array();
 	foreach ( $GLOBALS['T'] as $t ) {
@@ -65,9 +68,17 @@ function get_terms( $args ) {
 	return $out;
 }
 class FakeDb {
-	public $posts = 'wp_posts'; public $term_relationships = 'wp_tr'; public $term_taxonomy = 'wp_tt'; public $queries = 0;
+	public $posts = 'wp_posts'; public $term_relationships = 'wp_tr'; public $term_taxonomy = 'wp_tt'; public $queries = 0; public $tag_queries = 0;
 	public function prepare( $sql, ...$args ) { return array( $sql, $args ); }
-	public function get_col( $q ) { $this->queries++; return array( '2238', '2104', '1591', '14' ); }
+	public function get_col( $q ) {
+		if ( str_contains( $q[0], "'post_tag'" ) ) {
+			$this->tag_queries++;
+			// Rubrics of the tag's posts, most shared first; tag 4311 has no posts.
+			return 4311 === $q[1][0] ? array() : array( '7', '8', '2006', '13', '2337', '18', '14', '1591' );
+		}
+		$this->queries++;
+		return array( '2238', '2104', '1591', '14' );
+	}
 }
 $GLOBALS['wpdb'] = new FakeDb();
 $GLOBALS['T'][2104] = new WP_Term( 2104, 'Новости дополнений', 'new-dopolnenie', 0, 767 );
@@ -207,7 +218,8 @@ HS_Category_Archive_Data::forget_post( 5 );
 check( array( 'hs_cat_stats_26' ) === array_keys( $GLOBALS['transients'] ), 'forget_post drops child and parent counters' );
 
 // Sidebar follows Newspaper settings: VIP is «no sidebar», other rubrics inherit the global value.
-function get_option( $name ) { return 'td_011' === $name ? array( 'tds_category_sidebar_pos' => '', 'category_options' => array( 2006 => array( 'tdc_sidebar_pos' => 'no_sidebar' ) ) ) : false; }
+function get_option( $name ) { return 'td_011' === $name ? array( 'tds_category_sidebar_pos' => '', 'tds_tag_sidebar_pos' => $GLOBALS['tag_sidebar'] ?? '', 'category_options' => array( 2006 => array( 'tdc_sidebar_pos' => 'no_sidebar' ) ) ) : false; }
+function wp_get_post_tags( $id, $args ) { return array( 4310 ); }
 $has_sidebar = new ReflectionMethod( HS_Category_Archive::class, 'has_sidebar' );
 check( false === $has_sidebar->invoke( null, $T[2006] ) && true === $has_sidebar->invoke( null, $T[26] ), 'sidebar settings' );
 
@@ -304,5 +316,60 @@ check( '' === HS_Category_Archive_View::aside( $decks, 'https://example.test/p/c
 foreach ( HS_Category_Archive_Hub_Decks::CLASSES as $class ) {
 	check( in_array( $class, HS_Category_Archive_Data::CLASSES, true ), 'deck class maps to a crest: ' . $class );
 }
+
+// Tag pages: the category design; the tabs are the rubrics the tag's posts are filed under (cached),
+// the art follows the top rubric, a tag never takes a class crest from a matching slug.
+$tag = new WP_Term( 4310, 'truebench <b>', 'truebench', 0, 3 );
+$tag->taxonomy = 'post_tag';
+check( 'brann' === HS_Category_Archive_Data::art_key( $tag ), 'tag art follows its top rubric: ' . HS_Category_Archive_Data::art_key( $tag ) );
+$lonely = new WP_Term( 4311, 'пусто', 'pusto', 0, 0 );
+$lonely->taxonomy = 'post_tag';
+check( 'heroes' === HS_Category_Archive_Data::art_key( $lonely ) && array() === HS_Category_Archive_Data::tabs( $lonely, 0 ), 'tag without rubrics: hero line-up, no tabs' );
+$queries = $GLOBALS['wpdb']->tag_queries;
+$tabs    = HS_Category_Archive_Data::tabs( $tag, 3 );
+check( array( 'Все', 'Гайды и статьи по Hearthstone', 'Vip Раздел', 'Интересные и Фан-колоды', 'Рыцарь смерти', 'Маг', 'Воин' ) === array_column( $tabs, 'label' ), 'tag tabs: ' . implode( ',', array_column( $tabs, 'label' ) ) );
+check( $tabs[0]['current'] && 3 === $tabs[0]['count'] && 'https://example.test/tag/truebench/' === $tabs[0]['url'], 'tag is «Все»' );
+check( 1 === count( array_filter( $tabs, fn( $t ) => $t['current'] ) ) && array( 'deathknight', 'mage', 'warrior' ) === array_values( array_filter( array_column( $tabs, 'crest' ) ) ), 'class rubrics as crests, nothing else current' );
+check( 'https://example.test/category/gajdy-hearthstone/' === $tabs[1]['url'] && 3911 === $tabs[1]['count'], 'rubric tabs link to the rubric' );
+check( $queries === $GLOBALS['wpdb']->tag_queries, 'tag rubrics are cached' );
+check( array( 'Главная', 'Тег «truebench <b>»' ) === array_column( HS_Category_Archive_Data::crumbs( $tag ), 'label' ) && '' === HS_Category_Archive_Data::crumbs( $tag )[1]['url'], 'tag crumbs' );
+$mage_tag = new WP_Term( 4312, 'маг', 'mage-hearthstone', 0, 5 );
+$mage_tag->taxonomy = 'post_tag';
+check( '' === HS_Category_Archive_Data::class_key( $mage_tag ), 'a tag with a class rubric slug is not a class rubric' );
+// Legacy shared term IDs: a tag with the ID of a child rubric must not pick up that rubric's parents.
+$shared_tag = new WP_Term( 2267, 'герои', 'geroi', 0, 5 );
+$shared_tag->taxonomy = 'post_tag';
+check( array() === HS_Category_Archive_Data::ancestors( $shared_tag ) && 2 === count( HS_Category_Archive_Data::crumbs( $shared_tag ) ), 'a tag has no parent rubrics' );
+
+// Tag header: capitalised title, a description even without one in WordPress, tag counters apart from rubric counters.
+$GLOBALS['term_desc'] = array( 26 => '<p>Новостная  лента</p>' );
+$heading = HS_Category_Archive::heading( $tag, 3, 'https://example.test/p/crests/' );
+check( 'Truebench <b>' === $heading['title'] && 'Все материалы с тегом «truebench <b>».' === $heading['description'] && '' === $heading['crest'], 'tag heading: ' . json_encode( $heading, JSON_UNESCAPED_UNICODE ) );
+check( 'С этим тегом пока нет материалов.' === $heading['empty'] && true === $heading['sidebar'] && 'Все' === $heading['tabs'][0]['label'], 'tag empty text, sidebar and tabs' );
+$heading = HS_Category_Archive::heading( $T[26], 1514, 'https://example.test/p/crests/' );
+check( 'Новости' === $heading['title'] && 'Новостная лента' === $heading['description'] && ! isset( $heading['empty'] ), 'rubric heading unchanged' );
+check( 'https://example.test/p/crests/mage.webp' === HS_Category_Archive::heading( $T[13], 198, 'https://example.test/p/crests/' )['crest'], 'class rubric keeps its crest' );
+$GLOBALS['tag_sidebar'] = 'no_sidebar';
+check( false === HS_Category_Archive::heading( $tag, 3, '' )['sidebar'] && true === HS_Category_Archive::heading( $T[26], 1, '' )['sidebar'], 'tag sidebar follows the Newspaper tag setting' );
+unset( $GLOBALS['tag_sidebar'] );
+$GLOBALS['transients']['hs_tag_stats_4310'] = array( 'total' => 3, 'recent' => 0, 'latest' => $now );
+$GLOBALS['transients']['hs_cat_stats_4310'] = array( 'total' => 999, 'recent' => 9, 'latest' => 1 );
+check( 3 === HS_Category_Archive_Data::stats( $tag )['total'], 'tag counters have their own cache key' );
+$GLOBALS['transients'] = array( 'hs_tag_stats_4310' => 1, 'hs_tag_rubrics_4310' => array(), 'hs_tag_stats_99' => 1 );
+HS_Category_Archive_Data::forget_post( 5 );
+check( array( 'hs_tag_stats_99' ) === array_keys( $GLOBALS['transients'] ), 'forget_post drops the counters and rubrics of the post tags' );
+
+// Tag page markup and «Популярные» on a tag.
+$tag_page = array_merge( $page, HS_Category_Archive::heading( $tag, 3, 'https://example.test/p/crests/' ), array( 'rows' => array(), 'max_pages' => 1, 'next_url' => '', 'sort' => 'new' ) );
+$head     = HS_Category_Archive_View::head( $tag_page );
+check( str_contains( $head, '<h1 class="hs-cat-head__title">Truebench &lt;b&gt;</h1>' ) && str_contains( $head, '<span aria-current="page">Тег «truebench &lt;b&gt;»</span>' ) && ! str_contains( $head, 'hs-cat-head__crest' ), 'tag head markup' );
+check( str_contains( HS_Category_Archive_View::listing( $tag_page ), 'С этим тегом пока нет материалов.' ), 'tag empty list' );
+$_GET['sort'] = 'popular';
+$GLOBALS['is_category'] = false;
+$GLOBALS['is_tag'] = true;
+check( ! empty( HS_Category_Archive::robots( array( 'index' => true ) )['noindex'] ), 'popular tag order is noindex' );
+$GLOBALS['is_tag'] = false;
+check( array( 'index' => true ) === HS_Category_Archive::robots( array( 'index' => true ) ), 'other pages keep their robots' );
+unset( $_GET['sort'], $GLOBALS['is_category'], $GLOBALS['is_tag'] );
 
 echo "PASS\n";

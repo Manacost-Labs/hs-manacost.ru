@@ -1,6 +1,6 @@
 <?php
 /**
- * Category page inside the Newspaper header, footer and sidebar.
+ * Category or tag page inside the Newspaper header, footer and sidebar.
  *
  * @package HSManacost
  */
@@ -22,7 +22,7 @@ if ( array() !== $hs_cat_page ) {
 					if ( array() !== $hs_cat_page ) {
 						echo HS_Category_Archive_View::listing( $hs_cat_page ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building.
 						$hs_cat_term          = get_queried_object();
-						$hs_cat_beginner_slug = $hs_cat_term instanceof WP_Term ? $hs_cat_term->slug : '';
+						$hs_cat_beginner_slug = $hs_cat_term instanceof WP_Term && 'category' === $hs_cat_term->taxonomy ? $hs_cat_term->slug : '';
 						$hs_cat_guide_slugs   = array_merge(
 							array( 'gajdy-hearthstone', 'top-decks-article', 'meta-game', 'polya-srazhenij', 'arena-hearthstone' ),
 							array_keys( HS_Category_Archive_Data::CLASSES )
