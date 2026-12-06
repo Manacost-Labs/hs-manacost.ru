@@ -17,6 +17,7 @@ final class HS_Page_Promos_Pages {
 	/** Dialog groups in display order. */
 	public const GROUPS = array(
 		'decks'  => 'Колоды',
+		'arena'  => 'Арена',
 		'bg'     => 'Поля сражений',
 		'topics' => 'Разделы и рубрики',
 	);
@@ -40,6 +41,16 @@ final class HS_Page_Promos_Pages {
 		'leeroy'           => array( 'leeroy-700.webp', 700, 233, 'leeroy-1400.webp', 1050, 350 ),
 		'kelthuzad'        => array( 'kelthuzad-700.webp', 700, 233, 'kelthuzad-1400.webp', 1024, 341 ),
 		'ysera'            => array( 'ysera-700.webp', 700, 233, 'ysera-1400.webp', 1018, 339 ),
+		'sylvanas'         => array( 'sylvanas-700.webp', 700, 233, 'sylvanas-1400.webp', 1068, 356 ),
+		'bg-heroes'        => array( 'bg-heroes-820.webp', 820, 315, 'bg-heroes-1640.webp', 1640, 630 ),
+	);
+
+	/**
+	 * Pages served by another plugin that may not be deployed yet: page key => a class of that plugin.
+	 * The dialog offers such a page only once its plugin runs, so an article never gets a link to a 404.
+	 */
+	public const REQUIRES = array(
+		'arena-classes' => 'HS_Arena_Class_Tiers_Page',
 	);
 
 	/**
@@ -63,7 +74,7 @@ final class HS_Page_Promos_Pages {
 		),
 		'arena'         => array(
 			'path'   => '/arena-decks/',
-			'group'  => 'decks',
+			'group'  => 'arena',
 			'label'  => 'Колоды Арены',
 			'kicker' => 'Арена',
 			'title'  => 'Колоды Арены на 12 побед',
@@ -75,7 +86,7 @@ final class HS_Page_Promos_Pages {
 		),
 		'arena-legends' => array(
 			'path'   => '/arena/legendary-groups/',
-			'group'  => 'decks',
+			'group'  => 'arena',
 			'label'  => 'Легендарные группы Арены',
 			'kicker' => 'Арена · статистика',
 			'title'  => 'Легендарные группы на Арене',
@@ -84,6 +95,18 @@ final class HS_Page_Promos_Pages {
 			'cta'    => 'Выбрать легендарку',
 			'art'    => 'kelthuzad',
 			'focus'  => 65,
+		),
+		'arena-classes' => array(
+			'path'   => '/arena/class-tier-list/',
+			'group'  => 'arena',
+			'label'  => 'Тир-лист классов Арены',
+			'kicker' => 'Арена · тир-лист',
+			'title'  => 'Тир-лист классов Арены',
+			'text'   => 'Какой класс брать на Арене: процент побед, доля забегов на 7+ побед и частота выбора по дням патча.',
+			'note'   => 'Графики и тренд по дням',
+			'cta'    => 'Выбрать класс',
+			'art'    => 'sylvanas',
+			'focus'  => 55,
 		),
 		'deck-articles' => array(
 			'path'   => '/category/top-decks-article/',
@@ -119,6 +142,18 @@ final class HS_Page_Promos_Pages {
 			'note'   => 'Новые партии каждый час',
 			'cta'    => 'Смотреть партии',
 			'art'    => 'battlegrounds',
+			'focus'  => 50,
+		),
+		'bg-hero-tiers' => array(
+			'path'   => '/battleground/heroes/',
+			'group'  => 'bg',
+			'label'  => 'Тир-лист героев Полей сражений',
+			'kicker' => 'Поля сражений · тир-лист',
+			'title'  => 'Тир-лист героев Полей сражений',
+			'text'   => 'Какого героя брать: среднее место, доля топ-1 и топ-4, частота выбора, сила героя и лучшие сборки.',
+			'note'   => 'Фильтры по рейтингу и броне',
+			'cta'    => 'Выбрать героя',
+			'art'    => 'bg-heroes',
 			'focus'  => 50,
 		),
 		'bg-timewarp'   => array(
@@ -216,6 +251,20 @@ final class HS_Page_Promos_Pages {
 	 */
 	public static function get( string $key ): ?array {
 		return self::PAGES[ $key ] ?? null;
+	}
+
+	/**
+	 * Pages the dialog may offer now: every page whose serving plugin is loaded.
+	 *
+	 * @phpstan-return array<string, Page>
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function available(): array {
+		return array_filter(
+			self::PAGES,
+			static fn ( string $key ): bool => ! isset( self::REQUIRES[ $key ] ) || class_exists( self::REQUIRES[ $key ], false ),
+			ARRAY_FILTER_USE_KEY
+		);
 	}
 
 	/**

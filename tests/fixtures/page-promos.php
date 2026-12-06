@@ -53,13 +53,14 @@ function check(bool $condition, string $message): void {
     if (!$condition) { $GLOBALS['failures'][] = $message; }
 }
 
-// The requested sections (later additions: timewarp tier list, Arena legendary groups) and the Battlegrounds videos page the design started from.
+// The requested sections (later additions: timewarp, heroes and Arena class tier lists, Arena legendary groups) and the Battlegrounds videos page the design started from.
 $expected = [
     '/hearthstone-top-decks/', '/viprazdel/', '/battleground/games/',
     '/category/polya-srazhenij/gajdy-geroi-polej-srazhenij/',
     '/category/polya-srazhenij/gajdy-po-strategijam-polej-srazhenij/',
     '/volnyj/', '/arena-decks/', '/vs-radar/', '/category/top-decks-article/', '/category/novosti/',
     '/battleground/video/', '/battleground/timewarp/', '/arena/legendary-groups/',
+    '/battleground/heroes/', '/arena/class-tier-list/',
 ];
 $paths = array_column(HS_Page_Promos_Pages::PAGES, 'path');
 sort($paths);
@@ -181,6 +182,21 @@ ob_start();
 HS_Page_Promos_Admin::dialog();
 $dialog = (string) ob_get_clean();
 check(str_starts_with(trim($dialog), '<dialog id="hs-page-promos-dialog"'), 'Dialog printed');
+// The Arena class tier list plugin is not loaded yet: its section stays out of the dialog.
+$offered = array_diff(array_keys(HS_Page_Promos_Pages::PAGES), array_keys(HS_Page_Promos_Pages::REQUIRES));
+check(array_keys(HS_Page_Promos_Pages::available()) === array_values($offered), 'Sections of plugins that are not running are held back');
+check(count($offered) === substr_count($dialog, 'name="hs-pp-page"') && !str_contains($dialog, 'value="arena-classes"') && !str_contains($dialog, '/arena/class-tier-list/'), 'One radio per offered section, none for a missing page');
+foreach (HS_Page_Promos_Pages::REQUIRES as $key => $class) {
+    check(isset(HS_Page_Promos_Pages::PAGES[$key]) && 1 === preg_match('/^HS_[A-Za-z_]+$/D', $class), "$key: requirement names a page and a plugin class");
+}
+foreach (HS_Page_Promos_Pages::GROUPS as $group => $label) {
+    check(str_contains($dialog, '<p class="hs-pp-group">' . $label . '</p>'), "Group $group is shown");
+}
+eval('final class HS_Arena_Class_Tiers_Page {}');
+ob_start();
+HS_Page_Promos_Admin::dialog();
+$dialog = (string) ob_get_clean();
+check(count(HS_Page_Promos_Pages::available()) === count(HS_Page_Promos_Pages::PAGES), 'Every section is offered once its plugin runs');
 check(count(HS_Page_Promos_Pages::PAGES) === substr_count($dialog, 'name="hs-pp-page"'), 'One radio per section');
 check(1 === substr_count($dialog, "checked='checked'") && str_contains($dialog, 'value="' . array_key_first(HS_Page_Promos_Pages::PAGES) . '"  checked=\'checked\'') && str_contains($dialog, 'value="banner" checked'), 'First section and the banner are preselected');
 check(2 * count(HS_Page_Promos_Pages::PAGES) === substr_count($dialog, '<template '), 'A template per section and layout');

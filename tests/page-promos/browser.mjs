@@ -46,7 +46,8 @@ try {
 	check(await page.locator('#hs-editor-toolbar-insert .hs-page-promos-open').count() === 1, 'Button sits in the «Вставить» menu');
 
 	await openDialog(page);
-	check(await page.locator('#hs-page-promos-dialog input[name="hs-pp-page"]').count() === 13, 'Thirteen sections to choose from');
+	// Fourteen sections while the Arena class tier list waits for its plugin, fifteen once it runs.
+	check(fixture.sections >= 14 && await page.locator('#hs-page-promos-dialog input[name="hs-pp-page"]').count() === fixture.sections, `${fixture.sections} sections to choose from`);
 	check(await page.locator('#hs-pp-preview .hs-page-promo--banner[data-hs-page="top-decks"]').count() === 1, 'Preview starts with the first section as a banner');
 	check(await page.locator('#hs-pp-preview').evaluate(node => node.inert), 'Preview links are inert');
 	check(await page.evaluate(() => document.activeElement?.matches('input[name="hs-pp-page"]:checked')), 'Focus starts on the chosen section');

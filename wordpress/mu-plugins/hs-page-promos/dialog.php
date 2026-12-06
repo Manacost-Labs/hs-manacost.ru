@@ -8,7 +8,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
-$hs_pp_first = (string) array_key_first( HS_Page_Promos_Pages::PAGES );
+$hs_pp_pages = HS_Page_Promos_Pages::available();
+$hs_pp_first = (string) array_key_first( $hs_pp_pages );
 ?>
 <dialog id="hs-page-promos-dialog" aria-labelledby="hs-pp-title" aria-describedby="hs-pp-lead">
 	<div class="hs-pp-header">
@@ -21,10 +22,15 @@ $hs_pp_first = (string) array_key_first( HS_Page_Promos_Pages::PAGES );
 	<div class="hs-pp-body">
 		<fieldset class="hs-pp-pages">
 			<legend><?php esc_html_e( 'Раздел', 'hs-page-promos' ); ?></legend>
-			<?php foreach ( HS_Page_Promos_Pages::GROUPS as $hs_pp_group => $hs_pp_group_label ) : ?>
+			<?php
+			foreach ( HS_Page_Promos_Pages::GROUPS as $hs_pp_group => $hs_pp_group_label ) :
+				if ( ! in_array( $hs_pp_group, array_column( $hs_pp_pages, 'group' ), true ) ) {
+					continue;
+				}
+				?>
 				<p class="hs-pp-group"><?php echo esc_html( $hs_pp_group_label ); ?></p>
 				<?php
-				foreach ( HS_Page_Promos_Pages::PAGES as $hs_pp_key => $hs_pp_page ) :
+				foreach ( $hs_pp_pages as $hs_pp_key => $hs_pp_page ) :
 					if ( $hs_pp_group !== $hs_pp_page['group'] ) {
 						continue;
 					}
@@ -62,7 +68,7 @@ $hs_pp_first = (string) array_key_first( HS_Page_Promos_Pages::PAGES );
 		<button type="button" class="button button-primary" id="hs-pp-insert"><?php esc_html_e( 'Вставить блок', 'hs-page-promos' ); ?></button>
 	</div>
 	<div hidden>
-		<?php foreach ( array_keys( HS_Page_Promos_Pages::PAGES ) as $hs_pp_key ) : ?>
+		<?php foreach ( array_keys( $hs_pp_pages ) as $hs_pp_key ) : ?>
 			<?php foreach ( array_keys( HS_Page_Promos_Render::LAYOUTS ) as $hs_pp_layout ) : ?>
 				<template data-page="<?php echo esc_attr( $hs_pp_key ); ?>" data-layout="<?php echo esc_attr( $hs_pp_layout ); ?>"><?php echo HS_Page_Promos_Render::html( $hs_pp_key, $hs_pp_layout ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the renderer escapes every value. ?></template>
 			<?php endforeach; ?>

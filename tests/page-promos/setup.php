@@ -96,7 +96,8 @@ if ( ! $draft || is_wp_error( $draft ) ) {
 }
 echo wp_json_encode(
 	array(
-		'draft'  => (int) $draft,
-		'author' => 'promo-author',
+		'draft'    => (int) $draft,
+		'author'   => 'promo-author',
+		'sections' => count( HS_Page_Promos_Pages::available() ),
 	)
 ) . "\n";
