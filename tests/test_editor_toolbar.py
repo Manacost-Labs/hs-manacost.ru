@@ -202,6 +202,8 @@ class EditorToolbarTest(unittest.TestCase):
         # An escaped [[hs_card …]] pairs with a later closing tag in WordPress: no lookbehind exemption.
         self.assertIn("var pattern = new RegExp('\\\\[' + tag + '(?![\\\\w-])", tips)
         self.assertNotIn("(?<!", tips)
+        # A self-closing tag after an unclosed opener does not close it.
+        self.assertIn("if (match[0].charAt(1) === '/') open = false;\n\t\t\t\telse if (!match[1]) open = true;", tips)
         # The picked card wraps the author's own words; only a safe card id goes into the shortcode.
         self.assertIn("var CARD_ID = /^[A-Za-z0-9_]{1,64}$/;", tips)
         self.assertIn("(sub && sub.attr ? ' kind=\"' + sub.key + '\"' : '')", tips)

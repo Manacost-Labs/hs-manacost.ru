@@ -401,7 +401,10 @@
 			var match;
 			var text = head.toString();
 			while ((match = pattern.exec(text))) {
-				open = match[0].charAt(1) !== '/' && !match[1];
+				// A closing tag ends the open one; a self-closing tag leaves it open (WordPress folds it into
+				// the label and still pairs the opener with the next closing tag).
+				if (match[0].charAt(1) === '/') open = false;
+				else if (!match[1]) open = true;
 			}
 			return open;
 		}
