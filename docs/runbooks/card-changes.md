@@ -155,5 +155,4 @@ make visual
 
 Контракт внешнего сервиса: `config/integrations/card-changes.json`.
 
-Редактор (2026-12-06): по просьбе владельца блок «Изменения карт» убран из редактора статей — метабокс, диалог, поиск и AJAX подключаются только при `add_filter( 'hs_card_changes_editor', '__return_true' )`. Опубликованные шорткоды `[hs_card_changes]` и `[hs_card_change]` выводятся как прежде. Staging-проба `tests/card-changes/staging.mjs` удалена вместе с шагом workflow «Admin performance staging»; интеграционный набор `ops/integration/card-changes.sh` включает фильтр в своей фикстуре и по-прежнему проверяет диалог и вывод.
-релиза: вставленные шорткоды остаются текстом статьи, таблиц и данных вне `post_content` нет.
+Редактор (2026-12-06): по просьбе владельца блок «Изменения карт» убран из редактора статей — метабокс, диалог, поиск и AJAX подключаются только при `add_filter( 'hs_card_changes_editor', '__return_true' )`. Опубликованные шорткоды `[hs_card_changes]` и `[hs_card_change]` выводятся как прежде. Staging-проба `tests/card-changes/staging.mjs` удалена вместе с шагом workflow «Admin performance staging»; интеграционный набор `ops/integration/card-changes.sh` включает фильтр в своей фикстуре и по-прежнему проверяет диалог и вывод. Откат — обычный revert релиза: вставленные шорткоды остаются текстом статьи, таблиц и данных вне `post_content` нет.
