@@ -27,7 +27,7 @@ find "$site/wp-content/mu-plugins" -type f -exec chmod 0644 {} +
 cp tests/editor-toolbar/fixture-plugin.php "$site/wp-content/mu-plugins/zz-editor-toolbar-fixture.php"
 chmod 0644 "$site/.integration/editor-toolbar-setup.php" "$site/wp-content/mu-plugins/zz-editor-toolbar-fixture.php"
 # The production editor stack that adds TinyMCE buttons (start.sh copies only the base plugins).
-plugins=(tinymce-advanced wp-kolodahearthstone-banner separator-placeholder-quick-insert manacost-shortcodes td-composer)
+plugins=(tinymce-advanced wp-kolodahearthstone-banner separator-placeholder-quick-insert manacost-shortcodes td-composer koloda-vip-locker koloda-content-shortcodes)
 for plugin in "${plugins[@]}"; do
     rm -rf "$site/wp-content/plugins/$plugin"
     cp -a "wordpress/plugins/$plugin" "$site/wp-content/plugins/$plugin"
@@ -59,6 +59,7 @@ for name, pattern in {
     "icon before the text": r'<img [^>]*class="hs-inline-image"[^>]*>\s*Первый',
     "bold": r"<strong>Второй",
     "site colour": r"color: #00ab00",
+    "subscript": r"<sub>абзац</sub>",
 }.items():
     if not re.search(pattern, formatted, re.I):
         raise SystemExit(f"Selection toolbar result not saved ({name}):\n{formatted!r}")

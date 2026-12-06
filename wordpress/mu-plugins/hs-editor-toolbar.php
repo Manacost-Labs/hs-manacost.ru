@@ -1,14 +1,15 @@
 <?php
 /**
  * Plugin Name: HS Editor Toolbar
- * Description: Порядок в Classic Editor: над редактором «Добавить медиафайл» и меню «Вставить» и «ИИ-помощник», панель TinyMCE разложена по смыслу и без дублей, у выделенного текста своя панель.
- * Version: 1.1.0
+ * Description: Порядок в Classic Editor: над редактором «Добавить медиафайл» и меню «Вставить» и «ИИ-помощник», панель TinyMCE — два ряда без меню «Файл…Таблица», дублей и неиспользуемых кнопок, у выделенного текста своя панель.
+ * Version: 1.2.0
  * Requires at least: 6.9
  * Requires PHP: 8.2
  * Text Domain: manacost
  *
- * Набор кнопок по-прежнему определяют TinyMCE Advanced и плагины, здесь задаётся
- * только их порядок и группы. Неизвестная кнопка не теряется, а встаёт в конец.
+ * Набор кнопок определяют TinyMCE Advanced и плагины, здесь задаются их порядок и группы,
+ * а кнопки из DROPPED и строка меню TinyMCE Advanced («menubar») в редакторе статьи
+ * не показываются. Неизвестная кнопка не теряется, а встаёт в конец.
  *
  * @package Manacost
  */
@@ -123,7 +124,7 @@ final class HS_Editor_Toolbar {
 	 * TinyMCE rows → groups → buttons. Absent buttons are skipped, empty groups vanish.
 	 *
 	 * Row 1 stays visible when «Панель инструментов» (wp_adv) hides the rest, so it holds
-	 * everyday text tools and the project inserts (реклама, баннер, спойлер, колода).
+	 * everyday text tools and the project inserts (реклама, баннер, спойлер, VIP, опрос, колода).
 	 */
 	private const ROWS = array(
 		array(
@@ -131,28 +132,40 @@ final class HS_Editor_Toolbar {
 			array( 'bold', 'italic', 'underline', 'strikethrough' ),
 			array( 'bullist', 'numlist', 'blockquote' ),
 			array( 'alignleft', 'aligncenter', 'alignright', 'alignjustify' ),
-			array( 'link', 'unlink' ),
-			array( 'manacost_rsya', 'mtp_banner', 'mtp_spoiler', 'spqi_picker', 'hs_manacost_inline_deck', 'td_button_key' ),
+			array( 'link' ),
+			array( 'manacost_rsya', 'mtp_banner', 'mtp_spoiler', 'svl_vip_btn', 'khs_poll', 'spqi_picker', 'hs_manacost_inline_deck' ),
 			array( 'undo', 'redo' ),
 			array( 'fullscreen', 'wp_adv', 'dfw' ),
 		),
 		array(
-			array( 'styleselect', 'fontselect', 'fontsizeselect' ),
-			array( 'forecolor', 'backcolor', 'tadv_mark', 'removeformat' ),
+			array( 'fontselect', 'fontsizeselect' ),
+			array( 'forecolor', 'backcolor', 'subscript', 'removeformat' ),
 			array( 'outdent', 'indent' ),
-			array( 'image', 'media', 'table' ),
-			array( 'hr', 'wp_more', 'wp_page', 'anchor' ),
-			array( 'charmap', 'emoticons', 'nonbreaking' ),
+			array( 'media', 'table' ),
+			array( 'hr', 'anchor', 'charmap' ),
 			array( 'pastetext', 'searchreplace', 'code' ),
-			array( 'wp_help' ),
 		),
 	);
 
 	/**
-	 * Never shown: browsers block toolbar copy/cut/paste (TinyMCE only shows a hint to press
-	 * Ctrl+C/V), and wp_code is a second «<>» icon next to «Исходный код» (still in «Формат»).
+	 * Never shown in the article editor (usage checked on the 2025–2026 articles, 2026-12-06):
+	 * - copy/cut/paste: browsers block them, TinyMCE only shows a hint to press Ctrl+C/V;
+	 * - wp_code: a second «<>» next to «Исходный код»;
+	 * - unlink: the link toolbar over a link has «Удалить ссылку», and the core toolbar has none;
+	 * - image: «Добавить медиафайл» inserts and the image toolbar edits pictures;
+	 * - td_button_key («Shortcodes»): tagDiv video playlists and smart-list end, used by no article;
+	 * - styleselect («Форматы»): tagDiv quote/column/dropcap/button styles, two quotes in two years;
+	 * - tadv_mark, emoticons, wp_page, wp_more: no article uses them (wp_more none since 2025);
+	 * - nonbreaking: the same space is in «Специальные символы» (Ω);
+	 * - wp_help: Alt+Shift+H still opens the shortcut list.
 	 */
-	private const DROPPED = array( 'copy', 'cut', 'paste', 'wp_code' );
+	private const DROPPED = array( 'copy', 'cut', 'paste', 'wp_code', 'unlink', 'image', 'td_button_key', 'styleselect', 'tadv_mark', 'emoticons', 'wp_page', 'wp_more', 'nonbreaking', 'wp_help' );
+
+	/**
+	 * Core TinyMCE buttons added to the toolbar: subscript was only in the removed menu bar
+	 * («Формат»), and the meta-report chart captions use it.
+	 */
+	private const ADDED = array( 'subscript' );
 
 	/** Register hooks. */
 	public static function register(): void {
@@ -183,6 +196,11 @@ final class HS_Editor_Toolbar {
 
 		foreach ( self::layout( $rows ) as $index => $toolbar ) {
 			$init[ 'toolbar' . ( $index + 1 ) ] = $toolbar;
+		}
+		if ( '' !== $init['toolbar1'] ) {
+			// «Файл…Таблица» repeats the toolbar, and its «Вставить» competed with the menu above
+			// the editor; tables keep their full menu on the «Таблица» button.
+			$init['menubar'] = false;
 		}
 
 		// A palette set by another plugin wins; otherwise the site colours come first.
@@ -257,7 +275,7 @@ final class HS_Editor_Toolbar {
 		foreach ( self::ROWS as $groups ) {
 			$placed = array();
 			foreach ( $groups as $group ) {
-				$buttons = array_values( array_filter( $group, static fn( string $button ): bool => isset( $present[ $button ] ) ) );
+				$buttons = array_values( array_filter( $group, static fn( string $button ): bool => isset( $present[ $button ] ) || in_array( $button, self::ADDED, true ) ) );
 				foreach ( $buttons as $button ) {
 					unset( $present[ $button ] );
 				}

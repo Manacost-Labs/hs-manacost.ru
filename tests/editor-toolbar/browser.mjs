@@ -68,6 +68,26 @@ async function panelGeometry(page, id) {
   }, id);
 }
 
+// Visible TinyMCE rows: lines each one takes (a row that wraps pushes its last buttons onto a new line)
+// and the page offset of the toolbar's bottom edge, after «Панель инструментов» shows the second row.
+async function toolbarRows(page) {
+  await page.evaluate(() => {
+    const rows = document.querySelectorAll('#wp-content-editor-container .mce-toolbar-grp > div > .mce-toolbar');
+    if (rows[1] && rows[1].offsetParent === null) window.tinymce.get('content').execCommand('WP_Adv');
+  });
+  await page.waitForFunction(() => document.querySelectorAll('#wp-content-editor-container .mce-toolbar-grp > div > .mce-toolbar')[1]?.offsetParent !== null);
+  return page.evaluate(() => {
+    const rows = [...document.querySelectorAll('#wp-content-editor-container .mce-toolbar-grp > div > .mce-toolbar')].filter(row => row.offsetParent !== null);
+    return {
+      lines: rows.map(row => new Set([...row.querySelectorAll('.mce-btn')].filter(button => button.offsetParent !== null).map(button => Math.round(button.getBoundingClientRect().top))).size),
+      left: Math.max(0, document.querySelector('#wp-content-editor-tools').getBoundingClientRect().left),
+      width: document.querySelector('#wp-content-editor-tools').getBoundingClientRect().width,
+      top: document.querySelector('#wp-content-editor-tools').getBoundingClientRect().top + window.scrollY,
+      bottom: Math.max(...rows.map(row => row.getBoundingClientRect().bottom)) + window.scrollY,
+    };
+  });
+}
+
 for (const width of [1440, 1024, 768, 390, 320]) {
   const { context, page } = await openEditor(width);
   const { top, menus, stray } = await mediaRow(page);
@@ -135,12 +155,15 @@ for (const width of [1440, 1024, 768, 390, 320]) {
   }
 
   if (width === 1440) {
-    // TinyMCE rows: grouped, no duplicates, clipboard buttons and the second «<>» are gone.
+    // TinyMCE rows: grouped, no duplicates, no menu bar, unused and duplicate buttons are gone.
     const toolbar = await page.evaluate(() => {
       const editor = window.tinymce.get('content');
       const rows = [...document.querySelectorAll('#wp-content-editor-container .mce-toolbar-grp > div > .mce-toolbar')];
+      const menubar = document.querySelector('#wp-content-editor-container .mce-menubar');
       return {
         settings: [1, 2, 3, 4].map(row => editor.settings[`toolbar${row}`] || ''),
+        menubar: editor.settings.menubar,
+        menubarShown: Boolean(menubar && menubar.offsetParent !== null),
         rows: rows.filter(row => row.offsetParent !== null).length,
         labels: [...document.querySelectorAll('#wp-content-editor-container .mce-toolbar .mce-btn')].map(button => button.getAttribute('aria-label') || button.textContent.trim()),
       };
@@ -148,10 +171,26 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     report.toolbar = toolbar;
     const names = toolbar.settings.flatMap(row => row.split(',').filter(name => name && name !== '|'));
     assert.equal(names.length, new Set(names).size, 'no duplicate TinyMCE buttons');
-    for (const gone of ['copy', 'cut', 'paste', 'wp_code', 'fullscreen']) assert.ok(!names.includes(gone), `${gone} is not on the toolbar`);
-    for (const kept of ['formatselect', 'bold', 'mtp_banner', 'mtp_spoiler', 'hs_manacost_inline_deck', 'code', 'pastetext', 'table', 'wp_adv']) assert.ok(names.includes(kept), `${kept} stays on the toolbar`);
+    assert.equal(toolbar.menubar, false, 'no «Файл…Таблица» menu bar');
+    assert.equal(toolbar.menubarShown, false, 'the menu bar is not drawn');
+    for (const gone of ['copy', 'cut', 'paste', 'wp_code', 'fullscreen', 'unlink', 'image', 'td_button_key', 'styleselect', 'tadv_mark', 'emoticons', 'wp_page', 'wp_more', 'nonbreaking', 'wp_help']) assert.ok(!names.includes(gone), `${gone} is not on the toolbar`);
+    for (const kept of ['formatselect', 'bold', 'strikethrough', 'alignjustify', 'link', 'mtp_banner', 'mtp_spoiler', 'svl_vip_btn', 'khs_poll', 'hs_manacost_inline_deck', 'fontselect', 'fontsizeselect', 'forecolor', 'backcolor', 'subscript', 'indent', 'media', 'table', 'anchor', 'charmap', 'code', 'pastetext', 'searchreplace', 'wp_adv', 'dfw']) assert.ok(names.includes(kept), `${kept} stays on the toolbar`);
     assert.equal(toolbar.settings[2] + toolbar.settings[3], '', 'two toolbar rows');
+    // A 1440 px window leaves the editor ~940 px: the project inserts may move to a second line, nothing more.
+    toolbar.lines = (await toolbarRows(page)).lines;
+    assert.ok(toolbar.lines.length === 2 && toolbar.lines[0] <= 2 && toolbar.lines[1] === 1, `1440: rows take at most 2 + 1 lines (${toolbar.lines})`);
     assert.equal(toolbar.labels.filter(label => /Баннер/i.test(label)).length, 1, 'one banner button');
+    for (const label of [/VIP/, /опрос/i]) assert.equal(toolbar.labels.filter(text => label.test(text)).length, 1, `${label} button on the toolbar`);
+    // Tables keep the full menu of the removed «Таблица» menu on their button.
+    const tableButton = page.locator('#wp-content-editor-container .mce-toolbar .mce-i-table');
+    await tableButton.click();
+    await page.locator('.mce-menu:visible').first().waitFor();
+    const tableMenu = page.locator(`#${await page.locator('.mce-menu:visible').last().getAttribute('id')}`);
+    const tableItems = await tableMenu.locator('.mce-menu-item .mce-text').allTextContents();
+    report.tableMenu = tableItems;
+    assert.ok(tableItems.length >= 6, `table button has the table menu (${tableItems.join(', ')})`);
+    await tableButton.click();
+    await tableMenu.waitFor({ state: 'hidden' });
 
     // Moved entry point: card changes opens from the side panel.
     const opener = page.locator('#hs-card-changes .hs-card-changes-open');
@@ -267,6 +306,17 @@ for (const width of [1440, 1024, 768, 390, 320]) {
   await context.close();
 }
 
+// A wide window (editor ~1240 px, as on the editors' screens): two rows, one line each, no menu bar.
+{
+  const { context, page } = await openEditor(1745);
+  const rows = await toolbarRows(page);
+  report.widths[1745] = { toolbarLines: rows.lines };
+  assert.deepEqual(rows.lines, [1, 1], '1745: each toolbar row fits one line');
+  assert.equal(await page.locator('#wp-content-editor-container .mce-menubar').count(), 0, '1745: no menu bar');
+  await page.screenshot({ path: `${shots}/toolbar-1745.png`, fullPage: true, clip: { x: rows.left, y: rows.top, width: rows.width, height: rows.bottom - rows.top + 8 } });
+  await context.close();
+}
+
 // Floating toolbar over selected text, on the second article. The phone run does not save,
 // so the desktop run starts from the same markup and saves the result.
 for (const width of [390, 1440]) {
@@ -340,6 +390,20 @@ for (const width of [390, 1440]) {
   assert.match(await content(), /<p><img [^>]*class="hs-inline-image"[^>]*>\s*Первый абзац/, `${width}: icon from the media library before the selected text`);
   report.checks.push(`selection:${width}`);
   if (width === 1440) {
+    // Subscript, the one menu-bar format the articles use, from its row-2 button.
+    await page.evaluate(() => {
+      const editor = window.tinymce.get('content');
+      if (!editor.settings.toolbar2 || document.querySelectorAll('#wp-content-editor-container .mce-toolbar-grp > div > .mce-toolbar')[1]?.offsetParent === null) editor.execCommand('WP_Adv');
+      const text = [...editor.getBody().querySelectorAll('p')].flatMap(p => [...p.childNodes]).find(node => node.nodeType === 3 && node.data.includes('абзац для значка'));
+      const range = editor.dom.createRng();
+      const start = text.data.indexOf('абзац');
+      range.setStart(text, start);
+      range.setEnd(text, start + 'абзац'.length);
+      editor.selection.setRng(range);
+      editor.nodeChanged();
+    });
+    await page.locator('#wp-content-editor-container .mce-toolbar-grp .mce-i-subscript').click();
+    assert.match(await content(), /<sub>абзац<\/sub>/, `${width}: subscript from the toolbar`);
     await page.locator('#publish').click();
     await page.waitForURL(/message=1/);
     report.formatted = true;

@@ -29,7 +29,33 @@ def menu(menu_id: str, label: str, icon: str, buttons: str) -> str:
     )
 
 
-DROPPED = {"copy", "cut", "paste", "wp_code", "fullscreen"}
+DROPPED = {
+    # Clipboard buttons browsers block, the second «<>», TinyMCE fullscreen next to dfw.
+    "copy", "cut", "paste", "wp_code", "fullscreen",
+    # Unused in the 2025–2026 articles or a duplicate of another control.
+    "unlink", "td_button_key", "styleselect", "tadv_mark", "image", "wp_more", "wp_page",
+    "emoticons", "nonbreaking", "wp_help",
+}
+# The only control of the removed menu bar the articles use (chart captions).
+ADDED = {"subscript"}
+
+# Markup the 2025–2026 articles contain → the button that produces it; each must stay on the toolbar.
+USED_IN_ARTICLES = {
+    "font-family": "fontselect",
+    "font-size": "fontsizeselect",
+    "<sub>": "subscript",
+    "text-align: justify": "alignjustify",
+    "padding-left": "indent",
+    "background-color": "backcolor",
+    "line-through": "strikethrough",
+    "<u>": "underline",
+    "<table>": "table",
+    '<a id="…">': "anchor",
+    "<iframe>": "media",
+    "<hr>": "hr",
+    "[vip_locker]": "svl_vip_btn",
+    "[khs_poll]": "khs_poll",
+}
 
 
 def buttons(row: str) -> list[str]:
@@ -100,25 +126,38 @@ class EditorToolbarTest(unittest.TestCase):
         arranged = self.result["production"]
         self.assertEqual(
             "formatselect,|,bold,italic,underline,strikethrough,|,bullist,numlist,blockquote,|,"
-            "alignleft,aligncenter,alignright,alignjustify,|,link,unlink,|,"
-            "manacost_rsya,mtp_banner,mtp_spoiler,spqi_picker,hs_manacost_inline_deck,td_button_key,|,"
+            "alignleft,aligncenter,alignright,alignjustify,|,link,|,"
+            "manacost_rsya,mtp_banner,mtp_spoiler,svl_vip_btn,khs_poll,spqi_picker,hs_manacost_inline_deck,|,"
             "undo,redo,|,wp_adv,dfw",
             arranged["toolbar1"],
         )
         self.assertEqual(
-            "styleselect,fontselect,fontsizeselect,|,forecolor,backcolor,tadv_mark,removeformat,|,"
-            "outdent,indent,|,image,media,table,|,hr,wp_more,wp_page,anchor,|,"
-            "charmap,emoticons,nonbreaking,|,pastetext,searchreplace,code,|,wp_help",
+            "fontselect,fontsizeselect,|,forecolor,backcolor,subscript,removeformat,|,"
+            "outdent,indent,|,media,table,|,hr,anchor,charmap,|,pastetext,searchreplace,code",
             arranged["toolbar2"],
         )
         self.assertEqual(("", ""), (arranged["toolbar3"], arranged["toolbar4"]))
-        self.assertIs(True, arranged["menubar"])
+
+    def test_menu_bar_is_off_in_the_article_editor_only(self) -> None:
+        # Every menu item the articles need is a toolbar button; the menu's own «Вставить»
+        # competed with the «Вставить ▾» menu above the editor.
+        self.assertIs(False, self.result["production"]["menubar"])
+        self.assertIs(False, self.result["core"]["menubar"])
+        self.assertIs(True, self.result["other"]["menubar"])
+        self.assertNotIn("menubar", self.result["empty"])
+
+    def test_every_feature_the_articles_use_stays_on_the_toolbar(self) -> None:
+        arranged = self.result["production"]
+        names = {button for key in ("toolbar1", "toolbar2") for button in buttons(arranged[key])}
+        for markup, button in USED_IN_ARTICLES.items():
+            with self.subTest(markup=markup):
+                self.assertIn(button, names)
 
     def test_every_registered_button_except_dropped_appears_exactly_once(self) -> None:
         for name in ("production", "core"):
             with self.subTest(name=name):
                 source = {"production": {
-                    "toolbar1": "bold,italic,underline,blockquote,bullist,numlist,alignleft,aligncenter,alignright,link,unlink,fullscreen,undo,redo,wp_adv,hr,wp_page,manacost_rsya,spqi_picker,mtp_banner,mtp_spoiler,td_button_key,dfw",
+                    "toolbar1": "bold,italic,underline,blockquote,bullist,numlist,alignleft,aligncenter,alignright,link,unlink,fullscreen,undo,redo,wp_adv,hr,wp_page,manacost_rsya,spqi_picker,mtp_banner,mtp_spoiler,svl_vip_btn,khs_poll,td_button_key,dfw",
                     "toolbar2": "formatselect,alignjustify,strikethrough,outdent,indent,pastetext,removeformat,charmap,wp_more,emoticons,forecolor,wp_help,backcolor,image,code,wp_code,mtp_banner,hs_manacost_inline_deck",
                     "toolbar3": "fontselect,fontsizeselect,copy,paste,cut,styleselect,media,nonbreaking,table,anchor,searchreplace,tadv_mark",
                 }, "core": {
@@ -130,7 +169,7 @@ class EditorToolbarTest(unittest.TestCase):
                 self.assertEqual(len(arranged), len(set(arranged)), arranged)
                 has_dfw = "dfw" in registered
                 expected = {button for button in registered if button not in DROPPED or (button == "fullscreen" and not has_dfw)}
-                self.assertEqual(expected, set(arranged))
+                self.assertEqual(expected | ADDED, set(arranged))
 
     def test_unknown_buttons_and_fullscreen_without_dfw_are_kept(self) -> None:
         core = self.result["core"]
