@@ -43,7 +43,7 @@ function set_transient( $k, $v, $ttl ) { $GLOBALS['transients'][ $k ] = $v; retu
 function delete_transient( $k ) { unset( $GLOBALS['transients'][ $k ] ); return true; }
 
 class WP_Term {
-	public $term_id; public $name; public $slug; public $parent; public $count; public $taxonomy = 'category';
+	public $term_id; public $name; public $slug; public $parent; public $count; public $taxonomy = 'category'; public $description = '';
 	public function __construct( $id, $name, $slug, $parent = 0, $count = 0 ) { $this->term_id = $id; $this->name = $name; $this->slug = $slug; $this->parent = $parent; $this->count = $count; }
 }
 class WP_Post {
@@ -81,9 +81,32 @@ function get_terms( $args ) {
 	usort( $out, fn( $a, $b ) => $b->count <=> $a->count );
 	return $out;
 }
+const ARRAY_A = 'ARRAY_A';
 class FakeDb {
-	public $posts = 'wp_posts'; public $term_relationships = 'wp_tr'; public $term_taxonomy = 'wp_tt'; public $queries = 0; public $tag_queries = 0;
+	public $posts = 'wp_posts'; public $term_relationships = 'wp_tr'; public $term_taxonomy = 'wp_tt'; public $queries = 0; public $tag_queries = 0; public $topic_queries = 0;
 	public function prepare( $sql, ...$args ) { return array( $sql, $args ); }
+	// (post, rubric) pairs of a tag's published posts, for its topic words.
+	public function get_results( $q, $output ) {
+		check( ARRAY_A === $output && str_contains( $q[0], 'SELECT DISTINCT p.ID AS post_id' ) && str_contains( $q[0], "tc.taxonomy = 'category'" ) && str_contains( $q[0], "p.post_status = 'publish'" ), 'topic query' );
+		$this->topic_queries++;
+		$pairs = array(
+			// 3 posts: «гайды» twice; one class guide and one news post are below TOPIC_MIN.
+			4310 => array( array( 1, 7 ), array( 1, 13 ), array( 2, 7 ), array( 2, 2006 ), array( 3, 26 ) ),
+			// Equal counts keep the word order; a post in two news rubrics counts once; unknown rubrics count for nothing.
+			4322 => array( array( 1, 7 ), array( 2, 7 ), array( 3, 7 ), array( 4, 26 ), array( 4, 2104 ), array( 5, 26 ), array( 6, 1591 ), array( 7, 8 ), array( 8, 2105 ), array( 9, 18 ), array( 9, 3000 ), array( 9, 2238 ) ),
+		);
+		if ( in_array( $q[1][0], array( 4320, 4321 ), true ) ) {
+			// 15 deck posts, 12 guides, 2 news posts (a tenth of 20, not of 21), the rest only in VIP.
+			$pairs[ $q[1][0] ] = array();
+			for ( $i = 1; $i <= ( 4320 === $q[1][0] ? 20 : 21 ); $i++ ) {
+				$pairs[ $q[1][0] ][] = array( $i, 2006 );
+				if ( $i <= 15 ) { $pairs[ $q[1][0] ][] = array( $i, 2105 ); }
+				if ( $i >= 6 && $i <= 17 ) { $pairs[ $q[1][0] ][] = array( $i, 7 ); }
+				if ( 18 === $i || 19 === $i ) { $pairs[ $q[1][0] ][] = array( $i, 26 ); }
+			}
+		}
+		return array_map( fn( $p ) => array( 'post_id' => (string) $p[0], 'term_id' => (string) $p[1] ), $pairs[ $q[1][0] ] ?? array() );
+	}
 	public function get_col( $q ) {
 		if ( str_contains( $q[0], "'post_tag'" ) ) {
 			$this->tag_queries++;
@@ -119,6 +142,7 @@ require $root . '/view.php';
 require $root . '/hub-decks.php';
 require $root . '/hubs.php';
 require $root . '/archive.php';
+require $root . '/seo.php';
 
 // Art: class hero, mode art inherited by sub-rubrics, hero line-up elsewhere; a bad filter value is ignored.
 check( 'class-mage' === HS_Category_Archive_Data::art_key( $T[13] ), 'class art' );
@@ -363,7 +387,7 @@ check( array( 'Все' ) === array_column( array_filter( HS_Category_Archive_Dat
 // Tag header: capitalised title, a description even without one in WordPress, tag counters apart from rubric counters.
 $GLOBALS['term_desc'] = array( 26 => '<p>Новостная  лента</p>' );
 $heading = HS_Category_Archive::heading( $tag, 3, 'https://example.test/p/crests/' );
-check( 'Truebench <b>' === $heading['title'] && 'Все материалы с тегом «truebench <b>».' === $heading['description'] && '' === $heading['crest'], 'tag heading: ' . json_encode( $heading, JSON_UNESCAPED_UNICODE ) );
+check( 'Truebench <b>' === $heading['title'] && 'Гайды по теме «truebench <b>» — все материалы Манакоста с этим тегом.' === $heading['description'] && '' === $heading['crest'], 'tag heading: ' . json_encode( $heading, JSON_UNESCAPED_UNICODE ) );
 check( 'С этим тегом пока нет материалов.' === $heading['empty'] && true === $heading['sidebar'] && 'Все' === $heading['tabs'][0]['label'], 'tag empty text, sidebar and tabs' );
 $heading = HS_Category_Archive::heading( $T[26], 1514, 'https://example.test/p/crests/' );
 check( 'Новости' === $heading['title'] && 'Новостная лента' === $heading['description'] && ! isset( $heading['empty'] ), 'rubric heading unchanged' );
@@ -374,9 +398,9 @@ unset( $GLOBALS['tag_sidebar'] );
 $GLOBALS['transients']['hs_tag_stats_4310'] = array( 'total' => 3, 'recent' => 0, 'latest' => $now );
 $GLOBALS['transients']['hs_cat_stats_4310'] = array( 'total' => 999, 'recent' => 9, 'latest' => 1 );
 check( 3 === HS_Category_Archive_Data::stats( $tag )['total'], 'tag counters have their own cache key' );
-$GLOBALS['transients'] = array( 'hs_tag_stats_4310' => 1, 'hs_tag_rubrics_4310' => array(), 'hs_tag_stats_99' => 1 );
+$GLOBALS['transients'] = array( 'hs_tag_stats_4310' => 1, 'hs_tag_rubrics_4310' => array(), 'hs_tag_topics_4310' => array(), 'hs_tag_stats_99' => 1 );
 HS_Category_Archive_Data::forget_post( 5 );
-check( array( 'hs_tag_stats_99' ) === array_keys( $GLOBALS['transients'] ), 'forget_post drops the counters and rubrics of the post tags' );
+check( array( 'hs_tag_stats_99' ) === array_keys( $GLOBALS['transients'] ), 'forget_post drops the counters, rubrics and topics of the post tags' );
 
 // Tag page markup and «Популярные» on a tag.
 $tag_page = array_merge( $page, HS_Category_Archive::heading( $tag, 3, 'https://example.test/p/crests/' ), array( 'rows' => array(), 'max_pages' => 1, 'next_url' => '', 'sort' => 'new' ) );
@@ -423,13 +447,13 @@ $GLOBALS['tags'] = array( 4310 => $tag, 4313 => new WP_Term( 4313, 'новый',
 $GLOBALS['tags'][4313]->taxonomy = 'post_tag';
 $GLOBALS['TT'] = array( 'post_tag' => array( 9310 => 4310, 9313 => 4313 ), 'category' => array( 8267 => 2267, 8026 => 26 ) );
 $GLOBALS['posts'] = array( 5 => new WP_Post( 5, 'Запись' ) );
-$fresh = static fn() => array( 'hs_tag_stats_4310' => 1, 'hs_tag_rubrics_4310' => 1, 'hs_tag_stats_4313' => 1, 'hs_tag_rubrics_4313' => 1, 'hs_cat_stats_2267' => 1, 'hs_cat_stats_2238' => 1, 'hs_cat_stats_26' => 1 );
+$fresh = static fn() => array( 'hs_tag_stats_4310' => 1, 'hs_tag_rubrics_4310' => 1, 'hs_tag_topics_4310' => 1, 'hs_tag_stats_4313' => 1, 'hs_tag_rubrics_4313' => 1, 'hs_cat_stats_2267' => 1, 'hs_cat_stats_2238' => 1, 'hs_cat_stats_26' => 1 );
 $GLOBALS['transients'] = $fresh();
 HS_Category_Archive::forget_terms( 5, array(), array( '9313' ), 'post_tag', false, array( '9310' ) );
 check( array( 'hs_cat_stats_2267', 'hs_cat_stats_2238', 'hs_cat_stats_26' ) === array_keys( $GLOBALS['transients'] ), 'removed and added tags are dropped: ' . implode( ',', array_keys( $GLOBALS['transients'] ) ) );
 $GLOBALS['transients'] = $fresh();
 HS_Category_Archive::forget_terms( 5, array(), array( '8267', '8026' ), 'category', false, array( '8026' ) );
-check( array( 'hs_tag_stats_4310', 'hs_tag_rubrics_4310', 'hs_tag_stats_4313', 'hs_tag_rubrics_4313', 'hs_cat_stats_26' ) === array_keys( $GLOBALS['transients'] ), 'an added rubric and its parent are dropped, an unchanged one is kept' );
+check( array( 'hs_tag_stats_4310', 'hs_tag_stats_4313', 'hs_tag_rubrics_4313', 'hs_cat_stats_26' ) === array_keys( $GLOBALS['transients'] ), 'an added rubric and its parent are dropped, an unchanged one is kept; the post tags drop their rubrics and topics, not their counters: ' . implode( ',', array_keys( $GLOBALS['transients'] ) ) );
 $GLOBALS['transients'] = $fresh();
 HS_Category_Archive::forget_terms( 5, array(), array( '9310' ), 'post_tag', false, array( '9310' ) );
 HS_Category_Archive::forget_terms( 5, array(), array( '9313' ), 'post_format', false, array() );
@@ -445,5 +469,60 @@ check( 2 === count( $GLOBALS['transients'] ), 'a post format with a cached ID is
 $GLOBALS['transients'] = $fresh();
 HS_Category_Archive::forget_removed_terms( 5, array( 9310 ), 'post_tag' );
 check( ! isset( $GLOBALS['transients']['hs_tag_stats_4310'], $GLOBALS['transients']['hs_tag_rubrics_4310'] ) && isset( $GLOBALS['transients']['hs_tag_stats_4313'] ), 'a tag removed on its own (wp post term remove) is dropped' );
+
+// Search meta of tag pages (IndexPilot): topic words by rubric, a factual description, service tags noindex.
+$GLOBALS['transients'] = array();
+$seo_tag = static function ( int $id, string $name, string $slug, string $description = '' ): WP_Term {
+	$t              = new WP_Term( $id, $name, $slug, 0, 20 );
+	$t->taxonomy    = 'post_tag';
+	$t->description = $description;
+	$GLOBALS['T'][ $id ] = $t;
+	return $t;
+};
+$t20 = $seo_tag( 4320, 'спасители Ульдума', 'spasiteli-ulduma' );
+$t21 = $seo_tag( 4321, 'Натиск драконов', 'natisk-drakonov' );
+$t22 = $seo_tag( 4322, 'Ровно', 'rovno' );
+$home = $seo_tag( 4330, 'home', 'home' );
+$described = $seo_tag( 4331, 'Описанный', 'opisannyj', '<p>Свой текст</p>' );
+$queries = $GLOBALS['wpdb']->topic_queries;
+check( array( 'колоды', 'гайды', 'новости' ) === HS_Category_Archive_Data::tag_topics( $t20 ), 'topics by post count, a tenth of the tag is enough: ' . implode( ',', HS_Category_Archive_Data::tag_topics( $t20 ) ) );
+check( $queries + 1 === $GLOBALS['wpdb']->topic_queries, 'topics are cached' );
+check( array( 'колоды', 'гайды' ) === HS_Category_Archive_Data::tag_topics( $t21 ), 'less than a tenth of the tag is not a topic' );
+check( array( 'гайды', 'колоды', 'новости' ) === HS_Category_Archive_Data::tag_topics( $t22 ), 'ties keep the word order, a post counts once per word: ' . implode( ',', HS_Category_Archive_Data::tag_topics( $t22 ) ) );
+check( array( 'гайды' ) === HS_Category_Archive_Data::tag_topics( $tag ), 'one class guide or news post is below the minimum' );
+check( '' === HS_Category_Archive_Seo::topics_text( array() ) && 'гайды' === HS_Category_Archive_Seo::topics_text( array( 'гайды' ) ) && 'гайды и новости' === HS_Category_Archive_Seo::topics_text( array( 'гайды', 'новости' ) ) && 'колоды, гайды и новости' === HS_Category_Archive_Seo::topics_text( array( 'колоды', 'гайды', 'новости' ) ), 'topic words read as a list' );
+
+// IndexPilot variables: registered by name, answer only for tag contexts.
+$registry = new class() {
+	public $vars = array();
+	public function register( $name, $callback ) { $this->vars[ $name ] = $callback; }
+};
+HS_Category_Archive_Seo::variables( $registry );
+HS_Category_Archive_Seo::variables( null );
+check( array( 'hs_tag_topics', 'hs_tag_summary' ) === array_keys( $registry->vars ), 'variables registered' );
+$ctx = static fn( $id, $type = 'term', $subtype = 'post_tag' ) => (object) array( 'type' => $type, 'object_id' => $id, 'subtype' => $subtype, 'page' => 1 );
+check( $t20 === HS_Category_Archive_Seo::tag( $ctx( 4320 ) ), 'a tag context resolves to its tag' );
+check( null === HS_Category_Archive_Seo::tag( $ctx( 26 ) ), 'a tag context with a rubric ID is not a tag (shared term IDs)' );
+check( null === HS_Category_Archive_Seo::tag( $ctx( 4320, 'term', 'category' ) ), 'a rubric context is not a tag page' );
+check( null === HS_Category_Archive_Seo::tag( $ctx( 4320, 'post', 'post_tag' ) ) && null === HS_Category_Archive_Seo::tag( 'term' ), 'only term contexts are tag pages' );
+check( 'колоды, гайды и новости' === ( $registry->vars['hs_tag_topics'] )( $ctx( 4320 ) ), 'topics variable' );
+check( '' === ( $registry->vars['hs_tag_topics'] )( $ctx( 26, 'term', 'category' ) ) && '' === ( $registry->vars['hs_tag_topics'] )( $ctx( 26 ) ) && '' === ( $registry->vars['hs_tag_topics'] )( $ctx( 4320, 'post', 'post' ) ) && '' === ( $registry->vars['hs_tag_summary'] )( null ), 'variables are empty outside tag pages (a rubric with a tag context ID too)' );
+$GLOBALS['transients']['hs_tag_stats_4320'] = array( 'total' => 20, 'recent' => 4, 'latest' => $now );
+$GLOBALS['transients']['hs_tag_stats_4321'] = array( 'total' => 21, 'recent' => 0, 'latest' => 0 );
+$GLOBALS['transients']['hs_tag_stats_4330'] = array( 'total' => 0, 'recent' => 0, 'latest' => 0 );
+$GLOBALS['transients']['hs_tag_stats_4310'] = array( 'total' => 3, 'recent' => 0, 'latest' => $now );
+check( 'Спасители Ульдума: 20 материалов на Манакосте — колоды, гайды и новости. Последнее обновление — 30 ноября 2026.' === ( $registry->vars['hs_tag_summary'] )( $ctx( 4320 ) ), 'summary: ' . ( $registry->vars['hs_tag_summary'] )( $ctx( 4320 ) ) );
+check( 'Натиск драконов: 21 материал на Манакосте — колоды и гайды.' === HS_Category_Archive_Seo::summary( $t21 ), 'summary without a date: ' . HS_Category_Archive_Seo::summary( $t21 ) );
+check( 'Truebench <b>: 3 материала на Манакосте — гайды. Последнее обновление — 30 ноября 2026.' === HS_Category_Archive_Seo::summary( $tag ), 'summary of a small tag: ' . HS_Category_Archive_Seo::summary( $tag ) );
+check( '' === HS_Category_Archive_Seo::summary( $home ) && '' === HS_Category_Archive_Seo::summary( $described ), 'no summary for an empty tag or one with its own description' );
+check( 'Колоды, гайды и новости по теме «спасители Ульдума» — все материалы Манакоста с этим тегом.' === HS_Category_Archive_Seo::intro( $t20 ) && 'Все материалы Манакоста по теме «home».' === HS_Category_Archive_Seo::intro( $home ), 'visible intro' );
+
+// Service tags stay out of the index and the sitemap; everything else keeps IndexPilot's directives.
+$index = array( 'index', 'follow', 'max-image-preview:large' );
+check( array( 'noindex', 'follow' ) === HS_Category_Archive_Seo::robots( $index, $ctx( 4330 ) ), 'service tag is noindex, follow' );
+check( array( 'noindex', 'nofollow' ) === HS_Category_Archive_Seo::robots( array( 'index', 'nofollow' ), $ctx( 4330 ) ), 'a nofollow set in IndexPilot is kept' );
+check( $index === HS_Category_Archive_Seo::robots( $index, $ctx( 4320 ) ) && $index === HS_Category_Archive_Seo::robots( $index, null ) && $index === HS_Category_Archive_Seo::robots( $index, $ctx( 4330, 'post', 'post' ) ), 'topic tags and other pages keep their robots' );
+$GLOBALS['T'][4332] = new WP_Term( 4332, 'home', 'home', 0, 5 );
+check( $index === HS_Category_Archive_Seo::robots( $index, $ctx( 4332, 'term', 'category' ) ), 'a rubric with a service tag slug is not a service tag' );
 
 echo "PASS\n";

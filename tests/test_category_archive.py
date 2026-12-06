@@ -80,6 +80,22 @@ class CategoryArchiveTest(unittest.TestCase):
         self.assertIn("add_action( 'deleted_term_relationships', array( self::class, 'forget_removed_terms' ), 10, 3 )", source)
         self.assertIn("'category' === $hs_cat_term->taxonomy", template)
 
+    def test_tag_search_meta_hooks(self):
+        loader = (ROOT / "wordpress/mu-plugins/hs-manacost-category-archive.php").read_text(encoding="utf-8")
+        self.assertIn("require_once __DIR__ . '/hs-manacost-category-archive/seo.php';", loader)
+        # Search meta does not depend on the template kill switch, which only HS_Category_Archive::register() checks.
+        self.assertIn("\nHS_Category_Archive_Seo::register();\n", loader)
+        seo = (PLUGIN / "seo.php").read_text(encoding="utf-8")
+        self.assertIn("add_action( 'indexpilot_register_variables', array( self::class, 'variables' ) );", seo)
+        # IndexPilot calls the robots filter with the page context for the robots meta and for every sitemap entry.
+        self.assertIn("add_filter( 'indexpilot_robots', array( self::class, 'robots' ), 20, 2 );", seo)
+        self.assertNotIn("HS_CATEGORY_ARCHIVE_DISABLED", seo)
+        # The tag templates in IndexPilot refer to these variable names (docs/runbooks/tag-pages-seo.md).
+        runbook = (ROOT / "docs/runbooks/tag-pages-seo.md").read_text(encoding="utf-8")
+        for name in ("hs_tag_topics", "hs_tag_summary"):
+            self.assertIn(f"'{name}'", seo)
+            self.assertIn(f"%{name}%", runbook)
+
     def test_bundled_assets(self):
         for name in CLASSES:
             self.assertTrue((PLUGIN / "art" / f"class-{name}.webp").is_file(), name)

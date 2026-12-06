@@ -66,6 +66,17 @@ final class HS_Category_Archive_Data {
 	public const STATS_TTL     = 30 * MINUTE_IN_SECONDS;
 	public const RELATED_TTL   = 12 * HOUR_IN_SECONDS;
 	public const TAG_RUBRICS   = 6;
+	public const TOPIC_MIN     = 2;
+
+	/**
+	 * Topic words of tag pages (search title and intro), by the rubrics the tag's posts are filed under.
+	 * Class rubrics hold deck guides, so they count as «колоды» too (see topic()).
+	 */
+	public const TOPICS = array(
+		'гайды'   => array( 'gajdy-hearthstone', 'new-player-hearthstone', 'arena-hearthstone', 'anti-guides', 'duels', 'klassicheskij-rezhim', 'priklyuchenie', 'gajdy-geroi-polej-srazhenij', 'gajdy-po-strategijam-polej-srazhenij', 'gajdy-polja-srazhenij' ),
+		'колоды'  => array( 'top-decks-article', 'meta-game', 'fun-kolodi', 'delaem-kolodu-deshevle', 'class_in_meta' ),
+		'новости' => array( 'novosti', 'new-dopolnenie', 'bluepost' ),
+	);
 
 	/**
 	 * Whether the term is a post tag rather than a rubric.
@@ -74,6 +85,16 @@ final class HS_Category_Archive_Data {
 	 */
 	public static function is_tag( WP_Term $term ): bool {
 		return 'post_tag' === $term->taxonomy;
+	}
+
+	/**
+	 * Name of a tag as a heading: tags are often lower case («интервью»).
+	 *
+	 * @param WP_Term $term Category or tag.
+	 */
+	public static function heading_name( WP_Term $term ): string {
+		$name = html_entity_decode( $term->name, ENT_QUOTES, 'UTF-8' );
+		return mb_strtoupper( mb_substr( $name, 0, 1 ) ) . mb_substr( $name, 1 );
 	}
 
 	/**
@@ -317,13 +338,23 @@ final class HS_Category_Archive_Data {
 	}
 
 	/**
-	 * Drop cached counters and rubrics of a tag.
+	 * Drop cached counters, rubrics and topics of a tag.
 	 *
 	 * @param int $id Tag ID.
 	 */
 	public static function forget_tag( int $id ): void {
 		delete_transient( 'hs_tag_stats_' . $id );
+		self::forget_tag_rubrics( $id );
+	}
+
+	/**
+	 * Drop what a tag takes from the rubrics of its posts: rubric tabs, header art and topic words.
+	 *
+	 * @param int $id Tag ID.
+	 */
+	public static function forget_tag_rubrics( int $id ): void {
 		delete_transient( 'hs_tag_rubrics_' . $id );
+		delete_transient( 'hs_tag_topics_' . $id );
 	}
 
 	/**
@@ -528,6 +559,84 @@ final class HS_Category_Archive_Data {
 			}
 		}
 		return array_slice( $out, 0, self::TAG_RUBRICS );
+	}
+
+	/**
+	 * What the posts of a tag are, by the rubrics they are filed under (self::TOPICS), most posts first.
+	 *
+	 * A word needs TOPIC_MIN posts and at least a tenth of the tag's posts. Counted over all time and
+	 * cached like the rubrics of the tag.
+	 *
+	 * @param WP_Term $tag Tag.
+	 * @return list<string>
+	 */
+	public static function tag_topics( WP_Term $tag ): array {
+		$key    = 'hs_tag_topics_' . $tag->term_id;
+		$cached = get_transient( $key );
+		if ( ! is_array( $cached ) || ! isset( $cached['total'], $cached['topics'] ) ) {
+			global $wpdb;
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- aggregated once and cached in a transient.
+			$rows   = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT DISTINCT p.ID AS post_id, tc.term_id AS term_id FROM {$wpdb->posts} p
+					INNER JOIN {$wpdb->term_relationships} rt ON rt.object_id = p.ID
+					INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = rt.term_taxonomy_id AND tt.taxonomy = 'post_tag' AND tt.term_id = %d
+					INNER JOIN {$wpdb->term_relationships} rc ON rc.object_id = p.ID
+					INNER JOIN {$wpdb->term_taxonomy} tc ON tc.term_taxonomy_id = rc.term_taxonomy_id AND tc.taxonomy = 'category'
+					WHERE p.post_type = 'post' AND p.post_status = 'publish'",
+					$tag->term_id
+				),
+				ARRAY_A
+			);
+			$posts  = array();
+			$topics = array();
+			foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+				$post           = (int) $row['post_id'];
+				$posts[ $post ] = true;
+				$topic          = self::topic( (int) $row['term_id'] );
+				if ( '' !== $topic ) {
+					$topics[ $topic ][ $post ] = true;
+				}
+			}
+			$cached = array(
+				'total'  => count( $posts ),
+				'topics' => array_map( 'count', $topics ),
+			);
+			set_transient( $key, $cached, self::RELATED_TTL );
+		}
+
+		$counts = is_array( $cached['topics'] ) ? $cached['topics'] : array();
+		$found  = array();
+		foreach ( array_keys( self::TOPICS ) as $topic ) {
+			$count = (int) ( $counts[ $topic ] ?? 0 );
+			if ( $count >= self::TOPIC_MIN && $count * 10 >= (int) $cached['total'] ) {
+				$found[ $topic ] = $count;
+			}
+		}
+		// Most posts first; PHP sorts are stable, so equal counts keep the word order of self::TOPICS.
+		arsort( $found );
+		return array_map( 'strval', array_keys( $found ) );
+	}
+
+	/**
+	 * Topic word of a rubric, or an empty string.
+	 *
+	 * @param int $id Category ID.
+	 */
+	private static function topic( int $id ): string {
+		$term = get_term( $id, 'category' );
+		if ( ! $term instanceof WP_Term ) {
+			return '';
+		}
+		if ( isset( self::CLASSES[ $term->slug ] ) ) {
+			return 'колоды';
+		}
+		foreach ( self::TOPICS as $topic => $slugs ) {
+			if ( in_array( $term->slug, $slugs, true ) ) {
+				return $topic;
+			}
+		}
+		return '';
 	}
 
 	/**

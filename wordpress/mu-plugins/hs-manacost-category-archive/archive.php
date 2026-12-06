@@ -209,6 +209,11 @@ final class HS_Category_Archive {
 		}
 		HS_Category_Archive_Data::forget_rubrics( $ids );
 		HS_Category_Archive_Hubs::forget();
+		// The tabs, art and topic words of the post's tags follow the rubrics of their posts.
+		$tags = wp_get_post_tags( (int) $object_id, array( 'fields' => 'ids' ) );
+		foreach ( is_array( $tags ) ? $tags : array() as $tag ) {
+			HS_Category_Archive_Data::forget_tag_rubrics( (int) $tag );
+		}
 	}
 
 	/**
@@ -266,9 +271,9 @@ final class HS_Category_Archive {
 			'sidebar'     => self::has_sidebar( $term ),
 		);
 		if ( $tag ) {
-			// Tags are often lower case («видео») and have no description in WordPress.
-			$heading['title']       = mb_strtoupper( mb_substr( $name, 0, 1 ) ) . mb_substr( $name, 1 );
-			$heading['description'] = '' !== $description ? $description : 'Все материалы с тегом «' . $name . '».';
+			// Tags are often lower case («интервью») and have no description in WordPress.
+			$heading['title']       = HS_Category_Archive_Data::heading_name( $term );
+			$heading['description'] = '' !== $description ? $description : HS_Category_Archive_Seo::intro( $term );
 			$heading['empty']       = 'С этим тегом пока нет материалов.';
 		}
 		return $heading;
