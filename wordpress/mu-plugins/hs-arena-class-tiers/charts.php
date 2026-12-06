@@ -72,14 +72,19 @@ final class HS_Arena_Class_Tiers_Charts {
 	 * @param string                                    $metric  'winrate' or 'pick'.
 	 */
 	public static function change_bars( array $history, string $metric ): string {
-		$index   = self::METRICS[ $metric ][0];
-		$first   = reset( $history );
-		$last    = end( $history );
-		$changes = array();
-		foreach ( false === $last ? array() : $last as $key => $row ) {
-			if ( false !== $first && isset( $first[ $key ] ) ) {
-				$changes[ $key ] = round( $row[ $index ] - $first[ $key ][ $index ], 2 );
+		$index = self::METRICS[ $metric ][0];
+		$first = array();
+		$last  = array();
+		foreach ( $history as $rows ) {
+			foreach ( $rows as $key => $row ) {
+				// Each class from its own first stored day: a class missing on the first day is not dropped.
+				$first[ $key ] = $first[ $key ] ?? $row[ $index ];
+				$last[ $key ]  = $row[ $index ];
 			}
+		}
+		$changes = array();
+		foreach ( $last as $key => $value ) {
+			$changes[ $key ] = round( $value - $first[ $key ], 2 );
 		}
 		arsort( $changes );
 		$span = 1.0;
@@ -88,8 +93,11 @@ final class HS_Arena_Class_Tiers_Charts {
 		}
 		$rows = '';
 		foreach ( $changes as $key => $change ) {
-			$at    = self::share( $change, -$span, $span );
-			$rows .= self::bar_row( $key, $change >= 0 ? 'is-up' : 'is-down', min( 50.0, $at ), abs( $at - 50 ), HS_Arena_Class_Tiers_Format::signed( $change ) . ' п.п.' );
+			// A change that rounds to 0,0 is no change: no bar and no colour, like «за сутки».
+			$shown = round( $change, 1 );
+			$at    = 0.0 === $shown ? 50.0 : self::share( $change, -$span, $span );
+			$state = $shown > 0 ? 'is-up' : ( $shown < 0 ? 'is-down' : 'is-flat' );
+			$rows .= self::bar_row( $key, $state, min( 50.0, $at ), abs( $at - 50 ), HS_Arena_Class_Tiers_Format::signed( $change ) . ' п.п.' );
 		}
 		$axis   = '<span style="left:0">' . esc_html( HS_Arena_Class_Tiers_Format::signed( -$span, 0 ) ) . '</span><span style="left:50%">0</span><span style="left:100%">' . esc_html( HS_Arena_Class_Tiers_Format::signed( $span, 0 ) ) . '</span>';
 		$titles = array(

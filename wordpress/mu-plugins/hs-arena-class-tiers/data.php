@@ -8,7 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Pure functions: the Data API answers are untrusted until they pass normalize() and patches().
+ * Pure functions: the Data API answers are untrusted until they pass normalize().
  * A class row is stored as a list of four numbers, see FIGURES.
  */
 final class HS_Arena_Class_Tiers_Data {
@@ -117,12 +117,13 @@ final class HS_Arena_Class_Tiers_Data {
 
 	/**
 	 * Patch version of a site article titled «Обновление 37.2 уже в игре…» or «Обновление 37.0.2: …».
+	 * The minor number is one digit, as in every Hearthstone version, so «Обновление 25.12: подарки» is no patch.
 	 * The Data API patch catalog lags behind the site, so the articles are the source of patches.
 	 *
 	 * @param string $title Article title.
 	 */
 	public static function patch_version( string $title ): ?string {
-		if ( 1 !== preg_match( '/^Обновление\s+(\d{2})\.(\d{1,2})(?:\.(\d{1,2}))?(?=[\s:,!]|\.(?!\d)|$)/u', $title, $parts ) ) {
+		if ( 1 !== preg_match( '/^Обновление\s+(\d{2})\.(\d)(?:\.(\d{1,2}))?(?=[\s:,!?»)—–-]|\.(?!\d)|$)/u', $title, $parts ) ) {
 			return null;
 		}
 		// 37.0.0 is patch 37.0: a zero third part is not shown.

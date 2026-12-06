@@ -213,7 +213,8 @@ final class HS_Arena_Class_Tiers_Sync {
 		);
 		$patches = array();
 		foreach ( $query->posts as $post ) {
-			if ( ! $post instanceof WP_Post ) {
+			// Link-only posts stay out of the page; their own filter does not run in cron.
+			if ( ! $post instanceof WP_Post || '0000-00-00 00:00:00' === $post->post_date_gmt || ( class_exists( 'HS_Link_Only_Posts' ) && HS_Link_Only_Posts::is_link_only( (int) $post->ID ) ) ) {
 				continue;
 			}
 			$version = HS_Arena_Class_Tiers_Data::patch_version( $post->post_title );

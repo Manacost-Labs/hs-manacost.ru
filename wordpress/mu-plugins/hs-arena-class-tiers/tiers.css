@@ -676,6 +676,10 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 	--act-fill: var(--act-up);
 }
 
+#hs-arena-class-tiers .hs-act-bar.is-flat .hs-act-bar__fill {
+	display: none;
+}
+
 #hs-arena-class-tiers .hs-act-bar.is-down .hs-act-bar__fill {
 	--act-fill: var(--act-down);
 	border-radius: 4px 0 0 4px;
