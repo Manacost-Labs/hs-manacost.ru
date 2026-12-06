@@ -12,7 +12,7 @@
 	--exp-line: #dfe4e7;
 	--exp-accent: #c2903a;
 	--exp-link: #0b6e99;
-	--exp-focus: #e0a526;
+	--exp-focus: #0b6e99;
 	--exp-ease: cubic-bezier(.2, .8, .2, 1);
 	/* Card colours are fixed: the art is dark in both themes. */
 	--exp-card-shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 6px 14px -6px rgba(0, 0, 0, .55);
@@ -160,7 +160,7 @@ html[data-hs-theme="dark"] #hs-expansions {
 	text-decoration: underline;
 }
 
-#hs-expansions :is(a, .hs-exp-card__in):focus-visible {
+#hs-expansions :is(a, .hs-exp-card__in, .hs-exp-mini):focus-visible {
 	outline: 3px solid var(--exp-focus);
 	outline-offset: 3px;
 }
@@ -202,6 +202,9 @@ html[data-hs-theme="dark"] #hs-expansions {
 /* ---------- Card ---------- */
 
 #hs-expansions .hs-exp-card {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
 	margin: 0;
 	padding: 0;
 }
@@ -256,13 +259,14 @@ html[data-hs-theme="dark"] #hs-expansions {
 }
 
 /* The logo fills most of the card above the text; its shadow follows the letters, not a box. */
+/* The box ends above the two text lines whatever the card width, so logo and text never overlap. */
 #hs-expansions .hs-exp-card__name {
 	position: absolute;
-	top: 3%;
+	top: 6%;
 	right: 5%;
+	bottom: calc(6% + 46px);
 	left: 5%;
 	z-index: 3;
-	height: 69%;
 	margin: 0;
 	padding: 0;
 	line-height: 0;
@@ -336,6 +340,148 @@ html[data-hs-theme="dark"] #hs-expansions {
 	transform: scale(1.12);
 }
 
+/* ---------- Mini-set or class sets under a card ---------- */
+
+/* The announcement art with the expansion's logo on the left and the kind, name and day as text on
+   the right. Dark in both themes, like the card. */
+#hs-expansions .hs-exp-mini {
+	position: relative;
+	isolation: isolate;
+	display: block;
+	aspect-ratio: 13 / 5;
+	overflow: hidden;
+	border: 1px solid rgba(0, 0, 0, .55);
+	border-radius: 8px;
+	color: #fff;
+	text-decoration: none;
+	background: #14110f;
+	box-shadow: var(--exp-card-shadow);
+	transition: transform .25s var(--exp-ease), box-shadow .25s var(--exp-ease);
+}
+
+/* Darker towards the text on the right, a little behind the logo on the left. */
+#hs-expansions .hs-exp-mini::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	background: linear-gradient(90deg, rgba(0, 0, 0, .45) 0%, rgba(0, 0, 0, .1) 38%, rgba(0, 0, 0, .45) 58%, rgba(0, 0, 0, .82) 100%);
+	pointer-events: none;
+}
+
+#hs-expansions .hs-exp-mini__art {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	display: block;
+	width: 100%;
+	max-width: none;
+	height: 100%;
+	margin: 0;
+	object-fit: cover;
+	object-position: 50% 35%;
+}
+
+#hs-expansions .hs-exp-mini__shade {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	background: rgba(0, 0, 0, .5);
+	opacity: 0;
+	transition: opacity .25s ease;
+	pointer-events: none;
+}
+
+#hs-expansions .hs-exp-mini__badge {
+	position: absolute;
+	top: 8%;
+	bottom: 8%;
+	left: 3%;
+	z-index: 3;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	width: 46%;
+	transform-origin: 50% 50%;
+	transition: transform .3s var(--exp-ease);
+}
+
+#hs-expansions .hs-exp-mini__logo {
+	display: block;
+	flex: 0 1 auto;
+	width: 100%;
+	max-width: none;
+	height: auto;
+	min-height: 0;
+	max-height: 100%;
+	margin: 0;
+	object-fit: contain;
+	filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .95)) drop-shadow(0 4px 10px rgba(0, 0, 0, .7));
+}
+
+#hs-expansions .hs-exp-mini__text {
+	position: absolute;
+	top: 0;
+	right: 4%;
+	bottom: 0;
+	z-index: 3;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: 2px;
+	width: 46%;
+	text-align: right;
+	text-shadow: 0 1px 2px rgba(0, 0, 0, .95), 0 0 10px rgba(0, 0, 0, .7);
+}
+
+#hs-expansions .hs-exp-mini__kind {
+	color: #e0bd6e;
+	font: 600 11px/15px "Open Sans", Arial, sans-serif;
+	letter-spacing: .6px;
+	text-transform: uppercase;
+}
+
+#hs-expansions .hs-exp-mini__name {
+	color: #fff;
+	font: 700 16px/20px Roboto, Arial, sans-serif;
+	overflow-wrap: anywhere;
+}
+
+#hs-expansions .hs-exp-mini__date {
+	color: #f3ead7;
+	font: 600 13px/18px Roboto, Arial, sans-serif;
+}
+
+@media (hover: hover) {
+	#hs-expansions a.hs-exp-mini:hover {
+		box-shadow: var(--exp-card-shadow-hover);
+		transform: translateY(-2px) scale(1.02);
+	}
+
+	#hs-expansions a.hs-exp-mini:hover .hs-exp-mini__shade {
+		opacity: 1;
+	}
+
+	#hs-expansions a.hs-exp-mini:hover .hs-exp-mini__badge {
+		transform: scale(1.1);
+	}
+}
+
+#hs-expansions a.hs-exp-mini:focus-visible {
+	box-shadow: var(--exp-card-shadow-hover);
+	transform: translateY(-2px) scale(1.02);
+}
+
+#hs-expansions a.hs-exp-mini:focus-visible .hs-exp-mini__shade,
+#hs-expansions a.hs-exp-mini:active .hs-exp-mini__shade {
+	opacity: 1;
+}
+
+#hs-expansions a.hs-exp-mini:focus-visible .hs-exp-mini__badge {
+	transform: scale(1.1);
+}
+
 /* ---------- Narrower screens ---------- */
 
 @media (max-width: 1023px) {
@@ -397,12 +543,14 @@ html[data-hs-theme="dark"] #hs-expansions {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	#hs-expansions :is(.hs-exp-card__in, .hs-exp-card__logo, .hs-exp-card__shade) {
+	#hs-expansions :is(.hs-exp-card__in, .hs-exp-card__logo, .hs-exp-card__shade, .hs-exp-mini, .hs-exp-mini__badge, .hs-exp-mini__shade) {
 		transition: none;
 	}
 
 	#hs-expansions a.hs-exp-card__in:is(:hover, :focus-visible),
-	#hs-expansions a.hs-exp-card__in:is(:hover, :focus-visible) .hs-exp-card__logo {
+	#hs-expansions a.hs-exp-card__in:is(:hover, :focus-visible) .hs-exp-card__logo,
+	#hs-expansions a.hs-exp-mini:is(:hover, :focus-visible),
+	#hs-expansions a.hs-exp-mini:is(:hover, :focus-visible) .hs-exp-mini__badge {
 		transform: none;
 	}
 }

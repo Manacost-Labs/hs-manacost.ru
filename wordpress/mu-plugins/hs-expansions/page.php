@@ -26,12 +26,28 @@ final class HS_Expansions_Page {
 	 */
 	private static $body = null;
 
+	/**
+	 * Set tags being edited, by term id (see tag_editing()).
+	 *
+	 * @var array<int, true>
+	 */
+	private static $editing = array();
+
+	/**
+	 * Tag links of this request, built once for the page and its schema.
+	 *
+	 * @var array<string, string>|null
+	 */
+	private static $links = null;
+
 	/** Hook registration. */
 	public static function register(): void {
 		add_filter( 'request', array( self::class, 'request' ) );
 		add_action( 'parse_query', array( self::class, 'parse_query' ) );
 		add_filter( 'posts_pre_query', array( self::class, 'posts_pre_query' ), 10, 2 );
-		add_filter( 'pre_handle_404', array( self::class, 'pre_handle_404' ), 10, 2 );
+		// After Newspaper's tagdiv_pre_handle_404 (10): it answers false for any URL url_to_postid() resolves,
+		// and at the same priority it would run later and turn the page into the theme's 404.
+		add_filter( 'pre_handle_404', array( self::class, 'pre_handle_404' ), 20, 2 );
 		// Canonical redirect before anything else runs; SEO plugins hook their head output on template_redirect.
 		add_action( 'template_redirect', array( self::class, 'prepare' ), 1 );
 		// After tdc_template_include (99), like the category pages.
@@ -50,15 +66,21 @@ final class HS_Expansions_Page {
 		add_filter( 'rocket_buffer', array( self::class, 'drop_rocket_preloads' ), 18 );
 		add_filter( 'rocket_performance_hints_buffer', array( self::class, 'drop_rocket_preloads' ), 18 );
 		add_action( 'wp_head', array( self::class, 'head' ), 2 );
-		// Switching the page off or on, or a set's tag appearing or going, must not leave cached copies of the old state.
+		// Switching the page off or on, a set's tag appearing, being renamed, gaining its first post or
+		// losing its last, or going, must not leave cached copies of the old state.
 		foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $prefix ) {
 			add_action( $prefix . self::DISABLE_OPTION, array( self::class, 'purge' ) );
 		}
 		add_action( 'created_post_tag', array( self::class, 'tag_changed' ) );
-		// Before the edit (the old slug) and after it (the new one): a rename in either direction counts.
+		// A rename away from a set's slug: the old slug is noted before the edit, the purge runs after it.
 		add_action( 'edit_terms', array( self::class, 'tag_editing' ), 10, 2 );
-		add_action( 'edited_post_tag', array( self::class, 'tag_changed' ) );
+		add_action( 'edited_post_tag', array( self::class, 'tag_edited' ) );
+		// Post counts change only through edited_term_taxonomy (_update_post_term_count fires no term hook).
+		add_action( 'edited_term_taxonomy', array( self::class, 'tag_counted' ), 10, 2 );
 		add_action( 'delete_post_tag', array( self::class, 'tag_deleted' ), 10, 3 );
+		// The strips link «all cards» posts: publishing, unpublishing, renaming or deleting one changes a strip.
+		add_action( 'post_updated', array( self::class, 'post_changed' ), 10, 3 );
+		add_action( 'before_delete_post', array( self::class, 'post_deleted' ), 10, 2 );
 		HS_Expansions_Seo::register();
 	}
 
@@ -152,7 +174,7 @@ final class HS_Expansions_Page {
 			wp_safe_redirect( self::PATH . ( '' === $query ? '' : '?' . $query ), 301 );
 			exit;
 		}
-		self::$body = HS_Expansions_Render::page( self::tag_links() );
+		self::$body = HS_Expansions_Render::page( self::tag_links(), self::post_links() );
 		status_header( 200 );
 	}
 
@@ -162,6 +184,9 @@ final class HS_Expansions_Page {
 	 * @return array<string, string>
 	 */
 	public static function tag_links(): array {
+		if ( null !== self::$links ) {
+			return self::$links;
+		}
 		$slugs = self::tag_slugs();
 		if ( array() === $slugs ) {
 			return array();
@@ -184,7 +209,54 @@ final class HS_Expansions_Page {
 				$links[ $term->slug ] = $link;
 			}
 		}
+		self::$links = $links;
 		return $links;
+	}
+
+	/**
+	 * Addresses of the published «all cards» posts of the extra sets, by post slug: one query.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function post_links(): array {
+		$slugs = self::post_slugs();
+		if ( array() === $slugs ) {
+			return array();
+		}
+		$posts = get_posts(
+			array(
+				'post_type'              => 'post',
+				'post_status'            => 'publish',
+				'post_name__in'          => $slugs,
+				'numberposts'            => count( $slugs ),
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => false,
+				'ignore_sticky_posts'    => true,
+			)
+		);
+		$links = array();
+		foreach ( $posts as $post ) {
+			$link = (string) get_permalink( $post ); // false (no permalink) becomes no link.
+			if ( '' !== $link ) {
+				$links[ $post->post_name ] = $link;
+			}
+		}
+		return $links;
+	}
+
+	/**
+	 * Post slugs of the extra sets' «all cards» posts.
+	 *
+	 * @return list<string>
+	 */
+	public static function post_slugs(): array {
+		$slugs = array();
+		foreach ( HS_Expansions_Data::sets() as $set ) {
+			if ( null !== $set['extra'] ) {
+				$slugs[] = $set['extra']['post'];
+			}
+		}
+		return array_values( array_unique( $slugs ) );
 	}
 
 	/**
@@ -210,9 +282,10 @@ final class HS_Expansions_Page {
 		return self::$body ?? '';
 	}
 
-	/** Forget the built page (tests and long CLI runs). */
+	/** Forget the built page and its tag links (tests and long CLI runs). */
 	public static function forget(): void {
-		self::$body = null;
+		self::$body  = null;
+		self::$links = null;
 	}
 
 	/** Scoped styles on the page only; the page needs no script. */
@@ -305,14 +378,45 @@ final class HS_Expansions_Page {
 	}
 
 	/**
-	 * A tag is about to be edited: when it is a set's tag, a new slug would leave the card's link dead.
+	 * A tag is about to be edited: when it is a set's tag, note it, so a new slug still purges.
 	 *
 	 * @param int    $term_id  Term id.
 	 * @param string $taxonomy Taxonomy of the term.
 	 */
 	public static function tag_editing( $term_id, $taxonomy = '' ): void {
-		if ( 'post_tag' === $taxonomy ) {
-			self::tag_changed( $term_id );
+		$term = 'post_tag' === $taxonomy ? get_term( (int) $term_id, 'post_tag' ) : null;
+		if ( $term instanceof WP_Term && in_array( $term->slug, self::tag_slugs(), true ) ) {
+			self::$editing[ (int) $term_id ] = true;
+		}
+	}
+
+	/**
+	 * A tag was edited: purge when it is a set's tag now or was one before the edit.
+	 *
+	 * @param int $term_id Tag id.
+	 */
+	public static function tag_edited( $term_id ): void {
+		if ( isset( self::$editing[ (int) $term_id ] ) ) {
+			unset( self::$editing[ (int) $term_id ] );
+			self::purge();
+			return;
+		}
+		self::tag_changed( $term_id );
+	}
+
+	/**
+	 * A tag's post count changed (or the tag was edited): a set's card links only while its tag has posts.
+	 *
+	 * @param int    $tt_id    Term taxonomy id.
+	 * @param string $taxonomy Taxonomy of the term.
+	 */
+	public static function tag_counted( $tt_id, $taxonomy = '' ): void {
+		if ( 'post_tag' !== $taxonomy ) {
+			return;
+		}
+		$term = get_term_by( 'term_taxonomy_id', (int) $tt_id, 'post_tag' );
+		if ( $term instanceof WP_Term && in_array( $term->slug, self::tag_slugs(), true ) ) {
+			self::purge();
 		}
 	}
 
@@ -328,6 +432,36 @@ final class HS_Expansions_Page {
 		if ( $deleted_term instanceof WP_Term && in_array( $deleted_term->slug, self::tag_slugs(), true ) ) {
 			self::purge();
 		}
+	}
+
+	/**
+	 * A post was saved: when it is (or was, before a rename) an extra set's «all cards» post, its
+	 * card may gain, lose or change its link.
+	 *
+	 * @param int   $post_id     Post id.
+	 * @param mixed $post_after  Post after the update.
+	 * @param mixed $post_before Post before the update.
+	 */
+	public static function post_changed( $post_id, $post_after, $post_before ): void {
+		unset( $post_id );
+		$slugs = self::post_slugs();
+		foreach ( array( $post_after, $post_before ) as $post ) {
+			if ( $post instanceof WP_Post && 'post' === $post->post_type && in_array( $post->post_name, $slugs, true ) ) {
+				self::purge();
+				return;
+			}
+		}
+	}
+
+	/**
+	 * An extra set's «all cards» post is being deleted.
+	 *
+	 * @param int   $post_id Post id.
+	 * @param mixed $post    Post being deleted.
+	 */
+	public static function post_deleted( $post_id, $post = null ): void {
+		unset( $post_id );
+		self::post_changed( 0, $post, null );
 	}
 
 	/** Drop cached copies of the page on the primary host and its mirror. */

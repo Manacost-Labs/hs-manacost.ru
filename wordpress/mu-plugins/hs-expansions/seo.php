@@ -16,11 +16,13 @@ final class HS_Expansions_Seo {
 
 	private const TITLE = 'Все дополнения Hearthstone по годам — даты выхода | Манакост';
 	/** Within IndexPilot's 156 characters, so search results show it whole. */
-	private const DESCRIPTION = 'Все дополнения и приключения Hearthstone с 2014 года по годам: от Проклятия Наксрамаса до новейших наборов, с датами выхода и статьями по каждому.';
+	private const DESCRIPTION = 'Все дополнения, приключения и мини-наборы Hearthstone с 2014 года по годам: от Проклятия Наксрамаса до новейших наборов, с датами выхода.';
 	private const IMAGE_ALT   = 'Дополнения Hearthstone';
+	/** Name of the page node: the page heading's subject, without the site suffix of the title. */
+	private const NAME = 'Все дополнения Hearthstone по годам';
 	/** Social tags whose content is replaced in the head of the page (IndexPilot resolves it as the home page). */
 	private const SOCIAL = '/(<meta\s+(?:property|name)="(og:title|og:description|og:image|og:image:secure_url|og:image:width|og:image:height|og:image:alt|twitter:title|twitter:description|twitter:image|twitter:card)"\s+content=")[^"]*(")/i';
-	/** Link preview picture: the six newest sets as JPEG, which every network reads. */
+	/** Link preview picture: the six newest sets as JPEG, which every network reads (WebP previews are not certain on VK). */
 	private const SHARE = array( 'share.jpg', 1200, 630 );
 
 	/**
@@ -141,7 +143,7 @@ final class HS_Expansions_Seo {
 			if ( is_array( $node ) && ( $node['url'] ?? '' ) === $home && str_ends_with( $id, '#webpage' ) ) {
 				$node['@type']      = 'CollectionPage';
 				$node['url']        = $url;
-				$node['name']       = self::TITLE;
+				$node['name']       = self::NAME;
 				$node['breadcrumb'] = array( '@id' => $crumbs['@id'] );
 				$node['mainEntity'] = array( '@id' => $list['@id'] );
 				if ( null !== $image ) {
@@ -180,19 +182,25 @@ final class HS_Expansions_Seo {
 	}
 
 	/**
-	 * The sets as the page lists them, newest first.
+	 * The sets as the page lists them, newest first, with the address of the set's tag where the
+	 * card links to one.
 	 *
 	 * @param string $id Node id.
 	 * @return array<string, mixed>
 	 */
 	public static function item_list( string $id ): array {
+		$links = HS_Expansions_Page::tag_links();
 		$items = array();
 		foreach ( HS_Expansions_Data::sets() as $set ) {
-			$items[] = array(
+			$item = array(
 				'@type'    => 'ListItem',
 				'position' => count( $items ) + 1,
 				'name'     => $set['name'],
 			);
+			if ( isset( $links[ $set['tag'] ] ) ) {
+				$item['url'] = $links[ $set['tag'] ];
+			}
+			$items[] = $item;
 		}
 		return array(
 			'@type'           => 'ItemList',

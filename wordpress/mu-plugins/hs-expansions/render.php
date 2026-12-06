@@ -29,15 +29,17 @@ final class HS_Expansions_Render {
 	 * The page inside the Newspaper content frame.
 	 *
 	 * @param array<string, string> $links Site tag address by tag slug; sets without one are not links.
+	 * @param array<string, string> $posts Address of the «all cards» post by post slug; extras without one are not links.
 	 */
-	public static function page( array $links ): string {
+	public static function page( array $links, array $posts = array() ): string {
 		$years    = HS_Expansions_Data::by_year();
 		$sections = '';
 		$index    = 0;
 		foreach ( $years as $year => $sets ) {
 			$cards = '';
 			foreach ( $sets as $set ) {
-				$cards .= self::card( $set, $links[ $set['tag'] ] ?? '', $index < self::EAGER );
+				$extra  = null === $set['extra'] ? '' : ( $posts[ $set['extra']['post'] ] ?? '' );
+				$cards .= self::card( $set, $links[ $set['tag'] ] ?? '', $index < self::EAGER, $extra );
 				++$index;
 			}
 			list( $title, $span ) = HS_Expansions_Data::YEARS[ $year ];
@@ -49,14 +51,15 @@ final class HS_Expansions_Render {
 	}
 
 	/**
-	 * One set: its art, the logo over it, the kind and the release day. A link to the site's tag
-	 * of the set when there is one.
+	 * One set: its art, the logo over it, the kind and the release day, then the strip of its
+	 * mini-set or class sets. A link to the site's tag of the set when there is one.
 	 *
-	 * @param array<string, mixed> $set   Set from HS_Expansions_Data::sets().
-	 * @param string               $link  Address of its site tag, or ''.
-	 * @param bool                 $eager Whether its images load right away.
+	 * @param array<string, mixed> $set        Set from HS_Expansions_Data::sets().
+	 * @param string               $link       Address of its site tag, or ''.
+	 * @param bool                 $eager      Whether its images load right away.
+	 * @param string               $extra_link Address of the «all cards» post of its extra set, or ''.
 	 */
-	public static function card( array $set, string $link, bool $eager ): string {
+	public static function card( array $set, string $link, bool $eager, string $extra_link = '' ): string {
 		$slug    = (string) $set['slug'];
 		$loading = $eager ? self::NOW : self::LATER;
 		$base    = plugin_dir_url( __FILE__ );
@@ -65,10 +68,37 @@ final class HS_Expansions_Render {
 		$meta    = '<p class="hs-exp-card__meta"><span class="hs-exp-card__kind">' . esc_html( HS_Expansions_Data::KINDS[ $set['kind'] ] ?? '' ) . '</span>'
 			. '<time class="hs-exp-card__date" datetime="' . esc_attr( (string) $set['date'] ) . '">' . esc_html( HS_Expansions_Data::day( (string) $set['date'] ) ) . '</time></p>';
 		$inner   = $art . '<span class="hs-exp-card__shade" aria-hidden="true"></span>' . $logo . $meta;
+		$card    = '' === $link
+			? '<div class="hs-exp-card__in">' . $inner . '</div>'
+			: '<a class="hs-exp-card__in" href="' . esc_url( $link ) . '">' . $inner . '</a>';
+		$extra   = is_array( $set['extra'] ?? null ) ? self::extra( $set, $extra_link, $eager ) : '';
+		return '<li class="hs-exp-card' . ( '' === $extra ? '' : ' has-extra' ) . '">' . $card . $extra . '</li>';
+	}
+
+	/**
+	 * Card of the mini-set or class sets under an expansion: the announcement art, the expansion's
+	 * logo, and the kind, the name and the release day as text. A link to the site's «all cards»
+	 * post when it is published.
+	 *
+	 * @param array<string, mixed> $set   Expansion with its extra set.
+	 * @param string               $link  Address of the extra set's post, or ''.
+	 * @param bool                 $eager Whether its images load right away.
+	 */
+	private static function extra( array $set, string $link, bool $eager ): string {
+		$extra   = $set['extra'];
+		$slug    = (string) $set['slug'];
+		$loading = $eager ? self::NOW : self::LATER;
+		$base    = plugin_dir_url( __FILE__ );
+		$inner   = '<img class="hs-exp-mini__art" src="' . esc_url( $base . 'mini/' . $slug . '.webp' ) . '" alt="" width="' . HS_Expansions_Data::MINI_ART[0] . '" height="' . HS_Expansions_Data::MINI_ART[1] . '" decoding="async"' . $loading . '>'
+			. '<span class="hs-exp-mini__shade" aria-hidden="true"></span>'
+			. '<span class="hs-exp-mini__badge"><img class="hs-exp-mini__logo" src="' . esc_url( $base . 'logos/' . $slug . '.webp' ) . '" alt="" width="' . (int) $set['logo'][0] . '" height="' . (int) $set['logo'][1] . '" decoding="async"' . $loading . '></span>'
+			. '<span class="hs-exp-mini__text"><span class="hs-exp-mini__kind">' . esc_html( HS_Expansions_Data::EXTRA_KINDS[ $extra['kind'] ] ?? '' ) . '</span>'
+			. '<span class="hs-exp-mini__name">' . esc_html( '«' . $extra['name'] . '»' ) . '</span>'
+			. '<time class="hs-exp-mini__date" datetime="' . esc_attr( $extra['date'] ) . '">' . esc_html( HS_Expansions_Data::day( $extra['date'] ) ) . '</time></span>';
 		if ( '' === $link ) {
-			return '<li class="hs-exp-card"><div class="hs-exp-card__in">' . $inner . '</div></li>';
+			return '<div class="hs-exp-mini">' . $inner . '</div>';
 		}
-		return '<li class="hs-exp-card"><a class="hs-exp-card__in" href="' . esc_url( $link ) . '">' . $inner . '</a></li>';
+		return '<a class="hs-exp-mini" href="' . esc_url( $link ) . '">' . $inner . '</a>';
 	}
 
 	/**
@@ -99,16 +129,18 @@ final class HS_Expansions_Render {
 		$sets       = HS_Expansions_Data::sets();
 		$adventures = count( array_filter( $sets, static fn( array $set ): bool => 'adventure' === $set['kind'] ) );
 		$expansions = count( $sets ) - $adventures;
+		$minis      = count( array_filter( $sets, static fn( array $set ): bool => 'mini' === ( $set['extra']['kind'] ?? '' ) ) );
 		$dates      = array_column( $sets, 'date' );
 		sort( $dates );
 		$first = (int) substr( $dates[0] ?? '', 0, 4 );
 		$stats = '<li><b>' . $expansions . '</b> ' . esc_html( self::plural( $expansions, 'дополнение', 'дополнения', 'дополнений' ) ) . '</li>'
 			. '<li><b>' . $adventures . '</b> ' . esc_html( self::plural( $adventures, 'приключение', 'приключения', 'приключений' ) ) . '</li>'
+			. '<li><b>' . $minis . '</b> ' . esc_html( self::plural( $minis, 'мини-набор', 'мини-набора', 'мини-наборов' ) ) . '</li>'
 			. '<li>с <b>' . $first . '</b> года</li>';
 		return '<header class="hs-exp-band"><div class="td-container hs-exp-band__in"><div class="hs-exp-band__text">'
 			. '<nav class="hs-exp-band__crumbs" aria-label="Вы здесь"><a href="' . esc_url( home_url( '/' ) ) . '">Главная</a><span class="hs-exp-band__sep" aria-hidden="true">›</span><span aria-current="page">Дополнения</span></nav>'
 			. '<h1 class="hs-exp-band__title">Дополнения Hearthstone</h1>'
-			. '<p class="hs-exp-band__desc">Все дополнения и приключения по годам с датами выхода. Выберите набор — откроются наши новости, колоды и гайды по нему.</p>'
+			. '<p class="hs-exp-band__desc">Все дополнения, приключения и мини-наборы по годам с датами выхода. Выберите набор — откроются наши новости, колоды и гайды по нему.</p>'
 			. '<ul class="hs-exp-band__stats">' . $stats . '</ul>'
 			. '</div></div></header>';
 	}

@@ -19,9 +19,20 @@ const scale = locator => locator.evaluate(el => {
 	return t === 'none' ? 1 : new DOMMatrixReadOnly(t).a;
 });
 const opacity = locator => locator.evaluate(el => Number(getComputedStyle(el).opacity));
-const settle = page => page.waitForTimeout(450);
+// Waits for a transition to reach its end state instead of a fixed time (the CI runner has one CPU).
+const until = async (fn, name) => {
+	for (let i = 0; i < 60; i++) {
+		if (await fn()) {
+			return true;
+		}
+		await new Promise(resolve => setTimeout(resolve, 50));
+	}
+	assert.fail('Timed out waiting: ' + name);
+};
+const near = (value, target) => Math.abs(value - target) < 0.01;
 
 check(fixture.links && Object.keys(fixture.links).join() === 'kataklizm', 'Only the tag with a post is linked: ' + JSON.stringify(fixture.links));
+check(fixture.posts && Object.keys(fixture.posts).join() === 'vse-karty-mini-nabora-otgoloski-beskonechnosti', 'Only the published «all cards» post is linked: ' + JSON.stringify(fixture.posts));
 
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
@@ -64,10 +75,18 @@ const tag = await context.request.get(await links.getAttribute('href'));
 check(tag.status() === 200, 'The linked tag page answers 200');
 check((await cards.nth(2).locator('.hs-exp-card__meta').innerText()).replace(/\s+/g, ' ').trim() === 'Дополнение 17 марта 2026', 'Kind and release day');
 check(await cards.locator('.hs-exp-card__kind', { hasText: 'Приключение' }).count() === 5, 'Five adventures');
+// Mini-sets and class sets: a smaller card under their expansion.
+const minis = page.locator('.hs-exp-mini');
+check(await minis.count() === 18 && await page.locator('.hs-exp-card.has-extra').count() === 18, '18 mini-cards, each under its expansion');
+check(await page.locator('.hs-exp-year').first().locator('.hs-exp-mini__kind').allTextContents().then(t => t.join('|')) === 'Классовые наборы|Классовые наборы', 'Class sets in 2026');
+const echo = page.locator('a.hs-exp-mini');
+check(await echo.count() === 1 && (await echo.getAttribute('href')).endsWith('/vse-karty-mini-nabora-otgoloski-beskonechnosti/'), 'Only the mini-card with a published «all cards» post links to it');
+check((await echo.innerText()).replace(/\s+/g, ' ').includes('«Эхо Бесконечности» 13 января 2026') && (await echo.locator('.hs-exp-mini__kind').textContent()) === 'Мини-набор', 'Mini-set kind, name and day');
+check((await context.request.get(await echo.getAttribute('href'))).status() === 200, 'The linked post answers 200');
 
 // Images: the first row at once, the rest lazily, every file arrives.
 const eager = await page.locator('.hs-exp-card img[loading="eager"]').count();
-check(eager === 6, 'Art and logo of the first three cards load at once: ' + eager);
+check(eager === 10, 'Art and logo of the first three cards and their mini-cards load at once: ' + eager);
 await page.evaluate(async () => {
 	for (let y = 0; y < document.documentElement.scrollHeight; y += 600) {
 		window.scrollTo(0, y);
@@ -102,17 +121,24 @@ const shade = cataclysm.locator('.hs-exp-card__shade');
 const logo = cataclysm.locator('.hs-exp-card__logo');
 check(await opacity(shade) === 0 && await scale(logo) === 1, 'Resting card');
 await cataclysm.hover();
-await settle(page);
-check(await opacity(shade) === 1, 'Hover darkens the art');
-check(Math.abs(await scale(logo) - 1.12) < 0.01, 'Hover brings the logo forward');
+await until(async () => await opacity(shade) === 1 && near(await scale(logo), 1.12), 'card hover');
+check(true, 'Hover darkens the art and brings the logo forward');
 check(await scale(cataclysm) > 1, 'Hover lifts the card');
+const logoTop = await cataclysm.locator('.hs-exp-card__logo').evaluate(img => img.getBoundingClientRect().top - img.closest('.hs-exp-card__in').getBoundingClientRect().top);
+check(logoTop >= 0, 'The raised logo stays inside the card: ' + logoTop);
 await page.screenshot({ path: `${shots}/hover.png`, clip: { x: 0, y: Math.max(0, box.y - 40), width: 1440, height: box.height + 80 } });
 const plain = cards.nth(0).locator('.hs-exp-card__in');
 await plain.hover();
-await settle(page);
+await until(async () => await opacity(shade) === 0, 'previous card at rest');
 check(await opacity(plain.locator('.hs-exp-card__shade')) === 0 && await scale(plain.locator('.hs-exp-card__logo')) === 1, 'A card that is not a link does not pretend to be one');
+await echo.scrollIntoViewIfNeeded();
+await echo.hover();
+await until(async () => await opacity(echo.locator('.hs-exp-mini__shade')) === 1 && near(await scale(echo.locator('.hs-exp-mini__badge')), 1.1), 'mini-card hover');
+check(true, 'A linked mini-card darkens and brings its logo forward on hover');
+await page.screenshot({ path: `${shots}/mini-hover.png` });
 await page.mouse.move(0, 0);
-await settle(page);
+await page.evaluate(() => window.scrollTo(0, 0));
+await until(async () => await opacity(shade) === 0, 'rest');
 
 // Keyboard: the same state on focus, with a visible outline.
 await page.locator('.hs-exp-years a').last().focus();
@@ -121,8 +147,8 @@ for (let i = 0; i < 40 && !(await cataclysm.evaluate(el => el === document.activ
 	await page.keyboard.press('Tab');
 }
 check(await cataclysm.evaluate(el => el === document.activeElement && el.matches(':focus-visible')), 'The linked card is reached from the keyboard');
-await settle(page);
-check(await opacity(shade) === 1 && Math.abs(await scale(logo) - 1.12) < 0.01, 'Focus shows the hover state');
+await until(async () => await opacity(shade) === 1 && near(await scale(logo), 1.12), 'card focus');
+check(true, 'Focus shows the hover state');
 check(await cataclysm.evaluate(el => getComputedStyle(el).outlineStyle) === 'solid', 'Visible focus outline');
 const name = await cataclysm.evaluate(el => el.textContent.replace(/\s+/g, ' ').trim() + ' | ' + el.querySelector('img.hs-exp-card__logo').alt);
 check(name.includes('Катаклизм') && name.includes('17 марта 2026'), 'The link names the set and its day: ' + name);
@@ -138,8 +164,8 @@ await page.emulateMedia({ reducedMotion: 'reduce' });
 await page.evaluate(() => window.scrollTo(0, 0));
 await page.mouse.move(0, 0);
 await cataclysm.hover();
-await page.waitForTimeout(50);
-check(await opacity(shade) === 1 && await scale(logo) === 1 && await scale(cataclysm) === 1, 'With reduced motion only the darkening stays');
+await until(async () => await opacity(shade) === 1, 'reduced-motion hover');
+check(await scale(logo) === 1 && await scale(cataclysm) === 1, 'With reduced motion only the darkening stays');
 await page.emulateMedia({ reducedMotion: null });
 
 // Widths: no horizontal scroll and the expected columns.
@@ -159,15 +185,13 @@ await page.setViewportSize({ width: 1440, height: 1000 });
 await page.evaluate(() => { try { localStorage.setItem('hs-color-scheme', 'dark'); } catch (e) {} });
 await page.reload();
 const dark = await page.evaluate(() => document.documentElement.getAttribute('data-hs-theme'));
-if (dark === 'dark') {
-	const title = await page.locator('.hs-exp-year__title').first().evaluate(el => getComputedStyle(el).color);
-	check(title !== 'rgb(23, 37, 44)', 'Year titles change colour in the dark theme: ' + title);
-	const cardBg = await cards.first().locator('.hs-exp-card__in').evaluate(el => getComputedStyle(el).backgroundColor);
-	check(cardBg === 'rgb(20, 17, 15)', 'Card background is not repainted: ' + cardBg);
-	await page.screenshot({ path: `${shots}/dark.png` });
-} else {
-	report.notes.push('No dark theme switch in the integration stack');
-}
+check(dark === 'dark', 'The site dark theme applies: ' + dark);
+const title = await page.locator('.hs-exp-year__title').first().evaluate(el => getComputedStyle(el).color);
+check(title !== 'rgb(23, 37, 44)', 'Year titles change colour in the dark theme: ' + title);
+const cardBg = await cards.first().locator('.hs-exp-card__in').evaluate(el => getComputedStyle(el).backgroundColor);
+check(cardBg === 'rgb(20, 17, 15)', 'Card background is not repainted: ' + cardBg);
+check(await page.locator('#hs-expansions [data-hs-light-style]').count() === 0, 'The dark theme repaints nothing inside the page');
+await page.screenshot({ path: `${shots}/dark.png` });
 
 check(report.errors.length === 0, 'No page errors: ' + report.errors.join(' | '));
 writeFileSync('.artifacts/expansions/report.json', JSON.stringify(report, null, 2));

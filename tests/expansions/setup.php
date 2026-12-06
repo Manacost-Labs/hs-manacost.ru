@@ -25,6 +25,21 @@ $post = wp_insert_post(
 	)
 );
 wp_set_post_tags( $post, array( 'kataklizm' ) );
+// The «all cards» post of the Echoes of the Infinite mini-set: its mini-card becomes a link.
+$all_cards = get_page_by_path( 'vse-karty-mini-nabora-otgoloski-beskonechnosti', OBJECT, 'post' );
+if ( ! $all_cards instanceof WP_Post ) {
+	$all_cards = get_post(
+		wp_insert_post(
+			array(
+				'post_title'   => 'Integration expansions all cards post',
+				'post_name'    => 'vse-karty-mini-nabora-otgoloski-beskonechnosti',
+				'post_content' => 'Все карты мини-набора.',
+				'post_status'  => 'publish',
+				'post_type'    => 'post',
+			)
+		)
+	);
+}
 foreach ( get_posts( array( 'tag' => 'temnaya-imperiya', 'numberposts' => -1, 'post_status' => 'any', 'fields' => 'ids' ) ) as $other ) {
 	wp_remove_object_terms( $other, 'temnaya-imperiya', 'post_tag' );
 }
@@ -34,6 +49,7 @@ echo wp_json_encode(
 		'tags'  => $ids,
 		'post'  => $post,
 		'links' => HS_Expansions_Page::tag_links(),
+		'posts' => HS_Expansions_Page::post_links(),
 	),
 	JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
 );

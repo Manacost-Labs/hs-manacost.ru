@@ -46,7 +46,7 @@ final class HS_Expansions_Data {
 		array( 'escape-from-violet-hold', 'Побег из Аметистовой крепости', 'expansion', '2026-07-07', 2026, 'ametistovaya-krepost', array( 520, 320 ), array( 367, 241 ) ),
 		array( 'cataclysm', 'Катаклизм', 'expansion', '2026-03-17', 2026, 'kataklizm', array( 520, 320 ), array( 342, 226 ) ),
 		array( 'across-the-timeways', 'Сквозь потоки времени', 'expansion', '2025-11-04', 2025, 'potoki-vremeni', array( 520, 320 ), array( 355, 226 ) ),
-		array( 'the-lost-city-of-ungoro', 'Затерянный город Ун\'Горо', 'expansion', '2025-07-08', 2025, 'zateryannyj-gorod', array( 520, 320 ), array( 600, 342 ) ),
+		array( 'the-lost-city-of-ungoro', 'Затерянный город Ун\'Горо', 'expansion', '2025-07-08', 2025, 'zateryannyj-gorod', array( 520, 320 ), array( 520, 378 ) ),
 		array( 'into-the-emerald-dream', 'Объятия Изумрудного сна', 'expansion', '2025-03-25', 2025, 'izumrudnyj-son', array( 520, 320 ), array( 371, 244 ) ),
 		array( 'the-great-dark-beyond', 'Великая Запредельная Тьма', 'expansion', '2024-11-05', 2024, 'velikaya-zapredelnaya-tma', array( 800, 492 ), array( 435, 270 ) ),
 		array( 'perils-in-paradise', 'Раздор в тропиках', 'expansion', '2024-07-23', 2024, 'razdor-v-tropikax', array( 800, 492 ), array( 404, 265 ) ),
@@ -68,40 +68,83 @@ final class HS_Expansions_Data {
 		array( 'saviors-of-uldum', 'Спасители Ульдума', 'expansion', '2019-08-06', 2019, 'spasiteli-ulduma', array( 523, 322 ), array( 454, 273 ) ),
 		array( 'rise-of-shadows', 'Возмездие теней', 'expansion', '2019-04-09', 2019, '', array( 523, 322 ), array( 517, 264 ) ),
 		array( 'rastakhans-rumble', 'Растахановы игрища', 'expansion', '2018-12-04', 2018, 'rastaxanovy-igrishha', array( 523, 322 ), array( 496, 328 ) ),
-		array( 'the-boomsday-project', 'Проект Бумного дня', 'expansion', '2018-08-07', 2018, 'proekt-bumnogo-dnya', array( 523, 322 ), array( 544, 274 ) ),
+		array( 'the-boomsday-project', 'Проект Бумного дня', 'expansion', '2018-08-07', 2018, 'proekt-bumnogo-dnya', array( 523, 322 ), array( 520, 262 ) ),
 		array( 'the-witchwood', 'Ведьмин лес', 'expansion', '2018-04-12', 2018, 'vedmin-les', array( 523, 322 ), array( 410, 313 ) ),
 		array( 'kobolds-and-catacombs', 'Кобольды и катакомбы', 'expansion', '2017-12-07', 2017, 'koboldy-i-katakomby', array( 523, 322 ), array( 444, 333 ) ),
 		array( 'knights-of-the-frozen-throne', 'Рыцари Ледяного Трона', 'expansion', '2017-08-10', 2017, 'rycari-ledyanogo-trona', array( 523, 322 ), array( 442, 355 ) ),
 		array( 'journey-to-ungoro', 'Экспедиция в Ун\'Горо', 'expansion', '2017-04-06', 2017, 'ungoro', array( 525, 323 ), array( 428, 347 ) ),
 		array( 'mean-streets-of-gadgetzan', 'Злачный город Прибамбасск', 'expansion', '2016-12-01', 2016, 'zlachnyj-gorod-pribambassk', array( 525, 323 ), array( 456, 333 ) ),
-		array( 'one-night-in-karazhan', 'Вечеринка в Каражане', 'adventure', '2016-08-11', 2016, 'vecherinka-v-karazhane', array( 525, 323 ), array( 536, 268 ) ),
+		array( 'one-night-in-karazhan', 'Вечеринка в Каражане', 'adventure', '2016-08-11', 2016, 'vecherinka-v-karazhane', array( 525, 323 ), array( 520, 260 ) ),
 		array( 'whispers-of-the-old-gods', 'Пробуждение древних богов', 'expansion', '2016-04-26', 2016, 'probuzhdenie-drevnix-bogov', array( 525, 323 ), array( 435, 322 ) ),
 		array( 'league-of-explorers', 'Лига исследователей', 'adventure', '2015-11-12', 2015, 'liga-issledovatelej', array( 525, 323 ), array( 495, 260 ) ),
 		array( 'the-grand-tournament', 'Большой турнир', 'expansion', '2015-08-24', 2015, 'bolshoj-turnir', array( 525, 323 ), array( 456, 332 ) ),
-		array( 'blackrock-mountain', 'Черная гора', 'adventure', '2015-04-02', 2015, 'chernaya-gora', array( 525, 323 ), array( 542, 354 ) ),
+		array( 'blackrock-mountain', 'Черная гора', 'adventure', '2015-04-02', 2015, 'chernaya-gora', array( 525, 323 ), array( 520, 340 ) ),
 		array( 'goblins-vs-gnomes', 'Гоблины и гномы', 'expansion', '2014-12-08', 2015, 'gobliny-i-gnomy', array( 525, 323 ), array( 433, 365 ) ),
 		array( 'naxxramas', 'Проклятие Наксрамаса', 'adventure', '2014-07-22', 2015, 'naksramas', array( 525, 323 ), array( 497, 322 ) ),
+	);
+
+	/** Size of every mini-set art file (mini/<expansion slug>.webp): the announcement art cut to 13:5. */
+	public const MINI_ART = array( 800, 308 );
+
+	/** Kind of an extra set as its card names it. */
+	public const EXTRA_KINDS = array(
+		'mini'  => 'Мини-набор',
+		'class' => 'Классовые наборы',
+	);
+
+	/**
+	 * Sets released inside an expansion's year, by the slug of that expansion: the mini-set
+	 * (from Madness at the Darkmoon Faire to Across the Timeways) and, from 2026, the class sets
+	 * that took its place. Name, kind, release day and the slug of the site's «all cards» post.
+	 * Its card shows mini/<expansion slug>.webp with the expansion's logo, the kind, the name and the day.
+	 */
+	private const EXTRAS = array(
+		'escape-from-violet-hold'       => array( 'В розыске', 'class', '2026-08-25', 'vse-karty-klassovyh-naborov-ametistovaya-krepost' ),
+		'cataclysm'                     => array( 'Исцеление Азерота', 'class', '2026-05-05', 'vse-karty-klassovyh-naborov-vozrozhdenie-azerota' ),
+		'across-the-timeways'           => array( 'Эхо Бесконечности', 'mini', '2026-01-13', 'vse-karty-mini-nabora-otgoloski-beskonechnosti' ),
+		'the-lost-city-of-ungoro'       => array( 'День перерождения', 'mini', '2025-09-02', 'vse-karty-mini-nabora-den-pererozhdeniya' ),
+		'into-the-emerald-dream'        => array( 'Тлеющее Древо Жизни', 'mini', '2025-05-13', 'vse-karty-mini-nabora-tleyushhee-drevo-zhizni' ),
+		'the-great-dark-beyond'         => array( 'Герои StarCraft', 'mini', '2025-01-21', 'vse-karty-mini-nabora-geroi-starcraft' ),
+		'perils-in-paradise'            => array( 'Выездная турфирма', 'mini', '2024-09-10', 'vse-karty-mini-nabora-vyezdnaya-turfirma' ),
+		'whizbangs-workshop'            => array( 'Изобретения доктора Бума', 'mini', '2024-05-14', 'vse-karty-mini-nabora-izobreteniya-buma' ),
+		'showdown-in-the-badlands'      => array( 'Исследуйте глубины Подземья', 'mini', '2024-01-18', 'vse-karty-mini-nabora-pogruzhenie-v-podzemje' ),
+		'titans'                        => array( 'Падение Ульдуара', 'mini', '2023-09-19', 'vse-karty-mini-nabora-padenie-ulduara' ),
+		'festival-of-legends'           => array( 'Аудиопокалипсис', 'mini', '2023-05-31', 'vse-karty-mini-nabora-audiopokalipsis' ),
+		'march-of-the-lich-king'        => array( 'Возвращение в Наксрамас', 'mini', '2023-02-14', 'vse-karty-mini-nabora-vozvraschenie-v-naksramas' ),
+		'murder-at-castle-nathria'      => array( 'Неисправимые преступники', 'mini', '2022-09-27', 'vse-karty-mini-nabora-neispravimye-prestupniki' ),
+		'voyage-to-the-sunken-city'     => array( 'Трон Приливов', 'mini', '2022-06-01', 'vse-karty-tron-prilivov' ),
+		'fractured-in-alterac-valley'   => array( 'Логово Ониксии', 'mini', '2022-02-15', 'vse-karty-logovo-oniksii' ),
+		'united-in-stormwind'           => array( 'Мертвые копи', 'mini', '2021-11-02', 'vse-karty-mertvye-kopi' ),
+		'forged-in-the-barrens'         => array( 'Пещеры Стенаний', 'mini', '2021-06-03', 'vse-karti-peshera-stenanij' ),
+		'madness-at-the-darkmoon-faire' => array( 'Гонки Новолуния', 'mini', '2021-01-21', 'gonki-novoluniya-anons-novyx-kart' ),
 	);
 
 	private const MONTHS = array( 'января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря' );
 
 	/**
-	 * The sets, newest first.
+	 * The sets, newest first, each with its mini-set or class sets when it has them.
 	 *
-	 * @return list<array{slug: string, name: string, kind: string, date: string, year: int, tag: string, art: array{0: int, 1: int}, logo: array{0: int, 1: int}}>
+	 * @return list<array{slug: string, name: string, kind: string, date: string, year: int, tag: string, art: array{0: int, 1: int}, logo: array{0: int, 1: int}, extra: array{name: string, kind: string, date: string, post: string}|null}>
 	 */
 	public static function sets(): array {
 		$sets = array();
 		foreach ( self::SETS as list( $slug, $name, $kind, $date, $year, $tag, $art, $logo ) ) {
+			$extra  = self::EXTRAS[ $slug ] ?? null;
 			$sets[] = array(
-				'slug' => $slug,
-				'name' => $name,
-				'kind' => $kind,
-				'date' => $date,
-				'year' => $year,
-				'tag'  => $tag,
-				'art'  => $art,
-				'logo' => $logo,
+				'slug'  => $slug,
+				'name'  => $name,
+				'kind'  => $kind,
+				'date'  => $date,
+				'year'  => $year,
+				'tag'   => $tag,
+				'art'   => $art,
+				'logo'  => $logo,
+				'extra' => null === $extra ? null : array(
+					'name' => $extra[0],
+					'kind' => $extra[1],
+					'date' => $extra[2],
+					'post' => $extra[3],
+				),
 			);
 		}
 		return $sets;

@@ -54,23 +54,41 @@ class ExpansionsTest(unittest.TestCase):
         self.assertIn("transform: none", reduced)
 
     def test_hover_has_a_keyboard_twin(self):
-        # Pointing at a card and focusing it from the keyboard look the same; touch screens get no sticky hover.
+        # Pointing at a card or a mini-card and focusing it from the keyboard look the same; touch
+        # screens get no sticky hover.
         css = (PLUGIN / "expansions.css").read_text(encoding="utf-8")
-        hover = css.split("@media (hover: hover)", 1)[1].split("\n}\n", 1)[0]
-        self.assertIn(".hs-exp-card__shade", hover)
-        self.assertIn("scale(1.12)", hover)
-        rest = css.replace(hover, "")
-        self.assertRegex(rest, r"a\.hs-exp-card__in:focus-visible \.hs-exp-card__shade")
-        self.assertRegex(rest, r"a\.hs-exp-card__in:focus-visible \.hs-exp-card__logo \{\s*transform: scale\(1\.12\)")
-        self.assertRegex(rest, r":is\(a, \.hs-exp-card__in\):focus-visible \{\s*outline: 3px solid")
+        hovers = re.findall(r"@media \(hover: hover\) \{(.*?)\n\}\n", css, re.S)
+        self.assertEqual(len(hovers), 2, "One hover block for cards, one for mini-cards")
+        rest = css
+        for block in hovers:
+            rest = rest.replace(block, "")
+        for card, part, value in (
+            ("hs-exp-card__in", "hs-exp-card__shade", "opacity: 1"),
+            ("hs-exp-card__in", "hs-exp-card__logo", "transform: scale(1.12)"),
+            ("hs-exp-mini", "hs-exp-mini__shade", "opacity: 1"),
+            ("hs-exp-mini", "hs-exp-mini__badge", "transform: scale(1.1)"),
+        ):
+            hover = rf"a\.{card}:hover \.{part} \{{\s*{re.escape(value)}"
+            focus = rf"a\.{card}:focus-visible \.{part}(?:,[^{{]*)? \{{\s*{re.escape(value)}"
+            self.assertTrue(any(re.search(hover, block) for block in hovers), f"hover {card} {part}")
+            self.assertIsNotNone(re.search(focus, rest), f"focus twin of {card} {part}")
+        self.assertIsNotNone(re.search(r":is\(a, \.hs-exp-card__in, \.hs-exp-mini\):focus-visible \{\s*outline: 3px solid var\(--exp-focus\)", css), "Visible focus ring")
+        # The light-theme ring must stand out on white (3:1); the dark theme uses the site's gold.
+        light = re.search(r"#hs-expansions \{(.*?)\n\}", css, re.S).group(1)
+        self.assertIn("--exp-focus: #0b6e99;", light)
 
     def test_logo_is_large_and_shadowed(self):
         css = (PLUGIN / "expansions.css").read_text(encoding="utf-8")
         name = re.search(r"#hs-expansions \.hs-exp-card__name \{(.*?)\}", css, re.S).group(1)
-        self.assertGreaterEqual(float(re.search(r"height:\s*(\d+)%", name).group(1)), 65)
+        # The box runs from 6% to just above the two text lines, so it is large and never covers them.
+        self.assertIn("top: 6%;", name)
+        self.assertIn("bottom: calc(6% + 46px);", name)
+        self.assertIn("left: 5%;", name)
         logo = re.search(r"#hs-expansions \.hs-exp-card__logo \{(.*?)\}", css, re.S).group(1)
         self.assertIn("object-fit: contain", logo)
         self.assertGreaterEqual(logo.count("drop-shadow("), 2)
+        mini = re.search(r"#hs-expansions \.hs-exp-mini__logo \{(.*?)\}", css, re.S).group(1)
+        self.assertGreaterEqual(mini.count("drop-shadow("), 2)
 
     def test_template_and_loader(self):
         loader = (ROOT / "wordpress/mu-plugins/hs-expansions.php").read_text(encoding="utf-8")

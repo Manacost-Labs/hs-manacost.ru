@@ -15,6 +15,13 @@ year («Год Скарабея», …, «1-й и 2-й год») with a row of y
 - A card links to the site tag of its set (`/tag/kataklizm/` and so on) when that tag exists
   and has posts: one `get_terms` query per page build. A set whose tag is missing or empty is
   a plain card, without the hover state. Rise of Shadows has no tag on the site.
+- Under an expansion with a mini-set (Madness at the Darkmoon Faire … Across the Timeways) or,
+  from 2026, class sets (Cataclysm, Escape from Violet Hold) a smaller 13:5 card shows the
+  announcement art with the expansion's logo on the left and, as plain text on the right, the
+  kind («Мини-набор» or «Классовые наборы»), the name and the release day (no badge: the owner
+  rejected the gold label, 2026-12-06).
+  It links to the site's «all cards» post when that post is published (one `get_posts` query by
+  slug), with the same hover and focus states. Reign of the Black Empire has none yet.
 - 3 cards in a row from 1024 px, 2 from 600 px, 1 below. No script.
 
 ## Data and files
@@ -30,11 +37,17 @@ Year of the Dragon, and 2014–2015 are one group.
   600 px wide. The Lost City of Un'Goro logo comes from the site's own media library
   (`HS_33p0_TLCOU_Logo_Launch_ruRU_780.png`, the «Hearthstone» badge cut off): the official
   list shows the Emerald Dream logo for that set.
+- `mini/<expansion slug>.webp` — the mini-set or class sets art: the header image of the
+  official announcement, cut to 13:5, 800×308. Three 2021 headers carry an English logo on one
+  side (Darkmoon Races, Wailing Caverns, Deadmines); their art is cut from the other side.
 - `share.jpg` — 1200×630 link preview: the six newest cards.
 
 To add a set: put its row at the top of `SETS` (add a `YEARS` entry for a new year), add
-`art/<slug>.webp` and `logos/<slug>.webp`, and record their sizes; `tests/fixtures/expansions.php`
-checks files, sizes, order, year groups and weight (≤ 80 KB each).
+`art/<slug>.webp` and `logos/<slug>.webp`, and record their sizes. To add its mini-set or class
+sets: an `EXTRAS` entry under the expansion's slug (name, `mini` or `class`, release day, slug of
+the «all cards» post) and `mini/<slug>.webp`. `tests/fixtures/expansions.php` checks files,
+sizes, order, year groups, that every extra set came out between its expansion and the next
+one, and weight (≤ 80 KB each).
 
 ## Performance
 
@@ -54,10 +67,17 @@ CollectionPage with a BreadcrumbList and an ItemList of the 39 sets. The page is
 
 ## Cache
 
-A change of the disable switch, and creating, editing (before and after, so a slug rename
-counts) or deleting a tag whose slug a set names, purge `/expansions/` on both hosts through
-`rocket_clean_files`. Post counts are not watched: a tag that gains its first post shows as a
-link after the next cache refresh.
+These purge `/expansions/` on both hosts through `rocket_clean_files`: a change of the disable
+switch; creating, editing or deleting a tag whose slug a set names (a rename away from the slug
+is noted in `edit_terms` and purged after the write); a change of such a tag's post count
+(`edited_term_taxonomy`, the only hook `_update_post_term_count` fires), so a card gains or
+loses its link at once; and saving, renaming, trashing or deleting an «all cards» post
+(`post_updated`, `before_delete_post`).
+
+The page answers `pre_handle_404` at priority 20, after Newspaper's `tagdiv_pre_handle_404`
+(10), which returns false for any URL `url_to_postid()` resolves. Before launch,
+`wp eval 'echo url_to_postid("https://hs-manacost.ru/expansions/");'` on production must print 0
+(checked 2026-12-06).
 
 ## Switch and rollback
 
@@ -73,6 +93,7 @@ WP_TEST_PORT=<free port> bash ops/integration/expansions.sh
 ```
 
 The integration suite runs on the disposable WordPress with the Newspaper theme: route and
-redirect, title, preload, 39 cards, tag links (a tag with a post, a tag without posts),
-every image file, hover, keyboard focus, reduced motion, year links, dark theme and
-320/390/768/1024/1440 px without horizontal scroll.
+redirect, title, preload, 39 cards and 18 mini-cards, tag links (a tag with a post, a tag
+without posts), the «all cards» link of a mini-card, every image file, hover on cards and
+mini-cards, keyboard focus, reduced motion, year links, dark theme and 320/390/768/1024/1440 px
+without horizontal scroll.
