@@ -116,7 +116,15 @@ function esc_html( $s ) { return htmlspecialchars( (string) $s, ENT_QUOTES, 'UTF
 function esc_attr( $s ) { return htmlspecialchars( (string) $s, ENT_QUOTES, 'UTF-8' ); }
 function esc_url( $s ) { return htmlspecialchars( (string) $s, ENT_QUOTES, 'UTF-8' ); }
 function strip_shortcodes( $s ) { return preg_replace( '/\[[^\]]+\]/', '', (string) $s ); }
-function wp_strip_all_tags( $s ) { return strip_tags( (string) $s ); }
+function wp_strip_all_tags( $s, $remove_breaks = false ) {
+	$s = preg_replace( '@<(script|style)[^>]*?>.*?</\\1>@si', '', (string) $s );
+	return strip_tags( (string) $s );
+}
+function is_user_logged_in() { return ! empty( $GLOBALS['logged_in'] ); }
+function wp_create_nonce( $action = -1 ) { return 'nonce_' . $action; }
+function number_format_i18n( $n ) { return number_format( (int) $n, 0, '.', ' ' ); }
+
+$GLOBALS['logged_in'] = true;
 
 function check( bool $condition, string $message ): void {
 	if ( ! $condition ) {
@@ -125,7 +133,9 @@ function check( bool $condition, string $message ): void {
 }
 
 require_once __DIR__ . '/../../wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-store.php';
+require_once __DIR__ . '/../../wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-tracker.php';
 require_once __DIR__ . '/../../wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-columns.php';
+require_once __DIR__ . '/../../wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-stats-view.php';
 require_once __DIR__ . '/../../wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-stats-admin.php';
 
 $GLOBALS['users'][1] = new WP_User( 1, 'Главред', 'glavred', array( 'administrator' ) );
@@ -196,6 +206,33 @@ check( '15 мин' === HS_Editor_Activity_Store::format_duration( 900 ), '900s f
 check( '1 ч' === HS_Editor_Activity_Store::format_duration( 3600 ), '3600s formats as 1 ч' );
 check( '1 ч 25 мин' === HS_Editor_Activity_Store::format_duration( 5100 ), '5100s formats as 1 ч 25 мин' );
 check( 5 === HS_Editor_Activity_Store::count_words( '<p>Привет мир [hs_deck id=1] Hearthstone тест гайд</p>' ), 'Word count strips HTML & shortcodes and counts Cyrillic+Latin' );
+// Paired wrapper shortcodes like [su_note] and [vip_locker] must preserve enclosed prose!
+$wrapped_article = '[su_note note_color="#eee"]<!-- wp:paragraph --><p>Гайд по Шаману &mdash; лучшая дека! [hs_card id=42]</p><!-- /wp:paragraph -->[vip_locker]Закрытая часть для VIP-читателей с разбором матч-апов.[/vip_locker][/su_note]';
+check( 12 === HS_Editor_Activity_Store::count_words( $wrapped_article ), 'Paired wrapper shortcodes preserve enclosed words, got ' . HS_Editor_Activity_Store::count_words( $wrapped_article ) );
+check( 0 === HS_Editor_Activity_Store::count_words( ' — &nbsp; [hs_deck id=5] <style>.a{color:red}</style> ' ), 'Punctuation, entities and styles alone count as 0 words' );
+check( 4 === HS_Editor_Activity_Store::count_words( '<p>Один</p><p>Два</p>Три<br>Четыре' ), 'Adjacent HTML tags do not merge words' );
+check( 5 === HS_Editor_Activity_Store::count_words( '<p>Патч [31 вышел сегодня [hs_deck id=1] отлично</p>' ), 'Unclosed bracket in prose does not erase text before next shortcode' );
+
+// Russian pluralization for word counts.
+check( '0 слов' === HS_Editor_Activity_Stats_View::format_words_ru( 0 ), '0 слов' );
+check( '1 слово' === HS_Editor_Activity_Stats_View::format_words_ru( 1 ), '1 слово' );
+check( '2 слова' === HS_Editor_Activity_Stats_View::format_words_ru( 2 ), '2 слова' );
+check( '5 слов' === HS_Editor_Activity_Stats_View::format_words_ru( 5 ), '5 слов' );
+check( '11 слов' === HS_Editor_Activity_Stats_View::format_words_ru( 11 ), '11 слов' );
+check( '21 слово' === HS_Editor_Activity_Stats_View::format_words_ru( 21 ), '21 слово' );
+
+// Last ping timestamp & daily breakdown sorted newest-first.
+check( $base_ts + 35 === HS_Editor_Activity_Store::get_last_ping_ts( 2 ), 'get_last_ping_ts returns latest accepted timestamp' );
+$breakdown = HS_Editor_Activity_Store::get_period_days_breakdown( $sample_days, 30, '2026-12-06' );
+check( array( '2026-12-06', '2026-12-05', '2026-12-04' ) === array_keys( $breakdown ), 'Daily breakdown excludes old dates and sorts newest-first' );
+
+// Heartbeat nonce refresh for editorial users only.
+$hb_editorial = HS_Editor_Activity_Tracker::refresh_heartbeat_nonce( array() );
+check( isset( $hb_editorial['hs_editor_activity_nonce'] ), 'Heartbeat attaches fresh nonce for edit_posts users' );
+$GLOBALS['caps']['edit_posts'] = false;
+$hb_denied = HS_Editor_Activity_Tracker::refresh_heartbeat_nonce( array() );
+check( ! isset( $hb_denied['hs_editor_activity_nonce'] ), 'Heartbeat omits nonce without edit_posts' );
+$GLOBALS['caps']['edit_posts'] = true;
 
 // 4. Batch-loaded users.php columns execute ONE query for all visible users!
 $GLOBALS['user_meta'][2][ HS_Editor_Activity_Store::META_DAYS ] = $sample_days;
@@ -240,6 +277,13 @@ $u2_articles = HS_Editor_Activity_Store::get_published_posts( 2, 30, 25, 1, '202
 check( 2 === $u2_articles['total'], 'Published articles query returns 2 posts for user 2 in 30d' );
 check( 'Мета-отчёт Hearthstone' === $u2_articles['posts'][0]['title'], 'Article title populated' );
 check( 4 === $u2_articles['posts'][0]['word_count'], 'Article word count populated' );
+
+// Author scope alignment when viewing all editorial authors.
+$GLOBALS['posts'][] = new WP_Post( 14, 999, 'Пост внешнего автора', '2026-12-05 12:00:00', '<p>Текст</p>' );
+$scoped_articles    = HS_Editor_Activity_Store::get_published_posts( 0, 30, 25, 1, '2026-12-06', array( 1, 2, 3 ) );
+check( 3 === $scoped_articles['total'], 'Scoped all-authors articles match editorial KPI count (3), got ' . $scoped_articles['total'] );
+check( array( '2026-12-06' => 4500, '2026-12-05' => 7200, '2026-12-04' => 3600 ) === $rows[1]['daily_breakdown'], 'Row daily_breakdown populated' );
+check( $base_ts + 35 === $rows[1]['last_ping_ts'], 'Row last_ping_ts populated' );
 
 // Hidden columns when user lacks list_users.
 $GLOBALS['caps']['list_users'] = false;

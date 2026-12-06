@@ -20,14 +20,17 @@ final class HS_Editor_Activity_Tracker {
 
 	public const IDLE_CUTOFF_SEC    = 60;
 	public const FLUSH_INTERVAL_SEC = 60;
-	public const MIN_HIDE_FLUSH_SEC = 15;
+	public const MIN_HIDE_FLUSH_SEC = 5;
 
 	/**
-	 * Registers admin script and authenticated AJAX endpoint.
+	 * Registers admin script, heartbeat nonce refresh and authenticated AJAX endpoint.
 	 */
 	public static function register(): void {
 		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue_tracker' ) );
 		add_action( 'wp_ajax_' . self::AJAX_ACTION, array( self::class, 'handle_ping' ) );
+		add_filter( 'heartbeat_send', array( self::class, 'refresh_heartbeat_nonce' ), 10, 1 );
+		add_filter( 'heartbeat_received', array( self::class, 'refresh_heartbeat_nonce' ), 10, 1 );
+		add_filter( 'wp_refresh_nonces', array( self::class, 'refresh_heartbeat_nonce' ), 10, 1 );
 	}
 
 	/**
@@ -70,7 +73,22 @@ final class HS_Editor_Activity_Tracker {
 		$raw_seconds = filter_input( INPUT_POST, 'seconds', FILTER_VALIDATE_INT );
 		$seconds     = is_int( $raw_seconds ) && $raw_seconds > 0 ? $raw_seconds : 0;
 
-		$result = HS_Editor_Activity_Store::record_ping( get_current_user_id(), $seconds );
+		$result          = HS_Editor_Activity_Store::record_ping( get_current_user_id(), $seconds );
+		$result['nonce'] = wp_create_nonce( self::NONCE_ACTION );
 		wp_send_json_success( $result );
+	}
+
+	/**
+	 * Attaches a fresh activity nonce to WordPress Heartbeat responses for long editing sessions.
+	 *
+	 * @param mixed $response Heartbeat response payload.
+	 * @return mixed
+	 */
+	public static function refresh_heartbeat_nonce( $response ) {
+		if ( ! is_array( $response ) || ! is_user_logged_in() || ! current_user_can( 'edit_posts' ) ) {
+			return $response;
+		}
+		$response['hs_editor_activity_nonce'] = wp_create_nonce( self::NONCE_ACTION );
+		return $response;
 	}
 }

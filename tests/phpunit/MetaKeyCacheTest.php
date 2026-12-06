@@ -15,6 +15,11 @@ final class MetaKeyCacheTest extends TestCase
             'rename_private', 'rename_failure', 'failed_rename_filter',
             'query_failure', 'cache_failure', 'race', 'blog', 'expiry',
             'default_limit', 'upper_limit', 'coerced_limit',
+            'add_present_full', 'add_after_cutoff_full', 'add_before_cutoff_full',
+            'delete_outside_full', 'delete_inside_full', 'add_custom_limit_full',
+            'add_punctuation_uca', 'add_non_ascii_uca', 'delete_unicode_full',
+            'delete_trailing_space_full', 'delete_all_full', 'add_after_custom_limit_cached',
+            'add_uppercase_binary_collation',
         ]);
     }
 

@@ -112,36 +112,55 @@ final class HS_Editor_Activity_Store {
 	}
 
 	/**
+	 * Returns the Unix timestamp of the user's last accepted activity ping, or 0 if none.
+	 *
+	 * @param int $user_id WordPress user ID.
+	 */
+	public static function get_last_ping_ts( int $user_id ): int {
+		if ( $user_id <= 0 ) {
+			return 0;
+		}
+		return max( 0, (int) get_user_meta( $user_id, self::META_LAST_PING, true ) );
+	}
+
+	/**
+	 * Returns active days within the period sorted newest-first (`YYYY-MM-DD => seconds`).
+	 *
+	 * @param array<string, int> $days        Daily map `YYYY-MM-DD => seconds`.
+	 * @param int                $period_days Period length in days.
+	 * @param string|null        $today_ymd   Optional site-timezone date override.
+	 * @return array<string, int>
+	 */
+	public static function get_period_days_breakdown( array $days, int $period_days, ?string $today_ymd = null ): array {
+		$period = self::normalize_period( $period_days );
+		$today  = self::resolve_today_ymd( $today_ymd );
+		$start  = self::shift_ymd( $today, -( $period - 1 ) );
+
+		$slice = array();
+		foreach ( $days as $date => $seconds ) {
+			if ( self::is_valid_ymd( $date ) && $seconds > 0 && $date >= $start && $date <= $today ) {
+				$slice[ $date ] = $seconds;
+			}
+		}
+
+		krsort( $slice );
+		return $slice;
+	}
+
+	/**
 	 * Summarizes daily active seconds over an inclusive period ending on `$today_ymd`.
 	 *
 	 * @param array<string, int> $days        Daily map `YYYY-MM-DD => seconds`.
 	 * @param int                $period_days Period length in days (1, 7, 30, 90).
 	 * @param string|null        $today_ymd   Site-timezone date `YYYY-MM-DD`.
-	 * @return array{
-	 *     total_seconds: int,
-	 *     active_days: int,
-	 *     avg_per_active_day: int,
-	 *     avg_per_calendar_day: int,
-	 *     today_seconds: int
-	 * }
+	 * @return array{total_seconds: int, active_days: int, avg_per_active_day: int, avg_per_calendar_day: int, today_seconds: int}
 	 */
 	public static function summarize_days( array $days, int $period_days, ?string $today_ymd = null ): array {
-		$period = self::normalize_period( $period_days );
-		$today  = self::resolve_today_ymd( $today_ymd );
-		$start  = self::shift_ymd( $today, -( $period - 1 ) );
-
-		$total       = 0;
-		$active_days = 0;
-
-		foreach ( $days as $date => $seconds ) {
-			if ( ! self::is_valid_ymd( $date ) || $seconds <= 0 ) {
-				continue;
-			}
-			if ( $date >= $start && $date <= $today ) {
-				$total += $seconds;
-				++$active_days;
-			}
-		}
+		$period      = self::normalize_period( $period_days );
+		$today       = self::resolve_today_ymd( $today_ymd );
+		$in_period   = self::get_period_days_breakdown( $days, $period, $today );
+		$total       = array_sum( $in_period );
+		$active_days = count( $in_period );
 
 		return array(
 			'total_seconds'        => $total,
@@ -153,6 +172,24 @@ final class HS_Editor_Activity_Store {
 	}
 
 	/**
+	 * Filters an integer list to sorted unique positive IDs.
+	 *
+	 * @param array<int, mixed> $ids Candidate IDs.
+	 * @return list<int>
+	 */
+	private static function sanitize_id_list( array $ids ): array {
+		$clean = array();
+		foreach ( $ids as $id ) {
+			$val = absint( $id );
+			if ( $val > 0 ) {
+				$clean[ $val ] = $val;
+			}
+		}
+		ksort( $clean, SORT_NUMERIC );
+		return array_values( $clean );
+	}
+
+	/**
 	 * Batch-loads published post counts for multiple users in bounded lightweight WP_Query pages.
 	 *
 	 * @param array<int, int> $user_ids    User IDs to count.
@@ -161,21 +198,10 @@ final class HS_Editor_Activity_Store {
 	 * @return array<int, int>
 	 */
 	public static function batch_published_counts( array $user_ids, int $period_days, ?string $today_ymd = null ): array {
-		$clean_ids = array_values(
-			array_unique(
-				array_filter(
-					array_map( 'absint', $user_ids ),
-					static function ( int $id ): bool {
-						return $id > 0;
-					}
-				)
-			)
-		);
+		$clean_ids = self::sanitize_id_list( $user_ids );
 		if ( empty( $clean_ids ) ) {
 			return array();
 		}
-
-		sort( $clean_ids, SORT_NUMERIC );
 		$period    = self::normalize_period( $period_days );
 		$today     = self::resolve_today_ymd( $today_ymd );
 		$start_ymd = self::shift_ymd( $today, -( $period - 1 ) );
@@ -252,27 +278,15 @@ final class HS_Editor_Activity_Store {
 	/**
 	 * Queries published articles for the selected user (or all users) within the period.
 	 *
-	 * @param int         $user_id     Target user ID, or 0 for all authors.
-	 * @param int         $period_days Inclusive period in days.
-	 * @param int         $per_page    Items per page (1..100).
-	 * @param int         $paged       1-based page number.
-	 * @param string|null $today_ymd   Optional site-timezone date override.
-	 * @return array{
-	 *     posts: list<array{
-	 *         id: int,
-	 *         title: string,
-	 *         date: string,
-	 *         author_id: int,
-	 *         author_name: string,
-	 *         permalink: string,
-	 *         edit_link: string,
-	 *         word_count: int
-	 *     }>,
-	 *     total: int,
-	 *     max_pages: int
-	 * }
+	 * @param int             $user_id     Target user ID, or 0 for all authors.
+	 * @param int             $period_days Inclusive period in days.
+	 * @param int             $per_page    Items per page (1..100).
+	 * @param int             $paged       1-based page number.
+	 * @param string|null     $today_ymd   Optional site-timezone date override.
+	 * @param array<int, int> $author_ids  Optional list of author IDs when `$user_id` is 0.
+	 * @return array{posts: list<array{id: int, title: string, date: string, author_id: int, author_name: string, permalink: string, edit_link: string, word_count: int}>, total: int, max_pages: int}
 	 */
-	public static function get_published_posts( int $user_id, int $period_days, int $per_page = 25, int $paged = 1, ?string $today_ymd = null ): array {
+	public static function get_published_posts( int $user_id, int $period_days, int $per_page = 25, int $paged = 1, ?string $today_ymd = null, array $author_ids = array() ): array {
 		$period    = self::normalize_period( $period_days );
 		$limit     = max( 1, min( 100, $per_page ) );
 		$page      = max( 1, $paged );
@@ -299,6 +313,11 @@ final class HS_Editor_Activity_Store {
 
 		if ( $user_id > 0 ) {
 			$args['author'] = $user_id;
+		} elseif ( ! empty( $author_ids ) ) {
+			$clean_authors = self::sanitize_id_list( $author_ids );
+			if ( ! empty( $clean_authors ) ) {
+				$args['author__in'] = $clean_authors;
+			}
 		}
 
 		$query = new WP_Query( $args );
@@ -369,17 +388,28 @@ final class HS_Editor_Activity_Store {
 	}
 
 	/**
-	 * Counts Cyrillic/Latin words in post content after stripping HTML and shortcodes.
+	 * Counts Cyrillic/Latin words in post content while preserving prose inside wrapper shortcodes.
 	 *
 	 * @param string $content Post content.
 	 */
 	public static function count_words( string $content ): int {
-		$stripped = trim( wp_strip_all_tags( strip_shortcodes( $content ) ) );
-		if ( '' === $stripped ) {
+		if ( '' === trim( $content ) ) {
 			return 0;
 		}
-		$parts = preg_split( '/\s+/u', $stripped );
-		return is_array( $parts ) ? count( $parts ) : 0;
+		$text     = $content;
+		$patterns = array(
+			'@<(script|style)\b[^>]*?>.*?</\1>@si',
+			'/<!--.*?-->/s',
+			'/\[\/?[a-zA-Z0-9_-]+(?:\s[^\[\]\r\n]*)?\]/u',
+			'/<[^>]+>/',
+		);
+		foreach ( $patterns as $pattern ) {
+			$next = preg_replace( $pattern, ' ', $text );
+			$text = is_string( $next ) ? $next : $text;
+		}
+		$decoded = html_entity_decode( wp_strip_all_tags( $text, true ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		$matches = preg_match_all( '/[\p{L}\p{N}]+(?:[-\'\x{2019}][\p{L}\p{N}]+)*/u', $decoded );
+		return is_int( $matches ) ? $matches : 0;
 	}
 
 	/**

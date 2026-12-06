@@ -794,6 +794,13 @@
         "name": "_hide_from_feed",
         "resolved": true,
         "api": "get_post_meta",
+        "file": "wordpress/plugins/manacost-shortcodes/gallery/class-mcs-gallery-fixtures.php",
+        "line": 230
+      },
+      {
+        "name": "_hide_from_feed",
+        "resolved": true,
+        "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
         "line": 1278
       },
@@ -894,6 +901,13 @@
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/hub-decks.php",
         "line": 112
+      },
+      {
+        "name": "_hs_deck_archived",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/manacost-shortcodes/gallery/class-mcs-gallery-fixtures.php",
+        "line": 231
       },
       {
         "name": "_hs_deck_archived",
@@ -1754,7 +1768,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/manacost-shortcodes/gallery/class-mcs-gallery-fixtures.php",
-        "line": 354
+        "line": 389
       },
       {
         "name": "_wp_attachment_image_alt",
@@ -5924,7 +5938,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-store.php",
-        "line": 316
+        "line": 335
       },
       {
         "name": "edit_post",
@@ -6127,21 +6141,28 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-stats-admin.php",
-        "line": 101
+        "line": 103
       },
       {
         "name": "edit_posts",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-tracker.php",
-        "line": 37
+        "line": 40
       },
       {
         "name": "edit_posts",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-tracker.php",
-        "line": 62
+        "line": 65
+      },
+      {
+        "name": "edit_posts",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-tracker.php",
+        "line": 88
       },
       {
         "name": "edit_posts",
@@ -6337,14 +6358,14 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-stats-admin.php",
-        "line": 69
+        "line": 71
       },
       {
         "name": "edit_users",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-stats-admin.php",
-        "line": 142
+        "line": 145
       },
       {
         "name": "list_users",
@@ -6372,7 +6393,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-stats-admin.php",
-        "line": 105
+        "line": 107
       },
       {
         "name": "manage_hs_jobs",
@@ -6533,7 +6554,21 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-admin-media-months-cache.php",
-        "line": 102
+        "line": 109
+      },
+      {
+        "name": "upload_files",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-admin-media-months-cache.php",
+        "line": 181
+      },
+      {
+        "name": "upload_files",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-admin-media-months-cache.php",
+        "line": 253
       },
       {
         "name": "upload_files",

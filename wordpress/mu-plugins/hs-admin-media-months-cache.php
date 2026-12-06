@@ -17,11 +17,18 @@ final class HS_Admin_Media_Months_Cache {
 	private const TTL = 600;
 
 	/**
-	 * Cold core query awaiting capture.
+	 * Cold core query awaiting capture (grid/modal mode).
 	 *
 	 * @var array{group:string,epoch:string,built_at:int}|null
 	 */
 	private static ?array $pending = null;
+
+	/**
+	 * Cold list-table months query awaiting capture (`upload.php` list mode).
+	 *
+	 * @var array{group:string,epoch:string,built_at:int}|null
+	 */
+	private static ?array $pending_list = null;
 
 	/**
 	 * Scope the two fixed keys to the database and site, including multisite switches.
@@ -106,16 +113,8 @@ final class HS_Admin_Media_Months_Cache {
 
 		$group  = self::group();
 		$values = wp_cache_get_multiple( array( 'epoch', 'payload' ), $group, true );
-		$epoch  = $values['epoch'];
-		if ( ! is_string( $epoch ) || '' === $epoch ) {
-			$candidate = bin2hex( random_bytes( 16 ) );
-			if ( wp_cache_add( 'epoch', $candidate, $group ) ) {
-				$epoch = $candidate;
-			} else {
-				$epoch = wp_cache_get( 'epoch', $group, true );
-			}
-		}
-		if ( ! is_string( $epoch ) || '' === $epoch ) {
+		$epoch  = self::ensure_epoch( $values['epoch'] ?? false, $group );
+		if ( null === $epoch ) {
 			return null;
 		}
 
@@ -164,6 +163,184 @@ final class HS_Admin_Media_Months_Cache {
 	}
 
 	/**
+	 * Short-circuits `WP_List_Table::months_dropdown('attachment')` on `upload.php` list mode.
+	 *
+	 * Reuses the exact same atomic Redis generation as grid mode without altering trash views.
+	 *
+	 * @param mixed  $months    Existing filter value (false for core query).
+	 * @param string $post_type List-table post type.
+	 * @return mixed
+	 */
+	public static function list_months( $months, $post_type = '' ) {
+		global $wpdb;
+		self::$pending_list = null;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Core reads post_status query arg identically in WP_List_Table::months_dropdown().
+		$has_post_status = isset( $_GET['post_status'] );
+		if ( 'attachment' !== $post_type || false !== $months || $has_post_status
+			|| file_exists( WP_CONTENT_DIR . '/db.php' ) || 'wpdb' !== get_class( $wpdb ) || ! self::core_query()
+			|| ! is_admin() || ! current_user_can( 'upload_files' ) || ! wp_using_ext_object_cache()
+			|| ! self::sole( 'pre_months_dropdown_query', PHP_INT_MAX ) || ! self::sole( 'months_dropdown_results', PHP_INT_MIN ) ) {
+			return $months;
+		}
+
+		$group  = self::group();
+		$values = wp_cache_get_multiple( array( 'epoch', 'list_payload' ), $group, true );
+		$epoch  = self::ensure_epoch( $values['epoch'] ?? false, $group );
+		if ( null === $epoch ) {
+			return false;
+		}
+
+		$payload = $values['list_payload'] ?? false;
+		if ( is_array( $payload ) && ( $payload['epoch'] ?? null ) === $epoch && is_int( $payload['built_at'] ?? null ) ) {
+			$age   = time() - $payload['built_at'];
+			$pairs = self::pairs( $payload['pairs'] ?? null );
+			if ( $age >= 0 && $age < self::TTL && null !== $pairs ) {
+				return array_map( static fn ( array $pair ): object => (object) $pair, $pairs );
+			}
+		}
+
+		self::$pending_list = array(
+			'group'    => $group,
+			'epoch'    => $epoch,
+			'built_at' => time(),
+		);
+		return false;
+	}
+
+	/**
+	 * Captures core's attachment months query result on `upload.php` list mode.
+	 *
+	 * @param mixed  $months    Months rows from core.
+	 * @param string $post_type List-table post type.
+	 * @return mixed
+	 */
+	public static function capture_list_months( $months, $post_type = '' ) {
+		$pending            = self::$pending_list;
+		self::$pending_list = null;
+		if ( 'attachment' !== $post_type || null === $pending || self::group() !== $pending['group']
+			|| ! self::sole( 'months_dropdown_results', PHP_INT_MIN ) ) {
+			return $months;
+		}
+		$pairs = self::pairs( $months );
+		if ( null !== $pairs ) {
+			wp_cache_set(
+				'list_payload',
+				array(
+					'epoch'    => $pending['epoch'],
+					'built_at' => $pending['built_at'],
+					'pairs'    => $pairs,
+				),
+				$pending['group'],
+				self::TTL
+			);
+		}
+		return $months;
+	}
+
+	/**
+	 * Caches `get_available_post_mime_types('attachment')` on `upload.php` under the same epoch.
+	 *
+	 * Eliminates the ~50ms `SELECT DISTINCT post_mime_type` scan over 160k+ attachments.
+	 *
+	 * @param mixed  $mime_types Existing override, or null for core.
+	 * @param string $type       Post type queried by core.
+	 * @return mixed
+	 */
+	public static function mime_types( $mime_types, $type = 'attachment' ) {
+		global $wpdb;
+		if ( null !== $mime_types || 'attachment' !== $type
+			|| file_exists( WP_CONTENT_DIR . '/db.php' ) || 'wpdb' !== get_class( $wpdb ) || ! self::core_query()
+			|| ! is_admin() || ! current_user_can( 'upload_files' ) || ! wp_using_ext_object_cache()
+			|| ! self::sole( 'pre_get_available_post_mime_types', PHP_INT_MAX ) ) {
+			return $mime_types;
+		}
+
+		$group  = self::group();
+		$values = wp_cache_get_multiple( array( 'epoch', 'mime_payload' ), $group, true );
+		$epoch  = self::ensure_epoch( $values['epoch'] ?? false, $group );
+		if ( null === $epoch ) {
+			return null;
+		}
+
+		$payload = $values['mime_payload'] ?? false;
+		if ( is_array( $payload ) && ( $payload['epoch'] ?? null ) === $epoch && is_int( $payload['built_at'] ?? null ) ) {
+			$age   = time() - $payload['built_at'];
+			$mimes = self::valid_mimes( $payload['mimes'] ?? null );
+			if ( $age >= 0 && $age < self::TTL && null !== $mimes ) {
+				return $mimes;
+			}
+		}
+
+		$built_at = time();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Exact WordPress core query cached under atomic attachment generation.
+		$queried = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT DISTINCT post_mime_type FROM %i WHERE post_type = %s AND post_mime_type != ''",
+				$wpdb->posts,
+				'attachment'
+			)
+		);
+		if ( '' !== $wpdb->last_error ) {
+			return null;
+		}
+
+		$mimes = self::valid_mimes( $queried );
+		if ( null !== $mimes ) {
+			wp_cache_set(
+				'mime_payload',
+				array(
+					'epoch'    => $epoch,
+					'built_at' => $built_at,
+					'mimes'    => $mimes,
+				),
+				$group,
+				self::TTL
+			);
+			return $mimes;
+		}
+
+		return null;
+	}
+
+	/**
+	 * Initializes or validates the atomic cache generation token.
+	 *
+	 * @param mixed  $epoch Current cached epoch value.
+	 * @param string $group Cache group.
+	 */
+	private static function ensure_epoch( $epoch, string $group ): ?string {
+		if ( ! is_string( $epoch ) || '' === $epoch ) {
+			$candidate = bin2hex( random_bytes( 16 ) );
+			if ( wp_cache_add( 'epoch', $candidate, $group ) ) {
+				$epoch = $candidate;
+			} else {
+				$epoch = wp_cache_get( 'epoch', $group, true );
+			}
+		}
+		return ( is_string( $epoch ) && '' !== $epoch ) ? $epoch : null;
+	}
+
+	/**
+	 * Validates non-empty MIME type strings returned by core or cache.
+	 *
+	 * @param mixed $mimes Candidate list.
+	 * @return list<string>|null
+	 */
+	private static function valid_mimes( $mimes ): ?array {
+		if ( ! is_array( $mimes ) || count( $mimes ) > 500 ) {
+			return null;
+		}
+		$clean = array();
+		foreach ( $mimes as $mime ) {
+			if ( ! is_string( $mime ) || '' === $mime || strlen( $mime ) > 128 ) {
+				return null;
+			}
+			$clean[] = $mime;
+		}
+		return $clean;
+	}
+
+	/**
 	 * Successful attachment mutations advance the generation before later hooks run.
 	 *
 	 * @return void
@@ -174,6 +351,8 @@ final class HS_Admin_Media_Months_Cache {
 			wp_cache_delete( 'epoch', $group );
 		}
 		wp_cache_delete( 'payload', $group );
+		wp_cache_delete( 'list_payload', $group );
+		wp_cache_delete( 'mime_payload', $group );
 	}
 
 	/**
@@ -208,6 +387,9 @@ final class HS_Admin_Media_Months_Cache {
 
 add_filter( 'media_library_months_with_files', array( 'HS_Admin_Media_Months_Cache', 'months' ), PHP_INT_MAX );
 add_filter( 'media_view_settings', array( 'HS_Admin_Media_Months_Cache', 'capture' ), PHP_INT_MIN );
+add_filter( 'pre_months_dropdown_query', array( 'HS_Admin_Media_Months_Cache', 'list_months' ), PHP_INT_MAX, 2 );
+add_filter( 'months_dropdown_results', array( 'HS_Admin_Media_Months_Cache', 'capture_list_months' ), PHP_INT_MIN, 2 );
+add_filter( 'pre_get_available_post_mime_types', array( 'HS_Admin_Media_Months_Cache', 'mime_types' ), PHP_INT_MAX, 2 );
 add_action( 'add_attachment', array( 'HS_Admin_Media_Months_Cache', 'invalidate' ), PHP_INT_MIN );
 add_action( 'edit_attachment', array( 'HS_Admin_Media_Months_Cache', 'invalidate' ), PHP_INT_MIN );
 add_action( 'deleted_post', array( 'HS_Admin_Media_Months_Cache', 'deleted' ), PHP_INT_MIN, 2 );
