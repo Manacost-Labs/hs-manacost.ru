@@ -105,6 +105,9 @@ class HS_Decks_Manager {
         if (class_exists('Unified_HS_Twitch_Directory')) {
             add_action(Unified_HS_Twitch_Directory::UPDATED_ACTION, array($this, 'bump_decks_cache_version'));
         }
+        if (class_exists('Unified_HS_Deck_Events')) {
+            Unified_HS_Deck_Events::register_cron();
+        }
 
         // --- Шорткоды и фронт-AJAX (нужны и на фронте, и при wp-admin/admin-ajax.php) ---
         add_shortcode('hs_decks', array($this, 'decks_shortcode'));
