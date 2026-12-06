@@ -79,9 +79,9 @@ final class HS_Expansions_Render {
 	}
 
 	/**
-	 * Card of the mini-set or class sets under an expansion: the announcement art, the expansion's
-	 * logo, and the kind, the name and the release day as text. A link to the site's «all cards»
-	 * post when it is published.
+	 * Card of the mini-set or class sets under an expansion: the announcement art, the set's own
+	 * logo (its ribbon names the kind, so the image's text alternative is the kind), the name and the
+	 * release day. A link to the site's «all cards» post when it is published.
 	 *
 	 * @param array<string, mixed> $set   Expansion with its extra set.
 	 * @param string               $link  Address of the extra set's post, or ''.
@@ -94,9 +94,8 @@ final class HS_Expansions_Render {
 		$base    = plugin_dir_url( __FILE__ );
 		$inner   = '<img class="hs-exp-mini__art" src="' . esc_url( $base . 'mini/' . $slug . '.webp' ) . '" alt="" width="' . HS_Expansions_Data::MINI_ART[0] . '" height="' . HS_Expansions_Data::MINI_ART[1] . '" decoding="async"' . $loading . '>'
 			. '<span class="hs-exp-mini__shade" aria-hidden="true"></span>'
-			. '<span class="hs-exp-mini__badge"><img class="hs-exp-mini__logo" src="' . esc_url( $base . 'logos/' . $slug . '.webp' ) . '" alt="" width="' . (int) $set['logo'][0] . '" height="' . (int) $set['logo'][1] . '" decoding="async"' . $loading . '></span>'
-			. '<span class="hs-exp-mini__text"><span class="hs-exp-mini__kind">' . esc_html( HS_Expansions_Data::EXTRA_KINDS[ $extra['kind'] ] ?? '' ) . '</span>'
-			. '<span class="hs-exp-mini__name">' . esc_html( '«' . self::JOIN . $extra['name'] . self::JOIN . '»' ) . '</span>'
+			. '<span class="hs-exp-mini__badge"><img class="hs-exp-mini__logo" src="' . esc_url( $base . 'mini-logos/' . $slug . '.webp' ) . '" alt="' . esc_attr( HS_Expansions_Data::EXTRA_KINDS[ $extra['kind'] ] ?? '' ) . '" width="' . (int) $extra['logo'][0] . '" height="' . (int) $extra['logo'][1] . '" decoding="async"' . $loading . '></span>'
+			. '<span class="hs-exp-mini__text"><span class="hs-exp-mini__name">' . esc_html( '«' . self::JOIN . $extra['name'] . self::JOIN . '»' ) . '</span>'
 			. '<time class="hs-exp-mini__date" datetime="' . esc_attr( $extra['date'] ) . '">' . esc_html( HS_Expansions_Data::day( $extra['date'] ) ) . '</time></span>';
 		if ( '' === $link ) {
 			return '<div class="hs-exp-mini">' . $inner . '</div>';

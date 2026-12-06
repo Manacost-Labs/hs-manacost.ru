@@ -78,10 +78,13 @@ check(await cards.locator('.hs-exp-card__kind', { hasText: 'Приключени
 // Mini-sets and class sets: a smaller card under their expansion.
 const minis = page.locator('.hs-exp-mini');
 check(await minis.count() === 18 && await page.locator('.hs-exp-card.has-extra').count() === 18, '18 mini-cards, each under its expansion');
-check(await page.locator('.hs-exp-year').first().locator('.hs-exp-mini__kind').allTextContents().then(t => t.join('|')) === 'Классовые наборы|Классовые наборы', 'Class sets in 2026');
+check(await page.locator('.hs-exp-year').first().locator('.hs-exp-mini__logo').evaluateAll(imgs => imgs.map(img => img.alt).join('|')) === 'Классовые наборы|Классовые наборы', 'Class sets in 2026');
+check(await page.locator('.hs-exp-mini__logo').evaluateAll(imgs => imgs.every(img => new URL(img.currentSrc || img.src).pathname.includes('/hs-expansions/mini-logos/'))), "Every mini-card shows the set's own logo");
 const echo = page.locator('a.hs-exp-mini');
 check(await echo.count() === 1 && (await echo.getAttribute('href')).endsWith('/vse-karty-mini-nabora-otgoloski-beskonechnosti/'), 'Only the mini-card with a published «all cards» post links to it');
-check((await echo.innerText()).replace(/\u2060/g, '').replace(/\s+/g, ' ').includes('«Эхо Бесконечности» 13 января 2026') && (await echo.locator('.hs-exp-mini__kind').textContent()) === 'Мини-набор', 'Mini-set kind, name and day');
+check((await echo.innerText()).replace(/\u2060/g, '').replace(/\s+/g, ' ').includes('«Эхо Бесконечности» 13 января 2026') && (await echo.locator('.hs-exp-mini__logo').getAttribute('alt')) === 'Мини-набор', 'Mini-set logo, name and day');
+const echoName = await page.locator('a.hs-exp-mini').evaluate(el => [el.querySelector('img.hs-exp-mini__logo').alt, el.textContent.replace(/\u2060/g, '').replace(/\s+/g, ' ').trim()].join(' '));
+check(echoName === 'Мини-набор «Эхо Бесконечности» 13 января 2026', 'The mini-card link names the kind, the set and the day: ' + echoName);
 check((await context.request.get(await echo.getAttribute('href'))).status() === 200, 'The linked post answers 200');
 
 // Images: the first row at once, the rest lazily, every file arrives.
@@ -192,7 +195,7 @@ for (const [width, cols] of [[320, 1], [390, 1], [600, 2], [768, 2], [1024, 3], 
 	// Every mini-card keeps its kind, name and day inside its box, and no word sticks out sideways.
 	const spill = await page.locator('.hs-exp-mini').evaluateAll(minis => minis.filter(mini => {
 		const box = mini.getBoundingClientRect();
-		return [...mini.querySelectorAll('.hs-exp-mini__kind, .hs-exp-mini__name, .hs-exp-mini__date')].some(part => {
+		return [...mini.querySelectorAll('.hs-exp-mini__logo, .hs-exp-mini__name, .hs-exp-mini__date')].some(part => {
 			const r = part.getBoundingClientRect();
 			return r.top < box.top - 0.5 || r.bottom > box.bottom + 0.5 || r.left < box.left - 0.5 || r.right > box.right + 0.5 || part.scrollWidth > part.clientWidth + 1;
 		});

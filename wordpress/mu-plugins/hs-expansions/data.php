@@ -95,28 +95,32 @@ final class HS_Expansions_Data {
 	/**
 	 * Sets released inside an expansion's year, by the slug of that expansion: the mini-set
 	 * (from Madness at the Darkmoon Faire to Across the Timeways) and, from 2026, the class sets
-	 * that took its place. Name, kind, release day and the slug of the site's «all cards» post.
-	 * Its card shows mini/<expansion slug>.webp with the expansion's logo, the kind, the name and the day.
+	 * that took its place. Name, kind, release day, the slug of the site's «all cards» post and the
+	 * size of its logo. Its card shows mini/<expansion slug>.webp with the set's own logo,
+	 * mini-logos/<expansion slug>.webp: the official Russian mini-set logo (the expansion's logo
+	 * with the «Мини-набор» ribbon); for Darkmoon Races, the Traveling Travel Agency and Embers of
+	 * the World Tree, which have no Russian file, the same two official Russian parts put together;
+	 * for the class sets, the official «Class Set» logo, which has no Russian version.
 	 */
 	private const EXTRAS = array(
-		'escape-from-violet-hold'       => array( 'В розыске', 'class', '2026-08-25', 'vse-karty-klassovyh-naborov-ametistovaya-krepost' ),
-		'cataclysm'                     => array( 'Исцеление Азерота', 'class', '2026-05-05', 'vse-karty-klassovyh-naborov-vozrozhdenie-azerota' ),
-		'across-the-timeways'           => array( 'Эхо Бесконечности', 'mini', '2026-01-13', 'vse-karty-mini-nabora-otgoloski-beskonechnosti' ),
-		'the-lost-city-of-ungoro'       => array( 'День перерождения', 'mini', '2025-09-02', 'vse-karty-mini-nabora-den-pererozhdeniya' ),
-		'into-the-emerald-dream'        => array( 'Тлеющее Древо Жизни', 'mini', '2025-05-13', 'vse-karty-mini-nabora-tleyushhee-drevo-zhizni' ),
-		'the-great-dark-beyond'         => array( 'Герои StarCraft', 'mini', '2025-01-21', 'vse-karty-mini-nabora-geroi-starcraft' ),
-		'perils-in-paradise'            => array( 'Выездная турфирма', 'mini', '2024-09-10', 'vse-karty-mini-nabora-vyezdnaya-turfirma' ),
-		'whizbangs-workshop'            => array( 'Изобретения Доктора Бума', 'mini', '2024-05-14', 'vse-karty-mini-nabora-izobreteniya-buma' ),
-		'showdown-in-the-badlands'      => array( 'Исследуйте глубины Подземья', 'mini', '2024-01-18', 'vse-karty-mini-nabora-pogruzhenie-v-podzemje' ),
-		'titans'                        => array( 'Падение Ульдуара', 'mini', '2023-09-19', 'vse-karty-mini-nabora-padenie-ulduara' ),
-		'festival-of-legends'           => array( 'Аудиопокалипсис', 'mini', '2023-05-31', 'vse-karty-mini-nabora-audiopokalipsis' ),
-		'march-of-the-lich-king'        => array( 'Возвращение в Наксрамас', 'mini', '2023-02-14', 'vse-karty-mini-nabora-vozvraschenie-v-naksramas' ),
-		'murder-at-castle-nathria'      => array( 'Неисправимые преступники', 'mini', '2022-09-27', 'vse-karty-mini-nabora-neispravimye-prestupniki' ),
-		'voyage-to-the-sunken-city'     => array( 'Трон Приливов', 'mini', '2022-06-01', 'vse-karty-tron-prilivov' ),
-		'fractured-in-alterac-valley'   => array( 'Логово Ониксии', 'mini', '2022-02-15', 'vse-karty-logovo-oniksii' ),
-		'united-in-stormwind'           => array( 'Мертвые копи', 'mini', '2021-11-02', 'vse-karty-mertvye-kopi' ),
-		'forged-in-the-barrens'         => array( 'Пещеры Стенаний', 'mini', '2021-06-03', 'vse-karti-peshera-stenanij' ),
-		'madness-at-the-darkmoon-faire' => array( 'Гонки Новолуния', 'mini', '2021-01-21', 'gonki-novoluniya-anons-novyx-kart' ),
+		'escape-from-violet-hold'       => array( 'В розыске', 'class', '2026-08-25', 'vse-karty-klassovyh-naborov-ametistovaya-krepost', array( 480, 345 ) ),
+		'cataclysm'                     => array( 'Исцеление Азерота', 'class', '2026-05-05', 'vse-karty-klassovyh-naborov-vozrozhdenie-azerota', array( 480, 318 ) ),
+		'across-the-timeways'           => array( 'Эхо Бесконечности', 'mini', '2026-01-13', 'vse-karty-mini-nabora-otgoloski-beskonechnosti', array( 414, 301 ) ),
+		'the-lost-city-of-ungoro'       => array( 'День перерождения', 'mini', '2025-09-02', 'vse-karty-mini-nabora-den-pererozhdeniya', array( 480, 349 ) ),
+		'into-the-emerald-dream'        => array( 'Тлеющее Древо Жизни', 'mini', '2025-05-13', 'vse-karty-mini-nabora-tleyushhee-drevo-zhizni', array( 371, 271 ) ),
+		'the-great-dark-beyond'         => array( 'Герои StarCraft', 'mini', '2025-01-21', 'vse-karty-mini-nabora-geroi-starcraft', array( 358, 244 ) ),
+		'perils-in-paradise'            => array( 'Выездная турфирма', 'mini', '2024-09-10', 'vse-karty-mini-nabora-vyezdnaya-turfirma', array( 404, 295 ) ),
+		'whizbangs-workshop'            => array( 'Изобретения Доктора Бума', 'mini', '2024-05-14', 'vse-karty-mini-nabora-izobreteniya-buma', array( 480, 311 ) ),
+		'showdown-in-the-badlands'      => array( 'Исследуйте глубины Подземья', 'mini', '2024-01-18', 'vse-karty-mini-nabora-pogruzhenie-v-podzemje', array( 417, 295 ) ),
+		'titans'                        => array( 'Падение Ульдуара', 'mini', '2023-09-19', 'vse-karty-mini-nabora-padenie-ulduara', array( 477, 337 ) ),
+		'festival-of-legends'           => array( 'Аудиопокалипсис', 'mini', '2023-05-31', 'vse-karty-mini-nabora-audiopokalipsis', array( 406, 345 ) ),
+		'march-of-the-lich-king'        => array( 'Возвращение в Наксрамас', 'mini', '2023-02-14', 'vse-karty-mini-nabora-vozvraschenie-v-naksramas', array( 456, 340 ) ),
+		'murder-at-castle-nathria'      => array( 'Неисправимые преступники', 'mini', '2022-09-27', 'vse-karty-mini-nabora-neispravimye-prestupniki', array( 462, 281 ) ),
+		'voyage-to-the-sunken-city'     => array( 'Трон Приливов', 'mini', '2022-06-01', 'vse-karty-tron-prilivov', array( 267, 229 ) ),
+		'fractured-in-alterac-valley'   => array( 'Логово Ониксии', 'mini', '2022-02-15', 'vse-karty-logovo-oniksii', array( 428, 318 ) ),
+		'united-in-stormwind'           => array( 'Мертвые копи', 'mini', '2021-11-02', 'vse-karty-mertvye-kopi', array( 400, 261 ) ),
+		'forged-in-the-barrens'         => array( 'Пещеры Стенаний', 'mini', '2021-06-03', 'vse-karti-peshera-stenanij', array( 360, 238 ) ),
+		'madness-at-the-darkmoon-faire' => array( 'Гонки Новолуния', 'mini', '2021-01-21', 'gonki-novoluniya-anons-novyx-kart', array( 480, 315 ) ),
 	);
 
 	private const MONTHS = array( 'января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря' );
@@ -124,7 +128,7 @@ final class HS_Expansions_Data {
 	/**
 	 * The sets, newest first, each with its mini-set or class sets when it has them.
 	 *
-	 * @return list<array{slug: string, name: string, kind: string, date: string, year: int, tag: string, art: array{0: int, 1: int}, logo: array{0: int, 1: int}, extra: array{name: string, kind: string, date: string, post: string}|null}>
+	 * @return list<array{slug: string, name: string, kind: string, date: string, year: int, tag: string, art: array{0: int, 1: int}, logo: array{0: int, 1: int}, extra: array{name: string, kind: string, date: string, post: string, logo: array{0: int, 1: int}}|null}>
 	 */
 	public static function sets(): array {
 		$sets = array();
@@ -144,6 +148,7 @@ final class HS_Expansions_Data {
 					'kind' => $extra[1],
 					'date' => $extra[2],
 					'post' => $extra[3],
+					'logo' => $extra[4],
 				),
 			);
 		}

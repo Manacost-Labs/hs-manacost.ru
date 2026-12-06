@@ -133,8 +133,8 @@ foreach ($sets as $set) {
         check(filesize($file) <= 80 * 1024, "$key of " . $set['slug'] . ' stays light: ' . filesize($file));
     }
 }
-check(count(glob($base . 'art/*.webp')) === 39 && count(glob($base . 'logos/*.webp')) === 39 && count(glob($base . 'mini/*.webp')) === 18, 'No orphaned image files');
-check(count(glob($base . '*/*')) === 39 + 39 + 18, 'Nothing else in the image folders');
+check(count(glob($base . 'art/*.webp')) === 39 && count(glob($base . 'logos/*.webp')) === 39 && count(glob($base . 'mini/*.webp')) === 18 && count(glob($base . 'mini-logos/*.webp')) === 18, 'No orphaned image files');
+check(count(glob($base . '*/*')) === 39 + 39 + 18 + 18, 'Nothing else in the image folders');
 check(array_count_values(array_column($sets, 'kind')) === ['expansion' => 34, 'adventure' => 5], 'Thirty-four expansions and five adventures');
 check(HS_Expansions_Data::day('2026-03-17') === '17 марта 2026' && HS_Expansions_Data::day('2014-07-02') === '2 июля 2014', 'Russian release day');
 check(HS_Expansions_Data::day('2026-13-01') === '' && HS_Expansions_Data::day('март') === '' && HS_Expansions_Data::day("2026-03-17\n") === '', 'Bad days print nothing');
@@ -164,6 +164,10 @@ foreach ($extras as $set) {
     $size = is_file($file) ? getimagesize($file) : false;
     check(is_array($size) && $size['mime'] === 'image/webp' && [$size[0], $size[1]] === HS_Expansions_Data::MINI_ART, 'Mini-set art of ' . $set['slug']);
     check(filesize($file) <= 80 * 1024, 'Mini-set art of ' . $set['slug'] . ' stays light: ' . filesize($file));
+    $logo = $base . 'mini-logos/' . $set['slug'] . '.webp';
+    $size = is_file($logo) ? getimagesize($logo) : false;
+    check(is_array($size) && $size['mime'] === 'image/webp' && [$size[0], $size[1]] === $set['extra']['logo'], 'Mini-set logo of ' . $set['slug'] . ' with its recorded size');
+    check(filesize($logo) <= 80 * 1024, 'Mini-set logo of ' . $set['slug'] . ' stays light: ' . filesize($logo));
 }
 check(count(array_unique(array_map(static fn($set) => $set['extra']['post'], $extras))) === 18, 'One post per extra set');
 
@@ -196,10 +200,10 @@ check(str_contains($html, '<b>34</b> дополнения') && str_contains($htm
 check(substr_count($html, 'class="hs-exp-mini"') === 18 && substr_count($html, '<li class="hs-exp-card has-extra">') === 18, 'A mini-card under each card with an extra set');
 check(substr_count($html, '<a class="hs-exp-mini" href="https://hs-manacost.ru/vse-karty-mini-nabora-otgoloski-beskonechnosti/">') === 1 && substr_count($html, '<div class="hs-exp-mini">') === 17, 'Only mini-cards with a published post are links');
 check(str_contains($html, '<img class="hs-exp-mini__art" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/mini/across-the-timeways.webp" alt="" width="800" height="308" decoding="async" loading="lazy">'), 'Mini-set art from the plugin folder, decorative');
-check(1 === preg_match('#<span class="hs-exp-mini__badge"><img class="hs-exp-mini__logo" src="https://hs-manacost\.ru/wp-content/mu-plugins/hs-expansions/logos/across-the-timeways\.webp" alt="" width="\d+" height="\d+" decoding="async" loading="lazy"></span>#', $html), "The expansion's logo, without a badge");
-check(str_contains($html, "<span class=\"hs-exp-mini__text\"><span class=\"hs-exp-mini__kind\">Мини-набор</span><span class=\"hs-exp-mini__name\">«\u{2060}Эхо Бесконечности\u{2060}»</span>" . '<time class="hs-exp-mini__date" datetime="2026-01-13">13 января 2026</time></span>'), 'Mini-set kind, name and day as text');
-check(str_contains($html, "<span class=\"hs-exp-mini__kind\">Классовые наборы</span><span class=\"hs-exp-mini__name\">«\u{2060}В розыске\u{2060}»</span>" . '<time class="hs-exp-mini__date" datetime="2026-08-25">25 августа 2026</time>'), 'Class sets kind, name and day');
-check(!str_contains($html, 'ribbon'), 'No badge on the logo');
+check(1 === preg_match('#<span class="hs-exp-mini__badge"><img class="hs-exp-mini__logo" src="https://hs-manacost\.ru/wp-content/mu-plugins/hs-expansions/mini-logos/across-the-timeways\.webp" alt="Мини-набор" width="414" height="301" decoding="async" loading="lazy"></span>#u', $html), "The mini-set's own logo; its ribbon names the kind, so the kind is its text alternative");
+check(str_contains($html, "<span class=\"hs-exp-mini__text\"><span class=\"hs-exp-mini__name\">«\u{2060}Эхо Бесконечности\u{2060}»</span>" . '<time class="hs-exp-mini__date" datetime="2026-01-13">13 января 2026</time></span>'), 'Mini-set name and day as text');
+check(str_contains($html, 'alt="Классовые наборы" width="480" height="345"') && str_contains($html, "<span class=\"hs-exp-mini__name\">«\u{2060}В розыске\u{2060}»</span>" . '<time class="hs-exp-mini__date" datetime="2026-08-25">25 августа 2026</time>'), 'Class sets logo, name and day');
+check(!str_contains($html, 'hs-exp-mini__kind') && !str_contains($html, '/logos/across-the-timeways.webp" alt=""'), 'No text label and no expansion logo on the mini-card');
 check(1 === preg_match('#<li class="hs-exp-card has-extra"><a class="hs-exp-card__in" href="https://hs-manacost.ru/tag/kataklizm/">(?:(?!</li>).)*?</a><div class="hs-exp-mini">(?:(?!</li>).)*?Исцеление Азерота(?:(?!</li>).)*?</div></li>#u', $html), 'The mini-card follows its card inside the same item');
 $eagerMini = preg_match_all('#<img class="hs-exp-mini__(?:art|logo)"[^>]*loading="eager"#', $html);
 check($eagerMini === 4, 'Mini-cards of the first row load with it: ' . $eagerMini);
@@ -216,7 +220,7 @@ check(!str_contains($html, 'http://') && !preg_match('#https://(?!hs-manacost\.r
 check(str_starts_with($html, '<main id="hs-expansions" class="hs-exp">') && str_ends_with($html, '</main>'), 'One scoped page block');
 check(HS_Expansions_Render::lead_art() === ['url' => 'https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/art/reign-of-the-black-empire.webp', 'width' => 520, 'height' => 320], 'The newest art is the preloaded image');
 $plain = HS_Expansions_Render::card(['slug' => 'cataclysm', 'name' => '<b>Катаклизм</b>', 'kind' => 'unknown', 'date' => 'x', 'art' => [1, 1], 'logo' => [1, 1]], 'javascript:alert(1)', false);
-$risky = HS_Expansions_Render::card(['slug' => 'cataclysm', 'name' => 'x', 'kind' => 'expansion', 'date' => '2026-03-17', 'art' => [1, 1], 'logo' => [1, 1], 'extra' => ['name' => '<script>x</script>', 'kind' => 'mini', 'date' => '2026-05-05" onclick="x', 'post' => 'p']], '', false, 'javascript:alert(1)');
+$risky = HS_Expansions_Render::card(['slug' => 'cataclysm', 'name' => 'x', 'kind' => 'expansion', 'date' => '2026-03-17', 'art' => [1, 1], 'logo' => [1, 1], 'extra' => ['name' => '<script>x</script>', 'kind' => 'mini', 'date' => '2026-05-05" onclick="x', 'post' => 'p', 'logo' => [1, 1]]], '', false, 'javascript:alert(1)');
 check(str_contains($risky, '&lt;script&gt;x&lt;/script&gt;') && str_contains($risky, 'datetime="2026-05-05&quot; onclick=&quot;x"') && str_contains($risky, '<a class="hs-exp-mini" href="">') && !str_contains($risky, '<script>'), 'Mini-card name, day and link are escaped');
 check(str_contains($plain, 'alt="&lt;b&gt;Катаклизм&lt;/b&gt;"') && str_contains($plain, '<a class="hs-exp-card__in" href="">') && !str_contains($plain, 'javascript'), 'Names are escaped and an unsafe link is emptied');
 

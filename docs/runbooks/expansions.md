@@ -17,9 +17,10 @@ year («Год Скарабея», …, «1-й и 2-й год») with a row of y
   a plain card, without the hover state. Rise of Shadows has no tag on the site.
 - Under an expansion with a mini-set (Madness at the Darkmoon Faire … Across the Timeways) or,
   from 2026, class sets (Cataclysm, Escape from Violet Hold) a smaller 13:5 card shows the
-  announcement art with the expansion's logo on the left and, as plain text on the right, the
-  kind («Мини-набор» or «Классовые наборы»), the name and the release day (no badge: the owner
-  rejected the gold label, 2026-12-06).
+  announcement art with the set's own logo on the left (the official mini-set logo: the
+  expansion's logo with the «Мини-набор» ribbon; «Class Set» for the class sets) and the name and
+  release day as text on the right. The logo's text alternative is the kind. There is no CSS
+  badge: the owner rejected a gold label, 2026-12-06.
   It links to the site's «all cards» post when that post is published (one `get_posts` query by
   slug), with the same hover and focus states. Reign of the Black Empire has none yet.
 - 3 cards in a row from 1024 px, 2 from 600 px, 1 below. No script.
@@ -40,6 +41,17 @@ Year of the Dragon, and 2014–2015 are one group.
 - `mini/<expansion slug>.webp` — the mini-set or class sets art: the header image of the
   official announcement, cut to 13:5, 800×308. Three 2021 headers carry an English logo on one
   side (Darkmoon Races, Wailing Caverns, Deadmines); their art is cut from the other side.
+- `mini-logos/<expansion slug>.webp` — the set's own logo, at most 480 px wide:
+  - official Russian mini-set logos from the site's media library (for example
+    `uploads/2023/05/miniset-festival.png`, `uploads/2025/01/miniset.png` for Heroes of
+    StarCraft, `uploads/2026/01/мини-набор-иконка.png` for Echoes of the Infinite);
+  - Darkmoon Races, the Traveling Travel Agency and Embers of the World Tree have no Russian file
+    anywhere we found. Their logo is the expansion's Russian logo with the official Russian
+    «Мини-набор» ribbon (`uploads/2023/03/мини-набор-иконка.png`) put under it, the way Blizzard
+    builds every mini-set logo;
+  - the class sets use the official «Class Set» logos (`CATA_Logo_Adventure.png`,
+    `JAIL_Logo_Adventure.png` on hearthstone.wiki.gg; the site's own Violet Hold post uses the same
+    English file): no Russian version exists.
 - `share.jpg` — 1200×630 link preview: the six newest cards.
 
 To add a set: put its row at the top of `SETS` (add a `YEARS` entry for a new year), add

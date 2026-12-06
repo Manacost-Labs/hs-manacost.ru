@@ -342,8 +342,8 @@ html[data-hs-theme="dark"] #hs-expansions {
 
 /* ---------- Mini-set or class sets under a card ---------- */
 
-/* The announcement art with the expansion's logo on the left and the kind, name and day as text on
-   the right. Dark in both themes, like the card. */
+/* The announcement art with the set's own logo on the left (its ribbon names the kind) and the name
+   and day as text on the right. Dark in both themes, like the card. */
 /* The text is in normal flow and the card has no overflow clipping: a long name or a larger text
    setting makes the card taller instead of cutting the text off. The art layers round their own
    corners. The card is a size container, so the name scales with the card's width. */
@@ -440,13 +440,6 @@ html[data-hs-theme="dark"] #hs-expansions {
 	padding: 8px 4% 8px 0;
 	text-align: right;
 	text-shadow: 0 1px 2px rgba(0, 0, 0, .95), 0 0 10px rgba(0, 0, 0, .7);
-}
-
-#hs-expansions .hs-exp-mini__kind {
-	color: #e0bd6e;
-	font: 600 11px/15px "Open Sans", Arial, sans-serif;
-	letter-spacing: .6px;
-	text-transform: uppercase;
 }
 
 #hs-expansions .hs-exp-mini__name {
