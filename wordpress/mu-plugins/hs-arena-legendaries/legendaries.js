@@ -2,6 +2,8 @@
  * /arena/legendary-groups/: class filter, card search and sorting over the server-rendered list,
  * plus the rendered card next to an included card on mouse hover or keyboard focus (a click or tap
  * opens it in the site lightbox). The choice is kept in the address hash, so a link shares it.
+ * Groups on screen glide to their new places and newcomers fade in; images fade in as they arrive.
+ * With reduced motion asked for, everything changes at once.
  */
 (() => {
 	'use strict';
@@ -23,6 +25,8 @@
 	}
 
 	const search = root.querySelector('input[data-query]');
+	const clear = root.querySelector('[data-clear]');
+	const reset = root.querySelector('[data-reset]');
 	const sort = root.querySelector('[data-sort]');
 	const count = root.querySelector('[data-count]');
 	const empty = root.querySelector('[data-empty]');
@@ -30,6 +34,7 @@
 	const orderButtons = [...root.querySelectorAll('[data-order]')];
 	const classes = new Set(classButtons.map((button) => button.dataset.class).filter(Boolean));
 
+	const motion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: true };
 	const groups = [...grid.children].map((element, index) => {
 		let stats = {};
 		try {
@@ -49,23 +54,23 @@
 
 	const normalize = (text) => text.toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
 
-	// Half up to one decimal like PHP round()/number_format() on the server: 50.15 is 50.149999… as a
-	// float, so plain toFixed(1) would print 50,1 where the server printed 50,2. Stored figures have at
-	// most two decimals, so the nudge never moves any other value.
-	const tenths = (value) => Math.round(value * 10 + 1e-7) / 10;
+	// data-stats holds whole hundredths of a percent (6075 = 60.75%). Half up to one decimal like PHP
+	// round()/number_format() on the server: 5015 → 50,2. Hundredths divided by ten are exact halves,
+	// so Math.round never meets the float noise of 50.15.
+	const known = (value) => typeof value === 'number' && Number.isFinite(value);
 
 	function figure(value) {
-		if (typeof value !== 'number' || !Number.isFinite(value)) {
+		if (!known(value)) {
 			return '—';
 		}
-		return `${tenths(value).toFixed(1).replace('.', ',')}%`;
+		return `${(Math.round(value / 10) / 10).toFixed(1).replace('.', ',')}%`;
 	}
 
 	function mark(cell, metric, value) {
 		const bounds = marks[metric];
-		const known = Array.isArray(bounds) && typeof value === 'number';
-		cell.classList.toggle('is-good', known && value >= bounds[0]);
-		cell.classList.toggle('is-weak', known && value < bounds[1]);
+		const ok = Array.isArray(bounds) && known(value);
+		cell.classList.toggle('is-good', ok && value / 100 >= bounds[0]);
+		cell.classList.toggle('is-weak', ok && value / 100 < bounds[1]);
 	}
 
 	function plural(number, one, few, many) {
@@ -111,7 +116,57 @@
 		}
 	}
 
-	function apply() {
+	/* ---------- Motion ---------- */
+
+	let running = [];
+
+	// Groups that are on screen now, with their boxes. Reading boxes of the visible part only keeps a
+	// change cheap: groups further down are not laid out at all (content-visibility).
+	function onScreen() {
+		const boxes = new Map();
+		const bottom = window.innerHeight;
+		for (const group of groups) {
+			if (group.element.hidden) {
+				continue;
+			}
+			const box = group.element.getBoundingClientRect();
+			if (box.bottom > 0 && box.top < bottom) {
+				boxes.set(group, box);
+			}
+		}
+		return boxes;
+	}
+
+	// FLIP: groups that stay on screen glide from their old place, newcomers rise and fade in.
+	function animate(before) {
+		running.forEach((animation) => animation.cancel());
+		running = [];
+		if (motion.matches || !before || typeof Element.prototype.animate !== 'function') {
+			return;
+		}
+		let entering = 0;
+		onScreen().forEach((box, group) => {
+			const old = before.get(group);
+			let frames = null;
+			let delay = 0;
+			if (old) {
+				const dx = old.left - box.left;
+				const dy = old.top - box.top;
+				if (Math.abs(dx) < 1 && Math.abs(dy) < 1) {
+					return;
+				}
+				frames = [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }];
+			} else {
+				frames = [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }];
+				delay = Math.min(entering, 6) * 35;
+				entering += 1;
+			}
+			running.push(group.element.animate(frames, { duration: 280, delay, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' }));
+		});
+	}
+
+	function apply(animated = false) {
+		const before = animated && !motion.matches ? onScreen() : null;
 		const query = normalize(state.query);
 		const index = METRICS[state.sort];
 		const direction = state.order === 'asc' ? 1 : -1;
@@ -119,18 +174,26 @@
 		groups.forEach((group) => {
 			const bucket = group.stats[state.cls || 'all'];
 			const visible = Array.isArray(bucket) && (!query || group.text.includes(query));
-			group.element.hidden = !visible;
+			if (group.element.hidden === visible) {
+				group.element.hidden = !visible;
+			}
 			if (!visible) {
 				return;
 			}
-			group.value = typeof bucket[index] === 'number' ? bucket[index] : null;
-			Object.entries(METRICS).forEach(([metric, position]) => {
-				const cell = group.cells[metric];
-				if (cell) {
-					cell.textContent = figure(bucket[position]);
-					mark(cell, metric, bucket[position]);
-				}
-			});
+			group.value = known(bucket[index]) ? bucket[index] : null;
+			if (group.bucket !== bucket) {
+				group.bucket = bucket;
+				Object.entries(METRICS).forEach(([metric, position]) => {
+					const cell = group.cells[metric];
+					const text = figure(bucket[position]);
+					if (cell && cell.textContent !== text) {
+						cell.textContent = text;
+					}
+					if (cell) {
+						mark(cell, metric, bucket[position]);
+					}
+				});
+			}
 			shown.push(group);
 		});
 		shown.sort((a, b) => {
@@ -142,14 +205,13 @@
 			}
 			return (a.value - b.value) * direction;
 		});
-		const order = document.createDocumentFragment();
-		shown.forEach((group) => order.append(group.element));
-		groups.forEach((group) => {
-			if (group.element.hidden) {
-				order.append(group.element);
-			}
-		});
-		grid.append(order);
+		// Hidden groups go last; the list is moved only when its order really changed.
+		const order = shown.concat(groups.filter((group) => group.element.hidden));
+		if (order.some((group, position) => grid.children[position] !== group.element)) {
+			const fragment = document.createDocumentFragment();
+			order.forEach((group) => fragment.append(group.element));
+			grid.append(fragment);
+		}
 
 		classButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.class === state.cls)));
 		orderButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.order === state.order)));
@@ -159,51 +221,96 @@
 		if (search && search.value !== state.query) {
 			search.value = state.query;
 		}
+		if (clear) {
+			clear.hidden = !search || !search.value;
+		}
 		if (count) {
 			const filtered = shown.length !== total;
 			const word = plural(shown.length, 'группа', 'группы', 'групп');
-			count.textContent = filtered ? `Найдено: ${shown.length} ${word} из ${total}` : `Всего групп: ${total}`;
+			const text = filtered ? `Найдено: ${shown.length} ${word} из ${total}` : `Всего групп: ${total}`;
+			if (count.textContent !== text) {
+				count.textContent = text;
+			}
 		}
 		if (empty) {
 			empty.hidden = shown.length > 0;
 		}
 		writeHash();
+		animate(before);
 	}
 
 	classButtons.forEach((button) => {
 		button.addEventListener('click', () => {
 			// The pressed class button lets go of the filter.
 			state.cls = button.dataset.class && button.dataset.class !== state.cls ? button.dataset.class : '';
-			apply();
+			apply(true);
 		});
 	});
 	orderButtons.forEach((button) => {
 		button.addEventListener('click', () => {
 			state.order = button.dataset.order === 'asc' ? 'asc' : 'desc';
-			apply();
+			apply(true);
 		});
 	});
 	if (sort) {
 		sort.addEventListener('change', () => {
 			state.sort = SORTS.includes(sort.value) ? sort.value : 'pick';
-			apply();
+			apply(true);
 		});
 	}
 	if (search) {
 		let timer = 0;
+		const find = () => {
+			clearTimeout(timer);
+			state.query = search.value.slice(0, 60);
+			apply(true);
+		};
 		search.addEventListener('input', () => {
 			clearTimeout(timer);
-			timer = setTimeout(() => {
-				state.query = search.value.slice(0, 60);
-				apply();
-			}, 120);
+			if (clear) {
+				clear.hidden = !search.value;
+			}
+			timer = setTimeout(find, 150);
 		});
 		search.addEventListener('keydown', (event) => {
 			if (event.key === 'Enter') {
 				event.preventDefault();
-				clearTimeout(timer);
-				state.query = search.value.slice(0, 60);
-				apply();
+				find();
+			} else if (event.key === 'Escape' && search.value) {
+				// Escape empties the search first; the next one leaves the field to the page.
+				event.preventDefault();
+				search.value = '';
+				find();
+			}
+		});
+		if (clear) {
+			clear.addEventListener('click', () => {
+				search.value = '';
+				find();
+				search.focus();
+			});
+		}
+		// «/» jumps to the search from anywhere on the page, as on most sites with a list to search.
+		document.addEventListener('keydown', (event) => {
+			// The innermost target, also inside a shadow root, decides whether the reader is typing.
+			const target = typeof event.composedPath === 'function' ? event.composedPath()[0] : event.target;
+			const typing = event.isComposing || (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)));
+			if (event.key === '/' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey && !event.defaultPrevented && !document.querySelector('dialog[open]')) {
+				event.preventDefault();
+				search.focus({ preventScroll: true });
+				search.scrollIntoView({ block: 'center', behavior: motion.matches ? 'auto' : 'smooth' });
+			}
+		});
+	}
+	if (reset) {
+		reset.addEventListener('click', () => {
+			state.cls = '';
+			state.query = '';
+			state.sort = 'pick';
+			state.order = 'desc';
+			apply(true);
+			if (search) {
+				search.focus();
 			}
 		});
 	}
@@ -218,13 +325,31 @@
 		apply();
 	});
 
-	root.querySelectorAll('[data-controls]').forEach((controls) => {
-		controls.hidden = false;
-	});
 	readHash();
 	if (state.cls || state.query || state.sort !== 'pick' || state.order !== 'desc') {
 		apply();
 	}
+
+	/* ---------- Images fade in as they arrive ---------- */
+
+	// Only images still on their way: those already painted stay as they are. A failed image is shown
+	// too (its place keeps the card shape), so nothing stays invisible.
+	const arrived = (event) => {
+		const image = event.target;
+		if (image instanceof HTMLImageElement && image.classList.contains('is-loading')) {
+			image.classList.remove('is-loading');
+		}
+	};
+	root.addEventListener('load', arrived, true);
+	root.addEventListener('error', arrived, true);
+	if (!motion.matches) {
+		grid.querySelectorAll('img').forEach((image) => {
+			if (!image.complete) {
+				image.classList.add('is-loading');
+			}
+		});
+	}
+	root.classList.add('is-enhanced');
 
 	/* ---------- Card preview ---------- */
 
@@ -253,6 +378,8 @@
 	function hide() {
 		anchor = null;
 		preview.hidden = true;
+		// The next card fades in again, even the same one.
+		preview.classList.remove('is-ready');
 	}
 
 	function place() {
@@ -290,6 +417,8 @@
 			image.src = source;
 		}
 		preview.hidden = false;
+		// place() reads the layout with the preview shown and still transparent, so adding is-ready
+		// afterwards starts the fade even for a card the browser already has.
 		place();
 		if (image.complete && image.naturalWidth > 0) {
 			preview.classList.add('is-ready');

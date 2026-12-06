@@ -24,15 +24,72 @@ and a score; they are stored but deliberately not shown (owner decision,
   shown, with that class's figures.
 - Mouse hover or keyboard focus on a tile shows the rendered card; a click opens the card in
   the site lightbox (enabled for this page through `hs_manacost_lightbox_should_enqueue`).
+- Search conveniences: «/» jumps to the search, Escape or the clear button empties it, and
+  «Ничего не нашлось» offers «Сбросить фильтры». After the list, «Ещё по Арене» links the
+  Arena decks and the Arena guides.
+- Motion (transform and opacity only, 0.2–0.3 s): on a filter, sort or search change the groups
+  on screen glide to their new places and newcomers rise and fade in (FLIP with the Web
+  Animations API, only for the groups on screen); images fade in as they arrive; the card under
+  the mouse lifts 3px; the preview scales in; «Что значат цифры» unfolds where the browser can
+  animate `::details-content`. With `prefers-reduced-motion: reduce` nothing moves or fades.
 
 Without JavaScript the page is the full list, most picked first, and every card is a plain
-link to its full render. Card images load from `art.hearthstonejson.com` in the reader's
-browser (preconnected), like the Battlegrounds pages; the first four groups load at once,
-the rest lazily. That host letterboxes art crops and starts tiles with a white strip: the
-CSS crops the background art (`scale(1.5)`) and fades tiles in with a mask.
+link to its full render; a `<noscript>` style in the head hides the filter controls. With
+JavaScript the controls are in place from the first paint, so the list never shifts (CLS 0).
+
+## Performance
+
+- Card images load from `art.hearthstonejson.com` in the reader's browser (preconnected), like
+  the Battlegrounds pages. The first row (two groups) and the class icons load at once
+  (`loading="eager" data-no-lazy="1"`); everything else is native `loading="lazy"`. The page
+  asks WP Rocket for native lazy loading (`rocket_use_native_lazyload_images`), so images keep
+  real addresses: no `data-lazy-src` placeholders or `<noscript>` copies (about 185 KB less HTML
+  on 133 groups), and no image waits for WP Rocket's lazy-load script (which the site may still
+  print for its background images).
+- WP Rocket's measured above-the-fold pass is off on the page (`rocket_above_the_fold_optimization`):
+  it had picked a faded group backdrop as the main image and preloaded it first. The page
+  preloads its real main image itself: the heading art, with the same `imagesrcset`/`imagesizes`
+  as the image. The backdrops are 256px WebP with `fetchpriority="low"`.
+- Every group from the fifth on has `content-visibility: auto` with its measured height as the
+  placeholder (`contain-intrinsic-size: auto` 420px from 768px, 370px below, 290px below 480px):
+  groups off screen are not styled or laid out. The first two rows are on screen at load and
+  render with the page.
+- Image boxes keep their shapes whatever arrives (card renders `aspect-ratio: 256 / 388`, tiles
+  `256 / 59`), so a late or odd-sized image never moves the list. The browser check serves its
+  stub art late on purpose, so this stays tested on any machine. Measured on 133 groups, mobile profile, 4× CPU slowdown:
+  filter clicks 34–122 ms instead of 73–210 ms, a full scroll 5.6 s instead of 7.6–8.0 s.
+  Because a group paints only inside its own box, the 20px between cards is the groups' 10px
+  padding (the grid has a −10px margin), and card shadows stay within it.
+- `data-stats` carries whole hundredths (`6075` = 60.75%): with the server's
+  `serialize_precision` floats printed as `94.700000000000003`. The script rounds half up like
+  the server (5015 → 50,2%).
+- The script moves group elements only when their order changes and rewrites a figure only when
+  its text changes.
+- The 256px card renders are PNG only on the art host (~170 KB each); lazy loading keeps them
+  to what the reader scrolls to.
+
+The art host letterboxes art crops and starts tiles with a white strip: the CSS crops the
+background art (`scale(1.5)`) and fades tiles in with a mask.
+
+## SEO
 
 The page is indexable once it lists groups (self canonical on `.ru`; the mirror keeps its
 global `noindex`). An empty list is `noindex, follow` with a short note.
+
+- Description of 144 characters (IndexPilot clips at 156).
+- Open Graph and Twitter picture: `share.jpg`, the heading art cropped to 1.91:1 (838×439 JPEG,
+  readable by every network) with `og:image:alt` and a large X/Twitter card, instead of the site
+  logo.
+- Schema (IndexPilot graph): the `CollectionPage` node gets the page URL, `dateModified` (the
+  collection time shown in the band), `breadcrumb` (BreadcrumbList of the visible crumbs) and
+  `mainEntity` (ItemList of the groups as listed, most picked first) and `primaryImageOfPage`
+  (the heading art as the page's own `…/arena/legendary-groups/#primaryimage` node). IndexPilot
+  keys the page node as `…/#webpage` of the home page; the plugin cannot rename it.
+- IndexNow: after the statistics change, `HS_Arena_Legendaries_Seo::notify()` queues the page in
+  IndexPilot's IndexNow queue (`indexpilot_indexnow_send`), at most once a day (23 hours
+  between offers, so the hourly job's jitter never skips a day; `hs_arena_legendaries_indexnow`,
+  not autoloaded), only on the open primary host (never
+  staging, a closed site or the mirror) and only when IndexNow is on in IndexPilot.
 
 ## Data flow
 
@@ -65,6 +122,8 @@ Page views only read the stored option; they never call the Data API.
   (cached copies are purged, the route falls back to WordPress and the cron event is cleared);
   delete the option to restore.
 - Reset: `wp option delete hs_arena_legendaries` (the next run refills it).
+- IndexNow state: `wp option get hs_arena_legendaries_indexnow` (last queueing time); delete it
+  to let the next change queue the page again.
 - Source freshness: `https://api.kolodahearthstone.com/datasets/hsreplay_arena_legendaries`
   → `fetched_at` and `data.structured.upstream_freshness`.
 
@@ -79,8 +138,11 @@ The unit fixture runs on a trimmed copy of the real dataset (a class legendary, 
 with all eleven class buckets, a dual-class one, copies, a token without rarity, a 0% win
 rate, and broken rows): reading and rejection rules, the hourly job (purge only on change,
 failures keep the list, lock, schedule, switch), markup escaping, figure format and marks,
-routing, redirects and SEO. The integration suite runs the real job through the real Data
-API client inside WordPress with Newspaper, then checks in a browser: title, canonical,
-robots, preconnect, class filter with class figures, search, sorting, shared links, card
-preview and lightbox, keyboard focus, the dark theme, 320–1440 px without horizontal
-scroll, redirects, and that the browser never calls the Data API.
+routing, redirects and SEO (social picture, schema graph, IndexNow rules) and runs WP
+Rocket's real lazy-load pass over the page. The integration suite runs the real job through
+the real Data API client inside WordPress with Newspaper, then checks in a browser: title,
+canonical, robots, preconnect, heading art preload, social picture, no layout shift while
+loading, `content-visibility`, class filter with class figures and the glide animation,
+search with clear/Escape/«/» and reset, sorting, shared links, hover lift, card preview and
+lightbox, keyboard focus, the dark theme, reduced motion, the page without JavaScript,
+320–1440 px without horizontal scroll, redirects, and that the browser never calls the Data API.

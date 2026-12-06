@@ -99,6 +99,7 @@ final class HS_Arena_Legendaries_Sync {
 			update_option( self::OPTION, $stored, false );
 			if ( $stats['changed'] ) {
 				HS_Arena_Legendaries_Page::purge();
+				HS_Arena_Legendaries_Seo::notify();
 			}
 		} finally {
 			self::unlock();

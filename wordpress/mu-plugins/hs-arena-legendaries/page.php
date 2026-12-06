@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Arena_Legendaries_Page {
 
-	public const VERSION        = '1.0.0';
+	public const VERSION        = '1.1.0';
 	public const PATH           = '/arena/legendary-groups/';
 	public const DISABLE_OPTION = 'hs_arena_legendaries_disabled';
 
@@ -47,6 +47,13 @@ final class HS_Arena_Legendaries_Page {
 		// Filters must answer the first tap, not wait for optimizer-delayed scripts.
 		add_filter( 'rocket_delay_js_exclusions', array( self::class, 'exclude_script' ) );
 		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'exclude_script' ) );
+		// Card art keeps real addresses and the browser's lazy loading instead of WP Rocket's
+		// data-lazy-src placeholders and noscript copies; no image waits for its lazy-load script.
+		add_filter( 'rocket_use_native_lazyload_images', array( self::class, 'native_lazyload' ) );
+		// WP Rocket's measured above-the-fold pass took a faded group backdrop for the main image and
+		// preloaded it first; the page marks its own: the heading art, preloaded in head().
+		add_filter( 'rocket_above_the_fold_optimization', array( self::class, 'above_the_fold' ) );
+		add_action( 'wp_head', array( self::class, 'head' ), 2 );
 		// Switching the page off or on must not leave cached copies of the old state.
 		foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $prefix ) {
 			add_action( $prefix . self::DISABLE_OPTION, array( self::class, 'purge' ) );
@@ -208,6 +215,39 @@ final class HS_Arena_Legendaries_Page {
 			$classes[] = 'hs-arena-legendaries-page';
 		}
 		return $classes;
+	}
+
+	/**
+	 * Native lazy loading for the page's images, whatever the site-wide WP Rocket mode.
+	 *
+	 * @param mixed $native Site-wide choice.
+	 */
+	public static function native_lazyload( $native ): bool {
+		return self::current() || (bool) $native;
+	}
+
+	/**
+	 * No WP Rocket above-the-fold image pass on the page.
+	 *
+	 * @param mixed $allowed Site-wide choice.
+	 */
+	public static function above_the_fold( $allowed ): bool {
+		return ! self::current() && (bool) $allowed;
+	}
+
+	/**
+	 * Heading art preload (the largest image of the first screen) and, without JavaScript, no
+	 * filter controls that could not work.
+	 */
+	public static function head(): void {
+		if ( ! self::current() ) {
+			return;
+		}
+		$art = HS_Arena_Legendaries_Render::band_sources();
+		if ( null !== $art ) {
+			echo '<link rel="preload" as="image" href="' . esc_url( $art['small'] ) . '" imagesrcset="' . esc_attr( HS_Arena_Legendaries_Render::band_srcset( $art ) ) . '" imagesizes="' . esc_attr( HS_Arena_Legendaries_Render::BAND_SIZES ) . '" fetchpriority="high">' . "\n";
+		}
+		echo '<noscript><style>#hs-arena-legendaries [data-controls]{display:none!important}</style></noscript>' . "\n";
 	}
 
 	/**
