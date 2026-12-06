@@ -19,8 +19,14 @@ defined( 'ABSPATH' ) || exit;
 final class MCS_Gallery_Fixtures {
 
 	private const CACHE_GROUP = 'mcs_gallery';
-	private const CACHE_KEY   = 'fixtures_v3';
+	private const CACHE_KEY   = 'fixtures_v4';
 	private const CACHE_TTL   = 600;
+
+	/** Public video from the site's own YouTube channel (@ManacostRu) when no post or feed snapshot has one. */
+	private const FALLBACK_YOUTUBE_URL = 'https://www.youtube.com/watch?v=YnfRZP5tvXY';
+
+	/** Bundled silent MP3 asset used when published posts contain no audio attachments. */
+	private const DEMO_AUDIO_ASSET = 'assets/demo-audio.mp3';
 
 	/** Published items scanned for real usages. */
 	private const SCAN_LIMIT = 150;
@@ -121,31 +127,75 @@ final class MCS_Gallery_Fixtures {
 		$audio   = array_slice( $media['audio'], 0, 3 );
 		$video   = array_slice( $media['video'], 0, 1 );
 		$joined  = implode( "\n", $content );
-		$youtube = preg_match( '~https?://(?:www\.)?(?:youtube\.com/watch\?v=|youtu\.be/)[\w-]{11}~', $joined, $match ) ? $match[0] : '';
-		$daily   = preg_match( '~https?://(?:www\.)?dailymotion\.com/video/[a-z0-9]+~i', $joined, $daily_match ) ? $daily_match[0] : '';
+		$youtube = self::youtube_url( $joined );
 
 		$values = array(
-			'post_id'         => $post_id ? (string) $post_id[0] : '',
-			'post_url'        => $post_id ? (string) get_permalink( $post_id[0] ) : '',
-			'deck_id'         => $decks ? (string) $decks[0] : '',
-			'deck_ids'        => implode( ',', $decks ),
-			'deck_code'       => $decks ? self::deck_code( $decks[0] ) : '',
-			'image_id'        => $images ? (string) $images[0] : '',
-			'image_ids'       => implode( ',', $images ),
-			'image_url'       => $images ? (string) wp_get_attachment_image_url( $images[0], 'large' ) : '',
-			'audio_ids'       => implode( ',', $audio ),
-			'audio_url'       => $audio ? (string) wp_get_attachment_url( $audio[0] ) : '',
-			'video_url'       => $video ? (string) wp_get_attachment_url( $video[0] ) : $youtube,
-			'youtube_url'     => $youtube,
-			'dailymotion_url' => $daily,
-			'menu'            => self::displayed_menu(),
-			'parent_page_id'  => self::parent_page_id(),
-			'bg_game'         => self::pinned_bg_game(),
-			'arena_feed'      => self::arena_feed_filled() ? '1' : '',
-			'future_date'     => gmdate( 'Y-m-d', time() + 45 * DAY_IN_SECONDS ),
+			'post_id'        => $post_id ? (string) $post_id[0] : '',
+			'post_url'       => $post_id ? (string) get_permalink( $post_id[0] ) : '',
+			'deck_id'        => $decks ? (string) $decks[0] : '',
+			'deck_ids'       => implode( ',', $decks ),
+			'deck_code'      => $decks ? self::deck_code( $decks[0] ) : '',
+			'image_id'       => $images ? (string) $images[0] : '',
+			'image_ids'      => implode( ',', $images ),
+			'image_url'      => $images ? (string) wp_get_attachment_image_url( $images[0], 'large' ) : '',
+			'audio_ids'      => implode( ',', $audio ),
+			'audio_url'      => $audio ? (string) wp_get_attachment_url( $audio[0] ) : self::demo_audio_url(),
+			'video_url'      => $video ? (string) wp_get_attachment_url( $video[0] ) : $youtube,
+			'youtube_url'    => $youtube,
+			'menu'           => self::displayed_menu(),
+			'parent_page_id' => self::parent_page_id(),
+			'bg_game'        => self::pinned_bg_game(),
+			'arena_feed'     => self::arena_feed_filled() ? '1' : '',
+			'future_date'    => gmdate( 'Y-m-d', time() + 45 * DAY_IN_SECONDS ),
 		);
 
 		return $values;
+	}
+
+	/**
+	 * Public YouTube video URL: first from public parts of recent posts (watch, youtu.be,
+	 * embed, shorts, youtube-nocookie), then from the hs-bg-video feed snapshot, and finally
+	 * a public @ManacostRu video fallback so YouTube previews always render.
+	 *
+	 * @param string $text Joined public parts of recent published items.
+	 */
+	public static function youtube_url( string $text ): string {
+		$pattern = '~https?://(?:(?:www|m)\.)?(?:youtube(?:-nocookie)?\.com/(?:watch\?(?:[^"\'\s<>&]*&)?v=|embed/|shorts/)|youtu\.be/)([\w-]{11})~i';
+		if ( 1 === preg_match( $pattern, $text, $match ) ) {
+			return 'https://www.youtube.com/watch?v=' . $match[1];
+		}
+		$from_feed = self::bg_video_youtube_url();
+		if ( '' !== $from_feed ) {
+			return $from_feed;
+		}
+		return self::FALLBACK_YOUTUBE_URL;
+	}
+
+	/**
+	 * First valid public YouTube video ID from the hs-bg-video channel feed snapshot option.
+	 */
+	private static function bg_video_youtube_url(): string {
+		$option = class_exists( 'HS_BG_Video_Sync' ) && defined( 'HS_BG_Video_Sync::OPTION' )
+			? (string) constant( 'HS_BG_Video_Sync::OPTION' )
+			: 'hs_bg_video_feed';
+		$feed   = get_option( $option, array() );
+		$videos = is_array( $feed ) && isset( $feed['videos'] ) && is_array( $feed['videos'] ) ? $feed['videos'] : array();
+		foreach ( $videos as $video ) {
+			$id = is_array( $video ) && isset( $video['id'] ) ? (string) $video['id'] : '';
+			if ( 1 === preg_match( '/^[A-Za-z0-9_-]{11}$/D', $id ) ) {
+				return 'https://www.youtube.com/watch?v=' . $id;
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * URL of the bundled silent MP3 sample used when published articles have no audio files.
+	 */
+	private static function demo_audio_url(): string {
+		return is_readable( __DIR__ . '/' . self::DEMO_AUDIO_ASSET )
+			? plugins_url( self::DEMO_AUDIO_ASSET, __FILE__ )
+			: '';
 	}
 
 	/**
