@@ -92,7 +92,7 @@ jobs:
       matrix:
         # Each suite starts and stops its own disposable stack, so the suites
         # run on separate machines in parallel instead of one after another.
-        suite: [behaviour, visual-1, visual-2, reader-shell, api-gallery, article-cards, card-changes, bg-games, bg-video, bg-timewarp, bg-heroes, arena-legendaries, arena-class-tiers, expansions, page-promos, article-images, hs-roles, image-frame, shortcodes-gallery]
+        suite: [behaviour, visual-1, visual-2, reader-shell, api-gallery, article-cards, card-changes, bg-games, bg-video, bg-timewarp, bg-heroes, arena-legendaries, arena-class-tiers, expansions, nav-menu, page-promos, article-images, hs-roles, image-frame, shortcodes-gallery]
     steps:
       - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
@@ -178,6 +178,9 @@ jobs:
       - name: Check Hearthstone expansions page, cards, hover and widths
         if: matrix.suite == 'expansions'
         run: bash ops/integration/expansions.sh
+      - name: Check header menu picture tiles, keyboard, tablet and mobile sheet
+        if: matrix.suite == 'nav-menu'
+        run: bash ops/integration/nav-menu.sh
       - name: Check section promo blocks in the editor, the saved article and the published page
         if: matrix.suite == 'page-promos'
         run: bash ops/integration/page-promos.sh
@@ -233,6 +236,8 @@ jobs:
             .artifacts/arena-class-tiers/screenshots/
             .artifacts/expansions/report.json
             .artifacts/expansions/screenshots/
+            .artifacts/nav-menu/report.json
+            .artifacts/nav-menu/screenshots/
             .artifacts/page-promos/report.json
             .artifacts/page-promos/screenshots/
             .artifacts/article-images/browser-report.json

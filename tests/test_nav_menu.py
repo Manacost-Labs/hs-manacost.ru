@@ -56,14 +56,46 @@ class NavMenuTest(unittest.TestCase):
         panel = CSS.split(".sf-menu > li.hs-nav-latest > ul.sub-menu {", 1)[1].split("}", 1)[0]
         for rule in ("inline-size: 548px !important;", "left: 50% !important;", "transform: translateX(-50%);", "grid-template-rows: repeat(8, auto) 1fr;"):
             self.assertIn(rule, panel)
-        self.assertIn("li:not(.hs-nav-mega):not(.hs-nav-latest):not(.td-mega-menu) > ul.sub-menu { inline-size: 300px !important; }", CSS)
+        self.assertIn("li:not(.hs-nav-mega):not(.hs-nav-latest):not(.hs-nav-tiles):not(.td-mega-menu) > ul.sub-menu { inline-size: 300px !important; }", CSS)
         reduced = CSS.split("@media (prefers-reduced-motion: reduce)", 1)[1]
-        self.assertIn("li.hs-nav-latest .hs-nav-latest-media img {\n\t\ttransition: none;", reduced)
+        self.assertIn("li.hs-nav-latest .hs-nav-latest-media img,\n\t.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles .hs-nav-tile-art img {\n\t\ttransition: none;", reduced)
         # Every card style lives in the desktop block; tablets (768-1018px) keep the theme's plain dropdown without it.
         desktop = CSS.split("@media (min-width: 1019px) {", 1)[1].split("\n}\n", 1)[0]
         self.assertIn(".hs-nav-latest-media {", desktop)
         tablet = CSS.split("@media (max-width: 1018px) {", 1)[1].split("\n}\n", 1)[0]
         self.assertIn(".sf-menu li.hs-nav-latest-card {\n\t\tdisplay: none;", tablet)
+
+    def test_tiles_panel_places_links_left_and_picture_tiles_right(self):
+        # «Поля сражений» (hs-nav-tiles): links and their heading in the first column, the tools heading across the
+        # other two, tiles two per row, each two links tall; dense placement keeps the tiles beside the links.
+        desktop = CSS.split("@media (min-width: 1019px) {", 1)[1].split("\n}\n", 1)[0]
+        panel = desktop.split(".sf-menu > li.hs-nav-tiles > ul.sub-menu {", 1)[1].split("}", 1)[0]
+        for rule in ("inline-size: 760px !important;", "left: 50% !important;", "transform: translateX(-50%);", "grid-template-columns: 268px repeat(2, minmax(0, 1fr));", "grid-auto-flow: row dense;"):
+            self.assertIn(rule, panel)
+        self.assertIn(".sf-menu > li.hs-nav-tiles:hover > ul.sub-menu,\n\t.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles:has(:focus-visible) > ul.sub-menu {\n\t\tdisplay: grid !important;", desktop)
+        self.assertRegex(desktop, r"li\.hs-nav-heading:has\(\+ li\.hs-nav-tile\) \{\s*grid-column: 2 / -1;\s*grid-row: 1;")
+        self.assertRegex(desktop, r"> ul\.sub-menu > li\.hs-nav-tile \{\s*grid-column: auto;\s*grid-row: span 2;")
+        # The picture sits under a dark gradient so white text stays readable; hover and keyboard focus look alike.
+        self.assertIn("color: #fff !important;", desktop.split("li.hs-nav-tile > a {", 1)[1].split("}", 1)[0])
+        self.assertIn("rgba(0, 20, 36, 0.92) 0%", desktop.split("li.hs-nav-tile > a::before {", 1)[1].split("}", 1)[0])
+        self.assertIn("li.hs-nav-tile > a:hover,\n\t.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles > ul.sub-menu > li.hs-nav-tile > a:focus-visible {\n\t\tbox-shadow: inset 0 0 0 2px var(--hsn-gold);", desktop)
+        # Tablets list the links plainly; reduced motion keeps the picture still.
+        tablet = CSS.split("@media (max-width: 1018px) {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn(".sf-menu .hs-nav-tile-art {\n\t\tdisplay: none;", tablet)
+        reduced = "".join(CSS.split("@media (prefers-reduced-motion: reduce)")[1:])
+        self.assertIn("li.hs-nav-tiles .hs-nav-tile-art img {\n\t\ttransition: none;", reduced)
+        self.assertIn("li.hs-nav-tile > a:focus-visible .hs-nav-tile-art img {\n\t\ttransform: none;", reduced)
+
+    def test_tile_pictures_match_the_allowlist_and_stay_small(self):
+        php = (ROOT / "wordpress/mu-plugins/hs-manacost-nav-menu.php").read_text(encoding="utf-8")
+        listed = dict(re.findall(r"^\t\t'([a-z0-9-]+)' +=> array\( (\d+, \d+) \),$", php.split("public const TILE_ARTS = array(", 1)[1].split(");", 1)[0], flags=re.M))
+        files = {p.stem: p for p in (PLUGIN / "tiles").glob("*.webp")}
+        self.assertEqual(set(listed), set(files))
+        for name, path in files.items():
+            head = path.read_bytes()[:30]
+            self.assertEqual(head[:4], b"RIFF")
+            self.assertEqual(head[8:12], b"WEBP")
+            self.assertLess(path.stat().st_size, 30_000, f"{name} tile stays small")
 
     def test_tablet_bar_shows_the_desktop_item_style(self):
         # 768-1018px shows the same top bar as desktop: icon-only home, no icons on other items, gold VIP.
