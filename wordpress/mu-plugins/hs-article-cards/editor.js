@@ -64,7 +64,9 @@
 
 	function showPreview() {
 		preview.replaceChildren();
-		settingsControls.columns.disabled = layout.value !== 'grid';
+		const isMinimal = layout.value === 'minimal';
+		settingsControls.columns.disabled = layout.value !== 'grid' && !isMinimal;
+		settingsControls.date.disabled = isMinimal;
 		if (!selected.length) return;
 		const options = settings();
 		const group = node('div', groupClass(options));
@@ -76,8 +78,12 @@
 			link.setAttribute('aria-label', `${article.title} — ${labels.newTab}`);
 			const text = node('span', 'hs-article-card__text');
 			text.append(node('span', 'hs-article-card__title', article.title));
-			if (options.date === 'show') text.append(node('span', 'hs-article-card__date', article.date_label));
-			link.append(thumbnail(article, 'hs-article-card__image'), text, node('span', 'hs-article-card__arrow', '↗'));
+			if (!isMinimal && options.date === 'show') text.append(node('span', 'hs-article-card__date', article.date_label));
+			if (isMinimal) {
+				link.append(thumbnail(article, 'hs-article-card__image'), text);
+			} else {
+				link.append(thumbnail(article, 'hs-article-card__image'), text, node('span', 'hs-article-card__arrow', '↗'));
+			}
 			card.append(link);
 			group.append(card);
 		}

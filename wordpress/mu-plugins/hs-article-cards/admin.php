@@ -81,9 +81,9 @@ final class HS_Article_Cards_Admin {
 		wp_enqueue_script( 'hs-article-dialog-focus', plugins_url( 'dialog-focus.js', __FILE__ ), array(), '1.4.2', true );
 		wp_enqueue_style( 'hs-article-components-editor', plugins_url( 'components-editor.css', __FILE__ ), array(), '1.4.1' );
 		wp_enqueue_script( 'hs-article-components-editor', plugins_url( 'components-editor.js', __FILE__ ), array( 'hs-article-cards-picker', 'hs-article-components' ), '1.4.1', true );
-		wp_enqueue_style( 'hs-article-cards', HS_Article_Cards_Render::css_url(), array(), '1.4.1' );
+		wp_enqueue_style( 'hs-article-cards', HS_Article_Cards_Render::css_url(), array(), '1.5.0' );
 		wp_enqueue_style( 'hs-article-cards-picker', plugins_url( 'editor.css', __FILE__ ), array( 'hs-article-cards' ), '1.4.1' );
-		wp_enqueue_script( 'hs-article-cards-picker', plugins_url( 'editor.js', __FILE__ ), $block ? array( 'wp-blocks', 'wp-data', 'wp-block-editor', 'hs-article-cards-folded', 'hs-article-dialog-focus' ) : array( 'hs-article-cards-folded', 'hs-article-dialog-focus' ), '1.4.1', true );
+		wp_enqueue_script( 'hs-article-cards-picker', plugins_url( 'editor.js', __FILE__ ), $block ? array( 'wp-blocks', 'wp-data', 'wp-block-editor', 'hs-article-cards-folded', 'hs-article-dialog-focus' ) : array( 'hs-article-cards-folded', 'hs-article-dialog-focus' ), '1.5.0', true );
 		wp_localize_script(
 			'hs-article-cards-picker',
 			'hsArticleCards',
@@ -175,7 +175,7 @@ final class HS_Article_Cards_Admin {
 		$layout   = self::field( 'layout', 'compact' );
 		if ( ! in_array( $source, array( 'manacost', 'koloda' ), true ) || ! in_array( $mode, array( 'posts', 'categories', 'card' ), true )
 			|| ! ctype_digit( $page ) || (int) $page < 1 || (int) $page > 10000 || ! ctype_digit( $category ) || strlen( $category ) > 9
-			|| ! ctype_digit( $id ) || strlen( $id ) > 9 || ! in_array( $layout, array( 'compact', 'cover', 'grid', 'list', 'folded' ), true ) ) {
+			|| ! ctype_digit( $id ) || strlen( $id ) > 9 || ! in_array( $layout, array( 'compact', 'cover', 'grid', 'list', 'folded', 'minimal' ), true ) ) {
 			wp_send_json_error( array( 'message' => __( 'Некорректные параметры поиска.', 'hs-article-cards' ) ), 400 );
 		}
 		if ( 'categories' === $mode ) {
