@@ -65,22 +65,39 @@ final class HS_Category_Archive_Data {
 	public const RELATED_LIMIT = 5;
 	public const STATS_TTL     = 30 * MINUTE_IN_SECONDS;
 	public const RELATED_TTL   = 12 * HOUR_IN_SECONDS;
+	public const TAG_RUBRICS   = 6;
+
+	/**
+	 * Whether the term is a post tag rather than a rubric.
+	 *
+	 * @param WP_Term $term Category or tag.
+	 */
+	public static function is_tag( WP_Term $term ): bool {
+		return 'post_tag' === $term->taxonomy;
+	}
 
 	/**
 	 * Class key of a class rubric, or an empty string.
 	 *
-	 * @param WP_Term $term Category.
+	 * @param WP_Term $term Category; a tag never is a class rubric, whatever its slug.
 	 */
 	public static function class_key( WP_Term $term ): string {
-		return self::CLASSES[ $term->slug ] ?? '';
+		return self::is_tag( $term ) ? '' : ( self::CLASSES[ $term->slug ] ?? '' );
 	}
 
 	/**
 	 * Header art key: a class hero, a mode art inherited from an ancestor, or the hero line-up.
 	 *
-	 * @param WP_Term $term Category.
+	 * A tag shows the art of the rubric most of its posts are filed under; the hs_category_archive_art
+	 * filter then receives that rubric.
+	 *
+	 * @param WP_Term $term Category or tag.
 	 */
 	public static function art_key( WP_Term $term ): string {
+		if ( self::is_tag( $term ) ) {
+			$rubric = self::tag_rubrics( $term )[0] ?? null;
+			return $rubric instanceof WP_Term ? self::art_key( $rubric ) : 'heroes';
+		}
 		$class = self::class_key( $term );
 		if ( '' !== $class ) {
 			return 'class-' . $class;
@@ -103,13 +120,16 @@ final class HS_Category_Archive_Data {
 	}
 
 	/**
-	 * Parent categories, nearest first.
+	 * Parent categories, nearest first; none for a tag.
 	 *
-	 * @param WP_Term $term Category.
+	 * @param WP_Term $term Category or tag.
 	 * @return list<WP_Term>
 	 */
 	public static function ancestors( WP_Term $term ): array {
 		$out = array();
+		if ( self::is_tag( $term ) ) {
+			return $out;
+		}
 		foreach ( get_ancestors( $term->term_id, 'category', 'taxonomy' ) as $id ) {
 			$node = get_term( (int) $id, 'category' );
 			if ( $node instanceof WP_Term ) {
@@ -120,9 +140,9 @@ final class HS_Category_Archive_Data {
 	}
 
 	/**
-	 * Breadcrumb trail from the home page to the current rubric.
+	 * Breadcrumb trail from the home page to the current rubric or tag.
 	 *
-	 * @param WP_Term $term Category.
+	 * @param WP_Term $term Category or tag.
 	 * @return list<array{label: string, url: string}>
 	 */
 	public static function crumbs( WP_Term $term ): array {
@@ -139,7 +159,7 @@ final class HS_Category_Archive_Data {
 			);
 		}
 		$out[] = array(
-			'label' => $term->name,
+			'label' => self::is_tag( $term ) ? 'Тег «' . $term->name . '»' : $term->name,
 			'url'   => '',
 		);
 		return $out;
@@ -149,9 +169,10 @@ final class HS_Category_Archive_Data {
 	 * Tabs under the header. Every tab is a link to a rubric page.
 	 *
 	 * Class rubrics show all class crests; a rubric with children (or a child rubric) shows its family;
-	 * a stand-alone rubric shows the rubrics its posts are most often filed under as well.
+	 * a stand-alone rubric shows the rubrics its posts are most often filed under as well; a tag shows
+	 * the rubrics its own posts are filed under.
 	 *
-	 * @param WP_Term $term  Current category.
+	 * @param WP_Term $term  Current category or tag.
 	 * @param int     $total Posts in the current listing.
 	 * @return list<array{label: string, url: string, count: int|null, current: bool, crest: string}>
 	 */
@@ -160,7 +181,8 @@ final class HS_Category_Archive_Data {
 			return self::class_tabs( $term );
 		}
 
-		$children = self::children( $term );
+		$tag      = self::is_tag( $term );
+		$children = $tag ? array() : self::children( $term );
 		$parent   = $term->parent ? get_term( $term->parent, 'category' ) : null;
 		if ( array() === $children && $parent instanceof WP_Term ) {
 			$root     = $parent;
@@ -169,14 +191,18 @@ final class HS_Category_Archive_Data {
 			$root = $term;
 		}
 
-		$first   = array(
+		$first = array(
 			'label'   => 'Все',
 			'url'     => self::link( $root ),
 			'count'   => $root->term_id === $term->term_id ? $total : (int) $root->count,
 			'current' => $root->term_id === $term->term_id,
 			'crest'   => '',
 		);
-		$members = array() !== $children ? $children : self::related( $term );
+		if ( array() !== $children ) {
+			$members = $children;
+		} else {
+			$members = $tag ? self::tag_rubrics( $term ) : self::related( $term );
+		}
 		if ( array() === $members ) {
 			return array();
 		}
@@ -188,8 +214,9 @@ final class HS_Category_Archive_Data {
 			$tab   = array(
 				'label'   => $node->name,
 				'url'     => self::link( $node ),
-				'count'   => '' === $class ? (int) $node->count : null,
-				'current' => $node->term_id === $term->term_id,
+				// On a tag page a rubric total would read as the number of the tag's posts in it.
+				'count'   => '' === $class && ! $tag ? (int) $node->count : null,
+				'current' => $node->term_id === $term->term_id && $node->taxonomy === $term->taxonomy,
 				'crest'   => $class,
 			);
 			if ( '' === $class ) {
@@ -209,13 +236,14 @@ final class HS_Category_Archive_Data {
 	}
 
 	/**
-	 * Counters for the header, cached per rubric and dropped when a post in it changes status.
+	 * Counters for the header, cached per rubric or tag and dropped when a post in it changes status.
 	 *
-	 * @param WP_Term $term Category.
+	 * @param WP_Term $term Category or tag.
 	 * @return array{total: int, recent: int, latest: int}
 	 */
 	public static function stats( WP_Term $term ): array {
-		$key    = 'hs_cat_stats_' . $term->term_id;
+		$tag    = self::is_tag( $term );
+		$key    = ( $tag ? 'hs_tag_stats_' : 'hs_cat_stats_' ) . $term->term_id;
 		$cached = get_transient( $key );
 		if ( is_array( $cached ) && isset( $cached['total'], $cached['recent'], $cached['latest'] ) ) {
 			return array(
@@ -225,8 +253,7 @@ final class HS_Category_Archive_Data {
 			);
 		}
 
-		$base   = array(
-			'cat'                    => $term->term_id,
+		$base = array(
 			'post_type'              => 'post',
 			'post_status'            => 'publish',
 			'posts_per_page'         => 1,
@@ -234,6 +261,10 @@ final class HS_Category_Archive_Data {
 			'update_post_meta_cache' => false,
 			'update_post_term_cache' => false,
 		);
+
+		// «cat» also counts the posts of child rubrics; tags have no children.
+		$base[ $tag ? 'tag_id' : 'cat' ] = $term->term_id;
+
 		$latest = new WP_Query( $base );
 		$recent = new WP_Query(
 			$base + array(
@@ -252,15 +283,27 @@ final class HS_Category_Archive_Data {
 	}
 
 	/**
-	 * Drop cached counters and related rubrics of every rubric the post belongs to.
+	 * Drop cached counters of every rubric the post belongs to, and the counters and rubrics of its tags.
 	 *
 	 * @param int $post_id Post ID.
 	 */
 	public static function forget_post( int $post_id ): void {
-		$ids = wp_get_post_categories( $post_id, array( 'fields' => 'ids' ) );
-		if ( ! is_array( $ids ) ) {
-			return;
+		$tags = wp_get_post_tags( $post_id, array( 'fields' => 'ids' ) );
+		foreach ( is_array( $tags ) ? $tags : array() as $id ) {
+			self::forget_tag( (int) $id );
 		}
+		$ids = wp_get_post_categories( $post_id, array( 'fields' => 'ids' ) );
+		if ( is_array( $ids ) ) {
+			self::forget_rubrics( array_map( 'intval', $ids ) );
+		}
+	}
+
+	/**
+	 * Drop cached counters of rubrics and their parents.
+	 *
+	 * @param int[] $ids Category IDs.
+	 */
+	public static function forget_rubrics( array $ids ): void {
 		$all = array();
 		foreach ( $ids as $id ) {
 			$all[] = (int) $id;
@@ -271,6 +314,16 @@ final class HS_Category_Archive_Data {
 		foreach ( array_unique( $all ) as $id ) {
 			delete_transient( 'hs_cat_stats_' . $id );
 		}
+	}
+
+	/**
+	 * Drop cached counters and rubrics of a tag.
+	 *
+	 * @param int $id Tag ID.
+	 */
+	public static function forget_tag( int $id ): void {
+		delete_transient( 'hs_tag_stats_' . $id );
+		delete_transient( 'hs_tag_rubrics_' . $id );
 	}
 
 	/**
@@ -434,6 +487,47 @@ final class HS_Category_Archive_Data {
 			}
 		}
 		return array_slice( $out, 0, self::RELATED_LIMIT );
+	}
+
+	/**
+	 * Rubrics the posts of a tag are filed under, most shared first.
+	 *
+	 * Counted over all time: most tags belong to one expansion or event and stop being used after it.
+	 *
+	 * @param WP_Term $tag Tag.
+	 * @return list<WP_Term>
+	 */
+	public static function tag_rubrics( WP_Term $tag ): array {
+		$key = 'hs_tag_rubrics_' . $tag->term_id;
+		$ids = get_transient( $key );
+		if ( ! is_array( $ids ) ) {
+			global $wpdb;
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- aggregated once and cached in a transient.
+			$found = $wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT tc.term_id FROM {$wpdb->posts} p
+					INNER JOIN {$wpdb->term_relationships} rt ON rt.object_id = p.ID
+					INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = rt.term_taxonomy_id AND tt.taxonomy = 'post_tag' AND tt.term_id = %d
+					INNER JOIN {$wpdb->term_relationships} rc ON rc.object_id = p.ID
+					INNER JOIN {$wpdb->term_taxonomy} tc ON tc.term_taxonomy_id = rc.term_taxonomy_id AND tc.taxonomy = 'category'
+					WHERE p.post_type = 'post' AND p.post_status = 'publish'
+					GROUP BY tc.term_id ORDER BY COUNT(*) DESC, tc.term_id ASC LIMIT %d",
+					$tag->term_id,
+					self::TAG_RUBRICS + 3
+				)
+			);
+			$ids   = array_map( 'intval', is_array( $found ) ? $found : array() );
+			set_transient( $key, $ids, self::RELATED_TTL );
+		}
+
+		$out = array();
+		foreach ( $ids as $id ) {
+			$node = get_term( (int) $id, 'category' );
+			if ( $node instanceof WP_Term && $node->count > 0 ) {
+				$out[] = $node;
+			}
+		}
+		return array_slice( $out, 0, self::TAG_RUBRICS );
 	}
 
 	/**

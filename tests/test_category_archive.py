@@ -74,6 +74,11 @@ class CategoryArchiveTest(unittest.TestCase):
         template = (PLUGIN / "template.php").read_text(encoding="utf-8")
         for call in ("get_header();", "get_sidebar();", "get_footer();"):
             self.assertIn(call, template)
+        # Tag pages share the template; the guides shortcut stays on rubric pages even when a tag has a rubric slug.
+        self.assertIn("( is_category() || is_tag() ) && ! is_feed()", source)
+        self.assertIn("add_action( 'set_object_terms', array( self::class, 'forget_terms' ), 10, 6 )", source)
+        self.assertIn("add_action( 'deleted_term_relationships', array( self::class, 'forget_removed_terms' ), 10, 3 )", source)
+        self.assertIn("'category' === $hs_cat_term->taxonomy", template)
 
     def test_bundled_assets(self):
         for name in CLASSES:
