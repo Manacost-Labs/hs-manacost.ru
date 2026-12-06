@@ -18,14 +18,37 @@
 			} ).then( function ( r ) { return r.json(); } );
 		}
 		fetching = fetching.then( function ( data ) {
-			cache = data || { separators: [], placeholders: [], misc: [], preview: [], descriptions: {} };
-			if ( ! cache.descriptions ) { cache.descriptions = {}; }
+			cache = normalize( data );
 			return cache;
 		} ).catch( function () {
-			cache = { separators: [], placeholders: [], misc: [], preview: [], descriptions: {} };
+			cache = normalize( null );
 			return cache;
 		} );
 		return fetching;
+	}
+
+	// Built-in tabs first, then the sections added in Tools → Разделители и заглушки.
+	function normalize( data ) {
+		data = data || {};
+		if ( Array.isArray( data.sections ) && data.sections.length ) {
+			return data.sections.map( function ( section ) {
+				return {
+					key: String( section.key ),
+					label: String( section.label || section.key ),
+					description: String( section.description || '' ),
+					items: Array.isArray( section.items ) ? section.items : [],
+				};
+			} );
+		}
+		var descriptions = data.descriptions || {};
+		return [ 'separators', 'placeholders', 'misc', 'preview' ].map( function ( key ) {
+			return {
+				key: key,
+				label: i18n[ key ] || key,
+				description: descriptions[ key ] || '',
+				items: Array.isArray( data[ key ] ) ? data[ key ] : [],
+			};
+		} );
 	}
 
 	function el( tag, attrs, children ) {
@@ -78,9 +101,8 @@
 			}, [ '×' ] ),
 		] );
 
-		var activeTab = 'separators';
-		var tabs = el( 'div', { className: 'spqi-c-tabs', role: 'tablist' } );
-		var body = el( 'div', { className: 'spqi-c-body' }, [
+		var tabs = el( 'div', { className: 'spqi-c-tabs', role: 'tablist', 'aria-label': i18n.title || '' } );
+		var body = el( 'div', { className: 'spqi-c-body', role: 'tabpanel', id: 'spqi-c-panel', tabindex: '0' }, [
 			el( 'div', { className: 'spqi-c-loading', text: i18n.loading || '' } ),
 		] );
 
@@ -92,39 +114,59 @@
 			close();
 		}
 
-		function setTab( name ) {
-			activeTab = name;
-			Array.prototype.forEach.call( tabs.querySelectorAll( '.spqi-c-tab' ), function ( b ) {
-				var on = b.getAttribute( 'data-tab' ) === name;
-				b.classList.toggle( 'is-active', on );
-				b.setAttribute( 'aria-selected', on ? 'true' : 'false' );
-			} );
-			loadItems().then( function ( data ) {
-				body.innerHTML = '';
-				var desc = data.descriptions && data.descriptions[ name ] ? data.descriptions[ name ] : '';
-				if ( desc ) {
-					body.appendChild( el( 'p', { className: 'spqi-c-desc', text: desc } ) );
-				}
-				body.appendChild( buildGrid( data[ name ] || [], pick ) );
-			} );
+		function tabButtons() {
+			return Array.prototype.slice.call( tabs.querySelectorAll( '.spqi-c-tab' ) );
 		}
 
-		[
-			[ 'separators',   i18n.separators   || 'Separators' ],
-			[ 'placeholders', i18n.placeholders || 'Placeholders' ],
-			[ 'misc',         i18n.misc         || 'Misc' ],
-			[ 'preview',      i18n.preview      || 'Preview' ],
-		].forEach( function ( pair, idx ) {
-			var b = el( 'button', {
-				type: 'button',
-				className: 'spqi-c-tab' + ( 0 === idx ? ' is-active' : '' ),
-				role: 'tab',
-				'data-tab': pair[0],
-				'aria-selected': 0 === idx ? 'true' : 'false',
-				text: pair[1],
-				onClick: function () { setTab( pair[0] ); },
+		function setTab( section, focus ) {
+			tabButtons().forEach( function ( b ) {
+				var on = b.getAttribute( 'data-tab' ) === section.key;
+				b.classList.toggle( 'is-active', on );
+				b.setAttribute( 'aria-selected', on ? 'true' : 'false' );
+				b.setAttribute( 'tabindex', on ? '0' : '-1' );
+				if ( on ) {
+					body.setAttribute( 'aria-labelledby', b.id );
+					if ( focus ) { b.focus(); }
+				}
 			} );
-			tabs.appendChild( b );
+			body.innerHTML = '';
+			if ( section.description ) {
+				body.appendChild( el( 'p', { className: 'spqi-c-desc', text: section.description } ) );
+			}
+			body.appendChild( buildGrid( section.items, pick ) );
+		}
+
+		tabs.addEventListener( 'keydown', function ( e ) {
+			var list = tabButtons();
+			var index = list.indexOf( document.activeElement );
+			if ( index < 0 ) { return; }
+			var next = -1;
+			if ( 'ArrowRight' === e.key ) { next = ( index + 1 ) % list.length; }
+			else if ( 'ArrowLeft' === e.key ) { next = ( index - 1 + list.length ) % list.length; }
+			else if ( 'Home' === e.key ) { next = 0; }
+			else if ( 'End' === e.key ) { next = list.length - 1; }
+			if ( next < 0 ) { return; }
+			e.preventDefault();
+			list[ next ].click();
+			list[ next ].focus();
+		} );
+
+		loadItems().then( function ( sections ) {
+			sections.forEach( function ( section, idx ) {
+				tabs.appendChild( el( 'button', {
+					type: 'button',
+					className: 'spqi-c-tab',
+					role: 'tab',
+					id: 'spqi-c-tab-' + section.key,
+					'data-tab': section.key,
+					'aria-controls': 'spqi-c-panel',
+					'aria-selected': 0 === idx ? 'true' : 'false',
+					tabindex: 0 === idx ? '0' : '-1',
+					text: section.label,
+					onClick: function () { setTab( section, false ); },
+				} ) );
+			} );
+			if ( sections.length ) { setTab( sections[0], true ); }
 		} );
 
 		modal.appendChild( header );
@@ -140,12 +182,11 @@
 			document.removeEventListener( 'keydown', onKey );
 			overlay.removeEventListener( 'click', onOverlayClick );
 			if ( overlay.parentNode ) { overlay.parentNode.removeChild( overlay ); }
+			if ( editor && typeof editor.focus === 'function' ) { editor.focus(); }
 		}
 
 		document.addEventListener( 'keydown', onKey );
 		overlay.addEventListener( 'click', onOverlayClick );
-
-		setTab( activeTab );
 	}
 
 	function escapeAttr( s ) {

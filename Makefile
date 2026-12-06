@@ -145,6 +145,7 @@ integration:
 	@bash ops/integration/page-promos.sh
 	@bash ops/integration/article-images.sh
 	@bash ops/integration/shortcodes-gallery.sh
+	@bash ops/integration/hs-roles.sh
 
 visual:
 	@RUN_VISUAL=1 ops/integration/run.sh

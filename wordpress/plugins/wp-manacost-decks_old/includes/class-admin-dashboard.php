@@ -8,7 +8,10 @@ if (!defined('ABSPATH')) {
 }
 
 class Unified_HS_Admin_Dashboard {
-    
+
+    const MENU_SLUG = 'unified-hs-plugins';
+    const DECKS_SCREEN = 'edit.php?post_type=hs_deck';
+
     private static $instance = null;
     
     public static function get_instance() {
@@ -20,6 +23,10 @@ class Unified_HS_Admin_Dashboard {
     
     private function __construct() {
         add_action('admin_menu', array($this, 'add_admin_menu'));
+        // After the access check and the page title, before the menu is printed.
+        add_action('admin_head', array($this, 'hide_service_pages_from_menu'));
+        add_filter('parent_file', array($this, 'service_page_parent_file'));
+        add_filter('submenu_file', array($this, 'service_page_submenu_file'));
         add_action('admin_enqueue_scripts', array($this, 'enqueue_admin_styles'));
         add_action('admin_post_unified_hs_stats_template', array($this, 'download_stats_template'));
     }
@@ -49,11 +56,10 @@ class Unified_HS_Admin_Dashboard {
             array($this, 'render_dashboard')
         );
         
-        // Колоды HS
         add_submenu_page(
             'unified-hs-plugins',
-            'Колоды HS',
-            'Колоды HS',
+            'Список колод',
+            'Список колод',
             Unified_HS_Capabilities::CAP_MANAGE_DECKS,
             'edit.php?post_type=hs_deck'
         );
@@ -138,17 +144,104 @@ class Unified_HS_Admin_Dashboard {
     }
     
     /**
+     * Pages that keep their URL, capability, handlers and cron jobs but are not listed in the
+     * «Колоды» menu: «Главная» links to them under «Служебные страницы».
+     *
+     * @return array<int, array{slug: string, screen: string, title: string, description: string, capability: string}>
+     */
+    public static function service_pages() {
+        $page = static function ($slug, $screen, $title, $description, $capability) {
+            return compact('slug', 'screen', 'title', 'description', 'capability');
+        };
+        $english_titles_capability = class_exists('Unified_HS_English_Title_Monitor')
+            ? Unified_HS_English_Title_Monitor::capability()
+            : Unified_HS_Capabilities::CAP_MANAGE_DECKS;
+
+        return array(
+            $page('unified-hs-stats', 'admin.php', 'Статистика', 'Популярность колод, архетипов, классов и режимов за период.', Unified_HS_Capabilities::CAP_VIEW_STATS),
+            $page('unified-hs-stats-import', 'admin.php', 'Импорт статистики', 'Загрузка статистики за день, неделю или месяц из CSV и JSON.', Unified_HS_Capabilities::CAP_IMPORT_DECKS),
+            $page('unified-hs-logs', 'admin.php', 'Логи импорта', 'Что пришло при импорте колод и какие были ошибки.', Unified_HS_Capabilities::CAP_VIEW_LOGS),
+            $page('unified-hs-activity', 'admin.php', 'История действий', 'Кто и когда менял код, теги, ленту, рандом и архив.', Unified_HS_Capabilities::CAP_VIEW_ACTIVITY_LOG),
+            $page('hs-decks-english-titles', 'admin.php', 'Английские названия', 'Колоды, чьи названия ещё не переведены на русский.', $english_titles_capability),
+            $page('unified-hs-archetypes', 'admin.php', 'Архетипы', 'Картинки для карточек и страниц архетипов.', Unified_HS_Capabilities::CAP_MANAGE_TERMS),
+            $page('unified-hs-settings', 'admin.php', 'Классы и режимы', 'Список классов и режимов, из которых выбирают у колоды.', Unified_HS_Capabilities::CAP_MANAGE_TERMS),
+            $page('hs-decks-tags', self::DECKS_SCREEN, 'Теги колод', 'Удаление тега сразу из всех колод.', Unified_HS_Capabilities::CAP_MANAGE_TAGS),
+            $page('hs-decks-announcement', self::DECKS_SCREEN, 'Объявление', 'Блок с объявлением во всех лентах колод.', Unified_HS_Capabilities::CAP_MANAGE_ANNOUNCEMENTS),
+            $page('hs-decks-layout', self::DECKS_SCREEN, 'Конфигурация страниц', 'Текст, HTML или шорткоды до и после колоды на её странице.', Unified_HS_Capabilities::CAP_MANAGE_LAYOUT),
+            $page('hs-decks-help', self::DECKS_SCREEN, 'Помощь и ссылки', 'Подсказка у ленты и обновление постоянных ссылок колод.', Unified_HS_Capabilities::CAP_MANAGE_SETTINGS),
+            $page('hs-decks-about', self::DECKS_SCREEN, 'О плагине', 'Справка по шорткодам ленты и колоды.', Unified_HS_Capabilities::CAP_VIEW_SHORTCODES),
+        );
+    }
+
+    private static function is_service_page() {
+        global $plugin_page;
+        return is_string($plugin_page) && in_array($plugin_page, array_column(self::service_pages(), 'slug'), true);
+    }
+
+    /**
+     * Only the menu entries go: the pages stay registered, so direct links, the access check and
+     * the page title keep working.
+     */
+    public function hide_service_pages_from_menu() {
+        foreach (self::service_pages() as $page) {
+            remove_submenu_page(self::MENU_SLUG, $page['slug']);
+            // The deck-type pages are registered under the list screen, which has no menu of its own.
+            remove_submenu_page(self::DECKS_SCREEN, $page['slug']);
+        }
+    }
+
+    /** On a service page the «Колоды» menu stays open… */
+    public function service_page_parent_file($parent_file) {
+        return self::is_service_page() ? self::MENU_SLUG : $parent_file;
+    }
+
+    /** …with «Главная», where its link lives, marked as current. */
+    public function service_page_submenu_file($submenu_file) {
+        return self::is_service_page() ? self::MENU_SLUG : $submenu_file;
+    }
+
+    private static function service_page_url(array $page) {
+        $base = $page['screen'] === self::DECKS_SCREEN ? self::DECKS_SCREEN . '&page=' : 'admin.php?page=';
+        return admin_url($base . $page['slug']);
+    }
+
+    private function render_service_pages() {
+        $pages = array_filter(self::service_pages(), static function ($page) {
+            return current_user_can($page['capability']);
+        });
+        if (!$pages) {
+            return;
+        }
+        ?>
+        <section class="unified-hs-service" aria-labelledby="unified-hs-service-title">
+            <h2 id="unified-hs-service-title">Служебные страницы</h2>
+            <p class="unified-hs-service__lead">Нужны нечасто, поэтому их нет в меню «Колоды». Адреса страниц не менялись.</p>
+            <ul class="unified-hs-service__list">
+                <?php foreach ($pages as $page): ?>
+                    <li>
+                        <a href="<?php echo esc_url(self::service_page_url($page)); ?>"><?php echo esc_html($page['title']); ?></a>
+                        <span><?php echo esc_html($page['description']); ?></span>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </section>
+        <?php
+    }
+
+    /**
      * Подключение стилей админ панели
      */
     public function enqueue_admin_styles($hook) {
         $ver = defined('UNIFIED_HS_PLUGINS_VERSION') ? UNIFIED_HS_PLUGINS_VERSION : false;
+        // The stylesheet's own mtime busts browser caches when it changes.
+        $dashboard_css_ver = (string) filemtime(UNIFIED_HS_PLUGINS_DIR . 'assets/css/admin-dashboard.css');
 
         if ($hook === 'toplevel_page_unified-hs-plugins') {
             wp_enqueue_style(
                 'unified-hs-admin-dashboard',
                 UNIFIED_HS_PLUGINS_URL . 'assets/css/admin-dashboard.css',
                 array(),
-                $ver
+                $dashboard_css_ver
             );
         }
 
@@ -166,7 +259,7 @@ class Unified_HS_Admin_Dashboard {
                 'unified-hs-admin-dashboard',
                 UNIFIED_HS_PLUGINS_URL . 'assets/css/admin-dashboard.css',
                 array(),
-                $ver
+                $dashboard_css_ver
             );
         }
 
@@ -189,7 +282,7 @@ class Unified_HS_Admin_Dashboard {
                 'unified-hs-admin-dashboard',
                 UNIFIED_HS_PLUGINS_URL . 'assets/css/admin-dashboard.css',
                 array(),
-                $ver
+                $dashboard_css_ver
             );
         }
     }
@@ -336,15 +429,14 @@ class Unified_HS_Admin_Dashboard {
                     <?php if (current_user_can(Unified_HS_Capabilities::CAP_CREATE_DECKS)): ?>
                     <a href="<?php echo esc_url(admin_url('post-new.php?post_type=hs_deck')); ?>" class="button">Добавить колоду</a>
                     <?php endif; ?>
-                    <a href="<?php echo esc_url(admin_url('edit.php?post_type=hs_deck')); ?>" class="button">Массовые действия</a>
-                    <a href="<?php echo esc_url(admin_url('admin.php?page=unified-hs-settings')); ?>" class="button">Классы и режимы</a>
+                    <a href="<?php echo esc_url(admin_url('edit.php?post_type=hs_deck')); ?>" class="button">Список колод</a>
                     <?php if (current_user_can(Unified_HS_Capabilities::CAP_VIEW_STATS)): ?>
                     <a href="<?php echo esc_url(admin_url('admin.php?page=unified-hs-stats')); ?>" class="button button-primary">Статистика</a>
                     <?php endif; ?>
-                    <a href="<?php echo esc_url(admin_url('admin.php?page=unified-hs-logs')); ?>" class="button">Логи импорта</a>
-                    <a href="<?php echo esc_url(admin_url('admin.php?page=unified-hs-stats-import')); ?>" class="button">Импорт статистики</a>
                 </div>
             </div>
+
+            <?php $this->render_service_pages(); ?>
         </div>
         <?php
     }

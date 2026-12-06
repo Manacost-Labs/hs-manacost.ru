@@ -92,7 +92,7 @@ jobs:
       matrix:
         # Each suite starts and stops its own disposable stack, so the suites
         # run on separate machines in parallel instead of one after another.
-        suite: [behaviour, visual-1, visual-2, reader-shell, api-gallery, article-cards, card-changes, bg-games, bg-video, bg-timewarp, bg-heroes, arena-legendaries, arena-class-tiers, page-promos, article-images, shortcodes-gallery]
+        suite: [behaviour, visual-1, visual-2, reader-shell, api-gallery, article-cards, card-changes, bg-games, bg-video, bg-timewarp, bg-heroes, arena-legendaries, arena-class-tiers, page-promos, article-images, hs-roles, shortcodes-gallery]
     steps:
       - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
@@ -181,6 +181,9 @@ jobs:
       - name: Check the image panel, saved pictures and phone layouts
         if: matrix.suite == 'article-images'
         run: bash ops/integration/article-images.sh
+      - name: Check the roles screen, the «Автор» workspace and the hidden deck pool
+        if: matrix.suite == 'hs-roles'
+        run: bash ops/integration/hs-roles.sh
       - name: Check the shortcode gallery, every live preview and that it writes nothing
         if: matrix.suite == 'shortcodes-gallery'
         run: bash ops/integration/shortcodes-gallery.sh
@@ -226,6 +229,9 @@ jobs:
             .artifacts/page-promos/screenshots/
             .artifacts/article-images/browser-report.json
             .artifacts/article-images/screenshots/
+            .artifacts/hs-roles/fixture.json
+            .artifacts/hs-roles/browser.json
+            .artifacts/hs-roles/screenshots/
             .artifacts/shortcodes-gallery/report.json
             .artifacts/shortcodes-gallery/screenshots/
           retention-days: 14

@@ -9,7 +9,7 @@
     { "slug": "kolodahs-manacost-sync", "version": "1.2.4", "production_status": "inactive" },
     { "slug": "manacost-arena-feed", "version": "1.2.0", "production_status": "active" },
     { "slug": "manacost-shortcodes", "version": "1.2.0", "production_status": "active" },
-    { "slug": "separator-placeholder-quick-insert", "version": "0.2.0", "production_status": "active" },
+    { "slug": "separator-placeholder-quick-insert", "version": "0.3.0", "production_status": "active" },
     { "slug": "wp-kolodahearthstone-banner", "version": "1.0", "production_status": "active" },
     { "slug": "wp-kolodahearthstone-spoilers", "version": "1.0", "production_status": "active" },
     { "slug": "wp-manacost-decks_old", "version": "2.0.4", "production_status": "active" }
@@ -22,7 +22,6 @@
     { "slug": "classic-editor", "version": "1.6.7", "source": "wordpress.org" },
     { "slug": "cloudflare", "version": "4.14.3", "source": "wordpress.org" },
     { "slug": "cyr2lat", "version": "7.0.2", "source": "wordpress.org" },
-    { "slug": "members", "version": "3.2.21", "source": "wordpress.org" },
     { "slug": "perfmatters", "version": "2.6.2", "source": "commercial" },
     { "slug": "redirection", "version": "5.7.5", "source": "wordpress.org" },
     { "slug": "redis-cache", "version": "2.8.0", "source": "wordpress.org" },

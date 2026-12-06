@@ -1,0 +1,117 @@
+/* «Настройки → Сервисы сайта» (hs-admin-settings-hub). Loaded on that screen only. */
+.hs-settings-hub {
+	--hs-hub-text: #1d2327;
+	--hs-hub-muted: #50575e;
+	--hs-hub-border: #c3c4c7;
+	--hs-hub-navy: #0b3a52;
+	--hs-hub-gold: #e2ac40;
+	--hs-hub-focus: #2271b1;
+	max-width: 1180px;
+	color: var(--hs-hub-text);
+}
+
+.hs-settings-hub__lead {
+	max-width: 72ch;
+	margin: 4px 0 8px;
+	color: var(--hs-hub-muted);
+	font-size: 14px;
+}
+
+.hs-settings-hub__group {
+	margin-top: 24px;
+}
+
+.hs-settings-hub__group h2 {
+	margin: 0 0 12px;
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.hs-settings-hub__cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+	gap: 12px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* The whole card opens the page; the title link stretches over it. */
+.hs-settings-hub__card {
+	position: relative;
+	margin: 0;
+	padding: 16px 16px 14px;
+	border: 1px solid var(--hs-hub-border);
+	border-radius: 4px;
+	background: #fff;
+}
+
+/* The deck card's top bar: gold, then navy. */
+.hs-settings-hub__card::before {
+	content: "";
+	position: absolute;
+	top: -1px;
+	right: -1px;
+	left: -1px;
+	height: 4px;
+	border-radius: 4px 4px 0 0;
+	background: linear-gradient(90deg, var(--hs-hub-gold) 0 56px, var(--hs-hub-navy) 56px);
+}
+
+.hs-settings-hub__link {
+	color: var(--hs-hub-navy);
+	font-size: 14px;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.hs-settings-hub__link::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+
+.hs-settings-hub__link:focus {
+	box-shadow: none;
+	outline: none;
+}
+
+.hs-settings-hub__card:hover {
+	border-color: var(--hs-hub-navy);
+}
+
+.hs-settings-hub__card:hover .hs-settings-hub__link {
+	text-decoration: underline;
+}
+
+.hs-settings-hub__card:focus-within {
+	border-color: var(--hs-hub-focus);
+	outline: 2px solid var(--hs-hub-focus);
+	outline-offset: 1px;
+}
+
+.hs-settings-hub__card p {
+	margin: 6px 0 0;
+	color: var(--hs-hub-muted);
+	line-height: 1.5;
+}
+
+@media screen and (max-width: 782px) {
+	.hs-settings-hub__cards {
+		grid-template-columns: 1fr;
+	}
+
+	.hs-settings-hub__card {
+		padding: 16px;
+	}
+
+	.hs-settings-hub__link {
+		font-size: 15px;
+	}
+}
+
+@media (forced-colors: active) {
+	.hs-settings-hub__card:focus-within {
+		outline-color: Highlight;
+	}
+}
