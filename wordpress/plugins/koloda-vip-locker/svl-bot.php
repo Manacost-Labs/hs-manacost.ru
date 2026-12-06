@@ -10,7 +10,7 @@
  *   POST /wp-json/vip/v1/issue     -> { post_id, code, telegram_user_id, ttl? } -> { url, token, expires_at }
  *   GET  /wp-json/vip/v1/redeem    -> token redirect that sets the unlock cookie
  *
- * Admin page: VIP Locker → Telegram бот (bearer secret + stats).
+ * Admin page: VIP → Telegram-бот (admin/bot.php).
  */
 if (!defined('ABSPATH')) exit;
 
@@ -19,14 +19,9 @@ if (!defined('SVL_BOT_OPT_TTL'))      define('SVL_BOT_OPT_TTL',      'svl_bot_to
 if (!defined('SVL_BOT_DEFAULT_TTL'))  define('SVL_BOT_DEFAULT_TTL',  900);                   // 15 min
 
 // =====================================================
-// 1. SETTINGS REGISTRATION
+// 1. SETTINGS — registered with the admin screen (admin/bot.php): the secret
+//    is never printed and an empty submit keeps the stored value.
 // =====================================================
-
-add_action('admin_init', 'svl_bot_register_settings');
-function svl_bot_register_settings() {
-    register_setting('svl_bot_opts', SVL_BOT_OPT_SECRET);
-    register_setting('svl_bot_opts', SVL_BOT_OPT_TTL);
-}
 
 // =====================================================
 // 2. REST ROUTES
@@ -443,91 +438,4 @@ function svl_bot_create_token($code, $ttl_seconds, $note = '', $post_id = 0) {
     return $token;
 }
 
-// =====================================================
-// 5. ADMIN PAGE
-// =====================================================
-
-add_action('admin_menu', 'svl_bot_admin_menu', 35);
-function svl_bot_admin_menu() {
-    // Use 'svl-stats' as parent (same as Magic Links submenu) when present.
-    $parent = 'svl-stats';
-    add_submenu_page(
-        $parent,
-        'Telegram бот',
-        '🤖 Telegram бот',
-        'manage_options',
-        'svl-bot',
-        'svl_bot_admin_page'
-    );
-}
-
-function svl_bot_admin_page() {
-    if (!current_user_can('manage_options')) wp_die();
-
-    if (isset($_POST['svl_bot_regen']) && check_admin_referer('svl_bot_regen', 'svl_bot_regen_nonce')) {
-        update_option(SVL_BOT_OPT_SECRET, bin2hex(random_bytes(32)));
-        echo '<div class="notice notice-success is-dismissible"><p>✅ Новый секрет сгенерирован.</p></div>';
-    }
-
-    $secret = (string) get_option(SVL_BOT_OPT_SECRET, '');
-    $ttl    = intval(get_option(SVL_BOT_OPT_TTL, SVL_BOT_DEFAULT_TTL));
-
-    $tokens = function_exists('svl_magic_get_all') ? svl_magic_get_all() : array();
-    $bot_tokens = array_filter($tokens, function($t){ return !empty($t['note']) && strpos($t['note'], 'tg-bot:') === 0; });
-    $total = count($bot_tokens);
-    $used  = 0; $active = 0; $expired = 0;
-    foreach ($bot_tokens as $t) {
-        if (!empty($t['used_at'])) $used++;
-        elseif (!empty($t['expires']) && $t['expires'] < time()) $expired++;
-        else $active++;
-    }
-    ?>
-    <div class="wrap">
-        <h1>🤖 Telegram бот</h1>
-        <p>Внешний Telegram-бот выдаёт подписчикам одноразовые ссылки разблокировки. Использует механизм Magic Links (см. подменю «🪄 Magic Links»).</p>
-
-        <h2 style="margin-top:24px;">Bearer-секрет</h2>
-        <form method="post" action="options.php">
-            <?php settings_fields('svl_bot_opts'); ?>
-            <table class="form-table">
-                <tr>
-                    <th><label for="svl_bot_secret">Секрет</label></th>
-                    <td>
-                        <input type="text" id="svl_bot_secret" name="<?php echo esc_attr(SVL_BOT_OPT_SECRET); ?>" value="<?php echo esc_attr($secret); ?>" class="large-text code" autocomplete="off" spellcheck="false" onclick="this.select()" placeholder="Вставьте секрет, который зашит в боте, или нажмите «Перегенерировать»">
-                        <p class="description">Бот шлёт его в заголовке <code>Authorization: Bearer ...</code>. Без секрета REST-эндпоинты возвращают 503. После сохранения нажмите на поле — выделится для копирования.</p>
-                    </td>
-                </tr>
-                <tr>
-                    <th><label for="svl_bot_token_ttl">TTL ссылки (сек)</label></th>
-                    <td>
-                        <input type="number" id="svl_bot_token_ttl" name="<?php echo esc_attr(SVL_BOT_OPT_TTL); ?>" value="<?php echo esc_attr($ttl); ?>" min="60" max="86400" class="small-text">
-                        <p class="description">Срок жизни одноразовой ссылки. По умолчанию 900 (15 мин). Минимум 60 сек, максимум 24 часа.</p>
-                    </td>
-                </tr>
-            </table>
-            <?php submit_button('Сохранить'); ?>
-        </form>
-
-        <form method="post" style="margin-top:8px;">
-            <?php wp_nonce_field('svl_bot_regen', 'svl_bot_regen_nonce'); ?>
-            <button type="submit" name="svl_bot_regen" value="1" class="button" onclick="return confirm('Перегенерировать секрет? Старый перестанет работать у бота.')">🔄 Перегенерировать секрет</button>
-        </form>
-
-        <h2 style="margin-top:32px;">Эндпоинты</h2>
-        <table class="form-table">
-            <tr><th>Список статей</th><td><code>GET <?php echo esc_html(rest_url('vip/v1/lockers')); ?></code></td></tr>
-            <tr><th>Выдать ссылку</th><td><code>POST <?php echo esc_html(rest_url('vip/v1/issue')); ?></code> { code, post_id, telegram_user_id }</td></tr>
-            <tr><th>Активировать (публ.)</th><td><code><?php echo esc_html(home_url('/?vip_token=...')); ?></code> — обрабатывает svl-magic.php</td></tr>
-        </table>
-
-        <h2 style="margin-top:32px;">Статистика бот-токенов</h2>
-        <p>
-            Всего: <b><?php echo $total; ?></b> ·
-            Активных: <b style="color:#166534;"><?php echo $active; ?></b> ·
-            Использовано: <b style="color:#1e40af;"><?php echo $used; ?></b> ·
-            Истёкших: <b style="color:#991b1b;"><?php echo $expired; ?></b>
-        </p>
-        <p class="description">Полный список и управление — на странице <a href="<?php echo esc_url(admin_url('admin.php?page=svl-magic')); ?>">🪄 Magic Links</a>.</p>
-    </div>
-    <?php
-}
+// Экран «VIP → Telegram-бот» — admin/bot.php.

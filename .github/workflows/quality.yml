@@ -92,7 +92,7 @@ jobs:
       matrix:
         # Each suite starts and stops its own disposable stack, so the suites
         # run on separate machines in parallel instead of one after another.
-        suite: [behaviour, visual-1, visual-2, reader-shell, api-gallery, article-cards, card-changes, bg-games, bg-video, bg-timewarp, bg-heroes, arena-legendaries, arena-class-tiers, page-promos]
+        suite: [behaviour, visual-1, visual-2, reader-shell, api-gallery, article-cards, card-changes, bg-games, bg-video, bg-timewarp, bg-heroes, arena-legendaries, arena-class-tiers, page-promos, article-images]
     steps:
       - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
@@ -178,6 +178,9 @@ jobs:
       - name: Check section promo blocks in the editor, the saved article and the published page
         if: matrix.suite == 'page-promos'
         run: bash ops/integration/page-promos.sh
+      - name: Check the image panel, saved pictures and phone layouts
+        if: matrix.suite == 'article-images'
+        run: bash ops/integration/article-images.sh
       - name: Upload admin performance reports
         if: always() && matrix.suite == 'behaviour'
         uses: actions/upload-artifact@v4
@@ -218,4 +221,6 @@ jobs:
             .artifacts/arena-class-tiers/screenshots/
             .artifacts/page-promos/report.json
             .artifacts/page-promos/screenshots/
+            .artifacts/article-images/browser-report.json
+            .artifacts/article-images/screenshots/
           retention-days: 14

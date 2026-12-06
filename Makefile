@@ -143,6 +143,7 @@ integration:
 	@bash ops/integration/arena-legendaries.sh
 	@bash ops/integration/arena-class-tiers.sh
 	@bash ops/integration/page-promos.sh
+	@bash ops/integration/article-images.sh
 
 visual:
 	@RUN_VISUAL=1 ops/integration/run.sh

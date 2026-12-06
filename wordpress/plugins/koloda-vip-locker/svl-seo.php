@@ -1116,10 +1116,7 @@ function svl_seo_columns_render($col, $post_id) {
 // 13. UI НАСТРОЕК
 // ==========================================
 
-if (svl_seo_output_enabled()) add_action('admin_menu', 'svl_seo_admin_menu', 20);
-function svl_seo_admin_menu() {
-    add_submenu_page('svl-stats', __('VIP SEO', 'svl'), __('VIP SEO', 'svl'), 'manage_options', 'svl-seo', 'svl_seo_settings_page');
-}
+// Пункт меню «VIP → SEO» регистрирует admin/admin.php, когда вывод SEO включён.
 
 function svl_seo_settings_page() {
     if (!current_user_can('manage_options')) wp_die();
@@ -1147,8 +1144,8 @@ function svl_seo_settings_page() {
         .svl-set { max-width: 980px; }
         .svl-set h1 { display: flex; align-items: center; gap: 10px; }
         .svl-set .nav-tab-wrapper { margin-top: 20px; }
-        .svl-set .svl-section { display: none; background: #fff; border: 1px solid #c3c4c7; border-top: 0; padding: 20px 24px; }
-        .svl-set .svl-section.active { display: block; }
+        .svl-set .svl-seo-tab { display: none; background: #fff; border: 1px solid #c3c4c7; border-top: 0; padding: 20px 24px; }
+        .svl-set .svl-seo-tab.active { display: block; }
         .svl-set h2.svl-h { margin-top: 0; padding-bottom: 8px; border-bottom: 1px solid #f0f0f1; }
         .svl-set .form-table th { width: 220px; padding-top: 18px; }
         .svl-set .description { font-size: 13px; color: #50575e; max-width: 640px; line-height: 1.6; }
@@ -1164,32 +1161,25 @@ function svl_seo_settings_page() {
         .svl-set .svl-row-doc { background: #fafafa; padding: 8px 10px; border-radius: 4px; margin-top: 6px; font-size: 12px; color: #646970; }
         .svl-set .svl-submit { padding: 16px 0; background: #fff; border: 1px solid #c3c4c7; border-top: 0; padding: 16px 24px; }
     </style>
-    <div class="wrap svl-set">
-        <div class="svl-hero">
-            <h1>🔍 <?php _e('SEO — продвижение и соцсети', 'svl'); ?></h1>
-            <p><?php _e('Этот модуль управляет тем, как ваш сайт выглядит в поиске Google/Яндекс и в соцсетях (Telegram, Facebook, ВК, Twitter). Закрытый контент под замком автоматически скрывается от поисковиков, но превью остаётся качественным благодаря публичному тизеру и paywall-разметке.', 'svl'); ?></p>
-            <div class="svl-hero-meta">
-                <span>📊 <a href="<?php echo esc_url(admin_url('admin.php?page=svl-stats')); ?>" style="color:#fff;text-decoration:underline;">Статистика</a></span>
-                <span>⚙️ <a href="<?php echo esc_url(admin_url('admin.php?page=svl-settings')); ?>" style="color:#fff;text-decoration:underline;">Настройки замка</a></span>
-                <span>🔍 <a href="https://search.google.com/test/rich-results" target="_blank" style="color:#fff;text-decoration:underline;">Rich Results Test</a></span>
-            </div>
-        </div>
+    <?php svl_admin_open('svl-seo'); ?>
+    <div class="svl-set">
+        <p class="description"><?php _e('Закрытый текст под замком скрыт от поисковиков; превью в поиске и соцсетях строится из публичного тизера и paywall-разметки.', 'svl'); ?></p>
 
-        <h2 class="nav-tab-wrapper">
-            <a href="#tab-main"      class="nav-tab nav-tab-active" data-tab="main">⚙️ <?php _e('Основные', 'svl'); ?></a>
-            <a href="#tab-title"     class="nav-tab" data-tab="title">📝 <?php _e('Заголовки', 'svl'); ?></a>
-            <a href="#tab-defaults"  class="nav-tab" data-tab="defaults">🎨 <?php _e('Соцсети и бренд', 'svl'); ?></a>
-            <a href="#tab-archives"  class="nav-tab" data-tab="archives">📚 <?php _e('Архивы', 'svl'); ?></a>
-            <a href="#tab-verify"    class="nav-tab" data-tab="verify">✅ <?php _e('Verification', 'svl'); ?></a>
+        <h2 class="nav-tab-wrapper svl-seo-tabs">
+            <a href="#tab-main"      class="nav-tab nav-tab-active" data-tab="main"><?php _e('Основные', 'svl'); ?></a>
+            <a href="#tab-title"     class="nav-tab" data-tab="title"><?php _e('Заголовки', 'svl'); ?></a>
+            <a href="#tab-defaults"  class="nav-tab" data-tab="defaults"><?php _e('Соцсети и бренд', 'svl'); ?></a>
+            <a href="#tab-archives"  class="nav-tab" data-tab="archives"><?php _e('Архивы', 'svl'); ?></a>
+            <a href="#tab-verify"    class="nav-tab" data-tab="verify"><?php _e('Verification', 'svl'); ?></a>
         </h2>
 
         <form method="post">
             <?php wp_nonce_field('svl_seo_settings', 'svl_seo_settings_nonce'); ?>
 
             <!-- ===== TAB: ОСНОВНЫЕ ===== -->
-            <div class="svl-section active" id="tab-main">
+            <div class="svl-seo-tab active" id="tab-main">
                 <h2 class="svl-h"><?php _e('Основные параметры', 'svl'); ?></h2>
-                <p class="svl-hint">💡 <?php _e('Если у вас уже стоит Yoast/RankMath/AIOSEO — оставьте «Перебивать другие SEO-плагины» <strong>выключенным</strong>. Наш модуль будет работать как страховка для пустых полей и paywall-разметки.', 'svl'); ?></p>
+                <p class="svl-hint"><?php _e('Если у вас уже стоит Yoast/RankMath/AIOSEO — оставьте «Перебивать другие SEO-плагины» <strong>выключенным</strong>. Наш модуль будет работать как страховка для пустых полей и paywall-разметки.', 'svl'); ?></p>
 
                 <table class="form-table">
                     <tr>
@@ -1210,7 +1200,7 @@ function svl_seo_settings_page() {
                         <th><?php _e('Override других SEO-плагинов', 'svl'); ?></th>
                         <td>
                             <label class="svl-toggle"><input type="checkbox" name="svl_seo_override_plugin" value="1" <?php checked($o('svl_seo_override_plugin'), 1); ?>> <?php _e('Перебивать вывод Yoast/RankMath/AIOSEO', 'svl'); ?></label>
-                            <div class="svl-warn">⚠️ <strong><?php _e('Включайте только если деактивировали Yoast/RankMath/AIOSEO.', 'svl'); ?></strong> <?php _e('Иначе будут дублироваться title/description/og-теги — это вредит SEO.', 'svl'); ?></div>
+                            <div class="svl-warn"><strong><?php _e('Включайте только если деактивировали Yoast/RankMath/AIOSEO.', 'svl'); ?></strong> <?php _e('Иначе будут дублироваться title/description/og-теги — это вредит SEO.', 'svl'); ?></div>
                         </td>
                     </tr>
                     <tr>
@@ -1231,9 +1221,9 @@ function svl_seo_settings_page() {
             </div>
 
             <!-- ===== TAB: ЗАГОЛОВКИ ===== -->
-            <div class="svl-section" id="tab-title">
+            <div class="svl-seo-tab" id="tab-title">
                 <h2 class="svl-h"><?php _e('Формат заголовков и описаний', 'svl'); ?></h2>
-                <p class="svl-hint">💡 <?php _e('Заголовок — самый важный SEO-фактор. Эти настройки задают шаблон для всех страниц, его можно переопределить в каждой конкретной записи.', 'svl'); ?></p>
+                <p class="svl-hint"><?php _e('Заголовок — самый важный SEO-фактор. Эти настройки задают шаблон для всех страниц, его можно переопределить в каждой конкретной записи.', 'svl'); ?></p>
 
                 <table class="form-table">
                     <tr>
@@ -1268,9 +1258,9 @@ function svl_seo_settings_page() {
             </div>
 
             <!-- ===== TAB: СОЦСЕТИ И БРЕНД ===== -->
-            <div class="svl-section" id="tab-defaults">
+            <div class="svl-seo-tab" id="tab-defaults">
                 <h2 class="svl-h"><?php _e('Open Graph, Twitter Cards и Schema.org Organization', 'svl'); ?></h2>
-                <p class="svl-hint">💡 <?php _e('Эти данные определяют, как ваши страницы выглядят при шеринге в Telegram, Facebook, ВК, Twitter, Slack, Discord. Также влияют на «карточку компании» в Google.', 'svl'); ?></p>
+                <p class="svl-hint"><?php _e('Эти данные определяют, как ваши страницы выглядят при шеринге в Telegram, Facebook, ВК, Twitter, Slack, Discord. Также влияют на «карточку компании» в Google.', 'svl'); ?></p>
 
                 <table class="form-table">
                     <tr>
@@ -1299,7 +1289,7 @@ function svl_seo_settings_page() {
                         </td>
                     </tr>
                     <tr>
-                        <th colspan="2" style="padding-bottom:0;"><h3 style="margin:24px 0 4px;">🏢 <?php _e('Организация (Schema.org)', 'svl'); ?></h3></th>
+                        <th colspan="2" style="padding-bottom:0;"><h3 style="margin:24px 0 4px;"><?php _e('Организация (Schema.org)', 'svl'); ?></h3></th>
                     </tr>
                     <tr>
                         <th><label for="svl_seo_org_name"><?php _e('Название организации', 'svl'); ?></label></th>
@@ -1328,9 +1318,9 @@ function svl_seo_settings_page() {
             </div>
 
             <!-- ===== TAB: АРХИВЫ ===== -->
-            <div class="svl-section" id="tab-archives">
+            <div class="svl-seo-tab" id="tab-archives">
                 <h2 class="svl-h"><?php _e('Описания категорий, тегов и архивов', 'svl'); ?></h2>
-                <p class="svl-hint">💡 <?php _e('Если у категории/тега нет своего описания (поле «Описание» в редакторе термина), используется этот шаблон.', 'svl'); ?></p>
+                <p class="svl-hint"><?php _e('Если у категории/тега нет своего описания (поле «Описание» в редакторе термина), используется этот шаблон.', 'svl'); ?></p>
 
                 <table class="form-table">
                     <tr>
@@ -1349,34 +1339,34 @@ function svl_seo_settings_page() {
             </div>
 
             <!-- ===== TAB: VERIFICATION ===== -->
-            <div class="svl-section" id="tab-verify">
+            <div class="svl-seo-tab" id="tab-verify">
                 <h2 class="svl-h"><?php _e('Подтверждение прав на сайт у поисковиков', 'svl'); ?></h2>
-                <p class="svl-hint">💡 <?php _e('Чтобы поисковики приняли ваш сайт в свои инструменты вебмастеров (Google Search Console, Yandex Webmaster и т.д.), они просят добавить специальный мета-тег. Скопируйте только <strong>значение content=""</strong>, без всего тега.', 'svl'); ?></p>
+                <p class="svl-hint"><?php _e('Чтобы поисковики приняли ваш сайт в свои инструменты вебмастеров (Google Search Console, Yandex Webmaster и т.д.), они просят добавить специальный мета-тег. Скопируйте только <strong>значение content=""</strong>, без всего тега.', 'svl'); ?></p>
 
                 <table class="form-table">
                     <tr>
-                        <th>🟢 Google Search Console</th>
+                        <th>Google Search Console</th>
                         <td>
                             <input type="text" name="svl_seo_verify_google" value="<?php echo esc_attr($o('svl_seo_verify_google')); ?>" class="large-text" style="max-width:480px;" placeholder="abcDEF123...">
                             <p class="description"><a href="https://search.google.com/search-console" target="_blank">search.google.com/search-console</a> → <em><?php _e('Добавить ресурс → URL-префикс → HTML-тег</em>. Значение из <code>content="..."</code>.', 'svl'); ?></p>
                         </td>
                     </tr>
                     <tr>
-                        <th>🔴 Яндекс Вебмастер</th>
+                        <th>Яндекс Вебмастер</th>
                         <td>
                             <input type="text" name="svl_seo_verify_yandex" value="<?php echo esc_attr($o('svl_seo_verify_yandex')); ?>" class="large-text" style="max-width:480px;" placeholder="1234567890abcdef">
                             <p class="description"><a href="https://webmaster.yandex.ru/" target="_blank">webmaster.yandex.ru</a> → <em><?php _e('Добавить сайт → Мета-тег. Значение из', 'svl'); ?> <code>content="..."</code>.</em></p>
                         </td>
                     </tr>
                     <tr>
-                        <th>🔵 Bing Webmaster</th>
+                        <th>Bing Webmaster</th>
                         <td>
                             <input type="text" name="svl_seo_verify_bing" value="<?php echo esc_attr($o('svl_seo_verify_bing')); ?>" class="large-text" style="max-width:480px;">
                             <p class="description"><a href="https://www.bing.com/webmasters" target="_blank">bing.com/webmasters</a></p>
                         </td>
                     </tr>
                     <tr>
-                        <th>📌 Pinterest</th>
+                        <th>Pinterest</th>
                         <td>
                             <input type="text" name="svl_seo_verify_pinterest" value="<?php echo esc_attr($o('svl_seo_verify_pinterest')); ?>" class="large-text" style="max-width:480px;">
                             <p class="description"><a href="https://www.pinterest.com/business/" target="_blank">pinterest.com/business</a> — <?php _e('для подтверждения сайта в Pinterest Business (нужен только для шеринга).', 'svl'); ?></p>
@@ -1386,20 +1376,21 @@ function svl_seo_settings_page() {
             </div>
 
             <div class="svl-submit">
-                <button type="submit" name="svl_seo_save" class="button button-primary button-large">💾 <?php _e('Сохранить настройки', 'svl'); ?></button>
-                <a href="<?php echo esc_url(home_url('/')); ?>" target="_blank" class="button" style="margin-left:8px;">🔍 <?php _e('Проверить главную', 'svl'); ?></a>
+                <button type="submit" name="svl_seo_save" class="button svl-button-primary"><?php _e('Сохранить настройки', 'svl'); ?></button>
+                <a href="<?php echo esc_url(home_url('/')); ?>" target="_blank" class="button" style="margin-left:8px;"><?php _e('Проверить главную', 'svl'); ?></a>
                 <a href="https://search.google.com/test/rich-results" target="_blank" class="button" style="margin-left:8px;"><?php _e('Тест Schema (Google)', 'svl'); ?></a>
                 <a href="https://cards-dev.twitter.com/validator" target="_blank" class="button" style="margin-left:8px;"><?php _e('Тест Twitter Card', 'svl'); ?></a>
-                <a href="<?php echo esc_url(home_url('/sitemap-vip.xml')); ?>" target="_blank" class="button" style="margin-left:8px;">📄 <?php _e('VIP Sitemap', 'svl'); ?></a>
+                <a href="<?php echo esc_url(home_url('/sitemap-vip.xml')); ?>" target="_blank" class="button" style="margin-left:8px;"><?php _e('VIP Sitemap', 'svl'); ?></a>
             </div>
         </form>
     </div>
+    <?php svl_admin_close(); ?>
 
     <script>
     (function(){
         // Табы
-        var tabs = document.querySelectorAll('.nav-tab');
-        var sections = document.querySelectorAll('.svl-section');
+        var tabs = document.querySelectorAll('.svl-seo-tabs .nav-tab');
+        var sections = document.querySelectorAll('.svl-set .svl-seo-tab');
         function activate(id){
             tabs.forEach(function(t){ t.classList.toggle('nav-tab-active', t.getAttribute('data-tab') === id); });
             sections.forEach(function(s){ s.classList.toggle('active', s.id === 'tab-' + id); });

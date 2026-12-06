@@ -507,6 +507,26 @@
 		max-width: 220px !important;
 	}
 
+	/*
+	 * In the contents («Разделы гайда»: items linking to #anchors) the picture sits inside the item's line:
+	 * on its own row it would split «—» from the link. It stays beside the list, smaller. Other list
+	 * items (cards beside their description) keep their own row.
+	 */
+	.hsog li:has(a[href^="#"]) .hsog-float-right,
+	.hsog li:has(a[href^="#"]) .hsog-float-left {
+		max-width: min(130px, 36%) !important;
+	}
+
+	.hsog li:has(a[href^="#"]) .hsog-float-right {
+		float: right;
+		margin: 2px 0 8px 10px !important;
+	}
+
+	.hsog li:has(a[href^="#"]) .hsog-float-left {
+		float: left;
+		margin: 2px 10px 8px 0 !important;
+	}
+
 	.hsog .hsog-hint {
 		flex-direction: column;
 		text-align: center;
