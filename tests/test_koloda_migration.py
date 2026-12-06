@@ -241,14 +241,14 @@ class VsRadarPagesTest(unittest.TestCase):
     def test_plugin_is_shipped_and_registered(self) -> None:
         main = (self.PLUGIN / "hs-parses-graphs-wp.php").read_text(encoding="utf-8")
         self.assertIn("add_shortcode( 'hs_vs_radar_chart', 'hs_parses_render_vs_radar' );", main)
-        self.assertIn("define( 'HS_PARSES_GRAPHS_VERSION', '1.4.0' );", main)
+        self.assertIn("define( 'HS_PARSES_GRAPHS_VERSION', '1.4.1' );", main)
         for rel in ("assets/js/vs-radar.js", "assets/css/graphs.css"):
             self.assertTrue((self.PLUGIN / rel).is_file(), rel)
         for cfg in ("config/plugins.json", "config/wordpress-plugins.json"):
             entries = json.loads((ROOT / cfg).read_text(encoding="utf-8"))
             text = json.dumps(entries)
             self.assertIn('"hs-parses-graphs-wp"', text, cfg)
-            self.assertIn('"1.4.0"', text, cfg)
+            self.assertIn('"1.4.1"', text, cfg)
 
     def test_radar_ux_class_nav_legend_and_phone_layout(self) -> None:
         main = (self.PLUGIN / "hs-parses-graphs-wp.php").read_text(encoding="utf-8")

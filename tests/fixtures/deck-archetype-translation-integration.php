@@ -29,7 +29,7 @@ $at_batch = array(
     'Hooktusk Rogue' => array('Hooktusk Разбойник', 'auto'),
     'Burn Rogue' => array('Агро Разбойник', 'auto'),
 );
-$at_http = array('dictionary' => 0, 'batch' => 0, 'mode' => 'ok');
+$at_http = array('dictionary' => 0, 'batch' => 0, 'mode' => 'ok', 'revision' => 7, 'etag' => '"r7"', 'table_map' => array());
 $at_stub = function ($preempt, $args, $url) use (&$at_dictionary, &$at_batch, &$at_http) {
     $reply = static function ($code, $body, $headers = array()) {
         return array(
@@ -48,14 +48,22 @@ $at_stub = function ($preempt, $args, $url) use (&$at_dictionary, &$at_batch, &$
         if ($at_http['mode'] === 'tiny') {
             return $reply(200, wp_json_encode(array('layered_map' => array('mill rogue' => 'Не то'))));
         }
-        if (!empty($args['headers']['If-None-Match']) && $args['headers']['If-None-Match'] === '"r7"') {
-            return $reply(304, '', array('etag' => '"r7"'));
+        if (!empty($args['headers']['If-None-Match']) && $args['headers']['If-None-Match'] === $at_http['etag']) {
+            return $reply(304, '', array('etag' => $at_http['etag']));
         }
         $map = array();
         foreach ($at_dictionary as $english => $russian) {
             $map[strtolower($english)] = $russian;
         }
-        return $reply(200, wp_json_encode(array('revision' => 7, 'layered_map' => $map)), array('etag' => '"r7"'));
+        $payload = array('revision' => $at_http['revision'], 'layered_map' => $map);
+        if (!empty($at_http['table_map'])) {
+            $table_map = array();
+            foreach ($at_http['table_map'] as $english => $russian) {
+                $table_map[strtolower($english)] = $russian;
+            }
+            $payload['table_map'] = $table_map;
+        }
+        return $reply(200, wp_json_encode($payload), array('etag' => $at_http['etag']));
     }
     if ($url === Unified_HS_Archetype_Translations::BATCH_URL) {
         $at_http['batch']++;
@@ -291,6 +299,291 @@ hs_integration_assert(
     'list row must show when the deck was added'
 );
 
+// --- Dynamic re-translation when archetype.manacost.app translations change ----------
+// 1. Cron schedule upgrades from hourly to every 2 minutes.
+wp_clear_scheduled_hook(Unified_HS_Archetype_Translations::CRON_HOOK);
+wp_schedule_event(time() + 60, 'hourly', Unified_HS_Archetype_Translations::CRON_HOOK);
+Unified_HS_Archetype_Translations::ensure_schedule();
+hs_integration_assert(
+    wp_get_schedule(Unified_HS_Archetype_Translations::CRON_HOOK) === Unified_HS_Archetype_Translations::CRON_SCHEDULE,
+    'dictionary refresh cron must upgrade from hourly to 2-minute interval'
+);
+
+// 2. Setup decks & terms before editing translations in the dictionary:
+//    - Auto-translated deck + auto-created Russian term (Egg Priest => Кхелос Жрец)
+//    - Editorial hand-edited decks (with and without marker words, plus manual English rename,
+//      plus manually translated open deck) that must NEVER be overwritten
+//    - Legacy deck without _hs_english_title_source whose title equals its term's old name
+//    - Legacy deck without _hs_english_title_auto whose title matches previous dictionary label
+//    - Untranslated English term with no open English-title decks
+$at_egg_term_before = wp_get_object_terms($at_egg, 'deck_archetype');
+hs_integration_assert(
+    count($at_egg_term_before) === 1 && in_array('Egg Priest', get_term_meta($at_egg_term_before[0]->term_id, '_hs_archetype_name_en', false), true),
+    'auto-created Russian archetype term must record the deck English source name'
+);
+$at_egg_slug_before = get_post_field('post_name', $at_egg);
+
+$at_editorial = $at_new_deck('Egg Priest');
+wp_update_post(array('ID' => $at_editorial, 'post_title' => 'Кхелос Жрец — Топ-1 Легенды от игрока'));
+
+// Manually edited plain Russian title without marker words (legacy style: no _hs_english_title_auto).
+$at_editorial_plain = $at_new_deck('Egg Priest');
+delete_post_meta($at_editorial_plain, Unified_HS_Archetype_Translations::AUTO_TITLE_META);
+wp_update_post(array('ID' => $at_editorial_plain, 'post_title' => 'Бюджетный Жрец без легендарок'));
+
+// Editor manually translated an open English deck in wp-admin (no _hs_english_title_auto).
+$at_manual_open = $at_new_deck('Hooktusk Rogue');
+wp_update_post(array('ID' => $at_manual_open, 'post_title' => 'Пиратский Разбойник с Крюкозубом'));
+
+// Editor manually renamed an auto-translated deck to a custom English title.
+$at_manual_en = $at_new_deck('Egg Priest');
+wp_update_post(array('ID' => $at_manual_en, 'post_title' => 'Wild Control Priest'));
+
+// Legacy auto-translated deck without _hs_english_title_auto whose title matches prior dictionary.
+$at_legacy_auto = $at_new_deck('Egg Priest');
+delete_post_meta($at_legacy_auto, Unified_HS_Archetype_Translations::AUTO_TITLE_META);
+
+$at_thief_term = $at_term('Жрец на воровстве', 'at-thief-priest');
+update_term_meta($at_thief_term, '_hs_archetype_name_en', 'Thief Priest');
+$at_thief_legacy_deck = $at_new_deck('Жрец на воровстве', 'at-thief-priest');
+$at_thief_custom_deck = $at_new_deck('Жрец на воровстве от Про-игрока', 'at-thief-priest');
+
+$at_summoner_term = $at_term('Summoner Mage', 'at-summoner-mage');
+$at_cache_ver_before = (int) get_option('hs_decks_cache_version', 1);
+
+// 3. Edit existing translations AND add a new one + test table_map precedence over layered_map.
+$at_dictionary['Egg Priest'] = 'Яйцо Жрец';
+$at_dictionary['Hooktusk Rogue'] = 'Крюкозуб Разбойник';
+$at_dictionary['Thief Priest'] = 'Старый вор Жрец';
+$at_dictionary['Summoner Mage'] = 'Манашторм Маг';
+$at_dictionary["C'Thun DH"] = "К'Тун Охотник на демонов";
+$at_http['table_map'] = array(
+    'Thief Priest' => 'Азалина Жрец',
+    'Holy Paladin' => 'Паладин Света',
+);
+$at_http['revision'] = 8;
+$at_http['etag'] = '"r8"';
+
+hs_integration_assert(Unified_HS_Archetype_Translations::refresh_dictionary() === true, 'updated dictionary refresh failed');
+hs_integration_assert(Unified_HS_Archetype_Translations::lookup('Thief Priest') === 'Азалина Жрец', 'table_map must override layered_map fallback');
+
+foreach (array($at_egg, $at_editorial, $at_editorial_plain, $at_manual_open, $at_manual_en, $at_legacy_auto, $at_thief_legacy_deck, $at_thief_custom_deck) as $at_pid) {
+    clean_post_cache($at_pid);
+}
+
+hs_integration_assert(get_post_field('post_title', $at_egg) === 'Яйцо Жрец', 'editing a translation must update previously translated deck titles');
+hs_integration_assert(get_post_field('post_name', $at_egg) === $at_egg_slug_before, 're-translating a deck must preserve its Latin slug');
+hs_integration_assert(get_post_field('post_title', $at_legacy_auto) === 'Яйцо Жрец', 'legacy auto-translated deck matching prior dictionary label must update');
+hs_integration_assert(
+    get_term($at_egg_term_before[0]->term_id, 'deck_archetype')->name === 'Яйцо Жрец',
+    'editing a translation must rename the auto-created Russian archetype term'
+);
+hs_integration_assert(
+    get_post_field('post_title', $at_editorial) === 'Кхелос Жрец — Топ-1 Легенды от игрока',
+    'automatic re-translation must never overwrite a custom editorial deck title'
+);
+hs_integration_assert(
+    get_post_field('post_title', $at_editorial_plain) === 'Бюджетный Жрец без легендарок',
+    'automatic re-translation must never overwrite a plain hand-edited Russian title lacking marker words'
+);
+hs_integration_assert(
+    get_post_field('post_title', $at_manual_open) === 'Пиратский Разбойник с Крюкозубом',
+    'automatic re-translation must never overwrite a manually translated open English deck'
+);
+hs_integration_assert(
+    get_post_field('post_title', $at_manual_en) === 'Wild Control Priest',
+    'automatic re-translation must never overwrite a manually edited English title'
+);
+// Running the hourly monitor afterward must also respect the manually edited English title.
+Unified_HS_English_Title_Monitor::run_hourly_check();
+clean_post_cache($at_manual_en);
+hs_integration_assert(
+    get_post_field('post_title', $at_manual_en) === 'Wild Control Priest',
+    'English title monitor must not overwrite a manually renamed English title on an auto-translated deck'
+);
+hs_integration_assert(
+    get_term($at_thief_term, 'deck_archetype')->name === 'Азалина Жрец' && get_term($at_thief_term, 'deck_archetype')->slug === 'at-thief-priest',
+    'editing a translation must rename an existing Russian archetype term and preserve its slug'
+);
+hs_integration_assert(
+    get_post_field('post_title', $at_thief_legacy_deck) === 'Азалина Жрец' && get_post_meta($at_thief_legacy_deck, '_hs_english_title_source', true) === 'Thief Priest',
+    'legacy decks matching a renamed archetype term name must update automatically and record their English source'
+);
+hs_integration_assert(
+    get_post_field('post_title', $at_thief_custom_deck) === 'Жрец на воровстве от Про-игрока',
+    'custom-titled decks in a renamed archetype term must keep their editorial titles'
+);
+hs_integration_assert(
+    get_term($at_summoner_term, 'deck_archetype')->name === 'Манашторм Маг',
+    'adding a new translation must rename an existing English archetype term even without open English-title decks'
+);
+hs_integration_assert(
+    (int) get_option('hs_decks_cache_version', 1) > $at_cache_ver_before,
+    'propagating updated translations must bump hs_decks_cache_version'
+);
+
+// 4. Multi-batch sync continuation preserves pending_previous_map for legacy decks in batch #2.
+$at_batch_deck_1 = $at_new_deck('Egg Priest');
+$at_batch_deck_2 = $at_new_deck('Egg Priest');
+delete_post_meta($at_batch_deck_1, Unified_HS_Archetype_Translations::AUTO_TITLE_META);
+delete_post_meta($at_batch_deck_2, Unified_HS_Archetype_Translations::AUTO_TITLE_META);
+$at_opt_before_batch = get_option(Unified_HS_Archetype_Translations::OPTION);
+$at_opt_before_batch['map']['egg priest'] = 'Новое Яйцо Жрец';
+$at_opt_before_batch['map_hash'] = md5(wp_json_encode($at_opt_before_batch['map']));
+$at_opt_before_batch['synced_hash'] = '';
+$at_opt_before_batch['pending_previous_map'] = array('egg priest' => array('Яйцо Жрец'));
+update_option(Unified_HS_Archetype_Translations::OPTION, $at_opt_before_batch, false);
+Unified_HS_Archetype_Translations::flush_runtime_cache();
+
+$at_step1 = Unified_HS_Archetype_Translations::sync_translations_to_site($at_opt_before_batch['pending_previous_map'], $at_opt_before_batch['map'], 1);
+hs_integration_assert($at_step1['decks_updated'] === 1 && $at_step1['remaining'] > 0, 'bounded batch must stop at deck_limit and report remaining work');
+hs_integration_assert((bool) wp_next_scheduled(Unified_HS_Archetype_Translations::SYNC_STEP_HOOK), 'bounded batch with remaining work must schedule continuation hook');
+Unified_HS_Archetype_Translations::run_sync_step();
+Unified_HS_Archetype_Translations::run_sync_step();
+clean_post_cache($at_batch_deck_1);
+clean_post_cache($at_batch_deck_2);
+hs_integration_assert(
+    get_post_field('post_title', $at_batch_deck_1) === 'Новое Яйцо Жрец'
+        && get_post_field('post_title', $at_batch_deck_2) === 'Новое Яйцо Жрец',
+    'continuation run_sync_step must preserve pending_previous_map and update legacy decks in later batches'
+);
+
+// 4b. Out-of-process concurrent dictionary revision written directly to DB mid-sync
+//     (leaving in-process WP_Object_Cache stale) must NOT be rolled back or falsely marked synced.
+$at_race_opt = get_option(Unified_HS_Archetype_Translations::OPTION);
+$at_race_h1_map = $at_race_opt['map'];
+$at_race_h2_map = $at_race_h1_map;
+$at_race_h2_map['egg priest'] = 'Конкурентное Яйцо Жрец';
+$at_race_h2_opt = $at_race_opt;
+$at_race_h2_opt['map'] = $at_race_h2_map;
+$at_race_h2_opt['map_hash'] = md5(wp_json_encode($at_race_h2_map));
+$at_race_h2_opt['revision'] = 88;
+$at_race_h2_opt['synced_hash'] = '';
+$at_race_h2_opt['pending_previous_map'] = array('egg priest' => array('Новое Яйцо Жрец'));
+$at_race_injected = false;
+$at_race_hook = static function ($post_id) use (&$at_race_injected, $at_race_h2_opt) {
+    global $wpdb;
+    if ($at_race_injected) {
+        return;
+    }
+    $at_race_injected = true;
+    // Simulate another PHP worker writing revision 88 directly to MariaDB without clearing this worker's L1 cache.
+    $wpdb->update(
+        $wpdb->options,
+        array('option_value' => maybe_serialize($at_race_h2_opt)),
+        array('option_name' => Unified_HS_Archetype_Translations::OPTION)
+    );
+};
+$at_race_deck = $at_new_deck('Egg Priest');
+$at_race_h1_map['egg priest'] = 'Промежуточное Яйцо Жрец';
+add_action('save_post_hs_deck', $at_race_hook, 1);
+Unified_HS_Archetype_Translations::sync_translations_to_site(array('egg priest' => array('Новое Яйцо Жрец')), $at_race_h1_map, 10);
+remove_action('save_post_hs_deck', $at_race_hook, 1);
+wp_cache_delete(Unified_HS_Archetype_Translations::OPTION, 'options');
+$at_race_after = get_option(Unified_HS_Archetype_Translations::OPTION);
+hs_integration_assert(
+    $at_race_injected
+        && (int) ($at_race_after['revision'] ?? 0) === 88
+        && ($at_race_after['map']['egg priest'] ?? '') === 'Конкурентное Яйцо Жрец'
+        && ($at_race_after['synced_hash'] ?? '') === '',
+    'sync finishing H1 must never clobber a concurrent H2 revision written out-of-process or falsely mark H2 synced'
+);
+// Restore option back to revision 8 state before graphs assertions.
+update_option(Unified_HS_Archetype_Translations::OPTION, $at_race_opt, false);
+Unified_HS_Archetype_Translations::flush_runtime_cache();
+
+// 4c. Atomic sync lock must reject overlapping workers and never delete another owner's lock.
+$at_acquire = new ReflectionMethod('Unified_HS_Archetype_Translations', 'acquire_sync_lock');
+$at_acquire->setAccessible(true);
+$at_release = new ReflectionMethod('Unified_HS_Archetype_Translations', 'release_sync_lock');
+$at_release->setAccessible(true);
+$at_lock_a = $at_acquire->invoke(null);
+hs_integration_assert($at_lock_a !== '', 'first worker must acquire sync lock');
+hs_integration_assert($at_acquire->invoke(null) === '', 'second overlapping worker must not acquire held sync lock');
+$at_release->invoke(null, '0:wrong-owner-token');
+hs_integration_assert($at_acquire->invoke(null) === '', 'releasing with wrong owner token must not clear active lock');
+$at_release->invoke(null, $at_lock_a);
+$at_lock_b = $at_acquire->invoke(null);
+hs_integration_assert($at_lock_b !== '', 'worker must acquire sync lock after owner releases it');
+$at_release->invoke(null, $at_lock_b);
+
+// 5. Interactive graphs plugin (hs-parses-graphs-wp): plugin MUST exist in integration site,
+//    ETag 304 revalidation, stale-while-error fallback, canonical origin sanitization,
+//    table_map precedence, apostrophe/DH/DK normalization, and invalidation on dictionary update.
+$at_graphs_plugin = WP_PLUGIN_DIR . '/hs-parses-graphs-wp/hs-parses-graphs-wp.php';
+hs_integration_assert(file_exists($at_graphs_plugin), 'hs-parses-graphs-wp must be present in the integration site');
+require_once $at_graphs_plugin;
+hs_parses_graphs_invalidate_archetype_cache(true);
+
+// Canonical origin rejects arbitrary ports, paths, schemes, and raw IPs.
+hs_integration_assert(
+    hs_parses_graphs_canonical_translation_base('http://135.125.171.168:9000/evil?x=1') === 'https://api.kolodahearthstone.com'
+        && hs_parses_graphs_canonical_translation_base('http://api.kolodahearthstone.com:8080/foo/bar') === 'https://api.kolodahearthstone.com'
+        && hs_parses_graphs_canonical_translation_base('http://api.blizzcore.ru/weird') === 'https://api.blizzcore.ru',
+    'graphs endpoint must canonicalize translation base strictly to allowed HTTPS origins'
+);
+
+$at_graph_res = hs_parses_graphs_rest_archetype_translations(new WP_REST_Request('GET', '/hs-parses-graphs/v1/archetype-translations'));
+hs_integration_assert(!is_wp_error($at_graph_res), 'graphs archetype translations endpoint failed');
+$at_graph_data = $at_graph_res instanceof WP_REST_Response ? $at_graph_res->get_data() : $at_graph_res;
+hs_integration_assert(($at_graph_data['revision'] ?? 0) === 8, 'graphs endpoint must expose dictionary revision');
+$at_graph_names = hs_parses_graphs_archetype_names();
+hs_integration_assert(
+    hs_parses_graphs_translate_archetype('Thief Priest', $at_graph_names) === 'Азалина Жрец',
+    'graphs plugin must prefer table_map over layered_map'
+);
+hs_integration_assert(
+    hs_parses_graphs_translate_archetype('Holy Paladin', $at_graph_names) === 'Паладин Света',
+    'graphs plugin live dictionary must override hardcoded ARCHETYPE_FALLBACK'
+);
+hs_integration_assert(
+    hs_parses_graphs_translate_archetype('C’Thun Demon Hunter', $at_graph_names) === "К'Тун Охотник на демонов",
+    'graphs plugin must normalize curly apostrophes and Demon Hunter <-> DH variants'
+);
+
+// Force soft-TTL expiry and verify 304 ETag revalidation + stale-while-error + truncated rejection.
+$at_graph_key = hs_parses_graphs_archetype_cache_key(hs_parses_graphs_get_default_archetypes_api_url());
+$at_graph_cache = get_transient($at_graph_key);
+$at_graph_cache['checked_at'] = time() - 120;
+set_transient($at_graph_key, $at_graph_cache, HOUR_IN_SECONDS);
+$at_calls_before_304 = $at_http['dictionary'];
+$at_graph_304 = hs_parses_graphs_rest_archetype_translations(new WP_REST_Request('GET', '/hs-parses-graphs/v1/archetype-translations'));
+hs_integration_assert(!is_wp_error($at_graph_304) && $at_http['dictionary'] === $at_calls_before_304 + 1, 'graphs endpoint must revalidate via ETag after soft TTL');
+
+$at_graph_cache = get_transient($at_graph_key);
+$at_graph_cache['checked_at'] = time() - 120;
+set_transient($at_graph_key, $at_graph_cache, HOUR_IN_SECONDS);
+$at_http['mode'] = 'tiny';
+$at_graph_tiny = hs_parses_graphs_rest_archetype_translations(new WP_REST_Request('GET', '/hs-parses-graphs/v1/archetype-translations'));
+hs_integration_assert(
+    !is_wp_error($at_graph_tiny) && count($at_graph_tiny->get_data()['items']) >= 50,
+    'graphs endpoint must reject truncated responses and keep cached dictionary'
+);
+
+$at_graph_cache = get_transient($at_graph_key);
+$at_graph_cache['checked_at'] = time() - 120;
+$at_graph_cache['retry_at'] = 0;
+set_transient($at_graph_key, $at_graph_cache, HOUR_IN_SECONDS);
+$at_http['mode'] = 'fail';
+$at_graph_stale = hs_parses_graphs_rest_archetype_translations(new WP_REST_Request('GET', '/hs-parses-graphs/v1/archetype-translations'));
+hs_integration_assert(
+    !is_wp_error($at_graph_stale) && ($at_graph_stale->get_data()['revision'] ?? 0) === 8,
+    'graphs endpoint must serve stale cached payload during upstream outages'
+);
+$at_http['mode'] = 'ok';
+
+// Dictionary update action marks graphs cache stale so next request sees revision 9 immediately.
+$at_http['table_map']['Holy Paladin'] = 'Светлый Паладин';
+$at_http['revision'] = 9;
+$at_http['etag'] = '"r9"';
+Unified_HS_Archetype_Translations::refresh_dictionary();
+$at_graph_names_after = hs_parses_graphs_archetype_names();
+hs_integration_assert(
+    hs_parses_graphs_translate_archetype('Holy Paladin', $at_graph_names_after) === 'Светлый Паладин',
+    'graphs archetype cache must refresh immediately after a dictionary update'
+);
+hs_parses_graphs_invalidate_archetype_cache(true);
+
 // --- Cleanup ------------------------------------------------------------------------------
 remove_filter('pre_http_request', $at_stub, 10);
 foreach ($at_cleanup_posts as $at_post_id) {
@@ -301,5 +594,7 @@ foreach (get_terms(array('taxonomy' => 'deck_archetype', 'hide_empty' => false, 
 }
 delete_option(Unified_HS_Archetype_Translations::OPTION);
 delete_option(Unified_HS_Archetype_Translations::REDIRECTS_OPTION);
+delete_option(Unified_HS_Archetype_Translations::SYNC_LOCK_OPTION);
+wp_clear_scheduled_hook(Unified_HS_Archetype_Translations::SYNC_STEP_HOOK);
 wp_clear_scheduled_hook(Unified_HS_English_Title_Monitor::CRON_HOOK . '_soon');
 Unified_HS_Archetype_Translations::flush_runtime_cache();

@@ -44,7 +44,7 @@
 
     Promise.all([
       loadRadarData(radarsUrl),
-      loadRemoteMap(archetypesUrl, 'hs_parses_archetypes_', 6 * 60 * 60 * 1000, normalizeTranslationPayload).catch(function() { return {}; })
+      loadRemoteMap(archetypesUrl, 'hs_parses_archetypes_v3_', 60 * 1000, normalizeTranslationPayload).catch(function() { return {}; })
     ])
       .then(function(result) {
         var data = normalizeRadarPayload(result[0]);
@@ -291,7 +291,7 @@
           var btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'hs-vs-tab-btn arch-tab-btn ' + (i === 0 ? 'active' : '');
-          btn.textContent = r.archetype ? translateName(r.archetype, archetypeTranslations) : 'Все колоды класса';
+          btn.textContent = r.archetype ? translateArchetypeName(r.archetype, archetypeTranslations) : 'Все колоды класса';
 
           btn.addEventListener('click', function() {
             archTabs.querySelectorAll('.arch-tab-btn').forEach(function(b) { b.classList.remove('active'); });
@@ -993,10 +993,12 @@
     var cached = readCachedMap(cacheKey, ttl);
     if (cached) return cached;
 
-    if (mapPromises.has(url)) {
-      return mapPromises.get(url);
+    var existing = mapPromises.get(url);
+    if (existing && Date.now() - existing.time < ttl) {
+      return existing.promise;
     }
 
+    var staleCached = readCachedMap(cacheKey, 7 * 24 * 60 * 60 * 1000);
     var promise = fetch(url, { credentials: 'same-origin' })
       .then(function(res) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -1004,11 +1006,19 @@
       })
       .then(function(payload) {
         var map = normalizer(payload);
-        writeCachedMap(cacheKey, map);
-        return map;
+        if (Object.keys(map).length > 0) {
+          writeCachedMap(cacheKey, map);
+          return map;
+        }
+        return staleCached || map;
+      })
+      .catch(function(err) {
+        mapPromises.delete(url);
+        if (staleCached) return staleCached;
+        throw err;
       });
 
-    mapPromises.set(url, promise);
+    mapPromises.set(url, { time: Date.now(), promise: promise });
     return promise;
   }
 
@@ -1137,11 +1147,50 @@
     'pirate warrior': 'Пират Воин'
   };
 
+  function archetypeKeyVariants(key) {
+    if (!key) return [];
+    var variants = [key];
+    var shortKey = key.replace(/\bdemon hunter\b/g, 'dh').replace(/\bdeath knight\b/g, 'dk');
+    if (variants.indexOf(shortKey) === -1) variants.push(shortKey);
+    var longKey = key.replace(/\bdh\b/g, 'demon hunter').replace(/\bdk\b/g, 'death knight');
+    if (variants.indexOf(longKey) === -1) variants.push(longKey);
+    return variants;
+  }
+
+  function translateArchetypeName(name, translations) {
+    if (!name) return name;
+    var key = normalizeKey(name);
+    var variants = archetypeKeyVariants(key);
+    if (translations) {
+      for (var i = 0; i < variants.length; i++) {
+        if (Object.prototype.hasOwnProperty.call(translations, variants[i]) && translations[variants[i]]) {
+          return translations[variants[i]];
+        }
+      }
+    }
+    for (var j = 0; j < variants.length; j++) {
+      if (Object.prototype.hasOwnProperty.call(ARCHETYPE_FALLBACK, variants[j]) && ARCHETYPE_FALLBACK[variants[j]]) {
+        return ARCHETYPE_FALLBACK[variants[j]];
+      }
+    }
+    if (!translations) return name;
+
+    var best = '';
+    var bestLen = 0;
+    Object.keys(translations).forEach(function(candidate) {
+      if (candidate && key.indexOf(candidate) !== -1 && candidate.length > bestLen) {
+        best = translations[candidate];
+        bestLen = candidate.length;
+      }
+    });
+
+    return best || name;
+  }
+
   function translateName(name, translations) {
     if (!name) return name;
     var key = normalizeKey(name);
-    if (translations && translations[key]) return translations[key];
-    if (ARCHETYPE_FALLBACK[key]) return ARCHETYPE_FALLBACK[key];
+    if (translations && Object.prototype.hasOwnProperty.call(translations, key) && translations[key]) return translations[key];
     if (!translations) return name;
 
     var best = '';
@@ -1248,7 +1297,11 @@
   }
 
   function normalizeKey(value) {
-    return String(value || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    return String(value || '')
+      .replace(/[’‘`ʼ]/g, "'")
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
   function parseNumber(value) {

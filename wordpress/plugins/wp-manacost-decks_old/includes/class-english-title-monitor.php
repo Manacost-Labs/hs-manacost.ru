@@ -11,6 +11,7 @@ class Unified_HS_English_Title_Monitor {
     const CRON_HOOK = 'unified_hs_check_english_titles';
     const STATUS_META = '_hs_english_title_status';
     const SOURCE_META = '_hs_english_title_source';
+    const AUTO_TITLE_META = '_hs_english_title_auto';
     const CHECKED_META = '_hs_english_title_checked_at';
     const TRANSLATED_META = '_hs_english_title_translated_at';
 
@@ -75,7 +76,7 @@ class Unified_HS_English_Title_Monitor {
         $state = self::track_post_state($post_id, $post->post_title);
         if ($state === 'open' && $post->post_status === 'publish' && !wp_next_scheduled(self::CRON_HOOK . '_soon')) {
             // A new deck whose title is not in the cached dictionary: ask the translation service soon.
-            wp_schedule_single_event(time() + 120, self::CRON_HOOK . '_soon');
+            wp_schedule_single_event(time() + 30, self::CRON_HOOK . '_soon');
         }
     }
 
@@ -91,6 +92,9 @@ class Unified_HS_English_Title_Monitor {
         }
         check_admin_referer('unified_hs_scan_english_titles');
 
+        if (class_exists('Unified_HS_Archetype_Translations')) {
+            Unified_HS_Archetype_Translations::refresh_dictionary(true);
+        }
         $result = self::scan_existing(5000, true);
         $redirect = add_query_arg(array(
             'post_type' => 'hs_deck',
@@ -145,6 +149,7 @@ class Unified_HS_English_Title_Monitor {
                     if (class_exists('Unified_HS_Archetype_Translations')) {
                         Unified_HS_Archetype_Translations::translate_deck_terms($post_id, $translations);
                     }
+                    update_post_meta($post_id, self::AUTO_TITLE_META, $translated);
                     update_post_meta($post_id, self::STATUS_META, 'resolved');
                     update_post_meta($post_id, self::TRANSLATED_META, current_time('mysql'));
                     update_post_meta($post_id, self::CHECKED_META, current_time('mysql'));
@@ -210,10 +215,20 @@ class Unified_HS_English_Title_Monitor {
         $post_id = absint($post_id);
         $title = trim(wp_strip_all_tags((string) $title));
         $had_source = (string) get_post_meta($post_id, self::SOURCE_META, true);
+        $auto_title = (string) get_post_meta($post_id, self::AUTO_TITLE_META, true);
 
         if (self::looks_english($title)) {
+            // Respect manual English renames of an already auto-translated deck.
+            if ($auto_title !== '' && $title !== $auto_title) {
+                update_post_meta($post_id, self::STATUS_META, 'resolved');
+                return 'ignored';
+            }
             if ($had_source === '') {
                 update_post_meta($post_id, self::SOURCE_META, $title);
+            } elseif (class_exists('Unified_HS_Archetype_Translations')
+                && Unified_HS_Archetype_Translations::key($title) !== Unified_HS_Archetype_Translations::key($had_source)) {
+                update_post_meta($post_id, self::STATUS_META, 'resolved');
+                return 'ignored';
             }
             update_post_meta($post_id, self::STATUS_META, 'open');
             return 'open';
@@ -254,7 +269,7 @@ class Unified_HS_English_Title_Monitor {
                 </div>
             <?php endif; ?>
 
-            <p>Здесь собраны колоды, у которых текущий заголовок выглядит английским. Раз в час (и через пару минут после новой колоды) плагин переводит их по общему словарю архетипов archetype.manacost.app. Меняется только заголовок, адрес колоды остаётся прежним. Колоды без полного перевода остаются в списке: добавьте название в словарь.</p>
+            <p>Здесь собраны колоды, у которых текущий заголовок выглядит английским. Каждые пару минут плагин сверяется с общим словарём архетипов archetype.manacost.app и автоматически обновляет новые и изменённые переводы названий и архетипов. Меняется только заголовок, адрес колоды остаётся прежним. Колоды без полного перевода остаются в списке: добавьте название в словарь.</p>
 
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="margin:16px 0;">
                 <?php wp_nonce_field('unified_hs_scan_english_titles'); ?>
