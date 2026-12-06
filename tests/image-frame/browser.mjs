@@ -181,6 +181,7 @@ try {
         probeCaption: { position: getComputedStyle(probeCaption).position, top: probeCaption.getBoundingClientRect().top, imageBottom: probeImage.bottom },
         creditHit: creditHit && creditHit.id,
         small: { top: small.top, bottom: small.bottom, captionTop: smallCaption.top, captionBottom: smallCaption.bottom },
+        smallClip: getComputedStyle(document.getElementById('small-caption')).overflowY === 'hidden',
         art: info('art'),
         shot: info('shot'),
         card: info('card'),
@@ -228,6 +229,7 @@ try {
     check(state.probeCaption.position === 'static' && state.probeCaption.top >= state.probeCaption.imageBottom - 1, 'its caption stays under the picture');
     check(state.shifts < 0.0001, `the browser probe never moves the page (layout shift ${state.shifts.toFixed(5)})`);
     check(state.small.captionTop >= state.small.top - 0.5 && state.small.captionBottom <= state.small.bottom + 0.5, `a long caption never spills out of a small picture (${JSON.stringify(state.small)})`);
+    check(state.smallClip, 'the text of a too-long caption is clipped inside its box, not drawn outside it');
     check(!state.rounded.classes.includes('hs-img-full') && !state.rounded.classes.includes('hs-img-probe'), 'a picture with transparent rounded corners is a cut-out');
     check(!state.notched.classes.includes('hs-img-full'), 'a picture with a transparent notch on one edge is a cut-out');
 

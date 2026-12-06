@@ -186,11 +186,11 @@ class ArticleImageFrameTest(unittest.TestCase):
         return set(match.group(1).split()) if match else set()
 
     @staticmethod
-    def figure(image_id: int, width: int, height: int, caption: str, extra: str = "", html5: bool = True) -> str:
+    def figure(image_id: int, width: int, height: int, caption: str, extra: str = "", html5: bool = True, align: str = "aligncenter") -> str:
         image = f'<a href="/a.png"><img class="wp-image-{image_id} size-full{extra}" src="/a.png" alt="" width="{width}" height="{height}" /></a>'
         if html5:
-            return f'<figure id="attachment_{image_id}" style="width: {width}px" class="wp-caption aligncenter">{image}<figcaption id="caption-attachment-{image_id}" class="wp-caption-text">{caption}</figcaption></figure>'
-        return f'<div id="attachment_{image_id}" style="width: {width + 10}px" class="wp-caption aligncenter">{image}<p id="caption-attachment-{image_id}" class="wp-caption-text">{caption}</p></div>'
+            return f'<figure id="attachment_{image_id}" style="width: {width}px" class="wp-caption {align}">{image}<figcaption id="caption-attachment-{image_id}" class="wp-caption-text">{caption}</figcaption></figure>'
+        return f'<div id="attachment_{image_id}" style="width: {width + 10}px" class="wp-caption {align}">{image}<p id="caption-attachment-{image_id}" class="wp-caption-text">{caption}</p></div>'
 
     def test_registers_render_upload_and_optimizer_hooks(self) -> None:
         result = self.run_php("echo json_encode(['filters' => array_keys($GLOBALS['filters']), 'actions' => array_keys($GLOBALS['actions'])]);")
@@ -272,11 +272,15 @@ class ArticleImageFrameTest(unittest.TestCase):
             "quarter": (self.figure(1, 760, 380, "Подпись", " hs-img-w25"), "caption"),
             "three_quarters": (self.figure(1, 760, 380, "Подпись", " hs-img-w75"), "caption"),
             "full_width": (self.figure(1, 760, 380, "Подпись", " hs-img-w100"), "caption"),
+            # Newspaper draws floated caption boxes 220 px wide on tablets.
+            "float_left": (self.figure(1, 760, 380, "Подпись", align="alignleft"), "caption"),
+            "float_right": (self.figure(1, 760, 380, "Подпись", align="alignright"), "caption"),
+            "align_none": (self.figure(1, 760, 380, "Подпись", align="alignnone"), "caption"),
             "other_shortcode": (self.figure(1, 760, 380, "Подпись"), "gallery"),
         }
         out = self.captions(cases, {1: "image/jpeg", 2: "image/png", 3: "image/png", 4: "image/png"}, {2: "opaque", 4: "transparent"})
         over = {name for name, html in out.items() if "hs-caption-over" in self.classes(re.search(r"<(?:figure|div)\b[^>]*>", html).group(0))}
-        self.assertEqual(over, {"jpeg", "old_shortcode", "html4", "png_opaque", "with_link", "full_width"})
+        self.assertEqual(over, {"jpeg", "old_shortcode", "html4", "png_opaque", "with_link", "full_width", "align_none"})
         for name in set(cases) - over:
             self.assertEqual(out[name], cases[name][0], f"{name} must stay untouched")
         self.assertNotIn("hs-caption-over", out["jpeg"].split("<a", 1)[1], "only the caption box gets the class")
@@ -292,9 +296,11 @@ class ArticleImageFrameTest(unittest.TestCase):
                 'phone_too_low' => $f(560, 239, 'x'),
                 'cyrillic_80' => $f(760, 380, str_repeat('ж', 80)),
                 // A 240 px picture shows the caption at its own width on a computer: 60 characters
-                // take three lines there and need 123 px, 48 take two.
+                // take three lines there and need 123 px, 44 take two.
                 'computer_too_low' => $f(240, 120, str_repeat('ж', 60)),
-                'computer_two_lines' => $f(240, 160, str_repeat('ж', 48)),
+                'computer_two_lines' => $f(240, 160, str_repeat('ж', 44)),
+                // 70 characters at 240 px wrap to four lines in the real bold font.
+                'computer_wrap' => $f(240, 400, str_repeat('ж', 70)),
                 'computer_four_lines' => $f(240, 400, str_repeat('ж', 80)),
                 'cyrillic_81' => $f(760, 380, str_repeat('ж', 81)),
                 'empty' => $f(760, 380, ''),
@@ -311,6 +317,7 @@ class ArticleImageFrameTest(unittest.TestCase):
                 "cyrillic_80": True,
                 "computer_too_low": False,
                 "computer_two_lines": True,
+                "computer_wrap": False,
                 "computer_four_lines": False,
                 "cyrillic_81": False,
                 "empty": False,

@@ -56,10 +56,11 @@ final class HS_Article_Image_Frame {
 
 	/**
 	 * Caption layouts from frame.css: text column, average width of a bold character, line height,
-	 * side and bottom padding (px). Character widths are generous for Cyrillic in the site font.
+	 * side and bottom padding (px). Character widths are generous for Cyrillic in the site font and
+	 * cover the space lost at the end of lines wrapped by words.
 	 */
 	private const CAPTION_LAYOUTS = array(
-		'computer' => array( 696, 9.0, 20, 24, 23 ),
+		'computer' => array( 696, 9.4, 20, 24, 23 ),
 		'phone'    => array( 280, 7.8, 17, 16, 14 ),
 	);
 
@@ -128,6 +129,10 @@ final class HS_Article_Image_Frame {
 
 		$html = new WP_HTML_Tag_Processor( $output );
 		if ( ! $html->next_tag( array( 'class_name' => 'wp-caption' ) ) || ! $html->set_bookmark( 'caption' ) ) {
+			return $output;
+		}
+		// Newspaper narrows floated caption boxes to 220 px on tablets: their caption stays under the picture.
+		if ( true === $html->has_class( 'alignleft' ) || true === $html->has_class( 'alignright' ) ) {
 			return $output;
 		}
 		if ( ! $html->next_tag( array( 'tag_name' => 'IMG' ) ) || ! self::is_candidate( $html ) ) {
