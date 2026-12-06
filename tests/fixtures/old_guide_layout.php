@@ -33,6 +33,7 @@ function check( $ok, $msg ) { if ( ! $ok ) { throw new RuntimeException( $msg );
 require dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-old-guide-layout.php';
 
 check( in_array( 'shortcode:hs_deck_copy', $GLOBALS['hooks'], true ), 'Shortcode registered' );
+check( in_array( 'filter:wp_resource_hints', $GLOBALS['hooks'], true ), 'Resource hints filter registered' );
 check( in_array( 'filter:rocket_delay_js_exclusions', $GLOBALS['hooks'], true ), 'Rocket exclusion registered' );
 check( in_array( 'filter:perfmatters_delay_js_exclusions', $GLOBALS['hooks'], true ), 'Perfmatters exclusion registered' );
 
@@ -77,5 +78,14 @@ check( count( $GLOBALS['enqueued'] ) === 3, 'Guide post enqueues CSS, JS and def
 $ex = HS_Old_Guide_Layout::exclude_from_delay_js( array( 'foo.js' ) );
 $ex = HS_Old_Guide_Layout::exclude_from_delay_js( $ex );
 check( count( $ex ) === 2 && in_array( 'hs-old-guide-layout/copy.js', $ex, true ), 'Delay JS exclusion added once' );
+
+// Preconnect resource hint added only when guide references archive media origin.
+$GLOBALS['post_obj'] = new WP_Post( '<div class="hsog"><p>No external media</p></div>' );
+check( array() === HS_Old_Guide_Layout::resource_hints( array(), 'preconnect' ), 'No preconnect without archive media' );
+$GLOBALS['post_obj'] = new WP_Post( '<div class="hsog"><img src="https://old.kolodahearthstone.ru/design/user/Garrosh.png" /></div>' );
+$hints = HS_Old_Guide_Layout::resource_hints( array(), 'preconnect' );
+$hints = HS_Old_Guide_Layout::resource_hints( $hints, 'preconnect' );
+check( array( 'https://old.kolodahearthstone.ru' ) === $hints, 'Preconnect added once for archive media' );
+check( array() === HS_Old_Guide_Layout::resource_hints( array(), 'preload' ), 'Non-preconnect relation untouched' );
 
 echo "PASS\n";

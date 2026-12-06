@@ -4145,7 +4145,7 @@
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/mu-plugins/hs-old-guide-layout/render.php",
-        "line": 24
+        "line": 25
       },
       {
         "name": "hs_deck_group",

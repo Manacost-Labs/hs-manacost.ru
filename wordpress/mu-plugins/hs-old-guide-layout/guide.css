@@ -79,20 +79,74 @@
 	margin: 0 !important;
 }
 
+.hsog p,
+.hsog li {
+	overflow-wrap: break-word;
+}
+
+.hsog p[style*="justify"],
+.hsog li[style*="justify"],
+.hsog div[style*="justify"] {
+	text-align: left !important;
+}
+
 .hsog .hsog-float-right {
 	float: right;
-	width: 180px;
-	max-width: 42% !important;
+	width: auto;
+	max-width: min(180px, 42%) !important;
 	height: auto !important;
 	margin: 2px 0 12px 18px !important;
 }
 
 .hsog .hsog-float-left {
 	float: left;
-	width: 180px;
-	max-width: 42% !important;
+	width: auto;
+	max-width: min(180px, 42%) !important;
 	height: auto !important;
-	margin: 2px 18px 12px 0 !important;
+	margin: 2px 14px 10px 0 !important;
+}
+
+.hsog .hsog-float-left[src*="demonhunter.jpg"],
+.hsog .hsog-float-left[src*="class_deathknight.png"],
+.hsog .hsog-float-left[src*="sovet%281%29"],
+.hsog .hsog-float-left[src*="sovet(1)"],
+.hsog .hsog-float-left[src*="info-icon"] {
+	max-width: 64px !important;
+}
+
+.hsog .hsog-float-right[src*="kurica-top.png"] {
+	max-width: min(324px, 48%) !important;
+}
+
+.hsog p:has(.hsog-float-left),
+.hsog li:has(.hsog-float-left) {
+	display: flow-root;
+	clear: both;
+}
+
+.hsog p:has(.hsog-float-right),
+.hsog li:has(.hsog-float-right) {
+	clear: both;
+}
+
+.hsog h1,
+.hsog h2,
+.hsog h3,
+.hsog h4,
+.hsog hr,
+.hsog table,
+.hsog .hsog-well,
+.hsog .hsog-hint,
+.hsog .hsog-card-row,
+.hsog .hsog-deck-title,
+.hsog .hsog-deck-img,
+.hsog .hsog-banner,
+.hsog .hsog-subbanner,
+.hsog .hsog-matchup,
+.hsog .hsog-sep,
+.hsog .hsog-copy-wrap,
+.hsog .spoiler {
+	clear: both;
 }
 
 .hsog .hsog-clear {
@@ -210,6 +264,161 @@
 	clear: both;
 }
 
+/* Fix legacy dark-box white text rendered on light parchment, while preserving white text inside colored pills. */
+.hsog [style*="color:#fff" i]:not(.hsog-badge):not([style*="background" i]):not(:has([style*="background" i])),
+.hsog [style*="color: #fff" i]:not(.hsog-badge):not([style*="background" i]):not(:has([style*="background" i])),
+.hsog [style*="color:white" i]:not(.hsog-badge):not([style*="background" i]):not(:has([style*="background" i])),
+.hsog [style*="color: white" i]:not(.hsog-badge):not([style*="background" i]):not(:has([style*="background" i])),
+.hsog [style*="rgb(255, 255, 255)" i]:not(.hsog-badge):not([style*="background" i]):not(:has([style*="background" i])) {
+	color: #2b2116 !important;
+}
+
+.hsog span[style*="background-color:#" i]:not(.hsog-badge),
+.hsog span[style*="background-color: #" i]:not(.hsog-badge) {
+	display: inline-block;
+	padding: 3px 10px;
+	border-radius: 5px;
+	line-height: 1.4;
+}
+
+/* Interactive CSS-only spoilers migrated from old.kolodahearthstone.ru (resilient to wpautop empty <p>). */
+.hsog .spoiler {
+	position: relative;
+	border: 1px solid #c5b08d;
+	background: #efe6d4;
+	border-radius: 8px;
+	margin: 12px 0;
+	overflow: hidden;
+}
+
+.hsog .spoiler > input[type="checkbox"] {
+	position: absolute;
+	opacity: 0;
+	width: 1px;
+	height: 1px;
+	margin: 0;
+	pointer-events: none;
+}
+
+.hsog .spoiler > label {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 10px 14px;
+	margin: 0;
+	background: #e3d3b6;
+	color: #2b2116;
+	font-weight: 700;
+	line-height: 1.35;
+	cursor: pointer;
+	user-select: none;
+	transition: background-color 0.14s ease;
+}
+
+.hsog .spoiler > label:hover {
+	background: #d8c39f;
+}
+
+.hsog .spoiler > input[type="checkbox"]:focus-visible + label {
+	outline: 3px solid #1668b3;
+	outline-offset: -3px;
+}
+
+.hsog .spoiler > label::after {
+	content: "+";
+	flex: 0 0 auto;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	background: rgba(43, 33, 22, 0.12);
+	color: #2b2116;
+	font-size: 18px;
+	font-weight: 700;
+	line-height: 1;
+}
+
+.hsog .spoiler > input[type="checkbox"]:checked + label::after {
+	content: "\2212";
+}
+
+.hsog .spoiler > p:empty {
+	display: none;
+	margin: 0;
+}
+
+.hsog .spoiler > input[type="checkbox"] ~ div {
+	display: none;
+	padding: 12px 14px;
+	border-top: 1px solid #c5b08d;
+	background: #f7f1e3;
+}
+
+.hsog .spoiler > input[type="checkbox"]:checked ~ div {
+	display: block;
+}
+
+/* Tables, update notices, separators, and embeds on parchment. */
+.hsog table {
+	width: 100% !important;
+	max-width: 100% !important;
+	border-collapse: collapse;
+	margin: 14px 0 18px;
+	background: #f5ecdc;
+	border: 1px solid #cbb797;
+	border-radius: 6px;
+	overflow: hidden;
+}
+
+.hsog th,
+.hsog td {
+	width: auto !important;
+	padding: 8px 12px;
+	border: 1px solid #d4c3a7;
+	text-align: left;
+	vertical-align: top;
+	overflow-wrap: break-word;
+}
+
+.hsog tr:nth-child(even) > td {
+	background: rgba(181, 152, 108, 0.12);
+}
+
+.hsog code {
+	display: inline-block;
+	font-family: inherit;
+	font-size: 0.95em;
+	background: #ebe2d0;
+	color: #3a2c1c;
+	border-left: 3px solid #b5894b;
+	padding: 4px 10px;
+	border-radius: 4px;
+	white-space: normal;
+}
+
+.hsog hr {
+	border: 0;
+	border-top: 1px solid #cbb797;
+	margin: 18px 0;
+}
+
+.hsog hr.free {
+	display: none;
+}
+
+.hsog iframe {
+	max-width: 100%;
+	border: 0;
+	border-radius: 6px;
+}
+
+.hsog .tableauPlaceholder {
+	display: none;
+}
+
 .hsog-copy-wrap {
 	display: block;
 	text-align: center;
@@ -293,6 +502,7 @@
 	.hsog .hsog-float-left {
 		float: none;
 		display: block !important;
+		width: auto;
 		margin: 12px auto !important;
 		max-width: 220px !important;
 	}
@@ -304,5 +514,11 @@
 
 	.hsog .hsog-card-row img {
 		width: 150px;
+	}
+
+	.hsog th,
+	.hsog td {
+		padding: 6px 8px;
+		font-size: 0.93em;
 	}
 }
