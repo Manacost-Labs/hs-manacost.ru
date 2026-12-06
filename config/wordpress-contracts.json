@@ -1673,6 +1673,13 @@
         "line": 6246
       },
       {
+        "name": "_wp_attached_file",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/manacost-shortcodes/gallery/class-mcs-gallery-fixtures.php",
+        "line": 304
+      },
+      {
         "name": "_wp_attachment_image_alt",
         "resolved": true,
         "api": "get_post_meta",
@@ -5959,7 +5966,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/manacost-shortcodes/gallery/class-mcs-gallery-preview.php",
-        "line": 69
+        "line": 71
       },
       {
         "name": "edit_posts",

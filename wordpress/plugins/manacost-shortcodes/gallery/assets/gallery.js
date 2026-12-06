@@ -245,8 +245,10 @@
 		setStatus(frame, 'loading', text.loading || 'Загрузка предпросмотра…');
 		iframe.className = 'mcs-frame__iframe';
 		iframe.title = 'Предпросмотр [' + record.card.dataset.tag + ']';
-		// No allow-forms, allow-popups or allow-top-navigation: a preview cannot submit,
-		// open windows or navigate the admin page.
+		// The sandbox only takes away forms, pop-ups and top navigation. It does not isolate
+		// scripts: with allow-scripts and allow-same-origin on the site's own origin, a preview's
+		// scripts run with the editor's session and could reach this page or remove the sandbox.
+		// That is accepted because previews run only reviewed shortcodes (MCS_Gallery_Catalog).
 		iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
 		iframe.setAttribute('referrerpolicy', 'same-origin');
 		// A replay keeps the previous height, so the page does not jump while it reloads.

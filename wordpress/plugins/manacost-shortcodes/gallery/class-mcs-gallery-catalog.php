@@ -16,6 +16,11 @@ defined( 'ABSPATH' ) || exit;
  * count ad impressions, record events, fetch external URLs or need a page context they
  * cannot get in a preview are never executed by the gallery.
  *
+ * Fail closed: only a reviewed shortcode runs — one with its own catalog entry, an [su_*]
+ * shortcode with generator data, one from a source marked `reviewed` or one matching a pattern
+ * marked `reviewed`. Any other tag, for example from a newly installed plugin, is described
+ * without running until someone reviews it.
+ *
  * A card: tag, name, group, source, kind, desc, atts (name/desc/default), example, mode, reason,
  * animated, deprecated, note and real (example taken from a published article).
  */
@@ -23,6 +28,9 @@ final class MCS_Gallery_Catalog {
 
 	public const MODE_LIVE   = 'live';
 	public const MODE_STATIC = 'static';
+
+	/** Reason of a card that nobody has reviewed yet. */
+	public const UNREVIEWED = 'Ещё не проверен — показан без запуска. Галерея запускает только проверенные шорткоды: этот появился на сайте недавно или пришёл из плагина, который ещё не проверяли. Чтобы включить предпросмотр, опишите его в gallery/catalog.json.';
 
 	/**
 	 * Decoded catalog.json.
@@ -136,11 +144,12 @@ final class MCS_Gallery_Catalog {
 
 		$sources = (array) ( self::data()['sources'] ?? array() );
 		$key     = MCS_Gallery_Sources::key_of( $shortcode_tags[ $tag ] ?? null );
-		$spec    = self::spec( $tag, $key );
+		$source  = (array) ( $sources[ $key ] ?? array() );
+		$spec    = self::fail_closed( self::spec( $tag, $key ), ! empty( $source['reviewed'] ) );
 		$entry   = array(
 			'tag'        => $tag,
 			'name'       => (string) ( $spec['name'] ?? '' ),
-			'group'      => self::group_of( $spec, (array) ( $sources[ $key ] ?? array() ) ),
+			'group'      => self::group_of( $spec, $source ),
 			'source'     => MCS_Gallery_Sources::label( $key, $sources ),
 			'kind'       => (string) ( $spec['kind'] ?? '' ),
 			'desc'       => (string) ( $spec['desc'] ?? '' ),
@@ -156,7 +165,23 @@ final class MCS_Gallery_Catalog {
 		if ( '' === $entry['desc'] ) {
 			$entry['desc'] = sprintf( 'Шорткод из «%s». Описания пока нет: пример собран автоматически.', $entry['source'] );
 		}
-		return self::resolve_example( $entry, ! empty( $spec['real'] ), ! empty( $spec['real_only'] ), $fixtures );
+		return self::resolve_example( $entry, (array) ( $spec['requires'] ?? array() ), ! empty( $spec['real'] ), ! empty( $spec['real_only'] ), $fixtures );
+	}
+
+	/**
+	 * A tag nobody has reviewed is described, never run.
+	 *
+	 * @param array{0:array<string,mixed>,1:bool} $found           Hand-written data and whether it marks the tag as reviewed.
+	 * @param bool                                $source_reviewed Whether the tag's whole source is reviewed.
+	 * @return array<string,mixed>
+	 */
+	private static function fail_closed( array $found, bool $source_reviewed ): array {
+		list( $spec, $reviewed ) = $found;
+		if ( ! $reviewed && ! $source_reviewed ) {
+			$spec['mode']   = self::MODE_STATIC;
+			$spec['reason'] = self::UNREVIEWED;
+		}
+		return $spec;
 	}
 
 	/**
@@ -171,30 +196,32 @@ final class MCS_Gallery_Catalog {
 	}
 
 	/**
-	 * Hand-written data for a tag: exact entry, [su_*] generator data or a tag family pattern.
+	 * Hand-written data for a tag — exact entry, [su_*] generator data or a tag family pattern —
+	 * and whether that data marks the tag as reviewed.
 	 *
 	 * @param string $tag Shortcode tag.
 	 * @param string $key Source key.
-	 * @return array<string,mixed>
+	 * @return array{0:array<string,mixed>,1:bool}
 	 */
 	private static function spec( string $tag, string $key ): array {
 		$data = self::data();
 		if ( isset( $data['tags'][ $tag ] ) && is_array( $data['tags'][ $tag ] ) ) {
-			return $data['tags'][ $tag ];
+			return array( $data['tags'][ $tag ], true );
 		}
 		$su = 'manacost-shortcodes' === $key ? MCS_Gallery_Su::shortcode( $tag ) : null;
 		if ( null !== $su ) {
 			$override = (array) ( $data['su'][ (string) ( $su['id'] ?? '' ) ] ?? array() );
-			return MCS_Gallery_Su::spec( $tag, $su, $override );
+			return array( MCS_Gallery_Su::spec( $tag, $su, $override ), true );
 		}
 		foreach ( (array) ( $data['patterns'] ?? array() ) as $pattern ) {
 			if ( isset( $pattern['match'] ) && preg_match( '/' . str_replace( '/', '\/', (string) $pattern['match'] ) . '/', $tag ) ) {
+				$reviewed           = ! empty( $pattern['reviewed'] );
 				$pattern['example'] = str_replace( '{tag}', $tag, (string) ( $pattern['example'] ?? '[{tag}]' ) );
-				unset( $pattern['match'] );
-				return $pattern;
+				unset( $pattern['match'], $pattern['reviewed'] );
+				return array( $pattern, $reviewed );
 			}
 		}
-		return array();
+		return array( array(), false );
 	}
 
 	/**
@@ -223,15 +250,25 @@ final class MCS_Gallery_Catalog {
 
 	/**
 	 * Example with real site data: a real usage when one exists, placeholders filled otherwise.
-	 * A missing value makes the card static with the reason.
+	 * A missing value, or a missing site state the catalog `requires` for a read-only preview,
+	 * makes the card static with the reason.
 	 *
 	 * @param array<string,mixed>  $entry       Card.
+	 * @param mixed[]              $requires    Site data the preview needs besides placeholders.
 	 * @param bool                 $prefer_real Whether a real usage is preferred.
 	 * @param bool                 $real_only   Whether only a real usage makes a working example.
 	 * @param MCS_Gallery_Fixtures $fixtures    Site data.
 	 * @return array<string,mixed>
 	 */
-	private static function resolve_example( array $entry, bool $prefer_real, bool $real_only, MCS_Gallery_Fixtures $fixtures ): array {
+	private static function resolve_example( array $entry, array $requires, bool $prefer_real, bool $real_only, MCS_Gallery_Fixtures $fixtures ): array {
+		$texts = (array) ( self::data()['missing'] ?? array() );
+		foreach ( $requires as $name ) {
+			if ( self::MODE_LIVE === $entry['mode'] && null === $fixtures->value( (string) $name ) ) {
+				$entry['mode']   = self::MODE_STATIC;
+				$entry['reason'] = 'Без предпросмотра: ' . (string) ( $texts[ $name ] ?? $name ) . '.';
+			}
+		}
+
 		$real = $prefer_real ? $fixtures->real( $entry['tag'] ) : null;
 		if ( null !== $real ) {
 			$entry['example'] = $real;
@@ -263,7 +300,6 @@ final class MCS_Gallery_Catalog {
 		);
 
 		if ( $missing && self::MODE_LIVE === $entry['mode'] ) {
-			$texts           = (array) ( self::data()['missing'] ?? array() );
 			$entry['mode']   = self::MODE_STATIC;
 			$entry['reason'] = 'Нет данных для примера: ' . (string) ( $texts[ $missing[0] ] ?? $missing[0] ) . '.';
 		}

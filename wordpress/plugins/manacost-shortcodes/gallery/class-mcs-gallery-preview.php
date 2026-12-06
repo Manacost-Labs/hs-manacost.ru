@@ -14,9 +14,11 @@ defined( 'ABSPATH' ) || exit;
  *
  * Only for users who can edit posts, with a nonce from the gallery. The answer is never
  * cached (no-store, DONOTCACHEPAGE) or indexed (noindex), shows no admin bar, and loads no
- * analytics, advertising or service worker. Inside, a guard stops requests that would write
- * data (votes, copy counters, unlock attempts, forms) and leaving the preview by a link.
+ * analytics, advertising or service worker. On the server the preview writes no post meta and no
+ * option (transients aside). Inside, a guard stops requests that would write data (votes, copy
+ * counters, unlock attempts, forms) and leaving the preview by a link.
  * Each preview is its own request: a fatal error in one shortcode breaks only its card.
+ * Static and not yet reviewed shortcodes are refused with 403 and the reason, like their cards.
  */
 final class MCS_Gallery_Preview {
 
@@ -83,6 +85,7 @@ final class MCS_Gallery_Preview {
 			self::fail( 403, 'Предпросмотр отключён', $entry['reason'] );
 		}
 
+		self::read_only();
 		self::virtual_page( $entry['example'] );
 		self::mute();
 		$result = self::render( $entry['example'] );
@@ -165,6 +168,30 @@ final class MCS_Gallery_Preview {
 		$wp_query->queried_object_id = 0;
 		$post                        = $virtual; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The preview is a virtual page.
 		setup_postdata( $virtual );
+	}
+
+	/**
+	 * While the preview runs, post meta and options keep their stored values: tagDiv blocks, for
+	 * example, save a view counter of 0 for every post they show that has none. Transients may
+	 * change, they are caches.
+	 */
+	private static function read_only(): void {
+		foreach ( array( 'add_post_metadata', 'update_post_metadata', 'delete_post_metadata' ) as $hook ) {
+			add_filter( $hook, '__return_false', PHP_INT_MAX );
+		}
+		add_filter( 'pre_update_option', array( self::class, 'keep_option' ), PHP_INT_MAX, 3 );
+	}
+
+	/**
+	 * Filter: the stored value of an option, so update_option() writes nothing.
+	 *
+	 * @param mixed  $value     New value.
+	 * @param string $option    Option name.
+	 * @param mixed  $old_value Stored value.
+	 * @return mixed
+	 */
+	public static function keep_option( $value, $option, $old_value ) {
+		return 1 === preg_match( '/^_(?:site_)?transient_/', (string) $option ) ? $value : $old_value;
 	}
 
 	/** Remove what would count a visit, show an ad or install something in the browser. */

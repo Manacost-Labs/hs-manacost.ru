@@ -1,6 +1,8 @@
-// «Шорткоды → Все шорткоды» in a real browser: every registered shortcode listed, unsafe ones never
-// executed, live previews per group without errors, search/filters in the URL, copy, replay,
-// a writer without manage_options, phone width, and the preview endpoint closed to guests and caches.
+// «Шорткоды → Все шорткоды» in a real browser: every registered shortcode listed, unsafe and
+// unreviewed ones never executed, every live preview rendered without errors, no unpublished or
+// hidden data in the gallery or any preview, search/filters in the URL, copy, replay, a writer
+// without manage_options, a subscriber refused, phone width, and the preview endpoint closed to
+// guests and caches.
 import { chromium } from 'playwright';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -19,27 +21,54 @@ const browser = await chromium.launch({ headless: true });
 // Requests that fail only because the disposable stack has no internet (players, maps, fonts).
 // The meta charts read the public Data API from the browser; it allows only the site's own origins.
 const external = text => /Failed to load resource|net::ERR_|ERR_NAME_NOT_RESOLVED|blocked by CORS policy|youtube|vimeo|google|gstatic|placehold\.co|qrserver|api\.kolodahearthstone\.com/i.test(text);
+// Messages raised by third-party scripts inside a preview (the YouTube and Vimeo players warn
+// about permissions of nested frames). An error without a source counts as the site's own.
+const thirdParty = url => /^https?:/.test(url) && !url.startsWith(base);
 
-async function login(user, password, width = 1440, height = 1000) {
+// Logging in lands on the gallery, not the dashboard: the dashboard writes a Quick Draft post,
+// and the suite proves that nothing is written while the gallery runs.
+async function login(user, password, width = 1440, height = 1000, landing = gallery) {
   const context = await browser.newContext({ viewport: { width, height }, locale: 'ru-RU' });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
   context.setDefaultTimeout(90000);
   const page = await context.newPage();
   page.on('console', message => {
     if (message.type() === 'error') {
-      (external(message.text()) ? report.external : report.consoleErrors).push(`${width} ${message.location().url.slice(0, 120)}: ${message.text().slice(0, 240)}`);
+      const url = message.location().url || '';
+      (external(message.text()) || thirdParty(url) ? report.external : report.consoleErrors).push(`${width} ${url.slice(0, 120)}: ${message.text().slice(0, 240)}`);
     }
   });
-  page.on('pageerror', error => report.consoleErrors.push(`${width} pageerror: ${error.message.slice(0, 240)}`));
-  await page.goto(`${base}/wp-login.php`);
+  page.on('pageerror', error => {
+    const source = (String(error.stack || '').match(/https?:\/\/[^\s)]+/) || [''])[0];
+    (thirdParty(source) ? report.external : report.consoleErrors).push(`${width} pageerror: ${error.message.slice(0, 200)} at ${source.slice(0, 160) || '(no source)'}`);
+  });
+  await page.goto(`${base}/wp-login.php?redirect_to=${encodeURIComponent(landing)}`);
   await page.locator('#user_login').fill(user);
   await page.locator('#user_pass').fill(password);
   await page.locator('#wp-submit').click();
-  await page.waitForURL(/\/wp-admin\//);
+  await page.waitForURL(url => !url.pathname.endsWith('/wp-login.php'));
   return { context, page };
 }
 
 const card = (page, tag) => page.locator(`.mcs-card[data-tag="${tag}"]`);
+
+// Files, codes and texts of drafts, scheduled and private posts, a paid part, a hidden deck and a
+// menu no location shows: none may reach an example or a preview.
+const secrets = fixture.secrets;
+assert.ok(secrets.files.length >= 4 && secrets.ids.length >= 4 && secrets.texts.length >= 3, 'Secret fixture missing');
+function assertNoSecrets(html, where) {
+  for (const marker of [...secrets.files, ...secrets.texts]) {
+    assert.ok(!html.includes(marker), `${where} shows «${marker}» from unpublished or hidden data`);
+  }
+}
+// IDs as examples use them: ids="…", source="media: …", image="…", attachment_…, id="…", p="…".
+function assertNoSecretIds(code, where) {
+  for (const match of code.matchAll(/(?:\b(?:ids|image|image_id|id|p)="|media:\s*|attachment_)([\d,\s]+)/g)) {
+    for (const id of match[1].split(',').map(value => Number(value.trim())).filter(Boolean)) {
+      assert.ok(!secrets.ids.includes(id), `${where} uses ID ${id} of unpublished or hidden data`);
+    }
+  }
+}
 
 // Presentation screenshots without the disposable stack's licence, update and plugin notices.
 async function shot(page, path, target = page) {
@@ -80,7 +109,18 @@ const unsafe = [
   const html = await page.content();
   assert.doesNotMatch(html, /Fatal error|Warning:|Parse error/, 'PHP error on the gallery page');
   assert.ok(!html.includes('AAECAZ8FBPaidSecret'), 'A code behind a VIP lock became an example');
-  check('gallery page renders without PHP errors and without paid content');
+  assertNoSecrets(html, 'Gallery page');
+  for (const code of await page.$$eval('.mcs-card__code', nodes => nodes.map(node => node.textContent))) {
+    assertNoSecretIds(code, `Example ${code.slice(0, 60)}`);
+  }
+  for (const id of fixture.images) {
+    assert.match(html, new RegExp(`(?:ids|image)="[^"]*\\b${id}\\b|media: [^"]*\\b${id}\\b`), `Public picture ${id} is not used by any example`);
+  }
+  check('gallery page renders without PHP errors, paid content or unpublished/hidden files, decks and menus');
+  if (registered.has('su_menu') && await card(page, 'su_menu').getAttribute('data-mode') === 'live') {
+    assert.match(await card(page, 'su_menu').locator('.mcs-card__code').textContent(), new RegExp(`name="${fixture.menu}"`));
+    check('[su_menu] uses the menu the theme shows');
+  }
 
   // Every registered shortcode has exactly one card.
   const tags = await page.$$eval('.mcs-card', cards => cards.map(node => node.dataset.tag));
@@ -101,31 +141,25 @@ const unsafe = [
     assert.ok((await card(page, tag).locator('.mcs-card__reason').textContent()).trim().length > 10, `[${tag}] has no reason`);
   }
   check(`unsafe shortcodes static with a reason: ${unsafe.join(', ')}`);
+
+  // A shortcode nobody reviewed is described, never run.
+  const probe = card(page, 'mcs_unreviewed_probe');
+  assert.equal(await probe.getAttribute('data-mode'), 'static', 'An unreviewed shortcode is live');
+  assert.equal(await probe.locator('.mcs-frame, iframe').count(), 0);
+  assert.match(await probe.locator('.mcs-card__reason').textContent(), /Ещё не проверен — показан без запуска/);
+  check('unreviewed shortcode: static with «Ещё не проверен — показан без запуска»');
+  // The fixture fills the Arena feed, so its card runs and the sweep proves it only reads.
+  for (const tag of ['hs_arena_decks', 'manacost_arena_decks'].filter(name => registered.has(name))) {
+    assert.equal(await card(page, tag).getAttribute('data-mode'), 'live', `[${tag}] is static although the Arena feed has decks`);
+  }
   const vip = await card(page, 'vip_locker').locator('.mcs-card__code').textContent();
   assert.match(vip, /Демонстрационный текст/, 'VIP example must hold a dummy body');
   check('vip_locker example holds only a dummy body');
 
   await shot(page, `${shots}/gallery-1440.png`);
 
-  // Sample of live previews in every group.
-  const groups = await page.$$eval('.mcs-group', sections => sections.map(section => ({
-    group: section.dataset.group,
-    live: [...section.querySelectorAll('.mcs-card[data-mode="live"]')].map(node => node.dataset.tag),
-  })));
-  for (const { group, live } of groups) {
-    for (const tag of live.slice(0, 2)) {
-      await waitPreview(page, tag);
-    }
-    check(`group ${group}: previews ${live.slice(0, 2).join(', ') || '(none live)'} loaded`);
-  }
-  for (const tag of ['su_spoiler', 'su_tabs', 'su_image_carousel', 'su_countdown', 'hs_card', 'hs_deck', 'spoiler', 'vip_locker', 'gallery', 'td_block_1', 'tdm_block_counter', 'khs_poll']) {
-    if (registered.has(tag) && await card(page, tag).getAttribute('data-mode') === 'live') {
-      await waitPreview(page, tag);
-    }
-  }
-  check('previews of key shortcodes loaded');
-
   // A spoiler opens inside its preview with the site's own script.
+  await waitPreview(page, 'su_spoiler');
   const spoilerFrame = page.frameLocator('.mcs-card[data-tag="su_spoiler"] iframe');
   await spoilerFrame.locator('.su-spoiler-title').click();
   await assert.doesNotReject(spoilerFrame.locator('.su-spoiler:not(.su-spoiler-closed)').waitFor({ timeout: 10000 }));
@@ -214,7 +248,12 @@ const unsafe = [
   assert.match(await staticPreview.text(), /Предпросмотр отключён/);
   const unknown = await page.request.get(previewUrl.replace(/mcs_sc_preview=[^&]+/, 'mcs_sc_preview=no_such_tag_here'));
   assert.equal(unknown.status(), 404);
-  check('preview endpoint: no-store/private, noindex, CSP, no admin bar or trackers; bad nonce 403, static 403, unknown 404');
+  const unreviewed = await page.request.get(previewUrl.replace(/mcs_sc_preview=[^&]+/, 'mcs_sc_preview=mcs_unreviewed_probe'));
+  assert.equal(unreviewed.status(), 403);
+  const unreviewedBody = await unreviewed.text();
+  assert.match(unreviewedBody, /Ещё не проверен — показан без запуска/);
+  assert.ok(!unreviewedBody.includes('mcs-unreviewed-probe-output'), 'The unreviewed shortcode ran');
+  check('preview endpoint: no-store/private, noindex, CSP, no admin bar or trackers; bad nonce 403, static 403, unreviewed 403 with reason, unknown 404');
 
   // Inside a preview, a vote is not sent and a link does not navigate.
   if (registered.has('khs_poll')) {
@@ -245,6 +284,28 @@ const unsafe = [
     check('a link inside a preview does not navigate');
   }
 
+  // Every live card renders in its preview without an error and shows no unpublished or hidden
+  // data. A checked preview is unloaded, so hundreds of theme pages do not pile up in memory.
+  await page.goto(gallery);
+  const live = await page.$$eval('.mcs-group', sections => sections.map(section => ({
+    group: section.dataset.group,
+    tags: [...section.querySelectorAll('.mcs-card[data-mode="live"]')].map(node => node.dataset.tag),
+  })));
+  const sweepStarted = Date.now();
+  for (const { group, tags: groupTags } of live) {
+    for (const tag of groupTags) {
+      await waitPreview(page, tag);
+      const frame = await (await card(page, tag).locator('iframe').elementHandle()).contentFrame();
+      assertNoSecrets(await frame.content(), `Preview of [${tag}]`);
+      await card(page, tag).locator('iframe').evaluate(node => { node.src = 'about:blank'; });
+    }
+    check(`group ${group}: all ${groupTags.length} live previews rendered without errors or hidden data`);
+  }
+  const rendered = Object.keys(report.previews).length;
+  assert.equal(rendered, live.reduce((sum, entry) => sum + entry.tags.length, 0));
+  report.sweepMs = Date.now() - sweepStarted;
+  check(`every live preview rendered: ${rendered} in ${Math.round(report.sweepMs / 1000)} s`);
+
   // Performance of the gallery page: five warm samples of the server answer.
   const samples = [];
   for (let index = 0; index < 5; index++) {
@@ -271,6 +332,23 @@ const unsafe = [
   const admin = await page.goto(gallery);
   assert.match(page.url(), /wp-login\.php/, `Guest reached the gallery: ${admin.status()}`);
   check('guest: preview 403 with no-store/noindex, gallery redirects to login');
+  await context.close();
+}
+
+// ---------- Subscriber: logged in, still refused ----------
+{
+  assert.ok(fixture.subscriber.password, 'Subscriber fixture missing');
+  // Lands on the front page: any wp-admin screen would let Shortcodes Ultimate switch its unsafe
+  // features off for the whole site (its own admin_init rule for users who cannot insert
+  // shortcodes), a write the gallery has nothing to do with.
+  const { context, page } = await login(fixture.subscriber.login, fixture.subscriber.password, 1440, 1000, `${base}/`);
+  const answer = await page.request.get(`${base}/?mcs_sc_preview=su_spoiler&mcs_nonce=0123456789`);
+  assert.equal(answer.status(), 403);
+  const body = await answer.text();
+  assert.match(body, /Нет доступа/, 'The subscriber was refused for another reason than the capability');
+  assert.ok(!body.includes('su-spoiler'));
+  assert.match(answer.headers()['cache-control'], /no-store/);
+  check('subscriber: preview 403 «Нет доступа»');
   await context.close();
 }
 
