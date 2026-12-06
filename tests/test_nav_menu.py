@@ -41,7 +41,13 @@ class NavMenuTest(unittest.TestCase):
     def test_closed_sheet_state_does_not_wait_for_page_load(self):
         self.assertIn("body #td-mobile-nav {\n\t\topacity: 0;\n\t\tpointer-events: none;", CSS)
         self.assertIn("body.td-js-loaded:not(.td-menu-mob-open-menu) #td-mobile-nav {\n\t\tvisibility: hidden !important;", CSS)
-        self.assertNotIn(":focus-within", CSS)
+        # A mouse/Ctrl-click leaves its link focused; :focus-within alone kept that panel stuck open. Every
+        # :focus-within rule applies in keyboard mode only (hs-nav-kbd, cleared by any pointer press).
+        css = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+        within = [p.strip() for sel in re.findall(r"([^{}]+)\{", css) for p in sel.split(",") if ":focus-within" in p]
+        self.assertTrue(within)
+        for part in within:
+            self.assertTrue(part.startswith(".hs-nav-kbd .td-header-wrap .td-header-menu-wrap .sf-menu "), part)
 
     def test_mobile_sheet_opens_fast_without_pinning_the_page(self):
         # Content must arrive with the sheet (no long stagger) and the page must not be re-laid out as fixed.
@@ -72,7 +78,7 @@ class NavMenuTest(unittest.TestCase):
         panel = desktop.split(".sf-menu > li.hs-nav-pics > ul.sub-menu {", 1)[1].split("}", 1)[0]
         for rule in ("inline-size: 760px !important;", "left: 50% !important;", "transform: translateX(-50%);", "grid-template-columns: 268px repeat(2, minmax(0, 1fr));", "grid-template-rows: auto;", "grid-auto-rows: 1fr;", "grid-auto-flow: row dense;"):
             self.assertIn(rule, panel)
-        self.assertIn(".sf-menu > li.hs-nav-pics:hover > ul.sub-menu,\n\t.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics:has(:focus-visible) > ul.sub-menu {\n\t\tdisplay: grid !important;", desktop)
+        self.assertIn(".sf-menu > li.hs-nav-pics:hover > ul.sub-menu,\n\t.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics:has(:focus-visible) > ul.sub-menu,\n\t.hs-nav-kbd .td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics:focus-within > ul.sub-menu {\n\t\tdisplay: grid !important;", desktop)
         self.assertRegex(desktop, r"li\.hs-nav-heading:has\(\+ li\.hs-nav-pic\) \{\s*grid-column: 2 / -1;\s*grid-row: 1;")
         self.assertRegex(desktop, r"> ul\.sub-menu > li\.hs-nav-pic \{\s*grid-column: 2;\s*grid-row: span 2;")
         self.assertRegex(desktop, r"li\.hs-nav-pic:nth-child\(even of \.hs-nav-pic\) \{\s*grid-column: 3;")
@@ -122,7 +128,7 @@ class NavMenuTest(unittest.TestCase):
         desktop = CSS.split("@media (min-width: 1019px) {", 1)[1].split("\n}\n", 1)[0]
         self.assertIn(".sf-menu:hover > li.sfHover:not(:hover) > ul.sub-menu {\n\t\tdisplay: none !important;", desktop)
         # The fade also runs on :hover (top level only), so sfHover arriving later does not replay it.
-        self.assertIn(".sf-menu > li:hover > ul.sub-menu,\n\t.td-header-wrap .td-header-menu-wrap .sf-menu li.sfHover > ul.sub-menu,\n\t.td-header-wrap .td-header-menu-wrap .sf-menu li:has(:focus-visible) > ul.sub-menu {\n\t\tanimation: hsn-drop 0.12s ease-out both;", desktop)
+        self.assertIn(".sf-menu > li:hover > ul.sub-menu,\n\t.td-header-wrap .td-header-menu-wrap .sf-menu li.sfHover > ul.sub-menu,\n\t.td-header-wrap .td-header-menu-wrap .sf-menu li:has(:focus-visible) > ul.sub-menu,\n\t.hs-nav-kbd .td-header-wrap .td-header-menu-wrap .sf-menu li:focus-within > ul.sub-menu {\n\t\tanimation: hsn-drop 0.12s ease-out both;", desktop)
 
     def test_header_script_toggles_the_menu_and_the_phone_sticky_bar(self):
         # Fake-DOM behaviour test: early menu toggle, no jump to the top, whole-bar reveal on any scroll up.
@@ -132,6 +138,31 @@ class NavMenuTest(unittest.TestCase):
         result = subprocess.run(["node", "tests/fixtures/nav_header.cjs"], cwd=ROOT, capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(result.stdout.strip(), "PASS")
+
+    def test_keyboard_keeps_a_dropdown_open_while_focus_moves_inside_it(self):
+        # :has(:focus-visible) is false for a moment while focus moves from the item into its panel (the old link is
+        # blurred, the new one not yet focused), so the panel was display:none exactly when the browser checked the
+        # next link, and Tab skipped every dropdown link. :focus-within stays on the common ancestor during the move;
+        # it is gated by hs-nav-kbd (set by header.js on Tab) so a clicked link left focused does not hold a panel.
+        css = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+        # Every rule that opens, animates or stills a panel on :has(:focus-visible) carries its twin in the same rule.
+        opening = 0
+        for sel in re.findall(r"([^{}]+)\{", css):
+            parts = [p.strip() for p in sel.split(",")]
+            for part in parts:
+                if part.startswith(".td-header-wrap .td-header-menu-wrap .sf-menu") and part.endswith(":has(:focus-visible) > ul.sub-menu"):
+                    opening += 1
+                    twin = ".hs-nav-kbd " + part.replace(":has(:focus-visible) > ul.sub-menu", ":focus-within > ul.sub-menu")
+                    self.assertIn(twin, parts, "No keyboard-mode twin in the same rule as " + part)
+        self.assertGreaterEqual(opening, 6)
+        blocks = [b.split("}", 1)[0] for b in css.split(".hs-nav-kbd .td-header-wrap .td-header-menu-wrap .sf-menu li:focus-within > ul.sub-menu {")[1:]]
+        self.assertTrue(any(all(r in b for r in ("display: block !important;", "visibility: visible;", "opacity: 1;")) for b in blocks), blocks)
+        # The fade also stays on while focus moves inside, so it does not replay on every Tab.
+        self.assertTrue(any("animation: hsn-drop" in b for b in blocks), blocks)
+        js = (PLUGIN / "header.js").read_text(encoding="utf-8")
+        self.assertIn("'Tab' === e.key", js)
+        self.assertIn("classList.add('hs-nav-kbd')", js)
+        self.assertIn("addEventListener('pointerdown'", js)
 
     def test_header_script_is_inlined_first_in_head(self):
         php = (ROOT / "wordpress/mu-plugins/hs-manacost-nav-menu.php").read_text(encoding="utf-8")

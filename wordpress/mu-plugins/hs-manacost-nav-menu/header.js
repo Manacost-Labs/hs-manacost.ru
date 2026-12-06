@@ -1,5 +1,5 @@
 /*
- * Mobile header behaviour, inlined at the top of <head> so it works before the theme's scripts run.
+ * Header behaviour, inlined at the top of <head> so it works before the theme's scripts run.
  *
  * Menu toggle: the theme binds its open/close handler on DOM ready, after every deferred script, so a tap while
  * the page was still loading did nothing; the toggle is also an href="#" link that jumped the page to the top.
@@ -11,6 +11,18 @@
  * hsSmartSnap; any scroll up then shows the whole bar at once, scrolling down tucks it away (`hs-hdr-away`).
  */
 (function (w, d) {
+	// Keyboard mode for the desktop dropdowns (nav-menu.css: .hs-nav-kbd … li:focus-within keeps a panel open while
+	// focus moves through it). Tab turns it on, any pointer press turns it off. Capture phase, so a theme handler that
+	// stops the event cannot skip it.
+	d.addEventListener('keydown', function (e) {
+		if ('Tab' === e.key) {
+			d.documentElement.classList.add('hs-nav-kbd');
+		}
+	}, true);
+	d.addEventListener('pointerdown', function () {
+		d.documentElement.classList.remove('hs-nav-kbd');
+	}, true);
+
 	d.addEventListener('click', function (e) {
 		var t = e.target.closest && e.target.closest('#td-top-mobile-toggle a, #td-top-mobile-toggle span, .td-mobile-close span');
 		if (!t) {

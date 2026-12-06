@@ -205,16 +205,27 @@
 
 	.td-header-wrap .td-header-menu-wrap .sf-menu > li:hover > ul.sub-menu,
 	.td-header-wrap .td-header-menu-wrap .sf-menu li.sfHover > ul.sub-menu,
-	.td-header-wrap .td-header-menu-wrap .sf-menu li:has(:focus-visible) > ul.sub-menu {
+	.td-header-wrap .td-header-menu-wrap .sf-menu li:has(:focus-visible) > ul.sub-menu,
+	.hs-nav-kbd .td-header-wrap .td-header-menu-wrap .sf-menu li:focus-within > ul.sub-menu {
 		animation: hsn-drop 0.12s ease-out both;
 	}
 
-	/* Keyboard users open dropdowns too. */
-	.td-header-wrap .td-header-menu-wrap .sf-menu li:has(:focus-visible) > ul.sub-menu {
+	/*
+	 * Keyboard users open dropdowns too. :has(:focus-visible) alone is false for a moment while focus moves from the
+	 * item into its panel (the old link is blurred, the new one not yet focused): the panel was display:none exactly
+	 * when the browser checked the next link, so Tab skipped every dropdown link. :focus-within stays set on the
+	 * item during that move. It applies in keyboard mode only (hs-nav-kbd, set by header.js on Tab and cleared by
+	 * any pointer press), so a link clicked and left focused does not hold its panel open. Visibility and opacity
+	 * cover themes that hide closed panels with them instead of display.
+	 */
+	.td-header-wrap .td-header-menu-wrap .sf-menu li:has(:focus-visible) > ul.sub-menu,
+	.hs-nav-kbd .td-header-wrap .td-header-menu-wrap .sf-menu li:focus-within > ul.sub-menu {
 		display: block !important;
 		top: auto;
 		left: 0;
 		z-index: 99;
+		visibility: visible;
+		opacity: 1;
 	}
 
 	.td-header-wrap .td-header-menu-wrap .sf-menu > li:not(.td-mega-menu) .sub-menu li > a {
@@ -256,7 +267,8 @@
 
 	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-mega.sfHover > ul.sub-menu,
 	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-mega:hover > ul.sub-menu,
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-mega:has(:focus-visible) > ul.sub-menu {
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-mega:has(:focus-visible) > ul.sub-menu,
+	.hs-nav-kbd .td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-mega:focus-within > ul.sub-menu {
 		display: grid !important;
 	}
 
@@ -322,7 +334,8 @@
 
 	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest.sfHover > ul.sub-menu,
 	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest:hover > ul.sub-menu,
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest:has(:focus-visible) > ul.sub-menu {
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest:has(:focus-visible) > ul.sub-menu,
+	.hs-nav-kbd .td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest:focus-within > ul.sub-menu {
 		display: grid !important;
 	}
 
@@ -411,7 +424,8 @@
 
 	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics.sfHover > ul.sub-menu,
 	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics:hover > ul.sub-menu,
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics:has(:focus-visible) > ul.sub-menu {
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics:has(:focus-visible) > ul.sub-menu,
+	.hs-nav-kbd .td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics:focus-within > ul.sub-menu {
 		display: grid !important;
 	}
 
@@ -1095,7 +1109,8 @@
 	#td-mobile-nav .td-mobile-main-menu li.td-sub-menu-open > .sub-menu > li,
 	.td-header-wrap .td-header-menu-wrap .sf-menu > li:hover > ul.sub-menu,
 	.td-header-wrap .td-header-menu-wrap .sf-menu li.sfHover > ul.sub-menu,
-	.td-header-wrap .td-header-menu-wrap .sf-menu li:has(:focus-visible) > ul.sub-menu {
+	.td-header-wrap .td-header-menu-wrap .sf-menu li:has(:focus-visible) > ul.sub-menu,
+	.hs-nav-kbd .td-header-wrap .td-header-menu-wrap .sf-menu li:focus-within > ul.sub-menu {
 		animation: none !important;
 	}
 
