@@ -80,6 +80,16 @@
       "checks": ["make code-quality", "make contracts", "bash ops/integration/jobs.sh", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-old-guide-layout.php", "wordpress/mu-plugins/hs-old-guide-layout/**", "tests/test_old_guide_layout.py", "tests/fixtures/old_guide_layout.php"],
+      "owner": "archive-guide-layout",
+      "classified": true,
+      "risk": "low",
+      "surfaces": ["frontend", "layout", "responsive-ui", "accessibility", "cache"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-responsive-experience", "wordpress-accessibility", "wp-plugin-development"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_old_guide_layout", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-manacost-about.php", "wordpress/mu-plugins/hs-manacost-about/**", "tests/test_about.py", "tests/fixtures/about.php"],
       "owner": "public-about-page",
       "classified": true,

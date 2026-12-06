@@ -1,0 +1,308 @@
+/* Scoped layout and 1-click deck copy button for migrated archive guides (.hsog). */
+.hsog::after {
+	content: "";
+	display: block;
+	clear: both;
+}
+
+.hsog img {
+	max-width: 100%;
+	height: auto;
+}
+
+.hsog .hsog-center-img {
+	display: block !important;
+	margin: 14px auto !important;
+	max-width: 100% !important;
+	height: auto !important;
+}
+
+.hsog .hsog-banner {
+	display: block !important;
+	width: 520px;
+	max-width: 100% !important;
+	height: auto !important;
+	margin: 26px auto 14px !important;
+}
+
+.hsog .hsog-subbanner {
+	display: block !important;
+	width: 460px;
+	max-width: 100% !important;
+	height: auto !important;
+	margin: 22px auto 12px !important;
+}
+
+.hsog .hsog-matchup {
+	display: block !important;
+	width: 290px;
+	max-width: 100% !important;
+	height: auto !important;
+	margin: 20px auto 10px !important;
+}
+
+.hsog .hsog-deck-title {
+	text-align: center;
+	font-weight: 700;
+	font-size: 1.08em;
+	margin: 18px 0 8px;
+}
+
+.hsog .hsog-deck-img {
+	display: block !important;
+	width: 450px;
+	max-width: 100% !important;
+	height: auto !important;
+	margin: 0 auto 10px !important;
+	border-radius: 6px;
+}
+
+.hsog .hsog-card-row {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	align-items: flex-start;
+	gap: 14px;
+	margin: 16px 0;
+}
+
+.hsog .hsog-card-row a {
+	display: inline-block;
+	line-height: 0;
+}
+
+.hsog .hsog-card-row img {
+	display: inline-block !important;
+	width: 195px;
+	max-width: 100% !important;
+	height: auto !important;
+	margin: 0 !important;
+}
+
+.hsog .hsog-float-right {
+	float: right;
+	width: 180px;
+	max-width: 42% !important;
+	height: auto !important;
+	margin: 2px 0 12px 18px !important;
+}
+
+.hsog .hsog-float-left {
+	float: left;
+	width: 180px;
+	max-width: 42% !important;
+	height: auto !important;
+	margin: 2px 18px 12px 0 !important;
+}
+
+.hsog .hsog-clear {
+	clear: both;
+}
+
+.hsog .hsog-badge {
+	display: inline-block;
+	background: #1668b3;
+	color: #fff;
+	font-weight: 700;
+	padding: 5px 14px;
+	border-radius: 6px;
+	line-height: 1.35;
+}
+
+.hsog .hsog-well {
+	background: #ebe2d0;
+	border: 1px solid #d5c7ad;
+	border-radius: 8px;
+	padding: 14px 18px;
+	margin: 16px 0;
+}
+
+.hsog .hsog-well p:last-child,
+.hsog .hsog-well ul:last-child {
+	margin-bottom: 0;
+}
+
+.hsog .hsog-hint {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	background: #e6d4c2;
+	border: 1px solid #9d8d7f;
+	border-radius: 8px;
+	padding: 12px 16px;
+	margin: 16px 0;
+}
+
+.hsog .hsog-hint-img {
+	flex: 0 0 auto;
+	width: 140px;
+	max-width: 100% !important;
+	height: auto !important;
+	margin: 0 !important;
+	border-radius: 5px;
+	display: block !important;
+}
+
+.hsog .hsog-hint-text {
+	margin: 0;
+	font-size: 0.96em;
+	line-height: 1.45;
+}
+
+.hsog .hsog-list {
+	list-style: none !important;
+	padding-left: 0 !important;
+	margin: 10px 0 14px !important;
+}
+
+.hsog .hsog-list > li {
+	list-style: none !important;
+	margin: 0 0 8px !important;
+	padding-left: 0 !important;
+}
+
+.hsog .hsog-list-item {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+}
+
+.hsog .hsog-list-icon {
+	flex: 0 0 auto;
+	display: inline-block !important;
+	width: 13px !important;
+	height: auto !important;
+	margin: 6px 0 0 !important;
+}
+
+.hsog .hsog-list-icon--lg {
+	width: 22px !important;
+	margin-top: 2px !important;
+}
+
+.hsog .hsog-list-body {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.hsog .hsog-sublist {
+	list-style: none !important;
+	padding-left: 22px !important;
+	margin: 4px 0 6px !important;
+}
+
+.hsog .hsog-sublist > li {
+	list-style: none !important;
+	margin: 0 0 4px !important;
+}
+
+.hsog .hsog-sep {
+	display: block !important;
+	margin: 20px auto !important;
+	max-width: 100% !important;
+	height: auto !important;
+}
+
+.hsog .hsog-top-link {
+	text-align: right;
+	font-size: 0.9em;
+	margin: 8px 0 14px;
+	clear: both;
+}
+
+.hsog-copy-wrap {
+	display: block;
+	text-align: center;
+	margin: 8px 0 18px;
+}
+
+.hsog-copy-btn {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	border-radius: 8px;
+	cursor: pointer;
+	line-height: 0;
+	transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.hsog-copy-btn:hover {
+	transform: translateY(-1px);
+	filter: brightness(1.06);
+}
+
+.hsog-copy-btn:active {
+	transform: translateY(0) scale(0.98);
+}
+
+.hsog-copy-btn:focus-visible {
+	outline: 3px solid #1668b3;
+	outline-offset: 3px;
+}
+
+.hsog-copy-img {
+	display: block !important;
+	margin: 0 !important;
+	max-width: 100% !important;
+	height: auto !important;
+	border-radius: 6px;
+	box-shadow: 0 2px 8px rgba(34, 24, 14, 0.25);
+}
+
+.hsog-copy-btn--text {
+	padding: 10px 18px;
+	background: #2f6c47;
+	color: #fff;
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+.hsog-copy-toast {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 4px 10px;
+	border-radius: 6px;
+	background: rgba(20, 108, 67, 0.94);
+	color: #fff;
+	font-size: 13px;
+	font-weight: 700;
+	line-height: 1.2;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.16s ease;
+}
+
+.hsog-copy-btn.is-copied .hsog-copy-toast {
+	opacity: 1;
+}
+
+.hsog-copy-btn.is-error .hsog-copy-toast {
+	opacity: 1;
+	background: rgba(166, 40, 40, 0.94);
+}
+
+@media (max-width: 560px) {
+	.hsog .hsog-float-right,
+	.hsog .hsog-float-left {
+		float: none;
+		display: block !important;
+		margin: 12px auto !important;
+		max-width: 220px !important;
+	}
+
+	.hsog .hsog-hint {
+		flex-direction: column;
+		text-align: center;
+	}
+
+	.hsog .hsog-card-row img {
+		width: 150px;
+	}
+}
