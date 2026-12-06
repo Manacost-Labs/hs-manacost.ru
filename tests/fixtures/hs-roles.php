@@ -55,9 +55,23 @@ $GLOBALS['current'] = 0;
 $GLOBALS['can']     = array();
 $GLOBALS['types']   = array();
 $GLOBALS['filters'] = array();
+$GLOBALS['options'] = array(
+	'default_role'       => 'subscriber',
+	'users_can_register' => '0',
+);
+$GLOBALS['env']     = 'production';
 function wp_roles() { return $GLOBALS['roles']; }
-function update_option( $key, $value ) { $GLOBALS['roles']->writes++; return true; }
-function get_option( $key, $default = false ) { return 'default_role' === $key ? 'subscriber' : $default; }
+function wp_get_environment_type() { return $GLOBALS['env']; }
+function update_option( $key, $value, $autoload = null ) {
+	$GLOBALS['options'][ $key ] = $value;
+	$GLOBALS['roles']->writes++;
+	return true;
+}
+function delete_option( $key ) {
+	unset( $GLOBALS['options'][ $key ] );
+	return true;
+}
+function get_option( $key, $default = false ) { return array_key_exists( $key, $GLOBALS['options'] ) ? $GLOBALS['options'][ $key ] : $default; }
 function is_multisite() { return false; }
 function is_super_admin( $id ) { return false; }
 function get_post_types( $args, $output ) { return array(); }
@@ -151,8 +165,14 @@ check( array( 'read' => true, 'upload_files' => true, 'view_reports' => true ) =
 check( 'Занятая' === $roles->roles['busy']['name'] && $roles->writes === $writes + 1, 'Rename and capabilities in one option write' );
 
 // 6. Deletion rules.
-check( '' !== HS_Roles_Store::delete_blocker( 'author' ), 'Built-in role is kept' );
-check( '' !== HS_Roles_Store::delete_blocker( 'subscriber' ), 'Default role is kept' );
+$roles->roles['teamplanner_publisher'] = array( 'name' => 'TeamPlanner', 'capabilities' => array( 'read' => true ) );
+check( '' !== HS_Roles_Store::delete_blocker( 'administrator' ), 'Administrator is protected' );
+check( '' !== HS_Roles_Store::delete_blocker( 'author' ), 'Author is protected' );
+check( '' !== HS_Roles_Store::delete_blocker( 'teamplanner_publisher' ), 'TeamPlanner is protected even with 0 users' );
+check( '' === HS_Roles_Store::delete_blocker( 'subscriber' ), 'Default role can be removed when open registration is disabled' );
+$GLOBALS['options']['users_can_register'] = '1';
+check( '' !== HS_Roles_Store::delete_blocker( 'subscriber' ), 'Default role is kept when open registration is enabled' );
+$GLOBALS['options']['users_can_register'] = '0';
 check( str_contains( HS_Roles_Store::delete_blocker( 'busy' ), '2' ), 'Role with users is kept' );
 check( '' === HS_Roles_Store::delete_blocker( 'manager' ), 'Empty own role can be deleted' );
 
@@ -186,8 +206,13 @@ $verdicts = array(
 	array( 'post.php', array( 'post' => '5', 'action' => 'trash' ), 'deny' ),
 	array( 'upload.php', array( 'mode' => 'grid' ), 'allow' ),
 	array( 'upload.php', array( 'action' => 'delete' ), 'deny' ),
-	array( 'upload.php', array( 'page' => 'hs-media-favorites' ), 'deny' ),
+	array( 'upload.php', array( 'page' => 'hs-media-favorites' ), 'allow' ),
+	array( 'upload.php', array( 'page' => 'hs-media-favorites', 'action' => 'delete' ), 'deny' ),
+	array( 'upload.php', array( 'page' => 'media-favorites' ), 'deny' ),
 	array( 'profile.php', array(), 'allow' ),
+	array( 'profile.php', array( 'page' => 'hs-author-profile' ), 'allow' ),
+	array( 'profile.php', array( 'page' => 'hs-editor-stats' ), 'allow' ),
+	array( 'profile.php', array( 'page' => 'hs-roles' ), 'deny' ),
 	array( 'admin.php', array( 'page' => 'shortcodes-ultimate' ), 'allow' ),
 	array( 'admin.php', array( 'page' => 'unified-hs-plugins' ), 'deny' ),
 	array( 'admin.php', array(), 'deny' ),
@@ -256,7 +281,8 @@ $GLOBALS['can'] = array();
 $GLOBALS['current'] = 0;
 check( null === HS_Roles_Feed::guard_write( null, 10, '_hide_from_feed', '0' ), 'Cron and WP-CLI without a user keep their behaviour' );
 
-// 12. Migration: defaults written once, and the signed-in user sees them in the same request.
+// 12. Migration: local environment applies v1 defaults without auto-pruning core fixture roles.
+$GLOBALS['env']     = 'local';
 $GLOBALS['current'] = 8;
 $writes             = $roles->writes;
 HS_Roles_Migration::run();
@@ -264,5 +290,44 @@ check( HS_Roles_Migration::author_caps() === $roles->roles['author']['capabiliti
 check( ! empty( $roles->roles['administrator']['capabilities']['hs_deck_publish_to_feed'] ) && empty( $roles->roles['author']['capabilities']['hs_deck_publish_to_feed'] ), 'Feed capability granted to administrators only' );
 check( $roles->writes === $writes + 2, 'One roles write and one marker write' );
 check( 1 === $GLOBALS['users'][8]->refreshed, 'Current user capabilities rebuilt after the migration' );
+check( isset( $roles->roles['subscriber'] ), 'Local environment keeps core roles for integration fixtures' );
+
+// 13. Production v1->v2 upgrade: keeps manual edits, prunes all 13 unused junk roles, preserves protected & occupied roles, and supports 1-click rollback.
+$GLOBALS['env'] = 'production';
+$roles->roles['author']['capabilities']['custom_manual_edit'] = true;
+$junk = array(
+	'editor', 'contributor', 'subscriber', 'bbp_keymaster', 'bbp_spectator', 'bbp_blocked',
+	'bbp_moderator', 'bbp_participant', 'author_deck', 'social_subscriber', 'aioseo_manager',
+	'aioseo_editor', 'hearthstone_author',
+);
+foreach ( $junk as $slug ) {
+	$roles->roles[ $slug ] = array( 'name' => ucfirst( $slug ), 'capabilities' => array( 'read' => true ) );
+}
+HS_Roles_Migration::run( '1' );
+check( ! empty( $roles->roles['author']['capabilities']['custom_manual_edit'] ), 'Upgrade from v1 to v2 preserves manual author edits' );
+foreach ( array( 'administrator', 'author', 'teamplanner_publisher', 'busy' ) as $kept_slug ) {
+	check( isset( $roles->roles[ $kept_slug ] ), "Protected or occupied role $kept_slug is kept" );
+}
+foreach ( $junk as $slug ) {
+	check( ! isset( $roles->roles[ $slug ] ), "Unused junk role $slug is pruned" );
+}
+check( isset( $roles->roles['manager'] ) === false, 'Unused custom role without users is pruned' );
+check( HS_Roles_Migration::VERSION === get_option( HS_Roles_Migration::OPTION ), 'Migration version updated to 2' );
+$backup = HS_Roles_Migration::pruned_backup();
+foreach ( $junk as $slug ) {
+	check( isset( $backup[ $slug ] ), "Backup stores pruned role $slug" );
+}
+
+// Idempotence: second prune does nothing and performs zero writes.
+$writes_before = $roles->writes;
+check( array() === HS_Roles_Migration::prune_unused_roles(), 'Pruning is idempotent' );
+check( $writes_before === $roles->writes, 'Idempotent prune performs zero writes' );
+
+// 1-click rollback restores backed-up roles without overwriting existing ones.
+$restored = HS_Roles_Migration::restore_pruned_roles();
+foreach ( $junk as $slug ) {
+	check( in_array( $slug, $restored, true ) && isset( $roles->roles[ $slug ] ), "Restored pruned role $slug" );
+}
+check( array() === HS_Roles_Migration::pruned_backup(), 'Backup cleared after restore' );
 
 echo "PASS\n";

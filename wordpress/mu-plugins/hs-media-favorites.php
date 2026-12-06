@@ -15,6 +15,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/hs-media-favorites/class-hs-media-favorites-page.php';
+
 /** Shared favourites for the media library. */
 final class HS_Media_Favorites {
 
@@ -24,12 +26,60 @@ final class HS_Media_Favorites {
 	/** AJAX action and nonce name. */
 	public const ACTION = 'hs_media_favorite';
 
+	/** Submenu page slug under Медиафайлы (upload.php?page=hs-media-favorites). */
+	public const PAGE_SLUG = 'hs-media-favorites';
+
 	/** Register hooks. */
 	public static function register(): void {
 		add_filter( 'wp_prepare_attachment_for_js', array( self::class, 'prepare' ), 10, 2 );
 		add_filter( 'ajax_query_attachments_args', array( self::class, 'query' ) );
 		add_action( 'wp_ajax_' . self::ACTION, array( self::class, 'ajax' ) );
 		add_action( 'wp_enqueue_media', array( self::class, 'enqueue' ) );
+		add_action( 'admin_menu', array( self::class, 'register_menu' ) );
+		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue_page' ) );
+	}
+
+	/** Register the «Избранное» submenu under «Медиафайлы». */
+	public static function register_menu(): void {
+		add_media_page(
+			__( 'Избранные медиафайлы', 'manacost' ),
+			__( 'Избранное', 'manacost' ),
+			'upload_files',
+			self::PAGE_SLUG,
+			array( HS_Media_Favorites_Page::class, 'render' )
+		);
+	}
+
+	/**
+	 * Load assets for «Медиафайлы → Избранное» only on that admin screen.
+	 *
+	 * @param string $hook_suffix Current admin screen hook suffix.
+	 * @return void
+	 */
+	public static function enqueue_page( string $hook_suffix ): void {
+		if ( HS_Media_Favorites_Page::SCREEN_HOOK !== $hook_suffix || ! current_user_can( 'upload_files' ) ) {
+			return;
+		}
+		$dir = __DIR__ . '/hs-media-favorites/';
+		wp_enqueue_style( 'hs-media-favorites-page', plugins_url( 'hs-media-favorites/page.css', __FILE__ ), array(), (string) filemtime( $dir . 'page.css' ) );
+		wp_enqueue_script( 'hs-media-favorites-page', plugins_url( 'hs-media-favorites/page.js', __FILE__ ), array( 'wp-util', 'wp-a11y' ), (string) filemtime( $dir . 'page.js' ), true );
+		wp_localize_script(
+			'hs-media-favorites-page',
+			'hsMediaFavoritesPage',
+			array(
+				'action' => self::ACTION,
+				'nonce'  => wp_create_nonce( self::ACTION ),
+				'labels' => array(
+					'copied'        => __( 'Скопировано', 'manacost' ),
+					'copiedNotice'  => __( 'Ссылка скопирована в буфер обмена', 'manacost' ),
+					'copyFailed'    => __( 'Не удалось скопировать ссылку.', 'manacost' ),
+					'removed'       => __( 'Убрано из избранного', 'manacost' ),
+					'error'         => __( 'Не удалось изменить избранное. Повторите попытку.', 'manacost' ),
+					/* translators: %d: number of favourite media files. */
+					'countTemplate' => __( 'В избранном: %d', 'manacost' ),
+				),
+			)
+		);
 	}
 
 	/**

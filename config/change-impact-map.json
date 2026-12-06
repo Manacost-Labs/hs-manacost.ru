@@ -864,6 +864,26 @@
       "checks": ["make skill-audit"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-author-profile.php", "wordpress/mu-plugins/hs-author-profile/**", "tests/test_author_profile.py", "tests/fixtures/author_profile.php"],
+      "owner": "author-profile",
+      "classified": true,
+      "risk": "medium",
+      "surfaces": ["wp-admin", "frontend", "responsive-ui", "accessibility", "cache"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-admin-ui", "wp-plugin-development", "wordpress-accessibility", "wordpress-responsive-experience"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_author_profile", "./ops/smoke-check.sh staging"]
+    },
+    {
+      "patterns": ["wordpress/mu-plugins/hs-editor-activity.php", "wordpress/mu-plugins/hs-editor-activity/**", "tests/test_editor_activity.py", "tests/fixtures/editor_activity.php"],
+      "owner": "editor-activity",
+      "classified": true,
+      "risk": "medium",
+      "surfaces": ["wp-admin", "performance", "security", "responsive-ui", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-admin-ui", "wordpress-admin-performance", "wp-plugin-development", "wordpress-accessibility"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_editor_activity", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["tests/**", "docs/**"],
       "owner": "tests-documentation",
       "classified": true,

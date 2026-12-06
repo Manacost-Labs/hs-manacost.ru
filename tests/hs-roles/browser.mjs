@@ -52,7 +52,9 @@ const submenu = id => author.locator(`#${id} .wp-submenu a`).evaluateAll(links =
 check(JSON.stringify(await submenu('toplevel_page_unified-hs-plugins')) === JSON.stringify(['edit.php?post_type=hs_deck', 'post-new.php?post_type=hs_deck']), 'Decks menu holds only the list and «Добавить колоду»');
 check(await author.locator('#toplevel_page_unified-hs-plugins > a').getAttribute('href') === 'edit.php?post_type=hs_deck', 'Decks menu opens the list, not the plugin dashboard');
 check(JSON.stringify(await submenu('menu-posts')) === JSON.stringify(['edit.php', 'post-new.php']), 'Posts menu holds the list and «Добавить»');
-check(JSON.stringify(await submenu('menu-media')) === JSON.stringify(['upload.php', 'media-new.php']), 'Media menu holds the library and upload');
+check(JSON.stringify(await submenu('menu-media')) === JSON.stringify(['upload.php', 'media-new.php', 'upload.php?page=hs-media-favorites']), 'Media menu holds the library, upload and «Избранное»');
+const mediaFavorites = await author.request.get(`${admin}/upload.php?page=hs-media-favorites`, { maxRedirects: 0 });
+check(mediaFavorites.status() === 200, `«Медиафайлы → Избранное» opens for the author (${mediaFavorites.status()})`);
 check(await author.locator('#wp-admin-bar-my-account').count() === 1 && await author.locator('#wp-admin-bar-comments, #wp-admin-bar-wp-logo, #wp-admin-bar-dashboard').count() === 0, 'Admin bar keeps the profile and drops comments, dashboard and the WordPress menu');
 const dashboard = await author.request.get(`${admin}/index.php`, { maxRedirects: 0 });
 check(dashboard.status() === 302 && dashboard.headers().location.endsWith('/wp-admin/edit.php'), 'Dashboard redirects to the posts list');

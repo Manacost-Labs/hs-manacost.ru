@@ -273,3 +273,95 @@ add_action(
 		<?php
 	}
 );
+
+/**
+ * Top-level admin bar nodes trimmed on both frontend and wp-admin.
+ *
+ * Exact node IDs verified from plugin/theme registrations:
+ * - manacost-cache-purge: Manacost Cache (mu-plugins/manacost-cache-purge.php)
+ * - perfmatters: Perfmatters (plugins/perfmatters/inc/classes/Config.php)
+ * - our_support_item: Theme support (plugins/td-composer/legacy/common/common.php)
+ * - ai-toolbar, ai-toolbar-settings: Ad Inserter (plugins/ad-inserter/ad-inserter.php)
+ * - td_live_css_css_writer: Live CSS (plugins/td-composer/css-live/css-live.php)
+ * - wp-rocket: WP Rocket (plugins/wp-rocket/inc/common/admin-bar.php)
+ *
+ * @return list<string>
+ */
+function hs_admin_load_trim_hidden_admin_bar_nodes(): array {
+	return array(
+		'manacost-cache-purge',
+		'perfmatters',
+		'our_support_item',
+		'ai-toolbar',
+		'ai-toolbar-settings',
+		'td_live_css_css_writer',
+		'wp-rocket',
+	);
+}
+
+/**
+ * Determine whether an admin bar node belongs to one of the trimmed root nodes.
+ *
+ * @param string                $node_id Node ID to inspect.
+ * @param array<string, object> $nodes   All registered admin bar nodes.
+ * @param array<string, bool>   $targets Map of trimmed root node IDs.
+ * @return bool
+ */
+function hs_admin_load_trim_is_trimmed_admin_bar_node( string $node_id, array $nodes, array $targets ): bool {
+	$current = $node_id;
+	$visited = array();
+
+	while ( '' !== $current && ! isset( $visited[ $current ] ) ) {
+		if ( isset( $targets[ $current ] ) ) {
+			return true;
+		}
+		$visited[ $current ] = true;
+		$node                = $nodes[ $current ] ?? null;
+		$parent              = ( is_object( $node ) && isset( $node->parent ) && is_string( $node->parent ) ) ? $node->parent : '';
+		$current             = $parent;
+	}
+
+	return false;
+}
+
+/**
+ * Remove the six clutter items (and their submenus) from the top admin bar.
+ *
+ * Underlying plugin settings screens, capabilities and features stay intact.
+ *
+ * @param mixed $wp_admin_bar WordPress admin bar instance.
+ * @return void
+ */
+function hs_admin_load_trim_clean_admin_bar( $wp_admin_bar ): void {
+	if ( ! $wp_admin_bar instanceof WP_Admin_Bar ) {
+		return;
+	}
+
+	$hidden  = hs_admin_load_trim_hidden_admin_bar_nodes();
+	$targets = array_fill_keys( $hidden, true );
+	$nodes   = $wp_admin_bar->get_nodes();
+
+	if ( is_array( $nodes ) ) {
+		foreach ( array_keys( $nodes ) as $node_id ) {
+			$node_key = (string) $node_id;
+			if ( hs_admin_load_trim_is_trimmed_admin_bar_node( $node_key, $nodes, $targets ) ) {
+				$wp_admin_bar->remove_node( $node_key );
+			}
+		}
+	}
+
+	foreach ( $hidden as $node_id ) {
+		$wp_admin_bar->remove_node( $node_id );
+	}
+}
+
+add_action( 'admin_bar_menu', 'hs_admin_load_trim_clean_admin_bar', PHP_INT_MAX );
+
+add_action(
+	'wp_before_admin_bar_render',
+	static function (): void {
+		global $wp_admin_bar;
+		hs_admin_load_trim_clean_admin_bar( $wp_admin_bar );
+	},
+	PHP_INT_MAX
+);

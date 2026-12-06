@@ -18,18 +18,33 @@ final class HS_Roles_Migration {
 
 	public const OPTION = 'hs_roles_version';
 
-	public const VERSION = '1';
+	public const VERSION = '2';
+
+	/** Non-autoloaded backup of pruned unused role definitions for 1-click rollback. */
+	public const PRUNE_BACKUP_OPTION = 'hs_roles_pruned_backup';
 
 	/** Hook registration. */
 	public static function register(): void {
 		add_action( 'init', array( self::class, 'maybe_run' ), 20 );
 	}
 
-	/** Apply the defaults when the stored marker differs. One autoloaded option read otherwise. */
+	/** Apply pending versioned migrations when the stored marker differs. One autoloaded option read otherwise. */
 	public static function maybe_run(): void {
 		if ( self::VERSION !== get_option( self::OPTION ) ) {
-			self::run();
+			$stored = get_option( self::OPTION );
+			self::run( is_string( $stored ) ? $stored : '' );
 		}
+	}
+
+	/**
+	 * Whether WordPress is running in the local integration environment.
+	 *
+	 * Disposable local test suites create fixture users with WordPress core roles (`editor`,
+	 * `contributor`, `subscriber`), so automatic pruning skips `local` while staying directly
+	 * callable for tests and manual operations.
+	 */
+	public static function is_local_environment(): bool {
+		return function_exists( 'wp_get_environment_type' ) && 'local' === wp_get_environment_type();
 	}
 
 	/**
@@ -76,8 +91,29 @@ final class HS_Roles_Migration {
 			|| ! empty( $caps['import_hs_decks'] );
 	}
 
-	/** Write the defaults with one option update and store the marker. */
-	public static function run(): void {
+	/**
+	 * Run versioned role migrations incrementally and store the marker.
+	 *
+	 * @param string $from_version Previously applied migration version, or '' for a fresh run.
+	 */
+	public static function run( string $from_version = '' ): void {
+		if ( '' === $from_version || version_compare( $from_version, '1', '<' ) ) {
+			self::apply_v1_defaults();
+		}
+		if ( ( '' === $from_version || version_compare( $from_version, '2', '<' ) ) && ! self::is_local_environment() ) {
+			self::prune_unused_roles();
+		}
+		update_option( self::OPTION, self::VERSION, true );
+		// The signed-in user was loaded before init with the old role capabilities; this request
+		// (the first one after the release) must already see the new ones.
+		$user = wp_get_current_user();
+		if ( $user->exists() ) {
+			$user->get_role_caps();
+		}
+	}
+
+	/** Apply v1 defaults: the «Автор» role and the deck feed capability. */
+	private static function apply_v1_defaults(): void {
 		$roles = wp_roles();
 		if ( ! isset( $roles->roles['author'] ) ) {
 			$roles->roles['author'] = array(
@@ -93,12 +129,99 @@ final class HS_Roles_Migration {
 			}
 		}
 		HS_Roles_Store::persist();
-		update_option( self::OPTION, self::VERSION, true );
-		// The signed-in user was loaded before init with the old role capabilities; this request
-		// (the first one after the release) must already see the new ones.
-		$user = wp_get_current_user();
-		if ( $user->exists() ) {
-			$user->get_role_caps();
+	}
+
+	/**
+	 * Role slugs that can currently be pruned: non-protected, zero users, and not an open default_role.
+	 *
+	 * @return list<string>
+	 */
+	public static function prunable_roles(): array {
+		HS_Roles_Store::reset_counts();
+		$prunable = array();
+		foreach ( array_keys( wp_roles()->roles ) as $slug ) {
+			$slug = (string) $slug;
+			if ( '' === HS_Roles_Store::delete_blocker( $slug ) ) {
+				$prunable[] = $slug;
+			}
 		}
+		return $prunable;
+	}
+
+	/**
+	 * Remove all unused non-essential roles, backing up their definitions for 1-click rollback.
+	 *
+	 * Never removes `administrator`, `author`, `teamplanner_publisher`, or any role with >= 1 user.
+	 *
+	 * @return list<string> Removed role slugs.
+	 */
+	public static function prune_unused_roles(): array {
+		$prunable = self::prunable_roles();
+		if ( empty( $prunable ) ) {
+			return array();
+		}
+		$roles    = wp_roles();
+		$existing = get_option( self::PRUNE_BACKUP_OPTION, array() );
+		$backup   = is_array( $existing ) ? $existing : array();
+		foreach ( $prunable as $slug ) {
+			if ( isset( $roles->roles[ $slug ] ) ) {
+				$backup[ $slug ] = array(
+					'name'         => (string) ( $roles->roles[ $slug ]['name'] ?? $slug ),
+					'capabilities' => (array) ( $roles->roles[ $slug ]['capabilities'] ?? array() ),
+				);
+				unset( $roles->roles[ $slug ] );
+			}
+		}
+		update_option( self::PRUNE_BACKUP_OPTION, $backup, false );
+		HS_Roles_Store::persist();
+		HS_Roles_Store::reset_counts();
+		return $prunable;
+	}
+
+	/**
+	 * Backed-up role definitions that are currently absent and can be restored.
+	 *
+	 * @return array<string, array{name: string, capabilities: array<string, mixed>}>
+	 */
+	public static function pruned_backup(): array {
+		$raw = get_option( self::PRUNE_BACKUP_OPTION, array() );
+		if ( ! is_array( $raw ) ) {
+			return array();
+		}
+		$roles     = wp_roles();
+		$available = array();
+		foreach ( $raw as $slug => $definition ) {
+			$slug = (string) $slug;
+			if ( '' === $slug || $roles->is_role( $slug ) || ! is_array( $definition ) ) {
+				continue;
+			}
+			$available[ $slug ] = array(
+				'name'         => (string) ( $definition['name'] ?? $slug ),
+				'capabilities' => is_array( $definition['capabilities'] ?? null ) ? $definition['capabilities'] : array(),
+			);
+		}
+		return $available;
+	}
+
+	/**
+	 * Restore all backed-up pruned roles without overwriting any role that already exists.
+	 *
+	 * @return list<string> Restored role slugs.
+	 */
+	public static function restore_pruned_roles(): array {
+		$available = self::pruned_backup();
+		if ( empty( $available ) ) {
+			return array();
+		}
+		$roles    = wp_roles();
+		$restored = array();
+		foreach ( $available as $slug => $definition ) {
+			$roles->roles[ $slug ] = $definition;
+			$restored[]            = $slug;
+		}
+		HS_Roles_Store::persist();
+		HS_Roles_Store::reset_counts();
+		delete_option( self::PRUNE_BACKUP_OPTION );
+		return $restored;
 	}
 }

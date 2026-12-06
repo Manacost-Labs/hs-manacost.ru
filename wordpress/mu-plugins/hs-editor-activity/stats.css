@@ -1,0 +1,273 @@
+/*
+ * HS Editor Activity — scoped styles for «Пользователи» columns and «Пользователи → Статистика».
+ */
+
+.hs-editor-col-primary {
+	display: block;
+	font-weight: 600;
+	color: #1d2327;
+	white-space: nowrap;
+}
+
+.hs-editor-col-sub {
+	display: block;
+	margin-top: 2px;
+	font-size: 12px;
+	color: #50575e;
+	white-space: nowrap;
+}
+
+.hs-editor-col-empty {
+	color: #646970;
+}
+
+.hs-editor-col-count {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 28px;
+	min-height: 24px;
+	padding: 0 8px;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+	background: #f6f7f7;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.hs-editor-col-count:hover,
+.hs-editor-col-count:focus-visible {
+	border-color: #2271b1;
+	background: #f0f6fc;
+	color: #2271b1;
+}
+
+.hs-editor-stats {
+	max-width: 1240px;
+}
+
+.hs-editor-stats__header {
+	margin-bottom: 16px;
+}
+
+.hs-editor-stats__lead {
+	max-width: 72ch;
+	margin: 6px 0 0;
+	color: #50575e;
+}
+
+.hs-editor-stats__toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px 16px;
+	margin-bottom: 18px;
+	padding: 12px 16px;
+	border: 1px solid #c3c4c7;
+	border-radius: 6px;
+	background: #ffffff;
+}
+
+.hs-editor-stats__periods {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.hs-editor-stats__period {
+	display: inline-flex;
+	align-items: center;
+	min-height: 32px;
+	padding: 0 12px;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+	background: #f6f7f7;
+	color: #1d2327;
+	font-weight: 500;
+	text-decoration: none;
+}
+
+.hs-editor-stats__period:hover,
+.hs-editor-stats__period:focus-visible {
+	border-color: #2271b1;
+	color: #2271b1;
+}
+
+.hs-editor-stats__period.is-active {
+	border-color: #1d5a96;
+	background: #1d5a96;
+	color: #ffffff;
+}
+
+.hs-editor-stats__author-filter {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.hs-editor-stats__author-filter label {
+	font-weight: 600;
+}
+
+.hs-editor-stats__kpis {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 14px;
+	margin-bottom: 20px;
+}
+
+.hs-editor-stats__kpi {
+	padding: 16px 18px;
+	border: 1px solid #c3c4c7;
+	border-radius: 6px;
+	background: #ffffff;
+}
+
+.hs-editor-stats__kpi-label {
+	display: block;
+	color: #50575e;
+	font-size: 13px;
+}
+
+.hs-editor-stats__kpi-value {
+	display: block;
+	margin-top: 6px;
+	color: #1d2327;
+	font-size: 22px;
+	line-height: 1.2;
+}
+
+.hs-editor-stats__section {
+	margin-bottom: 20px;
+}
+
+.hs-editor-stats__section h2 {
+	margin: 0 0 12px;
+	font-size: 16px;
+}
+
+.hs-editor-stats__section-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 12px;
+}
+
+.hs-editor-stats__section-head h2 {
+	margin: 0;
+}
+
+.hs-editor-stats__meta {
+	display: block;
+	margin-top: 2px;
+	color: #50575e;
+	font-size: 12px;
+}
+
+.hs-editor-stats__empty {
+	margin: 0;
+	padding: 18px;
+	border: 1px dashed #c3c4c7;
+	border-radius: 6px;
+	background: #ffffff;
+	color: #50575e;
+}
+
+.hs-editor-stats__pagination {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 10px;
+	margin-top: 12px;
+}
+
+.hs-editor-stats__page-info {
+	color: #50575e;
+	font-size: 13px;
+}
+
+.hs-editor-stats__footnote {
+	padding: 14px 16px;
+	border: 1px solid #dcdcde;
+	border-left: 4px solid #1d5a96;
+	border-radius: 4px;
+	background: #ffffff;
+	color: #50575e;
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+.hs-editor-stats a:focus-visible,
+.hs-editor-stats button:focus-visible,
+.hs-editor-stats select:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: 2px;
+}
+
+@media (max-width: 960px) {
+	.hs-editor-stats__kpis {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 782px) {
+	.hs-editor-stats__kpis {
+		grid-template-columns: 1fr;
+	}
+
+	.hs-editor-stats__period,
+	.hs-editor-stats__author-filter select,
+	.hs-editor-stats__author-filter button {
+		min-height: 44px;
+	}
+
+	.hs-editor-stats__author-filter {
+		width: 100%;
+	}
+
+	.hs-editor-stats__author-filter select,
+	.hs-editor-stats__author-filter button {
+		width: 100%;
+	}
+
+	.hs-editor-stats__table thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+	}
+
+	.hs-editor-stats__table,
+	.hs-editor-stats__table tbody,
+	.hs-editor-stats__table tr,
+	.hs-editor-stats__table td {
+		display: block;
+		width: 100%;
+		box-sizing: border-box;
+	}
+
+	.hs-editor-stats__table tr {
+		padding: 10px 0;
+		border-bottom: 1px solid #c3c4c7;
+	}
+
+	.hs-editor-stats__table td {
+		display: grid;
+		grid-template-columns: minmax(110px, 42%) minmax(0, 1fr);
+		gap: 8px;
+		padding: 6px 12px;
+		border: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.hs-editor-stats__table td::before {
+		content: attr(data-label);
+		font-weight: 600;
+		color: #50575e;
+	}
+}

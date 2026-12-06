@@ -1355,21 +1355,21 @@
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-media-favorites.php",
-        "line": 91
+        "line": 141
       },
       {
         "name": "_hs_media_favorite",
         "resolved": true,
         "api": "delete_post_meta",
         "file": "wordpress/mu-plugins/hs-media-favorites.php",
-        "line": 93
+        "line": 143
       },
       {
         "name": "_hs_media_favorite",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-media-favorites.php",
-        "line": 135
+        "line": 185
       },
       {
         "name": "_hs_media_upload_accelerator_error",
@@ -2225,14 +2225,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-roles/store.php",
-        "line": 190
+        "line": 200
       },
       {
         "name": "default_role",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-roles/table.php",
-        "line": 132
+        "line": 138
       },
       {
         "name": "home",
@@ -3026,18 +3026,53 @@
         "line": 481
       },
       {
+        "name": "hs_roles_pruned_backup",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-roles/migration.php",
+        "line": 164
+      },
+      {
+        "name": "hs_roles_pruned_backup",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-roles/migration.php",
+        "line": 175
+      },
+      {
+        "name": "hs_roles_pruned_backup",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-roles/migration.php",
+        "line": 187
+      },
+      {
+        "name": "hs_roles_pruned_backup",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/mu-plugins/hs-roles/migration.php",
+        "line": 224
+      },
+      {
         "name": "hs_roles_version",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-roles/migration.php",
-        "line": 30
+        "line": 33
+      },
+      {
+        "name": "hs_roles_version",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-roles/migration.php",
+        "line": 34
       },
       {
         "name": "hs_roles_version",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-roles/migration.php",
-        "line": 96
+        "line": 106
       },
       {
         "name": "hs_search_cursor",
@@ -4244,6 +4279,20 @@
         "line": 170
       },
       {
+        "name": "users_can_register",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-roles/store.php",
+        "line": 200
+      },
+      {
+        "name": "users_can_register",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-roles/table.php",
+        "line": 138
+      },
+      {
         "name": "wp_rocket_settings",
         "resolved": true,
         "api": "get_option",
@@ -4293,6 +4342,13 @@
         "api": "add_shortcode",
         "file": "wordpress/plugins/manacost-arena-feed/manacost-arena-feed.php",
         "line": 44
+      },
+      {
+        "name": "hs_author_card",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-author-profile/class-hs-author-profile-render.php",
+        "line": 27
       },
       {
         "name": "hs_bg",
@@ -5902,6 +5958,13 @@
         "name": "edit_post",
         "resolved": true,
         "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-store.php",
+        "line": 316
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-editor-ai/class-admin.php",
         "line": 36
       },
@@ -5960,6 +6023,13 @@
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-manacost-reader/comments-editorial-control.php",
         "line": 85
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-media-favorites/class-hs-media-favorites-page.php",
+        "line": 219
       },
       {
         "name": "edit_post",
@@ -6070,8 +6140,43 @@
         "name": "edit_posts",
         "resolved": true,
         "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-author-profile/class-hs-author-profile-admin.php",
+        "line": 95
+      },
+      {
+        "name": "edit_posts",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-author-profile/class-hs-author-profile-admin.php",
+        "line": 146
+      },
+      {
+        "name": "edit_posts",
+        "resolved": true,
+        "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-bg-games/embed.php",
         "line": 81
+      },
+      {
+        "name": "edit_posts",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-stats-admin.php",
+        "line": 101
+      },
+      {
+        "name": "edit_posts",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-tracker.php",
+        "line": 37
+      },
+      {
+        "name": "edit_posts",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-tracker.php",
+        "line": 62
       },
       {
         "name": "edit_posts",
@@ -6233,6 +6338,76 @@
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-twitch-directory.php",
         "line": 50
+      },
+      {
+        "name": "edit_users",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-author-profile/class-hs-author-profile-admin.php",
+        "line": 74
+      },
+      {
+        "name": "edit_users",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-author-profile/class-hs-author-profile-admin.php",
+        "line": 77
+      },
+      {
+        "name": "edit_users",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-author-profile/class-hs-author-profile-admin.php",
+        "line": 150
+      },
+      {
+        "name": "edit_users",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-author-profile/class-hs-author-profile-admin.php",
+        "line": 221
+      },
+      {
+        "name": "edit_users",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-stats-admin.php",
+        "line": 69
+      },
+      {
+        "name": "edit_users",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-stats-admin.php",
+        "line": 142
+      },
+      {
+        "name": "list_users",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-columns.php",
+        "line": 50
+      },
+      {
+        "name": "list_users",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-columns.php",
+        "line": 67
+      },
+      {
+        "name": "list_users",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-columns.php",
+        "line": 89
+      },
+      {
+        "name": "list_users",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-stats-admin.php",
+        "line": 105
       },
       {
         "name": "manage_hs_jobs",
@@ -6434,15 +6609,43 @@
         "name": "upload_files",
         "resolved": true,
         "api": "current_user_can",
-        "file": "wordpress/mu-plugins/hs-media-favorites.php",
-        "line": 81
+        "file": "wordpress/mu-plugins/hs-author-profile/class-hs-author-profile-admin.php",
+        "line": 130
+      },
+      {
+        "name": "upload_files",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-author-profile/class-hs-author-profile-admin.php",
+        "line": 167
       },
       {
         "name": "upload_files",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-media-favorites.php",
-        "line": 105
+        "line": 60
+      },
+      {
+        "name": "upload_files",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-media-favorites.php",
+        "line": 131
+      },
+      {
+        "name": "upload_files",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-media-favorites.php",
+        "line": 155
+      },
+      {
+        "name": "upload_files",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-media-favorites/class-hs-media-favorites-page.php",
+        "line": 101
       }
     ]
   }

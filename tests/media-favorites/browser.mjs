@@ -116,6 +116,16 @@ async function showTab(modal, id) {
   await showTab(modal, 'hs-favorites');
   await tile(modal, fixture.star).waitFor();
   report.checks.push('restar-shows-in-tab');
+
+  // Submenu «Медиафайлы → Избранное» lists shared favourites, supports filter/search and removal.
+  await page.goto(`${base}/wp-admin/upload.php?page=hs-media-favorites`);
+  assert.equal(await page.locator('#menu-media a[href="upload.php?page=hs-media-favorites"]').count(), 1, '«Избранное» submenu link is under Медиафайлы');
+  await page.locator(`.hs-media-fav-card[data-id="${fixture.star}"]`).waitFor();
+  assert.equal(await page.locator(`.hs-media-fav-card[data-id="${fixture.plain}"]`).count(), 0, 'submenu page shows favourites only');
+  await page.locator(`.hs-media-fav-card[data-id="${fixture.star}"] [data-hs-fav-remove]`).click();
+  await page.locator(`.hs-media-fav-card[data-id="${fixture.star}"]`).waitFor({ state: 'detached' });
+  await page.locator('[data-hs-fav-empty]:not([hidden])').waitFor();
+  report.checks.push('submenu-page');
   await context.close();
 }
 
@@ -128,6 +138,8 @@ async function showTab(modal, id) {
   const size = await star(page, fixture.plain).boundingBox();
   assert.ok(size.width >= 28 && size.height >= 28, 'touch target is at least 28px');
   await page.screenshot({ path: `${shots}/grid-phone.png` });
+  await page.goto(`${base}/wp-admin/upload.php?page=hs-media-favorites`);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'submenu page fits 390px without horizontal overflow');
   report.checks.push('phone');
   await context.close();
 }

@@ -26,8 +26,9 @@ final class HS_Roles_Author {
 	public const SUBMENU = array(
 		'edit.php'            => array( 'edit.php', 'post-new.php' ),
 		'unified-hs-plugins'  => array( 'edit.php?post_type=hs_deck', 'post-new.php?post_type=hs_deck' ),
-		'upload.php'          => array( 'upload.php', 'media-new.php' ),
+		'upload.php'          => array( 'upload.php', 'media-new.php', 'hs-media-favorites' ),
 		'shortcodes-ultimate' => array( 'shortcodes-ultimate' ),
+		'profile.php'         => array( 'profile.php', 'hs-author-profile', 'hs-editor-stats' ),
 	);
 
 	/** Post types the author lists and creates. */
@@ -205,6 +206,12 @@ final class HS_Roles_Author {
 		$page = self::param( $query, 'page' );
 		if ( 'admin.php' === $screen ) {
 			return in_array( $page, self::pages(), true ) ? 'allow' : 'deny';
+		}
+		if ( 'upload.php' === $screen && 'hs-media-favorites' === $page && ! self::deletes( $query ) ) {
+			return 'allow';
+		}
+		if ( 'profile.php' === $screen && in_array( $page, array( 'hs-author-profile', 'hs-editor-stats' ), true ) && ! self::deletes( $query ) ) {
+			return 'allow';
 		}
 		if ( '' !== $page || self::deletes( $query ) ) {
 			return 'deny';

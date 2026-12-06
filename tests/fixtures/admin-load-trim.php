@@ -12,6 +12,26 @@ namespace {
 		public $callbacks = [];
 	}
 
+	class WP_Admin_Bar {
+		public $nodes = [];
+
+		public function add_node( array $args ) {
+			$id                 = (string) $args['id'];
+			$this->nodes[ $id ] = (object) [
+				'id'     => $id,
+				'parent' => isset( $args['parent'] ) ? (string) $args['parent'] : '',
+			];
+		}
+
+		public function get_nodes() {
+			return $this->nodes;
+		}
+
+		public function remove_node( $id ) {
+			unset( $this->nodes[ (string) $id ] );
+		}
+	}
+
 	$GLOBALS['hs_test_hooks'] = [];
 	$GLOBALS['wp_filter']     = [];
 
@@ -158,6 +178,48 @@ namespace {
 	apply_test_filters( 'print_scripts_array', array_slice( $handles, 0, 3 ) );
 	if ( in_array( '', $GLOBALS['hs_test_scripts']->data, true ) ) {
 		fwrite( STDERR, "Differing AIOSEO data was removed\n" );
+		exit( 1 );
+	}
+
+	// Admin bar cleanup removes only the six clutter items (and descendants) and keeps everything else.
+	$bar   = new WP_Admin_Bar();
+	$kept  = [ 'site-name', 'td-menu1', 'customize', 'updates', 'comments', 'new-content', 'edit', 'redis-cache', 'tdc_edit', 'my-account', 'search' ];
+	$clutter = [
+		[ 'id' => 'manacost-cache-purge' ],
+		[ 'id' => 'perfmatters' ],
+		[ 'id' => 'perfmatters_script_manager', 'parent' => 'perfmatters' ],
+		[ 'id' => 'perfmatters-clear-used-css', 'parent' => 'perfmatters' ],
+		[ 'id' => 'our_support_item' ],
+		[ 'id' => 'ai-toolbar' ],
+		[ 'id' => 'ai-toolbar-settings' ],
+		[ 'id' => 'ai-toolbar-processing', 'parent' => 'ai-toolbar-settings' ],
+		[ 'id' => 'ai-toolbar-processing-fe', 'parent' => 'ai-toolbar-processing' ],
+		[ 'id' => 'td_live_css_css_writer' ],
+		[ 'id' => 'wp-rocket' ],
+		[ 'id' => 'rocket-settings', 'parent' => 'wp-rocket' ],
+		[ 'id' => 'purge-all', 'parent' => 'wp-rocket' ],
+	];
+	foreach ( $kept as $id ) {
+		$bar->add_node( [ 'id' => $id, 'parent' => 'td-menu1' === $id ? 'site-name' : '' ] );
+	}
+	foreach ( $clutter as $item ) {
+		$bar->add_node( $item );
+	}
+	run_test_action( 'admin_bar_menu', $bar );
+	$remaining = array_keys( $bar->get_nodes() );
+	if ( $remaining !== $kept ) {
+		fwrite( STDERR, 'Unexpected admin_bar_menu nodes: ' . implode( ',', $remaining ) . "\n" );
+		exit( 1 );
+	}
+
+	// Late additions (after admin_bar_menu) are also removed on wp_before_admin_bar_render.
+	$bar->add_node( [ 'id' => 'wp-rocket' ] );
+	$bar->add_node( [ 'id' => 'td_live_css_css_writer' ] );
+	$GLOBALS['wp_admin_bar'] = $bar;
+	run_test_action( 'wp_before_admin_bar_render' );
+	$remaining = array_keys( $bar->get_nodes() );
+	if ( $remaining !== $kept ) {
+		fwrite( STDERR, 'Unexpected wp_before_admin_bar_render nodes: ' . implode( ',', $remaining ) . "\n" );
 		exit( 1 );
 	}
 

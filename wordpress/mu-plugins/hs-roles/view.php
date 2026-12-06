@@ -61,13 +61,15 @@ final class HS_Roles_View {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- display-only result of the previous write.
 		$notice = isset( $_GET['notice'] ) ? sanitize_key( wp_unslash( $_GET['notice'] ) ) : '';
 		$texts  = array(
-			'created' => sprintf( 'Роль «%s» создана. Проверьте права и сохраните.', self::role_name( $slug ) ),
-			'saved'   => sprintf(
+			'created'  => sprintf( 'Роль «%s» создана. Проверьте права и сохраните.', self::role_name( $slug ) ),
+			'saved'    => sprintf(
 				'Роль сохранена. Добавлено прав: %d, снято: %d.',
 				isset( $_GET['added'] ) ? absint( $_GET['added'] ) : 0,
 				isset( $_GET['removed'] ) ? absint( $_GET['removed'] ) : 0
 			),
-			'deleted' => sprintf( 'Роль «%s» удалена.', isset( $_GET['deleted'] ) ? sanitize_text_field( wp_unslash( $_GET['deleted'] ) ) : '' ),
+			'deleted'  => sprintf( 'Роль «%s» удалена.', isset( $_GET['deleted'] ) ? sanitize_text_field( wp_unslash( $_GET['deleted'] ) ) : '' ),
+			'pruned'   => sprintf( 'Удалено неиспользуемых ролей: %d. Резервная копия сохранена для восстановления.', isset( $_GET['count'] ) ? absint( $_GET['count'] ) : 0 ),
+			'restored' => sprintf( 'Восстановлено ролей из резервной копии: %d.', isset( $_GET['count'] ) ? absint( $_GET['count'] ) : 0 ),
 		);
 		// phpcs:enable
 		if ( isset( $texts[ $notice ] ) ) {
@@ -90,10 +92,36 @@ final class HS_Roles_View {
 		if ( $missing ) {
 			echo '<div class="notice notice-warning"><p>Такой роли нет: возможно, её уже удалили.</p></div>';
 		}
-		echo '<p class="hs-roles-intro">Роль определяет, какие разделы админки и действия доступны пользователю. Встроенные роли WordPress удалить нельзя; свою роль можно удалить, когда у неё не осталось пользователей.</p>';
+		echo '<p class="hs-roles-intro">Роль определяет, какие разделы админки и действия доступны пользователю. Обязательные роли сайта и роли с пользователями удалить нельзя; неиспользуемые роли можно удалить или очистить одним нажатием.</p>';
 		$table = new HS_Roles_Table();
 		$table->prepare_items();
 		$table->display();
+		self::maintenance_panel();
+	}
+
+	/** Optional prune / 1-click restore controls for unused roles. */
+	private static function maintenance_panel(): void {
+		$prunable = HS_Roles_Migration::prunable_roles();
+		$backup   = HS_Roles_Migration::pruned_backup();
+		if ( empty( $prunable ) && empty( $backup ) ) {
+			return;
+		}
+		echo '<div class="hs-roles-maintenance">';
+		if ( ! empty( $prunable ) ) {
+			echo '<form method="post" class="hs-roles-maintenance__form">';
+			wp_nonce_field( 'hs_roles_prune' );
+			echo '<input type="hidden" name="hs_roles_action" value="prune">';
+			echo '<button type="submit" class="button">' . esc_html( sprintf( 'Очистить неиспользуемые роли (%d)', count( $prunable ) ) ) . '</button>';
+			echo '</form>';
+		}
+		if ( ! empty( $backup ) ) {
+			echo '<form method="post" class="hs-roles-maintenance__form">';
+			wp_nonce_field( 'hs_roles_restore_pruned' );
+			echo '<input type="hidden" name="hs_roles_action" value="restore_pruned">';
+			echo '<button type="submit" class="button">' . esc_html( sprintf( 'Восстановить удалённые роли (%d)', count( $backup ) ) ) . '</button>';
+			echo '</form>';
+		}
+		echo '</div>';
 	}
 
 	/** New role or clone. */
