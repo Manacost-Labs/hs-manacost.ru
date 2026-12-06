@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Ad_Slots_Render {
 
-	public const VERSION = '1.3.1';
+	public const VERSION = '1.3.2';
 
 	/** Slots whose host needs another shape than the default of their kind. */
 	private const LAYOUTS = array(
@@ -140,7 +140,8 @@ final class HS_Ad_Slots_Render {
 			'hs-ad-slots',
 			'hsAdSlots',
 			array(
-				'url'    => admin_url( 'admin-ajax.php' ),
+				'url'    => admin_url( 'admin-ajax.php', 'relative' ),
+				'maxIds' => HS_Ad_Slots_Stats::MAX_IDS,
 				'action' => HS_Ad_Slots_Stats::ACTION,
 			)
 		);
@@ -421,6 +422,11 @@ final class HS_Ad_Slots_Render {
 
 	/** Whether any slot is live right now. */
 	private static function any_live(): bool {
+		foreach ( array_keys( HS_Ad_Slots_Partners::BUILTIN_IDS ) as $slot ) {
+			if ( HS_Ad_Slots_Partners::builtin_counter( $slot ) > 0 ) {
+				return true;
+			}
+		}
 		foreach ( array_keys( HS_Ad_Slots_Model::store()['slots'] ) as $slot ) {
 			if ( null !== HS_Ad_Slots_Model::live( $slot ) ) {
 				return true;

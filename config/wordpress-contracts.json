@@ -2337,7 +2337,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/stats.php",
-        "line": 237
+        "line": 238
       },
       {
         "name": "hs_ad_slots_rotation",
@@ -4101,7 +4101,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/partners.php",
-        "line": 145
+        "line": 182
       },
       {
         "name": "td_011",
@@ -5441,7 +5441,7 @@
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/stats.php",
-        "line": 71
+        "line": 113
       },
       {
         "name": "@constant:HS_Feedback::CAP",

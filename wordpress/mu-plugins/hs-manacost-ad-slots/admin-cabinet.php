@@ -83,7 +83,8 @@ final class HS_Ad_Slots_Admin_Cabinet {
 	 * @phpstan-param Creative|null $creative
 	 */
 	public static function stats( string $slot, ?array $creative ): void {
-		if ( null === $creative ) {
+		$id = $creative['id'] ?? HS_Ad_Slots_Partners::builtin_counter( $slot );
+		if ( $id < 1 ) {
 			$text = null !== HS_Ad_Slots_Partners::builtin( $slot )
 				? 'Сейчас здесь партнёр по умолчанию. Статистика появится, когда вы поставите сюда рекламу во вкладке «Реклама».'
 				: 'На месте пока нет рекламы, поэтому и статистики нет.';
@@ -95,7 +96,6 @@ final class HS_Ad_Slots_Admin_Cabinet {
 		}
 		$days        = self::period();
 		$clicks_only = 'branding' === $slot;
-		$id          = $creative['id'];
 		$now         = HS_Ad_Slots_Stats::totals( array( $id ), $days )[ $id ];
 		$double      = HS_Ad_Slots_Stats::totals( array( $id ), 2 * $days )[ $id ];
 		$before      = array(
@@ -109,12 +109,12 @@ final class HS_Ad_Slots_Admin_Cabinet {
 		}
 		self::kpi( 'Клики', $now['clicks'], $before['clicks'], $days );
 		if ( ! $clicks_only ) {
-			echo '<div class="hs-ad-cab__kpi"><span>CTR</span><strong>' . esc_html( HS_Ad_Slots_Stats::ctr( $now['views'], $now['clicks'] ) ) . '</strong><small>кликнули из тех, кто видел</small></div>';
+			echo '<div class="hs-ad-cab__kpi"><span>CTR</span><strong>' . esc_html( HS_Ad_Slots_Stats::ctr( $now['views'], $now['clicks'] ) ) . '</strong><small>клики ÷ видимые показы</small></div>';
 			echo '<div class="hs-ad-cab__kpi"><span>В среднем в день</span><strong>' . esc_html( number_format_i18n( (int) round( $now['views'] / $days ) ) ) . '</strong><small>показов</small></div>';
 		}
 		echo '</div>';
 		if ( 0 === $now['views'] && 0 === $now['clicks'] ) {
-			echo '<p class="hs-ad-cab__hint">' . esc_html( self::quiet( $creative, $days, $clicks_only ) ) . '</p>';
+			echo '<p class="hs-ad-cab__hint">' . esc_html( null === $creative ? 'Пока нет зарегистрированных показов или кликов встроенного баннера.' : self::quiet( $creative, $days, $clicks_only ) ) . '</p>';
 		}
 		$daily  = array_reverse( HS_Ad_Slots_Stats::daily( $id, $days ) );
 		$views  = array();
@@ -134,13 +134,13 @@ final class HS_Ad_Slots_Admin_Cabinet {
 		}
 		echo HS_Ad_Slots_Admin_Chart::bars( 'Клики по дням', $clicks, 'кликов' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 		self::table( array_reverse( $daily ), $clicks_only );
-		if ( ! $clicks_only ) {
+		if ( ! $clicks_only && null !== $creative ) {
 			printf( '<p><a class="button" href="%s">Скачать CSV за всё время</a></p>', esc_url( HS_Ad_Slots_Report::csv_url( $creative ) ) );
 		}
 		$all = HS_Ad_Slots_Stats::totals( array( $id ), 0 )[ $id ];
 		printf(
-			'<p class="hs-ad-cab__note">За всё время этого размещения (%s): %s показов, %s кликов. Показ засчитывается, когда блок не меньше чем наполовину виден хотя бы секунду; повтор тому же читателю в течение 2 минут и роботы не считаются.</p>',
-			esc_html( self::when( $creative ) ),
+			'<p class="hs-ad-cab__note">За всё время этого размещения (%s): %s показов, %s кликов. Показ засчитывается, когда блок не меньше чем наполовину виден непрерывную секунду в открытой вкладке. Повторные события в коротком окне и события роботов отфильтровываются. Быстрый клик может учитываться без показа.</p>',
+			esc_html( null === $creative ? 'встроенный баннер' : self::when( $creative ) ),
 			esc_html( number_format_i18n( $all['views'] ) ),
 			esc_html( number_format_i18n( $all['clicks'] ) )
 		);
