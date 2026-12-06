@@ -66,6 +66,15 @@ html[data-hs-theme="dark"] .hs-page-promo {
 	text-decoration: none;
 }
 
+/*
+ * Newspaper underlines `.tagdiv-type a:hover` with the same weight as the rule above and loads later;
+ * on the block link that line would run under every word. One more pseudo-class keeps it off.
+ */
+.hs-page-promo a.hs-page-promo__link:hover,
+.hs-page-promo a.hs-page-promo__link:focus {
+	text-decoration: none;
+}
+
 .hs-page-promo a.hs-page-promo__link:focus-visible {
 	outline: 2px solid var(--hpp-focus);
 	outline-offset: 3px;
