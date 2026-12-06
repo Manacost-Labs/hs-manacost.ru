@@ -1,8 +1,8 @@
-.PHONY: check composer-validate code-quality php-lint test lightbox-test lightbox-browser-test reader-test reader-browser-test reader-css-check web-v2-check web-v2-browser-test shell-check skill-audit contracts contract-check change-impact integration visual admin-performance plugin-audit
+.PHONY: check composer-validate code-quality php-lint test lightbox-test lightbox-browser-test image-frame-test image-frame-browser-test reader-test reader-browser-test reader-css-check web-v2-check web-v2-browser-test shell-check skill-audit contracts contract-check change-impact integration visual admin-performance plugin-audit
 
 .PHONY: nginx-media-test
 
-check: articles-mcp-test composer-validate quality-config php-lint contract-check skill-audit test lightbox-test reader-css-check reader-test web-v2-check shell-check nginx-media-test
+check: articles-mcp-test composer-validate quality-config php-lint contract-check skill-audit test lightbox-test image-frame-test reader-css-check reader-test web-v2-check shell-check nginx-media-test
 
 .PHONY: quality-config quality-plan quality-verify design-verify quality-retrieval-eval quality-cache-stats quality-pilot-report quality-usage-report
 quality-config:
@@ -81,6 +81,14 @@ lightbox-test:
 lightbox-browser-test:
 	@node tests/lightbox/browser.mjs
 
+image-frame-test:
+	@node --check wordpress/mu-plugins/hs-article-image-frame/frame.js
+	@python3 -m unittest tests.test_article_image_frame -v
+
+image-frame-browser-test:
+	@mkdir -p .artifacts/image-frame
+	@node tests/image-frame/browser.mjs
+
 reader-css-check:
 	@tmp_file=$$(mktemp); trap 'rm -f "$$tmp_file"' EXIT; \
 		./node_modules/.bin/tailwindcss -c tailwind.config.js \
@@ -145,6 +153,7 @@ integration:
 	@bash ops/integration/page-promos.sh
 	@bash ops/integration/article-images.sh
 	@bash ops/integration/hs-roles.sh
+	@bash ops/integration/image-frame.sh
 
 visual:
 	@RUN_VISUAL=1 ops/integration/run.sh
