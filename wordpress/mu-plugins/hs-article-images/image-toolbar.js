@@ -5,6 +5,11 @@
  * stored as classes (images.css reads them on the site and here), so the markup stays an ordinary
  * <img> that revisions, the «Код» tab and older articles understand.
  *
+ * «В ряд» on a paragraph that holds only pictures lines them all up and gives each the share that
+ * fits (two → ½, three → ⅓, more → ¼); the paragraph gets hs-img-row, so the row starts below pictures
+ * beside the text. Size and phone choices then apply to the whole row. «Alt» edits
+ * the picture's description in place and is marked while the description is empty.
+ *
  * Built with WordPress's own inline-toolbar helper, like the core image toolbar: same look,
  * positioning, Esc and Alt+F8. «Изменить» and «Удалить» are the core buttons.
  */
@@ -18,6 +23,12 @@
 	var FLOAT_SIZES = { 25: true, 33: true, 50: true };
 	// A picture made to stand beside the text without a size gets this one when it is wider than half the column.
 	var FLOAT_DEFAULT = '33';
+	// Shares that keep a row on one line, and the share a new row gets by its number of pictures.
+	var ROW_SIZES = { 25: true, 33: true, 50: true };
+	var ROW_DEFAULT = { 2: '50', 3: '33' };
+	var ROW_CLASS = /(^|\s)hs-img-row(?=\s|$)/g;
+	var ALT_LABEL = 'Alt — описание картинки для поиска и незрячих читателей';
+	var ALT_MISSING = 'Alt — описания нет: добавьте, что на картинке';
 
 	function classes(node) {
 		return ' ' + (node.className || '') + ' ';
@@ -82,6 +93,33 @@
 			return { keep: keepByDefault, byDefault: keepByDefault };
 		}
 
+		// The pictures of a row: every picture of a paragraph that holds nothing but pictures.
+		function rowOf(img) {
+			var block = editor.dom.getParent(img, 'p');
+			if (!block || editor.dom.getParent(img, '.wp-caption')) return [img];
+			if ((block.textContent || '').replace(/[\s\u00a0\ufeff]/g, '')) return [img];
+			var all = Array.prototype.filter.call(block.getElementsByTagName('img'), isOwnImage);
+			return all.length > 1 ? all : [img];
+		}
+
+		// A paragraph that is a row starts below pictures beside the text (hs-img-row in images.css).
+		function syncRow(img) {
+			var block = editor.dom.getParent(img, 'p');
+			if (!block) return;
+			var row = rowOf(img).filter(function (picture) {
+				return place(picture) === 'row';
+			});
+			setClass(block, ROW_CLASS, row.length > 1 ? 'hs-img-row' : '');
+		}
+
+		// What a size or phone choice applies to: the whole row for a picture in a row, else the picture.
+		function targets(img) {
+			if (place(img) !== 'row') return [img];
+			return rowOf(img).filter(function (picture) {
+				return place(picture) === 'row';
+			});
+		}
+
 		function columnWidth(img) {
 			var block = editor.dom.getParent(img, 'p,li,td,div,blockquote') || editor.getBody();
 			return block.clientWidth || editor.getBody().clientWidth || 0;
@@ -99,7 +137,17 @@
 
 		function setPlace(where) {
 			change(function (img) {
-				setClass(box(img), ALIGN_RE, 'align' + (where === 'row' ? 'none' : where));
+				if (where === 'row') {
+					var row = rowOf(img);
+					row.forEach(function (picture) {
+						setClass(box(picture), ALIGN_RE, 'alignnone');
+						if (row.length > 1 && !ROW_SIZES[size(picture)]) setClass(picture, SIZE_RE, 'hs-img-w' + (ROW_DEFAULT[row.length] || '25'));
+					});
+					syncRow(img);
+					return;
+				}
+				setClass(box(img), ALIGN_RE, 'align' + where);
+				syncRow(img);
 				if (!floats(where)) return;
 				var width = size(img);
 				// Text cannot wrap beside a picture that fills most of the column.
@@ -115,17 +163,49 @@
 
 		function setSize(width) {
 			change(function (img) {
-				setClass(img, SIZE_RE, width ? 'hs-img-w' + width : '');
-				// ¾ and the full width do not leave room for text beside the picture.
-				if (width && !FLOAT_SIZES[width] && floats(place(img))) setClass(box(img), ALIGN_RE, 'aligncenter');
+				targets(img).forEach(function (picture) {
+					setClass(picture, SIZE_RE, width ? 'hs-img-w' + width : '');
+					// ¾ and the full width do not leave room for text beside the picture.
+					if (width && !FLOAT_SIZES[width] && floats(place(picture))) setClass(box(picture), ALIGN_RE, 'aligncenter');
+				});
 			});
 		}
 
 		function setPhone(keep) {
 			change(function (img) {
-				var state = phoneState(img);
-				if (!state) return;
-				setClass(img, PHONE_RE, keep === state.byDefault ? '' : 'hs-img-m-' + (keep ? 'keep' : 'stack'));
+				targets(img).forEach(function (picture) {
+					var state = phoneState(picture);
+					if (!state) return;
+					setClass(picture, PHONE_RE, keep === state.byDefault ? '' : 'hs-img-m-' + (keep ? 'keep' : 'stack'));
+				});
+			});
+		}
+
+		function hasAlt(img) {
+			return !!(img.getAttribute('alt') || '').trim();
+		}
+
+		// The description in place: one field, Enter saves, one undo step.
+		function editAlt() {
+			var img = current();
+			if (!img || !editor.windowManager) return;
+			editor.windowManager.open({
+				title: 'Описание картинки (alt)',
+				body: [{
+					type: 'textbox',
+					name: 'alt',
+					label: 'Что на картинке',
+					value: img.getAttribute('alt') || '',
+					size: 48
+				}],
+				onsubmit: function (event) {
+					var text = String(event.data.alt || '').replace(/\s+/g, ' ').trim();
+					editor.undoManager.transact(function () {
+						img.setAttribute('alt', text);
+					});
+					editor.selection.select(img);
+					editor.nodeChanged();
+				}
 			});
 		}
 
@@ -142,7 +222,7 @@
 			['left', 'dashicons-align-left', 'Слева — текст обтекает справа'],
 			['center', 'dashicons-align-center', 'По центру — отдельной строкой'],
 			['right', 'dashicons-align-right', 'Справа — текст обтекает слева'],
-			['row', 'dashicons-align-none', 'В ряд — с соседними картинками в одной строке']
+			['row', 'dashicons-align-none', 'В ряд — все картинки абзаца в одну строку']
 		].forEach(function (item) {
 			editor.addButton('hs_img_' + item[0], {
 				icon: 'dashicon ' + item[1],
@@ -198,13 +278,26 @@
 			});
 		});
 
+		editor.addButton('hs_img_alt', {
+			text: 'Alt',
+			tooltip: ALT_LABEL,
+			classes: 'hs-img-alt',
+			onclick: editAlt,
+			onPostRender: track(function (button, img) {
+				var missing = !hasAlt(img);
+				button.classes.toggle('hs-img-alt-missing', missing);
+				var node = button.getEl();
+				if (node) node.setAttribute('aria-label', missing ? ALT_MISSING : ALT_LABEL);
+			})
+		});
+
 		editor.once('preinit', function () {
 			if (!editor.wp || !editor.wp._createToolbar) return;
 			toolbar = editor.wp._createToolbar([
 				'hs_img_left', 'hs_img_center', 'hs_img_right', 'hs_img_row', '|',
 				'hs_img_w25', 'hs_img_w33', 'hs_img_w50', 'hs_img_w75', 'hs_img_w100', 'hs_img_wpx', '|',
 				'hs_img_phone_keep', 'hs_img_phone_stack', '|',
-				'wp_img_edit', 'wp_img_remove'
+				'hs_img_alt', 'wp_img_edit', 'wp_img_remove'
 			]);
 			toolbar.$el.addClass('hs-image-toolbar').attr('aria-label', 'Картинка в тексте');
 		});
@@ -230,10 +323,16 @@
 		editor.on('ObjectResizeStart', function (event) {
 			var img = event.target;
 			if (!img || img.nodeName !== 'IMG' || !size(img)) return;
-			if (event.width && event.height) {
-				img.setAttribute('width', Math.round(event.width));
-				img.setAttribute('height', Math.round(event.height));
+			var shown = img.getBoundingClientRect();
+			var width = Math.round(event.width || shown.width);
+			var height = Math.round(event.height || shown.height);
+			if (width && height) {
+				img.setAttribute('width', width);
+				img.setAttribute('height', height);
 			}
+			// A caption box keeps its shown width until WordPress sets the new one when the drag ends.
+			var caption = editor.dom.getParent(img, '.wp-caption');
+			if (caption) caption.style.width = Math.round(caption.getBoundingClientRect().width) + 'px';
 			setClass(img, SIZE_RE, '');
 			Array.prototype.forEach.call(editor.getBody().querySelectorAll('.mce-clonedresizable'), function (ghost) {
 				setClass(ghost, SIZE_RE, '');

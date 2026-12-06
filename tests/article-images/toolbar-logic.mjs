@@ -13,7 +13,12 @@ function element(nodeName, className, attrs = {}) {
 		attrs: { ...attrs },
 		parentNode: null,
 		shown: 0,
-		getBoundingClientRect: () => ({ width: node.shown }),
+		style: {},
+		textContent: '',
+		children: [],
+		getBoundingClientRect: () => ({ width: node.shown, height: Math.round(node.shown / 2) }),
+		getElementsByTagName: () => node.children,
+		getAttribute: name => (name === 'class' ? node.className : (node.attrs[name] ?? null)),
 		setAttribute(name, value) {
 			if (name === 'class') node.className = String(value);
 			else node.attrs[name] = String(value);
@@ -37,12 +42,13 @@ function editorWith(img) {
 			getParent(node, selector) {
 				for (let parent = node.parentNode; parent; parent = parent.parentNode) {
 					if (selector === '.wp-caption' && / wp-caption /.test(` ${parent.className} `)) return parent;
-					if (selector.startsWith('p,') && parent.nodeName === 'P') return parent;
+					if ((selector === 'p' || selector.startsWith('p,')) && parent.nodeName === 'P') return parent;
 				}
 				return null;
 			},
 		},
-		selection: { getNode: () => img },
+		selection: { getNode: () => img, select: () => {} },
+		windowManager: { open: config => { editor.lastWindow = config; } },
 		undoManager: { transact: fn => fn() },
 		getBody: () => ({ clientWidth: 700, querySelectorAll: () => [] }),
 		addButton: (name, config) => { buttons[name] = config; },
@@ -66,7 +72,12 @@ function setup(img) {
 	plugin(editor);
 	const state = {};
 	for (const [name, config] of Object.entries(editor.buttons)) {
-		const button = { active: value => { state[name] = { ...state[name], active: value }; }, disabled: value => { state[name] = { ...state[name], disabled: value }; } };
+		const button = {
+			active: value => { state[name] = { ...state[name], active: value }; },
+			disabled: value => { state[name] = { ...state[name], disabled: value }; },
+			classes: { toggle: (cls, on) => { state[name] = { ...state[name], [cls]: on }; } },
+			getEl: () => ({ setAttribute: (attr, value) => { state[name] = { ...state[name], [attr]: value }; } }),
+		};
 		config.onPostRender?.call(button);
 	}
 	const press = name => editor.buttons[name].onclick();
@@ -77,6 +88,7 @@ function setup(img) {
 
 const paragraph = element('P', '');
 paragraph.clientWidth = 700;
+paragraph.textContent = 'Текст абзаца рядом с картинкой.';
 
 // A wide picture moved beside the text gets a third; a small one keeps its pixels.
 {
@@ -131,6 +143,54 @@ paragraph.clientWidth = 700;
 	press('hs_img_phone_keep');
 	assert.match(img.className, /\bhs-img-m-keep\b/);
 }
+// «В ряд» on a paragraph of pictures lines them all up at the share that fits; sizes then apply to the row.
+{
+	const block = element('P', '');
+	block.textContent = ' \u00a0 ';
+	const cards = [1, 2, 3].map(n => {
+		const card = element('IMG', `aligncenter wp-image-${n}`, { width: '200', alt: 'Карта' });
+		card.parentNode = block;
+		return card;
+	});
+	block.children = cards;
+	const { state, press } = setup(cards[0]);
+	press('hs_img_row');
+	cards.forEach(card => assert.equal(card.className, `wp-image-${cards.indexOf(card) + 1} alignnone hs-img-w33`));
+	assert.equal(block.className, 'hs-img-row', 'the paragraph becomes a row');
+	press('hs_img_w25');
+	cards.forEach(card => assert.match(card.className, /\bhs-img-w25\b/));
+	press('hs_img_phone_keep');
+	cards.forEach(card => assert.match(card.className, /\bhs-img-m-keep\b/));
+	assert.ok(state.hs_img_row.active);
+	// Two pictures get halves; a paragraph with text is not a row.
+	block.children = cards.slice(0, 2);
+	cards.slice(0, 2).forEach(card => { card.className = 'aligncenter'; });
+	setup(cards[0]).press('hs_img_row');
+	cards.slice(0, 2).forEach(card => assert.equal(card.className, 'alignnone hs-img-w50'));
+	// One of two moved out: no row any more.
+	setup(cards[1]).press('hs_img_center');
+	assert.equal(block.className, '', 'a single picture left is not a row');
+	block.textContent = 'Подпись';
+	cards[0].className = 'aligncenter';
+	cards[1].className = 'aligncenter';
+	setup(cards[0]).press('hs_img_row');
+	assert.equal(cards[0].className, 'alignnone');
+	assert.equal(cards[1].className, 'aligncenter');
+}
+// «Alt»: marked while empty, edited in place, trimmed.
+{
+	const img = element('IMG', 'alignleft', { alt: '' });
+	img.parentNode = paragraph;
+	const { editor, state, press } = setup(img);
+	assert.equal(state.hs_img_alt['hs-img-alt-missing'], true);
+	assert.match(state.hs_img_alt['aria-label'], /^Alt — описания нет/);
+	press('hs_img_alt');
+	assert.equal(editor.lastWindow.body[0].value, '');
+	editor.lastWindow.onsubmit({ data: { alt: '  Мурлок   с копьём ' } });
+	assert.equal(img.attrs.alt, 'Мурлок с копьём');
+	assert.equal(state.hs_img_alt['hs-img-alt-missing'], false);
+	assert.match(state.hs_img_alt['aria-label'], /^Alt — описание картинки/);
+}
 // With a caption: the place goes on the caption box, the size stays on the picture.
 {
 	const dl = element('DL', 'wp-caption aligncenter');
@@ -159,6 +219,21 @@ paragraph.clientWidth = 700;
 	const placeholderEvent = { element: placeholder, toolbar: 'core' };
 	editor.fire('wptoolbar', placeholderEvent);
 	assert.equal(placeholderEvent.toolbar, 'core');
+}
+// A drag before the picture has a size reported uses its shown size; a caption box keeps its width.
+{
+	const dl = element('DL', 'wp-caption alignleft', {});
+	dl.parentNode = paragraph;
+	dl.shown = 240;
+	const img = element('IMG', 'hs-img-w33', { width: '600', height: '300' });
+	img.parentNode = dl;
+	img.shown = 230;
+	const { editor } = setup(img);
+	editor.fire('ObjectResizeStart', { target: img, width: 0, height: 0 });
+	assert.equal(img.className, '');
+	assert.equal(img.attrs.width, '230');
+	assert.equal(img.attrs.height, '115');
+	assert.equal(dl.style.width, '240px');
 }
 // A corner drag replaces the share with the shown pixels.
 {

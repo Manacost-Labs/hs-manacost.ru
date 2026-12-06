@@ -101,7 +101,8 @@ $draft = wp_insert_post(
 			. '<p>' . $text . '</p>' . "\n\n"
 			. '[caption id="attachment_' . $pictures['square']['id'] . '" align="aligncenter" width="300"]' . $img( 'square', 'size-medium', 300 ) . ' Подпись к картинке[/caption]' . "\n\n"
 			. '<p>' . $text . '</p>' . "\n\n"
-			. '<p>' . $img( 'icon', 'alignleft', 48 ) . $text . '</p>',
+			. '<p>' . $img( 'icon', 'alignleft', 48 ) . $text . '</p>' . "\n\n"
+			. '<p style="text-align: center;">' . $img( 'card', 'aligncenter', 200 ) . ' ' . $img( 'card', 'aligncenter', 200 ) . ' ' . $img( 'card', 'aligncenter', 200 ) . '</p>',
 	)
 );
 if ( ! $draft || is_wp_error( $draft ) ) {
@@ -126,6 +127,7 @@ $blocks = array(
 	'row50'      => '<p>' . $img( 'square', 'alignnone hs-img-w50' ) . ' ' . $img( 'square', 'alignnone hs-img-w50' ) . '</p>',
 	'row75'      => '<p>' . $img( 'wide', 'alignnone hs-img-w75' ) . '</p>',
 	'captionrow' => '[caption id="attachment_' . $pictures['square']['id'] . '" align="alignnone" width="600"]' . $img( 'square', 'hs-img-w50' ) . ' Подпись к картинке в ряду[/caption]',
+	'heading'    => '<p>' . $img( 'card', 'alignleft hs-img-w33' ) . 'Короткий абзац рядом с картинкой.</p><h3>Следующий раздел</h3>',
 	'legacy'     => '<p>' . $img( 'card', 'alignright', 220 ) . $text . '</p>',
 	'keeppixels' => '<p>' . $img( 'card', 'alignleft hs-img-m-keep', 120 ) . $text . '</p>',
 );
@@ -148,7 +150,7 @@ $plain = wp_insert_post(
 		'post_author'  => 1,
 		'post_status'  => 'publish',
 		'post_title'   => 'Статья без новых картинок',
-		'post_content' => '<p>' . $img( 'card', 'alignright', 220 ) . $text . '</p><p>Класс hs-img- в тексте статьи не считается.</p>',
+		'post_content' => '<p>' . $img( 'card', 'alignright', 220 ) . 'Короткий абзац.</p><h3 id="hs-plain-heading">Раздел старой статьи</h3><p>Класс hs-img- в тексте статьи не считается.</p>',
 	)
 );
 

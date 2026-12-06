@@ -41,3 +41,27 @@
 .mce-inline-toolbar-grp.hs-image-toolbar .mce-btn.mce-disabled button {
 	opacity: 0.45;
 }
+
+/* «Alt» while the picture has no description: a small dark-orange mark (3:1 on the panel), the name says why. */
+.mce-inline-toolbar-grp.hs-image-toolbar .mce-btn.mce-hs-img-alt button {
+	position: relative;
+	min-width: 30px;
+	padding: 2px 6px;
+}
+
+.mce-inline-toolbar-grp.hs-image-toolbar .mce-btn.mce-hs-img-alt .mce-txt {
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 22px;
+}
+
+.mce-inline-toolbar-grp.hs-image-toolbar .mce-btn.mce-hs-img-alt.mce-hs-img-alt-missing button::after {
+	content: "";
+	position: absolute;
+	top: 3px;
+	right: 3px;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: #b26200;
+}

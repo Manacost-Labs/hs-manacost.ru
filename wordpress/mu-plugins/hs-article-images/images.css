@@ -5,7 +5,8 @@
  * Size  hs-img-w25 | w33 | w50 | w75 | w100 — share of the text column, so a picture keeps its
  *       proportion to the text on every screen instead of a fixed number of pixels.
  * Place alignleft | alignright — beside the text (text wraps), aligncenter — on its own row,
- *       alignnone or no align class — in a row with the pictures next to it.
+ *       alignnone or no align class — in a row with the pictures next to it; hs-img-row on the
+ *       paragraph of such a row (set by the panel) starts it below pictures beside the text.
  * Phone (≤767 px, where Newspaper itself stops text wrapping): ¼ and ⅓ pictures keep wrapping
  *       text, larger ones get their own row and grow; rows of ¼ and ⅓ show two per line, wider
  *       rows and captions grow like centred pictures. hs-img-m-keep keeps the computer layout on a
@@ -38,6 +39,12 @@ img:is(.hs-img-w25, .hs-img-w33, .hs-img-w50, .hs-img-w75, .hs-img-w100),
 	height: auto !important;
 }
 
+/* A paragraph the panel made into a row is a band of its own: below pictures beside the text, centred. */
+p.hs-img-row {
+	clear: both;
+	text-align: center;
+}
+
 /* In a row: pictures in the same paragraph line up and wrap; the gap absorbs the space between tags. */
 img:is(.hs-img-w25, .hs-img-w33, .hs-img-w50):not(.alignleft):not(.alignright):not(.aligncenter):not(.wp-caption img) {
 	display: inline-block !important;
@@ -64,11 +71,21 @@ img:is(.hs-img-w75, .hs-img-w100):not(.alignleft):not(.alignright):not(.wp-capti
 	max-width: 100% !important;
 }
 
+/* Same specificity as the `.td-pb-span12` width rule above: this one must stay after it. */
 .wp-caption img:is(.hs-img-w25, .hs-img-w33, .hs-img-w50, .hs-img-w75, .hs-img-w100) {
 	display: block !important;
 	width: 100% !important;
 	margin: 0 !important;
 	float: none !important;
+}
+
+/*
+ * In an article with these pictures a heading or a rule never sits beside a picture: it starts below
+ * it, so a section does not begin squeezed next to the previous section's picture. Articles without
+ * the classes keep the theme's behaviour.
+ */
+:is(.td-post-content, .mce-content-body):has(img:is(.hs-img-w25, .hs-img-w33, .hs-img-w50, .hs-img-w75, .hs-img-w100)) :is(h2, h3, h4, hr) {
+	clear: both;
 }
 
 @media (max-width: 767px) {
@@ -147,6 +164,7 @@ img:is(.hs-img-w75, .hs-img-w100):not(.alignleft):not(.alignright):not(.wp-capti
 
 	.wp-caption:is(.alignleft, .alignright):has(img:is(.hs-img-w50, .hs-img-w75, .hs-img-w100):not(.hs-img-m-keep), img.hs-img-m-stack:is(.hs-img-w25, .hs-img-w33)),
 	.wp-caption:not(.alignleft):not(.alignright):has(img:is(.hs-img-w25, .hs-img-w33, .hs-img-w50, .hs-img-w75):not(.hs-img-m-keep)) {
+		display: block !important;
 		float: none !important;
 		width: var(--hs-img-stack) !important;
 		margin-right: auto !important;

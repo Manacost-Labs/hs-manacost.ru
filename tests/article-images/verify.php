@@ -35,6 +35,21 @@ foreach ( $expect as $name => $pattern ) {
 if ( 1 !== preg_match( '#<img [^>]*class="([^"]*\bwp-image-' . $wide . '\b[^"]*)"#', $content, $match ) || ! preg_match( '/\balignright\b/', $match[1] ) || ! preg_match( '/\bhs-img-w25\b/', $match[1] ) ) {
 	$fail( 'The wide picture is stored on the right at a quarter: ' . ( $match[1] ?? '' ) );
 }
+$card = (int) $fixture['pictures']['card']['id'];
+preg_match_all( '#<img [^>]*width="200"[^>]*>#', $content, $row_cards );
+$row = array_filter(
+	$row_cards[0],
+	static fn( string $tag ): bool => 1 === preg_match( '#class="([^"]*)"#', $tag, $class ) && str_contains( ' ' . $class[1] . ' ', ' wp-image-' . $card . ' ' ) && str_contains( ' ' . $class[1] . ' ', ' alignnone ' ) && str_contains( ' ' . $class[1] . ' ', ' hs-img-w33 ' )
+);
+if ( 3 !== count( $row ) ) {
+	$fail( 'The three cards are stored as a row at a third each: ' . implode( ' ', $row_cards[0] ) );
+}
+if ( 1 !== preg_match( '#<p [^>]*class="hs-img-row"[^>]*>(?:\s*<img [^>]*width="200"[^>]*>){3}\s*</p>#', $content ) ) {
+	$fail( 'The row paragraph is marked and holds the three cards' );
+}
+if ( 1 !== substr_count( $content, 'alt="Три карты в ряд"' ) ) {
+	$fail( 'The description typed in «Alt» is stored' );
+}
 if ( str_contains( $content, 'data-mce-' ) || str_contains( $content, 'hs-image-toolbar' ) ) {
 	$fail( 'No editor leftovers are stored' );
 }

@@ -10,7 +10,7 @@ const fixture = JSON.parse(readFileSync('.artifacts/article-images/fixture.json'
 const base = `http://127.0.0.1:${env.WP_TEST_PORT}`;
 const shots = '.artifacts/article-images/screenshots';
 mkdirSync(shots, { recursive: true });
-const report = { errors: [], checks: [], reopened: 0 };
+const report = { errors: [], checks: [], reopened: [] };
 const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
 const near = (value, expected, slack = 2) => Math.abs(value - expected) <= slack;
 const password = process.env.WP_IMAGES_AUTHOR_PASSWORD;
@@ -19,14 +19,17 @@ const LABEL = {
 	left: 'Слева — текст обтекает справа',
 	center: 'По центру — отдельной строкой',
 	right: 'Справа — текст обтекает слева',
-	row: 'В ряд — с соседними картинками в одной строке',
+	row: 'В ряд — все картинки абзаца в одну строку',
 	w25: '¼ — четверть ширины текста',
 	w33: '⅓ — треть ширины текста',
 	w100: '100% — во всю ширину текста, отдельной строкой',
 	px: 'px — исходный размер в пикселях, как при вставке',
 	keep: 'Телефон: как на ПК — рядом с текстом или в ряд, как на компьютере',
 	stack: 'Телефон: крупнее — отдельной строкой или по две в ряд',
+	w25row: '¼ — четверть ширины текста',
 };
+const ALT = 'Alt — описание картинки для поиска и незрячих читателей';
+const ALT_MISSING = 'Alt — описания нет: добавьте, что на картинке';
 
 const browser = await chromium.launch({ headless: true });
 
@@ -70,7 +73,7 @@ async function press(page, key) {
 	const button = page.locator(`.hs-image-toolbar [aria-label="${LABEL[key]}"]`);
 	if (!(await button.isVisible())) await button.waitFor({ state: 'visible', timeout: 2000 }).catch(() => {});
 	if (!(await button.isVisible())) {
-		report.reopened++;
+		report.reopened.push(`${key} after: ${report.checks.at(-1) || 'start'}`);
 		await page.evaluate(() => {
 			const editor = tinymce.get('content');
 			editor.selection.getNode().scrollIntoView({ block: 'center' });
@@ -193,6 +196,39 @@ try {
 	await press(page, 'keep');
 	check(/\bhs-img-m-keep\b/.test((await state(page)).img), '«как на ПК» keeps a pixel-sized float beside the text on phones');
 
+	// «В ряд» on one of three cards lines up the whole paragraph at a third each; a size then fits the row.
+	const cards = frame.locator('img[width="200"]');
+	await cards.nth(0).click();
+	await press(page, 'row');
+	const rowState = () => cards.evaluateAll(nodes => nodes.map(node => ({ cls: node.className, top: Math.round(node.getBoundingClientRect().top), share: Math.round(node.getBoundingClientRect().width / node.parentNode.getBoundingClientRect().width * 100) })));
+	let row = await rowState();
+	check(row.length === 3 && row.every(card => /\balignnone\b/.test(card.cls) && /\bhs-img-w33\b/.test(card.cls) && !/aligncenter/.test(card.cls)) && new Set(row.map(card => card.top)).size === 1, `«В ряд» puts three cards on one line at a third each (${row.map(card => card.share).join('/')}%)`);
+	await cards.nth(1).click();
+	await press(page, 'w25row');
+	row = await rowState();
+	check(row.every(card => /\bhs-img-w25\b/.test(card.cls)), 'A size chosen on one card applies to its row');
+	await page.evaluate(() => tinymce.get('content').undoManager.undo());
+	row = await rowState();
+	check(row.every(card => /\bhs-img-w33\b/.test(card.cls)), 'Undo restores the whole row in one step');
+
+	// «Alt»: marked while the description is empty, edited in place.
+	const altButton = page.locator('.hs-image-toolbar .mce-btn.mce-hs-img-alt');
+	const setAlt = async text => {
+		await cards.nth(2).click();
+		await altButton.click();
+		const field = page.locator('.mce-window input.mce-textbox');
+		await field.waitFor();
+		await field.fill(text);
+		await page.locator('.mce-window .mce-primary button').click();
+		await page.locator('.mce-window').waitFor({ state: 'hidden' });
+	};
+	await cards.nth(2).click();
+	check((await altButton.getAttribute('aria-label')) === ALT && !(await altButton.evaluate(node => node.classList.contains('mce-hs-img-alt-missing'))), 'A picture with a description: «Alt» is not marked');
+	await setAlt('');
+	check((await cards.nth(2).getAttribute('alt')) === '' && (await altButton.getAttribute('aria-label')) === ALT_MISSING && await altButton.evaluate(node => node.classList.contains('mce-hs-img-alt-missing')), 'An empty description marks «Alt» and says why');
+	await setAlt('  Три карты   в ряд ');
+	check((await cards.nth(2).getAttribute('alt')) === 'Три карты в ряд' && !(await altButton.evaluate(node => node.classList.contains('mce-hs-img-alt-missing'))), 'The description is saved trimmed and the mark goes');
+
 	// The «Код» tab round trip keeps every class.
 	const before = await page.evaluate(() => tinymce.get('content').getContent());
 	await page.locator('#content-html').click();
@@ -263,7 +299,12 @@ try {
 					return { share: Math.round(r.width / col.width * 100), width: Math.round(r.width), inner: Math.round(inner), top: Math.round(r.top - col.top), float: getComputedStyle(n).float, sizes: img.getAttribute('sizes') || '' };
 				});
 			}
+			const block = document.querySelector('.hs-test-block[data-block="heading"]');
+			const picture = block?.querySelector('img')?.getBoundingClientRect();
+			const heading = block?.querySelector('h3')?.getBoundingClientRect();
+			const plainHeading = document.getElementById('hs-plain-heading');
 			return {
+				headings: { below: !!picture && !!heading && heading.top >= picture.bottom - 1, picture: picture && Math.round(picture.bottom), heading: heading && Math.round(heading.top), plainClear: plainHeading ? getComputedStyle(plainHeading).clear : null },
 				overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
 				css: !!document.querySelector('link[href*="hs-article-images/images.css"]'),
 				blocks,
@@ -275,7 +316,7 @@ try {
 	};
 
 	for (const width of [1440, 1024, 768]) {
-		const { overflow, css, blocks: b } = await layout(fixture.layouts, width);
+		const { overflow, css, blocks: b, headings } = await layout(fixture.layouts, width);
 		check(css && overflow <= 0, `${width}: stylesheet loaded, no horizontal scroll`);
 		check(b.left33[0].float === 'left' && near(b.left33[0].share, 33), `${width}: ⅓ beside the text (${b.left33[0].share}%)`);
 		check(b.right25[0].float === 'right' && near(b.right25[0].share, 25), `${width}: ¼ on the right (${b.right25[0].share}%)`);
@@ -287,6 +328,7 @@ try {
 		check(near(b.row75[0].share, 75), `${width}: ¾ in a row stands alone at three quarters`);
 		check(near(b.captionrow[0].share, 50) && near(b.captionrow[0].inner, b.captionrow[0].width, 1), `${width}: a captioned half in a row`);
 		check(b.legacy[0].float === 'right' && b.legacy[0].width <= 220, `${width}: a picture without the classes keeps the theme layout`);
+		check(headings.below, `${width}: a heading after a picture starts below it (${JSON.stringify(headings)})`);
 		if (width === 1440) {
 			check(b.left33[0].sizes === '(max-width: 767px) 67vw, 356px' && b.full[0].sizes.endsWith('(max-width: 767px) 100vw, 1068px'), `sizes follow the share (${b.left33[0].sizes} | ${b.full[0].sizes})`);
 			check(!b.legacy[0].sizes.includes('767px'), `A picture without the classes keeps WordPress's sizes (${b.legacy[0].sizes})`);
@@ -294,8 +336,9 @@ try {
 	}
 
 	for (const width of [390, 320]) {
-		const { overflow, blocks: b } = await layout(fixture.layouts, width);
+		const { overflow, blocks: b, headings } = await layout(fixture.layouts, width);
 		check(overflow <= 0, `${width}: no horizontal scroll`);
+		check(headings.below, `${width}: a heading after a picture starts below it`);
 		check(b.left33[0].float === 'left' && near(b.left33[0].share, 40), `${width}: ⅓ keeps wrapping, a little larger (${b.left33[0].share}%)`);
 		check(b.right25[0].float === 'right' && near(b.right25[0].share, 32), `${width}: ¼ keeps wrapping (${b.right25[0].share}%)`);
 		check(near(b.center50[0].share, 100), `${width}: a centred half fills the phone`);
@@ -313,6 +356,7 @@ try {
 
 	const plain = await layout(fixture.plain, 1440);
 	check(!plain.css, 'An article without the classes does not load the stylesheet');
+	check(plain.headings.plainClear === 'none', `An older article keeps its headings as they were (${plain.headings.plainClear})`);
 
 	// ---------- Archive guide contents ----------
 	for (const width of [390, 1440]) {
@@ -337,4 +381,4 @@ try {
 	writeFileSync('.artifacts/article-images/browser-report.json', JSON.stringify(report, null, 2));
 	await browser.close();
 }
-console.log(`Article images browser: ${report.checks.length} checks passed (panel re-opened after a hide: ${report.reopened})`);
+console.log(`Article images browser: ${report.checks.length} checks passed (panel re-opened after a hide: ${report.reopened.length ? report.reopened.join('; ') : 0})`);
