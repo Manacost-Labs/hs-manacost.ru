@@ -51,8 +51,13 @@ final class HS_Arena_Legendaries_Page {
 		// data-lazy-src placeholders and noscript copies; no image waits for its lazy-load script.
 		add_filter( 'rocket_use_native_lazyload_images', array( self::class, 'native_lazyload' ) );
 		// WP Rocket's measured above-the-fold pass took a faded group backdrop for the main image and
-		// preloaded it first; the page marks its own: the heading art, preloaded in head().
+		// preloaded it first; the page marks its own: the heading art, preloaded in head(). The context
+		// filter keeps WP Rocket's lazy-load exclusions and beacon off the page, but WP Rocket decides
+		// whether to apply stored preloads when it boots, before the request is known, so the preload
+		// it adds in its buffer (priority 17) is removed right after.
 		add_filter( 'rocket_above_the_fold_optimization', array( self::class, 'above_the_fold' ) );
+		add_filter( 'rocket_buffer', array( self::class, 'drop_rocket_preloads' ), 18 );
+		add_filter( 'rocket_performance_hints_buffer', array( self::class, 'drop_rocket_preloads' ), 18 );
 		add_action( 'wp_head', array( self::class, 'head' ), 2 );
 		// Switching the page off or on must not leave cached copies of the old state.
 		foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $prefix ) {
@@ -233,6 +238,20 @@ final class HS_Arena_Legendaries_Page {
 	 */
 	public static function above_the_fold( $allowed ): bool {
 		return ! self::current() && (bool) $allowed;
+	}
+
+	/**
+	 * The page without WP Rocket's image preloads (its own preload of the heading art has no
+	 * data-rocket-preload mark and stays; font and style preloads stay too).
+	 *
+	 * @param mixed $html Page markup in WP Rocket's buffer.
+	 * @return mixed
+	 */
+	public static function drop_rocket_preloads( $html ) {
+		if ( ! is_string( $html ) || ! self::current() ) {
+			return $html;
+		}
+		return preg_replace( '/<link(?=[^>]*\bdata-rocket-preload\b)(?=[^>]*\bas=["\']image["\'])[^>]*>\s*/i', '', $html ) ?? $html;
 	}
 
 	/**

@@ -2190,7 +2190,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-arena-legendaries/page.php",
-        "line": 66
+        "line": 71
       },
       {
         "name": "hs_arena_legendaries_indexnow",

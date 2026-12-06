@@ -46,10 +46,14 @@ JavaScript the controls are in place from the first paint, so the list never shi
   real addresses: no `data-lazy-src` placeholders or `<noscript>` copies (about 185 KB less HTML
   on 133 groups), and no image waits for WP Rocket's lazy-load script (which the site may still
   print for its background images).
-- WP Rocket's measured above-the-fold pass is off on the page (`rocket_above_the_fold_optimization`):
-  it had picked a faded group backdrop as the main image and preloaded it first. The page
-  preloads its real main image itself: the heading art, with the same `imagesrcset`/`imagesizes`
-  as the image. The backdrops are 256px WebP with `fetchpriority="low"`.
+- WP Rocket's measured above-the-fold pass is off on the page: it had picked a faded group
+  backdrop as the main image and preloaded it first. `rocket_above_the_fold_optimization` keeps
+  its lazy-load exclusions and beacon away, but WP Rocket decides whether to apply stored
+  preloads when it boots, before the request is known, so `drop_rocket_preloads()` removes its
+  `data-rocket-preload` image preloads from the page buffer right after it adds them
+  (`rocket_buffer` 18). The page preloads its real main image itself: the heading art, with the
+  same `imagesrcset`/`imagesizes` as the image. After a deploy, check that the page head has no
+  `data-rocket-preload as="image"` link. The backdrops are 256px WebP with `fetchpriority="low"`.
 - Every group from the fifth on has `content-visibility: auto` with its measured height as the
   placeholder (`contain-intrinsic-size: auto` 420px from 768px, 370px below, 290px below 480px):
   groups off screen are not styled or laid out. The first two rows are on screen at load and
