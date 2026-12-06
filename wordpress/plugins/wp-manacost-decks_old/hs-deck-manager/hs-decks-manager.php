@@ -1575,6 +1575,9 @@ class HS_Decks_Manager {
         
         if (isset($_POST['feed_shortcode'])) {
             $shortcode_content = trim(wp_unslash($_POST['feed_shortcode']));
+            if (!current_user_can('unfiltered_html')) {
+                $shortcode_content = wp_kses_post($shortcode_content);
+            }
             if ($shortcode_content !== '') {
                 update_post_meta($post_id, '_feed_shortcode', $shortcode_content);
             } else {

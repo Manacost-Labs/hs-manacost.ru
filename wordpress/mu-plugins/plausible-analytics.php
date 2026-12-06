@@ -363,6 +363,7 @@ final class Manacost_Plausible_Analytics {
 	private static function clean_prop( $value, int $max ): string {
 		$charset = get_bloginfo( 'charset' );
 		$value   = html_entity_decode( wp_strip_all_tags( (string) $value ), ENT_QUOTES, $charset ? $charset : 'UTF-8' );
+		$value   = wp_strip_all_tags( $value );
 		$value   = preg_replace( '/\s+/u', ' ', trim( $value ) );
 
 		if ( function_exists( 'mb_substr' ) ) {

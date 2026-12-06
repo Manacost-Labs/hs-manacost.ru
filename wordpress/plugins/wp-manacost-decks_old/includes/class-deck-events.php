@@ -11,6 +11,9 @@ class Unified_HS_Deck_Events {
 
     const SCHEMA_VERSION = '3';
     const ROLLUP_CRON_HOOK = 'unified_hs_deck_events_rollup_daily';
+    const VIEW_FLUSH_CRON_HOOK = 'unified_hs_deck_events_flush_views';
+    const VIEW_BUFFER_SCHEDULE = 'hs_deck_events_every_minute';
+    const VIEW_BUFFER_MAX_ITEMS = 5000;
     const DEFAULT_RETAIN_DAYS = 30;
 
     const EVENT_DECK_VIEW = 'deck_view';
@@ -38,11 +41,23 @@ class Unified_HS_Deck_Events {
     }
 
     public static function register_cron() {
+        add_filter('cron_schedules', array(__CLASS__, 'add_cron_schedules'));
         add_action(self::ROLLUP_CRON_HOOK, array(__CLASS__, 'run_scheduled_rollup'));
+        add_action(self::VIEW_FLUSH_CRON_HOOK, array(__CLASS__, 'run_scheduled_view_flush'));
         $is_admin_request = is_admin() && (!function_exists('wp_doing_ajax') || !wp_doing_ajax());
         if ($is_admin_request || (function_exists('wp_doing_cron') && wp_doing_cron())) {
             add_action('init', array(__CLASS__, 'maybe_schedule_rollup'), 30);
         }
+    }
+
+    public static function add_cron_schedules(array $schedules) {
+        if (!isset($schedules[self::VIEW_BUFFER_SCHEDULE])) {
+            $schedules[self::VIEW_BUFFER_SCHEDULE] = array(
+                'interval' => 60,
+                'display' => 'Every Minute (HS Deck Events)',
+            );
+        }
+        return $schedules;
     }
 
     public static function maybe_schedule_rollup() {
@@ -52,10 +67,17 @@ class Unified_HS_Deck_Events {
         if (!wp_next_scheduled(self::ROLLUP_CRON_HOOK)) {
             wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', self::ROLLUP_CRON_HOOK);
         }
+        if (!wp_next_scheduled(self::VIEW_FLUSH_CRON_HOOK)) {
+            wp_schedule_event(time() + 60, self::VIEW_BUFFER_SCHEDULE, self::VIEW_FLUSH_CRON_HOOK);
+        }
     }
 
     public static function run_scheduled_rollup() {
         self::rollup_old_days(self::DEFAULT_RETAIN_DAYS, 7);
+    }
+
+    public static function run_scheduled_view_flush() {
+        self::flush_view_buffer(250);
     }
 
     public static function allowed_events() {
@@ -396,6 +418,11 @@ class Unified_HS_Deck_Events {
         $visitor_hash = self::visitor_hash();
         $source = sanitize_text_field((string) $source);
         $context_json = !empty($context) ? wp_json_encode(self::sanitize_context($context)) : '';
+
+        if ($event_type === self::EVENT_DECK_VIEW && $context_json === '' && self::enqueue_view_batch($valid_ids, $event_time, $visitor_hash, $source)) {
+            return count($valid_ids);
+        }
+
         $placeholders = array();
         $values = array();
 
@@ -415,6 +442,203 @@ class Unified_HS_Deck_Events {
         $prepared = $wpdb->prepare($sql, $values);
 
         return is_string($prepared) ? $wpdb->query($prepared) : false;
+    }
+
+    /**
+     * Flushes Redis-buffered deck_view batches into MariaDB in bounded multi-row
+     * INSERT statements to prevent frontend write contention and InnoDB deadlocks.
+     */
+    public static function flush_view_buffer($max_batches = 250) {
+        global $wpdb;
+
+        $result = array(
+            'batches_flushed' => 0,
+            'rows_inserted' => 0,
+            'error' => '',
+        );
+
+        $max_batches = max(1, min(1000, (int) $max_batches));
+        $redis = self::redis_client();
+        if (!$redis || !self::table_exists()) {
+            return $result;
+        }
+
+        $lock_key = 'deck_events_view_flush_lock';
+        $lock_group = 'hs_decks_locks';
+        $lock_token = uniqid((string) getmypid() . ':', true);
+        if (function_exists('wp_cache_add') && !wp_cache_add($lock_key, $lock_token, $lock_group, 90)) {
+            $result['error'] = 'locked';
+            return $result;
+        }
+
+        $key = self::view_buffer_key();
+        $chunk_raw = array();
+        $chunk_rows = array();
+        $max_rows_per_insert = 150;
+
+        try {
+            for ($i = 0; $i < $max_batches; $i++) {
+                $raw = $redis->lpop($key);
+                if (!is_string($raw) || $raw === '') {
+                    break;
+                }
+
+                $decoded = json_decode($raw, true);
+                if (!is_array($decoded) || empty($decoded['ids']) || !is_array($decoded['ids'])) {
+                    continue;
+                }
+
+                $event_time = isset($decoded['t']) && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', (string) $decoded['t']) === 1
+                    ? (string) $decoded['t']
+                    : current_time('mysql');
+                $visitor_hash = isset($decoded['v']) ? substr((string) $decoded['v'], 0, 64) : '';
+                $source = isset($decoded['s']) ? substr(sanitize_text_field((string) $decoded['s']), 0, 120) : 'feed';
+
+                $batch_rows = array();
+                foreach ($decoded['ids'] as $pid) {
+                    $pid = absint($pid);
+                    if ($pid > 0) {
+                        $batch_rows[] = array($pid, $event_time, $visitor_hash, $source);
+                    }
+                }
+                if (empty($batch_rows)) {
+                    continue;
+                }
+
+                $chunk_raw[] = $raw;
+                foreach ($batch_rows as $r) {
+                    $chunk_rows[] = $r;
+                }
+
+                if (count($chunk_rows) >= $max_rows_per_insert) {
+                    if (!self::insert_buffered_view_rows($chunk_rows)) {
+                        self::requeue_view_batches($redis, $key, $chunk_raw);
+                        $result['error'] = 'insert_failed';
+                        return $result;
+                    }
+                    $result['batches_flushed'] += count($chunk_raw);
+                    $result['rows_inserted'] += count($chunk_rows);
+                    $chunk_raw = array();
+                    $chunk_rows = array();
+                }
+            }
+
+            if (!empty($chunk_rows)) {
+                if (!self::insert_buffered_view_rows($chunk_rows)) {
+                    self::requeue_view_batches($redis, $key, $chunk_raw);
+                    $result['error'] = 'insert_failed';
+                    return $result;
+                }
+                $result['batches_flushed'] += count($chunk_raw);
+                $result['rows_inserted'] += count($chunk_rows);
+            }
+        } catch (\Throwable $e) {
+            if (!empty($chunk_raw)) {
+                self::requeue_view_batches($redis, $key, $chunk_raw);
+            }
+            $result['error'] = 'exception';
+        } finally {
+            if (function_exists('wp_cache_delete') && (string) self::read_rollup_lock(true, $lock_key, $lock_group) === $lock_token) {
+                wp_cache_delete($lock_key, $lock_group);
+            }
+        }
+
+        return $result;
+    }
+
+    private static function enqueue_view_batch(array $valid_ids, $event_time, $visitor_hash, $source) {
+        $redis = self::redis_client();
+        if (!$redis) {
+            return false;
+        }
+
+        $payload = wp_json_encode(array(
+            'ids' => array_values($valid_ids),
+            't' => (string) $event_time,
+            'v' => substr((string) $visitor_hash, 0, 64),
+            's' => substr((string) $source, 0, 120),
+        ));
+        if (!is_string($payload) || $payload === '') {
+            return false;
+        }
+
+        $key = self::view_buffer_key();
+        try {
+            if ((int) $redis->llen($key) >= self::VIEW_BUFFER_MAX_ITEMS) {
+                return false;
+            }
+            $redis->rpush($key, $payload);
+            $redis->expire($key, DAY_IN_SECONDS);
+            return true;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    private static function insert_buffered_view_rows(array $rows) {
+        global $wpdb;
+
+        $placeholders = array();
+        $values = array();
+        foreach ($rows as $row) {
+            $placeholders[] = '(%d, %s, %s, %s, %s, NULL)';
+            $values[] = $row[0];
+            $values[] = self::EVENT_DECK_VIEW;
+            $values[] = $row[1];
+            $values[] = $row[2];
+            $values[] = $row[3];
+        }
+
+        $sql = 'INSERT INTO ' . self::table_name()
+            . ' (post_id, event_type, event_time, visitor_hash, source, context) VALUES '
+            . implode(', ', $placeholders);
+        $prepared = $wpdb->prepare($sql, $values);
+
+        return is_string($prepared) && false !== $wpdb->query($prepared);
+    }
+
+    private static function requeue_view_batches($redis, $key, array $raw_items) {
+        try {
+            for ($idx = count($raw_items) - 1; $idx >= 0; $idx--) {
+                $redis->lpush($key, $raw_items[$idx]);
+            }
+            $redis->expire($key, DAY_IN_SECONDS);
+        } catch (\Throwable $e) {
+            // Best-effort requeue; ignore secondary Redis failure.
+        }
+    }
+
+    private static function redis_client() {
+        global $wp_object_cache;
+
+        if (!function_exists('wp_using_ext_object_cache') || !wp_using_ext_object_cache()) {
+            return null;
+        }
+        if (!is_object($wp_object_cache) || !method_exists($wp_object_cache, 'redis_instance')) {
+            return null;
+        }
+
+        try {
+            $redis = $wp_object_cache->redis_instance();
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        if (!is_object($redis) || !is_callable(array($redis, 'rpush')) || !is_callable(array($redis, 'lpop'))) {
+            return null;
+        }
+
+        return $redis;
+    }
+
+    private static function view_buffer_key() {
+        global $wp_object_cache, $wpdb;
+
+        if (is_object($wp_object_cache) && method_exists($wp_object_cache, 'build_key')) {
+            return (string) $wp_object_cache->build_key('view_buffer', 'hs_decks_buffer');
+        }
+
+        return $wpdb->prefix . 'hs_decks_view_buffer';
     }
 
     public static function record_stats_snapshot($post_id, $source = 'rest') {

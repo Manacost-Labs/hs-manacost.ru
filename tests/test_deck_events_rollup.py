@@ -40,6 +40,12 @@ $GLOBALS['hs_test_state'] = array(
 function add_action($hook, $cb, $prio = 10) {
     $GLOBALS['hs_test_state']['actions'][] = array('hook' => $hook, 'cb' => $cb, 'prio' => $prio);
 }
+function add_filter($hook, $cb, $prio = 10) {
+    $GLOBALS['hs_test_state']['filters'][] = array('hook' => $hook, 'cb' => $cb, 'prio' => $prio);
+}
+function get_post_type($id) {
+    return 'hs_deck';
+}
 function is_admin() {
     return !empty($GLOBALS['hs_test_state']['is_admin']);
 }
@@ -242,6 +248,20 @@ class FakeWpdb {
                 $GLOBALS['hs_test_state']['cache_redis']['hs_decks_locks::deck_events_rollup_lock'] = 'other-worker-token';
             }
             return true;
+        }
+        if (strpos($trim, 'INSERT INTO ' . $this->prefix . 'manacost_deck_events (post_id, event_type') === 0) {
+            if ($this->fail_mode === 'insert_raw') {
+                return false;
+            }
+            preg_match_all("/\((\d+), '([^']+)', '([^']+)'/", $trim, $matches, PREG_SET_ORDER);
+            foreach ($matches as $m) {
+                $this->raw_rows[] = array(
+                    'post_id' => (int) $m[1],
+                    'event_type' => $m[2],
+                    'event_time' => $m[3],
+                );
+            }
+            return count($matches);
         }
         if (strpos($trim, 'INSERT INTO ' . $this->prefix . 'manacost_deck_events_daily') === 0) {
             if ($this->fail_mode === 'insert') {
@@ -564,6 +584,52 @@ if ($scenario === 'invariance') {
         'new_version' => get_option('unified_hs_deck_events_db_version'),
         'has_daily_table' => $wpdb->has_daily_table,
     );
+} elseif ($scenario === 'redis_view_buffer') {
+    class FakeRedisClient {
+        public $lists = array();
+        public function llen($k) { return isset($this->lists[$k]) ? count($this->lists[$k]) : 0; }
+        public function rpush($k, $v) { $this->lists[$k][] = (string) $v; return count($this->lists[$k]); }
+        public function lpush($k, $v) { if (!isset($this->lists[$k])) { $this->lists[$k] = array(); } array_unshift($this->lists[$k], (string) $v); return count($this->lists[$k]); }
+        public function lpop($k) { return !empty($this->lists[$k]) ? array_shift($this->lists[$k]) : null; }
+        public function expire($k, $ttl) { return true; }
+    }
+    class FakeObjectCache {
+        public $redis;
+        public function __construct($r) { $this->redis = $r; }
+        public function redis_instance() { return $this->redis; }
+        public function build_key($k, $g) { return 'test_site:' . $g . ':' . $k; }
+    }
+    $fake_redis = new FakeRedisClient();
+    $GLOBALS['wp_object_cache'] = new FakeObjectCache($fake_redis);
+
+    // 1. Enqueue 2 batches of deck_view -> zero DB writes yet!
+    $c1 = Unified_HS_Deck_Events::record_batch(array(101, 102), 'deck_view', array(), 'feed');
+    $c2 = Unified_HS_Deck_Events::record_batch(array(103), 'deck_view', array(), 'feed');
+    $raw_before_flush = count($wpdb->raw_rows);
+    $buf_len_before = $fake_redis->llen('test_site:hs_decks_buffer:view_buffer');
+
+    // 2. Simulate DB failure on flush -> items must be requeued in FIFO order without loss!
+    $wpdb->fail_mode = 'insert_raw';
+    $fail_res = Unified_HS_Deck_Events::flush_view_buffer(10);
+    $buf_len_after_fail = $fake_redis->llen('test_site:hs_decks_buffer:view_buffer');
+
+    // 3. Recover DB and flush -> all 3 rows land in MariaDB and Redis list empties!
+    $wpdb->fail_mode = '';
+    $ok_res = Unified_HS_Deck_Events::flush_view_buffer(10);
+    $buf_len_after_ok = $fake_redis->llen('test_site:hs_decks_buffer:view_buffer');
+
+    $out = array(
+        'c1' => $c1,
+        'c2' => $c2,
+        'raw_before_flush' => $raw_before_flush,
+        'buf_len_before' => $buf_len_before,
+        'fail_res' => $fail_res,
+        'buf_len_after_fail' => $buf_len_after_fail,
+        'ok_res' => $ok_res,
+        'buf_len_after_ok' => $buf_len_after_ok,
+        'raw_after_flush' => count($wpdb->raw_rows),
+        'lock_released' => wp_cache_get('deck_events_view_flush_lock', 'hs_decks_locks', true) === false,
+    );
 } elseif (in_array($scenario, array('cron_front', 'cron_admin', 'cron_ajax', 'cron_doing_cron'), true)) {
     Unified_HS_Deck_Events::register_cron();
     Unified_HS_Deck_Events::maybe_schedule_rollup();
@@ -675,19 +741,36 @@ class DeckEventsRollupTest(unittest.TestCase):
         self.assertIn("ROLLBACK", result["tx_log"])
         self.assertTrue(result["lock_released"])
 
+    def test_redis_view_buffer_enqueues_requeues_on_failure_and_flushes_cleanly(self) -> None:
+        result = self.run_scenario("redis_view_buffer")
+        self.assertEqual(result["c1"], 2)
+        self.assertEqual(result["c2"], 1)
+        self.assertEqual(result["raw_before_flush"], 0)
+        self.assertEqual(result["buf_len_before"], 2)
+        self.assertEqual(result["fail_res"]["error"], "insert_failed")
+        self.assertEqual(result["buf_len_after_fail"], 2)
+        self.assertEqual(result["ok_res"]["error"], "")
+        self.assertEqual(result["ok_res"]["batches_flushed"], 2)
+        self.assertEqual(result["ok_res"]["rows_inserted"], 3)
+        self.assertEqual(result["buf_len_after_ok"], 0)
+        self.assertEqual(result["raw_after_flush"], 3)
+        self.assertTrue(result["lock_released"])
+
     def test_cron_schedules_only_in_admin_or_cron_context(self) -> None:
+        expected_base = ["unified_hs_deck_events_rollup_daily", "unified_hs_deck_events_flush_views"]
         front = self.run_scenario("cron_front")
-        self.assertEqual(front["hooks"], ["unified_hs_deck_events_rollup_daily"])
+        self.assertEqual(front["hooks"], expected_base)
 
         ajax = self.run_scenario("cron_ajax")
-        self.assertEqual(ajax["hooks"], ["unified_hs_deck_events_rollup_daily"])
+        self.assertEqual(ajax["hooks"], expected_base)
 
         admin = self.run_scenario("cron_admin")
-        self.assertEqual(admin["hooks"], ["unified_hs_deck_events_rollup_daily", "init"])
+        self.assertEqual(admin["hooks"], expected_base + ["init"])
         self.assertEqual(admin["scheduled"]["unified_hs_deck_events_rollup_daily"]["recurrence"], "daily")
+        self.assertEqual(admin["scheduled"]["unified_hs_deck_events_flush_views"]["recurrence"], "hs_deck_events_every_minute")
 
         cron = self.run_scenario("cron_doing_cron")
-        self.assertEqual(cron["hooks"], ["unified_hs_deck_events_rollup_daily", "init"])
+        self.assertEqual(cron["hooks"], expected_base + ["init"])
 
     def test_decks_manager_registers_rollup_cron(self) -> None:
         source = DECKS_MANAGER.read_text(encoding="utf-8")
