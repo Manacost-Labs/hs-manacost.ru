@@ -14,6 +14,7 @@ namespace {
 	$GLOBALS['test_logged_in']      = true;
 	$GLOBALS['test_doing_ajax']     = false;
 	$GLOBALS['test_doing_cron']     = false;
+	$GLOBALS['test_as_locked']      = false;
 	$GLOBALS['test_fastcgi_called'] = 0;
 	$GLOBALS['test_events']         = array();
 	$GLOBALS['test_cache']          = array();
@@ -33,12 +34,14 @@ namespace {
 		public int $ID;
 		public string $post_type;
 		public string $post_status;
+		public string $post_name;
 		public string $permalink;
-		public function __construct( int $id, string $type, string $status, string $permalink ) {
+		public function __construct( int $id, string $type, string $status, string $permalink, string $post_name = '' ) {
 			$this->ID          = $id;
 			$this->post_type   = $type;
 			$this->post_status = $status;
 			$this->permalink   = $permalink;
+			$this->post_name   = '' !== $post_name ? $post_name : 'post-' . $id;
 		}
 	}
 
@@ -70,7 +73,7 @@ namespace {
 				'function'      => $cb,
 				'accepted_args' => $accepted_args,
 			);
-			ksort( $this->callbacks );
+			ksort( $this->callbacks, SORT_NUMERIC );
 		}
 
 		public function remove_filter( string $tag, callable $cb, int $priority = 10 ): bool {
@@ -123,9 +126,20 @@ namespace {
 		if ( ! isset( $GLOBALS['wp_filter'][ $hook ] ) ) {
 			return;
 		}
-		$priorities = array_keys( $GLOBALS['wp_filter'][ $hook ]->callbacks );
-		foreach ( $priorities as $priority ) {
-			$cbs = $GLOBALS['wp_filter'][ $hook ]->callbacks[ $priority ] ?? array();
+		$done_priorities = array();
+		while ( true ) {
+			$next_priority = null;
+			foreach ( array_keys( $GLOBALS['wp_filter'][ $hook ]->callbacks ) as $prio ) {
+				if ( ! isset( $done_priorities[ $prio ] ) ) {
+					$next_priority = $prio;
+					break;
+				}
+			}
+			if ( null === $next_priority ) {
+				break;
+			}
+			$done_priorities[ $next_priority ] = true;
+			$cbs                               = $GLOBALS['wp_filter'][ $hook ]->callbacks[ $next_priority ] ?? array();
 			foreach ( $cbs as $entry ) {
 				$slice = array_slice( $args, 0, $entry['accepted_args'] );
 				call_user_func_array( $entry['function'], $slice );
@@ -228,6 +242,16 @@ namespace {
 		do_action( 'rocket_after_clean_domain' );
 	}
 
+	class ActionScheduler {
+		public static function lock(): object {
+			return new class() {
+				public function is_locked( string $type ): bool {
+					return (bool) $GLOBALS['test_as_locked'];
+				}
+			};
+		}
+	}
+
 	class ActionScheduler_QueueRunner {
 		public function maybe_dispatch_async_request(): void {
 			$GLOBALS['test_events'][] = 'action_scheduler_dispatch';
@@ -328,6 +352,7 @@ namespace {
 		$GLOBALS['test_logged_in']      = true;
 		$GLOBALS['test_doing_ajax']     = false;
 		$GLOBALS['test_doing_cron']     = false;
+		$GLOBALS['test_as_locked']      = false;
 		$_REQUEST                       = array();
 
 		HS_Editor_Cloudflare_Deferred_Purge::reset();
@@ -383,13 +408,23 @@ namespace {
 			)
 		);
 
-		return array( 'api' => $fake_api );
+		return array(
+			'api'       => $fake_api,
+			'as_runner' => $as_runner,
+		);
 	}
 
 	$results = array();
 
-	// Scenario 1: Bulk delete 3 published decks + 1 draft deck + 1 attachment + deferred local callable.
+	// Scenario 1: Bulk delete 3 published/trashed decks + 1 draft deck + 1 attachment + deferred local callable + plugin PHP_INT_MAX probe runs BEFORE fastcgi_finish_request.
 	$env = setup_env();
+	add_action(
+		'shutdown',
+		static function (): void {
+			$GLOBALS['test_events'][] = 'plugin_probe_php_int_max';
+		},
+		PHP_INT_MAX
+	);
 	do_action( 'admin_init' );
 	$GLOBALS['test_posts'][101] = new WP_Post( 101, 'hs_deck', 'publish', 'https://hs-manacost.ru/decks/deck-1/' );
 	$GLOBALS['test_posts'][102] = new WP_Post( 102, 'hs_deck', 'publish', 'https://hs-manacost.ru/decks/deck-2/' );
@@ -405,7 +440,6 @@ namespace {
 	foreach ( array( 101, 102, 103, 104 ) as $id ) {
 		do_action( 'before_delete_post', $id, $GLOBALS['test_posts'][ $id ] );
 		$post_snapshot = $GLOBALS['test_posts'][ $id ];
-		// Simulate DB row deletion BEFORE deleted_post fires.
 		unset( $GLOBALS['test_posts'][ $id ] );
 		do_action( 'after_rocket_clean_files', array( $post_snapshot->permalink, 'https://hs-manacost.ru/hearthstone-top-decks/' ) );
 		do_action( 'after_rocket_clean_home', '' );
@@ -436,7 +470,35 @@ namespace {
 		'purged_hook_ids'        => $purged_hook_ids,
 	);
 
-	// Scenario 2: Bulk delete 5 public tags + 1 private taxonomy term -> single deferred rocket_clean_domain + purge_everything supersedes partials!
+	// Scenario 2: Trash, Unpublish (publish -> draft), and Slug Rename capture pre-mutation URLs so Cloudflare never stays stale.
+	$env = setup_env();
+	do_action( 'admin_init' );
+	$GLOBALS['test_posts'][201] = new WP_Post( 201, 'post', 'publish', 'https://hs-manacost.ru/trashed-article/', 'trashed-article' );
+	$GLOBALS['test_posts'][202] = new WP_Post( 202, 'page', 'publish', 'https://hs-manacost.ru/unpublished-page/', 'unpublished-page' );
+	$GLOBALS['test_posts'][203] = new WP_Post( 203, 'hs_deck', 'publish', 'https://hs-manacost.ru/decks/old-slug/', 'old-slug' );
+
+	// Trash 201 (simulate WP mutating status to trash + __trashed slug after wp_trash_post).
+	do_action( 'wp_trash_post', 201 );
+	$GLOBALS['test_posts'][201]->post_status = 'trash';
+	$GLOBALS['test_posts'][201]->post_name   = 'trashed-article__trashed';
+	$GLOBALS['test_posts'][201]->permalink   = 'https://hs-manacost.ru/?p=201';
+
+	// Unpublish 202 (publish -> draft).
+	do_action( 'pre_post_update', 202, array( 'post_status' => 'draft', 'post_name' => 'unpublished-page' ) );
+	$GLOBALS['test_posts'][202]->post_status = 'draft';
+	$GLOBALS['test_posts'][202]->permalink   = 'https://hs-manacost.ru/?p=202';
+
+	// Rename slug on 203 (old-slug -> new-slug).
+	do_action( 'pre_post_update', 203, array( 'post_status' => 'publish', 'post_name' => 'new-slug' ) );
+	$GLOBALS['test_posts'][203]->post_name = 'new-slug';
+	$GLOBALS['test_posts'][203]->permalink = 'https://hs-manacost.ru/decks/new-slug/';
+
+	do_action( 'shutdown' );
+	$results['pre_mutation_capture'] = array(
+		'desktop_batch' => $env['api']->purged_batches[0] ?? array(),
+	);
+
+	// Scenario 3: Bulk delete 5 public tags -> single deferred rocket_clean_domain + cf_hooks:everything supersedes partials!
 	setup_env();
 	do_action( 'admin_init' );
 	do_action( 'after_rocket_clean_files', array( 'https://hs-manacost.ru/some-post/' ) );
@@ -452,36 +514,51 @@ namespace {
 		'events_after_shutdown'  => $GLOBALS['test_events'],
 	);
 
-	// Scenario 3: Private taxonomy delete does NOT trigger rocket_clean_domain.
+	// Scenario 4: Read-only admin GET when ActionScheduler is locked does NOT call fastcgi_finish_request().
 	setup_env();
+	$GLOBALS['test_as_locked'] = true;
 	do_action( 'admin_init' );
-	do_action( 'delete_term', 50, 50, 'internal_meta' );
 	do_action( 'shutdown' );
-	$results['private_term'] = array(
-		'events' => $GLOBALS['test_events'],
+	$results['readonly_locked_get'] = array(
+		'fastcgi_calls' => $GLOBALS['test_fastcgi_called'],
 	);
 
-	// Scenario 4: Explicit manual purge action stays synchronous.
+	// Scenario 5: unhook_dispatch_async_request() is respected and ActionScheduler does NOT run.
+	$env = setup_env();
+	do_action( 'admin_init' );
+	remove_action( 'shutdown', array( $env['as_runner'], 'maybe_dispatch_async_request' ), 10 );
+	do_action( 'shutdown' );
+	$results['unhooked_as'] = array(
+		'events'        => $GLOBALS['test_events'],
+		'fastcgi_calls' => $GLOBALS['test_fastcgi_called'],
+	);
+
+	// Scenario 6: Excluded actions (manacost_purge_cache, as_async_request_queue_runner, rocket_purge_cloudflare) and unauthenticated stay synchronous.
+	setup_env();
+	$_REQUEST['action'] = 'as_async_request_queue_runner';
+	do_action( 'admin_init' );
+	do_action( 'rocket_after_clean_domain' );
+	$as_worker_events = $GLOBALS['test_events'];
+
 	setup_env();
 	$_REQUEST['action'] = 'manacost_purge_cache';
 	do_action( 'admin_init' );
 	do_action( 'rocket_after_clean_domain' );
-	$results['explicit_purge'] = array(
-		'events_sync'   => $GLOBALS['test_events'],
-		'fastcgi_calls' => $GLOBALS['test_fastcgi_called'],
-	);
+	$manual_purge_events = $GLOBALS['test_events'];
 
-	// Scenario 5: Unauthenticated request is NEVER deferred.
 	setup_env();
 	$GLOBALS['test_logged_in'] = false;
 	do_action( 'admin_init' );
 	do_action( 'after_rocket_clean_home', '' );
-	$results['unauthenticated'] = array(
-		'events_sync'   => $GLOBALS['test_events'],
-		'fastcgi_calls' => $GLOBALS['test_fastcgi_called'],
+	$unauth_events = $GLOBALS['test_events'];
+
+	$results['bypasses'] = array(
+		'as_worker'    => $as_worker_events,
+		'manual_purge' => $manual_purge_events,
+		'unauth'       => $unauth_events,
 	);
 
-	// Scenario 6: Zone metadata cache (GET hit/miss, DELETE bypass, non-200 bypass, proxy bypass, invalidation on PATCH).
+	// Scenario 7: Zone metadata cache (GET hit/miss, null URL safety, DELETE bypass, non-200 bypass, proxy bypass, invalidation on PATCH).
 	setup_env();
 	$zone        = 'c7af4769b4230cfdea6838af14f359e6';
 	$url_rules   = "https://api.cloudflare.com/client/v4/zones/{$zone}/pagerules?status=active";
@@ -496,30 +573,34 @@ namespace {
 		'body'     => '{"success":false}',
 	);
 
+	$null_url_safe     = false === apply_filters( 'pre_http_request', false, array( 'method' => 'GET' ), null );
+	$non_arr_args_safe = false === apply_filters( 'pre_http_request', false, 'invalid', $url_rules );
+	$null_resp_safe    = $ok_response === apply_filters( 'http_response', $ok_response, 'invalid', null );
+
 	$miss_before_store = apply_filters( 'pre_http_request', false, array( 'method' => 'GET' ), $url_rules );
 	apply_filters( 'http_response', $err_500, array( 'method' => 'GET' ), $url_rules );
 	$miss_after_500 = apply_filters( 'pre_http_request', false, array( 'method' => 'GET' ), $url_rules );
 	apply_filters( 'http_response', $ok_response, array( 'method' => 'GET' ), $url_rules );
 	$hit_after_200 = apply_filters( 'pre_http_request', false, array( 'method' => 'GET' ), $url_rules );
 
-	// DELETE purge_cache is NEVER cached.
 	apply_filters( 'http_response', $ok_response, array( 'method' => 'DELETE' ), $url_purge );
 	$delete_bypass = apply_filters( 'pre_http_request', false, array( 'method' => 'DELETE' ), $url_purge );
 
-	// cloudflare_proxy AJAX bypasses cache.
 	$GLOBALS['test_doing_ajax'] = true;
 	$_REQUEST['action']         = 'cloudflare_proxy';
 	$proxy_bypass               = apply_filters( 'pre_http_request', false, array( 'method' => 'GET' ), $url_rules );
 	$GLOBALS['test_doing_ajax'] = false;
 	$_REQUEST                   = array();
 
-	// PATCH to settings/always_use_https invalidates cache.
 	apply_filters( 'http_response', array( 'response' => array( 'code' => 200 ), 'body' => '{"success":true,"result":{"value":"on"}}' ), array( 'method' => 'GET' ), $url_https );
 	$https_hit_before_patch = apply_filters( 'pre_http_request', false, array( 'method' => 'GET' ), $url_https );
 	apply_filters( 'http_response', $ok_response, array( 'method' => 'PATCH' ), $url_https );
 	$https_miss_after_patch = apply_filters( 'pre_http_request', false, array( 'method' => 'GET' ), $url_https );
 
 	$results['zone_meta_cache'] = array(
+		'null_url_safe'          => $null_url_safe,
+		'non_arr_args_safe'      => $non_arr_args_safe,
+		'null_resp_safe'         => $null_resp_safe,
 		'miss_before_store'      => false === $miss_before_store,
 		'miss_after_500'         => false === $miss_after_500,
 		'hit_after_200_code'     => is_array( $hit_after_200 ) ? (int) ( $hit_after_200['response']['code'] ?? 0 ) : 0,

@@ -317,7 +317,7 @@ final class HS_CF_Deleted_URL_Purger {
 		}
 
 		$value = $setting['value'];
-		return false !== $value && 'off' !== $value && 0 !== $value && '0' !== $value && '' !== $value;
+		return null !== $value && false !== $value && 'off' !== $value && 0 !== $value && '0' !== $value && '' !== $value;
 	}
 
 	/**
@@ -329,7 +329,10 @@ final class HS_CF_Deleted_URL_Purger {
 	 */
 	private static function filter_urls_for_zone( array $urls, string $domain ): array {
 		$domain = strtolower( ltrim( $domain, '.' ) );
-		$kept   = array();
+		if ( '' === $domain ) {
+			return array();
+		}
+		$kept = array();
 
 		foreach ( $urls as $url ) {
 			$host = wp_parse_url( $url, PHP_URL_HOST );

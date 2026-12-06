@@ -5966,7 +5966,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-editor-cloudflare-deferred-purge.php",
-        "line": 266
+        "line": 282
       },
       {
         "name": "edit_post",

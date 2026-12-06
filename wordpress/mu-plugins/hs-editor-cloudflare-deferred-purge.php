@@ -26,10 +26,16 @@ final class HS_Editor_Cloudflare_Deferred_Purge {
 		'ActionScheduler_QueueRunner' => 'maybe_dispatch_async_request',
 		'WP_Rocket\\Engine\\Common\\Queue\\RUCSSQueueRunner' => 'maybe_dispatch_async_request',
 	);
-	private const EXPLICIT_PURGE_ACTIONS = array(
+	private const EXCLUDED_ADMIN_ACTIONS = array(
+		'as_async_request_queue_runner',
 		'cloudflare_proxy',
 		'manacost_purge_cache',
 		'purge_cache',
+		'rocket_purge_cloudflare',
+		'rocket_clean_saas',
+		'rocket_clean_saas_url',
+		'rocket_clean_performance_hints',
+		'rocket_clean_performance_hints_url',
 	);
 
 	/**
@@ -45,6 +51,13 @@ final class HS_Editor_Cloudflare_Deferred_Purge {
 	 * @var bool
 	 */
 	private static bool $flushing = false;
+
+	/**
+	 * Whether the final shutdown flusher has been appended after all other shutdown hooks.
+	 *
+	 * @var bool
+	 */
+	private static bool $flusher_scheduled = false;
 
 	/**
 	 * Registered Cloudflare Hooks instance captured during wrapping.
@@ -131,21 +144,21 @@ final class HS_Editor_Cloudflare_Deferred_Purge {
 	private static array $pending_cf_post_ids = array();
 
 	/**
-	 * Deduplicated URLs captured before permanent post or attachment deletion.
+	 * Deduplicated URLs captured before destructive post/attachment mutations (delete, trash, unpublish, slug rename).
 	 *
 	 * @var array<string, bool>
 	 */
 	private static array $pending_deleted_urls = array();
 
 	/**
-	 * Post or attachment IDs whose pre-delete URLs will be purged.
+	 * Post or attachment IDs whose pre-mutation URLs will be purged.
 	 *
 	 * @var array<int, bool>
 	 */
 	private static array $pending_deleted_post_ids = array();
 
 	/**
-	 * Post or attachment IDs already inspected during deletion in this request.
+	 * Post or attachment IDs already inspected during permanent deletion in this request.
 	 *
 	 * @var array<int, bool>
 	 */
@@ -182,10 +195,13 @@ final class HS_Editor_Cloudflare_Deferred_Purge {
 
 		add_action( 'admin_init', array( __CLASS__, 'prepare_admin_request' ), PHP_INT_MAX );
 		add_action( 'pre_post_update', array( __CLASS__, 'prepare_editor_save' ), 1, 2 );
+		add_action( 'wp_trash_post', array( __CLASS__, 'capture_post_urls_before_trash' ), 1, 1 );
 		add_action( 'before_delete_post', array( __CLASS__, 'capture_post_urls_before_delete' ), 1, 2 );
 		add_action( 'delete_attachment', array( __CLASS__, 'capture_attachment_urls_before_delete' ), 1, 1 );
-		// Complete other WordPress shutdown work before finishing the response and flushing purges.
-		add_action( 'shutdown', array( __CLASS__, 'finish_after_response' ), PHP_INT_MAX );
+		// Capture still-hooked async dispatchers right before priority 10 so earlier unhook calls stay intact.
+		add_action( 'shutdown', array( __CLASS__, 'capture_shutdown_async_dispatchers' ), 9 );
+		// Schedule finish_after_response after all regular plugins' PHP_INT_MAX shutdown hooks.
+		add_action( 'shutdown', array( __CLASS__, 'schedule_final_flusher' ), PHP_INT_MAX - 1 );
 	}
 
 	/**
@@ -196,6 +212,7 @@ final class HS_Editor_Cloudflare_Deferred_Purge {
 	public static function reset(): void {
 		self::$prepared                    = false;
 		self::$flushing                    = false;
+		self::$flusher_scheduled           = false;
 		self::$cf_hooks_instance           = null;
 		self::$purge_everything            = false;
 		self::$rocket_purge_everything_cb  = null;
@@ -236,7 +253,7 @@ final class HS_Editor_Cloudflare_Deferred_Purge {
 	}
 
 	/**
-	 * Wraps blocking purge and async queue hooks for authenticated wp-admin requests.
+	 * Wraps blocking purge hooks for authenticated wp-admin requests.
 	 *
 	 * @return void
 	 */
@@ -249,61 +266,151 @@ final class HS_Editor_Cloudflare_Deferred_Purge {
 		self::wrap_wp_rocket_cloudflare_hooks();
 		self::wrap_official_cloudflare_hooks();
 		self::wrap_wp_rocket_term_purge_hooks();
-		self::wrap_shutdown_async_dispatchers();
 	}
 
 	/**
-	 * Backwards-compatible entry point ensuring editor saves always have hooks wrapped.
+	 * Ensures hooks are wrapped before post updates and captures pre-mutation URLs
+	 * when a published post is unpublished or its slug changes (so deferred purges never miss the old URL).
 	 *
-	 * @param int                  $post_id Post being updated.
-	 * @param array<string, mixed> $data    New post fields.
+	 * @param mixed $post_id Post being updated.
+	 * @param mixed $data    New post fields.
 	 * @return void
 	 */
-	public static function prepare_editor_save( int $post_id, array $data ): void {
-		unset( $data );
-
-		if ( $post_id <= 0
-			|| ! current_user_can( 'edit_post', $post_id )
+	public static function prepare_editor_save( $post_id = 0, $data = array() ): void {
+		$id = (int) $post_id;
+		if ( $id <= 0
+			|| ! current_user_can( 'edit_post', $id )
 			|| ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE )
+			|| self::$flushing
+			|| ! self::can_defer_admin_request()
 		) {
 			return;
 		}
 
 		self::prepare_admin_request();
+
+		if ( ! is_array( $data ) ) {
+			return;
+		}
+
+		$existing = get_post( $id );
+		if ( ! $existing instanceof WP_Post || 'publish' !== $existing->post_status ) {
+			return;
+		}
+
+		$new_status   = isset( $data['post_status'] ) && is_string( $data['post_status'] ) ? $data['post_status'] : 'publish';
+		$new_slug     = isset( $data['post_name'] ) && is_string( $data['post_name'] ) ? $data['post_name'] : $existing->post_name;
+		$unpublished  = 'publish' !== $new_status;
+		$slug_changed = '' !== $new_slug && $new_slug !== $existing->post_name;
+
+		if ( ! $unpublished && ! $slug_changed ) {
+			return;
+		}
+
+		$urls = HS_CF_Deleted_URL_Purger::capture_post_urls( $id, $existing, self::$cf_hooks_instance );
+		self::record_pre_mutation_urls( $id, $urls, false );
+	}
+
+	/**
+	 * Captures live public URLs before wp_trash_post() sets status to trash and appends __trashed.
+	 *
+	 * @param mixed $post_id Post ID being trashed.
+	 * @return void
+	 */
+	public static function capture_post_urls_before_trash( $post_id = 0 ): void {
+		$id = (int) $post_id;
+		if ( $id <= 0 || self::$flushing || ! self::can_defer_admin_request() ) {
+			return;
+		}
+
+		self::prepare_admin_request();
+		$existing = get_post( $id );
+		if ( ! $existing instanceof WP_Post || 'publish' !== $existing->post_status ) {
+			return;
+		}
+
+		$urls = HS_CF_Deleted_URL_Purger::capture_post_urls( $id, $existing, self::$cf_hooks_instance );
+		self::record_pre_mutation_urls( $id, $urls, false );
 	}
 
 	/**
 	 * Captures related URLs before WordPress deletes the post row and term relationships.
 	 *
-	 * @param int          $post_id Post ID being permanently deleted.
-	 * @param WP_Post|null $post    Post object when passed by WordPress core.
+	 * @param mixed $post_id Post ID being permanently deleted.
+	 * @param mixed $post    Post object when passed by WordPress core.
 	 * @return void
 	 */
-	public static function capture_post_urls_before_delete( int $post_id, $post = null ): void {
-		if ( self::$flushing || ! self::can_defer_admin_request() ) {
+	public static function capture_post_urls_before_delete( $post_id = 0, $post = null ): void {
+		$id = (int) $post_id;
+		if ( $id <= 0 || self::$flushing || ! self::can_defer_admin_request() ) {
 			return;
 		}
 
 		self::prepare_admin_request();
 		$post_obj = $post instanceof WP_Post ? $post : null;
-		$urls     = HS_CF_Deleted_URL_Purger::capture_post_urls( $post_id, $post_obj, self::$cf_hooks_instance );
-		self::record_deleted_urls( $post_id, $urls );
+		$urls     = HS_CF_Deleted_URL_Purger::capture_post_urls( $id, $post_obj, self::$cf_hooks_instance );
+		self::record_pre_mutation_urls( $id, $urls, true );
 	}
 
 	/**
 	 * Captures attachment image URLs before WordPress deletes the attachment record.
 	 *
-	 * @param int $post_id Attachment ID being deleted.
+	 * @param mixed $post_id Attachment ID being deleted.
 	 * @return void
 	 */
-	public static function capture_attachment_urls_before_delete( int $post_id ): void {
-		if ( self::$flushing || ! self::can_defer_admin_request() ) {
+	public static function capture_attachment_urls_before_delete( $post_id = 0 ): void {
+		$id = (int) $post_id;
+		if ( $id <= 0 || self::$flushing || ! self::can_defer_admin_request() ) {
 			return;
 		}
 
 		self::prepare_admin_request();
-		$urls = HS_CF_Deleted_URL_Purger::capture_post_urls( $post_id, null, self::$cf_hooks_instance );
-		self::record_deleted_urls( $post_id, $urls );
+		$urls = HS_CF_Deleted_URL_Purger::capture_post_urls( $id, null, self::$cf_hooks_instance );
+		self::record_pre_mutation_urls( $id, $urls, true );
+	}
+
+	/**
+	 * Moves still-registered loopback queue dispatchers past fastcgi_finish_request() right before
+	 * priority 10 runs, preserving any earlier unhook_dispatch_async_request() calls and skipping
+	 * no-op locked ActionScheduler runs so read-only admin GETs do not trigger early shutdown work.
+	 *
+	 * @return void
+	 */
+	public static function capture_shutdown_async_dispatchers(): void {
+		if ( self::$flushing || ! self::$prepared || ! self::can_defer_admin_request() ) {
+			return;
+		}
+
+		foreach ( self::ASYNC_SHUTDOWN_HOOKS as $class_name => $method ) {
+			if ( 'ActionScheduler_QueueRunner' === $class_name && self::is_action_scheduler_locked() ) {
+				continue;
+			}
+			// Keep RUCSS dispatcher inline unless purge work is already queued or ActionScheduler is dispatching.
+			if ( 'ActionScheduler_QueueRunner' !== $class_name && ! self::has_pending_work() ) {
+				continue;
+			}
+
+			$found = self::find_callback( 'shutdown', array( $class_name ), $method );
+			if ( null === $found || ! remove_action( 'shutdown', $found['callback'], $found['priority'] ) ) {
+				continue;
+			}
+			self::$pending_async_dispatchers[] = $found['callback'];
+		}
+	}
+
+	/**
+	 * Appends finish_after_response() to the tail of PHP_INT_MAX shutdown hooks only when work is pending,
+	 * guaranteeing plugins that registered at PHP_INT_MAX (diagnostics, probes) finish before fastcgi_finish_request().
+	 *
+	 * @return void
+	 */
+	public static function schedule_final_flusher(): void {
+		if ( self::$flusher_scheduled || ! self::has_pending_work() ) {
+			return;
+		}
+
+		self::$flusher_scheduled = true;
+		add_action( 'shutdown', array( __CLASS__, 'finish_after_response' ), PHP_INT_MAX );
 	}
 
 	/**
@@ -365,18 +472,37 @@ final class HS_Editor_Cloudflare_Deferred_Purge {
 			return false;
 		}
 
-		return ! self::is_explicit_cache_purge_request();
+		return ! self::is_excluded_admin_action();
 	}
 
 	/**
-	 * Keeps explicit manual cache-purge actions synchronous so admins see live results.
+	 * Keeps explicit manual cache-purge buttons and ActionScheduler's own async worker synchronous.
 	 *
 	 * @return bool
 	 */
-	private static function is_explicit_cache_purge_request(): bool {
+	private static function is_excluded_admin_action(): bool {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Action name routing only.
 		$action = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : '';
-		return '' !== $action && in_array( $action, self::EXPLICIT_PURGE_ACTIONS, true );
+		return '' !== $action && in_array( $action, self::EXCLUDED_ADMIN_ACTIONS, true );
+	}
+
+	/**
+	 * Checks whether ActionScheduler's 60-second async dispatch lock is already held.
+	 *
+	 * @return bool
+	 */
+	private static function is_action_scheduler_locked(): bool {
+		$class_name = 'ActionScheduler';
+		if ( ! class_exists( $class_name ) || ! is_callable( array( $class_name, 'lock' ) ) ) {
+			return false;
+		}
+
+		$lock = call_user_func( array( $class_name, 'lock' ) );
+		if ( ! is_object( $lock ) || ! is_callable( array( $lock, 'is_locked' ) ) ) {
+			return false;
+		}
+
+		return (bool) call_user_func( array( $lock, 'is_locked' ), 'async-request-runner' );
 	}
 
 	/**
@@ -441,7 +567,8 @@ final class HS_Editor_Cloudflare_Deferred_Purge {
 			add_action(
 				'after_rocket_clean_home',
 				static function ( $lang = '' ): void {
-					self::$pending_home_langs[ (string) $lang ] = true;
+					$key                              = is_scalar( $lang ) ? (string) $lang : '';
+					self::$pending_home_langs[ $key ] = true;
 				},
 				$home['priority'],
 				$home['accepted_args']
@@ -485,7 +612,7 @@ final class HS_Editor_Cloudflare_Deferred_Purge {
 					}
 					$post_obj = $post instanceof WP_Post ? $post : null;
 					$urls     = HS_CF_Deleted_URL_Purger::capture_post_urls( $id, $post_obj, self::$cf_hooks_instance );
-					self::record_deleted_urls( $id, $urls );
+					self::record_pre_mutation_urls( $id, $urls, true );
 				},
 				$found['priority'],
 				max( 2, $found['accepted_args'] )
@@ -497,7 +624,7 @@ final class HS_Editor_Cloudflare_Deferred_Purge {
 			self::remember_cf_hooks( $status['callback'] );
 			add_action(
 				'transition_post_status',
-				static function ( $new_status, $old_status, $post ): void {
+				static function ( $new_status = '', $old_status = '', $post = null ): void {
 					if ( ( 'publish' === $new_status || 'publish' === $old_status ) && $post instanceof WP_Post ) {
 						self::$pending_cf_post_ids[ (int) $post->ID ] = true;
 					}
@@ -512,7 +639,7 @@ final class HS_Editor_Cloudflare_Deferred_Purge {
 			self::remember_cf_hooks( $comment_status['callback'] );
 			add_action(
 				'transition_comment_status',
-				static function ( $new_status, $old_status, $comment ): void {
+				static function ( $new_status = '', $old_status = '', $comment = null ): void {
 					if ( $old_status !== $new_status
 						&& ( 'approved' === $old_status || 'approved' === $new_status )
 						&& is_object( $comment )
@@ -531,7 +658,7 @@ final class HS_Editor_Cloudflare_Deferred_Purge {
 			self::remember_cf_hooks( $comment_new['callback'] );
 			add_action(
 				'comment_post',
-				static function ( $comment_id, $comment_approved, $comment_data = array() ): void {
+				static function ( $comment_id = 0, $comment_approved = 0, $comment_data = array() ): void {
 					unset( $comment_id );
 					if ( 1 === (int) $comment_approved && is_array( $comment_data ) && ! empty( $comment_data['comment_post_ID'] ) ) {
 						self::$pending_cf_post_ids[ (int) $comment_data['comment_post_ID'] ] = true;
@@ -574,12 +701,15 @@ final class HS_Editor_Cloudflare_Deferred_Purge {
 			}
 			add_action(
 				$term_hook,
-				static function ( $term_id, $tt_id, $taxonomy ): void {
+				static function ( $term_id = 0, $tt_id = 0, $taxonomy = '' ): void {
 					unset( $term_id, $tt_id );
 					if ( function_exists( 'rocket_is_importing' ) && rocket_is_importing() ) {
 						return;
 					}
-					$tax_obj = get_taxonomy( (string) $taxonomy );
+					if ( ! is_string( $taxonomy ) || '' === $taxonomy ) {
+						return;
+					}
+					$tax_obj = get_taxonomy( $taxonomy );
 					if ( $tax_obj instanceof WP_Taxonomy && $tax_obj->public && $tax_obj->publicly_queryable ) {
 						self::$pending_rocket_clean_domain = true;
 					}
@@ -587,21 +717,6 @@ final class HS_Editor_Cloudflare_Deferred_Purge {
 				$found['priority'],
 				$found['accepted_args']
 			);
-		}
-	}
-
-	/**
-	 * Moves non-blocking loopback queue dispatchers (ActionScheduler, RUCSS) past fastcgi_finish_request().
-	 *
-	 * @return void
-	 */
-	private static function wrap_shutdown_async_dispatchers(): void {
-		foreach ( self::ASYNC_SHUTDOWN_HOOKS as $class_name => $method ) {
-			$found = self::find_callback( 'shutdown', array( $class_name ), $method );
-			if ( null === $found || ! remove_action( 'shutdown', $found['callback'], $found['priority'] ) ) {
-				continue;
-			}
-			self::$pending_async_dispatchers[] = $found['callback'];
 		}
 	}
 
@@ -629,10 +744,11 @@ final class HS_Editor_Cloudflare_Deferred_Purge {
 		self::$seen_deleted_post_ids       = array();
 
 		if ( $purge_everything ) {
-			if ( is_callable( self::$rocket_purge_everything_cb ) ) {
-				call_user_func( self::$rocket_purge_everything_cb );
-			} elseif ( is_callable( self::$cf_purge_everything_cb ) ) {
+			// Prefer official Cloudflare Hooks::purgeCacheEverything() so API-token and wp-config.php constant auth are never silently dropped by WP Rocket's option-only gate.
+			if ( is_callable( self::$cf_purge_everything_cb ) ) {
 				call_user_func( self::$cf_purge_everything_cb );
+			} elseif ( is_callable( self::$rocket_purge_everything_cb ) ) {
+				call_user_func( self::$rocket_purge_everything_cb );
 			}
 			return;
 		}
@@ -663,14 +779,15 @@ final class HS_Editor_Cloudflare_Deferred_Purge {
 	}
 
 	/**
-	 * Records captured URLs for a post or attachment being permanently deleted.
+	 * Records captured URLs before a destructive post/attachment mutation.
 	 *
-	 * @param int                $post_id Post or attachment ID.
-	 * @param array<int, string> $urls    Pre-captured URLs.
+	 * @param int                $post_id      Post or attachment ID.
+	 * @param array<int, string> $urls         Pre-captured URLs.
+	 * @param bool               $is_permanent True when called for permanent deletion.
 	 * @return void
 	 */
-	private static function record_deleted_urls( int $post_id, array $urls ): void {
-		if ( $post_id > 0 ) {
+	private static function record_pre_mutation_urls( int $post_id, array $urls, bool $is_permanent ): void {
+		if ( $is_permanent && $post_id > 0 ) {
 			self::$seen_deleted_post_ids[ $post_id ] = true;
 		}
 		$added = false;
@@ -686,7 +803,7 @@ final class HS_Editor_Cloudflare_Deferred_Purge {
 	}
 
 	/**
-	 * Remembers the registered Cloudflare Hooks instance and its purgeCacheByRelevantURLs callback.
+	 * Remembers the registered Cloudflare Hooks instance and its purge callbacks.
 	 *
 	 * @param callable $callback Object callback array.
 	 * @return void
@@ -698,6 +815,9 @@ final class HS_Editor_Cloudflare_Deferred_Purge {
 		self::$cf_hooks_instance = $callback[0];
 		if ( null === self::$cf_relevant_urls_cb && is_callable( array( $callback[0], 'purgeCacheByRelevantURLs' ) ) ) {
 			self::$cf_relevant_urls_cb = array( $callback[0], 'purgeCacheByRelevantURLs' );
+		}
+		if ( null === self::$cf_purge_everything_cb && is_callable( array( $callback[0], 'purgeCacheEverything' ) ) ) {
+			self::$cf_purge_everything_cb = array( $callback[0], 'purgeCacheEverything' );
 		}
 	}
 

@@ -50,12 +50,17 @@ final class HS_CF_Zone_Meta_Cache {
 	 * Serves cached HTTP 200 JSON responses for Cloudflare's read-only metadata GET endpoints.
 	 *
 	 * @param false|array<string, mixed>|WP_Error $preempt     Existing preempt value.
-	 * @param array<string, mixed>                $parsed_args HTTP request arguments.
-	 * @param string                              $url         Request URL.
+	 * @param mixed                               $parsed_args HTTP request arguments.
+	 * @param mixed                               $url         Request URL.
 	 * @return false|array<string, mixed>|WP_Error
 	 */
-	public static function maybe_serve_cached( $preempt, array $parsed_args, string $url ) {
-		if ( false !== $preempt || self::is_cloudflare_settings_proxy_request() ) {
+	public static function maybe_serve_cached( $preempt, $parsed_args = array(), $url = '' ) {
+		if ( false !== $preempt
+			|| ! is_array( $parsed_args )
+			|| ! is_string( $url )
+			|| '' === $url
+			|| self::is_cloudflare_settings_proxy_request()
+		) {
 			return $preempt;
 		}
 
@@ -90,11 +95,15 @@ final class HS_CF_Zone_Meta_Cache {
 	 * Stores successful HTTP 200 JSON metadata GET responses or invalidates on writes.
 	 *
 	 * @param array<string, mixed>|WP_Error $response    HTTP response.
-	 * @param array<string, mixed>          $parsed_args HTTP request arguments.
-	 * @param string                        $url         Request URL.
+	 * @param mixed                         $parsed_args HTTP request arguments.
+	 * @param mixed                         $url         Request URL.
 	 * @return array<string, mixed>|WP_Error
 	 */
-	public static function maybe_store_or_invalidate( $response, array $parsed_args, string $url ) {
+	public static function maybe_store_or_invalidate( $response, $parsed_args = array(), $url = '' ) {
+		if ( ! is_array( $parsed_args ) || ! is_string( $url ) || '' === $url ) {
+			return $response;
+		}
+
 		$method = strtoupper( (string) ( $parsed_args['method'] ?? 'GET' ) );
 
 		if ( 'GET' !== $method ) {

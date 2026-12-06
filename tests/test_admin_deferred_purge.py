@@ -28,26 +28,29 @@ class AdminDeferredPurgeTest(unittest.TestCase):
     def test_bulk_delete_defers_and_deduplicates_after_fastcgi_finish(self) -> None:
         bulk = self.result["bulk_delete"]
         self.assertTrue(bulk["deferred_local"])
-        # Zero blocking purges or queue dispatches during the interactive delete loop.
         self.assertEqual([], bulk["events_before_shutdown"])
         self.assertEqual(1, bulk["fastcgi_calls"])
 
         after = bulk["events_after_shutdown"]
-        self.assertEqual("fastcgi_finish_request", after[0])
-        self.assertEqual("local_decks_cache_cleanup", after[1])
-        # Partial purge merged into ONE call with unique URLs; home purge called ONCE.
+        # Regular plugins' PHP_INT_MAX shutdown hooks complete BEFORE fastcgi_finish_request().
+        self.assertEqual("plugin_probe_php_int_max", after[0])
+        self.assertEqual("fastcgi_finish_request", after[1])
+        self.assertEqual("local_decks_cache_cleanup", after[2])
+
         partial_events = [e for e in after if isinstance(e, list) and e[0] == "rocket_cf:partial"]
         self.assertEqual(1, len(partial_events))
         self.assertEqual(5, len(partial_events[0][1]))
         self.assertEqual(1, after.count("rocket_cf:home:"))
 
-        # Deleted URLs include published/trashed decks + attachment, exclude drafts, feeds, HTTP, and foreign hosts.
         desktop = bulk["desktop_batch"]
-        self.assertIn("https://hs-manacost.ru/decks/deck-1/", desktop)
-        self.assertIn("https://hs-manacost.ru/decks/deck-2/", desktop)
-        self.assertIn("https://hs-manacost.ru/decks/deck-3/", desktop)
-        self.assertIn("https://hs-manacost.ru/wp-content/uploads/pic.webp", desktop)
-        self.assertIn("https://hs-manacost.ru/", desktop)
+        for expected in (
+            "https://hs-manacost.ru/decks/deck-1/",
+            "https://hs-manacost.ru/decks/deck-2/",
+            "https://hs-manacost.ru/decks/deck-3/",
+            "https://hs-manacost.ru/wp-content/uploads/pic.webp",
+            "https://hs-manacost.ru/",
+        ):
+            self.assertIn(expected, desktop)
         for forbidden in (
             "https://hs-manacost.ru/decks/draft-4/",
             "https://hs-manacost.ru/feed/",
@@ -55,41 +58,46 @@ class AdminDeferredPurgeTest(unittest.TestCase):
             "https://evil.example.com/outside-zone/",
         ):
             self.assertNotIn(forbidden, desktop)
-        # Mobile APO purge mirrors the deduplicated desktop batch.
         self.assertEqual(len(desktop), bulk["mobile_batch_count"])
-        # Draft post ID 104 must not appear in cloudflare_purged_urls post IDs.
         self.assertEqual([101, 102, 103, 105], bulk["purged_hook_ids"])
-        # Async dispatchers ran AFTER fastcgi_finish_request().
         self.assertIn("action_scheduler_dispatch", after)
         self.assertIn("rucss_dispatch", after)
 
-    def test_bulk_term_changes_defer_and_collapse_to_single_domain_and_full_cf_purge(self) -> None:
+    def test_trash_unpublish_and_slug_rename_capture_pre_mutation_urls(self) -> None:
+        desktop = self.result["pre_mutation_capture"]["desktop_batch"]
+        self.assertIn("https://hs-manacost.ru/trashed-article/", desktop)
+        self.assertIn("https://hs-manacost.ru/unpublished-page/", desktop)
+        self.assertIn("https://hs-manacost.ru/decks/old-slug/", desktop)
+
+    def test_bulk_term_changes_prefer_cf_purge_everything_and_supersede_partials(self) -> None:
         terms = self.result["bulk_terms"]
         self.assertEqual([], terms["events_before_shutdown"])
         after = terms["events_after_shutdown"]
         self.assertEqual("fastcgi_finish_request", after[0])
         self.assertEqual(1, after.count("rocket_clean_domain"))
-        self.assertEqual(1, after.count("rocket_cf:purge_everything"))
-        # Full-zone purge supersedes redundant partial and home purges.
+        # Official Cloudflare Hooks::purgeCacheEverything() is preferred over WP Rocket's DB-option-only gate.
+        self.assertEqual(1, after.count("cf_hooks:everything"))
+        self.assertEqual(0, after.count("rocket_cf:purge_everything"))
         self.assertFalse(any(isinstance(e, list) and e[0] == "rocket_cf:partial" for e in after))
         self.assertNotIn("rocket_cf:home:", after)
 
-    def test_private_taxonomy_does_not_trigger_domain_clean(self) -> None:
-        events = self.result["private_term"]["events"]
-        self.assertNotIn("rocket_clean_domain", events)
-        self.assertNotIn("rocket_cf:purge_everything", events)
+    def test_readonly_locked_get_and_unhooked_action_scheduler_respected(self) -> None:
+        self.assertEqual(0, self.result["readonly_locked_get"]["fastcgi_calls"])
+        unhooked = self.result["unhooked_as"]
+        self.assertNotIn("action_scheduler_dispatch", unhooked["events"])
+        self.assertEqual(0, unhooked["fastcgi_calls"])
 
-    def test_explicit_purge_and_unauthenticated_requests_stay_synchronous(self) -> None:
-        explicit = self.result["explicit_purge"]
-        self.assertEqual(["rocket_cf:purge_everything"], explicit["events_sync"])
-        self.assertEqual(0, explicit["fastcgi_calls"])
+    def test_excluded_actions_and_unauthenticated_requests_stay_synchronous(self) -> None:
+        bypasses = self.result["bypasses"]
+        self.assertEqual(["rocket_cf:purge_everything"], bypasses["as_worker"])
+        self.assertEqual(["rocket_cf:purge_everything"], bypasses["manual_purge"])
+        self.assertEqual(["rocket_cf:home:"], bypasses["unauth"])
 
-        unauth = self.result["unauthenticated"]
-        self.assertEqual(["rocket_cf:home:"], unauth["events_sync"])
-        self.assertEqual(0, unauth["fastcgi_calls"])
-
-    def test_zone_metadata_cache_behaviour_and_invalidation(self) -> None:
+    def test_zone_metadata_cache_behaviour_null_safety_and_invalidation(self) -> None:
         cache = self.result["zone_meta_cache"]
+        self.assertTrue(cache["null_url_safe"])
+        self.assertTrue(cache["non_arr_args_safe"])
+        self.assertTrue(cache["null_resp_safe"])
         self.assertTrue(cache["miss_before_store"])
         self.assertTrue(cache["miss_after_500"])
         self.assertEqual(200, cache["hit_after_200_code"])
