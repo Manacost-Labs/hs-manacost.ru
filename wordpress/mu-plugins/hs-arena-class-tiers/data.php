@@ -123,7 +123,7 @@ final class HS_Arena_Class_Tiers_Data {
 	 * @param string $title Article title.
 	 */
 	public static function patch_version( string $title ): ?string {
-		if ( 1 !== preg_match( '/^Обновление\s+(\d{2})\.(\d)(?:\.(\d{1,2}))?(?=[\s:,!?»)—–-]|\.(?!\d)|$)/u', $title, $parts ) ) {
+		if ( 1 !== preg_match( '/^Обновление\s+(\d{2})\.(\d)(?:\.(\d{1,2}))?(?=[\s:;,!?…»)—–-]|\.(?!\d)|$)/u', $title, $parts ) ) {
 			return null;
 		}
 		// 37.0.0 is patch 37.0: a zero third part is not shown.

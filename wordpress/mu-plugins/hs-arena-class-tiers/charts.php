@@ -72,19 +72,21 @@ final class HS_Arena_Class_Tiers_Charts {
 	 * @param string                                    $metric  'winrate' or 'pick'.
 	 */
 	public static function change_bars( array $history, string $metric ): string {
-		$index = self::METRICS[ $metric ][0];
-		$first = array();
-		$last  = array();
+		$index  = self::METRICS[ $metric ][0];
+		$newest = array_pop( $history ) ?? array();
+		$first  = array();
 		foreach ( $history as $rows ) {
 			foreach ( $rows as $key => $row ) {
 				// Each class from its own first stored day: a class missing on the first day is not dropped.
 				$first[ $key ] = $first[ $key ] ?? $row[ $index ];
-				$last[ $key ]  = $row[ $index ];
 			}
 		}
+		// Only classes of the newest day that also have an earlier day: no stale or uncomparable bars.
 		$changes = array();
-		foreach ( $last as $key => $value ) {
-			$changes[ $key ] = round( $value - $first[ $key ], 2 );
+		foreach ( $newest as $key => $row ) {
+			if ( isset( $first[ $key ] ) ) {
+				$changes[ $key ] = round( $row[ $index ] - $first[ $key ], 2 );
+			}
 		}
 		arsort( $changes );
 		$span = 1.0;

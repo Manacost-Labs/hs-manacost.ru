@@ -154,6 +154,8 @@ foreach ([
     'Обновление 25.12: подарки к Новому году' => null,
     'Обновление 37.2— что нового' => '37.2',
     'Обновление 37.2? Да!' => '37.2',
+    'Обновление 37.2…' => '37.2',
+    'Обновление 37.2; баланс' => '37.2',
     '«Обновление 37.2»' => null,
 ] as $title => $version) {
     check(HS_Arena_Class_Tiers_Data::patch_version($title) === $version, 'Patch version of «' . $title . '»');
@@ -378,8 +380,11 @@ check(str_contains($html, 'id="hs-act-bars-change-pick"') && str_contains($html,
 $crafted = [
     '2026-12-01' => ['mage' => [50.0, 30.0, 5.0, 100.0], 'rogue' => [45.0, 20.0, 3.0, 100.0], 'druid' => [40.0, 10.0, 2.0, 100.0]],
     '2026-12-02' => ['mage' => [52.3, 30.0, 5.0, 100.0], 'rogue' => [45.04, 20.0, 3.0, 100.0], 'druid' => [38.0, 10.0, 2.0, 100.0], 'hunter' => [51.0, 40.0, 9.0, 100.0]],
-    '2026-12-03' => ['mage' => [52.3, 30.0, 5.0, 100.0], 'rogue' => [45.04, 20.0, 3.0, 100.0], 'druid' => [38.0, 10.0, 2.0, 100.0], 'hunter' => [52.0, 40.0, 9.0, 100.0]],
+    '2026-12-03' => ['mage' => [52.3, 30.0, 5.0, 100.0], 'rogue' => [45.04, 20.0, 3.0, 100.0], 'druid' => [38.0, 10.0, 2.0, 100.0], 'hunter' => [52.0, 40.0, 9.0, 100.0], 'paladin' => [60.0, 50.0, 9.0, 100.0]],
 ];
+// Warrior went 48 → 40 and is missing on the newest day; paladin has only the newest day.
+$crafted['2026-12-01']['warrior'] = [48.0, 30.0, 5.0, 100.0];
+$crafted['2026-12-02']['warrior'] = [40.0, 30.0, 5.0, 100.0];
 $change = HS_Arena_Class_Tiers_Charts::change_bars($crafted, 'winrate');
 preg_match_all('/<li class="hs-act-bar ([a-z-]+)" data-class="([a-z]+)">.*?left:([0-9.]+)%;width:([0-9.]+)%.*?class="hs-act-bar__value">([^<]+)</s', $change, $bars, PREG_SET_ORDER);
 $by_class = [];
@@ -391,7 +396,8 @@ check($by_class['hunter']['value'] === '+1,0 п.п.', 'A late class changes from
 check($by_class['mage']['state'] === 'is-up' && $by_class['mage']['left'] === 50.0 && abs($by_class['mage']['width'] - 2.3 / 3 * 50) < 0.01, 'A rise grows right from the middle on a whole-point scale (2.3 → ±3)');
 check($by_class['druid']['state'] === 'is-down' && abs($by_class['druid']['left'] + $by_class['druid']['width'] - 50) < 0.01 && $by_class['druid']['left'] < 50 && $by_class['druid']['value'] === "\u{2212}2,0 п.п.", 'A fall grows left up to the middle');
 check($by_class['rogue']['state'] === 'is-flat' && $by_class['rogue']['width'] === 0.0 && $by_class['rogue']['value'] === '0,0 п.п.', 'A change that rounds to 0,0 has no bar and no colour');
-check(str_contains($change, '<span style="left:0">' . "\u{2212}" . '3</span>') && str_contains($change, '<span style="left:100%">+3</span>'), 'Axis ends at whole points');
+check(str_contains($change, '<span style="left:0">' . "\u{2212}" . '3</span>') && str_contains($change, '<span style="left:100%">+3</span>'), 'Axis ends at whole points; a class missing on the newest day does not widen it');
+check(!isset($by_class['warrior']) && !isset($by_class['paladin']), 'Only classes of the newest day with an earlier day are charted');
 check(!str_contains($html, 'HSReplay показывает только последние 24 часа'), 'No source note in the section');
 check(!str_contains($html, 'Как считаем') && !str_contains($html, 'hs-act-terms'), 'No method section (owner decision, 2026-12-06)');
 check(str_contains($html, '<a href="https://hs-manacost.ru/arena/legendary-groups/">Легендарные группы на Арене</a>') && str_contains($html, '>Гайды по Арене</a>'), 'Links to the other Arena pages');
