@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HS Manacost Content Lightbox
  * Description: Provides the lightweight, accessible image viewer for public Manacost content.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Author: Manacost
  *
  * @package Manacost
@@ -56,8 +56,8 @@ function hs_manacost_lightbox_is_live_editor(): bool {
  */
 function hs_manacost_lightbox_asset_version( string $asset ): string {
 	$versions = array(
-		'lightbox.css' => '8db0e9bf1ae7',
-		'lightbox.js'  => 'd0f69e26b60e',
+		'lightbox.css' => '304ded1954c2',
+		'lightbox.js'  => 'f02bf4a40c7d',
 	);
 
 	return $versions[ $asset ] ?? 'missing';

@@ -13,8 +13,10 @@ hs-manacost.
   и папка бота. SEO-вывод модуля `svl-seo.php` (title, canonical, robots, OG,
   схема, `sitemap-vip.xml`, размеры картинок) выключен: всё это делает IndexPilot,
   который сам распознаёт `[vip_locker]` как платный блок. Включить обратно:
-  `define('SVL_SEO_OUTPUT', true)`. Стили карточки — только правила `.svl-*` из
-  `article-redesign.css` Koloda (`assets/css/locker.css`).
+  `define('SVL_SEO_OUTPUT', true)`. С версии 4.1 замок нарисован в языке
+  сайта (синяя шапка, плоская золотая кнопка, белая карточка) — все стили в
+  `assets/css/vip-lock.css`; темы `cream`, `dark`, `minimal`, старые `gaming` и
+  `sunset` показываются как `dark` и `cream`.
 - `wordpress/plugins/koloda-content-shortcodes` — `[table]` и `[khs_poll]` из
   «KolodaHearthstone: Shortcodes» без изменений (баннеры и спойлеры на
   hs-manacost уже есть).
@@ -29,6 +31,10 @@ hs-manacost.
 Неверные коды ограничены 10 за 15 минут на IP. Читаемая cookie `svl_has_access`
 лишь подсказывает странице сделать запрос и доступа не даёт. Старые cookie
 `vip_access_<код>` больше не принимаются.
+
+Предпросмотр замка в редакторе (`svl_preview_locker`) — статичная страница без
+скриптов со встроенным `vip-lock.css`; окно «VIP» верстает её по ширине колонки
+статьи и уменьшает до своей панели, поэтому замок виден целиком.
 
 ## Порядок
 

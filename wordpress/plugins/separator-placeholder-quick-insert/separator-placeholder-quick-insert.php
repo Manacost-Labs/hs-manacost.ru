@@ -1,21 +1,23 @@
 <?php
 /**
  * Plugin Name: Separator & Placeholder Quick Insert
- * Description: Быстрая вставка разделителей и заглушек прямо из редактора. Управление наборами в Инструменты → Разделители и заглушки.
- * Version:     0.2.0
+ * Description: Быстрая вставка разделителей и заглушек прямо из редактора. Секции и изображения — в Инструменты → Разделители и заглушки; администратор добавляет картинку из лайтбокса статьи.
+ * Version:     0.3.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author:      Zulut
  * License:     GPL-2.0-or-later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: spqi
+ *
+ * @package SPQI
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SPQI_VERSION', '0.2.0' );
+define( 'SPQI_VERSION', '0.3.0' );
 define( 'SPQI_FILE', __FILE__ );
 define( 'SPQI_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SPQI_URL', plugin_dir_url( __FILE__ ) );
@@ -24,6 +26,7 @@ require_once SPQI_DIR . 'includes/class-spqi-store.php';
 require_once SPQI_DIR . 'includes/class-spqi-admin.php';
 require_once SPQI_DIR . 'includes/class-spqi-rest.php';
 require_once SPQI_DIR . 'includes/class-spqi-assets.php';
+require_once SPQI_DIR . 'includes/class-spqi-lightbox.php';
 
 add_action(
 	'plugins_loaded',
@@ -32,5 +35,6 @@ add_action(
 		( new SPQI_Admin() )->register();
 		( new SPQI_REST() )->register();
 		( new SPQI_Assets() )->register();
+		( new SPQI_Lightbox() )->register();
 	}
 );
