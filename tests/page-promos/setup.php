@@ -98,6 +98,7 @@ echo wp_json_encode(
 	array(
 		'draft'    => (int) $draft,
 		'author'   => 'promo-author',
-		'sections' => count( HS_Page_Promos_Pages::available() ),
+		'offered'  => array_keys( HS_Page_Promos_Pages::available() ),
+		'held'     => array_keys( array_diff_key( HS_Page_Promos_Pages::PAGES, HS_Page_Promos_Pages::available() ) ),
 	)
 ) . "\n";

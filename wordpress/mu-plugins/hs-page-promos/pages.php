@@ -42,7 +42,7 @@ final class HS_Page_Promos_Pages {
 		'kelthuzad'        => array( 'kelthuzad-700.webp', 700, 233, 'kelthuzad-1400.webp', 1024, 341 ),
 		'ysera'            => array( 'ysera-700.webp', 700, 233, 'ysera-1400.webp', 1018, 339 ),
 		'sylvanas'         => array( 'sylvanas-700.webp', 700, 233, 'sylvanas-1400.webp', 1068, 356 ),
-		'bg-heroes'        => array( 'bg-heroes-820.webp', 820, 315, 'bg-heroes-1640.webp', 1640, 630 ),
+		'hero-lineup'      => array( 'hero-lineup-820.webp', 820, 315, 'hero-lineup-1640.webp', 1640, 630 ),
 	);
 
 	/**
@@ -150,10 +150,10 @@ final class HS_Page_Promos_Pages {
 			'label'  => 'Тир-лист героев Полей сражений',
 			'kicker' => 'Поля сражений · тир-лист',
 			'title'  => 'Тир-лист героев Полей сражений',
-			'text'   => 'Какого героя брать: среднее место, доля топ-1 и топ-4, частота выбора, сила героя и лучшие сборки.',
+			'text'   => 'Какого героя брать: среднее место и частота выбора каждого героя, его сила и лучшие сборки.',
 			'note'   => 'Фильтры по рейтингу и броне',
 			'cta'    => 'Выбрать героя',
-			'art'    => 'bg-heroes',
+			'art'    => 'hero-lineup',
 			'focus'  => 50,
 		),
 		'bg-timewarp'   => array(

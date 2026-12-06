@@ -46,13 +46,16 @@ try {
 	check(await page.locator('#hs-editor-toolbar-insert .hs-page-promos-open').count() === 1, 'Button sits in the «Вставить» menu');
 
 	await openDialog(page);
-	// Fourteen sections while the Arena class tier list waits for its plugin, fifteen once it runs.
-	check(fixture.sections >= 14 && await page.locator('#hs-page-promos-dialog input[name="hs-pp-page"]').count() === fixture.sections, `${fixture.sections} sections to choose from`);
+	// The Arena class tier list waits for its plugin; every other section is always offered.
+	const radios = await page.locator('#hs-page-promos-dialog input[name="hs-pp-page"]').evaluateAll(nodes => nodes.map(node => node.value));
+	check(fixture.offered.length >= 14 && [...radios].sort().join() === [...fixture.offered].sort().join(), `${radios.length} sections to choose from, as the site offers`);
+	check(fixture.held.every(key => !radios.includes(key)) && fixture.held.every(key => key === 'arena-classes'), 'Only a section whose plugin is missing is held back');
 	check(await page.locator('#hs-pp-preview .hs-page-promo--banner[data-hs-page="top-decks"]').count() === 1, 'Preview starts with the first section as a banner');
 	check(await page.locator('#hs-pp-preview').evaluate(node => node.inert), 'Preview links are inert');
 	check(await page.evaluate(() => document.activeElement?.matches('input[name="hs-pp-page"]:checked')), 'Focus starts on the chosen section');
+	const next = radios[1];
 	await page.keyboard.press('ArrowDown');
-	await page.locator('#hs-pp-preview [data-hs-page="arena"]').waitFor();
+	await page.locator(`#hs-pp-preview [data-hs-page="${next}"]`).waitFor();
 	check(true, 'Arrow keys move through the sections and update the preview');
 	await choose(page, 'bg-games', 'plaque');
 	check(true, 'Changing section and layout updates the preview');

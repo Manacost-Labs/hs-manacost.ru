@@ -8,8 +8,9 @@
 
 defined( 'ABSPATH' ) || exit;
 
-$hs_pp_pages = HS_Page_Promos_Pages::available();
-$hs_pp_first = (string) array_key_first( $hs_pp_pages );
+$hs_pp_pages  = HS_Page_Promos_Pages::available();
+$hs_pp_first  = (string) array_key_first( $hs_pp_pages );
+$hs_pp_groups = array_unique( array_column( $hs_pp_pages, 'group' ) );
 ?>
 <dialog id="hs-page-promos-dialog" aria-labelledby="hs-pp-title" aria-describedby="hs-pp-lead">
 	<div class="hs-pp-header">
@@ -24,7 +25,7 @@ $hs_pp_first = (string) array_key_first( $hs_pp_pages );
 			<legend><?php esc_html_e( 'Раздел', 'hs-page-promos' ); ?></legend>
 			<?php
 			foreach ( HS_Page_Promos_Pages::GROUPS as $hs_pp_group => $hs_pp_group_label ) :
-				if ( ! in_array( $hs_pp_group, array_column( $hs_pp_pages, 'group' ), true ) ) {
+				if ( ! in_array( $hs_pp_group, $hs_pp_groups, true ) ) {
 					continue;
 				}
 				?>
