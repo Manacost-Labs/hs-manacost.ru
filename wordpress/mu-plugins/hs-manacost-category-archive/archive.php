@@ -363,7 +363,7 @@ final class HS_Category_Archive {
 
 	/**
 	 * Whether a filtered header image is complete and sane: an http(s) or root-relative address
-	 * (plugin URLs follow the site's own scheme), a size and a focus in range.
+	 * (plugin URLs follow the site's own scheme; never protocol-relative), a size and a focus in range.
 	 *
 	 * @param array<mixed> $art Filtered image.
 	 */
@@ -373,7 +373,7 @@ final class HS_Category_Archive {
 				return false;
 			}
 		}
-		return 1 === preg_match( '#^(https?://|/)[^\s"\'<>]+$#D', $art['src'] )
+		return 1 === preg_match( '#^(https?://|/(?!/))[^\s"\'<>]+$#D', $art['src'] )
 			&& is_int( $art['width'] ?? null ) && $art['width'] > 0
 			&& is_int( $art['height'] ?? null ) && $art['height'] > 0
 			&& is_int( $art['focus'] ?? null ) && $art['focus'] >= 0 && $art['focus'] <= 100;

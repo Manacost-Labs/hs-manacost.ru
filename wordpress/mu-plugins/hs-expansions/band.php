@@ -100,6 +100,33 @@ final class HS_Expansions_Band {
 	/** Hook registration. */
 	public static function register(): void {
 		add_filter( 'hs_category_archive_term_art', array( self::class, 'term_art' ), 10, 2 );
+		// WP Rocket stores a page's main image per URL and preloads it from its buffer (priority 17);
+		// on these tag pages the stored image is the old rubric art, so its preloads go right after.
+		add_filter( 'rocket_buffer', array( self::class, 'drop_rocket_preloads' ), 18 );
+		add_filter( 'rocket_performance_hints_buffer', array( self::class, 'drop_rocket_preloads' ), 18 );
+	}
+
+	/**
+	 * A tag page of a set, mini-set or season without WP Rocket's stored image preloads (its own
+	 * header art carries fetchpriority="high"; font and style preloads stay).
+	 *
+	 * @param mixed $html Page markup in WP Rocket's buffer.
+	 * @return mixed
+	 */
+	public static function drop_rocket_preloads( $html ) {
+		if ( ! is_string( $html ) || ! self::own_tag_page() ) {
+			return $html;
+		}
+		return preg_replace( '/<link(?=[^>]*\bdata-rocket-preload\b)(?=[^>]*\bas=["\']image["\'])[^>]*>\s*/i', '', $html ) ?? $html;
+	}
+
+	/** Whether the main query is the tag page of a set, mini-set or season. */
+	private static function own_tag_page(): bool {
+		if ( ! function_exists( 'is_tag' ) || ! is_tag() ) {
+			return false;
+		}
+		$term = get_queried_object();
+		return $term instanceof WP_Term && isset( self::tag_keys()[ $term->slug ] );
 	}
 
 	/**

@@ -172,7 +172,9 @@ check( 'wide' === $given['kind'] && $own['src'] === $given['src'] && 1400 === $g
 check( 'ragnaros' === basename( HS_Category_Archive::term_art( $T[2105], 'https://example.test/p/' )['src'], '-700.webp' ), 'other terms keep their bundled art' );
 $GLOBALS['filters']['hs_category_archive_term_art'] = fn( $art, $term ) => array_merge( $own, array( 'src' => 'http://127.0.0.1:8888/x/band-700.webp' ) );
 check( 'http://127.0.0.1:8888/x/band-700.webp' === HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' )['src'], 'a plugin address on a plain-http site is accepted' );
-foreach ( array( array( 'src' => 'javascript:alert(1)' ), array( 'src' => 'https://e.test/a b.webp' ), array( 'width' => 0 ), array( 'focus' => 101 ), array( 'height' => '467' ), array( 'srcset' => null ) ) as $bad ) {
+$GLOBALS['filters']['hs_category_archive_term_art'] = fn( $art, $term ) => array_merge( $own, array( 'src' => '/wp-content/x/band-700.webp' ) );
+check( '/wp-content/x/band-700.webp' === HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' )['src'], 'a root-relative address is accepted' );
+foreach ( array( array( 'src' => '//evil.test/x.webp' ), array( 'src' => 'javascript:alert(1)' ), array( 'src' => 'https://e.test/a b.webp' ), array( 'width' => 0 ), array( 'focus' => 101 ), array( 'height' => '467' ), array( 'srcset' => null ) ) as $bad ) {
 	$GLOBALS['filters']['hs_category_archive_term_art'] = fn( $art, $term ) => array_merge( $own, $bad );
 	check( 'heroes' === HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' )['kind'], 'an incomplete or unsafe own art falls back: ' . json_encode( $bad ) );
 }

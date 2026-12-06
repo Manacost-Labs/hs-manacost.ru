@@ -30,7 +30,7 @@ final class HS_Expansions_Seo {
 		),
 		'seasons' => array(
 			'title'       => 'Все сезоны Полей сражений Hearthstone — даты начала | Манакост',
-			'description' => 'Все сезоны Полей сражений Hearthstone с датами начала, от запуска режима в 2019 году до нового сезона, и статьи по каждому сезону.',
+			'description' => 'Все сезоны Полей сражений Hearthstone с датами начала, от запуска режима в 2019 году до нового сезона, и наши статьи о них.',
 			'image_alt'   => 'Сезоны Полей сражений Hearthstone',
 			'name'        => 'Все сезоны Полей сражений Hearthstone',
 			'share'       => 'share-seasons.jpg',
@@ -141,7 +141,7 @@ final class HS_Expansions_Seo {
 		$page   = HS_Expansions_Page::current_page();
 		$url    = HS_Expansions_Page::url( $page );
 		$crumbs = self::breadcrumbs( $url . '#breadcrumb', $page );
-		$list   = self::item_list( $url . '#sets', $page );
+		$list   = self::item_list( $url . ( 'seasons' === $page ? '#seasons' : '#sets' ), $page );
 		$image  = self::share_image();
 		$graph->add( $crumbs );
 		$graph->add( $list );

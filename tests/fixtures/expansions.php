@@ -63,6 +63,9 @@ function status_header($code) { $GLOBALS['status'] = $code; }
 function check($condition, $message) { if (!$condition) { throw new RuntimeException($message); } }
 
 $base = dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-expansions/';
+/** Main query double for tag pages: $GLOBALS['queried'] is the current tag, or null. */
+function is_tag() { return ($GLOBALS['queried'] ?? null) instanceof WP_Term && 'post_tag' === $GLOBALS['queried']->taxonomy; }
+function get_queried_object() { return $GLOBALS['queried'] ?? null; }
 function get_category_by_slug($slug) { return 'polya-srazhenij' === $slug ? new WP_Term(4, 'polya-srazhenij', 'category', 300, 'Поля сражений') : false; }
 function get_category_link($term) { return 'https://hs-manacost.ru/category/' . $term->slug . '/'; }
 foreach (['data', 'seasons', 'band', 'render', 'page', 'seo'] as $part) {
@@ -91,6 +94,8 @@ foreach (['add_option_', 'update_option_', 'delete_option_'] as $prefix) {
 check($hook('rocket_buffer', 'drop_rocket_preloads') === [18, 1] && $hook('wp_head', 'head') === [2, 1], "WP Rocket's preloads go after it adds them (17)");
 HS_Expansions_Band::register();
 check($hook('hs_category_archive_term_art', 'term_art') === [10, 2], 'Tag pages ask the gallery for their header art');
+$bandPreloads = array_values(array_filter($GLOBALS['hooks']['rocket_buffer'] ?? [], static fn($h) => is_array($h[0]) && $h[0][0] === 'HS_Expansions_Band'));
+check(count($bandPreloads) === 1 && $bandPreloads[0][1] === 18, "Tag pages drop WP Rocket's stored image preloads after it adds them (17)");
 check($hook('wp_head', 'head_start') === [PHP_INT_MIN + 1, 1] && $hook('indexpilot_schema_graph', 'schema_graph') === [20, 2], 'SEO hooks registered with the page');
 
 // A set tag with posts, a set tag without posts, another set tag with posts, a mini-set tag with posts
@@ -411,6 +416,14 @@ check($listSeasons['numberOfItems'] === 16 && $listSeasons['itemListElement'][0]
 ob_start();
 HS_Expansions_Page::head();
 check(str_contains((string) ob_get_clean(), 'band/season-15-700.webp'), 'The seasons header art is preloaded');
+check(HS_Expansions_Seo::social([])['og:url'] === 'https://hs-manacost.ru/battleground/seasons/', 'Seasons og:url');
+$graphSeasons = new Fixture_Graph([['@type' => 'WebPage', '@id' => 'https://hs-manacost.ru/#webpage', 'url' => 'https://hs-manacost.ru/']]);
+HS_Expansions_Seo::schema_graph($graphSeasons);
+[$seasonCrumbs, $seasonList, $seasonImage, $seasonNode] = $graphSeasons->added;
+check($seasonCrumbs['@id'] === 'https://hs-manacost.ru/battleground/seasons/#breadcrumb' && count($seasonCrumbs['itemListElement']) === 3, 'Seasons crumbs node');
+check($seasonList['@id'] === 'https://hs-manacost.ru/battleground/seasons/#seasons' && $seasonList['numberOfItems'] === 16, 'Seasons list node');
+check($seasonImage['url'] === 'https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/share-seasons.jpg', 'Seasons picture node');
+check($seasonNode['url'] === 'https://hs-manacost.ru/battleground/seasons/' && $seasonNode['name'] === 'Все сезоны Полей сражений Hearthstone' && $seasonNode['mainEntity'] === ['@id' => $seasonList['@id']], 'The page node describes the seasons page');
 $wp_query->vars['hs_expansions'] = 'sets';
 HS_Expansions_Page::forget();
 
@@ -424,6 +437,14 @@ $old = HS_Expansions_Band::term_art(null, new WP_Term(93, 'gobliny-i-gnomy'));
 check($old['width'] === HS_Expansions_Band::BANDS['goblins-vs-gnomes'][0] && !str_contains($old['srcset'], '1400'), 'An older set without a large band gets its smaller one only');
 check(HS_Expansions_Band::term_art('kept', new WP_Term(702, 'intervyu')) === 'kept' && HS_Expansions_Band::term_art(null, new WP_Term(2409, 'kataklizm', 'category')) === null && HS_Expansions_Band::term_art(null, 'x') === null, 'Other tags, rubrics and junk are left alone');
 check(HS_Expansions_Band::image('nope') === null, 'Unknown band key');
+$rocketTag = '<link rel="preload" data-rocket-preload as="image" href="/old-rubric.webp" fetchpriority="high"><link rel="preload" as="font" href="/f.woff2" data-rocket-preload>';
+$GLOBALS['queried'] = new WP_Term(2409, 'kataklizm');
+check(HS_Expansions_Band::drop_rocket_preloads($rocketTag) === '<link rel="preload" as="font" href="/f.woff2" data-rocket-preload>', "A set tag page loses WP Rocket's stored image preloads only");
+$GLOBALS['queried'] = new WP_Term(702, 'intervyu');
+check(HS_Expansions_Band::drop_rocket_preloads($rocketTag) === $rocketTag, 'Other tag pages keep them');
+$GLOBALS['queried'] = new WP_Term(2409, 'kataklizm', 'category');
+check(HS_Expansions_Band::drop_rocket_preloads($rocketTag) === $rocketTag && HS_Expansions_Band::drop_rocket_preloads(null) === null, 'Rubric pages and junk are left alone');
+unset($GLOBALS['queried']);
 
 // ---------- Switch ----------
 $GLOBALS['options'][HS_Expansions_Page::DISABLE_OPTION] = 1;
