@@ -1,0 +1,155 @@
+/*
+ * «Картинка в тексте»: classes the article editor's image panel stores, read by the site and by the
+ * editor itself (TinyMCE loads this file too, so the author sees the same layout while writing).
+ *
+ * Size  hs-img-w25 | w33 | w50 | w75 | w100 — share of the text column, so a picture keeps its
+ *       proportion to the text on every screen instead of a fixed number of pixels.
+ * Place alignleft | alignright — beside the text (text wraps), aligncenter — on its own row,
+ *       alignnone or no align class — in a row with the pictures next to it.
+ * Phone (≤767 px, where Newspaper itself stops text wrapping): ¼ and ⅓ pictures keep wrapping
+ *       text, larger ones get their own row and grow; rows of ¼ and ⅓ show two per line, wider
+ *       rows and captions grow like centred pictures. hs-img-m-keep keeps the computer layout on a
+ *       phone; hs-img-m-stack gives a ¼ or ⅓ picture beside the text its own larger row.
+ *       The editor canvas follows the same rules at its own width, as Newspaper's editor styles do.
+ *
+ * The alignment class sits on the caption box when there is one (WordPress's rule), the other
+ * classes always sit on the image, so a caption added or removed later keeps them. Caption rules
+ * use :has(); a browser without it shows the caption at its stored pixel width, as before.
+ * Pictures without these classes keep the theme's behaviour. A width is only ever set for a
+ * picture with a size class: a pixel-sized picture keeps its width attribute. Row rules skip
+ * pictures inside a caption: those have no alignment class of their own and fill their caption.
+ */
+
+img.hs-img-w25 { --hs-img-w: 25%; --hs-img-wrap: 32%; --hs-img-stack: 50%; }
+img.hs-img-w33 { --hs-img-w: 33.333%; --hs-img-wrap: 40%; --hs-img-stack: 66.666%; }
+img.hs-img-w50 { --hs-img-w: 50%; --hs-img-wrap: 50%; --hs-img-stack: 100%; }
+img.hs-img-w75 { --hs-img-w: 75%; --hs-img-wrap: 75%; --hs-img-stack: 100%; }
+img.hs-img-w100 { --hs-img-w: 100%; --hs-img-wrap: 100%; --hs-img-stack: 100%; }
+
+/*
+ * Width wins over the width attribute, an inline width and Newspaper's tablet caps for floats
+ * (`.td-pb-span12 .alignleft` in full-width templates is one class stronger, hence the second line).
+ */
+img:is(.hs-img-w25, .hs-img-w33, .hs-img-w50, .hs-img-w75, .hs-img-w100),
+.td-pb-span12 img:is(.hs-img-w25, .hs-img-w33, .hs-img-w50, .hs-img-w75, .hs-img-w100) {
+	box-sizing: border-box;
+	width: var(--hs-img-w) !important;
+	max-width: 100% !important;
+	height: auto !important;
+}
+
+/* In a row: pictures in the same paragraph line up and wrap; the gap absorbs the space between tags. */
+img:is(.hs-img-w25, .hs-img-w33, .hs-img-w50):not(.alignleft):not(.alignright):not(.aligncenter):not(.wp-caption img) {
+	display: inline-block !important;
+	width: calc(var(--hs-img-w) - 12px) !important;
+	margin: 0 3px 12px !important;
+	vertical-align: top;
+}
+
+img:is(.hs-img-w75, .hs-img-w100):not(.alignleft):not(.alignright):not(.wp-caption img) {
+	display: block !important;
+	margin: 6px auto 21px !important;
+}
+
+/* Caption boxes take the size; the picture fills its box. */
+.wp-caption:has(img.hs-img-w25) { --hs-img-w: 25%; --hs-img-wrap: 32%; --hs-img-stack: 50%; }
+.wp-caption:has(img.hs-img-w33) { --hs-img-w: 33.333%; --hs-img-wrap: 40%; --hs-img-stack: 66.666%; }
+.wp-caption:has(img.hs-img-w50) { --hs-img-w: 50%; --hs-img-wrap: 50%; --hs-img-stack: 100%; }
+.wp-caption:has(img.hs-img-w75) { --hs-img-w: 75%; --hs-img-wrap: 75%; --hs-img-stack: 100%; }
+.wp-caption:has(img.hs-img-w100) { --hs-img-w: 100%; --hs-img-wrap: 100%; --hs-img-stack: 100%; }
+
+.wp-caption:has(img:is(.hs-img-w25, .hs-img-w33, .hs-img-w50, .hs-img-w75, .hs-img-w100)) {
+	box-sizing: border-box;
+	width: var(--hs-img-w) !important;
+	max-width: 100% !important;
+}
+
+.wp-caption img:is(.hs-img-w25, .hs-img-w33, .hs-img-w50, .hs-img-w75, .hs-img-w100) {
+	display: block !important;
+	width: 100% !important;
+	margin: 0 !important;
+	float: none !important;
+}
+
+@media (max-width: 767px) {
+	/* Beside the text: ¼ and ⅓, or any picture the author kept, still wrap text. */
+	img:is(.alignleft, .alignright):is(.hs-img-w25, .hs-img-w33):not(.hs-img-m-stack),
+	img:is(.alignleft, .alignright).hs-img-m-keep:is(.hs-img-w50, .hs-img-w75, .hs-img-w100) {
+		width: var(--hs-img-wrap) !important;
+	}
+
+	img:is(.alignleft, .alignright):is(.hs-img-w25, .hs-img-w33):not(.hs-img-m-stack),
+	img:is(.alignleft, .alignright).hs-img-m-keep {
+		max-width: 50% !important;
+		height: auto !important;
+	}
+
+	img.alignleft:is(.hs-img-w25, .hs-img-w33):not(.hs-img-m-stack),
+	img.alignleft.hs-img-m-keep {
+		float: left !important;
+		margin: 4px 14px 8px 0 !important;
+	}
+
+	img.alignright:is(.hs-img-w25, .hs-img-w33):not(.hs-img-m-stack),
+	img.alignright.hs-img-m-keep {
+		float: right !important;
+		margin: 4px 0 8px 14px !important;
+	}
+
+	/* Own row, larger: big pictures beside the text, and small ones the author stacked. */
+	img:is(.alignleft, .alignright):is(.hs-img-w50, .hs-img-w75, .hs-img-w100):not(.hs-img-m-keep),
+	img:is(.alignleft, .alignright).hs-img-m-stack:is(.hs-img-w25, .hs-img-w33) {
+		float: none !important;
+		display: block !important;
+		width: var(--hs-img-stack) !important;
+		margin: 8px auto 18px !important;
+	}
+
+	img.aligncenter:is(.hs-img-w25, .hs-img-w33, .hs-img-w50, .hs-img-w75):not(.hs-img-m-keep) {
+		width: var(--hs-img-stack) !important;
+	}
+
+	/* Rows: ¼ and ⅓ two per line, ½ and ¾ the whole line, unless the author kept the computer row. */
+	img:is(.hs-img-w25, .hs-img-w33):not(.alignleft):not(.alignright):not(.aligncenter):not(.hs-img-m-keep):not(.wp-caption img) {
+		width: calc(50% - 12px) !important;
+	}
+
+	img.hs-img-w50:not(.alignleft):not(.alignright):not(.aligncenter):not(.hs-img-m-keep):not(.wp-caption img) {
+		width: calc(100% - 6px) !important;
+	}
+
+	img.hs-img-w75:not(.alignleft):not(.alignright):not(.aligncenter):not(.hs-img-m-keep):not(.wp-caption img) {
+		width: var(--hs-img-stack) !important;
+	}
+
+	/* The same choices for pictures with a caption. */
+	.wp-caption:is(.alignleft, .alignright):has(img:is(.hs-img-w25, .hs-img-w33):not(.hs-img-m-stack), img.hs-img-m-keep:is(.hs-img-w50, .hs-img-w75, .hs-img-w100)) {
+		width: var(--hs-img-wrap) !important;
+	}
+
+	.wp-caption:is(.alignleft, .alignright):has(img:is(.hs-img-w25, .hs-img-w33):not(.hs-img-m-stack), img.hs-img-m-keep) {
+		max-width: 50% !important;
+		margin-top: 4px !important;
+		margin-bottom: 8px !important;
+	}
+
+	.wp-caption.alignleft:has(img:is(.hs-img-w25, .hs-img-w33):not(.hs-img-m-stack), img.hs-img-m-keep) {
+		float: left !important;
+		margin-right: 14px !important;
+		margin-left: 0 !important;
+	}
+
+	.wp-caption.alignright:has(img:is(.hs-img-w25, .hs-img-w33):not(.hs-img-m-stack), img.hs-img-m-keep) {
+		float: right !important;
+		margin-right: 0 !important;
+		margin-left: 14px !important;
+	}
+
+	.wp-caption:is(.alignleft, .alignright):has(img:is(.hs-img-w50, .hs-img-w75, .hs-img-w100):not(.hs-img-m-keep), img.hs-img-m-stack:is(.hs-img-w25, .hs-img-w33)),
+	.wp-caption:not(.alignleft):not(.alignright):has(img:is(.hs-img-w25, .hs-img-w33, .hs-img-w50, .hs-img-w75):not(.hs-img-m-keep)) {
+		float: none !important;
+		width: var(--hs-img-stack) !important;
+		margin-right: auto !important;
+		margin-left: auto !important;
+	}
+}

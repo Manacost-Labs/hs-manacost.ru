@@ -3590,21 +3590,21 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 681
+        "line": 208
       },
       {
         "name": "svl_code_posts",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 759
+        "line": 313
       },
       {
         "name": "svl_code_posts",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 765
+        "line": 319
       },
       {
         "name": "svl_code_posts_scanned_at",
@@ -3625,7 +3625,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 682
+        "line": 209
       },
       {
         "name": "svl_cookie_days",
@@ -3702,14 +3702,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 1331
+        "line": 830
       },
       {
         "name": "svl_failed_attempts",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 1339
+        "line": 838
       },
       {
         "name": "svl_failed_attempts",
@@ -3724,13 +3724,6 @@
         "api": "update_option",
         "file": "wordpress/plugins/koloda-vip-locker/svl-unlock.php",
         "line": 297
-      },
-      {
-        "name": "svl_garland_enabled",
-        "resolved": true,
-        "api": "update_option",
-        "file": "wordpress/plugins/koloda-vip-locker/admin/settings.php",
-        "line": 36
       },
       {
         "name": "svl_geo_column_added",
@@ -3751,7 +3744,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/koloda-vip-locker/admin/settings.php",
-        "line": 37
+        "line": 36
       },
       {
         "name": "svl_geo_external",
@@ -3793,21 +3786,21 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 893
+        "line": 354
       },
       {
         "name": "svl_locker_stats",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 1284
+        "line": 783
       },
       {
         "name": "svl_locker_stats",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 1286
+        "line": 785
       },
       {
         "name": "svl_locker_stats",
@@ -3877,21 +3870,21 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 36
+        "line": 38
       },
       {
         "name": "svl_pro_rewrite_flushed",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/koloda-vip-locker/svl-pro.php",
-        "line": 332
+        "line": 293
       },
       {
         "name": "svl_pro_rewrite_flushed",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/koloda-vip-locker/svl-pro.php",
-        "line": 334
+        "line": 295
       },
       {
         "name": "svl_telegram_url",
@@ -4362,7 +4355,7 @@
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 714
+        "line": 271
       }
     ],
     "ajax_actions": [
@@ -4602,14 +4595,14 @@
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 1306
+        "line": 805
       },
       {
         "name": "wp_ajax_nopriv_svl_track_stat",
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 1273
+        "line": 772
       },
       {
         "name": "wp_ajax_nopriv_td_ajax_get_views",
@@ -4693,21 +4686,21 @@
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/plugins/koloda-vip-locker/svl-pro.php",
-        "line": 386
+        "line": 347
       },
       {
         "name": "wp_ajax_svl_track_fail",
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 1303
+        "line": 802
       },
       {
         "name": "wp_ajax_svl_track_stat",
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 1270
+        "line": 769
       },
       {
         "name": "wp_ajax_td_ajax_get_views",
@@ -5931,35 +5924,35 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/koloda-vip-locker/svl-pro.php",
-        "line": 344
+        "line": 305
       },
       {
         "name": "edit_posts",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/koloda-vip-locker/svl-pro.php",
-        "line": 351
+        "line": 312
       },
       {
         "name": "edit_posts",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/koloda-vip-locker/svl-pro.php",
-        "line": 361
+        "line": 322
       },
       {
         "name": "edit_posts",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/koloda-vip-locker/svl-pro.php",
-        "line": 389
+        "line": 355
       },
       {
         "name": "edit_posts",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/koloda-vip-locker/svl-pro.php",
-        "line": 466
+        "line": 390
       },
       {
         "name": "edit_posts",
