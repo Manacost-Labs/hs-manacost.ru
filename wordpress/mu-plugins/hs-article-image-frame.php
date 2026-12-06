@@ -45,8 +45,25 @@ final class HS_Article_Image_Frame {
 	 */
 	private const CORS_HOSTS = array( 'bnetcmsus-a.akamaihd.net' );
 
-	/** Video players whose embeds in the article text get the frame. */
-	private const VIDEO_HOSTS = array( 'youtube.com', 'youtube-nocookie.com', 'youtu.be', 'vk.com', 'vk.ru', 'vkvideo.ru', 'rutube.ru' );
+	/** Video player embeds (host => path) in the article text that get the frame; other iframes, such as VK widgets, do not. */
+	private const VIDEO_PLAYERS = array(
+		'youtube.com'          => '#^/embed/#',
+		'youtube-nocookie.com' => '#^/embed/#',
+		'vk.com'               => '#^/video_ext\.php#',
+		'vk.ru'                => '#^/video_ext\.php#',
+		'vkvideo.ru'           => '#^/video_ext\.php#',
+		'rutube.ru'            => '#^/play/embed/#',
+	);
+
+	/**
+	 * Classes authors' pictures carry in article text: alignment, size, the media-library ID, the
+	 * image panel's share and phone choices (hs-article-images), Newspaper's td-modal-image and the
+	 * picture layouts of archived guides (hs-old-guide-layout). A picture with any other class is a
+	 * component stored as HTML in the text (article cards, inline images, page promos, guide icons
+	 * and separators, pasted embeds, emoji) or opted out (no-shadow, no-border) and is never framed.
+	 * Measured on 38 280 pictures of 1 500 published articles (2026-12-06).
+	 */
+	private const EDITOR_CLASSES = '/^(?:align(?:left|right|center|none)|size-[\w-]+|wp-image-\d+|hs-img-(?:w\d+|m-[a-z]+|noframe)|td-modal-image|hsog-(?:center-img|banner|subbanner|float-left|float-right|matchup|deck-img|hint-img|clear))$/';
 
 	/** Formats that can carry transparency; JPEG cannot, so it is always a full picture. */
 	public const ALPHA_MIMES = array( 'image/png', 'image/webp', 'image/gif', 'image/avif' );
@@ -138,15 +155,21 @@ final class HS_Article_Image_Frame {
 	 * @return mixed
 	 */
 	public static function mark_author_media( $content ) {
-		if ( ! is_string( $content ) || ( ! str_contains( $content, '<img' ) && ! str_contains( $content, '<iframe' ) ) ) {
+		if ( ! is_string( $content ) || ( false === stripos( $content, '<img' ) && false === stripos( $content, '<iframe' ) ) ) {
 			return $content;
 		}
-
+		// A tag written inside a quoted shortcode attribute is not markup; rewriting it would break
+		// the shortcode. Such text keeps no frame rather than risk it.
+		if ( 1 === preg_match( '/\[[a-z0-9_-]+\b[^\]]*["\'][^"\'\]]*<(?:img|iframe)\b/i', $content ) ) {
+			return $content;
+		}
+		// CORS is asked for only where frame.js can fall back if it fails (not in feeds, REST or PDFs).
+		$cors    = function_exists( 'wp_script_is' ) && wp_script_is( 'hs-article-image-frame', 'enqueued' );
 		$html    = new WP_HTML_Tag_Processor( $content );
 		$changed = false;
 		while ( $html->next_tag() ) {
 			if ( 'IFRAME' === $html->get_tag() ) {
-				if ( in_array( self::host( (string) $html->get_attribute( 'src' ) ), self::VIDEO_HOSTS, true ) ) {
+				if ( self::is_video_player( (string) $html->get_attribute( 'src' ) ) ) {
 					$changed = $html->add_class( self::VIDEO_CLASS ) || $changed;
 				}
 				continue;
@@ -155,7 +178,7 @@ final class HS_Article_Image_Frame {
 				continue;
 			}
 			$html->add_class( self::PROBE_CLASS );
-			if ( in_array( self::host( (string) $html->get_attribute( 'src' ) ), self::CORS_HOSTS, true ) && null === $html->get_attribute( 'crossorigin' ) ) {
+			if ( $cors && in_array( self::host( (string) $html->get_attribute( 'src' ) ), self::CORS_HOSTS, true ) && null === $html->get_attribute( 'crossorigin' ) ) {
 				$html->set_attribute( 'crossorigin', 'anonymous' );
 			}
 			$changed = true;
@@ -437,10 +460,8 @@ final class HS_Article_Image_Frame {
 	 * @param WP_HTML_Tag_Processor $tag The <img> tag.
 	 */
 	private static function is_candidate( WP_HTML_Tag_Processor $tag ): bool {
-		foreach ( array( self::OPT_OUT_CLASS, self::FULL_CLASS, self::PROBE_CLASS, 'wp-smiley', 'emoji' ) as $class ) {
-			if ( true === $tag->has_class( $class ) ) {
-				return false;
-			}
+		if ( ! self::has_editor_classes_only( $tag ) ) {
+			return false;
 		}
 
 		return self::dimension( $tag, 'width' ) >= self::MIN_WIDTH && self::dimension( $tag, 'height' ) >= self::MIN_HEIGHT;
@@ -455,18 +476,45 @@ final class HS_Article_Image_Frame {
 	 */
 	private static function is_linked_picture( WP_HTML_Tag_Processor $tag ): bool {
 		$class = (string) $tag->get_attribute( 'class' );
-		if ( 1 === preg_match( '/\bwp-image-\d+\b/', $class ) || '' === self::host( (string) $tag->get_attribute( 'src' ) ) ) {
+		if ( 1 === preg_match( '/\bwp-image-\d+\b/', $class ) || '' === self::host( (string) $tag->get_attribute( 'src' ) ) || ! self::has_editor_classes_only( $tag ) ) {
 			return false;
-		}
-		foreach ( array( self::OPT_OUT_CLASS, self::FULL_CLASS, self::PROBE_CLASS, 'wp-smiley', 'emoji' ) as $name ) {
-			if ( true === $tag->has_class( $name ) ) {
-				return false;
-			}
 		}
 		$width  = self::dimension( $tag, 'width' );
 		$height = self::dimension( $tag, 'height' );
 
 		return ( 0 === $width || $width >= self::MIN_WIDTH ) && ( 0 === $height || $height >= self::MIN_HEIGHT );
+	}
+
+	/**
+	 * Whether every class on the picture is one the article editor sets, and it is not opted out
+	 * or already decided. A picture without classes counts as the author's.
+	 *
+	 * @param WP_HTML_Tag_Processor $tag The <img> tag.
+	 */
+	private static function has_editor_classes_only( WP_HTML_Tag_Processor $tag ): bool {
+		$classes = preg_split( '/\s+/', trim( (string) $tag->get_attribute( 'class' ) ), -1, PREG_SPLIT_NO_EMPTY );
+		foreach ( is_array( $classes ) ? $classes : array() as $class ) {
+			if ( self::OPT_OUT_CLASS === $class || 1 !== preg_match( self::EDITOR_CLASSES, $class ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Whether an iframe address is a video player: a known host and its player path.
+	 *
+	 * @param string $url The iframe src.
+	 */
+	private static function is_video_player( string $url ): bool {
+		$host = self::host( $url );
+		if ( ! isset( self::VIDEO_PLAYERS[ $host ] ) ) {
+			return false;
+		}
+		$path = wp_parse_url( str_starts_with( $url, '//' ) ? 'https:' . $url : $url, PHP_URL_PATH );
+
+		return is_string( $path ) && 1 === preg_match( self::VIDEO_PLAYERS[ $host ], $path );
 	}
 
 	/**

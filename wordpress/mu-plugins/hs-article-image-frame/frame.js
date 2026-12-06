@@ -93,10 +93,12 @@
 		}
 	}
 
-	// A picture inserted by URL has no size the server could check: small ones stay as they are.
+	// A picture inserted by URL has no size the server could check: one that is small as a file or
+	// as drawn on the page (an icon in a line of text) stays as it is.
 	function isTooSmall(image) {
 		return !/(^|\s)wp-image-\d+(\s|$)/.test(image.className) &&
-			(image.naturalWidth < MIN_WIDTH || image.naturalHeight < MIN_HEIGHT);
+			(image.naturalWidth < MIN_WIDTH || image.naturalHeight < MIN_HEIGHT ||
+				image.width < MIN_WIDTH || image.height < MIN_HEIGHT);
 	}
 
 	function classify(image, source) {

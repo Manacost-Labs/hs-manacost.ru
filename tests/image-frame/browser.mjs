@@ -111,6 +111,7 @@ const page = (foreign, dark) => `<!doctype html>
 <p><img id="cdn-tiny" class="aligncenter hs-img-probe" crossorigin="anonymous" src="${foreign}/cors/tiny.png" alt=""></p>
 <p><img id="no-cors" class="aligncenter hs-img-probe" crossorigin="anonymous" src="${foreign}/uploads/shot.png" alt=""></p>
 <p><img id="foreign-jpg" class="aligncenter hs-img-probe" src="${foreign}/photo.jpg" alt=""></p>
+<p>Значок в строке <img id="inline-probe" class="hs-img-probe" crossorigin="anonymous" src="${foreign}/cors/clip.gif" alt="" style="height:1em;width:auto;display:inline"> текста.</p>
 <div id="wp-video" style="width: 640px;" class="wp-video"><video class="wp-video-shortcode" width="640" height="360" preload="none" controls></video></div>
 <div id="youtube" class="rll-youtube-player" style="position:relative;padding-bottom:56.23%;height:0;overflow:hidden"></div>
 <iframe id="vk" class="hs-video-frame" src="about:blank" width="640" height="360"></iframe>
@@ -174,7 +175,7 @@ try {
       }).observe({ type: 'layout-shift', buffered: true });
     });
     await tab.goto(theme === 'dark' ? `${origin}/?dark` : origin, { waitUntil: 'load' });
-    await tab.waitForFunction(() => !document.querySelector('#shot.hs-img-probe, #card.hs-img-probe, #foreign.hs-img-probe, #probe-caption.hs-img-probe, #rounded.hs-img-probe, #notched.hs-img-probe, #soft.hs-img-probe, #cdn-clip.hs-img-probe, #cdn-emote.hs-img-probe, #cdn-tiny.hs-img-probe, #no-cors.hs-img-probe, #foreign-jpg.hs-img-probe'));
+    await tab.waitForFunction(() => !document.querySelector('#shot.hs-img-probe, #card.hs-img-probe, #foreign.hs-img-probe, #probe-caption.hs-img-probe, #rounded.hs-img-probe, #notched.hs-img-probe, #soft.hs-img-probe, #cdn-clip.hs-img-probe, #cdn-emote.hs-img-probe, #cdn-tiny.hs-img-probe, #no-cors.hs-img-probe, #foreign-jpg.hs-img-probe, #inline-probe.hs-img-probe'));
     await tab.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
     const state = await tab.evaluate(() => {
@@ -210,6 +211,7 @@ try {
         cdnTiny: info('cdn-tiny'),
         noCors: { ...info('no-cors'), loaded: document.getElementById('no-cors').naturalWidth, retried: document.getElementById('no-cors').hasAttribute('data-hs-frame-retried'), cors: document.getElementById('no-cors').hasAttribute('crossorigin') },
         foreignJpg: info('foreign-jpg'),
+        inlineProbe: info('inline-probe'),
         video: info('wp-video'),
         youtube: info('youtube'),
         vk: info('vk'),
@@ -275,6 +277,7 @@ try {
     check(!state.cdnTiny.classes.includes('hs-img-full') && !state.cdnTiny.classes.includes('hs-img-probe'), 'a picture inserted by URL that is too small stays as it is');
     check(state.noCors.loaded > 0 && state.noCors.retried && !state.noCors.cors && !state.noCors.classes.includes('hs-img-full'), `a failed CORS request loads the picture again without CORS (${JSON.stringify(state.noCors)})`);
     check(state.foreignJpg.classes.includes('hs-img-full'), 'an unreadable JPEG from another site is framed: JPEG is never transparent');
+    check(!state.inlineProbe.classes.includes('hs-img-full') && state.inlineProbe.shadow === 'none', 'a picture drawn as an icon in a line of text stays as it is');
     for (const [name, box] of [['video', state.video], ['youtube', state.youtube], ['vk', state.vk]]) {
       check(box.radius === '6px' && box.shadow === 'rgba(0, 0, 0, 0.9) 5px 5px 18px 0px', `${name} player gets the frame (${box.radius} / ${box.shadow})`);
     }

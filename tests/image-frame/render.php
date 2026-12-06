@@ -12,6 +12,9 @@ if ( ! is_array( $hs_frame_fixture ) ) {
 	exit( 1 );
 }
 
+// A shortcode whose output is a picture by URL: rendered after the author-media pass, never marked.
+add_shortcode( 'hs_frame_external', static fn(): string => '<img data-hs-fixture="external-shortcode" src="https://bnetcmsus-a.akamaihd.net/cms/content_entry_media/fixture.gif" alt="" />' );
+
 $GLOBALS['post'] = get_post( (int) $hs_frame_fixture['post'] );
 setup_postdata( $GLOBALS['post'] );
 $hs_frame_html = apply_filters( 'the_content', $GLOBALS['post']->post_content );

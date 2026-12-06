@@ -37,6 +37,10 @@ check(!has(before, 'images', 'icon', 'hs-img-full') && !has(before, 'images', 'o
 check(has(before, 'images', 'linked', 'hs-img-probe') && !before.images.linked.includes('[crossorigin]'), `before: a picture pasted by URL goes to the browser probe, without CORS on this host (${before.images.linked})`);
 check(has(before, 'images', 'youtube', 'hs-video-frame'), `before: the YouTube player is marked (${before.images.youtube})`);
 check(before.video === true, 'before: the [video] shortcode rendered');
+for (const name of ['card', 'inline', 'external-shortcode']) {
+  const classes = before.images[name] || '';
+  check(name in before.images && !classes.includes('hs-img-probe') && !classes.includes('hs-img-full') && !classes.includes('[crossorigin]'), `before: ${name} is never marked (${classes})`);
+}
 
 // The backfill: counts, applies, then has nothing left.
 const dryRun = read('backfill-dry-run.txt');
@@ -101,6 +105,7 @@ try {
       for (const name of Object.keys(ids)) result[name] = describe(name);
       const frame = element => element ? (({ borderTopLeftRadius, boxShadow }) => ({ radius: borderTopLeftRadius, shadow: boxShadow }))(getComputedStyle(element)) : null;
       result.linked = { classes: [...document.querySelector('[data-hs-fixture="linked"]').classList] };
+      result.components = ['card', 'inline'].map(name => frame(document.querySelector(`[data-hs-fixture="${name}"]`)));
       result.videoFrame = frame(document.querySelector('.td-post-content .wp-video'));
       result.youtubeFrame = frame(document.querySelector('[data-hs-fixture="youtube"]'));
       return result;
@@ -127,6 +132,7 @@ try {
     check(state.card.caption.position === 'static' && state.card.caption.rect.top >= state.card.rect.bottom - 1, at('card caption stays under the card'));
     check(state.icon.shadow === 'none' && state.optout.shadow === 'none', at('icon and opt-out untouched'));
     check(state.linked.classes.includes('hs-img-full'), at(`a picture pasted by URL is framed once it proves opaque (${state.linked.classes})`));
+    check(state.components.every(box => box && box.shadow === 'none'), at(`article card and inline picture keep their own look (${JSON.stringify(state.components)})`));
     for (const [name, box] of [['video', state.videoFrame], ['youtube', state.youtubeFrame]]) {
       check(box && box.radius === '6px' && box.shadow === 'rgba(0, 0, 0, 0.9) 5px 5px 18px 0px', at(`${name} player framed (${JSON.stringify(box)})`));
     }

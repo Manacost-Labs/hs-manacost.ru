@@ -130,6 +130,7 @@ function path_join($base, $path) { return rtrim($base, '/') . '/' . ltrim($path,
 function wp_basename($path) { return basename($path); }
 function wp_strip_all_tags($text) { return strip_tags($text); }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
+function wp_script_is($handle, $list = 'enqueued') { return $GLOBALS['script_enqueued'] ?? true; }
 function is_singular() { return $GLOBALS['singular']; }
 function get_queried_object() { return $GLOBALS['queried']; }
 function plugins_url($path, $file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/' . $path; }
@@ -225,6 +226,10 @@ class ArticleImageFrameTest(unittest.TestCase):
         )
         self.assertEqual(result["actions"], ["wp_enqueue_scripts"])
 
+    def test_author_media_runs_before_shortcodes(self) -> None:
+        result = self.run_php("echo json_encode(array_map(fn ($f) => $f[1], $GLOBALS['filters']['the_content']));")
+        self.assertEqual(result, [9], "after autoembed (8), before do_shortcode (11): shortcode markup is never marked")
+
     def test_full_pictures_get_the_frame_and_unknown_ones_the_probe(self) -> None:
         big = '<img class="aligncenter wp-image-{id} size-full" src="https://hs-manacost.ru/wp-content/uploads/a.{ext}" alt="" width="760" height="380" />'
         out = self.mark(
@@ -258,10 +263,25 @@ class ArticleImageFrameTest(unittest.TestCase):
             "not_media_library": ('<img src="https://example.com/a.jpg" width="760" height="380" />', "the_content", 0),
             "excerpt": ('<img class="wp-image-1" src="x.jpg" width="760" height="380" />', "the_excerpt", 1),
             "widget": ('<img class="wp-image-1" src="w.jpg" width="760" height="380" />', "widget_text_content", 1),
+            # Components stored as HTML and pictures authors opted out keep their own look.
+            "card": ('<img class="hs-article-card__image wp-image-1" src="c.jpg" width="640" height="360" />', "the_content", 1),
+            "guide_separator": ('<img class="hsog-sep wp-image-1" src="s.jpg" width="696" height="120" />', "the_content", 1),
+            "no_shadow": ('<img class="aligncenter wp-image-1 no-shadow" src="n.jpg" width="760" height="380" />', "the_content", 1),
+            "emoji": ('<img class="emoji wp-image-1" src="e.jpg" width="760" height="380" />', "the_content", 1),
         }
         out = self.mark(cases, {1: "image/jpeg"})
         for name, case in cases.items():
             self.assertEqual(out[name], case[0], name)
+
+    def test_authors_classes_keep_the_frame(self) -> None:
+        cases = {
+            "modal": ('<img class="td-modal-image aligncenter wp-image-1 size-full" src="m.jpg" width="760" height="380" />', "the_content", 1),
+            "guide_picture": ('<img class="hsog-center-img hsog-clear wp-image-1" src="g.jpg" width="696" height="392" />', "the_content", 1),
+            "panel_share": ('<img class="alignleft wp-image-1 size-full hs-img-w50 hs-img-m-keep" src="p.jpg" width="760" height="380" />', "the_content", 1),
+        }
+        out = self.mark(cases, {1: "image/jpeg"})
+        for name in cases:
+            self.assertIn("hs-img-full", self.classes(out[name]), name)
 
     def test_minimum_size_is_inclusive(self) -> None:
         out = self.mark(
@@ -523,6 +543,14 @@ class ArticleImageFrameTest(unittest.TestCase):
                 '<iframe src="https://vkvideo.ru/video_ext.php?oid=2" width="800" height="450"></iframe>',
                 '<iframe src="https://player.twitch.tv/?channel=x" width="800" height="450"></iframe>',
                 '[hs_card id="CORE_001"]',
+                '<img class="hs-article-card__image" src="https://hs-manacost.ru/wp-content/uploads/card.jpg" width="640" height="360" alt="" />',
+                '<img class="hs-inline-image" src="https://hs-manacost.ru/wp-content/uploads/card-300x200.png" alt="" />',
+                '<img class="hs-page-promo__art" src="https://hs-manacost.ru/wp-content/uploads/promo.jpg" width="1200" height="400" alt="" />',
+                '<img class="td-modal-image" src="https://example.com/modal.jpg" alt="" />',
+                '<IMG SRC="https://example.com/upper.gif" ALT="">',
+                '<iframe src="https://vk.com/widget_community.php?gid=1" width="300" height="400"></iframe>',
+                '<iframe src="https://www.youtube.com/watch?v=k4iTRXKT26I" width="676" height="380"></iframe>',
+                '<iframe src="https://rutube.ru/play/embed/abc" width="676" height="380"></iframe>',
             ]
         )
         result = self.run_php(
@@ -537,7 +565,7 @@ class ArticleImageFrameTest(unittest.TestCase):
             """
         )
         lines = result["lines"]
-        gif, jpg, icon, library, data, relative, smiley, kept, credentials, youtube, vk, vkvideo, twitch, shortcode = lines
+        gif, jpg, icon, library, data, relative, smiley, kept, credentials, youtube, vk, vkvideo, twitch, shortcode, card, inline, promo, modal, upper, vk_widget, youtube_page, rutube = lines
         self.assertIn("hs-img-probe", self.classes(gif))
         self.assertIn('crossorigin="anonymous"', gif, "Blizzard's CDN is read in CORS mode")
         self.assertIn("hs-img-probe", self.classes(jpg))
@@ -551,9 +579,31 @@ class ArticleImageFrameTest(unittest.TestCase):
             self.assertIn("hs-video-frame", self.classes(line), name)
         self.assertNotIn("hs-video-frame", twitch)
         self.assertEqual(shortcode, '[hs_card id="CORE_001"]', "shortcodes are not expanded yet and stay untouched")
+        for name, line in (("card", card), ("inline", inline), ("promo", promo)):
+            self.assertEqual(line, content.split("\n")[lines.index(line)], f"{name}: a component stored as HTML is never marked")
+        self.assertIn("hs-img-probe", self.classes(modal))
+        self.assertIn("hs-img-probe", upper.lower(), "upper-case tags are pictures too")
+        self.assertNotIn("hs-video-frame", vk_widget, "a VK widget is not a video")
+        self.assertNotIn("hs-video-frame", youtube_page, "a YouTube page is not the player")
+        self.assertIn("hs-video-frame", rutube)
         self.assertEqual(result["plain"], "<p>Без картинок</p>")
         self.assertEqual(result["odd"], 42)
         self.assertEqual(result["media"], [False, True, True, True, True])
+
+    def test_cors_only_where_the_probe_runs_and_quoted_tags_are_left_alone(self) -> None:
+        gif = '<img src="https://bnetcmsus-a.akamaihd.net/cms/content_entry_media/A.gif" alt="" />'
+        quoted = '[spoiler title="<img src=\'https://bnetcmsus-a.akamaihd.net/a.gif\'>"]' + gif + '[/spoiler]'
+        result = self.run_php(
+            f"""
+            $GLOBALS['script_enqueued'] = false;
+            $feed = HS_Article_Image_Frame::mark_author_media({json.dumps(gif)});
+            $GLOBALS['script_enqueued'] = true;
+            echo json_encode(['feed' => $feed, 'quoted' => HS_Article_Image_Frame::mark_author_media({json.dumps(quoted)})]);
+            """
+        )
+        self.assertIn("hs-img-probe", result["feed"])
+        self.assertNotIn("crossorigin", result["feed"], "no CORS where frame.js cannot fall back (feeds, REST, PDFs)")
+        self.assertEqual(result["quoted"], quoted, "a tag inside a quoted shortcode attribute is not rewritten")
 
     def test_stylesheet_keeps_the_reference_geometry(self) -> None:
         css = (ASSETS / "frame.css").read_text(encoding="utf-8")
