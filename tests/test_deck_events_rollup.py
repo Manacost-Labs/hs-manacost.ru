@@ -23,7 +23,8 @@ define('ARRAY_A', 'ARRAY_A');
 $scenario = $argv[3];
 $GLOBALS['hs_test_state'] = array(
     'now_ts' => strtotime('2026-12-06 15:00:00 UTC'),
-    'is_admin' => ($scenario === 'cron_admin'),
+    'is_admin' => ($scenario === 'cron_admin' || $scenario === 'cron_ajax'),
+    'doing_ajax' => ($scenario === 'cron_ajax'),
     'doing_cron' => ($scenario === 'cron_doing_cron'),
     'use_ext_cache' => true,
     'cache' => array(),
@@ -40,6 +41,9 @@ function add_action($hook, $cb, $prio = 10) {
 }
 function is_admin() {
     return !empty($GLOBALS['hs_test_state']['is_admin']);
+}
+function wp_doing_ajax() {
+    return !empty($GLOBALS['hs_test_state']['doing_ajax']);
 }
 function wp_doing_cron() {
     return !empty($GLOBALS['hs_test_state']['doing_cron']);
@@ -178,11 +182,12 @@ class FakeWpdb {
             }
             return null;
         }
-        if (preg_match("/SELECT MIN\(event_time\) FROM .* WHERE event_time < '([^']+)'/", $sql, $m)) {
-            $cutoff = $m[1];
+        if (preg_match("/SELECT MIN\(event_time\) FROM .* WHERE event_time >= '([^']+)' AND event_time < '([^']+)'/", $sql, $m)) {
+            $floor = $m[1];
+            $cutoff = $m[2];
             $min = null;
             foreach ($this->raw_rows as $r) {
-                if ($r['event_time'] < $cutoff && ($min === null || $r['event_time'] < $min)) {
+                if ($r['event_time'] >= $floor && $r['event_time'] < $cutoff && ($min === null || $r['event_time'] < $min)) {
                     $min = $r['event_time'];
                 }
             }
@@ -219,6 +224,9 @@ class FakeWpdb {
                 return false;
             }
             $this->tx_snapshot = null;
+            if ($this->fail_mode === 'steal_lock_after_first_commit') {
+                wp_cache_set('deck_events_rollup_lock', 'other-worker-token', 'hs_decks_locks', 300);
+            }
             return true;
         }
         if (strpos($trim, 'INSERT INTO ' . $this->prefix . 'manacost_deck_events_daily') === 0) {
@@ -250,6 +258,9 @@ class FakeWpdb {
         if (strpos($trim, 'DELETE FROM ' . $this->prefix . 'manacost_deck_events') === 0) {
             if ($this->fail_mode === 'delete') {
                 return false;
+            }
+            if ($this->fail_mode === 'throw_delete') {
+                throw new RuntimeException('simulated_mid_tx_error');
             }
             preg_match("/WHERE event_time >= '([^']+)' AND event_time <= '([^']+)'/s", $trim, $m);
             $start = $m[1];
@@ -466,6 +477,35 @@ if ($scenario === 'invariance') {
         'res' => $res,
         'raw_count' => count($wpdb->raw_rows),
     );
+} elseif ($scenario === 'lock_lost') {
+    seed_sample_rows($wpdb);
+    $wpdb->fail_mode = 'steal_lock_after_first_commit';
+    $res = Unified_HS_Deck_Events::rollup_old_days(30, 10);
+    $out = array(
+        'res' => $res,
+        'lock_value_after' => wp_cache_get('deck_events_rollup_lock', 'hs_decks_locks'),
+        'raw_remaining_dates' => array_values(array_unique(array_map(function ($r) {
+            return substr($r['event_time'], 0, 10);
+        }, $wpdb->raw_rows))),
+    );
+} elseif ($scenario === 'throw_mid_tx') {
+    seed_sample_rows($wpdb);
+    $before_raw = count($wpdb->raw_rows);
+    $wpdb->fail_mode = 'throw_delete';
+    $caught = '';
+    try {
+        Unified_HS_Deck_Events::rollup_old_days(30, 10);
+    } catch (RuntimeException $e) {
+        $caught = $e->getMessage();
+    }
+    $out = array(
+        'caught' => $caught,
+        'before_raw' => $before_raw,
+        'after_raw' => count($wpdb->raw_rows),
+        'daily_count' => count($wpdb->daily_rows),
+        'tx_log' => $wpdb->tx_log,
+        'lock_released' => wp_cache_get('deck_events_rollup_lock', 'hs_decks_locks') === false,
+    );
 } elseif ($scenario === 'redis_cache') {
     // Pre-populate string '1' in Redis cache -> zero SHOW TABLES queries
     wp_cache_set('table_exists_wp_ksoo_manacost_deck_events', '1', 'hs_decks_schema', 3600);
@@ -499,7 +539,7 @@ if ($scenario === 'invariance') {
         'new_version' => get_option('unified_hs_deck_events_db_version'),
         'has_daily_table' => $wpdb->has_daily_table,
     );
-} elseif (in_array($scenario, array('cron_front', 'cron_admin', 'cron_doing_cron'), true)) {
+} elseif (in_array($scenario, array('cron_front', 'cron_admin', 'cron_ajax', 'cron_doing_cron'), true)) {
     Unified_HS_Deck_Events::register_cron();
     Unified_HS_Deck_Events::maybe_schedule_rollup();
     Unified_HS_Deck_Events::maybe_schedule_rollup();
@@ -585,9 +625,28 @@ class DeckEventsRollupTest(unittest.TestCase):
         self.assertEqual(result["new_version"], "3")
         self.assertTrue(result["has_daily_table"])
 
+    def test_rollup_stops_and_preserves_other_worker_lock_if_ownership_is_lost(self) -> None:
+        result = self.run_scenario("lock_lost")
+        self.assertEqual(result["res"]["error"], "lock_lost")
+        self.assertEqual(result["res"]["days_rolled"], 1)
+        self.assertEqual(result["res"]["last_day"], "2026-10-22")
+        self.assertEqual(result["lock_value_after"], "other-worker-token")
+        self.assertIn("2026-11-05", result["raw_remaining_dates"])
+
+    def test_rollup_rolls_back_and_unlocks_when_exception_interrupts_transaction(self) -> None:
+        result = self.run_scenario("throw_mid_tx")
+        self.assertEqual(result["caught"], "simulated_mid_tx_error")
+        self.assertEqual(result["after_raw"], result["before_raw"])
+        self.assertEqual(result["daily_count"], 0)
+        self.assertIn("ROLLBACK", result["tx_log"])
+        self.assertTrue(result["lock_released"])
+
     def test_cron_schedules_only_in_admin_or_cron_context(self) -> None:
         front = self.run_scenario("cron_front")
         self.assertEqual(front["hooks"], ["unified_hs_deck_events_rollup_daily"])
+
+        ajax = self.run_scenario("cron_ajax")
+        self.assertEqual(ajax["hooks"], ["unified_hs_deck_events_rollup_daily"])
 
         admin = self.run_scenario("cron_admin")
         self.assertEqual(admin["hooks"], ["unified_hs_deck_events_rollup_daily", "init"])

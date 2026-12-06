@@ -39,7 +39,8 @@ class Unified_HS_Deck_Events {
 
     public static function register_cron() {
         add_action(self::ROLLUP_CRON_HOOK, array(__CLASS__, 'run_scheduled_rollup'));
-        if (is_admin() || (function_exists('wp_doing_cron') && wp_doing_cron())) {
+        $is_admin_request = is_admin() && (!function_exists('wp_doing_ajax') || !wp_doing_ajax());
+        if ($is_admin_request || (function_exists('wp_doing_cron') && wp_doing_cron())) {
             add_action('init', array(__CLASS__, 'maybe_schedule_rollup'), 30);
         }
     }
@@ -169,9 +170,12 @@ class Unified_HS_Deck_Events {
         }
 
         $lock_key = 'deck_events_rollup_lock';
+        $lock_group = 'hs_decks_locks';
+        $lock_ttl = 300;
+        $lock_token = uniqid((string) getmypid() . ':', true);
         $has_ext_cache = function_exists('wp_using_ext_object_cache') && wp_using_ext_object_cache() && function_exists('wp_cache_add');
         if ($has_ext_cache) {
-            if (!wp_cache_add($lock_key, '1', 'hs_decks_locks', 300)) {
+            if (!wp_cache_add($lock_key, $lock_token, $lock_group, $lock_ttl)) {
                 $result['error'] = 'locked';
                 return $result;
             }
@@ -179,9 +183,10 @@ class Unified_HS_Deck_Events {
             $result['error'] = 'locked';
             return $result;
         } elseif (function_exists('set_transient')) {
-            set_transient($lock_key, '1', 300);
+            set_transient($lock_key, $lock_token, $lock_ttl);
         }
 
+        $in_tx = false;
         try {
             $raw_table = self::table_name();
             $daily_table = self::daily_table_name();
@@ -189,8 +194,24 @@ class Unified_HS_Deck_Events {
             $cutoff_dt = $cutoff_day . ' 00:00:00';
 
             for ($i = 0; $i < $max_days; $i++) {
+                if ($i > 0) {
+                    $current_owner = $has_ext_cache && function_exists('wp_cache_get')
+                        ? wp_cache_get($lock_key, $lock_group)
+                        : (function_exists('get_transient') ? get_transient($lock_key) : $lock_token);
+                    if ((string) $current_owner !== $lock_token) {
+                        $result['error'] = 'lock_lost';
+                        break;
+                    }
+                    if ($has_ext_cache && function_exists('wp_cache_set')) {
+                        wp_cache_set($lock_key, $lock_token, $lock_group, $lock_ttl);
+                    } elseif (function_exists('set_transient')) {
+                        set_transient($lock_key, $lock_token, $lock_ttl);
+                    }
+                }
+
                 $oldest = $wpdb->get_var($wpdb->prepare(
-                    "SELECT MIN(event_time) FROM {$raw_table} WHERE event_time < %s",
+                    "SELECT MIN(event_time) FROM {$raw_table} WHERE event_time >= %s AND event_time < %s",
+                    '1970-01-01 00:00:00',
                     $cutoff_dt
                 ));
                 if (!$oldest) {
@@ -209,6 +230,7 @@ class Unified_HS_Deck_Events {
                     $result['error'] = 'transaction_start_failed';
                     break;
                 }
+                $in_tx = true;
 
                 $inserted = $wpdb->query($wpdb->prepare(
                     "INSERT INTO {$daily_table} (event_day, post_id, event_type, events)
@@ -223,6 +245,7 @@ class Unified_HS_Deck_Events {
                 ));
                 if ($inserted === false) {
                     $wpdb->query('ROLLBACK');
+                    $in_tx = false;
                     $result['error'] = 'insert_failed';
                     break;
                 }
@@ -235,25 +258,35 @@ class Unified_HS_Deck_Events {
                 ));
                 if ($deleted === false) {
                     $wpdb->query('ROLLBACK');
+                    $in_tx = false;
                     $result['error'] = 'delete_failed';
                     break;
                 }
 
                 if ($wpdb->query('COMMIT') === false) {
                     $wpdb->query('ROLLBACK');
+                    $in_tx = false;
                     $result['error'] = 'commit_failed';
                     break;
                 }
+                $in_tx = false;
 
                 $result['days_rolled']++;
                 $result['rows_deleted'] += (int) $deleted;
                 $result['last_day'] = $day;
             }
         } finally {
-            if ($has_ext_cache && function_exists('wp_cache_delete')) {
-                wp_cache_delete($lock_key, 'hs_decks_locks');
-            } elseif (function_exists('delete_transient')) {
-                delete_transient($lock_key);
+            if ($in_tx) {
+                $wpdb->query('ROLLBACK');
+            }
+            if ($has_ext_cache && function_exists('wp_cache_get') && function_exists('wp_cache_delete')) {
+                if ((string) wp_cache_get($lock_key, $lock_group) === $lock_token) {
+                    wp_cache_delete($lock_key, $lock_group);
+                }
+            } elseif (function_exists('get_transient') && function_exists('delete_transient')) {
+                if ((string) get_transient($lock_key) === $lock_token) {
+                    delete_transient($lock_key);
+                }
             }
         }
 
