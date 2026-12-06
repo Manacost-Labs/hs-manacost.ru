@@ -2869,7 +2869,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-expansions/page.php",
-        "line": 86
+        "line": 93
       },
       {
         "name": "hs_feedback_notify_email",
@@ -4108,7 +4108,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/archive.php",
-        "line": 393
+        "line": 442
       },
       {
         "name": "thumbnail_size_h",

@@ -117,9 +117,11 @@ class ExpansionsTest(unittest.TestCase):
 
     def test_template_and_loader(self):
         loader = (ROOT / "wordpress/mu-plugins/hs-expansions.php").read_text(encoding="utf-8")
-        for part in ("data", "render", "page", "seo"):
+        for part in ("data", "seasons", "band", "render", "page", "seo"):
             self.assertIn(f"/hs-expansions/{part}.php", loader)
         self.assertIn("HS_Expansions_Page::register();", loader)
+        # Tag pages get their art even while the galleries are switched off.
+        self.assertIn("HS_Expansions_Band::register();", loader)
         template = (PLUGIN / "template.php").read_text(encoding="utf-8")
         self.assertIn("get_header();", template)
         self.assertIn("get_footer();", template)
