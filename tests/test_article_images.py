@@ -41,6 +41,27 @@ class ArticleImagesTest(unittest.TestCase):
             for part in parts(selector):
                 self.assertIn("hs-img-", part, f"Rule reaches pictures outside the contract: {part}")
 
+    def test_every_rule_targets_a_picture_a_caption_or_a_row(self):
+        # The one exception styles the article's own top-level headings, gated on a sized picture and at
+        # low specificity so components (post lists with floated thumbnails, tabs) keep their rules.
+        heading = ":where(.td-post-content, .mce-content-body):has(img:is(.hs-img-w25, .hs-img-w33, .hs-img-w50, .hs-img-w75, .hs-img-w100)) > :is(h2, h3, h4, hr)"
+        seen = 0
+        for selector, body in rules(self.css):
+            for part in parts(selector):
+                depth, last = 0, 0
+                for index, char in enumerate(part):
+                    depth += char == "("
+                    depth -= char == ")"
+                    if depth == 0 and char in " >+~":
+                        last = index + 1
+                target = part[last:].strip()
+                if part == heading:
+                    seen += 1
+                    self.assertEqual("clear: both;", body.strip())
+                    continue
+                self.assertTrue(target.startswith(("img", ".wp-caption", "p.hs-img-row")), f"Rule styles something else: {part}")
+        self.assertEqual(1, seen)
+
     def test_width_is_only_set_for_a_sized_picture(self):
         # A width on a pixel-sized picture would replace its width attribute with the file's own size.
         for selector, body in rules(self.css):

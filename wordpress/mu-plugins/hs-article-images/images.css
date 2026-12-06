@@ -80,11 +80,12 @@ img:is(.hs-img-w75, .hs-img-w100):not(.alignleft):not(.alignright):not(.wp-capti
 }
 
 /*
- * In an article with these pictures a heading or a rule never sits beside a picture: it starts below
- * it, so a section does not begin squeezed next to the previous section's picture. Articles without
- * the classes keep the theme's behaviour.
+ * In an article with these pictures a section heading or a rule never sits beside a picture: it starts
+ * below it, so a section does not begin squeezed next to the previous section's picture. Only the
+ * article's own top-level headings, at low specificity: headings inside components (post lists with a
+ * floated thumbnail, tabs) keep their own rules. Articles without the classes keep the theme's behaviour.
  */
-:is(.td-post-content, .mce-content-body):has(img:is(.hs-img-w25, .hs-img-w33, .hs-img-w50, .hs-img-w75, .hs-img-w100)) :is(h2, h3, h4, hr) {
+:where(.td-post-content, .mce-content-body):has(img:is(.hs-img-w25, .hs-img-w33, .hs-img-w50, .hs-img-w75, .hs-img-w100)) > :is(h2, h3, h4, hr) {
 	clear: both;
 }
 

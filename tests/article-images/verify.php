@@ -47,6 +47,9 @@ if ( 3 !== count( $row ) ) {
 if ( 1 !== preg_match( '#<p [^>]*class="hs-img-row"[^>]*>(?:\s*<img [^>]*width="200"[^>]*>){3}\s*</p>#', $content ) ) {
 	$fail( 'The row paragraph is marked and holds the three cards' );
 }
+if ( 1 !== substr_count( $content, 'hs-img-row' ) || ! str_contains( $content, 'подпись' ) ) {
+	$fail( 'Only the card row stays marked; the row that got text is a paragraph again' );
+}
 if ( 1 !== substr_count( $content, 'alt="Три карты в ряд"' ) ) {
 	$fail( 'The description typed in «Alt» is stored' );
 }

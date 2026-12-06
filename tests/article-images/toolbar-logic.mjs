@@ -17,7 +17,9 @@ function element(nodeName, className, attrs = {}) {
 		textContent: '',
 		children: [],
 		getBoundingClientRect: () => ({ width: node.shown, height: Math.round(node.shown / 2) }),
-		getElementsByTagName: () => node.children,
+		brs: [],
+		getElementsByTagName: name => (name === 'br' ? node.brs : node.children),
+		querySelectorAll: () => node.found || [],
 		getAttribute: name => (name === 'class' ? node.className : (node.attrs[name] ?? null)),
 		setAttribute(name, value) {
 			if (name === 'class') node.className = String(value);
@@ -40,19 +42,22 @@ function editorWith(img) {
 		dom: {
 			getAttrib: (node, name) => node.attrs?.[name] || '',
 			getParent(node, selector) {
-				for (let parent = node.parentNode; parent; parent = parent.parentNode) {
+				// Like TinyMCE's DOMUtils.getParent, the node itself counts.
+				for (let parent = node; parent; parent = parent.parentNode) {
 					if (selector === '.wp-caption' && / wp-caption /.test(` ${parent.className} `)) return parent;
 					if ((selector === 'p' || selector.startsWith('p,')) && parent.nodeName === 'P') return parent;
 				}
 				return null;
 			},
 		},
-		selection: { getNode: () => img, select: () => {} },
+		selection: { getNode: () => editor.caret || img, select: () => {} },
 		windowManager: { open: config => { editor.lastWindow = config; } },
-		undoManager: { transact: fn => fn() },
+		transacts: 0,
+		undoManager: { transact: fn => { editor.transacts++; fn(); } },
 		getBody: () => ({ clientWidth: 700, querySelectorAll: () => [] }),
 		addButton: (name, config) => { buttons[name] = config; },
-		on: (event, fn) => { (handlers[event] ||= []).push(fn); },
+		// TinyMCE takes several space-separated event names.
+		on: (events, fn) => { events.split(' ').forEach(event => (handlers[event] ||= []).push(fn)); },
 		once: (event, fn) => { (handlers[event] ||= []).push(fn); },
 		fire: (event, data) => (handlers[event] || []).forEach(fn => fn(data)),
 		nodeChanged: () => editor.fire('NodeChange', { element: img }),
@@ -75,10 +80,12 @@ function setup(img) {
 		const button = {
 			active: value => { state[name] = { ...state[name], active: value }; },
 			disabled: value => { state[name] = { ...state[name], disabled: value }; },
+			settings: {},
 			classes: { toggle: (cls, on) => { state[name] = { ...state[name], [cls]: on }; } },
 			getEl: () => ({ setAttribute: (attr, value) => { state[name] = { ...state[name], [attr]: value }; } }),
 		};
 		config.onPostRender?.call(button);
+		state[name] = { ...state[name], button };
 	}
 	const press = name => editor.buttons[name].onclick();
 	editor.fire('preinit');
@@ -162,6 +169,18 @@ paragraph.textContent = 'Текст абзаца рядом с картинко�
 	press('hs_img_phone_keep');
 	cards.forEach(card => assert.match(card.className, /\bhs-img-m-keep\b/));
 	assert.ok(state.hs_img_row.active);
+	// The row is marked, so the choices above spread; once it holds text the mark goes (editing, saving).
+	const { editor: rowEditor } = setup(cards[0]);
+	rowEditor.caret = block;
+	block.textContent = 'Подпись под рядом';
+	rowEditor.fire('input', {});
+	assert.equal(block.className, '', 'text typed into a row paragraph unmarks it (input, without a keyup)');
+	block.className = 'hs-img-row';
+	const saved = element('BODY', '');
+	saved.found = [block];
+	rowEditor.fire('PreProcess', { node: saved });
+	assert.equal(block.className, '', 'saving drops a stale row mark');
+	block.textContent = ' ';
 	// Two pictures get halves; a paragraph with text is not a row.
 	block.children = cards.slice(0, 2);
 	cards.slice(0, 2).forEach(card => { card.className = 'aligncenter'; });
@@ -177,19 +196,73 @@ paragraph.textContent = 'Текст абзаца рядом с картинко�
 	assert.equal(cards[0].className, 'alignnone');
 	assert.equal(cards[1].className, 'aligncenter');
 }
+// Rows: four pictures get quarters, mixed shares that do not fit are evened out, shares that fit stay;
+// a text-height icon is not part of a row; <br> or a caption means no row; an unmarked paragraph does not
+// spread a size.
+{
+	const rowOf = (count, classes = []) => {
+		const block = element('P', '');
+		block.textContent = '';
+		block.children = Array.from({ length: count }, (_, n) => {
+			const picture = element('IMG', classes[n] ?? 'aligncenter', { width: '200' });
+			picture.parentNode = block;
+			return picture;
+		});
+		return block;
+	};
+	let block = rowOf(4);
+	setup(block.children[2]).press('hs_img_row');
+	block.children.forEach(picture => assert.match(picture.className, /\balignnone hs-img-w25\b/));
+	block = rowOf(3, ['aligncenter hs-img-w50', 'aligncenter', 'aligncenter']);
+	setup(block.children[1]).press('hs_img_row');
+	block.children.forEach(picture => assert.match(picture.className, /\bhs-img-w33\b/), 'a half and two pixels: thirds');
+	block = rowOf(3, ['alignnone hs-img-w25', 'aligncenter', 'aligncenter']);
+	setup(block.children[1]).press('hs_img_row');
+	assert.deepEqual(block.children.map(picture => picture.className.match(/hs-img-w(\d+)/)[1]), ['25', '33', '33'], 'shares that fit stay');
+	block = rowOf(3, ['aligncenter', 'aligncenter', 'hs-inline-image']);
+	setup(block.children[0]).press('hs_img_row');
+	assert.match(block.children[0].className, /hs-img-w50/, 'the icon is not counted');
+	assert.equal(block.children[2].className, 'hs-inline-image');
+	block = rowOf(2);
+	block.brs = [element('BR', '')];
+	setup(block.children[0]).press('hs_img_row');
+	assert.equal(block.children[0].className, 'alignnone');
+	assert.equal(block.children[1].className, 'aligncenter', 'pictures stacked with <br> are not a row');
+	assert.equal(block.className, '');
+	block = rowOf(2);
+	const dl = element('DL', 'wp-caption aligncenter');
+	dl.parentNode = block;
+	block.children[0].parentNode = dl;
+	setup(block.children[0]).press('hs_img_row');
+	assert.equal(block.children[1].className, 'aligncenter', 'a captioned picture does not make a row');
+	block = rowOf(2, ['alignnone', 'alignnone']);
+	setup(block.children[0]).press('hs_img_w50');
+	assert.equal(block.children[1].className, 'alignnone', 'an unmarked paragraph does not spread a size');
+	// Only «В ряд» marks a row: centring one of three older pixel pictures leaves the paragraph alone.
+	block = rowOf(3, ['alignnone', 'alignnone', 'alignnone']);
+	setup(block.children[0]).press('hs_img_center');
+	assert.equal(block.className, '', 'another place never marks a row');
+}
 // «Alt»: marked while empty, edited in place, trimmed.
 {
+	const spaces = element('IMG', 'alignleft', { alt: '   ' });
+	spaces.parentNode = paragraph;
+	assert.equal(setup(spaces).state.hs_img_alt['hs-img-alt-missing'], true, 'spaces are no description');
 	const img = element('IMG', 'alignleft', { alt: '' });
 	img.parentNode = paragraph;
 	const { editor, state, press } = setup(img);
 	assert.equal(state.hs_img_alt['hs-img-alt-missing'], true);
 	assert.match(state.hs_img_alt['aria-label'], /^Alt — описания нет/);
+	assert.match(state.hs_img_alt.button.settings.tooltip, /^Alt — описания нет/);
 	press('hs_img_alt');
 	assert.equal(editor.lastWindow.body[0].value, '');
+	const before = editor.transacts;
 	editor.lastWindow.onsubmit({ data: { alt: '  Мурлок   с копьём ' } });
 	assert.equal(img.attrs.alt, 'Мурлок с копьём');
+	assert.equal(editor.transacts, before + 1, 'the description is one undo step');
 	assert.equal(state.hs_img_alt['hs-img-alt-missing'], false);
 	assert.match(state.hs_img_alt['aria-label'], /^Alt — описание картинки/);
+	assert.match(state.hs_img_alt.button.settings.tooltip, /^Alt — описание картинки/);
 }
 // With a caption: the place goes on the caption box, the size stays on the picture.
 {

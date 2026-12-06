@@ -5,9 +5,10 @@
  * stored as classes (images.css reads them on the site and here), so the markup stays an ordinary
  * <img> that revisions, the «Код» tab and older articles understand.
  *
- * «В ряд» on a paragraph that holds only pictures lines them all up and gives each the share that
- * fits (two → ½, three → ⅓, more → ¼); the paragraph gets hs-img-row, so the row starts below pictures
- * beside the text. Size and phone choices then apply to the whole row. «Alt» edits
+ * «В ряд» on a paragraph that holds only pictures on one line lines them all up and gives each the
+ * share that fits (two → ½, three → ⅓, more → ¼; shares already set stay when they fit); the paragraph
+ * gets hs-img-row, so the row starts below pictures beside the text, and loses it as soon as it holds
+ * text or fewer than two row pictures. Size and phone choices then apply to the whole row. «Alt» edits
  * the picture's description in place and is marked while the description is empty.
  *
  * Built with WordPress's own inline-toolbar helper, like the core image toolbar: same look,
@@ -20,12 +21,13 @@
 	var SIZE_RE = /(^|\s)hs-img-w(25|33|50|75|100)(?=\s|$)/g;
 	var PHONE_RE = /(^|\s)hs-img-m-(keep|stack)(?=\s|$)/g;
 	var ALIGN_RE = /(^|\s)align(left|center|right|none)(?=\s|$)/g;
+	// Shares that leave room beside a picture: for text wrapping around it, and for the next picture of a row.
 	var FLOAT_SIZES = { 25: true, 33: true, 50: true };
 	// A picture made to stand beside the text without a size gets this one when it is wider than half the column.
 	var FLOAT_DEFAULT = '33';
-	// Shares that keep a row on one line, and the share a new row gets by its number of pictures.
-	var ROW_SIZES = { 25: true, 33: true, 50: true };
+	// The share a new row gets by its number of pictures (four and more: a quarter), and each share in %.
 	var ROW_DEFAULT = { 2: '50', 3: '33' };
+	var SHARE = { 25: 25, 33: 100 / 3, 50: 50 };
 	var ROW_CLASS = /(^|\s)hs-img-row(?=\s|$)/g;
 	var ALT_LABEL = 'Alt — описание картинки для поиска и незрячих читателей';
 	var ALT_MISSING = 'Alt — описания нет: добавьте, что на картинке';
@@ -93,30 +95,65 @@
 			return { keep: keepByDefault, byDefault: keepByDefault };
 		}
 
-		// The pictures of a row: every picture of a paragraph that holds nothing but pictures.
+		function isRowBlock(block) {
+			return / hs-img-row /.test(classes(block));
+		}
+
+		/*
+		 * The pictures of a paragraph that can be a row: it holds nothing but pictures, on one line. Text or a
+		 * real line break (older articles stack pictures with <br>) means it is not a row.
+		 */
+		function picturesOf(block) {
+			if ((block.textContent || '').replace(/[\s\u00a0\ufeff]/g, '')) return [];
+			var breaks = Array.prototype.filter.call(block.getElementsByTagName('br'), function (node) {
+				return !editor.dom.getAttrib(node, 'data-mce-bogus');
+			});
+			if (breaks.length) return [];
+			return Array.prototype.filter.call(block.getElementsByTagName('img'), isOwnImage);
+		}
+
 		function rowOf(img) {
 			var block = editor.dom.getParent(img, 'p');
 			if (!block || editor.dom.getParent(img, '.wp-caption')) return [img];
-			if ((block.textContent || '').replace(/[\s\u00a0\ufeff]/g, '')) return [img];
-			var all = Array.prototype.filter.call(block.getElementsByTagName('img'), isOwnImage);
-			return all.length > 1 ? all : [img];
+			var all = picturesOf(block);
+			return all.length > 1 && all.indexOf(img) >= 0 ? all : [img];
 		}
 
-		// A paragraph that is a row starts below pictures beside the text (hs-img-row in images.css).
-		function syncRow(img) {
+		// Whether a paragraph marked as a row still is one: two or more pictures in a row, no text.
+		function stillRow(block) {
+			return picturesOf(block).filter(function (picture) {
+				return place(picture) === 'row';
+			}).length > 1;
+		}
+
+		/*
+		 * A paragraph that is a row starts below pictures beside the text (hs-img-row in images.css). Only
+		 * «В ряд» marks one; every other change can only unmark it.
+		 */
+		function syncRow(img, mark) {
 			var block = editor.dom.getParent(img, 'p');
 			if (!block) return;
-			var row = rowOf(img).filter(function (picture) {
-				return place(picture) === 'row';
-			});
-			setClass(block, ROW_CLASS, row.length > 1 ? 'hs-img-row' : '');
+			if (mark && stillRow(block)) setClass(block, ROW_CLASS, 'hs-img-row');
+			else if (isRowBlock(block) && !stillRow(block)) setClass(block, ROW_CLASS, '');
 		}
 
-		// What a size or phone choice applies to: the whole row for a picture in a row, else the picture.
+		// What a size or phone choice applies to: the whole row in a paragraph «В ряд» made, else the picture.
 		function targets(img) {
-			if (place(img) !== 'row') return [img];
+			var block = editor.dom.getParent(img, 'p');
+			if (place(img) !== 'row' || !block || !isRowBlock(block)) return [img];
 			return rowOf(img).filter(function (picture) {
 				return place(picture) === 'row';
+			});
+		}
+
+		// Existing shares of a row are kept when they fit on one line together with the default for the rest.
+		function rowShares(row) {
+			var fallback = ROW_DEFAULT[row.length] || '25';
+			var total = row.reduce(function (sum, picture) {
+				return sum + SHARE[FLOAT_SIZES[size(picture)] ? size(picture) : fallback];
+			}, 0);
+			return row.map(function (picture) {
+				return total <= 100.5 && FLOAT_SIZES[size(picture)] ? size(picture) : fallback;
 			});
 		}
 
@@ -139,15 +176,16 @@
 			change(function (img) {
 				if (where === 'row') {
 					var row = rowOf(img);
-					row.forEach(function (picture) {
+					var shares = row.length > 1 ? rowShares(row) : null;
+					row.forEach(function (picture, index) {
 						setClass(box(picture), ALIGN_RE, 'alignnone');
-						if (row.length > 1 && !ROW_SIZES[size(picture)]) setClass(picture, SIZE_RE, 'hs-img-w' + (ROW_DEFAULT[row.length] || '25'));
+						if (shares) setClass(picture, SIZE_RE, 'hs-img-w' + shares[index]);
 					});
-					syncRow(img);
+					syncRow(img, true);
 					return;
 				}
 				setClass(box(img), ALIGN_RE, 'align' + where);
-				syncRow(img);
+				syncRow(img, false);
 				if (!floats(where)) return;
 				var width = size(img);
 				// Text cannot wrap beside a picture that fills most of the column.
@@ -286,6 +324,8 @@
 			onPostRender: track(function (button, img) {
 				var missing = !hasAlt(img);
 				button.classes.toggle('hs-img-alt-missing', missing);
+				// The tooltip is read from the settings when it opens; the name is set once at render.
+				button.settings.tooltip = missing ? ALT_MISSING : ALT_LABEL;
 				var node = button.getEl();
 				if (node) node.setAttribute('aria-label', missing ? ALT_MISSING : ALT_LABEL);
 			})
@@ -307,6 +347,23 @@
 			if (!img) return;
 			buttons.forEach(function (update) {
 				update(img);
+			});
+		});
+
+		/*
+		 * A row paragraph that got text, lost pictures or got a line break is a row no more: the mark goes
+		 * from the paragraph being edited, and from every paragraph when the article is saved.
+		 */
+		// `input` too: phone keyboards, autocorrect and pasted text change the paragraph without a keyup.
+		editor.on('NodeChange keyup input', function (event) {
+			var node = event.element || editor.selection.getNode();
+			var block = node && editor.dom.getParent(node, 'p');
+			if (block && isRowBlock(block) && !stillRow(block)) setClass(block, ROW_CLASS, '');
+		});
+		editor.on('PreProcess', function (event) {
+			if (!event.node || !event.node.querySelectorAll) return;
+			Array.prototype.forEach.call(event.node.querySelectorAll('p.hs-img-row'), function (block) {
+				if (!stillRow(block)) setClass(block, ROW_CLASS, '');
 			});
 		});
 

@@ -26,14 +26,13 @@ const LABEL = {
 	px: 'px — исходный размер в пикселях, как при вставке',
 	keep: 'Телефон: как на ПК — рядом с текстом или в ряд, как на компьютере',
 	stack: 'Телефон: крупнее — отдельной строкой или по две в ряд',
-	w25row: '¼ — четверть ширины текста',
 };
 const ALT = 'Alt — описание картинки для поиска и незрячих читателей';
 const ALT_MISSING = 'Alt — описания нет: добавьте, что на картинке';
 
 const browser = await chromium.launch({ headless: true });
 
-async function openEditor(width) {
+async function openEditor(width, post = fixture.draft) {
 	const context = await browser.newContext({ viewport: { width, height: 1000 }, locale: 'ru-RU', reducedMotion: 'reduce' });
 	context.setDefaultTimeout(60000);
 	const page = await context.newPage();
@@ -41,8 +40,9 @@ async function openEditor(width) {
 	await page.goto(`${base}/wp-login.php`);
 	await page.locator('#user_login').fill(fixture.author);
 	await page.locator('#user_pass').fill(password);
-	await Promise.all([page.waitForURL(/\/wp-admin\//), page.locator('#wp-submit').click()]);
-	await page.goto(`${base}/wp-admin/post.php?post=${fixture.draft}&action=edit`);
+	// Only the redirect matters here; the dashboard behind it may load slowly on a busy machine.
+	await Promise.all([page.waitForURL(/\/wp-admin\//, { waitUntil: 'commit' }), page.locator('#wp-submit').click()]);
+	await page.goto(`${base}/wp-admin/post.php?post=${post}&action=edit`);
 	await page.waitForFunction(() => window.tinymce?.get('content')?.initialized);
 	return { context, page };
 }
@@ -204,12 +204,31 @@ try {
 	let row = await rowState();
 	check(row.length === 3 && row.every(card => /\balignnone\b/.test(card.cls) && /\bhs-img-w33\b/.test(card.cls) && !/aligncenter/.test(card.cls)) && new Set(row.map(card => card.top)).size === 1, `«В ряд» puts three cards on one line at a third each (${row.map(card => card.share).join('/')}%)`);
 	await cards.nth(1).click();
-	await press(page, 'w25row');
+	await press(page, 'w25');
 	row = await rowState();
 	check(row.every(card => /\bhs-img-w25\b/.test(card.cls)), 'A size chosen on one card applies to its row');
 	await page.evaluate(() => tinymce.get('content').undoManager.undo());
 	row = await rowState();
 	check(row.every(card => /\bhs-img-w33\b/.test(card.cls)), 'Undo restores the whole row in one step');
+
+	// A row that gets text is a row no more: the mark goes while typing.
+	const squares = frame.locator('img[width="120"]');
+	await squares.nth(0).click();
+	await press(page, 'row');
+	const squareRow = () => squares.nth(0).evaluate(node => ({ row: node.parentNode.classList.contains('hs-img-row'), sizes: [...node.parentNode.querySelectorAll('img')].map(img => (img.className.match(/hs-img-w\d+/) || [''])[0]) }));
+	let squaresState = await squareRow();
+	check(squaresState.row && squaresState.sizes.every(name => name === 'hs-img-w50'), `Two pictures make a row of halves (${JSON.stringify(squaresState)})`);
+	await page.evaluate(() => {
+		const editor = tinymce.get('content');
+		const block = editor.getBody().querySelector('img[width="120"]').parentNode;
+		editor.selection.select(block, true);
+		editor.selection.collapse(false);
+		editor.focus();
+	});
+	await page.keyboard.type(' подпись');
+	await page.waitForTimeout(100);
+	squaresState = await squareRow();
+	check(!squaresState.row, 'Text typed into a row removes the row mark');
 
 	// «Alt»: marked while the description is empty, edited in place.
 	const altButton = page.locator('.hs-image-toolbar .mce-btn.mce-hs-img-alt');
@@ -238,6 +257,12 @@ try {
 	check(/\[caption [^\]]*align="alignleft"[^\]]*\]<img [^>]*class="[^"]*hs-img-w33/.test(before), 'The caption shortcode keeps its alignment and the picture its size');
 	await page.screenshot({ path: `${shots}/editor-placed-1440.png` });
 
+	// Back in «Визуально» WordPress scrolls to the caret with a jQuery animation (editor.js); let it end, then go
+	// up to «Сохранить», as a person would.
+	const settled = () => page.waitForFunction(() => !window.jQuery || !window.jQuery('html, body').is(':animated'));
+	await settled();
+	await page.evaluate(() => window.scrollTo(0, 0));
+	await settled();
 	await page.locator('#save-post').click();
 	await page.waitForURL(/message=/);
 	await page.waitForFunction(() => window.tinymce?.get('content')?.initialized);
@@ -266,6 +291,18 @@ try {
 	await page.locator('.hs-editor-final__width[data-width=""]').click();
 	check((await page.locator('.hs-editor-final__frame').evaluate(node => node.style.width)) === '', '«Компьютер» returns the full width');
 	await context.close();
+
+	// ---------- An older article in the editor: headings keep their place until a picture gets a share ----------
+	{
+		const gate = await openEditor(1440, fixture.gate);
+		const gateFrame = gate.page.frameLocator('#content_ifr');
+		const clear = () => gateFrame.locator('h3').evaluate(node => getComputedStyle(node).clear);
+		check((await clear()) === 'none', 'An older article in the editor: the heading layout is untouched');
+		await gateFrame.locator('img').click();
+		await press(gate.page, 'w33');
+		check((await clear()) === 'both', 'Once a picture has a share, the next heading starts below it');
+		await gate.context.close();
+	}
 
 	// ---------- Editor on a phone ----------
 	const phone = await openEditor(390);
@@ -299,9 +336,8 @@ try {
 					return { share: Math.round(r.width / col.width * 100), width: Math.round(r.width), inner: Math.round(inner), top: Math.round(r.top - col.top), float: getComputedStyle(n).float, sizes: img.getAttribute('sizes') || '' };
 				});
 			}
-			const block = document.querySelector('.hs-test-block[data-block="heading"]');
-			const picture = block?.querySelector('img')?.getBoundingClientRect();
-			const heading = block?.querySelector('h3')?.getBoundingClientRect();
+			const picture = document.querySelector('p.hs-heading-case img')?.getBoundingClientRect();
+			const heading = document.getElementById('hs-heading-after')?.getBoundingClientRect();
 			const plainHeading = document.getElementById('hs-plain-heading');
 			return {
 				headings: { below: !!picture && !!heading && heading.top >= picture.bottom - 1, picture: picture && Math.round(picture.bottom), heading: heading && Math.round(heading.top), plainClear: plainHeading ? getComputedStyle(plainHeading).clear : null },
