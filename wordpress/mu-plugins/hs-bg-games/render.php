@@ -219,7 +219,7 @@ final class HS_BG_Games_Render {
 	}
 
 	/**
-	 * Hidden «copy shortcode» button; editor.js shows it to users who can edit posts.
+	 * Hidden «copy shortcode» button; editor.js shows it after the signed-in AJAX permission check.
 	 *
 	 * @param array<string, mixed> $game     Stored game record.
 	 * @param string               $modifier Extra class.

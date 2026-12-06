@@ -1,6 +1,6 @@
 /*
- * /battleground/games/: «Скопировать шорткод» for editors. The buttons ship hidden in every page
- * (pages are cached for everyone); a signed-in visitor asks admin-ajax whether they may edit posts,
+ * /battleground/games/: «Скопировать шорткод» for editors and workspace authors. The buttons ship hidden in every page
+ * (pages are cached for everyone); a signed-in visitor asks admin-ajax whether they may copy shortcodes,
  * and only then the buttons appear. A click copies [hs_bg_game id="…"] for pasting into an article.
  */
 (() => {

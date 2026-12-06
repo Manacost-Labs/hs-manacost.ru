@@ -25,12 +25,15 @@ final class Jobs {
 	}
 
 	/**
-	 * Existing editor rollout; no additional author access is introduced.
+	 * Authors can use AI without enabling the rest of the workspace rollout.
 	 *
 	 * @return bool
 	 */
 	public static function allowed(): bool {
-		return function_exists( 'hs_ew_is_enabled' ) && hs_ew_is_enabled() && current_user_can( 'edit_posts' );
+		return current_user_can( 'edit_posts' ) && (
+			in_array( 'author', wp_get_current_user()->roles, true )
+			|| ( function_exists( 'hs_ew_is_enabled' ) && hs_ew_is_enabled() )
+		);
 	}
 
 	/**

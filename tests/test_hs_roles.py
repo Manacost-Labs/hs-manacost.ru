@@ -32,7 +32,7 @@ class HsRolesTest(unittest.TestCase):
         self.assertEqual(result.stdout.strip(), "PASS")
 
     def test_scripts_parse(self):
-        for name in ("admin.js", "deck-feed.js"):
+        for name in ("admin.js", "deck-feed.js", "author-source.js"):
             result = subprocess.run(["node", "--check", str(PLUGIN / name)], capture_output=True, text=True, timeout=15)
             self.assertEqual(result.returncode, 0, name + result.stderr)
 
@@ -44,7 +44,7 @@ class HsRolesTest(unittest.TestCase):
 
     def test_loader_wires_every_part(self):
         loader = LOADER.read_text(encoding="utf-8")
-        for part in ("labels", "caps", "store", "migration", "feed", "author", "author-scope", "admin"):
+        for part in ("labels", "caps", "store", "migration", "feed", "author", "author-scope", "author-source", "admin"):
             self.assertIn(f"/hs-roles/{part}.php'", loader)
         self.assertIn("if ( is_admin() ) {", loader)
         admin = source("admin.php")
@@ -125,11 +125,10 @@ class HsRolesTest(unittest.TestCase):
         self.assertIn(".artifacts/hs-roles/browser.json", workflow)
         self.assertIn(".artifacts/hs-roles/screenshots/", workflow)
 
-    def test_own_items_scope_covers_lists_ajax_and_rest(self):
+    def test_inventory_and_media_scope_are_bound_to_their_hooks(self):
         scope = source("author-scope.php")
-        for hook in ("'pre_get_posts'", "'ajax_query_attachments_args'", "'rest_attachment_query'", "'wp_count_posts'", "'wp_count_attachments'"):
+        for hook in ("'pre_get_posts'", "'posts_where'", "'ajax_query_attachments_args'", "'rest_attachment_query'", "'wp_count_posts'", "'wp_count_attachments'"):
             self.assertIn(hook, scope)
-        self.assertEqual(2, scope.count("$wpdb->prepare("), "Own counts use prepared queries")
 
     def test_deck_feed_guard_sits_on_the_meta_layer(self):
         feed = source("feed.php")
@@ -152,7 +151,7 @@ class HsRolesTest(unittest.TestCase):
         self.assertIn("#e9c46a", css)
         self.assertIn("#b48a2c", css)
         self.assertIn("#3b2a08", css)
-        for name in ("admin.js", "deck-feed.js"):
+        for name in ("admin.js", "deck-feed.js", "author-source.js"):
             script = source(name)
             for forbidden in ("innerHTML", "fetch(", "XMLHttpRequest", "localStorage", "eval("):
                 self.assertNotIn(forbidden, script, name)

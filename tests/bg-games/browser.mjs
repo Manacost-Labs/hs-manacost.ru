@@ -372,6 +372,23 @@ check((await admin.evaluate(() => navigator.clipboard.readText())) === `[hs_bg_g
 await admin.locator('.hs-bgg-card').first().screenshot({ path: `${shots}/feed-editor-1440.png` });
 await editor.close();
 
+const authorContext = await browser.newContext({ viewport: { width: 390, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
+const author = await authorContext.newPage();
+await author.goto(`${base}/wp-login.php`);
+await author.locator('#user_login').fill('bg-games-author');
+await author.locator('#user_pass').fill(fixture.author_password);
+await Promise.all([author.waitForURL(/wp-admin/), author.locator('#wp-submit').click()]);
+const permission = await author.request.post(`${base}/wp-admin/admin-ajax.php`, { form: { action: 'hs_bg_games_editor' } });
+check((await permission.json()).editor === true, 'An author without edit_posts may copy the public game shortcode');
+check((await author.request.get(`${base}/wp-admin/options-general.php`, { maxRedirects: 0 })).status() === 403, 'Copy access leaves management denied');
+await author.goto(`${base}/battleground/games/`);
+const authorCopy = author.locator('.hs-bgg-copy:visible').first();
+await authorCopy.focus();
+await author.keyboard.press('Enter');
+await authorCopy.getByText('Скопировано').waitFor();
+check((await author.evaluate(() => navigator.clipboard.readText())) === `[hs_bg_game id="${fixture.first.slice(0, 8)}"]`, 'Author can copy a game shortcode with the keyboard');
+await authorContext.close();
+
 check(report.errors.length === 0, 'No page errors: ' + report.errors.join('; '));
 writeFileSync('.artifacts/bg-games/report.json', JSON.stringify(report, null, 2));
 await browser.close();

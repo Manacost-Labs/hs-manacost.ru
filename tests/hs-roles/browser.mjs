@@ -1,4 +1,4 @@
-// Roles in a real browser: the «Автор» workspace (menu, closed screens, own items, no deletion,
+// Roles in a real browser: the «Автор» workspace (menu, closed screens, public inventory, no deletion,
 // hidden deck pool on every save path) and «Пользователи → Роли» (create, clone, rename, edit, delete, lockout).
 import { chromium } from 'playwright';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -39,7 +39,7 @@ const browser = await chromium.launch({ headless: true });
 try {
 
 // ---------- «Автор»: dashboard, menu, closed screens ----------
-const authorContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const authorContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
 const author = await login(authorContext, 'roles-author', password);
 check(new URL(author.url()).pathname.endsWith('/wp-admin/edit.php'), 'Login lands on the posts list instead of the dashboard');
 const shortcodes = await author.request.get(`${admin}/admin.php?page=shortcodes-ultimate`, { maxRedirects: 0 });
@@ -67,23 +67,66 @@ check((await author.request.get(`${admin}/profile.php`)).status() === 200, 'Prof
 await author.goto(`${admin}/tools.php`);
 check((await author.locator('body').textContent()).includes('нет доступа'), 'Refusal explains itself in Russian');
 
-// ---------- Own items only, no deletion ----------
+// ---------- Own and public items, no cross-author edits or deletion ----------
 await author.goto(`${admin}/edit.php`);
-check(JSON.stringify(await listIds(author)) === JSON.stringify(sorted([fx.own_post, fx.own_draft])), 'Posts list shows only own posts');
-check((await author.locator('.subsubsub .all .count').textContent()).includes('2'), '«Все» counts only own posts');
-check(await author.locator('.subsubsub .mine').count() === 0, 'No redundant «Мои» view');
+const postIds = await listIds(author);
+check(JSON.stringify(postIds) === JSON.stringify(sorted([fx.own_post, fx.own_draft, fx.other_post, fx.admin_post, fx.scheduled_post])), `Posts list includes own items and only public posts by others (got ${postIds})`);
+check((await author.locator('.subsubsub .all .count').textContent()).includes('5'), '«Все» counts only visible posts');
+check(await author.locator('.subsubsub .mine').count() === 1, '«Мои» view remains available');
 check(await author.locator('#the-list .row-actions .trash, #the-list .submitdelete').count() === 0, 'No trash links on own posts');
 check(await author.locator('#bulk-action-selector-top option[value="trash"]').count() === 0, 'No trash bulk action');
 check(await author.locator('#the-list .column-comments, #the-list .column-author').count() === 0, 'No comments or author column');
 check(await author.locator('.update-nag').count() === 0, 'No core update nag in the workspace');
 check(await noPageScroll(author), 'Posts list fits 1440');
 await author.screenshot({ path: `${shots}/author-posts-1440.png` });
-await author.goto(`${admin}/edit.php?post_type=hs_deck&author=1`);
-check(JSON.stringify(await listIds(author)) === JSON.stringify(sorted([fx.own_deck, fx.own_deck_live, fx.own_deck_quick, fx.own_deck_rest])), 'Deck list shows only own decks, even with ?author= of someone else');
+const sourcePath = id => `${admin}/admin.php?page=hs-author-source&post=${id}`;
+const scheduledSource = await author.request.get(sourcePath(fx.scheduled_post));
+check(scheduledSource.ok() && !(await scheduledSource.text()).includes('ScheduledVisibilityCanary'), 'Source does not emit text behind an unfamiliar conditional shortcode');
+await author.goto(`${admin}/edit.php?s=ScheduledVisibilityCanary`);
+check((await listIds(author)).length === 0, 'Workspace search cannot infer a conditional body');
+await author.goto(`${admin}/edit.php?s=Публичный+заголовок+статьи+по+расписанию`);
+check((await listIds(author)).includes(fx.scheduled_post), 'Workspace search still matches public titles');
+await author.goto(`${admin}/edit.php`);
+for (const id of [fx.other_draft, fx.other_private, fx.other_password, fx.other_members, fx.other_legacy, fx.other_link, fx.other_hidden, fx.other_archive, fx.admin_image]) {
+  check((await author.request.get(sourcePath(id), { maxRedirects: 0 })).status() === 403, 'Direct source URL does not expose a protected or unsupported item');
+}
+const articleRow = author.locator(`#post-${fx.other_post}`);
+check(await articleRow.locator('.row-actions .edit, .row-actions .inline, .check-column input').count() === 0, 'Another author’s article has no edit or bulk selection controls');
+const articleSource = articleRow.getByRole('link', { name: 'Посмотреть исходник' });
+await articleSource.focus();
+await articleSource.press('Enter');
+const source = author.getByRole('textbox', { name: 'Исходник для чтения' });
+check(await source.getAttribute('readonly') !== null && (await source.inputValue()).trim() === `[hs_deck id="${fx.admin_deck}"]\n[hs_card id="CS2_029" /]\n[hs_bg id="BG19_010" kind="dark_gift" /]`, 'Article source exposes only supported public shortcode snippets');
+const sourceHtml = await author.locator('body').innerHTML();
+check(!sourceHtml.includes('Секрет VIP') && !sourceHtml.includes('fixture-vip-code'), 'Article source never emits the locked VIP section or shortcode attributes');
+check(await author.locator('#post, #publish').count() === 0, 'Source has no editor or save action');
+for (const width of [320, 390, 768, 1024, 1440]) {
+  await author.setViewportSize({ width, height: 900 });
+  check(await noPageScroll(author), `Read-only source fits ${width}`);
+}
+
+await author.goto(sourcePath(fx.admin_post));
+const membersSource = await author.getByRole('textbox', { name: 'Исходник для чтения' }).inputValue();
+check(membersSource.trim() === '[hs_bg_game id="abcdef01"]', 'Legacy Members wrappers redact content while preserving public source');
+await author.goto(`${admin}/edit.php?post_type=hs_deck`);
+check(JSON.stringify(await listIds(author)) === JSON.stringify(sorted([fx.own_deck, fx.own_deck_live, fx.own_deck_quick, fx.own_deck_rest, fx.admin_deck])), 'Deck list shows own decks and other public decks, never hidden or archived decks');
 check(await author.locator('#bulk-action-selector-top option[value="hs_show_in_feed"]').count() === 0, 'No «Показать в ленте» bulk action');
 await author.screenshot({ path: `${shots}/author-decks-1440.png` });
 const bulkNonce = await author.locator('#posts-filter #_wpnonce').inputValue();
 const inlineNonce = await author.locator('#_inline_edit').inputValue();
+const deckRow = author.locator(`#post-${fx.admin_deck}`);
+check(await deckRow.locator('.row-actions .edit, .row-actions .inline, .check-column input').count() === 0, 'Another author’s deck has no edit or bulk selection controls');
+await deckRow.getByRole('link', { name: 'Посмотреть исходник' }).focus();
+await author.keyboard.press('Enter');
+await author.getByRole('button', { name: 'Скопировать шорткод' }).focus();
+await author.keyboard.press('Enter');
+await author.getByRole('status').filter({ hasText: 'Скопировано' }).waitFor();
+check((await author.evaluate(() => navigator.clipboard.readText())) === `[hs_deck id="${fx.admin_deck}"]`, 'Read-only deck shortcode copies to the clipboard');
+for (const id of [fx.other_post, fx.admin_deck]) {
+  check((await author.request.get(`${admin}/post.php?post=${id}&action=edit`, { maxRedirects: 0 })).status() === 403, 'Direct editor URL refuses someone else’s record');
+}
+check((await author.request.post(sourcePath(fx.admin_deck), { form: { post_title: 'Не сохранять' }, maxRedirects: 0 })).status() === 403, 'Source endpoint accepts reading only');
+
 await author.goto(`${admin}/upload.php?mode=list`);
 check(JSON.stringify(await listIds(author)) === JSON.stringify([fx.own_image]), 'Media list shows only own files');
 const grid = await author.evaluate(async url => {
@@ -92,6 +135,10 @@ const grid = await author.evaluate(async url => {
 }, `${admin}/admin-ajax.php`);
 check(JSON.stringify(grid) === JSON.stringify([fx.own_image]), 'Media grid and modal (AJAX) return only own files');
 const nonce = await restNonce(author);
+for (const path of [`posts/${fx.other_post}`, `hs_deck/${fx.admin_deck}`]) {
+  check((await rest(author, nonce, 'POST', path, { title: 'Не сохранять' })).status === 403, 'REST refuses update of another author’s record');
+  check((await rest(author, nonce, 'DELETE', path)).status === 403, 'REST refuses delete of another author’s record');
+}
 const media = await rest(author, nonce, 'GET', 'media?per_page=50&context=edit');
 check(media.status === 200 && JSON.stringify(media.json.map(m => m.id)) === JSON.stringify([fx.own_image]), 'REST media returns only own files');
 for (const [path, label] of [[`posts/${fx.own_post}`, 'post'], [`media/${fx.own_image}?force=true`, 'media'], [`hs_deck/${fx.own_deck}`, 'deck'], [`posts/${fx.own_draft}?force=true`, 'draft']]) {

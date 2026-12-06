@@ -57,6 +57,16 @@ foreach ( array(
 	$users[ $login ] = (int) $id;
 }
 $admin = 1;
+// This suite measures an exact inventory. Remove the disposable WordPress install's sample post.
+$sample_post = get_page_by_path( 'hello-world', OBJECT, 'post' );
+if ( $sample_post instanceof WP_Post ) {
+	wp_delete_post( $sample_post->ID, true );
+}
+// The workspace must not allow cross-author writes even if an editor misconfigures a user.
+$workspace_user = new WP_User( $users['roles-author'] );
+$workspace_user->add_cap( 'edit_others_posts' );
+$workspace_user->add_cap( 'edit_others_hs_decks' );
+$workspace_user->add_cap( 'read_private_posts' );
 
 $post = static function ( $author, $title, $status = 'publish', $type = 'post' ) {
 	$id = wp_insert_post(
@@ -105,14 +115,46 @@ $fixture = array(
 	'own_post'       => $post( $users['roles-author'], 'Запись автора' ),
 	'own_draft'      => $post( $users['roles-author'], 'Черновик автора', 'draft' ),
 	'other_post'     => $post( $users['roles-other'], 'Запись другого автора' ),
+	'other_draft'    => $post( $users['roles-other'], 'Чужой черновик', 'draft' ),
+	'other_private'  => $post( $users['roles-other'], 'Чужая приватная статья', 'private' ),
+	'other_password' => $post( $users['roles-other'], 'Статья под паролем' ),
+	'other_members'  => $post( $users['roles-other'], 'Закрытая статья Members' ),
+	'other_legacy'   => $post( $users['roles-other'], 'Закрытая статья старого Members' ),
+	'other_link'     => $post( $users['roles-other'], 'Статья только по ссылке' ),
 	'admin_post'     => $post( $admin, 'Запись администратора' ),
+	'scheduled_post' => $post( $admin, 'Публичный заголовок статьи по расписанию' ),
 	'own_deck'       => $deck( $users['roles-author'], 'Колода автора в пуле', '1' ),
 	'own_deck_live'  => $deck( $users['roles-author'], 'Колода автора, которую редактор показал в ленте', '0' ),
 	'own_deck_quick' => $deck( $users['roles-author'], 'Колода автора для быстрого редактирования', '0' ),
 	'own_deck_rest'  => $deck( $users['roles-author'], 'Колода автора для правки через REST', '0' ),
 	'admin_deck'     => $deck( $admin, 'Колода администратора в ленте', '0' ),
+	'other_hidden'   => $deck( $users['roles-other'], 'Чужая скрытая колода', '1' ),
+	'other_archive'  => $deck( $users['roles-other'], 'Архивная колода', '0' ),
 	'own_image'      => $image( $users['roles-author'], 'izobrazhenie-avtora' ),
 	'admin_image'    => $image( $admin, 'izobrazhenie-administratora' ),
 );
+wp_update_post( array( 'ID' => $fixture['other_password'], 'post_password' => 'fixture-only' ) );
+wp_update_post(
+	array(
+		'ID'           => $fixture['other_post'],
+		'post_content' => '<p>Открытый текст</p>[hs_deck id="' . $fixture['admin_deck'] . '"][hs_card id="CS2_029"]Метка карты[/hs_card][hs_bg id="BG19_010" kind="dark_gift"]Метка дара[/hs_bg][vip_locker code="fixture-vip-code"]Секрет VIP[/vip_locker]',
+	)
+);
+wp_update_post(
+	array(
+		'ID'           => $fixture['admin_post'],
+		'post_content' => '<p>Открытый текст Members</p>[hs_bg_game id="abcdef01"][members_not_logged_in]Секрет Members [hs_bg_game id="12345678"][/members_not_logged_in]',
+	)
+);
+wp_update_post(
+	array(
+		'ID'           => $fixture['scheduled_post'],
+		'post_content' => '<p>Публичный текст</p>[hs_bg_game id="facefeed"][su_scheduler years="2099"]ScheduledVisibilityCanary [hs_bg_game id="badc0ffe"][/su_scheduler]',
+	)
+);
+update_post_meta( $fixture['other_members'], '_members_access_role', 'editor' );
+update_post_meta( $fixture['other_legacy'], '_role', 'administrator' );
+update_post_meta( $fixture['other_link'], '_hs_link_only', '1' );
+update_post_meta( $fixture['other_archive'], '_hs_deck_archived', '1' );
 update_option( 'hs_roles_fixture', $fixture, false );
 echo wp_json_encode( $fixture ) . "\n";

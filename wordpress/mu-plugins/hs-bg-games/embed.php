@@ -8,8 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Editors copy the shortcode from the feed or a game page (the button shows only for users who can
- * edit posts). An embedded game is pinned when the article is saved or first shown, so the card and
+ * Editors and workspace authors copy the shortcode from the feed or a game page. An embedded game is pinned when the article is saved or first shown, so the card and
  * its game page keep working after the game leaves the feed.
  */
 final class HS_BG_Games_Embed {
@@ -78,7 +77,8 @@ final class HS_BG_Games_Embed {
 	/** Whether the signed-in user may copy shortcodes (admin-ajax, signed-in users only). */
 	public static function editor(): void {
 		nocache_headers();
-		wp_send_json( array( 'editor' => current_user_can( 'edit_posts' ) ) );
+		$workspace_author = class_exists( 'HS_Roles_Author' ) && HS_Roles_Author::applies() && current_user_can( 'read' );
+		wp_send_json( array( 'editor' => current_user_can( 'edit_posts' ) || $workspace_author ) );
 	}
 
 	/**

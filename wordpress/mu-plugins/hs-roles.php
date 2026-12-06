@@ -25,6 +25,8 @@ HS_Roles_Author::register();
 HS_Roles_Author_Scope::register();
 
 if ( is_admin() ) {
+	require_once __DIR__ . '/hs-roles/author-source.php';
+	HS_Roles_Author_Source::register();
 	require_once __DIR__ . '/hs-roles/admin.php';
 	HS_Roles_Admin::register();
 }
