@@ -78,12 +78,14 @@ check(await cards.locator('.hs-exp-card__kind', { hasText: 'Приключени
 const minis = page.locator('.hs-exp-mini');
 check(await minis.count() === 18 && await page.locator('.hs-exp-card.has-extra').count() === 18, '18 mini-cards, each under its expansion');
 check(await page.locator('.hs-exp-year').first().locator('.hs-exp-mini__logo').evaluateAll(imgs => imgs.map(img => img.alt).join('|')) === 'Классовые наборы|Классовые наборы', 'Class sets in 2026');
-check(await page.locator('.hs-exp-mini__logo').evaluateAll(imgs => imgs.every(img => new URL(img.currentSrc || img.src).pathname.includes('/hs-expansions/mini-logos/'))), "Every mini-card shows the set's own logo");
+check(await page.locator('.hs-exp-mini__logo').count() === 18 && await page.locator('.hs-exp-mini__logo').evaluateAll(imgs => imgs.every(img => new URL(img.currentSrc || img.src).pathname.includes('/hs-expansions/mini-logos/'))), "Every one of the 18 mini-cards shows the set's own logo");
 const echo = page.locator('a.hs-exp-mini');
 check(await echo.count() === 1 && (await echo.getAttribute('href')).endsWith('/tag/exo-beskonechnosti/'), 'A mini-card links to its own tag when the tag has posts');
 check((await echo.innerText()).replace(/\u2060/g, '').replace(/\s+/g, ' ').includes('«Эхо Бесконечности» 13 января 2026') && (await echo.locator('.hs-exp-mini__logo').getAttribute('alt')) === 'Мини-набор', 'Mini-set logo, name and day');
-const echoName = await page.locator('a.hs-exp-mini').evaluate(el => [el.querySelector('img.hs-exp-mini__logo').alt, el.textContent.replace(/\u2060/g, '').replace(/\s+/g, ' ').trim()].join(' '));
-check(echoName === 'Мини-набор «Эхо Бесконечности» 13 января 2026', 'The mini-card link names the kind, the set and the day: ' + echoName);
+// The accessible name the browser computes, with and without the stylesheet's layout.
+const echoLink = page.getByRole('link', { name: /^Мини-набор «\u2060?Эхо Бесконечности\u2060?» 13 января 2026$/ });
+check(await echoLink.count() === 1 && (await echoLink.getAttribute('href')).endsWith('/tag/exo-beskonechnosti/'), 'The mini-card link is named «Мини-набор «Эхо Бесконечности» 13 января 2026»');
+check(await page.getByRole('link', { name: /^Катаклизм Дополнение 17 марта 2026$/ }).count() === 1, 'The card link is named «Катаклизм Дополнение 17 марта 2026»');
 check((await context.request.get(await echo.getAttribute('href'))).status() === 200, 'The linked mini-set tag page answers 200');
 
 // Images: the first row at once, the rest lazily, every file arrives.
