@@ -106,6 +106,8 @@ $bare = HS_Manacost_Nav_Menu::decorate( $link( 'Сезоны' ), $item( array( '
 check( str_contains( $bare, 'tiles/seasons.webp' ) && str_contains( $bare, '<span class="hs-nav-text">Сезоны</span>' ), 'A tile without icon or description still gets its picture: ' . $bare );
 check( ! str_contains( HS_Manacost_Nav_Menu::decorate( $link( 'Сезоны' ), $item( array( 'hs-ico-star', 'hs-nav-pic', 'hs-nav-art-seasons' ), 'Сезоны' ), 1, $mobile ), 'hs-nav-pic-art' ), 'The mobile menu gets no tile pictures' );
 check( ! str_contains( HS_Manacost_Nav_Menu::decorate( $link( 'Поля' ), $item( array( 'hs-nav-pic', 'hs-nav-art-heroes' ), 'Поля' ), 0, $desktop ), 'hs-nav-pic-art' ), 'A top-level item never becomes a tile' );
+check( ! str_contains( HS_Manacost_Nav_Menu::decorate( $link( 'Глубже' ), $item( array( 'hs-nav-pic', 'hs-nav-art-heroes' ), 'Глубже' ), 2, $desktop ), 'hs-nav-pic-art' ), 'A third-level link never becomes a tile (its picture would cover the sub-menu)' );
+check( HS_Manacost_Nav_Menu::tile_art( array( 'hs-nav-pic', 'hs-nav-art-heroes' ) ) === HS_Manacost_Nav_Menu::tile_art( array( 'hs-nav-pic', 'hs-nav-art-heroes' ) ), 'A repeated picture renders the same address (hash cached per request)' );
 check( '' === HS_Manacost_Nav_Menu::tile_art( array( 'hs-nav-art-heroes' ) ), 'A picture class without hs-nav-pic adds nothing' );
 check( '' === HS_Manacost_Nav_Menu::tile_art( array( 'hs-nav-tile', 'hs-nav-art-heroes' ) ), 'The mobile quick-tile class hs-nav-tile is not a picture tile' );
 check( str_contains( HS_Manacost_Nav_Menu::tile_art( array( 'hs-nav-pic', 'hs-nav-art-heroes' ) ), '.webp?ver=' . $heroes_ver . '"' ), 'The picture address carries the file hash (immutable cache)' );
@@ -171,6 +173,11 @@ check( 'post' === $q['post_type'] && 'publish' === $q['post_status'] && false ==
 [ $bg_card, $arena_card ] = array_slice( $with_cards, count( $items ) );
 check( $bg_card instanceof WP_Post && '10' === $bg_card->menu_item_parent && '501' === $bg_card->object_id && array( 'hs-nav-latest-card' ) === $bg_card->classes && 0 === $bg_card->db_id && false === $bg_card->is_mega_menu, 'Card hangs under its item' );
 check( '20' === $arena_card->menu_item_parent && '503' === $arena_card->object_id, 'Item with a custom link takes the article from its category links' );
+$both               = $items;
+$both[0]            = clone $items[0];
+$both[0]->classes   = array( 'hs-nav-latest', 'hs-nav-pics' );
+$GLOBALS['queries'] = array();
+check( count( $both ) + 1 === count( HS_Manacost_Nav_Menu::latest_cards( $both, $desktop ) ) && 2 === count( $GLOBALS['queries'] ), 'A picture panel (hs-nav-pics) gets no newest-article card even with hs-nav-latest left on it' );
 check( $items === HS_Manacost_Nav_Menu::latest_cards( $items, $mobile ) && $items === HS_Manacost_Nav_Menu::latest_cards( $items, $footer ), 'Mobile and footer menus get no cards' );
 check( '' === HS_Manacost_Nav_Menu::card_id( 'menu-item-0', $bg_card ) && 'menu-item-11' === HS_Manacost_Nav_Menu::card_id( 'menu-item-11', $items[1] ), 'Cards carry no repeated id' );
 

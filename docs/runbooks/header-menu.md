@@ -49,36 +49,53 @@ art (the crown); `seasons` is the season 15 art. A new tile is a new file in `ti
 ## Changing the menu on production
 
 Menu items are production data, not Git source. Order: deploy the code (it changes nothing until a
-menu item carries the classes), verify it on production, rehearse the menu change on staging, then
-change production, purge, verify. Production «Шапка» is term 4394; staging has its own (term 4125),
-which is not synced, so look up its item IDs there.
+menu item carries the classes), verify it on production, rehearse on staging, then change
+production, clean the caches, verify. Production «Шапка» is term 4394, staging's is term 4125 (not
+synced; its item IDs differ, its positions 1–6 match).
+
+Two WP-CLI behaviours shape the commands (checked in WP-CLI 2.12 source and on staging):
+
+- `menu item add-custom --position=<p>` shifts every item at `p` and later by one with a raw SQL
+  `UPDATE`; `menu item update --position=<p>` only sets the item's own order, shifting nothing.
+- The raw `UPDATE` bypasses the Redis object cache, so the shifted items keep their old order in
+  cache (the menu and `menu item list` show a wrong order) until `clean_post_cache` runs for them.
+
+So: add both headings with `--position` (each one opens its slot), then permute the four tools
+among the four slots they already occupy, then clean the cache. On production (2026-12-06 state:
+«Поля сражений» 322536 at position 6, its eight links at 7–14, «Арена» at 15):
 
 ```bash
-WP="sudo -n -u koloda wp --path=/var/www/koloda/data/www/hs-manacost.ru"
+WP="sudo -n -u koloda wp --path=/var/www/koloda/data/www/hs-manacost.ru"   # staging: .../test-hs-manacost-wordpress
+M=4394; TOP=322536
 # 1. Backup into the session scratchpad (never into Git); keep it until the change is verified.
-$WP menu item list 4394 --fields=db_id,menu_item_parent,position,type,object,object_id,title,link,classes,description --format=json > "$SCRATCH/menu-4394-$(date +%F).json"
-# 2. Group headings (custom links with '#', class hs-nav-heading) under «Поля сражений» (322536).
-$WP menu item add-custom 4394 'Гайды и статьи' '#' --parent-id=322536 --position=7 --classes=hs-nav-heading --porcelain
-$WP menu item add-custom 4394 'Статистика и инструменты' '#' --parent-id=322536 --classes=hs-nav-heading --porcelain
-# 3. Tiles in this order after the second heading, with short one-line descriptions.
-$WP menu item update 325038 --position=<n>   --classes='hs-ico-chart hs-nav-pic hs-nav-art-heroes'       --description='Места, сила героя, сборки'
-$WP menu item update 324982 --position=<n+1> --classes='hs-ico-hourglass hs-nav-pic hs-nav-art-timewarp' --description='Тир-лист хрономалий'
-$WP menu item update 324971 --position=<n+2> --classes='hs-ico-cards hs-nav-pic hs-nav-art-games'        --description='Свежие итоговые столы'
-$WP menu item update 326687 --position=<n+3> --classes='hs-ico-star hs-nav-pic hs-nav-art-seasons'       --description='Все сезоны с датами'
+$WP menu item list $M --fields=db_id,menu_item_parent,position,type,object,object_id,title,link,classes,description --format=json > "$SCRATCH/menu-$M-$(date +%F).json"
+# 2. Headings: before the first article link (7), then before the first tool (7 + 1 + 4 links = 12).
+$WP menu item add-custom $M 'Гайды и статьи' '#' --parent-id=$TOP --position=7 --classes=hs-nav-heading --porcelain
+$WP menu item add-custom $M 'Статистика и инструменты' '#' --parent-id=$TOP --position=12 --classes=hs-nav-heading --porcelain
+# 3. The tools now sit at 13–16 in their old order; give them the tile order, classes and one-line descriptions.
+$WP menu item update 325038 --position=13 --classes='hs-ico-chart hs-nav-pic hs-nav-art-heroes'       --description='Места, сила героя, сборки'
+$WP menu item update 324982 --position=14 --classes='hs-ico-hourglass hs-nav-pic hs-nav-art-timewarp' --description='Тир-лист хрономалий'
+$WP menu item update 324971 --position=15 --classes='hs-ico-cards hs-nav-pic hs-nav-art-games'        --description='Свежие итоговые столы'
+$WP menu item update 326687 --position=16 --classes='hs-ico-star hs-nav-pic hs-nav-art-seasons'       --description='Все сезоны с датами'
 # 4. The top item switches from the newest-article panel to the picture panel.
-$WP menu item update 322536 --classes='hs-ico-shield hs-nav-pics'
-# 5. WP-CLI does not fire the admin hook that purges cached pages; fire it.
-$WP eval 'do_action( "wp_update_nav_menu", 4394, array() );'
+$WP menu item update $TOP --classes='hs-ico-shield hs-nav-pics'
+# 5. Clean the cached menu items, then fire the admin save hook, which purges cached pages.
+$WP eval '$ids = get_objects_in_term( 4394, "nav_menu" ); foreach ( $ids as $id ) { clean_post_cache( (int) $id ); } do_action( "wp_update_nav_menu", 4394, array() );'
 ```
 
-Then list the menu again and compare with the backup, and check the home page on `.ru` and `.com`
-through origin and both proxies (the dropdown markup has `hs-nav-pics` and four `hs-nav-pic-art`
-pictures), plus a passive browser hover at 1440 px.
+Expected children of «Поля сражений» afterwards, positions 7–16: «Гайды и статьи», «Гайды по
+героям», «Гайды по стратегиям», «Прочие статьи и гайды», «Видео», «Статистика и инструменты»,
+«Тир-лист героев», «Хрономальные карты», «Финальные столы», «Сезоны»; «Арена» at 17. Compare
+`menu item list` with this and with the backup (nothing else changed), check that no two items share
+a `menu_order`, and check the home page on `.ru` and `.com` through origin and both proxies (the
+dropdown has `hs-nav-pics` and four `hs-nav-pic-art` pictures), plus a passive browser hover at
+1440 px. If the positions differ from the 2026-12-06 state, recompute them from a fresh list first.
 
-Rollback: restore the top item's classes (`hs-ico-shield hs-nav-latest`), the tools' classes,
-descriptions and positions from the backup with `wp menu item update`, delete the two heading items
-with `wp menu item delete <id>`, and fire `wp_update_nav_menu` again. The code needs no rollback: a
-menu without these classes renders as before.
+Rollback: first delete the two headings with `wp menu item delete <id>` (each delete closes its slot
+the same raw way, so the backup's positions apply again), then restore from the backup the top
+item's classes (`hs-ico-shield hs-nav-latest`) and the tools' classes, descriptions and positions
+with `wp menu item update`, then repeat step 5. The code needs no rollback: a menu without these
+classes renders as before.
 
 ## Checks
 

@@ -32,8 +32,16 @@ final class HS_Manacost_Nav_Menu {
 	private const DESC_LENGTH = 90;
 	private const LATEST      = 'hs-nav-latest';
 	private const LATEST_CARD = 'hs-nav-latest-card';
+	private const PICS        = 'hs-nav-pics';
 	private const PIC         = 'hs-nav-pic';
 	private const ART_CLASS   = '/^hs-nav-art-([a-z0-9-]{2,32})$/';
+
+	/**
+	 * File hashes of tile pictures already hashed in this request.
+	 *
+	 * @var array<string, string|false>
+	 */
+	private static array $hashes = array();
 
 	/** Pictures in hs-manacost-nav-menu/tiles/: name => width, height (shown at about half size, sharp on 2x screens). */
 	public const TILE_ARTS = array(
@@ -176,7 +184,7 @@ final class HS_Manacost_Nav_Menu {
 			return '<span class="hs-nav-heading-label">' . esc_html( wp_strip_all_tags( (string) ( $item->title ?? '' ) ) ) . '</span>';
 		}
 		$desc = $desktop && (int) $depth > 0 ? self::description( $item ) : '';
-		$art  = $desktop && (int) $depth > 0 ? self::tile_art( $classes ) : '';
+		$art  = $desktop && 1 === (int) $depth ? self::tile_art( $classes ) : '';
 		return self::wrap( $output, $icon, $desc, $art );
 	}
 
@@ -220,7 +228,12 @@ final class HS_Manacost_Nav_Menu {
 		}
 		$cards = array();
 		foreach ( $items as $item ) {
-			if ( ! is_object( $item ) || ! empty( $item->menu_item_parent ) || ! in_array( self::LATEST, (array) ( $item->classes ?? array() ), true ) ) {
+			if ( ! is_object( $item ) ) {
+				continue;
+			}
+			$classes = (array) ( $item->classes ?? array() );
+			// A picture panel (hs-nav-pics) has no room for the card, even if the old class was left on the item.
+			if ( ! empty( $item->menu_item_parent ) || ! in_array( self::LATEST, $classes, true ) || in_array( self::PICS, $classes, true ) ) {
 				continue;
 			}
 			$post = self::latest_post( self::section_categories( $item, $items ) );
@@ -387,6 +400,19 @@ final class HS_Manacost_Nav_Menu {
 	}
 
 	/**
+	 * `?ver=<crc32 of the file>` for a tile picture, hashed once per request; '' if the file is missing.
+	 *
+	 * @param string $name Known picture name.
+	 */
+	private static function picture_version( string $name ): string {
+		if ( ! isset( self::$hashes[ $name ] ) ) {
+			$file                  = __DIR__ . '/hs-manacost-nav-menu/tiles/' . $name . '.webp';
+			self::$hashes[ $name ] = is_readable( $file ) ? hash_file( 'crc32b', $file ) : false;
+		}
+		return false === self::$hashes[ $name ] ? '' : '?ver=' . self::$hashes[ $name ];
+	}
+
+	/**
 	 * Picture of a tile link: a known tiles/<name>.webp named by its `hs-nav-art-<name>` class, decorative, loaded only
 	 * when the dropdown first shows. Empty without the `hs-nav-pic` class or with an unknown name. Pictures are served
 	 * immutable for a year, so the address carries a hash of the file: a replaced picture gets a new address.
@@ -400,9 +426,7 @@ final class HS_Manacost_Nav_Menu {
 		foreach ( $classes as $class ) {
 			if ( is_string( $class ) && 1 === preg_match( self::ART_CLASS, $class, $match ) && isset( self::TILE_ARTS[ $match[1] ] ) ) {
 				list( $width, $height ) = self::TILE_ARTS[ $match[1] ];
-				$file                   = __DIR__ . '/hs-manacost-nav-menu/tiles/' . $match[1] . '.webp';
-				$hash                   = is_readable( $file ) ? hash_file( 'crc32b', $file ) : false;
-				$src                    = plugin_dir_url( __FILE__ ) . 'hs-manacost-nav-menu/tiles/' . $match[1] . '.webp' . ( false === $hash ? '' : '?ver=' . $hash );
+				$src                    = plugin_dir_url( __FILE__ ) . 'hs-manacost-nav-menu/tiles/' . $match[1] . '.webp' . self::picture_version( $match[1] );
 				return '<span class="hs-nav-pic-art" aria-hidden="true"><img src="' . esc_url( $src ) . '" width="' . $width . '" height="' . $height . '" alt="" loading="lazy" decoding="async"></span>';
 			}
 		}

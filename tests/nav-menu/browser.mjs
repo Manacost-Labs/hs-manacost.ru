@@ -38,7 +38,8 @@ check(await tiles.count() === 4, 'Four tiles');
 const firstTileHtml = await tiles.first().evaluate(li => li.outerHTML.slice(0, 700));
 check(await panel.locator('.hs-nav-pic-art img[loading="lazy"]').count() === 4, 'Each tile has a lazy picture: ' + firstTileHtml);
 check(await panel.locator('.hs-nav-pic-art img').evaluateAll(imgs => imgs.every(img => /\/tiles\/[a-z]+\.webp\?ver=[0-9a-f]{8}$/.test(img.getAttribute('src')))), 'Tile picture addresses carry the file hash');
-check(await page.locator('.td-header-menu-wrap .sf-menu > li.hs-nav-tile .hs-nav-pic-art').count() === 0, 'Top-bar quick tiles (hs-nav-tile) get no picture');
+const strayArt = page.locator('.td-header-menu-wrap .sf-menu > li:not(.hs-nav-pics) .hs-nav-pic-art');
+check(await strayArt.count() === 1 && await strayArt.evaluate(el => getComputedStyle(el).display) === 'none', 'A picture class in another dropdown («Арена») draws nothing');
 // Newspaper hides closed dropdowns with display: none; its small fallback theme moves them off screen, hidden.
 const shown = () => panel.evaluate(ul => { const c = getComputedStyle(ul); return c.display === 'grid' && c.visibility === 'visible'; });
 check(!(await shown()), 'The dropdown is closed until pointed at');
@@ -69,7 +70,7 @@ const edges = async locator => {
 const gold = ([r, g, b]) => Math.abs(r - 240) <= 24 && Math.abs(g - 181) <= 24 && Math.abs(b - 72) <= 32;
 
 // Desktop: hover opens a centred grid; links and their heading in column 1, tools heading across, tiles 2x2.
-for (const width of [1440, 1100]) {
+for (const width of [1440, 1100, 1020]) {
 	await page.setViewportSize({ width, height: 900 });
 	await page.mouse.move(5, 600);
 	await page.waitForTimeout(500);
@@ -98,7 +99,7 @@ for (const width of [1440, 1100]) {
 	check(geo.tiles.every(t => t.h >= 90 && t.w >= 200), `Tiles are large enough at ${width}px`);
 	check(geo.tiles.every(t => Math.abs(t.h - t1.h) <= 1 && Math.abs(t.w - t1.w) <= 1), `All tiles are the same size at ${width}px`);
 	check(geo.descs.every(d => d.h <= d.line * 1.5), `Tile descriptions stay on one line at ${width}px: ` + JSON.stringify(geo.descs));
-	await page.waitForFunction(() => [...document.querySelectorAll('.hs-nav-pic-art img')].every(img => img.complete && img.naturalWidth > 0));
+	await page.waitForFunction(() => [...document.querySelectorAll('.sf-menu > li.hs-nav-pics .hs-nav-pic-art img')].every(img => img.complete && img.naturalWidth > 0));
 	check(true, `Every tile picture loads once the panel opens at ${width}px`);
 	await page.screenshot({ path: `${shots}/desktop-${width}.png`, clip: { x: Math.max(0, geo.panel.x - 20), y: 0, width: Math.min(geo.view - Math.max(0, geo.panel.x - 20), geo.panel.w + 40), height: geo.panel.b + 20 } });
 }
@@ -133,8 +134,9 @@ check(focused.every(gold), 'Keyboard focus draws the same gold ring: ' + JSON.st
 await second.blur();
 
 // Keyboard focus on the top item lays the dropdown out as the tile grid, not the theme's generic keyboard list.
+// Wait until the theme has fully closed it (sfHover lingers after the pointer leaves), so only focus can open it.
 await page.mouse.move(5, 800);
-await page.waitForTimeout(400);
+await until(() => bg.evaluate(li => !li.classList.contains('sfHover') && getComputedStyle(li.querySelector(':scope > ul.sub-menu')).display !== 'grid'), 'panel closes');
 await page.keyboard.press('Shift');
 await bg.locator(':scope > a').focus();
 check(await bg.evaluate(li => li.matches(':has(:focus-visible)')), 'The top item takes keyboard focus');

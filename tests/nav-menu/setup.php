@@ -46,6 +46,8 @@ $add( 'Финальные столы', home_url( '/battleground/games/' ), 'hs-i
 $add( 'Сезоны', home_url( '/battleground/seasons/' ), 'hs-ico-star hs-nav-pic hs-nav-art-seasons', $bg, 'Все сезоны с датами' );
 $arena = $add( 'Арена', home_url( '/arena/' ), 'hs-ico-sword' );
 $add( 'Колоды для Арены', home_url( '/arena-decks/' ), 'hs-ico-cards', $arena, 'Подборка колод для Арены' );
+// A picture class outside the picture dropdown must draw nothing.
+$add( 'Тир-лист классов', home_url( '/arena/class-tiers/' ), 'hs-ico-star hs-nav-pic hs-nav-art-heroes', $arena, 'Процент побед каждого класса' );
 $add( 'Вольный', home_url( '/wild/' ), 'hs-ico-infinity' );
 $guides = $add( 'Гайды', home_url( '/guides/' ), 'hs-ico-book' );
 $add( 'Мета-отчёт недели', home_url( '/meta/' ), 'hs-ico-chart', $guides, 'Сильнейшие колоды недели' );
