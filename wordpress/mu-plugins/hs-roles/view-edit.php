@@ -80,7 +80,7 @@ final class HS_Roles_View_Edit {
 	private static function summary( string $slug, int $users, int $granted, int $total ): void {
 		echo '<p class="hs-roles-meta">' . esc_html( sprintf( 'Пользователей: %d · Включено прав: %d из %d', $users, $granted, $total ) ) . '</p>';
 		if ( 'administrator' === $slug ) {
-			echo '<div class="notice notice-info inline"><p>Права ' . esc_html( implode( ', ', HS_Roles_Caps::ADMIN_LOCKED ) ) . ' у администратора не снимаются: без них никто не сможет управлять пользователями и ролями.</p></div>';
+			echo '<div class="notice notice-info inline"><p>Права ' . esc_html( implode( ', ', HS_Roles_Caps::ADMIN_LOCKED ) ) . ' у администратора не снимаются: без них никто не сможет управлять пользователями и ролями, а колоды администраторов перестанут попадать в ленту.</p></div>';
 		}
 		if ( 'author' === $slug ) {
 			echo '<div class="notice notice-info inline"><p>«Кабинет автора» оставляет в меню только Записи, Колоды, Медиафайлы и Шорткоды, показывает только свои материалы и запрещает удаление. Без права «Публиковать колоды в ленту» колоды автора попадают только в скрытый пул.</p></div>';

@@ -63,25 +63,31 @@ for env in STAGE PROD; do
   echo "== $env"
   $WP --path="${!env}" eval '
     global $wpdb;
-    foreach ( array( "members_access", "access", "members_logged_in", "members_not_logged_in", "members_feed" ) as $tag ) {
+    foreach ( array( "members_access", "access", "members_logged_in", "members_not_logged_in", "members_feed", "is_user_logged_in", "feed" ) as $tag ) {
       $like = "%" . $wpdb->esc_like( "[" . $tag ) . "%";
       printf( "[%s]: %d\n", $tag, $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type <> %s AND post_content LIKE %s", "revision", $like ) ) );
     }
-    foreach ( array( "_members_access_role", "_members_only", "_members_access_error" ) as $key ) {
+    foreach ( array( "_members_access_role", "_role", "_members_only", "_members_access_error" ) as $key ) {
       printf( "%s: %d\n", $key, $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key = %s", $key ) ) );
     }
     printf( "members_active_addons: %s\n", wp_json_encode( get_option( "members_active_addons", null ) ) );
+    $settings = (array) get_option( "members_settings", array() );
+    foreach ( array( "private_blog", "private_feed", "private_rest_api" ) as $key ) {
+      printf( "members_settings.%s: %s\n", $key, empty( $settings[ $key ] ) ? "off" : "ON" );
+    }
     $ids = $wpdb->get_col( $wpdb->prepare( "SELECT user_id FROM {$wpdb->usermeta} WHERE meta_key = %s AND meta_value NOT LIKE %s AND meta_value NOT LIKE %s", $wpdb->get_blog_prefix() . "capabilities", "a:0:%", "a:1:%" ) );
     printf( "Несколько ролей: %d\n", count( array_filter( $ids, static fn( $id ) => ( $u = get_userdata( (int) $id ) ) && count( $u->roles ) > 1 ) ) );
     foreach ( wp_roles()->roles as $slug => $role ) {
-      if ( ! empty( $role["capabilities"]["publish_hs_decks"] ) ) { echo "publish_hs_decks: $slug\n"; }
+      foreach ( array( "publish_hs_decks", "import_hs_decks", "hs_deck_publish_to_feed" ) as $cap ) {
+        if ( ! empty( $role["capabilities"][ $cap ] ) ) { echo "$cap: $slug\n"; }
+      }
     }'
 done
 ```
 
-Выводятся только числа и идентификаторы ролей, без пользователей. **Стоп**, если хоть одна запись содержит шорткод Members (`[members_access]`, `[access]`, `[members_logged_in]`, `[members_not_logged_in]`, `[members_feed]`; совпадение по началу тега — открыть найденные записи), есть мета `_members_access_role`, опция `members_active_addons` не `null` или «Несколько ролей» больше 0: сначала перенести эти записи/пользователей, затем отключать Members.
+Выводятся только числа и идентификаторы ролей, без пользователей. **Стоп**, если хоть одна запись содержит шорткод Members (`[members_access]`, `[access]`, `[members_logged_in]`, `[members_not_logged_in]`, `[members_feed]` и старые псевдонимы `[is_user_logged_in]`, `[feed]`; совпадение по началу тега — открыть найденные записи; `[members_login_form]`, `[login-form]`, `[get_avatar]`, `[avatar]` после отключения станут просто текстом), есть мета `_members_access_role` или старое `_role`, любая из настроек `members_settings.private_blog` / `private_feed` / `private_rest_api` = `ON` (после отключения сайт, лента или REST API станут открытыми), опция `members_active_addons` не `null` или «Несколько ролей» больше 0: сначала перенести эти записи/пользователей, затем отключать Members.
 
-**Базовая линия production (2026-12-06, проверил координатор):** записей с шорткодами Members — 0; `_members_access_role` — 0; `_members_only` — 1 и `_members_access_error` — 1 (инертны: без `_members_access_role` доступ не ограничен); опции `members_active_addons` нет; пользователей с несколькими ролями — 0; колоды публикуют роли `administrator` и `hearthstone_author`. Отличие от этой линии перед шагом 5 — стоп.
+**Базовая линия production (2026-12-06, проверил координатор):** записей с шорткодами Members, включая `[is_user_logged_in]` и `[feed]`, — 0; `_members_access_role` и `_role` — 0; `members_settings.private_blog`, `private_feed`, `private_rest_api` — off (на staging тоже off); `_members_only` — 1 и `_members_access_error` — 1 (инертны: без `_members_access_role` доступ не ограничен); опции `members_active_addons` нет; пользователей с несколькими ролями — 0; колоды публикуют роли `administrator` и `hearthstone_author`. Отличие от этой линии перед шагом 5 — стоп.
 
 ### 2. До merge: резервные копии обеих сред
 
@@ -147,11 +153,14 @@ sudo -n -u koloda wp --path="$PROD" --skip-themes plugin delete members
   Активация Members только добавляет администратору свои права, которые уже есть.
 - **Вернуть роли к состоянию до выпуска** (например, если права «Автора» нужно отменить):
   ```bash
+  # Запомнить, у каких ролей сейчас есть право публиковать в ленту (их могли добавить на экране ролей).
+  FEED_ROLES=$($WP --path="$PROD" eval 'foreach (wp_roles()->roles as $s=>$r) if (!empty($r["capabilities"]["hs_deck_publish_to_feed"])) echo $s, " ";')
   $WP --path="$PROD" option update wp_ksoo_user_roles --format=json < "$BK/PROD-user_roles.json"
   $WP --path="$PROD" option get wp_ksoo_user_roles --format=json | sha256sum   # = сумме из шага 2
   # В копии до выпуска hs_deck_publish_to_feed нет ни у кого: вернуть его публикаторам колод сразу,
   # иначе каждая их новая колода уйдёт в скрытый пул (администраторов защита не ограничивает и так).
-  for role in administrator editor hearthstone_author; do
+  for role in $(echo "$FEED_ROLES administrator editor hearthstone_author" | tr ' ' '\n' | sort -u); do
+    $WP --path="$PROD" role exists "$role" >/dev/null 2>&1 || continue
     $WP --path="$PROD" cap add "$role" hs_deck_publish_to_feed
   done
   $WP --path="$PROD" eval 'foreach (wp_roles()->roles as $s=>$r) if (!empty($r["capabilities"]["hs_deck_publish_to_feed"])) echo $s, "\n";'   # administrator, editor, hearthstone_author
