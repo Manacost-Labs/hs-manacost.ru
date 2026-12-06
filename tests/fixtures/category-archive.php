@@ -545,6 +545,9 @@ check( $closed === HS_Category_Archive_Seo::robots( $closed, $ctx( 26, 'term', '
 $GLOBALS['ip_tag_noindex'] = true;
 check( $closed === HS_Category_Archive_Seo::robots( $closed, $ctx( 4340 ) ), 'tags closed in the IndexPilot settings stay closed' );
 unset( $GLOBALS['ip_tag_noindex'] );
+$GLOBALS['filters']['indexpilot_term_config'] = static fn( $config, $context ) => array( 'noindex' => 4340 === $context->object_id ) + $config;
+check( $closed === HS_Category_Archive_Seo::robots( $closed, $ctx( 4340 ) ), 'tags closed through indexpilot_term_config stay closed' );
+unset( $GLOBALS['filters']['indexpilot_term_config'] );
 $GLOBALS['term_meta'][4340]['_indexpilot_noindex'] = '1';
 check( $closed === HS_Category_Archive_Seo::robots( $closed, $ctx( 4340 ) ), 'a tag with its noindex box ticked stays closed' );
 unset( $GLOBALS['term_meta'] );

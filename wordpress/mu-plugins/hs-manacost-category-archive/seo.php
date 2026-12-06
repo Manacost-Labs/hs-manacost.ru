@@ -8,9 +8,8 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Tag pages are indexable (IndexPilot → Настройки → Таксономии → Метки); IndexPilot itself keeps tags
- * with fewer than three posts out of the index and the sitemap. This class adds what IndexPilot cannot
- * know about this site:
+ * Tag pages are indexable (IndexPilot → Настройки → Таксономии → Метки). This class adds what IndexPilot
+ * cannot know about this site:
  *
  * - %hs_tag_topics%  — what the tag's posts are, by their rubrics: «гайды, колоды и новости»;
  * - %hs_tag_summary% — a factual description: number of posts, topics, date of the latest post;
@@ -64,6 +63,9 @@ final class HS_Category_Archive_Seo {
 	 * Service tags stay out of the index; tags with posts are open even below IndexPilot's thin-archive
 	 * threshold. The same filter decides the IndexPilot sitemap entry. Links stay followed.
 	 *
+	 * Runs at priority 20: a noindex added by another filter before it is lifted like the thin-archive one.
+	 * Close a tag with the IndexPilot settings or its noindex box, or from a filter after priority 20.
+	 *
 	 * @param mixed $robots  Directives, e.g. array( 'index', 'follow', 'max-snippet:-1' ).
 	 * @param mixed $context IndexPilot\Resolver\Context.
 	 * @return mixed
@@ -105,7 +107,8 @@ final class HS_Category_Archive_Seo {
 		if ( ! is_object( $settings ) || ! method_exists( $settings, 'taxonomy' ) || ! method_exists( $settings, 'general' ) ) {
 			return true;
 		}
-		$config = (array) $settings->taxonomy( 'post_tag' );
+		// The same tag settings MetaResolver uses, including the indexpilot_term_config filter.
+		$config = (array) apply_filters( 'indexpilot_term_config', $settings->taxonomy( 'post_tag' ), $context );
 		$page   = is_object( $context ) ? (int) ( $context->page ?? 1 ) : 1;
 		return ! empty( $config['noindex'] )
 			|| ( $page > 1 && ! $settings->general( 'index_paged_archives' ) )
