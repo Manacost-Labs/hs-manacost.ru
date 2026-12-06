@@ -424,7 +424,7 @@
   }
 
   // The outgoing picture stays where it was, out of the layout, and fades away while the next one comes in.
-  // An earlier copy still fading (quick presses, or closing meanwhile) finishes its own fade.
+  // An earlier copy still fading (a quick second press, or closing meanwhile) finishes its own fade.
   function crossfadeOut(direction) {
     const image = dialogNodes.image;
     if (prefersReducedMotion() || !image.classList.contains('is-ready')) return;
@@ -444,6 +444,12 @@
       width: `${box.width}px`,
       height: `${box.height}px`,
     });
+    // Holding an arrow key: only the previous outgoing copy keeps fading next to this one.
+    const fading = dialogNodes.figure.querySelectorAll('.hs-lightbox__ghost');
+    for (let index = 0; index < fading.length - 1; index += 1) {
+      fading[index].getAnimations().forEach(animation => animation.cancel());
+      fading[index].remove();
+    }
     dialogNodes.figure.append(copy);
     animate(copy, [
       { opacity: 1, transform: 'none' },

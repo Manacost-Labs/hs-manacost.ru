@@ -566,19 +566,23 @@ img[data-hs-lightbox-shown="true"] {
 }
 
 /*
- * Phones and reduced transparency: the same dimming without the blur. A full-screen blur over an
- * animated GIF repaints on every GIF frame, which phones pay for in battery and jank.
+ * Phones (portrait and landscape, as in the phone layout above) and reduced transparency: the same
+ * dimming without the blur. A full-screen blur over an animated GIF repaints on every GIF frame,
+ * which phones pay for in battery and jank.
  */
-@media (max-width: 600px), (prefers-reduced-transparency: reduce) {
+@media (max-width: 600px), (max-width: 950px) and (max-height: 520px), (prefers-reduced-transparency: reduce) {
   .hs-lightbox::backdrop,
   .hs-lightbox.is-pair::backdrop {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
 
-  /* Over unblurred page text the counter sits on the same flat navy as the buttons beside it. */
+  /* Over unblurred page text the counter is a box like the 44px buttons beside it. */
   .hs-lightbox__counter {
-    padding-inline: 10px;
+    box-sizing: border-box;
+    min-height: 44px;
+    padding-inline: 12px;
+    border: 1px solid var(--hs-lightbox-border);
     border-radius: var(--hs-lightbox-radius);
     background: var(--hs-lightbox-control);
   }
