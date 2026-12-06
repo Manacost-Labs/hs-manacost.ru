@@ -160,7 +160,7 @@ final class MCS_Gallery_Fixtures {
 	 * @param string $text Joined public parts of recent published items.
 	 */
 	public static function youtube_url( string $text ): string {
-		$pattern = '~https?://(?:(?:www|m)\.)?(?:youtube(?:-nocookie)?\.com/(?:watch\?(?:[^"\'\s<>&]*&)?v=|embed/|shorts/)|youtu\.be/)([\w-]{11})~i';
+		$pattern = '~https?://(?:(?:www|m)\.)?(?:youtube(?:-nocookie)?\.com/(?:watch\?(?:[^"\'\s<>]*&)?v=|embed/|shorts/)|youtu\.be/)([\w-]{11})~i';
 		if ( 1 === preg_match( $pattern, $text, $match ) ) {
 			return 'https://www.youtube.com/watch?v=' . $match[1];
 		}

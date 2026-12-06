@@ -36,6 +36,7 @@ class SPQI_Store {
 	/** Safety bounds for importing an external image into the media library. */
 	const MAX_IMPORT_BYTES     = 5242880;
 	const MAX_IMPORT_DIMENSION = 12000;
+	const MAX_IMPORT_PIXELS    = 40000000;
 	const IMPORT_TIMEOUT       = 15;
 	const IMPORT_MAX_REDIRECTS = 3;
 
@@ -553,8 +554,8 @@ class SPQI_Store {
 		if ( false !== filter_var( $bare, FILTER_VALIDATE_IP ) ) {
 			return self::is_private_or_reserved_ip( $bare );
 		}
-		// Reject single-label hosts (internal service names, decimal/hex IP literals) and octal/hex dotted IPs.
-		if ( false === strpos( $bare, '.' ) ) {
+		// Reject non-DNS characters (e.g. IPv6 zone IDs `%`, colons) and single-label/numeric-only hosts.
+		if ( ! preg_match( '/^[a-z0-9.-]+$/', $bare ) || false === strpos( $bare, '.' ) ) {
 			return true;
 		}
 		$labels = explode( '.', $bare );
@@ -584,19 +585,98 @@ class SPQI_Store {
 		if ( false === $packed ) {
 			return true;
 		}
-		// Unwrap IPv4-mapped IPv6 addresses (e.g. ::ffff:127.0.0.1) and check the embedded IPv4 range.
-		if ( 16 === strlen( $packed ) && 0 === strncmp( $packed, "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff", 12 ) ) {
-			$mapped = inet_ntop( substr( $packed, 12, 4 ) );
-			return ! is_string( $mapped ) || self::is_private_or_reserved_ip( $mapped );
+		if ( 16 === strlen( $packed ) ) {
+			return self::is_private_or_reserved_ipv6( $packed );
 		}
 		// Block RFC 6598 CGNAT (100.64.0.0/10), which PHP's filter flags do not exclude.
-		if ( 4 === strlen( $packed ) ) {
-			$long = ip2long( $ip );
-			if ( false !== $long && 0x64400000 === ( $long & 0xffc00000 ) ) {
-				return true;
-			}
+		$long = ip2long( $ip );
+		return false !== $long && 0x64400000 === ( $long & 0xffc00000 );
+	}
+
+	/**
+	 * Extra IPv6 range checks beyond PHP's FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE.
+	 *
+	 * Blocks IPv6 multicast (ff00::/8), IPv4-compatible (::/96), IPv4-mapped (::ffff:0:0/96),
+	 * and NAT64 well-known prefix (64:ff9b::/96) when the embedded IPv4 address is unsafe.
+	 *
+	 * @param string $packed 16-byte packed IPv6 address from inet_pton().
+	 * @return bool
+	 */
+	private static function is_private_or_reserved_ipv6( $packed ) {
+		if ( 0xff === ord( $packed[0] ) ) {
+			return true;
+		}
+		$prefix = substr( $packed, 0, 12 );
+		$zero12 = str_repeat( "\x00", 12 );
+		$mapped = str_repeat( "\x00", 10 ) . "\xff\xff";
+		$nat64  = "\x00\x64\xff\x9b" . str_repeat( "\x00", 8 );
+		if ( $prefix === $zero12 || $prefix === $mapped || $prefix === $nat64 ) {
+			$embedded = inet_ntop( substr( $packed, 12, 4 ) );
+			return ! is_string( $embedded ) || self::is_private_or_reserved_ip( $embedded );
 		}
 		return false;
+	}
+
+	/**
+	 * Resolve A and AAAA records for a URL host and verify every resolved IP is public.
+	 *
+	 * @param string $url Validated URL.
+	 * @return true|WP_Error
+	 */
+	private static function validate_resolved_host( $url ) {
+		$parts = wp_parse_url( $url );
+		$host  = is_array( $parts ) && isset( $parts['host'] ) ? strtolower( (string) $parts['host'] ) : '';
+		$bare  = rtrim( trim( $host, '[]' ), '.' );
+		if ( false !== filter_var( $bare, FILTER_VALIDATE_IP ) ) {
+			return true;
+		}
+		$ips = self::resolve_host_ips( $bare );
+		if ( empty( $ips ) ) {
+			return new WP_Error( 'spqi_unsafe_url', __( 'Не удалось безопасно проверить адрес сервера изображения.', 'spqi' ), array( 'status' => 400 ) );
+		}
+		foreach ( $ips as $ip ) {
+			if ( self::is_private_or_reserved_ip( $ip ) ) {
+				return new WP_Error( 'spqi_unsafe_url', __( 'Загрузка изображений с этого адреса запрещена.', 'spqi' ), array( 'status' => 400 ) );
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Collect IPv4 (A) and IPv6 (AAAA) addresses for a hostname.
+	 *
+	 * @param string $host Normalized DNS hostname.
+	 * @return string[]
+	 */
+	private static function resolve_host_ips( $host ) {
+		/**
+		 * Optional override for DNS resolution (primarily for deterministic offline tests).
+		 *
+		 * @param string[]|null $ips  List of IP addresses, or null to perform live DNS lookup.
+		 * @param string        $host Normalized hostname.
+		 */
+		$override = apply_filters( 'spqi_resolve_host_ips', null, $host );
+		if ( is_array( $override ) ) {
+			return array_values( array_filter( $override, 'is_string' ) );
+		}
+		$ips     = array();
+		$records = function_exists( 'dns_get_record' ) ? @dns_get_record( $host, DNS_A | DNS_AAAA ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- DNS failures on hostile/broken hosts must fail closed without emitting PHP warnings.
+		if ( is_array( $records ) ) {
+			foreach ( $records as $record ) {
+				if ( isset( $record['ip'] ) && is_string( $record['ip'] ) ) {
+					$ips[] = $record['ip'];
+				} elseif ( isset( $record['ipv6'] ) && is_string( $record['ipv6'] ) ) {
+					$ips[] = $record['ipv6'];
+				}
+			}
+		}
+		if ( empty( $ips ) ) {
+			$ipv4 = gethostbynamel( $host );
+			if ( is_array( $ipv4 ) ) {
+				$ips = $ipv4;
+			}
+		}
+		return array_values( array_unique( $ips ) );
 	}
 
 	/**
@@ -706,6 +786,9 @@ class SPQI_Store {
 		if ( (int) $info[0] > self::MAX_IMPORT_DIMENSION || (int) $info[1] > self::MAX_IMPORT_DIMENSION ) {
 			return null;
 		}
+		if ( ( (int) $info[0] * (int) $info[1] ) > self::MAX_IMPORT_PIXELS ) {
+			return null;
+		}
 		return array(
 			'mime' => $candidate['mime'],
 			'ext'  => $candidate['ext'],
@@ -756,6 +839,87 @@ class SPQI_Store {
 	}
 
 	/**
+	 * Resolve a redirect Location header against the current hop URL.
+	 *
+	 * @param string $base_url Current hop URL.
+	 * @param string $location Raw Location header.
+	 * @return string
+	 */
+	private static function resolve_redirect_url( $base_url, $location ) {
+		$location = trim( $location );
+		if ( '' === $location ) {
+			return '';
+		}
+		if ( preg_match( '#^[a-z][a-z0-9+.-]*:#i', $location ) ) {
+			return $location;
+		}
+		$parts = wp_parse_url( $base_url );
+		if ( ! is_array( $parts ) || empty( $parts['scheme'] ) || empty( $parts['host'] ) ) {
+			return '';
+		}
+		$scheme = strtolower( (string) $parts['scheme'] );
+		if ( 0 === strpos( $location, '//' ) ) {
+			return $scheme . ':' . $location;
+		}
+		$port   = isset( $parts['port'] ) ? ':' . (int) $parts['port'] : '';
+		$origin = $scheme . '://' . $parts['host'] . $port;
+		if ( '/' === $location[0] ) {
+			return $origin . $location;
+		}
+		$base_path = isset( $parts['path'] ) ? (string) $parts['path'] : '/';
+		$dir       = substr( $base_path, 0, (int) strrpos( $base_path, '/' ) + 1 );
+		return $origin . $dir . $location;
+	}
+
+	/**
+	 * Fetch a validated external image URL, manually validating every redirect hop against SSRF rules.
+	 *
+	 * @param string $url Initial validated URL.
+	 * @return array|WP_Error Final HTTP response or error.
+	 */
+	private static function fetch_external_image_response( $url ) {
+		$current = $url;
+		for ( $hop = 0; $hop <= self::IMPORT_MAX_REDIRECTS; $hop++ ) {
+			$checked = self::validate_external_url( $current );
+			if ( is_wp_error( $checked ) ) {
+				return $checked;
+			}
+			$dns_ok = self::validate_resolved_host( $checked );
+			if ( is_wp_error( $dns_ok ) ) {
+				return $dns_ok;
+			}
+			$response = wp_safe_remote_get(
+				$checked,
+				array(
+					'timeout'             => self::IMPORT_TIMEOUT,
+					'redirection'         => 0,
+					'limit_response_size' => self::MAX_IMPORT_BYTES + 1,
+					'reject_unsafe_urls'  => true,
+					'headers'             => array(
+						'Accept' => 'image/png,image/jpeg,image/webp,image/gif;q=0.9,*/*;q=0.1',
+					),
+				)
+			);
+			if ( is_wp_error( $response ) ) {
+				return new WP_Error( 'spqi_import_failed', __( 'Не удалось загрузить изображение по внешней ссылке.', 'spqi' ), array( 'status' => 400 ) );
+			}
+			$code = (int) wp_remote_retrieve_response_code( $response );
+			if ( ! in_array( $code, array( 301, 302, 303, 307, 308 ), true ) ) {
+				return $response;
+			}
+			if ( $hop >= self::IMPORT_MAX_REDIRECTS ) {
+				return new WP_Error( 'spqi_import_failed', __( 'Слишком много перенаправлений при загрузке изображения.', 'spqi' ), array( 'status' => 400 ) );
+			}
+			$location = wp_remote_retrieve_header( $response, 'location' );
+			if ( is_array( $location ) ) {
+				$location = end( $location );
+			}
+			$current = is_string( $location ) ? self::resolve_redirect_url( $checked, $location ) : '';
+		}
+		return new WP_Error( 'spqi_import_failed', __( 'Не удалось загрузить изображение по внешней ссылке.', 'spqi' ), array( 'status' => 400 ) );
+	}
+
+	/**
 	 * Safely fetch an external image URL and import it into the WordPress Media Library.
 	 *
 	 * Deduplicates against existing local uploads and previously imported `_spqi_source_url`
@@ -778,20 +942,9 @@ class SPQI_Store {
 			return $existing;
 		}
 
-		$response = wp_safe_remote_get(
-			$normalized,
-			array(
-				'timeout'             => self::IMPORT_TIMEOUT,
-				'redirection'         => self::IMPORT_MAX_REDIRECTS,
-				'limit_response_size' => self::MAX_IMPORT_BYTES + 1,
-				'reject_unsafe_urls'  => true,
-				'headers'             => array(
-					'Accept' => 'image/png,image/jpeg,image/webp,image/gif;q=0.9,*/*;q=0.1',
-				),
-			)
-		);
+		$response = self::fetch_external_image_response( $normalized );
 		if ( is_wp_error( $response ) ) {
-			return new WP_Error( 'spqi_import_failed', __( 'Не удалось загрузить изображение по внешней ссылке.', 'spqi' ), array( 'status' => 400 ) );
+			return $response;
 		}
 		if ( 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
 			return new WP_Error( 'spqi_import_failed', __( 'Удалённый сервер не вернул изображение.', 'spqi' ), array( 'status' => 400 ) );

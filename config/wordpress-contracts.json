@@ -1572,7 +1572,7 @@
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-store.php",
-        "line": 838
+        "line": 991
       },
       {
         "name": "_svl_seo_canonical",
@@ -1796,7 +1796,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-store.php",
-        "line": 869
+        "line": 1022
       },
       {
         "name": "code",
@@ -3436,28 +3436,28 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-store.php",
-        "line": 325
+        "line": 326
       },
       {
         "name": "spqi_descriptions",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-store.php",
-        "line": 364
+        "line": 365
       },
       {
         "name": "spqi_sections",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-store.php",
-        "line": 104
+        "line": 105
       },
       {
         "name": "spqi_sections",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-store.php",
-        "line": 137
+        "line": 138
       },
       {
         "name": "su_generator_access",

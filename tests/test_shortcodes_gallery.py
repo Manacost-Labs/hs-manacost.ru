@@ -394,6 +394,7 @@ require $argv[1];
 $cases = array(
     'watch'          => 'Text https://www.youtube.com/watch?v=AbCdEf12345 end',
     'watch_params'   => 'Text https://m.youtube.com/watch?si=xyz&v=BcDeFg23456&t=10 end',
+    'watch_multi'    => 'Text https://www.youtube.com/watch?list=PL123&feature=share&v=HiJkLm89012 end',
     'youtu_be'       => 'Text https://youtu.be/CdEfGh34567?si=1 end',
     'embed'          => '<iframe src="https://www.youtube.com/embed/DeFgHi45678"></iframe>',
     'nocookie_embed' => '<iframe src="https://www.youtube-nocookie.com/embed/EfGhIj56789?rel=0"></iframe>',
@@ -420,6 +421,7 @@ echo json_encode( $out );
         results = json.loads(proc.stdout)
         self.assertEqual(results["watch"], "https://www.youtube.com/watch?v=AbCdEf12345")
         self.assertEqual(results["watch_params"], "https://www.youtube.com/watch?v=BcDeFg23456")
+        self.assertEqual(results["watch_multi"], "https://www.youtube.com/watch?v=HiJkLm89012")
         self.assertEqual(results["youtu_be"], "https://www.youtube.com/watch?v=CdEfGh34567")
         self.assertEqual(results["embed"], "https://www.youtube.com/watch?v=DeFgHi45678")
         self.assertEqual(results["nocookie_embed"], "https://www.youtube.com/watch?v=EfGhIj56789")

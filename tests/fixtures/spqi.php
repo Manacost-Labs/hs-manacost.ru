@@ -25,6 +25,7 @@ $GLOBALS['routes']       = array();
 $GLOBALS['uuid']         = 0;
 $GLOBALS['http_requests'] = array();
 $GLOBALS['http_responses'] = array();
+$GLOBALS['dns_overrides'] = array();
 $GLOBALS['uploads']      = array();
 $GLOBALS['deleted_files'] = array();
 $GLOBALS['generated_metadata'] = array();
@@ -127,6 +128,16 @@ function admin_url( $path = '' ) { return 'https://hs-manacost.ru/wp-admin/' . $
 function wp_make_link_relative( $url ) { return preg_replace( '#^https?://[^/]+#', '', $url ); }
 function add_action( $hook, $cb, $priority = 10, $args = 1 ) { $GLOBALS['actions'][ $hook ][] = array( $cb, $priority ); }
 function add_filter( $hook, $cb, $priority = 10, $args = 1 ) { $GLOBALS['filters'][ $hook ][] = array( $cb, $priority ); }
+function apply_filters( $hook, $value, ...$args ) {
+	if ( 'spqi_resolve_host_ips' === $hook ) {
+		$host = isset( $args[0] ) ? (string) $args[0] : '';
+		if ( array_key_exists( $host, $GLOBALS['dns_overrides'] ) ) {
+			return $GLOBALS['dns_overrides'][ $host ];
+		}
+		return array( '93.184.216.34' );
+	}
+	return $value;
+}
 function register_rest_route( $ns, $route, $args ) { $GLOBALS['routes'][ $ns . $route ] = $args; }
 function rest_ensure_response( $data ) { return new WP_REST_Response( $data ); }
 function wp_get_attachment_url( $id ) { return 'https://hs-manacost.ru/wp-content/uploads/' . array_search( $id, $GLOBALS['attached'], true ); }
@@ -446,7 +457,7 @@ $imported_id = $imported_add->data['attachment_id'];
 check( $imported_id > 100 && SPQI_Store::is_image_attachment( $imported_id ), 'New attachment ID returned and valid image' );
 check( 1 === count( $GLOBALS['http_requests'] ), 'Exactly one outbound HTTP fetch performed' );
 check( 15 === $GLOBALS['http_requests'][0]['args']['timeout'], 'Fetch timeout is 15s' );
-check( 3 === $GLOBALS['http_requests'][0]['args']['redirection'], 'Fetch max redirects is 3' );
+check( 0 === $GLOBALS['http_requests'][0]['args']['redirection'], 'Automatic redirects are disabled so every hop is SSRF-validated' );
 check( true === $GLOBALS['http_requests'][0]['args']['reject_unsafe_urls'], 'Unsafe URLs rejected by wp_safe_remote_get' );
 check( SPQI_Store::MAX_IMPORT_BYTES + 1 === $GLOBALS['http_requests'][0]['args']['limit_response_size'], 'Response size capped at 5 MiB + 1' );
 check( count( $GLOBALS['uploads'] ) === $uploads_before + 1, 'Uploaded once into uploads' );
@@ -522,13 +533,18 @@ $unsafe_urls = array(
 	'http://169.254.169.254/latest/meta-data/',
 	'http://[::1]/secret.png',
 	'http://[fe80::1]/secret.png',
+	'http://[fe80::1%25lo.0]/secret.png',
 	'http://[::ffff:127.0.0.1]/secret.png',
+	'http://[::127.0.0.1]/secret.png',
+	'http://[64:ff9b::127.0.0.1]/secret.png',
+	'http://[ff02::1]/secret.png',
 	'http://100.64.0.1/secret.png',
 	'http://0177.0.0.1/secret.png',
 	'http://2130706433/secret.png',
 	'http://redis/secret.png',
 	'https://user:pass@old.kolodahearthstone.ru/a.png',
 	'https://old.kolodahearthstone.ru:6379/a.png',
+	'https://old.kolodahearthstone.ru:8080/a.png',
 	'file:///etc/passwd',
 	'javascript:alert(1)',
 	'data:image/png;base64,iVBORw0KGgo=',
@@ -538,6 +554,64 @@ foreach ( $unsafe_urls as $unsafe ) {
 	check( is_wp_error( $err ) && 'spqi_unsafe_url' === $err->get_error_code(), 'Unsafe URL rejected: ' . $unsafe );
 }
 check( count( $GLOBALS['http_requests'] ) === $http_before, 'Unsafe URLs never trigger an HTTP request' );
+
+// Dual-stack DNS SSRF: public A record + private/loopback/CGNAT AAAA or A record is rejected before HTTP.
+$GLOBALS['dns_overrides']['dualstack-v6.example.com']  = array( '93.184.216.34', '::1' );
+$GLOBALS['dns_overrides']['dualstack-ula.example.com'] = array( '93.184.216.34', 'fc00::1' );
+$GLOBALS['dns_overrides']['cgnat-dns.example.com']     = array( '100.64.0.1' );
+$GLOBALS['dns_overrides']['nxdomain.example.com']      = array();
+foreach ( array( 'dualstack-v6.example.com', 'dualstack-ula.example.com', 'cgnat-dns.example.com', 'nxdomain.example.com' ) as $bad_host ) {
+	$err = $rest->add_item( new WP_REST_Request( array( 'key' => 'misc', 'attachment_id' => 0, 'url' => 'https://' . $bad_host . '/a.png' ) ) );
+	check( is_wp_error( $err ) && 'spqi_unsafe_url' === $err->get_error_code(), 'Unsafe DNS host rejected before HTTP: ' . $bad_host );
+}
+check( count( $GLOBALS['http_requests'] ) === $http_before, 'DNS-rejected hosts never trigger an HTTP request' );
+
+// Redirect SSRF: every redirect hop is re-validated (CGNAT, port 8080, loopback, file://, >3 hops).
+$redirect_traps = array(
+	'https://cdn.example.com/redir-cgnat.png'    => 'http://100.64.0.1/secret.png',
+	'https://cdn.example.com/redir-8080.png'     => 'http://cdn.example.com:8080/secret.png',
+	'https://cdn.example.com/redir-loopback.png' => 'http://127.0.0.1/secret.png',
+	'https://cdn.example.com/redir-file.png'     => 'file:///etc/passwd',
+	'https://cdn.example.com/redir-v6.png'       => 'https://dualstack-v6.example.com/secret.png',
+);
+foreach ( $redirect_traps as $src => $dest ) {
+	$GLOBALS['http_responses'][ $src ] = array(
+		'response' => array( 'code' => 302 ),
+		'headers'  => array( 'location' => $dest ),
+		'body'     => '',
+	);
+	$req_before = count( $GLOBALS['http_requests'] );
+	$err        = $rest->add_item( new WP_REST_Request( array( 'key' => 'misc', 'attachment_id' => 0, 'url' => $src ) ) );
+	check( is_wp_error( $err ) && 'spqi_unsafe_url' === $err->get_error_code(), 'Unsafe redirect rejected: ' . $dest );
+	check( count( $GLOBALS['http_requests'] ) === $req_before + 1, 'Unsafe redirect target is never fetched: ' . $dest );
+	check( 0 === $GLOBALS['http_requests'][ $req_before ]['args']['redirection'], 'Outward fetch disables automatic redirects' );
+}
+
+// Redirect chain > 3 hops is rejected.
+for ( $hop = 1; $hop <= 4; $hop++ ) {
+	$GLOBALS['http_responses'][ 'https://cdn.example.com/hop-' . $hop . '.png' ] = array(
+		'response' => array( 'code' => 302 ),
+		'headers'  => array( 'location' => '/hop-' . ( $hop + 1 ) . '.png' ),
+		'body'     => '',
+	);
+}
+$err_hops = $rest->add_item( new WP_REST_Request( array( 'key' => 'misc', 'attachment_id' => 0, 'url' => 'https://cdn.example.com/hop-1.png' ) ) );
+check( is_wp_error( $err_hops ) && 'spqi_import_failed' === $err_hops->get_error_code(), 'Redirect chain exceeding 3 hops is rejected' );
+
+// Safe relative 302 redirect succeeds.
+$GLOBALS['http_responses']['https://cdn.example.com/safe-redir.png'] = array(
+	'response' => array( 'code' => 302 ),
+	'headers'  => array( 'location' => '/final/banner.png' ),
+	'body'     => '',
+);
+$GLOBALS['http_responses']['https://cdn.example.com/final/banner.png'] = array(
+	'response' => array( 'code' => 200 ),
+	'headers'  => array( 'content-type' => 'image/png' ),
+	'body'     => $png_bytes,
+);
+$redir_ok = $rest->add_item( new WP_REST_Request( array( 'key' => 'misc', 'attachment_id' => 0, 'url' => 'https://cdn.example.com/safe-redir.png' ) ) );
+check( ! is_wp_error( $redir_ok ) && 201 === $redir_ok->status && $redir_ok->data['attachment_id'] > 100, 'Safe relative 302 redirect imports cleanly' );
+$uploads_snapshot = count( $GLOBALS['uploads'] );
 
 // Oversize payloads (> 5 MiB by body or Content-Length header) rejected cleanly.
 $oversize_body_url = 'https://cdn.example.com/huge-body.png';
