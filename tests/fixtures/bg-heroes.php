@@ -57,7 +57,7 @@ function update_option($key, $value, $autoload = null) { $GLOBALS['options'][$ke
 function get_transient($key) { return $GLOBALS['transients'][$key] ?? false; }
 function set_transient($key, $value, $ttl) { $GLOBALS['transients'][$key] = $value; return true; }
 function delete_transient($key) { unset($GLOBALS['transients'][$key]); return true; }
-function add_filter($hook, $callback, ...$args) { $GLOBALS['hooks'][$hook][] = $callback; return true; }
+function add_filter($hook, $callback, ...$args) { $GLOBALS['hooks'][$hook][] = $callback; $GLOBALS['priorities'][$hook][] = $args[0] ?? 10; return true; }
 function apply_filters($hook, $value, ...$args) { return $value; }
 function absint($value) { return abs((int) $value); }
 function add_action($hook, $callback, ...$args) { $GLOBALS['hooks'][$hook][] = $callback; return true; }
@@ -310,6 +310,8 @@ check(substr_count($html, 'loading="eager"') === 17 && substr_count($html, 'widt
 // WP Rocket's own lazy-load pass, in the mode the page asks for.
 require_once __DIR__ . '/../../wordpress/plugins/wp-rocket/inc/Dependencies/RocketLazyload/Image.php';
 HS_BG_Heroes_Page::register();
+// AIOSEO rebuilds robots.txt at 10000 and keeps only its own Sitemap lines: ours must come after it.
+check(min($GLOBALS['priorities']['robots_txt'] ?? array(0)) > 10000, 'The robots.txt sitemap line is added after AIOSEO rebuilds the file');
 check(in_array([HS_BG_Heroes_Page::class, 'native_lazyload'], $hooks['rocket_use_native_lazyload_images'] ?? [], true), 'The page registers its WP Rocket lazy-load mode');
 check(in_array([HS_BG_Heroes_Page::class, 'preload_font'], $hooks['wp_head'] ?? [], true), 'The heading font is preloaded');
 check(true === HS_BG_Heroes_Page::native_lazyload(false), 'The page asks WP Rocket for native lazy loading');

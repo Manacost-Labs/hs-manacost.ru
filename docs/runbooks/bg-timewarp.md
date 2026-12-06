@@ -16,7 +16,8 @@ provider: it speaks of «статистика рейтинговых парти�
   with `BreadcrumbList`, `ImageObject`, `dateModified` and S-tier `ItemList`, a compact bottom
   navigation strip to neighbouring Battlegrounds sections, and `/sitemap-timewarp.xml` advertised
   in `robots.txt` on the canonical public host (redirected from `.com` to `.ru` and stripped from
-  `.com`/`test.` `robots.txt`);
+  `.com`/`test.` `robots.txt`). The line is added at `robots_txt` priority 10010, after AIOSEO
+  (10000) rebuilds the file and drops every `Sitemap:` line but its own;
 - a filter bar on the page background with in-game icons: minor/major switch, chronum price
   gems 1–3 and minion type icons (several may be pressed; a minion of every type matches each
   type), card type and mechanic lists, search over Russian and English names and card text,

@@ -66,7 +66,7 @@ function wp_dequeue_script($handle) { $GLOBALS['dequeuedScripts'][] = $handle; }
 function get_transient($key) { return $GLOBALS['transients'][$key] ?? false; }
 function set_transient($key, $value, $ttl) { $GLOBALS['transients'][$key] = $value; return true; }
 function delete_transient($key) { unset($GLOBALS['transients'][$key]); return true; }
-function add_filter($hook, $callback, ...$args) { $GLOBALS['hooks'][$hook][] = $callback; return true; }
+function add_filter($hook, $callback, ...$args) { $GLOBALS['hooks'][$hook][] = $callback; $GLOBALS['priorities'][$hook][] = $args[0] ?? 10; return true; }
 function apply_filters($hook, $value, ...$args) { return $value; }
 function absint($value) { return abs((int) $value); }
 function add_action(...$args) { return true; }
@@ -87,6 +87,10 @@ function wp_clear_scheduled_hook($hook) { unset($GLOBALS['scheduled'][$hook]); r
 function rocket_clean_files($urls) { $GLOBALS['purged'][] = $urls; }
 final class Redirected extends RuntimeException {}
 function wp_safe_redirect($location, $status = 302) { throw new Redirected($status . ' ' . $location); }
+
+final class Manacost_Domain_Mirror {
+    public static function is_mirror(): bool { return (bool) ($GLOBALS['mirror'] ?? false); }
+}
 
 function check(bool $condition, string $message): void {
     if (!$condition) {
@@ -287,6 +291,8 @@ check(substr_count($html, 'loading="eager"') === 17 && substr_count($html, 'widt
 // load at once, the other card art keeps the browser's lazy loading, nothing waits for a script.
 require_once __DIR__ . '/../../wordpress/plugins/wp-rocket/inc/Dependencies/RocketLazyload/Image.php';
 HS_BG_Timewarp_Page::register();
+// AIOSEO rebuilds robots.txt at 10000 and keeps only its own Sitemap lines: ours must come after it.
+check(min($GLOBALS['priorities']['robots_txt'] ?? array(0)) > 10000, 'The robots.txt sitemap line is added after AIOSEO rebuilds the file');
 check(in_array([HS_BG_Timewarp_Page::class, 'native_lazyload'], $hooks['rocket_use_native_lazyload_images'] ?? [], true), 'The page registers its WP Rocket lazy-load mode');
 check(true === HS_BG_Timewarp_Page::native_lazyload(false), 'The page asks WP Rocket for native lazy loading');
 $rocket = (new WP_Rocket\Dependencies\RocketLazyload\Image())->lazyloadImages($html, $html, HS_BG_Timewarp_Page::native_lazyload(false));
@@ -425,6 +431,10 @@ $robots = HS_BG_Timewarp_Seo::robots_txt("User-agent: *\nSitemap: https://hs-man
 check(str_contains($robots, 'Sitemap: https://hs-manacost.ru/sitemap-timewarp.xml'), 'Public robots.txt advertises timewarp sitemap');
 check($robots === HS_BG_Timewarp_Seo::robots_txt($robots, true), 'Robots.txt sitemap line is not duplicated');
 check(!str_contains(HS_BG_Timewarp_Seo::robots_txt("User-agent: *\n", false), 'sitemap-timewarp.xml'), 'Private site robots.txt does not advertise sitemap');
+// The line is added after Manacost_Domain_Mirror strips Sitemap lines, so the mirror check is ours alone.
+$GLOBALS['mirror'] = true;
+check(!str_contains(HS_BG_Timewarp_Seo::robots_txt("User-agent: *\n", true), 'sitemap-timewarp.xml'), 'The mirror (.com) does not advertise the sitemap');
+$GLOBALS['mirror'] = false;
 $options['blog_public'] = '0';
 check(!str_contains(HS_BG_Timewarp_Seo::robots_txt("User-agent: *\n", true), 'sitemap-timewarp.xml'), 'Noindex blog_public=0 omits sitemap');
 unset($options['blog_public']);

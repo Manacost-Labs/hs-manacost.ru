@@ -1952,14 +1952,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-heroes/seo.php",
-        "line": 453
+        "line": 454
       },
       {
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-timewarp/seo.php",
-        "line": 451
+        "line": 452
       },
       {
         "name": "cloudflare_api_email",
