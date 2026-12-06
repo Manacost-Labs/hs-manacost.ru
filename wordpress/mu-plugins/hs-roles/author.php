@@ -82,7 +82,7 @@ final class HS_Roles_Author {
 	 * @return array<int, string>
 	 */
 	public static function deny_deletion( $caps, $cap, $user_id ): array {
-		$cap = (string) $cap;
+		$cap     = (string) $cap;
 		$deletes = str_starts_with( $cap, 'delete_' ) && ! str_ends_with( $cap, '_meta' );
 		if ( ( $deletes || in_array( $cap, self::COMMENT_CAPS, true ) ) && self::applies( (int) $user_id ) ) {
 			return array( 'do_not_allow' );
