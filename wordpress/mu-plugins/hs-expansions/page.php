@@ -13,8 +13,15 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Expansions_Page {
 
-	public const VERSION        = '1.0.0';
-	public const PATH           = '/expansions/';
+	public const VERSION      = '1.0.0';
+	public const PATH         = '/expansions/';
+	public const SEASONS_PATH = '/battleground/seasons/';
+
+	/** Page key => canonical path: the expansions and the Battlegrounds seasons. */
+	public const PATHS          = array(
+		'sets'    => self::PATH,
+		'seasons' => self::SEASONS_PATH,
+	);
 	public const DISABLE_OPTION = 'hs_expansions_disabled';
 
 	private const QUERY_VAR = 'hs_expansions';
@@ -87,17 +94,35 @@ final class HS_Expansions_Page {
 	}
 
 	/**
-	 * Whether a request path is the page (with or without the trailing slash).
+	 * Which page a request path is (with or without the trailing slash): sets, seasons or ''.
+	 *
+	 * @param string $path Request path without the query string.
+	 */
+	public static function page_for( string $path ): string {
+		foreach ( self::PATHS as $page => $canonical ) {
+			if ( rtrim( $canonical, '/' ) === $path || $canonical === $path ) {
+				return $page;
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Whether a request path is one of the pages.
 	 *
 	 * @param string $path Request path without the query string.
 	 */
 	public static function matches( string $path ): bool {
-		return 1 === preg_match( '#^/expansions/?$#D', $path );
+		return '' !== self::page_for( $path );
 	}
 
-	/** Public URL of the page. */
-	public static function url(): string {
-		return home_url( self::PATH );
+	/**
+	 * Public URL of a page.
+	 *
+	 * @param string $page sets (default) or seasons.
+	 */
+	public static function url( string $page = 'sets' ): string {
+		return home_url( self::PATHS[ $page ] ?? self::PATH );
 	}
 
 	/**
@@ -107,19 +132,29 @@ final class HS_Expansions_Page {
 	 * @return mixed
 	 */
 	public static function request( $query_vars ) {
-		if ( self::disabled() || ! self::matches( self::request_path() ) ) {
+		$page = self::page_for( self::request_path() );
+		if ( self::disabled() || '' === $page ) {
 			if ( is_array( $query_vars ) ) {
 				unset( $query_vars[ self::QUERY_VAR ] );
 			}
 			return $query_vars;
 		}
-		return array( self::QUERY_VAR => 1 );
+		return array( self::QUERY_VAR => $page );
 	}
 
-	/** Whether the main query is the page. */
+	/** Whether the main query is one of the pages. */
 	public static function current(): bool {
+		return '' !== self::current_page();
+	}
+
+	/** Which page the main query is: sets, seasons or ''. */
+	public static function current_page(): string {
 		global $wp_query;
-		return $wp_query instanceof WP_Query && $wp_query->is_main_query() && ! $wp_query->is_404() && ! self::disabled() && (bool) $wp_query->get( self::QUERY_VAR );
+		if ( ! $wp_query instanceof WP_Query || ! $wp_query->is_main_query() || $wp_query->is_404() || self::disabled() ) {
+			return '';
+		}
+		$page = $wp_query->get( self::QUERY_VAR );
+		return is_string( $page ) && isset( self::PATHS[ $page ] ) ? $page : '';
 	}
 
 	/**
@@ -165,13 +200,15 @@ final class HS_Expansions_Page {
 		if ( ! self::current() ) {
 			return;
 		}
-		if ( self::request_path() !== self::PATH ) {
+		$page = self::current_page();
+		$path = self::PATHS[ $page ];
+		if ( self::request_path() !== $path ) {
 			// Campaign tags (utm, yclid, gclid) survive the redirect.
 			$query = isset( $_SERVER['QUERY_STRING'] ) ? (string) wp_unslash( $_SERVER['QUERY_STRING'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- passed through unchanged to a same-site relative redirect.
-			wp_safe_redirect( self::PATH . ( '' === $query ? '' : '?' . $query ), 301 );
+			wp_safe_redirect( $path . ( '' === $query ? '' : '?' . $query ), 301 );
 			exit;
 		}
-		self::$body = HS_Expansions_Render::page( self::tag_links() );
+		self::$body = 'seasons' === $page ? HS_Expansions_Render::seasons_page( self::tag_links() ) : HS_Expansions_Render::page( self::tag_links() );
 		status_header( 200 );
 	}
 
@@ -212,19 +249,12 @@ final class HS_Expansions_Page {
 	}
 
 	/**
-	 * Tag slugs named by the sets and their extra sets.
+	 * Tag slugs named by the sets, their extra sets and the seasons.
 	 *
 	 * @return list<string>
 	 */
 	public static function tag_slugs(): array {
-		$slugs = array();
-		foreach ( HS_Expansions_Data::sets() as $set ) {
-			$slugs[] = $set['tag'];
-			if ( null !== $set['extra'] ) {
-				$slugs[] = $set['extra']['tag'];
-			}
-		}
-		return array_values( array_unique( array_filter( $slugs ) ) );
+		return array_keys( HS_Expansions_Band::tag_keys() );
 	}
 
 	/**
@@ -266,6 +296,7 @@ final class HS_Expansions_Page {
 		if ( is_array( $classes ) && self::current() ) {
 			$classes   = array_values( array_diff( $classes, array( 'home', 'blog', 'error404' ) ) );
 			$classes[] = 'hs-expansions-page';
+			$classes[] = 'hs-expansions-page--' . self::current_page();
 		}
 		return $classes;
 	}
@@ -302,12 +333,14 @@ final class HS_Expansions_Page {
 		return preg_replace( '/<link(?=[^>]*\bdata-rocket-preload\b)(?=[^>]*\bas=["\']image["\'])[^>]*>\s*/i', '', $html ) ?? $html;
 	}
 
-	/** Preload of the newest set's art, the largest image of the first screen. */
+	/** Preload of the page's header art, the largest image of the first screen. */
 	public static function head(): void {
-		if ( ! self::current() ) {
+		$page = self::current_page();
+		$art  = '' === $page ? null : HS_Expansions_Render::band_art( $page );
+		if ( null === $art ) {
 			return;
 		}
-		echo '<link rel="preload" as="image" href="' . esc_url( HS_Expansions_Render::lead_art()['url'] ) . '" fetchpriority="high">' . "\n";
+		echo '<link rel="preload" as="image" href="' . esc_url( $art['src'] ) . '" imagesrcset="' . esc_attr( $art['srcset'] ) . '" imagesizes="' . esc_attr( $art['sizes'] ) . '" fetchpriority="high">' . "\n";
 	}
 
 	/**
@@ -393,17 +426,21 @@ final class HS_Expansions_Page {
 		}
 	}
 
-	/** Drop cached copies of the page on the primary host and its mirror. */
+	/** Drop cached copies of both pages on the primary host and its mirror. */
 	public static function purge(): void {
 		if ( ! function_exists( 'rocket_clean_files' ) ) {
 			return;
 		}
-		$urls    = array( self::url() );
 		$primary = defined( 'MANACOST_PRIMARY_HOST' ) ? (string) MANACOST_PRIMARY_HOST : 'hs-manacost.ru';
 		$mirror  = defined( 'MANACOST_MIRROR_HOST' ) ? (string) MANACOST_MIRROR_HOST : 'hs-manacost.com';
-		if ( in_array( wp_parse_url( home_url(), PHP_URL_HOST ), array( $primary, $mirror ), true ) ) {
-			$urls[] = 'https://' . $primary . self::PATH;
-			$urls[] = 'https://' . $mirror . self::PATH;
+		$ours    = in_array( wp_parse_url( home_url(), PHP_URL_HOST ), array( $primary, $mirror ), true );
+		$urls    = array();
+		foreach ( self::PATHS as $page => $path ) {
+			$urls[] = self::url( $page );
+			if ( $ours ) {
+				$urls[] = 'https://' . $primary . $path;
+				$urls[] = 'https://' . $mirror . $path;
+			}
 		}
 		rocket_clean_files( array_values( array_unique( $urls ) ) );
 	}

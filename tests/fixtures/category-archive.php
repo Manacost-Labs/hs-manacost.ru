@@ -164,6 +164,22 @@ unset( $GLOBALS['filters'] );
 $art = HS_Category_Archive::art( 'class-nope', 'https://example.test/p/' );
 check( 'heroes' === $art['kind'] && str_contains( $art['srcset'], 'heroes-1676.webp 1676w' ), 'unknown class art falls back' );
 check( 'class' === HS_Category_Archive::art( 'class-mage', 'https://example.test/p/' )['kind'], 'bundled class art exists' );
+// A plugin may give one term its own wide art; anything incomplete or unsafe falls back.
+$own = array( 'src' => 'https://example.test/x/band-700.webp', 'srcset' => 'https://example.test/x/band-700.webp 700w, https://example.test/x/band-1400.webp 1400w', 'sizes' => '(max-width: 640px) 100vw, 820px', 'width' => 1400, 'height' => 467, 'focus' => 50 );
+$GLOBALS['filters']['hs_category_archive_term_art'] = fn( $art, $term ) => 26 === $term->term_id ? $own : $art;
+$given = HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' );
+check( 'wide' === $given['kind'] && $own['src'] === $given['src'] && 1400 === $given['width'] && $own['srcset'] === $given['srcset'], 'a term gets its own art from the filter' );
+check( 'ragnaros' === basename( HS_Category_Archive::term_art( $T[2105], 'https://example.test/p/' )['src'], '-700.webp' ), 'other terms keep their bundled art' );
+$GLOBALS['filters']['hs_category_archive_term_art'] = fn( $art, $term ) => array_merge( $own, array( 'src' => 'http://127.0.0.1:8888/x/band-700.webp' ) );
+check( 'http://127.0.0.1:8888/x/band-700.webp' === HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' )['src'], 'a plugin address on a plain-http site is accepted' );
+foreach ( array( array( 'src' => 'javascript:alert(1)' ), array( 'src' => 'https://e.test/a b.webp' ), array( 'width' => 0 ), array( 'focus' => 101 ), array( 'height' => '467' ), array( 'srcset' => null ) ) as $bad ) {
+	$GLOBALS['filters']['hs_category_archive_term_art'] = fn( $art, $term ) => array_merge( $own, $bad );
+	check( 'heroes' === HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' )['kind'], 'an incomplete or unsafe own art falls back: ' . json_encode( $bad ) );
+}
+$GLOBALS['filters']['hs_category_archive_term_art'] = fn( $art, $term ) => 'https://example.test/x.webp';
+check( 'heroes' === HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' )['kind'], 'a non-array filter value falls back' );
+unset( $GLOBALS['filters'] );
+check( 'heroes' === HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' )['kind'], 'without a filter the bundled art is used' );
 
 // Breadcrumbs.
 $crumbs = HS_Category_Archive_Data::crumbs( $T[13] );

@@ -19,7 +19,7 @@ class WP_Query {
     public function get($key) { return $this->vars[$key] ?? ''; }
     public function is_404() { return $this->is_404; }
 }
-class WP_Term { public function __construct(public int $term_id, public string $slug, public string $taxonomy = 'post_tag', public int $count = 1) {} }
+class WP_Term { public function __construct(public int $term_id, public string $slug, public string $taxonomy = 'post_tag', public int $count = 1, public string $name = '') {} }
 function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
 /** Hook doubles record the callback, priority and accepted arguments, as core would use them. */
 function add_filter($hook, $callback, $priority = 10, $args = 1) { $GLOBALS['hooks'][$hook][] = [$callback, $priority, $args]; return true; }
@@ -63,7 +63,9 @@ function status_header($code) { $GLOBALS['status'] = $code; }
 function check($condition, $message) { if (!$condition) { throw new RuntimeException($message); } }
 
 $base = dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-expansions/';
-foreach (['data', 'render', 'page', 'seo'] as $part) {
+function get_category_by_slug($slug) { return 'polya-srazhenij' === $slug ? new WP_Term(4, 'polya-srazhenij', 'category', 300, 'Поля сражений') : false; }
+function get_category_link($term) { return 'https://hs-manacost.ru/category/' . $term->slug . '/'; }
+foreach (['data', 'seasons', 'band', 'render', 'page', 'seo'] as $part) {
     require $base . $part . '.php';
 }
 // ---------- Hooks ----------
@@ -87,6 +89,8 @@ foreach (['add_option_', 'update_option_', 'delete_option_'] as $prefix) {
     check($hook($prefix . 'hs_expansions_disabled', 'purge') === [10, 1], 'The switch purges: ' . $prefix);
 }
 check($hook('rocket_buffer', 'drop_rocket_preloads') === [18, 1] && $hook('wp_head', 'head') === [2, 1], "WP Rocket's preloads go after it adds them (17)");
+HS_Expansions_Band::register();
+check($hook('hs_category_archive_term_art', 'term_art') === [10, 2], 'Tag pages ask the gallery for their header art');
 check($hook('wp_head', 'head_start') === [PHP_INT_MIN + 1, 1] && $hook('indexpilot_schema_graph', 'schema_graph') === [20, 2], 'SEO hooks registered with the page');
 
 // A set tag with posts, a set tag without posts, another set tag with posts, a mini-set tag with posts
@@ -129,8 +133,28 @@ foreach ($sets as $set) {
         check(filesize($file) <= 80 * 1024, "$key of " . $set['slug'] . ' stays light: ' . filesize($file));
     }
 }
-check(count(glob($base . 'art/*.webp')) === 40 && count(glob($base . 'logos/*.webp')) === 39 && count(glob($base . 'icons/*.svg')) === 1 && count(glob($base . 'mini/*.webp')) === 18 && count(glob($base . 'mini-logos/*.webp')) === 18, 'No orphaned image files');
-check(count(glob($base . '*/*')) === 40 + 39 + 1 + 18 + 18, 'Nothing else in the image folders');
+check(count(glob($base . 'art/*.webp')) === 40 + 16 && count(glob($base . 'logos/*.webp')) === 39 && count(glob($base . 'icons/*')) === 2 && count(glob($base . 'mini/*.webp')) === 18 && count(glob($base . 'mini-logos/*.webp')) === 18, 'No orphaned image files');
+check(count(glob($base . '*/*')) === 56 + 39 + 2 + 18 + 18 + count(glob($base . 'band/*.webp')), 'Nothing else in the image folders');
+// Header art: every band key has its files at the recorded sizes, 3:1; every set, mini-set and season tag has a band.
+$bandFiles = 0;
+foreach (HS_Expansions_Band::BANDS as $key => [$sw, $sh, $lw, $lh]) {
+    foreach ($lw > 0 ? [[700, $sw, $sh], [1400, $lw, $lh]] : [[700, $sw, $sh]] as [$name, $w, $h]) {
+        $file = $base . 'band/' . $key . '-' . $name . '.webp';
+        $size = is_file($file) ? getimagesize($file) : false;
+        check(is_array($size) && $size['mime'] === 'image/webp' && [$size[0], $size[1]] === [$w, $h], "Band $key-$name at its recorded size");
+        check(abs($w / $h - 3) < 0.05, "Band $key-$name is 3:1");
+        check(filesize($file) <= 160 * 1024, "Band $key-$name stays light: " . filesize($file));
+        ++$bandFiles;
+    }
+}
+check($bandFiles === count(glob($base . 'band/*.webp')), 'No orphaned band files');
+$tagKeys = HS_Expansions_Band::tag_keys();
+check(count($tagKeys) === 40 + 18 + 16, 'Every set, mini-set and season tag has a band key: ' . count($tagKeys));
+foreach ($tagKeys as $tag => $key) {
+    check(isset(HS_Expansions_Band::BANDS[$key]), 'Band of tag ' . $tag);
+}
+check($tagKeys['kataklizm'] === 'cataclysm' && $tagKeys['isczelenie-azerota'] === 'mini-cataclysm' && $tagKeys['15-sezon-polej-srazhenij'] === 'season-15' && $tagKeys['polya-srazhenij-do-sezonov'] === 'season-0', 'A set, its extra set and a season each show their own art');
+check(count(array_filter(HS_Expansions_Band::BANDS, static fn($b) => $b[2] > 0)) >= 50, 'Most bands have a large file');
 check(array_count_values(array_column($sets, 'kind')) === ['expansion' => 34, 'wild' => 1, 'adventure' => 5], 'Thirty-four expansions, one Wild set and five adventures');
 check(array_column(array_filter($sets, static fn($set) => null === $set['logo']), 'slug') === ['caverns-of-time'], 'Only Caverns of Time has no wordmark');
 check(HS_Expansions_Data::day('2026-03-17') === '17 марта 2026' && HS_Expansions_Data::day('2014-07-02') === '2 июля 2014', 'Russian release day');
@@ -178,7 +202,7 @@ check(!in_array('', array_column($sets, 'tag'), true), 'Every set names its tag'
 $GLOBALS['term_queries'] = [];
 $links = HS_Expansions_Page::tag_links();
 check(count($GLOBALS['term_queries']) === 1 && $GLOBALS['term_queries'][0]['taxonomy'] === 'post_tag' && $GLOBALS['term_queries'][0]['hide_empty'] === true, 'One tag query for the whole page');
-check(count($GLOBALS['term_queries'][0]['slug']) === 40 + 18 && in_array('exo-beskonechnosti', $GLOBALS['term_queries'][0]['slug'], true), 'Every set and mini-set tag is asked for in that one query');
+check(count($GLOBALS['term_queries'][0]['slug']) === 40 + 18 + 16 && in_array('exo-beskonechnosti', $GLOBALS['term_queries'][0]['slug'], true) && in_array('15-sezon-polej-srazhenij', $GLOBALS['term_queries'][0]['slug'], true), 'Every set, mini-set and season tag is asked for in that one query');
 check($links === ['kataklizm' => 'https://hs-manacost.ru/tag/kataklizm/', 'vedmin-les' => 'https://hs-manacost.ru/tag/vedmin-les/', 'exo-beskonechnosti' => 'https://hs-manacost.ru/tag/exo-beskonechnosti/'], 'Links only to tags that exist and have posts: ' . json_encode($links));
 
 // ---------- Markup ----------
@@ -214,15 +238,16 @@ check($eagerMini === 4, 'Mini-cards of the first row load with it: ' . $eagerMin
 check(1 === preg_match('#<li class="hs-exp-card"><div class="hs-exp-card__in">(?:(?!</li>).)*?alt="Власть Темной Империи"(?:(?!</li>).)*?</div></li>#u', $html), 'A card without an extra set has no strip');
 check(str_contains($html, 'src="https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/art/cataclysm.webp" alt="" width="520" height="320"'), 'Art from the plugin folder, decorative, with its size');
 preg_match_all('/<img [^>]*>/', $html, $images);
-check(count($images[0]) === 80 + 36, 'Art and logo (or set icon) for every set and every mini-card');
+check(count($images[0]) === 1 + 80 + 36, 'The header art, then art and logo (or set icon) for every set and every mini-card');
 $eager = array_filter($images[0], static fn($img) => str_contains($img, 'loading="eager" data-no-lazy="1"'));
 $lazy = array_filter($images[0], static fn($img) => str_contains($img, 'loading="lazy"') && !str_contains($img, 'data-no-lazy'));
-check(count($eager) === 10 && count($lazy) === 106, 'The first row and its mini-cards load at once, the rest lazily: ' . count($eager));
-check(array_keys($eager) === range(0, 9), 'The eager images are the first three cards and their two mini-cards');
+check(count($eager) === 11 && count($lazy) === 106, 'The first row and its mini-cards load at once, the rest lazily: ' . count($eager));
+check(array_keys($eager) === range(0, 10), 'The eager images are the header art, the first three cards and their two mini-cards');
 check(!preg_match('/<img(?![^>]*\bwidth="\d+")/', $html) && !preg_match('/<img(?![^>]*\bheight="\d+")/', $html), 'Every image has its width and its height');
 check(!str_contains($html, 'http://') && !preg_match('#https://(?!hs-manacost\.ru/)#', $html), 'Nothing from another host');
 check(str_starts_with($html, '<main id="hs-expansions" class="hs-exp">') && str_ends_with($html, '</main>'), 'One scoped page block');
-check(HS_Expansions_Render::lead_art() === ['url' => 'https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/art/reign-of-the-black-empire.webp', 'width' => 520, 'height' => 320], 'The newest art is the preloaded image');
+check(HS_Expansions_Render::band_art('sets') === ['src' => 'https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-700.webp', 'srcset' => 'https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-700.webp 700w, https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-1400.webp 1400w', 'sizes' => '(max-width: 640px) 100vw, 820px', 'width' => 1400, 'height' => 467, 'focus' => 50], 'The newest set\'s band is the header art of the expansions page');
+check(str_contains($html, '<header class="hs-exp-band"><img class="hs-exp-band__art" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-700.webp" srcset="') && str_contains($html, 'fetchpriority="high" decoding="async" loading="eager" data-no-lazy="1">'), 'The header shows its art at once');
 $plain = HS_Expansions_Render::card(['slug' => 'cataclysm', 'name' => '<b>Катаклизм</b>', 'kind' => 'unknown', 'date' => 'x', 'art' => [1, 1], 'logo' => [1, 1]], 'javascript:alert(1)', false);
 $risky = HS_Expansions_Render::card(['slug' => 'cataclysm', 'name' => 'x', 'kind' => 'expansion', 'date' => '2026-03-17', 'art' => [1, 1], 'logo' => [1, 1], 'extra' => ['name' => '<script>x</script>', 'kind' => 'mini', 'date' => '2026-05-05" onclick="x', 'tag' => 'p', 'logo' => [1, 1]]], '', false, 'javascript:alert(1)');
 check(str_contains($risky, '&lt;script&gt;x&lt;/script&gt;') && str_contains($risky, 'datetime="2026-05-05&quot; onclick=&quot;x"') && str_contains($risky, '<a class="hs-exp-mini" href="">') && !str_contains($risky, '<script>'), 'Mini-card name, day and link are escaped');
@@ -233,11 +258,14 @@ global $wp_query;
 $wp_query = new WP_Query();
 check(HS_Expansions_Page::matches('/expansions/') && HS_Expansions_Page::matches('/expansions') && !HS_Expansions_Page::matches('/expansions/x/') && !HS_Expansions_Page::matches('/expansions//'), 'Route pattern');
 $_SERVER['REQUEST_URI'] = '/expansions/?utm_source=vk';
-check(HS_Expansions_Page::request(['name' => 'expansions']) === ['hs_expansions' => 1], 'The path becomes the page');
+check(HS_Expansions_Page::request(['name' => 'expansions']) === ['hs_expansions' => 'sets'], 'The path becomes the page');
+$_SERVER['REQUEST_URI'] = '/battleground/seasons';
+check(HS_Expansions_Page::request(['pagename' => 'battleground/seasons']) === ['hs_expansions' => 'seasons'], 'The seasons path becomes the seasons page, with or without the slash');
+check(HS_Expansions_Page::page_for('/battleground/seasons/x/') === '' && HS_Expansions_Page::page_for('/battleground/') === '' && HS_Expansions_Page::page_for('/expansions//') === '', 'Seasons route pattern');
 $_SERVER['REQUEST_URI'] = '/tag/kataklizm/';
 check(HS_Expansions_Page::request(['tag' => 'kataklizm', 'hs_expansions' => 1]) === ['tag' => 'kataklizm'], 'Other paths are left alone, the private var is dropped');
 check(!HS_Expansions_Page::current(), 'Not current on other pages');
-$wp_query->vars['hs_expansions'] = 1;
+$wp_query->vars['hs_expansions'] = 'sets';
 HS_Expansions_Page::parse_query($wp_query);
 check(!$wp_query->is_home && !$wp_query->is_404 && !$wp_query->is_archive && HS_Expansions_Page::current(), 'The page query is neither home nor 404');
 check(HS_Expansions_Page::posts_pre_query(null, $wp_query) === [] && HS_Expansions_Page::pre_handle_404(false, $wp_query) === true, 'No posts query and no 404');
@@ -250,19 +278,19 @@ $_SERVER['QUERY_STRING'] = '';
 HS_Expansions_Page::prepare();
 check($GLOBALS['status'] === 200 && substr_count(HS_Expansions_Page::body(), '<li class="hs-exp-card') === 40 && substr_count(HS_Expansions_Page::body(), '<a class="hs-exp-mini"') === 1, 'The page is built with status 200, with the tag links of cards and mini-cards');
 check(HS_Expansions_Page::template('/theme/index.php') === $base . 'template.php', 'Own template');
-check(HS_Expansions_Page::body_class(['home', 'blog', 'x']) === ['x', 'hs-expansions-page'], 'Body class of the page');
+check(HS_Expansions_Page::body_class(['home', 'blog', 'x']) === ['x', 'hs-expansions-page', 'hs-expansions-page--sets'], 'Body class of the page');
 check(HS_Expansions_Page::native_lazyload(false) === true && HS_Expansions_Page::above_the_fold(true) === false, "Native lazy loading, no WP Rocket image pass");
 $rocketHead = '<link rel="preload" data-rocket-preload as="image" href="/x.webp" fetchpriority="high"><link rel="preload" as="font" href="/f.woff2" data-rocket-preload>';
 check(HS_Expansions_Page::drop_rocket_preloads($rocketHead) === '<link rel="preload" as="font" href="/f.woff2" data-rocket-preload>', "Only WP Rocket's image preloads are dropped");
 ob_start();
 HS_Expansions_Page::head();
-check(trim((string) ob_get_clean()) === '<link rel="preload" as="image" href="https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/art/reign-of-the-black-empire.webp" fetchpriority="high">', 'The newest art is preloaded');
+check(trim((string) ob_get_clean()) === '<link rel="preload" as="image" href="https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-700.webp" imagesrcset="https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-700.webp 700w, https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-1400.webp 1400w" imagesizes="(max-width: 640px) 100vw, 820px" fetchpriority="high">', 'The header art is preloaded');
 check(in_array('/wp-content/mu-plugins/hs-expansions/expansions.css', HS_Expansions_Page::exclude_style([]), true), 'Styles stay whole under used-CSS optimizers');
 
 // ---------- Cache purge ----------
 $GLOBALS['purged'] = [];
 HS_Expansions_Page::tag_changed(2409);
-check($GLOBALS['purged'] === [['https://hs-manacost.ru/expansions/', 'https://hs-manacost.com/expansions/']], 'Editing a set tag purges the page on both hosts');
+check($GLOBALS['purged'] === [['https://hs-manacost.ru/expansions/', 'https://hs-manacost.com/expansions/', 'https://hs-manacost.ru/battleground/seasons/', 'https://hs-manacost.com/battleground/seasons/']], 'Editing a set tag purges both pages on both hosts');
 $GLOBALS['tags']['kolody-ungoro'] = [1966, 36];
 $GLOBALS['purged'] = [];
 HS_Expansions_Page::tag_changed(1966);
@@ -333,6 +361,69 @@ check(($list['itemListElement'][2]['url'] ?? '') === 'https://hs-manacost.ru/tag
 check($graph->added[3]['name'] === 'Все дополнения Hearthstone по годам', 'The page node is named without the site suffix');
 $node = $graph->added[3];
 check($node['url'] === 'https://hs-manacost.ru/expansions/' && $node['mainEntity'] === ['@id' => 'https://hs-manacost.ru/expansions/#sets'] && $node['primaryImageOfPage'] === ['@id' => 'https://hs-manacost.ru/expansions/#primaryimage'], 'The page node describes this page');
+
+// ---------- Battlegrounds seasons ----------
+$seasons = HS_Expansions_Seasons::sets();
+check(count($seasons) === 16 && array_column($seasons, 'slug')[0] === 'season-15' && end($seasons)['slug'] === 'season-0', 'Fifteen seasons and the time before them, newest first');
+$days = array_column($seasons, 'date');
+$sortedDays = $days;
+rsort($sortedDays);
+check($days === $sortedDays && end($seasons)['date'] === '2019-11-05' && $seasons[0]['date'] === '2026-12-01', 'Newest first, from the Early Access launch on 5 November 2019');
+foreach ($seasons as $season) {
+    $n = (int) substr($season['slug'], 7);
+    check($season['tag'] === (0 === $n ? 'polya-srazhenij-do-sezonov' : $n . '-sezon-polej-srazhenij') && $season['name'] === (0 === $n ? 'До сезонов' : $n . '-й сезон'), 'Tag and name of season ' . $n);
+    check(HS_Expansions_Data::day($season['date']) !== '' && $season['year'] === (int) substr($season['date'], 0, 4), 'Real day and year of season ' . $n);
+    $file = $base . 'art/' . $season['slug'] . '.webp';
+    $size = is_file($file) ? getimagesize($file) : false;
+    check(is_array($size) && [$size[0], $size[1]] === $season['art'] && filesize($file) <= 80 * 1024, 'Art of season ' . $n);
+    check($season['icon'] === HS_Expansions_Seasons::MARK && null === $season['logo'] && null === $season['extra'], 'The Battlegrounds mark on season ' . $n);
+}
+$mark = getimagesize($base . HS_Expansions_Seasons::MARK[0]);
+check([$mark[0], $mark[1]] === [HS_Expansions_Seasons::MARK[1], HS_Expansions_Seasons::MARK[2]], 'The Battlegrounds mark at its recorded size');
+check(array_keys(HS_Expansions_Seasons::by_year()) === [2026, 2025, 2024, 2023, 2022, 2019], 'Seasons by calendar year');
+$seasonsHtml = HS_Expansions_Render::seasons_page(['15-sezon-polej-srazhenij' => 'https://hs-manacost.ru/tag/15-sezon-polej-srazhenij/']);
+check(substr_count($seasonsHtml, '<li class="hs-exp-card') === 16 && substr_count($seasonsHtml, '<section class="hs-exp-year"') === 6, 'Sixteen cards in six years');
+check(str_contains($seasonsHtml, '<h1 class="hs-exp-band__title">Сезоны Полей сражений</h1>') && str_contains($seasonsHtml, '<a href="https://hs-manacost.ru/category/polya-srazhenij/">Поля сражений</a><span class="hs-exp-band__sep" aria-hidden="true">›</span><span aria-current="page">Сезоны</span>'), 'Heading and crumbs through the Battlegrounds rubric');
+check(str_contains($seasonsHtml, '<b>15</b> сезонов') && str_contains($seasonsHtml, 'band/season-15-700.webp'), 'Season count and the newest season as the header art');
+check(str_contains($seasonsHtml, '<a class="hs-exp-card__in" href="https://hs-manacost.ru/tag/15-sezon-polej-srazhenij/">') && substr_count($seasonsHtml, '<a class="hs-exp-card__in"') === 1, 'A season links to its tag');
+check(str_contains($seasonsHtml, '<span class="hs-exp-card__logo hs-exp-card__wordmark"><img class="hs-exp-card__icon" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/icons/battlegrounds.webp" alt="" width="480" height="248" decoding="async" loading="eager" data-no-lazy="1"><span class="hs-exp-card__title">15-й сезон</span></span>'), 'Battlegrounds logo and the season as the heading');
+check(str_contains($seasonsHtml, '<span class="hs-exp-card__kind">Начало сезона</span> <time class="hs-exp-card__date" datetime="2026-12-01">1 декабря 2026</time>'), 'First day of a season');
+check(str_contains($seasonsHtml, '<span class="hs-exp-card__title">До сезонов</span>') && str_contains($seasonsHtml, '<span class="hs-exp-card__kind">Запуск режима</span> <time class="hs-exp-card__date" datetime="2019-11-05">5 ноября 2019</time>'), 'The time before seasons starts at the mode launch');
+check(str_contains($seasonsHtml, '<a href="#god-2019">2019</a>') && str_contains($seasonsHtml, '<h2 class="hs-exp-year__title" id="god-2026-title">2026</h2>'), 'Plain calendar years');
+check(!str_contains($seasonsHtml, 'hs-exp-mini') && !str_contains($seasonsHtml, 'Дополнение'), 'No mini-cards and no expansion wording on the seasons page');
+
+// Routing and SEO of the seasons page.
+$_SERVER['REQUEST_URI'] = '/battleground/seasons/';
+$wp_query->vars['hs_expansions'] = 'seasons';
+HS_Expansions_Page::forget();
+HS_Expansions_Page::prepare();
+check(HS_Expansions_Page::current_page() === 'seasons' && substr_count(HS_Expansions_Page::body(), '<li class="hs-exp-card') === 16, 'The seasons path builds the seasons page');
+check(HS_Expansions_Page::body_class([]) === ['hs-expansions-page', 'hs-expansions-page--seasons'], 'Body class of the seasons page');
+check(HS_Expansions_Seo::title('x') === 'Все сезоны Полей сражений Hearthstone — даты начала | Манакост' && mb_strlen(HS_Expansions_Seo::description('x')) <= 156, 'Seasons title and description');
+check(HS_Expansions_Seo::canonical('c') === 'https://hs-manacost.ru/battleground/seasons/', 'Seasons canonical');
+check(HS_Expansions_Seo::social([])['og:image'] === 'https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/share-seasons.jpg', 'Seasons social picture');
+$shareSeasons = getimagesize($base . 'share-seasons.jpg');
+check([$shareSeasons[0], $shareSeasons[1], $shareSeasons['mime']] === [1200, 630, 'image/jpeg'], 'Seasons picture is a 1200×630 JPEG');
+$crumbsSeasons = HS_Expansions_Seo::breadcrumbs('#b', 'seasons');
+check(array_column($crumbsSeasons['itemListElement'], 'name') === ['Главная', 'Поля сражений', 'Сезоны'] && end($crumbsSeasons['itemListElement'])['item'] === 'https://hs-manacost.ru/battleground/seasons/', 'Seasons crumbs in the schema');
+$listSeasons = HS_Expansions_Seo::item_list('#s', 'seasons');
+check($listSeasons['numberOfItems'] === 16 && $listSeasons['itemListElement'][0]['name'] === '15-й сезон' && $listSeasons['name'] === 'Сезоны Полей сражений Hearthstone', 'Seasons list in the schema');
+ob_start();
+HS_Expansions_Page::head();
+check(str_contains((string) ob_get_clean(), 'band/season-15-700.webp'), 'The seasons header art is preloaded');
+$wp_query->vars['hs_expansions'] = 'sets';
+HS_Expansions_Page::forget();
+
+// ---------- Tag header art ----------
+$kataklizm = new WP_Term(2409, 'kataklizm');
+$tagArt = HS_Expansions_Band::term_art(null, $kataklizm);
+check(is_array($tagArt) && str_ends_with($tagArt['src'], '/band/cataclysm-700.webp') && str_contains($tagArt['srcset'], '/band/cataclysm-1400.webp 1400w') && $tagArt['width'] === 1400, 'A set tag gets the set\'s band');
+check(str_ends_with(HS_Expansions_Band::term_art(null, new WP_Term(4526, 'audiopokalipsis'))['src'], '/band/mini-festival-of-legends-700.webp'), 'A mini-set tag gets the mini-set\'s band');
+check(str_ends_with(HS_Expansions_Band::term_art(null, new WP_Term(4007, '14-sezon-polej-srazhenij'))['src'], '/band/season-14-700.webp'), 'A season tag gets the season\'s band');
+$old = HS_Expansions_Band::term_art(null, new WP_Term(93, 'gobliny-i-gnomy'));
+check($old['width'] === HS_Expansions_Band::BANDS['goblins-vs-gnomes'][0] && !str_contains($old['srcset'], '1400'), 'An older set without a large band gets its smaller one only');
+check(HS_Expansions_Band::term_art('kept', new WP_Term(702, 'intervyu')) === 'kept' && HS_Expansions_Band::term_art(null, new WP_Term(2409, 'kataklizm', 'category')) === null && HS_Expansions_Band::term_art(null, 'x') === null, 'Other tags, rubrics and junk are left alone');
+check(HS_Expansions_Band::image('nope') === null, 'Unknown band key');
 
 // ---------- Switch ----------
 $GLOBALS['options'][HS_Expansions_Page::DISABLE_OPTION] = 1;

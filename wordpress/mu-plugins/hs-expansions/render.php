@@ -1,6 +1,6 @@
 <?php
 /**
- * Hearthstone expansions: markup of /expansions/.
+ * Hearthstone expansions: markup of /expansions/ and /battleground/seasons/.
  *
  * @package HSManacost
  */
@@ -8,8 +8,8 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Builds the page from HS_Expansions_Data. Every value is escaped here; the result is printed
- * as is by template.php.
+ * Builds both galleries: the sets of HS_Expansions_Data and the seasons of HS_Expansions_Seasons,
+ * drawn the same way. Every value is escaped here; the result is printed as is by template.php.
  */
 final class HS_Expansions_Render {
 
@@ -29,27 +29,68 @@ final class HS_Expansions_Render {
 	private const JOIN = "\u{2060}";
 
 	/**
-	 * The page inside the Newspaper content frame.
+	 * The expansions page inside the Newspaper content frame: sets by Hearthstone year.
 	 *
 	 * @param array<string, string> $links Site tag address by tag slug; a set or extra set without one is not a link.
 	 */
 	public static function page( array $links ): string {
-		$years    = HS_Expansions_Data::by_year();
+		$groups = array();
+		foreach ( HS_Expansions_Data::by_year() as $year => $sets ) {
+			list( $title, $span ) = HS_Expansions_Data::YEARS[ $year ];
+			$groups[]             = array(
+				'year'  => $year,
+				'title' => $title,
+				'span'  => $span,
+				'sets'  => $sets,
+			);
+		}
+		return self::gallery( $groups, $links, self::masthead_sets() );
+	}
+
+	/**
+	 * The Battlegrounds seasons page: seasons by the calendar year they started in.
+	 *
+	 * @param array<string, string> $links Site tag address by tag slug; a season without one is not a link.
+	 */
+	public static function seasons_page( array $links ): string {
+		$groups = array();
+		foreach ( HS_Expansions_Seasons::by_year() as $year => $sets ) {
+			$groups[] = array(
+				'year'  => $year,
+				'title' => (string) $year,
+				'span'  => '',
+				'sets'  => $sets,
+			);
+		}
+		return self::gallery( $groups, $links, self::masthead_seasons() );
+	}
+
+	/**
+	 * Year links, then one section per year group with its cards.
+	 *
+	 * @param list<array{year: int, title: string, span: string, sets: list<array<string, mixed>>}> $groups Year groups, newest first.
+	 * @param array<string, string>                                                                 $links  Site tag address by tag slug.
+	 * @param string                                                                                $head   Heading band.
+	 */
+	private static function gallery( array $groups, array $links, string $head ): string {
 		$sections = '';
+		$nav      = '';
 		$index    = 0;
-		foreach ( $years as $year => $sets ) {
+		foreach ( $groups as $group ) {
 			$cards = '';
-			foreach ( $sets as $set ) {
+			foreach ( $group['sets'] as $set ) {
 				$extra  = null === $set['extra'] ? '' : ( $links[ $set['extra']['tag'] ] ?? '' );
 				$cards .= self::card( $set, $links[ $set['tag'] ] ?? '', $index < self::EAGER, $extra );
 				++$index;
 			}
-			list( $title, $span ) = HS_Expansions_Data::YEARS[ $year ];
-			$sections            .= '<section class="hs-exp-year" id="' . esc_attr( self::anchor( $year ) ) . '" aria-labelledby="' . esc_attr( self::anchor( $year ) ) . '-title">'
-				. '<h2 class="hs-exp-year__title" id="' . esc_attr( self::anchor( $year ) ) . '-title">' . esc_html( $title ) . ' <span class="hs-exp-year__span">' . esc_html( $span ) . '</span></h2>'
+			$anchor    = self::anchor( $group['year'] );
+			$span      = '' === $group['span'] ? '' : ' <span class="hs-exp-year__span">' . esc_html( $group['span'] ) . '</span>';
+			$sections .= '<section class="hs-exp-year" id="' . esc_attr( $anchor ) . '" aria-labelledby="' . esc_attr( $anchor ) . '-title">'
+				. '<h2 class="hs-exp-year__title" id="' . esc_attr( $anchor ) . '-title">' . esc_html( $group['title'] ) . $span . '</h2>'
 				. '<ul class="hs-exp-grid" role="list">' . $cards . '</ul></section>';
+			$nav      .= '<li><a href="#' . esc_attr( $anchor ) . '">' . esc_html( '' === $group['span'] ? $group['title'] : $group['span'] ) . '</a></li>';
 		}
-		return self::frame( self::years( $years ) . $sections, self::masthead() );
+		return self::frame( '<nav class="hs-exp-years" aria-label="Годы"><ul role="list">' . $nav . '</ul></nav>' . $sections, $head );
 	}
 
 	/**
@@ -68,9 +109,12 @@ final class HS_Expansions_Render {
 		$loading = $eager ? self::NOW : self::LATER;
 		$base    = plugin_dir_url( __FILE__ );
 		$art     = '<img class="hs-exp-card__art" src="' . esc_url( $base . 'art/' . $slug . '.webp' ) . '" alt="" width="' . (int) $set['art'][0] . '" height="' . (int) $set['art'][1] . '" decoding="async"' . $loading . '>';
+		$icon    = is_array( $set['icon'] ?? null )
+			? '<img class="hs-exp-card__icon" src="' . esc_url( $base . $set['icon'][0] ) . '" alt="" width="' . (int) $set['icon'][1] . '" height="' . (int) $set['icon'][2] . '" decoding="async"' . $loading . '>'
+			: '';
 		$logo    = is_array( $set['logo'] )
 			? '<h3 class="hs-exp-card__name"><img class="hs-exp-card__logo" src="' . esc_url( $base . 'logos/' . $slug . '.webp' ) . '" alt="' . esc_attr( (string) $set['name'] ) . '" width="' . (int) $set['logo'][0] . '" height="' . (int) $set['logo'][1] . '" decoding="async"' . $loading . '></h3>'
-			: '<h3 class="hs-exp-card__name"><span class="hs-exp-card__logo hs-exp-card__wordmark"><img class="hs-exp-card__icon" src="' . esc_url( $base . 'icons/' . $slug . '.svg' ) . '" alt="" width="64" height="64" decoding="async"' . $loading . '>'
+			: '<h3 class="hs-exp-card__name"><span class="hs-exp-card__logo hs-exp-card__wordmark">' . $icon
 				. '<span class="hs-exp-card__title">' . esc_html( (string) $set['name'] ) . '</span></span></h3>';
 		$meta    = '<p class="hs-exp-card__meta"><span class="hs-exp-card__kind">' . esc_html( HS_Expansions_Data::KINDS[ $set['kind'] ] ?? '' ) . '</span> '
 			. '<time class="hs-exp-card__date" datetime="' . esc_attr( (string) $set['date'] ) . '">' . esc_html( HS_Expansions_Data::day( (string) $set['date'] ) ) . '</time></p>';
@@ -117,21 +161,18 @@ final class HS_Expansions_Render {
 	}
 
 	/**
-	 * Art of the newest set, preloaded as the largest image of the first screen.
+	 * Header art of a page, the largest image of its first screen: the newest set's or season's band.
 	 *
-	 * @return array{url: string, width: int, height: int}
+	 * @param string $page sets or seasons.
+	 * @return array{src: string, srcset: string, sizes: string, width: int, height: int, focus: int}|null
 	 */
-	public static function lead_art(): array {
-		$set = HS_Expansions_Data::sets()[0];
-		return array(
-			'url'    => plugin_dir_url( __FILE__ ) . 'art/' . $set['slug'] . '.webp',
-			'width'  => (int) $set['art'][0],
-			'height' => (int) $set['art'][1],
-		);
+	public static function band_art( string $page ): ?array {
+		$first = 'seasons' === $page ? HS_Expansions_Seasons::sets()[0] : HS_Expansions_Data::sets()[0];
+		return HS_Expansions_Band::image( $first['slug'] );
 	}
 
-	/** Heading band in the style of the site's category pages: crumbs, title, one line and the counts. */
-	private static function masthead(): string {
+	/** Heading band of the expansions page: crumbs, title, one line and the counts. */
+	private static function masthead_sets(): string {
 		$sets       = HS_Expansions_Data::sets();
 		$adventures = count( array_filter( $sets, static fn( array $set ): bool => 'adventure' === $set['kind'] ) );
 		$expansions = count( array_filter( $sets, static fn( array $set ): bool => 'expansion' === $set['kind'] ) );
@@ -143,25 +184,58 @@ final class HS_Expansions_Render {
 			. '<li><b>' . $adventures . '</b> ' . esc_html( self::plural( $adventures, 'приключение', 'приключения', 'приключений' ) ) . '</li>'
 			. '<li><b>' . $minis . '</b> ' . esc_html( self::plural( $minis, 'мини-набор', 'мини-набора', 'мини-наборов' ) ) . '</li>'
 			. '<li>с <b>' . $first . '</b> года</li>';
-		return '<header class="hs-exp-band"><div class="td-container hs-exp-band__in"><div class="hs-exp-band__text">'
-			. '<nav class="hs-exp-band__crumbs" aria-label="Вы здесь"><a href="' . esc_url( home_url( '/' ) ) . '">Главная</a><span class="hs-exp-band__sep" aria-hidden="true">›</span><span aria-current="page">Дополнения</span></nav>'
-			. '<h1 class="hs-exp-band__title">Дополнения Hearthstone</h1>'
-			. '<p class="hs-exp-band__desc">Все дополнения, приключения и мини-наборы по годам с датами выхода. Выберите набор — откроются наши новости, колоды и гайды по нему.</p>'
-			. '<ul class="hs-exp-band__stats">' . $stats . '</ul>'
-			. '</div></div></header>';
+		return self::band(
+			array( array( 'Дополнения', '' ) ),
+			'Дополнения Hearthstone',
+			'Все дополнения, приключения и мини-наборы по годам с датами выхода. Выберите набор — откроются наши новости, колоды и гайды по нему.',
+			$stats,
+			self::band_art( 'sets' )
+		);
+	}
+
+	/** Heading band of the seasons page: crumbs through the Battlegrounds rubric, title, one line and the counts. */
+	private static function masthead_seasons(): string {
+		$seasons  = count( array_filter( HS_Expansions_Seasons::sets(), static fn( array $set ): bool => 'season' === $set['kind'] ) );
+		$crumbs   = array();
+		$category = get_category_by_slug( 'polya-srazhenij' );
+		if ( $category instanceof WP_Term ) {
+			$crumbs[] = array( $category->name, (string) get_category_link( $category ) );
+		}
+		$crumbs[] = array( 'Сезоны', '' );
+		$stats    = '<li><b>' . $seasons . '</b> ' . esc_html( self::plural( $seasons, 'сезон', 'сезона', 'сезонов' ) ) . '</li>'
+			. '<li>режим с <b>2019</b> года</li>';
+		return self::band(
+			$crumbs,
+			'Сезоны Полей сражений',
+			'Все сезоны Полей сражений с датами начала и время до сезонов — с запуска режима в 2019 году. Выберите сезон — откроются наши статьи о нём.',
+			$stats,
+			self::band_art( 'seasons' )
+		);
 	}
 
 	/**
-	 * Jump links to the year sections.
+	 * Heading band in the style of the site's category pages: the page's art on the right, crumbs,
+	 * title, one line and the counts.
 	 *
-	 * @param array<int, list<array<string, mixed>>> $years Sets by year group.
+	 * @param list<array{0: string, 1: string}> $crumbs Crumbs after «Главная»: label and address ('' for the current page).
+	 * @param string                            $title  Page heading.
+	 * @param string                            $desc   One line under it.
+	 * @param string                            $stats  Escaped counter items.
+	 * @param array<string, mixed>|null         $art    Header art from HS_Expansions_Band::image(), or null.
 	 */
-	private static function years( array $years ): string {
-		$links = '';
-		foreach ( array_keys( $years ) as $year ) {
-			$links .= '<li><a href="#' . esc_attr( self::anchor( $year ) ) . '">' . esc_html( HS_Expansions_Data::YEARS[ $year ][1] ) . '</a></li>';
+	private static function band( array $crumbs, string $title, string $desc, string $stats, ?array $art ): string {
+		$trail = '<a href="' . esc_url( home_url( '/' ) ) . '">Главная</a>';
+		foreach ( $crumbs as list( $label, $url ) ) {
+			$trail .= '<span class="hs-exp-band__sep" aria-hidden="true">›</span>'
+				. ( '' === $url ? '<span aria-current="page">' . esc_html( $label ) . '</span>' : '<a href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a>' );
 		}
-		return '<nav class="hs-exp-years" aria-label="Годы"><ul role="list">' . $links . '</ul></nav>';
+		$image = null === $art ? '' : '<img class="hs-exp-band__art" src="' . esc_url( (string) $art['src'] ) . '" srcset="' . esc_attr( (string) $art['srcset'] ) . '" sizes="' . esc_attr( (string) $art['sizes'] ) . '" alt="" width="' . (int) $art['width'] . '" height="' . (int) $art['height'] . '" fetchpriority="high" decoding="async"' . self::NOW . '>';
+		return '<header class="hs-exp-band">' . $image . '<div class="td-container hs-exp-band__in"><div class="hs-exp-band__text">'
+			. '<nav class="hs-exp-band__crumbs" aria-label="Вы здесь">' . $trail . '</nav>'
+			. '<h1 class="hs-exp-band__title">' . esc_html( $title ) . '</h1>'
+			. '<p class="hs-exp-band__desc">' . esc_html( $desc ) . '</p>'
+			. '<ul class="hs-exp-band__stats">' . $stats . '</ul>'
+			. '</div></div></header>';
 	}
 
 	/**
