@@ -42,7 +42,7 @@ final class HS_BG_Games_Embed {
 			self::pin( array( $game ) );
 		}
 		return '<div class="hs-bgg-embed" data-card-base="' . esc_url( HS_BG_Games_Render::card_base() ) . '">'
-			. HS_BG_Games_Render::card( $game, 'embed' ) . '</div>';
+			. HS_BG_Games_Render::card( $game, 'embed', HS_BG_Games_Meta::landing_links( HS_BG_Games_Sync::feed()['games'] ) ) . '</div>';
 	}
 
 	/** Whether the current singular page embeds a game (its assets are needed). */

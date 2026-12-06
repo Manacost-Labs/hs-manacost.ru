@@ -23,10 +23,12 @@ require_once __DIR__ . '/hs-bg-games/render.php';
 require_once __DIR__ . '/hs-bg-games/path.php';
 require_once __DIR__ . '/hs-bg-games/page.php';
 require_once __DIR__ . '/hs-bg-games/seo.php';
+require_once __DIR__ . '/hs-bg-games/sitemap.php';
 require_once __DIR__ . '/hs-bg-games/share.php';
 require_once __DIR__ . '/hs-bg-games/share-image.php';
 require_once __DIR__ . '/hs-bg-games/embed.php';
 
 HS_BG_Games_Page::register();
+HS_BG_Games_Sitemap::register();
 HS_BG_Games_Sync::register();
 HS_BG_Games_Embed::register();

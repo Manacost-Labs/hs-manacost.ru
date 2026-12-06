@@ -63,6 +63,20 @@ await drop.locator('summary').click();
 await drop.locator('.hs-bgg-drop__list .hs-bgg-opt').nth(2).click();
 await page.waitForURL(/\?hero=/);
 check(await page.locator('.hs-bgg-card').count() > 0 && await page.locator('.hs-bgg-drop__toggle .hs-bgg-opt__art').count() === 1, 'Choosing a hero filters the feed and shows the hero in the toggle');
+check(!(await page.locator('meta[name="robots"]').getAttribute('content')).includes('noindex') && (await head()).canonical.join().includes('?hero='), 'A named hero with enough games is an indexable self-canonical landing page');
+check((await page.locator('h1').textContent()).includes('сборки и финальные столы') && (await page.locator('.hs-bgg-head').getAttribute('class')).includes('hs-bgg-head--hero') && (await page.locator('#meta h2').textContent()).includes('сборки в финальных столах'), 'Hero landing page updates band art, heading and builds section in place');
+// Direct load of a hero landing page preloads its band art and has no horizontal scroll on desktop or mobile.
+const heroLanding = await page.goto(`${base}/battleground/games/?hero=TB_BaconShop_HERO_55`);
+check(heroLanding.status() === 200 && (await page.title()).startsWith('Грибомант Флургл на Полях сражений') && (await page.locator('link[rel="preload"][as="image"][href*="/512x/TB_BaconShop_HERO_55.webp"]').count()) === 1, 'Direct hero landing page preloads hero art and has its SEO title');
+await page.screenshot({ path: `${shots}/hero-landing-1440.png` });
+await page.setViewportSize({ width: 390, height: 844 });
+check(await overflow(page) <= 0, 'Hero landing page has no horizontal scroll at 390px');
+await page.screenshot({ path: `${shots}/hero-landing-390.png` });
+await page.setViewportSize({ width: 1440, height: 1000 });
+// XML sitemap lists feed, qualifying builds and qualifying heroes.
+const sitemap = await context.request.get(`${base}/sitemap-bg-games.xml`);
+const sitemapXml = await sitemap.text();
+check(sitemap.status() === 200 && (sitemap.headers()['content-type'] || '').includes('application/xml') && (sitemap.headers()['x-robots-tag'] || '').includes('noindex') && sitemapXml.includes('/battleground/games/</loc>') && sitemapXml.includes('?type=murloc</loc>') && sitemapXml.includes('?type=pirate</loc>') && sitemapXml.includes('?hero=TB_BaconShop_HERO_55</loc>') && sitemapXml.includes('?hero=BG36_HERO_002</loc>'), 'XML sitemap lists feed, builds and heroes with proper headers');
 await page.goto(`${base}/battleground/games/`);
 check(!(await page.locator('body').getAttribute('class')).includes('error404'), 'No 404 body class');
 const robots = await page.locator('meta[name="robots"]').getAttribute('content').catch(() => '');
@@ -75,9 +89,9 @@ check((await card.locator('.hs-bgg-card__name').textContent()).startsWith('Гр�
 check((await card.locator('.hs-bgg-tile__name').allTextContents()).join('|') === 'Хрономальный грибовед|Хрономальный склад доспехов|Хрономальный звездожабр', 'Chronomal cards are named');
 check(await card.locator('.hs-bgg-tile .hs-bgg-tier-icon').count() === 0 && !(await card.locator('.hs-bgg-tiles').textContent()).includes('таверна'), 'Feed tiles show no tavern tier');
 check(await card.locator('.hs-bgg-tile__art').evaluateAll(spans => spans.every(span => span.getBoundingClientRect().width >= 50 && getComputedStyle(span.querySelector('img')).transform !== 'none')), 'Chronomal art is large and cropped past white margins');
-const badges = await card.locator('.hs-bgg-badge').evaluateAll(items => items.map(item => ({ text: item.textContent.trim(), mask: (style => style.maskImage || style.webkitMaskImage || '')(getComputedStyle(item.querySelector('.hs-bgg-badge__crown') || item)), art: item.querySelector('img')?.src || '' })));
+const badges = await card.locator('.hs-bgg-badge').evaluateAll(items => items.map(item => ({ text: item.textContent.trim(), mask: (style => style.maskImage || style.webkitMaskImage || '')(getComputedStyle(item.querySelector('.hs-bgg-badge__crown') || item)), art: item.querySelector('img')?.src || '', href: item.querySelector('a')?.getAttribute('href') || '' })));
 check(badges.length === 2 && badges[0].text.includes('4') && badges[0].mask.includes('crown.webp'), 'Rating badge with the Battlegrounds crown');
-check(badges[1].text.endsWith('Мурлоки') && badges[1].art.endsWith('/BGS_020.webp'), 'Minion type badge with its portrait');
+check(badges[1].text.endsWith('Мурлоки') && badges[1].art.endsWith('/BGS_020.webp') && badges[1].href.endsWith('?type=murloc'), 'Minion type badge with its portrait links to its build landing page');
 const layers = await card.locator('.hs-bgg-m').first().evaluate(el => ({
 	taunt: getComputedStyle(el, '::before').backgroundImage,
 	frame: getComputedStyle(el.querySelector('.hs-bgg-m__frame')).backgroundImage,
@@ -169,8 +183,11 @@ check(await page.locator('.hs-bgg-card').count() === 10, 'Reset returns the whol
 await page.locator('.hs-bgg-head').scrollIntoViewIfNeeded();
 await page.screenshot({ path: `${shots}/view-feed-1440.png` });
 
-// Keyboard: a focused minion shows its card; the button opens the game page.
+// Keyboard: Tab moves from the hero name through the clickable build badge to the first minion and shows its card.
 await page.locator('.hs-bgg-card').first().locator('.hs-bgg-card__name a').focus();
+await page.keyboard.press('Tab');
+await page.waitForFunction(() => Boolean(document.activeElement?.closest('.hs-bgg-badge--tribe')));
+check(true, 'Keyboard Tab reaches the clickable minion-type badge');
 await page.keyboard.press('Tab');
 await page.waitForFunction(() => document.activeElement?.classList.contains('hs-bgg-m__hit') && !document.querySelector('.hs-bgg-preview').hidden);
 check(true, 'Keyboard focus on a minion shows its card');
@@ -186,6 +203,7 @@ check(gameHead.marker && gameHead.canonical.length === 1 && gameHead.canonical[0
 check(gameHead.ogTitle.startsWith('Грибомант Флургл') && gameHead.ogDescription.startsWith('Партия на Полях сражений'), 'Social title and description of the game page');
 check((await page.locator('meta[property="og:image"]').getAttribute('content')) === `${base}/battleground/games/${fixture.first.slice(0, 8)}/share/`, 'Game page shares its picture');
 check(await page.locator('.hs-bgg-actions .hs-bgg-button--quiet').count() === 1, 'Game page offers the picture download');
+check(await page.locator('.hs-bgg-head .hs-bgg-badge--hero a[href*="?hero=TB_BaconShop_HERO_55"]').count() === 1 && await page.locator('.hs-bgg-head .hs-bgg-badge--tribe a[href*="?type=murloc"]').count() === 1, 'Game page header links to the hero and build landing pages');
 check(await page.locator('.hs-bgg-offered .hs-bgg-offer').count() === 4 && await page.locator('.hs-bgg-offer.is-chosen').count() === 1, 'Heroes offered at the start, the chosen one marked');
 check(await page.locator('.hs-bgg-power').count() === 1 && (await page.locator('.hs-bgg-chart').filter({ hasText: 'Сила героя по ходам' }).locator('.hs-bgg-cols li').count()) === 14, 'Hero power chart with a column per turn');
 check((await page.locator('.hs-bgg-figures').textContent()).includes('Тройки') && (await page.locator('.hs-bgg-figures').textContent()).includes('Убито существ соперников'), 'Triples and kills figures');

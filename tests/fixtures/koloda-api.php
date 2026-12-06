@@ -94,7 +94,7 @@ foreach (['/v1/battlegrounds/matches', '/v1/battlegrounds/matches/ba83a873-08af-
         check(!is_wp_error($probe), 'Match archive routes are readable');
     }
 }
-foreach (['/v1/battlegrounds/timewarped', '/v1/battlegrounds/timewarped/slices'] as $allowed) {
+foreach (['/v1/battlegrounds/timewarped', '/v1/battlegrounds/timewarped/slices', '/v1/battlegrounds/heroes/stats', '/v1/battlegrounds/heroes/stats/slices'] as $allowed) {
     if ($scenario === 'success') {
         $probe = Manacost_Koloda_API::get($allowed, ['mmr' => 'TOP_50_PERCENT', 'period' => 'LAST_7_DAYS'], 300);
         check(!is_wp_error($probe), 'Timewarped statistics routes are readable');
@@ -103,6 +103,7 @@ foreach (['/v1/battlegrounds/timewarped', '/v1/battlegrounds/timewarped/slices']
 if ($scenario === 'invalid_path') {
     check(is_wp_error(Manacost_Koloda_API::get('/v1/battlegrounds/matches/ba83a873-08af-4f1a-adba-b77182c76f73/replay')), 'Binary replay is not a JSON route');
     check(is_wp_error(Manacost_Koloda_API::get('/v1/battlegrounds/timewarped/126235')), 'Only the timewarped list and slices are readable');
+    check(is_wp_error(Manacost_Koloda_API::get('/v1/battlegrounds/heroes/stats/134502')) && is_wp_error(Manacost_Koloda_API::get('/v1/battlegrounds/heroes/statsx')), 'Only the hero statistics list and slices are readable');
 }
 if ($scenario === 'success') {
     Manacost_Koloda_API::get('/api/v1/cards', ['page' => 7], 300);

@@ -5,11 +5,15 @@
 - `/battleground/games/` — a heading band like the site's category pages (breadcrumbs, title,
   one line, number of games and last update over Battlegrounds art), filters by hero (a
   dropdown with portraits), minion type and rating (plain links `?hero=…&type=…&rating=…`
-  with counts; filtered selections are `noindex, follow` with the canonical on the feed),
-  and game cards: hero with rating and minion type badges, the final board on a transparent
-  background, the chronomal picks, «Скачать картинку» and the way to the game page. Ten
-  games per page (`/page/N/`, `noindex, follow`).
-- `/battleground/games/{first 8 characters of the review id}/` — the game page: jump links,
+  with counts), game cards (hero with rating and clickable minion-type badges, final board on a
+  transparent background, chronomal picks, «Скачать картинку» and the way to the game page) and
+  a visible builds summary (`#meta`). Ten games per page (`/page/N/`, `noindex, follow`).
+- Landing pages (indexable, self-canonical, listed in `/sitemap-bg-games.xml` and advertised in
+  public `robots.txt`): `/battleground/games/`, minion-type build pages (`?type=…` with at
+  least 3 games) and named hero pages (`?hero=…` with at least 3 games). Combined filters,
+  rating filters, deeper pages and game pages stay `noindex, follow`.
+- `/battleground/games/{first 8 characters of the review id}/` — the game page: heading band
+  with links to the hero and build landing pages when they qualify, jump links,
   the picture download, the final board, chronomal picks as rendered cards, «Статистика
   партии» (rating change, final strength, purchases, rerolls, best streak, triples, enemy
   minions killed, tavern freezes, the heroes offered at the start and up to five charts with
@@ -21,6 +25,11 @@
 - `/battleground/games/{id}/share/` — the share picture (1200×630 JPEG): hero, rating,
   minion type, the final board drawn from the same sprites, chronomal picks and the page
   address. It is the `og:image` of the game page.
+- `/sitemap-bg-games.xml` — XML sitemap of the feed, qualifying build pages and qualifying
+  named hero pages (`parse_request` priority 2; `Manacost_Domain_Mirror` 301-redirects mirror
+  requests to `.ru` and strips `Sitemap:` from mirror `robots.txt`). When new games are
+  imported, `HS_BG_Games_Sitemap::notify()` queues newly qualified landing URLs (or a daily
+  refresh of all landings) into IndexPilot's IndexNow queue (`hs_bg_games_indexnow`, non-autoloaded).
 
 Hover or keyboard focus on a minion, chronomal card or purchase shows its rendered card;
 a click or tap opens it in the site lightbox (`hs_manacost_lightbox_should_enqueue`
