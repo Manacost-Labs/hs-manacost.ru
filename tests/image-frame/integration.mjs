@@ -37,6 +37,7 @@ check(!has(before, 'images', 'icon', 'hs-img-full') && !has(before, 'images', 'o
 check(has(before, 'images', 'linked', 'hs-img-probe') && !before.images.linked.includes('[crossorigin]'), `before: a picture pasted by URL goes to the browser probe, without CORS on this host (${before.images.linked})`);
 check(has(before, 'images', 'youtube', 'hs-video-frame'), `before: the YouTube player is marked (${before.images.youtube})`);
 check(before.video === true, 'before: the [video] shortcode rendered');
+check(has(before, 'images', 'cdn-gif', 'hs-img-probe') && !before.images['cdn-gif'].includes('[crossorigin]'), `before (WP-CLI, no frame.js): the CDN GIF is probed without CORS (${before.images['cdn-gif']})`);
 for (const name of ['card', 'inline', 'external-shortcode']) {
   const classes = before.images[name] || '';
   check(name in before.images && !classes.includes('hs-img-probe') && !classes.includes('hs-img-full') && !classes.includes('[crossorigin]'), `before: ${name} is never marked (${classes})`);
@@ -61,6 +62,9 @@ try {
     const page = await context.newPage();
     // The YouTube player is not needed: only its frame is checked.
     await page.route(/youtube\.com|ytimg\.com|googlevideo\.com/, route => route.abort());
+    // Blizzard's CDN, answered locally the way it answers live: with Access-Control-Allow-Origin: *.
+    await page.route(/bnetcmsus-a\.akamaihd\.net/, route => route.fulfill({ status: 200, contentType: 'image/gif', headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=1291' }, body: readFileSync('tests/image-frame/fixtures/clip.gif') }));
+    const served = await (await page.request.get(article)).text();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(article, { waitUntil: 'load' });
@@ -74,7 +78,8 @@ try {
     await page.waitForFunction(id => {
       const image = document.querySelector(`img.wp-image-${id}`);
       const linked = document.querySelector('[data-hs-fixture="linked"]');
-      return image && !image.classList.contains('hs-img-probe') && linked && !linked.classList.contains('hs-img-probe');
+      const cdn = document.querySelector('[data-hs-fixture="cdn-gif"]');
+      return image && !image.classList.contains('hs-img-probe') && linked && !linked.classList.contains('hs-img-probe') && cdn && !cdn.classList.contains('hs-img-probe');
     }, ids.plain, { timeout: 30000 });
 
     const state = await page.evaluate(ids => {
@@ -106,6 +111,8 @@ try {
       const frame = element => element ? (({ borderTopLeftRadius, boxShadow }) => ({ radius: borderTopLeftRadius, shadow: boxShadow }))(getComputedStyle(element)) : null;
       result.linked = { classes: [...document.querySelector('[data-hs-fixture="linked"]').classList] };
       result.components = ['card', 'inline'].map(name => frame(document.querySelector(`[data-hs-fixture="${name}"]`)));
+      const cdn = document.querySelector('[data-hs-fixture="cdn-gif"]');
+      result.cdn = { classes: [...cdn.classList], crossorigin: cdn.getAttribute('crossorigin'), retried: cdn.hasAttribute('data-hs-frame-retried') };
       result.videoFrame = frame(document.querySelector('.td-post-content .wp-video'));
       result.youtubeFrame = frame(document.querySelector('[data-hs-fixture="youtube"]'));
       return result;
@@ -133,6 +140,8 @@ try {
     check(state.icon.shadow === 'none' && state.optout.shadow === 'none', at('icon and opt-out untouched'));
     check(state.linked.classes.includes('hs-img-full'), at(`a picture pasted by URL is framed once it proves opaque (${state.linked.classes})`));
     check(state.components.every(box => box && box.shadow === 'none'), at(`article card and inline picture keep their own look (${JSON.stringify(state.components)})`));
+    check(/<img[^>]*data-hs-fixture="cdn-gif"[^>]*crossorigin="anonymous"|<img[^>]*crossorigin="anonymous"[^>]*data-hs-fixture="cdn-gif"/.test(served), at('the article page asks Blizzard\'s CDN in CORS mode'));
+    check(state.cdn.classes.includes('hs-img-full') && state.cdn.crossorigin === 'anonymous' && !state.cdn.retried, at(`the CDN GIF is read and framed (${JSON.stringify(state.cdn)})`));
     for (const [name, box] of [['video', state.videoFrame], ['youtube', state.youtubeFrame]]) {
       check(box && box.radius === '6px' && box.shadow === 'rgba(0, 0, 0, 0.9) 5px 5px 18px 0px', at(`${name} player framed (${JSON.stringify(box)})`));
     }

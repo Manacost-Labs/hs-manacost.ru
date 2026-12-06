@@ -52,18 +52,19 @@ final class HS_Article_Image_Frame {
 		'vk.com'               => '#^/video_ext\.php#',
 		'vk.ru'                => '#^/video_ext\.php#',
 		'vkvideo.ru'           => '#^/video_ext\.php#',
-		'rutube.ru'            => '#^/play/embed/#',
+		'rutube.ru'            => '#^/(?:play|video)/embed/#',
 	);
 
 	/**
 	 * Classes authors' pictures carry in article text: alignment, size, the media-library ID, the
-	 * image panel's share and phone choices (hs-article-images), Newspaper's td-modal-image and the
-	 * picture layouts of archived guides (hs-old-guide-layout). A picture with any other class is a
+	 * image panel's share and phone choices (hs-article-images), Newspaper's td-modal-image (and its
+	 * td-animation-stack-type* that old articles saved from copied page HTML) and the picture
+	 * layouts of archived guides (hs-old-guide-layout). A picture with any other class is a
 	 * component stored as HTML in the text (article cards, inline images, page promos, guide icons
 	 * and separators, pasted embeds, emoji) or opted out (no-shadow, no-border) and is never framed.
 	 * Measured on 38 280 pictures of 1 500 published articles (2026-12-06).
 	 */
-	private const EDITOR_CLASSES = '/^(?:align(?:left|right|center|none)|size-[\w-]+|wp-image-\d+|hs-img-(?:w\d+|m-[a-z]+|noframe)|td-modal-image|hsog-(?:center-img|banner|subbanner|float-left|float-right|matchup|deck-img|hint-img|clear))$/';
+	private const EDITOR_CLASSES = '/^(?:align(?:left|right|center|none)|size-[\w-]+|wp-image-\d+|hs-img-(?:w\d+|m-(?:keep|stack))|td-modal-image|td-animation-stack-type\d+-\d+|hsog-(?:center-img|banner|subbanner|float-left|float-right|matchup|deck-img|hint-img|clear))$/';
 
 	/** Formats that can carry transparency; JPEG cannot, so it is always a full picture. */
 	public const ALPHA_MIMES = array( 'image/png', 'image/webp', 'image/gif', 'image/avif' );
@@ -158,9 +159,9 @@ final class HS_Article_Image_Frame {
 		if ( ! is_string( $content ) || ( false === stripos( $content, '<img' ) && false === stripos( $content, '<iframe' ) ) ) {
 			return $content;
 		}
-		// A tag written inside a quoted shortcode attribute is not markup; rewriting it would break
-		// the shortcode. Such text keeps no frame rather than risk it.
-		if ( 1 === preg_match( '/\[[a-z0-9_-]+\b[^\]]*["\'][^"\'\]]*<(?:img|iframe)\b/i', $content ) ) {
+		// A tag written inside a shortcode attribute is not markup; rewriting it would break the
+		// shortcode. Such text keeps no frame rather than risk it.
+		if ( self::has_tag_in_shortcode_attributes( $content ) ) {
 			return $content;
 		}
 		// CORS is asked for only where frame.js can fall back if it fails (not in feeds, REST or PDFs).
@@ -334,7 +335,7 @@ final class HS_Article_Image_Frame {
 	 */
 	public static function has_media( string $content ): bool {
 		foreach ( array( '<img', '[video', '<video', '<iframe', 'youtube.com/', 'youtu.be/' ) as $marker ) {
-			if ( str_contains( $content, $marker ) ) {
+			if ( false !== stripos( $content, $marker ) ) {
 				return true;
 			}
 		}
@@ -483,6 +484,25 @@ final class HS_Article_Image_Frame {
 		$height = self::dimension( $tag, 'height' );
 
 		return ( 0 === $width || $width >= self::MIN_WIDTH ) && ( 0 === $height || $height >= self::MIN_HEIGHT );
+	}
+
+	/**
+	 * Whether a registered shortcode's opening tag carries an <img> or <iframe> in its attributes.
+	 * Bracketed text that is not a shortcode («[UPD 2026: …») does not count.
+	 *
+	 * @param string $content Post content.
+	 */
+	private static function has_tag_in_shortcode_attributes( string $content ): bool {
+		if ( ! preg_match_all( '/\[([a-z0-9_-]+)\b([^\]]*)\]/i', $content, $openings, PREG_SET_ORDER ) ) {
+			return false;
+		}
+		foreach ( $openings as $opening ) {
+			if ( 1 === preg_match( '/<(?:img|iframe)\b/i', $opening[2] ) && shortcode_exists( $opening[1] ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

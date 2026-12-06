@@ -145,6 +145,8 @@ $hs_frame_content = implode(
 		'<div class="hs-article-card"><img data-hs-fixture="card" class="hs-article-card__image" src="' . esc_url( wp_get_attachment_url( $hs_frame_ids['screenshot'] ) ) . '" alt="" width="640" height="360" /></div>',
 		'Значок <img data-hs-fixture="inline" class="hs-inline-image" src="' . esc_url( wp_get_attachment_url( $hs_frame_ids['screenshot'] ) ) . '" alt="" /> в строке.',
 		'[hs_frame_external]',
+		'GIF с CDN Blizzard: страница статьи запрашивает его в режиме CORS.',
+		'<img data-hs-fixture="cdn-gif" class="aligncenter" src="https://bnetcmsus-a.akamaihd.net/cms/content_entry_media/hs-frame-fixture.gif" alt="GIF" />',
 		'Видео из медиатеки и ролик YouTube.',
 		'[video width="640" height="360" mp4="' . esc_url( home_url( '/wp-content/uploads/hs-frame-missing.mp4' ) ) . '"][/video]',
 		'<iframe data-hs-fixture="youtube" src="https://www.youtube.com/embed/k4iTRXKT26I" width="676" height="380" allowfullscreen="allowfullscreen"></iframe>',

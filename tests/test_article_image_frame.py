@@ -131,6 +131,7 @@ function wp_basename($path) { return basename($path); }
 function wp_strip_all_tags($text) { return strip_tags($text); }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_script_is($handle, $list = 'enqueued') { return $GLOBALS['script_enqueued'] ?? true; }
+function shortcode_exists($tag) { return in_array($tag, $GLOBALS['shortcodes'] ?? ['spoiler', 'caption', 'hs_card', 'su_spoiler'], true); }
 function is_singular() { return $GLOBALS['singular']; }
 function get_queried_object() { return $GLOBALS['queried']; }
 function plugins_url($path, $file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/' . $path; }
@@ -268,6 +269,7 @@ class ArticleImageFrameTest(unittest.TestCase):
             "guide_separator": ('<img class="hsog-sep wp-image-1" src="s.jpg" width="696" height="120" />', "the_content", 1),
             "no_shadow": ('<img class="aligncenter wp-image-1 no-shadow" src="n.jpg" width="760" height="380" />', "the_content", 1),
             "emoji": ('<img class="emoji wp-image-1" src="e.jpg" width="760" height="380" />', "the_content", 1),
+            "unknown_panel_class": ('<img class="hs-img-avatar wp-image-1" src="a.jpg" width="760" height="380" />', "the_content", 1),
         }
         out = self.mark(cases, {1: "image/jpeg"})
         for name, case in cases.items():
@@ -278,6 +280,8 @@ class ArticleImageFrameTest(unittest.TestCase):
             "modal": ('<img class="td-modal-image aligncenter wp-image-1 size-full" src="m.jpg" width="760" height="380" />', "the_content", 1),
             "guide_picture": ('<img class="hsog-center-img hsog-clear wp-image-1" src="g.jpg" width="696" height="392" />', "the_content", 1),
             "panel_share": ('<img class="alignleft wp-image-1 size-full hs-img-w50 hs-img-m-keep" src="p.jpg" width="760" height="380" />', "the_content", 1),
+            # Newspaper's animation class, saved into old articles from copied page HTML.
+            "copied_newspaper": ('<img class="td-animation-stack-type0-2 aligncenter wp-image-1 td-modal-image" src="o.jpg" width="760" height="380" />', "the_content", 1),
         }
         out = self.mark(cases, {1: "image/jpeg"})
         for name in cases:
@@ -551,6 +555,7 @@ class ArticleImageFrameTest(unittest.TestCase):
                 '<iframe src="https://vk.com/widget_community.php?gid=1" width="300" height="400"></iframe>',
                 '<iframe src="https://www.youtube.com/watch?v=k4iTRXKT26I" width="676" height="380"></iframe>',
                 '<iframe src="https://rutube.ru/play/embed/abc" width="676" height="380"></iframe>',
+                '<iframe src="https://rutube.ru/video/embed/123" width="676" height="380"></iframe>',
             ]
         )
         result = self.run_php(
@@ -560,12 +565,12 @@ class ArticleImageFrameTest(unittest.TestCase):
                 'lines' => explode("\n", $out),
                 'plain' => HS_Article_Image_Frame::mark_author_media('<p>Без картинок</p>'),
                 'odd' => HS_Article_Image_Frame::mark_author_media(42),
-                'media' => array_map(fn ($c) => HS_Article_Image_Frame::has_media($c), ['<p>x</p>', '<img src="a.png">', '[video mp4="a.mp4"]', 'https://youtu.be/abc', '<iframe src="x">']),
+                'media' => array_map(fn ($c) => HS_Article_Image_Frame::has_media($c), ['<p>x</p>', '<img src="a.png">', '[video mp4="a.mp4"]', 'https://youtu.be/abc', '<iframe src="x">', '<P><IMG SRC="a.png"></P>']),
             ]);
             """
         )
         lines = result["lines"]
-        gif, jpg, icon, library, data, relative, smiley, kept, credentials, youtube, vk, vkvideo, twitch, shortcode, card, inline, promo, modal, upper, vk_widget, youtube_page, rutube = lines
+        gif, jpg, icon, library, data, relative, smiley, kept, credentials, youtube, vk, vkvideo, twitch, shortcode, card, inline, promo, modal, upper, vk_widget, youtube_page, rutube, rutube_old = lines
         self.assertIn("hs-img-probe", self.classes(gif))
         self.assertIn('crossorigin="anonymous"', gif, "Blizzard's CDN is read in CORS mode")
         self.assertIn("hs-img-probe", self.classes(jpg))
@@ -586,24 +591,35 @@ class ArticleImageFrameTest(unittest.TestCase):
         self.assertNotIn("hs-video-frame", vk_widget, "a VK widget is not a video")
         self.assertNotIn("hs-video-frame", youtube_page, "a YouTube page is not the player")
         self.assertIn("hs-video-frame", rutube)
+        self.assertIn("hs-video-frame", rutube_old, "old Rutube embed addresses are players too")
         self.assertEqual(result["plain"], "<p>Без картинок</p>")
         self.assertEqual(result["odd"], 42)
-        self.assertEqual(result["media"], [False, True, True, True, True])
+        self.assertEqual(result["media"], [False, True, True, True, True, True], "upper-case markup loads the frame too")
 
     def test_cors_only_where_the_probe_runs_and_quoted_tags_are_left_alone(self) -> None:
         gif = '<img src="https://bnetcmsus-a.akamaihd.net/cms/content_entry_media/A.gif" alt="" />'
         quoted = '[spoiler title="<img src=\'https://bnetcmsus-a.akamaihd.net/a.gif\'>"]' + gif + '[/spoiler]'
+        unquoted = '[spoiler title=<img src=https://bnetcmsus-a.akamaihd.net/a.gif>]' + gif + '[/spoiler]'
+        # Bracketed text that is not a shortcode must not switch the frame off for the article.
+        note = '<p>[UPD 2026: колода обновлена</p><p><a href="https://example.com/">' + gif + '</a></p>'
         result = self.run_php(
             f"""
             $GLOBALS['script_enqueued'] = false;
             $feed = HS_Article_Image_Frame::mark_author_media({json.dumps(gif)});
             $GLOBALS['script_enqueued'] = true;
-            echo json_encode(['feed' => $feed, 'quoted' => HS_Article_Image_Frame::mark_author_media({json.dumps(quoted)})]);
+            echo json_encode([
+                'feed' => $feed,
+                'quoted' => HS_Article_Image_Frame::mark_author_media({json.dumps(quoted)}),
+                'unquoted' => HS_Article_Image_Frame::mark_author_media({json.dumps(unquoted)}),
+                'note' => HS_Article_Image_Frame::mark_author_media({json.dumps(note)}),
+            ]);
             """
         )
         self.assertIn("hs-img-probe", result["feed"])
         self.assertNotIn("crossorigin", result["feed"], "no CORS where frame.js cannot fall back (feeds, REST, PDFs)")
         self.assertEqual(result["quoted"], quoted, "a tag inside a quoted shortcode attribute is not rewritten")
+        self.assertEqual(result["unquoted"], unquoted, "nor inside an unquoted one")
+        self.assertIn("hs-img-probe", result["note"], "an unclosed bracket in text is not a shortcode")
 
     def test_stylesheet_keeps_the_reference_geometry(self) -> None:
         css = (ASSETS / "frame.css").read_text(encoding="utf-8")
