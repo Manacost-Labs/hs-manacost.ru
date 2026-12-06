@@ -270,6 +270,8 @@ class ArticleImageFrameTest(unittest.TestCase):
             "no_shadow": ('<img class="aligncenter wp-image-1 no-shadow" src="n.jpg" width="760" height="380" />', "the_content", 1),
             "emoji": ('<img class="emoji wp-image-1" src="e.jpg" width="760" height="380" />', "the_content", 1),
             "unknown_panel_class": ('<img class="hs-img-avatar wp-image-1" src="a.jpg" width="760" height="380" />', "the_content", 1),
+            "unknown_phone_class": ('<img class="hs-img-m-foo wp-image-1" src="a.jpg" width="760" height="380" />', "the_content", 1),
+            "bare_animation_class": ('<img class="td-animation-stack wp-image-1" src="a.jpg" width="760" height="380" />', "the_content", 1),
         }
         out = self.mark(cases, {1: "image/jpeg"})
         for name, case in cases.items():
@@ -600,8 +602,13 @@ class ArticleImageFrameTest(unittest.TestCase):
         gif = '<img src="https://bnetcmsus-a.akamaihd.net/cms/content_entry_media/A.gif" alt="" />'
         quoted = '[spoiler title="<img src=\'https://bnetcmsus-a.akamaihd.net/a.gif\'>"]' + gif + '[/spoiler]'
         unquoted = '[spoiler title=<img src=https://bnetcmsus-a.akamaihd.net/a.gif>]' + gif + '[/spoiler]'
-        # Bracketed text that is not a shortcode must not switch the frame off for the article.
-        note = '<p>[UPD 2026: колода обновлена</p><p><a href="https://example.com/">' + gif + '</a></p>'
+        player = '[spoiler title="<iframe src=https://www.youtube.com/embed/x>"]' + gif + '[/spoiler]'
+        # Bracketed text that is not a shortcode must not switch the frame off for the article,
+        # also when a real shortcode follows it, or when it closes after a picture.
+        note = '<p>[UPD 2026: колода обновлена</p><p><a href="https://example.com/">' + gif + '</a></p><p>[hs_card id="1"]</p>'
+        closed_note = '<p>[UPD 2026: ' + gif + ']</p>'
+        # ...and must not hide a real shortcode with a tag in its attributes (ASCII: compared as is).
+        swallowed = '<p>[UPD 2026: deck updated</p>' + quoted
         result = self.run_php(
             f"""
             $GLOBALS['script_enqueued'] = false;
@@ -612,6 +619,9 @@ class ArticleImageFrameTest(unittest.TestCase):
                 'quoted' => HS_Article_Image_Frame::mark_author_media({json.dumps(quoted)}),
                 'unquoted' => HS_Article_Image_Frame::mark_author_media({json.dumps(unquoted)}),
                 'note' => HS_Article_Image_Frame::mark_author_media({json.dumps(note)}),
+                'closed_note' => HS_Article_Image_Frame::mark_author_media({json.dumps(closed_note)}),
+                'swallowed' => HS_Article_Image_Frame::mark_author_media({json.dumps(swallowed)}),
+                'player' => HS_Article_Image_Frame::mark_author_media({json.dumps(player)}),
             ]);
             """
         )
@@ -620,6 +630,9 @@ class ArticleImageFrameTest(unittest.TestCase):
         self.assertEqual(result["quoted"], quoted, "a tag inside a quoted shortcode attribute is not rewritten")
         self.assertEqual(result["unquoted"], unquoted, "nor inside an unquoted one")
         self.assertIn("hs-img-probe", result["note"], "an unclosed bracket in text is not a shortcode")
+        self.assertIn("hs-img-probe", result["closed_note"], "bracketed text with a picture is not a registered shortcode")
+        self.assertEqual(result["swallowed"], swallowed, "unclosed text before a real shortcode must not hide its attributes")
+        self.assertEqual(result["player"], player, "an iframe in an attribute counts too")
 
     def test_stylesheet_keeps_the_reference_geometry(self) -> None:
         css = (ASSETS / "frame.css").read_text(encoding="utf-8")

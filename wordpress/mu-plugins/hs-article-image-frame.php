@@ -493,7 +493,8 @@ final class HS_Article_Image_Frame {
 	 * @param string $content Post content.
 	 */
 	private static function has_tag_in_shortcode_attributes( string $content ): bool {
-		if ( ! preg_match_all( '/\[([a-z0-9_-]+)\b([^\]]*)\]/i', $content, $openings, PREG_SET_ORDER ) ) {
+		// The attributes stop at «[»: unclosed bracketed text must not swallow the next real shortcode.
+		if ( ! preg_match_all( '/\[([a-z0-9_-]++)(?![\w-])([^\[\]]*+)\]/i', $content, $openings, PREG_SET_ORDER ) ) {
 			return false;
 		}
 		foreach ( $openings as $opening ) {
