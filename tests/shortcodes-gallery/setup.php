@@ -216,18 +216,49 @@ $mcs_block_image = mcs_gallery_fixture_image( 'w-logo-blue.png', 'mcs-embargo-bl
 wp_update_post(
 	array(
 		'ID'           => $mcs_block,
-		'post_content' => "<!-- wp:paragraph --><p>Открытая часть.</p><!-- /wp:paragraph -->\n\n"
+		// Slashed like the block editor's request: wp_update_post() unslashes, the stored \u0022 stays.
+		'post_content' => wp_slash(
+			"<!-- wp:paragraph --><p>Открытая часть.</p><!-- /wp:paragraph -->\n\n"
 			. '<!-- wp:svl/locker ' . serialize_block_attributes(
 				array(
 					'code'    => 'secret',
 					'content' => '[hs_deck_copy code="AAECAZ8FBlockSecret"] ' . mcs_gallery_fixture_img( $mcs_block_image ),
 				)
-			) . ' /-->',
+			) . ' /-->'
+		),
 	)
 );
 $mcs_secrets['files'][] = 'mcs-embargo-block';
 $mcs_secrets['ids'][]   = $mcs_block_image;
 $mcs_secrets['texts'][] = 'AAECAZ8FBlockSecret';
+
+// A restricted wrapper around the lock: its text before the lock is not public either.
+$mcs_wrapped = wp_insert_post(
+	array(
+		'post_title'   => 'Закрытый гайд в обёртке',
+		'post_status'  => 'publish',
+		'post_author'  => $mcs_owner,
+		'post_content' => "Открытая часть.\n\n[su_private]Только для редакции [hs_deck_copy code=\"AAECAZ8FPrivateSecret\"]\n\n"
+			. "[vip_locker code=\"secret\"]Платное.[/vip_locker][/su_private]",
+	)
+);
+// A closed wrapper with a lone restricted tag inside, and a closing tag in another case: WordPress
+// pairing rules that a strip-and-pair approach would get wrong. The deck codes must stay hidden.
+$mcs_nested = wp_insert_post(
+	array(
+		'post_title'   => 'Обёртка с вложенным тегом',
+		'post_status'  => 'publish',
+		'post_author'  => $mcs_owner,
+		'post_content' => "Открыто.\n\n[su_private]Скрыто [hs_deck_copy code=\"AAECAZ8FNestedSecret\"] [access] ещё[/su_private] Открыто дальше.\n\n"
+			. "[su_private]Тоже [hs_deck_copy code=\"AAECAZ8FCaseSecret\"] [/SU_PRIVATE] скрыто[/su_private]",
+	)
+);
+$mcs_secrets['texts'][] = 'AAECAZ8FNestedSecret';
+$mcs_secrets['texts'][] = 'AAECAZ8FCaseSecret';
+
+// The deck code is the secret: post lists (tagDiv blocks) show the excerpt of this published post,
+// which strips shortcodes but keeps plain text, exactly as the public site does.
+$mcs_secrets['texts'][] = 'AAECAZ8FPrivateSecret';
 
 // The newest deck is in the hidden pool: neither its code nor its text may become an example.
 if ( post_type_exists( 'hs_deck' ) ) {

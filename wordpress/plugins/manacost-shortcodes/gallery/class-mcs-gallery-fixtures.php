@@ -19,7 +19,7 @@ defined( 'ABSPATH' ) || exit;
 final class MCS_Gallery_Fixtures {
 
 	private const CACHE_GROUP = 'mcs_gallery';
-	private const CACHE_KEY   = 'fixtures_v2';
+	private const CACHE_KEY   = 'fixtures_v3';
 	private const CACHE_TTL   = 600;
 
 	/** Published items scanned for real usages. */
@@ -477,9 +477,13 @@ final class MCS_Gallery_Fixtures {
 		foreach ( self::RESTRICTED_SU as $id ) {
 			$restricted[] = $prefix . $id;
 		}
-		$restricted = array_values( array_filter( $restricted, 'shortcode_exists' ) );
-		if ( $restricted ) {
-			$text = (string) preg_replace( '/' . get_shortcode_regex( $restricted ) . '/s', '', $text );
+		// Everything from the first restricted wrapper on (access, members, private, conditional…) is not
+		// public either, closed or not: pairing it here like WordPress would mean following its rules for
+		// nesting, case and HTML comments. Cutting may drop some public text after a closed wrapper;
+		// nothing restricted can come back.
+		$openers = implode( '|', array_map( static fn( string $tag ): string => preg_quote( $tag, '/' ), $restricted ) );
+		if ( preg_match( '/\[(?:' . $openers . ')(?![\w-])/i', $text, $match, PREG_OFFSET_CAPTURE ) ) {
+			$text = substr( $text, 0, (int) $match[0][1] );
 		}
 		return $text;
 	}
