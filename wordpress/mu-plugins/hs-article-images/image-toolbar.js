@@ -157,12 +157,12 @@
 		});
 
 		[
-			['25', '¼', 'Четверть ширины текста'],
-			['33', '⅓', 'Треть ширины текста'],
-			['50', '½', 'Половина ширины текста'],
-			['75', '¾', 'Три четверти ширины текста (отдельной строкой)'],
-			['100', '100%', 'Во всю ширину текста (отдельной строкой)'],
-			['', 'px', 'Исходный размер — пиксели, как при вставке']
+			['25', '¼', '¼ — четверть ширины текста'],
+			['33', '⅓', '⅓ — треть ширины текста'],
+			['50', '½', '½ — половина ширины текста'],
+			['75', '¾', '¾ — три четверти ширины текста, отдельной строкой'],
+			['100', '100%', '100% — во всю ширину текста, отдельной строкой'],
+			['', 'px', 'px — исходный размер в пикселях, как при вставке']
 		].forEach(function (item) {
 			editor.addButton('hs_img_w' + (item[0] || 'px'), {
 				text: item[1],
@@ -178,8 +178,9 @@
 		});
 
 		[
-			[true, 'dashicons-smartphone', 'как на ПК', 'На телефоне — как на компьютере: рядом с текстом или в ряд'],
-			[false, 'dashicons-smartphone', 'крупнее', 'На телефоне — отдельной строкой и крупнее']
+			// The visible text starts each tooltip: TinyMCE makes the tooltip the button's accessible name.
+			[true, 'dashicons-smartphone', 'как на ПК', 'Телефон: как на ПК — рядом с текстом или в ряд, как на компьютере'],
+			[false, 'dashicons-smartphone', 'крупнее', 'Телефон: крупнее — отдельной строкой или по две в ряд']
 		].forEach(function (item) {
 			editor.addButton('hs_img_phone_' + (item[0] ? 'keep' : 'stack'), {
 				icon: 'dashicon ' + item[1],
@@ -221,12 +222,22 @@
 			if (toolbar && isOwnImage(event.element)) event.toolbar = toolbar;
 		});
 
-		// Dragging a corner sets pixels; a share of the column would silently win over them.
-		editor.on('ObjectResized', function (event) {
+		/*
+		 * Dragging a corner sets pixels; a share of the column would silently win over them. The share goes
+		 * when the drag starts: the picture keeps its shown size in pixels, the outline follows the mouse, and
+		 * the change belongs to the resize's own undo step (TinyMCE records it on ObjectResized).
+		 */
+		editor.on('ObjectResizeStart', function (event) {
 			var img = event.target;
 			if (!img || img.nodeName !== 'IMG' || !size(img)) return;
+			if (event.width && event.height) {
+				img.setAttribute('width', Math.round(event.width));
+				img.setAttribute('height', Math.round(event.height));
+			}
 			setClass(img, SIZE_RE, '');
-			editor.nodeChanged();
+			Array.prototype.forEach.call(editor.getBody().querySelectorAll('.mce-clonedresizable'), function (ghost) {
+				setClass(ghost, SIZE_RE, '');
+			});
 		});
 	});
 })(window.tinymce);

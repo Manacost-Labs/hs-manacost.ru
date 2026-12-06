@@ -90,8 +90,15 @@ $cases = array(
 foreach ($cases as $html => $expected) {
     if (HS_Article_Images::uses_classes($html) !== $expected) { echo "FAIL $html\n"; exit(1); }
 }
+$sized = HS_Article_Images::image_sizes('<img class="alignleft hs-img-w33 wp-image-5" src="a.png" srcset="a.png 400w, b.png 214w" sizes="(max-width: 400px) 100vw, 400px" />');
+if (!str_contains($sized, 'sizes="(max-width: 767px) 67vw, 356px"')) { echo "FAIL sizes $sized\n"; exit(1); }
+$lazy = HS_Article_Images::image_sizes('<img class="hs-img-w100" srcset="x" sizes="auto, (max-width: 300px) 100vw, 300px" loading="lazy">');
+if (!str_contains($lazy, 'sizes="auto, (max-width: 767px) 100vw, 1068px"')) { echo "FAIL lazy sizes $lazy\n"; exit(1); }
+foreach (array('<img class="alignleft wp-image-5" srcset="x" sizes="(max-width: 400px) 100vw, 400px">', '<img class="hs-img-w25" src="a.png">', '<img alt="hs-img-w25" srcset="x" sizes="100vw">') as $same) {
+    if (HS_Article_Images::image_sizes($same) !== $same) { echo "FAIL untouched $same\n"; exit(1); }
+}
 if (HS_Article_Images::keep_stylesheet(array('/a.css')) !== array('/a.css', '/wp-content/mu-plugins/hs-article-images/images.css')) { echo "FAIL exclusions\n"; exit(1); }
-foreach (array('wp_enqueue_scripts', 'mce_external_plugins', 'mce_css', 'admin_enqueue_scripts', 'rocket_rucss_external_exclusions', 'perfmatters_rucss_excluded_stylesheets') as $hook) {
+foreach (array('wp_enqueue_scripts', 'mce_external_plugins', 'mce_css', 'wp_content_img_tag', 'admin_enqueue_scripts', 'rocket_rucss_external_exclusions', 'perfmatters_rucss_excluded_stylesheets') as $hook) {
     if (!in_array($hook, $GLOBALS['hooks'], true)) { echo "FAIL hook $hook\n"; exit(1); }
 }
 echo "PASS\n";
@@ -99,6 +106,11 @@ echo "PASS\n";
         result = subprocess.run(["php", "-r", script, "--", str(PHP)], capture_output=True, text=True, timeout=60)
         self.assertEqual("PASS", result.stdout.strip(), result.stdout + result.stderr)
         self.assertNotIn("Warning", result.stderr)
+
+    def test_panel_decisions(self):
+        # image-toolbar.js against a fake TinyMCE: place, size, phone defaults, captions, corner drag.
+        result = subprocess.run(["node", "tests/article-images/toolbar-logic.mjs"], cwd=ROOT, capture_output=True, text=True, timeout=60)
+        self.assertEqual("PASS", result.stdout.strip(), result.stdout + result.stderr)
 
     def test_editor_assets_stay_on_the_article_screens(self):
         self.assertIn("self::EDITOR_ID !== $editor_id", self.php)
@@ -117,8 +129,10 @@ echo "PASS\n";
     def test_archive_guide_contents_picture_stays_beside_the_list(self):
         guide = (ROOT / "wordpress/mu-plugins/hs-old-guide-layout/guide.css").read_text(encoding="utf-8")
         phone = guide[guide.index("@media (max-width: 560px)"):]
-        self.assertRegex(phone, r"\.hsog li \.hsog-float-right\s*\{[^}]*float:\s*right")
-        self.assertRegex(phone, r"\.hsog li \.hsog-float-left\s*\{[^}]*float:\s*left")
+        # Only contents items (links to #anchors); a card beside its description keeps its own row.
+        self.assertRegex(phone, r'\.hsog li:has\(a\[href\^="#"\]\) \.hsog-float-right\s*\{[^}]*float:\s*right')
+        self.assertRegex(phone, r'\.hsog li:has\(a\[href\^="#"\]\) \.hsog-float-left\s*\{[^}]*float:\s*left')
+        self.assertNotRegex(phone, r"\.hsog li \.hsog-float-")
 
     def test_integration_suite_is_wired(self):
         self.assertIn("bash ops/integration/article-images.sh", (ROOT / "Makefile").read_text(encoding="utf-8"))

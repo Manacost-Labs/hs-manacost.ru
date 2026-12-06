@@ -10,7 +10,7 @@ const fixture = JSON.parse(readFileSync('.artifacts/article-images/fixture.json'
 const base = `http://127.0.0.1:${env.WP_TEST_PORT}`;
 const shots = '.artifacts/article-images/screenshots';
 mkdirSync(shots, { recursive: true });
-const report = { errors: [], checks: [] };
+const report = { errors: [], checks: [], reopened: 0 };
 const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
 const near = (value, expected, slack = 2) => Math.abs(value - expected) <= slack;
 const password = process.env.WP_IMAGES_AUTHOR_PASSWORD;
@@ -20,12 +20,12 @@ const LABEL = {
 	center: 'По центру — отдельной строкой',
 	right: 'Справа — текст обтекает слева',
 	row: 'В ряд — с соседними картинками в одной строке',
-	w25: 'Четверть ширины текста',
-	w33: 'Треть ширины текста',
-	w100: 'Во всю ширину текста (отдельной строкой)',
-	px: 'Исходный размер — пиксели, как при вставке',
-	keep: 'На телефоне — как на компьютере: рядом с текстом или в ряд',
-	stack: 'На телефоне — отдельной строкой и крупнее',
+	w25: '¼ — четверть ширины текста',
+	w33: '⅓ — треть ширины текста',
+	w100: '100% — во всю ширину текста, отдельной строкой',
+	px: 'px — исходный размер в пикселях, как при вставке',
+	keep: 'Телефон: как на ПК — рядом с текстом или в ряд, как на компьютере',
+	stack: 'Телефон: крупнее — отдельной строкой или по две в ряд',
 };
 
 const browser = await chromium.launch({ headless: true });
@@ -61,14 +61,30 @@ const state = page => page.evaluate(() => {
 });
 const pressed = (page, key) => page.locator(`.hs-image-toolbar [aria-label="${LABEL[key]}"]`).evaluate(node => node.closest('.mce-btn').classList.contains('mce-active'));
 const disabled = (page, key) => page.locator(`.hs-image-toolbar [aria-label="${LABEL[key]}"]`).evaluate(node => node.closest('.mce-btn').classList.contains('mce-disabled'));
+/*
+ * WordPress hides an inline toolbar while the page scrolls or the editor resizes, and keeps it hidden when the
+ * selected picture has gone under the pinned editor toolbar (wordpress/plugin.js reposition()). A person then
+ * brings the picture into view and clicks it again; so does this helper, and the report counts it.
+ */
 async function press(page, key) {
-	await page.locator(`.hs-image-toolbar [aria-label="${LABEL[key]}"]`).click();
+	const button = page.locator(`.hs-image-toolbar [aria-label="${LABEL[key]}"]`);
+	if (!(await button.isVisible())) await button.waitFor({ state: 'visible', timeout: 2000 }).catch(() => {});
+	if (!(await button.isVisible())) {
+		report.reopened++;
+		await page.evaluate(() => {
+			const editor = tinymce.get('content');
+			editor.selection.getNode().scrollIntoView({ block: 'center' });
+			editor.nodeChanged();
+		});
+	}
+	await button.click();
 	await page.waitForTimeout(50);
 }
 
 try {
 	// ---------- Editor, computer ----------
 	const { context, page } = await openEditor(1440);
+	await page.evaluate(id => { window.hsWideId = id; }, fixture.pictures.wide.id);
 	const frame = page.frameLocator('#content_ifr');
 	const bar = page.locator('.hs-image-toolbar');
 
@@ -115,16 +131,53 @@ try {
 	await page.waitForTimeout(100);
 	check(/\baligncenter\b/.test((await state(page)).img), 'Enter on «По центру» centres the picture');
 
-	// Resizing by the corner keeps pixels: the share is dropped.
-	await page.evaluate(() => {
-		const editor = tinymce.get('content');
-		const img = editor.getBody().querySelector('img');
-		editor.fire('ObjectResized', { target: img, width: 320, height: 160 });
-	});
-	check(!/hs-img-w/.test(await frame.locator('img').nth(0).getAttribute('class')), 'Dragging a corner replaces the share with pixels');
-	await frame.locator('img').nth(0).click();
+	// Every visible label is part of the button's accessible name (WCAG 2.5.3).
+	const names = await bar.locator('.mce-btn').evaluateAll(nodes => nodes.map(node => [node.querySelector('.mce-txt')?.textContent.trim() || '', node.getAttribute('aria-label') || node.querySelector('button')?.getAttribute('aria-label') || '']));
+	check(names.every(([text, name]) => !text || name.includes(text)), `Visible labels are in the accessible names (${names.filter(([text]) => text).map(([text]) => text).join(', ')})`);
+
+	// A real corner drag: the share gives way to pixels as the drag starts, and it is one undo step.
+	const image0 = frame.locator('img').nth(0);
+	await image0.click();
+	const shownBefore = Math.round((await image0.boundingBox()).width);
+	await frame.locator('#mceResizeHandlese').waitFor({ state: 'visible' });
+	const handle = await frame.locator('#mceResizeHandlese').boundingBox();
+	await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+	await page.mouse.down();
+	for (let step = 1; step <= 8; step++) await page.mouse.move(handle.x + handle.width / 2 - step * 10, handle.y + handle.height / 2 - step * 5);
+	const ghost = await frame.locator('.mce-clonedresizable').evaluate(node => Math.round(node.getBoundingClientRect().width)).catch(() => null);
+	await page.mouse.up();
+	await page.waitForTimeout(100);
+	const resized = await image0.evaluate(node => ({ cls: node.className, width: Number(node.getAttribute('width')), shown: Math.round(node.getBoundingClientRect().width) }));
+	check(!/hs-img-w/.test(resized.cls) && resized.width < shownBefore && near(resized.shown, resized.width, 1), `Dragging a corner replaces the share with pixels (${shownBefore} → ${resized.width} px)`);
+	check(ghost !== null && ghost < shownBefore, `The outline follows the mouse during the drag (${ghost} px)`);
+	await page.evaluate(() => tinymce.get('content').undoManager.undo());
+	check(/\bhs-img-w25\b/.test(await image0.getAttribute('class')), 'Undo brings the share back');
+	await page.evaluate(() => tinymce.get('content').undoManager.redo());
+	check(!/hs-img-w/.test(await image0.getAttribute('class')), 'Redo takes it away again');
+	await image0.click();
 	await press(page, 'right');
 	await press(page, 'w25');
+
+	// WordPress's own «Изменить» dialog keeps the panel's classes, adding and removing a caption.
+	const dialogCaption = async text => {
+		await image0.click();
+		// The core «Изменить» button: its name depends on the admin language, its icon does not.
+		await page.locator('.hs-image-toolbar .mce-btn:has(.dashicons-edit)').click();
+		const modal = page.locator('.media-modal:visible');
+		await modal.locator('#image-details-caption').fill(text);
+		await modal.locator('.media-toolbar-primary .media-button').click();
+		await modal.waitFor({ state: 'hidden' });
+	};
+	await dialogCaption('Подпись из окна WordPress');
+	let dialog = await page.evaluate(() => {
+		const body = tinymce.get('content').getBody();
+		const dl = body.querySelector('dl.wp-caption:has(img.wp-image-' + window.hsWideId + ')');
+		return dl && { box: dl.className, img: dl.querySelector('img').className };
+	});
+	check(dialog && /\balignright\b/.test(dialog.box) && /\bhs-img-w25\b/.test(dialog.img) && !/align/.test(dialog.img), `A caption added in «Изменить» takes the place, the picture keeps its size (${JSON.stringify(dialog)})`);
+	await dialogCaption('');
+	dialog = await image0.evaluate(node => ({ cls: node.className, caption: !!node.closest('.wp-caption') }));
+	check(!dialog.caption && /\balignright\b/.test(dialog.cls) && /\bhs-img-w25\b/.test(dialog.cls), 'Removing the caption gives the place back to the picture with its size');
 
 	// The captioned picture: the place goes on the caption box, the size on the picture.
 	await frame.locator('.wp-caption img').click();
@@ -206,7 +259,8 @@ try {
 				blocks[block.dataset.block] = [...block.querySelectorAll('img, figure')].filter(n => n.tagName === 'FIGURE' || !n.closest('figure')).map(n => {
 					const r = n.getBoundingClientRect();
 					const inner = n.tagName === 'FIGURE' ? n.querySelector('img').getBoundingClientRect().width : r.width;
-					return { share: Math.round(r.width / col.width * 100), width: Math.round(r.width), inner: Math.round(inner), top: Math.round(r.top - col.top), float: getComputedStyle(n).float };
+					const img = n.tagName === 'FIGURE' ? n.querySelector('img') : n;
+					return { share: Math.round(r.width / col.width * 100), width: Math.round(r.width), inner: Math.round(inner), top: Math.round(r.top - col.top), float: getComputedStyle(n).float, sizes: img.getAttribute('sizes') || '' };
 				});
 			}
 			return {
@@ -229,7 +283,14 @@ try {
 		check(new Set(b.row.map(i => i.top)).size === 1 && b.row.every(i => near(i.share, 32, 2)), `${width}: three ⅓ pictures share one row`);
 		check(b.caption33[0].float === 'right' && near(b.caption33[0].share, 33) && near(b.caption33[0].inner, b.caption33[0].width, 1), `${width}: the caption box takes the size and the picture fills it`);
 		check(near(b.full[0].share, 100), `${width}: full width`);
+		check(b.row50[0].top === b.row50[1].top && b.row50.every(i => near(i.share, 48, 2)), `${width}: two halves share one row`);
+		check(near(b.row75[0].share, 75), `${width}: ¾ in a row stands alone at three quarters`);
+		check(near(b.captionrow[0].share, 50) && near(b.captionrow[0].inner, b.captionrow[0].width, 1), `${width}: a captioned half in a row`);
 		check(b.legacy[0].float === 'right' && b.legacy[0].width <= 220, `${width}: a picture without the classes keeps the theme layout`);
+		if (width === 1440) {
+			check(b.left33[0].sizes === '(max-width: 767px) 67vw, 356px' && b.full[0].sizes.endsWith('(max-width: 767px) 100vw, 1068px'), `sizes follow the share (${b.left33[0].sizes} | ${b.full[0].sizes})`);
+			check(!b.legacy[0].sizes.includes('767px'), `A picture without the classes keeps WordPress's sizes (${b.legacy[0].sizes})`);
+		}
 	}
 
 	for (const width of [390, 320]) {
@@ -245,6 +306,9 @@ try {
 		check(b.caption33[0].float === 'right' && near(b.caption33[0].share, 40) && near(b.caption33[0].inner, b.caption33[0].width, 1), `${width}: the caption box keeps wrapping and the picture fills it`);
 		check(b.legacy[0].float === 'none', `${width}: a picture without the classes keeps the theme's phone layout`);
 		check(b.keeppixels[0].float === 'left' && b.keeppixels[0].width <= 120 && b.keeppixels[0].share <= 50, `${width}: a pixel picture kept beside the text keeps its pixels`);
+		check(b.row50[1].top > b.row50[0].top && b.row50.every(i => i.share >= 95), `${width}: halves in a row take the whole line each`);
+		check(near(b.row75[0].share, 100), `${width}: ¾ in a row fills the phone`);
+		check(near(b.captionrow[0].share, 100) && near(b.captionrow[0].inner, b.captionrow[0].width, 1), `${width}: a captioned picture in a row fills the phone`);
 	}
 
 	const plain = await layout(fixture.plain, 1440);
@@ -261,8 +325,10 @@ try {
 			return { float: getComputedStyle(img).float, imgTop: Math.round(img.getBoundingClientRect().top), linkTop: Math.round(link.getBoundingClientRect().top), liTop: Math.round(li.getBoundingClientRect().top), share: Math.round(img.getBoundingClientRect().width / li.getBoundingClientRect().width * 100) };
 		});
 		check(guide.float === 'right' && guide.linkTop - guide.liTop < 20, `${width}: the contents picture stays beside the list and «—» stays with its link (${JSON.stringify(guide)})`);
+		const card = await page.locator('.hsog-cards li img').evaluate(node => getComputedStyle(node).float);
+		check(card === (width === 390 ? 'none' : 'left'), `${width}: a picture in an ordinary list item keeps its old layout (${card})`);
 		check(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${width}: the guide has no horizontal scroll`);
-		await page.screenshot({ path: `${shots}/guide-${width}.png`, fullPage: false, clip: { x: 0, y: Math.max(0, (await page.locator('.hsog-list').boundingBox()).y - 40), width, height: 420 } });
+		await page.screenshot({ path: `${shots}/guide-${width}.png`, fullPage: false, clip: { x: 0, y: Math.max(0, (await page.locator('.hsog-list').first().boundingBox()).y - 40), width, height: 420 } });
 		await context.close();
 	}
 
@@ -271,4 +337,4 @@ try {
 	writeFileSync('.artifacts/article-images/browser-report.json', JSON.stringify(report, null, 2));
 	await browser.close();
 }
-console.log(`Article images browser: ${report.checks.length} checks passed`);
+console.log(`Article images browser: ${report.checks.length} checks passed (panel re-opened after a hide: ${report.reopened})`);

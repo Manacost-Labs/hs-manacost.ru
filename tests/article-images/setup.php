@@ -123,6 +123,9 @@ $blocks = array(
 	'stack25'    => '<p>' . $img( 'card', 'alignright hs-img-w25 hs-img-m-stack' ) . $text . '</p>',
 	'caption33'  => '[caption id="attachment_' . $pictures['wide']['id'] . '" align="alignright" width="600"]' . $img( 'wide', 'hs-img-w33', 600 ) . ' Подпись под картинкой[/caption]<p>' . $text . ' ' . $text . '</p>',
 	'full'       => '<p>' . $img( 'wide', 'aligncenter hs-img-w100', 600 ) . '</p>',
+	'row50'      => '<p>' . $img( 'square', 'alignnone hs-img-w50' ) . ' ' . $img( 'square', 'alignnone hs-img-w50' ) . '</p>',
+	'row75'      => '<p>' . $img( 'wide', 'alignnone hs-img-w75' ) . '</p>',
+	'captionrow' => '[caption id="attachment_' . $pictures['square']['id'] . '" align="alignnone" width="600"]' . $img( 'square', 'hs-img-w50' ) . ' Подпись к картинке в ряду[/caption]',
 	'legacy'     => '<p>' . $img( 'card', 'alignright', 220 ) . $text . '</p>',
 	'keeppixels' => '<p>' . $img( 'card', 'alignleft hs-img-m-keep', 120 ) . $text . '</p>',
 );
@@ -159,7 +162,8 @@ $guide = wp_insert_post(
 			. '<li><i>—&nbsp;<img class="hsog-float-right" src="' . $pictures['card']['url'] . '" alt="" /><a href="#1">Какие мурлоки и синергии есть</a></i></li>'
 			. '<li><i>— <a href="#2">1 уровень таверны</a></i></li><li><i>— <a href="#3">2 уровень таверны</a></i></li>'
 			. '<li><i>— <a href="#4">3 уровень таверны</a></i></li><li><i>— <a href="#5">Стратегия игры</a></i></li></ul>'
-			. '<p>' . $text . '</p></div>',
+			. '<p>' . $text . '</p>'
+			. '<ul class="hsog-list hsog-cards"><li><img class="hsog-float-left" src="' . $pictures['card']['url'] . '" alt="" />Карта рядом со своим описанием: на телефоне она встаёт отдельной строкой, как раньше.</li></ul></div>',
 	)
 );
 

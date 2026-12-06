@@ -24,11 +24,27 @@ final class HS_Article_Images {
 	/** Only the article body editor gets the panel. */
 	private const EDITOR_ID = 'content';
 
+	/**
+	 * Widest share of the screen on a phone (vw) and share of the column on a computer (%), by size class,
+	 * as images.css lays them out: ¼ is at most half a phone, ⅓ two thirds, larger ones the whole width.
+	 */
+	private const SHARES = array(
+		'25'  => array( 50, 25 ),
+		'33'  => array( 67, 33.333 ),
+		'50'  => array( 100, 50 ),
+		'75'  => array( 100, 75 ),
+		'100' => array( 100, 100 ),
+	);
+
+	/** Widest Newspaper article column (full-width template), px. */
+	private const COLUMN = 1068;
+
 	/** Register hooks. */
 	public static function register(): void {
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue_site' ), 20 );
 		add_filter( 'mce_external_plugins', array( self::class, 'editor_plugins' ), 10, 2 );
 		add_filter( 'mce_css', array( self::class, 'editor_css' ) );
+		add_filter( 'wp_content_img_tag', array( self::class, 'image_sizes' ) );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue_admin' ) );
 		// The phone rules only match at phone widths: «unused CSS» removal on a desktop render would drop them.
 		add_filter( 'rocket_rucss_external_exclusions', array( self::class, 'keep_stylesheet' ) );
@@ -60,6 +76,33 @@ final class HS_Article_Images {
 			return;
 		}
 		wp_enqueue_style( 'hs-article-images', plugins_url( 'hs-article-images/images.css', __FILE__ ), array(), self::version( 'images.css' ) );
+	}
+
+	/**
+	 * `sizes` for a picture with a share: WordPress derives it from the width attribute, so a quarter cut
+	 * from a large file would download that file, and a full-width picture inserted at «medium» would
+	 * stay blurry. The browser then picks the srcset file for the width the picture really takes.
+	 *
+	 * @param mixed $image An <img> tag of the article, after WordPress added srcset and sizes.
+	 * @return mixed
+	 */
+	public static function image_sizes( $image ) {
+		if ( ! is_string( $image ) || ! str_contains( $image, self::MARKER ) || 1 !== preg_match( '/\ssizes\s*=/i', $image ) ) {
+			return $image;
+		}
+		if ( 1 !== preg_match( '/\sclass\s*=\s*(["\'])(?:(?!\1).)*\b' . preg_quote( self::MARKER, '/' ) . 'w(25|33|50|75|100)\b/i', $image, $match ) ) {
+			return $image;
+		}
+		list( $phone, $share ) = self::SHARES[ $match[2] ];
+		$sizes                 = sprintf( '(max-width: 767px) %dvw, %dpx', $phone, (int) round( self::COLUMN * $share / 100 ) );
+
+		return (string) preg_replace_callback(
+			'/\ssizes\s*=\s*(["\'])(.*?)\1/i',
+			// Keep WordPress's «auto» for lazy pictures: the browser may still use the laid-out width.
+			static fn( array $found ): string => ' sizes=' . $found[1] . ( 1 === preg_match( '/^\s*auto\s*(,|$)/i', $found[2] ) ? 'auto, ' : '' ) . $sizes . $found[1],
+			$image,
+			1
+		);
 	}
 
 	/**
