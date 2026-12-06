@@ -54,16 +54,20 @@ def fetch_blizzard_bg_heroes() -> dict[int, str]:
                 if resp.status != 200:
                     return {}
                 data = json.load(resp)
+            if not isinstance(data, dict) or not isinstance(data.get("cards"), list):
+                return {}
+            for card in data["cards"]:
+                if not isinstance(card, dict) or not isinstance(card.get("id"), int):
+                    continue
+                bg = card.get("battlegrounds") if isinstance(card.get("battlegrounds"), dict) else {}
+                candidates = (bg.get("image"), card.get("image"))
+                url = next((c for c in candidates if isinstance(c, str) and CLOUDFRONT_RE.match(c)), "")
+                if url:
+                    heroes[card["id"]] = url
+            page_count = int(data.get("pageCount") or 1)
         except Exception:
             return {}
-        for card in data.get("cards") or []:
-            if not isinstance(card, dict) or not isinstance(card.get("id"), int):
-                continue
-            bg = card.get("battlegrounds") if isinstance(card.get("battlegrounds"), dict) else {}
-            url = bg.get("image") or card.get("image") or ""
-            if isinstance(url, str) and CLOUDFRONT_RE.match(url):
-                heroes[card["id"]] = url
-        if page >= int(data.get("pageCount") or 1):
+        if page >= page_count:
             break
     return heroes
 
@@ -122,7 +126,15 @@ def main() -> int:
         }
 
     for cid, entry in by_id.items():
-        if entry.get("type") != "HERO" and cid.endswith("_G"):
+        if entry.get("type") == "HERO":
+            continue
+        skin_pos = cid.find("_SKIN_")
+        if skin_pos != -1:
+            skin_base = cid[:skin_pos]
+            if skin_base in by_id and by_id[skin_base].get("img"):
+                entry["img"] = by_id[skin_base]["img"]
+                continue
+        if cid.endswith("_G"):
             base = cid[:-2]
             if base in by_id and by_id[base].get("img"):
                 entry["img"] = by_id[base]["img"]

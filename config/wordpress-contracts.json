@@ -1432,14 +1432,14 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1128
+        "line": 1135
       },
       {
         "name": "_hs_tooltips_enabled",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1164
+        "line": 1171
       },
       {
         "name": "_hs_vacancy_data",
@@ -3121,21 +3121,21 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1254
+        "line": 1261
       },
       {
         "name": "hs_tooltip_logs",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1268
+        "line": 1275
       },
       {
         "name": "hs_tooltip_logs",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1300
+        "line": 1307
       },
       {
         "name": "hs_top_decks_disabled",
@@ -4299,7 +4299,7 @@
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1970
+        "line": 1977
       },
       {
         "name": "hs_bg_game",
@@ -4313,7 +4313,7 @@
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 999
+        "line": 1006
       },
       {
         "name": "hs_card_change",
@@ -4595,14 +4595,14 @@
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1530
+        "line": 1537
       },
       {
         "name": "wp_ajax_hs_tooltip_search_bgs",
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 2005
+        "line": 2012
       },
       {
         "name": "wp_ajax_khs_poll_cancel_vote",
@@ -5812,14 +5812,14 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1502
+        "line": 1509
       },
       {
         "name": "edit_pages",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1978
+        "line": 1985
       },
       {
         "name": "edit_pages",
@@ -5980,7 +5980,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1153
+        "line": 1160
       },
       {
         "name": "edit_post",
@@ -6113,14 +6113,14 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1502
+        "line": 1509
       },
       {
         "name": "edit_posts",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1978
+        "line": 1985
       },
       {
         "name": "edit_posts",
@@ -6330,28 +6330,28 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1292
+        "line": 1299
       },
       {
         "name": "manage_options",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1398
+        "line": 1405
       },
       {
         "name": "manage_options",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1419
+        "line": 1426
       },
       {
         "name": "manage_options",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 2174
+        "line": 2181
       },
       {
         "name": "manage_options",

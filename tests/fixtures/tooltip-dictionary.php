@@ -54,9 +54,10 @@ function check($ok, $message) { if (!$ok) { throw new RuntimeException($message)
 function wp_safe_remote_get($url, $args) {
     $GLOBALS['http_calls'][] = $url;
     if ($GLOBALS['scenario'] === 'proxy') {
-        if (str_contains($url, 'api.kolodahearthstone.com')) {
-            check($args['redirection'] === 0, 'Koloda proxy must not follow redirects');
+        if (str_contains($url, 'api.kolodahearthstone.com') || str_contains($url, 'd15f34w2p8l1cc.cloudfront.net')) {
+            check($args['redirection'] === 0, 'Koloda and CloudFront proxy must not follow redirects');
         }
+        check(($args['limit_response_size'] ?? 0) === HS_TOOLTIP_PROXY_MAX_BYTES + 1, 'Proxy must cap remote response size');
         $type = str_contains($url, 'd15f34w2p8l1cc.cloudfront.net') ? 'application/octet-stream' : 'image/png';
         return ['response' => ['code' => 200], 'headers' => ['content-type' => $type], 'body' => base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1cAAAAASUVORK5CYII=')];
     }
@@ -212,6 +213,44 @@ function verify_bg(): string {
     check(str_contains($html, 'hs-card-tooltip') && str_contains($html, 'hs_tooltip_img='), 'Sha shortcode renders image proxy');
     check(count($http_calls) === $calls, 'BG search/render remains local');
     return '<p>' . $html . '</p>';
+}
+if ($scenario === 'helpers') {
+    $valid_hash = str_repeat('ab', 32);
+    foreach (['png', 'webp', 'jpg', 'jpeg'] as $ext) {
+        $ok_url = "https://d15f34w2p8l1cc.cloudfront.net/hearthstone/{$valid_hash}.{$ext}";
+        check(hs_smart_tooltip_cloudfront_image_url($ok_url) === $ok_url, "Valid CloudFront .{$ext} must pass");
+    }
+    foreach ([
+        "http://d15f34w2p8l1cc.cloudfront.net/hearthstone/{$valid_hash}.png",
+        "https://d15f34w2p8l1cc.cloudfront.net:443/hearthstone/{$valid_hash}.png",
+        "https://d15f34w2p8l1cc.cloudfront.net:/hearthstone/{$valid_hash}.png",
+        "https://d15f34w2p8l1cc.cloudfront.net/hearthstone/{$valid_hash}.png?v=1",
+        "https://d15f34w2p8l1cc.cloudfront.net/hearthstone/{$valid_hash}.png#frag",
+        "https://d15f34w2p8l1cc.cloudfront.net/hearthstone/../{$valid_hash}.png",
+        "https://d15f34w2p8l1cc.cloudfront.net/hearthstone/" . str_repeat('AB', 32) . ".png",
+        "https://d15f34w2p8l1cc.cloudfront.net/hearthstone/short.png",
+        "https://evil.example/hearthstone/{$valid_hash}.png",
+    ] as $bad_url) {
+        check(hs_smart_tooltip_cloudfront_image_url($bad_url) === '', "Invalid CloudFront URL must fail: {$bad_url}");
+    }
+    check(hs_smart_tooltip_detect_image_mime("\x89PNG\r\n\x1a\n123456") === 'image/png', 'Detect PNG');
+    check(hs_smart_tooltip_detect_image_mime("\xFF\xD8\xFF\xE0" . str_repeat("\0", 12)) === 'image/jpeg', 'Detect JPEG');
+    check(hs_smart_tooltip_detect_image_mime("RIFF\x00\x00\x00\x00WEBP1234") === 'image/webp', 'Detect WebP');
+    check(hs_smart_tooltip_detect_image_mime("GIF87a12345678") === 'image/gif', 'Detect GIF87a');
+    check(hs_smart_tooltip_detect_image_mime("GIF89a12345678") === 'image/gif', 'Detect GIF89a');
+    check(hs_smart_tooltip_detect_image_mime("\x89PNG\r\n\x1a\n") === '', 'Reject <12 byte payload');
+    check(hs_smart_tooltip_detect_image_mime("RIFF\x00\x00\x00\x00WAVE1234") === '', 'Reject non-WEBP RIFF');
+    check(hs_smart_tooltip_detect_image_mime("<html>not image</html>") === '', 'Reject HTML');
+    // Order-independent resolution when *_SKIN_*_G appears before *_SKIN_*.
+    $ordered = hs_smart_tooltip_resolve_bgs_golden_images([
+        'BG23_HERO_201pt_SKIN_A_G' => ['type' => 'MINION', 'img' => 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/256x/BG23_HERO_201pt_SKIN_A_G.png'],
+        'BG23_HERO_201pt_SKIN_A' => ['type' => 'MINION', 'img' => 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/256x/BG23_HERO_201pt_SKIN_A.png'],
+        'BG23_HERO_201pt' => ['type' => 'MINION', 'img' => 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/256x/BG23_HERO_201pt.png'],
+    ]);
+    $base_img = 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/256x/BG23_HERO_201pt.png';
+    check($ordered['BG23_HERO_201pt_SKIN_A_G']['img'] === $base_img, '*_SKIN_*_G must resolve to base image regardless of key order');
+    check($ordered['BG23_HERO_201pt_SKIN_A']['img'] === $base_img, '*_SKIN_* must resolve to base image');
+    echo "PASS\n"; exit;
 }
 if ($bgs) { verify_bg(); echo "PASS\n"; exit; }
 $result = hs_smart_tooltip_rebuild_main_dictionary();

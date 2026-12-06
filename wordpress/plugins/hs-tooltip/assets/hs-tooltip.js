@@ -15,6 +15,7 @@
   var offset = 15;
   var preloadedUrls = Object.create(null); // url → pending Image or true after load
   var loadedUrls = Object.create(null);    // url → true once browser cached
+  var resolvedUrls = Object.create(null);  // primary url → working fallback url
   var rafId = 0;
   var lastEvent = null;
   var hideTimer = 0;
@@ -234,20 +235,23 @@
 
     if (activeTarget !== target) {
       activeTarget = target;
+      var currentUrl = resolvedUrls[imageUrl] || imageUrl;
       // Если URL уже загружен в браузерный кэш — не показываем спиннер,
       // картинка появится моментально.
-      var isCached = loadedUrls[imageUrl];
+      var isCached = loadedUrls[currentUrl];
       setLoading(!isCached);
-      var fallbacks = buildFallbacks(imageUrl, rawUrl);
+      var fallbacks = buildFallbacks(currentUrl, rawUrl);
       var fallbackIndex = 0;
       tooltipImg.onload = function () {
-        loadedUrls[imageUrl] = true;
+        loadedUrls[currentUrl] = true;
+        resolvedUrls[imageUrl] = currentUrl;
         setLoading(false);
         debugLog('[hs-tooltip] image loaded');
       };
       tooltipImg.onerror = function () {
         if (fallbackIndex < fallbacks.length) {
           var nextUrl = fallbacks[fallbackIndex++];
+          currentUrl = nextUrl;
           tooltipImg.setAttribute('data-fallback', String(fallbackIndex));
           tooltipImg.src = nextUrl;
           debugLog('[hs-tooltip] image failed, trying fallback', {
@@ -263,12 +267,13 @@
         });
       };
       tooltipImg.removeAttribute('data-fallback');
-      tooltipImg.src = imageUrl;
+      tooltipImg.src = currentUrl;
       // Если src был уже загружен ранее (из preload или прошлого hover),
       // .complete будет true сразу — onload может не сработать, тогда
       // просто гасим спиннер сразу.
       if (tooltipImg.complete && tooltipImg.naturalWidth > 0) {
-        loadedUrls[imageUrl] = true;
+        loadedUrls[currentUrl] = true;
+        resolvedUrls[imageUrl] = currentUrl;
         setLoading(false);
       }
     }

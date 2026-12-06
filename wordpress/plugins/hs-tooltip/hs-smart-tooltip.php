@@ -876,6 +876,10 @@ function hs_smart_tooltip_handle_image_proxy(): void
         status_header(403);
         exit;
     }
+    if ($host === 'd15f34w2p8l1cc.cloudfront.net' && hs_smart_tooltip_cloudfront_image_url($url) === '') {
+        status_header(403);
+        exit;
+    }
 
     $cache_key = md5($url);
     $cached = wp_cache_get($cache_key, HS_TOOLTIP_PROXY_CACHE_GROUP, false, $found);
@@ -884,15 +888,18 @@ function hs_smart_tooltip_handle_image_proxy(): void
             ? $cached['content_type']
             : 'image/png';
         header('Content-Type: ' . $cached_type);
+        header('X-Content-Type-Options: nosniff');
         header('Cache-Control: public, max-age=2592000');
         header('X-HS-Tooltip-Cache: HIT');
         echo $cached['body'];
         exit;
     }
 
+    $no_redirect = in_array($host, ['api.kolodahearthstone.com', 'd15f34w2p8l1cc.cloudfront.net'], true);
     $response = wp_safe_remote_get($url, [
         'timeout' => 15,
-        'redirection' => $host === 'api.kolodahearthstone.com' ? 0 : 3,
+        'redirection' => $no_redirect ? 0 : 3,
+        'limit_response_size' => HS_TOOLTIP_PROXY_MAX_BYTES + 1,
         'user-agent' => 'HS-Smart-Tooltip/' . HS_SMART_TOOLTIP_VERSION,
     ]);
     if (is_wp_error($response)) {

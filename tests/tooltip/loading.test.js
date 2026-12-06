@@ -190,4 +190,24 @@ for (const filename of ['hs-tooltip.js', 'hs-tooltip-v115.js']) {
     img.onerror();
     assert.equal(img.src, 'https://art.hearthstonejson.com/v1/256x/TB_BaconShop_HERO_29.webp');
   });
+
+  test(`${filename}: proxy failure falls back to raw URL and caches resolved fallback`, () => {
+    const { targets, created, hover } = loadScript(filename);
+    const rawUrl = 'https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/EX1_116.png';
+    const proxyUrl = '/?hs_tooltip_img=' + encodeURIComponent(rawUrl);
+    targets[0].getAttribute = attr => attr === 'data-image' ? proxyUrl : (attr === 'data-image-raw' ? rawUrl : null);
+    targets[1].getAttribute = attr => attr === 'data-image' ? '/cards/1.png' : null;
+    hover(0);
+    const img = created.find(node => node.tag === 'img');
+    assert.equal(img.src, proxyUrl);
+    img.onerror();
+    assert.equal(img.src, rawUrl);
+    img.onerror();
+    assert.equal(img.src, 'https://art.hearthstonejson.com/v1/256x/EX1_116.webp');
+    img.onload();
+    // Switch away and hover again: resolved fallback is used directly without retrying failing proxy.
+    hover(1);
+    hover(0);
+    assert.equal(img.src, 'https://art.hearthstonejson.com/v1/256x/EX1_116.webp');
+  });
 }

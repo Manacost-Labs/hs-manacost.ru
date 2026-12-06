@@ -25,15 +25,10 @@ const HS_TOOLTIP_HSJSON_SQUARE_ART_BASE = 'https://art.hearthstonejson.com/v1/25
  * @return string Validated URL or empty string.
  */
 function hs_smart_tooltip_cloudfront_image_url( string $url ): string {
-	$parts = wp_parse_url( $url );
-	if ( ! is_array( $parts )
-		|| ( $parts['scheme'] ?? '' ) !== 'https'
-		|| ( $parts['host'] ?? '' ) !== 'd15f34w2p8l1cc.cloudfront.net'
-		|| isset( $parts['user'] ) || isset( $parts['pass'] ) || isset( $parts['port'] )
-		|| isset( $parts['query'] ) || isset( $parts['fragment'] )
-		|| strlen( $url ) > 256 || preg_match( '/[\x00-\x20\x7f]/', $url )
-		|| ! preg_match( '#^/hearthstone/[a-f0-9]{64}\.(?:png|webp|jpe?g)$#D', $parts['path'] ?? '' )
-	) {
+	if ( strlen( $url ) > 256 ) {
+		return '';
+	}
+	if ( 1 !== preg_match( '#^https://d15f34w2p8l1cc\.cloudfront\.net/hearthstone/[a-f0-9]{64}\.(?:png|webp|jpe?g)$#D', $url ) ) {
 		return '';
 	}
 	return $url;
@@ -80,8 +75,12 @@ function hs_smart_tooltip_detect_image_mime( string $body ): string {
 function hs_smart_tooltip_fetch_blizzard_bg_hero_images(): array {
 	$heroes    = array();
 	$max_pages = 10;
+	$deadline  = microtime( true ) + 20.0;
 
 	for ( $page = 1; $page <= $max_pages; $page++ ) {
+		if ( microtime( true ) > $deadline ) {
+			return array();
+		}
 		$url      = add_query_arg(
 			array(
 				'locale'   => 'ru_RU',
@@ -118,12 +117,14 @@ function hs_smart_tooltip_fetch_blizzard_bg_hero_images(): array {
 			if ( $dbf < 1 ) {
 				continue;
 			}
-			$bg_img = is_array( $card['battlegrounds'] ?? null ) && is_string( $card['battlegrounds']['image'] ?? null )
+			$bg_img       = is_array( $card['battlegrounds'] ?? null ) && is_string( $card['battlegrounds']['image'] ?? null )
 				? $card['battlegrounds']['image']
 				: '';
 			$fallback_img = is_string( $card['image'] ?? null ) ? $card['image'] : '';
-			$candidate    = '' !== $bg_img ? $bg_img : $fallback_img;
-			$validated    = hs_smart_tooltip_cloudfront_image_url( $candidate );
+			$validated    = '' !== $bg_img ? hs_smart_tooltip_cloudfront_image_url( $bg_img ) : '';
+			if ( '' === $validated && '' !== $fallback_img ) {
+				$validated = hs_smart_tooltip_cloudfront_image_url( $fallback_img );
+			}
 			if ( '' !== $validated ) {
 				$heroes[ $dbf ] = $validated;
 			}
@@ -179,19 +180,19 @@ function hs_smart_tooltip_resolve_bgs_golden_images( array $by_id ): array {
 		if ( ! is_array( $entry ) || 'HERO' === ( $entry['type'] ?? '' ) ) {
 			continue;
 		}
-		$base = '';
-		if ( str_ends_with( $id_str, '_G' ) ) {
-			$base = substr( $id_str, 0, -2 );
-		}
-		if ( '' !== $base && isset( $by_id[ $base ]['img'] ) && is_string( $by_id[ $base ]['img'] ) && '' !== $by_id[ $base ]['img'] ) {
-			$by_id[ $id ]['img'] = $by_id[ $base ]['img'];
-			continue;
-		}
+		// Check _SKIN_ before _G so *_SKIN_*_G resolves straight to the base ID regardless of key order.
 		$skin_pos = strpos( $id_str, '_SKIN_' );
 		if ( false !== $skin_pos ) {
 			$skin_base = substr( $id_str, 0, $skin_pos );
 			if ( '' !== $skin_base && isset( $by_id[ $skin_base ]['img'] ) && is_string( $by_id[ $skin_base ]['img'] ) && '' !== $by_id[ $skin_base ]['img'] ) {
 				$by_id[ $id ]['img'] = $by_id[ $skin_base ]['img'];
+				continue;
+			}
+		}
+		if ( str_ends_with( $id_str, '_G' ) ) {
+			$base = substr( $id_str, 0, -2 );
+			if ( '' !== $base && isset( $by_id[ $base ]['img'] ) && is_string( $by_id[ $base ]['img'] ) && '' !== $by_id[ $base ]['img'] ) {
+				$by_id[ $id ]['img'] = $by_id[ $base ]['img'];
 			}
 		}
 	}

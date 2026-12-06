@@ -110,6 +110,23 @@ class TooltipDictionaryTests(unittest.TestCase):
                              cwd=ROOT, capture_output=True, timeout=20)
         self.assertEqual(bad.returncode, 0, bad.stderr)
         self.assertEqual(bad.stdout, b"")
+        for invalid in (
+            "http://d15f34w2p8l1cc.cloudfront.net/hearthstone/" + "ab" * 32 + ".png",
+            "https://d15f34w2p8l1cc.cloudfront.net:443/hearthstone/" + "ab" * 32 + ".png",
+            "https://d15f34w2p8l1cc.cloudfront.net:/hearthstone/" + "ab" * 32 + ".png",
+            cf_url + "?v=1",
+            "https://d15f34w2p8l1cc.cloudfront.net/hearthstone/" + "AB" * 32 + ".png",
+            "https://d15f34w2p8l1cc.cloudfront.net/hearthstone/../" + "ab" * 32 + ".png",
+            "https://d15f34w2p8l1cc.cloudfront.net/hearthstone/short.png",
+        ):
+            with self.subTest(url=invalid):
+                rejected = subprocess.run(["php", "tests/fixtures/tooltip-dictionary.php", "proxy_reject", invalid],
+                                          cwd=ROOT, capture_output=True, timeout=20)
+                self.assertEqual(rejected.returncode, 0, rejected.stderr)
+                self.assertEqual(rejected.stdout, b"")
+        self.run_fixture("bg_helpers")
+        proxy_source = (ROOT / "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php").read_text()
+        self.assertGreaterEqual(proxy_source.count("header('X-Content-Type-Options: nosniff');"), 2)
 
     def test_bg_markers_before_card_names(self):
         result = subprocess.run(["php", "tests/fixtures/tooltip-bg-markers.php"], cwd=ROOT, capture_output=True, text=True, timeout=30)
