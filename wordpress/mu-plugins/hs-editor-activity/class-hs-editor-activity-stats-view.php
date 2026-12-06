@@ -22,6 +22,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  *     avg_per_active_day: int,
  *     avg_per_calendar_day: int,
  *     today_seconds: int,
+ *     last_ping_ts: int,
+ *     daily_breakdown: array<string, int>,
  *     published_count: int
  * }
  * @phpstan-type EditorArticlesResult array{
@@ -208,12 +210,18 @@ final class HS_Editor_Activity_Stats_View {
 								<td data-label="Автор">
 									<strong><?php echo esc_html( $row['display_name'] ); ?></strong>
 									<span class="hs-editor-stats__meta"><?php echo esc_html( $row['role_label'] . ' · ' . $row['user_login'] ); ?></span>
+									<?php if ( $row['last_ping_ts'] > 0 ) : ?>
+										<span class="hs-editor-stats__meta">посл. активность: <?php echo esc_html( (string) wp_date( 'd.m.Y H:i', $row['last_ping_ts'] ) ); ?></span>
+									<?php endif; ?>
 								</td>
 								<td data-label="Активных дней"><?php echo esc_html( (string) $row['active_days'] ); ?></td>
 								<td data-label="Всего в WP">
 									<strong><?php echo esc_html( HS_Editor_Activity_Store::format_duration( $row['total_seconds'] ) ); ?></strong>
 									<?php if ( $row['today_seconds'] > 0 ) : ?>
 										<span class="hs-editor-stats__meta">сегодня: <?php echo esc_html( HS_Editor_Activity_Store::format_duration( $row['today_seconds'] ) ); ?></span>
+									<?php endif; ?>
+									<?php if ( ! empty( $row['daily_breakdown'] ) ) : ?>
+										<?php self::render_daily_breakdown( $row['daily_breakdown'] ); ?>
 									<?php endif; ?>
 								</td>
 								<td data-label="В среднем / активный день"><?php echo esc_html( HS_Editor_Activity_Store::format_duration( $row['avg_per_active_day'] ) ); ?></td>
@@ -296,7 +304,7 @@ final class HS_Editor_Activity_Stats_View {
 										</a>
 									</td>
 								<?php endif; ?>
-								<td data-label="Объём"><?php echo esc_html( number_format_i18n( $post['word_count'] ) . ' слов' ); ?></td>
+								<td data-label="Объём"><?php echo esc_html( self::format_words_ru( $post['word_count'] ) ); ?></td>
 								<td data-label="Действия">
 									<?php if ( '' !== $post['edit_link'] ) : ?>
 										<a class="button button-small" href="<?php echo esc_url( $post['edit_link'] ); ?>">Редактировать</a>
@@ -339,5 +347,54 @@ final class HS_Editor_Activity_Stats_View {
 			<?php endif; ?>
 		</nav>
 		<?php
+	}
+
+	/**
+	 * Renders a compact expandable list of recent active days for one author.
+	 *
+	 * @param array<string, int> $daily_breakdown Active days sorted newest-first.
+	 */
+	private static function render_daily_breakdown( array $daily_breakdown ): void {
+		$total_days = count( $daily_breakdown );
+		$recent     = array_slice( $daily_breakdown, 0, 14, true );
+		?>
+		<details class="hs-editor-stats__days">
+			<summary class="hs-editor-stats__days-toggle">По дням (<?php echo esc_html( (string) $total_days ); ?>)</summary>
+			<ul class="hs-editor-stats__days-list">
+				<?php foreach ( $recent as $ymd => $seconds ) : ?>
+					<?php
+					$parts = explode( '-', $ymd );
+					$label = 3 === count( $parts ) ? ( $parts[2] . '.' . $parts[1] ) : $ymd;
+					?>
+					<li class="hs-editor-stats__days-item">
+						<span><?php echo esc_html( $label ); ?></span>
+						<strong><?php echo esc_html( HS_Editor_Activity_Store::format_duration( $seconds ) ); ?></strong>
+					</li>
+				<?php endforeach; ?>
+				<?php if ( $total_days > 14 ) : ?>
+					<li class="hs-editor-stats__days-more">Показаны последние 14 из <?php echo esc_html( (string) $total_days ); ?> дн.</li>
+				<?php endif; ?>
+			</ul>
+		</details>
+		<?php
+	}
+
+	/**
+	 * Formats a word count with proper Russian pluralization.
+	 *
+	 * @param int $count Word count.
+	 */
+	public static function format_words_ru( int $count ): string {
+		$n      = abs( $count );
+		$mod10  = $n % 10;
+		$mod100 = $n % 100;
+		if ( 1 === $mod10 && 11 !== $mod100 ) {
+			$unit = 'слово';
+		} elseif ( $mod10 >= 2 && $mod10 <= 4 && ( $mod100 < 12 || $mod100 > 14 ) ) {
+			$unit = 'слова';
+		} else {
+			$unit = 'слов';
+		}
+		return number_format_i18n( $count ) . ' ' . $unit;
 	}
 }

@@ -22,6 +22,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  *     avg_per_active_day: int,
  *     avg_per_calendar_day: int,
  *     today_seconds: int,
+ *     last_ping_ts: int,
+ *     daily_breakdown: array<string, int>,
  *     published_count: int
  * }
  */
@@ -136,10 +138,11 @@ final class HS_Editor_Activity_Stats_Admin {
 				)
 			);
 		}
-		$filtered  = self::build_user_rows( $row_users, $days );
-		$kpis      = self::build_kpis( $filtered );
-		$articles  = HS_Editor_Activity_Store::get_published_posts( $selected_id, $days, self::PER_PAGE, $paged );
-		$base_file = current_user_can( 'edit_users' ) ? 'users.php' : 'profile.php';
+		$filtered     = self::build_user_rows( $row_users, $days );
+		$kpis         = self::build_kpis( $filtered );
+		$author_scope = ( 0 === $selected_id && $can_list_all ) ? $valid_ids : array();
+		$articles     = HS_Editor_Activity_Store::get_published_posts( $selected_id, $days, self::PER_PAGE, $paged, null, $author_scope );
+		$base_file    = current_user_can( 'edit_users' ) ? 'users.php' : 'profile.php';
 
 		HS_Editor_Activity_Stats_View::render(
 			array(
@@ -181,9 +184,10 @@ final class HS_Editor_Activity_Stats_Admin {
 		$rows   = array();
 
 		foreach ( $users as $user ) {
-			$uid     = (int) $user->ID;
-			$summary = HS_Editor_Activity_Store::summarize_days( HS_Editor_Activity_Store::get_days( $uid ), $days );
-			$rows[]  = array(
+			$uid       = (int) $user->ID;
+			$user_days = HS_Editor_Activity_Store::get_days( $uid );
+			$summary   = HS_Editor_Activity_Store::summarize_days( $user_days, $days );
+			$rows[]    = array(
 				'user_id'              => $uid,
 				'display_name'         => (string) $user->display_name,
 				'user_login'           => (string) $user->user_login,
@@ -193,6 +197,8 @@ final class HS_Editor_Activity_Stats_Admin {
 				'avg_per_active_day'   => $summary['avg_per_active_day'],
 				'avg_per_calendar_day' => $summary['avg_per_calendar_day'],
 				'today_seconds'        => $summary['today_seconds'],
+				'last_ping_ts'         => HS_Editor_Activity_Store::get_last_ping_ts( $uid ),
+				'daily_breakdown'      => HS_Editor_Activity_Store::get_period_days_breakdown( $user_days, $days ),
 				'published_count'      => $counts[ $uid ] ?? 0,
 			);
 		}

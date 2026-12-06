@@ -11,7 +11,15 @@ PLUGIN = ROOT / "wordpress/mu-plugins/hs-admin-media-months-cache.php"
 
 HARNESS = r"""<?php
 const ABSPATH = '/'; const WP_CONTENT_DIR = '/nonexistent-fixture-content'; const DB_NAME = 'fixture'; const MINUTE_IN_SECONDS = 60;
-class wpdb { public $prefix = 'one_'; }
+class wpdb {
+    public $prefix = 'one_';
+    public $posts = 'one_posts';
+    public $last_error = '';
+    public $mime_queries = 0;
+    public $mime_rows = ['image/jpeg', 'image/png', 'image/webp'];
+    public function prepare($sql, ...$args) { return $sql; }
+    public function get_col($sql) { ++$this->mime_queries; return $this->last_error !== '' ? [] : $this->mime_rows; }
+}
 $wpdb = new wpdb();
 $cache = []; $hooks = []; $persistent = true; $admin = true; $allowed = true; $fail = false; $lose_add = false;
 function add_filter($hook, $cb, $priority = 10, $argc = 1) {
@@ -89,6 +97,37 @@ check(42 === HS_Admin_Media_Months_Cache::capture(42), 'nonarray settings passth
 HS_Admin_Media_Months_Cache::deleted(1);
 HS_Admin_Media_Months_Cache::updated(1);
 check(null === HS_Admin_Media_Months_Cache::months(null), 'legacy hooks fall back safely');
+// List-table months dropdown cache (upload.php list mode).
+$fail = false;
+HS_Admin_Media_Months_Cache::invalidate();
+check(false === HS_Admin_Media_Months_Cache::list_months(false, 'post'), 'non-attachment ignored');
+check(false === HS_Admin_Media_Months_Cache::list_months(false, 'attachment'), 'list cold fallback');
+HS_Admin_Media_Months_Cache::capture_list_months($rows, 'attachment');
+$list_warm = HS_Admin_Media_Months_Cache::list_months(false, 'attachment');
+check(is_array($list_warm) && count($list_warm) === 2 && $list_warm[0]->year === '2026', 'list warm rows');
+$_GET['post_status'] = 'trash';
+check(false === HS_Admin_Media_Months_Cache::list_months(false, 'attachment'), 'trash view uncached');
+unset($_GET['post_status']);
+HS_Admin_Media_Months_Cache::invalidate();
+check(false === HS_Admin_Media_Months_Cache::list_months(false, 'attachment'), 'list invalidation');
+// Late writer after concurrent invalidation must not serve stale list_months.
+HS_Admin_Media_Months_Cache::invalidate();
+HS_Admin_Media_Months_Cache::capture_list_months($rows, 'attachment');
+check(false === HS_Admin_Media_Months_Cache::list_months(false, 'attachment'), 'list late writer rejected');
+// Available attachment MIME types cache (upload.php).
+$wpdb->mime_queries = 0;
+check(null === HS_Admin_Media_Months_Cache::mime_types(null, 'post'), 'mime non-attachment ignored');
+$m1 = HS_Admin_Media_Months_Cache::mime_types(null, 'attachment');
+$m2 = HS_Admin_Media_Months_Cache::mime_types(null, 'attachment');
+check($m1 === ['image/jpeg', 'image/png', 'image/webp'] && $m2 === $m1, 'mime rows returned');
+check(1 === $wpdb->mime_queries, 'mime query cached in Redis');
+HS_Admin_Media_Months_Cache::invalidate();
+$wpdb->mime_rows = ['image/jpeg', 'image/avif'];
+$m3 = HS_Admin_Media_Months_Cache::mime_types(null, 'attachment');
+check($m3 === ['image/jpeg', 'image/avif'] && 2 === $wpdb->mime_queries, 'mime cache invalidated on attachment mutation');
+$wpdb->last_error = 'db error';
+HS_Admin_Media_Months_Cache::invalidate();
+check(null === HS_Admin_Media_Months_Cache::mime_types(null, 'attachment'), 'mime query error delegates to core');
 echo "PASS";
 """
 

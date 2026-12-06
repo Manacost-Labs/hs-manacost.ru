@@ -168,6 +168,97 @@ switch ($scenario) {
     case 'expiry':
         choices(); $wpdb->rows = ['changed-outside-hooks']; $now += 601;
         same(['changed-outside-hooks'], choices(), 'bounded TTL'); break;
+    case 'add_present_full':
+        $wpdb->rows = array_map(fn($i) => sprintf('key%04d', $i), range(1, 35));
+        choices();
+        do_action('added_post_meta', 7, 9, 'key0005', 'fixture');
+        choices();
+        same(1, $wpdb->queries, 're-adding existing public key in full top-30 list does not invalidate'); break;
+    case 'add_after_cutoff_full':
+        $wpdb->rows = array_map(fn($i) => sprintf('key%04d', $i), range(1, 35));
+        choices();
+        do_action('added_post_meta', 7, 9, 'post_views_count', 1);
+        choices();
+        same(1, $wpdb->queries, 'adding public key after 30th key does not invalidate'); break;
+    case 'add_before_cutoff_full':
+        $wpdb->rows = array_map(fn($i) => sprintf('key%04d', $i), range(1, 35));
+        choices();
+        $wpdb->rows[] = 'aaa_new_key';
+        do_action('added_post_meta', 7, 9, 'aaa_new_key', 'fixture');
+        $after = choices();
+        same('aaa_new_key', $after[0], 'new key before 30th key immediately invalidates');
+        same(2, $wpdb->queries, 'rescan triggered for key entering top 30'); break;
+    case 'delete_outside_full':
+        $wpdb->rows = array_map(fn($i) => sprintf('key%04d', $i), range(1, 35));
+        choices();
+        do_action('deleted_post_meta', 7, 9, 'post_views_count', 1);
+        choices();
+        same(1, $wpdb->queries, 'deleting key outside top-30 list does not invalidate'); break;
+    case 'delete_inside_full':
+        $wpdb->rows = array_map(fn($i) => sprintf('key%04d', $i), range(1, 35));
+        choices();
+        $wpdb->rows = array_values(array_diff($wpdb->rows, ['key0005']));
+        do_action('deleted_post_meta', 7, 9, 'KEY0005', 'fixture');
+        $after = choices();
+        same(false, in_array('key0005', $after, true), 'case-insensitive delete of top-30 key invalidates');
+        same(2, $wpdb->queries, 'rescan triggered for deleted top-30 key'); break;
+    case 'add_custom_limit_full':
+        $wpdb->rows = array_map(fn($i) => sprintf('key%04d', $i), range(1, 35));
+        add_filter('postmeta_form_limit', fn() => 35);
+        choices();
+        $wpdb->rows[] = 'zzz_custom_limit_key';
+        do_action('added_post_meta', 7, 9, 'zzz_custom_limit_key', 'fixture');
+        choices();
+        same(2, $wpdb->queries, 'custom postmeta_form_limit falls back to full invalidation'); break;
+    case 'add_punctuation_uca':
+        $wpdb->rows = array_map(fn($i) => sprintf('a%02d', $i), range(1, 30));
+        choices();
+        $wpdb->rows[] = 'a_new';
+        do_action('added_post_meta', 7, 9, 'a_new', 'fixture');
+        choices();
+        same(2, $wpdb->queries, 'punctuation key conservatively invalidates under UCA collation'); break;
+    case 'add_non_ascii_uca':
+        $wpdb->rows = array_map(fn($i) => sprintf('key%04d', $i), range(1, 35));
+        choices();
+        $wpdb->rows[] = 'árbol';
+        do_action('added_post_meta', 7, 9, 'árbol', 'fixture');
+        choices();
+        same(2, $wpdb->queries, 'non-ASCII key conservatively invalidates under UCA collation'); break;
+    case 'delete_unicode_full':
+        $wpdb->rows = array_map(fn($i) => sprintf('key%04d', $i), range(1, 35));
+        choices();
+        do_action('deleted_post_meta', 7, 9, 'тест', 'fixture');
+        choices();
+        same(2, $wpdb->queries, 'non-ASCII delete conservatively invalidates'); break;
+    case 'delete_trailing_space_full':
+        $wpdb->rows = array_map(fn($i) => sprintf('key%04d', $i), range(1, 35));
+        choices();
+        do_action('deleted_post_meta', 7, 9, 'key0005 ', 'fixture');
+        choices();
+        same(2, $wpdb->queries, 'trailing-space delete conservatively invalidates under PAD SPACE'); break;
+    case 'delete_all_full':
+        $wpdb->rows = array_map(fn($i) => sprintf('key%04d', $i), range(1, 35));
+        choices();
+        do_action('deleted_post_meta', 7, 9, '', 'fixture');
+        choices();
+        same(2, $wpdb->queries, 'delete-all invalidates even when top-30 list is full'); break;
+    case 'add_after_custom_limit_cached':
+        $wpdb->rows = array_map(fn($i) => sprintf('key%04d', $i), range(1, 40));
+        choices(); // populates v1:30
+        add_filter('postmeta_form_limit', fn() => 35, 10);
+        choices(); // populates v1:35 and sets custom_limit marker
+        unset($hooks['postmeta_form_limit']); // simulate later frontend/cron write without admin filter
+        do_action('added_post_meta', 7, 9, 'post_views_count', 1);
+        choices();
+        same(3, $wpdb->queries, 'custom_limit marker forces invalidation even without active filter'); break;
+    case 'add_uppercase_binary_collation':
+        $wpdb->rows = array_map(fn($i) => sprintf('a%02d', $i), range(1, 30));
+        choices();
+        $wpdb->rows[] = 'Banana';
+        do_action('added_post_meta', 7, 9, 'Banana', 'fixture');
+        $after = choices();
+        same('Banana', $after[0], 'uppercase key invalidates safely under binary/ASCII collations');
+        same(2, $wpdb->queries, 'rescan triggered for uppercase key sorting before lowercase in binary collation'); break;
     default: throw new RuntimeException('unknown scenario');
 }
 echo "PASS\n";

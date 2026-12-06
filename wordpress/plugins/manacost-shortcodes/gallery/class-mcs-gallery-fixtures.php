@@ -206,6 +206,41 @@ final class MCS_Gallery_Fixtures {
 	 * @return list<int>
 	 */
 	private static function latest_ids( string $post_type, int $count ): array {
+		if ( 'hs_deck' === $post_type ) {
+			$batch_size = max( 20, $count * 10 );
+			$candidates = get_posts(
+				array(
+					'post_type'              => 'hs_deck',
+					'post_status'            => 'publish',
+					'has_password'           => false,
+					'numberposts'            => $batch_size,
+					'orderby'                => 'date',
+					'order'                  => 'DESC',
+					'fields'                 => 'ids',
+					'no_found_rows'          => true,
+					'update_post_term_cache' => false,
+					'suppress_filters'       => true,
+				)
+			);
+			$candidates = array_values( array_map( 'intval', $candidates ) );
+			$visible    = array();
+			if ( ! empty( $candidates ) ) {
+				update_meta_cache( 'post', $candidates );
+				foreach ( $candidates as $deck_id ) {
+					if ( '1' !== (string) get_post_meta( $deck_id, '_hide_from_feed', true )
+						&& '1' !== (string) get_post_meta( $deck_id, '_hs_deck_archived', true ) ) {
+						$visible[] = $deck_id;
+						if ( count( $visible ) >= $count ) {
+							return $visible;
+						}
+					}
+				}
+			}
+			if ( count( $candidates ) < $batch_size ) {
+				return $visible;
+			}
+		}
+
 		$query = array(
 			'post_type'        => $post_type,
 			'post_status'      => 'publish',
@@ -218,7 +253,7 @@ final class MCS_Gallery_Fixtures {
 			'suppress_filters' => true,
 		);
 		if ( 'hs_deck' === $post_type ) {
-			$query['meta_query'] = self::feed_decks(); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Hidden decks must never become an example; cached for ten minutes.
+			$query['meta_query'] = self::feed_decks(); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Fallback only when all newest decks are hidden/archived; cached for ten minutes.
 		}
 		return array_values( array_map( 'intval', get_posts( $query ) ) );
 	}
