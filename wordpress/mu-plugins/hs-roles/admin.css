@@ -1,0 +1,328 @@
+/* «Пользователи → Роли» (hs-roles). Scoped to .hs-roles; native WordPress controls, site navy and flat gold. */
+.hs-roles {
+	--hs-roles-navy: #0b3a52;
+	--hs-roles-gold: #e9c46a;
+	--hs-roles-gold-hover: #dfb54e;
+	--hs-roles-gold-border: #b48a2c;
+	--hs-roles-gold-text: #3b2a08;
+	--hs-roles-line: #c3c4c7;
+	--hs-roles-muted: #50575e;
+}
+
+.hs-roles .hs-roles-primary,
+.hs-roles .page-title-action.hs-roles-primary {
+	border: 1px solid var(--hs-roles-gold-border);
+	border-radius: 3px;
+	background: var(--hs-roles-gold);
+	box-shadow: none;
+	color: var(--hs-roles-gold-text);
+	font-weight: 600;
+	text-shadow: none;
+}
+
+.hs-roles .hs-roles-primary:hover,
+.hs-roles .hs-roles-primary:active,
+.hs-roles .page-title-action.hs-roles-primary:hover {
+	border-color: #8a6516;
+	background: var(--hs-roles-gold-hover);
+	color: var(--hs-roles-gold-text);
+}
+
+.hs-roles .hs-roles-primary:focus,
+.hs-roles .page-title-action.hs-roles-primary:focus {
+	border-color: var(--hs-roles-navy);
+	outline: 2px solid var(--hs-roles-navy);
+	outline-offset: 1px;
+	box-shadow: none;
+	color: var(--hs-roles-gold-text);
+}
+
+.hs-roles .hs-roles-danger {
+	border-color: #b32d2e;
+	background: #fff;
+	color: #b32d2e;
+}
+
+.hs-roles .hs-roles-danger:hover,
+.hs-roles .hs-roles-danger:focus {
+	border-color: #8a2424;
+	background: #b32d2e;
+	color: #fff;
+}
+
+.hs-roles .hs-roles-back {
+	margin: 12px 0 4px;
+}
+
+.hs-roles .hs-roles-intro,
+.hs-roles .hs-roles-meta {
+	max-width: 760px;
+	color: var(--hs-roles-muted);
+}
+
+.hs-roles .hs-roles-muted {
+	color: var(--hs-roles-muted);
+}
+
+.hs-roles .hs-roles-slug {
+	display: block;
+	margin-top: 2px;
+	padding: 0;
+	background: none;
+	color: var(--hs-roles-muted);
+	font-size: 12px;
+}
+
+.hs-roles .wp-list-table .column-users,
+.hs-roles .wp-list-table .column-caps {
+	width: 130px;
+}
+
+.hs-roles .wp-list-table .column-kind {
+	width: 190px;
+}
+
+.hs-roles .notice.inline {
+	max-width: 760px;
+	margin: 8px 0 12px;
+}
+
+.hs-roles .hs-roles-heading {
+	margin: 24px 0 8px;
+}
+
+/* Filter stays reachable while scrolling a long list. */
+.hs-roles .hs-roles-toolbar {
+	position: sticky;
+	top: 32px;
+	z-index: 2;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 20px;
+	align-items: center;
+	margin: 0 0 12px;
+	padding: 10px 0;
+	border-bottom: 1px solid var(--hs-roles-line);
+	background: #f0f0f1;
+}
+
+.hs-roles .hs-roles-toolbar__search {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	font-weight: 600;
+}
+
+.hs-roles .hs-roles-toolbar__search input {
+	width: 320px;
+	max-width: 100%;
+	font-weight: 400;
+}
+
+.hs-roles .hs-roles-toolbar__count {
+	color: var(--hs-roles-muted);
+}
+
+.hs-roles .hs-roles-groups {
+	display: grid;
+	gap: 10px;
+	max-width: 1180px;
+}
+
+.hs-roles .hs-roles-group {
+	border: 1px solid var(--hs-roles-line);
+	border-left: 3px solid var(--hs-roles-navy);
+	border-radius: 3px;
+	background: #fff;
+}
+
+.hs-roles .hs-roles-group > summary {
+	display: flex;
+	gap: 12px;
+	align-items: baseline;
+	justify-content: space-between;
+	padding: 12px 16px;
+	cursor: pointer;
+	list-style: none;
+}
+
+.hs-roles .hs-roles-group > summary::-webkit-details-marker {
+	display: none;
+}
+
+.hs-roles .hs-roles-group > summary::before {
+	content: "";
+	flex: 0 0 auto;
+	width: 7px;
+	height: 7px;
+	margin-right: 2px;
+	border-right: 2px solid var(--hs-roles-navy);
+	border-bottom: 2px solid var(--hs-roles-navy);
+	transform: translateY(-2px) rotate(-45deg);
+}
+
+.hs-roles .hs-roles-group[open] > summary::before {
+	transform: translateY(-4px) rotate(45deg);
+}
+
+.hs-roles .hs-roles-group > summary:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: -2px;
+}
+
+.hs-roles .hs-roles-group__title {
+	flex: 1 1 auto;
+	color: #1d2327;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.hs-roles .hs-roles-group__count {
+	color: var(--hs-roles-muted);
+	white-space: nowrap;
+}
+
+.hs-roles .hs-roles-group__body {
+	padding: 4px 16px 12px;
+	border-top: 1px solid #dcdcde;
+}
+
+.hs-roles .hs-roles-group__actions {
+	margin: 8px 0 6px;
+}
+
+.hs-roles .hs-roles-caps {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+	gap: 0 24px;
+	margin: 0;
+}
+
+.hs-roles .hs-roles-cap {
+	display: flex;
+	gap: 8px;
+	align-items: flex-start;
+	margin: 0;
+	padding: 6px 0;
+}
+
+.hs-roles .hs-roles-cap input[type="checkbox"] {
+	flex: 0 0 auto;
+	margin: 2px 0 0;
+}
+
+.hs-roles .hs-roles-cap label {
+	min-width: 0;
+	line-height: 1.45;
+}
+
+.hs-roles .hs-roles-cap code {
+	display: block;
+	margin-top: 1px;
+	padding: 0;
+	background: none;
+	color: var(--hs-roles-muted);
+	font-size: 12px;
+	overflow-wrap: anywhere;
+}
+
+.hs-roles .hs-roles-cap__note {
+	color: #8a5200;
+	font-size: 12px;
+}
+
+.hs-roles .hs-roles-cap.is-locked label {
+	color: var(--hs-roles-muted);
+}
+
+.hs-roles .hs-roles-empty {
+	margin: 0;
+	padding: 16px;
+	border: 1px dashed var(--hs-roles-line);
+	background: #fff;
+	color: var(--hs-roles-muted);
+}
+
+.hs-roles .hs-roles-typed {
+	max-width: 760px;
+	margin: 24px 0 0;
+}
+
+.hs-roles .hs-roles-typed label {
+	display: block;
+	margin-bottom: 6px;
+	font-weight: 600;
+}
+
+/* Save button stays in view under a long list. */
+.hs-roles .hs-roles-savebar {
+	position: sticky;
+	bottom: 0;
+	z-index: 2;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 16px;
+	align-items: center;
+	margin: 20px 0 0;
+	padding: 12px 0;
+	border-top: 1px solid var(--hs-roles-line);
+	background: #f0f0f1;
+}
+
+.hs-roles .hs-roles-dirty {
+	color: #8a5200;
+	font-weight: 600;
+}
+
+.hs-roles .hs-roles-confirm {
+	max-width: 640px;
+}
+
+.hs-roles .hs-roles-confirm__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+@media screen and (max-width: 782px) {
+	.hs-roles .hs-roles-toolbar {
+		top: 46px;
+	}
+
+	.hs-roles .hs-roles-toolbar__search {
+		flex: 1 1 100%;
+		flex-wrap: wrap;
+	}
+
+	.hs-roles .hs-roles-toolbar__search input {
+		flex: 1 1 100%;
+		width: 100%;
+	}
+
+	.hs-roles .hs-roles-caps {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.hs-roles .hs-roles-cap {
+		padding: 8px 0;
+	}
+
+	.hs-roles .hs-roles-group > summary {
+		padding: 14px 12px;
+	}
+
+	.hs-roles .hs-roles-group__body {
+		padding: 4px 12px 12px;
+	}
+
+	.hs-roles .hs-roles-savebar .hs-roles-primary {
+		min-height: 44px;
+		padding: 0 20px;
+	}
+}
+
+@media screen and (max-width: 600px) {
+	.hs-roles .hs-roles-toolbar {
+		top: 0;
+	}
+}
