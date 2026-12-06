@@ -15,8 +15,16 @@ const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
 const overflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 // A 1×1 PNG stands in for every card image: the test never depends on the art host.
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
-const stubArt = async context => {
-	await context.route(/^https:\/\/art\.hearthstonejson\.com\//, route => { report.art += 1; return route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL }); });
+// With a delay the art arrives after the first paint, so a box that changes shape with its image
+// shows up as a layout shift every time, not only on a slow runner.
+const stubArt = async (context, delay = 0) => {
+	await context.route(/^https:\/\/art\.hearthstonejson\.com\//, async route => {
+		report.art += 1;
+		if (delay) {
+			await new Promise(resolve => setTimeout(resolve, delay));
+		}
+		return route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL });
+	});
 	await context.route(/^https:\/\/api\.kolodahearthstone\.com\//, route => { report.api.push(route.request().url()); return route.abort(); });
 };
 
@@ -26,7 +34,7 @@ check(fixture.ids[0] === 'BE_287' && fixture.names[0] === "Г'уун", 'Most pic
 
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-await stubArt(context);
+await stubArt(context, 600);
 // Layout shifts inside the page block, recorded from the first paint.
 await context.addInitScript(() => {
 	window.__algShifts = [];
@@ -90,8 +98,9 @@ await page.waitForFunction(() => document.getElementById('hs-arena-legendaries')
 const shifts = await page.evaluate(() => window.__algShifts);
 const shifted = shifts.reduce((sum, shift) => sum + shift.value, 0);
 report.notes.push(`Layout shift in the page block while loading: ${shifted.toFixed(5)} ${JSON.stringify(shifts)}`);
-// Controls that appear with the script shift the list by far more (0.2 on the live page); a web
-// font swap in the heading may still move a line by a pixel or two.
+// Controls that appear with the script shift the list by far more (0.2 on the live page), and so
+// does a card box that takes the 1×1 stub's shape (0.0045); a web font swap in the heading may
+// still move a line by a pixel or two.
 check(shifted < 0.002, `No layout shift in the page block while it loads: ${shifted.toFixed(5)} ${JSON.stringify(shifts)}`);
 check(await page.locator('.hs-alg-group').nth(4).evaluate(item => getComputedStyle(item).contentVisibility) === 'auto' && await page.locator('.hs-alg-group').nth(3).evaluate(item => getComputedStyle(item).contentVisibility) === 'visible', 'The first two rows render with the page, groups further down only when needed');
 await page.waitForFunction(() => [...document.querySelectorAll('.hs-alg-grid img')].every(image => !image.complete || !image.classList.contains('is-loading')));

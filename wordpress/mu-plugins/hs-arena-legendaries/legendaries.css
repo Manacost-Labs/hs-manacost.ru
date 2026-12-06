@@ -524,9 +524,9 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 }
 
 /* Below the first two rows, a group off screen is neither styled nor laid out until the reader
-   comes near it; its last rendered height holds its place. The first rows render with the page:
-   revealing them on the first frames would count as a layout shift. A group paints only inside
-   its padding, which leaves room for the card's shadow and its lift on hover. */
+   comes near it; its last rendered height holds its place. The first rows are on screen at load
+   and render with the page. A group paints only inside its padding, which leaves room for the
+   card's shadow and its lift on hover. */
 #hs-arena-legendaries .hs-alg-group:nth-child(n+5) {
 	content-visibility: auto;
 }
@@ -585,6 +585,9 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 	max-width: 196px;
 	height: auto;
 	margin: 0 auto;
+	/* Card renders are 256×388: the box keeps that shape whatever arrives, so nothing moves. */
+	aspect-ratio: 256 / 388;
+	object-fit: contain;
 	filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .3));
 	transition: opacity .35s ease, transform .3s var(--alg-ease);
 }
