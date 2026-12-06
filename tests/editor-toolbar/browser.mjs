@@ -637,6 +637,30 @@ for (const width of [390, 1440]) {
     assert.equal(await content(), untouched, `${mode}: the article is unchanged`);
   }
 
+  // An escaped closing tag in the text still closes a lock in WordPress: wrapping such a paragraph is refused,
+  // while an escaped opening tag (documentation) does not block the paragraphs below it.
+  await setup('<p>Write [[/vip_locker]] to close.</p><p>Paid part</p>', 'shift-down');
+  await page.evaluate(() => {
+    const editor = window.tinymce.get('content');
+    const blocks = editor.getBody().children;
+    const range = editor.getDoc().createRange();
+    range.setStart(blocks[0].firstChild, 0);
+    range.setEnd(blocks[1].firstChild, blocks[1].firstChild.length);
+    editor.selection.setRng(range);
+  });
+  await vipButton.click();
+  await vip.waitFor();
+  assert.equal(await vip.locator('.svl-vip-submit').isDisabled(), true, 'an escaped closing tag in the selection is refused');
+  await vip.getByRole('button', { name: 'Отмена', exact: true }).click();
+  await vip.waitFor({ state: 'detached' });
+  await setup('<p>Use [[vip_locker code="x"]] in the editor.</p><p>Below</p>', 'inside-lock');
+  await vipButton.click();
+  await vip.waitFor();
+  assert.equal((await vip.locator('.svl-vip-submit').textContent()).trim(), 'Вставить замок', 'an escaped opening tag is not a lock');
+  assert.equal(await vip.locator('.svl-vip-submit').isDisabled(), false);
+  await vip.getByRole('button', { name: 'Отмена', exact: true }).click();
+  await vip.waitFor({ state: 'detached' });
+
   // An empty lock from a table cell goes after the table and keeps it.
   await setup('<table><tbody><tr><td></td></tr></tbody></table>', 'table-cell');
   await vipButton.click();

@@ -116,11 +116,12 @@
         return (end ? children[offset - 1] : children[offset] || children[children.length - 1]) || null;
     }
 
-    // Lock tags in a text; an escaped [[vip_locker …]] (documentation) is not a tag.
+    // Lock tags in a text. An escaped opening [[vip_locker …]] (documentation) is plain text, but WordPress
+    // still ends an open lock at the [/vip_locker] inside [[/vip_locker]]: closing tags always count.
     function lockTags(text) {
         var tags = [], match, re = /(\[?)\[(\/?)vip_locker\b([^\]]*)\](\]?)/g;
         while ((match = re.exec(text))) {
-            if (!(match[1] && match[4])) tags.push({ closing: Boolean(match[2]), attrs: match[3] });
+            if (!(match[1] && match[4]) || match[2]) tags.push({ closing: Boolean(match[2]), attrs: match[3] });
         }
         return tags;
     }
