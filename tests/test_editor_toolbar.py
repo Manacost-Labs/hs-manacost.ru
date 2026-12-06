@@ -187,8 +187,10 @@ class EditorToolbarTest(unittest.TestCase):
         self.assertIn("window.svlEditorPreview = { ajax: ajax, nonce: nonce, themes:", pro)
         self.assertIn("add_action('admin_footer-post.php', 'svl_pro_preview_button_js');", pro)
         self.assertIn("form.append('action', 'svl_preview_locker');", script)
-        # The rendered page runs in a frame without scripts or access to the editor.
-        self.assertIn("element('iframe', { sandbox: '', title: 'Предпросмотр VIP-замка'", script)
+        # The rendered page is static and its frame may not run scripts; same origin only lets the dialog
+        # measure it to fit the whole lock into the pane.
+        self.assertIn("element('iframe', { sandbox: 'allow-same-origin', title: 'Предпросмотр VIP-замка'", script)
+        self.assertNotIn("allow-scripts", script)
         # A native dialog (focus trap, Esc, phone layout) instead of a TinyMCE window.
         self.assertIn("element('dialog', { id: 'svl-vip-dialog'", script)
         self.assertIn("ui.dialog.showModal();", script)

@@ -33,7 +33,6 @@ function svl_settings_handle_post(): void {
 	update_option( 'svl_cookie_days', max( 1, min( 365, intval( $_POST['svl_cookie_days'] ?? 7 ) ) ) );
 	$theme = sanitize_text_field( wp_unslash( $_POST['svl_theme'] ?? 'cream' ) );
 	update_option( 'svl_theme', in_array( $theme, array_keys( svl_settings_themes() ), true ) ? $theme : 'cream' );
-	update_option( 'svl_garland_enabled', ! empty( $_POST['svl_garland_enabled'] ) ? 1 : 0 );
 	update_option( 'svl_geo_external', ! empty( $_POST['svl_geo_external'] ) ? 1 : 0 );
 
 	svl_admin_flash( 'success', 'Настройки сохранены.' );
@@ -70,7 +69,8 @@ function svl_settings_themes(): array {
 function svl_settings_page_html(): void {
 	svl_admin_require_cap();
 	$theme  = (string) svl_opt( 'svl_theme' );
-	$theme  = '' !== $theme ? $theme : 'cream';
+	// A retired theme (gaming, sunset) shows as the look the lock now draws for it.
+	$theme  = function_exists( 'svl_pro_theme_key' ) ? svl_pro_theme_key( $theme ) : ( '' !== $theme ? $theme : 'cream' );
 	$banner = (string) svl_opt( 'svl_default_banner' );
 
 	svl_admin_open( 'svl-settings' );
@@ -161,16 +161,6 @@ function svl_settings_page_html(): void {
 									<img src="<?php echo esc_url( $banner ); ?>" alt="">
 								<?php endif; ?>
 							</div>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row">Гирлянда</th>
-						<td>
-							<label class="svl-check">
-								<input type="checkbox" name="svl_garland_enabled" value="1" <?php checked( (int) svl_opt( 'svl_garland_enabled' ), 1 ); ?>>
-								Показывать гирлянду под замком
-							</label>
-							<p class="description">Сейчас гирлянду убирает только атрибут <code>garland="0"</code> в замке статьи.</p>
 						</td>
 					</tr>
 				</table>

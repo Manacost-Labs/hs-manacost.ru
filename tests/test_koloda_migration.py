@@ -342,7 +342,7 @@ class KolodaPluginsTest(unittest.TestCase):
         self.assertNotIn("svl-home-redesign.php", main)
         self.assertFalse((LOCKER / "svl-home-redesign.php").exists())
         self.assertIn("add_shortcode('vip_locker'", main)
-        self.assertIn("assets/css/locker.css", main)
+        self.assertIn("define('SVL_LOCK_CSS', 'assets/css/vip-lock.css');", main)
         for hook in ("svl_seo_emit_main", "svl_seo_filter_title", "svl_seo_filter_canonical", "svl_seo_register_image_sizes"):
             line = next(line for line in seo.splitlines() if f"'{hook}'" in line and "add_" in line)
             self.assertTrue(line.startswith("if (svl_seo_output_enabled())"), line)
@@ -366,21 +366,15 @@ class KolodaPluginsTest(unittest.TestCase):
         source = (ROOT / "ops/koloda-migration/import.php").read_text(encoding="utf-8")
         self.assertIn("? $deck['title'] : 'Колода'", source)
 
-    def test_locker_icons_drop_theme_image_margin(self) -> None:
-        css = (LOCKER / "assets/css/locker.css").read_text(encoding="utf-8")
-        reset = css[css.index(".svl-wrapper .svl-paywall-heading-icon img,"):]
-        for icon in ("svl-paywall-heading-icon", "svl-brand-icon", "svl-code-panel-icon", "svl-why-icon", "svl-social-proof-icon"):
-            self.assertIn(f".svl-wrapper .{icon} img", reset)
-        self.assertIn("margin: 0 !important;", reset)
-        self.assertNotIn(".svl-wrapper img {", css)
-
-    def test_locker_ui_assets_exist(self) -> None:
+    def test_locker_icons_are_inline_and_sized(self) -> None:
+        # Newspaper gives article images a 21px margin and the 4.0 shield had no size; 4.1 draws its
+        # icons inline with width/height attributes and keeps the article's images untouched.
         main = (LOCKER / "simple-vip-locker.php").read_text(encoding="utf-8")
-        for name in ("subscription-shield.svg", "telegram.svg", "subscribe-cta.png", "key-round.svg", "info.svg", "users-round.svg"):
-            self.assertIn(name, main)
-            self.assertTrue((LOCKER / "assets/img" / name).is_file(), name)
-        css = (LOCKER / "assets/css/locker.css").read_text(encoding="utf-8")
-        self.assertIn("--kh-wood-soft", css)
+        render = main[main.index("function svl_render_locker("):main.index("function svl_footer_scripts()")]
+        self.assertNotIn("<img", render)
+        self.assertIn('width="%2$d" height="%2$d" viewBox="0 0 24 24"', main)
+        css = (LOCKER / "assets/css/vip-lock.css").read_text(encoding="utf-8")
+        self.assertNotIn(".svl-wrapper img", css)
         self.assertNotIn(".hero-section", css)
 
     def test_content_shortcodes_load_only_tables_and_polls(self) -> None:

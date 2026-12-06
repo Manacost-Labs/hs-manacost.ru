@@ -25,6 +25,37 @@
 		return;
 	}
 
+	var BUILTIN = [
+		[ 'separators', __( 'Разделители', 'spqi' ) ],
+		[ 'placeholders', __( 'Заглушки', 'spqi' ) ],
+		[ 'misc', __( 'Разное', 'spqi' ) ],
+		[ 'preview', __( 'Превью', 'spqi' ) ],
+	];
+
+	// Built-in tabs first, then the sections added in Tools → Разделители и заглушки.
+	function normalize( res ) {
+		res = res || {};
+		if ( Array.isArray( res.sections ) && res.sections.length ) {
+			return res.sections.map( function ( section ) {
+				return {
+					key: String( section.key ),
+					label: String( section.label || section.key ),
+					description: String( section.description || '' ),
+					items: Array.isArray( section.items ) ? section.items : [],
+				};
+			} );
+		}
+		var descriptions = res.descriptions || {};
+		return BUILTIN.map( function ( pair ) {
+			return {
+				key: pair[0],
+				label: pair[1],
+				description: descriptions[ pair[0] ] || '',
+				items: Array.isArray( res[ pair[0] ] ) ? res[ pair[0] ] : [],
+			};
+		} );
+	}
+
 	function insertImage( item ) {
 		var block = createBlock( 'core/image', {
 			id:  item.id,
@@ -101,10 +132,10 @@
 				setLoading( true );
 				apiFetch( { path: '/spqi/v1/items' } )
 					.then( function ( res ) {
-						setData( res || { separators: [], placeholders: [] } );
+						setData( normalize( res ) );
 					} )
 					.catch( function () {
-						setData( { separators: [], placeholders: [], misc: [], preview: [], descriptions: {} } );
+						setData( normalize( null ) );
 					} )
 					.then( function () {
 						setLoading( false );
@@ -118,12 +149,9 @@
 			setOpen( false );
 		}
 
-		var tabs = [
-			{ name: 'separators',   title: __( 'Разделители', 'spqi' ), className: 'spqi-tab' },
-			{ name: 'placeholders', title: __( 'Заглушки',    'spqi' ), className: 'spqi-tab' },
-			{ name: 'misc',         title: __( 'Разное',      'spqi' ), className: 'spqi-tab' },
-			{ name: 'preview',      title: __( 'Превью',      'spqi' ), className: 'spqi-tab' },
-		];
+		var tabs = ( data || normalize( null ) ).map( function ( section ) {
+			return { name: section.key, title: section.label, className: 'spqi-tab' };
+		} );
 
 		var menuItem = el(
 			PluginMoreMenuItem,
@@ -150,8 +178,9 @@
 					tabs: tabs,
 				},
 				function ( tab ) {
-					var items = data ? ( data[ tab.name ] || [] ) : [];
-					var desc  = data && data.descriptions ? ( data.descriptions[ tab.name ] || '' ) : '';
+					var section = ( data || [] ).filter( function ( s ) { return s.key === tab.name; } )[0];
+					var items = section ? section.items : [];
+					var desc  = section ? section.description : '';
 					var descNode = desc ? el( 'p', { className: 'spqi-desc' }, desc ) : null;
 					return el( Fragment, null,
 						descNode,
