@@ -22,6 +22,19 @@ post_id=$("${compose[@]}" run --rm cli option get hs_editor_ai_test_post)
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
     node tests/editor-ai/browser.mjs
 "${compose[@]}" run --rm cli option delete hs_editor_ai_test_delay_ms >/dev/null
+# The author fixture uses the existing disposable browser password without putting it in argv.
+cp "$task_root/tests/editor-ai/draft-preview-fixture.php" "$test_site/.integration/draft-preview-fixture.php"
+draft_post=$(
+    set -a
+    # shellcheck disable=SC1090
+    source "$task_env"
+    "${compose[@]}" run --rm -e WP_TEST_ADMIN_PASSWORD cli eval-file /var/www/html/.integration/draft-preview-fixture.php
+)
+"${docker_command[@]}" run --rm --network host --ipc=host --env-file "$task_env" \
+    -e HS_EDITOR_AI_TEST_DISPOSABLE=1 -e "HS_EDITOR_AI_TEST_POST=$post_id" -e "HS_DRAFT_PREVIEW_TEST_POST=$draft_post" \
+    -v "$task_root:/work" -w /work \
+    'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
+    node tests/editor-ai/draft-preview.mjs
 # Five queue samples with polling unable to run the worker: exercise real dispatch.
 "${compose[@]}" run --rm cli option update hs_editor_ai_test_performance 1 >/dev/null
 "${compose[@]}" run --rm cli option delete hs_editor_ai_budget_1 >/dev/null

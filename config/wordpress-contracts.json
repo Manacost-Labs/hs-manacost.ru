@@ -987,6 +987,41 @@
         "line": 91
       },
       {
+        "name": "_hs_draft_preview",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-editor-toolbar/draft-preview.php",
+        "line": 44
+      },
+      {
+        "name": "_hs_draft_preview",
+        "resolved": true,
+        "api": "delete_post_meta",
+        "file": "wordpress/mu-plugins/hs-editor-toolbar/draft-preview.php",
+        "line": 72
+      },
+      {
+        "name": "_hs_draft_preview",
+        "resolved": true,
+        "api": "update_post_meta",
+        "file": "wordpress/mu-plugins/hs-editor-toolbar/draft-preview.php",
+        "line": 87
+      },
+      {
+        "name": "_hs_draft_preview",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-editor-toolbar/draft-preview.php",
+        "line": 130
+      },
+      {
+        "name": "_hs_draft_preview",
+        "resolved": true,
+        "api": "delete_post_meta",
+        "file": "wordpress/mu-plugins/hs-editor-toolbar/draft-preview.php",
+        "line": 171
+      },
+      {
         "name": "_hs_english_title_auto",
         "resolved": true,
         "api": "update_post_meta",
@@ -4626,6 +4661,13 @@
         "line": 120
       },
       {
+        "name": "wp_ajax_hs_draft_preview",
+        "resolved": true,
+        "api": "add_action",
+        "file": "wordpress/mu-plugins/hs-editor-toolbar/draft-preview.php",
+        "line": 19
+      },
+      {
         "name": "wp_ajax_hs_manacost_inline_deck_finish",
         "resolved": true,
         "api": "add_action",
@@ -4905,21 +4947,21 @@
         "resolved": true,
         "api": "register_rest_route",
         "file": "wordpress/mu-plugins/hs-editor-ai/class-jobs.php",
-        "line": 42
+        "line": 45
       },
       {
         "name": "hs-editor-ai/v1/jobs/(?P<id>[a-f0-9]{32})",
         "resolved": true,
         "api": "register_rest_route",
         "file": "wordpress/mu-plugins/hs-editor-ai/class-jobs.php",
-        "line": 73
+        "line": 76
       },
       {
         "name": "hs-editor-ai/v1/jobs/(?P<id>[a-f0-9]{32})/run",
         "resolved": true,
         "api": "register_rest_route",
         "file": "wordpress/mu-plugins/hs-editor-ai/class-jobs.php",
-        "line": 82
+        "line": 85
       },
       {
         "name": "hs-feedback/v1/messages",
@@ -5208,21 +5250,21 @@
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-editor-ai/class-jobs.php",
-        "line": 176
+        "line": 179
       },
       {
         "name": "hs_editor_ai_process",
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-editor-ai/class-jobs.php",
-        "line": 176
+        "line": 179
       },
       {
         "name": "hs_editor_ai_process",
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-editor-ai/class-jobs.php",
-        "line": 246
+        "line": 249
       },
       {
         "name": "hs_feedback_daily",
@@ -5959,14 +6001,14 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-editor-ai/class-jobs.php",
-        "line": 122
+        "line": 125
       },
       {
         "name": "edit_post",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-editor-ai/class-jobs.php",
-        "line": 192
+        "line": 195
       },
       {
         "name": "edit_post",
@@ -5974,6 +6016,20 @@
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-editor-cloudflare-deferred-purge.php",
         "line": 282
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-editor-toolbar/draft-preview.php",
+        "line": 39
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-editor-toolbar/draft-preview.php",
+        "line": 63
       },
       {
         "name": "edit_post",

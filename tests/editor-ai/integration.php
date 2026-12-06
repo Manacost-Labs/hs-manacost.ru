@@ -40,6 +40,34 @@ ai_check( 403 === ai_start( $post, 'proofread', $original )->get_status(), 'subs
 $lookup = new WP_REST_Request( 'GET', '/hs-editor-ai/v1/jobs/' . $id );
 ai_check( 403 === rest_do_request( $lookup )->get_status(), 'unauthorized lookup denied' );
 ai_check( 403 === rest_do_request( $dispatch )->get_status(), 'unauthorized dispatch denied' );
+$author = wp_insert_user(
+	array(
+		'user_login' => 'ai-author-' . wp_generate_uuid4(),
+		'user_pass'  => wp_generate_password(),
+		'role'       => 'author',
+	)
+);
+ai_check( is_int( $author ), 'disposable author outside the workspace rollout' );
+$author_draft = wp_insert_post(
+	array(
+		'post_title'   => 'Author draft',
+		'post_content' => $original,
+		'post_status'  => 'draft',
+		'post_author'  => $author,
+	),
+	true
+);
+ai_check( is_int( $author_draft ), 'disposable author draft' );
+wp_set_current_user( $author );
+ai_check( ! hs_ew_is_enabled() && current_user_can( 'edit_post', $author_draft ), 'author owns the draft but is not in the workspace rollout' );
+$author_job = ai_start( $author_draft, 'proofread', $original );
+ai_check( 200 === $author_job->get_status(), 'author can queue AI for their own draft' );
+$author_run = new WP_REST_Request( 'POST', '/hs-editor-ai/v1/jobs/' . $author_job->get_data()['id'] . '/run' );
+ai_check( 'ready' === ( rest_do_request( $author_run )->get_data()['state'] ?? '' ), 'author can run their own job' );
+ai_check( $original === get_post_field( 'post_content', $author_draft ), 'author job leaves the stored draft unchanged' );
+ai_check( 'editor_ai_forbidden' === ( ai_start( $post, 'proofread', $original )->get_data()['code'] ?? '' ), 'author cannot queue AI for another user’s draft' );
+ai_check( 404 === rest_do_request( $lookup )->get_status(), 'author cannot read another user’s job' );
+ai_check( 404 === rest_do_request( $dispatch )->get_status(), 'author cannot run another user’s job' );
 wp_set_current_user( 1 );
 $foreign_job = get_transient( 'hs_editor_ai_' . $id );
 $foreign_job['user'] = $subscriber;

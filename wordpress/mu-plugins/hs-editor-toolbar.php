@@ -652,3 +652,6 @@ final class HS_Editor_Toolbar {
 }
 
 HS_Editor_Toolbar::register();
+
+require_once __DIR__ . '/hs-editor-toolbar/draft-preview.php';
+HS_Editor_Draft_Preview::register();
