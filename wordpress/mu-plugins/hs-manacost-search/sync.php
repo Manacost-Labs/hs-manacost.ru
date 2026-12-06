@@ -13,12 +13,13 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Search_Sync {
 
-	public const REBUILD     = 'hs_search_rebuild';
-	private const CURSOR     = 'hs_search_cursor';
-	private const BATCH      = 300;
-	private const PER_RUN    = 4;
-	private const META_KEYS  = array( '_hide_from_feed', '_hs_deck_archived' );
-	private const TERM_TAXES = array( 'category', 'post_tag', 'deck_class', 'deck_archetype', 'deck_mode', 'deck_streamer', 'deck_custom_tag' );
+	public const REBUILD          = 'hs_search_rebuild';
+	private const CURSOR          = 'hs_search_cursor';
+	private const BATCH           = 300;
+	private const PER_RUN         = 4;
+	private const META_KEYS       = array( '_hide_from_feed', '_hs_deck_archived' );
+	private const TERM_TAXES      = array( 'category', 'post_tag', 'deck_class', 'deck_archetype', 'deck_mode', 'deck_streamer', 'deck_custom_tag' );
+	private const TERM_EDIT_LIMIT = 300;
 
 	/**
 	 * Posts touched in this request; reindexed once on shutdown, after imports finish their meta and terms.
@@ -36,6 +37,7 @@ final class HS_Search_Sync {
 		add_action( 'updated_post_meta', array( self::class, 'on_meta' ), 10, 3 );
 		add_action( 'deleted_post_meta', array( self::class, 'on_meta' ), 10, 3 );
 		add_action( 'set_object_terms', array( self::class, 'on_terms' ), 10, 4 );
+		add_action( 'edited_term', array( self::class, 'on_term_edit' ), 10, 3 );
 		add_action( 'shutdown', array( self::class, 'flush_queue' ) );
 	}
 
@@ -137,6 +139,28 @@ final class HS_Search_Sync {
 	public static function on_terms( $object_id, $terms, $tt_ids, $taxonomy ): void {
 		unset( $terms, $tt_ids );
 		if ( in_array( (string) $taxonomy, self::TERM_TAXES, true ) ) {
+			self::$queue[ (int) $object_id ] = true;
+		}
+	}
+
+	/**
+	 * A renamed class/archetype/category changes the labels of every post in it.
+	 * Huge terms are left to the background rebuild.
+	 *
+	 * @param mixed $term_id  Term ID.
+	 * @param mixed $tt_id    Term taxonomy ID.
+	 * @param mixed $taxonomy Taxonomy.
+	 */
+	public static function on_term_edit( $term_id, $tt_id, $taxonomy ): void {
+		unset( $tt_id );
+		if ( ! in_array( (string) $taxonomy, self::TERM_TAXES, true ) ) {
+			return;
+		}
+		$object_ids = get_objects_in_term( (int) $term_id, (string) $taxonomy );
+		if ( is_wp_error( $object_ids ) || count( $object_ids ) > self::TERM_EDIT_LIMIT ) {
+			return;
+		}
+		foreach ( $object_ids as $object_id ) {
 			self::$queue[ (int) $object_id ] = true;
 		}
 	}

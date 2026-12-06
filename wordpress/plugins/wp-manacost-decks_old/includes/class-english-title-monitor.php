@@ -13,8 +13,6 @@ class Unified_HS_English_Title_Monitor {
     const SOURCE_META = '_hs_english_title_source';
     const CHECKED_META = '_hs_english_title_checked_at';
     const TRANSLATED_META = '_hs_english_title_translated_at';
-    const DEFAULT_API_URL = 'http://127.0.0.1:5000/deckview-api/v1/archetypes?limit=500';
-    const DEFAULT_TRANSLATIONS_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRGMOTwzxCfcpQtX9jW9wVhrkqQIyU42ooWwhPaaOWy76XUes4ymwrshWs0ak_FlqGAm8g76Gluty4m/pubhtml';
 
     public static function init() {
         add_action('init', array(__CLASS__, 'ensure_schedule'));
@@ -22,6 +20,7 @@ class Unified_HS_English_Title_Monitor {
         add_action('save_post_hs_deck', array(__CLASS__, 'track_on_save'), 90, 3);
         add_action('admin_post_unified_hs_scan_english_titles', array(__CLASS__, 'handle_manual_scan'));
         add_action(self::CRON_HOOK, array(__CLASS__, 'run_hourly_check'));
+        add_action(self::CRON_HOOK . '_soon', array(__CLASS__, 'run_hourly_check'));
     }
 
     public static function ensure_schedule() {
@@ -73,13 +72,17 @@ class Unified_HS_English_Title_Monitor {
             return;
         }
 
-        self::track_post_state($post_id, $post->post_title);
+        $state = self::track_post_state($post_id, $post->post_title);
+        if ($state === 'open' && $post->post_status === 'publish' && !wp_next_scheduled(self::CRON_HOOK . '_soon')) {
+            // A new deck whose title is not in the cached dictionary: ask the translation service soon.
+            wp_schedule_single_event(time() + 120, self::CRON_HOOK . '_soon');
+        }
     }
 
     public static function run_hourly_check() {
-        // The scheduled monitor should not rewrite editorial titles without an
-        // explicit admin action. It only marks candidates for the admin page.
-        return self::scan_existing(1000, false);
+        // Only fully English titles are candidates, so editorial Russian titles are
+        // never touched; translations come from the shared archetype dictionary.
+        return self::scan_existing(300, true, array('publish'));
     }
 
     public static function handle_manual_scan() {
@@ -101,9 +104,11 @@ class Unified_HS_English_Title_Monitor {
         exit;
     }
 
-    public static function scan_existing($limit = 1000, $translate = true) {
+    /**
+     * @param string[] $statuses Post statuses to scan; the automatic run only touches published decks.
+     */
+    public static function scan_existing($limit = 1000, $translate = true, array $statuses = array('publish', 'private', 'draft', 'pending', 'future')) {
         $limit = max(1, min(10000, absint($limit)));
-        $translations = $translate ? self::load_translations() : array();
         $result = array(
             'checked' => 0,
             'found' => 0,
@@ -112,7 +117,8 @@ class Unified_HS_English_Title_Monitor {
             'resolved' => 0,
         );
 
-        $post_ids = self::get_candidate_post_ids($limit);
+        $post_ids = self::get_candidate_post_ids($limit, $statuses);
+        $translations = $translate ? self::load_translations_for($post_ids) : array();
 
         foreach ($post_ids as $post_id) {
             $post = get_post($post_id);
@@ -129,13 +135,16 @@ class Unified_HS_English_Title_Monitor {
                     $source_title = $post->post_title;
                 }
 
-                $translated = self::find_translation($source_title, $translations);
+                $translated = isset($translations[$source_title]) ? $translations[$source_title] : '';
                 if ($translate && $translated !== '' && $translated !== $post->post_title && self::has_cyrillic($translated)) {
-                    wp_update_post(array(
+                    // Title only: the slug and the URL stay as they are.
+                    wp_update_post(wp_slash(array(
                         'ID' => $post_id,
                         'post_title' => $translated,
-                        'post_name' => sanitize_title($translated),
-                    ));
+                    )));
+                    if (class_exists('Unified_HS_Archetype_Translations')) {
+                        Unified_HS_Archetype_Translations::translate_deck_terms($post_id, $translations);
+                    }
                     update_post_meta($post_id, self::STATUS_META, 'resolved');
                     update_post_meta($post_id, self::TRANSLATED_META, current_time('mysql'));
                     update_post_meta($post_id, self::CHECKED_META, current_time('mysql'));
@@ -157,11 +166,14 @@ class Unified_HS_English_Title_Monitor {
         return $result;
     }
 
-    private static function get_candidate_post_ids($limit) {
+    private static function get_candidate_post_ids($limit, array $statuses) {
         global $wpdb;
 
         $limit = max(1, min(10000, absint($limit)));
-        $statuses = array('publish', 'private', 'draft', 'pending', 'future');
+        $statuses = array_values(array_intersect($statuses, array('publish', 'private', 'draft', 'pending', 'future')));
+        if (empty($statuses)) {
+            return array();
+        }
         $status_placeholders = implode(',', array_fill(0, count($statuses), '%s'));
 
         $english_sql = $wpdb->prepare(
@@ -223,10 +235,9 @@ class Unified_HS_English_Title_Monitor {
             wp_die('Недостаточно прав.');
         }
 
-        $translations = self::load_translations();
         $open_posts = self::get_open_posts(300);
+        $translations = self::load_translations_for(wp_list_pluck($open_posts, 'ID'));
         $last_scan = get_option('unified_hs_english_titles_last_scan', array());
-        $translations_meta = get_option('unified_hs_english_title_translations_meta', array());
         $scan_result = isset($last_scan['result']) && is_array($last_scan['result']) ? $last_scan['result'] : array();
         ?>
         <div class="wrap">
@@ -243,7 +254,7 @@ class Unified_HS_English_Title_Monitor {
                 </div>
             <?php endif; ?>
 
-            <p>Здесь собраны колоды, у которых текущий заголовок выглядит английским. Раз в час плагин сверяет их с Deckview API переводов и переименовывает только при найденном русском названии.</p>
+            <p>Здесь собраны колоды, у которых текущий заголовок выглядит английским. Раз в час (и через пару минут после новой колоды) плагин переводит их по общему словарю архетипов archetype.manacost.app. Меняется только заголовок, адрес колоды остаётся прежним. Колоды без полного перевода остаются в списке: добавьте название в словарь.</p>
 
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="margin:16px 0;">
                 <?php wp_nonce_field('unified_hs_scan_english_titles'); ?>
@@ -253,10 +264,7 @@ class Unified_HS_English_Title_Monitor {
 
             <p>
                 <strong>Ожидают перевода:</strong> <?php echo count($open_posts); ?>.
-                <strong>Переводов загружено:</strong> <?php echo count($translations); ?>.
-                <?php if (!empty($translations_meta['source'])): ?>
-                    <strong>Источник:</strong> <?php echo esc_html($translations_meta['source']); ?>.
-                <?php endif; ?>
+                <strong>Найдено переводов:</strong> <?php echo count($translations); ?>.
                 <?php if (!empty($last_scan['time'])): ?>
                     <strong>Последняя проверка:</strong> <?php echo esc_html($last_scan['time']); ?>.
                 <?php endif; ?>
@@ -288,7 +296,7 @@ class Unified_HS_English_Title_Monitor {
                         if ($source_title === '') {
                             $source_title = $post->post_title;
                         }
-                        $translation = self::find_translation($source_title, $translations);
+                        $translation = isset($translations[$source_title]) ? $translations[$source_title] : '';
                         ?>
                         <tr>
                             <td><a href="<?php echo esc_url(get_edit_post_link($post->ID)); ?>">#<?php echo absint($post->ID); ?></a></td>
@@ -322,195 +330,29 @@ class Unified_HS_English_Title_Monitor {
         ));
     }
 
-    private static function load_translations() {
-        $cached = get_transient('unified_hs_english_title_translations');
-        if (is_array($cached)) {
-            return $cached;
-        }
-
-        $translations = self::load_translations_from_api();
-        if (!empty($translations)) {
-            update_option('unified_hs_english_title_translations_meta', array(
-                'source' => 'Deckview API',
-                'count' => count($translations),
-                'time' => current_time('mysql'),
-            ), false);
-            set_transient('unified_hs_english_title_translations', $translations, 5 * MINUTE_IN_SECONDS);
-            return $translations;
-        }
-
-        $url = apply_filters('unified_hs_english_title_translations_url', self::DEFAULT_TRANSLATIONS_URL);
-        $csv_url = strpos($url, '/pubhtml') !== false ? str_replace('/pubhtml', '/pub?output=csv', $url) : $url;
-        $response = wp_remote_get($csv_url, array(
-            'timeout' => 15,
-            'headers' => array('User-Agent' => 'Manacost-English-Title-Monitor/1.0'),
-        ));
-
-        if (is_wp_error($response) || (int) wp_remote_retrieve_response_code($response) !== 200) {
-            update_option('unified_hs_english_title_translations_meta', array(
-                'source' => 'unavailable',
-                'count' => 0,
-                'time' => current_time('mysql'),
-            ), false);
+    /**
+     * Russian names for the English source titles of the given decks, from the shared
+     * archetype dictionary (archetype.manacost.app) and its batch endpoint.
+     *
+     * @param int[] $post_ids Deck IDs.
+     * @return array<string,string> English title => Russian title.
+     */
+    private static function load_translations_for(array $post_ids) {
+        if (!class_exists('Unified_HS_Archetype_Translations') || empty($post_ids)) {
             return array();
         }
 
-        $translations = self::parse_translations_csv((string) wp_remote_retrieve_body($response));
-        update_option('unified_hs_english_title_translations_meta', array(
-            'source' => 'Google Sheet fallback',
-            'count' => count($translations),
-            'time' => current_time('mysql'),
-        ), false);
-        set_transient('unified_hs_english_title_translations', $translations, 15 * MINUTE_IN_SECONDS);
-        return $translations;
-    }
-
-    private static function load_translations_from_api() {
-        $url = apply_filters('unified_hs_english_title_api_url', self::DEFAULT_API_URL);
-        $response = wp_remote_get($url, array(
-            'timeout' => 8,
-            'headers' => array('User-Agent' => 'Manacost-English-Title-Monitor/1.0'),
-        ));
-
-        if (is_wp_error($response) || (int) wp_remote_retrieve_response_code($response) !== 200) {
-            return array();
-        }
-
-        $payload = json_decode((string) wp_remote_retrieve_body($response), true);
-        if (!is_array($payload) || empty($payload['success']) || empty($payload['items']) || !is_array($payload['items'])) {
-            return array();
-        }
-
-        $translations = array();
-        foreach ($payload['items'] as $row) {
-            if (!is_array($row)) {
-                continue;
-            }
-            $eng = isset($row['name_en']) ? trim((string) $row['name_en']) : '';
-            $rus = isset($row['name_ru']) ? trim((string) $row['name_ru']) : '';
-            if ($eng === '' || $rus === '') {
-                continue;
-            }
-            foreach (self::translation_keys($eng) as $key) {
-                if ($key !== '') {
-                    $translations[$key] = $rus;
-                }
+        $names = array();
+        foreach ($post_ids as $post_id) {
+            $source = (string) get_post_meta($post_id, self::SOURCE_META, true);
+            $names[] = $source !== '' ? $source : (string) get_post_field('post_title', $post_id);
+            $terms = get_the_terms($post_id, 'deck_archetype');
+            foreach ($terms && !is_wp_error($terms) ? $terms : array() as $term) {
+                $names[] = html_entity_decode($term->name, ENT_QUOTES, 'UTF-8');
             }
         }
 
-        return $translations;
-    }
-
-    private static function parse_translations_csv($csv) {
-        $translations = array();
-        foreach (preg_split('/\r\n|\r|\n/', (string) $csv) as $line) {
-            if (trim($line) === '') {
-                continue;
-            }
-            $row = str_getcsv($line);
-            if (count($row) >= 3) {
-                $eng = trim((string) $row[1], " \t\n\r\0\x0B\"");
-                $rus = trim((string) $row[2], " \t\n\r\0\x0B\"");
-            } elseif (count($row) >= 2) {
-                $eng = trim((string) $row[0], " \t\n\r\0\x0B\"");
-                $rus = trim((string) $row[1], " \t\n\r\0\x0B\"");
-            } else {
-                continue;
-            }
-
-            if ($eng === '' || $rus === '') {
-                continue;
-            }
-            $eng_lc = function_exists('mb_strtolower') ? mb_strtolower($eng, 'UTF-8') : strtolower($eng);
-            if (strpos($eng_lc, 'англ') !== false || strpos($eng_lc, 'названия') !== false) {
-                continue;
-            }
-            foreach (self::translation_keys($eng) as $key) {
-                if ($key !== '') {
-                    $translations[$key] = $rus;
-                }
-            }
-        }
-        return $translations;
-    }
-
-    private static function find_translation($name, array $translations) {
-        if ($name === '' || empty($translations)) {
-            return '';
-        }
-        $candidate_keys = self::translation_keys($name);
-        foreach ($candidate_keys as $key) {
-            if (isset($translations[$key])) {
-                return trim((string) $translations[$key]);
-            }
-        }
-
-        uksort($translations, static function($a, $b) {
-            return strlen($b) - strlen($a);
-        });
-
-        $primary_key = reset($candidate_keys);
-        foreach ($translations as $eng => $rus) {
-            if ($eng === '') {
-                continue;
-            }
-            if (strpos($primary_key, $eng) !== false && self::has_enough_specificity($eng)) {
-                return trim((string) $rus);
-            }
-            if (strpos($eng, $primary_key) !== false && self::has_enough_specificity($primary_key)) {
-                return trim((string) $rus);
-            }
-        }
-        return '';
-    }
-
-    private static function translation_keys($value) {
-        $base = self::normalize_key($value);
-        if ($base === '') {
-            return array();
-        }
-
-        $keys = array($base);
-        $keys[] = self::apply_aliases($base);
-        $keys[] = self::apply_aliases($base, true);
-
-        return array_values(array_unique(array_filter($keys)));
-    }
-
-    private static function apply_aliases($key, $compact = false) {
-        $key = ' ' . trim((string) $key) . ' ';
-        $replacements = array(
-            ' demon hunter ' => ' dh ',
-            ' death knight ' => ' dk ',
-            ' highlander ' => ' hl ',
-            ' renathal ' => ' xl ',
-            ' reno ' => ' hl ',
-        );
-
-        foreach ($replacements as $from => $to) {
-            $key = str_replace($from, $to, $key);
-        }
-
-        if ($compact) {
-            $key = preg_replace('/\b(xl|hl)\s+(xl|hl)\b/', '$1 $2', $key);
-        }
-
-        return trim(preg_replace('/\s+/u', ' ', $key));
-    }
-
-    private static function has_enough_specificity($key) {
-        $tokens = array_filter(explode(' ', trim((string) $key)));
-        $generic = array('dh', 'dk', 'druid', 'hunter', 'mage', 'paladin', 'priest', 'rogue', 'shaman', 'warlock', 'warrior');
-        $meaningful = array_values(array_diff($tokens, $generic));
-
-        return count($tokens) >= 2 && count($meaningful) >= 1;
-    }
-
-    private static function normalize_key($value) {
-        $value = wp_strip_all_tags(html_entity_decode((string) $value, ENT_QUOTES, 'UTF-8'));
-        $value = function_exists('mb_strtolower') ? mb_strtolower($value, 'UTF-8') : strtolower($value);
-        $value = preg_replace('/[^0-9\p{L}]+/u', ' ', $value);
-        return trim(preg_replace('/\s+/u', ' ', (string) $value));
+        return Unified_HS_Archetype_Translations::translate_names($names);
     }
 
     private static function looks_english($title) {
