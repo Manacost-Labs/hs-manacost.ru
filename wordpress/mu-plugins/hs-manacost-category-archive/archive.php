@@ -55,6 +55,8 @@ final class HS_Category_Archive {
 		add_filter( 'wp_robots', array( self::class, 'robots' ), 1000 );
 		add_filter( 'aioseo_robots_meta', array( self::class, 'aioseo_robots' ) );
 		add_action( 'transition_post_status', array( self::class, 'forget' ), 10, 3 );
+		add_action( 'set_object_terms', array( self::class, 'forget_terms' ), 10, 6 );
+		add_action( 'deleted_term_relationships', array( self::class, 'forget_removed_terms' ), 10, 3 );
 		HS_Category_Archive_Hubs::register();
 		HS_Category_Archive_Top_Decks::register();
 	}
@@ -79,7 +81,7 @@ final class HS_Category_Archive {
 	 * @param WP_Query $query Query.
 	 */
 	public static function order( WP_Query $query ): void {
-		if ( is_admin() || ! $query->is_main_query() || ! ( $query->is_category() || $query->is_tag() ) || self::POPULAR !== self::sort() ) {
+		if ( is_admin() || ! $query->is_main_query() || $query->is_feed() || ! ( $query->is_category() || $query->is_tag() ) || self::POPULAR !== self::sort() ) {
 			return;
 		}
 		$query->set( 'meta_key', HS_Category_Archive_Data::VIEWS_META ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- explicit opt-in sort on one archive page.
@@ -165,6 +167,59 @@ final class HS_Category_Archive {
 			HS_Category_Archive_Data::forget_post( $post->ID );
 			HS_Category_Archive_Hubs::forget();
 		}
+	}
+
+	/**
+	 * Drop cached counters when a published post gains or loses a rubric or tag.
+	 *
+	 * Status changes are handled by forget(); this covers editing the terms of a post that stays published.
+	 *
+	 * @param int|string $object_id  Object ID.
+	 * @param mixed      $terms      Terms as passed to wp_set_object_terms().
+	 * @param mixed      $tt_ids     New term taxonomy IDs.
+	 * @param string     $taxonomy   Taxonomy.
+	 * @param bool       $append     Whether the terms were appended.
+	 * @param mixed      $old_tt_ids Previous term taxonomy IDs.
+	 */
+	public static function forget_terms( $object_id, $terms, $tt_ids, $taxonomy, $append, $old_tt_ids ): void {
+		unset( $terms, $append );
+		if ( 'post_tag' !== $taxonomy && 'category' !== $taxonomy ) {
+			return;
+		}
+		$post = get_post( (int) $object_id );
+		if ( ! $post instanceof WP_Post || 'post' !== $post->post_type || 'publish' !== $post->post_status ) {
+			return;
+		}
+		$new     = array_map( 'intval', is_array( $tt_ids ) ? $tt_ids : array() );
+		$old     = array_map( 'intval', is_array( $old_tt_ids ) ? $old_tt_ids : array() );
+		$changed = array_unique( array_merge( array_diff( $new, $old ), array_diff( $old, $new ) ) );
+		$ids     = array();
+		foreach ( $changed as $tt_id ) {
+			$term = get_term_by( 'term_taxonomy_id', $tt_id, $taxonomy );
+			if ( $term instanceof WP_Term ) {
+				$ids[] = (int) $term->term_id;
+			}
+		}
+		if ( array() === $ids ) {
+			return;
+		}
+		if ( 'post_tag' === $taxonomy ) {
+			array_map( array( HS_Category_Archive_Data::class, 'forget_tag' ), $ids );
+			return;
+		}
+		HS_Category_Archive_Data::forget_rubrics( $ids );
+		HS_Category_Archive_Hubs::forget();
+	}
+
+	/**
+	 * Same for terms removed one by one with wp_remove_object_terms() (`wp post term remove`, plugins).
+	 *
+	 * @param int|string $object_id Object ID.
+	 * @param mixed      $tt_ids    Removed term taxonomy IDs.
+	 * @param string     $taxonomy  Taxonomy.
+	 */
+	public static function forget_removed_terms( $object_id, $tt_ids, $taxonomy ): void {
+		self::forget_terms( $object_id, array(), array(), $taxonomy, false, $tt_ids );
 	}
 
 	/**

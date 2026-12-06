@@ -53,6 +53,20 @@ if [[ "${HS_INTEGRATION_FIXTURES_ONLY:-0}" == "1" ]]; then
     exit 0
 fi
 
+# Tag pages use the rubric page design: header, a tab to the post's rubric, the list; «Популярные» is noindex.
+# shellcheck disable=SC2016
+tag_post=$("${compose[@]}" run --rm cli eval '$c = get_term_by("slug", "integration-category", "category"); $id = wp_insert_post(array("post_title" => "Integration tag post", "post_status" => "publish", "post_category" => array((int) $c->term_id), "tags_input" => array("integration tag")), true); if (is_wp_error($id)) { throw new RuntimeException("Tag page fixture failed."); } echo (int) $id;')
+tag_url="http://127.0.0.1:${WP_TEST_PORT:-8888}/tag/integration-tag/"
+tag_html=$(curl --fail --silent "$tag_url")
+for needle in '<h1 class="hs-cat-head__title">Integration tag</h1>' '<span aria-current="page">Тег «integration tag»</span>' \
+    "<a class=\"hs-cat-tab\" href=\"http://127.0.0.1:${WP_TEST_PORT:-8888}/category/integration-category/\">" '>Integration tag post</a>' 'data-hs-cat-list'; do
+    grep -qF "$needle" <<<"$tag_html" || { echo "Tag page is missing: $needle" >&2; exit 1; }
+done
+grep -qF "<meta name='robots' content='noindex, follow' />" <<<"$(curl --fail --silent "${tag_url}?sort=popular")" \
+    || { echo 'The popular order of a tag page is indexable' >&2; exit 1; }
+"${compose[@]}" run --rm cli eval "wp_delete_post($tag_post, true); \$t = get_term_by('slug', 'integration-tag', 'post_tag'); if (\$t) { wp_delete_term((int) \$t->term_id, 'post_tag'); }"
+printf 'Tag pages: OK\n'
+
 # Run the real native uploader, not media_handle_sideload or a mocked API.
 # shellcheck disable=SC2016
 "${compose[@]}" run --rm cli eval 'if ("local" !== wp_get_environment_type() || "127.0.0.1" !== wp_parse_url(home_url(), PHP_URL_HOST)) { throw new RuntimeException("Disposable loopback WordPress is required."); }'

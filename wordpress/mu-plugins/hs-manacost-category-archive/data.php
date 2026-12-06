@@ -88,7 +88,8 @@ final class HS_Category_Archive_Data {
 	/**
 	 * Header art key: a class hero, a mode art inherited from an ancestor, or the hero line-up.
 	 *
-	 * A tag shows the art of the rubric most of its posts are filed under.
+	 * A tag shows the art of the rubric most of its posts are filed under; the hs_category_archive_art
+	 * filter then receives that rubric.
 	 *
 	 * @param WP_Term $term Category or tag.
 	 */
@@ -213,8 +214,9 @@ final class HS_Category_Archive_Data {
 			$tab   = array(
 				'label'   => $node->name,
 				'url'     => self::link( $node ),
-				'count'   => '' === $class ? (int) $node->count : null,
-				'current' => $node->term_id === $term->term_id,
+				// On a tag page a rubric total would read as the number of the tag's posts in it.
+				'count'   => '' === $class && ! $tag ? (int) $node->count : null,
+				'current' => $node->term_id === $term->term_id && $node->taxonomy === $term->taxonomy,
 				'crest'   => $class,
 			);
 			if ( '' === $class ) {
@@ -288,13 +290,20 @@ final class HS_Category_Archive_Data {
 	public static function forget_post( int $post_id ): void {
 		$tags = wp_get_post_tags( $post_id, array( 'fields' => 'ids' ) );
 		foreach ( is_array( $tags ) ? $tags : array() as $id ) {
-			delete_transient( 'hs_tag_stats_' . (int) $id );
-			delete_transient( 'hs_tag_rubrics_' . (int) $id );
+			self::forget_tag( (int) $id );
 		}
 		$ids = wp_get_post_categories( $post_id, array( 'fields' => 'ids' ) );
-		if ( ! is_array( $ids ) ) {
-			return;
+		if ( is_array( $ids ) ) {
+			self::forget_rubrics( array_map( 'intval', $ids ) );
 		}
+	}
+
+	/**
+	 * Drop cached counters of rubrics and their parents.
+	 *
+	 * @param int[] $ids Category IDs.
+	 */
+	public static function forget_rubrics( array $ids ): void {
 		$all = array();
 		foreach ( $ids as $id ) {
 			$all[] = (int) $id;
@@ -305,6 +314,16 @@ final class HS_Category_Archive_Data {
 		foreach ( array_unique( $all ) as $id ) {
 			delete_transient( 'hs_cat_stats_' . $id );
 		}
+	}
+
+	/**
+	 * Drop cached counters and rubrics of a tag.
+	 *
+	 * @param int $id Tag ID.
+	 */
+	public static function forget_tag( int $id ): void {
+		delete_transient( 'hs_tag_stats_' . $id );
+		delete_transient( 'hs_tag_rubrics_' . $id );
 	}
 
 	/**
