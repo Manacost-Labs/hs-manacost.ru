@@ -347,7 +347,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-deck-events.php",
-        "line": 410
+        "line": 426
       },
       {
         "name": "_deck_games",
@@ -424,7 +424,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-deck-events.php",
-        "line": 412
+        "line": 428
       },
       {
         "name": "_deck_losses",
@@ -599,7 +599,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-deck-events.php",
-        "line": 413
+        "line": 429
       },
       {
         "name": "_deck_winrate",
@@ -641,7 +641,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-deck-events.php",
-        "line": 411
+        "line": 427
       },
       {
         "name": "_deck_wins",

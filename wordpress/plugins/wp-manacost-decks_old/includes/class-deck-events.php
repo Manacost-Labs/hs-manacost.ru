@@ -195,15 +195,15 @@ class Unified_HS_Deck_Events {
 
             for ($i = 0; $i < $max_days; $i++) {
                 if ($i > 0) {
-                    $current_owner = $has_ext_cache && function_exists('wp_cache_get')
-                        ? wp_cache_get($lock_key, $lock_group)
-                        : (function_exists('get_transient') ? get_transient($lock_key) : $lock_token);
+                    $current_owner = self::read_rollup_lock($has_ext_cache, $lock_key, $lock_group);
                     if ((string) $current_owner !== $lock_token) {
                         $result['error'] = 'lock_lost';
                         break;
                     }
-                    if ($has_ext_cache && function_exists('wp_cache_set')) {
-                        wp_cache_set($lock_key, $lock_token, $lock_group, $lock_ttl);
+                    if ($has_ext_cache) {
+                        if (function_exists('wp_cache_set')) {
+                            wp_cache_set($lock_key, $lock_token, $lock_group, $lock_ttl);
+                        }
                     } elseif (function_exists('set_transient')) {
                         set_transient($lock_key, $lock_token, $lock_ttl);
                     }
@@ -279,18 +279,34 @@ class Unified_HS_Deck_Events {
             if ($in_tx) {
                 $wpdb->query('ROLLBACK');
             }
-            if ($has_ext_cache && function_exists('wp_cache_get') && function_exists('wp_cache_delete')) {
-                if ((string) wp_cache_get($lock_key, $lock_group) === $lock_token) {
-                    wp_cache_delete($lock_key, $lock_group);
-                }
-            } elseif (function_exists('get_transient') && function_exists('delete_transient')) {
-                if ((string) get_transient($lock_key) === $lock_token) {
+            if ((string) self::read_rollup_lock($has_ext_cache, $lock_key, $lock_group) === $lock_token) {
+                if ($has_ext_cache) {
+                    if (function_exists('wp_cache_delete')) {
+                        wp_cache_delete($lock_key, $lock_group);
+                    }
+                } elseif (function_exists('delete_transient')) {
                     delete_transient($lock_key);
                 }
             }
         }
 
         return $result;
+    }
+
+    /**
+     * Reads the current rollup lock value directly from the backing store,
+     * bypassing the per-process object cache L1 map so concurrent workers'
+     * lock takeovers are always observed.
+     */
+    private static function read_rollup_lock($has_ext_cache, $lock_key, $lock_group) {
+        if ($has_ext_cache) {
+            return function_exists('wp_cache_get') ? wp_cache_get($lock_key, $lock_group, true) : false;
+        }
+        if (function_exists('wp_cache_delete')) {
+            wp_cache_delete('_transient_' . $lock_key, 'options');
+            wp_cache_delete('_transient_timeout_' . $lock_key, 'options');
+        }
+        return function_exists('get_transient') ? get_transient($lock_key) : false;
     }
 
     /**

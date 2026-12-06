@@ -27,7 +27,8 @@ $GLOBALS['hs_test_state'] = array(
     'doing_ajax' => ($scenario === 'cron_ajax'),
     'doing_cron' => ($scenario === 'cron_doing_cron'),
     'use_ext_cache' => true,
-    'cache' => array(),
+    'cache_l1' => array(),
+    'cache_redis' => array(),
     'transients' => array(),
     'options' => array('unified_hs_deck_events_db_version' => '2'),
     'actions' => array(),
@@ -60,24 +61,36 @@ function wp_using_ext_object_cache() {
 }
 function wp_cache_add($key, $value, $group = '', $expire = 0) {
     $k = $group . '::' . $key;
-    if (array_key_exists($k, $GLOBALS['hs_test_state']['cache'])) {
+    if (array_key_exists($k, $GLOBALS['hs_test_state']['cache_redis'])) {
         return false;
     }
-    $GLOBALS['hs_test_state']['cache'][$k] = (string) $value;
+    $val = is_scalar($value) ? (string) $value : $value;
+    $GLOBALS['hs_test_state']['cache_redis'][$k] = $val;
+    $GLOBALS['hs_test_state']['cache_l1'][$k] = $val;
     return true;
 }
-function wp_cache_get($key, $group = '') {
+function wp_cache_get($key, $group = '', $force = false) {
     $k = $group . '::' . $key;
-    return array_key_exists($k, $GLOBALS['hs_test_state']['cache']) ? $GLOBALS['hs_test_state']['cache'][$k] : false;
+    if (!$force && array_key_exists($k, $GLOBALS['hs_test_state']['cache_l1'])) {
+        return $GLOBALS['hs_test_state']['cache_l1'][$k];
+    }
+    if (array_key_exists($k, $GLOBALS['hs_test_state']['cache_redis'])) {
+        $GLOBALS['hs_test_state']['cache_l1'][$k] = $GLOBALS['hs_test_state']['cache_redis'][$k];
+        return $GLOBALS['hs_test_state']['cache_redis'][$k];
+    }
+    unset($GLOBALS['hs_test_state']['cache_l1'][$k]);
+    return false;
 }
 function wp_cache_set($key, $value, $group = '', $expire = 0) {
     $k = $group . '::' . $key;
-    $GLOBALS['hs_test_state']['cache'][$k] = is_scalar($value) ? (string) $value : $value;
+    $val = is_scalar($value) ? (string) $value : $value;
+    $GLOBALS['hs_test_state']['cache_redis'][$k] = $val;
+    $GLOBALS['hs_test_state']['cache_l1'][$k] = $val;
     return true;
 }
 function wp_cache_delete($key, $group = '') {
     $k = $group . '::' . $key;
-    unset($GLOBALS['hs_test_state']['cache'][$k]);
+    unset($GLOBALS['hs_test_state']['cache_redis'][$k], $GLOBALS['hs_test_state']['cache_l1'][$k]);
     return true;
 }
 function get_transient($key) {
@@ -225,7 +238,8 @@ class FakeWpdb {
             }
             $this->tx_snapshot = null;
             if ($this->fail_mode === 'steal_lock_after_first_commit') {
-                wp_cache_set('deck_events_rollup_lock', 'other-worker-token', 'hs_decks_locks', 300);
+                // Mutate only backing Redis (like a second PHP worker) while leaving this worker's L1 stale!
+                $GLOBALS['hs_test_state']['cache_redis']['hs_decks_locks::deck_events_rollup_lock'] = 'other-worker-token';
             }
             return true;
         }
@@ -483,7 +497,17 @@ if ($scenario === 'invariance') {
     $res = Unified_HS_Deck_Events::rollup_old_days(30, 10);
     $out = array(
         'res' => $res,
-        'lock_value_after' => wp_cache_get('deck_events_rollup_lock', 'hs_decks_locks'),
+        'lock_value_after' => wp_cache_get('deck_events_rollup_lock', 'hs_decks_locks', true),
+        'raw_remaining_dates' => array_values(array_unique(array_map(function ($r) {
+            return substr($r['event_time'], 0, 10);
+        }, $wpdb->raw_rows))),
+    );
+} elseif ($scenario === 'zero_date_ignored') {
+    seed_sample_rows($wpdb);
+    array_unshift($wpdb->raw_rows, array('post_id' => 101, 'event_type' => 'deck_view', 'event_time' => '0000-00-00 00:00:00'));
+    $res = Unified_HS_Deck_Events::rollup_old_days(30, 10);
+    $out = array(
+        'res' => $res,
         'raw_remaining_dates' => array_values(array_unique(array_map(function ($r) {
             return substr($r['event_time'], 0, 10);
         }, $wpdb->raw_rows))),
@@ -514,7 +538,8 @@ if ($scenario === 'invariance') {
     $queries_on_hit = $wpdb->show_tables_queries;
 
     // Reset static + Redis and simulate missing daily table -> false must NOT be cached in Redis
-    $GLOBALS['hs_test_state']['cache'] = array();
+    $GLOBALS['hs_test_state']['cache_l1'] = array();
+    $GLOBALS['hs_test_state']['cache_redis'] = array();
     $wpdb->has_daily_table = false;
     $ref = new ReflectionClass('Unified_HS_Deck_Events');
     foreach (array('table_exists_cache', 'daily_table_exists_cache') as $prop_name) {
@@ -632,6 +657,15 @@ class DeckEventsRollupTest(unittest.TestCase):
         self.assertEqual(result["res"]["last_day"], "2026-10-22")
         self.assertEqual(result["lock_value_after"], "other-worker-token")
         self.assertIn("2026-11-05", result["raw_remaining_dates"])
+
+    def test_corrupt_zero_date_does_not_stall_valid_old_days(self) -> None:
+        result = self.run_scenario("zero_date_ignored")
+        self.assertEqual(result["res"]["error"], "")
+        self.assertEqual(result["res"]["days_rolled"], 2)
+        self.assertEqual(result["res"]["last_day"], "2026-11-05")
+        self.assertIn("0000-00-00", result["raw_remaining_dates"])
+        self.assertNotIn("2026-10-22", result["raw_remaining_dates"])
+        self.assertNotIn("2026-11-05", result["raw_remaining_dates"])
 
     def test_rollup_rolls_back_and_unlocks_when_exception_interrupts_transaction(self) -> None:
         result = self.run_scenario("throw_mid_tx")
