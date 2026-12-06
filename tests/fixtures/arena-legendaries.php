@@ -378,6 +378,7 @@ check(HS_Arena_Legendaries_Seo::aioseo_robots(['noindex' => '']) === ['noindex' 
 // ---------- Switch ----------
 $GLOBALS['options'][HS_Arena_Legendaries_Page::DISABLE_OPTION] = 1;
 check(!HS_Arena_Legendaries_Page::current() && HS_Arena_Legendaries_Seo::title('Как было') === 'Как было', 'Disabled page leaves other pages alone');
+check(HS_Arena_Legendaries_Page::drop_rocket_preloads($rocketHead) === $rocketHead, "Other pages keep WP Rocket's image preloads");
 check(HS_Arena_Legendaries_Page::request(['name' => 'legendary-groups']) === ['name' => 'legendary-groups'], 'Disabled page is not routed');
 check(HS_Arena_Legendaries_Sync::run()['skipped'] === 'disabled', 'Disabled job does nothing');
 HS_Arena_Legendaries_Sync::schedule();
