@@ -82,7 +82,7 @@ dialog DOM and image decoding only start after user activation. The active
 image receives high fetch priority; only unique adjacent sources preload, at
 low priority and after the active image is ready. Newspaper's dedicated
 8,892-byte `tdModalPostImages.js` is removed on covered requests. The complete
-unminified first-party payload is 41,654 bytes (11,560 bytes with gzip,
+unminified first-party payload is 42,506 bytes (11,901 bytes with gzip,
 measured 2026-12-06). The CSS/JS remain minifiable, but are excluded from
 delayed-JS and remove-unused-CSS transforms because those optimizations would
 otherwise break the first click or remove runtime-only dialog selectors.
