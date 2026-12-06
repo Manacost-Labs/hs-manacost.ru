@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Hearthstone Parses - Interactive Graphs
  * Description:       Integrates high-performance interactive hsguru meta scatter plots (Standard/Wild) and Vicious Syndicate radars into WordPress via simple shortcodes.
- * Version:           1.4.0
+ * Version:           1.4.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Hearthstone Parses Dev Team
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'HS_PARSES_GRAPHS_VERSION', '1.4.0' );
+define( 'HS_PARSES_GRAPHS_VERSION', '1.4.1' );
 define( 'HS_PARSES_GRAPHS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'HS_PARSES_GRAPHS_URL', plugin_dir_url( __FILE__ ) );
 
@@ -89,10 +89,25 @@ function hs_parses_graphs_sanitize_archetypes_api_url( $url ) {
 	return '' === $url ? hs_parses_graphs_get_default_archetypes_api_url() : $url;
 }
 
-function hs_parses_graphs_is_allowed_translation_host( $url ) {
-	$host = wp_parse_url( $url, PHP_URL_HOST );
+function hs_parses_graphs_allowed_translation_origins() {
+	return array(
+		'api.kolodahearthstone.com' => 'https://api.kolodahearthstone.com',
+		'api.blizzcore.ru'          => 'https://api.blizzcore.ru',
+	);
+}
 
-	return in_array( $host, array( 'api.kolodahearthstone.com', 'api.blizzcore.ru', '135.125.171.168' ), true );
+function hs_parses_graphs_canonical_translation_base( $url ) {
+	$host    = strtolower( (string) wp_parse_url( (string) $url, PHP_URL_HOST ) );
+	$origins = hs_parses_graphs_allowed_translation_origins();
+
+	return isset( $origins[ $host ] ) ? $origins[ $host ] : hs_parses_graphs_get_default_archetypes_api_url();
+}
+
+function hs_parses_graphs_is_allowed_translation_host( $url ) {
+	$host    = strtolower( (string) wp_parse_url( (string) $url, PHP_URL_HOST ) );
+	$origins = hs_parses_graphs_allowed_translation_origins();
+
+	return isset( $origins[ $host ] );
 }
 
 function hs_parses_graphs_is_allowed_dataset_host( $url ) {
@@ -116,11 +131,7 @@ function hs_parses_graphs_get_dataset_url( $source, $api_url ) {
 }
 
 function hs_parses_graphs_get_archetype_translations_url( $api_url ) {
-	$api_url = hs_parses_graphs_sanitize_archetypes_api_url( $api_url );
-
-	if ( ! hs_parses_graphs_is_allowed_translation_host( $api_url ) ) {
-		$api_url = hs_parses_graphs_get_default_archetypes_api_url();
-	}
+	$api_url = hs_parses_graphs_canonical_translation_base( hs_parses_graphs_sanitize_archetypes_api_url( $api_url ) );
 
 	return add_query_arg(
 		'base',
@@ -469,9 +480,41 @@ function hs_parses_graphs_radar_payload() {
 }
 
 /**
+ * Normalizes an English archetype name for dictionary matching:
+ * lower-case, straight apostrophe, single spaces.
+ *
+ * @param string $name Archetype name.
+ * @return string
+ */
+function hs_parses_graphs_normalize_archetype_key( $name ) {
+	$name = html_entity_decode( wp_strip_all_tags( (string) $name ), ENT_QUOTES, 'UTF-8' );
+	$name = str_replace( array( '’', '‘', '`', 'ʼ' ), "'", $name );
+	$name = function_exists( 'mb_strtolower' ) ? mb_strtolower( $name, 'UTF-8' ) : strtolower( $name );
+
+	return trim( (string) preg_replace( '/\s+/u', ' ', $name ) );
+}
+
+/**
+ * Generates DH/DK <-> Demon Hunter/Death Knight key variants.
+ *
+ * @param string $key Normalized archetype key.
+ * @return string[]
+ */
+function hs_parses_graphs_archetype_key_variants( $key ) {
+	if ( '' === $key ) {
+		return array();
+	}
+
+	$short = (string) preg_replace( array( '/\bdemon hunter\b/u', '/\bdeath knight\b/u' ), array( 'dh', 'dk' ), $key );
+	$long  = (string) preg_replace( array( '/\bdh\b/u', '/\bdk\b/u' ), array( 'demon hunter', 'death knight' ), $key );
+
+	return array_values( array_unique( array( $key, $short, $long ) ) );
+}
+
+/**
  * English → Russian archetype names (empty when the translation API is down).
  *
- * @return array<string, string> Keys lower-cased.
+ * @return array<string, string> Keys normalized.
  */
 function hs_parses_graphs_archetype_names() {
 	$response = hs_parses_graphs_rest_archetype_translations( new WP_REST_Request( 'GET', '/hs-parses-graphs/v1/archetype-translations' ) );
@@ -481,7 +524,10 @@ function hs_parses_graphs_archetype_names() {
 	$payload = $response instanceof WP_REST_Response ? $response->get_data() : $response;
 	$names   = array();
 	foreach ( (array) ( $payload['items'] ?? array() ) as $en => $ru ) {
-		$names[ trim( (string) preg_replace( '/\s+/u', ' ', mb_strtolower( (string) $en ) ) ) ] = (string) $ru;
+		$key = hs_parses_graphs_normalize_archetype_key( (string) $en );
+		if ( '' !== $key ) {
+			$names[ $key ] = (string) $ru;
+		}
 	}
 	return $names;
 }
@@ -511,26 +557,32 @@ function hs_parses_graphs_archetype_fallback() {
 }
 
 /**
- * Same matching as translateName() in vs-radar.js, so cards and radar tabs agree:
- * the exact name, else the longest known name contained in it.
+ * Same matching as translateArchetypeName() in vs-radar.js, so cards and radar tabs agree:
+ * live dictionary exact/variant match first, then fallback, else longest known substring.
  *
  * @param string               $name  English archetype name.
- * @param array<string,string> $names Lower-cased English => Russian.
+ * @param array<string,string> $names Normalized English => Russian.
  */
 function hs_parses_graphs_translate_archetype( $name, $names ) {
-	$key = trim( (string) preg_replace( '/\s+/u', ' ', mb_strtolower( $name ) ) );
-	if ( isset( $names[ $key ] ) ) {
-		return $names[ $key ];
+	$key      = hs_parses_graphs_normalize_archetype_key( $name );
+	$variants = hs_parses_graphs_archetype_key_variants( $key );
+	foreach ( $variants as $variant ) {
+		if ( isset( $names[ $variant ] ) ) {
+			return $names[ $variant ];
+		}
 	}
 	$fallback = hs_parses_graphs_archetype_fallback();
-	if ( isset( $fallback[ $key ] ) ) {
-		return $fallback[ $key ];
+	foreach ( $variants as $variant ) {
+		if ( isset( $fallback[ $variant ] ) ) {
+			return $fallback[ $variant ];
+		}
 	}
 	$best     = '';
 	$best_len = 0;
 	foreach ( $names as $candidate => $ru ) {
-		$len = mb_strlen( (string) $candidate );
-		if ( $len > $best_len && '' !== (string) $candidate && false !== mb_strpos( $key, (string) $candidate ) ) {
+		$candidate = hs_parses_graphs_normalize_archetype_key( (string) $candidate );
+		$len       = mb_strlen( $candidate );
+		if ( $len > $best_len && '' !== $candidate && false !== mb_strpos( $key, $candidate ) ) {
 			$best     = $ru;
 			$best_len = $len;
 		}
@@ -853,94 +905,334 @@ function hs_parses_graphs_fetch_json( $url, $timeout = 20 ) {
 	return $data;
 }
 
-function hs_parses_graphs_rest_archetype_translations( WP_REST_Request $request ) {
-	$base = rawurldecode( (string) $request->get_param( 'base' ) );
-	$base = hs_parses_graphs_sanitize_archetypes_api_url( $base );
+function hs_parses_graphs_archetype_cache_key( $base ) {
+	return 'hs_parses_arch_v3_' . md5( (string) $base );
+}
 
-	if ( ! hs_parses_graphs_is_allowed_translation_host( $base ) ) {
-		$base = hs_parses_graphs_get_default_archetypes_api_url();
+function hs_parses_graphs_archetype_error_key( $base ) {
+	return 'hs_parses_arch_err_v3_' . md5( (string) $base );
+}
+
+/**
+ * Marks cached graph archetype translations stale immediately when the shared dictionary updates,
+ * keeping the prior payload available for stale-while-error fallback, and purges /vs-radar/ HTML.
+ *
+ * @param bool $hard_delete When true, deletes the transient completely (used in tests).
+ */
+function hs_parses_graphs_invalidate_archetype_cache( $hard_delete = false ) {
+	$default_base = hs_parses_graphs_get_default_archetypes_api_url();
+	$cache_key    = hs_parses_graphs_archetype_cache_key( $default_base );
+	delete_transient( 'hs_parses_arch_v2_' . md5( $default_base ) );
+	delete_transient( hs_parses_graphs_archetype_error_key( $default_base ) );
+
+	if ( true === $hard_delete ) {
+		delete_transient( $cache_key );
+	} else {
+		$cached = get_transient( $cache_key );
+		if ( is_array( $cached ) && isset( $cached['payload'] ) && is_array( $cached['payload'] ) ) {
+			$cached['checked_at'] = 0;
+			$cached['retry_at']   = 0;
+			$cached['etag']       = '';
+			$stored_at            = isset( $cached['stored_at'] ) ? (int) $cached['stored_at'] : time();
+			$remaining_ttl        = max( 60, ( 7 * DAY_IN_SECONDS ) - max( 0, time() - $stored_at ) );
+			set_transient( $cache_key, $cached, $remaining_ttl );
+		} else {
+			delete_transient( $cache_key );
+		}
 	}
 
-	$cache_key = 'hs_parses_arch_v2_' . md5( $base );
-	$cached    = get_transient( $cache_key );
-	if ( is_array( $cached ) ) {
-		return rest_ensure_response( $cached );
+	if ( function_exists( 'rocket_clean_files' ) ) {
+		$radar_url = home_url( '/vs-radar/' );
+		rocket_clean_files( array( $radar_url, untrailingslashit( $radar_url ) ) );
+	}
+}
+add_action( 'unified_hs_archetype_dictionary_updated', 'hs_parses_graphs_invalidate_archetype_cache', 10, 0 );
+
+/**
+ * Builds an English => Russian archetype map from an upstream payload.
+ * layered_map provides fallback coverage; table_map and items (edited in
+ * archetype.manacost.app) take precedence over fallback defaults.
+ *
+ * @param array<string, mixed> $data Upstream JSON payload.
+ * @return array<string, string>
+ */
+function hs_parses_graphs_parse_archetype_map( array $data ) {
+	$map             = array();
+	$display_by_norm = array();
+
+	if ( isset( $data['layered_map'] ) && is_array( $data['layered_map'] ) ) {
+		foreach ( $data['layered_map'] as $raw_en => $raw_ru ) {
+			$en = trim( wp_strip_all_tags( (string) $raw_en ) );
+			$ru = trim( wp_strip_all_tags( (string) $raw_ru ) );
+			if ( '' === $en || '' === $ru ) {
+				continue;
+			}
+			$norm = hs_parses_graphs_normalize_archetype_key( $en );
+			if ( isset( $display_by_norm[ $norm ] ) && $display_by_norm[ $norm ] !== $en ) {
+				unset( $map[ $display_by_norm[ $norm ] ] );
+			}
+			$map[ $en ]               = $ru;
+			$display_by_norm[ $norm ] = $en;
+		}
 	}
 
-	$endpoints = array(
-		$base . '/translate/archetype/dictionary',
-		$base . '/translate/archetype?limit=2000',
-		$base . '/archetypes?limit=500',
-		$base . '/public/archetypes',
-	);
-	$map       = array();
-	$source    = '';
-	$error     = null;
+	if ( isset( $data['table_map'] ) && is_array( $data['table_map'] ) ) {
+		foreach ( $data['table_map'] as $raw_en => $raw_ru ) {
+			$en = trim( wp_strip_all_tags( (string) $raw_en ) );
+			$ru = trim( wp_strip_all_tags( (string) $raw_ru ) );
+			if ( '' === $en || '' === $ru ) {
+				continue;
+			}
+			$norm                     = hs_parses_graphs_normalize_archetype_key( $en );
+			$target_key               = isset( $display_by_norm[ $norm ] ) ? $display_by_norm[ $norm ] : $en;
+			$map[ $target_key ]       = $ru;
+			$display_by_norm[ $norm ] = $target_key;
+		}
+	}
 
-	foreach ( $endpoints as $endpoint ) {
-		$data = hs_parses_graphs_fetch_json( $endpoint, 20 );
-		if ( is_wp_error( $data ) ) {
-			$error = $data;
+	$items = array();
+	if ( isset( $data['items'] ) && is_array( $data['items'] ) ) {
+		$items = $data['items'];
+	} elseif ( isset( $data[0] ) ) {
+		$items = $data;
+	}
+
+	foreach ( $items as $item ) {
+		if ( ! is_array( $item ) ) {
 			continue;
 		}
 
-		$items            = array();
-		$display_by_lower = array();
-		if ( isset( $data['items'] ) && is_array( $data['items'] ) ) {
-			$items = $data['items'];
-		} elseif ( isset( $data[0] ) ) {
-			$items = $data;
-		}
+		$en = isset( $item['name_en'] ) ? $item['name_en'] : ( $item['eng'] ?? '' );
+		$ru = isset( $item['name_ru'] ) ? $item['name_ru'] : ( $item['rus'] ?? '' );
+		$en = trim( wp_strip_all_tags( (string) $en ) );
+		$ru = trim( wp_strip_all_tags( (string) $ru ) );
 
-		foreach ( $items as $item ) {
-			if ( ! is_array( $item ) ) {
-				continue;
+		if ( '' !== $en && '' !== $ru ) {
+			$norm = hs_parses_graphs_normalize_archetype_key( $en );
+			if ( isset( $display_by_norm[ $norm ] ) && $display_by_norm[ $norm ] !== $en ) {
+				unset( $map[ $display_by_norm[ $norm ] ] );
 			}
-
-			$en = isset( $item['name_en'] ) ? $item['name_en'] : ( $item['eng'] ?? '' );
-			$ru = isset( $item['name_ru'] ) ? $item['name_ru'] : ( $item['rus'] ?? '' );
-			$en = trim( wp_strip_all_tags( (string) $en ) );
-			$ru = trim( wp_strip_all_tags( (string) $ru ) );
-
-			if ( '' !== $en && '' !== $ru ) {
-				$map[ $en ]                            = $ru;
-				$display_by_lower[ strtolower( $en ) ] = $en;
-			}
-		}
-
-		if ( isset( $data['layered_map'] ) && is_array( $data['layered_map'] ) ) {
-			foreach ( $data['layered_map'] as $raw_en => $raw_ru ) {
-				$en = trim( wp_strip_all_tags( (string) $raw_en ) );
-				$ru = trim( wp_strip_all_tags( (string) $raw_ru ) );
-				if ( '' === $en || '' === $ru ) {
-					continue;
-				}
-				$lower              = strtolower( $en );
-				$target_key         = isset( $display_by_lower[ $lower ] ) ? $display_by_lower[ $lower ] : $en;
-				$map[ $target_key ] = $ru;
-			}
-		}
-
-		if ( $map ) {
-			$source = $endpoint;
-			break;
+			$map[ $en ]               = $ru;
+			$display_by_norm[ $norm ] = $en;
 		}
 	}
 
-	if ( ! $map ) {
-		return is_wp_error( $error ) ? $error : new WP_Error( 'hs_parses_graphs_no_archetypes', 'No archetype translations found.' );
+	return $map;
+}
+
+function hs_parses_graphs_build_archetype_etag( array $payload ) {
+	$revision = isset( $payload['revision'] ) ? absint( $payload['revision'] ) : 0;
+	$hash     = substr( md5( (string) wp_json_encode( $payload['items'] ?? array() ) ), 0, 12 );
+
+	return 'W/"hs-arch-r' . $revision . '-' . $hash . '"';
+}
+
+function hs_parses_graphs_archetype_rest_response( array $payload, $etag = '' ) {
+	$response = rest_ensure_response( $payload );
+	if ( $response instanceof WP_REST_Response ) {
+		$etag_header = '' !== (string) $etag ? (string) $etag : hs_parses_graphs_build_archetype_etag( $payload );
+		$response->header( 'Cache-Control', 'public, max-age=30, stale-while-revalidate=300' );
+		$response->header( 'ETag', $etag_header );
 	}
 
-	$payload = array(
-		'success' => true,
-		'source'  => $source,
-		'count'   => count( $map ),
-		'items'   => $map,
+	return $response;
+}
+
+function hs_parses_graphs_safe_fetch_json( $url, $timeout = 10 ) {
+	$response = wp_safe_remote_get(
+		$url,
+		array(
+			'timeout'     => $timeout,
+			'redirection' => 0,
+			'headers'     => array( 'Accept' => 'application/json' ),
+			'user-agent'  => 'hs-parses-graphs-wp/' . HS_PARSES_GRAPHS_VERSION . '; ' . home_url( '/' ),
+		)
 	);
 
-	set_transient( $cache_key, $payload, 6 * HOUR_IN_SECONDS );
+	if ( is_wp_error( $response ) ) {
+		return $response;
+	}
 
-	return rest_ensure_response( $payload );
+	$status = (int) wp_remote_retrieve_response_code( $response );
+	if ( $status < 200 || $status >= 300 ) {
+		return new WP_Error( 'hs_parses_graphs_remote_error', 'Remote API returned an error.', array( 'status' => $status ) );
+	}
+
+	$body = wp_remote_retrieve_body( $response );
+	if ( '' === $body ) {
+		return new WP_Error( 'hs_parses_graphs_empty_response', 'Remote API returned an empty response.' );
+	}
+
+	$data = json_decode( $body, true );
+	if ( ! is_array( $data ) ) {
+		return new WP_Error( 'hs_parses_graphs_bad_json', 'Remote API returned invalid JSON.' );
+	}
+
+	return $data;
+}
+
+function hs_parses_graphs_rest_archetype_translations( WP_REST_Request $request ) {
+	$raw_base = rawurldecode( (string) $request->get_param( 'base' ) );
+	$base     = hs_parses_graphs_canonical_translation_base( hs_parses_graphs_sanitize_archetypes_api_url( $raw_base ) );
+
+	$now            = time();
+	$soft_ttl       = max( 5, (int) apply_filters( 'hs_parses_graphs_archetype_ttl', 60 ) );
+	$max_stale_age  = 7 * DAY_IN_SECONDS;
+	$min_cache_size = 50;
+	$cache_key      = hs_parses_graphs_archetype_cache_key( $base );
+	$error_key      = hs_parses_graphs_archetype_error_key( $base );
+	$cached         = get_transient( $cache_key );
+	$has_cache      = is_array( $cached ) && isset( $cached['payload'] ) && is_array( $cached['payload'] );
+	$cached_etag    = $has_cache && ! empty( $cached['response_etag'] ) ? (string) $cached['response_etag'] : '';
+	$cached_count   = $has_cache && isset( $cached['payload']['items'] ) && is_array( $cached['payload']['items'] )
+		? count( $cached['payload']['items'] )
+		: 0;
+
+	if ( $has_cache ) {
+		$checked_at = isset( $cached['checked_at'] ) ? (int) $cached['checked_at'] : 0;
+		$retry_at   = isset( $cached['retry_at'] ) ? (int) $cached['retry_at'] : 0;
+		if ( ( $now - $checked_at ) < $soft_ttl || $now < $retry_at ) {
+			return hs_parses_graphs_archetype_rest_response( $cached['payload'], $cached_etag );
+		}
+	} elseif ( get_transient( $error_key ) ) {
+		return new WP_Error( 'hs_parses_graphs_upstream_backoff', 'Archetype translations temporarily unavailable.', array( 'status' => 503 ) );
+	}
+
+	// Primary dictionary endpoint with ETag revalidation (cheap 304 when unchanged).
+	$primary_endpoint = $base . '/translate/archetype/dictionary';
+	$try_primary      = ! $has_cache || ( $cached['payload']['source'] ?? $primary_endpoint ) === $primary_endpoint;
+	$try_fallbacks    = ! $try_primary;
+	$error            = null;
+	$transport_failed = false;
+
+	if ( $try_primary ) {
+		$headers = array( 'Accept' => 'application/json' );
+		if ( $has_cache && ! empty( $cached['etag'] ) ) {
+			$headers['If-None-Match'] = (string) $cached['etag'];
+		}
+
+		$response = wp_safe_remote_get(
+			$primary_endpoint,
+			array(
+				'timeout'     => 10,
+				'redirection' => 0,
+				'headers'     => $headers,
+				'user-agent'  => 'hs-parses-graphs-wp/' . HS_PARSES_GRAPHS_VERSION . '; ' . home_url( '/' ),
+			)
+		);
+
+		if ( ! is_wp_error( $response ) ) {
+			$status = (int) wp_remote_retrieve_response_code( $response );
+			if ( 304 === $status && $has_cache ) {
+				$cached['stored_at']  = $now;
+				$cached['checked_at'] = $now;
+				$cached['retry_at']   = 0;
+				set_transient( $cache_key, $cached, $max_stale_age );
+				return hs_parses_graphs_archetype_rest_response( $cached['payload'], $cached_etag );
+			}
+			if ( $status >= 200 && $status < 300 ) {
+				$data = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+				if ( is_array( $data ) ) {
+					$map       = hs_parses_graphs_parse_archetype_map( $data );
+					$truncated = $has_cache && $cached_count >= $min_cache_size && count( $map ) < $min_cache_size;
+					if ( $map && ! $truncated ) {
+						$payload = array(
+							'success'  => true,
+							'source'   => $primary_endpoint,
+							'revision' => isset( $data['revision'] ) ? absint( $data['revision'] ) : 0,
+							'count'    => count( $map ),
+							'items'    => $map,
+						);
+						$response_etag = hs_parses_graphs_build_archetype_etag( $payload );
+						set_transient(
+							$cache_key,
+							array(
+								'payload'       => $payload,
+								'etag'          => (string) wp_remote_retrieve_header( $response, 'etag' ),
+								'response_etag' => $response_etag,
+								'stored_at'     => $now,
+								'checked_at'    => $now,
+								'retry_at'      => 0,
+							),
+							$max_stale_age
+						);
+						delete_transient( $error_key );
+						return hs_parses_graphs_archetype_rest_response( $payload, $response_etag );
+					}
+					if ( $truncated ) {
+						$error = new WP_Error( 'hs_parses_graphs_truncated', 'Remote archetype dictionary was suspiciously small.' );
+					}
+				}
+			} else {
+				if ( 404 === $status ) {
+					$try_fallbacks = true;
+				} elseif ( $status >= 500 ) {
+					$transport_failed = true;
+				}
+				$error = new WP_Error( 'hs_parses_graphs_remote_error', 'Remote API returned an error.', array( 'status' => $status ) );
+			}
+		} else {
+			$transport_failed = true;
+			$error            = $response;
+		}
+	}
+
+	if ( ! $transport_failed && ( $try_fallbacks || ! $has_cache ) ) {
+		$fallback_endpoints = array(
+			$base . '/translate/archetype?limit=2000',
+			$base . '/archetypes?limit=500',
+			$base . '/public/archetypes',
+		);
+
+		foreach ( $fallback_endpoints as $endpoint ) {
+			$data = hs_parses_graphs_safe_fetch_json( $endpoint, 10 );
+			if ( is_wp_error( $data ) ) {
+				$error = $data;
+				continue;
+			}
+			$map       = hs_parses_graphs_parse_archetype_map( $data );
+			$truncated = $has_cache && $cached_count >= $min_cache_size && count( $map ) < $min_cache_size;
+			if ( $map && ! $truncated ) {
+				$payload = array(
+					'success'  => true,
+					'source'   => $endpoint,
+					'revision' => isset( $data['revision'] ) ? absint( $data['revision'] ) : 0,
+					'count'    => count( $map ),
+					'items'    => $map,
+				);
+				$response_etag = hs_parses_graphs_build_archetype_etag( $payload );
+				set_transient(
+					$cache_key,
+					array(
+						'payload'       => $payload,
+						'etag'          => '',
+						'response_etag' => $response_etag,
+						'stored_at'     => $now,
+						'checked_at'    => $now,
+						'retry_at'      => 0,
+					),
+					$max_stale_age
+				);
+				delete_transient( $error_key );
+				return hs_parses_graphs_archetype_rest_response( $payload, $response_etag );
+			}
+		}
+	}
+
+	// Serve stale cached payload during transient upstream blips without extending expiry forever.
+	if ( $has_cache ) {
+		$stored_at = isset( $cached['stored_at'] ) ? (int) $cached['stored_at'] : $now;
+		$age       = max( 0, $now - $stored_at );
+		if ( $age < $max_stale_age ) {
+			$cached['retry_at'] = $now + 30;
+			set_transient( $cache_key, $cached, max( 60, $max_stale_age - $age ) );
+			return hs_parses_graphs_archetype_rest_response( $cached['payload'], $cached_etag );
+		}
+	}
+
+	set_transient( $error_key, 1, 30 );
+
+	return is_wp_error( $error ) ? $error : new WP_Error( 'hs_parses_graphs_no_archetypes', 'No archetype translations found.' );
 }
 
 function hs_parses_graphs_rest_dataset( WP_REST_Request $request ) {

@@ -411,27 +411,44 @@
     return 'Neutral';
   }
 
+  var ARCHETYPES_CACHE_TTL_MS = 60 * 1000;
+
   function loadTranslationMap(url) {
     if (!url) return Promise.resolve({});
-    if (translationPromises.has(url)) {
-      return translationPromises.get(url);
+    var existing = translationPromises.get(url);
+    if (existing && Date.now() - existing.time < ARCHETYPES_CACHE_TTL_MS) {
+      return existing.promise;
     }
 
-    var promise = readCachedMap('hs_parses_archetypes_' + hashString(url), 6 * 60 * 60 * 1000);
-    if (!promise) {
-      promise = fetch(url, { credentials: 'same-origin' })
-        .then(function(res) {
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          return res.json();
-        })
-        .then(function(payload) {
-          var map = normalizeTranslationPayload(payload);
-          writeCachedMap('hs_parses_archetypes_' + hashString(url), map);
+    var cacheKey = 'hs_parses_archetypes_v3_' + hashString(url);
+    var freshCached = readCachedMap(cacheKey, ARCHETYPES_CACHE_TTL_MS);
+    if (freshCached) {
+      var entry = { time: Date.now(), promise: freshCached };
+      translationPromises.set(url, entry);
+      return freshCached;
+    }
+
+    var staleCached = readCachedMap(cacheKey, 7 * 24 * 60 * 60 * 1000);
+    var promise = fetch(url, { credentials: 'same-origin' })
+      .then(function(res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function(payload) {
+        var map = normalizeTranslationPayload(payload);
+        if (Object.keys(map).length > 0) {
+          writeCachedMap(cacheKey, map);
           return map;
-        });
-    }
+        }
+        return staleCached || map;
+      })
+      .catch(function(err) {
+        translationPromises.delete(url);
+        if (staleCached) return staleCached;
+        throw err;
+      });
 
-    translationPromises.set(url, promise);
+    translationPromises.set(url, { time: Date.now(), promise: promise });
     return promise;
   }
 
@@ -465,10 +482,25 @@
     return map;
   }
 
+  function keyVariants(key) {
+    if (!key) return [];
+    var variants = [key];
+    var shortKey = key.replace(/\bdemon hunter\b/g, 'dh').replace(/\bdeath knight\b/g, 'dk');
+    if (variants.indexOf(shortKey) === -1) variants.push(shortKey);
+    var longKey = key.replace(/\bdh\b/g, 'demon hunter').replace(/\bdk\b/g, 'death knight');
+    if (variants.indexOf(longKey) === -1) variants.push(longKey);
+    return variants;
+  }
+
   function translateName(name, translations) {
     if (!name || !translations) return name;
     var key = normalizeKey(name);
-    if (translations[key]) return translations[key];
+    var variants = keyVariants(key);
+    for (var i = 0; i < variants.length; i++) {
+      if (Object.prototype.hasOwnProperty.call(translations, variants[i]) && translations[variants[i]]) {
+        return translations[variants[i]];
+      }
+    }
 
     var best = '';
     var bestLen = 0;
@@ -483,7 +515,11 @@
   }
 
   function normalizeKey(value) {
-    return String(value || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    return String(value || '')
+      .replace(/[’‘`ʼ]/g, "'")
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
   function readCachedMap(key, ttl) {
