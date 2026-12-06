@@ -125,7 +125,7 @@ test('reduced motion rotates without a transition and both links remain keyboard
 });
 
 for (const failed of [['primary'], ['primary', 'secondary']]) {
-  test(`blocked images retain usable partners: ${failed.join(', ')}`, async ({ page, context }) => {
+  test(`blocked images retain usable partners: ${failed.join(', ')}`, async ({ page, context, baseURL }) => {
     await isolate(context, failed);
     await page.goto('/');
     const root = page.locator(rootSelector);
@@ -137,7 +137,14 @@ for (const failed of [['primary'], ['primary', 'secondary']]) {
     await first.focus();
     await expect(first).toHaveCSS('opacity', '1');
     await expect(first.locator('.site-partnership__fallback')).toBeVisible();
-    await expect(first).toHaveAttribute('href', 'https://bit.ly/hsmanacostru1811');
+    await expect(first).toHaveAttribute('href', /^\/ad-go\/[0-9]+\/$/);
+    const href = (await first.getAttribute('href'))!;
+    const redirect = await context.request.get(new URL(href, baseURL).href, {
+      maxRedirects: 0,
+      headers: { 'Sec-Purpose': 'prefetch' },
+    });
+    expect(redirect.status()).toBe(302);
+    expect(redirect.headers().location).toBe('https://bit.ly/hsmanacostru1811');
   });
 }
 

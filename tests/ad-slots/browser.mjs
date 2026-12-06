@@ -14,6 +14,36 @@ const watchErrors = page => page.on('pageerror', e => report.errors.push(`${new 
 
 const browser = await chromium.launch({ headless: true });
 
+// The same collector used by WordPress, with a carousel whose active slide is controlled by the test.
+const measurement = await browser.newPage();
+const measured = [];
+await measurement.route('https://ad-measure.test/**', async route => {
+  if (route.request().method() === 'POST') {
+    measured.push(...new URLSearchParams(route.request().postData()).get('ids').split(','));
+    await route.fulfill({ status: 204 });
+  } else {
+    await route.fulfill({
+      contentType: 'text/html',
+      body: '<div class="site-partnership" data-enhanced><div class="site-partnership__item" data-hs-ad="1">Slide</div></div>',
+    });
+  }
+});
+await measurement.goto('https://ad-measure.test/');
+await measurement.evaluate(() => { window.hsAdSlots = { action: 'hs_ad_view', url: '/collect', maxIds: 12 }; });
+await measurement.addScriptTag({ content: readFileSync('wordpress/mu-plugins/hs-manacost-ad-slots/public.js', 'utf8') });
+await measurement.waitForTimeout(800);
+await measurement.locator('[data-hs-ad]').evaluate(slide => slide.classList.add('is-active'));
+await measurement.waitForTimeout(500);
+await measurement.locator('[data-hs-ad]').evaluate(slide => slide.classList.remove('is-active'));
+await measurement.waitForTimeout(1700);
+check(measured.length === 0, 'A slide visible for only half a second does not count');
+const measuredRequest = measurement.waitForRequest(request => request.method() === 'POST');
+await measurement.locator('[data-hs-ad]').evaluate(slide => slide.classList.add('is-active'));
+await measuredRequest;
+await measurement.waitForTimeout(200);
+check(measured.length === 1 && measured[0] === '1', 'A full uninterrupted second counts exactly once');
+await measurement.close();
+
 // Admin: list, validation, media picker, saving the article banner.
 const admin = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
 await admin.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
@@ -205,7 +235,8 @@ const firstSlide = vp.locator('.site-partnership__items .site-partnership__item'
 check(/\/ad-go\/[0-9]+\/$/.test(await firstSlide.getAttribute('href')) && await firstSlide.getAttribute('data-hs-ad') === String(fixture.ids.header_1), 'Managed creative replaces slide 1 and is counted');
 check(await firstSlide.locator('.site-partnership__erid').count() === 0, 'Managed slide has no extra caption');
 check(await firstSlide.locator('img').evaluate(img => img.complete && img.naturalWidth > 0 && img.src.includes('/site-media/mark/')), 'Managed slide picture loads from the site address');
-check(await vp.locator('.site-partnership__items .site-partnership__item[href="/site-link/secondary/"]').count() === 1, 'Sirus slide stays as before');
+const secondSlide = vp.locator('.site-partnership__items .site-partnership__item').nth(1);
+check(/\/ad-go\/[0-9]+\/$/.test(await secondSlide.getAttribute('href')) && await secondSlide.getAttribute('data-hs-ad') !== await firstSlide.getAttribute('data-hs-ad'), 'Built-in Sirus and a managed slide have separate counters');
 check(await vp.locator('.site-opening-note').count() === 0, 'Switched-off article banner hides Sirus at the article start');
 check((await vp.locator('.hs-ad--inline').textContent()).includes('(Реклама)'), 'Text link is inline with its mark');
 check(await vp.locator('.hs-ad--tip .hs-ad__brand').textContent() === 'Совет партнёра', 'Partner tip renders');
@@ -216,6 +247,14 @@ await vp.waitForTimeout(3500);
 check(beacons.length >= 1 && beacons.some(b => /ids=[0-9,%C]+/.test(b)), 'View beacon is sent for visible blocks');
 await vp.screenshot({ path: `${shots}/article-1440.png`, fullPage: true });
 const href = await lead.locator('a').first().getAttribute('href');
+const prefetch = await visitor.request.get(href, { headers: { 'Sec-Purpose': 'prefetch' }, maxRedirects: 0 });
+check(prefetch.status() === 302 && prefetch.headers().location === fixture.landing, 'Prefetch redirects normally');
+await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots`);
+check((await rowOf('Баннер после вступления статьи').locator('.num').nth(1).textContent()).trim() === '0', 'Prefetch does not increment the click total');
+const builtinHref = await secondSlide.getAttribute('href');
+const builtinClick = await visitor.request.get(new URL(builtinHref, base).href, { maxRedirects: 0 });
+check(builtinClick.status() === 302 && builtinClick.headers().location === 'https://sirus.cc/hsmanacost', 'Built-in Sirus click keeps its landing page');
+
 check(/\/ad-go\/[0-9]+\/$/.test(href), 'Banner links through the click route');
 const landing = await visitor.request.get(href, { maxRedirects: 0 });
 check(landing.status() === 302 && landing.headers().location === fixture.landing, 'Click redirects to the advertiser');
@@ -343,7 +382,10 @@ check((await ap.locator('.notice').allTextContents()).join(' ').includes('Рек
 await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots`);
 const first = ap.locator('.hs-ad-list__row', { hasText: 'Слайд 1 карусели' });
 check((await first.textContent()).includes('Playerok'), 'Slide 1 shows Playerok again after «Вернуть прежнего партнёра»');
+check((await rowOf('Слайд 2 карусели').locator('.num').nth(1).textContent()).trim() === '1', 'Board displays the built-in Sirus click total');
 await ap.screenshot({ path: `${shots}/admin-list-1280.png`, fullPage: true });
+await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots&slot=header_2&tab=stats`);
+check((await ap.locator('.hs-ad-cab__kpi', { hasText: 'Клики' }).first().locator('strong').textContent()).trim() === '1', 'Built-in Sirus cabinet displays the same total');
 await admin.close();
 await browser.close();
 

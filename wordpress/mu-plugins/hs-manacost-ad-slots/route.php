@@ -105,10 +105,11 @@ final class HS_Ad_Slots_Route {
 	 * @param string $path Request path.
 	 */
 	public static function click_id( string $path ): ?int {
-		if ( 1 !== preg_match( '#^/' . self::CLICK_BASE . '/([1-9][0-9]{0,8})/?$#', $path, $match ) ) {
+		if ( 1 !== preg_match( '#^/' . self::CLICK_BASE . '/([1-9][0-9]{0,9})/?$#', $path, $match ) ) {
 			return null;
 		}
-		return (int) $match[1];
+		$id = (int) $match[1];
+		return strlen( $match[1] ) < 10 || in_array( $id, HS_Ad_Slots_Partners::BUILTIN_IDS, true ) ? $id : null;
 	}
 
 	/**
@@ -132,17 +133,35 @@ final class HS_Ad_Slots_Route {
 	 * @param int $id Creative id.
 	 */
 	private static function click( int $id ): never {
-		$creative = HS_Ad_Slots_Model::find( $id );
 		self::no_store();
+		$slot = array_search( $id, HS_Ad_Slots_Partners::BUILTIN_IDS, true );
+		if ( false !== $slot ) {
+			$link = HS_Ad_Slots_Partners::builtin_link( $slot );
+			if ( '' !== $link ) {
+				if ( HS_Ad_Slots_Partners::builtin_counter( $slot ) === $id && self::is_click_navigation() ) {
+					HS_Ad_Slots_Stats::record( $id, 'click' );
+				}
+				wp_redirect( $link, 302, 'Manacost' ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- The destination is a built-in partner URL.
+				exit;
+			}
+		}
+		$creative = HS_Ad_Slots_Model::find( $id );
 		if ( null === $creative || '' === $creative['link'] ) {
 			wp_safe_redirect( home_url( '/' ), 302, 'Manacost' );
 			exit;
 		}
-		if ( 'live' === HS_Ad_Slots_Model::state( $creative ) ) {
+		if ( ( HS_Ad_Slots_Model::live( $creative['slot'] )['id'] ?? 0 ) === $id && self::is_click_navigation() ) {
 			HS_Ad_Slots_Stats::record( $id, 'click' );
 		}
 		wp_redirect( $creative['link'], 302, 'Manacost' ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Owner-configured advertiser URL, never taken from the request.
 		exit;
+	}
+
+	/** Speculative navigations and non-GET requests redirect without counting. */
+	private static function is_click_navigation(): bool {
+		$method  = sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) );
+		$purpose = sanitize_text_field( wp_unslash( $_SERVER['HTTP_SEC_PURPOSE'] ?? '' ) ) . ' ' . sanitize_text_field( wp_unslash( $_SERVER['HTTP_PURPOSE'] ?? '' ) );
+		return 'get' === $method && false === stripos( $purpose, 'prefetch' ) && false === stripos( $purpose, 'prerender' );
 	}
 
 	/**

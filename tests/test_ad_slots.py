@@ -62,7 +62,7 @@ class AdSlotsTest(unittest.TestCase):
         self.assertIn("define( 'DONOTCACHEPAGE', true )", route)
         click = route.split("private static function click(", 1)[1].split("private static function showcase()", 1)[0]
         self.assertLess(click.index("self::no_store()"), click.index("wp_redirect( $creative['link']"))
-        self.assertIn("'live' === HS_Ad_Slots_Model::state( $creative )", click)
+        self.assertIn("HS_Ad_Slots_Model::live( $creative['slot'] )['id']", click)
 
     def test_integrations_keep_existing_behaviour_without_a_creative(self):
         manager = (DECKS / "hs-deck-manager/hs-decks-manager.php").read_text(encoding="utf-8")

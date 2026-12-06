@@ -19,6 +19,8 @@ ad_slots_verify( $lead['id'] === HS_Ad_Slots_Model::history( 'article_lead' )[0]
 ad_slots_verify( null === HS_Ad_Slots_Model::current( 'header_1' ), '«Вернуть прежнего партнёра» brought Playerok back to slide 1' );
 $slide = HS_Ad_Slots_Model::history( 'header_1' )[0];
 ad_slots_verify( 1 === HS_Ad_Slots_Stats::totals( array( $slide['id'] ), 30 )[ $slide['id'] ]['clicks'], 'A click on the managed carousel slide was counted' );
+$builtin = HS_Ad_Slots_Partners::BUILTIN_IDS['header_2'];
+ad_slots_verify( 1 === HS_Ad_Slots_Stats::totals( array( $builtin ), 30 )[ $builtin ]['clicks'], 'Built-in Sirus has its own click total' );
 $tab = HS_Ad_Slots_Model::current( 'category_tab' );
 ad_slots_verify( HS_Ad_Slots_Stats::totals( array( $tab['id'] ), 30 )[ $tab['id'] ]['views'] >= 1, 'The partner tab was counted on the category page' );
 echo "ad-slots verify: PASS\n";

@@ -212,12 +212,12 @@ final class HS_Ad_Slots_Admin_Board {
 	/**
 	 * Every place with its state and numbers.
 	 *
-	 * @return list<array{slot: string, def: SlotDef, section: string, now: array{state: string, image: string, link: string, name: string}, creative: Creative|null, filter: string, views: int, clicks: int, spark: list<int>}>
+	 * @return list<array{slot: string, def: SlotDef, section: string, now: array{state: string, image: string, link: string, name: string}, creative: Creative|null, filter: string, counter: int, views: int, clicks: int, spark: list<int>}>
 	 */
 	private static function rows(): array {
 		$saved = HS_Ad_Slots_Model::store()['slots'];
 		$ids   = array_map( static fn( array $c ): int => $c['id'], array_values( $saved ) );
-		$month = HS_Ad_Slots_Stats::totals( $ids, 30 );
+		$month = HS_Ad_Slots_Stats::totals( array_merge( $ids, array_values( HS_Ad_Slots_Partners::BUILTIN_IDS ) ), 30 );
 		$rows  = array();
 		foreach ( HS_Ad_Slots_Catalog::all() as $slot => $def ) {
 			if ( ! $def['wired'] ) {
@@ -225,11 +225,15 @@ final class HS_Ad_Slots_Admin_Board {
 			}
 			$creative = $saved[ $slot ] ?? null;
 			$now      = self::now( $slot, $creative );
-			$numbers  = null !== $creative ? ( $month[ $creative['id'] ] ?? array( 'views' => 0, 'clicks' => 0 ) ) : array( 'views' => 0, 'clicks' => 0 ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- Two short counters.
+			$counter  = $creative['id'] ?? HS_Ad_Slots_Partners::builtin_counter( $slot );
+			$numbers  = $month[ $counter ] ?? array(
+				'views'  => 0,
+				'clicks' => 0,
+			);
 			$spark    = array();
-			if ( null !== $creative ) {
+			if ( $counter > 0 ) {
 				$measure = 'branding' === $slot ? 'clicks' : 'views';
-				$spark   = array_reverse( array_map( static fn( array $d ): int => $d[ $measure ], HS_Ad_Slots_Stats::daily( $creative['id'], 14 ) ) );
+				$spark   = array_reverse( array_map( static fn( array $d ): int => $d[ $measure ], HS_Ad_Slots_Stats::daily( $counter, 14 ) ) );
 			}
 			$rows[] = array(
 				'slot'     => $slot,
@@ -238,6 +242,7 @@ final class HS_Ad_Slots_Admin_Board {
 				'now'      => $now,
 				'creative' => $creative,
 				'filter'   => in_array( $now['state'], array( 'live', 'empty' ), true ) ? $now['state'] : 'other',
+				'counter'  => $counter,
 				'views'    => $numbers['views'],
 				'clicks'   => $numbers['clicks'],
 				'spark'    => $spark,
@@ -274,7 +279,7 @@ final class HS_Ad_Slots_Admin_Board {
 		$creative = $row['creative'];
 		$url      = HS_Ad_Slots_Admin::url( $row['slot'] );
 		$title    = isset( self::SLIDE_NAMES[ $row['slot'] ] ) ? self::SLIDE_NAMES[ $row['slot'] ] . ' карусели' : $def['title'];
-		$counted  = null !== $creative;
+		$counted  = $row['counter'] > 0;
 		$branding = 'branding' === $row['slot'];
 		printf( '<tr class="hs-ad-list__row" data-status="%s" data-href="%s">', esc_attr( $row['filter'] ), esc_url( $url ) );
 		echo '<td class="hs-ad-list__place">' . self::thumb( $row['slot'], $def, $now['image'] ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in thumb().
