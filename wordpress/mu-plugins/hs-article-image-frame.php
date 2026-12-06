@@ -43,14 +43,25 @@ final class HS_Article_Image_Frame {
 	private const MIN_HEIGHT = 80;
 
 	/**
-	 * A caption goes over the picture only when it fits there on the narrowest phone: the picture
-	 * is at least this wide, at least CAPTION_MIN_HEIGHT tall at PHONE_COLUMN px of text column,
-	 * and the caption is short. Otherwise it stays under the framed picture.
+	 * A caption goes over the picture only when it fits there on a computer and on the narrowest
+	 * phone: the picture is at least CAPTION_MIN_WIDTH wide and, on the phone, CAPTION_MIN_HEIGHT
+	 * tall; the caption is at most CAPTION_MAX_CHARS long, takes at most CAPTION_MAX_LINES lines
+	 * and leaves CAPTION_CLEARANCE px of picture above it. Otherwise it stays under the picture.
 	 */
 	private const CAPTION_MIN_WIDTH  = 240;
 	private const CAPTION_MIN_HEIGHT = 120;
 	private const CAPTION_MAX_CHARS  = 80;
-	private const PHONE_COLUMN       = 280;
+	private const CAPTION_MAX_LINES  = 3;
+	private const CAPTION_CLEARANCE  = 40;
+
+	/**
+	 * Caption layouts from frame.css: text column, average width of a bold character, line height,
+	 * side and bottom padding (px). Character widths are generous for Cyrillic in the site font.
+	 */
+	private const CAPTION_LAYOUTS = array(
+		'computer' => array( 696, 9.0, 20, 24, 23 ),
+		'phone'    => array( 280, 7.8, 17, 16, 14 ),
+	);
 
 	/** Smallest uncropped copy worth reading, instead of decoding the original. */
 	private const MIN_SAMPLE_WIDTH = 64;
@@ -126,17 +137,12 @@ final class HS_Article_Image_Frame {
 		if ( 1 !== preg_match( '/\bwp-image-(\d+)\b/', $class, $match ) || HS_Image_Opacity::OPAQUE !== self::opacity( (int) $match[1] ) ) {
 			return $output;
 		}
-		$width  = self::dimension( $html, 'width' );
-		$height = self::dimension( $html, 'height' );
-		// A picture sized as a share of the text column (hs-article-images) is drawn smaller than
-		// its width attribute: judge the caption by that share of the phone column.
-		$share = self::column_share( $class );
-		if ( $share < 1 && $width > 0 ) {
-			$drawn  = min( $width, (int) floor( self::PHONE_COLUMN * $share ) );
-			$height = intdiv( $height * $drawn, $width );
-			$width  = $drawn;
+		// A picture sized as a share of the text column (hs-img-w25 … w75 from hs-article-images)
+		// is drawn smaller than its width attribute says: its caption stays under it.
+		if ( 1 === preg_match( '/\bhs-img-w(25|33|50|75)\b/', $class ) ) {
+			return $output;
 		}
-		if ( ! self::caption_fits( $width, $height, self::caption_text( $output ) ) ) {
+		if ( ! self::caption_fits( self::dimension( $html, 'width' ), self::dimension( $html, 'height' ), self::caption_text( $output ) ) ) {
 			return $output;
 		}
 
@@ -147,7 +153,7 @@ final class HS_Article_Image_Frame {
 	}
 
 	/**
-	 * Whether a caption fits over the picture on the narrowest phone.
+	 * Whether a caption fits over the picture on a computer and on the narrowest phone.
 	 *
 	 * @param int    $width   Picture width attribute.
 	 * @param int    $height  Picture height attribute.
@@ -158,8 +164,20 @@ final class HS_Article_Image_Frame {
 		if ( $width < self::CAPTION_MIN_WIDTH || $length < 1 || $length > self::CAPTION_MAX_CHARS ) {
 			return false;
 		}
+		foreach ( self::CAPTION_LAYOUTS as $name => $layout ) {
+			list( $column, $character, $line, $padding, $bottom ) = $layout;
+			$drawn_width  = min( $width, $column );
+			$drawn_height = $height * $drawn_width / $width;
+			$lines        = (int) ceil( $length / max( 1, floor( ( $drawn_width - $padding ) / $character ) ) );
+			if ( $lines > self::CAPTION_MAX_LINES || $drawn_height < $lines * $line + $bottom + self::CAPTION_CLEARANCE ) {
+				return false;
+			}
+			if ( 'phone' === $name && $drawn_height < self::CAPTION_MIN_HEIGHT ) {
+				return false;
+			}
+		}
 
-		return $height * min( $width, self::PHONE_COLUMN ) / $width >= self::CAPTION_MIN_HEIGHT;
+		return true;
 	}
 
 	/**
@@ -284,9 +302,10 @@ final class HS_Article_Image_Frame {
 		$copies     = array();
 		$sizes      = isset( $metadata['sizes'] ) && is_array( $metadata['sizes'] ) ? $metadata['sizes'] : array();
 		foreach ( $sizes as $name => $size ) {
-			$width = is_array( $size ) ? (int) ( $size['width'] ?? 0 ) : 0;
-			$file  = is_array( $size ) ? (string) ( $size['file'] ?? '' ) : '';
-			if ( '' !== $file && $width >= self::MIN_SAMPLE_WIDTH && empty( $registered[ $name ]['crop'] ) ) {
+			$width  = is_array( $size ) ? (int) ( $size['width'] ?? 0 ) : 0;
+			$height = is_array( $size ) ? (int) ( $size['height'] ?? 0 ) : 0;
+			$file   = is_array( $size ) ? (string) ( $size['file'] ?? '' ) : '';
+			if ( '' !== $file && $width >= self::MIN_SAMPLE_WIDTH && self::is_uncropped( $metadata, (string) $name, $width, $height, $registered ) ) {
 				$copies[ ( '.' === $directory ? '' : $directory . '/' ) . wp_basename( $file ) ] = $width;
 			}
 		}
@@ -295,6 +314,28 @@ final class HS_Article_Image_Frame {
 		$files[] = $original;
 
 		return array_values( array_unique( $files ) );
+	}
+
+	/**
+	 * Whether a stored copy shows the whole picture. Its shape decides when the original's size is
+	 * known (theme sizes switched off later are no longer registered, but their crops remain);
+	 * otherwise only a registered size without crop counts.
+	 *
+	 * @param array<string, mixed>                $metadata   Attachment metadata.
+	 * @param string                              $name       Size name.
+	 * @param int                                 $width      Copy width.
+	 * @param int                                 $height     Copy height.
+	 * @param array<string, array<string, mixed>> $registered Registered sizes.
+	 */
+	private static function is_uncropped( array $metadata, string $name, int $width, int $height, array $registered ): bool {
+		$original_width  = (int) ( $metadata['width'] ?? 0 );
+		$original_height = (int) ( $metadata['height'] ?? 0 );
+		if ( $original_width > 0 && $original_height > 0 && $height > 0 ) {
+			// A proportional copy differs from the original's shape only by rounding to whole pixels.
+			return abs( $width * $original_height - $height * $original_width ) <= max( $original_width, $original_height );
+		}
+
+		return isset( $registered[ $name ] ) && empty( $registered[ $name ]['crop'] );
 	}
 
 	/**
@@ -344,23 +385,6 @@ final class HS_Article_Image_Frame {
 		$value = $tag->get_attribute( $name );
 
 		return is_string( $value ) && is_numeric( $value ) ? (int) $value : 0;
-	}
-
-	/**
-	 * Share of the text column set by an hs-article-images size class (hs-img-w25 … w100), 1 without one.
-	 *
-	 * @param string $classes The picture's class attribute.
-	 */
-	private static function column_share( string $classes ): float {
-		$shares = array(
-			'25'  => 0.25,
-			'33'  => 1 / 3,
-			'50'  => 0.5,
-			'75'  => 0.75,
-			'100' => 1.0,
-		);
-
-		return 1 === preg_match( '/\bhs-img-w(25|33|50|75|100)\b/', $classes, $match ) ? $shares[ $match[1] ] : 1.0;
 	}
 
 	/**

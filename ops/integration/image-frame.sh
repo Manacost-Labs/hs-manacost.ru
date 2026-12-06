@@ -31,6 +31,10 @@ compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-fil
 "${compose[@]}" run --rm cli eval-file /var/www/html/.integration/image-frame-render.php > .artifacts/image-frame/before.json
 # The backfill for pictures uploaded before the frame: count, apply, then a no-op second run.
 "${compose[@]}" run --rm cli hs-image-frame classify --dry-run > .artifacts/image-frame/backfill-dry-run.txt
+# --after skips everything up to that attachment: past the only pending picture nothing is left.
+# shellcheck disable=SC2016
+legacy_id=$(php -r '$f = json_decode((string) file_get_contents($argv[1]), true); echo (int) ($f["ids"]["legacy"] ?? 0);' .artifacts/image-frame/fixture.json)
+"${compose[@]}" run --rm cli hs-image-frame classify --dry-run "--after=$legacy_id" > .artifacts/image-frame/backfill-after.txt
 "${compose[@]}" run --rm cli hs-image-frame classify > .artifacts/image-frame/backfill.txt
 "${compose[@]}" run --rm cli hs-image-frame classify > .artifacts/image-frame/backfill-again.txt
 "${compose[@]}" run --rm cli eval-file /var/www/html/.integration/image-frame-render.php > .artifacts/image-frame/after.json

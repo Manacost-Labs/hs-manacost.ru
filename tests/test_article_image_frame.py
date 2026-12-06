@@ -291,6 +291,11 @@ class ArticleImageFrameTest(unittest.TestCase):
                 'phone_height' => $f(560, 240, 'x'),
                 'phone_too_low' => $f(560, 239, 'x'),
                 'cyrillic_80' => $f(760, 380, str_repeat('ж', 80)),
+                // A 240 px picture shows the caption at its own width on a computer: 60 characters
+                // take three lines there and need 123 px, 48 take two.
+                'computer_too_low' => $f(240, 120, str_repeat('ж', 60)),
+                'computer_two_lines' => $f(240, 160, str_repeat('ж', 48)),
+                'computer_four_lines' => $f(240, 400, str_repeat('ж', 80)),
                 'cyrillic_81' => $f(760, 380, str_repeat('ж', 81)),
                 'empty' => $f(760, 380, ''),
             ]);
@@ -304,6 +309,9 @@ class ArticleImageFrameTest(unittest.TestCase):
                 "phone_height": True,
                 "phone_too_low": False,
                 "cyrillic_80": True,
+                "computer_too_low": False,
+                "computer_two_lines": True,
+                "computer_four_lines": False,
                 "cyrillic_81": False,
                 "empty": False,
             },
@@ -323,8 +331,14 @@ class ArticleImageFrameTest(unittest.TestCase):
                 $card = imagecreatetruecolor(240, 330); imagesavealpha($card, true); imagealphablending($card, false);
                 imagefill($card, 0, 0, imagecolorallocatealpha($card, 0, 0, 0, 127));
                 imagefilledrectangle($card, 20, 20, 219, 309, imagecolorallocatealpha($card, 200, 150, 60, 0)); imagepng($card, "$dir/2026/12/card.png");
-                // Its cropped thumbnail and a 40 px copy are opaque: neither may decide.
+                // Its cropped thumbnail, a crop of a theme size no longer registered and a 40 px copy
+                // are opaque: none of them may decide.
                 imagepng($opaque(150, 150), "$dir/2026/12/card-150x150.png");
+                imagepng($opaque(100, 100), "$dir/2026/12/card-100x100.png");
+                // A proportional copy of a theme size no longer registered is a valid sample.
+                $scaled = imagecreatetruecolor(120, 165); imagesavealpha($scaled, true); imagealphablending($scaled, false);
+                imagefill($scaled, 0, 0, imagecolorallocatealpha($scaled, 0, 0, 0, 127));
+                imagefilledrectangle($scaled, 10, 10, 109, 154, imagecolorallocatealpha($scaled, 200, 150, 60, 0)); imagepng($scaled, "$dir/2026/12/card-120x165.png");
                 imagepng($opaque(40, 55), "$dir/2026/12/card-40x55.png");
                 imagepng($card, "$dir/2026/12/card-218x300.png");
                 // Palette PNG with a transparent index, and a transparent GIF.
@@ -349,13 +363,20 @@ class ArticleImageFrameTest(unittest.TestCase):
                 }}
                 $sizes = ['2' => [
                     'thumbnail' => ['file' => 'card-150x150.png', 'width' => 150, 'height' => 150],
+                    'td_100x100' => ['file' => 'card-100x100.png', 'width' => 100, 'height' => 100],
+                    'td_120x0' => ['file' => 'card-120x165.png', 'width' => 120, 'height' => 165],
                     'tiny' => ['file' => 'card-40x55.png', 'width' => 40, 'height' => 55],
                     'medium' => ['file' => 'card-218x300.png', 'width' => 218, 'height' => 300],
                 ]];
-                $out = ['webp' => $webp, 'order' => HS_Article_Image_Frame::sample_files(2, ['sizes' => $sizes['2']])];
+                $out = [
+                    'webp' => $webp,
+                    'order' => HS_Article_Image_Frame::sample_files(2, ['width' => 240, 'height' => 330, 'sizes' => $sizes['2']]),
+                    // Without the original's size only registered uncropped sizes count.
+                    'order_unsized' => HS_Article_Image_Frame::sample_files(2, ['sizes' => $sizes['2']]),
+                ];
                 foreach (array_keys($files) as $id) {{
                     // Not $meta: this code runs in global scope, where $meta is the stubbed meta store.
-                    $metadata = ['width' => 1, 'height' => 1, 'sizes' => $sizes[(string) $id] ?? []];
+                    $metadata = '2' === (string) $id ? ['width' => 240, 'height' => 330, 'sizes' => $sizes['2']] : ['width' => 1, 'height' => 1, 'sizes' => []];
                     $returned = HS_Article_Image_Frame::classify_upload($metadata, $id);
                     $out['unchanged'][$id] = $returned === $metadata;
                     $out['opacity'][$id] = $GLOBALS['meta'][$id]['_hs_image_opacity'] ?? null;
@@ -372,9 +393,10 @@ class ArticleImageFrameTest(unittest.TestCase):
             )
         self.assertEqual(
             result["order"],
-            ["2026/12/card-218x300.png", "2026/12/card.png"],
+            ["2026/12/card-120x165.png", "2026/12/card-218x300.png", "2026/12/card.png"],
             "uncropped copies of at least 64 px first, then the original; crops and tiny copies never",
         )
+        self.assertEqual(result["order_unsized"], ["2026/12/card-218x300.png", "2026/12/card.png"])
         opacity = result["opacity"]
         self.assertEqual(opacity["1"], "opaque", "a screenshot with an opaque alpha channel is a full picture")
         self.assertEqual(opacity["2"], "transparent", "the uncropped copy shows the card's clear corners")

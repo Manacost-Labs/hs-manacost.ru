@@ -54,6 +54,10 @@ const card = png(240, 330, (x, y) => {
 });
 // Art: dark, opaque (stands for a JPEG the server already marked).
 const art = png(530, 700, (x, y) => [40, 60 + (y % 50), 120, 255]);
+// A small picture with exactly the shape its figure claims.
+const small = png(200, 120, (x, y) => [40, 60 + (y % 30), 120, 255]);
+// A screenshot whose only transparency is a 4×1 px notch in the middle of its bottom edge.
+const notched = png(1280, 720, (x, y) => (y === 719 && x >= 638 && x < 642 ? [0, 0, 0, 0] : [90, 120, 150, 255]));
 // A screenshot whose only transparency is 6 px rounded corners: the reduced read misses it.
 const rounded = png(1280, 720, (x, y) => {
   const r = 6;
@@ -74,6 +78,8 @@ const assets = new Map([
   ['/uploads/card.png', ['image/png', card]],
   ['/uploads/art.png', ['image/png', art]],
   ['/uploads/rounded.png', ['image/png', rounded]],
+  ['/uploads/small.png', ['image/png', small]],
+  ['/uploads/notched.png', ['image/png', notched]],
 ]);
 
 const page = (foreign, dark) => `<!doctype html>
@@ -85,9 +91,10 @@ const page = (foreign, dark) => `<!doctype html>
 <figure id="attachment_1" style="width: 530px" class="wp-caption aligncenter hs-caption-over"><a id="art-link" href="/uploads/art.png"><img id="art" class="wp-image-1 size-full hs-img-full" src="/uploads/art.png" alt="" width="530" height="700"></a><figcaption id="art-caption" class="wp-caption-text">Ученица ведьмы, <a id="credit" href="#credit">полный арт</a></figcaption></figure>
 <figure id="probe-figure" style="width: 640px" class="wp-caption aligncenter"><img id="probe-caption" class="wp-image-7 size-full hs-img-probe" src="/uploads/shot.png" alt="" width="640" height="360"><figcaption id="probe-caption-text" class="wp-caption-text">Классифицирует браузер</figcaption></figure>
 <p id="after-probe">Абзац под картинкой, которую проверяет браузер.</p>
-<figure id="small-figure" style="width: 200px" class="wp-caption alignleft hs-caption-over"><img id="small" class="wp-image-8 size-full hs-img-full" src="/uploads/art.png" alt="" width="200" height="120"><figcaption id="small-caption" class="wp-caption-text">Слишком длинная подпись для такой маленькой картинки, которая не должна вылезать за её край ни на каком экране</figcaption></figure>
+<figure id="small-figure" style="width: 200px" class="wp-caption alignleft hs-caption-over"><img id="small" class="wp-image-8 size-full hs-img-full" src="/uploads/small.png" alt="" width="200" height="120"><figcaption id="small-caption" class="wp-caption-text">Слишком длинная подпись для такой маленькой картинки, которая не должна вылезать за её край ни на каком экране</figcaption></figure>
 <p>Текст рядом с маленькой картинкой.</p>
 <p><img id="rounded" class="aligncenter wp-image-9 size-full hs-img-probe" src="/uploads/rounded.png" alt="" width="1280" height="720"></p>
+<p><img id="notched" class="aligncenter wp-image-10 size-full hs-img-probe" src="/uploads/notched.png" alt="" width="1280" height="720"></p>
 <p><img id="shot" class="aligncenter wp-image-2 size-full hs-img-probe" src="/uploads/shot.png" alt="" width="640" height="360"></p>
 <figure style="width: 240px" class="wp-caption aligncenter"><img id="card" class="wp-image-3 size-full hs-img-probe" src="/uploads/card.png" alt="" width="240" height="330"><figcaption id="card-caption" class="wp-caption-text">Карта на прозрачном фоне</figcaption></figure>
 <p><img id="lazy" class="aligncenter wp-image-4 size-full hs-img-probe" src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20640%20360'%3E%3C/svg%3E" data-lazy-src="/uploads/shot-late.png" alt="" width="640" height="360"></p>
@@ -140,7 +147,7 @@ try {
       }).observe({ type: 'layout-shift', buffered: true });
     });
     await tab.goto(theme === 'dark' ? `${origin}/?dark` : origin, { waitUntil: 'load' });
-    await tab.waitForFunction(() => !document.querySelector('#shot.hs-img-probe, #card.hs-img-probe, #foreign.hs-img-probe, #probe-caption.hs-img-probe, #rounded.hs-img-probe'));
+    await tab.waitForFunction(() => !document.querySelector('#shot.hs-img-probe, #card.hs-img-probe, #foreign.hs-img-probe, #probe-caption.hs-img-probe, #rounded.hs-img-probe, #notched.hs-img-probe'));
     await tab.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
     const state = await tab.evaluate(() => {
@@ -169,6 +176,7 @@ try {
       return {
         shifts: window.hsShifts.reduce((sum, value) => sum + value, 0),
         rounded: info('rounded'),
+        notched: info('notched'),
         probe: info('probe-caption'),
         probeCaption: { position: getComputedStyle(probeCaption).position, top: probeCaption.getBoundingClientRect().top, imageBottom: probeImage.bottom },
         creditHit: creditHit && creditHit.id,
@@ -221,6 +229,16 @@ try {
     check(state.shifts < 0.0001, `the browser probe never moves the page (layout shift ${state.shifts.toFixed(5)})`);
     check(state.small.captionTop >= state.small.top - 0.5 && state.small.captionBottom <= state.small.bottom + 0.5, `a long caption never spills out of a small picture (${JSON.stringify(state.small)})`);
     check(!state.rounded.classes.includes('hs-img-full') && !state.rounded.classes.includes('hs-img-probe'), 'a picture with transparent rounded corners is a cut-out');
+    check(!state.notched.classes.includes('hs-img-full'), 'a picture with a transparent notch on one edge is a cut-out');
+
+    // While the lightbox shows the art, its page copy is hidden and so is the caption on it.
+    const hiddenCaption = await tab.evaluate(() => {
+      document.getElementById('art').setAttribute('data-hs-lightbox-shown', 'true');
+      const hidden = getComputedStyle(document.getElementById('art-caption')).visibility;
+      document.getElementById('art').removeAttribute('data-hs-lightbox-shown');
+      return [hidden, getComputedStyle(document.getElementById('art-caption')).visibility];
+    });
+    check(hiddenCaption[0] === 'hidden' && hiddenCaption[1] === 'visible', `the caption hides with the picture under the lightbox (${hiddenCaption})`);
     check(state.scrollWidth <= viewport.width, `no horizontal scroll (${state.scrollWidth})`);
 
     // The real picture replaces the placeholder later, as a lazy loader does.
@@ -235,6 +253,24 @@ try {
     await tab.screenshot({ path: `${root}.artifacts/image-frame/${label}.png`, fullPage: true }).catch(() => {});
     await context.close();
   }
+
+  // Anti-fingerprinting browsers return made-up canvas data (here: every pixel opaque). Nothing
+  // may be framed on such data: the cut-out card stays as it is, and so does the screenshot.
+  const spoofed = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const tab = await spoofed.newPage();
+  await tab.addInitScript(() => {
+    const read = CanvasRenderingContext2D.prototype.getImageData;
+    CanvasRenderingContext2D.prototype.getImageData = function (...args) {
+      const data = read.apply(this, args);
+      for (let index = 3; index < data.data.length; index += 4) data.data[index] = 255;
+      return data;
+    };
+  });
+  await tab.goto(origin, { waitUntil: 'load' });
+  await tab.waitForFunction(() => !document.querySelector('#shot.hs-img-probe, #card.hs-img-probe'));
+  const spoofedClasses = await tab.evaluate(() => ['card', 'shot'].map(id => document.getElementById(id).classList.contains('hs-img-full')));
+  if (spoofedClasses.some(Boolean)) failures.push(`spoofed canvas: nothing may be framed (card, shot: ${spoofedClasses})`);
+  await spoofed.close();
 } finally {
   await browser.close();
   server.close();

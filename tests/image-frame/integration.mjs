@@ -39,8 +39,10 @@ check(!has(before, 'images', 'icon', 'hs-img-full') && !has(before, 'images', 'o
 const dryRun = read('backfill-dry-run.txt');
 check(dryRun.includes(`${ids.legacy}\timage/png\tpending`) && !dryRun.includes(`${ids.plain}\t`), `backfill dry run lists only the captioned picture: ${dryRun.trim()}`);
 check(/"pending":1\b/.test(dryRun), 'backfill dry run counts one picture');
+check(/"pending":0\b/.test(read('backfill-after.txt')), 'backfill --after skips pictures up to that ID');
 const applied = read('backfill.txt');
 check(applied.includes(`${ids.legacy}\timage/png\topaque`) && /"opaque":1\b/.test(applied), `backfill classifies it: ${applied.trim()}`);
+check(applied.includes(`"last":${ids.legacy}`), 'backfill prints the last processed ID for --after');
 check(/"pending":0\b/.test(read('backfill-again.txt')), 'a second backfill run has nothing to do');
 check(after.stored.legacy === 'opaque' && after.stored.plain === '', `after: stored ${JSON.stringify(after.stored)}`);
 check(has(after, 'images', 'legacy', 'hs-img-full') && has(after, 'figures', 'legacy', 'hs-caption-over'), `after: the backfilled picture gets the caption over it (${after.figures.legacy})`);

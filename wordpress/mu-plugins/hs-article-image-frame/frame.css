@@ -57,6 +57,11 @@
 	pointer-events: auto;
 }
 
+/* While the lightbox shows the picture, its page copy is hidden; so is the caption on it. */
+.wp-caption.hs-caption-over:has(img[data-hs-lightbox-shown="true"]) > .wp-caption-text {
+	visibility: hidden;
+}
+
 /* The dark theme mutes captions with !important; on the picture the caption stays white. */
 html[data-hs-theme="dark"] .wp-caption.hs-caption-over:has(> .hs-img-full, > a > .hs-img-full) > .wp-caption-text {
 	color: rgba(255, 255, 255, 0.9) !important;

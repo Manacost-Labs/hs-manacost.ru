@@ -46,7 +46,7 @@
         "resolved": false,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-article-image-frame/class-hs-image-frame-cli.php",
-        "line": 130
+        "line": 142
       },
       {
         "name": "@constant:HS_Jobs_Model::META",
@@ -1194,21 +1194,21 @@
         "resolved": true,
         "api": "delete_post_meta",
         "file": "wordpress/mu-plugins/hs-article-image-frame.php",
-        "line": 202
+        "line": 220
       },
       {
         "name": "_hs_image_opacity",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-article-image-frame.php",
-        "line": 204
+        "line": 222
       },
       {
         "name": "_hs_image_opacity",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-article-image-frame.php",
-        "line": 263
+        "line": 281
       },
       {
         "name": "_hs_link_only",
@@ -1740,7 +1740,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-article-image-frame.php",
-        "line": 277
+        "line": 295
       },
       {
         "name": "_wp_attachment_image_alt",

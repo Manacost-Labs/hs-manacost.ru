@@ -12,7 +12,9 @@ defined( 'ABSPATH' ) || exit;
  * can frame them and put their caption over the picture without waiting for the browser.
  *
  * Only adds the `_hs_image_opacity` attachment meta where it is missing; post content is never
- * touched. Re-running skips what is done. Rollback: delete that meta for the IDs it printed.
+ * touched. Re-running skips what is done; a picture whose file cannot be read stays pending, so
+ * pass the printed `last` ID as --after to move past it. Rollback: delete that meta for the IDs
+ * it printed.
  */
 final class HS_Image_Frame_CLI {
 
@@ -43,13 +45,20 @@ final class HS_Image_Frame_CLI {
 	 * default: 500
 	 * ---
 	 *
+	 * [--after=<id>]
+	 * : Only attachments with a larger ID (continue from the `last` ID of the previous run).
+	 * ---
+	 * default: 0
+	 * ---
+	 *
 	 * [--dry-run]
 	 * : Count and list the pictures without reading files or writing anything.
 	 *
 	 * ## EXAMPLES
 	 *
 	 *     wp hs-image-frame classify --dry-run
-	 *     wp hs-image-frame classify --scope=captioned --limit=100
+	 *     wp hs-image-frame classify --limit=100
+	 *     wp hs-image-frame classify --limit=100 --after=12345
 	 *
 	 * @param array<int, string>   $args       Positional arguments.
 	 * @param array<string, mixed> $assoc_args Options.
@@ -63,9 +72,10 @@ final class HS_Image_Frame_CLI {
 			WP_CLI::error( 'Unknown --scope; use captioned or content.' );
 		}
 		$limit   = max( 1, (int) ( $assoc_args['limit'] ?? 500 ) );
+		$after   = max( 0, (int) ( $assoc_args['after'] ?? 0 ) );
 		$dry_run = ! empty( $assoc_args['dry-run'] );
 
-		$pending = $this->pending( $scope );
+		$pending = array_filter( $this->pending( $scope ), static fn( int $id ): bool => $id > $after, ARRAY_FILTER_USE_KEY );
 		$counts  = array( 'pending' => count( $pending ) );
 		foreach ( $pending as $mime ) {
 			$counts[ $mime ] = ( $counts[ $mime ] ?? 0 ) + 1;
@@ -82,10 +92,12 @@ final class HS_Image_Frame_CLI {
 			HS_Image_Opacity::OPAQUE      => 0,
 			HS_Image_Opacity::TRANSPARENT => 0,
 			'unreadable'                  => 0,
+			'last'                        => $after,
 		);
 		foreach ( array_slice( array_keys( $pending ), 0, $limit ) as $id ) {
 			$result = $this->classify_one( $id ) ?? 'unreadable';
 			++$counts[ $result ];
+			$counts['last'] = $id;
 			WP_CLI::log( sprintf( "%d\t%s\t%s", $id, $pending[ $id ], $result ) );
 		}
 		WP_CLI::success( wp_json_encode( $counts ) );
@@ -197,11 +209,11 @@ final class HS_Image_Frame_CLI {
 	 * @param string $file Path relative to the uploads folder.
 	 */
 	private function storage_url( string $file ): string {
-		$path = implode( '/', array_map( 'rawurlencode', explode( '/', ltrim( $file, '/' ) ) ) );
-		if ( defined( 'HS_MANACOST_S3_PUBLIC_BASE_URL' ) && defined( 'HS_MANACOST_S3_UPLOAD_PREFIX' ) ) {
-			return rtrim( (string) HS_MANACOST_S3_PUBLIC_BASE_URL, '/' ) . '/' . trim( (string) HS_MANACOST_S3_UPLOAD_PREFIX, '/' ) . '/' . $path;
+		if ( defined( 'HS_MANACOST_S3_PUBLIC_BASE_URL' ) && defined( 'HS_MANACOST_S3_UPLOAD_PREFIX' ) && class_exists( 'HsManacost\\S3Offload\\PathPolicy' ) ) {
+			return HsManacost\S3Offload\PathPolicy::objectUrl( (string) HS_MANACOST_S3_PUBLIC_BASE_URL, (string) HS_MANACOST_S3_UPLOAD_PREFIX, $file );
 		}
 		$uploads = wp_get_upload_dir();
+		$path    = implode( '/', array_map( 'rawurlencode', explode( '/', ltrim( $file, '/' ) ) ) );
 
 		return rtrim( (string) ( $uploads['baseurl'] ?? '' ), '/' ) . '/' . $path;
 	}

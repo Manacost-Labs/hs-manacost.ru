@@ -5,8 +5,9 @@
  * corners and a shadow (the caption stays where the server put it), so the page never moves.
  *
  * Read like HS_Image_Opacity on the server: any pixel below 250 of 255 alpha is see-through.
- * The whole picture is read reduced, the corners and the one-pixel edges at full size, so thin
- * transparent borders and rounded corners are not averaged away.
+ * The whole picture is read reduced to 48 px, the corners at full size, and each edge one pixel
+ * deep, reduced along its length to at most 256 px, so rounded corners and thin transparent
+ * borders are not averaged away.
  */
 (function () {
 	'use strict';

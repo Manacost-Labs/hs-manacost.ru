@@ -12,8 +12,8 @@ defined( 'ABSPATH' ) || exit;
  * a photo) from an asset cut out on a transparent background (a card, a portrait, an icon).
  *
  * Here every edge pixel and an even grid inside are read. frame.js, for pictures uploaded before
- * the frame existed, uses the same alpha threshold on the corners and edges at full size and on
- * a reduced copy of the whole picture.
+ * the frame existed, uses the same alpha threshold on the corners at full size, on one-pixel
+ * edges reduced along their length, and on a reduced copy of the whole picture.
  */
 final class HS_Image_Opacity {
 
