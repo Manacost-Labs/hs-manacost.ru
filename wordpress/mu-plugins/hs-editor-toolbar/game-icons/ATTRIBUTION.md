@@ -10,7 +10,12 @@
 - атака и здоровье — `manacost-arena` `public/constructed-filter-icons`
   ([Hearthstone Wiki, Game assets](https://hearthstone.wiki.gg/wiki/Category:Game_assets));
 - броня и типы существ — `wordpress/mu-plugins/hs-bg-heroes/assets`;
-- уровни таверны — `wordpress/mu-plugins/hs-bg-games/assets`.
+- уровни таверны — `wordpress/mu-plugins/hs-bg-games/assets`;
+- портреты героев (`hero-*`), силы героев (`power-*`), огонёк и стрелка (`deco-flame`, `deco-arrow`) —
+  оформление восстановленных VIP-статей (медиатека hs-manacost.ru, загрузки 2026/12);
+- винтики, заклёпка и звезда (`deco-screw*`, `deco-rivet`, `deco-star`) нарисованы для проекта по
+  образцу винтиков на плашках Hearthstone.
 
+Значки вставляются «в строку» (высотой с текст) или «крупно слева» (в своём размере, с обтеканием).
 Файлы уменьшены до 64 px по большей стороне и сохранены в WebP; у типов существ фон обрезан по
 кругу. Hearthstone и исходные игровые изображения принадлежат Blizzard Entertainment.

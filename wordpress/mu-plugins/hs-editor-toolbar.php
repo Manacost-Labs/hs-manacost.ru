@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HS Editor Toolbar
  * Description: Порядок в Classic Editor: над редактором «Добавить медиафайл» и меню «Вставить» и «ИИ-помощник», панель TinyMCE — два ряда без меню «Файл…Таблица», дублей и неиспользуемых кнопок, «Значки Hearthstone», у выделенного текста своя панель, вкладка «Итог» — статья в оформлении сайта.
- * Version: 1.3.0
+ * Version: 1.4.0
  * Requires at least: 6.9
  * Requires PHP: 8.2
  * Text Domain: manacost
@@ -175,6 +175,15 @@ final class HS_Editor_Toolbar {
 	 * Articles keep these URLs, so the files must never move or be renamed.
 	 */
 	private const GAME_ICONS = array(
+		'Оформление'             => array(
+			'deco-screw'        => 'Винтик',
+			'deco-screw-cross'  => 'Винтик с крестом',
+			'deco-screw-silver' => 'Серебряный винтик',
+			'deco-rivet'        => 'Золотая заклёпка',
+			'deco-star'         => 'Звезда',
+			'deco-flame'        => 'Огонёк',
+			'deco-arrow'        => 'Стрелка',
+		),
 		'Классы'                 => array(
 			'class-deathknight' => 'Рыцарь смерти',
 			'class-demonhunter' => 'Охотник на демонов',
@@ -188,6 +197,32 @@ final class HS_Editor_Toolbar {
 			'class-warlock'     => 'Чернокнижник',
 			'class-warrior'     => 'Воин',
 			'class-neutral'     => 'Нейтральная карта',
+		),
+		'Герои'                  => array(
+			'hero-deathknight' => 'Артас — рыцарь смерти',
+			'hero-demonhunter' => 'Иллидан — охотник на демонов',
+			'hero-druid'       => 'Малфурион — друид',
+			'hero-hunter'      => 'Рексар — охотник',
+			'hero-mage'        => 'Джайна — маг',
+			'hero-paladin'     => 'Утер — паладин',
+			'hero-priest'      => 'Андуин — жрец',
+			'hero-rogue'       => 'Валира — разбойница',
+			'hero-shaman'      => 'Тралл — шаман',
+			'hero-warlock'     => 'Гул\'дан — чернокнижник',
+			'hero-warrior'     => 'Гаррош — воин',
+		),
+		'Силы героев'            => array(
+			'power-deathknight' => 'Сила героя: рыцарь смерти',
+			'power-demonhunter' => 'Сила героя: охотник на демонов',
+			'power-druid'       => 'Сила героя: друид',
+			'power-hunter'      => 'Сила героя: охотник',
+			'power-mage'        => 'Сила героя: маг',
+			'power-paladin'     => 'Сила героя: паладин',
+			'power-priest'      => 'Сила героя: жрец',
+			'power-rogue'       => 'Сила героя: разбойник',
+			'power-shaman'      => 'Сила героя: шаман',
+			'power-warlock'     => 'Сила героя: чернокнижник',
+			'power-warrior'     => 'Сила героя: воин',
 		),
 		'Характеристики'         => array(
 			'stat-mana'   => 'Мана',

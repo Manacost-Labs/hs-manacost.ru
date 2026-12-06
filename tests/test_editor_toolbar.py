@@ -150,18 +150,21 @@ class EditorToolbarTest(unittest.TestCase):
 
     def test_game_icons_catalogue_matches_the_files(self) -> None:
         groups = self.result["game_icons"]
-        self.assertEqual(["Классы", "Характеристики", "Редкость", "Поля сражений: таверна", "Поля сражений: типы"], [group["title"] for group in groups])
+        self.assertEqual(["Оформление", "Классы", "Герои", "Силы героев", "Характеристики", "Редкость", "Поля сражений: таверна", "Поля сражений: типы"], [group["title"] for group in groups])
         icons = [icon for group in groups for icon in group["icons"]]
         files = sorted(path.stem for path in ICONS.glob("*.webp"))
         # Every file is offered once; articles keep these URLs, so nothing may disappear.
         self.assertEqual(files, sorted(icon["id"] for icon in icons))
-        self.assertEqual(38, len(icons))
+        self.assertEqual(67, len(icons))
+        self.assertEqual(len(icons), len({icon["label"] for icon in icons}), "every icon has its own name")
         for icon in icons:
             with self.subTest(icon=icon["id"]):
                 self.assertTrue(icon["label"].strip())
                 self.assertEqual(f"https://example.test/wp-content/mu-plugins/hs-editor-toolbar/game-icons/{icon['id']}.webp", icon["src"])
                 self.assertTrue(0 < icon["width"] <= 64 and 0 < icon["height"] <= 64)
-        self.assertEqual(["Мана", "Атака", "Здоровье", "Броня"], [icon["label"] for icon in groups[1]["icons"]])
+        self.assertEqual(["Мана", "Атака", "Здоровье", "Броня"], [icon["label"] for icon in groups[4]["icons"]])
+        # The owner's example: bronze screws for plaques and lists, as on the VIP article plaques.
+        self.assertEqual("Винтик", groups[0]["icons"][0]["label"])
         # The editor gets the same catalogue, and inline images keep the height of the text there too.
         arranged = self.result["production"]
         self.assertEqual(groups, json.loads(arranged["hs_game_icons"]))
@@ -169,11 +172,33 @@ class EditorToolbarTest(unittest.TestCase):
         self.assertTrue(self.result["styled"]["content_style"].startswith("body{margin:0} img.hs-inline-image{"))
         self.assertNotIn("hs_game_icons", self.result["other"])
         script = (ROOT / "wordpress/mu-plugins/hs-editor-toolbar/game-icons.js").read_text(encoding="utf-8")
-        self.assertIn("'class': 'hs-inline-image hs-game-icon'", script)
+        # «В строку» keeps the text height; «Крупно слева» floats the icon at its own size, as the VIP articles do.
+        self.assertIn("'class': (large ? 'alignleft' : 'hs-inline-image') + ' hs-game-icon'", script)
         self.assertIn("editor.getParam('hs_game_icons')", script)
         # The rendered site styles these images only when the article carries the class.
         render = (ROOT / "wordpress/mu-plugins/hs-article-cards/render.php").read_text(encoding="utf-8")
         self.assertIn("str_contains( $post->post_content, 'hs-inline-image' )", render)
+
+    def test_vip_dialog_previews_edits_and_keeps_the_shortcode_safe(self) -> None:
+        plugin = ROOT / "wordpress/plugins/koloda-vip-locker"
+        script = (plugin / "svl-tinymce.js").read_text(encoding="utf-8")
+        pro = (plugin / "svl-pro.php").read_text(encoding="utf-8")
+        # Preview: the plugin's own endpoint, nonce and themes, printed on the post screens only.
+        self.assertIn("window.svlEditorPreview = { ajax: ajax, nonce: nonce, themes:", pro)
+        self.assertIn("add_action('admin_footer-post.php', 'svl_pro_preview_button_js');", pro)
+        self.assertIn("form.append('action', 'svl_preview_locker');", script)
+        # The rendered page runs in a frame without scripts or access to the editor.
+        self.assertIn("element('iframe', { sandbox: '', title: 'Предпросмотр VIP-замка'", script)
+        # A native dialog (focus trap, Esc, phone layout) instead of a TinyMCE window.
+        self.assertIn("element('dialog', { id: 'svl-vip-dialog'", script)
+        self.assertIn("ui.dialog.showModal();", script)
+        # Attribute values: themes from the plugin's list only, code and teaser cleaned.
+        self.assertIn("return Object.prototype.hasOwnProperty.call(themes, value) ? value : '';", script)
+        self.assertIn("var CODE_OK = /^[\\p{L}\\p{N}_-]+$/u;", script)
+        # A selection touching another lock is refused; edits rewrite only the changed fields.
+        self.assertIn("ui.submit.disabled = bad || session.refused;", script)
+        self.assertIn("if (current.lock && value === initial) return;", script)
+        self.assertIn("current.lock.node.textContent = tag;", script)
 
     def test_every_feature_the_articles_use_stays_on_the_toolbar(self) -> None:
         arranged = self.result["production"]

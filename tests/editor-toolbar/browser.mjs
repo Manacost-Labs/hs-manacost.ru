@@ -439,26 +439,45 @@ for (const width of [390, 1440]) {
     await page.locator('#wp-content-editor-container .mce-hs-game-icons-button button').click();
     const iconPanel = page.locator('.hs-game-icons');
     await iconPanel.waitFor();
-    assert.equal(await iconPanel.locator('.hs-game-icons__item').count(), 38, 'all game icons in the panel');
-    assert.deepEqual(await iconPanel.locator('.hs-game-icons__title').allTextContents(), ['Классы', 'Характеристики', 'Редкость', 'Поля сражений: таверна', 'Поля сражений: типы']);
+    assert.equal(await iconPanel.locator('.hs-game-icons__item').count(), 67, 'all game icons in the panel');
+    assert.deepEqual(await iconPanel.locator('.hs-game-icons__tab').allTextContents(), ['Оформление', 'Классы', 'Герои', 'Силы героев', 'Характеристики', 'Редкость', 'Поля сражений: таверна', 'Поля сражений: типы']);
+    // One group at a time: «Оформление» (screws, rivet, star, flame, arrow) first.
+    assert.equal(await iconPanel.locator('.hs-game-icons__item:visible').count(), 7, 'the first tab shows the ornaments');
+    assert.equal(await iconPanel.locator('[data-hs-icon="deco-screw"]').isVisible(), true, 'the screw is offered');
     const iconBox = await iconPanel.boundingBox();
     assert.ok(iconBox.x >= 0 && iconBox.x + iconBox.width <= width + 0.5, 'icon panel inside the viewport');
     await page.screenshot({ path: `${shots}/game-icons-${width}.png`, clip: { x: Math.max(0, iconBox.x - 8), y: Math.max(0, iconBox.y - 48), width: iconBox.width + 16, height: iconBox.height + 56 } });
+    await iconPanel.locator('.hs-game-icons__tab', { hasText: 'Классы' }).click();
+    assert.equal(await iconPanel.locator('.hs-game-icons__item:visible').count(), 12, '«Классы» shows twelve classes');
     await iconPanel.locator('[data-hs-icon="class-mage"]').click();
     await iconPanel.waitFor({ state: 'hidden' });
     const withIcon = await content();
     assert.match(withIcon, /<img [^>]*class="hs-inline-image hs-game-icon"[^>]*>/, 'game icon inserted inline');
     assert.match(withIcon, /<img [^>]*src="[^"]*\/hs-editor-toolbar\/game-icons\/class-mage\.webp"[^>]*alt="Маг"|<img [^>]*alt="Маг"[^>]*src="[^"]*\/hs-editor-toolbar\/game-icons\/class-mage\.webp"/, 'mage icon with its name');
-    const iconHeight = await page.frameLocator('#content_ifr').locator('img.hs-game-icon').evaluate(img => img.getBoundingClientRect().height / parseFloat(getComputedStyle(img.parentElement).fontSize));
+    const iconHeight = await page.frameLocator('#content_ifr').locator('img.hs-inline-image.hs-game-icon').evaluate(img => img.getBoundingClientRect().height / parseFloat(getComputedStyle(img.parentElement).fontSize));
     assert.ok(iconHeight > 0.8 && iconHeight < 1.2, `the icon is as tall as the text in the editor (${iconHeight})`);
+    // «Крупно слева»: a hero portrait at its own size, floated left like the VIP articles' portraits.
+    await page.locator('#wp-content-editor-container .mce-hs-game-icons-button button').click();
+    await iconPanel.waitFor();
+    assert.equal(await iconPanel.locator('.hs-game-icons__tab[aria-selected="true"]').textContent(), 'Классы', 'the panel reopens on the last tab');
+    await iconPanel.locator('.hs-game-icons__size-option', { hasText: 'Крупно слева' }).click();
+    await iconPanel.locator('.hs-game-icons__tab', { hasText: 'Герои' }).click();
+    await iconPanel.locator('[data-hs-icon="hero-mage"]').click();
+    await iconPanel.waitFor({ state: 'hidden' });
+    assert.match(await content(), /<img [^>]*class="alignleft hs-game-icon"[^>]*hero-mage\.webp[^>]*>|<img [^>]*hero-mage\.webp[^>]*class="alignleft hs-game-icon"[^>]*>/, 'hero portrait floated left');
+    const portrait = await page.frameLocator('#content_ifr').locator('img.alignleft.hs-game-icon').evaluate(img => ({ height: img.getBoundingClientRect().height, float: getComputedStyle(img).float }));
+    assert.ok(portrait.height > 40 && portrait.float === 'left', `portrait at its own size (${JSON.stringify(portrait)})`);
 
     // VIP: with nothing selected the dialog offers an empty lock; a selection goes under the lock as it is.
     await page.locator('#wp-content-editor-container .mce-hs-vip-button button').click();
-    const vip = page.locator('.mce-hs-vip-dialog');
+    const vip = page.locator('#svl-vip-dialog[open]');
     await vip.waitFor();
     assert.match(await vip.locator('.svl-vip-scope').textContent(), /Ничего не выделено/, 'empty selection explained');
-    assert.equal((await vip.locator('.mce-primary').textContent()).trim(), 'Вставить замок');
-    await vip.locator('.mce-btn:has-text("Отмена")').click();
+    assert.equal((await vip.locator('.svl-vip-submit').textContent()).trim(), 'Вставить замок');
+    // The dialog shows the lock as readers see it, rendered by the plugin with the site's styles.
+    await vip.frameLocator('iframe.svl-vip-preview').locator('.svl-wrapper').first().waitFor({ timeout: 20000 });
+    assert.equal(await vip.locator('iframe.svl-vip-preview').getAttribute('sandbox'), '', 'the preview runs no scripts');
+    await vip.getByRole('button', { name: 'Отмена', exact: true }).click();
     await vip.waitFor({ state: 'hidden' });
     await page.evaluate(() => {
       const editor = window.tinymce.get('content');
@@ -467,18 +486,190 @@ for (const width of [390, 1440]) {
     });
     await page.locator('#wp-content-editor-container .mce-hs-vip-button button').click();
     await vip.waitFor();
-    assert.match(await vip.locator('.svl-vip-scope').textContent(), /Под замок уйдёт выделенный фрагмент: .* символов, 1 картинка/, 'selection size explained');
-    assert.equal((await vip.locator('.mce-primary').textContent()).trim(), 'Закрыть выделенное');
-    await vip.locator('input.mce-textbox').first().fill('test-code');
+    assert.match(await vip.locator('.svl-vip-scope').textContent(), /Под замок уйдут выделенные абзацы целиком: 1 абзац, \d+ символ(а|ов)?, 2 картинки\./, 'selection size explained');
+    assert.equal((await vip.locator('.svl-vip-submit').textContent()).trim(), 'Закрыть выделенное');
+    await vip.locator('input[name="code"]').fill('test-code');
     // Quotes and brackets in the teaser must neither end the attribute nor close the tag.
-    await vip.locator('textarea.mce-textbox').first().fill('Колода "Wild" [гайд] /]');
-    await vip.locator('.mce-primary button').click();
+    await vip.locator('textarea[name="teaser"]').fill('Колода "Wild" [гайд] /]');
+    // A look from the plugin's themes: the preview follows the choice.
+    await vip.locator('select[name="theme"]').selectOption('dark');
+    await vip.frameLocator('iframe.svl-vip-preview').locator('.svl-theme-dark').first().waitFor({ timeout: 20000 });
+    await vip.locator('.svl-vip-submit').click();
     await vip.waitFor({ state: 'hidden' });
-    assert.match(await content(), /<p>\[vip_locker code="test-code" teaser="Колода \u201dWild\u201d \(гайд\) \/\)"\]<\/p>\s*<p>[\s\S]*Второй[\s\S]*class-mage\.webp[\s\S]*<\/p>\s*<p>\[\/vip_locker\]<\/p>/, 'the selected paragraph, icon included, under the lock');
+    assert.match(await content(), /<p>\[vip_locker code="test-code" theme="dark" teaser="Колода \u201dWild\u201d \(гайд\) \/\)"\]<\/p>\s*<p>[\s\S]*Второй[\s\S]*class-mage\.webp[\s\S]*<\/p>\s*<p>\[\/vip_locker\]<\/p>/, 'the selected paragraph, icon included, under the lock');
+    // With the cursor inside the lock, VIP edits that lock instead of adding another one.
+    await page.evaluate(() => {
+      const editor = window.tinymce.get('content');
+      const paragraph = [...editor.getBody().querySelectorAll('p')].find(node => node.textContent.includes('Второй'));
+      editor.selection.select(paragraph, true);
+      editor.selection.collapse(true);
+      editor.nodeChanged();
+    });
+    await page.locator('#wp-content-editor-container .mce-hs-vip-button button').click();
+    await vip.waitFor();
+    assert.equal((await vip.locator('#svl-vip-title').textContent()).trim(), 'VIP-замок: изменить', 'the dialog edits the lock');
+    assert.equal(await vip.locator('input[name="code"]').inputValue(), 'test-code', 'the lock code is prefilled');
+    assert.equal((await vip.locator('.svl-vip-submit').textContent()).trim(), 'Сохранить');
+    await vip.locator('input[name="code"]').fill('new-code');
+    await vip.locator('.svl-vip-submit').click();
+    await vip.waitFor({ state: 'hidden' });
+    const edited = await content();
+    assert.equal((edited.match(/\[vip_locker\b/g) || []).length, 1, 'still one lock');
+    assert.equal(await page.evaluate(() => window.tinymce.get('content').getBody().querySelectorAll('p p').length), 0, 'no paragraph nested in another');
+    assert.match(edited, /\[vip_locker code="new-code" theme="dark" teaser="Колода \u201dWild\u201d \(гайд\) \/\)"\]/, 'the lock keeps its look and teaser with the new code');
     await page.locator('#publish').click();
     await page.waitForURL(/message=1/);
     report.formatted = true;
   }
+  await context.close();
+}
+
+// VIP safety on a published article, never saved: a lock is never widened into another lock, edits keep
+// every attribute, and an empty lock leaves the block around the cursor in place.
+{
+  const { context, page } = await openEditor(1440, 900, fixture.post);
+  const vip = page.locator('#svl-vip-dialog[open]');
+  const vipButton = page.locator('#wp-content-editor-container .mce-hs-vip-button button');
+  const content = () => page.evaluate(() => window.tinymce.get('content').getContent());
+  const setup = (html, select) => page.evaluate(([markup, mode]) => {
+    const editor = window.tinymce.get('content');
+    editor.setContent(markup);
+    const blocks = editor.getBody().children;
+    const range = editor.getDoc().createRange();
+    if (mode === 'shift-down') { range.setStart(blocks[0].firstChild, 0); range.setEnd(blocks[1], 0); }
+    if (mode === 'into-lock') { range.setStart(blocks[0].firstChild, 0); range.setEnd(blocks[2].firstChild, 3); }
+    if (mode === 'inside-lock') { range.setStart(blocks[1].firstChild, 2); range.collapse(true); }
+    if (mode === 'table-cell') { range.setStart(editor.getBody().querySelector('td'), 0); range.collapse(true); }
+    if (mode === 'inline-caret') { range.setStart(blocks[1].firstChild, 1); range.collapse(true); }
+    if (mode === 'inline-select') { range.setStart(blocks[1].firstChild, 0); range.setEnd(blocks[1].firstChild, blocks[1].firstChild.length); }
+    if (mode === 'shift-up') { range.setStart(blocks[2], blocks[2].childNodes.length); range.setEnd(blocks[3].firstChild, blocks[3].firstChild.length); }
+    editor.selection.setRng(range);
+    editor.nodeChanged();
+  }, [html, select]);
+  const locked = '<p>Public 0</p><p>[vip_locker code="x1"]</p><p>Secret</p><p>[/vip_locker]</p>';
+
+  // Shift+Down from the paragraph before a lock ends at the start of its opening line: only «Public 0» is wrapped.
+  await setup(locked, 'shift-down');
+  await vipButton.click();
+  await vip.waitFor();
+  assert.match(await vip.locator('.svl-vip-scope').textContent(), /: 1 абзац, /, 'the next block is not taken');
+  await vip.locator('.svl-vip-submit').click();
+  await vip.waitFor({ state: 'detached' });
+  assert.match(await content(), /^<p>\[vip_locker code="[^"]+"\]<\/p>\s*<p>Public 0<\/p>\s*<p>\[\/vip_locker\]<\/p>\s*<p>\[vip_locker code="x1"\]<\/p>\s*<p>Secret<\/p>\s*<p>\[\/vip_locker\]<\/p>$/, 'the existing lock stays whole');
+
+  // A selection running into a lock is refused: nothing closed may become public.
+  await setup(locked, 'into-lock');
+  await vipButton.click();
+  await vip.waitFor();
+  assert.match(await vip.locator('.svl-vip-scope').textContent(), /задевает другой VIP-замок/, 'the refusal is explained');
+  assert.equal(await vip.locator('.svl-vip-submit').isDisabled(), true, 'the lock cannot be inserted');
+  await vip.getByRole('button', { name: 'Отмена', exact: true }).click();
+  await vip.waitFor({ state: 'detached' });
+  assert.equal(await content(), locked, 'the article is unchanged');
+
+  // Editing keeps every attribute in every quoting style and changes only what the author changed.
+  await setup(`<p>[vip_locker code=KEEP123 theme='dark' garland="0" message="M"]</p><p>Secret</p><p>[/vip_locker]</p>`, 'inside-lock');
+  await vipButton.click();
+  await vip.waitFor();
+  assert.equal(await vip.locator('input[name="code"]').inputValue(), 'KEEP123', 'an unquoted code is read');
+  assert.equal(await vip.locator('select[name="theme"]').inputValue(), 'dark', 'a single-quoted theme is read');
+  await vip.locator('textarea[name="teaser"]').fill('Новый тизер');
+  await vip.locator('.svl-vip-submit').click();
+  await vip.waitFor({ state: 'detached' });
+  assert.match(await content(), /^<p>\[vip_locker code="KEEP123" theme="dark" garland="0" message="M" teaser="Новый тизер"\]<\/p>/, 'the other attributes stay');
+
+  // A lock whose opening tag shares its paragraph with text («[vip_locker]<br>…»): the cursor or a selection
+  // inside it must not get a new lock, which would close it early and publish the rest.
+  const inlineLock = '<p>[vip_locker code="K"]<br>S1</p><p>S2</p><p>S3<br>[/vip_locker]</p>';
+  for (const mode of ['inline-caret', 'inline-select']) {
+    await setup(inlineLock, mode);
+    const untouched = await content();
+    await vipButton.click();
+    await vip.waitFor();
+    assert.match(await vip.locator('.svl-vip-scope').textContent(), /начинается в одном абзаце с текстом/, `${mode}: the inline lock is recognised`);
+    assert.equal(await vip.locator('.svl-vip-submit').isDisabled(), true, `${mode}: nothing can be inserted`);
+    await vip.getByRole('button', { name: 'Отмена', exact: true }).click();
+    await vip.waitFor({ state: 'detached' });
+    assert.equal(await content(), untouched, `${mode}: the article is unchanged`);
+  }
+
+  // Shift+Up from below a lock starts on its closing line: only the new paragraph is wrapped.
+  await setup('<p>[vip_locker code="x1"]</p><p>Secret</p><p>[/vip_locker]</p><p>Public 1</p>', 'shift-up');
+  await vipButton.click();
+  await vip.waitFor();
+  assert.match(await vip.locator('.svl-vip-scope').textContent(), /: 1 абзац, /, 'the closing line is not taken');
+  await vip.locator('.svl-vip-submit').click();
+  await vip.waitFor({ state: 'detached' });
+  assert.match(await content(), /^<p>\[vip_locker code="x1"\]<\/p>\s*<p>Secret<\/p>\s*<p>\[\/vip_locker\]<\/p>\s*<p>\[vip_locker code="[^"]+"\]<\/p>\s*<p>Public 1<\/p>\s*<p>\[\/vip_locker\]<\/p>$/, 'the existing lock stays whole');
+
+  // The cursor on a lock's own opening line edits that lock (a new lock there would land inside it), and
+  // clearing its code would switch it to the site's default code: that is refused.
+  await setup(locked, 'inside-lock');
+  await vipButton.click();
+  await vip.waitFor();
+  assert.equal((await vip.locator('#svl-vip-title').textContent()).trim(), 'VIP-замок: изменить', 'the opening line belongs to its lock');
+  assert.equal(await vip.locator('input[name="code"]').inputValue(), 'x1');
+  await vip.locator('input[name="code"]').fill('');
+  assert.equal(await vip.locator('.svl-vip-submit').isDisabled(), true, 'an empty code cannot be saved');
+  await vip.getByRole('button', { name: 'Отмена', exact: true }).click();
+  await vip.waitFor({ state: 'detached' });
+
+  // A gallery view (non-editable) selected inside a lock puts the selection on the body itself; the caret
+  // can sit on the body between blocks too. Both belong to the lock: the dialog edits it, nothing is inserted.
+  await page.evaluate(() => window.tinymce.get('content').setContent('<p>[vip_locker code="x1"]</p><p>Secret A</p><p>[gallery ids="1"]</p><p>Secret B</p><p>[/vip_locker]</p>'));
+  await page.waitForFunction(() => window.tinymce.get('content').getBody().querySelector('.wpview'), null, { timeout: 15000 });
+  for (const mode of ['view', 'body-caret']) {
+    const untouched = await content();
+    await page.evaluate(selection => {
+      const editor = window.tinymce.get('content');
+      const body = editor.getBody();
+      const index = [...body.childNodes].indexOf(body.querySelector('.wpview'));
+      const range = editor.getDoc().createRange();
+      range.setStart(body, selection === 'view' ? index : 2);
+      if (selection === 'view') range.setEnd(body, index + 1); else range.collapse(true);
+      editor.selection.setRng(range);
+    }, mode);
+    await vipButton.click();
+    await vip.waitFor();
+    assert.equal((await vip.locator('#svl-vip-title').textContent()).trim(), 'VIP-замок: изменить', `${mode}: the position inside the lock is recognised`);
+    await vip.getByRole('button', { name: 'Отмена', exact: true }).click();
+    await vip.waitFor({ state: 'detached' });
+    assert.equal(await content(), untouched, `${mode}: the article is unchanged`);
+  }
+
+  // An escaped closing tag in the text still closes a lock in WordPress: wrapping such a paragraph is refused,
+  // while an escaped opening tag (documentation) does not block the paragraphs below it.
+  await setup('<p>Write [[/vip_locker]] to close.</p><p>Paid part</p>', 'shift-down');
+  await page.evaluate(() => {
+    const editor = window.tinymce.get('content');
+    const blocks = editor.getBody().children;
+    const range = editor.getDoc().createRange();
+    range.setStart(blocks[0].firstChild, 0);
+    range.setEnd(blocks[1].firstChild, blocks[1].firstChild.length);
+    editor.selection.setRng(range);
+  });
+  await vipButton.click();
+  await vip.waitFor();
+  assert.equal(await vip.locator('.svl-vip-submit').isDisabled(), true, 'an escaped closing tag in the selection is refused');
+  await vip.getByRole('button', { name: 'Отмена', exact: true }).click();
+  await vip.waitFor({ state: 'detached' });
+  await setup('<p>Use [[vip_locker code="x"]] in the editor.</p><p>Below</p>', 'inside-lock');
+  await vipButton.click();
+  await vip.waitFor();
+  assert.equal((await vip.locator('.svl-vip-submit').textContent()).trim(), 'Вставить замок', 'an escaped opening tag is not a lock');
+  assert.equal(await vip.locator('.svl-vip-submit').isDisabled(), false);
+  await vip.getByRole('button', { name: 'Отмена', exact: true }).click();
+  await vip.waitFor({ state: 'detached' });
+
+  // An empty lock from a table cell goes after the table and keeps it.
+  await setup('<table><tbody><tr><td></td></tr></tbody></table>', 'table-cell');
+  await vipButton.click();
+  await vip.waitFor();
+  await vip.locator('.svl-vip-submit').click();
+  await vip.waitFor({ state: 'detached' });
+  const afterTable = await content();
+  assert.match(afterTable, /<table[\s\S]*<\/table>\s*<p>\[vip_locker code="[^"]+"\]<\/p>/, 'the table stays, the lock follows it');
+  report.checks.push('vip-safety');
   await context.close();
 }
 

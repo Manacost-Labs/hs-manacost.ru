@@ -502,6 +502,8 @@ function svl_pro_preview_button_js() {
     (function(){
         var ajax  = <?php echo wp_json_encode($ajax); ?>;
         var nonce = <?php echo wp_json_encode($nonce); ?>;
+        // The TinyMCE «VIP» dialog (svl-tinymce.js) previews the lock with the same endpoint and themes.
+        window.svlEditorPreview = { ajax: ajax, nonce: nonce, themes: <?php echo wp_json_encode(array_map(static function ($theme) { return $theme['name']; }, svl_pro_themes()), JSON_UNESCAPED_UNICODE); ?> };
         var modal = document.getElementById('svl-preview-modal');
         var iframe = document.getElementById('svl-preview-iframe');
         if (!modal) return;

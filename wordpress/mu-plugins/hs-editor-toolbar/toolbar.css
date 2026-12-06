@@ -163,19 +163,29 @@
 	display: none;
 }
 
-/* «VIP» (koloda-vip-locker): a gold lock next to a bold label, the site's paid-content mark. */
+/* «VIP» (koloda-vip-locker): the site's flat gold button — the paid-content action stands out. */
+#wp-content-wrap .mce-btn.mce-hs-vip-button {
+	border: 1px solid #b48a2c;
+	border-radius: 3px;
+	background: #e9c46a;
+}
+
 #wp-content-wrap .mce-btn.mce-hs-vip-button button {
-	font-weight: 600;
+	padding: 3px 10px 3px 7px;
+	color: #3b2a08;
+	font-weight: 700;
+	letter-spacing: 0.04em;
 }
 
 #wp-content-wrap .mce-btn.mce-hs-vip-button .mce-ico {
-	color: #a8791c;
+	color: #5c420b;
 }
 
 #wp-content-wrap .mce-btn.mce-hs-vip-button:hover,
-#wp-content-wrap .mce-btn.mce-hs-vip-button:focus-within {
-	border-color: #d9b55e;
-	background: #fcf6e6;
+#wp-content-wrap .mce-btn.mce-hs-vip-button:focus-within,
+#wp-content-wrap .mce-btn.mce-hs-vip-button.mce-active {
+	border-color: #8a6516;
+	background: #dfb54e;
 }
 
 /* «Итог»: the third editor tab shows the site's own preview page in place of the editor. */
