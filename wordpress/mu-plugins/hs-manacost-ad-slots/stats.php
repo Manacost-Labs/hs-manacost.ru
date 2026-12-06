@@ -66,15 +66,16 @@ final class HS_Ad_Slots_Stats {
 	/** Counts views sent by the public script for live creatives only. */
 	public static function handle_view(): void {
 		// Public counter on cached pages: no nonce; input is bounded to live creative ids and deduplicated.
-		$raw = isset( $_POST['ids'] ) ? sanitize_text_field( wp_unslash( $_POST['ids'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
-		$ids = self::parse_ids( $raw );
-		if ( current_user_can( HS_Ad_Slots_Model::CAP ) || self::is_bot() ) {
-			$ids = array();
-		}
+		$raw     = $_POST['ids'] ?? ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput -- Bounded and parsed as decimal ids below.
+		$ids     = is_string( $raw ) && strlen( $raw ) <= self::MAX_IDS * 11 ? self::parse_ids( wp_unslash( $raw ) ) : array();
 		$counted = 0;
 		foreach ( $ids as $id ) {
-			$creative = HS_Ad_Slots_Model::find( $id );
-			if ( null !== $creative && 'live' === HS_Ad_Slots_Model::state( $creative ) && self::record( $id, 'view' ) ) {
+			$slot     = array_search( $id, HS_Ad_Slots_Partners::BUILTIN_IDS, true );
+			$creative = false === $slot ? HS_Ad_Slots_Model::find( $id ) : null;
+			$live     = false !== $slot
+				? HS_Ad_Slots_Partners::builtin_counter( $slot ) === $id
+				: null !== $creative && ( HS_Ad_Slots_Model::live( $creative['slot'] )['id'] ?? 0 ) === $id;
+			if ( $live && self::record( $id, 'view' ) ) {
 				++$counted;
 			}
 		}
@@ -109,7 +110,7 @@ final class HS_Ad_Slots_Stats {
 	 * @param string $type view or click.
 	 */
 	public static function record( int $id, string $type ): bool {
-		if ( $id < 1 || ! in_array( $type, array( 'view', 'click' ), true ) || ! self::table_ready() || self::is_bot() ) {
+		if ( $id < 1 || ! in_array( $type, array( 'view', 'click' ), true ) || ! self::table_ready() || self::is_bot() || current_user_can( HS_Ad_Slots_Model::CAP ) ) {
 			return false;
 		}
 		$ttl = 'view' === $type ? self::DEDUPE_VIEW : self::DEDUPE_CLICK;

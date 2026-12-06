@@ -75,6 +75,7 @@ $root = dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-ad-slots';
 foreach ( array( 'catalog', 'model', 'stats', 'render', 'places', 'partners', 'preview', 'route', 'showcase', 'report', 'cache' ) as $file ) {
 	require $root . '/' . $file . '.php';
 }
+require dirname( $root ) . '/manacost-partner-placements.php';
 HS_Ad_Slots_Render::register();
 HS_Ad_Slots_Places::register();
 HS_Ad_Slots_Partners::register();
@@ -235,7 +236,14 @@ check( 0 === strpos( ( $GLOBALS['filters']['do_shortcode_tag'] )( 'feed', 'hs_de
 
 // Built-in partners: unchanged without a creative, replaced while live, hidden when switched off.
 $playerok = array( 'name' => 'Playerok', 'link' => 'https://bit.ly/x', 'href' => 'https://bit.ly/x', 'src' => '/site-media/primary-mark/', 'alt' => 'Playerok', 'label' => '', 'id' => 0 );
-check( $playerok === ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'primary' ), 'Partner stays while its place is empty' );
+$builtin = ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'primary' );
+check( $builtin['id'] > 0 && $builtin['href'] === '/ad-go/' . $builtin['id'] . '/', 'The visible built-in Playerok slide must also have a counter and a tracked link' );
+check( $builtin['src'] === $playerok['src'] && $builtin['link'] === $playerok['link'], 'Tracking does not change the built-in picture or landing page' );
+check( $builtin['id'] === HS_Ad_Slots_Route::click_id( $builtin['href'] ), 'The built-in click link is routed' );
+$_SERVER['HTTP_USER_AGENT'] = 'Test';
+$_POST['ids'] = (string) $builtin['id'];
+HS_Ad_Slots_Stats::handle_view();
+check( 1 === $GLOBALS['json']['counted'], 'A view of the built-in slide reaches the counter' );
 $managed = HS_Ad_Slots_Model::save( 'header_1', array_merge( $third, array( 'advertiser' => 'Новый', 'image_id' => 42, 'erid' => 'E1' ) ) );
 $item    = ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'primary' );
 check( 'Новый' === $item['name'] && 'https://hs-manacost.ru/ad-go/' . $managed['id'] . '/' === $item['href'] && $managed['id'] === $item['id'], 'Live creative replaces the partner link and counts clicks' );
@@ -243,9 +251,12 @@ check( 'https://hs-manacost.ru/site-media/mark/' . $managed['id'] . '/?v=' . $ma
 $kept = HS_Ad_Slots_Model::save( 'header_1', array_merge( $managed, array( 'image_id' => 0 ) ) );
 check( '/site-media/primary-mark/' === ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'primary' )['src'], 'Without a picture the partner keeps its current one' );
 HS_Ad_Slots_Model::save( 'header_1', array_merge( $kept, array( 'starts' => time() + 3600 ) ) );
-check( $playerok === ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'primary' ), 'A scheduled replacement keeps the partner until it starts' );
+check( $builtin === ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'primary' ), 'A scheduled replacement keeps the partner and its separate counter until it starts' );
 HS_Ad_Slots_Model::save( 'header_1', array_merge( $kept, array( 'enabled' => false ) ) );
 check( null === ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'primary' ), 'Switched-off creative hides the partner' );
+$GLOBALS['cache'] = array();
+HS_Ad_Slots_Stats::handle_view();
+check( 0 === $GLOBALS['json']['counted'], 'Stale markup cannot count views for a hidden built-in slide' );
 check( $playerok === ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'other' ), 'Unknown partner keys are untouched' );
 $wall = array( 'link' => 'https://sirus.one/', 'label' => 'Sirus', 'image' => '', 'compact' => '', 'id' => 0 );
 check( $wall === ( $GLOBALS['filters']['manacost_partner_wallpaper'] )( $wall ), 'Wallpaper stays while branding is empty' );
@@ -282,6 +293,13 @@ $GLOBALS['admin']           = true;
 $_SERVER['HTTP_X_REAL_IP']  = '198.51.100.22';
 HS_Ad_Slots_Stats::handle_view();
 check( 0 === $GLOBALS['json']['counted'], 'Owner views are not counted' );
+check( ! HS_Ad_Slots_Stats::record( $third['id'], 'click' ), 'Owner clicks are not counted' );
+$GLOBALS['admin'] = false;
+$old = HS_Ad_Slots_Model::save( 'article_end', $card );
+HS_Ad_Slots_Model::remove( 'article_end' );
+$_POST['ids'] = (string) $old['id'];
+HS_Ad_Slots_Stats::handle_view();
+check( 0 === $GLOBALS['json']['counted'], 'A previously live creative in the archive cannot gain views from stale markup' );
 check( '—' === HS_Ad_Slots_Stats::ctr( 0, 0 ) && '2,50%' === HS_Ad_Slots_Stats::ctr( 400, 10 ), 'CTR format' );
 
 // Routes.

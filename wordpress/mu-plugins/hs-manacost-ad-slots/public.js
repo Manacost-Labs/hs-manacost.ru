@@ -6,63 +6,78 @@
 
   const DAY = 864e5;
   const sent = new Set();
-  const timers = new Map();
+  const visible = new Map();
+  const maxIds = config.maxIds || 12;
   let queue = [];
   let flushTimer = 0;
 
-  // One request carries every creative seen in the last moments of the visit.
+  // Keep each batch within the collector's limit and give late views their own batch.
   const flush = () => {
     window.clearTimeout(flushTimer);
     flushTimer = 0;
-    if (!queue.length) return;
-    const body = new URLSearchParams({ action: config.action, ids: queue.join(',') });
-    queue = [];
-    if (navigator.sendBeacon && navigator.sendBeacon(config.url, body)) return;
-    window.fetch(config.url, { method: 'POST', body, credentials: 'same-origin', keepalive: true }).catch(() => {});
+    while (queue.length) {
+      const body = new URLSearchParams({ action: config.action, ids: queue.splice(0, maxIds).join(',') });
+      if (navigator.sendBeacon && navigator.sendBeacon(config.url, body)) continue;
+      window.fetch(config.url, { method: 'POST', body, credentials: 'same-origin', keepalive: true }).catch(() => {});
+    }
   };
 
-  const count = element => {
-    const id = element.getAttribute('data-hs-ad');
-    if (!id || sent.has(id)) return;
+  const count = id => {
     sent.add(id);
     queue.push(id);
-    window.clearTimeout(flushTimer);
-    flushTimer = window.setTimeout(flush, 1500);
+    if (queue.length >= maxIds) flush();
+    else if (!flushTimer) flushTimer = window.setTimeout(flush, 1500);
   };
 
-  // A carousel slide counts only while it is the slide on screen.
   const shown = element => {
-    if (element.hidden) return false;
+    if (document.hidden || !element.isConnected || element.hidden) return false;
+    const style = window.getComputedStyle(element);
+    if (style.display === 'none' || style.visibility !== 'visible') return false;
     if (element.classList.contains('site-partnership__item')) {
       const root = element.closest('.site-partnership');
-      if (root && root.hasAttribute('data-enhanced')) return element.classList.contains('is-active');
-      return element === element.parentElement.firstElementChild;
+      const active = root && root.hasAttribute('data-enhanced')
+        ? element.classList.contains('is-active')
+        : element === element.parentElement.firstElementChild;
+      if (!active) return false;
     }
-    return window.getComputedStyle(element).display !== 'none';
+    const image = element.querySelector('img');
+    return !image || (image.complete && image.naturalWidth > 0);
   };
 
-  const stop = element => {
-    window.clearInterval(timers.get(element));
-    timers.delete(element);
+  const refresh = element => {
+    const state = visible.get(element);
+    if (!state) return;
+    if (!shown(element)) {
+      window.clearTimeout(state.timer);
+      state.timer = 0;
+      return;
+    }
+    if (state.timer) return;
+    state.timer = window.setTimeout(() => {
+      // Drain queued intersection changes before accepting an elapsed timer.
+      updateIntersections(observer.takeRecords());
+      if (visible.get(element) !== state || !state.timer) return;
+      state.timer = 0;
+      const id = element.getAttribute('data-hs-ad');
+      if (!id || !shown(element)) return;
+      if (!sent.has(id)) count(id);
+      visible.delete(element);
+      observer.unobserve(element);
+    }, 1000);
   };
 
-  const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
-    entries.forEach(entry => {
-      const element = entry.target;
-      if (!entry.isIntersecting || entry.intersectionRatio < 0.5) {
-        stop(element);
+  const updateIntersections = entries => {
+    entries.forEach(({ target, isIntersecting, intersectionRatio }) => {
+      if (!isIntersecting || intersectionRatio < 0.5) {
+        window.clearTimeout(visible.get(target)?.timer);
+        visible.delete(target);
         return;
       }
-      if (timers.has(element)) return;
-      // At least half of the block stays on screen for a second.
-      timers.set(element, window.setInterval(() => {
-        if (!shown(element)) return;
-        count(element);
-        stop(element);
-        observer.unobserve(element);
-      }, 1000));
+      if (!visible.has(target)) visible.set(target, { timer: 0 });
+      refresh(target);
     });
-  }, { threshold: [0, 0.5] }) : null;
+  };
+  const observer = 'IntersectionObserver' in window ? new IntersectionObserver(updateIntersections, { threshold: [0, 0.5] }) : null;
 
   // Theme blocks without a server hook: move each footer template next to its target.
   document.querySelectorAll('template.hs-ad-move').forEach(template => {
@@ -124,22 +139,36 @@
   });
 
   if (observer) {
-    const watched = new WeakSet();
     const watch = root => {
-      if (root.matches && root.matches('[data-hs-ad]') && !watched.has(root)) {
-        watched.add(root);
-        observer.observe(root);
-      }
+      if (root.matches && root.matches('[data-hs-ad]') && !sent.has(root.getAttribute('data-hs-ad'))) observer.observe(root);
       if (root.querySelectorAll) root.querySelectorAll('[data-hs-ad]').forEach(watch);
     };
     watch(document);
-    // Deck feed filters and pagination insert cards after the page has loaded.
-    new MutationObserver(records => records.forEach(record => record.addedNodes.forEach(node => {
-      if (node.nodeType === 1) watch(node);
-    }))).observe(document.body, { childList: true, subtree: true });
+    // Carousel layers keep the same geometry when rotating. Observe the actual
+    // activation and image-load transitions, not just intersection changes.
+    new MutationObserver(records => records.forEach(record => {
+      if (record.type === 'attributes') {
+        if (record.attributeName === 'data-enhanced') record.target.querySelectorAll('[data-hs-ad]').forEach(refresh);
+        else refresh(record.target);
+      } else {
+        record.addedNodes.forEach(node => { if (node.nodeType === 1) watch(node); });
+        for (const element of visible.keys()) {
+          if (element.isConnected) continue;
+          window.clearTimeout(visible.get(element).timer);
+          visible.delete(element);
+          observer.unobserve(element);
+        }
+      }
+    })).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'data-enhanced'] });
+    const imageChanged = event => {
+      if (event.target.tagName === 'IMG') refresh(event.target.closest('[data-hs-ad]'));
+    };
+    document.addEventListener('load', imageChanged, true);
+    document.addEventListener('error', imageChanged, true);
   }
   window.addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') flush();
+    for (const element of visible.keys()) refresh(element);
+    if (document.hidden) flush();
   });
 })();

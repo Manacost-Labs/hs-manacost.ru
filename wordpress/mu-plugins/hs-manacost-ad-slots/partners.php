@@ -26,6 +26,13 @@ final class HS_Ad_Slots_Partners {
 		'opening'   => 'article_top',
 	);
 
+	/** Stable counter ids outside the nine-digit managed click route range. */
+	public const BUILTIN_IDS = array(
+		'header_1'    => 1000000001,
+		'header_2'    => 1000000002,
+		'article_top' => 1000000003,
+	);
+
 	/** First-party picture route of managed partner creatives. */
 	public const MEDIA_BASE = 'site-media/mark';
 
@@ -49,6 +56,10 @@ final class HS_Ad_Slots_Partners {
 		}
 		$creative = self::creative( $slot );
 		if ( false === $creative ) {
+			if ( ! HS_Ad_Slots_Preview::active() ) {
+				$item['id']   = self::BUILTIN_IDS[ $slot ];
+				$item['href'] = '/' . HS_Ad_Slots_Route::CLICK_BASE . '/' . $item['id'] . '/';
+			}
 			return $item;
 		}
 		if ( null === $creative ) {
@@ -65,6 +76,32 @@ final class HS_Ad_Slots_Partners {
 			$item['src'] = $src;
 		}
 		return $item;
+	}
+
+	/**
+	 * Built-in counter for a place when no saved campaign is showing in its stead.
+	 *
+	 * @param string $slot Placement key.
+	 */
+	public static function builtin_counter( string $slot ): int {
+		$id = self::BUILTIN_IDS[ $slot ] ?? 0;
+		if ( 0 === $id || ! class_exists( 'Manacost_Partner_Placements' ) ) {
+			return 0;
+		}
+		$saved = HS_Ad_Slots_Model::current( $slot );
+		return null === $saved || 'scheduled' === HS_Ad_Slots_Model::state( $saved ) ? $id : 0;
+	}
+
+	/**
+	 * Destination of a built-in counter, including links on older cached pages.
+	 *
+	 * @param string $slot Placement key.
+	 */
+	public static function builtin_link( string $slot ): string {
+		$key = array_search( $slot, self::ITEMS, true );
+		return false !== $key && class_exists( 'Manacost_Partner_Placements' )
+			? Manacost_Partner_Placements::defaults()[ $key ]['link']
+			: '';
 	}
 
 	/**
