@@ -142,6 +142,7 @@ integration:
 	@bash ops/integration/bg-heroes.sh
 	@bash ops/integration/arena-legendaries.sh
 	@bash ops/integration/arena-class-tiers.sh
+	@bash ops/integration/page-promos.sh
 
 visual:
 	@RUN_VISUAL=1 ops/integration/run.sh

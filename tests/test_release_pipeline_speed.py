@@ -358,6 +358,7 @@ class PipelineCapacityTests(unittest.TestCase):
             "bg-heroes": "ops/integration/bg-heroes.sh",
             "arena-legendaries": "ops/integration/arena-legendaries.sh",
             "arena-class-tiers": "ops/integration/arena-class-tiers.sh",
+            "page-promos": "ops/integration/page-promos.sh",
         }
         self.assertEqual(sorted(commands), sorted(suites))
         steps = job.split("\n      - ")

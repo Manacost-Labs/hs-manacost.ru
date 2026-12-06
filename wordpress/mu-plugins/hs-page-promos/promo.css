@@ -1,0 +1,407 @@
+/*
+ * Promo blocks of site sections inside articles: «banner» (A) and «plaque» (B).
+ *
+ * They speak the site's own language instead of an ad template: the banner is a small copy of a
+ * section header (navy wash over the section art, white title, flat gold button with a quiet note
+ * beside it); the plaque is a deck-feed card (white, gold-and-navy top bar, flat navy button).
+ *
+ * Every rule is scoped to .hs-page-promo. The site's dark theme (manacost-color-scheme) repaints
+ * opaque light backgrounds that have no background image, so dark tokens stay translucent and the
+ * gold fills carry a flat gradient.
+ */
+
+.hs-page-promo {
+	--hpp-navy: #072035;
+	--hpp-wash: 7, 30, 49;
+	--hpp-gold: #e2ac40;
+	--hpp-gold-hover: #ecbb55;
+	--hpp-gold-ink: #1b1406;
+	--hpp-gold-text: #f1c35d;
+	--hpp-focus: #0b6e99;
+	--hpp-ink: #13232d;
+	--hpp-muted: #56656e;
+	--hpp-line: #d6dfe4;
+	--hpp-kicker: #8a5a0b;
+	--hpp-surface: #fff;
+	--hpp-bar: #0b3a52;
+	--hpp-button: #0b3a52;
+	--hpp-button-hover: #0f4c6a;
+	--hpp-button-ink: #fff;
+	container-type: inline-size;
+	max-width: 100%;
+	margin-block: 28px;
+	font-family: Roboto, "Segoe UI", system-ui, -apple-system, sans-serif;
+	line-height: 1.4;
+	text-align: left;
+}
+
+.hs-page-promo,
+.hs-page-promo *,
+.hs-page-promo *::before,
+.hs-page-promo *::after {
+	box-sizing: border-box;
+}
+
+html[data-hs-theme="dark"] .hs-page-promo {
+	--hpp-focus: #79b8ec;
+	--hpp-ink: #e7eaec;
+	--hpp-muted: #a3aeb5;
+	--hpp-line: rgba(255, 255, 255, .13);
+	--hpp-kicker: #e0bd6e;
+	--hpp-surface: rgba(255, 255, 255, .035);
+	--hpp-bar: rgba(255, 255, 255, .16);
+	--hpp-button: var(--hpp-gold);
+	--hpp-button-hover: var(--hpp-gold-hover);
+	--hpp-button-ink: var(--hpp-gold-ink);
+}
+
+.hs-page-promo a.hs-page-promo__link {
+	position: relative;
+	display: grid;
+	overflow: hidden;
+	isolation: isolate;
+	border: 0;
+	box-shadow: none;
+	color: inherit;
+	text-decoration: none;
+}
+
+.hs-page-promo a.hs-page-promo__link:focus-visible {
+	outline: 2px solid var(--hpp-focus);
+	outline-offset: 3px;
+}
+
+/* Gold and navy strip of the deck cards: the house mark of a Манакост block. */
+.hs-page-promo a.hs-page-promo__link::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	z-index: 2;
+	height: 4px;
+	background-image: linear-gradient(90deg, var(--hpp-gold) 0 56px, var(--hpp-bar) 56px);
+	pointer-events: none;
+}
+
+.hs-page-promo .hs-page-promo__media {
+	position: relative;
+	display: block;
+	overflow: hidden;
+}
+
+.hs-page-promo img.hs-page-promo__art {
+	display: block;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
+	object-fit: cover;
+}
+
+.hs-page-promo .hs-page-promo__body {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	min-width: 0;
+}
+
+.hs-page-promo .hs-page-promo__kicker {
+	display: block;
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 1.3;
+}
+
+.hs-page-promo .hs-page-promo__title {
+	display: block;
+	font-weight: 700;
+	overflow-wrap: anywhere;
+}
+
+.hs-page-promo .hs-page-promo__text {
+	display: block;
+}
+
+.hs-page-promo .hs-page-promo__action {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 14px;
+}
+
+.hs-page-promo .hs-page-promo__cta {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 42px;
+	padding: 10px 18px;
+	border-radius: 4px;
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 1.2;
+	text-align: center;
+	transition: background-color .15s ease;
+}
+
+.hs-page-promo .hs-page-promo__sr {
+	position: absolute !important;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+/* ---------- A · Banner: a section header in miniature ---------- */
+
+.hs-page-promo--banner a.hs-page-promo__link {
+	border-radius: 6px;
+	background-color: var(--hpp-navy);
+	color: #fff;
+}
+
+html[data-hs-theme="dark"] .hs-page-promo--banner a.hs-page-promo__link {
+	box-shadow: 0 0 0 1px rgba(255, 255, 255, .08);
+}
+
+.hs-page-promo--banner a.hs-page-promo__link::before {
+	right: auto;
+	width: 56px;
+}
+
+/* Narrow column: the art is a strip above the text. */
+.hs-page-promo--banner .hs-page-promo__media {
+	aspect-ratio: 12 / 5;
+}
+
+.hs-page-promo--banner .hs-page-promo__media::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background-image: linear-gradient(180deg, rgba(var(--hpp-wash), 0) 35%, rgba(var(--hpp-wash), .7) 75%, var(--hpp-navy) 100%);
+	pointer-events: none;
+}
+
+.hs-page-promo--banner img.hs-page-promo__art {
+	transition: transform .5s ease;
+}
+
+.hs-page-promo--banner a.hs-page-promo__link:hover img.hs-page-promo__art {
+	transform: scale(1.03);
+}
+
+.hs-page-promo--banner .hs-page-promo__body {
+	position: relative;
+	z-index: 1;
+	padding: 0 18px 20px;
+	margin-top: -14px;
+}
+
+.hs-page-promo--banner .hs-page-promo__kicker {
+	color: var(--hpp-gold-text);
+}
+
+.hs-page-promo--banner .hs-page-promo__title {
+	margin-top: 4px;
+	color: #fff;
+	font-size: 22px;
+	line-height: 1.22;
+	text-wrap: balance;
+}
+
+.hs-page-promo--banner .hs-page-promo__text {
+	margin-top: 8px;
+	color: rgba(255, 255, 255, .86);
+	font-size: 15px;
+	line-height: 1.5;
+}
+
+.hs-page-promo--banner .hs-page-promo__action {
+	align-self: stretch;
+	margin-top: 16px;
+}
+
+.hs-page-promo--banner .hs-page-promo__cta {
+	flex: 1 1 100%;
+	background-color: var(--hpp-gold);
+	background-image: linear-gradient(var(--hpp-gold), var(--hpp-gold));
+	color: var(--hpp-gold-ink);
+}
+
+.hs-page-promo--banner a.hs-page-promo__link:hover .hs-page-promo__cta {
+	background-color: var(--hpp-gold-hover);
+	background-image: linear-gradient(var(--hpp-gold-hover), var(--hpp-gold-hover));
+}
+
+.hs-page-promo--banner .hs-page-promo__note {
+	color: rgba(255, 255, 255, .66);
+	font-size: 13px;
+	line-height: 1.3;
+}
+
+@container (min-width: 560px) {
+	.hs-page-promo--banner a.hs-page-promo__link {
+		align-items: center;
+		min-height: 236px;
+	}
+
+	.hs-page-promo--banner .hs-page-promo__media {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		aspect-ratio: auto;
+	}
+
+	.hs-page-promo--banner .hs-page-promo__media::after {
+		background-image: linear-gradient(90deg, rgba(var(--hpp-wash), .97) 0%, rgba(var(--hpp-wash), .9) 34%, rgba(var(--hpp-wash), .4) 64%, rgba(var(--hpp-wash), 0) 90%);
+	}
+
+	.hs-page-promo--banner .hs-page-promo__body {
+		max-width: 58%;
+		margin: 0;
+		padding: 30px 32px 28px;
+	}
+
+	.hs-page-promo--banner .hs-page-promo__title {
+		font-size: 26px;
+	}
+
+	.hs-page-promo--banner .hs-page-promo__action {
+		align-self: flex-start;
+		margin-top: 18px;
+	}
+
+	.hs-page-promo--banner .hs-page-promo__cta {
+		flex: 0 0 auto;
+	}
+}
+
+/* ---------- B · Plaque: a deck-feed card ---------- */
+
+.hs-page-promo--plaque a.hs-page-promo__link {
+	grid-template-columns: 76px minmax(0, 1fr);
+	align-items: start;
+	gap: 14px;
+	padding: 18px 14px 14px;
+	border: 1px solid var(--hpp-line);
+	border-radius: 6px;
+	background-color: var(--hpp-surface);
+	color: var(--hpp-ink);
+}
+
+.hs-page-promo--plaque .hs-page-promo__media {
+	aspect-ratio: 1;
+	border-radius: 4px;
+}
+
+.hs-page-promo--plaque .hs-page-promo__kicker {
+	color: var(--hpp-kicker);
+}
+
+.hs-page-promo--plaque .hs-page-promo__title {
+	margin-top: 2px;
+	color: var(--hpp-ink);
+	font-size: 17px;
+	line-height: 1.3;
+}
+
+.hs-page-promo--plaque a.hs-page-promo__link:hover .hs-page-promo__title {
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 3px;
+}
+
+.hs-page-promo--plaque .hs-page-promo__text {
+	display: -webkit-box;
+	overflow: hidden;
+	margin-top: 4px;
+	color: var(--hpp-muted);
+	font-size: 14px;
+	line-height: 1.45;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.hs-page-promo--plaque .hs-page-promo__action {
+	margin-top: 12px;
+}
+
+.hs-page-promo--plaque .hs-page-promo__cta {
+	min-height: 38px;
+	padding: 8px 14px;
+	background-color: var(--hpp-button);
+	background-image: linear-gradient(var(--hpp-button), var(--hpp-button));
+	color: var(--hpp-button-ink);
+	font-size: 14px;
+}
+
+.hs-page-promo--plaque a.hs-page-promo__link:hover .hs-page-promo__cta {
+	background-color: var(--hpp-button-hover);
+	background-image: linear-gradient(var(--hpp-button-hover), var(--hpp-button-hover));
+}
+
+@container (min-width: 560px) {
+	.hs-page-promo--plaque a.hs-page-promo__link {
+		grid-template-columns: 132px minmax(0, 1fr);
+		align-items: center;
+		gap: 18px;
+		padding: 18px 20px 16px 16px;
+	}
+
+	.hs-page-promo--plaque .hs-page-promo__media {
+		aspect-ratio: 3 / 2;
+	}
+
+	.hs-page-promo--plaque .hs-page-promo__body {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas: "kicker action" "title action" "text action";
+		align-items: center;
+		column-gap: 24px;
+	}
+
+	.hs-page-promo--plaque .hs-page-promo__kicker {
+		grid-area: kicker;
+	}
+
+	.hs-page-promo--plaque .hs-page-promo__title {
+		grid-area: title;
+		font-size: 19px;
+	}
+
+	.hs-page-promo--plaque .hs-page-promo__text {
+		grid-area: text;
+	}
+
+	.hs-page-promo--plaque .hs-page-promo__action {
+		grid-area: action;
+		margin: 0;
+	}
+
+	.hs-page-promo--plaque .hs-page-promo__cta {
+		min-height: 42px;
+		padding: 10px 18px;
+		font-size: 15px;
+		white-space: nowrap;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hs-page-promo img.hs-page-promo__art,
+	.hs-page-promo .hs-page-promo__cta {
+		transition: none;
+	}
+
+	.hs-page-promo--banner a.hs-page-promo__link:hover img.hs-page-promo__art {
+		transform: none;
+	}
+}
