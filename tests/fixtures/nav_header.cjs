@@ -223,4 +223,23 @@ assert.strictEqual(m.calls.length, 0, 'reduced motion: no animation');
 	assert.ok(!listeners.pointerover && !listeners.focusin, 'warms only once');
 }
 
+// Keyboard use: Tab marks the page (hs-nav-kbd) so header dropdowns stay open while focus is inside them (CSS
+// :focus-within); any pointer press ends it, so a link clicked and left focused does not hold its panel open.
+{
+	const events = {};
+	const doc = { body: { classList: classes() }, documentElement: { classList: classes() }, querySelector: () => null, querySelectorAll: () => [] };
+	doc.addEventListener = (type, fn, capture) => (events[type] = events[type] || []).push([fn, capture]);
+	new Function('window', 'document', 'navigator', src)({ addEventListener() {} }, doc, { userAgent: 'Chrome' });
+	const fire = (type, event) => (events[type] || []).forEach(([fn]) => fn(event));
+	assert.ok((events.keydown || []).every(([, capture]) => true === capture) && (events.pointerdown || []).every(([, capture]) => true === capture), 'listeners run before the theme can stop the event');
+	assert.ok(!doc.documentElement.classList.contains('hs-nav-kbd'), 'a fresh page is in pointer mode');
+	fire('keydown', { key: 'a' });
+	fire('keydown', { key: 'Enter' });
+	assert.ok(!doc.documentElement.classList.contains('hs-nav-kbd'), 'typing and Enter do not switch to keyboard mode');
+	fire('keydown', { key: 'Tab', shiftKey: true });
+	assert.ok(doc.documentElement.classList.contains('hs-nav-kbd'), 'Tab (also Shift+Tab) switches to keyboard mode');
+	fire('pointerdown', {});
+	assert.ok(!doc.documentElement.classList.contains('hs-nav-kbd'), 'a pointer press ends keyboard mode');
+}
+
 console.log('PASS');
