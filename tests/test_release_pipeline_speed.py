@@ -357,6 +357,7 @@ class PipelineCapacityTests(unittest.TestCase):
             "bg-timewarp": "ops/integration/bg-timewarp.sh",
             "bg-heroes": "ops/integration/bg-heroes.sh",
             "arena-legendaries": "ops/integration/arena-legendaries.sh",
+            "arena-class-tiers": "ops/integration/arena-class-tiers.sh",
         }
         self.assertEqual(sorted(commands), sorted(suites))
         steps = job.split("\n      - ")

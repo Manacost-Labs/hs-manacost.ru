@@ -1,0 +1,45 @@
+{
+ "total": 322,
+ "patches": [
+  {
+   "version": "37.0.2",
+   "display_version": "37.0.2",
+   "official_published_at": "2026-11-03T15:55:00+00:00",
+   "published_at": "2026-11-03T21:30:16",
+   "title": "Обновление 37.0.2: баланс Стандарта, Полей сражений, Вольного и Арены",
+   "source_url": "https://hs-manacost.ru/obnovlenie-37-0-2-balans-standarta-polej-srazhenij-volnogo-i-areny/"
+  },
+  {
+   "version": "37.0.0.254477",
+   "display_version": "37.0.0.254477",
+   "official_published_at": "2026-10-12T16:55:00+00:00",
+   "published_at": "2026-10-13T18:38:20",
+   "title": "Обновление 37.0: «Власть Темной Империи», предрелизная потасовка и новый сезон Арены",
+   "source_url": "https://hs-manacost.ru/obnovlenie-37-0-vlast-temnoj-imperii-predreliznaya-potasovka-i-novyj-sezon-areny/"
+  },
+  {
+   "version": "36.6.3.253932",
+   "display_version": "36.6.3.253932",
+   "official_published_at": "2026-10-01T15:55:00+00:00",
+   "published_at": "2026-10-01T23:29:00",
+   "title": "Обновление 36.6.3: балансные изменения Стандарта и Полей сражений",
+   "source_url": "https://hs-manacost.ru/obnovlenie-36-6-3-balansnye-izmeneniya-standarta-i-polej-srazhenij/"
+  },
+  {
+   "version": "36.6.0.251952",
+   "display_version": "36.6.0.251952",
+   "official_published_at": null,
+   "published_at": "2026-09-16T00:18:31",
+   "title": "Обновление 36.6: предзаказ Темной Империи, Черный рынок, новое событие",
+   "source_url": "https://hs-manacost.ru/obnovlenie-36-6-predzakaz-temnoj-imperii-chernyj-rynok-novoe-sobytie/"
+  },
+  {
+   "version": "36.4.2.251332",
+   "display_version": "36.4.2.251332",
+   "official_published_at": null,
+   "published_at": "2026-09-04T00:48:51",
+   "title": "Обновление 36.4.2 уже в игре: баланс Стандарта, Арены и Полей сражений",
+   "source_url": "https://hs-manacost.ru/obnovlenie-36-4-2-uzhe-v-igre-balans-standarta-areny-i-polej-srazhenij/"
+  }
+ ]
+}

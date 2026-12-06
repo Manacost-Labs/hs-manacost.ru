@@ -1,0 +1,21 @@
+{
+  "name": "arena-class-tier-list",
+  "owner": "hs-arena-class-tiers first-party MU plugin",
+  "purpose": "Arena class tier list on /arena/class-tier-list/: win rate, share of 7+ win runs, pick rate and runs per class, plus a daily history the site keeps itself, because HSReplay only publishes the last 24 hours.",
+  "direction": "outbound",
+  "endpoints": {
+    "classes": "https://api.kolodahearthstone.com/v1/arena/classes?source_id=hsreplay_arena&limit=20 (first-party Data API, HSReplay classes_stats: Underground Arena, last 24 hours; read through Manacost_Koloda_API, route already allow-listed)",
+    "patches": "https://api.kolodahearthstone.com/api/patches?limit=5 (patch catalog, read only together with a new class reading; marks patches on the trend chart and links our own patch article)"
+  },
+  "authentication": {"provider": "public GET, no credentials", "wordpress": "WP-Cron only; no public endpoint, no capability or nonce surface"},
+  "data_classes": ["aggregate public Arena statistics", "public patch versions, dates and hs-manacost.ru article URLs"],
+  "timeout_seconds": 5,
+  "retry": {"max_attempts": 1, "redirects": "none", "backoff": "next hourly cron run; the client keeps a per-URL cooldown and the shared 429 cooldown"},
+  "idempotency": "The latest reading replaces the stored one only when it is valid and has at least 9 of the 11 classes; the history keeps one reading per site-local day (the latest of the day wins) for 120 days. An unchanged reading changes nothing and purges nothing. A run lock (Redis wp_cache_add, transient fallback) prevents overlap.",
+  "rate_limit": "One class request per hour (cached 5 minutes); one patch request per new class reading, about twice a day; body capped at 2 MB by the client.",
+  "observability": {"hooks": ["hs_arena_class_tiers_sync_result", "manacost_koloda_api_result"], "fields": "classes, days, changed, error code (koloda_http_*, koloda_unavailable, koloda_invalid_response, malformed, incomplete) and skipped reason; stored error/checked/fetched_at in hs_arena_class_tiers"},
+  "degradation": "A failed, partial or malformed reading keeps the stored classes and history; a failed patch read keeps the stored patches. The page never calls the Data API while rendering. Before the first reading the page shows a short note and is noindex, follow; with one day of history the trend section says when the chart appears.",
+  "disable_switch": {"option": "hs_arena_class_tiers_disabled", "disabled_value": 1, "owner": "site operator", "effect": "page returns to normal routing at once; the cron job removes itself on its next run"},
+  "privacy": "No reader data leaves the site. All images (class art, crests, tier emblems) are served from the site itself; the page sets no cookies and makes no third-party request.",
+  "rollback": "Revert the exact SHA through the pipeline. Optional cleanup: delete option hs_arena_class_tiers (this also drops the collected daily history, which cannot be fetched again from HSReplay)."
+}

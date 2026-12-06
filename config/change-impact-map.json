@@ -170,6 +170,16 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_arena_legendaries tests.test_koloda_api -v", "bash ops/integration/arena-legendaries.sh", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-arena-class-tiers.php", "wordpress/mu-plugins/hs-arena-class-tiers/**", "tests/test_arena_class_tiers.py", "tests/fixtures/arena-class-tiers.php", "tests/fixtures/arena-class-tiers/**", "tests/arena-class-tiers/**", "ops/integration/arena-class-tiers.sh", "config/integrations/arena-class-tiers.json", "docs/runbooks/arena-class-tiers.md"],
+      "owner": "public-arena-class-tiers-page",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_arena_class_tiers tests.test_koloda_api -v", "bash ops/integration/arena-class-tiers.sh", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-article-cards.php", "wordpress/mu-plugins/hs-article-cards/**", "tests/test_article_cards.py", "tests/fixtures/article-cards.php", "tests/article-cards/**", "ops/integration/article-cards.sh", "config/integrations/article-cards.json", "docs/runbooks/article-cards.md"],
       "owner": "editor-article-cards",
       "classified": true,
