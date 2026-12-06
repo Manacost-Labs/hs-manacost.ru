@@ -1,0 +1,111 @@
+<?php
+// Exercise Wordfence i18n static-asset externalization and editorial update-check skipping.
+define( 'ABSPATH', __DIR__ );
+define( 'WP_CONTENT_DIR', $argv[2] );
+
+$GLOBALS['removed_actions'] = array();
+$GLOBALS['doing_ajax']      = false;
+$GLOBALS['doing_cron']      = false;
+
+function add_filter( ...$args ) {}
+function add_action( ...$args ) {}
+function remove_action( $hook, $cb, $prio = 10 ) {
+	$GLOBALS['removed_actions'][] = array( $hook, $cb );
+	return true;
+}
+function is_admin() { return true; }
+function wp_doing_ajax() { return (bool) $GLOBALS['doing_ajax']; }
+function wp_doing_cron() { return (bool) $GLOBALS['doing_cron']; }
+function wp_json_encode( $value, $flags = 0 ) { return json_encode( $value, $flags ); }
+function wp_mkdir_p( $path ) { return is_dir( $path ) || mkdir( $path ); }
+function wp_is_writable( $path ) { return is_writable( $path ); }
+function trailingslashit( $path ) { return rtrim( $path, '/' ) . '/'; }
+function wp_tempnam( $filename, $dir ) { return str_ends_with( $dir, '/' ) ? tempnam( $dir, 'hs-' ) : false; }
+function wp_delete_file( $path ) { unlink( $path ); }
+class WP_Filesystem_Direct {
+	public function put_contents( $path, $content, $mode ) {
+		return strlen( $content ) === file_put_contents( $path, $content ) && chmod( $path, $mode );
+	}
+}
+class WP_Scripts {
+	public $registered = array();
+	private $extra     = array();
+	public function add( $handle, $src ) {
+		$this->registered[ $handle ] = (object) array( 'deps' => array() );
+		return true;
+	}
+	public function localize( $handle, $object_name, $l10n ) {
+		$script = "var $object_name = " . wp_json_encode( $l10n ) . ';';
+		$this->add_data( $handle, 'data', $script );
+		return true;
+	}
+	public function get_data( $handle, $key ) {
+		return $this->extra[ $handle ][ $key ] ?? false;
+	}
+	public function add_data( $handle, $key, $value ) {
+		$this->extra[ $handle ][ $key ] = $value;
+		return true;
+	}
+}
+class wfJavascriptBridge {
+	public static $calls = 0;
+	public static function WordfenceI18nStrings() {
+		++self::$calls;
+		return array( 'Wordfence Security News' => str_repeat( 'Сообщение безопасности ', 2000 ) );
+	}
+}
+function content_url( $path ) { return 'https://example.invalid/wp-content/' . $path; }
+function wp_register_script( $name, $src, $deps, $version, $footer ) {
+	$GLOBALS['asset'] = array( $name, $src, $footer );
+	return true;
+}
+function wp_scripts() { return $GLOBALS['scripts']; }
+
+function check( $condition, $label ) {
+	if ( ! $condition ) { throw new RuntimeException( $label ); }
+}
+
+require $argv[1];
+
+// 1. Wordfence i18n dictionary externalization.
+$GLOBALS['scripts'] = new WP_Scripts();
+$scripts            = wp_scripts();
+$scripts->add( 'wfi18njs', '/wf.js' );
+$scripts->registered['wfi18njs']->deps = array( 'dep-a' );
+$scripts->localize( 'wfi18njs', 'WordfenceI18nStrings', wfJavascriptBridge::WordfenceI18nStrings() );
+$original = $scripts->get_data( 'wfi18njs', 'data' );
+check( strlen( $original ) >= 65536, 'Fixture must exceed size threshold' );
+
+// Extra private inline data must NOT be published.
+$scripts->add_data( 'wfi18njs', 'data', $original . "\nvar privateNonce = '123';" );
+hs_admin_load_trim_wordfence_dictionary();
+check( ! is_dir( WP_CONTENT_DIR . '/hs-editor-assets' ) && str_contains( $scripts->get_data( 'wfi18njs', 'data' ), 'privateNonce' ), 'Non-canonical data must stay inline' );
+
+// Canonical Wordfence dictionary is published atomically and reused on subsequent pages.
+$scripts->add_data( 'wfi18njs', 'data', $original );
+hs_admin_load_trim_wordfence_dictionary();
+$expected = 'wfi18n-' . hash( 'sha256', $original ) . '.js';
+$files    = glob( WP_CONTENT_DIR . '/hs-editor-assets/*' );
+check( 1 === count( $files ) && basename( $files[0] ) === $expected && $original === file_get_contents( $files[0] ), 'Exact Wordfence dictionary published' );
+check( '' === $scripts->get_data( 'wfi18njs', 'data' ) && array( 'hs-wordfence-i18n-dictionary', 'dep-a' ) === $scripts->registered['wfi18njs']->deps, 'Dependency prepended and inline data cleared' );
+check( str_ends_with( $GLOBALS['asset'][1], $expected ), 'Registered static dictionary URL' );
+
+$calls = wfJavascriptBridge::$calls;
+$scripts->add_data( 'wfi18njs', 'data', $original );
+hs_admin_load_trim_wordfence_dictionary();
+check( $calls === wfJavascriptBridge::$calls && 1 === count( glob( WP_CONTENT_DIR . '/hs-editor-assets/*' ) ), 'Immutable static dictionary reused without recomputing' );
+
+// 2. Editorial update-check skipping.
+$GLOBALS['pagenow']         = 'edit-tags.php';
+$GLOBALS['removed_actions'] = array();
+hs_admin_load_trim_skip_editorial_update_checks();
+check( 3 === count( $GLOBALS['removed_actions'] ), 'Editorial screen skips all 3 synchronous update checks' );
+
+foreach ( array( 'plugins.php', 'themes.php', 'update-core.php', 'index.php' ) as $allowed ) {
+	$GLOBALS['pagenow']         = $allowed;
+	$GLOBALS['removed_actions'] = array();
+	hs_admin_load_trim_skip_editorial_update_checks();
+	check( 0 === count( $GLOBALS['removed_actions'] ), "Update checks stay active on {$allowed}" );
+}
+
+echo "PASS\n";

@@ -22,6 +22,15 @@ class AdminLoadTrimTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.strip(), "PASS")
 
+    def test_wordfence_dictionary_and_editorial_update_checks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = subprocess.run(
+                [shutil.which("php") or "/usr/bin/php", str(FIXTURE.with_name("admin-wordfence-dictionary.php")), str(PLUGIN), directory],
+                text=True, capture_output=True, timeout=10,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "PASS")
+
     def test_expensive_optional_post_list_columns_are_disabled(self):
         result = subprocess.run(
             [shutil.which("php") or "/usr/bin/php", str(FIXTURE), str(PLUGIN)],

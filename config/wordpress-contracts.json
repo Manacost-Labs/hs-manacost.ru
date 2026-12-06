@@ -2036,7 +2036,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/plugins/koloda-vip-locker/svl-bot.php",
-        "line": 236
+        "line": 263
       },
       {
         "name": "@constant:SVL_BOT_OPT_TTL",
@@ -3996,14 +3996,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/koloda-vip-locker/svl-bot.php",
-        "line": 316
+        "line": 343
       },
       {
         "name": "svl_locker_stats",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/koloda-vip-locker/svl-bot.php",
-        "line": 319
+        "line": 346
       },
       {
         "name": "svl_locker_stats",
@@ -4038,7 +4038,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/koloda-vip-locker/svl-bot.php",
-        "line": 394
+        "line": 421
       },
       {
         "name": "svl_magic_tokens",
