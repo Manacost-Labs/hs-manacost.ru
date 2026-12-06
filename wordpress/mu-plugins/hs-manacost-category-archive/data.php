@@ -605,18 +605,16 @@ final class HS_Category_Archive_Data {
 			set_transient( $key, $cached, self::RELATED_TTL );
 		}
 
-		$order = array_keys( self::TOPICS );
-		$found = array();
-		foreach ( (array) $cached['topics'] as $topic => $count ) {
-			if ( isset( self::TOPICS[ $topic ] ) && $count >= self::TOPIC_MIN && $count * 10 >= (int) $cached['total'] ) {
-				$found[ $topic ] = (int) $count;
+		$counts = is_array( $cached['topics'] ) ? $cached['topics'] : array();
+		$found  = array();
+		foreach ( array_keys( self::TOPICS ) as $topic ) {
+			$count = (int) ( $counts[ $topic ] ?? 0 );
+			if ( $count >= self::TOPIC_MIN && $count * 10 >= (int) $cached['total'] ) {
+				$found[ $topic ] = $count;
 			}
 		}
-		// Most posts first; equal counts keep the word order of self::TOPICS.
-		uksort(
-			$found,
-			static fn( $a, $b ): int => 0 !== ( $found[ $b ] <=> $found[ $a ] ) ? $found[ $b ] <=> $found[ $a ] : array_search( $a, $order, true ) <=> array_search( $b, $order, true )
-		);
+		// Most posts first; PHP sorts are stable, so equal counts keep the word order of self::TOPICS.
+		arsort( $found );
 		return array_map( 'strval', array_keys( $found ) );
 	}
 
