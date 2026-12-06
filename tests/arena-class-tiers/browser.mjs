@@ -105,11 +105,14 @@ check(touchPlot && (await touch.locator('.hs-act-tip').textContent()).startsWith
 await touch.locator('h1').tap();
 check(!(await touch.locator('.hs-act-tip').isVisible()), 'A tap elsewhere hides the readout');
 // A scroll swipe that starts on the chart: the browser cancels the pointer, the readout must not stay.
+// The h1 tap scrolled the page up: bring the chart back, or the swipe would start off screen.
+await touch.locator('#hs-act-trend').scrollIntoViewIfNeeded();
 const cdp = await phone.newCDPSession(touch);
 const swipeBox = await touch.locator('.hs-act-plot--trend:not([hidden])').boundingBox();
-const sx = swipeBox.x + swipeBox.width / 2;
-const sy = swipeBox.y + swipeBox.height / 2;
+const sx = swipeBox.x + swipeBox.width * 0.3;
+const sy = swipeBox.y + swipeBox.height * 0.8;
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: sx, y: sy }] });
+check(await touch.locator('.hs-act-tip').isVisible(), 'The swipe starts on the chart (the readout appears)');
 for (let i = 1; i <= 10; i++) {
 	await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: sx, y: sy - i * 25 }] });
 }
