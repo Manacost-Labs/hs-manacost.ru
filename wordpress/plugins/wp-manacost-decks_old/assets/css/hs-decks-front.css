@@ -2571,6 +2571,10 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
 .deck-card .deck-list-stat--streamer dd {
     font: 600 14px/1.6 var(--mc-card-body-font);
 }
+.deck-card .deck-list-stat--date dd {
+    font: 600 14px/1.6 var(--mc-card-body-font);
+    white-space: nowrap;
+}
 .deck-card .deck-list-stat--streamer .deck-streamer-twitch {
     margin: 0;
     padding: 0;

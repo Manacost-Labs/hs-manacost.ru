@@ -78,6 +78,19 @@ if ( post_type_exists( 'hs_deck' ) ) {
 	update_post_meta( $deck, '_hide_from_feed', '1' );
 	HS_Search_Sync::flush_queue();
 	hs_search_check( ! in_array( $deck, $ids( HS_Search_Engine::search( 'драконах', 'deck', 20 ) ), true ), 'hiding a deck by meta alone removes it' );
+	if ( taxonomy_exists( 'deck_archetype' ) ) {
+		update_post_meta( $deck, '_hide_from_feed', '0' );
+		$arch = wp_insert_term( 'Ящерный архетип', 'deck_archetype' );
+		hs_search_check( is_array( $arch ), 'archetype fixture' );
+		wp_set_object_terms( $deck, array( (int) $arch['term_id'] ), 'deck_archetype' );
+		HS_Search_Sync::flush_queue();
+		wp_update_term( (int) $arch['term_id'], 'deck_archetype', array( 'name' => 'Чешуйчатый архетип' ) );
+		HS_Search_Sync::flush_queue();
+		hs_search_check( in_array( $deck, $ids( HS_Search_Engine::search( 'чешуйчатый', 'deck', 20 ) ), true ), 'renaming an archetype re-indexes its decks' );
+		wp_delete_term( (int) $arch['term_id'], 'deck_archetype' );
+		update_post_meta( $deck, '_hide_from_feed', '1' );
+		HS_Search_Sync::flush_queue();
+	}
 	$tab = HS_Search_Api::answer( 'друид', 'decks', 0 );
 	hs_search_check( isset( $tab['decks'], $tab['total'], $tab['more'] ) && is_array( $tab['decks'] ), 'decks tab answer shape' );
 }
