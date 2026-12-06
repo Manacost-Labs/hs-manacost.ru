@@ -251,7 +251,8 @@
 			});
 			subs.addEventListener('click', function (event) {
 				var button = event.target.closest('.hs-card-tip__sub');
-				if (!button) return;
+				// A refused selection stays refused: a sub-kind must not start a search.
+				if (!button || input.disabled) return;
 				state.sub = Number(button.getAttribute('data-sub'));
 				Array.prototype.forEach.call(subs.children, function (node) {
 					node.setAttribute('aria-pressed', String(node === button));
@@ -373,7 +374,8 @@
 		// Markup a tooltip label keeps on the site (hs_smart_tooltip_allowed_label_tags()); anything else —
 		// a link, an inline icon — would vanish from the published article, so such a selection is refused.
 		var LABEL_TAGS = ['STRONG', 'B', 'EM', 'I', 'U', 'S', 'MARK', 'SMALL', 'SUB', 'SUP', 'SPAN', 'BR'];
-		var TOOLTIP = /\[(hs_card|hs_bg)\b[^\]]*\][\s\S]*?\[\/\1\]/g;
+		// A paired tooltip; a self-closing [hs_card … /] is not the start of one.
+		var TOOLTIP = /\[(hs_card|hs_bg)\b(?:[^\]\/]|\/(?!\]))*\][\s\S]*?\[\/\1\]/g;
 
 		// A selection dragged past the end of a line ends just after its <br> (or starts just before one):
 		// the line break stays out, or replacing the selection would glue the two lines together.
@@ -393,8 +395,8 @@
 			var head = editor.getDoc().createRange();
 			head.setStart(editor.getBody(), 0);
 			head.setEnd(range.startContainer, range.startOffset);
-			// An escaped [[hs_card …]] is plain text for WordPress: not an opener.
-			var pattern = new RegExp('(?<!\\[)\\[' + tag + '(?![\\w-])[^\\]]*?(\\/)?\\]|(?<!\\[)\\[\\/' + tag + '\\]', 'g');
+			// An escaped [[hs_card …]] still pairs with a later [/hs_card] in WordPress, so it counts too.
+			var pattern = new RegExp('\\[' + tag + '(?![\\w-])[^\\]]*?(\\/)?\\]|\\[\\/' + tag + '\\]', 'g');
 			var open = false;
 			var match;
 			var text = head.toString();

@@ -904,6 +904,14 @@ for (const width of [390, 1440]) {
     await page.keyboard.press('Escape');
     await tip.waitFor({ state: 'hidden' });
   }
+  // An escaped [[hs_bg …]] still pairs with a later [/hs_bg] in WordPress: a BG tooltip after it is refused.
+  await select('Мурлок');
+  await bar.locator('.mce-btn[aria-label="Подсказка: карта Полей сражений"]').click();
+  await tip.waitFor({ state: 'visible' });
+  assert.equal(await tip.locator('.hs-card-tip__search').isDisabled(), true, 'no BG tooltip after an escaped [[hs_bg]]');
+  assert.match(await tip.locator('.hs-card-tip__status').textContent(), /без закрывающего/, 'the escaped tag refusal says why');
+  await page.keyboard.press('Escape');
+  await tip.waitFor({ state: 'hidden' });
   // A Battlegrounds tooltip after it is a different shortcode and stays allowed.
   await select('Сточная крыса после');
   await bar.locator('.mce-btn[aria-label="Подсказка: карта Полей сражений"]').click();

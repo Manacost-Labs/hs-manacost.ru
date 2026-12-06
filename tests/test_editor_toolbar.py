@@ -199,6 +199,9 @@ class EditorToolbarTest(unittest.TestCase):
         show = tips[tips.index("function show(state, kind) {"):]
         self.assertLess(show.index("state.sequence++;"), show.index("var problem = refusal("))
         self.assertIn("if (!state || state.input.disabled || !item", tips)
+        # An escaped [[hs_card …]] pairs with a later closing tag in WordPress: no lookbehind exemption.
+        self.assertIn("var pattern = new RegExp('\\\\[' + tag + '(?![\\\\w-])", tips)
+        self.assertNotIn("(?<!", tips)
         # The picked card wraps the author's own words; only a safe card id goes into the shortcode.
         self.assertIn("var CARD_ID = /^[A-Za-z0-9_]{1,64}$/;", tips)
         self.assertIn("(sub && sub.attr ? ' kind=\"' + sub.key + '\"' : '')", tips)
@@ -206,7 +209,7 @@ class EditorToolbarTest(unittest.TestCase):
         self.assertIn("if (!start || start !== end) return 'Выделите слова внутри одного абзаца.';", tips)
         self.assertIn("var LABEL_TAGS = ['STRONG', 'B', 'EM', 'I', 'U', 'S', 'MARK', 'SMALL', 'SUB', 'SUP', 'SPAN', 'BR'];", tips)
         self.assertIn("if (head.lastIndexOf('[') > head.lastIndexOf(']')) return", tips)
-        self.assertIn("var TOOLTIP = /\\[(hs_card|hs_bg)\\b[^\\]]*\\][\\s\\S]*?\\[\\/\\1\\]/g;", tips)
+        self.assertIn("var TOOLTIP = /\\[(hs_card|hs_bg)\\b(?:[^\\]\\/]|\\/(?!\\]))*\\][\\s\\S]*?\\[\\/\\1\\]/g;", tips)
         # Edge spaces stay outside the shortcode: the site trims the label.
         self.assertIn("editor.selection.setContent(parts[1] + '[' + config.tag + attrs + ']' + parts[2] + '[/' + config.tag + ']' + parts[3]);", tips)
         # card-tips.js loads before the selection toolbar asks for its buttons; settings only on article screens.
