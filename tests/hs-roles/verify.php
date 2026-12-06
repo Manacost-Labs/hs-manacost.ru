@@ -21,7 +21,7 @@ foreach ( array( 'own_deck', 'own_deck_live', 'own_deck_quick', 'own_deck_rest' 
 $created = (int) ( $browser['rest_created_deck'] ?? 0 );
 roles_verify( $created > 0 && 'hs_deck' === get_post_type( $created ) && '1' === get_post_meta( $created, '_hide_from_feed', true ), 'A deck the author creates through REST lands in the hidden pool' );
 roles_verify( (int) get_post_field( 'post_author', $created ) === (int) get_user_by( 'login', 'roles-author' )->ID, 'The REST deck belongs to the author' );
-roles_verify( '0' === get_post_meta( (int) $fixture['admin_deck'], '_hide_from_feed', true ), 'An administrator still publishes a deck to the feed' );
+roles_verify( '0' === get_post_meta( (int) $fixture['admin_deck'], '_hide_from_feed', true ), 'An administrator without the feed capability still publishes a deck to the feed' );
 
 $admin = get_role( 'administrator' );
 foreach ( HS_Roles_Caps::ADMIN_LOCKED as $cap ) {

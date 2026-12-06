@@ -48,9 +48,18 @@ final class HS_Roles_Author {
 	/** Meta capabilities that edit or moderate comments. */
 	private const COMMENT_CAPS = array( 'edit_comment', 'moderate_comment', 'moderate_comments' );
 
+	/** `delete_*` capabilities that only revoke the user's own access keys on the profile screen. */
+	private const DELETE_KEPT = array( 'delete_app_password', 'delete_app_passwords' );
+
+	/** Capability the shortcodes gallery needs: the author writes posts. */
+	public const SHORTCODES_CAPABILITY = 'edit_posts';
+
 	/** Hook registration. */
 	public static function register(): void {
 		add_filter( 'map_meta_cap', array( self::class, 'deny_deletion' ), PHP_INT_MAX, 3 );
+		// The shortcodes plugin registers its top-level page at admin_menu 0 and its settings at 20.
+		add_action( 'admin_menu', array( self::class, 'open_shortcodes' ), -1 );
+		add_action( 'admin_menu', array( self::class, 'close_shortcodes' ), 1 );
 		add_action( 'admin_menu', array( self::class, 'menu' ), PHP_INT_MAX );
 		add_filter( 'custom_menu_order', array( self::class, 'custom_order' ), PHP_INT_MAX );
 		add_filter( 'menu_order', array( self::class, 'order' ), PHP_INT_MAX );
@@ -61,10 +70,13 @@ final class HS_Roles_Author {
 	/**
 	 * Whether the user works in the author workspace. Administrators never do.
 	 *
-	 * @param int $user_id User, 0 for the current one.
+	 * @param int|null $user_id User; null for the current one. 0 (a visitor in user_can()) never applies.
 	 */
-	public static function applies( int $user_id = 0 ): bool {
-		$user = $user_id > 0 ? get_userdata( $user_id ) : wp_get_current_user();
+	public static function applies( ?int $user_id = null ): bool {
+		if ( null !== $user_id && $user_id <= 0 ) {
+			return false;
+		}
+		$user = null === $user_id ? wp_get_current_user() : get_userdata( $user_id );
 		if ( ! $user instanceof WP_User || ! $user->exists() ) {
 			return false;
 		}
@@ -74,7 +86,8 @@ final class HS_Roles_Author {
 
 	/**
 	 * Nothing is deleted or trashed (posts, decks, media, terms, users) and comments are not moderated,
-	 * whatever capabilities a later edit of the role adds. Clearing a field (delete_*_meta) is editing and stays allowed.
+	 * whatever capabilities a later edit of the role adds. Clearing a field (delete_*_meta) is editing and
+	 * revoking own application passwords is profile care; both stay allowed.
 	 *
 	 * @param array<int, string> $caps    Primitive capabilities.
 	 * @param string             $cap     Requested capability.
@@ -83,11 +96,33 @@ final class HS_Roles_Author {
 	 */
 	public static function deny_deletion( $caps, $cap, $user_id ): array {
 		$cap     = (string) $cap;
-		$deletes = str_starts_with( $cap, 'delete_' ) && ! str_ends_with( $cap, '_meta' );
+		$deletes = str_starts_with( $cap, 'delete_' ) && ! str_ends_with( $cap, '_meta' ) && ! in_array( $cap, self::DELETE_KEPT, true );
 		if ( ( $deletes || in_array( $cap, self::COMMENT_CAPS, true ) ) && self::applies( (int) $user_id ) ) {
 			return array( 'do_not_allow' );
 		}
 		return (array) $caps;
+	}
+
+	/**
+	 * «Шорткоды» for the author. The plugin gates its top-level page with `su/admin/capability`
+	 * (manage_options by default); the filter is open only while that page registers (admin_menu 0),
+	 * so the settings page registered at 20 keeps manage_options and guard_screen() refuses it anyway.
+	 * Where the plugin already opens the page to edit_posts, the filter is simply unused.
+	 */
+	public static function open_shortcodes(): void {
+		if ( self::applies() ) {
+			add_filter( 'su/admin/capability', array( self::class, 'shortcodes_capability' ) );
+		}
+	}
+
+	/** End of the shortcodes page registration. */
+	public static function close_shortcodes(): void {
+		remove_filter( 'su/admin/capability', array( self::class, 'shortcodes_capability' ) );
+	}
+
+	/** Capability of the shortcodes top-level page while it registers for the author. */
+	public static function shortcodes_capability(): string {
+		return self::SHORTCODES_CAPABILITY;
 	}
 
 	/** Keep only the whitelisted menus and submenus. */

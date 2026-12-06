@@ -94,5 +94,11 @@ final class HS_Roles_Migration {
 		}
 		HS_Roles_Store::persist();
 		update_option( self::OPTION, self::VERSION, true );
+		// The signed-in user was loaded before init with the old role capabilities; this request
+		// (the first one after the release) must already see the new ones.
+		$user = wp_get_current_user();
+		if ( $user->exists() ) {
+			$user->get_role_caps();
+		}
 	}
 }

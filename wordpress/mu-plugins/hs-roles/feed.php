@@ -32,10 +32,11 @@ final class HS_Roles_Feed {
 
 	/**
 	 * Whether the current request belongs to a signed-in user without the feed capability.
-	 * Cron and WP-CLI without a user keep their behaviour.
+	 * Cron and WP-CLI without a user keep their behaviour. Administrators (manage_options) are never
+	 * restricted, so restoring roles without the capability cannot hide every new deck.
 	 */
 	public static function restricted(): bool {
-		return is_user_logged_in() && ! current_user_can( HS_Roles_Caps::FEED );
+		return is_user_logged_in() && ! current_user_can( HS_Roles_Caps::ACCESS ) && ! current_user_can( HS_Roles_Caps::FEED );
 	}
 
 	/**

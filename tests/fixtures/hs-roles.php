@@ -8,6 +8,7 @@ final class WP_User {
 	public array $roles;
 	public array $caps;
 	public array $allcaps;
+	public int $refreshed = 0;
 	public function __construct( int $id, array $roles, array $caps = array(), array $allcaps = array() ) {
 		$this->ID      = $id;
 		$this->roles   = $roles;
@@ -16,6 +17,10 @@ final class WP_User {
 	}
 	public function exists(): bool {
 		return $this->ID > 0;
+	}
+	public function get_role_caps(): array {
+		$this->refreshed++;
+		return $this->allcaps;
 	}
 }
 final class WP_Roles {
@@ -49,6 +54,7 @@ $GLOBALS['users']   = array();
 $GLOBALS['current'] = 0;
 $GLOBALS['can']     = array();
 $GLOBALS['types']   = array();
+$GLOBALS['filters'] = array();
 function wp_roles() { return $GLOBALS['roles']; }
 function update_option( $key, $value ) { $GLOBALS['roles']->writes++; return true; }
 function get_option( $key, $default = false ) { return 'default_role' === $key ? 'subscriber' : $default; }
@@ -56,7 +62,8 @@ function is_multisite() { return false; }
 function is_super_admin( $id ) { return false; }
 function get_post_types( $args, $output ) { return array(); }
 function get_taxonomies( $args, $output ) { return array(); }
-function add_filter( ...$args ) {}
+function add_filter( $hook, $callback, ...$rest ) { $GLOBALS['filters'][ $hook ] = $callback; }
+function remove_filter( $hook, $callback ) { unset( $GLOBALS['filters'][ $hook ] ); }
 function add_action( ...$args ) {}
 function is_wp_error( $value ) { return $value instanceof WP_Error; }
 function count_users() { return array( 'total_users' => 1, 'avail_roles' => array( 'administrator' => 1, 'busy' => 2 ) ); }
@@ -98,6 +105,8 @@ check( ! HS_Roles_Caps::is_real( 'do_not_allow' ) && ! HS_Roles_Caps::is_real( '
 // 2. Capability map: unticked removed, ticked granted, explicit denials kept unless ticked.
 $next = HS_Roles_Store::next_caps( array( 'read' => true, 'edit_posts' => true, 'delete_posts' => false, 'export' => false ), array( 'read', 'upload_files', 'export' ) );
 check( array( 'delete_posts' => false, 'read' => true, 'upload_files' => true, 'export' => true ) === $next, 'Next capability map' );
+$next = HS_Roles_Store::next_caps( array( 'read' => 1, 'edit_posts' => '1', 'export' => true ), array( 'read', 'edit_posts', 'upload_files' ) );
+check( array( 'read' => 1, 'edit_posts' => '1', 'upload_files' => true ) === $next, 'A capability that stays ticked keeps its stored truthy value' );
 
 // 3. Effective capabilities: later role wins, user capabilities override, any denial wins for several roles.
 check( array( 'a' => true, 'b' => true ) === HS_Roles_Store::effective( array( array( 'a' => true ), array( 'b' => true ) ), array() ), 'Roles are merged' );
@@ -128,6 +137,8 @@ $admin   = new WP_User( 1, array( 'administrator' ) );
 $manager = new WP_User( 2, array( 'manager' ) );
 $locked  = HS_Roles_Store::save( 'administrator', 'Администратор', array( 'read', 'manage_options' ), array(), $admin );
 check( $locked instanceof WP_Error && str_contains( $locked->get_error_message(), 'promote_users' ), 'Administrator keeps the locked capabilities' );
+$no_feed = HS_Roles_Store::save( 'administrator', 'Администратор', array( 'read', 'manage_options', 'promote_users', 'edit_users', 'list_users' ), array(), $admin );
+check( $no_feed instanceof WP_Error && str_contains( $no_feed->get_error_message(), 'hs_deck_publish_to_feed' ), 'Administrator keeps the deck feed capability' );
 $self = HS_Roles_Store::save( 'manager', 'Manager', array( 'read' ), array(), $manager );
 check( $self instanceof WP_Error && str_contains( $self->get_error_message(), 'manage_options' ), 'Own role cannot drop the roles screen capability' );
 check( HS_Roles_Store::keeps_access( $manager, 'busy', array() ), 'Changing another role keeps access' );
@@ -148,6 +159,8 @@ check( '' === HS_Roles_Store::delete_blocker( 'manager' ), 'Empty own role can b
 // 7. Typed capabilities and ticked values.
 check( array( 'view_reports', 'edit_stats' ) === HS_Roles_Admin::typed_caps( ' view_reports, edit_stats ' ), 'Typed capabilities split' );
 check( HS_Roles_Admin::typed_caps( 'Bad-Cap' ) instanceof WP_Error && HS_Roles_Admin::typed_caps( 'do_not_allow' ) instanceof WP_Error, 'Typed capability rules' );
+$role_named = HS_Roles_Admin::typed_caps( 'view_reports, busy' );
+check( $role_named instanceof WP_Error && str_contains( $role_named->get_error_message(), 'busy' ), 'A typed capability equal to a role slug is refused' );
 check( 'vc_access_rules_post_types/page' === HS_Roles_Admin::cap_value( 'vc_access_rules_post_types/page' ) && '' === HS_Roles_Admin::cap_value( array( 'x' ) ), 'Ticked value kept as sent' );
 
 // 8. Defaults: «Автор» deletes nothing, carries no plugin capability, publishes decks only to the hidden pool.
@@ -198,6 +211,22 @@ foreach ( array( 'delete_post', 'delete_posts', 'delete_term', 'delete_user', 'e
 }
 check( array( 'edit_posts' ) === HS_Roles_Author::deny_deletion( array( 'edit_posts' ), 'edit_post', 7 ), 'Editing stays allowed' );
 check( array( 'edit_posts' ) === HS_Roles_Author::deny_deletion( array( 'edit_posts' ), 'delete_post_meta', 7 ), 'Clearing a field is editing, not deleting' );
+foreach ( array( 'delete_app_password', 'delete_app_passwords' ) as $cap ) {
+	check( array( 'edit_user' ) === HS_Roles_Author::deny_deletion( array( 'edit_user' ), $cap, 7 ), "Author revokes own application passwords ($cap)" );
+}
+$GLOBALS['current'] = 7;
+check( HS_Roles_Author::applies() && ! HS_Roles_Author::applies( 0 ), 'User 0 is a visitor, never the current user' );
+check( array( 'delete_posts' ) === HS_Roles_Author::deny_deletion( array( 'delete_posts' ), 'delete_posts', 0 ), 'user_can( 0, … ) is not judged as the signed-in author' );
+
+// 10b. «Шорткоды»: the top-level page opens to edit_posts for the author only while it registers.
+HS_Roles_Author::open_shortcodes();
+check( 'edit_posts' === call_user_func( $GLOBALS['filters']['su/admin/capability'] ?? '__return_false' ), 'Shortcodes page registers with edit_posts for the author' );
+HS_Roles_Author::close_shortcodes();
+check( ! isset( $GLOBALS['filters']['su/admin/capability'] ), 'Settings registered later keep manage_options' );
+$GLOBALS['current'] = 8;
+HS_Roles_Author::open_shortcodes();
+check( ! isset( $GLOBALS['filters']['su/admin/capability'] ), 'Administrators keep the plugin capability' );
+$GLOBALS['current'] = 0;
 
 // 11. Deck feed guard: a user without the feed capability stores '1' whatever is sent.
 $GLOBALS['types'] = array( 10 => 'hs_deck', 11 => 'post' );
@@ -216,8 +245,24 @@ check( '1' === $GLOBALS['meta'][12]['_hide_from_feed'], 'Save safety net hides t
 check( array( 'hs_hide_from_feed' => 'x' ) === HS_Roles_Feed::bulk_actions( array( 'hs_hide_from_feed' => 'x', 'hs_show_in_feed' => 'y' ) ), 'No show-in-feed bulk action' );
 $GLOBALS['can'] = array( 'hs_deck_publish_to_feed' => true );
 check( null === HS_Roles_Feed::guard_write( null, 10, '_hide_from_feed', '0' ), 'Editors publish to the feed' );
+$GLOBALS['meta'][13]['_hide_from_feed'] = '0';
+HS_Roles_Feed::keep_hidden( 13 );
+check( '0' === $GLOBALS['meta'][13]['_hide_from_feed'], 'A save by a user with the feed capability keeps the deck in the feed' );
+$GLOBALS['can'] = array( 'manage_options' => true );
+check( null === HS_Roles_Feed::guard_write( null, 10, '_hide_from_feed', '0' ) && null === HS_Roles_Feed::guard_delete( null, 10, '_hide_from_feed' ), 'Administrators without the feed capability are never restricted (role rollback)' );
+HS_Roles_Feed::keep_hidden( 13 );
+check( '0' === $GLOBALS['meta'][13]['_hide_from_feed'] && isset( HS_Roles_Feed::bulk_actions( array( 'hs_show_in_feed' => 'y' ) )['hs_show_in_feed'] ), 'Administrator saves and bulk actions keep the feed' );
 $GLOBALS['can'] = array();
 $GLOBALS['current'] = 0;
 check( null === HS_Roles_Feed::guard_write( null, 10, '_hide_from_feed', '0' ), 'Cron and WP-CLI without a user keep their behaviour' );
+
+// 12. Migration: defaults written once, and the signed-in user sees them in the same request.
+$GLOBALS['current'] = 8;
+$writes             = $roles->writes;
+HS_Roles_Migration::run();
+check( HS_Roles_Migration::author_caps() === $roles->roles['author']['capabilities'] && 'Автор' === $roles->roles['author']['name'], 'Author defaults written' );
+check( ! empty( $roles->roles['administrator']['capabilities']['hs_deck_publish_to_feed'] ) && empty( $roles->roles['author']['capabilities']['hs_deck_publish_to_feed'] ), 'Feed capability granted to administrators only' );
+check( $roles->writes === $writes + 2, 'One roles write and one marker write' );
+check( 1 === $GLOBALS['users'][8]->refreshed, 'Current user capabilities rebuilt after the migration' );
 
 echo "PASS\n";

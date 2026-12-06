@@ -94,9 +94,9 @@ final class HS_Roles_Store {
 	/**
 	 * Whether the user keeps access to the roles screen if role $slug gets $next.
 	 *
-	 * @param WP_User                 $user User making the change.
-	 * @param string                  $slug Changed role.
-	 * @param array<int|string, bool> $next New capabilities of the role.
+	 * @param WP_User                  $user User making the change.
+	 * @param string                   $slug Changed role.
+	 * @param array<int|string, mixed> $next New capabilities of the role.
 	 */
 	public static function keeps_access( WP_User $user, string $slug, array $next ): bool {
 		if ( is_multisite() && is_super_admin( $user->ID ) ) {
@@ -112,11 +112,12 @@ final class HS_Roles_Store {
 	}
 
 	/**
-	 * Next capability map: explicit denials are kept, granted list replaces the rest.
+	 * Next capability map: explicit denials are kept, granted list replaces the rest. A capability
+	 * that stays ticked keeps its stored truthy value (1, '1', true), so a save changes only what changed.
 	 *
-	 * @param array<int|string, bool> $current Stored capabilities.
-	 * @param array<int, string>      $granted Capabilities ticked on the screen.
-	 * @return array<string, bool>
+	 * @param array<int|string, mixed> $current Stored capabilities.
+	 * @param array<int, string>       $granted Capabilities ticked on the screen.
+	 * @return array<string, mixed>
 	 */
 	public static function next_caps( array $current, array $granted ): array {
 		$next = array();
@@ -126,7 +127,7 @@ final class HS_Roles_Store {
 			}
 		}
 		foreach ( $granted as $cap ) {
-			$next[ $cap ] = true;
+			$next[ $cap ] = empty( $current[ $cap ] ) ? true : $current[ $cap ];
 		}
 		return $next;
 	}
@@ -273,9 +274,9 @@ final class HS_Roles_Store {
 	/**
 	 * Store name and capabilities of one role with a single option write.
 	 *
-	 * @param string              $slug Role.
-	 * @param string              $name Display name.
-	 * @param array<string, bool> $caps Capabilities.
+	 * @param string               $slug Role.
+	 * @param string               $name Display name.
+	 * @param array<string, mixed> $caps Capabilities.
 	 */
 	public static function write( string $slug, string $name, array $caps ): void {
 		$roles                                 = wp_roles();

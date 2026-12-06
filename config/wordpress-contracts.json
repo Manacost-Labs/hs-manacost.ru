@@ -753,28 +753,28 @@
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-roles/feed.php",
-        "line": 69
+        "line": 70
       },
       {
         "name": "_hide_from_feed",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-roles/feed.php",
-        "line": 85
+        "line": 86
       },
       {
         "name": "_hide_from_feed",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-roles/feed.php",
-        "line": 95
+        "line": 96
       },
       {
         "name": "_hide_from_feed",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-roles/feed.php",
-        "line": 96
+        "line": 97
       },
       {
         "name": "_hide_from_feed",
@@ -2176,7 +2176,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-roles/store.php",
-        "line": 189
+        "line": 190
       },
       {
         "name": "default_role",
@@ -5416,11 +5416,18 @@
         "line": 83
       },
       {
+        "name": "@constant:HS_Roles_Caps::ACCESS",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-roles/feed.php",
+        "line": 39
+      },
+      {
         "name": "@constant:HS_Roles_Caps::FEED",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-roles/feed.php",
-        "line": 38
+        "line": 39
       },
       {
         "name": "@constant:SVL_ADMIN_CAP",

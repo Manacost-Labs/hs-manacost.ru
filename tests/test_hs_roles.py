@@ -68,7 +68,7 @@ class HsRolesTest(unittest.TestCase):
 
     def test_lockout_guard_and_builtin_roles(self):
         caps = source("caps.php")
-        self.assertIn("public const ADMIN_LOCKED = array( 'manage_options', 'promote_users', 'edit_users', 'list_users' );", caps)
+        self.assertIn("public const ADMIN_LOCKED = array( 'manage_options', 'promote_users', 'edit_users', 'list_users', self::FEED );", caps)
         self.assertIn("public const BUILTIN_ROLES = array( 'administrator', 'editor', 'author', 'contributor', 'subscriber' );", caps)
         save = method(source("store.php"), "save")
         self.assertLess(save.index("ADMIN_LOCKED"), save.index("self::write("))
@@ -100,6 +100,27 @@ class HsRolesTest(unittest.TestCase):
         self.assertIn("array( 'response' => 403 )", author)
         self.assertIn("add_filter( 'map_meta_cap', array( self::class, 'deny_deletion' ), PHP_INT_MAX, 3 );", author)
 
+    def test_shortcodes_menu_opens_only_around_its_top_level_registration(self):
+        author = source("author.php")
+        self.assertIn("add_action( 'admin_menu', array( self::class, 'open_shortcodes' ), -1 );", author)
+        self.assertIn("add_action( 'admin_menu', array( self::class, 'close_shortcodes' ), 1 );", author)
+        self.assertIn("add_filter( 'su/admin/capability', array( self::class, 'shortcodes_capability' ) );", method(author, "open_shortcodes"))
+        self.assertIn("self::applies()", method(author, "open_shortcodes"))
+        # The bracket relies on the plugin's own priorities: top level at 0, settings at 20.
+        plugin = (ROOT / "wordpress/plugins/manacost-shortcodes/includes/class-shortcodes-ultimate.php").read_text(encoding="utf-8")
+        self.assertIn("add_action( 'admin_menu', array($this->top_level_menu, 'add_menu_pages'), 0 );", plugin)
+        self.assertIn("add_action( 'admin_menu', array($this->settings_menu, 'add_menu_pages'), 20 );", plugin)
+        # The editor «Вставить шорткод» generator keeps its own access option.
+        self.assertNotIn("su_option_generator_access", "".join(path.read_text(encoding="utf-8") for path in PLUGIN.glob("*.php")))
+
+    def test_integration_suite_is_wired_into_make_and_ci(self):
+        self.assertIn("\t@bash ops/integration/hs-roles.sh\n", (ROOT / "Makefile").read_text(encoding="utf-8"))
+        workflow = (ROOT / ".github/workflows/quality.yml").read_text(encoding="utf-8")
+        self.assertIn("hs-roles", re.search(r"suite: \[(.+)\]", workflow).group(1).split(", "))
+        self.assertIn("if: matrix.suite == 'hs-roles'\n        run: bash ops/integration/hs-roles.sh", workflow)
+        self.assertIn(".artifacts/hs-roles/browser.json", workflow)
+        self.assertIn(".artifacts/hs-roles/screenshots/", workflow)
+
     def test_own_items_scope_covers_lists_ajax_and_rest(self):
         scope = source("author-scope.php")
         for hook in ("'pre_get_posts'", "'ajax_query_attachments_args'", "'rest_attachment_query'", "'wp_count_posts'", "'wp_count_attachments'"):
@@ -111,7 +132,7 @@ class HsRolesTest(unittest.TestCase):
         for hook in ("'add_post_metadata'", "'update_post_metadata'", "'delete_post_metadata'", "'save_post_' . self::POST_TYPE", "'bulk_actions-edit-' . self::POST_TYPE"):
             self.assertIn(hook, feed)
         self.assertIn("public const META = '_hide_from_feed';", feed)
-        self.assertIn("return is_user_logged_in() && ! current_user_can( HS_Roles_Caps::FEED );", feed)
+        self.assertIn("return is_user_logged_in() && ! current_user_can( HS_Roles_Caps::ACCESS ) && ! current_user_can( HS_Roles_Caps::FEED );", feed)
         self.assertIn("public const FEED = 'hs_deck_publish_to_feed';", source("caps.php"))
 
     def test_assets_are_scoped_and_template_free(self):
@@ -160,6 +181,18 @@ class HsRolesTest(unittest.TestCase):
             "hs_roles_version",
             "sha256sum",
             "Откат",
+            # Stop-checks before Members goes away, and the recorded production baseline.
+            "[members_access]",
+            "[members_logged_in]",
+            "[members_not_logged_in]",
+            "[members_feed]",
+            "_members_access_role",
+            "members_active_addons",
+            "Несколько ролей",
+            "Базовая линия production",
+            # Restored roles get the feed capability back.
+            "cap add \"$role\" hs_deck_publish_to_feed",
+            "for role in administrator editor hearthstone_author",
         ):
             self.assertIn(needle, runbook)
 

@@ -31,6 +31,11 @@ get_role( 'author' )->remove_cap( 'hs_roles_probe' );
 remove_role( 'roles_manager' );
 add_role( 'roles_manager', 'Менеджер ролей', get_role( 'administrator' )->capabilities );
 
+// Roles restored from before the release carry no feed capability: administrators must still
+// publish decks to the feed (the browser saves one), and saving the role grants it back.
+get_role( 'administrator' )->remove_cap( HS_Roles_Caps::FEED );
+roles_check( ! get_role( 'administrator' )->has_cap( HS_Roles_Caps::FEED ), 'Administrator role restored without the feed capability' );
+
 $users = array();
 foreach ( array(
 	'roles-author'  => 'author',

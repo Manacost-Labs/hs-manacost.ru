@@ -181,6 +181,7 @@ final class HS_Roles_Admin {
 
 	/**
 	 * Capabilities typed by hand: separated by spaces or commas, latin letters, digits and _.
+	 * A name equal to a role slug is refused: WordPress reads such a key as a role, not a right.
 	 *
 	 * @param string $typed Field value.
 	 * @return list<string>|WP_Error
@@ -191,6 +192,9 @@ final class HS_Roles_Admin {
 		foreach ( false === $parts ? array() : $parts as $cap ) {
 			if ( ! preg_match( '/^[a-z][a-z0-9_]{1,63}$/', $cap ) || ! HS_Roles_Caps::is_real( $cap ) ) {
 				return new WP_Error( 'hs_roles_typed', sprintf( 'Право «%s»: латинские строчные буквы, цифры и подчёркивание, от 2 до 64 символов.', $cap ) );
+			}
+			if ( wp_roles()->is_role( $cap ) ) {
+				return new WP_Error( 'hs_roles_typed', sprintf( 'Право «%s» совпадает с идентификатором роли — выберите другое название.', $cap ) );
 			}
 			$caps[] = $cap;
 		}
