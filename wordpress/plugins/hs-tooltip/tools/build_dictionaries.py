@@ -257,8 +257,46 @@ def build_main(cards: list[dict[str, Any]]) -> dict[str, Any]:
     return {"by_id": by_id, "by_name": by_name}
 
 
-def build_bgs(cards: list[dict[str, Any]]) -> dict[str, Any]:
+BLIZZARD_BG_HEROES_URL = (
+    "https://hearthstone.blizzard.com/ru-ru/api/cards"
+    "?locale=ru_RU&gameMode=battlegrounds&type=hero&pageSize=100&page={page}"
+)
+CLOUDFRONT_RE = re.compile(r"^https://d15f34w2p8l1cc\.cloudfront\.net/hearthstone/[a-f0-9]{64}\.(?:png|webp|jpe?g)$")
+
+
+def fetch_blizzard_bg_heroes() -> dict[int, str]:
+    heroes: dict[int, str] = {}
+    for page in range(1, 11):
+        try:
+            resp = requests.get(
+                BLIZZARD_BG_HEROES_URL.format(page=page),
+                headers={"User-Agent": "HS-Smart-Tooltip-builder/1.0", "Accept": "application/json"},
+                timeout=15,
+            )
+            if resp.status_code != 200:
+                return {}
+            data = resp.json()
+            if not isinstance(data, dict) or not isinstance(data.get("cards"), list):
+                return {}
+            for card in data["cards"]:
+                if not isinstance(card, dict) or not isinstance(card.get("id"), int):
+                    continue
+                bg = card.get("battlegrounds") if isinstance(card.get("battlegrounds"), dict) else {}
+                candidates = (bg.get("image"), card.get("image"))
+                url = next((c for c in candidates if isinstance(c, str) and CLOUDFRONT_RE.match(c)), "")
+                if url:
+                    heroes[card["id"]] = url
+            page_count = int(data.get("pageCount") or 1)
+        except Exception:
+            return {}
+        if page >= page_count:
+            break
+    return heroes
+
+
+def build_bgs(cards: list[dict[str, Any]], blizzard_heroes: dict[int, str] | None = None) -> dict[str, Any]:
     print("[3/4] Building BG dictionary...")
+    heroes_map = blizzard_heroes or {}
     by_id: dict[str, dict[str, Any]] = {}
     bg = [
         c for c in cards
@@ -268,15 +306,36 @@ def build_bgs(cards: list[dict[str, Any]]) -> dict[str, Any]:
     ]
     for c in bg:
         cid = c["id"]
+        ctype = c.get("type", "")
         tech = int(c.get("techLevel") or 0)
+        dbf_id = int(c.get("dbfId") or 0)
         rarity = BG_TECH_TO_RARITY.get(tech, "common")
+        if ctype == "HERO":
+            img = heroes_map.get(dbf_id) or f"https://art.hearthstonejson.com/v1/256x/{cid}.webp"
+        elif cid.lower().startswith("tb_baconups_"):
+            img = f"https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/{cid}.png"
+        else:
+            img = ART_BG.format(id=cid)
         by_id[cid] = {
-            "img": ART_BG.format(id=cid),
+            "img": img,
             "rarity": rarity,
             "name": c["name"],
-            "type": c.get("type", ""),
+            "type": ctype,
             "techLevel": tech,
         }
+    for cid, entry in by_id.items():
+        if entry.get("type") == "HERO":
+            continue
+        skin_pos = cid.find("_SKIN_")
+        if skin_pos != -1:
+            skin_base = cid[:skin_pos]
+            if skin_base in by_id and by_id[skin_base].get("img"):
+                entry["img"] = by_id[skin_base]["img"]
+                continue
+        if cid.endswith("_G"):
+            base = cid[:-2]
+            if base in by_id and by_id[base].get("img"):
+                entry["img"] = by_id[base]["img"]
     print(f"      {len(by_id)} BG entries")
     return {"by_id": by_id}
 
@@ -308,7 +367,7 @@ def main() -> int:
         dump(out_dir / "hs_dictionary.json", main_dict, args.pretty)
 
     if args.only in (None, "bgs"):
-        bgs_dict = build_bgs(cards)
+        bgs_dict = build_bgs(cards, fetch_blizzard_bg_heroes())
         dump(out_dir / "hs_bgs_dictionary.json", bgs_dict, args.pretty)
 
     if not HAS_MORPH and args.only != "bgs":

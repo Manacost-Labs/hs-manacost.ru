@@ -127,7 +127,7 @@
 				var found = window.HSTooltipSearch.search(scope, term, 8);
 				if (!found.length && term.trim()) found = window.HSTooltipSearch.search(scope, stems(term), 8);
 				return found.map(function (card) {
-					return { id: String(card.id), name: card.name, type: card.type, tech: card.tech };
+					return { id: String(card.id), name: card.name, type: card.type, tech: card.tech, img: card.img || '' };
 				});
 			});
 		}
@@ -320,7 +320,17 @@
 					art.removeAttribute('src');
 					art.classList.add('is-missing');
 				});
-				art.src = ART + encodeURIComponent(String(item.id)) + '.jpg';
+				if (/^\d+$/.test(String(item.id)) && item.img) {
+					if (/^https:\/\/api\.kolodahearthstone\.com\//.test(item.img)) {
+						art.src = '/?hs_tooltip_img=' + encodeURIComponent(item.img);
+					} else if (/^(?:https:\/\/(?:(?:test\.)?hs-manacost\.ru|hs-manacost\.com))?\/wp-content\/uploads\//.test(item.img)) {
+						art.src = item.img;
+					} else {
+						art.src = ART + encodeURIComponent(String(item.id)) + '.jpg';
+					}
+				} else {
+					art.src = ART + encodeURIComponent(String(item.id)) + '.jpg';
+				}
 				var text = element('span', 'hs-card-tip__text');
 				var name = element('span', 'hs-card-tip__name');
 				var mark = marker(state, item);

@@ -319,6 +319,12 @@ class EditorToolbarTest(unittest.TestCase):
         self.assertRegex(cards, r"add_meta_box\( 'hs-card-changes', [^;]*'side' \)")
         self.assertNotIn("use_block_editor_for_post( $post ) ) {\n\t\t\tadd_meta_box", cards)
 
+    def test_card_tips_numeric_id_thumbnails_route_koloda_and_uploads(self) -> None:
+        script = (ROOT / "wordpress/mu-plugins/hs-editor-toolbar/card-tips.js").read_text(encoding="utf-8")
+        self.assertIn("https:\\/\\/api\\.kolodahearthstone\\.com\\/", script)
+        self.assertIn("wp-content\\/uploads\\/", script)
+        self.assertIn("/?hs_tooltip_img=", script)
+
 
 if __name__ == "__main__":
     unittest.main()
