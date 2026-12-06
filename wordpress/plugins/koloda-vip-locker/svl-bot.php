@@ -77,10 +77,57 @@ function svl_bot_rest_lockers($request) {
 }
 
 /**
+ * Cache key for the /wp-json/vip/v1/lockers index so the bot does not run a
+ * full-table post_content LIKE scan across 8,500+ posts on every poll.
+ */
+if (!defined('SVL_BOT_LOCKERS_CACHE_KEY')) define('SVL_BOT_LOCKERS_CACHE_KEY', 'svl_bot_lockers_cache_v1');
+
+function svl_bot_flush_lockers_cache($post_id = 0) {
+    if ($post_id) {
+        $type = get_post_type((int) $post_id);
+        if ($type && !in_array($type, array('post', 'page'), true)) {
+            return;
+        }
+    }
+    delete_transient(SVL_BOT_LOCKERS_CACHE_KEY);
+}
+add_action('save_post', 'svl_bot_flush_lockers_cache', 20, 1);
+add_action('deleted_post', 'svl_bot_flush_lockers_cache', 20, 1);
+add_action('trashed_post', 'svl_bot_flush_lockers_cache', 20, 1);
+add_action('untrashed_post', 'svl_bot_flush_lockers_cache', 20, 1);
+add_action('add_option_svl_default_code', 'svl_bot_flush_lockers_cache', 20, 0);
+add_action('update_option_svl_default_code', 'svl_bot_flush_lockers_cache', 20, 0);
+add_action('delete_option_svl_default_code', 'svl_bot_flush_lockers_cache', 20, 0);
+
+/**
  * Scans published posts/pages for both classic shortcodes and Gutenberg blocks
  * and returns a deduplicated list of (post_id, code, title, url).
  */
 function svl_bot_collect_lockers() {
+    // Only read/write the shared transient when serving the canonical primary host so mirror/alternate-host URLs never poison it.
+    $canonical_host = (defined('MANACOST_PRIMARY_HOST') && is_string(MANACOST_PRIMARY_HOST) && MANACOST_PRIMARY_HOST !== '')
+        ? strtolower(rtrim(MANACOST_PRIMARY_HOST, '.'))
+        : strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST));
+    $request_host   = '';
+    if (defined('MANACOST_PUBLIC_HOST') && is_string(MANACOST_PUBLIC_HOST) && MANACOST_PUBLIC_HOST !== '') {
+        $request_host = strtolower(rtrim(MANACOST_PUBLIC_HOST, '.'));
+    } elseif (!empty($_SERVER['HTTP_HOST'])) {
+        $raw_host     = strtolower(sanitize_text_field(wp_unslash($_SERVER['HTTP_HOST'])));
+        $request_host = rtrim((string) preg_replace('/:\d+$/', '', $raw_host), '.');
+    }
+    $mirror_host = (defined('MANACOST_MIRROR_HOST') && is_string(MANACOST_MIRROR_HOST) && MANACOST_MIRROR_HOST !== '')
+        ? strtolower(rtrim(MANACOST_MIRROR_HOST, '.'))
+        : '';
+    $is_mirror_host = ($mirror_host !== '' && ($request_host === $mirror_host || $request_host === 'www.' . $mirror_host));
+    $use_cache      = !$is_mirror_host && ($request_host === '' || $canonical_host === '' || $request_host === $canonical_host);
+
+    if ($use_cache) {
+        $cached = get_transient(SVL_BOT_LOCKERS_CACHE_KEY);
+        if (is_array($cached)) {
+            return $cached;
+        }
+    }
+
     global $wpdb;
     $rows = $wpdb->get_results("
         SELECT ID, post_title, post_content, post_date, post_type
@@ -118,6 +165,9 @@ function svl_bot_collect_lockers() {
                 'type'    => $r->post_type,
             );
         }
+    }
+    if ($use_cache) {
+        set_transient(SVL_BOT_LOCKERS_CACHE_KEY, $out, 15 * MINUTE_IN_SECONDS);
     }
     return $out;
 }

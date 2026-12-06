@@ -156,6 +156,116 @@ function hs_admin_load_trim_editor_dictionary( $hook ): void {
 }
 add_action( 'admin_enqueue_scripts', 'hs_admin_load_trim_editor_dictionary', PHP_INT_MAX );
 
+/**
+ * Reuse Wordfence's public ~325 KB translation dictionary as a browser-cached static file
+ * instead of inlining it on every wp-admin HTML response.
+ * Only the exact string produced by Wordfence's wfJavascriptBridge::WordfenceI18nStrings()
+ * can create a file; any extra or modified inline data stays inline untouched.
+ *
+ * @return void
+ */
+function hs_admin_load_trim_wordfence_dictionary(): void {
+	if ( ! is_admin() || ! class_exists( 'wfJavascriptBridge' ) || ! is_callable( array( 'wfJavascriptBridge', 'WordfenceI18nStrings' ) ) ) {
+		return;
+	}
+
+	$handle  = 'wfi18njs';
+	$scripts = wp_scripts();
+	if ( empty( $scripts->registered[ $handle ] ) ) {
+		return;
+	}
+
+	$data = $scripts->get_data( $handle, 'data' );
+	if ( ! is_string( $data ) || strlen( $data ) < 65536 || ! str_starts_with( $data, 'var WordfenceI18nStrings = ' ) || ! str_ends_with( $data, ';' ) ) {
+		return;
+	}
+
+	$hash      = hash( 'sha256', $data );
+	$directory = WP_CONTENT_DIR . '/hs-editor-assets';
+	$filename  = 'wfi18n-' . $hash . '.js';
+	$path      = $directory . '/' . $filename;
+	if ( is_link( $directory ) || is_link( $path ) ) {
+		return;
+	}
+
+	if ( ! is_file( $path ) ) {
+		$strings = call_user_func( array( 'wfJavascriptBridge', 'WordfenceI18nStrings' ) );
+		if ( ! is_array( $strings ) ) {
+			return;
+		}
+		// Match WP_Scripts::localize() without instantiating WP_Scripts (which fires wp_default_scripts globally).
+		$normalized = array();
+		foreach ( $strings as $key => $value ) {
+			$normalized[ $key ] = is_scalar( $value )
+				? html_entity_decode( (string) $value, ENT_QUOTES, 'UTF-8' )
+				: $value;
+		}
+		$canonical = 'var WordfenceI18nStrings = ' . wp_json_encode( $normalized, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES ) . ';';
+		if ( $canonical !== $data || ! wp_mkdir_p( $directory ) || ! wp_is_writable( $directory ) ) {
+			return;
+		}
+		$temporary = wp_tempnam( $filename, trailingslashit( $directory ) );
+		if ( ! $temporary ) {
+			return;
+		}
+		if ( ! class_exists( 'WP_Filesystem_Direct' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-base.php';
+			require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-direct.php';
+		}
+		$filesystem = new WP_Filesystem_Direct( null );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Publish complete immutable dictionary atomically.
+		$ready = $filesystem->put_contents( $temporary, $canonical, 0644 ) && rename( $temporary, $path );
+		if ( ! $ready ) {
+			wp_delete_file( $temporary );
+			return;
+		}
+	}
+
+	$asset     = 'hs-wordfence-i18n-dictionary';
+	$in_footer = (bool) $scripts->get_data( $handle, 'group' );
+	if ( ! wp_register_script( $asset, content_url( 'hs-editor-assets/' . $filename ), array(), substr( $hash, 0, 12 ), $in_footer ) ) {
+		return;
+	}
+	array_unshift( $scripts->registered[ $handle ]->deps, $asset );
+	$scripts->add_data( $handle, 'data', '' );
+}
+add_action( 'admin_enqueue_scripts', 'hs_admin_load_trim_wordfence_dictionary', PHP_INT_MAX );
+
+/**
+ * Prevent synchronous wordpress.org update HTTP checks from stalling everyday editorial screens.
+ * Update screens (update-core.php, plugins.php, themes.php, update.php), Dashboard (index.php)
+ * and WP-Cron continue running all update checks normally.
+ *
+ * @return void
+ */
+function hs_admin_load_trim_skip_editorial_update_checks(): void {
+	global $pagenow;
+
+	if ( wp_doing_ajax() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
+		return;
+	}
+
+	$editorial_screens = array(
+		'edit.php',
+		'post.php',
+		'post-new.php',
+		'edit-tags.php',
+		'term.php',
+		'upload.php',
+		'edit-comments.php',
+		'users.php',
+	);
+
+	if ( ! is_string( $pagenow ) || ! in_array( $pagenow, $editorial_screens, true ) ) {
+		return;
+	}
+
+	remove_action( 'admin_init', '_maybe_update_core' );
+	remove_action( 'admin_init', '_maybe_update_plugins' );
+	remove_action( 'admin_init', '_maybe_update_themes' );
+}
+add_action( 'admin_init', 'hs_admin_load_trim_skip_editorial_update_checks', 0 );
+
 
 add_filter(
 	'heartbeat_settings',
