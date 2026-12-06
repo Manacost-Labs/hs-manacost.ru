@@ -48,7 +48,7 @@ function wp_next_scheduled($hook) { return $GLOBALS['scheduled'][$hook] ?? false
 function wp_schedule_event($time, $recurrence, $hook) { $GLOBALS['scheduled'][$hook] = $time; $GLOBALS['recurrence'][$hook] = $recurrence; return true; }
 function wp_clear_scheduled_hook($hook) { unset($GLOBALS['scheduled'][$hook]); return 1; }
 function wp_schedule_single_event($time, $hook) { $GLOBALS['scheduled'][$hook] = $time; return true; }
-function add_filter($hook, $callback, ...$rest) { $GLOBALS['hooks'][$hook][] = $callback; return true; }
+function add_filter($hook, $callback, ...$rest) { $GLOBALS['hooks'][$hook][] = $callback; $GLOBALS['priorities'][$hook][] = $rest[0] ?? 10; return true; }
 function apply_filters($hook, $value, ...$args) { return $value; }
 function absint($value) { return abs((int) $value); }
 function add_action($hook, $callback, ...$rest) { $GLOBALS['hooks'][$hook][] = $callback; return true; }
@@ -277,6 +277,17 @@ $GLOBALS['hooks'] = [];
 HS_Arena_Legendaries_Page::register();
 check(in_array([HS_Arena_Legendaries_Page::class, 'native_lazyload'], $GLOBALS['hooks']['rocket_use_native_lazyload_images'] ?? [], true) && in_array([HS_Arena_Legendaries_Page::class, 'above_the_fold'], $GLOBALS['hooks']['rocket_above_the_fold_optimization'] ?? [], true), 'The page registers its WP Rocket image modes');
 check(HS_Arena_Legendaries_Page::native_lazyload(false) === true && HS_Arena_Legendaries_Page::above_the_fold(true) === false, 'Native lazy loading and no measured above-the-fold pass on the page');
+// WP Rocket builds its performance-hint list when it boots, before the request is known, and adds the
+// stored above-the-fold preload in its page buffer at priority 17: the page removes it afterwards.
+foreach (['rocket_buffer', 'rocket_performance_hints_buffer'] as $buffer) {
+    $at = array_search([HS_Arena_Legendaries_Page::class, 'drop_rocket_preloads'], $GLOBALS['hooks'][$buffer] ?? [], true);
+    check(false !== $at && $GLOBALS['priorities'][$buffer][$at] > 17, 'Stale WP Rocket image preloads are removed after WP Rocket adds them: ' . $buffer);
+}
+$rocketHead = '<head><link rel="preload" data-rocket-preload as="style" href="https://hs-manacost.ru/fonts.css" rel="preload">' . "\n"
+    . '<link rel="preload" data-rocket-preload as="image" href="https://art.hearthstonejson.com/v1/256x/BE_287.jpg" fetchpriority="high">' . "\n"
+    . '<link rel="preload" as="image" href="https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp" fetchpriority="high">' . "\n</head>";
+$dropped = HS_Arena_Legendaries_Page::drop_rocket_preloads($rocketHead);
+check(!str_contains($dropped, 'BE_287.jpg') && str_contains($dropped, 'as="style"') && str_contains($dropped, 'gurubashi-700.webp'), 'Only WP Rocket image preloads go: fonts and the page own heading art preload stay');
 // WP Rocket's own lazy-load pass, in the mode the page asks for.
 require_once dirname(__DIR__, 2) . '/wordpress/plugins/wp-rocket/inc/Dependencies/RocketLazyload/Image.php';
 $rocket = (new WP_Rocket\Dependencies\RocketLazyload\Image())->lazyloadImages($html, $html, HS_Arena_Legendaries_Page::native_lazyload(false));
@@ -367,6 +378,7 @@ check(HS_Arena_Legendaries_Seo::aioseo_robots(['noindex' => '']) === ['noindex' 
 // ---------- Switch ----------
 $GLOBALS['options'][HS_Arena_Legendaries_Page::DISABLE_OPTION] = 1;
 check(!HS_Arena_Legendaries_Page::current() && HS_Arena_Legendaries_Seo::title('Как было') === 'Как было', 'Disabled page leaves other pages alone');
+check(HS_Arena_Legendaries_Page::drop_rocket_preloads($rocketHead) === $rocketHead, "Other pages keep WP Rocket's image preloads");
 check(HS_Arena_Legendaries_Page::request(['name' => 'legendary-groups']) === ['name' => 'legendary-groups'], 'Disabled page is not routed');
 check(HS_Arena_Legendaries_Sync::run()['skipped'] === 'disabled', 'Disabled job does nothing');
 HS_Arena_Legendaries_Sync::schedule();
