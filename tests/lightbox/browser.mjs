@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { deflateSync } from 'node:zlib';
 import { chromium } from 'playwright';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -16,8 +17,38 @@ const assets = new Map([
   ['/images/bare.png', ['image/svg+xml', image('BARE')]],
   ['/images/portrait.jpg', ['image/svg+xml', image('PORTRAIT', 640, 960)]],
   ['/images/separator.png', ['image/svg+xml', image('SEPARATOR', 760, 100)]],
+  ['/images/framed.jpg', ['image/svg+xml', image('FRAMED', 960, 540)]],
   ['/reader-api/v1/comments/comment-1/attachment', ['image/svg+xml', image('COMMENT')]],
 ]);
+
+// A small opaque PNG (solid colour), for the second-origin CDN below.
+function png(width, height, [red, green, blue]) {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = bytes => bytes.reduce((c, byte) => crcTable[(c ^ byte) & 0xff] ^ (c >>> 8), 0xffffffff) ^ 0xffffffff;
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE(crc(body) >>> 0);
+    return Buffer.concat([length, body, sum]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({ length: width }, () => [red, green, blue]).flat())]);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(Buffer.concat(Array.from({ length: height }, () => row)))),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
 
 const pageHtml = `<!doctype html>
 <html lang="ru"><head><meta name="viewport" content="width=device-width"><title>Lightbox fixture</title>
@@ -33,12 +64,15 @@ const pageHtml = `<!doctype html>
   <p><img id="bare-image" src="/images/bare.png" data-large-file="/images/bare.png" width="960" height="640" alt="Отдельная иллюстрация"></p>
   <p><img id="separator-image" class="aligncenter wp-image-244727 size-full" src="/images/separator.png" width="760" height="100" alt="Разделитель"></p>
   <figure><a id="long-caption-link" href="/images/portrait.jpg" data-caption="${longCaption}"><img src="/images/portrait.jpg" width="640" height="960" alt="Иллюстрация с длинной подписью"></a></figure>
+  <figure class="wp-caption hs-caption-over"><a id="framed-link" href="/images/framed.jpg"><img class="hs-img-full wp-image-321" src="/images/framed.jpg" width="960" height="540" style="width:420px" alt="Арт в рамке"></a><figcaption class="wp-caption-text">Арт в рамке статьи</figcaption></figure>
   <a id="social-link" href="https://t.me/manacost_ru"><img src="/images/one.jpg" width="49" height="49" alt="Telegram"></a>
   <a id="excluded-link" data-no-lightbox href="/images/one.jpg"><img src="/images/one.jpg" width="960" height="640" alt="Не открывать"></a>
   <figure><a id="pair-link" href="/images/two.webp" data-hs-lightbox-pair data-hs-lightbox-title="Карта до и после" aria-haspopup="dialog"><span><img src="/images/one.jpg" width="960" height="640" alt="Карта до изменения" data-hs-label="До"></span><span><img src="/images/two.webp" width="960" height="640" alt="Карта после изменения" data-hs-label="После"></span></a></figure>
   <button id="image-control" type="button"><img src="/images/portrait.jpg" width="160" height="240" alt="Обычная кнопка с изображением"></button>
 </div></article>
 <section class="mc-comments__list" id="comments"></section>
+<div class="entry-content" id="cdn-content"></div>
+<div class="entry-content" id="cdn-mixed"></div>
 <script>
 window.themeLightboxOpens = 0;
 window.imageControlClicks = 0;
@@ -46,6 +80,21 @@ document.addEventListener('click', event => {
   if (event.target.closest('.td-modal-image')) window.themeLightboxOpens += 1;
 });
 document.querySelector('#image-control').addEventListener('click', () => { window.imageControlClicks += 1; });
+// Hotlinked pictures from a CORS-enabled CDN; #cdn-retried lost its crossorigin after a failed CORS load.
+window.addCdnImages = base => {
+  document.querySelector('#cdn-content').innerHTML = [
+    '<p><a href="' + base + '/anim-1.png"><img id="cdn-one" crossorigin="anonymous" src="' + base + '/anim-1.png" width="960" height="540" alt="Анимация с CDN"></a></p>',
+    '<p><img id="cdn-two" crossorigin="anonymous" src="' + base + '/anim-2.png" width="960" height="540" alt="Вторая анимация с CDN"></p>',
+    '<p><img id="cdn-retried" data-hs-frame-retried src="' + base + '/retried.png" width="960" height="540" alt="Анимация без CORS"></p>',
+    '<p><a href="' + base + '/no-cors/full.png"><img id="cdn-linked" crossorigin="anonymous" src="' + base + '/thumb.png" width="960" height="540" alt="Миниатюра со ссылкой"></a></p>',
+    '<a id="cdn-pair" href="' + base + '/pair-b.png" data-hs-lightbox-pair data-hs-lightbox-title="Анимации до и после"><img crossorigin="anonymous" src="' + base + '/pair-a.png" width="960" height="540" alt="До" data-hs-label="До"><img crossorigin="anonymous" src="' + base + '/pair-b.png" width="960" height="540" alt="После" data-hs-label="После"></a>',
+  ].join('');
+  document.querySelector('#cdn-mixed').innerHTML = [
+    '<p><img id="mix-1" crossorigin="anonymous" src="' + base + '/mix-1.png" width="960" height="540" alt="Смешанная галерея 1"></p>',
+    '<p><img id="mix-2" src="' + base + '/mix-2.png" width="960" height="540" alt="Смешанная галерея 2"></p>',
+    '<p><img id="mix-3" crossorigin="anonymous" src="' + base + '/mix-3.png" width="960" height="540" alt="Смешанная галерея 3"></p>',
+  ].join('');
+};
 window.addCommentImage = () => {
   document.querySelector('#comments').insertAdjacentHTML('beforeend', '<article><a class="mc-comments__image-link" href="/reader-api/v1/comments/comment-1/attachment" target="_blank" rel="noopener" aria-label="Открыть изображение к комментарию"><img class="mc-comments__image" src="/reader-api/v1/comments/comment-1/attachment" width="960" height="640" alt="Изображение к комментарию"></a></article>');
 };
@@ -70,8 +119,24 @@ const server = createServer((request, response) => {
   response.end(asset[1]);
 });
 
+// A second origin like the Blizzard CDN: CORS for any origin and cacheable. `Vary: Origin` keeps the
+// browser's HTTP cache from handing a CORS copy to a no-CORS request: real 20–50 MB GIFs do not stay in
+// that cache, so only the in-page image cache, which is keyed by CORS mode, may serve a second request.
+const cdnRequests = new Map();
+const cdnPicture = png(320, 180, [21, 44, 57]);
+const cdn = createServer((request, response) => {
+  const path = new URL(request.url, 'http://cdn.test').pathname;
+  cdnRequests.set(path, (cdnRequests.get(path) || 0) + 1);
+  const headers = { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=733', Vary: 'Origin' };
+  if (!path.startsWith('/no-cors/')) headers['Access-Control-Allow-Origin'] = '*';
+  response.writeHead(200, headers);
+  response.end(cdnPicture);
+});
+
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+await new Promise(resolve => cdn.listen(0, '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
+const cdnOrigin = `http://localhost:${cdn.address().port}`;
 let browser;
 
 try {
@@ -98,6 +163,47 @@ try {
     });
   });
   await page.goto(origin, { waitUntil: 'load' });
+
+  // Records the viewer on every animation frame from the next one on (2 s), to check motion frame by frame.
+  const recordFrames = (pageImageSelector = null) => page.evaluate(selector => {
+    window.lightboxFrames = [];
+    const started = performance.now();
+    const box = element => (element ? element.getBoundingClientRect().toJSON() : null);
+    const sample = () => {
+      const viewer = document.querySelector('dialog.hs-lightbox');
+      const image = viewer?.querySelector('.hs-lightbox__image');
+      const ghost = viewer?.querySelector('.hs-lightbox__ghost');
+      const style = image ? getComputedStyle(image) : null;
+      const pageImage = selector ? document.querySelector(selector) : null;
+      window.lightboxFrames.push({
+        time: performance.now(),
+        open: Boolean(viewer?.open),
+        ready: Boolean(viewer?.open && image?.classList.contains('is-ready')),
+        source: image?.getAttribute('src') || '',
+        transform: style?.transform || 'none',
+        opacity: style ? Number(style.opacity) : 0,
+        willChange: style?.willChange || 'auto',
+        image: box(image),
+        ghost: ghost ? { rect: box(ghost), opacity: Number(getComputedStyle(ghost).opacity) } : null,
+        // A stable id per animation object, to tell one continuous motion from a restarted one.
+        animations: image ? image.getAnimations().map(animation => (animation.hsTestId ??= (window.lightboxAnimationIds = (window.lightboxAnimationIds || 0) + 1))) : [],
+        backdrop: viewer?.open ? Number(getComputedStyle(viewer, '::backdrop').opacity) : null,
+        layout: viewer?.open ? ['.hs-lightbox__surface', '.hs-lightbox__stage', '.hs-lightbox__figure', '.hs-lightbox__toolbar', '.hs-lightbox__previous', '.hs-lightbox__next']
+          .map(part => box(viewer.querySelector(part)))
+          .map(rect => rect && [rect.x, rect.y, rect.width, rect.height].map(Math.round).join(',')) : null,
+        pageHidden: pageImage ? getComputedStyle(pageImage).visibility === 'hidden' : null,
+      });
+      if (performance.now() - started < 2000) requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  }, pageImageSelector);
+  const recordedFrames = () => page.evaluate(() => window.lightboxFrames);
+  // The shown picture has finished moving: no running animation, no outgoing copy.
+  const settle = () => page.waitForFunction(() => {
+    const shown = document.querySelector('dialog.hs-lightbox[open] .hs-lightbox__image.is-ready');
+    return Boolean(shown) && shown.getAnimations().length === 0 && !document.querySelector('.hs-lightbox__ghost');
+  });
+  const near = (a, b, tolerance) => ['x', 'y', 'width', 'height'].every(key => Math.abs(a[key] - b[key]) <= tolerance);
 
   assert.equal(await page.getByRole('dialog').count(), 0, 'dialog DOM is created lazily');
   assert.equal(await page.evaluate(() => window.lightboxLayoutReads), 0, 'initial enhancement performs no forced layout reads');
@@ -128,8 +234,9 @@ try {
     const popupPromise = page.context().waitForEvent('page');
     await first.click(options);
     const popup = await popupPromise;
-    await popup.waitForLoadState('domcontentloaded');
-    assert.equal(new URL(popup.url()).pathname, '/images/one.jpg', `${label} keeps native link behavior`);
+    // A new tab can report its initial about:blank first on a busy machine; wait for the link target.
+    await popup.waitForURL(url => url.pathname === '/images/one.jpg').catch(() => {});
+    assert.equal(new URL(popup.url()).pathname, '/images/one.jpg', `${label} keeps native link behavior (tab at ${popup.url()})`);
     assert.equal(await page.getByRole('dialog').count(), 0, `${label} does not create the lightbox`);
     await popup.close();
   }
@@ -145,22 +252,24 @@ try {
   assert.equal(await dialog.getByRole('img', { name: 'Первая карта' }).getAttribute('fetchpriority'), 'high');
 	assert.equal(await dialog.getByRole('img', { name: 'Первая карта' }).getAttribute('draggable'), 'false');
 	assert.equal(await dialog.locator('.hs-lightbox__stage').evaluate(element => getComputedStyle(element).userSelect), 'none');
-  await dialog.locator('.hs-lightbox__image.is-ready').waitFor();
+  await settle();
   const appearance = await dialog.evaluate(element => {
     const image = getComputedStyle(element.querySelector('.hs-lightbox__image'));
     return {
       backdrop: getComputedStyle(element, '::backdrop').backgroundColor,
+      backdropFilter: getComputedStyle(element, '::backdrop').backdropFilter,
       surface: getComputedStyle(element.querySelector('.hs-lightbox__surface')).backgroundColor,
       border: image.borderTopWidth,
+      radius: image.borderTopLeftRadius,
       shadow: image.boxShadow,
-      animation: image.animationName,
     };
   });
-  assert.equal(appearance.backdrop, 'rgba(12, 20, 26, 0.38)', 'gentle dimming keeps the page visible behind the enlarged image');
+  assert.equal(appearance.backdrop, 'rgba(10, 18, 24, 0.48)', 'gentle dimming keeps the page visible behind the enlarged image');
+  assert.match(appearance.backdropFilter, /^blur\(6px\)$/, 'and softly blurred');
   assert.equal(appearance.surface, 'rgba(0, 0, 0, 0)', 'viewer adds no panel background');
   assert.equal(appearance.border, '0px', 'image has no decorative frame');
+  assert.equal(appearance.radius, '0px', 'a picture the article does not frame keeps square corners');
   assert.equal(appearance.shadow, 'none', 'transparent image has no rectangular shadow');
-  assert.equal(appearance.animation, 'hs-lightbox-image-enter', 'opening uses a gentle zoom animation');
   assert.equal(await page.evaluate(() => window.lightboxPreloadAllocations), 1, 'a two-image gallery preloads its one neighbour once');
   assert.equal(await dialog.getByText('1 из 2').isVisible(), true);
   assert.equal(await dialog.getByText('Первая карта', { exact: true }).last().isVisible(), true);
@@ -301,6 +410,7 @@ try {
   await page.setViewportSize({ width: 320, height: 640 });
   await first.click();
   await dialog.waitFor({ state: 'visible' });
+  await settle();
   for (const viewport of [
     { width: 320, height: 640 },
     { width: 390, height: 844 },
@@ -344,6 +454,7 @@ try {
 
   await page.locator('#long-caption-link').click();
   await dialog.waitFor({ state: 'visible' });
+  await settle();
   for (const viewport of [
     { width: 320, height: 640 },
     { width: 768, height: 512 },
@@ -371,13 +482,251 @@ try {
     assert.ok(geometry.scrollHeight > geometry.clientHeight, `long portrait caption remains scrollable at ${viewport.width}x${viewport.height}`);
   }
   await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
   assert.deepEqual(pageErrors, []);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await first.click();
-  await dialog.locator('.hs-lightbox__image.is-ready').waitFor();
-  assert.equal(await dialog.locator('.hs-lightbox__image').evaluate(element => getComputedStyle(element).animationName), 'none', 'reduced-motion preference removes the zoom animation');
+
+  // Opening: the picture zooms from its exact place and size on the page (FLIP, transform only)
+  // while the backdrop fades in; the first painted frame is never the enlarged picture.
+  const framed = page.locator('#framed-link img');
+  await framed.scrollIntoViewIfNeeded();
+  // Decoding a large photo takes a few frames: the picture must not show at its final size meanwhile.
+  await page.evaluate(() => {
+    const decode = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = function () {
+      return new Promise(resolve => setTimeout(resolve, 120)).then(() => decode.call(this));
+    };
+    window.restoreImageDecode = () => { HTMLImageElement.prototype.decode = decode; };
+  });
+  await recordFrames('#framed-link img');
+  await framed.click();
+  await settle();
+  await page.evaluate(() => window.restoreImageDecode());
+  const framedOnPage = await framed.evaluate(element => element.getBoundingClientRect().toJSON());
+  let frames = await recordedFrames();
+  const firstShown = frames.find(frame => frame.ready);
+  assert.notEqual(firstShown.transform, 'none', 'the first frame of the shown picture is transformed onto the page picture');
+  assert.ok(near(firstShown.image, framedOnPage, 2), `the zoom starts exactly over the page picture: ${JSON.stringify({ first: firstShown.image, page: framedOnPage })}`);
+  assert.ok(firstShown.image.width < framedOnPage.width + 2 && firstShown.image.width < 500, 'the zoom starts at the page size, not the enlarged size');
+  assert.match(firstShown.willChange, /transform/, 'the layer hint is set while the picture moves');
+  assert.ok(frames.filter(frame => frame.ready && frame.transform !== 'none').length >= 3, 'the zoom runs over several frames');
+  assert.ok(frames.find(frame => frame.open).backdrop < 0.5, 'the backdrop fades in with the zoom');
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('dialog.hs-lightbox'), '::backdrop').opacity === '1');
+  const framedView = await dialog.evaluate(element => {
+    const image = getComputedStyle(element.querySelector('.hs-lightbox__image'));
+    const caption = getComputedStyle(element.querySelector('.hs-lightbox__caption'));
+    return {
+      transform: image.transform,
+      willChange: image.willChange,
+      radius: image.borderTopLeftRadius,
+      shadow: image.boxShadow,
+      width: element.querySelector('.hs-lightbox__image').getBoundingClientRect().width,
+      captionFont: caption.fontFamily,
+      captionWeight: caption.fontWeight,
+      captionColor: caption.color,
+      captionHalo: caption.textShadow,
+      captionBackground: caption.backgroundColor,
+      captionBorder: caption.borderTopWidth,
+    };
+  });
+  assert.equal(framedView.transform, 'none', 'the zoom settles');
+  assert.equal(framedView.willChange, 'auto', 'the layer hint is dropped once the picture stops');
+  assert.ok(framedView.width > framedOnPage.width * 1.5, 'the picture ends enlarged');
+  assert.equal(framedView.radius, '6px', 'a framed article picture keeps its 6px corners');
+  assert.match(framedView.shadow, /rgba\(0, 0, 0/, 'and gets a soft deep shadow');
+  assert.match(framedView.captionFont, /Open Sans/, 'the caption uses the site font');
+  assert.equal(framedView.captionWeight, '700', 'bold, like the caption on article pictures');
+  assert.equal(framedView.captionColor, 'rgba(255, 255, 255, 0.92)');
+  assert.notEqual(framedView.captionHalo, 'none', 'with the dark halo of the article caption');
+  assert.equal(framedView.captionBackground, 'rgba(0, 0, 0, 0)', 'and no box around it');
+  assert.equal(framedView.captionBorder, '0px');
+  if (process.env.LIGHTBOX_FRAMED_SCREENSHOT) await page.screenshot({ path: process.env.LIGHTBOX_FRAMED_SCREENSHOT });
+
+  // Closing plays the zoom back onto the page picture; the page copy comes back only when it lands,
+  // and focus returns to the opener.
+  await recordFrames('#framed-link img');
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
+  frames = await recordedFrames();
+  const closingFrames = frames.filter(frame => frame.open);
+  assert.ok(closingFrames.filter(frame => frame.transform !== 'none').length >= 3, 'closing plays the zoom in reverse');
+  assert.ok(closingFrames.every(frame => frame.pageHidden), 'the page copy stays hidden while the picture flies back');
+  assert.ok(near(closingFrames.at(-1).image, framedOnPage, 8), `the picture lands on its page copy: ${JSON.stringify({ last: closingFrames.at(-1).image, page: framedOnPage })}`);
+  assert.equal(await framed.evaluate(element => getComputedStyle(element).visibility), 'visible', 'the page copy is visible again after the close animation');
+  assert.equal(await page.locator('#framed-link').evaluate(element => document.activeElement === element), true, 'closing restores focus to the opener');
+  assert.equal(await page.locator('html').getAttribute('data-hs-lightbox-open'), null);
+
+  // A page copy that is now out of view: the picture fades and shrinks a little instead of flying off-screen.
+  await framed.click();
+  await settle();
+  await framed.evaluate(element => { element.style.transform = 'translateY(-4000px)'; });
+  await recordFrames('#framed-link img');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  frames = (await recordedFrames()).filter(frame => frame.open && frame.ready);
+  assert.ok(frames.some(frame => frame.opacity < 0.9), 'a page picture out of view: the picture fades out');
+  assert.ok(frames.every(frame => frame.image.y > -100 && frame.image.width > 300), `and stays in place: ${JSON.stringify(frames.map(frame => frame.image.y))}`);
+  await framed.evaluate(element => element.style.removeProperty('transform'));
+
+  // Previous/next: a short crossfade with a slide; the viewer, its stage and controls never change size or place,
+  // the outgoing picture stays where it was and the next one is laid out at its final size from its first frame.
+  await first.click();
+  await settle();
+  const outgoing = await dialog.locator('.hs-lightbox__image').evaluate(element => element.getBoundingClientRect().toJSON());
+  await recordFrames();
+  await page.keyboard.press('ArrowRight');
+  await dialog.getByText('2 из 2').waitFor();
+  await settle();
+  const incomingFinal = await dialog.locator('.hs-lightbox__image').evaluate(element => element.getBoundingClientRect().toJSON());
+  frames = (await recordedFrames()).filter(frame => frame.open);
+  assert.equal(new Set(frames.map(frame => frame.layout.join('|'))).size, 1, `the dialog keeps its size and place while the picture changes: ${[...new Set(frames.map(frame => frame.layout.join('|')))].join(' / ')}`);
+  const ghostFrames = frames.filter(frame => frame.ghost);
+  assert.ok(ghostFrames.length >= 2, 'the outgoing picture fades out over several frames');
+  assert.ok(near(ghostFrames[0].ghost.rect, outgoing, 1), 'the outgoing picture starts where it was');
+  assert.ok(ghostFrames.at(-1).ghost.opacity < ghostFrames[0].ghost.opacity, 'and fades');
+  const incoming = frames.filter(frame => frame.ready && frame.source.endsWith('/images/two.webp'));
+  assert.ok(incoming[0].opacity < 0.5, 'the next picture fades in');
+  assert.ok(Math.abs(incoming[0].image.width - incomingFinal.width) < 1 && Math.abs(incoming[0].image.height - incomingFinal.height) < 1 && Math.abs(incoming[0].image.y - incomingFinal.y) < 1, `the next picture does not jump in size: ${JSON.stringify({ first: incoming[0].image, final: incomingFinal })}`);
+  assert.ok(Math.abs(incoming[0].image.x - incomingFinal.x) <= 25, 'it slides in by a short step only');
+  assert.ok(incoming.some(frame => frame.transform !== 'none'), 'with a short slide');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+
+  // Race guards. Escape while the picture is still decoding: it never zooms in or hides its page copy
+  // later, and the viewer closes promptly.
+  await page.evaluate(() => {
+    window.lightboxCloses = 0;
+    document.addEventListener('hs-lightbox:close', () => { window.lightboxCloses += 1; });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') window.lightboxEscapeAt ??= performance.now(); }, true);
+    document.querySelector('dialog.hs-lightbox').addEventListener('close', () => { window.lightboxClosedAt = performance.now(); });
+    const decode = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = function () {
+      return new Promise(resolve => setTimeout(resolve, 600)).then(() => decode.call(this));
+    };
+    window.restoreImageDecode = () => { HTMLImageElement.prototype.decode = decode; };
+  });
+  const resetRaceMarks = () => page.evaluate(() => { window.lightboxCloses = 0; window.lightboxEscapeAt = undefined; window.lightboxClosedAt = undefined; });
+  await resetRaceMarks();
+  await recordFrames('#framed-link img');
+  await framed.click();
+  await dialog.waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  await page.waitForTimeout(900);
+  await page.evaluate(() => window.restoreImageDecode());
+  const decodeRace = await page.evaluate(() => ({ closeTook: window.lightboxClosedAt - window.lightboxEscapeAt, closes: window.lightboxCloses }));
+  frames = await recordedFrames();
+  assert.ok(decodeRace.closeTook < 400, `Escape before the picture is decoded closes the viewer at once: ${decodeRace.closeTook} ms`);
+  assert.ok(frames.every(frame => !frame.pageHidden), 'the page copy is never hidden by a decode that finishes after closing');
+  assert.equal(await page.locator('[data-hs-lightbox-shown]').count(), 0);
+  assert.equal(await page.locator('.hs-lightbox__image.is-ready').count(), 0, 'the late decode does not show the picture');
+  assert.equal(decodeRace.closes, 1);
+  assert.equal(await page.locator('#framed-link').evaluate(element => document.activeElement === element), true, 'focus returns to the opener');
+
+  // Escape during the opening zoom (slowed down 4×): the picture turns back from where it is, without
+  // jumping to full size, and lands on the page copy; the page and focus are restored.
+  await page.evaluate(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (keyframes, options) {
+      return animate.call(this, keyframes, typeof options === 'number' ? options * 4 : { ...options, duration: options.duration * 4 });
+    };
+    window.restoreAnimate = () => { Element.prototype.animate = animate; };
+  });
+  await resetRaceMarks();
+  await recordFrames('#framed-link img');
+  await framed.click();
+  await page.waitForFunction(() => (document.querySelector('dialog.hs-lightbox[open] .hs-lightbox__image.is-ready')?.getAnimations()[0]?.currentTime ?? 0) > 150);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  await page.evaluate(() => window.restoreAnimate());
+  // Scrolling is locked while the viewer is open, so the page copy is where the picture had to land.
+  const framedNow = await framed.evaluate(element => element.getBoundingClientRect().toJSON());
+  frames = await recordedFrames();
+  const escapeAt = await page.evaluate(() => window.lightboxEscapeAt);
+  const zooming = frames.filter(frame => frame.open && frame.ready);
+  const lastBefore = zooming.filter(frame => frame.time < escapeAt).at(-1);
+  // The first frame after the key press may still be the opening zoom's next step.
+  const widthsAfter = zooming.filter(frame => frame.time > escapeAt).map(frame => Math.round(frame.image.width));
+  assert.notEqual(lastBefore.transform, 'none', 'Escape came during the opening zoom');
+  assert.ok(Math.max(...widthsAfter) < framedView.width - 20, `the picture turns back from where it is, never from full size (${Math.round(framedView.width)}): ${Math.round(lastBefore.image.width)} → ${widthsAfter.join(',')}`);
+  assert.ok(near(zooming.at(-1).image, framedNow, 8), `and lands on the page copy: ${JSON.stringify({ last: zooming.at(-1).image, page: framedNow })}`);
+  assert.equal(await page.locator('[data-hs-lightbox-shown]').count(), 0, 'no page picture stays marked as shown');
+  assert.equal(await framed.evaluate(element => getComputedStyle(element).visibility), 'visible', 'the page copy is visible again');
+  assert.equal(await page.locator('#framed-link').evaluate(element => document.activeElement === element), true, 'focus returns to the opener');
+
+  // An arrow key during the closing animation changes nothing: same counter, no crossfade copy.
+  await first.click();
+  await settle();
+  await recordFrames();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => !document.querySelector('dialog.hs-lightbox').open, null, { timeout: 2000 }).catch(() => {});
+  frames = await recordedFrames();
+  assert.ok(frames.every(frame => !frame.ghost), 'no crossfade copy appears while the viewer closes');
+  assert.equal(await page.locator('.hs-lightbox__counter').textContent(), '1 из 2', 'the counter does not change while the viewer closes');
+  assert.equal(await page.evaluate(() => document.querySelector('dialog.hs-lightbox').open), false, 'an arrow key while closing does not keep the viewer open');
+  assert.equal(await first.evaluate(element => document.activeElement === element), true);
+
+  // A second Escape or close click during the closing zoom changes nothing: the picture keeps shrinking
+  // onto the page copy, closing is announced once, and the page and focus are restored.
+  for (const how of ['double Escape', 'close button twice']) {
+    await framed.click();
+    await settle();
+    await resetRaceMarks();
+    await recordFrames('#framed-link img');
+    if (how === 'double Escape') {
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(90);
+      await page.keyboard.press('Escape');
+    } else {
+      const close = dialog.getByRole('button', { name: 'Закрыть' });
+      await close.click();
+      await page.waitForTimeout(90);
+      await close.click({ force: true }).catch(() => {});
+    }
+    await dialog.waitFor({ state: 'hidden' });
+    const pageCopy = await framed.evaluate(element => element.getBoundingClientRect().toJSON());
+    frames = (await recordedFrames()).filter(frame => frame.open && frame.ready);
+    const widths = frames.map(frame => Math.round(frame.image.width));
+    assert.ok(widths.every((width, index) => index === 0 || width <= widths[index - 1] + 1), `${how}: the picture keeps shrinking, it never restarts: ${widths.join(',')}`);
+    assert.equal(new Set(frames.flatMap(frame => frame.animations)).size, 1, `${how}: one closing motion, not restarted by the second request`);
+    assert.ok(near(frames.at(-1).image, pageCopy, 8), `${how}: it lands on the page copy: ${JSON.stringify({ last: frames.at(-1).image, page: pageCopy })}`);
+    assert.equal(await page.evaluate(() => window.lightboxCloses), 1, `${how}: closing is announced once`);
+    assert.equal(await framed.evaluate(element => getComputedStyle(element).visibility), 'visible', `${how}: the page copy is back`);
+    assert.equal(await page.locator('#framed-link').evaluate(element => document.activeElement === element), true, `${how}: focus returns to the opener`);
+    assert.equal(await page.locator('html').getAttribute('data-hs-lightbox-open'), null, `${how}: the page scrolls again`);
+  }
+
+  // Reduced transparency: the same dimming without the blur.
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }] });
+  await first.click();
+  await dialog.waitFor();
+  assert.deepEqual(await dialog.evaluate(element => {
+    const backdrop = getComputedStyle(element, '::backdrop');
+    return [backdrop.backgroundColor, backdrop.backdropFilter];
+  }), ['rgba(10, 18, 24, 0.48)', 'none'], 'reduced transparency keeps the dimming and drops the blur');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  await devtools.send('Emulation.setEmulatedMedia', { features: [] });
+  await devtools.detach();
+
+  // Reduced motion: no zoom, no slide, no fade: the viewer appears, changes and closes at once.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await recordFrames();
+  await first.click();
+  await dialog.locator('.hs-lightbox__image.is-ready').waitFor();
+  await page.waitForFunction(() => window.lightboxFrames.filter(frame => frame.ready).length >= 3);
+  frames = await recordedFrames();
+  assert.ok(frames.filter(frame => frame.ready).every(frame => frame.transform === 'none' && frame.opacity === 1), 'reduced motion: the picture appears without zoom');
+  assert.ok(frames.filter(frame => frame.open).every(frame => frame.backdrop === 1), 'reduced motion: the backdrop appears at once');
+  assert.equal(await dialog.locator('.hs-lightbox__image').evaluate(element => element.getAnimations().length), 0, 'reduced motion: no animation runs');
+  await page.keyboard.press('ArrowRight');
+  await dialog.getByText('2 из 2').waitFor();
+  assert.equal(await page.locator('.hs-lightbox__ghost').count(), 0, 'reduced motion: images change without a crossfade');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => document.querySelector('dialog.hs-lightbox').open), false, 'reduced motion: the viewer closes at once');
+  assert.equal(await first.evaluate(element => document.activeElement === element), true, 'reduced motion: focus returns to the opener');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
 
   // A [data-hs-lightbox-pair] trigger shows its images side by side and never joins gallery navigation.
   const pairLink = page.locator('#pair-link');
@@ -392,11 +741,13 @@ try {
   const captionBottom = await pairDialog.locator('.hs-lightbox__pair-caption').first().evaluate(element => element.getBoundingClientRect().bottom);
   assert.ok(pairLeft.y - captionBottom >= 0 && pairLeft.y - captionBottom <= 24, 'captions sit directly above their images');
   assert.match(await pairDialog.evaluate(element => getComputedStyle(element, '::backdrop').backdropFilter), /blur\(/, 'pair backdrop blurs the page behind');
+  assert.equal(await pairDialog.evaluate(element => getComputedStyle(element, '::backdrop').backgroundColor), 'rgba(8, 14, 18, 0.55)', 'a pair dims the page more than a single picture (0.48)');
   assert.equal(await pairDialog.locator('.hs-lightbox__pair-arrow[aria-hidden="true"]').count(), 1, 'one decorative arrow between the two cards');
   const pairArrow = await pairDialog.locator('.hs-lightbox__pair-arrow').evaluate(element => element.getBoundingClientRect().toJSON());
   assert.ok(pairArrow.x >= pairLeft.x + pairLeft.width - 1 && pairArrow.x + pairArrow.width <= pairRight.x + 1, 'arrow sits between the cards');
   assert.ok(Math.abs(pairArrow.y + pairArrow.height / 2 - (pairLeft.y + pairLeft.height / 2)) < 8, 'arrow is level with the middle of the cards');
   assert.equal(await pairDialog.locator('.hs-lightbox__nav').evaluateAll(list => list.every(button => getComputedStyle(button).display === 'none')), true, 'no gallery navigation in pair mode');
+  assert.equal(await pairDialog.locator('.hs-lightbox__pair').evaluate(element => getComputedStyle(element).transform), 'none', 'a pair fades in without moving');
   await page.keyboard.press('ArrowRight');
   assert.equal(await pairDialog.locator('.hs-lightbox__pair-image').count(), 2, 'arrow keys do nothing in pair mode');
   await page.keyboard.press('Escape');
@@ -406,12 +757,81 @@ try {
   assert.equal(pairShow.image, null, 'a pair announces no single page image');
   assert.equal(await page.locator('#pair-link img[data-hs-lightbox-trigger]').count(), 0, 'pair images are not enhanced as single-image triggers');
 
+  // CORS pictures (crossorigin on the page): the viewer, its preloads and pairs request them in the same
+  // mode, so each file is downloaded once; a page picture without the attribute stays without it.
+  await page.evaluate(base => window.addCdnImages(base), cdnOrigin);
+  await page.waitForFunction(() => [...document.querySelectorAll('#cdn-content img')].every(image => image.complete && image.naturalWidth > 0));
+  const cdnCount = path => cdnRequests.get(path) || 0;
+  const quiet = () => page.waitForTimeout(400);
+  assert.deepEqual(['/anim-1.png', '/anim-2.png', '/retried.png', '/thumb.png'].map(cdnCount), [1, 1, 1, 1], 'the page loads each CDN picture once');
+  const cdnOpener = page.locator('#cdn-one');
+  await cdnOpener.scrollIntoViewIfNeeded();
+  await cdnOpener.click();
+  await settle();
+  await quiet();
+  const shownImage = dialog.locator('.hs-lightbox__image');
+  assert.equal(cdnCount('/anim-1.png'), 1, 'opening a CORS picture does not download it again');
+  assert.equal(cdnCount('/anim-2.png'), 1, 'the preloaded neighbour reuses the page copy too');
+  assert.equal(await shownImage.getAttribute('crossorigin'), 'anonymous', 'the viewer copies the CORS mode of the page picture');
+  assert.equal(await dialog.locator('.hs-lightbox__original').getAttribute('href'), `${cdnOrigin}/anim-1.png`, '«Открыть оригинал» still links the file');
+  await page.keyboard.press('ArrowRight');
+  await dialog.getByText('2 из 4').waitFor();
+  await settle();
+  await quiet();
+  assert.equal(cdnCount('/anim-1.png') + cdnCount('/anim-2.png'), 2, 'the crossfade and the next picture download nothing again');
+  await page.keyboard.press('ArrowRight');
+  await dialog.getByText('3 из 4').waitFor();
+  await settle();
+  await quiet();
+  assert.equal(await shownImage.getAttribute('crossorigin'), null, 'a page picture whose CORS load failed is shown without CORS too');
+  assert.equal(cdnCount('/retried.png'), 1, 'and is not downloaded again');
+  await page.keyboard.press('ArrowRight');
+  await dialog.getByText('4 из 4').waitFor();
+  await page.waitForFunction(() => document.querySelector('dialog[open] .hs-lightbox__image.is-ready') || !document.querySelector('dialog[open] .hs-lightbox__error').hidden);
+  assert.equal(await dialog.locator('.hs-lightbox__error').isHidden(), true, 'a linked full-size file on a host without CORS still opens');
+  await settle();
+  assert.equal(await shownImage.getAttribute('crossorigin'), null, 'it loads once more as a plain image');
+  await quiet();
+  assert.equal(cdnCount('/retried.png'), 1, 'stepping from a plain picture to a CORS one does not fetch the plain one again');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  await page.locator('#cdn-pair').click();
+  const cdnPairDialog = page.getByRole('dialog', { name: 'Анимации до и после' });
+  await cdnPairDialog.waitFor();
+  await page.waitForFunction(() => [...document.querySelectorAll('.hs-lightbox__pair-image')].every(image => image.complete && image.naturalWidth > 0));
+  await quiet();
+  assert.deepEqual(await cdnPairDialog.locator('.hs-lightbox__pair-image').evaluateAll(list => list.map(image => image.getAttribute('crossorigin'))), ['anonymous', 'anonymous'], 'pair images copy the CORS mode one by one');
+  assert.deepEqual([cdnCount('/pair-a.png'), cdnCount('/pair-b.png')], [1, 1], 'a pair of CORS pictures downloads nothing again');
+  await page.keyboard.press('Escape');
+  await cdnPairDialog.waitFor({ state: 'hidden' });
+
+  // A gallery mixing CORS and plain pictures, back and forth: changing the viewer's mode never
+  // fetches the picture it is leaving in the other mode.
+  const mixOpener = page.locator('#mix-1');
+  await mixOpener.scrollIntoViewIfNeeded();
+  await mixOpener.click();
+  await settle();
+  for (const [key, counter] of [['ArrowRight', '2 из 3'], ['ArrowRight', '3 из 3'], ['ArrowLeft', '2 из 3'], ['ArrowLeft', '1 из 3'], ['ArrowLeft', '3 из 3'], ['ArrowRight', '1 из 3']]) {
+    await page.keyboard.press(key);
+    await dialog.getByText(counter).waitFor();
+    await settle();
+  }
+  await quiet();
+  assert.deepEqual(['/mix-1.png', '/mix-2.png', '/mix-3.png'].map(cdnCount), [1, 1, 1], 'moving between CORS and plain pictures downloads each once');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await phone.goto(origin);
   const phoneOpener = phone.locator('.wp-block-gallery a').first();
   await phoneOpener.tap();
   const phoneDialog = phone.getByRole('dialog', { name: 'Просмотр изображения' });
   await phoneDialog.getByText('1 из 2').waitFor();
+  assert.deepEqual(await phoneDialog.evaluate(element => {
+    const backdrop = getComputedStyle(element, '::backdrop');
+    return [backdrop.backgroundColor, backdrop.backdropFilter];
+  }), ['rgba(10, 18, 24, 0.48)', 'none'], 'phones keep the dimming without a full-screen blur');
+  assert.equal(await phoneDialog.locator('.hs-lightbox__counter').evaluate(element => getComputedStyle(element).backgroundColor), 'rgba(20, 38, 48, 0.82)', 'over unblurred page text the counter sits on the buttons\' navy');
   await phoneDialog.getByRole('button', { name: 'Следующее изображение' }).tap();
   await phoneDialog.getByText('2 из 2').waitFor();
   await phoneDialog.getByRole('button', { name: 'Закрыть' }).tap();
@@ -434,4 +854,5 @@ try {
 } finally {
   if (browser) await browser.close();
   await new Promise(resolve => server.close(resolve));
+  await new Promise(resolve => cdn.close(resolve));
 }

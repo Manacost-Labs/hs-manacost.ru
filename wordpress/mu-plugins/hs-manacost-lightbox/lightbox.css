@@ -17,13 +17,22 @@ img[data-hs-lightbox-shown="true"] {
   visibility: hidden;
 }
 
+/*
+ * Motion: lightbox.js zooms the picture from its place on the page (transform only) and gives the
+ * dialog .is-visible one style pass after it opens, so the backdrop and the controls fade in with
+ * the zoom (300 ms) and out with the closing zoom (fade-out 180 ms). Durations match lightbox.js.
+ */
 .hs-lightbox {
   --hs-lightbox-panel: #142630;
+  --hs-lightbox-control: rgba(20, 38, 48, 0.82);
   --hs-lightbox-text: #f3f5f6;
   --hs-lightbox-muted: #bdc9ce;
-  --hs-lightbox-accent: #d7b77a;
-  --hs-lightbox-border: rgba(216, 224, 228, 0.24);
-  --hs-lightbox-radius: 8px;
+  --hs-lightbox-accent: #e2ac40;
+  --hs-lightbox-border: rgba(216, 224, 228, 0.2);
+  --hs-lightbox-radius: 4px;
+  --hs-lightbox-font: var(--td_default_google_font_1, "Open Sans", "Open Sans Regular", sans-serif);
+  /* The halo of the caption written over article pictures (hs-article-image-frame). */
+  --hs-lightbox-halo: 0 0 2px rgba(0, 0, 0, 0.9), 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.75);
   position: fixed;
   inset: 0;
   width: 100vw;
@@ -43,8 +52,34 @@ img[data-hs-lightbox-shown="true"] {
   display: none;
 }
 
+/* Gentle dimming with a soft blur: the page stays in view; the caption carries its own dark halo. */
 .hs-lightbox::backdrop {
-  background: rgba(12, 20, 26, 0.38);
+  background: rgba(10, 18, 24, 0.48);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+
+.hs-lightbox.is-visible::backdrop {
+  opacity: 1;
+  transition-duration: 300ms;
+}
+
+.hs-lightbox__toolbar,
+.hs-lightbox__caption,
+.hs-lightbox__error,
+.hs-lightbox__pair {
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+
+.hs-lightbox.is-visible .hs-lightbox__toolbar,
+.hs-lightbox.is-visible .hs-lightbox__caption,
+.hs-lightbox.is-visible .hs-lightbox__error,
+.hs-lightbox.is-visible .hs-lightbox__pair {
+  opacity: 1;
+  transition-duration: 300ms;
 }
 
 .hs-lightbox__surface {
@@ -89,13 +124,11 @@ img[data-hs-lightbox-shown="true"] {
   align-items: center;
   min-height: 32px;
   margin-inline-end: auto;
-  padding: 5px 10px;
-  border: 1px solid var(--hs-lightbox-border);
-  border-radius: var(--hs-lightbox-radius);
-  color: var(--hs-lightbox-muted);
-  background: rgba(20, 38, 48, 0.9);
-  font: 600 13px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  letter-spacing: 0.02em;
+  padding-inline: 4px;
+  color: rgba(255, 255, 255, 0.9);
+  font: 700 14px/1.4 var(--hs-lightbox-font);
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--hs-lightbox-halo);
 }
 
 .hs-lightbox__counter:empty {
@@ -122,9 +155,11 @@ img[data-hs-lightbox-shown="true"] {
   border: 1px solid var(--hs-lightbox-border);
   border-radius: var(--hs-lightbox-radius);
   color: var(--hs-lightbox-text);
-  background: rgba(20, 38, 48, 0.82);
-  font: 650 14px/1 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  background: var(--hs-lightbox-control);
+  font: 600 14px/1 var(--hs-lightbox-font);
+  box-shadow: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
 .hs-lightbox__original {
@@ -141,7 +176,7 @@ img[data-hs-lightbox-shown="true"] {
   width: 18px;
   height: 18px;
   fill: none;
-  stroke: currentColor;
+  stroke: var(--hs-lightbox-accent);
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -202,7 +237,8 @@ img[data-hs-lightbox-shown="true"] {
   max-width: min(100%, 1600px);
   max-height: 100%;
   margin: 0;
-  overflow: hidden;
+  /* Not clipped: the picture's shadow shows in full and the zoom can start outside this box. */
+  overflow: visible;
   pointer-events: none;
 }
 
@@ -230,38 +266,45 @@ img[data-hs-lightbox-shown="true"] {
 
 .hs-lightbox__image.is-ready {
   opacity: 1;
-  animation: hs-lightbox-image-enter 220ms cubic-bezier(0.16, 0.8, 0.24, 1);
 }
 
-@keyframes hs-lightbox-image-enter {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.94);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+/* The outgoing picture while the next one comes in; outside the layout, so nothing moves. */
+.hs-lightbox__ghost {
+  position: absolute;
+  box-sizing: border-box;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  object-fit: contain;
+  pointer-events: none;
 }
 
+/* Opaque article pictures (.hs-img-full on the page) keep the frame's 6px corners, with a deeper, softer shadow. */
+.hs-lightbox__image.is-framed,
+.hs-lightbox__ghost.is-framed {
+  border-radius: 6px;
+  box-shadow: 5px 5px 18px rgba(0, 0, 0, 0.5), 0 18px 48px rgba(0, 0, 0, 0.45);
+}
+
+/* Written like the caption on article pictures: site font, bold white with a dark halo, no box. */
 .hs-lightbox__caption {
   box-sizing: border-box;
   width: fit-content;
-  min-width: min(100%, 320px);
   max-width: min(100%, 900px);
   flex: 0 0 auto;
   max-height: min(22vh, 160px);
   max-height: min(22dvh, 160px);
-  margin-block-start: 10px;
-  padding: 7px 12px;
-  border: 1px solid var(--hs-lightbox-border);
-  border-radius: var(--hs-lightbox-radius);
+  margin: 14px 0 0;
+  padding: 0 12px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  color: var(--hs-lightbox-muted);
-  background: rgba(20, 38, 48, 0.9);
-  font: 500 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.45) transparent;
+  color: rgba(255, 255, 255, 0.92);
+  font: 700 15px/20px var(--hs-lightbox-font);
   text-align: center;
+  text-shadow: var(--hs-lightbox-halo);
   overflow-wrap: anywhere;
 }
 
@@ -276,9 +319,20 @@ img[data-hs-lightbox-shown="true"] {
   border-radius: var(--hs-lightbox-radius);
   color: var(--hs-lightbox-text);
   background: var(--hs-lightbox-panel);
-  font: 600 14px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font: 600 14px/1.4 var(--hs-lightbox-font);
   transform: translate(-50%, -50%);
   white-space: nowrap;
+}
+
+/* A picture from the cache is shown before the loading note would flash. */
+.hs-lightbox__loading {
+  animation: hs-lightbox-fade-in 160ms ease-out 200ms both;
+}
+
+@keyframes hs-lightbox-fade-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .hs-lightbox__error {
@@ -297,8 +351,14 @@ img[data-hs-lightbox-shown="true"] {
   position: absolute;
   z-index: 2;
   inset-block-start: 50%;
+  opacity: 0;
   transform: translateY(-50%);
-  background: rgba(20, 38, 48, 0.9);
+  transition: opacity 180ms ease-out, background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.hs-lightbox.is-visible .hs-lightbox__nav {
+  opacity: 1;
+  transition-duration: 300ms, 120ms, 120ms, 120ms;
 }
 
 .hs-lightbox__previous {
@@ -314,7 +374,7 @@ img[data-hs-lightbox-shown="true"] {
   display: none;
 }
 
-/* Pair mode is a comparison: the page behind is dimmed and blurred so it does not compete with the cards. Gallery mode keeps its lighter dimming. */
+/* Pair mode is a comparison: the page behind is dimmed and blurred more so it does not compete with the cards. Gallery mode keeps its lighter dimming (0.48). */
 .hs-lightbox.is-pair::backdrop {
   background: rgba(8, 14, 18, 0.55);
   -webkit-backdrop-filter: blur(14px);
@@ -371,7 +431,7 @@ img[data-hs-lightbox-shown="true"] {
   border-radius: var(--hs-lightbox-radius);
   color: var(--hs-lightbox-text);
   background: rgba(20, 38, 48, 0.9);
-  font: 650 13px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font: 700 13px/1.4 var(--hs-lightbox-font);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -467,9 +527,10 @@ img[data-hs-lightbox-shown="true"] {
 
   .hs-lightbox__caption {
     max-height: 112px;
-    margin-block-start: 8px;
-    padding: 6px 8px;
-    font-size: 14px;
+    margin-block-start: 10px;
+    padding: 0 8px;
+    font-size: 13px;
+    line-height: 17px;
   }
 
   .hs-lightbox__nav {
@@ -504,11 +565,42 @@ img[data-hs-lightbox-shown="true"] {
   }
 }
 
+/*
+ * Phones and reduced transparency: the same dimming without the blur. A full-screen blur over an
+ * animated GIF repaints on every GIF frame, which phones pay for in battery and jank.
+ */
+@media (max-width: 600px), (prefers-reduced-transparency: reduce) {
+  .hs-lightbox::backdrop,
+  .hs-lightbox.is-pair::backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* Over unblurred page text the counter sits on the same flat navy as the buttons beside it. */
+  .hs-lightbox__counter {
+    padding-inline: 10px;
+    border-radius: var(--hs-lightbox-radius);
+    background: var(--hs-lightbox-control);
+  }
+}
+
+/* No zoom or slide (lightbox.js skips them too): the viewer appears and closes at once. */
 @media (prefers-reduced-motion: reduce) {
+  .hs-lightbox::backdrop,
+  .hs-lightbox.is-visible::backdrop,
+  .hs-lightbox__toolbar,
+  .hs-lightbox.is-visible .hs-lightbox__toolbar,
+  .hs-lightbox__caption,
+  .hs-lightbox.is-visible .hs-lightbox__caption,
+  .hs-lightbox__error,
+  .hs-lightbox.is-visible .hs-lightbox__error,
+  .hs-lightbox__pair,
+  .hs-lightbox.is-visible .hs-lightbox__pair,
+  .hs-lightbox__nav,
+  .hs-lightbox.is-visible .hs-lightbox__nav,
   .hs-lightbox__original,
   .hs-lightbox__control,
-  .hs-lightbox__image,
-  .hs-lightbox__image.is-ready {
+  .hs-lightbox__loading {
     transition: none;
     animation: none;
   }
