@@ -91,6 +91,13 @@ class LegacyShortcodesRemovedTests(unittest.TestCase):
         self.assertIn(".hs-archetype-page", css)
         self.assertIn(".hs-archetype-row__mode", css)
 
+    def test_shortcode_gallery_catalog_omits_removed_tags(self) -> None:
+        catalog = (ROOT / "wordpress/plugins/manacost-shortcodes/gallery/catalog.json").read_text(encoding="utf-8")
+        for removed in ("hs_deck_archetypes", "hs_meta_scatter_chart", "hs_meta_scatter_standard", "hs_meta_scatter_wild"):
+            self.assertNotIn(f'"{removed}"', catalog)
+        self.assertIn('"hs_vs_radar_chart"', catalog)
+        self.assertIn('"hs_vs_radar_index"', catalog)
+
 
 if __name__ == "__main__":
     unittest.main()

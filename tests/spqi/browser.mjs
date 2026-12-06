@@ -169,11 +169,15 @@ try {
     await panel.locator('.spqi-lbt__status', { hasText: 'Добавлено в «Баннеры».' }).waitFor();
     check(true, 'Linked resized image is added to a custom section');
 
-    // An image that is not in the media library gets no button.
+    // An external / non-library HTTP image still gets the button and explains that saving imports it.
     await page.keyboard.press('Escape');
     await page.keyboard.press('ArrowRight');
     await lightbox(page).locator('.hs-lightbox__counter', { hasText: '3 из 3' }).waitFor();
-    check(await lightbox(page).locator('.spqi-lbt').isHidden(), 'No button for images outside the media library');
+    check(await lightbox(page).locator('.spqi-lbt').isVisible(), 'External HTTP image shows the SPQI button');
+    await toggle.click();
+    await panel.locator('.spqi-lbt__option').first().waitFor();
+    check(await panel.locator('.spqi-lbt__note', { hasText: 'будет сохранена в медиатеку' }).isVisible(), 'External image panel shows import notice');
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     await page.locator('dialog.hs-lightbox').waitFor({ state: 'hidden' });
     await admin.context.close();
