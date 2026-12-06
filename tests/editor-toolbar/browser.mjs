@@ -439,26 +439,45 @@ for (const width of [390, 1440]) {
     await page.locator('#wp-content-editor-container .mce-hs-game-icons-button button').click();
     const iconPanel = page.locator('.hs-game-icons');
     await iconPanel.waitFor();
-    assert.equal(await iconPanel.locator('.hs-game-icons__item').count(), 38, 'all game icons in the panel');
-    assert.deepEqual(await iconPanel.locator('.hs-game-icons__title').allTextContents(), ['Классы', 'Характеристики', 'Редкость', 'Поля сражений: таверна', 'Поля сражений: типы']);
+    assert.equal(await iconPanel.locator('.hs-game-icons__item').count(), 67, 'all game icons in the panel');
+    assert.deepEqual(await iconPanel.locator('.hs-game-icons__tab').allTextContents(), ['Оформление', 'Классы', 'Герои', 'Силы героев', 'Характеристики', 'Редкость', 'Поля сражений: таверна', 'Поля сражений: типы']);
+    // One group at a time: «Оформление» (screws, rivet, star, flame, arrow) first.
+    assert.equal(await iconPanel.locator('.hs-game-icons__item:visible').count(), 7, 'the first tab shows the ornaments');
+    assert.equal(await iconPanel.locator('[data-hs-icon="deco-screw"]').isVisible(), true, 'the screw is offered');
     const iconBox = await iconPanel.boundingBox();
     assert.ok(iconBox.x >= 0 && iconBox.x + iconBox.width <= width + 0.5, 'icon panel inside the viewport');
     await page.screenshot({ path: `${shots}/game-icons-${width}.png`, clip: { x: Math.max(0, iconBox.x - 8), y: Math.max(0, iconBox.y - 48), width: iconBox.width + 16, height: iconBox.height + 56 } });
+    await iconPanel.locator('.hs-game-icons__tab', { hasText: 'Классы' }).click();
+    assert.equal(await iconPanel.locator('.hs-game-icons__item:visible').count(), 12, '«Классы» shows twelve classes');
     await iconPanel.locator('[data-hs-icon="class-mage"]').click();
     await iconPanel.waitFor({ state: 'hidden' });
     const withIcon = await content();
     assert.match(withIcon, /<img [^>]*class="hs-inline-image hs-game-icon"[^>]*>/, 'game icon inserted inline');
     assert.match(withIcon, /<img [^>]*src="[^"]*\/hs-editor-toolbar\/game-icons\/class-mage\.webp"[^>]*alt="Маг"|<img [^>]*alt="Маг"[^>]*src="[^"]*\/hs-editor-toolbar\/game-icons\/class-mage\.webp"/, 'mage icon with its name');
-    const iconHeight = await page.frameLocator('#content_ifr').locator('img.hs-game-icon').evaluate(img => img.getBoundingClientRect().height / parseFloat(getComputedStyle(img.parentElement).fontSize));
+    const iconHeight = await page.frameLocator('#content_ifr').locator('img.hs-inline-image.hs-game-icon').evaluate(img => img.getBoundingClientRect().height / parseFloat(getComputedStyle(img.parentElement).fontSize));
     assert.ok(iconHeight > 0.8 && iconHeight < 1.2, `the icon is as tall as the text in the editor (${iconHeight})`);
+    // «Крупно слева»: a hero portrait at its own size, floated left like the VIP articles' portraits.
+    await page.locator('#wp-content-editor-container .mce-hs-game-icons-button button').click();
+    await iconPanel.waitFor();
+    assert.equal(await iconPanel.locator('.hs-game-icons__tab[aria-selected="true"]').textContent(), 'Классы', 'the panel reopens on the last tab');
+    await iconPanel.locator('.hs-game-icons__size-option', { hasText: 'Крупно слева' }).click();
+    await iconPanel.locator('.hs-game-icons__tab', { hasText: 'Герои' }).click();
+    await iconPanel.locator('[data-hs-icon="hero-mage"]').click();
+    await iconPanel.waitFor({ state: 'hidden' });
+    assert.match(await content(), /<img [^>]*class="alignleft hs-game-icon"[^>]*hero-mage\.webp[^>]*>|<img [^>]*hero-mage\.webp[^>]*class="alignleft hs-game-icon"[^>]*>/, 'hero portrait floated left');
+    const portrait = await page.frameLocator('#content_ifr').locator('img.alignleft.hs-game-icon').evaluate(img => ({ height: img.getBoundingClientRect().height, float: getComputedStyle(img).float }));
+    assert.ok(portrait.height > 40 && portrait.float === 'left', `portrait at its own size (${JSON.stringify(portrait)})`);
 
     // VIP: with nothing selected the dialog offers an empty lock; a selection goes under the lock as it is.
     await page.locator('#wp-content-editor-container .mce-hs-vip-button button').click();
-    const vip = page.locator('.mce-hs-vip-dialog');
+    const vip = page.locator('#svl-vip-dialog[open]');
     await vip.waitFor();
     assert.match(await vip.locator('.svl-vip-scope').textContent(), /Ничего не выделено/, 'empty selection explained');
-    assert.equal((await vip.locator('.mce-primary').textContent()).trim(), 'Вставить замок');
-    await vip.locator('.mce-btn:has-text("Отмена")').click();
+    assert.equal((await vip.locator('.svl-vip-submit').textContent()).trim(), 'Вставить замок');
+    // The dialog shows the lock as readers see it, rendered by the plugin with the site's styles.
+    await vip.frameLocator('iframe.svl-vip-preview').locator('.svl-wrapper').first().waitFor({ timeout: 20000 });
+    assert.equal(await vip.locator('iframe.svl-vip-preview').getAttribute('sandbox'), '', 'the preview runs no scripts');
+    await vip.getByRole('button', { name: 'Отмена', exact: true }).click();
     await vip.waitFor({ state: 'hidden' });
     await page.evaluate(() => {
       const editor = window.tinymce.get('content');
@@ -467,14 +486,37 @@ for (const width of [390, 1440]) {
     });
     await page.locator('#wp-content-editor-container .mce-hs-vip-button button').click();
     await vip.waitFor();
-    assert.match(await vip.locator('.svl-vip-scope').textContent(), /Под замок уйдёт выделенный фрагмент: .* символов, 1 картинка/, 'selection size explained');
-    assert.equal((await vip.locator('.mce-primary').textContent()).trim(), 'Закрыть выделенное');
-    await vip.locator('input.mce-textbox').first().fill('test-code');
+    assert.match(await vip.locator('.svl-vip-scope').textContent(), /Под замок уйдут выделенные абзацы целиком: 1 абзац, \d+ символ(а|ов)?, 2 картинки\./, 'selection size explained');
+    assert.equal((await vip.locator('.svl-vip-submit').textContent()).trim(), 'Закрыть выделенное');
+    await vip.locator('input[name="code"]').fill('test-code');
     // Quotes and brackets in the teaser must neither end the attribute nor close the tag.
-    await vip.locator('textarea.mce-textbox').first().fill('Колода "Wild" [гайд] /]');
-    await vip.locator('.mce-primary button').click();
+    await vip.locator('textarea[name="teaser"]').fill('Колода "Wild" [гайд] /]');
+    // A look from the plugin's themes: the preview follows the choice.
+    await vip.locator('select[name="theme"]').selectOption('dark');
+    await vip.frameLocator('iframe.svl-vip-preview').locator('.svl-theme-dark').first().waitFor({ timeout: 20000 });
+    await vip.locator('.svl-vip-submit').click();
     await vip.waitFor({ state: 'hidden' });
-    assert.match(await content(), /<p>\[vip_locker code="test-code" teaser="Колода \u201dWild\u201d \(гайд\) \/\)"\]<\/p>\s*<p>[\s\S]*Второй[\s\S]*class-mage\.webp[\s\S]*<\/p>\s*<p>\[\/vip_locker\]<\/p>/, 'the selected paragraph, icon included, under the lock');
+    assert.match(await content(), /<p>\[vip_locker code="test-code" theme="dark" teaser="Колода \u201dWild\u201d \(гайд\) \/\)"\]<\/p>\s*<p>[\s\S]*Второй[\s\S]*class-mage\.webp[\s\S]*<\/p>\s*<p>\[\/vip_locker\]<\/p>/, 'the selected paragraph, icon included, under the lock');
+    // With the cursor inside the lock, VIP edits that lock instead of adding another one.
+    await page.evaluate(() => {
+      const editor = window.tinymce.get('content');
+      const paragraph = [...editor.getBody().querySelectorAll('p')].find(node => node.textContent.includes('Второй'));
+      editor.selection.select(paragraph, true);
+      editor.selection.collapse(true);
+      editor.nodeChanged();
+    });
+    await page.locator('#wp-content-editor-container .mce-hs-vip-button button').click();
+    await vip.waitFor();
+    assert.equal((await vip.locator('#svl-vip-title').textContent()).trim(), 'VIP-замок: изменить', 'the dialog edits the lock');
+    assert.equal(await vip.locator('input[name="code"]').inputValue(), 'test-code', 'the lock code is prefilled');
+    assert.equal((await vip.locator('.svl-vip-submit').textContent()).trim(), 'Сохранить');
+    await vip.locator('input[name="code"]').fill('new-code');
+    await vip.locator('.svl-vip-submit').click();
+    await vip.waitFor({ state: 'hidden' });
+    const edited = await content();
+    assert.equal((edited.match(/\[vip_locker\b/g) || []).length, 1, 'still one lock');
+    assert.equal(await page.evaluate(() => window.tinymce.get('content').getBody().querySelectorAll('p p').length), 0, 'no paragraph nested in another');
+    assert.match(edited, /\[vip_locker code="new-code" theme="dark" teaser="Колода \u201dWild\u201d \(гайд\) \/\)"\]/, 'the lock keeps its look and teaser with the new code');
     await page.locator('#publish').click();
     await page.waitForURL(/message=1/);
     report.formatted = true;

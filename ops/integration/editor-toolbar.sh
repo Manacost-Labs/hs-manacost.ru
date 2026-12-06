@@ -46,7 +46,7 @@ post_id=$(python3 -c 'import json; print(json.load(open(".artifacts/editor-toolb
 format_id=$(python3 -c 'import json; print(json.load(open(".artifacts/editor-toolbar/fixture.json"))["format"])')
 "${compose[@]}" run --rm -T cli post get "$format_id" --field=post_content > .artifacts/editor-toolbar/formatted-content.txt
 # WordPress's own shortcode parser reads the VIP lock: code and teaser are attributes and the text stays inside.
-"${compose[@]}" run --rm -T cli eval "\$c = get_post( $format_id )->post_content; preg_match( '/' . get_shortcode_regex( array( 'vip_locker' ) ) . '/s', \$c, \$m ); \$a = shortcode_parse_atts( \$m[3] ?? '' ); echo wp_json_encode( array( 'code' => \$a['code'] ?? '', 'teaser' => \$a['teaser'] ?? '', 'closed' => str_contains( \$m[5] ?? '', 'Второй' ) && str_contains( \$m[5] ?? '', 'class-mage.webp' ) ), JSON_UNESCAPED_UNICODE );" > .artifacts/editor-toolbar/vip.json
+"${compose[@]}" run --rm -T cli eval "\$c = get_post( $format_id )->post_content; preg_match( '/' . get_shortcode_regex( array( 'vip_locker' ) ) . '/s', \$c, \$m ); \$a = shortcode_parse_atts( \$m[3] ?? '' ); echo wp_json_encode( array( 'code' => \$a['code'] ?? '', 'theme' => \$a['theme'] ?? '', 'teaser' => \$a['teaser'] ?? '', 'closed' => str_contains( \$m[5] ?? '', 'Второй' ) && str_contains( \$m[5] ?? '', 'class-mage.webp' ) ), JSON_UNESCAPED_UNICODE );" > .artifacts/editor-toolbar/vip.json
 # Browsers submit textarea line breaks as CRLF (HTML form encoding); the markup itself must not change.
 python3 - <<'PY'
 import json
@@ -58,7 +58,7 @@ if before != after:
     raise SystemExit(f"Saving the article changed post_content:\n{before!r}\n{after!r}")
 formatted = Path(".artifacts/editor-toolbar/formatted-content.txt").read_text()
 vip = json.loads(Path(".artifacts/editor-toolbar/vip.json").read_text())
-expected_vip = {"code": "test-code", "teaser": "Колода \u201dWild\u201d (гайд) /)", "closed": True}
+expected_vip = {"code": "new-code", "theme": "dark", "teaser": "Колода \u201dWild\u201d (гайд) /)", "closed": True}
 if vip != expected_vip:
     raise SystemExit(f"VIP lock not parsed as one shortcode around the text: {vip!r}")
 for name, pattern in {
@@ -67,7 +67,8 @@ for name, pattern in {
     "site colour": r"color: #00ab00",
     "subscript": r"<sub>абзац</sub>",
     "game icon": r'<img [^>]*class="hs-inline-image hs-game-icon"[^>]*>',
-    "VIP lock around the selection": r'\[vip_locker code="test-code" teaser="[^"]*"\]\s*(<p>)?[\s\S]*Второй[\s\S]*class-mage\.webp[\s\S]*\[/vip_locker\]',
+    "large hero portrait": r'<img [^>]*class="alignleft hs-game-icon"[^>]*>',
+    "VIP lock around the selection": r'\[vip_locker code="new-code" theme="dark" teaser="[^"]*"\]\s*(<p>)?[\s\S]*Второй[\s\S]*class-mage\.webp[\s\S]*\[/vip_locker\]',
 }.items():
     if not re.search(pattern, formatted, re.I):
         raise SystemExit(f"Selection toolbar result not saved ({name}):\n{formatted!r}")
