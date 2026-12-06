@@ -183,6 +183,11 @@ class Unified_HS_Admin_Dashboard {
      * the page title keep working.
      */
     public function hide_service_pages_from_menu() {
+        // «Главная» with its «Служебные страницы» block needs edit_hs_decks: a role that can open only
+        // a service page (statistics, logs, imports…) keeps those entries in the menu.
+        if (!current_user_can(Unified_HS_Capabilities::CAP_MANAGE_DECKS)) {
+            return;
+        }
         foreach (self::service_pages() as $page) {
             remove_submenu_page(self::MENU_SLUG, $page['slug']);
             // The deck-type pages are registered under the list screen, which has no menu of its own.

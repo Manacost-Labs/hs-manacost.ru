@@ -130,7 +130,11 @@ $WP --path="$STAGE" plugin list --name=members --fields=name,status         # in
 
 ### 5. Production: то же после автоматического продвижения
 
-Убедиться, что `Promote production` выложил этот commit (`hs_roles_version` = `1` на `$PROD`), повторить стоп-проверки шага 1 для `PROD` (результат обязан совпасть с базовой линией), затем повторить шаг 4 с `$PROD`, сравнив `H1`/`H2`. Кэш публичных страниц сбрасывать не нужно: роли на них не влияют.
+Убедиться, что `Promote production` выложил этот commit (`hs_roles_version` = `1` на `$PROD`), повторить стоп-проверки шага 1 для `PROD`, затем повторить шаг 4 с `$PROD`, сравнив `H1`/`H2`. Кэш публичных страниц сбрасывать не нужно: роли на них не влияют.
+
+С базовой линией сравниваются строки Members (шорткоды, мета, `members_settings`, `members_active_addons`, «Несколько ролей»). Строки прав после миграции другие, и это ожидаемо: `publish_hs_decks` — `administrator`, `author`, `hearthstone_author`; `import_hs_decks` — `administrator`; `hs_deck_publish_to_feed` — `administrator`, `editor`, `hearthstone_author`.
+
+**Выполнено 2026-12-06** (merge `9e9ed000`): миграция на staging и production — «Автор» с 14 правами, право ленты у трёх ролей выше; стоп-проверки совпали с базовой линией; Members отключён (`H1` = `H2` на обеих средах) и удалён (`wp plugin delete`); резервные копии — `/srv/backups/hs-manacost-roles-20261206-111422` (`SHA256SUMS` рядом); smoke staging и production — PASS.
 
 ### 6. Удалить файлы Members (после проверки шагов 4–5)
 
