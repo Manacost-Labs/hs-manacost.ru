@@ -54,17 +54,25 @@ if [[ "${HS_INTEGRATION_FIXTURES_ONLY:-0}" == "1" ]]; then
 fi
 
 # Tag pages use the rubric page design: header, a tab to the post's rubric, the list; «Популярные» is noindex.
+# Search meta: two posts filed under «Новости» make it the topic word of the tag, in the intro under the title
+# and in the IndexPilot variables registered on the real hook (IndexPilot itself is not installed here).
 # shellcheck disable=SC2016
-tag_post=$("${compose[@]}" run --rm cli eval '$c = get_term_by("slug", "integration-category", "category"); $id = wp_insert_post(array("post_title" => "Integration tag post", "post_status" => "publish", "post_category" => array((int) $c->term_id), "tags_input" => array("integration tag")), true); if (is_wp_error($id)) { throw new RuntimeException("Tag page fixture failed."); } echo (int) $id;')
+tag_fixture=$("${compose[@]}" run --rm cli eval '$c = get_term_by("slug", "integration-category", "category"); $news = get_term_by("slug", "novosti", "category"); $made = 0; if (! $news) { $r = wp_insert_term("Integration news", "category", array("slug" => "novosti")); if (is_wp_error($r)) { throw new RuntimeException("News rubric fixture failed."); } $made = (int) $r["term_id"]; $news = get_term($made, "category"); } $ids = array(); foreach (array("Integration tag post", "Integration tag news") as $title) { $id = wp_insert_post(array("post_title" => $title, "post_status" => "publish", "post_category" => array((int) $c->term_id, (int) $news->term_id), "tags_input" => array("integration tag")), true); if (is_wp_error($id)) { throw new RuntimeException("Tag page fixture failed."); } $ids[] = (int) $id; } echo implode(",", $ids), " ", $made;')
+read -r tag_posts tag_news_made <<<"$tag_fixture"
 tag_url="http://127.0.0.1:${WP_TEST_PORT:-8888}/tag/integration-tag/"
 tag_html=$(curl --fail --silent "$tag_url")
 for needle in '<h1 class="hs-cat-head__title">Integration tag</h1>' '<span aria-current="page">Тег «integration tag»</span>' \
-    "<a class=\"hs-cat-tab\" href=\"http://127.0.0.1:${WP_TEST_PORT:-8888}/category/integration-category/\">" '>Integration tag post</a>' 'data-hs-cat-list'; do
+    "<a class=\"hs-cat-tab\" href=\"http://127.0.0.1:${WP_TEST_PORT:-8888}/category/integration-category/\">" '>Integration tag post</a>' 'data-hs-cat-list' \
+    '<p class="hs-cat-head__desc">Новости по теме «integration tag» — все материалы Манакоста с этим тегом.</p>'; do
     grep -qF "$needle" <<<"$tag_html" || { echo "Tag page is missing: $needle" >&2; exit 1; }
 done
 grep -qF "<meta name='robots' content='noindex, follow' />" <<<"$(curl --fail --silent "${tag_url}?sort=popular")" \
     || { echo 'The popular order of a tag page is indexable' >&2; exit 1; }
-"${compose[@]}" run --rm cli eval "wp_delete_post($tag_post, true); \$t = get_term_by('slug', 'integration-tag', 'post_tag'); if (\$t) { wp_delete_term((int) \$t->term_id, 'post_tag'); }"
+# shellcheck disable=SC2016
+tag_meta=$("${compose[@]}" run --rm cli eval '$r = new class() { public $v = array(); public function register($n, $c) { $this->v[$n] = $c; } }; do_action("indexpilot_register_variables", $r); $t = get_term_by("slug", "integration-tag", "post_tag"); $ctx = (object) array("type" => "term", "subtype" => "post_tag", "object_id" => (int) $t->term_id, "page" => 1); echo ($r->v["hs_tag_topics"])($ctx), "|", ($r->v["hs_tag_summary"])($ctx), "|", implode(",", (array) apply_filters("indexpilot_robots", array("index", "follow"), $ctx));')
+grep -qE '^новости\|Integration tag: 2 материала на Манакосте — новости\. Последнее обновление — [0-9]{1,2} [^ ]+ [0-9]{4}\.\|index,follow$' <<<"$tag_meta" \
+    || { echo "Tag search meta is wrong: $tag_meta" >&2; exit 1; }
+"${compose[@]}" run --rm cli eval "foreach (array($tag_posts) as \$id) { wp_delete_post(\$id, true); } \$t = get_term_by('slug', 'integration-tag', 'post_tag'); if (\$t) { wp_delete_term((int) \$t->term_id, 'post_tag'); } if ($tag_news_made > 0) { wp_delete_term($tag_news_made, 'category'); }"
 printf 'Tag pages: OK\n'
 
 # Run the real native uploader, not media_handle_sideload or a mocked API.
