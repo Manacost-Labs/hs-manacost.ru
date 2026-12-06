@@ -209,6 +209,28 @@
     }
   }
 
+  function buildFallbacks(imageUrl, rawUrl) {
+    var list = [];
+    function push(url) {
+      if (url && url !== imageUrl && list.indexOf(url) === -1) {
+        list.push(url);
+      }
+    }
+    push(rawUrl);
+    var source = rawUrl || imageUrl;
+    var bgsMatch = /^https:\/\/art\.hearthstonejson\.com\/v1\/bgs\/latest\/ruRU\/256x\/([A-Za-z0-9_]+)\.png$/.exec(source);
+    if (bgsMatch) {
+      push('https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/' + bgsMatch[1] + '.png');
+      push('https://art.hearthstonejson.com/v1/256x/' + bgsMatch[1] + '.webp');
+    } else {
+      var renderMatch = /^https:\/\/art\.hearthstonejson\.com\/v1\/render\/latest\/ruRU\/256x\/([A-Za-z0-9_]+)\.png$/.exec(source);
+      if (renderMatch) {
+        push('https://art.hearthstonejson.com/v1/256x/' + renderMatch[1] + '.webp');
+      }
+    }
+    return list;
+  }
+
   function showTooltip(target, event) {
     var imageUrl = target.getAttribute('data-image');
     var rawUrl = target.getAttribute('data-image-raw');
@@ -233,6 +255,8 @@
       // картинка появится моментально.
       var isCached = loadedUrls[imageUrl];
       setLoading(!isCached);
+      var fallbacks = buildFallbacks(imageUrl, rawUrl);
+      var fallbackIndex = 0;
       tooltipImg.onload = function () {
         loadedUrls[imageUrl] = true;
         setLoading(false);
@@ -240,12 +264,13 @@
         debugLog('[hs-tooltip] image loaded');
       };
       tooltipImg.onerror = function () {
-        if (rawUrl && rawUrl !== imageUrl && !tooltipImg.getAttribute('data-fallback')) {
-          tooltipImg.setAttribute('data-fallback', '1');
-          tooltipImg.src = rawUrl;
-          debugLog('[hs-tooltip] proxy failed, trying raw image', {
-            proxy: imageUrl,
-            raw: rawUrl
+        if (fallbackIndex < fallbacks.length) {
+          var nextUrl = fallbacks[fallbackIndex++];
+          tooltipImg.setAttribute('data-fallback', String(fallbackIndex));
+          tooltipImg.src = nextUrl;
+          debugLog('[hs-tooltip] image failed, trying fallback', {
+            failed: imageUrl,
+            next: nextUrl
           });
           return;
         }

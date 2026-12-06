@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HS Smart Tooltip
  * Description: Adds Hearthstone card tooltips using a prebuilt dictionary.
- * Version: 1.2.0
+ * Version: 1.2.1
  * Requires at least: 5.9
  * Requires PHP: 8.0
  * Text Domain: hs-smart-tooltip
@@ -15,7 +15,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('HS_SMART_TOOLTIP_VERSION', '1.2.0');
+define('HS_SMART_TOOLTIP_VERSION', '1.2.1');
 define('HS_SMART_TOOLTIP_FRONTEND_SCRIPT', 'hs-tooltip-v115.js');
 
 const HS_TOOLTIP_CACHE_GROUP = 'hs_smart_tooltip';
@@ -39,6 +39,7 @@ const HS_TOOLTIP_UPLOAD_MAX_BYTES = 67108864; // 64 MiB
 const HS_TOOLTIP_SEARCH_LIMIT = 15;
 
 require_once __DIR__ . '/includes/auto-update.php';
+require_once __DIR__ . '/includes/bgs-images.php';
 
 /**
  * Build dictionary index for fast lookups.
@@ -910,7 +911,8 @@ function hs_smart_tooltip_handle_image_proxy(): void
         $raw_type = reset($raw_type);
     }
     $content_type = is_string($raw_type) ? strtolower(trim(explode(';', $raw_type)[0])) : '';
-    if (!in_array($content_type, HS_TOOLTIP_PROXY_ALLOWED_MIME, true)) {
+    $is_octet = in_array($content_type, ['application/octet-stream', 'binary/octet-stream', ''], true);
+    if (!$is_octet && !in_array($content_type, HS_TOOLTIP_PROXY_ALLOWED_MIME, true)) {
         status_header(415);
         exit;
     }
@@ -921,7 +923,15 @@ function hs_smart_tooltip_handle_image_proxy(): void
         exit;
     }
 
+    $detected_type = hs_smart_tooltip_detect_image_mime($body);
+    if ($detected_type === '' || !in_array($detected_type, HS_TOOLTIP_PROXY_ALLOWED_MIME, true)) {
+        status_header(415);
+        exit;
+    }
+    $content_type = $detected_type;
+
     header('Content-Type: ' . $content_type);
+    header('X-Content-Type-Options: nosniff');
     header('Cache-Control: public, max-age=2592000');
     header('X-HS-Tooltip-Cache: MISS');
     wp_cache_set(
@@ -1651,16 +1661,23 @@ function hs_smart_tooltip_get_bgs_client_catalog_url(): string
             }
             $tech = isset($entry['techLevel']) ? (int) $entry['techLevel'] : 0;
             $type = isset($entry['type']) && is_string($entry['type']) ? $entry['type'] : '';
+            if (hs_smart_tooltip_bgs_catalog_excluded($id, $name, $type)) {
+                continue;
+            }
             $key = mb_strtolower($name, 'UTF-8') . '|' . $tech . '|' . $type;
             if (isset($best[$key]) && mb_strlen($id, 'UTF-8') >= mb_strlen($best[$key]['id'], 'UTF-8')) {
                 continue;
             }
-            $best[$key] = [
+            $item = [
                 'id' => $id,
                 'name' => $name,
                 'tech' => $tech,
                 'type' => $type,
             ];
+            if (ctype_digit($id) && isset($entry['img']) && is_string($entry['img']) && $entry['img'] !== '') {
+                $item['img'] = $entry['img'];
+            }
+            $best[$key] = $item;
         }
 
         $encoded = wp_json_encode(array_values($best), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -1703,7 +1720,7 @@ function hs_smart_tooltip_get_bgs_search_catalog(): array
     $bundle = hs_smart_tooltip_get_bgs_dictionary();
     $by_id = $bundle['by_id'] ?? [];
     $mtime = (int) ($bundle['mtime'] ?? 0);
-    $cache_key = 'bgs_search_catalog_v3_' . $mtime;
+    $cache_key = 'bgs_search_catalog_v4_' . $mtime;
 
     $mem = wp_cache_get($cache_key, HS_TOOLTIP_CACHE_GROUP, false, $found);
     if ($found && is_array($mem)) {
@@ -1723,6 +1740,9 @@ function hs_smart_tooltip_get_bgs_search_catalog(): array
         }
         $tech = isset($entry['techLevel']) ? (int) $entry['techLevel'] : 0;
         $type = isset($entry['type']) && is_string($entry['type']) ? $entry['type'] : '';
+        if (hs_smart_tooltip_bgs_catalog_excluded($id, $name, $type)) {
+            continue;
+        }
         // Golden (_G) / token (_Gt) variants share name+tech+type — keep the shortest (base) id.
         $key = mb_strtolower($name, 'UTF-8') . '|' . $tech . '|' . $type;
         if (isset($best[$key]) && mb_strlen($id) >= mb_strlen($best[$key]['id'])) {
@@ -1872,7 +1892,9 @@ function hs_smart_tooltip_render_bgs_span(string $label_html, array $entry, stri
         return $label_html;
     }
     $raw_img = esc_url($entry['img']);
-    $img = hs_smart_tooltip_koloda_image_url($entry['img']) !== ''
+    $needs_proxy = hs_smart_tooltip_koloda_image_url($entry['img']) !== ''
+        || hs_smart_tooltip_cloudfront_image_url($entry['img']) !== '';
+    $img = $needs_proxy
         ? esc_url(hs_smart_tooltip_image_proxy_url($entry['img']))
         : $raw_img;
     $tier_html = '';
@@ -2038,12 +2060,21 @@ function hs_smart_tooltip_preserve_bgs_overrides(array $by_id): array
     $base = isset($uploads['baseurl']) && is_string($uploads['baseurl'])
         ? trailingslashit(set_url_scheme($uploads['baseurl'], 'https'))
         : '';
-    if ($base === '') {
-        return $by_id;
-    }
     foreach ($by_id as $id => $entry) {
         $img = $previous[$id]['img'] ?? '';
-        if (is_array($entry) && is_string($img) && str_starts_with(set_url_scheme($img, 'https'), $base)) {
+        if (!is_array($entry) || !is_string($img) || $img === '') {
+            continue;
+        }
+        if ($base !== '' && str_starts_with(set_url_scheme($img, 'https'), $base)) {
+            $by_id[$id]['img'] = $img;
+            continue;
+        }
+        // Keep a previously resolved Blizzard CloudFront hero portrait if Blizzard API was temporarily unreachable.
+        $current_img = is_string($entry['img'] ?? null) ? $entry['img'] : '';
+        if (($entry['type'] ?? '') === 'HERO'
+            && hs_smart_tooltip_cloudfront_image_url($current_img) === ''
+            && hs_smart_tooltip_cloudfront_image_url($img) !== ''
+        ) {
             $by_id[$id]['img'] = $img;
         }
     }
@@ -2078,6 +2109,7 @@ function hs_smart_tooltip_rebuild_bgs_dictionary(): array
     if (!is_array($cards)) {
         return ['ok' => false, 'count' => 0, 'message' => 'invalid JSON'];
     }
+    $blizzard_heroes = hs_smart_tooltip_fetch_blizzard_bg_hero_images();
     $keep_types = [
         'MINION' => true,
         'HERO' => true,
@@ -2106,9 +2138,10 @@ function hs_smart_tooltip_rebuild_bgs_dictionary(): array
             continue;
         }
         $tech = isset($c['techLevel']) ? (int) $c['techLevel'] : 0;
+        $dbf_id = isset($c['dbfId']) && is_int($c['dbfId']) ? $c['dbfId'] : 0;
         $rarity = $tech_to_rarity[$tech] ?? 'common';
         $by_id[$id] = [
-            'img' => HS_TOOLTIP_BGS_ART_BASE . $id . '.png',
+            'img' => hs_smart_tooltip_bgs_card_image_url($id, $type, $dbf_id, $blizzard_heroes),
             'rarity' => $rarity,
             'name' => $name,
             'type' => $type,
@@ -2118,6 +2151,7 @@ function hs_smart_tooltip_rebuild_bgs_dictionary(): array
     if (empty($by_id)) {
         return ['ok' => false, 'count' => 0, 'message' => 'no BG cards in API response'];
     }
+    $by_id = hs_smart_tooltip_resolve_bgs_golden_images($by_id);
     $by_id = hs_smart_tooltip_add_koloda_bgs_cards($by_id);
     if (is_wp_error($by_id)) {
         return ['ok' => false, 'count' => 0, 'message' => 'Koloda: ' . $by_id->get_error_code()];

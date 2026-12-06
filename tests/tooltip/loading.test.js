@@ -21,13 +21,16 @@ function loadScript(filename, hasObserver = true, options = {}) {
   const scope = { getElementsByClassName: () => targets };
   const eventTarget = { closest: selector => selector === '.hs-card-tooltip' ? null : scope };
   const window = { requestIdleCallback: callback => callbacks.push(callback), matchMedia: () => ({ matches: options.finePointer !== false }) };
-  function createElement() {
+  const created = [];
+  function createElement(tag) {
     const attributes = {};
-    return { style: {}, classList: { add() {}, remove() {} }, appendChild() {},
+    const node = { tag, style: {}, classList: { add() {}, remove() {} }, appendChild() {},
       setAttribute(key, value) { attributes[key] = value; },
       getAttribute: key => attributes[key], removeAttribute(key) { delete attributes[key]; },
       getBoundingClientRect: () => ({ width: 300, height: 400 }),
     };
+    created.push(node);
+    return node;
   }
   const context = {
     window,
@@ -54,7 +57,7 @@ function loadScript(filename, hasObserver = true, options = {}) {
   }
   runInNewContext(readFileSync(resolve(assets, filename), 'utf8'), context);
   callbacks.forEach(callback => callback());
-  return { requests, targets, observers, images, hover(index = 0) {
+  return { requests, targets, observers, images, created, hover(index = 0) {
     const target = targets[index];
     listeners.mouseover({ target: { closest: () => target }, clientX: 10, clientY: 10 });
   }, move(x = 150, y = 10, elapsed = 100) {
@@ -171,5 +174,20 @@ for (const filename of ['hs-tooltip.js', 'hs-tooltip-v115.js']) {
     assert.equal(reads, 20);
     move(140, 10, 50);
     assert.equal(reads, 40);
+  });
+
+  test(`${filename}: broken HSJSON bgs card falls back to render and square art without looping`, () => {
+    const { targets, created, hover } = loadScript(filename);
+    const bgsUrl = 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/256x/TB_BaconShop_HERO_29.png';
+    targets[0].getAttribute = attr => (attr === 'data-image' || attr === 'data-image-raw') ? bgsUrl : null;
+    hover(0);
+    const img = created.find(node => node.tag === 'img');
+    assert.equal(img.src, bgsUrl);
+    img.onerror();
+    assert.equal(img.src, 'https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/TB_BaconShop_HERO_29.png');
+    img.onerror();
+    assert.equal(img.src, 'https://art.hearthstonejson.com/v1/256x/TB_BaconShop_HERO_29.webp');
+    img.onerror();
+    assert.equal(img.src, 'https://art.hearthstonejson.com/v1/256x/TB_BaconShop_HERO_29.webp');
   });
 }

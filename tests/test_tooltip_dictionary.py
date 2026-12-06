@@ -76,6 +76,40 @@ class TooltipDictionaryTests(unittest.TestCase):
         self.assertEqual(dictionary["by_id"]["135876"]["name"], "Пустынная дуэлянтка")
         self.assertIn("BG36_MidGameEffect_000", dictionary["by_id"])
         self.assertEqual(dictionary["by_id"]["BG37_034"]["name"], "Геожрица Бездны")
+        self.assertIn("BG27_Anomaly_300", dictionary["by_id"])
+        self.assertIn("BG27_Anomaly_753", dictionary["by_id"])
+        self.assertIn("BGS_Treasures_036", dictionary["by_id"])
+
+    def test_shipped_bgs_heroes_and_catalog_have_working_image_urls(self):
+        dictionary = json.loads((ROOT / "wordpress/plugins/hs-tooltip/hs_bgs_dictionary.json").read_text())["by_id"]
+        catalog = json.loads((ROOT / "wordpress/plugins/hs-tooltip/assets/hs-tooltip-bgs-catalog.json").read_text())
+        # No BG hero may point at /v1/bgs/ (HearthstoneJSON returns 404 for all HERO ids there).
+        broken_heroes = [
+            cid for cid, entry in dictionary.items()
+            if entry.get("type") == "HERO" and "/v1/bgs/" in entry.get("img", "")
+        ]
+        self.assertEqual(broken_heroes, [])
+        for hero_id in ("TB_BaconShop_HERO_29", "BG31_HERO_802", "BG37_HERO_301"):
+            self.assertTrue(
+                dictionary[hero_id]["img"].startswith("https://d15f34w2p8l1cc.cloudfront.net/hearthstone/"),
+                f"{hero_id} should use Blizzard CloudFront portrait",
+            )
+        # Golden copies inherit their base card's image.
+        self.assertEqual(dictionary["BG19_010_G"]["img"], dictionary["BG19_010"]["img"])
+        # Editor catalog must not leak [DNT] stubs or broken golden minion duplicates.
+        self.assertFalse(any("[DNT]" in item["name"] for item in catalog))
+        self.assertFalse(any(item["type"] != "HERO" and str(item["id"]).endswith("_G") for item in catalog))
+
+    def test_cloudfront_octet_stream_proxy_and_non_image_rejection(self):
+        cf_url = "https://d15f34w2p8l1cc.cloudfront.net/hearthstone/" + "ab" * 32 + ".png"
+        ok = subprocess.run(["php", "tests/fixtures/tooltip-dictionary.php", "proxy", cf_url],
+                            cwd=ROOT, capture_output=True, timeout=20)
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        self.assertTrue(ok.stdout.startswith(b"\x89PNG"))
+        bad = subprocess.run(["php", "tests/fixtures/tooltip-dictionary.php", "proxy_bogus", cf_url],
+                             cwd=ROOT, capture_output=True, timeout=20)
+        self.assertEqual(bad.returncode, 0, bad.stderr)
+        self.assertEqual(bad.stdout, b"")
 
     def test_bg_markers_before_card_names(self):
         result = subprocess.run(["php", "tests/fixtures/tooltip-bg-markers.php"], cwd=ROOT, capture_output=True, text=True, timeout=30)

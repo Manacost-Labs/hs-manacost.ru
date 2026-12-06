@@ -54,8 +54,25 @@ function check($ok, $message) { if (!$ok) { throw new RuntimeException($message)
 function wp_safe_remote_get($url, $args) {
     $GLOBALS['http_calls'][] = $url;
     if ($GLOBALS['scenario'] === 'proxy') {
-        check($args['redirection'] === 0, 'Koloda proxy must not follow redirects');
-        return ['response' => ['code' => 200], 'headers' => ['content-type' => 'image/png'], 'body' => base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1cAAAAASUVORK5CYII=')];
+        if (str_contains($url, 'api.kolodahearthstone.com')) {
+            check($args['redirection'] === 0, 'Koloda proxy must not follow redirects');
+        }
+        $type = str_contains($url, 'd15f34w2p8l1cc.cloudfront.net') ? 'application/octet-stream' : 'image/png';
+        return ['response' => ['code' => 200], 'headers' => ['content-type' => $type], 'body' => base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1cAAAAASUVORK5CYII=')];
+    }
+    if ($GLOBALS['scenario'] === 'proxy_bogus') {
+        return ['response' => ['code' => 200], 'headers' => ['content-type' => 'application/octet-stream'], 'body' => '<html>not a png</html>'];
+    }
+    if (str_contains($url, 'hearthstone.blizzard.com')) {
+        if ($GLOBALS['scenario'] === 'dbf') {
+            return new WP_Error('http_request_failed');
+        }
+        $cf = 'https://d15f34w2p8l1cc.cloudfront.net/hearthstone/' . str_repeat('ab', 32) . '.png';
+        return [
+            'response' => ['code' => 200],
+            'headers' => ['content-type' => 'application/json'],
+            'body' => json_encode(['cards' => [['id' => 65115, 'battlegrounds' => ['image' => $cf]]], 'pageCount' => 1]),
+        ];
     }
     if (str_contains($url, 'api.hearthstonejson.com')) {
         return ['response' => ['code' => 200], 'body' => json_encode(str_contains($url, 'cards.collectible.json') ? array_values(array_filter($GLOBALS['hsjson'], fn($card) => !empty($card['collectible']))) : $GLOBALS['hsjson'])];
@@ -130,11 +147,13 @@ if ($scenario === 'tokens') {
 require $root . '/wordpress/mu-plugins/manacost-koloda-api.php';
 require $temp . '/hs-smart-tooltip.php';
 check($http_calls === [], 'Loading must not fetch remote cards');
-if ($scenario === 'proxy' || $scenario === 'proxy_reject') {
+if ($scenario === 'proxy' || $scenario === 'proxy_reject' || $scenario === 'proxy_bogus') {
     $_GET['hs_tooltip_img'] = $argv[2];
     register_shutdown_function(function () use ($scenario) {
-        check(count($GLOBALS['http_calls']) === ($scenario === 'proxy' ? 1 : 0), 'Only approved image URLs can reach HTTP');
-        check(($GLOBALS['status'] ?? 200) === ($scenario === 'proxy' ? 200 : 403), 'Proxy returns expected status');
+        $expected_calls = $scenario === 'proxy_reject' ? 0 : 1;
+        $expected_status = $scenario === 'proxy' ? 200 : ($scenario === 'proxy_bogus' ? 415 : 403);
+        check(count($GLOBALS['http_calls']) === $expected_calls, 'Only approved image URLs can reach HTTP');
+        check(($GLOBALS['status'] ?? 200) === $expected_status, 'Proxy returns expected status');
     });
     hs_smart_tooltip_handle_image_proxy();
     throw new RuntimeException('Image proxy must handle the request');
@@ -150,7 +169,9 @@ function verify_bg(): string {
     $hsjson = [];
     foreach ($bg_old['by_id'] as $id => $entry) {
         if ($id === 'BGTEST_RETIRED') { continue; }
-        $hsjson[] = ['collectible' => true, 'id' => (string) $id, 'name' => $entry['name'], 'set' => 'BATTLEGROUNDS', 'type' => $entry['type'], 'techLevel' => $entry['techLevel']];
+        $card = ['collectible' => true, 'id' => (string) $id, 'name' => $entry['name'], 'set' => 'BATTLEGROUNDS', 'type' => $entry['type'], 'techLevel' => $entry['techLevel']];
+        if ((string) $id === 'TB_BaconShop_HERO_29') { $card['dbfId'] = 65115; }
+        $hsjson[] = $card;
     }
     $result = hs_smart_tooltip_rebuild_bgs_dictionary();
     if ($scenario === 'dbf') {
@@ -159,6 +180,7 @@ function verify_bg(): string {
         check(($dict['by_id']['135876']['name'] ?? '') === 'Пустынная дуэлянтка', 'A «blizzard:<dbf>» card is keyed by its dbf');
         check($dict['by_id']['135876']['img'] === $bg_rows[1]['images']['card'], 'A dbf-keyed card uses Koloda art');
         check($dict['by_id']['BG19_010'] === $bg_old['by_id']['BG19_010'], 'A site media image override survives the rebuild');
+        check($dict['by_id']['TB_BaconShop_HERO_29']['img'] === $bg_old['by_id']['TB_BaconShop_HERO_29']['img'], 'Blizzard hero portrait survives temporary Blizzard API outage');
         check(($dict['by_id']['BGTEST_RETIRED'] ?? null) === $bg_old['by_id']['BGTEST_RETIRED'], 'A card that left the sources stays for published posts');
         $results = hs_smart_tooltip_run_search(hs_smart_tooltip_get_bgs_search_catalog(), 'Пустынная дуэлянтка', 15);
         check(in_array('135876', array_column($results, 'id'), true), 'A dbf-keyed card appears in BG editor search');
@@ -177,6 +199,12 @@ function verify_bg(): string {
     $dict = json_decode(file_get_contents($temp . '/hs_bgs_dictionary.json'), true);
     check($dict['by_id']['BG19_010'] === $bg_old['by_id']['BG19_010'], 'Existing BG entry survives unchanged');
     check($dict['by_id']['BG36_111']['img'] === $bg_rows[0]['images']['card'], 'Sha uses Koloda image');
+    check(str_starts_with($dict['by_id']['TB_BaconShop_HERO_29']['img'], 'https://d15f34w2p8l1cc.cloudfront.net/hearthstone/'), 'Playable BG hero uses Blizzard CloudFront portrait');
+    check(str_starts_with($dict['by_id']['TB_BaconShop_HERO_29_SKIN_B']['img'], 'https://art.hearthstonejson.com/v1/256x/'), 'BG hero skin uses square art fallback');
+    check($dict['by_id']['BG19_010_G']['img'] === $dict['by_id']['BG19_010']['img'], 'Golden BG minion inherits working base image');
+    check(str_starts_with($dict['by_id']['TB_BaconUps_135']['img'], 'https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/'), 'Legacy TB_BaconUps card uses render endpoint');
+    $hero_html = hs_smart_tooltip_bgs_shortcode(['id' => 'TB_BaconShop_HERO_29'], "К'Тун");
+    check(str_contains($hero_html, 'hs-bg-mark--hero') && str_contains($hero_html, 'hs_tooltip_img='), 'BG hero tooltip proxies CloudFront portrait');
     $calls = count($http_calls);
     $results = hs_smart_tooltip_run_search(hs_smart_tooltip_get_bgs_search_catalog(), 'Ша Страха', 15);
     check(in_array('BG36_111', array_column($results, 'id'), true), 'Sha appears in BG editor search');

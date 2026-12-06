@@ -257,8 +257,9 @@ def build_main(cards: list[dict[str, Any]]) -> dict[str, Any]:
     return {"by_id": by_id, "by_name": by_name}
 
 
-def build_bgs(cards: list[dict[str, Any]]) -> dict[str, Any]:
+def build_bgs(cards: list[dict[str, Any]], blizzard_heroes: dict[int, str] | None = None) -> dict[str, Any]:
     print("[3/4] Building BG dictionary...")
+    heroes_map = blizzard_heroes or {}
     by_id: dict[str, dict[str, Any]] = {}
     bg = [
         c for c in cards
@@ -268,15 +269,28 @@ def build_bgs(cards: list[dict[str, Any]]) -> dict[str, Any]:
     ]
     for c in bg:
         cid = c["id"]
+        ctype = c.get("type", "")
         tech = int(c.get("techLevel") or 0)
+        dbf_id = int(c.get("dbfId") or 0)
         rarity = BG_TECH_TO_RARITY.get(tech, "common")
+        if ctype == "HERO":
+            img = heroes_map.get(dbf_id) or f"https://art.hearthstonejson.com/v1/256x/{cid}.webp"
+        elif cid.lower().startswith("tb_baconups_"):
+            img = f"https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/{cid}.png"
+        else:
+            img = ART_BG.format(id=cid)
         by_id[cid] = {
-            "img": ART_BG.format(id=cid),
+            "img": img,
             "rarity": rarity,
             "name": c["name"],
-            "type": c.get("type", ""),
+            "type": ctype,
             "techLevel": tech,
         }
+    for cid, entry in by_id.items():
+        if entry.get("type") != "HERO" and cid.endswith("_G"):
+            base = cid[:-2]
+            if base in by_id and by_id[base].get("img"):
+                entry["img"] = by_id[base]["img"]
     print(f"      {len(by_id)} BG entries")
     return {"by_id": by_id}
 
