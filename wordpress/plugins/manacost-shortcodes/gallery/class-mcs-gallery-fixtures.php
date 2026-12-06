@@ -477,22 +477,13 @@ final class MCS_Gallery_Fixtures {
 		foreach ( self::RESTRICTED_SU as $id ) {
 			$restricted[] = $prefix . $id;
 		}
-		// A restricted wrapper whose closing tag is gone (it closed after the lock, or never) restricts
-		// everything from its opening tag on. Checked before stripping: WordPress would take a lone
-		// opening tag for a self-closing shortcode and leave its text behind.
+		// Everything from the first restricted wrapper on (access, members, private, conditional…) is not
+		// public either, closed or not: pairing it here like WordPress would mean following its rules for
+		// nesting, case and HTML comments. Cutting may drop some public text after a closed wrapper;
+		// nothing restricted can come back.
 		$openers = implode( '|', array_map( static fn( string $tag ): string => preg_quote( $tag, '/' ), $restricted ) );
-		if ( preg_match_all( '/\[(' . $openers . ')(?![\w-])/i', $text, $found, PREG_OFFSET_CAPTURE ) ) {
-			foreach ( $found[1] as $index => $tag ) {
-				$at = (int) $found[0][ $index ][1];
-				if ( false === stripos( $text, '[/' . $tag[0] . ']', $at ) ) {
-					$text = substr( $text, 0, $at );
-					break;
-				}
-			}
-		}
-		$registered = array_values( array_filter( $restricted, 'shortcode_exists' ) );
-		if ( $registered ) {
-			$text = (string) preg_replace( '/' . get_shortcode_regex( $registered ) . '/s', '', $text );
+		if ( preg_match( '/\[(?:' . $openers . ')(?![\w-])/i', $text, $match, PREG_OFFSET_CAPTURE ) ) {
+			$text = substr( $text, 0, (int) $match[0][1] );
 		}
 		return $text;
 	}

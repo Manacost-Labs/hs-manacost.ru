@@ -242,6 +242,20 @@ $mcs_wrapped = wp_insert_post(
 			. "[vip_locker code=\"secret\"]Платное.[/vip_locker][/su_private]",
 	)
 );
+// A closed wrapper with a lone restricted tag inside, and a closing tag in another case: WordPress
+// pairing rules that a strip-and-pair approach would get wrong. The deck codes must stay hidden.
+$mcs_nested = wp_insert_post(
+	array(
+		'post_title'   => 'Обёртка с вложенным тегом',
+		'post_status'  => 'publish',
+		'post_author'  => $mcs_owner,
+		'post_content' => "Открыто.\n\n[su_private]Скрыто [hs_deck_copy code=\"AAECAZ8FNestedSecret\"] [access] ещё[/su_private] Открыто дальше.\n\n"
+			. "[su_private]Тоже [hs_deck_copy code=\"AAECAZ8FCaseSecret\"] [/SU_PRIVATE] скрыто[/su_private]",
+	)
+);
+$mcs_secrets['texts'][] = 'AAECAZ8FNestedSecret';
+$mcs_secrets['texts'][] = 'AAECAZ8FCaseSecret';
+
 // The deck code is the secret: post lists (tagDiv blocks) show the excerpt of this published post,
 // which strips shortcodes but keeps plain text, exactly as the public site does.
 $mcs_secrets['texts'][] = 'AAECAZ8FPrivateSecret';
