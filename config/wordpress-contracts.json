@@ -4425,7 +4425,7 @@
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/mu-plugins/hs-bg-games/embed.php",
-        "line": 24
+        "line": 23
       },
       {
         "name": "hs_card",
@@ -4630,7 +4630,7 @@
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/mu-plugins/hs-bg-games/embed.php",
-        "line": 26
+        "line": 25
       },
       {
         "name": "wp_ajax_hs_card_changes",
@@ -6604,6 +6604,27 @@
         "api": "current_user_can",
         "file": "wordpress/plugins/manacost-shortcodes/includes/shortcodes/private.php",
         "line": 31
+      },
+      {
+        "name": "read",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-bg-games/embed.php",
+        "line": 80
+      },
+      {
+        "name": "read",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-roles/author-scope.php",
+        "line": 104
+      },
+      {
+        "name": "read_post",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-roles/author-scope.php",
+        "line": 128
       },
       {
         "name": "read_post",

@@ -61,6 +61,23 @@ $article = wp_insert_post(
 	)
 );
 
+$author_password = wp_generate_password( 24, false );
+$existing_author = get_user_by( 'login', 'bg-games-author' );
+$author_id       = wp_insert_user(
+	array(
+		'ID'         => $existing_author ? $existing_author->ID : 0,
+		'user_login' => 'bg-games-author',
+		'user_pass'  => $author_password,
+		'role'       => 'author',
+	)
+);
+if ( is_wp_error( $author_id ) ) {
+	throw new RuntimeException( $author_id->get_error_message() );
+}
+wp_set_password( $author_password, (int) $author_id );
+// An author workspace without post editing still may copy a public game shortcode.
+( new WP_User( $author_id ) )->add_cap( 'edit_posts', false );
+
 echo wp_json_encode(
 	array(
 		'games' => count( array_filter( $games ) ),
@@ -68,5 +85,6 @@ echo wp_json_encode(
 		'pirates' => count( array_filter( $games, static fn( array $game ): bool => 'PIRATE' === $game['tribe'] ) ),
 		'url'   => HS_BG_Games_Page::url(),
 		'article' => get_permalink( $article ),
+		'author_password' => $author_password,
 	)
 );

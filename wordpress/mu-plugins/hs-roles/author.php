@@ -38,7 +38,10 @@ final class HS_Roles_Author {
 	private const SCREENS = array( 'edit.php', 'post-new.php', 'post.php', 'upload.php', 'media-new.php', 'async-upload.php', 'media-upload.php', 'profile.php', 'revision.php', 'admin.php', 'admin-post.php' );
 
 	/** Plugin pages (admin.php?page=…) the author may open. */
-	private const PAGES = array( 'shortcodes-ultimate' );
+	public const SOURCE_PAGE = 'hs-author-source';
+
+	/** Admin pages available in the author workspace. */
+	private const PAGES = array( 'shortcodes-ultimate', self::SOURCE_PAGE );
 
 	/** Deleting or moderating actions refused on any screen. */
 	private const DELETE_ACTIONS = array( 'trash', 'untrash', 'delete', 'delete_all', 'spam', 'unspam' );
@@ -58,6 +61,7 @@ final class HS_Roles_Author {
 	/** Hook registration. */
 	public static function register(): void {
 		add_filter( 'map_meta_cap', array( self::class, 'deny_deletion' ), PHP_INT_MAX, 3 );
+		add_filter( 'map_meta_cap', array( self::class, 'deny_cross_author_edits' ), PHP_INT_MAX, 3 );
 		// The shortcodes plugin registers its top-level page at admin_menu 0 and its settings at 20.
 		add_action( 'admin_menu', array( self::class, 'open_shortcodes' ), -1 );
 		add_action( 'admin_menu', array( self::class, 'close_shortcodes' ), 1 );
@@ -102,6 +106,22 @@ final class HS_Roles_Author {
 			return array( 'do_not_allow' );
 		}
 		return (array) $caps;
+	}
+
+	/**
+	 * A role editor must not turn a restricted workspace into a cross-author editor.
+	 *
+	 * @param array<int, string> $caps    Primitive capabilities.
+	 * @param string             $cap     Requested meta or primitive capability.
+	 * @param int                $user_id User.
+	 * @return array<int, string>
+	 */
+	public static function deny_cross_author_edits( array $caps, string $cap, int $user_id ): array {
+		$cross_author = array( 'edit_others_posts', 'edit_others_hs_decks' );
+		if ( ( in_array( $cap, $cross_author, true ) || array_intersect( $cross_author, $caps ) ) && self::applies( $user_id ) ) {
+			return array( 'do_not_allow' );
+		}
+		return $caps;
 	}
 
 	/**
