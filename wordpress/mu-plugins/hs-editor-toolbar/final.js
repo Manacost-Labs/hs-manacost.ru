@@ -9,6 +9,9 @@
  * built (no new autosave, no wait); a changed one keeps the previous page, dimmed under a thin progress
  * line, until the new one is ready and opens it at the same place. Back in the editor the page returns
  * to where the author was. The area that appears fades in, unless the system asks for less motion.
+ *
+ * «Компьютер» and «Телефон» set the frame's width; at 390 px the site's own phone layout applies, so
+ * pictures, tables and blocks can be checked as a phone shows them. The choice is remembered here.
  */
 (($) => {
 	'use strict';
@@ -49,6 +52,47 @@
 	frame.className = 'hs-editor-final__frame';
 	frame.name = name;
 	frame.title = 'Итог: статья в оформлении сайта';
+
+	// Width of the frame: the editor's own, or a common phone.
+	const WIDTH_KEY = 'hs-editor-final-width';
+	const PHONE = 390;
+	const widths = document.createElement('div');
+	widths.className = 'hs-editor-final__widths';
+	widths.setAttribute('role', 'group');
+	widths.setAttribute('aria-label', 'Ширина просмотра');
+	const widthButtons = [['', 'desktop', 'Компьютер'], [String(PHONE), 'smartphone', `Телефон · ${PHONE} px`]].map(([value, icon, label]) => {
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.className = 'button button-small hs-editor-final__width';
+		button.dataset.width = value;
+		const glyph = document.createElement('span');
+		glyph.className = `dashicons dashicons-${icon}`;
+		glyph.setAttribute('aria-hidden', 'true');
+		button.append(glyph, label);
+		widths.append(button);
+		return button;
+	});
+	function setWidth(value) {
+		const phone = value === String(PHONE);
+		panel.classList.toggle('is-phone', phone);
+		frame.style.width = phone ? `${PHONE}px` : '';
+		widthButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.width === (phone ? String(PHONE) : ''))));
+		try {
+			window.localStorage.setItem(WIDTH_KEY, phone ? String(PHONE) : '');
+		} catch (error) {
+			// Private mode: the choice lasts until the page closes.
+		}
+	}
+	widthButtons.forEach(button => button.addEventListener('click', () => setWidth(button.dataset.width)));
+	let savedWidth = '';
+	try {
+		savedWidth = window.localStorage.getItem(WIDTH_KEY) || '';
+	} catch (error) {
+		savedWidth = '';
+	}
+	setWidth(savedWidth);
+	bar.prepend(widths);
+
 	panel.append(bar, progress, frame);
 	container.after(panel);
 
