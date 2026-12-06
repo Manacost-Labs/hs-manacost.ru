@@ -54,7 +54,8 @@ class SecurityHardeningTest(unittest.TestCase):
     def test_nginx_hardening_blocks_php_execution_in_uploads_and_cache(self) -> None:
         conf = NGINX_HARDENING.read_text(encoding="utf-8")
         self.assertIn(
-            "location ~* ^/wp-content/(?:uploads|uploads-webpc|cache)/.+\\.(?:ph(p\\d*|tml)|pht)$",
+            'if ($uri ~* "^/wp-content/(?:[^/]+|(?:uploads|uploads-webpc|cache|wp-rocket-config|wp-content)/.+)'
+            '\\.(?:ph(?:p\\d*|tml)|pht)$")',
             conf,
         )
         self.assertIn("return 403;", conf)

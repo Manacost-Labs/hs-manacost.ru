@@ -449,8 +449,6 @@ class Unified_HS_Deck_Events {
      * INSERT statements to prevent frontend write contention and InnoDB deadlocks.
      */
     public static function flush_view_buffer($max_batches = 250) {
-        global $wpdb;
-
         $result = array(
             'batches_flushed' => 0,
             'rows_inserted' => 0,
@@ -564,10 +562,14 @@ class Unified_HS_Deck_Events {
 
         $key = self::view_buffer_key();
         try {
-            if ((int) $redis->llen($key) >= self::VIEW_BUFFER_MAX_ITEMS) {
+            $len = $redis->llen($key);
+            if ($len === false || (int) $len >= self::VIEW_BUFFER_MAX_ITEMS) {
                 return false;
             }
-            $redis->rpush($key, $payload);
+            $pushed = $redis->rpush($key, $payload);
+            if ($pushed === false || (int) $pushed <= 0) {
+                return false;
+            }
             $redis->expire($key, DAY_IN_SECONDS);
             return true;
         } catch (\Throwable $e) {
@@ -617,6 +619,9 @@ class Unified_HS_Deck_Events {
         if (!is_object($wp_object_cache) || !method_exists($wp_object_cache, 'redis_instance')) {
             return null;
         }
+        if (method_exists($wp_object_cache, 'redis_status') && !$wp_object_cache->redis_status()) {
+            return null;
+        }
 
         try {
             $redis = $wp_object_cache->redis_instance();
@@ -624,7 +629,14 @@ class Unified_HS_Deck_Events {
             return null;
         }
 
-        if (!is_object($redis) || !is_callable(array($redis, 'rpush')) || !is_callable(array($redis, 'lpop'))) {
+        if (
+            !is_object($redis)
+            || !is_callable(array($redis, 'rpush'))
+            || !is_callable(array($redis, 'lpop'))
+            || !is_callable(array($redis, 'lpush'))
+            || !is_callable(array($redis, 'llen'))
+            || !is_callable(array($redis, 'expire'))
+        ) {
             return null;
         }
 

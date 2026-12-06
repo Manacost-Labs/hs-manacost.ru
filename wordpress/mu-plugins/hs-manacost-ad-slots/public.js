@@ -15,7 +15,8 @@
   const wasViewRecentlySent = id => {
     try {
       const ts = Number(window.sessionStorage.getItem('hs-ad-v:' + id)) || 0;
-      return ts > 0 && (Date.now() - ts) < VIEW_DEDUPE_MS;
+      const diff = Date.now() - ts;
+      return ts > 0 && diff >= 0 && diff < VIEW_DEDUPE_MS;
     } catch (error) {
       return false;
     }
