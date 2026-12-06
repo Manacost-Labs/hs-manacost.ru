@@ -105,6 +105,7 @@ require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/render.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/tools.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/page.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/seo.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/tooltip.php';
 
 $payload = json_decode((string) file_get_contents(__DIR__ . '/bg-timewarp/timewarped.json'), true, 64, JSON_THROW_ON_ERROR);
 $envelope = static fn(array $body, bool $stale = false): array => ['data' => $body, 'fetched_at' => time(), 'stale' => $stale, 'error' => $stale ? 'koloda_unavailable' : null];
@@ -194,6 +195,14 @@ check(1 === count($purged) && in_array('https://hs-manacost.com/battleground/tim
 check(!isset($transients['hs_bg_timewarp_sync_lock']), 'The lock is released');
 $snapshot = HS_BG_Timewarp_Data::snapshot();
 check(203 === count($snapshot['cards']) && 8 === count($snapshot['slices']), 'Cards are stored once for all slices');
+// Article tooltips ([hs_bg]) read the chronum prices from a small option written with the snapshot.
+$costs = $options[HS_BG_Timewarp_Tooltip::OPTION] ?? null;
+check(is_array($costs) && count($costs) === count(array_filter($snapshot['cards'], static fn($card) => is_int($card['cost']))) && false === $autoload[HS_BG_Timewarp_Tooltip::OPTION], 'Chronum prices are stored next to the snapshot, not autoloaded');
+$priced = (string) array_key_first($costs);
+$mark = HS_BG_Timewarp_Tooltip::marker(null, $priced, [], '');
+check(is_array($mark) && 'chronum' === $mark['kind'] && str_ends_with($mark['src'], '/assets/chronum-' . $costs[$priced] . '.webp') && str_contains($mark['alt'], 'хронум'), 'A timewarp card shows its chronum price before the name');
+check(null === HS_BG_Timewarp_Tooltip::marker(null, $priced, [], 'dark_gift') && null === HS_BG_Timewarp_Tooltip::marker(null, 'BG19_010', [], ''), 'Other kinds and other cards keep their own marker');
+check($costs[$priced] === HS_BG_Timewarp_Tooltip::cost($priced . '_G'), 'A golden copy costs the same chronum');
 
 $requests = [];
 $purged = [];

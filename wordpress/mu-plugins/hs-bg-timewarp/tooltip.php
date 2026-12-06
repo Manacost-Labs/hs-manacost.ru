@@ -24,6 +24,7 @@ final class HS_BG_Timewarp_Tooltip {
 	 */
 	private static $costs = null;
 
+	/** Hook the chronum price into HS Smart Tooltip. */
 	public static function register(): void {
 		add_filter( 'hs_smart_tooltip_bg_marker', array( self::class, 'marker' ), 10, 4 );
 	}
@@ -86,9 +87,9 @@ final class HS_BG_Timewarp_Tooltip {
 	 * The chronum price as the marker of a timewarp card, unless the article asked for another kind.
 	 *
 	 * @param array<string, string>|null $marker  Marker so far.
-	 * @param string                     $card_id Card id.
-	 * @param array<string, mixed>       $entry   Dictionary entry.
-	 * @param string                     $kind    Kind from the shortcode, '' when derived.
+	 * @param mixed                      $card_id Card id (a filter argument, checked here).
+	 * @param mixed                      $entry   Dictionary entry.
+	 * @param mixed                      $kind    Kind from the shortcode, '' when derived.
 	 * @return array<string, string>|null
 	 */
 	public static function marker( $marker, $card_id, $entry, $kind ) {

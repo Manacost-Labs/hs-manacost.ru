@@ -19,6 +19,7 @@ function is_wp_error($v) { return $v instanceof WP_Error; }
 function __($text, $domain = '') { return $text; }
 function add_action(...$args) {}
 function add_filter(...$args) {}
+function apply_filters($hook, $value, ...$args) { return $value; }
 function add_shortcode(...$args) {}
 function register_deactivation_hook(...$args) {}
 function do_action(...$args) {}
