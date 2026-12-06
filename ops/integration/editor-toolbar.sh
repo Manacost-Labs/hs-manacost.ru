@@ -82,6 +82,9 @@ for name, pattern, text in (
     ("BG minion", r'\[hs_bg id="BG19_010"\]Сточной крысой\[/hs_bg\]', tips),
     ("hero, the space after it outside", r'\[hs_bg id="[^"]+"\]Вандар\[/hs_bg\] и через', tips),
     ("link untouched", r'<a href="https://example.test/">Лирой Дженкинс</a>', tips),
+    # WordPress stores the editor's <br> as a plain line break in post_content.
+    ("line break kept", r'Черепашонок\[/hs_bg\](<br ?/?>\s*|[ \t]*\n\s*)и всё', tips),
+    ("nothing wrapped after an unclosed [hs_card]", r'Дальше Лирой Дженкинс снова', tips),
     ("trinket", r'\[hs_bg id="[^"]+"\]Дарнасский пирог\[/hs_bg\]', tips),
     ("timewarp", r'\[hs_bg id="BG37_Giant_524"\]Хрономальная гниль\[/hs_bg\]', tips),
     ("dark gift", r'\[hs_bg id="[^"]+" kind="dark_gift"\]Сакральный дар\[/hs_bg\]', tips),

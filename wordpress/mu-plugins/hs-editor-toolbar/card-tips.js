@@ -65,8 +65,8 @@
 			return Boolean(window.HSTooltipSearch && settings.bgsCatalogUrl);
 		}
 
-		Object.keys(KINDS).forEach(function (kind) {
-			if (!available(kind)) return;
+		var offered = Object.keys(KINDS).filter(available);
+		offered.forEach(function (kind) {
 			editor.addButton(KINDS[kind].button, {
 				image: KINDS[kind].icon,
 				tooltip: KINDS[kind].tooltip,
@@ -76,6 +76,19 @@
 				}
 			});
 		});
+		// On a phone the five buttons would wrap the floating toolbar onto a second row, which WordPress
+		// positions as if it were one row, over the selected words: there they share one menu button.
+		if (offered.length) {
+			editor.addButton('hs_tip_menu', {
+				type: 'menubutton',
+				image: KINDS[offered[0]].icon,
+				tooltip: 'Подсказка к карте',
+				classes: 'hs-tip-button hs-tip-menu',
+				menu: offered.map(function (kind) {
+					return { text: KINDS[kind].title, onclick: function () { open(kind); } };
+				})
+			});
+		}
 
 		// ---------- Battlegrounds catalogue (loaded once, on the first search) ----------
 		var catalog = null;
@@ -355,8 +368,36 @@
 		var LABEL_TAGS = ['STRONG', 'B', 'EM', 'I', 'U', 'S', 'MARK', 'SMALL', 'SUB', 'SUP', 'SPAN', 'BR'];
 		var TOOLTIP = /\[(hs_card|hs_bg)\b[^\]]*\][\s\S]*?\[\/\1\]/g;
 
+		// A selection dragged past the end of a line ends just after its <br> (or starts just before one):
+		// the line break stays out, or replacing the selection would glue the two lines together.
+		function trimBreaks(range) {
+			var end = range.endContainer;
+			var before = end.nodeType === 3 ? (range.endOffset === 0 ? end.previousSibling : null) : end.childNodes[range.endOffset - 1];
+			if (before && before.nodeName === 'BR') range.setEndBefore(before);
+			var start = range.startContainer;
+			var after = start.nodeType === 3 ? (range.startOffset === start.length ? start.nextSibling : null) : start.childNodes[range.startOffset];
+			if (after && after.nodeName === 'BR' && !range.collapsed) range.setStartAfter(after);
+			return range;
+		}
+
+		// WordPress pairs an opening [hs_card …] without its own closing tag with the next [/hs_card] anywhere
+		// later in the post: after such a tag, a new [hs_card]…[/hs_card] would close the old one instead.
+		function unclosedBefore(range, tag) {
+			var head = editor.getDoc().createRange();
+			head.setStart(editor.getBody(), 0);
+			head.setEnd(range.startContainer, range.startOffset);
+			var pattern = new RegExp('\\[' + tag + '(?![\\w-])[^\\]]*?(\\/)?\\]|\\[\\/' + tag + '\\]', 'g');
+			var open = false;
+			var match;
+			var text = head.toString();
+			while ((match = pattern.exec(text))) {
+				open = match[0].charAt(1) !== '/' && !match[1];
+			}
+			return open;
+		}
+
 		// The selection must be words of one paragraph, outside other card tooltips and shortcode tags.
-		function refusal(range) {
+		function refusal(range, tag) {
 			var dom = editor.dom;
 			var start = dom.getParent(range.startContainer, dom.isBlock, editor.getBody());
 			var end = dom.getParent(range.endContainer, dom.isBlock, editor.getBody());
@@ -367,7 +408,7 @@
 				return LABEL_TAGS.indexOf(node.nodeName) === -1;
 			});
 			// Words wholly inside a link are fine: the link stays around the shortcode.
-			if (foreign) return 'В выделении есть ссылка или картинка — на сайте они пропали бы из подсказки. Выделите только слова.';
+			if (foreign) return 'В выделении есть ссылка, картинка или другое оформление — на сайте они пропали бы из подсказки. Выделите только слова.';
 			var before = editor.getDoc().createRange();
 			before.setStart(start, 0);
 			before.setEnd(range.startContainer, range.startOffset);
@@ -383,12 +424,15 @@
 			while ((match = TOOLTIP.exec(text))) {
 				if (offset < match.index + match[0].length && stop > match.index) return 'Этот текст уже внутри подсказки. Поправьте её во вкладке «Код».';
 			}
+			if (unclosedBefore(range, tag)) return 'Выше в статье есть [' + tag + ' …] без закрывающего [/' + tag + ']: новая подсказка закрыла бы его. Закройте его во вкладке «Код» (добавьте [/' + tag + '] или « /]»).';
 			return '';
 		}
 
 		function open(kind) {
-			var range = editor.selection.getRng();
-			if (!range || range.collapsed || !range.toString().trim()) return;
+			var current = editor.selection.getRng();
+			if (!current || current.collapsed || !current.toString().trim()) return;
+			var range = trimBreaks(current.cloneRange());
+			editor.selection.setRng(range);
 			if (!picker) picker = build();
 			var state = picker;
 			var config = KINDS[kind];
@@ -415,7 +459,7 @@
 				state.subs.append(button);
 			});
 			state.root.hidden = false;
-			var problem = refusal(range);
+			var problem = refusal(range, config.tag);
 			state.input.disabled = Boolean(problem);
 			state.input.value = problem ? '' : range.toString().replace(/\s+/g, ' ').trim();
 			render(state, []);

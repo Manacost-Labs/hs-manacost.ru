@@ -203,6 +203,14 @@ $mark = HS_BG_Timewarp_Tooltip::marker(null, $priced, [], '');
 check(is_array($mark) && 'chronum' === $mark['kind'] && str_ends_with($mark['src'], '/assets/chronum-' . $costs[$priced] . '.webp') && str_contains($mark['alt'], 'хронум'), 'A timewarp card shows its chronum price before the name');
 check(null === HS_BG_Timewarp_Tooltip::marker(null, $priced, [], 'dark_gift') && null === HS_BG_Timewarp_Tooltip::marker(null, 'BG19_010', [], ''), 'Other kinds and other cards keep their own marker');
 check($costs[$priced] === HS_BG_Timewarp_Tooltip::cost($priced . '_G'), 'A golden copy costs the same chronum');
+// A dbf-only id ("135876") becomes an integer array key in PHP; it keeps its price.
+update_option(HS_BG_Timewarp_Tooltip::OPTION, ['135876' => 2, 'BG37_Giant_524' => 1], false);
+$reflection = new ReflectionProperty(HS_BG_Timewarp_Tooltip::class, 'costs');
+$reflection->setAccessible(true);
+$reflection->setValue(null, null);
+check(2 === HS_BG_Timewarp_Tooltip::cost('135876') && 'chronum' === (HS_BG_Timewarp_Tooltip::marker(null, '135876', [], '')['kind'] ?? ''), 'A numeric card id keeps its chronum price');
+$reflection->setValue(null, null);
+HS_BG_Timewarp_Tooltip::store(HS_BG_Timewarp_Data::snapshot());
 
 $requests = [];
 $purged = [];

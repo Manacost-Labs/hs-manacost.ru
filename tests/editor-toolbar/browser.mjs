@@ -420,13 +420,26 @@ for (const width of [390, 1440]) {
   report.selection = geometry.labels;
   // Bold, italic, strikethrough and link stay on the main toolbar; over the selection: colours, icon,
   // clear formatting, the five card tooltips and the two AI actions.
-  assert.equal(geometry.labels.length, 11, `${width}: text colour, background, icon, clear, five card tooltips, two AI actions (${geometry.labels})`);
+  // On a phone the five card buttons are one «Подсказка ▾» menu, so the toolbar stays one row.
+  const tipLabels = width <= 600 ? ['Подсказка к карте'] : ['Подсказка: карта', 'Подсказка: карта Полей сражений', 'Подсказка: герой Полей сражений', 'Подсказка: хрономальная карта', 'Подсказка: аксессуар, аномалия, тёмный дар, компаньон'];
+  assert.equal(geometry.labels.length, 6 + tipLabels.length, `${width}: text colour, background, icon, clear, card tooltips, two AI actions (${geometry.labels})`);
   assert.equal(geometry.labels[2], 'Значок перед текстом', `${width}: icon button label`);
-  assert.deepEqual(geometry.labels.slice(4, 9), ['Подсказка: карта', 'Подсказка: карта Полей сражений', 'Подсказка: герой Полей сражений', 'Подсказка: хрономальная карта', 'Подсказка: аксессуар, аномалия, тёмный дар, компаньон'], `${width}: card tooltip buttons`);
-  assert.deepEqual(geometry.labels.slice(9), ['ИИ: заполнить карты', 'ИИ: пунктуация и опечатки'], `${width}: AI actions on the selection`);
+  assert.deepEqual(geometry.labels.slice(4, 4 + tipLabels.length), tipLabels, `${width}: card tooltip buttons`);
+  assert.deepEqual(geometry.labels.slice(4 + tipLabels.length), ['ИИ: заполнить карты', 'ИИ: пунктуация и опечатки'], `${width}: AI actions on the selection`);
+  const buttonWidths = await bar.evaluate(node => [...node.querySelectorAll('.mce-btn, .mce-separator')].map(item => Math.round(item.getBoundingClientRect().width)));
+  assert.ok(geometry.bottom - geometry.top < 60, `${width}: the selection toolbar is one row (${geometry.bottom - geometry.top}px, ${buttonWidths})`);
+  if (width <= 600) {
+    await bar.locator('.mce-hs-tip-menu button').click();
+    const menu = page.locator('.mce-menu:visible');
+    await menu.waitFor();
+    assert.deepEqual((await menu.locator('.mce-menu-item .mce-text').allTextContents()).map(text => text.trim()), ['Карта', 'Карта Полей сражений', 'Герой Полей сражений', 'Хрономальная карта', 'Доп. карта Полей сражений'], `${width}: the card menu lists every kind`);
+    // Escape would close the whole floating toolbar (WordPress's inline toolbar): close the menu with its button.
+    await bar.locator('.mce-hs-tip-menu button').click();
+    await menu.waitFor({ state: 'hidden' });
+  }
   assert.equal(await bar.locator('.mce-i-bold, .mce-i-italic, .mce-i-strikethrough, .mce-i-link').count(), 0, `${width}: no bold, italic, strikethrough or link over the selection`);
   assert.ok(geometry.left >= -0.5 && geometry.right <= geometry.limit + 0.5, `${width}: selection toolbar inside the viewport`);
-  assert.ok(geometry.bottom <= geometry.selectionTop + 1 || geometry.top >= geometry.selectionBottom - 1, `${width}: toolbar does not cover the selection`);
+  assert.ok(geometry.bottom <= geometry.selectionTop + 1 || geometry.top >= geometry.selectionBottom - 1, `${width}: toolbar does not cover the selection ${JSON.stringify(geometry)}`);
   assert.ok(Math.min(Math.abs(geometry.selectionTop - geometry.bottom), Math.abs(geometry.top - geometry.selectionBottom)) < 40, `${width}: toolbar sits next to the selection`);
   const pad = 40;
   const clip = { x: 0, y: Math.max(0, Math.min(geometry.top, geometry.selectionTop) - pad), width: Math.min(width, 900), height: Math.abs(geometry.selectionBottom - geometry.top) + pad * 2 };
@@ -741,6 +754,8 @@ for (const width of [390, 1440]) {
       const range = editor.dom.createRng();
       range.setStart(node, node.data.indexOf(text));
       range.setEnd(node, node.data.indexOf(text) + text.length);
+      // WordPress shows the floating toolbar only over a selection in view.
+      (range.startContainer.parentElement || range.startContainer).scrollIntoView({ block: 'center' });
       editor.selection.setRng(range);
       editor.nodeChanged();
     }, words);
@@ -771,11 +786,34 @@ for (const width of [390, 1440]) {
   await pick('Хрономальная гниль', 'Подсказка: хрономальная карта', { expect: /Хрономальная гниль/ });
   await pick('Сакральный дар', 'Подсказка: аксессуар, аномалия, тёмный дар, компаньон', { sub: 'Тёмный дар', expect: /Сакральный дар/ });
   await pick('Лирой', 'Подсказка: карта', { expect: /Лирой/, shot: 'card' });
+  // Dragged past the end of a line: the selection ends after the <br>, which must stay in the text.
+  await page.evaluate(() => {
+    const editor = window.tinymce.get('content');
+    editor.focus();
+    const walker = editor.getDoc().createTreeWalker(editor.getBody(), NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node && !node.data.includes('Черепашонок')) node = walker.nextNode();
+    const next = node.nextSibling.nextSibling;
+    const range = editor.dom.createRng();
+    range.setStart(node, node.data.indexOf('Черепашонок'));
+    range.setEnd(next, 0);
+    // WordPress shows the floating toolbar only over a selection in view.
+    (range.startContainer.parentElement || range.startContainer).scrollIntoView({ block: 'center' });
+    editor.selection.setRng(range);
+    editor.nodeChanged();
+  });
+  await bar.waitFor({ state: 'visible' });
+  await bar.locator('.mce-btn[aria-label="Подсказка: карта Полей сражений"]').click();
+  await tip.waitFor({ state: 'visible' });
+  await tip.locator('.hs-card-tip__option').first().waitFor();
+  await tip.locator('.hs-card-tip__search').press('Enter');
+  await tip.waitFor({ state: 'hidden' });
   const html = await content();
   assert.match(html, /\[hs_bg id="BG19_010"\]Сточной крысой\[\/hs_bg\]/, 'BG minion wrapped');
   assert.match(html, /\[hs_bg id="[^"]+" kind="dark_gift"\]Сакральный дар\[\/hs_bg\]/, 'dark gift keeps its kind');
   assert.match(html, /\[hs_card id="[^"]+"\]Лирой\[\/hs_card\]/, 'constructed card wrapped');
   assert.match(html, /\]Вандар\[\/hs_bg\] и через/, 'the space after the selection stays outside the shortcode');
+  assert.match(html, /\]Черепашонок\[\/hs_bg\]<br ?\/?>\s*и всё/, 'a line break at the edge of the selection stays in the text');
 
   async function refused(setup, reason) {
     await page.evaluate(setup);
@@ -795,9 +833,11 @@ for (const width of [390, 1440]) {
     const range = editor.dom.createRng();
     range.setStart(link.previousSibling, 0);
     range.setEnd(link.firstChild, 5);
+    // WordPress shows the floating toolbar only over a selection in view.
+    (range.startContainer.parentElement || range.startContainer).scrollIntoView({ block: 'center' });
     editor.selection.setRng(range);
     editor.nodeChanged();
-  }, /ссылка или картинка/);
+  }, /ссылка, картинка или другое оформление/);
   // Part of a shortcode tag in the selection.
   await refused(() => {
     const editor = window.tinymce.get('content');
@@ -809,10 +849,53 @@ for (const width of [390, 1440]) {
     const range = editor.dom.createRng();
     range.setStart(node, at);
     range.setEnd(node, at + 'BG19_010"]Сточ'.length);
+    // WordPress shows the floating toolbar only over a selection in view.
+    (range.startContainer.parentElement || range.startContainer).scrollIntoView({ block: 'center' });
     editor.selection.setRng(range);
     editor.nodeChanged();
   }, /шорткод/);
-  // After a self-closing [hs_card id="…"] the words are free to wrap.
+  // Inside a shortcode attribute: the unclosed «[» before the selection.
+  await refused(() => {
+    const editor = window.tinymce.get('content');
+    editor.focus();
+    const walker = editor.getDoc().createTreeWalker(editor.getBody(), NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node && !node.data.includes('BG19_010"]Сточная')) node = walker.nextNode();
+    const at = node.data.indexOf('BG19_010');
+    const range = editor.dom.createRng();
+    range.setStart(node, at);
+    range.setEnd(node, at + 'BG19_010'.length);
+    // WordPress shows the floating toolbar only over a selection in view.
+    (range.startContainer.parentElement || range.startContainer).scrollIntoView({ block: 'center' });
+    editor.selection.setRng(range);
+    editor.nodeChanged();
+  }, /Выделение задевает шорткод/);
+  // WordPress pairs an [hs_card …] without its closing tag with the next [/hs_card] in the post:
+  // a card tooltip after it is refused, in the same paragraph and later.
+  for (const words of ['Сточная крыса после', 'Лирой Дженкинс снова']) {
+    await page.evaluate(text => {
+      const editor = window.tinymce.get('content');
+      editor.focus();
+      const walker = editor.getDoc().createTreeWalker(editor.getBody(), NodeFilter.SHOW_TEXT);
+      let node = walker.nextNode();
+      while (node && !node.data.includes(text)) node = walker.nextNode();
+      const range = editor.dom.createRng();
+      range.setStart(node, node.data.indexOf(text));
+      range.setEnd(node, node.data.indexOf(text) + text.length);
+      // WordPress shows the floating toolbar only over a selection in view.
+      (range.startContainer.parentElement || range.startContainer).scrollIntoView({ block: 'center' });
+      editor.selection.setRng(range);
+      editor.nodeChanged();
+    }, words);
+    await bar.waitFor({ state: 'visible' });
+    await bar.locator('.mce-btn[aria-label="Подсказка: карта"]').click();
+    await tip.waitFor({ state: 'visible' });
+    assert.equal(await tip.locator('.hs-card-tip__search').isDisabled(), true, `«${words}»: no card tooltip after an unclosed [hs_card]`);
+    assert.match(await tip.locator('.hs-card-tip__status').textContent(), /без закрывающего/, `«${words}»: the refusal says why`);
+    await page.keyboard.press('Escape');
+    await tip.waitFor({ state: 'hidden' });
+  }
+  // A Battlegrounds tooltip after it is a different shortcode and stays allowed.
   await select('Сточная крыса после');
   await bar.locator('.mce-btn[aria-label="Подсказка: карта Полей сражений"]').click();
   await tip.waitFor({ state: 'visible' });
@@ -821,7 +904,8 @@ for (const width of [390, 1440]) {
   await tip.waitFor({ state: 'hidden' });
 
   // Inside an existing tooltip the search refuses and points to «Код».
-  await select('Сточная крыса[/hs_bg]'.slice(0, 'Сточная крыса'.length));
+  // The first text with these words is the label of the ready tooltip in the third paragraph.
+  await select('Сточная крыса');
   await bar.locator('.mce-btn[aria-label="Подсказка: карта Полей сражений"]').click();
   await tip.waitFor({ state: 'visible' });
   assert.equal(await tip.locator('.hs-card-tip__search').isDisabled(), true, 'no search inside a tooltip');

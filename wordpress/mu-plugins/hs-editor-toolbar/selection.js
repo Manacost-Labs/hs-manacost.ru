@@ -51,7 +51,9 @@
 			var buttons = ['forecolor', 'backcolor', '|'];
 			if (iconOpener()) buttons.push('hs_icon_before');
 			buttons.push('removeformat');
-			var tips = ['hs_tip_card', 'hs_tip_bg', 'hs_tip_hero', 'hs_tip_timewarp', 'hs_tip_extra'].filter(function (name) {
+			// Phones get the five card buttons as one «Подсказка ▾» menu: the toolbar stays one row.
+			var narrow = window.matchMedia && window.matchMedia('(max-width: 600px)').matches;
+			var tips = (narrow ? ['hs_tip_menu'] : ['hs_tip_card', 'hs_tip_bg', 'hs_tip_hero', 'hs_tip_timewarp', 'hs_tip_extra']).filter(function (name) {
 				return Boolean(editor.buttons && editor.buttons[name]);
 			});
 			if (tips.length) buttons.push.apply(buttons, ['|'].concat(tips));
