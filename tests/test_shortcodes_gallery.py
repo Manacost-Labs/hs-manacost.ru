@@ -121,6 +121,10 @@ class CatalogSafetyTests(unittest.TestCase):
         # Paid text starts at the VIP shortcode or at the VIP plugin's Gutenberg block.
         self.assertIn("private const LOCK_MARKERS = array( '[vip_locker', 'wp:svl/locker' );", fixtures)
         self.assertIn("$at = stripos( $text, $marker );", fixtures)
+        # A restricted wrapper cut open by the lock: its opening tag ends the public part too.
+        self.assertIn("if ( false === stripos( $text, '[/' . $tag[0] . ']', $at ) ) {", fixtures)
+        self.assertLess(fixtures.index("preg_match_all( '/\\[(' . $openers"), fixtures.index("get_shortcode_regex( $registered )"))
+        self.assertIn("private const CACHE_KEY   = 'fixtures_v3';", fixtures)
         self.assertIn("'has_password'           => false", fixtures)
 
     def test_every_placeholder_has_a_missing_text(self) -> None:

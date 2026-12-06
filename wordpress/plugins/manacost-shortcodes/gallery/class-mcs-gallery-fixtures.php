@@ -19,7 +19,7 @@ defined( 'ABSPATH' ) || exit;
 final class MCS_Gallery_Fixtures {
 
 	private const CACHE_GROUP = 'mcs_gallery';
-	private const CACHE_KEY   = 'fixtures_v2';
+	private const CACHE_KEY   = 'fixtures_v3';
 	private const CACHE_TTL   = 600;
 
 	/** Published items scanned for real usages. */
@@ -477,9 +477,22 @@ final class MCS_Gallery_Fixtures {
 		foreach ( self::RESTRICTED_SU as $id ) {
 			$restricted[] = $prefix . $id;
 		}
-		$restricted = array_values( array_filter( $restricted, 'shortcode_exists' ) );
-		if ( $restricted ) {
-			$text = (string) preg_replace( '/' . get_shortcode_regex( $restricted ) . '/s', '', $text );
+		// A restricted wrapper whose closing tag is gone (it closed after the lock, or never) restricts
+		// everything from its opening tag on. Checked before stripping: WordPress would take a lone
+		// opening tag for a self-closing shortcode and leave its text behind.
+		$openers = implode( '|', array_map( static fn( string $tag ): string => preg_quote( $tag, '/' ), $restricted ) );
+		if ( preg_match_all( '/\[(' . $openers . ')(?![\w-])/i', $text, $found, PREG_OFFSET_CAPTURE ) ) {
+			foreach ( $found[1] as $index => $tag ) {
+				$at = (int) $found[0][ $index ][1];
+				if ( false === stripos( $text, '[/' . $tag[0] . ']', $at ) ) {
+					$text = substr( $text, 0, $at );
+					break;
+				}
+			}
+		}
+		$registered = array_values( array_filter( $restricted, 'shortcode_exists' ) );
+		if ( $registered ) {
+			$text = (string) preg_replace( '/' . get_shortcode_regex( $registered ) . '/s', '', $text );
 		}
 		return $text;
 	}
