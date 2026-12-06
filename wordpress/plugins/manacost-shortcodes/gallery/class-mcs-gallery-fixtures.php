@@ -471,7 +471,7 @@ final class MCS_Gallery_Fixtures {
 				$cut = $at;
 			}
 		}
-		$text = substr( $text, 0, $cut );
+		$text       = substr( $text, 0, $cut );
 		$restricted = self::RESTRICTED;
 		$prefix     = function_exists( 'su_get_shortcode_prefix' ) ? su_get_shortcode_prefix() : 'su_';
 		foreach ( self::RESTRICTED_SU as $id ) {
