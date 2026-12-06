@@ -78,6 +78,8 @@ $custom=HS_Article_Cards_Render::html($article,'list',['date'=>'hide','image'=>'
 check(!str_contains($custom,'hs-article-card__date'), 'Hidden date is absent from saved markup');
 check(str_contains($custom,'hs-article-card--list') && str_contains($custom,'hs-article-card--image-small') && str_contains($custom,'hs-article-card--radius-square'), 'List and safe size presets survive insertion');
 check(str_contains(HS_Article_Cards_Render::html($article,'grid'),'hs-article-card--grid'), 'Grid supports cover cards');
+$minimal=HS_Article_Cards_Render::html($article,'minimal',['date'=>'show','image'=>'normal','radius'=>'soft']);
+check(str_contains($minimal,'hs-article-card--minimal') && !str_contains($minimal,'hs-article-card__date') && !str_contains($minimal,'hs-article-card__arrow') && str_contains($minimal,'hs-article-card__image') && str_contains($minimal,'Маг &lt;script&gt; &amp; советы'), 'Minimal variant renders only image and title on transparent background');
 $unsafe=HS_Article_Cards_Render::html($article,'<script>',['radius'=>'bad-class','date'=>'anything']);
 check(!str_contains($unsafe,'bad-class') && str_contains($unsafe,'hs-article-card--compact') && str_contains($unsafe,'hs-article-card__date'), 'Invalid direct-render options fall back to safe defaults');
 check(count($calls)===$before, 'Rendering never contacts provider');

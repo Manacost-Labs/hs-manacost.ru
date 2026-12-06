@@ -75,14 +75,16 @@ final class HS_Article_Cards_Render {
 	 * @return string
 	 */
 	public static function html( array $article, string $layout, array $settings = array() ): string {
-		$layout   = in_array( $layout, array( 'compact', 'cover', 'grid', 'list', 'folded' ), true ) ? $layout : 'compact';
+		$layout   = in_array( $layout, array( 'compact', 'cover', 'grid', 'list', 'folded', 'minimal' ), true ) ? $layout : 'compact';
 		$settings = self::normalize( $settings );
 		$classes  = 'hs-article-card hs-article-card--' . $layout;
 		foreach ( array( 'image', 'radius' ) as $key ) {
 			$classes .= ' hs-article-card--' . $key . '-' . $settings[ $key ];
 		}
-		$date  = 'show' === $settings['date'] ? '<span class="hs-article-card__date">' . esc_html( $article['date_label'] ) . '</span>' : '';
-		$image = '';
+		$minimal = 'minimal' === $layout;
+		$date    = ( ! $minimal && 'show' === $settings['date'] ) ? '<span class="hs-article-card__date">' . esc_html( $article['date_label'] ) . '</span>' : '';
+		$arrow   = $minimal ? '' : '<span class="hs-article-card__arrow" aria-hidden="true">↗</span>';
+		$image   = '';
 		if ( '' !== $article['image'] ) {
 			$image = '<img class="hs-article-card__image" src="' . esc_url( $article['image'] ) . '" alt="" width="640" height="360" loading="lazy" />';
 		} else {
@@ -91,14 +93,14 @@ final class HS_Article_Cards_Render {
 		return '<div class="' . esc_attr( $classes ) . '"><a class="hs-article-card__link" href="' . esc_url( $article['url'] ) . '" target="_blank" rel="noopener noreferrer" aria-label="' . esc_attr( $article['title'] . ' — ' . __( 'открывается в новой вкладке', 'hs-article-cards' ) ) . '">' . $image
 			. '<span class="hs-article-card__text"><span class="hs-article-card__title">' . esc_html( $article['title'] ) . '</span>'
 			. $date . '</span>'
-			. '<span class="hs-article-card__arrow" aria-hidden="true">↗</span></a></div>';
+			. $arrow . '</a></div>';
 	}
 
 	/** Load the small stylesheet only on singular documents containing cards. */
 	public static function enqueue(): void {
 		$post = get_queried_object();
 		if ( is_singular() && $post instanceof WP_Post && str_contains( $post->post_content, 'hs-article-card' ) ) {
-			wp_enqueue_style( 'hs-article-cards', self::css_url(), array(), '1.4.1' );
+			wp_enqueue_style( 'hs-article-cards', self::css_url(), array(), '1.5.0' );
 			if ( str_contains( $post->post_content, 'hs-article-cards--folded' ) ) {
 				wp_enqueue_script( 'hs-article-cards-folded', plugins_url( 'folded.js', __FILE__ ), array(), '1.4.1', true );
 			}
@@ -142,6 +144,6 @@ final class HS_Article_Cards_Render {
 	 * @return string
 	 */
 	public static function css_url(): string {
-		return add_query_arg( 'ver', '1.4.1', plugins_url( 'card.css', __FILE__ ) );
+		return add_query_arg( 'ver', '1.5.0', plugins_url( 'card.css', __FILE__ ) );
 	}
 }

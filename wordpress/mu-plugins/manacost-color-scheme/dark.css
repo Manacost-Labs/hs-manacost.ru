@@ -205,7 +205,7 @@ html[data-hs-theme="dark"] .td-post-content .hs-card-tooltip.hs-rarity-common {
 
 /* ---------- Article cards, Google source, RSYA frame ---------- */
 
-html[data-hs-theme="dark"] :is(.hs-article-card, .hs-article-card__link, [class*="hs-google-source"], .manacost-rsya-inline) {
+html[data-hs-theme="dark"] :is(.hs-article-card:not(.hs-article-card--minimal), .hs-article-card:not(.hs-article-card--minimal) > .hs-article-card__link, [class*="hs-google-source"], .manacost-rsya-inline) {
 	border-color: var(--hs-dark-line) !important;
 	background-color: var(--hs-dark-surface-2) !important;
 	color: var(--hs-dark-ink) !important;
