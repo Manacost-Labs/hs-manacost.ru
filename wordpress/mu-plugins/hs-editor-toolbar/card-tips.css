@@ -1,0 +1,212 @@
+/*
+ * Card tooltips over selected text (card-tips.js): the buttons of the floating toolbar and the small
+ * card search under the selection. The search is appended to <body>; every rule starts at its class.
+ */
+
+/* Floating toolbar: the card buttons show their game icons (TinyMCE paints `image` as a background). */
+.mce-inline-toolbar-grp.hs-selection-toolbar .mce-btn.mce-hs-tip-button .mce-ico {
+	width: 20px;
+	height: 20px;
+	background-position: center;
+	background-repeat: no-repeat;
+	background-size: contain;
+}
+
+.hs-card-tip {
+	position: fixed;
+	z-index: 100105; /* over the editor toolbars (100100), under WordPress modals (160000) */
+	box-sizing: border-box;
+	width: 360px;
+	max-width: calc(100vw - 16px);
+	padding: 12px 12px 10px;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+	/* The deck-card bar of the site: 4px, gold 56px then navy. */
+	background:
+		linear-gradient(90deg, #e2ac40 56px, #0b3a52 56px) top / 100% 4px no-repeat,
+		#fff;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
+	color: #1d2327;
+	font-size: 13px;
+	line-height: 1.4;
+}
+
+.hs-card-tip[hidden] {
+	display: none;
+}
+
+.hs-card-tip__head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 2px 0 10px;
+}
+
+.hs-card-tip__icon {
+	flex: 0 0 auto;
+	width: 22px;
+	height: 22px;
+	object-fit: contain;
+}
+
+.hs-card-tip__title {
+	flex: 1 1 auto;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.hs-card-tip__close {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	margin: -4px -4px -4px 0;
+	padding: 0;
+	border: 0;
+	border-radius: 3px;
+	background: transparent;
+	color: #50575e;
+	cursor: pointer;
+}
+
+.hs-card-tip__close:hover {
+	background: #f0f0f1;
+	color: #1d2327;
+}
+
+.hs-card-tip__close:focus,
+.hs-card-tip__search:focus,
+.hs-card-tip .hs-card-tip__sub:focus {
+	box-shadow: 0 0 0 2px #2271b1;
+	outline: 2px solid transparent;
+}
+
+.hs-card-tip__subs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin-bottom: 8px;
+}
+
+.hs-card-tip__subs[hidden] {
+	display: none;
+}
+
+.hs-card-tip .hs-card-tip__sub {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 28px;
+	padding: 0 8px;
+	font-size: 12px;
+	line-height: 1.2;
+}
+
+.hs-card-tip .hs-card-tip__sub[aria-pressed="true"] {
+	border-color: #b48a2c;
+	background: #fcf3da;
+	color: #3b2a08;
+	font-weight: 600;
+}
+
+.hs-card-tip__search {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 32px;
+	margin: 0;
+}
+
+.hs-card-tip__list {
+	max-height: min(300px, 45vh);
+	margin: 8px 0 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.hs-card-tip__list:empty {
+	display: none;
+}
+
+.hs-card-tip__option {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0;
+	padding: 4px 8px 4px 6px;
+	border-left: 3px solid transparent;
+	border-radius: 2px;
+	cursor: pointer;
+}
+
+.hs-card-tip__option:hover {
+	background: #f6f7f7;
+}
+
+.hs-card-tip__option[aria-selected="true"] {
+	border-left-color: #b48a2c;
+	background: #fcf6e6;
+}
+
+.hs-card-tip__art {
+	flex: 0 0 auto;
+	width: 40px;
+	height: 40px;
+	border-radius: 3px;
+	background: #f0f0f1;
+	object-fit: cover;
+}
+
+.hs-card-tip__text {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.hs-card-tip__name {
+	overflow: hidden;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hs-card-tip__mark {
+	width: auto;
+	height: 16px;
+	margin-right: 4px;
+	vertical-align: -3px;
+}
+
+.hs-card-tip__meta {
+	color: #646970;
+	font-size: 12px;
+}
+
+.hs-card-tip__status {
+	margin: 8px 0 0;
+	color: #50575e;
+}
+
+.hs-card-tip__status:empty {
+	display: none;
+}
+
+.hs-card-tip__hint {
+	margin: 8px 0 0;
+	padding-top: 6px;
+	border-top: 1px solid #f0f0f1;
+	color: #8c8f94;
+	font-size: 11px;
+}
+
+@media screen and (max-width: 782px) {
+	.hs-card-tip__hint {
+		display: none;
+	}
+
+	.hs-card-tip__search {
+		min-height: 40px;
+		font-size: 16px;
+	}
+}

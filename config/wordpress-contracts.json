@@ -2515,6 +2515,20 @@
         "line": 107
       },
       {
+        "name": "hs_bg_timewarp_costs",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-timewarp/tooltip.php",
+        "line": 41
+      },
+      {
+        "name": "hs_bg_timewarp_costs",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-bg-timewarp/tooltip.php",
+        "line": 71
+      },
+      {
         "name": "hs_bg_timewarp_disabled",
         "resolved": true,
         "api": "get_option",
@@ -4285,7 +4299,7 @@
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1863
+        "line": 1948
       },
       {
         "name": "hs_bg_game",
@@ -4588,7 +4602,7 @@
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1898
+        "line": 1983
       },
       {
         "name": "wp_ajax_khs_poll_cancel_vote",
@@ -5805,7 +5819,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1871
+        "line": 1956
       },
       {
         "name": "edit_pages",
@@ -6106,7 +6120,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1871
+        "line": 1956
       },
       {
         "name": "edit_posts",
@@ -6337,7 +6351,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 2055
+        "line": 2140
       },
       {
         "name": "manage_options",

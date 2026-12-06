@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HS Editor Toolbar
  * Description: Порядок в Classic Editor: над редактором «Добавить медиафайл» и меню «Вставить» и «ИИ-помощник», панель TinyMCE — два ряда без меню «Файл…Таблица», дублей и неиспользуемых кнопок, «Значки Hearthstone», у выделенного текста своя панель, вкладка «Итог» — статья в оформлении сайта.
- * Version: 1.4.1
+ * Version: 1.5.0
  * Requires at least: 6.9
  * Requires PHP: 8.2
  * Text Domain: manacost
@@ -258,6 +258,28 @@ final class HS_Editor_Toolbar {
 			'tribe-undead'     => 'Нежить',
 			'tribe-aberration' => 'Аберрации',
 		),
+		'Игровой интерфейс'      => array(
+			'ui-alert'              => 'Внимание',
+			'ui-journal'            => 'Журнал',
+			'ui-merc-campfire'      => 'Костёр наёмников',
+			'ui-merc-workshop'      => 'Мастерская наёмников',
+			'ui-exclamation'        => 'Восклицательный знак',
+			'ui-quest-link'         => 'Переход к заданию',
+			'ui-quest-reroll'       => 'Замена задания',
+			'ui-xp'                 => 'Опыт',
+			'ui-xp-boost'           => 'Бонус опыта',
+			'ui-runestone'          => 'Рунный камень',
+			'ui-rune-banner'        => 'Рунный флажок',
+			'ui-shop-crate'         => 'Ящик из магазина',
+			'ui-sidequest-paladin'  => 'Задание паладина',
+			'ui-sidequest-mage'     => 'Задание мага',
+			'ui-sidequest-hunter'   => 'Задание охотника',
+			'ui-sidequest-druid'    => 'Задание друида',
+			'ui-star'               => 'Звезда рейтинга',
+			'ui-spectator'          => 'Режим наблюдателя',
+			'ui-spellburst'         => 'Резонанс',
+			'ui-spellburst-trigger' => 'Резонанс сработал',
+		),
 	);
 
 	/** Inline images (game icons, «Картинка в строке») at the height of the text, as on the site. */
@@ -331,6 +353,7 @@ final class HS_Editor_Toolbar {
 			if ( self::is_article_screen() ) {
 				// game-icons.js loads on post and page screens only (editor_plugins).
 				$init['hs_game_icons'] = (string) wp_json_encode( self::game_icons() );
+				$init['hs_card_tips']  = (string) wp_json_encode( self::card_tips() );
 			}
 		}
 
@@ -368,6 +391,7 @@ final class HS_Editor_Toolbar {
 			return $plugins;
 		}
 		foreach ( array(
+			'hs_card_tips'         => 'card-tips.js',
 			'hs_selection_toolbar' => 'selection.js',
 			'hs_game_icons'        => 'game-icons.js',
 		) as $name => $file ) {
@@ -383,8 +407,11 @@ final class HS_Editor_Toolbar {
 	 * @return list<array{title: string, icons: list<array{id: string, label: string, src: string, width: int, height: int}>}>
 	 */
 	public static function game_icons(): array {
-		$groups = array();
-		foreach ( self::GAME_ICONS as $title => $icons ) {
+		$groups  = array();
+		$catalog = self::GAME_ICONS;
+		// 245 Battlegrounds emotes (hsbg.cards) live in their own list: hs-editor-toolbar/emotes.php.
+		$catalog['Эмоции БГ'] = require __DIR__ . '/hs-editor-toolbar/emotes.php';
+		foreach ( $catalog as $title => $icons ) {
 			$items = array();
 			foreach ( $icons as $id => $label ) {
 				$file = __DIR__ . '/hs-editor-toolbar/game-icons/' . $id . '.webp';
@@ -409,6 +436,41 @@ final class HS_Editor_Toolbar {
 		}
 
 		return $groups;
+	}
+
+	/**
+	 * Settings of the card tooltip buttons over selected text (card-tips.js): the button icons, the
+	 * markers HS Smart Tooltip draws before Battlegrounds names, the chronum icons and the price of
+	 * every timewarp card. Without HS Smart Tooltip the buttons stay off (card-tips.js checks it).
+	 *
+	 * @return array{cardIcon: string, bgIcon: string, markers: array<string, string>, chronum: array<int, string>, timewarp: array<string, int>}
+	 */
+	public static function card_tips(): array {
+		$icon    = static function ( string $id ): string {
+			return plugins_url( 'hs-editor-toolbar/game-icons/' . $id . '.webp', __FILE__ );
+		};
+		$markers = array();
+		if ( function_exists( 'hs_smart_tooltip_bg_kind_icons' ) ) {
+			foreach ( hs_smart_tooltip_bg_kind_icons() as $kind => $marker ) {
+				$markers[ $kind ] = $marker['src'];
+			}
+		}
+		$chronum  = array();
+		$timewarp = array();
+		if ( class_exists( 'HS_BG_Timewarp_Tooltip' ) ) {
+			foreach ( HS_BG_Timewarp_Tools::CHRONUM_ICONS as $cost ) {
+				$chronum[ $cost ] = HS_BG_Timewarp_Page::asset( 'chronum-' . $cost . '.webp' );
+			}
+			$timewarp = HS_BG_Timewarp_Tooltip::costs();
+		}
+
+		return array(
+			'cardIcon' => $icon( 'stat-mana' ),
+			'bgIcon'   => $icon( 'tavern-1' ),
+			'markers'  => $markers,
+			'chronum'  => $chronum,
+			'timewarp' => $timewarp,
+		);
 	}
 
 	/**
@@ -576,6 +638,7 @@ final class HS_Editor_Toolbar {
 		$dir = __DIR__ . '/hs-editor-toolbar/';
 		wp_enqueue_style( 'hs-editor-toolbar', plugins_url( 'hs-editor-toolbar/toolbar.css', __FILE__ ), array(), (string) filemtime( $dir . 'toolbar.css' ) );
 		wp_enqueue_style( 'hs-editor-game-icons', plugins_url( 'hs-editor-toolbar/game-icons.css', __FILE__ ), array(), (string) filemtime( $dir . 'game-icons.css' ) );
+		wp_enqueue_style( 'hs-editor-card-tips', plugins_url( 'hs-editor-toolbar/card-tips.css', __FILE__ ), array( 'dashicons' ), (string) filemtime( $dir . 'card-tips.css' ) );
 		wp_enqueue_script( 'hs-editor-toolbar', plugins_url( 'hs-editor-toolbar/toolbar.js', __FILE__ ), array( 'jquery' ), (string) filemtime( $dir . 'toolbar.js' ), true );
 		wp_enqueue_script( 'hs-editor-final', plugins_url( 'hs-editor-toolbar/final.js', __FILE__ ), array( 'jquery' ), (string) filemtime( $dir . 'final.js' ), true );
 	}

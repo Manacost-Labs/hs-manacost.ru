@@ -77,6 +77,11 @@ class TooltipDictionaryTests(unittest.TestCase):
         self.assertIn("BG36_MidGameEffect_000", dictionary["by_id"])
         self.assertEqual(dictionary["by_id"]["BG37_034"]["name"], "Геожрица Бездны")
 
+    def test_bg_markers_before_card_names(self):
+        result = subprocess.run(["php", "tests/fixtures/tooltip-bg-markers.php"], cwd=ROOT, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual("ok", result.stdout.strip())
+
     def test_koloda_image_proxy(self):
         image = json.loads((ROOT / "tests/fixtures/tooltip-koloda-cards.json").read_text())[0]["images"]["card"]
         result = subprocess.run(["php", "tests/fixtures/tooltip-dictionary.php", "proxy", image],
