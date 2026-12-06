@@ -194,7 +194,7 @@ class EditorToolbarTest(unittest.TestCase):
             self.assertNotIn(dropped, selection)
         self.assertIn("(narrow ? ['hs_tip_menu'] : ['hs_tip_card', 'hs_tip_bg', 'hs_tip_hero', 'hs_tip_timewarp', 'hs_tip_extra'])", selection)
         self.assertIn("window.matchMedia('(max-width: 600px)')", selection)
-        self.assertIn("type: 'menubutton'", tips)
+        self.assertIn("open(offered[0], true);", tips)
         # The picked card wraps the author's own words; only a safe card id goes into the shortcode.
         self.assertIn("var CARD_ID = /^[A-Za-z0-9_]{1,64}$/;", tips)
         self.assertIn("(sub && sub.attr ? ' kind=\"' + sub.key + '\"' : '')", tips)

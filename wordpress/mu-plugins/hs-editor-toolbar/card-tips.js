@@ -35,12 +35,12 @@
 		var chronum = config.chronum || {};
 		var timewarp = config.timewarp || {};
 		var KINDS = {
-			card: { button: 'hs_tip_card', title: 'Карта', tooltip: 'Подсказка: карта', icon: config.cardIcon, tag: 'hs_card' },
-			bg: { button: 'hs_tip_bg', title: 'Карта Полей сражений', tooltip: 'Подсказка: карта Полей сражений', icon: config.bgIcon, tag: 'hs_bg', types: BG_CARDS },
-			hero: { button: 'hs_tip_hero', title: 'Герой Полей сражений', tooltip: 'Подсказка: герой Полей сражений', icon: markers.hero, tag: 'hs_bg', types: ['HERO'] },
-			timewarp: { button: 'hs_tip_timewarp', title: 'Хрономальная карта', tooltip: 'Подсказка: хрономальная карта', icon: chronum[1], tag: 'hs_bg', timewarp: true },
+			card: { button: 'hs_tip_card', short: 'Карта', title: 'Карта', tooltip: 'Подсказка: карта', icon: config.cardIcon, tag: 'hs_card' },
+			bg: { button: 'hs_tip_bg', short: 'Карта БГ', title: 'Карта Полей сражений', tooltip: 'Подсказка: карта Полей сражений', icon: config.bgIcon, tag: 'hs_bg', types: BG_CARDS },
+			hero: { button: 'hs_tip_hero', short: 'Герой', title: 'Герой Полей сражений', tooltip: 'Подсказка: герой Полей сражений', icon: markers.hero, tag: 'hs_bg', types: ['HERO'] },
+			timewarp: { button: 'hs_tip_timewarp', short: 'Хрономальная', title: 'Хрономальная карта', tooltip: 'Подсказка: хрономальная карта', icon: chronum[1], tag: 'hs_bg', timewarp: true },
 			extra: {
-				button: 'hs_tip_extra', title: 'Доп. карта Полей сражений', tooltip: 'Подсказка: аксессуар, аномалия, тёмный дар, компаньон', icon: markers.trinket, tag: 'hs_bg',
+				button: 'hs_tip_extra', short: 'Доп. карта', title: 'Доп. карта Полей сражений', tooltip: 'Подсказка: аксессуар, аномалия, тёмный дар, компаньон', icon: markers.trinket, tag: 'hs_bg',
 				subs: [
 					{ key: 'trinket', label: 'Аксессуар', types: ['BATTLEGROUND_TRINKET'] },
 					{ key: 'anomaly', label: 'Аномалия', types: ['BATTLEGROUND_ANOMALY'] },
@@ -77,16 +77,16 @@
 			});
 		});
 		// On a phone the five buttons would wrap the floating toolbar onto a second row, which WordPress
-		// positions as if it were one row, over the selected words: there they share one menu button.
+		// positions as if it were one row, over the selected words: there one «Подсказка» button opens the
+		// search with the kind chooser on top. (A TinyMCE menu would take the focus and hide the toolbar.)
 		if (offered.length) {
 			editor.addButton('hs_tip_menu', {
-				type: 'menubutton',
 				image: KINDS[offered[0]].icon,
 				tooltip: 'Подсказка к карте',
 				classes: 'hs-tip-button hs-tip-menu',
-				menu: offered.map(function (kind) {
-					return { text: KINDS[kind].title, onclick: function () { open(kind); } };
-				})
+				onclick: function () {
+					open(offered[0], true);
+				}
 			});
 		}
 
@@ -189,6 +189,9 @@
 			close.setAttribute('aria-label', 'Закрыть');
 			close.innerHTML = '<span class="dashicons dashicons-no-alt" aria-hidden="true"></span>';
 			head.append(icon, title, close);
+			var kinds = element('div', 'hs-card-tip__subs hs-card-tip__kinds');
+			kinds.setAttribute('role', 'group');
+			kinds.setAttribute('aria-label', 'Что за карта');
 			var subs = element('div', 'hs-card-tip__subs');
 			subs.setAttribute('role', 'group');
 			subs.setAttribute('aria-label', 'Вид карты');
@@ -209,10 +212,10 @@
 			var status = element('p', 'hs-card-tip__status');
 			status.setAttribute('role', 'status');
 			var hint = element('p', 'hs-card-tip__hint', '↑ ↓ — выбор · Enter — вставить · Esc — закрыть');
-			root.append(head, subs, input, list, status, hint);
+			root.append(head, kinds, subs, input, list, status, hint);
 			document.body.append(root);
 
-			var state = { root: root, icon: icon, title: title, subs: subs, input: input, list: list, status: status, kind: 'card', sub: 0, items: [], active: -1, sequence: 0, timer: 0, range: null, html: '' };
+			var state = { root: root, icon: icon, title: title, kinds: kinds, subs: subs, input: input, list: list, status: status, kind: 'card', sub: 0, items: [], active: -1, sequence: 0, timer: 0, range: null, html: '' };
 
 			close.addEventListener('click', function () { hide(true); });
 			input.addEventListener('input', function () { schedule(state); });
@@ -241,6 +244,10 @@
 			list.addEventListener('click', function (event) {
 				var option = event.target.closest('.hs-card-tip__option');
 				if (option) insert(state.items[Number(option.getAttribute('data-index'))]);
+			});
+			kinds.addEventListener('click', function (event) {
+				var button = event.target.closest('.hs-card-tip__sub');
+				if (button) show(state, button.getAttribute('data-kind'));
 			});
 			subs.addEventListener('click', function (event) {
 				var button = event.target.closest('.hs-card-tip__sub');
@@ -428,18 +435,43 @@
 			return '';
 		}
 
-		function open(kind) {
+		function open(kind, choose) {
 			var current = editor.selection.getRng();
 			if (!current || current.collapsed || !current.toString().trim()) return;
 			var range = trimBreaks(current.cloneRange());
 			editor.selection.setRng(range);
 			if (!picker) picker = build();
 			var state = picker;
-			var config = KINDS[kind];
-			state.kind = kind;
-			state.sub = 0;
 			state.range = range.cloneRange();
 			state.html = editor.selection.getContent();
+			state.words = range.toString().replace(/\s+/g, ' ').trim();
+			state.kinds.textContent = '';
+			state.kinds.hidden = !choose;
+			if (choose) {
+				offered.forEach(function (item) {
+					var button = element('button', 'button hs-card-tip__sub', KINDS[item].short);
+					button.type = 'button';
+					button.setAttribute('data-kind', item);
+					var image = element('img', 'hs-card-tip__mark');
+					image.alt = '';
+					image.src = KINDS[item].icon;
+					button.prepend(image);
+					state.kinds.append(button);
+				});
+			}
+			state.root.hidden = false;
+			show(state, kind);
+		}
+
+		// One kind of card in the open search: title, sub-kinds, refusal for its tag, results.
+		function show(state, kind) {
+			var config = KINDS[kind];
+			if (!config) return;
+			state.kind = kind;
+			state.sub = 0;
+			Array.prototype.forEach.call(state.kinds.children, function (node) {
+				node.setAttribute('aria-pressed', String(node.getAttribute('data-kind') === kind));
+			});
 			state.root.setAttribute('data-kind', kind);
 			state.icon.src = config.icon;
 			state.title.textContent = config.title;
@@ -458,11 +490,11 @@
 				}
 				state.subs.append(button);
 			});
-			state.root.hidden = false;
-			var problem = refusal(range, config.tag);
+			var problem = refusal(state.range, config.tag);
 			state.input.disabled = Boolean(problem);
-			state.input.value = problem ? '' : range.toString().replace(/\s+/g, ' ').trim();
+			state.input.value = problem ? '' : state.words;
 			render(state, []);
+			place(state);
 			if (problem) {
 				state.status.textContent = problem;
 				state.root.querySelector('.hs-card-tip__close').focus();

@@ -429,13 +429,20 @@ for (const width of [390, 1440]) {
   const buttonWidths = await bar.evaluate(node => [...node.querySelectorAll('.mce-btn, .mce-separator')].map(item => Math.round(item.getBoundingClientRect().width)));
   assert.ok(geometry.bottom - geometry.top < 60, `${width}: the selection toolbar is one row (${geometry.bottom - geometry.top}px, ${buttonWidths})`);
   if (width <= 600) {
+    // One «Подсказка» button opens the card search with the kind chooser on top.
     await bar.locator('.mce-hs-tip-menu button').click();
-    const menu = page.locator('.mce-menu:visible');
-    await menu.waitFor();
-    assert.deepEqual((await menu.locator('.mce-menu-item .mce-text').allTextContents()).map(text => text.trim()), ['Карта', 'Карта Полей сражений', 'Герой Полей сражений', 'Хрономальная карта', 'Доп. карта Полей сражений'], `${width}: the card menu lists every kind`);
-    // Escape would close the whole floating toolbar (WordPress's inline toolbar): close the menu with its button.
-    await bar.locator('.mce-hs-tip-menu button').click();
-    await menu.waitFor({ state: 'hidden' });
+    const tipBox = page.locator('#hs-card-tip');
+    await tipBox.waitFor({ state: 'visible' });
+    assert.deepEqual((await tipBox.locator('.hs-card-tip__kinds .hs-card-tip__sub').allTextContents()).map(text => text.trim()), ['Карта', 'Карта БГ', 'Герой', 'Хрономальная', 'Доп. карта'], `${width}: the search offers every kind`);
+    await tipBox.locator('.hs-card-tip__kinds .hs-card-tip__sub', { hasText: 'Карта БГ' }).click();
+    assert.equal((await tipBox.locator('.hs-card-tip__title').textContent()).trim(), 'Карта Полей сражений', `${width}: a kind switches the search`);
+    assert.equal(await tipBox.locator('.hs-card-tip__search').inputValue(), 'Второй', `${width}: the selected word stays in the search`);
+    const pickerBox = await tipBox.boundingBox();
+    assert.ok(pickerBox.x >= 0 && pickerBox.x + pickerBox.width <= width + 0.5, `${width}: the search fits the phone`);
+    await page.screenshot({ path: `${shots}/card-tips-phone-${width}.png` });
+    await page.keyboard.press('Escape');
+    await tipBox.waitFor({ state: 'hidden' });
+    assert.equal(await selectWord(1), 'Второй', `${width}: the word selected again after the search`);
   }
   assert.equal(await bar.locator('.mce-i-bold, .mce-i-italic, .mce-i-strikethrough, .mce-i-link').count(), 0, `${width}: no bold, italic, strikethrough or link over the selection`);
   assert.ok(geometry.left >= -0.5 && geometry.right <= geometry.limit + 0.5, `${width}: selection toolbar inside the viewport`);
