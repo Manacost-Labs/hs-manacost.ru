@@ -201,8 +201,14 @@ update_post_meta($at_raza_decks[0], '_hs_english_title_source', 'Raza DH');
 update_term_meta($at_raza_ru, '_hs_archetype_image_id', 777);
 $at_fatigue = $at_term('Fatigue Warlock', 'at-fatigue-warlock');
 $at_insanity = $at_term('Insanity Warlock', 'at-insanity-warlock');
-$at_new_deck('Фатиг 1', 'at-fatigue-warlock');
+$at_fatigue_deck = $at_new_deck('Фатиг 1', 'at-fatigue-warlock');
 $at_new_deck('Фатиг 2', 'at-insanity-warlock');
+// The cron renames one of them first (its Russian name is still free)...
+hs_integration_assert(
+    Unified_HS_Archetype_Translations::translate_deck_terms($at_fatigue_deck, array('Fatigue Warlock' => 'Фатиг Чернокнижник')) === 1
+        && get_term($at_fatigue, 'deck_archetype')->name === 'Фатиг Чернокнижник',
+    'the cron must rename an English archetype whose Russian name is free'
+);
 
 $at_groups = Unified_HS_Archetype_Translations::plan_term_groups(array(
     'Raza DH' => 'Раза Охотник на демонов',
@@ -213,7 +219,11 @@ $at_groups = Unified_HS_Archetype_Translations::plan_term_groups(array(
 $at_raza_group = $at_groups[Unified_HS_Archetype_Translations::label_key('Раза Охотник на демонов')] ?? null;
 hs_integration_assert($at_raza_group && !$at_raza_group['conflict'] && count(array_intersect($at_raza_group['term_ids'], array($at_raza_dh, $at_raza_long, $at_raza_ru))) === 3, 'spellings of one archetype must form one mergeable group with the Russian term');
 $at_fatigue_group = $at_groups[Unified_HS_Archetype_Translations::label_key('Фатиг Чернокнижник')] ?? null;
-hs_integration_assert($at_fatigue_group && $at_fatigue_group['conflict'], 'different archetypes with one Russian name must be reported as a conflict');
+// ...and the migration must still see two different archetypes behind one Russian name.
+hs_integration_assert(
+    $at_fatigue_group && $at_fatigue_group['conflict'] && in_array($at_fatigue, $at_fatigue_group['term_ids'], true) && in_array('Fatigue Warlock', $at_fatigue_group['english'], true),
+    'different archetypes with one Russian name must be reported as a conflict, also after a cron rename'
+);
 $at_refused = Unified_HS_Archetype_Translations::apply_term_group($at_fatigue_group['term_ids'], $at_fatigue_group['name']);
 hs_integration_assert(!empty($at_refused['error']) && get_term($at_fatigue, 'deck_archetype') && get_term($at_insanity, 'deck_archetype'), 'a conflict group must not be merged without approval');
 

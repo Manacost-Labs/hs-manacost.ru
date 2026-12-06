@@ -313,9 +313,14 @@ class Unified_HS_Archetype_Translations {
         }
 
         foreach ($groups as $group_key => $group) {
-            $groups[$group_key]['term_ids'] = array_values(array_unique($group['term_ids']));
-            $groups[$group_key]['english'] = array_values(array_unique($group['english']));
-            $groups[$group_key]['conflict'] = count(array_unique(array_map(array(__CLASS__, 'variant_key'), $group['english']))) > 1;
+            $term_ids = array_values(array_unique($group['term_ids']));
+            $english = array();
+            foreach ($term_ids as $term_id) {
+                $english = array_merge($english, self::english_names_of($term_id));
+            }
+            $groups[$group_key]['term_ids'] = $term_ids;
+            $groups[$group_key]['english'] = array_values(array_unique($english));
+            $groups[$group_key]['conflict'] = self::count_variants($english) > 1;
         }
 
         return $groups;
@@ -350,14 +355,11 @@ class Unified_HS_Archetype_Translations {
             return array('error' => 'no terms');
         }
 
-        $variants = array();
+        $english = array();
         foreach ($terms as $term) {
-            $name = html_entity_decode($term->name, ENT_QUOTES, 'UTF-8');
-            if (self::looks_english($name)) {
-                $variants[self::variant_key($name)] = true;
-            }
+            $english = array_merge($english, self::english_names_of($term->term_id));
         }
-        if (count($variants) > 1 && !$allow_distinct) {
+        if (self::count_variants($english) > 1 && !$allow_distinct) {
             return array('error' => 'different archetypes share the Russian name; merge needs approval');
         }
 
@@ -538,6 +540,37 @@ class Unified_HS_Archetype_Translations {
 
     private static function bump_cache_version() {
         update_option('hs_decks_cache_version', (int) get_option('hs_decks_cache_version', 1) + 1, false);
+    }
+
+    /**
+     * English names a term stands for: its current name when still English and the
+     * originals kept after a rename (a term renamed by the cron must not hide that
+     * it is a different archetype from its Russian namesakes).
+     *
+     * @return string[]
+     */
+    private static function english_names_of($term_id) {
+        $names = array();
+        $term = get_term((int) $term_id, self::TAXONOMY);
+        if ($term instanceof WP_Term) {
+            $name = html_entity_decode($term->name, ENT_QUOTES, 'UTF-8');
+            if (self::looks_english($name)) {
+                $names[] = $name;
+            }
+        }
+        $kept = get_term_meta((int) $term_id, self::NAME_EN_META, false);
+        foreach (is_array($kept) ? $kept : array() as $value) {
+            $value = html_entity_decode((string) $value, ENT_QUOTES, 'UTF-8');
+            if (self::looks_english($value)) {
+                $names[] = $value;
+            }
+        }
+
+        return array_values(array_unique($names));
+    }
+
+    private static function count_variants(array $english_names) {
+        return count(array_unique(array_map(array(__CLASS__, 'variant_key'), $english_names)));
     }
 
     /**
