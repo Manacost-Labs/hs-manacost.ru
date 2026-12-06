@@ -18,7 +18,7 @@ if [[ "${1:-}" != --reuse ]]; then
 fi
 site="$ROOT_DIR/.artifacts/integration/site"
 mkdir -p .artifacts/arena-class-tiers/screenshots "$site/.integration/arena-class-tiers"
-cp tests/fixtures/arena-class-tiers/classes.json tests/fixtures/arena-class-tiers/patches.json tests/fixtures/arena-class-tiers/earlier.json "$site/.integration/arena-class-tiers/"
+cp tests/fixtures/arena-class-tiers/classes.json tests/fixtures/arena-class-tiers/earlier.json "$site/.integration/arena-class-tiers/"
 cp tests/arena-class-tiers/setup.php "$site/.integration/arena-class-tiers-setup.php"
 cp tests/arena-class-tiers/verify.php "$site/.integration/arena-class-tiers-verify.php"
 compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file .artifacts/integration/runtime.env -f ops/integration/compose.yml)

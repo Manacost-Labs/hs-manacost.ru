@@ -1,7 +1,7 @@
 {
   "name": "koloda-hearthstone-data",
   "owner": "hs-manacost first-party MU-plugins",
-  "purpose": "Shared server-side access to public Hearthstone card libraries and statistics; hs-tooltip supplements its local dictionary from the complete constructed-card and Battlegrounds catalogs during manual/cron rebuilding. The Battlegrounds games feed (hs-bg-games) imports newly listed complete matches and their archived replay ZIPs in a WP-Cron job, at most three matches per 15-minute run. The timewarp tier list (hs-bg-timewarp) reads every HSReplay timewarped-card statistic slice (four MMR groups × two periods) once an hour in a WP-Cron job; the heroes tier list (hs-bg-heroes) reads every hero statistic slice the same way. The Arena class tier list (hs-arena-class-tiers) reads /v1/arena/classes once an hour and the patch catalog with each new reading.",
+  "purpose": "Shared server-side access to public Hearthstone card libraries and statistics; hs-tooltip supplements its local dictionary from the complete constructed-card and Battlegrounds catalogs during manual/cron rebuilding. The Battlegrounds games feed (hs-bg-games) imports newly listed complete matches and their archived replay ZIPs in a WP-Cron job, at most three matches per 15-minute run. The timewarp tier list (hs-bg-timewarp) reads every HSReplay timewarped-card statistic slice (four MMR groups × two periods) once an hour in a WP-Cron job; the heroes tier list (hs-bg-heroes) reads every hero statistic slice the same way. The Arena class tier list (hs-arena-class-tiers) reads /v1/arena/classes once an hour.",
   "direction": "outbound",
   "endpoints": {
     "host": "https://api.kolodahearthstone.com",

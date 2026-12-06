@@ -66,6 +66,50 @@ final class HS_Arena_Class_Tiers_Charts {
 	}
 
 	/**
+	 * Change of a figure from the first to the last stored day, as bars left or right of zero.
+	 *
+	 * @param array<string, array<string, list<float>>> $history Days, oldest first (at least two).
+	 * @param string                                    $metric  'winrate' or 'pick'.
+	 */
+	public static function change_bars( array $history, string $metric ): string {
+		$index  = self::METRICS[ $metric ][0];
+		$newest = array_pop( $history ) ?? array();
+		$first  = array();
+		foreach ( $history as $rows ) {
+			foreach ( $rows as $key => $row ) {
+				// Each class from its own first stored day: a class missing on the first day is not dropped.
+				$first[ $key ] = $first[ $key ] ?? $row[ $index ];
+			}
+		}
+		// Only classes of the newest day that also have an earlier day: no stale or uncomparable bars.
+		$changes = array();
+		foreach ( $newest as $key => $row ) {
+			if ( isset( $first[ $key ] ) ) {
+				$changes[ $key ] = round( $row[ $index ] - $first[ $key ], 2 );
+			}
+		}
+		arsort( $changes );
+		$span = 1.0;
+		foreach ( $changes as $change ) {
+			$span = max( $span, ceil( abs( $change ) ) );
+		}
+		$rows = '';
+		foreach ( $changes as $key => $change ) {
+			// A change that rounds to 0,0 is no change: no bar and no colour, like «за сутки».
+			$shown = round( $change, 1 );
+			$at    = 0.0 === $shown ? 50.0 : self::share( $change, -$span, $span );
+			$state = $shown > 0 ? 'is-up' : ( $shown < 0 ? 'is-down' : 'is-flat' );
+			$rows .= self::bar_row( $key, $state, min( 50.0, $at ), abs( $at - 50 ), HS_Arena_Class_Tiers_Format::signed( $change ) . ' п.п.' );
+		}
+		$axis   = '<span style="left:0">' . esc_html( HS_Arena_Class_Tiers_Format::signed( -$span, 0 ) ) . '</span><span style="left:50%">0</span><span style="left:100%">' . esc_html( HS_Arena_Class_Tiers_Format::signed( $span, 0 ) ) . '</span>';
+		$titles = array(
+			'winrate' => array( 'Процент побед', 'Правее — класс стал выигрывать чаще, левее — реже.' ),
+			'pick'    => array( 'Популярность', 'Правее — класс стали брать чаще, левее — реже (частота выбора).' ),
+		);
+		return self::bar_figure( 'change-' . $metric, $titles[ $metric ][0], $titles[ $metric ][1], $rows, $axis, true );
+	}
+
+	/**
 	 * Pick rate across, win rate up: which classes are strong and which are popular.
 	 *
 	 * @param array<string, list<float>> $classes Classes.

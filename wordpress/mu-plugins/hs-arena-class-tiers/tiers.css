@@ -676,9 +676,25 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 	--act-fill: var(--act-up);
 }
 
+#hs-arena-class-tiers .hs-act-bar.is-flat .hs-act-bar__fill {
+	display: none;
+}
+
 #hs-arena-class-tiers .hs-act-bar.is-down .hs-act-bar__fill {
 	--act-fill: var(--act-down);
 	border-radius: 4px 0 0 4px;
+}
+
+#hs-arena-class-tiers :is(.hs-act-bars--change-winrate, .hs-act-bars--change-pick) .hs-act-bar {
+	grid-template-columns: var(--act-name) minmax(0, 1fr) 76px;
+}
+
+#hs-arena-class-tiers :is(.hs-act-bars--change-winrate, .hs-act-bars--change-pick) + .hs-act-bars__axis {
+	margin-right: 84px;
+}
+
+#hs-arena-class-tiers .hs-act-moves {
+	margin: 0 0 14px;
 }
 
 #hs-arena-class-tiers .hs-act-bar__value {

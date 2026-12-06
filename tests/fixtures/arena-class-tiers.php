@@ -18,14 +18,26 @@ class WP_Error {
     public function __construct(public $code, public $message = '', public $data = []) {}
     public function get_error_code() { return $this->code; }
 }
+class WP_Post { public function __construct(public int $ID, public string $post_title, public string $post_date_gmt) {} }
+/** Main query double; an array of query args answers with the site posts in $GLOBALS['site_posts'] (newest first). */
 class WP_Query {
     public array $vars = [];
+    public array $posts = [];
+    public bool $main = true;
     public bool $is_home = true;
     public bool $is_archive = false;
     public bool $is_404 = false;
     public bool $is_singular = false;
     public bool $is_page = false;
-    public function __construct(public bool $main = true) {}
+    public function __construct($main = true) {
+        if (is_array($main)) {
+            $GLOBALS['queries'][] = $main;
+            $this->posts = $GLOBALS['site_posts'] ?? [];
+            $this->main = false;
+            return;
+        }
+        $this->main = (bool) $main;
+    }
     public function is_main_query() { return $this->main; }
     public function get($key) { return $this->vars[$key] ?? ''; }
     public function is_404() { return $this->is_404; }
@@ -66,6 +78,9 @@ function wp_parse_url($url, $component = -1) { return parse_url($url, $component
 function wp_unslash($value) { return $value; }
 function wp_json_encode($data, $flags = 0) { return json_encode($data, $flags); }
 function rocket_clean_files($urls) { $GLOBALS['purged'][] = $urls; }
+/** Link-only posts double: ids in $GLOBALS['link_only'] are hidden from listings. */
+final class HS_Link_Only_Posts { public static function is_link_only(int $id): bool { return in_array($id, $GLOBALS['link_only'] ?? [], true); } }
+function get_permalink($post) { return 'https://hs-manacost.ru/post-' . $post->ID . '/'; }
 final class Redirected extends RuntimeException {}
 function wp_safe_redirect($location, $status = 302) { throw new Redirected($status . ' ' . $location); }
 function status_header($code) { $GLOBALS['status'] = $code; }
@@ -77,7 +92,17 @@ foreach (['data', 'format', 'sync', 'charts', 'sections', 'render', 'page', 'seo
 }
 
 $classes_body = json_decode((string) file_get_contents(__DIR__ . '/arena-class-tiers/classes.json'), true);
-$patches_body = json_decode((string) file_get_contents(__DIR__ . '/arena-class-tiers/patches.json'), true);
+// The site's «Обновление …» articles, newest first, as WP_Query returns them.
+$patch_articles = [
+    new WP_Post(11, 'Обновление 37.2 уже в игре: 15-й сезон Полей сражений и 5 новых карт Стандарта', '2026-12-01 18:00:02'),
+    new WP_Post(10, 'Обновление 37.2: список изменений', '2026-11-28 10:00:00'),
+    new WP_Post(9, 'Обновление 37.0.3: 3 нерфа Полей сражений и исправление ошибок', '2026-11-17 19:30:27'),
+    new WP_Post(8, 'Обновлениям Арены посвящается', '2026-11-10 10:00:00'),
+    new WP_Post(7, 'Обновление 37.0.2: баланс Стандарта, Полей сражений, Вольного и Арены', '2026-11-03 18:30:16'),
+    new WP_Post(6, 'Обновление 37.0.1: исправление ошибок игры', '2026-10-19 12:00:04'),
+    new WP_Post(5, 'Обновление 37.0: «Власть Темной Империи»', '2026-10-13 15:38:20'),
+    new WP_Post(4, 'Обновление 36.6.3: балансные изменения', '2026-10-01 20:29:00'),
+];
 $earlier = json_decode((string) file_get_contents(__DIR__ . '/arena-class-tiers/earlier.json'), true);
 $ok = static fn(array $data): array => ['data' => $data, 'fetched_at' => time(), 'stale' => false, 'error' => null];
 function reset_state(): void {
@@ -87,10 +112,10 @@ function reset_state(): void {
     $GLOBALS['calls'] = [];
     $GLOBALS['actions'] = [];
 }
-$answers = static fn(array $classes, ?array $patches = null): array => [
+$answers = static fn(array $classes): array => [
     HS_Arena_Class_Tiers_Data::PATH => $ok($classes),
-    HS_Arena_Class_Tiers_Data::PATCHES_PATH => null === $patches ? new WP_Error('koloda_http_503') : $ok($patches),
 ];
+$GLOBALS['site_posts'] = $patch_articles;
 
 // ---------- Reading ----------
 $read = HS_Arena_Class_Tiers_Data::normalize($classes_body);
@@ -116,16 +141,25 @@ check(HS_Arena_Class_Tiers_Data::normalize(['data' => [], 'meta' => ['source_id'
 check(HS_Arena_Class_Tiers_Data::normalize(['data' => [], 'meta' => ['source_id' => 'hsreplay_arena']]) === null, 'A reading without a collection time is refused');
 check(HS_Arena_Class_Tiers_Data::normalize('nope') === null && HS_Arena_Class_Tiers_Data::normalize(null) === null && HS_Arena_Class_Tiers_Data::normalize(['data' => 'x', 'meta' => []]) === null, 'Junk is refused');
 check(HS_Arena_Class_Tiers_Data::stored_row([1, 2, 3, 4]) === [1.0, 2.0, 3.0, 4.0] && HS_Arena_Class_Tiers_Data::stored_row([1, 2, 3]) === null && HS_Arena_Class_Tiers_Data::stored_row(['1', 2, 3, 4]) === null && HS_Arena_Class_Tiers_Data::stored_row([101, 2, 3, 4]) === null && HS_Arena_Class_Tiers_Data::stored_row(['a' => 1, 2, 3, 4]) === null, 'Stored rows are checked again');
-$patches = HS_Arena_Class_Tiers_Data::patches($patches_body, ['hs-manacost.ru']);
-check(array_column($patches, 'version') === ['37.0.2', '37.0', '36.6.3', '36.6', '36.4.2'], 'Patches newest first, build numbers and a zero third part dropped: ' . implode(',', array_column($patches, 'version')));
-check($patches[0]['at'] === strtotime('2026-11-03T15:55:00+00:00') && $patches[0]['url'] === 'https://hs-manacost.ru/obnovlenie-37-0-2-balans-standarta-polej-srazhenij-volnogo-i-areny/', 'Release time and our article about the patch');
-$foreign = $patches_body;
-$foreign['patches'][0]['source_url'] = 'https://evil.example/obnovlenie/';
-$foreign['patches'][1]['source_url'] = 'javascript:alert(1)';
-$foreign['patches'][2]['display_version'] = '<b>1</b>';
-$foreign_read = HS_Arena_Class_Tiers_Data::patches($foreign, ['hs-manacost.ru']);
-check($foreign_read[0]['url'] === '' && $foreign_read[1]['url'] === '' && !in_array('36.6.3', array_column($foreign_read, 'version'), true), 'Only our own https articles are linked; a bad version drops the patch');
-check(HS_Arena_Class_Tiers_Data::patches(['x' => 1], ['hs-manacost.ru']) === null, 'A non-catalog answer is refused');
+foreach ([
+    'Обновление 37.2 уже в игре: 15-й сезон' => '37.2',
+    'Обновление 37.0.2: баланс' => '37.0.2',
+    'Обновление 37.0: «Власть Темной Империи»' => '37.0',
+    'Обновление 37.0.0 вышло' => '37.0',
+    'Обновление 36.6.3' => '36.6.3',
+    'Обновлениям Арены посвящается' => null,
+    'Обновление клиента 37.2' => null,
+    'Гайд: Обновление 37.2' => null,
+    'Обновление 37.2.12.5' => null,
+    'Обновление 25.12: подарки к Новому году' => null,
+    'Обновление 37.2— что нового' => '37.2',
+    'Обновление 37.2? Да!' => '37.2',
+    'Обновление 37.2…' => '37.2',
+    'Обновление 37.2; баланс' => '37.2',
+    '«Обновление 37.2»' => null,
+] as $title => $version) {
+    check(HS_Arena_Class_Tiers_Data::patch_version($title) === $version, 'Patch version of «' . $title . '»');
+}
 foreach ([[52.0, 'S'], [51.99, 'A'], [50.0, 'A'], [49.9, 'B'], [48.0, 'B'], [47.9, 'C'], [45.0, 'C'], [44.99, 'D'], [0.0, 'D']] as [$winrate, $tier]) {
     check(HS_Arena_Class_Tiers_Data::tier($winrate) === $tier, 'Tier of ' . $winrate);
 }
@@ -157,27 +191,26 @@ foreach (['1733418005', 'now', '+1 week', '2026-12-05', '2026-12-05 17:00:05', '
 }
 $arrays = $classes_body;
 $arrays['data'][] = ['class' => ['Mage'], 'win_rate' => 50.0, 'pick_rate' => 1.0, 'pct_7_plus' => 1.0, 'num_drafts' => 10];
-$arrays_patches = $patches_body;
-$arrays_patches['patches'][0]['display_version'] = ['37.0.2'];
-$arrays_patches['patches'][1]['source_url'] = ['https://hs-manacost.ru/x/'];
 set_error_handler(static function (int $level, string $message): bool { throw new RuntimeException('PHP notice: ' . $message); });
 check(count(HS_Arena_Class_Tiers_Data::normalize($arrays)['classes']) === 11, 'A non-string class name is skipped without a notice');
-$arrays_read = HS_Arena_Class_Tiers_Data::patches($arrays_patches, ['hs-manacost.ru']);
 restore_error_handler();
-check(array_column($arrays_read, 'version')[0] === '37.0' && $arrays_read[0]['url'] === '', 'Non-string patch fields are skipped without a notice');
 
 // ---------- Hourly job ----------
 reset_state();
 $GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION] = ['history' => $history];
-$GLOBALS['api'] = $answers($classes_body, $patches_body);
+$GLOBALS['api'] = $answers($classes_body);
 $stats = HS_Arena_Class_Tiers_Sync::run();
 check($stats === ['classes' => 11, 'days' => 3, 'changed' => true, 'error' => '', 'skipped' => ''], 'A new reading is stored: ' . json_encode($stats));
-check($GLOBALS['calls'] === [['/v1/arena/classes', ['source_id' => 'hsreplay_arena', 'limit' => 20], 300], ['/api/patches', ['limit' => 5], 86400]], 'One class read, kept briefly, and the patch catalog with it: ' . json_encode($GLOBALS['calls']));
+check($GLOBALS['calls'] === [['/v1/arena/classes', ['source_id' => 'hsreplay_arena', 'limit' => 20], 300]], 'One class read, kept briefly: ' . json_encode($GLOBALS['calls']));
+$patch_query = end($GLOBALS['queries']);
+check($patch_query['s'] === 'Обновление' && $patch_query['search_columns'] === ['post_title'] && $patch_query['post_status'] === 'publish' && $patch_query['post_type'] === 'post' && $patch_query['no_found_rows'] === true, 'Patches come from the site articles titled «Обновление …»');
+check($patch_query['suppress_filters'] === true && $patch_query['orderby'] === 'date' && $patch_query['order'] === 'DESC' && $patch_query['posts_per_page'] === 30, 'Newest 30 articles, other plugins\' query filters off');
 check($GLOBALS['autoload'][HS_Arena_Class_Tiers_Sync::OPTION] === false, 'Stored outside autoload');
 check(count($GLOBALS['purged']) === 1 && in_array('https://hs-manacost.ru/arena/class-tier-list/', $GLOBALS['purged'][0], true) && in_array('https://hs-manacost.com/arena/class-tier-list/', $GLOBALS['purged'][0], true), 'Cached page dropped on both hosts');
 $stored = HS_Arena_Class_Tiers_Sync::stored();
 check($stored['classes'] === $read['classes'] && $stored['fetched_at'] === $read['fetched_at'] && $stored['history']['2026-12-05'] === $read['classes'], 'Reading and its day stored');
-check(array_column($stored['patches'], 'version')[0] === '37.0.2', 'Patches stored');
+check(array_column($stored['patches'], 'version') === ['37.2', '37.0.3', '37.0.2', '37.0.1', '37.0'], 'Five newest patches, one per version: ' . implode(',', array_column($stored['patches'], 'version')));
+check($stored['patches'][0] === ['version' => '37.2', 'at' => strtotime('2026-11-28 10:00:00 UTC'), 'url' => 'https://hs-manacost.ru/post-10/'], 'A version keeps its first article (the release)');
 check(end($GLOBALS['actions'])[0] === 'hs_arena_class_tiers_sync_result', 'Result reported for monitoring');
 
 $GLOBALS['purged'] = [];
@@ -192,7 +225,7 @@ foreach ([
     $odd_time = $classes_body;
     $odd_time['meta']['fetched_at'] = $time;
     $odd_time['data'][0]['win_rate'] = 12.0;
-    $GLOBALS['api'] = $answers($odd_time, $patches_body);
+    $GLOBALS['api'] = $answers($odd_time);
     $GLOBALS['purged'] = [];
     $stats = HS_Arena_Class_Tiers_Sync::run();
     $kept = HS_Arena_Class_Tiers_Sync::stored();
@@ -205,21 +238,37 @@ $GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION]['fetched_at'] = time() + 
 $GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION]['history'][gmdate('Y-m-d', time() + 365 * DAY_IN_SECONDS)] = $read['classes'];
 $bogus = HS_Arena_Class_Tiers_Sync::stored();
 check($bogus['fetched_at'] === 0 && array_keys($bogus['history']) === ['2026-12-03', '2026-12-04', '2026-12-05'], 'A future stored time and future days are not trusted');
-$GLOBALS['api'] = $answers($classes_body, $patches_body);
+$GLOBALS['api'] = $answers($classes_body);
 $stats = HS_Arena_Class_Tiers_Sync::run();
 check($stats['error'] === '' && $stats['changed'] === true && HS_Arena_Class_Tiers_Sync::stored()['fetched_at'] === $read['fetched_at'], 'The next reading is accepted again');
 $GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION] = $saved;
 
-// Patches are read again until the first answer, even without a new reading.
+// Link-only and undated articles never become the band's patch.
 $saved = $GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION];
 $GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION]['patches'] = [];
+$GLOBALS['site_posts'] = [new WP_Post(21, 'Обновление 37.4: ссылка на чужой сайт', '2026-12-05 10:00:00'), new WP_Post(22, 'Обновление 37.2: дата потеряна', '0000-00-00 00:00:00'), ...$patch_articles];
+$GLOBALS['link_only'] = [21];
+HS_Arena_Class_Tiers_Sync::run();
+$guarded = array_column(HS_Arena_Class_Tiers_Sync::stored()['patches'], 'version');
+check($guarded[0] === '37.2' && !in_array('37.4', $guarded, true) && HS_Arena_Class_Tiers_Sync::stored()['patches'][0]['url'] === 'https://hs-manacost.ru/post-10/', 'Link-only and undated articles are skipped: ' . implode(',', $guarded) . ' ' . HS_Arena_Class_Tiers_Sync::stored()['patches'][0]['url']);
+$GLOBALS['link_only'] = [];
+$GLOBALS['site_posts'] = $patch_articles;
+$GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION] = $saved;
+
+// Patches are read again until the first one is found, even without a new reading.
+$saved = $GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION];
+$GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION]['patches'] = [];
+$GLOBALS['site_posts'] = [];
 $GLOBALS['api'] = $answers($classes_body);
 $stats = HS_Arena_Class_Tiers_Sync::run();
-check($stats['changed'] === false && HS_Arena_Class_Tiers_Sync::stored()['patches'] === [], 'A failed patch read leaves no patches');
-$GLOBALS['api'] = $answers($classes_body, $patches_body);
-$GLOBALS['calls'] = [];
+check($stats['changed'] === false && HS_Arena_Class_Tiers_Sync::stored()['patches'] === [], 'No patch article leaves no patches');
+$GLOBALS['site_posts'] = $patch_articles;
+$GLOBALS['queries'] = [];
 $stats = HS_Arena_Class_Tiers_Sync::run();
-check($stats['changed'] === true && count(HS_Arena_Class_Tiers_Sync::stored()['patches']) === 5 && end($GLOBALS['calls'])[0] === '/api/patches', 'The next run reads the patches again and stores them');
+check($stats['changed'] === true && count(HS_Arena_Class_Tiers_Sync::stored()['patches']) === 5 && count($GLOBALS['queries']) === 1, 'The next run reads the articles again and stores the patches: ' . json_encode([$stats, count(HS_Arena_Class_Tiers_Sync::stored()['patches']), count($GLOBALS['queries'])]));
+$GLOBALS['queries'] = [];
+HS_Arena_Class_Tiers_Sync::run();
+check($GLOBALS['queries'] === [], 'Stored patches and the same reading: no article query');
 $GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION] = $saved;
 
 $incomplete = $classes_body;
@@ -244,7 +293,10 @@ $GLOBALS['api'] = $answers($next);
 $stats = HS_Arena_Class_Tiers_Sync::run();
 $kept = HS_Arena_Class_Tiers_Sync::stored();
 check($stats['changed'] === true && $kept['error'] === '' && array_keys($kept['history'])[3] === '2026-12-06' && $kept['classes']['deathknight'][0] === 53.1, 'Next day: recovery, a fourth point');
-check(array_column($kept['patches'], 'version')[0] === '37.0.2', 'A failed patch read keeps the stored patches');
+$GLOBALS['site_posts'] = [];
+$GLOBALS['api'] = $answers($classes_body);
+check(array_column(HS_Arena_Class_Tiers_Sync::stored()['patches'], 'version')[0] === '37.2', 'Patches stay when no article is found');
+$GLOBALS['site_posts'] = $patch_articles;
 
 $GLOBALS['transients']['hs_arena_class_tiers_sync_lock'] = 1;
 check(HS_Arena_Class_Tiers_Sync::run()['skipped'] === 'locked', 'Concurrent run waits for the lock');
@@ -277,7 +329,7 @@ check(str_contains($html, '<main id="hs-arena-class-tiers" class="hs-act">') && 
 check(str_contains($html, '<nav class="hs-act-band__crumbs" aria-label="Вы здесь"><a href="https://hs-manacost.ru/">Главная</a><span class="hs-act-band__sep" aria-hidden="true">›</span><a href="https://hs-manacost.ru/category/gajdy-hearthstone/arena-hearthstone/">Арена</a><span class="hs-act-band__sep" aria-hidden="true">›</span><span aria-current="page">Тир-лист классов</span></nav>'), 'Crumbs through the Arena rubric');
 check(str_contains($html, 'обновлено <b><time datetime="2026-12-05T21:30:00+00:00">6 декабря, 00:30</time></b>'), 'Collection time in Moscow time with a genitive month');
 check(str_contains($html, '<b>6' . "\u{00A0}" . '614</b> забегов за сутки'), 'Runs of the day with a no-break thousands space');
-check(str_contains($html, '<a href="https://hs-manacost.ru/obnovlenie-37-0-2-balans-standarta-polej-srazhenij-volnogo-i-areny/">патч <b>37.0.2</b> от 3 ноября</a>'), 'Latest patch links to our article');
+check(str_contains($html, '<a href="https://hs-manacost.ru/post-10/">патч <b>37.2</b> от 28 ноября</a>'), 'Latest patch links to our article');
 check(substr_count($html, '<li class="hs-act-tier hs-act-tier--') === 5, 'Five tiers with classes');
 check(str_contains($html, 'src="https://hs-manacost.ru/wp-content/mu-plugins/hs-arena-class-tiers/tiers/tier-s.webp"'), 'Tier emblems of the Battlegrounds tier lists');
 check(substr_count($html, '<li class="hs-act-class"') === 11, 'Eleven class cards');
@@ -308,7 +360,45 @@ check(preg_match('/data-history="([^"]+)"/', $html, $match) === 1 && ($data = js
 check(!str_contains($html, 'class="hs-act-patch"'), 'A patch before the shown days gets no mark');
 check(str_contains($html, '<details class="hs-act-days">') && substr_count(substr($html, strpos($html, 'hs-act-table--days')), '<tr><th scope="row">') === 4, 'Trend as a table too');
 check(str_contains($html, '<table class="hs-act-table" data-sortable>') && substr_count($html, '<th scope="col" data-sort=') === 5 && str_contains($html, 'data-winrate="53.1">53,10%</td>'), 'Sortable table of every figure');
-check(str_contains($html, 'HSReplay показывает только последние 24 часа') && str_contains($html, 'начиная с 3 декабря'), 'Source window and start of the history above the trend');
+check(str_contains($html, '<h2 class="hs-act-h2" id="hs-act-trend-title">Кто растёт, а кто падает</h2>') && str_contains($html, 'Изменение процента побед и популярности классов с 3 декабря по 6 декабря'), 'Rise and fall over the stored days');
+check(strpos($html, 'id="hs-act-table"') < strpos($html, 'id="hs-act-trend"') && strpos($html, 'id="hs-act-trend"') < strpos($html, 'hs-act-more'), 'Rise and fall at the bottom, after the table');
+check(str_contains($html, '<li><a href="#hs-act-trend">Кто растёт</a></li>'), 'Contents link to the rise and fall');
+check(preg_match('/id="hs-act-bars-change-winrate".*?<ol class="hs-act-bars hs-act-bars--change-winrate hs-act-bars--diverging">(.*?)<\/ol>/s', $html, $moves) === 1, 'Win rate change chart');
+preg_match_all('/data-class="([a-z]+)".*?class="hs-act-bar__value">([^<]+)</s', $moves[1], $rows);
+$first_day = reset($kept['history']);
+$last_day = end($kept['history']);
+$expected = [];
+foreach ($last_day as $key => $row) {
+    $expected[$key] = round($row[0] - $first_day[$key][0], 2);
+}
+arsort($expected);
+check($rows[1] === array_keys($expected), 'Classes ordered from the biggest win rate rise to the biggest fall: ' . implode(',', $rows[1]));
+check($rows[2][0] === HS_Arena_Class_Tiers_Format::signed(reset($expected)) . ' п.п.' && str_starts_with(end($rows[2]), "\u{2212}"), 'Signed changes in percentage points, falls with a minus');
+check(str_contains($moves[1], 'class="hs-act-bar is-up" data-class="' . array_key_first($expected) . '"') && str_contains($moves[1], 'class="hs-act-bar is-down" data-class="' . array_key_last($expected) . '"'), 'Rises right, falls left');
+check(str_contains($html, 'id="hs-act-bars-change-pick"') && str_contains($html, '>Популярность</h3>'), 'Popularity change chart');
+// Change bars on a crafted history: a class missing on the first day, no change, a fall and a rise.
+$crafted = [
+    '2026-12-01' => ['mage' => [50.0, 30.0, 5.0, 100.0], 'rogue' => [45.0, 20.0, 3.0, 100.0], 'druid' => [40.0, 10.0, 2.0, 100.0]],
+    '2026-12-02' => ['mage' => [52.3, 30.0, 5.0, 100.0], 'rogue' => [45.04, 20.0, 3.0, 100.0], 'druid' => [38.0, 10.0, 2.0, 100.0], 'hunter' => [51.0, 40.0, 9.0, 100.0]],
+    '2026-12-03' => ['mage' => [52.3, 30.0, 5.0, 100.0], 'rogue' => [45.04, 20.0, 3.0, 100.0], 'druid' => [38.0, 10.0, 2.0, 100.0], 'hunter' => [52.0, 40.0, 9.0, 100.0], 'paladin' => [60.0, 50.0, 9.0, 100.0]],
+];
+// Warrior went 48 → 40 and is missing on the newest day; paladin has only the newest day.
+$crafted['2026-12-01']['warrior'] = [48.0, 30.0, 5.0, 100.0];
+$crafted['2026-12-02']['warrior'] = [40.0, 30.0, 5.0, 100.0];
+$change = HS_Arena_Class_Tiers_Charts::change_bars($crafted, 'winrate');
+preg_match_all('/<li class="hs-act-bar ([a-z-]+)" data-class="([a-z]+)">.*?left:([0-9.]+)%;width:([0-9.]+)%.*?class="hs-act-bar__value">([^<]+)</s', $change, $bars, PREG_SET_ORDER);
+$by_class = [];
+foreach ($bars as $bar) {
+    $by_class[$bar[2]] = ['state' => $bar[1], 'left' => (float) $bar[3], 'width' => (float) $bar[4], 'value' => $bar[5]];
+}
+check(array_column($bars, 2) === ['mage', 'hunter', 'rogue', 'druid'], 'Rises first, then no change, then falls; a class missing on the first day is compared from its own first day: ' . implode(',', array_column($bars, 2)));
+check($by_class['hunter']['value'] === '+1,0 п.п.', 'A late class changes from its own first day');
+check($by_class['mage']['state'] === 'is-up' && $by_class['mage']['left'] === 50.0 && abs($by_class['mage']['width'] - 2.3 / 3 * 50) < 0.01, 'A rise grows right from the middle on a whole-point scale (2.3 → ±3)');
+check($by_class['druid']['state'] === 'is-down' && abs($by_class['druid']['left'] + $by_class['druid']['width'] - 50) < 0.01 && $by_class['druid']['left'] < 50 && $by_class['druid']['value'] === "\u{2212}2,0 п.п.", 'A fall grows left up to the middle');
+check($by_class['rogue']['state'] === 'is-flat' && $by_class['rogue']['width'] === 0.0 && $by_class['rogue']['value'] === '0,0 п.п.', 'A change that rounds to 0,0 has no bar and no colour');
+check(str_contains($change, '<span style="left:0">' . "\u{2212}" . '3</span>') && str_contains($change, '<span style="left:100%">+3</span>'), 'Axis ends at whole points; a class missing on the newest day does not widen it');
+check(!isset($by_class['warrior']) && !isset($by_class['paladin']), 'Only classes of the newest day with an earlier day are charted');
+check(!str_contains($html, 'HSReplay показывает только последние 24 часа'), 'No source note in the section');
 check(!str_contains($html, 'Как считаем') && !str_contains($html, 'hs-act-terms'), 'No method section (owner decision, 2026-12-06)');
 check(str_contains($html, '<a href="https://hs-manacost.ru/arena/legendary-groups/">Легендарные группы на Арене</a>') && str_contains($html, '>Гайды по Арене</a>'), 'Links to the other Arena pages');
 
@@ -319,7 +409,7 @@ check(str_contains(HS_Arena_Class_Tiers_Render::page($with_patch), '<span class=
 $one_day = $kept;
 $one_day['history'] = array_slice($kept['history'], -1, null, true);
 $single = HS_Arena_Class_Tiers_Render::page($one_day);
-check(str_contains($single, 'График появится, когда наберётся второй день наблюдений') && !str_contains($single, 'hs-act-plot--trend') && !str_contains($single, 'hs-act-spark') && !str_contains($single, 'hs-act-delta'), 'One day: no trend, lines or changes yet');
+check(!str_contains($single, 'id="hs-act-trend"') && !str_contains($single, 'График появится') && !str_contains($single, '#hs-act-trend') && !str_contains($single, 'hs-act-spark') && !str_contains($single, 'hs-act-delta'), 'One day: no rise and fall section, lines or changes, and no placeholder');
 $empty = HS_Arena_Class_Tiers_Render::page(['classes' => [], 'fetched_at' => 0, 'history' => [], 'patches' => []]);
 check(str_contains($empty, 'Статистика классов загружается') && !str_contains($empty, 'hs-act-band__stats') && !str_contains($empty, 'hs-act-tiers'), 'Empty state: band without counters, a way to the Arena decks');
 $GLOBALS['categories'] = [];

@@ -25,6 +25,10 @@ the page ran (or the days seeded by the step below).
   rate as bars from zero, and «Сила и популярность» (pick rate across, win rate up, quadrant
   lines at 50% and the mean pick rate). Bars are HTML; fills are painted as images so the
   dark theme's repaint of light backgrounds leaves them alone.
+- «Кто растёт, а кто падает», at the bottom after the table (owner decision, 2026-12-06): change
+  of win rate and of popularity (pick rate) from the first to the last stored day as bars around
+  zero, then the daily lines. The section and its contents link are absent until two days are
+  stored — no placeholder text.
 - Trend: three metrics × every class on one chart, one class in colour, the rest grey. The
   metric and class buttons, the crosshair readout of a day (pointer, ←/→, Home/End, Escape)
   and table sorting come from `tiers.js`. Patches released inside the shown days get a
@@ -50,9 +54,10 @@ It is indexable once it has classes (self canonical on `.ru`; the mirror keeps i
    `incomplete` and is not stored: a partial list would move classes between tiers.
 3. A new reading (classes or `fetched_at` changed) replaces `classes`/`fetched_at` and is put
    into `history` under its site-local day (`wp_date('Y-m-d')`), replacing an earlier reading
-   of the same day; days beyond 120 are dropped. With a new reading the job also reads
-   `/api/patches?limit=5`; versions lose their build number (37.0.0.254477 → 37.0), and only
-   https articles on the site's own hosts are linked.
+   of the same day; days beyond 120 are dropped. With a new reading (or while none is stored) the job
+   also reads the site's own published «Обновление 37.2 …» articles: the Data API patch catalog lags
+   behind the site (on 2026-12-06 it stopped at 37.0.2 while the site had 37.0.3 and 37.2). Each
+   version keeps its first article (the release), the five newest are stored.
 4. Everything lives in `hs_arena_class_tiers` (not autoloaded) with `checked` and `error`.
    Stored parts are checked again on read. A change purges the WP Rocket copies of the page on
    the primary host and the mirror. Every run fires `hs_arena_class_tiers_sync_result`.
@@ -93,8 +98,8 @@ python3 -m unittest tests.test_arena_class_tiers tests.test_koloda_api -v
 bash ops/integration/arena-class-tiers.sh
 ```
 
-The unit fixture runs on the real Data API answers of 5 December 2026 (`classes.json`,
-`patches.json` and five earlier readings in `earlier.json`): reading and rejection rules,
+The unit fixture runs on the real Data API answers of 5 December 2026 (`classes.json`
+and five earlier readings in `earlier.json`) and stubbed «Обновление …» articles: reading and rejection rules,
 patch versions and links, tiers, one point per day in the site time zone and the 120-day
 limit, the hourly job (purge only on change, patches only with a new reading, failures and
 partial lists keep the data, lock, schedule), damaged stored data, the markup (tiers, cards,

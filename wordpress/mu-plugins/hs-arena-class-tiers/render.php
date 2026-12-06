@@ -48,12 +48,13 @@ final class HS_Arena_Class_Tiers_Render {
 		if ( array() === $classes ) {
 			return self::frame( '<p class="hs-act-empty">Статистика классов загружается и появится здесь в течение часа. Пока можно посмотреть <a href="' . esc_url( home_url( '/arena-decks/' ) ) . '">колоды для Арены на 12 побед</a>.</p>', $head );
 		}
+		$trend = HS_Arena_Class_Tiers_Sections::trend( $history, $stored['patches'], (string) array_key_first( $classes ) );
 		return self::frame(
-			self::contents()
+			self::contents( '' !== $trend )
 			. self::tiers( $classes, $history )
 			. HS_Arena_Class_Tiers_Sections::charts( $classes )
-			. HS_Arena_Class_Tiers_Sections::trend( $history, $stored['patches'], (string) array_key_first( $classes ) )
 			. HS_Arena_Class_Tiers_Sections::table( $classes, $history )
+			. $trend
 			. HS_Arena_Class_Tiers_Sections::links(),
 			$head
 		);
@@ -146,14 +147,20 @@ final class HS_Arena_Class_Tiers_Render {
 		return '<img class="hs-act-band__art" src="' . esc_url( $base . '-700.webp' ) . '" srcset="' . esc_attr( esc_url( $base . '-700.webp' ) . ' 700w, ' . esc_url( $base . '-1400.webp' ) . ' 1319w' ) . '" sizes="(max-width: 767px) 100vw, 900px" alt="" width="1319" height="439" fetchpriority="high" decoding="async" data-no-lazy="1">';
 	}
 
-	/** Links to the sections of the page. */
-	private static function contents(): string {
+	/**
+	 * Links to the sections of the page.
+	 *
+	 * @param bool $trend The page has the rise and fall section.
+	 */
+	private static function contents( bool $trend ): string {
 		$links = array(
 			'hs-act-tiers'  => 'Тир-лист',
 			'hs-act-charts' => 'Графики',
-			'hs-act-trend'  => 'По дням',
 			'hs-act-table'  => 'Таблица',
 		);
+		if ( $trend ) {
+			$links['hs-act-trend'] = 'Кто растёт';
+		}
 		$items = '';
 		foreach ( $links as $id => $label ) {
 			$items .= '<li><a href="#' . esc_attr( $id ) . '">' . esc_html( $label ) . '</a></li>';
