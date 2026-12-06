@@ -12,7 +12,6 @@
 $dir      = '/var/www/html/.integration/arena-class-tiers/';
 $answers  = array(
 	'https://api.kolodahearthstone.com/v1/arena/classes?limit=20&source_id=hsreplay_arena' => (string) file_get_contents( $dir . 'classes.json' ),
-	'https://api.kolodahearthstone.com/api/patches?limit=5'                                => (string) file_get_contents( $dir . 'patches.json' ),
 );
 $requests = array();
 add_filter(
@@ -38,6 +37,21 @@ add_filter(
 );
 
 delete_option( HS_Arena_Class_Tiers_Page::DISABLE_OPTION );
+// Patches come from the site's «Обновление …» articles: one before the stored days, one inside them.
+foreach ( array( 'Обновление 37.0.2: баланс Арены' => '2026-11-03 18:30:00', 'Обновление 37.2 уже в игре: новые карты' => '2026-12-04 12:00:00' ) as $title => $date ) {
+	if ( ! get_page_by_path( sanitize_title( $title ), OBJECT, 'post' ) ) {
+		wp_insert_post(
+			array(
+				'post_title'    => $title,
+				'post_name'     => sanitize_title( $title ),
+				'post_status'   => 'publish',
+				'post_date'     => $date,
+				'post_date_gmt' => $date,
+				'post_content'  => 'Integration fixture.',
+			)
+		);
+	}
+}
 $history = array();
 foreach ( (array) json_decode( (string) file_get_contents( $dir . 'earlier.json' ), true ) as $body ) {
 	$day = HS_Arena_Class_Tiers_Data::normalize( $body );

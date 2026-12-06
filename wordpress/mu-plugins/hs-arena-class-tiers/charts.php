@@ -66,6 +66,40 @@ final class HS_Arena_Class_Tiers_Charts {
 	}
 
 	/**
+	 * Change of a figure from the first to the last stored day, as bars left or right of zero.
+	 *
+	 * @param array<string, array<string, list<float>>> $history Days, oldest first (at least two).
+	 * @param string                                    $metric  'winrate' or 'pick'.
+	 */
+	public static function change_bars( array $history, string $metric ): string {
+		$index   = self::METRICS[ $metric ][0];
+		$first   = reset( $history );
+		$last    = end( $history );
+		$changes = array();
+		foreach ( false === $last ? array() : $last as $key => $row ) {
+			if ( false !== $first && isset( $first[ $key ] ) ) {
+				$changes[ $key ] = round( $row[ $index ] - $first[ $key ][ $index ], 2 );
+			}
+		}
+		arsort( $changes );
+		$span = 1.0;
+		foreach ( $changes as $change ) {
+			$span = max( $span, ceil( abs( $change ) ) );
+		}
+		$rows = '';
+		foreach ( $changes as $key => $change ) {
+			$at    = self::share( $change, -$span, $span );
+			$rows .= self::bar_row( $key, $change >= 0 ? 'is-up' : 'is-down', min( 50.0, $at ), abs( $at - 50 ), HS_Arena_Class_Tiers_Format::signed( $change ) . ' п.п.' );
+		}
+		$axis   = '<span style="left:0">' . esc_html( HS_Arena_Class_Tiers_Format::signed( -$span, 0 ) ) . '</span><span style="left:50%">0</span><span style="left:100%">' . esc_html( HS_Arena_Class_Tiers_Format::signed( $span, 0 ) ) . '</span>';
+		$titles = array(
+			'winrate' => array( 'Процент побед', 'Правее — класс стал выигрывать чаще, левее — реже.' ),
+			'pick'    => array( 'Популярность', 'Правее — класс стали брать чаще, левее — реже (частота выбора).' ),
+		);
+		return self::bar_figure( 'change-' . $metric, $titles[ $metric ][0], $titles[ $metric ][1], $rows, $axis, true );
+	}
+
+	/**
 	 * Pick rate across, win rate up: which classes are strong and which are popular.
 	 *
 	 * @param array<string, list<float>> $classes Classes.

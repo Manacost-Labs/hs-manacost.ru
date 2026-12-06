@@ -33,23 +33,24 @@ final class HS_Arena_Class_Tiers_Sections {
 	}
 
 	/**
-	 * Daily trend with its metric and class switches.
+	 * Who rises and who falls: change of win rate and popularity over the stored days, then the daily
+	 * lines with their metric and class switches. Nothing until there are two days to compare.
 	 *
 	 * @param array<string, array<string, list<float>>>          $history Days, oldest first.
 	 * @param list<array{version: string, at: int, url: string}> $patches Patches, newest first.
 	 * @param string                                             $active  Class drawn in colour first.
 	 */
 	public static function trend( array $history, array $patches, string $active ): string {
-		$days  = array_keys( $history );
-		$first = $days[0] ?? '';
-		$intro = '' === $first ? '' : 'Одна точка — итог суток. HSReplay показывает только последние 24 часа, поэтому историю мы собираем сами, начиная с ' . HS_Arena_Class_Tiers_Format::long_day( $first ) . '.';
-		$head  = '<section class="hs-act-section" id="hs-act-trend" aria-labelledby="hs-act-trend-title">'
-			. '<h2 class="hs-act-h2" id="hs-act-trend-title">Как меняются классы по ходу патча</h2>'
-			. '<p class="hs-act-lead">' . esc_html( $intro ) . '</p>';
+		$days = array_keys( $history );
 		if ( count( $days ) < 2 ) {
-			return $head . '<p class="hs-act-note">График появится, когда наберётся второй день наблюдений.</p></section>';
+			return '';
 		}
-		return $head . '<div class="hs-act-trend" data-active="' . esc_attr( $active ) . '" data-history="' . esc_attr( (string) wp_json_encode( self::history_data( $history ) ) ) . '">'
+		$span = 'с ' . HS_Arena_Class_Tiers_Format::long_day( $days[0] ) . ' по ' . HS_Arena_Class_Tiers_Format::long_day( (string) end( $days ) );
+		return '<section class="hs-act-section" id="hs-act-trend" aria-labelledby="hs-act-trend-title">'
+			. '<h2 class="hs-act-h2" id="hs-act-trend-title">Кто растёт, а кто падает</h2>'
+			. '<p class="hs-act-lead">' . esc_html( 'Изменение процента побед и популярности классов ' . $span . ', ниже — по дням.' ) . '</p>'
+			. '<div class="hs-act-charts hs-act-moves">' . HS_Arena_Class_Tiers_Charts::change_bars( $history, 'winrate' ) . HS_Arena_Class_Tiers_Charts::change_bars( $history, 'pick' ) . '</div>'
+			. '<div class="hs-act-trend" data-active="' . esc_attr( $active ) . '" data-history="' . esc_attr( (string) wp_json_encode( self::history_data( $history ) ) ) . '">'
 			. '<div class="hs-act-trend__controls">' . self::metric_switch() . self::class_switch( $active ) . '</div>'
 			. '<p class="hs-act-trend__legend"><span class="hs-act-key is-active" aria-hidden="true"></span><b data-active-name>' . esc_html( HS_Arena_Class_Tiers_Data::name( $active ) ) . '</b>'
 			. '<span class="hs-act-key" aria-hidden="true"></span>остальные классы</p>'

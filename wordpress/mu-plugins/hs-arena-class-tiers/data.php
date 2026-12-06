@@ -17,9 +17,6 @@ final class HS_Arena_Class_Tiers_Data {
 	public const PATH   = '/v1/arena/classes';
 	public const SOURCE = 'hsreplay_arena';
 
-	/** Patch catalog of the Data API; dates mark the trend chart. */
-	public const PATCHES_PATH = '/api/patches';
-
 	/**
 	 * Playable classes: HSReplay deck_class id and Russian name, keyed by the HSReplay slug (also the icon file name).
 	 */
@@ -119,26 +116,17 @@ final class HS_Arena_Class_Tiers_Data {
 	}
 
 	/**
-	 * Patches from the catalog: version, release time and our own article about it.
+	 * Patch version of a site article titled «Обновление 37.2 уже в игре…» or «Обновление 37.0.2: …».
+	 * The Data API patch catalog lags behind the site, so the articles are the source of patches.
 	 *
-	 * @param mixed    $body  Decoded /api/patches body.
-	 * @param string[] $hosts Hosts of the site: only articles on them are linked.
-	 * @return list<array{version: string, at: int, url: string}>|null Newest first; null when the answer is not a catalog.
+	 * @param string $title Article title.
 	 */
-	public static function patches( $body, array $hosts ): ?array {
-		if ( ! is_array( $body ) || ! is_array( $body['patches'] ?? null ) ) {
+	public static function patch_version( string $title ): ?string {
+		if ( 1 !== preg_match( '/^Обновление\s+(\d{2})\.(\d{1,2})(?:\.(\d{1,2}))?(?=[\s:,!]|\.(?!\d)|$)/u', $title, $parts ) ) {
 			return null;
 		}
-		$patches = array();
-		foreach ( $body['patches'] as $row ) {
-			$patch = is_array( $row ) ? self::patch( $row, $hosts ) : null;
-			if ( null !== $patch ) {
-				$patches[ $patch['version'] ] = $patch;
-			}
-		}
-		$patches = array_values( $patches );
-		usort( $patches, static fn( array $a, array $b ): int => $b['at'] <=> $a['at'] );
-		return array_slice( $patches, 0, 5 );
+		// 37.0.0 is patch 37.0: a zero third part is not shown.
+		return $parts[1] . '.' . $parts[2] . ( isset( $parts[3] ) && '0' !== $parts[3] ? '.' . $parts[3] : '' );
 	}
 
 	/**
@@ -214,39 +202,5 @@ final class HS_Arena_Class_Tiers_Data {
 		}
 		$value = (float) $value;
 		return is_finite( $value ) && $value >= 0 && $value <= 100 ? round( $value, 2 ) : null;
-	}
-
-	/**
-	 * One catalog row.
-	 *
-	 * @param array<mixed> $row   Catalog row.
-	 * @param string[]     $hosts Hosts of the site.
-	 * @return array{version: string, at: int, url: string}|null
-	 */
-	private static function patch( array $row, array $hosts ): ?array {
-		$version = self::text( $row['display_version'] ?? $row['version'] ?? null );
-		$at      = strtotime( self::text( $row['official_published_at'] ?? $row['published_at'] ?? null ) );
-		if ( 1 !== preg_match( '/^(\d{1,3})\.(\d{1,3})(?:\.(\d{1,3}))?(?:\.\d{1,9})?$/D', $version, $parts ) || false === $at || $at <= 0 ) {
-			return null;
-		}
-		// 37.0.0.254477 is patch 37.0: the build number and a zero third part are not shown.
-		$version = $parts[1] . '.' . $parts[2] . ( isset( $parts[3] ) && '0' !== $parts[3] ? '.' . $parts[3] : '' );
-		$url     = self::text( $row['source_url'] ?? null );
-		$link    = wp_parse_url( $url );
-		$ours    = is_array( $link ) && 'https' === ( $link['scheme'] ?? '' ) && in_array( $link['host'] ?? '', $hosts, true ) && 1 === preg_match( '#^/[a-z0-9-]+/$#D', (string) ( $link['path'] ?? '' ) ) && ! isset( $link['query'] );
-		return array(
-			'version' => $version,
-			'at'      => $at,
-			'url'     => $ours ? $url : '',
-		);
-	}
-
-	/**
-	 * A string value, or an empty string for anything else.
-	 *
-	 * @param mixed $value Raw value.
-	 */
-	private static function text( $value ): string {
-		return is_string( $value ) ? $value : '';
 	}
 }

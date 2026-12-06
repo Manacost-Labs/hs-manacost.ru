@@ -153,8 +153,8 @@ final class HS_Arena_Class_Tiers_Sync {
 			$stored['fetched_at'] = $fresh['fetched_at'];
 			$stored['history']    = self::record( $stored['history'], $fresh['classes'], $fresh['fetched_at'] );
 		}
-		// Patches change rarely: they are read with a new reading, or until the first answer.
-		$patches     = $new_reading || array() === $stored['patches'] ? self::fetch_patches() : null;
+		// Patches change rarely: they are read with a new reading, or until the first one is found.
+		$patches     = $new_reading || array() === $stored['patches'] ? self::site_patches() : null;
 		$new_patches = null !== $patches && $patches !== $stored['patches'];
 		if ( $new_patches ) {
 			$stored['patches'] = $patches;
@@ -191,19 +191,45 @@ final class HS_Arena_Class_Tiers_Sync {
 	}
 
 	/**
-	 * Latest patches; null keeps the stored ones.
+	 * Latest patches from the site's own «Обновление …» articles: version, release day and the article.
+	 * Each version keeps its first article (the release); null keeps the stored patches.
 	 *
-	 * @return list<array{version: string, at: int, url: string}>|null
+	 * @return list<array{version: string, at: int, url: string}>|null Newest first.
 	 */
-	private static function fetch_patches(): ?array {
-		$response = Manacost_Koloda_API::get( HS_Arena_Class_Tiers_Data::PATCHES_PATH, array( 'limit' => 5 ), DAY_IN_SECONDS );
-		if ( is_wp_error( $response ) ) {
-			return null;
+	private static function site_patches(): ?array {
+		$query   = new WP_Query(
+			array(
+				'post_type'           => 'post',
+				'post_status'         => 'publish',
+				'posts_per_page'      => 30,
+				'orderby'             => 'date',
+				'order'               => 'DESC',
+				's'                   => 'Обновление',
+				'search_columns'      => array( 'post_title' ),
+				'no_found_rows'       => true,
+				'ignore_sticky_posts' => true,
+				'suppress_filters'    => true,
+			)
+		);
+		$patches = array();
+		foreach ( $query->posts as $post ) {
+			if ( ! $post instanceof WP_Post ) {
+				continue;
+			}
+			$version = HS_Arena_Class_Tiers_Data::patch_version( $post->post_title );
+			$at      = null === $version ? false : strtotime( $post->post_date_gmt . ' UTC' );
+			if ( null === $version || false === $at || ( isset( $patches[ $version ] ) && $patches[ $version ]['at'] <= $at ) ) {
+				continue;
+			}
+			$patches[ $version ] = array(
+				'version' => $version,
+				'at'      => $at,
+				'url'     => (string) get_permalink( $post ),
+			);
 		}
-		$hosts   = array( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
-		$hosts[] = defined( 'MANACOST_PRIMARY_HOST' ) ? (string) MANACOST_PRIMARY_HOST : 'hs-manacost.ru';
-		$patches = HS_Arena_Class_Tiers_Data::patches( $response['data'] ?? null, array_values( array_unique( $hosts ) ) );
-		return array() === $patches ? null : $patches;
+		$patches = array_values( $patches );
+		usort( $patches, static fn( array $a, array $b ): int => $b['at'] <=> $a['at'] );
+		return array() === $patches ? null : array_slice( $patches, 0, 5 );
 	}
 
 	/**

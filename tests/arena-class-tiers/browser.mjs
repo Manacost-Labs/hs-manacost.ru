@@ -15,9 +15,9 @@ const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
 const overflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 check(fixture.stats.classes === 11 && fixture.stats.days === 3 && fixture.stats.changed === true && fixture.stats.error === '', 'Hourly job stored eleven classes and the third day through the real client');
-check(JSON.stringify(fixture.requests) === JSON.stringify(['https://api.kolodahearthstone.com/v1/arena/classes?limit=20&source_id=hsreplay_arena', 'https://api.kolodahearthstone.com/api/patches?limit=5']), 'Two requests: the classes and the patch catalog');
+check(JSON.stringify(fixture.requests) === JSON.stringify(['https://api.kolodahearthstone.com/v1/arena/classes?limit=20&source_id=hsreplay_arena']), 'One request, to the classes');
 check(fixture.classes[0] === 'deathknight' && fixture.classes.at(-1) === 'demonhunter', 'Best win rate first');
-check(fixture.patches[0] === '37.0.2', 'Latest patch stored');
+check(JSON.stringify(fixture.patches) === JSON.stringify(['37.2', '37.0.2']), 'Patches from the site articles: ' + fixture.patches.join(','));
 
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
@@ -46,7 +46,7 @@ const band = page.locator('.hs-act-band');
 check(await band.locator('[aria-current="page"]').textContent() === 'Тир-лист классов', 'Crumbs in the band');
 check(await band.locator('.hs-act-band__art').evaluate(img => img.complete && img.naturalWidth >= 700), 'The Arena art of the category pages loads');
 const stats = await band.locator('.hs-act-band__stats').textContent();
-check(stats.includes('забегов за сутки') && stats.includes('37.0.2'), 'Runs and the patch in the band');
+check(stats.includes('забегов за сутки') && stats.includes('патч 37.2 от 4 декабря'), 'Runs and the latest patch in the band: ' + stats);
 check(await page.locator('.hs-act-tier').count() === 5 && await page.locator('.hs-act-class').count() === 11, 'Five tiers, eleven classes');
 check(await page.locator('.hs-act-tier--s .hs-act-class').evaluateAll(cards => cards.map(card => card.dataset.class).join(',')) === 'deathknight,hunter', 'S tier: Death Knight and Hunter');
 const letters = await page.locator('.hs-act-tier__label img.hs-act-letter').evaluateAll(imgs => imgs.map(img => img.complete && img.naturalWidth === 80));
@@ -57,7 +57,7 @@ check(await page.locator('.hs-act-spark').count() === 11 && await page.locator('
 await page.locator('#hs-act-tiers').screenshot({ path: `${shots}/tiers-1440.png` });
 
 // Charts.
-check(await page.locator('.hs-act-bars--diverging .hs-act-bar').count() === 11, 'Win rate chart lists every class');
+check(await page.locator('.hs-act-bars--winrate .hs-act-bar').count() === 11, 'Win rate chart lists every class');
 const up = await page.locator('.hs-act-bar[data-class="deathknight"] .hs-act-bar__fill').first().evaluate(el => { const box = el.getBoundingClientRect(); const track = el.parentElement.getBoundingClientRect(); return { left: box.left - track.left, mid: track.width / 2, image: getComputedStyle(el).backgroundImage }; });
 check(Math.abs(up.left - up.mid) < 1.5 && up.image.startsWith('linear-gradient'), 'A strong class grows right from the 50% line, painted as an image');
 check(await page.locator('.hs-act-bars--seven .hs-act-bar').first().getAttribute('data-class') === 'hunter', '7+ chart: Hunter first');
@@ -66,6 +66,15 @@ check(await page.locator('.hs-act-dot').count() === 11, 'Strength/popularity plo
 await page.locator('.hs-act-dot').first().focus();
 check(await page.locator('.hs-act-dot').first().locator('.hs-act-dot__tip').isVisible(), 'A plot point shows its figures on focus');
 await page.locator('#hs-act-charts').screenshot({ path: `${shots}/charts-1440.png` });
+
+// Rise and fall, at the bottom.
+const order3 = await page.evaluate(() => ['hs-act-charts', 'hs-act-table', 'hs-act-trend'].map(id => document.getElementById(id).getBoundingClientRect().top));
+check(order3[0] < order3[1] && order3[1] < order3[2], 'Rise and fall section below the table');
+check(await page.locator('.hs-act-bars--change-winrate .hs-act-bar').count() === 11 && await page.locator('.hs-act-bars--change-pick .hs-act-bar').count() === 11, 'Win rate and popularity change of every class');
+const firstValue = await page.locator('.hs-act-bars--change-winrate .hs-act-bar__value').first().textContent();
+check(/^(\+|\u2212)?\d+,\d п\.п\.$/.test(firstValue), 'Change in percentage points: ' + firstValue);
+check(await page.locator('.hs-act-patch').first().textContent() === 'Патч 37.2', 'Patch inside the shown days is marked');
+await page.locator('#hs-act-trend').screenshot({ path: `${shots}/moves-1440.png` });
 
 // Trend.
 const trend = page.locator('.hs-act-trend');
@@ -97,7 +106,7 @@ const touch = await phone.newPage();
 touch.on('pageerror', e => report.errors.push(e.message));
 await touch.goto(`${base}${path}`);
 const touchPlot = await touch.locator('.hs-act-plot--trend:not([hidden])').boundingBox();
-await touch.locator('#hs-act-trend').scrollIntoViewIfNeeded();
+await touch.locator('.hs-act-plot--trend:not([hidden])').scrollIntoViewIfNeeded();
 const touchBox = await touch.locator('.hs-act-plot--trend:not([hidden])').boundingBox();
 await touch.touchscreen.tap(touchBox.x + 2, touchBox.y + touchBox.height / 2);
 await touch.locator('.hs-act-tip').waitFor({ state: 'visible' });
@@ -106,7 +115,7 @@ await touch.locator('h1').tap();
 check(!(await touch.locator('.hs-act-tip').isVisible()), 'A tap elsewhere hides the readout');
 // A scroll swipe that starts on the chart: the browser cancels the pointer, the readout must not stay.
 // The h1 tap scrolled the page up: bring the chart back, or the swipe would start off screen.
-await touch.locator('#hs-act-trend').scrollIntoViewIfNeeded();
+await touch.locator('.hs-act-plot--trend:not([hidden])').scrollIntoViewIfNeeded();
 const cdp = await phone.newCDPSession(touch);
 const swipeBox = await touch.locator('.hs-act-plot--trend:not([hidden])').boundingBox();
 const sx = swipeBox.x + swipeBox.width * 0.3;
@@ -120,11 +129,11 @@ await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }
 await touch.waitForTimeout(300);
 check(!(await touch.locator('.hs-act-tip').isVisible()), 'A scroll swipe from the chart leaves no readout behind');
 // After a tap the chart has focus: a later swipe from its left edge must not move the readout to the first day.
-await touch.locator('#hs-act-trend').scrollIntoViewIfNeeded();
+await touch.locator('.hs-act-plot--trend:not([hidden])').scrollIntoViewIfNeeded();
 const tapBox = await touch.locator('.hs-act-plot--trend:not([hidden])').boundingBox();
 await touch.touchscreen.tap(tapBox.x + tapBox.width - 2, tapBox.y + tapBox.height / 2);
 check((await touch.locator('.hs-act-tip').textContent()).startsWith('5 декабря'), 'A tap on the right edge shows the last day');
-await touch.locator('#hs-act-trend').scrollIntoViewIfNeeded();
+await touch.locator('.hs-act-plot--trend:not([hidden])').scrollIntoViewIfNeeded();
 const edgeBox = await touch.locator('.hs-act-plot--trend:not([hidden])').boundingBox();
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: edgeBox.x + 3, y: edgeBox.y + edgeBox.height * 0.8 }] });
 for (let i = 1; i <= 10; i++) {
