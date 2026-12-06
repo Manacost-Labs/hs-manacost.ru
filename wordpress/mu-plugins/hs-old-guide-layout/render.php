@@ -14,7 +14,8 @@ final class HS_Old_Guide_Layout {
 
 	public const SHORTCODE       = 'hs_deck_copy';
 	public const MARKER          = 'hsog';
-	public const VERSION         = '1.0.0';
+	public const MEDIA_ORIGIN    = 'https://old.kolodahearthstone.ru';
+	public const VERSION         = '1.1.0';
 	private const MAX_CODE_LEN   = 2048;
 	private const DEFAULT_WIDTH  = 170;
 	private const DEFAULT_HEIGHT = 60;
@@ -23,6 +24,7 @@ final class HS_Old_Guide_Layout {
 	public static function register(): void {
 		add_shortcode( self::SHORTCODE, array( self::class, 'shortcode' ) );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ), 20 );
+		add_filter( 'wp_resource_hints', array( self::class, 'resource_hints' ), 10, 2 );
 		add_filter( 'rocket_delay_js_exclusions', array( self::class, 'exclude_from_delay_js' ) );
 		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'exclude_from_delay_js' ) );
 	}
@@ -76,6 +78,33 @@ final class HS_Old_Guide_Layout {
 			true
 		);
 		wp_script_add_data( 'hs-old-guide-copy', 'strategy', 'defer' );
+	}
+
+	/**
+	 * Preconnect to the archive media origin on migrated guides that load images from it.
+	 *
+	 * @param mixed  $urls          Resource hint URLs.
+	 * @param string $relation_type Hint relation type (preconnect, dns-prefetch, etc.).
+	 * @return array<int, mixed>
+	 */
+	public static function resource_hints( $urls, string $relation_type ): array {
+		if ( ! is_array( $urls ) ) {
+			$urls = array();
+		}
+		if ( 'preconnect' !== $relation_type && 'dns-prefetch' !== $relation_type ) {
+			return $urls;
+		}
+		if ( ! self::is_guide_request() ) {
+			return $urls;
+		}
+		$post = get_queried_object();
+		if ( ! $post instanceof WP_Post || ! str_contains( (string) $post->post_content, self::MEDIA_ORIGIN ) ) {
+			return $urls;
+		}
+		if ( ! in_array( self::MEDIA_ORIGIN, $urls, true ) ) {
+			$urls[] = self::MEDIA_ORIGIN;
+		}
+		return $urls;
 	}
 
 	/**

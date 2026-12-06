@@ -21,12 +21,52 @@ class OldGuideLayoutTest(unittest.TestCase):
         self.assertEqual(result.stdout.strip(), "PASS")
 
     def test_styles_are_scoped(self):
+        def split_selectors(header: str) -> list[str]:
+            parts, buf, depth, quote = [], [], 0, ""
+            for ch in header:
+                if quote:
+                    buf.append(ch)
+                    if ch == quote:
+                        quote = ""
+                elif ch in ('"', "'"):
+                    quote = ch
+                    buf.append(ch)
+                elif ch in "([":
+                    depth += 1
+                    buf.append(ch)
+                elif ch in ")]":
+                    depth = max(0, depth - 1)
+                    buf.append(ch)
+                elif ch == "," and depth == 0:
+                    parts.append("".join(buf).strip())
+                    buf = []
+                else:
+                    buf.append(ch)
+            if buf:
+                parts.append("".join(buf).strip())
+            return [p for p in parts if p]
+
+        in_block = False
         for line in CSS.read_text(encoding="utf-8").splitlines():
             rule = line.strip()
-            if "{" not in rule or rule.startswith(("/*", "@")):
+            if not rule or rule.startswith(("/*", "*", "@")):
                 continue
-            for selector in rule.split("{")[0].split(","):
-                self.assertIn(".hsog", selector, f"Unscoped old-guide CSS rule: {selector}")
+            if rule == "}":
+                in_block = False
+                continue
+            if not in_block:
+                for selector in split_selectors(rule.split("{")[0]):
+                    self.assertIn(".hsog", selector, f"Unscoped old-guide CSS rule: {selector}")
+                if "{" in rule and "}" not in rule:
+                    in_block = True
+
+    def test_layout_regressions_guarded(self):
+        css = CSS.read_text(encoding="utf-8")
+        self.assertIn(".hsog p:has(.hsog-float-left)", css)
+        self.assertIn("display: flow-root;", css)
+        self.assertIn('.hsog p[style*="justify"]', css)
+        self.assertIn('.hsog .spoiler > input[type="checkbox"]:checked ~ div', css)
+        self.assertIn('.hsog .hsog-float-left[src*="demonhunter.jpg"]', css)
 
     def test_js_syntax(self):
         result = subprocess.run(
