@@ -156,8 +156,8 @@ jQuery(document).ready(function($) {
     const deckViewQueue = [];
     const deckViewQueued = {};
     let deckViewFlushTimer = null;
-    const deckViewBatchSize = 30;
-    const deckViewFlushDelay = 2500;
+    const deckViewBatchSize = 50;
+    const deckViewFlushDelay = 8000;
     const deckViewLocalTtl = 60 * 60 * 1000;
     const deckCopyLocalTtl = 60 * 1000;
 
@@ -210,7 +210,7 @@ jQuery(document).ready(function($) {
         deckViewFlushTimer = window.setTimeout(flushDeckViewQueue, deckViewFlushDelay);
     }
 
-    function flushDeckViewQueue() {
+    function flushDeckViewQueue(useBeacon) {
         if (deckViewFlushTimer) {
             window.clearTimeout(deckViewFlushTimer);
             deckViewFlushTimer = null;
@@ -225,11 +225,31 @@ jQuery(document).ready(function($) {
             delete deckViewQueued[id];
         });
 
+        const actionName = hsDecks.eventAction || 'hs_decks_track_event';
+        if (useBeacon && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function' && typeof URLSearchParams !== 'undefined') {
+            const params = new URLSearchParams();
+            params.append('action', actionName);
+            ids.forEach(function(id) {
+                params.append('post_ids[]', String(id));
+            });
+            params.append('event_type', 'deck_view');
+            params.append('source', 'feed');
+            if (hsDecks.nonce) {
+                params.append('nonce', hsDecks.nonce);
+            }
+            if (navigator.sendBeacon(hsDecks.ajaxurl, params)) {
+                if (deckViewQueue.length) {
+                    flushDeckViewQueue(true);
+                }
+                return;
+            }
+        }
+
         $.ajax({
             url: hsDecks.ajaxurl,
             type: 'POST',
             data: {
-                action: hsDecks.eventAction || 'hs_decks_track_event',
+                action: actionName,
                 post_ids: ids,
                 event_type: 'deck_view',
                 source: 'feed',
@@ -241,6 +261,15 @@ jQuery(document).ready(function($) {
             scheduleDeckViewFlush();
         }
     }
+
+    window.addEventListener('pagehide', function() {
+        flushDeckViewQueue(true);
+    });
+    document.addEventListener('visibilitychange', function() {
+        if (document.visibilityState === 'hidden') {
+            flushDeckViewQueue(true);
+        }
+    });
 
     function trackDeckView(deckId) {
         const numericDeckId = parseInt(deckId, 10);

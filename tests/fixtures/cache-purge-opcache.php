@@ -78,6 +78,7 @@ function sanitize_key( string $value ): string { return strtolower( preg_replace
 function wp_is_post_revision( int $post_id ): bool { return false; }
 function wp_is_post_autosave( int $post_id ): bool { return false; }
 function get_post( int $post_id ): ?WP_Post { return $GLOBALS['fixture']['posts'][ $post_id ] ?? null; }
+function get_post_type( int $post_id ): string|false { return isset( $GLOBALS['fixture']['posts'][ $post_id ] ) ? $GLOBALS['fixture']['posts'][ $post_id ]->post_type : false; }
 function update_option( string $key, $value, bool $autoload = false ): bool { $GLOBALS['fixture']['options'][ $key ] = $value; return true; }
 function home_url( string $path = '' ): string { return 'https://example.test' . $path; }
 function wp_parse_url( string $url, int $component = -1 ) { return parse_url( $url, $component ); }
@@ -205,6 +206,22 @@ switch ( $scenario ) {
 		mkdir( WP_CONTENT_DIR . '/cache/wp-rocket/hs-manacost.com/news', 0777, true );
 		file_put_contents( WP_CONTENT_DIR . '/cache/wp-rocket/hs-manacost.com/news/index-https-webp.html', 'fixture' );
 		Manacost_Cache_Purge::purge_decks_listing_cache( 21, new WP_Post( 'hs_deck', 'publish' ), true );
+		break;
+	case 'decks_meta_engagement_counter':
+		$GLOBALS['fixture']['posts'][21] = new WP_Post( 'hs_deck', 'publish' );
+		$listing_path = WP_CONTENT_DIR . '/cache/wp-rocket/hs-manacost.ru/hearthstone-top-decks';
+		mkdir( $listing_path, 0777, true );
+		file_put_contents( $listing_path . '/index-https-webp.html', 'fixture' );
+		foreach ( [ '_deck_copies', '_deck_likes', '_deck_dislikes' ] as $counter_key ) {
+			Manacost_Cache_Purge::purge_after_deck_meta_change( 1, 21, $counter_key, '42' );
+		}
+		break;
+	case 'decks_meta_content_change':
+		$GLOBALS['fixture']['posts'][21] = new WP_Post( 'hs_deck', 'publish' );
+		$listing_path = WP_CONTENT_DIR . '/cache/wp-rocket/hs-manacost.ru/hearthstone-top-decks';
+		mkdir( $listing_path, 0777, true );
+		file_put_contents( $listing_path . '/index-https-webp.html', 'fixture' );
+		Manacost_Cache_Purge::purge_after_deck_meta_change( 1, 21, '_deck_winrate', '61.5' );
 		break;
 	case 'manual':
 		$method = new ReflectionMethod( Manacost_Cache_Purge::class, 'purge_all' );

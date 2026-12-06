@@ -514,6 +514,10 @@ final class Manacost_Cache_Purge {
 	 * @return bool Whether the key affects public cache.
 	 */
 	private static function deck_meta_key_affects_public_cache( string $meta_key ): bool {
+		if ( in_array( $meta_key, array( '_deck_copies', '_deck_likes', '_deck_dislikes' ), true ) ) {
+			return false;
+		}
+
 		if ( str_starts_with( $meta_key, '_deck_' ) ) {
 			return true;
 		}

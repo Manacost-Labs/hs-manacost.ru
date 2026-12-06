@@ -6023,11 +6023,10 @@ class HS_Decks_Manager {
         // Анти-флуд: один копир от одного клиента не чаще раза в минуту.
         $voter_id = $this->get_voter_id();
         $lock_key = 'hs_copied_' . $post_id . '_' . $voter_id;
-        if (get_transient($lock_key)) {
+        if (!$this->acquire_event_lock($lock_key, MINUTE_IN_SECONDS)) {
             wp_send_json_success(); // молчаливо ок — пользователь уже зачёлся
             return;
         }
-        set_transient($lock_key, 1, MINUTE_IN_SECONDS);
 
         $copies = (int) get_post_meta($post_id, '_deck_copies', true);
         update_post_meta($post_id, '_deck_copies', $copies + 1);
@@ -6070,15 +6069,15 @@ class HS_Decks_Manager {
                     $post_ids[] = $batch_post_id;
                 }
             }
-            $post_ids = array_slice(array_values(array_unique($post_ids)), 0, 30);
+            $post_ids = array_slice(array_values(array_unique($post_ids)), 0, 50);
             $unlocked_ids = array();
+            $voter_id = $this->get_voter_id();
 
             foreach ($post_ids as $batch_post_id) {
-                $lock_key = 'hs_viewed_' . $batch_post_id . '_' . $this->get_voter_id();
-                if (get_transient($lock_key)) {
+                $lock_key = 'hs_viewed_' . $batch_post_id . '_' . $voter_id;
+                if (!$this->acquire_event_lock($lock_key, HOUR_IN_SECONDS)) {
                     continue;
                 }
-                set_transient($lock_key, 1, HOUR_IN_SECONDS);
                 $unlocked_ids[] = $batch_post_id;
             }
 
@@ -6101,15 +6100,31 @@ class HS_Decks_Manager {
 
         if ($event_type === Unified_HS_Deck_Events::EVENT_DECK_VIEW && $post_id) {
             $lock_key = 'hs_viewed_' . $post_id . '_' . $this->get_voter_id();
-            if (get_transient($lock_key)) {
+            if (!$this->acquire_event_lock($lock_key, HOUR_IN_SECONDS)) {
                 wp_send_json_success();
                 return;
             }
-            set_transient($lock_key, 1, HOUR_IN_SECONDS);
         }
 
         Unified_HS_Deck_Events::record($post_id, $event_type, $context, $source);
         wp_send_json_success();
+    }
+
+    /**
+     * Атомарная дедупликация событий через Redis object cache (без лишних записей в wp_options).
+     */
+    private function acquire_event_lock($lock_key, $ttl) {
+        $lock_key = (string) $lock_key;
+        $ttl = max(1, (int) $ttl);
+        if (function_exists('wp_using_ext_object_cache') && wp_using_ext_object_cache() && function_exists('wp_cache_add')) {
+            return (bool) wp_cache_add($lock_key, 1, 'hs_decks_locks', $ttl);
+        }
+
+        if (get_transient($lock_key)) {
+            return false;
+        }
+        set_transient($lock_key, 1, $ttl);
+        return true;
     }
 
     /**
