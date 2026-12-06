@@ -29,7 +29,34 @@ def menu(menu_id: str, label: str, icon: str, buttons: str) -> str:
     )
 
 
-DROPPED = {"copy", "cut", "paste", "wp_code", "fullscreen"}
+DROPPED = {
+    # Clipboard buttons browsers block, the second «<>», TinyMCE fullscreen next to dfw.
+    "copy", "cut", "paste", "wp_code", "fullscreen",
+    # Unused in the 2025–2026 articles or a duplicate of another control.
+    "unlink", "td_button_key", "styleselect", "tadv_mark", "image", "wp_more", "wp_page",
+    "emoticons", "nonbreaking", "wp_help",
+    # Removed at the owner's request (2026-12-06).
+    "manacost_rsya", "mtp_banner", "mtp_spoiler", "khs_poll", "hr",
+}
+# Subscript: the one menu-bar format the articles use (chart captions); game icons replace the emoticons.
+ADDED = {"subscript", "hs_game_icons"}
+ICONS = ROOT / "wordpress/mu-plugins/hs-editor-toolbar/game-icons"
+
+# Markup the 2025–2026 articles contain → the button that produces it; each must stay on the toolbar.
+USED_IN_ARTICLES = {
+    "font-family": "fontselect",
+    "font-size": "fontsizeselect",
+    "<sub>": "subscript",
+    "text-align: justify": "alignjustify",
+    "padding-left": "indent",
+    "background-color": "backcolor",
+    "line-through": "strikethrough",
+    "<u>": "underline",
+    "<table>": "table",
+    '<a id="…">': "anchor",
+    "<iframe>": "media",
+    "[vip_locker]": "svl_vip_btn",
+}
 
 
 def buttons(row: str) -> list[str]:
@@ -82,6 +109,7 @@ class EditorToolbarTest(unittest.TestCase):
         selection = self.result["selection"]
         self.assertEqual("table.js", selection["content"]["table"])
         self.assertRegex(selection["content"]["hs_selection_toolbar"], r"/hs-editor-toolbar/selection\.js\?ver=\d+$")
+        self.assertRegex(selection["content"]["hs_game_icons"], r"/hs-editor-toolbar/game-icons\.js\?ver=\d+$")
         self.assertEqual([], selection["excerpt"])
         self.assertEqual([], selection["attachment"])
         script = (ROOT / "wordpress/mu-plugins/hs-editor-toolbar/selection.js").read_text(encoding="utf-8")
@@ -100,25 +128,65 @@ class EditorToolbarTest(unittest.TestCase):
         arranged = self.result["production"]
         self.assertEqual(
             "formatselect,|,bold,italic,underline,strikethrough,|,bullist,numlist,blockquote,|,"
-            "alignleft,aligncenter,alignright,alignjustify,|,link,unlink,|,"
-            "manacost_rsya,mtp_banner,mtp_spoiler,spqi_picker,hs_manacost_inline_deck,td_button_key,|,"
+            "alignleft,aligncenter,alignright,alignjustify,|,link,|,"
+            "svl_vip_btn,spqi_picker,hs_manacost_inline_deck,|,"
             "undo,redo,|,wp_adv,dfw",
             arranged["toolbar1"],
         )
         self.assertEqual(
-            "styleselect,fontselect,fontsizeselect,|,forecolor,backcolor,tadv_mark,removeformat,|,"
-            "outdent,indent,|,image,media,table,|,hr,wp_more,wp_page,anchor,|,"
-            "charmap,emoticons,nonbreaking,|,pastetext,searchreplace,code,|,wp_help",
+            "fontselect,fontsizeselect,|,forecolor,backcolor,subscript,removeformat,|,"
+            "outdent,indent,|,media,table,|,anchor,charmap,hs_game_icons,|,pastetext,searchreplace,code",
             arranged["toolbar2"],
         )
         self.assertEqual(("", ""), (arranged["toolbar3"], arranged["toolbar4"]))
-        self.assertIs(True, arranged["menubar"])
+
+    def test_menu_bar_is_off_in_the_article_editor_only(self) -> None:
+        # Every menu item the articles need is a toolbar button; the menu's own «Вставить»
+        # competed with the «Вставить ▾» menu above the editor.
+        self.assertIs(False, self.result["production"]["menubar"])
+        self.assertIs(False, self.result["core"]["menubar"])
+        self.assertIs(True, self.result["other"]["menubar"])
+        self.assertNotIn("menubar", self.result["empty"])
+
+    def test_game_icons_catalogue_matches_the_files(self) -> None:
+        groups = self.result["game_icons"]
+        self.assertEqual(["Классы", "Характеристики", "Редкость", "Поля сражений: таверна", "Поля сражений: типы"], [group["title"] for group in groups])
+        icons = [icon for group in groups for icon in group["icons"]]
+        files = sorted(path.stem for path in ICONS.glob("*.webp"))
+        # Every file is offered once; articles keep these URLs, so nothing may disappear.
+        self.assertEqual(files, sorted(icon["id"] for icon in icons))
+        self.assertEqual(38, len(icons))
+        for icon in icons:
+            with self.subTest(icon=icon["id"]):
+                self.assertTrue(icon["label"].strip())
+                self.assertEqual(f"https://example.test/wp-content/mu-plugins/hs-editor-toolbar/game-icons/{icon['id']}.webp", icon["src"])
+                self.assertTrue(0 < icon["width"] <= 64 and 0 < icon["height"] <= 64)
+        self.assertEqual(["Мана", "Атака", "Здоровье", "Броня"], [icon["label"] for icon in groups[1]["icons"]])
+        # The editor gets the same catalogue, and inline images keep the height of the text there too.
+        arranged = self.result["production"]
+        self.assertEqual(groups, json.loads(arranged["hs_game_icons"]))
+        self.assertIn("img.hs-inline-image{display:inline-block;height:1em;", arranged["content_style"])
+        self.assertTrue(self.result["styled"]["content_style"].startswith("body{margin:0} img.hs-inline-image{"))
+        self.assertNotIn("hs_game_icons", self.result["other"])
+        script = (ROOT / "wordpress/mu-plugins/hs-editor-toolbar/game-icons.js").read_text(encoding="utf-8")
+        self.assertIn("'class': 'hs-inline-image hs-game-icon'", script)
+        self.assertIn("editor.getParam('hs_game_icons')", script)
+        # The rendered site styles these images only when the article carries the class.
+        render = (ROOT / "wordpress/mu-plugins/hs-article-cards/render.php").read_text(encoding="utf-8")
+        self.assertIn("str_contains( $post->post_content, 'hs-inline-image' )", render)
+
+    def test_every_feature_the_articles_use_stays_on_the_toolbar(self) -> None:
+        arranged = self.result["production"]
+        names = {button for key in ("toolbar1", "toolbar2") for button in buttons(arranged[key])}
+        for markup, button in USED_IN_ARTICLES.items():
+            with self.subTest(markup=markup):
+                self.assertIn(button, names)
 
     def test_every_registered_button_except_dropped_appears_exactly_once(self) -> None:
         for name in ("production", "core"):
             with self.subTest(name=name):
                 source = {"production": {
-                    "toolbar1": "bold,italic,underline,blockquote,bullist,numlist,alignleft,aligncenter,alignright,link,unlink,fullscreen,undo,redo,wp_adv,hr,wp_page,manacost_rsya,spqi_picker,mtp_banner,mtp_spoiler,td_button_key,dfw",
+                    "toolbar1": "bold,italic,underline,blockquote,bullist,numlist,alignleft,aligncenter,alignright,link,unlink,fullscreen,undo,redo,wp_adv,hr,wp_page,manacost_rsya,spqi_picker,mtp_banner,mtp_spoiler,svl_vip_btn,khs_poll,td_button_key,dfw",
                     "toolbar2": "formatselect,alignjustify,strikethrough,outdent,indent,pastetext,removeformat,charmap,wp_more,emoticons,forecolor,wp_help,backcolor,image,code,wp_code,mtp_banner,hs_manacost_inline_deck",
                     "toolbar3": "fontselect,fontsizeselect,copy,paste,cut,styleselect,media,nonbreaking,table,anchor,searchreplace,tadv_mark",
                 }, "core": {
@@ -130,7 +198,7 @@ class EditorToolbarTest(unittest.TestCase):
                 self.assertEqual(len(arranged), len(set(arranged)), arranged)
                 has_dfw = "dfw" in registered
                 expected = {button for button in registered if button not in DROPPED or (button == "fullscreen" and not has_dfw)}
-                self.assertEqual(expected, set(arranged))
+                self.assertEqual(expected | ADDED, set(arranged))
 
     def test_unknown_buttons_and_fullscreen_without_dfw_are_kept(self) -> None:
         core = self.result["core"]
@@ -153,7 +221,8 @@ class EditorToolbarTest(unittest.TestCase):
         # Every rule targets the main editor only, never global admin buttons.
         for selector in re.findall(r"^([^\s/*@}][^{]*)\{", css, flags=re.M):
             for part in selector.split(","):
-                self.assertRegex(part.strip(), r"^(#wp-content-media-buttons|#wp-content-wrap)(\s|$)", part)
+                # State classes on the wrapper (`#wp-content-wrap.final-active`) stay inside the scope.
+                self.assertRegex(part.strip(), r"^(#wp-content-media-buttons|#wp-content-wrap)(\.[\w-]+)*(\s|$)", part)
         # Touch sizes stay WordPress-native: no fixed heights or paddings on the buttons.
         self.assertNotRegex(css, r"\.button\s*\{[^}]*(min-height|height|padding)\s*:")
 

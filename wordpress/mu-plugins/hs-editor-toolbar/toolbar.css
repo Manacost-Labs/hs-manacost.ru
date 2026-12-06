@@ -162,3 +162,128 @@
 #wp-content-wrap .mce-toolbar .mce-btn-group:not(:has(.mce-widget)) {
 	display: none;
 }
+
+/* «VIP» (koloda-vip-locker): a gold lock next to a bold label, the site's paid-content mark. */
+#wp-content-wrap .mce-btn.mce-hs-vip-button button {
+	font-weight: 600;
+}
+
+#wp-content-wrap .mce-btn.mce-hs-vip-button .mce-ico {
+	color: #a8791c;
+}
+
+#wp-content-wrap .mce-btn.mce-hs-vip-button:hover,
+#wp-content-wrap .mce-btn.mce-hs-vip-button:focus-within {
+	border-color: #d9b55e;
+	background: #fcf6e6;
+}
+
+/* «Итог»: the third editor tab shows the site's own preview page in place of the editor. */
+#wp-content-wrap.final-active #wp-content-editor-container,
+#wp-content-wrap.final-active .quicktags-toolbar {
+	display: none;
+}
+
+/* The tab copies WordPress's own `.wp-switch-editor` look (editor.css, edit.css on phones). */
+#wp-content-wrap .hs-switch-final {
+	float: left;
+	box-sizing: content-box;
+	position: relative;
+	top: 1px;
+	height: 20px;
+	margin: 5px 0 0 5px;
+	padding: 3px 8px 4px;
+	border: 1px solid #dcdcde;
+	background: #f0f0f1;
+	color: #646970;
+	cursor: pointer;
+	font-size: 13px;
+	line-height: 1.46153846;
+}
+
+#wp-content-wrap .hs-switch-final:focus {
+	box-shadow: 0 0 0 2px #2271b1;
+	outline: 2px solid transparent;
+	color: #1d2327;
+}
+
+#wp-content-wrap.final-active .hs-switch-final {
+	background: #f6f7f7;
+	color: #50575e;
+	border-bottom-color: #f6f7f7;
+}
+
+@media screen and (max-width: 782px) {
+	#wp-content-wrap .hs-switch-final {
+		margin: 7px 0 0 7px;
+		padding: 8px 12px;
+		font-size: 16px;
+		line-height: 1;
+	}
+}
+
+#wp-content-wrap.final-active.tmce-active .switch-tmce,
+#wp-content-wrap.final-active.html-active .switch-html {
+	background: #f0f0f1;
+	color: #646970;
+	border-bottom-color: #dcdcde;
+}
+
+#wp-content-wrap .hs-editor-final {
+	clear: both;
+	border: 1px solid #dcdcde;
+	background: #fff;
+}
+
+#wp-content-wrap .hs-editor-final[hidden] {
+	display: none;
+}
+
+#wp-content-wrap .hs-editor-final__status {
+	margin: 0;
+	padding: 8px 12px;
+	border-bottom: 1px solid #dcdcde;
+	color: #50575e;
+}
+
+#wp-content-wrap .hs-editor-final__frame {
+	display: block;
+	width: 100%;
+	height: max(480px, 78vh);
+	border: 0;
+}
+
+/* «ИИ-помощник ▾» while a request runs (pulsing gold dot), a proposal waits (green) or it failed (red). */
+#wp-content-media-buttons .hs-editor-toolbar__toggle[data-hs-ai-state]::after {
+	content: "";
+	flex: 0 0 auto;
+	width: 8px;
+	height: 8px;
+	margin-left: 6px;
+	border-radius: 50%;
+	background: #a8791c;
+}
+
+#wp-content-media-buttons .hs-editor-toolbar__toggle[data-hs-ai-state="running"]::after {
+	animation: hs-editor-ai-pulse 1.2s ease-in-out infinite;
+}
+
+#wp-content-media-buttons .hs-editor-toolbar__toggle[data-hs-ai-state="ready"]::after {
+	background: #00a32a;
+}
+
+#wp-content-media-buttons .hs-editor-toolbar__toggle[data-hs-ai-state="failed"]::after {
+	background: #d63638;
+}
+
+@keyframes hs-editor-ai-pulse {
+	50% {
+		opacity: 0.25;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#wp-content-media-buttons .hs-editor-toolbar__toggle[data-hs-ai-state="running"]::after {
+		animation: none;
+	}
+}

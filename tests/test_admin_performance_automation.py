@@ -386,10 +386,10 @@ console.log('PASS');
             for secret_name in ("STAGING_HTTP_USER", "STAGING_HTTP_PASSWORD"):
                 self.assertIn(f"secrets.{secret_name}", frontend)
             self.assertNotIn("STAGING_DIAGNOSTIC", frontend)
-            # +4 for the card changes staging probe, which needs the same four protected staging secrets.
-            self.assertEqual(26, measurement_steps.count("secrets."))
+            # The card changes staging probe (four more secrets) left with the editor box (2026-12-06).
+            self.assertEqual(22, measurement_steps.count("secrets."))
         else:
-            self.assertEqual(24, measurement_steps.count("secrets."))
+            self.assertEqual(20, measurement_steps.count("secrets."))
         restore_setup, restore_step = restore_job.split(
             "      - name: Check media bytes and decode dimensions on staging\n", 1
         )

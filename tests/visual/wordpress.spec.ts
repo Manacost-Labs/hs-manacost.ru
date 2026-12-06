@@ -222,7 +222,10 @@ test('article editor', async ({ page }) => {
   if (!editUrl) throw new Error('Seed article edit link not found');
   await page.goto(editUrl, { waitUntil: 'domcontentloaded' });
   await removeDynamicEditorNotices(page);
-  await expect(page.locator('.mce-btn button', { hasText: 'Реклама' })).toBeVisible();
+  // TinyMCE has drawn its toolbar and «Итог» has joined the tabs; the removed «Реклама» stays off the toolbar.
+  await expect(page.locator('#wp-content-editor-container .mce-i-bold')).toBeVisible();
+  await expect(page.locator('#content-final')).toBeVisible();
+  await expect(page.locator('.mce-btn button', { hasText: 'Реклама' })).toHaveCount(0);
   await expect(page.locator('#hs-article-versions')).toHaveCount(0);
   await expect(page.locator('#hs_link_only_help')).toHaveCount(0);
   await stabilize(page);

@@ -3,6 +3,8 @@
 if (wp_get_environment_type() !== 'local' || wp_parse_url(home_url(), PHP_URL_HOST) !== '127.0.0.1') {
     throw new RuntimeException('Disposable loopback WordPress required');
 }
+// The editor box is off on the sites; this suite still covers the dialog behind the switch.
+add_filter('hs_card_changes_editor', '__return_true');
 add_filter('pre_http_request', static function ($pre, $args, $url) {
     if (preg_match('#^https://api\.kolodahearthstone\.com/api/v1/(cards|constructed-cards)\?(.*)$#', $url, $m)) {
         // Archive card search: recorded responses for the two queries the tests use, an empty list otherwise.

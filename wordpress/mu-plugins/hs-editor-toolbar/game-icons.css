@@ -1,0 +1,70 @@
+/*
+ * «Значки Hearthstone» panel: TinyMCE appends it to <body>, so it is scoped by its own classes.
+ * The skin resets every `.mce-container *` (width, padding, white-space…) after this file loads:
+ * each rule starts at the panel to win on specificity.
+ */
+.mce-floatpanel.mce-hs-game-icons-panel {
+	max-width: calc(100vw - 16px);
+}
+
+.mce-floatpanel .hs-game-icons {
+	box-sizing: border-box;
+	width: 340px;
+	max-width: calc(100vw - 16px);
+	max-height: min(420px, 70vh);
+	overflow-y: auto;
+	padding: 8px 10px 10px;
+	background: #fff;
+	white-space: normal;
+}
+
+.mce-floatpanel .hs-game-icons__title {
+	margin: 6px 2px 4px;
+	color: #50575e;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+.mce-floatpanel .hs-game-icons__grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+	gap: 2px;
+}
+
+.mce-floatpanel .hs-game-icons__item {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 40px;
+	margin: 0;
+	padding: 4px;
+	border: 1px solid transparent;
+	border-radius: 2px;
+	background: transparent;
+	cursor: pointer;
+}
+
+.mce-floatpanel .hs-game-icons__item:hover,
+.mce-floatpanel .hs-game-icons__item:focus {
+	border-color: #2271b1;
+	background: #f0f6fc;
+	outline: 2px solid transparent;
+}
+
+.mce-floatpanel .hs-game-icons__item img {
+	display: block;
+	width: auto;
+	max-width: 30px;
+	height: auto;
+	max-height: 30px;
+}
+
+/* The toolbar button: the mana crystal next to its label (TinyMCE paints `image` as a background). */
+.mce-toolbar .mce-btn.mce-hs-game-icons-button .mce-ico {
+	width: 20px;
+	height: 20px;
+	background-size: contain;
+	vertical-align: -4px;
+}

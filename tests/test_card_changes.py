@@ -86,21 +86,17 @@ class CardChangesTest(unittest.TestCase):
         self.assertIn("resolve_live", admin)
         self.assertNotIn("aria-live", re.search(r'<div id="hs-cc-preview"[^>]*>', (PLUGIN / "dialog.php").read_text(encoding="utf-8")).group(0))
 
-    def test_staging_probe_is_staging_only_and_cleans_up(self):
-        probe = (ROOT / "tests/card-changes/staging.mjs").read_text(encoding="utf-8")
-        self.assertIn("base !== 'https://test.hs-manacost.ru'", probe)
-        # The disposable post is removed in `finally`, only when it carries this run's unique marker.
-        final = probe.split("} finally {", 1)[1]
-        self.assertIn("post.title.raw === marker", final)
-        # A lost create response is resolved by looking the draft up by marker and author, not reported as clean.
-        self.assertIn("search=${encodeURIComponent(marker)}", final)
-        self.assertIn("report.cleaned = !createSent", final)
-        self.assertIn("?force=true", final)
-        self.assertIn("'private'", probe)
-        self.assertNotIn("'publish'", probe)
+    def test_editor_box_is_off_unless_a_plugin_turns_it_on(self):
+        loader = (ROOT / "wordpress/mu-plugins/hs-card-changes.php").read_text(encoding="utf-8")
+        # The owner removed «Изменения карт» from the article editor; shortcodes keep rendering.
+        self.assertIn("is_admin() && apply_filters( 'hs_card_changes_editor', false )", loader)
+        self.assertIn("add_action(\n\t'plugins_loaded'", loader)
+        self.assertIn("HS_Card_Changes_Render::register();", loader.split("add_action(", 1)[0])
+        # Only the disposable integration site turns the dialog on; staging no longer probes it.
+        self.assertIn("add_filter('hs_card_changes_editor', '__return_true');", (ROOT / "tests/card-changes/transport.php").read_text(encoding="utf-8"))
+        self.assertFalse((ROOT / "tests/card-changes/staging.mjs").exists())
         workflow = (ROOT / ".github/workflows/admin-performance-staging.yml").read_text(encoding="utf-8")
-        self.assertIn("node tests/card-changes/staging.mjs", workflow)
-        self.assertIn("CARD_CHANGES_NAME_SEARCH: ${{ github.ref == 'refs/heads/main' && 'required' || 'optional' }}", workflow)
+        self.assertNotIn("card-changes", workflow)
 
     def test_ajax_boundary_requires_nonce_and_capability(self):
         admin = (PLUGIN / "admin.php").read_text(encoding="utf-8")
