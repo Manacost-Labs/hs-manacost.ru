@@ -195,6 +195,10 @@ class EditorToolbarTest(unittest.TestCase):
         self.assertIn("(narrow ? ['hs_tip_menu'] : ['hs_tip_card', 'hs_tip_bg', 'hs_tip_hero', 'hs_tip_timewarp', 'hs_tip_extra'])", selection)
         self.assertIn("window.matchMedia('(max-width: 600px)')", selection)
         self.assertIn("open(offered[0], true);", tips)
+        # Switching the kind cancels a search still running for the previous one; a refused search inserts nothing.
+        show = tips[tips.index("function show(state, kind) {"):]
+        self.assertLess(show.index("state.sequence++;"), show.index("var problem = refusal("))
+        self.assertIn("if (!state || state.input.disabled || !item", tips)
         # The picked card wraps the author's own words; only a safe card id goes into the shortcode.
         self.assertIn("var CARD_ID = /^[A-Za-z0-9_]{1,64}$/;", tips)
         self.assertIn("(sub && sub.attr ? ' kind=\"' + sub.key + '\"' : '')", tips)

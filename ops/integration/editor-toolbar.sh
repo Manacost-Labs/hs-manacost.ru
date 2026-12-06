@@ -88,7 +88,7 @@ for name, pattern, text in (
     ("trinket", r'\[hs_bg id="[^"]+"\]Дарнасский пирог\[/hs_bg\]', tips),
     ("timewarp", r'\[hs_bg id="BG37_Giant_524"\]Хрономальная гниль\[/hs_bg\]', tips),
     ("dark gift", r'\[hs_bg id="[^"]+" kind="dark_gift"\]Сакральный дар\[/hs_bg\]', tips),
-    ("constructed card", r'\[hs_card id="[^"]+"\]Лирой\[/hs_card\]', tips),
+    ("constructed card after a self-closing tag", r'\[hs_card id="CS2_029" /\] и \[hs_card id="[^"]+"\]Лирой\[/hs_card\]', tips),
     ("existing tooltip untouched", r'\[hs_bg id="BG19_010"\]Сточная крыса\[/hs_bg\] в тексте', tips),
     ("tier icon of a minion", r'<img class="hs-bg-tier"[^>]*data-tier="2"[^>]*>Сточной крысой', rendered),
     ("hero frame", r'<img class="hs-bg-mark hs-bg-mark--hero" src="[^"]*bg_icon/mark-hero\.webp"[^>]*>Вандар', rendered),

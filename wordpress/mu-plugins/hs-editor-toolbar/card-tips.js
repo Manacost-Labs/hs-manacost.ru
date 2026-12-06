@@ -393,7 +393,8 @@
 			var head = editor.getDoc().createRange();
 			head.setStart(editor.getBody(), 0);
 			head.setEnd(range.startContainer, range.startOffset);
-			var pattern = new RegExp('\\[' + tag + '(?![\\w-])[^\\]]*?(\\/)?\\]|\\[\\/' + tag + '\\]', 'g');
+			// An escaped [[hs_card …]] is plain text for WordPress: not an opener.
+			var pattern = new RegExp('(?<!\\[)\\[' + tag + '(?![\\w-])[^\\]]*?(\\/)?\\]|(?<!\\[)\\[\\/' + tag + '\\]', 'g');
 			var open = false;
 			var match;
 			var text = head.toString();
@@ -431,7 +432,7 @@
 			while ((match = TOOLTIP.exec(text))) {
 				if (offset < match.index + match[0].length && stop > match.index) return 'Этот текст уже внутри подсказки. Поправьте её во вкладке «Код».';
 			}
-			if (unclosedBefore(range, tag)) return 'Выше в статье есть [' + tag + ' …] без закрывающего [/' + tag + ']: новая подсказка закрыла бы его. Закройте его во вкладке «Код» (добавьте [/' + tag + '] или « /]»).';
+			if (unclosedBefore(range, tag)) return 'Выше в статье есть [' + tag + ' …] без закрывающего [/' + tag + ']: новая подсказка закрыла бы его. Во вкладке «Код» добавьте [/' + tag + '] после его подписи или замените «]» на « /]».';
 			return '';
 		}
 
@@ -467,6 +468,9 @@
 		function show(state, kind) {
 			var config = KINDS[kind];
 			if (!config) return;
+			// A search still running for the previous kind must not fill this one (it could be refused).
+			state.sequence++;
+			window.clearTimeout(state.timer);
 			state.kind = kind;
 			state.sub = 0;
 			Array.prototype.forEach.call(state.kinds.children, function (node) {
@@ -492,6 +496,7 @@
 			});
 			var problem = refusal(state.range, config.tag);
 			state.input.disabled = Boolean(problem);
+			// Switching the kind starts again from the selected words.
 			state.input.value = problem ? '' : state.words;
 			render(state, []);
 			place(state);
@@ -518,7 +523,7 @@
 
 		function insert(item) {
 			var state = picker;
-			if (!state || !item || !CARD_ID.test(String(item.id))) return;
+			if (!state || state.input.disabled || !item || !CARD_ID.test(String(item.id))) return;
 			var config = KINDS[state.kind];
 			var sub = config.subs ? config.subs[state.sub] : null;
 			var attrs = ' id="' + item.id + '"' + (sub && sub.attr ? ' kind="' + sub.key + '"' : '');

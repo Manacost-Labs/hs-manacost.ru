@@ -51,7 +51,8 @@
 			var buttons = ['forecolor', 'backcolor', '|'];
 			if (iconOpener()) buttons.push('hs_icon_before');
 			buttons.push('removeformat');
-			// Phones get the five card buttons as one «Подсказка ▾» menu: the toolbar stays one row.
+			// Phones get one «Подсказка» button (the search with a kind chooser): the toolbar stays one row.
+			// Checked once when the editor starts; rotating the phone keeps the layout.
 			var narrow = window.matchMedia && window.matchMedia('(max-width: 600px)').matches;
 			var tips = (narrow ? ['hs_tip_menu'] : ['hs_tip_card', 'hs_tip_bg', 'hs_tip_hero', 'hs_tip_timewarp', 'hs_tip_extra']).filter(function (name) {
 				return Boolean(editor.buttons && editor.buttons[name]);

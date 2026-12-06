@@ -420,7 +420,7 @@ for (const width of [390, 1440]) {
   report.selection = geometry.labels;
   // Bold, italic, strikethrough and link stay on the main toolbar; over the selection: colours, icon,
   // clear formatting, the five card tooltips and the two AI actions.
-  // On a phone the five card buttons are one «Подсказка ▾» menu, so the toolbar stays one row.
+  // On a phone the five card buttons are one «Подсказка» button, so the toolbar stays one row.
   const tipLabels = width <= 600 ? ['Подсказка к карте'] : ['Подсказка: карта', 'Подсказка: карта Полей сражений', 'Подсказка: герой Полей сражений', 'Подсказка: хрономальная карта', 'Подсказка: аксессуар, аномалия, тёмный дар, компаньон'];
   assert.equal(geometry.labels.length, 6 + tipLabels.length, `${width}: text colour, background, icon, clear, card tooltips, two AI actions (${geometry.labels})`);
   assert.equal(geometry.labels[2], 'Значок перед текстом', `${width}: icon button label`);
@@ -793,6 +793,7 @@ for (const width of [390, 1440]) {
   await pick('Дарнасский пирог', 'Подсказка: аксессуар, аномалия, тёмный дар, компаньон', { expect: /Дарнасский пирог/, shot: 'extra' });
   await pick('Хрономальная гниль', 'Подсказка: хрономальная карта', { expect: /Хрономальная гниль/ });
   await pick('Сакральный дар', 'Подсказка: аксессуар, аномалия, тёмный дар, компаньон', { sub: 'Тёмный дар', expect: /Сакральный дар/ });
+  // After a self-closing [hs_card id="…" /] in the same paragraph a card tooltip is allowed.
   await pick('Лирой', 'Подсказка: карта', { expect: /Лирой/, shot: 'card' });
   // Dragged past the end of a line: the selection ends after the <br>, which must stay in the text.
   await page.evaluate(() => {
@@ -907,7 +908,7 @@ for (const width of [390, 1440]) {
   await select('Сточная крыса после');
   await bar.locator('.mce-btn[aria-label="Подсказка: карта Полей сражений"]').click();
   await tip.waitFor({ state: 'visible' });
-  assert.equal(await tip.locator('.hs-card-tip__search').isDisabled(), false, 'a self-closing tag before the words does not block them');
+  assert.equal(await tip.locator('.hs-card-tip__search').isDisabled(), false, 'an unclosed [hs_card] does not block a Battlegrounds tooltip');
   await page.keyboard.press('Escape');
   await tip.waitFor({ state: 'hidden' });
 
