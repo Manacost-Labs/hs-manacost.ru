@@ -11,7 +11,7 @@
     {"slug": "cloudflare", "status": "active", "version": "4.14.3", "origin": "wordpress.org"},
     {"slug": "cyr2lat", "status": "active", "version": "7.0.2", "origin": "wordpress.org"},
     {"slug": "hs-manacost-inline-deck", "status": "active", "version": "1.0.1", "origin": "custom"},
-    {"slug": "hs-tooltip", "status": "active", "version": "1.1.16", "origin": "custom"},
+    {"slug": "hs-tooltip", "status": "active", "version": "1.2.0", "origin": "custom"},
     {"slug": "koloda-content-shortcodes", "status": "active", "version": "1.0.0", "origin": "custom"},
     {"slug": "hs-parses-graphs-wp", "status": "active", "version": "1.4.1", "origin": "custom"},
     {"slug": "koloda-vip-locker", "status": "active", "version": "4.0.6", "origin": "custom"},

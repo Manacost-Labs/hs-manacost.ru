@@ -31,6 +31,7 @@
 
 /* --- Иконка уровня таверны (BG) — поведение и защиты идентичны .hs-set-icon. --- */
 .hs-bg-tier,
+.hs-bg-mark,
 /* --- Иконка сета (inline-block <img>) --- */
 .hs-set-icon {
   display: inline-block !important;
@@ -236,7 +237,10 @@
 .ct-content .hs-set-icon,
 .td-post-content .hs-bg-tier,
 .entry-content .hs-bg-tier,
-.ct-content .hs-bg-tier {
+.ct-content .hs-bg-tier,
+.td-post-content .hs-bg-mark,
+.entry-content .hs-bg-mark,
+.ct-content .hs-bg-mark {
   height: 0.95em !important;
   max-width: none !important;
   margin: 0 3px 0 0 !important;
@@ -269,4 +273,22 @@
 .ct-content .hs-card-tooltip.hs-rarity-common,
 .td-container .hs-card-tooltip.hs-rarity-common {
   color: inherit !important;
+}
+
+/* Маркер перед BG-картой: рамка героя, корона Полей сражений (аксессуары,
+   аномалии), кровавый камень (тёмные дары), песочные часы (компаньоны) и
+   цена в хронуме у хрономальных карт. Чуть крупнее иконки уровня таверны. */
+.hs-bg-mark,
+.td-post-content .hs-bg-mark,
+.entry-content .hs-bg-mark,
+.ct-content .hs-bg-mark {
+  height: 1.15em !important;
+  margin-right: 4px !important;
+  vertical-align: -0.22em !important;
+}
+
+/* Корона Полей сражений нарисована чёрным: в тёмной теме — светлая. */
+html[data-hs-theme="dark"] .hs-bg-mark--trinket,
+html[data-hs-theme="dark"] .hs-bg-mark--anomaly {
+  filter: invert(1) !important;
 }

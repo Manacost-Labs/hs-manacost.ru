@@ -20,14 +20,15 @@ site="$ROOT_DIR/.artifacts/integration/site"
 mkdir -p .artifacts/editor-toolbar "$site/.integration"
 cp tests/editor-toolbar/setup.php "$site/.integration/editor-toolbar-setup.php"
 # Fresh copies of the plugins under test, also when reusing a stack.
-cp wordpress/mu-plugins/hs-editor-toolbar.php wordpress/mu-plugins/hs-card-changes.php wordpress/mu-plugins/hs-editor-ai.php "$site/wp-content/mu-plugins/"
-cp -a wordpress/mu-plugins/hs-editor-toolbar wordpress/mu-plugins/hs-card-changes wordpress/mu-plugins/hs-editor-ai "$site/wp-content/mu-plugins/"
+cp wordpress/mu-plugins/hs-editor-toolbar.php wordpress/mu-plugins/hs-card-changes.php wordpress/mu-plugins/hs-editor-ai.php wordpress/mu-plugins/hs-bg-timewarp.php "$site/wp-content/mu-plugins/"
+rm -rf "$site/wp-content/mu-plugins/hs-editor-toolbar" "$site/wp-content/mu-plugins/hs-bg-timewarp"
+cp -a wordpress/mu-plugins/hs-editor-toolbar wordpress/mu-plugins/hs-card-changes wordpress/mu-plugins/hs-editor-ai wordpress/mu-plugins/hs-bg-timewarp "$site/wp-content/mu-plugins/"
 find "$site/wp-content/mu-plugins" -type d -exec chmod 0755 {} +
 find "$site/wp-content/mu-plugins" -type f -exec chmod 0644 {} +
 cp tests/editor-toolbar/fixture-plugin.php "$site/wp-content/mu-plugins/zz-editor-toolbar-fixture.php"
 chmod 0644 "$site/.integration/editor-toolbar-setup.php" "$site/wp-content/mu-plugins/zz-editor-toolbar-fixture.php"
 # The production editor stack that adds TinyMCE buttons (start.sh copies only the base plugins).
-plugins=(tinymce-advanced wp-kolodahearthstone-banner separator-placeholder-quick-insert manacost-shortcodes td-composer koloda-vip-locker koloda-content-shortcodes)
+plugins=(tinymce-advanced wp-kolodahearthstone-banner separator-placeholder-quick-insert manacost-shortcodes td-composer koloda-vip-locker koloda-content-shortcodes hs-tooltip)
 for plugin in "${plugins[@]}"; do
     rm -rf "$site/wp-content/plugins/$plugin"
     cp -a "wordpress/plugins/$plugin" "$site/wp-content/plugins/$plugin"
@@ -45,6 +46,10 @@ post_id=$(python3 -c 'import json; print(json.load(open(".artifacts/editor-toolb
 "${compose[@]}" run --rm -T cli post get "$post_id" --field=post_content > .artifacts/editor-toolbar/saved-content.txt
 format_id=$(python3 -c 'import json; print(json.load(open(".artifacts/editor-toolbar/fixture.json"))["format"])')
 "${compose[@]}" run --rm -T cli post get "$format_id" --field=post_content > .artifacts/editor-toolbar/formatted-content.txt
+# The card tooltips the author picked over selected words, as the site renders them (HS Smart Tooltip).
+tips_id=$(python3 -c 'import json; print(json.load(open(".artifacts/editor-toolbar/fixture.json"))["tips"])')
+"${compose[@]}" run --rm -T cli post get "$tips_id" --field=post_content > .artifacts/editor-toolbar/tips-content.txt
+"${compose[@]}" run --rm -T cli eval "echo do_shortcode( get_post( $tips_id )->post_content );" > .artifacts/editor-toolbar/tips-rendered.html
 # WordPress's own shortcode parser reads the VIP lock: code and teaser are attributes and the text stays inside.
 "${compose[@]}" run --rm -T cli eval "\$c = get_post( $format_id )->post_content; preg_match( '/' . get_shortcode_regex( array( 'vip_locker' ) ) . '/s', \$c, \$m ); \$a = shortcode_parse_atts( \$m[3] ?? '' ); echo wp_json_encode( array( 'code' => \$a['code'] ?? '', 'theme' => \$a['theme'] ?? '', 'teaser' => \$a['teaser'] ?? '', 'closed' => str_contains( \$m[5] ?? '', 'Второй' ) && str_contains( \$m[5] ?? '', 'class-mage.webp' ) ), JSON_UNESCAPED_UNICODE );" > .artifacts/editor-toolbar/vip.json
 # Browsers submit textarea line breaks as CRLF (HTML form encoding); the markup itself must not change.
@@ -63,7 +68,6 @@ if vip != expected_vip:
     raise SystemExit(f"VIP lock not parsed as one shortcode around the text: {vip!r}")
 for name, pattern in {
     "icon before the text": r'<img [^>]*class="hs-inline-image"[^>]*>\s*Первый',
-    "bold": r"<strong>Второй",
     "site colour": r"color: #00ab00",
     "subscript": r"<sub>абзац</sub>",
     "game icon": r'<img [^>]*class="hs-inline-image hs-game-icon"[^>]*>',
@@ -72,5 +76,24 @@ for name, pattern in {
 }.items():
     if not re.search(pattern, formatted, re.I):
         raise SystemExit(f"Selection toolbar result not saved ({name}):\n{formatted!r}")
+tips = Path(".artifacts/editor-toolbar/tips-content.txt").read_text()
+rendered = Path(".artifacts/editor-toolbar/tips-rendered.html").read_text()
+for name, pattern, text in (
+    ("BG minion", r'\[hs_bg id="BG19_010"\]Сточной крысой\[/hs_bg\]', tips),
+    ("hero", r'\[hs_bg id="[^"]+"\]Вандар\[/hs_bg\]', tips),
+    ("trinket", r'\[hs_bg id="[^"]+"\]Дарнасский пирог\[/hs_bg\]', tips),
+    ("timewarp", r'\[hs_bg id="BG37_Giant_524"\]Хрономальная гниль\[/hs_bg\]', tips),
+    ("dark gift", r'\[hs_bg id="[^"]+" kind="dark_gift"\]Сакральный дар\[/hs_bg\]', tips),
+    ("constructed card", r'\[hs_card id="[^"]+"\]Лирой\[/hs_card\]', tips),
+    ("existing tooltip untouched", r'\[hs_bg id="BG19_010"\]Сточная крыса\[/hs_bg\] в тексте', tips),
+    ("tier icon of a minion", r'<img class="hs-bg-tier"[^>]*data-tier="2"[^>]*>Сточной крысой', rendered),
+    ("hero frame", r'<img class="hs-bg-mark hs-bg-mark--hero" src="[^"]*bg_icon/mark-hero\.webp"[^>]*>Вандар', rendered),
+    ("crown before a trinket", r'<img class="hs-bg-mark hs-bg-mark--trinket" src="[^"]*bg_icon/mark-bg\.webp"[^>]*>Дарнасский пирог', rendered),
+    ("chronum price", r'<img class="hs-bg-mark hs-bg-mark--chronum" src="[^"]*hs-bg-timewarp/assets/chronum-2\.webp" alt="2\xa0хронума"[^>]*>Хрономальная гниль', rendered),
+    ("bloodstone before a dark gift", r'<img class="hs-bg-mark hs-bg-mark--dark-gift" src="[^"]*bg_icon/mark-dark-gift\.webp"[^>]*>Сакральный дар', rendered),
+    ("constructed tooltip", r'class="hs-card-tooltip[^"]*"[^>]*>Лирой</span>', rendered),
+):
+    if not re.search(pattern, text):
+        raise SystemExit(f"Card tooltip not saved or rendered ({name}):\n{text!r}")
 PY
 echo 'Editor toolbar integration: PASS (post_content unchanged after update; selection formatting saved)'

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HS Smart Tooltip
  * Description: Adds Hearthstone card tooltips using a prebuilt dictionary.
- * Version: 1.1.16
+ * Version: 1.2.0
  * Requires at least: 5.9
  * Requires PHP: 8.0
  * Text Domain: hs-smart-tooltip
@@ -15,7 +15,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('HS_SMART_TOOLTIP_VERSION', '1.1.16');
+define('HS_SMART_TOOLTIP_VERSION', '1.2.0');
 define('HS_SMART_TOOLTIP_FRONTEND_SCRIPT', 'hs-tooltip-v115.js');
 
 const HS_TOOLTIP_CACHE_GROUP = 'hs_smart_tooltip';
@@ -1787,7 +1787,83 @@ function hs_smart_tooltip_bg_tier_icon_url(int $tier): string
     return $cache[$tier] = plugin_dir_url(__FILE__) . 'bg_icon/' . $filename;
 }
 
-function hs_smart_tooltip_render_bgs_span(string $label_html, array $entry): string
+/**
+ * Kinds of Battlegrounds cards that get a marker before their name. A kind comes from the shortcode
+ * (`kind="dark_gift"`) or, for heroes, trinkets and anomalies, from the card type.
+ */
+const HS_TOOLTIP_BG_KINDS = [
+    'hero' => ['mark-hero.webp', 'Герой'],
+    'trinket' => ['mark-bg.webp', 'Аксессуар'],
+    'anomaly' => ['mark-bg.webp', 'Аномалия'],
+    'dark_gift' => ['mark-dark-gift.webp', 'Тёмный дар'],
+    'companion' => ['mark-companion.webp', 'Компаньон'],
+];
+
+const HS_TOOLTIP_BG_TYPE_KINDS = [
+    'HERO' => 'hero',
+    'BATTLEGROUND_TRINKET' => 'trinket',
+    'BATTLEGROUND_ANOMALY' => 'anomaly',
+];
+
+/**
+ * Marker images by kind, for the editor's card tooltip buttons (hs-editor-toolbar card-tips.js).
+ *
+ * @return array<string, array{src: string, label: string}>
+ */
+function hs_smart_tooltip_bg_kind_icons(): array
+{
+    $icons = [];
+    foreach (HS_TOOLTIP_BG_KINDS as $kind => [$file, $label]) {
+        $icons[$kind] = ['src' => plugin_dir_url(__FILE__) . 'bg_icon/' . $file, 'label' => $label];
+    }
+    return $icons;
+}
+
+/**
+ * Kind of a card from the `kind` attribute: one of HS_TOOLTIP_BG_KINDS, «timewarp», «none» or ''.
+ */
+function hs_smart_tooltip_bg_kind($kind): string
+{
+    $kind = is_scalar($kind) ? strtolower(trim((string) $kind)) : '';
+    return isset(HS_TOOLTIP_BG_KINDS[$kind]) || in_array($kind, ['timewarp', 'none'], true) ? $kind : '';
+}
+
+/**
+ * Marker before the name of a Battlegrounds card: the hero frame, the Battlegrounds crown (trinkets,
+ * anomalies), the bloodstone (dark gifts) or the hourglass (companions). Other plugins add their own
+ * through `hs_smart_tooltip_bg_marker` — hs-bg-timewarp puts the chronum price of a timewarp card here.
+ *
+ * @param string $card_id Resolved card id.
+ * @param array  $entry   Normalized dictionary entry.
+ * @param string $kind    Kind from the shortcode, '' to derive it from the card type.
+ * @return array{src: string, alt: string, kind: string}|null
+ */
+function hs_smart_tooltip_bg_marker(string $card_id, array $entry, string $kind = ''): ?array
+{
+    $derived = $kind !== '' ? $kind : (HS_TOOLTIP_BG_TYPE_KINDS[(string) ($entry['type'] ?? '')] ?? '');
+    $marker = null;
+    if (isset(HS_TOOLTIP_BG_KINDS[$derived])) {
+        $marker = [
+            'src' => plugin_dir_url(__FILE__) . 'bg_icon/' . HS_TOOLTIP_BG_KINDS[$derived][0],
+            'alt' => HS_TOOLTIP_BG_KINDS[$derived][1],
+            'kind' => $derived,
+        ];
+    }
+    if ($kind === 'none') {
+        return null;
+    }
+    $marker = apply_filters('hs_smart_tooltip_bg_marker', $marker, $card_id, $entry, $kind);
+    if (!is_array($marker) || !is_string($marker['src'] ?? null) || $marker['src'] === '') {
+        return null;
+    }
+    return [
+        'src' => $marker['src'],
+        'alt' => is_string($marker['alt'] ?? null) ? $marker['alt'] : '',
+        'kind' => is_string($marker['kind'] ?? null) ? $marker['kind'] : 'other',
+    ];
+}
+
+function hs_smart_tooltip_render_bgs_span(string $label_html, array $entry, string $card_id = '', string $kind = ''): string
 {
     if ($label_html === '') {
         return '';
@@ -1802,10 +1878,17 @@ function hs_smart_tooltip_render_bgs_span(string $label_html, array $entry): str
     $tier_html = '';
     $tier = isset($entry['tech']) ? (int) $entry['tech'] : 0;
     $type = isset($entry['type']) ? (string) $entry['type'] : '';
+    $marker = hs_smart_tooltip_bg_marker($card_id, $entry, $kind);
+    // The marker says what the card is (hero, trinket, chronum price…) and replaces the tavern tier.
+    if ($marker !== null) {
+        $tier_html = '<img class="hs-bg-mark hs-bg-mark--' . esc_attr(str_replace('_', '-', $marker['kind'])) . '" src="' .
+            esc_url($marker['src']) . '" alt="' . esc_attr($marker['alt']) . '" title="' . esc_attr($marker['alt']) .
+            '" loading="lazy" decoding="async">';
+    }
     // Иконка уровня таверны — только для существ и заклинаний.
     // У героев, аномалий, безделушек и наград квестов уровня нет.
     $tier_eligible_types = ['MINION', 'SPELL', 'BATTLEGROUND_SPELL'];
-    if ($tier >= 1 && $tier <= 7 && in_array($type, $tier_eligible_types, true)) {
+    if ($marker === null && $tier >= 1 && $tier <= 7 && in_array($type, $tier_eligible_types, true)) {
         $tier_url = hs_smart_tooltip_bg_tier_icon_url($tier);
         if ($tier_url !== '') {
             $tier_html = '<img class="hs-bg-tier" src="' . esc_url($tier_url) .
@@ -1818,11 +1901,13 @@ function hs_smart_tooltip_render_bgs_span(string $label_html, array $entry): str
 }
 
 /**
- * Shortcode: [hs_bg id="BG19_010"]label[/hs_bg]
+ * Shortcode: [hs_bg id="BG19_010"]label[/hs_bg], [hs_bg id="…" kind="dark_gift"]label[/hs_bg].
+ * `kind` (hero, trinket, anomaly, dark_gift, companion, timewarp, none) picks the marker before the name.
  */
 function hs_smart_tooltip_bgs_shortcode($atts, $content = null): string
 {
-    $atts = shortcode_atts(['id' => ''], $atts, 'hs_bg');
+    $atts = shortcode_atts(['id' => '', 'kind' => ''], $atts, 'hs_bg');
+    $kind = hs_smart_tooltip_bg_kind($atts['kind']);
     $card_id = trim((string) $atts['id']);
     if ($card_id === '') {
         return $content !== null ? $content : '';
@@ -1857,7 +1942,7 @@ function hs_smart_tooltip_bgs_shortcode($atts, $content = null): string
             'UTF-8'
         );
     }
-    return hs_smart_tooltip_render_bgs_span($label_html, $entry);
+    return hs_smart_tooltip_render_bgs_span($label_html, $entry, (string) $card_id, $kind);
 }
 
 add_shortcode('hs_bg', 'hs_smart_tooltip_bgs_shortcode');

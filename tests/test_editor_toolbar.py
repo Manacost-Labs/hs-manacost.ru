@@ -110,12 +110,13 @@ class EditorToolbarTest(unittest.TestCase):
         self.assertEqual("table.js", selection["content"]["table"])
         self.assertRegex(selection["content"]["hs_selection_toolbar"], r"/hs-editor-toolbar/selection\.js\?ver=\d+$")
         self.assertRegex(selection["content"]["hs_game_icons"], r"/hs-editor-toolbar/game-icons\.js\?ver=\d+$")
+        self.assertRegex(selection["content"]["hs_card_tips"], r"/hs-editor-toolbar/card-tips\.js\?ver=\d+$")
         self.assertEqual([], selection["excerpt"])
         self.assertEqual([], selection["attachment"])
         script = (ROOT / "wordpress/mu-plugins/hs-editor-toolbar/selection.js").read_text(encoding="utf-8")
         # WordPress's inline-toolbar helper: same positioning, Esc and Alt+F8 as the image toolbar.
         self.assertIn("editor.wp._createToolbar(buttons)", script)
-        for button in ("'bold'", "'italic'", "'forecolor'", "'backcolor'", "'link'", "hs_icon_before", "'removeformat'"):
+        for button in ("'forecolor'", "'backcolor'", "hs_icon_before", "'removeformat'", "'hs_tip_card'"):
             self.assertIn(button, script)
 
     def test_media_row_is_untouched_outside_article_screens_and_other_editors(self) -> None:
@@ -150,12 +151,16 @@ class EditorToolbarTest(unittest.TestCase):
 
     def test_game_icons_catalogue_matches_the_files(self) -> None:
         groups = self.result["game_icons"]
-        self.assertEqual(["Оформление", "Классы", "Герои", "Силы героев", "Характеристики", "Редкость", "Поля сражений: таверна", "Поля сражений: типы"], [group["title"] for group in groups])
+        self.assertEqual(["Оформление", "Классы", "Герои", "Силы героев", "Характеристики", "Редкость", "Поля сражений: таверна", "Поля сражений: типы", "Игровой интерфейс", "Эмоции БГ"], [group["title"] for group in groups])
         icons = [icon for group in groups for icon in group["icons"]]
         files = sorted(path.stem for path in ICONS.glob("*.webp"))
         # Every file is offered once; articles keep these URLs, so nothing may disappear.
         self.assertEqual(files, sorted(icon["id"] for icon in icons))
-        self.assertEqual(67, len(icons))
+        # 67 site icons, 20 game-interface icons (hearthstone.wiki.gg) and 245 emotes (hsbg.cards).
+        self.assertEqual(332, len(icons))
+        self.assertEqual(20, len(groups[8]["icons"]))
+        self.assertEqual(245, len(groups[9]["icons"]))
+        self.assertEqual("Эмоция БГ: Happy Tauren", groups[9]["icons"][0]["label"])
         self.assertEqual(len(icons), len({icon["label"] for icon in icons}), "every icon has its own name")
         for icon in icons:
             with self.subTest(icon=icon["id"]):
@@ -178,6 +183,30 @@ class EditorToolbarTest(unittest.TestCase):
         # The rendered site styles these images only when the article carries the class.
         render = (ROOT / "wordpress/mu-plugins/hs-article-cards/render.php").read_text(encoding="utf-8")
         self.assertIn("str_contains( $post->post_content, 'hs-inline-image' )", render)
+
+    def test_card_tooltips_over_the_selection(self) -> None:
+        selection = (ROOT / "wordpress/mu-plugins/hs-editor-toolbar/selection.js").read_text(encoding="utf-8")
+        tips = (ROOT / "wordpress/mu-plugins/hs-editor-toolbar/card-tips.js").read_text(encoding="utf-8")
+        source = PLUGIN.read_text(encoding="utf-8")
+        # Owner: no bold, italic, strikethrough or link over the selection; card tooltips instead.
+        self.assertIn("var buttons = ['forecolor', 'backcolor', '|'];", selection)
+        for dropped in ("'bold'", "'italic'", "'strikethrough'", "'link'"):
+            self.assertNotIn(dropped, selection)
+        self.assertIn("['hs_tip_card', 'hs_tip_bg', 'hs_tip_hero', 'hs_tip_timewarp', 'hs_tip_extra']", selection)
+        # The picked card wraps the author's own words; only a safe card id goes into the shortcode.
+        self.assertIn("var CARD_ID = /^[A-Za-z0-9_]{1,64}$/;", tips)
+        self.assertIn("editor.selection.setContent('[' + config.tag + attrs + ']' + state.html + '[/' + config.tag + ']');", tips)
+        self.assertIn("(sub && sub.attr ? ' kind=\"' + sub.key + '\"' : '')", tips)
+        # Never inside another tooltip or across paragraphs.
+        self.assertIn("if (open > closed) return 'Этот текст уже внутри подсказки.", tips)
+        self.assertIn("if (!start || start !== end) return 'Выделите слова внутри одного абзаца.';", tips)
+        # card-tips.js loads before the selection toolbar asks for its buttons; settings only on article screens.
+        self.assertLess(source.index("'hs_card_tips'         => 'card-tips.js'"), source.index("'hs_selection_toolbar' => 'selection.js'"))
+        self.assertIn("$init['hs_card_tips']  = (string) wp_json_encode( self::card_tips() );", source)
+        css = (ROOT / "wordpress/mu-plugins/hs-editor-toolbar/card-tips.css").read_text(encoding="utf-8")
+        for selector in re.findall(r"^([^\s/*@}][^{]*)\{", css, flags=re.M):
+            for part in selector.split(","):
+                self.assertRegex(part.strip(), r"^(\.hs-card-tip|\.mce-inline-toolbar-grp\.hs-selection-toolbar)", part)
 
     def test_vip_dialog_previews_edits_and_keeps_the_shortcode_safe(self) -> None:
         plugin = ROOT / "wordpress/plugins/koloda-vip-locker"

@@ -1,6 +1,7 @@
 /*
  * «Значки Hearthstone»: a toolbar panel with ornaments (screws, rivets, flame, arrow), class, hero and
- * hero-power, stat, rarity and Battlegrounds icons, one tab per group.
+ * hero-power, stat, rarity, Battlegrounds, game-interface icons and Battlegrounds emotes, one tab per
+ * group. Icons of hidden tabs load only when their tab opens (loading="lazy" in a hidden panel).
  * «В строку» inserts the icon at the height of the text (.hs-inline-image, the markup «Картинка в
  * строке» inserts); «Крупно слева» inserts it at its own size floated left, as the VIP articles set
  * hero portraits and list markers. The catalogue comes from the editor settings (hs_game_icons),
@@ -28,7 +29,7 @@
 				return '<div class="hs-game-icons__group" role="tabpanel" data-hs-group="' + index + '"' + (index === state.tab ? '' : ' hidden') + '><div class="hs-game-icons__grid">' +
 					group.icons.map(function (icon) {
 						return '<button type="button" class="hs-game-icons__item" data-hs-icon="' + escape(icon.id) + '" title="' + escape(icon.label) + '" aria-label="' + escape(icon.label) + '">' +
-							'<img src="' + escape(icon.src) + '" alt="" width="' + icon.width + '" height="' + icon.height + '"></button>';
+							'<img src="' + escape(icon.src) + '" alt="" width="' + icon.width + '" height="' + icon.height + '" loading="lazy" decoding="async"></button>';
 					}).join('') + '</div></div>';
 			}).join('');
 			return '<div class="hs-game-icons" aria-label="Значки Hearthstone">' +

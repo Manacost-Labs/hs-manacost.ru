@@ -46,6 +46,22 @@ $hs_toolbar_format = wp_insert_post(
 	),
 	true
 );
+// A third article for the card tooltip buttons over selected text (card-tips.js), and the chronum
+// prices hs-bg-timewarp writes with its snapshot.
+update_option( 'hs_bg_timewarp_costs', array( 'BG37_Giant_524' => 2, 'BG37_Giant_526' => 2 ), false );
+$hs_toolbar_tips = wp_insert_post(
+	array(
+		'post_title'   => 'Подсказки к картам',
+		'post_content' => "Играем Сточной крысой, героем Вандар и через аксессуар Дарнасский пирог.\n\nПотом Хрономальная гниль, Сакральный дар и Лирой.\n\nУже готово: [hs_bg id=\"BG19_010\"]Сточная крыса[/hs_bg] в тексте.",
+		'post_status'  => 'publish',
+		'post_author'  => $hs_toolbar_admin ? $hs_toolbar_admin->ID : 1,
+	),
+	true
+);
+if ( is_wp_error( $hs_toolbar_tips ) ) {
+	fwrite( STDERR, $hs_toolbar_tips->get_error_message() );
+	exit( 1 );
+}
 // One image in the media library to pick as the icon.
 require_once ABSPATH . 'wp-admin/includes/image.php';
 $hs_toolbar_upload = wp_upload_bits( 'hs-toolbar-icon.png', null, (string) file_get_contents( ABSPATH . 'wp-includes/images/w-logo-blue.png' ) );
@@ -70,6 +86,7 @@ echo wp_json_encode(
 		'post'    => $hs_toolbar_post,
 		'content' => get_post_field( 'post_content', $hs_toolbar_post, 'raw' ),
 		'format'  => $hs_toolbar_format,
+		'tips'    => $hs_toolbar_tips,
 		'icon'    => $hs_toolbar_icon,
 	)
 );

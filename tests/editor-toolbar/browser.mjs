@@ -418,9 +418,13 @@ for (const width of [390, 1440]) {
     };
   });
   report.selection = geometry.labels;
-  assert.equal(geometry.labels.length, 10, `${width}: B, I, S, text colour, background, link, icon, clear, two AI actions`);
-  assert.equal(geometry.labels[6], 'Значок перед текстом', `${width}: icon button label`);
-  assert.deepEqual(geometry.labels.slice(8), ['ИИ: заполнить карты', 'ИИ: пунктуация и опечатки'], `${width}: AI actions on the selection`);
+  // Bold, italic, strikethrough and link stay on the main toolbar; over the selection: colours, icon,
+  // clear formatting, the five card tooltips and the two AI actions.
+  assert.equal(geometry.labels.length, 11, `${width}: text colour, background, icon, clear, five card tooltips, two AI actions (${geometry.labels})`);
+  assert.equal(geometry.labels[2], 'Значок перед текстом', `${width}: icon button label`);
+  assert.deepEqual(geometry.labels.slice(4, 9), ['Подсказка: карта', 'Подсказка: карта Полей сражений', 'Подсказка: герой Полей сражений', 'Подсказка: хрономальная карта', 'Подсказка: аксессуар, аномалия, тёмный дар, компаньон'], `${width}: card tooltip buttons`);
+  assert.deepEqual(geometry.labels.slice(9), ['ИИ: заполнить карты', 'ИИ: пунктуация и опечатки'], `${width}: AI actions on the selection`);
+  assert.equal(await bar.locator('.mce-i-bold, .mce-i-italic, .mce-i-strikethrough, .mce-i-link').count(), 0, `${width}: no bold, italic, strikethrough or link over the selection`);
   assert.ok(geometry.left >= -0.5 && geometry.right <= geometry.limit + 0.5, `${width}: selection toolbar inside the viewport`);
   assert.ok(geometry.bottom <= geometry.selectionTop + 1 || geometry.top >= geometry.selectionBottom - 1, `${width}: toolbar does not cover the selection`);
   assert.ok(Math.min(Math.abs(geometry.selectionTop - geometry.bottom), Math.abs(geometry.top - geometry.selectionBottom)) < 40, `${width}: toolbar sits next to the selection`);
@@ -428,8 +432,6 @@ for (const width of [390, 1440]) {
   const clip = { x: 0, y: Math.max(0, Math.min(geometry.top, geometry.selectionTop) - pad), width: Math.min(width, 900), height: Math.abs(geometry.selectionBottom - geometry.top) + pad * 2 };
   await page.screenshot({ path: `${shots}/selection-${width}.png`, clip });
 
-  await bar.locator('.mce-i-bold').click();
-  assert.match(await content(), /<strong>Второй\s?<\/strong>/, `${width}: bold from the selection toolbar`);
   await bar.locator('.mce-colorbutton').first().locator('.mce-open').click();
   const green = page.locator('.mce-colorbutton-grid:visible div[data-mce-color="#00AB00"]');
   await green.waitFor();
@@ -439,7 +441,7 @@ for (const width of [390, 1440]) {
     await page.screenshot({ path: `${shots}/selection-colours-${width}.png`, clip: { x: Math.max(0, panel.x - 20), y: Math.max(0, panel.y - 70), width: panel.width + 40, height: panel.height + 90 } });
   }
   await green.click();
-  assert.match(await content(), /<span style="color: #00ab00;?">(<strong>)?Второй/i, `${width}: text colour from the selection toolbar`);
+  assert.match(await content(), /<span style="color: #00ab00;?">Второй/i, `${width}: text colour from the selection toolbar`);
 
   assert.equal(await selectWord(0), 'Первый', `${width}: select the first word`);
   await bar.locator('.dashicons-format-image').click();
@@ -488,8 +490,8 @@ for (const width of [390, 1440]) {
     await page.locator('#wp-content-editor-container .mce-hs-game-icons-button button').click();
     const iconPanel = page.locator('.hs-game-icons');
     await iconPanel.waitFor();
-    assert.equal(await iconPanel.locator('.hs-game-icons__item').count(), 67, 'all game icons in the panel');
-    assert.deepEqual(await iconPanel.locator('.hs-game-icons__tab').allTextContents(), ['Оформление', 'Классы', 'Герои', 'Силы героев', 'Характеристики', 'Редкость', 'Поля сражений: таверна', 'Поля сражений: типы']);
+    assert.equal(await iconPanel.locator('.hs-game-icons__item').count(), 332, 'all game icons in the panel');
+    assert.deepEqual(await iconPanel.locator('.hs-game-icons__tab').allTextContents(), ['Оформление', 'Классы', 'Герои', 'Силы героев', 'Характеристики', 'Редкость', 'Поля сражений: таверна', 'Поля сражений: типы', 'Игровой интерфейс', 'Эмоции БГ']);
     // One group at a time: «Оформление» (screws, rivet, star, flame, arrow) first.
     assert.equal(await iconPanel.locator('.hs-game-icons__item:visible').count(), 7, 'the first tab shows the ornaments');
     assert.equal(await iconPanel.locator('[data-hs-icon="deco-screw"]').isVisible(), true, 'the screw is offered');
@@ -719,6 +721,72 @@ for (const width of [390, 1440]) {
   const afterTable = await content();
   assert.match(afterTable, /<table[\s\S]*<\/table>\s*<p>\[vip_locker code="[^"]+"\]<\/p>/, 'the table stays, the lock follows it');
   report.checks.push('vip-safety');
+  await context.close();
+}
+
+// Card tooltips over selected words: the search opens under the selection, filled with the words;
+// the card picked wraps them in [hs_card] / [hs_bg] and the author's wording stays.
+{
+  const { context, page } = await openEditor(1440, 1000, fixture.tips);
+  const bar = page.locator('.mce-inline-toolbar-grp.hs-selection-toolbar');
+  const tip = page.locator('#hs-card-tip');
+  const content = () => page.evaluate(() => window.tinymce.get('content').getContent());
+  async function select(words) {
+    await page.evaluate(text => {
+      const editor = window.tinymce.get('content');
+      editor.focus();
+      const walker = editor.getDoc().createTreeWalker(editor.getBody(), NodeFilter.SHOW_TEXT);
+      let node = walker.nextNode();
+      while (node && !node.data.includes(text)) node = walker.nextNode();
+      const range = editor.dom.createRng();
+      range.setStart(node, node.data.indexOf(text));
+      range.setEnd(node, node.data.indexOf(text) + text.length);
+      editor.selection.setRng(range);
+      editor.nodeChanged();
+    }, words);
+    await bar.waitFor({ state: 'visible' });
+  }
+  async function pick(words, button, options = {}) {
+    await select(words);
+    await bar.locator(`.mce-btn[aria-label="${button}"]`).click();
+    await tip.waitFor({ state: 'visible' });
+    const input = tip.locator('.hs-card-tip__search');
+    assert.equal(await input.inputValue(), words, `«${words}»: the search starts from the selected words`);
+    if (options.sub) await tip.locator('.hs-card-tip__sub', { hasText: options.sub }).click();
+    if (options.query) await input.fill(options.query);
+    const first = tip.locator('.hs-card-tip__option').first();
+    await first.waitFor();
+    if (options.expect) assert.match(await first.locator('.hs-card-tip__name').textContent(), options.expect, `«${words}»: the first card found`);
+    if (options.shot) {
+      const box = await tip.boundingBox();
+      await page.screenshot({ path: `${shots}/card-tips-${options.shot}.png`, clip: { x: Math.max(0, box.x - 24), y: Math.max(0, box.y - 90), width: box.width + 48, height: box.height + 110 } });
+    }
+    await input.press('Enter');
+    await tip.waitFor({ state: 'hidden' });
+  }
+  await pick('Сточной крысой', 'Подсказка: карта Полей сражений', { expect: /Сточная крыса/, shot: 'bg' });
+  await pick('Вандар', 'Подсказка: герой Полей сражений', { expect: /Вандар/, shot: 'hero' });
+  await pick('Дарнасский пирог', 'Подсказка: аксессуар, аномалия, тёмный дар, компаньон', { expect: /Дарнасский пирог/, shot: 'extra' });
+  await pick('Хрономальная гниль', 'Подсказка: хрономальная карта', { expect: /Хрономальная гниль/ });
+  await pick('Сакральный дар', 'Подсказка: аксессуар, аномалия, тёмный дар, компаньон', { sub: 'Тёмный дар', expect: /Сакральный дар/ });
+  await pick('Лирой', 'Подсказка: карта', { expect: /Лирой/, shot: 'card' });
+  const html = await content();
+  assert.match(html, /\[hs_bg id="BG19_010"\]Сточной крысой\[\/hs_bg\]/, 'BG minion wrapped');
+  assert.match(html, /\[hs_bg id="[^"]+" kind="dark_gift"\]Сакральный дар\[\/hs_bg\]/, 'dark gift keeps its kind');
+  assert.match(html, /\[hs_card id="[^"]+"\]Лирой\[\/hs_card\]/, 'constructed card wrapped');
+
+  // Inside an existing tooltip the search refuses and points to «Код».
+  await select('Сточная крыса');
+  await bar.locator('.mce-btn[aria-label="Подсказка: карта Полей сражений"]').click();
+  await tip.waitFor({ state: 'visible' });
+  assert.equal(await tip.locator('.hs-card-tip__search').isDisabled(), true, 'no search inside a tooltip');
+  assert.match(await tip.locator('.hs-card-tip__status').textContent(), /уже внутри подсказки/, 'the refusal says why');
+  await page.keyboard.press('Escape');
+  await tip.waitFor({ state: 'hidden' });
+  assert.equal(await content(), html, 'a refused search changes nothing');
+  await page.locator('#publish').click();
+  await page.waitForURL(/message=1/);
+  report.checks.push('card-tips');
   await context.close();
 }
 

@@ -127,6 +127,7 @@ final class HS_BG_Timewarp_Data {
 	public static function save( array $snapshot ): void {
 		self::$cache = null;
 		update_option( self::OPTION, $snapshot, false );
+		HS_BG_Timewarp_Tooltip::store( $snapshot );
 	}
 
 	/**
