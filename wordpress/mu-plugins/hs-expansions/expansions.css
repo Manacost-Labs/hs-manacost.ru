@@ -44,13 +44,53 @@ html[data-hs-theme="dark"] #hs-expansions {
 
 /* The band is dark in both themes, like the category pages: its colours are fixed, not theme tokens. */
 #hs-expansions .hs-exp-band {
+	--exp-fade: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, .04) 6%, rgba(0, 0, 0, .12) 12%, rgba(0, 0, 0, .25) 18%, rgba(0, 0, 0, .4) 24%, rgba(0, 0, 0, .56) 30%, rgba(0, 0, 0, .71) 36%, rgba(0, 0, 0, .84) 42%, rgba(0, 0, 0, .93) 48%, rgba(0, 0, 0, .98) 53%, #000 58%);
 	position: relative;
+	isolation: isolate;
 	display: flex;
 	align-items: flex-end;
 	min-height: 190px;
 	overflow: hidden;
 	color: #fff;
 	background: radial-gradient(120% 140% at 0% 100%, #0d3c5b 0%, #002844 45%, #001424 100%);
+}
+
+/* The page's art on the right, fading into the navy towards the text, as on the category pages. */
+#hs-expansions .hs-exp-band::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background: linear-gradient(90deg, rgba(0, 20, 36, .9) 0%, rgba(0, 20, 36, .84) 22%, rgba(0, 20, 36, .68) 32%, rgba(0, 20, 36, .44) 40%, rgba(0, 20, 36, .22) 47%, rgba(0, 20, 36, .08) 54%, rgba(0, 20, 36, 0) 61%);
+	pointer-events: none;
+}
+
+#hs-expansions .hs-exp-band::after {
+	content: "";
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	z-index: -1;
+	height: 40%;
+	background: linear-gradient(0deg, rgba(0, 20, 36, .55), rgba(0, 20, 36, 0));
+	pointer-events: none;
+}
+
+#hs-expansions .hs-exp-band__art {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	z-index: -2;
+	width: 78%;
+	max-width: none;
+	height: 100%;
+	margin: 0;
+	object-fit: cover;
+	object-position: 50% 40%;
+	-webkit-mask-image: var(--exp-fade);
+	mask-image: var(--exp-fade);
 }
 
 #hs-expansions .hs-exp-band__in {
@@ -298,9 +338,10 @@ html[data-hs-theme="dark"] #hs-expansions {
 #hs-expansions .hs-exp-card__icon {
 	display: block;
 	width: auto;
-	max-width: none;
+	max-width: 70%;
 	height: 46%;
 	margin: 0;
+	object-fit: contain;
 }
 
 #hs-expansions .hs-exp-card__title {
@@ -524,6 +565,26 @@ html[data-hs-theme="dark"] #hs-expansions {
 @media (max-width: 767px) {
 	#hs-expansions .hs-exp-band {
 		min-height: 0;
+	}
+
+	#hs-expansions .hs-exp-band::before {
+		background: linear-gradient(90deg, rgba(0, 20, 36, .55) 0%, rgba(0, 20, 36, 0) 60%);
+	}
+
+	#hs-expansions .hs-exp-band::after {
+		height: 100%;
+		background: linear-gradient(0deg, rgba(0, 20, 36, .88) 0%, rgba(0, 20, 36, .4) 55%, rgba(0, 20, 36, .1) 100%);
+	}
+
+	#hs-expansions .hs-exp-band__art {
+		left: 0;
+		width: 100%;
+		-webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, .35) 0%, rgba(0, 0, 0, .55) 30%, rgba(0, 0, 0, .85) 60%, #000 80%);
+		mask-image: linear-gradient(90deg, rgba(0, 0, 0, .35) 0%, rgba(0, 0, 0, .55) 30%, rgba(0, 0, 0, .85) 60%, #000 80%);
+	}
+
+	#hs-expansions .hs-exp-band__text {
+		text-shadow: 0 1px 3px rgba(0, 0, 0, .8);
 	}
 
 	#hs-expansions .hs-exp-band__in {

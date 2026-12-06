@@ -26,6 +26,33 @@ year («Год Скарабея», …, «1-й и 2-й год») with a row of y
   It has the same hover and focus states. Reign of the Black Empire has none yet.
 - 3 cards in a row from 1024 px, 2 from 600 px, 1 below. No script.
 
+## Battlegrounds seasons page
+
+`/battleground/seasons/` («Сезоны Полей сражений», crumbs Главная › Поля сражений › Сезоны) is
+the same gallery for `hs-expansions/seasons.php`: seasons 15 … 1 and «До сезонов» (the mode's
+Early Access launch, 5 November 2019), grouped by the calendar year they started in. A season
+starts on the day of the patch that opened it (the site's «Обновление … уже в игре» posts). A
+card shows the season's art (the header of Blizzard's announcement, cut to 13:8), the Russian
+«Hearthstone Поля сражений» logo (`icons/battlegrounds.webp`, from the site's media library) over
+«15-й сезон», and «Начало сезона» with the day; it links to `/tag/<n>-sezon-polej-srazhenij/`
+(«До сезонов» to `/tag/polya-srazhenij-do-sezonov/`). Own title, description, canonical, crumbs,
+ItemList and link picture (`share-seasons.jpg`). A new season is one row at the top of `SEASONS`,
+`art/season-<n>.webp` and `band/season-<n>-700.webp`/`-1400.webp`.
+
+## Header art of the pages and of tags
+
+Both pages show their newest item's band (`band/<key>-700.webp` and, when the source was large
+enough, `-1400.webp`, cut to 3:1) on the right of the heading band, preloaded with
+`fetchpriority="high"`. The category pages ask for a term's own art through the
+`hs_category_archive_term_art` filter (added to `hs-manacost-category-archive/archive.php`, which
+validates the answer and falls back to the rubric art); `HS_Expansions_Band` answers it for the
+tag of every set, mini-set (`mini-<expansion slug>`) and season (`season-<n>`, `season-0` for
+«До сезонов»). Most bands are the header of Blizzard's announcement; the sets whose headers carry
+English logos or «Now Live» text (2014–2020, plus Forged in the Barrens and United in Stormwind) use their card art instead, which
+is smaller (no `-1400` file), so those tag headers are softer. The filter is registered even while
+the galleries are switched off. On those tag pages WP Rocket's stored image preloads (the old
+rubric art it measured before) are removed from its buffer at priority 18, after it adds them.
+
 ## Data and files
 
 `hs-expansions/data.php` holds the list: file slug, official Russian name (it matches the

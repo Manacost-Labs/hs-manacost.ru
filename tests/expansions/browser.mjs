@@ -31,7 +31,7 @@ const until = async (fn, name) => {
 };
 const near = (value, target) => Math.abs(value - target) < 0.01;
 
-check(fixture.links && Object.keys(fixture.links).sort().join() === 'exo-beskonechnosti,kataklizm', 'Only the tags with a post are linked: ' + JSON.stringify(fixture.links));
+check(fixture.links && Object.keys(fixture.links).sort().join() === '15-sezon-polej-srazhenij,exo-beskonechnosti,kataklizm', 'Only the tags with a post are linked: ' + JSON.stringify(fixture.links));
 
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
@@ -56,7 +56,9 @@ if (canonical) {
 	report.notes.push('No canonical printer in the integration stack');
 }
 const preload = page.locator('link[rel="preload"][as="image"][fetchpriority="high"]');
-check(await preload.count() === 1 && (await preload.getAttribute('href')).endsWith('/hs-expansions/art/reign-of-the-black-empire.webp'), 'The newest art is preloaded');
+check(await preload.count() === 1 && (await preload.getAttribute('href')).endsWith('/hs-expansions/band/reign-of-the-black-empire-700.webp') && (await preload.getAttribute('imagesrcset')).includes('reign-of-the-black-empire-1400.webp 1400w'), 'The header art is preloaded');
+const bandArt = page.locator('.hs-exp-band__art');
+check(await bandArt.count() === 1 && await bandArt.evaluate(img => img.complete && img.naturalWidth >= 700 && new URL(img.currentSrc).pathname.includes('/hs-expansions/band/reign-of-the-black-empire-')), 'The newest set\'s art loads in the header');
 const style = page.locator('link[rel="stylesheet"][href*="/hs-expansions/expansions.css"]');
 check(await style.count() === 1, 'Scoped stylesheet on the page');
 check(await page.locator('script[src*="hs-expansions"]').count() === 0, 'No page script');
@@ -219,6 +221,42 @@ const cardBg = await cards.first().locator('.hs-exp-card__in').evaluate(el => ge
 check(cardBg === 'rgb(20, 17, 15)', 'Card background is not repainted: ' + cardBg);
 check(await page.locator('#hs-expansions [data-hs-light-style]').count() === 0, 'The dark theme repaints nothing inside the page');
 await page.screenshot({ path: `${shots}/dark.png` });
+
+// The Battlegrounds seasons page: same gallery, its own route, header, cards and SEO.
+await page.evaluate(() => { try { localStorage.removeItem('hs-color-scheme'); } catch (e) {} });
+const seasonsRedirect = await context.request.get(`${base}/battleground/seasons`, { maxRedirects: 0 });
+check(seasonsRedirect.status() === 301 && seasonsRedirect.headers().location.endsWith('/battleground/seasons/'), 'Seasons path without the slash redirects permanently');
+const seasonsResponse = await page.goto(`${base}/battleground/seasons/`);
+check(seasonsResponse.status() === 200 && (await page.title()).startsWith('Все сезоны Полей сражений Hearthstone'), 'Seasons page answers 200 with its title');
+check((await page.locator('h1').textContent()).trim() === 'Сезоны Полей сражений' && await page.locator('body.hs-expansions-page--seasons').count() === 1, 'Seasons heading and body class');
+check(await page.locator('.hs-exp-card').count() === 16 && await page.locator('.hs-exp-year').count() === 6, 'Sixteen season cards in six years');
+check(await page.locator('.hs-exp-card__icon[src*="/hs-expansions/icons/battlegrounds.webp"]').count() === 16, 'The Battlegrounds logo on every season');
+const season15 = page.locator('a.hs-exp-card__in');
+check(await season15.count() === 1 && (await season15.getAttribute('href')).endsWith('/tag/15-sezon-polej-srazhenij/'), 'A season with posts links to its tag');
+check(await page.getByRole('link', { name: /^15-й сезон Начало сезона 1 декабря 2026$/ }).count() === 1, 'The season link is named «15-й сезон Начало сезона 1 декабря 2026»');
+check(await page.locator('.hs-exp-band__art').evaluate(img => img.complete && img.naturalWidth >= 700 && new URL(img.currentSrc).pathname.includes('/band/season-15-')), 'The newest season\'s art loads in the header');
+await page.evaluate(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 600) { window.scrollTo(0, y); await new Promise(r => setTimeout(r, 60)); } });
+await page.waitForFunction(() => [...document.querySelectorAll('#hs-expansions img')].every(img => img.complete && img.naturalWidth > 0), null, { timeout: 20000 });
+check(true, 'Every season image arrives');
+for (const width of [320, 768, 1440]) {
+	await page.setViewportSize({ width, height: 900 });
+	await page.waitForTimeout(150);
+	check(await overflow(page) <= 0, `No horizontal scroll on the seasons page at ${width}px`);
+	await page.screenshot({ path: `${shots}/seasons-${width}.png` });
+}
+await page.setViewportSize({ width: 1440, height: 1000 });
+
+// Tag pages of sets, mini-sets and seasons show their own header art.
+for (const [slug, band] of [['kataklizm', 'cataclysm'], ['exo-beskonechnosti', 'mini-across-the-timeways'], ['15-sezon-polej-srazhenij', 'season-15']]) {
+	const tagResponse = await page.goto(`${base}/tag/${slug}/`);
+	const art = page.locator('.hs-cat-head__art');
+	const seen = { status: tagResponse.status(), count: await art.count(), src: await art.first().getAttribute('src').catch(() => null), body: (await page.locator('body').getAttribute('class')).slice(0, 160) };
+	check(seen.status === 200 && seen.count === 1 && String(seen.src).includes(`/hs-expansions/band/${band}-700.webp`), `Tag ${slug} shows its own art: ` + JSON.stringify(seen));
+	check(await art.evaluate(img => img.complete && img.naturalWidth > 0), `The art of tag ${slug} loads`);
+	if (slug === 'kataklizm') {
+		await page.screenshot({ path: `${shots}/tag-kataklizm.png` });
+	}
+}
 
 check(report.errors.length === 0, 'No page errors: ' + report.errors.join(' | '));
 writeFileSync('.artifacts/expansions/report.json', JSON.stringify(report, null, 2));

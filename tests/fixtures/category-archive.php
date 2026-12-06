@@ -164,6 +164,24 @@ unset( $GLOBALS['filters'] );
 $art = HS_Category_Archive::art( 'class-nope', 'https://example.test/p/' );
 check( 'heroes' === $art['kind'] && str_contains( $art['srcset'], 'heroes-1676.webp 1676w' ), 'unknown class art falls back' );
 check( 'class' === HS_Category_Archive::art( 'class-mage', 'https://example.test/p/' )['kind'], 'bundled class art exists' );
+// A plugin may give one term its own wide art; anything incomplete or unsafe falls back.
+$own = array( 'src' => 'https://example.test/x/band-700.webp', 'srcset' => 'https://example.test/x/band-700.webp 700w, https://example.test/x/band-1400.webp 1400w', 'sizes' => '(max-width: 640px) 100vw, 820px', 'width' => 1400, 'height' => 467, 'focus' => 50 );
+$GLOBALS['filters']['hs_category_archive_term_art'] = fn( $art, $term ) => 26 === $term->term_id ? $own : $art;
+$given = HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' );
+check( 'wide' === $given['kind'] && $own['src'] === $given['src'] && 1400 === $given['width'] && $own['srcset'] === $given['srcset'], 'a term gets its own art from the filter' );
+check( 'ragnaros' === basename( HS_Category_Archive::term_art( $T[2105], 'https://example.test/p/' )['src'], '-700.webp' ), 'other terms keep their bundled art' );
+$GLOBALS['filters']['hs_category_archive_term_art'] = fn( $art, $term ) => array_merge( $own, array( 'src' => 'http://127.0.0.1:8888/x/band-700.webp' ) );
+check( 'http://127.0.0.1:8888/x/band-700.webp' === HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' )['src'], 'a plugin address on a plain-http site is accepted' );
+$GLOBALS['filters']['hs_category_archive_term_art'] = fn( $art, $term ) => array_merge( $own, array( 'src' => '/wp-content/x/band-700.webp' ) );
+check( '/wp-content/x/band-700.webp' === HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' )['src'], 'a root-relative address is accepted' );
+foreach ( array( array( 'src' => '//evil.test/x.webp' ), array( 'src' => 'javascript:alert(1)' ), array( 'src' => 'https://e.test/a b.webp' ), array( 'width' => 0 ), array( 'focus' => 101 ), array( 'height' => '467' ), array( 'srcset' => null ) ) as $bad ) {
+	$GLOBALS['filters']['hs_category_archive_term_art'] = fn( $art, $term ) => array_merge( $own, $bad );
+	check( 'heroes' === HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' )['kind'], 'an incomplete or unsafe own art falls back: ' . json_encode( $bad ) );
+}
+$GLOBALS['filters']['hs_category_archive_term_art'] = fn( $art, $term ) => 'https://example.test/x.webp';
+check( 'heroes' === HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' )['kind'], 'a non-array filter value falls back' );
+unset( $GLOBALS['filters'] );
+check( 'heroes' === HS_Category_Archive::term_art( $T[26], 'https://example.test/p/' )['kind'], 'without a filter the bundled art is used' );
 
 // Breadcrumbs.
 $crumbs = HS_Category_Archive_Data::crumbs( $T[13] );
@@ -524,5 +542,37 @@ check( array( 'noindex', 'nofollow' ) === HS_Category_Archive_Seo::robots( array
 check( $index === HS_Category_Archive_Seo::robots( $index, $ctx( 4320 ) ) && $index === HS_Category_Archive_Seo::robots( $index, null ) && $index === HS_Category_Archive_Seo::robots( $index, $ctx( 4330, 'post', 'post' ) ), 'topic tags and other pages keep their robots' );
 $GLOBALS['T'][4332] = new WP_Term( 4332, 'home', 'home', 0, 5 );
 check( $index === HS_Category_Archive_Seo::robots( $index, $ctx( 4332, 'term', 'category' ) ), 'a rubric with a service tag slug is not a service tag' );
+
+// Every tag with posts is open, also below IndexPilot's thin-archive threshold (owner decision 2026-12-06);
+// a tag closed on purpose, an empty tag and anything without IndexPilot's settings keep IndexPilot's answer.
+function get_term_meta( $id, $key, $single ) { return $GLOBALS['term_meta'][ $id ][ $key ] ?? ''; }
+$thin        = $seo_tag( 4340, 'дикий зверь', 'dikij-zver' );
+$thin->count = 2;
+$void        = $seo_tag( 4341, '9 сезон Арены', '9-sezon-areny' );
+$void->count = 0;
+$ctxp   = static fn( $id, $page ) => (object) array( 'type' => 'term', 'object_id' => $id, 'subtype' => 'post_tag', 'page' => $page );
+$closed = array( 'noindex', 'follow' );
+$open   = array( 'index', 'follow', 'max-image-preview:large', 'max-snippet:-1', 'max-video-preview:-1' );
+check( $closed === HS_Category_Archive_Seo::robots( $closed, $ctx( 4340 ) ), 'without IndexPilot settings a closed tag stays closed' );
+require __DIR__ . '/indexpilot-stub.php';
+check( $open === HS_Category_Archive_Seo::robots( $closed, $ctx( 4340 ) ), 'a tag with two posts is open' );
+check( array( 'index', 'nofollow', 'max-image-preview:large', 'max-snippet:-1', 'max-video-preview:-1' ) === HS_Category_Archive_Seo::robots( array( 'noindex', 'nofollow' ), $ctx( 4340 ) ), 'an opened tag keeps nofollow' );
+check( $closed === HS_Category_Archive_Seo::robots( $closed, $ctx( 4341 ) ), 'an empty tag stays closed' );
+check( array( 'noindex', 'follow' ) === HS_Category_Archive_Seo::robots( $index, $ctx( 4330 ) ) && array( 'noindex', 'follow' ) === HS_Category_Archive_Seo::robots( $closed, $ctx( 4330 ) ), 'the service tag stays closed' );
+check( $closed === HS_Category_Archive_Seo::robots( $closed, $ctx( 26, 'term', 'category' ) ) && $closed === HS_Category_Archive_Seo::robots( $closed, $ctx( 4340, 'post', 'post' ) ), 'rubrics and other pages keep IndexPilot\'s answer' );
+$GLOBALS['ip_tag_noindex'] = true;
+check( $closed === HS_Category_Archive_Seo::robots( $closed, $ctx( 4340 ) ), 'tags closed in the IndexPilot settings stay closed' );
+unset( $GLOBALS['ip_tag_noindex'] );
+$GLOBALS['filters']['indexpilot_term_config'] = static fn( $config, $context ) => array( 'noindex' => 4340 === $context->object_id ) + $config;
+check( $closed === HS_Category_Archive_Seo::robots( $closed, $ctx( 4340 ) ), 'tags closed through indexpilot_term_config stay closed' );
+unset( $GLOBALS['filters']['indexpilot_term_config'] );
+$GLOBALS['term_meta'][4340]['_indexpilot_noindex'] = '1';
+check( $closed === HS_Category_Archive_Seo::robots( $closed, $ctx( 4340 ) ), 'a tag with its noindex box ticked stays closed' );
+unset( $GLOBALS['term_meta'] );
+check( $open === HS_Category_Archive_Seo::robots( $closed, $ctxp( 4340, 2 ) ), 'deeper pages of an open tag are open' );
+$GLOBALS['ip_index_paged'] = false;
+check( $closed === HS_Category_Archive_Seo::robots( $closed, $ctxp( 4340, 2 ) ) && $open === HS_Category_Archive_Seo::robots( $closed, $ctxp( 4340, 1 ) ), 'deeper pages stay closed while IndexPilot closes paged archives' );
+unset( $GLOBALS['ip_index_paged'] );
+check( $index === HS_Category_Archive_Seo::robots( $index, $ctx( 4340 ) ), 'an open tag is left as it is' );
 
 echo "PASS\n";

@@ -207,7 +207,7 @@
       "surfaces": ["frontend", "newspaper", "seo", "cache", "media", "responsive-ui", "accessibility"],
       "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_expansions -v", "bash ops/integration/expansions.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_expansions tests.test_category_archive -v", "bash ops/integration/expansions.sh", "./ops/smoke-check.sh staging"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-arena-class-tiers.php", "wordpress/mu-plugins/hs-arena-class-tiers/**", "tests/test_arena_class_tiers.py", "tests/fixtures/arena-class-tiers.php", "tests/fixtures/arena-class-tiers/**", "tests/arena-class-tiers/**", "ops/integration/arena-class-tiers.sh", "config/integrations/arena-class-tiers.json", "docs/runbooks/arena-class-tiers.md"],
