@@ -36,12 +36,19 @@ final class HS_Expansions_Data {
 		'expansion' => 'Дополнение',
 		'adventure' => 'Приключение',
 		'wild'      => 'Вольный набор',
+		'season'    => 'Начало сезона',
+		'pre'       => 'Запуск режима',
+	);
+
+	/** Mark of a set without an official wordmark, drawn over its name: file, width, height. */
+	private const ICONS = array(
+		'caverns-of-time' => array( 'icons/caverns-of-time.svg', 64, 64 ),
 	);
 
 	/**
 	 * Every set, newest first: file slug, name, kind, release day, year group, site tag slug, art
 	 * size, logo size. A set without an official wordmark (Caverns of Time, a Wild-only set) has a
-	 * null logo: its card shows icons/<slug>.svg, the official set icon, and its name as text.
+	 * null logo: its card shows its mark from ICONS (the official set icon) and its name as text.
 	 */
 	private const SETS = array(
 		array( 'reign-of-the-black-empire', 'Власть Темной Империи', 'expansion', '2026-10-20', 2026, 'temnaya-imperiya', array( 520, 320 ), array( 341, 226 ) ),
@@ -130,7 +137,7 @@ final class HS_Expansions_Data {
 	/**
 	 * The sets, newest first, each with its mini-set or class sets when it has them.
 	 *
-	 * @return list<array{slug: string, name: string, kind: string, date: string, year: int, tag: string, art: array{0: int, 1: int}, logo: array{0: int, 1: int}|null, extra: array{name: string, kind: string, date: string, tag: string, logo: array{0: int, 1: int}}|null}>
+	 * @return list<array{slug: string, name: string, kind: string, date: string, year: int, tag: string, art: array{0: int, 1: int}, logo: array{0: int, 1: int}|null, icon: array{0: string, 1: int, 2: int}|null, extra: array{name: string, kind: string, date: string, tag: string, logo: array{0: int, 1: int}}|null}>
 	 */
 	public static function sets(): array {
 		$sets = array();
@@ -145,6 +152,7 @@ final class HS_Expansions_Data {
 				'tag'   => $tag,
 				'art'   => $art,
 				'logo'  => $logo,
+				'icon'  => self::ICONS[ $slug ] ?? null,
 				'extra' => null === $extra ? null : array(
 					'name' => $extra[0],
 					'kind' => $extra[1],

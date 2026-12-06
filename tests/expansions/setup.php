@@ -9,7 +9,7 @@
 
 delete_option( HS_Expansions_Page::DISABLE_OPTION );
 $ids = array();
-foreach ( array( 'kataklizm' => 'Катаклизм', 'temnaya-imperiya' => 'Темная Империя', 'exo-beskonechnosti' => 'Эхо Бесконечности' ) as $slug => $name ) {
+foreach ( array( 'kataklizm' => 'Катаклизм', 'temnaya-imperiya' => 'Темная Империя', 'exo-beskonechnosti' => 'Эхо Бесконечности', '15-sezon-polej-srazhenij' => '15-й сезон Полей сражений' ) as $slug => $name ) {
 	$term = get_term_by( 'slug', $slug, 'post_tag' );
 	if ( ! $term instanceof WP_Term ) {
 		$made = wp_insert_term( $name, 'post_tag', array( 'slug' => $slug ) );
@@ -25,7 +25,7 @@ $post = wp_insert_post(
 		'post_type'    => 'post',
 	)
 );
-wp_set_post_tags( $post, array( 'kataklizm', 'exo-beskonechnosti' ) );
+wp_set_post_tags( $post, array( 'kataklizm', 'exo-beskonechnosti', '15-sezon-polej-srazhenij' ) );
 foreach ( get_posts( array( 'tag' => 'temnaya-imperiya', 'numberposts' => -1, 'post_status' => 'any', 'fields' => 'ids' ) ) as $other ) {
 	wp_remove_object_terms( $other, 'temnaya-imperiya', 'post_tag' );
 }

@@ -14,16 +14,35 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Expansions_Seo {
 
-	private const TITLE = 'Все дополнения Hearthstone по годам — даты выхода | Манакост';
-	/** Within IndexPilot's 156 characters, so search results show it whole. */
-	private const DESCRIPTION = 'Все дополнения, приключения и мини-наборы Hearthstone с 2014 года по годам: от Проклятия Наксрамаса до новейших наборов, с датами выхода.';
-	private const IMAGE_ALT   = 'Дополнения Hearthstone';
-	/** Name of the page node: the page heading's subject, without the site suffix of the title. */
-	private const NAME = 'Все дополнения Hearthstone по годам';
+	/**
+	 * Per page: title, description (within IndexPilot's 156 characters, so search results show it
+	 * whole), picture alt, page node name, link preview picture, current crumb, list name.
+	 */
+	private const META = array(
+		'sets'    => array(
+			'title'       => 'Все дополнения Hearthstone по годам — даты выхода | Манакост',
+			'description' => 'Все дополнения, приключения и мини-наборы Hearthstone с 2014 года по годам: от Проклятия Наксрамаса до новейших наборов, с датами выхода.',
+			'image_alt'   => 'Дополнения Hearthstone',
+			'name'        => 'Все дополнения Hearthstone по годам',
+			'share'       => 'share.jpg',
+			'crumb'       => 'Дополнения',
+			'list'        => 'Дополнения и приключения Hearthstone',
+		),
+		'seasons' => array(
+			'title'       => 'Все сезоны Полей сражений Hearthstone — даты начала | Манакост',
+			'description' => 'Все сезоны Полей сражений Hearthstone с датами начала, от запуска режима в 2019 году до нового сезона, и наши статьи о них.',
+			'image_alt'   => 'Сезоны Полей сражений Hearthstone',
+			'name'        => 'Все сезоны Полей сражений Hearthstone',
+			'share'       => 'share-seasons.jpg',
+			'crumb'       => 'Сезоны',
+			'list'        => 'Сезоны Полей сражений Hearthstone',
+		),
+	);
+
 	/** Social tags whose content is replaced in the head of the page (IndexPilot resolves it as the home page). */
 	private const SOCIAL = '/(<meta\s+(?:property|name)="(og:title|og:description|og:image|og:image:secure_url|og:image:width|og:image:height|og:image:alt|twitter:title|twitter:description|twitter:image|twitter:card)"\s+content=")[^"]*(")/i';
-	/** Link preview picture: the six newest sets as JPEG, which every network reads (WebP previews are not certain on VK). */
-	private const SHARE = array( 'share.jpg', 1200, 630 );
+	/** Size of the link preview pictures. */
+	private const SHARE_SIZE = array( 1200, 630 );
 
 	/**
 	 * Whether head_start() opened a buffer.
@@ -119,9 +138,10 @@ final class HS_Expansions_Seo {
 			return;
 		}
 		$home   = home_url( '/' );
-		$url    = HS_Expansions_Page::url();
-		$crumbs = self::breadcrumbs( $url . '#breadcrumb' );
-		$list   = self::item_list( $url . '#sets' );
+		$page   = HS_Expansions_Page::current_page();
+		$url    = HS_Expansions_Page::url( $page );
+		$crumbs = self::breadcrumbs( $url . '#breadcrumb', $page );
+		$list   = self::item_list( $url . ( 'seasons' === $page ? '#seasons' : '#sets' ), $page );
 		$image  = self::share_image();
 		$graph->add( $crumbs );
 		$graph->add( $list );
@@ -143,7 +163,7 @@ final class HS_Expansions_Seo {
 			if ( is_array( $node ) && ( $node['url'] ?? '' ) === $home && str_ends_with( $id, '#webpage' ) ) {
 				$node['@type']      = 'CollectionPage';
 				$node['url']        = $url;
-				$node['name']       = self::NAME;
+				$node['name']       = self::meta()['name'];
 				$node['breadcrumb'] = array( '@id' => $crumbs['@id'] );
 				$node['mainEntity'] = array( '@id' => $list['@id'] );
 				if ( null !== $image ) {
@@ -157,41 +177,47 @@ final class HS_Expansions_Seo {
 	/**
 	 * BreadcrumbList of the crumbs in the heading band.
 	 *
-	 * @param string $id Node id.
+	 * @param string $id   Node id.
+	 * @param string $page sets or seasons.
 	 * @return array<string, mixed>
 	 */
-	public static function breadcrumbs( string $id ): array {
+	public static function breadcrumbs( string $id, string $page = 'sets' ): array {
+		$trail = array( array( 'Главная', home_url( '/' ) ) );
+		if ( 'seasons' === $page ) {
+			$category = get_category_by_slug( 'polya-srazhenij' );
+			if ( $category instanceof WP_Term ) {
+				$trail[] = array( $category->name, (string) get_category_link( $category ) );
+			}
+		}
+		$trail[] = array( self::META[ $page ]['crumb'] ?? '', HS_Expansions_Page::url( $page ) );
+		$items   = array();
+		foreach ( $trail as $index => list( $name, $item ) ) {
+			$items[] = array(
+				'@type'    => 'ListItem',
+				'position' => $index + 1,
+				'name'     => $name,
+				'item'     => $item,
+			);
+		}
 		return array(
 			'@type'           => 'BreadcrumbList',
 			'@id'             => $id,
-			'itemListElement' => array(
-				array(
-					'@type'    => 'ListItem',
-					'position' => 1,
-					'name'     => 'Главная',
-					'item'     => home_url( '/' ),
-				),
-				array(
-					'@type'    => 'ListItem',
-					'position' => 2,
-					'name'     => 'Дополнения',
-					'item'     => HS_Expansions_Page::url(),
-				),
-			),
+			'itemListElement' => $items,
 		);
 	}
 
 	/**
-	 * The sets as the page lists them, newest first, with the address of the set's tag where the
-	 * card links to one.
+	 * The sets or seasons as the page lists them, newest first, with the address of the tag where
+	 * the card links to one.
 	 *
-	 * @param string $id Node id.
+	 * @param string $id   Node id.
+	 * @param string $page sets or seasons.
 	 * @return array<string, mixed>
 	 */
-	public static function item_list( string $id ): array {
+	public static function item_list( string $id, string $page = 'sets' ): array {
 		$links = HS_Expansions_Page::tag_links();
 		$items = array();
-		foreach ( HS_Expansions_Data::sets() as $set ) {
+		foreach ( 'seasons' === $page ? HS_Expansions_Seasons::sets() : HS_Expansions_Data::sets() as $set ) {
 			$item = array(
 				'@type'    => 'ListItem',
 				'position' => count( $items ) + 1,
@@ -205,7 +231,7 @@ final class HS_Expansions_Seo {
 		return array(
 			'@type'           => 'ItemList',
 			'@id'             => $id,
-			'name'            => 'Дополнения и приключения Hearthstone',
+			'name'            => self::META[ $page ]['list'] ?? '',
 			'itemListOrder'   => 'https://schema.org/ItemListOrderDescending',
 			'numberOfItems'   => count( $items ),
 			'itemListElement' => $items,
@@ -219,7 +245,7 @@ final class HS_Expansions_Seo {
 	 * @return mixed
 	 */
 	public static function title( $title ) {
-		return HS_Expansions_Page::current() ? self::TITLE : $title;
+		return HS_Expansions_Page::current() ? self::meta()['title'] : $title;
 	}
 
 	/**
@@ -229,7 +255,7 @@ final class HS_Expansions_Seo {
 	 * @return mixed
 	 */
 	public static function document_title( $title ) {
-		return HS_Expansions_Page::current() ? esc_html( self::TITLE ) : $title;
+		return HS_Expansions_Page::current() ? esc_html( self::meta()['title'] ) : $title;
 	}
 
 	/**
@@ -275,7 +301,7 @@ final class HS_Expansions_Seo {
 	 * @return mixed
 	 */
 	public static function description( $description ) {
-		return HS_Expansions_Page::current() ? self::DESCRIPTION : $description;
+		return HS_Expansions_Page::current() ? self::meta()['description'] : $description;
 	}
 
 	/**
@@ -285,7 +311,7 @@ final class HS_Expansions_Seo {
 	 * @return mixed
 	 */
 	public static function canonical( $url ) {
-		return HS_Expansions_Page::current() ? HS_Expansions_Page::url() : $url;
+		return HS_Expansions_Page::current() ? HS_Expansions_Page::url( HS_Expansions_Page::current_page() ) : $url;
 	}
 
 	/**
@@ -299,12 +325,12 @@ final class HS_Expansions_Seo {
 			return $tags;
 		}
 		foreach ( array( 'og:title', 'twitter:title' ) as $key ) {
-			$tags[ $key ] = self::TITLE;
+			$tags[ $key ] = self::meta()['title'];
 		}
 		foreach ( array( 'og:description', 'twitter:description' ) as $key ) {
-			$tags[ $key ] = self::DESCRIPTION;
+			$tags[ $key ] = self::meta()['description'];
 		}
-		$tags['og:url']  = HS_Expansions_Page::url();
+		$tags['og:url']  = HS_Expansions_Page::url( HS_Expansions_Page::current_page() );
 		$tags['og:type'] = 'website';
 		$image           = self::share_image();
 		if ( null !== $image ) {
@@ -312,11 +338,21 @@ final class HS_Expansions_Seo {
 			$tags['og:image:secure_url'] = $image['url'];
 			$tags['og:image:width']      = (string) $image['width'];
 			$tags['og:image:height']     = (string) $image['height'];
-			$tags['og:image:alt']        = self::IMAGE_ALT;
+			$tags['og:image:alt']        = self::meta()['image_alt'];
 			$tags['twitter:image']       = $image['url'];
 			$tags['twitter:card']        = 'summary_large_image';
 		}
 		return $tags;
+	}
+
+	/**
+	 * Meta of the current page (the expansions page outside both pages, for tests and callers).
+	 *
+	 * @return array{title: string, description: string, image_alt: string, name: string, share: string, crumb: string, list: string}
+	 */
+	private static function meta(): array {
+		$page = HS_Expansions_Page::current_page();
+		return self::META[ '' === $page ? 'sets' : $page ];
 	}
 
 	/**
@@ -325,14 +361,15 @@ final class HS_Expansions_Seo {
 	 * @return array{url: string, width: int, height: int}|null
 	 */
 	public static function share_image(): ?array {
-		$file = __DIR__ . '/' . self::SHARE[0];
+		$name = self::meta()['share'];
+		$file = __DIR__ . '/' . $name;
 		if ( ! is_file( $file ) ) {
 			return null;
 		}
 		return array(
-			'url'    => plugin_dir_url( $file ) . self::SHARE[0],
-			'width'  => self::SHARE[1],
-			'height' => self::SHARE[2],
+			'url'    => plugin_dir_url( $file ) . $name,
+			'width'  => self::SHARE_SIZE[0],
+			'height' => self::SHARE_SIZE[1],
 		);
 	}
 }

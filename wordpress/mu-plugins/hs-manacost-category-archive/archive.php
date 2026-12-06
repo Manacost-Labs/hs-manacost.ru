@@ -314,7 +314,7 @@ final class HS_Category_Archive {
 
 		return array(
 			'now'        => $now,
-			'art'        => self::art( HS_Category_Archive_Data::art_key( $term ), $base ),
+			'art'        => self::term_art( $term, $base ),
 			'crest_base' => $base . 'crests/',
 			'stats'      => HS_Category_Archive_Data::stats( $term ),
 			'rows'       => HS_Category_Archive_Data::rows( $posts, $term, $now ),
@@ -328,6 +328,55 @@ final class HS_Category_Archive {
 			'page_links' => is_array( $links ) ? $links : array(),
 			'next_url'   => $paged < $max ? get_pagenum_link( $paged + 1 ) : '',
 		);
+	}
+
+	/**
+	 * Header image of a rubric or tag page: a term's own wide art when a plugin gives one through
+	 * hs_category_archive_term_art (the expansions page does it for the tags of expansions,
+	 * mini-sets and Battlegrounds seasons), else the bundled art for its key.
+	 *
+	 * @param WP_Term $term Rubric or tag.
+	 * @param string  $base Plugin URL.
+	 * @return array{kind: string, src: string, srcset: string, sizes: string, width: int, height: int, focus: int}
+	 */
+	public static function term_art( WP_Term $term, string $base ): array {
+		/**
+		 * Filters the header image of one rubric or tag page.
+		 *
+		 * @param array<string, mixed>|null $art  Null, or src, srcset, sizes, width, height and focus (0–100) of a wide image.
+		 * @param WP_Term                   $term Rubric or tag.
+		 */
+		$own = apply_filters( 'hs_category_archive_term_art', null, $term );
+		if ( is_array( $own ) && self::valid_art( $own ) ) {
+			return array(
+				'kind'   => 'wide',
+				'src'    => (string) $own['src'],
+				'srcset' => (string) $own['srcset'],
+				'sizes'  => (string) $own['sizes'],
+				'width'  => (int) $own['width'],
+				'height' => (int) $own['height'],
+				'focus'  => (int) $own['focus'],
+			);
+		}
+		return self::art( HS_Category_Archive_Data::art_key( $term ), $base );
+	}
+
+	/**
+	 * Whether a filtered header image is complete and sane: an http(s) or root-relative address
+	 * (plugin URLs follow the site's own scheme; never protocol-relative), a size and a focus in range.
+	 *
+	 * @param array<mixed> $art Filtered image.
+	 */
+	private static function valid_art( array $art ): bool {
+		foreach ( array( 'src', 'srcset', 'sizes' ) as $key ) {
+			if ( ! is_string( $art[ $key ] ?? null ) ) {
+				return false;
+			}
+		}
+		return 1 === preg_match( '#^(https?://|/(?!/))[^\s"\'<>]+$#D', $art['src'] )
+			&& is_int( $art['width'] ?? null ) && $art['width'] > 0
+			&& is_int( $art['height'] ?? null ) && $art['height'] > 0
+			&& is_int( $art['focus'] ?? null ) && $art['focus'] >= 0 && $art['focus'] <= 100;
 	}
 
 	/**
