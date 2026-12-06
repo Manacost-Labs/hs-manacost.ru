@@ -1948,6 +1948,13 @@
         "line": 77
       },
       {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-heroes/seo.php",
+        "line": 453
+      },
+      {
         "name": "cloudflare_api_email",
         "resolved": true,
         "api": "get_option",
@@ -2205,6 +2212,27 @@
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-games/embed.php",
         "line": 138
+      },
+      {
+        "name": "hs_bg_heroes_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-heroes/page.php",
+        "line": 73
+      },
+      {
+        "name": "hs_bg_heroes_snapshot",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-heroes/data.php",
+        "line": 81
+      },
+      {
+        "name": "hs_bg_heroes_snapshot",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-bg-heroes/data.php",
+        "line": 107
       },
       {
         "name": "hs_bg_timewarp_disabled",
@@ -4705,6 +4733,13 @@
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-bg-games/sync.php",
         "line": 68
+      },
+      {
+        "name": "hs_bg_heroes_sync",
+        "resolved": true,
+        "api": "wp_schedule_event",
+        "file": "wordpress/mu-plugins/hs-bg-heroes/sync.php",
+        "line": 39
       },
       {
         "name": "hs_bg_timewarp_sync",

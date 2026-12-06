@@ -130,6 +130,16 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_timewarp tests.test_koloda_api -v", "bash ops/integration/bg-timewarp.sh", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-bg-heroes.php", "wordpress/mu-plugins/hs-bg-heroes/**", "tests/test_bg_heroes.py", "tests/fixtures/bg-heroes.php", "tests/fixtures/bg-heroes/**", "tests/bg-heroes/**", "ops/integration/bg-heroes.sh", "docs/runbooks/bg-heroes.md"],
+      "owner": "public-bg-heroes-tierlist",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_heroes tests.test_koloda_api -v", "bash ops/integration/bg-heroes.sh", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-bg-games.php", "wordpress/mu-plugins/hs-bg-games/**", "tests/test_bg_games.py", "tests/fixtures/bg-games.php", "tests/fixtures/bg-games/**", "tests/bg-games/**", "ops/integration/bg-games.sh", "docs/runbooks/bg-games.md"],
       "owner": "public-bg-games-feed",
       "classified": true,
