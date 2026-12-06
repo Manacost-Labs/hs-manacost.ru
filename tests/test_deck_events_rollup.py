@@ -1,0 +1,698 @@
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+DECK_EVENTS = ROOT / "wordpress/plugins/wp-manacost-decks_old/includes/class-deck-events.php"
+DECKS_MANAGER = ROOT / "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php"
+PHP_BINARY = shutil.which("php") or "/usr/bin/php"
+
+
+PHP_HARNESS = r"""<?php
+define('ABSPATH', $argv[2] . '/');
+define('DAY_IN_SECONDS', 86400);
+define('HOUR_IN_SECONDS', 3600);
+define('ARRAY_A', 'ARRAY_A');
+
+$scenario = $argv[3];
+$GLOBALS['hs_test_state'] = array(
+    'now_ts' => strtotime('2026-12-06 15:00:00 UTC'),
+    'is_admin' => ($scenario === 'cron_admin' || $scenario === 'cron_ajax'),
+    'doing_ajax' => ($scenario === 'cron_ajax'),
+    'doing_cron' => ($scenario === 'cron_doing_cron'),
+    'use_ext_cache' => true,
+    'cache_l1' => array(),
+    'cache_redis' => array(),
+    'transients' => array(),
+    'options' => array('unified_hs_deck_events_db_version' => '2'),
+    'actions' => array(),
+    'scheduled' => array(),
+    'dbdelta_sql' => array(),
+    'taxonomies' => array('deck_archetype' => true),
+);
+
+function add_action($hook, $cb, $prio = 10) {
+    $GLOBALS['hs_test_state']['actions'][] = array('hook' => $hook, 'cb' => $cb, 'prio' => $prio);
+}
+function is_admin() {
+    return !empty($GLOBALS['hs_test_state']['is_admin']);
+}
+function wp_doing_ajax() {
+    return !empty($GLOBALS['hs_test_state']['doing_ajax']);
+}
+function wp_doing_cron() {
+    return !empty($GLOBALS['hs_test_state']['doing_cron']);
+}
+function wp_next_scheduled($hook) {
+    return isset($GLOBALS['hs_test_state']['scheduled'][$hook]) ? $GLOBALS['hs_test_state']['scheduled'][$hook] : false;
+}
+function wp_schedule_event($ts, $recurrence, $hook) {
+    $GLOBALS['hs_test_state']['scheduled'][$hook] = array('ts' => $ts, 'recurrence' => $recurrence);
+    return true;
+}
+function wp_using_ext_object_cache() {
+    return !empty($GLOBALS['hs_test_state']['use_ext_cache']);
+}
+function wp_cache_add($key, $value, $group = '', $expire = 0) {
+    $k = $group . '::' . $key;
+    if (array_key_exists($k, $GLOBALS['hs_test_state']['cache_redis'])) {
+        return false;
+    }
+    $val = is_scalar($value) ? (string) $value : $value;
+    $GLOBALS['hs_test_state']['cache_redis'][$k] = $val;
+    $GLOBALS['hs_test_state']['cache_l1'][$k] = $val;
+    return true;
+}
+function wp_cache_get($key, $group = '', $force = false) {
+    $k = $group . '::' . $key;
+    if (!$force && array_key_exists($k, $GLOBALS['hs_test_state']['cache_l1'])) {
+        return $GLOBALS['hs_test_state']['cache_l1'][$k];
+    }
+    if (array_key_exists($k, $GLOBALS['hs_test_state']['cache_redis'])) {
+        $GLOBALS['hs_test_state']['cache_l1'][$k] = $GLOBALS['hs_test_state']['cache_redis'][$k];
+        return $GLOBALS['hs_test_state']['cache_redis'][$k];
+    }
+    unset($GLOBALS['hs_test_state']['cache_l1'][$k]);
+    return false;
+}
+function wp_cache_set($key, $value, $group = '', $expire = 0) {
+    $k = $group . '::' . $key;
+    $val = is_scalar($value) ? (string) $value : $value;
+    $GLOBALS['hs_test_state']['cache_redis'][$k] = $val;
+    $GLOBALS['hs_test_state']['cache_l1'][$k] = $val;
+    return true;
+}
+function wp_cache_delete($key, $group = '') {
+    $k = $group . '::' . $key;
+    unset($GLOBALS['hs_test_state']['cache_redis'][$k], $GLOBALS['hs_test_state']['cache_l1'][$k]);
+    return true;
+}
+function get_transient($key) {
+    return isset($GLOBALS['hs_test_state']['transients'][$key]) ? $GLOBALS['hs_test_state']['transients'][$key] : false;
+}
+function set_transient($key, $value, $exp = 0) {
+    $GLOBALS['hs_test_state']['transients'][$key] = $value;
+    return true;
+}
+function delete_transient($key) {
+    unset($GLOBALS['hs_test_state']['transients'][$key]);
+    return true;
+}
+function get_option($key, $default = false) {
+    return array_key_exists($key, $GLOBALS['hs_test_state']['options']) ? $GLOBALS['hs_test_state']['options'][$key] : $default;
+}
+function update_option($key, $value, $autoload = null) {
+    $GLOBALS['hs_test_state']['options'][$key] = $value;
+    return true;
+}
+function current_time($type) {
+    if ($type === 'timestamp') {
+        return $GLOBALS['hs_test_state']['now_ts'];
+    }
+    if ($type === 'mysql') {
+        return gmdate('Y-m-d H:i:s', $GLOBALS['hs_test_state']['now_ts']);
+    }
+    return gmdate($type, $GLOBALS['hs_test_state']['now_ts']);
+}
+function sanitize_key($key) {
+    return preg_replace('/[^a-z0-9_\-]/', '', strtolower((string) $key));
+}
+function sanitize_text_field($str) {
+    return trim(strip_tags((string) $str));
+}
+function absint($val) {
+    return abs((int) $val);
+}
+function taxonomy_exists($tax) {
+    return !empty($GLOBALS['hs_test_state']['taxonomies'][$tax]);
+}
+function wp_unslash($v) {
+    return $v;
+}
+function wp_json_encode($v) {
+    return json_encode($v);
+}
+function apply_filters($tag, $value) {
+    return $value;
+}
+function dbDelta($sql) {
+    $GLOBALS['hs_test_state']['dbdelta_sql'][] = $sql;
+    if (strpos($sql, 'manacost_deck_events_daily') !== false) {
+        $GLOBALS['wpdb']->has_daily_table = true;
+    } elseif (strpos($sql, 'manacost_deck_events') !== false) {
+        $GLOBALS['wpdb']->has_raw_table = true;
+    }
+    return array();
+}
+
+class FakeWpdb {
+    public $prefix = 'wp_ksoo_';
+    public $term_relationships = 'wp_ksoo_term_relationships';
+    public $term_taxonomy = 'wp_ksoo_term_taxonomy';
+    public $has_raw_table = true;
+    public $has_daily_table = true;
+    public $raw_rows = array();
+    public $daily_rows = array();
+    public $archetype_posts = array();
+    public $show_tables_queries = 0;
+    public $fail_mode = '';
+    public $tx_log = array();
+    private $tx_snapshot = null;
+
+    public function get_charset_collate() {
+        return 'DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci';
+    }
+
+    public function prepare($query, ...$args) {
+        if (count($args) === 1 && is_array($args[0])) {
+            $args = $args[0];
+        }
+        $idx = 0;
+        return preg_replace_callback('/%[sd]/', function ($m) use ($args, &$idx) {
+            $val = isset($args[$idx]) ? $args[$idx] : '';
+            $idx++;
+            if ($m[0] === '%d') {
+                return (string) (int) $val;
+            }
+            return "'" . str_replace("'", "''", (string) $val) . "'";
+        }, $query);
+    }
+
+    public function get_var($sql) {
+        if (preg_match("/SHOW TABLES LIKE '([^']+)'/", $sql, $m)) {
+            $this->show_tables_queries++;
+            if ($m[1] === $this->prefix . 'manacost_deck_events') {
+                return $this->has_raw_table ? $m[1] : null;
+            }
+            if ($m[1] === $this->prefix . 'manacost_deck_events_daily') {
+                return $this->has_daily_table ? $m[1] : null;
+            }
+            return null;
+        }
+        if (preg_match("/SELECT MIN\(event_time\) FROM .* WHERE event_time >= '([^']+)' AND event_time < '([^']+)'/", $sql, $m)) {
+            $floor = $m[1];
+            $cutoff = $m[2];
+            $min = null;
+            foreach ($this->raw_rows as $r) {
+                if ($r['event_time'] >= $floor && $r['event_time'] < $cutoff && ($min === null || $r['event_time'] < $min)) {
+                    $min = $r['event_time'];
+                }
+            }
+            return $min;
+        }
+        if (strpos($sql, 'SHOW INDEX FROM') !== false) {
+            return null;
+        }
+        return null;
+    }
+
+    public function query($sql) {
+        $trim = trim($sql);
+        if ($trim === 'START TRANSACTION') {
+            $this->tx_log[] = 'START';
+            $this->tx_snapshot = array(
+                'raw' => $this->raw_rows,
+                'daily' => $this->daily_rows,
+            );
+            return true;
+        }
+        if ($trim === 'ROLLBACK') {
+            $this->tx_log[] = 'ROLLBACK';
+            if ($this->tx_snapshot !== null) {
+                $this->raw_rows = $this->tx_snapshot['raw'];
+                $this->daily_rows = $this->tx_snapshot['daily'];
+                $this->tx_snapshot = null;
+            }
+            return true;
+        }
+        if ($trim === 'COMMIT') {
+            $this->tx_log[] = 'COMMIT';
+            if ($this->fail_mode === 'commit') {
+                return false;
+            }
+            $this->tx_snapshot = null;
+            if ($this->fail_mode === 'steal_lock_after_first_commit') {
+                // Mutate only backing Redis (like a second PHP worker) while leaving this worker's L1 stale!
+                $GLOBALS['hs_test_state']['cache_redis']['hs_decks_locks::deck_events_rollup_lock'] = 'other-worker-token';
+            }
+            return true;
+        }
+        if (strpos($trim, 'INSERT INTO ' . $this->prefix . 'manacost_deck_events_daily') === 0) {
+            if ($this->fail_mode === 'insert') {
+                return false;
+            }
+            preg_match("/SELECT '(\d{4}-\d{2}-\d{2})'.*WHERE event_time >= '([^']+)' AND event_time <= '([^']+)'/s", $trim, $m);
+            $day = $m[1];
+            $start = $m[2];
+            $end = $m[3];
+            $added = 0;
+            foreach ($this->raw_rows as $r) {
+                if ($r['event_time'] >= $start && $r['event_time'] <= $end) {
+                    $k = $day . '|' . $r['post_id'] . '|' . $r['event_type'];
+                    if (!isset($this->daily_rows[$k])) {
+                        $this->daily_rows[$k] = array(
+                            'event_day' => $day,
+                            'post_id' => $r['post_id'],
+                            'event_type' => $r['event_type'],
+                            'events' => 0,
+                        );
+                    }
+                    $this->daily_rows[$k]['events']++;
+                    $added++;
+                }
+            }
+            return $added;
+        }
+        if (strpos($trim, 'DELETE FROM ' . $this->prefix . 'manacost_deck_events') === 0) {
+            if ($this->fail_mode === 'delete') {
+                return false;
+            }
+            if ($this->fail_mode === 'throw_delete') {
+                throw new RuntimeException('simulated_mid_tx_error');
+            }
+            preg_match("/WHERE event_time >= '([^']+)' AND event_time <= '([^']+)'/s", $trim, $m);
+            $start = $m[1];
+            $end = $m[2];
+            $remaining = array();
+            $deleted = 0;
+            foreach ($this->raw_rows as $r) {
+                if ($r['event_time'] >= $start && $r['event_time'] <= $end) {
+                    $deleted++;
+                } else {
+                    $remaining[] = $r;
+                }
+            }
+            $this->raw_rows = $remaining;
+            return $deleted;
+        }
+        return 0;
+    }
+
+    public function get_results($sql, $output = ARRAY_A) {
+        $is_daily = strpos($sql, $this->prefix . 'manacost_deck_events_daily') !== false;
+        $from = null;
+        $to = null;
+        $types = null;
+        $term_id = null;
+
+        if (preg_match("/event_(?:time|day) >= '([^']+)'/", $sql, $m)) {
+            $from = $m[1];
+        }
+        if (preg_match("/event_(?:time|day) <= '([^']+)'/", $sql, $m)) {
+            $to = $m[1];
+        }
+        if (preg_match("/event_type IN \(([^)]+)\)/", $sql, $m)) {
+            preg_match_all("/'([^']+)'/", $m[1], $tm);
+            $types = $tm[1];
+        } elseif (preg_match("/event_type = '([^']+)'/", $sql, $m)) {
+            $types = array($m[1]);
+        }
+        if (preg_match("/tt\.term_id = (\d+)/", $sql, $m)) {
+            $term_id = (int) $m[1];
+        }
+        $post_gt_zero = strpos($sql, 'post_id > 0') !== false;
+
+        $source = $is_daily ? array_values($this->daily_rows) : $this->raw_rows;
+        $filtered = array();
+        foreach ($source as $r) {
+            if ($post_gt_zero && (int) $r['post_id'] <= 0) {
+                continue;
+            }
+            $tval = $is_daily ? $r['event_day'] : $r['event_time'];
+            if ($from !== null && $tval < $from) {
+                continue;
+            }
+            if ($to !== null && $tval > $to) {
+                continue;
+            }
+            if ($types !== null && !in_array($r['event_type'], $types, true)) {
+                continue;
+            }
+            if ($term_id !== null) {
+                $allowed_posts = isset($this->archetype_posts[$term_id]) ? $this->archetype_posts[$term_id] : array();
+                if (!in_array((int) $r['post_id'], $allowed_posts, true)) {
+                    continue;
+                }
+            }
+            $filtered[] = $r;
+        }
+
+        $buckets = array();
+        if (strpos($sql, 'SELECT post_id, event_type') !== false) {
+            foreach ($filtered as $r) {
+                $k = $r['post_id'] . '|' . $r['event_type'];
+                if (!isset($buckets[$k])) {
+                    $buckets[$k] = array('post_id' => $r['post_id'], 'event_type' => $r['event_type'], 'events' => 0);
+                }
+                $buckets[$k]['events'] += $is_daily ? (int) $r['events'] : 1;
+            }
+            return array_values($buckets);
+        }
+        if (strpos($sql, 'SELECT event_type,') !== false) {
+            foreach ($filtered as $r) {
+                $k = $r['event_type'];
+                if (!isset($buckets[$k])) {
+                    $buckets[$k] = array('event_type' => $r['event_type'], 'events' => 0);
+                }
+                $buckets[$k]['events'] += $is_daily ? (int) $r['events'] : 1;
+            }
+            return array_values($buckets);
+        }
+        if ($term_id !== null) {
+            foreach ($filtered as $r) {
+                $day = $is_daily ? $r['event_day'] : substr($r['event_time'], 0, 10);
+                if (!isset($buckets[$day])) {
+                    $buckets[$day] = array('event_day' => $day, 'events' => 0);
+                }
+                $buckets[$day]['events'] += $is_daily ? (int) $r['events'] : 1;
+            }
+            ksort($buckets);
+            return array_values($buckets);
+        }
+        foreach ($filtered as $r) {
+            $day = $is_daily ? $r['event_day'] : substr($r['event_time'], 0, 10);
+            $k = $day . '|' . $r['event_type'];
+            if (!isset($buckets[$k])) {
+                $buckets[$k] = array('event_day' => $day, 'event_type' => $r['event_type'], 'events' => 0);
+            }
+            $buckets[$k]['events'] += $is_daily ? (int) $r['events'] : 1;
+        }
+        ksort($buckets);
+        return array_values($buckets);
+    }
+}
+
+$wpdb = new FakeWpdb();
+$GLOBALS['wpdb'] = $wpdb;
+
+require_once $argv[1];
+
+function seed_sample_rows(FakeWpdb $wpdb) {
+    // now = 2026-12-06; retain 30d => cutoff_day = 2026-11-06
+    $wpdb->archetype_posts = array(77 => array(101, 102));
+    $wpdb->raw_rows = array(
+        // 45d ago (2026-10-22) -> should roll up
+        array('post_id' => 101, 'event_type' => 'deck_view', 'event_time' => '2026-10-22 08:15:00'),
+        array('post_id' => 101, 'event_type' => 'deck_view', 'event_time' => '2026-10-22 19:45:00'),
+        array('post_id' => 101, 'event_type' => 'deck_copy', 'event_time' => '2026-10-22 20:00:00'),
+        array('post_id' => 102, 'event_type' => 'like', 'event_time' => '2026-10-22 23:59:59'),
+        array('post_id' => 0, 'event_type' => 'filter_apply', 'event_time' => '2026-10-22 12:00:00'),
+        // 31d ago (2026-11-05) -> should roll up
+        array('post_id' => 101, 'event_type' => 'deck_copy', 'event_time' => '2026-11-05 00:00:00'),
+        array('post_id' => 102, 'event_type' => 'deck_copy', 'event_time' => '2026-11-05 14:10:00'),
+        array('post_id' => 103, 'event_type' => 'dislike', 'event_time' => '2026-11-05 18:00:00'),
+        // Exact cutoff boundary 30d ago (2026-11-06) -> MUST stay raw
+        array('post_id' => 101, 'event_type' => 'deck_view', 'event_time' => '2026-11-06 00:00:00'),
+        array('post_id' => 101, 'event_type' => 'deck_copy', 'event_time' => '2026-11-06 11:20:00'),
+        // 6d ago (2026-11-30) -> MUST stay raw (even when retain_days = 0 -> clamped to 7)
+        array('post_id' => 102, 'event_type' => 'deck_view', 'event_time' => '2026-11-30 10:00:00'),
+        // Today (2026-12-06) -> MUST stay raw
+        array('post_id' => 101, 'event_type' => 'deck_view', 'event_time' => '2026-12-06 14:55:00'),
+    );
+}
+
+$out = array();
+
+if ($scenario === 'invariance') {
+    seed_sample_rows($wpdb);
+    $before = array(
+        'counts_all' => Unified_HS_Deck_Events::counts_by_post('2026-10-01', '2026-12-06'),
+        'counts_overlap' => Unified_HS_Deck_Events::counts_by_post('2026-11-05', '2026-11-06', array('deck_copy')),
+        'summary_all' => Unified_HS_Deck_Events::summary_counts('2026-10-01', '2026-12-06'),
+        'daily_all' => Unified_HS_Deck_Events::daily_counts('2026-10-01', '2026-12-06'),
+        'daily_copies' => Unified_HS_Deck_Events::daily_counts('2026-10-01', '2026-12-06', 'deck_copy'),
+        'archetype' => Unified_HS_Deck_Events::daily_counts_for_archetype(77, '2026-10-01', '2026-12-06', 'deck_copy'),
+    );
+
+    $res1 = Unified_HS_Deck_Events::rollup_old_days(30, 10);
+    $res2 = Unified_HS_Deck_Events::rollup_old_days(30, 10);
+
+    $after = array(
+        'counts_all' => Unified_HS_Deck_Events::counts_by_post('2026-10-01', '2026-12-06'),
+        'counts_overlap' => Unified_HS_Deck_Events::counts_by_post('2026-11-05', '2026-11-06', array('deck_copy')),
+        'summary_all' => Unified_HS_Deck_Events::summary_counts('2026-10-01', '2026-12-06'),
+        'daily_all' => Unified_HS_Deck_Events::daily_counts('2026-10-01', '2026-12-06'),
+        'daily_copies' => Unified_HS_Deck_Events::daily_counts('2026-10-01', '2026-12-06', 'deck_copy'),
+        'archetype' => Unified_HS_Deck_Events::daily_counts_for_archetype(77, '2026-10-01', '2026-12-06', 'deck_copy'),
+    );
+
+    // Late arrival on already rolled-up day adds cleanly without overwriting
+    $wpdb->raw_rows[] = array('post_id' => 101, 'event_type' => 'deck_view', 'event_time' => '2026-10-22 10:00:00');
+    $res3 = Unified_HS_Deck_Events::rollup_old_days(30, 10);
+    $after_late = Unified_HS_Deck_Events::counts_by_post('2026-10-22', '2026-10-22', array('deck_view'));
+
+    $out = array(
+        'before' => $before,
+        'after' => $after,
+        'res1' => $res1,
+        'res2' => $res2,
+        'res3' => $res3,
+        'raw_remaining_dates' => array_values(array_unique(array_map(function ($r) {
+            return substr($r['event_time'], 0, 10);
+        }, $wpdb->raw_rows))),
+        'daily_count' => count($wpdb->daily_rows),
+        'after_late_101_views' => $after_late[101]['deck_view'],
+        'lock_released' => wp_cache_get('deck_events_rollup_lock', 'hs_decks_locks') === false,
+    );
+} elseif ($scenario === 'retain_floor') {
+    seed_sample_rows($wpdb);
+    // Passing retain_days = 0 must clamp to 7 => cutoff_day = 2026-11-29 => 2026-11-30 and 2026-12-06 stay raw
+    $res = Unified_HS_Deck_Events::rollup_old_days(0, 10);
+    $out = array(
+        'res' => $res,
+        'raw_remaining_dates' => array_values(array_unique(array_map(function ($r) {
+            return substr($r['event_time'], 0, 10);
+        }, $wpdb->raw_rows))),
+    );
+} elseif (in_array($scenario, array('fail_insert', 'fail_delete', 'fail_commit'), true)) {
+    seed_sample_rows($wpdb);
+    $before_raw = count($wpdb->raw_rows);
+    $wpdb->fail_mode = str_replace('fail_', '', $scenario);
+    $res = Unified_HS_Deck_Events::rollup_old_days(30, 10);
+    $out = array(
+        'res' => $res,
+        'before_raw' => $before_raw,
+        'after_raw' => count($wpdb->raw_rows),
+        'daily_count' => count($wpdb->daily_rows),
+        'tx_log' => $wpdb->tx_log,
+        'lock_released' => wp_cache_get('deck_events_rollup_lock', 'hs_decks_locks') === false,
+    );
+} elseif ($scenario === 'locked') {
+    seed_sample_rows($wpdb);
+    wp_cache_add('deck_events_rollup_lock', '1', 'hs_decks_locks', 300);
+    $res = Unified_HS_Deck_Events::rollup_old_days(30, 10);
+    $out = array(
+        'res' => $res,
+        'raw_count' => count($wpdb->raw_rows),
+    );
+} elseif ($scenario === 'lock_lost') {
+    seed_sample_rows($wpdb);
+    $wpdb->fail_mode = 'steal_lock_after_first_commit';
+    $res = Unified_HS_Deck_Events::rollup_old_days(30, 10);
+    $out = array(
+        'res' => $res,
+        'lock_value_after' => wp_cache_get('deck_events_rollup_lock', 'hs_decks_locks', true),
+        'raw_remaining_dates' => array_values(array_unique(array_map(function ($r) {
+            return substr($r['event_time'], 0, 10);
+        }, $wpdb->raw_rows))),
+    );
+} elseif ($scenario === 'zero_date_ignored') {
+    seed_sample_rows($wpdb);
+    array_unshift($wpdb->raw_rows, array('post_id' => 101, 'event_type' => 'deck_view', 'event_time' => '0000-00-00 00:00:00'));
+    $res = Unified_HS_Deck_Events::rollup_old_days(30, 10);
+    $out = array(
+        'res' => $res,
+        'raw_remaining_dates' => array_values(array_unique(array_map(function ($r) {
+            return substr($r['event_time'], 0, 10);
+        }, $wpdb->raw_rows))),
+    );
+} elseif ($scenario === 'throw_mid_tx') {
+    seed_sample_rows($wpdb);
+    $before_raw = count($wpdb->raw_rows);
+    $wpdb->fail_mode = 'throw_delete';
+    $caught = '';
+    try {
+        Unified_HS_Deck_Events::rollup_old_days(30, 10);
+    } catch (RuntimeException $e) {
+        $caught = $e->getMessage();
+    }
+    $out = array(
+        'caught' => $caught,
+        'before_raw' => $before_raw,
+        'after_raw' => count($wpdb->raw_rows),
+        'daily_count' => count($wpdb->daily_rows),
+        'tx_log' => $wpdb->tx_log,
+        'lock_released' => wp_cache_get('deck_events_rollup_lock', 'hs_decks_locks') === false,
+    );
+} elseif ($scenario === 'redis_cache') {
+    // Pre-populate string '1' in Redis cache -> zero SHOW TABLES queries
+    wp_cache_set('table_exists_wp_ksoo_manacost_deck_events', '1', 'hs_decks_schema', 3600);
+    wp_cache_set('table_exists_wp_ksoo_manacost_deck_events_daily', '1', 'hs_decks_schema', 3600);
+    Unified_HS_Deck_Events::summary_counts();
+    $queries_on_hit = $wpdb->show_tables_queries;
+
+    // Reset static + Redis and simulate missing daily table -> false must NOT be cached in Redis
+    $GLOBALS['hs_test_state']['cache_l1'] = array();
+    $GLOBALS['hs_test_state']['cache_redis'] = array();
+    $wpdb->has_daily_table = false;
+    $ref = new ReflectionClass('Unified_HS_Deck_Events');
+    foreach (array('table_exists_cache', 'daily_table_exists_cache') as $prop_name) {
+        $p = $ref->getProperty($prop_name);
+        $p->setAccessible(true);
+        $p->setValue(null, null);
+    }
+    Unified_HS_Deck_Events::summary_counts();
+    $out = array(
+        'queries_on_hit' => $queries_on_hit,
+        'raw_cached' => wp_cache_get('table_exists_wp_ksoo_manacost_deck_events', 'hs_decks_schema'),
+        'daily_cached_when_missing' => wp_cache_get('table_exists_wp_ksoo_manacost_deck_events_daily', 'hs_decks_schema'),
+    );
+} elseif ($scenario === 'upgrade_v2_to_v3') {
+    $wpdb->has_raw_table = true;
+    $wpdb->has_daily_table = false;
+    $GLOBALS['hs_test_state']['options']['unified_hs_deck_events_db_version'] = '2';
+    Unified_HS_Deck_Events::install();
+    $out = array(
+        'dbdelta_count' => count($GLOBALS['hs_test_state']['dbdelta_sql']),
+        'dbdelta_sql' => $GLOBALS['hs_test_state']['dbdelta_sql'],
+        'new_version' => get_option('unified_hs_deck_events_db_version'),
+        'has_daily_table' => $wpdb->has_daily_table,
+    );
+} elseif (in_array($scenario, array('cron_front', 'cron_admin', 'cron_ajax', 'cron_doing_cron'), true)) {
+    Unified_HS_Deck_Events::register_cron();
+    Unified_HS_Deck_Events::maybe_schedule_rollup();
+    Unified_HS_Deck_Events::maybe_schedule_rollup();
+    $out = array(
+        'hooks' => array_map(function ($a) {
+            return $a['hook'];
+        }, $GLOBALS['hs_test_state']['actions']),
+        'scheduled' => $GLOBALS['hs_test_state']['scheduled'],
+    );
+}
+
+echo json_encode($out);
+"""
+
+
+class DeckEventsRollupTest(unittest.TestCase):
+    def run_scenario(self, scenario: str) -> dict:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            (tmp / "wp-admin/includes").mkdir(parents=True)
+            (tmp / "wp-admin/includes/upgrade.php").write_text("<?php\n", encoding="utf-8")
+            harness = tmp / "harness.php"
+            harness.write_text(PHP_HARNESS, encoding="utf-8")
+            completed = subprocess.run(
+                [PHP_BINARY, str(harness), str(DECK_EVENTS), str(tmp), scenario],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+        self.assertEqual(completed.returncode, 0, f"stderr={completed.stderr}\nstdout={completed.stdout}")
+        return json.loads(completed.stdout)
+
+    def test_rollup_preserves_exact_metrics_across_all_read_methods(self) -> None:
+        result = self.run_scenario("invariance")
+        self.assertEqual(result["res1"]["days_rolled"], 2)
+        self.assertEqual(result["res1"]["rows_deleted"], 8)
+        self.assertEqual(result["res1"]["last_day"], "2026-11-05")
+        self.assertEqual(result["res1"]["error"], "")
+        self.assertEqual(result["res2"]["days_rolled"], 0)
+        self.assertEqual(result["res2"]["rows_deleted"], 0)
+        self.assertEqual(result["before"], result["after"])
+        self.assertEqual(result["raw_remaining_dates"], ["2026-11-06", "2026-11-30", "2026-12-06"])
+        self.assertEqual(result["res3"]["days_rolled"], 1)
+        self.assertEqual(result["after_late_101_views"], 3)
+        self.assertTrue(result["lock_released"])
+
+    def test_retain_days_never_drops_below_seven_day_floor(self) -> None:
+        result = self.run_scenario("retain_floor")
+        self.assertEqual(result["res"]["error"], "")
+        self.assertEqual(result["raw_remaining_dates"], ["2026-11-30", "2026-12-06"])
+
+    def test_transaction_rolls_back_and_releases_lock_on_any_failure(self) -> None:
+        for scenario, expected_error in (
+            ("fail_insert", "insert_failed"),
+            ("fail_delete", "delete_failed"),
+            ("fail_commit", "commit_failed"),
+        ):
+            with self.subTest(scenario=scenario):
+                result = self.run_scenario(scenario)
+                self.assertEqual(result["res"]["error"], expected_error)
+                self.assertEqual(result["res"]["days_rolled"], 0)
+                self.assertEqual(result["after_raw"], result["before_raw"])
+                self.assertEqual(result["daily_count"], 0)
+                self.assertIn("ROLLBACK", result["tx_log"])
+                self.assertTrue(result["lock_released"])
+
+    def test_rollup_skips_cleanly_when_lock_is_held(self) -> None:
+        result = self.run_scenario("locked")
+        self.assertEqual(result["res"]["error"], "locked")
+        self.assertEqual(result["res"]["days_rolled"], 0)
+        self.assertEqual(result["raw_count"], 12)
+
+    def test_table_exists_uses_redis_string_cache_and_never_caches_missing_table(self) -> None:
+        result = self.run_scenario("redis_cache")
+        self.assertEqual(result["queries_on_hit"], 0)
+        self.assertEqual(result["raw_cached"], "1")
+        self.assertFalse(result["daily_cached_when_missing"])
+
+    def test_upgrade_from_v2_to_v3_skips_dbdelta_on_existing_raw_table(self) -> None:
+        result = self.run_scenario("upgrade_v2_to_v3")
+        self.assertEqual(result["dbdelta_count"], 1)
+        self.assertIn("manacost_deck_events_daily", result["dbdelta_sql"][0])
+        self.assertEqual(result["new_version"], "3")
+        self.assertTrue(result["has_daily_table"])
+
+    def test_rollup_stops_and_preserves_other_worker_lock_if_ownership_is_lost(self) -> None:
+        result = self.run_scenario("lock_lost")
+        self.assertEqual(result["res"]["error"], "lock_lost")
+        self.assertEqual(result["res"]["days_rolled"], 1)
+        self.assertEqual(result["res"]["last_day"], "2026-10-22")
+        self.assertEqual(result["lock_value_after"], "other-worker-token")
+        self.assertIn("2026-11-05", result["raw_remaining_dates"])
+
+    def test_corrupt_zero_date_does_not_stall_valid_old_days(self) -> None:
+        result = self.run_scenario("zero_date_ignored")
+        self.assertEqual(result["res"]["error"], "")
+        self.assertEqual(result["res"]["days_rolled"], 2)
+        self.assertEqual(result["res"]["last_day"], "2026-11-05")
+        self.assertIn("0000-00-00", result["raw_remaining_dates"])
+        self.assertNotIn("2026-10-22", result["raw_remaining_dates"])
+        self.assertNotIn("2026-11-05", result["raw_remaining_dates"])
+
+    def test_rollup_rolls_back_and_unlocks_when_exception_interrupts_transaction(self) -> None:
+        result = self.run_scenario("throw_mid_tx")
+        self.assertEqual(result["caught"], "simulated_mid_tx_error")
+        self.assertEqual(result["after_raw"], result["before_raw"])
+        self.assertEqual(result["daily_count"], 0)
+        self.assertIn("ROLLBACK", result["tx_log"])
+        self.assertTrue(result["lock_released"])
+
+    def test_cron_schedules_only_in_admin_or_cron_context(self) -> None:
+        front = self.run_scenario("cron_front")
+        self.assertEqual(front["hooks"], ["unified_hs_deck_events_rollup_daily"])
+
+        ajax = self.run_scenario("cron_ajax")
+        self.assertEqual(ajax["hooks"], ["unified_hs_deck_events_rollup_daily"])
+
+        admin = self.run_scenario("cron_admin")
+        self.assertEqual(admin["hooks"], ["unified_hs_deck_events_rollup_daily", "init"])
+        self.assertEqual(admin["scheduled"]["unified_hs_deck_events_rollup_daily"]["recurrence"], "daily")
+
+        cron = self.run_scenario("cron_doing_cron")
+        self.assertEqual(cron["hooks"], ["unified_hs_deck_events_rollup_daily", "init"])
+
+    def test_decks_manager_registers_rollup_cron(self) -> None:
+        source = DECKS_MANAGER.read_text(encoding="utf-8")
+        self.assertIn("Unified_HS_Deck_Events::register_cron();", source)
+
+
+if __name__ == "__main__":
+    unittest.main()
