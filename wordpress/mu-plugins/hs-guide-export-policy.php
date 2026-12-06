@@ -25,6 +25,7 @@ final class HS_Guide_Export_Policy {
 	 */
 	public static function disable_legacy_exports(): void {
 		remove_filter( 'the_content', array( 'Manacost_Guide_PDF', 'add_download_button' ), 12 );
+		remove_action( 'template_redirect', array( 'Manacost_Guide_PDF', 'maybe_render_export' ), 0 );
 		add_action( 'template_redirect', array( __CLASS__, 'block_legacy_requests' ), -1 );
 	}
 
@@ -49,9 +50,13 @@ final class HS_Guide_Export_Policy {
 		foreach ( array( self::PDF_QUERY_VAR, self::TXT_QUERY_VAR ) as $key ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- A read-only legacy URL is being recognized before returning a terminal response.
 			if ( isset( $_GET[ $key ] ) ) {
-				// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Scalar shape is validated before use.
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Both scalar and array query shapes must be blocked to prevent legacy handler bypass.
 				$value = wp_unslash( $_GET[ $key ] );
-				if ( is_scalar( $value ) && '' !== (string) $value ) {
+				if ( is_array( $value ) ) {
+					if ( ! empty( $value ) ) {
+						return true;
+					}
+				} elseif ( is_scalar( $value ) && '' !== (string) $value ) {
 					return true;
 				}
 			}

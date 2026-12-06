@@ -157,7 +157,7 @@ jQuery(document).ready(function($) {
     const deckViewQueued = {};
     let deckViewFlushTimer = null;
     const deckViewBatchSize = 30;
-    const deckViewFlushDelay = 8000;
+    const deckViewFlushDelay = 20000;
     const deckViewLocalTtl = 60 * 60 * 1000;
     const deckCopyLocalTtl = 60 * 1000;
 

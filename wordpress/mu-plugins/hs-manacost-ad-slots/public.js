@@ -5,11 +5,30 @@
   if (!config || !config.url || !config.action) return;
 
   const DAY = 864e5;
+  const VIEW_DEDUPE_MS = 120 * 1000;
   const sent = new Set();
   const visible = new Map();
   const maxIds = config.maxIds || 12;
   let queue = [];
   let flushTimer = 0;
+
+  const wasViewRecentlySent = id => {
+    try {
+      const ts = Number(window.sessionStorage.getItem('hs-ad-v:' + id)) || 0;
+      const diff = Date.now() - ts;
+      return ts > 0 && diff >= 0 && diff < VIEW_DEDUPE_MS;
+    } catch (error) {
+      return false;
+    }
+  };
+
+  const markViewSent = id => {
+    try {
+      window.sessionStorage.setItem('hs-ad-v:' + id, String(Date.now()));
+    } catch (error) {
+      // Private mode: server-side 120s Redis dedupe still applies.
+    }
+  };
 
   // Keep each batch within the collector's limit and give late views their own batch.
   const flush = () => {
@@ -24,6 +43,8 @@
 
   const count = id => {
     sent.add(id);
+    if (wasViewRecentlySent(id)) return;
+    markViewSent(id);
     queue.push(id);
     if (queue.length >= maxIds) flush();
     else if (!flushTimer) flushTimer = window.setTimeout(flush, 1500);

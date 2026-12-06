@@ -1573,8 +1573,12 @@ class HS_Decks_Manager {
         $use_feed_shortcode = isset($_POST['use_feed_shortcode']) ? '1' : '0';
         update_post_meta($post_id, '_use_feed_shortcode', $use_feed_shortcode);
         
-        if (isset($_POST['feed_shortcode'])) {
-            $shortcode_content = trim(wp_unslash($_POST['feed_shortcode']));
+        if (isset($_POST['feed_shortcode']) && is_string($_POST['feed_shortcode'])) {
+            $shortcode_content = wp_unslash($_POST['feed_shortcode']);
+            if (!current_user_can('unfiltered_html')) {
+                $shortcode_content = wp_kses_post($shortcode_content);
+            }
+            $shortcode_content = trim($shortcode_content);
             if ($shortcode_content !== '') {
                 update_post_meta($post_id, '_feed_shortcode', $shortcode_content);
             } else {
