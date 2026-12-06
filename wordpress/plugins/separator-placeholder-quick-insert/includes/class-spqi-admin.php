@@ -389,11 +389,11 @@ class SPQI_Admin {
 		}
 		// The list this page started from. Images added meanwhile elsewhere (the article lightbox, another
 		// tab) are not in this form: keep them at the end instead of silently dropping them.
-		$base = array();
+		$added = array();
 		if ( isset( $_POST['base_ids'] ) && is_string( $_POST['base_ids'] ) ) {
-			$base = array_filter( array_map( 'absint', explode( ',', sanitize_text_field( wp_unslash( $_POST['base_ids'] ) ) ) ) );
+			$base  = array_filter( array_map( 'absint', explode( ',', sanitize_text_field( wp_unslash( $_POST['base_ids'] ) ) ) ) );
+			$added = array_values( array_diff( SPQI_Store::get_ids( $tab ), $base, $ids ) );
 		}
-		$added = isset( $_POST['base_ids'] ) ? array_values( array_diff( SPQI_Store::get_ids( $tab ), $base, $ids ) ) : array();
 		SPQI_Store::set_ids( $tab, array_merge( $ids, $added ) );
 
 		$desc = isset( $_POST['description'] ) ? sanitize_textarea_field( wp_unslash( $_POST['description'] ) ) : '';

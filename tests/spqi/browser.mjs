@@ -94,6 +94,25 @@ try {
       body: 'url%5B%5D=x&attachment_id%5B%5D=1',
     });
     check(arrayPost.status === 400, `Array url on POST /items is 400 (${arrayPost.status})`);
+    // Shadowed sources: core validates only the winning value but sanitizes every source.
+    const shadowPost = await fetch(`${base}/wp-json/spqi/v1/sections/misc/items?url%5B%5D=x`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'url=https%3A%2F%2Fexample.com%2Fa.png',
+    });
+    check(shadowPost.status === 400, `Array url in the query behind a body url is 400 (${shadowPost.status})`);
+    const shadowGet = await fetch(`${base}/wp-json/spqi/v1/sections?url%5B%5D=x`, {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      body: undefined,
+    });
+    check(shadowGet.status === 400 || shadowGet.status === 401, `Array url on GET with no body is refused (${shadowGet.status})`);
+    const shadowJson = await fetch(`${base}/wp-json/spqi/v1/sections/misc/items?url%5B%5D=x&attachment_id%5B%5D=1`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: 'https://example.com/a.png', attachment_id: 1 }),
+    });
+    check(shadowJson.status === 400, `Array url/attachment_id in the query behind a JSON body is 400 (${shadowJson.status})`);
 
     // ---------- Administrator in the lightbox ----------
     const admin = await newPage(1440, 900);

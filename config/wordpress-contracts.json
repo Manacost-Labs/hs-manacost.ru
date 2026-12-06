@@ -4891,21 +4891,21 @@
         "resolved": true,
         "api": "register_rest_route",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-rest.php",
-        "line": 45
+        "line": 79
       },
       {
         "name": "spqi/v1/sections",
         "resolved": true,
         "api": "register_rest_route",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-rest.php",
-        "line": 57
+        "line": 91
       },
       {
         "name": "spqi/v1/sections/(?P<key>[a-z0-9_-]{1,40})/items",
         "resolved": true,
         "api": "register_rest_route",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-rest.php",
-        "line": 84
+        "line": 116
       },
       {
         "name": "svl/v1/unlock",
@@ -5406,7 +5406,7 @@
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-rest.php",
-        "line": 40
+        "line": 74
       },
       {
         "name": "@constant:SVL_ADMIN_CAP",
@@ -6050,7 +6050,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-rest.php",
-        "line": 52
+        "line": 86
       },
       {
         "name": "edit_posts",

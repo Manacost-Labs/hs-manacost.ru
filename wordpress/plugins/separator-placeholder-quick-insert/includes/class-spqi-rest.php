@@ -32,6 +32,40 @@ class SPQI_REST {
 	}
 
 	/**
+	 * `url` argument. Core validates only the value get_param() returns but sanitizes the value in every
+	 * source (JSON, body, query, defaults), and both happen before permission_callback: `?url[]=x` next
+	 * to a valid body `url` must turn into a 400, never reach esc_url_raw() as an array.
+	 *
+	 * @param mixed           $value   Value from one source.
+	 * @param WP_REST_Request $request Request.
+	 * @param string          $param   Parameter name.
+	 * @return string|WP_Error
+	 */
+	public static function sanitize_url_arg( $value, $request, $param ) {
+		$valid = rest_validate_request_arg( $value, $request, $param );
+		if ( is_wp_error( $valid ) ) {
+			return $valid;
+		}
+		return is_string( $value ) ? esc_url_raw( $value ) : '';
+	}
+
+	/**
+	 * `attachment_id` argument, checked in every source like `url`.
+	 *
+	 * @param mixed           $value   Value from one source.
+	 * @param WP_REST_Request $request Request.
+	 * @param string          $param   Parameter name.
+	 * @return int|WP_Error
+	 */
+	public static function sanitize_attachment_arg( $value, $request, $param ) {
+		$valid = rest_validate_request_arg( $value, $request, $param );
+		if ( is_wp_error( $valid ) ) {
+			return $valid;
+		}
+		return is_scalar( $value ) ? absint( $value ) : 0;
+	}
+
+	/**
 	 * Whether the current user may change sections.
 	 *
 	 * @return bool
@@ -66,16 +100,14 @@ class SPQI_REST {
 						'type'              => 'integer',
 						'minimum'           => 0,
 						'default'           => 0,
-						// A custom sanitizer turns off the core type check, and parameters are sanitized
-						// before permission_callback: validate first, or `url[]=x` reaches esc_url_raw().
 						'validate_callback' => 'rest_validate_request_arg',
-						'sanitize_callback' => 'absint',
+						'sanitize_callback' => array( __CLASS__, 'sanitize_attachment_arg' ),
 					),
 					'url'           => array(
 						'type'              => 'string',
 						'default'           => '',
 						'validate_callback' => 'rest_validate_request_arg',
-						'sanitize_callback' => 'esc_url_raw',
+						'sanitize_callback' => array( __CLASS__, 'sanitize_url_arg' ),
 					),
 				),
 			)
@@ -98,16 +130,14 @@ class SPQI_REST {
 						'type'              => 'integer',
 						'minimum'           => 0,
 						'default'           => 0,
-						// A custom sanitizer turns off the core type check, and parameters are sanitized
-						// before permission_callback: validate first, or `url[]=x` reaches esc_url_raw().
 						'validate_callback' => 'rest_validate_request_arg',
-						'sanitize_callback' => 'absint',
+						'sanitize_callback' => array( __CLASS__, 'sanitize_attachment_arg' ),
 					),
 					'url'           => array(
 						'type'              => 'string',
 						'default'           => '',
 						'validate_callback' => 'rest_validate_request_arg',
-						'sanitize_callback' => 'esc_url_raw',
+						'sanitize_callback' => array( __CLASS__, 'sanitize_url_arg' ),
 					),
 				),
 			)
