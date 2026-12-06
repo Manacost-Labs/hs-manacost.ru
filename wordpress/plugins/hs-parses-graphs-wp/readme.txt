@@ -1,27 +1,22 @@
 === Hearthstone Parses - Interactive Graphs ===
 Contributors: Hearthstone Parses Team
-Tags: hearthstone, vicious syndicate, hsguru, graphs, radar, scatter plot, shortcode, interactive, canvas
+Tags: hearthstone, vicious syndicate, graphs, radar, shortcode, interactive, canvas
 Requires at least: 6.0
 Tested up to: 6.5
-Stable tag: 1.1.10
+Stable tag: 1.4.1
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
-Integrates highly optimized interactive charts (such as HSGuru Meta Scatter Plot and Vicious Syndicate Radar Networks) into your WordPress website using safe, high-performance shortcodes. Compatible with the Blocksy theme used by KolodaHearthstone.
+Integrates highly optimized interactive Vicious Syndicate Radar Networks into your WordPress website using safe, high-performance shortcodes.
 
 == Description ==
 
-This plugin provides shortcodes to integrate professional interactive Hearthstone data visualizations powered by the Hearthstone Parses API:
+This plugin provides shortcodes to integrate interactive Hearthstone Vicious Syndicate radar visualizations powered by the Hearthstone Parses API:
 
-1. **[hs_meta_scatter_standard]** - Displays an interactive HTML5 Canvas scatter plot representing the distribution of Standard meta archetypes based on their **Winrate** (X-axis) and **Popularity** (Y-axis), with active rank switching (Top Legend, Top 5k, Legend, Diamond 4-1).
-2. **[hs_meta_scatter_wild]** - Displays an interactive HTML5 Canvas scatter plot representing the distribution of Wild meta archetypes based on their **Winrate** (X-axis) and **Popularity** (Y-axis), with active rank switching.
-3. **[hs_vs_radar_chart]** - Displays an interactive force-directed network graph of card synergies matching Vicious Syndicate. It allows selecting classes, choosing specific archetypes, searching for individual cards, and viewing strongest synergy ties. Supports locking to a single class (e.g. Druid) with archetype filters!
+1. **[hs_vs_radar_chart]** - Displays an interactive force-directed network graph of card synergies matching Vicious Syndicate. It allows selecting classes, choosing specific archetypes, searching for individual cards, and viewing strongest synergy ties. Supports locking to a single class (e.g. Druid) with archetype filters.
+2. **[hs_vs_radar_index]** - Renders the class cards index page linking to individual class radar pages with live archetype lists.
 
-Both shortcodes only load their JavaScript and CSS assets on pages where they are actually placed, preserving website speed and performance on other pages.
-
-== Admin Menu ==
-
-This plugin adds a helpful guide page under **Tools** (Инструменты -> Графики Hearthstone) with copy-to-clipboard buttons and full parameters reference.
+Shortcodes only load their JavaScript and CSS assets on pages where they are actually placed, preserving website speed and performance on other pages.
 
 == Installation ==
 
@@ -31,42 +26,21 @@ This plugin adds a helpful guide page under **Tools** (Инструменты ->
 
 == Shortcodes & Attributes ==
 
-=== 1. Standard Meta Scatter Chart ===
-`[hs_meta_scatter_standard]`
-
-*   `rank` (string) - Starting rank. Defaults to `diamond_4to1`. Valid options: `top_legend`, `top_5k`, `legend`, `diamond_4to1`.
-*   `show_selector` (string) - Show buttons to toggle rank. Defaults to `yes`. Valid options: `yes`, `no`.
-*   `api_url` (string) - The Hearthstone Parses API URL. Defaults to `https://api.kolodahearthstone.com`.
-*   `archetypes_api_url` (string) - Public Deckview API used for Russian archetype names. Defaults to `https://api.blizzcore.ru`.
-*   `width` (integer) - Width of the canvas. Defaults to `850`.
-*   `height` (integer) - Height of the canvas. Defaults to `500`.
-
-*Example:*
-`[hs_meta_scatter_standard rank="top_legend" show_selector="yes"]`
-
-=== 2. Wild Meta Scatter Chart ===
-`[hs_meta_scatter_wild]`
-
-*   `rank` (string) - Starting rank. Defaults to `legend`. Valid options: `top_legend`, `top_5k`, `legend`, `diamond_4to1`.
-*   `show_selector` (string) - Show buttons to toggle rank. Defaults to `yes`. Valid options: `yes`, `no`.
-*   `api_url` (string) - The Hearthstone Parses API URL. Defaults to `https://api.kolodahearthstone.com`.
-*   `archetypes_api_url` (string) - Public Deckview API used for Russian archetype names. Defaults to `https://api.blizzcore.ru`.
-
-*Example:*
-`[hs_meta_scatter_wild rank="legend"]`
-
-=== 3. Vicious Syndicate Radar Chart ===
+=== 1. Vicious Syndicate Radar Chart ===
 `[hs_vs_radar_chart]`
 
 *   `class` (string) - Pre-select or lock to a specific class (e.g., `Druid`, `Hunter`, `Mage`, `Paladin`, `Priest`, `Rogue`, `Shaman`, `Warlock`, `Warrior`, `DeathKnight`, `DemonHunter`).
 *   `lock_class` (string) - Hide class tabs and lock to the specified class. Defaults to `no`. Valid options: `yes`, `no`.
 *   `api_url` (string) - The Hearthstone Parses API URL. Defaults to `https://api.kolodahearthstone.com`.
-*   `archetypes_api_url` (string) - Public Deckview API used for Russian archetype names. Defaults to `https://api.blizzcore.ru`.
+*   `archetypes_api_url` (string) - Public Deckview API used for Russian archetype names. Defaults to `https://api.kolodahearthstone.com`.
 *   `width` (integer) - Maximum width of the canvas. Defaults to `750`.
 *   `height` (integer) - Maximum height of the canvas. Defaults to `750`.
 
 *Example (Lock to Druid showing only Druid's class radar and Druid's archetypes):*
 `[hs_vs_radar_chart class="Druid" lock_class="yes"]`
+
+=== 2. Vicious Syndicate Radar Index ===
+`[hs_vs_radar_index]`
 
 == Theme Compatibility ==
 

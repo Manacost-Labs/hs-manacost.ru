@@ -122,7 +122,7 @@ jQuery(document).ready(function($) {
             return;
         }
 
-        if (!img.matches('.hs-archetype-row-card-art img[data-fallback], .deck-list-card-art img[data-fallback], .deck-img-clickable[data-fallback]')) {
+        if (!img.matches('.deck-list-card-art img[data-fallback], .deck-img-clickable[data-fallback]')) {
             return;
         }
 
@@ -132,10 +132,6 @@ jQuery(document).ready(function($) {
         }
 
         img.removeAttribute('data-fallback');
-        const artFrame = img.closest('.hs-archetype-row-card-art');
-        if (artFrame) {
-            artFrame.style.backgroundImage = 'url("' + fallback.replace(/"/g, '\\"') + '")';
-        }
         img.src = fallback;
     }, true);
 
@@ -378,116 +374,6 @@ jQuery(document).ready(function($) {
             trackDeckEvent($(this).closest('.deck-card, .hs-deck-group-card').data('deck-id'), 'proof_open', 'deck_card');
             openImageModal(proofUrl, 'Доказательство ранга Легенды', this);
         }
-    });
-
-    $(document).on('input', '.hs-archetypes-search', function() {
-        const search = String($(this).val() || '').toLowerCase().trim();
-        $('.hs-archetype-card').each(function() {
-            const card = $(this);
-            const haystack = String(card.data('search') || '').toLowerCase();
-            card.toggle(!search || haystack.indexOf(search) !== -1);
-        });
-    });
-
-    const archetypeIndexCache = {};
-
-    function collectArchetypeIndexParams(section, page) {
-        const form = section.find('.hs-archetypes-toolbar');
-        const params = {};
-        form.serializeArray().forEach(function(item) {
-            params[item.name] = item.value;
-        });
-        params.hs_arch_page = page || params.hs_arch_page || 1;
-        return params;
-    }
-
-    function buildArchetypeIndexUrl(params) {
-        const url = new URL(window.location.href);
-        Object.keys(params).forEach(function(key) {
-            const value = String(params[key] || '').trim();
-            if (value && !(key === 'hs_arch_page' && value === '1')) {
-                url.searchParams.set(key, value);
-            } else {
-                url.searchParams.delete(key);
-            }
-        });
-        return url.toString();
-    }
-
-    function loadArchetypeIndex(section, params) {
-        if (!section.length || typeof hsDecks === 'undefined' || !hsDecks.ajaxurl) {
-            return;
-        }
-        const targetUrl = buildArchetypeIndexUrl(params);
-        const cacheKey = JSON.stringify({
-            url: targetUrl,
-            per_page: section.data('per-page') || 12,
-            limit: section.data('limit') || 0,
-            min_decks: section.data('min-decks') || 5
-        });
-        if (archetypeIndexCache[cacheKey]) {
-            section.replaceWith($(archetypeIndexCache[cacheKey].html));
-            if (window.history && window.history.replaceState && archetypeIndexCache[cacheKey].url) {
-                window.history.replaceState({}, '', archetypeIndexCache[cacheKey].url);
-            }
-            return;
-        }
-        section.addClass('is-loading');
-        $.ajax({
-            url: hsDecks.ajaxurl,
-            type: 'POST',
-            data: $.extend({}, params, {
-                action: hsDecks.archetypesAction || 'hs_deck_archetypes_page',
-                nonce: hsDecks.nonce,
-                base_url: targetUrl,
-                per_page: section.data('per-page') || 12,
-                limit: section.data('limit') || 0,
-                min_decks: section.data('min-decks') || 5
-            }),
-            success: function(response) {
-                if (!response || !response.success || !response.data || !response.data.html) {
-                    return;
-                }
-                archetypeIndexCache[cacheKey] = {
-                    html: response.data.html,
-                    url: response.data.url || targetUrl
-                };
-                const nextSection = $(response.data.html);
-                section.replaceWith(nextSection);
-                if (window.history && window.history.replaceState && response.data.url) {
-                    window.history.replaceState({}, '', response.data.url);
-                }
-            },
-            complete: function() {
-                section.removeClass('is-loading');
-            }
-        });
-    }
-
-    $(document).on('submit', '.hs-archetypes-toolbar', function(event) {
-        const section = $(this).closest('[data-hs-archetypes]');
-        if (!section.length) {
-            return;
-        }
-        event.preventDefault();
-        loadArchetypeIndex(section, collectArchetypeIndexParams(section, 1));
-    });
-
-    $(document).on('change', '.hs-archetypes-toolbar select', function() {
-        $(this).closest('.hs-archetypes-toolbar').trigger('submit');
-    });
-
-    $(document).on('click', '.hs-archetype-pagination a.page-numbers, .hs-archetypes-reset', function(event) {
-        const section = $(this).closest('[data-hs-archetypes]');
-        if (!section.length) {
-            return;
-        }
-        event.preventDefault();
-        const url = new URL(this.href, window.location.href);
-        const params = collectArchetypeIndexParams(section, url.searchParams.get('hs_arch_page') || 1);
-        params.hs_arch_search = url.searchParams.get('hs_arch_search') || '';
-        params.hs_arch_class = url.searchParams.get('hs_arch_class') || '';
-        loadArchetypeIndex(section, params);
     });
     
     $(document).on('click', '.hs-modal-close', function(e) {
@@ -976,15 +862,6 @@ jQuery(document).ready(function($) {
                 return;
             }
             applyServerFilters(parseInt(btn.attr('data-page'), 10) || 1, true);
-        });
-
-        $(document).on('input', '.hs-archetypes-search', function() {
-            const search = String($(this).val() || '').toLowerCase().trim();
-            $('.hs-archetype-card').each(function() {
-                const card = $(this);
-                const haystack = String(card.data('search') || '').toLowerCase();
-                card.toggle(!search || haystack.indexOf(search) !== -1);
-            });
         });
 
         // Вид ленты: «Картинки» (по умолчанию) или «Список». Выбор хранится в
