@@ -268,11 +268,15 @@ class ArticleImageFrameTest(unittest.TestCase):
             "banner": (self.figure(1, 760, 250, "Подпись"), "caption"),
             "empty": (self.figure(1, 760, 380, " "), "caption"),
             "opt_out": (self.figure(1, 760, 380, "Подпись", " hs-img-noframe"), "caption"),
+            # Sized as a share of the column (hs-article-images): judged at that share of a phone column.
+            "quarter": (self.figure(1, 760, 380, "Подпись", " hs-img-w25"), "caption"),
+            "three_quarters": (self.figure(1, 760, 380, "Подпись", " hs-img-w75"), "caption"),
+            "full_width": (self.figure(1, 760, 380, "Подпись", " hs-img-w100"), "caption"),
             "other_shortcode": (self.figure(1, 760, 380, "Подпись"), "gallery"),
         }
         out = self.captions(cases, {1: "image/jpeg", 2: "image/png", 3: "image/png", 4: "image/png"}, {2: "opaque", 4: "transparent"})
         over = {name for name, html in out.items() if "hs-caption-over" in self.classes(re.search(r"<(?:figure|div)\b[^>]*>", html).group(0))}
-        self.assertEqual(over, {"jpeg", "old_shortcode", "html4", "png_opaque", "with_link"})
+        self.assertEqual(over, {"jpeg", "old_shortcode", "html4", "png_opaque", "with_link", "full_width"})
         for name in set(cases) - over:
             self.assertEqual(out[name], cases[name][0], f"{name} must stay untouched")
         self.assertNotIn("hs-caption-over", out["jpeg"].split("<a", 1)[1], "only the caption box gets the class")

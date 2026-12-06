@@ -126,7 +126,17 @@ final class HS_Article_Image_Frame {
 		if ( 1 !== preg_match( '/\bwp-image-(\d+)\b/', $class, $match ) || HS_Image_Opacity::OPAQUE !== self::opacity( (int) $match[1] ) ) {
 			return $output;
 		}
-		if ( ! self::caption_fits( self::dimension( $html, 'width' ), self::dimension( $html, 'height' ), self::caption_text( $output ) ) ) {
+		$width  = self::dimension( $html, 'width' );
+		$height = self::dimension( $html, 'height' );
+		// A picture sized as a share of the text column (hs-article-images) is drawn smaller than
+		// its width attribute: judge the caption by that share of the phone column.
+		$share = self::column_share( $class );
+		if ( $share < 1 && $width > 0 ) {
+			$drawn  = min( $width, (int) floor( self::PHONE_COLUMN * $share ) );
+			$height = intdiv( $height * $drawn, $width );
+			$width  = $drawn;
+		}
+		if ( ! self::caption_fits( $width, $height, self::caption_text( $output ) ) ) {
 			return $output;
 		}
 
@@ -334,6 +344,23 @@ final class HS_Article_Image_Frame {
 		$value = $tag->get_attribute( $name );
 
 		return is_string( $value ) && is_numeric( $value ) ? (int) $value : 0;
+	}
+
+	/**
+	 * Share of the text column set by an hs-article-images size class (hs-img-w25 … w100), 1 without one.
+	 *
+	 * @param string $classes The picture's class attribute.
+	 */
+	private static function column_share( string $classes ): float {
+		$shares = array(
+			'25'  => 0.25,
+			'33'  => 1 / 3,
+			'50'  => 0.5,
+			'75'  => 0.75,
+			'100' => 1.0,
+		);
+
+		return 1 === preg_match( '/\bhs-img-w(25|33|50|75|100)\b/', $classes, $match ) ? $shares[ $match[1] ] : 1.0;
 	}
 
 	/**
