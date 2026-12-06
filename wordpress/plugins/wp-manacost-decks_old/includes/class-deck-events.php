@@ -139,9 +139,18 @@ class Unified_HS_Deck_Events {
             return false;
         }
 
+        $unique_ids = array_values(array_filter(array_unique(array_map('absint', $post_ids))));
+        if (empty($unique_ids)) {
+            return 0;
+        }
+
+        if (function_exists('_prime_post_caches')) {
+            _prime_post_caches($unique_ids, false, false);
+        }
+
         $valid_ids = array();
-        foreach (array_values(array_unique(array_map('absint', $post_ids))) as $post_id) {
-            if (!$post_id || get_post_type($post_id) !== 'hs_deck') {
+        foreach ($unique_ids as $post_id) {
+            if (get_post_type($post_id) !== 'hs_deck') {
                 continue;
             }
             $valid_ids[] = $post_id;
@@ -445,7 +454,16 @@ class Unified_HS_Deck_Events {
         }
 
         $table = self::table_name();
+        $cache_key = 'table_exists_' . $table;
+        if (function_exists('wp_cache_get') && wp_cache_get($cache_key, 'hs_decks_schema') === '1') {
+            $exists = true;
+            return true;
+        }
+
         $exists = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) === $table;
+        if ($exists && function_exists('wp_cache_set')) {
+            wp_cache_set($cache_key, '1', 'hs_decks_schema', HOUR_IN_SECONDS);
+        }
         return $exists;
     }
 }

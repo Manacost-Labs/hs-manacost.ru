@@ -161,5 +161,104 @@ class CachePurgeOpcacheTest(unittest.TestCase):
         result = self.run_scenario("decks_listing")
         self.assertEqual(result["page_cache_files"], ["hs-manacost.com/news/index-https-webp.html"])
 
+    def test_deck_engagement_counters_do_not_purge_listing_cache(self) -> None:
+        # Public copy/vote counter writes happen thousands of times a day and must not wipe
+        # /hearthstone-top-decks/ WP Rocket cache files, while real deck edits still purge.
+        counter = self.run_scenario("decks_meta_engagement_counter")
+        self.assertEqual(counter["result_names"], [])
+        self.assertEqual(counter["page_cache_files"], ["hs-manacost.ru/hearthstone-top-decks/index-https-webp.html"])
+
+        content = self.run_scenario("decks_meta_content_change")
+        self.assertEqual(content["result_names"], ["Deck listing cache"])
+        self.assertEqual(content["page_cache_files"], [])
+
+    def test_deck_events_cache_schema_check_and_prime_post_cache_on_batch(self) -> None:
+        events_php = ROOT / "wordpress/plugins/wp-manacost-decks_old/includes/class-deck-events.php"
+        copy_php = ROOT / "wordpress/plugins/wp-manacost-decks_old/includes/class-deck-copy-events.php"
+        front_js = (ROOT / "wordpress/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js").read_text(encoding="utf-8")
+        self.assertIn("navigator.sendBeacon", front_js)
+        self.assertIn("pagehide", front_js)
+
+        script = f"""
+        define('ABSPATH', '/');
+        define('HOUR_IN_SECONDS', 3600);
+        $GLOBALS['cache'] = [];
+        $GLOBALS['primed'] = [];
+        $GLOBALS['show_tables_queries'] = 0;
+        $GLOBALS['inserts'] = 0;
+        function wp_cache_get($k, $g = '') {{ return $GLOBALS['cache'][$g . ':' . $k] ?? false; }}
+        function wp_cache_set($k, $v, $g = '', $ttl = 0) {{
+            // Simulate php-redis without igbinary, which returns scalars as strings across requests.
+            $GLOBALS['cache'][$g . ':' . $k] = is_scalar($v) ? (string) $v : $v;
+            return true;
+        }}
+        function sanitize_key($v) {{ return strtolower(preg_replace('/[^a-z0-9_\\-]/', '', (string)$v)); }}
+        function sanitize_text_field($v) {{ return trim((string)$v); }}
+        function wp_unslash($v) {{ return $v; }}
+        function absint($v) {{ return abs((int)$v); }}
+        function current_time($t) {{ return '2026-12-06 18:00:00'; }}
+        function wp_json_encode($v) {{ return json_encode($v); }}
+        function _prime_post_caches($ids, $terms = false, $meta = false) {{ $GLOBALS['primed'][] = array_values($ids); }}
+        function get_post_type($id) {{ return in_array((int)$id, [101, 102], true) ? 'hs_deck' : 'post'; }}
+        $GLOBALS['wpdb'] = new class {{
+            public $prefix = 'wp_ksoo_';
+            public function prepare($sql, ...$args) {{ return $sql; }}
+            public function get_var($sql) {{
+                if (str_contains($sql, 'SHOW TABLES LIKE')) {{
+                    ++$GLOBALS['show_tables_queries'];
+                    return str_contains($sql, 'copy') ? 'wp_ksoo_manacost_deck_copy_events' : 'wp_ksoo_manacost_deck_events';
+                }}
+                return null;
+            }}
+            public function query($sql) {{ ++$GLOBALS['inserts']; return 2; }}
+            public function insert($table, $data, $fmt) {{ ++$GLOBALS['inserts']; return 1; }}
+        }};
+        require {json.dumps(str(events_php))};
+        require {json.dumps(str(copy_php))};
+        // Pre-populate schema cache with string '1' (Redis return type) to simulate cross-request hit.
+        wp_cache_set('table_exists_wp_ksoo_manacost_deck_events', '1', 'hs_decks_schema', HOUR_IN_SECONDS);
+        wp_cache_set('table_exists_wp_ksoo_manacost_deck_copy_events', '1', 'hs_decks_schema', HOUR_IN_SECONDS);
+        $count = Unified_HS_Deck_Events::record_batch([101, 102, 999], 'deck_view', [], 'feed');
+        $copy_ok = Unified_HS_Deck_Copy_Events::record(101);
+        echo json_encode([
+            'count' => $count,
+            'copy_ok' => $copy_ok,
+            'show_tables_queries' => $GLOBALS['show_tables_queries'],
+            'primed' => $GLOBALS['primed'],
+            'inserts' => $GLOBALS['inserts'],
+        ]);
+        """
+        done = subprocess.run([PHP_BINARY, "-r", script], capture_output=True, text=True, check=False)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        payload = json.loads(done.stdout)
+        self.assertEqual(payload["count"], 2)
+        self.assertTrue(payload["copy_ok"])
+        self.assertEqual(payload["show_tables_queries"], 0)
+        self.assertEqual(payload["primed"], [[101, 102, 999]])
+        self.assertEqual(payload["inserts"], 2)
+
+        # Missing table must never populate hs_decks_schema cache.
+        missing_script = f"""
+        define('ABSPATH', '/');
+        define('HOUR_IN_SECONDS', 3600);
+        $GLOBALS['cache'] = [];
+        function wp_cache_get($k, $g = '') {{ return $GLOBALS['cache'][$g . ':' . $k] ?? false; }}
+        function wp_cache_set($k, $v, $g = '', $ttl = 0) {{ $GLOBALS['cache'][$g . ':' . $k] = (string) $v; return true; }}
+        function sanitize_key($v) {{ return strtolower(preg_replace('/[^a-z0-9_\\-]/', '', (string)$v)); }}
+        $GLOBALS['wpdb'] = new class {{
+            public $prefix = 'wp_ksoo_';
+            public function prepare($sql, ...$args) {{ return $sql; }}
+            public function get_var($sql) {{ return null; }}
+        }};
+        require {json.dumps(str(events_php))};
+        $res = Unified_HS_Deck_Events::record_batch([101], 'deck_view', [], 'feed');
+        echo json_encode(['res' => $res, 'cache' => $GLOBALS['cache']]);
+        """
+        missing_done = subprocess.run([PHP_BINARY, "-r", missing_script], capture_output=True, text=True, check=False)
+        self.assertEqual(missing_done.returncode, 0, missing_done.stderr)
+        missing_payload = json.loads(missing_done.stdout)
+        self.assertFalse(missing_payload["res"])
+        self.assertEqual(missing_payload["cache"], [])
+
 if __name__ == "__main__":
     unittest.main()
