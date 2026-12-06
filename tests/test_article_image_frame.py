@@ -58,7 +58,12 @@ final class WP_HTML_Tag_Processor {
         return false;
     }
     private function attribute(int $i, string $name) {
-        return preg_match('/\s' . preg_quote($name, '/') . '="([^"]*)"/i', $this->tags[$i]['attrs'], $m) ? html_entity_decode($m[1]) : null;
+        // Double-quoted, single-quoted or unquoted values, like the real HTML API.
+        if (!preg_match('/\s' . preg_quote($name, '/') . '\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))/i', $this->tags[$i]['attrs'], $m)) {
+            return null;
+        }
+        $value = isset($m[3]) && '' !== $m[3] ? $m[3] : (isset($m[2]) && '' !== $m[2] ? $m[2] : $m[1]);
+        return html_entity_decode($value);
     }
     private function classes(int $i): array {
         $class = $this->attribute($i, 'class');
@@ -618,6 +623,10 @@ class ArticleImageFrameTest(unittest.TestCase):
         # A «[» inside the attribute itself, and a shortcode nested in another one's content.
         bracketed = '[spoiler title="<img src=\'https://bnetcmsus-a.akamaihd.net/t.gif\'> Deck [Wild"]' + gif + '[/spoiler]'
         nested = '[su_spoiler title="Decks"]' + quoted + '[/su_spoiler]'
+        # A «]» inside an HTML tag earlier in the attribute (WordPress escapes it before parsing).
+        tagged = '[spoiler title="<span data-t=\'[Wild]\'>Deck</span> <img src=\'https://bnetcmsus-a.akamaihd.net/t.gif\'>"]' + gif + '[/spoiler]'
+        # A clean registered shortcode around a picture keeps the frame.
+        clean = '[su_spoiler title="Deck"]' + gif + '[/su_spoiler]'
         result = self.run_php(
             f"""
             $GLOBALS['script_enqueued'] = false;
@@ -633,6 +642,8 @@ class ArticleImageFrameTest(unittest.TestCase):
                 'player' => HS_Article_Image_Frame::mark_author_media({json.dumps(player)}),
                 'bracketed' => HS_Article_Image_Frame::mark_author_media({json.dumps(bracketed)}),
                 'nested' => HS_Article_Image_Frame::mark_author_media({json.dumps(nested)}),
+                'tagged' => HS_Article_Image_Frame::mark_author_media({json.dumps(tagged)}),
+                'clean' => HS_Article_Image_Frame::mark_author_media({json.dumps(clean)}),
             ]);
             """
         )
@@ -646,6 +657,31 @@ class ArticleImageFrameTest(unittest.TestCase):
         self.assertEqual(result["player"], player, "an iframe in an attribute counts too")
         self.assertEqual(result["bracketed"], bracketed, "a «[» inside the attribute does not hide the tag")
         self.assertEqual(result["nested"], nested, "a nested shortcode's attributes count too")
+        self.assertEqual(result["tagged"], tagged, "a «]» inside a tag in the attribute does not hide the picture")
+        self.assertIn("hs-img-probe", result["clean"], "a picture inside a clean shortcode keeps the frame")
+
+    def test_guard_assumes_the_worst_when_it_cannot_finish(self) -> None:
+        gif = '<img src="https://bnetcmsus-a.akamaihd.net/cms/content_entry_media/A.gif" alt="" />'
+        names = [f"s{i}" for i in range(10)]
+        inner = '[s9 title="<img src=x>"]' + gif + '[/s9]'
+        nested = inner
+        for name in reversed(names[:-1]):
+            nested = f'[{name}]{nested}[/{name}]'
+        result = self.run_php(
+            f"""
+            $GLOBALS['shortcodes'] = {self.php_value(names + ['spoiler'])};
+            $deep = HS_Article_Image_Frame::mark_author_media({json.dumps(nested)});
+            $guard = new ReflectionMethod('HS_Article_Image_Frame', 'has_tag_in_shortcode_attributes');
+            ini_set('pcre.jit', '0');
+            ini_set('pcre.backtrack_limit', '5');
+            $failed = $guard->invoke(null, '[spoiler title="' . str_repeat('ab/', 200) . '"]x[/spoiler]');
+            $error = preg_last_error();
+            echo json_encode(['deep' => $deep, 'failed' => $failed, 'error' => $error]);
+            """
+        )
+        self.assertEqual(result["deep"], nested, "deeper than the limit, a tag in the text counts as risky")
+        self.assertNotEqual(result["error"], 0, "the regex error path must really be reached")
+        self.assertTrue(result["failed"], "a regex error counts as risky")
 
     def test_stylesheet_keeps_the_reference_geometry(self) -> None:
         css = (ASSETS / "frame.css").read_text(encoding="utf-8")

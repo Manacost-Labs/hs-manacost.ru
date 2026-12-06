@@ -495,16 +495,28 @@ final class HS_Article_Image_Frame {
 	 * @param int    $depth   Nesting level already searched.
 	 */
 	private static function has_tag_in_shortcode_attributes( string $content, int $depth = 0 ): bool {
-		if ( $depth > 8 || ! str_contains( $content, '[' ) || ! function_exists( 'get_shortcode_regex' ) ) {
+		if ( ! str_contains( $content, '[' ) || ! function_exists( 'get_shortcode_regex' ) ) {
 			return false;
 		}
-		preg_match_all( '@\[([^<>&/\[\]\x00-\x20=]++)@', $content, $names );
+		// Deeper than any article nests, or a regex error: assume the worst and keep the text as is.
+		if ( $depth > 8 ) {
+			return 1 === preg_match( '/<(?:img|iframe)\b/i', $content );
+		}
+		if ( false === preg_match_all( '@\[([^<>&/\[\]\x00-\x20=]++)@', $content, $names ) ) {
+			return true;
+		}
 		$tags = array_values( array_filter( array_unique( $names[1] ), 'shortcode_exists' ) );
-		if ( array() === $tags || ! preg_match_all( '/' . get_shortcode_regex( $tags ) . '/', $content, $found, PREG_SET_ORDER ) ) {
+		if ( array() === $tags ) {
 			return false;
+		}
+		$count = preg_match_all( '/' . get_shortcode_regex( $tags ) . '/', $content, $found, PREG_SET_ORDER );
+		if ( false === $count ) {
+			return true;
 		}
 		foreach ( $found as $shortcode ) {
-			if ( 1 === preg_match( '/<(?:img|iframe)\b/i', $shortcode[3] ) || ( isset( $shortcode[5] ) && self::has_tag_in_shortcode_attributes( $shortcode[5], $depth + 1 ) ) ) {
+			// do_shortcode() first escapes «[ ]» inside HTML tags, so a «]» within a tag in an attribute
+			// does not end it there; here such attributes end inside an unclosed tag and count too.
+			if ( 1 === preg_match( '/<(?:img|iframe)\b|<[^>]*$/i', $shortcode[3] ) || ( isset( $shortcode[5] ) && self::has_tag_in_shortcode_attributes( $shortcode[5], $depth + 1 ) ) ) {
 				return true;
 			}
 		}
