@@ -1930,6 +1930,13 @@
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-arena-legendaries/seo.php",
+        "line": 259
+      },
+      {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/seo.php",
         "line": 390
       },
@@ -2120,7 +2127,21 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-arena-legendaries/page.php",
-        "line": 59
+        "line": 66
+      },
+      {
+        "name": "hs_arena_legendaries_indexnow",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-arena-legendaries/seo.php",
+        "line": 238
+      },
+      {
+        "name": "hs_arena_legendaries_indexnow",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-arena-legendaries/seo.php",
+        "line": 253
       },
       {
         "name": "hs_bg_games_catalog",
@@ -4817,6 +4838,13 @@
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-manacost-search/sync.php",
         "line": 71
+      },
+      {
+        "name": "indexpilot_indexnow_send",
+        "resolved": true,
+        "api": "wp_schedule_single_event",
+        "file": "wordpress/mu-plugins/hs-arena-legendaries/seo.php",
+        "line": 251
       },
       {
         "name": "indexpilot_indexnow_send",

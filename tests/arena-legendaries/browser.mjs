@@ -27,6 +27,17 @@ check(fixture.ids[0] === 'BE_287' && fixture.names[0] === "Г'уун", 'Most pic
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await stubArt(context);
+// Layout shifts inside the page block, recorded from the first paint.
+await context.addInitScript(() => {
+	window.__algShifts = [];
+	new PerformanceObserver(list => {
+		for (const entry of list.getEntries()) {
+			if (!entry.hadRecentInput && entry.sources.some(source => source.node && source.node.closest && source.node.closest('#hs-arena-legendaries'))) {
+				window.__algShifts.push(entry.value);
+			}
+		}
+	}).observe({ type: 'layout-shift', buffered: true });
+});
 const page = await context.newPage();
 page.on('pageerror', e => report.errors.push(e.message));
 const groups = page.locator('.hs-alg-group:not([hidden])');
@@ -50,6 +61,14 @@ if (canonical) {
 	report.notes.push('No canonical printer in the integration stack');
 }
 check(await page.locator('link[rel="preconnect"][href="https://art.hearthstonejson.com"]').count() >= 1, 'Early connection to the card art host');
+const preload = page.locator('link[rel="preload"][as="image"][fetchpriority="high"]');
+check(await preload.count() === 1 && (await preload.getAttribute('imagesrcset')).includes('gurubashi-1400.webp 1319w'), 'The heading art is preloaded');
+const ogImage = await page.locator('meta[property="og:image"]').first().getAttribute('content').catch(() => '');
+if (ogImage) {
+	check(ogImage.endsWith('/hs-manacost-category-archive/art/gurubashi-1400.webp'), 'Page picture for social networks is the heading art: ' + ogImage);
+} else {
+	report.notes.push('No social tags printer in the integration stack');
+}
 
 // Heading band like the category pages: Arena art, crumbs, white title, counters, across the content width.
 const band = page.locator('.hs-alg-band');
@@ -61,9 +80,15 @@ const bandBox = await band.boundingBox();
 const gridBox = await page.locator('.hs-alg-grid').boundingBox();
 check(bandBox.width >= gridBox.width && bandBox.y + bandBox.height <= gridBox.y, 'Band above the list, at least as wide');
 
-// Server-rendered list and controls revealed by the script.
+// Server-rendered list; the controls hold their place from the first paint, so nothing jumps.
 check(await groups.count() === 7 && (await names())[0] === "Г'уун", 'Seven groups, most picked first');
-check(await page.locator('.hs-alg-bar').isVisible() && await page.locator('.hs-alg-tools').isVisible(), 'Filters shown once the script runs');
+check(await page.locator('.hs-alg-bar').isVisible() && await page.locator('.hs-alg-tools').isVisible(), 'Filters shown');
+await page.waitForFunction(() => document.getElementById('hs-arena-legendaries').classList.contains('is-enhanced'));
+check(await page.evaluate(() => window.__algShifts.reduce((sum, value) => sum + value, 0)) === 0, 'No layout shift in the page block while it loads');
+check(await page.locator('.hs-alg-group').first().evaluate(item => getComputedStyle(item).contentVisibility) === 'auto', 'Groups off screen are not rendered until needed');
+await page.waitForFunction(() => [...document.querySelectorAll('.hs-alg-grid img')].every(image => !image.complete || !image.classList.contains('is-loading')));
+check(await page.locator('.hs-alg-group').first().locator('img.is-loading').count() === 0, 'Arrived images are shown');
+check(await page.locator('.hs-alg-more a[href$="/arena-decks/"]').count() === 1, 'A way on to the Arena decks after the list');
 check((await count()).trim() === 'Всего групп: 7', 'Group count');
 const guun = groups.first();
 check(await guun.locator('.hs-alg-tile').count() === 3 && (await guun.locator('.hs-alg-tile__name').allTextContents()).join('|') === 'Гематург|Кровь вампира|Кровавое отродье', 'Included cards cheapest first');
@@ -77,6 +102,8 @@ await page.locator('#hs-arena-legendaries').screenshot({ path: `${shots}/page-14
 
 // Class filter: the class's own groups and neutral ones, with the class's figures.
 await page.locator('.hs-alg-class[data-class="paladin"]').click();
+check(await page.evaluate(() => document.querySelector('.hs-alg-grid').getAnimations({ subtree: true }).length) > 0, 'Groups glide to their places');
+await page.waitForFunction(() => document.querySelector('.hs-alg-grid').getAnimations({ subtree: true }).every(animation => animation.playState === 'finished'));
 // Ordered by the paladin pick rate (Финли 80.3% > К'Тун 67.0%), not the whole-Arena one (70.7% < 76.1%).
 check(JSON.stringify(await names()) === JSON.stringify(['Радж', 'Сэр Финли Бесстрашный', "К'Тун, Око Империи"]), 'Paladin: its legendaries and neutral ones, ordered by the paladin figures');
 check((await count()).trim() === 'Найдено: 3 группы из 7', 'Count of the filtered list');
@@ -99,8 +126,25 @@ check(JSON.stringify(await names()) === JSON.stringify(['Малыш Бурилл
 await page.locator('input[data-query]').fill('ёжик без карты');
 await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group:not([hidden])').length === 0);
 check(await page.locator('[data-empty]').isVisible(), 'Nothing found message');
-await page.locator('input[data-query]').fill('');
+await page.locator('[data-reset]').click();
 await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group:not([hidden])').length === 7);
+check(await page.locator('input[data-query]').inputValue() === '' && await page.evaluate(() => document.activeElement && document.activeElement.matches('input[data-query]')), 'Reset clears the search and returns to it');
+await page.locator('input[data-query]').fill('финли');
+await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group:not([hidden])').length === 1);
+const clearButton = page.locator('[data-clear]');
+check(await clearButton.isVisible(), 'Clear button appears with a query');
+await clearButton.click();
+await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group:not([hidden])').length === 7);
+check(!(await clearButton.isVisible()) && await page.locator('input[data-query]').inputValue() === '', 'Clear button empties the search');
+await page.locator('input[data-query]').fill('финли');
+await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group:not([hidden])').length === 1);
+await page.keyboard.press('Escape');
+await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group:not([hidden])').length === 7);
+check(await page.locator('input[data-query]').inputValue() === '', 'Escape empties the search');
+await page.locator('h1').click();
+await page.keyboard.press('/');
+check(await page.evaluate(() => document.activeElement && document.activeElement.matches('input[data-query]')), '«/» jumps to the search');
+await page.locator('h1').click();
 
 // Sorting.
 await page.locator('select[data-sort]').selectOption('winrate');
@@ -116,8 +160,14 @@ await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group:not([h
 check((await names())[0] === 'Сэр Финли Бесстрашный' && await page.locator('select[data-sort]').inputValue() === 'winrate' && await page.locator('input[data-query]').inputValue() === 'финли', 'Shared link opens the same view');
 check(await page.locator('.hs-alg-class[data-class="shaman"]').getAttribute('aria-pressed') === 'true', 'Shared class pressed');
 
-// Card preview and lightbox.
+// Hover: the card under the pointer lifts a little.
 await page.goto(`${base}${path}`);
+await page.locator('.hs-alg-group__in').first().hover({ position: { x: 20, y: 20 } });
+await page.waitForTimeout(400);
+check(await page.locator('.hs-alg-group__in').first().evaluate(card => new DOMMatrix(getComputedStyle(card).transform).m42) < -2, 'The hovered card lifts');
+
+// Card preview and lightbox.
+await page.mouse.move(0, 0);
 const tile = page.locator('.hs-alg-tile[data-card="BE_283"]');
 await tile.hover();
 const preview = page.locator('.hs-alg-preview');
@@ -153,6 +203,23 @@ check(!/rgb\(2[3-5]\d, 2[3-5]\d, 2[3-5]\d\)/.test(dark.panel), 'Dark theme keeps
 await page.locator('#hs-arena-legendaries').screenshot({ path: `${shots}/page-dark-1440.png` });
 await page.evaluate(() => { try { localStorage.removeItem('hs-color-scheme'); } catch { /* private mode */ } });
 await page.reload();
+
+// Reduced motion: the list changes at once.
+const calm = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
+await stubArt(calm);
+const calmPage = await calm.newPage();
+await calmPage.goto(`${base}${path}`);
+await calmPage.locator('.hs-alg-class[data-class="paladin"]').click();
+check(await calmPage.evaluate(() => document.getElementById('hs-arena-legendaries').getAnimations({ subtree: true }).length === 0 && document.querySelectorAll('.hs-alg-grid img.is-loading').length === 0), 'Reduced motion: no animation, no fading');
+await calm.close();
+
+// Without JavaScript: the full list, no controls that could not work.
+const plain = await browser.newContext({ viewport: { width: 1440, height: 1000 }, javaScriptEnabled: false });
+await stubArt(plain);
+const plainPage = await plain.newPage();
+await plainPage.goto(`${base}${path}`);
+check(await plainPage.locator('.hs-alg-group').count() === 7 && !(await plainPage.locator('.hs-alg-bar').isVisible()) && !(await plainPage.locator('.hs-alg-tools').isVisible()), 'Without JavaScript: the whole list and no dead controls');
+await plain.close();
 
 // Widths.
 for (const width of [320, 390, 768, 1024, 1440]) {

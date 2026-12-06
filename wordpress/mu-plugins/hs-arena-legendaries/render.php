@@ -20,8 +20,20 @@ final class HS_Arena_Legendaries_Render {
 	private const ART    = self::ART_HOST . '/v1/256x/';
 	private const TILE   = self::ART_HOST . '/v1/tiles/';
 
-	/** Groups printed with eager images: the first row or two on a wide screen. */
-	private const EAGER = 4;
+	/**
+	 * Groups printed with immediate images: the first row on a wide screen. The others keep the
+	 * browser's lazy loading, which already starts a screen or two ahead of the reader.
+	 */
+	private const EAGER = 2;
+
+	/** Immediate image: WP Rocket leaves it alone (loading="eager" and data-no-lazy exclude it). */
+	private const NOW = ' loading="eager" data-no-lazy="1"';
+
+	/** Image the browser loads when the reader comes near it. */
+	private const LATER = ' loading="lazy"';
+
+	/** Layout widths of the heading art, shared by the image and its preload. */
+	public const BAND_SIZES = '(max-width: 767px) 100vw, 900px';
 
 	/** Win rate (percent) from which a figure is marked good, and below which it is marked weak. */
 	public const WINRATE_GOOD = 50.0;
@@ -50,6 +62,7 @@ final class HS_Arena_Legendaries_Render {
 	private const UP          = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>';
 	private const ICON_GROUPS = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 2h12v12H2V2zm1.5 1.5v9h9v-9h-9zM5 5h6v1.5H5V5zm0 3h6v1.5H5V8zm0 3h4v1.5H5V11z"/></svg>';
 	private const ICON_TIME   = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0zm0 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM7.25 3.5h1.5v4.2l2.9 1.7-.75 1.3-3.65-2.1V3.5z"/></svg>';
+	private const CLOSE       = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>';
 
 	/**
 	 * The page inside the Newspaper content frame.
@@ -70,7 +83,8 @@ final class HS_Arena_Legendaries_Render {
 			self::controls( $groups )
 			. self::legend()
 			. '<ol class="hs-alg-grid" data-grid>' . $items . '</ol>'
-			. '<p class="hs-alg-empty" data-empty hidden>Ничего не нашлось. Проверьте название карты или выберите другой класс.</p>',
+			. '<p class="hs-alg-empty" data-empty hidden>Ничего не нашлось. Проверьте название карты или выберите другой класс. <button type="button" class="hs-alg-reset" data-reset>Сбросить фильтры</button></p>'
+			. self::more(),
 			$head
 		);
 	}
@@ -111,12 +125,40 @@ final class HS_Arena_Legendaries_Render {
 
 	/** The Arena art of the category pages behind the band; the band keeps its gradient without it. */
 	private static function band_art(): string {
-		$file = dirname( __DIR__ ) . '/' . self::BAND_ART;
-		if ( ! is_file( $file . '-700.webp' ) || ! is_file( $file . '-1400.webp' ) ) {
+		$art = self::band_sources();
+		if ( null === $art ) {
 			return '';
 		}
+		return '<img class="hs-alg-band__art" src="' . esc_url( $art['small'] ) . '" srcset="' . esc_attr( self::band_srcset( $art ) ) . '" sizes="' . esc_attr( self::BAND_SIZES ) . '" alt="" width="1319" height="439" fetchpriority="high" decoding="async"' . self::NOW . '>';
+	}
+
+	/**
+	 * Files of the heading art: 700 px wide and 1319 px wide (also the page picture for search
+	 * engines and social networks). Null when the category art is missing.
+	 *
+	 * @return array{small: string, large: string, width: int, height: int}|null
+	 */
+	public static function band_sources(): ?array {
+		$file = dirname( __DIR__ ) . '/' . self::BAND_ART;
+		if ( ! is_file( $file . '-700.webp' ) || ! is_file( $file . '-1400.webp' ) ) {
+			return null;
+		}
 		$base = plugin_dir_url( $file . '-700.webp' ) . basename( self::BAND_ART );
-		return '<img class="hs-alg-band__art" src="' . esc_url( $base . '-700.webp' ) . '" srcset="' . esc_attr( esc_url( $base . '-700.webp' ) . ' 700w, ' . esc_url( $base . '-1400.webp' ) . ' 1319w' ) . '" sizes="(max-width: 767px) 100vw, 900px" alt="" width="1319" height="439" fetchpriority="high" decoding="async" data-no-lazy="1">';
+		return array(
+			'small'  => $base . '-700.webp',
+			'large'  => $base . '-1400.webp',
+			'width'  => 1319,
+			'height' => 439,
+		);
+	}
+
+	/**
+	 * Responsive set of the heading art, escaped as URLs (the caller escapes the attribute).
+	 *
+	 * @param array{small: string, large: string} $art Heading art files.
+	 */
+	public static function band_srcset( array $art ): string {
+		return esc_url( $art['small'] ) . ' 700w, ' . esc_url( $art['large'] ) . ' 1319w';
 	}
 
 	/**
@@ -129,7 +171,7 @@ final class HS_Arena_Legendaries_Render {
 		$classes = '<button type="button" class="hs-alg-class hs-alg-class--all" data-class="" aria-pressed="true">Все</button>';
 		foreach ( HS_Arena_Legendaries_Data::CLASSES as $key => $label ) {
 			$classes .= '<button type="button" class="hs-alg-class" data-class="' . esc_attr( $key ) . '" aria-pressed="false" title="' . esc_attr( $label ) . '">'
-				. '<img src="' . esc_url( $base . str_replace( '-', '', $key ) . '.webp' ) . '" alt="" width="40" height="40" decoding="async">'
+				. '<img src="' . esc_url( $base . str_replace( '-', '', $key ) . '.webp' ) . '" alt="" width="40" height="40" decoding="async"' . self::NOW . '>'
 				. '<span class="screen-reader-text">' . esc_html( $label ) . '</span></button>';
 		}
 		$examples = array_filter( array_map( static fn( array $group ): string => (string) $group['name'], array_slice( $groups, 0, 2 ) ) );
@@ -138,12 +180,15 @@ final class HS_Arena_Legendaries_Render {
 			$sorts .= '<option value="' . esc_attr( $key ) . '"' . selected( 'pick', $key, false ) . '>' . esc_html( $label ) . '</option>';
 		}
 		$count = count( $groups );
-		return '<div class="hs-alg-bar" data-controls hidden>'
+		// Shown from the first paint, so the list never jumps when the script arrives; without
+		// JavaScript a noscript style in the head (HS_Arena_Legendaries_Page::head) hides them.
+		return '<div class="hs-alg-bar" data-controls>'
 			. '<div class="hs-alg-classes" role="group" aria-label="Класс">' . $classes . '</div>'
 			. '<label class="hs-alg-search">' . self::SEARCH . '<span class="screen-reader-text">Найти карту</span>'
-			. '<input type="search" data-query placeholder="' . esc_attr( 'Найти карту' . ( array() === $examples ? '' : ': ' . implode( ', ', $examples ) ) ) . '" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>'
+			. '<input type="search" data-query placeholder="' . esc_attr( 'Найти карту' . ( array() === $examples ? '' : ': ' . implode( ', ', $examples ) ) ) . '" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-keyshortcuts="/">'
+			. '<button type="button" class="hs-alg-search__clear" data-clear hidden title="Очистить поиск">' . self::CLOSE . '<span class="screen-reader-text">Очистить поиск</span></button></label>'
 			. '</div>'
-			. '<div class="hs-alg-tools" data-controls hidden>'
+			. '<div class="hs-alg-tools" data-controls>'
 			. '<label class="hs-alg-sort"><span class="hs-alg-sort__label">Сортировка</span><select data-sort>' . $sorts . '</select></label>'
 			. '<span class="hs-alg-order" role="group" aria-label="Порядок">'
 			. '<button type="button" data-order="desc" aria-pressed="true" title="По убыванию">' . self::DOWN . '<span class="screen-reader-text">По убыванию</span></button>'
@@ -171,7 +216,7 @@ final class HS_Arena_Legendaries_Render {
 		$id      = (string) $group['id'];
 		$name    = (string) $group['name'];
 		$label   = '' !== $name ? $name : $id;
-		$loading = $eager ? '' : ' loading="lazy"';
+		$loading = $eager ? self::NOW : self::LATER;
 		$search  = array( $name );
 		$tiles   = '';
 		foreach ( $group['cards'] as $card ) {
@@ -179,12 +224,14 @@ final class HS_Arena_Legendaries_Render {
 			$tiles   .= '<li>' . self::tile( $card, $loading ) . '</li>';
 		}
 		$class = (string) $group['class'];
-		// Only the shown figures go to the script, in FIGURES order, for the whole Arena and each class.
-		$shown = array_map( static fn( array $bucket ): array => array_map( static fn( array $figure ) => $bucket[ $figure[1] ], array_values( self::FIGURES ) ), $group['stats'] );
+		// Only the shown figures go to the script, in FIGURES order, for the whole Arena and each class,
+		// as whole hundredths: floats would print as 94.700000000000003 with the server's precision.
+		$shown = array_map( static fn( array $bucket ): array => array_map( static fn( array $figure ): ?int => null === $bucket[ $figure[1] ] ? null : (int) round( $bucket[ $figure[1] ] * 100 ), array_values( self::FIGURES ) ), $group['stats'] );
 		return '<li class="hs-alg-group" data-class="' . esc_attr( $class ) . '" data-search="' . esc_attr( self::search_text( implode( ' ', $search ) ) ) . '" data-stats="' . esc_attr( (string) wp_json_encode( $shown ) ) . '">'
 			. '<article class="hs-alg-group__in" aria-labelledby="hs-alg-' . esc_attr( $id ) . '">'
 			. '<div class="hs-alg-group__body">'
-			. '<img class="hs-alg-group__art" src="' . esc_url( self::ART . rawurlencode( $id ) . '.jpg' ) . '" alt="" width="256" height="256" decoding="async"' . $loading . '>'
+			// Decorative backdrop: never ahead of the band art or the cards.
+			. '<img class="hs-alg-group__art" src="' . esc_url( self::ART . rawurlencode( $id ) . '.webp' ) . '" alt="" width="256" height="256" decoding="async" fetchpriority="low"' . $loading . '>'
 			. '<h2 class="screen-reader-text" id="hs-alg-' . esc_attr( $id ) . '">' . esc_html( $label ) . '</h2>'
 			. '<a class="hs-alg-group__card" href="' . esc_url( self::render( $id, 512 ) ) . '" data-hs-lightbox data-caption="' . esc_attr( $label ) . '">'
 			. '<img src="' . esc_url( self::render( $id, 256 ) ) . '" alt="' . esc_attr( $label . ( 'neutral' === $class ? '' : ', ' . HS_Arena_Legendaries_Data::CLASSES[ $class ] ) ) . '" width="256" height="388" decoding="async"' . $loading . '></a>'
@@ -193,6 +240,20 @@ final class HS_Arena_Legendaries_Render {
 			. '</div></div>'
 			. self::stats( $group['stats']['all'] )
 			. '</article></li>';
+	}
+
+	/** Where to go next on the Arena: the decks and the guides of the rubric. */
+	private static function more(): string {
+		$links    = array( array( home_url( '/arena-decks/' ), 'Колоды для Арены', 'сборки, которые дошли до 12 побед' ) );
+		$category = get_category_by_slug( 'arena-hearthstone' );
+		if ( $category instanceof WP_Term ) {
+			$links[] = array( (string) get_category_link( $category ), 'Гайды по Арене', 'как драфтить и играть забеги' );
+		}
+		$items = '';
+		foreach ( $links as list( $url, $title, $note ) ) {
+			$items .= '<li><a href="' . esc_url( $url ) . '">' . esc_html( $title ) . '</a><span>' . esc_html( $note ) . '</span></li>';
+		}
+		return '<nav class="hs-alg-more" aria-labelledby="hs-alg-more-title"><h2 class="hs-alg-more__title" id="hs-alg-more-title">Ещё по Арене</h2><ul>' . $items . '</ul></nav>';
 	}
 
 	/**
