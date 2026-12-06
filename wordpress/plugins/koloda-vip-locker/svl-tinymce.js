@@ -15,7 +15,6 @@
 
     var PLACEHOLDER = 'Закрытый текст — напишите или вставьте сюда';
     var OPEN = /^\s*\[vip_locker\b([^\]]*)\]\s*$/;
-    var ANY_TAG = /\[\/?vip_locker\b/;
     var CODE_OK = /^[\p{L}\p{N}_-]+$/u;
     var STYLE = '#svl-vip-dialog{width:min(860px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:1px solid #c3c4c7;border-radius:4px;box-shadow:0 8px 32px rgba(0,0,0,.25);color:#1d2327;font-size:14px}' +
         '#svl-vip-dialog::backdrop{background:rgba(0,0,0,.45)}' +
@@ -108,6 +107,24 @@
         return editor.dom.getParent(node, function (candidate) { return candidate.parentNode === body; });
     }
 
+    // The top-level block at a selection boundary. A boundary on the body itself (a selected gallery or
+    // embed view, the caret between blocks) is the block after it (start) or before it (end).
+    function blockAt(editor, container, offset, end) {
+        var body = editor.getBody();
+        if (container !== body) return topBlock(editor, container);
+        var children = body.childNodes;
+        return (end ? children[offset - 1] : children[offset] || children[children.length - 1]) || null;
+    }
+
+    // Lock tags in a text; an escaped [[vip_locker …]] (documentation) is not a tag.
+    function lockTags(text) {
+        var tags = [], match, re = /(\[?)\[(\/?)vip_locker\b([^\]]*)\](\]?)/g;
+        while ((match = re.exec(text))) {
+            if (!(match[1] && match[4])) tags.push({ closing: Boolean(match[2]), attrs: match[3] });
+        }
+        return tags;
+    }
+
     function paragraph(editor, text) {
         var node = editor.getDoc().createElement('p');
         node.textContent = text;
@@ -126,25 +143,27 @@
     // other content («[vip_locker]<br>текст», migrated articles) is reported as inline: the dialog must not
     // insert into it or wrap inside it, or WordPress would close it early and publish the rest.
     function lockAt(editor, container, offset) {
-        var start = topBlock(editor, container);
+        var start = blockAt(editor, container, offset, false);
         if (!start) return null;
         // The cursor on a lock's own opening line belongs to that lock, wherever it stands on the line;
         // a block that mixes a lock tag with text (other than a lone closing line) is never written into.
         var own = openingOf(start);
         if (own !== null) return { node: start, attrs: attributes(own) };
         var whole = start.textContent || '';
-        if (ANY_TAG.test(whole) && !/^\s*\[\/vip_locker\]\s*$/.test(whole)) return { inline: true };
-        var head = editor.getDoc().createRange();
-        head.setStart(start, 0);
-        head.setEnd(container, offset);
+        if (lockTags(whole).length && !/^\s*\[\/vip_locker\]\s*$/.test(whole)) return { inline: true };
+        var text = '';
+        if (container !== editor.getBody()) {
+            var head = editor.getDoc().createRange();
+            head.setStart(start, 0);
+            head.setEnd(container, offset);
+            text = head.toString();
+        }
         var node = start;
-        var text = head.toString();
         while (node) {
-            var tags = [], match, re = /\[(\/?)vip_locker\b([^\]]*)\]/g;
-            while ((match = re.exec(text))) tags.push(match);
+            var tags = lockTags(text);
             for (var i = tags.length - 1; i >= 0; i--) {
-                if (tags[i][1]) return null;
-                if (/\/\s*$/.test(tags[i][2])) continue;
+                if (tags[i].closing) return null;
+                if (/\/\s*$/.test(tags[i].attrs)) continue;
                 var own = openingOf(node);
                 return own !== null ? { node: node, attrs: attributes(own) } : { inline: true };
             }
@@ -158,8 +177,8 @@
     // next block (Shift+Down, triple click) does not take that block.
     function selectedBlocks(editor) {
         var range = editor.selection.getRng();
-        var first = topBlock(editor, range.startContainer);
-        var last = topBlock(editor, range.endContainer);
+        var first = blockAt(editor, range.startContainer, range.startOffset, false);
+        var last = blockAt(editor, range.endContainer, range.endOffset, true);
         if (!first || !last) return null;
         var empty = function (piece) { return !piece.toString() && !piece.cloneContents().querySelector('img'); };
         if (last !== first) {
@@ -179,7 +198,7 @@
         for (var node = first; node; node = node.nextSibling) {
             text += node.textContent || '';
             images += node.nodeName === 'IMG' ? 1 : (node.querySelectorAll ? node.querySelectorAll('img').length : 0);
-            touchesLock = touchesLock || ANY_TAG.test(node.textContent || '');
+            touchesLock = touchesLock || lockTags(node.textContent || '').length > 0;
             count++;
             if (node === last) break;
         }
@@ -358,7 +377,8 @@
                 return;
             }
             var placeholder = paragraph(editor, PLACEHOLDER);
-            var block = topBlock(editor, editor.selection.getStart());
+            // The block found when the dialog opened: detection and insertion use the same place.
+            var block = current.anchor && current.anchor.parentNode === editor.getBody() ? current.anchor : null;
             if (block) {
                 editor.dom.insertAfter(close, block);
                 block.parentNode.insertBefore(placeholder, close);
@@ -386,7 +406,7 @@
         var lock = state && !inline ? state : null;
         var blocks = state || editor.selection.isCollapsed() ? null : selectedBlocks(editor);
         // Shift+Up from below a lock: the selection starts on its closing line, the wrap starts after it.
-        if (!state && blocks && blocks.first !== topBlock(editor, range.startContainer)) {
+        if (!state && blocks && blocks.first !== blockAt(editor, range.startContainer, range.startOffset, false)) {
             state = lockAt(editor, blocks.first, 0);
             inline = Boolean(state && state.inline);
             lock = null;
@@ -397,7 +417,7 @@
             theme: lock ? attribute(attrs, 'theme') || '' : '',
             teaser: lock ? attribute(attrs, 'teaser') || '' : ''
         };
-        session = { editor: editor, lock: lock, inline: inline, blocks: blocks, refused: inline || Boolean(state && !lock) || Boolean(blocks && blocks.touchesLock), initial: initial, bookmark: editor.selection.getBookmark(2, true) };
+        session = { editor: editor, anchor: blockAt(editor, range.startContainer, range.startOffset, false), lock: lock, inline: inline, blocks: blocks, refused: inline || Boolean(state && !lock) || Boolean(blocks && blocks.touchesLock), initial: initial, bookmark: editor.selection.getBookmark(2, true) };
 
         // Themes: the plugin's list, plus a theme an existing lock uses that the list no longer has.
         ui.theme.textContent = '';

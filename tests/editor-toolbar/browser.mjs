@@ -614,6 +614,29 @@ for (const width of [390, 1440]) {
   await vip.getByRole('button', { name: 'Отмена', exact: true }).click();
   await vip.waitFor({ state: 'detached' });
 
+  // A gallery view (non-editable) selected inside a lock puts the selection on the body itself; the caret
+  // can sit on the body between blocks too. Both belong to the lock: the dialog edits it, nothing is inserted.
+  await page.evaluate(() => window.tinymce.get('content').setContent('<p>[vip_locker code="x1"]</p><p>Secret A</p><p>[gallery ids="1"]</p><p>Secret B</p><p>[/vip_locker]</p>'));
+  await page.waitForFunction(() => window.tinymce.get('content').getBody().querySelector('.wpview'), null, { timeout: 15000 });
+  for (const mode of ['view', 'body-caret']) {
+    const untouched = await content();
+    await page.evaluate(selection => {
+      const editor = window.tinymce.get('content');
+      const body = editor.getBody();
+      const index = [...body.childNodes].indexOf(body.querySelector('.wpview'));
+      const range = editor.getDoc().createRange();
+      range.setStart(body, selection === 'view' ? index : 2);
+      if (selection === 'view') range.setEnd(body, index + 1); else range.collapse(true);
+      editor.selection.setRng(range);
+    }, mode);
+    await vipButton.click();
+    await vip.waitFor();
+    assert.equal((await vip.locator('#svl-vip-title').textContent()).trim(), 'VIP-замок: изменить', `${mode}: the position inside the lock is recognised`);
+    await vip.getByRole('button', { name: 'Отмена', exact: true }).click();
+    await vip.waitFor({ state: 'detached' });
+    assert.equal(await content(), untouched, `${mode}: the article is unchanged`);
+  }
+
   // An empty lock from a table cell goes after the table and keeps it.
   await setup('<table><tbody><tr><td></td></tr></tbody></table>', 'table-cell');
   await vipButton.click();
