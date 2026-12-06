@@ -661,11 +661,6 @@ class HS_Decks_Manager {
     }
 
     /**
-     * Строка колоды для вида «Список»: класс, название, пыль, винрейт, игры,
-     * стример, кнопка копирования, портреты карт с подсказкой и кривая маны.
-     * В виде «Картинки» строка скрыта CSS, её портреты не загружаются.
-     */
-    /**
      * When the deck reached the feed (its publish time, site time zone): visible text
      * and a <time> element with the exact moment for machines and screen readers.
      *
@@ -694,6 +689,11 @@ class HS_Decks_Manager {
         return array('html' => $html, 'text' => $text);
     }
 
+    /**
+     * Строка колоды для вида «Список»: класс, название, пыль, винрейт, игры,
+     * стример, время добавления, кнопка копирования, портреты карт с подсказкой и кривая маны.
+     * В виде «Картинки» строка скрыта CSS, её портреты не загружаются.
+     */
     private function render_deck_list_row(array $deck) {
         $list = $this->get_deck_list_cards($deck['deck_code']);
         $title_html = $deck['permalink'] !== ''
@@ -2333,7 +2333,22 @@ class HS_Decks_Manager {
         }
 
         $term = get_term_by('name', $raw, $taxonomy);
-        return $term && !is_wp_error($term) ? (string) $term->slug : $slug;
+        if ($term && !is_wp_error($term)) {
+            return (string) $term->slug;
+        }
+
+        // An archetype merged into its Russian twin: old filter links keep working.
+        if ($taxonomy === 'deck_archetype' && $slug !== '' && class_exists('Unified_HS_Archetype_Translations')) {
+            $redirects = get_option(Unified_HS_Archetype_Translations::REDIRECTS_OPTION, array());
+            if (is_array($redirects) && !empty($redirects[$slug])) {
+                $target = get_term((int) $redirects[$slug], $taxonomy);
+                if ($target instanceof WP_Term) {
+                    return (string) $target->slug;
+                }
+            }
+        }
+
+        return $slug;
     }
 
     /**

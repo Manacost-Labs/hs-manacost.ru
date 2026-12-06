@@ -22,6 +22,8 @@ class Unified_HS_Archetype_Translations {
     const CRON_HOOK = 'unified_hs_refresh_archetype_dictionary';
     const TAXONOMY = 'deck_archetype';
     const KEY_META = '_hs_archetype_key';
+    const NAME_EN_META = '_hs_archetype_name_en';
+    const LOCK_OPTION = 'unified_hs_archetype_migration_lock';
     const SOURCE_META = '_hs_english_title_source';
     const STATUS_META = '_hs_english_title_status';
     const TRANSLATED_META = '_hs_english_title_translated_at';
@@ -245,12 +247,13 @@ class Unified_HS_Archetype_Translations {
             return;
         }
 
+        $title = html_entity_decode((string) $post->post_title, ENT_QUOTES, 'UTF-8');
         foreach (self::$pending_sources as $index => $pending) {
-            if ($pending['title'] !== $post->post_title) {
+            if (html_entity_decode($pending['title'], ENT_QUOTES, 'UTF-8') !== $title) {
                 continue;
             }
             unset(self::$pending_sources[$index]);
-            update_post_meta($post_id, self::SOURCE_META, $pending['source']);
+            update_post_meta($post_id, self::SOURCE_META, html_entity_decode($pending['source'], ENT_QUOTES, 'UTF-8'));
             update_post_meta($post_id, self::STATUS_META, 'resolved');
             update_post_meta($post_id, self::TRANSLATED_META, current_time('mysql'));
             return;
@@ -261,9 +264,12 @@ class Unified_HS_Archetype_Translations {
 
     /**
      * Groups English archetype terms with the existing terms of their Russian name.
+     * A group is a conflict when its English names are different archetypes that the
+     * dictionary happens to label alike (not just spellings of one archetype); such
+     * groups are only reported, never merged automatically.
      *
      * @param array<string,string> $map English term name => Russian name.
-     * @return array<string,array{name:string,term_ids:int[]}> Normalized Russian name => group.
+     * @return array<string,array{name:string,term_ids:int[],english:string[],conflict:bool}>
      */
     public static function plan_term_groups(array $map) {
         $terms = get_terms(array('taxonomy' => self::TAXONOMY, 'hide_empty' => false));
@@ -299,29 +305,35 @@ class Unified_HS_Archetype_Translations {
                 $groups[$group_key] = array(
                     'name' => $russian,
                     'term_ids' => $by_label[$group_key] ?? array(),
+                    'english' => array(),
                 );
             }
             $groups[$group_key]['term_ids'][] = (int) $term->term_id;
+            $groups[$group_key]['english'][] = $name;
         }
 
         foreach ($groups as $group_key => $group) {
             $groups[$group_key]['term_ids'] = array_values(array_unique($group['term_ids']));
+            $groups[$group_key]['english'] = array_values(array_unique($group['english']));
+            $groups[$group_key]['conflict'] = count(array_unique(array_map(array(__CLASS__, 'variant_key'), $group['english']))) > 1;
         }
 
         return $groups;
     }
 
     /**
-     * Leaves exactly one term named $russian: the term already named so with the most
-     * decks, otherwise the busiest term. Decks, English keys and the image of the other
-     * terms move to it; their slugs redirect to it.
+     * Leaves exactly one term named $russian. The busiest term survives (its URL is the
+     * most established) and takes the Russian name; decks, English keys and names, and
+     * the meta of the other terms move to it, and their slugs redirect to it. Each
+     * merged term is fully recorded (redirect, keys) before it is deleted.
      *
-     * @param int[]  $term_ids Terms of one archetype.
-     * @param string $russian  Russian name.
-     * @param bool   $dry_run  Only report the plan.
+     * @param int[]  $term_ids       Terms of one archetype.
+     * @param string $russian        Russian name.
+     * @param bool   $dry_run        Only report the plan.
+     * @param bool   $allow_distinct Merge English names that are different archetypes (explicit approval only).
      * @return array Summary: canonical term, renamed flag, merged terms and moved decks.
      */
-    public static function apply_term_group(array $term_ids, $russian, $dry_run = false) {
+    public static function apply_term_group(array $term_ids, $russian, $dry_run = false, $allow_distinct = false) {
         $russian = self::clean_label((string) $russian);
         if (!self::has_cyrillic($russian)) {
             return array('error' => 'not a Russian name');
@@ -338,51 +350,62 @@ class Unified_HS_Archetype_Translations {
             return array('error' => 'no terms');
         }
 
+        $variants = array();
+        foreach ($terms as $term) {
+            $name = html_entity_decode($term->name, ENT_QUOTES, 'UTF-8');
+            if (self::looks_english($name)) {
+                $variants[self::variant_key($name)] = true;
+            }
+        }
+        if (count($variants) > 1 && !$allow_distinct) {
+            return array('error' => 'different archetypes share the Russian name; merge needs approval');
+        }
+
         $russian_key = self::label_key($russian);
         usort($terms, static function ($a, $b) use ($russian_key) {
+            if ((int) $a->count !== (int) $b->count) {
+                return (int) $b->count - (int) $a->count;
+            }
             $a_named = self::label_key($a->name) === $russian_key ? 1 : 0;
             $b_named = self::label_key($b->name) === $russian_key ? 1 : 0;
             if ($a_named !== $b_named) {
                 return $b_named - $a_named;
             }
-            if ((int) $a->count !== (int) $b->count) {
-                return (int) $b->count - (int) $a->count;
-            }
             return (int) $a->term_id - (int) $b->term_id;
         });
 
         $canonical = array_shift($terms);
+        $canonical_name = html_entity_decode($canonical->name, ENT_QUOTES, 'UTF-8');
         $summary = array(
             'canonical' => (int) $canonical->term_id,
             'slug' => $canonical->slug,
+            'from' => $canonical_name,
             'name' => $russian,
-            'renamed' => html_entity_decode($canonical->name, ENT_QUOTES, 'UTF-8') !== $russian,
+            'renamed' => $canonical_name !== $russian,
             'merged' => array(),
             'moved' => 0,
         );
         foreach ($terms as $term) {
-            $summary['merged'][] = array('term_id' => (int) $term->term_id, 'slug' => $term->slug, 'name' => $term->name);
+            $summary['merged'][] = array('term_id' => (int) $term->term_id, 'slug' => $term->slug, 'name' => $term->name, 'count' => (int) $term->count);
         }
         if ($dry_run) {
             return $summary;
         }
 
         if ($summary['renamed']) {
+            if (self::looks_english($canonical_name)) {
+                self::add_term_meta_once($canonical->term_id, self::NAME_EN_META, $canonical_name);
+            }
             $updated = wp_update_term($canonical->term_id, self::TAXONOMY, array('name' => wp_slash($russian), 'slug' => $canonical->slug));
             if (is_wp_error($updated)) {
                 return array('error' => $updated->get_error_message()) + $summary;
             }
         }
-
-        $keys = self::term_keys($canonical->term_id);
         if (class_exists('Unified_HS_Archetype_Detector')) {
-            $keys[] = Unified_HS_Archetype_Detector::normalize_title($russian);
+            self::add_term_meta_once($canonical->term_id, self::KEY_META, Unified_HS_Archetype_Detector::normalize_title($russian));
         }
 
-        $redirects = get_option(self::REDIRECTS_OPTION, array());
-        $redirects = is_array($redirects) ? $redirects : array();
         $canonical_description = trim((string) $canonical->description);
-
         foreach ($terms as $term) {
             $object_ids = get_objects_in_term($term->term_id, self::TAXONOMY);
             foreach (is_wp_error($object_ids) ? array() : $object_ids as $object_id) {
@@ -391,47 +414,48 @@ class Unified_HS_Archetype_Translations {
                 $summary['moved']++;
             }
 
-            $keys = array_merge($keys, self::term_keys($term->term_id));
-            $image_id = get_term_meta($term->term_id, '_hs_archetype_image_id', true);
-            if ($image_id && !get_term_meta($canonical->term_id, '_hs_archetype_image_id', true)) {
-                update_term_meta($canonical->term_id, '_hs_archetype_image_id', $image_id);
+            $name = html_entity_decode($term->name, ENT_QUOTES, 'UTF-8');
+            if (self::looks_english($name)) {
+                self::add_term_meta_once($canonical->term_id, self::NAME_EN_META, $name);
+            }
+            foreach (get_term_meta($term->term_id) as $meta_key => $values) {
+                if ($meta_key === self::KEY_META || $meta_key === self::NAME_EN_META) {
+                    foreach ((array) $values as $value) {
+                        self::add_term_meta_once($canonical->term_id, $meta_key, maybe_unserialize($value));
+                    }
+                } elseif (!metadata_exists('term', $canonical->term_id, $meta_key)) {
+                    foreach ((array) $values as $value) {
+                        add_term_meta($canonical->term_id, $meta_key, maybe_unserialize($value));
+                    }
+                }
             }
             if ($canonical_description === '' && trim((string) $term->description) !== '') {
                 $canonical_description = trim((string) $term->description);
                 wp_update_term($canonical->term_id, self::TAXONOMY, array('description' => wp_slash($canonical_description)));
             }
 
-            $redirects[$term->slug] = (int) $canonical->term_id;
-            foreach ($redirects as $slug => $target) {
-                if ((int) $target === (int) $term->term_id) {
-                    $redirects[$slug] = (int) $canonical->term_id;
-                }
-            }
+            self::record_redirect($term, (int) $canonical->term_id, $canonical->slug);
             wp_delete_term($term->term_id, self::TAXONOMY);
         }
 
-        $existing_keys = self::term_keys($canonical->term_id);
-        foreach (array_unique(array_filter($keys)) as $key) {
-            if (!in_array($key, $existing_keys, true)) {
-                add_term_meta($canonical->term_id, self::KEY_META, $key);
-            }
-        }
-
-        unset($redirects[$canonical->slug]);
-        update_option(self::REDIRECTS_OPTION, $redirects, false);
         clean_term_cache(array((int) $canonical->term_id), self::TAXONOMY);
-        update_option('hs_decks_cache_version', (int) get_option('hs_decks_cache_version', 1) + 1, false);
+        self::bump_cache_version();
 
         return $summary;
     }
 
     /**
-     * Gives the English archetype terms of a deck their Russian names. Used when a
-     * deck title is translated after the insert.
+     * Cron path: gives a deck's English archetype terms their Russian names. Rename
+     * only: when another term already has that name the term is left for the
+     * reviewed migration, nothing is merged or deleted here.
      *
      * @param array<string,string> $translations English name => Russian name.
+     * @return int Renamed terms.
      */
     public static function translate_deck_terms($post_id, array $translations) {
+        if (self::migration_running()) {
+            return 0;
+        }
         $terms = get_the_terms($post_id, self::TAXONOMY);
         if (!$terms || is_wp_error($terms)) {
             return 0;
@@ -444,26 +468,115 @@ class Unified_HS_Archetype_Translations {
                 continue;
             }
             $russian = $translations[$name] ?? self::lookup($name);
-            if ($russian === '') {
+            if ($russian === '' || self::label_taken($russian, (int) $term->term_id)) {
                 continue;
             }
-            $group = self::plan_term_groups(array($name => $russian));
-            $group = reset($group);
-            if (!$group) {
+            self::add_term_meta_once($term->term_id, self::NAME_EN_META, $name);
+            $updated = wp_update_term($term->term_id, self::TAXONOMY, array('name' => wp_slash($russian), 'slug' => $term->slug));
+            if (is_wp_error($updated)) {
                 continue;
             }
-            $result = self::apply_term_group($group['term_ids'], $group['name']);
-            if (empty($result['error'])) {
-                $changed++;
+            if (class_exists('Unified_HS_Archetype_Detector')) {
+                self::add_term_meta_once($term->term_id, self::KEY_META, Unified_HS_Archetype_Detector::normalize_title($russian));
             }
+            $changed++;
+        }
+        if ($changed) {
+            self::bump_cache_version();
         }
 
         return $changed;
     }
 
-    /** English names kept on a term (its detector keys) for HearthPulse lookups. */
+    /** Marks the reviewed migration as running (the cron then leaves terms alone). */
+    public static function set_migration_lock($running) {
+        if ($running) {
+            update_option(self::LOCK_OPTION, time() + 2 * HOUR_IN_SECONDS, false);
+        } else {
+            delete_option(self::LOCK_OPTION);
+        }
+    }
+
+    private static function migration_running() {
+        return (int) get_option(self::LOCK_OPTION, 0) > time();
+    }
+
+    private static function label_taken($russian, $except_term_id) {
+        $key = self::label_key($russian);
+        $terms = get_terms(array('taxonomy' => self::TAXONOMY, 'hide_empty' => false));
+        foreach (is_wp_error($terms) ? array() : $terms as $term) {
+            if ((int) $term->term_id !== $except_term_id && self::label_key($term->name) === $key) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Saves the redirect of a removed slug right away and re-points chains to it. */
+    private static function record_redirect(WP_Term $term, $target_id, $target_slug) {
+        $redirects = get_option(self::REDIRECTS_OPTION, array());
+        $redirects = is_array($redirects) ? $redirects : array();
+        foreach ($redirects as $slug => $target) {
+            if ((int) $target === (int) $term->term_id) {
+                $redirects[$slug] = $target_id;
+            }
+        }
+        $redirects[$term->slug] = $target_id;
+        unset($redirects[$target_slug]);
+        update_option(self::REDIRECTS_OPTION, $redirects, false);
+    }
+
+    private static function add_term_meta_once($term_id, $meta_key, $value) {
+        if ($value === '' || $value === null) {
+            return;
+        }
+        $existing = get_term_meta((int) $term_id, $meta_key, false);
+        if (!in_array($value, is_array($existing) ? $existing : array(), true)) {
+            add_term_meta((int) $term_id, $meta_key, $value);
+        }
+    }
+
+    private static function bump_cache_version() {
+        update_option('hs_decks_cache_version', (int) get_option('hs_decks_cache_version', 1) + 1, false);
+    }
+
+    /**
+     * Key under which spellings of one archetype coincide: case, apostrophes,
+     * DH/DK, XL = Renathal, HL = Reno = Highlander, Harold = Herald, Hand Buff,
+     * rune letters (UUB, BBU…), "-lock" = Warlock and word order.
+     */
+    public static function variant_key($name) {
+        $key = str_replace("'", '', self::key($name));
+        $key = ' ' . trim((string) preg_replace('/[^a-z0-9]+/', ' ', $key)) . ' ';
+        $key = str_replace(array(' demon hunter ', ' death knight ', ' hand buff '), array(' dh ', ' dk ', ' handbuff '), $key);
+        $aliases = array('renathal' => 'xl', 'reno' => 'hl', 'highlander' => 'hl', 'higlander' => 'hl', 'harold' => 'herald', 'std' => '');
+        $tokens = array();
+        foreach (preg_split('/\s+/', trim($key)) as $token) {
+            if ($token === '' || preg_match('/^[bfu]{2,3}$/', $token)) {
+                continue;
+            }
+            if ($token !== 'warlock' && strlen($token) > 4 && substr($token, -4) === 'lock') {
+                $tokens[] = substr($token, 0, -4);
+                $tokens[] = 'warlock';
+                continue;
+            }
+            $token = $aliases[$token] ?? $token;
+            if ($token !== '') {
+                $tokens[] = $token;
+            }
+        }
+        $tokens = array_values(array_unique($tokens));
+        sort($tokens);
+
+        return implode(' ', $tokens);
+    }
+
+    /** English names kept on a term (original names, then detector keys) for HearthPulse lookups. */
     public static function english_names_for_term($term_id) {
-        return array_values(array_filter(self::term_keys($term_id), array(__CLASS__, 'looks_english')));
+        $names = get_term_meta((int) $term_id, self::NAME_EN_META, false);
+        $names = array_merge(is_array($names) ? array_map('strval', $names) : array(), self::term_keys($term_id));
+
+        return array_values(array_unique(array_filter($names, array(__CLASS__, 'looks_english'))));
     }
 
     private static function term_keys($term_id) {

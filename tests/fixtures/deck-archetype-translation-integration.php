@@ -17,6 +17,9 @@ $at_dictionary = array(
     'Mill Rogue' => 'Милл Разбойник',
     'raza dh' => 'Раза Охотник на демонов',
     'Token Demon Hunter' => 'Токен Охотник на демонов',
+    'Egg Priest' => 'Кхелос Жрец',
+    'Fatigue Warlock' => 'Фатиг Чернокнижник',
+    'Insanity Warlock' => 'Фатиг Чернокнижник',
 );
 for ($at_i = 0; $at_i < 60; $at_i++) {
     $at_dictionary['Filler Archetype ' . $at_i] = 'Заполнитель ' . $at_i;
@@ -24,6 +27,7 @@ for ($at_i = 0; $at_i < 60; $at_i++) {
 $at_batch = array(
     'Blaze Warrior' => array('Пылающий Воин', 'auto'),
     'Hooktusk Rogue' => array('Hooktusk Разбойник', 'auto'),
+    'Burn Rogue' => array('Агро Разбойник', 'auto'),
 );
 $at_http = array('dictionary' => 0, 'batch' => 0, 'mode' => 'ok');
 $at_stub = function ($preempt, $args, $url) use (&$at_dictionary, &$at_batch, &$at_http) {
@@ -120,15 +124,31 @@ hs_integration_assert(
     'translate_names must use the dictionary, then accept only complete automatic labels'
 );
 
-// --- New decks ----------------------------------------------------------------
+// --- Spelling variants -------------------------------------------------------------
+$at_same = static function ($a, $b) {
+    return Unified_HS_Archetype_Translations::variant_key($a) === Unified_HS_Archetype_Translations::variant_key($b);
+};
+hs_integration_assert($at_same('UUB Egg Death Knight', 'BUU Egg DK'), 'rune letters and DK spelling must be one archetype');
+hs_integration_assert($at_same('Zoolock', 'Zoo Warlock') && $at_same("Zee C'Thun Shaman", 'C’Thun Zee Shaman'), 'fused -lock and word order must be one archetype');
+hs_integration_assert($at_same('Renathal Reno Druid', 'XL HL Druid') && $at_same('Harold Warlock', 'Herald Warlock'), 'XL/HL/Herald spellings must be one archetype');
+hs_integration_assert(!$at_same('Fatigue Warlock', 'Insanity Warlock') && !$at_same('Seed Warlock', 'Renathal Seed Warlock'), 'different archetypes must stay apart');
+
+// --- New decks ----------------------------------------------------------------------
+$at_mill_term = $at_term('Mill Rogue', 'at-mill-rogue');
+$at_mill_old = $at_new_deck('Старый милл', 'at-mill-rogue');
 $at_mill = $at_new_deck('Mill Rogue');
 $at_mill_post = get_post($at_mill);
 hs_integration_assert($at_mill_post->post_title === 'Милл Разбойник', 'new deck title must be translated before the insert');
 hs_integration_assert(strpos($at_mill_post->post_name, 'mill-rogue') === 0, 'new deck slug must stay Latin');
 hs_integration_assert(get_post_meta($at_mill, '_hs_english_title_source', true) === 'Mill Rogue', 'English original must be kept');
 hs_integration_assert(get_post_meta($at_mill, '_hs_english_title_status', true) === 'resolved', 'translated deck must not wait in the monitor');
-$at_mill_terms = wp_get_object_terms($at_mill, 'deck_archetype', array('fields' => 'names'));
-hs_integration_assert($at_mill_terms === array('Милл Разбойник'), 'detector must name the archetype after the Russian title');
+hs_integration_assert(
+    wp_get_object_terms($at_mill, 'deck_archetype', array('fields' => 'ids')) === array($at_mill_term),
+    'a translated new deck must join the archetype of its English name, not create a Russian twin'
+);
+
+$at_egg = $at_new_deck('Egg Priest');
+hs_integration_assert(wp_get_object_terms($at_egg, 'deck_archetype', array('fields' => 'names')) === array('Кхелос Жрец'), 'without an English archetype the detector must use the Russian title');
 
 wp_update_post(array('ID' => $at_mill, 'post_title' => 'Mill Rogue'));
 hs_integration_assert(get_post_field('post_title', $at_mill) === 'Mill Rogue', 'editing an existing deck must not translate its title');
@@ -139,11 +159,21 @@ hs_integration_assert(get_post_field('post_title', $at_blaze) === 'Blaze Warrior
 hs_integration_assert(get_post_meta($at_blaze, '_hs_english_title_status', true) === 'open', 'an untranslated deck must wait in the monitor');
 hs_integration_assert((bool) wp_next_scheduled(Unified_HS_English_Title_Monitor::CRON_HOOK . '_soon'), 'an untranslated new deck must schedule a quick check');
 $at_hook = $at_new_deck('Hooktusk Rogue');
+$at_agro_term = $at_term('Агро Разбойник', 'at-agro-razbojnik');
+$at_burn = $at_new_deck('Burn Rogue');
+$at_burn_term = wp_get_object_terms($at_burn, 'deck_archetype');
+$at_draft = wp_insert_post(array('post_type' => 'hs_deck', 'post_status' => 'draft', 'post_title' => 'Blaze Warrior'), true);
+$at_cleanup_posts[] = $at_draft;
 
-// --- Monitor: titles and terms through the batch endpoint -------------------------
+// --- Monitor: titles through the batch endpoint, archetypes rename-only ---------------
 $at_blaze_slug = get_post_field('post_name', $at_blaze);
 $at_blaze_term = wp_get_object_terms($at_blaze, 'deck_archetype');
 hs_integration_assert(count($at_blaze_term) === 1 && $at_blaze_term[0]->name === 'Blaze Warrior', 'detector must create the English archetype');
+
+Unified_HS_Archetype_Translations::set_migration_lock(true);
+hs_integration_assert(Unified_HS_Archetype_Translations::translate_deck_terms($at_blaze, array('Blaze Warrior' => 'Пылающий Воин')) === 0, 'the cron must leave archetypes alone while the migration runs');
+Unified_HS_Archetype_Translations::set_migration_lock(false);
+
 Unified_HS_English_Title_Monitor::run_hourly_check();
 clean_post_cache($at_blaze);
 hs_integration_assert(get_post_field('post_title', $at_blaze) === 'Пылающий Воин', 'monitor must translate the title via the batch endpoint');
@@ -151,67 +181,89 @@ hs_integration_assert(get_post_field('post_name', $at_blaze) === $at_blaze_slug,
 hs_integration_assert(get_post_meta($at_blaze, '_hs_english_title_status', true) === 'resolved', 'translated deck must be resolved');
 $at_term_after = get_term($at_blaze_term[0]->term_id, 'deck_archetype');
 hs_integration_assert($at_term_after && $at_term_after->name === 'Пылающий Воин' && $at_term_after->slug === $at_blaze_term[0]->slug, 'monitor must rename the English archetype and keep its slug');
+hs_integration_assert(in_array('Blaze Warrior', get_term_meta($at_blaze_term[0]->term_id, '_hs_archetype_name_en', false), true), 'renamed archetype must keep its English name');
 hs_integration_assert(get_post_field('post_title', $at_hook) === 'Hooktusk Rogue', 'partial automatic labels must not be applied');
 hs_integration_assert(get_post_meta($at_hook, '_hs_english_title_status', true) === 'open', 'untranslated deck must stay in the monitor');
+hs_integration_assert(get_post_field('post_title', $at_burn) === 'Агро Разбойник', 'monitor must translate a title whose archetype name is taken');
+$at_burn_after = get_term($at_burn_term[0]->term_id, 'deck_archetype');
+hs_integration_assert(
+    $at_burn_after && $at_burn_after->name === 'Burn Rogue' && get_term($at_agro_term, 'deck_archetype') instanceof WP_Term,
+    'the cron must not rename into a taken name and must never merge or delete archetypes'
+);
+hs_integration_assert(get_post_field('post_title', $at_draft) === 'Blaze Warrior', 'the automatic run must not touch drafts');
 
-// --- Term groups: rename, merge, redirects ------------------------------------------
+// --- Term groups: merge spellings, keep the busiest URL, redirects --------------------
 $at_raza_dh = $at_term('Raza DH', 'at-raza-dh');
 $at_raza_long = $at_term('Raza Demon Hunter', 'at-raza-demon-hunter');
 $at_raza_ru = $at_term('Раза Охотник на демонов', 'at-raza-ohotnik');
-$at_token_short = $at_term('Token DH', 'at-token-dh');
-$at_token_long = $at_term('Token Demon Hunter', 'at-token-demon-hunter');
 $at_raza_decks = array($at_new_deck('Раза 1', 'at-raza-dh'), $at_new_deck('Раза 2', 'at-raza-dh'), $at_new_deck('Раза 3', 'at-raza-demon-hunter'), $at_new_deck('Раза 4', 'at-raza-ohotnik'));
-$at_token_decks = array($at_new_deck('Токен 1', 'at-token-dh'), $at_new_deck('Токен 2', 'at-token-demon-hunter'), $at_new_deck('Токен 3', 'at-token-demon-hunter'));
 update_post_meta($at_raza_decks[0], '_hs_english_title_source', 'Raza DH');
+update_term_meta($at_raza_ru, '_hs_archetype_image_id', 777);
+$at_fatigue = $at_term('Fatigue Warlock', 'at-fatigue-warlock');
+$at_insanity = $at_term('Insanity Warlock', 'at-insanity-warlock');
+$at_new_deck('Фатиг 1', 'at-fatigue-warlock');
+$at_new_deck('Фатиг 2', 'at-insanity-warlock');
 
 $at_groups = Unified_HS_Archetype_Translations::plan_term_groups(array(
     'Raza DH' => 'Раза Охотник на демонов',
     'Raza Demon Hunter' => 'Раза Охотник на демонов',
-    'Token DH' => 'Токен Охотник на демонов',
-    'Token Demon Hunter' => 'Токен Охотник на демонов',
+    'Fatigue Warlock' => 'Фатиг Чернокнижник',
+    'Insanity Warlock' => 'Фатиг Чернокнижник',
 ));
 $at_raza_group = $at_groups[Unified_HS_Archetype_Translations::label_key('Раза Охотник на демонов')] ?? null;
-hs_integration_assert($at_raza_group && count(array_intersect($at_raza_group['term_ids'], array($at_raza_dh, $at_raza_long, $at_raza_ru))) === 3, 'plan must group English terms with the existing Russian term');
+hs_integration_assert($at_raza_group && !$at_raza_group['conflict'] && count(array_intersect($at_raza_group['term_ids'], array($at_raza_dh, $at_raza_long, $at_raza_ru))) === 3, 'spellings of one archetype must form one mergeable group with the Russian term');
+$at_fatigue_group = $at_groups[Unified_HS_Archetype_Translations::label_key('Фатиг Чернокнижник')] ?? null;
+hs_integration_assert($at_fatigue_group && $at_fatigue_group['conflict'], 'different archetypes with one Russian name must be reported as a conflict');
+$at_refused = Unified_HS_Archetype_Translations::apply_term_group($at_fatigue_group['term_ids'], $at_fatigue_group['name']);
+hs_integration_assert(!empty($at_refused['error']) && get_term($at_fatigue, 'deck_archetype') && get_term($at_insanity, 'deck_archetype'), 'a conflict group must not be merged without approval');
 
 $at_dry = Unified_HS_Archetype_Translations::apply_term_group($at_raza_group['term_ids'], $at_raza_group['name'], true);
-hs_integration_assert($at_dry['canonical'] === $at_raza_ru && get_term($at_raza_dh, 'deck_archetype') instanceof WP_Term, 'dry run must pick the Russian term and change nothing');
+hs_integration_assert($at_dry['canonical'] === $at_raza_dh && get_term($at_raza_ru, 'deck_archetype') instanceof WP_Term, 'dry run must pick the busiest term and change nothing');
 
 $at_result = Unified_HS_Archetype_Translations::apply_term_group($at_raza_group['term_ids'], $at_raza_group['name']);
-hs_integration_assert(empty($at_result['error']) && $at_result['canonical'] === $at_raza_ru && $at_result['moved'] === 3, 'merge into the Russian term failed');
-hs_integration_assert(get_term($at_raza_dh, 'deck_archetype') === null && get_term($at_raza_long, 'deck_archetype') === null, 'merged English terms must be deleted');
+$at_canonical = get_term($at_raza_dh, 'deck_archetype');
+hs_integration_assert(empty($at_result['error']) && $at_result['moved'] === 2, 'merge failed');
+hs_integration_assert($at_canonical->name === 'Раза Охотник на демонов' && $at_canonical->slug === 'at-raza-dh' && (int) $at_canonical->count === 4, 'the busiest term must take the Russian name, keep its slug and count every deck');
+hs_integration_assert(get_term($at_raza_long, 'deck_archetype') === null && get_term($at_raza_ru, 'deck_archetype') === null, 'merged terms must be deleted');
 foreach ($at_raza_decks as $at_deck) {
-    hs_integration_assert(wp_get_object_terms($at_deck, 'deck_archetype', array('fields' => 'ids')) === array($at_raza_ru), 'every deck must end up in the Russian archetype');
+    hs_integration_assert(wp_get_object_terms($at_deck, 'deck_archetype', array('fields' => 'ids')) === array($at_raza_dh), 'every deck must end up in the surviving archetype');
 }
-$at_keys = get_term_meta($at_raza_ru, '_hs_archetype_key', false);
-hs_integration_assert(in_array('raza dh', $at_keys, true) && in_array('raza demon hunter', $at_keys, true), 'English keys must move to the Russian archetype');
+$at_keys = get_term_meta($at_raza_dh, '_hs_archetype_key', false);
+hs_integration_assert(in_array('raza dh', $at_keys, true) && in_array('raza demon hunter', $at_keys, true) && in_array('раза охотник на демонов', $at_keys, true), 'keys of every spelling must move to the surviving archetype');
+$at_names_en = get_term_meta($at_raza_dh, '_hs_archetype_name_en', false);
+hs_integration_assert(in_array('Raza DH', $at_names_en, true) && in_array('Raza Demon Hunter', $at_names_en, true), 'English names must stay on the surviving archetype');
+hs_integration_assert((int) get_term_meta($at_raza_dh, '_hs_archetype_image_id', true) === 777, 'term meta of merged archetypes must move over');
 hs_integration_assert(
-    Unified_HS_Archetype_Translations::redirect_target('at-raza-dh', array('hs_mode' => 'standart', 'evil"' => 'x')) === add_query_arg('hs_mode', 'standart', get_term_link($at_raza_ru, 'deck_archetype')),
-    'removed archetype slug must redirect to the Russian archetype with a clean query string'
+    Unified_HS_Archetype_Translations::redirect_target('at-raza-ohotnik', array('hs_mode' => 'standart', 'evil"' => 'x')) === add_query_arg('hs_mode', 'standart', get_term_link($at_raza_dh, 'deck_archetype')),
+    'removed archetype slug must redirect to the surviving archetype with a clean query string'
 );
-hs_integration_assert(Unified_HS_Archetype_Translations::redirect_target('at-raza-ohotnik') === '', 'the surviving slug must not redirect');
+hs_integration_assert(Unified_HS_Archetype_Translations::redirect_target('at-raza-demon-hunter') === get_term_link($at_raza_dh, 'deck_archetype'), 'every removed slug must redirect');
+$at_resolve = new ReflectionMethod($at_manager, 'resolve_filter_term_slug');
+hs_integration_assert($at_resolve->invoke($at_manager, 'deck_archetype', 'at-raza-ohotnik') === 'at-raza-dh', 'feed filter links with a removed archetype slug must keep working');
 
-$at_token_group = $at_groups[Unified_HS_Archetype_Translations::label_key('Токен Охотник на демонов')];
-$at_result = Unified_HS_Archetype_Translations::apply_term_group($at_token_group['term_ids'], $at_token_group['name']);
-$at_token_term = get_term($at_token_long, 'deck_archetype');
-hs_integration_assert($at_result['canonical'] === $at_token_long && $at_token_term->name === 'Токен Охотник на демонов' && $at_token_term->slug === 'at-token-demon-hunter', 'English-only group must rename its busiest term and keep the slug');
-hs_integration_assert(get_term($at_token_short, 'deck_archetype') === null && Unified_HS_Archetype_Translations::redirect_target('at-token-dh') === get_term_link($at_token_long, 'deck_archetype'), 'the smaller English term must merge and redirect');
-hs_integration_assert(in_array('токен охотник на демонов', get_term_meta($at_token_long, '_hs_archetype_key', false), true), 'renamed archetype must also match Russian titles');
+// A later merge re-points older redirects (no chains, no loops).
+$at_raza_big = $at_term('Раза Охотник на демонов', 'at-raza-big');
+foreach (range(1, 5) as $at_i) {
+    $at_new_deck('Раза big ' . $at_i, 'at-raza-big');
+}
+$at_result = Unified_HS_Archetype_Translations::apply_term_group(array($at_raza_dh, $at_raza_big), 'Раза Охотник на демонов');
+$at_redirects = get_option(Unified_HS_Archetype_Translations::REDIRECTS_OPTION);
+hs_integration_assert(
+    $at_result['canonical'] === $at_raza_big && $at_redirects['at-raza-dh'] === $at_raza_big && $at_redirects['at-raza-ohotnik'] === $at_raza_big && !isset($at_redirects['at-raza-big']),
+    'a second merge must re-point every redirect to the new survivor'
+);
 
-// The detector keeps sending new English decks to the Russian archetype.
-Unified_HS_Archetype_Translations::flush_runtime_cache();
-$at_stored = get_option(Unified_HS_Archetype_Translations::OPTION);
-unset($at_stored['map']['raza dh']);
-update_option(Unified_HS_Archetype_Translations::OPTION, $at_stored, false);
-Unified_HS_Archetype_Translations::flush_runtime_cache();
+// The detector keeps sending new English decks to the surviving archetype.
 $at_late = $at_new_deck('Raza DH');
-hs_integration_assert(wp_get_object_terms($at_late, 'deck_archetype', array('fields' => 'ids')) === array($at_raza_ru), 'a new English deck must land in the renamed archetype');
+hs_integration_assert(get_post_field('post_title', $at_late) === 'Раза Охотник на демонов', 'late deck title must be translated');
+hs_integration_assert(wp_get_object_terms($at_late, 'deck_archetype', array('fields' => 'ids')) === array($at_raza_big), 'a new English deck must land in the merged archetype');
 
 // HearthPulse lookups keep the English names.
 $at_names = new ReflectionMethod($at_manager, 'get_archetype_lookup_names');
-$at_lookup = $at_names->invoke($at_manager, $at_raza_decks[0], 'Раза 1', array(get_term($at_raza_ru, 'deck_archetype')));
+$at_lookup = $at_names->invoke($at_manager, $at_raza_decks[0], 'Раза 1', array(get_term($at_raza_big, 'deck_archetype')));
 hs_integration_assert(
-    $at_lookup[0] === 'Раза Охотник на демонов' && in_array('Raza DH', $at_lookup, true) && in_array('raza demon hunter', $at_lookup, true),
-    'HearthPulse lookup must try the Russian name first, then the English title and keys'
+    $at_lookup[0] === 'Раза Охотник на демонов' && in_array('Raza DH', $at_lookup, true) && in_array('Raza Demon Hunter', $at_lookup, true),
+    'HearthPulse lookup must try the Russian name first, then the English names'
 );
 
 // --- Deck added time ------------------------------------------------------------------

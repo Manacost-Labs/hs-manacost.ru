@@ -82,7 +82,7 @@ class Unified_HS_English_Title_Monitor {
     public static function run_hourly_check() {
         // Only fully English titles are candidates, so editorial Russian titles are
         // never touched; translations come from the shared archetype dictionary.
-        return self::scan_existing(300, true);
+        return self::scan_existing(300, true, array('publish'));
     }
 
     public static function handle_manual_scan() {
@@ -104,7 +104,10 @@ class Unified_HS_English_Title_Monitor {
         exit;
     }
 
-    public static function scan_existing($limit = 1000, $translate = true) {
+    /**
+     * @param string[] $statuses Post statuses to scan; the automatic run only touches published decks.
+     */
+    public static function scan_existing($limit = 1000, $translate = true, array $statuses = array('publish', 'private', 'draft', 'pending', 'future')) {
         $limit = max(1, min(10000, absint($limit)));
         $result = array(
             'checked' => 0,
@@ -114,7 +117,7 @@ class Unified_HS_English_Title_Monitor {
             'resolved' => 0,
         );
 
-        $post_ids = self::get_candidate_post_ids($limit);
+        $post_ids = self::get_candidate_post_ids($limit, $statuses);
         $translations = $translate ? self::load_translations_for($post_ids) : array();
 
         foreach ($post_ids as $post_id) {
@@ -163,11 +166,14 @@ class Unified_HS_English_Title_Monitor {
         return $result;
     }
 
-    private static function get_candidate_post_ids($limit) {
+    private static function get_candidate_post_ids($limit, array $statuses) {
         global $wpdb;
 
         $limit = max(1, min(10000, absint($limit)));
-        $statuses = array('publish', 'private', 'draft', 'pending', 'future');
+        $statuses = array_values(array_intersect($statuses, array('publish', 'private', 'draft', 'pending', 'future')));
+        if (empty($statuses)) {
+            return array();
+        }
         $status_placeholders = implode(',', array_fill(0, count($statuses), '%s'));
 
         $english_sql = $wpdb->prepare(

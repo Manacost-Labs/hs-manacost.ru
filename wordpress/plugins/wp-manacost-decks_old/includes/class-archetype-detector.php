@@ -49,8 +49,21 @@ class Unified_HS_Archetype_Detector {
             return array();
         }
 
-        $label = self::label_from_title($post->post_title);
-        $match = self::find_or_create_archetype($key, $label);
+        // A title translated on insert keeps its English original: the archetype that
+        // English name already belongs to wins over creating a Russian twin.
+        $match = array();
+        $english = trim((string) get_post_meta($post_id, '_hs_english_title_source', true));
+        if ($english !== '' && $english !== $post->post_title) {
+            $english_key = self::normalize_title($english);
+            if ($english_key !== '' && $english_key !== $key) {
+                $match = self::find_exact_archetype($english_key);
+            }
+        }
+
+        if (empty($match['term_id'])) {
+            $label = self::label_from_title($post->post_title);
+            $match = self::find_or_create_archetype($key, $label);
+        }
         if (empty($match['term_id'])) {
             return array();
         }
@@ -140,7 +153,7 @@ class Unified_HS_Archetype_Detector {
         return wp_trim_words($label, 8, '');
     }
 
-    private static function find_or_create_archetype($key, $label) {
+    private static function find_exact_archetype($key) {
         $exact_terms = get_terms(array(
             'taxonomy' => self::TAXONOMY,
             'hide_empty' => false,
@@ -156,6 +169,15 @@ class Unified_HS_Archetype_Detector {
 
         if (!is_wp_error($exact_terms) && !empty($exact_terms)) {
             return array('term_id' => $exact_terms[0]->term_id, 'score' => 1, 'matched' => 'exact');
+        }
+
+        return array();
+    }
+
+    private static function find_or_create_archetype($key, $label) {
+        $exact = self::find_exact_archetype($key);
+        if (!empty($exact['term_id'])) {
+            return $exact;
         }
 
         $best = self::find_similar_archetype($key);
