@@ -362,6 +362,7 @@ class PipelineCapacityTests(unittest.TestCase):
             "article-images": "ops/integration/article-images.sh",
             "shortcodes-gallery": "ops/integration/shortcodes-gallery.sh",
             "hs-roles": "ops/integration/hs-roles.sh",
+            "image-frame": "ops/integration/image-frame.sh",
         }
         self.assertEqual(sorted(commands), sorted(suites))
         steps = job.split("\n      - ")

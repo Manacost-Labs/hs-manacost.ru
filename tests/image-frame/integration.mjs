@@ -1,0 +1,130 @@
+// The article image frame on a real WordPress + Newspaper article (ops/integration/image-frame.sh):
+// upload classification, rendered classes, the WP-CLI backfill and the published page.
+import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chromium } from 'playwright';
+
+const read = file => readFileSync(`.artifacts/image-frame/${file}`, 'utf8');
+const env = Object.fromEntries(readFileSync('.artifacts/integration/runtime.env', 'utf8').split('\n').filter(line => line.includes('=')).map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
+const fixture = JSON.parse(read('fixture.json'));
+const before = JSON.parse(read('before.json'));
+const after = JSON.parse(read('after.json'));
+const ids = fixture.ids;
+const base = `http://127.0.0.1:${env.WP_TEST_PORT}`;
+const article = `${base}/?p=${fixture.post}`;
+const shots = '.artifacts/image-frame/screenshots';
+mkdirSync(shots, { recursive: true });
+
+const failures = [];
+const check = (condition, message) => { if (!condition) failures.push(message); };
+const has = (render, kind, name, cls) => (render[kind][name] || '').split(/\s+/).includes(cls);
+
+// Stored at upload.
+check(fixture.stored.screenshot === 'opaque', `upload: screenshot stored ${fixture.stored.screenshot}`);
+check(fixture.stored.card === 'transparent', `upload: card stored ${fixture.stored.card}`);
+check(fixture.stored.art === '' && fixture.stored.long === '', 'upload: JPEG needs no stored answer');
+check(fixture.stored.legacy === '' && fixture.stored.plain === '', 'fixture: older pictures have no stored answer');
+check(!/hs-img-(full|probe)|hs-caption-over/.test(fixture.content), 'stored article text is unchanged');
+
+// Rendered by the server before the backfill.
+check(has(before, 'images', 'art', 'hs-img-full') && has(before, 'figures', 'art', 'hs-caption-over'), `before: JPEG framed, caption over it (${before.images.art} / ${before.figures.art})`);
+check(has(before, 'images', 'screenshot', 'hs-img-full'), `before: opaque PNG framed by the server (${before.images.screenshot})`);
+check(!has(before, 'images', 'card', 'hs-img-full') && !has(before, 'images', 'card', 'hs-img-probe') && !has(before, 'figures', 'card', 'hs-caption-over'), 'before: card untouched');
+check(has(before, 'images', 'legacy', 'hs-img-probe') && !has(before, 'figures', 'legacy', 'hs-caption-over'), `before: unknown captioned PNG keeps its caption under it (${before.figures.legacy})`);
+check(has(before, 'images', 'plain', 'hs-img-probe'), 'before: unknown PNG left to the browser');
+check(has(before, 'images', 'long', 'hs-img-full') && !has(before, 'figures', 'long', 'hs-caption-over'), 'before: a long caption stays under its framed picture');
+check(!has(before, 'images', 'icon', 'hs-img-full') && !has(before, 'images', 'optout', 'hs-img-full'), 'before: icon and opt-out untouched');
+
+// The backfill: counts, applies, then has nothing left.
+const dryRun = read('backfill-dry-run.txt');
+check(dryRun.includes(`${ids.legacy}\timage/png\tpending`) && !dryRun.includes(`${ids.plain}\t`), `backfill dry run lists only the captioned picture: ${dryRun.trim()}`);
+check(/"pending":1\b/.test(dryRun), 'backfill dry run counts one picture');
+check(/"pending":0\b/.test(read('backfill-after.txt')), 'backfill --after skips pictures up to that ID');
+const applied = read('backfill.txt');
+check(applied.includes(`${ids.legacy}\timage/png\topaque`) && /"opaque":1\b/.test(applied), `backfill classifies it: ${applied.trim()}`);
+check(applied.includes(`"last":${ids.legacy}`), 'backfill prints the last processed ID for --after');
+check(/"pending":0\b/.test(read('backfill-again.txt')), 'a second backfill run has nothing to do');
+check(after.stored.legacy === 'opaque' && after.stored.plain === '', `after: stored ${JSON.stringify(after.stored)}`);
+check(has(after, 'images', 'legacy', 'hs-img-full') && has(after, 'figures', 'legacy', 'hs-caption-over'), `after: the backfilled picture gets the caption over it (${after.figures.legacy})`);
+
+const browser = await chromium.launch();
+try {
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    const context = await browser.newContext({ viewport: { width, height: 900 } });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(article, { waitUntil: 'load' });
+    // Lazy pictures load as they come into view; scroll through the article.
+    await page.evaluate(async () => {
+      for (let y = 0; y < document.body.scrollHeight; y += 300) {
+        window.scrollTo(0, y);
+        await new Promise(resolve => setTimeout(resolve, 40));
+      }
+    });
+    await page.waitForFunction(id => {
+      const image = document.querySelector(`img.wp-image-${id}`);
+      return image && !image.classList.contains('hs-img-probe');
+    }, ids.plain, { timeout: 30000 });
+
+    const state = await page.evaluate(ids => {
+      const box = element => {
+        const rect = element.getBoundingClientRect();
+        return { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right };
+      };
+      const describe = name => {
+        const element = document.querySelector(`img.wp-image-${ids[name]}`);
+        const style = getComputedStyle(element);
+        const figure = element.closest('figure');
+        const caption = figure?.querySelector('figcaption');
+        const captionStyle = caption ? getComputedStyle(caption) : null;
+        return {
+          classes: [...element.classList],
+          radius: style.borderTopLeftRadius,
+          shadow: style.boxShadow,
+          rect: box(element),
+          caption: caption ? { rect: box(caption), position: captionStyle.position, color: captionStyle.color } : null,
+          figure: figure ? box(figure) : null,
+        };
+      };
+      const result = {
+        stylesheet: !!document.querySelector('link[href*="hs-article-image-frame/frame.css"]'),
+        script: !!document.querySelector('script[src*="hs-article-image-frame/frame.js"]'),
+        scrollWidth: document.documentElement.scrollWidth,
+      };
+      for (const name of Object.keys(ids)) result[name] = describe(name);
+      return result;
+    }, ids);
+
+    const at = message => `${width}px: ${message}`;
+    check(errors.length === 0, at(`page errors ${errors.join('; ')}`));
+    check(state.stylesheet && state.script, at('frame assets are on the article'));
+    for (const name of ['art', 'screenshot', 'legacy', 'plain', 'long']) {
+      check(state[name].classes.includes('hs-img-full'), at(`${name} framed (${state[name].classes})`));
+      check(state[name].radius === '6px', at(`${name} radius ${state[name].radius}`));
+      check(state[name].shadow === 'rgba(0, 0, 0, 0.9) 5px 5px 18px 0px', at(`${name} shadow ${state[name].shadow}`));
+    }
+    for (const name of ['art', 'legacy']) {
+      const { caption, rect, figure } = state[name];
+      check(caption && caption.position === 'absolute', at(`${name} caption on the picture`));
+      check(caption && Math.abs(caption.rect.bottom - rect.bottom) <= 1, at(`${name} caption bottom ${caption?.rect.bottom} vs picture ${rect.bottom}`));
+      check(caption && caption.rect.top >= rect.top, at(`${name} caption inside the picture`));
+      check(caption && caption.color === 'rgba(255, 255, 255, 0.9)', at(`${name} caption colour ${caption?.color}`));
+      check(figure && Math.abs(figure.bottom - rect.bottom) <= 1, at(`${name} caption box ends with the picture`));
+    }
+    check(state.long.caption.position === 'static' && state.long.caption.rect.top >= state.long.rect.bottom - 1, at('a long caption stays under its picture'));
+    check(!state.card.classes.includes('hs-img-full') && state.card.shadow === 'none' && state.card.radius === '0px', at('card untouched'));
+    check(state.card.caption.position === 'static' && state.card.caption.rect.top >= state.card.rect.bottom - 1, at('card caption stays under the card'));
+    check(state.icon.shadow === 'none' && state.optout.shadow === 'none', at('icon and opt-out untouched'));
+    check(state.scrollWidth <= width, at(`horizontal scroll ${state.scrollWidth}`));
+
+    await page.screenshot({ path: `${shots}/article-${width}.png`, fullPage: true });
+    await context.close();
+  }
+} finally {
+  await browser.close();
+}
+
+writeFileSync('.artifacts/image-frame/report.json', JSON.stringify({ article, failures }, null, 2));
+assert.deepEqual(failures, [], failures.join('\n'));
+console.log('Image frame integration: OK');
