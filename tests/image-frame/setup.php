@@ -1,0 +1,177 @@
+<?php
+/**
+ * Integration fixture for the article image frame: real uploads through the media library,
+ * then a published article that uses them. Prints JSON for tests/image-frame/integration.mjs.
+ *
+ * @package Manacost
+ */
+
+require_once ABSPATH . 'wp-admin/includes/file.php';
+require_once ABSPATH . 'wp-admin/includes/media.php';
+require_once ABSPATH . 'wp-admin/includes/image.php';
+
+$hs_frame_dir = trailingslashit( get_temp_dir() ) . 'hs-image-frame-' . wp_generate_password( 8, false );
+wp_mkdir_p( $hs_frame_dir );
+
+/**
+ * Draw a fixture picture and save it.
+ *
+ * @param string $path   Target file.
+ * @param string $kind   screenshot | card | art | icon.
+ * @param string $format png | jpeg.
+ */
+function hs_frame_fixture_picture( string $path, string $kind, string $format ): void {
+	$sizes  = array(
+		'screenshot' => array( 1280, 720 ),
+		'card'       => array( 480, 660 ),
+		'art'        => array( 530, 700 ),
+		'icon'       => array( 64, 64 ),
+	);
+	$size   = $sizes[ $kind ];
+	$image  = imagecreatetruecolor( $size[0], $size[1] );
+	imagesavealpha( $image, true );
+	imagealphablending( $image, false );
+	if ( 'card' === $kind ) {
+		imagefill( $image, 0, 0, imagecolorallocatealpha( $image, 0, 0, 0, 127 ) );
+		imagefilledellipse( $image, 240, 330, 440, 640, imagecolorallocatealpha( $image, 190, 140, 60, 0 ) );
+	} else {
+		$base = 'art' === $kind ? array( 30, 50, 110 ) : array( 210, 200, 185 );
+		for ( $y = 0; $y < $size[1]; $y += 20 ) {
+			$shade = ( $y / 20 ) % 2 ? 18 : 0;
+			imagefilledrectangle( $image, 0, $y, $size[0] - 1, $y + 19, imagecolorallocatealpha( $image, $base[0] + $shade, $base[1] + $shade, $base[2] + $shade, 0 ) );
+		}
+	}
+	if ( 'jpeg' === $format ) {
+		imagejpeg( $image, $path, 90 );
+	} else {
+		imagepng( $image, $path );
+	}
+}
+
+/**
+ * Upload a picture through the media library, as the editor does.
+ *
+ * @param string $dir    Working directory.
+ * @param string $name   File name.
+ * @param string $kind   Picture kind.
+ * @param string $format File format.
+ */
+function hs_frame_fixture_upload( string $dir, string $name, string $kind, string $format ): int {
+	$path = $dir . '/' . $name;
+	hs_frame_fixture_picture( $path, $kind, $format );
+	$id = media_handle_sideload(
+		array(
+			'name'     => $name,
+			'tmp_name' => $path,
+		),
+		0
+	);
+	if ( is_wp_error( $id ) ) {
+		fwrite( STDERR, 'upload failed: ' . $id->get_error_message() . "\n" );
+		exit( 1 );
+	}
+
+	return (int) $id;
+}
+
+$hs_frame_ids = array(
+	'art'        => hs_frame_fixture_upload( $hs_frame_dir, 'frame-art.jpg', 'art', 'jpeg' ),
+	'screenshot' => hs_frame_fixture_upload( $hs_frame_dir, 'frame-screenshot.png', 'screenshot', 'png' ),
+	'card'       => hs_frame_fixture_upload( $hs_frame_dir, 'frame-card.png', 'card', 'png' ),
+	'legacy'     => hs_frame_fixture_upload( $hs_frame_dir, 'frame-legacy.png', 'screenshot', 'png' ),
+	'icon'       => hs_frame_fixture_upload( $hs_frame_dir, 'frame-icon.jpg', 'icon', 'jpeg' ),
+	'optout'     => hs_frame_fixture_upload( $hs_frame_dir, 'frame-optout.jpg', 'art', 'jpeg' ),
+);
+// Uploaded before the frame existed: no stored answer, so the browser decides.
+delete_post_meta( $hs_frame_ids['legacy'], HS_Article_Image_Frame::META );
+
+$hs_frame_stored = array();
+foreach ( $hs_frame_ids as $hs_frame_name => $hs_frame_id ) {
+	$hs_frame_stored[ $hs_frame_name ] = get_post_meta( $hs_frame_id, HS_Article_Image_Frame::META, true );
+}
+
+/**
+ * Editor markup for one picture, optionally captioned.
+ *
+ * @param int    $id      Attachment.
+ * @param string $align   Alignment class.
+ * @param string $caption Caption, or empty.
+ * @param string $extra   Extra classes.
+ */
+function hs_frame_fixture_markup( int $id, string $align, string $caption = '', string $extra = '' ): string {
+	$meta  = wp_get_attachment_metadata( $id );
+	$img   = sprintf(
+		'<img class="%1$s wp-image-%2$d size-full%3$s" src="%4$s" alt="" width="%5$d" height="%6$d" />',
+		$caption ? '' : $align,
+		$id,
+		$extra ? ' ' . $extra : '',
+		esc_url( wp_get_attachment_url( $id ) ),
+		(int) $meta['width'],
+		(int) $meta['height']
+	);
+	$img   = str_replace( 'class=" ', 'class="', $img );
+	$img   = '<a href="' . esc_url( wp_get_attachment_url( $id ) ) . '">' . $img . '</a>';
+	if ( '' === $caption ) {
+		return $img;
+	}
+
+	return sprintf( '[caption id="attachment_%1$d" align="%2$s" width="%3$d"]%4$s %5$s[/caption]', $id, $align, (int) $meta['width'], $img, $caption );
+}
+
+$hs_frame_content = implode(
+	"\n\n",
+	array(
+		'Арт на всю ширину с подписью поверх картинки.',
+		hs_frame_fixture_markup( $hs_frame_ids['art'], 'aligncenter', 'Ученица ведьмы, полный арт' ),
+		'Скриншот без подписи.',
+		hs_frame_fixture_markup( $hs_frame_ids['screenshot'], 'aligncenter' ),
+		'Скриншот с подписью.',
+		hs_frame_fixture_markup( $hs_frame_ids['legacy'], 'aligncenter', 'Стандартное поле: Классика' ),
+		'Карта на прозрачном фоне с подписью.',
+		hs_frame_fixture_markup( $hs_frame_ids['card'], 'aligncenter', 'Карта остаётся без рамки' ),
+		'Маленькая иконка ' . hs_frame_fixture_markup( $hs_frame_ids['icon'], 'alignnone' ) . ' в тексте.',
+		hs_frame_fixture_markup( $hs_frame_ids['optout'], 'aligncenter', '', 'hs-img-noframe' ),
+		'Последний абзац статьи.',
+	)
+);
+
+$hs_frame_post = wp_insert_post(
+	array(
+		'post_title'   => 'Рамка картинок: проверка',
+		'post_content' => $hs_frame_content,
+		'post_status'  => 'publish',
+		'post_type'    => 'post',
+		'post_author'  => 1,
+	),
+	true
+);
+if ( is_wp_error( $hs_frame_post ) ) {
+	fwrite( STDERR, 'post failed: ' . $hs_frame_post->get_error_message() . "\n" );
+	exit( 1 );
+}
+
+// What the article body renders to, through the real WordPress content filters.
+$GLOBALS['post'] = get_post( $hs_frame_post );
+setup_postdata( $GLOBALS['post'] );
+$hs_frame_html = apply_filters( 'the_content', $GLOBALS['post']->post_content );
+wp_reset_postdata();
+$hs_frame_classes = array();
+$hs_frame_tags    = new WP_HTML_Tag_Processor( $hs_frame_html );
+while ( $hs_frame_tags->next_tag( 'img' ) ) {
+	foreach ( $hs_frame_ids as $hs_frame_name => $hs_frame_id ) {
+		if ( true === $hs_frame_tags->has_class( 'wp-image-' . $hs_frame_id ) ) {
+			$hs_frame_classes[ $hs_frame_name ] = (string) $hs_frame_tags->get_attribute( 'class' );
+		}
+	}
+}
+
+echo wp_json_encode(
+	array(
+		'post'    => $hs_frame_post,
+		'url'     => get_permalink( $hs_frame_post ),
+		'ids'     => $hs_frame_ids,
+		'stored'  => $hs_frame_stored,
+		'classes' => $hs_frame_classes,
+		'content' => get_post_field( 'post_content', $hs_frame_post, 'raw' ),
+	)
+);

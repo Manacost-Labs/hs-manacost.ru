@@ -528,6 +528,16 @@
       "checks": ["make lightbox-test", "make lightbox-browser-test", "make code-quality", "make integration", "make visual", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-article-image-frame.php", "wordpress/mu-plugins/hs-article-image-frame/**", "tests/test_article_image_frame.py", "tests/image-frame/**", "ops/integration/image-frame.sh", "docs/runbooks/article-image-frame.md"],
+      "owner": "article-image-frame",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility", "performance", "media"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wordpress-media-integrity", "wp-plugin-development", "wp-performance", "playwright"],
+      "checks": ["make image-frame-test", "make image-frame-browser-test", "make code-quality", "make contracts", "bash ops/integration/image-frame.sh", "make visual", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-comments-policy.php"],
       "owner": "public-comments-policy",
       "classified": true,

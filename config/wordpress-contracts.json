@@ -1183,6 +1183,27 @@
         "line": 240
       },
       {
+        "name": "_hs_image_opacity",
+        "resolved": true,
+        "api": "delete_post_meta",
+        "file": "wordpress/mu-plugins/hs-article-image-frame.php",
+        "line": 109
+      },
+      {
+        "name": "_hs_image_opacity",
+        "resolved": true,
+        "api": "update_post_meta",
+        "file": "wordpress/mu-plugins/hs-article-image-frame.php",
+        "line": 111
+      },
+      {
+        "name": "_hs_image_opacity",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-article-image-frame.php",
+        "line": 170
+      },
+      {
         "name": "_hs_link_only",
         "resolved": true,
         "api": "get_post_meta",

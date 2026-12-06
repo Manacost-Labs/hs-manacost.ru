@@ -92,7 +92,7 @@ jobs:
       matrix:
         # Each suite starts and stops its own disposable stack, so the suites
         # run on separate machines in parallel instead of one after another.
-        suite: [behaviour, visual-1, visual-2, reader-shell, api-gallery, article-cards, card-changes, bg-games, bg-video, bg-timewarp, bg-heroes, arena-legendaries, arena-class-tiers, page-promos, article-images, hs-roles]
+        suite: [behaviour, visual-1, visual-2, reader-shell, api-gallery, article-cards, card-changes, bg-games, bg-video, bg-timewarp, bg-heroes, arena-legendaries, arena-class-tiers, page-promos, article-images, hs-roles, image-frame]
     steps:
       - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
@@ -184,6 +184,9 @@ jobs:
       - name: Check the roles screen, the «Автор» workspace and the hidden deck pool
         if: matrix.suite == 'hs-roles'
         run: bash ops/integration/hs-roles.sh
+      - name: Check the article image frame on uploads and a published article
+        if: matrix.suite == 'image-frame'
+        run: bash ops/integration/image-frame.sh
       - name: Upload admin performance reports
         if: always() && matrix.suite == 'behaviour'
         uses: actions/upload-artifact@v4
@@ -229,4 +232,6 @@ jobs:
             .artifacts/hs-roles/fixture.json
             .artifacts/hs-roles/browser.json
             .artifacts/hs-roles/screenshots/
+            .artifacts/image-frame/report.json
+            .artifacts/image-frame/screenshots/
           retention-days: 14

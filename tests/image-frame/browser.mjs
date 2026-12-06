@@ -1,0 +1,205 @@
+// Browser contract for the article image frame: real PNG files, the theme's caption rules,
+// lazy-load placeholders, a foreign-origin picture, phones and the dark theme.
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
+import { deflateSync } from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const plugin = `${root}wordpress/mu-plugins/hs-article-image-frame/`;
+
+const crcTable = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+const crc32 = bytes => {
+  let c = 0xffffffff;
+  for (const byte of bytes) c = crcTable[(c ^ byte) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+};
+const chunk = (type, data) => {
+  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([length, body, crc]);
+};
+// RGBA PNG; pixel(x, y) returns [r, g, b, a].
+const png = (width, height, pixel) => {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 6, 0, 0, 0], 8);
+  const rows = Buffer.alloc((width * 4 + 1) * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) rows.set(pixel(x, y), y * (width * 4 + 1) + 1 + x * 4);
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(rows)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+};
+// A screenshot: opaque everywhere, light enough that the caption needs its halo.
+const screenshot = png(640, 360, (x, y) => [200 - (y % 40), 190, 170 + (x % 60), 255]);
+// A card: clear background around a rounded opaque body.
+const card = png(240, 330, (x, y) => {
+  const inside = x > 18 && x < 222 && y > 14 && y < 316;
+  return inside ? [190, 140, 60, 255] : [0, 0, 0, 0];
+});
+// Art: dark, opaque (stands for a JPEG the server already marked).
+const art = png(530, 700, (x, y) => [40, 60 + (y % 50), 120, 255]);
+
+const assets = new Map([
+  ['/frame.css', ['text/css', readFileSync(`${plugin}frame.css`)]],
+  ['/frame.js', ['text/javascript', readFileSync(`${plugin}frame.js`)]],
+  ['/style.css', ['text/css', readFileSync(`${root}wordpress/themes/Newspaper_new/style.css`)]],
+  ['/theme.css', ['text/css', readFileSync(`${root}wordpress/mu-plugins/manacost-shared-theme-styles/critical-td-theme.css`)]],
+  ['/dark.css', ['text/css', readFileSync(`${root}wordpress/mu-plugins/manacost-color-scheme/dark.css`)]],
+  ['/uploads/shot.png', ['image/png', screenshot]],
+  ['/uploads/shot-late.png', ['image/png', screenshot]],
+  ['/uploads/card.png', ['image/png', card]],
+  ['/uploads/art.png', ['image/png', art]],
+]);
+
+const page = (foreign, dark) => `<!doctype html>
+<html lang="ru"${dark ? ' data-hs-theme="dark"' : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Image frame fixture</title>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/dark.css"><link rel="stylesheet" href="/frame.css">
+<style>body{margin:0;background:#fff}.td-post-content{max-width:696px;margin:0 auto;padding:0 12px;box-sizing:border-box}img{max-width:100%;height:auto}</style>
+</head><body><div class="td-main-content-wrap"><article><div class="td-post-content tagdiv-type">
+<p>Первый абзац.</p>
+<figure id="attachment_1" style="width: 530px" class="wp-caption aligncenter"><a id="art-link" href="/uploads/art.png"><img id="art" class="wp-image-1 size-full hs-img-full" src="/uploads/art.png" alt="" width="530" height="700"></a><figcaption id="art-caption" class="wp-caption-text">Ученица ведьмы, полный арт</figcaption></figure>
+<p><img id="shot" class="aligncenter wp-image-2 size-full hs-img-probe" src="/uploads/shot.png" alt="" width="640" height="360"></p>
+<figure style="width: 240px" class="wp-caption aligncenter"><img id="card" class="wp-image-3 size-full hs-img-probe" src="/uploads/card.png" alt="" width="240" height="330"><figcaption id="card-caption" class="wp-caption-text">Карта на прозрачном фоне</figcaption></figure>
+<p><img id="lazy" class="aligncenter wp-image-4 size-full hs-img-probe" src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20640%20360'%3E%3C/svg%3E" data-lazy-src="/uploads/shot-late.png" alt="" width="640" height="360"></p>
+<p><img id="foreign" class="aligncenter wp-image-5 size-full hs-img-probe" src="${foreign}/uploads/shot.png" alt="" width="640" height="360"></p>
+<p><img id="plain" class="aligncenter" src="/uploads/shot.png" alt="" width="640" height="360"></p>
+<p>Последний абзац.</p>
+</div></article></div>
+<script src="/frame.js" defer></script>
+</body></html>`;
+
+const serve = handler => new Promise(resolve => {
+  const server = createServer(handler);
+  server.listen(0, '127.0.0.1', () => resolve(server));
+});
+const foreignServer = await serve((request, response) => {
+  const asset = assets.get(request.url);
+  response.writeHead(asset ? 200 : 404, { 'Content-Type': asset ? asset[0] : 'text/plain' });
+  response.end(asset ? asset[1] : 'missing');
+});
+const foreignOrigin = `http://localhost:${foreignServer.address().port}`;
+const server = await serve((request, response) => {
+  if (request.url === '/' || request.url === '/?dark') {
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    response.end(page(foreignOrigin, request.url === '/?dark'));
+    return;
+  }
+  const asset = assets.get(request.url);
+  response.writeHead(asset ? 200 : 404, { 'Content-Type': asset ? asset[0] : 'text/plain' });
+  response.end(asset ? asset[1] : 'missing');
+});
+const origin = `http://127.0.0.1:${server.address().port}`;
+
+const browser = await chromium.launch();
+const failures = [];
+try {
+  for (const [label, viewport, theme] of [
+    ['desktop', { width: 1440, height: 1000 }, 'light'],
+    ['phone', { width: 320, height: 800 }, 'light'],
+    ['dark', { width: 390, height: 800 }, 'dark'],
+  ]) {
+    const context = await browser.newContext({ viewport });
+    const tab = await context.newPage();
+    const errors = [];
+    tab.on('pageerror', error => errors.push(error.message));
+    await tab.goto(theme === 'dark' ? `${origin}/?dark` : origin, { waitUntil: 'load' });
+    await tab.waitForFunction(() => !document.querySelector('#shot.hs-img-probe, #card.hs-img-probe, #foreign.hs-img-probe'));
+
+    const state = await tab.evaluate(() => {
+      const info = id => {
+        const element = document.getElementById(id);
+        const style = getComputedStyle(element);
+        const rect = element.getBoundingClientRect();
+        return {
+          classes: [...element.classList],
+          radius: style.borderTopLeftRadius,
+          shadow: style.boxShadow,
+          rect: { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right, width: rect.width },
+        };
+      };
+      const caption = document.getElementById('art-caption');
+      const captionRect = caption.getBoundingClientRect();
+      const captionStyle = getComputedStyle(caption);
+      const art = document.getElementById('art').getBoundingClientRect();
+      const hit = document.elementFromPoint(captionRect.left + captionRect.width / 2, captionRect.bottom - 30);
+      return {
+        art: info('art'),
+        shot: info('shot'),
+        card: info('card'),
+        lazy: info('lazy'),
+        foreign: info('foreign'),
+        plain: info('plain'),
+        caption: {
+          rect: { top: captionRect.top, bottom: captionRect.bottom, left: captionRect.left, right: captionRect.right },
+          color: captionStyle.color,
+          weight: captionStyle.fontWeight,
+          align: captionStyle.textAlign,
+          position: captionStyle.position,
+          shadow: captionStyle.textShadow,
+        },
+        cardCaption: document.getElementById('card-caption').getBoundingClientRect().top,
+        figureBottom: document.getElementById('attachment_1').getBoundingClientRect().bottom,
+        artBottom: art.bottom,
+        hitId: hit && (hit.id || hit.closest('[id]')?.id),
+        scrollWidth: document.documentElement.scrollWidth,
+      };
+    });
+
+    const check = (condition, message) => { if (!condition) failures.push(`${label}: ${message}`); };
+    check(errors.length === 0, `page errors: ${errors.join('; ')}`);
+    check(state.art.classes.includes('hs-img-full') && state.art.radius === '6px', `server-marked art is framed (${state.art.radius})`);
+    check(state.art.shadow === 'rgba(0, 0, 0, 0.9) 5px 5px 18px 0px', `art shadow ${state.art.shadow}`);
+    check(state.shot.classes.includes('hs-img-full') && !state.shot.classes.includes('hs-img-probe'), `opaque screenshot is framed: ${state.shot.classes}`);
+    check(state.shot.radius === '6px', 'screenshot corners are rounded');
+    check(!state.card.classes.includes('hs-img-full') && state.card.shadow === 'none' && state.card.radius === '0px', 'transparent card stays untouched');
+    check(state.cardCaption >= state.card.rect.bottom - 1, 'a cut-out keeps its caption under the picture');
+    check(!state.foreign.classes.includes('hs-img-full') && !state.foreign.classes.includes('hs-img-probe'), 'an unreadable foreign picture is left as the theme shows it');
+    check(!state.plain.classes.includes('hs-img-full') && state.plain.shadow === 'none', 'a picture without the class is unchanged');
+    check(state.lazy.classes.includes('hs-img-probe'), 'the lazy-load placeholder is not classified');
+    check(state.caption.position === 'absolute', 'caption sits on the picture');
+    check(Math.abs(state.caption.rect.bottom - state.artBottom) <= 1, `caption ends at the picture's bottom edge (${state.caption.rect.bottom} vs ${state.artBottom})`);
+    check(state.caption.rect.top > state.art.rect.top, 'caption stays inside the picture');
+    check(Math.abs(state.caption.rect.left - state.art.rect.left) <= 1 && Math.abs(state.caption.rect.right - state.art.rect.right) <= 1, 'caption spans the picture width');
+    check(state.caption.align === 'center' && state.caption.weight === '700', 'caption is bold and centred');
+    check(state.caption.color === 'rgba(255, 255, 255, 0.9)', `caption is white in the ${theme} theme (${state.caption.color})`);
+    check(state.caption.shadow.includes('rgba(0, 0, 0, 0.9)'), 'caption has its dark halo');
+    check(Math.abs(state.figureBottom - state.artBottom) <= 1, 'the caption box ends with the picture');
+    check(state.hitId === 'art' || state.hitId === 'art-link', `a click on the caption reaches the picture (${state.hitId})`);
+    check(state.scrollWidth <= viewport.width, `no horizontal scroll (${state.scrollWidth})`);
+
+    // The real picture replaces the placeholder later, as a lazy loader does.
+    await tab.evaluate(() => {
+      const image = document.getElementById('lazy');
+      image.src = image.dataset.lazySrc;
+    });
+    await tab.waitForFunction(() => !document.getElementById('lazy').classList.contains('hs-img-probe'));
+    const lazyClasses = await tab.evaluate(() => [...document.getElementById('lazy').classList]);
+    check(lazyClasses.includes('hs-img-full'), 'a lazy picture is framed once the real file loads');
+
+    await tab.screenshot({ path: `${root}.artifacts/image-frame/${label}.png`, fullPage: true }).catch(() => {});
+    await context.close();
+  }
+} finally {
+  await browser.close();
+  server.close();
+  foreignServer.close();
+}
+
+assert.deepEqual(failures, [], failures.join('\n'));
+console.log('Image frame browser contract: OK');
