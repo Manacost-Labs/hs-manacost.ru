@@ -119,7 +119,7 @@ check(await page.getByRole('link', { name: /^Тир-лист героев Мес
 await page.screenshot({ path: `${shots}/desktop-hover.png`, clip: { x: 200, y: 0, width: 1040, height: 560 } });
 
 // Focus on a tile (with the panel open, after a key press so it is keyboard focus) shows the same ring in pixels.
-// Tab order into header dropdowns is a separate, pre-existing limitation of every dropdown and is not asserted here.
+// The Tab walk through the whole panel is checked further down.
 await page.mouse.move(5, 800);
 await page.waitForTimeout(400);
 await bg.hover();
@@ -142,6 +142,32 @@ await bg.locator(':scope > a').focus();
 check(await bg.evaluate(li => li.matches(':has(:focus-visible)')), 'The top item takes keyboard focus');
 check(await panel.evaluate(ul => getComputedStyle(ul).display) === 'grid', 'Keyboard focus on «Поля сражений» opens the tile grid layout');
 await bg.locator(':scope > a').blur();
+
+// Real Tab: from the item before it, through «Поля сражений» and every link of its panel, on to «Арена». Each link is
+// focused while visible on screen; leaving the panel closes it. (Before the fix Tab jumped from the item straight to
+// the next one: the panel closed for a moment while focus moved into it.)
+await until(() => panel.evaluate(ul => getComputedStyle(ul).display !== 'grid'), 'panel closed again');
+await page.keyboard.press('Shift');
+await page.locator('.td-header-menu-wrap .sf-menu > li > a', { hasText: 'Лента сайта' }).focus();
+const tabbed = [];
+for (let i = 0; i < 10; i++) {
+	await page.keyboard.press('Tab');
+	await page.waitForTimeout(150);
+	tabbed.push(await page.evaluate(() => {
+		const a = document.activeElement, r = a.getBoundingClientRect();
+		return { name: a.innerText.trim().split('\n')[0].toLowerCase(), sub: !!a.closest('.sf-menu .sub-menu'), seen: r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && a.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) };
+	}));
+}
+const names = tabbed.map(t => t.name).join(' | ');
+check(tabbed[0].name === 'поля сражений' && !tabbed[0].sub, 'Tab reaches «Поля сражений»: ' + names);
+check(tabbed.slice(1, 9).map(t => t.name).join('|') === 'гайды по героям|гайды по стратегиям|прочие статьи и гайды|видео|тир-лист героев|хрономальные карты|финальные столы|сезоны' && tabbed.slice(1, 9).every(t => t.sub), 'Tab goes through all eight dropdown links in order: ' + names);
+check(tabbed.slice(0, 9).every(t => t.seen), 'Every link is visible on screen while it has focus: ' + JSON.stringify(tabbed));
+check(tabbed[9].name === 'арена' && !tabbed[9].sub, 'After the last link Tab moves on to «Арена»: ' + names);
+check(!(await shown()), 'Leaving the panel by keyboard closes it');
+check(await page.evaluate(() => document.documentElement.classList.contains('hs-nav-kbd')), 'Tab turns on keyboard mode');
+// A pointer press ends keyboard mode, so a link clicked and left focused does not hold its panel open.
+await page.mouse.click(5, 800);
+check(!(await page.evaluate(() => document.documentElement.classList.contains('hs-nav-kbd'))), 'A pointer press ends keyboard mode');
 
 // Reduced motion: the picture stays still.
 await page.emulateMedia({ reducedMotion: 'reduce' });
