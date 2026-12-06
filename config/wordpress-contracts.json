@@ -3414,6 +3414,13 @@
         "name": "su_option_hide_deprecated",
         "resolved": true,
         "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/gallery/class-mcs-gallery-su.php",
+        "line": 67
+      },
+      {
+        "name": "su_option_hide_deprecated",
+        "resolved": true,
+        "api": "get_option",
         "file": "wordpress/plugins/manacost-shortcodes/inc/core/assets.php",
         "line": 66
       },
@@ -5953,6 +5960,13 @@
         "api": "current_user_can",
         "file": "wordpress/plugins/koloda-vip-locker/svl-pro.php",
         "line": 466
+      },
+      {
+        "name": "edit_posts",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/manacost-shortcodes/gallery/class-mcs-gallery-preview.php",
+        "line": 69
       },
       {
         "name": "edit_posts",

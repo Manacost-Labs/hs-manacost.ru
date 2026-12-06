@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Manacost Shortcodes
  * Description: Собственная копия Shortcodes Ultimate 7.9.3 вместе с дополнениями Extra Shortcodes 1.8.2 и Additional Skins 1.6.1. Те же шорткоды [su_*], та же разметка и тот же внешний вид. Только для hs-manacost.ru.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Manacost
@@ -16,7 +16,7 @@
 defined( 'ABSPATH' ) || exit;
 
 define( 'MCS_FILE', __FILE__ );
-define( 'MCS_VERSION', '1.1.0' );
+define( 'MCS_VERSION', '1.2.0' );
 
 /**
  * Original plugins that must be inactive: they declare the same classes, functions and shortcodes.
@@ -98,6 +98,14 @@ function mcs_bootstrap() {
 	);
 	require_once __DIR__ . '/modules/countdown/countdown.php';
 	require_once __DIR__ . '/modules/posts-grid/posts-grid.php';
+
+	// «Шорткоды → Все шорткоды»: gallery of every registered shortcode and its preview endpoint.
+	require_once __DIR__ . '/gallery/class-mcs-gallery-sources.php';
+	require_once __DIR__ . '/gallery/class-mcs-gallery-su.php';
+	require_once __DIR__ . '/gallery/class-mcs-gallery-fixtures.php';
+	require_once __DIR__ . '/gallery/class-mcs-gallery-catalog.php';
+	require_once __DIR__ . '/gallery/class-mcs-gallery-preview.php';
+	MCS_Gallery_Preview::register();
 }
 add_action( 'plugins_loaded', 'mcs_bootstrap', 0 );
 
