@@ -15,7 +15,7 @@ final class HS_Old_Guide_Layout {
 	public const SHORTCODE       = 'hs_deck_copy';
 	public const MARKER          = 'hsog';
 	public const MEDIA_ORIGIN    = 'https://old.kolodahearthstone.ru';
-	public const VERSION         = '1.1.1';
+	public const VERSION         = '1.2.0';
 	private const MAX_CODE_LEN   = 2048;
 	private const DEFAULT_WIDTH  = 170;
 	private const DEFAULT_HEIGHT = 60;
@@ -27,6 +27,7 @@ final class HS_Old_Guide_Layout {
 		add_filter( 'wp_resource_hints', array( self::class, 'resource_hints' ), 10, 2 );
 		add_filter( 'rocket_delay_js_exclusions', array( self::class, 'exclude_from_delay_js' ) );
 		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'exclude_from_delay_js' ) );
+		add_filter( 'rocket_lazyload_excluded_attributes', array( self::class, 'exclude_from_rocket_lazyload' ) );
 	}
 
 	/**
@@ -118,6 +119,24 @@ final class HS_Old_Guide_Layout {
 			$excluded = array();
 		}
 		$needle = 'hs-old-guide-layout/copy.js';
+		if ( ! in_array( $needle, $excluded, true ) ) {
+			$excluded[] = $needle;
+		}
+		return $excluded;
+	}
+
+	/**
+	 * Let archive guide images use native browser loading="lazy" instead of WP Rocket's
+	 * JS SVG placeholder swap, which delays scrolling reveals and hides repeated inline icons.
+	 *
+	 * @param mixed $excluded Current excluded attribute fragments.
+	 * @return array<int, mixed>
+	 */
+	public static function exclude_from_rocket_lazyload( $excluded ): array {
+		if ( ! is_array( $excluded ) ) {
+			$excluded = array();
+		}
+		$needle = 'hsog-';
 		if ( ! in_array( $needle, $excluded, true ) ) {
 			$excluded[] = $needle;
 		}

@@ -67,6 +67,9 @@ class OldGuideLayoutTest(unittest.TestCase):
         self.assertIn('.hsog p[style*="justify"]', css)
         self.assertIn('.hsog .spoiler > input[type="checkbox"]:checked ~ div', css)
         self.assertIn('.hsog .hsog-float-left[src*="demonhunter.jpg"]', css)
+        self.assertIn('.hsog .hsog-sublist .hsog-sublist', css)
+        self.assertIn('.hsog li[style*="text-align: right"]', css)
+        self.assertIn('.hsog .hsog-list-item > .hsog-list-icon', css)
 
     def test_js_syntax(self):
         result = subprocess.run(

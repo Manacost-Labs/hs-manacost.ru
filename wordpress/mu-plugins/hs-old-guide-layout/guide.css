@@ -222,14 +222,23 @@
 }
 
 .hsog .hsog-list-icon {
-	flex: 0 0 auto;
 	display: inline-block !important;
-	width: 13px !important;
+	width: 1em !important;
+	max-width: 24px !important;
 	height: auto !important;
+	vertical-align: -0.15em !important;
+	margin: 0 5px 0 0 !important;
+}
+
+.hsog .hsog-list-item > .hsog-list-icon {
+	flex: 0 0 auto;
+	width: 13px !important;
+	vertical-align: top !important;
 	margin: 6px 0 0 !important;
 }
 
-.hsog .hsog-list-icon--lg {
+.hsog .hsog-list-icon--lg,
+.hsog .hsog-list-item > .hsog-list-icon--lg {
 	width: 22px !important;
 	margin-top: 2px !important;
 }
@@ -241,13 +250,55 @@
 
 .hsog .hsog-sublist {
 	list-style: none !important;
-	padding-left: 22px !important;
+	padding-left: 18px !important;
 	margin: 4px 0 6px !important;
 }
 
 .hsog .hsog-sublist > li {
 	list-style: none !important;
 	margin: 0 0 4px !important;
+	padding-left: 0 !important;
+}
+
+/* Prevent CKEditor multi-level nested <ul> cascades (e.g. 20-88 nested lists in legacy VS reports). */
+.hsog .hsog-sublist .hsog-sublist,
+.hsog .hsog-sublist:has(h1, h2, h3, h4, p, .hsog-banner, .hsog-subbanner, .hsog-matchup, .hsog-deck-img, .hsog-copy-wrap, .spoiler, table),
+.hsog ul:has(h1, h2, h3, h4, .hsog-banner, .hsog-subbanner, .hsog-matchup, .hsog-deck-img, .hsog-copy-wrap, .spoiler, table) {
+	list-style: none !important;
+	padding-left: 0 !important;
+	margin: 0 !important;
+}
+
+.hsog ul:empty {
+	display: none;
+}
+
+/* Legacy <li style="text-align: right"> was meant only for trailing back-to-top links; keep body text left-aligned. */
+.hsog li[style*="text-align: right"],
+.hsog li[style*="text-align:right"] {
+	text-align: left !important;
+}
+
+.hsog li[style*="text-align: right"] > sub,
+.hsog li[style*="text-align:right"] > sub,
+.hsog li[style*="text-align: right"] > a:has(> sub),
+.hsog li[style*="text-align:right"] > a:has(> sub) {
+	display: block;
+	text-align: right !important;
+	margin: 4px 0 10px;
+}
+
+.hsog h2:has(.hsog-copy-wrap),
+.hsog h3:has(.hsog-copy-wrap),
+.hsog h4:has(.hsog-copy-wrap) {
+	margin: 6px 0 14px;
+}
+
+.hsog h2[style*="left"] .hsog-copy-wrap,
+.hsog h3[style*="left"] .hsog-copy-wrap,
+.hsog h4[style*="left"] .hsog-copy-wrap {
+	text-align: left;
+	margin: 6px 0 14px;
 }
 
 .hsog .hsog-sep {

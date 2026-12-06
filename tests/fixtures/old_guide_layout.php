@@ -36,6 +36,7 @@ check( in_array( 'shortcode:hs_deck_copy', $GLOBALS['hooks'], true ), 'Shortcode
 check( in_array( 'filter:wp_resource_hints', $GLOBALS['hooks'], true ), 'Resource hints filter registered' );
 check( in_array( 'filter:rocket_delay_js_exclusions', $GLOBALS['hooks'], true ), 'Rocket exclusion registered' );
 check( in_array( 'filter:perfmatters_delay_js_exclusions', $GLOBALS['hooks'], true ), 'Perfmatters exclusion registered' );
+check( in_array( 'filter:rocket_lazyload_excluded_attributes', $GLOBALS['hooks'], true ), 'Rocket lazyload exclusion registered' );
 
 // Invalid deck codes return empty output.
 check( '' === HS_Old_Guide_Layout::shortcode( array( 'code' => 'short' ) ), 'Short code rejected' );
@@ -87,5 +88,10 @@ $hints = HS_Old_Guide_Layout::resource_hints( array(), 'preconnect' );
 $hints = HS_Old_Guide_Layout::resource_hints( $hints, 'preconnect' );
 check( array( 'https://old.kolodahearthstone.ru' ) === $hints, 'Preconnect added once for archive media' );
 check( array() === HS_Old_Guide_Layout::resource_hints( array(), 'preload' ), 'Non-preconnect relation untouched' );
+
+// Rocket lazyload attribute exclusion is idempotent.
+$ll = HS_Old_Guide_Layout::exclude_from_rocket_lazyload( array( 'skip-lazy' ) );
+$ll = HS_Old_Guide_Layout::exclude_from_rocket_lazyload( $ll );
+check( array( 'skip-lazy', 'hsog-' ) === $ll, 'Rocket lazyload exclusion added once' );
 
 echo "PASS\n";
