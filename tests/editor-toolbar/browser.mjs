@@ -524,6 +524,69 @@ for (const width of [390, 1440]) {
   await context.close();
 }
 
+// VIP safety on a published article, never saved: a lock is never widened into another lock, edits keep
+// every attribute, and an empty lock leaves the block around the cursor in place.
+{
+  const { context, page } = await openEditor(1440, 900, fixture.post);
+  const vip = page.locator('#svl-vip-dialog[open]');
+  const vipButton = page.locator('#wp-content-editor-container .mce-hs-vip-button button');
+  const content = () => page.evaluate(() => window.tinymce.get('content').getContent());
+  const setup = (html, select) => page.evaluate(([markup, mode]) => {
+    const editor = window.tinymce.get('content');
+    editor.setContent(markup);
+    const blocks = editor.getBody().children;
+    const range = editor.getDoc().createRange();
+    if (mode === 'shift-down') { range.setStart(blocks[0].firstChild, 0); range.setEnd(blocks[1], 0); }
+    if (mode === 'into-lock') { range.setStart(blocks[0].firstChild, 0); range.setEnd(blocks[2].firstChild, 3); }
+    if (mode === 'inside-lock') { range.setStart(blocks[1].firstChild, 2); range.collapse(true); }
+    if (mode === 'table-cell') { range.setStart(editor.getBody().querySelector('td'), 0); range.collapse(true); }
+    editor.selection.setRng(range);
+    editor.nodeChanged();
+  }, [html, select]);
+  const locked = '<p>Public 0</p><p>[vip_locker code="x1"]</p><p>Secret</p><p>[/vip_locker]</p>';
+
+  // Shift+Down from the paragraph before a lock ends at the start of its opening line: only «Public 0» is wrapped.
+  await setup(locked, 'shift-down');
+  await vipButton.click();
+  await vip.waitFor();
+  assert.match(await vip.locator('.svl-vip-scope').textContent(), /: 1 абзац, /, 'the next block is not taken');
+  await vip.locator('.svl-vip-submit').click();
+  await vip.waitFor({ state: 'detached' });
+  assert.match(await content(), /^<p>\[vip_locker code="[^"]+"\]<\/p>\s*<p>Public 0<\/p>\s*<p>\[\/vip_locker\]<\/p>\s*<p>\[vip_locker code="x1"\]<\/p>\s*<p>Secret<\/p>\s*<p>\[\/vip_locker\]<\/p>$/, 'the existing lock stays whole');
+
+  // A selection running into a lock is refused: nothing closed may become public.
+  await setup(locked, 'into-lock');
+  await vipButton.click();
+  await vip.waitFor();
+  assert.match(await vip.locator('.svl-vip-scope').textContent(), /задевает другой VIP-замок/, 'the refusal is explained');
+  assert.equal(await vip.locator('.svl-vip-submit').isDisabled(), true, 'the lock cannot be inserted');
+  await vip.getByRole('button', { name: 'Отмена', exact: true }).click();
+  await vip.waitFor({ state: 'detached' });
+  assert.equal(await content(), locked, 'the article is unchanged');
+
+  // Editing keeps every attribute in every quoting style and changes only what the author changed.
+  await setup(`<p>[vip_locker code=KEEP123 theme='dark' garland="0" message="M"]</p><p>Secret</p><p>[/vip_locker]</p>`, 'inside-lock');
+  await vipButton.click();
+  await vip.waitFor();
+  assert.equal(await vip.locator('input[name="code"]').inputValue(), 'KEEP123', 'an unquoted code is read');
+  assert.equal(await vip.locator('select[name="theme"]').inputValue(), 'dark', 'a single-quoted theme is read');
+  await vip.locator('textarea[name="teaser"]').fill('Новый тизер');
+  await vip.locator('.svl-vip-submit').click();
+  await vip.waitFor({ state: 'detached' });
+  assert.match(await content(), /^<p>\[vip_locker code="KEEP123" theme="dark" garland="0" message="M" teaser="Новый тизер"\]<\/p>/, 'the other attributes stay');
+
+  // An empty lock from a table cell goes after the table and keeps it.
+  await setup('<table><tbody><tr><td></td></tr></tbody></table>', 'table-cell');
+  await vipButton.click();
+  await vip.waitFor();
+  await vip.locator('.svl-vip-submit').click();
+  await vip.waitFor({ state: 'detached' });
+  const afterTable = await content();
+  assert.match(afterTable, /<table[\s\S]*<\/table>\s*<p>\[vip_locker code="[^"]+"\]<\/p>/, 'the table stays, the lock follows it');
+  report.checks.push('vip-safety');
+  await context.close();
+}
+
 await browser.close();
 assert.deepEqual(report.errors, [], 'no page errors');
 writeFileSync('.artifacts/editor-toolbar/report.json', JSON.stringify(report, null, 2));

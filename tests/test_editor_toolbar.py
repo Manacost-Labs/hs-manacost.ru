@@ -194,8 +194,11 @@ class EditorToolbarTest(unittest.TestCase):
         self.assertIn("ui.dialog.showModal();", script)
         # Attribute values: themes from the plugin's list only, code and teaser cleaned.
         self.assertIn("return Object.prototype.hasOwnProperty.call(themes, value) ? value : '';", script)
-        self.assertIn("replace(/[^\\p{L}\\p{N}_-]/gu, '')", script)
-        self.assertIn("current.lock.node.textContent = openingTag(data);", script)
+        self.assertIn("var CODE_OK = /^[\\p{L}\\p{N}_-]+$/u;", script)
+        # A selection touching another lock is refused; edits rewrite only the changed fields.
+        self.assertIn("ui.submit.disabled = bad || session.refused;", script)
+        self.assertIn("if (current.lock && value === initial) return;", script)
+        self.assertIn("current.lock.node.textContent = tag;", script)
 
     def test_every_feature_the_articles_use_stays_on_the_toolbar(self) -> None:
         arranged = self.result["production"]

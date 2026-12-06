@@ -1,11 +1,13 @@
 /*
  * «VIP» in the Classic Editor: closes part of the article with [vip_locker].
  * - The selected paragraphs go under the lock whole and untouched (images, bold, links): the opening and
- *   closing lines are added around them, nothing is re-parsed or nested.
+ *   closing lines are added around them, nothing is re-parsed or nested. A selection that touches
+ *   another lock is refused, so no closed text can become public.
  * - With nothing selected an empty lock goes after the current paragraph, its placeholder line selected.
- * - With the cursor inside an existing lock the dialog edits that lock's code, look and teaser.
- * A native <dialog> (focus, Esc, phone layout) previews the lock as readers see it: the plugin renders
- * it (svl_preview_locker) and a sandboxed frame shows it without scripts.
+ * - With the cursor inside an existing lock the dialog edits that lock: only the fields the author
+ *   changed are rewritten, every other attribute stays as it was.
+ * One native <dialog> per page (focus, Esc, phone layout) previews the lock as readers see it: the
+ * plugin renders it (svl_preview_locker) and a sandboxed frame shows it without scripts.
  */
 (function () {
     'use strict';
@@ -13,7 +15,8 @@
 
     var PLACEHOLDER = 'Закрытый текст — напишите или вставьте сюда';
     var OPEN = /^\s*\[vip_locker\b([^\]]*)\]\s*$/;
-    var CLOSE = /\[\/vip_locker\]/;
+    var ANY_TAG = /\[\/?vip_locker\b/;
+    var CODE_OK = /^[\p{L}\p{N}_-]+$/u;
     var STYLE = '#svl-vip-dialog{width:min(860px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:1px solid #c3c4c7;border-radius:4px;box-shadow:0 8px 32px rgba(0,0,0,.25);color:#1d2327;font-size:14px}' +
         '#svl-vip-dialog::backdrop{background:rgba(0,0,0,.45)}' +
         '#svl-vip-dialog form{display:flex;flex-direction:column;max-height:calc(100dvh - 26px)}' +
@@ -23,19 +26,30 @@
         '#svl-vip-dialog .svl-vip-x{min-width:36px;min-height:36px;border:0;background:transparent;color:#fff;font-size:22px;line-height:1;cursor:pointer}' +
         '#svl-vip-dialog .svl-vip-main{overflow:auto;padding:14px 16px}' +
         '#svl-vip-dialog .svl-vip-scope{margin:0 0 12px;padding:8px 10px;border-left:3px solid #e9c46a;background:#fcf6e6}' +
+        '#svl-vip-dialog .svl-vip-scope.is-refused{border-left-color:#d63638;background:#fcf0f1}' +
         '#svl-vip-dialog .svl-vip-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px}' +
         '#svl-vip-dialog label{display:block;margin-bottom:12px;font-weight:600}' +
         '#svl-vip-dialog label small{display:block;margin-top:3px;color:#50575e;font-weight:400}' +
+        '#svl-vip-dialog label small.is-error{color:#b32d2e}' +
         '#svl-vip-dialog input,#svl-vip-dialog select,#svl-vip-dialog textarea{display:block;width:100%;max-width:none;margin-top:4px;font-weight:400}' +
         '#svl-vip-dialog .svl-vip-code{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}' +
         '#svl-vip-dialog .svl-vip-code input{flex:1 1 140px;width:auto;margin:0;font-family:Consolas,Monaco,monospace;font-size:15px;letter-spacing:.04em}' +
         '#svl-vip-dialog figure{margin:0}' +
         '#svl-vip-dialog figcaption{margin-bottom:4px;font-weight:600}' +
+        '#svl-vip-dialog .svl-vip-preview-note{margin:4px 0 0;color:#50575e}' +
         '#svl-vip-dialog iframe{display:block;width:100%;height:300px;border:1px solid #dcdcde;background:#f4ecd9}' +
         '#svl-vip-dialog footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid #dcdcde;background:#f6f7f7}' +
         '#svl-vip-dialog .svl-vip-submit{border-color:#8a6516;background:#e9c46a;color:#3b2a08;font-weight:700}' +
         '#svl-vip-dialog .svl-vip-submit:hover,#svl-vip-dialog .svl-vip-submit:focus{border-color:#5c420b;background:#dfb54e;color:#3b2a08}' +
+        '#svl-vip-dialog .svl-vip-submit:disabled{opacity:.55;cursor:not-allowed}' +
         '@media (max-width:782px){#svl-vip-dialog .svl-vip-grid{grid-template-columns:1fr}#svl-vip-dialog iframe{height:240px}}';
+
+    var preview = window.svlEditorPreview || null;
+    var themes = preview && preview.themes ? preview.themes : {};
+    var ui = null;
+    var session = null;
+    var timer = null;
+    var request = 0;
 
     function rnd(n) {
         var s = '', c = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
@@ -43,14 +57,9 @@
         return s;
     }
 
-    // The code readers type: letters, digits, «_» and «-» only, so it survives HTML and the shortcode parser.
-    function cleanCode(value) {
-        return String(value || '').replace(/[^\p{L}\p{N}_-]/gu, '');
-    }
-
-    // TinyMCE decodes entities, so the teaser must not contain the characters that end an attribute or
-    // the tag (a "/]" would even make the lock self-closing and publish the closed text): replace them.
-    function cleanTeaser(value) {
+    // TinyMCE decodes entities, so a value must not contain the characters that end an attribute or the
+    // tag (a "/]" would even make the lock self-closing and publish the closed text): replace them.
+    function safeValue(value) {
         return String(value || '').trim().replace(/"/g, '”').replace(/\[/g, '(').replace(/\]/g, ')');
     }
 
@@ -61,10 +70,27 @@
         return n.toLocaleString('ru-RU') + ' ' + word;
     }
 
+    // Shortcode attributes in every form WordPress accepts: name="v", name='v', name=v and bare values.
     function attributes(source) {
-        var out = {}, match, re = /(\w+)="([^"]*)"/g;
-        while ((match = re.exec(source))) out[match[1]] = match[2];
-        return out;
+        var list = [], match, re = /([\w-]+)\s*=\s*"([^"]*)"|([\w-]+)\s*=\s*'([^']*)'|([\w-]+)\s*=\s*([^\s'"]+)|"([^"]*)"|'([^']*)'|(\S+)/g;
+        while ((match = re.exec(source))) {
+            if (match[1]) list.push({ name: match[1].toLowerCase(), value: match[2] });
+            else if (match[3]) list.push({ name: match[3].toLowerCase(), value: match[4] });
+            else if (match[5]) list.push({ name: match[5].toLowerCase(), value: match[6] });
+            else list.push({ name: '', value: match[7] !== undefined ? match[7] : match[8] !== undefined ? match[8] : match[9] });
+        }
+        return list;
+    }
+
+    function attribute(list, name) {
+        for (var i = 0; i < list.length; i++) if (list[i].name === name) return list[i].value;
+        return undefined;
+    }
+
+    function serialize(list) {
+        return '[vip_locker' + list.map(function (item) {
+            return ' ' + (item.name ? item.name + '="' + safeValue(item.value) + '"' : '"' + safeValue(item.value) + '"');
+        }).join('') + ']';
     }
 
     function element(tag, props, children) {
@@ -77,219 +103,293 @@
         return node;
     }
 
-    tinymce.PluginManager.add('svl_vip', function (editor) {
-        var preview = window.svlEditorPreview || null;
-        var themes = preview && preview.themes ? preview.themes : {};
-        var ui = null;
-        var session = null;
+    function topBlock(editor, node) {
+        var body = editor.getBody();
+        return editor.dom.getParent(node, function (candidate) { return candidate.parentNode === body; });
+    }
 
-        function validTheme(value) {
-            return Object.prototype.hasOwnProperty.call(themes, value) ? value : '';
+    function paragraph(editor, text) {
+        var node = editor.getDoc().createElement('p');
+        node.textContent = text;
+        return node;
+    }
+
+    // An opening line: a paragraph whose whole text is [vip_locker …], not a self-closing [vip_locker … /].
+    function openingOf(node) {
+        if (!node || node.nodeName !== 'P') return null;
+        var open = (node.textContent || '').match(OPEN);
+        return open && !/\/\s*$/.test(open[1]) ? open[1] : null;
+    }
+
+    // The lock around a block: an opening line before (or at) it with no closing tag in between.
+    function lockAround(block) {
+        for (var node = block; node; node = node.previousSibling) {
+            var open = openingOf(node);
+            if (open !== null) return { node: node, attrs: attributes(open) };
+            if (node !== block && /\[\/vip_locker\]/.test(node.textContent || '')) return null;
         }
+        return null;
+    }
 
-        function openingTag(data) {
-            var code = cleanCode(data.code) || rnd(8);
-            var theme = validTheme(data.theme);
-            var teaser = cleanTeaser(data.teaser);
-            return '[vip_locker code="' + code + '"' + (theme ? ' theme="' + theme + '"' : '') + (teaser ? ' teaser="' + teaser + '"' : '') + ']';
+    // The whole top-level blocks the selection touches. A selection that ends at the very start of the
+    // next block (Shift+Down, triple click) does not take that block.
+    function selectedBlocks(editor) {
+        var range = editor.selection.getRng();
+        var first = topBlock(editor, range.startContainer);
+        var last = topBlock(editor, range.endContainer);
+        if (!first || !last) return null;
+        if (last !== first) {
+            var lead = editor.getDoc().createRange();
+            lead.setStart(last, 0);
+            lead.setEnd(range.endContainer, range.endOffset);
+            if (!lead.toString() && !lead.cloneContents().querySelector('img')) last = last.previousSibling;
         }
-
-        function topBlock(node) {
-            var body = editor.getBody();
-            return editor.dom.getParent(node, function (candidate) { return candidate.parentNode === body; });
+        var text = '', images = 0, count = 0, touchesLock = false;
+        for (var node = first; node; node = node.nextSibling) {
+            text += node.textContent || '';
+            images += node.nodeName === 'IMG' ? 1 : (node.querySelectorAll ? node.querySelectorAll('img').length : 0);
+            touchesLock = touchesLock || ANY_TAG.test(node.textContent || '');
+            count++;
+            if (node === last) break;
         }
+        return { first: first, last: last, text: text.trim(), images: images, count: count, touchesLock: touchesLock };
+    }
 
-        function paragraph(text) {
-            var node = editor.getDoc().createElement('p');
-            node.textContent = text;
-            return node;
+    function scopeText(current) {
+        if (current.lock) return 'Курсор внутри VIP-замка: измените код, оформление или тизер — закрытый текст и остальные настройки замка останутся как есть.';
+        if (current.refused) return 'Выделение задевает другой VIP-замок. Выделите абзацы вне замков — или поставьте курсор внутрь замка, чтобы изменить его.';
+        var selected = current.blocks;
+        if (!selected) {
+            return 'Ничего не выделено: после текущего абзаца появится пустой замок, закрытый текст впишите прямо в статью. ' +
+                'Удобнее выделить готовые абзацы — они сразу окажутся под замком.';
         }
+        var parts = [plural(selected.count, 'абзац', 'абзаца', 'абзацев'), plural(selected.text.length, 'символ', 'символа', 'символов')];
+        if (selected.images) parts.push(plural(selected.images, 'картинка', 'картинки', 'картинок'));
+        return 'Под замок уйдут выделенные абзацы целиком: ' + parts.join(', ') + '. Оформление сохранится.';
+    }
 
-        // The whole top-level blocks the selection touches, with their size for the dialog.
-        function selection() {
-            var empty = { blocks: null, text: '', images: 0, count: 0 };
-            if (editor.selection.isCollapsed()) return empty;
-            var range = editor.selection.getRng();
-            var first = topBlock(range.startContainer);
-            var last = topBlock(range.endContainer);
-            if (!first || !last) return empty;
-            var text = '', images = 0, count = 0;
-            for (var node = first; node; node = node.nextSibling) {
-                text += node.textContent || '';
-                images += node.nodeName === 'IMG' ? 1 : (node.querySelectorAll ? node.querySelectorAll('img').length : 0);
-                count++;
-                if (node === last) break;
+    function validTheme(value) {
+        return Object.prototype.hasOwnProperty.call(themes, value) ? value : '';
+    }
+
+    // The opening line: a new lock gets code, theme and teaser; an edited lock keeps every attribute and
+    // takes only the fields the author changed.
+    function openingTag(current, data) {
+        var list = current.lock ? current.lock.attrs.slice() : [];
+        // A changed field keeps its place in the tag; an emptied one is removed; a new one goes last.
+        function set(name, value, initial) {
+            if (current.lock && value === initial) return;
+            var index = -1;
+            list.forEach(function (item, i) { if (item.name === name && index < 0) index = i; });
+            if (index < 0) {
+                if (value) list.push({ name: name, value: value });
+            } else if (value) {
+                list[index] = { name: name, value: value };
+            } else {
+                list.splice(index, 1);
             }
-            return { blocks: { first: first, last: last }, text: text.trim(), images: images, count: count };
         }
+        set('code', data.code.trim() || (current.lock ? '' : rnd(8)), current.initial.code);
+        set('theme', data.theme, current.initial.theme);
+        set('teaser', data.teaser.trim(), current.initial.teaser);
+        if (!current.lock) {
+            var order = { code: 0, theme: 1, teaser: 2 };
+            list.sort(function (a, b) { return order[a.name] - order[b.name]; });
+        }
+        return serialize(list);
+    }
 
-        // The lock around the cursor: its opening line is a top-level block before (or at) the cursor,
-        // with no closing tag in between.
-        function currentLock() {
-            var block = topBlock(editor.selection.getNode());
-            for (var node = block; node; node = node.previousSibling) {
-                var text = node.textContent || '';
-                var open = text.match(OPEN);
-                if (open) return { node: node, attrs: attributes(open[1]) };
-                if (node !== block && CLOSE.test(text)) return null;
-            }
-            return null;
-        }
+    function values() {
+        return { code: ui.code.value, theme: ui.theme.value, teaser: ui.teaser.value };
+    }
 
-        function scopeText(selected, lock) {
-            if (lock) return 'Курсор внутри VIP-замка: измените код, оформление или тизер — закрытый текст останется на месте.';
-            if (!selected.blocks) {
-                return 'Ничего не выделено: после текущего абзаца появится пустой замок, закрытый текст впишите прямо в статью. ' +
-                    'Удобнее выделить готовые абзацы — они сразу окажутся под замком.';
-            }
-            var parts = [plural(selected.count, 'абзац', 'абзаца', 'абзацев'), plural(selected.text.length, 'символ', 'символа', 'символов')];
-            if (selected.images) parts.push(plural(selected.images, 'картинка', 'картинки', 'картинок'));
-            return 'Под замок уйдут выделенные абзацы целиком: ' + parts.join(', ') + '. Оформление сохранится.';
-        }
+    function validate() {
+        if (!session) return;
+        var code = ui.code.value.trim();
+        var unchanged = session.lock && ui.code.value === session.initial.code;
+        var bad = code !== '' && !unchanged && !CODE_OK.test(code);
+        ui.codeHelp.textContent = bad ? 'В коде можно использовать только буквы, цифры, «_» и «-».' : 'Этот код читатели вводят, чтобы открыть текст: буквы, цифры, «_» и «-».';
+        ui.codeHelp.className = bad ? 'is-error' : '';
+        ui.submit.disabled = bad || session.refused;
+    }
 
-        function values() {
-            return { code: ui.code.value, theme: ui.theme.value, teaser: ui.teaser.value };
-        }
+    // Live preview: the plugin renders the lock with the site's styles; the frame runs no scripts.
+    function refresh() {
+        if (!preview || !window.fetch || !session) return;
+        var data = values();
+        var form = new FormData();
+        form.append('action', 'svl_preview_locker');
+        form.append('nonce', preview.nonce);
+        form.append('code', CODE_OK.test(data.code.trim()) ? data.code.trim() : 'PREVIEW');
+        form.append('teaser', safeValue(data.teaser));
+        form.append('theme', validTheme(data.theme));
+        var id = ++request;
+        fetch(preview.ajax, { method: 'POST', body: form, credentials: 'same-origin' })
+            .then(function (response) { return response.ok ? response.text() : ''; })
+            .then(function (html) {
+                if (id !== request) return;
+                ui.previewNote.hidden = Boolean(html);
+                if (html) ui.frame.srcdoc = html.replace('</head>', '<style>body{padding:10px 12px!important;min-height:0!important}.preview-note{display:none!important}</style></head>');
+            })
+            .catch(function () {
+                if (id === request) ui.previewNote.hidden = false;
+            });
+    }
 
-        // Live preview: the plugin renders the lock with the site's styles; the frame runs no scripts.
-        var timer = null;
-        var request = 0;
-        function refresh() {
-            if (!preview || !window.fetch) return;
-            var data = values();
-            var form = new FormData();
-            form.append('action', 'svl_preview_locker');
-            form.append('nonce', preview.nonce);
-            form.append('code', cleanCode(data.code) || 'PREVIEW');
-            form.append('teaser', cleanTeaser(data.teaser));
-            form.append('theme', validTheme(data.theme));
-            var id = ++request;
-            fetch(preview.ajax, { method: 'POST', body: form, credentials: 'same-origin' })
-                .then(function (response) { return response.ok ? response.text() : ''; })
-                .then(function (html) {
-                    if (id !== request || !html) return;
-                    ui.frame.srcdoc = html.replace('</head>', '<style>body{padding:10px 12px!important;min-height:0!important}.preview-note{display:none!important}</style></head>');
-                })
-                .catch(function () {});
+    function schedule() {
+        validate();
+        clearTimeout(timer);
+        timer = setTimeout(refresh, 300);
+    }
+
+    function build() {
+        if (!document.getElementById('svl-vip-dialog-style')) {
+            document.head.appendChild(element('style', { id: 'svl-vip-dialog-style', text: STYLE }));
         }
-        function schedule() {
+        var theme = element('select', { name: 'theme' });
+        var code = element('input', { name: 'code', type: 'text', autocomplete: 'off', spellcheck: 'false', 'aria-describedby': 'svl-vip-code-help' });
+        var codeHelp = element('small', { id: 'svl-vip-code-help' });
+        var teaser = element('textarea', { name: 'teaser', rows: '3', placeholder: 'Необязательно: короткое описание закрытой части' });
+        var renew = element('button', { type: 'button', class: 'button', text: 'Новый код' });
+        var copy = element('button', { type: 'button', class: 'button', text: 'Скопировать' });
+        var frame = element('iframe', { sandbox: '', title: 'Предпросмотр VIP-замка', class: 'svl-vip-preview' });
+        var previewNote = element('p', { class: 'svl-vip-preview-note', text: 'Предпросмотр сейчас недоступен — замок всё равно можно вставить.' });
+        previewNote.hidden = true;
+        var submit = element('button', { type: 'submit', class: 'button svl-vip-submit' });
+        var cancel = element('button', { type: 'button', class: 'button', text: 'Отмена' });
+        var close = element('button', { type: 'button', class: 'svl-vip-x', 'aria-label': 'Закрыть', text: '×' });
+        var title = element('h2', { id: 'svl-vip-title' });
+        var scope = element('p', { class: 'svl-vip-scope', id: 'svl-vip-scope' });
+        var fields = element('div', {}, [
+            element('label', {}, [document.createTextNode('Код доступа'), element('span', { class: 'svl-vip-code' }, [code, renew, copy]), codeHelp]),
+            element('label', {}, [document.createTextNode('Оформление'), theme]),
+            element('label', {}, [document.createTextNode('Тизер для поисковиков'), teaser])
+        ]);
+        var grid = element('div', { class: 'svl-vip-grid' }, preview ? [fields, element('figure', {}, [element('figcaption', { text: 'Так замок увидит читатель' }), frame, previewNote])] : [fields]);
+        var form = element('form', { method: 'dialog' }, [
+            element('header', {}, [title, close]),
+            element('div', { class: 'svl-vip-main' }, [scope, grid]),
+            element('footer', {}, [cancel, submit])
+        ]);
+        var dialog = element('dialog', { id: 'svl-vip-dialog', 'aria-labelledby': 'svl-vip-title', 'aria-describedby': 'svl-vip-scope' }, [form]);
+        document.body.appendChild(dialog);
+
+        renew.addEventListener('click', function () { code.value = rnd(8); schedule(); });
+        copy.addEventListener('click', function () {
+            var value = code.value.trim();
+            if (!value || !navigator.clipboard) return;
+            navigator.clipboard.writeText(value).then(function () {
+                copy.textContent = 'Скопировано';
+                setTimeout(function () { copy.textContent = 'Скопировать'; }, 1500);
+            }).catch(function () {});
+        });
+        [code, teaser].forEach(function (field) { field.addEventListener('input', schedule); });
+        theme.addEventListener('change', schedule);
+        cancel.addEventListener('click', function () { dialog.close(); });
+        close.addEventListener('click', function () { dialog.close(); });
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            apply();
+        });
+        dialog.addEventListener('close', function () {
             clearTimeout(timer);
-            timer = setTimeout(refresh, 300);
-        }
+            request++;
+            var editor = session && session.editor;
+            session = null;
+            if (editor) editor.focus();
+        });
+        return { dialog: dialog, title: title, scope: scope, code: code, codeHelp: codeHelp, theme: theme, teaser: teaser, frame: frame, previewNote: previewNote, submit: submit };
+    }
 
-        function build() {
-            if (!document.getElementById('svl-vip-dialog-style')) {
-                document.head.appendChild(element('style', { id: 'svl-vip-dialog-style', text: STYLE }));
+    function apply() {
+        if (!session || ui.submit.disabled) return;
+        var data = values();
+        var current = session;
+        var editor = current.editor;
+        // While the modal dialog is open the editor frame is inert: close first, then change the text.
+        ui.dialog.close();
+        editor.focus();
+        editor.selection.moveToBookmark(current.bookmark);
+        editor.undoManager.transact(function () {
+            var tag = openingTag(current, data);
+            if (current.lock) {
+                current.lock.node.textContent = tag;
+                return;
             }
-            var themeSelect = element('select', { name: 'theme' }, [element('option', { value: '', text: 'Как на сайте (по умолчанию)' })].concat(Object.keys(themes).map(function (key) {
-                return element('option', { value: key, text: themes[key] });
-            })));
-            var code = element('input', { name: 'code', type: 'text', autocomplete: 'off', spellcheck: 'false', 'aria-describedby': 'svl-vip-code-help' });
-            var teaser = element('textarea', { name: 'teaser', rows: '3', placeholder: 'Необязательно: короткое описание закрытой части' });
-            var renew = element('button', { type: 'button', class: 'button', text: 'Новый код' });
-            var copy = element('button', { type: 'button', class: 'button', text: 'Скопировать' });
-            var frame = element('iframe', { sandbox: '', title: 'Предпросмотр VIP-замка', class: 'svl-vip-preview' });
-            var submit = element('button', { type: 'submit', class: 'button svl-vip-submit' });
-            var cancel = element('button', { type: 'button', class: 'button', text: 'Отмена' });
-            var close = element('button', { type: 'button', class: 'svl-vip-x', 'aria-label': 'Закрыть', text: '×' });
-            var title = element('h2', { id: 'svl-vip-title' });
-            var scope = element('p', { class: 'svl-vip-scope', id: 'svl-vip-scope' });
-            var fields = element('div', {}, [
-                element('label', {}, [document.createTextNode('Код доступа'), element('span', { class: 'svl-vip-code' }, [code, renew, copy]), element('small', { id: 'svl-vip-code-help', text: 'Этот код читатели вводят, чтобы открыть текст: буквы, цифры, «_» и «-».' })]),
-                element('label', {}, [document.createTextNode('Оформление'), themeSelect]),
-                element('label', {}, [document.createTextNode('Тизер для поисковиков'), teaser])
-            ]);
-            var grid = element('div', { class: 'svl-vip-grid' }, preview ? [fields, element('figure', {}, [element('figcaption', { text: 'Так замок увидит читатель' }), frame])] : [fields]);
-            var form = element('form', { method: 'dialog' }, [
-                element('header', {}, [title, close]),
-                element('div', { class: 'svl-vip-main' }, [scope, grid]),
-                element('footer', {}, [cancel, submit])
-            ]);
-            var dialog = element('dialog', { id: 'svl-vip-dialog', 'aria-labelledby': 'svl-vip-title', 'aria-describedby': 'svl-vip-scope' }, [form]);
-            document.body.appendChild(dialog);
+            var open = paragraph(editor, tag);
+            var close = paragraph(editor, '[/vip_locker]');
+            if (current.blocks) {
+                current.blocks.first.parentNode.insertBefore(open, current.blocks.first);
+                editor.dom.insertAfter(close, current.blocks.last);
+                return;
+            }
+            var placeholder = paragraph(editor, PLACEHOLDER);
+            var block = topBlock(editor, editor.selection.getStart());
+            if (block) {
+                editor.dom.insertAfter(close, block);
+                block.parentNode.insertBefore(placeholder, close);
+                block.parentNode.insertBefore(open, placeholder);
+                // An empty paragraph the author was on gives its place to the lock.
+                if (block.nodeName === 'P' && editor.dom.isEmpty(block)) editor.dom.remove(block);
+            } else {
+                editor.getBody().appendChild(open);
+                editor.getBody().appendChild(placeholder);
+                editor.getBody().appendChild(close);
+            }
+            editor.selection.select(placeholder, true);
+        });
+        editor.nodeChanged();
+    }
 
-            renew.addEventListener('click', function () { code.value = rnd(8); schedule(); });
-            copy.addEventListener('click', function () {
-                var value = cleanCode(code.value);
-                if (!value || !navigator.clipboard) return;
-                navigator.clipboard.writeText(value).then(function () {
-                    copy.textContent = 'Скопировано';
-                    setTimeout(function () { copy.textContent = 'Скопировать'; }, 1500);
-                });
-            });
-            [code, teaser].forEach(function (field) { field.addEventListener('input', schedule); });
-            themeSelect.addEventListener('change', schedule);
-            cancel.addEventListener('click', function () { dialog.close(); });
-            close.addEventListener('click', function () { dialog.close(); });
-            form.addEventListener('submit', function (event) {
-                event.preventDefault();
-                apply();
-            });
-            dialog.addEventListener('close', function () { session = null; editor.focus(); });
-            return { dialog: dialog, title: title, scope: scope, code: code, theme: themeSelect, teaser: teaser, frame: frame, submit: submit };
+    function open(editor) {
+        // The post screen prints the preview endpoint and themes in its footer: read them when needed.
+        preview = window.svlEditorPreview || preview;
+        themes = preview && preview.themes ? preview.themes : {};
+        ui = ui || build();
+        var start = topBlock(editor, editor.selection.getStart());
+        var lock = start ? lockAround(start) : null;
+        var blocks = lock || editor.selection.isCollapsed() ? null : selectedBlocks(editor);
+        var attrs = lock ? lock.attrs : [];
+        var initial = {
+            code: lock ? attribute(attrs, 'code') || '' : '',
+            theme: lock ? attribute(attrs, 'theme') || '' : '',
+            teaser: lock ? attribute(attrs, 'teaser') || '' : ''
+        };
+        session = { editor: editor, lock: lock, blocks: blocks, refused: Boolean(blocks && blocks.touchesLock), initial: initial, bookmark: editor.selection.getBookmark(2, true) };
+
+        // Themes: the plugin's list, plus a theme an existing lock uses that the list no longer has.
+        ui.theme.textContent = '';
+        ui.theme.appendChild(element('option', { value: '', text: 'Как на сайте (по умолчанию)' }));
+        Object.keys(themes).forEach(function (key) { ui.theme.appendChild(element('option', { value: key, text: themes[key] })); });
+        if (initial.theme && !Object.prototype.hasOwnProperty.call(themes, initial.theme)) {
+            ui.theme.appendChild(element('option', { value: initial.theme, text: initial.theme + ' (текущее)' }));
         }
 
-        function apply() {
-            if (!session) return;
-            var data = values();
-            var current = session;
-            // While the modal dialog is open the editor frame is inert: close first, then change the text.
-            ui.dialog.close();
-            editor.focus();
-            editor.selection.moveToBookmark(current.bookmark);
-            editor.undoManager.transact(function () {
-                if (current.lock) {
-                    current.lock.node.textContent = openingTag(data);
-                    return;
-                }
-                var open = paragraph(openingTag(data));
-                var close = paragraph('[/vip_locker]');
-                if (current.selected.blocks) {
-                    current.selected.blocks.first.parentNode.insertBefore(open, current.selected.blocks.first);
-                    editor.dom.insertAfter(close, current.selected.blocks.last);
-                    return;
-                }
-                var placeholder = paragraph(PLACEHOLDER);
-                var block = topBlock(editor.selection.getNode());
-                if (block) {
-                    editor.dom.insertAfter(close, block);
-                    block.parentNode.insertBefore(placeholder, close);
-                    block.parentNode.insertBefore(open, placeholder);
-                    // An empty line the author was on gives its place to the lock.
-                    if (!(block.textContent || '').trim() && !block.querySelector('img')) editor.dom.remove(block);
-                } else {
-                    editor.getBody().appendChild(open);
-                    editor.getBody().appendChild(placeholder);
-                    editor.getBody().appendChild(close);
-                }
-                editor.selection.select(placeholder, true);
-            });
-            editor.nodeChanged();
-        }
+        ui.title.textContent = '';
+        ui.title.appendChild(element('span', { class: 'dashicons dashicons-lock', 'aria-hidden': 'true' }));
+        ui.title.appendChild(document.createTextNode(lock ? 'VIP-замок: изменить' : 'VIP-замок'));
+        ui.scope.textContent = scopeText(session);
+        ui.scope.className = 'svl-vip-scope' + (session.refused ? ' is-refused' : '');
+        ui.code.value = lock ? initial.code : rnd(8);
+        ui.theme.value = initial.theme;
+        ui.teaser.value = initial.teaser;
+        ui.submit.textContent = lock ? 'Сохранить' : (blocks ? 'Закрыть выделенное' : 'Вставить замок');
+        ui.frame.removeAttribute('srcdoc');
+        ui.previewNote.hidden = true;
+        validate();
+        ui.dialog.showModal();
+        ui.code.focus();
+        ui.code.select();
+        refresh();
+    }
 
+    tinymce.PluginManager.add('svl_vip', function (editor) {
         editor.addButton('svl_vip_btn', {
             text: 'VIP',
             icon: 'dashicon dashicons-lock',
             tooltip: 'Закрыть часть статьи VIP-замком',
             classes: 'hs-vip-button',
-            onclick: function () {
-                ui = ui || build();
-                var lock = currentLock();
-                var selected = lock ? { blocks: null, text: '', images: 0, count: 0 } : selection();
-                var current = lock ? lock.attrs : {};
-                session = { lock: lock, selected: selected, bookmark: editor.selection.getBookmark(2, true) };
-                ui.title.innerHTML = '<span class="dashicons dashicons-lock" aria-hidden="true"></span>';
-                ui.title.appendChild(document.createTextNode(lock ? 'VIP-замок: изменить' : 'VIP-замок'));
-                ui.scope.textContent = scopeText(selected, lock);
-                ui.code.value = current.code || rnd(8);
-                ui.theme.value = validTheme(current.theme);
-                ui.teaser.value = current.teaser || '';
-                ui.submit.textContent = lock ? 'Сохранить' : (selected.blocks ? 'Закрыть выделенное' : 'Вставить замок');
-                ui.dialog.showModal();
-                ui.code.focus();
-                ui.code.select();
-                refresh();
-            }
+            onclick: function () { open(editor); }
         });
     });
 }());
