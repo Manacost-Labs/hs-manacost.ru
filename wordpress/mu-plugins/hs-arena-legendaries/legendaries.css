@@ -515,16 +515,20 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 	list-style: none;
 }
 
-/* A group off screen is neither styled nor laid out until the reader comes near it; its last
-   rendered height holds its place. It paints only inside its padding, which leaves room for the
-   card's shadow and its lift on hover. */
 #hs-arena-legendaries .hs-alg-group {
 	min-width: 0;
 	margin: 0;
 	padding: 10px;
-	content-visibility: auto;
 	/* Measured group heights per layout, so groups never rendered yet hold almost their real place. */
 	contain-intrinsic-size: auto 420px;
+}
+
+/* Below the first two rows, a group off screen is neither styled nor laid out until the reader
+   comes near it; its last rendered height holds its place. The first rows render with the page:
+   revealing them on the first frames would count as a layout shift. A group paints only inside
+   its padding, which leaves room for the card's shadow and its lift on hover. */
+#hs-arena-legendaries .hs-alg-group:nth-child(n+5) {
+	content-visibility: auto;
 }
 
 #hs-arena-legendaries .hs-alg-group::before {
@@ -716,6 +720,9 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 	width: auto;
 	max-width: none;
 	height: 100%;
+	/* The tile shape is fixed, whatever arrives: the strip never moves when its art loads. */
+	aspect-ratio: 256 / 59;
+	object-fit: cover;
 	pointer-events: none;
 	/* Tiles start with a white strip (up to a third of the width): fade in after it. */
 	-webkit-mask-image: linear-gradient(90deg, transparent 36%, #000 64%);

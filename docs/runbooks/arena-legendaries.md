@@ -50,9 +50,10 @@ JavaScript the controls are in place from the first paint, so the list never shi
   it had picked a faded group backdrop as the main image and preloaded it first. The page
   preloads its real main image itself: the heading art, with the same `imagesrcset`/`imagesizes`
   as the image. The backdrops are 256px WebP with `fetchpriority="low"`.
-- Every group has `content-visibility: auto` with its measured height as the placeholder
-  (`contain-intrinsic-size: auto` 420px from 768px, 370px below, 290px below 480px): groups off
-  screen are not styled or laid out. Measured on 133 groups, mobile profile, 4× CPU slowdown:
+- Every group from the fifth on has `content-visibility: auto` with its measured height as the
+  placeholder (`contain-intrinsic-size: auto` 420px from 768px, 370px below, 290px below 480px):
+  groups off screen are not styled or laid out. The first two rows render with the page:
+  revealing them on the first frames counted as a layout shift on slow machines. Measured on 133 groups, mobile profile, 4× CPU slowdown:
   filter clicks 34–122 ms instead of 73–210 ms, a full scroll 5.6 s instead of 7.6–8.0 s.
   Because a group paints only inside its own box, the 20px between cards is the groups' 10px
   padding (the grid has a −10px margin), and card shadows stay within it.

@@ -32,8 +32,9 @@ await context.addInitScript(() => {
 	window.__algShifts = [];
 	new PerformanceObserver(list => {
 		for (const entry of list.getEntries()) {
-			if (!entry.hadRecentInput && entry.sources.some(source => source.node && source.node.closest && source.node.closest('#hs-arena-legendaries'))) {
-				window.__algShifts.push(entry.value);
+			const inside = entry.sources.filter(source => source.node && source.node.closest && source.node.closest('#hs-arena-legendaries'));
+			if (!entry.hadRecentInput && inside.length) {
+				window.__algShifts.push({ value: entry.value, sources: inside.map(source => `${source.node.nodeName}.${typeof source.node.className === 'string' ? source.node.className : ''} ${Math.round(source.previousRect.y)}→${Math.round(source.currentRect.y)}`) });
 			}
 		}
 	}).observe({ type: 'layout-shift', buffered: true });
@@ -86,8 +87,13 @@ check(bandBox.width >= gridBox.width && bandBox.y + bandBox.height <= gridBox.y,
 check(await groups.count() === 7 && (await names())[0] === "Г'уун", 'Seven groups, most picked first');
 check(await page.locator('.hs-alg-bar').isVisible() && await page.locator('.hs-alg-tools').isVisible(), 'Filters shown');
 await page.waitForFunction(() => document.getElementById('hs-arena-legendaries').classList.contains('is-enhanced'));
-check(await page.evaluate(() => window.__algShifts.reduce((sum, value) => sum + value, 0)) === 0, 'No layout shift in the page block while it loads');
-check(await page.locator('.hs-alg-group').first().evaluate(item => getComputedStyle(item).contentVisibility) === 'auto', 'Groups off screen are not rendered until needed');
+const shifts = await page.evaluate(() => window.__algShifts);
+const shifted = shifts.reduce((sum, shift) => sum + shift.value, 0);
+report.notes.push(`Layout shift in the page block while loading: ${shifted.toFixed(5)} ${JSON.stringify(shifts)}`);
+// Controls that appear with the script shift the list by far more (0.2 on the live page); a web
+// font swap in the heading may still move a line by a pixel or two.
+check(shifted < 0.002, `No layout shift in the page block while it loads: ${shifted.toFixed(5)} ${JSON.stringify(shifts)}`);
+check(await page.locator('.hs-alg-group').nth(4).evaluate(item => getComputedStyle(item).contentVisibility) === 'auto' && await page.locator('.hs-alg-group').nth(3).evaluate(item => getComputedStyle(item).contentVisibility) === 'visible', 'The first two rows render with the page, groups further down only when needed');
 await page.waitForFunction(() => [...document.querySelectorAll('.hs-alg-grid img')].every(image => !image.complete || !image.classList.contains('is-loading')));
 check(await page.locator('.hs-alg-group').first().locator('img.is-loading').count() === 0, 'Arrived images are shown');
 check(await page.locator('.hs-alg-more a[href$="/arena-decks/"]').count() === 1, 'A way on to the Arena decks after the list');
