@@ -251,6 +251,7 @@
 
 #wp-content-wrap .hs-editor-final__bar {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
 	gap: 12px;
@@ -294,6 +295,7 @@
 #wp-content-wrap .hs-editor-final__frame {
 	display: block;
 	width: 100%;
+	max-width: 100%;
 	height: max(480px, 78vh);
 	border: 0;
 	background: #fff;
@@ -350,6 +352,50 @@
 	to {
 		transform: translateX(340%);
 	}
+}
+
+/* «Компьютер | Телефон»: the phone frame sits centred on a grey field, like a device. */
+#wp-content-wrap .hs-editor-final__widths {
+	display: flex;
+	flex: 0 0 auto;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding: 4px 0;
+}
+
+#wp-content-wrap .hs-editor-final__widths ~ .hs-editor-final__status {
+	flex: 1 1 auto;
+}
+
+#wp-content-wrap .hs-editor-final__width {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+#wp-content-wrap .hs-editor-final__width .dashicons {
+	font-size: 18px;
+	width: 18px;
+	height: 18px;
+}
+
+#wp-content-wrap .hs-editor-final__width[aria-pressed="true"] {
+	border-color: #2271b1;
+	background: #f0f6fc;
+	color: #0a4b78;
+	box-shadow: inset 0 0 0 1px #2271b1;
+}
+
+#wp-content-wrap .hs-editor-final.is-phone {
+	background: #f0f0f1;
+}
+
+#wp-content-wrap .hs-editor-final.is-phone .hs-editor-final__frame {
+	margin: 12px auto;
+	border: 1px solid #c3c4c7;
+	border-radius: 12px;
+	background: #fff;
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
 }
 
 /* «ИИ-помощник ▾» while a request runs (pulsing gold dot), a proposal waits (green) or it failed (red). */
