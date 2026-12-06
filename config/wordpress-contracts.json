@@ -2865,6 +2865,13 @@
         "line": 298
       },
       {
+        "name": "hs_expansions_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-expansions/page.php",
+        "line": 67
+      },
+      {
         "name": "hs_feedback_notify_email",
         "resolved": true,
         "api": "get_option",

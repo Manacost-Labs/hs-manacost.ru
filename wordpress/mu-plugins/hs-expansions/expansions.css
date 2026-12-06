@@ -1,0 +1,408 @@
+/*
+ * /expansions/ — Hearthstone expansions by year. Every rule is scoped to #hs-expansions.
+ * Each set is one card: its splash art, the logo large over it with a dark shadow so it reads on
+ * any art, and the kind and release day at the bottom. Pointing at a card (or focusing it from the
+ * keyboard) darkens the art and brings the logo forward. Motion moves only transform and opacity;
+ * with reduced motion asked for, only the darkening stays.
+ */
+
+#hs-expansions {
+	--exp-ink: #17252c;
+	--exp-muted: #5f6b72;
+	--exp-line: #dfe4e7;
+	--exp-accent: #c2903a;
+	--exp-link: #0b6e99;
+	--exp-focus: #e0a526;
+	--exp-ease: cubic-bezier(.2, .8, .2, 1);
+	/* Card colours are fixed: the art is dark in both themes. */
+	--exp-card-shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 6px 14px -6px rgba(0, 0, 0, .55);
+	--exp-card-shadow-hover: 0 2px 4px rgba(0, 0, 0, .4), 0 14px 26px -10px rgba(0, 0, 0, .7);
+	display: block;
+	color: var(--exp-ink);
+}
+
+html[data-hs-theme="dark"] #hs-expansions {
+	--exp-ink: var(--hs-dark-ink, #e7eaec);
+	--exp-muted: var(--hs-dark-muted, #98a2a9);
+	--exp-line: var(--hs-dark-line, #343b40);
+	--exp-accent: var(--hs-dark-gold, #e0bd6e);
+	--exp-link: var(--hs-dark-link, #79b8ec);
+	--exp-focus: var(--hs-dark-gold, #e0bd6e);
+	--exp-card-shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 6px 14px -6px rgba(0, 0, 0, .8);
+	--exp-card-shadow-hover: 0 2px 4px rgba(0, 0, 0, .55), 0 14px 26px -10px rgba(0, 0, 0, .9);
+}
+
+#hs-expansions * {
+	box-sizing: border-box;
+}
+
+#hs-expansions :is(h1, h2, h3, p, ul, li) {
+	color: inherit;
+}
+
+/* ---------- Heading band, as on the site's category pages ---------- */
+
+/* The band is dark in both themes, like the category pages: its colours are fixed, not theme tokens. */
+#hs-expansions .hs-exp-band {
+	position: relative;
+	display: flex;
+	align-items: flex-end;
+	min-height: 190px;
+	overflow: hidden;
+	color: #fff;
+	background: radial-gradient(120% 140% at 0% 100%, #0d3c5b 0%, #002844 45%, #001424 100%);
+}
+
+#hs-expansions .hs-exp-band__in {
+	position: relative;
+	display: flex;
+	align-items: flex-end;
+	padding-top: 28px;
+	padding-bottom: 24px;
+}
+
+#hs-expansions .hs-exp-band__text {
+	min-width: 0;
+	max-width: 640px;
+	text-shadow: 0 1px 3px rgba(0, 0, 0, .6);
+}
+
+#hs-expansions .hs-exp-band__crumbs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 6px;
+	margin: 0 0 6px;
+	color: #9fb3c4;
+	font: 400 12px/16px "Open Sans", Arial, sans-serif;
+}
+
+#hs-expansions .hs-exp-band__crumbs a {
+	color: #9fb3c4;
+	text-decoration: none;
+}
+
+#hs-expansions .hs-exp-band__crumbs a:hover {
+	color: #fff;
+}
+
+#hs-expansions .hs-exp-band__sep {
+	opacity: .6;
+}
+
+#hs-expansions .hs-exp-band__title {
+	margin: 0;
+	padding: 0;
+	color: #fff;
+	font: 700 34px/40px Roboto, Arial, sans-serif;
+	letter-spacing: .2px;
+	overflow-wrap: anywhere;
+}
+
+#hs-expansions .hs-exp-band__desc {
+	max-width: 560px;
+	margin: 6px 0 0;
+	color: #dce6ef;
+	font: 400 14px/20px Roboto, Arial, sans-serif;
+}
+
+#hs-expansions .hs-exp-band__stats {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 18px;
+	margin: 12px 0 0;
+	padding: 0;
+	color: #c9d8e6;
+	font: 400 12px/16px "Open Sans", Arial, sans-serif;
+	list-style: none;
+}
+
+#hs-expansions .hs-exp-band__stats li {
+	margin: 0;
+	line-height: 16px;
+}
+
+#hs-expansions .hs-exp-band__stats b {
+	color: #fff;
+	font-weight: 600;
+}
+
+#hs-expansions .hs-exp-body {
+	padding: 18px 0 56px;
+}
+
+/* ---------- Year links ---------- */
+
+#hs-expansions .hs-exp-years ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 18px;
+	margin: 0;
+	padding: 0 0 14px;
+	border-bottom: 1px solid var(--exp-line);
+	list-style: none;
+}
+
+#hs-expansions .hs-exp-years li {
+	display: flex;
+	align-items: center;
+	margin: 0;
+	font: 600 14px/20px Roboto, Arial, sans-serif;
+}
+
+#hs-expansions .hs-exp-years a {
+	display: inline-block;
+	padding: 4px 0;
+	color: var(--exp-link);
+	text-decoration: none;
+}
+
+#hs-expansions .hs-exp-years a:hover {
+	text-decoration: underline;
+}
+
+#hs-expansions :is(a, .hs-exp-card__in):focus-visible {
+	outline: 3px solid var(--exp-focus);
+	outline-offset: 3px;
+}
+
+/* ---------- Years ---------- */
+
+#hs-expansions .hs-exp-year {
+	margin: 26px 0 0;
+	/* Below the site's sticky menu when a year link scrolls here. */
+	scroll-margin-top: 72px;
+}
+
+#hs-expansions .hs-exp-year__title {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 2px 10px;
+	margin: 0 0 14px;
+	padding: 0 0 0 12px;
+	border-left: 4px solid var(--exp-accent);
+	color: var(--exp-ink);
+	font: 700 22px/28px Roboto, Arial, sans-serif;
+}
+
+#hs-expansions .hs-exp-year__span {
+	color: var(--exp-muted);
+	font: 600 15px/20px Roboto, Arial, sans-serif;
+}
+
+#hs-expansions .hs-exp-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 20px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* ---------- Card ---------- */
+
+#hs-expansions .hs-exp-card {
+	margin: 0;
+	padding: 0;
+}
+
+#hs-expansions .hs-exp-card__in {
+	position: relative;
+	isolation: isolate;
+	display: block;
+	aspect-ratio: 13 / 8;
+	overflow: hidden;
+	border: 1px solid rgba(0, 0, 0, .55);
+	border-radius: 8px;
+	color: #fff;
+	text-decoration: none;
+	background: #14110f;
+	box-shadow: var(--exp-card-shadow);
+	transition: transform .25s var(--exp-ease), box-shadow .25s var(--exp-ease);
+}
+
+/* Bottom shade: the kind and the day stay readable on bright art. */
+#hs-expansions .hs-exp-card__in::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	background: linear-gradient(0deg, rgba(0, 0, 0, .82) 0%, rgba(0, 0, 0, .55) 20%, rgba(0, 0, 0, .12) 42%, rgba(0, 0, 0, 0) 55%);
+	pointer-events: none;
+}
+
+#hs-expansions .hs-exp-card__art {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	display: block;
+	width: 100%;
+	max-width: none;
+	height: 100%;
+	margin: 0;
+	object-fit: cover;
+	object-position: 50% 40%;
+}
+
+/* Darkening of the whole art under the pointer or keyboard focus. */
+#hs-expansions .hs-exp-card__shade {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	background: rgba(0, 0, 0, .5);
+	opacity: 0;
+	transition: opacity .25s ease;
+	pointer-events: none;
+}
+
+/* The logo fills most of the card above the text; its shadow follows the letters, not a box. */
+#hs-expansions .hs-exp-card__name {
+	position: absolute;
+	top: 3%;
+	right: 5%;
+	left: 5%;
+	z-index: 3;
+	height: 69%;
+	margin: 0;
+	padding: 0;
+	line-height: 0;
+}
+
+#hs-expansions .hs-exp-card__logo {
+	display: block;
+	width: 100%;
+	max-width: none;
+	height: 100%;
+	margin: 0;
+	object-fit: contain;
+	filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .95)) drop-shadow(0 5px 14px rgba(0, 0, 0, .75)) drop-shadow(0 0 22px rgba(0, 0, 0, .45));
+	transform-origin: 50% 55%;
+	transition: transform .3s var(--exp-ease);
+}
+
+#hs-expansions .hs-exp-card__meta {
+	position: absolute;
+	right: 8px;
+	bottom: 6%;
+	left: 8px;
+	z-index: 3;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0;
+	margin: 0;
+	padding: 0;
+	color: #fff;
+	text-align: center;
+	text-shadow: 0 1px 2px rgba(0, 0, 0, .95), 0 0 10px rgba(0, 0, 0, .7);
+}
+
+#hs-expansions .hs-exp-card__kind {
+	font: 700 17px/22px Roboto, Arial, sans-serif;
+	letter-spacing: .3px;
+}
+
+#hs-expansions .hs-exp-card__date {
+	color: #f3ead7;
+	font: 700 15px/20px Roboto, Arial, sans-serif;
+}
+
+@media (hover: hover) {
+	#hs-expansions a.hs-exp-card__in:hover {
+		box-shadow: var(--exp-card-shadow-hover);
+		transform: translateY(-3px) scale(1.02);
+	}
+
+	#hs-expansions a.hs-exp-card__in:hover .hs-exp-card__shade {
+		opacity: 1;
+	}
+
+	#hs-expansions a.hs-exp-card__in:hover .hs-exp-card__logo {
+		transform: scale(1.12);
+	}
+}
+
+#hs-expansions a.hs-exp-card__in:focus-visible {
+	box-shadow: var(--exp-card-shadow-hover);
+	transform: translateY(-3px) scale(1.02);
+}
+
+#hs-expansions a.hs-exp-card__in:focus-visible .hs-exp-card__shade,
+#hs-expansions a.hs-exp-card__in:active .hs-exp-card__shade {
+	opacity: 1;
+}
+
+#hs-expansions a.hs-exp-card__in:focus-visible .hs-exp-card__logo {
+	transform: scale(1.12);
+}
+
+/* ---------- Narrower screens ---------- */
+
+@media (max-width: 1023px) {
+	#hs-expansions .hs-exp-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 16px;
+	}
+}
+
+@media (max-width: 767px) {
+	#hs-expansions .hs-exp-band {
+		min-height: 0;
+	}
+
+	#hs-expansions .hs-exp-band__in {
+		padding-top: 40px;
+		padding-bottom: 18px;
+	}
+
+	#hs-expansions .hs-exp-band__crumbs a {
+		color: #c9d8e6;
+	}
+
+	#hs-expansions .hs-exp-band__title {
+		font-size: 26px;
+		line-height: 31px;
+	}
+
+	#hs-expansions .hs-exp-band__desc {
+		font-size: 13px;
+		line-height: 19px;
+	}
+
+	#hs-expansions .hs-exp-body {
+		padding-top: 14px;
+	}
+
+	#hs-expansions .hs-exp-year__title {
+		font-size: 20px;
+		line-height: 26px;
+	}
+}
+
+@media (max-width: 599px) {
+	#hs-expansions .hs-exp-grid {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 14px;
+	}
+
+	#hs-expansions .hs-exp-card__kind {
+		font-size: 16px;
+		line-height: 21px;
+	}
+
+	#hs-expansions .hs-exp-card__date {
+		font-size: 14px;
+		line-height: 19px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#hs-expansions :is(.hs-exp-card__in, .hs-exp-card__logo, .hs-exp-card__shade) {
+		transition: none;
+	}
+
+	#hs-expansions a.hs-exp-card__in:is(:hover, :focus-visible),
+	#hs-expansions a.hs-exp-card__in:is(:hover, :focus-visible) .hs-exp-card__logo {
+		transform: none;
+	}
+}

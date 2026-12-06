@@ -358,6 +358,7 @@ class PipelineCapacityTests(unittest.TestCase):
             "bg-heroes": "ops/integration/bg-heroes.sh",
             "arena-legendaries": "ops/integration/arena-legendaries.sh",
             "arena-class-tiers": "ops/integration/arena-class-tiers.sh",
+            "expansions": "ops/integration/expansions.sh",
             "page-promos": "ops/integration/page-promos.sh",
             "article-images": "ops/integration/article-images.sh",
             "shortcodes-gallery": "ops/integration/shortcodes-gallery.sh",

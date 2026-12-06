@@ -1,0 +1,97 @@
+"""Hearthstone expansions page: data and files, markup, routing, SEO, scoped styles and motion rules."""
+import re
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PLUGIN = ROOT / "wordpress/mu-plugins/hs-expansions"
+SCOPE = "#hs-expansions"
+
+
+def css_rules(css):
+    """(selector, body) pairs of the stylesheet without comments, at-rule headers skipped."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    return [(m.group(1).strip(), m.group(2)) for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", css)]
+
+
+class ExpansionsTest(unittest.TestCase):
+    def test_behaviour(self):
+        result = subprocess.run(
+            ["php", "tests/fixtures/expansions.php"], cwd=ROOT,
+            capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.strip(), "PASS")
+        self.assertNotIn("Warning", result.stderr)
+        self.assertNotIn("Deprecated", result.stderr)
+
+    def test_css_is_scoped(self):
+        css = (PLUGIN / "expansions.css").read_text(encoding="utf-8")
+        for selector, _ in css_rules(css):
+            if selector.startswith("@"):
+                continue
+            for part in re.split(r",(?![^()]*\))", selector):
+                part = part.strip()
+                self.assertTrue(
+                    part.startswith((SCOPE, f'html[data-hs-theme="dark"] {SCOPE}')),
+                    f"Unscoped rule: {part[:80]}",
+                )
+        self.assertNotRegex(css, r":is\([^)]*::", "Pseudo-elements are invalid inside :is()")
+
+    def test_motion_moves_only_cheap_properties(self):
+        css = (PLUGIN / "expansions.css").read_text(encoding="utf-8")
+        for selector, body in css_rules(css):
+            for value in re.findall(r"transition:\s*([^;]+);", body):
+                if value.strip() == "none":
+                    continue
+                for part in value.split(","):
+                    prop = part.split()[0]
+                    self.assertIn(prop, ("transform", "opacity", "box-shadow"), f"{selector}: transition of {prop}")
+        self.assertIn("@media (prefers-reduced-motion: reduce)", css)
+        reduced = css.split("@media (prefers-reduced-motion: reduce)", 1)[1]
+        self.assertIn("transition: none", reduced)
+        self.assertIn("transform: none", reduced)
+
+    def test_hover_has_a_keyboard_twin(self):
+        # Pointing at a card and focusing it from the keyboard look the same; touch screens get no sticky hover.
+        css = (PLUGIN / "expansions.css").read_text(encoding="utf-8")
+        hover = css.split("@media (hover: hover)", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn(".hs-exp-card__shade", hover)
+        self.assertIn("scale(1.12)", hover)
+        rest = css.replace(hover, "")
+        self.assertRegex(rest, r"a\.hs-exp-card__in:focus-visible \.hs-exp-card__shade")
+        self.assertRegex(rest, r"a\.hs-exp-card__in:focus-visible \.hs-exp-card__logo \{\s*transform: scale\(1\.12\)")
+        self.assertRegex(rest, r":is\(a, \.hs-exp-card__in\):focus-visible \{\s*outline: 3px solid")
+
+    def test_logo_is_large_and_shadowed(self):
+        css = (PLUGIN / "expansions.css").read_text(encoding="utf-8")
+        name = re.search(r"#hs-expansions \.hs-exp-card__name \{(.*?)\}", css, re.S).group(1)
+        self.assertGreaterEqual(float(re.search(r"height:\s*(\d+)%", name).group(1)), 65)
+        logo = re.search(r"#hs-expansions \.hs-exp-card__logo \{(.*?)\}", css, re.S).group(1)
+        self.assertIn("object-fit: contain", logo)
+        self.assertGreaterEqual(logo.count("drop-shadow("), 2)
+
+    def test_template_and_loader(self):
+        loader = (ROOT / "wordpress/mu-plugins/hs-expansions.php").read_text(encoding="utf-8")
+        for part in ("data", "render", "page", "seo"):
+            self.assertIn(f"/hs-expansions/{part}.php", loader)
+        self.assertIn("HS_Expansions_Page::register();", loader)
+        template = (PLUGIN / "template.php").read_text(encoding="utf-8")
+        self.assertIn("get_header();", template)
+        self.assertIn("get_footer();", template)
+
+    def test_no_script_and_no_remote_assets(self):
+        self.assertEqual(sorted(p.suffix for p in PLUGIN.glob("*.js")), [])
+        for source in PLUGIN.glob("*.php"):
+            text = source.read_text(encoding="utf-8")
+            self.assertNotRegex(text, r"wp_remote_|curl_|file_get_contents\(\s*['\"]https?:", source.name)
+            # Art and logos are served from the plugin folder: no request leaves for a game CDN.
+            found = re.search(r"akamaized|cloudfront|blizzard\.com|hearthstonejson", text)
+            self.assertIsNone(found, f"{source.name}: remote asset host {found and found.group(0)}")
+        css = (PLUGIN / "expansions.css").read_text(encoding="utf-8")
+        self.assertNotIn("url(", css)
+
+
+if __name__ == "__main__":
+    unittest.main()
