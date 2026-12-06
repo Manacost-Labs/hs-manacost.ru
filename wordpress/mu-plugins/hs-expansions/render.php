@@ -54,8 +54,10 @@ final class HS_Expansions_Render {
 	}
 
 	/**
-	 * One set: its art, the logo over it, the kind and the release day, then the strip of its
-	 * mini-set or class sets. A link to the site's tag of the set when there is one.
+	 * One set: its art, the logo over it, the kind and the release day, then the card of its
+	 * mini-set or class sets. A link to the site's tag of the set when there is one. A space
+	 * separates the kind from the day (and a mini-set's name from its day) so link names read
+	 * «Дополнение 17 марта 2026»; the flex layout ignores it.
 	 *
 	 * @param array<string, mixed> $set        Set from HS_Expansions_Data::sets().
 	 * @param string               $link       Address of its site tag, or ''.
@@ -68,7 +70,7 @@ final class HS_Expansions_Render {
 		$base    = plugin_dir_url( __FILE__ );
 		$art     = '<img class="hs-exp-card__art" src="' . esc_url( $base . 'art/' . $slug . '.webp' ) . '" alt="" width="' . (int) $set['art'][0] . '" height="' . (int) $set['art'][1] . '" decoding="async"' . $loading . '>';
 		$logo    = '<h3 class="hs-exp-card__name"><img class="hs-exp-card__logo" src="' . esc_url( $base . 'logos/' . $slug . '.webp' ) . '" alt="' . esc_attr( (string) $set['name'] ) . '" width="' . (int) $set['logo'][0] . '" height="' . (int) $set['logo'][1] . '" decoding="async"' . $loading . '></h3>';
-		$meta    = '<p class="hs-exp-card__meta"><span class="hs-exp-card__kind">' . esc_html( HS_Expansions_Data::KINDS[ $set['kind'] ] ?? '' ) . '</span>'
+		$meta    = '<p class="hs-exp-card__meta"><span class="hs-exp-card__kind">' . esc_html( HS_Expansions_Data::KINDS[ $set['kind'] ] ?? '' ) . '</span> '
 			. '<time class="hs-exp-card__date" datetime="' . esc_attr( (string) $set['date'] ) . '">' . esc_html( HS_Expansions_Data::day( (string) $set['date'] ) ) . '</time></p>';
 		$inner   = $art . '<span class="hs-exp-card__shade" aria-hidden="true"></span>' . $logo . $meta;
 		$card    = '' === $link
@@ -95,7 +97,7 @@ final class HS_Expansions_Render {
 		$inner   = '<img class="hs-exp-mini__art" src="' . esc_url( $base . 'mini/' . $slug . '.webp' ) . '" alt="" width="' . HS_Expansions_Data::MINI_ART[0] . '" height="' . HS_Expansions_Data::MINI_ART[1] . '" decoding="async"' . $loading . '>'
 			. '<span class="hs-exp-mini__shade" aria-hidden="true"></span>'
 			. '<span class="hs-exp-mini__badge"><img class="hs-exp-mini__logo" src="' . esc_url( $base . 'mini-logos/' . $slug . '.webp' ) . '" alt="' . esc_attr( HS_Expansions_Data::EXTRA_KINDS[ $extra['kind'] ] ?? '' ) . '" width="' . (int) $extra['logo'][0] . '" height="' . (int) $extra['logo'][1] . '" decoding="async"' . $loading . '></span>'
-			. '<span class="hs-exp-mini__text"><span class="hs-exp-mini__name">' . esc_html( '«' . self::JOIN . $extra['name'] . self::JOIN . '»' ) . '</span>'
+			. '<span class="hs-exp-mini__text"><span class="hs-exp-mini__name">' . esc_html( '«' . self::JOIN . $extra['name'] . self::JOIN . '»' ) . '</span> '
 			. '<time class="hs-exp-mini__date" datetime="' . esc_attr( $extra['date'] ) . '">' . esc_html( HS_Expansions_Data::day( $extra['date'] ) ) . '</time></span>';
 		if ( '' === $link ) {
 			return '<div class="hs-exp-mini">' . $inner . '</div>';
