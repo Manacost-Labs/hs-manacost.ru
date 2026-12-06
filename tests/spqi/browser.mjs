@@ -176,7 +176,7 @@ try {
     check(await lightbox(page).locator('.spqi-lbt').isVisible(), 'External HTTP image shows the SPQI button');
     await toggle.click();
     await panel.locator('.spqi-lbt__option').first().waitFor();
-    check(await panel.locator('.spqi-lbt__note', { hasText: 'будет сохранена в медиатеку' }).isVisible(), 'External image panel shows import notice');
+    check(await panel.locator('.spqi-lbt__status', { hasText: 'будет сохранена в медиатеку' }).isVisible(), 'External image panel shows import notice');
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     await page.locator('dialog.hs-lightbox').waitFor({ state: 'hidden' });
