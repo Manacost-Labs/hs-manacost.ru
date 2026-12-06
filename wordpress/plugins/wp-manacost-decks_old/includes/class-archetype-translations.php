@@ -709,6 +709,7 @@ class Unified_HS_Archetype_Translations {
             if ($summary['terms_updated'] > 0 || $summary['decks_updated'] > 0) {
                 self::bump_cache_version();
                 self::purge_targeted_caches($clean_urls);
+                do_action('unified_hs_archetype_translations_synced', $summary);
             }
         } finally {
             self::release_sync_lock($lock_value);
@@ -1071,9 +1072,6 @@ class Unified_HS_Archetype_Translations {
         }
         if (function_exists('rocket_clean_files') && !empty($expanded)) {
             rocket_clean_files(array_values(array_unique($expanded)));
-        }
-        if (class_exists('Manacost_Cache_Purge') && method_exists('Manacost_Cache_Purge', 'purge_decks_listing_cache')) {
-            Manacost_Cache_Purge::purge_decks_listing_cache();
         }
     }
 

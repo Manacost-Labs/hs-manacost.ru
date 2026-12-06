@@ -935,14 +935,14 @@
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1058
+        "line": 1059
       },
       {
         "name": "_hs_english_title_auto",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1199
+        "line": 1197
       },
       {
         "name": "_hs_english_title_auto",
@@ -998,19 +998,12 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 847
+        "line": 848
       },
       {
         "name": "_hs_english_title_source",
         "resolved": true,
         "api": "get_post_meta",
-        "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1055
-      },
-      {
-        "name": "_hs_english_title_source",
-        "resolved": true,
-        "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
         "line": 1056
       },
@@ -1019,14 +1012,21 @@
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1198
+        "line": 1057
+      },
+      {
+        "name": "_hs_english_title_source",
+        "resolved": true,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
+        "line": 1196
       },
       {
         "name": "_hs_english_title_source",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1214
+        "line": 1212
       },
       {
         "name": "_hs_english_title_source",
@@ -1068,14 +1068,14 @@
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1059
+        "line": 1060
       },
       {
         "name": "_hs_english_title_status",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1200
+        "line": 1198
       },
       {
         "name": "_hs_english_title_status",
@@ -1117,14 +1117,14 @@
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1060
+        "line": 1061
       },
       {
         "name": "_hs_english_title_translated_at",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1201
+        "line": 1199
       },
       {
         "name": "_hs_english_title_translated_at",
@@ -2547,14 +2547,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1524
+        "line": 1522
       },
       {
         "name": "hs_decks_cache_version",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1524
+        "line": 1522
       },
       {
         "name": "hs_decks_cache_version",
@@ -3954,42 +3954,42 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1478
+        "line": 1476
       },
       {
         "name": "unified_hs_archetype_migration_lock",
         "resolved": true,
         "api": "delete_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1480
+        "line": 1478
       },
       {
         "name": "unified_hs_archetype_migration_lock",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1485
+        "line": 1483
       },
       {
         "name": "unified_hs_archetype_redirects",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1501
+        "line": 1499
       },
       {
         "name": "unified_hs_archetype_redirects",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1510
+        "line": 1508
       },
       {
         "name": "unified_hs_archetype_redirects",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
-        "line": 1622
+        "line": 1620
       },
       {
         "name": "unified_hs_deck_activity_logs_db_version",
