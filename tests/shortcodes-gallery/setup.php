@@ -204,6 +204,31 @@ $mcs_secrets['files'][] = 'mcs-embargo-paid';
 $mcs_secrets['ids'][]   = $mcs_paid_image;
 $mcs_secrets['texts'][] = 'AAECAZ8FBPaidSecret';
 
+// The same behind the VIP plugin's Gutenberg block: the locked text lives in the block's attributes.
+$mcs_block       = wp_insert_post(
+	array(
+		'post_title'  => 'Закрытый гайд в блоке',
+		'post_status' => 'publish',
+		'post_author' => $mcs_owner,
+	)
+);
+$mcs_block_image = mcs_gallery_fixture_image( 'w-logo-blue.png', 'mcs-embargo-block.png', (int) $mcs_block, $mcs_owner );
+wp_update_post(
+	array(
+		'ID'           => $mcs_block,
+		'post_content' => "<!-- wp:paragraph --><p>Открытая часть.</p><!-- /wp:paragraph -->\n\n"
+			. '<!-- wp:svl/locker ' . serialize_block_attributes(
+				array(
+					'code'    => 'secret',
+					'content' => '[hs_deck_copy code="AAECAZ8FBlockSecret"] ' . mcs_gallery_fixture_img( $mcs_block_image ),
+				)
+			) . ' /-->',
+	)
+);
+$mcs_secrets['files'][] = 'mcs-embargo-block';
+$mcs_secrets['ids'][]   = $mcs_block_image;
+$mcs_secrets['texts'][] = 'AAECAZ8FBlockSecret';
+
 // The newest deck is in the hidden pool: neither its code nor its text may become an example.
 if ( post_type_exists( 'hs_deck' ) ) {
 	$mcs_hidden_deck = wp_insert_post(

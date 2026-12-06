@@ -118,7 +118,9 @@ class CatalogSafetyTests(unittest.TestCase):
         self.assertIn("Демонстрационный текст", vip)
         self.assertIn('ads="0"', CATALOG["tags"]["hs_decks"]["example"])
         fixtures = read(GALLERY / "class-mcs-gallery-fixtures.php")
-        self.assertIn("stripos( $text, '[vip_locker' )", fixtures)
+        # Paid text starts at the VIP shortcode or at the VIP plugin's Gutenberg block.
+        self.assertIn("private const LOCK_MARKERS = array( '[vip_locker', 'wp:svl/locker' );", fixtures)
+        self.assertIn("$at = stripos( $text, $marker );", fixtures)
         self.assertIn("'has_password'           => false", fixtures)
 
     def test_every_placeholder_has_a_missing_text(self) -> None:

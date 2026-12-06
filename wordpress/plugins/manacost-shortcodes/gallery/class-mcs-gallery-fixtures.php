@@ -453,16 +453,25 @@ final class MCS_Gallery_Fixtures {
 		return array_fill_keys( array_diff( $decks, array_map( 'intval', $shown ) ), true );
 	}
 
+	/** Where paid text starts: the VIP shortcode and the VIP Gutenberg block (svl-bot.php uses the same). */
+	private const LOCK_MARKERS = array( '[vip_locker', 'wp:svl/locker' );
+
 	/**
 	 * Text of an article that every visitor sees.
 	 *
 	 * @param string $text Raw post content.
 	 */
 	public static function public_part( string $text ): string {
-		$lock = stripos( $text, '[vip_locker' );
-		if ( false !== $lock ) {
-			$text = substr( $text, 0, $lock );
+		// Everything from the first VIP lock on is paid: the [vip_locker] shortcode or the VIP plugin's own
+		// block, which keeps the locked text in its attributes (<!-- wp:svl/locker {"content":"…"} /-->).
+		$cut = strlen( $text );
+		foreach ( self::LOCK_MARKERS as $marker ) {
+			$at = stripos( $text, $marker );
+			if ( false !== $at && $at < $cut ) {
+				$cut = $at;
+			}
 		}
+		$text = substr( $text, 0, $cut );
 		$restricted = self::RESTRICTED;
 		$prefix     = function_exists( 'su_get_shortcode_prefix' ) ? su_get_shortcode_prefix() : 'su_';
 		foreach ( self::RESTRICTED_SU as $id ) {

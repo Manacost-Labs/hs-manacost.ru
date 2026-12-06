@@ -29,7 +29,7 @@ cp tests/shortcodes-gallery/fixture-plugin.php "$site/wp-content/mu-plugins/zz-s
 chmod 0644 "$site/.integration/shortcodes-gallery-setup.php" "$site/.integration/shortcodes-gallery-snapshot.php" "$site/wp-content/mu-plugins/zz-shortcodes-gallery-fixture.php"
 # Production plugins that register shortcodes (start.sh copies only the base set). A plugin
 # that is no longer in the repository is skipped: the gallery lists whatever is registered.
-candidates=(manacost-shortcodes td-composer td-standard-pack koloda-vip-locker koloda-content-shortcodes wp-kolodahearthstone-banner wp-kolodahearthstone-spoilers hs-tooltip manacost-arena-feed hs-parses-graphs-wp wp-manacost-decks_old hs-manacost-inline-deck members ad-inserter)
+candidates=(manacost-shortcodes td-composer td-standard-pack koloda-vip-locker koloda-content-shortcodes wp-kolodahearthstone-banner wp-kolodahearthstone-spoilers hs-tooltip manacost-arena-feed hs-parses-graphs-wp wp-manacost-decks_old hs-manacost-inline-deck ad-inserter)
 plugins=()
 for plugin in "${candidates[@]}"; do
     [[ -d "wordpress/plugins/$plugin" ]] || continue
