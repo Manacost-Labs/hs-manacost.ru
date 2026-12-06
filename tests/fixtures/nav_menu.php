@@ -98,16 +98,19 @@ check( str_contains( HS_Manacost_Nav_Menu::decorate( $link( 'X' ), $item( array(
 $lookalike = (object) array( 'theme_location' => 'header-menu', 'menu_class' => 'sf-menu-mobile' );
 check( ! str_contains( HS_Manacost_Nav_Menu::decorate( $link( 'X' ), $item( array( 'hs-ico-book' ), 'X', 'Подпись' ), 1, $lookalike ), 'hs-nav-desc' ), 'A class that only starts with sf-menu is not the desktop bar' );
 
-// Picture tiles: a desktop dropdown link marked hs-nav-tile + hs-nav-art-<known name> gets its decorative picture first.
-$tile = HS_Manacost_Nav_Menu::decorate( $link( 'Тир-лист героев' ), $item( array( 'menu-item', 'hs-ico-chart', 'hs-nav-tile', 'hs-nav-art-heroes' ), 'Тир-лист героев', 'Места, сила героя, сборки' ), 1, $desktop );
-check( '<a href="https://hs-manacost.ru/x/"><span class="hs-nav-tile-art" aria-hidden="true"><img src="https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-nav-menu/tiles/heroes.webp" width="480" height="210" alt="" loading="lazy" decoding="async"></span><span class="hs-nav-ico hs-nav-ico--chart" aria-hidden="true"></span><span class="hs-nav-text">Тир-лист героев<span class="hs-nav-desc">Места, сила героя, сборки</span></span></a>' === $tile, 'Tile link gets its lazy decorative picture before the icon and text: ' . $tile );
-$bare = HS_Manacost_Nav_Menu::decorate( $link( 'Сезоны' ), $item( array( 'hs-nav-tile', 'hs-nav-art-seasons' ), 'Сезоны' ), 1, $desktop );
+// Picture tiles: a desktop dropdown link marked hs-nav-pic + hs-nav-art-<known name> gets its decorative picture first.
+$tile = HS_Manacost_Nav_Menu::decorate( $link( 'Тир-лист героев' ), $item( array( 'menu-item', 'hs-ico-chart', 'hs-nav-pic', 'hs-nav-art-heroes' ), 'Тир-лист героев', 'Места, сила героя, сборки' ), 1, $desktop );
+$heroes_ver = hash_file( 'crc32b', dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-nav-menu/tiles/heroes.webp' );
+check( '<a href="https://hs-manacost.ru/x/"><span class="hs-nav-pic-art" aria-hidden="true"><img src="https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-nav-menu/tiles/heroes.webp?ver=' . $heroes_ver . '" width="480" height="210" alt="" loading="lazy" decoding="async"></span><span class="hs-nav-ico hs-nav-ico--chart" aria-hidden="true"></span><span class="hs-nav-text">Тир-лист героев<span class="hs-nav-desc">Места, сила героя, сборки</span></span></a>' === $tile, 'Tile link gets its lazy decorative picture before the icon and text: ' . $tile );
+$bare = HS_Manacost_Nav_Menu::decorate( $link( 'Сезоны' ), $item( array( 'hs-nav-pic', 'hs-nav-art-seasons' ), 'Сезоны' ), 1, $desktop );
 check( str_contains( $bare, 'tiles/seasons.webp' ) && str_contains( $bare, '<span class="hs-nav-text">Сезоны</span>' ), 'A tile without icon or description still gets its picture: ' . $bare );
-check( ! str_contains( HS_Manacost_Nav_Menu::decorate( $link( 'Сезоны' ), $item( array( 'hs-ico-star', 'hs-nav-tile', 'hs-nav-art-seasons' ), 'Сезоны' ), 1, $mobile ), 'hs-nav-tile-art' ), 'The mobile menu gets no tile pictures' );
-check( ! str_contains( HS_Manacost_Nav_Menu::decorate( $link( 'Поля' ), $item( array( 'hs-nav-tile', 'hs-nav-art-heroes' ), 'Поля' ), 0, $desktop ), 'hs-nav-tile-art' ), 'A top-level item never becomes a tile' );
-check( '' === HS_Manacost_Nav_Menu::tile_art( array( 'hs-nav-art-heroes' ) ), 'A picture class without hs-nav-tile adds nothing' );
-check( '' === HS_Manacost_Nav_Menu::tile_art( array( 'hs-nav-tile', 'hs-nav-art-../x', 'hs-nav-art-"x', 'hs-nav-art-dragons' ) ), 'Unknown or unsafe picture names add nothing' );
-check( str_contains( HS_Manacost_Nav_Menu::tile_art( array( 'hs-nav-tile', 'hs-nav-art-nope', 'hs-nav-art-games' ) ), 'tiles/games.webp' ), 'The first known picture name wins' );
+check( ! str_contains( HS_Manacost_Nav_Menu::decorate( $link( 'Сезоны' ), $item( array( 'hs-ico-star', 'hs-nav-pic', 'hs-nav-art-seasons' ), 'Сезоны' ), 1, $mobile ), 'hs-nav-pic-art' ), 'The mobile menu gets no tile pictures' );
+check( ! str_contains( HS_Manacost_Nav_Menu::decorate( $link( 'Поля' ), $item( array( 'hs-nav-pic', 'hs-nav-art-heroes' ), 'Поля' ), 0, $desktop ), 'hs-nav-pic-art' ), 'A top-level item never becomes a tile' );
+check( '' === HS_Manacost_Nav_Menu::tile_art( array( 'hs-nav-art-heroes' ) ), 'A picture class without hs-nav-pic adds nothing' );
+check( '' === HS_Manacost_Nav_Menu::tile_art( array( 'hs-nav-tile', 'hs-nav-art-heroes' ) ), 'The mobile quick-tile class hs-nav-tile is not a picture tile' );
+check( str_contains( HS_Manacost_Nav_Menu::tile_art( array( 'hs-nav-pic', 'hs-nav-art-heroes' ) ), '.webp?ver=' . $heroes_ver . '"' ), 'The picture address carries the file hash (immutable cache)' );
+check( '' === HS_Manacost_Nav_Menu::tile_art( array( 'hs-nav-pic', 'hs-nav-art-../x', 'hs-nav-art-"x', 'hs-nav-art-dragons' ) ), 'Unknown or unsafe picture names add nothing' );
+check( str_contains( HS_Manacost_Nav_Menu::tile_art( array( 'hs-nav-pic', 'hs-nav-art-nope', 'hs-nav-art-games' ) ), 'tiles/games.webp' ), 'The first known picture name wins' );
 foreach ( array_keys( HS_Manacost_Nav_Menu::TILE_ARTS ) as $name ) {
 	$size = getimagesize( dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-nav-menu/tiles/' . $name . '.webp' );
 	check( is_array( $size ) && array( $size[0], $size[1] ) === HS_Manacost_Nav_Menu::TILE_ARTS[ $name ], 'Recorded size of tile ' . $name );

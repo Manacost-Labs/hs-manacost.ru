@@ -391,43 +391,50 @@
 	}
 
 	/*
-	 * «Поля сражений» (menu class hs-nav-tiles): a heading and the article links on the left; the heading of the
-	 * tools spans the right and its links (class hs-nav-tile) are picture tiles, two per row, each as tall as two
-	 * links. Dense placement puts the tiles beside the links whatever their order in the menu. Centred under the
-	 * item, like «Гайды».
+	 * «Поля сражений» (menu class hs-nav-pics): a heading and the article links in the first column; the heading
+	 * followed by a picture tile (class hs-nav-pic) spans the other two, and the tiles fill them two per row, each
+	 * as tall as two links. Tiles are pinned to their columns (odd ones to the second, even ones to the third), so
+	 * the menu order of links and tiles does not matter; dense flow lifts them up beside the links. After the
+	 * heading row every row has the same height, so all tiles are the same size. Centred under the item.
 	 */
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles > ul.sub-menu {
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics > ul.sub-menu {
 		inline-size: 760px !important;
 		left: 50% !important;
 		transform: translateX(-50%);
 		grid-template-columns: 268px repeat(2, minmax(0, 1fr));
+		grid-template-rows: auto;
+		grid-auto-rows: 1fr;
 		grid-auto-flow: row dense;
 		column-gap: 8px;
 		row-gap: 0;
 	}
 
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles.sfHover > ul.sub-menu,
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles:hover > ul.sub-menu,
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles:has(:focus-visible) > ul.sub-menu {
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics.sfHover > ul.sub-menu,
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics:hover > ul.sub-menu,
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics:has(:focus-visible) > ul.sub-menu {
 		display: grid !important;
 	}
 
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles > ul.sub-menu > li {
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics > ul.sub-menu > li {
 		grid-column: 1;
 	}
 
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles > ul.sub-menu > li.hs-nav-heading:has(+ li.hs-nav-tile) {
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics > ul.sub-menu > li.hs-nav-heading:has(+ li.hs-nav-pic) {
 		grid-column: 2 / -1;
 		grid-row: 1;
 	}
 
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles > ul.sub-menu > li.hs-nav-tile {
-		grid-column: auto;
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics > ul.sub-menu > li.hs-nav-pic {
+		grid-column: 2;
 		grid-row: span 2;
 		padding: 4px 0;
 	}
 
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles > ul.sub-menu > li.hs-nav-tile > a {
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics > ul.sub-menu > li.hs-nav-pic:nth-child(even of .hs-nav-pic) {
+		grid-column: 3;
+	}
+
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics > ul.sub-menu > li.hs-nav-pic > a {
 		position: relative;
 		isolation: isolate;
 		align-items: flex-end !important;
@@ -441,23 +448,24 @@
 		color: #fff !important;
 	}
 
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles > ul.sub-menu > li.hs-nav-tile > a::before {
+	/* Dark from the bottom up to just above the two text lines, measured in px so a short tile darkens as much. */
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics > ul.sub-menu > li.hs-nav-pic > a::before {
 		content: "";
 		position: absolute;
 		inset: 0;
 		z-index: -1;
-		background: linear-gradient(0deg, rgba(0, 20, 36, 0.92) 0%, rgba(0, 20, 36, 0.55) 45%, rgba(0, 20, 36, 0.1) 80%);
+		background: linear-gradient(0deg, rgba(0, 20, 36, 0.95) 0, rgba(0, 20, 36, 0.86) 46px, rgba(0, 20, 36, 0.4) 74px, rgba(0, 20, 36, 0.05) 100%);
 		pointer-events: none;
 	}
 
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles .hs-nav-tile-art {
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics .hs-nav-pic-art {
 		position: absolute;
 		inset: 0;
 		z-index: -2;
 		display: block;
 	}
 
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles .hs-nav-tile-art img {
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics .hs-nav-pic-art img {
 		display: block;
 		inline-size: 100%;
 		block-size: 100%;
@@ -466,28 +474,40 @@
 		transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 	}
 
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles > ul.sub-menu > li.hs-nav-tile > a .hs-nav-ico {
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics > ul.sub-menu > li.hs-nav-pic > a .hs-nav-ico {
 		display: none;
 	}
 
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles > ul.sub-menu > li.hs-nav-tile > a .hs-nav-text {
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics > ul.sub-menu > li.hs-nav-pic > a .hs-nav-text {
+		min-inline-size: 0;
 		font-size: 14px;
 		text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 	}
 
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles > ul.sub-menu > li.hs-nav-tile > a .hs-nav-desc {
+	/* One line: a long description would lift the title into the light part of the picture. */
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics > ul.sub-menu > li.hs-nav-pic > a .hs-nav-desc {
+		overflow: hidden;
 		color: #dce6ef !important;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles > ul.sub-menu > li.hs-nav-tile > a:hover,
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles > ul.sub-menu > li.hs-nav-tile > a:focus-visible {
-		box-shadow: inset 0 0 0 2px var(--hsn-gold);
+	/* The ring is an outline: a box-shadow would sit under the picture, and the theme removes the focus outline. */
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics > ul.sub-menu > li.hs-nav-pic > a:hover,
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics > ul.sub-menu > li.hs-nav-pic > a:focus-visible {
+		outline: 2px solid var(--hsn-gold);
+		outline-offset: -2px;
 		color: #fff !important;
 	}
 
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles > ul.sub-menu > li.hs-nav-tile > a:hover .hs-nav-tile-art img,
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles > ul.sub-menu > li.hs-nav-tile > a:focus-visible .hs-nav-tile-art img {
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics > ul.sub-menu > li.hs-nav-pic > a:hover .hs-nav-pic-art img,
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics > ul.sub-menu > li.hs-nav-pic > a:focus-visible .hs-nav-pic-art img {
 		transform: scale(1.05);
+	}
+
+	/* A picture class on a link outside such a dropdown draws nothing. */
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li:not(.hs-nav-pics) .hs-nav-pic-art {
+		display: none;
 	}
 }
 
@@ -529,7 +549,7 @@
 	}
 
 	/* Tile pictures are a desktop treatment; tablets list the same links plainly. */
-	.td-header-wrap .td-header-menu-wrap .sf-menu .hs-nav-tile-art {
+	.td-header-wrap .td-header-menu-wrap .sf-menu .hs-nav-pic-art {
 		display: none;
 	}
 
@@ -1080,12 +1100,12 @@
 	}
 
 	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-latest .hs-nav-latest-media img,
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles .hs-nav-tile-art img {
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics .hs-nav-pic-art img {
 		transition: none;
 	}
 
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles > ul.sub-menu > li.hs-nav-tile > a:hover .hs-nav-tile-art img,
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-tiles > ul.sub-menu > li.hs-nav-tile > a:focus-visible .hs-nav-tile-art img {
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics > ul.sub-menu > li.hs-nav-pic > a:hover .hs-nav-pic-art img,
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li.hs-nav-pics > ul.sub-menu > li.hs-nav-pic > a:focus-visible .hs-nav-pic-art img {
 		transform: none;
 	}
 }
@@ -1106,7 +1126,7 @@
 		border-top: 3px solid var(--hsn-accent);
 		box-shadow: 0 18px 40px rgba(0, 25, 45, 0.24), 0 2px 6px rgba(0, 25, 45, 0.1);
 	}
-	.td-header-wrap .td-header-menu-wrap .sf-menu > li:not(.hs-nav-mega):not(.hs-nav-latest):not(.hs-nav-tiles):not(.td-mega-menu) > ul.sub-menu { inline-size: 300px !important; }
+	.td-header-wrap .td-header-menu-wrap .sf-menu > li:not(.hs-nav-mega):not(.hs-nav-latest):not(.hs-nav-pics):not(.td-mega-menu) > ul.sub-menu { inline-size: 300px !important; }
 	.td-header-wrap .td-header-menu-wrap .sf-menu > li:not(.td-mega-menu) .sub-menu li > a {
 		padding: 8px 10px !important;
 		border-radius: 8px;

@@ -13,9 +13,10 @@ defined( 'ABSPATH' ) || exit;
  *
  * Data lives in the menu itself: the «CSS-классы» field holds `hs-ico-<name>`
  * (icon), `hs-nav-heading` (column title) and, on a top-level item,
- * `hs-nav-latest` (desktop dropdown shows the newest article of its sections) or `hs-nav-tiles` (desktop dropdown:
- * links on the left, picture tiles on the right); a link of such a dropdown marked `hs-nav-tile hs-nav-art-<name>`
- * becomes a tile with the bundled picture tiles/<name>.webp;
+ * `hs-nav-latest` (desktop dropdown shows the newest article of its sections) or `hs-nav-pics` (desktop dropdown:
+ * links on the left, picture tiles on the right); a link of such a dropdown marked `hs-nav-pic hs-nav-art-<name>`
+ * becomes a picture tile with the bundled tiles/<name>.webp (`hs-nav-tile` on a top item is a different thing: a
+ * quick tile of the mobile sheet);
  * the «Описание» field holds the one-line hint shown in desktop dropdowns.
  * Unknown items render unchanged.
  */
@@ -31,10 +32,10 @@ final class HS_Manacost_Nav_Menu {
 	private const DESC_LENGTH = 90;
 	private const LATEST      = 'hs-nav-latest';
 	private const LATEST_CARD = 'hs-nav-latest-card';
-	private const TILE        = 'hs-nav-tile';
+	private const PIC         = 'hs-nav-pic';
 	private const ART_CLASS   = '/^hs-nav-art-([a-z0-9-]{2,32})$/';
 
-	/** Tile pictures in hs-manacost-nav-menu/tiles/: name => width, height (shown at half size, sharp on 2x screens). */
+	/** Pictures in hs-manacost-nav-menu/tiles/: name => width, height (shown at about half size, sharp on 2x screens). */
 	public const TILE_ARTS = array(
 		'heroes'   => array( 480, 210 ),
 		'timewarp' => array( 480, 210 ),
@@ -387,19 +388,22 @@ final class HS_Manacost_Nav_Menu {
 
 	/**
 	 * Picture of a tile link: a known tiles/<name>.webp named by its `hs-nav-art-<name>` class, decorative, loaded only
-	 * when the dropdown first shows. Empty without the `hs-nav-tile` class or with an unknown name.
+	 * when the dropdown first shows. Empty without the `hs-nav-pic` class or with an unknown name. Pictures are served
+	 * immutable for a year, so the address carries a hash of the file: a replaced picture gets a new address.
 	 *
 	 * @param array<int|string, mixed> $classes Item classes.
 	 */
 	public static function tile_art( array $classes ): string {
-		if ( ! in_array( self::TILE, $classes, true ) ) {
+		if ( ! in_array( self::PIC, $classes, true ) ) {
 			return '';
 		}
 		foreach ( $classes as $class ) {
 			if ( is_string( $class ) && 1 === preg_match( self::ART_CLASS, $class, $match ) && isset( self::TILE_ARTS[ $match[1] ] ) ) {
 				list( $width, $height ) = self::TILE_ARTS[ $match[1] ];
-				$src                    = plugin_dir_url( __FILE__ ) . 'hs-manacost-nav-menu/tiles/' . $match[1] . '.webp';
-				return '<span class="hs-nav-tile-art" aria-hidden="true"><img src="' . esc_url( $src ) . '" width="' . $width . '" height="' . $height . '" alt="" loading="lazy" decoding="async"></span>';
+				$file                   = __DIR__ . '/hs-manacost-nav-menu/tiles/' . $match[1] . '.webp';
+				$hash                   = is_readable( $file ) ? hash_file( 'crc32b', $file ) : false;
+				$src                    = plugin_dir_url( __FILE__ ) . 'hs-manacost-nav-menu/tiles/' . $match[1] . '.webp' . ( false === $hash ? '' : '?ver=' . $hash );
+				return '<span class="hs-nav-pic-art" aria-hidden="true"><img src="' . esc_url( $src ) . '" width="' . $width . '" height="' . $height . '" alt="" loading="lazy" decoding="async"></span>';
 			}
 		}
 		return '';
