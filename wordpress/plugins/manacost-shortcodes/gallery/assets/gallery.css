@@ -1,0 +1,467 @@
+/* «Шорткоды → Все шорткоды». Scoped to #mcs-gallery; site navy group headers, flat gold copy button. */
+
+.mcs-gallery {
+	max-width: 1440px;
+}
+
+.mcs-gallery__lead {
+	max-width: 860px;
+	margin: 6px 0;
+	color: #3c434a;
+	font-size: 14px;
+	line-height: 1.55;
+}
+
+/* Toolbar: search and filters stay on screen while the list scrolls. */
+.mcs-toolbar {
+	position: sticky;
+	top: var(--wp-admin--admin-bar--height, 32px);
+	z-index: 20;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 10px 16px;
+	margin: 16px 0 20px;
+	padding: 12px 16px;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	background: #fff;
+}
+
+.mcs-toolbar__field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.mcs-toolbar__field label {
+	color: #1d2327;
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.mcs-toolbar__field--search {
+	flex: 1 1 300px;
+}
+
+.mcs-toolbar__field--search input {
+	width: 100%;
+	max-width: none;
+}
+
+.mcs-toolbar .button {
+	min-height: 30px;
+}
+
+.mcs-toolbar__count {
+	align-self: center;
+	margin: 0 0 0 auto;
+	color: #50575e;
+	font-size: 13px;
+}
+
+.mcs-gallery__empty {
+	margin: 0 0 24px;
+	padding: 12px 14px;
+	border-left: 4px solid #dcdcde;
+	background: #fff;
+	font-size: 14px;
+}
+
+/* Group: the site's navy header with white Roboto 700. */
+.mcs-group {
+	margin: 0 0 32px;
+}
+
+.mcs-group__head {
+	padding: 12px 18px;
+	border-radius: 4px 4px 0 0;
+	background: #072035;
+	color: #fff;
+}
+
+.mcs-group__title {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+	align-items: baseline;
+	margin: 0;
+	color: #fff;
+	font: 700 16px/1.35 Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.mcs-group__count {
+	color: #b9cad6;
+	font-size: 13px;
+	font-weight: 400;
+}
+
+.mcs-group__desc {
+	max-width: 920px;
+	margin: 4px 0 0;
+	color: #d6e1e9;
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+/* Card: description and example on the left, live preview on the right. */
+.mcs-card {
+	display: grid;
+	grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+	border: 1px solid #dcdcde;
+	border-top: 0;
+	background: #fff;
+}
+
+.mcs-card:last-child {
+	border-radius: 0 0 4px 4px;
+}
+
+/* wp-admin's .button sets display and would show a hidden replay button. */
+.mcs-card[hidden],
+.mcs-group[hidden],
+.mcs-gallery .button[hidden],
+.mcs-gallery__empty[hidden] {
+	display: none;
+}
+
+.mcs-card__info {
+	min-width: 0;
+	padding: 16px 18px 18px;
+	border-right: 1px solid #f0f0f1;
+}
+
+.mcs-card__title {
+	margin: 0 0 4px;
+	color: #1d2327;
+	font-size: 15px;
+	font-weight: 600;
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+}
+
+.mcs-card__meta {
+	margin: 0 0 10px;
+	color: #646970;
+	font-size: 12px;
+}
+
+.mcs-card__meta code {
+	margin-right: 6px;
+	padding: 1px 5px;
+	border-radius: 3px;
+	background: #f0f0f1;
+	color: #1d2327;
+	font-size: 12px;
+}
+
+.mcs-card__desc {
+	margin: 0 0 12px;
+	color: #1d2327;
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+.mcs-card__atts {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: 4px 12px;
+	margin: 0 0 12px;
+	font-size: 12px;
+	line-height: 1.45;
+}
+
+.mcs-card__atts dt {
+	margin: 0;
+}
+
+.mcs-card__atts dt code {
+	padding: 0;
+	background: none;
+	color: #0b3a52;
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.mcs-card__atts dd {
+	margin: 0;
+	color: #3c434a;
+	overflow-wrap: anywhere;
+}
+
+.mcs-card__default {
+	color: #646970;
+}
+
+.mcs-card__more {
+	margin: -4px 0 12px;
+}
+
+.mcs-card__more summary {
+	display: inline-block;
+	margin-bottom: 6px;
+	color: #2271b1;
+	font-size: 12px;
+	cursor: pointer;
+}
+
+.mcs-card__more summary:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: 2px;
+}
+
+.mcs-card__example {
+	overflow: hidden;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+}
+
+.mcs-card__example-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 5px 6px 5px 10px;
+	border-bottom: 1px solid #dcdcde;
+	background: #f6f7f7;
+	color: #1d2327;
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.mcs-card__example-source {
+	color: #646970;
+	font-weight: 400;
+}
+
+.mcs-card__code {
+	max-height: 168px;
+	margin: 0;
+	padding: 10px 12px;
+	overflow: auto;
+	background: #fff;
+	color: #1d2327;
+	font: 12px/1.55 Consolas, Monaco, "Courier New", monospace;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.mcs-card__code code {
+	padding: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+}
+
+.mcs-card__code:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: -2px;
+}
+
+/* The site's flat gold button, wp-admin size. */
+.mcs-copy {
+	display: inline-flex;
+	align-items: center;
+	min-height: 28px;
+	margin: 0;
+	padding: 0 12px;
+	border: 1px solid #b48a2c;
+	border-radius: 3px;
+	background: #e9c46a;
+	color: #3b2a08;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.mcs-copy:hover {
+	background: #e3b955;
+}
+
+.mcs-copy:focus-visible {
+	outline: 2px solid #0b3a52;
+	outline-offset: 2px;
+}
+
+.mcs-copy.is-done {
+	border-color: #8fbf9e;
+	background: #fff;
+	color: #0a5c2b;
+}
+
+.mcs-card__note {
+	margin: 10px 0 0;
+	color: #646970;
+	font-size: 12px;
+}
+
+.mcs-card__preview {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	background: #fff;
+}
+
+.mcs-card__preview-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px 12px;
+	min-height: 36px;
+	padding: 4px 12px;
+	border-bottom: 1px solid #f0f0f1;
+	background: #f6f7f7;
+	color: #50575e;
+	font-size: 12px;
+}
+
+.mcs-card__preview-title {
+	font-weight: 600;
+}
+
+.mcs-card__preview-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 14px;
+}
+
+.mcs-card__open {
+	font-size: 12px;
+}
+
+.mcs-frame {
+	position: relative;
+	flex: 1 1 auto;
+	min-height: 96px;
+	background: #fff;
+}
+
+.mcs-frame__iframe {
+	display: block;
+	width: 100%;
+	border: 0;
+	background: #fff;
+	transition: height 0.2s ease;
+}
+
+.mcs-frame__status {
+	margin: 0;
+	padding: 18px 16px;
+	color: #646970;
+	font-size: 13px;
+}
+
+.mcs-frame__status[hidden] {
+	display: none;
+}
+
+.mcs-frame[data-state="error"] .mcs-frame__status,
+.mcs-frame[data-state="empty"] .mcs-frame__status,
+.mcs-card__reason {
+	margin: 12px;
+	padding: 10px 12px;
+	color: #1d2327;
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+.mcs-frame[data-state="error"] .mcs-frame__status {
+	border-left: 4px solid #d63638;
+	background: #fcf0f1;
+}
+
+.mcs-frame[data-state="empty"] .mcs-frame__status {
+	border-left: 4px solid #c3c4c7;
+	background: #f6f7f7;
+}
+
+.mcs-frame .mcs-retry {
+	margin-left: 4px;
+	vertical-align: baseline;
+}
+
+.mcs-card.is-static .mcs-card__preview {
+	background: #fbfbfc;
+}
+
+.mcs-card__reason {
+	border-left: 4px solid #e9c46a;
+	background: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mcs-frame__iframe {
+		transition: none;
+	}
+}
+
+@media (max-width: 1180px) {
+	.mcs-card {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.mcs-card__info {
+		border-right: 0;
+		border-bottom: 1px solid #f0f0f1;
+	}
+}
+
+@media (max-width: 782px) {
+	.mcs-toolbar {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 8px;
+		margin: 12px 0 16px;
+		padding: 10px;
+	}
+
+	.mcs-toolbar__field--search {
+		grid-column: 1 / -1;
+	}
+
+	.mcs-toolbar__field label {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(1px, 1px, 1px, 1px);
+		white-space: nowrap;
+	}
+
+	.mcs-toolbar__field select {
+		width: 100%;
+		max-width: none;
+	}
+
+	.mcs-toolbar__count {
+		margin: 0;
+		justify-self: end;
+	}
+
+	.mcs-toolbar .button {
+		justify-self: start;
+	}
+
+	.mcs-group__head {
+		padding: 10px 14px;
+	}
+
+	.mcs-card__info {
+		padding: 14px;
+	}
+
+	.mcs-copy {
+		min-height: 36px;
+		padding: 0 14px;
+	}
+}
+
+/* Below 600px the admin bar scrolls away with the page. */
+@media (max-width: 600px) {
+	.mcs-toolbar {
+		top: 0;
+	}
+}

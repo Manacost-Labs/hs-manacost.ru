@@ -360,6 +360,7 @@ class PipelineCapacityTests(unittest.TestCase):
             "arena-class-tiers": "ops/integration/arena-class-tiers.sh",
             "page-promos": "ops/integration/page-promos.sh",
             "article-images": "ops/integration/article-images.sh",
+            "shortcodes-gallery": "ops/integration/shortcodes-gallery.sh",
             "hs-roles": "ops/integration/hs-roles.sh",
             "image-frame": "ops/integration/image-frame.sh",
         }

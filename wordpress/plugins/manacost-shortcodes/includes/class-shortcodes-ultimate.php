@@ -79,7 +79,7 @@ class Shortcodes_Ultimate {
 
     public $settings_menu;
 
-    public $about_menu;
+    public $gallery_menu;
 
     /**
      * Notices classes instances.
@@ -156,7 +156,7 @@ class Shortcodes_Ultimate {
          */
         require_once $this->plugin_path . 'admin/class-shortcodes-ultimate-admin.php';
         require_once $this->plugin_path . 'admin/class-shortcodes-ultimate-admin-top-level.php';
-        require_once $this->plugin_path . 'admin/class-shortcodes-ultimate-admin-about.php';
+        require_once $this->plugin_path . 'admin/class-shortcodes-ultimate-admin-gallery.php';
         require_once $this->plugin_path . 'admin/class-shortcodes-ultimate-admin-settings.php';
         /**
          * Classes responsible for displaying admin notices.
@@ -208,9 +208,9 @@ class Shortcodes_Ultimate {
          * Submenu: About
          * admin.php?page=shortcodes-ultimate
          */
-        $this->about_menu = new Shortcodes_Ultimate_Admin_About($this->plugin_file, $this->plugin_version, $this->plugin_prefix);
-        add_action( 'admin_menu', array($this->about_menu, 'add_menu_pages'), 0 );
-        add_action( 'admin_enqueue_scripts', array($this->about_menu, 'enqueue_scripts') );
+        $this->gallery_menu = new Shortcodes_Ultimate_Admin_Gallery($this->plugin_file, $this->plugin_version, $this->plugin_prefix);
+        add_action( 'admin_menu', array($this->gallery_menu, 'add_menu_pages'), 0 );
+        add_action( 'admin_enqueue_scripts', array($this->gallery_menu, 'enqueue_scripts') );
         /**
          * Submenu: Settings
          * admin.php?page=shortcodes-ultimate-settings

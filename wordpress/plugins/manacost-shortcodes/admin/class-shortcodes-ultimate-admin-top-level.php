@@ -34,11 +34,14 @@ final class Shortcodes_Ultimate_Admin_Top_Level extends Shortcodes_Ultimate_Admi
 		/**
 		 * Top-level menu: Shortcodes
 		 * admin.php?page=shortcodes-ultimate
+		 *
+		 * Its first page is the shortcode gallery for everyone who writes articles (edit_posts);
+		 * the settings submenu keeps manage_options.
 		 */
 		$this->add_menu_page(
-			__( 'Shortcodes Ultimate', 'shortcodes-ultimate' ),
+			'Шорткоды сайта',
 			__( 'Shortcodes', 'shortcodes-ultimate' ),
-			$this->get_capability(),
+			Shortcodes_Ultimate_Admin_Gallery::capability(),
 			rtrim( $this->plugin_prefix, '-_' ),
 			'__return_false',
 			$icon,
