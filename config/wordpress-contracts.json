@@ -2165,6 +2165,27 @@
         "line": 173
       },
       {
+        "name": "hs_arena_class_tiers",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-arena-class-tiers/sync.php",
+        "line": 57
+      },
+      {
+        "name": "hs_arena_class_tiers",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-arena-class-tiers/sync.php",
+        "line": 110
+      },
+      {
+        "name": "hs_arena_class_tiers_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-arena-class-tiers/page.php",
+        "line": 67
+      },
+      {
         "name": "hs_arena_legendaries",
         "resolved": true,
         "api": "get_option",
@@ -4831,6 +4852,13 @@
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-api-gallery/class-votes.php",
         "line": 58
+      },
+      {
+        "name": "hs_arena_class_tiers_sync",
+        "resolved": true,
+        "api": "wp_schedule_event",
+        "file": "wordpress/mu-plugins/hs-arena-class-tiers/sync.php",
+        "line": 42
       },
       {
         "name": "hs_arena_legendaries_sync",

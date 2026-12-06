@@ -92,7 +92,7 @@ jobs:
       matrix:
         # Each suite starts and stops its own disposable stack, so the suites
         # run on separate machines in parallel instead of one after another.
-        suite: [behaviour, visual-1, visual-2, reader-shell, api-gallery, article-cards, card-changes, bg-games, bg-video, bg-timewarp, bg-heroes, arena-legendaries]
+        suite: [behaviour, visual-1, visual-2, reader-shell, api-gallery, article-cards, card-changes, bg-games, bg-video, bg-timewarp, bg-heroes, arena-legendaries, arena-class-tiers]
     steps:
       - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
@@ -172,6 +172,9 @@ jobs:
       - name: Check Arena legendary groups page, filters and card preview
         if: matrix.suite == 'arena-legendaries'
         run: bash ops/integration/arena-legendaries.sh
+      - name: Check Arena class tier list, charts, trend and table
+        if: matrix.suite == 'arena-class-tiers'
+        run: bash ops/integration/arena-class-tiers.sh
       - name: Upload admin performance reports
         if: always() && matrix.suite == 'behaviour'
         uses: actions/upload-artifact@v4
@@ -208,4 +211,6 @@ jobs:
             .artifacts/bg-heroes/screenshots/
             .artifacts/arena-legendaries/report.json
             .artifacts/arena-legendaries/screenshots/
+            .artifacts/arena-class-tiers/report.json
+            .artifacts/arena-class-tiers/screenshots/
           retention-days: 14

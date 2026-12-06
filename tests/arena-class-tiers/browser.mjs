@@ -1,0 +1,135 @@
+// Arena class tier list in a real browser: route, SEO tags, tiers, charts, trend switches and day readout,
+// table sorting, keyboard, dark theme and widths.
+import { chromium } from 'playwright';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
+
+const env = Object.fromEntries(readFileSync('.artifacts/integration/runtime.env', 'utf8').split('\n').filter(l => l.includes('=')).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+const fixture = JSON.parse(readFileSync('.artifacts/arena-class-tiers/fixture.json', 'utf8'));
+const base = `http://127.0.0.1:${env.WP_TEST_PORT}`;
+const path = '/arena/class-tier-list/';
+const shots = '.artifacts/arena-class-tiers/screenshots';
+mkdirSync(shots, { recursive: true });
+const report = { errors: [], checks: [], notes: [], external: [] };
+const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
+const overflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+check(fixture.stats.classes === 11 && fixture.stats.days === 3 && fixture.stats.changed === true && fixture.stats.error === '', 'Hourly job stored eleven classes and the third day through the real client');
+check(JSON.stringify(fixture.requests) === JSON.stringify(['https://api.kolodahearthstone.com/v1/arena/classes?limit=20&source_id=hsreplay_arena', 'https://api.kolodahearthstone.com/api/patches?limit=5']), 'Two requests: the classes and the patch catalog');
+check(fixture.classes[0] === 'deathknight' && fixture.classes.at(-1) === 'demonhunter', 'Best win rate first');
+check(fixture.patches[0] === '37.0.2', 'Latest patch stored');
+
+const browser = await chromium.launch({ headless: true });
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+// Nothing on the page may leave the site.
+await context.route(url => !url.href.startsWith(base) && !url.href.startsWith('data:'), route => { report.external.push(route.request().url()); return route.abort(); });
+const page = await context.newPage();
+page.on('pageerror', e => report.errors.push(e.message));
+
+const response = await page.goto(`${base}${path}`);
+check(response.status() === 200, 'Page answers 200');
+check((await page.title()).startsWith('Тир-лист классов Арены Hearthstone'), 'Page title');
+check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Тир-лист классов Арены', 'One page heading');
+const bodyClass = await page.locator('body').getAttribute('class');
+check(!bodyClass.includes('error404') && bodyClass.includes('hs-arena-class-tiers-page'), 'Body class of the page, not a 404');
+const robots = await page.locator('meta[name="robots"]').getAttribute('content').catch(() => '');
+check(!String(robots).includes('noindex'), 'Page with classes is indexable');
+const canonical = await page.locator('link[rel="canonical"]').getAttribute('href').catch(() => '');
+if (canonical) {
+	check(canonical === `${base}${path}`, 'Canonical is the page itself: ' + canonical);
+} else {
+	report.notes.push('No canonical printer in the integration stack');
+}
+
+// Band and tiers.
+const band = page.locator('.hs-act-band');
+check(await band.locator('[aria-current="page"]').textContent() === 'Тир-лист классов', 'Crumbs in the band');
+check(await band.locator('.hs-act-band__art').evaluate(img => img.complete && img.naturalWidth >= 700), 'The Arena art of the category pages loads');
+const stats = await band.locator('.hs-act-band__stats').textContent();
+check(stats.includes('забегов за сутки') && stats.includes('37.0.2'), 'Runs and the patch in the band');
+check(await page.locator('.hs-act-tier').count() === 5 && await page.locator('.hs-act-class').count() === 11, 'Five tiers, eleven classes');
+check(await page.locator('.hs-act-tier--s .hs-act-class').evaluateAll(cards => cards.map(card => card.dataset.class).join(',')) === 'deathknight,hunter', 'S tier: Death Knight and Hunter');
+const letters = await page.locator('.hs-act-tier__label img.hs-act-letter').evaluateAll(imgs => imgs.map(img => img.complete && img.naturalWidth === 80));
+check(letters.length === 5 && letters.every(Boolean), 'Tier emblems load');
+const art = await page.locator('.hs-act-class__art').first().evaluate(img => img.complete && img.naturalWidth === 480);
+check(art, 'Class art of the category pages loads');
+check(await page.locator('.hs-act-spark').count() === 11 && await page.locator('.hs-act-delta').count() >= 11, 'Every card has its line and its change since the day before');
+await page.locator('#hs-act-tiers').screenshot({ path: `${shots}/tiers-1440.png` });
+
+// Charts.
+check(await page.locator('.hs-act-bars--diverging .hs-act-bar').count() === 11, 'Win rate chart lists every class');
+const up = await page.locator('.hs-act-bar[data-class="deathknight"] .hs-act-bar__fill').first().evaluate(el => { const box = el.getBoundingClientRect(); const track = el.parentElement.getBoundingClientRect(); return { left: box.left - track.left, mid: track.width / 2, image: getComputedStyle(el).backgroundImage }; });
+check(Math.abs(up.left - up.mid) < 1.5 && up.image.startsWith('linear-gradient'), 'A strong class grows right from the 50% line, painted as an image');
+check(await page.locator('.hs-act-bars--seven .hs-act-bar').first().getAttribute('data-class') === 'hunter', '7+ chart: Hunter first');
+check(await page.locator('.hs-act-bars--pick .hs-act-bar').first().getAttribute('data-class') === 'deathknight', 'Pick chart: Death Knight first');
+check(await page.locator('.hs-act-dot').count() === 11, 'Strength/popularity plot has every class');
+await page.locator('.hs-act-dot').first().focus();
+check(await page.locator('.hs-act-dot').first().locator('.hs-act-dot__tip').isVisible(), 'A plot point shows its figures on focus');
+await page.locator('#hs-act-charts').screenshot({ path: `${shots}/charts-1440.png` });
+
+// Trend.
+const trend = page.locator('.hs-act-trend');
+check(await trend.locator('.hs-act-plot--trend:not([hidden])').getAttribute('data-metric') === 'winrate', 'Win rate trend shown first');
+check(await trend.locator('.hs-act-line.is-active').first().getAttribute('data-class') === 'deathknight', 'Best class highlighted first');
+await trend.locator('.hs-act-pick[data-class="mage"]').click();
+check(await trend.locator('.hs-act-plot--trend:not([hidden]) .hs-act-line.is-active').getAttribute('data-class') === 'mage' && (await trend.locator('[data-active-name]').textContent()) === 'Маг', 'Another class highlighted');
+await trend.locator('.hs-act-switch button[data-metric="pick"]').click();
+check(await trend.locator('.hs-act-plot--trend:not([hidden])').getAttribute('data-metric') === 'pick' && await trend.locator('.hs-act-switch button[data-metric="pick"]').getAttribute('aria-pressed') === 'true', 'Metric switched');
+const plot = await trend.locator('.hs-act-plot--trend:not([hidden])').boundingBox();
+await page.mouse.move(plot.x + plot.width - 2, plot.y + plot.height / 2);
+const tip = trend.locator('.hs-act-tip');
+await tip.waitFor({ state: 'visible' });
+const tipText = await tip.textContent();
+check(tipText.startsWith('5 декабря') && tipText.includes('83,3%') && tipText.includes('Рыцарь смерти'), 'Day readout lists the classes of the day: ' + tipText.slice(0, 60));
+await page.mouse.move(5, 5);
+await trend.locator('.hs-act-trend__box').focus();
+await page.keyboard.press('ArrowLeft');
+check((await tip.textContent()).startsWith('4 декабря'), 'Arrow keys move the readout through the days');
+check(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle) === 'solid', 'Visible focus on the chart');
+await page.keyboard.press('Escape');
+check(!(await tip.isVisible()), 'Escape hides the readout');
+await page.locator('#hs-act-trend').screenshot({ path: `${shots}/trend-1440.png` });
+
+// Table.
+const order = () => page.locator('.hs-act-table[data-sortable] tbody tr').evaluateAll(rows => rows.map(row => row.dataset.class));
+check((await order())[0] === 'deathknight', 'Table sorted by win rate');
+await page.locator('th[data-sort="seven"] button').click();
+check((await order())[0] === 'hunter' && await page.locator('th[data-sort="seven"]').getAttribute('aria-sort') === 'descending', 'Sorted by 7+ share');
+await page.locator('th[data-sort="seven"] button').click();
+check((await order())[0] === 'druid' && await page.locator('th[data-sort="seven"]').getAttribute('aria-sort') === 'ascending', 'Sort order flips');
+
+// Dark theme keeps its own fills.
+await page.evaluate(() => { try { localStorage.setItem('hs-color-scheme', 'dark'); } catch { /* private mode */ } });
+await page.reload();
+const dark = await page.evaluate(() => ({
+	theme: document.documentElement.dataset.hsTheme || '',
+	repainted: document.querySelectorAll('#hs-arena-class-tiers [data-hs-light-style]').length,
+	card: getComputedStyle(document.querySelector('.hs-act-class')).backgroundColor,
+}));
+check(dark.theme === 'dark', 'Dark theme applied from the saved choice');
+check(!/rgb\(2[3-5]\d, 2[3-5]\d, 2[3-5]\d\)/.test(dark.card), 'Dark theme keeps the cards dark: ' + dark.card);
+report.notes.push(`Dark theme repainted ${dark.repainted} nodes inside the page`);
+await page.locator('#hs-arena-class-tiers').screenshot({ path: `${shots}/page-dark-1440.png` });
+await page.evaluate(() => { try { localStorage.removeItem('hs-color-scheme'); } catch { /* private mode */ } });
+await page.reload();
+
+// Widths.
+for (const width of [320, 390, 768, 1024, 1440]) {
+	await page.setViewportSize({ width, height: 900 });
+	check(await overflow(page) <= 0, `No horizontal scroll at ${width}px`);
+	await page.screenshot({ path: `${shots}/page-${width}.png`, fullPage: false });
+}
+
+// Redirects and other routes stay as they were.
+const redirect = await context.request.get(`${base}/arena/class-tier-list`, { maxRedirects: 0 });
+check(redirect.status() === 301 && new URL(redirect.headers().location, base).pathname === path, 'Path without the slash redirects');
+const injected = await page.goto(`${base}/?hs_arena_class_tiers=1`);
+check(injected.status() === 200 && await page.locator('#hs-arena-class-tiers').count() === 0, 'A query parameter cannot open the page elsewhere');
+await page.goto(`${base}${path}page/2/`);
+check(await page.locator('#hs-arena-class-tiers').count() === 0, 'Deeper paths are not the page');
+
+check(report.external.filter(url => url.includes('kolodahearthstone') || url.includes('hsreplay')).length === 0, 'The browser never calls the Data API or HSReplay');
+check(report.errors.length === 0, 'No page errors: ' + report.errors.join('; '));
+writeFileSync('.artifacts/arena-class-tiers/report.json', JSON.stringify(report, null, 2));
+await browser.close();
+console.log(`arena-class-tiers browser: ${report.checks.length} checks passed`);

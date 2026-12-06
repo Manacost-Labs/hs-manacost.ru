@@ -1,0 +1,537 @@
+[
+ {
+  "data": [
+   {
+    "class": "Deathknight",
+    "deck_class": 1,
+    "winrate": "52.46%",
+    "win_rate": 52.46,
+    "num_drafts": 1119,
+    "pick_rate": 81.24,
+    "pct_7_plus": 11.44
+   },
+   {
+    "class": "Hunter",
+    "deck_class": 3,
+    "winrate": "51.85%",
+    "win_rate": 51.85,
+    "num_drafts": 659,
+    "pick_rate": 45.77,
+    "pct_7_plus": 9.86
+   },
+   {
+    "class": "Shaman",
+    "deck_class": 8,
+    "winrate": "51.13%",
+    "win_rate": 51.13,
+    "num_drafts": 641,
+    "pick_rate": 45.45,
+    "pct_7_plus": 7.64
+   },
+   {
+    "class": "Paladin",
+    "deck_class": 5,
+    "winrate": "49.82%",
+    "win_rate": 49.82,
+    "num_drafts": 464,
+    "pick_rate": 34.37,
+    "pct_7_plus": 9.27
+   },
+   {
+    "class": "Warrior",
+    "deck_class": 10,
+    "winrate": "49.64%",
+    "win_rate": 49.64,
+    "num_drafts": 643,
+    "pick_rate": 46.27,
+    "pct_7_plus": 10.11
+   },
+   {
+    "class": "Priest",
+    "deck_class": 6,
+    "winrate": "49.29%",
+    "win_rate": 49.29,
+    "num_drafts": 470,
+    "pick_rate": 35.21,
+    "pct_7_plus": 9.79
+   },
+   {
+    "class": "Warlock",
+    "deck_class": 9,
+    "winrate": "48.80%",
+    "win_rate": 48.8,
+    "num_drafts": 319,
+    "pick_rate": 24.44,
+    "pct_7_plus": 8.46
+   },
+   {
+    "class": "Mage",
+    "deck_class": 4,
+    "winrate": "44.83%",
+    "win_rate": 44.83,
+    "num_drafts": 409,
+    "pick_rate": 28.85,
+    "pct_7_plus": 5.87
+   },
+   {
+    "class": "Rogue",
+    "deck_class": 7,
+    "winrate": "43.88%",
+    "win_rate": 43.88,
+    "num_drafts": 198,
+    "pick_rate": 14.69,
+    "pct_7_plus": 3.03
+   },
+   {
+    "class": "Druid",
+    "deck_class": 2,
+    "winrate": "41.55%",
+    "win_rate": 41.55,
+    "num_drafts": 112,
+    "pick_rate": 8.13,
+    "pct_7_plus": 7.14
+   },
+   {
+    "class": "Demonhunter",
+    "deck_class": 14,
+    "winrate": "39.93%",
+    "win_rate": 39.93,
+    "num_drafts": 33,
+    "pick_rate": 2.26,
+    "pct_7_plus": 3.03
+   }
+  ],
+  "meta": {
+   "source_id": "hsreplay_arena",
+   "fetched_at": "2026-12-03T06:00:08.004418+00:00"
+  }
+ },
+ {
+  "data": [
+   {
+    "class": "Deathknight",
+    "deck_class": 1,
+    "winrate": "52.72%",
+    "win_rate": 52.72,
+    "num_drafts": 1222,
+    "pick_rate": 82.3,
+    "pct_7_plus": 11.7
+   },
+   {
+    "class": "Hunter",
+    "deck_class": 3,
+    "winrate": "51.50%",
+    "win_rate": 51.5,
+    "num_drafts": 621,
+    "pick_rate": 42.78,
+    "pct_7_plus": 10.47
+   },
+   {
+    "class": "Shaman",
+    "deck_class": 8,
+    "winrate": "51.39%",
+    "win_rate": 51.39,
+    "num_drafts": 630,
+    "pick_rate": 44.12,
+    "pct_7_plus": 8.25
+   },
+   {
+    "class": "Priest",
+    "deck_class": 6,
+    "winrate": "49.51%",
+    "win_rate": 49.51,
+    "num_drafts": 559,
+    "pick_rate": 40.66,
+    "pct_7_plus": 6.98
+   },
+   {
+    "class": "Paladin",
+    "deck_class": 5,
+    "winrate": "48.86%",
+    "win_rate": 48.86,
+    "num_drafts": 442,
+    "pick_rate": 32.32,
+    "pct_7_plus": 7.24
+   },
+   {
+    "class": "Warlock",
+    "deck_class": 9,
+    "winrate": "48.79%",
+    "win_rate": 48.79,
+    "num_drafts": 287,
+    "pick_rate": 20.68,
+    "pct_7_plus": 10.1
+   },
+   {
+    "class": "Warrior",
+    "deck_class": 10,
+    "winrate": "48.35%",
+    "win_rate": 48.35,
+    "num_drafts": 693,
+    "pick_rate": 48.93,
+    "pct_7_plus": 7.79
+   },
+   {
+    "class": "Mage",
+    "deck_class": 4,
+    "winrate": "46.11%",
+    "win_rate": 46.11,
+    "num_drafts": 413,
+    "pick_rate": 26.81,
+    "pct_7_plus": 9.44
+   },
+   {
+    "class": "Rogue",
+    "deck_class": 7,
+    "winrate": "44.59%",
+    "win_rate": 44.59,
+    "num_drafts": 234,
+    "pick_rate": 16.42,
+    "pct_7_plus": 3.85
+   },
+   {
+    "class": "Druid",
+    "deck_class": 2,
+    "winrate": "43.06%",
+    "win_rate": 43.06,
+    "num_drafts": 129,
+    "pick_rate": 8.67,
+    "pct_7_plus": 6.2
+   },
+   {
+    "class": "Demonhunter",
+    "deck_class": 14,
+    "winrate": "39.19%",
+    "win_rate": 39.19,
+    "num_drafts": 34,
+    "pick_rate": 2.36,
+    "pct_7_plus": 5.88
+   }
+  ],
+  "meta": {
+   "source_id": "hsreplay_arena",
+   "fetched_at": "2026-12-03T17:00:11.380039+00:00"
+  }
+ },
+ {
+  "data": [
+   {
+    "class": "Deathknight",
+    "deck_class": 1,
+    "winrate": "52.90%",
+    "win_rate": 52.9,
+    "num_drafts": 1229,
+    "pick_rate": 83.47,
+    "pct_7_plus": 11.55
+   },
+   {
+    "class": "Hunter",
+    "deck_class": 3,
+    "winrate": "51.46%",
+    "win_rate": 51.46,
+    "num_drafts": 620,
+    "pick_rate": 43.25,
+    "pct_7_plus": 10.16
+   },
+   {
+    "class": "Shaman",
+    "deck_class": 8,
+    "winrate": "50.96%",
+    "win_rate": 50.96,
+    "num_drafts": 701,
+    "pick_rate": 50.15,
+    "pct_7_plus": 10.13
+   },
+   {
+    "class": "Paladin",
+    "deck_class": 5,
+    "winrate": "49.90%",
+    "win_rate": 49.9,
+    "num_drafts": 436,
+    "pick_rate": 30.15,
+    "pct_7_plus": 9.86
+   },
+   {
+    "class": "Priest",
+    "deck_class": 6,
+    "winrate": "48.78%",
+    "win_rate": 48.78,
+    "num_drafts": 590,
+    "pick_rate": 42.22,
+    "pct_7_plus": 8.47
+   },
+   {
+    "class": "Warrior",
+    "deck_class": 10,
+    "winrate": "48.54%",
+    "win_rate": 48.54,
+    "num_drafts": 629,
+    "pick_rate": 46.05,
+    "pct_7_plus": 8.9
+   },
+   {
+    "class": "Warlock",
+    "deck_class": 9,
+    "winrate": "48.50%",
+    "win_rate": 48.5,
+    "num_drafts": 286,
+    "pick_rate": 19.88,
+    "pct_7_plus": 13.29
+   },
+   {
+    "class": "Mage",
+    "deck_class": 4,
+    "winrate": "46.29%",
+    "win_rate": 46.29,
+    "num_drafts": 409,
+    "pick_rate": 26.0,
+    "pct_7_plus": 6.11
+   },
+   {
+    "class": "Rogue",
+    "deck_class": 7,
+    "winrate": "43.54%",
+    "win_rate": 43.54,
+    "num_drafts": 241,
+    "pick_rate": 17.01,
+    "pct_7_plus": 4.56
+   },
+   {
+    "class": "Druid",
+    "deck_class": 2,
+    "winrate": "42.39%",
+    "win_rate": 42.39,
+    "num_drafts": 116,
+    "pick_rate": 7.55,
+    "pct_7_plus": 6.9
+   },
+   {
+    "class": "Demonhunter",
+    "deck_class": 14,
+    "winrate": "38.60%",
+    "win_rate": 38.6,
+    "num_drafts": 28,
+    "pick_rate": 2.09,
+    "pct_7_plus": 3.57
+   }
+  ],
+  "meta": {
+   "source_id": "hsreplay_arena",
+   "fetched_at": "2026-12-04T06:00:07.575936+00:00"
+  }
+ },
+ {
+  "data": [
+   {
+    "class": "Deathknight",
+    "deck_class": 1,
+    "winrate": "53.05%",
+    "win_rate": 53.05,
+    "num_drafts": 1200,
+    "pick_rate": 82.12,
+    "pct_7_plus": 10.92
+   },
+   {
+    "class": "Hunter",
+    "deck_class": 3,
+    "winrate": "51.77%",
+    "win_rate": 51.77,
+    "num_drafts": 599,
+    "pick_rate": 41.67,
+    "pct_7_plus": 9.18
+   },
+   {
+    "class": "Shaman",
+    "deck_class": 8,
+    "winrate": "51.42%",
+    "win_rate": 51.42,
+    "num_drafts": 752,
+    "pick_rate": 52.81,
+    "pct_7_plus": 10.11
+   },
+   {
+    "class": "Paladin",
+    "deck_class": 5,
+    "winrate": "50.19%",
+    "win_rate": 50.19,
+    "num_drafts": 467,
+    "pick_rate": 32.63,
+    "pct_7_plus": 7.92
+   },
+   {
+    "class": "Warrior",
+    "deck_class": 10,
+    "winrate": "48.21%",
+    "win_rate": 48.21,
+    "num_drafts": 617,
+    "pick_rate": 44.09,
+    "pct_7_plus": 7.78
+   },
+   {
+    "class": "Priest",
+    "deck_class": 6,
+    "winrate": "48.05%",
+    "win_rate": 48.05,
+    "num_drafts": 539,
+    "pick_rate": 38.01,
+    "pct_7_plus": 7.98
+   },
+   {
+    "class": "Warlock",
+    "deck_class": 9,
+    "winrate": "47.40%",
+    "win_rate": 47.4,
+    "num_drafts": 312,
+    "pick_rate": 21.48,
+    "pct_7_plus": 11.86
+   },
+   {
+    "class": "Mage",
+    "deck_class": 4,
+    "winrate": "45.51%",
+    "win_rate": 45.51,
+    "num_drafts": 443,
+    "pick_rate": 29.14,
+    "pct_7_plus": 4.51
+   },
+   {
+    "class": "Rogue",
+    "deck_class": 7,
+    "winrate": "45.45%",
+    "win_rate": 45.45,
+    "num_drafts": 239,
+    "pick_rate": 16.83,
+    "pct_7_plus": 5.44
+   },
+   {
+    "class": "Druid",
+    "deck_class": 2,
+    "winrate": "39.76%",
+    "win_rate": 39.76,
+    "num_drafts": 115,
+    "pick_rate": 7.72,
+    "pct_7_plus": 2.61
+   },
+   {
+    "class": "Demonhunter",
+    "deck_class": 14,
+    "winrate": "39.40%",
+    "win_rate": 39.4,
+    "num_drafts": 28,
+    "pick_rate": 1.94,
+    "pct_7_plus": 0.0
+   }
+  ],
+  "meta": {
+   "source_id": "hsreplay_arena",
+   "fetched_at": "2026-12-04T17:00:08.426829+00:00"
+  }
+ },
+ {
+  "data": [
+   {
+    "class": "Deathknight",
+    "deck_class": 1,
+    "winrate": "52.83%",
+    "win_rate": 52.83,
+    "num_drafts": 1412,
+    "pick_rate": 82.89,
+    "pct_7_plus": 10.55
+   },
+   {
+    "class": "Hunter",
+    "deck_class": 3,
+    "winrate": "51.74%",
+    "win_rate": 51.74,
+    "num_drafts": 677,
+    "pick_rate": 41.75,
+    "pct_7_plus": 9.45
+   },
+   {
+    "class": "Shaman",
+    "deck_class": 8,
+    "winrate": "51.46%",
+    "win_rate": 51.46,
+    "num_drafts": 842,
+    "pick_rate": 51.11,
+    "pct_7_plus": 8.55
+   },
+   {
+    "class": "Paladin",
+    "deck_class": 5,
+    "winrate": "49.92%",
+    "win_rate": 49.92,
+    "num_drafts": 544,
+    "pick_rate": 33.05,
+    "pct_7_plus": 7.35
+   },
+   {
+    "class": "Warlock",
+    "deck_class": 9,
+    "winrate": "48.50%",
+    "win_rate": 48.5,
+    "num_drafts": 346,
+    "pick_rate": 21.68,
+    "pct_7_plus": 8.96
+   },
+   {
+    "class": "Priest",
+    "deck_class": 6,
+    "winrate": "48.25%",
+    "win_rate": 48.25,
+    "num_drafts": 602,
+    "pick_rate": 36.95,
+    "pct_7_plus": 7.97
+   },
+   {
+    "class": "Warrior",
+    "deck_class": 10,
+    "winrate": "47.66%",
+    "win_rate": 47.66,
+    "num_drafts": 683,
+    "pick_rate": 43.17,
+    "pct_7_plus": 7.03
+   },
+   {
+    "class": "Mage",
+    "deck_class": 4,
+    "winrate": "46.19%",
+    "win_rate": 46.19,
+    "num_drafts": 462,
+    "pick_rate": 27.54,
+    "pct_7_plus": 5.19
+   },
+   {
+    "class": "Rogue",
+    "deck_class": 7,
+    "winrate": "45.05%",
+    "win_rate": 45.05,
+    "num_drafts": 278,
+    "pick_rate": 16.67,
+    "pct_7_plus": 2.88
+   },
+   {
+    "class": "Druid",
+    "deck_class": 2,
+    "winrate": "40.28%",
+    "win_rate": 40.28,
+    "num_drafts": 135,
+    "pick_rate": 7.92,
+    "pct_7_plus": 1.48
+   },
+   {
+    "class": "Demonhunter",
+    "deck_class": 14,
+    "winrate": "38.84%",
+    "win_rate": 38.84,
+    "num_drafts": 40,
+    "pick_rate": 2.48,
+    "pct_7_plus": 2.5
+   }
+  ],
+  "meta": {
+   "source_id": "hsreplay_arena",
+   "fetched_at": "2026-12-05T06:01:09.006817+00:00"
+  }
+ }
+]
