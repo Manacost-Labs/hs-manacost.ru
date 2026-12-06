@@ -37,9 +37,11 @@ deep shadow; cut-out art stays square and shadowless. The caption is written
 like the caption over article pictures: site font, bold white with a dark halo,
 no box; the halo, not heavy dimming, keeps it readable. The page behind gets
 gentle dimming (`rgba(10,18,24,.48)`) and a soft 6px blur; pair mode dims more
-(0.55, 14px blur). Phones (≤600px) and `prefers-reduced-transparency: reduce`
+(0.55, 14px blur). Phones — up to 600px wide, and landscape phones up to
+950×520 (the file's phone query) — and `prefers-reduced-transparency: reduce`
 keep the dimming without the blur, because a full-screen blur over an animated
-GIF repaints on every GIF frame.
+GIF repaints on every GIF frame. There the counter sits in a 44px navy box with
+the buttons' border, so it stays readable over the unblurred page.
 
 ## Motion
 
@@ -56,9 +58,11 @@ GIF repaints on every GIF frame.
   jump. A second close request while closing, arrow keys while closing and a
   decode that finishes after closing change nothing.
 - Previous/next crossfades with a 24px slide (200 ms). The outgoing picture is
-  an out-of-flow copy, so nothing in the dialog changes size or place; a copy
-  still fading when another key is pressed or the viewer closes finishes its
-  own fade.
+  an out-of-flow copy, so nothing in the dialog changes size or place. When
+  another key is pressed, only the previous outgoing copy keeps fading next to
+  the new one and older copies are removed at once, so holding an arrow key
+  never stacks more than two copies; a copy still fading when the viewer
+  closes finishes its fade.
 - Only `transform` and `opacity` animate; `will-change` is set only while a
   picture moves. With `prefers-reduced-motion: reduce` the viewer appears,
   changes and closes at once.
