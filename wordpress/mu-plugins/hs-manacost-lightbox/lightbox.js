@@ -60,6 +60,16 @@
     openImage: 'Открыть изображение: %s',
   };
   const messages = Object.assign({}, defaultMessages, window.hsManacostLightboxConfig || {});
+  const reducedMotionQuery = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  // Durations in ms. The backdrop and control fades in lightbox.css use the same values.
+  const motion = {
+    ease: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+    open: 300,
+    close: 260,
+    swap: 200,
+    fade: 180,
+    shift: 24,
+  };
 
   let dialog = null;
   let dialogNodes = null;
@@ -68,6 +78,12 @@
   let opener = null;
   let pointerStart = null;
   let shownOriginal = null;
+  // Every open, close and shown image starts a new view; callbacks of an earlier view do nothing.
+  let view = 0;
+  let closing = false;
+  let closeTimer = 0;
+  let imageMotion = null;
+  let ghost = null;
   const preloadedSources = new Set();
 
   function safeUrl(value) {
@@ -203,7 +219,7 @@
           <button class="hs-lightbox__control hs-lightbox__nav hs-lightbox__previous" type="button">${icon('m15 18-6-6 6-6')}</button>
           <figure class="hs-lightbox__figure">
             <span class="hs-lightbox__loading" role="status"></span>
-			<img class="hs-lightbox__image" alt="" decoding="async" fetchpriority="high" draggable="false">
+            <img class="hs-lightbox__image" alt="" decoding="async" fetchpriority="high" draggable="false">
             <figcaption class="hs-lightbox__caption"></figcaption>
             <p class="hs-lightbox__error" role="alert"></p>
           </figure>
@@ -218,6 +234,7 @@
       close: element.querySelector('.hs-lightbox__close'),
       counter: element.querySelector('.hs-lightbox__counter'),
       error: element.querySelector('.hs-lightbox__error'),
+      figure: element.querySelector('.hs-lightbox__figure'),
       image: element.querySelector('.hs-lightbox__image'),
       loading: element.querySelector('.hs-lightbox__loading'),
       next: element.querySelector('.hs-lightbox__next'),
@@ -276,13 +293,35 @@
     return messages.imageCount.replace('%1$d', String(current)).replace('%2$d', String(total));
   }
 
+  // A page picture loaded in CORS mode is reused only by a request in the same mode, so the viewer
+  // copies its crossorigin attribute as it is now (the article image frame drops it after a failed CORS load).
+  // Otherwise a hotlinked 20–50 MB GIF would download a second time.
+  function corsModeOf(image) {
+    return image?.getAttribute('crossorigin') ?? null;
+  }
+
+  function setCorsMode(image, mode) {
+    if (mode === null) image.removeAttribute('crossorigin');
+    else image.setAttribute('crossorigin', mode);
+  }
+
+  // A full-size file on a host without CORS fails in CORS mode: it loads once more as a plain image.
+  function retryWithoutCors(image) {
+    if (!image.hasAttribute('crossorigin')) return false;
+    image.removeAttribute('crossorigin');
+    return true;
+  }
+
   function preloadAdjacent() {
     if (activeItems.length < 2) return;
     [-1, 1].forEach(offset => {
       const item = activeItems[(activeIndex + offset + activeItems.length) % activeItems.length];
-      if (!item?.source || preloadedSources.has(item.source)) return;
-      preloadedSources.add(item.source);
+      const mode = corsModeOf(item?.image);
+      const key = `${mode}|${item?.source}`;
+      if (!item?.source || preloadedSources.has(key)) return;
+      preloadedSources.add(key);
       const preload = new Image();
+      setCorsMode(preload, mode);
       preload.decoding = 'async';
       preload.fetchPriority = 'low';
       preload.src = item.source;
@@ -303,9 +342,145 @@
     dialog.dispatchEvent(new CustomEvent(`hs-lightbox:${type}`, { bubbles: true, detail }));
   }
 
-  function renderItem() {
+  function prefersReducedMotion() {
+    return Boolean(reducedMotionQuery?.matches) || typeof Element.prototype.animate !== 'function';
+  }
+
+  function isOnScreen(rect) {
+    return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0 && rect.top < window.innerHeight && rect.left < window.innerWidth;
+  }
+
+  // The translate and scale that lay a box placed at `to` exactly over `from` (FLIP).
+  function flipTransform(from, to) {
+    if (!(from.width > 0 && from.height > 0 && to.width > 0 && to.height > 0)) return '';
+    let scaleX = from.width / to.width;
+    let scaleY = from.height / to.height;
+    // A cropped page thumbnail has another shape: scale evenly rather than squash the picture.
+    if (Math.abs(scaleX / scaleY - 1) > 0.04) scaleX = scaleY = Math.min(scaleX, scaleY);
+    const x = from.left + from.width / 2 - (to.left + to.width / 2);
+    const y = from.top + from.height / 2 - (to.top + to.height / 2);
+    return `translate(${x}px, ${y}px) scale(${scaleX}, ${scaleY})`;
+  }
+
+  // Animates transform and opacity only; the layer hint lives exactly as long as the motion.
+  function animate(element, keyframes, options) {
+    element.style.willChange = 'transform, opacity';
+    const animation = element.animate(keyframes, Object.assign({ easing: motion.ease }, options));
+    const release = () => {
+      if (!element.getAnimations().some(other => other !== animation && other.playState === 'running')) element.style.willChange = '';
+    };
+    animation.addEventListener('finish', release);
+    animation.addEventListener('cancel', release);
+    return animation;
+  }
+
+  function playImage(keyframes, options, kind) {
+    imageMotion?.animation.cancel();
+    const animation = animate(dialogNodes.image, keyframes, options);
+    imageMotion = { animation, kind };
+    return animation;
+  }
+
+  function removeGhost() {
+    if (!ghost) return;
+    ghost.getAnimations().forEach(animation => animation.cancel());
+    ghost.remove();
+    ghost = null;
+  }
+
+  function resetMotion() {
+    view += 1;
+    closing = false;
+    window.clearTimeout(closeTimer);
+    imageMotion?.animation.cancel();
+    imageMotion = null;
+    removeGhost();
+    dialog.classList.remove('is-visible');
+  }
+
+  // The backdrop and the controls fade in (CSS transitions): the hidden state gets one style pass first.
+  function showDialog() {
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+    void getComputedStyle(dialog).opacity;
+    dialog.classList.add('is-visible');
+  }
+
+  // The picture grows from its exact place and size on the page to its place in the viewer.
+  function zoomIn(pageImage) {
+    const from = pageImage?.isConnected ? pageImage.getBoundingClientRect() : null;
+    const to = dialogNodes.image.getBoundingClientRect();
+    const transform = from && isOnScreen(from) ? flipTransform(from, to) : '';
+    const keyframes = transform
+      ? [{ transform }, { transform: 'none' }]
+      : [{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }];
+    playImage(keyframes, { duration: motion.open }, 'open');
+  }
+
+  function slideIn(direction) {
+    playImage([
+      { opacity: 0, transform: `translateX(${direction * motion.shift}px)` },
+      { opacity: 1, transform: 'none' },
+    ], { duration: motion.swap }, 'swap');
+  }
+
+  // The outgoing picture stays where it was, out of the layout, and fades away while the next one comes in.
+  function crossfadeOut(direction) {
+    const image = dialogNodes.image;
+    removeGhost();
+    if (prefersReducedMotion() || !image.classList.contains('is-ready')) return;
+    const box = image.getBoundingClientRect();
+    const frame = dialogNodes.figure.getBoundingClientRect();
+    imageMotion?.animation.cancel();
+    imageMotion = null;
+    const copy = image.cloneNode(false);
+    copy.className = image.classList.contains('is-framed') ? 'hs-lightbox__ghost is-framed' : 'hs-lightbox__ghost';
+    copy.removeAttribute('style');
+    copy.removeAttribute('fetchpriority');
+    copy.alt = '';
+    copy.setAttribute('aria-hidden', 'true');
+    Object.assign(copy.style, {
+      left: `${box.left - frame.left}px`,
+      top: `${box.top - frame.top}px`,
+      width: `${box.width}px`,
+      height: `${box.height}px`,
+    });
+    dialogNodes.figure.append(copy);
+    ghost = copy;
+    animate(copy, [
+      { opacity: 1, transform: 'none' },
+      { opacity: 0, transform: `translateX(${-direction * motion.shift}px)` },
+    ], { duration: motion.swap, fill: 'forwards' }).finished.then(() => {
+      if (ghost === copy) removeGhost();
+    }, () => {});
+  }
+
+  function revealImage(item, mode, direction, state) {
+    if (state.revealed || state.view !== view) return;
+    state.revealed = true;
+    const image = dialogNodes.image;
+    const show = () => {
+      if (state.view !== view || closing || !dialog.open) return;
+      // On opening, the page copy steps aside only now, as the zoom takes its place: no hole before.
+      if (mode === 'open') markOriginal(item.image);
+      image.classList.add('is-ready');
+      if (!prefersReducedMotion()) {
+        if (mode === 'open') zoomIn(item.image);
+        else slideIn(direction);
+      }
+      preloadAdjacent();
+    };
+    // A decoded picture paints on the first frame of the motion, never a blank box.
+    if (prefersReducedMotion() || typeof image.decode !== 'function') show();
+    else image.decode().then(show, show);
+  }
+
+  function renderItem(mode, direction = 0) {
     const item = activeItems[activeIndex];
-    markOriginal(item.image);
+    const image = dialogNodes.image;
+    view += 1;
+    const state = { view, revealed: false };
+    if (mode !== 'open') markOriginal(item.image);
     const hasGallery = activeItems.length > 1;
     dialogNodes.counter.textContent = hasGallery ? formatCount(activeIndex + 1, activeItems.length) : '';
     dialogNodes.previous.hidden = !hasGallery;
@@ -317,29 +492,36 @@
     dialogNodes.error.textContent = '';
     dialogNodes.loading.hidden = false;
     dialogNodes.loading.textContent = messages.loading;
-    dialogNodes.image.classList.remove('is-ready');
-    dialogNodes.image.alt = item.alt;
+    image.classList.remove('is-ready');
+    // Pictures the article frames (opaque, .hs-img-full) keep the same rounded corners and shadow here.
+    image.classList.toggle('is-framed', Boolean(item.image?.classList.contains('hs-img-full')));
+    image.alt = item.alt;
 
-    dialogNodes.image.onload = () => {
+    image.onload = () => {
+      if (state.view !== view) return;
       dialogNodes.loading.hidden = true;
-      dialogNodes.image.classList.add('is-ready');
-      preloadAdjacent();
+      revealImage(item, mode, direction, state);
     };
-    dialogNodes.image.onerror = () => {
+    image.onerror = () => {
+      if (state.view !== view || retryWithoutCors(image)) return;
       dialogNodes.loading.hidden = true;
       dialogNodes.error.hidden = false;
       dialogNodes.error.textContent = messages.error;
     };
-    dialogNodes.image.src = item.source;
-    if (dialogNodes.image.complete && dialogNodes.image.naturalWidth > 0) dialogNodes.image.onload();
+    // The mode is set before the source, so only one request starts.
+    setCorsMode(image, corsModeOf(item.image));
+    image.src = item.source;
+    if (image.complete && image.naturalWidth > 0) image.onload();
     announce('show', { image: item.image, source: item.source, alt: item.alt, tools: dialogNodes.tools });
   }
 
   function showRelative(offset) {
-    if (activeItems.length < 2) return;
+    if (activeItems.length < 2 || closing) return;
     window.getSelection?.()?.removeAllRanges();
+    const direction = offset < 0 ? -1 : 1;
+    crossfadeOut(direction);
     activeIndex = (activeIndex + offset + activeItems.length) % activeItems.length;
-    renderItem();
+    renderItem('swap', direction);
   }
 
   function handleSwipe(event) {
@@ -353,13 +535,13 @@
 
   function openDialog(item) {
     if (!dialog) createDialog();
+    resetMotion();
     activeItems = itemsFor(item);
     activeIndex = Math.max(0, activeItems.findIndex(candidate => candidate.trigger === item.trigger));
     opener = item.trigger;
-    renderItem();
     documentRoot.dataset.hsLightboxOpen = 'true';
-    if (typeof dialog.showModal === 'function') dialog.showModal();
-    else dialog.setAttribute('open', '');
+    showDialog();
+    renderItem('open');
     dialogNodes.close.focus({ preventScroll: true });
   }
 
@@ -370,6 +552,8 @@
     image.className = 'hs-lightbox__pair-image';
     image.decoding = 'async';
     image.alt = item.alt;
+    setCorsMode(image, item.corsMode);
+    image.addEventListener('error', () => retryWithoutCors(image));
     image.src = item.source;
     figure.append(image);
     if (item.label) {
@@ -396,9 +580,11 @@
       source: safeUrl(image.currentSrc || image.getAttribute('src')),
       alt: (image.getAttribute('alt') || '').replace(/\s+/g, ' ').trim(),
       label: image.dataset.hsLabel || '',
+      corsMode: corsModeOf(image),
     })).filter(item => item.source);
     if (!images.length) return false;
     if (!dialog) createDialog();
+    resetMotion();
     dialogNodes.pair.replaceChildren(...images.flatMap((item, index) => (index ? [pairArrow(), pairFigure(item)] : [pairFigure(item)])));
     dialog.classList.add('is-pair');
     activeItems = [];
@@ -408,8 +594,7 @@
     dialogNodes.counter.textContent = '';
     markOriginal(null);
     documentRoot.dataset.hsLightboxOpen = 'true';
-    if (typeof dialog.showModal === 'function') dialog.showModal();
-    else dialog.setAttribute('open', '');
+    showDialog();
     dialogNodes.close.focus({ preventScroll: true });
     announce('show', { image: null, source: '', alt: '', tools: dialogNodes.tools });
     return true;
@@ -418,27 +603,63 @@
   function restorePage() {
     // Safe twice: closeDialog() restores at once, the dialog's `close` event follows.
     if (documentRoot.dataset.hsLightboxOpen !== 'true') return;
+    resetMotion();
     markOriginal(null);
     announce('close', { tools: dialogNodes.tools });
     delete documentRoot.dataset.hsLightboxOpen;
     dialog.classList.remove('is-pair');
     dialogNodes.pair.replaceChildren();
     dialogNodes.title.textContent = messages.title;
+    dialogNodes.image.classList.remove('is-ready');
     dialogNodes.image.removeAttribute('src');
     if (opener?.isConnected) opener.focus({ preventScroll: true });
     opener = null;
   }
 
+  function finishClose() {
+    if (typeof dialog.close === 'function' && dialog.open) dialog.close();
+    else dialog.removeAttribute('open');
+    restorePage();
+  }
+
+  // The shown picture flies back onto its page copy; a copy now off-screen or hidden gets a short fade instead.
+  function playCloseMotion() {
+    const image = dialogNodes.image;
+    removeGhost();
+    if (dialog.classList.contains('is-pair') || !image.classList.contains('is-ready')) return null;
+    // Closed while still opening: the same zoom plays back from where it is.
+    if (imageMotion?.kind === 'open' && imageMotion.animation.playState === 'running') {
+      imageMotion.animation.effect.updateTiming({ fill: 'both' });
+      imageMotion.animation.reverse();
+      return imageMotion.animation;
+    }
+    imageMotion?.animation.cancel();
+    imageMotion = null;
+    const target = shownOriginal?.isConnected ? shownOriginal.getBoundingClientRect() : null;
+    const box = image.getBoundingClientRect();
+    const transform = target && isOnScreen(target) ? flipTransform(target, box) : '';
+    const keyframes = transform
+      ? [{ transform: 'none' }, { transform }]
+      : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.94)' }];
+    return playImage(keyframes, { duration: transform ? motion.close : motion.fade, fill: 'forwards' }, 'close');
+  }
+
   function closeDialog() {
-    if (!dialog) return;
-    if (typeof dialog.close === 'function' && dialog.open) {
-      dialog.close();
-      restorePage();
+    if (!dialog || closing) return;
+    if (!dialog.open || prefersReducedMotion()) {
+      finishClose();
+      return;
     }
-    else {
-      dialog.removeAttribute('open');
-      restorePage();
-    }
+    closing = true;
+    const closingView = view;
+    const done = () => {
+      if (closing && closingView === view) finishClose();
+    };
+    dialog.classList.remove('is-visible');
+    const animation = playCloseMotion();
+    animation?.finished.then(done, () => {});
+    // Also by timer: a hidden tab does not run animation frames.
+    closeTimer = window.setTimeout(done, (animation ? motion.close : motion.fade) + 80);
   }
 
   function interceptActivation(event) {
