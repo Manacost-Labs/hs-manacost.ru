@@ -34,6 +34,21 @@ class AdminLoadTrimTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "PASS")
 
+    def test_admin_bar_trim_targets_exact_clutter_nodes(self):
+        source = PLUGIN.read_text(encoding="utf-8")
+        for node_id in (
+            "'manacost-cache-purge'",
+            "'perfmatters'",
+            "'our_support_item'",
+            "'ai-toolbar'",
+            "'ai-toolbar-settings'",
+            "'td_live_css_css_writer'",
+            "'wp-rocket'",
+        ):
+            self.assertIn(node_id, source)
+        self.assertIn("add_action( 'admin_bar_menu', 'hs_admin_load_trim_clean_admin_bar', PHP_INT_MAX );", source)
+        self.assertIn("'wp_before_admin_bar_render'", source)
+
 
 if __name__ == "__main__":
     unittest.main()

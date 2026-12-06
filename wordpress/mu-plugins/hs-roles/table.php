@@ -128,8 +128,14 @@ final class HS_Roles_Table extends WP_List_Table {
 	 * @param array{slug: string} $item Row.
 	 */
 	protected function column_kind( $item ): string {
-		$kind = in_array( $item['slug'], HS_Roles_Caps::BUILTIN_ROLES, true ) ? 'Встроенная' : 'Своя';
-		if ( get_option( 'default_role' ) === $item['slug'] ) {
+		if ( in_array( $item['slug'], HS_Roles_Caps::BUILTIN_ROLES, true ) ) {
+			$kind = 'Встроенная';
+		} elseif ( in_array( $item['slug'], HS_Roles_Caps::PROTECTED_ROLES, true ) ) {
+			$kind = 'Обязательная';
+		} else {
+			$kind = 'Своя';
+		}
+		if ( ! empty( get_option( 'users_can_register' ) ) && get_option( 'default_role' ) === $item['slug'] ) {
 			$kind .= '<br><span class="hs-roles-muted">для новых пользователей</span>';
 		}
 		return $kind;

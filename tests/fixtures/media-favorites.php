@@ -20,12 +20,20 @@ $posts   = array(
 $caps    = array( 'upload_files' => true );
 $nonce   = true;
 $enqueue = array();
+$menus   = array();
 
 function add_filter( ...$args ) {
 	return true;
 }
 function add_action( ...$args ) {
 	return true;
+}
+function add_media_page( $page_title, $menu_title, $capability, $menu_slug, $callback ) {
+	$GLOBALS['menus'][] = array( $page_title, $menu_title, $capability, $menu_slug );
+	return 'media_page_' . $menu_slug;
+}
+function sanitize_key( $key ) {
+	return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $key ) );
 }
 function __( $text, $domain = null ) {
 	return $text;
@@ -78,7 +86,7 @@ function wp_enqueue_script( $handle, $src, $deps, $ver, $footer ) {
 	$GLOBALS['enqueue'][] = array( 'script', $handle, $deps, $footer );
 }
 function wp_localize_script( $handle, $name, $data ) {
-	$GLOBALS['enqueue'][] = array( 'data', $name, array_keys( $data ), $data['labels']['tab'] );
+	$GLOBALS['enqueue'][] = array( 'data', $name, array_keys( $data ), $data['labels']['tab'] ?? ( $data['labels']['copied'] ?? '' ) );
 }
 function wp_create_nonce( $action ) {
 	return 'nonce-' . $action;
@@ -135,5 +143,22 @@ $nonce                 = false;
 $out['bad_nonce']      = $ajax( array( 'id' => '12', 'favorite' => '0' ) );
 HS_Media_Favorites::enqueue();
 $out['enqueue'] = $enqueue;
+
+$enqueue = array();
+HS_Media_Favorites::register_menu();
+$out['menu'] = $menus;
+HS_Media_Favorites::enqueue_page( 'upload.php' );
+$out['enqueue_page_other'] = $enqueue;
+HS_Media_Favorites::enqueue_page( HS_Media_Favorites_Page::SCREEN_HOOK );
+$out['enqueue_page'] = $enqueue;
+$caps                = array();
+$enqueue             = array();
+HS_Media_Favorites::enqueue_page( HS_Media_Favorites_Page::SCREEN_HOOK );
+$out['enqueue_page_no_cap'] = $enqueue;
+
+$out['page_query_default'] = HS_Media_Favorites_Page::query_args( '', 'all', 0 );
+$out['page_query_image']   = HS_Media_Favorites_Page::query_args( 'cover', 'image', 2 );
+$out['page_query_other']   = HS_Media_Favorites_Page::query_args( '', 'other', 1 );
+$out['page_query_bad']     = HS_Media_Favorites_Page::query_args( '', 'invalid-mime', 1 );
 
 echo json_encode( $out, JSON_UNESCAPED_UNICODE );

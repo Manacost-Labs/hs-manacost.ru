@@ -284,6 +284,17 @@
 	gap: 8px;
 }
 
+.hs-roles .hs-roles-maintenance {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+	margin: 14px 0 0;
+}
+
+.hs-roles .hs-roles-maintenance__form {
+	margin: 0;
+}
+
 @media screen and (max-width: 782px) {
 	.hs-roles .hs-roles-toolbar {
 		top: 46px;

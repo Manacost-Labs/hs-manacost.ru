@@ -96,6 +96,10 @@ final class HS_Roles_Admin {
 			self::handle_save();
 		} elseif ( 'delete' === $action ) {
 			self::handle_delete();
+		} elseif ( 'prune' === $action ) {
+			self::handle_prune();
+		} elseif ( 'restore_pruned' === $action ) {
+			self::handle_restore_pruned();
 		}
 	}
 
@@ -166,6 +170,30 @@ final class HS_Roles_Admin {
 			array(
 				'notice'  => 'deleted',
 				'deleted' => rawurlencode( $name ),
+			)
+		);
+	}
+
+	/** Prune all unused non-essential roles, saving a backup for 1-click restore. */
+	private static function handle_prune(): void {
+		check_admin_referer( 'hs_roles_prune' );
+		$pruned = HS_Roles_Migration::prune_unused_roles();
+		self::done(
+			array(
+				'notice' => 'pruned',
+				'count'  => count( $pruned ),
+			)
+		);
+	}
+
+	/** Restore previously pruned roles from backup without overwriting existing ones. */
+	private static function handle_restore_pruned(): void {
+		check_admin_referer( 'hs_roles_restore_pruned' );
+		$restored = HS_Roles_Migration::restore_pruned_roles();
+		self::done(
+			array(
+				'notice' => 'restored',
+				'count'  => count( $restored ),
 			)
 		);
 	}

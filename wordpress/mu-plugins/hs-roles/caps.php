@@ -30,8 +30,11 @@ final class HS_Roles_Caps {
 	 */
 	public const ADMIN_LOCKED = array( 'manage_options', 'promote_users', 'edit_users', 'list_users', self::FEED );
 
-	/** WordPress roles that cannot be deleted. */
+	/** WordPress built-in role slugs (for display classification). */
 	public const BUILTIN_ROLES = array( 'administrator', 'editor', 'author', 'contributor', 'subscriber' );
+
+	/** Essential site roles that can never be deleted or pruned. */
+	public const PROTECTED_ROLES = array( 'administrator', 'author', 'teamplanner_publisher' );
 
 	/** Values that are never real capabilities. */
 	private const RESERVED = array( 'do_not_allow', 'exist' );

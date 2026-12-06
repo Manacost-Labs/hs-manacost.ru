@@ -175,8 +175,16 @@ final class HS_Roles_Store {
 		return self::$counts;
 	}
 
+	/** Reset the per-request user-count cache after bulk role changes. */
+	public static function reset_counts(): void {
+		self::$counts = null;
+	}
+
 	/**
 	 * Why a role cannot be deleted, or '' when it can.
+	 *
+	 * Essential roles (`administrator`, `author`, `teamplanner_publisher`), any role with assigned
+	 * users, and the default registration role (only when open registration is enabled) are kept.
 	 *
 	 * @param string $slug Role.
 	 */
@@ -184,11 +192,13 @@ final class HS_Roles_Store {
 		if ( ! wp_roles()->is_role( $slug ) ) {
 			return 'Роль не найдена.';
 		}
-		if ( in_array( $slug, HS_Roles_Caps::BUILTIN_ROLES, true ) ) {
-			return 'Встроенную роль WordPress удалить нельзя.';
+		if ( in_array( $slug, HS_Roles_Caps::PROTECTED_ROLES, true ) ) {
+			return in_array( $slug, HS_Roles_Caps::BUILTIN_ROLES, true )
+				? 'Встроенную обязательную роль удалить нельзя.'
+				: 'Обязательную роль сайта удалить нельзя.';
 		}
-		if ( get_option( 'default_role' ) === $slug ) {
-			return 'Эта роль назначается новым пользователям по умолчанию.';
+		if ( ! empty( get_option( 'users_can_register' ) ) && get_option( 'default_role' ) === $slug ) {
+			return 'Эта роль назначается новым пользователям по умолчанию при открытой регистрации.';
 		}
 		$users = self::counts()[ $slug ] ?? 0;
 		return $users > 0 ? sprintf( 'У роли есть пользователи (%d). Сначала смените им роль.', $users ) : '';

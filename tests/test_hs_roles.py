@@ -60,6 +60,8 @@ class HsRolesTest(unittest.TestCase):
             ("handle_create", "check_admin_referer( 'hs_roles_create' )", "HS_Roles_Store::create"),
             ("handle_save", "check_admin_referer( 'hs_roles_save_' . $slug )", "HS_Roles_Store::save"),
             ("handle_delete", "check_admin_referer( 'hs_roles_delete_' . $slug )", "HS_Roles_Store::delete"),
+            ("handle_prune", "check_admin_referer( 'hs_roles_prune' )", "HS_Roles_Migration::prune_unused_roles"),
+            ("handle_restore_pruned", "check_admin_referer( 'hs_roles_restore_pruned' )", "HS_Roles_Migration::restore_pruned_roles"),
         ):
             body = method(admin, handler)
             self.assertLess(body.index(nonce), body.index(write), handler)
@@ -70,6 +72,7 @@ class HsRolesTest(unittest.TestCase):
         caps = source("caps.php")
         self.assertIn("public const ADMIN_LOCKED = array( 'manage_options', 'promote_users', 'edit_users', 'list_users', self::FEED );", caps)
         self.assertIn("public const BUILTIN_ROLES = array( 'administrator', 'editor', 'author', 'contributor', 'subscriber' );", caps)
+        self.assertIn("public const PROTECTED_ROLES = array( 'administrator', 'author', 'teamplanner_publisher' );", caps)
         save = method(source("store.php"), "save")
         self.assertLess(save.index("ADMIN_LOCKED"), save.index("self::write("))
         self.assertLess(save.index("self::keeps_access("), save.index("self::write("))
@@ -94,6 +97,7 @@ class HsRolesTest(unittest.TestCase):
         author = source("author.php")
         self.assertIn("public const MENU = array( 'edit.php', 'unified-hs-plugins', 'upload.php', 'shortcodes-ultimate' );", author)
         self.assertIn("'unified-hs-plugins'  => array( 'edit.php?post_type=hs_deck', 'post-new.php?post_type=hs_deck' ),", author)
+        self.assertIn("'upload.php'          => array( 'upload.php', 'media-new.php', 'hs-media-favorites' ),", author)
         menu = author[author.index("public const MENU"):author.index("public const POST_TYPES")]
         self.assertIsNone(re.search(r"[А-Яа-яЁё]", menu), "Menus are matched by slug, never by label")
         self.assertIn("add_action( 'admin_init', array( self::class, 'guard_screen' ), 1 );", author)

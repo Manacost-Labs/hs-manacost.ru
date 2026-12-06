@@ -66,6 +66,45 @@ class MediaFavoritesTest(unittest.TestCase):
         self.assertIn("routerView.set(TAB, { text: labels.tab, priority: 60 })", script)
         self.assertIn("'click .hs-media-fav': 'hsToggleFavorite'", script)
 
+    def test_submenu_page_registers_and_builds_bounded_queries(self) -> None:
+        self.assertEqual(
+            [["Избранные медиафайлы", "Избранное", "upload_files", "hs-media-favorites"]],
+            self.result["menu"],
+        )
+        self.assertEqual([], self.result["enqueue_page_other"])
+        self.assertEqual([], self.result["enqueue_page_no_cap"])
+        self.assertEqual(
+            [
+                ["style", "hs-media-favorites-page", []],
+                ["script", "hs-media-favorites-page", ["wp-util", "wp-a11y"], True],
+                ["data", "hsMediaFavoritesPage", ["action", "nonce", "labels"], "Скопировано"],
+            ],
+            self.result["enqueue_page"],
+        )
+        default_q = self.result["page_query_default"]
+        self.assertEqual(24, default_q["posts_per_page"])
+        self.assertEqual(1, default_q["paged"])
+        self.assertNotIn("post_mime_type", default_q)
+        self.assertEqual(
+            [{"key": "_hs_media_favorite", "compare": "EXISTS"}],
+            default_q["meta_query"],
+        )
+        image_q = self.result["page_query_image"]
+        self.assertEqual("cover", image_q["s"])
+        self.assertEqual("image", image_q["post_mime_type"])
+        self.assertEqual(2, image_q["paged"])
+        other_q = self.result["page_query_other"]
+        self.assertIn("application", other_q["post_mime_type"])
+        self.assertNotIn("post_mime_type", self.result["page_query_bad"])
+
+    def test_scripts_parse(self) -> None:
+        for name in ("favorites.js", "page.js"):
+            completed = subprocess.run(
+                ["node", "--check", str(ROOT / "wordpress/mu-plugins/hs-media-favorites" / name)],
+                capture_output=True, text=True, timeout=15, check=False,
+            )
+            self.assertEqual(completed.returncode, 0, name + completed.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
