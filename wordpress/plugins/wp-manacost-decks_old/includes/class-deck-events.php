@@ -9,7 +9,9 @@ if (!defined('ABSPATH')) {
 
 class Unified_HS_Deck_Events {
 
-    const SCHEMA_VERSION = '2';
+    const SCHEMA_VERSION = '3';
+    const ROLLUP_CRON_HOOK = 'unified_hs_deck_events_rollup_daily';
+    const DEFAULT_RETAIN_DAYS = 30;
 
     const EVENT_DECK_VIEW = 'deck_view';
     const EVENT_DECK_COPY = 'deck_copy';
@@ -22,9 +24,37 @@ class Unified_HS_Deck_Events {
     const EVENT_FILTER_APPLY = 'filter_apply';
     const EVENT_STATS_SNAPSHOT = 'stats_snapshot';
 
+    private static $table_exists_cache = null;
+    private static $daily_table_exists_cache = null;
+
     public static function table_name() {
         global $wpdb;
         return $wpdb->prefix . 'manacost_deck_events';
+    }
+
+    public static function daily_table_name() {
+        global $wpdb;
+        return $wpdb->prefix . 'manacost_deck_events_daily';
+    }
+
+    public static function register_cron() {
+        add_action(self::ROLLUP_CRON_HOOK, array(__CLASS__, 'run_scheduled_rollup'));
+        if (is_admin() || (function_exists('wp_doing_cron') && wp_doing_cron())) {
+            add_action('init', array(__CLASS__, 'maybe_schedule_rollup'), 30);
+        }
+    }
+
+    public static function maybe_schedule_rollup() {
+        if (!function_exists('wp_next_scheduled') || !function_exists('wp_schedule_event')) {
+            return;
+        }
+        if (!wp_next_scheduled(self::ROLLUP_CRON_HOOK)) {
+            wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', self::ROLLUP_CRON_HOOK);
+        }
+    }
+
+    public static function run_scheduled_rollup() {
+        self::rollup_old_days(self::DEFAULT_RETAIN_DAYS, 7);
     }
 
     public static function allowed_events() {
@@ -50,31 +80,184 @@ class Unified_HS_Deck_Events {
             return;
         }
 
-        $table = self::table_name();
+        if ($stored_version !== '2' || !self::table_exists()) {
+            $table = self::table_name();
+            $charset_collate = $wpdb->get_charset_collate();
+
+            $sql = "CREATE TABLE {$table} (
+                id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                post_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+                event_type VARCHAR(40) NOT NULL DEFAULT '',
+                event_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                visitor_hash VARCHAR(64) NOT NULL DEFAULT '',
+                source VARCHAR(120) NOT NULL DEFAULT '',
+                context LONGTEXT NULL,
+                PRIMARY KEY  (id),
+                KEY event_time (event_time),
+                KEY event_type_time (event_type, event_time),
+                KEY post_event_time (post_id, event_type, event_time)
+            ) {$charset_collate};";
+
+            require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+            dbDelta($sql);
+
+            if (!self::drop_unused_indexes($table)) {
+                return;
+            }
+
+            self::$table_exists_cache = null;
+        }
+
+        self::install_daily_table();
+        if (!self::daily_table_exists()) {
+            return;
+        }
+
+        update_option('unified_hs_deck_events_db_version', self::SCHEMA_VERSION, false);
+    }
+
+    public static function install_daily_table() {
+        global $wpdb;
+
+        $daily_table = self::daily_table_name();
         $charset_collate = $wpdb->get_charset_collate();
 
-        $sql = "CREATE TABLE {$table} (
-            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        $sql = "CREATE TABLE {$daily_table} (
+            event_day DATE NOT NULL,
             post_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
             event_type VARCHAR(40) NOT NULL DEFAULT '',
-            event_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            visitor_hash VARCHAR(64) NOT NULL DEFAULT '',
-            source VARCHAR(120) NOT NULL DEFAULT '',
-            context LONGTEXT NULL,
-            PRIMARY KEY  (id),
-            KEY event_time (event_time),
-            KEY event_type_time (event_type, event_time),
-            KEY post_event_time (post_id, event_type, event_time)
+            events INT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY  (event_day, post_id, event_type),
+            KEY event_type_day (event_type, event_day),
+            KEY post_event_day (post_id, event_type, event_day)
         ) {$charset_collate};";
 
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
         dbDelta($sql);
 
-        if (!self::drop_unused_indexes($table)) {
-            return;
+        self::$daily_table_exists_cache = null;
+    }
+
+    /**
+     * Atomically rolls up completed days strictly older than $retain_days into
+     * manacost_deck_events_daily and deletes those rolled-up raw rows inside one
+     * InnoDB transaction per day so totals remain invariant at every moment.
+     */
+    public static function rollup_old_days($retain_days = self::DEFAULT_RETAIN_DAYS, $max_days = 7) {
+        global $wpdb;
+
+        $result = array(
+            'days_rolled' => 0,
+            'rows_deleted' => 0,
+            'last_day' => '',
+            'error' => '',
+        );
+
+        $retain_days = max(7, (int) $retain_days);
+        $max_days = max(1, min(366, (int) $max_days));
+
+        if (!self::table_exists()) {
+            return $result;
         }
 
-        update_option('unified_hs_deck_events_db_version', self::SCHEMA_VERSION, false);
+        if (!self::daily_table_exists()) {
+            self::install_daily_table();
+            if (!self::daily_table_exists()) {
+                $result['error'] = 'daily_table_missing';
+                return $result;
+            }
+        }
+
+        $lock_key = 'deck_events_rollup_lock';
+        $has_ext_cache = function_exists('wp_using_ext_object_cache') && wp_using_ext_object_cache() && function_exists('wp_cache_add');
+        if ($has_ext_cache) {
+            if (!wp_cache_add($lock_key, '1', 'hs_decks_locks', 300)) {
+                $result['error'] = 'locked';
+                return $result;
+            }
+        } elseif (function_exists('get_transient') && get_transient($lock_key)) {
+            $result['error'] = 'locked';
+            return $result;
+        } elseif (function_exists('set_transient')) {
+            set_transient($lock_key, '1', 300);
+        }
+
+        try {
+            $raw_table = self::table_name();
+            $daily_table = self::daily_table_name();
+            $cutoff_day = gmdate('Y-m-d', current_time('timestamp') - ($retain_days * DAY_IN_SECONDS));
+            $cutoff_dt = $cutoff_day . ' 00:00:00';
+
+            for ($i = 0; $i < $max_days; $i++) {
+                $oldest = $wpdb->get_var($wpdb->prepare(
+                    "SELECT MIN(event_time) FROM {$raw_table} WHERE event_time < %s",
+                    $cutoff_dt
+                ));
+                if (!$oldest) {
+                    break;
+                }
+
+                $day = self::normalize_date(substr((string) $oldest, 0, 10));
+                if ($day === '' || $day >= $cutoff_day) {
+                    break;
+                }
+
+                $day_start = $day . ' 00:00:00';
+                $day_end = $day . ' 23:59:59';
+
+                if ($wpdb->query('START TRANSACTION') === false) {
+                    $result['error'] = 'transaction_start_failed';
+                    break;
+                }
+
+                $inserted = $wpdb->query($wpdb->prepare(
+                    "INSERT INTO {$daily_table} (event_day, post_id, event_type, events)
+                     SELECT %s, post_id, event_type, COUNT(*)
+                     FROM {$raw_table}
+                     WHERE event_time >= %s AND event_time <= %s
+                     GROUP BY post_id, event_type
+                     ON DUPLICATE KEY UPDATE events = events + VALUES(events)",
+                    $day,
+                    $day_start,
+                    $day_end
+                ));
+                if ($inserted === false) {
+                    $wpdb->query('ROLLBACK');
+                    $result['error'] = 'insert_failed';
+                    break;
+                }
+
+                $deleted = $wpdb->query($wpdb->prepare(
+                    "DELETE FROM {$raw_table}
+                     WHERE event_time >= %s AND event_time <= %s",
+                    $day_start,
+                    $day_end
+                ));
+                if ($deleted === false) {
+                    $wpdb->query('ROLLBACK');
+                    $result['error'] = 'delete_failed';
+                    break;
+                }
+
+                if ($wpdb->query('COMMIT') === false) {
+                    $wpdb->query('ROLLBACK');
+                    $result['error'] = 'commit_failed';
+                    break;
+                }
+
+                $result['days_rolled']++;
+                $result['rows_deleted'] += (int) $deleted;
+                $result['last_day'] = $day;
+            }
+        } finally {
+            if ($has_ext_cache && function_exists('wp_cache_delete')) {
+                wp_cache_delete($lock_key, 'hs_decks_locks');
+            } elseif (function_exists('delete_transient')) {
+                delete_transient($lock_key);
+            }
+        }
+
+        return $result;
     }
 
     /**
@@ -217,45 +400,83 @@ class Unified_HS_Deck_Events {
     public static function counts_by_post($from = '', $to = '', array $event_types = array()) {
         global $wpdb;
 
-        if (!self::table_exists()) {
+        $has_raw = self::table_exists();
+        $has_daily = self::daily_table_exists();
+        if (!$has_raw && !$has_daily) {
             return array();
         }
-
-        $where = array('post_id > 0');
-        $params = array();
-        self::append_period_where($where, $params, $from, $to);
 
         $event_types = array_values(array_intersect(array_map('sanitize_key', $event_types), self::allowed_events()));
-        if (!empty($event_types)) {
-            $where[] = 'event_type IN (' . implode(',', array_fill(0, count($event_types), '%s')) . ')';
-            $params = array_merge($params, $event_types);
-        }
-
-        $sql = "SELECT post_id, event_type, COUNT(*) AS events
-             FROM " . self::table_name() . "
-             WHERE " . implode(' AND ', $where) . "
-             GROUP BY post_id, event_type";
-
-        if (!empty($params)) {
-            $sql = $wpdb->prepare($sql, $params);
-        }
-
-        $rows = $wpdb->get_results($sql, ARRAY_A);
-        if (!is_array($rows)) {
-            return array();
-        }
-
         $counts = array();
-        foreach ($rows as $row) {
-            $post_id = absint($row['post_id']);
-            $event_type = sanitize_key($row['event_type']);
-            if (!$post_id || $event_type === '') {
-                continue;
+
+        if ($has_raw) {
+            $where = array('post_id > 0');
+            $params = array();
+            self::append_period_where($where, $params, $from, $to);
+
+            if (!empty($event_types)) {
+                $where[] = 'event_type IN (' . implode(',', array_fill(0, count($event_types), '%s')) . ')';
+                $params = array_merge($params, $event_types);
             }
-            if (!isset($counts[$post_id])) {
-                $counts[$post_id] = array();
+
+            $sql = "SELECT post_id, event_type, COUNT(*) AS events
+                 FROM " . self::table_name() . "
+                 WHERE " . implode(' AND ', $where) . "
+                 GROUP BY post_id, event_type";
+
+            if (!empty($params)) {
+                $sql = $wpdb->prepare($sql, $params);
             }
-            $counts[$post_id][$event_type] = absint($row['events']);
+
+            $rows = $wpdb->get_results($sql, ARRAY_A);
+            if (is_array($rows)) {
+                foreach ($rows as $row) {
+                    $post_id = absint($row['post_id']);
+                    $event_type = sanitize_key($row['event_type']);
+                    if (!$post_id || $event_type === '') {
+                        continue;
+                    }
+                    if (!isset($counts[$post_id])) {
+                        $counts[$post_id] = array();
+                    }
+                    $counts[$post_id][$event_type] = (isset($counts[$post_id][$event_type]) ? $counts[$post_id][$event_type] : 0) + absint($row['events']);
+                }
+            }
+        }
+
+        if ($has_daily) {
+            $where = array('post_id > 0');
+            $params = array();
+            self::append_daily_period_where($where, $params, $from, $to);
+
+            if (!empty($event_types)) {
+                $where[] = 'event_type IN (' . implode(',', array_fill(0, count($event_types), '%s')) . ')';
+                $params = array_merge($params, $event_types);
+            }
+
+            $sql = "SELECT post_id, event_type, SUM(events) AS events
+                 FROM " . self::daily_table_name() . "
+                 WHERE " . implode(' AND ', $where) . "
+                 GROUP BY post_id, event_type";
+
+            if (!empty($params)) {
+                $sql = $wpdb->prepare($sql, $params);
+            }
+
+            $rows = $wpdb->get_results($sql, ARRAY_A);
+            if (is_array($rows)) {
+                foreach ($rows as $row) {
+                    $post_id = absint($row['post_id']);
+                    $event_type = sanitize_key($row['event_type']);
+                    if (!$post_id || $event_type === '') {
+                        continue;
+                    }
+                    if (!isset($counts[$post_id])) {
+                        $counts[$post_id] = array();
+                    }
+                    $counts[$post_id][$event_type] = (isset($counts[$post_id][$event_type]) ? $counts[$post_id][$event_type] : 0) + absint($row['events']);
+                }
+            }
         }
 
         return $counts;
@@ -264,34 +485,63 @@ class Unified_HS_Deck_Events {
     public static function summary_counts($from = '', $to = '') {
         global $wpdb;
 
-        if (!self::table_exists()) {
+        $has_raw = self::table_exists();
+        $has_daily = self::daily_table_exists();
+        if (!$has_raw && !$has_daily) {
             return array();
         }
 
-        $where = array();
-        $params = array();
-        self::append_period_where($where, $params, $from, $to);
-
-        $sql = "SELECT event_type, COUNT(*) AS events FROM " . self::table_name();
-        if (!empty($where)) {
-            $sql .= ' WHERE ' . implode(' AND ', $where);
-        }
-        $sql .= ' GROUP BY event_type';
-
-        if (!empty($params)) {
-            $sql = $wpdb->prepare($sql, $params);
-        }
-
-        $rows = $wpdb->get_results($sql, ARRAY_A);
         $counts = array_fill_keys(self::allowed_events(), 0);
-        if (!is_array($rows)) {
-            return $counts;
+
+        if ($has_raw) {
+            $where = array();
+            $params = array();
+            self::append_period_where($where, $params, $from, $to);
+
+            $sql = "SELECT event_type, COUNT(*) AS events FROM " . self::table_name();
+            if (!empty($where)) {
+                $sql .= ' WHERE ' . implode(' AND ', $where);
+            }
+            $sql .= ' GROUP BY event_type';
+
+            if (!empty($params)) {
+                $sql = $wpdb->prepare($sql, $params);
+            }
+
+            $rows = $wpdb->get_results($sql, ARRAY_A);
+            if (is_array($rows)) {
+                foreach ($rows as $row) {
+                    $type = sanitize_key($row['event_type']);
+                    if (isset($counts[$type])) {
+                        $counts[$type] += absint($row['events']);
+                    }
+                }
+            }
         }
 
-        foreach ($rows as $row) {
-            $type = sanitize_key($row['event_type']);
-            if (isset($counts[$type])) {
-                $counts[$type] = absint($row['events']);
+        if ($has_daily) {
+            $where = array();
+            $params = array();
+            self::append_daily_period_where($where, $params, $from, $to);
+
+            $sql = "SELECT event_type, SUM(events) AS events FROM " . self::daily_table_name();
+            if (!empty($where)) {
+                $sql .= ' WHERE ' . implode(' AND ', $where);
+            }
+            $sql .= ' GROUP BY event_type';
+
+            if (!empty($params)) {
+                $sql = $wpdb->prepare($sql, $params);
+            }
+
+            $rows = $wpdb->get_results($sql, ARRAY_A);
+            if (is_array($rows)) {
+                foreach ($rows as $row) {
+                    $type = sanitize_key($row['event_type']);
+                    if (isset($counts[$type])) {
+                        $counts[$type] += absint($row['events']);
+                    }
+                }
             }
         }
 
@@ -301,33 +551,94 @@ class Unified_HS_Deck_Events {
     public static function daily_counts($from = '', $to = '', $event_type = '') {
         global $wpdb;
 
-        if (!self::table_exists()) {
+        $has_raw = self::table_exists();
+        $has_daily = self::daily_table_exists();
+        if (!$has_raw && !$has_daily) {
             return array();
         }
 
-        $where = array();
-        $params = array();
-        self::append_period_where($where, $params, $from, $to);
-
         $event_type = sanitize_key((string) $event_type);
-        if ($event_type !== '' && in_array($event_type, self::allowed_events(), true)) {
-            $where[] = 'event_type = %s';
-            $params[] = $event_type;
+        $valid_type = ($event_type !== '' && in_array($event_type, self::allowed_events(), true)) ? $event_type : '';
+        $merged = array();
+
+        if ($has_raw) {
+            $where = array();
+            $params = array();
+            self::append_period_where($where, $params, $from, $to);
+            if ($valid_type !== '') {
+                $where[] = 'event_type = %s';
+                $params[] = $valid_type;
+            }
+
+            $sql = "SELECT DATE(event_time) AS event_day, event_type, COUNT(*) AS events
+                 FROM " . self::table_name();
+            if (!empty($where)) {
+                $sql .= ' WHERE ' . implode(' AND ', $where);
+            }
+            $sql .= ' GROUP BY DATE(event_time), event_type ORDER BY event_day ASC';
+
+            if (!empty($params)) {
+                $sql = $wpdb->prepare($sql, $params);
+            }
+
+            $rows = $wpdb->get_results($sql, ARRAY_A);
+            if (is_array($rows)) {
+                foreach ($rows as $row) {
+                    $day = (string) $row['event_day'];
+                    $type = sanitize_key($row['event_type']);
+                    $key = $day . '|' . $type;
+                    if (!isset($merged[$key])) {
+                        $merged[$key] = array(
+                            'event_day' => $day,
+                            'event_type' => $type,
+                            'events' => 0,
+                        );
+                    }
+                    $merged[$key]['events'] += absint($row['events']);
+                }
+            }
         }
 
-        $sql = "SELECT DATE(event_time) AS event_day, event_type, COUNT(*) AS events
-             FROM " . self::table_name();
-        if (!empty($where)) {
-            $sql .= ' WHERE ' . implode(' AND ', $where);
-        }
-        $sql .= ' GROUP BY DATE(event_time), event_type ORDER BY event_day ASC';
+        if ($has_daily) {
+            $where = array();
+            $params = array();
+            self::append_daily_period_where($where, $params, $from, $to);
+            if ($valid_type !== '') {
+                $where[] = 'event_type = %s';
+                $params[] = $valid_type;
+            }
 
-        if (!empty($params)) {
-            $sql = $wpdb->prepare($sql, $params);
+            $sql = "SELECT event_day, event_type, SUM(events) AS events
+                 FROM " . self::daily_table_name();
+            if (!empty($where)) {
+                $sql .= ' WHERE ' . implode(' AND ', $where);
+            }
+            $sql .= ' GROUP BY event_day, event_type ORDER BY event_day ASC';
+
+            if (!empty($params)) {
+                $sql = $wpdb->prepare($sql, $params);
+            }
+
+            $rows = $wpdb->get_results($sql, ARRAY_A);
+            if (is_array($rows)) {
+                foreach ($rows as $row) {
+                    $day = (string) $row['event_day'];
+                    $type = sanitize_key($row['event_type']);
+                    $key = $day . '|' . $type;
+                    if (!isset($merged[$key])) {
+                        $merged[$key] = array(
+                            'event_day' => $day,
+                            'event_type' => $type,
+                            'events' => 0,
+                        );
+                    }
+                    $merged[$key]['events'] += absint($row['events']);
+                }
+            }
         }
 
-        $rows = $wpdb->get_results($sql, ARRAY_A);
-        return is_array($rows) ? $rows : array();
+        ksort($merged);
+        return array_values($merged);
     }
 
     public static function daily_counts_for_archetype($term_id, $from, $to, $event_type = self::EVENT_DECK_COPY) {
@@ -335,31 +646,83 @@ class Unified_HS_Deck_Events {
 
         $term_id = absint($term_id);
         $event_type = sanitize_key($event_type);
-        if (!$term_id || !taxonomy_exists('deck_archetype') || !self::table_exists() || !in_array($event_type, self::allowed_events(), true)) {
+        $from = self::normalize_date($from);
+        $to = self::normalize_date($to);
+        $has_raw = self::table_exists();
+        $has_daily = self::daily_table_exists();
+        if (!$term_id || $from === '' || $to === '' || !taxonomy_exists('deck_archetype') || (!$has_raw && !$has_daily) || !in_array($event_type, self::allowed_events(), true)) {
             return array();
         }
 
-        $sql = $wpdb->prepare(
-            "SELECT DATE(e.event_time) AS event_day, COUNT(*) AS events
-             FROM " . self::table_name() . " e
-             INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = e.post_id
-             INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
-             WHERE tt.taxonomy = %s
-               AND tt.term_id = %d
-               AND e.event_type = %s
-               AND e.event_time >= %s
-               AND e.event_time <= %s
-             GROUP BY DATE(e.event_time)
-             ORDER BY event_day ASC",
-            'deck_archetype',
-            $term_id,
-            $event_type,
-            $from . ' 00:00:00',
-            $to . ' 23:59:59'
-        );
+        $merged = array();
 
-        $rows = $wpdb->get_results($sql, ARRAY_A);
-        return is_array($rows) ? $rows : array();
+        if ($has_raw) {
+            $sql = $wpdb->prepare(
+                "SELECT DATE(e.event_time) AS event_day, COUNT(*) AS events
+                 FROM " . self::table_name() . " e
+                 INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = e.post_id
+                 INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
+                 WHERE tt.taxonomy = %s
+                   AND tt.term_id = %d
+                   AND e.event_type = %s
+                   AND e.event_time >= %s
+                   AND e.event_time <= %s
+                 GROUP BY DATE(e.event_time)
+                 ORDER BY event_day ASC",
+                'deck_archetype',
+                $term_id,
+                $event_type,
+                $from . ' 00:00:00',
+                $to . ' 23:59:59'
+            );
+
+            $rows = $wpdb->get_results($sql, ARRAY_A);
+            if (is_array($rows)) {
+                foreach ($rows as $row) {
+                    $day = (string) $row['event_day'];
+                    $merged[$day] = (isset($merged[$day]) ? $merged[$day] : 0) + absint($row['events']);
+                }
+            }
+        }
+
+        if ($has_daily) {
+            $sql = $wpdb->prepare(
+                "SELECT e.event_day AS event_day, SUM(e.events) AS events
+                 FROM " . self::daily_table_name() . " e
+                 INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = e.post_id
+                 INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
+                 WHERE tt.taxonomy = %s
+                   AND tt.term_id = %d
+                   AND e.event_type = %s
+                   AND e.event_day >= %s
+                   AND e.event_day <= %s
+                 GROUP BY e.event_day
+                 ORDER BY e.event_day ASC",
+                'deck_archetype',
+                $term_id,
+                $event_type,
+                $from,
+                $to
+            );
+
+            $rows = $wpdb->get_results($sql, ARRAY_A);
+            if (is_array($rows)) {
+                foreach ($rows as $row) {
+                    $day = (string) $row['event_day'];
+                    $merged[$day] = (isset($merged[$day]) ? $merged[$day] : 0) + absint($row['events']);
+                }
+            }
+        }
+
+        ksort($merged);
+        $out = array();
+        foreach ($merged as $day => $events) {
+            $out[] = array(
+                'event_day' => $day,
+                'events' => $events,
+            );
+        }
+        return $out;
     }
 
     public static function review_score(array $events, $games = 0, $published_ts = 0) {
@@ -412,6 +775,20 @@ class Unified_HS_Deck_Events {
         }
     }
 
+    private static function append_daily_period_where(array &$where, array &$params, $from, $to) {
+        $from = self::normalize_date($from);
+        $to = self::normalize_date($to);
+
+        if ($from !== '') {
+            $where[] = 'event_day >= %s';
+            $params[] = $from;
+        }
+        if ($to !== '') {
+            $where[] = 'event_day <= %s';
+            $params[] = $to;
+        }
+    }
+
     private static function normalize_date($value) {
         $value = trim((string) $value);
         if ($value === '') {
@@ -448,22 +825,42 @@ class Unified_HS_Deck_Events {
     private static function table_exists() {
         global $wpdb;
 
-        static $exists = null;
-        if ($exists !== null) {
-            return $exists;
+        if (self::$table_exists_cache !== null) {
+            return self::$table_exists_cache;
         }
 
         $table = self::table_name();
         $cache_key = 'table_exists_' . $table;
         if (function_exists('wp_cache_get') && wp_cache_get($cache_key, 'hs_decks_schema') === '1') {
-            $exists = true;
+            self::$table_exists_cache = true;
             return true;
         }
 
-        $exists = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) === $table;
-        if ($exists && function_exists('wp_cache_set')) {
+        self::$table_exists_cache = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) === $table;
+        if (self::$table_exists_cache && function_exists('wp_cache_set')) {
             wp_cache_set($cache_key, '1', 'hs_decks_schema', HOUR_IN_SECONDS);
         }
-        return $exists;
+        return self::$table_exists_cache;
+    }
+
+    private static function daily_table_exists() {
+        global $wpdb;
+
+        if (self::$daily_table_exists_cache !== null) {
+            return self::$daily_table_exists_cache;
+        }
+
+        $table = self::daily_table_name();
+        $cache_key = 'table_exists_' . $table;
+        if (function_exists('wp_cache_get') && wp_cache_get($cache_key, 'hs_decks_schema') === '1') {
+            self::$daily_table_exists_cache = true;
+            return true;
+        }
+
+        self::$daily_table_exists_cache = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) === $table;
+        if (self::$daily_table_exists_cache && function_exists('wp_cache_set')) {
+            wp_cache_set($cache_key, '1', 'hs_decks_schema', HOUR_IN_SECONDS);
+        }
+        return self::$daily_table_exists_cache;
     }
 }
