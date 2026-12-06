@@ -36,8 +36,10 @@
 #hs-editor-ai-dialog[data-state="failed"] #hs-editor-ai-status { background: #fcf0f1; border-color: #b32d2e; }
 #hs-editor-ai-dialog summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
 #hs-editor-ai-dialog .hs-editor-ai-compare:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-#hs-editor-ai-dialog .hs-editor-ai-markup { grid-column: 1 / -1; display: flex; align-items: center; min-height: 44px; gap: 8px; }
-#hs-editor-ai-dialog .hs-editor-ai-markup input { margin: 0; }
+#hs-editor-ai-dialog .hs-editor-ai-options { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; margin: 0; }
+#hs-editor-ai-dialog .hs-editor-ai-options label { display: inline-flex; align-items: center; min-height: 44px; gap: 8px; }
+#hs-editor-ai-dialog .hs-editor-ai-options input { margin: 0; }
+#hs-editor-ai-dialog #hs-editor-ai-count:empty { display: none; }
 #hs-editor-ai-dialog .hs-editor-ai-compare section { min-width: 0; }
 #hs-editor-ai-dialog h3 { margin: 0 0 8px; font-size: 14px; }
 #hs-editor-ai-dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40dvh; overflow: auto; margin: 0; padding: 14px; background: #fff; font: inherit; border: 1px solid #dcdcde; border-radius: 4px; }

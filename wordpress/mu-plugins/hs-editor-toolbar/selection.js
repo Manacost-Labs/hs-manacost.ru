@@ -1,6 +1,7 @@
 /*
  * Floating toolbar over selected text in the article editor: bold, italic, strikethrough, text and
- * background colour, link, an icon (any media-library image) before the text, clear formatting.
+ * background colour, link, an icon (any media-library image) before the text, clear formatting, and the
+ * two AI actions that work on a selection («Заполнить карты», «Пунктуация и опечатки»).
  * Built with WordPress's own inline-toolbar helper, the one the image toolbar uses: same look,
  * positioning, Esc and Alt+F8.
  */
@@ -28,11 +29,27 @@
 			}
 		});
 
+		// The AI buttons live in the «ИИ-помощник ▾» menu (hs-editor-ai); these only press them.
+		var aiOpener = function (mode) {
+			return document.querySelector('#wp-content-media-buttons .hs-editor-ai-open[data-mode="' + mode + '"]');
+		};
+		[['hs_ai_cards', 'cards', 'dashicons-index-card', 'ИИ: заполнить карты'], ['hs_ai_proofread', 'proofread', 'dashicons-editor-spellcheck', 'ИИ: пунктуация и опечатки']].forEach(function (item) {
+			editor.addButton(item[0], {
+				icon: 'dashicon ' + item[2],
+				tooltip: item[3],
+				onclick: function () {
+					var opener = aiOpener(item[1]);
+					if (opener) opener.click();
+				}
+			});
+		});
+
 		editor.once('preinit', function () {
 			if (!editor.wp || !editor.wp._createToolbar) return;
 			var buttons = ['bold', 'italic', 'strikethrough', '|', 'forecolor', 'backcolor', '|', 'link'];
 			if (iconOpener()) buttons.push('hs_icon_before');
 			buttons.push('|', 'removeformat');
+			if (aiOpener('cards')) buttons.push('|', 'hs_ai_cards', 'hs_ai_proofread');
 			toolbar = editor.wp._createToolbar(buttons);
 			toolbar.$el.addClass('hs-selection-toolbar').attr('aria-label', 'Оформление выделенного текста');
 		});

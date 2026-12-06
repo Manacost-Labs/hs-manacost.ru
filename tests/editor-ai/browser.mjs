@@ -43,8 +43,8 @@ try {
     editor.selection.setRng(range);
   }, text);
   const open = async mode => (await revealEditorButton(page.locator(`.hs-editor-ai-open[data-mode="${mode}"]`))).click();
+  // Choosing an action starts it: no second «Отправить текст».
   const run = async () => {
-    await dialog.getByRole('button', { name: 'Отправить текст', exact: true }).click();
     await expect(dialog.locator('#hs-editor-ai-status')).toContainText('Предложение готово');
   };
   const apply = () => dialog.getByRole('button', { name: 'Применить изменения' }).click();
@@ -70,9 +70,9 @@ try {
   await setContent(original);
   const stable = await getContent();
   await select('Лирой Дженкинс');
+  const dispatch = page.waitForResponse(response => response.request().method() === 'POST' && /\/jobs\/[a-f0-9]{32}\/run$/.test(response.url()));
   await open('cards');
   await expect(dialog.locator('#hs-editor-ai-input')).toHaveText('Лирой Дженкинс');
-  const dispatch = page.waitForResponse(response => response.request().method() === 'POST' && /\/jobs\/[a-f0-9]{32}\/run$/.test(response.url()));
   await run();
   assert.equal((await dispatch).status(), 200);
   await expect(dialog.locator('#hs-editor-ai-after mark')).not.toHaveCount(0);
@@ -110,12 +110,11 @@ try {
 
   await setContent('<p>Текст при временной ошибке: 3 мнаны.</p>');
   const retained = await getContent();
-  await open('proofread');
   const temporaryFailure = route => route.request().method() === 'POST'
     ? route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'Сервис временно недоступен.' }) })
     : route.continue();
   await page.route('**/wp-json/hs-editor-ai/v1/jobs', temporaryFailure);
-  await dialog.getByRole('button', { name: 'Отправить текст', exact: true }).click();
+  await open('proofread');
   await expect(dialog.locator('#hs-editor-ai-status')).toContainText('Сервис временно недоступен');
   assert.equal(await getContent(), retained);
   await page.unroute('**/wp-json/hs-editor-ai/v1/jobs', temporaryFailure);
@@ -125,10 +124,18 @@ try {
   report.checks.push('empty text, visible service failure and successful retry without lost text');
 
   await setContent('<p>Фоновая обработка: 3 мнаны. &lt;img src=x onerror=alert(1)&gt;</p>');
+  // The worker request is held back so the dialog is surely closed while the text is processed.
+  const slowWorker = async route => { await new Promise(resolve => setTimeout(resolve, 1500)); await route.continue(); };
+  await page.route('**/wp-json/hs-editor-ai/v1/jobs/*/run', slowWorker);
   await open('proofread');
-  await dialog.getByRole('button', { name: 'Отправить текст', exact: true }).click();
   await expect(dialog.getByRole('button', { name: 'Продолжить писать', exact: true })).toBeVisible();
-  await close(); await open('proofread');
+  await close();
+  // Closed dialog: the menu button carries the state, running then ready.
+  assert.equal(await page.evaluate(() => document.getElementById('hs-editor-toolbar-ai-toggle')?.dataset.hsAiState), 'running', 'the AI menu shows a running request');
+  await page.waitForFunction(() => document.getElementById('hs-editor-toolbar-ai-toggle')?.dataset.hsAiState === 'ready', null, { timeout: 30000 });
+  await page.unroute('**/wp-json/hs-editor-ai/v1/jobs/*/run', slowWorker);
+  await open('proofread');
+  assert.equal(await page.evaluate(() => document.getElementById('hs-editor-toolbar-ai-toggle')?.dataset.hsAiState ?? ''), '', 'reopening clears the ready mark');
   await expect(dialog.locator('#hs-editor-ai-status')).toContainText('Предложение готово');
   await expect(dialog.locator('.hs-editor-ai-compare img, .hs-editor-ai-compare script')).toHaveCount(0);
   await expect(dialog.locator('#hs-editor-ai-after')).toContainText('<img src=x onerror=alert(1)>');
@@ -171,12 +178,14 @@ try {
   });
   await (await revealEditorButton(touchPage.locator('.hs-editor-ai-open[data-mode="proofread"]'))).tap();
   const touchDialog = touchPage.locator('#hs-editor-ai-dialog');
-  await touchDialog.getByRole('button', { name: 'Отправить текст', exact: true }).tap();
   await expect(touchDialog.locator('#hs-editor-ai-status')).toContainText('Предложение готово');
   await touchDialog.getByRole('button', { name: 'Применить изменения' }).tap();
   assert.match(await touchPage.evaluate(() => window.tinymce.get('content').getContent()), /3 маны/);
   await touchPage.setViewportSize({ width: 844, height: 390 });
-  await (await revealEditorButton(touchPage.locator('.hs-editor-ai-open[data-mode="proofread"]'))).tap();
+  // «Заполнить карты» without a selection opens the dialog without sending anything: geometry only.
+  await touchPage.evaluate(() => window.tinymce.get('content').selection.collapse(false));
+  await (await revealEditorButton(touchPage.locator('.hs-editor-ai-open[data-mode="cards"]'))).tap();
+  await expect(touchDialog.getByRole('button', { name: 'Отправить текст', exact: true })).toBeDisabled();
   await expect(touchDialog.getByRole('button', { name: 'Закрыть', exact: true })).toBeVisible();
   await touchPage.setViewportSize({ width: 390, height: 844 });
   // Isolate dialog geometry when a legacy panel widens the phone layout.

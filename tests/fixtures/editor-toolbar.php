@@ -61,6 +61,9 @@ function wp_json_encode( $data ) {
 function plugins_url( $path, $plugin ) {
 	return 'https://example.test/wp-content/mu-plugins/' . $path;
 }
+function wp_getimagesize( $file ) {
+	return getimagesize( $file );
+}
 function add_query_arg( $key, $value, $url ) {
 	return $url . '?' . $key . '=' . $value;
 }
@@ -120,7 +123,7 @@ $untouched = $render();
 $screen->post_type = 'attachment';
 HS_Editor_Toolbar::arrange_media_buttons();
 $other_type = $render();
-$selection_other_type = HS_Editor_Toolbar::selection_plugin( array(), 'content' );
+$selection_other_type = HS_Editor_Toolbar::editor_plugins( array(), 'content' );
 $screen->post_type = 'post';
 HS_Editor_Toolbar::arrange_media_buttons();
 $arranged = $render();
@@ -152,10 +155,12 @@ echo json_encode(
 		'core'       => HS_Editor_Toolbar::arrange_tinymce( $core, 'content' ),
 		'other'      => HS_Editor_Toolbar::arrange_tinymce( $production, 'excerpt' ),
 		'empty'      => HS_Editor_Toolbar::arrange_tinymce( array( 'toolbar1' => '', 'toolbar2' => '' ), 'content' ),
+		'styled'     => HS_Editor_Toolbar::arrange_tinymce( $production + array( 'content_style' => 'body{margin:0}' ), 'content' ),
+		'game_icons' => HS_Editor_Toolbar::game_icons(),
 		'own_colors' => HS_Editor_Toolbar::arrange_tinymce( $production + array( 'textcolor_map' => '["000000","Black"]' ), 'content' ),
 		'selection'  => array(
-			'content'    => HS_Editor_Toolbar::selection_plugin( array( 'table' => 'table.js' ), 'content' ),
-			'excerpt'    => HS_Editor_Toolbar::selection_plugin( array(), 'excerpt' ),
+			'content'    => HS_Editor_Toolbar::editor_plugins( array( 'table' => 'table.js' ), 'content' ),
+			'excerpt'    => HS_Editor_Toolbar::editor_plugins( array(), 'excerpt' ),
 			'attachment' => $selection_other_type,
 		),
 	),

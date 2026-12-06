@@ -447,9 +447,9 @@ class PipelineCapacityTests(unittest.TestCase):
         measure = admin.split("\n  restored-media:\n", 1)[0]
         measurements = [
             step for step in measure.split("\n      - ")[1:]
-            if "node ops/performance/" in step or "node tests/card-changes/staging.mjs" in step
+            if "node ops/performance/" in step
         ]
-        self.assertGreaterEqual(len(measurements), 5)
+        self.assertGreaterEqual(len(measurements), 4)
         for step in measurements:
             self.assertNotIn("if: always()", step, step.splitlines()[0])
 

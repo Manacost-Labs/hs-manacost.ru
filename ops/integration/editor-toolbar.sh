@@ -20,8 +20,8 @@ site="$ROOT_DIR/.artifacts/integration/site"
 mkdir -p .artifacts/editor-toolbar "$site/.integration"
 cp tests/editor-toolbar/setup.php "$site/.integration/editor-toolbar-setup.php"
 # Fresh copies of the plugins under test, also when reusing a stack.
-cp wordpress/mu-plugins/hs-editor-toolbar.php wordpress/mu-plugins/hs-card-changes.php "$site/wp-content/mu-plugins/"
-cp -a wordpress/mu-plugins/hs-editor-toolbar wordpress/mu-plugins/hs-card-changes "$site/wp-content/mu-plugins/"
+cp wordpress/mu-plugins/hs-editor-toolbar.php wordpress/mu-plugins/hs-card-changes.php wordpress/mu-plugins/hs-editor-ai.php "$site/wp-content/mu-plugins/"
+cp -a wordpress/mu-plugins/hs-editor-toolbar wordpress/mu-plugins/hs-card-changes wordpress/mu-plugins/hs-editor-ai "$site/wp-content/mu-plugins/"
 find "$site/wp-content/mu-plugins" -type d -exec chmod 0755 {} +
 find "$site/wp-content/mu-plugins" -type f -exec chmod 0644 {} +
 cp tests/editor-toolbar/fixture-plugin.php "$site/wp-content/mu-plugins/zz-editor-toolbar-fixture.php"
@@ -45,6 +45,8 @@ post_id=$(python3 -c 'import json; print(json.load(open(".artifacts/editor-toolb
 "${compose[@]}" run --rm -T cli post get "$post_id" --field=post_content > .artifacts/editor-toolbar/saved-content.txt
 format_id=$(python3 -c 'import json; print(json.load(open(".artifacts/editor-toolbar/fixture.json"))["format"])')
 "${compose[@]}" run --rm -T cli post get "$format_id" --field=post_content > .artifacts/editor-toolbar/formatted-content.txt
+# WordPress's own shortcode parser reads the VIP lock: code and teaser are attributes and the text stays inside.
+"${compose[@]}" run --rm -T cli eval "\$c = get_post( $format_id )->post_content; preg_match( '/' . get_shortcode_regex( array( 'vip_locker' ) ) . '/s', \$c, \$m ); \$a = shortcode_parse_atts( \$m[3] ?? '' ); echo wp_json_encode( array( 'code' => \$a['code'] ?? '', 'teaser' => \$a['teaser'] ?? '', 'closed' => str_contains( \$m[5] ?? '', 'Второй' ) && str_contains( \$m[5] ?? '', 'class-mage.webp' ) ), JSON_UNESCAPED_UNICODE );" > .artifacts/editor-toolbar/vip.json
 # Browsers submit textarea line breaks as CRLF (HTML form encoding); the markup itself must not change.
 python3 - <<'PY'
 import json
@@ -55,11 +57,17 @@ after = Path(".artifacts/editor-toolbar/saved-content.txt").read_text().replace(
 if before != after:
     raise SystemExit(f"Saving the article changed post_content:\n{before!r}\n{after!r}")
 formatted = Path(".artifacts/editor-toolbar/formatted-content.txt").read_text()
+vip = json.loads(Path(".artifacts/editor-toolbar/vip.json").read_text())
+expected_vip = {"code": "test-code", "teaser": "Колода \u201dWild\u201d (гайд) /)", "closed": True}
+if vip != expected_vip:
+    raise SystemExit(f"VIP lock not parsed as one shortcode around the text: {vip!r}")
 for name, pattern in {
     "icon before the text": r'<img [^>]*class="hs-inline-image"[^>]*>\s*Первый',
     "bold": r"<strong>Второй",
     "site colour": r"color: #00ab00",
     "subscript": r"<sub>абзац</sub>",
+    "game icon": r'<img [^>]*class="hs-inline-image hs-game-icon"[^>]*>',
+    "VIP lock around the selection": r'\[vip_locker code="test-code" teaser="[^"]*"\]\s*(<p>)?[\s\S]*Второй[\s\S]*class-mage\.webp[\s\S]*\[/vip_locker\]',
 }.items():
     if not re.search(pattern, formatted, re.I):
         raise SystemExit(f"Selection toolbar result not saved ({name}):\n{formatted!r}")

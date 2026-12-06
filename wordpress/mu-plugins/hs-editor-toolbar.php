@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: HS Editor Toolbar
- * Description: Порядок в Classic Editor: над редактором «Добавить медиафайл» и меню «Вставить» и «ИИ-помощник», панель TinyMCE — два ряда без меню «Файл…Таблица», дублей и неиспользуемых кнопок, у выделенного текста своя панель.
- * Version: 1.2.0
+ * Description: Порядок в Classic Editor: над редактором «Добавить медиафайл» и меню «Вставить» и «ИИ-помощник», панель TinyMCE — два ряда без меню «Файл…Таблица», дублей и неиспользуемых кнопок, «Значки Hearthstone», у выделенного текста своя панель, вкладка «Итог» — статья в оформлении сайта.
+ * Version: 1.3.0
  * Requires at least: 6.9
  * Requires PHP: 8.2
  * Text Domain: manacost
@@ -124,7 +124,7 @@ final class HS_Editor_Toolbar {
 	 * TinyMCE rows → groups → buttons. Absent buttons are skipped, empty groups vanish.
 	 *
 	 * Row 1 stays visible when «Панель инструментов» (wp_adv) hides the rest, so it holds
-	 * everyday text tools and the project inserts (реклама, баннер, спойлер, VIP, опрос, колода).
+	 * everyday text tools and the project inserts (VIP, разделитель, колода).
 	 */
 	private const ROWS = array(
 		array(
@@ -133,7 +133,7 @@ final class HS_Editor_Toolbar {
 			array( 'bullist', 'numlist', 'blockquote' ),
 			array( 'alignleft', 'aligncenter', 'alignright', 'alignjustify' ),
 			array( 'link' ),
-			array( 'manacost_rsya', 'mtp_banner', 'mtp_spoiler', 'svl_vip_btn', 'khs_poll', 'spqi_picker', 'hs_manacost_inline_deck' ),
+			array( 'svl_vip_btn', 'spqi_picker', 'hs_manacost_inline_deck' ),
 			array( 'undo', 'redo' ),
 			array( 'fullscreen', 'wp_adv', 'dfw' ),
 		),
@@ -142,7 +142,7 @@ final class HS_Editor_Toolbar {
 			array( 'forecolor', 'backcolor', 'subscript', 'removeformat' ),
 			array( 'outdent', 'indent' ),
 			array( 'media', 'table' ),
-			array( 'hr', 'anchor', 'charmap' ),
+			array( 'anchor', 'charmap', 'hs_game_icons' ),
 			array( 'pastetext', 'searchreplace', 'code' ),
 		),
 	);
@@ -157,23 +157,113 @@ final class HS_Editor_Toolbar {
 	 * - styleselect («Форматы»): tagDiv quote/column/dropcap/button styles, two quotes in two years;
 	 * - tadv_mark, emoticons, wp_page, wp_more: no article uses them (wp_more none since 2025);
 	 * - nonbreaking: the same space is in «Специальные символы» (Ω);
-	 * - wp_help: Alt+Shift+H still opens the shortcut list.
+	 * - wp_help: Alt+Shift+H still opens the shortcut list;
+	 * - manacost_rsya («Реклама»), mtp_banner («Баннер»), mtp_spoiler («Спойлер»), khs_poll («Опрос»),
+	 *   hr: removed at the owner's request (2026-12-06). Spoilers stay in «Вставить ▾» (shortcode and
+	 *   «Компонент Manacost»), section banners in «Баннер раздела», RSYA places itself.
 	 */
-	private const DROPPED = array( 'copy', 'cut', 'paste', 'wp_code', 'unlink', 'image', 'td_button_key', 'styleselect', 'tadv_mark', 'emoticons', 'wp_page', 'wp_more', 'nonbreaking', 'wp_help' );
+	private const DROPPED = array( 'copy', 'cut', 'paste', 'wp_code', 'unlink', 'image', 'td_button_key', 'styleselect', 'tadv_mark', 'emoticons', 'wp_page', 'wp_more', 'nonbreaking', 'wp_help', 'manacost_rsya', 'mtp_banner', 'mtp_spoiler', 'khs_poll', 'hr' );
 
 	/**
-	 * Core TinyMCE buttons added to the toolbar: subscript was only in the removed menu bar
-	 * («Формат»), and the meta-report chart captions use it.
+	 * Buttons this plugin adds: subscript (core) was only in the removed menu bar («Формат») and the
+	 * meta-report chart captions use it; hs_game_icons (game-icons.js) replaces the emoticons.
 	 */
-	private const ADDED = array( 'subscript' );
+	private const ADDED = array( 'subscript', 'hs_game_icons' );
+
+	/**
+	 * «Значки Hearthstone» by group: file in game-icons/ (without .webp) => label and alt text.
+	 * Articles keep these URLs, so the files must never move or be renamed.
+	 */
+	private const GAME_ICONS = array(
+		'Классы'                 => array(
+			'class-deathknight' => 'Рыцарь смерти',
+			'class-demonhunter' => 'Охотник на демонов',
+			'class-druid'       => 'Друид',
+			'class-hunter'      => 'Охотник',
+			'class-mage'        => 'Маг',
+			'class-paladin'     => 'Паладин',
+			'class-priest'      => 'Жрец',
+			'class-rogue'       => 'Разбойник',
+			'class-shaman'      => 'Шаман',
+			'class-warlock'     => 'Чернокнижник',
+			'class-warrior'     => 'Воин',
+			'class-neutral'     => 'Нейтральная карта',
+		),
+		'Характеристики'         => array(
+			'stat-mana'   => 'Мана',
+			'stat-attack' => 'Атака',
+			'stat-health' => 'Здоровье',
+			'stat-armor'  => 'Броня',
+		),
+		'Редкость'               => array(
+			'rarity-common'    => 'Обычная',
+			'rarity-rare'      => 'Редкая',
+			'rarity-epic'      => 'Эпическая',
+			'rarity-legendary' => 'Легендарная',
+		),
+		'Поля сражений: таверна' => array(
+			'tavern-1' => 'Таверна 1-го уровня',
+			'tavern-2' => 'Таверна 2-го уровня',
+			'tavern-3' => 'Таверна 3-го уровня',
+			'tavern-4' => 'Таверна 4-го уровня',
+			'tavern-5' => 'Таверна 5-го уровня',
+			'tavern-6' => 'Таверна 6-го уровня',
+			'tavern-7' => 'Таверна 7-го уровня',
+		),
+		'Поля сражений: типы'    => array(
+			'tribe-beast'      => 'Звери',
+			'tribe-demon'      => 'Демоны',
+			'tribe-dragon'     => 'Драконы',
+			'tribe-elemental'  => 'Элементали',
+			'tribe-mech'       => 'Механизмы',
+			'tribe-murloc'     => 'Мурлоки',
+			'tribe-naga'       => 'Наги',
+			'tribe-pirate'     => 'Пираты',
+			'tribe-quilboar'   => 'Свинобразы',
+			'tribe-undead'     => 'Нежить',
+			'tribe-aberration' => 'Аберрации',
+		),
+	);
+
+	/** Inline images (game icons, «Картинка в строке») at the height of the text, as on the site. */
+	private const INLINE_IMAGE_STYLE = 'img.hs-inline-image{display:inline-block;height:1em;width:auto;max-height:1em;vertical-align:-.15em;margin:0 .12em}';
 
 	/** Register hooks. */
 	public static function register(): void {
 		add_filter( 'tiny_mce_before_init', array( self::class, 'arrange_tinymce' ), 1000, 2 );
-		add_filter( 'mce_external_plugins', array( self::class, 'selection_plugin' ), 10, 2 );
+		add_filter( 'mce_external_plugins', array( self::class, 'editor_plugins' ), 10, 2 );
 		add_action( 'load-post.php', array( self::class, 'arrange_media_buttons' ) );
 		add_action( 'load-post-new.php', array( self::class, 'arrange_media_buttons' ) );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue' ) );
+		add_filter( 'preview_post_link', array( self::class, 'final_preview_link' ) );
+		add_filter( 'show_admin_bar', array( self::class, 'final_preview_admin_bar' ) );
+	}
+
+	/**
+	 * «Итог» (final.js) asks for the preview through the editor form with hs_final_preview; the page it
+	 * gets back is marked, so it opens without the admin bar, as readers see it.
+	 *
+	 * @param mixed $link Preview URL.
+	 * @return mixed
+	 */
+	public static function final_preview_link( $link ) {
+		// post.php has checked the update-post nonce before it builds the preview link; this only adds a display flag.
+		if ( is_string( $link ) && isset( $_POST['hs_final_preview'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			return add_query_arg( 'hs_final', '1', $link );
+		}
+
+		return $link;
+	}
+
+	/**
+	 * No admin bar on a preview opened by «Итог».
+	 *
+	 * @param mixed $show Whether the admin bar shows.
+	 * @return mixed
+	 */
+	public static function final_preview_admin_bar( $show ) {
+		// A display flag on the author's own preview; it grants nothing.
+		return isset( $_GET['hs_final'] ) && is_preview() ? false : $show; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 	}
 
 	/**
@@ -200,7 +290,13 @@ final class HS_Editor_Toolbar {
 		if ( '' !== $init['toolbar1'] ) {
 			// «Файл…Таблица» repeats the toolbar, and its «Вставить» competed with the menu above
 			// the editor; tables keep their full menu on the «Таблица» button.
-			$init['menubar'] = false;
+			$init['menubar']       = false;
+			$style                 = isset( $init['content_style'] ) && is_string( $init['content_style'] ) ? $init['content_style'] . ' ' : '';
+			$init['content_style'] = $style . self::INLINE_IMAGE_STYLE;
+			if ( self::is_article_screen() ) {
+				// game-icons.js loads on post and page screens only (editor_plugins).
+				$init['hs_game_icons'] = (string) wp_json_encode( self::game_icons() );
+			}
 		}
 
 		// A palette set by another plugin wins; otherwise the site colours come first.
@@ -226,20 +322,58 @@ final class HS_Editor_Toolbar {
 	}
 
 	/**
-	 * Floating toolbar over selected text in the article editor (TinyMCE plugin).
+	 * TinyMCE plugins of the article editor: the floating toolbar over selected text and «Значки».
 	 *
 	 * @param mixed  $plugins   External TinyMCE plugins.
 	 * @param string $editor_id Editor instance.
 	 * @return mixed
 	 */
-	public static function selection_plugin( $plugins, $editor_id = '' ) {
+	public static function editor_plugins( $plugins, $editor_id = '' ) {
 		if ( ! is_array( $plugins ) || self::EDITOR_ID !== $editor_id || ! self::is_article_screen() ) {
 			return $plugins;
 		}
-		$file                            = __DIR__ . '/hs-editor-toolbar/selection.js';
-		$plugins['hs_selection_toolbar'] = add_query_arg( 'ver', (string) filemtime( $file ), plugins_url( 'hs-editor-toolbar/selection.js', __FILE__ ) );
+		foreach ( array(
+			'hs_selection_toolbar' => 'selection.js',
+			'hs_game_icons'        => 'game-icons.js',
+		) as $name => $file ) {
+			$plugins[ $name ] = add_query_arg( 'ver', (string) filemtime( __DIR__ . '/hs-editor-toolbar/' . $file ), plugins_url( 'hs-editor-toolbar/' . $file, __FILE__ ) );
+		}
 
 		return $plugins;
+	}
+
+	/**
+	 * The «Значки Hearthstone» catalogue for game-icons.js; files that are missing are left out.
+	 *
+	 * @return list<array{title: string, icons: list<array{id: string, label: string, src: string, width: int, height: int}>}>
+	 */
+	public static function game_icons(): array {
+		$groups = array();
+		foreach ( self::GAME_ICONS as $title => $icons ) {
+			$items = array();
+			foreach ( $icons as $id => $label ) {
+				$file = __DIR__ . '/hs-editor-toolbar/game-icons/' . $id . '.webp';
+				$size = is_readable( $file ) ? wp_getimagesize( $file ) : false;
+				if ( ! is_array( $size ) ) {
+					continue;
+				}
+				$items[] = array(
+					'id'     => $id,
+					'label'  => $label,
+					'src'    => plugins_url( 'hs-editor-toolbar/game-icons/' . $id . '.webp', __FILE__ ),
+					'width'  => (int) $size[0],
+					'height' => (int) $size[1],
+				);
+			}
+			if ( array() !== $items ) {
+				$groups[] = array(
+					'title' => $title,
+					'icons' => $items,
+				);
+			}
+		}
+
+		return $groups;
 	}
 
 	/**
@@ -406,7 +540,9 @@ final class HS_Editor_Toolbar {
 		}
 		$dir = __DIR__ . '/hs-editor-toolbar/';
 		wp_enqueue_style( 'hs-editor-toolbar', plugins_url( 'hs-editor-toolbar/toolbar.css', __FILE__ ), array(), (string) filemtime( $dir . 'toolbar.css' ) );
+		wp_enqueue_style( 'hs-editor-game-icons', plugins_url( 'hs-editor-toolbar/game-icons.css', __FILE__ ), array(), (string) filemtime( $dir . 'game-icons.css' ) );
 		wp_enqueue_script( 'hs-editor-toolbar', plugins_url( 'hs-editor-toolbar/toolbar.js', __FILE__ ), array( 'jquery' ), (string) filemtime( $dir . 'toolbar.js' ), true );
+		wp_enqueue_script( 'hs-editor-final', plugins_url( 'hs-editor-toolbar/final.js', __FILE__ ), array( 'jquery' ), (string) filemtime( $dir . 'final.js' ), true );
 	}
 
 	/** Post or page edit screen, where every media-row section exists. */

@@ -37,14 +37,14 @@ try {
       editor.save();
     }, { phase, i });
     const proofread = await revealEditorButton(page.locator('.hs-editor-ai-open[data-mode="proofread"]'));
+    // Choosing the action sends the text at once.
+    const responsePromise = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/hs-editor-ai/v1/jobs'));
     const begin = await page.evaluate(() => performance.now());
+    const started = begin;
     await proofread.click();
     const dialog = page.locator('#hs-editor-ai-dialog');
     await expect(dialog).toBeVisible();
     const openMs = await page.evaluate(start => performance.now() - start, begin);
-    const responsePromise = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/hs-editor-ai/v1/jobs'));
-    const started = await page.evaluate(() => performance.now());
-    await dialog.getByRole('button', { name: 'Отправить текст', exact: true }).click();
     const response = await responsePromise;
     assert.equal(response.status(), 200);
     await expect(dialog.locator('#hs-editor-ai-status')).toContainText('Предложение готово', { timeout: 90000 });

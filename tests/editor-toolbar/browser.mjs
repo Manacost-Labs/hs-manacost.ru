@@ -173,14 +173,14 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     assert.equal(names.length, new Set(names).size, 'no duplicate TinyMCE buttons');
     assert.equal(toolbar.menubar, false, 'no «Файл…Таблица» menu bar');
     assert.equal(toolbar.menubarShown, false, 'the menu bar is not drawn');
-    for (const gone of ['copy', 'cut', 'paste', 'wp_code', 'fullscreen', 'unlink', 'image', 'td_button_key', 'styleselect', 'tadv_mark', 'emoticons', 'wp_page', 'wp_more', 'nonbreaking', 'wp_help']) assert.ok(!names.includes(gone), `${gone} is not on the toolbar`);
-    for (const kept of ['formatselect', 'bold', 'strikethrough', 'alignjustify', 'link', 'mtp_banner', 'mtp_spoiler', 'svl_vip_btn', 'khs_poll', 'hs_manacost_inline_deck', 'fontselect', 'fontsizeselect', 'forecolor', 'backcolor', 'subscript', 'indent', 'media', 'table', 'anchor', 'charmap', 'code', 'pastetext', 'searchreplace', 'wp_adv', 'dfw']) assert.ok(names.includes(kept), `${kept} stays on the toolbar`);
+    for (const gone of ['copy', 'cut', 'paste', 'wp_code', 'fullscreen', 'unlink', 'image', 'td_button_key', 'styleselect', 'tadv_mark', 'emoticons', 'wp_page', 'wp_more', 'nonbreaking', 'wp_help', 'manacost_rsya', 'mtp_banner', 'mtp_spoiler', 'khs_poll', 'hr']) assert.ok(!names.includes(gone), `${gone} is not on the toolbar`);
+    for (const kept of ['formatselect', 'bold', 'strikethrough', 'alignjustify', 'link', 'svl_vip_btn', 'hs_manacost_inline_deck', 'hs_game_icons', 'fontselect', 'fontsizeselect', 'forecolor', 'backcolor', 'subscript', 'indent', 'media', 'table', 'anchor', 'charmap', 'code', 'pastetext', 'searchreplace', 'wp_adv', 'dfw']) assert.ok(names.includes(kept), `${kept} stays on the toolbar`);
     assert.equal(toolbar.settings[2] + toolbar.settings[3], '', 'two toolbar rows');
     // A 1440 px window leaves the editor ~940 px: the project inserts may move to a second line, nothing more.
     toolbar.lines = (await toolbarRows(page)).lines;
     assert.ok(toolbar.lines.length === 2 && toolbar.lines[0] <= 2 && toolbar.lines[1] === 1, `1440: rows take at most 2 + 1 lines (${toolbar.lines})`);
-    assert.equal(toolbar.labels.filter(label => /Баннер/i.test(label)).length, 1, 'one banner button');
-    for (const label of [/VIP/, /опрос/i]) assert.equal(toolbar.labels.filter(text => label.test(text)).length, 1, `${label} button on the toolbar`);
+    for (const label of [/Реклама/, /Баннер/, /Спойлер/, /опрос/i]) assert.equal(toolbar.labels.filter(text => label.test(text)).length, 0, `${label} is not on the toolbar`);
+    assert.equal(toolbar.labels.filter(text => /VIP/.test(text)).length, 1, 'one VIP button');
     // Tables keep the full menu of the removed «Таблица» menu on their button.
     const tableButton = page.locator('#wp-content-editor-container .mce-toolbar .mce-i-table');
     await tableButton.click();
@@ -192,21 +192,8 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     await tableButton.click();
     await tableMenu.waitFor({ state: 'hidden' });
 
-    // Moved entry point: card changes opens from the side panel.
-    const opener = page.locator('#hs-card-changes .hs-card-changes-open');
-    assert.equal(await opener.count(), 1, 'card-changes button in its side panel');
-    await page.evaluate(() => window.tinymce.get('content').selection.select(window.tinymce.get('content').getBody().lastChild, true));
-    await opener.click();
-    await page.locator('#hs-card-changes-dialog[open]').waitFor();
-    // Esc closes the picker and the browser refocuses the opener at once, but the picker's own `close` handler focuses
-    // it again a task later: wait for that event, or the late focus lands in the middle of the Tab checks below.
-    await page.evaluate(() => {
-      window.hsCardChangesClosed = new Promise(resolve => document.getElementById('hs-card-changes-dialog').addEventListener('close', () => resolve(true), { once: true }));
-    });
-    await page.keyboard.press('Escape');
-    await page.evaluate(() => window.hsCardChangesClosed);
-    await page.locator('#hs-card-changes-dialog[open]').waitFor({ state: 'detached' });
-    assert.equal(await page.evaluate(() => document.activeElement?.matches('.hs-card-changes-open')), true, 'the picker hands focus back to its opener');
+    // «Изменения карт» is gone from the editor: no side box, no dialog.
+    assert.equal(await page.locator('#hs-card-changes, #hs-card-changes-dialog, .hs-card-changes-open').count(), 0, 'card changes box is gone');
     assert.equal(await page.locator('#hs-article-versions').count(), 0, 'article versions panel is gone');
 
     // Keyboard: closed menus keep Tab short; arrows walk an open menu; Esc and Tab close it.
@@ -241,7 +228,10 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     await page.locator('#hs-editor-toolbar-insert-toggle').click();
     await page.locator('#hs-editor-toolbar-ai-toggle').click();
     assert.equal(await page.locator('#hs-editor-toolbar-insert').isHidden(), true, 'opening one menu closes the other');
-    await page.frameLocator('#content_ifr').locator('p').first().click();
+    // Click the text right of the open panel: with a one-line toolbar the article starts under the panel.
+    const firstParagraph = page.frameLocator('#content_ifr').locator('p').first();
+    const paragraphWidth = (await firstParagraph.boundingBox()).width;
+    await firstParagraph.click({ position: { x: Math.max(8, paragraphWidth - 40), y: 6 } });
     await page.locator('#hs-editor-toolbar-ai').waitFor({ state: 'hidden' });
     report.checks.push('menu-closes-on-text-click');
 
@@ -296,6 +286,29 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => document.activeElement?.id), 'hs-editor-toolbar-ai-toggle', 'a dialog dismissed before the menu closes returns focus to the menu button');
     report.checks.push('fast-dismiss-focus-return');
+
+    // «Итог»: WordPress's own preview inside the editor; «Визуально» brings the editor back.
+    const finalTab = page.locator('#content-final');
+    assert.equal((await finalTab.textContent()).trim(), 'Итог', 'third editor tab');
+    await finalTab.click();
+    await page.waitForFunction(() => /[?&]preview=true/.test(document.querySelector('#hs-editor-final iframe')?.contentWindow?.location.href || ''), null, { timeout: 45000 });
+    const finalFrame = page.frameLocator('#hs-editor-final iframe');
+    await finalFrame.locator('.su-note').first().waitFor({ timeout: 30000 });
+    assert.ok((await finalFrame.locator('body').innerText()).includes('Второй абзац'), 'the article text in the site layout');
+    assert.equal(await page.locator('#wp-content-editor-container').isVisible(), false, 'the editor makes room for the result');
+    assert.equal(await finalTab.getAttribute('aria-pressed'), 'true', '«Итог» is the pressed tab');
+    // «Итог» is not a mode switch: TinyMCE stays the active editor and WordPress does not remember «Код».
+    const mode = await page.evaluate(() => ({ visual: document.getElementById('wp-content-wrap').classList.contains('tmce-active'), setting: window.getUserSetting('editor') }));
+    assert.ok(mode.visual && mode.setting !== 'html', `«Итог» keeps the Visual editor (${JSON.stringify(mode)})`);
+    assert.match(await page.evaluate(() => document.querySelector('#hs-editor-final iframe').contentWindow.location.search), /[?&]hs_final=1(&|$)/, 'the preview is marked as «Итог»');
+    assert.equal(await finalFrame.locator('#wpadminbar').count(), 0, 'no admin bar in the result');
+    const finalBox = await page.locator('#wp-content-wrap').boundingBox();
+    await afterEditorResize(page, () => page.screenshot({ path: `${shots}/final-1440.png`, clip: { x: finalBox.x, y: finalBox.y, width: finalBox.width, height: Math.min(700, finalBox.height) } }));
+    await page.locator('#content-tmce').click();
+    await page.locator('#wp-content-editor-container').waitFor();
+    assert.equal(await page.locator('#hs-editor-final').isHidden(), true, '«Визуально» hides the result');
+    assert.equal(await finalTab.getAttribute('aria-pressed'), 'false', '«Итог» released');
+    report.checks.push('final-tab-site-preview');
 
     // Saving does not touch the article markup.
     await page.locator('#publish').click();
@@ -356,8 +369,9 @@ for (const width of [390, 1440]) {
     };
   });
   report.selection = geometry.labels;
-  assert.equal(geometry.labels.length, 8, `${width}: B, I, S, text colour, background, link, icon, clear`);
+  assert.equal(geometry.labels.length, 10, `${width}: B, I, S, text colour, background, link, icon, clear, two AI actions`);
   assert.equal(geometry.labels[6], 'Значок перед текстом', `${width}: icon button label`);
+  assert.deepEqual(geometry.labels.slice(8), ['ИИ: заполнить карты', 'ИИ: пунктуация и опечатки'], `${width}: AI actions on the selection`);
   assert.ok(geometry.left >= -0.5 && geometry.right <= geometry.limit + 0.5, `${width}: selection toolbar inside the viewport`);
   assert.ok(geometry.bottom <= geometry.selectionTop + 1 || geometry.top >= geometry.selectionBottom - 1, `${width}: toolbar does not cover the selection`);
   assert.ok(Math.min(Math.abs(geometry.selectionTop - geometry.bottom), Math.abs(geometry.top - geometry.selectionBottom)) < 40, `${width}: toolbar sits next to the selection`);
@@ -404,6 +418,63 @@ for (const width of [390, 1440]) {
     });
     await page.locator('#wp-content-editor-container .mce-toolbar-grp .mce-i-subscript').click();
     assert.match(await content(), /<sub>абзац<\/sub>/, `${width}: subscript from the toolbar`);
+
+    // AI on the selection: the same dialog as the «ИИ-помощник ▾» menu, scoped to the selected words.
+    assert.equal(await selectWord(1), 'Второй', `${width}: select a word for the AI action`);
+    await bar.locator('.dashicons-editor-spellcheck').click();
+    const aiDialog = page.locator('#hs-editor-ai-dialog[open]');
+    await aiDialog.waitFor();
+    assert.equal((await aiDialog.locator('#hs-editor-ai-title').textContent()).trim(), 'Пунктуация и опечатки', `${width}: AI dialog from the selection toolbar`);
+    assert.match(await aiDialog.locator('#hs-editor-ai-scope').textContent(), /Только выделение/, `${width}: AI works on the selection`);
+    await page.keyboard.press('Escape');
+    await aiDialog.waitFor({ state: 'detached' });
+
+    // «Значки»: a Hearthstone icon goes into the text as an inline image, at the height of the line.
+    await page.evaluate(() => {
+      const editor = window.tinymce.get('content');
+      editor.selection.select(editor.getBody().lastChild, true);
+      editor.selection.collapse(false);
+      editor.nodeChanged();
+    });
+    await page.locator('#wp-content-editor-container .mce-hs-game-icons-button button').click();
+    const iconPanel = page.locator('.hs-game-icons');
+    await iconPanel.waitFor();
+    assert.equal(await iconPanel.locator('.hs-game-icons__item').count(), 38, 'all game icons in the panel');
+    assert.deepEqual(await iconPanel.locator('.hs-game-icons__title').allTextContents(), ['Классы', 'Характеристики', 'Редкость', 'Поля сражений: таверна', 'Поля сражений: типы']);
+    const iconBox = await iconPanel.boundingBox();
+    assert.ok(iconBox.x >= 0 && iconBox.x + iconBox.width <= width + 0.5, 'icon panel inside the viewport');
+    await page.screenshot({ path: `${shots}/game-icons-${width}.png`, clip: { x: Math.max(0, iconBox.x - 8), y: Math.max(0, iconBox.y - 48), width: iconBox.width + 16, height: iconBox.height + 56 } });
+    await iconPanel.locator('[data-hs-icon="class-mage"]').click();
+    await iconPanel.waitFor({ state: 'hidden' });
+    const withIcon = await content();
+    assert.match(withIcon, /<img [^>]*class="hs-inline-image hs-game-icon"[^>]*>/, 'game icon inserted inline');
+    assert.match(withIcon, /<img [^>]*src="[^"]*\/hs-editor-toolbar\/game-icons\/class-mage\.webp"[^>]*alt="Маг"|<img [^>]*alt="Маг"[^>]*src="[^"]*\/hs-editor-toolbar\/game-icons\/class-mage\.webp"/, 'mage icon with its name');
+    const iconHeight = await page.frameLocator('#content_ifr').locator('img.hs-game-icon').evaluate(img => img.getBoundingClientRect().height / parseFloat(getComputedStyle(img.parentElement).fontSize));
+    assert.ok(iconHeight > 0.8 && iconHeight < 1.2, `the icon is as tall as the text in the editor (${iconHeight})`);
+
+    // VIP: with nothing selected the dialog offers an empty lock; a selection goes under the lock as it is.
+    await page.locator('#wp-content-editor-container .mce-hs-vip-button button').click();
+    const vip = page.locator('.mce-hs-vip-dialog');
+    await vip.waitFor();
+    assert.match(await vip.locator('.svl-vip-scope').textContent(), /Ничего не выделено/, 'empty selection explained');
+    assert.equal((await vip.locator('.mce-primary').textContent()).trim(), 'Вставить замок');
+    await vip.locator('.mce-btn:has-text("Отмена")').click();
+    await vip.waitFor({ state: 'hidden' });
+    await page.evaluate(() => {
+      const editor = window.tinymce.get('content');
+      editor.selection.select(editor.getBody().querySelectorAll('p')[1], true);
+      editor.nodeChanged();
+    });
+    await page.locator('#wp-content-editor-container .mce-hs-vip-button button').click();
+    await vip.waitFor();
+    assert.match(await vip.locator('.svl-vip-scope').textContent(), /Под замок уйдёт выделенный фрагмент: .* символов, 1 картинка/, 'selection size explained');
+    assert.equal((await vip.locator('.mce-primary').textContent()).trim(), 'Закрыть выделенное');
+    await vip.locator('input.mce-textbox').first().fill('test-code');
+    // Quotes and brackets in the teaser must neither end the attribute nor close the tag.
+    await vip.locator('textarea.mce-textbox').first().fill('Колода "Wild" [гайд] /]');
+    await vip.locator('.mce-primary button').click();
+    await vip.waitFor({ state: 'hidden' });
+    assert.match(await content(), /<p>\[vip_locker code="test-code" teaser="Колода \u201dWild\u201d \(гайд\) \/\)"\]<\/p>\s*<p>[\s\S]*Второй[\s\S]*class-mage\.webp[\s\S]*<\/p>\s*<p>\[\/vip_locker\]<\/p>/, 'the selected paragraph, icon included, under the lock');
     await page.locator('#publish').click();
     await page.waitForURL(/message=1/);
     report.formatted = true;
