@@ -151,7 +151,7 @@ check(HS_Arena_Class_Tiers_Data::stored_row([NAN, 2, 3, 4]) === null && HS_Arena
 $epoch = $classes_body;
 $epoch['meta']['fetched_at'] = 1733418005;
 check(HS_Arena_Class_Tiers_Data::normalize($epoch) === null, 'An epoch number is not read as a date (it would be the year 8005)');
-foreach (['1733418005', 'now', '+1 week', '2026-12-05', '2026-12-05 17:00:05'] as $loose) {
+foreach (['1733418005', 'now', '+1 week', '2026-12-05', '2026-12-05 17:00:05', '2026-12-05T17:00:05'] as $loose) {
     $epoch['meta']['fetched_at'] = $loose;
     check(HS_Arena_Class_Tiers_Data::normalize($epoch) === null, 'Only an ISO 8601 time with a zone is read: ' . $loose);
 }

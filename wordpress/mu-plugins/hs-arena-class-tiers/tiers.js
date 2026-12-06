@@ -172,29 +172,44 @@
 			render();
 		}
 
-		// A tap sends no pointermove: pointerdown picks the day under the finger.
-		frame.addEventListener('pointermove', pick);
-		frame.addEventListener('pointerdown', pick);
-
 		function hide() {
 			state.day = -1;
 			render();
 		}
 
-		// A finger "leaves" right after the tap, before the chart gets focus: a mouse or pen hides the readout
-		// by leaving; a tapped day stays until a tap elsewhere or Escape.
+		// Day shown before the current press, and whether a pen is hovering (not touching) the chart.
+		var before = -1;
+		var penHover = false;
+
+		frame.addEventListener('pointermove', function (event) {
+			if (event.pointerType === 'pen' && event.buttons === 0) {
+				penHover = true;
+			}
+			pick(event);
+		});
+
+		// A tap sends no pointermove: pointerdown picks the day under the finger.
+		frame.addEventListener('pointerdown', function (event) {
+			before = state.day;
+			pick(event);
+		});
+
+		// A finger, or a pen that cannot hover, "leaves" right after the tap, before the chart gets focus:
+		// only a mouse or a hovering pen hides the readout by leaving; a tapped day stays until a tap
+		// elsewhere or Escape.
 		frame.addEventListener('pointerleave', function (event) {
-			if (event.pointerType !== 'touch' && document.activeElement !== frame) {
+			var hovered = event.pointerType === 'mouse' || (event.pointerType === 'pen' && penHover);
+			penHover = false;
+			if (hovered && document.activeElement !== frame) {
 				hide();
 			}
 		});
 
-		// A swipe that starts on the chart scrolls the page: the browser cancels the pointer and the chart never
-		// gets focus, so nothing else would hide the readout.
+		// A swipe that starts on the chart scrolls the page and the browser cancels the pointer: the readout
+		// goes back to what it showed before the swipe (nothing, or the day tapped earlier).
 		frame.addEventListener('pointercancel', function () {
-			if (document.activeElement !== frame) {
-				hide();
-			}
+			state.day = before;
+			render();
 		});
 
 		// A tap elsewhere hides it even where a tap does not focus the chart (iOS).

@@ -119,6 +119,20 @@ for (let i = 1; i <= 10; i++) {
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 await touch.waitForTimeout(300);
 check(!(await touch.locator('.hs-act-tip').isVisible()), 'A scroll swipe from the chart leaves no readout behind');
+// After a tap the chart has focus: a later swipe from its left edge must not move the readout to the first day.
+await touch.locator('#hs-act-trend').scrollIntoViewIfNeeded();
+const tapBox = await touch.locator('.hs-act-plot--trend:not([hidden])').boundingBox();
+await touch.touchscreen.tap(tapBox.x + tapBox.width - 2, tapBox.y + tapBox.height / 2);
+check((await touch.locator('.hs-act-tip').textContent()).startsWith('5 декабря'), 'A tap on the right edge shows the last day');
+await touch.locator('#hs-act-trend').scrollIntoViewIfNeeded();
+const edgeBox = await touch.locator('.hs-act-plot--trend:not([hidden])').boundingBox();
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: edgeBox.x + 3, y: edgeBox.y + edgeBox.height * 0.8 }] });
+for (let i = 1; i <= 10; i++) {
+	await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: edgeBox.x + 3, y: edgeBox.y + edgeBox.height * 0.8 - i * 25 }] });
+}
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+await touch.waitForTimeout(300);
+check((await touch.locator('.hs-act-tip').textContent()).startsWith('5 декабря'), 'A swipe after a tap keeps the tapped day');
 await phone.close();
 
 // Table.
