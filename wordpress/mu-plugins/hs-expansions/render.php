@@ -68,7 +68,10 @@ final class HS_Expansions_Render {
 		$loading = $eager ? self::NOW : self::LATER;
 		$base    = plugin_dir_url( __FILE__ );
 		$art     = '<img class="hs-exp-card__art" src="' . esc_url( $base . 'art/' . $slug . '.webp' ) . '" alt="" width="' . (int) $set['art'][0] . '" height="' . (int) $set['art'][1] . '" decoding="async"' . $loading . '>';
-		$logo    = '<h3 class="hs-exp-card__name"><img class="hs-exp-card__logo" src="' . esc_url( $base . 'logos/' . $slug . '.webp' ) . '" alt="' . esc_attr( (string) $set['name'] ) . '" width="' . (int) $set['logo'][0] . '" height="' . (int) $set['logo'][1] . '" decoding="async"' . $loading . '></h3>';
+		$logo    = is_array( $set['logo'] )
+			? '<h3 class="hs-exp-card__name"><img class="hs-exp-card__logo" src="' . esc_url( $base . 'logos/' . $slug . '.webp' ) . '" alt="' . esc_attr( (string) $set['name'] ) . '" width="' . (int) $set['logo'][0] . '" height="' . (int) $set['logo'][1] . '" decoding="async"' . $loading . '></h3>'
+			: '<h3 class="hs-exp-card__name"><span class="hs-exp-card__logo hs-exp-card__wordmark"><img class="hs-exp-card__icon" src="' . esc_url( $base . 'icons/' . $slug . '.svg' ) . '" alt="" width="64" height="64" decoding="async"' . $loading . '>'
+				. '<span class="hs-exp-card__title">' . esc_html( (string) $set['name'] ) . '</span></span></h3>';
 		$meta    = '<p class="hs-exp-card__meta"><span class="hs-exp-card__kind">' . esc_html( HS_Expansions_Data::KINDS[ $set['kind'] ] ?? '' ) . '</span> '
 			. '<time class="hs-exp-card__date" datetime="' . esc_attr( (string) $set['date'] ) . '">' . esc_html( HS_Expansions_Data::day( (string) $set['date'] ) ) . '</time></p>';
 		$inner   = $art . '<span class="hs-exp-card__shade" aria-hidden="true"></span>' . $logo . $meta;
@@ -131,7 +134,7 @@ final class HS_Expansions_Render {
 	private static function masthead(): string {
 		$sets       = HS_Expansions_Data::sets();
 		$adventures = count( array_filter( $sets, static fn( array $set ): bool => 'adventure' === $set['kind'] ) );
-		$expansions = count( $sets ) - $adventures;
+		$expansions = count( array_filter( $sets, static fn( array $set ): bool => 'expansion' === $set['kind'] ) );
 		$minis      = count( array_filter( $sets, static fn( array $set ): bool => 'mini' === ( $set['extra']['kind'] ?? '' ) ) );
 		$dates      = array_column( $sets, 'date' );
 		sort( $dates );

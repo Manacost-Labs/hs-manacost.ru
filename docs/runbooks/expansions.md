@@ -1,7 +1,7 @@
 # Hearthstone expansions page
 
 `wordpress/mu-plugins/hs-expansions.php` serves `/expansions/`: every Hearthstone expansion
-and adventure from Naxxramas (2014) to the newest set, newest first, grouped by Hearthstone
+and adventure, and the Wild-only set Caverns of Time, from Naxxramas (2014) to the newest set, newest first, grouped by Hearthstone
 year («Год Скарабея», …, «1-й и 2-й год») with a row of year links under the heading band.
 
 - A card is the set's splash art with its Russian logo large over it (a box of about 90% ×
@@ -53,6 +53,10 @@ Year of the Dragon, and 2014–2015 are one group.
   - the class sets use the official «Class Set» logos (`CATA_Logo_Adventure.png`,
     `JAIL_Logo_Adventure.png` on hearthstone.wiki.gg; the site's own Violet Hold post uses the same
     English file): no Russian version exists.
+- Caverns of Time (Wild-only, 31 August 2023, owner decision 2026-12-06 to list it) has no official
+  wordmark: its card shows the official set icon, `icons/caverns-of-time.svg` (the hourglass from
+  hearthstone.wiki.gg, recoloured gold), and «Пещеры Времени» as text, with the kind «Вольный
+  набор». Its art is the header of Blizzard's «Come Explore the Caverns of Time» announcement.
 - `share.jpg` — 1200×630 link preview: the six newest cards.
 
 To add a set: put its row at the top of `SETS` (add a `YEARS` entry for a new year), add
@@ -75,7 +79,7 @@ the first paint).
 
 Title «Все дополнения Hearthstone по годам — даты выхода | Манакост», a description within
 156 characters, a self canonical, own social tags and picture, and in IndexPilot's graph a
-CollectionPage with a BreadcrumbList and an ItemList of the 39 sets. The page is indexable on
+CollectionPage with a BreadcrumbList and an ItemList of the 40 sets. The page is indexable on
 `hs-manacost.ru`; the mirror and staging keep their own noindex rules.
 
 ## Cache
@@ -105,7 +109,7 @@ WP_TEST_PORT=<free port> bash ops/integration/expansions.sh
 ```
 
 The integration suite runs on the disposable WordPress with the Newspaper theme: route and
-redirect, title, preload, 39 cards and 18 mini-cards, tag links (an expansion tag and a
+redirect, title, preload, 40 cards and 18 mini-cards, tag links (an expansion tag and a
 mini-set tag with a post, a tag without posts), every image file, hover on cards and
 mini-cards, keyboard focus, reduced motion, year links, dark theme, mini-card text inside its card
 and 320/390/600/768/1024/1440 px without horizontal scroll.

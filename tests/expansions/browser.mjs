@@ -66,7 +66,9 @@ check(await page.locator('.hs-exp-band__crumbs a').first().textContent() === 'Г
 check(await page.locator('.hs-exp-band h1').evaluate(h1 => getComputedStyle(h1).color) === 'rgb(255, 255, 255)', 'White title on the dark band');
 check(await page.locator('.hs-exp-year').count() === 12 && await page.locator('.hs-exp-years a').count() === 12, 'Twelve years, twelve year links');
 const cards = page.locator('.hs-exp-card');
-check(await cards.count() === 39, '39 cards');
+check(await cards.count() === 40, '40 cards');
+const caverns = page.locator('.hs-exp-card', { has: page.locator('.hs-exp-card__wordmark') });
+check(await caverns.count() === 1 && (await caverns.locator('.hs-exp-card__title').textContent()) === 'Пещеры Времени' && (await caverns.locator('.hs-exp-card__kind').textContent()) === 'Вольный набор', 'Caverns of Time: set icon, name as text, «Вольный набор»');
 check(JSON.stringify(await page.locator('.hs-exp-year').first().locator('.hs-exp-card__logo').evaluateAll(imgs => imgs.map(img => img.alt))) === JSON.stringify(['Власть Темной Империи', 'Побег из Аметистовой крепости', 'Катаклизм']), 'Newest year first, newest set first');
 const links = page.locator('a.hs-exp-card__in');
 check(await links.count() === 1 && (await links.getAttribute('href')).endsWith('/tag/kataklizm/'), 'Only Cataclysm links to its tag; a tag without posts and missing tags are not links');

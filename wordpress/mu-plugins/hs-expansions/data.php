@@ -35,11 +35,13 @@ final class HS_Expansions_Data {
 	public const KINDS = array(
 		'expansion' => 'Дополнение',
 		'adventure' => 'Приключение',
+		'wild'      => 'Вольный набор',
 	);
 
 	/**
 	 * Every set, newest first: file slug, name, kind, release day, year group, site tag slug, art
-	 * size, logo size.
+	 * size, logo size. A set without an official wordmark (Caverns of Time, a Wild-only set) has a
+	 * null logo: its card shows icons/<slug>.svg, the official set icon, and its name as text.
 	 */
 	private const SETS = array(
 		array( 'reign-of-the-black-empire', 'Власть Темной Империи', 'expansion', '2026-10-20', 2026, 'temnaya-imperiya', array( 520, 320 ), array( 341, 226 ) ),
@@ -52,6 +54,7 @@ final class HS_Expansions_Data {
 		array( 'perils-in-paradise', 'Раздор в тропиках', 'expansion', '2024-07-23', 2024, 'razdor-v-tropikax', array( 800, 492 ), array( 404, 265 ) ),
 		array( 'whizbangs-workshop', 'Мастерская Чудастера', 'expansion', '2024-03-19', 2024, 'masterskaya-chudastera', array( 800, 492 ), array( 513, 332 ) ),
 		array( 'showdown-in-the-badlands', 'Битва в Бесплодных землях', 'expansion', '2023-11-14', 2023, 'bitva-v-besplodnyx-zemlyax', array( 528, 325 ), array( 519, 296 ) ),
+		array( 'caverns-of-time', 'Пещеры Времени', 'wild', '2023-08-31', 2023, 'peshhery-vremeni', array( 800, 492 ), null ),
 		array( 'titans', 'ТИТАНЫ', 'expansion', '2023-08-01', 2023, 'titany', array( 528, 325 ), array( 460, 294 ) ),
 		array( 'festival-of-legends', 'Фестиваль легенд', 'expansion', '2023-04-11', 2023, 'festival-legend', array( 528, 325 ), array( 467, 324 ) ),
 		array( 'march-of-the-lich-king', 'Марш Короля-лича', 'expansion', '2022-12-06', 2022, 'marsh-korolya-licha', array( 528, 325 ), array( 381, 278 ) ),
@@ -127,7 +130,7 @@ final class HS_Expansions_Data {
 	/**
 	 * The sets, newest first, each with its mini-set or class sets when it has them.
 	 *
-	 * @return list<array{slug: string, name: string, kind: string, date: string, year: int, tag: string, art: array{0: int, 1: int}, logo: array{0: int, 1: int}, extra: array{name: string, kind: string, date: string, tag: string, logo: array{0: int, 1: int}}|null}>
+	 * @return list<array{slug: string, name: string, kind: string, date: string, year: int, tag: string, art: array{0: int, 1: int}, logo: array{0: int, 1: int}|null, extra: array{name: string, kind: string, date: string, tag: string, logo: array{0: int, 1: int}}|null}>
 	 */
 	public static function sets(): array {
 		$sets = array();

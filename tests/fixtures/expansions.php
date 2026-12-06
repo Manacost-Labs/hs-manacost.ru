@@ -95,8 +95,8 @@ $GLOBALS['tags'] = ['kataklizm' => [2409, 112], 'temnaya-imperiya' => [4111, 0],
 
 // ---------- Data and files ----------
 $sets = HS_Expansions_Data::sets();
-check(count($sets) === 39, 'Thirty-nine sets: ' . count($sets));
-check(count(array_unique(array_column($sets, 'slug'))) === 39 && count(array_unique(array_column($sets, 'name'))) === 39, 'Slugs and names are unique');
+check(count($sets) === 40, 'Forty sets: ' . count($sets));
+check(count(array_unique(array_column($sets, 'slug'))) === 40 && count(array_unique(array_column($sets, 'name'))) === 40, 'Slugs and names are unique');
 $dates = array_column($sets, 'date');
 $sorted = $dates;
 rsort($sorted);
@@ -113,7 +113,15 @@ foreach ($sets as $set) {
     $expected = $released <= 2015 ? 2015 : ((int) substr($set['date'], 5, 2) === 1 ? $released - 1 : $released);
     check($set['year'] === $expected, 'Year group of ' . $set['slug']);
     check('' === $set['tag'] || 1 === preg_match('/^[a-z0-9-]+$/D', $set['tag']), 'Plain tag slug: ' . $set['slug']);
+    if (null === $set['logo']) {
+        // No official wordmark: the official set icon and the name as text.
+        $icon = $base . 'icons/' . $set['slug'] . '.svg';
+        check(is_file($icon) && str_starts_with((string) file_get_contents($icon), '<svg') && !str_contains((string) file_get_contents($icon), '<script'), 'Set icon of ' . $set['slug']);
+    }
     foreach (['art' => 'art', 'logo' => 'logos'] as $key => $dir) {
+        if (null === $set[$key]) {
+            continue;
+        }
         $file = $base . $dir . '/' . $set['slug'] . '.webp';
         $size = is_file($file) ? getimagesize($file) : false;
         check(is_array($size) && $size['mime'] === 'image/webp', "WebP $key of " . $set['slug']);
@@ -121,9 +129,10 @@ foreach ($sets as $set) {
         check(filesize($file) <= 80 * 1024, "$key of " . $set['slug'] . ' stays light: ' . filesize($file));
     }
 }
-check(count(glob($base . 'art/*.webp')) === 39 && count(glob($base . 'logos/*.webp')) === 39 && count(glob($base . 'mini/*.webp')) === 18 && count(glob($base . 'mini-logos/*.webp')) === 18, 'No orphaned image files');
-check(count(glob($base . '*/*')) === 39 + 39 + 18 + 18, 'Nothing else in the image folders');
-check(array_count_values(array_column($sets, 'kind')) === ['expansion' => 34, 'adventure' => 5], 'Thirty-four expansions and five adventures');
+check(count(glob($base . 'art/*.webp')) === 40 && count(glob($base . 'logos/*.webp')) === 39 && count(glob($base . 'icons/*.svg')) === 1 && count(glob($base . 'mini/*.webp')) === 18 && count(glob($base . 'mini-logos/*.webp')) === 18, 'No orphaned image files');
+check(count(glob($base . '*/*')) === 40 + 39 + 1 + 18 + 18, 'Nothing else in the image folders');
+check(array_count_values(array_column($sets, 'kind')) === ['expansion' => 34, 'wild' => 1, 'adventure' => 5], 'Thirty-four expansions, one Wild set and five adventures');
+check(array_column(array_filter($sets, static fn($set) => null === $set['logo']), 'slug') === ['caverns-of-time'], 'Only Caverns of Time has no wordmark');
 check(HS_Expansions_Data::day('2026-03-17') === '17 марта 2026' && HS_Expansions_Data::day('2014-07-02') === '2 июля 2014', 'Russian release day');
 check(HS_Expansions_Data::day('2026-13-01') === '' && HS_Expansions_Data::day('март') === '' && HS_Expansions_Data::day("2026-03-17\n") === '', 'Bad days print nothing');
 $groups = HS_Expansions_Data::by_year();
@@ -142,7 +151,12 @@ foreach ($sets as $index => $set) {
     $extra = $set['extra'];
     check(isset(HS_Expansions_Data::EXTRA_KINDS[$extra['kind']]) && '' !== HS_Expansions_Data::day($extra['date']), 'Known kind and a real day: ' . $set['slug']);
     check($extra['date'] > $set['date'], 'An extra set comes after its expansion: ' . $set['slug']);
-    check(0 === $index || $extra['date'] < $sets[$index - 1]['date'], 'An extra set comes before the next expansion: ' . $set['slug']);
+    // The next expansion (a Wild set or an adventure in between does not count).
+    $next = null;
+    for ($i = $index - 1; $i >= 0 && null === $next; $i--) {
+        $next = 'expansion' === $sets[$i]['kind'] ? $sets[$i] : null;
+    }
+    check(null === $next || $extra['date'] < $next['date'], 'An extra set comes before the next expansion: ' . $set['slug']);
     check(1 === preg_match('/^[a-z0-9-]+$/D', $extra['tag']) && $extra['tag'] !== $set['tag'], 'Own plain tag slug: ' . $set['slug']);
     check('mini' === $extra['kind'] ? $extra['date'] < '2026-04-01' : $extra['date'] > '2026-04-01', 'Mini-sets until 2026, class sets after: ' . $set['slug']);
 }
@@ -164,18 +178,20 @@ check(!in_array('', array_column($sets, 'tag'), true), 'Every set names its tag'
 $GLOBALS['term_queries'] = [];
 $links = HS_Expansions_Page::tag_links();
 check(count($GLOBALS['term_queries']) === 1 && $GLOBALS['term_queries'][0]['taxonomy'] === 'post_tag' && $GLOBALS['term_queries'][0]['hide_empty'] === true, 'One tag query for the whole page');
-check(count($GLOBALS['term_queries'][0]['slug']) === 39 + 18 && in_array('exo-beskonechnosti', $GLOBALS['term_queries'][0]['slug'], true), 'Every set and mini-set tag is asked for in that one query');
+check(count($GLOBALS['term_queries'][0]['slug']) === 40 + 18 && in_array('exo-beskonechnosti', $GLOBALS['term_queries'][0]['slug'], true), 'Every set and mini-set tag is asked for in that one query');
 check($links === ['kataklizm' => 'https://hs-manacost.ru/tag/kataklizm/', 'vedmin-les' => 'https://hs-manacost.ru/tag/vedmin-les/', 'exo-beskonechnosti' => 'https://hs-manacost.ru/tag/exo-beskonechnosti/'], 'Links only to tags that exist and have posts: ' . json_encode($links));
 
 // ---------- Markup ----------
 $html = HS_Expansions_Render::page($links);
-check(substr_count($html, '<li class="hs-exp-card') === 39 && substr_count($html, 'class="hs-exp-card__in"') === 39, 'One card per set');
-check(substr_count($html, '<a class="hs-exp-card__in"') === 2 && substr_count($html, '<div class="hs-exp-card__in">') === 37, 'Only sets with a live tag are links');
+check(substr_count($html, '<li class="hs-exp-card') === 40 && substr_count($html, 'class="hs-exp-card__in"') === 40, 'One card per set');
+check(substr_count($html, '<a class="hs-exp-card__in"') === 2 && substr_count($html, '<div class="hs-exp-card__in">') === 38, 'Only sets with a live tag are links');
 check(str_contains($html, '<a class="hs-exp-card__in" href="https://hs-manacost.ru/tag/kataklizm/">'), 'Cataclysm links to its tag');
 check(!str_contains($html, 'temnaya-imperiya'), 'A tag without posts is not linked');
 check(substr_count($html, '<h1') === 1 && str_contains($html, '<h1 class="hs-exp-band__title">Дополнения Hearthstone</h1>'), 'One page heading');
 check(substr_count($html, '<section class="hs-exp-year"') === 12 && substr_count($html, '<h2 class="hs-exp-year__title"') === 12, 'Twelve year sections');
-check(substr_count($html, '<h3 class="hs-exp-card__name">') === 39, 'Every set is a heading');
+check(substr_count($html, '<h3 class="hs-exp-card__name">') === 40, 'Every set is a heading');
+check(str_contains($html, '<h3 class="hs-exp-card__name"><span class="hs-exp-card__logo hs-exp-card__wordmark"><img class="hs-exp-card__icon" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/icons/caverns-of-time.svg" alt="" width="64" height="64" decoding="async" loading="lazy"><span class="hs-exp-card__title">Пещеры Времени</span></span></h3>'), 'Caverns of Time: the set icon and its name as the heading');
+check(str_contains($html, '<span class="hs-exp-card__kind">Вольный набор</span> <time class="hs-exp-card__date" datetime="2023-08-31">31 августа 2023</time>'), 'Wild set kind and day');
 check(str_contains($html, 'id="god-2026"') && str_contains($html, '<a href="#god-2026">2026</a>') && str_contains($html, '<a href="#god-2015">2014–2015</a>'), 'Year links lead to the sections');
 check(str_contains($html, 'Год Скарабея <span class="hs-exp-year__span">2026</span>'), 'Year title');
 check(str_contains($html, 'alt="Затерянный город Ун&#039;Горо"'), 'Logo alt is the escaped set name');
@@ -189,7 +205,7 @@ check(str_contains($html, '<img class="hs-exp-mini__art" src="https://hs-manacos
 check(1 === preg_match('#<span class="hs-exp-mini__badge"><img class="hs-exp-mini__logo" src="https://hs-manacost\.ru/wp-content/mu-plugins/hs-expansions/mini-logos/across-the-timeways\.webp" alt="Мини-набор" width="414" height="301" decoding="async" loading="lazy"></span> #u', $html), "The mini-set's own logo; its ribbon names the kind, so the kind is its text alternative");
 check(str_contains($html, " <span class=\"hs-exp-mini__text\"><span class=\"hs-exp-mini__name\">«\u{2060}Эхо Бесконечности\u{2060}»</span>" . ' <time class="hs-exp-mini__date" datetime="2026-01-13">13 января 2026</time></span>'), 'Mini-set name and day as text');
 check(str_contains($html, 'alt="Классовые наборы" width="480" height="345"') && str_contains($html, "<span class=\"hs-exp-mini__name\">«\u{2060}В розыске\u{2060}»</span>" . ' <time class="hs-exp-mini__date" datetime="2026-08-25">25 августа 2026</time>'), 'Class sets logo, name and day');
-check(substr_count($html, '</span> <time class="hs-exp-card__date"') === 39 && substr_count($html, '</span> <time class="hs-exp-mini__date"') === 18, 'A space keeps the kind or name apart from the day in every link name');
+check(substr_count($html, '</span> <time class="hs-exp-card__date"') === 40 && substr_count($html, '</span> <time class="hs-exp-mini__date"') === 18, 'A space keeps the kind or name apart from the day in every link name');
 check(!str_contains($html, 'hs-exp-mini__kind'), 'No text label on the mini-card');
 check(substr_count($html, '></span> <span class="hs-exp-mini__text">') === 18, 'A space keeps the logo alt apart from the name in every mini-card link name');
 check(1 === preg_match('#<li class="hs-exp-card has-extra"><a class="hs-exp-card__in" href="https://hs-manacost.ru/tag/kataklizm/">(?:(?!</li>).)*?</a><div class="hs-exp-mini">(?:(?!</li>).)*?Исцеление Азерота(?:(?!</li>).)*?</div></li>#u', $html), 'The mini-card follows its card inside the same item');
@@ -198,10 +214,10 @@ check($eagerMini === 4, 'Mini-cards of the first row load with it: ' . $eagerMin
 check(1 === preg_match('#<li class="hs-exp-card"><div class="hs-exp-card__in">(?:(?!</li>).)*?alt="Власть Темной Империи"(?:(?!</li>).)*?</div></li>#u', $html), 'A card without an extra set has no strip');
 check(str_contains($html, 'src="https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/art/cataclysm.webp" alt="" width="520" height="320"'), 'Art from the plugin folder, decorative, with its size');
 preg_match_all('/<img [^>]*>/', $html, $images);
-check(count($images[0]) === 78 + 36, 'Art and logo for every set and every mini-card');
+check(count($images[0]) === 80 + 36, 'Art and logo (or set icon) for every set and every mini-card');
 $eager = array_filter($images[0], static fn($img) => str_contains($img, 'loading="eager" data-no-lazy="1"'));
 $lazy = array_filter($images[0], static fn($img) => str_contains($img, 'loading="lazy"') && !str_contains($img, 'data-no-lazy'));
-check(count($eager) === 10 && count($lazy) === 104, 'The first row and its mini-cards load at once, the rest lazily: ' . count($eager));
+check(count($eager) === 10 && count($lazy) === 106, 'The first row and its mini-cards load at once, the rest lazily: ' . count($eager));
 check(array_keys($eager) === range(0, 9), 'The eager images are the first three cards and their two mini-cards');
 check(!preg_match('/<img(?![^>]*\bwidth="\d+")/', $html) && !preg_match('/<img(?![^>]*\bheight="\d+")/', $html), 'Every image has its width and its height');
 check(!str_contains($html, 'http://') && !preg_match('#https://(?!hs-manacost\.ru/)#', $html), 'Nothing from another host');
@@ -232,7 +248,7 @@ try { HS_Expansions_Page::prepare(); check(false, 'Redirect expected'); } catch 
 $_SERVER['REQUEST_URI'] = '/expansions/';
 $_SERVER['QUERY_STRING'] = '';
 HS_Expansions_Page::prepare();
-check($GLOBALS['status'] === 200 && substr_count(HS_Expansions_Page::body(), '<li class="hs-exp-card') === 39 && substr_count(HS_Expansions_Page::body(), '<a class="hs-exp-mini"') === 1, 'The page is built with status 200, with the tag links of cards and mini-cards');
+check($GLOBALS['status'] === 200 && substr_count(HS_Expansions_Page::body(), '<li class="hs-exp-card') === 40 && substr_count(HS_Expansions_Page::body(), '<a class="hs-exp-mini"') === 1, 'The page is built with status 200, with the tag links of cards and mini-cards');
 check(HS_Expansions_Page::template('/theme/index.php') === $base . 'template.php', 'Own template');
 check(HS_Expansions_Page::body_class(['home', 'blog', 'x']) === ['x', 'hs-expansions-page'], 'Body class of the page');
 check(HS_Expansions_Page::native_lazyload(false) === true && HS_Expansions_Page::above_the_fold(true) === false, "Native lazy loading, no WP Rocket image pass");
@@ -312,7 +328,7 @@ HS_Expansions_Seo::schema_graph($graph);
 $types = array_column($graph->added, '@type');
 check($types === ['BreadcrumbList', 'ItemList', 'ImageObject', 'CollectionPage'], 'Crumbs, the list, the picture and the page node: ' . json_encode($types));
 $list = $graph->added[1];
-check($list['numberOfItems'] === 39 && $list['itemListElement'][0]['name'] === 'Власть Темной Империи' && $list['itemListElement'][38]['position'] === 39, 'The list matches the page');
+check($list['numberOfItems'] === 40 && $list['itemListElement'][0]['name'] === 'Власть Темной Империи' && $list['itemListElement'][39]['position'] === 40, 'The list matches the page');
 check(($list['itemListElement'][2]['url'] ?? '') === 'https://hs-manacost.ru/tag/kataklizm/' && !isset($list['itemListElement'][0]['url']), 'A set links to its tag in the list exactly when its card does');
 check($graph->added[3]['name'] === 'Все дополнения Hearthstone по годам', 'The page node is named without the site suffix');
 $node = $graph->added[3];
