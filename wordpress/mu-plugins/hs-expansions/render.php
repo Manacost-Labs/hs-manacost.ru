@@ -31,17 +31,16 @@ final class HS_Expansions_Render {
 	/**
 	 * The page inside the Newspaper content frame.
 	 *
-	 * @param array<string, string> $links Site tag address by tag slug; sets without one are not links.
-	 * @param array<string, string> $posts Address of the «all cards» post by post slug; extras without one are not links.
+	 * @param array<string, string> $links Site tag address by tag slug; a set or extra set without one is not a link.
 	 */
-	public static function page( array $links, array $posts = array() ): string {
+	public static function page( array $links ): string {
 		$years    = HS_Expansions_Data::by_year();
 		$sections = '';
 		$index    = 0;
 		foreach ( $years as $year => $sets ) {
 			$cards = '';
 			foreach ( $sets as $set ) {
-				$extra  = null === $set['extra'] ? '' : ( $posts[ $set['extra']['post'] ] ?? '' );
+				$extra  = null === $set['extra'] ? '' : ( $links[ $set['extra']['tag'] ] ?? '' );
 				$cards .= self::card( $set, $links[ $set['tag'] ] ?? '', $index < self::EAGER, $extra );
 				++$index;
 			}
@@ -62,7 +61,7 @@ final class HS_Expansions_Render {
 	 * @param array<string, mixed> $set        Set from HS_Expansions_Data::sets().
 	 * @param string               $link       Address of its site tag, or ''.
 	 * @param bool                 $eager      Whether its images load right away.
-	 * @param string               $extra_link Address of the «all cards» post of its extra set, or ''.
+	 * @param string               $extra_link Address of its extra set's site tag, or ''.
 	 */
 	public static function card( array $set, string $link, bool $eager, string $extra_link = '' ): string {
 		$slug    = (string) $set['slug'];
@@ -83,10 +82,10 @@ final class HS_Expansions_Render {
 	/**
 	 * Card of the mini-set or class sets under an expansion: the announcement art, the set's own
 	 * logo (its ribbon names the kind, so the image's text alternative is the kind), the name and the
-	 * release day. A link to the site's «all cards» post when it is published.
+	 * release day. A link to the extra set's own site tag when it has posts.
 	 *
 	 * @param array<string, mixed> $set   Expansion with its extra set.
-	 * @param string               $link  Address of the extra set's post, or ''.
+	 * @param string               $link  Address of the extra set's site tag, or ''.
 	 * @param bool                 $eager Whether its images load right away.
 	 */
 	private static function extra( array $set, string $link, bool $eager ): string {

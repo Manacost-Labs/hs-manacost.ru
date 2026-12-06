@@ -78,10 +78,6 @@ final class HS_Expansions_Page {
 		// A post count change is written by _update_post_term_count; edited_term_taxonomy is the only hook after that write.
 		add_action( 'edited_term_taxonomy', array( self::class, 'tag_counted' ), 10, 2 );
 		add_action( 'delete_post_tag', array( self::class, 'tag_deleted' ), 10, 3 );
-		// Mini-cards link «all cards» posts. wp_after_insert_post fires for inserts, updates, trash and
-		// scheduled publishing (wp_publish_post), with the post before the change; deleted_post after a delete.
-		add_action( 'wp_after_insert_post', array( self::class, 'post_saved' ), 10, 4 );
-		add_action( 'deleted_post', array( self::class, 'post_deleted' ), 10, 2 );
 		HS_Expansions_Seo::register();
 	}
 
@@ -175,12 +171,13 @@ final class HS_Expansions_Page {
 			wp_safe_redirect( self::PATH . ( '' === $query ? '' : '?' . $query ), 301 );
 			exit;
 		}
-		self::$body = HS_Expansions_Render::page( self::tag_links(), self::post_links() );
+		self::$body = HS_Expansions_Render::page( self::tag_links() );
 		status_header( 200 );
 	}
 
 	/**
-	 * Addresses of the sets' site tags that exist and have posts, by tag slug: one term query.
+	 * Addresses of the site tags of the sets and their mini-sets or class sets that exist and have
+	 * posts, by tag slug: one term query.
 	 *
 	 * @return array<string, string>
 	 */
@@ -215,58 +212,19 @@ final class HS_Expansions_Page {
 	}
 
 	/**
-	 * Addresses of the published «all cards» posts of the extra sets, by post slug: one query.
-	 *
-	 * @return array<string, string>
-	 */
-	public static function post_links(): array {
-		$slugs = self::post_slugs();
-		if ( array() === $slugs ) {
-			return array();
-		}
-		$posts = get_posts(
-			array(
-				'post_type'              => 'post',
-				'post_status'            => 'publish',
-				'post_name__in'          => $slugs,
-				'numberposts'            => count( $slugs ),
-				'no_found_rows'          => true,
-				'update_post_meta_cache' => false,
-				'ignore_sticky_posts'    => true,
-			)
-		);
-		$links = array();
-		foreach ( $posts as $post ) {
-			$link = (string) get_permalink( $post ); // false (no permalink) becomes no link.
-			if ( '' !== $link ) {
-				$links[ $post->post_name ] = $link;
-			}
-		}
-		return $links;
-	}
-
-	/**
-	 * Post slugs of the extra sets' «all cards» posts.
-	 *
-	 * @return list<string>
-	 */
-	public static function post_slugs(): array {
-		$slugs = array();
-		foreach ( HS_Expansions_Data::sets() as $set ) {
-			if ( null !== $set['extra'] ) {
-				$slugs[] = $set['extra']['post'];
-			}
-		}
-		return array_values( array_unique( $slugs ) );
-	}
-
-	/**
-	 * Tag slugs named by the sets.
+	 * Tag slugs named by the sets and their extra sets.
 	 *
 	 * @return list<string>
 	 */
 	public static function tag_slugs(): array {
-		return array_values( array_unique( array_filter( array_column( HS_Expansions_Data::sets(), 'tag' ) ) ) );
+		$slugs = array();
+		foreach ( HS_Expansions_Data::sets() as $set ) {
+			$slugs[] = $set['tag'];
+			if ( null !== $set['extra'] ) {
+				$slugs[] = $set['extra']['tag'];
+			}
+		}
+		return array_values( array_unique( array_filter( $slugs ) ) );
 	}
 
 	/**
@@ -433,36 +391,6 @@ final class HS_Expansions_Page {
 		if ( $deleted_term instanceof WP_Term && in_array( $deleted_term->slug, self::tag_slugs(), true ) ) {
 			self::purge();
 		}
-	}
-
-	/**
-	 * A post was inserted, updated, trashed or published on schedule: when it is (or was, before a
-	 * rename) an extra set's «all cards» post, its mini-card may gain, lose or change its link.
-	 *
-	 * @param int   $post_id     Post id.
-	 * @param mixed $post        Post after the change.
-	 * @param bool  $update      Whether an existing post was updated.
-	 * @param mixed $post_before Post before the change, null for a new post.
-	 */
-	public static function post_saved( $post_id, $post, $update = false, $post_before = null ): void {
-		unset( $post_id, $update );
-		$slugs = self::post_slugs();
-		foreach ( array( $post, $post_before ) as $one ) {
-			if ( $one instanceof WP_Post && 'post' === $one->post_type && in_array( $one->post_name, $slugs, true ) ) {
-				self::purge();
-				return;
-			}
-		}
-	}
-
-	/**
-	 * An extra set's «all cards» post was deleted.
-	 *
-	 * @param int   $post_id Post id.
-	 * @param mixed $post    Deleted post.
-	 */
-	public static function post_deleted( $post_id, $post = null ): void {
-		self::post_saved( $post_id, $post );
 	}
 
 	/** Drop cached copies of the page on the primary host and its mirror. */

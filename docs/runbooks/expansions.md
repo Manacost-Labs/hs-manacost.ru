@@ -12,17 +12,18 @@ year («Год Скарабея», …, «1-й и 2-й год») with a row of y
   brings the logo forward (`scale(1.12)`) and lifts the card. Hover applies only on devices
   that can hover, so a tap does not leave a card stuck in that state. With
   `prefers-reduced-motion: reduce` only the darkening stays.
-- A card links to the site tag of its set (`/tag/kataklizm/` and so on) when that tag exists
-  and has posts: one `get_terms` query per page build. A set whose tag is missing or empty is
-  a plain card, without the hover state. Rise of Shadows has no tag on the site.
+- Every card and every mini-card links to its own site tag (`/tag/kataklizm/`,
+  `/tag/exo-beskonechnosti/` and so on) when that tag exists and has posts: one `get_terms`
+  query for all 57 slugs per page build. A card whose tag is missing or empty (for example on
+  staging) is plain, without the hover state. Production has a tag for every set and mini-set
+  (checked 2026-12-06).
 - Under an expansion with a mini-set (Madness at the Darkmoon Faire … Across the Timeways) or,
   from 2026, class sets (Cataclysm, Escape from Violet Hold) a smaller 13:5 card shows the
   announcement art with the set's own logo on the left (the official mini-set logo: the
   expansion's logo with the «Мини-набор» ribbon; «Class Set» for the class sets) and the name and
   release day as text on the right. The logo's text alternative is the kind. There is no CSS
   badge: the owner rejected a gold label, 2026-12-06.
-  It links to the site's «all cards» post when that post is published (one `get_posts` query by
-  slug), with the same hover and focus states. Reign of the Black Empire has none yet.
+  It has the same hover and focus states. Reign of the Black Empire has none yet.
 - 3 cards in a row from 1024 px, 2 from 600 px, 1 below. No script.
 
 ## Data and files
@@ -56,8 +57,8 @@ Year of the Dragon, and 2014–2015 are one group.
 
 To add a set: put its row at the top of `SETS` (add a `YEARS` entry for a new year), add
 `art/<slug>.webp` and `logos/<slug>.webp`, and record their sizes. To add its mini-set or class
-sets: an `EXTRAS` entry under the expansion's slug (name, `mini` or `class`, release day, slug of
-the «all cards» post) and `mini/<slug>.webp`. `tests/fixtures/expansions.php` checks files,
+sets: an `EXTRAS` entry under the expansion's slug (name, `mini` or `class`, release day, its tag
+slug, logo size), `mini/<slug>.webp` and `mini-logos/<slug>.webp`. `tests/fixtures/expansions.php` checks files,
 sizes, order, year groups, that every extra set came out between its expansion and the next
 one, and weight (≤ 80 KB each).
 
@@ -80,11 +81,10 @@ CollectionPage with a BreadcrumbList and an ItemList of the 39 sets. The page is
 ## Cache
 
 These purge `/expansions/` on both hosts through `rocket_clean_files`: a change of the disable
-switch; creating, editing or deleting a tag whose slug a set names (a rename away from the slug
-is noted in `edit_terms` and purged after the write); a change of such a tag's post count
-(`edited_term_taxonomy`, the only hook `_update_post_term_count` fires), so a card gains or
-loses its link at once; and inserting, saving, renaming, trashing, publishing on schedule or deleting an «all cards»
-post (`wp_after_insert_post`, `deleted_post`).
+switch; creating, editing or deleting a tag whose slug a set or mini-set names (a rename away
+from the slug is noted in `edit_terms` and purged after the write); and a change of such a tag's
+post count (`edited_term_taxonomy`, the only hook after `_update_post_term_count` writes), so a
+card gains or loses its link at once.
 
 The page answers `pre_handle_404` at priority 20, after Newspaper's `tagdiv_pre_handle_404`
 (10), which returns false for any URL `url_to_postid()` resolves. Before launch,
@@ -105,7 +105,7 @@ WP_TEST_PORT=<free port> bash ops/integration/expansions.sh
 ```
 
 The integration suite runs on the disposable WordPress with the Newspaper theme: route and
-redirect, title, preload, 39 cards and 18 mini-cards, tag links (a tag with a post, a tag
-without posts), the «all cards» link of a mini-card, every image file, hover on cards and
-mini-cards, keyboard focus, reduced motion, year links, dark theme and 320/390/768/1024/1440 px
-without horizontal scroll.
+redirect, title, preload, 39 cards and 18 mini-cards, tag links (an expansion tag and a
+mini-set tag with a post, a tag without posts), every image file, hover on cards and
+mini-cards, keyboard focus, reduced motion, year links, dark theme, mini-card text inside its card
+and 320/390/600/768/1024/1440 px without horizontal scroll.

@@ -31,8 +31,7 @@ const until = async (fn, name) => {
 };
 const near = (value, target) => Math.abs(value - target) < 0.01;
 
-check(fixture.links && Object.keys(fixture.links).join() === 'kataklizm', 'Only the tag with a post is linked: ' + JSON.stringify(fixture.links));
-check(fixture.posts && Object.keys(fixture.posts).join() === 'vse-karty-mini-nabora-otgoloski-beskonechnosti', 'Only the published «all cards» post is linked: ' + JSON.stringify(fixture.posts));
+check(fixture.links && Object.keys(fixture.links).sort().join() === 'exo-beskonechnosti,kataklizm', 'Only the tags with a post are linked: ' + JSON.stringify(fixture.links));
 
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
@@ -81,11 +80,11 @@ check(await minis.count() === 18 && await page.locator('.hs-exp-card.has-extra')
 check(await page.locator('.hs-exp-year').first().locator('.hs-exp-mini__logo').evaluateAll(imgs => imgs.map(img => img.alt).join('|')) === 'Классовые наборы|Классовые наборы', 'Class sets in 2026');
 check(await page.locator('.hs-exp-mini__logo').evaluateAll(imgs => imgs.every(img => new URL(img.currentSrc || img.src).pathname.includes('/hs-expansions/mini-logos/'))), "Every mini-card shows the set's own logo");
 const echo = page.locator('a.hs-exp-mini');
-check(await echo.count() === 1 && (await echo.getAttribute('href')).endsWith('/vse-karty-mini-nabora-otgoloski-beskonechnosti/'), 'Only the mini-card with a published «all cards» post links to it');
+check(await echo.count() === 1 && (await echo.getAttribute('href')).endsWith('/tag/exo-beskonechnosti/'), 'A mini-card links to its own tag when the tag has posts');
 check((await echo.innerText()).replace(/\u2060/g, '').replace(/\s+/g, ' ').includes('«Эхо Бесконечности» 13 января 2026') && (await echo.locator('.hs-exp-mini__logo').getAttribute('alt')) === 'Мини-набор', 'Mini-set logo, name and day');
 const echoName = await page.locator('a.hs-exp-mini').evaluate(el => [el.querySelector('img.hs-exp-mini__logo').alt, el.textContent.replace(/\u2060/g, '').replace(/\s+/g, ' ').trim()].join(' '));
 check(echoName === 'Мини-набор «Эхо Бесконечности» 13 января 2026', 'The mini-card link names the kind, the set and the day: ' + echoName);
-check((await context.request.get(await echo.getAttribute('href'))).status() === 200, 'The linked post answers 200');
+check((await context.request.get(await echo.getAttribute('href'))).status() === 200, 'The linked mini-set tag page answers 200');
 
 // Images: the first row at once, the rest lazily, every file arrives.
 const eager = await page.locator('.hs-exp-card img[loading="eager"]').count();

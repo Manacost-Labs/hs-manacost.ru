@@ -20,19 +20,6 @@ class WP_Query {
     public function is_404() { return $this->is_404; }
 }
 class WP_Term { public function __construct(public int $term_id, public string $slug, public string $taxonomy = 'post_tag', public int $count = 1) {} }
-class WP_Post { public function __construct(public int $ID, public string $post_name, public string $post_type = 'post', public string $post_status = 'publish') {} }
-/** Posts of the site double: slug => status. get_posts answers like core with post_name__in and post_status. */
-function get_posts($args) {
-    $GLOBALS['post_queries'][] = $args;
-    $posts = [];
-    foreach ($GLOBALS['posts'] as $slug => $status) {
-        if (in_array($slug, (array) $args['post_name__in'], true) && $status === $args['post_status'] && $args['post_type'] === 'post') {
-            $posts[] = new WP_Post(count($posts) + 1, $slug, 'post', $status);
-        }
-    }
-    return $posts;
-}
-function get_permalink($post) { return 'https://hs-manacost.ru/' . $post->post_name . '/'; }
 function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
 /** Hook doubles record the callback, priority and accepted arguments, as core would use them. */
 function add_filter($hook, $callback, $priority = 10, $args = 1) { $GLOBALS['hooks'][$hook][] = [$callback, $priority, $args]; return true; }
@@ -95,15 +82,16 @@ check($hook('pre_handle_404', 'pre_handle_404') === [20, 2], 'The 404 answer run
 check($hook('template_redirect', 'prepare') === [1, 1] && $hook('template_include', 'template') === [100, 1], 'Built before SEO plugins, template after tdc_template_include');
 check($hook('created_post_tag', 'tag_changed') === [10, 1] && $hook('edit_terms', 'tag_editing') === [10, 2] && $hook('edited_post_tag', 'tag_edited') === [10, 1], 'Tag creation and edits are watched');
 check($hook('delete_post_tag', 'tag_deleted') === [10, 3] && $hook('edited_term_taxonomy', 'tag_counted') === [10, 2], 'Tag deletion (with the deleted copy) and post counts are watched');
-check($hook('wp_after_insert_post', 'post_saved') === [10, 4] && $hook('deleted_post', 'post_deleted') === [10, 2], '«All cards» posts are watched, including scheduled publishing and deletion after the write');
+check(!isset($GLOBALS['hooks']['wp_after_insert_post']) && !isset($GLOBALS['hooks']['post_updated']), 'No post hooks: every card links to a tag');
 foreach (['add_option_', 'update_option_', 'delete_option_'] as $prefix) {
     check($hook($prefix . 'hs_expansions_disabled', 'purge') === [10, 1], 'The switch purges: ' . $prefix);
 }
 check($hook('rocket_buffer', 'drop_rocket_preloads') === [18, 1] && $hook('wp_head', 'head') === [2, 1], "WP Rocket's preloads go after it adds them (17)");
 check($hook('wp_head', 'head_start') === [PHP_INT_MIN + 1, 1] && $hook('indexpilot_schema_graph', 'schema_graph') === [20, 2], 'SEO hooks registered with the page');
 
-$GLOBALS['tags'] = ['kataklizm' => [2409, 112], 'temnaya-imperiya' => [4111, 0], 'vedmin-les' => [2042, 86]];
-$GLOBALS['posts'] = ['vse-karty-mini-nabora-otgoloski-beskonechnosti' => 'publish', 'vse-karty-tron-prilivov' => 'draft', 'kakaya-to-statya' => 'publish'];
+// A set tag with posts, a set tag without posts, another set tag with posts, a mini-set tag with posts
+// and a mini-set tag without posts.
+$GLOBALS['tags'] = ['kataklizm' => [2409, 112], 'temnaya-imperiya' => [4111, 0], 'vedmin-les' => [2042, 86], 'exo-beskonechnosti' => [4528, 11], 'tron-prilivov' => [4518, 0]];
 
 // ---------- Data and files ----------
 $sets = HS_Expansions_Data::sets();
@@ -155,7 +143,7 @@ foreach ($sets as $index => $set) {
     check(isset(HS_Expansions_Data::EXTRA_KINDS[$extra['kind']]) && '' !== HS_Expansions_Data::day($extra['date']), 'Known kind and a real day: ' . $set['slug']);
     check($extra['date'] > $set['date'], 'An extra set comes after its expansion: ' . $set['slug']);
     check(0 === $index || $extra['date'] < $sets[$index - 1]['date'], 'An extra set comes before the next expansion: ' . $set['slug']);
-    check(1 === preg_match('/^[a-z0-9-]+$/D', $extra['post']), 'Plain post slug: ' . $set['slug']);
+    check(1 === preg_match('/^[a-z0-9-]+$/D', $extra['tag']) && $extra['tag'] !== $set['tag'], 'Own plain tag slug: ' . $set['slug']);
     check('mini' === $extra['kind'] ? $extra['date'] < '2026-04-01' : $extra['date'] > '2026-04-01', 'Mini-sets until 2026, class sets after: ' . $set['slug']);
 }
 check(null === $sets[0]['extra'], 'Reign of the Black Empire has no extra set yet');
@@ -169,21 +157,18 @@ foreach ($extras as $set) {
     check(is_array($size) && $size['mime'] === 'image/webp' && [$size[0], $size[1]] === $set['extra']['logo'], 'Mini-set logo of ' . $set['slug'] . ' with its recorded size');
     check(filesize($logo) <= 80 * 1024, 'Mini-set logo of ' . $set['slug'] . ' stays light: ' . filesize($logo));
 }
-check(count(array_unique(array_map(static fn($set) => $set['extra']['post'], $extras))) === 18, 'One post per extra set');
+check(count(array_unique(array_map(static fn($set) => $set['extra']['tag'], $extras))) === 18, 'One tag per extra set');
+check(!in_array('', array_column($sets, 'tag'), true), 'Every set names its tag');
 
 // ---------- Tag links ----------
 $GLOBALS['term_queries'] = [];
 $links = HS_Expansions_Page::tag_links();
 check(count($GLOBALS['term_queries']) === 1 && $GLOBALS['term_queries'][0]['taxonomy'] === 'post_tag' && $GLOBALS['term_queries'][0]['hide_empty'] === true, 'One tag query for the whole page');
-check(count($GLOBALS['term_queries'][0]['slug']) === 38, 'Every named tag is asked for once (Rise of Shadows has none)');
-check($links === ['kataklizm' => 'https://hs-manacost.ru/tag/kataklizm/', 'vedmin-les' => 'https://hs-manacost.ru/tag/vedmin-les/'], 'Links only to tags that exist and have posts: ' . json_encode($links));
+check(count($GLOBALS['term_queries'][0]['slug']) === 39 + 18 && in_array('exo-beskonechnosti', $GLOBALS['term_queries'][0]['slug'], true), 'Every set and mini-set tag is asked for in that one query');
+check($links === ['kataklizm' => 'https://hs-manacost.ru/tag/kataklizm/', 'vedmin-les' => 'https://hs-manacost.ru/tag/vedmin-les/', 'exo-beskonechnosti' => 'https://hs-manacost.ru/tag/exo-beskonechnosti/'], 'Links only to tags that exist and have posts: ' . json_encode($links));
 
 // ---------- Markup ----------
-$GLOBALS['post_queries'] = [];
-$postLinks = HS_Expansions_Page::post_links();
-check(count($GLOBALS['post_queries']) === 1 && $GLOBALS['post_queries'][0]['post_status'] === 'publish' && count($GLOBALS['post_queries'][0]['post_name__in']) === 18 && $GLOBALS['post_queries'][0]['numberposts'] === 18, 'One post query for every mini-card');
-check($postLinks === ['vse-karty-mini-nabora-otgoloski-beskonechnosti' => 'https://hs-manacost.ru/vse-karty-mini-nabora-otgoloski-beskonechnosti/'], 'Links only to published «all cards» posts: ' . json_encode($postLinks));
-$html = HS_Expansions_Render::page($links, $postLinks);
+$html = HS_Expansions_Render::page($links);
 check(substr_count($html, '<li class="hs-exp-card') === 39 && substr_count($html, 'class="hs-exp-card__in"') === 39, 'One card per set');
 check(substr_count($html, '<a class="hs-exp-card__in"') === 2 && substr_count($html, '<div class="hs-exp-card__in">') === 37, 'Only sets with a live tag are links');
 check(str_contains($html, '<a class="hs-exp-card__in" href="https://hs-manacost.ru/tag/kataklizm/">'), 'Cataclysm links to its tag');
@@ -198,7 +183,8 @@ check(str_contains($html, '<time class="hs-exp-card__date" datetime="2026-03-17"
 check(str_contains($html, '<span class="hs-exp-card__kind">Приключение</span> <time class="hs-exp-card__date" datetime="2020-01-21">'), 'Adventure kind');
 check(str_contains($html, '<b>34</b> дополнения') && str_contains($html, '<b>5</b> приключений') && str_contains($html, '<b>16</b> мини-наборов') && str_contains($html, 'с <b>2014</b> года'), 'Counts in the band');
 check(substr_count($html, 'class="hs-exp-mini"') === 18 && substr_count($html, '<li class="hs-exp-card has-extra">') === 18, 'A mini-card under each card with an extra set');
-check(substr_count($html, '<a class="hs-exp-mini" href="https://hs-manacost.ru/vse-karty-mini-nabora-otgoloski-beskonechnosti/">') === 1 && substr_count($html, '<div class="hs-exp-mini">') === 17, 'Only mini-cards with a published post are links');
+check(substr_count($html, '<a class="hs-exp-mini" href="https://hs-manacost.ru/tag/exo-beskonechnosti/">') === 1 && substr_count($html, '<div class="hs-exp-mini">') === 17, 'A mini-card links to its own tag when that tag has posts');
+check(!str_contains($html, 'tron-prilivov'), 'A mini-set tag without posts is not linked');
 check(str_contains($html, '<img class="hs-exp-mini__art" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/mini/across-the-timeways.webp" alt="" width="800" height="308" decoding="async" loading="lazy">'), 'Mini-set art from the plugin folder, decorative');
 check(1 === preg_match('#<span class="hs-exp-mini__badge"><img class="hs-exp-mini__logo" src="https://hs-manacost\.ru/wp-content/mu-plugins/hs-expansions/mini-logos/across-the-timeways\.webp" alt="Мини-набор" width="414" height="301" decoding="async" loading="lazy"></span>#u', $html), "The mini-set's own logo; its ribbon names the kind, so the kind is its text alternative");
 check(str_contains($html, "<span class=\"hs-exp-mini__text\"><span class=\"hs-exp-mini__name\">«\u{2060}Эхо Бесконечности\u{2060}»</span>" . ' <time class="hs-exp-mini__date" datetime="2026-01-13">13 января 2026</time></span>'), 'Mini-set name and day as text');
@@ -221,7 +207,7 @@ check(!str_contains($html, 'http://') && !preg_match('#https://(?!hs-manacost\.r
 check(str_starts_with($html, '<main id="hs-expansions" class="hs-exp">') && str_ends_with($html, '</main>'), 'One scoped page block');
 check(HS_Expansions_Render::lead_art() === ['url' => 'https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/art/reign-of-the-black-empire.webp', 'width' => 520, 'height' => 320], 'The newest art is the preloaded image');
 $plain = HS_Expansions_Render::card(['slug' => 'cataclysm', 'name' => '<b>Катаклизм</b>', 'kind' => 'unknown', 'date' => 'x', 'art' => [1, 1], 'logo' => [1, 1]], 'javascript:alert(1)', false);
-$risky = HS_Expansions_Render::card(['slug' => 'cataclysm', 'name' => 'x', 'kind' => 'expansion', 'date' => '2026-03-17', 'art' => [1, 1], 'logo' => [1, 1], 'extra' => ['name' => '<script>x</script>', 'kind' => 'mini', 'date' => '2026-05-05" onclick="x', 'post' => 'p', 'logo' => [1, 1]]], '', false, 'javascript:alert(1)');
+$risky = HS_Expansions_Render::card(['slug' => 'cataclysm', 'name' => 'x', 'kind' => 'expansion', 'date' => '2026-03-17', 'art' => [1, 1], 'logo' => [1, 1], 'extra' => ['name' => '<script>x</script>', 'kind' => 'mini', 'date' => '2026-05-05" onclick="x', 'tag' => 'p', 'logo' => [1, 1]]], '', false, 'javascript:alert(1)');
 check(str_contains($risky, '&lt;script&gt;x&lt;/script&gt;') && str_contains($risky, 'datetime="2026-05-05&quot; onclick=&quot;x"') && str_contains($risky, '<a class="hs-exp-mini" href="">') && !str_contains($risky, '<script>'), 'Mini-card name, day and link are escaped');
 check(str_contains($plain, 'alt="&lt;b&gt;Катаклизм&lt;/b&gt;"') && str_contains($plain, '<a class="hs-exp-card__in" href="">') && !str_contains($plain, 'javascript'), 'Names are escaped and an unsafe link is emptied');
 
@@ -245,7 +231,7 @@ try { HS_Expansions_Page::prepare(); check(false, 'Redirect expected'); } catch 
 $_SERVER['REQUEST_URI'] = '/expansions/';
 $_SERVER['QUERY_STRING'] = '';
 HS_Expansions_Page::prepare();
-check($GLOBALS['status'] === 200 && substr_count(HS_Expansions_Page::body(), '<li class="hs-exp-card') === 39 && substr_count(HS_Expansions_Page::body(), '<a class="hs-exp-mini"') === 1, 'The page is built with status 200, with tag and post links');
+check($GLOBALS['status'] === 200 && substr_count(HS_Expansions_Page::body(), '<li class="hs-exp-card') === 39 && substr_count(HS_Expansions_Page::body(), '<a class="hs-exp-mini"') === 1, 'The page is built with status 200, with the tag links of cards and mini-cards');
 check(HS_Expansions_Page::template('/theme/index.php') === $base . 'template.php', 'Own template');
 check(HS_Expansions_Page::body_class(['home', 'blog', 'x']) === ['x', 'hs-expansions-page'], 'Body class of the page');
 check(HS_Expansions_Page::native_lazyload(false) === true && HS_Expansions_Page::above_the_fold(true) === false, "Native lazy loading, no WP Rocket image pass");
@@ -295,21 +281,10 @@ HS_Expansions_Page::tag_deleted(1966, 1, new WP_Term(1966, 'kolody-ungoro'));
 HS_Expansions_Page::tag_deleted(1, 1, null);
 check(count($GLOBALS['purged']) === 1, 'Deleting a set tag purges, other deletions do not');
 $GLOBALS['purged'] = [];
-$allCards = new WP_Post(7, 'vse-karty-tron-prilivov');
-$renamed = new WP_Post(7, 'tron-prilivov-karty');
-HS_Expansions_Page::post_saved(7, $allCards, true, $allCards);
-check(count($GLOBALS['purged']) === 1, 'Saving an «all cards» post purges the page');
-HS_Expansions_Page::post_saved(7, $renamed, true, $allCards);
-HS_Expansions_Page::post_saved(7, $allCards, true, $renamed);
-check(count($GLOBALS['purged']) === 3, 'Renaming it away or back purges too');
-HS_Expansions_Page::post_saved(7, $allCards, false, null);
-check(count($GLOBALS['purged']) === 4, 'Creating it already published (REST, WP-CLI, import) purges');
-HS_Expansions_Page::post_saved(8, new WP_Post(8, 'kakaya-to-statya'), true, new WP_Post(8, 'kakaya-to-statya'));
-HS_Expansions_Page::post_saved(9, new WP_Post(9, 'vse-karty-tron-prilivov', 'page'), false, null);
-HS_Expansions_Page::post_deleted(8, new WP_Post(8, 'kakaya-to-statya'));
-check(count($GLOBALS['purged']) === 4, 'Other posts and pages leave the page cached');
-HS_Expansions_Page::post_deleted(7, $allCards);
-check(count($GLOBALS['purged']) === 5, 'Deleting an «all cards» post purges');
+HS_Expansions_Page::tag_counted(100000 + 4528, 'post_tag');
+check(count($GLOBALS['purged']) === 1, 'A mini-set tag gaining or losing posts purges too');
+HS_Expansions_Page::tag_deleted(4518, 1, new WP_Term(4518, 'tron-prilivov'));
+check(count($GLOBALS['purged']) === 2, 'Deleting a mini-set tag purges');
 
 // ---------- SEO ----------
 check(HS_Expansions_Seo::title('x') === 'Все дополнения Hearthstone по годам — даты выхода | Манакост', 'Title');
