@@ -85,6 +85,15 @@ try {
       body: JSON.stringify({ attachment_id: fixture.separator }),
     });
     check(anonymous.status === 401, 'Anonymous REST add is 401');
+    // A malformed `url` (an array) is a 400, never a PHP fatal: validation runs before esc_url_raw().
+    const arrayGet = await fetch(`${base}/wp-json/spqi/v1/sections?url[]=x`);
+    check(arrayGet.status === 400, `Array url on GET /sections is 400 (${arrayGet.status})`);
+    const arrayPost = await fetch(`${base}/wp-json/spqi/v1/sections/misc/items`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'url%5B%5D=x&attachment_id%5B%5D=1',
+    });
+    check(arrayPost.status === 400, `Array url on POST /items is 400 (${arrayPost.status})`);
 
     // ---------- Administrator in the lightbox ----------
     const admin = await newPage(1440, 900);
@@ -241,6 +250,21 @@ try {
     check(JSON.stringify(await tileIds()) === JSON.stringify([fixture.extra, fixture.art, fixture.placeholder]), 'Saved order survives the reload');
     check(await s.locator('#spqi-description').inputValue() === 'Широкие баннеры для начала статьи.', 'Description saved');
     await s.screenshot({ path: `${shots}/settings-custom-1440.png`, fullPage: true });
+
+    // An image added from an article while this page is open survives the page's save (no stale overwrite).
+    const addedMeanwhile = await s.evaluate(async id => {
+      const nonce = await (await fetch('/wp-admin/admin-ajax.php?action=rest-nonce', { credentials: 'same-origin' })).text();
+      const response = await fetch('/wp-json/spqi/v1/sections/sbanners001/items', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': nonce.trim() }, body: JSON.stringify({ attachment_id: id }) });
+      return response.status;
+    }, fixture.separator);
+    check(addedMeanwhile === 200 || addedMeanwhile === 201, `Added from elsewhere while the page is open (${addedMeanwhile})`);
+    await s.locator('.spqi-savebar .spqi-button').click();
+    await s.locator('.notice-warning', { hasText: 'добавили изображения' }).waitFor();
+    check(JSON.stringify(await tileIds()) === JSON.stringify([fixture.extra, fixture.art, fixture.placeholder, fixture.separator]), 'A stale save keeps the image added meanwhile, at the end');
+    await s.locator(`#spqi-list .spqi-tile[data-id="${fixture.separator}"] .spqi-tile__remove`).click();
+    await s.locator('.spqi-savebar .spqi-button').click();
+    await s.locator('.notice-success', { hasText: 'Изменения сохранены.' }).waitFor();
+    check(JSON.stringify(await tileIds()) === JSON.stringify([fixture.extra, fixture.art, fixture.placeholder]), 'Removing it on the page still removes it');
 
     // Create, rename, reorder and delete a section.
     await s.locator('#spqi-new-section').fill('Обложки');

@@ -255,6 +255,46 @@ try {
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
 
+  // A close request the page may no longer cancel (Chrome's second Escape, the Android back gesture)
+  // while an extension owns the keys still closes the viewer properly: the article image comes back
+  // and the page scrolls again.
+  await first.click();
+  await dialog.getByText('1 из 2').waitFor();
+  await page.evaluate(() => {
+    const tools = document.querySelector('.hs-lightbox__tools');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'extension-tool';
+    button.textContent = 'Инструмент';
+    tools.append(button);
+    tools.setAttribute('data-hs-lightbox-own-keys', '');
+    document.addEventListener('hs-lightbox:cancel', () => { window.lightboxCancels = (window.lightboxCancels || 0) + 1; }, { once: true });
+    button.focus();
+  });
+  await page.keyboard.press('Escape');
+  assert.equal(await dialog.isVisible(), true, 'the first close request goes to the extension');
+  assert.equal(await page.evaluate(() => window.lightboxCancels), 1, 'the extension hears the close request');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  const afterForcedClose = await page.evaluate(() => ({
+    open: document.querySelector('.hs-lightbox__tools').closest('dialog').open,
+    flag: document.documentElement.dataset.hsLightboxOpen || null,
+    hidden: [...document.querySelectorAll('img')].filter(img => !img.closest('dialog')).some(img => getComputedStyle(img).visibility === 'hidden'),
+  }));
+  if (afterForcedClose.open) {
+    await dialog.getByRole('button', { name: 'Закрыть' }).click();
+    await dialog.waitFor({ state: 'hidden' });
+  } else {
+    assert.equal(afterForcedClose.flag, null, 'a browser-closed viewer releases the page scroll');
+    assert.equal(afterForcedClose.hidden, false, 'a browser-closed viewer shows the article image again');
+  }
+  await page.evaluate(() => {
+    const tools = document.querySelector('.hs-lightbox__tools');
+    tools.removeAttribute('data-hs-lightbox-own-keys');
+    document.querySelector('#extension-tool')?.remove();
+  });
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.hsLightboxOpen || null), null, 'nothing holds the page after closing');
+
   await page.evaluate(() => window.addCommentImage());
   await page.getByRole('link', { name: 'Открыть изображение к комментарию' }).click();
   await dialog.waitFor({ state: 'visible' });

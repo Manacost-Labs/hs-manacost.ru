@@ -250,9 +250,19 @@
       if (event.target === nodes.stage) closeDialog();
     });
     element.addEventListener('cancel', event => {
+      // A tool with its own keys (an open list) takes the first close request (Escape, Android back) and
+      // closes itself. A repeated request the browser marks non-cancelable closes the viewer as usual.
+      if (event.cancelable && document.activeElement?.closest?.('[data-hs-lightbox-own-keys]')) {
+        event.preventDefault();
+        announce('cancel', { tools: dialogNodes.tools });
+        return;
+      }
       event.preventDefault();
-      if (document.activeElement?.closest?.('[data-hs-lightbox-own-keys]')) return;
       closeDialog();
+    });
+    // Whatever closed the dialog (closeDialog() or the browser itself), the page comes back.
+    element.addEventListener('close', () => {
+      if (!element.open) restorePage();
     });
     element.addEventListener('click', event => {
       if (event.target === element) closeDialog();
@@ -406,6 +416,8 @@
   }
 
   function restorePage() {
+    // Safe twice: closeDialog() restores at once, the dialog's `close` event follows.
+    if (documentRoot.dataset.hsLightboxOpen !== 'true') return;
     markOriginal(null);
     announce('close', { tools: dialogNodes.tools });
     delete documentRoot.dataset.hsLightboxOpen;

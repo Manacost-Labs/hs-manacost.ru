@@ -4891,7 +4891,7 @@
         "resolved": true,
         "api": "register_rest_route",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-rest.php",
-        "line": 80
+        "line": 84
       },
       {
         "name": "svl/v1/unlock",
@@ -5364,21 +5364,21 @@
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-admin.php",
-        "line": 174
+        "line": 175
       },
       {
         "name": "@constant:SPQI_Store::CAPABILITY",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-admin.php",
-        "line": 375
+        "line": 377
       },
       {
         "name": "@constant:SPQI_Store::CAPABILITY",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-admin.php",
-        "line": 398
+        "line": 407
       },
       {
         "name": "@constant:SPQI_Store::CAPABILITY",

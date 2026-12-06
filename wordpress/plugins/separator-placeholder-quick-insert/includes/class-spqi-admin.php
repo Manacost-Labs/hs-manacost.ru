@@ -140,6 +140,7 @@ class SPQI_Admin {
 		}
 		$messages = array(
 			'saved'       => array( 'success', __( 'Изменения сохранены.', 'spqi' ) ),
+			'merged'      => array( 'warning', __( 'Изменения сохранены. Пока страница была открыта, в секцию добавили изображения (например, из статьи) — они сохранены в конце списка.', 'spqi' ) ),
 			'created'     => array( 'success', __( 'Секция добавлена. Теперь добавьте в неё изображения.', 'spqi' ) ),
 			'renamed'     => array( 'success', __( 'Секция переименована.', 'spqi' ) ),
 			'moved'       => array( 'success', __( 'Порядок секций изменён.', 'spqi' ) ),
@@ -255,6 +256,7 @@ class SPQI_Admin {
 						<?php wp_nonce_field( 'spqi_save_' . $tab ); ?>
 						<input type="hidden" name="action" value="spqi_save">
 						<input type="hidden" name="tab" value="<?php echo esc_attr( $tab ); ?>">
+						<input type="hidden" name="base_ids" value="<?php echo esc_attr( implode( ',', SPQI_Store::get_ids( $tab ) ) ); ?>">
 
 						<div class="spqi-field">
 							<label class="spqi-field__label" for="spqi-description"><?php esc_html_e( 'Подсказка для редактора', 'spqi' ); ?></label>
@@ -385,12 +387,19 @@ class SPQI_Admin {
 		if ( isset( $_POST['ids'] ) && is_array( $_POST['ids'] ) ) {
 			$ids = array_map( 'absint', wp_unslash( $_POST['ids'] ) );
 		}
-		SPQI_Store::set_ids( $tab, $ids );
+		// The list this page started from. Images added meanwhile elsewhere (the article lightbox, another
+		// tab) are not in this form: keep them at the end instead of silently dropping them.
+		$base = array();
+		if ( isset( $_POST['base_ids'] ) && is_string( $_POST['base_ids'] ) ) {
+			$base = array_filter( array_map( 'absint', explode( ',', sanitize_text_field( wp_unslash( $_POST['base_ids'] ) ) ) ) );
+		}
+		$added = isset( $_POST['base_ids'] ) ? array_values( array_diff( SPQI_Store::get_ids( $tab ), $base, $ids ) ) : array();
+		SPQI_Store::set_ids( $tab, array_merge( $ids, $added ) );
 
 		$desc = isset( $_POST['description'] ) ? sanitize_textarea_field( wp_unslash( $_POST['description'] ) ) : '';
 		SPQI_Store::set_description( $tab, $desc );
 
-		$this->back( $tab, 'saved' );
+		$this->back( $tab, array() === $added ? 'saved' : 'merged' );
 	}
 
 	/** Create, rename, move or delete a custom section. */

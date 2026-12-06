@@ -275,6 +275,11 @@
     ui.root.hidden = !current;
   });
 
+  // A close request (Escape, the Android back gesture) while the list is open closes the list first.
+  document.addEventListener('hs-lightbox:cancel', () => {
+    if (isOpen()) closePanel(true);
+  });
+
   document.addEventListener('hs-lightbox:close', () => {
     closePanel(false);
     current = null;

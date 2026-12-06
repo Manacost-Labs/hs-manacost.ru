@@ -66,11 +66,15 @@ class SPQI_REST {
 						'type'              => 'integer',
 						'minimum'           => 0,
 						'default'           => 0,
+						// A custom sanitizer turns off the core type check, and parameters are sanitized
+						// before permission_callback: validate first, or `url[]=x` reaches esc_url_raw().
+						'validate_callback' => 'rest_validate_request_arg',
 						'sanitize_callback' => 'absint',
 					),
 					'url'           => array(
 						'type'              => 'string',
 						'default'           => '',
+						'validate_callback' => 'rest_validate_request_arg',
 						'sanitize_callback' => 'esc_url_raw',
 					),
 				),
@@ -94,11 +98,15 @@ class SPQI_REST {
 						'type'              => 'integer',
 						'minimum'           => 0,
 						'default'           => 0,
+						// A custom sanitizer turns off the core type check, and parameters are sanitized
+						// before permission_callback: validate first, or `url[]=x` reaches esc_url_raw().
+						'validate_callback' => 'rest_validate_request_arg',
 						'sanitize_callback' => 'absint',
 					),
 					'url'           => array(
 						'type'              => 'string',
 						'default'           => '',
+						'validate_callback' => 'rest_validate_request_arg',
 						'sanitize_callback' => 'esc_url_raw',
 					),
 				),
