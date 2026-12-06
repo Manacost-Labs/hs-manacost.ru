@@ -83,7 +83,6 @@
   let closing = false;
   let closeTimer = 0;
   let imageMotion = null;
-  let ghost = null;
   const preloadedSources = new Set();
 
   function safeUrl(value) {
@@ -381,11 +380,11 @@
     return animation;
   }
 
-  function removeGhost() {
-    if (!ghost) return;
-    ghost.getAnimations().forEach(animation => animation.cancel());
-    ghost.remove();
-    ghost = null;
+  function removeGhosts() {
+    dialogNodes.figure.querySelectorAll('.hs-lightbox__ghost').forEach(copy => {
+      copy.getAnimations().forEach(animation => animation.cancel());
+      copy.remove();
+    });
   }
 
   function resetMotion() {
@@ -394,7 +393,7 @@
     window.clearTimeout(closeTimer);
     imageMotion?.animation.cancel();
     imageMotion = null;
-    removeGhost();
+    removeGhosts();
     dialog.classList.remove('is-visible');
   }
 
@@ -425,9 +424,9 @@
   }
 
   // The outgoing picture stays where it was, out of the layout, and fades away while the next one comes in.
+  // An earlier copy still fading (quick presses, or closing meanwhile) finishes its own fade.
   function crossfadeOut(direction) {
     const image = dialogNodes.image;
-    removeGhost();
     if (prefersReducedMotion() || !image.classList.contains('is-ready')) return;
     const box = image.getBoundingClientRect();
     const frame = dialogNodes.figure.getBoundingClientRect();
@@ -446,13 +445,10 @@
       height: `${box.height}px`,
     });
     dialogNodes.figure.append(copy);
-    ghost = copy;
     animate(copy, [
       { opacity: 1, transform: 'none' },
       { opacity: 0, transform: `translateX(${-direction * motion.shift}px)` },
-    ], { duration: motion.swap, fill: 'forwards' }).finished.then(() => {
-      if (ghost === copy) removeGhost();
-    }, () => {});
+    ], { duration: motion.swap, fill: 'forwards' }).finished.then(() => copy.remove(), () => {});
   }
 
   function revealImage(item, mode, direction, state) {
@@ -508,8 +504,13 @@
       dialogNodes.error.hidden = false;
       dialogNodes.error.textContent = messages.error;
     };
-    // The mode is set before the source, so only one request starts.
-    setCorsMode(image, corsModeOf(item.image));
+    // A new mode with the previous picture still in src would fetch that picture again in the new
+    // mode (and replace its cached copy): the old source goes first, so only the next picture loads.
+    const corsMode = corsModeOf(item.image);
+    if (corsModeOf(image) !== corsMode) {
+      image.removeAttribute('src');
+      setCorsMode(image, corsMode);
+    }
     image.src = item.source;
     if (image.complete && image.naturalWidth > 0) image.onload();
     announce('show', { image: item.image, source: item.source, alt: item.alt, tools: dialogNodes.tools });
@@ -623,24 +624,20 @@
   }
 
   // The shown picture flies back onto its page copy; a copy now off-screen or hidden gets a short fade instead.
+  // It leaves from where it is now, so closing during the opening zoom or a slide turns back without a jump.
   function playCloseMotion() {
     const image = dialogNodes.image;
-    removeGhost();
     if (dialog.classList.contains('is-pair') || !image.classList.contains('is-ready')) return null;
-    // Closed while still opening: the same zoom plays back from where it is.
-    if (imageMotion?.kind === 'open' && imageMotion.animation.playState === 'running') {
-      imageMotion.animation.effect.updateTiming({ fill: 'both' });
-      imageMotion.animation.reverse();
-      return imageMotion.animation;
-    }
+    const now = getComputedStyle(image);
+    const from = { transform: now.transform, opacity: Number(now.opacity) };
     imageMotion?.animation.cancel();
     imageMotion = null;
     const target = shownOriginal?.isConnected ? shownOriginal.getBoundingClientRect() : null;
     const box = image.getBoundingClientRect();
     const transform = target && isOnScreen(target) ? flipTransform(target, box) : '';
     const keyframes = transform
-      ? [{ transform: 'none' }, { transform }]
-      : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.94)' }];
+      ? [from, { transform, opacity: 1 }]
+      : [from, { opacity: 0, transform: 'scale(0.94)' }];
     return playImage(keyframes, { duration: transform ? motion.close : motion.fade, fill: 'forwards' }, 'close');
   }
 
@@ -659,7 +656,7 @@
     const animation = playCloseMotion();
     animation?.finished.then(done, () => {});
     // Also by timer: a hidden tab does not run animation frames.
-    closeTimer = window.setTimeout(done, (animation ? motion.close : motion.fade) + 80);
+    closeTimer = window.setTimeout(done, (animation ? Number(animation.effect.getTiming().duration) || motion.close : motion.fade) + 80);
   }
 
   function interceptActivation(event) {

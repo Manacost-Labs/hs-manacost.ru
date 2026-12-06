@@ -52,9 +52,9 @@ img[data-hs-lightbox-shown="true"] {
   display: none;
 }
 
-/* The page stays in view, dimmed and softly blurred, so the picture and its white caption read clearly. */
+/* Gentle dimming with a soft blur: the page stays in view; the caption carries its own dark halo. */
 .hs-lightbox::backdrop {
-  background: rgba(10, 18, 24, 0.62);
+  background: rgba(10, 18, 24, 0.48);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   opacity: 0;
@@ -374,7 +374,7 @@ img[data-hs-lightbox-shown="true"] {
   display: none;
 }
 
-/* Pair mode is a comparison: the page behind is dimmed and blurred so it does not compete with the cards. Gallery mode keeps its lighter dimming. */
+/* Pair mode is a comparison: the page behind is dimmed and blurred more so it does not compete with the cards. Gallery mode keeps its lighter dimming (0.48). */
 .hs-lightbox.is-pair::backdrop {
   background: rgba(8, 14, 18, 0.55);
   -webkit-backdrop-filter: blur(14px);
@@ -562,6 +562,25 @@ img[data-hs-lightbox-shown="true"] {
   .hs-lightbox__caption {
     max-height: 80px;
     margin-block-start: 6px;
+  }
+}
+
+/*
+ * Phones and reduced transparency: the same dimming without the blur. A full-screen blur over an
+ * animated GIF repaints on every GIF frame, which phones pay for in battery and jank.
+ */
+@media (max-width: 600px), (prefers-reduced-transparency: reduce) {
+  .hs-lightbox::backdrop,
+  .hs-lightbox.is-pair::backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* Over unblurred page text the counter sits on the same flat navy as the buttons beside it. */
+  .hs-lightbox__counter {
+    padding-inline: 10px;
+    border-radius: var(--hs-lightbox-radius);
+    background: var(--hs-lightbox-control);
   }
 }
 

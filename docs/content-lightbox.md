@@ -35,7 +35,11 @@ The viewer matches the article image frame (`hs-article-image-frame`): a page
 picture marked `.hs-img-full` keeps its 6px corners in the viewer with a soft
 deep shadow; cut-out art stays square and shadowless. The caption is written
 like the caption over article pictures: site font, bold white with a dark halo,
-no box. The page behind is dimmed and softly blurred (6px).
+no box; the halo, not heavy dimming, keeps it readable. The page behind gets
+gentle dimming (`rgba(10,18,24,.48)`) and a soft 6px blur; pair mode dims more
+(0.55, 14px blur). Phones (≤600px) and `prefers-reduced-transparency: reduce`
+keep the dimming without the blur, because a full-screen blur over an animated
+GIF repaints on every GIF frame.
 
 ## Motion
 
@@ -47,9 +51,14 @@ no box. The page behind is dimmed and softly blurred (6px).
 - Closing (Escape, Close, backdrop) plays the zoom back onto the page copy,
   which reappears only when the picture lands; focus then returns to the opener.
   A page copy that is now off-screen or hidden gets a short fade and slight
-  scale-down instead. Closing during the opening zoom reverses it.
+  scale-down instead. The flight back starts from the picture's current
+  transform, so closing during the opening zoom or a slide turns back without a
+  jump. A second close request while closing, arrow keys while closing and a
+  decode that finishes after closing change nothing.
 - Previous/next crossfades with a 24px slide (200 ms). The outgoing picture is
-  an out-of-flow copy, so nothing in the dialog changes size or place.
+  an out-of-flow copy, so nothing in the dialog changes size or place; a copy
+  still fading when another key is pressed or the viewer closes finishes its
+  own fade.
 - Only `transform` and `opacity` animate; `will-change` is set only while a
   picture moves. With `prefers-reduced-motion: reduce` the viewer appears,
   changes and closes at once.
@@ -61,8 +70,10 @@ in CORS mode, and the browser reuses that copy only for a request in the same
 mode. The viewer, the neighbour preloads and pair images therefore copy the
 attribute as it is when shown, so a 20–50 MB GIF is not downloaded twice; a
 picture whose attribute was dropped after a failed CORS load is requested
-without it. A linked full-size file on a host without CORS that fails in CORS
-mode loads once more as a plain image.
+without it. When the mode changes between gallery pictures, the viewer drops the
+previous source before switching the mode, so the picture it leaves is not
+fetched again in the other mode. A linked full-size file on a host without CORS
+that fails in CORS mode loads once more as a plain image.
 
 ## Performance and compatibility
 
