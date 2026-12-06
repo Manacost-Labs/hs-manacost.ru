@@ -969,6 +969,7 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 	position: relative;
 	margin: 6px 0 0;
 	padding: 0 34px 26px 40px;
+	touch-action: pan-y;
 }
 
 #hs-arena-class-tiers .hs-act-plot--trend {

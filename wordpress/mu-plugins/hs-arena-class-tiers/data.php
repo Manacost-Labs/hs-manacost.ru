@@ -76,7 +76,8 @@ final class HS_Arena_Class_Tiers_Data {
 		if ( self::SOURCE !== ( $body['meta']['source_id'] ?? null ) ) {
 			return null;
 		}
-		$fetched = strtotime( (string) ( $body['meta']['fetched_at'] ?? '' ) );
+		// An ISO time only: an epoch number would be read as a year by strtotime().
+		$fetched = is_string( $body['meta']['fetched_at'] ?? null ) ? strtotime( $body['meta']['fetched_at'] ) : false;
 		if ( false === $fetched || $fetched <= 0 ) {
 			return null;
 		}
@@ -106,7 +107,7 @@ final class HS_Arena_Class_Tiers_Data {
 			return null;
 		}
 		foreach ( $row as $index => $value ) {
-			if ( ! is_int( $value ) && ! is_float( $value ) ) {
+			if ( ( ! is_int( $value ) && ! is_float( $value ) ) || ! is_finite( (float) $value ) ) {
 				return null;
 			}
 			if ( ( 3 === $index && $value < 0 ) || ( 3 !== $index && ( $value < 0 || $value > 100 ) ) ) {
@@ -177,7 +178,7 @@ final class HS_Arena_Class_Tiers_Data {
 			}
 			return null;
 		}
-		$name = strtolower( str_replace( array( ' ', '_' ), '', (string) ( $row['class'] ?? '' ) ) );
+		$name = is_string( $row['class'] ?? null ) ? strtolower( str_replace( array( ' ', '_' ), '', $row['class'] ) ) : '';
 		return isset( self::CLASSES[ $name ] ) ? $name : null;
 	}
 
@@ -222,14 +223,14 @@ final class HS_Arena_Class_Tiers_Data {
 	 * @return array{version: string, at: int, url: string}|null
 	 */
 	private static function patch( array $row, array $hosts ): ?array {
-		$version = (string) ( $row['display_version'] ?? $row['version'] ?? '' );
-		$at      = strtotime( (string) ( $row['official_published_at'] ?? $row['published_at'] ?? '' ) );
+		$version = self::text( $row['display_version'] ?? $row['version'] ?? null );
+		$at      = strtotime( self::text( $row['official_published_at'] ?? $row['published_at'] ?? null ) );
 		if ( 1 !== preg_match( '/^(\d{1,3})\.(\d{1,3})(?:\.(\d{1,3}))?(?:\.\d{1,9})?$/D', $version, $parts ) || false === $at || $at <= 0 ) {
 			return null;
 		}
 		// 37.0.0.254477 is patch 37.0: the build number and a zero third part are not shown.
 		$version = $parts[1] . '.' . $parts[2] . ( isset( $parts[3] ) && '0' !== $parts[3] ? '.' . $parts[3] : '' );
-		$url     = (string) ( $row['source_url'] ?? '' );
+		$url     = self::text( $row['source_url'] ?? null );
 		$link    = wp_parse_url( $url );
 		$ours    = is_array( $link ) && 'https' === ( $link['scheme'] ?? '' ) && in_array( $link['host'] ?? '', $hosts, true ) && 1 === preg_match( '#^/[a-z0-9-]+/$#D', (string) ( $link['path'] ?? '' ) ) && ! isset( $link['query'] );
 		return array(
@@ -237,5 +238,14 @@ final class HS_Arena_Class_Tiers_Data {
 			'at'      => $at,
 			'url'     => $ours ? $url : '',
 		);
+	}
+
+	/**
+	 * A string value, or an empty string for anything else.
+	 *
+	 * @param mixed $value Raw value.
+	 */
+	private static function text( $value ): string {
+		return is_string( $value ) ? $value : '';
 	}
 }

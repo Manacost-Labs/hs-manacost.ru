@@ -204,10 +204,12 @@ final class HS_Arena_Class_Tiers_Charts {
 			if ( array() === $points ) {
 				continue;
 			}
-			$state  = $key === $active ? ' is-active' : '';
-			$lines .= '<polyline class="hs-act-line' . $state . '" data-class="' . esc_attr( $key ) . '" points="' . esc_attr( self::points( $points ) ) . '"/>';
-			$last   = end( $points );
-			$ends  .= '<span class="hs-act-end' . $state . '" data-class="' . esc_attr( $key ) . '" style="left:' . self::coord( $last[0] ) . '%;top:' . self::coord( $last[1] ) . '%"><i></i>' . self::crest( $key, 20 ) . '</span>';
+			$state = $key === $active ? ' is-active' : '';
+			$line  = '<polyline class="hs-act-line' . $state . '" data-class="' . esc_attr( $key ) . '" points="' . esc_attr( self::points( $points ) ) . '"/>';
+			// The coloured line is drawn last, above the grey ones.
+			$lines = $key === $active ? $lines . $line : $line . $lines;
+			$last  = end( $points );
+			$ends .= '<span class="hs-act-end' . $state . '" data-class="' . esc_attr( $key ) . '" style="left:' . self::coord( $last[0] ) . '%;top:' . self::coord( $last[1] ) . '%"><i></i>' . self::crest( $key, 20 ) . '</span>';
 		}
 		return '<div class="hs-act-plot hs-act-plot--trend" data-metric="' . esc_attr( $metric ) . '" data-min="' . esc_attr( (string) $domain[0] ) . '" data-max="' . esc_attr( (string) $domain[1] ) . '"' . ( $hidden ? ' hidden' : '' ) . '>'
 			. '<svg class="hs-act-plot__grid" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">' . $grid . $marks[0] . $lines . '</svg>'

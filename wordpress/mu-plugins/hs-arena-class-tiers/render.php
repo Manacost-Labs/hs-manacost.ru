@@ -60,15 +60,17 @@ final class HS_Arena_Class_Tiers_Render {
 	}
 
 	/**
-	 * Change of a figure since the day before, when both days have the class.
+	 * Change of a figure since the day before, when the last two stored days are neighbours and both have the class.
 	 *
 	 * @param array<string, array<string, list<float>>> $history Days, oldest first.
 	 * @param string                                    $key     Class.
 	 * @param int                                       $index   Figure index.
 	 */
 	public static function delta( array $history, string $key, int $index ): ?float {
-		$days = array_slice( $history, -2 );
-		if ( 2 !== count( $days ) ) {
+		$days = array_slice( $history, -2, null, true );
+		$keys = array_keys( $days );
+		// After a gap the two last days are not neighbours: no change rather than a several-day one.
+		if ( 2 !== count( $keys ) || gmdate( 'Y-m-d', (int) strtotime( $keys[1] . ' 00:00:00 UTC' ) - DAY_IN_SECONDS ) !== $keys[0] ) {
 			return null;
 		}
 		$days = array_values( $days );

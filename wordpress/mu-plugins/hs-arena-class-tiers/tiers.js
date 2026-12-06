@@ -158,7 +158,7 @@
 			}
 		});
 
-		frame.addEventListener('pointermove', function (event) {
+		function pick(event) {
 			var panel = plot();
 			if (!panel) {
 				return;
@@ -170,10 +170,16 @@
 			var fraction = Math.min(100, Math.max(0, (event.clientX - plotBox.left) / plotBox.width * 100));
 			state.day = nearest(fraction);
 			render();
-		});
+		}
 
-		frame.addEventListener('pointerleave', function () {
-			if (document.activeElement !== frame) {
+		// A tap sends no pointermove: pointerdown picks the day under the finger.
+		frame.addEventListener('pointermove', pick);
+		frame.addEventListener('pointerdown', pick);
+
+		// A finger "leaves" right after the tap, before the chart gets focus: only the mouse hides the readout
+		// by leaving; a tapped day stays until a tap elsewhere (blur) or Escape.
+		frame.addEventListener('pointerleave', function (event) {
+			if (event.pointerType === 'mouse' && document.activeElement !== frame) {
 				state.day = -1;
 				render();
 			}

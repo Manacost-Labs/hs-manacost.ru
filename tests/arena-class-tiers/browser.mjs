@@ -90,6 +90,20 @@ await page.keyboard.press('Escape');
 check(!(await tip.isVisible()), 'Escape hides the readout');
 await page.locator('#hs-act-trend').screenshot({ path: `${shots}/trend-1440.png` });
 
+// Touch: a tap picks the day under the finger, not always the last one.
+const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+await phone.route(url => !url.href.startsWith(base) && !url.href.startsWith('data:'), route => { report.external.push(route.request().url()); return route.abort(); });
+const touch = await phone.newPage();
+touch.on('pageerror', e => report.errors.push(e.message));
+await touch.goto(`${base}${path}`);
+const touchPlot = await touch.locator('.hs-act-plot--trend:not([hidden])').boundingBox();
+await touch.locator('#hs-act-trend').scrollIntoViewIfNeeded();
+const touchBox = await touch.locator('.hs-act-plot--trend:not([hidden])').boundingBox();
+await touch.touchscreen.tap(touchBox.x + 2, touchBox.y + touchBox.height / 2);
+await touch.locator('.hs-act-tip').waitFor({ state: 'visible' });
+check(touchPlot && (await touch.locator('.hs-act-tip').textContent()).startsWith('3 декабря'), 'A tap on the left edge shows the first day');
+await phone.close();
+
 // Table.
 const order = () => page.locator('.hs-act-table[data-sortable] tbody tr').evaluateAll(rows => rows.map(row => row.dataset.class));
 check((await order())[0] === 'deathknight', 'Table sorted by win rate');

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 define('ABSPATH', '/');
 define('MINUTE_IN_SECONDS', 60);
+define('HOUR_IN_SECONDS', 3600);
 define('DAY_IN_SECONDS', 86400);
 
 $options = [];
@@ -144,6 +145,22 @@ for ($i = 0; $i < 130; $i++) {
     $long = HS_Arena_Class_Tiers_Sync::record($long, ['mage' => [50.0, 1.0, 1.0, 10.0]], strtotime('2026-01-01T12:00:00Z') + $i * 86400);
 }
 check(count($long) === 120 && array_key_first($long) === '2026-01-11', 'Only the last 120 days are kept');
+$unordered = HS_Arena_Class_Tiers_Sync::record(['2026-12-05' => ['mage' => [50.0, 1.0, 1.0, 10.0]]], ['mage' => [51.0, 1.0, 1.0, 10.0]], strtotime('2026-12-03T12:00:00Z'));
+check(array_keys($unordered) === ['2026-12-03', '2026-12-05'], 'An earlier day put in later (seeding) keeps the days in order');
+check(HS_Arena_Class_Tiers_Data::stored_row([NAN, 2, 3, 4]) === null && HS_Arena_Class_Tiers_Data::stored_row([1, 2, 3, INF]) === null, 'NaN and infinity are refused in stored rows');
+$epoch = $classes_body;
+$epoch['meta']['fetched_at'] = 1733418005;
+check(HS_Arena_Class_Tiers_Data::normalize($epoch) === null, 'An epoch number is not read as a date (it would be the year 8005)');
+$arrays = $classes_body;
+$arrays['data'][] = ['class' => ['Mage'], 'win_rate' => 50.0, 'pick_rate' => 1.0, 'pct_7_plus' => 1.0, 'num_drafts' => 10];
+$arrays_patches = $patches_body;
+$arrays_patches['patches'][0]['display_version'] = ['37.0.2'];
+$arrays_patches['patches'][1]['source_url'] = ['https://hs-manacost.ru/x/'];
+set_error_handler(static function (int $level, string $message): bool { throw new RuntimeException('PHP notice: ' . $message); });
+check(count(HS_Arena_Class_Tiers_Data::normalize($arrays)['classes']) === 11, 'A non-string class name is skipped without a notice');
+$arrays_read = HS_Arena_Class_Tiers_Data::patches($arrays_patches, ['hs-manacost.ru']);
+restore_error_handler();
+check(array_column($arrays_read, 'version')[0] === '37.0' && $arrays_read[0]['url'] === '', 'Non-string patch fields are skipped without a notice');
 
 // ---------- Hourly job ----------
 reset_state();
@@ -164,9 +181,35 @@ $GLOBALS['calls'] = [];
 $stats = HS_Arena_Class_Tiers_Sync::run();
 check($stats['changed'] === false && $GLOBALS['purged'] === [] && count($GLOBALS['calls']) === 1, 'Same reading: no purge and no patch request');
 
+foreach ([
+    'future' => gmdate('c', time() + 2 * HOUR_IN_SECONDS),
+    'older' => '2026-12-05T06:00:00+00:00',
+] as $code => $time) {
+    $odd_time = $classes_body;
+    $odd_time['meta']['fetched_at'] = $time;
+    $odd_time['data'][0]['win_rate'] = 12.0;
+    $GLOBALS['api'] = $answers($odd_time, $patches_body);
+    $GLOBALS['purged'] = [];
+    $stats = HS_Arena_Class_Tiers_Sync::run();
+    $kept = HS_Arena_Class_Tiers_Sync::stored();
+    check($stats['error'] === $code && $stats['changed'] === false && $kept['classes']['deathknight'][0] === 52.32 && array_keys($kept['history']) === ['2026-12-03', '2026-12-04', '2026-12-05'] && $kept['history']['2026-12-05']['deathknight'][0] === 52.32 && $GLOBALS['purged'] === [], 'A reading from the ' . $code . ' changes nothing');
+}
+
+// Patches are read again until the first answer, even without a new reading.
+$saved = $GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION];
+$GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION]['patches'] = [];
+$GLOBALS['api'] = $answers($classes_body);
+$stats = HS_Arena_Class_Tiers_Sync::run();
+check($stats['changed'] === false && HS_Arena_Class_Tiers_Sync::stored()['patches'] === [], 'A failed patch read leaves no patches');
+$GLOBALS['api'] = $answers($classes_body, $patches_body);
+$GLOBALS['calls'] = [];
+$stats = HS_Arena_Class_Tiers_Sync::run();
+check($stats['changed'] === true && count(HS_Arena_Class_Tiers_Sync::stored()['patches']) === 5 && end($GLOBALS['calls'])[0] === '/api/patches', 'The next run reads the patches again and stores them');
+$GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION] = $saved;
+
 $incomplete = $classes_body;
 $incomplete['data'] = array_slice($incomplete['data'], 0, 8);
-$incomplete['meta']['fetched_at'] = '2026-12-06T06:00:00+00:00';
+$incomplete['meta']['fetched_at'] = '2026-12-05T21:30:00+00:00';
 foreach ([
     'koloda_http_503' => new WP_Error('koloda_http_503'),
     'malformed' => $ok(['data' => [], 'meta' => ['source_id' => 'other']]),
@@ -178,8 +221,9 @@ foreach ([
     $kept = HS_Arena_Class_Tiers_Sync::stored();
     check($stats['error'] === $code && $kept['error'] === $code && count($kept['classes']) === 11 && count($kept['history']) === 3 && $GLOBALS['purged'] === [], 'Failed reading keeps the data: ' . $code);
 }
+// 21:30 UTC is 00:30 in Moscow: the next site day.
 $next = $classes_body;
-$next['meta']['fetched_at'] = '2026-12-06T06:00:00+00:00';
+$next['meta']['fetched_at'] = '2026-12-05T21:30:00+00:00';
 $next['data'][0]['win_rate'] = 53.1;
 $GLOBALS['api'] = $answers($next);
 $stats = HS_Arena_Class_Tiers_Sync::run();
@@ -210,7 +254,7 @@ $html = HS_Arena_Class_Tiers_Render::page($kept);
 check(substr_count($html, '<h1') === 1 && str_contains($html, '<h1 class="hs-act-band__title">Тир-лист классов Арены</h1>'), 'One page heading, in the band');
 check(str_contains($html, '<main id="hs-arena-class-tiers" class="hs-act">') && strpos($html, 'hs-act-headwrap') < strpos($html, 'td-main-content-wrap'), 'Heading band above the content frame');
 check(str_contains($html, '<nav class="hs-act-band__crumbs" aria-label="Вы здесь"><a href="https://hs-manacost.ru/">Главная</a><span class="hs-act-band__sep" aria-hidden="true">›</span><a href="https://hs-manacost.ru/category/gajdy-hearthstone/arena-hearthstone/">Арена</a><span class="hs-act-band__sep" aria-hidden="true">›</span><span aria-current="page">Тир-лист классов</span></nav>'), 'Crumbs through the Arena rubric');
-check(str_contains($html, 'обновлено <b><time datetime="2026-12-06T06:00:00+00:00">6 декабря, 09:00</time></b>'), 'Collection time in Moscow time with a genitive month');
+check(str_contains($html, 'обновлено <b><time datetime="2026-12-05T21:30:00+00:00">6 декабря, 00:30</time></b>'), 'Collection time in Moscow time with a genitive month');
 check(str_contains($html, '<b>6' . "\u{00A0}" . '614</b> забегов за сутки'), 'Runs of the day with a no-break thousands space');
 check(str_contains($html, '<a href="https://hs-manacost.ru/obnovlenie-37-0-2-balans-standarta-polej-srazhenij-volnogo-i-areny/">патч <b>37.0.2</b> от 3 ноября</a>'), 'Latest patch links to our article');
 check(substr_count($html, '<li class="hs-act-tier hs-act-tier--') === 5, 'Five tiers with classes');
@@ -231,6 +275,14 @@ check(preg_match('/<li class="hs-act-bar is-down" data-class="demonhunter">.*?le
 check(str_contains($html, 'aria-label="Охотник: 52,1% побед, выбор 46,0%"'), 'Plot points are named for screen readers');
 check(substr_count($html, 'class="hs-act-plot hs-act-plot--trend"') === 3 && substr_count($html, 'class="hs-act-plot hs-act-plot--trend" data-metric') === 3 && substr_count($html, '" hidden>') >= 2, 'Trend of three metrics, win rate first');
 check(str_contains($html, '<polyline class="hs-act-line is-active" data-class="deathknight"'), 'Best class drawn in colour first');
+$panel = substr($html, strpos($html, 'data-metric="winrate" data-min'));
+$panel = substr($panel, 0, strpos($panel, '</svg>'));
+check(substr_count($panel, '<polyline') === 11 && strrpos($panel, '<polyline') === strpos($panel, '<polyline class="hs-act-line is-active"'), 'The coloured line is drawn last, above the grey ones');
+$gap = $kept;
+unset($gap['history']['2026-12-05']);
+$gap_html = HS_Arena_Class_Tiers_Render::page($gap);
+check(!str_contains($gap_html, 'hs-act-delta') && str_contains($gap_html, 'data-delta="">—</td>'), 'After a missed day there is no change «за сутки»');
+check(HS_Arena_Class_Tiers_Render::delta($kept['history'], 'deathknight', 0) === 0.78, 'Neighbour days give the change');
 check(preg_match('/data-history="([^"]+)"/', $html, $match) === 1 && ($data = json_decode(html_entity_decode($match[1]), true)) && $data['days'] === ['3 декабря', '4 декабря', '5 декабря', '6 декабря'] && $data['x'] === [0, 33.33, 66.67, 100] && $data['metrics']['winrate']['deathknight'][3] === 53.1 && count($data['names']) === 11, 'Day readout data for the script');
 check(!str_contains($html, 'class="hs-act-patch"'), 'A patch before the shown days gets no mark');
 check(str_contains($html, '<details class="hs-act-days">') && substr_count(substr($html, strpos($html, 'hs-act-table--days')), '<tr><th scope="row">') === 4, 'Trend as a table too');

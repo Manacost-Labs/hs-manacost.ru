@@ -133,8 +133,18 @@ final class HS_Arena_Class_Tiers_Sync {
 			$stored['error'] = $fresh;
 			return array( $stored, false, $fresh );
 		}
+		// Only a newer reading counts: a future time would pin a bogus newest day in the history for good,
+		// an older one would overwrite the day's later reading.
+		if ( $fresh['fetched_at'] > time() + HOUR_IN_SECONDS ) {
+			$stored['error'] = 'future';
+			return array( $stored, false, 'future' );
+		}
+		if ( $fresh['fetched_at'] < $stored['fetched_at'] ) {
+			$stored['error'] = 'older';
+			return array( $stored, false, 'older' );
+		}
 		$stored['error'] = '';
-		$new_reading     = $fresh['classes'] !== $stored['classes'] || $fresh['fetched_at'] !== $stored['fetched_at'];
+		$new_reading     = $fresh['fetched_at'] > $stored['fetched_at'];
 		if ( $new_reading ) {
 			$stored['classes']    = $fresh['classes'];
 			$stored['fetched_at'] = $fresh['fetched_at'];
