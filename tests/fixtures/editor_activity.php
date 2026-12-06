@@ -220,6 +220,8 @@ check( '2 слова' === HS_Editor_Activity_Stats_View::format_words_ru( 2 ), '
 check( '5 слов' === HS_Editor_Activity_Stats_View::format_words_ru( 5 ), '5 слов' );
 check( '11 слов' === HS_Editor_Activity_Stats_View::format_words_ru( 11 ), '11 слов' );
 check( '21 слово' === HS_Editor_Activity_Stats_View::format_words_ru( 21 ), '21 слово' );
+check( "3\xC2\xA0040 слов" === HS_Editor_Activity_Stats_View::format_words_ru( 3040 ), 'Thousands separator uses UTF-8 NBSP, never raw HTML &nbsp; entity' );
+check( ! str_contains( esc_html( HS_Editor_Activity_Stats_View::format_words_ru( 3040 ) ), '&nbsp;' ), 'Escaped formatted word count has no double-escaped &nbsp;' );
 
 // Last ping timestamp & daily breakdown sorted newest-first.
 check( $base_ts + 35 === HS_Editor_Activity_Store::get_last_ping_ts( 2 ), 'get_last_ping_ts returns latest accepted timestamp' );
