@@ -155,25 +155,27 @@ final class Manacost_Cache_Purge {
 		self::purge_decks_listing_cache_files();
 	}
 
-	/**
-	 * Clears the known decks-listing cache entries once per request.
-	 *
-	 * @return void
-	 */
+	/** Clears the known decks-listing cache entries once per request. */
 	private static function purge_decks_listing_cache_files(): void {
 		static $ran = false;
-
 		if ( $ran ) {
 			return;
 		}
 		$ran = true;
+		if ( class_exists( 'HS_Editor_Cloudflare_Deferred_Purge' )
+			&& HS_Editor_Cloudflare_Deferred_Purge::defer_callable( array( __CLASS__, 'execute_decks_listing_cache_purge' ) )
+		) {
+			return;
+		}
+		self::execute_decks_listing_cache_purge();
+	}
 
+	/** Performs the decks-listing cache cleanup inline or post-response. */
+	public static function execute_decks_listing_cache_purge(): void {
 		$url = home_url( '/hearthstone-top-decks/' );
-
 		if ( function_exists( 'rocket_clean_files' ) ) {
 			rocket_clean_files( array( $url, trailingslashit( $url ) ) );
 		}
-
 		// hs-manacost.com is a working mirror with its own WP Rocket copy of the feed.
 		foreach ( array( 'hs-manacost.ru', 'www.hs-manacost.ru', 'hs-manacost.com', 'www.hs-manacost.com' ) as $host ) {
 			$path = WP_CONTENT_DIR . '/cache/wp-rocket/' . $host . '/hearthstone-top-decks';
