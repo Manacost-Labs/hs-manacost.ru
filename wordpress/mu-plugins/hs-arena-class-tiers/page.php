@@ -32,7 +32,9 @@ final class HS_Arena_Class_Tiers_Page {
 		add_filter( 'request', array( self::class, 'request' ) );
 		add_action( 'parse_query', array( self::class, 'parse_query' ) );
 		add_filter( 'posts_pre_query', array( self::class, 'posts_pre_query' ), 10, 2 );
-		add_filter( 'pre_handle_404', array( self::class, 'pre_handle_404' ), 10, 2 );
+		// After Newspaper's tagdiv_pre_handle_404 (10): it answers false for any URL url_to_postid() resolves,
+		// which turned the sibling virtual pages into 404s on production.
+		add_filter( 'pre_handle_404', array( self::class, 'pre_handle_404' ), 20, 2 );
 		// Canonical redirect before anything else runs; SEO plugins hook their head output on template_redirect.
 		add_action( 'template_redirect', array( self::class, 'prepare' ), 1 );
 		// After tdc_template_include (99), like the category pages.

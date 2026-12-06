@@ -48,7 +48,7 @@ function wp_using_ext_object_cache() { return false; }
 function wp_next_scheduled($hook) { return $GLOBALS['scheduled'][$hook] ?? false; }
 function wp_schedule_event($time, $recurrence, $hook) { $GLOBALS['scheduled'][$hook] = $time; $GLOBALS['recurrence'][$hook] = $recurrence; return true; }
 function wp_clear_scheduled_hook($hook) { unset($GLOBALS['scheduled'][$hook]); return 1; }
-function add_filter(...$args) { return true; }
+function add_filter($hook, $callback, $priority = 10, ...$rest) { $GLOBALS['priorities'][$hook][] = $priority; return true; }
 function add_action($hook, $callback, ...$rest) { $GLOBALS['hooks'][$hook][] = $callback; return true; }
 function do_action($hook, ...$args) { $GLOBALS['actions'][] = [$hook, $args]; }
 // Like core: existing entities are not encoded twice.
@@ -313,6 +313,9 @@ foreach ([[1, 'забег'], [3, 'забега'], [5, 'забегов'], [11, '�
 }
 
 // ---------- Routing ----------
+HS_Arena_Class_Tiers_Page::register();
+// Newspaper's tagdiv_pre_handle_404 (10) answers false for any URL that url_to_postid() resolves: ours must have the last word.
+check(min($GLOBALS['priorities']['pre_handle_404'] ?? array(0)) > 10, 'The page answers pre_handle_404 after the theme');
 check(HS_Arena_Class_Tiers_Page::matches('/arena/class-tier-list/') && HS_Arena_Class_Tiers_Page::matches('/arena/class-tier-list'), 'Page path');
 check(!HS_Arena_Class_Tiers_Page::matches('/arena/') && !HS_Arena_Class_Tiers_Page::matches('/arena/class-tier-list/page/2/') && !HS_Arena_Class_Tiers_Page::matches('/class-tier-list/'), 'Other paths are not the page');
 $_SERVER['REQUEST_URI'] = '/arena/class-tier-list/?utm_source=tg';
