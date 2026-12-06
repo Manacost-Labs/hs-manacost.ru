@@ -130,6 +130,16 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_hs_roles", "bash ops/integration/hs-roles.sh", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-admin-settings-hub.php", "wordpress/mu-plugins/hs-admin-settings-hub/**", "tests/test_admin_menus.py", "tests/admin-menus/**", "ops/integration/admin-menus.sh"],
+      "owner": "admin-navigation",
+      "classified": true,
+      "risk": "medium",
+      "surfaces": ["wp-admin", "accessibility", "responsive-ui"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-admin-ui", "wordpress-admin-performance", "wordpress-accessibility", "wp-plugin-development", "playwright"],
+      "checks": ["make code-quality", "python3 -m unittest tests.test_admin_menus", "bash ops/integration/admin-menus.sh", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-manacost-site-feed.php", "wordpress/mu-plugins/hs-manacost-site-feed/**", "tests/test_site_feed.py", "tests/fixtures/site-feed.php"],
       "owner": "public-site-feed",
       "classified": true,

@@ -217,6 +217,68 @@
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
+/* «Служебные страницы»: pages kept out of the «Колоды» menu. */
+.unified-hs-service {
+    margin-top: 24px;
+    padding: 24px 32px 28px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.unified-hs-service h2 {
+    margin: 0 0 4px;
+    color: #1e293b;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.unified-hs-service__lead {
+    margin: 0 0 16px;
+    color: #646970;
+}
+
+.unified-hs-service__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 0 32px;
+    margin: 0;
+}
+
+.unified-hs-service__list li {
+    margin: 0;
+    padding: 10px 0;
+    border-top: 1px solid #f0f0f1;
+}
+
+.unified-hs-service__list a {
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.unified-hs-service__list a:hover,
+.unified-hs-service__list a:focus {
+    text-decoration: underline;
+}
+
+.unified-hs-service__list span {
+    display: block;
+    margin-top: 2px;
+    color: #646970;
+}
+
+@media (max-width: 782px) {
+    .unified-hs-service {
+        padding: 16px;
+    }
+
+    .unified-hs-service__list a {
+        display: inline-block;
+        padding: 4px 0;
+    }
+}
+
 .unified-hs-settings-grid--import {
     align-items: start;
 }

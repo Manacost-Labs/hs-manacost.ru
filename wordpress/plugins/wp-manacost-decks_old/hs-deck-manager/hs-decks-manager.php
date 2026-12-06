@@ -42,8 +42,7 @@ if (!function_exists('hs_mb_lower')) {
  *   │   enqueue_scripts (регистрация), enqueue_front_assets (use)
  *   ├─ Админ-страницы (Help/About/Announcement/Layout/Tags) ── 588 – 1024
  *   │   add_*_page, register_*_settings, render_*_page
- *   ├─ Колонки списка постов ────────────────────────── строки 1025 – 1092
- *   │   add_shortcode_column, render_shortcode_column
+ *   ├─ Колонки списка постов ── includes/class-deck-list-table.php
  *   ├─ Шорткоды (рендеринг + helpers) ────────────────── строки 1093 – 1822
  *   │   decks_shortcode, decks_random_shortcode, single_deck_shortcode,
  *   │   deck_group_shortcode, get_decks_html, get_single_deck_html,
@@ -163,8 +162,7 @@ class HS_Decks_Manager {
         add_filter('handle_bulk_actions-edit-hs_deck', array($this, 'handle_bulk_actions'), 10, 3);
         add_action('restrict_manage_posts', array($this, 'render_bulk_term_controls'), 10, 2);
         add_action('admin_notices', array($this, 'bulk_action_admin_notice'));
-        add_filter('manage_hs_deck_posts_columns', array($this, 'add_shortcode_column'));
-        add_action('manage_hs_deck_posts_custom_column', array($this, 'render_shortcode_column'), 10, 2);
+        // Колонки «Списка колод» — includes/class-deck-list-table.php.
         add_action('admin_enqueue_scripts', array($this, 'enqueue_admin_scripts'));
         add_action('admin_post_hs_decks_flush_rewrite_rules', array($this, 'handle_flush_rewrite_rules'));
         add_filter('post_row_actions', array($this, 'add_archive_row_action'), 10, 2);
@@ -1482,12 +1480,13 @@ class HS_Decks_Manager {
             return;
         }
 
-        $ver = defined('UNIFIED_HS_PLUGINS_VERSION') ? UNIFIED_HS_PLUGINS_VERSION : false;
+        // The file's own mtime busts browser caches when the admin styles change.
+        $css = 'assets/css/hs-decks-admin.css';
         wp_enqueue_style(
             'hs-decks-admin',
-            UNIFIED_HS_PLUGINS_URL . 'assets/css/hs-decks-admin.css',
+            UNIFIED_HS_PLUGINS_URL . $css,
             array(),
-            $ver
+            (string) filemtime(UNIFIED_HS_PLUGINS_DIR . $css)
         );
 
         if ($hook === 'post.php' || $hook === 'post-new.php') {
@@ -2186,91 +2185,6 @@ class HS_Decks_Manager {
         <?php
     }
     
-    public function add_shortcode_column($columns) {
-        $new_columns = array();
-        foreach ($columns as $key => $value) {
-            $new_columns[$key] = $value;
-            if ($key === 'title') {
-                // Добавляем колонки после заголовка
-                $new_columns['feed_status'] = 'Статус';
-                $new_columns['deck_author'] = 'Автор';
-                $new_columns['streamer'] = 'Стример';
-                $new_columns['stats'] = 'Игры / Winrate';
-                $new_columns['engagement'] = 'Оценки / Копии';
-                $new_columns['last_updated'] = 'Обновлено';
-                $new_columns['shortcode'] = 'Шорткод';
-            }
-        }
-        return $new_columns;
-    }
-    
-    public function render_shortcode_column($column, $post_id) {
-        if ($column === 'shortcode') {
-            $shortcode = '[hs_deck id="' . $post_id . '"]';
-            echo '<input type="text" value="' . esc_attr($shortcode) . '" readonly onclick="this.select()" style="width:100%; font-family:monospace; background:#f9f9f9; border:1px solid #ddd; padding:4px; font-size:11px;">';
-        } elseif ($column === 'feed_status') {
-            $hide_from_feed = get_post_meta($post_id, '_hide_from_feed', true) === '1';
-            $exclude_from_random = get_post_meta($post_id, '_exclude_from_random', true) === '1';
-            $archived = get_post_meta($post_id, '_hs_deck_archived', true) === '1';
-            $feed_label = $archived ? 'В архиве' : ($hide_from_feed ? 'Скрыта' : 'В ленте');
-            $feed_class = $archived ? 'archive' : ($hide_from_feed ? 'hidden' : 'live');
-            echo '<span class="hs-admin-badge hs-admin-badge--' . esc_attr($feed_class) . '">' . esc_html($feed_label) . '</span>';
-            echo '<br><span class="hs-admin-badge hs-admin-badge--small hs-admin-badge--' . esc_attr($exclude_from_random || $archived ? 'muted' : 'random') . '">';
-            echo esc_html($archived ? 'Не показывается' : ($exclude_from_random ? 'Без рандома' : 'В рандоме'));
-            echo '</span>';
-        } elseif ($column === 'deck_author') {
-            $post = get_post($post_id);
-            $author_id = $post ? absint($post->post_author) : 0;
-            $author = $author_id ? get_userdata($author_id) : null;
-            if ($author) {
-                $label = $author->display_name ? $author->display_name : $author->user_login;
-                if (current_user_can('edit_user', $author_id)) {
-                    echo '<a href="' . esc_url(get_edit_user_link($author_id)) . '">' . esc_html($label) . '</a>';
-                } else {
-                    echo esc_html($label);
-                }
-            } else {
-                echo '<span style="color:#999;">—</span>';
-            }
-        } elseif ($column === 'streamer') {
-            $streamer = get_post_meta($post_id, '_deck_streamer', true);
-            if ($streamer && $streamer !== '') {
-                echo '<span class="hs-admin-badge hs-admin-badge--source">' . esc_html($streamer) . '</span>';
-            } else {
-                echo '<span style="color:#999;">—</span>';
-            }
-        } elseif ($column === 'stats') {
-            $stats = $this->get_deck_stats($post_id);
-
-            if ($stats['has_stats']) {
-                $color = '#46b450';
-                if ($stats['games'] > 0 && $stats['games'] < 10) {
-                    $color = '#dc3232';
-                }
-
-                echo '<span style="color:' . esc_attr($color) . '; font-weight:bold;">';
-                echo esc_html($stats['games']) . ' игр';
-                echo '</span>';
-                echo '<br><small style="color:#2271b1;">Winrate: ' . esc_html($this->format_winrate($stats['winrate'])) . '%</small>';
-                if ($stats['has_record']) {
-                    echo '<br><small style="color:#666;">' . esc_html($stats['wins']) . ' - ' . esc_html($stats['losses']) . '</small>';
-                }
-            } else {
-                echo '<span style="color:#999;">—</span>';
-            }
-        } elseif ($column === 'engagement') {
-            $likes = (int) get_post_meta($post_id, '_deck_likes', true);
-            $dislikes = (int) get_post_meta($post_id, '_deck_dislikes', true);
-            $copies = (int) get_post_meta($post_id, '_deck_copies', true);
-            echo '<span style="color:#008a20;">Лайки: ' . esc_html($likes) . '</span>';
-            echo '<br><span style="color:#b32d2e;">Дизлайки: ' . esc_html($dislikes) . '</span>';
-            echo '<br><span style="color:#2271b1;">Копии: ' . esc_html($copies) . '</span>';
-        } elseif ($column === 'last_updated') {
-            $modified = get_post_modified_time('d.m.Y H:i', false, $post_id);
-            echo $modified ? esc_html($modified) : '<span style="color:#999;">—</span>';
-        }
-    }
-
     private function is_deck_visible_in_feed($post_id) {
         return get_post_meta($post_id, '_hide_from_feed', true) !== '1'
             && get_post_meta($post_id, '_hs_deck_archived', true) !== '1';

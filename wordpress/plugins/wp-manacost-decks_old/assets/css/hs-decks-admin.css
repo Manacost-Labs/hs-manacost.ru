@@ -68,49 +68,179 @@
     color: #64748b;
 }
 
-.post-type-hs_deck .column-feed_status,
-.post-type-hs_deck .column-stats,
-.post-type-hs_deck .column-engagement {
-    vertical-align: top;
+/* «Список колод» (edit.php?post_type=hs_deck).
+   The table is table-layout: fixed, where a column without a width shares the rest equally with
+   the title. Every column gets a width here (unknown plugin columns a modest default), so the title
+   keeps the remainder. Below 1280 px the shares are percentages and scale with the window; from
+   1280 px they are fixed, so extra width goes to the title: about 270 px at 1280 with IndexPilot's
+   «SEO» column, 430 px at 1440 — the row actions fit one line. Cells add 20 px of padding. */
+@media screen and (min-width: 783px) {
+    /* :where() keeps this default weaker than the named columns below. */
+    .post-type-hs_deck .wp-list-table :where(thead th.manage-column:not(.column-title):not(.check-column)) {
+        width: 5.4%;
+    }
+
+    .post-type-hs_deck .wp-list-table .column-feed_status { width: 6.6%; }
+    .post-type-hs_deck .wp-list-table .column-deck_terms { width: 11.1%; }
+    .post-type-hs_deck .wp-list-table .column-streamer { width: 7.8%; }
+    .post-type-hs_deck .wp-list-table .column-stats { width: 9.4%; }
+    .post-type-hs_deck .wp-list-table .column-shortcode { width: 10.2%; }
+    .post-type-hs_deck .wp-list-table .column-date { width: 8.6%; }
+    .post-type-hs_deck .wp-list-table .column-indexpilot { width: 6%; }
 }
 
-.hs-admin-badge {
-    display: inline-flex;
-    align-items: center;
-    min-height: 22px;
-    padding: 2px 8px;
-    border-radius: 6px;
-    border: 1px solid transparent;
+@media screen and (min-width: 1280px) {
+    .post-type-hs_deck .wp-list-table :where(thead th.manage-column:not(.column-title):not(.check-column)) {
+        width: 52px;
+    }
+
+    .post-type-hs_deck .wp-list-table .column-feed_status { width: 64px; }
+    .post-type-hs_deck .wp-list-table .column-deck_terms { width: 108px; }
+    .post-type-hs_deck .wp-list-table .column-streamer { width: 80px; }
+    .post-type-hs_deck .wp-list-table .column-stats { width: 98px; }
+    /* [hs_deck id="324991"] on one line. */
+    .post-type-hs_deck .wp-list-table .column-shortcode { width: 130px; }
+    /* IndexPilot (production only): score and «нет описания». */
+    .post-type-hs_deck .wp-list-table .column-indexpilot { width: 64px; }
+
+    .post-type-hs_deck .hs-deck-shortcode {
+        white-space: nowrap;
+    }
+    /* Sortable headers have no padding of their own: this is the whole cell. */
+    .post-type-hs_deck .wp-list-table .column-date { width: 104px; }
+}
+
+.post-type-hs_deck .wp-list-table td {
+    overflow-wrap: break-word;
+}
+
+.post-type-hs_deck .wp-list-table .column-title strong {
+    overflow-wrap: break-word;
+}
+
+.hs-deck-cell-line,
+.hs-deck-cell-note {
+    display: block;
+}
+
+.hs-deck-cell-note {
+    color: #646970;
     font-size: 12px;
-    font-weight: 700;
-    line-height: 1.4;
+    line-height: 1.5;
 }
 
-.hs-admin-badge--small {
-    margin-top: 4px;
-    font-size: 11px;
+.hs-deck-cell-line.is-low strong {
+    color: #996800;
+}
+
+/* Status: text first, colour only supports it. */
+.hs-deck-state {
+    display: block;
     font-weight: 600;
 }
 
-.hs-admin-badge--live,
-.hs-admin-badge--random {
-    color: #166534;
-    background: #dcfce7;
-    border-color: #bbf7d0;
+.hs-deck-state.is-live { color: #00702a; }
+.hs-deck-state.is-hidden { color: #8a5a00; }
+.hs-deck-state.is-archive { color: #50575e; }
+
+.hs-deck-shortcode {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 0 2px;
+    padding: 2px 5px;
+    border-radius: 3px;
+    background: #f6f7f7;
+    font-size: 11px;
+    -webkit-user-select: all;
+    user-select: all;
 }
 
-.hs-admin-badge--hidden,
-.hs-admin-badge--archive,
-.hs-admin-badge--muted {
-    color: #475569;
-    background: #f1f5f9;
-    border-color: #cbd5e1;
+.hs-deck-copy.button-link {
+    font-size: 12px;
 }
 
-.hs-admin-badge--source {
-    color: #1d4ed8;
-    background: #dbeafe;
-    border-color: #bfdbfe;
+/* «Ещё»: the rarely used row actions (cache, script manager, short link, search checks). */
+.hs-deck-more {
+    position: relative;
+    display: inline-block;
+}
+
+.js .hs-deck-more__menu {
+    display: none;
+}
+
+.hs-deck-more__toggle.button-link {
+    color: #2271b1;
+}
+
+.hs-deck-more__toggle.button-link::after {
+    content: "";
+    display: inline-block;
+    width: 0;
+    height: 0;
+    margin-left: 4px;
+    border-top: 4px solid currentColor;
+    border-right: 4px solid transparent;
+    border-left: 4px solid transparent;
+    vertical-align: middle;
+}
+
+.hs-deck-more__toggle[aria-expanded="true"]::after {
+    border-top: 0;
+    border-bottom: 4px solid currentColor;
+}
+
+.js .hs-deck-more__menu.is-open {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 4px);
+    left: 0;
+    display: block;
+    min-width: 200px;
+    padding: 4px 0;
+    border: 1px solid #c3c4c7;
+    border-radius: 4px;
+    background: #fff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.hs-deck-more__item {
+    display: block;
+}
+
+.row-actions .hs-deck-more__item a,
+.row-actions .hs-deck-more__item .button-link {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 6px 12px;
+    color: #2271b1;
+    text-align: left;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.row-actions .hs-deck-more__item a:hover,
+.row-actions .hs-deck-more__item a:focus,
+.row-actions .hs-deck-more__item .button-link:hover,
+.row-actions .hs-deck-more__item .button-link:focus {
+    background: #f0f6fc;
+    color: #135e96;
+}
+
+.no-js .hs-deck-more__item {
+    display: inline;
+}
+
+.no-js .row-actions .hs-deck-more__item a {
+    display: inline;
+    padding: 0 8px 0 0;
+}
+
+/* An open menu keeps the row actions on screen after the pointer leaves the row. */
+tr.hs-deck-more-open .row-actions {
+    position: static;
 }
 
 @media (max-width: 782px) {
@@ -118,5 +248,24 @@
         grid-template-columns: 1fr;
         gap: 8px;
         padding: 16px;
+    }
+}
+
+@media screen and (max-width: 782px) {
+    /* On a phone the menu opens in place, under the row actions, instead of floating. */
+    .js .hs-deck-more__menu.is-open {
+        position: static;
+        min-width: 0;
+        margin-top: 4px;
+        box-shadow: none;
+    }
+
+    tr.hs-deck-more-open .row-actions span.hs_more {
+        flex-basis: 100%;
+    }
+
+    .row-actions .hs-deck-more__item a,
+    .row-actions .hs-deck-more__item .button-link {
+        padding: 10px 12px;
     }
 }

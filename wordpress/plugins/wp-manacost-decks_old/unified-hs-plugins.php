@@ -22,6 +22,7 @@
  *   includes/class-rest-controller.php— REST endpoints (/manacost/v1/*)
  *   includes/class-installer.php      — активация, миграции, backfill, дефолтные термины
  *   includes/class-admin-dashboard.php— админ-меню и страницы
+ *   includes/class-deck-list-table.php — колонки и действия «Списка колод»
  *   hs-deck-manager/hs-decks-manager.php — CPT, шорткоды, AJAX, метабоксы (legacy-монолит)
  *
  * Главный файл оставлен максимально тонким: подключение зависимостей + bootstrap.
@@ -59,6 +60,11 @@ require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-installer.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-rest-controller.php';
 if (is_admin() && !wp_doing_ajax()) {
     require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-admin-dashboard.php';
+}
+if (is_admin()) {
+    // Also for admin-ajax: Quick Edit re-renders the saved row through the same columns.
+    require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-deck-list-table.php';
+    Unified_HS_Deck_List_Table::init();
 }
 require_once UNIFIED_HS_PLUGINS_DIR . 'hs-deck-manager/hs-decks-manager.php';
 
