@@ -21,7 +21,7 @@
     {"slug": "perfmatters", "status": "active", "version": "2.6.2", "origin": "commercial"},
     {"slug": "redirection", "status": "active", "version": "5.7.5", "origin": "wordpress.org"},
     {"slug": "redis-cache", "status": "active", "version": "2.8.0", "origin": "wordpress.org"},
-    {"slug": "separator-placeholder-quick-insert", "status": "active", "version": "0.2.0", "origin": "custom"},
+    {"slug": "separator-placeholder-quick-insert", "status": "active", "version": "0.3.0", "origin": "custom"},
     {"slug": "td-composer", "status": "active", "version": "5.4.2 (2025-10-22 build)", "origin": "tagdiv"},
     {"slug": "td-standard-pack", "status": "active", "version": "2.7.1 (2025-10-22 build)", "origin": "tagdiv"},
     {"slug": "tinymce-advanced", "status": "active", "version": "5.9.2", "origin": "wordpress.org"},

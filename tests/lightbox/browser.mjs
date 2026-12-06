@@ -15,6 +15,7 @@ const assets = new Map([
   ['/images/two.webp', ['image/svg+xml', image('TWO')]],
   ['/images/bare.png', ['image/svg+xml', image('BARE')]],
   ['/images/portrait.jpg', ['image/svg+xml', image('PORTRAIT', 640, 960)]],
+  ['/images/separator.png', ['image/svg+xml', image('SEPARATOR', 760, 100)]],
   ['/reader-api/v1/comments/comment-1/attachment', ['image/svg+xml', image('COMMENT')]],
 ]);
 
@@ -30,6 +31,7 @@ const pageHtml = `<!doctype html>
     <figure><a href="/images/two.webp"><img src="/images/two.webp" width="960" height="640" alt="Вторая карта"></a><figcaption>Вторая карта</figcaption></figure>
   </div>
   <p><img id="bare-image" src="/images/bare.png" data-large-file="/images/bare.png" width="960" height="640" alt="Отдельная иллюстрация"></p>
+  <p><img id="separator-image" class="aligncenter wp-image-244727 size-full" src="/images/separator.png" width="760" height="100" alt="Разделитель"></p>
   <figure><a id="long-caption-link" href="/images/portrait.jpg" data-caption="${longCaption}"><img src="/images/portrait.jpg" width="640" height="960" alt="Иллюстрация с длинной подписью"></a></figure>
   <a id="social-link" href="https://t.me/manacost_ru"><img src="/images/one.jpg" width="49" height="49" alt="Telegram"></a>
   <a id="excluded-link" data-no-lightbox href="/images/one.jpg"><img src="/images/one.jpg" width="960" height="640" alt="Не открывать"></a>
@@ -194,6 +196,65 @@ try {
   await dialog.waitFor({ state: 'hidden' });
   assert.equal(await bare.evaluate(element => document.activeElement === element), true, 'tapping empty space around the image closes the viewer');
 
+  // A wide separator is shown at its natural size, as large as on the page. Its page copy
+  // steps aside while the viewer shows it, so the light backdrop never shows it twice.
+  await page.evaluate(() => {
+    window.lightboxEvents = [];
+    for (const type of ['show', 'close']) {
+      document.addEventListener(`hs-lightbox:${type}`, event => window.lightboxEvents.push({
+        type,
+        image: event.detail?.image?.id || null,
+        source: event.detail?.source ? new URL(event.detail.source).pathname : '',
+        tools: event.detail?.tools?.className || '',
+      }));
+    }
+  });
+  const separator = page.locator('#separator-image');
+  await separator.click();
+  await dialog.locator('.hs-lightbox__image.is-ready').waitFor();
+  assert.equal(await dialog.getByRole('img', { name: 'Разделитель' }).getAttribute('src'), `${origin}/images/separator.png`);
+  assert.equal(await separator.evaluate(element => getComputedStyle(element).visibility), 'hidden', 'the page copy of the shown image is not painted a second time');
+  assert.equal(await page.locator('img[data-hs-lightbox-shown]').count(), 1, 'exactly one page image steps aside');
+  if (process.env.LIGHTBOX_SEPARATOR_SCREENSHOT) await page.screenshot({ path: process.env.LIGHTBOX_SEPARATOR_SCREENSHOT });
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await separator.evaluate(element => getComputedStyle(element).visibility), 'visible', 'navigation restores the previous page copy');
+  assert.equal(await page.locator('img[data-hs-lightbox-shown]').count(), 1, 'the next page copy steps aside instead');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('[data-hs-lightbox-shown]').count(), 0, 'closing restores every page image');
+  assert.equal(await separator.evaluate(element => getComputedStyle(element).visibility), 'visible');
+  const events = await page.evaluate(() => window.lightboxEvents);
+  assert.deepEqual(events[0], { type: 'show', image: 'separator-image', source: '/images/separator.png', tools: 'hs-lightbox__tools' }, 'extensions learn which page image is shown');
+  assert.equal(events.filter(event => event.type === 'show').length, 2, 'every shown image is announced');
+  assert.equal(events.at(-1).type, 'close', 'closing is announced');
+  assert.equal(await page.locator('.hs-lightbox__tools').evaluate(element => getComputedStyle(element).display), 'none', 'the empty tool slot takes no space for visitors');
+
+  // An extension panel that owns its keys keeps arrows and Escape away from the viewer.
+  await first.click();
+  await dialog.getByText('1 из 2').waitFor();
+  await page.evaluate(() => {
+    const tools = document.querySelector('.hs-lightbox__tools');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'extension-tool';
+    button.textContent = 'Инструмент';
+    tools.append(button);
+    tools.setAttribute('data-hs-lightbox-own-keys', '');
+    button.focus();
+  });
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await dialog.getByText('1 из 2').isVisible(), true, 'arrows inside an extension panel do not change the image');
+  await page.keyboard.press('Escape');
+  assert.equal(await dialog.isVisible(), true, 'Escape inside an extension panel does not close the viewer');
+  await page.evaluate(() => {
+    const tools = document.querySelector('.hs-lightbox__tools');
+    tools.removeAttribute('data-hs-lightbox-own-keys');
+    document.querySelector('#extension-tool').remove();
+  });
+  await dialog.getByRole('button', { name: 'Закрыть' }).focus();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+
   await page.evaluate(() => window.addCommentImage());
   await page.getByRole('link', { name: 'Открыть изображение к комментарию' }).click();
   await dialog.waitFor({ state: 'visible' });
@@ -304,6 +365,8 @@ try {
   await page.keyboard.press('Escape');
   await pairDialog.waitFor({ state: 'hidden' });
   assert.equal(await pairLink.evaluate(element => document.activeElement === element), true, 'closing a pair restores the opener');
+  const pairShow = (await page.evaluate(() => window.lightboxEvents)).filter(event => event.type === 'show').at(-1);
+  assert.equal(pairShow.image, null, 'a pair announces no single page image');
   assert.equal(await page.locator('#pair-link img[data-hs-lightbox-trigger]').count(), 0, 'pair images are not enhanced as single-image triggers');
 
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });

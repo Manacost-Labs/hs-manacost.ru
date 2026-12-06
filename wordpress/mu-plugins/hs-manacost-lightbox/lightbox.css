@@ -12,6 +12,11 @@ img[data-hs-lightbox-trigger="true"]:focus-visible {
   outline-offset: 4px;
 }
 
+/* The page copy of the image on screen keeps its place but is not painted twice. */
+img[data-hs-lightbox-shown="true"] {
+  visibility: hidden;
+}
+
 .hs-lightbox {
   --hs-lightbox-panel: #142630;
   --hs-lightbox-text: #f3f5f6;
@@ -95,6 +100,18 @@ img[data-hs-lightbox-trigger="true"]:focus-visible {
 
 .hs-lightbox__counter:empty {
   visibility: hidden;
+}
+
+/* Slot for extensions such as admin tools; empty for visitors. */
+.hs-lightbox__tools {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hs-lightbox__tools:empty {
+  display: none;
 }
 
 .hs-lightbox__original,

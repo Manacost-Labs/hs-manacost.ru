@@ -1712,7 +1712,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-store.php",
-        "line": 89
+        "line": 508
       },
       {
         "name": "code",
@@ -3268,14 +3268,28 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-store.php",
-        "line": 28
+        "line": 316
       },
       {
         "name": "spqi_descriptions",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-store.php",
-        "line": 50
+        "line": 355
+      },
+      {
+        "name": "spqi_sections",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-store.php",
+        "line": 95
+      },
+      {
+        "name": "spqi_sections",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-store.php",
+        "line": 128
       },
       {
         "name": "su_generator_access",
@@ -4863,7 +4877,21 @@
         "resolved": true,
         "api": "register_rest_route",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-rest.php",
-        "line": 15
+        "line": 45
+      },
+      {
+        "name": "spqi/v1/sections",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-rest.php",
+        "line": 57
+      },
+      {
+        "name": "spqi/v1/sections/(?P<key>[a-z0-9_-]{1,40})/items",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-rest.php",
+        "line": 80
       },
       {
         "name": "svl/v1/unlock",
@@ -5330,6 +5358,41 @@
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
         "line": 308
+      },
+      {
+        "name": "@constant:SPQI_Store::CAPABILITY",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-admin.php",
+        "line": 174
+      },
+      {
+        "name": "@constant:SPQI_Store::CAPABILITY",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-admin.php",
+        "line": 375
+      },
+      {
+        "name": "@constant:SPQI_Store::CAPABILITY",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-admin.php",
+        "line": 398
+      },
+      {
+        "name": "@constant:SPQI_Store::CAPABILITY",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-lightbox.php",
+        "line": 45
+      },
+      {
+        "name": "@constant:SPQI_Store::CAPABILITY",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-rest.php",
+        "line": 40
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_ASSIGN_TERMS",
@@ -5945,7 +6008,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-rest.php",
-        "line": 22
+        "line": 52
       },
       {
         "name": "edit_posts",
@@ -6170,20 +6233,6 @@
         "api": "current_user_can",
         "file": "wordpress/plugins/manacost-arena-feed/manacost-arena-feed.php",
         "line": 193
-      },
-      {
-        "name": "manage_options",
-        "resolved": true,
-        "api": "current_user_can",
-        "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-admin.php",
-        "line": 73
-      },
-      {
-        "name": "manage_options",
-        "resolved": true,
-        "api": "current_user_can",
-        "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-admin.php",
-        "line": 152
       },
       {
         "name": "publish_posts",
