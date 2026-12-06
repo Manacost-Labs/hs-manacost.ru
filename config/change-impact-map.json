@@ -120,6 +120,16 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_feedback", "bash ops/integration/feedback.sh", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-roles.php", "wordpress/mu-plugins/hs-roles/**", "tests/test_hs_roles.py", "tests/fixtures/hs-roles.php", "tests/hs-roles/**", "ops/integration/hs-roles.sh", "docs/runbooks/roles.md"],
+      "owner": "roles-and-capabilities",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["wp-admin", "security", "database", "responsive-ui", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-admin-ui", "wp-plugin-development", "agent-security-and-hardening", "wordpress-database-migrations", "wordpress-privacy-consent", "wordpress-accessibility", "playwright"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_hs_roles", "bash ops/integration/hs-roles.sh", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-manacost-site-feed.php", "wordpress/mu-plugins/hs-manacost-site-feed/**", "tests/test_site_feed.py", "tests/fixtures/site-feed.php"],
       "owner": "public-site-feed",
       "classified": true,

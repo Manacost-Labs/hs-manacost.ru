@@ -751,6 +751,34 @@
       {
         "name": "_hide_from_feed",
         "resolved": true,
+        "api": "update_post_meta",
+        "file": "wordpress/mu-plugins/hs-roles/feed.php",
+        "line": 69
+      },
+      {
+        "name": "_hide_from_feed",
+        "resolved": true,
+        "api": "update_post_meta",
+        "file": "wordpress/mu-plugins/hs-roles/feed.php",
+        "line": 85
+      },
+      {
+        "name": "_hide_from_feed",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-roles/feed.php",
+        "line": 95
+      },
+      {
+        "name": "_hide_from_feed",
+        "resolved": true,
+        "api": "update_post_meta",
+        "file": "wordpress/mu-plugins/hs-roles/feed.php",
+        "line": 96
+      },
+      {
+        "name": "_hide_from_feed",
+        "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
         "line": 1283
@@ -2137,6 +2165,20 @@
         "line": 29
       },
       {
+        "name": "default_role",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-roles/store.php",
+        "line": 189
+      },
+      {
+        "name": "default_role",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-roles/table.php",
+        "line": 132
+      },
+      {
         "name": "home",
         "resolved": true,
         "api": "get_option",
@@ -2912,6 +2954,20 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
         "line": 481
+      },
+      {
+        "name": "hs_roles_version",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-roles/migration.php",
+        "line": 30
+      },
+      {
+        "name": "hs_roles_version",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-roles/migration.php",
+        "line": 96
       },
       {
         "name": "hs_search_cursor",
@@ -5330,6 +5386,27 @@
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
         "line": 308
+      },
+      {
+        "name": "@constant:HS_Roles_Caps::ACCESS",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-roles/admin.php",
+        "line": 66
+      },
+      {
+        "name": "@constant:HS_Roles_Caps::ACCESS",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-roles/admin.php",
+        "line": 83
+      },
+      {
+        "name": "@constant:HS_Roles_Caps::FEED",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-roles/feed.php",
+        "line": 38
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_ASSIGN_TERMS",

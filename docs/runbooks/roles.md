@@ -1,0 +1,122 @@
+# Роли и права: «Пользователи → Роли» и роль «Автор»
+
+MU-плагин `wordpress/mu-plugins/hs-roles.php` заменяет плагин Members.
+
+## Что делает
+
+- **«Пользователи → Роли»** (`users.php?page=hs-roles`, право `manage_options`): список ролей с числом пользователей; создание, клонирование, переименование; права по разделам (Основное, Записи, Страницы, Медиафайлы, Колоды, Комментарии, Пользователи, Плагины/темы/настройки, SEO, Другие плагины, Конструктор tagDiv) с русским названием и техническим именем, поиск по правам и «Только включённые»; удаление только своих ролей без пользователей. Старые адреса Members (`admin.php?page=roles`, `…&action=edit&role=…`, `page=members`, `page=role-new`, `page=members-settings`) после отключения Members открывают этот экран.
+- **Защита от потери доступа**: у `administrator` нельзя снять `manage_options`, `promote_users`, `edit_users`, `list_users`; изменение, после которого текущий пользователь теряет `manage_options` (с учётом всех его ролей и личных прав), не сохраняется. Встроенные роли и роль по умолчанию для новых пользователей не удаляются.
+- **Хранение**: роли и права лежат в опции `wp_ksoo_user_roles` (через `WP_Roles`) — там же, где их хранил Members, поэтому после удаления Members роли и права не меняются. Одно сохранение роли — одна запись опции.
+- **Явные запреты** Members (право со значением `false`) сохраняются и показываются как «явно запрещено». Как и в Members, у пользователя с несколькими ролями запрет любой роли сильнее разрешения (фильтр `user_has_cap`).
+
+## Роль «Автор» (`author`)
+
+Встроенная роль `author` (на production у неё 0 пользователей) получает название «Автор» и ровно эти права:
+`read`, `level_0..2`, `edit_posts`, `edit_published_posts`, `publish_posts`, `upload_files`,
+`edit_hs_decks`, `edit_published_hs_decks`, `publish_hs_decks`, `create_hs_decks`, `assign_hs_deck_terms`,
+`hs_author_workspace`. Все `delete_*`, `*_others_*` и права плагинов (AIOSEO, конструктор tagDiv, Rank Math, Wordfence) у роли сняты.
+
+Правила, привязанные к праву `hs_author_workspace` (не к названию роли, поэтому клон «Автора» ведёт себя так же; у пользователя с `manage_options` правило не действует):
+
+- в меню только **Записи, Колоды, Медиафайлы, Шорткоды** (по slug: `edit.php`, `unified-hs-plugins`, `upload.php`, `shortcodes-ultimate`); внутри «Колод» — только список и «Добавить колоду»; «Профиль» открыт из верхней панели;
+- консоль `wp-admin/index.php` ведёт в список записей; любой другой экран (комментарии, инструменты, настройки, страницы плагинов, `admin.php?page=…` кроме `shortcodes-ultimate`) отвечает 403, а не только скрыт из меню;
+- списки записей, колод и медиатеки (включая сетку, окно выбора файла AJAX `query-attachments` и REST `/wp/v2/media`) показывают только свои материалы; счётчики «Все (N)» — тоже свои;
+- удалить или отправить в корзину нельзя ничего (записи, колоды, файлы, рубрики, пользователи), редактировать и модерировать комментарии нельзя — даже если потом добавить роли `delete_*` право (фильтр `map_meta_cap`).
+
+Допущение: «Автор» публикует свои записи сам, как стандартный автор WordPress (`publish_posts`). Чтобы записи шли только на проверку, снимите «Публиковать записи» на экране ролей.
+
+## Скрытый пул колод
+
+Право `hs_deck_publish_to_feed` («Публиковать колоды в ленту»). Пользователь **без** него может публиковать колоды, но колода всегда сохраняется с `_hide_from_feed = '1'` — в скрытый пул, не в ленту `[hs_decks]`:
+
+- защита на уровне метаданных: фильтры `add_post_metadata`, `update_post_metadata`, `delete_post_metadata` для `_hide_from_feed` у `hs_deck` — любой путь (форма редактора, массовые действия списка, быстрое редактирование, REST meta, AJAX плагина) записывает `'1'`;
+- страховка `save_post_hs_deck` (приоритет 99) ставит `'1'` и тем колодам, где путь сохранения не трогал метаполе;
+- в интерфейсе: галочка «Не публиковать в ленту колод» включена и заблокирована с пояснением, массового действия «Показать в ленте» нет.
+
+Если редактор показал колоду автора в ленте, а автор потом её сохранит, колода снова уйдёт в скрытый пул. Запросы без пользователя (cron, WP-CLI без `--user`) правило не трогает.
+
+## Версия значений по умолчанию
+
+Права «Автора» и выдача `hs_deck_publish_to_feed` записываются **один раз** на версию: маркер `hs_roles_version` (сейчас `1`, `HS_Roles_Migration::VERSION`). Миграция идёт на `init` первого запроса после выкладки. Правки на экране ролей после этого не перезаписываются. Повышение версии в коде заново применяет права «Автора» — такой выпуск должен это явно описывать.
+
+При миграции `hs_deck_publish_to_feed` получают `administrator`, `editor` и каждая роль, у которой уже есть `publish_hs_decks` или `import_hs_decks` (кроме ролей с `hs_author_workspace`), — поведение существующих публикаторов колод и импорта не меняется. Новая роль получает это право только галочкой.
+
+## Выпуск и удаление Members
+
+Merge в `main` выкладывает staging и затем автоматически продвигает production, а миграция ролей выполняется на первом запросе. Поэтому **резервные копии снимаются до merge**. Команды выполняет координатор; агенты не меняют runtime.
+
+```bash
+STAGE=/var/www/koloda/data/www/test-hs-manacost-wordpress
+PROD=/var/www/koloda/data/www/hs-manacost.ru
+WP='sudo -n -u koloda wp --skip-themes --skip-plugins'
+BK=/srv/backups/hs-manacost-roles-$(date +%Y%m%d-%H%M%S)
+sudo install -d -m 0700 -o "$USER" "$BK"
+```
+
+### 1. До merge: резервные копии обеих сред
+
+```bash
+for env in STAGE PROD; do
+  root=${!env}
+  $WP --path="$root" option get wp_ksoo_user_roles --format=json > "$BK/$env-user_roles.json"
+  $WP --path="$root" option get members_settings --format=json > "$BK/$env-members_settings.json" || true
+  $WP --path="$root" option get members_activated > "$BK/$env-members_activated.txt" || true
+  sudo tar -C "$root/wp-content/plugins" -czf "$BK/$env-members-plugin.tgz" members
+  sha256sum "$BK/$env-user_roles.json"
+done
+sudo tar -tzf "$BK/PROD-members-plugin.tgz" members/members.php
+```
+
+Файлы не содержат персональных данных (только роли, права и настройки плагина).
+
+### 2. После выкладки на staging: миграция
+
+```bash
+$WP --path="$STAGE" option get hs_roles_version            # 1
+$WP --path="$STAGE" eval 'echo wp_json_encode(array(get_role("author")->capabilities, wp_roles()->roles["author"]["name"]));'
+$WP --path="$STAGE" eval 'foreach (wp_roles()->roles as $s=>$r) if (!empty($r["capabilities"]["hs_deck_publish_to_feed"])) echo $s, "\n";'
+```
+
+Ожидается: название «Автор», ровно 14 прав из списка выше, `hs_deck_publish_to_feed` у `administrator`, `editor`, `hearthstone_author`. Открыть `test.hs-manacost.ru/wp-admin/users.php?page=hs-roles`: список ролей и числа пользователей совпадают с экраном Members.
+
+### 3. Staging: отключить Members и сравнить роли
+
+```bash
+$WP --path="$STAGE" option get wp_ksoo_user_roles --format=json | sha256sum   # H1
+sudo -n -u koloda wp --path="$STAGE" --skip-themes plugin deactivate members
+$WP --path="$STAGE" option get wp_ksoo_user_roles --format=json | sha256sum   # H2 = H1
+$WP --path="$STAGE" plugin list --name=members --fields=name,status         # inactive
+```
+
+`H1` и `H2` обязаны совпасть: у Members нет хука деактивации, он не трогает роли. Проверить в браузере: `admin.php?page=roles` перенаправляет на `users.php?page=hs-roles`; администратор видит все разделы; тестовый пользователь «Автор» на staging видит только Записи, Колоды, Медиафайлы, Шорткоды.
+
+### 4. Production: то же после автоматического продвижения
+
+Убедиться, что `Promote production` выложил этот commit (`hs_roles_version` = `1` на `$PROD`), затем повторить шаг 3 с `$PROD`, сравнив `H1`/`H2`. Кэш публичных страниц сбрасывать не нужно: роли на них не влияют.
+
+### 5. Удалить файлы Members (после проверки шагов 3–4)
+
+`ops/deploy.sh` только копирует каталоги плагинов из репозитория и никогда не удаляет и не отключает плагины в runtime, поэтому каталог удаляется вручную:
+
+```bash
+sudo -n -u koloda wp --path="$STAGE" --skip-themes plugin delete members
+sudo -n -u koloda wp --path="$PROD" --skip-themes plugin delete members
+```
+
+`wp plugin delete` удаляет только файлы и **не запускает uninstall** (в отличие от `wp plugin uninstall`). У Members 3.2.21 нет `uninstall.php` и нет `register_uninstall_hook` — проверено по исходникам перед удалением из репозитория, — так что и удаление из «Плагинов» не тронуло бы роли или опции. Остаются инертные данные: опции `members_settings`, `members_activated`, права `restrict_content`, `list_roles`, `create_roles`, `edit_roles`, `delete_roles` у администратора (на экране ролей подписаны «право удалённого плагина Members»; снять их можно позже вручную), два мета-поля `_members_only`/`_members_access_error` без ограничения доступа.
+
+## Откат
+
+- **Вернуть Members** (роли не трогаются):
+  ```bash
+  sudo tar -C "$PROD/wp-content/plugins" -xzf "$BK/PROD-members-plugin.tgz"
+  sudo -n -u koloda wp --path="$PROD" --skip-themes plugin activate members
+  ```
+  Активация Members только добавляет администратору свои права, которые уже есть.
+- **Вернуть роли к состоянию до выпуска** (например, если права «Автора» нужно отменить):
+  ```bash
+  $WP --path="$PROD" option update wp_ksoo_user_roles --format=json < "$BK/PROD-user_roles.json"
+  $WP --path="$PROD" option get wp_ksoo_user_roles --format=json | sha256sum   # = сумме из шага 1
+  ```
+  Пока код `hs-roles` выложен, маркер `hs_roles_version` оставить — иначе миграция снова применит права «Автора». После отката кода (revert PR через обычный pipeline) маркер удалить: `$WP --path="$PROD" option delete hs_roles_version`.
+- **Откат кода**: revert PR в новом PR → staging → production. Перед этим вернуть Members (первый пункт), иначе до его активации не будет экрана ролей.

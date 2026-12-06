@@ -22,7 +22,6 @@
     { "slug": "classic-editor", "version": "1.6.7", "source": "wordpress.org" },
     { "slug": "cloudflare", "version": "4.14.3", "source": "wordpress.org" },
     { "slug": "cyr2lat", "version": "7.0.2", "source": "wordpress.org" },
-    { "slug": "members", "version": "3.2.21", "source": "wordpress.org" },
     { "slug": "perfmatters", "version": "2.6.2", "source": "commercial" },
     { "slug": "redirection", "version": "5.7.5", "source": "wordpress.org" },
     { "slug": "redis-cache", "version": "2.8.0", "source": "wordpress.org" },
