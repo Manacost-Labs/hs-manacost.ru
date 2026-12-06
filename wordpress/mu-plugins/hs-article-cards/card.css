@@ -149,8 +149,20 @@
 	text-align: center;
 	color: #1f6fa8;
 }
+html[data-hs-theme="dark"] .hs-article-card.hs-article-card--minimal,
+html[data-hs-theme="dark"] .hs-article-card--minimal a.hs-article-card__link {
+	background: transparent !important;
+	border-color: transparent !important;
+}
 html[data-hs-theme="dark"] .hs-article-card--minimal .hs-article-card__title {
 	color: #7cc4f8;
+}
+html[data-hs-theme="dark"] .hs-article-card--minimal a.hs-article-card__link:focus-visible {
+	outline-color: #7cc4f8;
+}
+html[data-hs-theme="dark"] .hs-article-card--minimal .hs-article-card__placeholder {
+	background: #23282c;
+	color: #9aa7b4;
 }
 .hs-article-card--minimal .hs-article-card__date,
 .hs-article-card--minimal .hs-article-card__arrow {
