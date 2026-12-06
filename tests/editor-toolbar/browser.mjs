@@ -540,6 +540,9 @@ for (const width of [390, 1440]) {
     if (mode === 'into-lock') { range.setStart(blocks[0].firstChild, 0); range.setEnd(blocks[2].firstChild, 3); }
     if (mode === 'inside-lock') { range.setStart(blocks[1].firstChild, 2); range.collapse(true); }
     if (mode === 'table-cell') { range.setStart(editor.getBody().querySelector('td'), 0); range.collapse(true); }
+    if (mode === 'inline-caret') { range.setStart(blocks[1].firstChild, 1); range.collapse(true); }
+    if (mode === 'inline-select') { range.setStart(blocks[1].firstChild, 0); range.setEnd(blocks[1].firstChild, blocks[1].firstChild.length); }
+    if (mode === 'shift-up') { range.setStart(blocks[2], blocks[2].childNodes.length); range.setEnd(blocks[3].firstChild, blocks[3].firstChild.length); }
     editor.selection.setRng(range);
     editor.nodeChanged();
   }, [html, select]);
@@ -574,6 +577,42 @@ for (const width of [390, 1440]) {
   await vip.locator('.svl-vip-submit').click();
   await vip.waitFor({ state: 'detached' });
   assert.match(await content(), /^<p>\[vip_locker code="KEEP123" theme="dark" garland="0" message="M" teaser="Новый тизер"\]<\/p>/, 'the other attributes stay');
+
+  // A lock whose opening tag shares its paragraph with text («[vip_locker]<br>…»): the cursor or a selection
+  // inside it must not get a new lock, which would close it early and publish the rest.
+  const inlineLock = '<p>[vip_locker code="K"]<br>S1</p><p>S2</p><p>S3<br>[/vip_locker]</p>';
+  for (const mode of ['inline-caret', 'inline-select']) {
+    await setup(inlineLock, mode);
+    const untouched = await content();
+    await vipButton.click();
+    await vip.waitFor();
+    assert.match(await vip.locator('.svl-vip-scope').textContent(), /начинается в одном абзаце с текстом/, `${mode}: the inline lock is recognised`);
+    assert.equal(await vip.locator('.svl-vip-submit').isDisabled(), true, `${mode}: nothing can be inserted`);
+    await vip.getByRole('button', { name: 'Отмена', exact: true }).click();
+    await vip.waitFor({ state: 'detached' });
+    assert.equal(await content(), untouched, `${mode}: the article is unchanged`);
+  }
+
+  // Shift+Up from below a lock starts on its closing line: only the new paragraph is wrapped.
+  await setup('<p>[vip_locker code="x1"]</p><p>Secret</p><p>[/vip_locker]</p><p>Public 1</p>', 'shift-up');
+  await vipButton.click();
+  await vip.waitFor();
+  assert.match(await vip.locator('.svl-vip-scope').textContent(), /: 1 абзац, /, 'the closing line is not taken');
+  await vip.locator('.svl-vip-submit').click();
+  await vip.waitFor({ state: 'detached' });
+  assert.match(await content(), /^<p>\[vip_locker code="x1"\]<\/p>\s*<p>Secret<\/p>\s*<p>\[\/vip_locker\]<\/p>\s*<p>\[vip_locker code="[^"]+"\]<\/p>\s*<p>Public 1<\/p>\s*<p>\[\/vip_locker\]<\/p>$/, 'the existing lock stays whole');
+
+  // The cursor on a lock's own opening line edits that lock (a new lock there would land inside it), and
+  // clearing its code would switch it to the site's default code: that is refused.
+  await setup(locked, 'inside-lock');
+  await vipButton.click();
+  await vip.waitFor();
+  assert.equal((await vip.locator('#svl-vip-title').textContent()).trim(), 'VIP-замок: изменить', 'the opening line belongs to its lock');
+  assert.equal(await vip.locator('input[name="code"]').inputValue(), 'x1');
+  await vip.locator('input[name="code"]').fill('');
+  assert.equal(await vip.locator('.svl-vip-submit').isDisabled(), true, 'an empty code cannot be saved');
+  await vip.getByRole('button', { name: 'Отмена', exact: true }).click();
+  await vip.waitFor({ state: 'detached' });
 
   // An empty lock from a table cell goes after the table and keeps it.
   await setup('<table><tbody><tr><td></td></tr></tbody></table>', 'table-cell');

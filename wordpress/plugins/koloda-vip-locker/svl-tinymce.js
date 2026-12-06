@@ -121,12 +121,35 @@
         return open && !/\/\s*$/.test(open[1]) ? open[1] : null;
     }
 
-    // The lock around a block: an opening line before (or at) it with no closing tag in between.
-    function lockAround(block) {
-        for (var node = block; node; node = node.previousSibling) {
-            var open = openingOf(node);
-            if (open !== null) return { node: node, attrs: attributes(open) };
-            if (node !== block && /\[\/vip_locker\]/.test(node.textContent || '')) return null;
+    // The lock the cursor is in, read from the article text before it: the last [vip_locker …] (not a
+    // self-closing one) with no [/vip_locker] after it. A lock whose opening tag shares its paragraph with
+    // other content («[vip_locker]<br>текст», migrated articles) is reported as inline: the dialog must not
+    // insert into it or wrap inside it, or WordPress would close it early and publish the rest.
+    function lockAt(editor, container, offset) {
+        var start = topBlock(editor, container);
+        if (!start) return null;
+        // The cursor on a lock's own opening line belongs to that lock, wherever it stands on the line;
+        // a block that mixes a lock tag with text (other than a lone closing line) is never written into.
+        var own = openingOf(start);
+        if (own !== null) return { node: start, attrs: attributes(own) };
+        var whole = start.textContent || '';
+        if (ANY_TAG.test(whole) && !/^\s*\[\/vip_locker\]\s*$/.test(whole)) return { inline: true };
+        var head = editor.getDoc().createRange();
+        head.setStart(start, 0);
+        head.setEnd(container, offset);
+        var node = start;
+        var text = head.toString();
+        while (node) {
+            var tags = [], match, re = /\[(\/?)vip_locker\b([^\]]*)\]/g;
+            while ((match = re.exec(text))) tags.push(match);
+            for (var i = tags.length - 1; i >= 0; i--) {
+                if (tags[i][1]) return null;
+                if (/\/\s*$/.test(tags[i][2])) continue;
+                var own = openingOf(node);
+                return own !== null ? { node: node, attrs: attributes(own) } : { inline: true };
+            }
+            node = node.previousSibling;
+            text = node ? node.textContent || '' : '';
         }
         return null;
     }
@@ -138,11 +161,19 @@
         var first = topBlock(editor, range.startContainer);
         var last = topBlock(editor, range.endContainer);
         if (!first || !last) return null;
+        var empty = function (piece) { return !piece.toString() && !piece.cloneContents().querySelector('img'); };
         if (last !== first) {
             var lead = editor.getDoc().createRange();
             lead.setStart(last, 0);
             lead.setEnd(range.endContainer, range.endOffset);
-            if (!lead.toString() && !lead.cloneContents().querySelector('img')) last = last.previousSibling;
+            if (empty(lead)) last = last.previousSibling;
+        }
+        // Shift+Up: a selection that starts at the very end of the previous block does not take it either.
+        if (last !== first) {
+            var tail = editor.getDoc().createRange();
+            tail.setStart(range.startContainer, range.startOffset);
+            tail.setEnd(first, first.childNodes.length);
+            if (empty(tail)) first = first.nextSibling;
         }
         var text = '', images = 0, count = 0, touchesLock = false;
         for (var node = first; node; node = node.nextSibling) {
@@ -157,6 +188,7 @@
 
     function scopeText(current) {
         if (current.lock) return 'Курсор внутри VIP-замка: измените код, оформление или тизер — закрытый текст и остальные настройки замка останутся как есть.';
+        if (current.inline) return 'Курсор внутри VIP-замка, который начинается в одном абзаце с текстом. Измените такой замок во вкладке «Код» — новый замок внутри него открыл бы часть закрытого текста.';
         if (current.refused) return 'Выделение задевает другой VIP-замок. Выделите абзацы вне замков — или поставьте курсор внутрь замка, чтобы изменить его.';
         var selected = current.blocks;
         if (!selected) {
@@ -207,8 +239,10 @@
         if (!session) return;
         var code = ui.code.value.trim();
         var unchanged = session.lock && ui.code.value === session.initial.code;
-        var bad = code !== '' && !unchanged && !CODE_OK.test(code);
-        ui.codeHelp.textContent = bad ? 'В коде можно использовать только буквы, цифры, «_» и «-».' : 'Этот код читатели вводят, чтобы открыть текст: буквы, цифры, «_» и «-».';
+        // An empty code would switch the lock to the site's default code: a code is required.
+        var missing = code === '' && !unchanged;
+        var bad = missing || (code !== '' && !unchanged && !CODE_OK.test(code));
+        ui.codeHelp.textContent = missing ? 'Укажите код — без него замок откроется кодом сайта по умолчанию.' : bad ? 'В коде можно использовать только буквы, цифры, «_» и «-».' : 'Этот код читатели вводят, чтобы открыть текст: буквы, цифры, «_» и «-».';
         ui.codeHelp.className = bad ? 'is-error' : '';
         ui.submit.disabled = bad || session.refused;
     }
@@ -346,16 +380,24 @@
         preview = window.svlEditorPreview || preview;
         themes = preview && preview.themes ? preview.themes : {};
         ui = ui || build();
-        var start = topBlock(editor, editor.selection.getStart());
-        var lock = start ? lockAround(start) : null;
-        var blocks = lock || editor.selection.isCollapsed() ? null : selectedBlocks(editor);
+        var range = editor.selection.getRng();
+        var state = lockAt(editor, range.startContainer, range.startOffset);
+        var inline = Boolean(state && state.inline);
+        var lock = state && !inline ? state : null;
+        var blocks = state || editor.selection.isCollapsed() ? null : selectedBlocks(editor);
+        // Shift+Up from below a lock: the selection starts on its closing line, the wrap starts after it.
+        if (!state && blocks && blocks.first !== topBlock(editor, range.startContainer)) {
+            state = lockAt(editor, blocks.first, 0);
+            inline = Boolean(state && state.inline);
+            lock = null;
+        }
         var attrs = lock ? lock.attrs : [];
         var initial = {
             code: lock ? attribute(attrs, 'code') || '' : '',
             theme: lock ? attribute(attrs, 'theme') || '' : '',
             teaser: lock ? attribute(attrs, 'teaser') || '' : ''
         };
-        session = { editor: editor, lock: lock, blocks: blocks, refused: Boolean(blocks && blocks.touchesLock), initial: initial, bookmark: editor.selection.getBookmark(2, true) };
+        session = { editor: editor, lock: lock, inline: inline, blocks: blocks, refused: inline || Boolean(state && !lock) || Boolean(blocks && blocks.touchesLock), initial: initial, bookmark: editor.selection.getBookmark(2, true) };
 
         // Themes: the plugin's list, plus a theme an existing lock uses that the list no longer has.
         ui.theme.textContent = '';
@@ -369,7 +411,7 @@
         ui.title.appendChild(element('span', { class: 'dashicons dashicons-lock', 'aria-hidden': 'true' }));
         ui.title.appendChild(document.createTextNode(lock ? 'VIP-замок: изменить' : 'VIP-замок'));
         ui.scope.textContent = scopeText(session);
-        ui.scope.className = 'svl-vip-scope' + (session.refused ? ' is-refused' : '');
+        ui.scope.className = 'svl-vip-scope' + (session.refused || inline ? ' is-refused' : '');
         ui.code.value = lock ? initial.code : rnd(8);
         ui.theme.value = initial.theme;
         ui.teaser.value = initial.teaser;
