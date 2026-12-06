@@ -195,6 +195,99 @@ class VipBotSecretTest(unittest.TestCase):
             "15 минут|1 час 30 минут|1 минута 1 секунда|0 секунд",
         )
 
+    def test_lockers_cache_hits_invalidates_and_isolates_mirror_host(self) -> None:
+        bootstrap = ROOT / "wordpress/mu-plugins/manacost-domain-bootstrap.php"
+        svl_bot = LOCKER / "svl-bot.php"
+
+        def run_for_host(host: str, preseed_transient: bool = False) -> dict[str, object]:
+            script = f"""
+            $_SERVER['HTTP_HOST'] = {json.dumps(host)};
+            define('ABSPATH', '/');
+            define('MINUTE_IN_SECONDS', 60);
+            require {json.dumps(str(bootstrap))};
+            $GLOBALS['transients'] = [];
+            $GLOBALS['actions'] = [];
+            $GLOBALS['query_count'] = 0;
+            if ({'true' if preseed_transient else 'false'}) {{
+                $GLOBALS['transients']['svl_bot_lockers_cache_v1'] = [['post_id' => 999, 'code' => 'CACHED', 'url' => 'https://hs-manacost.ru/cached/']];
+            }}
+            function add_action($hook, $cb, $prio = 10, $args = 1) {{ $GLOBALS['actions'][$hook][] = $cb; }}
+            function home_url($path = '') {{ return (defined('WP_HOME') ? WP_HOME : 'https://hs-manacost.ru') . $path; }}
+            function wp_parse_url($url, $comp = -1) {{ return parse_url($url, $comp); }}
+            function wp_unslash($v) {{ return $v; }}
+            function sanitize_text_field($v) {{ return trim((string)$v); }}
+            function get_transient($k) {{ return $GLOBALS['transients'][$k] ?? false; }}
+            function set_transient($k, $v, $ttl = 0) {{ $GLOBALS['transients'][$k] = $v; return true; }}
+            function delete_transient($k) {{ unset($GLOBALS['transients'][$k]); return true; }}
+            function get_the_title($id) {{ return 'VIP Post ' . $id; }}
+            function get_permalink($id) {{ return home_url('/vip-' . $id . '/'); }}
+            function get_the_post_thumbnail_url($id, $size = 'large') {{ return home_url('/wp-content/uploads/vip-' . $id . '.jpg'); }}
+            function wp_strip_all_tags($s) {{ return strip_tags((string)$s); }}
+            function strip_shortcodes($s) {{ return (string)$s; }}
+            function get_post_type($id) {{ return $id === 10 ? 'post' : ($id === 20 ? 'revision' : false); }}
+            function wp_is_post_revision($id) {{ return $id === 20; }}
+            function wp_is_post_autosave($id) {{ return false; }}
+            $GLOBALS['wpdb'] = new class {{
+                public $posts = 'wp_posts';
+                public function get_results($sql) {{
+                    ++$GLOBALS['query_count'];
+                    return [(object)[
+                        'ID' => 10,
+                        'post_title' => 'VIP Post 10',
+                        'post_content' => '[vip_locker code="ALPHA"]Secret[/vip_locker]',
+                        'post_date' => '2026-12-06 12:00:00',
+                        'post_type' => 'post',
+                    ]];
+                }}
+            }};
+            require {json.dumps(str(svl_bot))};
+            $first = svl_bot_collect_lockers();
+            $after_first_queries = $GLOBALS['query_count'];
+            $second = svl_bot_collect_lockers();
+            $after_second_queries = $GLOBALS['query_count'];
+            $transient_after_reads = array_key_exists('svl_bot_lockers_cache_v1', $GLOBALS['transients']) ? $GLOBALS['transients']['svl_bot_lockers_cache_v1'] : null;
+            svl_bot_flush_lockers_cache(20);
+            $kept_on_revision = array_key_exists('svl_bot_lockers_cache_v1', $GLOBALS['transients']);
+            svl_bot_flush_lockers_cache(10);
+            $cleared_on_post = !array_key_exists('svl_bot_lockers_cache_v1', $GLOBALS['transients']);
+            echo json_encode([
+                'first_url' => $first[0]['url'] ?? null,
+                'second_url' => $second[0]['url'] ?? null,
+                'after_first_queries' => $after_first_queries,
+                'after_second_queries' => $after_second_queries,
+                'transient_after_reads' => $transient_after_reads,
+                'kept_on_revision' => $kept_on_revision,
+                'cleared_on_post' => $cleared_on_post,
+                'hooks' => array_keys($GLOBALS['actions']),
+            ]);
+            """
+            done = subprocess.run([PHP_BINARY, "-r", script], capture_output=True, text=True, check=False)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            return json.loads(done.stdout)
+
+        # Primary .ru host caches on first read, hits transient on second read, ignores revisions, flushes on post change.
+        primary = run_for_host("hs-manacost.ru")
+        self.assertEqual(primary["first_url"], "https://hs-manacost.ru/vip-10/")
+        self.assertEqual(primary["after_first_queries"], 1)
+        self.assertEqual(primary["after_second_queries"], 1)
+        self.assertIsNotNone(primary["transient_after_reads"])
+        self.assertTrue(primary["kept_on_revision"])
+        self.assertTrue(primary["cleared_on_post"])
+        for hook in ("save_post", "deleted_post", "trashed_post", "untrashed_post", "add_option_svl_default_code", "update_option_svl_default_code", "delete_option_svl_default_code"):
+            self.assertIn(hook, primary["hooks"])
+
+        # Mirror .com host NEVER populates the shared transient on cold cache...
+        mirror_cold = run_for_host("hs-manacost.com", preseed_transient=False)
+        self.assertEqual(mirror_cold["first_url"], "https://hs-manacost.com/vip-10/")
+        self.assertEqual(mirror_cold["after_first_queries"], 1)
+        self.assertEqual(mirror_cold["after_second_queries"], 2)
+        self.assertIsNone(mirror_cold["transient_after_reads"])
+
+        # ...and NEVER returns a primary .ru cached payload when warm cache exists.
+        mirror_warm = run_for_host("hs-manacost.com", preseed_transient=True)
+        self.assertEqual(mirror_warm["first_url"], "https://hs-manacost.com/vip-10/")
+        self.assertEqual(mirror_warm["after_first_queries"], 1)
+
 
 class VipAdminIntegrationSuiteTest(unittest.TestCase):
     def test_suite_runs_on_its_own_port_and_checks_the_round_trip(self) -> None:

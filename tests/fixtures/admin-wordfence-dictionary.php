@@ -76,6 +76,16 @@ function check( $condition, $label ) {
 
 require $argv[1];
 
+if ( isset( $argv[3] ) && 'wp-cli' === $argv[3] ) {
+	define( 'WP_CLI', true );
+	$GLOBALS['pagenow']         = 'edit-tags.php';
+	$GLOBALS['removed_actions'] = array();
+	hs_admin_load_trim_skip_editorial_update_checks();
+	check( 0 === count( $GLOBALS['removed_actions'] ), 'Update checks stay active under WP_CLI' );
+	echo "PASS\n";
+	exit( 0 );
+}
+
 // 1. Wordfence i18n dictionary externalization.
 $GLOBALS['scripts'] = new WP_Scripts();
 $scripts            = wp_scripts();
@@ -112,7 +122,19 @@ $GLOBALS['removed_actions'] = array();
 hs_admin_load_trim_skip_editorial_update_checks();
 check( 3 === count( $GLOBALS['removed_actions'] ), 'Editorial screen skips all 3 synchronous update checks' );
 
-foreach ( array( 'plugins.php', 'themes.php', 'update-core.php', 'index.php' ) as $allowed ) {
+$GLOBALS['doing_ajax']      = true;
+$GLOBALS['removed_actions'] = array();
+hs_admin_load_trim_skip_editorial_update_checks();
+check( 0 === count( $GLOBALS['removed_actions'] ), 'Update checks stay active during AJAX' );
+$GLOBALS['doing_ajax'] = false;
+
+$GLOBALS['doing_cron']      = true;
+$GLOBALS['removed_actions'] = array();
+hs_admin_load_trim_skip_editorial_update_checks();
+check( 0 === count( $GLOBALS['removed_actions'] ), 'Update checks stay active during WP-Cron' );
+$GLOBALS['doing_cron'] = false;
+
+foreach ( array( 'plugins.php', 'themes.php', 'update-core.php', 'update.php', 'index.php' ) as $allowed ) {
 	$GLOBALS['pagenow']         = $allowed;
 	$GLOBALS['removed_actions'] = array();
 	hs_admin_load_trim_skip_editorial_update_checks();

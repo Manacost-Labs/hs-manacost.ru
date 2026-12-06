@@ -241,7 +241,7 @@ add_action( 'admin_enqueue_scripts', 'hs_admin_load_trim_wordfence_dictionary', 
 function hs_admin_load_trim_skip_editorial_update_checks(): void {
 	global $pagenow;
 
-	if ( wp_doing_ajax() || wp_doing_cron() ) {
+	if ( wp_doing_ajax() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
 		return;
 	}
 
