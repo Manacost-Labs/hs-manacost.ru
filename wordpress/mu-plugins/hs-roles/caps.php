@@ -26,7 +26,7 @@ final class HS_Roles_Caps {
 
 	/**
 	 * Administrator capabilities the screen never removes. The feed capability is here so an unticked
-	 * box never sends administrators' decks (the Deckview publisher among them) to the hidden pool.
+	 * box never leaves the administrator role without it.
 	 */
 	public const ADMIN_LOCKED = array( 'manage_options', 'promote_users', 'edit_users', 'list_users', self::FEED );
 
