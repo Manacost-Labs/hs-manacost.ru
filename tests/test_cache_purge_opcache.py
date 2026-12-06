@@ -187,7 +187,11 @@ class CachePurgeOpcacheTest(unittest.TestCase):
         $GLOBALS['show_tables_queries'] = 0;
         $GLOBALS['inserts'] = 0;
         function wp_cache_get($k, $g = '') {{ return $GLOBALS['cache'][$g . ':' . $k] ?? false; }}
-        function wp_cache_set($k, $v, $g = '', $ttl = 0) {{ $GLOBALS['cache'][$g . ':' . $k] = $v; return true; }}
+        function wp_cache_set($k, $v, $g = '', $ttl = 0) {{
+            // Simulate php-redis without igbinary, which returns scalars as strings across requests.
+            $GLOBALS['cache'][$g . ':' . $k] = is_scalar($v) ? (string) $v : $v;
+            return true;
+        }}
         function sanitize_key($v) {{ return strtolower(preg_replace('/[^a-z0-9_\\-]/', '', (string)$v)); }}
         function sanitize_text_field($v) {{ return trim((string)$v); }}
         function wp_unslash($v) {{ return $v; }}
@@ -211,9 +215,9 @@ class CachePurgeOpcacheTest(unittest.TestCase):
         }};
         require {json.dumps(str(events_php))};
         require {json.dumps(str(copy_php))};
-        // Pre-populate schema cache to simulate Redis hit on subsequent PHP request.
-        wp_cache_set('table_exists_wp_ksoo_manacost_deck_events', 1, 'hs_decks_schema', HOUR_IN_SECONDS);
-        wp_cache_set('table_exists_wp_ksoo_manacost_deck_copy_events', 1, 'hs_decks_schema', HOUR_IN_SECONDS);
+        // Pre-populate schema cache with string '1' (Redis return type) to simulate cross-request hit.
+        wp_cache_set('table_exists_wp_ksoo_manacost_deck_events', '1', 'hs_decks_schema', HOUR_IN_SECONDS);
+        wp_cache_set('table_exists_wp_ksoo_manacost_deck_copy_events', '1', 'hs_decks_schema', HOUR_IN_SECONDS);
         $count = Unified_HS_Deck_Events::record_batch([101, 102, 999], 'deck_view', [], 'feed');
         $copy_ok = Unified_HS_Deck_Copy_Events::record(101);
         echo json_encode([
@@ -232,6 +236,29 @@ class CachePurgeOpcacheTest(unittest.TestCase):
         self.assertEqual(payload["show_tables_queries"], 0)
         self.assertEqual(payload["primed"], [[101, 102, 999]])
         self.assertEqual(payload["inserts"], 2)
+
+        # Missing table must never populate hs_decks_schema cache.
+        missing_script = f"""
+        define('ABSPATH', '/');
+        define('HOUR_IN_SECONDS', 3600);
+        $GLOBALS['cache'] = [];
+        function wp_cache_get($k, $g = '') {{ return $GLOBALS['cache'][$g . ':' . $k] ?? false; }}
+        function wp_cache_set($k, $v, $g = '', $ttl = 0) {{ $GLOBALS['cache'][$g . ':' . $k] = (string) $v; return true; }}
+        function sanitize_key($v) {{ return strtolower(preg_replace('/[^a-z0-9_\\-]/', '', (string)$v)); }}
+        $GLOBALS['wpdb'] = new class {{
+            public $prefix = 'wp_ksoo_';
+            public function prepare($sql, ...$args) {{ return $sql; }}
+            public function get_var($sql) {{ return null; }}
+        }};
+        require {json.dumps(str(events_php))};
+        $res = Unified_HS_Deck_Events::record_batch([101], 'deck_view', [], 'feed');
+        echo json_encode(['res' => $res, 'cache' => $GLOBALS['cache']]);
+        """
+        missing_done = subprocess.run([PHP_BINARY, "-r", missing_script], capture_output=True, text=True, check=False)
+        self.assertEqual(missing_done.returncode, 0, missing_done.stderr)
+        missing_payload = json.loads(missing_done.stdout)
+        self.assertFalse(missing_payload["res"])
+        self.assertEqual(missing_payload["cache"], [])
 
 if __name__ == "__main__":
     unittest.main()

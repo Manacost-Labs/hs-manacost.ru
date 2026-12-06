@@ -156,14 +156,14 @@ class Unified_HS_Deck_Copy_Events {
 
         $table = self::table_name();
         $cache_key = 'table_exists_' . $table;
-        if (function_exists('wp_cache_get') && wp_cache_get($cache_key, 'hs_decks_schema') === 1) {
+        if (function_exists('wp_cache_get') && wp_cache_get($cache_key, 'hs_decks_schema') === '1') {
             $exists = true;
             return true;
         }
 
         $exists = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) === $table;
         if ($exists && function_exists('wp_cache_set')) {
-            wp_cache_set($cache_key, 1, 'hs_decks_schema', HOUR_IN_SECONDS);
+            wp_cache_set($cache_key, '1', 'hs_decks_schema', HOUR_IN_SECONDS);
         }
         return $exists;
     }

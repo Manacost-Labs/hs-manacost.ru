@@ -6069,7 +6069,7 @@ class HS_Decks_Manager {
                     $post_ids[] = $batch_post_id;
                 }
             }
-            $post_ids = array_slice(array_values(array_unique($post_ids)), 0, 50);
+            $post_ids = array_slice(array_values(array_unique($post_ids)), 0, 30);
             $unlocked_ids = array();
             $voter_id = $this->get_voter_id();
 
