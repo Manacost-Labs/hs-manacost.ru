@@ -29,16 +29,14 @@ final class HS_Arena_Class_Tiers_Sync {
 		add_action( self::HOOK, array( self::class, 'cron' ) );
 	}
 
-	/** Book the hourly job; switched off together with the page. */
+	/**
+	 * Book the hourly job. It runs on every request, wp-admin included, so the booked job (the usual
+	 * case, read from the autoloaded cron option) costs no query: the switch, an option that usually
+	 * does not exist, is read only when the job is missing. A switched-off job removes itself on its
+	 * next run.
+	 */
 	public static function schedule(): void {
-		$next = wp_next_scheduled( self::HOOK );
-		if ( HS_Arena_Class_Tiers_Page::disabled() ) {
-			if ( false !== $next ) {
-				wp_clear_scheduled_hook( self::HOOK );
-			}
-			return;
-		}
-		if ( false === $next ) {
+		if ( false === wp_next_scheduled( self::HOOK ) && ! HS_Arena_Class_Tiers_Page::disabled() ) {
 			wp_schedule_event( time() + MINUTE_IN_SECONDS, 'hourly', self::HOOK );
 		}
 	}
@@ -101,6 +99,7 @@ final class HS_Arena_Class_Tiers_Sync {
 			'skipped' => '',
 		);
 		if ( HS_Arena_Class_Tiers_Page::disabled() ) {
+			wp_clear_scheduled_hook( self::HOOK );
 			$stats['skipped'] = 'disabled';
 			return $stats;
 		}

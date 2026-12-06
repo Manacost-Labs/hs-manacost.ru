@@ -2169,14 +2169,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-arena-class-tiers/sync.php",
-        "line": 57
+        "line": 55
       },
       {
         "name": "hs_arena_class_tiers",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-arena-class-tiers/sync.php",
-        "line": 113
+        "line": 112
       },
       {
         "name": "hs_arena_class_tiers_disabled",
@@ -4858,7 +4858,7 @@
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-arena-class-tiers/sync.php",
-        "line": 42
+        "line": 40
       },
       {
         "name": "hs_arena_legendaries_sync",

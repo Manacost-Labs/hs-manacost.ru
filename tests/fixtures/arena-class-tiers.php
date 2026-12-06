@@ -39,7 +39,7 @@ final class Manacost_Koloda_API {
     }
 }
 function is_wp_error($value) { return $value instanceof WP_Error; }
-function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
+function get_option($key, $default = false) { $GLOBALS['reads'][] = $key; return $GLOBALS['options'][$key] ?? $default; }
 function update_option($key, $value, $autoload = null) { $GLOBALS['options'][$key] = $value; $GLOBALS['autoload'][$key] = $autoload; return true; }
 function get_transient($key) { return $GLOBALS['transients'][$key] ?? false; }
 function set_transient($key, $value, $ttl) { $GLOBALS['transients'][$key] = $value; return true; }
@@ -252,6 +252,12 @@ unset($GLOBALS['transients']['hs_arena_class_tiers_sync_lock']);
 
 HS_Arena_Class_Tiers_Sync::schedule();
 check(isset($GLOBALS['scheduled'][HS_Arena_Class_Tiers_Sync::HOOK]) && $GLOBALS['recurrence'][HS_Arena_Class_Tiers_Sync::HOOK] === 'hourly', 'Hourly job booked');
+// Every request, wp-admin included: a booked job and another path cost no read of the switch option.
+$GLOBALS['reads'] = [];
+HS_Arena_Class_Tiers_Sync::schedule();
+$_SERVER['REQUEST_URI'] = '/wp-admin/upload.php';
+HS_Arena_Class_Tiers_Page::request(['post_type' => 'attachment']);
+check(!in_array(HS_Arena_Class_Tiers_Page::DISABLE_OPTION, $GLOBALS['reads'], true), 'Other requests never read the switch option (wp-admin SQL budget)');
 
 // Damaged stored data never breaks the page.
 $GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION]['classes']['pirate'] = [1, 2, 3, 4];
@@ -373,8 +379,10 @@ check(HS_Arena_Class_Tiers_Seo::aioseo_robots(['noindex' => '']) === ['noindex' 
 $GLOBALS['options'][HS_Arena_Class_Tiers_Page::DISABLE_OPTION] = 1;
 check(!HS_Arena_Class_Tiers_Page::current() && HS_Arena_Class_Tiers_Seo::title('Как было') === 'Как было', 'Disabled page leaves other pages alone');
 check(HS_Arena_Class_Tiers_Page::request(['name' => 'class-tier-list']) === ['name' => 'class-tier-list'], 'Disabled page is not routed');
+$GLOBALS['scheduled'][HS_Arena_Class_Tiers_Sync::HOOK] = time();
 check(HS_Arena_Class_Tiers_Sync::run()['skipped'] === 'disabled', 'Disabled job does nothing');
+check(!isset($GLOBALS['scheduled'][HS_Arena_Class_Tiers_Sync::HOOK]), 'A switched-off job removes itself on its next run');
 HS_Arena_Class_Tiers_Sync::schedule();
-check(!isset($GLOBALS['scheduled'][HS_Arena_Class_Tiers_Sync::HOOK]), 'Disabling the page unschedules the job');
+check(!isset($GLOBALS['scheduled'][HS_Arena_Class_Tiers_Sync::HOOK]), 'A switched-off job is not booked again');
 
 echo "PASS\n";

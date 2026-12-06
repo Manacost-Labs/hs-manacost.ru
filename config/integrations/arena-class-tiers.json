@@ -15,7 +15,7 @@
   "rate_limit": "One class request per hour (cached 5 minutes); one patch request per new class reading, about twice a day; body capped at 2 MB by the client.",
   "observability": {"hooks": ["hs_arena_class_tiers_sync_result", "manacost_koloda_api_result"], "fields": "classes, days, changed, error code (koloda_http_*, koloda_unavailable, koloda_invalid_response, malformed, incomplete) and skipped reason; stored error/checked/fetched_at in hs_arena_class_tiers"},
   "degradation": "A failed, partial or malformed reading keeps the stored classes and history; a failed patch read keeps the stored patches. The page never calls the Data API while rendering. Before the first reading the page shows a short note and is noindex, follow; with one day of history the trend section says when the chart appears.",
-  "disable_switch": {"option": "hs_arena_class_tiers_disabled", "disabled_value": 1, "owner": "site operator", "effect": "page returns to normal routing and the cron job is unscheduled"},
+  "disable_switch": {"option": "hs_arena_class_tiers_disabled", "disabled_value": 1, "owner": "site operator", "effect": "page returns to normal routing at once; the cron job removes itself on its next run"},
   "privacy": "No reader data leaves the site. All images (class art, crests, tier emblems) are served from the site itself; the page sets no cookies and makes no third-party request.",
   "rollback": "Revert the exact SHA through the pipeline. Optional cleanup: delete option hs_arena_class_tiers (this also drops the collected daily history, which cannot be fetched again from HSReplay)."
 }
