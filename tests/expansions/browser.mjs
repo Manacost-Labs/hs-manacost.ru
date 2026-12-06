@@ -81,7 +81,7 @@ check(await minis.count() === 18 && await page.locator('.hs-exp-card.has-extra')
 check(await page.locator('.hs-exp-year').first().locator('.hs-exp-mini__kind').allTextContents().then(t => t.join('|')) === 'Классовые наборы|Классовые наборы', 'Class sets in 2026');
 const echo = page.locator('a.hs-exp-mini');
 check(await echo.count() === 1 && (await echo.getAttribute('href')).endsWith('/vse-karty-mini-nabora-otgoloski-beskonechnosti/'), 'Only the mini-card with a published «all cards» post links to it');
-check((await echo.innerText()).replace(/\s+/g, ' ').includes('«Эхо Бесконечности» 13 января 2026') && (await echo.locator('.hs-exp-mini__kind').textContent()) === 'Мини-набор', 'Mini-set kind, name and day');
+check((await echo.innerText()).replace(/\u2060/g, '').replace(/\s+/g, ' ').includes('«Эхо Бесконечности» 13 января 2026') && (await echo.locator('.hs-exp-mini__kind').textContent()) === 'Мини-набор', 'Mini-set kind, name and day');
 check((await context.request.get(await echo.getAttribute('href'))).status() === 200, 'The linked post answers 200');
 
 // Images: the first row at once, the rest lazily, every file arrives.
@@ -152,6 +152,13 @@ check(true, 'Focus shows the hover state');
 check(await cataclysm.evaluate(el => getComputedStyle(el).outlineStyle) === 'solid', 'Visible focus outline');
 const name = await cataclysm.evaluate(el => el.textContent.replace(/\s+/g, ' ').trim() + ' | ' + el.querySelector('img.hs-exp-card__logo').alt);
 check(name.includes('Катаклизм') && name.includes('17 марта 2026'), 'The link names the set and its day: ' + name);
+// The linked mini-card is the next stop on the keyboard path that is a link down the page.
+for (let i = 0; i < 20 && !(await echo.evaluate(el => el === document.activeElement)); i++) {
+	await page.keyboard.press('Tab');
+}
+check(await echo.evaluate(el => el === document.activeElement && el.matches(':focus-visible')), 'The linked mini-card is reached from the keyboard');
+await until(async () => await opacity(echo.locator('.hs-exp-mini__shade')) === 1 && near(await scale(echo.locator('.hs-exp-mini__badge')), 1.1) && await scale(echo) > 1, 'mini-card focus');
+check(await echo.evaluate(el => getComputedStyle(el).outlineStyle) === 'solid', 'Focus on a mini-card shows the hover state and an outline');
 
 // Year links scroll to their section below the top edge.
 await page.locator('.hs-exp-years a[href="#god-2019"]').click();
@@ -166,10 +173,15 @@ await page.mouse.move(0, 0);
 await cataclysm.hover();
 await until(async () => await opacity(shade) === 1, 'reduced-motion hover');
 check(await scale(logo) === 1 && await scale(cataclysm) === 1, 'With reduced motion only the darkening stays');
+await echo.scrollIntoViewIfNeeded();
+await echo.hover();
+await until(async () => await opacity(echo.locator('.hs-exp-mini__shade')) === 1, 'reduced-motion mini hover');
+check(await scale(echo.locator('.hs-exp-mini__badge')) === 1 && await scale(echo) === 1, 'Mini-cards also keep only the darkening with reduced motion');
+await page.mouse.move(0, 0);
 await page.emulateMedia({ reducedMotion: null });
 
 // Widths: no horizontal scroll and the expected columns.
-for (const [width, cols] of [[320, 1], [390, 1], [768, 2], [1024, 3], [1440, 3]]) {
+for (const [width, cols] of [[320, 1], [390, 1], [600, 2], [768, 2], [1024, 3], [1440, 3]]) {
 	await page.setViewportSize({ width, height: 900 });
 	await page.waitForTimeout(150);
 	check(await overflow(page) <= 0, `No horizontal scroll at ${width}px`);
@@ -177,6 +189,15 @@ for (const [width, cols] of [[320, 1], [390, 1], [768, 2], [1024, 3], [1440, 3]]
 	const meta = await cards.first().locator('.hs-exp-card__meta').boundingBox();
 	const card = await cards.first().locator('.hs-exp-card__in').boundingBox();
 	check(meta.y + meta.height <= card.y + card.height && meta.x >= card.x, `Kind and day stay inside the card at ${width}px`);
+	// Every mini-card keeps its kind, name and day inside its box, and no word sticks out sideways.
+	const spill = await page.locator('.hs-exp-mini').evaluateAll(minis => minis.filter(mini => {
+		const box = mini.getBoundingClientRect();
+		return [...mini.querySelectorAll('.hs-exp-mini__kind, .hs-exp-mini__name, .hs-exp-mini__date')].some(part => {
+			const r = part.getBoundingClientRect();
+			return r.top < box.top - 0.5 || r.bottom > box.bottom + 0.5 || r.left < box.left - 0.5 || r.right > box.right + 0.5 || part.scrollWidth > part.clientWidth + 1;
+		});
+	}).map(mini => mini.querySelector('.hs-exp-mini__name').textContent));
+	check(spill.length === 0, `Mini-card text stays inside at ${width}px: ` + spill.join(', '));
 	await page.screenshot({ path: `${shots}/width-${width}.png` });
 }
 

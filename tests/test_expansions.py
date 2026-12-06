@@ -50,8 +50,18 @@ class ExpansionsTest(unittest.TestCase):
                     self.assertIn(prop, ("transform", "opacity", "box-shadow"), f"{selector}: transition of {prop}")
         self.assertIn("@media (prefers-reduced-motion: reduce)", css)
         reduced = css.split("@media (prefers-reduced-motion: reduce)", 1)[1]
-        self.assertIn("transition: none", reduced)
-        self.assertIn("transform: none", reduced)
+        still = re.search(r":is\(([^)]*)\) \{\s*transition: none;", reduced)
+        self.assertIsNotNone(still, "One rule stops every transition")
+        moving = {part.strip() for part in still.group(1).split(",")}
+        self.assertEqual(moving, {".hs-exp-card__in", ".hs-exp-card__logo", ".hs-exp-card__shade", ".hs-exp-mini", ".hs-exp-mini__badge", ".hs-exp-mini__shade"})
+        # Everything that moves on hover or focus stays put.
+        for selector in (
+            "a.hs-exp-card__in:is(:hover, :focus-visible)",
+            "a.hs-exp-card__in:is(:hover, :focus-visible) .hs-exp-card__logo",
+            "a.hs-exp-mini:is(:hover, :focus-visible)",
+            "a.hs-exp-mini:is(:hover, :focus-visible) .hs-exp-mini__badge",
+        ):
+            self.assertRegex(reduced, re.escape(selector) + r"[^{]*\{\s*transform: none;", selector)
 
     def test_hover_has_a_keyboard_twin(self):
         # Pointing at a card or a mini-card and focusing it from the keyboard look the same; touch
@@ -73,6 +83,10 @@ class ExpansionsTest(unittest.TestCase):
             self.assertTrue(any(re.search(hover, block) for block in hovers), f"hover {card} {part}")
             self.assertIsNotNone(re.search(focus, rest), f"focus twin of {card} {part}")
         self.assertIsNotNone(re.search(r":is\(a, \.hs-exp-card__in, \.hs-exp-mini\):focus-visible \{\s*outline: 3px solid var\(--exp-focus\)", css), "Visible focus ring")
+        # Focus lifts a card or a mini-card like the pointer does.
+        for card, lift in (("hs-exp-card__in", "translateY(-3px) scale(1.02)"), ("hs-exp-mini", "translateY(-2px) scale(1.02)")):
+            self.assertIsNotNone(re.search(rf"a\.{card}:focus-visible \{{[^}}]*transform: {re.escape(lift)};", rest), f"focus lift of {card}")
+            self.assertTrue(any(re.search(rf"a\.{card}:hover \{{[^}}]*transform: {re.escape(lift)};", block) for block in hovers), f"hover lift of {card}")
         # The light-theme ring must stand out on white (3:1); the dark theme uses the site's gold.
         light = re.search(r"#hs-expansions \{(.*?)\n\}", css, re.S).group(1)
         self.assertIn("--exp-focus: #0b6e99;", light)
@@ -89,6 +103,17 @@ class ExpansionsTest(unittest.TestCase):
         self.assertGreaterEqual(logo.count("drop-shadow("), 2)
         mini = re.search(r"#hs-expansions \.hs-exp-mini__logo \{(.*?)\}", css, re.S).group(1)
         self.assertGreaterEqual(mini.count("drop-shadow("), 2)
+
+    def test_mini_card_text_grows_instead_of_clipping(self):
+        css = (PLUGIN / "expansions.css").read_text(encoding="utf-8")
+        mini = re.search(r"#hs-expansions \.hs-exp-mini \{(.*?)\}", css, re.S).group(1)
+        self.assertNotIn("overflow: hidden", mini)
+        self.assertIn("container-type: inline-size", mini)
+        text = re.search(r"#hs-expansions \.hs-exp-mini__text \{(.*?)\}", css, re.S).group(1)
+        self.assertNotIn("position: absolute", text)
+        name = re.search(r"#hs-expansions \.hs-exp-mini__name \{(.*?)\}", css, re.S).group(1)
+        self.assertIn("hyphens: auto", name)
+        self.assertRegex(name, r"font-size: clamp\(13px, [0-9.]+cqi, 16px\)")
 
     def test_template_and_loader(self):
         loader = (ROOT / "wordpress/mu-plugins/hs-expansions.php").read_text(encoding="utf-8")

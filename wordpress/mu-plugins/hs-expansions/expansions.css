@@ -344,12 +344,16 @@ html[data-hs-theme="dark"] #hs-expansions {
 
 /* The announcement art with the expansion's logo on the left and the kind, name and day as text on
    the right. Dark in both themes, like the card. */
+/* The text is in normal flow and the card has no overflow clipping: a long name or a larger text
+   setting makes the card taller instead of cutting the text off. The art layers round their own
+   corners. The card is a size container, so the name scales with the card's width. */
 #hs-expansions .hs-exp-mini {
 	position: relative;
 	isolation: isolate;
-	display: block;
+	container-type: inline-size;
+	display: flex;
+	align-items: stretch;
 	aspect-ratio: 13 / 5;
-	overflow: hidden;
 	border: 1px solid rgba(0, 0, 0, .55);
 	border-radius: 8px;
 	color: #fff;
@@ -365,6 +369,7 @@ html[data-hs-theme="dark"] #hs-expansions {
 	position: absolute;
 	inset: 0;
 	z-index: 1;
+	border-radius: 7px;
 	background: linear-gradient(90deg, rgba(0, 0, 0, .45) 0%, rgba(0, 0, 0, .1) 38%, rgba(0, 0, 0, .45) 58%, rgba(0, 0, 0, .82) 100%);
 	pointer-events: none;
 }
@@ -378,6 +383,7 @@ html[data-hs-theme="dark"] #hs-expansions {
 	max-width: none;
 	height: 100%;
 	margin: 0;
+	border-radius: 7px;
 	object-fit: cover;
 	object-position: 50% 35%;
 }
@@ -386,6 +392,7 @@ html[data-hs-theme="dark"] #hs-expansions {
 	position: absolute;
 	inset: 0;
 	z-index: 2;
+	border-radius: 7px;
 	background: rgba(0, 0, 0, .5);
 	opacity: 0;
 	transition: opacity .25s ease;
@@ -421,16 +428,16 @@ html[data-hs-theme="dark"] #hs-expansions {
 }
 
 #hs-expansions .hs-exp-mini__text {
-	position: absolute;
-	top: 0;
-	right: 4%;
-	bottom: 0;
+	position: relative;
 	z-index: 3;
 	display: flex;
+	flex: 1 1 auto;
 	flex-direction: column;
 	justify-content: center;
 	gap: 2px;
-	width: 46%;
+	min-width: 0;
+	margin-left: 50%;
+	padding: 8px 4% 8px 0;
 	text-align: right;
 	text-shadow: 0 1px 2px rgba(0, 0, 0, .95), 0 0 10px rgba(0, 0, 0, .7);
 }
@@ -444,13 +451,16 @@ html[data-hs-theme="dark"] #hs-expansions {
 
 #hs-expansions .hs-exp-mini__name {
 	color: #fff;
-	font: 700 16px/20px Roboto, Arial, sans-serif;
-	overflow-wrap: anywhere;
+	font: 700 16px/1.25 Roboto, Arial, sans-serif;
+	font-size: clamp(13px, 4.4cqi, 16px);
+	overflow-wrap: break-word;
+	hyphens: auto;
 }
 
 #hs-expansions .hs-exp-mini__date {
 	color: #f3ead7;
 	font: 600 13px/18px Roboto, Arial, sans-serif;
+	font-size: clamp(12px, 3.6cqi, 13px);
 }
 
 @media (hover: hover) {

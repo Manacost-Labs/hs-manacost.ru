@@ -2869,7 +2869,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-expansions/page.php",
-        "line": 89
+        "line": 90
       },
       {
         "name": "hs_feedback_notify_email",

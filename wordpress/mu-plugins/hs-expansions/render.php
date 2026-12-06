@@ -25,6 +25,9 @@ final class HS_Expansions_Render {
 	/** Image the browser loads when the reader comes near it. */
 	private const LATER = ' loading="lazy"';
 
+	/** Word joiner: the quotes never wrap away from the name they enclose. */
+	private const JOIN = "\u{2060}";
+
 	/**
 	 * The page inside the Newspaper content frame.
 	 *
@@ -93,7 +96,7 @@ final class HS_Expansions_Render {
 			. '<span class="hs-exp-mini__shade" aria-hidden="true"></span>'
 			. '<span class="hs-exp-mini__badge"><img class="hs-exp-mini__logo" src="' . esc_url( $base . 'logos/' . $slug . '.webp' ) . '" alt="" width="' . (int) $set['logo'][0] . '" height="' . (int) $set['logo'][1] . '" decoding="async"' . $loading . '></span>'
 			. '<span class="hs-exp-mini__text"><span class="hs-exp-mini__kind">' . esc_html( HS_Expansions_Data::EXTRA_KINDS[ $extra['kind'] ] ?? '' ) . '</span>'
-			. '<span class="hs-exp-mini__name">' . esc_html( '«' . $extra['name'] . '»' ) . '</span>'
+			. '<span class="hs-exp-mini__name">' . esc_html( '«' . self::JOIN . $extra['name'] . self::JOIN . '»' ) . '</span>'
 			. '<time class="hs-exp-mini__date" datetime="' . esc_attr( $extra['date'] ) . '">' . esc_html( HS_Expansions_Data::day( $extra['date'] ) ) . '</time></span>';
 		if ( '' === $link ) {
 			return '<div class="hs-exp-mini">' . $inner . '</div>';

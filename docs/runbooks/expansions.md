@@ -71,8 +71,8 @@ These purge `/expansions/` on both hosts through `rocket_clean_files`: a change 
 switch; creating, editing or deleting a tag whose slug a set names (a rename away from the slug
 is noted in `edit_terms` and purged after the write); a change of such a tag's post count
 (`edited_term_taxonomy`, the only hook `_update_post_term_count` fires), so a card gains or
-loses its link at once; and saving, renaming, trashing or deleting an «all cards» post
-(`post_updated`, `before_delete_post`).
+loses its link at once; and inserting, saving, renaming, trashing, publishing on schedule or deleting an «all cards»
+post (`wp_after_insert_post`, `deleted_post`).
 
 The page answers `pre_handle_404` at priority 20, after Newspaper's `tagdiv_pre_handle_404`
 (10), which returns false for any URL `url_to_postid()` resolves. Before launch,

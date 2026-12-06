@@ -106,7 +106,7 @@ final class HS_Expansions_Data {
 		'into-the-emerald-dream'        => array( 'Тлеющее Древо Жизни', 'mini', '2025-05-13', 'vse-karty-mini-nabora-tleyushhee-drevo-zhizni' ),
 		'the-great-dark-beyond'         => array( 'Герои StarCraft', 'mini', '2025-01-21', 'vse-karty-mini-nabora-geroi-starcraft' ),
 		'perils-in-paradise'            => array( 'Выездная турфирма', 'mini', '2024-09-10', 'vse-karty-mini-nabora-vyezdnaya-turfirma' ),
-		'whizbangs-workshop'            => array( 'Изобретения доктора Бума', 'mini', '2024-05-14', 'vse-karty-mini-nabora-izobreteniya-buma' ),
+		'whizbangs-workshop'            => array( 'Изобретения Доктора Бума', 'mini', '2024-05-14', 'vse-karty-mini-nabora-izobreteniya-buma' ),
 		'showdown-in-the-badlands'      => array( 'Исследуйте глубины Подземья', 'mini', '2024-01-18', 'vse-karty-mini-nabora-pogruzhenie-v-podzemje' ),
 		'titans'                        => array( 'Падение Ульдуара', 'mini', '2023-09-19', 'vse-karty-mini-nabora-padenie-ulduara' ),
 		'festival-of-legends'           => array( 'Аудиопокалипсис', 'mini', '2023-05-31', 'vse-karty-mini-nabora-audiopokalipsis' ),

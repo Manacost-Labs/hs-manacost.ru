@@ -95,7 +95,7 @@ check($hook('pre_handle_404', 'pre_handle_404') === [20, 2], 'The 404 answer run
 check($hook('template_redirect', 'prepare') === [1, 1] && $hook('template_include', 'template') === [100, 1], 'Built before SEO plugins, template after tdc_template_include');
 check($hook('created_post_tag', 'tag_changed') === [10, 1] && $hook('edit_terms', 'tag_editing') === [10, 2] && $hook('edited_post_tag', 'tag_edited') === [10, 1], 'Tag creation and edits are watched');
 check($hook('delete_post_tag', 'tag_deleted') === [10, 3] && $hook('edited_term_taxonomy', 'tag_counted') === [10, 2], 'Tag deletion (with the deleted copy) and post counts are watched');
-check($hook('post_updated', 'post_changed') === [10, 3] && $hook('before_delete_post', 'post_deleted') === [10, 2], '«All cards» posts are watched');
+check($hook('wp_after_insert_post', 'post_saved') === [10, 4] && $hook('deleted_post', 'post_deleted') === [10, 2], '«All cards» posts are watched, including scheduled publishing and deletion after the write');
 foreach (['add_option_', 'update_option_', 'delete_option_'] as $prefix) {
     check($hook($prefix . 'hs_expansions_disabled', 'purge') === [10, 1], 'The switch purges: ' . $prefix);
 }
@@ -197,10 +197,10 @@ check(substr_count($html, 'class="hs-exp-mini"') === 18 && substr_count($html, '
 check(substr_count($html, '<a class="hs-exp-mini" href="https://hs-manacost.ru/vse-karty-mini-nabora-otgoloski-beskonechnosti/">') === 1 && substr_count($html, '<div class="hs-exp-mini">') === 17, 'Only mini-cards with a published post are links');
 check(str_contains($html, '<img class="hs-exp-mini__art" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/mini/across-the-timeways.webp" alt="" width="800" height="308" decoding="async" loading="lazy">'), 'Mini-set art from the plugin folder, decorative');
 check(1 === preg_match('#<span class="hs-exp-mini__badge"><img class="hs-exp-mini__logo" src="https://hs-manacost\.ru/wp-content/mu-plugins/hs-expansions/logos/across-the-timeways\.webp" alt="" width="\d+" height="\d+" decoding="async" loading="lazy"></span>#', $html), "The expansion's logo, without a badge");
-check(str_contains($html, '<span class="hs-exp-mini__text"><span class="hs-exp-mini__kind">Мини-набор</span><span class="hs-exp-mini__name">«Эхо Бесконечности»</span><time class="hs-exp-mini__date" datetime="2026-01-13">13 января 2026</time></span>'), 'Mini-set kind, name and day as text');
-check(str_contains($html, '<span class="hs-exp-mini__kind">Классовые наборы</span><span class="hs-exp-mini__name">«В розыске»</span><time class="hs-exp-mini__date" datetime="2026-08-25">25 августа 2026</time>'), 'Class sets kind, name and day');
+check(str_contains($html, "<span class=\"hs-exp-mini__text\"><span class=\"hs-exp-mini__kind\">Мини-набор</span><span class=\"hs-exp-mini__name\">«\u{2060}Эхо Бесконечности\u{2060}»</span>" . '<time class="hs-exp-mini__date" datetime="2026-01-13">13 января 2026</time></span>'), 'Mini-set kind, name and day as text');
+check(str_contains($html, "<span class=\"hs-exp-mini__kind\">Классовые наборы</span><span class=\"hs-exp-mini__name\">«\u{2060}В розыске\u{2060}»</span>" . '<time class="hs-exp-mini__date" datetime="2026-08-25">25 августа 2026</time>'), 'Class sets kind, name and day');
 check(!str_contains($html, 'ribbon'), 'No badge on the logo');
-check(1 === preg_match('#<li class="hs-exp-card has-extra"><a class="hs-exp-card__in" href="https://hs-manacost.ru/tag/kataklizm/">(?:(?!</li>).)*?</a><div class="hs-exp-mini">(?:(?!</li>).)*?«Исцеление Азерота»(?:(?!</li>).)*?</div></li>#u', $html), 'The mini-card follows its card inside the same item');
+check(1 === preg_match('#<li class="hs-exp-card has-extra"><a class="hs-exp-card__in" href="https://hs-manacost.ru/tag/kataklizm/">(?:(?!</li>).)*?</a><div class="hs-exp-mini">(?:(?!</li>).)*?Исцеление Азерота(?:(?!</li>).)*?</div></li>#u', $html), 'The mini-card follows its card inside the same item');
 $eagerMini = preg_match_all('#<img class="hs-exp-mini__(?:art|logo)"[^>]*loading="eager"#', $html);
 check($eagerMini === 4, 'Mini-cards of the first row load with it: ' . $eagerMini);
 check(1 === preg_match('#<li class="hs-exp-card"><div class="hs-exp-card__in">(?:(?!</li>).)*?alt="Власть Темной Империи"(?:(?!</li>).)*?</div></li>#u', $html), 'A card without an extra set has no strip');
@@ -216,6 +216,8 @@ check(!str_contains($html, 'http://') && !preg_match('#https://(?!hs-manacost\.r
 check(str_starts_with($html, '<main id="hs-expansions" class="hs-exp">') && str_ends_with($html, '</main>'), 'One scoped page block');
 check(HS_Expansions_Render::lead_art() === ['url' => 'https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/art/reign-of-the-black-empire.webp', 'width' => 520, 'height' => 320], 'The newest art is the preloaded image');
 $plain = HS_Expansions_Render::card(['slug' => 'cataclysm', 'name' => '<b>Катаклизм</b>', 'kind' => 'unknown', 'date' => 'x', 'art' => [1, 1], 'logo' => [1, 1]], 'javascript:alert(1)', false);
+$risky = HS_Expansions_Render::card(['slug' => 'cataclysm', 'name' => 'x', 'kind' => 'expansion', 'date' => '2026-03-17', 'art' => [1, 1], 'logo' => [1, 1], 'extra' => ['name' => '<script>x</script>', 'kind' => 'mini', 'date' => '2026-05-05" onclick="x', 'post' => 'p']], '', false, 'javascript:alert(1)');
+check(str_contains($risky, '&lt;script&gt;x&lt;/script&gt;') && str_contains($risky, 'datetime="2026-05-05&quot; onclick=&quot;x"') && str_contains($risky, '<a class="hs-exp-mini" href="">') && !str_contains($risky, '<script>'), 'Mini-card name, day and link are escaped');
 check(str_contains($plain, 'alt="&lt;b&gt;Катаклизм&lt;/b&gt;"') && str_contains($plain, '<a class="hs-exp-card__in" href="">') && !str_contains($plain, 'javascript'), 'Names are escaped and an unsafe link is emptied');
 
 // ---------- Routing ----------
@@ -290,17 +292,19 @@ check(count($GLOBALS['purged']) === 1, 'Deleting a set tag purges, other deletio
 $GLOBALS['purged'] = [];
 $allCards = new WP_Post(7, 'vse-karty-tron-prilivov');
 $renamed = new WP_Post(7, 'tron-prilivov-karty');
-HS_Expansions_Page::post_changed(7, $allCards, $allCards);
+HS_Expansions_Page::post_saved(7, $allCards, true, $allCards);
 check(count($GLOBALS['purged']) === 1, 'Saving an «all cards» post purges the page');
-HS_Expansions_Page::post_changed(7, $renamed, $allCards);
-HS_Expansions_Page::post_changed(7, $allCards, $renamed);
+HS_Expansions_Page::post_saved(7, $renamed, true, $allCards);
+HS_Expansions_Page::post_saved(7, $allCards, true, $renamed);
 check(count($GLOBALS['purged']) === 3, 'Renaming it away or back purges too');
-HS_Expansions_Page::post_changed(8, new WP_Post(8, 'kakaya-to-statya'), new WP_Post(8, 'kakaya-to-statya'));
-HS_Expansions_Page::post_changed(9, new WP_Post(9, 'vse-karty-tron-prilivov', 'page'), null);
+HS_Expansions_Page::post_saved(7, $allCards, false, null);
+check(count($GLOBALS['purged']) === 4, 'Creating it already published (REST, WP-CLI, import) purges');
+HS_Expansions_Page::post_saved(8, new WP_Post(8, 'kakaya-to-statya'), true, new WP_Post(8, 'kakaya-to-statya'));
+HS_Expansions_Page::post_saved(9, new WP_Post(9, 'vse-karty-tron-prilivov', 'page'), false, null);
 HS_Expansions_Page::post_deleted(8, new WP_Post(8, 'kakaya-to-statya'));
-check(count($GLOBALS['purged']) === 3, 'Other posts and pages leave the page cached');
+check(count($GLOBALS['purged']) === 4, 'Other posts and pages leave the page cached');
 HS_Expansions_Page::post_deleted(7, $allCards);
-check(count($GLOBALS['purged']) === 4, 'Deleting an «all cards» post purges');
+check(count($GLOBALS['purged']) === 5, 'Deleting an «all cards» post purges');
 
 // ---------- SEO ----------
 check(HS_Expansions_Seo::title('x') === 'Все дополнения Hearthstone по годам — даты выхода | Манакост', 'Title');

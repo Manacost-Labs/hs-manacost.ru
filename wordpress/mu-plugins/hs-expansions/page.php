@@ -75,12 +75,13 @@ final class HS_Expansions_Page {
 		// A rename away from a set's slug: the old slug is noted before the edit, the purge runs after it.
 		add_action( 'edit_terms', array( self::class, 'tag_editing' ), 10, 2 );
 		add_action( 'edited_post_tag', array( self::class, 'tag_edited' ) );
-		// Post counts change only through edited_term_taxonomy (_update_post_term_count fires no term hook).
+		// A post count change is written by _update_post_term_count; edited_term_taxonomy is the only hook after that write.
 		add_action( 'edited_term_taxonomy', array( self::class, 'tag_counted' ), 10, 2 );
 		add_action( 'delete_post_tag', array( self::class, 'tag_deleted' ), 10, 3 );
-		// The strips link «all cards» posts: publishing, unpublishing, renaming or deleting one changes a strip.
-		add_action( 'post_updated', array( self::class, 'post_changed' ), 10, 3 );
-		add_action( 'before_delete_post', array( self::class, 'post_deleted' ), 10, 2 );
+		// Mini-cards link «all cards» posts. wp_after_insert_post fires for inserts, updates, trash and
+		// scheduled publishing (wp_publish_post), with the post before the change; deleted_post after a delete.
+		add_action( 'wp_after_insert_post', array( self::class, 'post_saved' ), 10, 4 );
+		add_action( 'deleted_post', array( self::class, 'post_deleted' ), 10, 2 );
 		HS_Expansions_Seo::register();
 	}
 
@@ -435,18 +436,19 @@ final class HS_Expansions_Page {
 	}
 
 	/**
-	 * A post was saved: when it is (or was, before a rename) an extra set's «all cards» post, its
-	 * card may gain, lose or change its link.
+	 * A post was inserted, updated, trashed or published on schedule: when it is (or was, before a
+	 * rename) an extra set's «all cards» post, its mini-card may gain, lose or change its link.
 	 *
 	 * @param int   $post_id     Post id.
-	 * @param mixed $post_after  Post after the update.
-	 * @param mixed $post_before Post before the update.
+	 * @param mixed $post        Post after the change.
+	 * @param bool  $update      Whether an existing post was updated.
+	 * @param mixed $post_before Post before the change, null for a new post.
 	 */
-	public static function post_changed( $post_id, $post_after, $post_before ): void {
-		unset( $post_id );
+	public static function post_saved( $post_id, $post, $update = false, $post_before = null ): void {
+		unset( $post_id, $update );
 		$slugs = self::post_slugs();
-		foreach ( array( $post_after, $post_before ) as $post ) {
-			if ( $post instanceof WP_Post && 'post' === $post->post_type && in_array( $post->post_name, $slugs, true ) ) {
+		foreach ( array( $post, $post_before ) as $one ) {
+			if ( $one instanceof WP_Post && 'post' === $one->post_type && in_array( $one->post_name, $slugs, true ) ) {
 				self::purge();
 				return;
 			}
@@ -454,14 +456,13 @@ final class HS_Expansions_Page {
 	}
 
 	/**
-	 * An extra set's «all cards» post is being deleted.
+	 * An extra set's «all cards» post was deleted.
 	 *
 	 * @param int   $post_id Post id.
-	 * @param mixed $post    Post being deleted.
+	 * @param mixed $post    Deleted post.
 	 */
 	public static function post_deleted( $post_id, $post = null ): void {
-		unset( $post_id );
-		self::post_changed( 0, $post, null );
+		self::post_saved( $post_id, $post );
 	}
 
 	/** Drop cached copies of the page on the primary host and its mirror. */
