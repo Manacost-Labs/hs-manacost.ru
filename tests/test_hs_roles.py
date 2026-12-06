@@ -192,7 +192,11 @@ class HsRolesTest(unittest.TestCase):
             "Базовая линия production",
             # Restored roles get the feed capability back.
             "cap add \"$role\" hs_deck_publish_to_feed",
-            "for role in administrator editor hearthstone_author",
+            "FEED_ROLES administrator editor hearthstone_author",
+            # Legacy Members aliases, legacy per-post meta and private-site settings are stop-checks too.
+            "\"is_user_logged_in\", \"feed\"",
+            "\"_role\"",
+            "private_rest_api",
         ):
             self.assertIn(needle, runbook)
 
