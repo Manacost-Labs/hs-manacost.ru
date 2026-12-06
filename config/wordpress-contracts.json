@@ -4141,6 +4141,13 @@
         "line": 116
       },
       {
+        "name": "hs_deck_copy",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-old-guide-layout/render.php",
+        "line": 24
+      },
+      {
         "name": "hs_deck_group",
         "resolved": true,
         "api": "add_shortcode",
