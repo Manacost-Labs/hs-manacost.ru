@@ -80,7 +80,8 @@ tips = Path(".artifacts/editor-toolbar/tips-content.txt").read_text()
 rendered = Path(".artifacts/editor-toolbar/tips-rendered.html").read_text()
 for name, pattern, text in (
     ("BG minion", r'\[hs_bg id="BG19_010"\]Сточной крысой\[/hs_bg\]', tips),
-    ("hero", r'\[hs_bg id="[^"]+"\]Вандар\[/hs_bg\]', tips),
+    ("hero, the space after it outside", r'\[hs_bg id="[^"]+"\]Вандар\[/hs_bg\] и через', tips),
+    ("link untouched", r'<a href="https://example.test/">Лирой Дженкинс</a>', tips),
     ("trinket", r'\[hs_bg id="[^"]+"\]Дарнасский пирог\[/hs_bg\]', tips),
     ("timewarp", r'\[hs_bg id="BG37_Giant_524"\]Хрономальная гниль\[/hs_bg\]', tips),
     ("dark gift", r'\[hs_bg id="[^"]+" kind="dark_gift"\]Сакральный дар\[/hs_bg\]', tips),
@@ -92,6 +93,7 @@ for name, pattern, text in (
     ("chronum price", r'<img class="hs-bg-mark hs-bg-mark--chronum" src="[^"]*hs-bg-timewarp/assets/chronum-2\.webp" alt="2\xa0хронума"[^>]*>Хрономальная гниль', rendered),
     ("bloodstone before a dark gift", r'<img class="hs-bg-mark hs-bg-mark--dark-gift" src="[^"]*bg_icon/mark-dark-gift\.webp"[^>]*>Сакральный дар', rendered),
     ("constructed tooltip", r'class="hs-card-tooltip[^"]*"[^>]*>Лирой</span>', rendered),
+    ("no glued words", r'>Вандар</span> и через', rendered),
 ):
     if not re.search(pattern, text):
         raise SystemExit(f"Card tooltip not saved or rendered ({name}):\n{text!r}")

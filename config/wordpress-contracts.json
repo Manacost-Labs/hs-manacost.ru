@@ -2428,7 +2428,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-timewarp/tooltip.php",
-        "line": 70
+        "line": 71
       },
       {
         "name": "hs_bg_timewarp_disabled",

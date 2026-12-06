@@ -751,7 +751,7 @@ for (const width of [390, 1440]) {
     await bar.locator(`.mce-btn[aria-label="${button}"]`).click();
     await tip.waitFor({ state: 'visible' });
     const input = tip.locator('.hs-card-tip__search');
-    assert.equal(await input.inputValue(), words, `«${words}»: the search starts from the selected words`);
+    assert.equal(await input.inputValue(), words.trim(), `«${words}»: the search starts from the selected words`);
     if (options.sub) await tip.locator('.hs-card-tip__sub', { hasText: options.sub }).click();
     if (options.query) await input.fill(options.query);
     const first = tip.locator('.hs-card-tip__option').first();
@@ -765,7 +765,8 @@ for (const width of [390, 1440]) {
     await tip.waitFor({ state: 'hidden' });
   }
   await pick('Сточной крысой', 'Подсказка: карта Полей сражений', { expect: /Сточная крыса/, shot: 'bg' });
-  await pick('Вандар', 'Подсказка: герой Полей сражений', { expect: /Вандар/, shot: 'hero' });
+  // A double-click also takes the next space; it stays outside the shortcode (the site trims labels).
+  await pick('Вандар ', 'Подсказка: герой Полей сражений', { expect: /Вандар/, shot: 'hero' });
   await pick('Дарнасский пирог', 'Подсказка: аксессуар, аномалия, тёмный дар, компаньон', { expect: /Дарнасский пирог/, shot: 'extra' });
   await pick('Хрономальная гниль', 'Подсказка: хрономальная карта', { expect: /Хрономальная гниль/ });
   await pick('Сакральный дар', 'Подсказка: аксессуар, аномалия, тёмный дар, компаньон', { sub: 'Тёмный дар', expect: /Сакральный дар/ });
@@ -774,9 +775,53 @@ for (const width of [390, 1440]) {
   assert.match(html, /\[hs_bg id="BG19_010"\]Сточной крысой\[\/hs_bg\]/, 'BG minion wrapped');
   assert.match(html, /\[hs_bg id="[^"]+" kind="dark_gift"\]Сакральный дар\[\/hs_bg\]/, 'dark gift keeps its kind');
   assert.match(html, /\[hs_card id="[^"]+"\]Лирой\[\/hs_card\]/, 'constructed card wrapped');
+  assert.match(html, /\]Вандар\[\/hs_bg\] и через/, 'the space after the selection stays outside the shortcode');
+
+  async function refused(setup, reason) {
+    await page.evaluate(setup);
+    await bar.waitFor({ state: 'visible' });
+    await bar.locator('.mce-btn[aria-label="Подсказка: карта"]').click();
+    await tip.waitFor({ state: 'visible' });
+    assert.equal(await tip.locator('.hs-card-tip__search').isDisabled(), true, `${reason}: no search`);
+    assert.match(await tip.locator('.hs-card-tip__status').textContent(), reason, `${reason}: the refusal says why`);
+    await page.keyboard.press('Escape');
+    await tip.waitFor({ state: 'hidden' });
+  }
+  // A link in the selection would vanish from the tooltip label on the site.
+  await refused(() => {
+    const editor = window.tinymce.get('content');
+    editor.focus();
+    const link = editor.getBody().querySelector('a[href="https://example.test/"]');
+    const range = editor.dom.createRng();
+    range.setStart(link.previousSibling, 0);
+    range.setEnd(link.firstChild, 5);
+    editor.selection.setRng(range);
+    editor.nodeChanged();
+  }, /ссылка или картинка/);
+  // Part of a shortcode tag in the selection.
+  await refused(() => {
+    const editor = window.tinymce.get('content');
+    editor.focus();
+    const walker = editor.getDoc().createTreeWalker(editor.getBody(), NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node && !node.data.includes('BG19_010"]Сточная')) node = walker.nextNode();
+    const at = node.data.indexOf('BG19_010"]Сточ');
+    const range = editor.dom.createRng();
+    range.setStart(node, at);
+    range.setEnd(node, at + 'BG19_010"]Сточ'.length);
+    editor.selection.setRng(range);
+    editor.nodeChanged();
+  }, /шорткод/);
+  // After a self-closing [hs_card id="…"] the words are free to wrap.
+  await select('Сточная крыса после');
+  await bar.locator('.mce-btn[aria-label="Подсказка: карта Полей сражений"]').click();
+  await tip.waitFor({ state: 'visible' });
+  assert.equal(await tip.locator('.hs-card-tip__search').isDisabled(), false, 'a self-closing tag before the words does not block them');
+  await page.keyboard.press('Escape');
+  await tip.waitFor({ state: 'hidden' });
 
   // Inside an existing tooltip the search refuses and points to «Код».
-  await select('Сточная крыса');
+  await select('Сточная крыса[/hs_bg]'.slice(0, 'Сточная крыса'.length));
   await bar.locator('.mce-btn[aria-label="Подсказка: карта Полей сражений"]').click();
   await tip.waitFor({ state: 'visible' });
   assert.equal(await tip.locator('.hs-card-tip__search').isDisabled(), true, 'no search inside a tooltip');

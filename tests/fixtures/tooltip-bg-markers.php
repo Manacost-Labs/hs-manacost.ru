@@ -77,6 +77,9 @@ $out = $render($hero_id, 'Без значка', ['kind' => 'none']);
 check(!str_contains($out, 'hs-bg-mark'), "kind=none drops the marker: $out");
 $out = $render('BG19_010', 'Крыса', ['kind' => '"><script>']);
 check($out === $minion || (str_contains($out, 'hs-bg-tier') && !str_contains($out, '<script')), "Unknown kinds are ignored: $out");
+$out = $render('BG19_010', 'Крыса', ['kind' => 'bogus']);
+check(!str_contains($out, 'hs-bg-mark--bogus') && str_contains($out, 'hs-bg-tier'), "An unknown kind adds no marker: $out");
+check(hs_smart_tooltip_bg_kind('Dark_Gift ') === 'dark_gift' && hs_smart_tooltip_bg_kind(['x']) === '' && hs_smart_tooltip_bg_kind('bogus') === '', 'Kinds come from the allow-list only');
 check(array_keys(hs_smart_tooltip_bg_kind_icons()) === ['hero', 'trinket', 'anomaly', 'dark_gift', 'companion'], 'Editor gets every marker');
 foreach (hs_smart_tooltip_bg_kind_icons() as $kind => $icon) {
     check(is_file($root . '/wordpress/plugins/hs-tooltip/bg_icon/' . basename($icon['src'])), "Marker file for $kind ships with the plugin");

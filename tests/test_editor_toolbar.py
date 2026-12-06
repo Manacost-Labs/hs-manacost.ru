@@ -195,11 +195,14 @@ class EditorToolbarTest(unittest.TestCase):
         self.assertIn("['hs_tip_card', 'hs_tip_bg', 'hs_tip_hero', 'hs_tip_timewarp', 'hs_tip_extra']", selection)
         # The picked card wraps the author's own words; only a safe card id goes into the shortcode.
         self.assertIn("var CARD_ID = /^[A-Za-z0-9_]{1,64}$/;", tips)
-        self.assertIn("editor.selection.setContent('[' + config.tag + attrs + ']' + state.html + '[/' + config.tag + ']');", tips)
         self.assertIn("(sub && sub.attr ? ' kind=\"' + sub.key + '\"' : '')", tips)
-        # Never inside another tooltip or across paragraphs.
-        self.assertIn("if (open > closed) return 'Этот текст уже внутри подсказки.", tips)
+        # Never inside another tooltip, a shortcode tag or across paragraphs; nothing the label would lose.
         self.assertIn("if (!start || start !== end) return 'Выделите слова внутри одного абзаца.';", tips)
+        self.assertIn("var LABEL_TAGS = ['STRONG', 'B', 'EM', 'I', 'U', 'S', 'MARK', 'SMALL', 'SUB', 'SUP', 'SPAN', 'BR'];", tips)
+        self.assertIn("if (head.lastIndexOf('[') > head.lastIndexOf(']')) return", tips)
+        self.assertIn("var TOOLTIP = /\\[(hs_card|hs_bg)\\b[^\\]]*\\][\\s\\S]*?\\[\\/\\1\\]/g;", tips)
+        # Edge spaces stay outside the shortcode: the site trims the label.
+        self.assertIn("editor.selection.setContent(parts[1] + '[' + config.tag + attrs + ']' + parts[2] + '[/' + config.tag + ']' + parts[3]);", tips)
         # card-tips.js loads before the selection toolbar asks for its buttons; settings only on article screens.
         self.assertLess(source.index("'hs_card_tips'         => 'card-tips.js'"), source.index("'hs_selection_toolbar' => 'selection.js'"))
         self.assertIn("$init['hs_card_tips']  = (string) wp_json_encode( self::card_tips() );", source)

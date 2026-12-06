@@ -45,8 +45,9 @@ final class HS_BG_Timewarp_Tooltip {
 		}
 		$costs = array();
 		foreach ( $stored as $id => $cost ) {
-			if ( is_string( $id ) && is_int( $cost ) && in_array( $cost, HS_BG_Timewarp_Tools::CHRONUM_ICONS, true ) ) {
-				$costs[ $id ] = $cost;
+			// PHP turns numeric keys (dbf ids such as "135876") into integers.
+			if ( is_int( $cost ) && in_array( $cost, HS_BG_Timewarp_Tools::CHRONUM_ICONS, true ) ) {
+				$costs[ (string) $id ] = $cost;
 			}
 		}
 		self::$costs = $costs;

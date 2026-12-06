@@ -124,8 +124,15 @@
 			function ask(query) {
 				var url = settings.ajaxUrl + '?' + new URLSearchParams({ action: 'hs_tooltip_search', nonce: settings.nonce, term: query }).toString();
 				return window.fetch(url, { credentials: 'same-origin' })
-					.then(function (response) { return response.json(); })
-					.then(function (body) { return body && body.success && Array.isArray(body.data) ? body.data : []; });
+					.then(function (response) {
+						// An expired nonce answers -1 / 403: that is «поиск недоступен», not «ничего не нашлось».
+						if (!response.ok) throw new Error('search ' + response.status);
+						return response.json();
+					})
+					.then(function (body) {
+						if (!body || !body.success || !Array.isArray(body.data)) throw new Error('search');
+						return body.data;
+					});
 			}
 			return ask(term).then(function (found) {
 				return found.length || !term.trim() ? found : ask(stems(term));
@@ -343,20 +350,39 @@
 			root.style.top = Math.max(8, Math.min(top, window.innerHeight - height - 8)) + 'px';
 		}
 
-		// The selection must be plain text of one paragraph, outside other card tooltips.
+		// Markup a tooltip label keeps on the site (hs_smart_tooltip_allowed_label_tags()); anything else —
+		// a link, an inline icon — would vanish from the published article, so such a selection is refused.
+		var LABEL_TAGS = ['STRONG', 'B', 'EM', 'I', 'U', 'S', 'MARK', 'SMALL', 'SUB', 'SUP', 'SPAN', 'BR'];
+		var TOOLTIP = /\[(hs_card|hs_bg)\b[^\]]*\][\s\S]*?\[\/\1\]/g;
+
+		// The selection must be words of one paragraph, outside other card tooltips and shortcode tags.
 		function refusal(range) {
 			var dom = editor.dom;
 			var start = dom.getParent(range.startContainer, dom.isBlock, editor.getBody());
 			var end = dom.getParent(range.endContainer, dom.isBlock, editor.getBody());
 			if (!start || start !== end) return 'Выделите слова внутри одного абзаца.';
-			if (/\[\/?hs_(card|bg)\b/.test(range.toString())) return 'В выделении уже есть подсказка. Поправьте её во вкладке «Код».';
+			var selected = range.toString();
+			if (/[[\]]/.test(selected)) return 'В выделении есть шорткод. Выделите только слова или поправьте его во вкладке «Код».';
+			var foreign = Array.prototype.some.call(range.cloneContents().querySelectorAll('*'), function (node) {
+				return LABEL_TAGS.indexOf(node.nodeName) === -1;
+			});
+			// Words wholly inside a link are fine: the link stays around the shortcode.
+			if (foreign) return 'В выделении есть ссылка или картинка — на сайте они пропали бы из подсказки. Выделите только слова.';
 			var before = editor.getDoc().createRange();
 			before.setStart(start, 0);
 			before.setEnd(range.startContainer, range.startOffset);
-			var text = before.toString();
-			var open = (text.match(/\[hs_(card|bg)\b[^\]]*\]/g) || []).length;
-			var closed = (text.match(/\[\/hs_(card|bg)\]/g) || []).length;
-			if (open > closed) return 'Этот текст уже внутри подсказки. Поправьте её во вкладке «Код».';
+			var offset = before.toString().length;
+			var text = start.textContent;
+			// Inside a shortcode tag («id="BG19_010"]Сточ»): an unclosed «[» before the selection.
+			var head = text.slice(0, offset);
+			if (head.lastIndexOf('[') > head.lastIndexOf(']')) return 'Выделение задевает шорткод. Выделите только слова.';
+			// Inside the label of a paired [hs_card]…[/hs_card] or [hs_bg]…[/hs_bg]; self-closing tags don't count.
+			var stop = offset + selected.length;
+			var match;
+			TOOLTIP.lastIndex = 0;
+			while ((match = TOOLTIP.exec(text))) {
+				if (offset < match.index + match[0].length && stop > match.index) return 'Этот текст уже внутри подсказки. Поправьте её во вкладке «Код».';
+			}
 			return '';
 		}
 
@@ -424,8 +450,11 @@
 			hide(false);
 			editor.focus();
 			editor.selection.setRng(range);
+			// Spaces at the edges of the selection (a double-click takes the next one) stay outside: the site
+			// trims the label, and «Лирой [/hs_card]и» would read «Лиройи».
+			var parts = /^((?:\s|&nbsp;)*)([\s\S]*?)((?:\s|&nbsp;)*)$/.exec(state.html);
 			editor.undoManager.transact(function () {
-				editor.selection.setContent('[' + config.tag + attrs + ']' + state.html + '[/' + config.tag + ']');
+				editor.selection.setContent(parts[1] + '[' + config.tag + attrs + ']' + parts[2] + '[/' + config.tag + ']' + parts[3]);
 			});
 			editor.nodeChanged();
 		}
