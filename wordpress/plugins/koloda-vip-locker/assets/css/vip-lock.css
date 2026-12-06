@@ -1,0 +1,729 @@
+/*
+ * VIP lock of an article ([vip_locker]) for readers without access, in hs-manacost.ru's own language:
+ * a navy section header (#072035, white Roboto 700) that says what is closed and why, with the flat
+ * gold subscribe button, and a white deck-card body with the ways in for readers who already have
+ * access (Telegram login, access code). No icon is larger than the text; no shadows or glossy fills.
+ *
+ * `theme` attribute: cream (default) — navy header, white body; minimal — a white deck card with the
+ * gold-and-navy top bar; dark — navy throughout. Retired values are mapped in PHP (svl_pro_theme_key).
+ *
+ * Every rule is scoped to .svl-wrapper; the unlocked text is inserted into the same wrapper, so the
+ * wrapper itself sets no font or colour. The site's dark theme (html[data-hs-theme="dark"]) repaints
+ * opaque light backgrounds that have no background image, so dark tokens stay translucent and gold
+ * fills carry a flat gradient. The file is also inlined into the editor preview (svl_preview_locker):
+ * keep it free of external files (no url values) and of anything that needs the article page around it.
+ */
+
+.svl-wrapper {
+	--svl-navy: #072035;
+	--svl-navy-bar: #0b3a52;
+	--svl-gold: #e2ac40;
+	--svl-gold-hover: #ecbb55;
+	--svl-gold-edge: #b48a2c;
+	--svl-gold-ink: #1b1406;
+	--svl-gold-text: #f1c35d;
+	--svl-head-bg: #072035;
+	--svl-head-kicker: #f1c35d;
+	--svl-head-title: #fff;
+	--svl-head-text: rgba(255, 255, 255, .84);
+	--svl-head-quiet: rgba(255, 255, 255, .7);
+	--svl-surface: #fff;
+	--svl-line: #d6dfe4;
+	--svl-ink: #13232d;
+	--svl-muted: #56656e;
+	--svl-kicker: #8a5a0b;
+	--svl-field: #fff;
+	--svl-field-line: #7d8c95;
+	--svl-action: #0b3a52;
+	--svl-action-hover: #0f4c6a;
+	--svl-action-line: #0b3a52;
+	--svl-action-ink: #fff;
+	--svl-outline-ink: #0b3a52;
+	--svl-outline-line: #0b3a52;
+	--svl-outline-hover: rgba(11, 58, 82, .07);
+	--svl-telegram: #229ed9;
+	--svl-focus: #0b6e99;
+	--svl-head-focus: #f1c35d;
+	--svl-bad: #b32d2e;
+	--svl-bad-surface: rgba(214, 54, 56, .08);
+	--svl-good: #1e6b3f;
+	--svl-good-surface: rgba(30, 107, 63, .08);
+	position: relative;
+	clear: both;
+	max-width: 100%;
+	margin: 28px 0 32px;
+	padding: 0;
+}
+
+.svl-wrapper.svl-is-unlocked {
+	margin: 0;
+}
+
+.svl-wrapper .svl-card,
+.svl-wrapper .svl-public-teaser {
+	box-sizing: border-box;
+	font-family: Roboto, "Segoe UI", system-ui, -apple-system, sans-serif;
+	text-align: left;
+}
+
+.svl-wrapper .svl-card *,
+.svl-wrapper .svl-card *::before,
+.svl-wrapper .svl-card *::after {
+	box-sizing: border-box;
+}
+
+.svl-wrapper .svl-sr {
+	position: absolute !important;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+/*
+ * The lock's own text keeps its font and colours inside an article: Newspaper sets
+ * `.td-post-content p { font-family: Verdana }`, and the site's dark theme colours article text with
+ * `html[data-hs-theme] :is(…) :is(p, label, …)`, three classes deep. Text rules below therefore name
+ * the dark selector too, one class deeper.
+ */
+.svl-wrapper .svl-card p,
+.svl-wrapper .svl-card label {
+	font-family: inherit;
+}
+
+/* ---------- Public teaser above the lock (what the closed part is about) ---------- */
+
+.svl-wrapper .svl-public-teaser {
+	margin: 0 0 14px;
+	padding: 2px 0 2px 14px;
+	border-left: 3px solid var(--svl-gold);
+	color: var(--svl-ink);
+	font-size: 15px;
+	line-height: 1.6;
+}
+
+.svl-wrapper .svl-public-teaser p {
+	margin: 0 0 8px;
+}
+
+.svl-wrapper .svl-public-teaser p:last-child {
+	margin-bottom: 0;
+}
+
+.svl-wrapper.svl-is-unlocked .svl-public-teaser {
+	display: none;
+}
+
+/* ---------- Card ---------- */
+
+.svl-wrapper .svl-card {
+	container-type: inline-size;
+	position: relative;
+	overflow: hidden;
+	margin: 0;
+	padding: 0;
+	border: 1px solid var(--svl-line);
+	border-radius: 6px;
+	background-color: var(--svl-surface);
+	box-shadow: none;
+	color: var(--svl-ink);
+	line-height: 1.45;
+}
+
+/* The gold mark of a Манакост block: over the navy header only its 56 px gold part shows. */
+.svl-wrapper .svl-card::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: 0;
+	z-index: 1;
+	width: 56px;
+	height: 4px;
+	background-image: linear-gradient(var(--svl-gold), var(--svl-gold));
+	pointer-events: none;
+}
+
+.svl-wrapper .svl-paywall-head {
+	padding: 22px 24px 22px;
+	background-color: var(--svl-head-bg);
+	color: var(--svl-head-title);
+}
+
+.svl-wrapper .svl-card p.svl-paywall-kicker,
+html[data-hs-theme="dark"] .svl-wrapper .svl-card p.svl-paywall-kicker {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0 0 6px;
+	color: var(--svl-head-kicker);
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: .06em;
+	line-height: 1.3;
+	text-transform: uppercase;
+}
+
+.svl-wrapper .svl-paywall-kicker svg {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	fill: currentColor;
+}
+
+.svl-wrapper .svl-card p.svl-message,
+html[data-hs-theme="dark"] .svl-wrapper .svl-card p.svl-message {
+	margin: 0;
+	color: var(--svl-head-title);
+	font-size: 21px;
+	font-weight: 700;
+	line-height: 1.25;
+	text-shadow: none;
+	text-wrap: balance;
+}
+
+.svl-wrapper .svl-card p.svl-paywall-note,
+html[data-hs-theme="dark"] .svl-wrapper .svl-card p.svl-paywall-note {
+	max-width: 62ch;
+	margin: 8px 0 0;
+	color: var(--svl-head-text);
+	font-size: 15px;
+	line-height: 1.5;
+}
+
+.svl-wrapper .svl-paywall-cta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 14px;
+	margin-top: 16px;
+}
+
+.svl-wrapper .svl-paywall-cta-note {
+	color: var(--svl-head-quiet);
+	font-size: 13px;
+	line-height: 1.3;
+}
+
+/* ---------- Buttons ---------- */
+
+.svl-wrapper .svl-btn,
+.svl-wrapper a.svl-btn {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-height: 44px;
+	margin: 0;
+	padding: 10px 18px;
+	border: 1px solid transparent;
+	border-radius: 4px;
+	box-shadow: none;
+	font-family: inherit;
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 1.2;
+	text-align: center;
+	text-decoration: none;
+	text-shadow: none;
+	text-transform: none;
+	white-space: nowrap;
+	cursor: pointer;
+	transform: none;
+	transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+
+/* Links name .svl-card too: the site's dark theme colours `.td-post-content a` with !important-free
+   rules of one class and two elements, which one more class outranks. */
+.svl-wrapper .svl-card a.svl-subscribe-cta {
+	border-color: var(--svl-gold-edge);
+	background-color: var(--svl-gold);
+	background-image: linear-gradient(var(--svl-gold), var(--svl-gold));
+	color: var(--svl-gold-ink);
+}
+
+.svl-wrapper .svl-card a.svl-subscribe-cta:hover,
+.svl-wrapper .svl-card a.svl-subscribe-cta:focus {
+	background-color: var(--svl-gold-hover);
+	background-image: linear-gradient(var(--svl-gold-hover), var(--svl-gold-hover));
+	color: var(--svl-gold-ink);
+	text-decoration: none;
+}
+
+.svl-wrapper button.svl-btn-submit {
+	flex: none;
+	border-color: var(--svl-action-line);
+	background-color: var(--svl-action);
+	background-image: linear-gradient(var(--svl-action), var(--svl-action));
+	color: var(--svl-action-ink);
+}
+
+.svl-wrapper button.svl-btn-submit:hover {
+	background-color: var(--svl-action-hover);
+	background-image: linear-gradient(var(--svl-action-hover), var(--svl-action-hover));
+	color: var(--svl-action-ink);
+}
+
+.svl-wrapper button.svl-btn-submit:disabled {
+	cursor: progress;
+}
+
+.svl-wrapper .svl-btn.is-loading .svl-btn-label {
+	opacity: .35;
+}
+
+.svl-wrapper .svl-btn-loader {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 18px;
+	height: 18px;
+	margin: -9px 0 0 -9px;
+	border: 2px solid rgba(255, 255, 255, .35);
+	border-top-color: #fff;
+	border-radius: 50%;
+	opacity: 0;
+	animation: svl-spin .7s linear infinite;
+}
+
+.svl-wrapper .svl-btn.is-loading .svl-btn-loader {
+	opacity: 1;
+}
+
+@keyframes svl-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+/* ---------- Ways in for readers who already have access ---------- */
+
+.svl-wrapper .svl-body {
+	padding: 18px 24px 4px;
+}
+
+.svl-wrapper .svl-access {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 18px;
+}
+
+@container (min-width: 560px) {
+	.svl-wrapper .svl-access {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+		gap: 18px 28px;
+	}
+}
+
+.svl-wrapper .svl-access-item {
+	min-width: 0;
+	margin: 0;
+}
+
+.svl-wrapper .svl-card .svl-access-label,
+html[data-hs-theme="dark"] .svl-wrapper .svl-card .svl-access-label {
+	display: block;
+	margin: 0 0 8px;
+	color: var(--svl-ink);
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+.svl-wrapper .svl-card p.svl-access-hint,
+html[data-hs-theme="dark"] .svl-wrapper .svl-card p.svl-access-hint {
+	margin: 6px 0 0;
+	color: var(--svl-muted);
+	font-size: 13px;
+	line-height: 1.4;
+}
+
+.svl-wrapper .svl-card a.svl-bot-login {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 44px;
+	padding: 10px 16px;
+	border: 1px solid var(--svl-outline-line);
+	border-radius: 4px;
+	background-color: transparent;
+	color: var(--svl-outline-ink);
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 1.2;
+	text-decoration: none;
+	transition: background-color .15s ease;
+}
+
+.svl-wrapper .svl-card a.svl-bot-login:hover,
+.svl-wrapper .svl-card a.svl-bot-login:focus {
+	background-color: var(--svl-outline-hover);
+	color: var(--svl-outline-ink);
+	text-decoration: none;
+}
+
+.svl-wrapper .svl-bot-login svg {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	fill: var(--svl-telegram);
+}
+
+.svl-wrapper .svl-code-row {
+	display: flex;
+	gap: 8px;
+}
+
+.svl-wrapper .svl-input-wrap {
+	position: relative;
+	flex: 1 1 auto;
+	min-width: 0;
+	margin: 0;
+}
+
+.svl-wrapper input.svl-input {
+	display: block;
+	width: 100%;
+	max-width: none;
+	height: 44px;
+	min-height: 44px;
+	margin: 0;
+	padding: 0 12px;
+	border: 1px solid var(--svl-field-line);
+	border-radius: 4px;
+	background-color: var(--svl-field);
+	background-image: none;
+	box-shadow: none;
+	color: var(--svl-ink);
+	font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+	font-size: 16px;
+	font-weight: 500;
+	letter-spacing: .03em;
+	line-height: 1.2;
+	transform: none;
+	transition: border-color .15s ease;
+}
+
+.svl-wrapper input.svl-input::placeholder {
+	color: var(--svl-muted);
+	font-family: Roboto, "Segoe UI", system-ui, -apple-system, sans-serif;
+	font-weight: 400;
+	letter-spacing: 0;
+	opacity: 1;
+}
+
+/* Newspaper forces `input[type=text]:focus { border-color: #b0b0b0 !important }`: without these the
+   red border of a wrong code would turn grey the moment the field takes focus back. */
+.svl-wrapper input.svl-input:focus {
+	border-color: var(--svl-focus) !important;
+}
+
+.svl-wrapper input.svl-input.svl-error-state {
+	border-color: var(--svl-bad) !important;
+}
+
+/* ---------- Result messages ---------- */
+
+.svl-wrapper .svl-error {
+	display: none;
+	margin: 12px 0 0;
+	padding: 9px 12px;
+	border-left: 3px solid var(--svl-bad);
+	background-color: var(--svl-bad-surface);
+	color: var(--svl-bad);
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 1.4;
+}
+
+.svl-wrapper .svl-success {
+	display: none;
+	align-items: center;
+	gap: 10px;
+	margin: 12px 0 0;
+	padding: 9px 12px;
+	border-left: 3px solid var(--svl-good);
+	background-color: var(--svl-good-surface);
+	color: var(--svl-good);
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+.svl-wrapper .svl-success.show {
+	display: flex;
+}
+
+.svl-wrapper .svl-success svg {
+	flex: none;
+	width: 22px;
+	height: 22px;
+	fill: currentColor;
+}
+
+/* Magic-link notice: svl-magic.php adds it with inline gradient fills; flattened to the message style,
+   its inline text colour still tells success from failure. */
+.svl-wrapper .svl-magic-badge {
+	display: block;
+	margin: 0 0 14px;
+	padding: 9px 12px;
+	border-left: 3px solid currentColor;
+	border-radius: 0;
+	background-image: none !important;
+	background-color: color-mix(in srgb, currentColor 8%, transparent) !important;
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 1.4;
+}
+
+/* ---------- Footer: why it is paid, how many readers opened it ---------- */
+
+.svl-wrapper .svl-paywall-foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0 16px;
+	margin-top: 16px;
+	border-top: 1px solid var(--svl-line);
+}
+
+.svl-wrapper details.svl-why {
+	flex: 0 1 auto;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+}
+
+.svl-wrapper details.svl-why[open] {
+	flex-basis: 100%;
+}
+
+.svl-wrapper .svl-why summary {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	padding: 0;
+	color: var(--svl-ink);
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 1.3;
+	list-style: none;
+	cursor: pointer;
+}
+
+.svl-wrapper .svl-why summary::-webkit-details-marker {
+	display: none;
+}
+
+/* A plain chevron that turns when the answer opens. */
+.svl-wrapper .svl-why summary::after {
+	content: "";
+	width: 7px;
+	height: 7px;
+	margin-top: -4px;
+	border-right: 2px solid currentColor;
+	border-bottom: 2px solid currentColor;
+	transform: rotate(45deg);
+	transition: transform .15s ease;
+}
+
+.svl-wrapper .svl-why[open] summary::after {
+	margin-top: 3px;
+	transform: rotate(-135deg);
+}
+
+.svl-wrapper .svl-why summary:hover {
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 3px;
+}
+
+.svl-wrapper .svl-why-body {
+	padding: 0 0 14px;
+	color: var(--svl-muted);
+	font-size: 14px;
+	line-height: 1.6;
+}
+
+.svl-wrapper .svl-card .svl-why-body p,
+html[data-hs-theme="dark"] .svl-wrapper .svl-card .svl-why-body p {
+	margin: 0 0 8px;
+	color: var(--svl-muted);
+}
+
+.svl-wrapper .svl-why-body p:last-child {
+	margin-bottom: 0;
+}
+
+.svl-wrapper .svl-card .svl-why-body strong,
+html[data-hs-theme="dark"] .svl-wrapper .svl-card .svl-why-body strong {
+	color: var(--svl-ink);
+}
+
+.svl-wrapper .svl-card p.svl-social-proof,
+html[data-hs-theme="dark"] .svl-wrapper .svl-card p.svl-social-proof {
+	margin: 0;
+	padding: 12px 0;
+	color: var(--svl-muted);
+	font-size: 13px;
+	line-height: 1.3;
+}
+
+.svl-wrapper .svl-card .svl-social-proof strong,
+html[data-hs-theme="dark"] .svl-wrapper .svl-card .svl-social-proof strong {
+	color: var(--svl-ink);
+	font-weight: 700;
+}
+
+/* ---------- Keyboard focus ---------- */
+
+.svl-wrapper .svl-card a:focus-visible,
+.svl-wrapper .svl-card button:focus-visible,
+.svl-wrapper .svl-card summary:focus-visible,
+.svl-wrapper .svl-card input:focus-visible {
+	outline: 2px solid var(--svl-focus);
+	outline-offset: 2px;
+}
+
+.svl-wrapper .svl-paywall-head a:focus-visible {
+	outline-color: var(--svl-head-focus);
+}
+
+/* ---------- Theme «minimal»: a white deck card ---------- */
+
+.svl-wrapper.svl-theme-minimal .svl-card::before {
+	width: auto;
+	right: 0;
+	background-image: linear-gradient(90deg, var(--svl-gold) 0 56px, var(--svl-navy-bar) 56px);
+}
+
+.svl-wrapper.svl-theme-minimal {
+	--svl-head-bg: transparent;
+	--svl-head-kicker: var(--svl-kicker);
+	--svl-head-title: var(--svl-ink);
+	--svl-head-text: var(--svl-muted);
+	--svl-head-quiet: var(--svl-muted);
+	--svl-head-focus: var(--svl-focus);
+}
+
+.svl-wrapper.svl-theme-minimal .svl-paywall-head {
+	padding-top: 24px;
+	padding-bottom: 20px;
+}
+
+.svl-wrapper.svl-theme-minimal .svl-body {
+	border-top: 1px solid var(--svl-line);
+}
+
+/* ---------- Theme «dark»: navy throughout (also on the site's dark theme) ---------- */
+
+.svl-wrapper.svl-theme-dark,
+html[data-hs-theme="dark"] .svl-wrapper.svl-theme-dark {
+	--svl-surface: #0b3a52;
+	--svl-line: rgba(255, 255, 255, .16);
+	--svl-ink: #fff;
+	--svl-muted: rgba(255, 255, 255, .78);
+	--svl-field: rgba(0, 0, 0, .22);
+	--svl-field-line: rgba(255, 255, 255, .45);
+	--svl-action: rgba(255, 255, 255, .12);
+	--svl-action-hover: rgba(255, 255, 255, .2);
+	--svl-action-line: rgba(255, 255, 255, .34);
+	--svl-action-ink: #fff;
+	--svl-outline-ink: #fff;
+	--svl-outline-line: rgba(255, 255, 255, .5);
+	--svl-outline-hover: rgba(255, 255, 255, .08);
+	--svl-telegram: #5fbfe9;
+	--svl-focus: #f1c35d;
+	--svl-bad: #ffb3a7;
+	--svl-bad-surface: rgba(255, 255, 255, .06);
+	--svl-good: #8fe0b2;
+	--svl-good-surface: rgba(255, 255, 255, .06);
+}
+
+.svl-wrapper.svl-theme-dark .svl-card {
+	border-color: var(--svl-navy);
+}
+
+/* ---------- Site dark theme («Графит») ---------- */
+
+html[data-hs-theme="dark"] .svl-wrapper {
+	--svl-surface: rgba(255, 255, 255, .035);
+	--svl-line: rgba(255, 255, 255, .13);
+	--svl-ink: #e7eaec;
+	--svl-muted: #a3aeb5;
+	--svl-kicker: #e0bd6e;
+	--svl-navy-bar: rgba(255, 255, 255, .16);
+	--svl-field: rgba(0, 0, 0, .2);
+	--svl-field-line: rgba(255, 255, 255, .32);
+	--svl-action: rgba(255, 255, 255, .12);
+	--svl-action-hover: rgba(255, 255, 255, .2);
+	--svl-action-line: rgba(255, 255, 255, .28);
+	--svl-action-ink: #fff;
+	--svl-outline-ink: #e7eaec;
+	--svl-outline-line: rgba(255, 255, 255, .32);
+	--svl-outline-hover: rgba(255, 255, 255, .07);
+	--svl-telegram: #5fbfe9;
+	--svl-focus: #79b8ec;
+	--svl-bad: #f08a7e;
+	--svl-bad-surface: rgba(240, 138, 126, .1);
+	--svl-good: #62cf93;
+	--svl-good-surface: rgba(98, 207, 147, .1);
+}
+
+html[data-hs-theme="dark"] .svl-wrapper .svl-paywall-head {
+	box-shadow: inset 0 -1px 0 rgba(255, 255, 255, .06);
+}
+
+/* ---------- Narrow column (phones) ---------- */
+
+@container (max-width: 459.98px) {
+	.svl-wrapper .svl-paywall-head {
+		padding: 20px 16px 18px;
+	}
+
+	.svl-wrapper.svl-theme-minimal .svl-paywall-head {
+		padding-top: 22px;
+	}
+
+	.svl-wrapper .svl-card p.svl-message,
+	html[data-hs-theme="dark"] .svl-wrapper .svl-card p.svl-message {
+		font-size: 19px;
+	}
+
+	.svl-wrapper .svl-paywall-cta {
+		justify-content: center;
+	}
+
+	.svl-wrapper .svl-card a.svl-subscribe-cta {
+		flex: 1 1 100%;
+	}
+
+	.svl-wrapper .svl-body {
+		padding: 16px 16px 2px;
+	}
+
+	.svl-wrapper .svl-card a.svl-bot-login {
+		display: flex;
+		justify-content: center;
+	}
+}
+
+/* Readers who ask for less motion: no transitions anywhere in the lock, whatever rule set them. */
+@media (prefers-reduced-motion: reduce) {
+	.svl-wrapper .svl-card *,
+	.svl-wrapper .svl-card *::after {
+		transition: none !important;
+	}
+
+	.svl-wrapper .svl-btn-loader {
+		animation-duration: 2.4s;
+	}
+}

@@ -99,13 +99,14 @@ class VipAdminContractsTest(unittest.TestCase):
             "update_option( 'svl_default_message', sanitize_textarea_field( wp_unslash( $_POST['svl_default_message'] ?? '' ) ) );",
             "update_option( 'svl_default_banner', esc_url_raw( wp_unslash( $_POST['svl_default_banner'] ?? '' ) ) );",
             "update_option( 'svl_cookie_days', max( 1, min( 365, intval( $_POST['svl_cookie_days'] ?? 7 ) ) ) );",
-            "update_option( 'svl_garland_enabled', ! empty( $_POST['svl_garland_enabled'] ) ? 1 : 0 );",
             "update_option( 'svl_geo_external', ! empty( $_POST['svl_geo_external'] ) ? 1 : 0 );",
         ):
             self.assertIn(line, handler)
-        self.assertEqual(len(re.findall(r"update_option\( '", handler)), 9)
+        # The lock draws no garland since 4.1: the setting is gone and its stored value is left alone.
+        self.assertNotIn("svl_garland_enabled", handler)
+        self.assertEqual(len(re.findall(r"update_option\( '", handler)), 8)
         page = read(ADMIN / "settings.php")
-        for field in ("svl_telegram_url", "svl_boosty_url", "svl_default_code", "svl_default_message", "svl_default_banner", "svl_cookie_days", "svl_theme", "svl_garland_enabled", "svl_geo_external"):
+        for field in ("svl_telegram_url", "svl_boosty_url", "svl_default_code", "svl_default_message", "svl_default_banner", "svl_cookie_days", "svl_theme", "svl_geo_external"):
             self.assertIn(f'name="{field}"', page, f"{field} is still submitted with every save")
 
     def test_links_create_with_the_same_token_rules(self) -> None:

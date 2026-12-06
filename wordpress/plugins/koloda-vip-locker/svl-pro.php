@@ -196,68 +196,29 @@ function svl_pro_timeseries($days = 30) {
 // 4. ТЕМЫ ОФОРМЛЕНИЯ ЗАМКА
 // =====================================================
 
+/**
+ * Looks of the lock offered to authors (assets/css/vip-lock.css draws them). `preview` is the swatch
+ * colour of the settings screen.
+ */
 function svl_pro_themes() {
     return array(
-        'cream'   => array('name' => 'Кремовая (стандарт)', 'preview' => '#fbf5e6'),
-        'dark'    => array('name' => 'Тёмная',              'preview' => '#1f2937'),
-        'minimal' => array('name' => 'Минимализм',          'preview' => '#ffffff'),
-        'gaming'  => array('name' => 'Gaming (неон)',       'preview' => '#0f172a'),
-        'sunset'  => array('name' => 'Sunset (закат)',      'preview' => '#fed7aa'),
+        'cream'   => array('name' => 'Синяя шапка (стандарт)', 'preview' => '#072035'),
+        'dark'    => array('name' => 'Тёмная',                 'preview' => '#0b3a52'),
+        'minimal' => array('name' => 'Светлая карточка',       'preview' => '#ffffff'),
     );
 }
 
-function svl_pro_theme_css() {
-    return '
-    /* === DARK === */
-    .svl-wrapper.svl-theme-dark .svl-card { background:#1f2937; border-color:#374151; color:#f9fafb; }
-    .svl-wrapper.svl-theme-dark .svl-message { color:#f9fafb; }
-    .svl-wrapper.svl-theme-dark .svl-input { background:#111827; border-color:#374151; color:#f9fafb; }
-    .svl-wrapper.svl-theme-dark .svl-input::placeholder { color:#9ca3af; }
-    .svl-wrapper.svl-theme-dark .svl-input:focus { border-color:#fbbf24; box-shadow:0 0 0 3px rgba(251,191,36,.2); }
-    .svl-wrapper.svl-theme-dark .svl-btn-primary { background:#fbbf24; color:#1f2937; }
-    .svl-wrapper.svl-theme-dark .svl-btn-primary:hover { background:#f59e0b; }
-    .svl-wrapper.svl-theme-dark .svl-sub-menu { background:#1f2937; border-color:#374151; }
-    .svl-wrapper.svl-theme-dark .svl-sub-item { color:#f9fafb; border-color:#374151; }
-    .svl-wrapper.svl-theme-dark .svl-sub-item:hover { background:#111827; }
-    .svl-wrapper.svl-theme-dark .svl-public-teaser { color:#d1d5db; }
-
-    /* === MINIMAL === */
-    .svl-wrapper.svl-theme-minimal .svl-card { background:#ffffff; border:1px solid #e5e7eb; box-shadow:0 1px 3px rgba(0,0,0,.04); }
-    .svl-wrapper.svl-theme-minimal .svl-input { border-color:#d1d5db; }
-    .svl-wrapper.svl-theme-minimal .svl-btn-primary { background:#111827; color:#fff; }
-    .svl-wrapper.svl-theme-minimal .svl-btn-primary:hover { background:#374151; }
-
-    /* === GAMING === */
-    .svl-wrapper.svl-theme-gaming .svl-card {
-        background:linear-gradient(135deg,#0f172a 0%, #1e1b4b 100%);
-        border:1px solid #6366f1; color:#e0e7ff;
-        box-shadow:0 0 30px rgba(99,102,241,.4), inset 0 0 60px rgba(99,102,241,.1);
+/**
+ * The theme a lock is drawn with: a known theme, a retired one mapped onto its nearest current look
+ * (old articles keep their attribute), or the standard one.
+ */
+function svl_pro_theme_key($theme) {
+    $theme   = (string) $theme;
+    $retired = array('gaming' => 'dark', 'sunset' => 'cream');
+    if (array_key_exists($theme, svl_pro_themes())) {
+        return $theme;
     }
-    .svl-wrapper.svl-theme-gaming .svl-message { color:#e0e7ff; }
-    .svl-wrapper.svl-theme-gaming .svl-input { background:#1e1b4b; border-color:#4338ca; color:#e0e7ff; }
-    .svl-wrapper.svl-theme-gaming .svl-input::placeholder { color:#a5b4fc; }
-    .svl-wrapper.svl-theme-gaming .svl-input:focus { border-color:#a78bfa; box-shadow:0 0 0 3px rgba(167,139,250,.3), 0 0 20px rgba(167,139,250,.4); }
-    .svl-wrapper.svl-theme-gaming .svl-btn-primary {
-        background:linear-gradient(135deg,#6366f1,#a78bfa);
-        box-shadow:0 0 15px rgba(99,102,241,.5);
-    }
-    .svl-wrapper.svl-theme-gaming .svl-btn-primary:hover { background:linear-gradient(135deg,#4338ca,#7c3aed); }
-    .svl-wrapper.svl-theme-gaming .svl-sub-menu { background:#1e1b4b; border-color:#4338ca; }
-    .svl-wrapper.svl-theme-gaming .svl-sub-item { color:#e0e7ff; border-color:#4338ca; }
-    .svl-wrapper.svl-theme-gaming .svl-sub-item:hover { background:#312e81; }
-    .svl-wrapper.svl-theme-gaming .svl-public-teaser { color:#c7d2fe; }
-
-    /* === SUNSET === */
-    .svl-wrapper.svl-theme-sunset .svl-card {
-        background:linear-gradient(135deg,#fef3c7 0%, #fed7aa 50%, #fda4af 100%);
-        border:0; color:#7c2d12;
-        box-shadow:0 8px 32px rgba(249,115,22,.2);
-    }
-    .svl-wrapper.svl-theme-sunset .svl-message { color:#7c2d12; }
-    .svl-wrapper.svl-theme-sunset .svl-input { background:rgba(255,255,255,.85); border-color:#fdba74; color:#7c2d12; }
-    .svl-wrapper.svl-theme-sunset .svl-input:focus { border-color:#ea580c; box-shadow:0 0 0 3px rgba(234,88,12,.2); }
-    .svl-wrapper.svl-theme-sunset .svl-btn-primary { background:linear-gradient(135deg,#f97316,#dc2626); }
-    ';
+    return isset($retired[$theme]) ? $retired[$theme] : 'cream';
 }
 
 // =====================================================
@@ -384,6 +345,11 @@ function svl_pro_quicktags_button() {
 // =====================================================
 
 add_action('wp_ajax_svl_preview_locker', 'svl_pro_preview_handler');
+/**
+ * A static page with one lock as readers see it, for the editor's preview frames: the lock's own
+ * stylesheet inlined, no scripts and nothing loaded from elsewhere. The VIP dialog (svl-tinymce.js)
+ * measures and scales it to fit its pane.
+ */
 function svl_pro_preview_handler() {
     check_ajax_referer('svl_preview', 'nonce');
     if (!current_user_can('edit_posts')) wp_die('-1');
@@ -391,69 +357,27 @@ function svl_pro_preview_handler() {
     $teaser = isset($_POST['teaser']) ? sanitize_textarea_field(wp_unslash($_POST['teaser'])) : '';
     $theme  = isset($_POST['theme'])  ? sanitize_text_field(wp_unslash($_POST['theme']))  : '';
 
-    // 1) Принудительно регистрируем стили
-    if (function_exists('svl_enqueue_front_styles')) svl_enqueue_front_styles();
+    $atts = array('code' => $code);
+    if ($teaser) $atts['teaser'] = $teaser;
+    if ($theme)  $atts['theme'] = $theme;
+    // The placeholder text is rendered and discarded like real locked text: the lock never prints it.
+    $rendered = svl_render_locker($atts, '<p>Здесь будет закрытый текст.</p>');
 
-    // 2) Вызываем рендер ШОРТКОДА напрямую через функцию (надёжнее do_shortcode в AJAX)
-    $atts_arr = array('code' => $code);
-    if ($teaser) $atts_arr['teaser'] = $teaser;
-    if ($theme)  $atts_arr['theme'] = $theme;
+    $css = (string) file_get_contents(__DIR__ . '/' . SVL_LOCK_CSS);
 
-    if (function_exists('svl_render_locker')) {
-        $rendered = svl_render_locker($atts_arr, '<p><em>Здесь будет ваш закрытый контент.</em></p>');
-    } else {
-        $rendered = do_shortcode('[vip_locker code="' . esc_attr($code) . '"]<p><em>Закрытый контент</em></p>[/vip_locker]');
-    }
-
-    // 3) Берём inline CSS напрямую из реестра (wp_head в AJAX не всегда печатает)
-    global $wp_styles;
-    $inline_css = '';
-    if ($wp_styles instanceof WP_Styles && isset($wp_styles->registered['svl-front'])) {
-        $reg = $wp_styles->registered['svl-front'];
-        if (!empty($reg->extra['after']) && is_array($reg->extra['after'])) {
-            $inline_css = implode("\n", $reg->extra['after']);
-        }
-    }
-
-    // 4) Захватываем footer-скрипты (интерактив замка)
-    ob_start();
-    if (function_exists('svl_footer_scripts')) svl_footer_scripts();
-    $footer_html = ob_get_clean();
-
-    // 5) Выдаём полную HTML-страницу
+    nocache_headers();
+    header('Content-Type: text/html; charset=utf-8');
     ?><!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Preview · VIP Locker</title>
-    <script src="<?php echo esc_url(includes_url('js/jquery/jquery.min.js')); ?>"></script>
-    <style><?php echo $inline_css; ?></style>
-    <style>
-        html, body { margin: 0; padding: 0; }
-        body {
-            background:
-                radial-gradient(circle at 20% 20%, rgba(217,119,6,.1), transparent 50%),
-                radial-gradient(circle at 80% 80%, rgba(99,102,241,.08), transparent 50%),
-                #f4ecd9;
-            padding: 40px 30px 80px;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-            min-height: 100vh;
-            box-sizing: border-box;
-        }
-        .preview-note {
-            max-width: 760px; margin: 0 auto 24px;
-            padding: 12px 16px; background: rgba(255,255,255,.65);
-            border-left: 3px solid #d97706; border-radius: 0 8px 8px 0;
-            font-size: 13px; color: #5c4023; box-shadow: 0 2px 6px rgba(75,46,16,.08);
-        }
-        .preview-content { max-width: 760px; margin: 0 auto; }
-    </style>
+    <title>Предпросмотр VIP-замка</title>
+    <style><?php echo str_replace('</', '<\/', $css); ?></style>
+    <style>html, body { margin: 0; overflow: hidden; background: #fff; } body { padding: 12px; } .svl-wrapper { margin: 0; }</style>
 </head>
 <body>
-    <div class="preview-note">👁 <strong>Превью VIP-замка</strong> — так выглядит блок на сайте. Все интерактивные элементы (ввод кода, разблокировка) работают как на реальной странице.</div>
-    <div class="preview-content"><?php echo $rendered; ?></div>
-    <?php echo $footer_html; ?>
+<?php echo $rendered; ?>
 </body>
 </html>
 <?php
@@ -494,7 +418,7 @@ function svl_pro_preview_button_js() {
                 <h3>👁 Предпросмотр VIP-замка</h3>
                 <button type="button" class="x" aria-label="Закрыть">✕</button>
             </div>
-            <iframe id="svl-preview-iframe" sandbox="allow-same-origin allow-scripts"></iframe>
+            <iframe id="svl-preview-iframe" sandbox="" title="Предпросмотр VIP-замка"></iframe>
         </div>
     </div>
 

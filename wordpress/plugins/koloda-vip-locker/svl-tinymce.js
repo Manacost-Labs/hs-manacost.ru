@@ -7,7 +7,8 @@
  * - With the cursor inside an existing lock the dialog edits that lock: only the fields the author
  *   changed are rewritten, every other attribute stays as it was.
  * One native <dialog> per page (focus, Esc, phone layout) previews the lock as readers see it: the
- * plugin renders it (svl_preview_locker) and a sandboxed frame shows it without scripts.
+ * plugin renders it (svl_preview_locker) as a static page, and a sandboxed frame without scripts lays it
+ * out at the reader's column width and is scaled down to the pane, so the whole lock shows.
  */
 (function () {
     'use strict';
@@ -36,12 +37,18 @@
         '#svl-vip-dialog figure{margin:0}' +
         '#svl-vip-dialog figcaption{margin-bottom:4px;font-weight:600}' +
         '#svl-vip-dialog .svl-vip-preview-note{margin:4px 0 0;color:#50575e}' +
-        '#svl-vip-dialog iframe{display:block;width:100%;height:300px;border:1px solid #dcdcde;background:#f4ecd9}' +
+        '#svl-vip-dialog .svl-vip-stage{position:relative;min-height:120px;overflow:hidden;border:1px solid #dcdcde;background:#fff}' +
+        // The frame keeps the reader's column width; absolute, so it never widens the dialog.
+        '#svl-vip-dialog .svl-vip-stage iframe{position:absolute;top:0;left:0;display:block;width:100%;height:120px;border:0;background:#fff;transform-origin:0 0}' +
         '#svl-vip-dialog footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid #dcdcde;background:#f6f7f7}' +
         '#svl-vip-dialog .svl-vip-submit{border-color:#8a6516;background:#e9c46a;color:#3b2a08;font-weight:700}' +
         '#svl-vip-dialog .svl-vip-submit:hover,#svl-vip-dialog .svl-vip-submit:focus{border-color:#5c420b;background:#dfb54e;color:#3b2a08}' +
         '#svl-vip-dialog .svl-vip-submit:disabled{opacity:.55;cursor:not-allowed}' +
-        '@media (max-width:782px){#svl-vip-dialog .svl-vip-grid{grid-template-columns:1fr}#svl-vip-dialog iframe{height:240px}}';
+        '@media (max-width:782px){#svl-vip-dialog .svl-vip-grid{grid-template-columns:minmax(0,1fr)}}';
+    // Width of the article column readers see the lock in: a computer, and a phone for a phone-narrow pane.
+    var READER_WIDTH = 662;
+    var PHONE_WIDTH = 358;
+    var FRAME_PADDING = 24; // the preview page's padding, both sides
 
     var preview = window.svlEditorPreview || null;
     var themes = preview && preview.themes ? preview.themes : {};
@@ -282,12 +289,31 @@
             .then(function (response) { return response.ok ? response.text() : ''; })
             .then(function (html) {
                 if (id !== request) return;
-                ui.previewNote.hidden = Boolean(html);
-                if (html) ui.frame.srcdoc = html.replace('</head>', '<style>body{padding:10px 12px!important;min-height:0!important}.preview-note{display:none!important}</style></head>');
+                // An expired nonce answers «-1»: only a page with the lock goes into the frame.
+                var ok = html.indexOf('class="svl-wrapper') !== -1;
+                ui.previewNote.hidden = ok;
+                if (ok) ui.frame.srcdoc = html;
             })
             .catch(function () {
                 if (id === request) ui.previewNote.hidden = false;
             });
+    }
+
+    // The frame is laid out at the reader's column width, measured, and scaled down to the pane: the
+    // whole lock shows without a scrollbar, at the proportions a reader sees.
+    function fit() {
+        if (!ui) return;
+        var doc = ui.frame.contentDocument;
+        var pane = ui.stage.clientWidth;
+        if (!pane || !doc || !doc.querySelector('.svl-wrapper')) return;
+        var width = (pane >= 400 ? READER_WIDTH : PHONE_WIDTH) + FRAME_PADDING;
+        var scale = Math.min(1, pane / width);
+        ui.frame.style.width = width + 'px';
+        var height = Math.ceil(doc.documentElement.getBoundingClientRect().height);
+        ui.frame.style.height = height + 'px';
+        ui.frame.style.transform = scale < 1 ? 'scale(' + scale + ')' : '';
+        ui.stage.style.height = Math.ceil(height * scale) + 'px';
+        ui.stage.setAttribute('data-scale', scale.toFixed(3));
     }
 
     function schedule() {
@@ -306,7 +332,9 @@
         var teaser = element('textarea', { name: 'teaser', rows: '3', placeholder: 'Необязательно: короткое описание закрытой части' });
         var renew = element('button', { type: 'button', class: 'button', text: 'Новый код' });
         var copy = element('button', { type: 'button', class: 'button', text: 'Скопировать' });
-        var frame = element('iframe', { sandbox: '', title: 'Предпросмотр VIP-замка', class: 'svl-vip-preview' });
+        // Same origin, but no permission to run scripts: the dialog can measure the page, the page runs nothing.
+        var frame = element('iframe', { sandbox: 'allow-same-origin', title: 'Предпросмотр VIP-замка', class: 'svl-vip-preview' });
+        var stage = element('div', { class: 'svl-vip-stage' }, [frame]);
         var previewNote = element('p', { class: 'svl-vip-preview-note', text: 'Предпросмотр сейчас недоступен — замок всё равно можно вставить.' });
         previewNote.hidden = true;
         var submit = element('button', { type: 'submit', class: 'button svl-vip-submit' });
@@ -319,7 +347,7 @@
             element('label', {}, [document.createTextNode('Оформление'), theme]),
             element('label', {}, [document.createTextNode('Тизер для поисковиков'), teaser])
         ]);
-        var grid = element('div', { class: 'svl-vip-grid' }, preview ? [fields, element('figure', {}, [element('figcaption', { text: 'Так замок увидит читатель' }), frame, previewNote])] : [fields]);
+        var grid = element('div', { class: 'svl-vip-grid' }, preview ? [fields, element('figure', {}, [element('figcaption', { text: 'Так замок увидит читатель' }), stage, previewNote])] : [fields]);
         var form = element('form', { method: 'dialog' }, [
             element('header', {}, [title, close]),
             element('div', { class: 'svl-vip-main' }, [scope, grid]),
@@ -339,6 +367,15 @@
         });
         [code, teaser].forEach(function (field) { field.addEventListener('input', schedule); });
         theme.addEventListener('change', schedule);
+        frame.addEventListener('load', fit);
+        if (window.ResizeObserver) {
+            var paneWidth = 0;
+            new ResizeObserver(function () {
+                if (stage.clientWidth === paneWidth) return;
+                paneWidth = stage.clientWidth;
+                fit();
+            }).observe(stage);
+        }
         cancel.addEventListener('click', function () { dialog.close(); });
         close.addEventListener('click', function () { dialog.close(); });
         form.addEventListener('submit', function (event) {
@@ -352,7 +389,7 @@
             session = null;
             if (editor) editor.focus();
         });
-        return { dialog: dialog, title: title, scope: scope, code: code, codeHelp: codeHelp, theme: theme, teaser: teaser, frame: frame, previewNote: previewNote, submit: submit };
+        return { dialog: dialog, title: title, scope: scope, code: code, codeHelp: codeHelp, theme: theme, teaser: teaser, frame: frame, stage: stage, previewNote: previewNote, submit: submit };
     }
 
     function apply() {

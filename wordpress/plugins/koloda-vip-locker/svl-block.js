@@ -62,7 +62,6 @@
                 ),
                 el(PanelBody, { title: '🎨 Внешний вид', initialOpen: false },
                     el(SelectControl, { label: 'Тема', value: a.theme, options: themes, onChange: setAttr('theme') }),
-                    el(ToggleControl, { label: '✨ Декоративная гирлянда', checked: a.garland, onChange: setAttr('garland') }),
                     el(TextControl, { label: 'URL картинки-баннера', value: a.image, onChange: setAttr('image'), help: 'Оставьте пустым для дефолтного' }),
                     el(TextareaControl, { label: 'Сообщение в замке', value: a.message, onChange: setAttr('message'), help: 'Оставьте пустым для дефолтного', rows: 3 })
                 ),
