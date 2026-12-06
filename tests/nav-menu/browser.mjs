@@ -119,7 +119,7 @@ check(await page.getByRole('link', { name: /^Тир-лист героев Мес
 await page.screenshot({ path: `${shots}/desktop-hover.png`, clip: { x: 200, y: 0, width: 1040, height: 560 } });
 
 // Focus on a tile (with the panel open, after a key press so it is keyboard focus) shows the same ring in pixels.
-// Tab order into header dropdowns is a separate, pre-existing limitation of every dropdown and is not asserted here.
+// The Tab walk through the whole panel is checked further down.
 await page.mouse.move(5, 800);
 await page.waitForTimeout(400);
 await bg.hover();

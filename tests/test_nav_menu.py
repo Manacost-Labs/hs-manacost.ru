@@ -145,12 +145,16 @@ class NavMenuTest(unittest.TestCase):
         # next link, and Tab skipped every dropdown link. :focus-within stays on the common ancestor during the move;
         # it is gated by hs-nav-kbd (set by header.js on Tab) so a clicked link left focused does not hold a panel.
         css = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
-        selectors = [p.strip() for sel in re.findall(r"([^{}]+)\{", css) for p in sel.split(",")]
-        opening = [p for p in selectors if p.startswith(".td-header-wrap .td-header-menu-wrap .sf-menu") and p.endswith(":has(:focus-visible) > ul.sub-menu")]
-        self.assertGreaterEqual(len(opening), 6)
-        for part in opening:
-            twin = ".hs-nav-kbd " + part.replace(":has(:focus-visible) > ul.sub-menu", ":focus-within > ul.sub-menu")
-            self.assertTrue(twin in selectors, "No keyboard-mode twin for " + part)
+        # Every rule that opens, animates or stills a panel on :has(:focus-visible) carries its twin in the same rule.
+        opening = 0
+        for sel in re.findall(r"([^{}]+)\{", css):
+            parts = [p.strip() for p in sel.split(",")]
+            for part in parts:
+                if part.startswith(".td-header-wrap .td-header-menu-wrap .sf-menu") and part.endswith(":has(:focus-visible) > ul.sub-menu"):
+                    opening += 1
+                    twin = ".hs-nav-kbd " + part.replace(":has(:focus-visible) > ul.sub-menu", ":focus-within > ul.sub-menu")
+                    self.assertIn(twin, parts, "No keyboard-mode twin in the same rule as " + part)
+        self.assertGreaterEqual(opening, 6)
         blocks = [b.split("}", 1)[0] for b in css.split(".hs-nav-kbd .td-header-wrap .td-header-menu-wrap .sf-menu li:focus-within > ul.sub-menu {")[1:]]
         self.assertTrue(any(all(r in b for r in ("display: block !important;", "visibility: visible;", "opacity: 1;")) for b in blocks), blocks)
         # The fade also stays on while focus moves inside, so it does not replay on every Tab.
