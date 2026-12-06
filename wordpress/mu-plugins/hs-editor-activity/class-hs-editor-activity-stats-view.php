@@ -395,6 +395,6 @@ final class HS_Editor_Activity_Stats_View {
 		} else {
 			$unit = 'слов';
 		}
-		return number_format_i18n( $count ) . ' ' . $unit;
+		return number_format( $count, 0, ',', "\xC2\xA0" ) . ' ' . $unit;
 	}
 }
