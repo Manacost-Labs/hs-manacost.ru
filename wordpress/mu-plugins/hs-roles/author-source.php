@@ -105,7 +105,8 @@ final class HS_Roles_Author_Source {
 	 * @param string $content Stored article content.
 	 */
 	private static function public_shortcodes( string $content ): string {
-		$tag      = '\[(?:hs_bg_game\h+id="[a-f0-9]{8}"|hs_deck\h+id="[1-9][0-9]{0,9}"|(?:hs_card|hs_bg)\h+id="[A-Za-z0-9_]{1,60}")\h*/?\]';
+		$bg_kind  = '(?:\h+kind="(?:hero|trinket|anomaly|dark_gift|companion|timewarp|none)")?';
+		$tag      = '\[(?:hs_bg_game\h+id="[a-f0-9]{8}"|hs_deck\h+id="[1-9][0-9]{0,9}"|hs_card\h+id="[A-Za-z0-9_]{1,60}"|hs_bg\h+id="[A-Za-z0-9_]{1,60}"' . $bg_kind . ')\h*/?\]';
 		$pattern  = '~(' . $tag . ')|\[/(?:hs_card|hs_bg)\]|<!--|\[~';
 		$offset   = 0;
 		$snippets = array();
@@ -118,7 +119,8 @@ final class HS_Roles_Author_Source {
 				break;
 			}
 			if ( isset( $matches[1][0] ) ) {
-				$snippets[] = $matches[1][0];
+				// A bare tooltip opener could pair with a different tag in the destination article.
+				$snippets[] = 1 === preg_match( '~^\[hs_(?:card|bg)\h~', $token ) ? rtrim( substr( $token, 0, -1 ), " \t/" ) . ' /]' : $token;
 			}
 			$offset = $matches[0][1] + strlen( $token );
 		}

@@ -137,7 +137,7 @@ wp_update_post( array( 'ID' => $fixture['other_password'], 'post_password' => 'f
 wp_update_post(
 	array(
 		'ID'           => $fixture['other_post'],
-		'post_content' => '<p>Открытый текст</p>[hs_deck id="' . $fixture['admin_deck'] . '"][vip_locker code="fixture-vip-code"]Секрет VIP[/vip_locker]',
+		'post_content' => '<p>Открытый текст</p>[hs_deck id="' . $fixture['admin_deck'] . '"][hs_card id="CS2_029"]Метка карты[/hs_card][hs_bg id="BG19_010" kind="dark_gift"]Метка дара[/hs_bg][vip_locker code="fixture-vip-code"]Секрет VIP[/vip_locker]',
 	)
 );
 wp_update_post(

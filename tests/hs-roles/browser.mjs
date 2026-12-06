@@ -96,7 +96,7 @@ const articleSource = articleRow.getByRole('link', { name: 'Посмотреть
 await articleSource.focus();
 await articleSource.press('Enter');
 const source = author.getByRole('textbox', { name: 'Исходник для чтения' });
-check(await source.getAttribute('readonly') !== null && (await source.inputValue()).trim() === `[hs_deck id="${fx.admin_deck}"]`, 'Article source exposes only supported public shortcode snippets');
+check(await source.getAttribute('readonly') !== null && (await source.inputValue()).trim() === `[hs_deck id="${fx.admin_deck}"]\n[hs_card id="CS2_029" /]\n[hs_bg id="BG19_010" kind="dark_gift" /]`, 'Article source exposes only supported public shortcode snippets');
 const sourceHtml = await author.locator('body').innerHTML();
 check(!sourceHtml.includes('Секрет VIP') && !sourceHtml.includes('fixture-vip-code'), 'Article source never emits the locked VIP section or shortcode attributes');
 check(await author.locator('#post, #publish').count() === 0, 'Source has no editor or save action');
