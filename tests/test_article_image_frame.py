@@ -42,7 +42,7 @@ final class WP_HTML_Tag_Processor {
         $this->html = $html;
         preg_match_all('/<([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>/', $html, $found, PREG_OFFSET_CAPTURE | PREG_SET_ORDER);
         foreach ($found as $tag) {
-            $this->tags[] = ['name' => strtoupper($tag[1][0]), 'attrs' => $tag[2][0], 'offset' => $tag[2][1], 'add' => []];
+            $this->tags[] = ['name' => strtoupper($tag[1][0]), 'attrs' => $tag[2][0], 'offset' => $tag[2][1], 'add' => [], 'set' => []];
         }
     }
     public function next_tag($query = null): bool {
@@ -58,14 +58,28 @@ final class WP_HTML_Tag_Processor {
         return false;
     }
     private function attribute(int $i, string $name) {
-        return preg_match('/\s' . preg_quote($name, '/') . '="([^"]*)"/i', $this->tags[$i]['attrs'], $m) ? html_entity_decode($m[1]) : null;
+        // Double-quoted, single-quoted or unquoted values, like the real HTML API.
+        if (!preg_match('/\s' . preg_quote($name, '/') . '\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))/i', $this->tags[$i]['attrs'], $m)) {
+            return null;
+        }
+        $value = isset($m[3]) && '' !== $m[3] ? $m[3] : (isset($m[2]) && '' !== $m[2] ? $m[2] : $m[1]);
+        return html_entity_decode($value);
     }
     private function classes(int $i): array {
         $class = $this->attribute($i, 'class');
         $list = is_string($class) ? preg_split('/\s+/', trim($class), -1, PREG_SPLIT_NO_EMPTY) : [];
         return array_values(array_unique(array_merge($list, $this->tags[$i]['add'])));
     }
-    public function get_attribute(string $name) { return isset($this->tags[$this->cursor]) ? $this->attribute($this->cursor, $name) : null; }
+    public function get_attribute(string $name) {
+        if (!isset($this->tags[$this->cursor])) { return null; }
+        return $this->tags[$this->cursor]['set'][$name] ?? $this->attribute($this->cursor, $name);
+    }
+    public function get_tag(): ?string { return $this->tags[$this->cursor]['name'] ?? null; }
+    public function set_attribute(string $name, string $value): bool {
+        if (!isset($this->tags[$this->cursor])) { return false; }
+        $this->tags[$this->cursor]['set'][$name] = $value;
+        return true;
+    }
     public function has_class(string $class): ?bool { return isset($this->tags[$this->cursor]) ? in_array($class, $this->classes($this->cursor), true) : null; }
     public function add_class(string $class): bool {
         if (!isset($this->tags[$this->cursor])) { return false; }
@@ -85,10 +99,16 @@ final class WP_HTML_Tag_Processor {
     public function get_updated_html(): string {
         $html = $this->html;
         for ($i = count($this->tags) - 1; $i >= 0; $i--) {
-            if (!$this->tags[$i]['add']) { continue; }
+            if (!$this->tags[$i]['add'] && !$this->tags[$i]['set']) { continue; }
             $attrs = $this->tags[$i]['attrs'];
-            $value = implode(' ', $this->classes($i));
-            $new = null === $this->attribute($i, 'class') ? ' class="' . $value . '"' . $attrs : preg_replace('/\sclass="[^"]*"/i', ' class="' . $value . '"', $attrs, 1);
+            $new = $attrs;
+            if ($this->tags[$i]['add']) {
+                $value = implode(' ', $this->classes($i));
+                $new = null === $this->attribute($i, 'class') ? ' class="' . $value . '"' . $new : preg_replace('/\sclass="[^"]*"/i', ' class="' . $value . '"', $new, 1);
+            }
+            foreach ($this->tags[$i]['set'] as $name => $value) {
+                $new = null === $this->attribute($i, $name) ? ' ' . $name . '="' . $value . '"' . $new : preg_replace('/\s' . preg_quote($name, '/') . '="[^"]*"/i', ' ' . $name . '="' . $value . '"', $new, 1);
+            }
             $html = substr_replace($html, $new, $this->tags[$i]['offset'], strlen($attrs));
         }
         return $html;
@@ -114,6 +134,15 @@ function wp_get_registered_image_subsizes() {
 function path_join($base, $path) { return rtrim($base, '/') . '/' . ltrim($path, '/'); }
 function wp_basename($path) { return basename($path); }
 function wp_strip_all_tags($text) { return strip_tags($text); }
+function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
+function wp_script_is($handle, $list = 'enqueued') { return $GLOBALS['script_enqueued'] ?? true; }
+function shortcode_exists($tag) { return in_array($tag, $GLOBALS['shortcodes'] ?? ['spoiler', 'caption', 'hs_card', 'su_spoiler'], true); }
+// WordPress 6.9.7 core get_shortcode_regex(), unchanged apart from layout.
+function get_shortcode_regex($tagnames = null) {
+    $tagregexp = implode('|', array_map('preg_quote', $tagnames));
+    return '\\[' . '(\\[?)' . "($tagregexp)" . '(?![\\w-])' . '(' . '[^\\]\\/]*' . '(?:' . '\\/(?!\\])' . '[^\\]\\/]*' . ')*?' . ')'
+        . '(?:' . '(\\/)' . '\\]' . '|' . '\\]' . '(?:' . '(' . '[^\\[]*+' . '(?:' . '\\[(?!\\/\\2\\])' . '[^\\[]*+' . ')*+' . ')' . '\\[\\/\\2\\]' . ')?' . ')' . '(\\]?)';
+}
 function is_singular() { return $GLOBALS['singular']; }
 function get_queried_object() { return $GLOBALS['queried']; }
 function plugins_url($path, $file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/' . $path; }
@@ -197,6 +226,7 @@ class ArticleImageFrameTest(unittest.TestCase):
         self.assertEqual(
             set(result["filters"]),
             {
+                "the_content",
                 "wp_content_img_tag",
                 "do_shortcode_tag",
                 "wp_generate_attachment_metadata",
@@ -207,6 +237,10 @@ class ArticleImageFrameTest(unittest.TestCase):
             },
         )
         self.assertEqual(result["actions"], ["wp_enqueue_scripts"])
+
+    def test_author_media_runs_before_shortcodes(self) -> None:
+        result = self.run_php("echo json_encode(array_map(fn ($f) => $f[1], $GLOBALS['filters']['the_content']));")
+        self.assertEqual(result, [9], "after autoembed (8), before do_shortcode (11): shortcode markup is never marked")
 
     def test_full_pictures_get_the_frame_and_unknown_ones_the_probe(self) -> None:
         big = '<img class="aligncenter wp-image-{id} size-full" src="https://hs-manacost.ru/wp-content/uploads/a.{ext}" alt="" width="760" height="380" />'
@@ -241,10 +275,30 @@ class ArticleImageFrameTest(unittest.TestCase):
             "not_media_library": ('<img src="https://example.com/a.jpg" width="760" height="380" />', "the_content", 0),
             "excerpt": ('<img class="wp-image-1" src="x.jpg" width="760" height="380" />', "the_excerpt", 1),
             "widget": ('<img class="wp-image-1" src="w.jpg" width="760" height="380" />', "widget_text_content", 1),
+            # Components stored as HTML and pictures authors opted out keep their own look.
+            "card": ('<img class="hs-article-card__image wp-image-1" src="c.jpg" width="640" height="360" />', "the_content", 1),
+            "guide_separator": ('<img class="hsog-sep wp-image-1" src="s.jpg" width="696" height="120" />', "the_content", 1),
+            "no_shadow": ('<img class="aligncenter wp-image-1 no-shadow" src="n.jpg" width="760" height="380" />', "the_content", 1),
+            "emoji": ('<img class="emoji wp-image-1" src="e.jpg" width="760" height="380" />', "the_content", 1),
+            "unknown_panel_class": ('<img class="hs-img-avatar wp-image-1" src="a.jpg" width="760" height="380" />', "the_content", 1),
+            "unknown_phone_class": ('<img class="hs-img-m-foo wp-image-1" src="a.jpg" width="760" height="380" />', "the_content", 1),
+            "bare_animation_class": ('<img class="td-animation-stack wp-image-1" src="a.jpg" width="760" height="380" />', "the_content", 1),
         }
         out = self.mark(cases, {1: "image/jpeg"})
         for name, case in cases.items():
             self.assertEqual(out[name], case[0], name)
+
+    def test_authors_classes_keep_the_frame(self) -> None:
+        cases = {
+            "modal": ('<img class="td-modal-image aligncenter wp-image-1 size-full" src="m.jpg" width="760" height="380" />', "the_content", 1),
+            "guide_picture": ('<img class="hsog-center-img hsog-clear wp-image-1" src="g.jpg" width="696" height="392" />', "the_content", 1),
+            "panel_share": ('<img class="alignleft wp-image-1 size-full hs-img-w50 hs-img-m-keep" src="p.jpg" width="760" height="380" />', "the_content", 1),
+            # Newspaper's animation class, saved into old articles from copied page HTML.
+            "copied_newspaper": ('<img class="td-animation-stack-type0-2 aligncenter wp-image-1 td-modal-image" src="o.jpg" width="760" height="380" />', "the_content", 1),
+        }
+        out = self.mark(cases, {1: "image/jpeg"})
+        for name in cases:
+            self.assertIn("hs-img-full", self.classes(out[name]), name)
 
     def test_minimum_size_is_inclusive(self) -> None:
         out = self.mark(
@@ -353,8 +407,12 @@ class ArticleImageFrameTest(unittest.TestCase):
                 imagefilledrectangle($pal, 40, 30, 160, 90, imagecolorallocate($pal, 10, 10, 10)); imagepng($pal, "$dir/2026/12/pal.png"); imagegif($pal, "$dir/2026/12/pal.gif");
                 // Opaque palette PNG.
                 $flat = imagecreate(200, 120); imagecolorallocate($flat, 90, 90, 90); imagepng($flat, "$dir/2026/12/flat.png");
-                // Barely translucent single pixel on the edge of an otherwise opaque picture.
+                // An edge pixel about two-thirds opaque: soft edge of a full picture, not a cut-out.
                 $dot = $opaque(64, 64); imagesetpixel($dot, 63, 63, imagecolorallocatealpha($dot, 30, 60, 90, 40)); imagepng($dot, "$dir/2026/12/dot.png");
+                // An edge pixel more than half transparent: a cut-out.
+                $half = $opaque(64, 64); imagesetpixel($half, 0, 32, imagecolorallocatealpha($half, 30, 60, 90, 70)); imagepng($half, "$dir/2026/12/half.png");
+                // Exported art whose one-pixel border is 90 % opaque (seen on a live article, alpha 230).
+                $soft = $opaque(160, 90); imagerectangle($soft, 0, 0, 159, 89, imagecolorallocatealpha($soft, 30, 60, 90, 12)); imagepng($soft, "$dir/2026/12/soft.png");
                 // RGB PNG whose white background is see-through by colour key, and one whose key colour is unused.
                 rgb_key_png("$dir/2026/12/keyed.png", 120, 90, fn ($x, $y) => ($x > 20 && $x < 100 && $y > 15 && $y < 75) ? [200, 150, 60] : [255, 255, 255], [255, 255, 255]);
                 rgb_key_png("$dir/2026/12/unkeyed.png", 120, 90, fn ($x, $y) => [30, 60, 90], [255, 255, 255]);
@@ -362,7 +420,7 @@ class ArticleImageFrameTest(unittest.TestCase):
                 if ($webp) {{ imagewebp($card, "$dir/2026/12/card.webp", 100); imagewebp($opaque(320, 200), "$dir/2026/12/shot.webp", 90); }}
                 imagejpeg($opaque(320, 200), "$dir/2026/12/photo.jpg");
 
-                $files = [1 => 'shot.png', 2 => 'card.png', 3 => 'pal.png', 4 => 'pal.gif', 5 => 'flat.png', 6 => 'dot.png', 7 => 'card.webp', 8 => 'shot.webp', 9 => 'photo.jpg', 10 => 'missing.png', 11 => 'keyed.png', 12 => 'unkeyed.png'];
+                $files = [1 => 'shot.png', 2 => 'card.png', 3 => 'pal.png', 4 => 'pal.gif', 5 => 'flat.png', 6 => 'dot.png', 7 => 'card.webp', 8 => 'shot.webp', 9 => 'photo.jpg', 10 => 'missing.png', 11 => 'keyed.png', 12 => 'unkeyed.png', 14 => 'half.png', 15 => 'soft.png'];
                 $mimes = ['png' => 'image/png', 'gif' => 'image/gif', 'webp' => 'image/webp', 'jpg' => 'image/jpeg'];
                 foreach ($files as $id => $file) {{
                     $GLOBALS['mime'][$id] = $mimes[pathinfo($file, PATHINFO_EXTENSION)];
@@ -410,7 +468,9 @@ class ArticleImageFrameTest(unittest.TestCase):
         self.assertEqual(opacity["3"], "transparent")
         self.assertEqual(opacity["4"], "transparent")
         self.assertEqual(opacity["5"], "opaque")
-        self.assertEqual(opacity["6"], "transparent", "a translucent edge pixel marks a cut-out")
+        self.assertEqual(opacity["6"], "opaque", "a slightly translucent edge pixel does not make a cut-out")
+        self.assertEqual(opacity["14"], "transparent", "a pixel more than half transparent marks a cut-out")
+        self.assertEqual(opacity["15"], "opaque", "a 90 % opaque border is still a full picture")
         if result["webp"]:
             self.assertEqual(opacity["7"], "transparent")
             self.assertEqual(opacity["8"], "opaque")
@@ -446,7 +506,7 @@ class ArticleImageFrameTest(unittest.TestCase):
         result = self.run_php(
             """
             $out = [];
-            foreach (['with' => [true, '<img class="wp-image-5" src="a.png">'], 'without' => [true, '<p>Текст</p>'], 'archive' => [false, '<img class="wp-image-5">']] as $name => $case) {
+            foreach (['with' => [true, '<img class="wp-image-5" src="a.png">'], 'without' => [true, '<p>Текст</p>'], 'archive' => [false, '<img class="wp-image-5">'], 'video' => [true, '[video mp4="a.mp4"]']] as $name => $case) {
                 $GLOBALS['styles'] = []; $GLOBALS['scripts'] = [];
                 $GLOBALS['singular'] = $case[0];
                 $GLOBALS['queried'] = new WP_Post($case[1]);
@@ -464,6 +524,7 @@ class ArticleImageFrameTest(unittest.TestCase):
         self.assertTrue(script[0].endswith("/hs-article-image-frame/frame.js"))
         self.assertEqual(script[1], {"in_footer": True, "strategy": "defer"})
         self.assertEqual(result["without"], {"styles": [], "scripts": []})
+        self.assertIn("hs-article-image-frame", result["video"]["styles"], "an article with only a video gets the frame too")
         self.assertEqual(result["archive"], {"styles": [], "scripts": []})
 
     def test_optimizers_keep_the_stylesheet_and_do_not_delay_the_probe(self) -> None:
@@ -482,6 +543,146 @@ class ArticleImageFrameTest(unittest.TestCase):
         self.assertEqual(result["twice"], result["js"])
         self.assertEqual(result["odd"], "x")
 
+    def test_author_media_marks_linked_pictures_and_video_players(self) -> None:
+        content = "\n".join(
+            [
+                '<img class="aligncenter" src="https://bnetcmsus-a.akamaihd.net/cms/content_entry_media/A.gif" alt="GIF" data-id="1" />',
+                '<img src="https://art.hearthstonejson.com/v1/512x/X.jpg" width="512" height="512" alt="" />',
+                '<img src="https://example.com/icon.png" width="40" height="40" alt="" />',
+                '<img class="aligncenter wp-image-5 size-full" src="https://hs-manacost.ru/wp-content/uploads/a.png" width="760" height="380" />',
+                '<img src="data:image/gif;base64,R0lGOD" alt="" />',
+                '<img src="/wp-content/uploads/relative.png" alt="" />',
+                '<img class="wp-smiley" src="https://s.w.org/images/core/emoji/x.png" alt="" />',
+                '<img class="hs-img-noframe" src="https://example.com/keep.jpg" alt="" />',
+                '<img src="https://bnetcmsus-a.akamaihd.net/B.gif" crossorigin="use-credentials" alt="" />',
+                '<iframe src="//www.youtube.com/embed/k4iTRXKT26I" width="676" height="380"></iframe>',
+                '<iframe style="background-color: #000;" src="//vk.com/video_ext.php?oid=1" width="853" height="480"></iframe>',
+                '<iframe src="https://vkvideo.ru/video_ext.php?oid=2" width="800" height="450"></iframe>',
+                '<iframe src="https://player.twitch.tv/?channel=x" width="800" height="450"></iframe>',
+                '[hs_card id="CORE_001"]',
+                '<img class="hs-article-card__image" src="https://hs-manacost.ru/wp-content/uploads/card.jpg" width="640" height="360" alt="" />',
+                '<img class="hs-inline-image" src="https://hs-manacost.ru/wp-content/uploads/card-300x200.png" alt="" />',
+                '<img class="hs-page-promo__art" src="https://hs-manacost.ru/wp-content/uploads/promo.jpg" width="1200" height="400" alt="" />',
+                '<img class="td-modal-image" src="https://example.com/modal.jpg" alt="" />',
+                '<IMG SRC="https://example.com/upper.gif" ALT="">',
+                '<iframe src="https://vk.com/widget_community.php?gid=1" width="300" height="400"></iframe>',
+                '<iframe src="https://www.youtube.com/watch?v=k4iTRXKT26I" width="676" height="380"></iframe>',
+                '<iframe src="https://rutube.ru/play/embed/abc" width="676" height="380"></iframe>',
+                '<iframe src="https://rutube.ru/video/embed/123" width="676" height="380"></iframe>',
+            ]
+        )
+        result = self.run_php(
+            f"""
+            $out = HS_Article_Image_Frame::mark_author_media({json.dumps(content)});
+            echo json_encode([
+                'lines' => explode("\n", $out),
+                'plain' => HS_Article_Image_Frame::mark_author_media('<p>Без картинок</p>'),
+                'odd' => HS_Article_Image_Frame::mark_author_media(42),
+                'media' => array_map(fn ($c) => HS_Article_Image_Frame::has_media($c), ['<p>x</p>', '<img src="a.png">', '[video mp4="a.mp4"]', 'https://youtu.be/abc', '<iframe src="x">', '<P><IMG SRC="a.png"></P>']),
+            ]);
+            """
+        )
+        lines = result["lines"]
+        gif, jpg, icon, library, data, relative, smiley, kept, credentials, youtube, vk, vkvideo, twitch, shortcode, card, inline, promo, modal, upper, vk_widget, youtube_page, rutube, rutube_old = lines
+        self.assertIn("hs-img-probe", self.classes(gif))
+        self.assertIn('crossorigin="anonymous"', gif, "Blizzard's CDN is read in CORS mode")
+        self.assertIn("hs-img-probe", self.classes(jpg))
+        self.assertNotIn("crossorigin", jpg, "other hosts load as before")
+        for name, line in (("icon", icon), ("library", library), ("data", data), ("relative", relative), ("smiley", smiley), ("kept", kept)):
+            self.assertNotIn("hs-img-probe", line, name)
+        self.assertEqual(library, content.split("\n")[3], "media-library pictures are left to mark_image")
+        self.assertIn('crossorigin="use-credentials"', credentials)
+        self.assertNotIn('crossorigin="anonymous"', credentials, "an author's crossorigin is kept")
+        for name, line in (("youtube", youtube), ("vk", vk), ("vkvideo", vkvideo)):
+            self.assertIn("hs-video-frame", self.classes(line), name)
+        self.assertNotIn("hs-video-frame", twitch)
+        self.assertEqual(shortcode, '[hs_card id="CORE_001"]', "shortcodes are not expanded yet and stay untouched")
+        for name, line in (("card", card), ("inline", inline), ("promo", promo)):
+            self.assertEqual(line, content.split("\n")[lines.index(line)], f"{name}: a component stored as HTML is never marked")
+        self.assertIn("hs-img-probe", self.classes(modal))
+        self.assertIn("hs-img-probe", upper.lower(), "upper-case tags are pictures too")
+        self.assertNotIn("hs-video-frame", vk_widget, "a VK widget is not a video")
+        self.assertNotIn("hs-video-frame", youtube_page, "a YouTube page is not the player")
+        self.assertIn("hs-video-frame", rutube)
+        self.assertIn("hs-video-frame", rutube_old, "old Rutube embed addresses are players too")
+        self.assertEqual(result["plain"], "<p>Без картинок</p>")
+        self.assertEqual(result["odd"], 42)
+        self.assertEqual(result["media"], [False, True, True, True, True, True], "upper-case markup loads the frame too")
+
+    def test_cors_only_where_the_probe_runs_and_quoted_tags_are_left_alone(self) -> None:
+        gif = '<img src="https://bnetcmsus-a.akamaihd.net/cms/content_entry_media/A.gif" alt="" />'
+        quoted = '[spoiler title="<img src=\'https://bnetcmsus-a.akamaihd.net/a.gif\'>"]' + gif + '[/spoiler]'
+        unquoted = '[spoiler title=<img src=https://bnetcmsus-a.akamaihd.net/a.gif>]' + gif + '[/spoiler]'
+        player = '[spoiler title="<iframe src=https://www.youtube.com/embed/x>"]' + gif + '[/spoiler]'
+        # Bracketed text that is not a shortcode must not switch the frame off for the article,
+        # also when a real shortcode follows it, or when it closes after a picture.
+        note = '<p>[UPD 2026: колода обновлена</p><p><a href="https://example.com/">' + gif + '</a></p><p>[hs_card id="1"]</p>'
+        closed_note = '<p>[UPD 2026: ' + gif + ']</p>'
+        # ...and must not hide a real shortcode with a tag in its attributes (ASCII: compared as is).
+        swallowed = '<p>[UPD 2026: deck updated</p>' + quoted
+        # A «[» inside the attribute itself, and a shortcode nested in another one's content.
+        bracketed = '[spoiler title="<img src=\'https://bnetcmsus-a.akamaihd.net/t.gif\'> Deck [Wild"]' + gif + '[/spoiler]'
+        nested = '[su_spoiler title="Decks"]' + quoted + '[/su_spoiler]'
+        # A «]» inside an HTML tag earlier in the attribute (WordPress escapes it before parsing).
+        tagged = '[spoiler title="<span data-t=\'[Wild]\'>Deck</span> <img src=\'https://bnetcmsus-a.akamaihd.net/t.gif\'>"]' + gif + '[/spoiler]'
+        # A clean registered shortcode around a picture keeps the frame.
+        clean = '[su_spoiler title="Deck"]' + gif + '[/su_spoiler]'
+        result = self.run_php(
+            f"""
+            $GLOBALS['script_enqueued'] = false;
+            $feed = HS_Article_Image_Frame::mark_author_media({json.dumps(gif)});
+            $GLOBALS['script_enqueued'] = true;
+            echo json_encode([
+                'feed' => $feed,
+                'quoted' => HS_Article_Image_Frame::mark_author_media({json.dumps(quoted)}),
+                'unquoted' => HS_Article_Image_Frame::mark_author_media({json.dumps(unquoted)}),
+                'note' => HS_Article_Image_Frame::mark_author_media({json.dumps(note)}),
+                'closed_note' => HS_Article_Image_Frame::mark_author_media({json.dumps(closed_note)}),
+                'swallowed' => HS_Article_Image_Frame::mark_author_media({json.dumps(swallowed)}),
+                'player' => HS_Article_Image_Frame::mark_author_media({json.dumps(player)}),
+                'bracketed' => HS_Article_Image_Frame::mark_author_media({json.dumps(bracketed)}),
+                'nested' => HS_Article_Image_Frame::mark_author_media({json.dumps(nested)}),
+                'tagged' => HS_Article_Image_Frame::mark_author_media({json.dumps(tagged)}),
+                'clean' => HS_Article_Image_Frame::mark_author_media({json.dumps(clean)}),
+            ]);
+            """
+        )
+        self.assertIn("hs-img-probe", result["feed"])
+        self.assertNotIn("crossorigin", result["feed"], "no CORS where frame.js cannot fall back (feeds, REST, PDFs)")
+        self.assertEqual(result["quoted"], quoted, "a tag inside a quoted shortcode attribute is not rewritten")
+        self.assertEqual(result["unquoted"], unquoted, "nor inside an unquoted one")
+        self.assertIn("hs-img-probe", result["note"], "an unclosed bracket in text is not a shortcode")
+        self.assertIn("hs-img-probe", result["closed_note"], "bracketed text with a picture is not a registered shortcode")
+        self.assertEqual(result["swallowed"], swallowed, "unclosed text before a real shortcode must not hide its attributes")
+        self.assertEqual(result["player"], player, "an iframe in an attribute counts too")
+        self.assertEqual(result["bracketed"], bracketed, "a «[» inside the attribute does not hide the tag")
+        self.assertEqual(result["nested"], nested, "a nested shortcode's attributes count too")
+        self.assertEqual(result["tagged"], tagged, "a «]» inside a tag in the attribute does not hide the picture")
+        self.assertIn("hs-img-probe", result["clean"], "a picture inside a clean shortcode keeps the frame")
+
+    def test_guard_assumes_the_worst_when_it_cannot_finish(self) -> None:
+        gif = '<img src="https://bnetcmsus-a.akamaihd.net/cms/content_entry_media/A.gif" alt="" />'
+        names = [f"s{i}" for i in range(10)]
+        inner = '[s9 title="<img src=x>"]' + gif + '[/s9]'
+        nested = inner
+        for name in reversed(names[:-1]):
+            nested = f'[{name}]{nested}[/{name}]'
+        result = self.run_php(
+            f"""
+            $GLOBALS['shortcodes'] = {self.php_value(names + ['spoiler'])};
+            $deep = HS_Article_Image_Frame::mark_author_media({json.dumps(nested)});
+            $guard = new ReflectionMethod('HS_Article_Image_Frame', 'has_tag_in_shortcode_attributes');
+            ini_set('pcre.jit', '0');
+            ini_set('pcre.backtrack_limit', '5');
+            $failed = $guard->invoke(null, '[spoiler title="' . str_repeat('ab/', 200) . '"]x[/spoiler]');
+            $error = preg_last_error();
+            echo json_encode(['deep' => $deep, 'failed' => $failed, 'error' => $error]);
+            """
+        )
+        self.assertEqual(result["deep"], nested, "deeper than the limit, a tag in the text counts as risky")
+        self.assertNotEqual(result["error"], 0, "the regex error path must really be reached")
+        self.assertTrue(result["failed"], "a regex error counts as risky")
+
     def test_stylesheet_keeps_the_reference_geometry(self) -> None:
         css = (ASSETS / "frame.css").read_text(encoding="utf-8")
         self.assertRegex(css, r"\.hs-img-full\s*\{[^}]*border-radius:\s*6px;[^}]*box-shadow:\s*5px 5px 18px rgba\(0, 0, 0, 0\.9\);")
@@ -490,6 +691,7 @@ class ArticleImageFrameTest(unittest.TestCase):
         self.assertIn('html[data-hs-theme="dark"]', css, "the dark theme must not mute the caption on the picture")
         self.assertNotIn("hs-img-probe", css, "an unclassified picture must look exactly as before")
         self.assertNotRegex(css, r"\.wp-caption:has\(", "only the server may put a caption over a picture")
+        self.assertIn(".td-post-content :is(.wp-video, .rll-youtube-player, iframe.hs-video-frame)", css, "videos get the same frame")
 
 
 if __name__ == "__main__":

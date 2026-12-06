@@ -24,10 +24,12 @@ final class HS_Image_Opacity {
 	public const TRANSPARENT = 'transparent';
 
 	/**
-	 * GD alpha (0 opaque … 127 clear) above which a pixel counts as see-through: 2 of 127 is
-	 * about the 250 of 255 the browser probe uses, which absorbs encoder rounding.
+	 * GD alpha (0 opaque … 127 clear) above which a pixel counts as see-through: more than half
+	 * transparent, like the 128 of 255 the browser probe uses. A cut-out asset has clear areas;
+	 * soft or slightly translucent edges of a full picture (seen down to 230 of 255 in exported
+	 * art) do not make it one.
 	 */
-	private const ALPHA_TOLERANCE = 2;
+	private const SEE_THROUGH = 63;
 
 	/** Points per side of the sampling grid; the four edges are read pixel by pixel. */
 	private const GRID = 64;
@@ -93,7 +95,7 @@ final class HS_Image_Opacity {
 
 		foreach ( self::sample_points( $width, $height ) as $point ) {
 			$color = imagecolorat( $image, $point[0], $point[1] );
-			if ( ( ( $color >> 24 ) & 0x7F ) > self::ALPHA_TOLERANCE || ( -1 !== $key && ( $color & 0xFFFFFF ) === ( $key & 0xFFFFFF ) ) ) {
+			if ( ( ( $color >> 24 ) & 0x7F ) > self::SEE_THROUGH || ( -1 !== $key && ( $color & 0xFFFFFF ) === ( $key & 0xFFFFFF ) ) ) {
 				return self::TRANSPARENT;
 			}
 		}

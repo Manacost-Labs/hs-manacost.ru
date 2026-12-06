@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: HS Article Image Frame
- * Description: Полноценные картинки в тексте статьи (арт, скриншоты, фото) получают скруглённые углы, тень и подпись поверх картинки внизу. Ассеты на прозрачном фоне (карты, портреты, иконки) остаются как были.
+ * Description: Полноценные картинки, GIF и видео в тексте статьи (арт, скриншоты, фото, ролики) получают скруглённые углы, тень и подпись поверх картинки внизу. Ассеты на прозрачном фоне (карты, портреты, иконки) остаются как были.
  * Version: 1.0.0
  * Requires at least: 6.9
  * Requires PHP: 8.2
@@ -34,6 +34,37 @@ final class HS_Article_Image_Frame {
 
 	/** An author can keep any picture unframed with this class. */
 	public const OPT_OUT_CLASS = 'hs-img-noframe';
+
+	/** A video player embedded in the article text (frame.css frames it like a picture). */
+	public const VIDEO_CLASS = 'hs-video-frame';
+
+	/**
+	 * Hosts that send `Access-Control-Allow-Origin: *` for their pictures (checked 2026-12-06), so
+	 * the browser probe may read them: Blizzard's news CDN, where the animated patch-note GIFs live.
+	 * frame.js reloads a picture without CORS if such a request ever fails.
+	 */
+	private const CORS_HOSTS = array( 'bnetcmsus-a.akamaihd.net' );
+
+	/** Video player embeds (host => path) in the article text that get the frame; other iframes, such as VK widgets, do not. */
+	private const VIDEO_PLAYERS = array(
+		'youtube.com'          => '#^/embed/#',
+		'youtube-nocookie.com' => '#^/embed/#',
+		'vk.com'               => '#^/video_ext\.php#',
+		'vk.ru'                => '#^/video_ext\.php#',
+		'vkvideo.ru'           => '#^/video_ext\.php#',
+		'rutube.ru'            => '#^/(?:play|video)/embed/#',
+	);
+
+	/**
+	 * Classes authors' pictures carry in article text: alignment, size, the media-library ID, the
+	 * image panel's share and phone choices (hs-article-images), Newspaper's td-modal-image (and its
+	 * td-animation-stack-type* that old articles saved from copied page HTML) and the picture
+	 * layouts of archived guides (hs-old-guide-layout). A picture with any other class is a
+	 * component stored as HTML in the text (article cards, inline images, page promos, guide icons
+	 * and separators, pasted embeds, emoji) or opted out (no-shadow, no-border) and is never framed.
+	 * Measured on 38 280 pictures of 1 500 published articles (2026-12-06).
+	 */
+	private const EDITOR_CLASSES = '/^(?:align(?:left|right|center|none)|size-[\w-]+|wp-image-\d+|hs-img-(?:w\d+|m-(?:keep|stack))|td-modal-image|td-animation-stack-type\d+-\d+|hsog-(?:center-img|banner|subbanner|float-left|float-right|matchup|deck-img|hint-img|clear))$/';
 
 	/** Formats that can carry transparency; JPEG cannot, so it is always a full picture. */
 	public const ALPHA_MIMES = array( 'image/png', 'image/webp', 'image/gif', 'image/avif' );
@@ -69,6 +100,9 @@ final class HS_Article_Image_Frame {
 
 	/** Register hooks. */
 	public static function register(): void {
+		// Before shortcodes (11): only pictures and players the author put in the text, never the
+		// markup of card tooltips, decks, promos and other components rendered by shortcodes.
+		add_filter( 'the_content', array( self::class, 'mark_author_media' ), 9 );
 		add_filter( 'wp_content_img_tag', array( self::class, 'mark_image' ), 20, 3 );
 		add_filter( 'do_shortcode_tag', array( self::class, 'mark_caption' ), 20, 2 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ), 20 );
@@ -111,6 +145,47 @@ final class HS_Article_Image_Frame {
 		$tag->add_class( HS_Image_Opacity::OPAQUE === $opacity ? self::FULL_CLASS : self::PROBE_CLASS );
 
 		return $tag->get_updated_html();
+	}
+
+	/**
+	 * Mark what the author inserted by URL: pictures from other sites or pasted without the media
+	 * library get the browser probe (Blizzard's CDN in CORS mode, so it can be read), and video
+	 * players get the frame. Media-library pictures are handled per attachment in mark_image().
+	 *
+	 * @param mixed $content Post content before shortcodes run.
+	 * @return mixed
+	 */
+	public static function mark_author_media( $content ) {
+		if ( ! is_string( $content ) || ( false === stripos( $content, '<img' ) && false === stripos( $content, '<iframe' ) ) ) {
+			return $content;
+		}
+		// A tag written inside a shortcode attribute is not markup; rewriting it would break the
+		// shortcode. Such text keeps no frame rather than risk it.
+		if ( self::has_tag_in_shortcode_attributes( $content ) ) {
+			return $content;
+		}
+		// CORS is asked for only where frame.js can fall back if it fails (not in feeds, REST or PDFs).
+		$cors    = function_exists( 'wp_script_is' ) && wp_script_is( 'hs-article-image-frame', 'enqueued' );
+		$html    = new WP_HTML_Tag_Processor( $content );
+		$changed = false;
+		while ( $html->next_tag() ) {
+			if ( 'IFRAME' === $html->get_tag() ) {
+				if ( self::is_video_player( (string) $html->get_attribute( 'src' ) ) ) {
+					$changed = $html->add_class( self::VIDEO_CLASS ) || $changed;
+				}
+				continue;
+			}
+			if ( 'IMG' !== $html->get_tag() || ! self::is_linked_picture( $html ) ) {
+				continue;
+			}
+			$html->add_class( self::PROBE_CLASS );
+			if ( $cors && in_array( self::host( (string) $html->get_attribute( 'src' ) ), self::CORS_HOSTS, true ) && null === $html->get_attribute( 'crossorigin' ) ) {
+				$html->set_attribute( 'crossorigin', 'anonymous' );
+			}
+			$changed = true;
+		}
+
+		return $changed ? $html->get_updated_html() : $content;
 	}
 
 	/**
@@ -230,13 +305,13 @@ final class HS_Article_Image_Frame {
 		return $opacity;
 	}
 
-	/** The frame stylesheet and the probe on an article or page (also its preview) with media-library pictures. */
+	/** The frame stylesheet and the probe on an article or page (also its preview) with pictures or videos. */
 	public static function enqueue(): void {
 		if ( ! is_singular() ) {
 			return;
 		}
 		$post = get_queried_object();
-		if ( ! $post instanceof WP_Post || ! str_contains( (string) $post->post_content, 'wp-image-' ) ) {
+		if ( ! $post instanceof WP_Post || ! self::has_media( (string) $post->post_content ) ) {
 			return;
 		}
 
@@ -251,6 +326,21 @@ final class HS_Article_Image_Frame {
 				'strategy'  => 'defer',
 			)
 		);
+	}
+
+	/**
+	 * Whether article text has anything the frame may apply to: a picture, a video or an embed.
+	 *
+	 * @param string $content Post content.
+	 */
+	public static function has_media( string $content ): bool {
+		foreach ( array( '<img', '[video', '<video', '<iframe', 'youtube.com/', 'youtu.be/' ) as $marker ) {
+			if ( false !== stripos( $content, $marker ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -371,13 +461,113 @@ final class HS_Article_Image_Frame {
 	 * @param WP_HTML_Tag_Processor $tag The <img> tag.
 	 */
 	private static function is_candidate( WP_HTML_Tag_Processor $tag ): bool {
-		foreach ( array( self::OPT_OUT_CLASS, self::FULL_CLASS, self::PROBE_CLASS, 'wp-smiley', 'emoji' ) as $class ) {
-			if ( true === $tag->has_class( $class ) ) {
+		if ( ! self::has_editor_classes_only( $tag ) ) {
+			return false;
+		}
+
+		return self::dimension( $tag, 'width' ) >= self::MIN_WIDTH && self::dimension( $tag, 'height' ) >= self::MIN_HEIGHT;
+	}
+
+	/**
+	 * A picture inserted by URL (not from the media library) that may be framed: a web address,
+	 * not an emoji or opted out, and not smaller than the minimum where its size is written down
+	 * (frame.js checks the loaded size of the others).
+	 *
+	 * @param WP_HTML_Tag_Processor $tag The <img> tag.
+	 */
+	private static function is_linked_picture( WP_HTML_Tag_Processor $tag ): bool {
+		$class = (string) $tag->get_attribute( 'class' );
+		if ( 1 === preg_match( '/\bwp-image-\d+\b/', $class ) || '' === self::host( (string) $tag->get_attribute( 'src' ) ) || ! self::has_editor_classes_only( $tag ) ) {
+			return false;
+		}
+		$width  = self::dimension( $tag, 'width' );
+		$height = self::dimension( $tag, 'height' );
+
+		return ( 0 === $width || $width >= self::MIN_WIDTH ) && ( 0 === $height || $height >= self::MIN_HEIGHT );
+	}
+
+	/**
+	 * Whether a registered shortcode's opening tag carries an <img> or <iframe> in its attributes,
+	 * read the way WordPress reads shortcodes (do_shortcode's name scan and get_shortcode_regex), at
+	 * any nesting depth. Bracketed text that is not a shortcode («[UPD 2026: …») does not count.
+	 *
+	 * @param string $content Post content or a shortcode's enclosed content.
+	 * @param int    $depth   Nesting level already searched.
+	 */
+	private static function has_tag_in_shortcode_attributes( string $content, int $depth = 0 ): bool {
+		if ( ! str_contains( $content, '[' ) || ! function_exists( 'get_shortcode_regex' ) ) {
+			return false;
+		}
+		// Deeper than any article nests, or a regex error: assume the worst and keep the text as is.
+		if ( $depth > 8 ) {
+			return 1 === preg_match( '/<(?:img|iframe)\b/i', $content );
+		}
+		if ( false === preg_match_all( '@\[([^<>&/\[\]\x00-\x20=]++)@', $content, $names ) ) {
+			return true;
+		}
+		$tags = array_values( array_filter( array_unique( $names[1] ), 'shortcode_exists' ) );
+		if ( array() === $tags ) {
+			return false;
+		}
+		$count = preg_match_all( '/' . get_shortcode_regex( $tags ) . '/', $content, $found, PREG_SET_ORDER );
+		if ( false === $count ) {
+			return true;
+		}
+		foreach ( $found as $shortcode ) {
+			// do_shortcode() first escapes «[ ]» inside HTML tags, so a «]» within a tag in an attribute
+			// does not end it there; here such attributes end inside an unclosed tag and count too.
+			if ( 1 === preg_match( '/<(?:img|iframe)\b|<[^>]*$/i', $shortcode[3] ) || ( isset( $shortcode[5] ) && self::has_tag_in_shortcode_attributes( $shortcode[5], $depth + 1 ) ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether every class on the picture is one the article editor sets, and it is not opted out
+	 * or already decided. A picture without classes counts as the author's.
+	 *
+	 * @param WP_HTML_Tag_Processor $tag The <img> tag.
+	 */
+	private static function has_editor_classes_only( WP_HTML_Tag_Processor $tag ): bool {
+		$classes = preg_split( '/\s+/', trim( (string) $tag->get_attribute( 'class' ) ), -1, PREG_SPLIT_NO_EMPTY );
+		foreach ( is_array( $classes ) ? $classes : array() as $class ) {
+			if ( self::OPT_OUT_CLASS === $class || 1 !== preg_match( self::EDITOR_CLASSES, $class ) ) {
 				return false;
 			}
 		}
 
-		return self::dimension( $tag, 'width' ) >= self::MIN_WIDTH && self::dimension( $tag, 'height' ) >= self::MIN_HEIGHT;
+		return true;
+	}
+
+	/**
+	 * Whether an iframe address is a video player: a known host and its player path.
+	 *
+	 * @param string $url The iframe src.
+	 */
+	private static function is_video_player( string $url ): bool {
+		$host = self::host( $url );
+		if ( ! isset( self::VIDEO_PLAYERS[ $host ] ) ) {
+			return false;
+		}
+		$path = wp_parse_url( str_starts_with( $url, '//' ) ? 'https:' . $url : $url, PHP_URL_PATH );
+
+		return is_string( $path ) && 1 === preg_match( self::VIDEO_PLAYERS[ $host ], $path );
+	}
+
+	/**
+	 * Lower-case host of an http(s) or protocol-relative URL without a leading «www.», '' otherwise.
+	 *
+	 * @param string $url URL from an attribute.
+	 */
+	private static function host( string $url ): string {
+		if ( 1 !== preg_match( '#^(?:https?:)?//#i', $url ) ) {
+			return '';
+		}
+		$host = wp_parse_url( str_starts_with( $url, '//' ) ? 'https:' . $url : $url, PHP_URL_HOST );
+
+		return is_string( $host ) ? (string) preg_replace( '/^www\./', '', strtolower( $host ) ) : '';
 	}
 
 	/**

@@ -12,6 +12,9 @@ if ( ! is_array( $hs_frame_fixture ) ) {
 	exit( 1 );
 }
 
+// A shortcode whose output is a picture by URL: rendered after the author-media pass, never marked.
+add_shortcode( 'hs_frame_external', static fn(): string => '<img data-hs-fixture="external-shortcode" src="https://bnetcmsus-a.akamaihd.net/cms/content_entry_media/fixture.gif" alt="" />' );
+
 $GLOBALS['post'] = get_post( (int) $hs_frame_fixture['post'] );
 setup_postdata( $GLOBALS['post'] );
 $hs_frame_html = apply_filters( 'the_content', $GLOBALS['post']->post_content );
@@ -24,6 +27,11 @@ $hs_frame_figure  = null;
 while ( $hs_frame_tags->next_tag() ) {
 	if ( 'FIGURE' === $hs_frame_tags->get_tag() && true === $hs_frame_tags->has_class( 'wp-caption' ) ) {
 		$hs_frame_figure = (string) $hs_frame_tags->get_attribute( 'class' );
+		continue;
+	}
+	$hs_frame_marker = $hs_frame_tags->get_attribute( 'data-hs-fixture' );
+	if ( is_string( $hs_frame_marker ) ) {
+		$hs_frame_images[ $hs_frame_marker ] = (string) $hs_frame_tags->get_attribute( 'class' ) . ( null !== $hs_frame_tags->get_attribute( 'crossorigin' ) ? ' [crossorigin]' : '' );
 		continue;
 	}
 	if ( 'IMG' !== $hs_frame_tags->get_tag() ) {
@@ -47,6 +55,7 @@ foreach ( $hs_frame_fixture['ids'] as $hs_frame_name => $hs_frame_id ) {
 
 echo wp_json_encode(
 	array(
+		'video'   => str_contains( $hs_frame_html, 'class="wp-video"' ),
 		'images'  => $hs_frame_images,
 		'figures' => $hs_frame_figures,
 		'stored'  => $hs_frame_stored,
