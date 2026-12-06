@@ -313,6 +313,6 @@ final class HS_Author_Profile_Admin {
 		if ( ! is_string( $value ) ) {
 			return '';
 		}
-		return wp_unslash( $value );
+		return $value;
 	}
 }

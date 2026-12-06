@@ -201,7 +201,7 @@ final class HS_Author_Profile_View {
 				<input type="text" id="hs-author-title" name="title" class="regular-text" maxlength="<?php echo esc_attr( (string) HS_Author_Profile_Store::MAX_TITLE_LENGTH ); ?>" value="<?php echo esc_attr( $title ); ?>" placeholder="Например: Стример, игрок" />
 				<div class="hs-author-profile-admin__chips" role="group" aria-label="Быстрый выбор титула">
 					<?php foreach ( HS_Author_Profile_Store::TITLE_PRESETS as $preset ) : ?>
-						<button type="button" class="hs-author-profile-admin__chip" data-hs-title-chip="<?php echo esc_attr( $preset ); ?>"><?php echo esc_html( $preset ); ?></button>
+						<button type="button" class="hs-author-profile-admin__chip" aria-pressed="false" data-hs-title-chip="<?php echo esc_attr( $preset ); ?>"><?php echo esc_html( $preset ); ?></button>
 					<?php endforeach; ?>
 				</div>
 				<p class="description">Можно нажать на несколько подсказок или ввести свой вариант (до <?php echo esc_html( (string) HS_Author_Profile_Store::MAX_TITLE_LENGTH ); ?> символов).</p>

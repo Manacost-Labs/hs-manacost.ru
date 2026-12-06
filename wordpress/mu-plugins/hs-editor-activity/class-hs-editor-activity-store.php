@@ -175,6 +175,7 @@ final class HS_Editor_Activity_Store {
 			return array();
 		}
 
+		sort( $clean_ids, SORT_NUMERIC );
 		$period    = self::normalize_period( $period_days );
 		$today     = self::resolve_today_ymd( $today_ymd );
 		$start_ymd = self::shift_ymd( $today, -( $period - 1 ) );
@@ -190,43 +191,46 @@ final class HS_Editor_Activity_Store {
 		$max_pages  = 20;
 
 		add_filter( 'posts_fields', array( self::class, 'filter_minimal_author_fields' ), 10, 1 );
-		for ( $page = 1; $page <= $max_pages; ++$page ) {
-			$query = new WP_Query(
-				array(
-					'post_type'              => 'post',
-					'post_status'            => 'publish',
-					'author__in'             => $clean_ids,
-					'date_query'             => array(
-						array(
-							'after'     => $start_ymd . ' 00:00:00',
-							'inclusive' => true,
+		try {
+			for ( $page = 1; $page <= $max_pages; ++$page ) {
+				$query = new WP_Query(
+					array(
+						'post_type'              => 'post',
+						'post_status'            => 'publish',
+						'author__in'             => $clean_ids,
+						'date_query'             => array(
+							array(
+								'after'     => $start_ymd . ' 00:00:00',
+								'inclusive' => true,
+							),
 						),
-					),
-					'posts_per_page'         => $batch_size,
-					'paged'                  => $page,
-					'no_found_rows'          => true,
-					'update_post_meta_cache' => false,
-					'update_post_term_cache' => false,
-					'cache_results'          => false,
-					'ignore_sticky_posts'    => true,
-				)
-			);
+						'posts_per_page'         => $batch_size,
+						'paged'                  => $page,
+						'no_found_rows'          => true,
+						'update_post_meta_cache' => false,
+						'update_post_term_cache' => false,
+						'cache_results'          => false,
+						'ignore_sticky_posts'    => true,
+					)
+				);
 
-			foreach ( $query->posts as $post ) {
-				if ( ! $post instanceof WP_Post ) {
-					continue;
+				foreach ( $query->posts as $post ) {
+					if ( ! $post instanceof WP_Post ) {
+						continue;
+					}
+					$author_id = (int) $post->post_author;
+					if ( isset( $counts[ $author_id ] ) ) {
+						++$counts[ $author_id ];
+					}
 				}
-				$author_id = (int) $post->post_author;
-				if ( isset( $counts[ $author_id ] ) ) {
-					++$counts[ $author_id ];
+
+				if ( count( $query->posts ) < $batch_size ) {
+					break;
 				}
 			}
-
-			if ( count( $query->posts ) < $batch_size ) {
-				break;
-			}
+		} finally {
+			remove_filter( 'posts_fields', array( self::class, 'filter_minimal_author_fields' ), 10 );
 		}
-		remove_filter( 'posts_fields', array( self::class, 'filter_minimal_author_fields' ), 10 );
 
 		wp_cache_set( $cache_key, $counts, self::CACHE_GROUP, self::CACHE_TTL_SEC );
 		return $counts;

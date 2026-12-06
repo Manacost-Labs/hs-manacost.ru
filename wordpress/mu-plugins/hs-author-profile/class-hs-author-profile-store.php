@@ -95,7 +95,7 @@ final class HS_Author_Profile_Store {
 			return false;
 		}
 		if ( $actor_id === $target_id ) {
-			return user_can( $actor_id, 'edit_posts' ) || user_can( $actor_id, 'edit_user', $target_id );
+			return user_can( $actor_id, 'edit_posts' ) || user_can( $actor_id, 'edit_users' );
 		}
 		return user_can( $actor_id, 'edit_users' ) && user_can( $actor_id, 'edit_user', $target_id );
 	}

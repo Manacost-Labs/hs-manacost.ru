@@ -140,8 +140,9 @@ $GLOBALS['users'][2] = new WP_User( 2, 'TrueBench', 'truebench', 'truebench-slug
 $GLOBALS['users'][3] = new WP_User( 3, 'ReaderOnly', 'reader' );
 
 $GLOBALS['user_caps'][1] = array( 'edit_posts' => true, 'edit_users' => true, 'edit_user' => true );
-$GLOBALS['user_caps'][2] = array( 'edit_posts' => true );
-$GLOBALS['user_caps'][3] = array( 'read' => true );
+$GLOBALS['user_caps'][2] = array( 'edit_posts' => true, 'edit_user' => true );
+// In real WordPress core every logged-in user (even a subscriber) has meta cap `edit_user` on self.
+$GLOBALS['user_caps'][3] = array( 'read' => true, 'edit_user' => true );
 
 $GLOBALS['attachments'][50] = array( 'is_image' => true, 'url' => 'https://cdn.hs-manacost.ru/uploads/truebench.webp' );
 $GLOBALS['attachments'][51] = array( 'is_image' => false, 'url' => 'https://cdn.hs-manacost.ru/uploads/doc.pdf' );

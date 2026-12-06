@@ -68,7 +68,9 @@
 
 		titleChips.forEach(function (chip) {
 			var label = (chip.getAttribute('data-hs-title-chip') || '').toLowerCase();
-			chip.classList.toggle('is-active', tokens.indexOf(label) !== -1);
+			var active = tokens.indexOf(label) !== -1;
+			chip.classList.toggle('is-active', active);
+			chip.setAttribute('aria-pressed', active ? 'true' : 'false');
 		});
 	}
 

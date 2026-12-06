@@ -5959,7 +5959,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-store.php",
-        "line": 312
+        "line": 316
       },
       {
         "name": "edit_post",
@@ -6379,7 +6379,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-stats-admin.php",
-        "line": 132
+        "line": 142
       },
       {
         "name": "list_users",

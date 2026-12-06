@@ -125,8 +125,18 @@ final class HS_Editor_Activity_Stats_Admin {
 			}
 		}
 
-		$rows      = self::build_user_rows( $users, $days );
-		$filtered  = $selected_id > 0 ? self::filter_rows_by_user( $rows, $selected_id ) : $rows;
+		$row_users = $users;
+		if ( $selected_id > 0 ) {
+			$row_users = array_values(
+				array_filter(
+					$users,
+					static function ( WP_User $user ) use ( $selected_id ): bool {
+						return (int) $user->ID === $selected_id;
+					}
+				)
+			);
+		}
+		$filtered  = self::build_user_rows( $row_users, $days );
 		$kpis      = self::build_kpis( $filtered );
 		$articles  = HS_Editor_Activity_Store::get_published_posts( $selected_id, $days, self::PER_PAGE, $paged );
 		$base_file = current_user_can( 'edit_users' ) ? 'users.php' : 'profile.php';
@@ -268,25 +278,6 @@ final class HS_Editor_Activity_Stats_Admin {
 	private static function single_user_list( int $user_id ): array {
 		$user = get_userdata( $user_id );
 		return $user instanceof WP_User ? array( $user ) : array();
-	}
-
-	/**
-	 * Filters summary rows down to one selected user ID.
-	 *
-	 * @param array<int, array<string, mixed>> $rows    All rows.
-	 * @param int                              $user_id Target user ID.
-	 * @phpstan-param list<EditorStatsRow> $rows
-	 * @return array<int, array<string, mixed>>
-	 * @phpstan-return list<EditorStatsRow>
-	 */
-	private static function filter_rows_by_user( array $rows, int $user_id ): array {
-		$matched = array();
-		foreach ( $rows as $row ) {
-			if ( $row['user_id'] === $user_id ) {
-				$matched[] = $row;
-			}
-		}
-		return $matched;
 	}
 
 	/**

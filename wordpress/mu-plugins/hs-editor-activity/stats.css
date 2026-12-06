@@ -18,7 +18,7 @@
 }
 
 .hs-editor-col-empty {
-	color: #787c82;
+	color: #646970;
 }
 
 .hs-editor-col-count {
@@ -258,10 +258,11 @@
 
 	.hs-editor-stats__table td {
 		display: grid;
-		grid-template-columns: minmax(110px, 42%) 1fr;
+		grid-template-columns: minmax(110px, 42%) minmax(0, 1fr);
 		gap: 8px;
 		padding: 6px 12px;
 		border: 0;
+		overflow-wrap: anywhere;
 	}
 
 	.hs-editor-stats__table td::before {

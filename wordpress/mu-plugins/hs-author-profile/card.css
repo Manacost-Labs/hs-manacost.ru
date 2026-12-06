@@ -203,9 +203,22 @@ html[data-hs-theme="dark"] .hs-author-card {
 	--hs-author-social-bg: var(--hs-dark-surface-3, #2c3236);
 }
 
-html[data-hs-theme="dark"] .hs-author-card__cta:hover,
-html[data-hs-theme="dark"] .hs-author-card__cta:focus-visible {
+html[data-hs-theme="dark"] .hs-author-card a.hs-author-card__cta {
+	color: var(--hs-author-accent);
+}
+
+html[data-hs-theme="dark"] .hs-author-card a.hs-author-card__cta:hover,
+html[data-hs-theme="dark"] .hs-author-card a.hs-author-card__cta:focus-visible {
 	color: #11161a;
+}
+
+html[data-hs-theme="dark"] .hs-author-card a.hs-author-card__social {
+	color: var(--hs-author-social-text);
+}
+
+html[data-hs-theme="dark"] .hs-author-card a.hs-author-card__social:hover,
+html[data-hs-theme="dark"] .hs-author-card a.hs-author-card__social:focus-visible {
+	color: var(--hs-author-accent);
 }
 
 @media (max-width: 560px) {
