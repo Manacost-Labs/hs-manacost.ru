@@ -36,6 +36,18 @@ class PagePromosTest(unittest.TestCase):
                     f"Unscoped rule: {part[:80]}",
                 )
 
+    def test_theme_hover_never_underlines_the_whole_block(self):
+        # Newspaper's `.tagdiv-type a:hover {text-decoration: underline}` (0,2,1) loads after promo.css and
+        # wins a tie; on the block link the line would run under every word. The link keeps its own
+        # declaration for :hover and :focus, one pseudo-class above the theme.
+        found = {}
+        for selector, body in rules((PLUGIN / "promo.css").read_text(encoding="utf-8")):
+            if re.search(r"text-decoration\s*:\s*none", body):
+                for part in selector.split(","):
+                    found[part.strip()] = True
+        for state in ("hover", "focus"):
+            self.assertIn(f".hs-page-promo a.hs-page-promo__link:{state}", found)
+
     def test_dialog_css_is_scoped(self):
         for selector, _ in rules((PLUGIN / "editor.css").read_text(encoding="utf-8")):
             if selector.startswith("@"):

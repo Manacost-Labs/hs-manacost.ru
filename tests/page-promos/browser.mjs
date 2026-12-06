@@ -153,6 +153,17 @@ try {
 			await view.locator('.hs-page-promo a').first().focus();
 			check(await view.evaluate(() => getComputedStyle(document.activeElement).outlineStyle) === 'solid', 'Keyboard focus is visible');
 		}
+		// Newspaper underlines `.tagdiv-type a:hover`; on the block link that line would run under every word.
+		const underlined = [];
+		for (const block of await view.locator('.hs-page-promo').all()) {
+			await block.locator('a.hs-page-promo__link').hover();
+			underlined.push(...await block.evaluate(node => [node.querySelector('a'), ...node.querySelectorAll('a span')]
+				.filter(el => getComputedStyle(el).textDecorationLine !== 'none')
+				.filter(el => !(node.classList.contains('hs-page-promo--plaque') && el.classList.contains('hs-page-promo__title')))
+				.map(el => `${node.dataset.hsPage} ${el.className}`)));
+		}
+		await view.mouse.move(0, 0);
+		check(underlined.length === 0, `${width}/${theme}: hover underlines no block text but the plaque title${underlined.length ? ` (${underlined.join(', ')})` : ''}`);
 		await visitor.close();
 	}
 
