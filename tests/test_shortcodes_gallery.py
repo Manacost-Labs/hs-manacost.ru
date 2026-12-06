@@ -4,8 +4,11 @@ The browser suite (ops/integration/shortcodes-gallery.sh) proves the behaviour i
 these checks keep the safety rules from being edited away unnoticed.
 """
 
+import gettext
+import io
 import json
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -126,7 +129,7 @@ class CatalogSafetyTests(unittest.TestCase):
         public_part = public_part[:public_part.index("\n\t}")]
         self.assertIn("if ( preg_match( '/\\[(?:' . $openers . ')(?![\\w-])/i', $text, $match, PREG_OFFSET_CAPTURE ) ) {", public_part)
         self.assertNotIn("get_shortcode_regex", public_part)
-        self.assertIn("private const CACHE_KEY   = 'fixtures_v3';", fixtures)
+        self.assertIn("private const CACHE_KEY   = 'fixtures_v4';", fixtures)
         self.assertIn("'has_password'           => false", fixtures)
 
     def test_every_placeholder_has_a_missing_text(self) -> None:
@@ -210,7 +213,7 @@ class ReadOnlyPreconditionTests(unittest.TestCase):
             self.assertEqual(CATALOG["tags"][tag].get("requires"), ["arena_feed"], tag)
         self.assertIn("arena_feed", CATALOG["missing"])
         fixtures = read(GALLERY / "class-mcs-gallery-fixtures.php")
-        self.assertIn("'arena_feed'      => self::arena_feed_filled() ? '1' : '',", fixtures)
+        self.assertRegex(fixtures, r"'arena_feed'\s+=> self::arena_feed_filled\(\) \? '1' : '',")
         catalog = read(GALLERY / "class-mcs-gallery-catalog.php")
         resolve = catalog[catalog.index("private static function resolve_example(") :]
         # The precondition is checked before a real usage can return the card as live.
@@ -357,6 +360,131 @@ class VersionTests(unittest.TestCase):
         entries = inventory["plugins"] if isinstance(inventory, dict) else inventory
         self.assertIn({"slug": "manacost-shortcodes", "status": "active", "version": version, "origin": "custom"}, entries)
         self.assertIn(f'"slug": "manacost-shortcodes", "version": "{version}"', read(ROOT / "config/plugins.json"))
+
+
+class GalleryPolishRegressionTests(unittest.TestCase):
+    """Regressions for preview contrast/wallpaper, YouTube/audio fallbacks, deprecated filtering, pricing table & RU .mo."""
+
+    def test_preview_css_forces_light_surface_and_disables_wallpaper(self) -> None:
+        css = read(GALLERY / "assets/preview.css")
+        for marker in (
+            "html.mcs-preview-html",
+            "body.mcs-preview,\nbody.mcs-preview.td-boxed-layout",
+            "body.mcs-preview::before",
+            "body.mcs-preview.td-boxed-layout::before",
+            "content: none !important;",
+            "background: #ffffff !important;",
+            "background-image: none !important;",
+            "color: #1f2937 !important;",
+            "overflow-x: auto;",
+            ".mcs-preview .sue-pricing-table",
+        ):
+            self.assertIn(marker, css)
+
+    def test_youtube_discovery_formats_feed_and_fallback(self) -> None:
+        php_code = r"""
+define( 'ABSPATH', __DIR__ . '/' );
+define( 'DAY_IN_SECONDS', 86400 );
+$GLOBALS['mcs_test_options'] = array();
+function get_option( $name, $default = false ) {
+    return $GLOBALS['mcs_test_options'][ $name ] ?? $default;
+}
+require $argv[1];
+
+$cases = array(
+    'watch'          => 'Text https://www.youtube.com/watch?v=AbCdEf12345 end',
+    'watch_params'   => 'Text https://m.youtube.com/watch?si=xyz&v=BcDeFg23456&t=10 end',
+    'watch_multi'    => 'Text https://www.youtube.com/watch?list=PL123&feature=share&v=HiJkLm89012 end',
+    'youtu_be'       => 'Text https://youtu.be/CdEfGh34567?si=1 end',
+    'embed'          => '<iframe src="https://www.youtube.com/embed/DeFgHi45678"></iframe>',
+    'nocookie_embed' => '<iframe src="https://www.youtube-nocookie.com/embed/EfGhIj56789?rel=0"></iframe>',
+    'shorts'         => 'Check https://youtube.com/shorts/FgHiJk67890?feature=share',
+);
+$out = array();
+foreach ( $cases as $name => $text ) {
+    $out[ $name ] = MCS_Gallery_Fixtures::youtube_url( $text );
+}
+$GLOBALS['mcs_test_options']['hs_bg_video_feed'] = array(
+    'videos' => array( array( 'id' => 'GhIjKl78901', 'title' => 'BG' ) ),
+);
+$out['bg_feed'] = MCS_Gallery_Fixtures::youtube_url( 'No links in posts' );
+$GLOBALS['mcs_test_options']['hs_bg_video_feed'] = array();
+$out['fallback'] = MCS_Gallery_Fixtures::youtube_url( 'No links in posts' );
+echo json_encode( $out );
+"""
+        proc = subprocess.run(
+            ["php", "-r", php_code, str(GALLERY / "class-mcs-gallery-fixtures.php")],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        results = json.loads(proc.stdout)
+        self.assertEqual(results["watch"], "https://www.youtube.com/watch?v=AbCdEf12345")
+        self.assertEqual(results["watch_params"], "https://www.youtube.com/watch?v=BcDeFg23456")
+        self.assertEqual(results["watch_multi"], "https://www.youtube.com/watch?v=HiJkLm89012")
+        self.assertEqual(results["youtu_be"], "https://www.youtube.com/watch?v=CdEfGh34567")
+        self.assertEqual(results["embed"], "https://www.youtube.com/watch?v=DeFgHi45678")
+        self.assertEqual(results["nocookie_embed"], "https://www.youtube.com/watch?v=EfGhIj56789")
+        self.assertEqual(results["shorts"], "https://www.youtube.com/watch?v=FgHiJk67890")
+        self.assertEqual(results["bg_feed"], "https://www.youtube.com/watch?v=GhIjKl78901")
+        self.assertRegex(results["fallback"], r"^https://www\.youtube\.com/watch\?v=[\w-]{11}$")
+
+    def test_bundled_audio_fallback_asset_is_valid_mp3(self) -> None:
+        asset = GALLERY / "assets/demo-audio.mp3"
+        self.assertTrue(asset.is_file(), "Missing bundled demo-audio.mp3 fallback")
+        raw = asset.read_bytes()
+        self.assertGreater(len(raw), 100)
+        self.assertLess(len(raw), 16384)
+        # Valid MPEG audio frame sync (0xFF followed by 0xE0..0xFF).
+        self.assertEqual(raw[0], 0xFF)
+        self.assertEqual(raw[1] & 0xE0, 0xE0)
+        fixtures = read(GALLERY / "class-mcs-gallery-fixtures.php")
+        self.assertIn("assets/demo-audio.mp3", fixtures)
+        self.assertIn("self::demo_audio_url()", fixtures)
+
+    def test_deprecated_shortcodes_are_hidden_by_default_and_filterable(self) -> None:
+        self.assertEqual(CATALOG["su"]["screenr"]["mode"], "static")
+        self.assertEqual(CATALOG["su"]["dailymotion"]["mode"], "static")
+        self.assertTrue(CATALOG["su"]["dailymotion"].get("deprecated"))
+        self.assertEqual(CATALOG["su"]["media"]["mode"], "static")
+        self.assertTrue(CATALOG["su"]["media"].get("deprecated"))
+        su = read(GALLERY / "class-mcs-gallery-su.php")
+        self.assertIn("! empty( $data['deprecated'] ) || ! empty( $override['deprecated'] )", su)
+        template = read(PLUGIN / "admin/partials/pages/gallery.php")
+        self.assertIn('data-deprecated="', template)
+        self.assertIn('<option value="deprecated">', template)
+        self.assertIn('<option value="all">', template)
+        script = read(GALLERY / "assets/gallery.js")
+        self.assertIn("card.dataset.deprecated === '1'", script)
+        self.assertIn("show === 'deprecated'", script)
+        self.assertIn("show === 'all'", script)
+
+    def test_no_catalog_example_contains_unbalanced_nested_shortcodes(self) -> None:
+        for section in ("su", "tags"):
+            for key, spec in CATALOG[section].items():
+                example = spec.get("example", "")
+                opens = re.findall(r"\[([a-zA-Z0-9_-]+)(?=[\s\]])", example)
+                closes = re.findall(r"\[/([a-zA-Z0-9_-]+)\]", example)
+                for tag in set(opens):
+                    if tag in closes:
+                        self.assertEqual(
+                            opens.count(tag),
+                            closes.count(tag),
+                            f"{section}.{key} has unbalanced [{tag}] inside example: {example}",
+                        )
+        plan_example = CATALOG["su"]["plan"]["example"]
+        self.assertEqual(plan_example.count("[su_pricing_table]"), 1)
+        self.assertEqual(plan_example.count("[/su_pricing_table]"), 1)
+
+    def test_extra_ru_mo_fixes_pricing_table_typo(self) -> None:
+        mo_path = PLUGIN / "languages/shortcodes-ultimate-extra-ru_RU.mo"
+        translations = gettext.GNUTranslations(io.BytesIO(mo_path.read_bytes()))
+        msg = translations.gettext(
+            "You need to add pricing plans to this pricing table. Use shortcode Pricing plan to do that."
+        )
+        self.assertIn("добавить тарифные планы", msg)
+        self.assertNotIn(" арифные планы", msg)
+        self.assertNotIn(" арифные планы".encode("utf-8"), mo_path.read_bytes())
 
 
 if __name__ == "__main__":

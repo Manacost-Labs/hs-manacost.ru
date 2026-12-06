@@ -9,7 +9,7 @@
     { "slug": "kolodahs-manacost-sync", "version": "1.2.4", "production_status": "inactive" },
     { "slug": "manacost-arena-feed", "version": "1.2.0", "production_status": "active" },
     { "slug": "manacost-shortcodes", "version": "1.2.0", "production_status": "active" },
-    { "slug": "separator-placeholder-quick-insert", "version": "0.3.0", "production_status": "active" },
+    { "slug": "separator-placeholder-quick-insert", "version": "0.3.1", "production_status": "active" },
     { "slug": "wp-kolodahearthstone-banner", "version": "1.0", "production_status": "active" },
     { "slug": "wp-kolodahearthstone-spoilers", "version": "1.0", "production_status": "active" },
     { "slug": "wp-manacost-decks_old", "version": "2.0.4", "production_status": "active" }

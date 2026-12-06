@@ -15,6 +15,9 @@
 	}
 
 	var cards = Array.prototype.slice.call(root.querySelectorAll('.mcs-card'));
+	var activeCount = cards.filter(function (card) {
+		return card.dataset.deprecated !== '1';
+	}).length;
 	var groups = Array.prototype.slice.call(root.querySelectorAll('.mcs-group'));
 	var search = document.getElementById('mcs-search');
 	var groupSelect = document.getElementById('mcs-group');
@@ -67,9 +70,19 @@
 		window.history.replaceState(null, '', url.toString());
 	}
 
-	function matchesShow(card, show) {
-		if (!show) {
+	function matchesShow(card, show, hasQuery) {
+		var isDeprecated = card.dataset.deprecated === '1';
+		if (show === 'deprecated') {
+			return isDeprecated;
+		}
+		if (show === 'all') {
 			return true;
+		}
+		if (!show) {
+			return hasQuery || !isDeprecated;
+		}
+		if (isDeprecated) {
+			return false;
 		}
 		if (show === 'animated') {
 			return card.dataset.animated === '1';
@@ -79,6 +92,7 @@
 
 	function applyFilters(updateUrl) {
 		var words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+		var hasQuery = words.length > 0;
 		var group = groupSelect.value;
 		var show = showSelect.value;
 		var visible = 0;
@@ -86,7 +100,7 @@
 		cards.forEach(function (card) {
 			var haystack = card.dataset.search || '';
 			var inGroup = !group || card.closest('.mcs-group').dataset.group === group;
-			var hit = inGroup && matchesShow(card, show) && words.every(function (word) {
+			var hit = inGroup && matchesShow(card, show, hasQuery) && words.every(function (word) {
 				return haystack.indexOf(word) !== -1;
 			});
 			card.hidden = !hit;
@@ -97,7 +111,8 @@
 		groups.forEach(function (section) {
 			section.hidden = !section.querySelector('.mcs-card:not([hidden])');
 		});
-		count.textContent = format(text.count || 'Показано: %1$s из %2$s', visible, cards.length);
+		var total = show === 'all' || show === 'deprecated' || (!show && hasQuery) ? cards.length : activeCount;
+		count.textContent = format(text.count || 'Показано: %1$s из %2$s', visible, total);
 		empty.hidden = visible !== 0;
 		if (updateUrl) {
 			writeUrl();

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Separator & Placeholder Quick Insert
  * Description: Быстрая вставка разделителей и заглушек прямо из редактора. Секции и изображения — в Инструменты → Разделители и заглушки; администратор добавляет картинку из лайтбокса статьи.
- * Version:     0.3.0
+ * Version:     0.3.1
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author:      Zulut
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SPQI_VERSION', '0.3.0' );
+define( 'SPQI_VERSION', '0.3.1' );
 define( 'SPQI_FILE', __FILE__ );
 define( 'SPQI_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SPQI_URL', plugin_dir_url( __FILE__ ) );

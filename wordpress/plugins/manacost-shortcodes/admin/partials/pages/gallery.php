@@ -15,9 +15,10 @@ $mcs_by_group = array();
 foreach ( $mcs_entries as $mcs_entry ) {
 	$mcs_by_group[ $mcs_entry['group'] ][] = $mcs_entry;
 }
-$mcs_total   = count( $mcs_entries );
-$mcs_live    = count( array_filter( $mcs_entries, static fn( array $entry ): bool => MCS_Gallery_Catalog::MODE_LIVE === $entry['mode'] ) );
-$mcs_plural  = static function ( int $number, string $one, string $few, string $many ): string {
+$mcs_total        = count( $mcs_entries );
+$mcs_active_total = count( array_filter( $mcs_entries, static fn( array $entry ): bool => empty( $entry['deprecated'] ) ) );
+$mcs_live         = count( array_filter( $mcs_entries, static fn( array $entry ): bool => MCS_Gallery_Catalog::MODE_LIVE === $entry['mode'] ) );
+$mcs_plural       = static function ( int $number, string $one, string $few, string $many ): string {
 	$tens = $number % 100;
 	$ones = $number % 10;
 	if ( $tens > 10 && $tens < 20 ) {
@@ -25,7 +26,7 @@ $mcs_plural  = static function ( int $number, string $one, string $few, string $
 	}
 	return 1 === $ones ? $one : ( $ones >= 2 && $ones <= 4 ? $few : $many );
 };
-$mcs_visible = 4;
+$mcs_visible      = 4;
 ?>
 <div class="wrap mcs-gallery" id="mcs-gallery">
 	<h1>Шорткоды сайта</h1>
@@ -65,14 +66,16 @@ $mcs_visible = 4;
 		<div class="mcs-toolbar__field">
 			<label for="mcs-show">Показать</label>
 			<select id="mcs-show" name="show">
-				<option value="">Все шорткоды</option>
+				<option value="">Актуальные шорткоды</option>
 				<option value="live">С предпросмотром</option>
 				<option value="animated">С анимацией</option>
 				<option value="static">Без предпросмотра</option>
+				<option value="deprecated">Устаревшие</option>
+				<option value="all">Все, включая устаревшие</option>
 			</select>
 		</div>
 		<button type="button" class="button" id="mcs-reset">Сбросить</button>
-		<p class="mcs-toolbar__count" id="mcs-count" aria-live="polite"><?php echo esc_html( sprintf( 'Показано: %1$s из %1$s', number_format_i18n( $mcs_total ) ) ); ?></p>
+		<p class="mcs-toolbar__count" id="mcs-count" aria-live="polite"><?php echo esc_html( sprintf( 'Показано: %1$s из %1$s', number_format_i18n( $mcs_active_total ) ) ); ?></p>
 	</form>
 
 	<p class="mcs-gallery__empty" id="mcs-empty" hidden>Ничего не найдено. Измените запрос или нажмите «Сбросить».</p>
@@ -110,8 +113,9 @@ $mcs_visible = 4;
 					data-tag="<?php echo esc_attr( $mcs_entry['tag'] ); ?>"
 					data-mode="<?php echo esc_attr( $mcs_entry['mode'] ); ?>"
 					data-animated="<?php echo $mcs_entry['animated'] ? '1' : '0'; ?>"
+					data-deprecated="<?php echo $mcs_entry['deprecated'] ? '1' : '0'; ?>"
 					data-search="<?php echo esc_attr( $mcs_search ); ?>"
-					aria-labelledby="<?php echo esc_attr( $mcs_id ); ?>-title">
+					aria-labelledby="<?php echo esc_attr( $mcs_id ); ?>-title"<?php echo $mcs_entry['deprecated'] ? ' hidden' : ''; ?>>
 					<div class="mcs-card__info">
 						<h3 class="mcs-card__title" id="<?php echo esc_attr( $mcs_id ); ?>-title"><?php echo esc_html( $mcs_title ); ?></h3>
 						<p class="mcs-card__meta">

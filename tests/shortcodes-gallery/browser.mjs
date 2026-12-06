@@ -124,11 +124,15 @@ const unsafe = [
 
   // Every registered shortcode has exactly one card.
   const tags = await page.$$eval('.mcs-card', cards => cards.map(node => node.dataset.tag));
+  const activeTags = await page.$$eval('.mcs-card[data-deprecated="0"]', cards => cards.map(node => node.dataset.tag));
+  const deprecatedTags = await page.$$eval('.mcs-card[data-deprecated="1"]', cards => cards.map(node => node.dataset.tag));
   const missing = fixture.tags.filter(tag => !tags.includes(tag));
   assert.deepEqual(missing, [], `Registered shortcodes missing from the gallery: ${missing.join(', ')}`);
   assert.equal(tags.length, new Set(tags).size, 'A shortcode has two cards');
   assert.equal(tags.length, fixture.tags.length);
-  check(`all ${tags.length} registered shortcodes listed once`);
+  assert.ok(deprecatedTags.includes('su_screenr') && deprecatedTags.includes('su_dailymotion'), 'Expected deprecated cards');
+  assert.equal(await page.locator('.mcs-card:not([hidden])').count(), activeTags.length, 'Deprecated cards must be hidden by default');
+  check(`all ${tags.length} registered shortcodes listed once (${deprecatedTags.length} deprecated hidden by default)`);
 
   // The page itself rendered no shortcode: no iframe before scrolling, no preview markup inline.
   assert.equal(await page.locator('.mcs-card__info .su-spoiler, .mcs-card__info .su-tabs').count(), 0);
@@ -167,6 +171,34 @@ const unsafe = [
   await page.waitForTimeout(400);
   await shot(page, `${shots}/card-su-spoiler-1440.png`, card(page, 'su_spoiler'));
   check('spoiler opens inside the preview');
+
+  // Preview uses a clean white article surface without theme wallpaper bleed.
+  const spoilerSurface = await spoilerFrame.locator('body').evaluate(body => {
+    const style = getComputedStyle(body);
+    const frameStyle = getComputedStyle(document.getElementById('mcs-preview'));
+    return {
+      bodyBg: style.backgroundColor,
+      bodyBgImg: style.backgroundImage,
+      frameBg: frameStyle.backgroundColor,
+      frameColor: frameStyle.color,
+    };
+  });
+  assert.equal(spoilerSurface.bodyBg, 'rgb(255, 255, 255)');
+  assert.equal(spoilerSurface.bodyBgImg, 'none');
+  assert.equal(spoilerSurface.frameBg, 'rgb(255, 255, 255)');
+  assert.equal(spoilerSurface.frameColor, 'rgb(31, 41, 55)');
+  check('preview uses solid white surface and readable dark text');
+
+  // YouTube, audio and pricing table cards render cleanly without empty/error boxes.
+  for (const tag of ['su_youtube', 'su_youtube_advanced', 'su_audio', 'su_pricing_table', 'su_plan']) {
+    assert.equal(await card(page, tag).getAttribute('data-mode'), 'live', `[${tag}] must be live`);
+    await waitPreview(page, tag);
+  }
+  const planHtml = await (await card(page, 'su_plan').locator('iframe').elementHandle()).contentFrame().then(f => f.content());
+  assert.doesNotMatch(planHtml, /Pricing Table:|арифные планы|тарифные планы в эту таблицу/);
+  const audioCode = await card(page, 'su_audio').locator('.mcs-card__code').textContent();
+  assert.match(audioCode, /demo-audio\.mp3|\.mp3|\.ogg/);
+  check('YouTube, audio fallback and pricing table/plan previews render cleanly');
 
   // Replay: an animated preview reloads; a static heading offers no replay.
   await waitPreview(page, 'su_progress_bar');
@@ -209,7 +241,16 @@ const unsafe = [
   assert.equal(await page.locator('#mcs-group').inputValue(), 'hearthstone');
   assert.equal(await page.locator('.mcs-group[data-group="su"]').isHidden(), true);
   await page.locator('#mcs-reset').click();
+  assert.equal(await page.locator('.mcs-card:not([hidden])').count(), activeTags.length);
+  await page.locator('#mcs-show').selectOption('deprecated');
+  assert.equal(await page.locator('.mcs-card:not([hidden])').count(), deprecatedTags.length);
+  await page.locator('#mcs-show').selectOption('all');
   assert.equal(await page.locator('.mcs-card:not([hidden])').count(), tags.length);
+  await page.locator('#mcs-reset').click();
+  await page.locator('#mcs-search').fill('screenr');
+  await page.waitForFunction(() => /s=screenr/.test(location.search));
+  assert.deepEqual(await page.$$eval('.mcs-card:not([hidden])', cards => cards.map(node => node.dataset.tag)), ['su_screenr']);
+  await page.locator('#mcs-reset').click();
   check('search, group and mode filters work and live in the URL');
 
   await page.locator('.mcs-group[data-group="hearthstone"]').scrollIntoViewIfNeeded();
@@ -286,7 +327,7 @@ const unsafe = [
 
   // Every live card renders in its preview without an error and shows no unpublished or hidden
   // data. A checked preview is unloaded, so hundreds of theme pages do not pile up in memory.
-  await page.goto(gallery);
+  await page.goto(`${gallery}&show=all`);
   const live = await page.$$eval('.mcs-group', sections => sections.map(section => ({
     group: section.dataset.group,
     tags: [...section.querySelectorAll('.mcs-card[data-mode="live"]')].map(node => node.dataset.tag),

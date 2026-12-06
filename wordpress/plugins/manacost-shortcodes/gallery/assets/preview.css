@@ -2,17 +2,43 @@
 
 html.mcs-preview-html {
 	margin-top: 0 !important;
+	background: #ffffff !important;
+	background-image: none !important;
 }
 
-body.mcs-preview {
+body.mcs-preview,
+body.mcs-preview.td-boxed-layout {
 	min-height: 0 !important;
 	margin: 0 !important;
 	padding: 0 !important;
 	overflow-x: hidden;
+	background: #ffffff !important;
+	background-image: none !important;
+	color: #1f2937 !important;
+}
+
+body.mcs-preview::before,
+body.mcs-preview::after,
+body.mcs-preview.td-boxed-layout::before,
+body.mcs-preview.td-boxed-layout::after {
+	content: none !important;
+	display: none !important;
+	background: none !important;
+	background-image: none !important;
+}
+
+body.mcs-preview .mc-wallpaper-link,
+body.mcs-preview .mc-wallpaper-wing,
+body.mcs-preview .mc-wallpaper-gutter,
+body.mcs-preview .site-partnership {
+	display: none !important;
 }
 
 .mcs-preview__wrap {
 	min-height: 0 !important;
+	background: #ffffff !important;
+	background-image: none !important;
+	color: #1f2937 !important;
 }
 
 .mcs-preview .mcs-preview__frame {
@@ -22,6 +48,10 @@ body.mcs-preview {
 	max-width: none !important;
 	margin: 0 !important;
 	padding: 20px 22px 24px !important;
+	overflow-x: auto;
+	background: #ffffff !important;
+	background-image: none !important;
+	color: #1f2937 !important;
 }
 
 .mcs-preview .mcs-preview__content {
@@ -34,6 +64,32 @@ body.mcs-preview {
 
 .mcs-preview .mcs-preview__content > :last-child {
 	margin-bottom: 0 !important;
+}
+
+/* Pricing table: keep featured plan shadow and negative offsets inside the preview frame. */
+.mcs-preview .sue-pricing-table {
+	box-sizing: border-box;
+	padding: 12px 12px 10px;
+}
+
+.mcs-preview .sue-plan {
+	min-width: 0;
+	border-color: #dcdcde;
+	color: #1f2937;
+}
+
+.mcs-preview .sue-plan-options ul li {
+	padding: 8px 12px !important;
+}
+
+@media (min-width: 520px) {
+	.mcs-preview .sue-pricing-table {
+		flex-direction: row;
+	}
+
+	.mcs-preview .sue-pricing-table .sue-plan-featured {
+		margin: -10px -10px -5px;
+	}
 }
 
 .mcs-preview__notice {

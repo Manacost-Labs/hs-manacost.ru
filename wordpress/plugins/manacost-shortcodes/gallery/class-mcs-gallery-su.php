@@ -47,7 +47,7 @@ final class MCS_Gallery_Su {
 	 */
 	public static function spec( string $tag, array $data, array $override ): array {
 		$id         = (string) ( $data['id'] ?? '' );
-		$deprecated = ! empty( $data['deprecated'] );
+		$deprecated = ! empty( $data['deprecated'] ) || ! empty( $override['deprecated'] );
 		$spec       = array(
 			'name'       => wp_strip_all_tags( (string) ( $data['name'] ?? $id ) ) . ( $deprecated ? ' (устаревший)' : '' ),
 			'desc'       => self::sentence( (string) ( $data['desc'] ?? '' ) ),
