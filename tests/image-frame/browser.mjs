@@ -54,6 +54,14 @@ const card = png(240, 330, (x, y) => {
 });
 // Art: dark, opaque (stands for a JPEG the server already marked).
 const art = png(530, 700, (x, y) => [40, 60 + (y % 50), 120, 255]);
+// A screenshot whose only transparency is 6 px rounded corners: the reduced read misses it.
+const rounded = png(1280, 720, (x, y) => {
+  const r = 6;
+  const cx = x < r ? r : x > 1279 - r ? 1279 - r : x;
+  const cy = y < r ? r : y > 719 - r ? 719 - r : y;
+  const outside = (x - cx) ** 2 + (y - cy) ** 2 > r * r;
+  return outside ? [0, 0, 0, 0] : [60, 90, 120, 255];
+});
 
 const assets = new Map([
   ['/frame.css', ['text/css', readFileSync(`${plugin}frame.css`)]],
@@ -65,6 +73,7 @@ const assets = new Map([
   ['/uploads/shot-late.png', ['image/png', screenshot]],
   ['/uploads/card.png', ['image/png', card]],
   ['/uploads/art.png', ['image/png', art]],
+  ['/uploads/rounded.png', ['image/png', rounded]],
 ]);
 
 const page = (foreign, dark) => `<!doctype html>
@@ -73,7 +82,12 @@ const page = (foreign, dark) => `<!doctype html>
 <style>body{margin:0;background:#fff}.td-post-content{max-width:696px;margin:0 auto;padding:0 12px;box-sizing:border-box}img{max-width:100%;height:auto}</style>
 </head><body><div class="td-main-content-wrap"><article><div class="td-post-content tagdiv-type">
 <p>Первый абзац.</p>
-<figure id="attachment_1" style="width: 530px" class="wp-caption aligncenter"><a id="art-link" href="/uploads/art.png"><img id="art" class="wp-image-1 size-full hs-img-full" src="/uploads/art.png" alt="" width="530" height="700"></a><figcaption id="art-caption" class="wp-caption-text">Ученица ведьмы, полный арт</figcaption></figure>
+<figure id="attachment_1" style="width: 530px" class="wp-caption aligncenter hs-caption-over"><a id="art-link" href="/uploads/art.png"><img id="art" class="wp-image-1 size-full hs-img-full" src="/uploads/art.png" alt="" width="530" height="700"></a><figcaption id="art-caption" class="wp-caption-text">Ученица ведьмы, <a id="credit" href="#credit">полный арт</a></figcaption></figure>
+<figure id="probe-figure" style="width: 640px" class="wp-caption aligncenter"><img id="probe-caption" class="wp-image-7 size-full hs-img-probe" src="/uploads/shot.png" alt="" width="640" height="360"><figcaption id="probe-caption-text" class="wp-caption-text">Классифицирует браузер</figcaption></figure>
+<p id="after-probe">Абзац под картинкой, которую проверяет браузер.</p>
+<figure id="small-figure" style="width: 200px" class="wp-caption alignleft hs-caption-over"><img id="small" class="wp-image-8 size-full hs-img-full" src="/uploads/art.png" alt="" width="200" height="120"><figcaption id="small-caption" class="wp-caption-text">Слишком длинная подпись для такой маленькой картинки, которая не должна вылезать за её край ни на каком экране</figcaption></figure>
+<p>Текст рядом с маленькой картинкой.</p>
+<p><img id="rounded" class="aligncenter wp-image-9 size-full hs-img-probe" src="/uploads/rounded.png" alt="" width="1280" height="720"></p>
 <p><img id="shot" class="aligncenter wp-image-2 size-full hs-img-probe" src="/uploads/shot.png" alt="" width="640" height="360"></p>
 <figure style="width: 240px" class="wp-caption aligncenter"><img id="card" class="wp-image-3 size-full hs-img-probe" src="/uploads/card.png" alt="" width="240" height="330"><figcaption id="card-caption" class="wp-caption-text">Карта на прозрачном фоне</figcaption></figure>
 <p><img id="lazy" class="aligncenter wp-image-4 size-full hs-img-probe" src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20640%20360'%3E%3C/svg%3E" data-lazy-src="/uploads/shot-late.png" alt="" width="640" height="360"></p>
@@ -118,8 +132,16 @@ try {
     const tab = await context.newPage();
     const errors = [];
     tab.on('pageerror', error => errors.push(error.message));
+    // Every layout shift from the first paint on: the browser probe must never move the page.
+    await tab.addInitScript(() => {
+      window.hsShifts = [];
+      new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) window.hsShifts.push(entry.value);
+      }).observe({ type: 'layout-shift', buffered: true });
+    });
     await tab.goto(theme === 'dark' ? `${origin}/?dark` : origin, { waitUntil: 'load' });
-    await tab.waitForFunction(() => !document.querySelector('#shot.hs-img-probe, #card.hs-img-probe, #foreign.hs-img-probe'));
+    await tab.waitForFunction(() => !document.querySelector('#shot.hs-img-probe, #card.hs-img-probe, #foreign.hs-img-probe, #probe-caption.hs-img-probe, #rounded.hs-img-probe'));
+    await tab.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
     const state = await tab.evaluate(() => {
       const info = id => {
@@ -137,8 +159,20 @@ try {
       const captionRect = caption.getBoundingClientRect();
       const captionStyle = getComputedStyle(caption);
       const art = document.getElementById('art').getBoundingClientRect();
-      const hit = document.elementFromPoint(captionRect.left + captionRect.width / 2, captionRect.bottom - 30);
+      const hit = document.elementFromPoint(captionRect.left + 8, captionRect.bottom - 30);
+      const credit = document.getElementById('credit').getBoundingClientRect();
+      const creditHit = document.elementFromPoint(credit.left + credit.width / 2, credit.top + credit.height / 2);
+      const small = document.getElementById('small').getBoundingClientRect();
+      const smallCaption = document.getElementById('small-caption').getBoundingClientRect();
+      const probeImage = document.getElementById('probe-caption').getBoundingClientRect();
+      const probeCaption = document.getElementById('probe-caption-text');
       return {
+        shifts: window.hsShifts.reduce((sum, value) => sum + value, 0),
+        rounded: info('rounded'),
+        probe: info('probe-caption'),
+        probeCaption: { position: getComputedStyle(probeCaption).position, top: probeCaption.getBoundingClientRect().top, imageBottom: probeImage.bottom },
+        creditHit: creditHit && creditHit.id,
+        small: { top: small.top, bottom: small.bottom, captionTop: smallCaption.top, captionBottom: smallCaption.bottom },
         art: info('art'),
         shot: info('shot'),
         card: info('card'),
@@ -181,6 +215,12 @@ try {
     check(state.caption.shadow.includes('rgba(0, 0, 0, 0.9)'), 'caption has its dark halo');
     check(Math.abs(state.figureBottom - state.artBottom) <= 1, 'the caption box ends with the picture');
     check(state.hitId === 'art' || state.hitId === 'art-link', `a click on the caption reaches the picture (${state.hitId})`);
+    check(state.creditHit === 'credit', `a link in the caption stays clickable (${state.creditHit})`);
+    check(state.probe.classes.includes('hs-img-full'), 'a captioned picture the browser classifies is framed');
+    check(state.probeCaption.position === 'static' && state.probeCaption.top >= state.probeCaption.imageBottom - 1, 'its caption stays under the picture');
+    check(state.shifts < 0.0001, `the browser probe never moves the page (layout shift ${state.shifts.toFixed(5)})`);
+    check(state.small.captionTop >= state.small.top - 0.5 && state.small.captionBottom <= state.small.bottom + 0.5, `a long caption never spills out of a small picture (${JSON.stringify(state.small)})`);
+    check(!state.rounded.classes.includes('hs-img-full') && !state.rounded.classes.includes('hs-img-probe'), 'a picture with transparent rounded corners is a cut-out');
     check(state.scrollWidth <= viewport.width, `no horizontal scroll (${state.scrollWidth})`);
 
     // The real picture replaces the placeholder later, as a lazy loader does.

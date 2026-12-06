@@ -79,11 +79,15 @@ $hs_frame_ids = array(
 	'screenshot' => hs_frame_fixture_upload( $hs_frame_dir, 'frame-screenshot.png', 'screenshot', 'png' ),
 	'card'       => hs_frame_fixture_upload( $hs_frame_dir, 'frame-card.png', 'card', 'png' ),
 	'legacy'     => hs_frame_fixture_upload( $hs_frame_dir, 'frame-legacy.png', 'screenshot', 'png' ),
+	'plain'      => hs_frame_fixture_upload( $hs_frame_dir, 'frame-plain.png', 'screenshot', 'png' ),
+	'long'       => hs_frame_fixture_upload( $hs_frame_dir, 'frame-long.jpg', 'art', 'jpeg' ),
 	'icon'       => hs_frame_fixture_upload( $hs_frame_dir, 'frame-icon.jpg', 'icon', 'jpeg' ),
 	'optout'     => hs_frame_fixture_upload( $hs_frame_dir, 'frame-optout.jpg', 'art', 'jpeg' ),
 );
-// Uploaded before the frame existed: no stored answer, so the browser decides.
+// Uploaded before the frame existed: no stored answer. The captioned one is for the WP-CLI
+// backfill, the plain one stays with the browser probe (the backfill skips uncaptioned pictures).
 delete_post_meta( $hs_frame_ids['legacy'], HS_Article_Image_Frame::META );
+delete_post_meta( $hs_frame_ids['plain'], HS_Article_Image_Frame::META );
 
 $hs_frame_stored = array();
 foreach ( $hs_frame_ids as $hs_frame_name => $hs_frame_id ) {
@@ -127,6 +131,10 @@ $hs_frame_content = implode(
 		hs_frame_fixture_markup( $hs_frame_ids['screenshot'], 'aligncenter' ),
 		'Скриншот с подписью.',
 		hs_frame_fixture_markup( $hs_frame_ids['legacy'], 'aligncenter', 'Стандартное поле: Классика' ),
+		'Старый скриншот без подписи.',
+		hs_frame_fixture_markup( $hs_frame_ids['plain'], 'aligncenter' ),
+		'Арт с длинной подписью.',
+		hs_frame_fixture_markup( $hs_frame_ids['long'], 'aligncenter', 'Длинная подпись остаётся под картинкой: поверх неё она закрыла бы слишком много, особенно на телефоне' ),
 		'Карта на прозрачном фоне с подписью.',
 		hs_frame_fixture_markup( $hs_frame_ids['card'], 'aligncenter', 'Карта остаётся без рамки' ),
 		'Маленькая иконка ' . hs_frame_fixture_markup( $hs_frame_ids['icon'], 'alignnone' ) . ' в тексте.',
@@ -150,20 +158,14 @@ if ( is_wp_error( $hs_frame_post ) ) {
 	exit( 1 );
 }
 
-// What the article body renders to, through the real WordPress content filters.
-$GLOBALS['post'] = get_post( $hs_frame_post );
-setup_postdata( $GLOBALS['post'] );
-$hs_frame_html = apply_filters( 'the_content', $GLOBALS['post']->post_content );
-wp_reset_postdata();
-$hs_frame_classes = array();
-$hs_frame_tags    = new WP_HTML_Tag_Processor( $hs_frame_html );
-while ( $hs_frame_tags->next_tag( 'img' ) ) {
-	foreach ( $hs_frame_ids as $hs_frame_name => $hs_frame_id ) {
-		if ( true === $hs_frame_tags->has_class( 'wp-image-' . $hs_frame_id ) ) {
-			$hs_frame_classes[ $hs_frame_name ] = (string) $hs_frame_tags->get_attribute( 'class' );
-		}
-	}
-}
+update_option(
+	'hs_image_frame_fixture',
+	array(
+		'post' => $hs_frame_post,
+		'ids'  => $hs_frame_ids,
+	),
+	false
+);
 
 echo wp_json_encode(
 	array(
@@ -171,7 +173,6 @@ echo wp_json_encode(
 		'url'     => get_permalink( $hs_frame_post ),
 		'ids'     => $hs_frame_ids,
 		'stored'  => $hs_frame_stored,
-		'classes' => $hs_frame_classes,
 		'content' => get_post_field( 'post_content', $hs_frame_post, 'raw' ),
 	)
 );

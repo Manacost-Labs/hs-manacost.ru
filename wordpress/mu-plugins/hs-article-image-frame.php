@@ -7,7 +7,7 @@
  * Requires PHP: 8.2
  * Text Domain: manacost
  *
- * Nothing is stored in the article: the class is added while the content is rendered, so
+ * Nothing is stored in the article: the classes are added while the content is rendered, so
  * revisions, the «Код» tab and old articles are untouched and a revert removes the look.
  *
  * @package Manacost
@@ -20,7 +20,7 @@ require_once __DIR__ . '/hs-article-image-frame/class-hs-image-opacity.php';
 /** Frame for full pictures in the article body. */
 final class HS_Article_Image_Frame {
 
-	/** Attachment meta: HS_Image_Opacity::OPAQUE or ::TRANSPARENT, written when the file is uploaded. */
+	/** Attachment meta: HS_Image_Opacity::OPAQUE or ::TRANSPARENT, written at upload or by the WP-CLI backfill. */
 	public const META = '_hs_image_opacity';
 
 	/** The picture gets the frame. */
@@ -29,22 +29,36 @@ final class HS_Article_Image_Frame {
 	/** Not known yet: frame.js reads the loaded picture and adds FULL_CLASS when it is opaque. */
 	public const PROBE_CLASS = 'hs-img-probe';
 
+	/** On the caption box: the caption is written over the bottom of the picture. */
+	public const CAPTION_CLASS = 'hs-caption-over';
+
 	/** An author can keep any picture unframed with this class. */
 	public const OPT_OUT_CLASS = 'hs-img-noframe';
+
+	/** Formats that can carry transparency; JPEG cannot, so it is always a full picture. */
+	public const ALPHA_MIMES = array( 'image/png', 'image/webp', 'image/gif', 'image/avif' );
 
 	/** Smaller pictures (icons, separators, inline marks) never get a frame. */
 	private const MIN_WIDTH  = 120;
 	private const MIN_HEIGHT = 80;
 
-	/** Formats that can carry transparency; JPEG cannot, so it is always a full picture. */
-	private const ALPHA_MIMES = array( 'image/png', 'image/webp', 'image/gif', 'image/avif' );
+	/**
+	 * A caption goes over the picture only when it fits there on the narrowest phone: the picture
+	 * is at least this wide, at least CAPTION_MIN_HEIGHT tall at PHONE_COLUMN px of text column,
+	 * and the caption is short. Otherwise it stays under the framed picture.
+	 */
+	private const CAPTION_MIN_WIDTH  = 240;
+	private const CAPTION_MIN_HEIGHT = 120;
+	private const CAPTION_MAX_CHARS  = 80;
+	private const PHONE_COLUMN       = 280;
 
-	/** Smallest uncropped copy worth reading at upload, instead of decoding the original. */
+	/** Smallest uncropped copy worth reading, instead of decoding the original. */
 	private const MIN_SAMPLE_WIDTH = 64;
 
 	/** Register hooks. */
 	public static function register(): void {
 		add_filter( 'wp_content_img_tag', array( self::class, 'mark_image' ), 20, 3 );
+		add_filter( 'do_shortcode_tag', array( self::class, 'mark_caption' ), 20, 2 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ), 20 );
 		add_filter( 'wp_generate_attachment_metadata', array( self::class, 'classify_upload' ), 20, 2 );
 		// FULL_CLASS is added in the browser for pictures not classified yet, so «remove unused CSS»
@@ -53,6 +67,11 @@ final class HS_Article_Image_Frame {
 		add_filter( 'perfmatters_rucss_excluded_stylesheets', array( self::class, 'keep_stylesheet' ) );
 		add_filter( 'rocket_delay_js_exclusions', array( self::class, 'keep_script' ) );
 		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'keep_script' ) );
+
+		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( 'WP_CLI' ) ) {
+			require_once __DIR__ . '/hs-article-image-frame/class-hs-image-frame-cli.php';
+			WP_CLI::add_command( 'hs-image-frame', 'HS_Image_Frame_CLI' );
+		}
 	}
 
 	/**
@@ -83,7 +102,58 @@ final class HS_Article_Image_Frame {
 	}
 
 	/**
-	 * Store whether a new or edited picture is opaque, while its file is still on this server.
+	 * Put the caption over the picture when the server already knows the picture is opaque and
+	 * the caption fits there. A picture the browser classifies later keeps its caption under it,
+	 * so the probe never moves the page.
+	 *
+	 * @param mixed  $output Rendered [caption] shortcode.
+	 * @param string $tag    Shortcode name.
+	 * @return mixed
+	 */
+	public static function mark_caption( $output, $tag = '' ) {
+		if ( ! is_string( $output ) || ! in_array( $tag, array( 'caption', 'wp_caption' ), true ) || ! str_contains( $output, 'wp-image-' ) ) {
+			return $output;
+		}
+
+		$html = new WP_HTML_Tag_Processor( $output );
+		if ( ! $html->next_tag( array( 'class_name' => 'wp-caption' ) ) || ! $html->set_bookmark( 'caption' ) ) {
+			return $output;
+		}
+		if ( ! $html->next_tag( array( 'tag_name' => 'IMG' ) ) || ! self::is_candidate( $html ) ) {
+			return $output;
+		}
+		$class = (string) $html->get_attribute( 'class' );
+		if ( 1 !== preg_match( '/\bwp-image-(\d+)\b/', $class, $match ) || HS_Image_Opacity::OPAQUE !== self::opacity( (int) $match[1] ) ) {
+			return $output;
+		}
+		if ( ! self::caption_fits( self::dimension( $html, 'width' ), self::dimension( $html, 'height' ), self::caption_text( $output ) ) ) {
+			return $output;
+		}
+
+		$html->seek( 'caption' );
+		$html->add_class( self::CAPTION_CLASS );
+
+		return $html->get_updated_html();
+	}
+
+	/**
+	 * Whether a caption fits over the picture on the narrowest phone.
+	 *
+	 * @param int    $width   Picture width attribute.
+	 * @param int    $height  Picture height attribute.
+	 * @param string $caption Caption text.
+	 */
+	public static function caption_fits( int $width, int $height, string $caption ): bool {
+		$length = mb_strlen( $caption );
+		if ( $width < self::CAPTION_MIN_WIDTH || $length < 1 || $length > self::CAPTION_MAX_CHARS ) {
+			return false;
+		}
+
+		return $height * min( $width, self::PHONE_COLUMN ) / $width >= self::CAPTION_MIN_HEIGHT;
+	}
+
+	/**
+	 * Store whether a new picture is opaque, while its file is still on this server.
 	 *
 	 * @param mixed $metadata      Attachment metadata.
 	 * @param mixed $attachment_id Attachment.
@@ -95,10 +165,23 @@ final class HS_Article_Image_Frame {
 			return $metadata;
 		}
 
-		$path = self::sample_file( $attachment_id, $metadata );
-		if ( null === $path ) {
-			return $metadata;
+		$path = self::local_sample( $attachment_id, $metadata );
+		if ( null !== $path ) {
+			self::store( $attachment_id, $path );
 		}
+
+		return $metadata;
+	}
+
+	/**
+	 * Classify one file for an attachment and store the answer; an unreadable file clears an
+	 * old answer instead of keeping it.
+	 *
+	 * @param int    $attachment_id Attachment.
+	 * @param string $path          Local copy of the picture.
+	 * @return string|null Stored answer.
+	 */
+	public static function store( int $attachment_id, string $path ): ?string {
 		try {
 			$opacity = HS_Image_Opacity::of_file( $path );
 		} catch ( Throwable $error ) {
@@ -111,7 +194,7 @@ final class HS_Article_Image_Frame {
 			update_post_meta( $attachment_id, self::META, $opacity );
 		}
 
-		return $metadata;
+		return $opacity;
 	}
 
 	/** The frame stylesheet and the probe on an article or page (also its preview) with media-library pictures. */
@@ -158,7 +241,7 @@ final class HS_Article_Image_Frame {
 	}
 
 	/**
-	 * Opacity of an attachment: JPEG by format, others by what was stored at upload.
+	 * Opacity of an attachment: JPEG by format, others by the stored answer.
 	 *
 	 * @param int $attachment_id Attachment.
 	 * @return string|null HS_Image_Opacity constant, or null when unknown.
@@ -170,6 +253,60 @@ final class HS_Article_Image_Frame {
 		$stored = get_post_meta( $attachment_id, self::META, true );
 
 		return in_array( $stored, array( HS_Image_Opacity::OPAQUE, HS_Image_Opacity::TRANSPARENT ), true ) ? $stored : null;
+	}
+
+	/**
+	 * Files to classify, relative to the uploads folder, best first: uncropped copies from the
+	 * smallest (a crop could cut off transparent corners), then the original.
+	 *
+	 * @param int                  $attachment_id Attachment.
+	 * @param array<string, mixed> $metadata      Attachment metadata.
+	 * @return list<string>
+	 */
+	public static function sample_files( int $attachment_id, array $metadata ): array {
+		$original = get_post_meta( $attachment_id, '_wp_attached_file', true );
+		if ( ! is_string( $original ) || '' === $original ) {
+			return array();
+		}
+
+		$directory  = dirname( $original );
+		$registered = wp_get_registered_image_subsizes();
+		$copies     = array();
+		$sizes      = isset( $metadata['sizes'] ) && is_array( $metadata['sizes'] ) ? $metadata['sizes'] : array();
+		foreach ( $sizes as $name => $size ) {
+			$width = is_array( $size ) ? (int) ( $size['width'] ?? 0 ) : 0;
+			$file  = is_array( $size ) ? (string) ( $size['file'] ?? '' ) : '';
+			if ( '' !== $file && $width >= self::MIN_SAMPLE_WIDTH && empty( $registered[ $name ]['crop'] ) ) {
+				$copies[ ( '.' === $directory ? '' : $directory . '/' ) . wp_basename( $file ) ] = $width;
+			}
+		}
+		asort( $copies );
+		$files   = array_keys( $copies );
+		$files[] = $original;
+
+		return array_values( array_unique( $files ) );
+	}
+
+	/**
+	 * First of sample_files() that exists on this server.
+	 *
+	 * @param int                  $attachment_id Attachment.
+	 * @param array<string, mixed> $metadata      Attachment metadata.
+	 */
+	public static function local_sample( int $attachment_id, array $metadata ): ?string {
+		$uploads = wp_get_upload_dir();
+		$base    = isset( $uploads['basedir'] ) ? (string) $uploads['basedir'] : '';
+		if ( '' === $base ) {
+			return null;
+		}
+		foreach ( self::sample_files( $attachment_id, $metadata ) as $file ) {
+			$path = path_join( $base, $file );
+			if ( is_file( $path ) ) {
+				return $path;
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -200,36 +337,16 @@ final class HS_Article_Image_Frame {
 	}
 
 	/**
-	 * Local file to classify: the smallest uncropped copy (a crop could cut off transparent
-	 * corners), or the original when no copy exists yet.
+	 * Plain caption text of a rendered caption box.
 	 *
-	 * @param int                  $attachment_id Attachment.
-	 * @param array<string, mixed> $metadata      Attachment metadata.
+	 * @param string $html Rendered [caption] shortcode.
 	 */
-	private static function sample_file( int $attachment_id, array $metadata ): ?string {
-		$original = get_attached_file( $attachment_id );
-		if ( ! is_string( $original ) || '' === $original ) {
-			return null;
+	private static function caption_text( string $html ): string {
+		if ( 1 !== preg_match( '#<(figcaption|p)\b[^>]*\bwp-caption-text\b[^>]*>(.*?)</\1>#is', $html, $match ) ) {
+			return '';
 		}
 
-		$registered = wp_get_registered_image_subsizes();
-		$best       = null;
-		$best_width = PHP_INT_MAX;
-		$sizes      = isset( $metadata['sizes'] ) && is_array( $metadata['sizes'] ) ? $metadata['sizes'] : array();
-		foreach ( $sizes as $name => $size ) {
-			$width = is_array( $size ) ? (int) ( $size['width'] ?? 0 ) : 0;
-			$file  = is_array( $size ) ? (string) ( $size['file'] ?? '' ) : '';
-			if ( '' === $file || $width < self::MIN_SAMPLE_WIDTH || $width >= $best_width || ! empty( $registered[ $name ]['crop'] ) ) {
-				continue;
-			}
-			$path = path_join( dirname( $original ), wp_basename( $file ) );
-			if ( is_file( $path ) ) {
-				$best       = $path;
-				$best_width = $width;
-			}
-		}
-
-		return $best ?? ( is_file( $original ) ? $original : null );
+		return trim( html_entity_decode( wp_strip_all_tags( $match[2] ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
 	}
 
 	/**

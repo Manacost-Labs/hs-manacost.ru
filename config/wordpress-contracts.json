@@ -42,6 +42,13 @@
         "line": 165
       },
       {
+        "name": "@constant:HS_Article_Image_Frame::META",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-article-image-frame/class-hs-image-frame-cli.php",
+        "line": 130
+      },
+      {
         "name": "@constant:HS_Jobs_Model::META",
         "resolved": false,
         "api": "get_post_meta",
@@ -1187,21 +1194,21 @@
         "resolved": true,
         "api": "delete_post_meta",
         "file": "wordpress/mu-plugins/hs-article-image-frame.php",
-        "line": 109
+        "line": 192
       },
       {
         "name": "_hs_image_opacity",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-article-image-frame.php",
-        "line": 111
+        "line": 194
       },
       {
         "name": "_hs_image_opacity",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-article-image-frame.php",
-        "line": 170
+        "line": 253
       },
       {
         "name": "_hs_link_only",
@@ -1727,6 +1734,13 @@
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
         "line": 6160
+      },
+      {
+        "name": "_wp_attached_file",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-article-image-frame.php",
+        "line": 267
       },
       {
         "name": "_wp_attachment_image_alt",

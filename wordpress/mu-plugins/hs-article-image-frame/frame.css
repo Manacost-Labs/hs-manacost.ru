@@ -6,7 +6,10 @@
  * Only pictures with .hs-img-full change. The class is set while the article renders (JPEG,
  * or a picture found opaque at upload) or by frame.js once a picture has loaded and proved
  * opaque. Cut-out assets on a transparent background never get it and keep the theme's look.
- * Caption rules use :has(); a browser without it keeps the caption under the picture.
+ *
+ * The caption goes over the picture only on a caption box the server marked .hs-caption-over
+ * (opaque picture known before render, room for the caption), so frame.js never moves the
+ * page; other captions stay under the picture. Without :has() every caption stays under it.
  */
 
 .hs-img-full {
@@ -15,24 +18,26 @@
 }
 
 /* The caption box is exactly the picture, so the caption can sit on its bottom edge. */
-.wp-caption:has(> .hs-img-full, > a > .hs-img-full) {
+.wp-caption.hs-caption-over:has(> .hs-img-full, > a > .hs-img-full) {
 	position: relative;
 	margin-bottom: 26px;
 }
 
-.wp-caption > .hs-img-full,
-.wp-caption > a > .hs-img-full {
+.wp-caption.hs-caption-over > .hs-img-full,
+.wp-caption.hs-caption-over > a > .hs-img-full {
 	margin-bottom: 0;
 }
 
-.wp-caption:has(> .hs-img-full, > a > .hs-img-full) > .wp-caption-text {
+.wp-caption.hs-caption-over:has(> .hs-img-full, > a > .hs-img-full) > .wp-caption-text {
 	position: absolute;
 	right: 0;
 	bottom: 0;
 	left: 0;
 	box-sizing: border-box;
+	max-height: 100%;
 	margin: 0;
 	padding: 0 12px 23px;
+	overflow: hidden;
 	color: rgba(255, 255, 255, 0.9);
 	font-family: var(--td_default_google_font_1, "Open Sans", "Open Sans Regular", sans-serif);
 	font-size: 15px;
@@ -42,17 +47,24 @@
 	text-align: center;
 	text-shadow: 0 0 2px rgba(0, 0, 0, 0.9), 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.75);
 	overflow-wrap: anywhere;
+	/* A click on the caption opens the picture; a link in the caption still works. */
 	pointer-events: none;
 }
 
+.wp-caption.hs-caption-over:has(> .hs-img-full, > a > .hs-img-full) > .wp-caption-text a {
+	color: inherit;
+	text-decoration: underline;
+	pointer-events: auto;
+}
+
 /* The dark theme mutes captions with !important; on the picture the caption stays white. */
-html[data-hs-theme="dark"] .wp-caption:has(> .hs-img-full, > a > .hs-img-full) > .wp-caption-text {
+html[data-hs-theme="dark"] .wp-caption.hs-caption-over:has(> .hs-img-full, > a > .hs-img-full) > .wp-caption-text {
 	color: rgba(255, 255, 255, 0.9) !important;
 }
 
 /* Phones: a smaller picture keeps the caption inside it. */
 @media (max-width: 767px) {
-	.wp-caption:has(> .hs-img-full, > a > .hs-img-full) > .wp-caption-text {
+	.wp-caption.hs-caption-over:has(> .hs-img-full, > a > .hs-img-full) > .wp-caption-text {
 		padding: 0 8px 14px;
 		font-size: 13px;
 		line-height: 17px;

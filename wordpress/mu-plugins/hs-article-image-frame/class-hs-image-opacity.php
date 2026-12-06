@@ -11,8 +11,9 @@ defined( 'ABSPATH' ) || exit;
  * Reads a local image file and tells a full picture (every pixel opaque: art, a screenshot,
  * a photo) from an asset cut out on a transparent background (a card, a portrait, an icon).
  *
- * The browser probe in frame.js applies the same rule, so a picture is framed the same way
- * whether it was classified at upload or in the reader's browser.
+ * Here every edge pixel and an even grid inside are read. frame.js, for pictures uploaded before
+ * the frame existed, uses the same alpha threshold on the corners and edges at full size and on
+ * a reduced copy of the whole picture.
  */
 final class HS_Image_Opacity {
 
@@ -31,8 +32,12 @@ final class HS_Image_Opacity {
 	/** Points per side of the sampling grid; the four edges are read pixel by pixel. */
 	private const GRID = 64;
 
-	/** Larger files are not decoded at upload; the browser probe decides for them. */
-	private const MAX_PIXELS = 12000000;
+	/**
+	 * Larger files are not decoded (about 16 MB in GD); the browser probe decides for them.
+	 * Uncropped copies are far smaller, so in practice this only limits an original read when
+	 * no copy exists yet.
+	 */
+	private const MAX_PIXELS = 4000000;
 
 	/**
 	 * Classify an image file.
@@ -74,15 +79,21 @@ final class HS_Image_Opacity {
 	 * @param GdImage $image Decoded image.
 	 */
 	public static function of_image( GdImage $image ): string {
-		if ( ! imageistruecolor( $image ) ) {
+		// An RGB PNG (or truecolour GIF) can mark one colour as see-through (tRNS colour key):
+		// GD keeps it as the transparent colour and reports alpha 0 for those pixels.
+		$key = -1;
+		if ( imageistruecolor( $image ) ) {
+			$key = imagecolortransparent( $image );
+		} else {
+			// Palette transparency becomes real alpha in the conversion.
 			imagepalettetotruecolor( $image );
 		}
 		$width  = imagesx( $image );
 		$height = imagesy( $image );
 
 		foreach ( self::sample_points( $width, $height ) as $point ) {
-			$alpha = ( imagecolorat( $image, $point[0], $point[1] ) >> 24 ) & 0x7F;
-			if ( $alpha > self::ALPHA_TOLERANCE ) {
+			$color = imagecolorat( $image, $point[0], $point[1] );
+			if ( ( ( $color >> 24 ) & 0x7F ) > self::ALPHA_TOLERANCE || ( -1 !== $key && ( $color & 0xFFFFFF ) === ( $key & 0xFFFFFF ) ) ) {
 				return self::TRANSPARENT;
 			}
 		}
