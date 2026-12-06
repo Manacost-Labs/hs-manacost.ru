@@ -139,6 +139,11 @@ $hs_frame_content = implode(
 		hs_frame_fixture_markup( $hs_frame_ids['card'], 'aligncenter', 'Карта остаётся без рамки' ),
 		'Маленькая иконка ' . hs_frame_fixture_markup( $hs_frame_ids['icon'], 'alignnone' ) . ' в тексте.',
 		hs_frame_fixture_markup( $hs_frame_ids['optout'], 'aligncenter', '', 'hs-img-noframe' ),
+		'Картинка, вставленная ссылкой, а не из медиатеки.',
+		'<img class="aligncenter" data-hs-fixture="linked" src="' . esc_url( wp_get_attachment_url( $hs_frame_ids['screenshot'] ) ) . '" alt="" />',
+		'Видео из медиатеки и ролик YouTube.',
+		'[video width="640" height="360" mp4="' . esc_url( home_url( '/wp-content/uploads/hs-frame-missing.mp4' ) ) . '"][/video]',
+		'<iframe data-hs-fixture="youtube" src="https://www.youtube.com/embed/k4iTRXKT26I" width="676" height="380" allowfullscreen="allowfullscreen"></iframe>',
 		'Последний абзац статьи.',
 	)
 );

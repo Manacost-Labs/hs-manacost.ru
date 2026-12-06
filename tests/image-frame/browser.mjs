@@ -54,6 +54,11 @@ const card = png(240, 330, (x, y) => {
 });
 // Art: dark, opaque (stands for a JPEG the server already marked).
 const art = png(530, 700, (x, y) => [40, 60 + (y % 50), 120, 255]);
+// Exported art whose one-pixel border is 90 % opaque (alpha 230), as on a live article.
+const softEdge = png(640, 360, (x, y) => [70, 90, 140, x === 0 || y === 0 || x === 639 || y === 359 ? 230 : 255]);
+// A picture inserted by URL that is too small to frame.
+const tiny = png(60, 40, () => [90, 90, 90, 255]);
+const fixtures = `${root}tests/image-frame/fixtures/`;
 // A small picture with exactly the shape its figure claims.
 const small = png(200, 120, (x, y) => [40, 60 + (y % 30), 120, 255]);
 // A screenshot whose only transparency is a 4×1 px notch in the middle of its bottom edge.
@@ -80,12 +85,17 @@ const assets = new Map([
   ['/uploads/rounded.png', ['image/png', rounded]],
   ['/uploads/small.png', ['image/png', small]],
   ['/uploads/notched.png', ['image/png', notched]],
+  ['/uploads/soft.png', ['image/png', softEdge]],
+  ['/cors/clip.gif', ['image/gif', readFileSync(`${fixtures}clip.gif`)]],
+  ['/cors/emote.gif', ['image/gif', readFileSync(`${fixtures}emote.gif`)]],
+  ['/cors/tiny.png', ['image/png', tiny]],
+  ['/photo.jpg', ['image/jpeg', readFileSync(`${fixtures}photo.jpg`)]],
 ]);
 
 const page = (foreign, dark) => `<!doctype html>
 <html lang="ru"${dark ? ' data-hs-theme="dark"' : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Image frame fixture</title>
 <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/dark.css"><link rel="stylesheet" href="/frame.css">
-<style>body{margin:0;background:#fff}.td-post-content{max-width:696px;margin:0 auto;padding:0 12px;box-sizing:border-box}img{max-width:100%;height:auto}</style>
+<style>body{margin:0;background:#fff}.td-post-content{max-width:696px;margin:0 auto;padding:0 12px;box-sizing:border-box}img{max-width:100%;height:auto}/* WordPress's mediaelement CSS, loaded with [video] */.wp-video,video.wp-video-shortcode{max-width:100%!important}video.wp-video-shortcode{height:auto}</style>
 </head><body><div class="td-main-content-wrap"><article><div class="td-post-content tagdiv-type">
 <p>Первый абзац.</p>
 <figure id="attachment_1" style="width: 530px" class="wp-caption aligncenter hs-caption-over"><a id="art-link" href="/uploads/art.png"><img id="art" class="wp-image-1 size-full hs-img-full" src="/uploads/art.png" alt="" width="530" height="700"></a><figcaption id="art-caption" class="wp-caption-text">Ученица ведьмы, <a id="credit" href="#credit">полный арт</a></figcaption></figure>
@@ -95,6 +105,16 @@ const page = (foreign, dark) => `<!doctype html>
 <p>Текст рядом с маленькой картинкой.</p>
 <p><img id="rounded" class="aligncenter wp-image-9 size-full hs-img-probe" src="/uploads/rounded.png" alt="" width="1280" height="720"></p>
 <p><img id="notched" class="aligncenter wp-image-10 size-full hs-img-probe" src="/uploads/notched.png" alt="" width="1280" height="720"></p>
+<p><img id="soft" class="aligncenter wp-image-11 size-full hs-img-probe" src="/uploads/soft.png" alt="" width="640" height="360"></p>
+<p><img id="cdn-clip" class="aligncenter hs-img-probe" crossorigin="anonymous" src="${foreign}/cors/clip.gif" alt="GIF"></p>
+<p><img id="cdn-emote" class="aligncenter hs-img-probe" crossorigin="anonymous" src="${foreign}/cors/emote.gif" alt="GIF"></p>
+<p><img id="cdn-tiny" class="aligncenter hs-img-probe" crossorigin="anonymous" src="${foreign}/cors/tiny.png" alt=""></p>
+<p><img id="no-cors" class="aligncenter hs-img-probe" crossorigin="anonymous" src="${foreign}/uploads/shot.png" alt=""></p>
+<p><img id="foreign-jpg" class="aligncenter hs-img-probe" src="${foreign}/photo.jpg" alt=""></p>
+<div id="wp-video" style="width: 640px;" class="wp-video"><video class="wp-video-shortcode" width="640" height="360" preload="none" controls></video></div>
+<div id="youtube" class="rll-youtube-player" style="position:relative;padding-bottom:56.23%;height:0;overflow:hidden"></div>
+<iframe id="vk" class="hs-video-frame" src="about:blank" width="640" height="360"></iframe>
+<iframe id="other-iframe" src="about:blank" width="640" height="360"></iframe>
 <p><img id="shot" class="aligncenter wp-image-2 size-full hs-img-probe" src="/uploads/shot.png" alt="" width="640" height="360"></p>
 <figure style="width: 240px" class="wp-caption aligncenter"><img id="card" class="wp-image-3 size-full hs-img-probe" src="/uploads/card.png" alt="" width="240" height="330"><figcaption id="card-caption" class="wp-caption-text">Карта на прозрачном фоне</figcaption></figure>
 <p><img id="lazy" class="aligncenter wp-image-4 size-full hs-img-probe" src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20640%20360'%3E%3C/svg%3E" data-lazy-src="/uploads/shot-late.png" alt="" width="640" height="360"></p>
@@ -111,7 +131,9 @@ const serve = handler => new Promise(resolve => {
 });
 const foreignServer = await serve((request, response) => {
   const asset = assets.get(request.url);
-  response.writeHead(asset ? 200 : 404, { 'Content-Type': asset ? asset[0] : 'text/plain' });
+  // Only /cors/ answers with CORS, like Blizzard's CDN; everything else is a site without it.
+  const cors = request.url.startsWith('/cors/') ? { 'Access-Control-Allow-Origin': '*' } : {};
+  response.writeHead(asset ? 200 : 404, { 'Content-Type': asset ? asset[0] : 'text/plain', ...cors });
   response.end(asset ? asset[1] : 'missing');
 });
 const foreignOrigin = `http://localhost:${foreignServer.address().port}`;
@@ -122,8 +144,13 @@ const server = await serve((request, response) => {
     return;
   }
   const asset = assets.get(request.url);
-  response.writeHead(asset ? 200 : 404, { 'Content-Type': asset ? asset[0] : 'text/plain' });
-  response.end(asset ? asset[1] : 'missing');
+  const send = () => {
+    response.writeHead(asset ? 200 : 404, { 'Content-Type': asset ? asset[0] : 'text/plain' });
+    response.end(asset ? asset[1] : 'missing');
+  };
+  // The probe arrives after the pictures have loaded or failed, as a deferred script often does.
+  if (request.url === '/frame.js') setTimeout(send, 400);
+  else send();
 });
 const origin = `http://127.0.0.1:${server.address().port}`;
 
@@ -147,7 +174,7 @@ try {
       }).observe({ type: 'layout-shift', buffered: true });
     });
     await tab.goto(theme === 'dark' ? `${origin}/?dark` : origin, { waitUntil: 'load' });
-    await tab.waitForFunction(() => !document.querySelector('#shot.hs-img-probe, #card.hs-img-probe, #foreign.hs-img-probe, #probe-caption.hs-img-probe, #rounded.hs-img-probe, #notched.hs-img-probe'));
+    await tab.waitForFunction(() => !document.querySelector('#shot.hs-img-probe, #card.hs-img-probe, #foreign.hs-img-probe, #probe-caption.hs-img-probe, #rounded.hs-img-probe, #notched.hs-img-probe, #soft.hs-img-probe, #cdn-clip.hs-img-probe, #cdn-emote.hs-img-probe, #cdn-tiny.hs-img-probe, #no-cors.hs-img-probe, #foreign-jpg.hs-img-probe'));
     await tab.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
     const state = await tab.evaluate(() => {
@@ -177,6 +204,16 @@ try {
         shifts: window.hsShifts.reduce((sum, value) => sum + value, 0),
         rounded: info('rounded'),
         notched: info('notched'),
+        soft: info('soft'),
+        cdnClip: info('cdn-clip'),
+        cdnEmote: info('cdn-emote'),
+        cdnTiny: info('cdn-tiny'),
+        noCors: { ...info('no-cors'), loaded: document.getElementById('no-cors').naturalWidth, retried: document.getElementById('no-cors').hasAttribute('data-hs-frame-retried'), cors: document.getElementById('no-cors').hasAttribute('crossorigin') },
+        foreignJpg: info('foreign-jpg'),
+        video: info('wp-video'),
+        youtube: info('youtube'),
+        vk: info('vk'),
+        otherIframe: info('other-iframe'),
         probe: info('probe-caption'),
         probeCaption: { position: getComputedStyle(probeCaption).position, top: probeCaption.getBoundingClientRect().top, imageBottom: probeImage.bottom },
         creditHit: creditHit && creditHit.id,
@@ -232,6 +269,16 @@ try {
     check(state.smallClip, 'the text of a too-long caption is clipped inside its box, not drawn outside it');
     check(!state.rounded.classes.includes('hs-img-full') && !state.rounded.classes.includes('hs-img-probe'), 'a picture with transparent rounded corners is a cut-out');
     check(!state.notched.classes.includes('hs-img-full'), 'a picture with a transparent notch on one edge is a cut-out');
+    check(state.soft.classes.includes('hs-img-full'), 'a full picture with a 90 % opaque border is framed');
+    check(state.cdnClip.classes.includes('hs-img-full') && state.cdnClip.radius === '6px', `an opaque GIF from a CORS host is framed (${state.cdnClip.classes})`);
+    check(!state.cdnEmote.classes.includes('hs-img-full') && state.cdnEmote.shadow === 'none', 'a GIF on a transparent background stays as it is');
+    check(!state.cdnTiny.classes.includes('hs-img-full') && !state.cdnTiny.classes.includes('hs-img-probe'), 'a picture inserted by URL that is too small stays as it is');
+    check(state.noCors.loaded > 0 && state.noCors.retried && !state.noCors.cors && !state.noCors.classes.includes('hs-img-full'), `a failed CORS request loads the picture again without CORS (${JSON.stringify(state.noCors)})`);
+    check(state.foreignJpg.classes.includes('hs-img-full'), 'an unreadable JPEG from another site is framed: JPEG is never transparent');
+    for (const [name, box] of [['video', state.video], ['youtube', state.youtube], ['vk', state.vk]]) {
+      check(box.radius === '6px' && box.shadow === 'rgba(0, 0, 0, 0.9) 5px 5px 18px 0px', `${name} player gets the frame (${box.radius} / ${box.shadow})`);
+    }
+    check(state.otherIframe.radius === '0px' && state.otherIframe.shadow === 'none', 'another iframe stays as it is');
 
     // While the lightbox shows the art, its page copy is hidden and so is the caption on it.
     const hiddenCaption = await tab.evaluate(() => {

@@ -17,6 +17,25 @@
 	box-shadow: 5px 5px 18px rgba(0, 0, 0, 0.9);
 }
 
+/*
+ * Videos in the article text get the same frame: [video] uploads (.wp-video, MediaElement or a
+ * plain <video> inside), YouTube while WP Rocket shows its preview (.rll-youtube-player) and once
+ * playing, VK, VK Video and Rutube players the server marked .hs-video-frame.
+ */
+.td-post-content :is(.wp-video, .rll-youtube-player, iframe.hs-video-frame) {
+	border-radius: 6px;
+	box-shadow: 5px 5px 18px rgba(0, 0, 0, 0.9);
+}
+
+.td-post-content :is(.wp-video, .rll-youtube-player) {
+	overflow: hidden;
+}
+
+/* A plain <video> is inline: without this a strip of the line box shows under it in the frame. */
+.td-post-content .wp-video video {
+	display: block;
+}
+
 /* The caption box is exactly the picture, so the caption can sit on its bottom edge. */
 .wp-caption.hs-caption-over:has(> .hs-img-full, > a > .hs-img-full) {
 	position: relative;

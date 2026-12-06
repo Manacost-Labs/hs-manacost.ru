@@ -42,7 +42,7 @@ final class WP_HTML_Tag_Processor {
         $this->html = $html;
         preg_match_all('/<([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>/', $html, $found, PREG_OFFSET_CAPTURE | PREG_SET_ORDER);
         foreach ($found as $tag) {
-            $this->tags[] = ['name' => strtoupper($tag[1][0]), 'attrs' => $tag[2][0], 'offset' => $tag[2][1], 'add' => []];
+            $this->tags[] = ['name' => strtoupper($tag[1][0]), 'attrs' => $tag[2][0], 'offset' => $tag[2][1], 'add' => [], 'set' => []];
         }
     }
     public function next_tag($query = null): bool {
@@ -65,7 +65,16 @@ final class WP_HTML_Tag_Processor {
         $list = is_string($class) ? preg_split('/\s+/', trim($class), -1, PREG_SPLIT_NO_EMPTY) : [];
         return array_values(array_unique(array_merge($list, $this->tags[$i]['add'])));
     }
-    public function get_attribute(string $name) { return isset($this->tags[$this->cursor]) ? $this->attribute($this->cursor, $name) : null; }
+    public function get_attribute(string $name) {
+        if (!isset($this->tags[$this->cursor])) { return null; }
+        return $this->tags[$this->cursor]['set'][$name] ?? $this->attribute($this->cursor, $name);
+    }
+    public function get_tag(): ?string { return $this->tags[$this->cursor]['name'] ?? null; }
+    public function set_attribute(string $name, string $value): bool {
+        if (!isset($this->tags[$this->cursor])) { return false; }
+        $this->tags[$this->cursor]['set'][$name] = $value;
+        return true;
+    }
     public function has_class(string $class): ?bool { return isset($this->tags[$this->cursor]) ? in_array($class, $this->classes($this->cursor), true) : null; }
     public function add_class(string $class): bool {
         if (!isset($this->tags[$this->cursor])) { return false; }
@@ -85,10 +94,16 @@ final class WP_HTML_Tag_Processor {
     public function get_updated_html(): string {
         $html = $this->html;
         for ($i = count($this->tags) - 1; $i >= 0; $i--) {
-            if (!$this->tags[$i]['add']) { continue; }
+            if (!$this->tags[$i]['add'] && !$this->tags[$i]['set']) { continue; }
             $attrs = $this->tags[$i]['attrs'];
-            $value = implode(' ', $this->classes($i));
-            $new = null === $this->attribute($i, 'class') ? ' class="' . $value . '"' . $attrs : preg_replace('/\sclass="[^"]*"/i', ' class="' . $value . '"', $attrs, 1);
+            $new = $attrs;
+            if ($this->tags[$i]['add']) {
+                $value = implode(' ', $this->classes($i));
+                $new = null === $this->attribute($i, 'class') ? ' class="' . $value . '"' . $new : preg_replace('/\sclass="[^"]*"/i', ' class="' . $value . '"', $new, 1);
+            }
+            foreach ($this->tags[$i]['set'] as $name => $value) {
+                $new = null === $this->attribute($i, $name) ? ' ' . $name . '="' . $value . '"' . $new : preg_replace('/\s' . preg_quote($name, '/') . '="[^"]*"/i', ' ' . $name . '="' . $value . '"', $new, 1);
+            }
             $html = substr_replace($html, $new, $this->tags[$i]['offset'], strlen($attrs));
         }
         return $html;
@@ -114,6 +129,7 @@ function wp_get_registered_image_subsizes() {
 function path_join($base, $path) { return rtrim($base, '/') . '/' . ltrim($path, '/'); }
 function wp_basename($path) { return basename($path); }
 function wp_strip_all_tags($text) { return strip_tags($text); }
+function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function is_singular() { return $GLOBALS['singular']; }
 function get_queried_object() { return $GLOBALS['queried']; }
 function plugins_url($path, $file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/' . $path; }
@@ -197,6 +213,7 @@ class ArticleImageFrameTest(unittest.TestCase):
         self.assertEqual(
             set(result["filters"]),
             {
+                "the_content",
                 "wp_content_img_tag",
                 "do_shortcode_tag",
                 "wp_generate_attachment_metadata",
@@ -353,8 +370,12 @@ class ArticleImageFrameTest(unittest.TestCase):
                 imagefilledrectangle($pal, 40, 30, 160, 90, imagecolorallocate($pal, 10, 10, 10)); imagepng($pal, "$dir/2026/12/pal.png"); imagegif($pal, "$dir/2026/12/pal.gif");
                 // Opaque palette PNG.
                 $flat = imagecreate(200, 120); imagecolorallocate($flat, 90, 90, 90); imagepng($flat, "$dir/2026/12/flat.png");
-                // Barely translucent single pixel on the edge of an otherwise opaque picture.
+                // An edge pixel about two-thirds opaque: soft edge of a full picture, not a cut-out.
                 $dot = $opaque(64, 64); imagesetpixel($dot, 63, 63, imagecolorallocatealpha($dot, 30, 60, 90, 40)); imagepng($dot, "$dir/2026/12/dot.png");
+                // An edge pixel more than half transparent: a cut-out.
+                $half = $opaque(64, 64); imagesetpixel($half, 0, 32, imagecolorallocatealpha($half, 30, 60, 90, 70)); imagepng($half, "$dir/2026/12/half.png");
+                // Exported art whose one-pixel border is 90 % opaque (seen on a live article, alpha 230).
+                $soft = $opaque(160, 90); imagerectangle($soft, 0, 0, 159, 89, imagecolorallocatealpha($soft, 30, 60, 90, 12)); imagepng($soft, "$dir/2026/12/soft.png");
                 // RGB PNG whose white background is see-through by colour key, and one whose key colour is unused.
                 rgb_key_png("$dir/2026/12/keyed.png", 120, 90, fn ($x, $y) => ($x > 20 && $x < 100 && $y > 15 && $y < 75) ? [200, 150, 60] : [255, 255, 255], [255, 255, 255]);
                 rgb_key_png("$dir/2026/12/unkeyed.png", 120, 90, fn ($x, $y) => [30, 60, 90], [255, 255, 255]);
@@ -362,7 +383,7 @@ class ArticleImageFrameTest(unittest.TestCase):
                 if ($webp) {{ imagewebp($card, "$dir/2026/12/card.webp", 100); imagewebp($opaque(320, 200), "$dir/2026/12/shot.webp", 90); }}
                 imagejpeg($opaque(320, 200), "$dir/2026/12/photo.jpg");
 
-                $files = [1 => 'shot.png', 2 => 'card.png', 3 => 'pal.png', 4 => 'pal.gif', 5 => 'flat.png', 6 => 'dot.png', 7 => 'card.webp', 8 => 'shot.webp', 9 => 'photo.jpg', 10 => 'missing.png', 11 => 'keyed.png', 12 => 'unkeyed.png'];
+                $files = [1 => 'shot.png', 2 => 'card.png', 3 => 'pal.png', 4 => 'pal.gif', 5 => 'flat.png', 6 => 'dot.png', 7 => 'card.webp', 8 => 'shot.webp', 9 => 'photo.jpg', 10 => 'missing.png', 11 => 'keyed.png', 12 => 'unkeyed.png', 14 => 'half.png', 15 => 'soft.png'];
                 $mimes = ['png' => 'image/png', 'gif' => 'image/gif', 'webp' => 'image/webp', 'jpg' => 'image/jpeg'];
                 foreach ($files as $id => $file) {{
                     $GLOBALS['mime'][$id] = $mimes[pathinfo($file, PATHINFO_EXTENSION)];
@@ -410,7 +431,9 @@ class ArticleImageFrameTest(unittest.TestCase):
         self.assertEqual(opacity["3"], "transparent")
         self.assertEqual(opacity["4"], "transparent")
         self.assertEqual(opacity["5"], "opaque")
-        self.assertEqual(opacity["6"], "transparent", "a translucent edge pixel marks a cut-out")
+        self.assertEqual(opacity["6"], "opaque", "a slightly translucent edge pixel does not make a cut-out")
+        self.assertEqual(opacity["14"], "transparent", "a pixel more than half transparent marks a cut-out")
+        self.assertEqual(opacity["15"], "opaque", "a 90 % opaque border is still a full picture")
         if result["webp"]:
             self.assertEqual(opacity["7"], "transparent")
             self.assertEqual(opacity["8"], "opaque")
@@ -446,7 +469,7 @@ class ArticleImageFrameTest(unittest.TestCase):
         result = self.run_php(
             """
             $out = [];
-            foreach (['with' => [true, '<img class="wp-image-5" src="a.png">'], 'without' => [true, '<p>Текст</p>'], 'archive' => [false, '<img class="wp-image-5">']] as $name => $case) {
+            foreach (['with' => [true, '<img class="wp-image-5" src="a.png">'], 'without' => [true, '<p>Текст</p>'], 'archive' => [false, '<img class="wp-image-5">'], 'video' => [true, '[video mp4="a.mp4"]']] as $name => $case) {
                 $GLOBALS['styles'] = []; $GLOBALS['scripts'] = [];
                 $GLOBALS['singular'] = $case[0];
                 $GLOBALS['queried'] = new WP_Post($case[1]);
@@ -464,6 +487,7 @@ class ArticleImageFrameTest(unittest.TestCase):
         self.assertTrue(script[0].endswith("/hs-article-image-frame/frame.js"))
         self.assertEqual(script[1], {"in_footer": True, "strategy": "defer"})
         self.assertEqual(result["without"], {"styles": [], "scripts": []})
+        self.assertIn("hs-article-image-frame", result["video"]["styles"], "an article with only a video gets the frame too")
         self.assertEqual(result["archive"], {"styles": [], "scripts": []})
 
     def test_optimizers_keep_the_stylesheet_and_do_not_delay_the_probe(self) -> None:
@@ -482,6 +506,55 @@ class ArticleImageFrameTest(unittest.TestCase):
         self.assertEqual(result["twice"], result["js"])
         self.assertEqual(result["odd"], "x")
 
+    def test_author_media_marks_linked_pictures_and_video_players(self) -> None:
+        content = "\n".join(
+            [
+                '<img class="aligncenter" src="https://bnetcmsus-a.akamaihd.net/cms/content_entry_media/A.gif" alt="GIF" data-id="1" />',
+                '<img src="https://art.hearthstonejson.com/v1/512x/X.jpg" width="512" height="512" alt="" />',
+                '<img src="https://example.com/icon.png" width="40" height="40" alt="" />',
+                '<img class="aligncenter wp-image-5 size-full" src="https://hs-manacost.ru/wp-content/uploads/a.png" width="760" height="380" />',
+                '<img src="data:image/gif;base64,R0lGOD" alt="" />',
+                '<img src="/wp-content/uploads/relative.png" alt="" />',
+                '<img class="wp-smiley" src="https://s.w.org/images/core/emoji/x.png" alt="" />',
+                '<img class="hs-img-noframe" src="https://example.com/keep.jpg" alt="" />',
+                '<img src="https://bnetcmsus-a.akamaihd.net/B.gif" crossorigin="use-credentials" alt="" />',
+                '<iframe src="//www.youtube.com/embed/k4iTRXKT26I" width="676" height="380"></iframe>',
+                '<iframe style="background-color: #000;" src="//vk.com/video_ext.php?oid=1" width="853" height="480"></iframe>',
+                '<iframe src="https://vkvideo.ru/video_ext.php?oid=2" width="800" height="450"></iframe>',
+                '<iframe src="https://player.twitch.tv/?channel=x" width="800" height="450"></iframe>',
+                '[hs_card id="CORE_001"]',
+            ]
+        )
+        result = self.run_php(
+            f"""
+            $out = HS_Article_Image_Frame::mark_author_media({json.dumps(content)});
+            echo json_encode([
+                'lines' => explode("\n", $out),
+                'plain' => HS_Article_Image_Frame::mark_author_media('<p>Без картинок</p>'),
+                'odd' => HS_Article_Image_Frame::mark_author_media(42),
+                'media' => array_map(fn ($c) => HS_Article_Image_Frame::has_media($c), ['<p>x</p>', '<img src="a.png">', '[video mp4="a.mp4"]', 'https://youtu.be/abc', '<iframe src="x">']),
+            ]);
+            """
+        )
+        lines = result["lines"]
+        gif, jpg, icon, library, data, relative, smiley, kept, credentials, youtube, vk, vkvideo, twitch, shortcode = lines
+        self.assertIn("hs-img-probe", self.classes(gif))
+        self.assertIn('crossorigin="anonymous"', gif, "Blizzard's CDN is read in CORS mode")
+        self.assertIn("hs-img-probe", self.classes(jpg))
+        self.assertNotIn("crossorigin", jpg, "other hosts load as before")
+        for name, line in (("icon", icon), ("library", library), ("data", data), ("relative", relative), ("smiley", smiley), ("kept", kept)):
+            self.assertNotIn("hs-img-probe", line, name)
+        self.assertEqual(library, content.split("\n")[3], "media-library pictures are left to mark_image")
+        self.assertIn('crossorigin="use-credentials"', credentials)
+        self.assertNotIn('crossorigin="anonymous"', credentials, "an author's crossorigin is kept")
+        for name, line in (("youtube", youtube), ("vk", vk), ("vkvideo", vkvideo)):
+            self.assertIn("hs-video-frame", self.classes(line), name)
+        self.assertNotIn("hs-video-frame", twitch)
+        self.assertEqual(shortcode, '[hs_card id="CORE_001"]', "shortcodes are not expanded yet and stay untouched")
+        self.assertEqual(result["plain"], "<p>Без картинок</p>")
+        self.assertEqual(result["odd"], 42)
+        self.assertEqual(result["media"], [False, True, True, True, True])
+
     def test_stylesheet_keeps_the_reference_geometry(self) -> None:
         css = (ASSETS / "frame.css").read_text(encoding="utf-8")
         self.assertRegex(css, r"\.hs-img-full\s*\{[^}]*border-radius:\s*6px;[^}]*box-shadow:\s*5px 5px 18px rgba\(0, 0, 0, 0\.9\);")
@@ -490,6 +563,7 @@ class ArticleImageFrameTest(unittest.TestCase):
         self.assertIn('html[data-hs-theme="dark"]', css, "the dark theme must not mute the caption on the picture")
         self.assertNotIn("hs-img-probe", css, "an unclassified picture must look exactly as before")
         self.assertNotRegex(css, r"\.wp-caption:has\(", "only the server may put a caption over a picture")
+        self.assertIn(".td-post-content :is(.wp-video, .rll-youtube-player, iframe.hs-video-frame)", css, "videos get the same frame")
 
 
 if __name__ == "__main__":

@@ -34,6 +34,9 @@ check(has(before, 'images', 'legacy', 'hs-img-probe') && !has(before, 'figures',
 check(has(before, 'images', 'plain', 'hs-img-probe'), 'before: unknown PNG left to the browser');
 check(has(before, 'images', 'long', 'hs-img-full') && !has(before, 'figures', 'long', 'hs-caption-over'), 'before: a long caption stays under its framed picture');
 check(!has(before, 'images', 'icon', 'hs-img-full') && !has(before, 'images', 'optout', 'hs-img-full'), 'before: icon and opt-out untouched');
+check(has(before, 'images', 'linked', 'hs-img-probe') && !before.images.linked.includes('[crossorigin]'), `before: a picture pasted by URL goes to the browser probe, without CORS on this host (${before.images.linked})`);
+check(has(before, 'images', 'youtube', 'hs-video-frame'), `before: the YouTube player is marked (${before.images.youtube})`);
+check(before.video === true, 'before: the [video] shortcode rendered');
 
 // The backfill: counts, applies, then has nothing left.
 const dryRun = read('backfill-dry-run.txt');
@@ -52,6 +55,8 @@ try {
   for (const width of [320, 390, 768, 1024, 1440]) {
     const context = await browser.newContext({ viewport: { width, height: 900 } });
     const page = await context.newPage();
+    // The YouTube player is not needed: only its frame is checked.
+    await page.route(/youtube\.com|ytimg\.com|googlevideo\.com/, route => route.abort());
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(article, { waitUntil: 'load' });
@@ -64,7 +69,8 @@ try {
     });
     await page.waitForFunction(id => {
       const image = document.querySelector(`img.wp-image-${id}`);
-      return image && !image.classList.contains('hs-img-probe');
+      const linked = document.querySelector('[data-hs-fixture="linked"]');
+      return image && !image.classList.contains('hs-img-probe') && linked && !linked.classList.contains('hs-img-probe');
     }, ids.plain, { timeout: 30000 });
 
     const state = await page.evaluate(ids => {
@@ -93,6 +99,10 @@ try {
         scrollWidth: document.documentElement.scrollWidth,
       };
       for (const name of Object.keys(ids)) result[name] = describe(name);
+      const frame = element => element ? (({ borderTopLeftRadius, boxShadow }) => ({ radius: borderTopLeftRadius, shadow: boxShadow }))(getComputedStyle(element)) : null;
+      result.linked = { classes: [...document.querySelector('[data-hs-fixture="linked"]').classList] };
+      result.videoFrame = frame(document.querySelector('.td-post-content .wp-video'));
+      result.youtubeFrame = frame(document.querySelector('[data-hs-fixture="youtube"]'));
       return result;
     }, ids);
 
@@ -116,6 +126,10 @@ try {
     check(!state.card.classes.includes('hs-img-full') && state.card.shadow === 'none' && state.card.radius === '0px', at('card untouched'));
     check(state.card.caption.position === 'static' && state.card.caption.rect.top >= state.card.rect.bottom - 1, at('card caption stays under the card'));
     check(state.icon.shadow === 'none' && state.optout.shadow === 'none', at('icon and opt-out untouched'));
+    check(state.linked.classes.includes('hs-img-full'), at(`a picture pasted by URL is framed once it proves opaque (${state.linked.classes})`));
+    for (const [name, box] of [['video', state.videoFrame], ['youtube', state.youtubeFrame]]) {
+      check(box && box.radius === '6px' && box.shadow === 'rgba(0, 0, 0, 0.9) 5px 5px 18px 0px', at(`${name} player framed (${JSON.stringify(box)})`));
+    }
     check(state.scrollWidth <= width, at(`horizontal scroll ${state.scrollWidth}`));
 
     await page.screenshot({ path: `${shots}/article-${width}.png`, fullPage: true });

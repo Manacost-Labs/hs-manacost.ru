@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: HS Article Image Frame
- * Description: Полноценные картинки в тексте статьи (арт, скриншоты, фото) получают скруглённые углы, тень и подпись поверх картинки внизу. Ассеты на прозрачном фоне (карты, портреты, иконки) остаются как были.
+ * Description: Полноценные картинки, GIF и видео в тексте статьи (арт, скриншоты, фото, ролики) получают скруглённые углы, тень и подпись поверх картинки внизу. Ассеты на прозрачном фоне (карты, портреты, иконки) остаются как были.
  * Version: 1.0.0
  * Requires at least: 6.9
  * Requires PHP: 8.2
@@ -34,6 +34,19 @@ final class HS_Article_Image_Frame {
 
 	/** An author can keep any picture unframed with this class. */
 	public const OPT_OUT_CLASS = 'hs-img-noframe';
+
+	/** A video player embedded in the article text (frame.css frames it like a picture). */
+	public const VIDEO_CLASS = 'hs-video-frame';
+
+	/**
+	 * Hosts that send `Access-Control-Allow-Origin: *` for their pictures (checked 2026-12-06), so
+	 * the browser probe may read them: Blizzard's news CDN, where the animated patch-note GIFs live.
+	 * frame.js reloads a picture without CORS if such a request ever fails.
+	 */
+	private const CORS_HOSTS = array( 'bnetcmsus-a.akamaihd.net' );
+
+	/** Video players whose embeds in the article text get the frame. */
+	private const VIDEO_HOSTS = array( 'youtube.com', 'youtube-nocookie.com', 'youtu.be', 'vk.com', 'vk.ru', 'vkvideo.ru', 'rutube.ru' );
 
 	/** Formats that can carry transparency; JPEG cannot, so it is always a full picture. */
 	public const ALPHA_MIMES = array( 'image/png', 'image/webp', 'image/gif', 'image/avif' );
@@ -69,6 +82,9 @@ final class HS_Article_Image_Frame {
 
 	/** Register hooks. */
 	public static function register(): void {
+		// Before shortcodes (11): only pictures and players the author put in the text, never the
+		// markup of card tooltips, decks, promos and other components rendered by shortcodes.
+		add_filter( 'the_content', array( self::class, 'mark_author_media' ), 9 );
 		add_filter( 'wp_content_img_tag', array( self::class, 'mark_image' ), 20, 3 );
 		add_filter( 'do_shortcode_tag', array( self::class, 'mark_caption' ), 20, 2 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ), 20 );
@@ -111,6 +127,41 @@ final class HS_Article_Image_Frame {
 		$tag->add_class( HS_Image_Opacity::OPAQUE === $opacity ? self::FULL_CLASS : self::PROBE_CLASS );
 
 		return $tag->get_updated_html();
+	}
+
+	/**
+	 * Mark what the author inserted by URL: pictures from other sites or pasted without the media
+	 * library get the browser probe (Blizzard's CDN in CORS mode, so it can be read), and video
+	 * players get the frame. Media-library pictures are handled per attachment in mark_image().
+	 *
+	 * @param mixed $content Post content before shortcodes run.
+	 * @return mixed
+	 */
+	public static function mark_author_media( $content ) {
+		if ( ! is_string( $content ) || ( ! str_contains( $content, '<img' ) && ! str_contains( $content, '<iframe' ) ) ) {
+			return $content;
+		}
+
+		$html    = new WP_HTML_Tag_Processor( $content );
+		$changed = false;
+		while ( $html->next_tag() ) {
+			if ( 'IFRAME' === $html->get_tag() ) {
+				if ( in_array( self::host( (string) $html->get_attribute( 'src' ) ), self::VIDEO_HOSTS, true ) ) {
+					$changed = $html->add_class( self::VIDEO_CLASS ) || $changed;
+				}
+				continue;
+			}
+			if ( 'IMG' !== $html->get_tag() || ! self::is_linked_picture( $html ) ) {
+				continue;
+			}
+			$html->add_class( self::PROBE_CLASS );
+			if ( in_array( self::host( (string) $html->get_attribute( 'src' ) ), self::CORS_HOSTS, true ) && null === $html->get_attribute( 'crossorigin' ) ) {
+				$html->set_attribute( 'crossorigin', 'anonymous' );
+			}
+			$changed = true;
+		}
+
+		return $changed ? $html->get_updated_html() : $content;
 	}
 
 	/**
@@ -230,13 +281,13 @@ final class HS_Article_Image_Frame {
 		return $opacity;
 	}
 
-	/** The frame stylesheet and the probe on an article or page (also its preview) with media-library pictures. */
+	/** The frame stylesheet and the probe on an article or page (also its preview) with pictures or videos. */
 	public static function enqueue(): void {
 		if ( ! is_singular() ) {
 			return;
 		}
 		$post = get_queried_object();
-		if ( ! $post instanceof WP_Post || ! str_contains( (string) $post->post_content, 'wp-image-' ) ) {
+		if ( ! $post instanceof WP_Post || ! self::has_media( (string) $post->post_content ) ) {
 			return;
 		}
 
@@ -251,6 +302,21 @@ final class HS_Article_Image_Frame {
 				'strategy'  => 'defer',
 			)
 		);
+	}
+
+	/**
+	 * Whether article text has anything the frame may apply to: a picture, a video or an embed.
+	 *
+	 * @param string $content Post content.
+	 */
+	public static function has_media( string $content ): bool {
+		foreach ( array( '<img', '[video', '<video', '<iframe', 'youtube.com/', 'youtu.be/' ) as $marker ) {
+			if ( str_contains( $content, $marker ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -378,6 +444,43 @@ final class HS_Article_Image_Frame {
 		}
 
 		return self::dimension( $tag, 'width' ) >= self::MIN_WIDTH && self::dimension( $tag, 'height' ) >= self::MIN_HEIGHT;
+	}
+
+	/**
+	 * A picture inserted by URL (not from the media library) that may be framed: a web address,
+	 * not an emoji or opted out, and not smaller than the minimum where its size is written down
+	 * (frame.js checks the loaded size of the others).
+	 *
+	 * @param WP_HTML_Tag_Processor $tag The <img> tag.
+	 */
+	private static function is_linked_picture( WP_HTML_Tag_Processor $tag ): bool {
+		$class = (string) $tag->get_attribute( 'class' );
+		if ( 1 === preg_match( '/\bwp-image-\d+\b/', $class ) || '' === self::host( (string) $tag->get_attribute( 'src' ) ) ) {
+			return false;
+		}
+		foreach ( array( self::OPT_OUT_CLASS, self::FULL_CLASS, self::PROBE_CLASS, 'wp-smiley', 'emoji' ) as $name ) {
+			if ( true === $tag->has_class( $name ) ) {
+				return false;
+			}
+		}
+		$width  = self::dimension( $tag, 'width' );
+		$height = self::dimension( $tag, 'height' );
+
+		return ( 0 === $width || $width >= self::MIN_WIDTH ) && ( 0 === $height || $height >= self::MIN_HEIGHT );
+	}
+
+	/**
+	 * Lower-case host of an http(s) or protocol-relative URL without a leading «www.», '' otherwise.
+	 *
+	 * @param string $url URL from an attribute.
+	 */
+	private static function host( string $url ): string {
+		if ( 1 !== preg_match( '#^(?:https?:)?//#i', $url ) ) {
+			return '';
+		}
+		$host = wp_parse_url( str_starts_with( $url, '//' ) ? 'https:' . $url : $url, PHP_URL_HOST );
+
+		return is_string( $host ) ? (string) preg_replace( '/^www\./', '', strtolower( $host ) ) : '';
 	}
 
 	/**
