@@ -128,7 +128,7 @@ class RecoveryOrderingTests(unittest.TestCase):
             patch.object(self.r, "version_at", return_value=self.r.TARGET),
             patch.object(self.r, "trusted_dir"),
         ):
-            self.cache.side_effect = RuntimeError("cache unavailable")
+            self.cache.side_effect = [None, RuntimeError("cache unavailable")]
             with self.assertRaisesRegex(RuntimeError, "cache unavailable"):
                 self.r.apply("staging", self.rev, self.fd, self.state)
             self.assertTrue((self.site / ".maintenance").exists())
@@ -144,7 +144,7 @@ class RecoveryOrderingTests(unittest.TestCase):
             self.r.apply("staging", self.rev, self.fd, self.state)
             self.cache.assert_called_once_with("staging", "verify")
             self.cache.reset_mock()
-            self.cache.side_effect = [RuntimeError("stale"), None, None]
+            self.cache.side_effect = [self.r.StaleCacheVersion("stale"), None, None]
             self.r.apply("staging", self.rev, self.fd, self.state)
             self.assertEqual(
                 [x.args for x in self.cache.call_args_list],
@@ -153,6 +153,32 @@ class RecoveryOrderingTests(unittest.TestCase):
             self.assertFalse((self.site / ".maintenance").exists())
             self.db.maintenance_database.assert_not_called()
             self.db.recover_database.assert_not_called()
+
+    def test_resume_rechecks_live_cache_even_with_matching_receipt(self):
+        self.stage("releasing")
+        self.db.recovery_status.return_value = "committed"
+        self.db.database_state.return_value = self.r.TARGET_DB
+        with patch.object(self.r, "cache_receipt", return_value=self.key):
+            self.cache.side_effect = [None, RuntimeError("unverified")]
+            with self.assertRaisesRegex(RuntimeError, "unverified"):
+                self.r.recover("staging", self.fd, self.state)
+            self.assertTrue((self.site / ".maintenance").exists())
+            self.assertTrue(self.state.exists())
+            self.assertEqual(self.cache.call_args.args, ("staging", "verify"))
+
+    def test_inconclusive_routine_verification_leaves_site_online(self):
+        self.state.unlink()
+        (self.site / ".maintenance").unlink()
+        self.db.database_state.return_value = self.r.TARGET_DB
+        with patch.object(self.r, "version_at", return_value=self.r.TARGET), patch.object(
+            self.r, "cache_receipt", return_value=self.key
+        ):
+            self.cache.side_effect = RuntimeError("redis unavailable")
+            with self.assertRaisesRegex(RuntimeError, "redis unavailable"):
+                self.r.apply("staging", self.rev, self.fd, self.state)
+            self.cache.assert_called_once_with("staging", "verify")
+            self.assertFalse((self.site / ".maintenance").exists())
+            self.assertFalse(self.state.exists())
 
     def test_committed_database_is_not_rolled_back(self):
         self.db.recovery_status.return_value = "committed"

@@ -304,7 +304,8 @@ def exercise_object_cache(base, package, source, run):
                 wp_cache_set(7,['admin_color'=>['fresh']],'user_meta');wp_cache_set('wp_core_block_css_files','old','transient');
                 exit(get_option('db_version')==='60717'?0:1);"""
             run(common + ["-r", seed, str(site)], check=True, stdout=subprocess.DEVNULL)
-            assert action("verify").returncode == 4, "Normal option path should see the stale value"
+            stale = action("verify")
+            assert stale.returncode == 4 and stale.stdout == "HS_CORE_CACHE_STALE\n"
             assert action("purge", "0" * 64).returncode == 3, "Foreign namespace accepted"
             assert action("verify").returncode == 4
             adjacent = "neighbor:" + ns + "options:alloptions"

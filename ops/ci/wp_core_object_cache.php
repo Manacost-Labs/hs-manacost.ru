@@ -34,7 +34,12 @@ if ( ! hash_equals( $expected_scope, $scope ) ) {
 }
 if ( $operation === 'verify' ) {
     $stored = $wpdb->get_var( "SELECT option_value FROM {$wpdb->options} WHERE option_name='db_version'" );
-    if ( (string) $stored !== '61833' || (string) get_option( 'db_version' ) !== '61833' || ! $wp_object_cache->redis_status() ) {
+    $cached = get_option( 'db_version' );
+    if ( (string) $stored !== '61833' || ! ctype_digit( (string) $cached ) || $wpdb->last_error || ! $wp_object_cache->redis_status() ) {
+        exit( 2 );
+    }
+    if ( (string) $cached !== '61833' ) {
+        echo "HS_CORE_CACHE_STALE\n";
         exit( 4 );
     }
 } else {

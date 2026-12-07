@@ -119,6 +119,10 @@ CACHE_SCOPE = {
 }
 
 
+class StaleCacheVersion(RuntimeError):
+    """The site cache returned a different numeric version than its verified SQL row."""
+
+
 def object_cache(env, operation):
     host = "test.hs-manacost.ru" if env == "staging" else "hs-manacost.ru"
     app = pwd.getpwnam("koloda")
@@ -148,6 +152,8 @@ def object_cache(env, operation):
         timeout=180,
         check=False,
     )
+    if operation == "verify" and result.returncode == 4 and result.stdout == b"HS_CORE_CACHE_STALE\n":
+        raise StaleCacheVersion("Site Redis cache holds an outdated database version")
     if result.returncode or result.stdout != b"HS_CORE_CACHE_OK\n":
         raise RuntimeError(f"Site Redis cache {operation} failed (status {result.returncode})")
 
@@ -176,7 +182,7 @@ def same_site(env, site):
 
 def finish(env, site, state, record, recovery, result):
     same_site(env, site)
-    if result == "committed" and cache_receipt(env) != record["release"]:
+    if result == "committed":
         if record.pop("unmarked_before_recovery", False):
             mark(site, record["release"])
         check_marker(site, record["release"])
@@ -292,12 +298,13 @@ def apply(env, revision, site, state):
             pass
         else:
             raise RuntimeError("Existing maintenance marker belongs to a different operation")
-        if cache_receipt(env):
-            try:
-                object_cache(env, "verify")
+        try:
+            object_cache(env, "verify")
+        except StaleCacheVersion:
+            pass
+        else:
+            if cache_receipt(env):
                 return
-            except (RuntimeError, subprocess.SubprocessError):
-                pass
         # An upgrade by an older helper, or stale data after a Redis restore, needs
         # the same guarded invalidation even though the files and SQL already match.
         key = revision + "-" + uuid.uuid4().hex
