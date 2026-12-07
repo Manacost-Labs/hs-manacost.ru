@@ -6648,6 +6648,13 @@
         "line": 546
       },
       {
+        "name": "rocket_manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-admin-rocket-managed-config.php",
+        "line": 48
+      },
+      {
         "name": "unfiltered_html",
         "resolved": true,
         "api": "current_user_can",

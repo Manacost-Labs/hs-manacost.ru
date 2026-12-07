@@ -1,0 +1,14 @@
+[Unit]
+Description=Reconcile the protected Manacost WP Rocket host configuration
+After=network.target mariadb.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/hs-manacost-rocket-config --apply
+TimeoutStartSec=90
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/www/koloda/data/www/hs-manacost.ru/wp-content/wp-rocket-config
