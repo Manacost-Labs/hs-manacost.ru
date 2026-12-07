@@ -41,6 +41,7 @@ class RecoveryOrderingTests(unittest.TestCase):
         self.state = self.root / "staging.json"
         self.stage("switching")
         self.r.mark(self.fd, self.key)
+        self.cache=self.enter(patch.object(self.r,'object_cache'))
         self.enter(patch.object(self.r, "caches_settle"))
         self.enter(patch.object(self.r, "owner_for", return_value=lambda _: (0, 0)))
         self.enter(patch.object(self.r, "official_package", side_effect=lambda v: self.root / v))
@@ -100,6 +101,58 @@ class RecoveryOrderingTests(unittest.TestCase):
         self.restore.assert_not_called()
         self.db.recover_database.assert_not_called()
         self.assertTrue(self.state.exists())
+
+    def test_committed_recovery_retries_cache_before_removing_marker(self):
+        self.db.recovery_status.return_value = "committed"
+        self.db.database_state.return_value = self.r.TARGET_DB
+        with patch.object(self.r, "object_cache", create=True) as cache:
+            cache.side_effect = RuntimeError("cache unavailable")
+            with self.assertRaisesRegex(RuntimeError, "cache unavailable"):
+                self.r.recover("staging", self.fd, self.state)
+            self.assertTrue((self.site / ".maintenance").exists())
+            self.assertEqual(json.loads(self.state.read_text())["phase"], "cache_pending")
+            cache.reset_mock()
+            cache.side_effect = None
+            self.r.recover("staging", self.fd, self.state)
+            self.assertEqual(
+                [call.args for call in cache.call_args_list], [("staging", "purge"), ("staging", "verify")]
+            )
+            self.assertFalse((self.site / ".maintenance").exists())
+
+    def test_already_target_without_receipt_retains_marker_then_verifies_future_releases(self):
+        self.state.unlink()
+        (self.site / ".maintenance").unlink()
+        self.db.recovery_status.return_value = "unstarted"
+        self.db.database_state.return_value = self.r.TARGET_DB
+        with (
+            patch.object(self.r, "version_at", return_value=self.r.TARGET),
+            patch.object(self.r, "trusted_dir"),
+        ):
+            self.cache.side_effect = RuntimeError("cache unavailable")
+            with self.assertRaisesRegex(RuntimeError, "cache unavailable"):
+                self.r.apply("staging", self.rev, self.fd, self.state)
+            self.assertTrue((self.site / ".maintenance").exists())
+            self.assertEqual(json.loads(self.state.read_text())["scope"], "object-cache")
+            self.cache.reset_mock()
+            self.cache.side_effect = None
+            self.r.recover("staging", self.fd, self.state)
+            self.assertEqual(
+                [x.args for x in self.cache.call_args_list], [("staging", "purge"), ("staging", "verify")]
+            )
+            self.assertFalse((self.site / ".maintenance").exists())
+            self.cache.reset_mock()
+            self.r.apply("staging", self.rev, self.fd, self.state)
+            self.cache.assert_called_once_with("staging", "verify")
+            self.cache.reset_mock()
+            self.cache.side_effect = [RuntimeError("stale"), None, None]
+            self.r.apply("staging", self.rev, self.fd, self.state)
+            self.assertEqual(
+                [x.args for x in self.cache.call_args_list],
+                [("staging", "verify"), ("staging", "purge"), ("staging", "verify")],
+            )
+            self.assertFalse((self.site / ".maintenance").exists())
+            self.db.maintenance_database.assert_not_called()
+            self.db.recover_database.assert_not_called()
 
     def test_committed_database_is_not_rolled_back(self):
         self.db.recovery_status.return_value = "committed"

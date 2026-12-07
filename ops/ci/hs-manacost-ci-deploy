@@ -166,7 +166,7 @@ pin_entry="$(checkout_git ls-tree --name-only "$commit_sha" -- config/wordpress-
 if [[ -n "$pin_entry" ]]; then
   core_pin="$(checkout_git show "$commit_sha:config/wordpress-core-version")"
   [[ "$core_pin" == '7.1.5' ]] || { echo 'Unreviewed WordPress core pin.' >&2; exit 1; }
-  for core_file in wp_core_release.py wp_core_files.py wp_core_database.py; do
+  for core_file in wp_core_release.py wp_core_files.py wp_core_database.py wp_core_object_cache.php; do
     cmp --silent "$workspace_real/ops/ci/$core_file" "/usr/local/libexec/hs-manacost-core/$core_file" || {
       echo 'Core release program differs from its operator-installed version.' >&2
       exit 1

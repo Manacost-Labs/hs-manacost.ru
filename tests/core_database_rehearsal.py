@@ -207,6 +207,139 @@ def check_inherited_procedures(schema, app, production, prod_app):
     )
 
 
+def exercise_object_cache(base, package, source, run):
+    """Use a private Redis socket and the committed real WP/MariaDB fixture."""
+    site = base / "cached-site"
+    shutil.copytree(package, site)
+    content = site / "wp-content"
+    content.mkdir()
+    root = MODULE.parents[2]
+    shutil.copy(
+        root / "wordpress/plugins/redis-cache/includes/object-cache.php",
+        content / "object-cache.php",
+    )
+    worker = base / "cache-worker.php"
+    shutil.copy(root / "ops/ci/wp_core_object_cache.php", worker)
+    (site / ".maintenance").write_text("<?php $upgrading=time();")
+    rd = base / "private-redis"
+    rd.mkdir()
+    os.chown(rd, 65534, 65534)
+    sock = rd / "redis.sock"
+    privilege = ["setpriv", "--reuid=nobody", "--regid=nogroup", "--clear-groups", "--no-new-privs"]
+    server = subprocess.Popen(
+        privilege
+        + [
+            "redis-server",
+            "--port",
+            "0",
+            "--unixsocket",
+            str(sock),
+            "--unixsocketperm",
+            "700",
+            "--dir",
+            str(rd),
+            "--save",
+            "",
+            "--appendonly",
+            "no",
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        for _ in range(40):
+            if sock.is_socket():
+                break
+            assert server.poll() is None
+            time.sleep(0.1)
+        else:
+            raise RuntimeError("Test Redis socket unavailable")
+        client = ["redis-cli", "-s", str(sock), "--raw"]
+
+        def cli(*command):
+            return run(
+                client + list(command), capture_output=True, check=True, text=True
+            ).stdout.strip()
+
+        original_cfg = (source / "wp-config.php").read_text()
+        common = privilege + [
+            "/opt/php84/bin/php",
+            "-d",
+            "auto_prepend_file=",
+            "-d",
+            "auto_append_file=",
+        ]
+
+        for dbnum, salt in ((0, ""), (3, "fixture:")):
+            settings = f"define('WP_REDIS_SCHEME','unix');define('WP_REDIS_PATH','{sock}');"
+            if salt:
+                settings += (
+                    f"define('WP_REDIS_PREFIX','{salt}');define('WP_REDIS_DATABASE',{dbnum});"
+                )
+            (site / "wp-config.php").write_text(
+                original_cfg.replace("<?php", "<?php\n" + settings, 1)
+            )
+            ns = salt + "wp:"
+            scope = hashlib.sha256(
+                "\n".join(
+                    [
+                        str(dbnum),
+                        ns + "options:alloptions",
+                        ns + "user_meta:1",
+                        ns + "transient:wp_core_block_css_files",
+                    ]
+                ).encode()
+            ).hexdigest()
+            def action(op, pin=scope):
+                return run(
+                    common + [str(worker), op, str(site), "localhost.invalid", pin],
+                    text=True,
+                    capture_output=True,
+                    check=False,
+                )
+
+            seed = """define('SHORTINIT',true);define('WP_INSTALLING',true);require $argv[1].'/wp-load.php';wp_installing(false);
+                wp_cache_set('alloptions',['db_version'=>'60717','other'=>'old'],'options');
+                wp_cache_set('db_version','60717','options');wp_cache_set('non_autoloaded','old','options');
+                wp_cache_set(7,['admin_color'=>['fresh']],'user_meta');wp_cache_set('wp_core_block_css_files','old','transient');
+                exit(get_option('db_version')==='60717'?0:1);"""
+            run(common + ["-r", seed, str(site)], check=True, stdout=subprocess.DEVNULL)
+            assert action("verify").returncode == 4, "Normal option path should see the stale value"
+            assert action("purge", "0" * 64).returncode == 3, "Foreign namespace accepted"
+            assert action("verify").returncode == 4
+            adjacent = "neighbor:" + ns + "options:alloptions"
+            cli("-n", str(dbnum), "SET", adjacent, "keep")
+            cli("-n", str(dbnum), "SET", ns + "other:x", "keep")
+            cli("-n", str(dbnum), "SET", ns + "transient:other", "keep")
+            cli("-n", "6", "SET", ns + "options:alloptions", "keep")
+            cleared = action("purge")
+            assert cleared.returncode == 0 and cleared.stdout == "HS_CORE_CACHE_OK\n"
+            for name in (
+                "options:alloptions",
+                "options:db_version",
+                "options:non_autoloaded",
+                "user_meta:7",
+                "transient:wp_core_block_css_files",
+            ):
+                assert cli("-n", str(dbnum), "EXISTS", ns + name) == "0"
+            assert cli("-n", str(dbnum), "GET", adjacent) == "keep"
+            assert (
+                cli("-n", str(dbnum), "GET", ns + "other:x") == "keep"
+                and cli("-n", str(dbnum), "GET", ns + "transient:other") == "keep"
+            )
+            assert cli("-n", "6", "GET", ns + "options:alloptions") == "keep"
+            result = action("verify")
+            assert result.returncode == 0 and result.stdout == "HS_CORE_CACHE_OK\n"
+            assert action("purge").returncode == 0 and action("purge").returncode == 0
+        print(
+            "Actual WP/Redis stale normal options reproduced; target options, usermeta and CSS transient invalidated under app UID, other namespaces and DB retain values. PASS",
+            flush=True,
+        )
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
+
+
 def sandbox(base, sock, name, args, cnf):
     app = "fixtureapp"
     schema = "wpfixture"
@@ -467,6 +600,7 @@ CREATE DEFINER='{app}'@'localhost' EVENT ev ON SCHEDULE EVERY 1 YEAR DISABLE DO 
             "Committed generation preserves post-migration writes on repeated recovery.",
             flush=True,
         )
+        exercise_object_cache(base, package, source, real_run)
         # Restart from the old version number only within this disposable fixture. Kill
         # the Python orchestrator after an actual migration-unit SQL write has committed.
         third = generation()

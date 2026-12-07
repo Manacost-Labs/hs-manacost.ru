@@ -112,6 +112,56 @@ def caches_settle():
     time.sleep(65)
 
 
+# SHA-256 of the deployed Redis database number and drop-in keys for this site.
+CACHE_SCOPE = {
+    "staging": "aa8f0808d045a3c1280592d5bd3911eb0ba191d7f4ce1f9af0fc5c0bdfa04ca4",
+    "production": "e44405f1dbcfaaad2b666f85e1f1823e1adb56f1398c2b63deac8fd2275b6e12",
+}
+
+
+def object_cache(env, operation):
+    host = "test.hs-manacost.ru" if env == "staging" else "hs-manacost.ru"
+    app = pwd.getpwnam("koloda")
+    result = subprocess.run(
+        [
+            "/usr/bin/setpriv",
+            "--reuid=" + str(app.pw_uid),
+            "--regid=" + str(app.pw_gid),
+            "--init-groups",
+            "--no-new-privs",
+            "/opt/php84/bin/php",
+            "-d",
+            "auto_prepend_file=",
+            "-d",
+            "auto_append_file=",
+            "-d",
+            "display_errors=0",
+            str(INSTALL / "wp_core_object_cache.php"),
+            operation,
+            str(HOST_ROOT / WEBROOT[env]),
+            host,
+            CACHE_SCOPE[env],
+        ],
+        env={"PATH": "/usr/bin:/bin"},
+        cwd="/",
+        capture_output=True,
+        timeout=180,
+        check=False,
+    )
+    if result.returncode or result.stdout != b"HS_CORE_CACHE_OK\n":
+        raise RuntimeError(f"Site Redis cache {operation} failed (status {result.returncode})")
+
+
+def cache_receipt(env):
+    try:
+        receipt = json.loads((STATE / (env + ".object-cache.json")).read_text())
+    except FileNotFoundError:
+        return None
+    if receipt.get("target") == TARGET and receipt.get("scope") == CACHE_SCOPE[env]:
+        return receipt.get("release")
+    return None
+
+
 def location(env, release):
     if not re.fullmatch(r"[a-f0-9]{40}-[a-f0-9]{32}", release):
         raise ValueError("Invalid recovery identifier")
@@ -126,6 +176,22 @@ def same_site(env, site):
 
 def finish(env, site, state, record, recovery, result):
     same_site(env, site)
+    if result == "committed" and cache_receipt(env) != record["release"]:
+        if record.pop("unmarked_before_recovery", False):
+            mark(site, record["release"])
+        check_marker(site, record["release"])
+        record["phase"] = "cache_pending"
+        write_json(state, record)
+        object_cache(env, "purge")
+        # A fresh PHP process verifies the same read path as the site, without the
+        # runtime cache that performed the invalidation or WP_INSTALLING's SQL bypass.
+        object_cache(env, "verify")
+        same_site(env, site)
+        check_marker(site, record["release"])
+        write_json(
+            STATE / (env + ".object-cache.json"),
+            {"target": TARGET, "scope": CACHE_SCOPE[env], "release": record["release"]},
+        )
     write_json(recovery / "result.json", {"result": result, "revision": record["revision"]})
     # On a crash after unmark there is still a journal and a verified terminal DB state.
     if record.get("phase") != "releasing":
@@ -147,6 +213,21 @@ def recover(env, site, state):
         raise RuntimeError("Invalid persistent revision")
     status = recovery_status(env, recovery)
     owner = owner_for(env)
+    cache_only = record.get("scope") == "object-cache"
+    if cache_only:
+        if status != "unstarted" or record.get("phase") not in {
+            "cache_preparing",
+            "cache_pending",
+            "releasing",
+        }:
+            raise RuntimeError("Invalid cache-only recovery state")
+        if record["phase"] == "cache_preparing":
+            try:
+                check_marker(site, record["release"])
+            except FileNotFoundError:
+                mark(site, record["release"])
+            record["phase"] = "cache_pending"
+            write_json(state,record)
     if status == "locking":
         raise RuntimeError("Interrupted account fencing. Operator reconciliation required.")
     if record.get("phase") == "preparing" and status == "unstarted":
@@ -158,18 +239,19 @@ def recover(env, site, state):
         state.unlink()
         sync_dir(STATE)
         return
-    if record.get("phase") == "releasing" and status in {"restored", "committed"}:
+    if record.get("phase") == "releasing" and (cache_only or status in {"restored", "committed"}):
         try:
             check_marker(site, record["release"])
         except FileNotFoundError:
             record["unmarked_before_recovery"] = True
     else:
         check_marker(site, record["release"])
-    if status == "committed":
+    if status == "committed" or cache_only:
         verify(site, official_package(TARGET), owner)
         if database_state(env) != TARGET_DB:
             raise RuntimeError("Committed DB does not match the target release")
-        recover_database(env, recovery)
+        if not cache_only:
+            recover_database(env, recovery)
         finish(env, site, state, record, recovery, "committed")
         return
     if status in {"migrating", "restoring"}:
@@ -204,7 +286,30 @@ def apply(env, revision, site, state):
     if current == TARGET:
         if database_state(env) != TARGET_DB:
             raise RuntimeError("Current core and DB schema disagree")
-        print("Core files and schema already match 7.1.5.")
+        try:
+            os.stat(".maintenance", dir_fd=site, follow_symlinks=False)
+        except FileNotFoundError:
+            pass
+        else:
+            raise RuntimeError("Existing maintenance marker belongs to a different operation")
+        if cache_receipt(env):
+            try:
+                object_cache(env, "verify")
+                return
+            except (RuntimeError, subprocess.SubprocessError):
+                pass
+        # An upgrade by an older helper, or stale data after a Redis restore, needs
+        # the same guarded invalidation even though the files and SQL already match.
+        key = revision + "-" + uuid.uuid4().hex
+        recovery, _ = location(env, key)
+        trusted_dir(BACKUPS, 0o700)
+        trusted_dir(BACKUPS / env, 0o700)
+        recovery.mkdir(mode=0o700)
+        sync_dir(recovery.parent)
+        write_json(
+            state, {"release": key, "revision": revision, "phase": "cache_preparing", "scope": "object-cache"}
+        )
+        recover(env, site, state)
         return
     if database_state(env) != PREVIOUS_DB:
         raise RuntimeError("Unexpected source DB schema")
