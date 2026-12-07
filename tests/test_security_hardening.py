@@ -72,6 +72,10 @@ class SecurityHardeningTest(unittest.TestCase):
             conf,
         )
 
+    def test_legacy_data_guard_covers_all_normalized_filename_characters(self) -> None:
+        rule = next(line for line in NGINX_HARDENING.read_text().splitlines() if "imagify-backup" in line)
+        self.assertIn("(?s:.*)", rule)
+
     def test_runtime_directory_guards_precede_nested_php_and_static_handlers(self) -> None:
         nginx = shutil.which("nginx") or "/usr/sbin/nginx"
         if not Path(nginx).is_file():
