@@ -24,8 +24,8 @@ REQUIRED = STRINGS | ARRAYS | {b'cache_ssl', b'cache_mobile'}
 # Only this data grammar may cross from PHP-FPM's user into a root-owned include.
 STRING = rb"'(?:[^'\\]|\\[\s\S])*'"
 ELEMENT = rb"(?:" + STRING + rb"|(?:0|[1-9][0-9]*))"
-ARRAY = rb'array\(\s*(?:' + ELEMENT + rb'\s*=>\s*' + ELEMENT + rb'\s*,\s*)*\)'
-ASSIGNMENT = re.compile(rb'\$rocket_([a-z_]+)\s*=\s*(' + STRING + rb'|' + ARRAY + rb'|[01])\s*;\s*')
+ARRAY = rb'array\([ \t\r\n]*(?:' + ELEMENT + rb'[ \t\r\n]*=>[ \t\r\n]*' + ELEMENT + rb'[ \t\r\n]*,[ \t\r\n]*)*\)'
+ASSIGNMENT = re.compile(rb'\$rocket_([a-z_]+)[ \t\r\n]*=[ \t\r\n]*(' + STRING + rb'|' + ARRAY + rb'|[01])[ \t\r\n]*;[ \t\r\n]*')
 GENERATE = """
 global $is_nginx;
 $is_nginx = true;
@@ -74,7 +74,7 @@ def checked_file(path):
 def candidate(host):
     with tempfile.TemporaryFile() as output:
         subprocess.run(
-            ['/usr/bin/prlimit', f'--fsize={MAX_BYTES + 1}', '--', '/usr/sbin/runuser', '-u', 'koloda',
+            ['/usr/sbin/runuser', '-u', 'koloda', '--', '/usr/bin/prlimit', f'--fsize={MAX_BYTES + 1}',
              '--', '/usr/bin/env', '-i', 'PATH=/usr/bin:/bin', 'SERVER_SOFTWARE=nginx', '/opt/php84/bin/php',
              '/usr/local/bin/wp', '--skip-packages', '--no-color', f'--path={ROOT}', f'--url=https://{host}',
              'eval', GENERATE],

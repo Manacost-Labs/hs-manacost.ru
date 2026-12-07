@@ -27,7 +27,8 @@ class ManagedConfigTests(unittest.TestCase):
         m.validate(good)
         for malformed in (good + b'hello();', good + body, good.replace(b"array(0", b"array($other"),
                           good.replace(b" = 0;", b" = 9;"), good.replace(b"$rocket_cookie_hash", b"$different"),
-                          m.HEADER + b'$rocket_cookie_hash = "double";', good[:-2]):
+                          m.HEADER + b'$rocket_cookie_hash = "double";', good[:-2],
+                          good.replace(b" = ", b"\x0b= "), good.replace(b"array(", b"array(\x0c")):
             with self.subTest(sample=malformed[-12:]), self.assertRaises(ValueError):
                 m.validate(malformed)
 
