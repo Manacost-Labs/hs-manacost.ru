@@ -43,19 +43,42 @@ proxies, the public route, the mirror and direct origin. If reverting code,
 the existing page cache invalidation brings back the old HTML. The added
 versioned images may remain unused; no media deletion is needed for rollback.
 
-## Regenerated WP Rocket drop-in
+## WP Rocket 3.21.3 → 3.24.3 and the mobile cache
 
-If a regional mobile cache receives desktop HTML despite a valid
-`index-mobile-https-webp.html`, compare the installed WP Rocket buffer's
-detector class to the class loaded in generated `wp-content/advanced-cache.php`.
-The plugin release here requires `WP_Rocket_Mobile_Detect` during early cache
-lookup. A drop-in from another release can instead load a namespaced class and
-silently choose the desktop file.
+Both releases use `wp-content/advanced-cache.php` before regular plugins load.
+3.21.3 looks for `WP_Rocket_Mobile_Detect` and 3.24.3 looks for
+`WP_Rocket\Dependencies\Detection\MobileDetect`. Keeping the 3.21.3
+drop-in after the update makes an iPhone select the desktop cache file.
 
-Generate a candidate with the installed plugin's `rocket_container`
-`advanced_cache` service and its `get_advanced_cache_content()` method. Verify
-the class and paths, lint the candidate, rehearse on staging and back up the
-previous drop-in before atomic installation. Do not copy the staging file onto
-production because the paths differ. Keep Rocket options and the plugin package
-unchanged. Verify separate mobile and desktop responses at origin before the
-regional smoke tests. Roll back by restoring only the saved generated drop-in.
+Before merging the plugin update or starting its staging deployment, use the
+reviewed release checkout on the origin to install the transition on staging.
+The operator tool verifies the vendor template digest and matches the existing
+drop-in byte for byte. It preserves the site's mobile setting and renders the
+absolute plugin, cache and configuration paths for that environment. When
+mobile caching is active it loads each available version's detector. The
+transition requires PHP 7.4 or newer. The deployed PHP runtime is 8.4.
+
+```bash
+sudo /usr/bin/python3 -I ops/plugins/rocket-dropin.py staging check
+sudo /usr/bin/python3 -I ops/plugins/rocket-dropin.py staging install
+sudo /usr/bin/python3 -I ops/plugins/rocket-dropin.py staging check
+```
+
+Check a prepared public article on staging using desktop and iPhone user agents
+with the same WebP Accept header. Verify the respective HTML and cache filenames
+`index-https-webp.html` and `index-mobile-https-webp.html`. Once staging
+passes, run the same three commands with `production` **before the release
+can be promoted**. This transition also works while production still runs
+3.21.3. After the plugin deployment, repeat the device check at origin, on the
+canonical site and mirror, and through the Moscow and Novosibirsk proxies.
+
+The tool verifies a mode-0600 backup in the private directory
+`/var/backups/hs-rocket-dropin-3.24.3/`, prints its path and commits the
+replacement with a same-filesystem rename. It verifies the installed bytes,
+owner, group and mode. An unrecognized installed file, unsupported permissions
+or a backup mismatch stops installation for investigation.
+
+For rollback, keep the transition in place while restoring plugin code through
+the approved release procedure. Once 3.21.3 is back, use the matching site name
+with `rollback` and then `check` to restore and verify the exact original
+bytes from its backup. Repeat the two device checks.
