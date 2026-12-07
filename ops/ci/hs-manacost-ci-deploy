@@ -44,10 +44,12 @@ case "$environment" in
   staging)
     target_root='/var/www/koloda/data/www/test-hs-manacost-wordpress'
     wordpress_host='test.hs-manacost.ru'
+    code_owner=koloda
     ;;
   production)
     target_root='/var/www/koloda/data/www/hs-manacost.ru'
     wordpress_host='hs-manacost.ru'
+    code_owner=root
     ;;
   *) echo 'Unknown deployment environment.' >&2; exit 2 ;;
 esac
@@ -81,6 +83,71 @@ for required_path in \
     exit 1
   fi
 done
+
+# These nightly writer outputs must survive a release. The repository copies
+# seed only missing files.
+hs_tooltip_runtime_files=(
+  'hs_dictionary.json'
+  'hs_dictionary.bak.json'
+  'hs_bgs_dictionary.json'
+  'assets/hs-tooltip-bgs-catalog.json'
+)
+
+if [[ "$code_owner" == root ]]; then
+  untracked="$(git -C "$workspace_real" ls-files --others -- wordpress public)"
+  if [[ -n "$untracked" ]]; then
+    echo 'Refusing untracked or ignored production payload files.' >&2
+    exit 1
+  fi
+  # Production is provisioned with sticky, root-owned ancestors. Protect the
+  # parent too, otherwise a read-only MU-plugin directory can be replaced.
+  for directory in '/var/www/koloda/data' '/var/www/koloda/data/www'; do
+    if [[ -L "$directory" || ! -k "$directory" || "$(stat -c '%u' "$directory")" != 0 ]]; then
+      echo 'Production WordPress ancestor protection is missing.' >&2
+      exit 1
+    fi
+  done
+  if [[ "$(realpath -e "$target_root")" != "$target_root" || -L "$target_root/wp-content" ]] ||
+    runuser -u koloda -- test -w "$target_root" ||
+    runuser -u koloda -- test -w "$target_root/wp-content"; then
+    echo 'WordPress must not be able to replace production code directories.' >&2
+    exit 1
+  fi
+  protected_directories=(
+    "$target_root" "$target_root/wp-content" "$target_root/wp-content/plugins"
+    "$target_root/wp-content/themes" "$target_root/wp-content/mu-plugins"
+    "$target_root/wp-content/themes/Newspaper_new" "$target_root/pwa-icons"
+    "$target_root/wp-content/plugins/hs-tooltip/assets"
+  )
+  for directory in "$workspace_real"/wordpress/plugins/*; do
+    [[ -d "$directory" ]] || continue
+    protected_directories+=("$target_root/wp-content/plugins/${directory##*/}")
+  done
+  for directory in "${protected_directories[@]}"; do
+    [[ -e "$directory" || -L "$directory" ]] || continue
+    if [[ ! -d "$directory" || -L "$directory" || "$(stat -c '%u' "$directory")" != 0 ]]; then
+      echo "Refusing an unprotected production destination: $directory" >&2
+      exit 1
+    fi
+    if runuser -u koloda -- test -w "$directory"; then
+      case "$directory" in
+        "$target_root/wp-content/plugins/hs-tooltip"|"$target_root/wp-content/plugins/hs-tooltip/assets")
+          [[ -k "$directory" ]] || exit 1 ;;
+        *) echo "Refusing an app-writable production destination: $directory" >&2; exit 1 ;;
+      esac
+    fi
+  done
+  app_uid="$(id -u koloda)"
+  for runtime_file in "${hs_tooltip_runtime_files[@]}"; do
+    runtime_path="$target_root/wp-content/plugins/hs-tooltip/$runtime_file"
+    [[ -e "$runtime_path" || -L "$runtime_path" ]] || continue
+    if [[ -L "$runtime_path" || ! -f "$runtime_path" || "$(stat -c '%u' "$runtime_path")" != "$app_uid" ]]; then
+      echo "Refusing an unsafe production tooltip data file: $runtime_path" >&2
+      exit 1
+    fi
+  done
+  command -v setfacl >/dev/null
+fi
 
 if [[ "$environment" == staging && ! -f "$workspace_real/ops/ci/warm-staging-minified-assets.php" ]]; then
   echo 'Required staging asset warmup script is missing.' >&2
@@ -129,21 +196,17 @@ trap retain_staging_refresh_on_failure EXIT
 sync_owned_tree() {
   local source="$1"
   local destination="$2"
+  local mode=go-w
+  local -a production_flags=()
   shift 2
+  if [[ "$code_owner" == root ]]; then
+    # Replace managed bytes even if an old destination matches size and mtime.
+    mode=go-w,ug-s
+    production_flags=(--ignore-times --no-links --no-devices --no-specials)
+  fi
   mkdir -p "$destination"
-  rsync -a --delete-delay --safe-links --chown=koloda:koloda "$@" "$source/" "$destination/"
+  rsync -a --delete-delay --safe-links --chown="$code_owner:koloda" --chmod="$mode" "${production_flags[@]}" "$@" "$source/" "$destination/"
 }
-
-# hs-tooltip rebuilds its card dictionaries on the server every night (and keeps
-# manual overrides from the previous file); the editor catalog is derived from
-# them. A deployment must not roll them back to the repository copies, which
-# only seed a target that has none yet.
-hs_tooltip_runtime_files=(
-  'hs_dictionary.json'
-  'hs_dictionary.bak.json'
-  'hs_bgs_dictionary.json'
-  'assets/hs-tooltip-bgs-catalog.json'
-)
 
 sync_owned_tree "$workspace_real/wordpress/mu-plugins" "$target_root/wp-content/mu-plugins"
 for plugin_dir in "$workspace_real"/wordpress/plugins/*; do
@@ -159,18 +222,43 @@ for plugin_dir in "$workspace_real"/wordpress/plugins/*; do
     # The rebuilds write "<file>.tmp" / "<file>.tmp-<pid>" before renaming.
     runtime_excludes+=("--exclude=/$runtime_file" "--exclude=/$runtime_file.tmp*")
   done
-  sync_owned_tree "$plugin_dir" "$plugin_target" "${runtime_excludes[@]}"
-  for runtime_file in "${hs_tooltip_runtime_files[@]}"; do
-    if [[ -f "$plugin_dir/$runtime_file" && ! -e "$plugin_target/$runtime_file" ]]; then
-      install -D -o koloda -g koloda -m 0644 "$plugin_dir/$runtime_file" "$plugin_target/$runtime_file"
+  (
+    if [[ "$code_owner" == root ]]; then
+      data_dirs=("$plugin_target" "$plugin_target/assets")
+      restore_tooltip_writes() {
+        local result=$1 data_dir
+        trap - EXIT
+        for data_dir in "${data_dirs[@]}"; do
+          [[ -e "$data_dir" || -L "$data_dir" ]] || continue
+          if [[ -d "$data_dir" && ! -L "$data_dir" && "$(stat -c '%u' "$data_dir")" == 0 ]]; then
+            chmod +t -- "$data_dir" && setfacl -m u:koloda:rwx -- "$data_dir" || result=1
+          else
+            result=1
+          fi
+        done
+        exit "$result"
+      }
+      trap 'restore_tooltip_writes "$?"' EXIT
+      for data_dir in "${data_dirs[@]}"; do
+        [[ ! -d "$data_dir" ]] || chmod go-w -- "$data_dir"
+      done
     fi
-  done
+    sync_owned_tree "$plugin_dir" "$plugin_target" "${runtime_excludes[@]}"
+    for runtime_file in "${hs_tooltip_runtime_files[@]}"; do
+      if [[ -f "$plugin_dir/$runtime_file" && ! -e "$plugin_target/$runtime_file" ]]; then
+        install -D -o koloda -g koloda -m 0644 "$plugin_dir/$runtime_file" "$plugin_target/$runtime_file"
+      fi
+    done
+    if [[ "$code_owner" == root ]]; then
+      restore_tooltip_writes 0
+    fi
+  )
 done
 sync_owned_tree "$workspace_real/wordpress/themes/Newspaper_new" "$target_root/wp-content/themes/Newspaper_new"
 
 for public_file in "$workspace_real"/public/*; do
   [[ -f "$public_file" ]] || continue
-  install -o koloda -g koloda -m 0644 "$public_file" "$target_root/$(basename "$public_file")"
+  install -o "$code_owner" -g koloda -m 0644 "$public_file" "$target_root/$(basename "$public_file")"
 done
 # Sync only the owned directory; never delete files from the WordPress root.
 sync_owned_tree "$workspace_real/public/pwa-icons" "$target_root/pwa-icons"
