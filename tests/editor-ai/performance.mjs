@@ -64,7 +64,7 @@ try {
   }
   await mkdir('.artifacts/editor-ai-performance', { recursive: true });
   await writeFile(`.artifacts/editor-ai-performance/${phase}.json`, JSON.stringify({
-    phase, environment: 'disposable WordPress 6.9.7, controlled 60-second cron',
+    phase, environment: `disposable WordPress ${process.env.WP_TEST_CORE_VERSION || '(version unavailable)'}, controlled 60-second cron`,
     role: 'administrator in existing rollout', dataset_size: 1, cache: 'warm',
     viewport: '1440x900', network: 'loopback',
     provider: 'deterministic synthetic transport; no measurement of Claude inference', samples,

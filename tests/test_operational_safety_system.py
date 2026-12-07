@@ -44,7 +44,11 @@ class OperationalSafetySystemTests(unittest.TestCase):
             self.assertIn(service, compose)
         self.assertIn("mariadb:10.11", compose)
         self.assertIn("wordpress:php8.2-apache", compose)
-        self.assertIn("6.9.7", (ROOT / "ops/integration/start.sh").read_text(encoding="utf-8"))
+        version_pin = (ROOT / "config/wordpress-core-version").read_text(encoding="utf-8")
+        self.assertRegex(version_pin, r"\A[0-9]+\.[0-9]+(?:\.[0-9]+)?\n\Z")
+        fixture = (ROOT / "ops/integration/start.sh").read_text(encoding="utf-8")
+        self.assertIn('core_version=$(<"$ROOT_DIR/config/wordpress-core-version")', fixture)
+        self.assertIn('wp core download --version="$core_version"', fixture)
 
         for behaviour in (
             "wp_create_post_autosave",
