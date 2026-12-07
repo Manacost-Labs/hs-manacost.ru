@@ -46,7 +46,7 @@ rsync() {
 ''' + shell_function(source, "sync_owned_tree") + '\n' + block
             subprocess.run(
                 ["bash", "-eu", "-c", script], check=True, capture_output=True,
-                env={**os.environ, "workspace_real": str(workspace), "target_root": str(target)},
+                env={**os.environ, "code_owner": "koloda", "workspace_real": str(workspace), "target_root": str(target)},
             )
             for size in (192, 512):
                 relative = f"pwa-icons/icon-{size}.png"
@@ -68,7 +68,7 @@ rsync() {
             shutil.copytree(ROOT / "public", workspace / "public")
             (target / "wp-content").mkdir(parents=True)
             (target / "wp-config.php").write_text("preserve-config")
-            env = {**os.environ, "workspace_real": str(workspace), "target_root": str(target)}
+            env = {**os.environ, "code_owner": "koloda", "workspace_real": str(workspace), "target_root": str(target)}
             subprocess.run(["bash", "-eu", "-c", block], env=env, check=True, capture_output=True)
             for size in (192, 512):
                 path = workspace / f"public/pwa-icons/icon-{size}.png"

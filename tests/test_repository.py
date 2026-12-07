@@ -224,9 +224,13 @@ class RepositoryPolicyTests(unittest.TestCase):
     def test_deploy_keeps_runtime_tooltip_dictionaries(self) -> None:
         # The server rebuilds hs-tooltip dictionaries nightly; a deploy must not roll them back.
         script = (ROOT / "ops/ci/hs-manacost-ci-deploy").read_text(encoding="utf-8")
+        runtime_start = script.index("hs_tooltip_runtime_files=(")
+        runtime_end = script.index("\n)\n", runtime_start) + 3
         start = script.index("sync_owned_tree() {")
         end = script.index('sync_owned_tree "$workspace_real/wordpress/themes/Newspaper_new"')
-        block = script[start:end].replace(" --chown=koloda:koloda", "").replace(" -o koloda -g koloda", "")
+        block = (script[runtime_start:runtime_end] + "\n" + script[start:end]).replace(
+            ' --chown="$code_owner:koloda"', ""
+        ).replace(" -o koloda -g koloda", "")
         block = block.replace('sync_owned_tree "$workspace_real/wordpress/mu-plugins" "$target_root/wp-content/mu-plugins"\n', "")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -240,7 +244,7 @@ class RepositoryPolicyTests(unittest.TestCase):
             def deploy() -> None:
                 subprocess.run(
                     ["bash", "-c", "set -euo pipefail\n" + block],
-                    env={"PATH": os.environ["PATH"], "workspace_real": str(root / "workspace"), "target_root": str(root / "site")},
+                    env={"PATH": os.environ["PATH"], "code_owner": "koloda", "workspace_real": str(root / "workspace"), "target_root": str(root / "site")},
                     check=True,
                 )
 
