@@ -1573,7 +1573,7 @@ html[data-hs-theme="dark"] #hs-bg-heroes {
 }
 
 @media (hover: none) {
-	#hs-bg-heroes .hs-bgh-card .hs-bgh-tip {
+	#hs-bg-heroes .hs-bgh-card:not(:has(:focus-visible)) .hs-bgh-tip {
 		display: none;
 	}
 }

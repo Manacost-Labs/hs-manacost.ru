@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the protected WP Rocket config every five minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=5min
+AccuracySec=15s
+Unit=hs-manacost-rocket-config.service
+
+[Install]
+WantedBy=timers.target

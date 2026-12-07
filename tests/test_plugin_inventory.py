@@ -1,4 +1,5 @@
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -39,6 +40,19 @@ class PluginInventoryTests(unittest.TestCase):
             "td-mobile-plugin",
         }
         self.assertTrue(inactive_production_plugins.isdisjoint(actual))
+
+    def test_rocket_package_is_patched_and_contains_no_customer_license(self) -> None:
+        package = ROOT / "wordpress/plugins/wp-rocket"
+        self.assertFalse((package / "licence-data.php").exists())
+        header = (package / "wp-rocket.php").read_text(encoding="utf-8")
+        match = re.search(r"^\s*\* Version:\s*([0-9.]+)\s*$", header, re.MULTILINE)
+        self.assertIsNotNone(match, "WP Rocket plugin version header is missing")
+        version = match.group(1)
+        inventory = json.loads((ROOT / "config/wordpress-plugins.json").read_text())
+        recorded = next(p for p in inventory["plugins"] if p["slug"] == "wp-rocket")
+        self.assertEqual(version, recorded["version"])
+        # First vendor release fixing CVE-2026-125812.
+        self.assertGreaterEqual(tuple(map(int, version.split("."))), (3, 24, 2))
 
     def test_runtime_and_nested_repository_artifacts_are_excluded(self) -> None:
         forbidden_parts = {".git", ".svn", ".hg", ".claude", ".codegraph"}

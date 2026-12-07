@@ -287,6 +287,7 @@ $evil['data'][0]['name_ru'] = 'Злой "герой" & \'знак\' <img src=x o
 $evil['data'][0]['key_minions'][0] = ['id' => 'BG_TEST_002', 'dbf_id' => 999002, 'name_en' => 'Evil', 'name_ru' => '</script><b>"мин"</b>', 'tech_level' => 3, 'races' => ['BEAST']];
 $responses = ['*' => $envelope($evil)];
 HS_BG_Heroes_Sync::run();
+$options[HS_BG_Heroes_Data::OPTION]['slices']['top50:week']['fetched'] = time();
 request('/battleground/heroes/');
 HS_BG_Heroes_Page::prepare();
 $html = HS_BG_Heroes_Page::body();
