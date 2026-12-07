@@ -4,6 +4,7 @@ import json
 import shutil
 import subprocess
 import tempfile
+import time
 import textwrap
 import unittest
 from pathlib import Path
@@ -70,6 +71,55 @@ class SecurityHardeningTest(unittest.TestCase):
             '\\.(?:ph(?:p\\d*|tml)|pht)$") {\n    return 403;\n}',
             conf,
         )
+
+    def test_runtime_directory_guards_precede_nested_php_and_static_handlers(self) -> None:
+        nginx = shutil.which("nginx") or "/usr/sbin/nginx"
+        if not Path(nginx).is_file():
+            self.skipTest("local nginx unavailable")
+        directories = (
+            "blogs", "cgi-bin", "conf", "imagify-backup",
+            "wp-content/ai1wm-backups", "wp-content/hs-editor-assets", "wp-content/smush-webp",
+            "wp-content/upgrade", "wp-content/upgrade-temp-backup", "wp-content/w3tc-config",
+        )
+        cases = [(f"/{directory}/sub/probe.php", 403) for directory in directories]
+        cases += [
+            ("/cgi-bin/probe.PHTML", 403), ("/conf/probe.php8/path", 403),
+            ("/wp-config.php.bak-20261206-sec", 404), ("/wp-config.php~", 404),
+            ("/wp-content/hs-editor-assets/editor.css", 200), ("/imagify-backup/banner.png", 200),
+            ("/wp-admin/edit.php", 201), ("/blogs-editorial/article/", 200),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sock = root / "nginx.sock"
+            config = root / "nginx.conf"
+            config.write_text(rf"""daemon off; master_process off;
+                pid {root}/pid; error_log {root}/error.log;
+                events {{ worker_connections 32; }}
+                http {{ access_log off; client_body_temp_path {root}/body;
+                    server {{ listen unix:{sock}; server_name hs-manacost.ru hs-manacost.com;
+                        include {NGINX_HARDENING};
+                        location / {{ location ~ \.php$ {{ return 201; }} return 200; }}
+                    }}
+                }}""")
+            args = [nginx, "-p", tmp, "-c", str(config)]
+            subprocess.run([*args, "-t"], check=True, capture_output=True)
+            server = subprocess.Popen(args, stderr=subprocess.DEVNULL)
+            try:
+                for _ in range(100):
+                    if sock.exists() or server.poll() is not None:
+                        break
+                    time.sleep(0.02)
+                for host in ("hs-manacost.ru", "hs-manacost.com"):
+                    for path, status in cases:
+                        with self.subTest(host=host, path=path):
+                            result = subprocess.check_output([
+                                "curl", "--noproxy", "*", "--unix-socket", str(sock), "--max-time", "2",
+                                "-sS", "-o", "/dev/null", "-w", "%{http_code}", f"http://{host}{path}",
+                            ], text=True)
+                            self.assertEqual(int(result), status)
+            finally:
+                server.terminate()
+                server.wait(timeout=5)
 
     def test_production_deploy_keeps_code_owned_by_root(self) -> None:
         ci = CI_DEPLOY.read_text(encoding="utf-8")
