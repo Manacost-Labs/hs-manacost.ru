@@ -284,6 +284,7 @@ $evil = $payload;
 $evil['data'][0]['name_ru'] = 'Злой "карта" & \'знак\' <img src=x onerror=alert(1)>';
 $responses = ['*' => $envelope($evil)];
 HS_BG_Timewarp_Sync::run();
+$options[HS_BG_Timewarp_Data::OPTION]['slices']['top50:week']['fetched'] = time();
 request('/battleground/timewarp/');
 HS_BG_Timewarp_Page::prepare();
 $html = HS_BG_Timewarp_Page::body();
