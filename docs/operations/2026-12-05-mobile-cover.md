@@ -69,8 +69,13 @@ with the same WebP Accept header. Verify the respective HTML and cache filenames
 `index-https-webp.html` and `index-mobile-https-webp.html`. Once staging
 passes, run the same three commands with `production` **before the release
 can be promoted**. This transition also works while production still runs
-3.21.3. After the plugin deployment, repeat the device check at origin, on the
-canonical site and mirror, and through the Moscow and Novosibirsk proxies.
+3.21.3. After the staging upgrade callback has run, repeat `staging install`
+and `staging check`: the callback can regenerate the writable staging file as
+the native 3.24.3 loader. Expect `transition` with the original mobile setting,
+then repeat the staging device checks before promotion. After the production
+upgrade, repeat `production install` and `production check`, then check both
+devices at origin, on the canonical site and mirror, and through the Moscow
+and Novosibirsk proxies.
 
 The tool verifies a mode-0600 backup in the private directory
 `/var/backups/hs-rocket-dropin-3.24.3/`, prints its path and commits the
@@ -78,7 +83,12 @@ replacement with a same-filesystem rename. It verifies the installed bytes,
 owner, group and mode. An unrecognized installed file, unsupported permissions
 or a backup mismatch stops installation for investigation.
 
-For rollback, keep the transition in place while restoring plugin code through
-the approved release procedure. Once 3.21.3 is back, use the matching site name
+Immediately before rolling back the plugin on either site, run `install` and
+`check` for that site again and confirm `transition` with the original mobile
+setting. If the callback regenerated the native loader, reinstallation requires
+the verified backup of the original 3.21.3 loader for that site and mobile
+setting. A missing or damaged backup blocks the package rollback for investigation.
+Then restore the outgoing plugin through the approved release procedure.
+Once 3.21.3 is back, use the matching site name
 with `rollback` and then `check` to restore and verify the exact original
 bytes from its backup. Repeat the two device checks.

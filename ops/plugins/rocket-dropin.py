@@ -92,9 +92,9 @@ def operate(site, action, content, backups, allowed_owners, expected_gid):
         print(f"{site} {variant} mobile={mobile} sha256={hashlib.sha256(current).hexdigest()}")
         if action == "check":
             return
-        if action == "install" and variant == "current" and mobile:
-            raise ValueError("install the transition before upgrading WP Rocket")
         if action == "rollback":
+            if variant == "current":
+                raise ValueError("reinstall the transition before rolling back the plugin")
             with directory(content / "plugins/wp-rocket") as plugin:
                 header, _ = read_file(plugin, "wp-rocket.php", 65536)
                 if not re.search(rb"^\s*\*\s*Version:\s*3\.21\.3\s*$", header, re.M):
@@ -103,7 +103,8 @@ def operate(site, action, content, backups, allowed_owners, expected_gid):
         if current == desired and action == "rollback":
             return
 
-        backups.mkdir(mode=0o700, exist_ok=True)
+        if action == "install" and variant == "legacy":
+            backups.mkdir(mode=0o700, exist_ok=True)
         with directory(backups) as vault:
             meta = os.fstat(vault)
             if meta.st_uid != os.geteuid() or stat.S_IMODE(meta.st_mode) != 0o700:
