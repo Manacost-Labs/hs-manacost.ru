@@ -24,7 +24,7 @@ function hs_rocket_managed_config_current( array $record, string $dir, array $pa
 		$file = $dir . $host . '.php';
 		if ( ! isset( $record[ $host ] ) || ! is_string( $record[ $host ] ) ||
 			is_link( $file ) || ! is_readable( $file ) || wp_is_writable( $file ) ||
-			$record[ $host ] !== hash_file( 'sha256', $file ) ) {
+			hash_file( 'sha256', $file ) !== $record[ $host ] ) {
 			return false;
 		}
 		$files[ $file ] = $record[ $host ];
@@ -38,14 +38,14 @@ function hs_rocket_managed_config_current( array $record, string $dir, array $pa
 	}
 
 	return 1 === count( $paths ) && isset( $paths[0] ) && is_string( $paths[0] )
-		&& isset( $files[ $paths[0] ] ) && $files[ $paths[0] ] === hash( 'sha256', $bytes );
+		&& isset( $files[ $paths[0] ] ) && hash( 'sha256', $bytes ) === $files[ $paths[0] ];
 }
 
 /** Replace the vendor directory probe only for an explicitly managed installation. */
 function hs_rocket_managed_config_notice(): void {
 	if ( ! defined( 'WP_ROCKET_CONFIG_PATH' ) || ! function_exists( 'get_rocket_config_file' )
 		|| false === has_action( 'admin_notices', 'rocket_warning_config_dir_permissions' )
-		|| ! current_user_can( 'rocket_manage_options' ) ) {
+		|| ! current_user_can( 'rocket_manage_options' ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown -- WP Rocket registers this capability for its settings screen.
 		return;
 	}
 
@@ -56,7 +56,8 @@ function hs_rocket_managed_config_notice(): void {
 		return;
 	}
 
-	$record = json_decode( (string) file_get_contents( $stamp ), true );
+	$record = json_decode( (string) file_get_contents( $stamp ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the validated local attestation.
+
 	list( $paths, $bytes ) = get_rocket_config_file();
 	remove_action( 'admin_notices', 'rocket_warning_config_dir_permissions' );
 	if ( is_array( $record ) && is_array( $paths ) && is_string( $bytes )

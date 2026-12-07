@@ -28,7 +28,7 @@ function wp_unslash($value){return stripslashes($value);}
 $_SERVER['HTTP_HOST']=parse_url($argv[5],PHP_URL_HOST);
 $GLOBALS['filters']=array();
 $vendor=$argv[1].'plugins/wp-rocket/inc/';
-foreach(array('classes/admin/class-options-data.php','Engine/Optimization/RegexTrait.php','Engine/Optimization/AbstractOptimization.php','Engine/Optimization/AssetsLocalCache.php','Engine/Optimization/Minify/CSS/AbstractCSSOptimization.php','Engine/Optimization/Minify/JS/AbstractJSOptimization.php') as $file){require $vendor.$file;}
+foreach(array('classes/admin/class-options-data.php','Engine/Optimization/RegexTrait.php','Engine/Optimization/AbstractOptimization.php','Engine/Optimization/RemoteAssetTrait.php','Engine/Optimization/AssetsLocalCache.php','Engine/Optimization/Minify/CSS/AbstractCSSOptimization.php','Engine/Optimization/Minify/JS/AbstractJSOptimization.php') as $file){require $vendor.$file;}
 foreach(array('Config.php','Utilities.php','Minify.php') as $file){require $argv[1].'plugins/perfmatters/inc/classes/'.$file;}
 \Perfmatters\Config::$options=array('assets'=>array());
 class ReaderCSSProbe extends \WP_Rocket\Engine\Optimization\Minify\CSS\AbstractCSSOptimization {
