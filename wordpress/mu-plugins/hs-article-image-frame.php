@@ -104,6 +104,7 @@ final class HS_Article_Image_Frame {
 		// markup of card tooltips, decks, promos and other components rendered by shortcodes.
 		add_filter( 'the_content', array( self::class, 'mark_author_media' ), 9 );
 		add_filter( 'wp_content_img_tag', array( self::class, 'mark_image' ), 20, 3 );
+		add_filter( 'svl_inner_content', array( self::class, 'mark_vip_images' ) );
 		add_filter( 'do_shortcode_tag', array( self::class, 'mark_caption' ), 20, 2 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ), 20 );
 		add_filter( 'wp_generate_attachment_metadata', array( self::class, 'classify_upload' ), 20, 2 );
@@ -134,17 +135,51 @@ final class HS_Article_Image_Frame {
 		}
 
 		$tag = new WP_HTML_Tag_Processor( $image );
-		if ( ! $tag->next_tag( array( 'tag_name' => 'IMG' ) ) || ! self::is_candidate( $tag ) ) {
-			return $image;
+		if ( $tag->next_tag( array( 'tag_name' => 'IMG' ) ) ) {
+			self::mark_attachment_image( $tag, (int) $attachment_id );
 		}
-
-		$opacity = self::opacity( (int) $attachment_id );
-		if ( HS_Image_Opacity::TRANSPARENT === $opacity ) {
-			return $image;
-		}
-		$tag->add_class( HS_Image_Opacity::OPAQUE === $opacity ? self::FULL_CLASS : self::PROBE_CLASS );
 
 		return $tag->get_updated_html();
+	}
+
+	/**
+	 * The VIP locker renders its authorised fragment without the normal content filters.
+	 * This fragment is inserted into the article page, where frame.js can classify marked pictures.
+	 *
+	 * @param string $content Rendered VIP HTML.
+	 */
+	public static function mark_vip_images( string $content ): string {
+		if ( false === stripos( $content, '<img' ) ) {
+			return $content;
+		}
+
+		$html = new WP_HTML_Tag_Processor( $content );
+		while ( $html->next_tag( array( 'tag_name' => 'IMG' ) ) ) {
+			$class = (string) $html->get_attribute( 'class' );
+			if ( 1 === preg_match( '/(?:^|\s)wp-image-(\d+)(?:\s|$)/', $class, $match ) ) {
+				self::mark_attachment_image( $html, (int) $match[1] );
+			} elseif ( self::is_linked_picture( $html ) ) {
+				self::mark_linked_image( $html, true );
+			}
+		}
+
+		return $html->get_updated_html();
+	}
+
+	/**
+	 * Apply the shared attachment rules to one image.
+	 *
+	 * @param WP_HTML_Tag_Processor $tag           Current image tag.
+	 * @param int                   $attachment_id Media-library attachment ID.
+	 */
+	private static function mark_attachment_image( WP_HTML_Tag_Processor $tag, int $attachment_id ): void {
+		if ( $attachment_id <= 0 || ! self::is_candidate( $tag ) ) {
+			return;
+		}
+		$opacity = self::opacity( $attachment_id );
+		if ( HS_Image_Opacity::TRANSPARENT !== $opacity ) {
+			$tag->add_class( HS_Image_Opacity::OPAQUE === $opacity ? self::FULL_CLASS : self::PROBE_CLASS );
+		}
 	}
 
 	/**
@@ -178,14 +213,24 @@ final class HS_Article_Image_Frame {
 			if ( 'IMG' !== $html->get_tag() || ! self::is_linked_picture( $html ) ) {
 				continue;
 			}
-			$html->add_class( self::PROBE_CLASS );
-			if ( $cors && in_array( self::host( (string) $html->get_attribute( 'src' ) ), self::CORS_HOSTS, true ) && null === $html->get_attribute( 'crossorigin' ) ) {
-				$html->set_attribute( 'crossorigin', 'anonymous' );
-			}
+			self::mark_linked_image( $html, $cors );
 			$changed = true;
 		}
 
 		return $changed ? $html->get_updated_html() : $content;
+	}
+
+	/**
+	 * Mark a picture inserted by URL for browser classification.
+	 *
+	 * @param WP_HTML_Tag_Processor $tag  Current image tag.
+	 * @param bool                  $cors Whether frame.js can retry an unsuccessful CORS request.
+	 */
+	private static function mark_linked_image( WP_HTML_Tag_Processor $tag, bool $cors ): void {
+		$tag->add_class( self::PROBE_CLASS );
+		if ( $cors && in_array( self::host( (string) $tag->get_attribute( 'src' ) ), self::CORS_HOSTS, true ) && null === $tag->get_attribute( 'crossorigin' ) ) {
+			$tag->set_attribute( 'crossorigin', 'anonymous' );
+		}
 	}
 
 	/**
