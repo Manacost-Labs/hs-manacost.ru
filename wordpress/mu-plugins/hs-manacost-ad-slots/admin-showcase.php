@@ -21,7 +21,7 @@ final class HS_Ad_Slots_Admin_Showcase {
 		$saved  = HS_Ad_Slots_Model::store()['slots'];
 		$places = HS_Ad_Slots_Catalog::showcase();
 		uasort( $places, static fn( array $a, array $b ): int => $a['n'] <=> $b['n'] );
-		$ids   = array_map( static fn( array $c ): int => $c['id'], array_values( $saved ) );
+		$ids   = array_merge( array_column( $saved, 'id' ), array_values( HS_Ad_Slots_Partners::BUILTIN_IDS ) );
 		$month = HS_Ad_Slots_Stats::totals( $ids, 30 );
 		$free  = 0;
 		foreach ( array_keys( $places ) as $slot ) {
@@ -90,18 +90,21 @@ final class HS_Ad_Slots_Admin_Showcase {
 		echo '<p class="hs-ad-sc-admin__status">' . HS_Ad_Slots_Admin_Board::pill( $now['state'], $creative ) . ' ' . esc_html( self::status( $slot, $now, $creative ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in pill().
 		echo '<p class="hs-ad-sc-admin__where">' . esc_html( $def['where'] ) . '</p>';
 		echo '<dl class="hs-ad-cab__facts">';
-		$facts = array(
+		$facts   = array(
 			'Формат'       => HS_Ad_Slots_Catalog::KINDS[ $def['kind'] ] ?? $def['kind'],
 			'Размер'       => '' !== $def['size'] ? $def['size'] : '—',
 			'Устройства'   => HS_Ad_Slots_Admin_Cabinet::devices( $def ),
 			'Как ставится' => 'shortcode' === $def['placement'] ? 'вручную в статью' : 'само, на всех нужных страницах',
 		);
-		if ( null !== $creative && 'branding' !== $slot ) {
-			$n                   = $month[ $creative['id'] ] ?? array(
+		$builtin = HS_Ad_Slots_Partners::builtin_counter( $slot );
+		$id      = $builtin > 0 ? $builtin : ( $creative['id'] ?? 0 );
+		if ( $id > 0 ) {
+			$n               = $month[ $id ] ?? array(
 				'views'  => 0,
 				'clicks' => 0,
 			);
-			$facts['За 30 дней'] = sprintf( '%s показов · %s кликов · CTR %s', number_format_i18n( $n['views'] ), number_format_i18n( $n['clicks'] ), HS_Ad_Slots_Stats::ctr( $n['views'], $n['clicks'] ) );
+			$label           = $builtin > 0 && null !== $creative ? 'Встроенная реклама за 30 дней' : 'За 30 дней';
+			$facts[ $label ] = sprintf( '%s показов · %s кликов · CTR %s', number_format_i18n( $n['views'] ), number_format_i18n( $n['clicks'] ), HS_Ad_Slots_Stats::ctr( $n['views'], $n['clicks'] ) );
 		}
 		foreach ( $facts as $term => $value ) {
 			echo '<div><dt>' . esc_html( $term ) . '</dt><dd>' . esc_html( $value ) . '</dd></div>';

@@ -25,7 +25,7 @@ test('Neverest artwork and its registration link fit both notebook layouts', asy
   await page.route('**/neverest_manacost_wallpaper_*', route => route.fulfill({ contentType: 'image/svg+xml', body: creative }));
   await page.goto('/?integration-neverest=1', { waitUntil: 'load' });
   const link = page.locator('.mc-wallpaper-link');
-  await expect(link).toHaveAttribute('href', 'https://sirus.one/registration?ref=3586993&utm_source=hsmanacost&utm_medium=twitch');
+  await expect(link).toHaveAttribute('href', '/ad-go/1000000004/');
   for (const width of [768, 900, 1024, 1280, 1320, 1366, 1440, 1536]) {
     await page.setViewportSize({ width, height: 800 });
     const left = link.locator('.mc-wallpaper-wing-left');

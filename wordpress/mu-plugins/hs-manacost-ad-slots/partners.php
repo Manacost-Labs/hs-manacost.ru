@@ -31,6 +31,7 @@ final class HS_Ad_Slots_Partners {
 		'header_1'    => 1000000001,
 		'header_2'    => 1000000002,
 		'article_top' => 1000000003,
+		'branding'    => 1000000004,
 	);
 
 	/** First-party picture route of managed partner creatives. */
@@ -85,7 +86,7 @@ final class HS_Ad_Slots_Partners {
 	 */
 	public static function builtin_counter( string $slot ): int {
 		$id = self::BUILTIN_IDS[ $slot ] ?? 0;
-		if ( 0 === $id || ! class_exists( 'Manacost_Partner_Placements' ) ) {
+		if ( 0 === $id || '' === self::builtin_link( $slot ) ) {
 			return 0;
 		}
 		$saved = HS_Ad_Slots_Model::current( $slot );
@@ -98,6 +99,9 @@ final class HS_Ad_Slots_Partners {
 	 * @param string $slot Placement key.
 	 */
 	public static function builtin_link( string $slot ): string {
+		if ( 'branding' === $slot ) {
+			return function_exists( 'hs_manacost_partner_wallpaper_defaults' ) ? hs_manacost_partner_wallpaper_defaults()['link'] : '';
+		}
 		$key = array_search( $slot, self::ITEMS, true );
 		return false !== $key && class_exists( 'Manacost_Partner_Placements' )
 			? Manacost_Partner_Placements::defaults()[ $key ]['link']
@@ -116,6 +120,10 @@ final class HS_Ad_Slots_Partners {
 		}
 		$creative = self::creative( 'branding' );
 		if ( false === $creative ) {
+			if ( ! HS_Ad_Slots_Preview::active() && ! empty( $wallpaper['link'] ) ) {
+				$wallpaper['id']   = self::BUILTIN_IDS['branding'];
+				$wallpaper['link'] = '/' . HS_Ad_Slots_Route::CLICK_BASE . '/' . $wallpaper['id'] . '/';
+			}
 			return $wallpaper;
 		}
 		if ( null === $creative ) {

@@ -153,23 +153,26 @@ final class HS_Ad_Slots_Report {
 	 * @phpstan-param Creative $creative
 	 */
 	private static function body( array $creative ): string {
-		$def   = HS_Ad_Slots_Catalog::get( $creative['slot'] );
-		$title = null !== $def ? $def['title'] : $creative['slot'];
-		$since = max( 1, (int) ceil( ( time() - max( $creative['starts'], $creative['created'] ) ) / DAY_IN_SECONDS ) );
-		$all   = HS_Ad_Slots_Stats::totals( array( $creative['id'] ), min( 400, $since ) )[ $creative['id'] ];
-		$month = HS_Ad_Slots_Stats::totals( array( $creative['id'] ), self::DAYS )[ $creative['id'] ];
-		$html  = '<section class="hs-ad-sc-hero"><h1>Отчёт о размещении</h1>'
+		$def    = HS_Ad_Slots_Catalog::get( $creative['slot'] );
+		$title  = null !== $def ? $def['title'] : $creative['slot'];
+		$since  = max( 1, (int) ceil( ( time() - max( $creative['starts'], $creative['created'] ) ) / DAY_IN_SECONDS ) );
+		$all    = HS_Ad_Slots_Stats::totals( array( $creative['id'] ), min( 400, $since ) )[ $creative['id'] ];
+		$month  = HS_Ad_Slots_Stats::totals( array( $creative['id'] ), self::DAYS )[ $creative['id'] ];
+		$html   = '<section class="hs-ad-sc-hero"><h1>Отчёт о размещении</h1>'
 			. '<p class="hs-ad-sc-report__place"><strong>' . esc_html( $title ) . '</strong>'
 			. ( null !== $def ? ' — ' . esc_html( $def['where'] ) : '' ) . '</p>'
 			. '<p>' . esc_html( self::state( $creative ) ) . ' · ссылка: <a href="' . esc_url( $creative['link'] ) . '" rel="noopener noreferrer" target="_blank">' . esc_html( (string) preg_replace( '#^https?://(www\.)?#', '', $creative['link'] ) ) . '</a>'
 			. ( null !== $def ? ' · <a href="' . esc_url( HS_Ad_Slots_Route::showcase_url() . '#mesto-' . $def['n'] ) . '">как выглядит место</a>' : '' ) . '</p></section>';
-		$html .= self::creative( $creative );
-		$html .= '<section class="hs-ad-sc-report__totals">'
+		$html  .= self::creative( $creative );
+		$html  .= '<section class="hs-ad-sc-report__totals">'
 			. self::tile( 'За всё время', $all )
 			. self::tile( 'За 30 дней', $month )
 			. '</section>';
-		$html .= self::daily( $creative['id'] );
-		$html .= '<p class="hs-ad-sc-report__note">Показ засчитывается, когда блок не меньше чем наполовину виден на экране хотя бы секунду. Повторный показ тому же читателю в течение 2 минут, а также показы и клики поисковых роботов не считаются. Цифры обновляются сразу после показа.</p>';
+		$html  .= self::daily( $creative['id'] );
+		$method = 'branding' === $creative['slot']
+			? HS_Ad_Slots_Stats::WALLPAPER_NOTE
+			: 'Показ засчитывается, когда блок не меньше чем наполовину виден на экране хотя бы секунду.';
+		$html  .= '<p class="hs-ad-sc-report__note">' . esc_html( $method ) . ' Повторный показ в течение 2 минут и события поисковых роботов не учитываются.</p>';
 		return $html;
 	}
 

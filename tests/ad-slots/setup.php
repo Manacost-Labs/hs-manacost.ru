@@ -101,6 +101,8 @@ $base    = array(
 	'ends'       => 0,
 );
 $ids = array();
+$planned_branding = HS_Ad_Slots_Model::save( 'branding', array_merge( $base, array( 'starts' => time() + 2 * DAY_IN_SECONDS, 'link' => home_url( '/next-wallpaper/' ) ) ) );
+$ids['branding']  = $planned_branding['id'];
 foreach ( array( 'header', 'article_end', 'mobile_sticky', 'category_sidebar' ) as $slot ) {
 	$saved        = HS_Ad_Slots_Model::save( $slot, array_merge( $base, array( 'id' => 0, 'slot' => $slot, 'created' => 0, 'updated' => 0 ) ) );
 	$ids[ $slot ] = $saved['id'];

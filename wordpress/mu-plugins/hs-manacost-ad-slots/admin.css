@@ -507,6 +507,12 @@ screenshots on the right. */
 	white-space: nowrap;
 }
 
+.hs-ad-slots-admin .hs-ad-list__stats {
+	display: block;
+	margin-top: 4px;
+	padding: 4px;
+}
+
 .hs-ad-slots-admin .hs-ad-spark {
 	display: block;
 	width: 96px;

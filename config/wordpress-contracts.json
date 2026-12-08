@@ -2358,21 +2358,21 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/stats.php",
-        "line": 49
+        "line": 50
       },
       {
         "name": "hs_ad_slots_db_version",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/stats.php",
-        "line": 63
+        "line": 64
       },
       {
         "name": "hs_ad_slots_db_version",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/stats.php",
-        "line": 238
+        "line": 287
       },
       {
         "name": "hs_ad_slots_rotation",
@@ -4136,7 +4136,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/partners.php",
-        "line": 182
+        "line": 190
       },
       {
         "name": "td_011",
@@ -5497,7 +5497,7 @@
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/stats.php",
-        "line": 113
+        "line": 114
       },
       {
         "name": "@constant:HS_Feedback::CAP",
@@ -6512,7 +6512,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-lcp-background-preload.php",
-        "line": 240
+        "line": 238
       },
       {
         "name": "manage_options",

@@ -21,6 +21,8 @@ await measurement.route('https://ad-measure.test/**', async route => {
   if (route.request().method() === 'POST') {
     measured.push(...new URLSearchParams(route.request().postData()).get('ids').split(','));
     await route.fulfill({ status: 204 });
+  } else if (route.request().url().endsWith('/broken.webp')) {
+    await route.fulfill({ status: 404 });
   } else {
     await route.fulfill({
       contentType: 'text/html',
@@ -42,6 +44,12 @@ await measurement.locator('[data-hs-ad]').evaluate(slide => slide.classList.add(
 await measuredRequest;
 await measurement.waitForTimeout(200);
 check(measured.length === 1 && measured[0] === '1', 'A full uninterrupted second counts exactly once');
+await measurement.evaluate(() => {
+  for (const name of ['--mc-full-art', '--mc-compact-src']) document.body.style.setProperty(name, 'url("/broken.webp")');
+  document.body.insertAdjacentHTML('beforeend', '<span style="display:block;width:144px;height:120px" data-hs-ad="2" data-hs-ad-wallpaper></span>');
+});
+await measurement.waitForTimeout(2800);
+check(!measured.includes('2'), 'A visible field whose wallpaper file fails to load produces no impression');
 await measurement.close();
 
 // Admin: list, validation, media picker, saving the article banner.
@@ -62,8 +70,16 @@ const rowOf = text => ap.locator('.hs-ad-list__row', { hasText: text });
 check((await rowOf('Слайд 2 карусели').textContent()).includes('Sirus') && (await rowOf('Слайд 2 карусели').textContent()).includes('Показывается'), 'Built-in Sirus slide shows its partner and that it is on the site');
 check((await rowOf('Баннер в начале статьи').textContent()).includes('Выключено'), 'Switched-off article banner says so');
 check(await rowOf('Слайд 2 карусели').locator('img.hs-ad-list__thumb').evaluate(img => img.complete && img.naturalWidth > 0), 'Row shows the current picture');
-check(await rowOf('Фон сайта').locator('img.hs-ad-list__thumb').evaluate(img => img.src.includes('demo/wallpaper.webp')), 'Wallpaper row shows the theme background');
+check((await rowOf('Фон сайта').textContent()).includes('Запланировано') && (await rowOf('Фон сайта').textContent()).includes('Статистика встроенной рекламы'), 'The planned wallpaper is distinct from the currently measured built-in wallpaper');
 check(await ap.locator('.hs-ad-list__kpis .hs-ad-cab__kpi').count() === 4, 'Totals above the list');
+await ap.getByRole('link', { name: '7 дней', exact: true }).click();
+await ap.waitForURL(/period=7/);
+check(await ap.getByRole('link', { name: '7 дней', exact: true }).getAttribute('aria-current') === 'true', 'The board remembers the selected period in its URL');
+check(await ap.getByRole('columnheader', { name: 'Показы, 7 дн.' }).count() > 0, 'The same period applies to the place totals');
+await ap.getByText('Динамика по дням', { exact: true }).click();
+check(await ap.getByRole('img', { name: 'Показы по дням' }).isVisible()
+  && await ap.getByRole('img', { name: 'Клики по дням' }).isVisible(), 'The board compares daily impressions and clicks');
+await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots`);
 const attention = await ap.locator('.hs-ad-list__attention').textContent();
 check(attention.includes('Спонсор гайда у оглавления — закончилось') && attention.includes('Рекламная запись в списке рубрики — закончится'), 'Warning lists the ended and the soon-ending placements');
 check((await rowOf('Рекламная запись в списке рубрики').locator('.hs-ad-board__pill.is-ending').textContent()).startsWith('Закончится') && (await rowOf('Рекламная запись в списке рубрики').locator('.hs-ad-list__who').textContent()).includes(' · до '), 'Soon-ending row shows its end date');
@@ -138,7 +154,7 @@ await ap.waitForURL(/period=7/);
 check(await ap.locator('.hs-ad-chart').first().locator('.hs-ad-chart__day').count() === 7, 'Period switch redraws the charts for 7 days');
 await ap.locator('.hs-ad-chart').first().locator('.hs-ad-chart__day').last().hover();
 check(await ap.locator('.hs-ad-chart__tip').first().isVisible() && (await ap.locator('.hs-ad-chart__tip').first().textContent()).includes('показов'), 'Hovering a day shows its numbers');
-check(await ap.getByRole('link', { name: 'Скачать CSV за всё время' }).count() === 1, 'Statistics tab offers a CSV file');
+check(await ap.getByRole('link', { name: 'Скачать CSV', exact: true }).count() === 1, 'Statistics tab offers a CSV file');
 await ap.screenshot({ path: `${shots}/admin-stats-1280.png`, fullPage: true });
 const statsUrl = ap.url();
 await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots&slot=guide_sponsor&tab=stats`);
@@ -217,7 +233,13 @@ const vp = await visitor.newPage();
 watchErrors(vp);
 const beacons = [];
 vp.on('request', r => { if (r.url().includes('admin-ajax.php') && (r.postData() || '').includes('action=hs_ad_view')) beacons.push(r.postData()); });
-await vp.goto(fixture.article);
+const wallpaperArticle = new URL(fixture.article);
+wallpaperArticle.searchParams.set('integration-neverest', '1');
+await visitor.route('**/neverest_manacost_wallpaper_2400x1500*.webp', route => route.fulfill({
+  contentType: 'image/webp',
+  path: 'wordpress/mu-plugins/hs-manacost-ad-slots/demo/wallpaper.webp',
+}));
+await vp.goto(wallpaperArticle.href);
 const lead = vp.locator('.td-post-content .hs-ad--article_lead');
 check(await lead.count() === 1, 'Article banner renders once');
 check(await vp.locator('.td-post-content p').first().evaluate(p => p.nextElementSibling && p.nextElementSibling.matches('.hs-ad--article_lead')), 'Banner follows the first paragraph');
@@ -245,6 +267,11 @@ check(await vp.locator('.hs-ad--sticky').isHidden(), 'Phone bar stays hidden on 
 await lead.scrollIntoViewIfNeeded();
 await vp.waitForTimeout(3500);
 check(beacons.length >= 1 && beacons.some(b => /ids=[0-9,%C]+/.test(b)), 'View beacon is sent for visible blocks');
+const wallpaper = vp.locator('a.mc-wallpaper-link');
+const wallpaperIds = await wallpaper.locator('[data-hs-ad-wallpaper]').evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute('data-hs-ad')))]);
+check(wallpaperIds.length === 1 && beacons.flatMap(body => (new URLSearchParams(body).get('ids') || '').split(',')).filter(id => id === wallpaperIds[0]).length === 1, 'Visible desktop wallpaper counts once for all its panels');
+const wallpaperClick = await visitor.request.get(new URL(await wallpaper.getAttribute('href'), base).href, { maxRedirects: 0 });
+check(wallpaperClick.status() === 302 && wallpaperClick.headers().location === 'https://sirus.one/registration?ref=3586993&utm_source=hsmanacost&utm_medium=twitch', 'Built-in wallpaper click counts and keeps its destination and referral parameters');
 await vp.screenshot({ path: `${shots}/article-1440.png`, fullPage: true });
 const href = await lead.locator('a').first().getAttribute('href');
 const prefetch = await visitor.request.get(href, { headers: { 'Sec-Purpose': 'prefetch' }, maxRedirects: 0 });
@@ -314,7 +341,9 @@ await visitor.close();
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 const pp = await phone.newPage();
 watchErrors(pp);
-await pp.goto(fixture.article);
+const phoneBeacons = [];
+pp.on('request', r => { if (r.url().includes('admin-ajax.php') && (r.postData() || '').includes('action=hs_ad_view')) phoneBeacons.push(new URLSearchParams(r.postData())); });
+await pp.goto(wallpaperArticle.href);
 const bar = pp.locator('.hs-ad--sticky');
 await bar.waitFor({ state: 'visible' });
 check(true, 'Phone bar is shown');
@@ -326,7 +355,8 @@ await pp.screenshot({ path: `${shots}/article-lead-390.png` });
 await bar.getByRole('button', { name: 'Закрыть рекламу' }).click();
 check(await bar.isHidden(), 'Phone bar closes');
 await pp.reload();
-await pp.waitForTimeout(800);
+await pp.waitForTimeout(2800);
+check(await pp.locator('a.mc-wallpaper-link').isHidden() && !phoneBeacons.some(params => (params.get('ids') || '').split(',').includes(wallpaperIds[0])), 'An invisible phone wallpaper produces no impression');
 check(await pp.locator('.hs-ad--sticky').isHidden(), 'Closed bar stays hidden after reload');
 
 // Trial page: every place with a demo creative inside the site theme, nothing counted.
@@ -383,7 +413,12 @@ await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots`);
 const first = ap.locator('.hs-ad-list__row', { hasText: 'Слайд 1 карусели' });
 check((await first.textContent()).includes('Playerok'), 'Slide 1 shows Playerok again after «Вернуть прежнего партнёра»');
 check((await rowOf('Слайд 2 карусели').locator('.num').nth(1).textContent()).trim() === '1', 'Board displays the built-in Sirus click total');
+const wallpaperRow = rowOf('Фон сайта');
+check(Number((await wallpaperRow.locator('.num').first().textContent()).trim()) >= 1 && (await wallpaperRow.locator('.num').nth(1).textContent()).trim() === '1', 'Board displays built-in wallpaper views and clicks');
 await ap.screenshot({ path: `${shots}/admin-list-1280.png`, fullPage: true });
+await wallpaperRow.getByRole('link', { name: 'Статистика — Брендирование: фон сайта', exact: true }).click();
+check(await ap.getByRole('img', { name: 'Показы по дням' }).isVisible(), 'Wallpaper has a full statistics cabinet');
+check((await ap.locator('.hs-ad-cab__hint').allTextContents()).some(text => text.includes('статистика встроенной рекламы')), 'Wallpaper cabinet still reports the live background until the scheduled start');
 await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots&slot=header_2&tab=stats`);
 check((await ap.locator('.hs-ad-cab__kpi', { hasText: 'Клики' }).first().locator('strong').textContent()).trim() === '1', 'Built-in Sirus cabinet displays the same total');
 await admin.close();

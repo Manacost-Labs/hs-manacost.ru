@@ -298,7 +298,8 @@ $header_page = str_replace('<main>News', '<div class="td-header-wrap td-header-s
 hs_integration_assert(str_contains(hs_manacost_apply_partner_wallpaper($header_page), '<div class="td-header-wrap td-header-style-1"><a '), 'header menu must paint above the wallpaper link');
 $wallpaper_link = new WP_HTML_Tag_Processor($linked_wallpaper);
 hs_integration_assert($wallpaper_link->next_tag(array('tag_name' => 'A', 'class_name' => 'mc-wallpaper-link')), 'missing native wallpaper link');
-hs_integration_assert($wallpaper_link->get_attribute('href') === 'https://sirus.one/registration?ref=3586993&utm_source=hsmanacost&utm_medium=twitch', 'registration referral parameters changed');
+hs_integration_assert(HS_Ad_Slots_Route::click_id((string) $wallpaper_link->get_attribute('href')) === HS_Ad_Slots_Partners::BUILTIN_IDS['branding'], 'wallpaper does not use its own click counter');
+hs_integration_assert(HS_Ad_Slots_Partners::builtin_link('branding') === 'https://sirus.one/registration?ref=3586993&utm_source=hsmanacost&utm_medium=twitch', 'registration referral parameters changed');
 hs_integration_assert($wallpaper_link->get_attribute('rel') === 'sponsored noopener noreferrer' && $wallpaper_link->get_attribute('target') === '_blank', 'registration link attributes changed');
 hs_integration_assert(hs_manacost_apply_partner_wallpaper($linked_wallpaper) === $linked_wallpaper, 'duplicate wallpaper link');
 $unbranded_page = str_replace('neverest_manacost_wallpaper', 'other_campaign', $wallpaper_page);
@@ -310,6 +311,7 @@ wp_set_current_user($wallpaperAdminId);
 hs_integration_assert(current_user_can('manage_options'), 'wallpaper admin fixture lost manage_options');
 $admin_wallpaper = hs_manacost_apply_partner_wallpaper($header_page);
 hs_integration_assert(!str_contains($admin_wallpaper, 'sirus.one') && !str_contains($admin_wallpaper, '<a class="mc-wallpaper-link"'), 'signed-in administrator got the registration link');
+hs_integration_assert(!str_contains($admin_wallpaper, 'data-hs-ad-wallpaper'), 'signed-in administrator got a wallpaper measurement marker');
 hs_integration_assert(str_contains($admin_wallpaper, '<div class="td-header-wrap td-header-style-1"><span class="mc-wallpaper-link" aria-hidden="true">'), 'administrator lost the wallpaper artwork');
 hs_integration_assert(hs_manacost_apply_partner_wallpaper($admin_wallpaper) === $admin_wallpaper, 'duplicate administrator wallpaper');
 
