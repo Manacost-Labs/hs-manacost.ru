@@ -228,6 +228,7 @@ class ArticleImageFrameTest(unittest.TestCase):
             {
                 "the_content",
                 "wp_content_img_tag",
+                "svl_inner_content",
                 "do_shortcode_tag",
                 "wp_generate_attachment_metadata",
                 "rocket_rucss_external_exclusions",
@@ -241,6 +242,47 @@ class ArticleImageFrameTest(unittest.TestCase):
     def test_author_media_runs_before_shortcodes(self) -> None:
         result = self.run_php("echo json_encode(array_map(fn ($f) => $f[1], $GLOBALS['filters']['the_content']));")
         self.assertEqual(result, [9], "after autoembed (8), before do_shortcode (11): shortcode markup is never marked")
+
+    def test_unlocked_vip_illustrations_get_the_frame(self) -> None:
+        locker = ROOT / "wordpress/plugins/koloda-vip-locker/svl-unlock.php"
+        result = self.run_php(
+            f"require {json.dumps(str(locker))};\n"
+            + """
+            function setup_postdata($post) {}
+            function wp_reset_postdata() {}
+            function wpautop($content) { return '<p>' . $content . '</p>'; }
+            function shortcode_unautop($content) { return $content; }
+            function do_shortcode($content) { return $content; }
+            function apply_filters($hook, $content) {
+                foreach ($GLOBALS['filters'][$hook] ?? [] as [$callback]) { $content = $callback($content); }
+                return $content;
+            }
+            $GLOBALS['script_enqueued'] = false; // This render runs in the unlock REST request.
+            $GLOBALS['mime'] = [1 => 'image/jpeg', 2 => 'image/png', 3 => 'image/webp'];
+            $GLOBALS['meta'][2]['_hs_image_opacity'] = 'transparent';
+            $body = <<<'HTML'
+            <img class="aligncenter size-full wp-image-1" src="/picture.jpg" width="1195" height="423" alt="Art" />
+            <img class="wp-image-2" src="/card.png" width="640" height="360" alt="" />
+            <img class="wp-image-3" src="/old.webp" width="640" height="360" alt="" />
+            <img src="https://bnetcmsus-a.akamaihd.net/example.gif" alt="" />
+            <img class="wp-image-1 hs-img-noframe" src="/picture.jpg" width="1195" height="423" alt="" />
+            <img class="hs-article-card__image wp-image-1" src="/picture.jpg" width="640" height="360" alt="" />
+            <img class="wp-image-1" src="/separator.jpg" width="640" height="47" alt="" />
+            HTML;
+            $post = new WP_Post($body);
+            echo json_encode(['html' => svl_unlock_render($post, $body), 'stored' => $post->post_content]);
+            """
+        )
+        original = re.findall(r"<img\b[^>]+>", result["stored"])
+        rendered = re.findall(r"<img\b[^>]+>", result["html"])
+        self.assertEqual(len(rendered), 7)
+        self.assertIn("hs-img-full", self.classes(rendered[0]))
+        self.assertIn('alt="Art"', rendered[0])
+        self.assertIn("hs-img-probe", self.classes(rendered[2]))
+        self.assertIn("hs-img-probe", self.classes(rendered[3]))
+        self.assertIn('crossorigin="anonymous"', rendered[3])
+        for index in (1, 4, 5, 6):
+            self.assertEqual(rendered[index], original[index])
 
     def test_full_pictures_get_the_frame_and_unknown_ones_the_probe(self) -> None:
         big = '<img class="aligncenter wp-image-{id} size-full" src="https://hs-manacost.ru/wp-content/uploads/a.{ext}" alt="" width="760" height="380" />'

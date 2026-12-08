@@ -1243,21 +1243,21 @@
         "resolved": true,
         "api": "delete_post_meta",
         "file": "wordpress/mu-plugins/hs-article-image-frame.php",
-        "line": 300
+        "line": 345
       },
       {
         "name": "_hs_image_opacity",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-article-image-frame.php",
-        "line": 302
+        "line": 347
       },
       {
         "name": "_hs_image_opacity",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-article-image-frame.php",
-        "line": 376
+        "line": 421
       },
       {
         "name": "_hs_link_only",
@@ -1796,7 +1796,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-article-image-frame.php",
-        "line": 390
+        "line": 435
       },
       {
         "name": "_wp_attached_file",
