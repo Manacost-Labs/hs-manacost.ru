@@ -54,6 +54,7 @@ function wp_next_scheduled( $hook, $args = array() ) { return $GLOBALS['cron'][ 
 function wp_schedule_single_event( $time, $hook, $args = array() ) { $GLOBALS['cron'][ $hook . wp_json( $args ) ] = $time; return true; }
 function wp_json( $v ) { return json_encode( $v ); }
 function number_format_i18n( $n ) { return number_format( (float) $n, 0, ',', ' ' ); }
+function hs_manacost_partner_wallpaper_defaults() { return array( 'link' => 'https://sirus.one/', 'label' => 'Sirus', 'image' => '', 'compact' => '', 'id' => 0 ); }
 function check( $ok, $message ) { if ( ! $ok ) { throw new RuntimeException( $message ); } }
 final class Manacost_Cache_Purge { public static function purge_after_ad_slots_change(): void { $GLOBALS['purges'] = ( $GLOBALS['purges'] ?? 0 ) + 1; } }
 final class FakeDb {
@@ -258,11 +259,20 @@ $GLOBALS['cache'] = array();
 HS_Ad_Slots_Stats::handle_view();
 check( 0 === $GLOBALS['json']['counted'], 'Stale markup cannot count views for a hidden built-in slide' );
 check( $playerok === ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'other' ), 'Unknown partner keys are untouched' );
-$wall = array( 'link' => 'https://sirus.one/', 'label' => 'Sirus', 'image' => '', 'compact' => '', 'id' => 0 );
-check( $wall === ( $GLOBALS['filters']['manacost_partner_wallpaper'] )( $wall ), 'Wallpaper stays while branding is empty' );
+$wall = hs_manacost_partner_wallpaper_defaults();
+$tracked_wall = ( $GLOBALS['filters']['manacost_partner_wallpaper'] )( $wall );
+$wall_id = HS_Ad_Slots_Partners::builtin_counter( 'branding' );
+check( $wall_id > 0 && $wall_id === $tracked_wall['id'], 'Built-in wallpaper has its own counter' );
+check( $wall_id === HS_Ad_Slots_Route::click_id( $tracked_wall['link'] ) && $wall['link'] === HS_Ad_Slots_Partners::builtin_link( 'branding' ), 'Wallpaper link counts clicks to the original landing page' );
+$_POST['ids'] = (string) $wall_id;
+HS_Ad_Slots_Stats::handle_view();
+check( 1 === $GLOBALS['json']['counted'], 'Built-in wallpaper receives impressions' );
 $brand = HS_Ad_Slots_Model::save( 'branding', array_merge( $third, array( 'image_id' => 41 ) ) );
 $wp    = ( $GLOBALS['filters']['manacost_partner_wallpaper'] )( $wall );
 check( 'https://hs-manacost.ru/ad-go/' . $brand['id'] . '/' === $wp['link'] && 'https://hs-manacost.ru/img-41-full.webp' === $wp['image'] && 'https://hs-manacost.ru/img-41-medium_large.webp' === $wp['compact'], 'Branding replaces the wallpaper artwork and link' );
+$_POST['ids'] = $wall_id . ',' . $brand['id'];
+HS_Ad_Slots_Stats::handle_view();
+check( 1 === $GLOBALS['json']['counted'] && str_contains( end( $GLOBALS['wpdb']->queries ), 'VALUES (' . $brand['id'] . ', ' ), 'A managed wallpaper uses a separate live counter; older pages do not inflate the built-in counter' );
 $offloaded = HS_Ad_Slots_Model::save( 'header_2', array_merge( $third, array( 'image_id' => 41 ) ) );
 check( 'https://hs-manacost.ru/img-41-full.webp' === ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'secondary' )['src'], 'Offloaded pictures are linked directly, without a redirect' );
 check( array( '/x.js', '/wp-content/mu-plugins/hs-manacost-ad-slots/public.js', '/wp-content/mu-plugins/hs-manacost-ad-slots/public.css' ) === HS_Ad_Slots_Places::preserve_assets( array( '/x.js' ) ), 'Optimizers keep the counter and the styles' );

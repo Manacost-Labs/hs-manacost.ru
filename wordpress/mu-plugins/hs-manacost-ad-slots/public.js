@@ -8,6 +8,7 @@
   const VIEW_DEDUPE_MS = 120 * 1000;
   const sent = new Set();
   const visible = new Map();
+  const wallpaperImages = new Map();
   const maxIds = config.maxIds || 12;
   let queue = [];
   let flushTimer = 0;
@@ -50,10 +51,39 @@
     else if (!flushTimer) flushTimer = window.setTimeout(flush, 1500);
   };
 
+  const wallpaperLoaded = () => {
+    const style = window.getComputedStyle(document.body);
+    const imageUrl = name => style.getPropertyValue(name).trim().match(/^url\("(.*)"\)$/)?.[1];
+    const full = imageUrl('--mc-full-art');
+    const compact = imageUrl('--mc-compact-src');
+    if (!full || !compact) return false;
+    const wide = window.matchMedia('(min-width: 1600px)').matches;
+    const key = wide ? full : compact + '|' + full;
+    if (!wallpaperImages.has(key)) {
+      // Use the same density choices as the CSS. An already-loaded background
+      // can be reused by the browser. Do not fetch anything on a hidden layout.
+      const image = new Image();
+      const checkFields = () => {
+        for (const element of visible.keys()) {
+          if (element.hasAttribute('data-hs-ad-wallpaper')) refresh(element);
+        }
+      };
+      image.addEventListener('load', checkFields);
+      wallpaperImages.set(key, image);
+      if (!wide && compact !== full) image.srcset = compact + ' 1x, ' + full + ' 2x';
+      image.src = wide ? full : compact;
+    }
+    const image = wallpaperImages.get(key);
+    return image.complete && image.naturalWidth > 0;
+  };
+
   const shown = element => {
     if (document.hidden || !element.isConnected || element.hidden) return false;
     const style = window.getComputedStyle(element);
     if (style.display === 'none' || style.visibility !== 'visible') return false;
+    // The wallpaper link itself is zero-height. Observe the actual fields and
+    // ignore slivers beside the central column as well as hidden mobile artwork.
+    if (element.hasAttribute('data-hs-ad-wallpaper') && (element.offsetWidth < 32 || !wallpaperLoaded())) return false;
     if (element.classList.contains('site-partnership__item')) {
       const root = element.closest('.site-partnership');
       const active = root && root.hasAttribute('data-enhanced')
@@ -84,6 +114,7 @@
       if (!sent.has(id)) count(id);
       visible.delete(element);
       observer.unobserve(element);
+      wallpaperResize?.unobserve(element);
     }, 1000);
   };
 
@@ -99,6 +130,9 @@
     });
   };
   const observer = 'IntersectionObserver' in window ? new IntersectionObserver(updateIntersections, { threshold: [0, 0.5] }) : null;
+  const wallpaperResize = observer && typeof ResizeObserver === 'function'
+    ? new ResizeObserver(entries => entries.forEach(({ target }) => refresh(target)))
+    : null;
 
   // Theme blocks without a server hook: move each footer template next to its target.
   document.querySelectorAll('template.hs-ad-move').forEach(template => {
@@ -161,7 +195,10 @@
 
   if (observer) {
     const watch = root => {
-      if (root.matches && root.matches('[data-hs-ad]') && !sent.has(root.getAttribute('data-hs-ad'))) observer.observe(root);
+      if (root.matches && root.matches('[data-hs-ad]') && !sent.has(root.getAttribute('data-hs-ad'))) {
+        observer.observe(root);
+        if (root.hasAttribute('data-hs-ad-wallpaper')) wallpaperResize?.observe(root);
+      }
       if (root.querySelectorAll) root.querySelectorAll('[data-hs-ad]').forEach(watch);
     };
     watch(document);
@@ -178,6 +215,7 @@
           window.clearTimeout(visible.get(element).timer);
           visible.delete(element);
           observer.unobserve(element);
+          wallpaperResize?.unobserve(element);
         }
       }
     })).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'data-enhanced'] });

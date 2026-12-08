@@ -61,18 +61,17 @@ final class HS_Ad_Slots_Admin_Cabinet {
 	 * @param array<string, mixed> $creative    Saved creative.
 	 * @phpstan-param Creative $creative
 	 * @param int                  $days        Period in days.
-	 * @param bool                 $clicks_only Whether only clicks are counted.
-	 */
-	private static function quiet( array $creative, int $days, bool $clicks_only ): string {
+		 */
+	private static function quiet( array $creative, int $days ): string {
 		switch ( HS_Ad_Slots_Model::state( $creative ) ) {
 			case 'scheduled':
 				return 'Реклама ещё не началась: показ начнётся ' . wp_date( 'j F в H:i', $creative['starts'] ) . '. Тогда здесь появятся цифры.';
 			case 'off':
 				return 'Реклама выключена во вкладке «Реклама», поэтому на сайте её не видно и цифр нет.';
 			case 'ended':
-				return sprintf( 'За последние %d дн. %s не было: размещение закончилось %s.', $days, $clicks_only ? 'кликов' : 'показов', wp_date( 'j F', $creative['ends'] ) );
+				return sprintf( 'За последние %d дн. показов не было: размещение закончилось %s.', $days, wp_date( 'j F', $creative['ends'] ) );
 		}
-		return sprintf( 'За последние %d дн. %s пока нет. Цифры появляются, когда читатели видят рекламу на сайте; проверить место можно на пробной странице.', $days, $clicks_only ? 'кликов' : 'показов' );
+		return sprintf( 'За последние %d дн. показов пока нет. Цифры появятся после видимого показа читателю.', $days );
 	}
 
 	/**
@@ -83,7 +82,12 @@ final class HS_Ad_Slots_Admin_Cabinet {
 	 * @phpstan-param Creative|null $creative
 	 */
 	public static function stats( string $slot, ?array $creative ): void {
-		$id = $creative['id'] ?? HS_Ad_Slots_Partners::builtin_counter( $slot );
+		$builtin = HS_Ad_Slots_Partners::builtin_counter( $slot );
+		$id      = $builtin > 0 ? $builtin : ( $creative['id'] ?? 0 );
+		if ( $builtin > 0 && null !== $creative ) {
+			echo '<p class="hs-ad-cab__hint">До начала нового размещения здесь показана статистика встроенной рекламы.</p>';
+			$creative = null;
+		}
 		if ( $id < 1 ) {
 			$text = null !== HS_Ad_Slots_Partners::builtin( $slot )
 				? 'Сейчас здесь партнёр по умолчанию. Статистика появится, когда вы поставите сюда рекламу во вкладке «Реклама».'
@@ -95,47 +99,26 @@ final class HS_Ad_Slots_Admin_Cabinet {
 			return;
 		}
 		$days        = self::period();
-		$clicks_only = 'branding' === $slot;
-		$now         = HS_Ad_Slots_Stats::totals( array( $id ), $days )[ $id ];
-		$double      = HS_Ad_Slots_Stats::totals( array( $id ), 2 * $days )[ $id ];
-		$before      = array(
-			'views'  => $double['views'] - $now['views'],
-			'clicks' => $double['clicks'] - $now['clicks'],
-		);
+		$series      = HS_Ad_Slots_Stats::daily( $id, 2 * $days );
+		$current     = array_slice( $series, 0, $days );
+		$now         = HS_Ad_Slots_Stats::sum_days( $current );
+		$before      = HS_Ad_Slots_Stats::sum_days( array_slice( $series, $days ) );
 		self::periods( $slot, $days );
 		echo '<div class="hs-ad-cab__kpis">';
-		if ( ! $clicks_only ) {
-			self::kpi( 'Показы', $now['views'], $before['views'], $days );
-		}
+		self::kpi( 'Показы', $now['views'], $before['views'], $days );
 		self::kpi( 'Клики', $now['clicks'], $before['clicks'], $days );
-		if ( ! $clicks_only ) {
-			echo '<div class="hs-ad-cab__kpi"><span>CTR</span><strong>' . esc_html( HS_Ad_Slots_Stats::ctr( $now['views'], $now['clicks'] ) ) . '</strong><small>клики ÷ видимые показы</small></div>';
-			echo '<div class="hs-ad-cab__kpi"><span>В среднем в день</span><strong>' . esc_html( number_format_i18n( (int) round( $now['views'] / $days ) ) ) . '</strong><small>показов</small></div>';
-		}
+		echo '<div class="hs-ad-cab__kpi"><span>CTR</span><strong>' . esc_html( HS_Ad_Slots_Stats::ctr( $now['views'], $now['clicks'] ) ) . '</strong><small>клики ÷ видимые показы</small></div>';
+		echo '<div class="hs-ad-cab__kpi"><span>В среднем в день</span><strong>' . esc_html( number_format_i18n( (int) round( $now['views'] / $days ) ) ) . '</strong><small>показов</small></div>';
 		echo '</div>';
 		if ( 0 === $now['views'] && 0 === $now['clicks'] ) {
-			echo '<p class="hs-ad-cab__hint">' . esc_html( null === $creative ? 'Пока нет зарегистрированных показов или кликов встроенного баннера.' : self::quiet( $creative, $days, $clicks_only ) ) . '</p>';
+			echo '<p class="hs-ad-cab__hint">' . esc_html( null === $creative ? 'Пока нет зарегистрированных показов или кликов встроенной рекламы.' : self::quiet( $creative, $days ) ) . '</p>';
 		}
-		$daily  = array_reverse( HS_Ad_Slots_Stats::daily( $id, $days ) );
-		$views  = array();
-		$clicks = array();
-		foreach ( $daily as $day ) {
-			$views[]  = array(
-				'day'   => $day['day'],
-				'value' => $day['views'],
-			);
-			$clicks[] = array(
-				'day'   => $day['day'],
-				'value' => $day['clicks'],
-			);
+		self::charts( $current );
+		if ( null !== $creative ) {
+			printf( '<p><a class="button" href="%s">Скачать CSV</a></p>', esc_url( HS_Ad_Slots_Report::csv_url( $creative ) ) );
 		}
-		if ( ! $clicks_only ) {
-			echo HS_Ad_Slots_Admin_Chart::bars( 'Показы по дням', $views, 'показов' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
-		}
-		echo HS_Ad_Slots_Admin_Chart::bars( 'Клики по дням', $clicks, 'кликов' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
-		self::table( array_reverse( $daily ), $clicks_only );
-		if ( ! $clicks_only && null !== $creative ) {
-			printf( '<p><a class="button" href="%s">Скачать CSV за всё время</a></p>', esc_url( HS_Ad_Slots_Report::csv_url( $creative ) ) );
+		if ( 'branding' === $slot ) {
+			echo '<p class="hs-ad-cab__note">' . esc_html( HS_Ad_Slots_Stats::WALLPAPER_NOTE ) . '</p>';
 		}
 		$all = HS_Ad_Slots_Stats::totals( array( $id ), 0 )[ $id ];
 		printf(
@@ -158,11 +141,11 @@ final class HS_Ad_Slots_Admin_Cabinet {
 	public static function client( string $slot, array $def, ?array $creative ): void {
 		echo '<div class="hs-ad-cab__grid">';
 		echo '<section class="hs-ad-cab__box"><h2>Отчёт для рекламодателя</h2>';
-		if ( null !== $creative && 'branding' !== $slot ) {
+		if ( null !== $creative ) {
 			echo '<p>По ссылке рекламодатель видит показы, клики и CTR по дням без доступа к админке. Ссылка секретная и не видна поисковикам.</p>';
 			self::share( 'hs-ad-report-url', HS_Ad_Slots_Report::url( $creative ), 'Открыть отчёт ↗' );
 		} else {
-			echo '<p>' . esc_html( 'branding' === $slot ? 'Для фона считаются только клики, отчёт с показами для него не делается.' : 'Ссылка на отчёт появится, когда на месте будет реклама.' ) . '</p>';
+			echo '<p>Ссылка на отчёт появится после создания размещения во вкладке «Реклама».</p>';
 		}
 		echo '</section>';
 		echo '<section class="hs-ad-cab__box"><h2>Описание места</h2><p>Готовый текст для письма или мессенджера.</p>';
@@ -266,8 +249,8 @@ final class HS_Ad_Slots_Admin_Cabinet {
 	}
 
 	/** Selected period in days. */
-	private static function period(): int {
-		$days = isset( $_GET['period'] ) ? absint( wp_unslash( $_GET['period'] ) ) : 30; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only navigation state.
+	public static function period(): int {
+		$days = isset( $_GET['period'] ) && is_string( $_GET['period'] ) ? absint( wp_unslash( $_GET['period'] ) ) : 30; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only navigation state.
 		return in_array( $days, self::PERIODS, true ) ? $days : 30;
 	}
 
@@ -277,7 +260,7 @@ final class HS_Ad_Slots_Admin_Cabinet {
 	 * @param string $slot Slot key.
 	 * @param int    $days Selected period.
 	 */
-	private static function periods( string $slot, int $days ): void {
+	public static function periods( string $slot, int $days ): void {
 		echo '<div class="hs-ad-cab__periods" role="group" aria-label="Период">';
 		foreach ( self::PERIODS as $period ) {
 			printf(
@@ -288,7 +271,7 @@ final class HS_Ad_Slots_Admin_Cabinet {
 						$slot,
 						'',
 						array(
-							'tab'    => 'stats',
+							'tab'    => '' === $slot ? '' : 'stats',
 							'period' => (string) $period,
 						)
 					)
@@ -308,7 +291,7 @@ final class HS_Ad_Slots_Admin_Cabinet {
 	 * @param int    $before Previous period.
 	 * @param int    $days   Period length.
 	 */
-	private static function kpi( string $label, int $value, int $before, int $days ): void {
+	public static function kpi( string $label, int $value, int $before, int $days ): void {
 		$delta = '';
 		if ( $before > 0 ) {
 			$change = (int) round( 100 * ( $value - $before ) / $before );
@@ -320,19 +303,22 @@ final class HS_Ad_Slots_Admin_Cabinet {
 	}
 
 	/**
-	 * The same numbers as a table, newest day first.
+	 * Show both trends and an accessible daily table.
 	 *
-	 * @param list<array{day: string, views: int, clicks: int}> $days        Days.
-	 * @param bool                                              $clicks_only Whether views are not counted.
+	 * @param list<array{day: string, views: int, clicks: int}> $days Newest day first.
 	 */
-	private static function table( array $days, bool $clicks_only ): void {
-		echo '<details class="hs-ad-edit__more"><summary>Таблица по дням</summary><table class="widefat striped hs-ad-slots-admin__days"><thead><tr><th scope="col">День</th>'
-			. ( $clicks_only ? '' : '<th scope="col" class="num">Показы</th>' ) . '<th scope="col" class="num">Клики</th>' . ( $clicks_only ? '' : '<th scope="col" class="num">CTR</th>' ) . '</tr></thead><tbody>';
+	public static function charts( array $days ): void {
+		$oldest_first = array_reverse( $days );
+		foreach ( array( 'views' => array( 'Показы по дням', 'показов' ), 'clicks' => array( 'Клики по дням', 'кликов' ) ) as $key => list( $title, $unit ) ) {
+			$values = array_map( static fn( array $day ): array => array( 'day' => $day['day'], 'value' => $day[ $key ] ), $oldest_first );
+			echo HS_Ad_Slots_Admin_Chart::bars( $title, $values, $unit ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		}
+		echo '<details class="hs-ad-edit__more"><summary>Таблица по дням</summary><table class="widefat striped hs-ad-slots-admin__days"><thead><tr><th scope="col">День</th><th scope="col" class="num">Показы</th><th scope="col" class="num">Клики</th><th scope="col" class="num">CTR</th></tr></thead><tbody>';
 		foreach ( $days as $row ) {
-			echo '<tr><td>' . esc_html( (string) wp_date( 'j F, D', (int) strtotime( $row['day'] . ' 12:00' ) ) ) . '</td>'
-				. ( $clicks_only ? '' : '<td class="num">' . esc_html( number_format_i18n( $row['views'] ) ) . '</td>' )
+			echo '<tr><th scope="row">' . esc_html( HS_Ad_Slots_Admin_Chart::day_label( $row['day'] ) ) . '</th>'
+				. '<td class="num">' . esc_html( number_format_i18n( $row['views'] ) ) . '</td>'
 				. '<td class="num">' . esc_html( number_format_i18n( $row['clicks'] ) ) . '</td>'
-				. ( $clicks_only ? '' : '<td class="num">' . esc_html( HS_Ad_Slots_Stats::ctr( $row['views'], $row['clicks'] ) ) . '</td>' ) . '</tr>';
+				. '<td class="num">' . esc_html( HS_Ad_Slots_Stats::ctr( $row['views'], $row['clicks'] ) ) . '</td></tr>';
 		}
 		echo '</tbody></table></details>';
 	}

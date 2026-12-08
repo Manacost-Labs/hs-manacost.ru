@@ -49,7 +49,8 @@ final class HS_Ad_Slots_Admin_Board {
 	 * @param string $state Status flag.
 	 */
 	public static function overview( string $state ): void {
-		$rows   = self::rows();
+		$days   = HS_Ad_Slots_Admin_Cabinet::period();
+		$rows   = self::rows( $days );
 		$counts = array_count_values( array_map( static fn( array $row ): string => $row['filter'], $rows ) );
 		$views  = array_sum( array_column( $rows, 'views' ) );
 		$clicks = array_sum( array_column( $rows, 'clicks' ) );
@@ -58,12 +59,17 @@ final class HS_Ad_Slots_Admin_Board {
 		echo '</p></div>';
 		HS_Ad_Slots_Admin_View::notice( $state );
 		self::attention();
+		HS_Ad_Slots_Admin_Cabinet::periods( '', $days );
 		echo '<div class="hs-ad-list__kpis">';
 		self::kpi( 'Показываются', ( $counts['live'] ?? 0 ) . ' из ' . count( $rows ), 'мест с рекламой или партнёром' );
 		self::kpi( 'Свободно', (string) ( $counts['empty'] ?? 0 ), 'мест можно продать' );
-		self::kpi( 'Показы за 30 дней', number_format_i18n( $views ), 'реклама из этой админки' );
-		self::kpi( 'Клики за 30 дней', number_format_i18n( $clicks ), 'CTR ' . HS_Ad_Slots_Stats::ctr( $views, $clicks ) );
-		echo '</div><div class="hs-ad-list__filters" role="group" aria-label="Показать места">';
+		HS_Ad_Slots_Admin_Cabinet::kpi( 'Показы', $views, array_sum( array_column( $rows, 'previous_views' ) ), $days );
+		HS_Ad_Slots_Admin_Cabinet::kpi( 'Клики', $clicks, array_sum( array_column( $rows, 'previous_clicks' ) ), $days );
+		echo '</div>';
+		echo '<p class="hs-ad-cab__note">Текущие размещения · CTR ' . esc_html( HS_Ad_Slots_Stats::ctr( $views, $clicks ) ) . ' · Сегодня входит в выбранный период. Прошлые размещения доступны в истории каждого места.</p>';
+		echo '<details class="hs-ad-edit__more"><summary>Динамика по дням</summary>';
+		HS_Ad_Slots_Admin_Cabinet::charts( self::combined_daily( $rows ) );
+		echo '</details><div class="hs-ad-list__filters" role="group" aria-label="Показать места">';
 		foreach ( self::FILTERS as $filter => $label ) {
 			$count = 'all' === $filter ? count( $rows ) : ( $counts[ $filter ] ?? 0 );
 			printf( '<button type="button" class="button%s" data-hs-filter="%s" aria-pressed="%s">%s <span>%d</span></button>', 'all' === $filter ? ' is-active' : '', esc_attr( $filter ), 'all' === $filter ? 'true' : 'false', esc_html( $label ), (int) $count );
@@ -75,7 +81,7 @@ final class HS_Ad_Slots_Admin_Board {
 				continue;
 			}
 			echo '<section class="hs-ad-list__section" data-hs-section><h2>' . esc_html( $label ) . '</h2>';
-			self::table( $in, 'header' === $section );
+			self::table( $in, 'header' === $section, $days );
 			echo '</section>';
 		}
 		echo '<p class="hs-ad-list__empty" hidden>Таких мест нет.</p>';
@@ -93,7 +99,7 @@ final class HS_Ad_Slots_Admin_Board {
 		HS_Ad_Slots_Admin_View::notice( $state );
 		self::header( $saved );
 		echo '<h2>Слайды</h2>';
-		self::table( array_filter( self::rows(), static fn( array $row ): bool => in_array( $row['slot'], self::SLIDES, true ) ), false );
+		self::table( array_filter( self::rows( 30 ), static fn( array $row ): bool => in_array( $row['slot'], self::SLIDES, true ) ), false, 30 );
 	}
 
 	/**
@@ -212,43 +218,64 @@ final class HS_Ad_Slots_Admin_Board {
 	/**
 	 * Every place with its state and numbers.
 	 *
-	 * @return list<array{slot: string, def: SlotDef, section: string, now: array{state: string, image: string, link: string, name: string}, creative: Creative|null, filter: string, counter: int, views: int, clicks: int, spark: list<int>}>
+	 * @param int $days Report period in days.
+	 * @return list<array{slot: string, def: SlotDef, section: string, now: array{state: string, image: string, link: string, name: string}, creative: Creative|null, filter: string, counter: int, views: int, clicks: int, previous_views: int, previous_clicks: int, daily: list<array{day: string, views: int, clicks: int}>}>
 	 */
-	private static function rows(): array {
-		$saved = HS_Ad_Slots_Model::store()['slots'];
-		$ids   = array_map( static fn( array $c ): int => $c['id'], array_values( $saved ) );
-		$month = HS_Ad_Slots_Stats::totals( array_merge( $ids, array_values( HS_Ad_Slots_Partners::BUILTIN_IDS ) ), 30 );
-		$rows  = array();
+	private static function rows( int $days ): array {
+		$saved  = HS_Ad_Slots_Model::store()['slots'];
+		$ids    = array_merge( array_column( $saved, 'id' ), array_values( HS_Ad_Slots_Partners::BUILTIN_IDS ) );
+		$daily  = HS_Ad_Slots_Stats::daily_many( $ids, 2 * $days );
+		$rows   = array();
 		foreach ( HS_Ad_Slots_Catalog::all() as $slot => $def ) {
 			if ( ! $def['wired'] ) {
 				continue;
 			}
 			$creative = $saved[ $slot ] ?? null;
 			$now      = self::now( $slot, $creative );
-			$counter  = $creative['id'] ?? HS_Ad_Slots_Partners::builtin_counter( $slot );
-			$numbers  = $month[ $counter ] ?? array(
-				'views'  => 0,
-				'clicks' => 0,
-			);
-			$spark    = array();
-			if ( $counter > 0 ) {
-				$measure = 'branding' === $slot ? 'clicks' : 'views';
-				$spark   = array_reverse( array_map( static fn( array $d ): int => $d[ $measure ], HS_Ad_Slots_Stats::daily( $counter, 14 ) ) );
-			}
+			$builtin  = HS_Ad_Slots_Partners::builtin_counter( $slot );
+			$counter  = $builtin > 0 ? $builtin : ( $creative['id'] ?? 0 );
+			$series   = $daily[ $counter ] ?? array();
+			$current  = array_slice( $series, 0, $days );
+			$numbers  = HS_Ad_Slots_Stats::sum_days( $current );
+			$previous = HS_Ad_Slots_Stats::sum_days( array_slice( $series, $days ) );
 			$rows[] = array(
-				'slot'     => $slot,
-				'def'      => $def,
-				'section'  => in_array( $slot, self::SLIDES, true ) ? 'header' : $def['group'],
-				'now'      => $now,
-				'creative' => $creative,
-				'filter'   => in_array( $now['state'], array( 'live', 'empty' ), true ) ? $now['state'] : 'other',
-				'counter'  => $counter,
-				'views'    => $numbers['views'],
-				'clicks'   => $numbers['clicks'],
-				'spark'    => $spark,
+				'slot'            => $slot,
+				'def'             => $def,
+				'section'         => in_array( $slot, self::SLIDES, true ) ? 'header' : $def['group'],
+				'now'             => $now,
+				'creative'        => $creative,
+				'filter'          => in_array( $now['state'], array( 'live', 'empty' ), true ) ? $now['state'] : 'other',
+				'counter'         => $counter,
+				'views'           => $numbers['views'],
+				'clicks'          => $numbers['clicks'],
+				'previous_views'  => $previous['views'],
+				'previous_clicks' => $previous['clicks'],
+				'daily'           => $current,
 			);
 		}
 		return $rows;
+	}
+
+	/**
+	 * Combine the per-place series for the overview trend and its data table.
+	 *
+	 * @param list<array{daily: list<array{day: string, views: int, clicks: int}>, ...}> $rows Place rows.
+	 * @return list<array{day: string, views: int, clicks: int}>
+	 */
+	private static function combined_daily( array $rows ): array {
+		$combined = array();
+		foreach ( $rows as $row ) {
+			foreach ( $row['daily'] as $day ) {
+				$key = $day['day'];
+				if ( ! isset( $combined[ $key ] ) ) {
+					$combined[ $key ] = $day;
+					continue;
+				}
+				$combined[ $key ]['views'] += $day['views'];
+				$combined[ $key ]['clicks'] += $day['clicks'];
+			}
+		}
+		return array_values( $combined );
 	}
 
 	/**
@@ -256,14 +283,15 @@ final class HS_Ad_Slots_Admin_Board {
 	 *
 	 * @param array<int, array<string, mixed>> $rows     Rows from rows().
 	 * @param bool                             $carousel Whether to start with the carousel row.
+	 * @param int                              $days     Report period in days.
 	 */
-	private static function table( array $rows, bool $carousel ): void {
-		echo '<table class="hs-ad-list"><thead><tr><th scope="col">Место</th><th scope="col">Сейчас</th><th scope="col" class="num">Показы, 30 дн.</th><th scope="col" class="num">Клики</th><th scope="col" class="num">CTR</th><th scope="col">14 дней</th><th scope="col"><span class="screen-reader-text">Действие</span></th></tr></thead><tbody>';
+	private static function table( array $rows, bool $carousel, int $days ): void {
+		echo '<table class="hs-ad-list"><thead><tr><th scope="col">Место</th><th scope="col">Сейчас</th><th scope="col" class="num">Показы, ' . esc_html( (string) $days ) . ' дн.</th><th scope="col" class="num">Клики</th><th scope="col" class="num">CTR</th><th scope="col">Динамика показов</th><th scope="col"><span class="screen-reader-text">Действие</span></th></tr></thead><tbody>';
 		if ( $carousel ) {
 			self::carousel_row();
 		}
 		foreach ( $rows as $row ) {
-			self::row( $row );
+			self::row( $row, $days );
 		}
 		echo '</tbody></table>';
 	}
@@ -271,26 +299,34 @@ final class HS_Ad_Slots_Admin_Board {
 	/**
 	 * One place.
 	 *
-	 * @param array<string, mixed> $row Row from rows().
+	 * @param array<string, mixed> $row  Row from rows().
+	 * @param int                  $days Report period in days.
 	 */
-	private static function row( array $row ): void {
+	private static function row( array $row, int $days ): void {
 		$def      = $row['def'];
 		$now      = $row['now'];
 		$creative = $row['creative'];
 		$url      = HS_Ad_Slots_Admin::url( $row['slot'] );
 		$title    = isset( self::SLIDE_NAMES[ $row['slot'] ] ) ? self::SLIDE_NAMES[ $row['slot'] ] . ' карусели' : $def['title'];
 		$counted  = $row['counter'] > 0;
-		$branding = 'branding' === $row['slot'];
 		printf( '<tr class="hs-ad-list__row" data-status="%s" data-href="%s">', esc_attr( $row['filter'] ), esc_url( $url ) );
 		echo '<td class="hs-ad-list__place">' . self::thumb( $row['slot'], $def, $now['image'] ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in thumb().
 			. '<div><a class="hs-ad-list__name" href="' . esc_url( $url ) . '">' . esc_html( $title ) . '</a><span class="hs-ad-list__where">' . esc_html( $def['where'] ) . '</span></div></td>';
 		echo '<td class="hs-ad-list__now">' . self::pill( $now['state'], $creative ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in pill().
-			. ( '' !== $now['name'] ? '<span class="hs-ad-list__who">' . esc_html( $now['name'] . self::until( $creative ) ) . '</span>' : '' ) . '</td>';
-		echo '<td class="num">' . esc_html( $counted && ! $branding ? number_format_i18n( $row['views'] ) : '—' ) . '</td>';
+			. ( '' !== $now['name'] ? '<span class="hs-ad-list__who">' . esc_html( $now['name'] . self::until( $creative ) ) . '</span>' : '' );
+		if ( $counted && null !== $creative && $row['counter'] !== $creative['id'] ) {
+			echo '<span class="hs-ad-list__who">Статистика встроенной рекламы</span>';
+		}
+		echo '</td>';
+		echo '<td class="num">' . esc_html( $counted ? number_format_i18n( $row['views'] ) : '—' ) . '</td>';
 		echo '<td class="num">' . esc_html( $counted ? number_format_i18n( $row['clicks'] ) : '—' ) . '</td>';
-		echo '<td class="num">' . esc_html( $counted && ! $branding ? HS_Ad_Slots_Stats::ctr( $row['views'], $row['clicks'] ) : '—' ) . '</td>';
-		echo '<td>' . HS_Ad_Slots_Admin_Chart::sparkline( $row['spark'] ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
-		printf( '<td class="hs-ad-list__go"><a class="button" href="%s">%s</a></td></tr>', esc_url( $url ), esc_html( 'empty' === $now['state'] ? 'Поставить рекламу' : 'Открыть' ) );
+		echo '<td class="num">' . esc_html( $counted ? HS_Ad_Slots_Stats::ctr( $row['views'], $row['clicks'] ) : '—' ) . '</td>';
+		echo '<td>' . HS_Ad_Slots_Admin_Chart::sparkline( array_reverse( array_column( $row['daily'], 'views' ) ) ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		printf( '<td class="hs-ad-list__go"><a class="button" href="%s">%s</a>', esc_url( $url ), esc_html( 'empty' === $now['state'] ? 'Поставить рекламу' : 'Открыть' ) );
+		if ( $counted ) {
+			printf( '<a class="hs-ad-list__stats" href="%s" aria-label="%s">Статистика</a>', esc_url( HS_Ad_Slots_Admin::url( $row['slot'], '', array( 'tab' => 'stats', 'period' => (string) $days ) ) ), esc_attr( 'Статистика — ' . $title ) );
+		}
+		echo '</td></tr>';
 	}
 
 	/** Row that opens the carousel cabinet. */

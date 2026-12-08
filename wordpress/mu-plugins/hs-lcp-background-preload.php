@@ -181,7 +181,7 @@ function hs_manacost_partner_wallpaper_style( string $image, string $compact ): 
 	}
 	$css_url = static fn( string $url ): string => str_replace( array( '"', '\\', '<', '>', "\n", "\r" ), '', esc_url_raw( $url ) );
 	return '<style id="manacost-partner-wallpaper">body.td-boxed-layout{--mc-full-art:url("' . $css_url( $image )
-		. '");--mc-compact-art:image-set(url("' . $css_url( $compact ) . '") 1x,var(--mc-full-art) 2x)}'
+		. '");--mc-compact-src:url("' . $css_url( $compact ) . '");--mc-compact-art:image-set(var(--mc-compact-src) 1x,var(--mc-full-art) 2x)}'
 		. $layout . '</style>';
 }
 
@@ -233,11 +233,14 @@ function hs_manacost_apply_partner_wallpaper( string $html ): string {
 	if ( '' === $css ) {
 		return $html;
 	}
-	$parts = '<span class="mc-wallpaper-gutter mc-wallpaper-gutter-left"></span><span class="mc-wallpaper-gutter mc-wallpaper-gutter-right"></span>'
-		. '<span class="mc-wallpaper-wing mc-wallpaper-wing-left"></span><span class="mc-wallpaper-wing mc-wallpaper-wing-right"></span>';
 	// Administrators see the artwork without the sponsored link. WP Rocket does not cache signed-in pages.
 	$wallpaper = hs_manacost_partner_wallpaper();
-	$link      = current_user_can( 'manage_options' ) || null === $wallpaper || '' === $wallpaper['link']
+	$linked    = null !== $wallpaper && '' !== $wallpaper['link'] && ! current_user_can( 'manage_options' );
+	$id        = $linked ? $wallpaper['id'] : 0;
+	$tracking  = $id > 0 ? ' data-hs-ad="' . esc_attr( (string) $id ) . '" data-hs-ad-wallpaper' : '';
+	$parts     = '<span class="mc-wallpaper-gutter mc-wallpaper-gutter-left"' . $tracking . '></span><span class="mc-wallpaper-gutter mc-wallpaper-gutter-right"' . $tracking . '></span>'
+		. '<span class="mc-wallpaper-wing mc-wallpaper-wing-left"' . $tracking . '></span><span class="mc-wallpaper-wing mc-wallpaper-wing-right"' . $tracking . '></span>';
+	$link      = ! $linked
 		? '<span class="mc-wallpaper-link" aria-hidden="true">' . $parts . '</span>'
 		: '<a class="mc-wallpaper-link" href="' . esc_url( $wallpaper['link'] ) . '"'
 			. ' target="_blank" rel="sponsored noopener noreferrer" aria-label="' . esc_attr( $wallpaper['label'] ) . '">' . $parts . '</a>';

@@ -17,6 +17,7 @@ final class HS_Ad_Slots_Stats {
 	public const DB_VERSION    = '1';
 	public const VERSION_OPT   = 'hs_ad_slots_db_version';
 	public const MAX_IDS       = 12;
+	public const WALLPAPER_NOTE = 'Показ фона засчитывается, если хотя бы одно боковое поле шириной от 32 пикселей видно наполовину в течение секунды. История показов начинается с подключения счётчика. Ранее собранные клики сохранены и могут влиять на CTR за переходный период.';
 	private const CACHE_GROUP  = 'hs_ad_slots';
 	private const DEDUPE_VIEW  = 120;
 	private const DEDUPE_CLICK = 60;
@@ -156,7 +157,7 @@ final class HS_Ad_Slots_Stats {
 		global $wpdb;
 		$table = self::table();
 		$in    = implode( ',', $ids );
-		$since = $days > 0 ? self::day( time() - ( $days - 1 ) * DAY_IN_SECONDS ) : '1970-01-01';
+		$since = $days > 0 ? self::calendar_day( $days - 1 ) : '1970-01-01';
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Admin report on the plugin-owned table; ids are integers.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
@@ -175,6 +176,19 @@ final class HS_Ad_Slots_Stats {
 	}
 
 	/**
+	 * Totals from the same window that supplies the chart.
+	 *
+	 * @param list<array{day: string, views: int, clicks: int}> $days Days in the chosen window.
+	 * @return array{views: int, clicks: int}
+	 */
+	public static function sum_days( array $days ): array {
+		return array(
+			'views'  => array_sum( array_column( $days, 'views' ) ),
+			'clicks' => array_sum( array_column( $days, 'clicks' ) ),
+		);
+	}
+
+	/**
 	 * Daily rows for one creative, newest first, with empty days filled in.
 	 *
 	 * @param int $id   Creative id.
@@ -182,31 +196,55 @@ final class HS_Ad_Slots_Stats {
 	 * @return list<array{day: string, views: int, clicks: int}>
 	 */
 	public static function daily( int $id, int $days ): array {
+		return self::daily_many( array( $id ), $days )[ $id ];
+	}
+
+	/**
+	 * Daily rows for several creatives in one query, newest first, including days with no events.
+	 *
+	 * @param int[] $ids  Creative ids.
+	 * @param int   $days Period length.
+	 * @return array<int, list<array{day: string, views: int, clicks: int}>>
+	 */
+	public static function daily_many( array $ids, int $days ): array {
 		$found = array();
-		if ( $id > 0 && self::table_ready() ) {
+		$ids   = array_unique( $ids );
+		$valid = array_filter( $ids, static fn( int $id ): bool => $id > 0 );
+		$empty = array();
+		$today = new DateTimeImmutable( 'today', wp_timezone() );
+		for ( $i = 0; $i < $days; $i++ ) {
+			$day           = self::calendar_day( $i, $today );
+			$empty[ $day ] = array(
+				'day'    => $day,
+				'views'  => 0,
+				'clicks' => 0,
+			);
+		}
+		if ( array() !== $valid && array() !== $empty && self::table_ready() ) {
 			global $wpdb;
 			$table = self::table();
+			$in    = implode( ',', $valid );
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Admin report on the plugin-owned table.
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT day, views, clicks FROM {$table} WHERE creative_id = %d AND day >= %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Plugin-owned table.
-					$id,
-					self::day( time() - ( $days - 1 ) * DAY_IN_SECONDS )
+					"SELECT creative_id, day, views, clicks FROM {$table} WHERE creative_id IN ({$in}) AND day >= %s AND day <= %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Integer ids and plugin-owned table.
+					(string) array_key_last( $empty ),
+					$today->format( 'Y-m-d' )
 				),
 				ARRAY_A
 			);
 			foreach ( (array) $rows as $row ) {
-				$found[ (string) $row['day'] ] = array( (int) $row['views'], (int) $row['clicks'] );
+				$day = (string) $row['day'];
+				$found[ (int) $row['creative_id'] ][ $day ] = array(
+					'day'    => $day,
+					'views'  => (int) $row['views'],
+					'clicks' => (int) $row['clicks'],
+				);
 			}
 		}
 		$out = array();
-		for ( $i = 0; $i < $days; $i++ ) {
-			$day   = self::day( time() - $i * DAY_IN_SECONDS );
-			$out[] = array(
-				'day'    => $day,
-				'views'  => $found[ $day ][0] ?? 0,
-				'clicks' => $found[ $day ][1] ?? 0,
-			);
+		foreach ( $ids as $id ) {
+			$out[ $id ] = array_values( array_replace( $empty, $found[ $id ] ?? array() ) );
 		}
 		return $out;
 	}
@@ -231,6 +269,17 @@ final class HS_Ad_Slots_Stats {
 	 */
 	private static function day( int $time ): string {
 		return ( new DateTimeImmutable( '@' . $time ) )->setTimezone( wp_timezone() )->format( 'Y-m-d' );
+	}
+
+	/**
+	 * Subtract calendar days in the site timezone, even across a clock change.
+	 *
+	 * @param int                    $offset Days before today.
+	 * @param DateTimeImmutable|null $today  Common anchor for one report.
+	 */
+	private static function calendar_day( int $offset, ?DateTimeImmutable $today = null ): string {
+		$today = $today ?? new DateTimeImmutable( 'today', wp_timezone() );
+		return $today->sub( new DateInterval( 'P' . $offset . 'D' ) )->format( 'Y-m-d' );
 	}
 
 	/** Whether the table exists in this schema version. */
