@@ -13,14 +13,14 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Ad_Slots_Stats {
 
-	public const ACTION        = 'hs_ad_view';
-	public const DB_VERSION    = '1';
-	public const VERSION_OPT   = 'hs_ad_slots_db_version';
-	public const MAX_IDS       = 12;
+	public const ACTION         = 'hs_ad_view';
+	public const DB_VERSION     = '1';
+	public const VERSION_OPT    = 'hs_ad_slots_db_version';
+	public const MAX_IDS        = 12;
 	public const WALLPAPER_NOTE = 'Показ фона засчитывается, если хотя бы одно боковое поле шириной от 32 пикселей видно наполовину в течение секунды. История показов начинается с подключения счётчика. Ранее собранные клики сохранены и могут влиять на CTR за переходный период.';
-	private const CACHE_GROUP  = 'hs_ad_slots';
-	private const DEDUPE_VIEW  = 120;
-	private const DEDUPE_CLICK = 60;
+	private const CACHE_GROUP   = 'hs_ad_slots';
+	private const DEDUPE_VIEW   = 120;
+	private const DEDUPE_CLICK  = 60;
 
 	/** Hook registration. */
 	public static function register(): void {
@@ -234,7 +234,7 @@ final class HS_Ad_Slots_Stats {
 				ARRAY_A
 			);
 			foreach ( (array) $rows as $row ) {
-				$day = (string) $row['day'];
+				$day                                        = (string) $row['day'];
 				$found[ (int) $row['creative_id'] ][ $day ] = array(
 					'day'    => $day,
 					'views'  => (int) $row['views'],

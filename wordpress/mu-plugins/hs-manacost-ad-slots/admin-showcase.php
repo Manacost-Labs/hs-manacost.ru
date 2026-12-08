@@ -90,7 +90,7 @@ final class HS_Ad_Slots_Admin_Showcase {
 		echo '<p class="hs-ad-sc-admin__status">' . HS_Ad_Slots_Admin_Board::pill( $now['state'], $creative ) . ' ' . esc_html( self::status( $slot, $now, $creative ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in pill().
 		echo '<p class="hs-ad-sc-admin__where">' . esc_html( $def['where'] ) . '</p>';
 		echo '<dl class="hs-ad-cab__facts">';
-		$facts = array(
+		$facts   = array(
 			'Формат'       => HS_Ad_Slots_Catalog::KINDS[ $def['kind'] ] ?? $def['kind'],
 			'Размер'       => '' !== $def['size'] ? $def['size'] : '—',
 			'Устройства'   => HS_Ad_Slots_Admin_Cabinet::devices( $def ),
@@ -99,7 +99,7 @@ final class HS_Ad_Slots_Admin_Showcase {
 		$builtin = HS_Ad_Slots_Partners::builtin_counter( $slot );
 		$id      = $builtin > 0 ? $builtin : ( $creative['id'] ?? 0 );
 		if ( $id > 0 ) {
-			$n = $month[ $id ] ?? array(
+			$n               = $month[ $id ] ?? array(
 				'views'  => 0,
 				'clicks' => 0,
 			);

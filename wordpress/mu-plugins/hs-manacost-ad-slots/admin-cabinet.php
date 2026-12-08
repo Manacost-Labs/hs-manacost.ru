@@ -61,7 +61,7 @@ final class HS_Ad_Slots_Admin_Cabinet {
 	 * @param array<string, mixed> $creative    Saved creative.
 	 * @phpstan-param Creative $creative
 	 * @param int                  $days        Period in days.
-		 */
+	 */
 	private static function quiet( array $creative, int $days ): string {
 		switch ( HS_Ad_Slots_Model::state( $creative ) ) {
 			case 'scheduled':
@@ -98,11 +98,11 @@ final class HS_Ad_Slots_Admin_Cabinet {
 			echo '<div class="hs-ad-cab__empty"><p>' . esc_html( $text ) . '</p></div>';
 			return;
 		}
-		$days        = self::period();
-		$series      = HS_Ad_Slots_Stats::daily( $id, 2 * $days );
-		$current     = array_slice( $series, 0, $days );
-		$now         = HS_Ad_Slots_Stats::sum_days( $current );
-		$before      = HS_Ad_Slots_Stats::sum_days( array_slice( $series, $days ) );
+		$days    = self::period();
+		$series  = HS_Ad_Slots_Stats::daily( $id, 2 * $days );
+		$current = array_slice( $series, 0, $days );
+		$now     = HS_Ad_Slots_Stats::sum_days( $current );
+		$before  = HS_Ad_Slots_Stats::sum_days( array_slice( $series, $days ) );
 		self::periods( $slot, $days );
 		echo '<div class="hs-ad-cab__kpis">';
 		self::kpi( 'Показы', $now['views'], $before['views'], $days );
@@ -309,8 +309,17 @@ final class HS_Ad_Slots_Admin_Cabinet {
 	 */
 	public static function charts( array $days ): void {
 		$oldest_first = array_reverse( $days );
-		foreach ( array( 'views' => array( 'Показы по дням', 'показов' ), 'clicks' => array( 'Клики по дням', 'кликов' ) ) as $key => list( $title, $unit ) ) {
-			$values = array_map( static fn( array $day ): array => array( 'day' => $day['day'], 'value' => $day[ $key ] ), $oldest_first );
+		foreach ( array(
+			'views'  => array( 'Показы по дням', 'показов' ),
+			'clicks' => array( 'Клики по дням', 'кликов' ),
+		) as $key => list( $title, $unit ) ) {
+			$values = array_map(
+				static fn( array $day ): array => array(
+					'day'   => $day['day'],
+					'value' => $day[ $key ],
+				),
+				$oldest_first
+			);
 			echo HS_Ad_Slots_Admin_Chart::bars( $title, $values, $unit ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 		}
 		echo '<details class="hs-ad-edit__more"><summary>Таблица по дням</summary><table class="widefat striped hs-ad-slots-admin__days"><thead><tr><th scope="col">День</th><th scope="col" class="num">Показы</th><th scope="col" class="num">Клики</th><th scope="col" class="num">CTR</th></tr></thead><tbody>';

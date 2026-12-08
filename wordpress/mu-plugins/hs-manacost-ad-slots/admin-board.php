@@ -222,10 +222,10 @@ final class HS_Ad_Slots_Admin_Board {
 	 * @return list<array{slot: string, def: SlotDef, section: string, now: array{state: string, image: string, link: string, name: string}, creative: Creative|null, filter: string, counter: int, views: int, clicks: int, previous_views: int, previous_clicks: int, daily: list<array{day: string, views: int, clicks: int}>}>
 	 */
 	private static function rows( int $days ): array {
-		$saved  = HS_Ad_Slots_Model::store()['slots'];
-		$ids    = array_merge( array_column( $saved, 'id' ), array_values( HS_Ad_Slots_Partners::BUILTIN_IDS ) );
-		$daily  = HS_Ad_Slots_Stats::daily_many( $ids, 2 * $days );
-		$rows   = array();
+		$saved = HS_Ad_Slots_Model::store()['slots'];
+		$ids   = array_merge( array_column( $saved, 'id' ), array_values( HS_Ad_Slots_Partners::BUILTIN_IDS ) );
+		$daily = HS_Ad_Slots_Stats::daily_many( $ids, 2 * $days );
+		$rows  = array();
 		foreach ( HS_Ad_Slots_Catalog::all() as $slot => $def ) {
 			if ( ! $def['wired'] ) {
 				continue;
@@ -238,7 +238,7 @@ final class HS_Ad_Slots_Admin_Board {
 			$current  = array_slice( $series, 0, $days );
 			$numbers  = HS_Ad_Slots_Stats::sum_days( $current );
 			$previous = HS_Ad_Slots_Stats::sum_days( array_slice( $series, $days ) );
-			$rows[] = array(
+			$rows[]   = array(
 				'slot'            => $slot,
 				'def'             => $def,
 				'section'         => in_array( $slot, self::SLIDES, true ) ? 'header' : $def['group'],
@@ -259,7 +259,8 @@ final class HS_Ad_Slots_Admin_Board {
 	/**
 	 * Combine the per-place series for the overview trend and its data table.
 	 *
-	 * @param list<array{daily: list<array{day: string, views: int, clicks: int}>, ...}> $rows Place rows.
+	 * @param array $rows Place rows.
+	 * @phpstan-param list<array{daily: list<array{day: string, views: int, clicks: int}>, ...}> $rows
 	 * @return list<array{day: string, views: int, clicks: int}>
 	 */
 	private static function combined_daily( array $rows ): array {
@@ -271,7 +272,7 @@ final class HS_Ad_Slots_Admin_Board {
 					$combined[ $key ] = $day;
 					continue;
 				}
-				$combined[ $key ]['views'] += $day['views'];
+				$combined[ $key ]['views']  += $day['views'];
 				$combined[ $key ]['clicks'] += $day['clicks'];
 			}
 		}
@@ -324,7 +325,20 @@ final class HS_Ad_Slots_Admin_Board {
 		echo '<td>' . HS_Ad_Slots_Admin_Chart::sparkline( array_reverse( array_column( $row['daily'], 'views' ) ) ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
 		printf( '<td class="hs-ad-list__go"><a class="button" href="%s">%s</a>', esc_url( $url ), esc_html( 'empty' === $now['state'] ? 'Поставить рекламу' : 'Открыть' ) );
 		if ( $counted ) {
-			printf( '<a class="hs-ad-list__stats" href="%s" aria-label="%s">Статистика</a>', esc_url( HS_Ad_Slots_Admin::url( $row['slot'], '', array( 'tab' => 'stats', 'period' => (string) $days ) ) ), esc_attr( 'Статистика — ' . $title ) );
+			printf(
+				'<a class="hs-ad-list__stats" href="%s" aria-label="%s">Статистика</a>',
+				esc_url(
+					HS_Ad_Slots_Admin::url(
+						$row['slot'],
+						'',
+						array(
+							'tab'    => 'stats',
+							'period' => (string) $days,
+						)
+					)
+				),
+				esc_attr( 'Статистика — ' . $title )
+			);
 		}
 		echo '</td></tr>';
 	}
