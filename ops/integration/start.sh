@@ -6,6 +6,11 @@ RUNTIME_DIR="$ROOT_DIR/.artifacts/integration"
 SITE_DIR="$RUNTIME_DIR/site"
 ENV_FILE="$RUNTIME_DIR/runtime.env"
 COMPOSE_FILE="$ROOT_DIR/ops/integration/compose.yml"
+core_version=$(<"$ROOT_DIR/config/wordpress-core-version")
+if [[ ! "$core_version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+    echo "Expected a stable WordPress version in config/wordpress-core-version" >&2
+    exit 2
+fi
 # shellcheck source=ops/integration/scope.sh
 source "$ROOT_DIR/ops/integration/scope.sh"
 PROJECT_NAME=$(integration_project_name "$ROOT_DIR")
@@ -25,7 +30,7 @@ mkdir -p "$RUNTIME_DIR"
 rm -rf "$SITE_DIR"
 mkdir -p "$SITE_DIR/wp-content/mu-plugins" "$SITE_DIR/wp-content/plugins" "$SITE_DIR/wp-content/themes"
 
-wp core download --version=6.9.7 --skip-content --path="$SITE_DIR" --quiet
+wp core download --version="$core_version" --skip-content --path="$SITE_DIR" --quiet
 for plugin in classic-editor hs-manacost-inline-deck hs-parses-graphs-wp wp-kolodahearthstone-spoilers wp-manacost-decks_old; do
     cp -a "$ROOT_DIR/wordpress/plugins/$plugin" "$SITE_DIR/wp-content/plugins/$plugin"
 done
@@ -61,6 +66,7 @@ WP_TEST_ADMIN_USER=integration-admin
 WP_TEST_ADMIN_PASSWORD=$admin_password
 WP_TEST_PORT=${WP_TEST_PORT:-8888}
 WP_TEST_SITE_PATH=$SITE_DIR
+WP_TEST_CORE_VERSION=$core_version
 EOF
 chmod 600 "$ENV_FILE"
 

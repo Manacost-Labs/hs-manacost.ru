@@ -37,7 +37,8 @@ jobs:
       group: hs-manacost-staging
       cancel-in-progress: false
     runs-on: [self-hosted, linux, x64, hs-manacost-production]
-    timeout-minutes: 20
+    # Allow the fenced, full database restore rehearsal on a core release.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
         with:

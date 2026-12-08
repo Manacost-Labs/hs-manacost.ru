@@ -10,6 +10,24 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
+ * Prime the four sync flags together before their schedulers read them at init.
+ * Core also caches absent options, the usual state for enabled feeds.
+ */
+function hs_admin_load_trim_prime_sync_flags(): void {
+	if ( is_admin() && ! wp_doing_ajax() ) {
+		wp_prime_option_caches(
+			array(
+				'hs_arena_legendaries_disabled',
+				'hs_bg_games_disabled',
+				'hs_bg_timewarp_disabled',
+				'hs_bg_video_disabled',
+			)
+		);
+	}
+}
+add_action( 'init', 'hs_admin_load_trim_prime_sync_flags', 1 );
+
+/**
  * Remove a registered object callback without booting the owning plugin again.
  *
  * @param string $hook_name  WordPress hook name.
