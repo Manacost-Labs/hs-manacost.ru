@@ -1,0 +1,159 @@
+<?php
+// Site header markup without WordPress: only its boundaries are stubbed. `php tests/fixtures/site_header.php` checks
+// the markup and prints PASS; `--render <path>` prints the header for that request path (used for previews).
+define( 'ABSPATH', '/' );
+define( 'DAY_IN_SECONDS', 86400 );
+function is_admin() { return false; }
+function add_filter( $hook, $callback, $priority = 10, $args = 1 ) { $GLOBALS['filters'][ $hook ] = $callback; }
+function add_action( $hook, $callback, $priority = 10, $args = 1 ) { $GLOBALS['actions'][ $hook ] = $callback; }
+function get_option( $name, $default = false ) { return 'hs_manacost_site_header' === $name ? $GLOBALS['enabled'] : $default; }
+function esc_html( $v ) { return htmlspecialchars( (string) $v, ENT_QUOTES ); }
+function esc_attr( $v ) { return htmlspecialchars( (string) $v, ENT_QUOTES ); }
+function esc_url( $v ) { return htmlspecialchars( (string) $v, ENT_QUOTES ); }
+function sanitize_key( $v ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $v ) ); }
+function sanitize_text_field( $v ) { return trim( (string) $v ); }
+function wp_unslash( $v ) { return $v; }
+function wp_parse_url( $url, $part = -1 ) { return parse_url( $url, $part ); }
+function home_url( $path = '' ) { return 'https://hs-manacost.ru' . $path; }
+function get_bloginfo( $what ) { return 'Manacost'; }
+function wp_strip_all_tags( $v ) { return trim( strip_tags( (string) $v ) ); }
+function wp_html_excerpt( $v, $len, $more = '' ) { return $v; }
+function plugin_dir_url( $file ) { return 'https://hs-manacost.ru/wp-content/mu-plugins/'; }
+function is_singular( $type = '' ) { return false; }
+function hs_manacost_reader_page() { return 9; }
+#[AllowDynamicProperties]
+final class WP_Post {
+	public function __construct( array $data ) {
+		foreach ( $data as $key => $value ) {
+			$this->$key = $value;
+		}
+	}
+}
+// Newest article per category query: «slug,slug» => post id; an AND query is keyed «a+b».
+$GLOBALS['latest'] = array( 'polya-srazhenij' => 501, 'meta-game+polya-srazhenij' => 502 );
+function get_posts( $query ) {
+	$tax                  = $query['tax_query'];
+	$key                  = 'AND' === ( $tax['relation'] ?? '' ) ? $tax[0]['terms'][0] . '+' . $tax[1]['terms'][0] : implode( ',', $tax[0]['terms'] );
+	$GLOBALS['queries'][] = $query;
+	$id                   = $GLOBALS['latest'][ $key ] ?? 0;
+	return $id ? array( new WP_Post( array( 'ID' => $id, 'post_title' => 'Статья ' . $id . ' <b>&</b>' ) ) ) : array();
+}
+function get_permalink( $post ) { return 'https://hs-manacost.ru/p' . ( is_object( $post ) ? $post->ID : $post ) . '/'; }
+function get_the_title( $post ) { return $post->post_title; }
+function get_post_thumbnail_id( $post ) { return 77; }
+function wp_get_attachment_image_src( $id, $size ) {
+	return 'medium' === $size ? array( 'https://hs-manacost.ru/a-300x150.png', 300, 150, true ) : array( 'https://hs-manacost.ru/a-533x261.png', 533, 261, true );
+}
+function check( $ok, $message ) { if ( ! $ok ) { throw new RuntimeException( $message ); } }
+
+$GLOBALS['enabled'] = true;
+require dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-nav-menu.php';
+$GLOBALS['filters'] = array();
+require dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-site-header.php';
+
+$desktop = (object) array( 'theme_location' => 'header-menu', 'menu_class' => 'sf-menu' );
+$render  = static function ( string $path ) use ( $desktop ): string {
+	$_SERVER['REQUEST_URI'] = $path;
+	return (string) HS_Manacost_Site_Header::replace_menu( null, $desktop );
+};
+
+if ( 'render' === ltrim( $argv[1] ?? '', '-' ) ) {
+	echo $render( $argv[2] ?? '/' );
+	exit( 0 );
+}
+
+check( isset( $GLOBALS['filters']['pre_wp_nav_menu'] ), 'The header replaces the menu while the option is on' );
+$html = $render( '/battleground/heroes/' );
+$dom  = new DOMDocument();
+libxml_use_internal_errors( true );
+$dom->loadHTML( '<?xml encoding="utf-8"?>' . $html );
+$xp = new DOMXPath( $dom );
+
+// Every address of production's old «Шапка» menu (2026-12-12) is still reachable; «Реклама» moves to the footer.
+$old = array( '/', '/hearthstone-top-decks/', '/viprazdel/', '/category/novosti/', '/lenta-sajta-hearthstone/', '/category/polya-srazhenij/', '/category/polya-srazhenij/gajdy-geroi-polej-srazhenij/', '/category/polya-srazhenij/gajdy-po-strategijam-polej-srazhenij/', '/category/polya-srazhenij/gajdy-polja-srazhenij/', '/battleground/video/', '/battleground/heroes/', '/battleground/timewarp/', '/battleground/games/', '/battleground/seasons/', '/arena-decks/', '/arena/legendary-groups/', '/arena/class-tier-list/', '/category/gajdy-hearthstone/arena-hearthstone/', '/volnyj/', '/category/gajdy-hearthstone/', '/category/meta-game/', '/vs-radar/', '/expansions/', '/category/top-decks-article/', '/category/pot/', '/category/gajdy-hearthstone/new-player-hearthstone/', '/category/gajdy-hearthstone/deathknight-hearthstone/', '/category/gajdy-hearthstone/oxotnik-na-demonov/', '/category/gajdy-hearthstone/warrior-hearthstone/', '/category/gajdy-hearthstone/druid-hearthstone/', '/category/gajdy-hearthstone/zhrec/', '/category/gajdy-hearthstone/mage-hearthstone/', '/category/gajdy-hearthstone/hunter-hearthstone/', '/category/gajdy-hearthstone/paladin-hearthstone/', '/category/gajdy-hearthstone/rogue-hearthstone/', '/category/gajdy-hearthstone/shaman-hearthstone/', '/category/gajdy-hearthstone/lock-hearthstone/', '/category/gajdy-hearthstone/klassicheskij-rezhim/', '/category/gajdy-hearthstone/fun-kolodi/', '/category/gajdy-hearthstone/anti-guides/', '/category/naemniki/', '/category/blog/' );
+$hrefs = array();
+foreach ( $xp->query( '//a[@href]' ) as $a ) {
+	$hrefs[ (string) wp_parse_url( $a->getAttribute( 'href' ), PHP_URL_PATH ) ] = true;
+}
+$missing = array_values( array_filter( $old, static fn( $path ) => ! isset( $hrefs[ $path ] ) ) );
+check( ! $missing, 'Old menu addresses missing: ' . implode( ' ', $missing ) );
+check( 42 === count( $old ) && 44 === count( $old ) + 2, 'The list is the 44 addresses minus the duplicate «Колоды для Арены» and «Реклама»' );
+foreach ( array( 'death-knight', 'oxotnik-na-demonov', 'druid', 'oxotnik', 'mag', 'paladin', 'zhrec', 'razbojnik', 'shaman', 'chernoknizhnik', 'voin' ) as $slug ) {
+	check( isset( $hrefs[ '/hearthstone-top-decks/' . $slug . '/' ] ), 'Class deck list linked: ' . $slug );
+}
+
+// Desktop: five sections, each a link plus a separate button controlling a hidden dropdown.
+$sections = $xp->query( '//ul[@class="hs-hdr__sections"]/li' );
+check( 5 === $sections->length, 'Five sections' );
+$labels = array();
+foreach ( $sections as $li ) {
+	$label  = $xp->query( './a[contains(@class,"hs-hdr__label")]', $li )->item( 0 );
+	$caret  = $xp->query( './button[@class="hs-hdr__caret"]', $li )->item( 0 );
+	$dd     = $caret ? $dom->getElementById( $caret->getAttribute( 'aria-controls' ) ) : null;
+	$labels[] = $label ? trim( $label->textContent ) : '';
+	check( $label && '' !== $label->getAttribute( 'href' ), 'Section name is a link' );
+	check( $caret && 'false' === $caret->getAttribute( 'aria-expanded' ) && 'button' === $caret->getAttribute( 'type' ), 'Arrow is a collapsed button' );
+	check( $dd && $dd->hasAttribute( 'hidden' ) && 1 === $xp->query( './/*[@id="' . $dd->getAttribute( 'id' ) . '"]', $li )->length, 'Arrow controls the hidden dropdown of its section' );
+	check( str_contains( $caret->textContent, trim( $label->textContent ) ), 'Arrow has an accessible name with the section' );
+}
+check( array( 'Колоды', 'Поля сражений', 'Арена', 'Гайды', 'Новости' ) === $labels, 'Sections in the brief order: ' . implode( ', ', $labels ) );
+$ids = array();
+foreach ( $xp->query( '//*[@id]' ) as $el ) {
+	check( ! isset( $ids[ $el->getAttribute( 'id' ) ] ), 'Duplicate id ' . $el->getAttribute( 'id' ) );
+	$ids[ $el->getAttribute( 'id' ) ] = true;
+}
+foreach ( $xp->query( '//*[@aria-labelledby]' ) as $el ) {
+	check( isset( $ids[ $el->getAttribute( 'aria-labelledby' ) ] ), 'aria-labelledby points at an element' );
+}
+
+// Current section and page.
+$current = $xp->query( '//li[contains(@class,"hs-hdr__section") and contains(@class,"is-current")]' );
+check( 1 === $current->length && 'bg' === $current->item( 0 )->getAttribute( 'data-hs-section' ), 'The BG section is current on /battleground/heroes/' );
+check( $xp->query( '//a[@aria-current="page"][contains(@href,"/battleground/heroes/")]' )->length >= 2, 'The page link is marked current' );
+check( ! str_contains( $render( '/' ), 'is-current' ), 'Nothing is current on the home page' );
+check( str_contains( $render( '/category/gajdy-hearthstone/mage-hearthstone/' ), 'hs-hdr__section is-current" data-hs-section="guides"' ), 'A class guide belongs to «Гайды»' );
+
+// Cards: BG has its newest article, «Арена» none (no fresh article and no tool), escaped title, lazy picture.
+$bg = $dom->getElementById( 'hs-hdr-dd-bg' );
+check( str_contains( $dom->saveHTML( $bg ), 'Свежий разбор' ) && str_contains( $dom->saveHTML( $bg ), 'https://hs-manacost.ru/p501/' ), 'BG dropdown shows its newest article' );
+check( str_contains( $html, 'Статья 501 &amp;<' ) && ! str_contains( $html, '<b>&amp;</b>' ), 'Card title is plain escaped text' );
+check( ! str_contains( $dom->saveHTML( $dom->getElementById( 'hs-hdr-dd-arena' ) ), 'hs-hdr__card' ), 'No card without a fresh article' );
+check( str_contains( $html, 'href="https://hs-manacost.ru/p502/"' ), '«Мета БГ · VIP» leads to the newest BG meta report' );
+foreach ( $GLOBALS['queries'] as $q ) {
+	if ( isset( $q['date_query'] ) ) {
+		check( 1 === preg_match( '/^\d{4}-\d{2}-\d{2}$/', $q['date_query'][0]['after'] ), 'The freshness date is a whole day' );
+	}
+}
+$GLOBALS['latest'] = array();
+$fallback          = $render( '/' );
+check( str_contains( $fallback, 'hs-hdr__tiles--one' ) && str_contains( $fallback, 'href="https://hs-manacost.ru/category/meta-game/"' ), 'Without fresh articles BG shows its tool and the meta link falls back' );
+foreach ( $xp->query( '//img' ) as $img ) {
+	if ( ! str_contains( $img->getAttribute( 'class' ) . $img->parentNode->getAttribute( 'class' ), 'logo' ) ) {
+		check( 'lazy' === $img->getAttribute( 'loading' ) && $img->getAttribute( 'width' ) && $img->getAttribute( 'height' ), 'Dropdown pictures are lazy and sized' );
+	}
+}
+
+// Phone: «Меню» controls the hidden panel; every section has its own level with «Назад».
+$menu  = $xp->query( '//button[@class="hs-hdr__menu"]' )->item( 0 );
+$panel = $dom->getElementById( 'hs-hdr-panel' );
+check( $menu && 'hs-hdr-panel' === $menu->getAttribute( 'aria-controls' ) && $panel->hasAttribute( 'hidden' ), '«Меню» controls the hidden panel' );
+foreach ( $xp->query( '//button[contains(@class,"hs-hdr__next")]' ) as $next ) {
+	$level = $dom->getElementById( $next->getAttribute( 'aria-controls' ) );
+	check( $level && $level->hasAttribute( 'hidden' ) && 1 === $xp->query( './/button[@class="hs-hdr__back"]', $level )->length, 'Each section level is hidden and has «Назад»' );
+}
+check( 5 === $xp->query( '//button[contains(@class,"hs-hdr__next")]' )->length, 'Five section levels' );
+$quick = array();
+foreach ( $xp->query( '//ul[@class="hs-hdr__quick"]/li/a' ) as $a ) {
+	$quick[] = trim( $a->textContent );
+}
+check( array( 'Колоды', 'Сборки БГ', 'Герои БГ', 'Новости' ) === $quick, 'Phone second row: ' . implode( ', ', $quick ) );
+check( 2 === $xp->query( '//a[contains(@href,"/account/") or contains(@href,"/p9/")]' )->length, 'Cabinet on the desktop bar and in the phone panel' );
+check( 2 === $xp->query( '//a[@href="https://t.me/manacost_ru"][@rel="noopener"]' )->length, 'Telegram in the second row and in the panel' );
+check( ! str_contains( $html, 'Трекер' ), 'No tracker button before its release' );
+
+// Other menus are left alone; the phone sheet menu is dropped; off means untouched.
+check( null === HS_Manacost_Site_Header::replace_menu( null, (object) array( 'theme_location' => 'footer-menu', 'menu_class' => 'sf-menu' ) ), 'Footer menu untouched' );
+check( '' === HS_Manacost_Site_Header::replace_menu( null, (object) array( 'theme_location' => 'header-menu', 'menu_class' => 'td-mobile-main-menu' ) ), 'Old phone sheet menu dropped' );
+check( 'x' === HS_Manacost_Site_Header::replace_menu( 'x', $desktop ), 'Markup from an earlier filter wins' );
+
+echo "PASS\n";

@@ -1,0 +1,254 @@
+/*
+ * Site header behaviour, inlined at the top of <head>: every listener sits on the document, so a click works as soon
+ * as the header markup is parsed, before any deferred script.
+ *
+ * Desktop (≥1019px): the section name is a plain link; its arrow button opens the dropdown. A mouse opens it after a
+ * short rest on the item (passing over the bar opens nothing) and closes it shortly after leaving; once one dropdown
+ * is open, moving to the next section switches at once. A click on the arrow right after the pointer opened its dropdown
+ * keeps it open. Esc closes and returns focus to the arrow; a click outside
+ * or focus leaving the item closes it.
+ *
+ * Phone and tablet (<1019px): «Меню» opens the panel under the first row. A section opens its own level; «Назад»
+ * returns to the first level at the same scroll position and focus. Esc, a click outside or «Меню» again closes
+ * it (that tap follows no link under the shade) and focus returns to «Меню». While the panel is open the bar is never tucked away (header.js checks hs-hdr-open).
+ */
+(function (w, d) {
+	var OPEN_DELAY = 140, CLOSE_DELAY = 260, HOVER_GRACE = 600, timer = 0, rootScroll = 0, hoverOpened = 0;
+
+	function desktop() {
+		return w.matchMedia('(min-width: 1019px)').matches;
+	}
+
+	function header() {
+		return d.getElementById('hs-hdr');
+	}
+
+	// Desktop dropdowns.
+	function openItem() {
+		var nav = header();
+		return nav ? nav.querySelector('.hs-hdr__section.is-open') : null;
+	}
+
+	function setItem(li, open) {
+		var caret = li.querySelector('.hs-hdr__caret'), dd = li.querySelector('.hs-hdr__dd');
+		if (!caret || !dd) {
+			return;
+		}
+		li.classList.toggle('is-open', open);
+		caret.setAttribute('aria-expanded', open ? 'true' : 'false');
+		dd.hidden = !open;
+	}
+
+	function show(li) {
+		var current = openItem();
+		w.clearTimeout(timer);
+		if (current && current !== li) {
+			setItem(current, false);
+		}
+		setItem(li, true);
+	}
+
+	function hideOpen(focusCaret) {
+		var current = openItem();
+		w.clearTimeout(timer);
+		if (current) {
+			setItem(current, false);
+			if (focusCaret) {
+				current.querySelector('.hs-hdr__caret').focus();
+			}
+		}
+	}
+
+	d.addEventListener('pointerover', function (e) {
+		var li = e.target.closest && e.target.closest('.hs-hdr__section');
+		if ('mouse' !== e.pointerType || !desktop() || !li || li.contains(e.relatedTarget)) {
+			return;
+		}
+		w.clearTimeout(timer);
+		if (openItem()) {
+			show(li);
+			hoverOpened = Date.now();
+		} else {
+			timer = w.setTimeout(function () {
+				show(li);
+				hoverOpened = Date.now();
+			}, OPEN_DELAY);
+		}
+	});
+
+	d.addEventListener('pointerout', function (e) {
+		var li = e.target.closest && e.target.closest('.hs-hdr__section');
+		if ('mouse' !== e.pointerType || !desktop() || !li || li.contains(e.relatedTarget)) {
+			return;
+		}
+		w.clearTimeout(timer);
+		timer = w.setTimeout(function () {
+			if (li.classList.contains('is-open') && !li.contains(d.activeElement)) {
+				setItem(li, false);
+			}
+		}, CLOSE_DELAY);
+	});
+
+	d.addEventListener('focusout', function (e) {
+		var li = e.target.closest && e.target.closest('.hs-hdr__section.is-open');
+		if (li && e.relatedTarget && !li.contains(e.relatedTarget)) {
+			setItem(li, false);
+		}
+	});
+
+	// Phone panel.
+	function panel() {
+		return d.getElementById('hs-hdr-panel');
+	}
+
+	function level(name) {
+		var p = panel();
+		return p ? p.querySelector('[data-hs-level="' + name + '"]') : null;
+	}
+
+	function showLevel(name, focus) {
+		var p = panel();
+		p.querySelectorAll('[data-hs-level]').forEach(function (el) {
+			el.hidden = el.getAttribute('data-hs-level') !== name;
+		});
+		p.querySelectorAll('.hs-hdr__next').forEach(function (b) {
+			b.setAttribute('aria-expanded', b.getAttribute('data-hs-open') === name ? 'true' : 'false');
+		});
+		if (focus) {
+			focus.focus({ preventScroll: true });
+		}
+	}
+
+	function setPanel(open) {
+		var nav = header(), p = panel(), button = nav && nav.querySelector('.hs-hdr__menu');
+		if (!p || !button) {
+			return;
+		}
+		if (open) {
+			// The panel hangs from the first row; its height is whatever the window has left below it.
+			nav.style.setProperty('--hs-hdr-panel-top', Math.round(nav.querySelector('.hs-hdr__bar').getBoundingClientRect().bottom) + 'px');
+			showLevel('root');
+			p.scrollTop = 0;
+		}
+		p.hidden = !open;
+		button.setAttribute('aria-expanded', open ? 'true' : 'false');
+		d.documentElement.classList.toggle('hs-hdr-open', open);
+		d.body.classList.toggle('hs-hdr-open', open);
+		if (open) {
+			(p.querySelector('[data-hs-level="root"] a, [data-hs-level="root"] button') || p).focus({ preventScroll: true });
+		}
+	}
+
+	function panelOpen() {
+		var p = panel();
+		return !!p && !p.hidden;
+	}
+
+	d.addEventListener('click', function (e) {
+		var t = e.target, el;
+		if (!t.closest) {
+			return;
+		}
+		if ((el = t.closest('.hs-hdr__caret'))) {
+			e.preventDefault();
+			el = el.closest('.hs-hdr__section');
+			// The pointer on its way to the arrow has just opened the dropdown: the click confirms it, not closes it.
+			if (el.classList.contains('is-open') && e.detail && Date.now() - hoverOpened < HOVER_GRACE) {
+				return;
+			}
+			if (el.classList.contains('is-open')) {
+				setItem(el, false);
+			} else {
+				show(el);
+			}
+			return;
+		}
+		if ((el = t.closest('.hs-hdr__menu'))) {
+			e.preventDefault();
+			setPanel(!panelOpen());
+			return;
+		}
+		if ((el = t.closest('.hs-hdr__next'))) {
+			rootScroll = panel().scrollTop;
+			showLevel(el.getAttribute('data-hs-open'), level(el.getAttribute('data-hs-open')).querySelector('.hs-hdr__ltitle'));
+			panel().scrollTop = 0;
+			return;
+		}
+		if ((el = t.closest('.hs-hdr__back'))) {
+			var from = el.closest('[data-hs-level]').getAttribute('data-hs-level');
+			showLevel('root', panel().querySelector('[data-hs-open="' + from + '"]'));
+			panel().scrollTop = rootScroll;
+			return;
+		}
+		if ((el = t.closest('.hs-hdr__search'))) {
+			// The site search (hs-manacost-search) lives in the theme's own controls; they stay in the page, unseen.
+			el = d.getElementById(desktop() ? 'td-header-search-button' : 'td-header-search-button-mob');
+			if (el) {
+				e.preventDefault();
+				setPanel(false);
+				// After this click is over: the search script closes its box on any click outside it, this one included.
+				w.setTimeout(function () { el.click(); }, 0);
+			}
+			return;
+		}
+		if ((el = t.closest('.hs-hdr__scheme'))) {
+			// manacost-color-scheme owns the switch; its own button sits in the top strip.
+			el = d.querySelector('.hs-scheme-toggle--top, .hs-scheme-toggle--header');
+			if (el) {
+				w.setTimeout(function () { el.click(); }, 0);
+			}
+			return;
+		}
+		if (openItem() && !t.closest('.hs-hdr__section.is-open')) {
+			hideOpen(false);
+		}
+		// A tap on the shade around the open panel only closes it; the page under the shade is not followed.
+		if (panelOpen() && !t.closest('#hs-hdr-panel')) {
+			if (!t.closest('#hs-hdr')) {
+				e.preventDefault();
+			}
+			setPanel(false);
+		}
+	});
+
+	d.addEventListener('keydown', function (e) {
+		var button;
+		if ('Escape' !== e.key) {
+			return;
+		}
+		if (openItem()) {
+			hideOpen(true);
+		} else if (panelOpen()) {
+			setPanel(false);
+			button = header().querySelector('.hs-hdr__menu');
+			button.focus();
+		}
+	});
+
+	// Esc in the search box: the search script closes it and focuses the theme's hidden button, which cannot take focus.
+	// This capture listener runs before the search script's (this script is earlier in the page) and, once the search
+	// script is done, gives focus to the header's own search button.
+	d.addEventListener('keydown', function (e) {
+		var mine = d.querySelector('#hs-hdr .hs-hdr__search');
+		if ('Escape' === e.key && mine && e.target.closest && e.target.closest('.td-drop-down-search, .td-search-wrap-mob')) {
+			w.setTimeout(function () { mine.focus(); }, 0);
+		}
+	}, true);
+
+	w.addEventListener('resize', function () {
+		if (desktop() && panelOpen()) {
+			setPanel(false);
+		} else if (!desktop() && openItem()) {
+			hideOpen(false);
+		}
+	});
+
+	// Signed-in readers (hs-manacost-reader sets this non-secret hint) get a dot on the cabinet button.
+	d.addEventListener('DOMContentLoaded', function () {
+		if (-1 !== d.cookie.split('; ').indexOf('mc_reader_signed_in=1')) {
+			d.querySelectorAll('#hs-hdr .hs-hdr__account').forEach(function (a) {
+				a.classList.add('is-signed-in');
+			});
+		}
+	});
+}(window, document));

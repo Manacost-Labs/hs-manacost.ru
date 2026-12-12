@@ -1,0 +1,113 @@
+// New site header in a real browser on the integration WordPress: the old menu is replaced, the five dropdowns open
+// by button, keyboard and pointer rest, the phone panel walks its levels, the current section is marked and no width
+// from 320 to 1920 scrolls sideways. The integration theme is Newspaper's small fallback, so this checks behaviour;
+// the production look is checked on staging.
+import { chromium } from 'playwright';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
+
+const env = Object.fromEntries(readFileSync('.artifacts/integration/runtime.env', 'utf8').split('\n').filter(l => l.includes('=')).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+const base = `http://127.0.0.1:${env.WP_TEST_PORT}`;
+const fixture = JSON.parse(readFileSync('.artifacts/site-header/fixture.json', 'utf8'));
+const shots = '.artifacts/site-header/screenshots';
+mkdirSync(shots, { recursive: true });
+const report = { errors: [], checks: [] };
+const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
+
+const browser = await chromium.launch({ headless: true });
+async function open(url, width, height, mobile = false) {
+	const context = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
+	const page = await context.newPage();
+	page.on('pageerror', e => report.errors.push(`${width}: ${e.message}`));
+	const response = await page.goto(url);
+	check(response.status() === 200, `${url} answers 200 at ${width}px`);
+	return { context, page };
+}
+const states = page => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.hs-hdr__section')].map(li => [li.dataset.hsSection, li.querySelector('.hs-hdr__caret').getAttribute('aria-expanded') === 'true' && !li.querySelector('.hs-hdr__dd').hidden])));
+const openOnes = async page => Object.entries(await states(page)).filter(([, v]) => v).map(([k]) => k).join(',');
+
+// Desktop.
+let { context, page } = await open(`${base}/`, 1440, 900);
+check(await page.locator('body.hs-hdr2').count() === 1, 'Body carries hs-hdr2');
+check(await page.locator('#td-header-menu #hs-hdr').count() === 1, 'The header sits in the theme bar');
+check(await page.locator('ul.sf-menu, ul.td-mobile-main-menu').count() === 0, 'The old desktop and phone menus are gone');
+check(await page.locator('link#hs-manacost-site-header-css[data-no-minify]').count() === 1, 'Header stylesheet is enqueued, kept out of minification');
+check(/site-header\.css\?ver=0\.1\.0-[0-9a-f]{8}$/.test(await page.locator('link#hs-manacost-site-header-css').getAttribute('href')), 'Stylesheet version follows its content');
+check(await page.locator('head script#hs-site-header').count() === 1, 'Header script is inlined in <head>');
+check(await page.locator('.hs-hdr__section').count() === 5, 'Five sections');
+check(!(await page.content()).includes('Трекер'), 'No tracker button');
+const hrefs = await page.locator('#hs-hdr a[href]').evaluateAll(as => as.map(a => a.getAttribute('href')));
+check(hrefs.every(h => h.startsWith(base + '/') || h.startsWith('https://t.me/')), 'Every link is a real address on this host or Telegram');
+check(await openOnes(page) === '', 'All dropdowns start closed');
+
+await page.click('[data-hs-section="bg"] .hs-hdr__caret');
+check(await openOnes(page) === 'bg', 'The arrow opens its dropdown');
+const card = page.locator('#hs-hdr-dd-bg .hs-hdr__card');
+check(await card.count() === 1 && (await card.textContent()).includes('Свежий разбор для шапки'), 'BG dropdown shows the fresh article');
+check(await page.locator('#hs-hdr-dd-bg .hs-hdr__tile img[loading="lazy"]').count() === 4, 'Four tiles with lazy pictures');
+await page.screenshot({ path: `${shots}/desktop-bg.png` });
+await page.click('[data-hs-section="bg"] .hs-hdr__caret');
+check(await openOnes(page) === '', 'The arrow closes it again');
+
+await page.locator('[data-hs-section="guides"] .hs-hdr__label').focus();
+await page.keyboard.press('Tab');
+check(await page.evaluate(() => document.activeElement.getAttribute('aria-controls')) === 'hs-hdr-dd-guides', 'Tab moves from the name to its arrow');
+check(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle) === 'solid', 'The focused arrow shows a focus ring');
+await page.keyboard.press('Enter');
+check(await openOnes(page) === 'guides', 'Enter opens the dropdown');
+await page.keyboard.press('Tab');
+check(await page.evaluate(() => !!document.activeElement.closest('#hs-hdr-dd-guides')), 'Tab walks into the open dropdown');
+await page.keyboard.press('Escape');
+check(await openOnes(page) === '' && await page.evaluate(() => document.activeElement.getAttribute('aria-controls')) === 'hs-hdr-dd-guides', 'Esc closes and returns focus to the arrow');
+
+const label = await page.locator('[data-hs-section="arena"] .hs-hdr__label').boundingBox();
+await page.mouse.move(5, label.y + 10);
+await page.mouse.move(1400, label.y + 10, { steps: 6 });
+check(await openOnes(page) === '', 'Passing the pointer along the bar opens nothing');
+await page.mouse.move(label.x + 10, label.y + 10);
+await page.waitForTimeout(400);
+check(await openOnes(page) === 'arena', 'Resting on a section opens it');
+await page.click('[data-hs-section="arena"] .hs-hdr__caret');
+check(await openOnes(page) === 'arena', 'A click on the arrow right after it opened keeps it open');
+await page.mouse.click(5, 880);
+check(await openOnes(page) === '', 'A click outside closes it');
+await context.close();
+
+// Current section on an article of a BG category.
+({ context, page } = await open(fixture.url, 1440, 900));
+check(await page.locator('.hs-hdr__section.is-current').evaluateAll(li => li.map(l => l.dataset.hsSection).join()) === 'bg', 'An article of «Поля сражений» marks that section');
+await context.close();
+
+// Phone.
+({ context, page } = await open(`${base}/`, 390, 844, true));
+check(await page.locator('.hs-hdr__quick a').evaluateAll(as => as.every(a => a.getBoundingClientRect().right <= innerWidth)), 'All four quick links are in view');
+await page.click('.hs-hdr__menu');
+check(await page.locator('.hs-hdr__menu').getAttribute('aria-expanded') === 'true' && await page.locator('#hs-hdr-panel').isVisible(), '«Меню» opens the panel');
+check(await page.evaluate(() => document.documentElement.classList.contains('hs-hdr-open')), 'The page behind is locked');
+await page.screenshot({ path: `${shots}/phone-panel.png` });
+await page.click('[data-hs-open="bg"]');
+check(await page.locator('#hs-hdr-lv-bg').isVisible() && await page.locator('[data-hs-level="root"]').isHidden(), 'A section opens its own level');
+check(await page.evaluate(() => document.activeElement.classList.contains('hs-hdr__ltitle')), 'Focus moves to the level title');
+await page.screenshot({ path: `${shots}/phone-bg.png` });
+await page.click('#hs-hdr-lv-bg .hs-hdr__back');
+check(await page.evaluate(() => document.activeElement.getAttribute('data-hs-open')) === 'bg', '«Назад» returns to the first level, focus on the section');
+await page.keyboard.press('Escape');
+check(await page.locator('#hs-hdr-panel').isHidden() && await page.evaluate(() => document.activeElement.classList.contains('hs-hdr__menu')), 'Esc closes the panel, focus on «Меню»');
+await page.click('.hs-hdr__menu');
+const before = page.url();
+await page.mouse.click(200, 820);
+check(await page.locator('#hs-hdr-panel').isHidden() && page.url() === before, 'A tap on the shade closes the panel without following a link');
+await context.close();
+
+// No sideways scroll at the brief's widths.
+for (const [w, h, m] of [[320, 640, true], [390, 844, true], [768, 1024, true], [1024, 768, false], [1440, 900, false], [1920, 1080, false]]) {
+	({ context, page } = await open(`${base}/`, w, h, m));
+	check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `No horizontal scroll at ${w}px`);
+	await page.screenshot({ path: `${shots}/closed-${w}.png` });
+	await context.close();
+}
+
+check(report.errors.length === 0, 'No page errors: ' + report.errors.join(' | '));
+await browser.close();
+writeFileSync('.artifacts/site-header/report.json', JSON.stringify(report, null, 2));
+console.log(`site-header browser: PASS (${report.checks.length} checks)`);

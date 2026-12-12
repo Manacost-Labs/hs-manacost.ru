@@ -1,0 +1,159 @@
+<?php
+/**
+ * Plugin Name: HS Manacost Site Header
+ * Description: The new header bar (five sections, second row, phone panel) drawn from one navigation tree; off until the option is set.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+require_once __DIR__ . '/hs-manacost-site-header/class-render.php';
+
+/**
+ * Replaces the theme's menu bar with the new header when `hs_manacost_site_header` is on.
+ *
+ * The theme still draws its top strip, logo row and banner; only the «Шапка» menu inside its bar is swapped through
+ * `pre_wp_nav_menu`, so turning the option off brings the old menu back unchanged (the menu itself is never edited).
+ * The bar keeps the theme's sticky behaviour on phones; hs-manacost-nav-menu/header.js tucks it away on scroll.
+ */
+final class HS_Manacost_Site_Header {
+
+	public const VERSION  = '0.1.0';
+	public const OPTION   = 'hs_manacost_site_header';
+	private const HANDLE  = 'hs-manacost-site-header';
+	private const MENU    = 'header-menu';
+	private const DESKTOP = 'sf-menu';
+	private const MOBILE  = 'td-mobile-main-menu';
+
+	/** Hook registration; public pages only and only while the option is on. */
+	public static function register(): void {
+		if ( is_admin() || ! self::enabled() ) {
+			return;
+		}
+		add_filter( 'pre_wp_nav_menu', array( self::class, 'replace_menu' ), 10, 2 );
+		add_filter( 'body_class', array( self::class, 'body_class' ) );
+		add_action( 'wp_enqueue_scripts', array( self::class, 'assets' ) );
+		add_action( 'wp_head', array( self::class, 'head_script' ), 2 );
+		add_filter( 'style_loader_tag', array( self::class, 'skip_minify' ), 10, 2 );
+		add_filter( 'perfmatters_minify_css_exclusions', array( self::class, 'perfmatters_exclusions' ) );
+	}
+
+	/** Whether the new header is switched on (constant first, so a server can force it either way). */
+	public static function enabled(): bool {
+		if ( defined( 'HS_MANACOST_SITE_HEADER' ) ) {
+			return (bool) constant( 'HS_MANACOST_SITE_HEADER' );
+		}
+		return (bool) get_option( self::OPTION, false );
+	}
+
+	/**
+	 * The theme's bar menu becomes the new header; its phone sheet menu is not needed any more.
+	 *
+	 * @param mixed $output Null, or markup from an earlier filter.
+	 * @param mixed $args   wp_nav_menu() arguments.
+	 * @return mixed
+	 */
+	public static function replace_menu( $output, $args ) {
+		if ( null !== $output || ! is_object( $args ) || self::MENU !== ( $args->theme_location ?? '' ) ) {
+			return $output;
+		}
+		$classes = preg_split( '/\s+/', trim( (string) ( $args->menu_class ?? '' ) ) );
+		$classes = is_array( $classes ) ? $classes : array();
+		if ( in_array( self::DESKTOP, $classes, true ) ) {
+			return HS_Manacost_Site_Header_Render::header( self::tree(), self::current_paths() );
+		}
+		return in_array( self::MOBILE, $classes, true ) ? '' : $output;
+	}
+
+	/**
+	 * The navigation tree (tree.php).
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function tree(): array {
+		$tree = require __DIR__ . '/hs-manacost-site-header/tree.php';
+		return is_array( $tree ) ? $tree : array();
+	}
+
+	/**
+	 * Paths that mark the current section: the request path and, on an article, its categories with their parents.
+	 *
+	 * @return array<int, string>
+	 */
+	public static function current_paths(): array {
+		$uri   = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['REQUEST_URI'] ) ) : '/';
+		$path  = (string) wp_parse_url( $uri, PHP_URL_PATH );
+		$paths = array( '' === $path ? '/' : rawurldecode( $path ) );
+		if ( function_exists( 'is_singular' ) && is_singular( 'post' ) ) {
+			foreach ( get_the_category( (int) get_queried_object_id() ) as $term ) {
+				foreach ( array_merge( array( (int) $term->term_id ), get_ancestors( (int) $term->term_id, 'category', 'taxonomy' ) ) as $id ) {
+					$link = get_term_link( (int) $id, 'category' );
+					if ( is_string( $link ) ) {
+						$paths[] = rawurldecode( (string) wp_parse_url( $link, PHP_URL_PATH ) );
+					}
+				}
+			}
+		}
+		return array_values( array_unique( $paths ) );
+	}
+
+	/**
+	 * Marks pages that carry the new header, so the stylesheet can neutralise the theme's bar furniture.
+	 *
+	 * @param array<int, string> $classes Body classes.
+	 * @return array<int, string>
+	 */
+	public static function body_class( array $classes ): array {
+		$classes[] = 'hs-hdr2';
+		return $classes;
+	}
+
+	/** Header stylesheet, kept as its own file (its dropdown rules only match on interaction). */
+	public static function assets(): void {
+		wp_enqueue_style( self::HANDLE, plugin_dir_url( __FILE__ ) . 'hs-manacost-site-header/site-header.css', array( 'hs-manacost-nav-menu' ), self::asset_version( 'site-header.css' ) );
+	}
+
+	/**
+	 * Header behaviour (site-header.js), inlined in <head> like the old header's script: the menu must answer a tap
+	 * before any deferred script has run. It listens on the document, so it needs no markup to exist yet.
+	 */
+	public static function head_script(): void {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a bundled local script.
+		$js = (string) file_get_contents( __DIR__ . '/hs-manacost-site-header/site-header.js' );
+		echo '<script id="hs-site-header">' . trim( (string) preg_replace( '#^/\*.*?\*/#s', '', $js ) ) . "</script>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static file from this plugin.
+	}
+
+	/**
+	 * Version that follows the file content (static files are cached for a year).
+	 *
+	 * @param string $file File name in hs-manacost-site-header/.
+	 */
+	public static function asset_version( string $file ): string {
+		$hash = hash_file( 'crc32b', __DIR__ . '/hs-manacost-site-header/' . $file );
+		return self::VERSION . ( false === $hash ? '' : '-' . $hash );
+	}
+
+	/**
+	 * Keeps the versioned stylesheet out of combined CSS.
+	 *
+	 * @param string $html   Stylesheet tag.
+	 * @param string $handle Stylesheet handle.
+	 */
+	public static function skip_minify( string $html, string $handle ): string {
+		return self::HANDLE === $handle ? str_replace( '<link ', '<link data-no-minify="1" ', $html ) : $html;
+	}
+
+	/**
+	 * Perfmatters must not strip the dropdown rules as unused.
+	 *
+	 * @param array<int, string> $exclusions Existing exclusions.
+	 * @return array<int, string>
+	 */
+	public static function perfmatters_exclusions( array $exclusions ): array {
+		$exclusions[] = 'hs-manacost-site-header/site-header.css';
+		return array_values( array_unique( $exclusions ) );
+	}
+}
+
+HS_Manacost_Site_Header::register();

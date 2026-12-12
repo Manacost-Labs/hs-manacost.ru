@@ -1,0 +1,449 @@
+<?php
+/**
+ * Markup of the new site header, built from tree.php. Desktop bar, second row, phone quick links and the phone
+ * panel all come from the same tree; CSS shows the right parts per width.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/** Builds the header HTML. Everything visible is escaped here; the tree holds plain text and site paths. */
+final class HS_Manacost_Site_Header_Render {
+
+	/** A «fresh» article for a dropdown card is at most this old; older means the card shows its tool instead. */
+	private const FRESH_DAYS = 30;
+
+	/** Picture sizes of hs-manacost-nav-menu/tiles/ (width, height). */
+	private const TILE_SIZE = array( 480, 210 );
+
+	/** Inline icons the shared icon set (hs-nav-ico) has no shape for. */
+	private const SVG = array(
+		'chevron' => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+		'next'    => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+		'back'    => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+		'arrow'   => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+		'burger'  => '<svg class="hs-hdr__burger" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+		'close'   => '<svg class="hs-hdr__close" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+		'moon'    => '<svg class="hs-scheme-toggle__moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.4 14.6A8.5 8.5 0 0 1 9.4 3.6a.6.6 0 0 0-.8-.7 9.7 9.7 0 1 0 12.5 12.5.6.6 0 0 0-.7-.8Z"/></svg>',
+		'sun'     => '<svg class="hs-scheme-toggle__sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2v2.2M12 19.8V22M2 12h2.2M19.8 12H22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>',
+		'send'    => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 4 3 11l6 2.5M21 4l-4 16-8-6.5M21 4 9 13.5V19l3-3.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+	);
+
+	/**
+	 * Whole header.
+	 *
+	 * @param array<string, mixed> $tree  Navigation tree.
+	 * @param array<int, string>   $paths Current paths (HS_Manacost_Site_Header::current_paths()).
+	 */
+	public static function header( array $tree, array $paths ): string {
+		$sections = array_values( array_filter( (array) ( $tree['sections'] ?? array() ), 'is_array' ) );
+		$current  = self::current_section( $sections, $paths );
+		$here     = $paths[0] ?? '';
+		$vip      = (array) ( $tree['vip'] ?? array() );
+		$html     = '<nav class="hs-hdr" id="hs-hdr" aria-label="Основное меню">'
+			. '<div class="hs-hdr__bar">'
+			. '<button type="button" class="hs-hdr__menu" aria-expanded="false" aria-controls="hs-hdr-panel">' . self::SVG['burger'] . self::SVG['close'] . '<span>Меню</span></button>'
+			. '<a class="hs-hdr__home" href="' . esc_url( home_url( '/' ) ) . '" aria-label="Главная"><span class="hs-nav-ico hs-nav-ico--home" aria-hidden="true"></span></a>'
+			. self::logo()
+			. '<ul class="hs-hdr__sections">';
+		foreach ( $sections as $section ) {
+			$html .= self::section( $section, ( $section['id'] ?? null ) === $current, $here );
+		}
+		$html .= '</ul><div class="hs-hdr__tools">'
+			. ( $vip ? '<a class="hs-hdr__vip" href="' . esc_url( self::url( (string) $vip['url'] ) ) . '"><span class="hs-nav-ico hs-nav-ico--crown" aria-hidden="true"></span>' . esc_html( (string) $vip['label'] ) . '</a>' : '' )
+			. '<button type="button" class="hs-hdr__tool hs-hdr__scheme hs-scheme-toggle" aria-pressed="false" aria-label="Включить тёмную тему">' . self::SVG['moon'] . self::SVG['sun'] . '</button>'
+			. '<button type="button" class="hs-hdr__tool hs-hdr__search" aria-label="Поиск по сайту"><span class="hs-nav-ico hs-nav-ico--search" aria-hidden="true"></span></button>'
+			. self::account( 'hs-hdr__tool hs-hdr__account', '' )
+			. '</div></div>'
+			. self::second_row( $tree, $here )
+			. self::quick( (array) ( $tree['quick'] ?? array() ), $here )
+			. self::panel( $tree, $sections, $current, $here )
+			. '</nav>';
+		return $html;
+	}
+
+	/**
+	 * Id of the section that owns the page: the longest of its addresses that starts one of the current paths.
+	 *
+	 * @param array<int, array<string, mixed>> $sections Sections.
+	 * @param array<int, string>               $paths    Current paths.
+	 */
+	public static function current_section( array $sections, array $paths ): ?string {
+		$best   = null;
+		$length = 0;
+		foreach ( $sections as $section ) {
+			foreach ( self::section_paths( $section ) as $path ) {
+				foreach ( $paths as $current ) {
+					if ( '/' !== $path && strlen( $path ) > $length && str_starts_with( $current, $path ) ) {
+						$best   = (string) ( $section['id'] ?? '' );
+						$length = strlen( $path );
+					}
+				}
+			}
+		}
+		return $best;
+	}
+
+	/**
+	 * Site paths of a section's own link and every link in its dropdown.
+	 *
+	 * @param array<string, mixed> $section Section.
+	 * @return array<int, string>
+	 */
+	private static function section_paths( array $section ): array {
+		$paths = array( (string) ( $section['url'] ?? '' ) );
+		foreach ( (array) ( $section['groups'] ?? array() ) as $group ) {
+			foreach ( (array) ( $group['items'] ?? array() ) as $item ) {
+				if ( empty( $item['dynamic'] ) ) {
+					$paths[] = (string) ( $item['url'] ?? '' );
+				}
+			}
+		}
+		return array_values( array_filter( $paths, static fn( $path ) => str_starts_with( $path, '/' ) ) );
+	}
+
+	/**
+	 * One desktop section: the label link, a separate button for the dropdown and the dropdown itself.
+	 *
+	 * @param array<string, mixed> $section Section.
+	 * @param bool                 $current Whether the page belongs to it.
+	 * @param string               $here    Request path.
+	 */
+	private static function section( array $section, bool $current, string $here ): string {
+		$id    = sanitize_key( (string) ( $section['id'] ?? '' ) );
+		$label = (string) ( $section['label'] ?? '' );
+		$html  = '<li class="hs-hdr__section' . ( $current ? ' is-current' : '' ) . '" data-hs-section="' . esc_attr( $id ) . '">'
+			. self::link( 'hs-hdr__label', (string) ( $section['url'] ?? '' ), esc_html( $label ), $here )
+			. '<button type="button" class="hs-hdr__caret" aria-expanded="false" aria-controls="hs-hdr-dd-' . esc_attr( $id ) . '">'
+			. '<span class="screen-reader-text">Подменю «' . esc_html( $label ) . '»</span>' . self::SVG['chevron'] . '</button>'
+			. '<div class="hs-hdr__dd" id="hs-hdr-dd-' . esc_attr( $id ) . '" hidden><div class="hs-hdr__cols">';
+		foreach ( (array) ( $section['groups'] ?? array() ) as $index => $group ) {
+			$html .= self::group( (array) $group, $id . '-' . (int) $index, $here, 'dd' );
+		}
+		$html .= self::card( (array) ( $section['card'] ?? array() ) ) . '</div>';
+		$more  = (array) ( $section['more'] ?? array() );
+		if ( $more ) {
+			$html .= '<a class="hs-hdr__more" href="' . esc_url( self::url( (string) $more['url'] ) ) . '">' . esc_html( (string) $more['label'] ) . self::SVG['arrow'] . '</a>';
+		}
+		return $html . '</div></li>';
+	}
+
+	/**
+	 * A titled group of links: list rows, picture tiles or class crests.
+	 *
+	 * @param array<string, mixed> $group Group.
+	 * @param string               $key   Unique id part.
+	 * @param string               $here  Request path.
+	 * @param string               $where `dd` (desktop dropdown) or `pn` (phone panel).
+	 */
+	private static function group( array $group, string $key, string $here, string $where ): string {
+		$layout = in_array( $group['layout'] ?? '', array( 'list', 'tiles', 'classes' ), true ) ? (string) $group['layout'] : 'list';
+		$title  = (string) ( $group['title'] ?? '' );
+		$id     = 'hs-hdr-' . $where . '-' . sanitize_key( $key );
+		$html   = '<div class="hs-hdr__group hs-hdr__group--' . $layout . '">';
+		if ( '' !== $title ) {
+			$html .= '<p class="hs-hdr__gtitle" id="' . esc_attr( $id ) . '">' . esc_html( $title ) . '</p>';
+		}
+		$html .= '<ul class="hs-hdr__' . $layout . '"' . ( '' !== $title ? ' aria-labelledby="' . esc_attr( $id ) . '"' : '' ) . '>';
+		foreach ( (array) ( $group['items'] ?? array() ) as $item ) {
+			$html .= '<li>' . self::item( (array) $item, $layout, $here ) . '</li>';
+		}
+		return $html . '</ul></div>';
+	}
+
+	/**
+	 * One link of a group.
+	 *
+	 * @param array<string, mixed> $item   Item.
+	 * @param string               $layout Group layout.
+	 * @param string               $here   Request path.
+	 */
+	private static function item( array $item, string $layout, string $here ): string {
+		$url   = 'bg-meta' === ( $item['dynamic'] ?? '' ) ? self::bg_meta_url( (string) $item['url'] ) : (string) ( $item['url'] ?? '' );
+		$text  = '<span class="hs-hdr__text">' . esc_html( (string) ( $item['label'] ?? '' ) ) . '</span>';
+		$class = 'hs-hdr__link' . ( empty( $item['vip'] ) ? '' : ' hs-hdr__link--vip' );
+		if ( 'tiles' === $layout ) {
+			return self::link( 'hs-hdr__tile', $url, self::tile_art( (string) ( $item['art'] ?? '' ) ) . $text, $here );
+		}
+		return self::link( $class, $url, self::icon( (string) ( $item['icon'] ?? '' ) ) . $text, $here );
+	}
+
+	/**
+	 * Dropdown card: the newest article of the section, or its tool when nothing is fresh.
+	 *
+	 * @param array<string, mixed> $card Card settings.
+	 */
+	private static function card( array $card ): string {
+		if ( ! $card ) {
+			return '';
+		}
+		$post = self::latest_post( (array) ( $card['categories'] ?? array() ) );
+		$tool = (array) ( $card['tool'] ?? array() );
+		$head = '<div class="hs-hdr__group hs-hdr__group--card"><p class="hs-hdr__gtitle">' . esc_html( (string) ( $card['title'] ?? '' ) ) . '</p>';
+		if ( $post ) {
+			return $head . '<a class="hs-hdr__card" href="' . esc_url( (string) get_permalink( $post ) ) . '">'
+				. '<span class="hs-hdr__card-media">' . self::picture( (int) get_post_thumbnail_id( $post ) ) . '</span>'
+				. '<span class="hs-hdr__card-title">' . esc_html( wp_strip_all_tags( get_the_title( $post ) ) ) . '</span></a></div>';
+		}
+		if ( $tool ) {
+			return $head . '<ul class="hs-hdr__tiles hs-hdr__tiles--one"><li>' . self::item( $tool, 'tiles', '' ) . '</li></ul></div>';
+		}
+		return '';
+	}
+
+	/**
+	 * Desktop second row: a few direct links and Telegram.
+	 *
+	 * @param array<string, mixed> $tree Navigation tree.
+	 * @param string               $here Request path.
+	 */
+	private static function second_row( array $tree, string $here ): string {
+		$html = '<div class="hs-hdr__row2"><ul class="hs-hdr__secondary">';
+		foreach ( (array) ( $tree['secondary'] ?? array() ) as $item ) {
+			$html .= '<li>' . self::link( 'hs-hdr__link', (string) $item['url'], self::icon( (string) ( $item['icon'] ?? '' ) ) . '<span class="hs-hdr__text">' . esc_html( (string) $item['label'] ) . '</span>', $here ) . '</li>';
+		}
+		return $html . '</ul>' . self::telegram( (array) ( $tree['telegram'] ?? array() ), 'hs-hdr__tg' ) . '</div>';
+	}
+
+	/**
+	 * Phone second row: four links always in view.
+	 *
+	 * @param array<int, array<string, string>> $items Links.
+	 * @param string                            $here  Request path.
+	 */
+	private static function quick( array $items, string $here ): string {
+		$html = '<ul class="hs-hdr__quick">';
+		foreach ( $items as $item ) {
+			$html .= '<li>' . self::link( 'hs-hdr__qlink', (string) $item['url'], esc_html( (string) $item['label'] ), $here ) . '</li>';
+		}
+		return $html . '</ul>';
+	}
+
+	/**
+	 * Phone panel: the first level and one hidden level per section, with «Назад» back to the first.
+	 *
+	 * @param array<string, mixed>             $tree     Navigation tree.
+	 * @param array<int, array<string, mixed>> $sections Sections.
+	 * @param string|null                      $current  Current section id.
+	 * @param string                           $here     Request path.
+	 */
+	private static function panel( array $tree, array $sections, ?string $current, string $here ): string {
+		$by_id = array();
+		foreach ( $sections as $section ) {
+			$by_id[ (string) $section['id'] ] = $section;
+		}
+		$root   = '<div class="hs-hdr__level" data-hs-level="root"><ul class="hs-hdr__plist">';
+		$levels = '';
+		foreach ( (array) ( $tree['panel'] ?? array() ) as $entry ) {
+			if ( is_array( $entry ) ) {
+				$root .= '<li>' . self::link( 'hs-hdr__prow', (string) $entry['url'], self::icon( (string) ( $entry['icon'] ?? '' ) ) . '<span class="hs-hdr__text">' . esc_html( (string) $entry['label'] ) . '</span>', $here ) . '</li>';
+				continue;
+			}
+			$section = $by_id[ (string) $entry ] ?? null;
+			if ( ! $section ) {
+				continue;
+			}
+			$id      = sanitize_key( (string) $section['id'] );
+			$label   = (string) ( $section['mobile'] ?? $section['label'] );
+			$root   .= '<li><button type="button" class="hs-hdr__prow hs-hdr__next' . ( $current === $section['id'] ? ' is-current' : '' ) . '" data-hs-open="' . esc_attr( $id ) . '" aria-controls="hs-hdr-lv-' . esc_attr( $id ) . '" aria-expanded="false">'
+				. self::icon( (string) ( $section['icon'] ?? '' ) ) . '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>' . self::SVG['next'] . '</button></li>';
+			$levels .= self::level( $section, $id, $label, $here );
+		}
+		$root .= '</ul><div class="hs-hdr__pfoot">' . self::account( 'hs-hdr__pfoot-link', 'Кабинет' ) . self::telegram( (array) ( $tree['telegram'] ?? array() ), 'hs-hdr__pfoot-link' ) . '</div></div>';
+		return '<div class="hs-hdr__panel" id="hs-hdr-panel" role="region" aria-label="Разделы сайта" hidden>' . $root . $levels . '</div>';
+	}
+
+	/**
+	 * Second level of the phone panel for one section.
+	 *
+	 * @param array<string, mixed> $section Section.
+	 * @param string               $id      Sanitized id.
+	 * @param string               $label   Panel label.
+	 * @param string               $here    Request path.
+	 */
+	private static function level( array $section, string $id, string $label, string $here ): string {
+		$html = '<div class="hs-hdr__level" id="hs-hdr-lv-' . esc_attr( $id ) . '" data-hs-level="' . esc_attr( $id ) . '" hidden>'
+			. '<div class="hs-hdr__lhead"><button type="button" class="hs-hdr__back" aria-label="Назад к разделам">' . self::SVG['back'] . '</button>'
+			. '<p class="hs-hdr__ltitle" tabindex="-1">' . esc_html( $label ) . '</p></div>';
+		foreach ( (array) ( $section['groups'] ?? array() ) as $index => $group ) {
+			$html .= self::group( (array) $group, $id . '-' . (int) $index, $here, 'pn' );
+		}
+		$more  = (array) ( $section['more'] ?? array() );
+		$html .= $more ? '<a class="hs-hdr__prow hs-hdr__pmore" href="' . esc_url( self::url( (string) $more['url'] ) ) . '"><span class="hs-nav-ico hs-nav-ico--grid" aria-hidden="true"></span><span class="hs-hdr__text">' . esc_html( (string) $more['label'] ) . '</span>' . self::SVG['next'] . '</a>' : '';
+		return $html . '</div>';
+	}
+
+	/**
+	 * A link to a site path or an absolute address; the current page gets aria-current.
+	 *
+	 * @param string $classes Class attribute.
+	 * @param string $url   Site path or absolute URL.
+	 * @param string $inner Escaped inner HTML.
+	 * @param string $here  Request path.
+	 */
+	private static function link( string $classes, string $url, string $inner, string $here ): string {
+		$current = '' !== $here && str_starts_with( $url, '/' ) && rawurldecode( $url ) === $here;
+		return '<a class="' . esc_attr( $classes ) . '" href="' . esc_url( self::url( $url ) ) . '"' . ( $current ? ' aria-current="page"' : '' ) . '>' . $inner . '</a>';
+	}
+
+	/**
+	 * Absolute address of a site path (the mirror and staging keep their own host).
+	 *
+	 * @param string $url Site path or absolute URL.
+	 */
+	private static function url( string $url ): string {
+		return str_starts_with( $url, '/' ) ? home_url( $url ) : $url;
+	}
+
+	/**
+	 * Shared icon (hs-manacost-nav-menu/nav-menu.css); an unknown name draws nothing.
+	 *
+	 * @param string $name Icon name.
+	 */
+	private static function icon( string $name ): string {
+		$known = class_exists( 'HS_Manacost_Nav_Menu' ) ? HS_Manacost_Nav_Menu::ICONS : array();
+		return in_array( $name, $known, true ) ? '<span class="hs-nav-ico hs-nav-ico--' . esc_attr( $name ) . '" aria-hidden="true"></span>' : '';
+	}
+
+	/** Phone logo from the theme settings, or the site name. */
+	private static function logo(): string {
+		$src = '';
+		if ( class_exists( 'td_util' ) ) {
+			$src = (string) td_util::get_option( 'tds_logo_menu_upload' );
+			$src = '' !== $src ? $src : (string) td_util::get_option( 'tds_logo_upload' );
+		}
+		$name  = (string) get_bloginfo( 'name' );
+		$inner = '' !== $src
+			? '<img src="' . esc_url( $src ) . '" alt="' . esc_attr( $name ) . '" width="64" height="44" data-no-lazy="1" decoding="async">'
+			: '<span class="hs-hdr__logo-text">' . esc_html( $name ) . '</span>';
+		return '<a class="hs-hdr__logo" href="' . esc_url( home_url( '/' ) ) . '">' . $inner . '</a>';
+	}
+
+	/**
+	 * Link to the reader's cabinet (hs-manacost-reader), if its page exists.
+	 *
+	 * @param string $classes Class attribute.
+	 * @param string $label Visible text, or '' for the icon alone.
+	 */
+	private static function account( string $classes, string $label ): string {
+		$page = function_exists( 'hs_manacost_reader_page' ) ? hs_manacost_reader_page() : null;
+		if ( ! $page ) {
+			return '';
+		}
+		$text = '' === $label ? '' : '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>';
+		return '<a class="' . esc_attr( $classes ) . '" href="' . esc_url( (string) get_permalink( $page ) ) . '"' . ( '' === $label ? ' aria-label="Личный кабинет"' : '' ) . '>'
+			. '<span class="hs-nav-ico hs-nav-ico--user" aria-hidden="true"></span>' . $text . '</a>';
+	}
+
+	/**
+	 * Telegram channel link.
+	 *
+	 * @param array<string, string> $telegram Label and url.
+	 * @param string                $classes  Class attribute.
+	 */
+	private static function telegram( array $telegram, string $classes ): string {
+		if ( empty( $telegram['url'] ) ) {
+			return '';
+		}
+		return '<a class="' . esc_attr( $classes ) . '" href="' . esc_url( (string) $telegram['url'] ) . '" target="_blank" rel="noopener">' . self::SVG['send']
+			. '<span class="hs-hdr__text">' . esc_html( (string) ( $telegram['label'] ?? 'Telegram' ) ) . '</span></a>';
+	}
+
+	/**
+	 * Tile picture from hs-manacost-nav-menu/tiles/, lazy (a closed dropdown downloads nothing); '' if unknown.
+	 *
+	 * @param string $name Picture name.
+	 */
+	private static function tile_art( string $name ): string {
+		$file = dirname( __DIR__ ) . '/hs-manacost-nav-menu/tiles/' . $name . '.webp';
+		if ( 1 !== preg_match( '/^[a-z0-9-]{2,32}$/', $name ) || ! is_readable( $file ) ) {
+			return '';
+		}
+		$src = plugin_dir_url( dirname( __DIR__ ) . '/hs-manacost-site-header.php' ) . 'hs-manacost-nav-menu/tiles/' . $name . '.webp?ver=' . hash_file( 'crc32b', $file );
+		return '<span class="hs-hdr__tile-art" aria-hidden="true"><img src="' . esc_url( $src ) . '" width="' . self::TILE_SIZE[0] . '" height="' . self::TILE_SIZE[1] . '" alt="" loading="lazy" decoding="async"></span>';
+	}
+
+	/**
+	 * Newest public article in the categories (by slug, with subcategories), if it is fresh.
+	 *
+	 * @param array<int, string> $slugs Category slugs.
+	 */
+	private static function latest_post( array $slugs ): ?WP_Post {
+		if ( ! $slugs ) {
+			return null;
+		}
+		$posts = get_posts(
+			array(
+				'post_type'      => 'post',
+				'post_status'    => 'publish',
+				'has_password'   => false,
+				'posts_per_page' => 1,
+				'orderby'        => 'date',
+				'order'          => 'DESC',
+				// A whole day, not «now», so the query (and its object-cache key) stays the same all day.
+				'date_query'     => array( array( 'after' => gmdate( 'Y-m-d', time() - self::FRESH_DAYS * DAY_IN_SECONDS ) ) ),
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- one row by date, cached by core.
+				'tax_query'      => array(
+					array(
+						'taxonomy'         => 'category',
+						'field'            => 'slug',
+						'terms'            => array_map( 'strval', $slugs ),
+						'include_children' => true,
+					),
+				),
+			)
+		);
+		return ( $posts[0] ?? null ) instanceof WP_Post ? $posts[0] : null;
+	}
+
+	/**
+	 * Newest Battlegrounds meta report (in both «Мета-отчёт недели» and «Поля сражений»), or the fallback.
+	 *
+	 * @param string $fallback Site path when there is none.
+	 */
+	private static function bg_meta_url( string $fallback ): string {
+		$posts = get_posts(
+			array(
+				'post_type'      => 'post',
+				'post_status'    => 'publish',
+				'has_password'   => false,
+				'posts_per_page' => 1,
+				'orderby'        => 'date',
+				'order'          => 'DESC',
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- one row by date, cached by core.
+				'tax_query'      => array(
+					'relation' => 'AND',
+					array(
+						'taxonomy' => 'category',
+						'field'    => 'slug',
+						'terms'    => array( 'meta-game' ),
+					),
+					array(
+						'taxonomy' => 'category',
+						'field'    => 'slug',
+						'terms'    => array( 'polya-srazhenij' ),
+					),
+				),
+			)
+		);
+		$post  = $posts[0] ?? null;
+		return $post instanceof WP_Post ? (string) get_permalink( $post ) : $fallback;
+	}
+
+	/**
+	 * Card picture: the 300px thumbnail and the 533px crop for sharp screens, lazy.
+	 *
+	 * @param int $image Attachment id.
+	 */
+	private static function picture( int $image ): string {
+		$small = $image ? wp_get_attachment_image_src( $image, 'medium' ) : false;
+		// A missing size falls back to the original, which can be several megabytes.
+		if ( ! $small || ( empty( $small[3] ) && $small[1] > 600 ) ) {
+			return '';
+		}
+		$large  = wp_get_attachment_image_src( $image, 'td_533x261' );
+		$srcset = $large && ! empty( $large[3] ) ? ' srcset="' . esc_url( $small[0] ) . ' ' . (int) $small[1] . 'w, ' . esc_url( $large[0] ) . ' ' . (int) $large[1] . 'w" sizes="320px"' : '';
+		return '<img src="' . esc_url( $small[0] ) . '"' . $srcset . ' width="' . (int) $small[1] . '" height="' . (int) $small[2] . '" alt="" loading="lazy" decoding="async">';
+	}
+}

@@ -1,0 +1,847 @@
+/*
+ * New site header (hs-manacost-site-header.php). It sits inside the theme's navy bar (.td-header-menu-wrap) in place
+ * of the old «Шапка» menu; body.hs-hdr2 rules below put away the theme's own bar furniture (phone toggle and logo,
+ * search buttons) and let the bar take the header's height. Colours are the old header's: navy #002844, gold
+ * #f0b548, light blue #58ade2 / #8fcbf4. Desktop from 1019px (the theme's own breakpoint), phone layout below.
+ */
+.hs-hdr {
+	--hh-navy: #002844;
+	--hh-deep: #001d33;
+	--hh-line: rgba(255, 255, 255, 0.1);
+	--hh-text: #f2f6fa;
+	--hh-muted: #a3b7ca;
+	--hh-accent: #58ade2;
+	--hh-ico: #8fcbf4;
+	--hh-gold: #f0b548;
+	--hh-row: 56px;
+	position: relative;
+	color: var(--hh-text);
+	font-family: Roboto, "Open Sans", Arial, sans-serif;
+	line-height: 1.3;
+	text-align: left;
+}
+
+.hs-hdr ul,
+.hs-hdr p {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.hs-hdr li {
+	margin: 0;
+	line-height: inherit;
+}
+
+.hs-hdr a,
+.hs-hdr button {
+	color: inherit;
+	font: inherit;
+	text-decoration: none;
+}
+
+.hs-hdr button {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.hs-hdr a:focus-visible,
+.hs-hdr button:focus-visible,
+.hs-hdr [tabindex="-1"]:focus-visible {
+	outline: 2px solid var(--hh-ico);
+	outline-offset: -2px;
+	border-radius: 4px;
+}
+
+.hs-hdr svg {
+	flex: none;
+	inline-size: 20px;
+	block-size: 20px;
+}
+
+.hs-hdr .screen-reader-text {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.hs-hdr [hidden] {
+	display: none !important;
+}
+
+/* The theme's bar takes the header's height and loses its own controls (the search ones stay usable, unseen). */
+body.hs-hdr2 .td-header-wrap .td-header-menu-wrap,
+body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .td-header-main-menu,
+body.hs-hdr2 .td-header-wrap .td-header-menu-wrap #td-header-menu {
+	block-size: auto;
+	min-block-size: 0;
+	line-height: normal;
+}
+
+body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .td-header-main-menu {
+	position: relative;
+	padding: 0 !important;
+}
+
+body.hs-hdr2 .td-header-wrap .td-header-menu-wrap #td-header-menu {
+	display: block;
+	float: none;
+	inline-size: 100%;
+}
+
+body.hs-hdr2 .td-header-wrap #td-top-mobile-toggle,
+body.hs-hdr2 .td-header-wrap .td-main-menu-logo,
+body.hs-hdr2 .td-header-wrap .td-header-menu-social,
+body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-search-btns-wrap {
+	display: none !important;
+}
+
+body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap {
+	position: absolute;
+	inset-block-start: var(--hh-row, 56px);
+	inset-inline-end: 0;
+	inline-size: 0;
+	block-size: 0;
+}
+
+body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-down-search {
+	inset-block-start: 0;
+	inset-inline-end: 0;
+}
+
+/* ---------- Desktop ---------- */
+@media (min-width: 1019px) {
+	.hs-hdr .hs-hdr__menu,
+	.hs-hdr .hs-hdr__logo,
+	.hs-hdr .hs-hdr__quick,
+	.hs-hdr .hs-hdr__panel {
+		display: none !important;
+	}
+
+	.hs-hdr .hs-hdr__bar {
+		display: flex;
+		align-items: stretch;
+		block-size: var(--hh-row);
+		padding-inline: 8px;
+	}
+
+	.hs-hdr .hs-hdr__home {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		inline-size: 44px;
+		color: var(--hh-text);
+	}
+
+	.hs-hdr .hs-hdr__home .hs-nav-ico {
+		--hsn-isz: 21px;
+		inline-size: 22px;
+		block-size: 22px;
+	}
+
+	.hs-hdr .hs-hdr__sections {
+		display: flex;
+		flex: 1 1 auto;
+		min-inline-size: 0;
+	}
+
+	.hs-hdr .hs-hdr__section {
+		display: flex;
+		align-items: center;
+		position: static;
+	}
+
+	.hs-hdr .hs-hdr__label {
+		display: inline-flex;
+		align-items: center;
+		block-size: 100%;
+		padding-inline: 6px 0;
+		font-size: 16px;
+		font-weight: 700;
+		white-space: nowrap;
+	}
+
+	.hs-hdr .hs-hdr__caret {
+		display: inline-flex;
+		align-items: center;
+		justify-content: flex-start;
+		inline-size: 44px;
+		block-size: 44px;
+		padding-inline-start: 4px;
+		color: var(--hh-muted);
+	}
+
+	.hs-hdr .hs-hdr__caret svg {
+		inline-size: 16px;
+		block-size: 16px;
+		transition: transform 0.15s ease;
+	}
+
+	.hs-hdr .hs-hdr__section {
+		box-shadow: inset 0 -3px 0 transparent;
+	}
+
+	.hs-hdr .hs-hdr__section.is-current,
+	.hs-hdr .hs-hdr__section.is-open {
+		box-shadow: inset 0 -3px 0 var(--hh-accent);
+	}
+
+	.hs-hdr .hs-hdr__section.is-open .hs-hdr__label,
+	.hs-hdr .hs-hdr__section.is-current .hs-hdr__label,
+	.hs-hdr .hs-hdr__label:hover {
+		color: var(--hh-ico);
+	}
+
+	.hs-hdr .hs-hdr__section.is-open .hs-hdr__caret svg {
+		transform: rotate(180deg);
+	}
+
+	.hs-hdr .hs-hdr__tools {
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		margin-inline-start: auto;
+	}
+
+	.hs-hdr .hs-hdr__vip {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		block-size: 44px;
+		padding-inline: 10px 12px;
+		color: var(--hh-gold);
+		font-size: 16px;
+		font-weight: 700;
+	}
+
+	.hs-hdr .hs-hdr__vip .hs-nav-ico {
+		--hsn-isz: 19px;
+	}
+
+	.hs-hdr .hs-hdr__tool {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		inline-size: 44px;
+		block-size: 44px;
+		color: var(--hh-text);
+		border-radius: 4px;
+	}
+
+	.hs-hdr .hs-hdr__tool:hover,
+	.hs-hdr .hs-hdr__home:hover {
+		color: var(--hh-ico);
+	}
+
+	/* manacost-color-scheme also styles .hs-scheme-toggle; the header button keeps its own size and colour. */
+	.hs-hdr .hs-hdr__scheme {
+		inline-size: 44px;
+		block-size: 44px;
+		color: var(--hh-text);
+	}
+
+	.hs-hdr .hs-hdr__scheme svg {
+		inline-size: 20px;
+		block-size: 20px;
+	}
+
+	.hs-hdr .hs-hdr__account.is-signed-in::after {
+		content: "";
+		position: absolute;
+		inset-block-start: 11px;
+		inset-inline-end: 10px;
+		inline-size: 7px;
+		block-size: 7px;
+		border-radius: 50%;
+		background: var(--hh-gold);
+	}
+
+	/* Second row. */
+	.hs-hdr .hs-hdr__row2 {
+		display: flex;
+		align-items: center;
+		gap: 24px;
+		block-size: 40px;
+		padding-inline: 24px;
+		border-block-start: 1px solid var(--hh-line);
+		font-size: 14px;
+	}
+
+	.hs-hdr .hs-hdr__secondary {
+		display: flex;
+		gap: 26px;
+	}
+
+	.hs-hdr .hs-hdr__secondary a,
+	.hs-hdr .hs-hdr__tg {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		block-size: 40px;
+		color: var(--hh-muted);
+	}
+
+	.hs-hdr .hs-hdr__secondary a:hover,
+	.hs-hdr .hs-hdr__secondary a[aria-current] {
+		color: var(--hh-text);
+	}
+
+	.hs-hdr .hs-hdr__secondary .hs-nav-ico {
+		--hsn-isz: 17px;
+		inline-size: 18px;
+		block-size: 18px;
+	}
+
+	.hs-hdr .hs-hdr__tg {
+		margin-inline-start: auto;
+		color: var(--hh-ico);
+	}
+
+	.hs-hdr .hs-hdr__tg svg {
+		inline-size: 17px;
+		block-size: 17px;
+	}
+
+	.hs-hdr .hs-hdr__tg:hover {
+		color: var(--hh-text);
+	}
+
+	/* Dropdown: the header's full width, right under the first row (over the second one). */
+	.hs-hdr .hs-hdr__dd {
+		position: absolute;
+		inset-block-start: var(--hh-row);
+		inset-inline: 0;
+		z-index: 30;
+		padding: 22px 24px 0;
+		background: var(--hh-navy);
+		border-block-start: 1px solid var(--hh-line);
+		box-shadow: 0 18px 32px rgba(0, 12, 24, 0.45);
+	}
+
+	.hs-hdr .hs-hdr__cols {
+		display: flex;
+		padding-block-end: 20px;
+	}
+
+	.hs-hdr .hs-hdr__group {
+		flex: 1 1 0;
+		min-inline-size: 0;
+		padding-inline: 22px;
+		border-inline-start: 1px solid var(--hh-line);
+	}
+
+	.hs-hdr .hs-hdr__group:first-child {
+		padding-inline-start: 0;
+		border-inline-start: 0;
+	}
+
+	.hs-hdr .hs-hdr__group:last-child {
+		padding-inline-end: 0;
+	}
+
+	.hs-hdr .hs-hdr__group--tiles,
+	.hs-hdr .hs-hdr__group--classes {
+		flex-grow: 2;
+	}
+
+	.hs-hdr .hs-hdr__group--card {
+		flex: 0 0 min(300px, 28%);
+	}
+
+	.hs-hdr .hs-hdr__gtitle {
+		margin-block-end: 12px;
+		color: var(--hh-muted);
+		font-size: 12px;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+
+	.hs-hdr .hs-hdr__more {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		block-size: 48px;
+		border-block-start: 1px solid var(--hh-line);
+		color: var(--hh-ico);
+		font-size: 15px;
+	}
+
+	.hs-hdr .hs-hdr__more svg {
+		inline-size: 18px;
+		block-size: 18px;
+	}
+
+	.hs-hdr .hs-hdr__more:hover {
+		color: var(--hh-text);
+	}
+}
+
+/* ---------- Groups (dropdown and phone panel alike) ---------- */
+.hs-hdr .hs-hdr__link,
+.hs-hdr .hs-hdr__classes a {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-block-size: 40px;
+	color: var(--hh-text);
+	font-size: 15px;
+}
+
+.hs-hdr .hs-hdr__link .hs-nav-ico {
+	color: var(--hh-ico);
+	--hsn-isz: 19px;
+}
+
+.hs-hdr .hs-hdr__link:hover,
+.hs-hdr .hs-hdr__classes a:hover,
+.hs-hdr .hs-hdr__link[aria-current],
+.hs-hdr .hs-hdr__classes a[aria-current] {
+	color: var(--hh-ico);
+}
+
+.hs-hdr .hs-hdr__link--vip .hs-nav-ico {
+	color: var(--hh-gold);
+}
+
+.hs-hdr .hs-hdr__classes {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	column-gap: 16px;
+}
+
+.hs-hdr .hs-hdr__classes .hs-nav-ico {
+	inline-size: 24px;
+	block-size: 24px;
+}
+
+.hs-hdr .hs-hdr__tiles {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+}
+
+.hs-hdr .hs-hdr__tiles--one {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.hs-hdr .hs-hdr__tile {
+	position: relative;
+	display: flex;
+	align-items: flex-end;
+	block-size: 94px;
+	padding: 10px 12px;
+	overflow: hidden;
+	border-radius: 4px;
+	background: var(--hh-deep);
+	color: #fff;
+	font-size: 16px;
+	font-weight: 700;
+	box-shadow: inset 0 0 0 1px var(--hh-line);
+}
+
+.hs-hdr .hs-hdr__tile-art,
+.hs-hdr .hs-hdr__tile-art img {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+.hs-hdr .hs-hdr__tile-art img {
+	object-fit: cover;
+}
+
+.hs-hdr .hs-hdr__tile-art::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(180deg, rgba(0, 20, 36, 0.05) 30%, rgba(0, 20, 36, 0.85) 100%);
+}
+
+.hs-hdr .hs-hdr__tile .hs-hdr__text {
+	position: relative;
+	text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.hs-hdr .hs-hdr__tile:hover,
+.hs-hdr .hs-hdr__tile:focus-visible {
+	box-shadow: inset 0 0 0 2px var(--hh-gold);
+}
+
+.hs-hdr .hs-hdr__card {
+	display: block;
+	color: var(--hh-text);
+}
+
+.hs-hdr .hs-hdr__card-media {
+	display: block;
+	aspect-ratio: 2 / 1;
+	overflow: hidden;
+	border-radius: 4px;
+	background: var(--hh-deep);
+}
+
+.hs-hdr .hs-hdr__card-media img {
+	display: block;
+	inline-size: 100%;
+	block-size: 100%;
+	object-fit: cover;
+}
+
+.hs-hdr .hs-hdr__card-title {
+	display: block;
+	margin-block-start: 10px;
+	font-size: 15px;
+}
+
+.hs-hdr .hs-hdr__card:hover .hs-hdr__card-title {
+	color: var(--hh-ico);
+}
+
+/* ---------- Phone and tablet ---------- */
+@media (max-width: 1018px) {
+	.hs-hdr .hs-hdr__home,
+	.hs-hdr .hs-hdr__sections,
+	.hs-hdr .hs-hdr__row2,
+	.hs-hdr .hs-hdr__scheme,
+	.hs-hdr .hs-hdr__tools .hs-hdr__account {
+		display: none !important;
+	}
+
+	.hs-hdr .hs-hdr__bar {
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
+		align-items: center;
+		block-size: var(--hh-row);
+		padding-inline: 4px;
+	}
+
+	.hs-hdr .hs-hdr__menu {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		justify-self: start;
+		block-size: 44px;
+		padding-inline: 10px 12px;
+		font-size: 16px;
+		font-weight: 700;
+	}
+
+	.hs-hdr .hs-hdr__menu .hs-hdr__close,
+	.hs-hdr .hs-hdr__menu[aria-expanded="true"] .hs-hdr__burger {
+		display: none;
+	}
+
+	.hs-hdr .hs-hdr__menu[aria-expanded="true"] .hs-hdr__close {
+		display: block;
+	}
+
+	.hs-hdr .hs-hdr__menu[aria-expanded="true"] {
+		color: var(--hh-ico);
+	}
+
+	.hs-hdr .hs-hdr__logo {
+		display: inline-flex;
+		align-items: center;
+		block-size: 48px;
+	}
+
+	.hs-hdr .hs-hdr__logo img {
+		inline-size: auto;
+		max-inline-size: 72px;
+		block-size: 44px;
+		object-fit: contain;
+	}
+
+	.hs-hdr .hs-hdr__logo-text {
+		font-size: 17px;
+		font-weight: 700;
+	}
+
+	.hs-hdr .hs-hdr__tools {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		justify-self: end;
+	}
+
+	.hs-hdr .hs-hdr__vip {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		block-size: 44px;
+		padding-inline: 8px;
+		color: var(--hh-gold);
+		font-size: 16px;
+		font-weight: 700;
+	}
+
+	.hs-hdr .hs-hdr__vip .hs-nav-ico {
+		--hsn-isz: 18px;
+	}
+
+	.hs-hdr .hs-hdr__tool {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		inline-size: 44px;
+		block-size: 44px;
+	}
+
+	/* Second row: four links, always in view; on the narrowest phones it scrolls sideways inside itself. */
+	.hs-hdr .hs-hdr__quick {
+		display: flex;
+		box-sizing: border-box;
+		block-size: 45px;
+		overflow-x: auto;
+		scrollbar-width: none;
+		border-block-start: 1px solid var(--hh-line);
+	}
+
+	.hs-hdr .hs-hdr__quick::-webkit-scrollbar {
+		display: none;
+	}
+
+	.hs-hdr .hs-hdr__quick li {
+		display: flex;
+		flex: 1 0 auto;
+	}
+
+	.hs-hdr .hs-hdr__quick li + li::before {
+		content: "";
+		align-self: center;
+		inline-size: 1px;
+		block-size: 16px;
+		background: rgba(255, 255, 255, 0.22);
+	}
+
+	.hs-hdr .hs-hdr__qlink {
+		display: flex;
+		flex: 1 0 auto;
+		align-items: center;
+		justify-content: center;
+		block-size: 44px;
+		padding-inline: clamp(5px, 2.6vw, 14px);
+		font-size: 15px;
+		font-weight: 700;
+		white-space: nowrap;
+	}
+
+	/* All four stay in view down to 320px. */
+	@media (max-width: 359px) {
+		.hs-hdr .hs-hdr__qlink {
+			font-size: 14px;
+		}
+	}
+
+	.hs-hdr .hs-hdr__qlink[aria-current] {
+		color: var(--hh-ico);
+	}
+
+	/* Panel: hangs from the first row over the quick links; the page below is shaded. */
+	.hs-hdr .hs-hdr__panel {
+		position: absolute;
+		inset-block-start: var(--hh-row);
+		inset-inline: 0;
+		z-index: 40;
+		max-block-size: calc(100vh - var(--hs-hdr-panel-top, var(--hh-row)));
+		max-block-size: calc(100dvh - var(--hs-hdr-panel-top, var(--hh-row)));
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		padding: 4px 16px 8px;
+		background: var(--hh-navy);
+		border-block-start: 1px solid var(--hh-line);
+		border-end-start-radius: 12px;
+		border-end-end-radius: 12px;
+		/* The shade over the page is the panel's own shadow: a fixed backdrop would be positioned by the pinned bar
+		   (the theme transforms it), and a tap on the shade is caught by site-header.js, never by the page. */
+		box-shadow: 0 0 0 100vmax rgba(0, 12, 24, 0.62);
+	}
+
+	.hs-hdr .hs-hdr__plist > li,
+	.hs-hdr .hs-hdr__level > .hs-hdr__pmore {
+		border-block-end: 1px solid var(--hh-line);
+	}
+
+	.hs-hdr .hs-hdr__prow {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		inline-size: 100%;
+		min-block-size: 50px;
+		color: var(--hh-text);
+		font-size: 16px;
+		text-align: start;
+	}
+
+	.hs-hdr .hs-hdr__prow .hs-nav-ico {
+		color: var(--hh-ico);
+		--hsn-isz: 21px;
+		inline-size: 22px;
+		block-size: 22px;
+	}
+
+	.hs-hdr .hs-hdr__prow > svg {
+		margin-inline-start: auto;
+		color: var(--hh-muted);
+	}
+
+	.hs-hdr .hs-hdr__prow.is-current .hs-hdr__text,
+	.hs-hdr .hs-hdr__prow[aria-current] .hs-hdr__text {
+		color: var(--hh-ico);
+	}
+
+	.hs-hdr .hs-hdr__pmore {
+		border-block-end: 0 !important;
+	}
+
+	.hs-hdr .hs-hdr__pfoot {
+		display: flex;
+		justify-content: space-between;
+		padding-block-start: 4px;
+	}
+
+	.hs-hdr .hs-hdr__pfoot-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		min-block-size: 48px;
+		color: var(--hh-text);
+		font-size: 15px;
+		font-weight: 700;
+	}
+
+	.hs-hdr .hs-hdr__pfoot-link .hs-nav-ico,
+	.hs-hdr .hs-hdr__pfoot-link svg {
+		color: var(--hh-ico);
+	}
+
+	.hs-hdr .hs-hdr__lhead {
+		display: grid;
+		grid-template-columns: 44px 1fr 44px;
+		align-items: center;
+		min-block-size: 52px;
+	}
+
+	.hs-hdr .hs-hdr__back {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		inline-size: 44px;
+		block-size: 44px;
+		color: var(--hh-ico);
+	}
+
+	.hs-hdr .hs-hdr__ltitle {
+		font-size: 17px;
+		font-weight: 700;
+		text-align: center;
+	}
+
+	.hs-hdr .hs-hdr__level .hs-hdr__group {
+		padding-block: 8px;
+		border-block-start: 1px solid var(--hh-line);
+	}
+
+	.hs-hdr .hs-hdr__level .hs-hdr__group--tiles {
+		border-block-start: 0;
+		padding-block-start: 2px;
+	}
+
+	.hs-hdr .hs-hdr__level .hs-hdr__gtitle {
+		margin-block: 4px 6px;
+		color: var(--hh-muted);
+		font-size: 12px;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+
+	.hs-hdr .hs-hdr__level .hs-hdr__group--tiles .hs-hdr__gtitle {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
+	.hs-hdr .hs-hdr__level .hs-hdr__link {
+		min-block-size: 46px;
+		font-size: 16px;
+	}
+
+	.hs-hdr .hs-hdr__level .hs-hdr__classes a {
+		min-block-size: 46px;
+	}
+
+	.hs-hdr .hs-hdr__level .hs-hdr__tile {
+		block-size: 78px;
+		font-size: 15px;
+	}
+
+	.hs-hdr .hs-hdr__level .hs-hdr__group--card {
+		display: none;
+	}
+
+	html.hs-hdr-open {
+		overflow: hidden;
+	}
+
+	/* While open, the header (the theme gives it z-index 2000) stays above the partner banner and sticky ads. */
+	body.hs-hdr-open .td-header-wrap {
+		z-index: 10000;
+	}
+
+	.hs-hdr .hs-hdr__bar {
+		position: relative;
+		z-index: 41;
+		background: var(--hh-navy);
+	}
+
+
+}
+
+/* manacost-partner-placements fixes the header's height (218px tablets, 222px desktop) and pins the 48px bar to its
+   bottom. The new header is about 48px taller (bar and second row on desktop, bar and quick links on tablets). */
+@media (min-width: 768px) {
+	body.hs-hdr2 #td-outer-wrap:has(> .site-partnership) > .tdc-header-wrap > .td-header-wrap.td-header-style-1,
+	body.hs-hdr2:has(> .site-partnership) #td-outer-wrap > .td-header-wrap.td-header-style-1 {
+		min-height: 270px;
+	}
+}
+
+/* Phones: manacost-mobile-layout reserves 62px for the pinned bar (!important, so pinning never shifts the page);
+   the new bar is the first row and the quick links: 56 + 45 = 101px. */
+@media (max-width: 767px) {
+	body.hs-hdr2 .td-header-wrap .td-header-menu-wrap-full {
+		block-size: 101px !important;
+	}
+
+	body.hs-hdr2 .td-header-wrap .td-header-menu-wrap,
+	body.hs-hdr2 .td-header-wrap .td-header-main-menu {
+		block-size: auto !important;
+	}
+}
+
+/* Tablets show the theme's logo row above the bar; the bar does not repeat the logo. */
+@media (min-width: 768px) and (max-width: 1018px) {
+	.hs-hdr .hs-hdr__logo {
+		visibility: hidden;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hs-hdr .hs-hdr__caret svg {
+		transition: none;
+	}
+}
