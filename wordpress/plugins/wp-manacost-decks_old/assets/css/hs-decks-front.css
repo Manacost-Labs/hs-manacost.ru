@@ -2026,6 +2026,12 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
 .hs-decks-container-server.hs-view-list .deck-card:not(.hs-decks-ad-card) {
     padding: 0;
 }
+/* Промо-карточка портретная (900×1031): в «Списке» она остаётся размером с карточку
+   сетки, а не растягивается на всю строку и весь экран. */
+.hs-decks-container-server.hs-view-list .hs-decks-ad-card {
+    justify-self: center;
+    width: min(100%, 360px);
+}
 .hs-decks-container-server.hs-view-list .deck-card:not(.hs-decks-ad-card) > :not(.deck-list-row) {
     display: none !important;
 }

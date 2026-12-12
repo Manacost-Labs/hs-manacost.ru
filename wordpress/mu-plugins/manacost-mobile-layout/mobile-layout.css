@@ -138,6 +138,27 @@
 		float: none;
 	}
 
+	/* Date, views and the reader save/discuss actions share one centred line. */
+	body.single-post .td-post-template-3 .td-post-title .td-module-meta-info:has(> .mc-article-favorite--meta) {
+		column-gap: 12px;
+	}
+
+	body.single-post .td-post-template-3 .td-post-title .td-module-meta-info:has(> .mc-article-favorite--meta) > .td-post-views {
+		margin-inline-start: 0;
+	}
+
+	body.single-post .td-post-template-3 .td-post-title .td-module-meta-info > :is(.td-post-date, .td-post-views) {
+		display: flex;
+		flex: none;
+		align-items: center;
+		top: 0;
+		white-space: nowrap;
+	}
+
+	body.single-post .td-post-template-3 .td-post-title .td-module-meta-info > :is(.td-post-date, .td-post-views) > * {
+		line-height: 17px;
+	}
+
 	body.single-post .td-post-template-3 .td-post-title .td-post-author-name a {
 		color: #fff;
 	}
