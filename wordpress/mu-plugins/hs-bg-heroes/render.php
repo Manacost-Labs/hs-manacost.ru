@@ -61,9 +61,39 @@ final class HS_BG_Heroes_Render {
 				: '<p class="hs-bgh-empty">Для этой выборки статистики пока нет. <a href="' . esc_url( HS_BG_Heroes_Page::url() ) . '">Показать основную выборку</a></p>';
 			return self::frame( $html . self::related() );
 		}
-		$html .= self::notice( $slice ) . HS_BG_Heroes_Tools::render( $heroes ) . self::group( $heroes );
+		$html .= self::notice( $slice )
+			. '<p>Топ-4 показывает, как часто герой заканчивает партию на местах с первого по четвёртое. В топ-1 засчитывается только первое место.</p>'
+			. HS_BG_Heroes_Tools::render( $heroes ) . self::group( $heroes );
 		$html .= '<p class="hs-bgh-empty" data-hs-bgh-none hidden>Таких героев нет. <button type="button" class="hs-bgh-link" data-hs-bgh-reset>Сбросить фильтры</button></p>';
-		return self::frame( $html . self::related() );
+		return self::frame( $html . self::examples( $heroes ) . self::related() );
+	}
+
+	/**
+	 * Show counts from the separate final-board feed, never as the tier list sample size.
+	 *
+	 * @param list<array<string, mixed>> $heroes Heroes of the slice.
+	 */
+	private static function examples( array $heroes ): string {
+		if ( ! class_exists( 'HS_BG_Games_Page' ) || HS_BG_Games_Page::disabled() ) {
+			return '';
+		}
+		$names = array_column( $heroes, 'name', 'id' );
+		$links = array();
+		foreach ( HS_BG_Games_Filters::heroes( HS_BG_Games_Sync::feed()['games'] ) as $id => $count ) {
+			if ( ! isset( $names[ $id ] ) ) {
+				continue;
+			}
+			$url     = HS_BG_Games_Filters::url(
+				array(
+					'hero'   => $id,
+					'type'   => '',
+					'rating' => 0,
+				)
+			);
+			$links[] = '<a href="' . esc_url( $url ) . '">' . esc_html( $names[ $id ] ) . ' (' . (int) $count . ')</a>';
+		}
+		return array() === $links ? '' : '<details><summary>Финальные столы по героям</summary><p>В скобках указано число партий в ленте финальных столов. У этой ленты своя выборка.</p>'
+			. implode( ' · ', $links ) . '</details>';
 	}
 
 	/**

@@ -490,7 +490,7 @@ check(str_contains($bar, '<span class="hs-bgg-opt__crown" aria-hidden="true"></s
 $feed_page = HS_BG_Games_Render::page([$game], 1, 1, 1796480000, $pool, ['hero' => '', 'type' => '', 'rating' => 0], 3);
 check(str_contains($feed_page, '<div class="td-container-wrap hs-bgg-headwrap"><header class="hs-bgg-head">') && str_contains($feed_page, 'assets/masthead-820.webp') && str_contains($feed_page, '<b>3</b> партии в ленте</li>'), 'Heading band with art and archive size, outside the content column');
 check(str_contains($feed_page, '<nav class="hs-bgg-head__crumbs" aria-label="Вы здесь"><a href="https://hs-manacost.ru/">Главная</a><span class="hs-bgg-head__sep" aria-hidden="true">›</span><a href="https://hs-manacost.ru/category/polya-srazhenij/">Поля сражений</a><span class="hs-bgg-head__sep" aria-hidden="true">›</span><span aria-current="page">Финальные столы</span></nav>'), 'Breadcrumbs like the category pages');
-check(str_contains($feed_page, '<h1 class="hs-bgg-head__title">Финальные столы на Полях сражений</h1>') && !str_contains($feed_page, 'средний рейтинг') && !str_contains($feed_page, 'Наведите на карту'), 'Heading without the average rating or the usage hint');
+check(str_contains($feed_page, '<h1 class="hs-bgg-head__title">Сборки и финальные столы Полей сражений</h1>') && !str_contains($feed_page, 'средний рейтинг') && !str_contains($feed_page, 'Наведите на карту'), 'Heading without the average rating or the usage hint');
 check(str_contains($bar, '<details class="hs-bgg-drop"><summary class="hs-bgg-drop__toggle" aria-describedby="hs-bgg-filter-hero"><span class="hs-bgg-drop__name">Все герои</span><span class="hs-bgg-opt__count">2</span>') && str_contains($bar, '<ul class="hs-bgg-drop__list" aria-labelledby="hs-bgg-filter-hero">'), 'Heroes are a dropdown');
 $hero_bar = HS_BG_Games_Filters::render($pool, ['hero' => 'BG36_HERO_002', 'type' => '', 'rating' => 0], 1);
 check(str_contains($hero_bar, '<summary class="hs-bgg-drop__toggle" aria-describedby="hs-bgg-filter-hero"><span class="hs-bgg-crop hs-bgg-opt__art"><img src="https://art.hearthstonejson.com/v1/256x/BG36_HERO_002.webp"') && str_contains($hero_bar, '<span class="hs-bgg-opt__count">1</span><span class="hs-bgg-drop__chevron"'), 'The dropdown shows the chosen hero');
@@ -503,8 +503,38 @@ $wp_query = new WP_Query();
 $wp_query->vars['hs_bg_games'] = 1;
 check(HS_BG_Games_Page::filter() === ['hero' => '', 'type' => 'MURLOC', 'rating' => 0], 'Request filter');
 check(isset(HS_BG_Games_Seo::robots([])['noindex']) && HS_BG_Games_Seo::canonical('') === 'https://hs-manacost.ru/battleground/games/', 'Filtered selections are noindex and point to the feed');
+// A known hero can roll off the feed. Keep the requested selection and the reset link.
+$_GET = ['hero' => 'TB_BaconShop_HERO_55'];
+$options[HS_BG_Games_Sync::OPTION]['games'] = [$other_game];
+HS_BG_Games_Page::forget();
+$redirect('/battleground/games/');
+check($GLOBALS['status'] === 200 && str_contains(HS_BG_Games_Page::body(), 'Таких партий пока нет')
+    && str_contains(HS_BG_Games_Page::body(), 'Сбросить фильтры') && isset(HS_BG_Games_Seo::robots([])['noindex']), 'No more games for a named hero must not show the entire feed');
+foreach ([['type' => 'imaginary'], ['hero' => 'UNKNOWN'], ['rating' => '7777'], ['hero' => ['nested']]] as $invalid) {
+    $_GET = $invalid;
+    HS_BG_Games_Page::forget();
+    $redirect('/battleground/games/');
+    check($GLOBALS['status'] === 404 && HS_BG_Games_Page::body() === '', 'Invalid filters must not duplicate the indexable feed');
+    $wp_query->is_404 = false;
+}
+$_GET = ['type' => 'murloc'];
 // A minion type or named hero with enough games is its own landing page: indexable, self-canonical, its own title and text.
 $murlocs = [$game, ['id' => 'aaaaaaaa-0000-4000-8000-000000000003'] + $game, ['id' => 'aaaaaaaa-0000-4000-8000-000000000004', 'rating' => 7300] + $game, $other_game];
+foreach (['type' => 'murloc', 'hero' => 'TB_BaconShop_HERO_55'] as $facet => $wanted) {
+    $_GET = [$facet => $wanted, 'utm_source' => 'test'];
+    $endpoint = "https://hs-manacost.ru/battleground/games/?$facet=$wanted";
+    foreach ([2, 3, 2] as $n) {
+        $selection = array_slice($murlocs, 0, $n);
+        $options[HS_BG_Games_Sync::OPTION]['games'] = $selection;
+        HS_BG_Games_Page::forget();
+        $redirect('/battleground/games/');
+        check($GLOBALS['status'] === 200 && (3 === $n) === str_contains(HS_BG_Games_Page::body(), 'id="meta"')
+            && (3 === $n) === !isset(HS_BG_Games_Seo::robots([])['noindex'])
+            && (3 === $n) === (HS_BG_Games_Seo::canonical('') === $endpoint)
+            && (3 === $n) === str_contains((string) HS_BG_Games_Sitemap::xml($selection), "<loc>$endpoint</loc>"), "Threshold changed at $n for $facet");
+    }
+}
+$_GET = ['type' => 'murloc'];
 $options[HS_BG_Games_Sync::OPTION] = ['games' => $murlocs, 'failed' => [], 'updated' => 1];
 HS_BG_Games_Page::forget();
 check(HS_BG_Games_Meta::landing($murlocs, ['hero' => '', 'type' => 'MURLOC', 'rating' => 0], 1) === ['kind' => 'type', 'key' => 'MURLOC']
@@ -682,6 +712,7 @@ $listing = [
 $played = [$ids[0] => 1796478000000, $ids[1] => 1796479000000, $ids[2] => 1796477000000];
 Manacost_Koloda_API::$broken = [$ids[1]];
 Manacost_Koloda_API::$calls = [];
+require_once $base . '../hs-bg-heroes/page.php';
 $stats = HS_BG_Games_Sync::run(2, 0);
 check($stats['added'] === 1 && $stats['failed'] === 1, 'Run stops at its match budget: ' . json_encode($stats));
 check(!in_array('/v1/battlegrounds/matches/44444444-4444-4444-8444-444444444444', Manacost_Koloda_API::$calls, true), 'Matches without a replay are skipped');
@@ -689,10 +720,16 @@ check((glob($tmp . '/replay-*') ?: []) === [], 'Replay archives are deleted afte
 $feed = HS_BG_Games_Sync::feed();
 check(array_column($feed['games'], 'id') === [$ids[0]] && $feed['failed'] === [$ids[1] => 1], 'Feed and failure count are stored');
 check(false === $autoload[HS_BG_Games_Sync::OPTION], 'Feed option is not autoloaded');
-check($purged === [['https://hs-manacost.ru/battleground/games/', 'https://hs-manacost.com/battleground/games/']], 'Feed caches are purged on both hosts');
+check($purged === [
+    ['https://hs-manacost.ru/battleground/games/', 'https://hs-manacost.com/battleground/games/'],
+    ['https://hs-manacost.ru/battleground/heroes/', 'https://hs-manacost.com/battleground/heroes/'],
+], 'New games invalidate final boards and hero example counts on both hosts');
+$options[HS_BG_Heroes_Page::DISABLE_OPTION] = true;
 
 Manacost_Koloda_API::$broken = [];
 $stats = HS_BG_Games_Sync::run(5, 0);
+check(count($purged) === 3 && $purged[2] === $purged[0], 'Disabled hero list is not purged');
+unset($options[HS_BG_Heroes_Page::DISABLE_OPTION]);
 check($stats['added'] === 2 && array_column(HS_BG_Games_Sync::feed()['games'], 'id') === [$ids[1], $ids[0], $ids[2]], 'Retried match is imported and the feed is newest first');
 check(HS_BG_Games_Sync::feed()['failed'] === [], 'Recovered failures are cleared');
 Manacost_Koloda_API::$calls = [];

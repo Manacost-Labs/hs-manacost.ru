@@ -185,6 +185,13 @@
         "name": "_deck_code",
         "resolved": true,
         "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-feed.php",
+        "line": 303
+      },
+      {
+        "name": "_deck_code",
+        "resolved": true,
+        "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
         "line": 1271
       },
@@ -765,6 +772,13 @@
       {
         "name": "_hide_from_feed",
         "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-feed.php",
+        "line": 301
+      },
+      {
+        "name": "_hide_from_feed",
+        "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-roles/feed.php",
         "line": 70
@@ -901,6 +915,13 @@
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/hub-decks.php",
         "line": 112
+      },
+      {
+        "name": "_hs_deck_archived",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-feed.php",
+        "line": 302
       },
       {
         "name": "_hs_deck_archived",
@@ -2491,21 +2512,21 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/page.php",
-        "line": 80
+        "line": 87
       },
       {
         "name": "hs_bg_games_feed",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/sync.php",
-        "line": 223
+        "line": 227
       },
       {
         "name": "hs_bg_games_feed",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-games/sync.php",
-        "line": 303
+        "line": 307
       },
       {
         "name": "hs_bg_games_indexnow",

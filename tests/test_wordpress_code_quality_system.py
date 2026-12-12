@@ -28,6 +28,28 @@ class WordPressCodeQualitySystemTests(unittest.TestCase):
             self.assertNotIn("wordpress/themes/Newspaper_new", configuration)
             self.assertNotIn("wordpress/plugins", configuration)
 
+    def test_phpcs_scans_source_in_an_artifacts_checkout(self) -> None:
+        phpcs = ROOT / "vendor/bin/phpcs"
+        if not phpcs.is_file():
+            self.skipTest("PHPCS requires composer install")
+        with tempfile.TemporaryDirectory() as tmp:
+            plugins = Path(tmp) / ".artifacts" / "worktree" / "wordpress" / "mu-plugins"
+            generated = plugins / ".artifacts" / "generated.php"
+            source = plugins / "owned.php"
+            generated.parent.mkdir(parents=True)
+            for path in (source, generated):
+                path.write_text("<?php\n", encoding="utf-8")
+            for standard in ("phpcs.xml.dist", "phpcompat.xml.dist"):
+                for entry in (source, plugins):
+                    with self.subTest(standard=standard, entry=entry.name):
+                        result = subprocess.run(
+                            [phpcs, "--standard=" + standard,
+                             "--report=json", "-q", entry],
+                            cwd=ROOT, capture_output=True, text=True, timeout=15, check=False,
+                        )
+                        files = json.loads(result.stdout)["files"]
+                        self.assertEqual(["owned.php"], [Path(path).name for path in files])
+
     def test_quality_gate_and_ci_install_locked_dependencies(self) -> None:
         makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
         workflow = (ROOT / ".github/workflows/quality.yml").read_text(

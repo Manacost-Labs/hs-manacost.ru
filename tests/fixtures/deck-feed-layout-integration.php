@@ -476,6 +476,29 @@ hs_integration_assert(
 );
 delete_transient('hs_decks_card_mana_v1');
 
+// The public page owns the H1. An embedded feed never gets a page heading.
+hs_integration_assert(!str_contains($feed_html, '<h1'), 'embedded feed has a page heading');
+$feed_page_id = wp_insert_post(array('post_type' => 'page', 'post_status' => 'publish',
+    'post_title' => 'Integration decks', 'post_name' => 'hearthstone-top-decks', 'post_content' => '[hs_decks deck="16"]'));
+$previous_query = $GLOBALS['wp_query'];
+$previous_main = $GLOBALS['wp_the_query'];
+$previous_post = $GLOBALS['post'] ?? null;
+$previous_uri = $_SERVER['REQUEST_URI'] ?? '';
+$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/';
+$GLOBALS['wp_query'] = $GLOBALS['wp_the_query'] = new WP_Query(array('page_id' => $feed_page_id));
+the_post();
+$public_feed = do_shortcode(get_the_content());
+hs_integration_assert(substr_count($public_feed, '<h1') === 1 && str_contains($public_feed, 'Топ колоды Hearthstone</h1>'), 'server feed lacks its own H1');
+hs_integration_assert(strpos($public_feed, '<h1') < strpos($public_feed, 'id="hs-decks-filter-form"')
+    && strpos($public_feed, 'Как мы выбираем колоды') > strpos($public_feed, 'data-deck-id="')
+    && str_contains($public_feed, 'data-feed-updated='), 'heading, feed update and methodology must surround real cards');
+hs_integration_assert(!str_contains(do_shortcode('[hs_decks]'), '<h1'), 'second shortcode duplicates the H1');
+$GLOBALS['wp_query'] = $previous_query;
+$GLOBALS['wp_the_query'] = $previous_main;
+$GLOBALS['post'] = $previous_post;
+$_SERVER['REQUEST_URI'] = $previous_uri;
+wp_delete_post($feed_page_id, true);
+
 remove_filter('hs_decks_disable_filtering', '__return_true');
 foreach ($feed_deck_ids as $feed_deck_id) {
     wp_delete_post($feed_deck_id, true);

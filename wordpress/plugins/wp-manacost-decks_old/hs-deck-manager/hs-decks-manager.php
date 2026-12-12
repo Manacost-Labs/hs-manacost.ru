@@ -2698,8 +2698,8 @@ class HS_Decks_Manager {
         } else {
             echo '<p class="no-decks">Колоды не найдены</p>';
         }
-
         $result = array(
+            'updated' => $deck_ids && $filters['sort'] === 'date' ? (int) get_post_time('U', true, reset($deck_ids)) : 0,
             'html' => ob_get_clean(),
             'pagination' => $this->render_decks_feed_pagination($filters['page'], $total_pages, $total_items, $per_page),
             'total' => $total_items,
@@ -2993,7 +2993,7 @@ class HS_Decks_Manager {
             ?>
             <div class="hs-decks-container hs-decks-container-server">
                 <script>try{if(localStorage.getItem(<?php echo wp_json_encode(self::LIST_VIEW_STORAGE_KEY); ?>)==='list'){document.currentScript.parentNode.classList.add('hs-view-list');}}catch(e){}</script>
-                <?php do_action('hs_decks_feed_before', $filters, $atts); ?>
+                <?php do_action('hs_decks_feed_before', $filters + array('updated' => $feed['updated'] ?? 0), $atts); ?>
                 <form class="hs-decks-filters hs-decks-filters-server" id="hs-decks-filter-form" method="get" role="search" aria-label="Фильтры колод">
                     <input type="hidden" name="hs_page" id="hs-page" value="<?php echo esc_attr($filters['page']); ?>">
                     <input type="hidden" name="hs_tags" id="hs-tags-value" value="<?php echo esc_attr(implode(',', $filters['tags'])); ?>">

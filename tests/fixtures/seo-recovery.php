@@ -1,0 +1,136 @@
+<?php
+/** Public page guards and markup. Every case gets a fresh request. */
+ob_start();
+require __DIR__ . '/seo-audit.php';
+ob_end_clean();
+require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-ad-slots/places.php';
+class WP_Post {
+	public $ID = 123, $post_status = 'publish', $post_password = '', $post_name = '', $post_title = 'Пример', $post_type = 'post';
+}
+$post = new WP_Post();
+function get_queried_object() { return $GLOBALS['post']; }
+function get_queried_object_id() { return 123; }
+function get_the_ID() { return $GLOBALS['other'] ?? 123; }
+function is_main_query() { return true; }
+function in_the_loop() { return true; }
+function is_page($slug) { return get_queried_object()->post_name === $slug; }
+function is_singular($type = '') { return 'post' === $type; }
+function doing_filter($filter) { return false; }
+function is_admin() { return false; }
+function is_preview() { return !empty($GLOBALS['preview']); }
+function is_feed() { return !empty($GLOBALS['feed']); }
+function wp_doing_ajax() { return !empty($GLOBALS['ajax']); }
+function wp_is_json_request() { return !empty($GLOBALS['json']); }
+function post_password_required() { return false; }
+function get_query_var($name, $default = '') { return $default; }
+function add_filter(...$args) {}
+function add_action(...$args) {}
+function has_filter($tag) { return !empty($GLOBALS['values'][$tag]); }
+function has_action($tag) { return false; }
+function nocache_headers() { $GLOBALS['no_cache'] = true; }
+function wp_unslash($s) { return $s; }
+function esc_url($s) { return htmlspecialchars($s); }
+function esc_attr($s) { return htmlspecialchars($s); }
+function esc_html($s) { return htmlspecialchars($s); }
+function wp_date($format, $time) { return gmdate($format, $time); }
+function apply_filters($name, $value) { return $GLOBALS['values'][$name] ?? $value; }
+function get_posts($args) { check(count($args['post__in']) <= 3 && $args['post_status'] === 'publish', 'bounded published query'); return $GLOBALS['decks']; }
+function wp_html_split($s) { return preg_split('~(<[^>]+>)~', $s, -1, PREG_SPLIT_DELIM_CAPTURE); }
+function get_the_title($p) { return $p->post_title; }
+function get_permalink($p) { return home_url('/deck/' . $p->ID . '/'); }
+function get_post_meta($id, $key) { return $GLOBALS['metadata'][$key] ?? ''; }
+function get_the_terms($p, $tax) { return [(object) ['slug' => 'deck_mode' === $tax ? 'standart' : 'tempo']]; }
+
+if ('feed' === $argv[1]) {
+	$post->post_name = 'hearthstone-top-decks';
+	$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/';
+	$render = static function ($filters, $atts = []) {
+		ob_start();
+		HS_Manacost_SEO_Decks_Routes::render_class_header($filters, $atts);
+		return ob_get_clean();
+	};
+	foreach (['ajax', 'preview', 'feed', 'json', 'other'] as $guard) {
+		$GLOBALS[$guard] = true;
+		check('' === $render([]), 'feed guard ' . $guard);
+		unset($GLOBALS[$guard]);
+	}
+	check('' === $render([], ['class' => 'mag']), 'embedded class');
+	HS_Manacost_SEO_Feed::header();
+	check(!defined('DONOTCACHEPAGE'), 'normal feed cache policy');
+	$values['hs_decks_current_patch'] = '0.1';
+	HS_Manacost_SEO_Feed::header();
+	check(DONOTCACHEPAGE && !empty($no_cache), 'editorial source may expire independently of grid');
+	$html = $render(['page' => 1, 'updated' => 1796480000]);
+	check(str_contains($html, 'Топ колоды Hearthstone</h1>'), 'main H1 missing');
+	check('' === $render([]), 'duplicate main header');
+	$logo = '<h1 class="td-logo"><a href="/">Манакост</a></h1><h1>Название</h1>';
+	check(HS_Manacost_SEO_Feed::logo($logo) === '<div class="td-logo"><a href="/">Манакост</a></div><h1>Название</h1>', 'logo only');
+	foreach (HS_Manacost_SEO_Audit::CLASSES as $slug => $info) {
+		$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/' . $slug . '/';
+		$html = $render(['class' => $slug]);
+		check(substr_count($html, '<h1') === 1 && str_contains($html, $info[1]) && str_contains($html, 'Все классы'), $slug);
+	}
+} elseif ('newspaper' === $argv[1]) {
+	$post->post_name = 'hearthstone-top-decks';
+	$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/mag/';
+	$_GET['hs_class'] = 'zhrec';
+	check(HS_Manacost_SEO_Feed::page_title('Лента', 123) === 'Топ колоды Жреца Hearthstone', 'GET overrides clean class');
+	$_GET['hs_class'] = '';
+	check(HS_Manacost_SEO_Feed::page_title('Лента', 123) === 'Топ колоды Hearthstone', 'GET resets clean class');
+	unset($_GET['hs_class']);
+	check(HS_Manacost_SEO_Feed::page_title('Страница', 999) === 'Страница', 'other page title');
+	check(HS_Manacost_SEO_Feed::page_title('Лента', 123) === 'Топ колоды Мага Hearthstone', 'theme title');
+	ob_start();
+	HS_Manacost_SEO_Decks_Routes::render_class_header(['class' => 'mag'], []);
+	$html = ob_get_clean();
+	check(!str_contains($html, '<h1') && str_contains($html, 'Все классы'), 'do not repeat theme heading');
+} elseif ('archives' === $argv[1]) {
+	$body = '<figure><p>Фото</p></figure><p>Введение</p><h1 id="one">Первая</h1><h2 id="two">Подраздел</h2>';
+	$filter = ['HS_Manacost_SEO_Archives', 'content'];
+	foreach (['5-absolyutno-novyh-silnyh-strategij-polej-srazhenij', 'luchshie-i-xudshie-geroi-polej-srazhenij', '10-strategij-iz-rannego-dostupa-15-go-sezona-polej-srazhenij'] as $i => $slug) {
+		$post->post_name = $slug;
+		$html = $filter($body);
+		check(substr_count($html, 'hs-season-note') === 1 && $html === $filter($html), 'one notice per article');
+		foreach (['games', 'heroes'] as $target) {
+			check(substr_count($html, '/battleground/' . $target . '/') === 1, 'two direct links');
+		}
+		check(strpos($html, '<aside') < strpos($html, 'id="one"'), 'before the old rankings');
+		$header = '<header class="td-post-title"><h3 class="entry-title td-module-title"><a>Пример</a></h3></header>';
+		$page = HS_Manacost_SEO_Archives::title($header . $filter('<p>Введение</p>'));
+		check(str_contains($page, '<h1 class="entry-title td-module-title"><a>Пример</a></h1>') && substr_count($page, 'Пример') === 1, 'promote existing title');
+		if (0 === $i) {
+			check(str_contains($html, '<h2 id="one">Первая</h2><h3 id="two">Подраздел</h3>'), 'preserve anchors');
+			check(str_contains($html, 'Введение</p><aside'), 'after intro');
+		}
+		if (1 === $i) {
+			$plain = $filter('<p>Рейтинг</p>');
+			$existing = '<h1>Заголовок</h1>' . $plain;
+			check($existing === HS_Manacost_SEO_Archives::title($existing), 'keep template title');
+			check(str_contains(HS_Manacost_SEO_Archives::title($plain), '<h1 class="entry-title">Пример</h1>'), 'title fallback');
+		}
+		$ad = '<aside class="hs-ad hs-ad--banner hs-ad--article_lead">Реклама</aside>';
+		check(str_contains($filter('<p>Текст</p>' . $ad . '<table></table>'), '<p>Текст</p>' . $ad . '<aside'), 'keep ad next to the first paragraph');
+		foreach (['ajax', 'preview', 'feed', 'json', 'other'] as $guard) {
+			$GLOBALS[$guard] = true;
+			check($body === $filter($body), 'archive guard ' . $guard);
+			unset($GLOBALS[$guard]);
+		}
+	}
+	$post->post_name = 'other';
+	check($body === $filter($body), 'unrelated article');
+} else {
+	$post->post_type = 'hs_deck';
+	$post->post_title = 'Маг <тест>';
+	$decks = [$post];
+	$metadata = ['_deck_code' => 'code'];
+	$now = time();
+	$pick = ['deck_id' => 123, 'why' => 'Тест <script>', 'format' => 'standart', 'patch' => '37.2', 'reviewed_at' => $now - 60, 'expires_at' => $now + 90, 'author' => 'Автор'];
+	$picks = static fn($row) => HS_Manacost_SEO_Feed::picks([$row], '37.2', $now);
+	check(str_contains($picks($pick), '/deck/123/') && !str_contains($picks($pick), '<script>'), 'valid public deck, escaped text');
+	foreach (['expires_at' => $now, 'reviewed_at' => $now + 1, 'patch' => '37.1', 'format' => 'volnyj', 'deck_id' => 0] as $key => $value) {
+		check('' === $picks([$key => $value] + $pick), 'invalid pick ' . $key);
+	}
+	$metadata['_hide_from_feed'] = '1';
+	check('' === $picks($pick), 'hidden deck');
+}
+echo "PASS\n";

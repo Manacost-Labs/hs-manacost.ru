@@ -62,13 +62,33 @@ cc_check(substr_count($content, '<figure class="hs-cc__item') === 8, 'Article re
 cc_check(!str_contains($content, '<p><div') && !str_contains($content, '</div></p>'), 'No invalid paragraph nesting around the blocks');
 
 // The real WordPress transport (Requests) against a local server: redirects off, size and time limits, 404 and 5xx.
+$date = '2026-11-04 00:00:00';
+$router = ABSPATH . '.integration/card-changes-server.php';
+// PHP's built-in server can queue all four connections on one worker. The batch fixture
+// withholds the first reply until a second GET arrives on the same origin.
+$batch = proc_open([PHP_BINARY, $router], [1 => ['pipe', 'w']], $pipes, ABSPATH, []);
+cc_check(is_resource($batch), 'Real transport: cannot start the batch fixture');
+try {
+    $address = trim((string) fgets($pipes[1]));
+    cc_check(preg_match('/^127\.0\.0\.1:\d+$/D', $address), 'Real transport: missing batch listener');
+    $origin = static fn() => "http://$address";
+    add_filter('hs_card_changes_origin', $origin);
+    delete_transient('hs_cc_cooldown');
+    HS_Card_Changes_Source::refresh(array_map(static fn($n) => ['constructed', "SCN_W$n", $date], [1, 2, 3, 4]));
+} finally {
+    if (isset($origin)) remove_filter('hs_card_changes_origin', $origin);
+    fclose($pipes[1]);
+    $batchStatus = proc_close($batch);
+}
+cc_check($batchStatus === 0, 'Real transport: expected four distinct GETs with at least two in flight');
+$all = array_map(static fn($n) => HS_Card_Changes_Source::lookup('constructed', "SCN_W$n", $date)['state'], [1, 2, 3, 4]);
+cc_check($all === ['single', 'single', 'single', 'single'], 'Real transport: four batched requests all complete');
+
 $port = 18765;
-$server = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", ABSPATH . '.integration/card-changes-server.php'], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, ABSPATH, ['PHP_CLI_SERVER_WORKERS' => '4', 'PATH' => getenv('PATH')]);
+$server = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", $router], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, ABSPATH, []);
 for ($i = 0; $i < 40 && !@fsockopen('127.0.0.1', $port); $i++) usleep(100000);
 @unlink('/tmp/hs-cc-server-hits.log');
-@unlink('/tmp/hs-cc-server-spans.log');
 add_filter('hs_card_changes_origin', static fn() => "http://127.0.0.1:$port");
-$date = '2026-11-04 00:00:00';
 $run = static function (string $card) use ($date) {
     delete_transient('hs_cc_cooldown');
     $started = microtime(true);
@@ -76,18 +96,6 @@ $run = static function (string $card) use ($date) {
     return [HS_Card_Changes_Source::lookup('constructed', $card, $date)['state'], round(microtime(true) - $started, 1), get_transient('hs_cc_cooldown')];
 };
 try {
-    delete_transient('hs_cc_cooldown');
-    $started = microtime(true);
-    HS_Card_Changes_Source::refresh(array_map(static fn($n) => ['constructed', "SCN_W$n", $date], [1, 2, 3, 4]));
-    $parallel = microtime(true) - $started;
-    $all = array_map(static fn($n) => HS_Card_Changes_Source::lookup('constructed', "SCN_W$n", $date)['state'], [1, 2, 3, 4]);
-    cc_check($all === ['single', 'single', 'single', 'single'], 'Real transport: four batched requests all complete: ' . round($parallel, 1) . 's');
-    // Parallelism is asserted at the server, not by wall-clock time: the most requests in flight at once.
-    // Sequential requests never overlap; a CPU-throttled runner may delay a worker but not serialize all of them.
-    $spans = array_map(static fn($line) => array_map('floatval', array_slice(explode(' ', $line), 1)), file('/tmp/hs-cc-server-spans.log', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: []);
-    $overlap = 0;
-    foreach ($spans as [$start]) $overlap = max($overlap, count(array_filter($spans, static fn($span) => $span[0] <= $start && $start < $span[1])));
-    cc_check(count($spans) === 4 && $overlap >= 2, 'Real transport: the batch runs concurrently at the server, overlap ' . $overlap . ' of ' . count($spans));
     [$state, , $cool] = $run('SCN_OK');
     cc_check($state === 'single' && $cool === false, 'Real transport: a valid response resolves');
     [$state, , $cool] = $run('SCN_404');

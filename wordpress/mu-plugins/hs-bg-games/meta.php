@@ -240,6 +240,7 @@ final class HS_BG_Games_Meta {
 		$grid  = self::section_grid( $landing, $stats, $links );
 		return '<section class="hs-bgg-section hs-bgg-builds" id="meta"><h2 class="hs-bgg-section__title">' . esc_html( self::section_title( $landing, $patch ) ) . '</h2>'
 			. '<p class="hs-bgg-builds__lead">' . esc_html( self::lead( $stats, $landing ) ) . '</p>'
+			. ( 'feed' === $landing['kind'] ? '<p>Доли рассчитаны по финальным столам сильных игроков. По ним нельзя судить о шансе победы во всех партиях.</p>' : '' )
 			. '<div class="hs-bgg-builds__grid">' . $grid . '</div>' . self::guides() . '</section>';
 	}
 

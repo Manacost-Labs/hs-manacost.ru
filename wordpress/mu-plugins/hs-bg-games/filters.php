@@ -30,8 +30,11 @@ final class HS_BG_Games_Filters {
 		$hero   = is_string( $query['hero'] ?? null ) ? $query['hero'] : '';
 		$type   = is_string( $query['type'] ?? null ) ? strtoupper( $query['type'] ) : '';
 		$rating = is_string( $query['rating'] ?? null ) && ctype_digit( $query['rating'] ) ? (int) $query['rating'] : 0;
+		// A hero can disappear from the rolling window while links to their selection remain.
+		$known = isset( self::heroes( $games )[ $hero ] )
+			|| ( 1 === preg_match( '/^[A-Za-z0-9_]+_HERO_[0-9]+$/D', $hero ) && HS_BG_Games_Replay::valid_id( $hero ) && '' !== HS_BG_Games_Catalog::name( $hero ) );
 		return array(
-			'hero'   => isset( self::heroes( $games )[ $hero ] ) ? $hero : '',
+			'hero'   => $known ? $hero : '',
 			'type'   => isset( HS_BG_Games_Render::TRIBES[ $type ] ) ? $type : '',
 			'rating' => in_array( $rating, self::RATINGS, true ) ? $rating : 0,
 		);
@@ -116,7 +119,7 @@ final class HS_BG_Games_Filters {
 			? '<p class="hs-bgg-filters__summary">' . esc_html( self::found( $found ) ) . ' · <a href="' . esc_url( HS_BG_Games_Page::url() ) . '">Сбросить фильтры</a></p>'
 			: '';
 		$hero    = '' === $filter['hero'] ? array( 'Все герои', '', array_sum( $heroes ) ) : array( HS_BG_Games_Render::hero_name( array( 'hero' => $filter['hero'] ) ), $filter['hero'], $heroes[ $filter['hero'] ] ?? 0 );
-		return '<nav class="hs-bgg-filters" aria-label="Фильтры партий">'
+		return '<nav class="hs-bgg-filters" aria-label="Фильтры партий" data-found="' . $found . '">'
 			. self::dropdown( $hero, $hero_options )
 			. self::group( 'type', 'Тип существ', $type_options, '' )
 			. self::group( 'rating', 'Рейтинг', $rating_options, '' )
@@ -179,7 +182,7 @@ final class HS_BG_Games_Filters {
 	 * @param list<array<string, mixed>> $games Games.
 	 * @return array<string, int>
 	 */
-	private static function heroes( array $games ): array {
+	public static function heroes( array $games ): array {
 		$counts = array();
 		foreach ( $games as $game ) {
 			$hero = self::hero_of( $game );
