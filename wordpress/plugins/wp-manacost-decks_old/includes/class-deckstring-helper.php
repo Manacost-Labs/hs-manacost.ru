@@ -157,13 +157,14 @@ class Unified_HS_Deckstring_Helper {
         $complete = false;
         $cards = self::read_card_blocks($binary, $offset, $complete);
         // Сайдборд читаем только после целиком разобранной колоды: иначе хвост основных блоков примет вид сайдборда.
-        $sideboards = $complete ? self::read_sideboards($binary, $offset) : array();
+        $sideboards = $complete ? self::read_sideboards($binary, $offset, $complete) : array();
 
         return array(
             'version' => $version,
             'format' => $format,
             'heroes' => $heroes,
             'cards' => $cards,
+            'complete' => $complete && $offset === strlen($binary),
             // Модули Зиллиакса, группа E.T.C. и другие карты вне колоды: владелец → [карта → число].
             'sideboards' => $sideboards,
             'hero_class' => $class_key,
@@ -215,9 +216,14 @@ class Unified_HS_Deckstring_Helper {
      *
      * @return array<int, array<int, int>> dbf владельца → [dbf карты → число].
      */
-    private static function read_sideboards($binary, &$offset) {
+    private static function read_sideboards($binary, &$offset, &$complete) {
         $sideboards = array();
-        if ($offset >= strlen($binary) || self::read_varint($binary, $offset) !== 1) {
+        if ($offset >= strlen($binary)) {
+            return $sideboards;
+        }
+        $flag = self::read_varint($binary, $offset);
+        $complete = $flag === 0;
+        if ($flag !== 1) {
             return $sideboards;
         }
 
@@ -240,6 +246,7 @@ class Unified_HS_Deckstring_Helper {
             }
         }
 
+        $complete = true;
         return $sideboards;
     }
 
