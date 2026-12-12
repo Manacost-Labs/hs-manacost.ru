@@ -9,11 +9,14 @@ const root = new URL('../../', import.meta.url).pathname;
 const plugin = `${root}wordpress/mu-plugins/hs-manacost-reader/`;
 const favoritePhp = "define('ABSPATH','/'); function esc_attr($v){return htmlspecialchars($v,ENT_QUOTES,'UTF-8');} function hs_reader_favorite_article($id){return ['allowed'=>true,'path'=>'/article/'];} require $argv[1]; echo hs_reader_article_favorite_shell(7);";
 const favoriteShell = execFileSync('php', ['-r', favoritePhp, `${plugin}article-favorite.php`], { encoding: 'utf8' });
+// Real articles also offer «Обсудить» next to «Сохранить».
+const discussShell = execFileSync('php', ['-r', favoritePhp.replace('require', "function hs_reader_comment_article($id){return ['allowed'=>true];} require"), `${plugin}article-favorite.php`], { encoding: 'utf8' });
 const assets = new Map([
   ['/bootstrap.js', ['text/javascript', readFileSync(`${plugin}bootstrap.js`)]],
   ['/article-favorite.js', ['text/javascript', readFileSync(`${plugin}article-favorite.js`)]],
   ['/article-favorite.css', ['text/css', readFileSync(`${plugin}article-favorite.css`)]],
   ['/ui.css', ['text/css', readFileSync(`${plugin}ui.css`)]],
+  ['/mobile-layout.css', ['text/css', readFileSync(`${root}wordpress/mu-plugins/manacost-mobile-layout/mobile-layout.css`)]],
 ]);
 const csrf = 'c'.repeat(43);
 let signedIn = false;
@@ -23,12 +26,21 @@ const cover = `<header class="td-post-title" style="padding:24px;background:#1b1
 <h1 class="entry-title">Лучший первый ход на Полях сражений</h1>
 <div class="td-module-meta-info"><span class="td-post-date" style="float:left">Ноя 17, 2026</span>
 <div class="td-post-views" style="display:inline-block;margin-left:22px;vertical-align:top;line-height:17px">28807</div></div></header>`;
+// Newspaper's own stylesheet nudges the date down and gives the view number a shorter line.
+const mobileCover = `<style>.td-post-title .td-post-date{position:relative;top:2px;margin-left:4px}.td-post-views{margin-left:22px}.td-icon-views{display:inline-block;margin-right:5px;font:italic 14px/17px sans-serif}.td-post-views span{line-height:15px}</style>`
+  + cover.replace('<span class="td-post-date" style="float:left">Ноя 17, 2026', '<span class="td-post-date"><time>Ноя 17, 2026</time>')
+    .replace('<div class="td-post-views" style="display:inline-block;margin-left:22px;vertical-align:top;line-height:17px">28807', '<div class="td-post-views"><i class="td-icon-views">◉</i><span>28807</span>');
 const server = createServer(async (req, res) => {
   const asset = assets.get(req.url);
   if (asset) { res.writeHead(200, { 'content-type': asset[0] }); return res.end(asset[1]); }
   if (req.url === '/article/') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     return res.end(`<!doctype html><meta charset="utf-8"><meta name=viewport content="width=device-width"><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/article-favorite.css><body style="margin:0">${cover}<div class="td-post-content">${favoriteShell}<p data-article-first>Текст статьи.</p></div><script defer src=/bootstrap.js></script><script defer src=/article-favorite.js></script>`);
+  }
+  if (req.url === '/article-mobile/') {
+    // Newspaper template 3 cover as manacost-mobile-layout lays it out on phones (flex meta row).
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    return res.end(`<!doctype html><meta charset="utf-8"><meta name=viewport content="width=device-width"><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/mobile-layout.css><link rel=stylesheet href=/article-favorite.css><body class="single-post" style="margin:0"><div class="td-post-template-3"><div>${mobileCover}</div></div><div class="td-post-content">${discussShell}<p>Текст статьи.</p></div><script defer src=/bootstrap.js></script><script defer src=/article-favorite.js></script>`);
   }
   if (req.url.startsWith('/reader-auth/start?')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('<!doctype html><title>Вход</title>'); }
   if (req.url === '/reader-api/v1/bootstrap?postId=7') {
@@ -96,7 +108,34 @@ try {
     const focus = await toggle.evaluate(element => ({ active: document.activeElement === element, activeTag: document.activeElement?.outerHTML.slice(0, 80), outline: getComputedStyle(element).outlineStyle, width: getComputedStyle(element).outlineWidth }));
     assert.ok(focus.active && focus.outline !== 'none', `keyboard focus stays visible on the cover: ${JSON.stringify(focus)}`);
   }
-  console.log('Reader favorite cover regression: meta placement, guest login intent, one-shot auto-save and toggle: PASS');
+  signedIn = false; saved = false;
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto(`${origin}/article-mobile/`, { waitUntil: 'load' });
+  await page.waitForFunction(() => document.querySelector('[data-mc-article-favorite]')?.classList.contains('mc-article-favorite--meta'));
+  // Every phone width, so the label/icon switch never lets labels spill out of the row.
+  for (let width = 320; width <= 767; width += width < 500 ? 1 : 89) {
+    await page.setViewportSize({ width, height: 700 });
+    const row = await page.evaluate(() => {
+      const meta = document.querySelector('.td-post-title > .td-module-meta-info');
+      const items = ['.td-post-date', '.td-post-views', '[data-favorite-toggle]', '.mc-article-favorite__discuss'].map(selector => meta.querySelector(selector).getBoundingClientRect());
+      // Text lines are compared by their own line boxes, so a theme offset on the date shows up.
+      const lines = ['.td-post-date time', '.td-post-views span'].map(selector => { const range = document.createRange(); range.selectNodeContents(meta.querySelector(selector)); return range.getBoundingClientRect(); });
+      const centers = [...lines, ...items.slice(2)].map(box => box.top + box.height / 2);
+      const box = meta.getBoundingClientRect();
+      return { centerSpread: Math.max(...centers) - Math.min(...centers), textHeights: items.slice(0, 2).map(item => item.height),
+        rightOverflow: Math.max(...items.map(item => item.right)) - box.right, leftOrder: items.every((item, index) => index === 0 || item.left >= items[index - 1].right),
+        labels: [...meta.querySelectorAll('.mc-article-favorite__button > span')].map(label => label.getBoundingClientRect().width > 2), overflow: document.documentElement.scrollWidth - innerWidth };
+    });
+    assert.ok(row.centerSpread <= 1 && row.leftOrder, `date, views, save and discuss share one centred row at ${width}px: ${JSON.stringify(row)}`);
+    assert.ok(row.textHeights.every(height => height <= 18), `date and views never wrap at ${width}px: ${JSON.stringify(row)}`);
+    assert.ok(row.rightOverflow <= 0 && row.overflow === 0, `the actions stay inside the cover at ${width}px: ${JSON.stringify(row)}`);
+    if (width >= 430) assert.deepEqual(row.labels, [true, true], `labels stay visible when they fit at ${width}px`);
+    if (width % 40 === 0 || width === 767) {
+      assert.equal(await page.getByRole('button', { name: 'Сохранить', exact: true }).isVisible(), true, `save keeps its name at ${width}px`);
+      assert.equal(await page.getByRole('link', { name: 'Обсудить', exact: true }).isVisible(), true, `discuss keeps its name at ${width}px`);
+    }
+  }
+  console.log('Reader favorite cover regression: meta placement, one-row phone cover with discuss, guest login intent, one-shot auto-save and toggle: PASS');
 } finally {
   await browser?.close();
   server.close();
