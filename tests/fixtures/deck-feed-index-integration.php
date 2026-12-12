@@ -180,19 +180,21 @@ hs_integration_assert(
 $index_again = Unified_HS_Deck_Feed_Index::reindex_posts($index_old_ids, false);
 hs_integration_assert($index_again['stats'] === 0 && $index_again['modes'] === array(), 'reindex is not idempotent');
 
-// deckview publishes streamer decks from 16 games on; the feed must show them, not only 20+.
-$index_min_games_shown = $index_new_deck('Feed Index Sixteen Games Deck', 11);
-update_post_meta($index_min_games_shown, '_deck_wins', 11);
-update_post_meta($index_min_games_shown, '_deck_losses', 5);
-$index_min_games_hidden = $index_new_deck('Feed Index Fifteen Games Deck', 12);
-update_post_meta($index_min_games_hidden, '_deck_wins', 9);
-update_post_meta($index_min_games_hidden, '_deck_losses', 6);
+// The feed accepts ten games inclusive and keeps decks with no record.
+$index_min_games_shown = $index_new_deck('Feed Index Ten Games Deck', 11);
+update_post_meta($index_min_games_shown, '_deck_wins', 6);
+update_post_meta($index_min_games_shown, '_deck_losses', 4);
+$index_min_games_hidden = $index_new_deck('Feed Index Nine Games Deck', 12);
+update_post_meta($index_min_games_hidden, '_deck_wins', 6);
+update_post_meta($index_min_games_hidden, '_deck_losses', 3);
+$index_above_min = $index_new_deck('Feed Index Eleven Games Deck', 13);
+update_post_meta($index_above_min, '_deck_games', 11);
 $index_filter_decks = new ReflectionMethod($index_manager, 'filter_decks');
 $index_filter_decks->setAccessible(true);
 hs_integration_assert(
-    array_map('intval', $index_filter_decks->invoke($index_manager, array($index_min_games_shown, $index_min_games_hidden, $index_empty_deck)))
-        === array($index_min_games_shown, $index_empty_deck),
-    'feed hides decks with 16+ games or shows decks with fewer games than deckview publishes'
+    array_map('intval', $index_filter_decks->invoke($index_manager, array($index_min_games_shown, $index_min_games_hidden, $index_above_min, $index_empty_deck)))
+        === array($index_min_games_shown, $index_above_min, $index_empty_deck),
+    'feed must hide nine games, show ten or more and preserve decks without statistics'
 );
 
 // Deleting a deck must not leave recreated sort keys behind.
