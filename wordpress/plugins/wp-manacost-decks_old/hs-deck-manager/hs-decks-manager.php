@@ -81,7 +81,7 @@ class HS_Decks_Manager {
     // Колоды без статистики остаются в ленте.
     const FEED_MIN_GAMES = 10;
     /** Смена версии однократно обновляет кэш HTML при изменении разметки или отбора колод. */
-    const FEED_MARKUP_VERSION = '2026-12-12.min-games-10';
+    const FEED_MARKUP_VERSION = '2026-12-12.tag-filter';
     const LIST_VIEW_STORAGE_KEY = 'hs-decks-view';
 
     public function __construct() {
@@ -2423,8 +2423,18 @@ class HS_Decks_Manager {
         };
 
         $tags = $read('hs_tags', array());
-        if (!is_array($tags)) {
-            $tags = explode(',', (string) $tags);
+        $tags = is_array($tags) ? $tags : explode(',', (string) $tags);
+        $slugs = array_filter(array_map('sanitize_title_for_query', array_filter($tags, 'is_string')));
+        $by_slug = $by_name = array();
+        foreach ($slugs ? $this->get_filter_terms('deck_custom_tag') : array() as $term) {
+            $by_slug[$term->slug] = $term;
+            $by_name[hs_mb_lower($term->name)] = $term;
+        }
+        $selected = array();
+        foreach ($slugs as $slug) {
+            // Сначала точный slug кнопки. Имя работает и на GET без транслитерации.
+            $term = $by_slug[$slug] ?? $by_name[rawurldecode($slug)] ?? $by_slug[sanitize_title($slug)] ?? null;
+            $selected[$term->slug ?? $slug] = (int) ($term->term_taxonomy_id ?? 0);
         }
 
         $route_class = $source === $_GET ? (string) apply_filters('hs_decks_route_class', '') : '';
@@ -2439,7 +2449,8 @@ class HS_Decks_Manager {
             'archetype' => $this->resolve_filter_term_slug('deck_archetype', $read('hs_archetype')),
             'streamer' => $this->resolve_filter_term_slug('deck_streamer', $read('hs_streamer')),
             'source' => sanitize_title((string) $read('hs_source')),
-            'tags' => array_values(array_filter(array_map('sanitize_title', $tags))),
+            'tags' => array_map('strval', array_keys($selected)),
+            'tag_ids' => array_values($selected),
             'tags_mode' => $read('hs_tags_mode') === 'all' ? 'all' : 'any',
             'dust_max' => absint($read('hs_dust_max')),
             'games_min' => absint($read('hs_games_min')),
@@ -2581,23 +2592,15 @@ class HS_Decks_Manager {
             }
         }
 
-        if (!empty($filters['tags'])) {
-            if ($filters['tags_mode'] === 'all') {
-                foreach ($filters['tags'] as $tag_slug) {
-                    $args['tax_query'][] = array(
-                        'taxonomy' => 'deck_custom_tag',
-                        'field' => 'slug',
-                        'terms' => $tag_slug,
-                    );
-                }
-            } else {
-                $args['tax_query'][] = array(
-                    'taxonomy' => 'deck_custom_tag',
-                    'field' => 'slug',
-                    'terms' => $filters['tags'],
-                    'operator' => 'IN',
-                );
-            }
+        if (!empty($filters['tag_ids'])) {
+            // Фильтруем по ID без повторной транслитерации в WP_Term_Query.
+            // Неизвестный тег с ID 0 исключает совпадения в режиме «все».
+            $args['tax_query'][] = array(
+                'taxonomy' => 'deck_custom_tag',
+                'field' => 'term_taxonomy_id',
+                'terms' => $filters['tag_ids'],
+                'operator' => $filters['tags_mode'] === 'all' ? 'AND' : 'IN',
+            );
         }
 
         if (count($args['tax_query']) <= 1) {
@@ -2845,14 +2848,11 @@ class HS_Decks_Manager {
     }
 
     private function normalize_deck_feed_filters_for_cache(array $filters) {
-        $normalized_filters = $filters;
-        if (isset($normalized_filters['tags']) && is_array($normalized_filters['tags'])) {
-            $normalized_filters['tags'] = array_values(array_unique($normalized_filters['tags']));
-            sort($normalized_filters['tags']);
-        }
-        ksort($normalized_filters);
+        sort($filters['tags']);
+        sort($filters['tag_ids']);
+        ksort($filters);
 
-        return $normalized_filters;
+        return $filters;
     }
 
     /**
