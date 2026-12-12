@@ -38,7 +38,7 @@ const head = () => page.evaluate(() => ({
 const feedHead = await head();
 check(feedHead.marker && feedHead.canonical.length === 1 && feedHead.canonical[0] === `${base}/battleground/games/` && feedHead.description.startsWith('Финальные столы сильных игроков'), 'SEO plugin prints the feed canonical and description');
 check(feedHead.ogTitle.startsWith('Сборки и финальные столы') && feedHead.twitterTitle === feedHead.ogTitle && feedHead.ogDescription.startsWith('Финальные столы сильных игроков'), 'Social title and description of the feed, not the home page');
-check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Финальные столы на Полях сражений', 'One page heading');
+check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Сборки и финальные столы Полей сражений', 'One page heading');
 const builds = await page.evaluate(() => ({ title: document.querySelector('#meta h2')?.textContent || '', rows: document.querySelectorAll('#meta .hs-bgg-builds__table tbody tr').length, links: [...document.querySelectorAll('#meta .hs-bgg-builds__table a')].map(a => a.getAttribute('href')), lead: document.querySelector('#meta .hs-bgg-builds__lead')?.textContent || '' }));
 check(builds.title.startsWith('Сборки') && builds.rows === 2 && builds.lead.includes('Чаще всего встречаются сборки через Мурлоков'), 'The feed shows the builds counted from its final boards: ' + JSON.stringify(builds));
 check(builds.links.length === 2 && builds.links.every(href => /\?type=(murloc|pirate)$/.test(href)), 'Each build with enough games links to its own page');
@@ -158,7 +158,11 @@ writeFileSync(`${shots}/share.jpg`, await picture.body());
 check((await context.request.get(`${base}/battleground/games/deadbeef/share/`)).status() === 404, 'No picture for an unknown game');
 
 // Filters: links narrow the feed and stay out of the index.
-await page.evaluate(() => { window.hsBggSamePage = true; });
+await page.evaluate(() => {
+    window.hsBggSamePage = true;
+    window.hsBggFilters = [];
+    document.addEventListener('hs-bgg:content', e => { if (e.detail) window.hsBggFilters.push(e.detail); });
+});
 await page.locator('.hs-bgg-filter').nth(1).getByRole('link', { name: /Пираты/ }).click();
 await page.waitForURL(/\?type=pirate$/);
 check(await page.locator('.hs-bgg-card').count() === fixture.pirates && (await page.locator('.hs-bgg-card__name').first().textContent()).includes("Кит'икс"), 'Type filter narrows the feed');
@@ -180,6 +184,9 @@ check(await page.evaluate(() => window.hsBggSamePage === true) && await page.loc
 await page.locator('.hs-bgg-filters__summary a').click();
 await page.waitForURL(/\/battleground\/games\/$/);
 check(await page.locator('.hs-bgg-card').count() === 10, 'Reset returns the whole feed');
+assert.deepEqual(await page.evaluate(() => window.hsBggFilters), [
+    { filter: 'type', found: fixture.pirates }, { filter: 'rating', found: fixture.pirates }, { filter: 'reset', found: 12 },
+]);
 await page.locator('.hs-bgg-head').scrollIntoViewIfNeeded();
 await page.screenshot({ path: `${shots}/view-feed-1440.png` });
 

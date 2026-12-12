@@ -376,19 +376,20 @@ final class HS_Manacost_SEO_Decks_Routes {
 	 * @param array<string, mixed> $atts    Shortcode attributes.
 	 */
 	public static function render_class_header( array $filters, array $atts ): void {
-		if ( ! empty( $atts['class'] ) ) {
+		if ( ! HS_Manacost_SEO_Feed::begin( $atts ) ) {
 			return;
 		}
 
 		$class_slug = isset( $filters['class'] ) && is_string( $filters['class'] ) ? $filters['class'] : '';
 		$info       = '' !== $class_slug ? self::class_info( $class_slug ) : null;
 		if ( null === $info ) {
+			HS_Manacost_SEO_Feed::intro( $filters );
 			return;
 		}
 
-		echo '<header class="hs-decks-class-header" style="margin:0 0 18px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px;">'
-			. '<h1 class="hs-decks-class-heading" style="margin:0;font-size:26px;line-height:1.25;">Топ колоды ' . esc_html( $info['genitive'] ) . ' Hearthstone</h1>'
-			. '<p class="hs-decks-class-shortcuts" style="margin:0;font-size:14px;display:flex;flex-wrap:wrap;gap:12px;">'
+		echo '<header class="hs-decks-class-header" style="margin:0 0 18px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px;">';
+		HS_Manacost_SEO_Feed::render_heading( $info['genitive'] );
+		echo '<p class="hs-decks-class-shortcuts" style="margin:0;font-size:14px;display:flex;flex-wrap:wrap;gap:12px;">'
 			. '<a href="' . esc_url( home_url( '/hearthstone-top-decks/' ) ) . '">Все классы</a>'
 			. '<a href="' . esc_url( home_url( '/category/gajdy-hearthstone/' . $info['guide_rubric'] . '/' ) ) . '">Гайды: ' . esc_html( $info['name'] ) . '</a>'
 			. '</p></header>';
@@ -405,12 +406,13 @@ final class HS_Manacost_SEO_Decks_Routes {
 			return;
 		}
 
+		HS_Manacost_SEO_Feed::finish( $filters );
 		$active = isset( $filters['class'] ) && is_string( $filters['class'] ) ? $filters['class'] : '';
 		$links  = array();
 		foreach ( self::CLASSES as $nav_slug => $nav_row ) {
 			$nav_url      = home_url( '/hearthstone-top-decks/' . $nav_slug . '/' );
 			$current_attr = $active === $nav_slug ? ' aria-current="page" style="font-weight:700;"' : '';
-			$links[]      = '<a href="' . esc_url( $nav_url ) . '"' . $current_attr . '>' . esc_html( $nav_row[0] ) . '</a>';
+			$links[]      = '<a href="' . esc_url( $nav_url ) . '" data-feed-class="' . esc_attr( $nav_slug ) . '" data-heading="' . esc_attr( 'Топ колоды ' . $nav_row[1] . ' Hearthstone' ) . '"' . $current_attr . '>' . esc_html( $nav_row[0] ) . '</a>';
 		}
 
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- links escaped individually above.

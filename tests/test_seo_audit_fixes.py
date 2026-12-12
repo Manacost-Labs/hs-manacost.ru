@@ -1,4 +1,7 @@
+import json
 import pathlib
+import sys
+import tempfile
 import subprocess
 import unittest
 
@@ -16,6 +19,49 @@ class SeoAuditFixesTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("PASS", result.stdout)
+
+    def test_public_feed_and_archive_markup(self):
+        for case in ["feed", "newspaper", "archives", "picks"]:
+            with self.subTest(case=case):
+                result = subprocess.run(
+                    ["php", "tests/fixtures/seo-recovery.php", case], cwd=REPO_ROOT,
+                    capture_output=True, text=True, timeout=10,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(result.stderr, "")
+                self.assertEqual(result.stdout.strip(), "PASS")
+
+    def test_offline_search_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            before, after = [pathlib.Path(tmp, n) for n in ("before.csv", "after.csv")]
+            fields = "query,device,country,clicks,impressions,position\n"
+            before.write_text(fields + "private,mobile,rus,1,10,5\nprivate,mobile,rus,3,10,1\nold,desktop,rus,2,20,3\n")
+            after.write_text(fields + "private,mobile,rus,9,30,4\nnew,desktop,rus,1,5,7\n")
+            result = subprocess.run(
+                [sys.executable, "ops/seo-recovery.py", "search", before, after],
+                cwd=REPO_ROOT, capture_output=True, text=True, timeout=10, check=True,
+            )
+            data = json.loads(result.stdout)
+            self.assertNotIn("private", result.stdout)
+            self.assertEqual(data["all"]["before"]["position"], 3)
+            self.assertEqual(data["all"]["before"]["ctr"], 0.15)
+            self.assertEqual(data["all"]["matched"], 1)
+            self.assertEqual(data["all"]["ctr_effect"], 2.5)
+            self.assertEqual(data["all"]["impression_effect"], 2.5)
+            self.assertEqual(data["all"]["lost_clicks"], 2)
+            self.assertEqual(data["all"]["new_clicks"], 1)
+            self.assertEqual(data["all"]["delta"], 4)
+
+    def test_offline_status_report(self):
+        rows = ("day,path,status,layer\n2026-12-09,/0-1/?token=PRIVATE,403,edge\n"
+                "2026-12-09,/0-1/,403,edge\n2026-12-09,/profile/PRIVATE/,403,origin\n"
+                "2026-12-09,/hearthstone-top-decks/mag/,200,origin\n")
+        result = subprocess.run(
+            [sys.executable, "ops/seo-recovery.py", "status", "-"], cwd=REPO_ROOT, input=rows,
+            capture_output=True, text=True, timeout=10, check=True,
+        )
+        self.assertNotIn("PRIVATE", result.stdout)
+        self.assertEqual([row["count"] for row in json.loads(result.stdout)], [2, 1])
 
     def test_category_month_heading_uses_div_not_h2(self):
         view_src = (

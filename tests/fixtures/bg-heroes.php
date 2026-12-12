@@ -90,6 +90,13 @@ function check(bool $condition, string $message): void {
     }
 }
 
+require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-games/replay.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-games/filters.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-games/page.php';
+class HS_BG_Games_Sync {
+    public static array $tables = [];
+    public static function feed() { return ['games' => self::$tables]; }
+}
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-heroes/data.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-heroes/hero.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-heroes/sync.php';
@@ -292,6 +299,14 @@ request('/battleground/heroes/');
 HS_BG_Heroes_Page::prepare();
 $html = HS_BG_Heroes_Page::body();
 check(200 === $status, 'The page answers 200');
+check(str_contains($html, 'Топ-4') && str_contains($html, 'первое место') && !str_contains($html, '?hero='), 'Explain top-4 without inventing matches');
+HS_BG_Games_Sync::$tables = [['hero' => 'BG36_HERO_000'], ['hero' => 'BG36_HERO_000_SKIN_1'], ['hero' => 'BG37_HERO_999']];
+HS_BG_Heroes_Page::forget();
+HS_BG_Heroes_Page::prepare();
+$examples = HS_BG_Heroes_Page::body();
+check(str_contains($examples, 'href="https://hs-manacost.ru/battleground/games/?hero=BG36_HERO_000"')
+    && str_contains($examples, ' (2)</a>') && !str_contains($examples, 'hero=BG37_HERO_999') && !str_contains($examples, 'onerror'), 'Only existing named hero examples, grouping skins');
+HS_BG_Games_Sync::$tables = [];
 check(str_contains($html, '<h1 class="hs-bgh-hero__title">Тир-лист героев</h1>') && 1 === substr_count($html, '<h1'), 'One page heading');
 check(str_contains($html, '<span class="hs-bgh-card__name">Злой &quot;герой&quot; &amp; &#039;знак&#039;</span>'), 'Names are escaped in text');
 check(str_contains($html, 'data-name="Злой &quot;герой&quot; &amp; &#039;знак&#039;"'), 'Names are escaped in attributes');

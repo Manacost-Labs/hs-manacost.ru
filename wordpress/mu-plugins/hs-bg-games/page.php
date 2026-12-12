@@ -27,6 +27,9 @@ final class HS_BG_Games_Page {
 	 */
 	private static $filter = null;
 
+	/** A rejected facet must not silently become the indexable feed. */
+	private static bool $invalid_filter = false;
+
 	/**
 	 * Markup of the current feed or game page, built in prepare() and printed by template.php.
 	 *
@@ -163,13 +166,19 @@ final class HS_BG_Games_Page {
 		if ( null === self::$filter ) {
 			$query        = self::current() > 0 && ! self::is_game_request() ? wp_unslash( $_GET ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only listing arguments, validated against allowlists.
 			self::$filter = HS_BG_Games_Filters::parse( $query, HS_BG_Games_Sync::feed()['games'] );
+			foreach ( self::$filter as $key => $value ) {
+				if ( isset( $query[ $key ] ) && '' !== $query[ $key ] && ( '' === $value || 0 === $value ) ) {
+					self::$invalid_filter = true;
+				}
+			}
 		}
 		return self::$filter;
 	}
 
 	/** Forget the request filter and page (tests and long CLI runs). */
 	public static function forget(): void {
-		self::$filter = null;
+		self::$filter         = null;
+		self::$invalid_filter = false;
 		self::$body   = null;
 	}
 
@@ -257,7 +266,7 @@ final class HS_BG_Games_Page {
 		if ( $share && null !== $game && HS_BG_Games_Share::enabled() ) {
 			HS_BG_Games_Share::serve( $game );
 		}
-		if ( $share || ( self::is_game_request() ? null === $game : $page > $pages ) ) {
+		if ( self::$invalid_filter || $share || ( self::is_game_request() ? null === $game : $page > $pages ) ) {
 			global $wp_query;
 			$wp_query->set_404();
 			status_header( 404 );

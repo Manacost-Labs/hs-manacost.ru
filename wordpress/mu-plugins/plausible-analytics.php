@@ -53,6 +53,12 @@ final class Manacost_Plausible_Analytics {
 
 		echo "\n" . '<script' . self::html_attrs( $attrs ) . '></script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- html_attrs() escapes every name and value.
 
+		// Share the existing tracker gate, including staging, previews and account exclusions.
+		if ( is_singular() || ( class_exists( 'HS_BG_Games_Page' ) && HS_BG_Games_Page::current() > 0 ) ) {
+			$path = 'hs-manacost-seo-audit/events.js';
+			wp_enqueue_script( 'hs-public-actions', plugins_url( $path, __FILE__ ), array(), (string) filemtime( __DIR__ . '/' . $path ), true );
+		}
+
 		if ( is_singular( 'post' ) ) {
 			self::render_article_events_script( $props, true );
 		}

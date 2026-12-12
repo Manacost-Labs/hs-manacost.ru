@@ -138,6 +138,10 @@ final class HS_BG_Games_Sync {
 				HS_BG_Games_Page::purge();
 			}
 			if ( $stats['added'] > 0 ) {
+				// The tier list links to final boards and shows the count for each hero.
+				if ( class_exists( 'HS_BG_Heroes_Page' ) && ! HS_BG_Heroes_Page::disabled() ) {
+					HS_BG_Heroes_Page::purge();
+				}
 				HS_BG_Games_Sitemap::notify( self::feed()['games'] );
 			}
 			// Pictures of games no longer kept, and art downloaded a month ago.

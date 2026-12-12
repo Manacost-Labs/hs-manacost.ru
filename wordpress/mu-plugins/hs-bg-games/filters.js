@@ -104,6 +104,11 @@
 			}
 			const next = document.importNode(fresh, true);
 			const referer = window.location.href;
+			const changed = push && focus && focus !== 'page' && url.search !== window.location.search;
+			const detail = changed ? {
+				filter: ['hero', 'type', 'rating'][focus.group] || 'reset',
+				found: Number(next.querySelector('.hs-bgg-filters')?.dataset.found),
+			} : null;
 			// The new games rise in (games.css, off for reduced motion); the class goes after the last of them.
 			next.classList.add('is-entering');
 			window.setTimeout(() => next.classList.remove('is-entering'), 700);
@@ -115,7 +120,7 @@
 			shown = url.pathname + url.search;
 			count(url.href, referer);
 			announce(next);
-			next.dispatchEvent(new CustomEvent('hs-bgg:content', { bubbles: true }));
+			next.dispatchEvent(new CustomEvent('hs-bgg:content', { bubbles: true, detail }));
 			placeFocus(next, focus);
 		} catch (error) {
 			if (error.name !== 'AbortError') {

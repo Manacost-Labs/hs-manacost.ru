@@ -55,6 +55,18 @@ foreach ( $redirects as $case ) {
 	check( $case[2] === $got, "redirect {$case[0]} got {$got}, want {$case[2]}" );
 }
 
+// All old paths in the migration manifest, independently of the plugin's lookup table.
+foreach ( array(
+	'top-kolody-zhreca' => 'zhrec', 'top-kolody-maga' => 'mag', 'top-koloda-druida' => 'druid',
+	'top-kolody-razbojnika' => 'razbojnik', 'top-kolody-voina' => 'voin', 'top-kolody-oxotnika' => 'oxotnik',
+	'top-kolody-oxotnik-na-demonov' => 'oxotnik-na-demonov', 'top-kolody-paladina' => 'paladin',
+	'top-kolody-shamana' => 'shaman', 'top-kolody-chernoknizhnika' => 'chernoknizhnik',
+) as $old => $new ) {
+	check( "/hearthstone-top-decks/$new/" === $S::legacy_redirect_target( "/top-kolody/$old/" ), $old );
+}
+check( '' === $S::legacy_redirect_target( '/hearthstone-top-decks/', array( 'hs_class' => 'mag', 'hs_mode' => 'standart' ) ), 'preserve standard filter' );
+check( '' === $S::legacy_redirect_target( '/hearthstone-top-decks/', array( 'hs_class' => array('mag') ) ), 'reject arrays' );
+
 // 3. Class metadata.
 check( 'Топ колоды Мага — Hearthstone | Манакост' === $S::class_title( 'mag' ), 'mag SEO title' );
 check( str_contains( $S::class_description( 'mag' ), 'Лучшие колоды Мага в Hearthstone' ), 'mag SEO description' );

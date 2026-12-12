@@ -12,6 +12,8 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/hs-manacost-seo-audit/class-decks-routes.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-content-seo.php';
+require_once __DIR__ . '/hs-manacost-seo-audit/class-feed.php';
+require_once __DIR__ . '/hs-manacost-seo-audit/class-archives.php';
 
 /**
  * Facade exposing SEO audit helpers for plugins, templates, and unit tests.
@@ -26,6 +28,8 @@ final class HS_Manacost_SEO_Audit {
 	public static function bootstrap(): void {
 		HS_Manacost_SEO_Decks_Routes::register();
 		HS_Manacost_SEO_Content::register();
+		HS_Manacost_SEO_Archives::register();
+		add_action( 'get_header', array( HS_Manacost_SEO_Feed::class, 'header' ) );
 	}
 
 	/**

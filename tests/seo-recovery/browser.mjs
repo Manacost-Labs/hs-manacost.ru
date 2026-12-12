@@ -1,0 +1,80 @@
+// Run with the project's disposable WordPress core for its bundled jQuery. No external requests.
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
+const page = await browser.newPage({ hasTouch: true });
+page.setDefaultTimeout(4500);
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+const card = '<div class="deck-card" data-deck-id="42" data-mode="standart" data-class="mag"><button class="copy-code-btn" data-code="PRIVATE">Копировать</button></div>';
+const html = `<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<aside class="hs-season-note" data-post-id="123"><a data-tool="heroes" href="#heroes">Рейтинг</a></aside>
+<div class="svl-wrapper" data-post-id="123" data-index="2"><a class="svl-subscribe-cta" href="#PRIVATE">Подписка</a></div>
+<section class="hs-decks-picks"><a data-pick-id="42" data-patch="37.2" href="#deck">Маг</a></section>
+${card}
+<main class="td-main-content">
+  <div class="td-page-header"><h1 class="td-page-title"><span>Топ колоды Hearthstone</span></h1></div>
+  <div class="td-page-content">
+    <header class="hs-decks-class-header"></header>
+    <form id="hs-decks-filter-form"><input type="radio" name="hs_class" value="mag"></form>
+    <div id="decks-grid" data-server-feed="1"></div>
+    <nav class="hs-decks-class-nav"><a data-feed-class="mag" data-heading="Топ колоды Мага Hearthstone"></a></nav>
+  </div>
+</main></html>`;
+try {
+    await page.route('**/*', route => route.request().isNavigationRequest()
+        ? route.fulfill({ contentType: 'text/html', body: html })
+        : route.fulfill({ json: { success: true, data: { html: 'Сетка обновлена' } } }));
+    await page.goto('https://example.test/hearthstone-top-decks/?hs_search=PRIVATE');
+    await page.evaluate(() => {
+        window.events = [];
+        window.hsDecks = { ajaxurl: '/ajax', nonce: 'PRIVATE' };
+        window.plausible = (name, data) => window.events.push({ name, ...data });
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } });
+        window.alert = () => {};
+        document.execCommand = () => false;
+    });
+    for (const file of [
+        '.artifacts/integration/site/wp-includes/js/jquery/jquery.js',
+        'wordpress/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js',
+        'wordpress/mu-plugins/hs-manacost-seo-audit/events.js',
+    ]) await page.addScriptTag({ content: readFileSync(file, 'utf8') });
+    const copy = page.locator('.copy-code-btn');
+    await page.waitForFunction(() => window.events.length, null, {timeout: 3000});
+    await page.getByText('Рейтинг').press('Enter');
+    await page.getByText('Подписка').tap();
+    await page.getByText('Маг').click();
+    await copy.click();
+    await page.waitForFunction(() => document.querySelector('.copy-success'), null, {timeout: 2500});
+    await page.evaluate(() => {
+        navigator.clipboard.writeText = () => Promise.reject(new Error('blocked'));
+        document.dispatchEvent(new CustomEvent('hs-bgg:content'));
+        document.dispatchEvent(new CustomEvent('hs-bgg:content', { detail: {filter: 'type', found: 5} }));
+    });
+    await copy.click();
+    const events = await page.evaluate(() => window.events);
+    assert.deepEqual(events.map(e => e.name), ['archive_notice_view', 'archive_tool_click', 'vip_cta_click',
+        'meta_to_deck', 'deck_copy_success', 'bg_filter_apply', 'deck_copy_error']);
+    assert.equal(events[1].props.target, 'heroes');
+    assert.equal(events[4].props.deck_id, '42');
+    assert.equal(events[4].props.class, 'mag');
+    assert.equal(events[5].props.sample, '3-9');
+    assert.ok(!JSON.stringify(events).includes('PRIVATE'));
+    await page.evaluate(() => {
+        delete window.plausible;
+        navigator.clipboard.writeText = async () => {};
+        document.querySelector('.copy-code-btn').classList.remove('copy-success');
+    });
+    await copy.click();
+    assert.ok(await copy.evaluate(button => button.classList.contains('copy-success')));
+    // Newspaper's no_sidebar layout has no td-ss-main-content wrapper.
+    await page.locator('input[name=hs_class]').check();
+    await page.getByText('Сетка обновлена').waitFor();
+    assert.equal(await page.locator('h1').innerText(), 'Топ колоды Мага Hearthstone');
+    assert.deepEqual(errors, []);
+    console.log('SEO events and clipboard fallback PASS');
+} finally {
+    await browser.close();
+}

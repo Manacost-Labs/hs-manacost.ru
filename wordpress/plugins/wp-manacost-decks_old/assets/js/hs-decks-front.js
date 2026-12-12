@@ -481,7 +481,9 @@ jQuery(document).ready(function($) {
         }
         const originalText = btn.data('copyLabel');
 
+        const reportCopy = success => this.dispatchEvent(new CustomEvent('hs-deck:copy', {bubbles: true, detail: {success}}));
         copyTextToClipboard(String(code)).then(function() {
+            reportCopy(true);
             clearTimeout(btn.data('copyResetTimer'));
             btn.addClass('copy-success');
             labelTarget.text(label.length ? 'Скопировано' : '✓ Скопировано!');
@@ -503,7 +505,8 @@ jQuery(document).ready(function($) {
                 btn.removeClass('copy-success');
                 labelTarget.text(originalText);
             }, 2000));
-        }).catch(function(err) {
+        }, function(err) {
+            reportCopy(false);
             // Копирование запрещено браузером: выделяем код, чтобы его можно было скопировать вручную.
             const input = btn.closest('.deck-code-field').find('.deck-code-input');
             if (input.length) {
@@ -726,6 +729,54 @@ jQuery(document).ready(function($) {
             window.history.replaceState({}, '', url.toString());
         }
 
+        // The server replaces only the grid. Keep the existing page heading and selection in sync.
+        const feedHeader = grid.siblings('.hs-decks-class-header');
+        const feedHeading = feedHeader.find('h1').length ? feedHeader.find('h1')
+            : grid.closest('.td-main-content').find('.td-page-header h1.td-page-title > span').first();
+        const shortcuts = feedHeader.find('.hs-decks-class-shortcuts');
+        const initialClass = checkedServerValue('hs_class');
+        const initialFilters = feedHeader.length ? getServerFilterKey(collectServerFilters(1)) : '';
+        const picks = feedHeader.find('.hs-decks-picks');
+
+        function updateFeedIntro(filters) {
+            if (!feedHeader.length) return;
+            let heading = 'Топ колоды Hearthstone';
+            grid.siblings('.hs-decks-class-nav').find('[data-feed-class]').each(function() {
+                const active = this.dataset.feedClass === filters.hs_class;
+                if (active) {
+                    heading = this.dataset.heading;
+                    this.setAttribute('aria-current', 'page');
+                } else {
+                    this.removeAttribute('aria-current');
+                }
+                this.style.fontWeight = active ? '700' : '';
+            });
+            feedHeading.text(heading);
+            shortcuts.toggle(filters.hs_class === initialClass);
+            const defaults = Object.entries(filters).every(([key, value]) =>
+                !value || key === 'hs_tags_mode' || (key === 'hs_page' && Number(value) === 1)
+                    || (key === 'hs_sort' && value === 'date'));
+            feedHeader.find('.hs-decks-context').toggle(getServerFilterKey(filters) === initialFilters);
+            grid.siblings('.hs-decks-method').toggle(!filters.hs_class && Number(filters.hs_page) === 1);
+            picks.toggle(defaults);
+            clearTimeout(expiryTimer);
+            if (picks.length) expirePicks();
+        }
+
+        function expirePicks() {
+            let nearest = Infinity;
+            picks.find('li[data-expires]').each(function() {
+                const remaining = Number(this.dataset.expires) * 1000 - Date.now();
+                if (remaining > 0) nearest = Math.min(nearest, remaining);
+                else this.remove();
+            });
+            if (nearest === Infinity) picks.remove();
+            else expiryTimer = setTimeout(expirePicks, Math.min(nearest, 2147483647));
+        }
+
+        let expiryTimer;
+        if (picks.length) expirePicks();
+
         function getServerFilterKey(filters) {
             return JSON.stringify($.extend({}, filters, {
                 per_page: perPage
@@ -780,6 +831,7 @@ jQuery(document).ready(function($) {
                         return;
                     }
                     grid.html(response.data.html || '');
+                    updateFeedIntro(filters);
                     loadMore.html(response.data.pagination || '');
                     if (typeof response.data.total !== 'undefined') {
                         $('#hs-filters-count').text('Найдено: ' + formatDeckCount(response.data.total));
