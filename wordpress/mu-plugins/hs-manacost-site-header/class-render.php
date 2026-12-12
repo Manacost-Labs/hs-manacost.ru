@@ -17,43 +17,51 @@ final class HS_Manacost_Site_Header_Render {
 	/** Picture sizes of hs-manacost-nav-menu/tiles/ (width, height). */
 	private const TILE_SIZE = array( 480, 210 );
 
-	/** Inline icons the shared icon set (hs-nav-ico) has no shape for. */
-	private const SVG = array(
-		'chevron' => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-		'next'    => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-		'back'    => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-		'arrow'   => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-		'burger'  => '<svg class="hs-hdr__burger" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-		'close'   => '<svg class="hs-hdr__close" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-		'moon'    => '<svg class="hs-scheme-toggle__moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.4 14.6A8.5 8.5 0 0 1 9.4 3.6a.6.6 0 0 0-.8-.7 9.7 9.7 0 1 0 12.5 12.5.6.6 0 0 0-.7-.8Z"/></svg>',
-		'sun'     => '<svg class="hs-scheme-toggle__sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2v2.2M12 19.8V22M2 12h2.2M19.8 12H22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>',
-		'send'    => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 4 3 11l6 2.5M21 4l-4 16-8-6.5M21 4 9 13.5V19l3-3.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
-	);
+	/** Header icons (site-header.css draws each as a mask; ops/site-header/build-icons.py builds them). */
+	public const ICONS = array( 'home', 'news', 'feed', 'crown', 'route', 'book', 'video', 'cards', 'chart', 'mug', 'sprout', 'grid', 'hourglass', 'dice', 'ban', 'sword', 'team', 'star', 'shield', 'infinity', 'pen', 'user', 'search', 'chevron', 'next', 'back', 'arrow', 'moon', 'sun', 'send' );
+
+	/** A «НОВОЕ» mark stays this long after the release date of its feature (tree.php: `new`). */
+	public const NEW_DAYS = 7;
+
+	/** Release dates in tree.php are Moscow dates. */
+	private const NEW_ZONE = '+03:00';
+
+	/** Three bars that turn into a cross while the panel is open (site-header.css). */
+	private const BURGER = '<span class="hs-hdr__burger" aria-hidden="true"><span></span><span></span><span></span></span>';
+
+	/**
+	 * Clock of the header being drawn.
+	 *
+	 * @var int
+	 */
+	private static int $now = 0;
 
 	/**
 	 * Whole header.
 	 *
 	 * @param array<string, mixed> $tree  Navigation tree.
 	 * @param array<int, string>   $paths Current paths (HS_Manacost_Site_Header::current_paths()).
+	 * @param int|null             $now   Unix time for the «НОВОЕ» marks (now by default).
 	 */
-	public static function header( array $tree, array $paths ): string {
-		$sections = array_values( array_filter( (array) ( $tree['sections'] ?? array() ), 'is_array' ) );
-		$current  = self::current_section( $sections, $paths );
-		$here     = $paths[0] ?? '';
-		$vip      = (array) ( $tree['vip'] ?? array() );
-		$html     = '<nav class="hs-hdr" id="hs-hdr" aria-label="Основное меню">'
+	public static function header( array $tree, array $paths, ?int $now = null ): string {
+		self::$now = $now ?? time();
+		$sections  = array_values( array_filter( (array) ( $tree['sections'] ?? array() ), 'is_array' ) );
+		$current   = self::current_section( $sections, $paths );
+		$here      = $paths[0] ?? '';
+		$vip       = (array) ( $tree['vip'] ?? array() );
+		$html      = '<nav class="hs-hdr" id="hs-hdr" aria-label="Основное меню">'
 			. '<div class="hs-hdr__bar">'
-			. '<button type="button" class="hs-hdr__menu" aria-expanded="false" aria-controls="hs-hdr-panel">' . self::SVG['burger'] . self::SVG['close'] . '<span>Меню</span></button>'
-			. '<a class="hs-hdr__home" href="' . esc_url( home_url( '/' ) ) . '" aria-label="Главная"><span class="hs-nav-ico hs-nav-ico--home" aria-hidden="true"></span></a>'
+			. '<button type="button" class="hs-hdr__menu" aria-expanded="false" aria-controls="hs-hdr-panel">' . self::BURGER . '<span>Меню</span></button>'
+			. '<a class="hs-hdr__home" href="' . esc_url( home_url( '/' ) ) . '" aria-label="Главная">' . self::icon( 'home' ) . '</a>'
 			. self::logo()
 			. '<ul class="hs-hdr__sections">';
 		foreach ( $sections as $section ) {
 			$html .= self::section( $section, ( $section['id'] ?? null ) === $current, $here );
 		}
 		$html .= '</ul><div class="hs-hdr__tools">'
-			. ( $vip ? '<a class="hs-hdr__vip" href="' . esc_url( self::url( (string) $vip['url'] ) ) . '"><span class="hs-nav-ico hs-nav-ico--crown" aria-hidden="true"></span>' . esc_html( (string) $vip['label'] ) . '</a>' : '' )
-			. '<button type="button" class="hs-hdr__tool hs-hdr__scheme hs-scheme-toggle" aria-pressed="false" aria-label="Включить тёмную тему">' . self::SVG['moon'] . self::SVG['sun'] . '</button>'
-			. '<button type="button" class="hs-hdr__tool hs-hdr__search" aria-label="Поиск по сайту"><span class="hs-nav-ico hs-nav-ico--search" aria-hidden="true"></span></button>'
+			. ( $vip ? '<a class="hs-hdr__vip" href="' . esc_url( self::url( (string) $vip['url'] ) ) . '">' . self::icon( 'crown' ) . esc_html( (string) $vip['label'] ) . '</a>' : '' )
+			. '<button type="button" class="hs-hdr__tool hs-hdr__scheme hs-scheme-toggle" aria-pressed="false" aria-label="Включить тёмную тему">' . self::icon( 'moon', 'hs-scheme-toggle__moon' ) . self::icon( 'sun', 'hs-scheme-toggle__sun' ) . '</button>'
+			. '<button type="button" class="hs-hdr__tool hs-hdr__search" aria-label="Поиск по сайту">' . self::icon( 'search' ) . '</button>'
 			. self::account( 'hs-hdr__tool hs-hdr__account', '' )
 			. '</div></div>'
 			. self::second_row( $tree, $here )
@@ -114,9 +122,9 @@ final class HS_Manacost_Site_Header_Render {
 		$id    = sanitize_key( (string) ( $section['id'] ?? '' ) );
 		$label = (string) ( $section['label'] ?? '' );
 		$html  = '<li class="hs-hdr__section' . ( $current ? ' is-current' : '' ) . '" data-hs-section="' . esc_attr( $id ) . '">'
-			. self::link( 'hs-hdr__label', (string) ( $section['url'] ?? '' ), esc_html( $label ), $here )
+			. self::link( 'hs-hdr__label', (string) ( $section['url'] ?? '' ), '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>' . self::dots( $section ), $here )
 			. '<button type="button" class="hs-hdr__caret" aria-expanded="false" aria-controls="hs-hdr-dd-' . esc_attr( $id ) . '">'
-			. '<span class="screen-reader-text">Подменю «' . esc_html( $label ) . '»</span>' . self::SVG['chevron'] . '</button>'
+			. '<span class="screen-reader-text">Подменю «' . esc_html( $label ) . '»</span>' . self::icon( 'chevron' ) . '</button>'
 			. '<div class="hs-hdr__dd" id="hs-hdr-dd-' . esc_attr( $id ) . '" hidden><div class="hs-hdr__cols">';
 		foreach ( (array) ( $section['groups'] ?? array() ) as $index => $group ) {
 			$html .= self::group( (array) $group, $id . '-' . (int) $index, $here, 'dd' );
@@ -124,7 +132,7 @@ final class HS_Manacost_Site_Header_Render {
 		$html .= self::card( (array) ( $section['card'] ?? array() ) ) . '</div>';
 		$more  = (array) ( $section['more'] ?? array() );
 		if ( $more ) {
-			$html .= '<a class="hs-hdr__more" href="' . esc_url( self::url( (string) $more['url'] ) ) . '">' . esc_html( (string) $more['label'] ) . self::SVG['arrow'] . '</a>';
+			$html .= '<a class="hs-hdr__more" href="' . esc_url( self::url( (string) $more['url'] ) ) . '"><span class="hs-hdr__text">' . esc_html( (string) $more['label'] ) . '</span>' . self::icon( 'arrow' ) . '</a>';
 		}
 		return $html . '</div></li>';
 	}
@@ -161,12 +169,107 @@ final class HS_Manacost_Site_Header_Render {
 	 */
 	private static function item( array $item, string $layout, string $here ): string {
 		$url   = 'bg-meta' === ( $item['dynamic'] ?? '' ) ? self::bg_meta_url( (string) $item['url'] ) : (string) ( $item['url'] ?? '' );
-		$text  = '<span class="hs-hdr__text">' . esc_html( (string) ( $item['label'] ?? '' ) ) . '</span>';
+		$text  = '<span class="hs-hdr__text">' . esc_html( (string) ( $item['label'] ?? '' ) ) . '</span>' . self::badge( $item );
 		$class = 'hs-hdr__link' . ( empty( $item['vip'] ) ? '' : ' hs-hdr__link--vip' );
 		if ( 'tiles' === $layout ) {
 			return self::link( 'hs-hdr__tile', $url, self::tile_art( (string) ( $item['art'] ?? '' ) ) . $text, $here );
 		}
 		return self::link( $class, $url, self::icon( (string) ( $item['icon'] ?? '' ) ) . $text, $here );
+	}
+
+	/**
+	 * The «НОВОЕ» mark of an item while it is due: from its release date (`new.since`, a Moscow date) for NEW_DAYS.
+	 *
+	 * @param array<string, mixed> $item Item.
+	 * @param int                  $now  Unix time.
+	 * @return array{key: string, until: int}|null Key `id:version` (what a reader has seen) and the end, Unix time.
+	 */
+	public static function new_mark( array $item, int $now ): ?array {
+		$new = $item['new'] ?? null;
+		if ( ! is_array( $new ) ) {
+			return null;
+		}
+		$id    = sanitize_key( (string) ( $new['id'] ?? '' ) );
+		$since = (string) ( $new['since'] ?? '' );
+		$start = 1 === preg_match( '/^\d{4}-\d{2}-\d{2}$/', $since ) ? strtotime( $since . 'T00:00:00' . self::NEW_ZONE ) : false;
+		if ( '' === $id || false === $start ) {
+			return null;
+		}
+		$until = $start + self::NEW_DAYS * DAY_IN_SECONDS;
+		return $now >= $start && $now < $until ? array(
+			'key'   => $id . ':' . max( 1, (int) ( $new['version'] ?? 1 ) ),
+			'until' => $until,
+		) : null;
+	}
+
+	/**
+	 * Marks due now, for site-header.js: it hides a mark once the reader has opened its page, or once it runs out on
+	 * a page that stayed in the cache.
+	 *
+	 * @param array<string, mixed> $tree Navigation tree.
+	 * @param int                  $now  Unix time.
+	 * @return array<int, array{k: string, p: string, u: int}> Key, site path of the feature, end in milliseconds.
+	 */
+	public static function news( array $tree, int $now ): array {
+		$marks = array();
+		foreach ( (array) ( $tree['sections'] ?? array() ) as $section ) {
+			foreach ( self::section_items( (array) $section ) as $item ) {
+				$mark = self::new_mark( $item, $now );
+				$url  = (string) ( $item['url'] ?? '' );
+				if ( $mark && str_starts_with( $url, '/' ) ) {
+					$marks[ $mark['key'] ] = array(
+						'k' => $mark['key'],
+						'p' => $url,
+						'u' => $mark['until'] * 1000,
+					);
+				}
+			}
+		}
+		return array_values( $marks );
+	}
+
+	/**
+	 * Every item of a section's dropdown.
+	 *
+	 * @param array<string, mixed> $section Section.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function section_items( array $section ): array {
+		$items = array();
+		foreach ( (array) ( $section['groups'] ?? array() ) as $group ) {
+			foreach ( (array) ( $group['items'] ?? array() ) as $item ) {
+				$items[] = (array) $item;
+			}
+		}
+		return $items;
+	}
+
+	/**
+	 * «НОВОЕ» plate of an item, if due.
+	 *
+	 * @param array<string, mixed> $item Item.
+	 */
+	private static function badge( array $item ): string {
+		$mark = self::new_mark( $item, self::$now );
+		return $mark ? '<span class="hs-hdr__new" data-hs-new="' . esc_attr( $mark['key'] ) . '">Новое</span>' : '';
+	}
+
+	/**
+	 * Mint dots by a section name, one per due mark inside it (they overlap; any one left shows the dot).
+	 *
+	 * @param array<string, mixed> $section Section.
+	 */
+	private static function dots( array $section ): string {
+		$html = '';
+		$seen = array();
+		foreach ( self::section_items( $section ) as $item ) {
+			$mark = self::new_mark( $item, self::$now );
+			if ( $mark && ! isset( $seen[ $mark['key'] ] ) ) {
+				$seen[ $mark['key'] ] = true;
+				$html                .= '<span class="hs-hdr__dot" data-hs-new="' . esc_attr( $mark['key'] ) . '" aria-hidden="true"></span>';
+			}
+		}
+		return $html;
 	}
 
 	/**
@@ -247,7 +350,7 @@ final class HS_Manacost_Site_Header_Render {
 			$id      = sanitize_key( (string) $section['id'] );
 			$label   = (string) ( $section['mobile'] ?? $section['label'] );
 			$root   .= '<li><button type="button" class="hs-hdr__prow hs-hdr__next' . ( $current === $section['id'] ? ' is-current' : '' ) . '" data-hs-open="' . esc_attr( $id ) . '" aria-controls="hs-hdr-lv-' . esc_attr( $id ) . '" aria-expanded="false">'
-				. self::icon( (string) ( $section['icon'] ?? '' ) ) . '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>' . self::SVG['next'] . '</button></li>';
+				. self::icon( (string) ( $section['icon'] ?? '' ) ) . '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>' . self::dots( $section ) . self::icon( 'next' ) . '</button></li>';
 			$levels .= self::level( $section, $id, $label, $here );
 		}
 		$root .= '</ul><div class="hs-hdr__pfoot">' . self::account( 'hs-hdr__pfoot-link', 'Кабинет' ) . self::telegram( (array) ( $tree['telegram'] ?? array() ), 'hs-hdr__pfoot-link' ) . '</div></div>';
@@ -264,13 +367,13 @@ final class HS_Manacost_Site_Header_Render {
 	 */
 	private static function level( array $section, string $id, string $label, string $here ): string {
 		$html = '<div class="hs-hdr__level" id="hs-hdr-lv-' . esc_attr( $id ) . '" data-hs-level="' . esc_attr( $id ) . '" hidden>'
-			. '<div class="hs-hdr__lhead"><button type="button" class="hs-hdr__back" aria-label="Назад к разделам">' . self::SVG['back'] . '</button>'
+			. '<div class="hs-hdr__lhead"><button type="button" class="hs-hdr__back" aria-label="Назад к разделам">' . self::icon( 'back' ) . '</button>'
 			. '<p class="hs-hdr__ltitle" tabindex="-1">' . esc_html( $label ) . '</p></div>';
 		foreach ( (array) ( $section['groups'] ?? array() ) as $index => $group ) {
 			$html .= self::group( (array) $group, $id . '-' . (int) $index, $here, 'pn' );
 		}
 		$more  = (array) ( $section['more'] ?? array() );
-		$html .= $more ? '<a class="hs-hdr__prow hs-hdr__pmore" href="' . esc_url( self::url( (string) $more['url'] ) ) . '"><span class="hs-nav-ico hs-nav-ico--grid" aria-hidden="true"></span><span class="hs-hdr__text">' . esc_html( (string) $more['label'] ) . '</span>' . self::SVG['next'] . '</a>' : '';
+		$html .= $more ? '<a class="hs-hdr__prow hs-hdr__pmore" href="' . esc_url( self::url( (string) $more['url'] ) ) . '">' . self::icon( 'grid' ) . '<span class="hs-hdr__text">' . esc_html( (string) $more['label'] ) . '</span>' . self::icon( 'next' ) . '</a>' : '';
 		return $html . '</div>';
 	}
 
@@ -297,13 +400,18 @@ final class HS_Manacost_Site_Header_Render {
 	}
 
 	/**
-	 * Shared icon (hs-manacost-nav-menu/nav-menu.css); an unknown name draws nothing.
+	 * Header icon (a mask in site-header.css) or a class crest (cls-*, hs-manacost-nav-menu/nav-menu.css); an unknown
+	 * name draws nothing.
 	 *
-	 * @param string $name Icon name.
+	 * @param string $name    Icon name.
+	 * @param string $classes Extra classes.
 	 */
-	private static function icon( string $name ): string {
-		$known = class_exists( 'HS_Manacost_Nav_Menu' ) ? HS_Manacost_Nav_Menu::ICONS : array();
-		return in_array( $name, $known, true ) ? '<span class="hs-nav-ico hs-nav-ico--' . esc_attr( $name ) . '" aria-hidden="true"></span>' : '';
+	private static function icon( string $name, string $classes = '' ): string {
+		if ( in_array( $name, self::ICONS, true ) ) {
+			return '<span class="hs-hdr__i hs-hdr__i--' . $name . ( '' !== $classes ? ' ' . esc_attr( $classes ) : '' ) . '" aria-hidden="true"></span>';
+		}
+		$crests = class_exists( 'HS_Manacost_Nav_Menu' ) ? HS_Manacost_Nav_Menu::ICONS : array();
+		return str_starts_with( $name, 'cls-' ) && in_array( $name, $crests, true ) ? '<span class="hs-nav-ico hs-nav-ico--' . esc_attr( $name ) . '" aria-hidden="true"></span>' : '';
 	}
 
 	/** Phone logo from the theme settings, or the site name. */
@@ -333,7 +441,7 @@ final class HS_Manacost_Site_Header_Render {
 		}
 		$text = '' === $label ? '' : '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>';
 		return '<a class="' . esc_attr( $classes ) . '" href="' . esc_url( (string) get_permalink( $page ) ) . '"' . ( '' === $label ? ' aria-label="Личный кабинет"' : '' ) . '>'
-			. '<span class="hs-nav-ico hs-nav-ico--user" aria-hidden="true"></span>' . $text . '</a>';
+			. self::icon( 'user' ) . $text . '</a>';
 	}
 
 	/**
@@ -346,7 +454,7 @@ final class HS_Manacost_Site_Header_Render {
 		if ( empty( $telegram['url'] ) ) {
 			return '';
 		}
-		return '<a class="' . esc_attr( $classes ) . '" href="' . esc_url( (string) $telegram['url'] ) . '" target="_blank" rel="noopener">' . self::SVG['send']
+		return '<a class="' . esc_attr( $classes ) . '" href="' . esc_url( (string) $telegram['url'] ) . '" target="_blank" rel="noopener">' . self::icon( 'send' )
 			. '<span class="hs-hdr__text">' . esc_html( (string) ( $telegram['label'] ?? 'Telegram' ) ) . '</span></a>';
 	}
 

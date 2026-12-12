@@ -21,6 +21,7 @@ function wp_html_excerpt( $v, $len, $more = '' ) { return $v; }
 function plugin_dir_url( $file ) { return 'https://hs-manacost.ru/wp-content/mu-plugins/'; }
 function is_singular( $type = '' ) { return false; }
 function hs_manacost_reader_page() { return 9; }
+function wp_json_encode( $v ) { return json_encode( $v ); }
 #[AllowDynamicProperties]
 final class WP_Post {
 	public function __construct( array $data ) {
@@ -150,6 +151,55 @@ check( array( 'Колоды', 'Сборки БГ', 'Герои БГ', 'Ново�
 check( 2 === $xp->query( '//a[contains(@href,"/account/") or contains(@href,"/p9/")]' )->length, 'Cabinet on the desktop bar and in the phone panel' );
 check( 2 === $xp->query( '//a[@href="https://t.me/manacost_ru"][@rel="noopener"]' )->length, 'Telegram in the second row and in the panel' );
 check( ! str_contains( $html, 'Трекер' ), 'No tracker button before its release' );
+
+// Icons: one mask class per name, each with a rule in the stylesheet; no inline SVG in the page.
+$css = (string) file_get_contents( dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-site-header/site-header.css' );
+check( 0 === $xp->query( '//*[local-name()="svg"]' )->length, 'No inline SVG in the header' );
+foreach ( $xp->query( '//*[contains(concat(" ", @class, " "), " hs-hdr__i ")]' ) as $icon ) {
+	check( 1 === preg_match( '/\bhs-hdr__i--([a-z]+)\b/', $icon->getAttribute( 'class' ), $m ) && in_array( $m[1], HS_Manacost_Site_Header_Render::ICONS, true ) && 'true' === $icon->getAttribute( 'aria-hidden' ), 'Known, hidden icon: ' . $icon->getAttribute( 'class' ) );
+}
+foreach ( HS_Manacost_Site_Header_Render::ICONS as $name ) {
+	check( str_contains( $css, '.hs-hdr .hs-hdr__i--' . $name . ' { --hh-i: url("data:image/svg+xml,' ), 'Stylesheet draws icon ' . $name );
+}
+
+// «НОВОЕ»: due from the release day (Moscow) for seven days; the key carries the version.
+$item  = array( 'new' => array( 'id' => 'tool', 'version' => 2, 'since' => '2026-12-13' ) );
+$start = strtotime( '2026-12-13T00:00:00+03:00' );
+check( null === HS_Manacost_Site_Header_Render::new_mark( $item, $start - 1 ), 'Not before the release day' );
+check( array( 'key' => 'tool:2', 'until' => $start + 7 * DAY_IN_SECONDS ) === HS_Manacost_Site_Header_Render::new_mark( $item, $start ), 'Due from the release day' );
+check( null !== HS_Manacost_Site_Header_Render::new_mark( $item, $start + 7 * DAY_IN_SECONDS - 1 ), 'Due on the seventh day' );
+check( null === HS_Manacost_Site_Header_Render::new_mark( $item, $start + 7 * DAY_IN_SECONDS ), 'Gone after seven days' );
+check( null === HS_Manacost_Site_Header_Render::new_mark( array( 'new' => array( 'id' => 'x', 'since' => '13.12.2026' ) ), $start ), 'A malformed date shows nothing' );
+check( 'tool:1' === HS_Manacost_Site_Header_Render::new_mark( array( 'new' => array( 'id' => 'tool', 'since' => '2026-12-13' ) ), $start )['key'], 'Version 1 by default' );
+
+$tree = HS_Manacost_Site_Header::tree();
+$due  = null;
+foreach ( $tree['sections'] as $section ) {
+	foreach ( $section['groups'] as $group ) {
+		foreach ( $group['items'] as $entry ) {
+			if ( isset( $entry['new'] ) && ! $due ) {
+				$due = array( $section['id'], $entry, strtotime( $entry['new']['since'] . 'T12:00:00+03:00' ) );
+			}
+		}
+	}
+}
+check( null !== $due, 'The tree has a new feature to mark' );
+[ $section_id, $entry, $noon ] = $due;
+$key = HS_Manacost_Site_Header_Render::new_mark( $entry, $noon )['key'];
+$marked = new DOMDocument();
+$marked->loadHTML( '<?xml encoding="utf-8"?>' . HS_Manacost_Site_Header_Render::header( $tree, array( '/' ), $noon ) );
+$mx     = new DOMXPath( $marked );
+check( 2 === $mx->query( '//span[@class="hs-hdr__new"][@data-hs-new="' . $key . '"][.="Новое"]' )->length, 'Plate on the feature in the dropdown and in the phone level' );
+check( 1 === $mx->query( '//li[@data-hs-section="' . $section_id . '"]/a[@class="hs-hdr__label"]/span[@class="hs-hdr__dot"][@data-hs-new="' . $key . '"][@aria-hidden="true"]' )->length, 'Dot by the section name' );
+check( 1 === $mx->query( '//button[@data-hs-open="' . $section_id . '"]/span[@class="hs-hdr__dot"][@data-hs-new="' . $key . '"]' )->length, 'Dot on the section row of the phone panel' );
+check( 2 === $mx->query( '//span[@class="hs-hdr__dot"]' )->length, 'No dot on other sections (one on the bar, one in the panel)' );
+$after = HS_Manacost_Site_Header_Render::header( $tree, array( '/' ), $noon + 8 * DAY_IN_SECONDS );
+check( ! str_contains( $after, 'data-hs-new' ), 'No marks once the week is over' );
+check( array( array( 'k' => $key, 'p' => $entry['url'], 'u' => HS_Manacost_Site_Header_Render::new_mark( $entry, $noon )['until'] * 1000 ) ) === HS_Manacost_Site_Header_Render::news( $tree, $noon ), 'The script gets the key, the feature path and the end' );
+ob_start();
+HS_Manacost_Site_Header::head_script();
+$script = (string) ob_get_clean();
+check( 1 === preg_match( '#^<script id="hs-site-header"( data-hs-new="[^"<>]*")?>\(function#', $script ), 'Inline script, with escaped marks when any are due' );
 
 // Other menus are left alone; the phone sheet menu is dropped; off means untouched.
 check( null === HS_Manacost_Site_Header::replace_menu( null, (object) array( 'theme_location' => 'footer-menu', 'menu_class' => 'sf-menu' ) ), 'Footer menu untouched' );

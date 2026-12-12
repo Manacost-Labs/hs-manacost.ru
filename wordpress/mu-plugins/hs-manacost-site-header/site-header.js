@@ -11,9 +11,88 @@
  * Phone and tablet (<1019px): «Меню» opens the panel under the first row. A section opens its own level; «Назад»
  * returns to the first level at the same scroll position and focus. Esc, a click outside or «Меню» again closes
  * it (that tap follows no link under the shade) and focus returns to «Меню». While the panel is open the bar is never tucked away (header.js checks hs-hdr-open).
+ *
+ * «НОВОЕ» (data-hs-new on this script: key, feature path, end): a mark goes once the reader has loaded the feature's
+ * page (remembered per key, so a new version shows again) or once its time is up on a page that stayed in the cache.
+ * Opening a menu keeps it.
+ *
+ * Motion lives in site-header.css; this script only says which way a phone level enters and when a dropdown switches
+ * (no entry motion then). Pictures of a dropdown start loading when the pointer or focus reaches its section.
  */
 (function (w, d) {
-	var OPEN_DELAY = 140, CLOSE_DELAY = 260, HOVER_GRACE = 600, timer = 0, rootScroll = 0, hoverOpened = 0;
+	var OPEN_DELAY = 140, CLOSE_DELAY = 260, HOVER_GRACE = 600, SEEN = 'hs-hdr-new-seen', timer = 0, rootScroll = 0, hoverOpened = 0,
+		news = [], seen = [], marks = null;
+
+	// «НОВОЕ» marks.
+	try {
+		news = JSON.parse((d.currentScript && d.currentScript.getAttribute('data-hs-new')) || '[]');
+	} catch (err) {
+		news = [];
+	}
+
+	function readSeen() {
+		try {
+			var list = JSON.parse(w.localStorage.getItem(SEEN) || '[]');
+			return Array.isArray(list) ? list : [];
+		} catch (err) {
+			return [];
+		}
+	}
+
+	function hideMarks() {
+		var now = Date.now(), gone = news.filter(function (n) {
+			return n && /^[a-z0-9_-]+:\d+$/.test(n.k) && (-1 !== seen.indexOf(n.k) || now >= n.u);
+		});
+		if (!gone.length) {
+			return;
+		}
+		if (!marks) {
+			marks = d.createElement('style');
+			marks.id = 'hs-hdr-new';
+			d.head.appendChild(marks);
+		}
+		marks.textContent = gone.map(function (n) {
+			return '#hs-hdr [data-hs-new="' + n.k + '"]';
+		}).join(',') + '{display:none!important}';
+	}
+
+	if (news.length) {
+		seen = readSeen();
+		hideMarks();
+		// The feature's page has loaded: its mark has done its job.
+		w.addEventListener('load', function () {
+			var here = w.location.pathname, fresh = false;
+			try {
+				here = decodeURIComponent(here);
+			} catch (err) {
+				// Keep the raw path.
+			}
+			news.forEach(function (n) {
+				if (n.p === here && -1 === seen.indexOf(n.k)) {
+					seen.push(n.k);
+					fresh = true;
+				}
+			});
+			if (fresh) {
+				try {
+					w.localStorage.setItem(SEEN, JSON.stringify(seen.slice(-50)));
+				} catch (err) {
+					// Private mode: the mark comes back on the next page, nothing breaks.
+				}
+				hideMarks();
+			}
+		});
+	}
+
+	// Lazy pictures inside a closed dropdown or level load only once it opens; start them when it is about to.
+	function warm(box) {
+		if (box && !box.hsWarm) {
+			box.hsWarm = true;
+			box.querySelectorAll('img[loading="lazy"]').forEach(function (img) {
+				img.loading = 'eager';
+			});
+		}
+	}
 
 	function desktop() {
 		return w.matchMedia('(min-width: 1019px)').matches;
@@ -40,10 +119,14 @@
 	}
 
 	function show(li) {
-		var current = openItem();
+		var current = openItem(), nav = header();
 		w.clearTimeout(timer);
+		// Moving from one open dropdown to the next swaps them in place; only a fresh open slides in.
 		if (current && current !== li) {
+			nav.setAttribute('data-hs-switch', '');
 			setItem(current, false);
+		} else {
+			nav.removeAttribute('data-hs-switch');
 		}
 		setItem(li, true);
 	}
@@ -64,6 +147,7 @@
 		if ('mouse' !== e.pointerType || !desktop() || !li || li.contains(e.relatedTarget)) {
 			return;
 		}
+		warm(li.querySelector('.hs-hdr__dd'));
 		w.clearTimeout(timer);
 		if (openItem()) {
 			show(li);
@@ -89,6 +173,13 @@
 		}, CLOSE_DELAY);
 	});
 
+	d.addEventListener('focusin', function (e) {
+		var li = e.target.closest && e.target.closest('.hs-hdr__section');
+		if (li) {
+			warm(li.querySelector('.hs-hdr__dd'));
+		}
+	});
+
 	d.addEventListener('focusout', function (e) {
 		var li = e.target.closest && e.target.closest('.hs-hdr__section.is-open');
 		if (li && e.relatedTarget && !li.contains(e.relatedTarget)) {
@@ -106,8 +197,10 @@
 		return p ? p.querySelector('[data-hs-level="' + name + '"]') : null;
 	}
 
-	function showLevel(name, focus) {
+	// way: `forward` (a section level slides in from the right), `back` (the first level from the left) or `none`.
+	function showLevel(name, focus, way) {
 		var p = panel();
+		p.setAttribute('data-hs-way', way || 'none');
 		p.querySelectorAll('[data-hs-level]').forEach(function (el) {
 			el.hidden = el.getAttribute('data-hs-level') !== name;
 		});
@@ -170,13 +263,14 @@
 		}
 		if ((el = t.closest('.hs-hdr__next'))) {
 			rootScroll = panel().scrollTop;
-			showLevel(el.getAttribute('data-hs-open'), level(el.getAttribute('data-hs-open')).querySelector('.hs-hdr__ltitle'));
+			warm(level(el.getAttribute('data-hs-open')));
+			showLevel(el.getAttribute('data-hs-open'), level(el.getAttribute('data-hs-open')).querySelector('.hs-hdr__ltitle'), 'forward');
 			panel().scrollTop = 0;
 			return;
 		}
 		if ((el = t.closest('.hs-hdr__back'))) {
 			var from = el.closest('[data-hs-level]').getAttribute('data-hs-level');
-			showLevel('root', panel().querySelector('[data-hs-open="' + from + '"]'));
+			showLevel('root', panel().querySelector('[data-hs-open="' + from + '"]'), 'back');
 			panel().scrollTop = rootScroll;
 			return;
 		}

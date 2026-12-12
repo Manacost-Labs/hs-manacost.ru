@@ -9,8 +9,10 @@
  * A section: label, url (the label link opens the catalogue), icon, groups shown in its dropdown, an optional
  * `card` (the newest article of the given category slugs; `tool` is shown when nothing is fresh) and `more` (the
  * link under the dropdown). A group: title, layout (`list`, `tiles` with pictures, `classes` with crests) and items.
- * An item: label, url, optional icon (a name from HS_Manacost_Nav_Menu::ICONS), art (tile picture of
- * hs-manacost-nav-menu/tiles/) and dynamic (`bg-meta`: the newest Battlegrounds meta report, `url` when none).
+ * An item: label, url, optional icon (a name from HS_Manacost_Site_Header_Render::ICONS, or `cls-<class>` for a crest),
+ * art (tile picture of hs-manacost-nav-menu/tiles/), dynamic (`bg-meta`: the newest Battlegrounds meta report, `url`
+ * when none) and new: a new feature gets array( 'id', 'version', 'since' => release date, Y-m-d in Moscow ). It then
+ * shows «НОВОЕ» and a mint dot by its section for 7 days, until the reader opens its page; a new version shows again.
  *
  * @package HSManacost
  */
@@ -152,6 +154,12 @@ return array(
 							'url'   => '/battleground/seasons/',
 							'icon'  => 'star',
 							'art'   => 'seasons',
+							// Release date of the mark: set it to the day the header goes live.
+							'new'   => array(
+								'id'      => 'bg-seasons',
+								'version' => 1,
+								'since'   => '2026-12-13',
+							),
 						),
 					),
 				),

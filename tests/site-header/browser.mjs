@@ -32,19 +32,26 @@ check(await page.locator('body.hs-hdr2').count() === 1, 'Body carries hs-hdr2');
 check(await page.locator('#td-header-menu #hs-hdr').count() === 1, 'The header sits in the theme bar');
 check(await page.locator('ul.sf-menu, ul.td-mobile-main-menu').count() === 0, 'The old desktop and phone menus are gone');
 check(await page.locator('link#hs-manacost-site-header-css[data-no-minify]').count() === 1, 'Header stylesheet is enqueued, kept out of minification');
-check(/site-header\.css\?ver=0\.1\.0-[0-9a-f]{8}$/.test(await page.locator('link#hs-manacost-site-header-css').getAttribute('href')), 'Stylesheet version follows its content');
+check(/site-header\.css\?ver=\d+\.\d+\.\d+-[0-9a-f]{8}$/.test(await page.locator('link#hs-manacost-site-header-css').getAttribute('href')), 'Stylesheet version follows its content');
 check(await page.locator('head script#hs-site-header').count() === 1, 'Header script is inlined in <head>');
 check(await page.locator('.hs-hdr__section').count() === 5, 'Five sections');
 check(!(await page.content()).includes('Трекер'), 'No tracker button');
 const hrefs = await page.locator('#hs-hdr a[href]').evaluateAll(as => as.map(a => a.getAttribute('href')));
 check(hrefs.every(h => h.startsWith(base + '/') || h.startsWith('https://t.me/')), 'Every link is a real address on this host or Telegram');
 check(await openOnes(page) === '', 'All dropdowns start closed');
+check(await page.locator('#hs-hdr-dd-bg .hs-hdr__tile img[loading="lazy"]').count() === 4, 'Four tiles with lazy pictures while closed');
+check(await page.locator('#hs-hdr svg').count() === 0, 'No inline SVG in the header');
+check(await page.locator('#hs-hdr .hs-hdr__home .hs-hdr__i, #hs-hdr .hs-hdr__caret .hs-hdr__i, #hs-hdr .hs-hdr__tools .hs-hdr__i').evaluateAll(icons => icons.length > 4 && icons.every(i => {
+	const s = getComputedStyle(i);
+	return (s.maskImage || s.webkitMaskImage || '').startsWith('url("data:image/svg+xml') && i.offsetWidth >= 18;
+})), 'Bar icons are drawn as masks');
 
 await page.click('[data-hs-section="bg"] .hs-hdr__caret');
 check(await openOnes(page) === 'bg', 'The arrow opens its dropdown');
 const card = page.locator('#hs-hdr-dd-bg .hs-hdr__card');
 check(await card.count() === 1 && (await card.textContent()).includes('Свежий разбор для шапки'), 'BG dropdown shows the fresh article');
-check(await page.locator('#hs-hdr-dd-bg .hs-hdr__tile img[loading="lazy"]').count() === 4, 'Four tiles with lazy pictures');
+await page.waitForFunction(() => [...document.querySelectorAll('#hs-hdr-dd-bg .hs-hdr__tile img')].every(img => img.complete && img.naturalWidth > 0), null, { timeout: 10000 }).catch(() => {});
+check(await page.locator('#hs-hdr-dd-bg .hs-hdr__tile img').evaluateAll(imgs => imgs.length === 4 && imgs.every(img => img.complete && img.naturalWidth > 0)), 'The open dropdown shows its four pictures');
 await page.screenshot({ path: `${shots}/desktop-bg.png` });
 await page.click('[data-hs-section="bg"] .hs-hdr__caret');
 check(await openOnes(page) === '', 'The arrow closes it again');
@@ -71,6 +78,14 @@ await page.click('[data-hs-section="arena"] .hs-hdr__caret');
 check(await openOnes(page) === 'arena', 'A click on the arrow right after it opened keeps it open');
 await page.mouse.click(5, 880);
 check(await openOnes(page) === '', 'A click outside closes it');
+const opacityOnOpen = section => page.evaluate(id => {
+	document.querySelector(`[data-hs-section="${id}"] .hs-hdr__caret`).click();
+	return Number(getComputedStyle(document.getElementById(`hs-hdr-dd-${id}`)).opacity);
+}, section);
+check(await opacityOnOpen('news') < 1, 'A dropdown fades in when it opens');
+await page.mouse.click(5, 880);
+await page.emulateMedia({ reducedMotion: 'reduce' });
+check(await opacityOnOpen('decks') === 1, 'With reduced motion it appears at once');
 await context.close();
 
 // Current section on an article of a BG category.
@@ -84,6 +99,8 @@ check(await page.locator('.hs-hdr__quick a').evaluateAll(as => as.every(a => a.g
 await page.click('.hs-hdr__menu');
 check(await page.locator('.hs-hdr__menu').getAttribute('aria-expanded') === 'true' && await page.locator('#hs-hdr-panel').isVisible(), '«Меню» opens the panel');
 check(await page.evaluate(() => document.documentElement.classList.contains('hs-hdr-open')), 'The page behind is locked');
+await page.waitForTimeout(300);
+check(await page.locator('.hs-hdr__burger > span').evaluateAll(bars => getComputedStyle(bars[0]).transform !== 'none' && getComputedStyle(bars[1]).opacity === '0'), 'The three bars fold into a cross');
 await page.screenshot({ path: `${shots}/phone-panel.png` });
 await page.click('[data-hs-open="bg"]');
 check(await page.locator('#hs-hdr-lv-bg').isVisible() && await page.locator('[data-hs-level="root"]').isHidden(), 'A section opens its own level');

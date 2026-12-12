@@ -50,7 +50,7 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_search", "make integration", "make visual", "./ops/smoke-check.sh staging"]
     },
     {
-      "patterns": ["wordpress/mu-plugins/hs-manacost-site-header.php", "wordpress/mu-plugins/hs-manacost-site-header/**", "tests/test_site_header.py", "tests/fixtures/site_header.php", "tests/site-header/**", "ops/integration/site-header.sh", "docs/runbooks/site-header.md"],
+      "patterns": ["wordpress/mu-plugins/hs-manacost-site-header.php", "wordpress/mu-plugins/hs-manacost-site-header/**", "tests/test_site_header.py", "tests/fixtures/site_header.php", "tests/site-header/**", "ops/integration/site-header.sh", "ops/site-header/**", "docs/runbooks/site-header.md"],
       "owner": "header-navigation",
       "classified": true,
       "risk": "high",

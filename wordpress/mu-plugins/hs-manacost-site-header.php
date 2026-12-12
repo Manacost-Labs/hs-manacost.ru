@@ -19,7 +19,7 @@ require_once __DIR__ . '/hs-manacost-site-header/class-render.php';
  */
 final class HS_Manacost_Site_Header {
 
-	public const VERSION  = '0.1.0';
+	public const VERSION  = '0.2.0';
 	public const OPTION   = 'hs_manacost_site_header';
 	private const HANDLE  = 'hs-manacost-site-header';
 	private const MENU    = 'header-menu';
@@ -72,8 +72,12 @@ final class HS_Manacost_Site_Header {
 	 * @return array<string, mixed>
 	 */
 	public static function tree(): array {
-		$tree = require __DIR__ . '/hs-manacost-site-header/tree.php';
-		return is_array( $tree ) ? $tree : array();
+		static $tree = null;
+		if ( null === $tree ) {
+			$tree = require __DIR__ . '/hs-manacost-site-header/tree.php';
+			$tree = is_array( $tree ) ? $tree : array();
+		}
+		return $tree;
 	}
 
 	/**
@@ -121,7 +125,10 @@ final class HS_Manacost_Site_Header {
 	public static function head_script(): void {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a bundled local script.
 		$js = (string) file_get_contents( __DIR__ . '/hs-manacost-site-header/site-header.js' );
-		echo '<script id="hs-site-header">' . trim( (string) preg_replace( '#^/\*.*?\*/#s', '', $js ) ) . "</script>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static file from this plugin.
+		// «НОВОЕ» marks due now: the script hides those the reader has seen, and those a cached page outlived.
+		$news = HS_Manacost_Site_Header_Render::news( self::tree(), time() );
+		$data = $news ? ' data-hs-new="' . esc_attr( (string) wp_json_encode( $news ) ) . '"' : '';
+		echo '<script id="hs-site-header"' . $data . '>' . trim( (string) preg_replace( '#^/\*.*?\*/#s', '', $js ) ) . "</script>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static file from this plugin; $data is escaped above.
 	}
 
 	/**
