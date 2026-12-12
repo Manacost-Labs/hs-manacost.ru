@@ -28,6 +28,8 @@ $at_batch = array(
     'Blaze Warrior' => array('Пылающий Воин', 'auto'),
     'Hooktusk Rogue' => array('Hooktusk Разбойник', 'auto'),
     'Burn Rogue' => array('Агро Разбойник', 'auto'),
+    'Renathal Reno UUB Plague Death Knight' => array('Ренатал Рено Рыцарь смерти на чуме (UUB)', 'auto'),
+    'Cannon Warrior' => array('Cannon Воин', 'auto'),
 );
 $at_http = array('dictionary' => 0, 'batch' => 0, 'mode' => 'ok', 'revision' => 7, 'etag' => '"r7"', 'table_map' => array());
 $at_stub = function ($preempt, $args, $url) use (&$at_dictionary, &$at_batch, &$at_http) {
@@ -126,10 +128,10 @@ Unified_HS_Archetype_Translations::flush_runtime_cache();
 hs_integration_assert(Unified_HS_Archetype_Translations::lookup('Mill Rogue') === 'Милл Разбойник', 'failed or truncated refreshes must keep the previous dictionary');
 hs_integration_assert($at_http['dictionary'] === $at_calls + 3, 'each refresh must make exactly one request');
 
-$at_translated = Unified_HS_Archetype_Translations::translate_names(array('Mill Rogue', 'Blaze Warrior', 'Hooktusk Rogue', 'Уже русский'));
+$at_translated = Unified_HS_Archetype_Translations::translate_names(array('Mill Rogue', 'Blaze Warrior', 'Hooktusk Rogue', 'Renathal Reno UUB Plague Death Knight', 'Cannon Warrior', 'Уже русский'));
 hs_integration_assert(
-    $at_translated === array('Mill Rogue' => 'Милл Разбойник', 'Blaze Warrior' => 'Пылающий Воин'),
-    'translate_names must use the dictionary, then accept only complete automatic labels'
+    $at_translated === array('Mill Rogue' => 'Милл Разбойник', 'Blaze Warrior' => 'Пылающий Воин', 'Renathal Reno UUB Plague Death Knight' => 'Ренатал Рено Рыцарь смерти на чуме (UUB)'),
+    'translate_names must use the dictionary, then accept only complete automatic labels (rune codes allowed, Latin words not)'
 );
 
 // --- Spelling variants -------------------------------------------------------------

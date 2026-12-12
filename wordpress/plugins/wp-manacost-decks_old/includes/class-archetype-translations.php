@@ -1083,7 +1083,7 @@ class Unified_HS_Archetype_Translations {
     /**
      * Translates English names: the cached dictionary first, then the batch endpoint.
      * Only complete translations are returned: exact dictionary rows, or automatic
-     * labels without leftover Latin words.
+     * labels without leftover Latin words (Death Knight rune codes are not words).
      *
      * @param string[] $names English names.
      * @return array<string,string> name => Russian name.
@@ -1148,7 +1148,10 @@ class Unified_HS_Archetype_Translations {
             return true;
         }
 
-        return $match === 'auto' && !preg_match('/[A-Za-z]/', $russian);
+        // Death Knight rune codes (UUB, BBU, FFF) stay Latin in Russian names too.
+        $words = preg_replace('/(?<![A-Za-z])[BFU]{2,3}(?![A-Za-z])/', '', $russian);
+
+        return $match === 'auto' && !preg_match('/[A-Za-z]/', (string) $words);
     }
 
     // --- New decks -------------------------------------------------------------
