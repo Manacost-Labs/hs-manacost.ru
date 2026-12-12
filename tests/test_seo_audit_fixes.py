@@ -55,7 +55,7 @@ class SeoAuditFixesTests(unittest.TestCase):
                 )
 
     def test_public_feed_and_archive_markup(self):
-        for case in ["feed", "newspaper", "composer", "composer-class", "composer-title", "archives", "picks", "attachments"]:
+        for case in ["feed", "newspaper", "composer", "composer-class", "composer-title", "archives", "picks", "attachments", "pagination"]:
             with self.subTest(case=case):
                 result = subprocess.run(
                     ["php", "tests/fixtures/seo-recovery.php", case], cwd=REPO_ROOT,

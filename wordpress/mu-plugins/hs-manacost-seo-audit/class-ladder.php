@@ -31,6 +31,7 @@ final class HS_Manacost_SEO_Ladder {
 				$news['patches'][0]['version'] ?? '',
 				HS_BG_Games_Meta::patch( $feed['games'] ),
 				min( $news['checked'], $feed['updated'] ),
+				(int) ( $feed['games'][0]['played_at'] ?? 0 ),
 				$now
 			);
 		} catch ( Throwable $error ) {
@@ -50,10 +51,11 @@ final class HS_Manacost_SEO_Ladder {
 	 * @param string $release Latest release article version.
 	 * @param string $observed Version observed in a match.
 	 * @param int    $checked Older of the two refresh times.
+	 * @param int    $played  Time of the newest game, independent of sync attempts.
 	 * @param int    $now     UTC timestamp.
 	 */
-	public static function patch( string $release, string $observed, int $checked, int $now ): string {
-		return $release === $observed && $checked <= $now && $checked > $now - 6 * HOUR_IN_SECONDS ? $release : '';
+	public static function patch( string $release, string $observed, int $checked, int $played, int $now ): string {
+		return $release === $observed && max( $checked, $played ) <= $now && min( $checked, $played ) > $now - 6 * HOUR_IN_SECONDS ? $release : '';
 	}
 
 	/**

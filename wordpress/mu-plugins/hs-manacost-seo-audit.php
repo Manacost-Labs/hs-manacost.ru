@@ -17,6 +17,7 @@ require_once __DIR__ . '/hs-manacost-seo-audit/class-feed.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-ladder.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-archives.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-attachments.php';
+require_once __DIR__ . '/hs-manacost-seo-audit/class-pagination.php';
 
 /**
  * Facade exposing SEO audit helpers for plugins, templates, and unit tests.
@@ -34,7 +35,18 @@ final class HS_Manacost_SEO_Audit {
 		HS_Manacost_SEO_Content::register();
 		HS_Manacost_SEO_Archives::register();
 		add_action( 'template_redirect', array( HS_Manacost_SEO_Attachments::class, 'resolve' ), 1 );
+		add_action( 'template_redirect', array( HS_Manacost_SEO_Pagination::class, 'resolve' ), 1 );
 		add_action( 'get_header', array( HS_Manacost_SEO_Feed::class, 'header' ) );
+	}
+
+	/** Preserve the normal theme error page without guessing an unrelated redirect. */
+	public static function not_found(): void {
+		global $wp_query;
+		remove_action( 'template_redirect', 'redirect_canonical' );
+		remove_action( 'template_redirect', 'wp_old_slug_redirect' );
+		$wp_query->set_404();
+		status_header( 404 );
+		nocache_headers();
 	}
 
 	/**

@@ -1993,6 +1993,13 @@
         "api": "get_post_meta",
         "file": "wordpress/plugins/manacost-shortcodes/includes/functions-galleries.php",
         "line": 452
+      },
+      {
+        "name": "td_homepage_loop",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-pagination.php",
+        "line": 37
       }
     ],
     "options": [
@@ -3505,6 +3512,13 @@
         "name": "posts_per_page",
         "resolved": true,
         "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-pagination.php",
+        "line": 42
+      },
+      {
+        "name": "posts_per_page",
+        "resolved": true,
+        "api": "get_option",
         "file": "wordpress/plugins/manacost-shortcodes/includes/shortcodes/posts.php",
         "line": 34
       },
@@ -4409,7 +4423,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-attachments.php",
-        "line": 22
+        "line": 29
       },
       {
         "name": "wp_rocket_settings",

@@ -10,11 +10,18 @@ defined( 'ABSPATH' ) || exit;
 /** Only the reviewed page URLs, never uploads, REST endpoints or arbitrary attachment IDs. */
 final class HS_Manacost_SEO_Attachments {
 
-	/** Original attachment, original parent, verified replacement and its exact path. */
+	/** Original attachment and original parent. Only one orphan has a verified alternative. */
 	private const PAGES = array(
-		'/top-decks/'                                 => array( 22933, 0, 77308, '/hearthstone-top-decks/' ),
-		'/random-v-hearthstone/random-hearthstone-2/' => array( 42506, 42484, 42484, '/random-v-hearthstone/' ),
-		'/0-1/'                                       => array( 24871, 0, 0, '' ),
+		'/top-decks/'                                 => array( 22933, 0 ),
+		'/random-v-hearthstone/random-hearthstone-2/' => array( 42506, 42484 ),
+		'/boss-novogo-dopolneniya-chernaya-gora/1-boss-hs-manacost/' => array( 4975, 4973 ),
+		'/luchshie-kolody-s-mexa-ktunom/ktun-chernoknizhnik/' => array( 91494, 91490 ),
+		'/kolody-volnogo-rezhima-ijul/wild/'          => array( 36488, 36470 ),
+		'/kolody-tretego-dnya-rastaxanovyx-igrishh/odd-paladin-hs-replay/' => array( 102231, 102207 ),
+		'/podborka-volniy-proekt-bumnogo-dnya/zhrec-na-predsmertnyx-xripax/' => array( 92978, 92969 ),
+		'/podborka-interesnyh-kolod-kik/jogg-saron-mag-ot-valash/' => array( 77104, 77101 ),
+		'/10-fan-kolod-hearthstone/'                  => array( 24935, 0 ),
+		'/0-1/'                                       => array( 24871, 0 ),
 	);
 
 	/** Run before redirect_canonical sends the visitor to the missing file. */
@@ -30,26 +37,22 @@ final class HS_Manacost_SEO_Attachments {
 			return;
 		}
 
-		list( $id, $parent, $target, $destination ) = self::PAGES[ $path ];
-		$image                                      = get_queried_object();
+		list( $id, $parent ) = self::PAGES[ $path ];
+		$image               = get_queried_object();
 		if ( ! $image instanceof WP_Post || $id !== (int) $image->ID || $parent !== (int) $image->post_parent
 			|| 'inherit' !== $image->post_status || '' !== $image->post_password || basename( $path ) !== $image->post_name ) {
 			return;
 		}
 
+		$target = 22933 === $id ? 77308 : $parent;
 		if ( 0 === $target ) {
 			// No parent, public references or equivalent replacement. Use the normal theme error page.
-			global $wp_query;
-			remove_action( 'template_redirect', 'redirect_canonical' );
-			remove_action( 'template_redirect', 'wp_old_slug_redirect' );
-			$wp_query->set_404();
-			status_header( 404 );
-			nocache_headers();
+			HS_Manacost_SEO_Audit::not_found();
 			return;
 		}
 
 		$post = get_post( $target );
-		$url  = home_url( $destination );
+		$url  = home_url( $parent ? dirname( $path ) . '/' : '/hearthstone-top-decks/' );
 		if ( class_exists( 'Manacost_Domain_Mirror' ) ) {
 			$url = Manacost_Domain_Mirror::mirror_url( $url );
 		}
