@@ -108,6 +108,11 @@ final class HS_Manacost_SEO_Feed {
 			|| null !== self::$shown || doing_filter( 'the_content' ) || doing_filter( 'get_the_excerpt' ) ) {
 			return $title;
 		}
+		// Newspaper's default Composer layout looks up the title but prints only the content.
+		$is_builder = 'td_global::is_page_builder_content';
+		if ( is_callable( $is_builder ) && is_page_template( 'default' ) && $is_builder() ) {
+			return $title;
+		}
 		self::$theme_title = true;
 		// A GET submission can explicitly clear the route class with an empty value.
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public, read-only deck filter.

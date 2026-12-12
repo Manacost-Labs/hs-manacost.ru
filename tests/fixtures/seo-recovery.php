@@ -70,6 +70,24 @@ if ('feed' === $argv[1]) {
 		$html = $render(['class' => $slug]);
 		check(substr_count($html, '<h1') === 1 && str_contains($html, $info[1]) && str_contains($html, 'Все классы'), $slug);
 	}
+} elseif (in_array($argv[1], ['composer', 'composer-class', 'composer-title'], true)) {
+	class td_global {
+		public static function is_page_builder_content() { return true; }
+	}
+	function is_page_template($template) { return 'default' === $template && 'composer-title' !== $GLOBALS['argv'][1]; }
+	$post->post_name = 'hearthstone-top-decks';
+	$slug = 'composer' === $argv[1] ? '' : 'mag';
+	$heading = $slug ? 'Топ колоды Мага Hearthstone' : 'Топ колоды Hearthstone';
+	$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/' . ($slug ? $slug . '/' : '');
+	// Both templates look up the title. Only the explicit title template prints it.
+	$title = HS_Manacost_SEO_Feed::page_title('Лента', 123);
+	ob_start();
+	if ('composer-title' === $argv[1]) {
+		echo '<h1>' . $title . '</h1>';
+	}
+	HS_Manacost_SEO_Decks_Routes::render_class_header(['class' => $slug], []);
+	$html = ob_get_clean();
+	check(substr_count($html, '<h1') === 1 && str_contains($html, $heading . '</h1>'), 'one Composer H1 for ' . $_SERVER['REQUEST_URI']);
 } elseif ('newspaper' === $argv[1]) {
 	$post->post_name = 'hearthstone-top-decks';
 	$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/mag/';
