@@ -38,7 +38,11 @@ function is_category() { return $GLOBALS['category'] ?? true; }
 function is_front_page() { return false; }
 final class WP_Post { public $post_content = ''; }
 function get_post() { $post = new WP_Post(); $post->post_content = $GLOBALS['post_content'] ?? ''; return $post; }
-function get_attached_file( $id ) { return 42 === (int) $id ? __FILE__ : false; }
+function get_attached_file( $id ) { return 42 === (int) $id ? ( $GLOBALS['asset'] ?? __FILE__ ) : false; }
+function wp_check_filetype( $file ) { return array( 'type' => getimagesize( $file )['mime'] ); }
+function wp_getimagesize( $file ) { return @getimagesize( $file ); }
+function status_header( $status ) { check( 200 === $status, 'Unexpected media status' ); }
+function is_page( $name ) { return 'hearthstone-top-decks' === $name && ! empty( $GLOBALS['deck_feed'] ); }
 function wp_get_attachment_image_url( $id, $size = 'full' ) { return 'https://hs-manacost.ru/img-' . (int) $id . '-' . $size . '.webp'; }
 function has_shortcode( $content, $tag ) { return false !== strpos( (string) $content, '[' . $tag ); }
 function get_the_category() { return $GLOBALS['post_categories'] ?? array(); }
@@ -249,6 +253,23 @@ $managed = HS_Ad_Slots_Model::save( 'header_1', array_merge( $third, array( 'adv
 $item    = ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'primary' );
 check( 'Новый' === $item['name'] && 'https://hs-manacost.ru/ad-go/' . $managed['id'] . '/' === $item['href'] && $managed['id'] === $item['id'], 'Live creative replaces the partner link and counts clicks' );
 check( 'https://hs-manacost.ru/site-media/mark/' . $managed['id'] . '/?v=' . $managed['updated'] === $item['src'] && '' === $item['label'], 'Picture from the site address, no extra label on the slide' );
+check( ! isset( $item['webp'] ), 'No mobile variant outside the feed' );
+if ( isset( $argv[1] ) ) {
+    $GLOBALS['asset'] = $argv[1];
+    $GLOBALS['deck_feed'] = true;
+    $mobile = HS_Ad_Slots_Partners::item( $item, 'primary' );
+    $base = '/site-media/mark/' . $managed['id'] . '/';
+    check( $mobile['href'] === $item['href'] && $mobile['src'] === $item['src'], 'Preserve the click and original asset' );
+    check( null === HS_Ad_Slots_Route::media_id( $base . 'webp/foo/' ), 'No other suffixes' );
+    check( null === HS_Ad_Slots_Route::click_id( '/ad-go/1/webp/' ), 'The click handler has no variants' );
+    if ( 'item' === $argv[2] ) {
+        echo $mobile['webp'] ?? '';
+        exit;
+    }
+    $_SERVER['REQUEST_URI'] = $base . ( 'original' === $argv[2] ? '' : 'webp/' ) . '?v=123';
+    HS_Ad_Slots_Route::dispatch();
+    exit( 2 );
+}
 $kept = HS_Ad_Slots_Model::save( 'header_1', array_merge( $managed, array( 'image_id' => 0 ) ) );
 check( '/site-media/primary-mark/' === ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'primary' )['src'], 'Without a picture the partner keeps its current one' );
 HS_Ad_Slots_Model::save( 'header_1', array_merge( $kept, array( 'starts' => time() + 3600 ) ) );

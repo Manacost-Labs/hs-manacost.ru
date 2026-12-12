@@ -2,6 +2,7 @@
 // SEO audit rules unit test fixture with WordPress stubs.
 define( 'ABSPATH', '/' );
 define( 'DAY_IN_SECONDS', 86400 );
+define( 'HOUR_IN_SECONDS', 3600 );
 
 function check( $ok, $message ) {
 	if ( ! $ok ) {
@@ -9,7 +10,7 @@ function check( $ok, $message ) {
 	}
 }
 function home_url( $path = '' ) {
-	return 'https://hs-manacost.ru' . $path;
+	return ( $GLOBALS['site'] ?? 'https://hs-manacost.ru' ) . $path;
 }
 function wp_parse_url( $url, $part = -1 ) {
 	return parse_url( $url, $part );
@@ -24,6 +25,26 @@ function wp_strip_all_tags( $text ) {
 require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-seo-audit.php';
 
 $S = 'HS_Manacost_SEO_Audit';
+
+// The page sitemap already has the root. Only virtual class pages need our map.
+if ( isset( $argv[1] ) && 'sitemap' === $argv[1] ) {
+	function get_option( $key ) { return $GLOBALS['public']; }
+	function wp_get_environment_type() { return $GLOBALS['environment']; }
+	function wp_unslash( $s ) { return $s; }
+	function status_header( $n ) { check( 200 === $n, 'expected HTTP 200' ); }
+	function esc_xml( $s ) { return htmlspecialchars( $s, ENT_XML1 | ENT_QUOTES, 'UTF-8' ); }
+	$map = 'HS_Manacost_SEO_Decks_Sitemap';
+	check( class_exists( $map ), 'missing virtual class sitemap' );
+	$site = $argv[2];
+	$public = $argv[3];
+	$environment = $argv[4];
+	$_SERVER['REQUEST_URI'] = $argv[5];
+	$robots = $map::robots( "User-agent: *\nSitemap: https://hs-manacost.ru/sitemap.xml\n", $public );
+	check( $robots === $map::robots( $robots, $public ), 'duplicate Sitemap directive' );
+	fwrite( STDERR, $robots );
+	$map::serve();
+	exit;
+}
 
 // 1. Clean class slug extraction.
 check( 11 === count( $S::CLASSES ), 'eleven classes configured' );

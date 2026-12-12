@@ -51,6 +51,9 @@ final class HS_Manacost_SEO_Feed {
 		if ( ! self::enabled() ) {
 			return;
 		}
+		if ( '' === HS_Manacost_SEO_Decks_Routes::current_class_slug() ) {
+			HS_Manacost_SEO_Ladder::register();
+		}
 		// Once an editorial source is connected, only the grid may outlive a review or patch.
 		if ( '' === HS_Manacost_SEO_Decks_Routes::current_class_slug()
 			&& ( has_filter( 'hs_decks_current_patch' ) || has_filter( 'hs_decks_editorial_picks' ) ) ) {
@@ -266,7 +269,7 @@ final class HS_Manacost_SEO_Feed {
 			$terms = get_the_terms( $deck, 'deck_archetype' );
 			$key   = is_array( $terms ) ? ( $terms[0]->slug ?? '' ) : '';
 			$url   = get_permalink( $deck );
-			if ( '' === $key || isset( $items[ $key ] ) || ! $url || ! self::visible( $deck, $row['format'] ) ) {
+			if ( '' === $key || isset( $items[ $key ] ) || ! $url || ! self::visible( $deck, $row ) ) {
 				continue;
 			}
 			$items[ $key ] = '<li data-expires="' . (int) $row['expires_at'] . '"><a data-pick-id="' . (int) $deck->ID . '" data-patch="' . esc_attr( $patch ) . '" href="' . esc_url( $url ) . '">'
@@ -296,16 +299,18 @@ final class HS_Manacost_SEO_Feed {
 	/**
 	 * Check whether the deck can appear in the recommended format.
 	 *
-	 * @param WP_Post $deck Published list.
-	 * @param string  $mode Reviewed format.
+	 * @param WP_Post             $deck Published list.
+	 * @param array<string,mixed> $row Reviewed selection.
 	 */
-	private static function visible( WP_Post $deck, string $mode ): bool {
+	private static function visible( WP_Post $deck, array $row ): bool {
+		$code  = get_post_meta( $deck->ID, '_deck_code', true );
 		$modes = get_the_terms( $deck, 'deck_mode' );
 		return 'hs_deck' === $deck->post_type && 'publish' === $deck->post_status && '' === $deck->post_password
-			&& is_array( $modes ) && in_array( $mode, array_column( $modes, 'slug' ), true )
+			&& is_array( $modes ) && in_array( $row['format'], array_column( $modes, 'slug' ), true )
 			&& '1' !== get_post_meta( $deck->ID, '_hide_from_feed', true )
 			&& '1' !== get_post_meta( $deck->ID, '_hs_deck_archived', true )
-			&& ! empty( get_post_meta( $deck->ID, '_deck_code', true ) );
+			&& is_string( $code ) && '' !== trim( $code )
+			&& ( ! isset( $row['code_sha256'] ) || hash( 'sha256', $code ) === $row['code_sha256'] );
 	}
 
 	/**

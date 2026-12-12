@@ -53,7 +53,7 @@ final class HS_Ad_Slots_Route {
 		}
 		$media = self::media_id( $path );
 		if ( null !== $media ) {
-			self::media( $media );
+			self::media( $media, str_ends_with( rtrim( $path, '/' ), '/webp' ) );
 		}
 		if ( self::is_showcase( $path ) ) {
 			self::showcase();
@@ -74,12 +74,12 @@ final class HS_Ad_Slots_Route {
 	}
 
 	/**
-	 * Creative id from /site-media/mark/{id}/ or null.
+	 * Creative id from the original or mobile picture route, or null.
 	 *
 	 * @param string $path Request path.
 	 */
 	public static function media_id( string $path ): ?int {
-		if ( 1 !== preg_match( '#^/' . HS_Ad_Slots_Partners::MEDIA_BASE . '/([1-9][0-9]{0,8})/?$#', $path, $match ) ) {
+		if ( 1 !== preg_match( '#^/' . HS_Ad_Slots_Partners::MEDIA_BASE . '/([1-9][0-9]{0,8})(?:/webp)?/?$#', $path, $match ) ) {
 			return null;
 		}
 		return (int) $match[1];
@@ -168,9 +168,10 @@ final class HS_Ad_Slots_Route {
 	 * Sends the picture of a partner creative from the site's own address, the
 	 * way the built-in partner pictures are served.
 	 *
-	 * @param int $id Creative id.
+	 * @param int  $id Creative id.
+	 * @param bool $mobile Prefer the smaller representation where still available.
 	 */
-	private static function media( int $id ): never {
+	private static function media( int $id, bool $mobile ): never {
 		$creative = HS_Ad_Slots_Model::find( $id );
 		$file     = null === $creative || $creative['image_id'] < 1 ? false : get_attached_file( $creative['image_id'] );
 		$type     = is_string( $file ) && is_readable( $file ) ? (string) wp_check_filetype( $file )['type'] : '';
@@ -186,10 +187,15 @@ final class HS_Ad_Slots_Route {
 			wp_safe_redirect( $url, 302, 'Manacost' );
 			exit;
 		}
+		$webp = $mobile ? HS_Ad_Slots_Partners::webp( $creative ) : '';
+		if ( '' !== $webp ) {
+			$file = $webp;
+			$type = 'image/webp';
+		}
 		status_header( 200 );
 		header( 'Content-Type: ' . $type );
 		header( 'Content-Length: ' . (string) filesize( $file ) );
-		header( 'Cache-Control: public, max-age=86400' );
+		header( $mobile && '' === $webp ? 'Cache-Control: no-store' : 'Cache-Control: public, max-age=86400' );
 		header( 'X-Content-Type-Options: nosniff' );
 		readfile( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile -- Local attachment chosen by the owner.
 		exit;

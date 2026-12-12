@@ -1,5 +1,8 @@
 """Advertising slots: model, markup, counters, routes, scoped assets and integrations."""
+import base64
+import os
 import re
+import tempfile
 import subprocess
 import unittest
 from pathlib import Path
@@ -27,6 +30,45 @@ class AdSlotsTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(result.stdout.strip(), "PASS")
+
+    def test_mobile_partner_asset_and_original_fallback(self):
+        png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFUlEQVR4nGP8//8/AzbAhFV00EoAAFbUAw037MyjAAAAAElFTkSuQmCC")
+        webp = base64.b64decode("UklGRh4AAABXRUJQVlA4TBEAAAAvB8ABAAfQ//73v/+BiOh/AAA=")
+        other_size = base64.b64decode("UklGRh4AAABXRUJQVlA4TBEAAAAvBsABAAfQ//73v/+BiOh/AAA=")
+        with tempfile.TemporaryDirectory() as tmp:
+            image = Path(tmp, "banner.png")
+            sidecar = Path(tmp, "banner.png.webp")
+            image.write_bytes(png)
+
+            def request(mode):
+                result = subprocess.run(
+                    ["php", "tests/fixtures/ad_slots.php", str(image), mode],
+                    cwd=ROOT, capture_output=True, timeout=10, check=True,
+                )
+                self.assertEqual(result.stderr, b"")
+                return result.stdout
+
+            self.assertEqual(request("item"), b"")
+            sidecar.write_bytes(webp)
+            first = request("item")
+            self.assertRegex(first, rb"^https://hs-manacost[.]ru/site-media/mark/[0-9]+/webp/[?]v=")
+            self.assertEqual(request("webp"), webp)
+            self.assertEqual(request("original"), png)
+            newer = image.stat().st_mtime + 60
+            os.utime(sidecar, (newer, newer))
+            self.assertNotEqual(first, request("item"))
+            os.utime(sidecar, (1, 1))
+            self.assertEqual(request("webp"), png)
+            for data in (other_size, b"not an image", webp + bytes(100)):
+                sidecar.write_bytes(data)
+                self.assertEqual(request("item"), b"")
+                self.assertEqual(request("webp"), png)
+            sidecar.unlink()
+            target = Path(tmp, "other.webp")
+            target.write_bytes(webp)
+            sidecar.symlink_to(target)
+            self.assertEqual(request("item"), b"")
+            self.assertEqual(request("webp"), png)
 
     def test_stylesheets_are_scoped(self):
         scopes = {

@@ -75,8 +75,43 @@ final class HS_Ad_Slots_Partners {
 		$src           = self::picture( $creative );
 		if ( '' !== $src ) {
 			$item['src'] = $src;
+			if ( 'opening' !== $key && is_page( 'hearthstone-top-decks' ) ) {
+				$webp = self::webp( $creative );
+				if ( '' !== $webp ) {
+					$version      = implode( '-', array( $creative['updated'], $creative['image_id'], filemtime( $webp ), filesize( $webp ) ) );
+					$item['webp'] = home_url( '/' . self::MEDIA_BASE . '/' . $creative['id'] . '/webp/?v=' . $version );
+				}
+			}
 		}
 		return $item;
+	}
+
+	/**
+	 * Use an existing local optimizer file only for a matching, unchanged header artwork.
+	 *
+	 * @param array<string,mixed> $creative Managed slide.
+	 * @phpstan-param Creative $creative
+	 */
+	public static function webp( array $creative ): string {
+		if ( $creative['id'] < 1 || $creative['image_id'] < 1 || ! in_array( $creative['slot'], array( 'header_1', 'header_2' ), true ) ) {
+			return '';
+		}
+		$file = get_attached_file( $creative['image_id'] );
+		if ( ! is_string( $file ) || ! str_starts_with( $file, '/' ) || is_link( $file ) || ! is_file( $file ) || ! is_readable( $file ) ) {
+			return '';
+		}
+		$webp = $file . '.webp';
+		if ( is_link( $webp ) || ! is_file( $webp ) || ! is_readable( $webp )
+			|| filemtime( $webp ) < filemtime( $file ) || filesize( $webp ) >= filesize( $file ) ) {
+			return '';
+		}
+
+		$original  = wp_getimagesize( $file );
+		$optimized = wp_getimagesize( $webp );
+		return is_array( $original ) && is_array( $optimized )
+			&& in_array( $original['mime'], array( 'image/jpeg', 'image/png' ), true )
+			&& 'image/webp' === $optimized['mime']
+			&& $original[0] === $optimized[0] && $original[1] === $optimized[1] ? $webp : '';
 	}
 
 	/**

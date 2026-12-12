@@ -5,7 +5,7 @@ require __DIR__ . '/seo-audit.php';
 ob_end_clean();
 require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-ad-slots/places.php';
 class WP_Post {
-	public $ID = 123, $post_status = 'publish', $post_password = '', $post_name = '', $post_title = 'Пример', $post_type = 'post';
+	public $post_parent = 0, $ID = 123, $post_status = 'publish', $post_password = '', $post_name = '', $post_title = 'Пример', $post_type = 'post';
 }
 $post = new WP_Post();
 function get_queried_object() { return $GLOBALS['post']; }
@@ -22,26 +22,138 @@ function is_feed() { return !empty($GLOBALS['feed']); }
 function wp_doing_ajax() { return !empty($GLOBALS['ajax']); }
 function wp_is_json_request() { return !empty($GLOBALS['json']); }
 function post_password_required() { return false; }
-function get_query_var($name, $default = '') { return $default; }
-function add_filter(...$args) {}
+function get_query_var($name, $default = '') { return $GLOBALS['qvars'][$name] ?? $default; }
+function add_filter(...$args) { $GLOBALS['registered'][$args[0]]=$args[1]; }
 function add_action(...$args) {}
 function has_filter($tag) { return !empty($GLOBALS['values'][$tag]); }
 function has_action($tag) { return false; }
 function nocache_headers() { $GLOBALS['no_cache'] = true; }
+function sanitize_key($v) { return strtolower($v); }
 function wp_unslash($s) { return $s; }
 function esc_url($s) { return htmlspecialchars($s); }
 function esc_attr($s) { return htmlspecialchars($s); }
 function esc_html($s) { return htmlspecialchars($s); }
 function wp_date($format, $time) { return gmdate($format, $time); }
 function apply_filters($name, $value) { return $GLOBALS['values'][$name] ?? $value; }
-function get_posts($args) { check(count($args['post__in']) <= 3 && $args['post_status'] === 'publish', 'bounded published query'); return $GLOBALS['decks']; }
+function get_posts($args) {
+	if ('pagination' === $GLOBALS['argv'][1]) {
+		check('ids' === $args['fields'] && $args['numberposts'] === 1 && !$args['suppress_filters'] && 'publish' === $args['post_status'], 'filtered ID lookup');
+		return $args['offset'] < $GLOBALS['listed'] ? [42] : [];
+	}
+	check(count($args['post__in']) <= 3 && $args['post_status'] === 'publish', 'bounded published query');
+	return $GLOBALS['decks'];
+}
 function wp_html_split($s) { return preg_split('~(<[^>]+>)~', $s, -1, PREG_SPLIT_DELIM_CAPTURE); }
 function get_the_title($p) { return $p->post_title; }
-function get_permalink($p) { return home_url('/deck/' . $p->ID . '/'); }
+function get_permalink($p) { return home_url($p->post_name ? '/' . $p->post_name . '/' : '/deck/' . $p->ID . '/'); }
 function get_post_meta($id, $key) { return $GLOBALS['metadata'][$key] ?? ''; }
 function get_the_terms($p, $tax) { return [(object) ['slug' => 'deck_mode' === $tax ? 'standart' : 'tempo']]; }
 
-if ('feed' === $argv[1]) {
+if ('pagination' === $argv[1]) {
+	function is_page_template($name) { return 'page-pagebuilder-latest.php' === $name; }
+	function is_user_logged_in() { return false; }
+	function get_option($key) { return 'posts_per_page' === $key ? '15' : false; }
+	function wp_count_posts() { return (object)['publish'=>$GLOBALS['published']]; }
+	function status_header($status) { $GLOBALS['status']=$status; }
+	function remove_action($hook,$name) { $GLOBALS['removed'][]=$name; }
+	$post->post_type='page';
+	foreach ([['mhl/ladder',18313,'10',832],['predstoyashhie-turniry',12323,null,555]] as [$slug,$id,$limit,$last]) {
+		$post->ID=$id;
+		$post->post_name=basename($slug);
+		$metadata=['td_homepage_loop'=>$limit ? ['limit'=>$limit] : ''];
+		$listed=$published=8318;
+		foreach ([1,2,$last-1,$last,$last+1,9999] as $n) {
+			$registered=[]; $status=null;
+			$wp_query=new class { public $missing=false; public function set_404() { $this->missing=true; } };
+			$_SERVER['REQUEST_METHOD']='GET';
+			$_SERVER['REQUEST_URI']="/$slug/page/$n/";
+			$qvars=['paged'=>$n];
+			HS_Manacost_SEO_Pagination::resolve();
+			check($wp_query->missing === ($n>$last) && $status === ($n>$last ? 404 : null), 'pagination range '.$n);
+			foreach (['indexpilot_canonical','get_canonical_url'] as $name) {
+				if ($n>1 && $n<=$last) {
+					check(isset($registered[$name]) && $registered[$name]('old',$post) === home_url($_SERVER['REQUEST_URI']), 'independent paged URL');
+				} else {
+					check(!isset($registered[$name]), 'no canonical override for first/empty page');
+				}
+			}
+		}
+		$listed=($last-1)*(int)($limit ?: 15);
+		$qvars=['paged'=>$last];
+		$_SERVER['REQUEST_URI']="/$slug/page/$last/";
+		foreach ([$listed+1,0] as $published) {
+			$status=null;
+			$registered=[];
+			HS_Manacost_SEO_Pagination::resolve();
+			check(404 === $status && !$registered, 'link-only and empty loops cannot create a last page');
+		}
+		$metadata['td_homepage_loop']=['offset'=>20];
+		$status=null;
+		HS_Manacost_SEO_Pagination::resolve();
+		check(null === $status, 'leave filtered loops alone');
+		$metadata=[];
+		$_SERVER['REQUEST_URI']='/different/page/9999/';
+		HS_Manacost_SEO_Pagination::resolve();
+		check(null === $status, 'leave unrelated paths alone');
+	}
+} elseif ('attachments' === $argv[1]) {
+	function is_attachment() { return 'attachment' === get_queried_object()->post_type; }
+	function get_option($key) { return false; }
+	function get_post($id) { return $GLOBALS['targets'][$id] ?? null; }
+	function wp_safe_redirect($url, $status) { $GLOBALS['redirect'] = [$url,$status]; return false; }
+	function status_header($code) { $GLOBALS['status'] = $code; }
+	function remove_action($hook,$name) { $GLOBALS['removed'][] = $name; }
+	$wp_query = new class { public $missing = false; public function set_404() { $this->missing = true; } };
+	$targets = [];
+	$post->post_type = 'attachment';
+	$post->post_status = 'inherit';
+	$_SERVER['REQUEST_METHOD'] = 'GET';
+	$handler = ['HS_Manacost_SEO_Attachments', 'resolve'];
+	check(is_callable($handler), 'missing attachment resolver');
+	$cases = [
+		['top-decks',22933,0,77308],
+		['random-v-hearthstone/random-hearthstone-2',42506,42484,42484],
+		['boss-novogo-dopolneniya-chernaya-gora/1-boss-hs-manacost',4975,4973,4973],
+		['luchshie-kolody-s-mexa-ktunom/ktun-chernoknizhnik',91494,91490,91490],
+		['kolody-volnogo-rezhima-ijul/wild',36488,36470,36470],
+		['kolody-tretego-dnya-rastaxanovyx-igrishh/odd-paladin-hs-replay',102231,102207,102207],
+		['podborka-volniy-proekt-bumnogo-dnya/zhrec-na-predsmertnyx-xripax',92978,92969,92969],
+		['podborka-interesnyh-kolod-kik/jogg-saron-mag-ot-valash',77104,77101,77101],
+	];
+	foreach ($cases as [$path,$id,$parent,$target]) {
+		$p = new WP_Post();
+		$p->ID = $target;
+		$p->post_type = $parent ? 'post' : 'page';
+		$p->post_name = $parent ? dirname($path) : 'hearthstone-top-decks';
+		$targets[$target] = $p;
+		$_SERVER['REQUEST_URI'] = '/' . $path . '/';
+		$post->ID = $id;
+		$post->post_parent = $parent;
+		$post->post_name = basename($path);
+		$redirect = null;
+		$handler();
+		check($redirect === [home_url('/'.$targets[$target]->post_name.'/'),301], 'direct target '.$path);
+		$redirect = null;
+		$targets[$target]->post_password = 'protected';
+		$handler();
+		$targets[$target]->post_password = '';
+		$_SERVER['REQUEST_URI'] .= 'subpage/';
+		$handler();
+		$_SERVER['REQUEST_URI'] = '/' . $path . '/';
+		$post->ID++;
+		$handler();
+		check(null === $redirect, 'do not redirect protected, nested or replaced pages');
+	}
+	foreach (['0-1'=>24871,'10-fan-kolod-hearthstone'=>24935] as $slug=>$id) {
+		$wp_query->missing=false;
+		$post->ID=$id;
+		$post->post_parent=0;
+		$post->post_name=$slug;
+		$_SERVER['REQUEST_URI']='/'.$slug.'/';
+		$handler();
+		check($wp_query->missing && 404 === $status && in_array('redirect_canonical',$removed,true) && !$redirect, 'orphan must not lead to S3');
+	}
+} elseif ('feed' === $argv[1]) {
 	$post->post_name = 'hearthstone-top-decks';
 	$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/';
 	$render = static function ($filters, $atts = []) {
@@ -148,7 +260,26 @@ if ('feed' === $argv[1]) {
 	foreach (['expires_at' => $now, 'reviewed_at' => $now + 1, 'patch' => '37.1', 'format' => 'volnyj', 'deck_id' => 0] as $key => $value) {
 		check('' === $picks([$key => $value] + $pick), 'invalid pick ' . $key);
 	}
+	$signed = $pick + ['code_sha256' => hash('sha256','code')];
+	check(str_contains($picks($signed), '/deck/123/'), 'exact reviewed code');
+	$metadata['_deck_code'] = ['invalid'];
+	check('' === $picks($signed), 'malformed metadata');
+	$metadata['_deck_code'] = 'new code';
+	check('' === $picks($signed), 'a changed deck needs another review');
+	$metadata['_deck_code'] = 'code';
 	$metadata['_hide_from_feed'] = '1';
 	check('' === $picks($pick), 'hidden deck');
+	$pilot = 'HS_Manacost_SEO_Ladder';
+	$review = 1797115200;
+	$current = $pilot::reviewed('37.2.2', $review);
+	check(count($current) === 3 && count(array_unique(array_column($current,'deck_id'))) === 3, 'three different lists');
+	check([] === $pilot::reviewed('37.2.3', $review), 'stop after a patch');
+	check([] === $pilot::reviewed('37.2.2', $review - 1), 'before review');
+	check([] === $pilot::reviewed('37.2.2', $review + 3 * DAY_IN_SECONDS), 'stop after 72h');
+	check('' === $pilot::patch('37.2.2', '37.2.1', $review, $review, $review), 'patch sources disagree');
+	check('' === $pilot::patch('37.2.2', '37.2.2', $review - DAY_IN_SECONDS, $review, $review), 'stale source');
+	check('37.2.2' === $pilot::patch('37.2.2', '37.2.2', $review - 60, $review - 120, $review), 'fresh sources');
+	check('' === $pilot::patch('37.2.2', '37.2.2', $review, $review - DAY_IN_SECONDS, $review), 'failed sync cannot renew old games');
+
 }
 echo "PASS\n";

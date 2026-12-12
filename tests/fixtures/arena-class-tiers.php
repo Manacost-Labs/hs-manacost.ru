@@ -323,6 +323,15 @@ $GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION] = $kept;
 
 // ---------- Markup ----------
 $GLOBALS['categories'] = ['arena-hearthstone' => new WP_Term('Арена', 'arena-hearthstone')];
+$sample = ['mage'=>[55.0,12,11,312], 'priest'=>[50.0,14,18,291], 'druid'=>[70,25,22,149]];
+$choice = HS_Arena_Class_Tiers_Render::page(['classes'=>$sample, 'fetched_at'=>time(), 'history'=>[], 'patches'=>[]]);
+check(str_contains($choice, 'Маг — 55,0%') && str_contains($choice, 'Жрец — 18,0%') && str_contains($choice, 'от 150 забегов'), 'Different leaders by win rate and seven wins, excluding small samples');
+$sample['priest'][0] = 55.0;
+$choice = HS_Arena_Class_Tiers_Render::page(['classes'=>$sample, 'fetched_at'=>time(), 'history'=>[], 'patches'=>[]]);
+check(!str_contains($choice, 'Маг — 55,0%') && str_contains($choice, 'Жрец — 18,0%'), 'Do not present a single winner on a tie');
+unset($sample['priest']);
+$choice = HS_Arena_Class_Tiers_Render::page(['classes'=>$sample, 'fetched_at'=>time(), 'history'=>[], 'patches'=>[]]);
+check(!str_contains($choice, 'от 150 забегов'), 'At least two comparable classes needed');
 $html = HS_Arena_Class_Tiers_Render::page($kept);
 check(substr_count($html, '<h1') === 1 && str_contains($html, '<h1 class="hs-act-band__title">Тир-лист классов Арены</h1>'), 'One page heading, in the band');
 check(str_contains($html, '<main id="hs-arena-class-tiers" class="hs-act">') && strpos($html, 'hs-act-headwrap') < strpos($html, 'td-main-content-wrap'), 'Heading band above the content frame');
