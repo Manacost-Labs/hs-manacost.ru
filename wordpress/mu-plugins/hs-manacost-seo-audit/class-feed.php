@@ -15,13 +15,25 @@ final class HS_Manacost_SEO_Feed {
 		'volnyj'   => 'Вольный',
 	);
 
-	/** Route already rendered this request. */
+	/**
+	 * Route already rendered this request.
+	 *
+	 * @var string|null
+	 */
 	private static ?string $shown = null;
 
-	/** The next feed footer belongs to the primary shortcode. */
+	/**
+	 * The next feed footer belongs to the primary shortcode.
+	 *
+	 * @var bool
+	 */
 	private static bool $primary = false;
 
-	/** Default Newspaper prints a page H1 before the shortcode. Composer may omit it. */
+	/**
+	 * Default Newspaper prints a page H1 before the shortcode. Composer may omit it.
+	 *
+	 * @var bool
+	 */
 	private static bool $theme_title = false;
 
 	/** Only the tagDiv header, never the full response or shortcode HTML. */
@@ -92,21 +104,20 @@ final class HS_Manacost_SEO_Feed {
 	 * @param int    $id Post ID.
 	 */
 	public static function page_title( string $title, int $id = 0 ): string {
-		if ( $id !== get_queried_object_id() || ! is_main_query() || ! in_the_loop()
+		if ( get_queried_object_id() !== $id || ! is_main_query() || ! in_the_loop()
 			|| null !== self::$shown || doing_filter( 'the_content' ) || doing_filter( 'get_the_excerpt' ) ) {
 			return $title;
 		}
 		self::$theme_title = true;
-		$slug              = HS_Manacost_SEO_Decks_Routes::current_class_slug();
-		// Match the shortcode when a non-JS submission overrides or clears the route.
-		if ( isset( $_GET['hs_class'] ) && is_string( $_GET['hs_class'] ) ) {
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public, read-only deck filter.
-			$slug = sanitize_title( wp_unslash( $_GET['hs_class'] ) );
-		}
+		// A GET submission can explicitly clear the route class with an empty value.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public, read-only deck filter.
+		$slug = is_string( $_GET['hs_class'] ?? null ) ? sanitize_title( wp_unslash( $_GET['hs_class'] ) ) : HS_Manacost_SEO_Decks_Routes::current_class_slug();
 		return self::heading( HS_Manacost_SEO_Decks_Routes::class_info( $slug )['genitive'] ?? '' );
 	}
 
 	/**
+	 * Build the heading for the full feed or the selected class.
+	 *
 	 * @param string $genitive Class label from the routing table.
 	 */
 	private static function heading( string $genitive ): string {
@@ -114,6 +125,8 @@ final class HS_Manacost_SEO_Feed {
 	}
 
 	/**
+	 * Print a heading only when the template has not already supplied one.
+	 *
 	 * @param string $genitive Class label from the routing table.
 	 */
 	public static function render_heading( string $genitive = '' ): void {
@@ -176,7 +189,7 @@ final class HS_Manacost_SEO_Feed {
 			$patch = '';
 			do_action( 'hs_decks_picks_unavailable', get_class( $error ) );
 		}
-		$patch   = is_string( $patch ) && preg_match( '/^\d+(?:\.\d+){1,3}$/D', $patch ) ? $patch : '';
+		$patch = is_string( $patch ) && preg_match( '/^\d+(?:\.\d+){1,3}$/D', $patch ) ? $patch : '';
 		echo '<div class="hs-decks-context">';
 		if ( '' !== $patch ) {
 			echo 'Патч ' . esc_html( $patch ) . ' · ';
@@ -244,10 +257,10 @@ final class HS_Manacost_SEO_Feed {
 			if ( ! isset( $by_id[ $deck->ID ] ) ) {
 				continue;
 			}
-			$row    = $by_id[ $deck->ID ];
-			$terms  = get_the_terms( $deck, 'deck_archetype' );
-			$key    = is_array( $terms ) ? ( $terms[0]->slug ?? '' ) : '';
-			$url    = get_permalink( $deck );
+			$row   = $by_id[ $deck->ID ];
+			$terms = get_the_terms( $deck, 'deck_archetype' );
+			$key   = is_array( $terms ) ? ( $terms[0]->slug ?? '' ) : '';
+			$url   = get_permalink( $deck );
 			if ( '' === $key || isset( $items[ $key ] ) || ! $url || ! self::visible( $deck, $row['format'] ) ) {
 				continue;
 			}
@@ -259,12 +272,14 @@ final class HS_Manacost_SEO_Feed {
 	}
 
 	/**
+	 * Validate the review window, patch and required editorial fields.
+	 *
 	 * @param array<mixed> $row Selection.
 	 * @param string       $patch Current patch.
 	 * @param int          $now UTC timestamp.
 	 */
 	private static function valid( array $row, string $patch, int $now ): bool {
-		return '' !== $patch && $patch === ( $row['patch'] ?? null )
+		return '' !== $patch && ( $row['patch'] ?? null ) === $patch
 			&& is_int( $row['deck_id'] ?? null ) && $row['deck_id'] > 0
 			&& is_int( $row['reviewed_at'] ?? null ) && $row['reviewed_at'] > 0 && $row['reviewed_at'] <= $now
 			&& is_int( $row['expires_at'] ?? null ) && $row['expires_at'] > $now
@@ -274,6 +289,8 @@ final class HS_Manacost_SEO_Feed {
 	}
 
 	/**
+	 * Check whether the deck can appear in the recommended format.
+	 *
 	 * @param WP_Post $deck Published list.
 	 * @param string  $mode Reviewed format.
 	 */

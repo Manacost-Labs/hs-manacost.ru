@@ -186,7 +186,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-feed.php",
-        "line": 286
+        "line": 303
       },
       {
         "name": "_deck_code",
@@ -774,7 +774,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-feed.php",
-        "line": 284
+        "line": 301
       },
       {
         "name": "_hide_from_feed",
@@ -921,7 +921,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-feed.php",
-        "line": 285
+        "line": 302
       },
       {
         "name": "_hs_deck_archived",
@@ -2512,7 +2512,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/page.php",
-        "line": 83
+        "line": 87
       },
       {
         "name": "hs_bg_games_feed",

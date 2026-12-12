@@ -11,7 +11,7 @@
 
     <exclude-pattern>*/vendor/*</exclude-pattern>
     <exclude-pattern>*/node_modules/*</exclude-pattern>
-    <exclude-pattern>*/.artifacts/*</exclude-pattern>
+    <exclude-pattern type="relative">(^|/)\.artifacts/*</exclude-pattern>
 
     <rule ref="PHPCompatibilityWP"/>
     <config name="testVersion" value="8.2-8.4"/>

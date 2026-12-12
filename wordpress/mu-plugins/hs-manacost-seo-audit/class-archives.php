@@ -94,9 +94,9 @@ final class HS_Manacost_SEO_Archives {
 		if ( self::STRATEGIES === $post->post_name && preg_match( '/<h1\b/i', $content ) ) {
 			$content = self::headings( $content );
 		}
-		$at = self::position( $content );
-		return substr_replace( $content, self::MARKER . ' aria-label="Актуальные данные" data-post-id="' . (int) $post->ID . '">'
-			. self::message( $post->post_name ) . '</aside>', $at, 0 );
+		$notice = self::MARKER . ' aria-label="Актуальные данные" data-post-id="' . (int) $post->ID . '">'
+			. self::message( $post->post_name ) . '</aside>';
+		return substr_replace( $content, $notice, self::position( $content ), 0 );
 	}
 
 	/**
@@ -131,6 +131,8 @@ final class HS_Manacost_SEO_Archives {
 	}
 
 	/**
+	 * Build the seasonal context and direct links for this article.
+	 *
 	 * @param string $slug Reviewed archive slug.
 	 */
 	private static function message( string $slug ): string {

@@ -27,7 +27,11 @@ final class HS_BG_Games_Page {
 	 */
 	private static $filter = null;
 
-	/** A rejected facet must not silently become the indexable feed. */
+	/**
+	 * A rejected facet must not silently become the indexable feed.
+	 *
+	 * @var bool
+	 */
 	private static bool $invalid_filter = false;
 
 	/**
@@ -179,7 +183,7 @@ final class HS_BG_Games_Page {
 	public static function forget(): void {
 		self::$filter         = null;
 		self::$invalid_filter = false;
-		self::$body   = null;
+		self::$body           = null;
 	}
 
 	/**

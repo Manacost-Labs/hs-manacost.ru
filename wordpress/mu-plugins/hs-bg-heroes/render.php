@@ -83,7 +83,13 @@ final class HS_BG_Heroes_Render {
 			if ( ! isset( $names[ $id ] ) ) {
 				continue;
 			}
-			$url     = HS_BG_Games_Filters::url( array( 'hero' => $id, 'type' => '', 'rating' => 0 ) );
+			$url     = HS_BG_Games_Filters::url(
+				array(
+					'hero'   => $id,
+					'type'   => '',
+					'rating' => 0,
+				)
+			);
 			$links[] = '<a href="' . esc_url( $url ) . '">' . esc_html( $names[ $id ] ) . ' (' . (int) $count . ')</a>';
 		}
 		return array() === $links ? '' : '<details><summary>Финальные столы по героям</summary><p>В скобках указано число партий в ленте финальных столов. У этой ленты своя выборка.</p>'
