@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import socket
 import subprocess
 import tempfile
 import unittest
@@ -742,6 +743,69 @@ for path in pathlib.Path(sys.argv[1]).glob("*.state"):
         code, log = self.check_function("hs-manacost-healthcheck.sh", "check_origin_services", inactive="php-fpm81")
         self.assertEqual(code, 1)
         self.assertRegex(log, r"FAIL .*php-fpm81")
+
+    def test_only_moscow_uses_the_probe_socket_and_propagates_transport_errors(self):
+        # Record the actual curl boundary. Even an HTTP 200 must fail on a partial transfer.
+        runner = r'''
+            exec 3>&1 >/dev/null
+            curl() {
+                printf '%s\t' "$@" >&3
+                printf '\n' >&3
+                while (($#)); do
+                    case "$1" in
+                        -D|--dump-header) printf 'HTTP/2 200\r\n' > "$2" ;;
+                        --write-out) printf '200' ;;
+                    esac
+                    shift
+                done
+                return 28
+            }
+            source /dev/stdin staging
+        '''
+        probes = (
+            ("ops/smoke-check.sh", 'request hs-manacost.ru "$1" /_proxy_health 200', 1),
+            ("ops/monitoring/hs-manacost-healthcheck.sh", 'check_proxy_edge "$1"', 9),
+        )
+        moscow = "194.67.92.242"
+        with tempfile.TemporaryDirectory() as tmp, socket.socket(socket.AF_UNIX) as sock:
+            path = Path(tmp) / "https.sock"
+            sock.bind(str(path))
+            regular = Path(tmp) / "regular"
+            regular.touch()
+            cases = [(moscow, path, True), (moscow, path.with_suffix(".missing"), False),
+                     (moscow, regular, False), ("186.246.28.244", path, False),
+                     ("57.129.183.118", path, False), ("151.80.21.140", path, False)]
+            with socket.socket(socket.AF_UNIX) as denied:
+                blocked = Path(tmp) / "blocked.sock"
+                denied.bind(str(blocked))
+                blocked.chmod(0)
+                if not os.access(blocked, os.W_OK):
+                    cases.append((moscow, blocked, False))
+
+            for script, probe, count in probes:
+                source = (ROOT / script).read_text()
+                if script == "ops/smoke-check.sh":
+                    source, marker, _ = source.partition('\nif [[ "$mode" == staging')
+                    self.assertTrue(marker, "Do not run the smoke-check entrypoint")
+                for ip, fixture, regional in cases:
+                    with self.subTest(script=script, ip=ip, fixture=fixture):
+                        result = subprocess.run(
+                            ["bash", "-c", runner + probe, "test", ip],
+                            input=source.replace("/run/manacost-moscow-probe/https.sock", str(fixture)),
+                            env={"PATH": "/usr/bin:/bin", "HEALTHCHECK_LOG": str(Path(tmp) / "log")},
+                            capture_output=True, text=True, timeout=5)
+                        self.assertNotEqual(result.returncode, 0, result.stderr)
+                        calls = result.stdout.splitlines()
+                        self.assertEqual(len(calls), count, result.stderr)
+                        for line in calls:
+                            args = line.rstrip("\t").split("\t")
+                            self.assertTrue(any(a.startswith("https://hs-manacost.ru/") for a in args))
+                            self.assertFalse({"--insecure", "-k"}.intersection(args))
+                            self.assertEqual(args[args.index("--resolve") + 1], f"hs-manacost.ru:443:{ip}")
+                            self.assertEqual(args.count("--unix-socket"), int(regional))
+                            if regional:
+                                self.assertFalse({"-4", "--ipv4", "-6", "--ipv6"}.intersection(args))
+                                self.assertEqual(args[args.index("--unix-socket") + 1], str(fixture))
 
     def test_all_failed_hs_probes_fit_full_deadline_with_local_headroom(self):
         with tempfile.TemporaryDirectory() as temporary:

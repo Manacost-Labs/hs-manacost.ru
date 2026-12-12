@@ -314,13 +314,24 @@ check_recent_nginx_incidents() {
     fi
 }
 
+# The origin's regional probe socket terminates at the public Moscow IP.
+# curl still negotiates TLS with the requested hostname on that edge.
+edge_curl() {
+    local ip="$1" socket=/run/manacost-moscow-probe/https.sock
+    shift
+    local -a route=(-4)
+    if [[ "$ip" == '194.67.92.242' && -S "$socket" && -w "$socket" ]]; then
+        route=(--unix-socket "$socket")
+    fi
+    curl --noproxy '*' --resolve "$DOMAIN:443:$ip" "${route[@]}" "$@"
+}
+
 curl_headers() {
     local ip="$1"
     local url="$2"
     local headers="$3"
 
-    curl -4 -sSL --max-redirs 3 --compressed \
-        --resolve "$DOMAIN:443:$ip" \
+    edge_curl "$ip" -sSL --max-redirs 3 --compressed --proto-redir =https \
         -D "$headers" \
         -o /dev/null \
         -w 'code=%{http_code} ttfb=%{time_starttransfer} total=%{time_total} size=%{size_download}' \
@@ -367,8 +378,7 @@ discover_minified_js_path() {
     local html="$TMP_DIR/${ip}_asset_source.html"
     local path
 
-    curl -4 -sSL --max-redirs 3 --compressed \
-        --resolve "$DOMAIN:443:$ip" \
+    edge_curl "$ip" -sSL --max-redirs 3 --compressed --proto-redir =https \
         -o "$html" \
         --connect-timeout 5 \
         --max-time 10 \
@@ -392,7 +402,10 @@ check_proxy_health() {
     local headers="$TMP_DIR/${ip}_health.headers"
     local code body region
 
-    body="$(curl -4 -sS --resolve "$DOMAIN:443:$ip" -D "$headers" --connect-timeout 5 --max-time 8 "https://$DOMAIN/_proxy_health" 2>/dev/null || true)"
+    if ! body="$(edge_curl "$ip" -sS -D "$headers" --connect-timeout 5 --max-time 8 "https://$DOMAIN/_proxy_health" 2>/dev/null)"; then
+        fail "proxy_health ip=$ip transport_error=yes"
+        return
+    fi
     code="$(awk 'toupper($1)=="HTTP/1.1" || toupper($1)=="HTTP/2" {print $2}' "$headers" | tail -n 1)"
     region="$(tr -d '\r' < "$headers" | awk 'tolower($1)=="x-proxy-region:" {print $2}' | tail -n 1)"
 
@@ -409,16 +422,16 @@ check_minify_404_not_cached() {
     token="__health_missing_$(date +%s)_$RANDOM"
     local path="/wp-content/cache/min/1/${token}.js"
     local headers="$TMP_DIR/${ip}_minify404.headers"
-    local first second second_cache
+    local first second second_cache transport_failed=0
 
-    curl -4 -sS --resolve "$DOMAIN:443:$ip" -D "$headers.1" -o /dev/null --connect-timeout 5 --max-time 6 "https://$DOMAIN$path" >/dev/null 2>&1 || true
+    edge_curl "$ip" -sS -D "$headers.1" -o /dev/null --connect-timeout 5 --max-time 6 "https://$DOMAIN$path" >/dev/null 2>&1 || transport_failed=1
     first="$(awk '/^HTTP/{print $2}' "$headers.1" | tail -n 1)"
 
-    curl -4 -sS --resolve "$DOMAIN:443:$ip" -D "$headers.2" -o /dev/null --connect-timeout 5 --max-time 6 "https://$DOMAIN$path" >/dev/null 2>&1 || true
+    edge_curl "$ip" -sS -D "$headers.2" -o /dev/null --connect-timeout 5 --max-time 6 "https://$DOMAIN$path" >/dev/null 2>&1 || transport_failed=1
     second="$(awk '/^HTTP/{print $2}' "$headers.2" | tail -n 1)"
     second_cache="$(tr -d '\r' < "$headers.2" | awk 'tolower($1)=="x-proxy-cache:" {print $2}' | tail -n 1)"
 
-    if [[ "$first" == "404" && "$second" == "404" && "$second_cache" != "HIT" ]]; then
+    if [[ "$transport_failed" == 0 && "$first" == "404" && "$second" == "404" && "$second_cache" != "HIT" ]]; then
         ok "minify_404_cache ip=$ip second_cache=${second_cache:-na}"
     else
         fail "minify_404_cache ip=$ip first=${first:-empty} second=${second:-empty} second_cache=${second_cache:-na}"

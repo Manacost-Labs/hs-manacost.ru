@@ -51,6 +51,14 @@ request() {
     --write-out '%{http_code}'
   )
 
+  local probe_socket=/run/manacost-moscow-probe/https.sock
+  if [[ "$ip" == '194.67.92.242' && -S "$probe_socket" && -w "$probe_socket" ]]; then
+    curl_args+=(--unix-socket "$probe_socket")
+    if [[ "$path" == '/_proxy_health' ]]; then
+      echo "Probing $domain on ru-moscow from ru-novosibirsk"
+    fi
+  fi
+
   if [[ "$insecure" == true ]]; then
     curl_args+=(--insecure)
   fi

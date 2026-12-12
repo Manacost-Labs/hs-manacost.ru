@@ -1,0 +1,33 @@
+--- edge-multi-site-monitor
++++ edge-multi-site-monitor
+@@ -98,2 +98,2 @@
+-def curl_probe(host: str, ip: str, path: str, max_time: int = 12, compressed: bool = True, verify_sha256: str | None = None, allow_codes: tuple[int, ...] = (200,)) -> dict:
++def curl_probe(host: str, ip: str, path: str, max_time: int = 12, compressed: bool = True, verify_sha256: str | None = None, allow_codes: tuple[int, ...] = (200,), *, direct: bool = False) -> dict:
+     with tempfile.NamedTemporaryFile(delete=False) as tf:
+@@ -109,2 +109,7 @@
+         ]
++        probe_socket = Path("/run/manacost-moscow-probe/https.sock")
++        regional = (not direct and ip == "194.67.92.242"
++                    and probe_socket.is_socket() and os.access(probe_socket, os.W_OK))
++        if regional:
++            cmd.extend(["--unix-socket", str(probe_socket)])
+         if compressed:
+@@ -128,2 +133,3 @@
+             "ok": ok,
++            "transport": "via-novosibirsk" if regional else "direct",
+             "http_code": code,
+@@ -194,1 +200,2 @@
++    started = time.monotonic()
+     now_iso = datetime.now(timezone.utc).isoformat()
+@@ -272,2 +279,11 @@
+     }
++    # Track the EU path separately after saving the regional decision. Leave
++    # headroom for logging within the service's 55-second start deadline.
++    host = "hs-manacost.ru"
++    moscow = edge_reports["moscow"]
++    if (moscow["sites"][host]["full_file_sha256"]["transport"] == "via-novosibirsk"
++            and time.monotonic() - started < 48):
++        record["moscow_direct"] = curl_probe(
++            host, moscow["ip"], SITES[host]["file_path"], max_time=4,
++            verify_sha256=SITES[host]["expected_sha256"], direct=True)
+     try:

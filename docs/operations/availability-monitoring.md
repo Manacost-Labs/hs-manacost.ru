@@ -163,3 +163,49 @@ production logs committed).
    preserve regional stale-cache privacy and independently test tunnel paths.
 6. Observe at least 24h then seven days before claiming a reduced incident rate.
    A short successful probe is not proof that intermittent 502s are eliminated.
+
+## Moscow HTTPS probe route on the origin
+
+The European origin intermittently received only 16,366 body bytes of large
+HTTP/2 responses from Moscow. The same public endpoint delivered the complete
+files from Novosibirsk. For the RU pool, use the existing Novosibirsk SSH
+jump host to reach **194.67.92.242:443**. Only the probe's source changes.
+TLS verification, SNI, region checks, the three site checks, file hashes and
+the two-cycle quarantine rules stay in force. No visitor routing, DNS,
+nginx, origin tunnels or firewall rules are changed by the service.
+
+The root-owned runtime directory is mode 0750. The socket is 0660 for root
+and the existing production runner group. A missing or inaccessible socket
+selects a direct check. A transfer failure on a selected route fails that
+probe. The shared monitor records `transport` per signal. When time permits
+it also records `moscow_direct`, a four-second EU file probe after the
+regional decision. Check that field separately to track the EU path.
+Novosibirsk connectivity is now a dependency of regional measurements.
+
+### Activation and rollback
+
+1. On the origin, verify the existing SSH alias `koloda-ru-novosibirsk-jump`,
+   pinned host key and runner group. Verify `manacost-moscow-probe.service`
+   with `systemd-analyze verify`. The two installed files in `/usr/local/sbin`
+   must match these pre-change SHA-256 values. Stop on drift.
+   - `hs-manacost-healthcheck` — `f27a5f5dd189268464546bc23acf077c2994b1efab7f1577e09961548d04e6b1`
+   - `edge-multi-site-monitor` — `e57047a5ea516202d8f5c48d45ea0e3fde18accd6b84433dd7f50d80d6a3f637`
+2. Back up both scripts with ownership and modes in a root-only directory.
+   Record the Git SHA and whether the unit existed. The shared controller is
+   host-managed. Apply `ops/monitoring/edge-multi-site-monitor.patch` to a
+   private copy using `patch --batch -F0`. Verify Python syntax and SHA-256
+   `710324ecd71b5a8093a0d0f3ba926da70331e67b483ac999acdaafc7c09ee22a`.
+   Shadow-run with isolated state and logs, `--no-quarantine-act` and a
+   temporary socket. Verify staging, the three regional SHA checks, rejection
+   of a bad hash and an independent direct sample.
+3. Install the reviewed unit under `/etc/systemd/system`, reload systemd and
+   enable it with `--now`. Check socket permissions and run staging smoke as
+   the runner. Atomically replace just the two scripts with their reviewed
+   versions, preserving ownership and modes. Run production smoke and check
+   the next scheduled cycles. Allow the controller to recover automatically.
+   Verify the public Moscow health endpoint and watch all regional signals.
+4. To roll back, restore the two saved scripts atomically after checking for
+   drift. Disable and stop the new unit, remove only that unit if previously
+   absent and reload systemd. The smoke script resumes direct connections
+   when the socket disappears. Verify hashes, probes and controller state.
+   Never change the quarantine file by hand.
