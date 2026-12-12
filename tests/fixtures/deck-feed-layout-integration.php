@@ -333,6 +333,7 @@ foreach (array(
 }
 
 $auto_deck_id = wp_insert_post(array('post_type' => 'hs_deck', 'post_status' => 'publish', 'post_title' => 'Рено Маг'), true);
+update_post_meta($auto_deck_id, '_hide_from_feed', '0');
 update_post_meta($auto_deck_id, '_custom_tags', 'фан');
 update_post_meta($auto_deck_id, '_dust_cost', 4000);
 HS_Decks_Manager::sync_deck_filter_taxonomies($auto_deck_id);
@@ -357,6 +358,54 @@ Unified_HS_Auto_Tags::cli_backfill(array(), array('batch' => 2));
 ob_end_clean();
 hs_integration_assert(get_post_meta($auto_deck_id, '_deck_auto_tags', true) === 'рено, бюджетная', 'auto tag backfill did not store the tags');
 unset($auto_cli_log);
+
+// Production transliterates slugs on save, including in WP_Term_Query. Older
+// tags still use encoded Cyrillic slugs, which are also sent by the buttons.
+$feed_reno = get_term_by('name', 'рено', 'deck_custom_tag');
+$feed_transliterate = static function ($slug, $raw, $context) use ($feed_reno) {
+    if ($context === 'save' && rawurldecode($slug) === 'комбо') {
+        return 'kombo';
+    }
+    return $context === 'save' && $slug === $feed_reno->slug ? 'reno' : $slug;
+};
+add_filter('sanitize_title', $feed_transliterate, 99, 3);
+$feed_needle = 'data-deck-id="' . $auto_deck_id . '"';
+foreach (array(
+    array($feed_reno->slug, 'any', true),
+    array('рено', 'any', true),
+    array($feed_reno->slug . ',фан', 'all', true),
+    array($feed_reno->slug . ',missing-style', 'all', false),
+    array($feed_reno->slug . ',missing-style', 'any', true),
+    array('missing-style', 'any', false),
+) as list($feed_requested_tags, $feed_tag_mode, $feed_expected)) {
+    $_GET = array('hs_tags' => $feed_requested_tags, 'hs_tags_mode' => $feed_tag_mode);
+    $feed_by_tags = do_shortcode('[hs_decks deck="16"]');
+    hs_integration_assert(
+        (strpos($feed_by_tags, $feed_needle) !== false) === $feed_expected,
+        'wrong result for the style filter ' . $feed_requested_tags . ' (' . $feed_tag_mode . ')'
+    );
+    if ($feed_expected) {
+        hs_integration_assert(
+            strpos($feed_by_tags, 'data-tag="' . $feed_reno->slug . '" aria-pressed="true"') !== false,
+            'the selected style must keep its stored slug'
+        );
+    }
+}
+// Cyr2Lat is active on AJAX requests but can be absent on a front-end GET.
+foreach (array(true, false) as $feed_transliteration_enabled) {
+    if (!$feed_transliteration_enabled) {
+        remove_filter('sanitize_title', $feed_transliterate, 99);
+    }
+    $_GET = array('hs_tags' => 'комбо');
+    $feed_combo = do_shortcode('[hs_decks deck="16"]');
+    hs_integration_assert(
+        strpos($feed_combo, 'data-deck-id="' . $feed_deck_ids[3] . '"') !== false
+            && strpos($feed_combo, 'data-tag="kombo" aria-pressed="true"') !== false
+            && strpos($feed_combo, 'id="hs-tags-value" value="kombo"') !== false,
+        'Cyrillic links to a Latin slug must preserve the active style and the next request'
+    );
+}
+$_GET = array();
 wp_delete_post($auto_deck_id, true);
 hs_integration_assert(
     (bool) preg_match('#<div class="hs-active-filters" id="hs-active-filters" role="group" aria-label="Выбранные фильтры" hidden></div>#', $feed_html),
