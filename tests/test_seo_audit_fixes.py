@@ -4,6 +4,7 @@ import sys
 import tempfile
 import subprocess
 import unittest
+import xml.etree.ElementTree as ET
 
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -20,8 +21,41 @@ class SeoAuditFixesTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("PASS", result.stdout)
 
+    def test_virtual_class_sitemap_only_on_public_primary(self):
+        path = "/sitemap-deck-classes.xml"
+        site = "https://hs-manacost.ru"
+        directive = f"Sitemap: {site}{path}"
+        for host, public, environment, uri, advertised, served in (
+            (site, "1", "production", path + "?v=1", True, True),
+            (site, "1", "production", path + ".bak", True, False),
+            (site, "0", "production", path, False, False),
+            (site, "1", "staging", path, False, False),
+            ("https://test.hs-manacost.ru", "1", "production", path, False, False),
+            ("https://hs-manacost.com", "1", "production", path, False, False),
+        ):
+            with self.subTest(host=host, public=public, environment=environment, uri=uri):
+                result = subprocess.run(
+                    ["php", "tests/fixtures/seo-audit.php", "sitemap", host, public, environment, uri],
+                    cwd=REPO_ROOT, capture_output=True, text=True, timeout=10,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+                self.assertIn(f"Sitemap: {site}/sitemap.xml", result.stderr)
+                self.assertEqual(result.stderr.splitlines().count(directive), int(advertised))
+                if not served:
+                    self.assertEqual(result.stdout, "")
+                    continue
+                root = ET.fromstring(result.stdout)
+                ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+                self.assertEqual(root.tag, ns + "urlset")
+                classes = ("death-knight oxotnik-na-demonov druid oxotnik mag paladin "
+                           "zhrec razbojnik shaman chernoknizhnik voin").split()
+                self.assertCountEqual(
+                    [entry.findtext(ns + "loc") for entry in root.findall(ns + "url")],
+                    [f"{site}/hearthstone-top-decks/{slug}/" for slug in classes],
+                )
+
     def test_public_feed_and_archive_markup(self):
-        for case in ["feed", "newspaper", "composer", "composer-class", "composer-title", "archives", "picks"]:
+        for case in ["feed", "newspaper", "composer", "composer-class", "composer-title", "archives", "picks", "attachments"]:
             with self.subTest(case=case):
                 result = subprocess.run(
                     ["php", "tests/fixtures/seo-recovery.php", case], cwd=REPO_ROOT,

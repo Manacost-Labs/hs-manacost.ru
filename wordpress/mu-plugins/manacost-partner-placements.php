@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Owns the direct Playerok and Sirus placements on public Manacost pages.
  *
- * @phpstan-type PartnerItem array{name: string, link: string, href: string, src: string, alt: string, label: string, id: int}
+ * @phpstan-type PartnerItem array{name: string, link: string, href: string, src: string, webp?: string, alt: string, label: string, id: int}
  */
 final class Manacost_Partner_Placements {
 	private const PLAYEROK_URL    = 'https://bit.ly/hsmanacostru1811';
@@ -353,6 +353,7 @@ final class Manacost_Partner_Placements {
 			'link'  => is_string( $item['link'] ?? null ) ? $item['link'] : '',
 			'href'  => $item['href'],
 			'src'   => $item['src'],
+			'webp'  => is_string( $item['webp'] ?? null ) ? $item['webp'] : '',
 			'alt'   => is_string( $item['alt'] ?? null ) ? $item['alt'] : '',
 			'label' => is_string( $item['label'] ?? null ) ? $item['label'] : '',
 			'id'    => is_int( $item['id'] ?? null ) ? $item['id'] : 0,
@@ -368,9 +369,13 @@ final class Manacost_Partner_Placements {
 	 */
 	private static function slide_markup( array $slide, bool $first ): string {
 		$high_priority = $first && ( ! function_exists( 'is_singular' ) || ! is_singular() );
+		$image         = '<img src="' . esc_url( $slide['src'] ) . '" width="729" height="90" alt="' . esc_attr( $slide['alt'] ) . '" decoding="async" loading="eager"' . ( $high_priority ? ' fetchpriority="high"' : '' ) . ' data-no-lazy="1">';
+		if ( ! empty( $slide['webp'] ) ) {
+			$image = '<picture><source media="(max-width: 767px)" type="image/webp" srcset="' . esc_url( $slide['webp'] ) . '">' . $image . '</picture>';
+		}
 		return '<a class="site-partnership__item" href="' . esc_url( $slide['href'] ) . '" target="_blank" rel="sponsored noopener noreferrer" aria-label="' . esc_attr( $slide['name'] . ' — партнёр Manacost' ) . '"' . self::tracking( $slide ) . '>'
 			. '<span class="site-partnership__fallback">' . esc_html( $slide['name'] ) . '</span>'
-			. '<img src="' . esc_url( $slide['src'] ) . '" width="729" height="90" alt="' . esc_attr( $slide['alt'] ) . '" decoding="async" loading="eager"' . ( $high_priority ? ' fetchpriority="high"' : '' ) . ' data-no-lazy="1">'
+			. $image
 			. ( '' !== $slide['label'] ? '<span class="site-partnership__erid">' . esc_html( $slide['label'] ) . '</span>' : '' )
 			. '</a>';
 	}

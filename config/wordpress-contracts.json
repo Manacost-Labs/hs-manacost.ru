@@ -186,7 +186,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-feed.php",
-        "line": 308
+        "line": 306
       },
       {
         "name": "_deck_code",
@@ -774,7 +774,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-feed.php",
-        "line": 306
+        "line": 310
       },
       {
         "name": "_hide_from_feed",
@@ -921,7 +921,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-feed.php",
-        "line": 307
+        "line": 311
       },
       {
         "name": "_hs_deck_archived",
@@ -2261,6 +2261,13 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-timewarp/seo.php",
         "line": 453
+      },
+      {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-decks-sitemap.php",
+        "line": 26
       },
       {
         "name": "cloudflare_api_email",
@@ -4157,7 +4164,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/partners.php",
-        "line": 190
+        "line": 225
       },
       {
         "name": "td_011",
@@ -4396,6 +4403,13 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-roles/table.php",
         "line": 138
+      },
+      {
+        "name": "wp_attachment_pages_enabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-attachments.php",
+        "line": 22
       },
       {
         "name": "wp_rocket_settings",
