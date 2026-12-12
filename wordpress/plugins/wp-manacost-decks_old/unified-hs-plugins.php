@@ -53,6 +53,7 @@ require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-hearthpulse-archetypes.php
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-twitch-directory.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-auto-tags.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-archetype-translations.php';
+require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-unified-hs-hsreplay-titles.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-english-title-monitor.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-ad-tracker.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-deck-feed-index.php';
@@ -76,6 +77,7 @@ Unified_HS_Hearthpulse_Archetypes::init();
 Unified_HS_Twitch_Directory::init();
 Unified_HS_Auto_Tags::init();
 Unified_HS_Archetype_Translations::init();
+Unified_HS_HSReplay_Titles::init();
 Unified_HS_English_Title_Monitor::init();
 Unified_HS_Ad_Tracker::init();
 Unified_HS_Deck_Feed_Index::init();

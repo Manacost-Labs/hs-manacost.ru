@@ -1,0 +1,21 @@
+{
+  "name": "hsreplay-deck-titles",
+  "owner": "wp-manacost-decks_old",
+  "purpose": "Identify new HSReplay decks from their decoded cards and use the existing Russian archetype dictionary.",
+  "direction": "outbound",
+  "endpoints": {
+    "builds": "https://api.kolodahearthstone.com/v1/hsguru/archetypes",
+    "existing_dictionary": "https://api.kolodahearthstone.com/translate/archetype/dictionary"
+  },
+  "authentication": "Public GET via Manacost_Koloda_API on the dictionary cron. Existing authenticated REST creation routes keep their permissions.",
+  "data_classes": ["public reference deck codes", "public archetype names", "format and pagination"],
+  "timeout_seconds": 5,
+  "retry": {"max_attempts": 1, "backoff": "Wait for the next hourly refresh, respecting shared 429 and per-URL cooldowns."},
+  "idempotency": "Replace each format only after a complete snapshot. Only the creation of a new post can assign a title. Duplicate and stats-only updates preserve edits.",
+  "rate_limit": "Hourly cooldown. Up to five 100-row pages per format for Standard and Wild. The client caps responses at 2 MB.",
+  "observability": {"hooks": ["unified_hs_hsreplay_catalog_result", "manacost_koloda_api_result"], "fields": "Format and number of refreshed groups, zero on failure. Shared client reports request errors."},
+  "degradation": "Keep the last complete catalog per format for up to 48 hours. Missing translations, invalid codes and ambiguous matches retain the incoming title for the usual translation flow. Only exact matches can override another known archetype.",
+  "disable_switch": {"filter": "unified_hs_hsreplay_titles_enabled", "disabled_value": false, "owner": "site operator", "effect": "Skip catalog refresh and recognition."},
+  "privacy": "Imported codes, titles, URLs, credentials and reader data stay local during recognition.",
+  "rollback": "Revert the plugin change through the release pipeline. Existing titles remain unchanged by rollback."
+}

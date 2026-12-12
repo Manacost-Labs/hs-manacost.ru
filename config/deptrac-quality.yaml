@@ -27,11 +27,18 @@ deptrac:
           must_not:
             - type: directory
               value: wordpress/plugins/hs-tooltip/includes/koloda\.php
+            - type: directory
+              value: wordpress/plugins/wp-manacost-decks_old/includes/class-unified-hs-hsreplay-titles\.php$
     # This adapter consumes the shared public-data client and legacy tooltip helpers.
     - name: TooltipKolodaAdapter
       collectors:
         - type: directory
           value: wordpress/plugins/hs-tooltip/includes/koloda\.php
+    # Only the HSReplay catalog adapter uses the shared client from the decks plugin.
+    - name: HSReplayKolodaAdapter
+      collectors:
+        - type: directory
+          value: wordpress/plugins/wp-manacost-decks_old/includes/class-unified-hs-hsreplay-titles\.php$
     - name: VendorThemes
       collectors:
         - type: directory
@@ -39,6 +46,7 @@ deptrac:
   ruleset:
     FirstParty: []
     NewspaperAdapters: [VendorPlugins, VendorThemes]
-    VendorPlugins: [VendorPlugins, VendorThemes]
+    VendorPlugins: [VendorPlugins, VendorThemes, HSReplayKolodaAdapter]
     TooltipKolodaAdapter: [FirstParty, VendorPlugins]
+    HSReplayKolodaAdapter: [FirstParty, VendorPlugins]
     VendorThemes: [VendorThemes, VendorPlugins]

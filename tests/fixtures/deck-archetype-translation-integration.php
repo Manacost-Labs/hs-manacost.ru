@@ -574,6 +574,179 @@ hs_integration_assert(
 );
 $at_http['mode'] = 'ok';
 
+// Deckview creates the post through core REST, then sends a separate statistics update.
+// A repeated edit or the second request must not replace a title chosen by an editor.
+Unified_HS_Capabilities::add_caps_to_administrator();
+wp_get_current_user()->get_role_caps();
+if (!isset(rest_get_server()->get_routes()['/wp/v2/hs_deck'])) {
+    get_post_type_object('hs_deck')->get_rest_controller()->register_routes();
+}
+if (!isset(rest_get_server()->get_routes()['/manacost/v1/decks'])) {
+    Unified_HS_REST_Controller::register_routes();
+}
+$at_request = static function ($path, $payload) {
+    $request = new WP_REST_Request('POST', $path);
+    $request->set_header('Content-Type', 'application/json');
+    $request->set_body(wp_json_encode($payload));
+    return rest_do_request($request);
+};
+// Rogue, 2 singles and 14 pairs. Different ordering and a hero skin describe the same cards.
+$at_code = static function ($singles, $hero = "\xa2\x07", $format = 2, $first_pair = 3) {
+    return base64_encode("\0\1" . chr($format) . "\1" . $hero . "\2" . $singles . "\x0e"
+        . chr($first_pair) . implode('', array_map('chr', range(4, 16))) . "\0\0");
+};
+$at_sample = $at_code("\1\2");
+$at_renamed = $at_code("\2\1", "\x83\xba\2"); // DBF 40195, another Rogue.
+$at_source_url = 'https://hsreplay.net/decks/example/';
+$at_catalog = array(
+    array('archetype' => 'Mill Rogue', 'format' => 'standard', 'decks' => array(array('deck_code' => $at_sample))),
+);
+$at_catalog_error = false;
+$at_catalog_requests = array();
+$at_get_catalog = static function ($pre, $args, $url) use (&$at_catalog, &$at_catalog_error, &$at_catalog_requests, $at_code) {
+    if (wp_parse_url($url, PHP_URL_PATH) !== '/v1/hsguru/archetypes') {
+        return $pre;
+    }
+    parse_str(wp_parse_url($url, PHP_URL_QUERY), $query);
+    $at_catalog_requests[] = $url;
+    $rows = $query['format'] === 'standard' ? $at_catalog : array(
+        array('archetype' => 'Burn Rogue', 'format' => 'wild', 'decks' => array(array('deck_code' => $at_code("\1\2", "\xa2\x07", 1)))),
+    );
+    return array(
+        'headers' => array('content-type' => 'application/json'),
+        'response' => array('code' => 200, 'message' => 'OK'),
+        'body' => wp_json_encode(array(
+            'meta' => array('count' => count($rows), 'stale' => $at_catalog_error, 'source_id' => 'hsguru_meta_matrix'),
+            'data' => $rows,
+        )),
+    );
+};
+add_filter('pre_http_request', $at_get_catalog, 10, 3);
+$at_resolve = static function ($code) use ($at_source_url) {
+    return Unified_HS_HSReplay_Titles::resolve('Исходное', $at_source_url, $code);
+};
+hs_integration_assert($at_resolve($at_sample) === 'Исходное' && !$at_catalog_requests, 'cold import must not fetch the catalog');
+do_action(Unified_HS_Archetype_Translations::CRON_HOOK);
+$at_clear_catalog_cache = static function () use (&$at_catalog_requests) {
+    foreach (array_unique($at_catalog_requests) as $url) {
+        delete_transient('hs_koloda_' . hash('sha256', $url));
+    }
+};
+$at_clear_catalog_cache();
+Unified_HS_HSReplay_Titles::refresh();
+hs_integration_assert(count($at_catalog_requests) === 2, 'catalog refresh ignored the hourly cooldown');
+$at_payload = array(
+    'title' => 'Разбойник на монетках',
+    'status' => 'publish',
+    'meta' => array('_deck_source_url' => $at_source_url, '_deck_code' => $at_renamed),
+);
+$at_created = $at_request('/wp/v2/hs_deck', $at_payload);
+hs_integration_assert($at_created->get_status() === 201, 'the Deckview REST payload was rejected: ' . $at_created->get_status());
+$at_id = $at_created->get_data()['id'];
+$at_cleanup_posts[] = $at_id;
+hs_integration_assert(get_post_field('post_title', $at_id) === 'Милл Разбойник', 'HSReplay title was not determined from decoded cards before insert');
+hs_integration_assert(
+    get_post_meta($at_id, '_hs_english_title_source', true) === 'Mill Rogue'
+        && get_post_meta($at_id, '_hs_english_title_auto', true) === 'Милл Разбойник'
+        && has_term('Милл Разбойник', 'deck_archetype', $at_id),
+    'HSReplay import did not preserve the source, automatic label and archetype'
+);
+$at_payload['title'] = 'Правка редактора';
+hs_integration_assert($at_request('/wp/v2/hs_deck/' . $at_id, $at_payload)->get_status() === 200, 'REST edit failed');
+$at_meta = array('source_url' => $at_source_url, 'deck_code' => $at_renamed, 'wins' => 12, 'losses' => 5, 'hide_from_feed' => '0');
+$at_updated = $at_request('/manacost/v1/deck-meta/' . $at_id, $at_meta);
+hs_integration_assert(
+    $at_updated->get_status() === 200 && get_post_field('post_title', $at_id) === 'Правка редактора'
+        && get_post_meta($at_id, '_deck_code', true) === $at_renamed && get_post_meta($at_id, '_deck_wins', true) === '12',
+    'second import step lost the code or overwrote an editorial title'
+);
+Unified_HS_Ingest_Logs::install();
+$at_meta['title'] = 'Исходное';
+$at_meta['dedupe_by_deck_code'] = true;
+$at_duplicate = $at_request('/manacost/v1/decks', $at_meta);
+hs_integration_assert(
+    $at_duplicate->get_status() === 200 && $at_duplicate->get_data()['post_id'] === $at_id
+        && get_post_field('post_title', $at_id) === 'Правка редактора',
+    'deduplication must preserve an editorial title'
+);
+$at_meta['deck_code'] = $at_code("\1\x11");
+$at_single = $at_request('/manacost/v1/decks', $at_meta);
+hs_integration_assert($at_single->get_status() === 201, 'one-step import failed');
+$at_single_id = $at_single->get_data()['post_id'];
+$at_cleanup_posts[] = $at_single_id;
+hs_integration_assert(get_post_field('post_title', $at_single_id) === 'Милл Разбойник', 'missed a one-card variant');
+foreach (array('https://hsguru.com/decks/1', 'https://hsreplay.net.example.org/decks/1', 'https://hsreplay.net@other.test/decks/1') as $at_url) {
+    hs_integration_assert(Unified_HS_HSReplay_Titles::resolve('Исходное', $at_url, $at_sample) === 'Исходное', 'another source was renamed');
+}
+$at_binary = substr(base64_decode($at_sample), 0, -1);
+foreach (array(
+    'corrupt code' => '!!!',
+    'truncated main list' => base64_encode(substr($at_binary, 0, -1)),
+    'truncated sideboard' => base64_encode($at_binary . "\1\1\x11"),
+    'different sideboard' => base64_encode($at_binary . "\1\1\x11\1\0\0"),
+    'trailing data' => base64_encode($at_binary . "\0\1"),
+    'different class' => $at_code("\1\2", "\7"),
+    'different format and missing translation' => $at_code("\1\2", "\xa2\x07", 1),
+    'four replacements' => $at_code("\x12\x13", "\xa2\x07", 2, 17),
+) as $at_case => $at_invalid) {
+    hs_integration_assert($at_resolve($at_invalid) === 'Исходное', 'unexpected HSReplay match for ' . $at_case);
+}
+add_filter('unified_hs_hsreplay_titles_enabled', '__return_false');
+hs_integration_assert($at_resolve($at_sample) === 'Исходное', 'HSReplay kill switch ignored');
+remove_filter('unified_hs_hsreplay_titles_enabled', '__return_false');
+hs_integration_assert(count($at_catalog_requests) === 2, 'title recognition made an HTTP request');
+
+$at_refresh_catalog = static function () use ($at_clear_catalog_cache) {
+    $at_clear_catalog_cache();
+    delete_transient(Unified_HS_HSReplay_Titles::COOLDOWN);
+    Unified_HS_HSReplay_Titles::refresh();
+};
+$at_catalog[] = array('archetype' => 'Hooktusk Rogue', 'format' => 'standard', 'decks' => array(array('deck_code' => $at_sample)));
+$at_catalog_error = true;
+$at_refresh_catalog();
+hs_integration_assert($at_resolve($at_sample) === 'Mill Rogue', 'stale catalog replaced the good copy');
+$at_catalog_error = false;
+$at_catalog[0]['deck_count'] = 2;
+$at_refresh_catalog();
+hs_integration_assert($at_resolve($at_sample) === 'Mill Rogue', 'a partial reference list displaced the last complete catalog');
+$at_catalog[0]['deck_count'] = 1;
+$at_refresh_catalog();
+hs_integration_assert($at_resolve($at_sample) === 'Исходное', 'equal matches must not pick an arbitrary archetype');
+$at_catalog[1]['decks'][0]['deck_code'] = 'broken';
+$at_refresh_catalog();
+hs_integration_assert($at_resolve($at_sample) === 'Исходное', 'invalid reference removed a competing archetype');
+$at_catalog[1]['decks'][0]['deck_code'] = $at_code("\x11\x12");
+$at_refresh_catalog();
+hs_integration_assert($at_resolve($at_code("\1\x13")) === 'Исходное', 'a one-card lead was treated as conclusive');
+hs_integration_assert($at_resolve($at_sample) === 'Mill Rogue', 'valid catalog did not recover');
+$at_catalog[1]['decks'][0]['deck_code'] = $at_code("\x12\x13", "\xa2\x07", 2, 17);
+$at_refresh_catalog();
+foreach (array('Hooktusk Rogue', 'Крюкозуб Разбойник') as $at_known) {
+    hs_integration_assert(
+        Unified_HS_HSReplay_Titles::resolve($at_known, $at_source_url, $at_code("\1\x11")) === $at_known
+            && Unified_HS_HSReplay_Titles::resolve($at_known, $at_source_url, $at_sample) === 'Mill Rogue',
+        'only an exact match may replace the name of a competing archetype'
+    );
+}
+$at_dh = "\xe6\xb9\3"; // DBF 56550.
+$at_catalog[] = array('archetype' => 'Raza DH', 'format' => 'standard', 'decks' => array(array('deck_code' => $at_code("\1\2", $at_dh))));
+$at_catalog[] = array('archetype' => "C'Thun DH", 'format' => 'standard', 'decks' => array(array('deck_code' => $at_code("\x12\x13", $at_dh, 2, 17))));
+$at_refresh_catalog();
+$at_alias = "C'Thun Demon Hunter";
+hs_integration_assert(
+    $at_resolve($at_code("\1\x11", $at_dh)) === 'Raza DH'
+        && Unified_HS_HSReplay_Titles::resolve($at_alias, $at_source_url, $at_code("\1\x11", $at_dh)) === $at_alias,
+    'a variant displaced the long form of a recognized DH alias'
+);
+$at_cached_catalog = get_option(Unified_HS_HSReplay_Titles::OPTION);
+$at_cached_catalog['standard']['time'] -= 3 * DAY_IN_SECONDS;
+update_option(Unified_HS_HSReplay_Titles::OPTION, $at_cached_catalog, false);
+hs_integration_assert($at_resolve($at_sample) === 'Исходное', 'expired catalog was used');
+remove_filter('pre_http_request', $at_get_catalog, 10);
+$at_clear_catalog_cache();
+delete_transient(Unified_HS_HSReplay_Titles::COOLDOWN);
+delete_option(Unified_HS_HSReplay_Titles::OPTION);
+
 // Dictionary update action marks graphs cache stale so next request sees revision 9 immediately.
 $at_http['table_map']['Holy Paladin'] = 'Светлый Паладин';
 $at_http['revision'] = 9;

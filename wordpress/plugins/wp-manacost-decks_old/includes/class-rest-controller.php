@@ -171,6 +171,7 @@ class Unified_HS_REST_Controller {
             }
         }
 
+        $title = Unified_HS_HSReplay_Titles::resolve($title, $body['source_url'] ?? '', $deck_code);
         $post_id = wp_insert_post(array(
             'post_type' => 'hs_deck',
             'post_status' => $status,
