@@ -76,12 +76,12 @@ class HS_Decks_Manager {
     // Игры и винрейт с карточки для сортировки и фильтров ленты; заполняет Unified_HS_Deck_Feed_Index.
     const FEED_SORT_GAMES_META = '_hs_deck_sort_games';
     const FEED_SORT_WINRATE_META = '_hs_deck_sort_winrate';
-    // Меньше игр — колода не попадает в ленту. deckview публикует колоды стримеров
-    // начиная с 16 игр (HSGURU_MIN_GAMES=15, «больше 15»): маленькая выборка допустима,
-    // иначе новых колод почти не будет, поэтому лента не должна прятать такие колоды.
-    const FEED_MIN_GAMES = 16;
-    /** Меняется вместе с разметкой карточки: новый номер сбрасывает кэш HTML ленты один раз. */
-    const FEED_MARKUP_VERSION = '2026-12-06.deck-added-time';
+    // Минимум игр в ленте включительно. Deckview сравнивает число игр со строгой
+    // нижней границей HSGURU_MIN_GAMES (по умолчанию > 9 для рейтинговых колод).
+    // Колоды без статистики остаются в ленте.
+    const FEED_MIN_GAMES = 10;
+    /** Смена версии однократно обновляет кэш HTML при изменении разметки или отбора колод. */
+    const FEED_MARKUP_VERSION = '2026-12-12.min-games-10';
     const LIST_VIEW_STORAGE_KEY = 'hs-decks-view';
 
     public function __construct() {
