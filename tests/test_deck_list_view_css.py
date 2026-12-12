@@ -55,6 +55,12 @@ class DeckListViewCssTest(unittest.TestCase):
         sideboard = declarations(self.decks[".deck-card .deck-list-sideboard .deck-list-card-face"])
         self.assertEqual(sideboard["--deck-list-size"], "30px")
 
+    def test_feed_promo_keeps_card_size_in_list_view(self):
+        # The list view is one full-width column; the portrait promo must not fill it.
+        promo = declarations(self.decks[".hs-decks-container-server.hs-view-list .hs-decks-ad-card"])
+        self.assertEqual(promo["width"], "min(100%, 360px)")
+        self.assertEqual(promo["justify-self"], "center")
+
     def test_badge_paints_above_rarity_ring(self):
         art = declarations(self.decks[".deck-card .deck-list-card-art"])
         ring = declarations(self.decks[".deck-card .deck-list-card-art::before"])
