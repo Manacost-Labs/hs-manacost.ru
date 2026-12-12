@@ -586,6 +586,95 @@ hs_integration_assert(
 );
 hs_parses_graphs_invalidate_archetype_cache(true);
 
+// A reviewed deck code, not the incoming label, identifies the archetype.
+require_once __DIR__ . '/repair-deck-titles.php';
+// The integration fixture loads the plugin directly, without its activation hook.
+Unified_HS_Capabilities::add_caps_to_administrator();
+wp_get_current_user()->get_role_caps();
+$at_import = $at_new_deck('Разбойник на монетках');
+$at_code = 'AAECAaIHBoaoB4eoB4ioB4jZB4XrB5n3Bwz3nwTO/ga+hwfBlwfXlwftrAe0wQeN2gfP4AeAgwi4iwinkggAAA==';
+update_post_meta($at_import, '_deck_source_url', 'https://hsreplay.net/decks/example/');
+update_post_meta($at_import, '_deck_code', $at_code);
+$at_slug = get_post_field('post_name', $at_import);
+$at_plan = array(
+    'site' => home_url(),
+    'at' => '2026-01-01 10:00:00',
+    'rows' => array(array(
+        'id' => $at_import,
+        'host' => 'hsreplay.net',
+        'sha256' => hash('sha256', $at_code),
+        'before' => array('Разбойник на монетках', null, null, null, null),
+        'en' => 'Mill Rogue',
+        'ru' => 'Милл Разбойник',
+    )),
+);
+$at_reject = static function (array $plan, string $mode = 'apply') {
+    try {
+        HS_Deck_Title_Repair::run($plan, $mode);
+    } catch (RuntimeException $error) {
+        return;
+    }
+    throw new RuntimeException('Unsafe deck title change was accepted');
+};
+$at_operator = get_current_user_id();
+update_post_meta($at_import, '_hide_from_feed', '1');
+$at_reject($at_plan);
+update_post_meta($at_import, '_hide_from_feed', '0');
+wp_set_current_user(0);
+$at_reject($at_plan);
+wp_set_current_user($at_operator);
+hs_integration_assert(HS_Deck_Title_Repair::run($at_plan) === array($at_import), 'dry run missed a fallback title');
+hs_integration_assert(get_post_field('post_title', $at_import) === 'Разбойник на монетках', 'dry run wrote a title');
+foreach (array('sha256' => str_repeat('0', 64), 'ru' => 'Не из словаря', 'host' => 'example.org') as $at_key => $at_bad) {
+    $at_invalid = $at_plan;
+    $at_invalid['rows'][0][$at_key] = $at_bad;
+    $at_reject($at_invalid);
+}
+$at_partial = $at_plan;
+$at_partial['rows'][] = array_merge($at_plan['rows'][0], array('id' => $at_egg));
+$at_reject($at_partial);
+clean_post_cache($at_import);
+hs_integration_assert(get_post_field('post_title', $at_import) === 'Разбойник на монетках', 'partial batch escaped rollback');
+hs_integration_assert(HS_Deck_Title_Repair::run($at_plan, 'apply') === array($at_import), 'title was not repaired');
+hs_integration_assert(
+    get_post_field('post_title', $at_import) === 'Милл Разбойник'
+        && get_post_field('post_name', $at_import) === $at_slug
+        && get_post_meta($at_import, '_deck_code', true) === $at_code
+        && get_post_meta($at_import, '_hs_english_title_source', true) === 'Mill Rogue'
+        && get_post_meta($at_import, '_hs_english_title_auto', true) === 'Милл Разбойник',
+    'repair must preserve the deck and bind the translated title to the corrected source'
+);
+hs_integration_assert(HS_Deck_Title_Repair::run($at_plan, 'apply') === array(), 'repair was not idempotent');
+hs_integration_assert(HS_Deck_Title_Repair::run($at_plan, 'rollback') === array($at_import), 'rollback missed the deck');
+hs_integration_assert(
+    get_post_field('post_title', $at_import) === 'Разбойник на монетках'
+        && !metadata_exists('post', $at_import, '_hs_english_title_source'),
+    'rollback did not restore the title and absent metadata'
+);
+HS_Deck_Title_Repair::run($at_plan, 'apply');
+wp_update_post(array('ID' => $at_import, 'post_title' => 'Правка редактора'));
+$at_reject($at_plan, 'rollback');
+$at_reject($at_plan);
+hs_integration_assert(get_post_field('post_title', $at_import) === 'Правка редактора', 'editorial edit overwritten');
+
+// Older imports have a translation timestamp but no auto label. Only a
+// title that still matches its single archetype can be repaired.
+$at_legacy = $at_new_deck('Разбойник на монетках');
+update_post_meta($at_legacy, '_hide_from_feed', '0');
+update_post_meta($at_legacy, '_deck_source_url', 'https://hsreplay.net/decks/legacy/');
+update_post_meta($at_legacy, '_deck_code', $at_code);
+update_post_meta($at_legacy, '_hs_english_title_source', 'Coin Rogue');
+update_post_meta($at_legacy, '_hs_english_title_status', 'resolved');
+update_post_meta($at_legacy, '_hs_english_title_translated_at', '2025-12-01 11:00:00');
+$at_plan['rows'][0]['id'] = $at_legacy;
+$at_plan['rows'][0]['before'] = array('Разбойник на монетках', 'Coin Rogue', null, 'resolved', '2025-12-01 11:00:00');
+hs_integration_assert(HS_Deck_Title_Repair::run($at_plan, 'apply') === array($at_legacy), 'legacy title ignored');
+hs_integration_assert(HS_Deck_Title_Repair::run($at_plan, 'rollback') === array($at_legacy), 'legacy rollback failed');
+hs_integration_assert(get_post_meta($at_legacy, '_hs_english_title_source', true) === 'Coin Rogue', 'legacy source not restored');
+wp_update_post(array('ID' => $at_legacy, 'post_title' => 'Особый вариант Разбойника'));
+$at_plan['rows'][0]['before'][0] = 'Особый вариант Разбойника';
+$at_reject($at_plan);
+
 // --- Cleanup ------------------------------------------------------------------------------
 remove_filter('pre_http_request', $at_stub, 10);
 foreach ($at_cleanup_posts as $at_post_id) {
