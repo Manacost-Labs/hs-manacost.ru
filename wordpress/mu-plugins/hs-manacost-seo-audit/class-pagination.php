@@ -43,11 +43,22 @@ final class HS_Manacost_SEO_Pagination {
 		if ( ! is_numeric( $limit ) || (int) $limit < 1 ) {
 			return;
 		}
+		// The status count is an upper bound. Public listings also exclude link-only posts.
 		$count = (int) ( wp_count_posts()->publish ?? 0 );
-		if ( $count < 1 ) {
-			return;
+		$posts = array();
+		if ( $page <= ceil( $count / (int) $limit ) ) {
+			$posts = get_posts(
+				array(
+					'post_type'        => 'post',
+					'post_status'      => 'publish',
+					'fields'           => 'ids',
+					'numberposts'      => 1,
+					'offset'           => ( $page - 1 ) * (int) $limit,
+					'suppress_filters' => false,
+				)
+			);
 		}
-		if ( $page > ceil( $count / (int) $limit ) ) {
+		if ( array() === $posts ) {
 			HS_Manacost_SEO_Audit::not_found();
 			return;
 		}

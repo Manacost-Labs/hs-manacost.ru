@@ -35,7 +35,14 @@ function esc_attr($s) { return htmlspecialchars($s); }
 function esc_html($s) { return htmlspecialchars($s); }
 function wp_date($format, $time) { return gmdate($format, $time); }
 function apply_filters($name, $value) { return $GLOBALS['values'][$name] ?? $value; }
-function get_posts($args) { check(count($args['post__in']) <= 3 && $args['post_status'] === 'publish', 'bounded published query'); return $GLOBALS['decks']; }
+function get_posts($args) {
+	if ('pagination' === $GLOBALS['argv'][1]) {
+		check('ids' === $args['fields'] && $args['numberposts'] === 1 && !$args['suppress_filters'] && 'publish' === $args['post_status'], 'filtered ID lookup');
+		return $args['offset'] < $GLOBALS['listed'] ? [42] : [];
+	}
+	check(count($args['post__in']) <= 3 && $args['post_status'] === 'publish', 'bounded published query');
+	return $GLOBALS['decks'];
+}
 function wp_html_split($s) { return preg_split('~(<[^>]+>)~', $s, -1, PREG_SPLIT_DELIM_CAPTURE); }
 function get_the_title($p) { return $p->post_title; }
 function get_permalink($p) { return home_url($p->post_name ? '/' . $p->post_name . '/' : '/deck/' . $p->ID . '/'); }
@@ -46,7 +53,7 @@ if ('pagination' === $argv[1]) {
 	function is_page_template($name) { return 'page-pagebuilder-latest.php' === $name; }
 	function is_user_logged_in() { return false; }
 	function get_option($key) { return 'posts_per_page' === $key ? '15' : false; }
-	function wp_count_posts() { return (object)['publish'=>8318]; }
+	function wp_count_posts() { return (object)['publish'=>$GLOBALS['published']]; }
 	function status_header($status) { $GLOBALS['status']=$status; }
 	function remove_action($hook,$name) { $GLOBALS['removed'][]=$name; }
 	$post->post_type='page';
@@ -54,6 +61,7 @@ if ('pagination' === $argv[1]) {
 		$post->ID=$id;
 		$post->post_name=basename($slug);
 		$metadata=['td_homepage_loop'=>$limit ? ['limit'=>$limit] : ''];
+		$listed=$published=8318;
 		foreach ([1,2,$last-1,$last,$last+1,9999] as $n) {
 			$registered=[]; $status=null;
 			$wp_query=new class { public $missing=false; public function set_404() { $this->missing=true; } };
@@ -69,6 +77,15 @@ if ('pagination' === $argv[1]) {
 					check(!isset($registered[$name]), 'no canonical override for first/empty page');
 				}
 			}
+		}
+		$listed=($last-1)*(int)($limit ?: 15);
+		$qvars=['paged'=>$last];
+		$_SERVER['REQUEST_URI']="/$slug/page/$last/";
+		foreach ([$listed+1,0] as $published) {
+			$status=null;
+			$registered=[];
+			HS_Manacost_SEO_Pagination::resolve();
+			check(404 === $status && !$registered, 'link-only and empty loops cannot create a last page');
 		}
 		$metadata['td_homepage_loop']=['offset'=>20];
 		$status=null;
