@@ -67,7 +67,15 @@ namespace {
 	}
 
 	function is_admin() {
-		return true;
+		return $GLOBALS['hs_test_admin'] ?? true;
+	}
+
+	function wp_doing_ajax() {
+		return $GLOBALS['hs_test_ajax'] ?? false;
+	}
+
+	function wp_prime_option_caches( $options ) {
+		$GLOBALS['hs_test_primed'][] = $options;
 	}
 
 	function __return_false() {
@@ -133,7 +141,25 @@ namespace {
 	$aioseo = new \AIOSEO\Plugin\Common\Standalone\DetailsColumn();
 	add_action( 'current_screen', [ $aioseo, 'registerColumnHooks' ], 1 );
 
+	// Each sync scheduler still calls get_option at the default init priority.
+	$sync_flags = [ 'hs_arena_legendaries_disabled', 'hs_bg_games_disabled', 'hs_bg_timewarp_disabled', 'hs_bg_video_disabled' ];
+	$GLOBALS['hs_test_primed'] = [];
+	add_action( 'init', static function () use ( $sync_flags ) {
+		$expected = is_admin() && ! wp_doing_ajax() ? [ $sync_flags ] : [];
+		if ( $expected !== $GLOBALS['hs_test_primed'] ) {
+			fwrite( STDERR, "Unexpected sync options primed before scheduling\n" );
+			exit( 1 );
+		}
+	} );
 	require $plugin;
+	run_test_action( 'init' );
+	$GLOBALS['hs_test_primed'] = [];
+	$GLOBALS['hs_test_ajax'] = true;
+	run_test_action( 'init' );
+	$GLOBALS['hs_test_ajax'] = false;
+	$GLOBALS['hs_test_admin'] = false;
+	run_test_action( 'init' );
+	$GLOBALS['hs_test_admin'] = true;
 
 	$rocket_excluded = apply_test_filters( 'rocket_insights_excluded_post_type', false, 'post' );
 	run_test_action( 'current_screen', (object) [ 'base' => 'edit', 'post_type' => 'post' ] );

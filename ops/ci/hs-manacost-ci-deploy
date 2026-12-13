@@ -54,12 +54,18 @@ case "$environment" in
   *) echo 'Unknown deployment environment.' >&2; exit 2 ;;
 esac
 
-if [[ "$(git -C "$workspace_real" rev-parse HEAD)" != "$commit_sha" ]]; then
+checkout_git() {
+  runuser -u "$runner_user" -- /usr/bin/git -C "$workspace_real" "$@"
+}
+
+checkout_head="$(checkout_git rev-parse HEAD)"
+if [[ "$checkout_head" != "$commit_sha" ]]; then
   echo 'Checked-out commit does not match the requested deployment SHA.' >&2
   exit 1
 fi
 
-if [[ -n "$(git -C "$workspace_real" status --porcelain)" ]]; then
+checkout_status="$(checkout_git status --porcelain)"
+if [[ -n "$checkout_status" ]]; then
   echo 'Deployment workspace must be clean.' >&2
   exit 1
 fi
@@ -94,7 +100,7 @@ hs_tooltip_runtime_files=(
 )
 
 if [[ "$code_owner" == root ]]; then
-  untracked="$(git -C "$workspace_real" ls-files --others -- wordpress public)"
+  untracked="$(checkout_git ls-files --others -- wordpress public)"
   if [[ -n "$untracked" ]]; then
     echo 'Refusing untracked or ignored production payload files.' >&2
     exit 1
@@ -152,6 +158,22 @@ fi
 if [[ "$environment" == staging && ! -f "$workspace_real/ops/ci/warm-staging-minified-assets.php" ]]; then
   echo 'Required staging asset warmup script is missing.' >&2
   exit 1
+fi
+
+# The approved installer fixes both the executable and all imported modules.
+# Git supplies only the data pin; no checkout code is executed here as root.
+pin_entry="$(checkout_git ls-tree --name-only "$commit_sha" -- config/wordpress-core-version)"
+if [[ -n "$pin_entry" ]]; then
+  core_pin="$(checkout_git show "$commit_sha:config/wordpress-core-version")"
+  [[ "$core_pin" == '7.1.5' ]] || { echo 'Unreviewed WordPress core pin.' >&2; exit 1; }
+  for core_file in wp_core_release.py wp_core_files.py wp_core_database.py wp_core_object_cache.php; do
+    cmp --silent "$workspace_real/ops/ci/$core_file" "/usr/local/libexec/hs-manacost-core/$core_file" || {
+      echo 'Core release program differs from its operator-installed version.' >&2
+      exit 1
+    }
+  done
+  cmp --silent "$workspace_real/ops/backup/audit-status.sh" /usr/local/libexec/hs-manacost-core/audit-status.sh
+  /usr/bin/python3 -I -B /usr/local/libexec/hs-manacost-core/wp_core_release.py apply "$environment" "$commit_sha" "$core_pin"
 fi
 
 backup_root="/var/backups/hs-manacost-deploy/$environment/$(date -u +%Y%m%dT%H%M%SZ)-$commit_sha"

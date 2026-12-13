@@ -22,6 +22,23 @@ PHP_BINARY = shutil.which("php") or "/usr/bin/php"
 
 
 class SecurityHardeningTest(unittest.TestCase):
+    def test_deploy_reads_checkout_with_runner_privileges(self) -> None:
+        source = CI_DEPLOY.read_text()
+        git_lines = [line.strip() for line in source.splitlines() if 'git -C "$workspace_real"' in line]
+        self.assertEqual(git_lines, ['runuser -u "$runner_user" -- /usr/bin/git -C "$workspace_real" "$@"'])
+        for operation in ("rev-parse HEAD", "status --porcelain", "ls-files --others", "ls-tree --name-only", "show"):
+            self.assertIn("checkout_git " + operation, source)
+
+    def test_deploy_stops_when_checkout_status_cannot_be_read(self) -> None:
+        source = CI_DEPLOY.read_text()
+        first = source.index('checkout_status=')
+        last = source.index('if find ', first)
+        result = subprocess.run(
+            ["bash", "-c", "set -eu\ncheckout_git() { return 73; }\n" + source[first:last]],
+            capture_output=True,
+        )
+        self.assertEqual(result.returncode, 73)
+
     def test_plausible_clean_prop_strips_entity_encoded_script_tags(self) -> None:
         script = f"""
         define('ABSPATH', '/fixture/');

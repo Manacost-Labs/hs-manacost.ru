@@ -24,6 +24,11 @@ async function login(target, user, password) {
   await target.locator('#wp-submit').click();
   await target.waitForURL(/\/wp-admin\//);
 }
+function hasArticleCardBlock() {
+  return window.wp.data.select('core/block-editor').getBlocks().some(block =>
+    block.name === 'core/html' && window.wp.blocks.serialize([block]).includes('hs-article-card')
+  );
+}
 async function editorReady() {
   await page.waitForFunction(() => window.tinymce?.get('content')?.initialized);
 }
@@ -357,7 +362,7 @@ try {
   await blockPage.locator('.hs-ac-choice').first().waitFor();
   await blockPage.locator('.hs-ac-choice').first().click();
   await blockPage.locator('#hs-ac-insert').click();
-  await blockPage.waitForFunction(() => window.wp?.data?.select('core/block-editor')?.getBlocks().some(block => block.name === 'core/html' && block.attributes.content.includes('hs-article-card')));
+  await blockPage.waitForFunction(hasArticleCardBlock);
   await insertComponents(blockPage);
   const blockCanvas = await blockPage.locator('iframe[name="editor-canvas"]').count() ? blockPage.frameLocator('iframe[name="editor-canvas"]') : blockPage;
   await blockCanvas.locator('.hs-v-block-preview .hs-article-component').last().waitFor();
@@ -378,7 +383,7 @@ try {
   assert.equal((blockStored.content.raw.match(/class="hs-article-component /g) || []).length, 10);
   assert.match(blockStored.content.raw, /hs-article-cards--compact/, 'The block save reaches stored post_content');
   await blockPage.reload();
-  await blockPage.waitForFunction(() => window.wp?.data?.select('core/block-editor')?.getBlocks().some(block => block.name === 'core/html' && block.attributes.content.includes('hs-article-card')));
+  await blockPage.waitForFunction(hasArticleCardBlock);
   await blockCanvas.locator('.hs-v-block-preview .hs-article-component').last().waitFor();
   assert.equal(await blockCanvas.locator('.hs-v-block-preview .hs-article-component').count(), 10);
   assert.equal(await blockCanvas.locator('.block-editor-warning').count(), 0, 'Saved static blocks remain valid');
