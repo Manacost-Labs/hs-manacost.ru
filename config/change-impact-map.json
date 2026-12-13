@@ -180,6 +180,16 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_timewarp tests.test_koloda_api -v", "bash ops/integration/bg-timewarp.sh", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-bg-strategies.php", "wordpress/mu-plugins/hs-bg-strategies/**", "tests/test_bg_strategies.py", "tests/bg-strategies/**", "ops/integration/bg-strategies.sh"],
+      "owner": "public-bg-strategies",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "seo", "responsive-ui", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-responsive-experience", "wordpress-typography-layout-system", "wordpress-accessibility", "playwright"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_strategies -v", "bash ops/integration/bg-strategies.sh", "make visual", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-bg-heroes.php", "wordpress/mu-plugins/hs-bg-heroes/**", "tests/test_bg_heroes.py", "tests/fixtures/bg-heroes.php", "tests/fixtures/bg-heroes/**", "tests/bg-heroes/**", "ops/integration/bg-heroes.sh", "docs/runbooks/bg-heroes.md"],
       "owner": "public-bg-heroes-tierlist",
       "classified": true,

@@ -184,6 +184,16 @@ return array(
 					'layout' => 'list',
 					'items'  => array(
 						array(
+							'label' => 'Тир-лист стратегий',
+							'url'   => '/battleground/strategies/',
+							'icon'  => 'chart',
+							'new'   => array(
+								'id'      => 'bg-strategies',
+								'version' => 1,
+								'since'   => '2026-12-14',
+							),
+						),
+						array(
 							'label' => 'Гайды по стратегиям',
 							'url'   => '/category/polya-srazhenij/gajdy-po-strategijam-polej-srazhenij/',
 							'icon'  => 'route',

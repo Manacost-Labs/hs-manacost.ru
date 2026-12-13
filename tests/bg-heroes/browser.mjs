@@ -405,7 +405,17 @@ const sliceHead = await head();
 check(sliceHead.robots.includes('noindex') && sliceHead.robots.includes('follow') && sliceHead.canonical.join() === url, 'Other slices are noindex with the canonical on the default one');
 const missing = await page.goto(`${url}?mmr=all&period=patch`);
 check(missing.status() === 200 && (await page.locator('.hs-bgh-empty').first().textContent()).includes('Для этой выборки статистики пока нет') && await page.locator('.hs-bgh-card').count() === 0, 'Missing slice says so');
-check(await page.locator('.hs-bgh-switch .is-active').count() === 2 && await page.locator('.hs-bgh-related a').count() === 4, 'Switch and related pages are still there');
+check(await page.locator('.hs-bgh-switch .is-active').count() === 2, 'The switch remains available on an empty slice');
+const related = page.locator('.hs-bgh-related');
+assert.deepEqual(await related.locator('a').evaluateAll(links => links.map(link => link.pathname).sort()), [
+	'/battleground/games/',
+	'/battleground/strategies/',
+	'/battleground/timewarp/',
+	'/battleground/video/',
+	'/category/polya-srazhenij/gajdy-geroi-polej-srazhenij/',
+]);
+await related.getByRole('link', { name: 'Тир-лист стратегий' }).click();
+check(await page.locator('#hs-bg-strategies .item:visible').count() > 0, 'Strategies open even when the heroes slice has no data');
 
 // Routing edges.
 const redirect = await context.request.get(`${base}/battleground/heroes?mmr=top20`, { maxRedirects: 0 });

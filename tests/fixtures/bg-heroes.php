@@ -356,6 +356,7 @@ check(str_contains($html, '<img class="hs-cat-head__art" src="https://hs-manacos
 check(1 === preg_match('/<img class="hs-cat-head__art"[^>]* loading="eager" fetchpriority="high"[^>]* data-no-lazy="1">/', $html), 'Banner art is the first image to load');
 check(str_contains($html, '<nav class="hs-cat-head__crumbs" aria-label="Вы здесь">') && str_contains($html, 'href="https://hs-manacost.ru/">Главная</a>') && str_contains($html, 'href="https://hs-manacost.ru/category/polya-srazhenij/">Поля сражений</a>') && str_contains($html, '<span aria-current="page">Герои</span>'), 'Breadcrumbs lead home and to the Battlegrounds category');
 check(str_contains($html, '<ul class="hs-cat-head__stats"><li>Топ-50%, 7 дней</li><li>' . $total . ' героев</li><li>обновлено '), 'Banner states the sample and its size in one line');
+check(str_contains($html, 'href="https://hs-manacost.ru/battleground/strategies/">Тир-лист стратегий</a>'), 'Strategies remain reachable independently of the site header');
 check(str_contains($html, 'href="https://hs-manacost.ru/battleground/timewarp/">Хрономальные карты</a>') && str_contains($html, 'href="https://hs-manacost.ru/battleground/games/">Финальные столы</a>'), 'Other Battlegrounds pages are linked');
 check(!str_contains($html, 'hs-bgh-notice'), 'Fresh premium data needs no note');
 
