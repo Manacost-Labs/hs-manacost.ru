@@ -75,6 +75,12 @@ class TimewebTest(unittest.TestCase):
         for lineage in ("hs-manacost-timeweb", "hs-manacost.com"):
             self.assertIn(f"/etc/letsencrypt/live/{lineage}/fullchain.pem", unit)
             self.assertIn(lineage, refresh)
+        timer_service = (CONF / "refresh.service").read_text()
+        self.assertIn("CREDENTIALS_DIRECTORY", refresh)
+        for zone in ("ru", "com"):
+            self.assertIn(f"LoadCredential={zone}.pem:/run/credentials/manacost-timeweb-relay.service/{zone}.pem",
+                          timer_service)
+        self.assertNotIn(".key:", timer_service)
         self.assertIn("openssl verify", refresh)
         self.assertIn("openssl pkey", refresh)
         self.assertIn("systemctl restart manacost-timeweb-relay", refresh)

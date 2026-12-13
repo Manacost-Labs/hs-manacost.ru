@@ -4,7 +4,7 @@ set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 umask 077
 unit=manacost-timeweb-relay.service
-credentials=/run/credentials/$unit
+credentials=${CREDENTIALS_DIRECTORY:?systemd public certificate snapshots required}
 changed=0
 
 check_pair() {
