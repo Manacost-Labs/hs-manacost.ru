@@ -71,13 +71,25 @@ final class HS_Assemble_Render {
 	}
 
 	/**
-	 * Keep real links to both formats. JavaScript enhances them in place.
+	 * Number of possible middle cards.
+	 *
+	 * @param int $count Pool size.
+	 */
+	private static function count_label( int $count ): string {
+		if ( $count % 100 >= 11 && $count % 100 <= 14 ) {
+			return $count . ' существ';
+		}
+		$last = $count % 10;
+		return $count . ( 1 === $last ? ' существо' : ( $last >= 2 && $last <= 4 ? ' существа' : ' существ' ) );
+	}
+
+	/**
+	 * Show the available Assemble cards first. All links work without JavaScript.
 	 *
 	 * @param string $format Active format.
-	 * @param string $id     Active card.
-	 * @param string $text   Printed ability.
+	 * @param string $date   Date of the local snapshot.
 	 */
-	private static function navigation( string $format, string $id, string $text ): string {
+	private static function navigation( string $format, string $date ): string {
 		$links = '';
 		$lists = '';
 		foreach ( self::FORMATS as $key => $label ) {
@@ -86,25 +98,20 @@ final class HS_Assemble_Render {
 				continue;
 			}
 			$active = $key === $format;
-			$card   = self::selected( $cards, $id );
 			$url    = add_query_arg( 'format', $key, HS_Assemble_Page::url() );
-			$links .= '<a data-format="' . esc_attr( $key ) . '" href="' . esc_url( add_query_arg( 'card', $card, $url ) ) . '"'
+			$links .= '<a data-format="' . esc_attr( $key ) . '" href="' . esc_url( $url ) . '"'
 				. ( $active ? ' aria-current="page"' : '' ) . '>' . esc_html( $label ) . '</a>';
-			$lists .= '<div class="hsa-cards" data-list="' . esc_attr( $key ) . '"' . ( $active ? '' : ' hidden' ) . '>';
+			$lists .= '<div class="hsa-gallery" data-list="' . esc_attr( $key ) . '"' . ( $active ? '' : ' hidden' ) . '>';
 			foreach ( $cards as $ref => $item ) {
 				$art    = self::ART . $ref . '.png';
-				$lists .= '<a data-card="' . esc_attr( $ref ) . '" href="' . esc_url( add_query_arg( 'card', $ref, $url ) ) . '"'
-					. ( $active && $ref === $id ? ' aria-current="page"' : '' ) . '>'
+				$lists .= '<a data-card="' . esc_attr( $ref ) . '" href="' . esc_url( add_query_arg( 'card', $ref, $url ) ) . '">'
 					. '<img src="' . esc_url( $art ) . '" alt="" width="404" height="558" referrerpolicy="no-referrer" loading="lazy">'
-					. '<span><span class="hsa-name">' . esc_html( $item['name'] ) . '</span><small>' . esc_html( HS_Assemble_Data::CLASSES[ $item['class'] ] ) . '</small></span></a>';
+					. '<span class="hsa-name">' . esc_html( $item['name'] ) . '</span><small>' . esc_html( self::count_label( (int) $item['count'] ) ) . '</small></a>';
 			}
 			$lists .= '</div>';
 		}
-		$name = self::cards( $format )[ $id ]['name'];
-		return '<nav class="hsa-tabs" aria-label="Формат">' . $links . '</nav>'
-			. '<div class="hsa-start"><div id="hsa-source-art"></div><details id="hsa-catalog"><summary>'
-			. '<span id="hsa-source"><small>Вы разыграли</small><strong>' . esc_html( $name ) . '</strong><span>' . esc_html( $text ) . '</span></span>'
-			. '<span class="hsa-change">Сменить карту</span></summary>' . $lists . '</details></div>';
+		return '<div class="hsa-bar"><nav class="hsa-tabs" aria-label="Формат">' . $links . '</nav><small id="hsa-date">' . esc_html( $date ) . '</small></div>'
+			. '<section id="hsa-catalog"><h2>Выберите карту со «Сборкой»</h2>' . $lists . '</section>';
 	}
 
 	/**
@@ -147,9 +154,9 @@ final class HS_Assemble_Render {
 		} else {
 			$date    = wp_date( 'd.m.Y', $tree['time'] );
 			$archive = $tree['stale'] || $tree['time'] < time() - 2 * DAY_IN_SECONDS;
-			$html   .= self::navigation( $format, $id, $tree['sourceText'] ?? '' )
-				. '<p id="hsa-date">' . ( $archive ? 'Архивная выборка' : 'Данные' ) . ' на ' . esc_html( false === $date ? '' : $date ) . '</p>'
-				. '<div id="hsa-initial" data-tree="' . esc_attr( (string) wp_json_encode( $tree, JSON_UNESCAPED_UNICODE ) ) . '">' . self::initial( $tree ) . '</div>'
+			$html   .= '<div role="status" id="hsa-status"></div>'
+				. self::navigation( $format, ( $archive ? 'Архив за ' : 'Данные на ' ) . ( false === $date ? '' : $date ) )
+				. '<div id="hsa-initial" data-tree="' . esc_attr( (string) wp_json_encode( $tree, JSON_UNESCAPED_UNICODE ) ) . '"><noscript>' . self::initial( $tree ) . '</noscript></div>'
 				. self::controls();
 		}
 		return $html . '</main></div></div></div></div>';
@@ -164,45 +171,22 @@ final class HS_Assemble_Render {
 			}
 		}
 		return '<div id="hsa-tool" hidden>
-			<div role="status" id="hsa-status"></div>
-			<section id="hsa-choose">
-				<h2>Какое существо выпало в центре?</h2>
-				<p>Найдите его по картинке или названию. Затем укажите две карты по бокам, чтобы сравнить их способности.</p>
-				<div class="hsa-filters">
-					<label id="hsa-hero">Ваш класс<select id="hsa-class"><option value="">Все классы</option>' . $classes . '</select></label>
-					<label>Поиск по названию<input type="search" placeholder="Начните вводить название" id="hsa-search" autocomplete="off"></label>
-				</div>
-				<div id="hsa-bases" class="hsa-gallery"></div>
-				<button type="button" id="hsa-next" hidden>Показать ещё</button>
-			</section>
-			<section id="hsa-board" hidden>
-				<div class="hsa-prompt"><h2 id="hsa-step" tabindex="-1"></h2>
-					<button type="button" id="hsa-clear" hidden>Сбросить</button></div>
-				<div class="hsa-slots">
-					<div><b>Слева</b><div id="hsa-left"></div><button type="button" aria-haspopup="dialog" id="hsa-first"></button></div>
-					<div><b>В центре</b><div id="hsa-current"></div><button type="button" id="hsa-change">Сменить</button></div>
-					<div><b>Справа</b><div id="hsa-right"></div><button type="button" aria-haspopup="dialog" id="hsa-second"></button></div>
-				</div>
-				<div id="hsa-advice" role="status"></div>
-				<details id="hsa-alternatives" hidden>
-					<summary>Сравнить все 4 варианта</summary>
-					<div id="hsa-groups"></div>
-				</details>
-				<details id="hsa-all">
-					<summary id="hsa-overview"></summary>
-					<div id="hsa-hint"><p id="hsa-stats"></p>
-						<label>Сортировка<select id="hsa-order"><option value="pick">По частоте выбора</option><option value="win">По винрейту</option></select></label></div>
-					<div id="hsa-results"></div>
-					<button type="button" id="hsa-more" hidden>Показать ещё</button>
-				</details>
-			</section>
-			<dialog id="hsa-picker" aria-labelledby="hsa-title">
-				<div class="hsa-prompt"><h2 id="hsa-title"></h2><button type="button" id="hsa-close">Закрыть</button></div>
-				<label>Поиск по названию<input type="search" id="hsa-find" placeholder="Начните вводить название" autocomplete="off"></label>
-				<div class="hsa-gallery" id="hsa-matches"></div>
-			</dialog>
+			<div class="hsa-bar"><button type="button" id="hsa-back"></button></div>
+			<div id="hsa-path"></div>
+			<div class="hsa-filters">
+				<label id="hsa-hero"><select aria-label="Ваш класс" id="hsa-class"><option value="">Все классы</option>' . $classes . '</select></label>
+				<input type="search" aria-label="Поиск по названию" placeholder="Поиск по названию" id="hsa-search" autocomplete="off">
+				<select aria-label="Сортировка" id="hsa-order" hidden>
+					<option value="offer">Чаще выпадают</option>
+					<option value="pick">Чаще выбирают</option>
+					<option value="win">Выше винрейт</option>
+				</select>
+			</div>
+			<div id="hsa-bases" class="hsa-gallery"></div>
+			<section id="hsa-results" aria-label="Боковые карты" hidden></section>
+			<button type="button" id="hsa-more" hidden>Показать ещё</button>
 			<dialog id="hsa-preview" aria-labelledby="hsa-caption">
-				<div class="hsa-prompt"><h2 id="hsa-caption"></h2><button type="button" id="hsa-dismiss">Закрыть</button></div>
+				<div class="hsa-bar"><h2 id="hsa-caption"></h2><button type="button" id="hsa-dismiss">Закрыть</button></div>
 				<div id="hsa-full"></div>
 			</dialog>
 		</div>';

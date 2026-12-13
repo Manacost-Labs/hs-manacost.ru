@@ -4,23 +4,21 @@
 	const el = id => root.querySelector('#hsa-' + id);
 	if (!root || !el('initial')) return;
 
-	let tree = JSON.parse(el('initial').dataset.tree);
-	let topSelection = tree;
+	let topSelection = JSON.parse(el('initial').dataset.tree);
+	let tree = topSelection;
+	let format = tree.format;
 	let pending;
-	let limit = 6;
-	let baseLimit = 6;
-	const search = el('search');
-	const slots = [el('first'), el('second')];
-	const sides = ['Слева', 'Справа'];
-	const selected = [null, null];
-	const picker = el('picker');
-	const find = el('find');
-	let editing = 0;
+	let limit;
 	const catalog = el('catalog');
+	const search = el('search');
 	const preview = el('preview');
 	const current = () => tree.bases.find(card => card.dbf === tree.base);
+	const lists = [...catalog.querySelectorAll('[data-list]')];
+	const sources = key => lists.find(list => list.dataset.list === key);
+	const sourceLink = (key, id) => [...sources(key).children].find(link => link.dataset.card === id);
 	const normalize = name => name.trim().toLowerCase().replaceAll('ё', 'е');
-	const percent = value => value == null ? 'нет данных' : value.toFixed(1).replace('.', ',') + '%';
+	const percent = value => value == null ? '—' : value.toFixed(1).replace('.', ',') + '%';
+	const captions = { offer: 'Выпадает', pick: 'Выбор карты', win: 'Винрейт карты' };
 	const matching = card => !el('class').value || card.class === 'NEUTRAL' || card.class === el('class').value;
 	const node = (tag, text, cls) => {
 		const item = document.createElement(tag);
@@ -45,7 +43,7 @@
 		button.type = 'button';
 		button.setAttribute('aria-haspopup', 'dialog');
 		button.setAttribute('aria-label', 'Увеличить карту «' + card.name + '»');
-		button.append(artwork(card));
+		button.append(artwork(card, !!card.options));
 		button.onclick = () => {
 			el('caption').textContent = card.name;
 			el('full').replaceChildren(artwork(card));
@@ -54,284 +52,197 @@
 		return button;
 	}
 
-	function galleryCard(card) {
-		const button = node('button');
-		button.type = 'button';
-		button.dataset.id = card.dbf;
-		button.append(artwork(card, true), node('span', card.name));
-		return button;
-	}
-
 	function showBases() {
 		const term = normalize(search.value);
 		const list = el('bases');
 		const bases = tree.bases.filter(card => matching(card) && normalize(card.name).includes(term));
 		list.replaceChildren();
-		for (const card of bases.slice(0, baseLimit)) {
-			const button = galleryCard(card);
-			button.className = 'hsa-base';
-			button.onclick = () => {
-				if (tree.base !== card.dbf) load(tree.format, tree.id, card.dbf);
-				else {
-					pending?.abort();
-					el('status').textContent = '';
-					showBoard();
-				}
-			};
+		for (const card of bases) {
+			const button = node('button');
+			button.type = 'button';
+			button.dataset.id = card.dbf;
+			button.append(artwork(card, true), node('span', card.name, 'hsa-name'), node('small', 'Выпадает ' + percent(card.offer)));
+			button.onclick = () => navigate(format, tree.id, card.dbf);
 			list.append(button);
 		}
 		if (!bases.length) list.append(node('p', 'Ничего не найдено. Измените запрос или класс.'));
-		el('next').hidden = bases.length <= baseLimit;
 	}
 
-	function choicesOf(card) {
-		return card.options.map(option => ({ ...option, card }));
-	}
-
-	function ability(option) {
-		const text = node('p');
-		const trigger = option.half === 'trigger';
-		text.append(node(trigger ? 'mark' : 'span', option.trigger), ' ', node(trigger ? 'span' : 'mark', option.effect));
-		return text;
-	}
-
-	function choice(option, summary) {
+	function choice(option) {
 		const item = node('div', '', 'hsa-choice');
-		const title = option.half === 'trigger' ? 'Заменить условие' : 'Заменить эффект';
-		if (summary) item.append(picture(option.card));
-		const info = node('div');
-		info.append(node('b', summary ? option.card.name + ' · ' + title : title), ability(option));
-		if (option.win == null) info.append(node('small', 'Нет данных об играх'));
-		else {
-			const label = percent(option.win) + ' побед · Выбрали в ' + percent(option.pick) + ' случаев';
-			info.append(node('small', label + (option.low ? ' · Мало данных (' + option.picks + ')' : '')));
+		const text = node('div');
+		const trigger = option.half === 'trigger';
+		text.append(node('small', trigger ? 'Условие' : 'Эффект'));
+		text.append(node(trigger ? 'mark' : 'span', option.trigger), ' ', node(trigger ? 'span' : 'mark', option.effect));
+		item.append(text);
+		if (option.win == null) {
+			item.append(node('small', 'Нет данных', 'hsa-unknown'));
+		} else {
+			const picked = node('span', '', 'hsa-rate');
+			picked.append(node('small', 'Выбор'), percent(option.pick));
+			const win = node('span', '', 'hsa-rate');
+			win.append(node('small', 'Винрейт'), percent(option.win));
+			if (option.low) win.append(node('small', 'Мало данных', 'hsa-low'));
+			else if (option.win >= 50) win.classList.add('hsa-positive');
+			item.append(picked, win);
 		}
-		item.append(info);
 		return item;
+	}
+
+	function donor(card) {
+		const row = node('article', '', 'hsa-donor');
+		const label = node('div', '', 'hsa-label');
+		label.append(picture(card), node('b', card.name));
+		const metric = el('order').value;
+		if (card[metric] != null) label.append(node('small', captions[metric] + ' ' + percent(card[metric])));
+		const pair = node('div');
+		pair.append(...card.options.map(choice));
+		row.append(label, pair);
+		return row;
 	}
 
 	function results() {
 		const output = el('results');
-		const all = tree.donors.filter(matching).flatMap(choicesOf).filter(o => o.picks > 0);
-		const byWin = el('order').value === 'win';
-		all.sort((a, b) => Number(a.low) - Number(b.low) ||
-			(byWin ? b.win - a.win || b.picks - a.picks : b.pick - a.pick || b.win - a.win));
+		const term = normalize(search.value);
+		const order = el('order').value;
+		const cards = tree.donors.filter(card => matching(card) &&
+			(term ? normalize(card.name).includes(term) : card.offer != null || card.options.some(o => o.picks)));
+		cards.sort((a, b) => (b[order] ?? -1) - (a[order] ?? -1));
 		output.replaceChildren();
-		el('more').hidden = limit >= all.length;
-		if (!all.length) output.append(node('p', 'Для этого существа пока нет статистики выбора.'));
-		for (const option of all.slice(0, limit)) output.append(choice(option, true));
-	}
-
-	function recommend() {
-		const advice = el('advice');
-		const groups = el('groups');
-		const details = el('alternatives');
-		groups.replaceChildren();
-		advice.replaceChildren();
-		advice.classList.remove('hsa-recommended');
-		details.hidden = !selected.every(Boolean);
-		const [effect, trigger] = tree.donors[0].options;
-		const original = effect.trigger + ' ' + trigger.effect;
-		if (details.hidden) {
-			advice.append(node('strong', 'Способность в центре'), node('p', original));
-			advice.append(node('small', 'С боковой карты можно взять одну часть — когда способность сработает или что она сделает.'));
+		el('more').hidden = limit >= cards.length;
+		if (!cards.length) {
+			output.append(node('p', term ? 'Ничего не найдено. Измените запрос или класс.' : 'Для этих карт пока нет статистики.'));
 			return;
 		}
-		const options = selected.map(choicesOf);
-		const ranked = options.flat().filter(o => !o.low && o.win != null)
-			.sort((a, b) => b.win - a.win || b.picks - a.picks);
-		const best = ranked[0];
-		if (best) {
-			const half = best.half === 'trigger' ? 'условие' : 'эффект';
-			const index = selected.indexOf(best.card);
-			slots[index].parentElement.classList.add('hsa-pick');
-			advice.classList.add('hsa-recommended');
-			advice.append(node('strong', sides[index] + ' возьмите ' + half + ' карты «' + best.card.name + '»'));
-			const result = ability(best);
-			result.prepend(node('b', 'Стало — '));
-			advice.append(node('small', 'Было — ' + original), result);
-			const reason = ranked.length === 1 ? 'По остальным вариантам мало данных.' : 'Лучший результат среди вариантов с 10 и более выборами.';
-			advice.append(node('small', percent(best.win) + ' побед · Выборов ' + best.picks.toLocaleString('ru-RU') + '. ' + reason));
+		const heading = node('div', '', 'hsa-head');
+		for (const text of ['Боковая карта', 'Способность после сборки', 'Выбор', 'Винрейт']) heading.append(node('span', text));
+		output.append(heading, ...cards.slice(0, limit).map(donor));
+	}
+
+	function showPath(withBase) {
+		const link = sourceLink(format, tree.id);
+		const name = link.querySelector('.hsa-name').textContent;
+		const path = el('path');
+		const text = node('div');
+		const heading = node('h2', withBase ? current().name : name);
+		path.replaceChildren(picture({ id: tree.id, name }));
+		if (withBase) {
+			path.append(node('span', '→', 'hsa-arrow'), picture(current()));
+			text.append(heading, node('small', name + ' · Выпадает ' + percent(current().offer)));
 		} else {
-			advice.append(node('strong', 'Пока мало данных для совета'), node('p', 'Сравните, как изменится способность в каждом случае.'));
-			details.open = true;
+			text.append(heading, node('small', tree.sourceText));
 		}
-		for (const [i, pair] of options.entries()) {
-			const section = node('section');
-			section.append(node('h3', sides[i] + ' · ' + selected[i].name));
-			for (const option of pair) {
-				const item = choice(option, false);
-				if (option === best) {
-					item.classList.add('hsa-winner');
-					item.prepend(node('strong', 'Рекомендуем'));
-				}
-				section.append(item);
-			}
-			groups.append(section);
-		}
-		groups.append(node('small', 'Выделена новая часть способности. Процент выбора показывает, как часто игроки брали эту часть, когда видели карту.'));
-	}
-
-	function updatePair() {
-		slots.forEach((slot, i) => {
-			const card = selected[i];
-			const panel = el(i ? 'right' : 'left');
-			panel.replaceChildren();
-			if (card) panel.append(picture(card), node('span', card.name));
-			slot.textContent = card ? 'Сменить' : 'Выбрать карту';
-			slot.setAttribute('aria-label', slot.textContent + ' ' + sides[i].toLowerCase());
-			slot.parentElement.classList.remove('hsa-pick');
-			slot.parentElement.classList.toggle('hsa-empty', !card);
-		});
-		el('step').textContent = selected.every(Boolean) ? 'Что выбрать?' : 'Какие карты предложили по бокам?';
-		el('clear').hidden = !selected.some(Boolean);
-		recommend();
-	}
-
-	function showBoard() {
-		updateDate();
-		const base = current();
-		el('choose').hidden = true;
-		el('board').hidden = false;
-		el('current').replaceChildren(picture(base), node('span', base.name));
-		el('overview').textContent = 'Все сочетания для «' + base.name + '»';
-		el('stats').textContent = 'Частота появления — ' + percent(base.offer) + ' · Доля побед — ' + percent(base.win);
-		el('all').open = el('alternatives').open = false;
-		limit = 6;
-		selected.fill(null);
-		updatePair();
-		el('step').focus({ preventScroll: true });
-		el('step').scrollIntoView({ block: 'start' });
-	}
-
-	function matches() {
-		const list = el('matches');
-		const term = normalize(find.value);
-		list.replaceChildren();
-		const available = tree.donors.filter(card => matching(card) && normalize(card.name).includes(term));
-		available.sort((a, b) => a.name.localeCompare(b.name, 'ru'));
-		for (const card of available) {
-			const button = galleryCard(card);
-			button.disabled = selected[1 - editing] === card;
-			if (button.disabled) button.append(node('small', 'Уже выбрана'));
-			button.onclick = () => {
-				selected[editing] = card;
-				picker.close();
-				updatePair();
-				if (!selected[1 - editing]) slots[1 - editing].focus();
-				else el('advice').scrollIntoView({ block: 'nearest' });
-			};
-			list.append(button);
-		}
-		if (!available.length) list.append(node('p', 'Ничего не найдено. Проверьте название или выбранный класс.'));
-		list.scrollTop = 0;
-	}
-
-	function openPicker(index) {
-		editing = index;
-		el('title').textContent = 'Какая карта ' + sides[index].toLowerCase() + '?';
-		find.value = '';
-		matches();
-		picker.showModal();
-		find.focus();
-	}
-
-	function quickPick(input, list) {
-		input.addEventListener('keydown', event => {
-			if (event.isComposing || !['Enter', 'ArrowDown'].includes(event.key)) return;
-			const button = list.querySelector('button:enabled');
-			if (!button) return;
-			event.preventDefault();
-			if (event.key === 'ArrowDown') button.focus();
-			else if (input.value.trim()) button.click();
-		});
-	}
-
-	function chooseBase() {
-		tree = topSelection;
-		updateDate();
-		el('choose').hidden = false;
-		el('board').hidden = true;
-		search.value = '';
-		baseLimit = 6;
-		showBases();
-	}
-
-	function updateDate() {
-		const age = Date.now() / 1000 - tree.time;
-		const date = new Date(tree.time * 1000).toLocaleDateString('ru-RU', {timeZone: 'Europe/Moscow'});
-		el('date').textContent = (tree.stale || age > 172800 ? 'Архивная выборка' : 'Данные') + ' на ' + date;
-	}
-
-	function refresh() {
-		topSelection = tree;
+		path.append(text);
+		el('back').textContent = withBase ? '← К существам' : '← Все карты';
+		el('back').onclick = () => navigate(format, withBase ? tree.id : null);
 		el('hero').hidden = !tree.dependent;
-		el('class').value = '';
-		if (picker.open) picker.close();
+		search.placeholder = withBase ? 'Найти боковую карту' : 'Найти существо в центре';
+		search.setAttribute('aria-label', search.placeholder);
+		search.value = '';
+		el('bases').hidden = withBase;
+		el('results').hidden = !withBase;
+		el('order').hidden = !withBase;
+		el('more').hidden = true;
+		limit = 10;
+		if (withBase) results();
+		else showBases();
+	}
+
+	function render(key, selection, base, focus) {
 		if (preview.open) preview.close();
-		chooseBase();
-		for (const list of root.querySelectorAll('[data-list]')) {
-			list.hidden = list.dataset.list !== tree.format;
-			for (const link of list.children) {
-				if (!list.hidden && link.dataset.card === tree.id) {
-					link.setAttribute('aria-current', 'page');
-					const name = link.querySelector('.hsa-name').textContent;
-					el('source-art').replaceChildren(picture({ id: tree.id, name }));
-					el('source').replaceChildren(node('small', 'Вы разыграли'), node('strong', name), node('span', tree.sourceText));
-				} else link.removeAttribute('aria-current');
-			}
-		}
+		format = key;
+		const id = selection?.id;
+		if (!id || id !== tree.id || key !== tree.format) el('class').value = '';
+		catalog.hidden = !!id;
+		el('tool').hidden = !id;
+		for (const list of lists) list.hidden = list.dataset.list !== key;
 		for (const link of root.querySelectorAll('[data-format]')) {
-			const group = root.querySelector('[data-list="' + link.dataset.format + '"]');
-			const match = [...group.children].find(a => a.dataset.card === tree.id);
-			link.href = (match || group.firstElementChild).href;
-			if (link.dataset.format === tree.format) link.setAttribute('aria-current', 'page');
+			const other = link.dataset.format;
+			if (other === key) link.setAttribute('aria-current', 'page');
 			else link.removeAttribute('aria-current');
+			const url = new URL(link.href);
+			if (id && sourceLink(other, id)) url.searchParams.set('card', id);
+			else url.searchParams.delete('card');
+			link.href = url;
+		}
+		el('date').hidden = !id;
+		if (id) {
+			tree = selection;
+			if (base && !matching(current())) el('class').value = '';
+			const age = Date.now() / 1000 - tree.time;
+			const date = new Date(tree.time * 1000).toLocaleDateString('ru-RU', {timeZone: 'Europe/Moscow'});
+			el('date').textContent = (tree.stale || age > 172800 ? 'Архив за ' : 'Данные на ') + date;
+			showPath(!!base);
+		}
+		if (focus) {
+			const target = id ? el('back') : sources(key).querySelector('a');
+			target.focus({ preventScroll: true });
+			root.scrollIntoView({ block: 'start' });
 		}
 	}
 
-	async function load(format, card, base, back = false) {
+	async function read(key, id, base, signal) {
+		const url = root.dataset.url + [key, id, base].map(encodeURIComponent).join('/');
+		const response = await fetch(url, { signal, credentials: 'omit' });
+		if (!response.ok) throw new Error();
+		const data = await response.json();
+		if (data.id !== id || data.format !== key || (base !== 'top' && data.base !== base)) throw new Error();
+		return data;
+	}
+
+	async function navigate(key, id, base = null, push = true, focus = true) {
 		pending?.abort();
 		const controller = new AbortController();
 		pending = controller;
 		const status = el('status');
-		status.textContent = 'Загрузка…';
-		el('tool').setAttribute('aria-busy', 'true');
+		status.textContent = '';
+		root.setAttribute('aria-busy', 'true');
 		try {
-			const url = root.dataset.url + [format, card, base].map(encodeURIComponent).join('/');
-			const response = await fetch(url, { signal: controller.signal, credentials: 'omit' });
-			if (!response.ok) throw new Error();
-			const next = await response.json();
-			if (pending !== controller || controller.signal.aborted) return;
-			if (next.id !== card || next.format !== format || (base !== 'top' && next.base !== base)) throw new Error();
-			tree = next;
+			let selection = null;
+			if (id) {
+				if (topSelection.id !== id || topSelection.format !== key) {
+					status.textContent = 'Загрузка…';
+					const top = await read(key, id, 'top', controller.signal);
+					if (controller.signal.aborted) return;
+					topSelection = top;
+				}
+				selection = topSelection;
+				if (base && !selection.bases.some(card => card.dbf === base)) base = null;
+				if (base && selection.base !== base) {
+					status.textContent = 'Загрузка…';
+					selection = await read(key, id, base, controller.signal);
+					if (controller.signal.aborted) return;
+				}
+			}
 			status.textContent = '';
-			if (base !== 'top') {
-				showBoard();
-				return;
-			}
-			refresh();
-			if (!back) {
-				const link = new URL(location.href);
-				link.searchParams.set('format', format);
-				link.searchParams.set('card', card);
-				history.pushState({ format, card }, '', link);
-			}
-			if (catalog.open) {
-				catalog.open = false;
-				catalog.querySelector('summary').focus();
+			render(key, selection, base, focus);
+			if (push) {
+				const url = new URL(location.href);
+				url.searchParams.set('format', key);
+				if (id) url.searchParams.set('card', id);
+				else url.searchParams.delete('card');
+				if (base) url.searchParams.set('base', base);
+				else url.searchParams.delete('base');
+				if (url.href !== location.href) history.pushState(null, '', url);
 			}
 		} catch (error) {
-			if (pending !== controller || controller.signal.aborted) return;
-			status.textContent = 'Не удалось загрузить варианты. ';
+			if (controller.signal.aborted) return;
+			status.textContent = 'Не удалось загрузить карты. ';
 			const retry = node('button', 'Повторить');
 			retry.type = 'button';
-			retry.onclick = () => load(format, card, base, back);
+			retry.onclick = () => navigate(key, id, base, push);
 			status.append(retry);
 			status.scrollIntoView({ block: 'nearest' });
 		} finally {
-			if (pending === controller) el('tool').removeAttribute('aria-busy');
+			if (pending === controller) root.removeAttribute('aria-busy');
 		}
+	}
+
+	function fromLocation(focus) {
+		const params = new URLSearchParams(location.search);
+		const key = sources(params.get('format'))?.dataset.list ?? lists[0].dataset.list;
+		const id = sourceLink(key, params.get('card'))?.dataset.card;
+		navigate(key, id, Number(params.get('base')) || null, false, focus);
 	}
 
 	root.addEventListener('click', event => {
@@ -339,65 +250,44 @@
 		if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
 		event.preventDefault();
 		const params = new URL(link.href).searchParams;
-		load(params.get('format'), params.get('card'), 'top');
+		navigate(params.get('format'), params.get('card'));
 	});
-	history.replaceState({ format: tree.format, card: tree.id }, '', location.href);
-	window.addEventListener('popstate', event => {
-		if (event.state?.card) load(event.state.format, event.state.card, 'top', true);
-	});
-	function filterBases() {
+	window.addEventListener('popstate', () => fromLocation(true));
+	function filter() {
 		pending?.abort();
 		el('status').textContent = '';
-		baseLimit = 6;
-		showBases();
+		limit = 10;
+		if (el('results').hidden) showBases();
+		else results();
 	}
-	el('class').addEventListener('change', filterBases);
-	search.addEventListener('input', filterBases);
-	el('change').onclick = () => { chooseBase(); search.focus(); };
-	el('next').onclick = () => {
-		const index = baseLimit;
-		baseLimit += 12;
-		showBases();
-		el('bases').children[index]?.focus();
-	};
-	el('order').addEventListener('change', () => { limit = 6; results(); });
-	el('all').addEventListener('toggle', () => { if (el('all').open) results(); });
-	catalog.addEventListener('toggle', () => {
-		catalog.querySelector('.hsa-change').textContent = catalog.open ? 'Свернуть' : 'Сменить карту';
+	el('class').addEventListener('change', filter);
+	el('order').addEventListener('change', filter);
+	search.addEventListener('input', filter);
+	search.addEventListener('keydown', event => {
+		if (event.isComposing || !el('results').hidden) return;
+		const first = el('bases').querySelector('button');
+		if (event.key === 'ArrowDown') first?.focus();
+		if (event.key === 'Enter' && search.value.trim()) first?.click();
 	});
-	el('more').onclick = () => { limit += 10; results(); };
-	slots.forEach((slot, i) => { slot.onclick = () => openPicker(i); });
-	el('close').onclick = () => picker.close();
+	el('more').onclick = () => {
+		const index = limit;
+		limit += 10;
+		results();
+		el('results').querySelectorAll('button')[index]?.focus();
+	};
 	el('dismiss').onclick = () => preview.close();
-	picker.addEventListener('keydown', event => {
-		if (event.key === 'Escape') {
-			event.preventDefault();
-			picker.close();
-		}
-	});
-	el('clear').onclick = () => {
-		selected.fill(null);
-		el('alternatives').open = false;
-		updatePair();
-		slots[0].focus();
-	};
-	find.addEventListener('input', matches);
-	quickPick(find, el('matches'));
-	quickPick(search, el('bases'));
 
-	// Keep the card name and ability readable even with third-party images blocked.
-	const missingArt = image => {
+	function missingArt(image) {
 		if (image.tagName !== 'IMG') return;
 		const button = image.closest('.hsa-zoom');
 		if (button) button.hidden = true;
 		else if (image.parentElement === el('full')) image.replaceWith(node('p', 'Изображение недоступно.'));
 		else image.hidden = true;
-	};
+	}
 	root.addEventListener('error', event => missingArt(event.target), true);
 	for (const image of root.querySelectorAll('img[src]')) {
 		if (image.complete && !image.naturalWidth) missingArt(image);
 	}
-	refresh();
 	el('initial').remove();
-	el('tool').hidden = false;
+	fromLocation(false);
 })();

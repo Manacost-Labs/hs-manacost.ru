@@ -23,7 +23,7 @@ function assemble_sample(string $path, array $query): array {
         [$card('JAIL_007', 121055, 'Тюремщик'), 'Боевой клич:', 'берёт карту.'],
         [$card('EDR_492', 121056, 'Дракон', 'MAGE'), 'После того как вы разыгрываете заклинание,', 'наносит 2 ед. урона.'],
     ] as $i=>[$ref,$trigger,$effect]) {
-        $donors[] = ['card'=>$ref, 'options'=>[
+        $donors[] = ['card'=>$ref, 'offer_rate'=>$i===0?36.7:48.2, 'pick_rate'=>$i===0?87.2:48.6, 'win_rate'=>$i===0?69.5:51, 'options'=>[
             ['half'=>'effect', 'text'=>['ru'=>['trigger'=>'В конце вашего хода','effect'=>$effect]], 'pick_rate'=>84.3, 'win_rate'=>$i===0?69.5:51, 'picks'=>84, 'low_sample'=>false],
             ['half'=>'trigger', 'text'=>['ru'=>['trigger'=>$trigger, 'effect'=>'существа у вас в руке получают +1/+1.']], 'pick_rate'=>2.9,'win_rate'=>100, 'picks'=>3, 'low_sample'=>true],
         ]];

@@ -145,6 +145,10 @@ final class HS_Assemble_Data {
 			if ( null === $card || isset( $result[ $card['dbf'] ] ) || ! is_array( $options ) || count( $options ) !== 2 ) {
 				return array();
 			}
+			$stats         = $observed ? $row : array();
+			$card['offer'] = self::rate( $stats['offer_rate'] ?? null );
+			$card['pick']  = self::rate( $stats['pick_rate'] ?? null );
+			$card['win']   = self::rate( $stats['win_rate'] ?? null );
 			foreach ( array( 'effect', 'trigger' ) as $index => $half ) {
 				if ( ( $options[ $index ]['half'] ?? null ) !== $half ) {
 					return array();
