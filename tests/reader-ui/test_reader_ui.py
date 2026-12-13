@@ -40,6 +40,8 @@ echo json_encode($GLOBALS['scripts']);'''
         self.assertEqual(scripts['hs-manacost-reader'].get('group'), 0)
         self.assertEqual(scripts['hs-manacost-reader-profile-editor'].get('group'), 0)
         self.assertIn('hs-manacost-reader-bootstrap', scripts['hs-manacost-reader']['deps'])
+        self.assertIn('hs-manacost-reader-email', scripts['hs-manacost-reader']['deps'])
+        self.assertEqual(scripts['hs-manacost-reader-email'].get('group'), 0)
         for route in ('article', 'public'):
             other = subprocess.run(['php', '-r', fixture, str(ASSETS_PHP), route],
                                    capture_output=True, text=True, check=True)
@@ -158,7 +160,7 @@ echo json_encode($GLOBALS['assets']);'''
             file.name: hashlib.sha256(file.read_bytes()).hexdigest()[:12]
             for file in (PHP.parent / name for name in (
                 'ui.css', 'reader.css', 'tailwind.css', 'comments.css', 'public-profile.css', 'bootstrap.js', 'profile-editor.js',
-                'reader.js', 'community-ui.js', 'comments.js', 'public-profile.js',
+                'reader.js', 'reader-email.js', 'reader-email.css', 'community-ui.js', 'comments.js', 'public-profile.js',
                 'article-favorite.css', 'article-favorite.js',
             ))
         }
@@ -224,6 +226,9 @@ echo json_encode($GLOBALS['assets']);'''
         # account (covers, search, comment activity) and the write-first comment
         # invitation added about 18 KB at the owner's request; keep it tight.
         self.assertLessEqual(sum(path.stat().st_size for path in assets), 192_000)
+        # Native email entry is restricted to the private account page.
+        self.assertLessEqual(sum((PHP.parent / name).stat().st_size for name in
+                                 ('reader-email.js', 'reader-email.css')), 14_000)
         self.assertLessEqual((PHP.parent / 'bootstrap.js').stat().st_size, 2_500)
         # Loaded on every public page, so it keeps its own small guard.
         self.assertLessEqual((PHP.parent / 'header-session.js').stat().st_size, 2_700)
@@ -239,7 +244,7 @@ echo json_encode($GLOBALS['assets']);'''
         for native_api in ('wp_get_current_user', 'get_current_user_id', 'wp_insert_comment', 'wp_list_comments', 'comment_form'):
             self.assertNotIn(native_api, self.php)
 
-    def test_guest_methods_use_only_the_builtin_reader_start(self):
+    def test_only_social_methods_use_builtin_reader_start_and_email_is_local(self):
         # Like WP esc_attr(), preserve existing HTML entities when rendering the shortcode.
         fixture = """
         define('ABSPATH','/fixture/');
@@ -252,7 +257,10 @@ echo json_encode($GLOBALS['assets']);'''
         """
         for override in ('/other/', '/&#47;example.invalid/'):
             html = subprocess.run(['php', '-r', fixture, str(PHP), override], capture_output=True, text=True, check=True).stdout
-            for method in ('telegram', 'google', 'discord', 'yandex', 'register'):
+            self.assertNotIn('&amp;method=register', html)
+            self.assertIn('data-reader-register', html)
+            self.assertIn('autocomplete="one-time-code"', html)
+            for method in ('telegram', 'google', 'discord', 'yandex'):
                 self.assertIn(f'href="/reader-auth/start?returnTo=%2Faccount%2F&amp;method={method}"', html)
 
     def test_account_omits_secondary_panels_and_repeated_copy(self):
@@ -328,7 +336,7 @@ echo json_encode($GLOBALS['assets']);'''
                       "cache: 'no-store'", "'/reader-api/v1/profile'", "'/reader-api/v1/profile/avatar'"):
             self.assertIn(value, self.js + self.profile_js)
     def test_profile_editor_has_client_limits_and_safe_avatar_lifecycle(self):
-        self.assertNotIn('maxlength=', self.php)
+        self.assertNotIn('maxlength=', self.php.split('data-reader-profile-editor', 1)[1].split('</form>', 1)[0])
         self.assertIn('codepointLength( value.displayName ) > 40', self.profile_js)
         self.assertIn('codepointLength( value.bio ) > 280', self.profile_js)
         self.assertIn('aria-describedby="mc-reader-avatar-help"', self.php)

@@ -42,7 +42,7 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     return res.end(`<!doctype html><meta charset="utf-8"><meta name=viewport content="width=device-width"><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/mobile-layout.css><link rel=stylesheet href=/article-favorite.css><body class="single-post" style="margin:0"><div class="td-post-template-3"><div>${mobileCover}</div></div><div class="td-post-content">${discussShell}<p>Текст статьи.</p></div><script defer src=/bootstrap.js></script><script defer src=/article-favorite.js></script>`);
   }
-  if (req.url.startsWith('/reader-auth/start?')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('<!doctype html><title>Вход</title>'); }
+  if (req.url === '/account/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('<!doctype html><title>Вход</title>'); }
   if (req.url === '/reader-api/v1/bootstrap?postId=7') {
     if (!signedIn) { res.writeHead(401, { 'content-type': 'application/json' }); return res.end('{"error":"unauthenticated"}'); }
     res.writeHead(200, { 'content-type': 'application/json' });
@@ -87,7 +87,7 @@ try {
     assert.equal(await page.locator('[data-favorite-login]').isVisible(), false, 'the cover keeps one compact control for guests');
 
     await toggle.click();
-    await page.waitForURL(url => url.pathname === '/reader-auth/start' && url.searchParams.get('returnTo') === '/article/');
+    await page.waitForURL(url => url.pathname === '/account/' && url.hash === '#login=%2Farticle%2F');
     signedIn = true;
     await page.goto(`${origin}/article/`, { waitUntil: 'load' });
     await page.waitForFunction(() => document.querySelector('[data-favorite-toggle]')?.getAttribute('aria-pressed') === 'true');

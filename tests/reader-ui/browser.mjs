@@ -1,3 +1,4 @@
+import { testReaderEmail } from './reader-email.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -33,6 +34,8 @@ const assets = new Map([
   ['/account-ready.js', ['text/javascript', 'window.accountScriptReady = performance.now();']],
   ['/parser-block.js', ['text/javascript', 'window.parserScriptReady = performance.now();']],
   ['/footer-block.js', ['text/javascript', 'window.footerScriptReady = performance.now();']],
+  ['/reader-email.js', ['text/javascript', readFileSync(`${plugin}reader-email.js`)]],
+  ['/reader-email.css', ['text/css', readFileSync(`${plugin}reader-email.css`)]],
   ['/reader.js', ['text/javascript', readFileSync(`${plugin}reader.js`)]],
   ['/theme.css', ['text/css', readFileSync(`${root}wordpress/themes/Newspaper_new/style.css`)]],
   ['/theme-boxed.css', ['text/css', readFileSync(`${root}wordpress/plugins/td-composer/legacy/Newspaper/assets/css/td_legacy_main.css`)]],
@@ -83,10 +86,10 @@ const server = createServer((request, response) => {
     response.writeHead(200, { 'Content-Type': 'image/webp' });
     return response.end(readFileSync(plugin + '../hs-expansions/art/the-witchwood.webp'));
   }
-  if (!['/', '/?login=failed'].includes(request.url)) { response.writeHead(404); response.end(); return; }
+  if (!['/', '/account/', '/?login=failed'].includes(request.url)) { response.writeHead(404); response.end(); return; }
   response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
   // The account shell owns the only page title, just as the dedicated template does.
-  response.end(`<!doctype html><html lang="ru"><head><meta name="viewport" content="width=device-width">${sharedBootstrap ? earlyBootstrap : ''}<script src="/parser-block.js"></script><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/theme-boxed.css"><link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="/reader.css"><link rel="stylesheet" href="/tailwind.css"><title>Local reader test</title>${sharedBootstrap ? '<script defer src="/bootstrap.js"></script>' : ''}<script defer src="/profile-editor.js"></script><script defer src="/account-ready.js"></script><script defer src="/reader.js"></script></head><body class="td-boxed-layout"><header class="td-container-wrap" data-theme-header-outer></header><main class="td-main-content-wrap td-container-wrap mc-reader-page"><div class="td-container"><div class="td-page-content">${shell}</div></div></main><footer class="td-container-wrap" data-theme-footer-outer></footer><script defer src="/footer-block.js"></script></body></html>`);
+  response.end(`<!doctype html><html lang="ru"><head><meta name="viewport" content="width=device-width">${sharedBootstrap ? earlyBootstrap : ''}<script src="/parser-block.js"></script><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/theme-boxed.css"><link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="/reader.css"><link rel="stylesheet" href="/reader-email.css"><link rel="stylesheet" href="/tailwind.css"><title>Local reader test</title>${sharedBootstrap ? '<script defer src="/bootstrap.js"></script>' : ''}<script defer src="/profile-editor.js"></script><script defer src="/account-ready.js"></script><script defer src="/reader-email.js"></script><script defer src="/reader.js"></script></head><body class="td-boxed-layout"><header class="td-container-wrap" data-theme-header-outer></header><main class="td-main-content-wrap td-container-wrap mc-reader-page"><div class="td-container"><div class="td-page-content">${shell}</div></div></main><footer class="td-container-wrap" data-theme-footer-outer></footer><script defer src="/footer-block.js"></script></body></html>`);
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
@@ -215,14 +218,21 @@ try {
         footer: rect('[data-theme-footer-outer]'),
         header: rect('[data-theme-header-outer]'),
         main: rect('.mc-reader-page'),
+        artwork: getComputedStyle(document.querySelector('.mc-reader-page')).backgroundImage,
         inner: rect('.mc-reader-page > .td-container'),
         mainBackground: getComputedStyle(document.querySelector('.mc-reader-page')).backgroundColor,
       };
     });
     assert.deepEqual(outerAlignment.main, outerAlignment.header, `reader main must share the boxed outer header alignment at ${width}px`);
     assert.deepEqual(outerAlignment.main, outerAlignment.footer, `reader main must share the boxed outer footer alignment at ${width}px`);
-    if (width >= 1180) {
-      assert.ok(outerAlignment.main.width > outerAlignment.inner.width, 'theme outer wrapper must remain distinct from the inner content container');
+    if (await page.locator('[data-reader-guest]').isVisible()) {
+      assert.match(outerAlignment.artwork, /the-witchwood/, `forest must be on the full boxed wrapper at ${width}px`);
+      assert.equal(outerAlignment.mainBackground, 'rgb(9, 24, 43)', 'dark fallback spans both gutters if the image is unavailable');
+      const controls = await page.locator('[data-reader-guest]').boundingBox();
+      assert.ok(controls.width >= Math.min(width - 40, 352), 'use available phone width and a wider desktop form');
+      return;
+    } else if (width >= 1180) {
+      assert.ok(outerAlignment.main.width > outerAlignment.inner.width, 'signed-in layout keeps the Newspaper grid');
     }
     assert.equal(outerAlignment.mainBackground, 'rgb(243, 239, 230)', 'the cabinet must use the warm paper background from the Reader design contract');
   };
@@ -245,7 +255,7 @@ try {
     }).observe({ type: 'layout-shift' });
   });
   resumeIdentity();
-  await page.getByRole('link', { name: 'Войти через HearthPulse' }).waitFor();
+  await page.getByRole('button', { name: 'Войти' }).waitFor();
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const guestShift = await page.evaluate(() => window.guestShift);
   assert.ok(guestShift <= 0.1, `resolving a guest session shifted the layout by ${guestShift}`);
@@ -282,7 +292,7 @@ try {
     profileEditorDelay = 0;
     await assertFits();
     await assertThemeOuterAlignment(width);
-    const methods = page.locator('[data-reader-guest] a');
+    const methods = page.locator('[data-reader-guest] :is(.mc-reader__methods a, [data-reader-register]):visible');
     assert.equal(await methods.count(), 5);
     assert.ok(await methods.evaluateAll(buttons => buttons.every(button => {
       const rect = button.getBoundingClientRect();
@@ -291,25 +301,25 @@ try {
     if ([390, 1440].includes(width)) await capture(`guest-${width}`);
   }
   await capture('guest');
-  assert.match(await page.locator('.mc-reader').evaluate(el => getComputedStyle(el).backgroundImage), /the-witchwood/);
+  assert.match(await page.locator('.mc-reader-page').evaluate(el => getComputedStyle(el).backgroundImage), /the-witchwood/);
   // A 1440 × 900 display at 200% zoom exposes a 720 × 450 CSS viewport.
   const metrics = await page.context().newCDPSession(page);
   await metrics.send('Emulation.setDeviceMetricsOverride', { width: 720, height: 450, deviceScaleFactor: 2, mobile: false });
   await page.waitForFunction(() => innerWidth === 720 && devicePixelRatio === 2);
   await assertFits();
-  assert.equal(await page.locator('[data-reader-guest] a:visible').count(), 5);
+  assert.equal(await page.locator('[data-reader-guest] :is(.mc-reader__methods a, [data-reader-register]):visible').count(), 5);
   await metrics.send('Emulation.clearDeviceMetricsOverride');
   await metrics.detach();
   await page.setViewportSize({ width: 1440, height: 900 });
   const gate = page.locator('[data-reader-guest]');
   assert.ok(await gate.getByRole('heading', { name: 'Регистрация', level: 2 }).isVisible());
-  assert.equal(await gate.locator('input').count(), 0, 'WordPress must not collect identity credentials');
+  assert.equal(await gate.locator('input').count(), 0, 'credentials must not be autofilled before choosing email');
   assert.equal(await gate.locator('img').evaluateAll(images => images.length === 4 &&
     images.every(img => img.complete && img.naturalWidth && !img.alt && new URL(img.src).origin === location.origin)), true);
   const loginPath = '/reader-auth/start?returnTo=%2Faccount%2F';
-  const signIn = page.getByRole('link', {name:'Войти через HearthPulse', exact:true});
-  assert.equal(await signIn.getAttribute('href'), loginPath);
-  for (const [id, name] of Object.entries({ telegram: 'Telegram', google: 'Google', discord: 'Discord', yandex: 'Яндекс ID', register: 'Регистрация по почте' })) {
+  const signIn = page.getByRole('button', {name:'Войти', exact:true});
+  assert.equal(await signIn.getAttribute('type'), 'button');
+  for (const [id, name] of Object.entries({ telegram: 'Telegram', google: 'Google', discord: 'Discord', yandex: 'Яндекс ID' })) {
     const method = gate.getByRole('link', { name, exact: true });
     assert.equal(await method.getAttribute('href'), loginPath + '&method=' + id);
     assert.equal(await method.getAttribute('rel'), 'nofollow');
@@ -328,7 +338,7 @@ try {
   assert.equal(await page.getByText('Закладки пока недоступны.').count(), 0, 'unavailable bookmark copy must not consume account space');
   assert.equal(await status.getAttribute('role'), 'status');
   assert.equal(await status.getAttribute('aria-live'), 'polite');
-  const guestLogin = page.getByRole('link', { name: 'Войти через HearthPulse', exact: true });
+  const guestLogin = page.getByRole('button', { name: 'Войти', exact: true });
   for (let step = 0; step < 6 && !await guestLogin.evaluate(element => document.activeElement === element); step++) await page.keyboard.press('Tab');
   assert.equal(await guestLogin.evaluate(element => document.activeElement === element), true);
   assert.ok(await guestLogin.evaluate(element => {
@@ -352,6 +362,7 @@ try {
     assert.ok((values[0] + 0.05) / (values[1] + 0.05) >= 4.5, `${selector} must meet normal-text contrast`);
   }
 
+  await testReaderEmail({ page, origin, ready, capture, assertFits });
   profileStatus = 200;
   profile = sessionDto({
     profile: profileDto({
@@ -364,6 +375,7 @@ try {
     await page.setViewportSize({ width, height: 900 });
     await ready();
     await page.locator('[data-reader-profile-overview]').waitFor({ state: 'visible' });
+    await assertThemeOuterAlignment(width);
     assert.equal(await page.locator('[data-reader-identity]').textContent(), 'Читатель Манакоста');
     await page.locator('[data-reader-paid]').waitFor({ state: 'visible' });
     await page.locator('[data-reader-administrator]').waitFor({ state: 'visible' });

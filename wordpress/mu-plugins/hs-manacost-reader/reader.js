@@ -63,7 +63,7 @@
 		const activityStatus = $( '[data-reader-activity-status]' ), newReplies = $( '[data-reader-new]' );
 		const cards = new Map();
 		let activityController = null, activityLoaded = false;
-		const loginEndpoint = endpoint( root, 'loginEndpoint', '/reader-auth/start?returnTo=%2Faccount%2F' );
+		const email = window.hsManacostReaderEmail.create( guestPanel, actions, allowedArticlePath );
 		const logoutEndpoint = endpoint( root, 'logoutEndpoint', '/reader-auth/logout' );
 		const meEndpoint = endpoint( root, 'meEndpoint', '/reader-api/v1/bootstrap' );
 		const profileEndpoint = endpoint( root, 'profileEndpoint', '/reader-api/v1/profile' );
@@ -497,6 +497,7 @@
 			identity.replaceChildren();
 			identity.hidden = true;
 			actions.replaceChildren();
+			email.clear();
 			if ( guestPanel ) guestPanel.hidden = true;
 			accountActions.replaceChildren();
 			accountMenu.open = false;
@@ -544,11 +545,7 @@
 				? 'Не получилось завершить вход через HearthPulse. Попробуйте ещё раз.'
 				: message;
 			loginFailed = false;
-			const login = link( 'Войти', 'mc-reader__login' );
-			login.setAttribute( 'aria-label', 'Войти через HearthPulse' );
-			login.href = loginEndpoint;
-			login.rel = 'nofollow';
-			actions.append( 'Уже есть аккаунт?', login );
+			email.show();
 		}
 
 		function showRetry( message, retryAction = refresh ) {
@@ -570,6 +567,7 @@
 
 		function authenticated( data, refreshOptions = {} ) {
 			if ( ! data || ! data.user || typeof data.user.displayName !== 'string' || typeof data.csrfToken !== 'string' || ! data.csrfToken || ! data.profile ) throw new Error( 'invalid_profile' );
+			email.discard();
 			const wasActive = sessionActive;
 			const nextFavoritesOwnerId = typeof data.profile.id === 'string' ? data.profile.id : '';
 			if ( ! wasActive ) clearPrivate();
@@ -722,7 +720,7 @@
 			accountMenu.open = false;
 			accountMenu.querySelector( 'summary' ).focus();
 		} );
-		const refreshIfActive = () => { if ( ! logoutInFlight && ! profileEditor.isBusy() ) refresh( { preserveDraft: true, silent: true } ); };
+		const refreshIfActive = () => { if ( ! logoutInFlight && ! profileEditor.isBusy() && ! email.active() ) refresh( { preserveDraft: true, silent: true } ); };
 		// BFCache-only pageshow.
 		window.addEventListener( 'pageshow', event => { if ( event.persisted ) refreshIfActive(); } );
 		window.addEventListener( 'focus', refreshIfActive );

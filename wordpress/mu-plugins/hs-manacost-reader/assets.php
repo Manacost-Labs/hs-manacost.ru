@@ -20,6 +20,11 @@ function hs_manacost_reader_asset_manifest(): array {
 				'file'         => 'ui.css',
 				'dependencies' => array(),
 			),
+			'email'          => array(
+				'handle'       => 'hs-manacost-reader-email',
+				'file'         => 'reader-email.css',
+				'dependencies' => array(),
+			),
 			'reader'         => array(
 				'handle'       => 'hs-manacost-reader',
 				'file'         => 'reader.css',
@@ -57,10 +62,15 @@ function hs_manacost_reader_asset_manifest(): array {
 				'file'         => 'profile-editor.js',
 				'dependencies' => array(),
 			),
+			'email'          => array(
+				'handle'       => 'hs-manacost-reader-email',
+				'file'         => 'reader-email.js',
+				'dependencies' => array(),
+			),
 			'reader'         => array(
 				'handle'       => 'hs-manacost-reader',
 				'file'         => 'reader.js',
-				'dependencies' => array( 'hs-manacost-reader-profile-editor', 'hs-manacost-reader-bootstrap' ),
+				'dependencies' => array( 'hs-manacost-reader-profile-editor', 'hs-manacost-reader-bootstrap', 'hs-manacost-reader-email' ),
 			),
 			'favorite'       => array(
 				'handle'       => 'hs-manacost-reader-favorite',
@@ -222,10 +232,11 @@ function hs_manacost_reader_assets(): void {
 	}
 	hs_manacost_reader_enqueue_style( 'ui' );
 	hs_manacost_reader_enqueue_style( 'reader' );
+	hs_manacost_reader_enqueue_style( 'email' );
 	hs_manacost_reader_enqueue_script( 'profile-editor' );
 	hs_manacost_reader_enqueue_script( 'reader' );
 	// Account rendering must not wait for unrelated deferred theme/footer scripts.
-	foreach ( array( 'hs-manacost-reader-bootstrap', 'hs-manacost-reader-profile-editor', 'hs-manacost-reader' ) as $handle ) {
+	foreach ( array( 'hs-manacost-reader-bootstrap', 'hs-manacost-reader-profile-editor', 'hs-manacost-reader-email', 'hs-manacost-reader' ) as $handle ) {
 		wp_script_add_data( $handle, 'group', 0 );
 	}
 	foreach ( array( 'rocket_delay_js_exclusions', 'rocket_exclude_defer_js', 'rocket_excluded_inline_js_content', 'perfmatters_delay_js_exclusions', 'perfmatters_defer_js_exclusions', 'perfmatters_minify_js_exclusions' ) as $hook ) {
