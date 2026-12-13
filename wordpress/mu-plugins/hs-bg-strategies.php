@@ -120,7 +120,25 @@ final class HS_BG_Strategies {
 		add_filter( 'redirect_canonical', '__return_false' );
 		add_filter( 'template_include', static fn() => __DIR__ . '/hs-bg-strategies/template.php', 100 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
+		// Keep the first tap responsive and preserve styles for initially hidden tiers.
+		foreach ( array( 'rocket_delay_js_exclusions', 'perfmatters_delay_js_exclusions', 'rocket_rucss_external_exclusions', 'perfmatters_rucss_excluded_stylesheets' ) as $hook ) {
+			add_filter( $hook, array( self::class, 'exclude_asset' ) );
+		}
+		add_filter( 'rocket_use_native_lazyload_images', '__return_true' );
 		status_header( 200 );
+	}
+
+	/**
+	 * Preserve other optimizer rules on this page.
+	 *
+	 * @param mixed $rules Asset exclusions.
+	 * @return mixed
+	 */
+	public static function exclude_asset( $rules ) {
+		if ( is_array( $rules ) && ! in_array( '/wp-content/mu-plugins/hs-bg-strategies/', $rules, true ) ) {
+			$rules[] = '/wp-content/mu-plugins/hs-bg-strategies/';
+		}
+		return $rules;
 	}
 
 	/**

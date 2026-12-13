@@ -1,6 +1,11 @@
 <?php
 define( 'ABSPATH', __DIR__ );
-function add_filter( ...$args ) {}
+function add_filter( $hook, $callback, ...$args ) { $GLOBALS['filters'][ $hook ] = $callback; }
+function status_header( $code ) {}
+class WP_Query {
+    public function is_main_query() { return true; }
+    public function get( $key ) { return 'hs_bg_strategies' === $key; }
+}
 function add_action( ...$args ) {}
 function wp_unslash( $value ) { return $value; }
 function sanitize_url( $value ) { return $value; }
@@ -21,5 +26,18 @@ foreach ( [ 'unknown.html', 'index.php', '../heroes/', 'murloc-hand.html/', 'a%2
     $_SERVER['REQUEST_URI'] = $root . $suffix;
     if ( HS_BG_Strategies::request( [ 'hs_bg_strategies' => 1, 'p' => 42 ] ) !== [ 'p' => 42 ] ) {
         throw new RuntimeException( $suffix );
+    }
+}
+
+$optimizers = [ 'rocket_delay_js_exclusions', 'perfmatters_delay_js_exclusions', 'rocket_rucss_external_exclusions', 'perfmatters_rucss_excluded_stylesheets' ];
+if ( array_intersect( $optimizers, array_keys( $GLOBALS['filters'] ) ) ) {
+    throw new RuntimeException( 'Optimizer rules must stay local to the catalog' );
+}
+$wp_query = new WP_Query();
+HS_BG_Strategies::prepare();
+foreach ( $optimizers as $hook ) {
+    $filter = $GLOBALS['filters'][ $hook ] ?? null;
+    if ( ! $filter || [ 'existing', '/wp-content/mu-plugins/hs-bg-strategies/' ] !== $filter( [ 'existing' ] ) ) {
+        throw new RuntimeException( 'Catalog filters and dynamic styles need ' . $hook );
     }
 }

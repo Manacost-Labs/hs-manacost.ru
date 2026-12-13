@@ -97,14 +97,32 @@ try {
 	const png = readFileSync(await download.path());
 	assert.equal(png.readUInt32BE(16), 1920);
 	assert.equal(png.readUInt32BE(20), 370);
+	// Export the same board while the lazy loader still shows placeholders.
+	await app.locator('.board .face').evaluateAll(images => {
+		for (const image of images) {
+			image.dataset.src = image.src;
+			image.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
+		}
+	});
+	const [lazy] = await Promise.all([page.waitForEvent('download'), app.locator('.download').first().click()]);
+	assert.ok(png.equals(readFileSync(await lazy.path())), 'Lazy placeholders must not replace the board portraits');
 	await page.goBack();
 	await page.waitForURL('**/strategies/?source=fs');
 	await option('reset');
 	await page.setViewportSize({ width: 390, height: 844 });
+	// Perfmatters places data-src on the cover before the provider buttons.
+	await page.route('**/battleground/strategies/*.html', async route => {
+		const response = await route.fetch();
+		const html = (await response.text()).replace('<span class="cover"><img ', '<span class="cover"><img data-src="/cover.webp" ');
+		await route.fulfill({ response, body: html });
+	});
 	for (const [slug, row] of Object.entries(rows)) {
 		const response = await page.goto(origin + path + slug + '.html');
 		assert.equal(response.status(), 200, slug);
 		await metadata(slug + '.html');
+		assert.equal(await app.locator('.topic .cover img[data-src]').count(), 1);
+		assert.equal(await app.locator('.switch button[aria-pressed=true]').count(), 1, slug);
+		assert.ok(await app.locator('#primary .cardBtn:visible').count() > 0, slug);
 		assert.equal(await app.locator('h1').textContent(), row.title);
 		assert.equal(await app.locator('.board').count(), row.boards.length);
 		assert.equal(await app.locator('.board:visible').count(), 1);

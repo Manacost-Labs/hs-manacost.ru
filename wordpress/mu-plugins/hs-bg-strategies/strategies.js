@@ -6,7 +6,7 @@
 	const all = selector => Array.from(app.querySelectorAll(selector));
 	const press = (button, active) => button.setAttribute('aria-pressed', String(active));
 	const url = new URL(location.href);
-	const sources = all('[data-src]');
+	const sources = all('.switch button[data-src]');
 	const view = one('#view');
 	let source = sources.find(b => b.dataset.src === url.searchParams.get('source'))?.dataset.src || sources[0].dataset.src;
 	const saved = new Set();
@@ -367,7 +367,8 @@
 				ctx.beginPath();
 				ctx.ellipse(x + 151.5, 173, 85.5, 114, 0, 0, Math.PI * 2);
 				ctx.clip();
-				await paint(piece.querySelector('.face').src, x + 22, 44, 259, 259);
+				const face = piece.querySelector('.face');
+				await paint(face.dataset.lazySrc || face.dataset.src || face.src, x + 22, 44, 259, 259);
 				ctx.restore();
 				for (const layer of [null, '::before', '::after']) await paint(background(rim, layer), x, 10, 300, 350);
 				ctx.lineJoin = 'round';
