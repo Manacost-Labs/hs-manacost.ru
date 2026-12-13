@@ -406,9 +406,11 @@ html[data-hs-theme="dark"] #mc-arena td.ah-down { color: var(--hs-dark-bad, #f08
 /* High contrast drops shadows and repaints mask fills: keep the checked state and the icons visible. */
 @media (forced-colors: active) {
 	#mc-arena .ah-options label { border: 1px solid CanvasText; }
-	#mc-arena .ah-options label:has(:checked) { outline: 3px solid Highlight; outline-offset: -3px; }
-	#mc-arena :is(dialog .ah-bar button, [data-compare], [data-search], [data-draft], article footer button, .ah-slots > button, .ah-row)::before,
+	#mc-arena .ah-options label:has(:checked) { border: 3px solid Highlight; }
+	#mc-arena .ah-classes a[aria-current] { outline: 2px solid Highlight; outline-offset: 2px; }
+	#mc-arena :is(dialog .ah-bar button, [data-compare], [data-search], [data-draft], article footer button, .ah-slots > button)::before,
 	#mc-arena .ah-row::after { forced-color-adjust: none; background: ButtonText; }
+	#mc-arena a.ah-row::after { background: LinkText; }
 }
 #mc-arena .ah-summary { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
 #mc-arena .ah-summary [role="status"] { font-weight: 700; color: var(--ink); font-size: 14px; }
