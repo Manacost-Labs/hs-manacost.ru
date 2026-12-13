@@ -1,0 +1,13 @@
+--- hs-manacost-health-failover
++++ hs-manacost-health-failover
+@@ -12,8 +12,8 @@
+ MANAGED_NAMES = [DOMAIN]
+ PROXIES = [
+-    {"ip": "194.67.92.242", "name": "ru-moscow"},
++    {"ip": "91.198.220.213", "name": "ru-moscow"},
+     {"ip": "186.246.28.244", "name": "ru-novosibirsk"},
+ ]
+-PRIMARY_IP = "194.67.92.242"
++PRIMARY_IP = "91.198.220.213"
+ STATE_FILE = "/var/lib/hs-manacost-health/state.json"
+ LOG_FILE = "/var/log/hs-manacost-health.log"

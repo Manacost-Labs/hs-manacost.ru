@@ -6,7 +6,7 @@ umask 027
 DOMAIN="hs-manacost.ru"
 # Cloudflare geo-steers the apex: CIS clients get both RU edges, everyone
 # else gets the EU edge. Proxy URL checks cover every edge.
-EXPECTED_A_RU=("194.67.92.242" "186.246.28.244")
+EXPECTED_A_RU=("91.198.220.213" "186.246.28.244")
 EXPECTED_A_EU=("57.129.183.118")
 PROXY_IPS=("${EXPECTED_A_RU[@]}" "${EXPECTED_A_EU[@]}")
 # resolver:region. Public resolvers send no ECS, so Cloudflare answers for the
@@ -314,7 +314,7 @@ check_recent_nginx_incidents() {
     fi
 }
 
-# The origin's regional probe socket terminates at the public Moscow IP.
+# The regional probe socket is only for the legacy Moscow IP, never Timeweb.
 # curl still negotiates TLS with the requested hostname on that edge.
 edge_curl() {
     local ip="$1" socket=/run/manacost-moscow-probe/https.sock

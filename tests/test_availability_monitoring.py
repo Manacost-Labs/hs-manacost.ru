@@ -772,7 +772,7 @@ for path in pathlib.Path(sys.argv[1]).glob("*.state"):
             sock.bind(str(path))
             regular = Path(tmp) / "regular"
             regular.touch()
-            cases = [(moscow, path, True), (moscow, path.with_suffix(".missing"), False),
+            cases = [("91.198.220.213", path, False), (moscow, path, True), (moscow, path.with_suffix(".missing"), False),
                      (moscow, regular, False), ("186.246.28.244", path, False),
                      ("57.129.183.118", path, False), ("151.80.21.140", path, False)]
             with socket.socket(socket.AF_UNIX) as denied:

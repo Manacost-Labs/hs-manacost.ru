@@ -1,0 +1,16 @@
+[Unit]
+Description=Validate renewed Manacost edge certificates before updating the isolated relay
+After=certbot.service
+ConditionPathExists=/etc/manacost-timeweb/relay.conf
+
+[Service]
+Type=oneshot
+LoadCredential=ru.pem:/run/credentials/manacost-timeweb-relay.service/ru.pem
+LoadCredential=com.pem:/run/credentials/manacost-timeweb-relay.service/com.pem
+ExecStart=/etc/manacost-timeweb/refresh-certificates.sh
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX

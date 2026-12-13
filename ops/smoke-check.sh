@@ -10,7 +10,9 @@ case "$mode" in
 esac
 
 origin_ip='151.80.21.140'
-edge_ips=('194.67.92.242' '186.246.28.244')
+edge_ips=('91.198.220.213' '186.246.28.244')
+# Timeweb serves production only. The existing staging endpoints stay isolated.
+staging_edge_ips=('194.67.92.242' '186.246.28.244')
 edge_regions=('ru-moscow' 'ru-novosibirsk')
 skip_novosibirsk="${MANACOST_SKIP_NOVOSIBIRSK:-false}"
 image_path='/wp-content/uploads/2026/07/728x90.jpg'
@@ -132,11 +134,11 @@ check_staging() {
   request "$domain" "$origin_ip" '/_proxy_health' '200' true
   request "$domain" "$origin_ip" '/' '401' true
 
-  for index in "${!edge_ips[@]}"; do
+  for index in "${!staging_edge_ips[@]}"; do
     if skip_edge_for_maintenance "${edge_regions[$index]}"; then
       continue
     fi
-    check_edge "$domain" "${edge_ips[$index]}" "${edge_regions[$index]}" '401'
+    check_edge "$domain" "${staging_edge_ips[$index]}" "${edge_regions[$index]}" '401'
   done
 
   local relative_plugin='wordpress/mu-plugins/umami-views.php'

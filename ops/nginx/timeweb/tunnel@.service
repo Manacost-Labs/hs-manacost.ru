@@ -1,0 +1,24 @@
+[Unit]
+Description=Manacost Moscow Timeweb transport %i
+After=network-online.target manacost-timeweb-relay.service
+Wants=network-online.target manacost-timeweb-relay.service
+
+[Service]
+User=hs-tw-standby
+LoadCredential=identity:/etc/manacost-timeweb/identity
+LoadCredential=known:/etc/manacost-timeweb/known
+ExecStart=/usr/bin/ssh -F /dev/null -NT -i %d/identity -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -o ForwardAgent=no -o StrictHostKeyChecking=yes -o UserKnownHostsFile=%d/known -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no -o ExitOnForwardFailure=yes -o ServerAliveInterval=10 -o ServerAliveCountMax=3 -o ConnectTimeout=8 -R 127.0.0.1:1808%i:/run/manacost-timeweb/http.sock -R 127.0.0.1:1844%i:/run/manacost-timeweb/tls.sock hs-tw-link@91.198.220.213
+Restart=always
+RestartSec=5s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=91.198.220.213/32
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target
