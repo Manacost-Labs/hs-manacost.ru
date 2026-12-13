@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 final class HS_Assemble_Seo {
 
 	private const TITLE       = 'Сборка в Hearthstone — лучшие сочетания условий и эффектов | Манакост';
-	private const DESCRIPTION = 'Выберите карту с механикой «Собирает» и сравните четыре варианта для двух предложенных существ. Текст способности, винрейт и частота выбора в Стандарте и Вольном формате.';
+	private const DESCRIPTION = 'Выберите карту с механикой «Собирает» и существо в центре. Сравните эффекты, условия, частоту выбора и винрейт в Стандарте и Вольном формате.';
 	/** Social tags whose content is replaced in the head of the page (IndexPilot resolves it as the home page). */
 	private const SOCIAL = '/(<meta\s+(?:property|name)="(og:title|og:description|twitter:title|twitter:description)"\s+content=")[^"]*(")/i';
 

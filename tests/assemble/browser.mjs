@@ -21,6 +21,9 @@ try {
 	const donors = results.locator('.hsa-donor');
 	assert.equal(await page.locator('h1').first().innerText(), 'Сборка');
 	assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), 'https://hs-manacost.ru/standard/assemble/');
+	const description = await page.locator('meta[name=description]').first().getAttribute('content');
+	assert.match(description, /существо в центре/);
+	assert.equal(await page.locator('meta[property="og:description"]').first().getAttribute('content'), description);
 	assert.match(await page.locator('meta[name=robots]').first().getAttribute('content'), /noindex/);
 	await gallery.waitFor();
 	assert.equal(await gallery.locator('a:visible').count(), 3);
