@@ -6,6 +6,17 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
   const open = name => page.getByRole('button', { name, exact: true }).click();
   const email = guest.locator('input[type=email]');
   const password = guest.locator('input[type=password]');
+  const checkFieldScale = async () => {
+    // Sample both controls in the same frame during the form entrance.
+    const { width, height, offset } = await password.evaluate(input => {
+      const field = input.getBoundingClientRect();
+      const reveal = input.form.querySelector('[data-reveal]').getBoundingClientRect();
+      return { width: field.width, height: field.height, offset: (field.top + field.bottom - reveal.top - reveal.bottom) / 2 };
+    });
+    const viewport = page.viewportSize().width;
+    assert.ok(width >= Math.min(viewport - 40, 448) && height >= (viewport >= 768 ? 56 : 48));
+    assert.ok(Math.abs(offset) < 1, 'center the eye in the password field');
+  };
   const code = guest.locator('input[autocomplete=one-time-code]');
   const problem = guest.getByRole('alert');
   const account = 'reader@example.test';
@@ -76,6 +87,7 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
       }));
     }
     assert.equal(await password.getAttribute('autocomplete'), 'new-password');
+    await checkFieldScale();
     await assertFits();
     assert.ok(await guest.locator('input:visible,button:visible').evaluateAll(nodes => nodes.every(node =>
       node.getBoundingClientRect().height >= 44 && node.getBoundingClientRect().right <= innerWidth)));
@@ -83,6 +95,7 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
     await open('Войти');
     assert.equal(await password.getAttribute('autocomplete'), 'current-password');
     assert.equal(await guest.locator('input:visible').count(), 2);
+    await checkFieldScale();
     await assertFits();
     if ([1440,390].includes(width)) await capture('email-login-' + width);
   }
