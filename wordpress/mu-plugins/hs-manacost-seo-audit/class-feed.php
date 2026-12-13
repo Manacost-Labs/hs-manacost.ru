@@ -65,6 +65,7 @@ final class HS_Manacost_SEO_Feed {
 		add_action( 'wp_head', array( self::class, 'style' ) );
 		if ( '' === HS_Manacost_SEO_Decks_Routes::current_class_slug() ) {
 			ob_start( array( self::class, 'lift' ) );
+			add_filter( 'body_class', array( self::class, 'body_class' ) );
 		}
 		add_filter( 'the_title', array( self::class, 'page_title' ), 20, 2 );
 		if ( ! has_action( 'tdc_header' ) ) {
@@ -194,6 +195,17 @@ final class HS_Manacost_SEO_Feed {
 			self::selection( $patch );
 		}
 		echo '</div>';
+	}
+
+	/**
+	 * Marks the main feed, whose full-width banner replaces the theme's band above the content.
+	 *
+	 * @param string[] $classes Body classes.
+	 * @return string[]
+	 */
+	public static function body_class( array $classes ): array {
+		$classes[] = 'hs-decks-feed';
+		return $classes;
 	}
 
 	/**
