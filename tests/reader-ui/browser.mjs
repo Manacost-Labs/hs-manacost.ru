@@ -231,8 +231,13 @@ try {
     if (await page.locator('[data-reader-guest]').isVisible()) {
       assert.match(outerAlignment.artwork, /the-witchwood/, `forest must be on the full boxed wrapper at ${width}px`);
       assert.equal(outerAlignment.mainBackground, 'rgb(9, 24, 43)', 'dark fallback spans both gutters if the image is unavailable');
+      const main = await page.locator('.mc-reader-page').boundingBox();
       const controls = await page.locator('[data-reader-guest]').boundingBox();
-      assert.ok(controls.width >= Math.min(width - 40, 352), 'use available phone width and a wider desktop form');
+      const status = await page.locator('[data-reader-status]').boundingBox();
+      const back = await page.locator('.mc-reader__back').boundingBox();
+      assert.ok(controls.width >= Math.min(width - 40, 448), 'use the phone width and expand on larger screens');
+      assert.ok(controls.y - main.y <= 64, 'avoid reserving a second header above the form');
+      assert.ok(back.y - status.y - status.height <= 80, 'the return link should follow the guest content');
       return;
     } else if (width >= 1180) {
       assert.ok(outerAlignment.main.width > outerAlignment.inner.width, 'signed-in layout keeps the Newspaper grid');
@@ -299,7 +304,9 @@ try {
     assert.equal(await methods.count(), 5);
     assert.ok(await methods.evaluateAll(buttons => buttons.every(button => {
       const rect = button.getBoundingClientRect();
-      return rect.width >= 44 && rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth;
+      // The entrance translates by fractional pixels. Check the layout size independently.
+      return rect.width >= 44 && rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth
+        && button.offsetHeight >= (innerWidth >= 768 ? 56 : 48);
     })), 'guest controls must fit and keep their touch targets');
     if ([390, 1440].includes(width)) await capture(`guest-${width}`);
   }
