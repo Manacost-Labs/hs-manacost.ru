@@ -60,7 +60,15 @@ export function createProfileRoutes({ store, identity, profiles, validWrite, jso
         const body = await bodyBytes(request, 4096);
         try { input = JSON.parse(body.toString('utf8')); } catch { throw new ProfileValidationError(); }
       }
-      if (avatar && request.method === 'PUT') bytes = await bodyBytes(request, 4 * 1024 * 1024);
+      // A JSON body picks a bundled portrait; any other body is an uploaded photo.
+      const preset = avatar && request.method === 'PUT'
+        && request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() === 'application/json';
+      if (preset) {
+        const body = await bodyBytes(request, 256);
+        try { input = JSON.parse(body.toString('utf8')); } catch { throw new ProfileValidationError(); }
+        if (!input || Object.getPrototypeOf(input) !== Object.prototype || Object.keys(input).length !== 1
+          || typeof input.preset !== 'string') throw new ProfileValidationError();
+      } else if (avatar && request.method === 'PUT') bytes = await bodyBytes(request, 4 * 1024 * 1024);
       const verified = request.method === 'GET'
         ? await verifiedReader(store, identity, id, signal)
         : await verifiedWriter(store, identity, id, signal);
@@ -78,6 +86,7 @@ export function createProfileRoutes({ store, identity, profiles, validWrite, jso
       const version = Number(value);
       if (current.version !== version) throw new ProfileConflictError();
       if (request.method === 'DELETE') return json(200, { profile: profiles.setAvatar(subject, null, version) });
+      if (preset) return json(200, { profile: profiles.setAvatarPreset(subject, input.preset, version) });
       if (Date.now() - windowStart >= 60000) { uploads.clear(); windowStart = Date.now(); }
       if (!uploads.has(subject) && uploads.size >= 4096) throw new AvatarBusyError();
       const count = (uploads.get(subject) ?? 0) + 1; uploads.set(subject, count);

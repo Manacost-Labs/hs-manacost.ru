@@ -113,6 +113,39 @@ function hs_manacost_reader_guest_methods(): string {
 }
 
 /**
+ * Classic hero portraits a reader can use instead of an uploaded photo.
+ *
+ * @return array<string, string> Preset key => hero name.
+ */
+function hs_manacost_reader_avatar_presets(): array {
+	return array(
+		'mage'         => 'Джайна',
+		'warrior'      => 'Гаррош',
+		'shaman'       => 'Тралл',
+		'paladin'      => 'Утер',
+		'hunter'       => 'Рексар',
+		'druid'        => 'Малфурион',
+		'rogue'        => 'Валира',
+		'priest'       => 'Андуин',
+		'warlock'      => 'Гул\'дан',
+		'demon-hunter' => 'Иллидан',
+		'death-knight' => 'Артас',
+	);
+}
+
+/** Portrait buttons; the editor script marks the chosen one and saves on click. */
+function hs_manacost_reader_avatar_preset_picker(): string {
+	$buttons = '';
+	foreach ( hs_manacost_reader_avatar_presets() as $key => $hero ) {
+		$buttons .= '<button type="button" class="mc-reader__preset" data-reader-avatar-preset="' . esc_attr( $key ) . '" aria-pressed="false" title="' . esc_attr( $hero ) . '">'
+			. '<img src="/wp-content/mu-plugins/hs-manacost-reader/avatars/' . esc_attr( $key ) . '.webp" width="64" height="64" alt="" loading="lazy" decoding="async">'
+			. '<span>' . esc_html( $hero ) . '</span></button>';
+	}
+	return '<fieldset class="mc-reader__presets"><legend class="mc-ui-label">Или герой Hearthstone</legend>'
+		. '<div class="mc-reader__preset-grid">' . $buttons . '</div></fieldset>';
+}
+
+/**
  * Render one account section tab; the reader script owns selection and counts.
  *
  * @param string $name  Panel identifier.
@@ -172,7 +205,7 @@ function hs_manacost_reader_account_shell( array $config = array() ): string {
 		. '<img data-reader-avatar-image alt="" hidden><span data-reader-avatar-placeholder aria-hidden="true">М</span></div></div>'
 		. '<div class="mc-reader__identity-copy"><h2 id="mc-reader-profile-title" class="mc-reader__identity" data-reader-identity></h2>'
 		. '<div class="mc-reader__tags"><span class="mc-reader__class-mark" title="Любимый класс"><span class="mc-reader__sr">Любимый класс: </span><img class="mc-reader__crest" data-reader-class-crest alt="" width="22" height="22" hidden><strong data-reader-preview-class></strong></span>'
-		. '<span class="mc-reader__paid-badge" data-reader-paid role="img" aria-label="Подписчик Boosty" title="Платный подписчик" hidden>' . hs_manacost_reader_account_icon( 'crown' ) . '<span>Подписчик Boosty</span></span><span class="mc-reader__admin-badge" data-reader-administrator hidden>Администратор</span>'
+		. '<span class="mc-reader__paid-badge" data-reader-paid role="img" aria-label="Подписчик Boosty" title="Платный подписчик" hidden>' . hs_manacost_reader_account_icon( 'crown' ) . '<span>Подписчик Boosty</span></span><span class="mc-reader__admin-badge" data-reader-administrator hidden>Администратор</span><span class="mc-reader__number-badge" data-reader-public-number title="Номер публичного профиля" hidden></span>'
 		. '<span class="mc-reader__social-marks">' . hs_manacost_reader_author_mark( 'twitch' ) . hs_manacost_reader_author_mark( 'youtube' ) . '</span></div>'
 		. '<p class="mc-reader__bio" data-reader-preview-bio></p><p class="mc-reader__draft-note" data-reader-preview-label hidden role="status" aria-live="polite"></p></div>'
 		. '<div class="mc-reader__profile-controls"><button class="mc-reader__button mc-reader__edit-button mc-ui-button" data-reader-open-editor type="button">' . hs_manacost_reader_account_icon( 'edit' ) . '<span>Изменить профиль</span></button>'
@@ -185,15 +218,16 @@ function hs_manacost_reader_account_shell( array $config = array() ): string {
 		. '<div id="mc-reader-panel-comments" role="tabpanel" aria-labelledby="mc-reader-tab-comments" data-reader-panel="comments" hidden><section class="mc-reader__activity" data-reader-replies-block hidden><h3>' . hs_manacost_reader_account_icon( 'reply' ) . 'Вам ответили</h3><ul data-reader-replies></ul></section>'
 		. '<section class="mc-reader__activity" data-reader-mine-block hidden><h3>' . hs_manacost_reader_account_icon( 'discuss' ) . 'Мои комментарии</h3><ul data-reader-mine></ul></section><p class="mc-reader__favorites-status" data-reader-activity-status role="status" aria-live="polite"></p></div></section>'
 		. '<form class="mc-reader__workspace" data-reader-profile-editor hidden aria-labelledby="mc-reader-editor-title">'
-		. '<div class="mc-reader__editor-head"><div><h2 id="mc-reader-editor-title">Настройки профиля</h2></div><button class="mc-reader__button mc-ui-button mc-ui-button--text" data-reader-cancel-editor type="button">' . hs_manacost_reader_account_icon( 'close' ) . '<span>Закрыть</span></button></div>'
+		. '<div class="mc-reader__editor-head"><div><h2 id="mc-reader-editor-title">Настройки профиля</h2><p class="mc-reader__editor-lead mc-ui-help">Профиль публичный: имя, аватар, описание, класс и ссылки видны всем читателям.</p></div><button class="mc-reader__button mc-ui-button mc-ui-button--text" data-reader-cancel-editor type="button">' . hs_manacost_reader_account_icon( 'close' ) . '<span>Закрыть</span></button></div>'
 		. '<p class="mc-reader__editor-status" data-reader-editor-status role="status" aria-live="polite"></p>'
 		. '<div class="mc-reader__editor-grid"><section class="mc-reader__preview" aria-label="Фото профиля">'
-		. '<span class="mc-ui-label">Фото профиля</span><div class="mc-reader__avatar mc-reader__avatar--editor" data-reader-editor-avatar role="img" aria-label="Предпросмотр фото">'
+		. '<span class="mc-ui-label">Аватар</span><div class="mc-reader__avatar mc-reader__avatar--editor" data-reader-editor-avatar role="img" aria-label="Предпросмотр фото">'
 		. '<img data-reader-editor-avatar-image alt="" hidden><span data-reader-editor-avatar-placeholder aria-hidden="true">М</span></div>'
-		. '<div class="mc-reader__avatar-controls"><label class="mc-reader__upload mc-ui-button mc-ui-button--secondary" for="mc-reader-avatar">' . hs_manacost_reader_account_icon( 'camera' ) . '<span>Выбрать фото</span>'
+		. '<div class="mc-reader__avatar-controls"><label class="mc-reader__upload mc-ui-button mc-ui-button--secondary" for="mc-reader-avatar">' . hs_manacost_reader_account_icon( 'camera' ) . '<span>Загрузить фото</span>'
 		. '<input id="mc-reader-avatar" data-reader-avatar-input type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="mc-reader-avatar-help"></label>'
 		. '<p id="mc-reader-avatar-help" class="mc-reader__help mc-ui-help">До 4 МБ · JPEG, PNG, WebP. Сохраняется сразу.</p>'
-		. '<button class="mc-reader__text-button mc-ui-button mc-ui-button--text" data-reader-remove-avatar type="button" hidden>' . hs_manacost_reader_account_icon( 'trash' ) . '<span>Удалить фото</span></button></div></section>'
+		. '<button class="mc-reader__text-button mc-ui-button mc-ui-button--text" data-reader-remove-avatar type="button" hidden>' . hs_manacost_reader_account_icon( 'trash' ) . '<span>Удалить фото</span></button></div>'
+		. hs_manacost_reader_avatar_preset_picker() . '</section>'
 		. '<div class="mc-reader__fields" aria-label="Данные профиля">'
 		. '<label class="mc-reader__field" for="mc-reader-display-name"><span class="mc-ui-label">Имя в Манакосте</span>'
 		. '<input class="mc-ui-control" id="mc-reader-display-name" data-reader-display-name type="text" autocomplete="nickname" required aria-describedby="mc-reader-name-count"></label>'

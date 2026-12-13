@@ -4691,7 +4691,7 @@
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/mu-plugins/hs-manacost-reader.php",
-        "line": 119
+        "line": 123
       },
       {
         "name": "hs_vs_radar_chart",

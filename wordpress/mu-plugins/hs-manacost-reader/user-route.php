@@ -1,0 +1,176 @@
+<?php
+/**
+ * Public reader profiles at /user/<number>/.
+ *
+ * A virtual page: no WordPress post backs it and no reader data is read here.
+ * The anonymous shell is cacheable; the profile arrives from the Reader API.
+ *
+ * @package Manacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+const HS_READER_USER_QUERY_VAR = 'hs_reader_user';
+
+/** Register the route hooks; called only on Reader application hosts. */
+function hs_reader_user_route_register(): void {
+	add_filter( 'request', 'hs_reader_user_route_request' );
+	add_action( 'parse_query', 'hs_reader_user_route_parse_query' );
+	add_filter( 'posts_pre_query', 'hs_reader_user_route_posts', 10, 2 );
+	// After Newspaper's tagdiv_pre_handle_404 (10), which 404s any URL url_to_postid() resolves.
+	add_filter( 'pre_handle_404', 'hs_reader_user_route_pre_404', 20, 2 );
+	add_action( 'template_redirect', 'hs_reader_user_route_prepare', 1 );
+	// After tdc_template_include (99).
+	add_filter( 'template_include', 'hs_reader_user_route_template', 100 );
+	add_filter( 'wp_robots', 'hs_reader_user_route_robots', 100 );
+	add_filter( 'document_title_parts', 'hs_reader_user_route_title', 100 );
+	add_filter( 'body_class', 'hs_reader_user_route_body_class' );
+}
+
+/** Request path without the query string. */
+function hs_reader_user_route_path(): string {
+	// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Matched only against a strict numeric pattern below.
+	$uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
+	$path = wp_parse_url( $uri, PHP_URL_PATH );
+	return is_string( $path ) ? $path : '';
+}
+
+/**
+ * Profile number in a /user/<number>/ path, or 0.
+ *
+ * @param string $path Request path.
+ */
+function hs_reader_user_route_number_from_path( string $path ): int {
+	return 1 === preg_match( '#\A/user/([1-9][0-9]{0,9})/?\z#', $path, $match ) ? (int) $match[1] : 0;
+}
+
+/** Number of the profile the main query shows, or 0. */
+function hs_reader_user_route_number(): int {
+	global $wp_query;
+	if ( ! $wp_query instanceof WP_Query || ! $wp_query->is_main_query() ) {
+		return 0;
+	}
+	$number = $wp_query->get( HS_READER_USER_QUERY_VAR );
+	return is_numeric( $number ) && (int) $number > 0 ? (int) $number : 0;
+}
+
+/**
+ * Replace whatever the rewrite rules matched for a profile path.
+ *
+ * @param mixed $query_vars Parsed request.
+ * @return mixed
+ */
+function hs_reader_user_route_request( $query_vars ) {
+	$number = hs_reader_user_route_number_from_path( hs_reader_user_route_path() );
+	if ( $number < 1 ) {
+		if ( is_array( $query_vars ) ) {
+			unset( $query_vars[ HS_READER_USER_QUERY_VAR ] );
+		}
+		return $query_vars;
+	}
+	return array( HS_READER_USER_QUERY_VAR => $number );
+}
+
+/**
+ * The profile page is neither home, archive nor 404.
+ *
+ * @param WP_Query $query Query being parsed.
+ */
+function hs_reader_user_route_parse_query( WP_Query $query ): void {
+	if ( ! $query->is_main_query() || ! $query->get( HS_READER_USER_QUERY_VAR ) ) {
+		return;
+	}
+	$query->is_home     = false;
+	$query->is_archive  = false;
+	$query->is_404      = false;
+	$query->is_singular = false;
+	$query->is_page     = false;
+}
+
+/**
+ * No database query for the profile page.
+ *
+ * @param mixed    $posts Short-circuit value.
+ * @param WP_Query $query Query.
+ * @return mixed
+ */
+function hs_reader_user_route_posts( $posts, WP_Query $query ) {
+	return $query->is_main_query() && $query->get( HS_READER_USER_QUERY_VAR ) ? array() : $posts;
+}
+
+/**
+ * The empty main query of the profile page is not a 404.
+ *
+ * @param mixed    $handled Short-circuit value.
+ * @param WP_Query $query   Main query.
+ * @return mixed
+ */
+function hs_reader_user_route_pre_404( $handled, WP_Query $query ) {
+	return $query->is_main_query() && $query->get( HS_READER_USER_QUERY_VAR ) ? true : $handled;
+}
+
+/** Send /user/12 to /user/12/ and answer 200 for the shell. */
+function hs_reader_user_route_prepare(): void {
+	$number = hs_reader_user_route_number();
+	if ( $number < 1 ) {
+		return;
+	}
+	$canonical = '/user/' . $number . '/';
+	if ( hs_reader_user_route_path() !== $canonical ) {
+		wp_safe_redirect( $canonical, 301 );
+		exit;
+	}
+	add_filter( 'redirect_canonical', '__return_false', PHP_INT_MAX );
+	status_header( 200 );
+}
+
+/**
+ * Theme frame around the profile shell.
+ *
+ * @param string $template Template chosen by WordPress and the theme.
+ */
+function hs_reader_user_route_template( string $template ): string {
+	return hs_reader_user_route_number() > 0 ? __DIR__ . '/reader-user-page.php' : $template;
+}
+
+/**
+ * Reader profiles are user content: keep them out of search results.
+ *
+ * @param array<string, bool|string> $robots Robots directives.
+ * @return array<string, bool|string>
+ */
+function hs_reader_user_route_robots( array $robots ): array {
+	if ( hs_reader_user_route_number() < 1 ) {
+		return $robots;
+	}
+	unset( $robots['index'], $robots['max-image-preview'] );
+	$robots['noindex'] = true;
+	$robots['follow']  = true;
+	return $robots;
+}
+
+/**
+ * Generic title; the reader's name is filled in by the page script.
+ *
+ * @param array<string, string> $parts Title parts.
+ * @return array<string, string>
+ */
+function hs_reader_user_route_title( array $parts ): array {
+	if ( hs_reader_user_route_number() > 0 ) {
+		$parts['title'] = 'Профиль читателя';
+	}
+	return $parts;
+}
+
+/**
+ * Mark the profile page for theme-level styles.
+ *
+ * @param mixed $classes Body classes.
+ * @return mixed
+ */
+function hs_reader_user_route_body_class( $classes ) {
+	if ( is_array( $classes ) && hs_reader_user_route_number() > 0 ) {
+		$classes[] = 'mc-reader-user-page';
+	}
+	return $classes;
+}

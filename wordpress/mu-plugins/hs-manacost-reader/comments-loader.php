@@ -12,6 +12,7 @@ require_once __DIR__ . '/comments-editorial.php';
 require_once __DIR__ . '/comments-editorial-control.php';
 require_once __DIR__ . '/article-favorite.php';
 require_once __DIR__ . '/article-cards.php';
+require_once __DIR__ . '/user-route.php';
 
 /** Register opt-in public shells, never a WordPress authentication adapter. */
 function hs_reader_comments_bootstrap(): void {
@@ -83,7 +84,7 @@ function hs_reader_comments_template( string $template ): string {
 /** Load discussion and favorite bundles only on their matching safe public surfaces. */
 function hs_reader_comments_assets(): void {
 	$page     = hs_manacost_reader_page();
-	$public   = $page && is_page( $page->ID ) && hs_reader_public_profile_request();
+	$public   = ( $page && is_page( $page->ID ) && hs_reader_public_profile_request() ) || hs_reader_user_route_number() > 0;
 	$thread   = is_singular( 'post' ) && hs_reader_comment_article( (int) get_the_ID() )['allowed'];
 	$favorite = is_singular( 'post' ) && hs_reader_favorite_article( (int) get_the_ID() )['allowed'];
 	if ( ! $public && ! $thread && ! $favorite ) {

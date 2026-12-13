@@ -225,8 +225,10 @@ echo json_encode($GLOBALS['assets']);'''
         # and in-place reaction updates, then by 8 KB for the account guest
         # invitation, account menu icons and the cover save chip. The deck-feed
         # account (covers, search, comment activity) and the write-first comment
-        # invitation added about 18 KB at the owner's request; keep it tight.
-        self.assertLessEqual(sum(path.stat().st_size for path in assets), 192_000)
+        # invitation added about 18 KB at the owner's request; then about 7 KB
+        # for one-click comment sign-in, hero portraits and numbered public
+        # profiles (owner request, 2026-12); keep it tight.
+        self.assertLessEqual(sum(path.stat().st_size for path in assets), 200_000)
         # Email forms, focus states, visibility control and motion are account-only.
         entry = [(PHP.parent / name).read_bytes() for name in ('reader-email.js', 'reader-email.css')]
         self.assertLessEqual(sum(map(len, entry)), 18_000)
@@ -236,8 +238,9 @@ echo json_encode($GLOBALS['assets']);'''
         self.assertLessEqual((PHP.parent / 'bootstrap.js').stat().st_size, 2_500)
         # Loaded on every public page, so it keeps its own small guard.
         self.assertLessEqual((PHP.parent / 'header-session.js').stat().st_size, 2_700)
-        self.assertLessEqual((PHP.parent / 'comments.js').stat().st_size, 39_500)
-        self.assertLessEqual((PHP.parent / 'comments.css').stat().st_size, 18_500)
+        # +2.6 KB: one-click comment sign-in (owner request, 2026-12).
+        self.assertLessEqual((PHP.parent / 'comments.js').stat().st_size, 42_500)
+        self.assertLessEqual((PHP.parent / 'comments.css').stat().st_size, 20_000)
 
     @classmethod
     def setUpClass(cls):

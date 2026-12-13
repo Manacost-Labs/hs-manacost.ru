@@ -22,7 +22,7 @@ test('profiles have stable public ids, a safe HP fallback, and persist without l
     let store = profiles(db);
     const first = store.getOrCreate('reader-1', '  Алиса\u202e  ');
     assert.match(first.id, /^[0-9a-f]{8}-[0-9a-f]{4}-[4][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
-    assert.deepEqual(first, { id: first.id, displayName: 'Алиса', bio: '', favoriteClass: null, twitchUrl: null, youtubeUrl: null, version: 1, avatarUrl: null });
+    assert.deepEqual(first, { id: first.id, displayName: 'Алиса', bio: '', favoriteClass: null, twitchUrl: null, youtubeUrl: null, version: 1, avatarUrl: null, avatarPreset: null, number: 1, profileUrl: '/user/1/' });
     db.close();
 
     db = new DatabaseSync(d.filename);
@@ -117,5 +117,53 @@ test('profiles require a nonempty authenticated subject', () => {
   try {
     const store = profiles(db);
     for (const subject of [undefined, null, '', '   ']) assert.throws(() => store.getOrCreate(subject, 'Алиса'), ProfileValidationError);
+  } finally { db.close(); }
+});
+
+test('existing profiles get stable public numbers in creation order and new ones continue the sequence', () => {
+  const d = disk();
+  try {
+    let db = new DatabaseSync(d.filename);
+    // A table created before public numbers existed.
+    db.exec(`CREATE TABLE reader_profiles (id TEXT PRIMARY KEY, issuer TEXT NOT NULL, subject TEXT NOT NULL, display_name TEXT NOT NULL,
+      bio TEXT NOT NULL, favorite_class TEXT, version INTEGER NOT NULL CHECK (version > 0), avatar BLOB, avatar_version TEXT, UNIQUE (issuer, subject))`);
+    const legacy = db.prepare("INSERT INTO reader_profiles VALUES (?, 'https://hearthpulse.net/identity', ?, ?, '', NULL, 1, NULL, NULL)");
+    legacy.run('11111111-1111-4111-8111-111111111111', 'old-b', 'Первый');
+    legacy.run('00000000-0000-4000-8000-000000000000', 'old-a', 'Второй');
+    let store = profiles(db);
+    assert.equal(store.getOrCreate('old-b').number, 1);
+    assert.equal(store.getOrCreate('old-a').number, 2);
+    assert.deepEqual([store.getOrCreate('new').number, store.getOrCreate('new').profileUrl], [3, '/user/3/']);
+    db.close();
+    db = new DatabaseSync(d.filename);
+    store = profiles(db);
+    assert.equal(store.getOrCreate('old-a').number, 2, 'reopening never renumbers');
+    assert.equal(store.getOrCreate('newer').number, 4);
+    assert.equal(store.publicByNumber(4).display_name, 'Читатель');
+    assert.equal(store.publicByNumber(99), null);
+    assert.equal(store.publicByNumber(0), null);
+    db.close();
+  } finally { d.cleanup(); }
+});
+
+test('a hero portrait replaces the photo, is versioned and an upload or removal clears the choice', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    const store = profiles(db);
+    const first = store.getOrCreate('reader', 'Алиса');
+    assert.throws(() => store.setAvatarPreset('reader', 'murloc', 1), ProfileValidationError);
+    assert.throws(() => store.setAvatarPreset('reader', 'mage', 2), ProfileConflictError);
+    const jaina = store.setAvatarPreset('reader', 'mage', first.version);
+    assert.equal(jaina.avatarPreset, 'mage');
+    assert.match(jaina.avatarUrl, /^\/reader-api\/v1\/profile\/avatar\?v=[A-Za-z0-9_-]{32}$/);
+    const bytes = store.avatar('reader').bytes;
+    assert.equal(bytes.subarray(8, 12).toString('ascii'), 'WEBP');
+    const version = new URL(jaina.avatarUrl, 'https://x.test').searchParams.get('v');
+    assert.deepEqual(store.publicAvatar(jaina.number, version), bytes);
+    assert.equal(store.publicAvatar(jaina.number, 'x'.repeat(32)), null);
+    const uploaded = store.setAvatar('reader', Buffer.from('photo'), jaina.version);
+    assert.equal(uploaded.avatarPreset, null);
+    const thrall = store.setAvatarPreset('reader', 'shaman', uploaded.version);
+    assert.equal(store.setAvatar('reader', null, thrall.version).avatarPreset, null);
   } finally { db.close(); }
 });

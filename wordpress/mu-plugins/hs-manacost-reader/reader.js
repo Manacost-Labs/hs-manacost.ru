@@ -456,10 +456,6 @@
 				setCount( 'reactions', data.totals.reactions );
 				tabs[ 1 ]?.removeAttribute( 'hidden' );
 				if ( stats ) stats.hidden = false;
-				if ( publicProfile && data.totals.comments > 0 && favoriteId.test( currentProfileId ) ) {
-					publicProfile.href = `/account/?reader=${ currentProfileId }`;
-					publicProfile.hidden = false;
-				}
 				// No stored read state: a reply from the last three days counts as new.
 				if ( newReplies ) newReplies.hidden = ! replies.some( item => item.createdAt > Date.now() - 3 * 864e5 );
 			} catch ( error ) { /* Bookmarks remain usable without community activity. */ }
@@ -580,6 +576,18 @@
 			favoritesOwnerId = nextFavoritesOwnerId;
 			currentProfileId = nextFavoritesOwnerId;
 			currentCsrfToken = data.csrfToken;
+			// Every profile is public at /user/<number>/ from the first sign-in.
+			const publicNumber = Number.isSafeInteger( data.profile.number ) && data.profile.number > 0 ? data.profile.number : 0;
+			if ( publicProfile ) {
+				publicProfile.hidden = ! publicNumber;
+				if ( publicNumber ) publicProfile.href = `/user/${ publicNumber }/`;
+				else publicProfile.removeAttribute( 'href' );
+			}
+			const numberMark = $( '[data-reader-public-number]' );
+			if ( numberMark ) {
+				numberMark.textContent = publicNumber ? `№${ publicNumber }` : '';
+				numberMark.hidden = ! publicNumber;
+			}
 			identity.hidden = false;
 			actions.replaceChildren();
 			accountActions.replaceChildren();

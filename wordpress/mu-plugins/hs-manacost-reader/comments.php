@@ -19,6 +19,31 @@ function hs_reader_comment_starter( string $label, string $starter ): string {
 	return '<button class="mc-comments__starter" type="button" data-comments-starter="' . esc_attr( $starter ) . '">' . esc_attr( $label ) . '</button>';
 }
 
+/**
+ * One-click sign-in buttons. The script adds the per-visitor OAuth state, so
+ * the cached shell carries none.
+ *
+ * @param string $return_to Same-site path the reader comes back to.
+ */
+function hs_reader_comment_providers( string $return_to ): string {
+	$providers = array(
+		'telegram' => 'Telegram',
+		'discord'  => 'Discord',
+		'google'   => 'Google',
+		'yandex'   => 'Яндекс',
+	);
+	$buttons   = '';
+	foreach ( $providers as $provider => $name ) {
+		$buttons .= '<button type="button" class="mc-comments__provider mc-comments__provider--' . esc_attr( $provider ) . '" data-provider="' . esc_attr( $provider ) . '" aria-describedby="reader-comments-consent">'
+			. '<img src="/wp-content/mu-plugins/hs-manacost-reader/art/' . esc_attr( $provider ) . '.svg" width="20" height="20" alt="" loading="lazy" decoding="async"><span>' . esc_attr( $name ) . '</span></button>';
+	}
+	// A group, not a form: it sits inside the comment form, and forms cannot nest.
+	return '<div class="mc-comments__providers" role="group" aria-label="' . esc_attr( esc_html__( 'Вход через сервис', 'hs-manacost-reader' ) ) . '" data-comments-social data-return-to="' . esc_attr( $return_to ) . '">'
+		. $buttons . '</div>'
+		. '<small class="mc-comments__consent" id="reader-comments-consent">' . esc_html__( 'Вход через HearthPulse: Манакост получит ID и имя профиля и сохранит вход до 30 дней. Профиль читателя публичный.', 'hs-manacost-reader' ) . '</small>'
+		. '<small class="mc-comments__social-error" role="alert" data-comments-social-error hidden>' . esc_html__( 'Вход не удался. Повторите попытку.', 'hs-manacost-reader' ) . '</small>';
+}
+
 /** Render a cache-safe shell; profile data arrives only from the independent BFF. */
 function hs_reader_comments_shell(): string {
 	$post_id   = (int) get_the_ID();
@@ -31,7 +56,10 @@ function hs_reader_comments_shell(): string {
 		. '<header class="mc-comments__header"><h2 id="reader-comments-title">' . esc_html__( 'Комментарии', 'hs-manacost-reader' ) . ' <span class="mc-comments__total" data-comments-total hidden></span></h2></header>'
 		. '<form class="mc-comments__composer" data-comments-form hidden>'
 		. '<div class="mc-comments__composer-heading"><div class="mc-comments__composer-identity"><div class="mc-comments__me" data-comments-me></div>'
-		. '<p class="mc-comments__login" data-comments-login hidden><img src="/wp-content/mu-plugins/hs-manacost-reader/art/hp-flame-72.webp" width="36" height="36" alt="" loading="lazy" decoding="async"><span>' . esc_html__( 'Пишите сразу — при отправке попросим войти, текст сохранится. Пароль от сайта не нужен.', 'hs-manacost-reader' ) . ' <a href="' . esc_attr( $login ) . '" rel="nofollow">' . esc_html__( 'Войти через HearthPulse', 'hs-manacost-reader' ) . '</a></span></p></div><a class="mc-ui-button mc-ui-button--text mc-comments__profile-link" href="/account/" aria-label="' . esc_attr( esc_html__( 'Изменить профиль', 'hs-manacost-reader' ) ) . '"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14.5 5.5 4 4M4 20l3.4-.7L19 7.7a1.4 1.4 0 0 0 0-2l-.7-.7a1.4 1.4 0 0 0-2 0L4.7 16.6 4 20Z"/></svg><span>' . esc_html__( 'Профиль', 'hs-manacost-reader' ) . '</span></a></div>'
+		. '<div class="mc-comments__login" data-comments-login hidden><p class="mc-comments__login-title">' . esc_html__( 'Войдите в один клик', 'hs-manacost-reader' ) . '</p>'
+		. '<p class="mc-comments__login-lead">' . esc_html__( 'Можно сначала написать комментарий — после входа текст останется на месте.', 'hs-manacost-reader' ) . '</p>'
+		. hs_reader_comment_providers( $path . '#reader-comments' )
+		. '<p class="mc-comments__login-more"><a href="' . esc_attr( $login ) . '" rel="nofollow">' . esc_html__( 'Войти по почте', 'hs-manacost-reader' ) . '</a></p></div></div><a class="mc-ui-button mc-ui-button--text mc-comments__profile-link" href="/account/" aria-label="' . esc_attr( esc_html__( 'Изменить профиль', 'hs-manacost-reader' ) ) . '"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14.5 5.5 4 4M4 20l3.4-.7L19 7.7a1.4 1.4 0 0 0 0-2l-.7-.7a1.4 1.4 0 0 0-2 0L4.7 16.6 4 20Z"/></svg><span>' . esc_html__( 'Профиль', 'hs-manacost-reader' ) . '</span></a></div>'
 		. '<div class="mc-comments__reply-context"><p data-comments-reply hidden></p><button class="mc-ui-button mc-ui-button--text" type="button" data-comments-cancel hidden>' . esc_html__( 'Отменить ответ', 'hs-manacost-reader' ) . '</button></div>'
 		. '<label class="mc-ui-label" for="reader-comment-body">' . esc_html__( 'Комментарий', 'hs-manacost-reader' ) . '</label><textarea class="mc-ui-control" id="reader-comment-body" data-comments-body rows="4" minlength="2" maxlength="1000" aria-describedby="reader-comment-count" placeholder="' . esc_attr( esc_html__( 'Что думаете о статье? Задайте вопрос или поделитесь опытом', 'hs-manacost-reader' ) ) . '" required></textarea>'
 		. '<div class="mc-comments__starters" data-comments-starters>' . hs_reader_comment_starter( 'Задать вопрос', 'У меня вопрос: ' ) . hs_reader_comment_starter( 'Мой результат', 'Сыграл(а) так: ' ) . hs_reader_comment_starter( 'Своя идея', 'Я бы поменял(а): ' ) . '</div>'

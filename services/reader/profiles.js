@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { AVATAR_PRESETS, avatarPresetBytes } from './avatar-presets.js';
 
 export class ProfileValidationError extends Error {
   constructor(message) { super(message); this.name = 'ProfileValidationError'; }
@@ -102,14 +103,24 @@ export class ReaderProfiles {
       const columns = new Set(db.prepare('PRAGMA table_info(reader_profiles)').all().map(row => row.name));
       if (!columns.has('twitch_url')) db.exec('ALTER TABLE reader_profiles ADD COLUMN twitch_url TEXT');
       if (!columns.has('youtube_url')) db.exec('ALTER TABLE reader_profiles ADD COLUMN youtube_url TEXT');
+      if (!columns.has('avatar_preset')) db.exec('ALTER TABLE reader_profiles ADD COLUMN avatar_preset TEXT');
+      if (!columns.has('public_number')) db.exec('ALTER TABLE reader_profiles ADD COLUMN public_number INTEGER');
+      // Every reader gets a short public number in creation order. Numbers are
+      // never reused or renumbered, so /user/<number>/ links stay stable.
+      let next = db.prepare('SELECT COALESCE(MAX(public_number), 0) AS n FROM reader_profiles').get().n;
+      const number = db.prepare('UPDATE reader_profiles SET public_number = ? WHERE rowid = ?');
+      for (const row of db.prepare('SELECT rowid AS id FROM reader_profiles WHERE public_number IS NULL ORDER BY rowid').all()) number.run(++next, row.id);
+      db.exec('CREATE UNIQUE INDEX IF NOT EXISTS reader_profiles_public_number ON reader_profiles(public_number)');
       db.exec('COMMIT');
     } catch (error) { try { db.exec('ROLLBACK'); } catch {} throw error; }
     this.statements = {
-      select: db.prepare('SELECT id, display_name, bio, favorite_class, version, avatar_version, twitch_url, youtube_url FROM reader_profiles WHERE issuer = ? AND subject = ?'),
-      insert: db.prepare('INSERT OR IGNORE INTO reader_profiles (id, issuer, subject, display_name, bio, favorite_class, version, avatar, avatar_version, twitch_url, youtube_url) VALUES (?, ?, ?, ?, \'\', NULL, 1, NULL, NULL, NULL, NULL)'),
+      select: db.prepare('SELECT id, display_name, bio, favorite_class, version, avatar_version, avatar_preset, twitch_url, youtube_url, public_number FROM reader_profiles WHERE issuer = ? AND subject = ?'),
+      insert: db.prepare('INSERT OR IGNORE INTO reader_profiles (id, issuer, subject, display_name, bio, favorite_class, version, avatar, avatar_version, twitch_url, youtube_url, public_number) VALUES (?, ?, ?, ?, \'\', NULL, 1, NULL, NULL, NULL, NULL, (SELECT COALESCE(MAX(public_number), 0) + 1 FROM reader_profiles))'),
       update: db.prepare('UPDATE reader_profiles SET display_name = ?, bio = ?, favorite_class = ?, twitch_url = ?, youtube_url = ?, version = version + 1 WHERE issuer = ? AND subject = ? AND version = ?'),
       avatar: db.prepare('SELECT avatar, avatar_version FROM reader_profiles WHERE issuer = ? AND subject = ?'),
-      setAvatar: db.prepare('UPDATE reader_profiles SET avatar = ?, avatar_version = ?, version = version + 1 WHERE issuer = ? AND subject = ? AND version = ?'),
+      setAvatar: db.prepare('UPDATE reader_profiles SET avatar = ?, avatar_version = ?, avatar_preset = ?, version = version + 1 WHERE issuer = ? AND subject = ? AND version = ?'),
+      publicRow: db.prepare('SELECT id, subject, display_name, bio, favorite_class, avatar_version, twitch_url, youtube_url, public_number FROM reader_profiles WHERE issuer = ? AND public_number = ?'),
+      publicAvatar: db.prepare('SELECT avatar FROM reader_profiles WHERE issuer = ? AND public_number = ? AND avatar_version = ?'),
     };
   }
 
@@ -123,6 +134,9 @@ export class ReaderProfiles {
       youtubeUrl: row.youtube_url,
       version: row.version,
       avatarUrl: row.avatar_version ? `/reader-api/v1/profile/avatar?v=${row.avatar_version}` : null,
+      avatarPreset: row.avatar_version && AVATAR_PRESETS.includes(row.avatar_preset) ? row.avatar_preset : null,
+      number: row.public_number,
+      profileUrl: `/user/${row.public_number}/`,
     };
   }
 
@@ -159,9 +173,34 @@ export class ReaderProfiles {
       throw new ProfileValidationError('normalized avatar bytes invalid');
     }
     if (!Number.isSafeInteger(version) || version < 1) throw new ProfileValidationError('profile version invalid');
-    const result = this.statements.setAvatar.run(bufferOrNull, bufferOrNull === null ? null : avatarVersion(), this.issuer, subject, version);
+    const result = this.statements.setAvatar.run(bufferOrNull, bufferOrNull === null ? null : avatarVersion(), null, this.issuer, subject, version);
     if (result.changes !== 1) throw new ProfileConflictError();
     return this.dto(this.statements.select.get(this.issuer, subject));
+  }
+
+  /**
+   * Use one of the bundled hero portraits. Its bytes are copied into the
+   * profile, so comments, snapshots and public avatars need no second path.
+   */
+  setAvatarPreset(subject, preset, version) {
+    subject = boundedSubject(subject);
+    if (!AVATAR_PRESETS.includes(preset)) throw new ProfileValidationError('avatar preset invalid');
+    if (!Number.isSafeInteger(version) || version < 1) throw new ProfileValidationError('profile version invalid');
+    const result = this.statements.setAvatar.run(avatarPresetBytes(preset), avatarVersion(), preset, this.issuer, subject, version);
+    if (result.changes !== 1) throw new ProfileConflictError();
+    return this.dto(this.statements.select.get(this.issuer, subject));
+  }
+
+  /** Public profile by its short number; callers decide visibility (bans). */
+  publicByNumber(number) {
+    if (!Number.isSafeInteger(number) || number < 1) return null;
+    return this.statements.publicRow.get(this.issuer, number) ?? null;
+  }
+
+  publicAvatar(number, version) {
+    if (!Number.isSafeInteger(number) || number < 1 || typeof version !== 'string' || !/^[A-Za-z0-9_-]{32}$/.test(version)) return null;
+    const row = this.statements.publicAvatar.get(this.issuer, number, version);
+    return row?.avatar ? Buffer.from(row.avatar) : null;
   }
 
   avatar(subject) {

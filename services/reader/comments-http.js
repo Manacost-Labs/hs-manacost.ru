@@ -6,6 +6,10 @@ const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 const UUID_VALUE = new RegExp(`^${UUID}$`, 'i');
 const DECORATION_TIMEOUT_MS = 350;
 const publicRoute = new RegExp(`^/reader-api/v1/readers/(${UUID})(/avatar)?$`, 'i');
+const numberRoute = /^\/reader-api\/v1\/readers\/([1-9][0-9]{0,9})(\/avatar)?$/;
+const publicNumber = value => Number.isSafeInteger(value) && value > 0 ? value : null;
+/** Short public address; legacy UUID links still resolve for profiles without a number. */
+const profileUrl = author => publicNumber(author.number) ? `/user/${author.number}/` : `/account/?reader=${author.id}`;
 const commentRoute = new RegExp(`^/reader-api/v1/comments/(${UUID})$`, 'i');
 const fail = (status, code) => { throw new ReaderCommentError(status, code); };
 
@@ -31,10 +35,10 @@ function attachmentDTO(item) {
 /** Public DTO decoration never changes authorization and never exposes upstream subjects. */
 function authorDTO(author, paid, pending = false, includeSocials = false, administrator = false) {
   if (!author) return null;
-  const dto = { id: author.id, name: author.name, bio: author.bio, favoriteClass: author.favoriteClass,
+  const dto = { id: author.id, number: publicNumber(author.number), name: author.name, bio: author.bio, favoriteClass: author.favoriteClass,
     avatarVersion: pending ? null : author.avatarVersion,
     avatarUrl: !pending && author.avatarVersion ? `/reader-api/v1/readers/${author.id}/avatar?v=${author.avatarVersion}` : null,
-    profileUrl: pending ? null : `/account/?reader=${author.id}`, paidSubscriber: !pending && paid === true,
+    profileUrl: pending ? null : profileUrl(author), paidSubscriber: !pending && paid === true,
     hasTwitch: !pending && typeof author.twitchUrl === 'string',
     hasYoutube: !pending && typeof author.youtubeUrl === 'string', administrator: !pending && administrator === true };
   // Social links are consented profile data. They belong on the public profile,
@@ -112,6 +116,33 @@ export function createCommentRoutes({ community, store, profiles, identity, vali
     return bytes ? new Response(bytes, { headers: { ...securityHeaders, 'Content-Type': 'image/webp' } }) : json(404, { error: 'not_found' });
   }
 
+  /**
+   * Every reader profile is public at /user/<number>/. The page shows the live
+   * profile the reader edits in the account; a comment ban hides it.
+   */
+  async function numberedProfile(request, url, match, signal) {
+    if (request.method !== 'GET') return null;
+    if ([...url.searchParams.keys()].some(key => key !== 'v') || url.searchParams.getAll('v').length > 1) fail(400, 'invalid_input');
+    const number = Number(match[1]); const avatar = Boolean(match[2]);
+    const visible = () => { const row = profiles.publicByNumber(number); return row && !comments.bans.isBlocked(row.subject) ? row : null; };
+    const row = visible();
+    if (!row) fail(404, 'not_found');
+    if (avatar) {
+      const bytes = profiles.publicAvatar(number, url.searchParams.get('v'));
+      return bytes ? new Response(bytes, { headers: { ...securityHeaders, 'Content-Type': 'image/webp' } }) : json(404, { error: 'not_found' });
+    }
+    const [paid, admins] = await Promise.all([paidFor([row.id], signal), adminsFor([row.id], signal)]);
+    signal.throwIfAborted();
+    // Re-read after awaits so a ban or edit made meanwhile wins.
+    const current = visible();
+    if (!current) fail(404, 'not_found');
+    const author = { id: current.id, number: current.public_number, name: current.display_name, bio: current.bio,
+      favoriteClass: current.favorite_class, avatarVersion: current.avatar_version, twitchUrl: current.twitch_url, youtubeUrl: current.youtube_url };
+    const dto = authorDTO(author, paid.get(current.id), false, true, admins.get(current.id));
+    dto.avatarUrl = current.avatar_version ? `/reader-api/v1/readers/${number}/avatar?v=${current.avatar_version}` : null;
+    return json(200, { profile: { ...dto, comments: comments.publishedCount(current.id) } });
+  }
+
   async function thread(request, url, postId, id, signal) {
     if (!Number.isSafeInteger(postId) || postId < 1) fail(400, 'invalid_input');
     if (request.method === 'POST') {
@@ -165,14 +196,16 @@ export function createCommentRoutes({ community, store, profiles, identity, vali
 
   return async (request, url, id, signal) => {
     const publicMatch = url.pathname.match(publicRoute);
+    const numberMatch = url.pathname.match(numberRoute);
     const threadMatch = url.pathname.match(/^\/reader-api\/v1\/threads\/([1-9][0-9]{0,15})\/comments$/);
     const removeMatch = url.pathname.match(commentRoute);
     const exportRoute = url.pathname === '/reader-api/v1/community/export';
     const eraseRoute = url.pathname === '/reader-api/v1/community/profile';
     const activityRoute = url.pathname === '/reader-api/v1/community/activity';
-    if (!publicMatch && !threadMatch && !removeMatch && !exportRoute && !eraseRoute && !activityRoute) return null;
+    if (!publicMatch && !numberMatch && !threadMatch && !removeMatch && !exportRoute && !eraseRoute && !activityRoute) return null;
     try {
       if (publicMatch) return await publicProfile(request, url, publicMatch, signal);
+      if (numberMatch) return await numberedProfile(request, url, numberMatch, signal);
       if (activityRoute) return request.method === 'GET' ? await activity(url, id, signal) : null;
       if (threadMatch) return await thread(request, url, Number(threadMatch[1]), id, signal);
       if (eraseRoute && request.method === 'PUT') {

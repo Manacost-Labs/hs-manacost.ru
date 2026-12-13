@@ -69,7 +69,7 @@ test('new posts are immediately public with server-derived author links and paid
   assert.equal(comment.status, 'published');
   const page = await (await f.call('/reader-api/v1/threads/17/comments')).json();
   assert.equal(page.items[0].author.paidSubscriber, true);
-  assert.equal(page.items[0].author.profileUrl, `/account/?reader=${user.me.profile.id}`);
+  assert.equal(page.items[0].author.profileUrl, `/user/${user.me.profile.number}/`);
   assert.equal(page.items[0].author.hasTwitch, true);
   assert.equal(page.items[0].author.hasYoutube, true);
   assert.equal(Object.hasOwn(page.items[0].author, 'twitchUrl'), false);
@@ -113,7 +113,7 @@ test('payment decoration failure does not prevent immediate publication', async 
   const { comment } = await response.json();
   assert.equal(comment.status, 'published');
   assert.equal(comment.author.paidSubscriber, false);
-  assert.equal(comment.author.profileUrl, `/account/?reader=${user.me.profile.id}`);
+  assert.equal(comment.author.profileUrl, `/user/${user.me.profile.number}/`);
   assert.equal((await (await f.call('/reader-api/v1/threads/17/comments')).json()).items[0].id, comment.id);
 });
 
@@ -196,7 +196,7 @@ test('account activity lists own comments, replies from others and totals for pu
   assert.equal(own.replies.length, 1);
   assert.equal(own.replies[0].body, 'Согласен, спасибо');
   assert.equal(own.replies[0].author.name, 'Читатель');
-  assert.equal(own.replies[0].author.profileUrl, `/account/?reader=${other.me.profile.id}`);
+  assert.equal(own.replies[0].author.profileUrl, `/user/${other.me.profile.number}/`);
   assert.ok(!JSON.stringify(own).includes('"two"') && !JSON.stringify(own).includes('"one"'), 'upstream subjects stay private');
   const theirs = await (await f.call('/reader-api/v1/community/activity', { headers: other.headers })).json();
   assert.equal(theirs.comments.length, 1);
@@ -205,4 +205,31 @@ test('account activity lists own comments, replies from others and totals for pu
   const hidden = await (await f.call('/reader-api/v1/community/activity', { headers: user.headers })).json();
   assert.deepEqual([hidden.comments.length, hidden.replies.length], [0, 0], 'unpublished articles drop out of the account lists');
   assert.equal((await f.call('/reader-api/v1/community/activity', { method: 'POST', headers: user.headers })).status, 404);
+});
+
+test('every profile is public by number with live data, no comment needed, and a ban hides it', async t => {
+  const f = fixture(t); const user = await f.reader('paid-reader');
+  const { number } = user.me.profile;
+  assert.equal(user.me.profile.profileUrl, `/user/${number}/`);
+  const updated = f.profiles.update('paid-reader', { version: user.me.profile.version, displayName: 'Алиса', bio: 'Играю арену', favoriteClass: 'mage',
+    twitchUrl: 'https://twitch.tv/Mana_Cost', youtubeUrl: null });
+  const withPortrait = f.profiles.setAvatarPreset('paid-reader', 'mage', updated.version);
+  const response = await f.call(`/reader-api/v1/readers/${number}`);
+  assert.equal(response.status, 200);
+  const { profile } = await response.json();
+  assert.equal(profile.name, 'Алиса'); assert.equal(profile.bio, 'Играю арену'); assert.equal(profile.number, number);
+  assert.equal(profile.profileUrl, `/user/${number}/`); assert.equal(profile.paidSubscriber, true); assert.equal(profile.comments, 0);
+  assert.equal(profile.twitchUrl, 'https://www.twitch.tv/mana_cost');
+  assert.equal(JSON.stringify(profile).includes('paid-reader'), false, 'the upstream subject stays private');
+  const version = new URL(withPortrait.avatarUrl, origin).searchParams.get('v');
+  assert.equal(profile.avatarUrl, `/reader-api/v1/readers/${number}/avatar?v=${version}`);
+  const image = await f.call(profile.avatarUrl);
+  assert.equal(image.status, 200); assert.equal(image.headers.get('content-type'), 'image/webp');
+  assert.equal((await f.call(`/reader-api/v1/readers/${number}/avatar?v=${'A'.repeat(32)}`)).status, 404);
+  assert.equal((await f.call(`/reader-api/v1/readers/${number}?x=1`)).status, 400);
+  assert.equal((await f.call('/reader-api/v1/readers/999')).status, 404);
+  assert.equal((await f.call('/reader-api/v1/readers/01')).status, 404);
+  f.comments.bans.block(user.me.profile.id, { version: 0, actor: 'moderator' });
+  assert.equal((await f.call(`/reader-api/v1/readers/${number}`)).status, 404);
+  assert.equal((await f.call(profile.avatarUrl)).status, 404);
 });

@@ -25,6 +25,8 @@ const shell = (file, call, extra = '') => execFileSync('php', ['-r', `define('AB
 const defaultAvatarPath = '/wp-content/mu-plugins/hs-manacost-reader/default-avatar.webp?ver=a1b2c3d4e5f6';
 const avatarUrl = `${defaultAvatarPath}`;
 const commentShell = shell(`${plugin}/comments.php`, 'hs_reader_comments_shell()', `function hs_manacost_reader_default_avatar_url(){return '${defaultAvatarPath}';}`);
+const numberedShell = shell(`${plugin}/public-profile.php`, `hs_reader_public_profile_shell('12')`, `function hs_manacost_reader_default_avatar_url(){return '${defaultAvatarPath}';}`);
+let numberedProfile = null;
 const profileShell = shell(`${plugin}/public-profile.php`, `hs_reader_public_profile_shell('${id}')`, `function hs_manacost_reader_default_avatar_url(){return '${defaultAvatarPath}';}`);
 const assets = new Map([
   ['/bootstrap.js', ['text/javascript', readFileSync(`${plugin}/bootstrap.js`)]],
@@ -78,6 +80,12 @@ const server = createServer(async (request, response) => {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     response.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/comments.css><body>${commentShell}<script src=/bootstrap.js></script><script src=/community-ui.js></script><script src=/comments.js></script>`); return;
   }
+  if (request.url === '/user/12/') {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    response.end(`<!doctype html><meta charset=utf-8><title>Профиль читателя</title><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/public-profile.css><body>${numberedShell}<script src=/public-profile.js></script>`); return;
+  }
+  if (request.url === '/reader-api/v1/readers/12') { json(response, numberedProfile ? 200 : 404, numberedProfile ? { profile: numberedProfile } : { error: 'not_found' }); return; }
+  if (request.url.startsWith('/reader-api/v1/readers/12/avatar')) { response.writeHead(200, { 'content-type': 'image/svg+xml' }); response.end('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"/>'); return; }
   if (request.url === '/profile') {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     response.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><link rel=stylesheet href=/theme.css><link rel=stylesheet href=/theme-boxed.css><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/public-profile.css><body class="td-boxed-layout"><main class="td-main-content-wrap td-container-wrap mc-reader-page"><div class=td-container><div class=td-page-content>${profileShell}</div></div></main><script src=/public-profile.js></script>`); return;
@@ -218,13 +226,39 @@ try {
 
   // 2. Authentication loss wipes private draft/retry state and returns to the login affordance.
   postStatus = 401; await submit('Потерянный черновик');
-  await page.getByRole('link', { name: 'Войти через HearthPulse' }).waitFor();
+  await page.getByRole('button', { name: 'Telegram', exact: true }).waitFor();
   assert.equal(await page.locator('[data-comments-login] a').getAttribute('href'), '/account/#login=%2Farticle%2F%23reader-comments');
   assert.equal(await page.locator('[data-comments-body]').evaluate(element => element.value), '');
   assert.equal(await page.locator('[data-comments-consent]').count(), 0, 'publication does not require a separate checkbox');
   assert.equal(await page.getByRole('button', { name: 'Повторить отправку' }).isHidden(), true);
   assert.equal(await page.locator('[data-mc-comments]').getAttribute('data-guest'), '', 'the composer falls back to the write-first guest form');
-  assert.equal(await page.getByRole('link', { name: 'Войти через HearthPulse' }).isVisible(), true);
+  assert.equal(await page.getByRole('button', { name: 'Telegram', exact: true }).isVisible(), true);
+  // One-click sign-in from the composer: the draft is kept, the Reader
+  // service issues OAuth state and a detached form posts it to HearthPulse.
+  assert.deepEqual(await page.locator('[data-comments-social] button').evaluateAll(nodes => nodes.map(node => node.dataset.provider)), ['telegram', 'discord', 'google', 'yandex']);
+  assert.equal(await page.locator('[data-comments-form] form').count(), 0, 'sign-in buttons never nest a form inside the comment form');
+  const socialAttempts = []; let socialPost = null;
+  await page.route('**/reader-auth/email?**', route => {
+    socialAttempts.push({ url: route.request().url(), method: route.request().method(), header: route.request().headers()['x-reader-email'] });
+    return route.fulfill({ status: 200, json: { intent: 'a'.repeat(64), state: 'S'.repeat(43), nonce: 'N'.repeat(43), codeChallenge: 'C'.repeat(43) } });
+  });
+  await page.route('https://hearthpulse.net/identity/reader/social', route => {
+    socialPost = Object.fromEntries(new URLSearchParams(route.request().postData()));
+    return route.fulfill({ status: 200, contentType: 'text/html', body: '<p>provider</p>' });
+  });
+  await page.getByLabel('Комментарий', { exact: true }).fill('Текст до входа');
+  await page.getByRole('button', { name: 'Discord', exact: true }).click();
+  await page.waitForURL('https://hearthpulse.net/identity/reader/social');
+  assert.equal(socialAttempts.length, 1);
+  assert.equal(new URL(socialAttempts[0].url).searchParams.get('returnTo'), '/article/#reader-comments');
+  assert.deepEqual([socialAttempts[0].method, socialAttempts[0].header], ['POST', '1']);
+  assert.deepEqual(socialPost, { method: 'discord', consent: 'reader-30d', state: 'S'.repeat(43), nonce: 'N'.repeat(43), codeChallenge: 'C'.repeat(43) });
+  // The page we return to restores (and consumes) the saved draft itself; a
+  // second navigation would race that and find the draft already taken.
+  await page.goBack(); await page.getByLabel('Комментарий', { exact: true }).waitFor();
+  await expect(page.getByLabel('Комментарий', { exact: true })).toHaveValue('Текст до входа');
+  await page.unroute('**/reader-auth/email?**'); await page.unroute('https://hearthpulse.net/identity/reader/social');
+  await page.getByLabel('Комментарий', { exact: true }).fill('');
 
   // 3. A 409 preserves text but fetches a newer profile version; the next fresh submit gets a fresh operation ID.
   postStatus = 409; meVersion = 1; comments = [];
@@ -385,7 +419,7 @@ try {
   await expect(page.locator('[data-comments-list] img.mc-comments__avatar')).toHaveAttribute('src', avatarUrl);
   refreshStatus = 401;
   await refresh.click();
-  await page.getByRole('link', { name: 'Войти через HearthPulse', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Telegram', exact: true }).waitFor();
   assert.equal(await page.locator('[data-comments-me] img').count(), 0, 'expired identity removes private avatar URL from DOM');
   assert.equal(await page.locator('[data-comments-body]').inputValue(), '');
   meFields.avatarUrl = 'https://evil.test/photo.png';
@@ -489,14 +523,31 @@ try {
   await expect(page.getByLabel('Комментарий', { exact: true })).toBeEnabled();
 
   postStatus = 401; await submit('Сессия истекла');
-  await page.getByRole('link', { name: 'Войти через HearthPulse', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Telegram', exact: true }).waitFor();
   await page.getByText('Соседний комментарий 2 исправлен снова').waitFor();
   assert.equal(await page.locator('[data-comments-list]').getByRole('button', { name: 'Удалить' }).count(), 0, 'expired identity leaves no owner actions on reused rows');
   assert.equal(await page.locator('[data-comments-list] [data-pending="true"]').count(), 0, 'expired identity reveals no pending rows');
   assert.equal(await page.locator(`[data-comment-id="${pendingId}"], [data-comment-id="${keyed[2].id}"]`).count(), 0, 'private reset drops the cached pending and deleted rows');
   assert.equal(await page.getByText('Мой ожидающий в ключевом списке').count(), 0);
   postStatus = 201;
-  console.log('comments-flows: pass (10 focused flows)');
+
+  // 11. Numbered public profiles: live data at /user/<number>/, and legacy UUID links move there.
+  numberedProfile = { ...author({ name: 'Алиса', bio: 'Играю арену', favoriteClass: 'mage', paidSubscriber: false }), number: 12, profileUrl: '/user/12/',
+    avatarVersion: 'B'.repeat(32), avatarUrl: `/reader-api/v1/readers/12/avatar?v=${'B'.repeat(32)}`, comments: 7 };
+  await page.goto(`${origin}/user/12/`); await page.getByRole('heading', { name: /Алиса/ }).waitFor();
+  assert.equal(await page.locator('[data-public-profile-number]').textContent(), '· №12');
+  assert.equal(await page.locator('[data-public-profile-comments]').textContent(), '7');
+  assert.equal(await page.locator('[data-public-profile-avatar]').getAttribute('src'), numberedProfile.avatarUrl);
+  assert.equal(await page.title(), 'Алиса — профиль читателя');
+  numberedProfile = { ...numberedProfile, profileUrl: '/account/?reader=' + id };
+  await page.reload(); await page.getByText('Профиль недоступен.').waitFor();
+  numberedProfile = null;
+  await page.reload(); await page.getByText('Профиль недоступен.').waitFor();
+  publicStatus = 200; publicProfile = author({ number: 12, profileUrl: '/user/12/' });
+  numberedProfile = { ...author({ name: 'Алиса' }), number: 12, profileUrl: '/user/12/', comments: 0 };
+  await page.goto(`${origin}/profile`); await page.waitForURL(`${origin}/user/12/`);
+  await page.getByRole('heading', { name: /Алиса/ }).waitFor();
+  console.log('comments-flows: pass (11 focused flows)');
 } finally {
   for (const values of Object.values(held)) for (const request of values) request.response.destroy();
   await browser?.close(); server.closeAllConnections(); await new Promise(resolve => server.close(resolve));
