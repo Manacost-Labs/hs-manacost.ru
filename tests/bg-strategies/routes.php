@@ -1,12 +1,12 @@
 <?php
 define( 'ABSPATH', __DIR__ );
-function add_filter( $hook, $callback, ...$args ) { $GLOBALS['filters'][ $hook ] = $callback; }
+function add_filter( $hook, $callback, ...$args ) { $GLOBALS['filters'][ $hook ] = $callback; $GLOBALS['priorities'][ $hook ] = $args[0] ?? 10; }
 function status_header( $code ) {}
 class WP_Query {
     public function is_main_query() { return true; }
     public function get( $key ) { return 'hs_bg_strategies' === $key; }
 }
-function get_option( $name, $default ) { return $default; }
+function get_option( $name, $default ) { return $GLOBALS["options"][$name] ?? $default; }
 function add_action( ...$args ) {}
 function wp_unslash( $value ) { return $value; }
 function sanitize_url( $value ) { return $value; }
@@ -45,3 +45,77 @@ foreach ( $optimizers as $hook ) {
         throw new RuntimeException( 'Catalog filters and dynamic styles need ' . $hook );
     }
 }
+
+function home_url($path = '') { return $GLOBALS['host'] . $path; }
+function esc_url($url) { return htmlspecialchars($url, ENT_QUOTES); }
+function expect_strategy($condition, $why) { if (!$condition) throw new RuntimeException($why); }
+$primary = 'https://hs-manacost.ru';
+$GLOBALS['host'] = $primary;
+$map = $GLOBALS['filters']['robots_txt'] ?? null;
+expect_strategy(is_callable($map), 'Missing strategy sitemap registration');
+expect_strategy($GLOBALS['priorities']['robots_txt'] > 10000, 'Append after AIOSEO rebuilds robots.txt');
+$robots = $map('User-agent: *', true);
+expect_strategy(substr_count($map($robots, true), $primary . '/sitemap-bg-strategies.xml') === 1, 'One sitemap directive');
+foreach (['https://test.hs-manacost.ru', 'https://hs-manacost.com'] as $host) {
+    $GLOBALS['host'] = $host;
+    expect_strategy($map('private', true) === 'private', 'No secondary sitemap');
+}
+$GLOBALS['host'] = $primary;
+$GLOBALS['options']['blog_public'] = '0';
+expect_strategy($map('private', true) === 'private', 'Respect blog_public');
+$GLOBALS['options']['blog_public'] = '1';
+expect_strategy($map('private', false) === 'private', 'Respect robots_txt');
+$rows = HS_BG_Strategies::catalog()['rows'];
+$urls = [$primary . $root];
+foreach ($rows as $slug => $row) $urls[] = $primary . $root . $slug . '.html';
+preg_match_all('~<loc>([^<]+)</loc>~', HS_BG_Strategies_SEO::sitemap_xml(), $matches);
+expect_strategy($matches[1] === $urls, 'All canonical URLs only');
+foreach (array_merge([''], array_keys($rows)) as $slug) {
+    $_SERVER['REQUEST_URI'] = $root . ($slug ? $slug . '.html?source=fs' : '');
+    HS_BG_Strategies::request([]);
+    HS_BG_Strategies::prepare();
+    $title = $GLOBALS['filters']['indexpilot_title']();
+    $desc = $GLOBALS['filters']['indexpilot_description']();
+    expect_strategy(str_contains($title, $slug ? $rows[$slug]['title'] : 'сборки') && str_contains($title, 'Поля сражений'), 'Search title: ' . $title);
+    expect_strategy(str_contains($desc, $slug ? $rows[$slug]['desc'] : 'Firestone'), 'Missing strategy details');
+    $graph = [
+        ['@type'=>'WebSite', '@id'=>$primary.'/#website', 'url'=>$primary.'/'],
+        ['@type'=>'ImageObject', '@id'=>$primary.'/#primaryimage', 'url'=>'logo.png'],
+        ['@type'=>'CollectionPage', '@id'=>$primary.'/#webpage', 'url'=>$primary.'/', 'name'=>$title, 'isPartOf'=>['@id'=>$primary.'/#website']],
+    ];
+    $result = HS_BG_Strategies_SEO::graph($graph);
+    $url = HS_BG_Strategies::canonical();
+    $nodes = array_column($result, null, '@id');
+    $page = $nodes[$url.'#webpage'];
+    expect_strategy($page['url'] === $url && $page['name'] === $title && $nodes[$primary.'/#website'] === $graph[0], 'Page identity');
+    expect_strategy(str_ends_with($nodes[$page['primaryImageOfPage']['@id']]['url'], HS_BG_Strategies::BANNER), 'Strategy banner');
+    $crumbs = $nodes[$page['breadcrumb']['@id']]['itemListElement'];
+    expect_strategy(end($crumbs)['item'] === $url && count($crumbs) === ($slug ? 4 : 3), 'Breadcrumb trail');
+    if (!$slug) {
+        $items = $page['mainEntity']['itemListElement'];
+        $expected = array_merge(...array_values(Manacost\BGStrategies\tiers($rows, 'hs')));
+        expect_strategy(array_column($items, 'name') === array_column($expected, 'title'), 'Visible HSReplay order');
+    } else {
+        expect_strategy($page['@type'] === 'WebPage' && !isset($page['mainEntity']), 'No ranking on detail');
+    }
+    expect_strategy(HS_BG_Strategies_SEO::graph([$graph[0]]) === [$graph[0]], 'Unrelated graph intact');
+}
+
+// Exercise the JSON boundary as well as the graph, including the mirror's final rewrite.
+class WP_HTML_Tag_Processor {
+    public function __construct(public string $body) {}
+    public function get_modifiable_text() { return $this->body; }
+    public function set_modifiable_text($json) { $this->body = $json; }
+}
+function wp_json_encode($data, $flags) { return json_encode($data, $flags); }
+function wp_parse_url($url, $component) { return parse_url($url, $component); }
+function sanitize_text_field($value) { return $value; }
+require dirname(__DIR__, 2) . '/wordpress/mu-plugins/manacost-domain-mirror.php';
+$_SERVER['HTTP_HOST'] = 'hs-manacost.com';
+$GLOBALS['host'] = 'https://hs-manacost.com';
+$processor = new WP_HTML_Tag_Processor(json_encode(['@graph'=>$graph]));
+HS_BG_Strategies_SEO::schema($processor);
+$rewritten = Manacost_Domain_Mirror::rewrite_output($processor->body);
+$nodes = json_decode($rewritten, true, 512, JSON_THROW_ON_ERROR)['@graph'];
+expect_strategy(in_array($url.'#webpage', array_column($nodes, '@id'), true), 'Primary graph on mirror');
+expect_strategy(!str_contains(json_encode($nodes), 'hs-manacost.com'), 'No mirror identifiers');

@@ -11,6 +11,7 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/hs-bg-strategies/sync.php';
 HS_BG_Strategies_Sync::register();
+require_once __DIR__ . '/hs-bg-strategies/seo.php';
 
 /** A virtual archive and its finite set of strategy pages. */
 final class HS_BG_Strategies {
@@ -110,8 +111,8 @@ final class HS_BG_Strategies {
 			return;
 		}
 		$row         = self::catalog()['rows'][ self::$slug ] ?? null;
-		$title       = $row ? $row['title'] . ' — стратегия Полей сражений | Манакост' : 'Тир-лист стратегий Полей сражений — сборки и карты | Манакост';
-		$description = $row['desc'] ?? 'Сравните стратегии Полей сражений Hearthstone по данным HSReplay и Firestone. Выберите тип существ и сложность, посмотрите ключевые карты и примеры столов.';
+		$title       = $row ? $row['title'] . ' — сборка и тактика | Поля сражений' : 'Поля сражений Hearthstone — сборки и тир-лист меты | Манакост';
+		$description = $row ? $row['desc'] . ' Ключевые карты, примеры столов и план игры для сборки «' . $row['title'] . '».' : 'Сравните сборки Полей сражений по данным HSReplay и Firestone. Узнайте, когда менять стратегию, какие карты покупать и как собрать финальный стол.';
 		foreach ( array( 'pre_get_document_title', 'wp_title', 'indexpilot_title', 'aioseo_title' ) as $hook ) {
 			add_filter( $hook, static fn() => $title, 100000 );
 		}
@@ -149,8 +150,8 @@ final class HS_BG_Strategies {
 	}
 
 	/**
-	 * IndexPilot defaults to the home preview for a virtual page. Change only
-	 * social tags, inside its head buffer, leaving robots and other metadata intact.
+	 * IndexPilot defaults to the home preview for a virtual page. Correct social tags
+	 * and the fallback graph, inside its head buffer, leaving robots and other metadata intact.
 	 *
 	 * @param string $title       Page title.
 	 * @param string $description Page summary.
@@ -203,7 +204,13 @@ final class HS_BG_Strategies {
 	private static function social_head( string $html, array $tags ): string {
 		$head    = new WP_HTML_Tag_Processor( $html );
 		$missing = $tags;
-		while ( $head->next_tag( array( 'tag_name' => 'meta' ) ) ) {
+		while ( $head->next_tag() ) {
+			if ( 'SCRIPT' === $head->get_tag() && 'application/ld+json' === $head->get_attribute( 'type' ) ) {
+				HS_BG_Strategies_SEO::schema( $head );
+			}
+			if ( 'META' !== $head->get_tag() ) {
+				continue;
+			}
 			$key = strtolower( (string) ( $head->get_attribute( 'property' ) ?? $head->get_attribute( 'name' ) ) );
 			if ( isset( $tags[ $key ] ) ) {
 				$head->set_attribute( 'content', $tags[ $key ] );

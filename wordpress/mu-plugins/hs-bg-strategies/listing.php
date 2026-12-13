@@ -37,6 +37,16 @@ function listing(): void {
 		</ul></noscript>
 		<div class="below"><button id="about">Откуда данные <?php icon( 'info' ); ?></button><a href="/category/polya-srazhenij/gajdy-po-strategijam-polej-srazhenij/">Гайды по стратегиям <?php icon( 'out' ); ?></a></div>
 	</div>
+	<section id="build-guide" aria-labelledby="build-guide-title">
+		<h2 id="build-guide-title">Как выбрать сборку в Hearthstone Battlegrounds</h2>
+		<p>Начните с карты, которую уже нашли в таверне. Введите её название в поиск над тир-листом и сравните варианты. Если для сильнейшей сборки не хватает сразу нескольких карт, посмотрите, какой стол можно усилить уже в этом ходу.</p>
+		<h3>Когда менять стратегию</h3>
+		<p>Для <a href="/battleground/strategies/murloc-hand.html">АПМ Мурлоков</a> важна скорость розыгрыша карт. Когда Горлок-садовница даёт заклинания, покупайте дешёвых существ по три, а в руке оставьте крупную цель для усилений. Если времени на покупки мало, проверьте, собрана ли у вас пара <a href="/battleground/strategies/murloc-spells.html">Трескунчика и Кровожабра</a>.</p>
+		<p>У зверей выбор зависит от того, что срабатывает первым. Для <a href="/battleground/strategies/beast-goldrinn.html">зверей с Голдринном</a> нужен его предсмертный хрип до массовых призывов. Если вы уже усилили заклинания таверны, попробуйте <a href="/battleground/strategies/beast-blessing.html">благословения Голдринна</a> и дайте Огромному лютому волку атаковать.</p>
+		<h3>Как читать тир-лист и статистику</h3>
+		<p>В HSReplay сравните ключевые карты и условия перехода. В Firestone выберите период и рейтинг игроков. Чем ниже среднее место, тем лучше результат. Сравнивайте сборки за один период и смотрите на число партий. Фильтры меняют статистику, а тир остаётся общим.</p>
+		<p>Перед партией посмотрите <a href="/battleground/heroes/">тир-лист героев</a>, а после игры сравните расстановку с <a href="/battleground/games/">финальными столами игроков</a>.</p>
+	</section>
 	<dialog id="method" aria-labelledby="method-title">
 		<button aria-label="Закрыть"><?php icon( 'close' ); ?></button>
 		<h2 id="method-title">Источники данных</h2>

@@ -29,9 +29,44 @@ final class HS_Category_Archive_Seo {
 
 	/** Hook registration; independent of the template kill switch, the meta does not depend on it. */
 	public static function register(): void {
+		add_action( 'template_redirect', array( self::class, 'battlegrounds_meta' ), 1 );
 		add_action( 'indexpilot_register_variables', array( self::class, 'variables' ) );
 		// IndexPilot passes the page context; the same filter decides the robots meta and the sitemap entry.
 		add_filter( 'indexpilot_robots', array( self::class, 'robots' ), 20, 2 );
+	}
+
+	/** The mode archive covers updates and guides. The tier list ranks individual builds. */
+	public static function battlegrounds_meta(): void {
+		if ( ! is_category( 'polya-srazhenij' ) || is_feed() || is_paged() || 'new' !== HS_Category_Archive::sort() ) {
+			return;
+		}
+		foreach ( array( 'pre_get_document_title', 'wp_title', 'indexpilot_title', 'aioseo_title' ) as $hook ) {
+			add_filter( $hook, static fn() => 'Поля сражений Hearthstone — гайды, герои и обновления | Манакост', 100000 );
+		}
+		foreach ( array( 'indexpilot_description', 'aioseo_description' ) as $hook ) {
+			add_filter( $hook, static fn() => 'Новости и гайды по Полям сражений Hearthstone. Следите за патчами, выбирайте героя и сборку, проверяйте карты и рейтинг игроков.', 1000 );
+		}
+	}
+
+	/**
+	 * Mode-specific help on the landing page only.
+	 *
+	 * @param WP_Term $term  Current category or tag.
+	 * @param int     $paged Archive page.
+	 */
+	public static function battlegrounds_links( WP_Term $term, int $paged ): string {
+		if ( 1 !== $paged || 'category' !== $term->taxonomy || 'polya-srazhenij' !== $term->slug ) {
+			return '';
+		}
+		return '<section class="hs-cat-bg-help" aria-labelledby="hs-bg-help-title">'
+			. '<h2 id="hs-bg-help-title">Как играть на Полях сражений</h2>'
+			. '<p>В Hearthstone Battlegrounds вы собираете команду прямо в таверне. В начале партии выберите героя, покупайте существ за золото и улучшайте таверну. Перед автоматическим боем расставьте существ в порядке атаки слева направо.</p>'
+			. '<p>Сравните <a href="/battleground/heroes/">героев по среднему месту</a>, подберите <a href="/battleground/strategies/">сборку по ключевым картам</a> и посмотрите, как выглядят <a href="/battleground/games/">финальные столы</a> в реальных партиях.</p>'
+			. '<h3>Где посмотреть рейтинг игроков</h3>'
+			. '<p>Откройте <a href="https://hearthstone.blizzard.com/ru-ru/community/leaderboards?region=EU&amp;leaderboardId=battlegrounds">таблицу лидеров Blizzard</a> и выберите свой регион и сезон. Рейтинг относится к игроку. Среднее место в тир-листе показывает результат героя или сборки за много партий.</p>'
+			. '<h3>Что изменилось в новом сезоне</h3>'
+			. '<p>В <a href="/battleground/seasons/">истории сезонов</a> собраны даты старта и разборы обновлений. Сверьте доступных существ и заклинания в <a href="https://hearthstone.blizzard.com/ru-ru/battlegrounds/">библиотеке карт Полей сражений</a>.</p>'
+			. '</section>';
 	}
 
 	/**

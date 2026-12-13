@@ -47,7 +47,7 @@ function render(): void {
 						<a href="/category/polya-srazhenij/">Поля сражений</a><span aria-hidden="true" class="hs-cat-head__sep">›</span>
 						<span aria-current="page">Тир-лист стратегий</span>
 					</nav>
-					<div class="hs-cat-head__titlerow"><h1 class="hs-cat-head__title">Тир-лист стратегий Полей сражений</h1></div>
+					<div class="hs-cat-head__titlerow"><h1 class="hs-cat-head__title">Сборки и мета Полей сражений</h1></div>
 					<ul class="hs-cat-head__stats">
 						<?php foreach ( array( 'hs', 'patch', 3, 7 ) as $period ) : ?>
 							<li data-stamp="<?php echo esc_attr( (string) $period ); ?>" <?php echo 'hs' === $period ? '' : 'hidden'; ?>>

@@ -1387,3 +1387,25 @@
 	color: #fff;
 	background: var(--hs-cat-tdk-teal);
 }
+
+.hs-cat-body .hs-cat-bg-help {
+	margin-top: 24px;
+	border-top: 1px solid var(--hs-cat-line-2);
+	color: var(--hs-cat-ink);
+}
+.hs-cat-body .hs-cat-bg-help h2,
+.hs-cat-body .hs-cat-bg-help h3 {
+	margin: 20px 0 10px;
+	font: 700 20px/1.3 Roboto, Arial, sans-serif;
+}
+.hs-cat-body .hs-cat-bg-help h3 {
+	font-size: 17px;
+}
+.hs-cat-body .hs-cat-bg-help p {
+	font: 400 15px/1.6 "Open Sans", Arial, sans-serif;
+	margin-bottom: 12px;
+}
+.hs-cat-body .hs-cat-bg-help a {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
