@@ -33,9 +33,40 @@ final class HS_Manacost_SEO_Content {
 	 * Registers schema, content alt and AdSense CLS hooks.
 	 */
 	public static function register(): void {
+		add_filter( 'indexpilot_robots', array( self::class, 'library_robots' ), 30, 2 );
 		add_action( 'indexpilot_schema_graph', array( self::class, 'filter_schema_graph' ), 20, 2 );
 		add_filter( 'the_content', array( self::class, 'fill_content_image_alts' ), 95 );
 		add_action( 'wp_head', array( self::class, 'render_adsense_cls_css' ), 5 );
+	}
+
+	/**
+	 * IndexPilot builds post and page sitemaps separately. Only the page owns
+	 * this shared URL. Stop excluding the post if the permalinks diverge.
+	 *
+	 * @param mixed $robots  Existing robots directives.
+	 * @param mixed $context IndexPilot resolver context.
+	 * @return mixed
+	 */
+	public static function library_robots( $robots, $context ) {
+		if ( 298279 !== ( $context->object_id ?? null ) || 'post' !== ( $context->type ?? null )
+			|| 'post' !== ( $context->subtype ?? null ) || ! is_array( $robots ) || in_array( 'noindex', $robots, true ) ) {
+			return $robots;
+		}
+
+		$page = get_post( 295404 );
+		$post = get_post( 298279 );
+		$url  = home_url( '/biblioteka-kart/' );
+		if ( ! ( $page instanceof WP_Post ) || ! ( $post instanceof WP_Post )
+			|| 'page' !== $page->post_type || 'post' !== $post->post_type
+			|| 'publish' !== $page->post_status || '' !== $page->post_password
+			|| get_permalink( $page ) !== $url || get_permalink( $post ) !== $url
+			|| url_to_postid( $url ) !== $page->ID ) {
+			return $robots;
+		}
+
+		$robots   = array_diff( $robots, array( 'index' ) );
+		$robots[] = 'noindex';
+		return array_values( $robots );
 	}
 
 	/**

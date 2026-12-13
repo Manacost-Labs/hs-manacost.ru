@@ -74,11 +74,15 @@ class SharedThemeStylesTest(unittest.TestCase):
                 $_SERVER['REQUEST_URI'] = $path;
                 $out[$handle][$path] = $render();
             }
-            $logged = true;
-            $out[$handle]['logged'] = $render();
-            $logged = false;
-            $styles->registered[$handle]->ver = 'stale';
-            $out[$handle]['changed'] = $render();
+            foreach (['/', '/hearthstone-top-decks/', '/battleground/games/'] as $path) {
+                $_SERVER['REQUEST_URI'] = $path;
+                $logged = true;
+                $out[$handle]['logged'.$path] = $render();
+                $logged = false;
+                $styles->registered[$handle]->ver = 'stale';
+                $out[$handle]['changed'.$path] = $render();
+                $styles->registered[$handle]->ver = $entry['version'];
+            }
         }
         echo json_encode($out);
         '''

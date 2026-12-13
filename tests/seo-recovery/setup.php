@@ -5,6 +5,50 @@ if (!defined('WP_CLI') || !WP_CLI || 'local' !== wp_get_environment_type()
     || !post_type_exists('hs_deck') || get_page_by_path('hearthstone-top-decks')) {
     throw new RuntimeException('Expected an empty local integration site with the decks plugin active.');
 }
+// Run against the actual WordPress HTML processor, including a lazy-loaded image.
+$prefix = 'https://hs-manacost.com/wp-content/uploads/2015/02/';
+$old = $prefix . 'Колода-мага.jpg';
+$good = $prefix . 'Колода-мага-532x483.jpg';
+$small = $prefix . 'Колода-мага-300x272.jpg';
+$gone = $prefix . 'Колода-мага-394x357.jpg';
+$markup = '<a href="' . $old . '"><img alt="Маг" src="' . $old . '" srcset="' . $old . ' 700w, ' . $small . ' 300w, ' . $gone . ' 394w, ' . $good . ' 532w"></a>';
+$expected = '<a href="' . $good . '"><img alt="Маг" src="' . $good . '" srcset="' . $small . ' 300w, ' . $good . ' 532w"></a>';
+$lazy = '<img src="placeholder.gif" data-lazy-src="' . $old . '" data-lazy-srcset="' . $gone . ' 394w" data-lazy-sizes="100vw">';
+$processed = new WP_HTML_Tag_Processor(HS_Manacost_Archive_Media::repair($lazy, 1449));
+$unrelated = str_replace('hs-manacost.com', 'hs-manacost.com.invalid', $markup) . '<a href="' . $old . '?download">Скачать</a>';
+$thumbnail = '<img src="/wp-content/uploads/2015/03/AlAkir-198x300.jpg">';
+$broken = '<a href="/wp-content/uploads/2015/03/AlAkir.jpg">' . $thumbnail . '</a>';
+$link = new WP_HTML_Tag_Processor(HS_Manacost_Archive_Media::repair($broken, 6569));
+if (!$link->next_tag('A') || $link->get_attribute('href') !== null || !str_contains($link->get_updated_html(), $thumbnail)) {
+    throw new RuntimeException('Keep only the verified thumbnail when the full image is missing.');
+}
+if (HS_Manacost_Archive_Media::repair($markup, 1449) !== $expected
+    || HS_Manacost_Archive_Media::repair($expected, 1449) !== $expected
+    || HS_Manacost_Archive_Media::repair($markup, 1450) !== $markup
+    || HS_Manacost_Archive_Media::repair($unrelated, 1449) !== $unrelated
+    || !$processed->next_tag('IMG') || $processed->get_attribute('src') !== 'placeholder.gif'
+    || $processed->get_attribute('data-lazy-src') !== $good || $processed->get_attribute('data-lazy-srcset') !== null
+    || $processed->get_attribute('data-lazy-sizes') !== null
+    || HS_Manacost_Archive_Media::repair('<img src="' . $prefix . rawurlencode('Колода-мага.jpg') . '">', 1449) !== '<img src="' . $good . '">') {
+    throw new RuntimeException('Unexpected archive media replacement.');
+}
+$id = wp_insert_post(['import_id' => 1449, 'post_status' => 'publish', 'post_type' => 'post',
+    'post_title' => 'Тест изображения', 'post_content' => $markup], true);
+if ($id !== 1449 || HS_Manacost_Archive_Media::content($markup) !== $markup) {
+    throw new RuntimeException('Archive media must be scoped to its article.');
+}
+global $wp_query, $wp_the_query;
+$original_query = $wp_the_query;
+$wp_the_query = new WP_Query(['p' => $id]);
+$wp_query = $wp_the_query;
+the_post();
+$rendered = apply_filters('the_content', get_the_content());
+$wp_the_query = $original_query;
+wp_reset_query();
+if (!str_contains($rendered, $good) || str_contains($rendered, $old) || str_contains($rendered, $gone)
+    || get_post_field('post_content', $id, 'raw') !== $markup) {
+    throw new RuntimeException('Expected filtered image output without stored post changes.');
+}
 $slugs = [
     '5-absolyutno-novyh-silnyh-strategij-polej-srazhenij',
     'luchshie-i-xudshie-geroi-polej-srazhenij',
