@@ -6,10 +6,10 @@ import sys
 import types
 from unittest.mock import patch
 
-EXPECTED = "1697694fdcd7797aae7b0cc8fac0b09a9ba67052b72aa48ab281552693775cbd"
+EXPECTED = "14b82cfc8947a8e1a6733c8b202597cbb89564f7de04e162bbd2e47744131947"
 APEX = "hs-manacost.ru"
 DIRECT = "direct.hs-manacost.ru"
-MOSCOW = "194.67.92.242"
+MOSCOW = "91.198.220.213"
 NOVOSIBIRSK = "186.246.28.244"
 
 

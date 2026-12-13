@@ -1,68 +1,83 @@
-# Private Moscow rehearsal
+# Moscow public edge
 
-This is a standby path for anonymous reads on the two apex names only. It has
-no DNS, Cloudflare, WordPress deployment, purge, or cache configuration.
-Do not add this IP to discovery. TLS terminates inside a separate unprivileged
-nginx on the origin. This tests complete transfers through the new Moscow
-network, including the tunnel, but does not measure local TLS termination or
-a warm Moscow page cache. No site keys go to Timeweb.
+Only hs-manacost.ru, hs-manacost.com and their www redirects use this
+listener. Keep test and direct on Novosibirsk. The legacy Moscow endpoint
+remains available for staging probes, rollback and other sites.
 
-## Install from a reviewed revision
+Timeweb runs nginx stream and sends PROXY v1 to three independent loopback
+forwards. Its workers create the source address from the public connection.
+No site private key or WordPress data is installed there. SSH clients on the
+origin open the reverse forwards with an isolated account. They can reach
+only the dedicated nginx Unix sockets. This separate TLS service checks SNI,
+applies request limits and replaces forwarded addresses before sending the
+request to the fixed, verified origin. WordPress, origin caching and WAF
+continue to own delivery. The relay never caches a page or retries a write.
 
-1. Confirm the staging smoke check and verify the host key independently.
-   On the origin reserve a new root-only directory `/etc/manacost-timeweb`.
-   Use two separate system accounts with no login or home, `hs-tw-standby`
-   (with its own group) and `hs-tw-relay`. Generate a dedicated Ed25519
-   `identity` there and pin the Timeweb public host key in `known`.
-2. On Timeweb install Debian nginx and libnginx-mod-stream with package
-   startup inhibited. Disable only a pristine package default site. Use
-   a dedicated system account `hs-tw-link` with nologin and a root-owned
-   home. Store its public key in /var/lib/hs-tw-link/forwarding.pub,
-   root-owned with restrict,port-forwarding, from limited to the origin,
-   and permitlisten for the two numeric loopback endpoints in ssh.conf.
-   Install loopback.service as manacost-timeweb-loopback.service and
-   enable it now. Only a successful OUTPUT guard may publish the key in
-   /run after boot. Stop the unit before revoking the source key, since
-   stopping removes the runtime copy but does not close an existing link.
-   Check the rule and confirm a process other than www-data cannot connect
-   to either forward once the link is up. The relay uses the unprivileged
-   Timeweb address for origin identity, never the trusted probe IP.
-   Validate the ssh.conf drop-in
-   with sshd -t and sshd -T, compare effective admin settings before reload
-   and keep the original management session open. Check that the account
-   cannot open sessions or local forwards.
-3. On the origin provision `ru.pem` from the existing Moscow full chain.
-   Pipe its matching key over pinned SSH directly to systemd-creds encrypt
-   with host binding and name `ru.key` into `ru.cred`. Never stage a key in
-   the checkout. The mirror uses the local Certbot lineage. Check both SANs,
-   dates, fingerprints and key pairs. Build `ca.pem` from the verified
-   origin CA and system roots. Install relay.conf in the private directory,
-   and relay.service and tunnel.service as `manacost-timeweb-*.service` in
-   /etc/systemd/system. Verify with systemd-analyze, daemon-reload, then
-   enable and start relay followed by tunnel. Confirm only the two loopback
-   forwards exist. The production web server needs no reload or firewall edit.
-4. Install edge.conf in /etc/nginx/modules-enabled/99-manacost-timeweb.conf
-   after the stream module. Check nginx -t before enabling nginx. Check
-   both names using curl --noproxy '*' --resolve HOST:443:91.198.220.213
-   with normal certificate verification from all three allowed addresses.
-   Expect the standby marker, ru-moscow region, canonical .ru, mirror noindex,
-   complete HTML, matching PNG digest, correct redirects and 404s. Reject a
-   different SNI, mismatched Host, disallowed source, admin and write requests.
-   Restart the isolated tunnel and repeat checks. Compare public DNS, staging,
-   origin and the existing proxies with the preflight results.
+## Prepare and test outside DNS
 
-## Lifetime and rollback
+1. Record both balancers, pool references, address records, monitor and health.
+   Verify the legacy route and keep root-only backups of every changed host
+   file and unit state. Keep an existing SSH session open during validation.
+   Validate the staging deployment and the protected staging smoke checks.
+2. On the origin keep the two no-login service accounts hs-tw-relay and
+   hs-tw-standby and the private /etc/manacost-timeweb directory. Use a
+   dedicated Ed25519 identity, a separately verified pinned known file, and
+   ca.pem containing the verified private origin CA and system roots.
+   Issue the .ru and www certificate using Certbot DNS validation in the
+   hs-manacost-timeweb lineage. Keep the existing .com lineage. Confirm the
+   Certbot renewal timer, both chain checks and matching key pairs.
+3. On Timeweb install Debian nginx and libnginx-mod-stream without a default
+   site. Set worker_connections to 16384 in the existing events block.
+   Preserve SSH admin settings. Use a dedicated no-login hs-tw-link account.
+   Configure its public key in /var/lib/hs-tw-link/forwarding.pub, owned by
+   root with restrict,port-forwarding, from limited to the origin and one
+   permitlisten for every numeric endpoint in ssh.conf. Check sshd -t and
+   sshd -T for both roles before reload. Install loopback.service as
+   manacost-timeweb-loopback.service and enable it now. Only a successful
+   OUTPUT guard may publish the runtime key. Verify the rule and confirm
+   a user other than www-data cannot connect to any forward before use.
+4. Install relay.conf and executable refresh-certificates.sh in the private
+   origin directory. Install the systemd units with the manacost-timeweb-
+   prefix and verify them. Replace the single rehearsal transport with
+   tunnel@3, tunnel@4 and tunnel@5. Start the relay, three tunnels and the
+   refresh timer. Confirm six loopback listeners. Run the refresh service
+   once and check that unchanged credentials leave the relay running.
+5. On Timeweb load edge.conf as /etc/nginx/modules-enabled/99-manacost-timeweb.conf
+   after the stream module. Check nginx -t before reload. Verify both sites
+   directly with curl --resolve and normal TLS verification from Germany,
+   London and Novosibirsk. Check canonical, mirror noindex, www, HTTP redirects,
+   login, reader, assets, public REST, protected paths, SHA-256, origin client
+   IP and the upstream-backed health route. Stop one transport, repeat and
+   restore it. Do not send live form submissions for a probe.
 
-Recheck certificate dates before each rehearsal. Refresh the encrypted .ru
-credential and its chain after renewal, validate both pairs, then restart
-the isolated relay to load fresh credentials (including renewed .com).
-Keep this path out of rotation until certificate refresh, public traffic
-rules, monitoring, real client attribution, cache policy and cutover are
-separately approved and tested. If any gate fails, disable and stop only
-the new nginx on Timeweb and the two manacost-timeweb units on the origin.
-Stop the loopback unit and revoke only the dedicated forwarding key. Restore the previous SSH drop-in
-state, check sshd -t, reload SSH and verify a fresh admin login before
-closing the existing session. After both loopback listeners have closed,
-disable the loopback unit and remove its exact tagged OUTPUT rule using
-iptables -D with the same match arguments. Never flush the chain. Leave
-all existing edges and DNS untouched.
+## Cutover
+
+Keep the geo policy, weights, EU endpoints and Novosibirsk unchanged. Check
+that edge-ru is referenced by these two domains only. Give its Moscow endpoint
+a health check for hs-manacost.ru on /_edge_lb_health. Never attach the other
+site used by the shared monitor to Timeweb. Check the effective health of both
+Russian endpoints and roll back the exact change if the new one fails.
+
+The DNS-only A records underneath the balancers also need the new address.
+The active failover controllers on Novosibirsk and legacy Moscow manage the
+.ru apex. Apply ops/monitoring/timeweb-failover.patch to the previously reviewed
+controller (SHA-256 1697694fdcd7797aae7b0cc8fac0b09a9ba67052b72aa48ab281552693775cbd).
+Verify the patched copy with ops/monitoring/verify-edge-failover.py. Serialize
+the record change and installation using the controllers' existing exclusive
+locks. Update only the former Moscow records. Keep timers running. Install the
+project healthcheck and apply timeweb-monitors.patch to the mirror and world
+monitors after digest checks. Keep the multi-site legacy Moscow monitor for
+the remaining sites and rollback endpoint.
+
+After at least one TTL and two controller cycles, check authoritative ECS
+answers for both names in Russia, CIS, Germany and the US, live TLS responses,
+the direct and staging routes, logs and all smoke checks.
+
+## Rollback
+
+Keep the legacy address healthy. On an unsuccessful switch restore the saved
+pool origin and monitor settings, A records, controllers under the same locks,
+and previous monitoring files, guarding against concurrent changes. Verify DNS
+and all regions again. Retain the new listeners for clients with cached DNS.
+If reverting host configuration, restore only the saved units and files and
+validate nginx and sshd before reloading. Never flush the firewall or caches.

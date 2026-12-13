@@ -7,7 +7,7 @@
   "edges": [
     {
       "region": "ru-moscow",
-      "ipv4": "194.67.92.242"
+      "ipv4": "91.198.220.213"
     },
     {
       "region": "ru-novosibirsk",
@@ -20,8 +20,8 @@
     "staging": "test.hs-manacost.ru"
   },
   "routing": {
-    "production_and_mirror": "DNS -> RU edge -> reverse tunnel -> origin",
-    "staging": "DNS -> RU edge -> origin with HTTP Basic Auth",
+    "production_and_mirror": "Geo DNS -> London or Moscow/Novosibirsk -> origin",
+    "staging": "DNS -> Novosibirsk -> origin with HTTP Basic Auth",
     "wordpress_runtime_on_edges": false
   }
 }

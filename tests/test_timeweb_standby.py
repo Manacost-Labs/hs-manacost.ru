@@ -1,4 +1,5 @@
-"""Timeweb is a private rehearsal, never an implicit public origin route."""
+"""Moscow production and its independent staging fallback. No network calls."""
+import json
 from pathlib import Path
 import re
 import unittest
@@ -6,55 +7,84 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 CONF = ROOT / "ops/nginx/timeweb"
-PROBES = {"151.80.21.140", "57.129.183.118", "186.246.28.244"}
+TIMEWEB = "91.198.220.213"
+LEGACY = "194.67.92.242"
 
 
-class StandbyTest(unittest.TestCase):
-    def test_only_probes_and_no_discovery(self):
+class TimewebTest(unittest.TestCase):
+    def test_inventory_and_direct_smoke(self):
+        inventory = json.loads((ROOT / "config/network.json").read_text())
+        self.assertEqual(inventory["edges"][0], {"region": "ru-moscow", "ipv4": TIMEWEB})
+        smoke = (ROOT / "ops/smoke-check.sh").read_text()
+        self.assertIn("edge_ips=('" + TIMEWEB + "' '186.246.28.244')", smoke)
+        self.assertIn("staging_edge_ips=('" + LEGACY + "' '186.246.28.244')", smoke)
+        self.assertIn('in "${!staging_edge_ips[@]}"', smoke)
+        self.assertIn("EXPECTED_A_RU=(\"" + TIMEWEB + "\" \"186.246.28.244\")",
+                      (ROOT / "ops/monitoring/hs-manacost-healthcheck.sh").read_text())
+
+    def test_tunnel_endpoints_and_guard(self):
         edge = (CONF / "edge.conf").read_text()
-        self.assertEqual(set(re.findall(r"allow (\S+);", edge)), PROBES)
-        self.assertLess(edge.rindex("allow "), edge.index("deny all;"))
-        self.assertIn("proxy_protocol on;", edge)
-        self.assertNotIn("ssl_certificate", edge)
-        self.assertNotIn("91.198.220.213", (ROOT / "config/network.json").read_text())
-
-    def test_tunnel_endpoints(self):
-        edge = (CONF / "edge.conf").read_text()
-        tunnel = (CONF / "tunnel.service").read_text()
+        tunnel = (CONF / "tunnel@.service").read_text()
         ssh = (CONF / "ssh.conf").read_text()
+        guard = (CONF / "loopback.service").read_text()
         relay = (CONF / "relay.conf").read_text()
         self.assertIn("StrictHostKeyChecking=yes", tunnel)
         self.assertIn("AllowTcpForwarding remote", ssh)
         self.assertIn("MaxSessions 0", ssh)
         self.assertIn("AllowStreamLocalForwarding no", ssh)
-        ports = re.findall(r"proxy_pass (\S+);", edge)
-        self.assertCountEqual(ports, ["127.0.0.1:18080", "127.0.0.1:18443"])
-        self.assertCountEqual(re.search(r"PermitListen (.+)", ssh)[1].split(), ports)
+        self.assertIn("proxy_protocol on;", edge)
+        self.assertNotIn("ssl_certificate", edge)
+        self.assertNotIn("deny all;", edge)
+        ports = re.findall(r"server 127.0.0.1:(\d+) ", edge)
+        self.assertCountEqual(ports, ["18083", "18084", "18085", "18443", "18444", "18445"])
+        self.assertCountEqual(re.search(r"PermitListen (.+)", ssh)[1].split(),
+                              ["127.0.0.1:" + p for p in ports])
+        self.assertCountEqual(re.search(r"--dports (\S+)", guard)[1].split(","), ports)
         for port in ports:
-            path = re.search(r"-R " + re.escape(port) + r":(\S+)", tunnel)[1]
+            cmd = tunnel.replace("%i", port[-1])
+            path = re.search(r"-R 127\.0\.0\.1:" + port + r":(\S+)", cmd)[1]
             self.assertTrue(path.startswith("/run/manacost-timeweb/"))
             self.assertIn("listen unix:" + path + " proxy_protocol", relay)
-        self.assertNotIn("listen 0.", relay)
+        self.assertNotRegex(relay, r"listen (?!unix:)")
 
-    def test_relay_scope(self):
+    def test_proxy_integrity(self):
         relay = (CONF / "relay.conf").read_text()
-        self.assertEqual(set(re.findall(r"^ +([0-9.]+) 1;", relay, re.M)), PROBES)
         self.assertIn("ssl_reject_handshake on;", relay)
         self.assertIn("if ($host != $ssl_server_name)", relay)
-        self.assertIn("proxy_pass_request_headers off;", relay)
-        self.assertIn("proxy_pass_request_body off;", relay)
         self.assertIn("proxy_ssl_verify on;", relay)
         self.assertIn("proxy_ssl_name $host;", relay)
-        self.assertIn("if ($request_method !~ ^(GET|HEAD)$)", relay)
-        self.assertEqual(re.findall(r"proxy_pass (\S+);", relay), ["https://151.80.21.140:443"])
-        self.assertEqual(set(re.findall(r"\bserver_name (\S+);", relay)),
-                         {"hs-manacost.ru", "hs-manacost.com"})
+        self.assertIn("proxy_next_upstream off;", relay)
+        self.assertIn("proxy_cache off;", relay)
+        self.assertIn("proxy_request_buffering off;", relay)
+        self.assertNotIn("proxy_hide_header Set-Cookie", relay)
+        self.assertNotIn("proxy_pass_request_body off", relay)
+        self.assertIn("real_ip_header proxy_protocol;", relay)
+        for name in ("X-Forwarded-For", "X-Real-IP", "CF-Connecting-IP"):
+            self.assertIn(f"proxy_set_header {name} $remote_addr;", relay)
+        self.assertNotIn("$proxy_add_x_forwarded_for", relay)
+        self.assertEqual(set(re.findall(r"proxy_pass (\S+);", relay)), {"https://151.80.21.140:443"})
+        self.assertIn("fpm-status", relay)
+        self.assertIn("fpm-ping", relay)
+        self.assertIn("__koloda_proxy_purge", relay)
+        self.assertIn("/_edge_lb_health", relay)
+        self.assertIn("limit_req zone=login_post", relay)
+
+    def test_separate_certificates_and_renewal(self):
+        unit = (CONF / "relay.service").read_text()
+        refresh = (CONF / "refresh-certificates.sh").read_text()
+        for lineage in ("hs-manacost-timeweb", "hs-manacost.com"):
+            self.assertIn(f"/etc/letsencrypt/live/{lineage}/fullchain.pem", unit)
+            self.assertIn(lineage, refresh)
+        self.assertIn("openssl verify", refresh)
+        self.assertIn("openssl pkey", refresh)
+        self.assertIn("systemctl restart manacost-timeweb-relay", refresh)
+        self.assertNotIn("restart nginx", refresh)
 
     def test_only_nginx_can_connect_to_local_forwards(self):
         unit = (CONF / "loopback.service").read_text()
         self.assertIn("Before=ssh.service nginx.service", unit)
         self.assertIn("-o lo -d 127.0.0.1", unit)
-        self.assertIn("--dports 18080,18443", unit)
+        self.assertIn("-p tcp -m multiport", unit)
         self.assertIn("-m owner ! --uid-owner www-data", unit)
         self.assertIn("-j REJECT", unit)
 
@@ -66,24 +96,3 @@ class StandbyTest(unittest.TestCase):
         self.assertIn(f"AuthorizedKeysFile {key}", ssh)
         self.assertLess(unit.index("-j REJECT"), unit.index("ExecStartPost="))
         self.assertTrue(re.search(r"^ExecStartPost=(.+)$", unit, re.M)[1].endswith(key))
-
-    def test_public_read_allowlist(self):
-        relay = (CONF / "relay.conf").read_text()
-        self.assertIn("if ($public_read = 0) { return 403; }", relay)
-        policy = relay.split("map $request_uri $public_read {", 1)[1].split("\n    }", 1)[0]
-        self.assertIn("default 0;", policy)
-        rules = re.findall(r'^\s+"~([^"]+)" 1;', policy, re.M)
-
-        def allowed(path):
-            return any(re.search(rule, path) for rule in rules)
-
-        for path in ("/", "/pwa-icons/icon-512.png", "/wp-content",
-                     "/wp-content/uploads/2026/07/728x90.jpg", "/__manacost_header_check_missing__/",
-                     "/wp-content/plugins/plugin/reader.min.js?ver=1.2", "/an-ordinary-article/"):
-            self.assertTrue(allowed(path), path)
-        for path in ("/fpm-status-hs-manacost", "/fpm-ping-hs-manacost", "/views/hit",
-                     "/mca/script.js", "/mcv/script.js", "/wp-admin/", "/wp-json/",
-                     "/wp-login.php", "/?preview=1", "/_edge_lb_health", "/wp-cron.php",
-                     "/wp-content/../views/hit", "/wp-content/%2e%2e/fpm-status-hs-manacost",
-                     "/wp-content/plugins/config.php", "/uploads/data.zip", "/.env"):
-            self.assertFalse(allowed(path), path)

@@ -1,0 +1,16 @@
+--- hs-manacost-mirror-monitor
++++ hs-manacost-mirror-monitor
+@@ -19 +19 @@
+-PROXIES = ("194.67.92.242", "186.246.28.244")
++PROXIES = ("91.198.220.213", "186.246.28.244")
+--- hs-manacost-world-monitor
++++ hs-manacost-world-monitor
+@@ -31 +31 @@
+-        "label": "Proxy Moscow 194.67.92.242:443",
++        "label": "Proxy Moscow 91.198.220.213:443",
+@@ -33 +33 @@
+-        "host": "194.67.92.242:443",
++        "host": "91.198.220.213:443",
+@@ -60 +60 @@
+-        "resolve_ip": "194.67.92.242",
++        "resolve_ip": "91.198.220.213",

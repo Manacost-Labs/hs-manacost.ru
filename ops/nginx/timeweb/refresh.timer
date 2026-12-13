@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Moscow TLS certificate rotation twice daily
+
+[Timer]
+OnCalendar=*-*-* 04,16:40:00 UTC
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target
