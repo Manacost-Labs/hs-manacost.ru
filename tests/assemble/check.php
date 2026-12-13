@@ -90,6 +90,13 @@ foreach ([
     static function (&$v,$q) { if (isset($q['card'])) $v['data']['bases'][0]['donors'][0]['options'][1]['half']='effect'; },
     static function (&$v,$q) { if (isset($q['card'])) $v['data']['bases'][0]['donors'][0]['options'][0]['win_rate']=101; },
     static function (&$v,$q) { if (isset($q['card'])) $v['data']['bases'][0]['donors'][0]['win_rate']=101; },
+    static function (&$v,$q) { if (isset($q['card'])) $v['data']['bases'][0]['donors'][0]['win_rate']=null; },
+    static function (&$v,$q) { if (isset($q['card'])) $v['data']['bases'][0]['donors'][0]['pick_rate']=-1; },
+    static function (&$v,$q) { if (isset($q['card'])) $v['data']['bases'][0]['donors'][0]['offer_rate']=101; },
+    static function (&$v,$q) { if (isset($q['card'])) $v['data']['bases'][0]['offer_rate']=101; },
+    static function (&$v,$q) { if (isset($q['card'])) $v['data']['bases'][0]['win_rate']=-1; },
+    static function (&$v,$q) { if (isset($q['card'])) $v['data']['summary']['win_rate']=101; },
+    static function (&$v,$q) { if (isset($q['card'])) $v['data']['bases'][0]['donor_pool'][2]['options'][1]['text']=null; },
     static function (&$v,$q) { if (isset($q['card'])) $v['data']['stats']['as_of']='2025-01-01T00:00:00Z'; },
     static function (&$v,$q) { $v['meta']['stale']=true; },
     static function (&$v,$q) { if (!isset($q['card'])) array_pop($v['data']); },
@@ -98,6 +105,17 @@ foreach ([
     check($saved===$options && count($purged)===1,'A stale, incomplete or malformed snapshot replaced good data');
 }
 unset($mutate);
+$zero=assemble_sample('/v1/hsreplay/assemble',['format'=>'standard','card'=>'BE_044','base'=>'top']);
+$unpicked=&$zero['data']['bases'][0]['donors'][0];
+$unpicked['win_rate']=null;
+foreach ($unpicked['options'] as &$option) {
+    $option['picks']=0;
+    $option['win_rate']=null;
+}
+unset($option);
+check(HS_Assemble_Data::detail($zero,'standard','BE_044','top')!==null,'An offered card can have zero picks and no win rate');
+$unpicked['options'][0]['win_rate']=101;
+check(HS_Assemble_Data::detail($zero,'standard','BE_044','top')===null,'Reject out-of-range values even with zero picks');
 $n=count($calls);
 check(HS_Assemble_Sync::selection('standard','BE_044','123')===null && count($calls)===$n,'Do not proxy unknown bases');
 check(HS_Assemble_Sync::selection('standard','BE_044','69621')['base']===69621,'Get donors for the other base');

@@ -49,6 +49,20 @@ final class HS_Assemble_Data {
 	}
 
 	/**
+	 * Null means no observations. Reject a bad percentage instead of erasing a valid one.
+	 *
+	 * @param mixed $row Provider statistics.
+	 */
+	private static function valid_rates( $row ): bool {
+		foreach ( array( 'win_rate', 'offer_rate', 'pick_rate' ) as $key ) {
+			if ( isset( $row[ $key ] ) && null === self::rate( $row[ $key ] ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
 	 * Validate a public Hearthstone reference.
 	 *
 	 * @param mixed $raw Provider card.
@@ -113,7 +127,7 @@ final class HS_Assemble_Data {
 		$picks   = $observed ? ( $item['picks'] ?? null ) : 0;
 		$win     = $observed ? self::rate( $item['win_rate'] ?? null ) : null;
 		$pick    = $observed ? self::rate( $item['pick_rate'] ?? null ) : null;
-		if ( '' === $trigger || '' === $effect || ! is_int( $picks ) || $picks < 0 || ( $observed && null === $pick ) || ( $picks > 0 && null === $win ) ) {
+		if ( ! self::valid_rates( $item ) || '' === $trigger || '' === $effect || ! is_int( $picks ) || $picks < 0 || ( $observed && null === $pick ) || ( $picks > 0 && null === $win ) ) {
 			return null;
 		}
 		return array(
@@ -149,8 +163,7 @@ final class HS_Assemble_Data {
 			$card['offer'] = self::rate( $stats['offer_rate'] ?? null );
 			$card['pick']  = self::rate( $stats['pick_rate'] ?? null );
 			$card['win']   = self::rate( $stats['win_rate'] ?? null );
-			// A missing rate is legitimate for zero picks. Out-of-range data must not replace a good snapshot.
-			if ( isset( $stats['win_rate'] ) && null === $card['win'] ) {
+			if ( ! self::valid_rates( $stats ) ) {
 				return array();
 			}
 			foreach ( array( 'effect', 'trigger' ) as $index => $half ) {
@@ -162,6 +175,9 @@ final class HS_Assemble_Data {
 					return array();
 				}
 				$card['options'][] = $choice;
+			}
+			if ( null === $card['win'] && array_sum( array_column( $card['options'], 'picks' ) ) > 0 ) {
+				return array();
 			}
 			$result[ $card['dbf'] ] = $card;
 		}
@@ -187,7 +203,7 @@ final class HS_Assemble_Data {
 			return null;
 		}
 		$time = self::snapshot_time( $packet );
-		if ( ! $time ) {
+		if ( ! $time || ! self::valid_rates( $data['summary'] ) ) {
 			return null;
 		}
 		$tree = self::tree( $rows, $base, ( $data['donor_pool_status']['state'] ?? null ) === 'ok' );
@@ -234,7 +250,7 @@ final class HS_Assemble_Data {
 		$chosen = null;
 		foreach ( $rows as $row ) {
 			$card = self::card( $row['card'] ?? null );
-			if ( null === $card || isset( $bases[ $card['dbf'] ] ) ) {
+			if ( null === $card || isset( $bases[ $card['dbf'] ] ) || ! self::valid_rates( $row ) ) {
 				return null;
 			}
 			$card['offer']         = self::rate( $row['offer_rate'] ?? null );
@@ -249,6 +265,9 @@ final class HS_Assemble_Data {
 			return null;
 		}
 		$pool = $complete ? self::donors( $chosen['donor_pool'] ?? null, false ) : array();
+		if ( $complete && ! $pool ) {
+			return null;
+		}
 		return array(
 			'base'   => $target,
 			'bases'  => array_values( $bases ),
