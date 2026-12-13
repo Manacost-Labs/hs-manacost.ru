@@ -35,7 +35,10 @@ function is_singular( $type = '' ) { return $GLOBALS['article']; }
 function in_the_loop() { return $GLOBALS['article']; }
 function is_main_query() { return $GLOBALS['article']; }
 function is_category() { return $GLOBALS['category'] ?? true; }
-function is_front_page() { return false; }
+function is_front_page() { return ! empty( $GLOBALS['front'] ); }
+class HS_BG_Games_Page {
+    public static function current() { return (int) ( $GLOBALS['games'] ?? 0 ); }
+}
 final class WP_Post { public $post_content = ''; }
 function get_post() { $post = new WP_Post(); $post->post_content = $GLOBALS['post_content'] ?? ''; return $post; }
 function get_attached_file( $id ) { return 42 === (int) $id ? ( $GLOBALS['asset'] ?? __FILE__ ) : false; }
@@ -256,13 +259,15 @@ check( 'https://hs-manacost.ru/site-media/mark/' . $managed['id'] . '/?v=' . $ma
 check( ! isset( $item['webp'] ), 'No mobile variant outside the feed' );
 if ( isset( $argv[1] ) ) {
     $GLOBALS['asset'] = $argv[1];
-    $GLOBALS['deck_feed'] = true;
+    $GLOBALS['front'] = 'home' === $argv[2];
+    $GLOBALS['games'] = 'games' === $argv[2];
+    $GLOBALS['deck_feed'] = ! $GLOBALS['front'] && ! $GLOBALS['games'];
     $mobile = HS_Ad_Slots_Partners::item( $item, 'primary' );
     $base = '/site-media/mark/' . $managed['id'] . '/';
     check( $mobile['href'] === $item['href'] && $mobile['src'] === $item['src'], 'Preserve the click and original asset' );
     check( null === HS_Ad_Slots_Route::media_id( $base . 'webp/foo/' ), 'No other suffixes' );
     check( null === HS_Ad_Slots_Route::click_id( '/ad-go/1/webp/' ), 'The click handler has no variants' );
-    if ( 'item' === $argv[2] ) {
+    if ( in_array( $argv[2], [ 'item', 'home', 'games' ], true ) ) {
         echo $mobile['webp'] ?? '';
         exit;
     }

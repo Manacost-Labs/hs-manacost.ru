@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Manacost Shared Theme Styles
  * Description: Keeps shared Newspaper styles at one cacheable URL; optionally paints their critical rules without a render-blocking request.
- * Version: 1.1.1
+ * Version: 1.2.0
  *
  * @package Manacost
  */
@@ -61,9 +61,9 @@ final class Manacost_Shared_Theme_Styles {
 	 * The subset is only used for the exact sheet version it was generated from;
 	 * any other version keeps the original blocking stylesheet.
 	 *
-	 * Opt-in (MANACOST_CRITICAL_THEME_CSS): on Slow 4G it moved first paint from
-	 * ~2.2 s to ~0.7 s but delayed the LCP cover from ~2.2 s to ~4.5 s, because the
-	 * unblocked parser then fetches footer scripts and the full sheets alongside it.
+	 * Keep the base theme blocking. On guest landing pages, let the lead image
+	 * take priority over the two large framework sheets. An explicit setting
+	 * still selects the original site-wide preload mode or disables both modes.
 	 *
 	 * @param string $tag    Original stylesheet tag.
 	 * @param string $handle Registered style handle.
@@ -74,7 +74,7 @@ final class Manacost_Shared_Theme_Styles {
 	public static function inline_critical_rules( $tag, $handle, $href, $media ): string {
 		$tag   = (string) $tag;
 		$entry = self::manifest()[ $handle ] ?? null;
-		if ( ! is_array( $entry ) || 'all' !== $media || ! self::is_public_render() ) {
+		if ( ! is_array( $entry ) || 'all' !== $media || ! self::is_public_render() || ! self::enabled( $handle ) ) {
 			return $tag;
 		}
 
@@ -89,8 +89,13 @@ final class Manacost_Shared_Theme_Styles {
 			return $tag;
 		}
 
+		$link = defined( 'MANACOST_CRITICAL_THEME_CSS' )
+			? "<link rel=\"preload\" as=\"style\" id=\"%1\$s-css\" href=\"%3\$s\" onload=\"this.onload=null;this.rel='stylesheet'\" />"
+			// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- Replaces the already enqueued style_loader_tag in place.
+			: "<link rel=\"stylesheet\" media=\"print\" fetchpriority=\"low\" id=\"%1\$s-css\" href=\"%3\$s\" onload=\"this.onload=null;this.media='all'\" />";
+
 		return sprintf(
-			"<style id=\"%1\$s-critical-css\">%2\$s</style>\n<link rel=\"preload\" as=\"style\" id=\"%1\$s-css\" href=\"%3\$s\" onload=\"this.onload=null;this.rel='stylesheet'\" />\n<noscript>%4\$s</noscript>\n",
+			"<style id=\"%1\$s-critical-css\">%2\$s</style>\n" . $link . "\n<noscript>%4\$s</noscript>\n",
 			esc_attr( $handle ),
 			$critical,
 			esc_url( (string) $href ),
@@ -107,8 +112,24 @@ final class Manacost_Shared_Theme_Styles {
 			&& ! wp_doing_ajax()
 			&& ! ( defined( 'REST_REQUEST' ) && REST_REQUEST )
 			// tagDiv Composer's live editor (any td_action request) needs every rule immediately.
-			&& ! isset( $_GET['td_action'] ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			&& defined( 'MANACOST_CRITICAL_THEME_CSS' ) && MANACOST_CRITICAL_THEME_CSS;
+			&& ! isset( $_GET['td_action'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	}
+
+	/**
+	 * Keep unmeasured pages, custom queries and signed-in layouts synchronous.
+	 *
+	 * @param string $handle Registered style handle.
+	 */
+	private static function enabled( string $handle ): bool {
+		if ( defined( 'MANACOST_CRITICAL_THEME_CSS' ) ) {
+			return (bool) MANACOST_CRITICAL_THEME_CSS;
+		}
+
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Exact comparison only, never reflected.
+		$uri = $_SERVER['REQUEST_URI'] ?? '';
+		return in_array( $handle, array( 'td-standard-pack-framework-front-style', 'td-legacy-framework-front-style' ), true )
+			&& in_array( $uri, array( '/', '/hearthstone-top-decks/', '/battleground/games/' ), true )
+			&& ! is_user_logged_in();
 	}
 
 	/**
@@ -143,4 +164,5 @@ final class Manacost_Shared_Theme_Styles {
 	}
 }
 
+require_once __DIR__ . '/manacost-shared-theme-styles/background.php';
 Manacost_Shared_Theme_Styles::boot();

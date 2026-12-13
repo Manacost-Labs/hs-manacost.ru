@@ -487,7 +487,13 @@ check(str_contains($bar, '<a class="hs-bgg-opt is-current" href="https://hs-mana
 check(str_contains($bar, '<span class="hs-bgg-opt__name">Пираты</span><span class="hs-bgg-opt__count">1</span>'), 'Other types keep their own counts');
 check(str_contains($bar, '<span class="hs-bgg-opt__name">Все герои</span><span class="hs-bgg-opt__count">2</span>') && str_contains($bar, 'Найдено 2 партии') && str_contains($bar, '>Сбросить фильтры</a>'), 'Hero counts follow the type filter; summary and reset');
 check(str_contains($bar, '<span class="hs-bgg-opt__crown" aria-hidden="true"></span><span class="hs-bgg-opt__name">8' . "\u{00A0}" . '000+</span><span class="hs-bgg-opt__count">0</span>') === false && str_contains($bar, '6' . "\u{00A0}" . '000+'), 'Only reachable rating thresholds are offered');
+ob_start();
+HS_BG_Games_Page::preload();
+$mobile_preload = (string) ob_get_clean();
+check(str_contains($mobile_preload, 'media="(max-width: 767px)"') && str_contains($mobile_preload, '/masthead-820.webp"') && !str_contains($mobile_preload, '1640'), 'A cold mobile visit requests the small cover from the head');
 $feed_page = HS_BG_Games_Render::page([$game], 1, 1, 1796480000, $pool, ['hero' => '', 'type' => '', 'rating' => 0], 3);
+check(str_contains($feed_page, '<picture><source media="(max-width: 767px)" srcset="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-games/assets/masthead-820.webp">'), 'Phones use only the lighter cover, including high density devices');
+check(str_contains($feed_page, 'masthead-1640.webp 1640w') && str_contains($feed_page, 'fetchpriority="high"'), 'Desktop keeps the large cover and both sizes remain high priority');
 check(str_contains($feed_page, '<div class="td-container-wrap hs-bgg-headwrap"><header class="hs-bgg-head">') && str_contains($feed_page, 'assets/masthead-820.webp') && str_contains($feed_page, '<b>3</b> партии в ленте</li>'), 'Heading band with art and archive size, outside the content column');
 check(str_contains($feed_page, '<nav class="hs-bgg-head__crumbs" aria-label="Вы здесь"><a href="https://hs-manacost.ru/">Главная</a><span class="hs-bgg-head__sep" aria-hidden="true">›</span><a href="https://hs-manacost.ru/category/polya-srazhenij/">Поля сражений</a><span class="hs-bgg-head__sep" aria-hidden="true">›</span><span aria-current="page">Финальные столы</span></nav>'), 'Breadcrumbs like the category pages');
 check(str_contains($feed_page, '<h1 class="hs-bgg-head__title">Сборки и финальные столы Полей сражений</h1>') && !str_contains($feed_page, 'средний рейтинг') && !str_contains($feed_page, 'Наведите на карту'), 'Heading without the average rating or the usage hint');
