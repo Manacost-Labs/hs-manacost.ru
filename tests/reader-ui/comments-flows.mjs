@@ -253,7 +253,9 @@ try {
   assert.equal(new URL(socialAttempts[0].url).searchParams.get('returnTo'), '/article/#reader-comments');
   assert.deepEqual([socialAttempts[0].method, socialAttempts[0].header], ['POST', '1']);
   assert.deepEqual(socialPost, { method: 'discord', consent: 'reader-30d', state: 'S'.repeat(43), nonce: 'N'.repeat(43), codeChallenge: 'C'.repeat(43) });
-  await page.goBack(); await loadComments();
+  // The page we return to restores (and consumes) the saved draft itself; a
+  // second navigation would race that and find the draft already taken.
+  await page.goBack(); await page.getByLabel('Комментарий', { exact: true }).waitFor();
   await expect(page.getByLabel('Комментарий', { exact: true })).toHaveValue('Текст до входа');
   await page.unroute('**/reader-auth/email?**'); await page.unroute('https://hearthpulse.net/identity/reader/social');
   await page.getByLabel('Комментарий', { exact: true }).fill('');
