@@ -219,6 +219,7 @@ try {
   // 2. Authentication loss wipes private draft/retry state and returns to the login affordance.
   postStatus = 401; await submit('Потерянный черновик');
   await page.getByRole('link', { name: 'Войти через HearthPulse' }).waitFor();
+  assert.equal(await page.locator('[data-comments-login] a').getAttribute('href'), '/account/#login=%2Farticle%2F%23reader-comments');
   assert.equal(await page.locator('[data-comments-body]').evaluate(element => element.value), '');
   assert.equal(await page.locator('[data-comments-consent]').count(), 0, 'publication does not require a separate checkbox');
   assert.equal(await page.getByRole('button', { name: 'Повторить отправку' }).isHidden(), true);

@@ -23,7 +23,7 @@ function hs_reader_article_favorite_shell( int $post_id ): string {
 	if ( true !== $article['allowed'] || ! isset( $article['path'] ) || ! is_string( $article['path'] ) ) {
 		return '';
 	}
-	$login = '/reader-auth/start?returnTo=' . rawurlencode( $article['path'] );
+	$login = '/account/#login=' . rawurlencode( $article['path'] );
 	return '<aside class="mc-reader-ui mc-article-favorite" data-mc-article-favorite data-post-id="' . esc_attr( (string) $post_id ) . '" aria-label="Сохранить или обсудить статью">'
 		. '<button class="mc-ui-button mc-ui-button--secondary mc-article-favorite__button" data-favorite-toggle type="button" aria-pressed="false">'
 		. hs_reader_article_favorite_icon() . '<span data-favorite-label>Сохранить статью</span></button>'
