@@ -144,3 +144,18 @@ test('invalid avatar and oversized bodies do not mutate the profile', async t =>
   }
   assert.equal(f.profiles.getOrCreate('reader').version, 1);
 });
+
+test('a hero portrait is picked with JSON on the avatar endpoint under version and CSRF protection', async t => {
+  const f = fixture(t); const a = await f.reader('reader-a');
+  const pick = (headers, body) => f.call('/reader-api/v1/profile/avatar', { method: 'PUT', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  assert.equal((await pick({ ...a.headers, 'x-reader-profile-version': '1' }, { preset: 'murloc' })).status, 400);
+  assert.equal((await pick({ ...a.headers, 'x-reader-profile-version': '1' }, { preset: 'mage', extra: 1 })).status, 400);
+  assert.equal((await pick({ ...a.headers, 'x-reader-profile-version': '7' }, { preset: 'mage' })).status, 409);
+  assert.equal((await pick({ ...a.headers, 'x-reader-csrf': 'bad', 'x-reader-profile-version': '1' }, { preset: 'mage' })).status, 403);
+  const picked = await pick({ ...a.headers, 'x-reader-profile-version': '1' }, { preset: 'death-knight' });
+  assert.equal(picked.status, 200);
+  const { profile } = await picked.json();
+  assert.equal(profile.avatarPreset, 'death-knight'); assert.equal(profile.version, 2);
+  const avatar = await f.call(profile.avatarUrl, { headers: a.headers });
+  assert.equal(avatar.status, 200); assert.equal(avatar.headers.get('content-type'), 'image/webp');
+});

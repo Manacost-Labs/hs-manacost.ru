@@ -21,6 +21,11 @@
 .mc-public-profile .mc-public-profile__class img{display:block;width:38px;height:38px;}
 .mc-public-profile .mc-public-profile__class small{display:block;color:var(--mc-ui-muted);font-size:12px;}
 .mc-public-profile .mc-public-profile__class strong{display:block;font-weight:650;}
+.mc-public-profile .mc-public-profile__eyebrow [data-public-profile-number]{font-variant-numeric:tabular-nums;}
+.mc-public-profile .mc-public-profile__stats{display:flex;gap:24px;margin:16px 0 0;padding:14px 0 0;border-top:1px solid var(--mc-r-outline-subtle);}
+.mc-public-profile .mc-public-profile__stats div{display:flex;flex-direction:column-reverse;gap:2px;}
+.mc-public-profile .mc-public-profile__stats dt{color:var(--mc-ui-muted);font:600 11px/1.3 var(--mc-ui-body);letter-spacing:.08em;text-transform:uppercase;}
+.mc-public-profile .mc-public-profile__stats dd{margin:0;color:var(--mc-ui-accent);font:700 24px/1.1 var(--mc-ui-heading);font-variant-numeric:tabular-nums;}
 .mc-public-profile .mc-public-profile__socials{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:16px;border-top:1px solid var(--mc-r-outline-subtle);}
 .mc-public-profile .mc-public-profile__socials p{flex:1 0 100%;margin:0;color:var(--mc-ui-muted);font-size:13px;}
 .mc-public-profile .mc-public-profile__socials a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border:1px solid var(--mc-r-outline-subtle);border-radius:6px;background:var(--mc-r-surface);font:650 13px/1.35 var(--mc-ui-body);text-decoration:none;}

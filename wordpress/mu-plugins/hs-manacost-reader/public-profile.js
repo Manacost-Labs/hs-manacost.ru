@@ -1,8 +1,10 @@
 (() => {
   'use strict';
   const root = document.querySelector('[data-mc-public-profile]');
-  const id = root?.dataset.readerId;
-  if (!root || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return;
+  // /user/<number>/ is the public address; ?reader=<uuid> links from older pages move there.
+  const number = /^[1-9][0-9]{0,9}$/.test(root?.dataset.readerNumber || '') ? root.dataset.readerNumber : '';
+  const id = number || root?.dataset.readerId;
+  if (!root || (!number && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))) return;
   const defaultAvatar = /^\/wp-content\/mu-plugins\/hs-manacost-reader\/default-avatar\.webp\?ver=[a-f0-9]{12}$/i.test(root.dataset.defaultAvatarUrl || '') ? root.dataset.defaultAvatarUrl : null;
   const $ = selector => root.querySelector(selector);
   const status = $('[data-public-profile-status]'), content = $('[data-public-profile-content]');
@@ -47,6 +49,9 @@
     for (const selector of ['[data-public-profile-name]', '[data-public-profile-bio]', '[data-public-profile-class]']) $(selector).textContent = '';
     $('[data-public-profile-paid]').hidden = true;
     $('[data-public-profile-administrator]').hidden = true;
+    const numberNode = $('[data-public-profile-number]'), comments = $('[data-public-profile-comments]');
+    if (numberNode) numberNode.textContent = '';
+    if (comments) comments.textContent = '0';
     socials.hidden = true;
     for (const social of socialLinks) { social.node.hidden = true; social.node.removeAttribute('href'); }
   }
@@ -60,11 +65,21 @@
       const data = await response.json(); if (ticket !== generation) return;
       if (response.status === 503) throw new Error('unavailable');
       const profile = data?.profile;
-      if (!response.ok || profile?.id !== id || profile.profileUrl !== `/account/?reader=${id}`
+      if (!number && response.ok && profile?.id === id && /^\/user\/[1-9][0-9]{0,9}\/$/.test(profile.profileUrl || '')) {
+        location.replace(profile.profileUrl); return;
+      }
+      if (!response.ok || (number ? String(profile?.number) !== number || profile.profileUrl !== `/user/${number}/`
+        : profile?.id !== id || profile.profileUrl !== `/account/?reader=${id}`)
         || typeof profile.name !== 'string' || profile.name.length > 160 || typeof profile.bio !== 'string'
         || Array.from(profile.bio).length > 280 || typeof profile.paidSubscriber !== 'boolean'
         || (profile.administrator !== undefined && typeof profile.administrator !== 'boolean')) throw new Error('not_found');
       $('[data-public-profile-name]').textContent = profile.name;
+      if (number) {
+        document.title = `${profile.name} — профиль читателя`;
+        const numberNode = $('[data-public-profile-number]'), comments = $('[data-public-profile-comments]');
+        if (numberNode) numberNode.textContent = `· №${number}`;
+        if (comments && Number.isSafeInteger(profile.comments) && profile.comments >= 0) comments.textContent = String(profile.comments);
+      }
       placeholder.textContent = initials(profile.name);
       $('[data-public-profile-bio]').textContent = profile.bio;
       const className = classes[profile.favoriteClass] || '';

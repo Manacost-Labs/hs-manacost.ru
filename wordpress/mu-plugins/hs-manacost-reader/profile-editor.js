@@ -72,6 +72,8 @@
 			socialFieldsAvailable,
 			version: value.version,
 			avatarUrl: safeAvatarPath( value.avatarUrl, avatarEndpoint ),
+			// Older services omit the field; an unknown value is simply not highlighted.
+			avatarPreset: typeof value.avatarPreset === 'string' && classNames.has( value.avatarPreset ) ? value.avatarPreset : null,
 		};
 	}
 
@@ -105,6 +107,7 @@
 		];
 		const avatarInput = root.querySelector( '[data-reader-avatar-input]' );
 		const removeAvatar = root.querySelector( '[data-reader-remove-avatar]' );
+		const presetButtons = [ ...root.querySelectorAll( '[data-reader-avatar-preset]' ) ].filter( button => classNames.has( button.dataset.readerAvatarPreset ) );
 		const save = root.querySelector( '[data-reader-save-profile]' );
 		const retry = root.querySelector( '[data-reader-retry-profile]' );
 		const reloadVersion = root.querySelector( '[data-reader-reload-version]' );
@@ -133,7 +136,7 @@
 		} );
 
 		function revokeLocalAvatar() {
-			if ( localAvatarUrl ) URL.revokeObjectURL( localAvatarUrl );
+			if ( localAvatarUrl?.startsWith( 'blob:' ) ) URL.revokeObjectURL( localAvatarUrl );
 			localAvatarUrl = null;
 		}
 
@@ -164,6 +167,7 @@
 			syncPublication();
 			avatarInput.disabled = busy;
 			removeAvatar.disabled = busy;
+			for ( const button of presetButtons ) button.disabled = busy;
 			syncSocialFields();
 			form.setAttribute( 'aria-busy', String( busy ) );
 			if ( busy && label ) showEditorStatus( label );
@@ -227,6 +231,10 @@
 			previewLabel.textContent = dirty || localAvatarUrl ? 'Есть несохранённые изменения.' : '';
 			previewLabel.hidden = ! dirty && ! localAvatarUrl;
 			removeAvatar.hidden = ! serverProfile?.avatarUrl && ! localAvatarUrl;
+			for ( const button of presetButtons ) {
+				const chosen = localAvatarUrl ? button.dataset.pending === 'true' : serverProfile?.avatarPreset === button.dataset.readerAvatarPreset;
+				button.setAttribute( 'aria-pressed', String( Boolean( chosen ) ) );
+			}
 			updateCounters();
 		}
 
@@ -388,7 +396,9 @@
 				setRetry( null );
 				reloadVersion.hidden = true;
 				showEditorStatus( operation === 'publication' ? 'Профиль в комментариях обновлён: фото и ссылки теперь видны другим читателям.' : operation === 'profile' ? ( dirty ? 'Сохранено. Новые правки остались в форме.' : 'Изменения сохранены.' ) : 'Фотография профиля обновлена.', 'success' );
+				for ( const button of presetButtons ) delete button.dataset.pending;
 				renderPreview();
+				if ( operation !== 'publication' ) void syncComments( profile.version, requestGeneration );
 			} catch ( error ) {
 				if ( mutationGeneration === requestGeneration && error.name !== 'AbortError' ) {
 					showEditorStatus( 'Ответ сервиса неизвестен. Сначала обновите версию профиля, затем при необходимости сохраните снова.', 'error' );
@@ -403,6 +413,7 @@
 					mutationController = null;
 					setBusy( false );
 					if ( operation !== 'profile' && editorStatus.dataset.state !== 'success' ) {
+						for ( const button of presetButtons ) delete button.dataset.pending;
 						revokeLocalAvatar();
 						renderPreview();
 					}
@@ -469,6 +480,37 @@
 			avatarInput.value = '';
 		}
 
+		/**
+		 * The profile is public: carry a saved change into earlier comments too.
+		 * Readers without comments get 404, which needs no message.
+		 */
+		async function syncComments( version, ticket ) {
+			try {
+				await fetch( '/reader-api/v1/community/profile', {
+					method: 'PUT', credentials: 'same-origin', cache: 'no-store',
+					headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Reader-CSRF': csrfToken },
+					body: JSON.stringify( { profileVersion: version } ),
+				} );
+			} catch ( error ) { /* Comments keep the previous snapshot until the next save. */ }
+			if ( ticket === mutationGeneration ) syncPublication();
+		}
+
+		function choosePreset( button ) {
+			const preset = button.dataset.readerAvatarPreset;
+			if ( mutationController || ! serverProfile || serverProfile.avatarPreset === preset ) return;
+			syncPublication();
+			revokeLocalAvatar();
+			for ( const other of presetButtons ) delete other.dataset.pending;
+			button.dataset.pending = 'true';
+			localAvatarUrl = button.querySelector( 'img' )?.getAttribute( 'src' ) || null;
+			renderPreview();
+			request( {
+				method: 'PUT', endpoint: options.avatarEndpoint, body: JSON.stringify( { preset } ), operation: 'avatar',
+				headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Reader-CSRF': csrfToken, 'X-Reader-Profile-Version': String( knownVersion ) },
+				repeat: () => choosePreset( button ),
+			} );
+		}
+
 		function deleteAvatar() {
 			syncPublication();
 			request( {
@@ -513,6 +555,7 @@
 		} );
 		avatarInput.addEventListener( 'change', () => uploadAvatar( avatarInput.files?.[ 0 ] ) );
 		removeAvatar.addEventListener( 'click', deleteAvatar );
+		for ( const button of presetButtons ) button.addEventListener( 'click', () => choosePreset( button ) );
 		publishProfile?.addEventListener( 'click', publishSavedProfile );
 		retry.addEventListener( 'click', () => retryAction?.() );
 		reloadVersion.addEventListener( 'click', () => options.onRefresh( { preserveDraft: true, acceptVersion: true } ) );

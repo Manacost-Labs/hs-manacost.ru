@@ -115,7 +115,11 @@ function hs_manacost_reader_bootstrap(): void {
 	require_once __DIR__ . '/hs-manacost-reader/account.php';
 	require_once __DIR__ . '/hs-manacost-reader/account-assets.php';
 	require_once __DIR__ . '/hs-manacost-reader/comments-loader.php';
+	require_once __DIR__ . '/hs-manacost-reader/user-route.php';
 	hs_reader_comments_bootstrap();
+	if ( hs_reader_comments_enabled() ) {
+		hs_reader_user_route_register();
+	}
 	add_shortcode( 'hs_manacost_reader_account', 'hs_manacost_reader_account_shell' );
 	add_filter( 'wp_nav_menu_items', 'hs_manacost_reader_menu', 20, 2 );
 	add_filter( 'template_include', 'hs_manacost_reader_template' );

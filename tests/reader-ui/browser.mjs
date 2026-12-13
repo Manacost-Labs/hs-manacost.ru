@@ -707,7 +707,11 @@ try {
   assert.equal(profileWrites.at(-1).body.version, 2, 'retry after conflict must use the reloaded version');
 
   assert.equal(await page.locator('[data-reader-publish-profile]').count(), 0, 'manual publication does not clutter settings');
-  assert.equal(publicationWrites.length, 0, 'saving private fields never silently publishes');
+  // Profiles are public (owner decision, 2026-12): a successful save carries
+  // the saved version into earlier comments, with the reader's CSRF token.
+  for (let attempt = 0; attempt < 100 && !publicationWrites.some(write => write.body?.profileVersion === 3); attempt += 1) await page.waitForTimeout(20);
+  assert.deepEqual(publicationWrites.at(-1).body, { profileVersion: 3 }, 'only the version the server just saved is published');
+  assert.equal(publicationWrites.at(-1).headers['x-reader-csrf'], 'csrf-after-403');
   await page.locator('[data-reader-avatar-input]').setInputFiles({ name: 'invalid.txt', mimeType: 'text/plain', buffer: Buffer.from('not an image') });
   await bioField.fill('Этот текст нельзя потерять при загрузке фото.');
   avatarWriteResponse = profileDto({ version: 4, displayName: 'Исправленное имя', bio: 'Черновик с кириллицей и эмодзи 🃏', favoriteClass: 'priest', twitchUrl: 'https://www.twitch.tv/mana_cost', youtubeUrl: 'https://www.youtube.com/@Manacost', avatarUrl: '/reader-api/v1/profile/avatar?v=avatar4' });

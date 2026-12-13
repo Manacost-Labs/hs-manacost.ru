@@ -122,7 +122,7 @@
 .mc-reader .mc-reader__workspace{margin:24px 0 0;padding:clamp(24px, 4vw, 36px);border:1px solid var(--mc-reader-line);border-radius:12px;background:var(--mc-r-surface);}
 .mc-reader .mc-reader__editor-head{align-items:flex-start;padding-bottom:20px;border-bottom:1px solid var(--mc-reader-line);}
 .mc-reader .mc-reader__editor-head h2{margin:4px 0 0;color:var(--mc-reader-ink);font:700 clamp(1.5rem, 3vw, 1.875rem)/1.2 var(--mc-ui-heading);}
-.mc-reader .mc-reader__editor-grid{display:grid;grid-template-columns:200px minmax(0, 1fr);gap:32px;margin-top:28px;}
+.mc-reader .mc-reader__editor-grid{display:grid;grid-template-columns:236px minmax(0, 1fr);gap:32px;margin-top:28px;}
 .mc-reader .mc-reader__preview{min-width:0;padding-right:24px;border-right:1px solid var(--mc-reader-line);}
 .mc-reader .mc-reader__avatar--editor{width:108px;height:108px;margin:18px 0;}
 .mc-reader .mc-reader__upload{position:relative;width:100%;overflow:hidden;white-space:nowrap;}
@@ -131,6 +131,21 @@
 .mc-reader .mc-reader__upload:has(input:disabled){opacity:.65;cursor:not-allowed;}
 .mc-reader .mc-reader__upload input:disabled{cursor:not-allowed;}
 .mc-reader .mc-reader__text-button{margin-top:8px;}
+.mc-reader .mc-reader__editor-lead{margin:6px 0 0;max-width:52ch;}
+.mc-reader .mc-reader__number-badge{display:inline-flex;align-items:center;min-height:30px;padding:0 10px;border:1px solid var(--mc-b-line);border-radius:3px;color:var(--mc-reader-muted);font:500 13px/1.2 var(--mc-ui-body);font-variant-numeric:tabular-nums;}
+/* Hero portraits: a flat grid of square tiles; the chosen one gets the gold frame. */
+.mc-reader .mc-reader__presets{min-width:0;margin:22px 0 0;padding:18px 0 0;border:0;border-top:1px solid var(--mc-reader-line);}
+.mc-reader .mc-reader__presets legend{float:left;width:100%;margin:0 0 10px;padding:0;}
+.mc-reader .mc-reader__preset-grid{clear:both;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}
+.mc-reader .mc-reader__preset{position:relative;display:block;min-width:44px;aspect-ratio:1;padding:0;overflow:hidden;border:2px solid transparent;border-radius:6px;background:var(--mc-reader-navy);cursor:pointer;transition:border-color .15s,transform .15s;}
+.mc-reader .mc-reader__preset img{display:block;width:100%;height:100%;object-fit:cover;}
+.mc-reader .mc-reader__preset span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
+.mc-reader .mc-reader__preset:hover{border-color:var(--mc-reader-gold);}
+.mc-reader .mc-reader__preset:focus-visible{outline:3px solid var(--mc-r-focus);outline-offset:2px;}
+.mc-reader .mc-reader__preset[aria-pressed="true"]{border-color:var(--mc-reader-gold);box-shadow:0 0 0 2px var(--mc-reader-navy);}
+.mc-reader .mc-reader__preset[aria-pressed="true"]::after{content:"";position:absolute;right:4px;bottom:4px;width:16px;height:16px;border-radius:50%;background:var(--mc-reader-gold) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23002844' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.25 4.25L19.5 6.5'/%3E%3C/svg%3E") center/11px no-repeat;}
+.mc-reader .mc-reader__preset:disabled{cursor:progress;opacity:.6;}
+@media (prefers-reduced-motion:reduce){.mc-reader .mc-reader__preset{transition:none;}}
 .mc-reader .mc-reader__fields{min-width:0;}
 .mc-reader .mc-reader__field{display:block;margin:24px 0 0;}
 .mc-reader .mc-reader__field:first-child{margin-top:0;}
@@ -169,6 +184,8 @@
   .mc-reader .mc-reader__preview{display:grid;grid-template-columns:108px minmax(0, 1fr);align-items:center;column-gap:20px;padding:0 0 24px;border-right:0;border-bottom:1px solid var(--mc-reader-line);}
   .mc-reader .mc-reader__preview > .mc-ui-label{grid-column:1 / -1;}
   .mc-reader .mc-reader__avatar--editor{margin:16px 0 0;}
+  .mc-reader .mc-reader__presets{grid-column:1 / -1;}
+  .mc-reader .mc-reader__preset-grid{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));}
 }
 @media (max-width: 560px){
   .mc-reader .mc-reader__profile{padding:22px 16px 0;}

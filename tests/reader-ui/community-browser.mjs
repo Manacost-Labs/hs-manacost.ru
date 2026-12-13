@@ -209,7 +209,7 @@ try {
   await page.getByText('Не удалось сохранить реакцию. Попробуйте ещё раз.').waitFor();
   assert.equal(await draft().inputValue(), 'Черновик переживает 503', '503 preserves draft');
   assert.equal(await reaction('fire').getAttribute('aria-pressed'), 'false', '503 preserves reactions');
-  reactionStatus = 401; await reaction('like').click(); await page.getByRole('link', { name: 'Войти через HearthPulse' }).waitFor();
+  reactionStatus = 401; await reaction('like').click(); await page.getByRole('button', { name: 'Telegram', exact: true }).waitFor();
   assert.equal(await page.locator('[data-mc-comments]').getAttribute('data-guest'), '', '401 returns to the guest composer');
   assert.equal(await page.locator('[data-comments-body]').inputValue(), '', '401 clears private draft');
 
@@ -302,7 +302,7 @@ try {
   holdReaction = true; await reaction('thanks').click(); await waitForQueuedRequest(heldReactions, 'reaction');
   rows = [comment()];
   const expiredReaction = heldReactions.shift(); json(expiredReaction.response, 401, { error: 'not_authenticated' }); holdReaction = false;
-  await page.getByRole('link', { name: 'Войти через HearthPulse' }).waitFor();
+  await page.getByRole('button', { name: 'Telegram', exact: true }).waitFor();
   assert.equal(await page.locator('[data-community-admin]').count(), 0, 'session reset removes moderator controls');
   assert.equal(await page.locator('[data-reaction][aria-pressed="true"]').count(), 0, 'session reset clears the previous reader selection');
   await staleDelete.evaluate(button => button.click()); await page.waitForTimeout(100);

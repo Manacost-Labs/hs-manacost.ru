@@ -70,15 +70,65 @@
     },
     offerLogin: () => offerLogin('поставить реакцию'),
   });
-  function offerLogin(goal) { login.hidden = false; say(`Войдите через HearthPulse, чтобы ${goal}.`); login.querySelector('a')?.focus(); }
+  function offerLogin(goal) { login.hidden = false; say(`Войдите, чтобы ${goal}.`); login.querySelector('button, a')?.focus(); }
   function guestMode(on) { root.toggleAttribute('data-guest', on); submit.textContent = on ? 'Войти и опубликовать' : 'Опубликовать'; }
-  // Guests write first; the draft survives the HearthPulse round trip in this tab.
-  function stashDraft() {
+  // Guests write first; the draft survives the sign-in round trip in this tab.
+  function saveDraft() {
     const text = body.value.trim();
-    if (Array.from(text).length < 2) { say('Напишите хотя бы пару слов.'); body.focus(); return; }
+    if (Array.from(text).length < 2) return false;
     try { sessionStorage.setItem(draftKey, JSON.stringify({ postId, body: text, parentId, at: Date.now() })); } catch { /* Login still works without a saved draft. */ }
-    location.assign(login.querySelector('a').href);
+    return true;
   }
+  function stashDraft() {
+    if (!saveDraft()) { say('Напишите хотя бы пару слов.'); body.focus(); return; }
+    login.hidden = false;
+    say('Выберите, как войти, — текст комментария сохранится.');
+    login.querySelector('button, a')?.focus();
+  }
+  // One click: the Reader service issues per-visitor OAuth state, then the
+  // browser posts it to HearthPulse, which sends the reader to the provider.
+  const social = $('[data-comments-social]'), socialError = $('[data-comments-social-error]');
+  let socialRequest = null;
+  async function signIn(button) {
+    const returnTo = social?.dataset.returnTo || '';
+    if (socialRequest || !social || !/^\/[^/\\]/.test(returnTo)) return;
+    saveDraft();
+    const controller = new AbortController(); socialRequest = controller;
+    social.inert = true; if (socialError) socialError.hidden = true;
+    const timer = setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch(`/reader-auth/email?returnTo=${encodeURIComponent(returnTo)}`, {
+        method: 'POST', headers: { 'X-Reader-Email': '1' }, redirect: 'error', cache: 'no-store', signal: controller.signal,
+      });
+      const attempt = await response.json();
+      if (socialRequest !== controller) return;
+      if (!response.ok || !/^[a-f0-9]{64}$/.test(attempt?.intent || '')) throw new Error('attempt');
+      const fields = { method: button.dataset.provider, consent: 'reader-30d' };
+      for (const key of ['state', 'nonce', 'codeChallenge']) {
+        if (!/^[A-Za-z0-9_-]{43}$/.test(attempt[key] || '')) throw new Error('attempt');
+        fields[key] = attempt[key];
+      }
+      // A detached form: the buttons live inside the comment form.
+      const post = document.createElement('form');
+      post.method = 'post'; post.action = 'https://hearthpulse.net/identity/reader/social'; post.hidden = true;
+      for (const [name, value] of Object.entries(fields)) {
+        const input = document.createElement('input');
+        input.type = 'hidden'; input.name = name; input.value = value; post.append(input);
+      }
+      document.body.append(post);
+      post.submit();
+    } catch {
+      if (socialRequest !== controller) return;
+      socialRequest = null; social.inert = false;
+      if (socialError) socialError.hidden = false;
+      button.focus();
+    } finally { clearTimeout(timer); }
+  }
+  for (const button of social?.querySelectorAll('button[data-provider]') || []) {
+    if (/^(?:telegram|discord|google|yandex)$/.test(button.dataset.provider)) button.addEventListener('click', () => { void signIn(button); });
+  }
+  // Back from the provider page restores this page from the cache: unlock it.
+  addEventListener('pageshow', event => { if (event.persisted && social) { socialRequest = null; social.inert = false; } });
   function restoreDraft() {
     let draft = null;
     try { draft = JSON.parse(sessionStorage.getItem(draftKey)); } catch { return; }
@@ -193,7 +243,9 @@
     const platformFlags = (author.hasTwitch === undefined && author.hasYoutube === undefined)
       || (typeof author.hasTwitch === 'boolean' && typeof author.hasYoutube === 'boolean');
     return pending ? author.profileUrl === null && author.avatarUrl === null && author.paidSubscriber === false && platformFlags
-      : author.profileUrl === `/account/?reader=${author.id}` && typeof author.paidSubscriber === 'boolean' && platformFlags;
+      : (author.profileUrl === `/account/?reader=${author.id}`
+        || (Number.isSafeInteger(author.number) && author.number > 0 && author.profileUrl === `/user/${author.number}/`))
+        && typeof author.paidSubscriber === 'boolean' && platformFlags;
   }
   const side = value => Number.isSafeInteger(value) && value >= 1 && value <= 1600;
   const validImage = value => value && uuid.test(value.id) && side(value.width) && side(value.height);
@@ -364,7 +416,7 @@
     if (total) { total.hidden = !published; total.textContent = published + (cursor ? '+' : ''); }
     community?.render();
     if (!activeRow || active.isConnected) return;
-    (focusTarget(rendered.get(fallbackId)?.node, key) || (!form.hidden && !body.disabled ? body : login.querySelector('a')))?.focus({ preventScroll: true });
+    (focusTarget(rendered.get(fallbackId)?.node, key) || (!form.hidden && !body.disabled ? body : login.querySelector('button, a')))?.focus({ preventScroll: true });
   }
   // Transform/opacity only.
   function enter(node) {

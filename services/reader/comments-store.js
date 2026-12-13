@@ -68,7 +68,7 @@ export class ReaderComments {
 
   profile(subject) {
     if (typeof subject !== 'string' || !subject.trim() || subject.length > 512) fail(401, 'authentication_required');
-    const row = this.db.prepare('SELECT id, display_name, bio, favorite_class, version, avatar, avatar_version, twitch_url, youtube_url FROM reader_profiles WHERE issuer = ? AND subject = ?').get(this.issuer, subject);
+    const row = this.db.prepare('SELECT id, display_name, bio, favorite_class, version, avatar, avatar_version, twitch_url, youtube_url, public_number FROM reader_profiles WHERE issuer = ? AND subject = ?').get(this.issuer, subject);
     if (!row) fail(404, 'profile_not_found');
     return row;
   }
@@ -89,10 +89,10 @@ export class ReaderComments {
       ? { id: row.attachment_id, width: row.attachment_width, height: row.attachment_height } : null;
     const base = { id: row.id, postId: row.post_id, parentId: row.parent_id, status: row.status, version: row.version, createdAt: row.created_at, body: row.body, attachment };
     if (row.status === 'deleted') return { ...base, body: null, author: null, attachment: null };
-    if (owner && row.status === 'pending') return { ...base, author: { id: row.author_profile_id, name: row.current_name, bio: row.current_bio, favoriteClass: row.current_class, avatarVersion: row.current_avatar_version } };
+    if (owner && row.status === 'pending') return { ...base, author: { id: row.author_profile_id, number: row.author_number ?? null, name: row.current_name, bio: row.current_bio, favoriteClass: row.current_class, avatarVersion: row.current_avatar_version } };
     // These are consented snapshot values. The HTTP DTO below reduces them to
     // presence booleans, so thread readers never receive the profile URLs.
-    return { ...base, author: row.public_name ? { id: row.author_profile_id, name: row.public_name, bio: row.public_bio, favoriteClass: row.public_class, avatarVersion: row.public_avatar_version, twitchUrl: row.public_twitch_url, youtubeUrl: row.public_youtube_url } : null };
+    return { ...base, author: row.public_name ? { id: row.author_profile_id, number: row.author_number ?? null, name: row.public_name, bio: row.public_bio, favoriteClass: row.public_class, avatarVersion: row.public_avatar_version, twitchUrl: row.public_twitch_url, youtubeUrl: row.public_youtube_url } : null };
   }
   submit(subject, input) {
     const data = this.input(input); const now = this.now(); const requestDigest = digest(JSON.stringify(data)); const rateKey = digest(`${this.issuer}\u0000${subject}`);
@@ -108,7 +108,7 @@ export class ReaderComments {
         if (retry.request_digest !== requestDigest) fail(409, 'idempotency_conflict');
         if (retry.subject === null || retry.body === null) fail(410, 'erased');
         const snapshot = this.db.prepare('SELECT name,bio,favorite_class,avatar_version,twitch_url,youtube_url FROM reader_comment_public_profiles WHERE profile_id=? AND issuer=?').get(profile.id, this.issuer);
-        this.db.exec('COMMIT'); return this.dto({ ...retry, current_name: profile.display_name, current_bio: profile.bio, current_class: profile.favorite_class, current_avatar_version: profile.avatar_version, public_name: snapshot?.name, public_bio: snapshot?.bio, public_class: snapshot?.favorite_class, public_avatar_version: snapshot?.avatar_version, public_twitch_url: snapshot?.twitch_url, public_youtube_url: snapshot?.youtube_url }, profile.id);
+        this.db.exec('COMMIT'); return this.dto({ ...retry, author_number: profile.public_number, current_name: profile.display_name, current_bio: profile.bio, current_class: profile.favorite_class, current_avatar_version: profile.avatar_version, public_name: snapshot?.name, public_bio: snapshot?.bio, public_class: snapshot?.favorite_class, public_avatar_version: snapshot?.avatar_version, public_twitch_url: snapshot?.twitch_url, public_youtube_url: snapshot?.youtube_url }, profile.id);
       }
       const erased = this.db.prepare('SELECT request_digest FROM reader_comment_erased_operations WHERE operation_key=? AND expires_at>?').get(operationKey(this.issuer, profile.id, data.operationId), now);
       if (erased) fail(erased.request_digest === requestDigest ? 410 : 409, erased.request_digest === requestDigest ? 'erased' : 'idempotency_conflict');
@@ -133,7 +133,7 @@ export class ReaderComments {
       const row = this.db.prepare(`SELECT c.*,a.width attachment_width,a.height attachment_height FROM reader_comments c
         LEFT JOIN reader_comment_attachments a ON a.id=c.attachment_id AND a.issuer=c.issuer WHERE c.id = ?`).get(id);
       this.db.exec('COMMIT');
-      return this.dto({ ...row, public_name: profile.display_name, public_bio: profile.bio, public_class: profile.favorite_class, public_avatar_version: profile.avatar_version, public_twitch_url: profile.twitch_url, public_youtube_url: profile.youtube_url }, profile.id);
+      return this.dto({ ...row, author_number: profile.public_number, public_name: profile.display_name, public_bio: profile.bio, public_class: profile.favorite_class, public_avatar_version: profile.avatar_version, public_twitch_url: profile.twitch_url, public_youtube_url: profile.youtube_url }, profile.id);
     } catch (error) { try { this.db.exec('ROLLBACK'); } catch {} throw error; }
   }
   /** Refresh an existing public identity after the reader has chosen to comment. */
@@ -160,7 +160,7 @@ export class ReaderComments {
     const viewer = viewerSubject === null ? null : this.profile(viewerSubject);
     const cursorRow = cursor && this.db.prepare("SELECT created_at FROM reader_comments WHERE id=? AND issuer=? AND post_id=? AND (status IN ('published','deleted') OR (status='pending' AND author_profile_id=?))").get(cursor, this.issuer, postId, viewer?.id ?? '');
     if (cursor && !cursorRow) fail(400, 'invalid_cursor');
-    const rows = this.db.prepare(`SELECT c.*,a.width attachment_width,a.height attachment_height, p.display_name current_name, p.bio current_bio, p.favorite_class current_class, p.avatar_version current_avatar_version,
+    const rows = this.db.prepare(`SELECT c.*,a.width attachment_width,a.height attachment_height, p.public_number author_number, p.display_name current_name, p.bio current_bio, p.favorite_class current_class, p.avatar_version current_avatar_version,
       s.name public_name, s.bio public_bio, s.favorite_class public_class, s.avatar_version public_avatar_version, s.twitch_url public_twitch_url, s.youtube_url public_youtube_url
       FROM reader_comments c LEFT JOIN reader_comment_attachments a ON a.id=c.attachment_id AND a.issuer=c.issuer LEFT JOIN reader_profiles p ON p.id=c.author_profile_id AND p.issuer=c.issuer LEFT JOIN reader_comment_public_profiles s ON s.profile_id=c.author_profile_id AND s.issuer=c.issuer
       WHERE c.issuer=? AND c.post_id=? AND (c.status IN ('published','deleted') OR (c.status='pending' AND c.author_profile_id=?))
@@ -169,13 +169,16 @@ export class ReaderComments {
   }
   publicProfile(id) {
     if (typeof id !== 'string' || !UUID.test(id)) return null;
-    const row = this.db.prepare("SELECT s.profile_id id,s.name,s.bio,s.favorite_class favoriteClass,s.avatar_version avatarVersion,s.twitch_url twitchUrl,s.youtube_url youtubeUrl FROM reader_comment_public_profiles s JOIN reader_profiles p ON p.id=s.profile_id AND p.issuer=s.issuer WHERE s.profile_id=? AND s.issuer=? AND EXISTS (SELECT 1 FROM reader_comments c WHERE c.author_profile_id=s.profile_id AND c.issuer=s.issuer AND c.status='published')").get(id, this.issuer);
+    const row = this.db.prepare("SELECT s.profile_id id,p.public_number number,s.name,s.bio,s.favorite_class favoriteClass,s.avatar_version avatarVersion,s.twitch_url twitchUrl,s.youtube_url youtubeUrl FROM reader_comment_public_profiles s JOIN reader_profiles p ON p.id=s.profile_id AND p.issuer=s.issuer WHERE s.profile_id=? AND s.issuer=? AND EXISTS (SELECT 1 FROM reader_comments c WHERE c.author_profile_id=s.profile_id AND c.issuer=s.issuer AND c.status='published')").get(id, this.issuer);
     return row || null;
   }
   publicAvatar(id, version) {
     if (typeof id !== 'string' || !UUID.test(id) || typeof version !== 'string') return null;
     const row = this.db.prepare("SELECT s.avatar FROM reader_comment_public_profiles s JOIN reader_profiles p ON p.id=s.profile_id AND p.issuer=s.issuer WHERE s.profile_id=? AND s.issuer=? AND s.avatar_version=? AND EXISTS (SELECT 1 FROM reader_comments c WHERE c.author_profile_id=s.profile_id AND c.issuer=s.issuer AND c.status='published')").get(id, this.issuer, version);
     return row?.avatar ? Buffer.from(row.avatar) : null;
+  }
+  publishedCount(profileId) {
+    return this.db.prepare("SELECT count(*) count FROM reader_comments WHERE issuer=? AND author_profile_id=? AND status='published'").get(this.issuer, profileId).count;
   }
   subjectsForProfiles(ids) {
     if (!Array.isArray(ids) || ids.length > 20 || new Set(ids).size !== ids.length || ids.some(id => typeof id !== 'string' || !UUID.test(id))) fail(400, 'invalid_input');
@@ -216,9 +219,10 @@ export class ReaderComments {
       (SELECT count(*) FROM reader_comments k WHERE k.issuer=c.issuer AND k.parent_id=c.id AND k.status='published' AND k.author_profile_id<>c.author_profile_id) replies
       FROM reader_comments c WHERE c.issuer=? AND c.author_profile_id=? AND c.status IN ('published','pending') AND c.body IS NOT NULL
       ORDER BY c.created_at DESC, c.id DESC LIMIT ?`).all(this.issuer, profile.id, limit);
-    const replies = this.db.prepare(`SELECT k.id,k.post_id,k.parent_id,k.body,k.created_at,s.profile_id author_id,s.name author_name,s.favorite_class author_class
+    const replies = this.db.prepare(`SELECT k.id,k.post_id,k.parent_id,k.body,k.created_at,s.profile_id author_id,p.public_number author_number,s.name author_name,s.favorite_class author_class
       FROM reader_comments k JOIN reader_comments c ON c.id=k.parent_id AND c.issuer=k.issuer
       JOIN reader_comment_public_profiles s ON s.profile_id=k.author_profile_id AND s.issuer=k.issuer
+      JOIN reader_profiles p ON p.id=k.author_profile_id AND p.issuer=k.issuer
       WHERE k.issuer=? AND c.author_profile_id=? AND k.author_profile_id<>? AND k.status='published' AND c.status='published' AND k.body IS NOT NULL
       ORDER BY k.created_at DESC, k.id DESC LIMIT ?`).all(this.issuer, profile.id, profile.id, limit);
     return {
@@ -226,7 +230,7 @@ export class ReaderComments {
       comments: own.map(row => ({ id: row.id, postId: row.post_id, parentId: row.parent_id, body: row.body, status: row.status,
         createdAt: row.created_at, reactions: row.reactions, replies: row.replies })),
       replies: replies.map(row => ({ id: row.id, postId: row.post_id, parentId: row.parent_id, body: row.body, createdAt: row.created_at,
-        author: { id: row.author_id, name: row.author_name, favoriteClass: row.author_class, profileUrl: `/account/?reader=${row.author_id}` } })),
+        author: { id: row.author_id, number: row.author_number, name: row.author_name, favoriteClass: row.author_class, profileUrl: `/user/${row.author_number}/` } })),
     };
   }
   get(id) {
