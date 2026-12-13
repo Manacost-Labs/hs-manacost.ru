@@ -87,13 +87,14 @@ class BoostyPromoTest(unittest.TestCase):
         self.assertIn(":focus-visible", navigation_css)
         self.assertIn("prefers-reduced-motion", navigation_css)
 
-    def run_plugin(self, is_front_page: bool, paged: int = 0, page: int = 0) -> dict[str, object]:
+    def run_plugin(self, is_front_page: bool, paged: int = 0, page: int = 0, *, deck: bool = False) -> dict[str, object]:
         script = f"""
         define('ABSPATH', '/');
         $filters = [];
         $actions = [];
         $styles = [];
         $front_page = {str(is_front_page).lower()};
+        function is_singular($type = '') {{ return {str(deck).lower()} && $type === 'hs_deck'; }}
         function add_filter($hook, $callback, $priority = 10, $accepted_args = 1) {{
             $GLOBALS['filters'][$hook][] = [$callback, $priority, $accepted_args];
         }}
@@ -115,7 +116,8 @@ class BoostyPromoTest(unittest.TestCase):
         function esc_attr($value) {{ return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }}
         function esc_html($value) {{ return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }}
         function plugin_dir_url($file) {{ return '/wp-content/mu-plugins/'; }}
-        class WP_Widget_Block {{
+        class WP_Widget {{}}
+        class WP_Widget_Block extends WP_Widget {{
             public $id;
             public function __construct($id) {{ $this->id = $id; }}
         }}
@@ -180,13 +182,22 @@ class BoostyPromoTest(unittest.TestCase):
 
         $legacy_sidebar = '<figure><a href="https://web.tribute.tg/s/xz9"><img src="/wp-content/uploads/2026/01/64b4112a-4bbb-4093-a12a-1f92b1b1defc.jpg"></a></figure>';
         $other_sidebar = '<figure><a href="/editorial/"><img src="/editorial.jpg"></a></figure>';
-        $sidebar = $legacy_sidebar;
-        $untargeted_sidebar = $legacy_sidebar;
-        $updated_target_sidebar = $other_sidebar;
-        foreach ($filters['widget_block_content'] ?? [] as $entry) {{
-            $sidebar = call_user_func($entry[0], $sidebar, [], new WP_Widget_Block('block-37'));
-            $untargeted_sidebar = call_user_func($entry[0], $untargeted_sidebar, [], new WP_Widget_Block('block-99'));
-            $updated_target_sidebar = call_user_func($entry[0], $updated_target_sidebar, [], new WP_Widget_Block('block-37'));
+        function display_block($id, $content) {{
+            global $filters;
+            $widget = new WP_Widget_Block($id);
+            $instance = ['content' => $content];
+            foreach ($filters['widget_display_callback'] ?? [] as [$callback, , $accepted]) {{
+                $instance = call_user_func_array($callback, array_slice([$instance, $widget, []], 0, $accepted));
+            }}
+            // WordPress writes the wrapper before filtering widget_block_content.
+            if (false === $instance) {{
+                return null;
+            }}
+            $content = $instance['content'];
+            foreach ($filters['widget_block_content'] ?? [] as $entry) {{
+                $content = call_user_func($entry[0], $content, $instance, $widget);
+            }}
+            return $content;
         }}
 
         echo json_encode([
@@ -198,10 +209,11 @@ class BoostyPromoTest(unittest.TestCase):
             'navigation_tag' => $navigation_tag,
             'other_tag' => $other_tag,
             'perfmatters_exclusions' => $perfmatters_exclusions,
-            'sidebar' => $sidebar,
+            'sidebar' => display_block('block-37', $legacy_sidebar),
+            'direct_promo' => display_block('block-37', '<a href="https://boosty.to/kolodahearthstone">Boosty</a>'),
             'legacy_sidebar' => $legacy_sidebar,
-            'untargeted_sidebar' => $untargeted_sidebar,
-            'updated_target_sidebar' => $updated_target_sidebar,
+            'untargeted_sidebar' => display_block('block-99', $legacy_sidebar),
+            'updated_target_sidebar' => display_block('block-37', $other_sidebar),
             'other_sidebar' => $other_sidebar,
         ]);
         """
@@ -330,6 +342,14 @@ class BoostyPromoTest(unittest.TestCase):
         self.assertNotIn("64b4112a-4bbb-4093-a12a-1f92b1b1defc.jpg", result["sidebar"])
         self.assertEqual(result["legacy_sidebar"], result["untargeted_sidebar"])
         self.assertEqual(result["other_sidebar"], result["updated_target_sidebar"])
+
+    def test_deck_skips_only_the_support_widget_before_the_wrapper(self) -> None:
+        deck = self.run_plugin(is_front_page=False, deck=True)
+        self.assertIsNone(deck["sidebar"])
+        self.assertIsNone(deck["direct_promo"])
+        self.assertEqual(deck["legacy_sidebar"], deck["untargeted_sidebar"])
+        self.assertEqual(deck["other_sidebar"], deck["updated_target_sidebar"])
+        self.assertEqual(self.run_plugin(is_front_page=False)["footer"], deck["footer"])
 
     def test_keeps_pricing_shortcode_outside_the_homepage(self) -> None:
         result = self.run_plugin(is_front_page=False)
