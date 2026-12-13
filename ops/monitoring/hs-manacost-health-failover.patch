@@ -1,0 +1,7 @@
+--- hs-manacost-health-failover
++++ hs-manacost-health-failover
+@@ -11,3 +11,3 @@
+ DOMAIN = "hs-manacost.ru"
+-MANAGED_NAMES = ["hs-manacost.ru", "direct.hs-manacost.ru"]
++MANAGED_NAMES = [DOMAIN]
+ PROXIES = [
