@@ -253,3 +253,61 @@ under the same locks and verify the original checksums. The next primary
 cycle can restore Moscow on `direct`. Recheck authoritative answers and
 regional transfers. Restoring the separate staging A record to Moscow needs
 its own DNS reversal. Never change the staging TXT record.
+
+## Moscow direct HTTPS over HTTP/3
+
+This is an IPv4 transport option for the Moscow edge. Keep the existing
+TCP listeners, the direct TCP monitor, the regional checks, the Russian
+pool and London steering. The WordPress promotion does not deploy edge
+configuration. Never advertise HTTP/3 on an edge that has not passed the
+direct transfer checks.
+
+### Preconditions and offline validation
+
+On Moscow only, take the operations lock and check the following SHA-256
+values on the active files in `/etc/nginx/sites-enabled`. Only the mirror
+is a symlink, to the file of the same name under `sites-available`.
+Keep the three originals in a new root-only backup directory. Stop on
+any drift or destination collision.
+
+| File | Original SHA-256 |
+| --- | --- |
+| test.hs-manacost.ru.conf | `011f82fc7a8f9d7003ef20f4a686866e4ab51ee260c402b35ad7fa8aa975dd14` |
+| hs-manacost.ru.conf | `1ed8fe0e848d7248d28073ebadfe41dc255d1aeae343f38b080ceed480393f07` |
+| hs-manacost.com.conf | `fdbdb319014546ac945acb1059c6609d477bdc4049ce9249d4b6e2e8b103f367` |
+
+Apply `ops/nginx/moscow-http3.patch` and then
+`ops/nginx/moscow-http3-advertise.patch` with `patch --batch --forward -p1 -F0`
+to private, dereferenced copies. Keep each intermediate version. Reverse both
+patches in reverse order on copies and check the original hashes. Verify
+the staging-only, listener and advertised configurations under a temporary
+include directory with `nginx -t`. Preserve the existing first IPv4 QUIC
+listener with its single `reuseport` and the explicit TCP defaults. Stop
+if the listener order, site ownership or warnings differ from the plan.
+
+### Activation and reversal
+
+After the reviewed revision passes staging and production gates, check
+each preimage again and install each phase by atomic replacement with the
+original ownership and permissions. Validate with `nginx -t` before each
+reload. Check HTTP/2 and HTTP/3 after each phase.
+
+1. Install the listener version of staging alone. Verify the TLS hostname,
+   401 Basic challenge and noindex on the protected root.
+2. Install both public listener versions, retaining the mirror symlink.
+   Prefix the two public entries in `sites-enabled` with `moscow-` so they
+   load after the existing QUIC default. Leave staging at its original name.
+   From Germany and London use an HTTP/3-capable curl with `--http3-only`
+   and `--resolve HOST:443:194.67.92.242` for both public hosts. Require
+   verified TLS, HTTP/3, region `ru-moscow`, complete HTML and a matching
+   SHA-256 for `/pwa-icons/icon-512.png`. Compare with Novosibirsk and
+   ordinary DNS. Check the mirror noindex policy and the primary host.
+3. Only on success install the advertised versions. Verify a single
+   `Alt-Svc` with a 60-second lifetime on each public catch-all, unchanged
+   staging protection and successful staging and production smoke checks.
+
+If checks fail, stop promotion. For rollback, restore the previous verified
+phase, first withdrawing discovery, then restoring the original public
+contents and entry names, then the original staging file. Test and reload
+each phase, verify hashes and repeat the probes. Allow at least 60 seconds
+for cached advertisements to expire before withdrawing a working listener.

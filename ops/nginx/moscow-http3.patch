@@ -1,0 +1,21 @@
+--- a/test.hs-manacost.ru.conf
++++ b/test.hs-manacost.ru.conf
+@@ -19,2 +19,4 @@
+     listen [::]:443 ssl http2;
++    listen 443 quic;
++    http3 on;
+     server_name test.hs-manacost.ru;
+--- a/hs-manacost.ru.conf
++++ b/hs-manacost.ru.conf
+@@ -91,2 +91,4 @@
+     http2 on;
++    listen 443 quic;
++    http3 on;
+     server_name hs-manacost.ru www.hs-manacost.ru direct.hs-manacost.ru;
+--- a/hs-manacost.com.conf
++++ b/hs-manacost.com.conf
+@@ -71,2 +71,4 @@
+     http2 on;
++    listen 443 quic;
++    http3 on;
+     server_name hs-manacost.com www.hs-manacost.com;
