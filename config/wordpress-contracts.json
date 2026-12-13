@@ -2522,6 +2522,27 @@
         "line": 266
       },
       {
+        "name": "hs_assemble_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-assemble/page.php",
+        "line": 69
+      },
+      {
+        "name": "hs_assemble_index",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-assemble/sync.php",
+        "line": 31
+      },
+      {
+        "name": "hs_assemble_index",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-assemble/sync.php",
+        "line": 184
+      },
+      {
         "name": "hs_bg_games_catalog",
         "resolved": true,
         "api": "update_option",
@@ -5062,6 +5083,13 @@
     ],
     "rest_routes": [
       {
+        "name": "hs-assemble/v1/cards/(?P<format>standard|wild)/(?P<card>[A-Za-z0-9_]{2,40})/(?P<base>top|[1-9][0-9]{0,11})",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/mu-plugins/hs-assemble/rest.php",
+        "line": 14
+      },
+      {
         "name": "hs-editor-ai/v1/jobs",
         "resolved": true,
         "api": "register_rest_route",
@@ -5321,6 +5349,13 @@
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-arena-legendaries/sync.php",
         "line": 40
+      },
+      {
+        "name": "hs_assemble_sync",
+        "resolved": true,
+        "api": "wp_schedule_event",
+        "file": "wordpress/mu-plugins/hs-assemble/sync.php",
+        "line": 20
       },
       {
         "name": "hs_bg_games_sync",

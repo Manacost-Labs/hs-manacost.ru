@@ -37,7 +37,7 @@ final class Manacost_Koloda_API {
 		if ( defined( 'MANACOST_KOLODA_API_ENABLED' ) && ! MANACOST_KOLODA_API_ENABLED ) {
 			return new WP_Error( 'koloda_disabled', __( 'Koloda data access is disabled.', 'manacost' ) );
 		}
-		if ( ! self::valid_path( $path ) || ! self::valid_query( $query ) ) {
+		if ( ! self::valid_path( $path ) || ! self::valid_query( $query, $path ) ) {
 			return new WP_Error( 'koloda_invalid_request', __( 'Invalid Koloda data request.', 'manacost' ) );
 		}
 
@@ -164,6 +164,7 @@ final class Manacost_Koloda_API {
 			'#^/api/v1/(?:' . $library . ')(?:/(?:by-dbf/)?[A-Za-z0-9_-]+(?:/wiki)?)?$#D',
 			'#^/api/v1/(?:meta|libraries/(?:anomaly|quest|darkmoon_prize|reward|trinket))$#D',
 			'#^/v1/(?:constructed/(?:decks|archetypes|deck-radar|hsguru-deck)|(?:bg|battlegrounds)/(?:heroes|minions)|battlegrounds/timewarped(?:/slices)?|battlegrounds/heroes/stats(?:/slices)?|arena/classes|hsguru/(?:meta|archetypes(?:/(?:history|analysis))?))$#D',
+			'#^/v1/hsreplay/assemble(?:/cards)?$#D',
 			'#^/v1/battlegrounds/matches(?:/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$#D',
 			// Whole published datasets, only those a page is built from (Arena legendary groups).
 			'#^/datasets/hsreplay_arena_legendaries$#D',
@@ -181,9 +182,13 @@ final class Manacost_Koloda_API {
 	 * Bound filters, pagination and request cardinality; never accept credentials.
 	 *
 	 * @param array<string, mixed> $query Public query parameters.
+	 * @param string               $path  Allowlisted route.
 	 * @return bool
 	 */
-	private static function valid_query( array $query ): bool {
+	private static function valid_query( array $query, string $path = '' ): bool {
+		if ( str_starts_with( $path, '/v1/hsreplay/assemble' ) ) {
+			return self::assemble_query( $path, $query );
+		}
 		$allowed = explode( ' ', 'page per_page limit offset q search format format_name rank rank_range period coin min_games has_decks sort order class class_name source_id min_win_rate game_type mode mmr timeRange time_range tavern_tier card_type include card_set rarity creature_type minion_type spell_school mana_cost collectible in_pool duos_only variant active_only trinket_tier archetype card_name status region display_only include_cards hl match_state include_content complete' );
 		if ( count( $query ) > 20 ) {
 			return false;
@@ -201,6 +206,23 @@ final class Manacost_Koloda_API {
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * Card and base identifiers are specific to Assemble. Never request an unbounded full tree.
+	 *
+	 * @param string               $path  Assemble path.
+	 * @param array<string, mixed> $query Exact resource parameters.
+	 */
+	private static function assemble_query( string $path, array $query ): bool {
+		if ( ! in_array( $query['format'] ?? null, array( 'standard', 'wild' ), true ) ) {
+			return false;
+		}
+		if ( '/v1/hsreplay/assemble/cards' === $path ) {
+			return 1 === count( $query );
+		}
+		return 3 === count( $query ) && is_string( $query['card'] ?? null ) && is_string( $query['base'] ?? null )
+			&& preg_match( '/^[A-Za-z0-9_]{2,40}$/D', $query['card'] ) && preg_match( '/^(?:top|[1-9][0-9]{0,11})$/D', $query['base'] );
 	}
 
 	/**

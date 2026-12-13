@@ -1,0 +1,21 @@
+{
+  "name": "assemble",
+  "owner": "hs-assemble MU plugin",
+  "purpose": "Compare Assemble choices in Standard and Wild at /standard/assemble/.",
+  "direction": "outbound",
+  "endpoints": {
+    "catalog": "https://api.kolodahearthstone.com/v1/hsreplay/assemble/cards",
+    "selection": "https://api.kolodahearthstone.com/v1/hsreplay/assemble",
+    "images": "https://art.hearthstonejson.com/v1/ (browser, no referrer)"
+  },
+  "authentication": "Public aggregates via GET. No user identity, nonce, upstream keys or cookies.",
+  "data_classes": ["card ids", "localized card text", "game format", "aggregate statistics"],
+  "timeout_seconds": 5,
+  "retry": {"max_attempts": 1, "backoff": "Manacost_Koloda_API per-resource cooldown and shared 429 backoff. Next hourly job or manual selection.", "redirects": 0},
+  "idempotency": "One locked import, per-branch locks, no write or page purge for an unchanged snapshot.",
+  "rate_limit": "Hourly catalog and one top base per card (40 cards per format maximum). Only known bases on demand, 24-hour transient per branch, 60 cold reads per minute with persistent object cache. Shared client limits a response to 2 MiB.",
+  "observability": {"hooks": ["hs_assemble_sync_result", "manacost_koloda_api_result"], "fields": ["updated", "failed", "error code"]},
+  "degradation": "Retain the last usable selection. Show an explicitly dated archive if only stale statistics are available. An empty section is noindex. Missing extra choices never receive invented percentages.",
+  "disable_switch": {"option": "hs_assemble_disabled", "disabled_value": 1, "effect": "Remove page and public data access, stop the next scheduled import."},
+  "privacy": "No stored user choices or tracking. The image CDN receives browser network metadata. Comparison and text search stay inside the browser."
+}
