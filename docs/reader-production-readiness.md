@@ -41,7 +41,63 @@ not a second Reader application origin. With the UI flag enabled, an account
 path on the mirror and any query-string alias which resolves to the account
 page fail closed as a private, non-cacheable 404 before template rendering.
 
-## Preconditions
+## Routine binary releases through CI
+
+For an already provisioned pair of services, the WordPress deployment wrapper
+also releases Reader. This procedure covers code and locked dependencies only.
+Keep schema migrations, new secrets, proxy changes and first activation separate.
+
+### One-time installation gate
+
+Coordinate an idle deployment window with the server administrator. Before
+merging the helper update, have the administrator review the exact green PR
+head in a clean trusted checkout and run `ops/ci/install-deploy-helper.sh` as
+root from that checkout. Compare both installed files to the reviewed sources.
+The existing runner sudo rule stays unchanged. Never give the runner installer
+access. Both deployments stop on a mismatch. Do not merge unrelated changes
+during the handover. If the merge is cancelled, restore the former reviewed
+helper before resuming releases.
+
+The hosts must already have root-controlled releases, a valid current binary,
+the systemd units, Python 3.11+, Node 22 and the existing staging and production
+groups. Confirm that `manacost-reader-production.service` uses group
+`manacost-reader` and `manacost-reader-staging.service` uses group
+`manacost-reader-staging`. Each running process must use its own resolved
+`current` directory as its working directory. The normal runner needs read access to its own checkout only. Preserve
+the old binary, the service configuration and the database backups.
+
+### Verification and recovery
+
+1. Quality runs on the merged SHA. Deploy staging installs locked Reader
+   packages as the runner with scripts and bin links disabled. The installed
+   helper seals the source and dependencies under the staging releases path.
+2. Before WordPress publication, switch Reader if its source changed. Check
+   the service working directory, private guest response (401), foreign origin
+   rejection (403) and a same-origin email preparation (200, PKCE parameters
+   and protected cookie). These probes send no address, password or code.
+3. Keep the existing staging smoke tests and GitHub deployment approval.
+   Promote production requires the exact staged SHA. It verifies the local
+   staging receipt and copies only that immutable artifact, without rebuilding.
+   Compare the Reader digest in the two jobs. Unchanged Reader builds reuse
+   the active binary after a fresh health check, even on a new WordPress SHA.
+4. A failed switch restores and checks the prior binary and fails the job.
+   The helper stops the candidate, restores the old pointer, resets the start
+   limit for that unit and restarts the previous service. After interruption
+   the next deployment for that environment first recovers the binary recorded
+   by the root-owned `ci-pending` link. If recovery fails, suspend promotions
+   and have an administrator verify the service and predecessor before retry.
+   A later WordPress failure does not roll back Reader. Investigate before
+   retrying. Never restore an old database over new user activity. For an
+   approved rollback use a previously verified SHA with the same helper
+   version or stage a revert through the normal gates. Pre-integration SHAs
+   have no Reader receipt and require a separately coordinated recovery.
+5. The administrator retains the root-owned `ci-builds` indexes, staging
+   `ci-verified` receipts and their referenced releases for pending promotions
+   and rollback. A missing receipt or modified artifact blocks promotion.
+   Review the production workflow checks for the primary, mirror, origin
+   and both regional proxies. Confirm return to the original page after login.
+
+## Initial provisioning prerequisites
 
 1. Merge a clean reviewed SHA. Quality, integration, browser, security and
    source-size checks must pass on that exact revision.
@@ -174,7 +230,7 @@ comment/attachment inspection, deletion, reader ban/unban, conflict feedback
 and an audit actor derived on the server. It must not create WordPress users,
 copy comments into `wp_comments`, or expose HearthPulse subjects and tokens.
 
-## Activation order
+## Initial activation order
 
 1. Prepare an immutable BFF artifact from the staging-verified SHA without
    changing `current`, the service or environment.

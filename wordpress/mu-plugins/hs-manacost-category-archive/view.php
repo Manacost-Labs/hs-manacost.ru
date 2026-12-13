@@ -57,11 +57,15 @@ final class HS_Category_Archive_View {
 				'height' => $height,
 			),
 		);
-		$html = '<div class="hs-cat td-container-wrap">' . self::heading( $page, true ) . '<ul class="hs-cat-head__stats">';
-		foreach ( $facts as $fact ) {
-			$html .= '<li>' . esc_html( $fact ) . '</li>';
+		$html = '<div class="hs-cat td-container-wrap">' . self::heading( $page, true );
+		if ( $facts ) {
+			$html .= '<ul class="hs-cat-head__stats">';
+			foreach ( $facts as $fact ) {
+				$html .= '<li>' . esc_html( $fact ) . '</li>';
+			}
+			$html .= '</ul>';
 		}
-		return $html . '</ul></div></div></section></div>';
+		return $html . '</div></div></section></div>';
 	}
 
 	/**

@@ -184,6 +184,11 @@ jobs:
           ref: ${{ needs.verify-staging.outputs.commit_sha }}
           clean: true
 
+      - name: Verify installed WordPress and Reader deployment helpers
+        run: |
+          cmp --silent ops/ci/hs-manacost-ci-deploy /usr/local/sbin/hs-manacost-ci-deploy
+          cmp --silent ops/ci/deploy-reader.py /usr/local/lib/hs-manacost/deploy-reader.py
+
       # No second `make check`: verify-staging accepts only a SHA that staging
       # deployed, and staging deploys only Quality-passed or checked revisions.
 
