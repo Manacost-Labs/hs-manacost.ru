@@ -63,7 +63,7 @@
 		const activityStatus = $( '[data-reader-activity-status]' ), newReplies = $( '[data-reader-new]' );
 		const cards = new Map();
 		let activityController = null, activityLoaded = false;
-		const email = window.hsManacostReaderEmail.create( guestPanel, actions, allowedArticlePath );
+		const email = window.hsManacostReaderEmail.create( guestPanel, actions );
 		const logoutEndpoint = endpoint( root, 'logoutEndpoint', '/reader-auth/logout' );
 		const meEndpoint = endpoint( root, 'meEndpoint', '/reader-api/v1/bootstrap' );
 		const profileEndpoint = endpoint( root, 'profileEndpoint', '/reader-api/v1/profile' );

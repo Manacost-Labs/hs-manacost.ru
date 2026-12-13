@@ -98,9 +98,10 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
   assert.equal(starts.length, 0);
   assert.equal(await page.evaluate(value => JSON.stringify([localStorage, sessionStorage]).includes(value), account), false);
   await ready();
-  await page.goto(origin + '/account/#login=%2Farticle%2F%23reader-comments');
+  const article = '/novoe-dopolnenie-hearthstone-%c2%abvlast-temnoj-imperii%c2%bb/#reader-comments';
+  await page.goto(origin + '/account/#login=' + encodeURIComponent(article));
   await password.waitFor();
-  assert.equal(new URL(await guest.getByRole('link', {name: 'Google'}).getAttribute('href'), origin).searchParams.get('returnTo'), '/article/#reader-comments');
+  assert.equal(new URL(await guest.getByRole('link', {name: 'Google'}).getAttribute('href'), origin).searchParams.get('returnTo'), article);
   await email.fill(account);
   await password.fill(secret);
   await open('Получить код');
@@ -108,13 +109,16 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
   outcome = 'ok';
   await open('Подтвердить');
   await page.waitForURL(url => url.pathname === '/reader-auth/start');
-  assert.deepEqual(starts, ['/article/#reader-comments']);
+  assert.deepEqual(starts, [article]);
   await page.goto(lastReturn);
   await guest.waitFor();
   assert.equal(new URL(page.url()).hash, '');
-  assert.deepEqual(starts, ['/article/#reader-comments'], 'a replay cannot force another sign-in');
-  await ready();
-  await page.goto(origin + '/account/#login=%2F%2Fexample.invalid');
-  await guest.waitFor();
-  assert.equal(new URL(await guest.getByRole('link', {name: 'Google'}).getAttribute('href'), origin).searchParams.get('returnTo'), '/account/');
+  assert.deepEqual(starts, [article], 'a replay cannot force another sign-in');
+  for (const bad of ['//example.invalid', '/%2fother', '/a%23b/', '/a%255Cb/', '/%2e%2e/admin/', '/%00a/', '/%ff/',
+    '/wp-admin/', '/reader-api/v1/me', '/account/']) {
+    await ready();
+    await page.goto(origin + '/account/#login=' + encodeURIComponent(bad));
+    await password.waitFor();
+    assert.equal(new URL(await guest.getByRole('link', {name: 'Google'}).getAttribute('href'), origin).searchParams.get('returnTo'), '/account/', bad);
+  }
 }

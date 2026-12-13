@@ -9,16 +9,23 @@
 		unavailable: 'Не удалось подтвердить вход. Попробуйте ещё раз.',
 	};
 
-	// Only the correlation id, expiry and local article path may survive a top-level POST.
-	function takeEntry( allowedArticlePath ) {
+	// Preserve UTF-8 slugs. Reject escaped ASCII delimiters.
+	function article( path ) {
+		if ( typeof path !== 'string' || path.length > 2048 ) return null;
+		const slug = path.replace( /#reader-comments$/, '' );
+		if ( /^\/(?:wp-|reader-|account(?:\/|$))/i.test( slug ) || /%(?![89a-f][0-9a-f])/i.test( slug ) ) return null;
+		try {
+			const decoded = decodeURIComponent( slug );
+			if ( /[\s\u0080-\u009f]/.test( decoded ) ) return null;
+			return /^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\/?$/i.test( decoded.replace( /[^\x00-\x7f]/g, '_' ) ) ? path : null;
+		} catch { return null; }
+	}
+
+	// Only tab state may resume a confirmed login.
+	function takeEntry() {
 		const hash = location.hash;
 		if ( ! /^#(?:login|reader-email)=/.test( hash ) ) return {};
 		history.replaceState( history.state, '', location.pathname + location.search );
-		const article = path => {
-			if ( typeof path !== 'string' || path.length > 1900 ) return null;
-			const slug = path.replace( /#reader-comments$/, '' );
-			return allowedArticlePath( slug ) && /^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\/?$/i.test( slug ) ? path : null;
-		};
 		if ( hash.startsWith( '#login=' ) ) {
 			return { mode: 'login', path: article( new URLSearchParams( hash.slice( 1 ) ).get( 'login' ) ) };
 		}
@@ -49,8 +56,8 @@
 		return '';
 	}
 
-	function create( panel, actions, allowedArticlePath ) {
-		const entry = takeEntry( allowedArticlePath );
+	function create( panel, actions ) {
+		const entry = takeEntry();
 		const path = entry.path || '/account/';
 		const start = '/reader-auth/start?returnTo=' + encodeURIComponent( path );
 		const title = panel.querySelector( 'h2' );
