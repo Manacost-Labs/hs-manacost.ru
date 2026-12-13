@@ -1,5 +1,6 @@
 <?php
 /** Public page guards and markup. Every case gets a fresh request. */
+function plugin_dir_url($file) { return 'https://example.test/wp-content/mu-plugins/' . basename(dirname($file)) . '/'; }
 ob_start();
 require __DIR__ . '/seo-audit.php';
 ob_end_clean();
@@ -48,7 +49,7 @@ function wp_html_split($s) { return preg_split('~(<[^>]+>)~', $s, -1, PREG_SPLIT
 function get_the_title($p) { return $p->post_title; }
 function get_permalink($p) { return home_url($p->post_name ? '/' . $p->post_name . '/' : '/deck/' . $p->ID . '/'); }
 function get_post_meta($id, $key) { return $GLOBALS['metadata'][$key] ?? ''; }
-function get_the_terms($p, $tax) { return [(object) ['slug' => 'deck_mode' === $tax ? 'standart' : 'tempo']]; }
+function get_the_terms($p, $tax) { return [(object) ['slug' => 'deck_mode' === $tax ? 'standart' : 'tempo-' . $p->ID]]; }
 
 if ('library' === $argv[1]) {
 	function get_post($id) { return $GLOBALS['library'][$id] ?? null; }
@@ -206,6 +207,9 @@ if ('library' === $argv[1]) {
 	check(DONOTCACHEPAGE && !empty($no_cache), 'editorial source may expire independently of grid');
 	$html = $render(['page' => 1, 'updated' => 1796480000]);
 	check(str_contains($html, 'Топ колоды Hearthstone</h1>'), 'main H1 missing');
+	check(str_contains($html, '<header class="hs-decks-class-header hs-decks-head"><div class="hs-decks-head__banner"><img class="hs-decks-head__art" src="https://example.test/wp-content/mu-plugins/hs-manacost-category-archive/art/ragnaros-700.webp"'), 'banner with the decks category art');
+	check(str_contains($html, 'aria-label="Вы здесь"><a href=') && str_contains($html, '<span aria-current="page">Колоды</span></nav><h1'), 'breadcrumbs before the title');
+	check(str_contains($html, '<ul class="hs-decks-context hs-decks-head__stats"><li>Патч <b>0.1</b></li><li>Все режимы</li><li>Последняя колода <b><time data-feed-updated="1796480000"'), 'counters in the banner');
 	check('' === $render([]), 'duplicate main header');
 	$logo = '<h1 class="td-logo"><a href="/">Манакост</a></h1><h1>Название</h1>';
 	check(HS_Manacost_SEO_Feed::logo($logo) === '<div class="td-logo"><a href="/">Манакост</a></div><h1>Название</h1>', 'logo only');
@@ -300,6 +304,15 @@ if ('library' === $argv[1]) {
 	$pick = ['deck_id' => 123, 'why' => 'Тест <script>', 'format' => 'standart', 'patch' => '37.2', 'reviewed_at' => $now - 60, 'expires_at' => $now + 90, 'author' => 'Автор'];
 	$picks = static fn($row) => HS_Manacost_SEO_Feed::picks([$row], '37.2', $now);
 	check(str_contains($picks($pick), '/deck/123/') && !str_contains($picks($pick), '<script>'), 'valid public deck, escaped text');
+	$card = $picks($pick);
+	check(str_starts_with($card, '<section class="hs-decks-picks"') && str_contains($card, '<h2 class="hs-decks-picks__title" id="hs-decks-picks-title">Что взять в ладдер</h2><span class="hs-decks-picks__by">Автор · ') && 1 === substr_count($card, 'hs-decks-picks__by'), 'one shared signature in the card head');
+	check(str_contains($card, '<li class="hs-decks-picks__item" data-expires="' . ($now + 90) . '"><a class="hs-decks-picks__name" data-pick-id="123" data-patch="37.2"') && str_contains($card, '<span class="hs-decks-picks__mode">Стандарт</span><p class="hs-decks-picks__why">Тест &lt;script&gt;</p></li>'), 'pick: name, mode, reason; script hooks kept');
+	$second = clone $post;
+	$second->ID = 124;
+	$decks = [$post, $second];
+	$both = HS_Manacost_SEO_Feed::picks([$pick, ['deck_id' => 124, 'author' => 'Редакция'] + $pick], '37.2', $now);
+	check(2 === substr_count($both, '<li class="hs-decks-picks__item"') && !str_contains($both, '</h2><span class="hs-decks-picks__by">') && str_contains($both, '</p><span class="hs-decks-picks__by">Автор · ') && str_contains($both, '</p><span class="hs-decks-picks__by">Редакция · '), 'different signatures go under each pick');
+	$decks = [$post];
 	foreach (['expires_at' => $now, 'reviewed_at' => $now + 1, 'patch' => '37.1', 'format' => 'volnyj', 'deck_id' => 0] as $key => $value) {
 		check('' === $picks([$key => $value] + $pick), 'invalid pick ' . $key);
 	}

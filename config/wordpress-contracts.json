@@ -186,7 +186,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-feed.php",
-        "line": 306
+        "line": 356
       },
       {
         "name": "_deck_code",
@@ -774,7 +774,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-feed.php",
-        "line": 310
+        "line": 360
       },
       {
         "name": "_hide_from_feed",
@@ -921,7 +921,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-feed.php",
-        "line": 311
+        "line": 361
       },
       {
         "name": "_hs_deck_archived",
@@ -3502,6 +3502,13 @@
         "line": 244
       },
       {
+        "name": "manacost_telegram_strip_hidden",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/manacost-boosty-icon.php",
+        "line": 207
+      },
+      {
         "name": "page_on_front",
         "resolved": true,
         "api": "get_option",
@@ -4199,7 +4206,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header/class-render.php",
-        "line": 441
+        "line": 443
       },
       {
         "name": "td_011",

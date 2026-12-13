@@ -15,7 +15,7 @@ final class HS_Manacost_Site_Header_Render {
 	private const TILE_SIZE = array( 480, 210 );
 
 	/** Header icons (site-header.css draws each as a mask; ops/site-header/build-icons.py builds them). */
-	public const ICONS = array( 'home', 'news', 'feed', 'crown', 'route', 'book', 'video', 'cards', 'chart', 'mug', 'sprout', 'grid', 'hourglass', 'dice', 'ban', 'sword', 'team', 'star', 'shield', 'infinity', 'pen', 'user', 'search', 'chevron', 'next', 'back', 'arrow', 'moon', 'sun', 'send' );
+	public const ICONS = array( 'home', 'news', 'feed', 'crown', 'route', 'book', 'video', 'cards', 'chart', 'mug', 'sprout', 'grid', 'hourglass', 'dice', 'ban', 'sword', 'team', 'star', 'shield', 'infinity', 'pen', 'user', 'search', 'chevron', 'next', 'back', 'arrow', 'moon', 'sun', 'send', 'trophy' );
 
 	/** A «НОВОЕ» mark stays this long after the release date of its feature (tree.php: `new`). */
 	public const NEW_DAYS = 7;
@@ -46,12 +46,14 @@ final class HS_Manacost_Site_Header_Render {
 		$current   = self::current_section( $sections, $paths );
 		$here      = $paths[0] ?? '';
 		$vip       = (array) ( $tree['vip'] ?? array() );
+		$lead      = (array) ( $tree['lead'] ?? array() );
 		$html      = '<nav class="hs-hdr" id="hs-hdr" aria-label="Основное меню">'
 			. '<div class="hs-hdr__bar">'
 			. '<button type="button" class="hs-hdr__menu" aria-expanded="false" aria-controls="hs-hdr-panel">' . self::BURGER . '<span>Меню</span></button>'
 			. '<a class="hs-hdr__home" href="' . esc_url( home_url( '/' ) ) . '" aria-label="Главная">' . self::icon( 'home' ) . '</a>'
 			. self::logo()
-			. '<ul class="hs-hdr__sections">';
+			. '<ul class="hs-hdr__sections">'
+			. ( $lead ? '<li class="hs-hdr__lead">' . self::link( 'hs-hdr__label', (string) $lead['url'], self::icon( 'trophy' ) . '<span class="hs-hdr__text">' . esc_html( (string) $lead['label'] ) . '</span>', $here ) . '</li>' : '' );
 		foreach ( $sections as $section ) {
 			$html .= self::section( $section, ( $section['id'] ?? null ) === $current, $here );
 		}

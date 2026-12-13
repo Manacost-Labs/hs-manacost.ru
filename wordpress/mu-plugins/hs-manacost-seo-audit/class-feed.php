@@ -85,10 +85,8 @@ final class HS_Manacost_SEO_Feed {
 
 	/** Compact copy and keyboard focus for both theme palettes. */
 	public static function style(): void {
-		echo '<style>.hs-decks-class-header{overflow-wrap:anywhere}.hs-decks-picks h2{font-size:1.25em;margin:12px 0 6px}.hs-decks-picks ul{margin:0;padding-inline-start:1.25em}.hs-decks-picks li{margin:0 0 6px;line-height:1.45}'
-			. ':is(.hs-decks-class-header,.hs-decks-method,.hs-decks-class-nav) a{color:#075887;text-decoration:underline;text-underline-offset:3px}'
-			. 'html[data-hs-theme="dark"] :is(.hs-decks-class-header,.hs-decks-method,.hs-decks-class-nav) a{color:#92d8ff}'
-			. ':is(.hs-decks-class-header,.hs-decks-method,.hs-decks-class-nav) a:focus-visible{outline:2px solid currentColor;outline-offset:3px}</style>';
+		$css = (string) file_get_contents( __DIR__ . '/feed-head.css' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local plugin file.
+		echo '<style id="hs-decks-head-style">' . wp_strip_all_tags( $css ) . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the plugin's own stylesheet, tags stripped.
 	}
 
 	/**
@@ -139,7 +137,7 @@ final class HS_Manacost_SEO_Feed {
 	 */
 	public static function render_heading( string $genitive = '' ): void {
 		if ( ! self::$theme_title ) {
-			echo '<h1 class="hs-decks-class-heading" style="margin:0;font-size:26px;line-height:1.25">' . esc_html( self::heading( $genitive ) ) . '</h1>';
+			echo '<h1 class="hs-decks-class-heading">' . esc_html( self::heading( $genitive ) ) . '</h1>';
 		}
 	}
 
@@ -170,51 +168,87 @@ final class HS_Manacost_SEO_Feed {
 	}
 
 	/**
-	 * Title and the newest result's publication date, never the page render time.
+	 * Banner like the category pages (art, breadcrumbs, title, counters), then the reviewed picks under it.
+	 * The deck feed script keeps `.hs-decks-class-header`, its h1, `.hs-decks-context` and `.hs-decks-picks`.
 	 *
 	 * @param array<string, mixed> $filters Normalized feed filters.
 	 */
 	public static function intro( array $filters ): void {
-		echo '<header class="hs-decks-class-header" style="margin:0 0 16px">';
+		$first = '' === self::$shown && 1 === ( $filters['page'] ?? 1 );
+		$patch = $first ? self::patch() : '';
+		echo '<header class="hs-decks-class-header hs-decks-head"><div class="hs-decks-head__banner">';
+		self::art();
+		echo '<div class="hs-decks-head__text"><nav class="hs-decks-head__crumbs" aria-label="Вы здесь"><a href="' . esc_url( home_url( '/' ) ) . '">Главная</a>'
+			. '<span class="hs-decks-head__sep" aria-hidden="true">›</span><span aria-current="page">Колоды</span></nav>';
 		self::render_heading();
-		if ( '' === self::$shown && 1 === ( $filters['page'] ?? 1 ) ) {
-			self::selection( $filters );
+		echo '<p class="hs-decks-head__desc">Колоды игроков и стримеров, в том числе из турниров. Новые списки идут первыми, фильтры по режиму, классу, стилю и пыли.</p>';
+		if ( $first ) {
+			self::context( $filters, $patch );
+		}
+		echo '</div></div>';
+		if ( $first && '' !== $patch && self::unfiltered( $filters ) ) {
+			self::selection( $patch );
 		}
 		echo '</header>';
 	}
 
 	/**
-	 * Verified selections come from one editorial source. A missing source leaves the filters available.
-	 *
-	 * @param array<string, mixed> $filters Feed filters.
+	 * Wide art of the «Подборки колод» category, faded into the banner; nothing when the category plugin is absent.
 	 */
-	private static function selection( array $filters ): void {
-		$updated = (int) ( $filters['updated'] ?? 0 );
-		$mode    = (string) ( $filters['mode'] ?? '' );
+	private static function art(): void {
+		$dir = dirname( __DIR__ ) . '/hs-manacost-category-archive/';
+		if ( ! is_readable( $dir . 'art/ragnaros-700.webp' ) ) {
+			return;
+		}
+		$base = plugin_dir_url( $dir . 'archive.php' ) . 'art/ragnaros-';
+		echo '<img class="hs-decks-head__art" src="' . esc_url( $base . '700.webp' ) . '" srcset="' . esc_attr( $base . '700.webp 700w, ' . $base . '1400.webp 1400w' ) . '"'
+			. ' sizes="(max-width: 640px) 100vw, 820px" width="1400" height="467" alt="" fetchpriority="high" decoding="async" data-no-lazy="1">';
+	}
+
+	/**
+	 * Current patch from the editorial source; empty when it is missing or malformed.
+	 */
+	private static function patch(): string {
 		try {
 			$patch = apply_filters( 'hs_decks_current_patch', '' );
 		} catch ( Throwable $error ) {
 			$patch = '';
 			do_action( 'hs_decks_picks_unavailable', get_class( $error ) );
 		}
-		$patch = is_string( $patch ) && preg_match( '/^\d+(?:\.\d+){1,3}$/D', $patch ) ? $patch : '';
-		echo '<div class="hs-decks-context">';
+		return is_string( $patch ) && preg_match( '/^\d+(?:\.\d+){1,3}$/D', $patch ) ? $patch : '';
+	}
+
+	/**
+	 * Banner counters: patch, mode and the newest result's publication date, never the page render time.
+	 *
+	 * @param array<string, mixed> $filters Feed filters.
+	 * @param string               $patch   Current patch or empty.
+	 */
+	private static function context( array $filters, string $patch ): void {
+		$updated = (int) ( $filters['updated'] ?? 0 );
+		$mode    = (string) ( $filters['mode'] ?? '' );
+		echo '<ul class="hs-decks-context hs-decks-head__stats">';
 		if ( '' !== $patch ) {
-			echo 'Патч ' . esc_html( $patch ) . ' · ';
+			echo '<li>Патч <b>' . esc_html( $patch ) . '</b></li>';
 		}
-		echo esc_html( self::MODES[ $mode ] ?? ( '' === $mode ? 'Все режимы' : 'Выбранный режим' ) );
+		echo '<li>' . esc_html( self::MODES[ $mode ] ?? ( '' === $mode ? 'Все режимы' : 'Выбранный режим' ) ) . '</li>';
 		if ( $updated > 0 ) {
-			echo ' · Последняя колода <time data-feed-updated="' . (int) $updated . '" datetime="' . esc_attr( gmdate( 'c', $updated ) ) . '">' . esc_html( (string) wp_date( 'd.m.Y H:i T', $updated ) ) . '</time>';
+			echo '<li>Последняя колода <b><time data-feed-updated="' . (int) $updated . '" datetime="' . esc_attr( gmdate( 'c', $updated ) ) . '">' . esc_html( (string) wp_date( 'd.m.Y H:i T', $updated ) ) . '</time></b></li>';
 		}
-		echo '</div>';
-		if ( '' === $patch || ! self::unfiltered( $filters ) ) {
-			return;
-		}
+		echo '</ul>';
+	}
+
+	/**
+	 * Verified selections come from one editorial source. A missing source leaves the filters available.
+	 *
+	 * @param string $patch Current patch.
+	 */
+	private static function selection( string $patch ): void {
 		try {
 			$rows = apply_filters( 'hs_decks_editorial_picks', array() );
 			$html = is_array( $rows ) ? self::picks( $rows, $patch, time() ) : '';
 			if ( '' !== $html ) {
-				echo '<section class="hs-decks-picks"><h2>Что взять в ладдер</h2><ul>' . wp_kses_post( $html ) . '</ul></section>';
+				echo wp_kses_post( $html );
 			}
 		} catch ( Throwable $error ) {
 			do_action( 'hs_decks_picks_unavailable', get_class( $error ) );
@@ -251,7 +285,7 @@ final class HS_Manacost_SEO_Feed {
 		if ( array() === $by_id ) {
 			return '';
 		}
-		$decks = get_posts(
+		$decks   = get_posts(
 			array(
 				'post_type'   => 'hs_deck',
 				'post_status' => 'publish',
@@ -260,7 +294,8 @@ final class HS_Manacost_SEO_Feed {
 				'numberposts' => 3,
 			)
 		);
-		$items = array();
+		$items   = array();
+		$bylines = array();
 		foreach ( $decks as $deck ) {
 			if ( ! isset( $by_id[ $deck->ID ] ) ) {
 				continue;
@@ -272,11 +307,26 @@ final class HS_Manacost_SEO_Feed {
 			if ( '' === $key || isset( $items[ $key ] ) || ! $url || ! self::visible( $deck, $row ) ) {
 				continue;
 			}
-			$items[ $key ] = '<li data-expires="' . (int) $row['expires_at'] . '"><a data-pick-id="' . (int) $deck->ID . '" data-patch="' . esc_attr( $patch ) . '" href="' . esc_url( $url ) . '">'
-				. esc_html( get_the_title( $deck ) ) . '</a> · ' . esc_html( self::MODES[ $row['format'] ] ) . ' — ' . esc_html( $row['why'] )
-				. ' <small>(' . esc_html( $row['author'] . ', ' . wp_date( 'd.m.Y', $row['reviewed_at'] ) ) . ')</small></li>';
+			$by             = $row['author'] . ' · ' . wp_date( 'd.m.Y', $row['reviewed_at'] );
+			$bylines[ $by ] = true;
+			$items[ $key ]  = array(
+				$by,
+				'<li class="hs-decks-picks__item" data-expires="' . (int) $row['expires_at'] . '"><a class="hs-decks-picks__name" data-pick-id="' . (int) $deck->ID . '" data-patch="' . esc_attr( $patch ) . '" href="' . esc_url( $url ) . '">'
+					. esc_html( get_the_title( $deck ) ) . '</a><span class="hs-decks-picks__mode">' . esc_html( self::MODES[ $row['format'] ] ) . '</span>'
+					. '<p class="hs-decks-picks__why">' . esc_html( $row['why'] ) . '</p>',
+			);
 		}
-		return implode( '', $items );
+		if ( array() === $items ) {
+			return '';
+		}
+		// One signature in the card head when every pick shares it, otherwise under each pick.
+		$shared = 1 === count( $bylines );
+		$html   = '';
+		foreach ( $items as $item ) {
+			$html .= $item[1] . ( $shared ? '' : '<span class="hs-decks-picks__by">' . esc_html( $item[0] ) . '</span>' ) . '</li>';
+		}
+		return '<section class="hs-decks-picks" aria-labelledby="hs-decks-picks-title"><div class="hs-decks-picks__head"><h2 class="hs-decks-picks__title" id="hs-decks-picks-title">Что взять в ладдер</h2>'
+			. ( $shared ? '<span class="hs-decks-picks__by">' . esc_html( (string) array_key_first( $bylines ) ) . '</span>' : '' ) . '</div><ul class="hs-decks-picks__list">' . $html . '</ul></section>';
 	}
 
 	/**

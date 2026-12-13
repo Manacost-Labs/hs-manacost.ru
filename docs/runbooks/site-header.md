@@ -24,6 +24,10 @@ one level per section. The brief is Trello card T0Xc6682; the tracker button is 
   `hs-manacost-reader`: the header buttons press the existing controls, which stay in the page unseen.
 - Below 1019px the Telegram strip under the header (`manacost-boosty-icon.php`) is hidden while the new header is
   on: the panel has its own Telegram link. Desktop keeps the strip; switching the header off brings it back.
+  «Настройки → Общие → Полоска Telegram» hides the strip everywhere (option `manacost_telegram_strip_hidden`, `1`
+  hides it); saving a change purges the page caches. The Boosty strip above the footer stays.
+- «Лента колод» with a gold trophy (`lead` in `tree.php`) is the first button of the bar and the first row of the
+  phone panel, as in the old menu. The desktop second row ends with «Вакансии» and «Реклама».
 - On phones the theme still pins the bar; `hs-manacost-nav-menu/header.js` tucks it away on scroll down and
   shows it on scroll up, never while the panel is open or a control has keyboard focus.
 - The phone panel's shade is an element of the header (`.hs-hdr__shade`), so a tap on it only closes the panel and

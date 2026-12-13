@@ -199,9 +199,17 @@ check(await page.evaluate(() => !document.body.classList.contains('hs-hdr2')) &&
 await context.close();
 
 // No sideways scroll at the brief's widths.
-for (const [w, h, m] of [[320, 640, true], [390, 844, true], [768, 1024, true], [1024, 768, false], [1440, 900, false], [1920, 1080, false]]) {
+for (const [w, h, m] of [[320, 640, true], [390, 844, true], [768, 1024, true], [1019, 768, false], [1024, 768, false], [1100, 800, false], [1140, 800, false], [1141, 800, false], [1440, 900, false], [1920, 1080, false]]) {
 	({ context, page } = await open(`${base}/`, w, h, m));
 	check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `No horizontal scroll at ${w}px`);
+	if (!m) {
+		// The theme boxes the bar at 980px below 1141px: «Лента колод» and the five sections must end before VIP.
+		check(await page.evaluate(() => {
+			const tools = document.querySelector('#hs-hdr .hs-hdr__tools').getBoundingClientRect();
+			const items = [...document.querySelectorAll('#hs-hdr .hs-hdr__sections > li')].map(li => li.getBoundingClientRect());
+			return items.length === 6 && items.every((r, i) => r.right <= tools.left + 0.5 && (i === 0 || r.left >= items[i - 1].right - 0.5) && r.top === items[0].top);
+		}), `The bar fits in one row before the tools at ${w}px`);
+	}
 	await page.screenshot({ path: `${shots}/closed-${w}.png` });
 	await context.close();
 }
