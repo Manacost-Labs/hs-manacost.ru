@@ -186,6 +186,14 @@ const hub = page.locator('#mc-arena');
 const hubResponse = await page.goto(`${base}/arena/`);
 check(hubResponse.status() === 200 && await hub.getByRole('heading', { level: 1, name: 'Арена Hearthstone' }).count() === 1, 'Arena hub');
 check(await hub.locator('[data-rank]').count() === 11 && await hub.getByText("Г'уун", { exact: true }).isVisible(), 'Top class and its legendary group');
+const panel = hub.locator('.hs-alg-group__panel').first();
+check(await panel.locator('.hs-alg-group__label').textContent() === 'Карты в группе', 'Shared legendary group panel');
+const costs = await panel.locator('.hs-alg-tile__cost').evaluateAll(nodes => nodes.map(node =>
+	[node.textContent, getComputedStyle(node).backgroundColor, node.offsetWidth].join('/')
+));
+check(costs.join('|') === '2/rgb(31, 95, 168)/32|2/rgb(31, 95, 168)/32|4/rgb(117, 54, 168)/32', 'Rarity and mana match the legendary group tiles');
+check((await panel.locator('.hs-alg-tile__name').allTextContents()).join('|') === 'Гематург|Кровь вампира|Кровавое отродье', 'Included cards in cost order');
+check(await panel.locator('a[data-hs-lightbox] img[src*="/tiles/"]').count() === 3, 'Card art and full renders are linked');
 await hub.getByRole('link', { name: /Охотник на демонов/ }).first().press('Enter');
 await hub.getByRole('heading', { name: 'Охотник на демонов' }).waitFor({ timeout: 5000 });
 check(await hub.getByRole('heading', { name: 'Охотник на демонов' }).isVisible(), 'Keyboard changes class');

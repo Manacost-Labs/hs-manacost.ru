@@ -182,6 +182,10 @@ final class HS_Arena_Legendaries_Page {
 
 	/** Scoped styles and the filter script on the page only. */
 	public static function enqueue(): void {
+		if ( ! self::current() && ! self::on_hub() ) {
+			return;
+		}
+		wp_enqueue_style( 'hs-arena-tiles', plugin_dir_url( __FILE__ ) . 'tiles.css', array(), self::version( 'tiles.css' ) );
 		if ( ! self::current() ) {
 			return;
 		}
@@ -289,7 +293,12 @@ final class HS_Arena_Legendaries_Page {
 	 * @param mixed $enqueue Default decision.
 	 */
 	public static function lightbox( $enqueue ): bool {
-		return (bool) $enqueue || self::current() || ( class_exists( HS_Arena_Class_Tiers_Page::class ) && HS_Arena_Class_Tiers_Page::hub() && HS_Arena_Class_Tiers_Page::current() );
+		return (bool) $enqueue || self::current() || self::on_hub();
+	}
+
+	/** The overview uses the same tiles and lightbox when groups are enabled. */
+	private static function on_hub(): bool {
+		return class_exists( HS_Arena_Class_Tiers_Page::class ) && HS_Arena_Class_Tiers_Page::hub() && HS_Arena_Class_Tiers_Page::current() && ! self::disabled();
 	}
 
 	/**
@@ -303,6 +312,7 @@ final class HS_Arena_Legendaries_Page {
 			return $exclusions;
 		}
 		$exclusions[] = '/wp-content/mu-plugins/hs-arena-legendaries/legendaries.css';
+		$exclusions[] = '/wp-content/mu-plugins/hs-arena-legendaries/tiles.css';
 		return array_values( array_unique( $exclusions ) );
 	}
 

@@ -203,6 +203,12 @@ check(str_contains($html, 'href="https://art.hearthstonejson.com/v1/render/lates
 check(str_contains($html, 'class="hs-alg-tile hs-alg-tile--epic" href="https://art.hearthstonejson.com/v1/render/latest/ruRU/512x/BE_283.png" data-hs-lightbox data-card="BE_283"'), 'Included card tile with rarity, preview and lightbox');
 check(str_contains($html, 'src="https://art.hearthstonejson.com/v1/tiles/BE_283.webp"'), 'Tile art');
 check(str_contains($html, '<span class="hs-alg-tile__cost">4</span><span class="hs-alg-tile__name">Кровавое отродье</span>'), 'Cost and name on the tile');
+foreach ([0, 1, 10, 11, 99, null] as $cost) {
+    $sampleCard = $guun['cards'][0];
+    $sampleCard['cost'] = $cost;
+    $panel = HS_Arena_Legendaries_Render::panel([$sampleCard], false);
+    check(str_contains($panel, '<span class="hs-alg-tile__cost">' . $cost . '</span>'), 'Tile keeps zero, multi-digit and unknown costs');
+}
 check(str_contains($html, '×2</span>'), 'Copies on the tile');
 check(str_contains($html, '<dt>Побед</dt><dd data-metric="winrate" class="is-good">60,8%</dd></div><div class="hs-alg-stat"><dt>Частота выбора</dt><dd data-metric="pick">94,7%</dd></div></dl>'), 'Win rate and pick rate of the whole Arena, good ones marked');
 check(!str_contains($html, 'data-metric="offer"') && !str_contains($html, 'data-metric="score"') && !str_contains($html, 'Оценка') && !str_contains($html, 'Частота предложения'), 'No offer rate or score on the page');

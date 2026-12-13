@@ -219,10 +219,8 @@ final class HS_Arena_Legendaries_Render {
 		$label   = '' !== $name ? $name : $id;
 		$loading = $eager ? self::NOW : self::LATER;
 		$search  = array( $name );
-		$tiles   = '';
 		foreach ( $group['cards'] as $card ) {
 			$search[] = (string) $card['name'];
-			$tiles   .= '<li>' . self::tile( $card, $eager ) . '</li>';
 		}
 		$class = (string) $group['class'];
 		// Only the shown figures go to the script, in FIGURES order, for the whole Arena and each class,
@@ -236,9 +234,7 @@ final class HS_Arena_Legendaries_Render {
 			. '<h2 class="screen-reader-text" id="hs-alg-' . esc_attr( $id ) . '">' . esc_html( $label ) . '</h2>'
 			. '<a class="hs-alg-group__card" href="' . esc_url( self::render( $id, 512 ) ) . '" data-hs-lightbox data-caption="' . esc_attr( $label ) . '">'
 			. '<img src="' . esc_url( self::render( $id, 256 ) ) . '" alt="' . esc_attr( $label . ( 'neutral' === $class ? '' : ', ' . HS_Arena_Legendaries_Data::CLASSES[ $class ] ) ) . '" width="256" height="388" decoding="async"' . $loading . '></a>'
-			. '<div class="hs-alg-group__panel"><p class="hs-alg-group__label">Карты в группе</p>'
-			. ( '' === $tiles ? '<p class="hs-alg-group__none">Только сама легендарная карта.</p>' : '<ul class="hs-alg-tiles">' . $tiles . '</ul>' )
-			. '</div></div>'
+			. self::panel( $group['cards'], $eager ) . '</div>'
 			. self::stats( $group['stats']['all'] )
 			. '</article></li>';
 	}
@@ -258,12 +254,28 @@ final class HS_Arena_Legendaries_Render {
 	}
 
 	/**
+	 * Card list shared by the Arena overview and the full group.
+	 *
+	 * @param list<array<string, mixed>> $cards Included cards in cost order.
+	 * @param bool                       $eager Load without deferring.
+	 */
+	public static function panel( array $cards, bool $eager ): string {
+		$tiles = '';
+		foreach ( $cards as $card ) {
+			$tiles .= '<li>' . self::tile( $card, $eager ) . '</li>';
+		}
+		return '<div class="hs-alg-group__panel"><p class="hs-alg-group__label">Карты в группе</p>'
+			. ( '' === $tiles ? '<p class="hs-alg-group__none">Только сама легендарная карта.</p>' : '<ul class="hs-alg-tiles">' . $tiles . '</ul>' )
+			. '</div>';
+	}
+
+	/**
 	 * Included card as a deck-list tile: cost in a rarity gem, name over the card art.
 	 *
 	 * @param array<string, mixed> $card    Stored card.
 	 * @param bool                 $eager Load without deferring.
 	 */
-	public static function tile( array $card, bool $eager ): string {
+	private static function tile( array $card, bool $eager ): string {
 		$loading = $eager ? self::NOW : self::LATER;
 		$id      = (string) $card['id'];
 		$name    = '' !== (string) $card['name'] ? (string) $card['name'] : $id;

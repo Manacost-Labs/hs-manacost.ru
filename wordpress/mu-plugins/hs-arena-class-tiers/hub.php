@@ -178,16 +178,12 @@ final class HS_Arena_Hub {
 	 * @param string              $slug Bucket.
 	 */
 	private static function group( array $group, string $slug ): string {
-		$tiles = '';
-		foreach ( $group['cards'] as $card ) {
-			$tiles .= HS_Arena_Legendaries_Render::tile( $card, false );
-		}
 		$id   = $group['id'];
 		$name = '' === $group['name'] ? $id : $group['name'];
 		$stat = $group['stats'][ $slug ];
 		return '<article><h3>' . esc_html( $name ) . '</h3><div class="ah-cards"><a href="' . esc_url( HS_Arena_Legendaries_Render::render( $id, 512 ) ) . '" data-hs-lightbox>'
 			. '<img width="256" height="388" loading="lazy" src="' . esc_url( HS_Arena_Legendaries_Render::render( $id, 256 ) ) . '" alt="' . esc_attr( $name ) . '"></a>'
-			. '<div>' . $tiles . '</div></div><footer>Победы <b>' . esc_html( HS_Arena_Legendaries_Render::figure( $stat[0] ) )
+			. HS_Arena_Legendaries_Render::panel( $group['cards'], false ) . '</div><footer>Победы <b>' . esc_html( HS_Arena_Legendaries_Render::figure( $stat[0] ) )
 			. '</b> Выбор <b>' . esc_html( HS_Arena_Legendaries_Render::figure( $stat[1] ) ) . '</b></footer></article>';
 	}
 }
