@@ -15,14 +15,25 @@ import sys
 import tarfile
 import tempfile
 import time
+from typing import NamedTuple
+
+
+class Target(NamedTuple):
+    unit: str
+    group: str
+    host: str
+    port: int
+
 
 OWNER = 0
 STAGING = Path('/srv/manacost-reader-staging')
 PRODUCTION = Path('/srv/manacost-reader')
 WORKSPACE = '/opt/actions-runner/hs-manacost/_work/hs-manacost.ru/hs-manacost.ru'
 TARGETS = {
-    'staging': ('manacost-reader-staging', 'test.hs-manacost.ru', 18181),
-    'production': ('manacost-reader', 'hs-manacost.ru', 18183),
+    'staging': Target('manacost-reader-staging.service', 'manacost-reader-staging',
+                        'test.hs-manacost.ru', 18181),
+    'production': Target('manacost-reader-production.service', 'manacost-reader',
+                        'hs-manacost.ru', 18183),
 }
 
 
@@ -55,6 +66,8 @@ def pointer(app, name):
 
 def switch(app, name, target):
     temporary = app / (name + '.next')
+    if temporary.is_symlink():  # interrupted before rename under the release lock
+        temporary.unlink()
     temporary.symlink_to(target)
     os.replace(temporary, app / name)
 
@@ -121,13 +134,13 @@ def prepare(app, sha, gid, source, staged=None):
     return target
 
 
-def restart(env):
-    subprocess.run(['/usr/bin/systemctl', 'restart', TARGETS[env][0] + '.service'],
+def control(env, action):
+    subprocess.run(['/usr/bin/systemctl', action, TARGETS[env].unit],
                    check=True, timeout=60)
 
 
 def probe(env, method, path, foreign=False):
-    _, host, port = TARGETS[env]
+    _, _, host, port = TARGETS[env]
     conn = HTTPConnection('127.0.0.1', port, timeout=2)
     try:
         conn.request(method, path, headers={'Host': host, 'X-Reader-Email': '1',
@@ -155,7 +168,7 @@ def healthy(env, target, previous=False):
     for _ in range(20):
         try:
             pid = subprocess.check_output(['/usr/bin/systemctl', 'show', '-p', 'MainPID', '--value',
-                                           TARGETS[env][0] + '.service'], timeout=4, text=True).strip()
+                                           TARGETS[env].unit], timeout=4, text=True).strip()
             if (pid.isdecimal() and Path('/proc', pid, 'cwd').resolve(strict=True) == target
                     and probe(env, 'GET', '/reader-api/v1/me')):
                 # A pre-upgrade binary may not implement the email route yet.
@@ -167,20 +180,33 @@ def healthy(env, target, previous=False):
     return False
 
 
+def recover(env, app):
+    prior = pointer(app, 'ci-pending')
+    try:
+        control(env, 'stop')
+    finally:
+        switch(app, 'current', prior)
+    control(env, 'reset-failed')
+    control(env, 'restart')
+    require(healthy(env, prior, previous=True), 'Previous Reader failed recovery check')
+    (app / 'ci-pending').unlink()
+
+
 def activate(env, app, current, target):
     if current == target:
         require(healthy(env, target), 'Active Reader failed health check')
         return
-    switch(app, 'current', target)
+    require(healthy(env, current, previous=True), 'Cannot verify existing Reader service')
+    switch(app, 'ci-pending', current)
     try:
-        restart(env)
+        switch(app, 'current', target)
+        control(env, 'restart')
         require(healthy(env, target), 'Candidate Reader failed health check')
         switch(app, 'previous', current)
     except Exception:
-        switch(app, 'current', current)
-        restart(env)
-        require(healthy(env, current, previous=True), 'Previous Reader failed recovery check')
+        recover(env, app)
         raise
+    (app / 'ci-pending').unlink()
 
 
 def read_record(path):
@@ -190,6 +216,9 @@ def read_record(path):
 
 def record(path, data):
     temporary = path.with_suffix('.tmp')
+    if temporary.exists():
+        trusted(temporary, False)
+        temporary.unlink()
     with temporary.open('x') as out:
         json.dump(data, out)
     os.replace(temporary, path)
@@ -200,6 +229,8 @@ def release(env, sha, source, gid):
     app = STAGING if env == 'staging' else PRODUCTION
     for parent in (STAGING, STAGING / 'releases', app, app / 'releases'):
         trusted(parent)
+    if os.path.lexists(app / 'ci-pending'):
+        recover(env, app)
     current = pointer(app, 'current')
     if os.path.lexists(app / 'previous'):
         pointer(app, 'previous')
@@ -249,7 +280,7 @@ def main():
     with (STAGING / 'ci.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         source = runner('/usr/bin/git', 'archive', '--format=tar', sha + ':services/reader')
-        release(env, sha, source, grp.getgrnam(TARGETS[env][0]).gr_gid)
+        release(env, sha, source, grp.getgrnam(TARGETS[env].group).gr_gid)
 
 
 if __name__ == '__main__':

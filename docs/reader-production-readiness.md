@@ -60,7 +60,10 @@ helper before resuming releases.
 
 The hosts must already have root-controlled releases, a valid current binary,
 the systemd units, Python 3.11+, Node 22 and the existing staging and production
-groups. The normal runner needs read access to its own checkout only. Preserve
+groups. Confirm that `manacost-reader-production.service` uses group
+`manacost-reader` and `manacost-reader-staging.service` uses group
+`manacost-reader-staging`. Each running process must use its own resolved
+`current` directory as its working directory. The normal runner needs read access to its own checkout only. Preserve
 the old binary, the service configuration and the database backups.
 
 ### Verification and recovery
@@ -78,6 +81,11 @@ the old binary, the service configuration and the database backups.
    Compare the Reader digest in the two jobs. Unchanged Reader builds reuse
    the active binary after a fresh health check, even on a new WordPress SHA.
 4. A failed switch restores and checks the prior binary and fails the job.
+   The helper stops the candidate, restores the old pointer, resets the start
+   limit for that unit and restarts the previous service. After interruption
+   the next deployment for that environment first recovers the binary recorded
+   by the root-owned `ci-pending` link. If recovery fails, suspend promotions
+   and have an administrator verify the service and predecessor before retry.
    A later WordPress failure does not roll back Reader. Investigate before
    retrying. Never restore an old database over new user activity. For an
    approved rollback use a previously verified SHA with the same helper

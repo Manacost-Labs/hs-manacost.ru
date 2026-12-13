@@ -6,7 +6,7 @@ from pathlib import Path
 import tarfile
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('reader_deploy', ROOT / 'ops/ci/deploy-reader.py')
@@ -49,7 +49,7 @@ class ReaderRollout(unittest.TestCase):
                             ('OWNER', os.getuid())]:
             self.enterContext(patch.object(deploy, name, value))
         self.dependencies = self.enterContext(patch.object(deploy, 'dependencies', return_value=self.modules))
-        self.restart = self.enterContext(patch.object(deploy, 'restart'))
+        self.systemctl = self.enterContext(patch.object(deploy.subprocess, 'run'))
         self.check = self.enterContext(patch.object(deploy, 'healthy', return_value=True))
 
     def release(self, env, sha=FIRST):
@@ -81,7 +81,7 @@ class ReaderRollout(unittest.TestCase):
         self.release('staging', NEXT)
         self.release('production', NEXT)
         self.release('production', NEXT)
-        self.assertEqual(self.restart.call_count, 2)
+        self.assertEqual(self.systemctl.call_count, 2)
         self.assertEqual(self.dependencies.call_count, 1)
         self.assertEqual((self.prod / 'previous').resolve().name, OLD)
 
@@ -96,10 +96,10 @@ class ReaderRollout(unittest.TestCase):
         self.assertEqual((self.prod / 'current').resolve().name, OLD)
 
     def test_failed_health_check_restores_only_previous_binary_and_blocks_promotion(self):
-        self.check.side_effect = [False, True]
+        self.check.side_effect = [True, False, True]
         with self.assertRaises(RuntimeError):
             self.release('staging')
-        self.assertEqual(self.restart.call_count, 2)
+        self.assertEqual(self.systemctl.call_count, 4)
         self.assertEqual((self.stage / 'current').resolve().name, OLD)
         with self.assertRaises((RuntimeError, FileNotFoundError)):
             self.release('production')
@@ -110,12 +110,41 @@ class ReaderRollout(unittest.TestCase):
 
     def test_failed_production_restart_restores_current_and_keeps_staging(self):
         self.release('staging')
-        self.restart.side_effect = [OSError('unit failed'), None]
+        self.systemctl.side_effect = [OSError('start-limit-hit'), None, None, None]
         with self.assertRaises(OSError):
             self.release('production')
         self.assertEqual((self.stage / 'current').resolve().name, FIRST)
         self.assertEqual((self.prod / 'current').resolve().name, OLD)
-        self.assertEqual(self.restart.call_count, 3)
+        self.assertEqual(deploy.TARGETS['production'].group, 'manacost-reader')
+        self.assertEqual(self.systemctl.call_args_list, [
+            call(['/usr/bin/systemctl', 'restart', 'manacost-reader-staging.service'], check=True, timeout=60),
+            *(call(['/usr/bin/systemctl', action, 'manacost-reader-production.service'], check=True, timeout=60)
+              for action in ('restart', 'stop', 'reset-failed', 'restart'))])
+
+    def test_requires_existing_service_at_current_before_switch(self):
+        self.check.return_value = False
+        with self.assertRaises(RuntimeError):
+            self.release('staging')
+        self.systemctl.assert_not_called()
+        self.assertEqual((self.stage / 'current').resolve().name, OLD)
+
+    def test_interrupted_switch_recovers_predecessor_before_retry(self):
+        self.systemctl.side_effect = KeyboardInterrupt
+        with self.assertRaises(KeyboardInterrupt):
+            self.release('staging')
+        self.assertEqual((self.stage / 'ci-pending').resolve().name, OLD)
+        self.assertFalse((self.stage / 'ci-verified' / FIRST).exists())
+        self.systemctl.reset_mock(side_effect=True)
+        self.check.reset_mock()
+        (self.stage / 'current.next').symlink_to(self.stage / 'releases' / OLD)
+        self.release('staging')
+        self.assertEqual([c.args[0][1] for c in self.systemctl.call_args_list],
+                         ['stop', 'reset-failed', 'restart', 'restart'])
+        self.assertEqual(self.check.call_args_list[0],
+                         call('staging', self.stage / 'releases' / OLD, previous=True))
+        self.assertFalse((self.stage / 'ci-pending').is_symlink())
+        self.assertEqual((self.stage / 'previous').resolve().name, OLD)
+        self.assertEqual((self.stage / 'current').resolve().name, FIRST)
 
     def test_rejects_writeable_or_symlinked_build_and_invalid_sha(self):
         for bad in ['../bad', 'd' * 39, 'D' * 40]:
@@ -154,7 +183,7 @@ class ReaderRollout(unittest.TestCase):
         (self.stage / 'current').symlink_to(self.prod / 'releases' / OLD)
         with self.assertRaises(RuntimeError):
             self.release('staging')
-        self.restart.assert_not_called()
+        self.systemctl.assert_not_called()
 
 
 class ReaderPipeline(unittest.TestCase):
