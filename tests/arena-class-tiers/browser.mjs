@@ -325,6 +325,11 @@ await hub.getByRole('heading', { name: 'Паладин', exact: true }).waitFor(
 await hub.locator('.ah-lower a[href="#arena-help"]').click();
 await page.waitForTimeout(200);
 check(await hub.getByRole('heading', { name: 'Паладин', exact: true }).isVisible() && await hub.locator('[data-rank="paladin"][aria-current]').count() === 1, 'In-page help link keeps the selected class');
+const anchored = await context.newPage();
+await anchored.goto(page.url().replace(/#.*$/, '') + '#arena-help');
+await anchored.locator('#mc-arena [data-rank][aria-current]').first().waitFor({ timeout: 5000 });
+check(await anchored.locator('#mc-arena .ah-controls select').inputValue() === await anchored.locator('#mc-arena [data-rank][aria-current]').getAttribute('data-rank'), 'Opening at an in-page anchor keeps the picker on the shown class');
+await anchored.close();
 await hub.locator('[data-group]').first().getByRole('button', {name: /Сравнить/}).click();
 check(await draft.locator('article').count() === 1, 'Independent draft from overview');
 await draftButton('Добавить группу').click();
