@@ -18,6 +18,7 @@ function is_singular($type = '') { return 'post' === $type; }
 function doing_filter($filter) { return false; }
 function is_admin() { return false; }
 function is_preview() { return !empty($GLOBALS['preview']); }
+function is_customize_preview() { return false; }
 function is_feed() { return !empty($GLOBALS['feed']); }
 function wp_doing_ajax() { return !empty($GLOBALS['ajax']); }
 function wp_is_json_request() { return !empty($GLOBALS['json']); }
@@ -49,7 +50,38 @@ function get_permalink($p) { return home_url($p->post_name ? '/' . $p->post_name
 function get_post_meta($id, $key) { return $GLOBALS['metadata'][$key] ?? ''; }
 function get_the_terms($p, $tax) { return [(object) ['slug' => 'deck_mode' === $tax ? 'standart' : 'tempo']]; }
 
-if ('pagination' === $argv[1]) {
+if ('library' === $argv[1]) {
+	function get_post($id) { return $GLOBALS['library'][$id] ?? null; }
+	function url_to_postid($url) { return home_url('/biblioteka-kart/') === $url ? $GLOBALS['owner'] : 0; }
+	$owner = 295404;
+	foreach ([295404 => 'page', 298279 => 'post'] as $id => $type) {
+		$library[$id] = new WP_Post();
+		$library[$id]->ID = $id;
+		$library[$id]->post_type = $type;
+		$library[$id]->post_name = 'biblioteka-kart';
+	}
+	$context = static fn($id, $type) => (object) ['type'=>'post','object_id'=>$id,'subtype'=>$type];
+	$rules = ['index','nofollow','max-image-preview:large'];
+	$filter = $registered['indexpilot_robots'] ?? static fn($value) => $value;
+	$visible = static fn() => array_keys(array_filter($library, static fn($p) =>
+		!in_array('noindex', $filter($rules, $context($p->ID, $p->post_type)), true)));
+	check([295404] === $visible(), 'the card library belongs only in the page sitemap');
+	$duplicate = $context(298279, 'post');
+	$hidden = $filter($rules, $duplicate);
+	check(!in_array('index', $hidden, true) && in_array('nofollow', $hidden, true) && in_array('max-image-preview:large', $hidden, true), 'preserve other directives');
+	check($hidden === $filter($hidden, $duplicate), 'idempotent');
+	foreach ([$context(298279,'page'), $context(123,'post'), null] as $unrelated) {
+		check($rules === $filter($rules, $unrelated), 'only the shadowed post');
+	}
+	$owner = 298279;
+	check($rules === $filter($rules, $duplicate), 'respect a routing change');
+	$owner = 295404;
+	$library[295404]->post_status = 'draft';
+	check($rules === $filter($rules, $duplicate), 'page no longer public');
+	$library[295404]->post_status = 'publish';
+	$library[298279]->post_name = 'moved';
+	check($rules === $filter($rules, $duplicate), 'post now has its own address');
+} elseif ('pagination' === $argv[1]) {
 	function is_page_template($name) { return 'page-pagebuilder-latest.php' === $name; }
 	function is_user_logged_in() { return false; }
 	function get_option($key) { return 'posts_per_page' === $key ? '15' : false; }
@@ -248,6 +280,15 @@ if ('pagination' === $argv[1]) {
 	}
 	$post->post_name = 'other';
 	check($body === $filter($body), 'unrelated article');
+	$post->ID = 79576;
+	$legacy = '<h1 id="cards"><strong>135/135 карт</strong></h1><h1 style="text-align:center"><img src="witchwood.jpg"></h1><h1></h1><h2>Раздел</h2>';
+	$fixed = '<h2 id="cards"><strong>135/135 карт</strong></h2><div style="text-align:center"><img src="witchwood.jpg"></div><div></div><h2>Раздел</h2>';
+	check($fixed === $filter($legacy) && $fixed === $filter($fixed), 'retain links and images without extra headings or notices');
+	$post->post_password = 'protected';
+	check($legacy === $filter($legacy), 'keep protected content intact');
+	$post->post_password = '';
+	$GLOBALS['preview'] = true;
+	check($legacy === $filter($legacy), 'keep preview intact');
 } else {
 	$post->post_type = 'hs_deck';
 	$post->post_title = 'Маг <тест>';

@@ -1,6 +1,6 @@
 <?php
 /**
- * Context for three historical Battlegrounds articles. Stored content and revisions stay intact.
+ * Context and heading fixes for reviewed archives. Stored content and revisions stay intact.
  *
  * @package HSManacost
  */
@@ -15,6 +15,9 @@ final class HS_Manacost_SEO_Archives {
 	private const PREVIEW    = '10-strategij-iz-rannego-dostupa-15-go-sezona-polej-srazhenij';
 	private const MARKER     = '<aside class="hs-season-note"';
 
+	/** Both desktop and mobile templates already supply the title for these articles. */
+	private const EXTRA_HEADINGS = array( 17659, 18174, 40964, 56337, 58918, 65916, 66046, 79576, 89595, 122537 );
+
 	/** Register only on the public HTML route. */
 	public static function register(): void {
 		add_filter( 'the_content', array( self::class, 'content' ), 35 );
@@ -22,23 +25,30 @@ final class HS_Manacost_SEO_Archives {
 	}
 
 	/** Current public article, excluding previews and secondary representations. */
-	private static function article(): ?WP_Post {
+	public static function article(): ?WP_Post {
 		if ( ! is_singular( 'post' ) || is_admin() || is_feed() || is_preview() || wp_doing_ajax()
-			|| wp_is_json_request() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || defined( 'MANACOST_GUIDE_PDF_RENDERING' ) ) {
+			|| is_customize_preview() || wp_is_json_request() || ( defined( 'REST_REQUEST' ) && REST_REQUEST )
+			|| defined( 'MANACOST_GUIDE_PDF_RENDERING' ) ) {
 			return null;
 		}
 		$post = get_queried_object();
-		if ( ! $post instanceof WP_Post || 'publish' !== $post->post_status || '' !== $post->post_password
-			|| ! in_array( $post->post_name, array( self::STRATEGIES, self::HEROES, self::PREVIEW ), true ) ) {
-			return null;
-		}
-		return apply_filters( 'hs_bg_archive_notice_enabled', true, $post->ID ) ? $post : null;
+		return $post instanceof WP_Post && 'publish' === $post->post_status && '' === $post->post_password ? $post : null;
+	}
+
+	/**
+	 * Only these guides participate in the seasonal notice pilot.
+	 *
+	 * @param WP_Post $post Current public article.
+	 */
+	private static function has_notice( WP_Post $post ): bool {
+		return in_array( $post->post_name, array( self::STRATEGIES, self::HEROES, self::PREVIEW ), true )
+			&& apply_filters( 'hs_bg_archive_notice_enabled', true, $post->ID );
 	}
 
 	/** Newspaper templates vary by device and may use an H3 for the article title. */
 	public static function prepare(): void {
 		$post = self::article();
-		if ( null === $post ) {
+		if ( null === $post || ! self::has_notice( $post ) ) {
 			return;
 		}
 		add_action( 'wp_head', array( self::class, 'style' ) );
@@ -91,6 +101,12 @@ final class HS_Manacost_SEO_Archives {
 		if ( null === $post ) {
 			return $content;
 		}
+		if ( in_array( $post->ID, self::EXTRA_HEADINGS, true ) ) {
+			return self::legacy_headings( $content );
+		}
+		if ( ! self::has_notice( $post ) ) {
+			return $content;
+		}
 		if ( self::STRATEGIES === $post->post_name && preg_match( '/<h1\b/i', $content ) ) {
 			$content = self::headings( $content );
 		}
@@ -113,6 +129,31 @@ final class HS_Manacost_SEO_Archives {
 			$end += strlen( $ad[0] );
 		}
 		return $end;
+	}
+
+	/**
+	 * Keep text sections at H2 and preserve empty or image-only wrappers as divs.
+	 *
+	 * @param string $html Reviewed legacy article body.
+	 */
+	private static function legacy_headings( string $html ): string {
+		if ( false === stripos( $html, '<h1' ) ) {
+			return $html;
+		}
+		$parts = wp_html_split( $html );
+		$start = null;
+		foreach ( $parts as $index => $tag ) {
+			if ( preg_match( '~^<h1(?:\s|>)~i', $tag ) ) {
+				$start = $index;
+			} elseif ( null !== $start && preg_match( '~^</h1\s*>$~i', $tag ) ) {
+				$inside          = implode( '', array_slice( $parts, $start + 1, $index - $start - 1 ) );
+				$name            = '' === trim( wp_strip_all_tags( $inside ) ) ? 'div' : 'h2';
+				$parts[ $start ] = substr_replace( $parts[ $start ], $name, 1, 2 );
+				$parts[ $index ] = '</' . $name . '>';
+				$start           = null;
+			}
+		}
+		return implode( '', $parts );
 	}
 
 	/**

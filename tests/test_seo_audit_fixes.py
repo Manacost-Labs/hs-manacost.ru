@@ -1,5 +1,6 @@
 import json
 import pathlib
+import re
 import sys
 import tempfile
 import subprocess
@@ -11,6 +12,26 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 class SeoAuditFixesTests(unittest.TestCase):
+    def test_archive_exceptions_only_use_restored_variants(self):
+        manifest = REPO_ROOT / "tests/fixtures/restored-media.json"
+        restored = {item["path"] for item in json.loads(manifest.read_text())}
+        rules = subprocess.check_output([
+            "php", "-r", "define('ABSPATH', '/'); echo json_encode(require $argv[1]);",
+            "wordpress/mu-plugins/hs-manacost-seo-audit/archive-files.php",
+        ], cwd=REPO_ROOT, text=True)
+        paths = json.loads(rules)
+        self.assertIn("1449", paths)
+        self.assertNotIn("2015/02/Hearthstone-Mage-Jaina-1.png", paths["1449"])
+        for post, missing in paths.items():
+            self.assertTrue(post.isdigit())
+            for path, target in missing.items():
+                self.assertNotIn(path, restored)
+                self.assertRegex(path, r"^201[5-9]/[01]\d/[^/%?#\\]+\.(?:png|jpe?g)$")
+                if target:
+                    self.assertIn(target, restored)
+                    self.assertEqual(re.sub(r"-\d+x\d+(?=\.[^.]+$)", "", path),
+                                     re.sub(r"-\d+x\d+(?=\.[^.]+$)", "", target))
+
     def test_seo_audit_fixture_passes(self):
         result = subprocess.run(
             ["php", str(REPO_ROOT / "tests" / "fixtures" / "seo-audit.php")],
@@ -55,7 +76,7 @@ class SeoAuditFixesTests(unittest.TestCase):
                 )
 
     def test_public_feed_and_archive_markup(self):
-        for case in ["feed", "newspaper", "composer", "composer-class", "composer-title", "archives", "picks", "attachments", "pagination"]:
+        for case in ["feed", "newspaper", "composer", "composer-class", "composer-title", "archives", "picks", "attachments", "pagination", "library"]:
             with self.subTest(case=case):
                 result = subprocess.run(
                     ["php", "tests/fixtures/seo-recovery.php", case], cwd=REPO_ROOT,
