@@ -45,6 +45,16 @@ try {
         assert.deepEqual(await html.locator('link[rel="canonical"]').evaluateAll(els => els.map(el => el.href)), [target]);
         assert.equal(await html.locator('h1').count(), 1, target);
         assert.match((await html.locator('h1').textContent()).trim(), /^Топ колоды .*Hearthstone$/);
+        if (!suffix) {
+            // The full-width banner with the only h1 is lifted out of the content, above the partner ad if any.
+            assert.equal(await html.locator('.hs-decks-top h1').count(), 1, target);
+            assert.ok(await html.evaluate(() => {
+                const top = document.querySelector('.hs-decks-top');
+                const after = document.querySelector('aside.site-partnership, .td-main-content-wrap');
+                return Boolean(top && after && !after.contains(top)
+                    && top.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING);
+            }), target);
+        }
         assert.equal(await html.locator('.hs-decks-class-nav a').count(), 11);
         assert.ok(await html.locator('#decks-grid [data-deck-id]').count(), target);
         assert.equal(await html.locator('script[src*="/mca/script.js"], script[src*="hs-manacost-seo-audit/events.js"]').count(), 0);

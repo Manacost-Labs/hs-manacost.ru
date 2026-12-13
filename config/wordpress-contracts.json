@@ -207,7 +207,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-feed.php",
-        "line": 356
+        "line": 399
       },
       {
         "name": "_deck_code",
@@ -795,7 +795,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-feed.php",
-        "line": 360
+        "line": 403
       },
       {
         "name": "_hide_from_feed",
@@ -942,7 +942,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-feed.php",
-        "line": 361
+        "line": 404
       },
       {
         "name": "_hs_deck_archived",
