@@ -100,6 +100,19 @@ foreach (['/v1/battlegrounds/timewarped', '/v1/battlegrounds/timewarped/slices',
         check(!is_wp_error($probe), 'Timewarped statistics routes are readable');
     }
 }
+if ($scenario === 'success') {
+    $query = ['format' => 'standard', 'card' => 'BE_044', 'base' => 'top'];
+    check(!is_wp_error(Manacost_Koloda_API::get('/v1/hsreplay/assemble/cards', ['format' => 'wild'])), 'Assemble catalogue is readable');
+    check(!is_wp_error(Manacost_Koloda_API::get('/v1/hsreplay/assemble', $query)), 'Assemble choices are readable');
+    $query['base'] = '121051';
+    check(!is_wp_error(Manacost_Koloda_API::get('/v1/hsreplay/assemble', $query)), 'Selected base is readable');
+    foreach (['/v1/arena/classes', '/v1/hsreplay/assemble/cards', '/v1/hsreplay/assemble/other'] as $bad) {
+        check(is_wp_error(Manacost_Koloda_API::get($bad, $query)), 'Selection is limited to the exact detail route');
+    }
+    foreach ([['base' => '../'], ['card' => ['BE_044']], ['format' => 'arena'], ['base' => 0], ['other' => 1]] as $bad) {
+        check(is_wp_error(Manacost_Koloda_API::get('/v1/hsreplay/assemble', $bad + $query)), 'Reject invalid selection');
+    }
+}
 if ($scenario === 'invalid_path') {
     check(is_wp_error(Manacost_Koloda_API::get('/v1/battlegrounds/matches/ba83a873-08af-4f1a-adba-b77182c76f73/replay')), 'Binary replay is not a JSON route');
     check(is_wp_error(Manacost_Koloda_API::get('/v1/battlegrounds/timewarped/126235')), 'Only the timewarped list and slices are readable');
