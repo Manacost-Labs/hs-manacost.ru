@@ -37,6 +37,21 @@ final class HS_Manacost_Site_Header {
 		add_action( 'wp_head', array( self::class, 'head_script' ), 2 );
 		add_filter( 'style_loader_tag', array( self::class, 'skip_minify' ), 10, 2 );
 		add_filter( 'perfmatters_minify_css_exclusions', array( self::class, 'perfmatters_exclusions' ) );
+		foreach ( array( 'rocket_delay_js_exclusions', 'rocket_excluded_inline_js_content', 'rocket_exclude_defer_js', 'perfmatters_delay_js_exclusions', 'perfmatters_defer_js_exclusions', 'perfmatters_minify_js_exclusions' ) as $hook ) {
+			add_filter( $hook, array( self::class, 'keep_script' ) );
+		}
+	}
+
+	/**
+	 * Keeps the inline header script as it is: not delayed, deferred, combined or minified (a tap must work at once,
+	 * and the script reads its own data-hs-new). The marker is a string of the script itself.
+	 *
+	 * @param mixed $exclusions Optimizer rules.
+	 * @return array<int, mixed>
+	 */
+	public static function keep_script( $exclusions ): array {
+		$exclusions = is_array( $exclusions ) ? $exclusions : array();
+		return array_values( array_unique( array_merge( $exclusions, array( 'hs-hdr-new-seen' ) ) ) );
 	}
 
 	/** Whether the new header is switched on (constant first, so a server can force it either way). */
@@ -86,7 +101,8 @@ final class HS_Manacost_Site_Header {
 	 * @return array<int, string>
 	 */
 	public static function current_paths(): array {
-		$uri   = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['REQUEST_URI'] ) ) : '/';
+		// esc_url_raw keeps the %XX of Cyrillic slugs (sanitize_text_field would strip them); the path is only compared.
+		$uri   = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( (string) $_SERVER['REQUEST_URI'] ) ) : '/';
 		$path  = (string) wp_parse_url( $uri, PHP_URL_PATH );
 		$paths = array( '' === $path ? '/' : rawurldecode( $path ) );
 		if ( function_exists( 'is_singular' ) && is_singular( 'post' ) ) {
@@ -123,12 +139,22 @@ final class HS_Manacost_Site_Header {
 	 * before any deferred script has run. It listens on the document, so it needs no markup to exist yet.
 	 */
 	public static function head_script(): void {
+		echo self::script_tag( time(), self::tree() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static file from this plugin; its data attribute is escaped in script_tag().
+	}
+
+	/**
+	 * The inline script tag, with the «НОВОЕ» marks due at $now: the script hides those the reader has seen, and those
+	 * a cached page outlived.
+	 *
+	 * @param int                  $now  Unix time.
+	 * @param array<string, mixed> $tree Navigation tree.
+	 */
+	public static function script_tag( int $now, array $tree ): string {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a bundled local script.
-		$js = (string) file_get_contents( __DIR__ . '/hs-manacost-site-header/site-header.js' );
-		// «НОВОЕ» marks due now: the script hides those the reader has seen, and those a cached page outlived.
-		$news = HS_Manacost_Site_Header_Render::news( self::tree(), time() );
+		$js   = (string) file_get_contents( __DIR__ . '/hs-manacost-site-header/site-header.js' );
+		$news = HS_Manacost_Site_Header_Render::news( $tree, $now );
 		$data = $news ? ' data-hs-new="' . esc_attr( (string) wp_json_encode( $news ) ) . '"' : '';
-		echo '<script id="hs-site-header"' . $data . '>' . trim( (string) preg_replace( '#^/\*.*?\*/#s', '', $js ) ) . "</script>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static file from this plugin; $data is escaped above.
+		return '<script id="hs-site-header"' . $data . '>' . trim( (string) preg_replace( '#^/\*.*?\*/#s', '', $js ) ) . "</script>\n";
 	}
 
 	/**

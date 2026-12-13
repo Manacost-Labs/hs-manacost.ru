@@ -66,6 +66,7 @@ final class HS_Manacost_Site_Header_Render {
 			. '</div></div>'
 			. self::second_row( $tree, $here )
 			. self::quick( (array) ( $tree['quick'] ?? array() ), $here )
+			. '<div class="hs-hdr__shade" aria-hidden="true"></div>'
 			. self::panel( $tree, $sections, $current, $here )
 			. '</nav>';
 		return $html;
@@ -346,7 +347,10 @@ final class HS_Manacost_Site_Header_Render {
 				. self::icon( (string) ( $section['icon'] ?? '' ) ) . '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>' . self::icon( 'next' ) . '</button></li>';
 			$levels .= self::level( $section, $id, $label, $here );
 		}
-		$root .= '</ul><div class="hs-hdr__pfoot">' . self::account( 'hs-hdr__pfoot-link', 'Кабинет' ) . self::telegram( (array) ( $tree['telegram'] ?? array() ), 'hs-hdr__pfoot-link' ) . '</div></div>';
+		$root .= '</ul><div class="hs-hdr__pfoot">' . self::account( 'hs-hdr__pfoot-link', 'Кабинет' ) . self::telegram( (array) ( $tree['telegram'] ?? array() ), 'hs-hdr__pfoot-link' ) . '</div>';
+		// Escaped markup other plugins add under the first level (hs-manacost-ad-slots: the partner menu card that sat
+		// under the Newspaper phone menu this header replaces).
+		$root .= (string) apply_filters( 'hs_manacost_site_header_panel_end', '' ) . '</div>';
 		return '<div class="hs-hdr__panel" id="hs-hdr-panel" role="region" aria-label="Разделы сайта" hidden>' . $root . $levels . '</div>';
 	}
 
@@ -486,7 +490,10 @@ final class HS_Manacost_Site_Header_Render {
 		if ( 1 !== preg_match( '/^[a-z0-9-]{2,32}$/', $name ) || ! is_readable( $file ) ) {
 			return '';
 		}
-		$src = plugin_dir_url( dirname( __DIR__ ) . '/hs-manacost-site-header.php' ) . 'hs-manacost-nav-menu/tiles/' . $name . '.webp?ver=' . hash_file( 'crc32b', $file );
+		static $versions = array();
+		// Each tile shows twice (dropdown and phone level): hash its file once per request.
+		$versions[ $file ] = $versions[ $file ] ?? (string) hash_file( 'crc32b', $file );
+		$src               = plugin_dir_url( dirname( __DIR__ ) . '/hs-manacost-site-header.php' ) . 'hs-manacost-nav-menu/tiles/' . $name . '.webp?ver=' . $versions[ $file ];
 		return '<span class="hs-hdr__tile-art" aria-hidden="true"><img src="' . esc_url( $src ) . '" width="' . self::TILE_SIZE[0] . '" height="' . self::TILE_SIZE[1] . '" alt="" loading="lazy" decoding="async"></span>';
 	}
 

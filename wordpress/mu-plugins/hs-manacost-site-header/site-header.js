@@ -211,6 +211,10 @@
 		if (li) {
 			warm(li.querySelector('.hs-hdr__dd'));
 		}
+		// Tab past the end of the open phone panel: it closes rather than leave focus on the shaded page.
+		if (panelOpen() && e.target.closest && !e.target.closest('#hs-hdr-panel, #hs-hdr .hs-hdr__bar')) {
+			setPanel(false);
+		}
 	});
 
 	d.addEventListener('focusout', function (e) {
@@ -313,8 +317,11 @@
 			if (el) {
 				e.preventDefault();
 				setPanel(false);
-				// After this click is over: the search script closes its box on any click outside it, this one included.
-				w.setTimeout(function () { el.click(); }, 0);
+				// The search script closes its open box on any click outside it, this one included: a second click
+				// closes. Otherwise open it once this click is over.
+				if (!(desktop() && searchOpen())) {
+					w.setTimeout(function () { el.click(); }, 0);
+				}
 			}
 			return;
 		}
@@ -329,7 +336,7 @@
 		if (openItem() && !t.closest('.hs-hdr__section.is-open')) {
 			hideOpen(false);
 		}
-		// A tap on the shade around the open panel only closes it; the page under the shade is not followed.
+		// A tap on the shade (.hs-hdr__shade, part of the header) only closes the panel; nothing under it gets the tap.
 		if (panelOpen() && !t.closest('#hs-hdr-panel')) {
 			if (!t.closest('#hs-hdr')) {
 				e.preventDefault();
@@ -344,7 +351,8 @@
 			return;
 		}
 		if (openItem()) {
-			hideOpen(true);
+			// Focus goes back to the arrow only from inside the dropdown; a reader typing elsewhere keeps their place.
+			hideOpen(openItem().contains(d.activeElement));
 		} else if (panelOpen()) {
 			setPanel(false);
 			button = header().querySelector('.hs-hdr__menu');
@@ -362,6 +370,30 @@
 		}
 	}, true);
 
+	// The theme's desktop search box: the one around its search field (the page has another, unused copy).
+	function searchDrop() {
+		var input = d.getElementById('td-header-search');
+		return input && input.closest ? input.closest('.td-drop-down-search') : null;
+	}
+
+	function searchOpen() {
+		var drop = searchDrop();
+		return !!drop && drop.classList.contains('td-drop-down-search-open');
+	}
+
+	// The header's search button says whether that box (opened and closed by hs-manacost-search) is open.
+	function syncSearch() {
+		var mine = d.querySelector('#hs-hdr .hs-hdr__search'), drop = searchDrop(), sync;
+		if (!mine || !drop || !w.MutationObserver) {
+			return;
+		}
+		sync = function () {
+			mine.setAttribute('aria-expanded', searchOpen() ? 'true' : 'false');
+		};
+		sync();
+		new w.MutationObserver(sync).observe(drop, { attributes: true, attributeFilter: ['class'] });
+	}
+
 	w.addEventListener('resize', function () {
 		if (desktop() && panelOpen()) {
 			setPanel(false);
@@ -370,8 +402,14 @@
 		}
 	});
 
-	// Signed-in readers (hs-manacost-reader sets this non-secret hint) get a dot on the cabinet button.
 	d.addEventListener('DOMContentLoaded', function () {
+		// The theme bar did not get the header (another plugin answered first): give the theme back its phone menu.
+		if (!header()) {
+			d.body.classList.remove('hs-hdr2');
+			return;
+		}
+		syncSearch();
+		// Signed-in readers (hs-manacost-reader sets this non-secret hint) get a dot on the cabinet button.
 		if (-1 !== d.cookie.split('; ').indexOf('mc_reader_signed_in=1')) {
 			d.querySelectorAll('#hs-hdr .hs-hdr__account').forEach(function (a) {
 				a.classList.add('is-signed-in');

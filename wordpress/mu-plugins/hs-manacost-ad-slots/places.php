@@ -52,6 +52,7 @@ final class HS_Ad_Slots_Places {
 		add_filter( 'hs_decks_feed_ad_cache_salt', array( self::class, 'feed_salt' ) );
 		add_filter( 'hs_ad_slot_html', array( self::class, 'hosted' ), 10, 2 );
 		add_filter( 'wp_nav_menu', array( self::class, 'mobile_menu' ), 10, 2 );
+		add_filter( 'hs_manacost_site_header_panel_end', array( self::class, 'header_panel' ) );
 		add_filter( 'do_shortcode_tag', array( self::class, 'feed_sponsor' ), 10, 3 );
 		add_action( 'get_sidebar', array( self::class, 'category_sidebar' ) );
 		add_action( 'wp_footer', array( self::class, 'footer' ), 5 );
@@ -209,6 +210,17 @@ final class HS_Ad_Slots_Places {
 		}
 		$card = HS_Ad_Slots_Render::once( 'mobile_menu' );
 		return '' === $card ? $menu : $menu . '<div class="hs-ad-menu">' . $card . '</div>';
+	}
+
+	/**
+	 * The same card at the end of the new site header's phone panel, which replaces the Newspaper mobile menu.
+	 *
+	 * @param mixed $html Markup added so far.
+	 */
+	public static function header_panel( $html ): string {
+		$html = is_string( $html ) ? $html : '';
+		$card = HS_Ad_Slots_Render::once( 'mobile_menu' );
+		return '' === $card ? $html : $html . '<div class="hs-ad-menu">' . $card . '</div>';
 	}
 
 	/**

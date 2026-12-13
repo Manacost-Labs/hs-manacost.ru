@@ -16,7 +16,9 @@ function esc_html( $v ) { return htmlspecialchars( (string) $v, ENT_QUOTES ); }
 function esc_attr( $v ) { return htmlspecialchars( (string) $v, ENT_QUOTES ); }
 function esc_url( $v ) { return htmlspecialchars( (string) $v, ENT_QUOTES ); }
 function sanitize_key( $v ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $v ) ); }
-function sanitize_text_field( $v ) { return trim( (string) $v ); }
+// Like core: percent-encoded octets are stripped.
+function sanitize_text_field( $v ) { return trim( (string) preg_replace( '/%[a-f0-9]{2}/i', '', (string) $v ) ); }
+function esc_url_raw( $v ) { return (string) $v; }
 function wp_unslash( $v ) { return $v; }
 function wp_parse_url( $url, $part = -1 ) { return parse_url( $url, $part ); }
 function home_url( $path = '' ) { return 'https://hs-manacost.ru' . $path; }
@@ -27,6 +29,7 @@ function plugin_dir_url( $file ) { return 'https://hs-manacost.ru/wp-content/mu-
 function is_singular( $type = '' ) { return false; }
 function hs_manacost_reader_page() { return 9; }
 function wp_json_encode( $v ) { return json_encode( $v ); }
+function apply_filters( $hook, $value ) { return 'hs_manacost_site_header_panel_end' === $hook ? $value . '<div class="hs-test-panel-end"></div>' : $value; }
 #[AllowDynamicProperties]
 final class WP_Post {
 	public function __construct( array $data ) {
@@ -119,6 +122,12 @@ foreach ( array( 'hs-hdr-dd-decks', 'hs-hdr-lv-decks' ) as $box ) {
 }
 check( 1 === $xp->query( '//*[@id="hs-hdr-dd-bg"]/a[contains(@class,"hs-hdr__more")]' )->length, 'A footer link to a page not listed above stays' );
 check( 1 === $xp->query( '//a[@class="hs-hdr__logo"]/img[@src="https://hs-manacost.ru/wp-content/uploads/logo-menu.png"]' )->length, 'Phone logo comes from the Newspaper menu logo setting' );
+check( 1 === $xp->query( '//div[@data-hs-level="root"]/div[@class="hs-test-panel-end"]' )->length, 'The phone panel ends with what hs_manacost_site_header_panel_end adds (the partner menu card)' );
+foreach ( array( 'rocket_delay_js_exclusions', 'rocket_excluded_inline_js_content', 'rocket_exclude_defer_js', 'perfmatters_delay_js_exclusions', 'perfmatters_defer_js_exclusions', 'perfmatters_minify_js_exclusions' ) as $hook ) {
+	check( isset( $GLOBALS['filters'][ $hook ] ) && in_array( 'hs-hdr-new-seen', ( $GLOBALS['filters'][ $hook ] )( array( 'x' ) ), true ), 'The inline header script stays out of ' . $hook );
+}
+$_SERVER['REQUEST_URI'] = '/category/%D0%BD%D0%BE%D0%B2%D0%BE%D1%81%D1%82%D0%B8/?x=1';
+check( in_array( '/category/новости/', HS_Manacost_Site_Header::current_paths(), true ), 'A percent-encoded Cyrillic path still matches its section' );
 $current = $xp->query( '//li[contains(@class,"hs-hdr__section") and contains(@class,"is-current")]' );
 check( 1 === $current->length && 'bg' === $current->item( 0 )->getAttribute( 'data-hs-section' ), 'The BG section is current on /battleground/heroes/' );
 check( $xp->query( '//a[@aria-current="page"][contains(@href,"/battleground/heroes/")]' )->length >= 2, 'The page link is marked current' );
@@ -187,18 +196,23 @@ check( null === HS_Manacost_Site_Header_Render::new_mark( $item, $start + 7 * DA
 check( null === HS_Manacost_Site_Header_Render::new_mark( array( 'new' => array( 'id' => 'x', 'since' => '13.12.2026' ) ), $start ), 'A malformed date shows nothing' );
 check( 'tool:1' === HS_Manacost_Site_Header_Render::new_mark( array( 'new' => array( 'id' => 'tool', 'since' => '2026-12-13' ) ), $start )['key'], 'Version 1 by default' );
 
+// A fixture tree: the real one with a fixed «НОВОЕ» entry, so these checks hold whatever tree.php marks today.
 $tree = HS_Manacost_Site_Header::tree();
 $due  = null;
-foreach ( $tree['sections'] as $section ) {
-	foreach ( $section['groups'] as $group ) {
-		foreach ( $group['items'] as $entry ) {
-			if ( isset( $entry['new'] ) && ! $due ) {
-				$due = array( $section['id'], $entry, strtotime( $entry['new']['since'] . 'T12:00:00+03:00' ) );
+foreach ( $tree['sections'] as $s_i => $section ) {
+	foreach ( $section['groups'] as $g_i => $group ) {
+		foreach ( $group['items'] as $i_i => $entry ) {
+			unset( $tree['sections'][ $s_i ]['groups'][ $g_i ]['items'][ $i_i ]['new'] );
+			if ( ! $due && 'list' === ( $group['layout'] ?? '' ) ) {
+				$entry['new'] = array( 'id' => 'fixture', 'version' => 3, 'since' => '2026-11-02' );
+				$entry['url'] = '/feature/?a="b"&c=<d>';
+				$tree['sections'][ $s_i ]['groups'][ $g_i ]['items'][ $i_i ] = $entry;
+				$due = array( $section['id'], $entry, strtotime( '2026-11-02T12:00:00+03:00' ) );
 			}
 		}
 	}
 }
-check( null !== $due, 'The tree has a new feature to mark' );
+check( null !== $due, 'The fixture tree has a feature to mark' );
 [ $section_id, $entry, $noon ] = $due;
 $key = HS_Manacost_Site_Header_Render::new_mark( $entry, $noon )['key'];
 $marked = new DOMDocument();
@@ -209,10 +223,12 @@ check( 0 === $mx->query( '//*[contains(@class,"hs-hdr__dot")]' )->length, 'No do
 $after = HS_Manacost_Site_Header_Render::header( $tree, array( '/' ), $noon + 8 * DAY_IN_SECONDS );
 check( ! str_contains( $after, 'data-hs-new' ), 'No marks once the week is over' );
 check( array( array( 'k' => $key, 'p' => $entry['url'], 'u' => HS_Manacost_Site_Header_Render::new_mark( $entry, $noon )['until'] * 1000 ) ) === HS_Manacost_Site_Header_Render::news( $tree, $noon ), 'The script gets the key, the feature path and the end' );
+$script = HS_Manacost_Site_Header::script_tag( $noon, $tree );
+check( 1 === preg_match( '#^<script id="hs-site-header" data-hs-new="[^"<>]*">\(function#', $script ) && str_contains( $script, '&quot;fixture:3&quot;' ), 'Inline script carries the due marks, escaped' );
+check( 1 === preg_match( '#^<script id="hs-site-header">\(function#', HS_Manacost_Site_Header::script_tag( $noon + 8 * DAY_IN_SECONDS, $tree ) ), 'No data attribute once no mark is due' );
 ob_start();
 HS_Manacost_Site_Header::head_script();
-$script = (string) ob_get_clean();
-check( 1 === preg_match( '#^<script id="hs-site-header"( data-hs-new="[^"<>]*")?>\(function#', $script ), 'Inline script, with escaped marks when any are due' );
+check( str_starts_with( (string) ob_get_clean(), '<script id="hs-site-header"' ), 'wp_head prints the script' );
 
 // Other menus are left alone; the phone sheet menu is dropped; off means untouched.
 check( null === HS_Manacost_Site_Header::replace_menu( null, (object) array( 'theme_location' => 'footer-menu', 'menu_class' => 'sf-menu' ) ), 'Footer menu untouched' );

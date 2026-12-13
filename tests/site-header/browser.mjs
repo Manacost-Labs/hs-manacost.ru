@@ -80,6 +80,28 @@ await page.click('[data-hs-section="arena"] .hs-hdr__caret');
 check(await openOnes(page) === 'arena', 'A click on the arrow right after it opened keeps it open');
 await page.mouse.click(5, 880);
 check(await openOnes(page) === '', 'A click outside closes it');
+// Esc after the pointer opened a dropdown closes it and leaves focus where the reader was.
+await page.evaluate(() => { const i = document.createElement('input'); i.id = 'hs-test-field'; document.body.prepend(i); i.focus(); });
+const arenaLabel = await page.locator('[data-hs-section="arena"] .hs-hdr__label').boundingBox();
+await page.mouse.move(arenaLabel.x + 10, arenaLabel.y + 10);
+await page.waitForTimeout(400);
+await page.keyboard.press('Escape');
+check(await openOnes(page) === '' && await page.evaluate(() => document.activeElement.id) === 'hs-test-field', 'Esc closes a hovered dropdown without taking focus from a field');
+await page.mouse.move(5, 880);
+// The header's search button opens the theme's search box and, clicked again, closes it.
+// (The integration theme lacks part of the search markup, so hs-manacost-search leaves it unwired there; the real
+// theme is checked on staging.)
+const searchBox = page.locator('.td-drop-down-search:has(#td-header-search)');
+if (await page.locator('#td-header-search-button[aria-expanded]').count()) {
+	await page.click('#hs-hdr .hs-hdr__search');
+	await page.waitForTimeout(150);
+	check(await searchBox.evaluate(el => el.classList.contains('td-drop-down-search-open')) && await page.locator('#hs-hdr .hs-hdr__search').getAttribute('aria-expanded') === 'true', 'The search button opens the search box and says so');
+	await page.click('#hs-hdr .hs-hdr__search');
+	await page.waitForTimeout(150);
+	check(!(await searchBox.evaluate(el => el.classList.contains('td-drop-down-search-open'))) && await page.locator('#hs-hdr .hs-hdr__search').getAttribute('aria-expanded') === 'false', 'A second click closes it');
+} else {
+	report.skipped = (report.skipped || []).concat('search toggle: theme search not wired in the integration theme');
+}
 // The way from a section down to the far corner of its dropdown crosses the next section's name: it stays open.
 const decks = await page.locator('[data-hs-section="decks"] .hs-hdr__label').boundingBox();
 await page.mouse.move(decks.x + decks.width / 2, decks.y + decks.height / 2);
@@ -136,9 +158,41 @@ check(await page.evaluate(() => document.activeElement.getAttribute('data-hs-ope
 await page.keyboard.press('Escape');
 check(await page.locator('#hs-hdr-panel').isHidden() && await page.evaluate(() => document.activeElement.classList.contains('hs-hdr__menu')), 'Esc closes the panel, focus on «Меню»');
 await page.click('.hs-hdr__menu');
+await page.locator('#hs-hdr-panel [data-hs-level="root"] .hs-hdr__pfoot a').last().focus();
+await page.keyboard.press('Tab');
+check(await page.locator('#hs-hdr-panel').isHidden(), 'Tab past the end of the panel closes it');
+// Things under the shade that the document cannot stop: an ad frame and a button with its own handler.
+await page.evaluate(() => {
+	window.hsUnderShade = 0;
+	const frame = document.createElement('iframe');
+	frame.srcdoc = '<body style="margin:0;background:#c00">ad</body>';
+	frame.style.cssText = 'position:fixed;left:0;bottom:0;width:100%;height:120px;border:0;z-index:9995';
+	const button = document.createElement('button');
+	button.textContent = 'own handler';
+	button.style.cssText = 'position:fixed;left:0;bottom:130px;width:100%;height:60px;z-index:9995';
+	button.addEventListener('click', () => { window.hsUnderShade++; });
+	document.body.append(frame, button);
+});
+await page.click('.hs-hdr__menu');
 const before = page.url();
+check(await page.evaluate(() => [[200, 820], [200, 760]].every(([x, y]) => document.elementFromPoint(x, y).closest('#hs-hdr'))), 'The shade covers the page: an ad frame and buttons under it get no tap');
+await page.mouse.click(200, 760);
+check(await page.locator('#hs-hdr-panel').isHidden() && page.url() === before && await page.evaluate(() => window.hsUnderShade) === 0, 'A tap on the shade closes the panel and reaches nothing under it');
+await page.click('.hs-hdr__menu');
 await page.mouse.click(200, 820);
-check(await page.locator('#hs-hdr-panel').isHidden() && page.url() === before, 'A tap on the shade closes the panel without following a link');
+check(await page.locator('#hs-hdr-panel').isHidden(), 'A tap on the shade over the ad frame closes the panel too');
+await context.close();
+
+// A page where the theme bar did not get the new header (another plugin answered first): the theme's own phone
+// toggle comes back instead of leaving the phone with no menu.
+context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+page = await context.newPage();
+await page.route(`${base}/`, async route => {
+	const res = await route.fetch();
+	route.fulfill({ response: res, body: (await res.text()).replace('id="hs-hdr"', 'id="hs-hdr-gone"') });
+});
+await page.goto(`${base}/`);
+check(await page.evaluate(() => !document.body.classList.contains('hs-hdr2')) && await page.locator('#td-top-mobile-toggle').isVisible(), 'Without the new header in the page the theme keeps its phone menu');
 await context.close();
 
 // No sideways scroll at the brief's widths.

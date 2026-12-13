@@ -238,7 +238,8 @@ check( false !== strpos( ( $GLOBALS['filters']['hs_ad_slot_html'] )( '', 'catego
 $link = ( $GLOBALS['shortcodes']['hs_ad'] )( array( 'slot' => 'text_link' ) );
 check( 0 === strpos( $link, '<span class="hs-ad hs-ad--inline' ) && false !== strpos( $link, '(Реклама)' ), 'Text link stays inline with its mark' );
 check( 'menu' === ( $GLOBALS['filters']['wp_nav_menu'] )( 'menu', (object) array( 'menu_class' => 'td-desktop-menu' ) ), 'Desktop menu is untouched' );
-check( false !== strpos( ( $GLOBALS['filters']['wp_nav_menu'] )( 'menu', (object) array( 'menu_class' => 'td-mobile-main-menu' ) ), 'menu<div class="hs-ad-menu">' ), 'Card under the mobile menu' );
+check( 0 === strpos( ( $GLOBALS['filters']['hs_manacost_site_header_panel_end'] )( '' ), '<div class="hs-ad-menu">' ), 'Card at the end of the new header\'s phone panel' );
+check( 'menu' === ( $GLOBALS['filters']['wp_nav_menu'] )( 'menu', (object) array( 'menu_class' => 'td-mobile-main-menu' ) ), 'The mobile menu card shows once per page, wherever the menu is' );
 check( 'feed' === ( $GLOBALS['filters']['do_shortcode_tag'] )( 'feed', 'hs_decks', array( 'class' => 'mage' ) ), 'Class pages keep their deck feed' );
 check( 0 === strpos( ( $GLOBALS['filters']['do_shortcode_tag'] )( 'feed', 'hs_decks', array() ), '<aside class="hs-ad hs-ad--line hs-ad--feed_sponsor"' ), 'Sponsor line above the deck feed' );
 

@@ -26,4 +26,9 @@ compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-fil
     -v "$ROOT_DIR:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
     node tests/site-header/browser.mjs
+# Rollback path: the same page with the option off.
+"${compose[@]}" run --rm -T cli option update hs_manacost_site_header 0
+"${docker_command[@]}" run --rm --network host -v "$ROOT_DIR:/work" -w /work \
+    'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
+    node tests/site-header/off.mjs
 "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/site-header-verify.php

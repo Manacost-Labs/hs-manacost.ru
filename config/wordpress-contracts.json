@@ -865,7 +865,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/places.php",
-        "line": 265
+        "line": 277
       },
       {
         "name": "_hs_api_gallery_sha256",
@@ -3128,7 +3128,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header.php",
-        "line": 47
+        "line": 62
       },
       {
         "name": "hs_roles_pruned_backup",
@@ -4199,7 +4199,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header/class-render.php",
-        "line": 439
+        "line": 443
       },
       {
         "name": "td_011",

@@ -26,6 +26,13 @@ one level per section. The brief is Trello card T0Xc6682; the tracker button is 
   on: the panel has its own Telegram link. Desktop keeps the strip; switching the header off brings it back.
 - On phones the theme still pins the bar; `hs-manacost-nav-menu/header.js` tucks it away on scroll down and
   shows it on scroll up, never while the panel is open or a control has keyboard focus.
+- The phone panel's shade is an element of the header (`.hs-hdr__shade`), so a tap on it only closes the panel and
+  reaches nothing underneath (ad frames, page buttons). On tablets (768–1018px) the theme's `#td-outer-wrap` is its own
+  stacking layer, so body-level sticky ads stay visible above the shade there, as they did over the old theme menu.
+- The partner card of the «Карточка в мобильном меню» slot (`hs-manacost-ad-slots`) sits at the end of the panel's first
+  level through the `hs_manacost_site_header_panel_end` filter, as it sat under the theme's phone menu.
+- If a page's theme bar does not get the header (another plugin answered `pre_wp_nav_menu` first), the inline script
+  removes `hs-hdr2` and the theme keeps its own phone menu.
 - Dropdown cards: the newest article of the section's categories from the last 30 days, with the next one hidden as
   a stand-in: when the page already links to the newest (the home page lists it right under the header),
   `site-header.js` shows the next instead. With nothing fresh BG shows its «Тир-лист героев» tile. «Мета БГ · VIP» leads to the newest post in both «Мета-отчёт недели» and «Поля сражений».

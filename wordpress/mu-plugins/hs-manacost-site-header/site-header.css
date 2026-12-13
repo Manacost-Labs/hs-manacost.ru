@@ -162,7 +162,8 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 	.hs-hdr .hs-hdr__menu,
 	.hs-hdr .hs-hdr__logo,
 	.hs-hdr .hs-hdr__quick,
-	.hs-hdr .hs-hdr__panel {
+	.hs-hdr .hs-hdr__panel,
+	.hs-hdr .hs-hdr__shade {
 		display: none !important;
 	}
 
@@ -827,9 +828,6 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 		border-block-start: 1px solid var(--hh-line);
 		border-end-start-radius: 12px;
 		border-end-end-radius: 12px;
-		/* The shade over the page is the panel's own shadow: a fixed backdrop would be positioned by the pinned bar
-		   (the theme transforms it), and a tap on the shade is caught by site-header.js, never by the page. */
-		box-shadow: 0 0 0 100vmax rgba(0, 12, 24, 0.62);
 		transition: opacity 0.18s ease-out, transform 0.2s var(--hh-ease);
 	}
 
@@ -837,6 +835,30 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 		.hs-hdr .hs-hdr__panel {
 			opacity: 0;
 			transform: translateY(-8px);
+		}
+	}
+
+	/* The shade is an element of its own, so a tap on it reaches nothing under it: no ad frame, no page handler.
+	   It is positioned from the header, not fixed (the theme transforms the pinned bar), and spans the window's width
+	   and far above and below; the header is raised above sticky ads while it is open. */
+	.hs-hdr .hs-hdr__shade {
+		display: none;
+	}
+
+	html.hs-hdr-open .hs-hdr .hs-hdr__shade {
+		display: block;
+		position: absolute;
+		inset-block: -100vmax;
+		inset-inline: calc(50% - 50vw);
+		z-index: 39;
+		background: rgba(0, 12, 24, 0.62);
+		touch-action: none;
+		transition: opacity 0.18s ease-out;
+	}
+
+	@starting-style {
+		html.hs-hdr-open .hs-hdr .hs-hdr__shade {
+			opacity: 0;
 		}
 	}
 
