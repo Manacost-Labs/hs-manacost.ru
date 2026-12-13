@@ -272,6 +272,7 @@ if ('library' === $argv[1]) {
 		foreach (['games', 'heroes'] as $target) {
 			check(substr_count($html, '/battleground/' . $target . '/') === 1, 'two direct links');
 		}
+		check(substr_count($html, '/battleground/strategies/') === ($i === 1 ? 0 : 1), 'Only the two build articles point to the tier list');
 		check(strpos($html, '<aside') < strpos($html, 'id="one"'), 'before the old rankings');
 		$header = '<header class="td-post-title"><h3 class="entry-title td-module-title"><a>Пример</a></h3></header>';
 		$page = HS_Manacost_SEO_Archives::title($header . $filter('<p>Введение</p>'));

@@ -86,11 +86,15 @@ try {
         if (index) {
             const links = page.locator('.hs-season-note a');
             assert.equal(await page.locator('.hs-season-note').count(), 1);
+            const tools = ['games', 'heroes'];
+            if (index !== 2) tools.push('strategies');
             assert.deepEqual((await links.evaluateAll(els => els.map(el => el.href))).sort(),
-                [origin + '/battleground/games/', origin + '/battleground/heroes/']);
+                tools.map(tool => origin + '/battleground/' + tool + '/'));
             await links.first().focus();
-            await page.keyboard.press('Tab');
-            assert.ok(await links.last().evaluate(a => document.activeElement === a));
+            for (let i = 1; i < tools.length; i++) {
+                await page.keyboard.press('Tab');
+                assert.ok(await links.nth(i).evaluate(a => document.activeElement === a));
+            }
         }
         for (const width of [320, 360, 390, 600, 768, 920, 1024, 1280, 1440]) {
             await page.setViewportSize({ width, height: 900 });

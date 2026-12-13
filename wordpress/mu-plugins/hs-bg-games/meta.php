@@ -468,7 +468,7 @@ final class HS_BG_Games_Meta {
 
 	/** Links to the strategy and hero guides and the timewarp tier list of the site. */
 	private static function guides(): string {
-		$links = array();
+		$links = array( '<a href="' . esc_url( home_url( '/battleground/strategies/' ) ) . '">тир-лист сборок Полей сражений</a>' );
 		foreach ( array(
 			'gajdy-po-strategijam-polej-srazhenij' => 'гайды по стратегиям',
 			'gajdy-geroi-polej-srazhenij'          => 'гайды по героям',
@@ -481,12 +481,9 @@ final class HS_BG_Games_Meta {
 		if ( class_exists( 'HS_BG_Timewarp_Page' ) && ! HS_BG_Timewarp_Page::disabled() ) {
 			$links[] = '<a href="' . esc_url( HS_BG_Timewarp_Page::url() ) . '">тир-лист хрономальных карт</a>';
 		}
-		if ( array() === $links ) {
-			return '';
-		}
 		$last = array_pop( $links );
 		$list = array() === $links ? $last : implode( ', ', $links ) . ' и ' . $last;
-		return '<p class="hs-bgg-builds__guides">Как играть эти сборки и героев, разбираем в разделах ' . $list . '.</p>';
+		return '<p class="hs-bgg-builds__guides">Для следующей партии пригодятся ' . $list . '.</p>';
 	}
 
 	/**

@@ -46,6 +46,7 @@ foreach ( $optimizers as $hook ) {
     }
 }
 
+function wp_date($format, $time) { return gmdate($format, $time); }
 function home_url($path = '') { return $GLOBALS['host'] . $path; }
 function esc_url($url) { return htmlspecialchars($url, ENT_QUOTES); }
 function expect_strategy($condition, $why) { if (!$condition) throw new RuntimeException($why); }
@@ -76,7 +77,12 @@ foreach (array_merge([''], array_keys($rows)) as $slug) {
     HS_BG_Strategies::prepare();
     $title = $GLOBALS['filters']['indexpilot_title']();
     $desc = $GLOBALS['filters']['indexpilot_description']();
-    expect_strategy(str_contains($title, $slug ? $rows[$slug]['title'] : 'сборки') && str_contains($title, 'Поля сражений'), 'Search title: ' . $title);
+    if ($slug) {
+        expect_strategy(str_contains($title, $rows[$slug]['title']) && str_contains($title, 'Поля сражений'), 'Search title: ' . $title);
+    } else {
+        expect_strategy(str_starts_with($title, 'Сборки Полей сражений Hearthstone') && str_contains($title, 'декабрь 2026'), 'Title reflects bundled snapshot');
+        expect_strategy(HS_BG_Strategies_SEO::listing_title(['hs'=>strtotime('2027-01-03 UTC')]) === 'Сборки Полей сражений Hearthstone — тир-лист, январь 2027', 'Use publication month, not request time');
+    }
     expect_strategy(str_contains($desc, $slug ? $rows[$slug]['desc'] : 'Firestone'), 'Missing strategy details');
     $graph = [
         ['@type'=>'WebSite', '@id'=>$primary.'/#website', 'url'=>$primary.'/'],
