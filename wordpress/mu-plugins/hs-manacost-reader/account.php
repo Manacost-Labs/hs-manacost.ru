@@ -69,15 +69,15 @@ function hs_manacost_reader_email_template(): string {
 		. '<label>Имя<input data-name autocomplete="nickname" maxlength="80" required></label>'
 		. '<label>Страна<input data-country autocomplete="country-name" maxlength="80" required></label>'
 		. '</div>'
-		. '<label>Почта<input type="email" name="email" autocomplete="username" maxlength="254" required></label>'
+		. '<label>Почта<input type="email" name="email" autocomplete="email" maxlength="254" required></label>'
 		. '<div class="mc-reader__password"><label>Пароль<input type="password" autocomplete="current-password" maxlength="128" required></label>'
 		. '<button type="button" aria-label="Показать пароль" data-reveal></button></div>'
 		. '<label>Код из письма<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>'
-		. '<input type="hidden" name="intent">'
+		. '<small data-consent hidden>Подтверждая вход, вы разрешаете Манакосту получить ID и имя профиля из HearthPulse и сохранять вход до 30 дней. Выйти можно в любой момент.</small>'
 		. '<p role="alert" hidden></p>'
 		. '<button type="submit" class="mc-reader__email">Получить код</button>'
 		. '<button type="button" class="mc-reader__login" data-code-entry hidden>У меня есть код</button>'
-		. '<small>Продолжая, вы принимаете <a href="https://hearthpulse.net/terms/" target="_blank" rel="noopener noreferrer">условия использования</a> и <a href="https://hearthpulse.net/privacy/" target="_blank" rel="noopener noreferrer">политику конфиденциальности</a>.</small>'
+		. '<small data-terms>Продолжая, вы принимаете <a href="https://hearthpulse.net/terms/" target="_blank" rel="noopener noreferrer">условия использования</a> и <a href="https://hearthpulse.net/privacy/" target="_blank" rel="noopener noreferrer">политику конфиденциальности</a>.</small>'
 		. '<button type="button" class="mc-reader__login" data-methods>Другие способы входа</button>'
 		. '</form></template>';
 }
