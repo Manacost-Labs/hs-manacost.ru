@@ -196,41 +196,7 @@ final class HS_Arena_Class_Tiers_Render {
 		}
 		return '<section class="hs-act-section" id="hs-act-tiers" aria-labelledby="hs-act-tiers-title">'
 			. '<h2 class="hs-act-h2" id="hs-act-tiers-title">Тир-лист классов</h2>'
-			. '<p class="hs-act-lead">Тир — по проценту побед за последние сутки. Под каждым классом — доля забегов на 7+ побед, частота выбора и линия процента побед по дням.</p>'
-			. self::leaders( $classes )
 			. '<ol class="hs-act-tiers">' . $rows . '</ol></section>';
-	}
-
-	/**
-	 * Single leaders by two different measures. Never break ties using the display order.
-	 *
-	 * @param array<string, list<float>> $classes Daily class rows.
-	 */
-	private static function leaders( array $classes ): string {
-		$minimum  = HS_Arena_Class_Tiers_Data::FEW_DRAFTS;
-		$eligible = array_filter( $classes, static fn( array $row ): bool => $row[3] >= $minimum );
-		if ( count( $eligible ) < 2 ) {
-			return '';
-		}
-		$lines = array();
-		foreach ( array(
-			'winrate' => 'По доле выигранных партий',
-			'seven'   => 'По доле забегов с 7+ победами',
-		) as $metric => $label ) {
-			$index = HS_Arena_Class_Tiers_Data::FIGURES[ $metric ];
-			$rates = array_map( static fn( array $row ): float => round( $row[ $index ], 1 ), $eligible );
-			$best  = max( $rates );
-			$keys  = array_keys( $rates, $best, true );
-			if ( 1 === count( $keys ) && $best > 0 ) {
-				$key     = $keys[0];
-				$lines[] = $label . ' лидирует ' . HS_Arena_Class_Tiers_Data::name( $key ) . ' — ' . HS_Arena_Class_Tiers_Format::percent( $best )
-					. ' (забегов — ' . HS_Arena_Class_Tiers_Format::number( $eligible[ $key ][3] ) . ').';
-			}
-		}
-		if ( array() === $lines ) {
-			return '';
-		}
-		return '<p class="hs-act-lead">' . esc_html( implode( ' ', $lines ) . ' Сравниваем классы с выборкой от ' . $minimum . ' забегов за сутки. При близких результатах порядок может измениться.' ) . '</p>';
 	}
 
 	/**
