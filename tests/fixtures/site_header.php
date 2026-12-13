@@ -148,6 +148,11 @@ check( str_contains( $render( '/battleground/strategies/?source=fs' ), 'hs-hdr__
 check( ! str_contains( $render( '/' ), 'is-current' ), 'Nothing is current on the home page' );
 check( str_contains( $render( '/category/gajdy-hearthstone/mage-hearthstone/' ), 'hs-hdr__section is-current" data-hs-section="guides"' ), 'A class guide belongs to «Гайды»' );
 
+foreach ( array( 'hs-hdr-dd-arena', 'hs-hdr-lv-arena' ) as $menu ) {
+	check( 1 === $xp->query( '//*[@id="' . $menu . '"]//a[@href="https://hs-manacost.ru/arena/"][contains(., "Обзор Арены")]' )->length, 'Arena hub in ' . $menu );
+}
+check( str_contains( $render( '/arena/' ), 'hs-hdr__section is-current" data-hs-section="arena"' ), 'Arena hub belongs to Arena' );
+
 // Cards: BG has its newest article, «Арена» none (no fresh article and no tool), escaped title, lazy picture.
 $bg = $dom->getElementById( 'hs-hdr-dd-bg' );
 check( str_contains( $dom->saveHTML( $bg ), 'Свежий разбор' ) && str_contains( $dom->saveHTML( $bg ), 'https://hs-manacost.ru/p501/' ), 'BG dropdown shows its newest article' );

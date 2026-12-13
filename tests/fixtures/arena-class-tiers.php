@@ -76,6 +76,7 @@ function get_category_by_slug($slug) { return $GLOBALS['categories'][$slug] ?? f
 function get_category_link($term) { return 'https://hs-manacost.ru/category/gajdy-hearthstone/' . $term->slug . '/'; }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_unslash($value) { return $value; }
+function wp_json_file_decode($path) { return json_decode(file_get_contents($path)); }
 function wp_json_encode($data, $flags = 0) { return json_encode($data, $flags); }
 function rocket_clean_files($urls) { $GLOBALS['purged'][] = $urls; }
 /** Link-only posts double: ids in $GLOBALS['link_only'] are hidden from listings. */
@@ -404,6 +405,7 @@ check(str_contains($change, '<span style="left:0">' . "\u{2212}" . '3</span>') &
 check(!isset($by_class['warrior']) && !isset($by_class['paladin']), 'Only classes of the newest day with an earlier day are charted');
 check(!str_contains($html, 'HSReplay показывает только последние 24 часа'), 'No source note in the section');
 check(!str_contains($html, 'Как считаем') && !str_contains($html, 'hs-act-terms'), 'No method section (owner decision, 2026-12-06)');
+check(str_contains($html, '<a href="https://hs-manacost.ru/arena/">Обзор Арены</a>'), 'Hub discoverable from the tier list');
 check(str_contains($html, '<a href="https://hs-manacost.ru/arena/legendary-groups/">Легендарные группы на Арене</a>') && str_contains($html, '>Гайды по Арене</a>'), 'Links to the other Arena pages');
 
 // Patch inside the shown days.
@@ -468,6 +470,32 @@ check(substr_count(HS_Arena_Class_Tiers_Seo::social_head($head), 'Тир-лис�
 $GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION]['classes'] = [];
 check(HS_Arena_Class_Tiers_Seo::robots(['index' => true]) === ['noindex' => true, 'follow' => true], 'Empty page is not indexed');
 check(HS_Arena_Class_Tiers_Seo::aioseo_robots(['noindex' => '']) === ['noindex' => 'noindex', 'nofollow' => ''], 'Same for AIOSEO');
+
+// The Arena hub shares routing and the local snapshot, never the tier list's canonical.
+$_SERVER['REQUEST_URI'] = '/arena/?utm_source=test';
+$wp_query->vars = HS_Arena_Class_Tiers_Page::request(['attachment' => 'arena']);
+check($wp_query->vars === ['hs_arena_class_tiers' => 2], 'Hub replaces the guessed attachment');
+check(HS_Arena_Class_Tiers_Seo::robots(['index' => true]) === ['noindex' => true, 'follow' => true], 'Empty hub is not indexed');
+HS_Arena_Class_Tiers_Page::prepare();
+check(str_contains(HS_Arena_Class_Tiers_Page::body(), '/arena-decks/'), 'Decks remain accessible without stats');
+$GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION] = $kept;
+HS_Arena_Class_Tiers_Page::prepare();
+$hub = HS_Arena_Class_Tiers_Page::body();
+check(substr_count($hub, '<h1') === 1 && str_contains($hub, 'Арена Hearthstone'), 'One hub title');
+check(substr_count($hub, 'data-rank=') === 11 && str_contains($hub, '53,1%'), 'All ranks from the stored reading');
+check(str_contains($hub, 'arena_class=deathknight') && $GLOBALS['calls'] === [], 'Filtered decks and no calls on render');
+check(substr_count($hub, 'class="ah-advice"') === 11 && str_contains($hub, 'Как читать статистику Арены'), 'Every class has its own advice and a reading guide');
+check(str_contains($hub, 'data-library') && str_contains($hub, 'c65e5be83d4e969125debc7834582a5a'), 'Local annotated decks available without a feed request');
+check(substr_count($hub, 'data-stat=') === 11 && str_contains($hub, 'За сутки'), 'Daily table covers every class');
+check(str_contains($hub, 'Сравнить классы') && !str_contains($hub, 'data-deck='), 'Compare available without the optional deck feed');
+check(HS_Arena_Class_Tiers_Seo::canonical('x') === home_url('/arena/') && str_starts_with(HS_Arena_Class_Tiers_Seo::title('x'), 'Арена Hearthstone'), 'Independent hub SEO');
+check(HS_Arena_Class_Tiers_Page::url() === home_url('/arena/class-tier-list/'), 'Tier permalink stays stable');
+HS_Arena_Class_Tiers_Page::purge();
+check(in_array(home_url('/arena/'), $GLOBALS['purged'][0], true) && in_array('https://hs-manacost.com/arena/', $GLOBALS['purged'][0], true), 'Tier refresh purges both hub hosts');
+$_SERVER['REQUEST_URI'] = '/arena/page/2/';
+check(HS_Arena_Class_Tiers_Page::request(['paged' => 2]) === ['paged' => 2], 'Nested paths untouched');
+$_SERVER['REQUEST_URI'] = '/arena/class-tier-list/';
+$wp_query->vars = ['hs_arena_class_tiers' => 1];
 
 // ---------- Switch ----------
 $GLOBALS['options'][HS_Arena_Class_Tiers_Page::DISABLE_OPTION] = 1;

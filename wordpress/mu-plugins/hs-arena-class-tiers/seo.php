@@ -96,7 +96,7 @@ final class HS_Arena_Class_Tiers_Seo {
 		$home = home_url( '/' );
 		foreach ( (array) $graph->nodes() as $node ) {
 			if ( is_array( $node ) && ( $node['url'] ?? '' ) === $home && str_ends_with( (string) ( $node['@id'] ?? '' ), '#webpage' ) ) {
-				$node['url'] = HS_Arena_Class_Tiers_Page::url();
+				$node['url'] = HS_Arena_Class_Tiers_Page::current_url();
 				$graph->add( $node );
 			}
 		}
@@ -109,7 +109,10 @@ final class HS_Arena_Class_Tiers_Seo {
 	 * @return mixed
 	 */
 	public static function title( $title ) {
-		return HS_Arena_Class_Tiers_Page::current() ? self::TITLE : $title;
+		if ( ! HS_Arena_Class_Tiers_Page::current() ) {
+			return $title;
+		}
+		return HS_Arena_Class_Tiers_Page::hub() ? 'Арена Hearthstone — рейтинг классов и колоды на 12 побед | Манакост' : self::TITLE;
 	}
 
 	/**
@@ -119,7 +122,7 @@ final class HS_Arena_Class_Tiers_Seo {
 	 * @return mixed
 	 */
 	public static function document_title( $title ) {
-		return HS_Arena_Class_Tiers_Page::current() ? esc_html( self::TITLE ) : $title;
+		return HS_Arena_Class_Tiers_Page::current() ? esc_html( self::title( '' ) ) : $title;
 	}
 
 	/**
@@ -165,7 +168,10 @@ final class HS_Arena_Class_Tiers_Seo {
 	 * @return mixed
 	 */
 	public static function description( $description ) {
-		return HS_Arena_Class_Tiers_Page::current() ? self::DESCRIPTION : $description;
+		if ( ! HS_Arena_Class_Tiers_Page::current() ) {
+			return $description;
+		}
+		return HS_Arena_Class_Tiers_Page::hub() ? 'Сравните классы Арены Hearthstone по проценту побед и доле забегов на 7+ побед. Посмотрите легендарные группы и колоды на 12 побед.' : self::DESCRIPTION;
 	}
 
 	/**
@@ -175,7 +181,7 @@ final class HS_Arena_Class_Tiers_Seo {
 	 * @return mixed
 	 */
 	public static function canonical( $url ) {
-		return HS_Arena_Class_Tiers_Page::current() ? HS_Arena_Class_Tiers_Page::url() : $url;
+		return HS_Arena_Class_Tiers_Page::current() ? HS_Arena_Class_Tiers_Page::current_url() : $url;
 	}
 
 	/**
@@ -189,12 +195,12 @@ final class HS_Arena_Class_Tiers_Seo {
 			return $tags;
 		}
 		foreach ( array( 'og:title', 'twitter:title' ) as $key ) {
-			$tags[ $key ] = self::TITLE;
+			$tags[ $key ] = self::title( '' );
 		}
 		foreach ( array( 'og:description', 'twitter:description' ) as $key ) {
-			$tags[ $key ] = self::DESCRIPTION;
+			$tags[ $key ] = self::description( '' );
 		}
-		$tags['og:url']  = HS_Arena_Class_Tiers_Page::url();
+		$tags['og:url']  = HS_Arena_Class_Tiers_Page::current_url();
 		$tags['og:type'] = 'website';
 		return $tags;
 	}

@@ -182,6 +182,245 @@ check(injected.status() === 200 && await page.locator('#hs-arena-class-tiers').c
 await page.goto(`${base}${path}page/2/`);
 check(await page.locator('#hs-arena-class-tiers').count() === 0, 'Deeper paths are not the page');
 
+const hub = page.locator('#mc-arena');
+const hubResponse = await page.goto(`${base}/arena/`);
+check(hubResponse.status() === 200 && await hub.getByRole('heading', { level: 1, name: 'Арена Hearthstone' }).count() === 1, 'Arena hub');
+check(await hub.locator('[data-rank]').count() === 11 && await hub.getByText("Г'уун", { exact: true }).isVisible(), 'Top class and its legendary group');
+const decks = hub.locator('[data-deck]');
+check(await decks.count() === 3 && (await decks.first().innerText()).includes('Игрок 1 <проба>'), 'Three newest decks for the selected class with escaped names');
+check((await decks.first().getAttribute('href')).endsWith('/deck1.jpg'), 'Full deck image');
+await decks.first().press('Enter');
+const deckViewer = hub.locator('dialog.ah-book[open]');
+await deckViewer.waitFor({ timeout: 5000 });
+await deckViewer.getByText(/Не удалось загрузить колоду/).waitFor({ timeout: 5000 });
+await page.keyboard.press('Escape');
+await deckViewer.waitFor({ state: 'hidden', timeout: 5000 });
+check(await decks.first().evaluate(el => el === document.activeElement), 'Full deck viewer returns focus');
+// Serve a sheet at the original resolution without contacting the external host.
+await page.route('https://api.kolodahs.ru/output/**', route => route.fulfill({
+	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="3200" height="2000"></svg>',
+}));
+await page.route('https://art.hearthstonejson.com/**', route => route.fulfill({
+	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="388"></svg>',
+}));
+check(await hub.locator('.ah-advice').isVisible() && await hub.getByText('Как читать статистику Арены').isVisible(), 'Class advice and help');
+await decks.first().click();
+await deckViewer.getByRole('button', {name:'Оригинал'}).waitFor();
+check(!await deckViewer.getByRole('button', {name:'Карты', exact:true}).count(), 'No guessed mana for an unknown sheet');
+await page.keyboard.press('Escape');
+check(!await hub.locator('.ah-title .ah-controls').isVisible(), 'Title row matches the overview design on desktop');
+check(await hub.locator('.ah-groups .ah-bar').getByRole('button', { name: 'Найти карту' }).isVisible(), 'Card search sits in the group section');
+check(await hub.locator('[data-group] footer').getByRole('button', { name: /Сравнить/ }).count() > 0, 'Group comparison shares the figures row');
+check(await hub.locator('[data-stat] td').evaluateAll(cells => cells.every(cell =>
+	!/^[+−]/.test(cell.textContent) || cell.className === (cell.textContent.startsWith('+') ? 'ah-up' : 'ah-down'))), 'Daily change is coloured by direction');
+await hub.locator('.ah-runs .ah-bar a').click();
+const builder = hub.getByRole('link', {name:'Конструктор колод · нужен вход'});
+check(await builder.getAttribute('href') === 'https://kolodahs.manacost.app/construct/index' && await builder.getAttribute('rel') === 'noopener noreferrer', 'Existing deck builder opens without passing run or reader data');
+const books = hub.locator('.ah-run-list');
+check(await books.locator('.ah-mini').count() === 3, 'Class filter includes all three annotated runs');
+check((await books.locator('.ah-mini').first().innerText()).replace(/\s+/g, ' ').trim() === '0 1 2 3 4 5 6 7+', 'Mana curve columns are labelled');
+await hub.getByLabel('Класс колоды').selectOption('all');
+check(await books.locator('.ah-mini').count() === 33, 'Annotated deck collection');
+await hub.getByLabel('Класс колоды').selectOption('warrior');
+const choice = books.locator('button').first();
+await choice.press('Enter');
+const book = hub.locator('dialog.ah-book[open]').last();
+const grid = book.locator('.ah-deck-grid button');
+await grid.first().waitFor({timeout:5000});
+check(await grid.count() === 23 && (await book.innerText()).includes('Карт 30'), '30 copies from 23 slots');
+await book.getByRole('button', {name:/7\+ маны/}).click();
+check(await grid.count() === 1 && (await book.innerText()).includes('Карт 2'), '7+ includes multiple copies');
+await book.getByRole('button', {name:'Все карты'}).click();
+await grid.first().press('Enter');
+await page.keyboard.press('ArrowRight');
+check((await hub.locator('.ah-zoom').innerText()).includes('2 из 23'), 'Move within the enlarged deck');
+await page.keyboard.press('Escape');
+await book.getByRole('button', {name:'Редрафт'}).click();
+check(await book.locator('.ah-redraft .ah-excerpt').count() === 2, 'Both redraft panels');
+await book.getByRole('button', {name:'Оригинал'}).click();
+check(await book.locator('img').isVisible(), 'Original deck still available');
+await page.keyboard.press('Escape');
+check(await choice.evaluate(el => el === document.activeElement), 'Return to filtered catalog');
+await page.keyboard.press('Escape');
+const hoverCard = hub.locator('.hs-alg-tile').first();
+await hoverCard.hover();
+await hub.locator('.ah-peek').waitFor({timeout:5000});
+check((await hub.locator('.ah-peek').getAttribute('src')).endsWith('/256x/RLK_066.png'), 'Hover shows the actual Russian card');
+await page.keyboard.press('Escape');
+check(!await hub.locator('.ah-peek').isVisible(), 'Escape hides preview');
+await page.keyboard.press('/');
+const groupList = hub.locator('.ah-browser[open]').first();
+await groupList.getByRole('searchbox').fill('кровь вампира');
+await groupList.getByLabel('Класс группы').selectOption('deathknight');
+await groupList.getByLabel('Сортировка групп').selectOption('0');
+await groupList.locator('.ah-matches button').first().click();
+const details = hub.locator('.ah-browser[open]').last();
+check((await details.innerText()).includes('похищает 6 ед.') && await details.locator('.hs-alg-tile').count() === 3, 'Full group with card text and tiles');
+await page.keyboard.press('Escape');
+check(await groupList.getByRole('searchbox').inputValue() === 'кровь вампира', 'Search preserved after details');
+await page.keyboard.press('Escape');
+check(await hub.locator('[data-stat]').count() === 11, 'Class change table');
+check(await hub.getByText('Обзор Арены publish').count() === 1 && await hub.getByText('Обзор Арены draft').count() === 0, 'Only published guides');
+const compare = hub.getByRole('button', { name: 'Сравнить классы' });
+await compare.press('Enter');
+const dialog = hub.getByRole('dialog');
+for (const name of ['Маг', 'Охотник', 'Воин']) await dialog.getByRole('checkbox', { name, exact: true }).check();
+check(await dialog.getByRole('checkbox', { name: 'Шаман' }).isDisabled(), 'Comparison limit');
+check(await dialog.getByRole('link').count() === 3 && (await dialog.getByRole('link').first().innerText()).includes('Охотник'), 'Results ordered by win rate');
+await dialog.getByRole('button', {name: 'Сбросить'}).click();
+check(await dialog.locator(':checked').count() === 0 && await dialog.locator(':disabled').count() === 0, 'Comparison reset');
+await page.keyboard.press('Escape');
+check(await compare.evaluate(el => el === document.activeElement), 'Comparison returns keyboard focus');
+const panel = hub.locator('.hs-alg-group__panel').first();
+check(await panel.locator('.hs-alg-group__label').textContent() === 'Карты в группе', 'Shared legendary group panel');
+const costs = await panel.locator('.hs-alg-tile__cost').evaluateAll(nodes => nodes.map(node =>
+	[node.textContent, getComputedStyle(node).backgroundColor, node.offsetWidth].join('/')
+));
+check(costs.join('|') === '2/rgb(31, 95, 168)/32|2/rgb(31, 95, 168)/32|4/rgb(117, 54, 168)/32', 'Rarity and mana match the legendary group tiles');
+check((await panel.locator('.hs-alg-tile__name').allTextContents()).join('|') === 'Гематург|Кровь вампира|Кровавое отродье', 'Included cards in cost order');
+check(await panel.locator('a[data-hs-lightbox] img[src*="/tiles/"]').count() === 3, 'Card art and full renders are linked');
+await hub.getByRole('link', { name: /Охотник на демонов/ }).first().press('Enter');
+await hub.getByRole('heading', { name: 'Охотник на демонов' }).waitFor({ timeout: 5000 });
+check(await hub.getByRole('heading', { name: 'Охотник на демонов' }).isVisible(), 'Keyboard changes class');
+check((await hub.getByRole('link', { name: 'Все группы' }).getAttribute('href')).endsWith('#class=demon-hunter'), 'Legendary slug');
+check((await hub.locator('.ah-runs .ah-bar a').getAttribute('href')).endsWith('?arena_class=demonhunter'), 'Deck slug');
+check(await hub.locator('.ah-runs').getByText('Свежих колод этого класса пока нет.').isVisible(), 'Empty deck selection explains itself');
+check(await decks.count() === 0, 'No decks from other classes in an empty selection');
+check(!await hub.getByText("Г'уун", { exact: true }).count(), 'Other class groups removed');
+await page.goBack();
+await hub.getByText("Г'уун", { exact: true }).waitFor({ timeout: 5000 });
+check(await hub.getByText("Г'уун", { exact: true }).isVisible(), 'Back restores the previous groups');
+await hub.getByLabel('Сортировка классов').selectOption('seven');
+check(await hub.locator('[data-rank]').first().getAttribute('data-rank') === 'hunter', 'Ranks sorted by seven wins');
+await hub.getByRole('link', { name: 'Все классы', exact: true }).click();
+await hub.getByRole('heading', { name: 'Все классы' }).waitFor({ timeout: 5000 });
+check(await decks.count() === 3 && (await decks.first().innerText()).includes('Игрок 0'), 'All classes include the most recent deck');
+check(await hub.locator('article').count() === 4, 'Four groups across all classes');
+for (const width of [320, 390, 600, 768, 960, 1024, 1440]) {
+	await page.setViewportSize({ width, height: 900 });
+	check(await overflow(page) <= 0, `Hub fits ${width}px`);
+	await hub.screenshot({ path: `${shots}/hub-${width}.png` });
+}
+
+// Draft choices are local to the class, even when starting from the combined overview.
+const draft = hub.locator('.ah-draft');
+const draftButton = name => hub.getByRole('button', { name, exact: true });
+const search = dialog.getByRole('searchbox');
+await draftButton('Мой драфт').press('Enter');
+await dialog.getByRole('button', { name: 'Рыцарь смерти' }).click();
+await draftButton('Добавить группу').press('Enter');
+await search.fill('несуществующая карта');
+check(await dialog.getByText('Ничего не найдено').isVisible(), 'Empty draft search');
+await search.fill('КРОВЬ вампира');
+await dialog.getByRole('button', { name: /Г.уун/ }).press('Enter');
+check((await draft.locator('.hs-alg-tile__cost').allTextContents()).join() === '2,2,4', 'Draft reuses the group tiles');
+await draftButton('Добавить группу').click();
+check(!await dialog.getByRole('button', { name: /Г.уун/ }).count(), 'No duplicate picks');
+await search.fill('ктун');
+await dialog.getByRole('button', { name: /Око Империи/ }).click();
+check((await draft.innerText()).includes('5,0 п. п.') && !await draftButton('Добавить группу').count(), 'Class-specific gap and exhausted choices');
+await draftButton('К обзору').click();
+await hub.locator('[data-rank="paladin"]').click();
+await hub.getByRole('heading', { name: 'Паладин', exact: true }).waitFor();
+await hub.locator('.ah-lower a[href="#arena-help"]').click();
+await page.waitForTimeout(200);
+check(await hub.getByRole('heading', { name: 'Паладин', exact: true }).isVisible() && await hub.locator('[data-rank="paladin"][aria-current]').count() === 1, 'In-page help link keeps the selected class');
+const anchored = await context.newPage();
+await anchored.goto(page.url().replace(/#.*$/, '') + '#arena-help');
+await anchored.locator('#mc-arena [data-rank][aria-current]').first().waitFor({ timeout: 5000 });
+check(await anchored.locator('#mc-arena .ah-controls select').inputValue() === await anchored.locator('#mc-arena [data-rank][aria-current]').getAttribute('data-rank'), 'Opening at an in-page anchor keeps the picker on the shown class');
+await anchored.close();
+await hub.locator('[data-group]').first().getByRole('button', {name: /Сравнить/}).click();
+check(await draft.locator('article').count() === 1, 'Independent draft from overview');
+await draftButton('Добавить группу').click();
+await dialog.getByRole('button', {name: /Финли/}).click();
+await draft.getByRole('button', {name: /Заменить/}).first().click();
+await dialog.getByRole('button', {name: /Око Империи/}).click();
+check(!await draft.getByRole('heading', {name: 'Радж'}).count(), 'Replace a pick in place');
+await draftButton('Добавить группу').click();
+await dialog.getByRole('button', {name: /Радж/}).click();
+check(await draft.locator('article').count() === 3 && !await draftButton('Добавить группу').count(), 'Three choices');
+for (const width of [320, 390, 600, 768, 960, 1024, 1440]) {
+	await page.setViewportSize({ width, height: 900 });
+	check(await overflow(page) <= 0, 'Draft fits ' + width);
+}
+await draft.getByRole('button', {name: /Убрать.*Финли/}).click();
+check(await draft.locator('article').count() === 2, 'Remove one choice');
+await draftButton('Сбросить').click();
+check(!await draft.locator('article').count(), 'Clear draft');
+await hub.locator('[data-rank="deathknight"]').click();
+await draftButton('Мой драфт').click();
+check(await draft.locator('article').count() === 2, 'Class change preserved previous choices');
+await draftButton('К обзору').click();
+
+await hub.locator('[data-rank="warrior"]').click();
+await hub.getByRole('heading', { name: 'Воин', exact: true }).waitFor();
+check(!await hub.getByRole('heading', {name: /Оплот/}).count(), 'Overview excludes fifth group');
+await draftButton('Мой драфт').click();
+for (const name of [/Радж/, /Око Империи/]) {
+	await draftButton('Добавить группу').click();
+	await dialog.getByRole('button', { name }).click();
+}
+check((await draft.innerText()).includes('одинаковая доля побед'), 'Tied leaders');
+await draftButton('Добавить группу').click();
+await dialog.getByRole('button', {name: /Оплот/}).click();
+check((await draft.innerText()).includes('0,0%') && !await draftButton('Добавить группу').count(), 'Fifth group and zero win rate');
+await draftButton('К обзору').click();
+await hub.getByRole('button', {name: /Сравнить Малыш/}).click();
+await dialog.getByRole('button', {name: /Оплот/}).click();
+check(await draft.locator('article').count() === 3 && (await draft.innerText()).includes('нет данных о победах'), 'Explicit replacement, missing win rate prevents ranking');
+
+const hubTouch = await browser.newContext({ viewport: { width: 390, height: 720 }, hasTouch: true, isMobile: true });
+await hubTouch.route(url => !url.href.startsWith(base), route => route.abort());
+const hubPhone = await hubTouch.newPage();
+await hubPhone.goto(`${base}/arena/`);
+await hubPhone.locator('#mc-arena [data-rank="demonhunter"]').tap();
+const selected = hubPhone.getByRole('heading', { name: 'Охотник на демонов' });
+await selected.waitFor({ timeout: 5000 });
+const profileBox = await selected.boundingBox();
+check(profileBox.y >= 0 && profileBox.y + profileBox.height < 720, 'Tap in ranking brings class profile into view');
+await hubPhone.getByRole('button', { name: 'Сравнить классы' }).tap();
+const mobileDialog = hubPhone.getByRole('dialog');
+await mobileDialog.getByRole('checkbox', { name: 'Маг', exact: true }).tap();
+await mobileDialog.getByRole('link').tap();
+await hubPhone.getByRole('heading', { name: 'Маг', exact: true }).waitFor({ timeout: 5000 });
+check(!await mobileDialog.isVisible() && await hubPhone.locator('[data-deck]').count() === 1, 'Choosing a comparison result updates the profile and filters out unfinished runs');
+await hubPhone.getByRole('button', { name: 'Мой драфт' }).tap();
+const addGroup = hubPhone.getByRole('button', { name: 'Добавить группу' });
+await addGroup.tap();
+await mobileDialog.getByRole('searchbox').fill('ктун');
+await hubPhone.keyboard.press('Escape');
+check(await addGroup.evaluate(el => el === document.activeElement), 'Draft search returns focus');
+await hubPhone.locator('#mc-arena .ah-runs .ah-bar a').tap();
+check(await hubPhone.locator('.ah-book[open]').evaluate(el => el.scrollWidth <= el.clientWidth), 'Deck catalog fits mobile');
+await hubPhone.keyboard.press('Escape');
+await hubPhone.getByRole('button', {name: 'Найти карту'}).tap();
+await mobileDialog.getByRole('searchbox').fill('Гуун');
+await mobileDialog.locator('.ah-matches button').first().tap();
+await hubPhone.getByRole('button', {name:'Сравнить в драфте'}).tap();
+// The fixture offers this group to two classes. Pick one without losing the group.
+await mobileDialog.getByRole('button', { name: 'Рыцарь смерти' }).tap();
+await hubPhone.getByRole('heading', {name:'Рыцарь смерти'}).waitFor({timeout:5000});
+check(await hubPhone.locator('.ah-draft article').count() === 1, 'Transfer from group detail into the eligible class draft');
+await hubTouch.close();
+
+const plain = await browser.newContext({ javaScriptEnabled: false });
+await plain.route(url => !url.href.startsWith(base), route => route.abort());
+const fallback = await plain.newPage();
+await fallback.goto(`${base}/arena/`);
+check(await fallback.locator('#mc-arena select:visible').count() === 0, 'No inert selectors without scripts');
+check((await fallback.locator('[data-rank="mage"]').getAttribute('href')).endsWith('?arena_class=mage'), 'Ranks open decks without scripts');
+check(!await fallback.getByText('Мой драфт').count(), 'No inert draft buttons');
+await plain.close();
+
+await hub.locator('[data-rank="deathknight"]').click();
+await hub.getByRole('heading', { name: 'Рыцарь смерти' }).waitFor({ timeout: 5000 });
+await page.evaluate(() => { document.documentElement.dataset.hsTheme = 'dark'; document.body.style.zoom = '2'; });
+check(await overflow(page) <= 0, 'Hub fits at 200% zoom');
+await draftButton('Мой драфт').click();
+check(await overflow(page) <= 0 && await draft.locator('article').count() === 2, 'Dark draft at 200% zoom');
+await hub.screenshot({ path: `${shots}/hub-dark-zoom.png` });
+
 check(report.external.filter(url => url.includes('kolodahearthstone') || url.includes('hsreplay')).length === 0, 'The browser never calls the Data API or HSReplay');
 check(report.errors.length === 0, 'No page errors: ' + report.errors.join('; '));
 writeFileSync('.artifacts/arena-class-tiers/report.json', JSON.stringify(report, null, 2));
