@@ -50,7 +50,13 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
     const top = await headingTop();
     await open('Регистрация по почте');
     assert.ok(Math.abs((await headingTop()) - top) < 1, 'keep the heading in place when switching modes');
-    assert.equal(await guest.locator('form').evaluate(n => getComputedStyle(n).animationName !== 'none'), width !== 320);
+    const animated = await guest.locator('form').evaluate(async form => {
+      const enabled = getComputedStyle(form).animationName !== 'none';
+      // A subpixel translation can round a 44px control down during the entrance.
+      await Promise.all(form.getAnimations().map(animation => animation.finished));
+      return enabled;
+    });
+    assert.equal(animated, width !== 320);
     if (width === 390) {
       await password.fill(secret);
       await page.keyboard.press('Tab');
