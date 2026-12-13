@@ -8,6 +8,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/hs-manacost-site-header/class-posts.php';
 require_once __DIR__ . '/hs-manacost-site-header/class-render.php';
 
 /**

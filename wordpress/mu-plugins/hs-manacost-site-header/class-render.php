@@ -11,9 +11,6 @@ defined( 'ABSPATH' ) || exit;
 /** Builds the header HTML. Everything visible is escaped here; the tree holds plain text and site paths. */
 final class HS_Manacost_Site_Header_Render {
 
-	/** A «fresh» article for a dropdown card is at most this old; older means the card shows its tool instead. */
-	private const FRESH_DAYS = 30;
-
 	/** Picture sizes of hs-manacost-nav-menu/tiles/ (width, height). */
 	private const TILE_SIZE = array( 480, 210 );
 
@@ -169,7 +166,7 @@ final class HS_Manacost_Site_Header_Render {
 	 * @param string               $here   Request path.
 	 */
 	private static function item( array $item, string $layout, string $here ): string {
-		$url   = 'bg-meta' === ( $item['dynamic'] ?? '' ) ? self::bg_meta_url( (string) $item['url'] ) : (string) ( $item['url'] ?? '' );
+		$url   = 'bg-meta' === ( $item['dynamic'] ?? '' ) ? HS_Manacost_Site_Header_Posts::bg_meta_url( (string) $item['url'] ) : (string) ( $item['url'] ?? '' );
 		$text  = '<span class="hs-hdr__text">' . esc_html( (string) ( $item['label'] ?? '' ) ) . '</span>' . self::badge( $item );
 		$class = 'hs-hdr__link' . ( empty( $item['vip'] ) ? '' : ' hs-hdr__link--vip' );
 		if ( 'tiles' === $layout ) {
@@ -267,11 +264,11 @@ final class HS_Manacost_Site_Header_Render {
 			return '';
 		}
 		$options = array();
-		foreach ( self::latest_posts( (array) ( $card['categories'] ?? array() ), 2 ) as $post ) {
+		foreach ( HS_Manacost_Site_Header_Posts::latest( (array) ( $card['categories'] ?? array() ), 2 ) as $post ) {
 			// Opening tag and the rest: all but the first get `hidden` in between.
 			$options[] = array(
 				'<a class="hs-hdr__card" href="' . esc_url( (string) get_permalink( $post ) ) . '"',
-				'><span class="hs-hdr__card-media">' . self::picture( (int) get_post_thumbnail_id( $post ) ) . '</span>'
+				'><span class="hs-hdr__card-media">' . HS_Manacost_Site_Header_Posts::picture( (int) get_post_thumbnail_id( $post ) ) . '</span>'
 				. '<span class="hs-hdr__card-title">' . esc_html( wp_strip_all_tags( get_the_title( $post ) ) ) . '</span></a>',
 			);
 		}
@@ -495,90 +492,5 @@ final class HS_Manacost_Site_Header_Render {
 		$versions[ $file ] = $versions[ $file ] ?? (string) hash_file( 'crc32b', $file );
 		$src               = plugin_dir_url( dirname( __DIR__ ) . '/hs-manacost-site-header.php' ) . 'hs-manacost-nav-menu/tiles/' . $name . '.webp?ver=' . $versions[ $file ];
 		return '<span class="hs-hdr__tile-art" aria-hidden="true"><img src="' . esc_url( $src ) . '" width="' . self::TILE_SIZE[0] . '" height="' . self::TILE_SIZE[1] . '" alt="" loading="lazy" decoding="async"></span>';
-	}
-
-	/**
-	 * Newest public articles in the categories (by slug, with subcategories) that are fresh.
-	 *
-	 * @param array<int, string> $slugs Category slugs.
-	 * @param int                $count How many.
-	 * @return array<int, WP_Post>
-	 */
-	private static function latest_posts( array $slugs, int $count ): array {
-		if ( ! $slugs ) {
-			return array();
-		}
-		$posts = get_posts(
-			array(
-				'post_type'      => 'post',
-				'post_status'    => 'publish',
-				'has_password'   => false,
-				'posts_per_page' => $count,
-				'orderby'        => 'date',
-				'order'          => 'DESC',
-				// A whole day, not «now», so the query (and its object-cache key) stays the same all day.
-				'date_query'     => array( array( 'after' => gmdate( 'Y-m-d', time() - self::FRESH_DAYS * DAY_IN_SECONDS ) ) ),
-				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- one row by date, cached by core.
-				'tax_query'      => array(
-					array(
-						'taxonomy'         => 'category',
-						'field'            => 'slug',
-						'terms'            => array_map( 'strval', $slugs ),
-						'include_children' => true,
-					),
-				),
-			)
-		);
-		return array_values( $posts );
-	}
-
-	/**
-	 * Newest Battlegrounds meta report (in both «Мета-отчёт недели» and «Поля сражений»), or the fallback.
-	 *
-	 * @param string $fallback Site path when there is none.
-	 */
-	private static function bg_meta_url( string $fallback ): string {
-		$posts = get_posts(
-			array(
-				'post_type'      => 'post',
-				'post_status'    => 'publish',
-				'has_password'   => false,
-				'posts_per_page' => 1,
-				'orderby'        => 'date',
-				'order'          => 'DESC',
-				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- one row by date, cached by core.
-				'tax_query'      => array(
-					'relation' => 'AND',
-					array(
-						'taxonomy' => 'category',
-						'field'    => 'slug',
-						'terms'    => array( 'meta-game' ),
-					),
-					array(
-						'taxonomy' => 'category',
-						'field'    => 'slug',
-						'terms'    => array( 'polya-srazhenij' ),
-					),
-				),
-			)
-		);
-		$post  = $posts[0] ?? null;
-		return $post instanceof WP_Post ? (string) get_permalink( $post ) : $fallback;
-	}
-
-	/**
-	 * Card picture: the 300px thumbnail and the 533px crop for sharp screens, lazy.
-	 *
-	 * @param int $image Attachment id.
-	 */
-	private static function picture( int $image ): string {
-		$small = $image ? wp_get_attachment_image_src( $image, 'medium' ) : false;
-		// A missing size falls back to the original, which can be several megabytes.
-		if ( ! $small || ( empty( $small[3] ) && $small[1] > 600 ) ) {
-			return '';
-		}
-		$large  = wp_get_attachment_image_src( $image, 'td_533x261' );
-		$srcset = $large && ! empty( $large[3] ) ? ' srcset="' . esc_url( $small[0] ) . ' ' . (int) $small[1] . 'w, ' . esc_url( $large[0] ) . ' ' . (int) $large[1] . 'w" sizes="320px"' : '';
-		return '<img src="' . esc_url( $small[0] ) . '"' . $srcset . ' width="' . (int) $small[1] . '" height="' . (int) $small[2] . '" alt="" loading="lazy" decoding="async">';
 	}
 }

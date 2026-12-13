@@ -3128,7 +3128,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header.php",
-        "line": 62
+        "line": 63
       },
       {
         "name": "hs_roles_pruned_backup",
@@ -4199,7 +4199,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header/class-render.php",
-        "line": 443
+        "line": 440
       },
       {
         "name": "td_011",
