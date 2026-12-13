@@ -81,7 +81,7 @@ class HS_Decks_Manager {
     // Колоды без статистики остаются в ленте.
     const FEED_MIN_GAMES = 10;
     /** Смена версии однократно обновляет кэш HTML при изменении разметки или отбора колод. */
-    const FEED_MARKUP_VERSION = '2026-12-12.tag-filter';
+    const FEED_MARKUP_VERSION = '2026-12-12.compact-grid';
     const LIST_VIEW_STORAGE_KEY = 'hs-decks-view';
 
     public function __construct() {
@@ -5629,8 +5629,9 @@ class HS_Decks_Manager {
         return empty($parts) ? '' : ' ' . implode(' ', $parts);
     }
 
-    private function bound_mobile_image_srcset($srcset) {
-        if (!wp_is_mobile() || $srcset === '') {
+    private function bound_mobile_image_srcset($srcset, $compact = false) {
+        // The compact grid transient can be populated by either a desktop or a phone.
+        if ((!$compact && !wp_is_mobile()) || $srcset === '') {
             return $srcset;
         }
 
@@ -5666,7 +5667,7 @@ class HS_Decks_Manager {
         if (empty($image['src'])) {
             return '';
         }
-        $image['srcset'] = $this->bound_mobile_image_srcset((string) $image['srcset']);
+        $image['srcset'] = $this->bound_mobile_image_srcset((string) $image['srcset'], !$wide_image);
 
         $default_sizes = $wide_image
             ? '(max-width: 767px) calc(100vw - 28px), 560px'

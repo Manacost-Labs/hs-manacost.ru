@@ -75,7 +75,7 @@ final class HS_Ad_Slots_Partners {
 		$src           = self::picture( $creative );
 		if ( '' !== $src ) {
 			$item['src'] = $src;
-			if ( 'opening' !== $key && is_page( 'hearthstone-top-decks' ) ) {
+			if ( 'opening' !== $key && self::has_mobile_artwork() ) {
 				$webp = self::webp( $creative );
 				if ( '' !== $webp ) {
 					$version      = implode( '-', array( $creative['updated'], $creative['image_id'], filemtime( $webp ), filesize( $webp ) ) );
@@ -84,6 +84,12 @@ final class HS_Ad_Slots_Partners {
 			}
 		}
 		return $item;
+	}
+
+	/** Landing pages with a responsive header slide and the unchanged original fallback. */
+	private static function has_mobile_artwork(): bool {
+		return is_front_page() || is_page( 'hearthstone-top-decks' )
+			|| ( class_exists( 'HS_BG_Games_Page' ) && 1 === HS_BG_Games_Page::current() );
 	}
 
 	/**

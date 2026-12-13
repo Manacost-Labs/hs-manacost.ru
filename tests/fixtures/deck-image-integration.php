@@ -23,6 +23,16 @@ hs_integration_assert(
     $deck_srcset_method->invoke($deck_manager, $deck_srcset) === $deck_srcset,
     'desktop deck candidates changed'
 );
+hs_integration_assert(
+    $deck_srcset_method->invoke($deck_manager, $deck_srcset, true) === $deck_mobile_srcset,
+    'shared grid must stay compact when its transient was filled on desktop'
+);
+foreach (['deck.jpg 1484w, small.jpg 300w', 'deck.jpg 2x, small.jpg 1x'] as $unsuitable) {
+    hs_integration_assert(
+        $deck_srcset_method->invoke($deck_manager, $unsuitable, true) === $unsuitable,
+        'keep the original set when the compact fallback is unsuitable'
+    );
+}
 remove_filter('wp_is_mobile', '__return_false');
 
 add_filter('wp_is_mobile', '__return_true');

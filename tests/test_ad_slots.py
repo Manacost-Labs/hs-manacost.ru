@@ -52,6 +52,11 @@ class AdSlotsTest(unittest.TestCase):
             sidecar.write_bytes(webp)
             first = request("item")
             self.assertRegex(first, rb"^https://hs-manacost[.]ru/site-media/mark/[0-9]+/webp/[?]v=")
+            for route in ("home", "games"):
+                # The fixture creates a new campaign each time with a live timestamp.
+                variant = request(route)
+                self.assertEqual(variant.split(b"?v=")[0], first.split(b"?v=")[0])
+                self.assertEqual(variant.split(b"-")[-3:], first.split(b"-")[-3:])
             self.assertEqual(request("webp"), webp)
             self.assertEqual(request("original"), png)
             newer = image.stat().st_mtime + 60

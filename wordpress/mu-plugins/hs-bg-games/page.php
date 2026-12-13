@@ -71,6 +71,8 @@ final class HS_BG_Games_Page {
 		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'exclude_script' ) );
 		// Card art keeps native lazy loading instead of WP Rocket's data-lazy-src placeholders.
 		add_filter( 'rocket_use_native_lazyload_images', array( self::class, 'native_lazyload' ) );
+		add_filter( 'rocket_buffer', array( self::class, 'drop_band_hints' ), 18 );
+		add_filter( 'rocket_performance_hints_buffer', array( self::class, 'drop_band_hints' ), 18 );
 	}
 
 	/**
@@ -303,13 +305,32 @@ final class HS_BG_Games_Page {
 		return self::$body ?? '';
 	}
 
-	/** Preload of the band art (the LCP image) of a game page or hero landing page. */
+	/** Desktop candidates shared by the preload and the responsive image. */
+	public static function band_set(): string {
+		return self::asset( 'masthead-820.webp' ) . ' 820w, ' . self::asset( 'masthead-1640.webp' ) . ' 1640w';
+	}
+
+	/**
+	 * Discard only automatic hints for this cover. Previously learned srcsets
+	 * can otherwise cause both sizes to be downloaded on the same visit.
+	 *
+	 * @param mixed $html WP Rocket response buffer.
+	 * @return mixed
+	 */
+	public static function drop_band_hints( $html ) {
+		if ( ! is_string( $html ) || self::current() < 1 ) {
+			return $html;
+		}
+
+		return preg_replace( '~<link\b(?=[^>]*\bdata-rocket-preload\b)(?=[^>]*\bas=["\']image["\'])[^>]*/hs-bg-games/assets/masthead-(?:820|1640)\.webp[^>]*>~i', '', $html ) ?? $html;
+	}
+
+	/** Preload the appropriate heading art for the current page. */
 	public static function preload(): void {
 		if ( self::current() < 1 ) {
 			return;
 		}
 		$game = self::current_game();
-		// The feed art is already preloaded by WP Rocket (its LCP image); hero art on game and hero pages is not.
 		if ( null !== $game ) {
 			printf( '<link rel="preload" as="image" href="%s" fetchpriority="high">' . "\n", esc_url( HS_BG_Games_Render::hero_art( $game ) ) );
 			return;
@@ -317,7 +338,12 @@ final class HS_BG_Games_Page {
 		$landing = HS_BG_Games_Seo::landing();
 		if ( null !== $landing && 'hero' === $landing['kind'] ) {
 			printf( '<link rel="preload" as="image" href="%s" fetchpriority="high">' . "\n", esc_url( HS_BG_Games_Render::hero_art( array( 'hero' => $landing['key'] ) ) ) );
+			return;
 		}
+
+		// Match the mobile picture source even before WP Rocket has learned the new LCP.
+		printf( '<link rel="preload" as="image" media="(max-width: 767px)" href="%s" fetchpriority="high">' . "\n", esc_url( self::asset( 'masthead-820.webp' ) ) );
+		printf( '<link rel="preload" as="image" media="(min-width: 768px)" imagesrcset="%s" imagesizes="900px" fetchpriority="high">' . "\n", esc_attr( self::band_set() ) );
 	}
 
 	/** Scoped styles and scripts on the feed, game pages and articles with an embedded game. */

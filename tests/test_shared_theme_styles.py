@@ -48,6 +48,54 @@ class SharedThemeStylesTest(unittest.TestCase):
                 self.assertEqual(shared, [v for k, v in values["public"].items() if k not in data["original"]])
 
 
+    def test_guest_landing_pages_defer_only_matching_framework_sheets(self):
+        script = r'''
+        define('ABSPATH', '/');
+        if ($argv[2] === 'off') { define('MANACOST_CRITICAL_THEME_CSS', false); }
+        function add_filter(...$args) {}
+        function is_admin() { return false; }
+        function is_feed() { return false; }
+        function is_preview() { return false; }
+        function is_customize_preview() { return false; }
+        function wp_doing_ajax() { return false; }
+        function is_user_logged_in() { return $GLOBALS['logged']; }
+        function wp_parse_url($url, $part) { return parse_url($url, $part); }
+        function esc_attr($v) { return $v; }
+        function esc_url($v) { return $v; }
+        function wp_styles() { return $GLOBALS['styles']; }
+        require $argv[1];
+        $sheets = json_decode(file_get_contents(dirname($argv[1]).'/manacost-shared-theme-styles/critical-manifest.json'), true)['sheets'];
+        foreach ($sheets as $handle => $entry) {
+            $href = 'https://hs-manacost.ru'.$entry['source'];
+            $styles = (object) ['registered' => [$handle => (object) ['ver' => $entry['version']]]];
+            $render = fn() => Manacost_Shared_Theme_Styles::inline_critical_rules('<link original>', $handle, $href, 'all');
+            $logged = false;
+            foreach (['/post/', '/?x=1', '/', '/battleground/games/', '/hearthstone-top-decks/'] as $path) {
+                $_SERVER['REQUEST_URI'] = $path;
+                $out[$handle][$path] = $render();
+            }
+            $logged = true;
+            $out[$handle]['logged'] = $render();
+            $logged = false;
+            $styles->registered[$handle]->ver = 'stale';
+            $out[$handle]['changed'] = $render();
+        }
+        echo json_encode($out);
+        '''
+        for mode in ('default', 'off'):
+            result = subprocess.run(['php', '-r', script, str(PLUGIN), mode], check=True, capture_output=True)
+            for handle, renders in json.loads(result.stdout).items():
+                for path, html in renders.items():
+                    with self.subTest(mode=mode, handle=handle, path=path):
+                        if mode == 'default' and handle != 'td-theme' and path in ('/', '/battleground/games/', '/hearthstone-top-decks/'):
+                            self.assertIn(f'<style id="{handle}-critical-css">', html)
+                            self.assertIn('media="print"', html)
+                            self.assertIn('fetchpriority="low"', html)
+                            self.assertIn("this.media='all'", html)
+                            self.assertIn('<noscript><link original></noscript>', html)
+                        else:
+                            self.assertEqual(html, '<link original>')
+
     def test_critical_subsets_match_the_committed_theme_sheets(self):
         sheets = json.loads((CRITICAL / "critical-manifest.json").read_text())["sheets"]
         self.assertEqual({"td-theme", "td-legacy-framework-front-style", "td-standard-pack-framework-front-style"}, set(sheets))

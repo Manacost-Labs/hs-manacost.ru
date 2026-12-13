@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
+import {mediaUrl, origin} from './restored-media-path.mjs';
 
-const origin = 'https://test.hs-manacost.ru';
 const fixtures = JSON.parse(await readFile(new URL('../../tests/fixtures/restored-media.json', import.meta.url), 'utf8'));
 const username = process.env.STAGING_HTTP_USER;
 const password = process.env.STAGING_HTTP_PASSWORD;
@@ -13,8 +13,7 @@ try {
   const ctx = await browser.newContext({ httpCredentials: {origin, username, password} });
   const page = await ctx.newPage();
   for (const fixture of fixtures) {
-    assert.match(fixture.path, /^\d{4}\/\d{2}\/[a-zA-Z0-9_.-]+$/);
-    const url = origin + '/wp-content/uploads/' + fixture.path;
+    const url = mediaUrl(fixture.path);
     const response = await page.goto(url, {waitUntil: 'load'});
     assert.equal(response.status(), 200, fixture.path);
     assert.equal(page.url(), url);
