@@ -544,9 +544,11 @@
 				? 'Не получилось завершить вход через HearthPulse. Попробуйте ещё раз.'
 				: message;
 			loginFailed = false;
-			const login = link( 'Войти через HearthPulse', 'mc-reader__button mc-reader__button--primary mc-ui-button' );
+			const login = link( 'Войти', 'mc-reader__login' );
+			login.setAttribute( 'aria-label', 'Войти через HearthPulse' );
 			login.href = loginEndpoint;
-			actions.append( login );
+			login.rel = 'nofollow';
+			actions.append( 'Уже есть аккаунт?', login );
 		}
 
 		function showRetry( message, retryAction = refresh ) {
@@ -662,7 +664,7 @@
 						.then( async response => ( { response, data: await response.json().catch( () => ( {} ) ) } ) ) );
 				if ( ! current( requestController, requestGeneration ) ) return;
 				if ( response.status === 200 ) authenticated( data, { ...refreshOptions, preserveDraft: preservePrivate } );
-				else if ( response.status === 401 ) guest( 'После входа вы сразу вернётесь в кабинет.' );
+				else if ( response.status === 401 ) guest( 'Один аккаунт для Manacost и HearthPulse' );
 				else if ( response.status === 503 || response.status === 429 ) identityRetry( preservePrivate );
 				else throw new Error( 'identity_failed' );
 			} catch ( error ) {

@@ -39,25 +39,28 @@
 .mc-reader .mc-reader__account-actions button.mc-ui-button:hover:not(:disabled){background:#fbeceb;color:var(--mc-r-error);}
 .mc-reader .mc-reader__gate{--mc-gate-pad:clamp(20px, 4vw, 36px);margin-top:24px;padding:var(--mc-gate-pad);overflow:hidden;border:1px solid var(--mc-reader-line);border-radius:12px;background:var(--mc-r-surface);}
 .mc-reader .mc-reader__gate:has(> [data-reader-guest][hidden]):has(> .mc-reader__status:empty):has(> .mc-reader__actions:empty){display:none;}
-/* Guest: banner, then the JS-owned login slot, then the benefits. */
-.mc-reader .mc-reader__gate:has(> .mc-reader__guest:not([hidden])){display:flex;flex-wrap:wrap;align-items:center;column-gap:20px;}
-.mc-reader .mc-reader__guest:not([hidden]){display:contents;}
-.mc-reader .mc-reader__guest-hero{display:grid;flex:1 1 100%;grid-template-columns:88px minmax(0, 1fr);align-items:center;gap:24px;margin:calc(var(--mc-gate-pad) * -1) calc(var(--mc-gate-pad) * -1) 0;padding:calc(var(--mc-gate-pad) + 4px) var(--mc-gate-pad);border-bottom:2px solid var(--mc-reader-gold);background:radial-gradient(60% 120% at 100% 0%, rgb(228 199 143 / 22%), transparent 70%),linear-gradient(120deg, var(--mc-reader-navy) 30%, #154454);}
-.mc-reader .mc-reader__guest-hero img,.mc-reader .mc-reader__benefit img{display:block;width:100%;height:auto;}
-.mc-reader .mc-reader__guest-kicker,.mc-reader .mc-reader__benefits-title{margin:0 0 6px;color:#e4c78f;font:650 13px/1.4 var(--mc-ui-body);letter-spacing:.06em;text-transform:uppercase;}
-.mc-reader .mc-reader__guest-title{margin:0;color:#fff;font:700 clamp(1.5rem, 3.2vw, 2rem)/1.18 var(--mc-ui-heading);text-wrap:balance;}
-.mc-reader .mc-reader__guest-lede{max-width:56ch;margin:10px 0 0;color:#dbe3e8;}
-.mc-reader .mc-reader__guest:not([hidden])~.mc-reader__actions{order:2;margin-top:24px;}
-.mc-reader .mc-reader__guest:not([hidden])~.mc-reader__status{flex:1 1 220px;order:3;min-height:0;margin-top:24px;font-size:14px;}
-.mc-reader .mc-reader__guest:not([hidden])~* .mc-reader__button--primary{gap:12px;min-height:56px;padding:6px 28px 6px 16px;border:2px solid #d6a64c;border-radius:99px;background:radial-gradient(120% 170% at 25% 0%, #8e1c18, transparent 62%) var(--mc-reader-cta);box-shadow:inset 0 0 0 1px #3b0606, 0 0 0 1px #5c3b0d, 0 6px 16px rgb(70 10 10 / 28%);color:#fbf1d4;font:700 19px/1.2 var(--mc-ui-heading);letter-spacing:.01em;-webkit-text-stroke:.7px #fbf1d4;text-shadow:0 0 1px #2b0505, 0 2px 0 #2b0505, 0 3px 6px #0005;}
-.mc-reader .mc-reader__guest:not([hidden])~* .mc-reader__button--primary:hover{border-color:#f0c66a;background-color:#7e1512;}
-.mc-reader .mc-reader__guest:not([hidden])~* .mc-reader__button--primary::before{content:"";flex:none;width:32px;height:36px;background:url(/wp-content/mu-plugins/hs-manacost-reader/art/hp-flame-72.webp) center/contain no-repeat;}
-.mc-reader .mc-reader__benefits-block{flex:1 1 100%;order:4;margin-top:28px;padding-top:24px;border-top:1px solid var(--mc-reader-line);}
-.mc-reader .mc-reader__benefits-title{margin-bottom:14px;color:var(--mc-reader-muted);}
-.mc-reader .mc-reader__benefits{display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:12px;margin:0;padding:0;list-style:none;}
-.mc-reader .mc-reader__benefit{display:grid;grid-template-columns:56px minmax(0, 1fr);align-items:center;gap:14px;margin:0;padding:14px 16px;border:1px solid #e6dfd2;border-radius:10px;background:var(--mc-r-surface-subtle);}
-.mc-reader .mc-reader__benefit-title{margin:0;color:var(--mc-reader-ink);font:700 17px/1.3 var(--mc-ui-heading);}
-.mc-reader .mc-reader__benefit-text{margin:4px 0 0;color:var(--mc-reader-muted);font-size:14px;line-height:1.45;}
+/* Only the guest panel owns the forest. */
+.mc-reader:has(.mc-reader__guest:not([hidden])){--mc-reader-muted:#b1c2d7;--mc-reader-ink:white;background:linear-gradient(#09182b26,#09182bc9 160px,#09182b 340px),#09182b url("/wp-content/mu-plugins/hs-expansions/art/the-witchwood.webp") center top/max(100%,560px) auto no-repeat;}
+.mc-reader__shell:has(.mc-reader__guest:not([hidden])) .mc-reader__masthead{position:absolute;clip-path:inset(50%);width:1px;overflow:hidden;}
+.mc-reader .mc-reader__gate:has(.mc-reader__guest:not([hidden])){display:flex;flex-direction:column;align-items:center;margin:88px 0 64px;padding:clamp(0px,13vh - 88px,36px) 0 0;overflow:visible;border:0;background:none;color:#dae4ef;text-align:center;font:400 13px/1.5 var(--mc-ui-body);}
+.mc-reader__gate:has(.mc-reader__guest:not([hidden]))>*{width:min(304px,100%);}
+.mc-reader .mc-reader__guest-title,.mc-reader .mc-reader__or{display:flex;align-items:center;gap:12px;}
+.mc-reader .mc-reader__guest-title{margin:0;color:#ffdc95;text-shadow:0 2px 6px #000;font:700 26px/1.2 var(--mc-ui-heading);}
+.mc-reader__guest-title::before,.mc-reader__guest-title::after,.mc-reader__or::before,.mc-reader__or::after{content:"";flex:1;height:1px;background:currentColor;opacity:.5;}
+.mc-reader__guest-title::before,.mc-reader__guest-title::after{height:7px;background:currentColor;clip-path:polygon(0 42%,89% 42%,94% 0,100% 50%,94% 100%,89% 58%,0 58%);}
+.mc-reader__guest-title::after{transform:scaleX(-1);}
+.mc-reader .mc-reader__guest p{margin:6px 0 20px;font:inherit;color:#f0f5ff;text-shadow:0 1px 3px #000;}
+.mc-reader__methods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
+.mc-reader .mc-reader__guest a,.mc-reader .mc-reader__login{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;color:#ffda8f;font:650 14px/1.3 var(--mc-ui-body);text-decoration:none;}
+.mc-reader .mc-reader__guest a{border:1px solid #72859c;border-radius:6px;background:#172a42 linear-gradient(#243b56,#12233a);box-shadow:inset 0 1px #ffffff18,0 2px 5px #0003;color:white;}
+.mc-reader .mc-reader__guest a:hover{filter:brightness(1.15);border-color:#ffdc95;}
+.mc-reader .mc-reader__gate a:focus-visible{outline:3px solid #ffdc95;outline-offset:3px;}
+.mc-reader .mc-reader__or{margin:12px 0;color:#b1c2d7;}
+.mc-reader .mc-reader__guest .mc-reader__email{background:#e8b254 linear-gradient(#ffe49b,#e2a543);color:#392409;border-color:#ffd17c;}
+.mc-reader .mc-reader__guest:not([hidden])~.mc-reader__actions{margin:6px 0 12px;gap:5px;justify-content:center;}
+.mc-reader .mc-reader__login:hover{text-decoration:underline;}
+.mc-reader .mc-reader__guest:not([hidden])~.mc-reader__status{order:1;padding-top:18px;border-top:1px solid #354459;color:#bbcadc;font:400 12px/1.5 var(--mc-ui-body);}
+.mc-reader__guest:not([hidden])~.mc-reader__status::before{content:"";display:inline-block;width:16px;height:20px;margin-right:6px;vertical-align:middle;background:url("/wp-content/mu-plugins/hs-manacost-reader/art/hp-flame-72.webp") center/contain no-repeat;}
 .mc-reader .mc-reader__status{min-height:2lh;margin:0;color:var(--mc-reader-muted);}
 .mc-reader .mc-reader__status:empty{min-height:0;}
 .mc-reader .mc-reader__actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;}
@@ -189,9 +192,6 @@
   .mc-reader .mc-reader__preview > .mc-ui-label{grid-column:1 / -1;}
   .mc-reader .mc-reader__avatar--editor{margin:16px 0 0;}
 }
-@media (max-width: 640px){
-  .mc-reader .mc-reader__benefits{grid-template-columns:minmax(0, 1fr);}
-}
 @media (max-width: 560px){
   .mc-reader .mc-reader__profile{padding:22px 16px 0;}
   .mc-reader .mc-reader__identity-wrap{gap:14px 16px;padding-bottom:16px;}
@@ -215,18 +215,12 @@
   .mc-reader .mc-reader__favorite-title{grid-column:2;margin:14px 12px 6px;font-size:15px;}
   .mc-reader .mc-reader__favorite-actions{grid-column:2;padding:0 4px 4px 12px;}
   .mc-reader .mc-reader__activity{padding:18px 14px 6px;}
-  .mc-reader .mc-reader__guest-hero{grid-template-columns:64px minmax(0, 1fr);gap:18px;}
 }
 @media (max-width: 430px){
   .mc-reader .mc-reader__masthead{gap:12px;}
   .mc-reader .mc-reader__eyebrow{font-size:1.5rem;}
   .mc-reader .mc-reader__workspace{padding:20px 16px;}
   .mc-reader .mc-reader__gate{--mc-gate-pad:18px;}
-  .mc-reader .mc-reader__guest-hero{grid-template-columns:minmax(0, 1fr);gap:14px;}
-  .mc-reader .mc-reader__guest-hero img{width:56px;}
-  .mc-reader .mc-reader__guest:not([hidden])~* .mc-reader__button--primary{gap:10px;padding:6px 16px 6px 12px;font-size:16px;}
-  .mc-reader .mc-reader__guest:not([hidden])~* .mc-reader__button--primary::before{width:28px;height:32px;}
-  .mc-reader .mc-reader__benefit{grid-template-columns:44px minmax(0, 1fr);align-items:start;gap:12px;padding:12px 14px;}
   .mc-reader .mc-reader__actions .mc-reader__button--primary{width:100%;}
   .mc-reader .mc-reader__preview{display:block;}
   .mc-reader .mc-reader__avatar--editor{width:88px;height:88px;}
