@@ -64,15 +64,16 @@ jobs:
         run: npm ci --ignore-scripts
       # A workflow_run deployment only starts after Quality passed `make check`
       # for this exact SHA. The manual fallback has no such proof, so it checks.
-      - name: Install reader test dependencies
-        if: github.event_name == 'workflow_dispatch'
-        run: npm ci --prefix services/reader --ignore-scripts
+      - name: Build locked Reader dependencies without lifecycle scripts
+        run: npm ci --prefix services/reader --omit=dev --ignore-scripts --no-bin-links
       - name: Run quality gate
         if: github.event_name == 'workflow_dispatch'
         run: make check
 
       - name: Verify authorized deployment helper
-        run: cmp --silent ops/ci/hs-manacost-ci-deploy /usr/local/sbin/hs-manacost-ci-deploy
+        run: |
+          cmp --silent ops/ci/hs-manacost-ci-deploy /usr/local/sbin/hs-manacost-ci-deploy
+          cmp --silent ops/ci/deploy-reader.py /usr/local/lib/hs-manacost/deploy-reader.py
 
       # Admin performance measures staging from its own runner. A measurement
       # of the outgoing revision would load staging during this deployment's
