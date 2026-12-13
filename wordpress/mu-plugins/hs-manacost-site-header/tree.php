@@ -118,6 +118,17 @@ return array(
 							'url'   => '/vs-radar/',
 							'icon'  => 'route',
 						),
+						...(
+							class_exists( 'HS_Assemble_Page' ) && HS_Assemble_Page::disabled()
+							? array()
+							: array(
+								array(
+									'label' => 'Сборка',
+									'url'   => '/standard/assemble/',
+									'icon'  => 'cards',
+								),
+							)
+						),
 					),
 				),
 			),

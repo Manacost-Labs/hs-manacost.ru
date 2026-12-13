@@ -160,6 +160,16 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_site_feed", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-assemble.php", "wordpress/mu-plugins/hs-assemble/**", "tests/test_assemble.py", "config/integrations/assemble.json", "tests/assemble/**", "ops/integration/assemble.sh", "docs/runbooks/assemble.md"],
+      "owner": "public-assemble",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wp-rest-api", "wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_assemble tests.test_koloda_api -v", "bash ops/integration/assemble.sh", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-bg-timewarp.php", "wordpress/mu-plugins/hs-bg-timewarp/**", "tests/test_bg_timewarp.py", "tests/fixtures/bg-timewarp.php", "tests/fixtures/bg-timewarp/**", "tests/bg-timewarp/**", "ops/integration/bg-timewarp.sh", "docs/runbooks/bg-timewarp.md"],
       "owner": "public-bg-timewarp-tierlist",
       "classified": true,
