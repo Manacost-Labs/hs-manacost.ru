@@ -94,7 +94,30 @@ check(HS_Assemble_Sync::selection('standard','BE_044','123')===null && count($ca
 check(HS_Assemble_Sync::selection('standard','BE_044','69621')['base']===69621,'Get donors for the other base');
 HS_Assemble_Sync::selection('standard','BE_044','69621');
 check(count($calls)===$n+1,'Second request reuses the saved result');
+$key = 'hs_assemble_standard_BE_044_69621';
+$cache[$key]['time'] -= HOUR_IN_SECONDS;
+$mutate = static function (&$packet) { $packet['data']['bases'] = []; };
+$fallback = HS_Assemble_Sync::selection('standard','BE_044','69621');
+check(!empty($fallback['stale']) && $fallback['time']===$cache[$key]['time'], 'An older cached branch must be reported as archived after a failed fetch');
+check(!$cache[$key]['stale'], 'Do not change the stored snapshot when serving a stale fallback');
+unset($mutate);
+check(!HS_Assemble_Sync::selection('standard','BE_044','69621')['stale'], 'Successful fetch must clear the archive label');
+
+// A shorter but otherwise valid catalogue with a replacement must not grow the index.
+$mutate = static function (&$packet,$args) {
+    if (isset($args['card'])) return;
+    $packet['data'] = array_slice($packet['data'], 0, 2);
+    $packet['meta']['count'] = 2;
+};
+$extra = $catalog['BE_004'];
+$extra['id'] = 'BE_099';
+$options['hs_assemble_index']['standard'] = ['BE_099'=>$extra, 'BE_044'=>$catalog['BE_044'], 'BE_087'=>$catalog['BE_087']];
+$stats=['updated'=>0,'failed'=>0];
+$short = $refresh->invokeArgs(null,['standard', &$stats, time()+10, 0]);
+check(array_keys($short)===['BE_004','BE_044','BE_099'], 'A shorter catalogue with a replacement must not grow the stored index');
+unset($mutate);
+$before_disable = count($calls);
 $options['hs_assemble_disabled']=1;
 HS_Assemble_Sync::run();
-check($cleared==='hs_assemble_sync' && count($calls)===$n+1, 'Disable switch stops import');
+check($cleared==='hs_assemble_sync' && count($calls)===$before_disable, 'Disable switch stops import');
 echo "PASS\n";

@@ -5,6 +5,7 @@
 	if (!root || !el('initial')) return;
 
 	let tree = JSON.parse(el('initial').dataset.tree);
+	let topSelection = tree;
 	let pending;
 	let limit = 6;
 	let baseLimit = 6;
@@ -188,6 +189,7 @@
 	}
 
 	function showBoard() {
+		updateDate();
 		const base = current();
 		el('choose').hidden = true;
 		el('board').hidden = false;
@@ -246,6 +248,8 @@
 	}
 
 	function chooseBase() {
+		tree = topSelection;
+		updateDate();
 		el('choose').hidden = false;
 		el('board').hidden = true;
 		search.value = '';
@@ -253,10 +257,14 @@
 		showBases();
 	}
 
-	function refresh() {
+	function updateDate() {
 		const age = Date.now() / 1000 - tree.time;
 		const date = new Date(tree.time * 1000).toLocaleDateString('ru-RU', {timeZone: 'Europe/Moscow'});
 		el('date').textContent = (tree.stale || age > 172800 ? 'Архивная выборка' : 'Данные') + ' на ' + date;
+	}
+
+	function refresh() {
+		topSelection = tree;
 		el('hero').hidden = !tree.dependent;
 		el('class').value = '';
 		if (picker.open) picker.close();

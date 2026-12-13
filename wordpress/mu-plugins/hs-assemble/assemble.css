@@ -28,6 +28,7 @@ html[data-hs-theme="dark"] #hs-assemble {
 	--focus: #79b8ec;
 	--winner: #7bdeb1;
 	color-scheme: dark;
+	background: var(--surface);
 }
 #hs-assemble * { box-sizing: border-box; min-width: 0; }
 #hs-assemble [hidden] { display: none !important; }

@@ -132,6 +132,10 @@ final class HS_Assemble_Sync {
 		if ( null !== $last && $last['time'] >= $top['time'] ) {
 			return $last;
 		}
+		if ( null !== $last ) {
+			// This branch predates the catalogue. Label any fallback without rewriting the cache.
+			$last['stale'] = true;
+		}
 		if ( ! self::lock( $key . '_lock', 15 ) ) {
 			return $last;
 		}
@@ -241,6 +245,7 @@ final class HS_Assemble_Sync {
 		}
 		// Restore the provider's order independently of the import schedule.
 		$ordered = array_replace( array_intersect_key( $cards, $list ), $list );
-		return count( $list ) < count( $old ) ? $ordered + $old : $ordered;
+		// A partial list may also contain new cards. Only fill the missing slots.
+		return count( $list ) < count( $old ) ? array_slice( $ordered + $old, 0, count( $old ), true ) : $ordered;
 	}
 }

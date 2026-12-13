@@ -28,13 +28,21 @@ try {
 	assert.equal(await ui.locator('.hsa-cards:visible a').count(), 3);
 	await summary.click();
 	await page.evaluate(() => { window.keep = true; });
+	await page.route('**/cards/standard/BE_044/69621*', async route => {
+		const response = await route.fetch();
+		const data = await response.json();
+		const time = Date.UTC(2025, 0, 3) / 1000;
+		await route.fulfill({ response, json:{ ...data, time, stale:true } });
+	});
 	const search = ui.locator('#hsa-search');
+	const catalogDate = await ui.locator('#hsa-date').innerText();
 	await ui.locator('#hsa-class').selectOption('MAGE');
 	await search.fill('Антонидас');
 	assert.equal(await ui.locator('.hsa-base').count(), 1);
 	await search.focus();
 	await page.keyboard.press('Enter');
 	await ui.locator('#hsa-board').waitFor();
+	assert.equal(await ui.locator('#hsa-date').innerText(), 'Архивная выборка на 03.01.2025');
 	assert.match(await ui.locator('#hsa-current').innerText(), /Антонидас/);
 	assert.equal(await ui.locator('.hsa-choice:visible').count(), 0);
 	await ui.locator('#hsa-all summary').click();
@@ -94,6 +102,7 @@ try {
 	assert.equal(await ui.locator('#hsa-groups .hsa-choice').count(), 0);
 	assert.match(await first.innerText(), /Выбрать/);
 	await ui.locator('#hsa-change').click();
+	assert.equal(await ui.locator('#hsa-date').innerText(), catalogDate);
 	await search.fill('Смотритель');
 	await page.keyboard.press('Enter');
 	await ui.locator('#hsa-current').filter({ hasText: 'Смотритель' }).waitFor();
@@ -133,6 +142,7 @@ try {
 	});
 	await touch.goto(url);
 	await touch.evaluate(() => { document.documentElement.dataset.hsTheme = 'dark'; });
+	assert.notEqual(await touch.locator('#hs-assemble').evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)', 'Dark text must have its dark surface');
 	await touch.locator('#hsa-catalog summary').tap();
 	await touch.locator('[data-card="BE_004"]:visible').tap();
 	await touch.locator('#hsa-catalog:not([open])').waitFor();

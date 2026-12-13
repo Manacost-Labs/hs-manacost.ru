@@ -2540,7 +2540,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-assemble/sync.php",
-        "line": 184
+        "line": 188
       },
       {
         "name": "hs_bg_games_catalog",
