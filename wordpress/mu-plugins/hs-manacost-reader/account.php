@@ -65,10 +65,10 @@ function hs_manacost_reader_author_mark( string $service ): string {
  * Start the selected method through Reader.
  * Keep the public shell free of credentials and per-visitor OAuth state.
  *
- * @param string $endpoint Local Reader login endpoint.
+ * @param string $endpoint Built-in Reader login endpoint, never a shortcode override.
  */
 function hs_manacost_reader_guest_methods( string $endpoint ): string {
-	$prefix    = $endpoint . ( str_contains( $endpoint, '?' ) ? '&' : '?' ) . 'method=';
+	$prefix    = $endpoint . '&method=';
 	$providers = array(
 		'telegram' => 'Telegram',
 		'google'   => 'Google',
@@ -145,7 +145,7 @@ function hs_manacost_reader_account_shell( array $config = array() ): string {
 		. '<div class="mc-reader__shell"><header class="mc-reader__masthead"><div class="mc-reader__title-group">'
 		. '<h1 class="mc-reader__eyebrow">Личный кабинет</h1></div>'
 		. '<details class="mc-reader__account-menu" data-reader-account-menu hidden><summary>' . hs_manacost_reader_account_icon( 'account' ) . 'Аккаунт' . hs_manacost_reader_account_icon( 'chevron' ) . '</summary><div class="mc-reader__account-actions" data-reader-account-actions></div></details></header>'
-		. '<div class="mc-reader__gate">' . hs_manacost_reader_guest_methods( $public['login_endpoint'] )
+		. '<div class="mc-reader__gate">' . hs_manacost_reader_guest_methods( $defaults['login_endpoint'] )
 		. '<p class="mc-reader__status" data-reader-status role="status" aria-live="polite">Проверяем вход…</p>'
 		. '<div class="mc-reader__actions" data-reader-actions></div></div>'
 		. '<section class="mc-reader__profile" aria-labelledby="mc-reader-profile-title" data-reader-profile-overview hidden>'
