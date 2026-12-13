@@ -18,7 +18,9 @@ final class HS_Assemble_Render {
 	/** Whether the default selection is populated on the primary host. */
 	public static function indexable(): bool {
 		return 'hs-manacost.ru' === wp_parse_url( home_url(), PHP_URL_HOST )
-			&& '' === self::param( 'format' ) && '' === self::param( 'card' ) && (bool) self::cards( 'standard' );
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Presence of read-only filters, including invalid values.
+			&& ! isset( $_GET['format'] ) && ! isset( $_GET['card'] ) && ! isset( $_GET['base'] )
+			&& (bool) self::cards( 'standard' );
 	}
 
 	/**
@@ -41,16 +43,6 @@ final class HS_Assemble_Render {
 		return array_filter( HS_Assemble_Sync::catalog( $format ), static fn( array $card ): bool => $card['count'] > 0 );
 	}
 
-	/**
-	 * Prefer the neutral card when no card is selected.
-	 *
-	 * @param array<string, array<string, mixed>> $cards Available cards.
-	 * @param string                              $id    Requested id.
-	 */
-	private static function selected( array $cards, string $id ): string {
-		return isset( $cards[ $id ] ) ? $id : ( isset( $cards['BE_044'] ) ? 'BE_044' : (string) array_key_first( $cards ) );
-	}
-
 	/** Reuse the section banner and breadcrumbs of the other statistics tools. */
 	private static function heading(): string {
 		$trail = array(
@@ -60,13 +52,13 @@ final class HS_Assemble_Render {
 		);
 		$art   = plugin_dir_url( dirname( __DIR__ ) . '/hs-assemble.php' ) . 'hs-page-promos/art/hero-lineup-';
 		return HS_Category_Archive_View::tier_list_head(
-			'Сборка',
+			'Сборка в Hearthstone',
 			$trail,
 			array(
 				820  => $art . '820.webp',
 				1640 => $art . '1640.webp',
 			),
-			array( 'Hearthstone', 'Статистика за 7 дней', 'HSReplay' )
+			array( 'Статистика за 7 дней', 'HSReplay' )
 		);
 	}
 
@@ -98,20 +90,24 @@ final class HS_Assemble_Render {
 				continue;
 			}
 			$active = $key === $format;
-			$url    = add_query_arg( 'format', $key, HS_Assemble_Page::url() );
+			$url    = 'standard' === $key ? HS_Assemble_Page::url() : add_query_arg( 'format', $key, HS_Assemble_Page::url() );
 			$links .= '<a data-format="' . esc_attr( $key ) . '" href="' . esc_url( $url ) . '"'
 				. ( $active ? ' aria-current="page"' : '' ) . '>' . esc_html( $label ) . '</a>';
 			$lists .= '<div class="hsa-gallery" data-list="' . esc_attr( $key ) . '"' . ( $active ? '' : ' hidden' ) . '>';
+			$index  = 0;
 			foreach ( $cards as $ref => $item ) {
-				$art    = self::ART . $ref . '.png';
+				// Only the first mobile row loads immediately. Other rows keep their space until near the viewport.
+				$first = $active && '' === $date && $index < 2;
+				$image = '<img src="' . esc_url( self::ART . $ref . '.png' ) . '" alt="" width="404" height="558" referrerpolicy="no-referrer" loading="' . ( $first ? 'eager' : 'lazy' ) . '">';
+				++$index;
 				$lists .= '<a data-card="' . esc_attr( $ref ) . '" href="' . esc_url( add_query_arg( 'card', $ref, $url ) ) . '">'
-					. '<img src="' . esc_url( $art ) . '" alt="" width="404" height="558" referrerpolicy="no-referrer" loading="lazy">'
+					. ( $first ? $image : '<span class="hsa-cover"><noscript>' . $image . '</noscript></span>' )
 					. '<span class="hsa-name">' . esc_html( $item['name'] ) . '</span><small>' . esc_html( self::count_label( (int) $item['count'] ) ) . '</small></a>';
 			}
 			$lists .= '</div>';
 		}
 		return '<div class="hsa-bar"><nav class="hsa-tabs" aria-label="Формат">' . $links . '</nav><small id="hsa-date">' . esc_html( $date ) . '</small></div>'
-			. '<section id="hsa-catalog"><h2>Выберите карту со «Сборкой»</h2>' . $lists . '</section>';
+			. '<section id="hsa-catalog"><h2>Выберите карту с механикой «Собирает»</h2>' . $lists . '</section>';
 	}
 
 	/**
@@ -145,19 +141,21 @@ final class HS_Assemble_Render {
 			$format = 'standard' === $format ? 'wild' : 'standard';
 			$cards  = self::cards( $format );
 		}
-		$id   = self::selected( $cards, self::param( 'card' ) );
-		$tree = $id ? HS_Assemble_Sync::stored( $format, $id ) : null;
+		$id   = self::param( 'card' );
+		$tree = isset( $cards[ $id ] ) ? HS_Assemble_Sync::stored( $format, $id ) : null;
 		$html = self::heading() . '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
 			. '<main id="hs-assemble" data-art="' . esc_url( self::ART ) . '" data-url="' . esc_url( rest_url( 'hs-assemble/v1/cards/' ) ) . '">';
-		if ( null === $tree ) {
+		if ( ! $cards ) {
 			$html .= '<p>Статистика сборок пока недоступна. Загляните позже.</p>';
 		} else {
-			$date    = wp_date( 'd.m.Y', $tree['time'] );
-			$archive = $tree['stale'] || $tree['time'] < time() - 2 * DAY_IN_SECONDS;
-			$html   .= '<div role="status" id="hsa-status"></div>'
-				. self::navigation( $format, ( $archive ? 'Архив за ' : 'Данные на ' ) . ( false === $date ? '' : $date ) )
-				. '<div id="hsa-initial" data-tree="' . esc_attr( (string) wp_json_encode( $tree, JSON_UNESCAPED_UNICODE ) ) . '"><noscript>' . self::initial( $tree ) . '</noscript></div>'
-				. self::controls();
+			$date    = '';
+			$initial = '';
+			if ( null !== $tree ) {
+				$archive = $tree['stale'] || $tree['time'] < time() - 2 * DAY_IN_SECONDS;
+				$date    = ( $archive ? 'Архив за ' : 'Данные на ' ) . wp_date( 'd.m.Y', $tree['time'] );
+				$initial = '<div id="hsa-initial" data-tree="' . esc_attr( (string) wp_json_encode( $tree, JSON_UNESCAPED_UNICODE ) ) . '"><noscript>' . self::initial( $tree ) . '</noscript></div>';
+			}
+			$html .= '<div role="status" id="hsa-status"></div>' . self::navigation( $format, $date ) . $initial . self::controls();
 		}
 		return $html . '</main></div></div></div></div>';
 	}

@@ -13,10 +13,9 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Assemble_Seo {
 
-	private const TITLE       = 'Сборка в Hearthstone — лучшие сочетания условий и эффектов | Манакост';
-	private const DESCRIPTION = 'Выберите карту с механикой «Собирает» и существо в центре. Сравните эффекты, условия, частоту выбора и винрейт в Стандарте и Вольном формате.';
-	/** Social tags whose content is replaced in the head of the page (IndexPilot resolves it as the home page). */
-	private const SOCIAL = '/(<meta\s+(?:property|name)="(og:title|og:description|twitter:title|twitter:description)"\s+content=")[^"]*(")/i';
+	private const TITLE       = 'Сборка в Hearthstone — карты, эффекты и винрейт | Манакост';
+	private const DESCRIPTION = 'Выберите карту с механикой «Собирает» и существо в центре. Сравните условия, эффекты и винрейт сочетаний в Стандарте и Вольном формате по данным HSReplay.';
+	private const CANONICAL   = 'https://hs-manacost.ru' . HS_Assemble_Page::PATH;
 
 	/**
 	 * Whether head_start() opened a buffer.
@@ -75,11 +74,21 @@ final class HS_Assemble_Seo {
 		if ( ! is_array( $tags ) || ! isset( $tags['og:title'] ) ) {
 			return $html;
 		}
-		return (string) preg_replace_callback(
-			self::SOCIAL,
-			static fn( array $tag ): string => isset( $tags[ strtolower( $tag[2] ) ] ) ? $tag[1] . esc_attr( (string) $tags[ strtolower( $tag[2] ) ] ) . $tag[3] : $tag[0],
-			$html
-		);
+		$head = new WP_HTML_Tag_Processor( $html );
+		$seen = array();
+		while ( $head->next_tag( array( 'tag_name' => 'meta' ) ) ) {
+			$key = strtolower( (string) ( $head->get_attribute( 'property' ) ?? $head->get_attribute( 'name' ) ) );
+			if ( isset( $tags[ $key ] ) ) {
+				$head->set_attribute( 'content', (string) $tags[ $key ] );
+				$seen[ $key ] = true;
+			}
+		}
+		$html = $head->get_updated_html();
+		foreach ( array_diff_key( $tags, $seen ) as $key => $value ) {
+			$attribute = str_starts_with( $key, 'og:' ) ? 'property' : 'name';
+			$html     .= '<meta ' . $attribute . '="' . esc_attr( $key ) . '" content="' . esc_attr( (string) $value ) . '">' . "\n";
+		}
+		return $html;
 	}
 
 	/**
@@ -96,7 +105,9 @@ final class HS_Assemble_Seo {
 		$home = home_url( '/' );
 		foreach ( (array) $graph->nodes() as $node ) {
 			if ( is_array( $node ) && ( $node['url'] ?? '' ) === $home && str_ends_with( (string) ( $node['@id'] ?? '' ), '#webpage' ) ) {
-				$node['url'] = 'https://hs-manacost.ru' . HS_Assemble_Page::PATH;
+				$node['url']         = self::CANONICAL;
+				$node['name']        = self::TITLE;
+				$node['description'] = self::DESCRIPTION;
 				$graph->add( $node );
 			}
 		}
@@ -175,7 +186,7 @@ final class HS_Assemble_Seo {
 	 * @return mixed
 	 */
 	public static function canonical( $url ) {
-		return HS_Assemble_Page::current() ? 'https://hs-manacost.ru' . HS_Assemble_Page::PATH : $url;
+		return HS_Assemble_Page::current() ? self::CANONICAL : $url;
 	}
 
 	/**
@@ -194,8 +205,15 @@ final class HS_Assemble_Seo {
 		foreach ( array( 'og:description', 'twitter:description' ) as $key ) {
 			$tags[ $key ] = self::DESCRIPTION;
 		}
-		$tags['og:url']  = 'https://hs-manacost.ru' . HS_Assemble_Page::PATH;
-		$tags['og:type'] = 'website';
+		$tags['og:url']              = self::CANONICAL;
+		$tags['og:type']             = 'website';
+		$tags['og:image']            = 'https://hs-manacost.ru/wp-content/mu-plugins/hs-page-promos/art/hero-lineup-1640.webp';
+		$tags['og:image:secure_url'] = $tags['og:image'];
+		$tags['og:image:width']      = '1640';
+		$tags['og:image:height']     = '630';
+		$tags['og:image:alt']        = 'Герои Hearthstone';
+		$tags['twitter:image']       = $tags['og:image'];
+		$tags['twitter:card']        = 'summary_large_image';
 		return $tags;
 	}
 

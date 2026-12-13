@@ -90,6 +90,7 @@ html[data-hs-theme="dark"] #hs-assemble {
 }
 #hs-assemble .hsa-gallery :is(button, a):hover { background: var(--quiet); border-color: var(--line); }
 #hs-assemble .hsa-gallery img { flex: none; }
+#hs-assemble .hsa-cover { display: block; flex: none; width: 100%; aspect-ratio: 404 / 558; }
 #hs-assemble .hsa-gallery :has(> img[hidden]) { padding: 14px 6px; border-color: var(--line); }
 #hs-assemble .hsa-gallery small { font-size: 14px; }
 #hs-assemble .hsa-gallery p { grid-column: 1 / -1; }
@@ -122,7 +123,8 @@ html[data-hs-theme="dark"] #hs-assemble {
 }
 #hs-assemble dialog::backdrop { background: rgb(9 22 32 / 65%); }
 #hs-assemble dialog h2 { flex: 1; margin: 0; font-size: 19px; }
-#hs-assemble #hsa-full img { max-height: 66vh; }
+#hs-assemble #hsa-full img { max-height: 66vh; max-height: 66dvh; }
+html:has(#hsa-preview[open]) { overflow: hidden; }
 #hs-assemble .hsa-head, #hs-assemble .hsa-choice {
 	display: grid;
 	grid-template-columns: 1fr var(--stat) var(--stat);
@@ -185,7 +187,7 @@ html[data-hs-theme="dark"] #hs-assemble {
 	#hs-assemble #hsa-path h2 { font-size: 17px; }
 	#hs-assemble .hsa-arrow { font-size: 18px; }
 	#hs-assemble .hsa-filters input { order: -1; flex-basis: 100%; }
-	#hs-assemble .hsa-filters :is(label, select) { flex: 1 1 130px; }
+	#hs-assemble .hsa-filters :is(label, select) { flex: 1 1 163px; }
 	#hs-assemble .hsa-filters select { width: 100%; padding-inline: 5px; }
 	#hs-assemble .hsa-head { display: none; }
 	#hs-assemble .hsa-donor { border-top: 1px solid var(--line); border-bottom: 0; }

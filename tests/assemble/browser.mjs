@@ -13,17 +13,22 @@ try {
 	page.setDefaultTimeout(6000);
 	page.on('pageerror', error => errors.push(error.message));
 	await page.route('**/*', localOnly);
-	assert.equal((await page.goto(url)).status(), 200);
+	const landing = await page.goto(url);
+	assert.equal(landing.status(), 200);
+	assert.doesNotMatch(await landing.text(), /data-tree=/, 'Only embed statistics on a direct card link');
 	const ui = page.locator('#hs-assemble');
 	const gallery = ui.locator('#hsa-catalog');
 	const base = ui.locator('#hsa-bases');
 	const results = ui.locator('#hsa-results');
 	const donors = results.locator('.hsa-donor');
-	assert.equal(await page.locator('h1').first().innerText(), 'Сборка');
+	assert.equal(await page.locator('h1').innerText(), 'Сборка в Hearthstone');
 	assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), 'https://hs-manacost.ru/standard/assemble/');
 	const description = await page.locator('meta[name=description]').first().getAttribute('content');
 	assert.match(description, /существо в центре/);
 	assert.equal(await page.locator('meta[property="og:description"]').first().getAttribute('content'), description);
+	assert.equal(await page.locator('meta[property="og:url"]').getAttribute('content'), 'https://hs-manacost.ru/standard/assemble/');
+	assert.equal(await page.locator('meta[property="og:type"]').getAttribute('content'), 'website');
+	assert.match(await page.locator('meta[property="og:image"]').getAttribute('content'), /^https:\/\/hs-manacost\.ru\/.+\.webp$/);
 	assert.match(await page.locator('meta[name=robots]').first().getAttribute('content'), /noindex/);
 	await gallery.waitFor();
 	assert.equal(await gallery.locator('a:visible').count(), 3);
@@ -60,6 +65,8 @@ try {
 	assert.match(await donors.first().innerText(), /Выпадает 48,2%/);
 	await ui.locator('#hsa-order').selectOption('win');
 	assert.match(await donors.first().innerText(), /Кэрн/);
+	await donors.first().scrollIntoViewIfNeeded();
+	await donors.first().locator('img').waitFor({ state:'attached' });
 	assert.equal(await donors.first().locator('img').count(), 1);
 	assert.equal(await donors.first().locator('.hsa-choice').count(), 2);
 	assert.match(await donors.first().innerText(), /Винрейт карты 69,5%/);
@@ -99,6 +106,7 @@ try {
 	await page.evaluate(() => { window.keep = true; });
 	await ui.locator('#hsa-back').click();
 	await gallery.waitFor();
+	assert.equal(page.url(), url, 'Returning to the main catalogue keeps the canonical URL');
 	await ui.getByRole('link', {name:'Вольный'}).click();
 	await ui.locator('[data-format="wild"][aria-current="page"]').waitFor();
 	await gallery.locator('[data-card="BE_004"]:visible').click();
@@ -116,6 +124,9 @@ try {
 	assert.match(await ui.locator('#hsa-path').innerText(), /Непроглядные глубины/);
 	const plain = await browser.newPage({ javaScriptEnabled:false });
 	await plain.route('**/*', localOnly);
+	await plain.goto(url);
+	assert.equal(await plain.locator('#hsa-catalog a:visible').count(), 3);
+	assert.equal(await plain.locator('#hsa-catalog [data-list=standard] img').count(), 3);
 	await plain.goto(url+'?format=wild&card=BE_004');
 	assert.match(await plain.locator('#hs-assemble').innerText(), /призывает Бейна/);
 	const touch = await browser.newPage({ viewport:{ width:390, height:844 }, isMobile:true, hasTouch:true });
@@ -130,6 +141,9 @@ try {
 	await touch.locator('#hsa-results').waitFor();
 	await touch.locator('.hsa-donor button').first().tap();
 	await touch.locator('#hsa-preview img').waitFor();
+	await touch.touchscreen.tap(2, 2);
+	assert.ok(await touch.locator('#hsa-preview').isHidden());
+	await touch.locator('.hsa-donor button').first().tap();
 	await touch.locator('#hsa-dismiss').tap();
 	assert.ok(await touch.locator('#hsa-preview').isHidden());
 	assert.equal(await touch.locator('.hsa-choice:visible').count(),4);
@@ -137,6 +151,10 @@ try {
 		const [art, text] = [...row.children].map(c => c.getBoundingClientRect());
 		return art.right <= text.left && row.scrollWidth <= row.clientWidth + 1;
 	}));
+	await touch.setViewportSize({width:320,height:640});
+	for (const control of await touch.locator('#hs-assemble :is(select,input,button):visible').all()) {
+		assert.ok((await control.boundingBox()).height >= 44, 'Touch controls are at least 44 px tall');
+	}
 	await touch.locator('#hsa-back').tap();
 	await touch.locator('#hsa-bases').waitFor();
 	assert.deepEqual(errors, []);

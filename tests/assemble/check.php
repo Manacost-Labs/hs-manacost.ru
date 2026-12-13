@@ -52,6 +52,12 @@ $catalog=HS_Assemble_Sync::catalog('standard');
 $missing=HS_Assemble_Rest::read(new WP_REST_Request());
 check($missing instanceof WP_Error && $missing->data['status']===404, 'Unknown selection should be 404');
 check(count($catalog)===3 && count(HS_Assemble_Sync::catalog('wild'))===3,'Import both formats');
+check(HS_Assemble_Render::indexable(), 'The populated primary catalogue is indexable');
+foreach (['base'=>'69621', 'format'=>'wild', 'card'=>['BE_044']] as $key=>$value) {
+    $_GET[$key]=$value;
+    check(!HS_Assemble_Render::indexable(), 'Keep selection URLs out of the index, including '.$key);
+    unset($_GET[$key]);
+}
 $top=HS_Assemble_Sync::stored('standard','BE_044');
 check(($top['sourceText'] ?? '')==='Боевой клич: собирает существо за (4).','Show the actual plain Russian ability of the played card');
 check(($top['donors'][0]['offer'] ?? null)===36.7 && $top['donors'][0]['win']===69.5 && $top['donors'][0]['pick']===87.2, 'Keep card-level offer, win and pick rates separate from the two individual choices');

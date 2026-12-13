@@ -2,11 +2,12 @@
 	'use strict';
 	const root = document.getElementById('hs-assemble');
 	const el = id => root.querySelector('#hsa-' + id);
-	if (!root || !el('initial')) return;
+	if (!root || !el('catalog')) return;
 
-	let topSelection = JSON.parse(el('initial').dataset.tree);
+	const initial = el('initial');
+	let topSelection = initial ? JSON.parse(initial.dataset.tree) : null;
 	let tree = topSelection;
-	let format = tree.format;
+	let format;
 	let pending;
 	let limit;
 	const catalog = el('catalog');
@@ -27,12 +28,38 @@
 		return item;
 	};
 
+	// A small margin keeps the next row ready without downloading the whole pool on mobile.
+	const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+		for (const entry of entries) {
+			if (entry.isIntersecting && entry.target.isConnected) loadCover(entry.target);
+		}
+	}, { rootMargin: '180px 0px' }) : null;
+
+	function loadCover(cover) {
+		observer?.unobserve(cover);
+		const id = cover.dataset.id || cover.parentElement.dataset.card;
+		cover.replaceWith(artwork({ id }));
+	}
+
+	function observeCovers(list) {
+		observer?.disconnect();
+		for (const cover of list.querySelectorAll('.hsa-cover')) {
+			if (observer) observer.observe(cover);
+			else loadCover(cover);
+		}
+	}
+
 	function artwork(card, lazy = false) {
+		if (lazy) {
+			const cover = node('span', '', 'hsa-cover');
+			cover.dataset.id = card.id;
+			return cover;
+		}
 		const image = node('img');
 		image.alt = '';
 		image.width = 404;
 		image.height = 558;
-		if (lazy) image.loading = 'lazy';
+		image.decoding = 'async';
 		image.referrerPolicy = 'no-referrer';
 		image.src = root.dataset.art + encodeURIComponent(card.id) + '.png';
 		return image;
@@ -65,6 +92,7 @@
 			button.onclick = () => navigate(format, tree.id, card.dbf);
 			list.append(button);
 		}
+		observeCovers(list);
 		if (!bases.length) list.append(node('p', 'Ничего не найдено. Измените запрос или класс.'));
 	}
 
@@ -111,12 +139,14 @@
 		output.replaceChildren();
 		el('more').hidden = limit >= cards.length;
 		if (!cards.length) {
+			observer?.disconnect();
 			output.append(node('p', term ? 'Ничего не найдено. Измените запрос или класс.' : 'Для этих карт пока нет статистики.'));
 			return;
 		}
 		const heading = node('div', '', 'hsa-head');
 		for (const text of ['Боковая карта', 'Способность после сборки', 'Выбор', 'Винрейт']) heading.append(node('span', text));
 		output.append(heading, ...cards.slice(0, limit).map(donor));
+		observeCovers(output);
 	}
 
 	function showPath(withBase) {
@@ -152,7 +182,7 @@
 		if (preview.open) preview.close();
 		format = key;
 		const id = selection?.id;
-		if (!id || id !== tree.id || key !== tree.format) el('class').value = '';
+		if (!id || id !== tree?.id || key !== tree.format) el('class').value = '';
 		catalog.hidden = !!id;
 		el('tool').hidden = !id;
 		for (const list of lists) list.hidden = list.dataset.list !== key;
@@ -173,6 +203,8 @@
 			const date = new Date(tree.time * 1000).toLocaleDateString('ru-RU', {timeZone: 'Europe/Moscow'});
 			el('date').textContent = (tree.stale || age > 172800 ? 'Архив за ' : 'Данные на ') + date;
 			showPath(!!base);
+		} else {
+			observeCovers(sources(key));
 		}
 		if (focus) {
 			const target = id ? el('back') : sources(key).querySelector('a');
@@ -200,7 +232,7 @@
 		try {
 			let selection = null;
 			if (id) {
-				if (topSelection.id !== id || topSelection.format !== key) {
+				if (topSelection?.id !== id || topSelection.format !== key) {
 					status.textContent = 'Загрузка…';
 					const top = await read(key, id, 'top', controller.signal);
 					if (controller.signal.aborted) return;
@@ -218,7 +250,8 @@
 			render(key, selection, base, focus);
 			if (push) {
 				const url = new URL(location.href);
-				url.searchParams.set('format', key);
+				if (key === 'standard') url.searchParams.delete('format');
+				else url.searchParams.set('format', key);
 				if (id) url.searchParams.set('card', id);
 				else url.searchParams.delete('card');
 				if (base) url.searchParams.set('base', base);
@@ -250,7 +283,7 @@
 		if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
 		event.preventDefault();
 		const params = new URL(link.href).searchParams;
-		navigate(params.get('format'), params.get('card'));
+		navigate(params.get('format') || 'standard', params.get('card'));
 	});
 	window.addEventListener('popstate', () => fromLocation(true));
 	function filter() {
@@ -276,6 +309,9 @@
 		el('results').querySelectorAll('button')[index]?.focus();
 	};
 	el('dismiss').onclick = () => preview.close();
+	preview.addEventListener('click', event => {
+		if (event.target === preview) preview.close();
+	});
 
 	function missingArt(image) {
 		if (image.tagName !== 'IMG') return;
@@ -288,6 +324,6 @@
 	for (const image of root.querySelectorAll('img[src]')) {
 		if (image.complete && !image.naturalWidth) missingArt(image);
 	}
-	el('initial').remove();
+	initial?.remove();
 	fromLocation(false);
 })();
