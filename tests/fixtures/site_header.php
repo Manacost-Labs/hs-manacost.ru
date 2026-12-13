@@ -141,6 +141,10 @@ check( in_array( '/category/новости/', HS_Manacost_Site_Header::current_p
 $current = $xp->query( '//li[contains(@class,"hs-hdr__section") and contains(@class,"is-current")]' );
 check( 1 === $current->length && 'bg' === $current->item( 0 )->getAttribute( 'data-hs-section' ), 'The BG section is current on /battleground/heroes/' );
 check( $xp->query( '//a[@aria-current="page"][contains(@href,"/battleground/heroes/")]' )->length >= 2, 'The page link is marked current' );
+foreach ( array( 'hs-hdr-dd-bg', 'hs-hdr-lv-bg' ) as $menu ) {
+	check( 1 === $xp->query( '//*[@id="' . $menu . '"]//a[@href="https://hs-manacost.ru/battleground/strategies/"][contains(., "Тир-лист стратегий")]' )->length, 'One strategies link in ' . $menu );
+}
+check( str_contains( $render( '/battleground/strategies/?source=fs' ), 'hs-hdr__section is-current" data-hs-section="bg"' ), 'The filtered strategies page belongs to Battlegrounds' );
 check( ! str_contains( $render( '/' ), 'is-current' ), 'Nothing is current on the home page' );
 check( str_contains( $render( '/category/gajdy-hearthstone/mage-hearthstone/' ), 'hs-hdr__section is-current" data-hs-section="guides"' ), 'A class guide belongs to «Гайды»' );
 

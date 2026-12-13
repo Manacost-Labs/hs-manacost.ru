@@ -39,6 +39,7 @@ final class HS_BG_Heroes_Render {
 
 	/** Related Battlegrounds pages under the tier list. */
 	private const RELATED = array(
+		array( '/battleground/strategies/', 'Тир-лист стратегий' ),
 		array( '/battleground/timewarp/', 'Хрономальные карты' ),
 		array( '/battleground/games/', 'Финальные столы' ),
 		array( '/battleground/video/', 'Видео' ),
