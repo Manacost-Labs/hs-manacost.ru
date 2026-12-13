@@ -1,0 +1,50 @@
+--- a/hs-manacost.ru.conf
++++ b/hs-manacost.ru.conf
+@@ -382,17 +382,5 @@
+-    location ~* ^/wp-content/cache/(?:min|perfmatters|busting|autoptimize|wpfc-minified)/.*\.(?:css|js|mjs)$ {
+-        proxy_pass https://hs_manacost_origin;
+-        proxy_cache wp_static_cache;
+-        proxy_cache_key "wp-static:v1:$scheme:$request_method:hs-manacost.ru:$uri$is_args$args";
+-        proxy_cache_valid 200 301 302 30d;
+-        proxy_cache_valid 404 2m;
+-        proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+-        proxy_cache_background_update on;
+-        proxy_cache_lock on;
+-        proxy_cache_bypass $koloda_skip_method;
+-        proxy_no_cache $koloda_skip_method $upstream_http_set_cookie;
+-        proxy_hide_header Cache-Control;
+-        proxy_hide_header Expires;
+-        proxy_ignore_headers Cache-Control Expires Set-Cookie;
+-        add_header Cache-Control $hs_static_cache_control always;
+-        add_header Pragma $hs_static_pragma always;
+-        add_header Expires $hs_static_expires always;
++    location ~* ^/wp-content/cache/(?:min|perfmatters|busting|autoptimize|wpfc-minified)/.*\.(?:css|js|mjs)$ {
++        proxy_pass https://hs_manacost_origin;
++        proxy_cache wp_static_cache;
++        proxy_cache_key "wp-generated:v2:$scheme:$request_method:hs-manacost.ru:$uri$is_args$args";
++        include /etc/nginx/snippets/hs-generated-assets.conf;
+--- a/hs-manacost.com.conf
++++ b/hs-manacost.com.conf
+@@ -364,17 +364,5 @@
+-    location ~* ^/wp-content/cache/(?:fonts|min|perfmatters|busting|autoptimize|wpfc-minified)/.*\.(?:css|js|mjs)$ {
+-        proxy_pass https://hs_manacost_origin;
+-        proxy_cache wp_static_cache;
+-        proxy_cache_key "wp-static:v1:$scheme:$request_method:hs-manacost.com:$uri$is_args$args";
+-        proxy_cache_valid 200 301 302 30d;
+-        proxy_cache_valid 404 2m;
+-        proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+-        proxy_cache_background_update on;
+-        proxy_cache_lock on;
+-        proxy_cache_bypass $koloda_skip_method;
+-        proxy_no_cache $koloda_skip_method $upstream_http_set_cookie;
+-        proxy_hide_header Cache-Control;
+-        proxy_hide_header Expires;
+-        proxy_ignore_headers Cache-Control Expires Set-Cookie;
+-        add_header Cache-Control $hs_static_cache_control always;
+-        add_header Pragma $hs_static_pragma always;
+-        add_header Expires $hs_static_expires always;
++    location ~* ^/wp-content/cache/(?:fonts|min|perfmatters|busting|autoptimize|wpfc-minified)/.*\.(?:css|js|mjs)$ {
++        proxy_pass https://hs_manacost_origin;
++        proxy_cache wp_static_cache;
++        proxy_cache_key "wp-generated:v2:$scheme:$request_method:hs-manacost.com:$uri$is_args$args";
++        include /etc/nginx/snippets/hs-generated-assets.conf;
