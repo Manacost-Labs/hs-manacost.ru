@@ -1954,6 +1954,10 @@ html[data-hs-theme="dark"] #hs-bg-catalog {
 }
 
 @media (min-width:768px) {
+	#hs-bg-strategies .hs-cat .hs-cat-head__art {
+		width: 64%;
+		object-position: 50% 32%;
+	}
 	#hs-bg-strategies .hs-cat .hs-cat-head::before {
 		background: linear-gradient(90deg,rgba(0,20,36,.94) 0%,rgba(0,20,36,.84) 30%,rgba(0,20,36,.36) 52%,transparent 73%);
 	}

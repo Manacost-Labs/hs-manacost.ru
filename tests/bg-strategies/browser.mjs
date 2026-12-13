@@ -25,6 +25,11 @@ const sizes = async () => {
 	}
 };
 async function metadata(suffix = '') {
+	assert.equal(await page.locator('.manacost-telegram-news').count(), 0);
+	assert.ok(await app.locator('.hs-cat-head__art').evaluate(async img => {
+		await img.decode();
+		return img.currentSrc.includes('/hs-bg-strategies/banner/') && img.naturalWidth > 0;
+	}));
 	assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), 'https://hs-manacost.ru' + path + suffix);
 	assert.equal(await page.locator('meta[name=description]').count(), 1);
 	assert.equal(await app.locator('h1').count(), 1);
@@ -32,7 +37,7 @@ async function metadata(suffix = '') {
 		assert.equal(await page.locator(tag).getAttribute('content'), await page.title());
 	}
 	assert.equal(await page.locator('meta[property="og:url"]').getAttribute('content'), 'https://hs-manacost.ru' + path + suffix);
-	assert.match(await page.locator('meta[property="og:image"]').getAttribute('content'), /hs-bg-heroes\/assets\/banner-1640\.webp$/);
+	assert.match(await page.locator('meta[property="og:image"]').getAttribute('content'), /hs-bg-strategies\/banner\/aberrations\.jpg$/);
 	const block = (await page.locator('head').innerHTML()).match(/<!-- IndexPilot fixture -->([\s\S]*?)<!-- \/IndexPilot fixture -->/);
 	assert.ok(block && block[1].includes('property="og:image"') && block[1].includes('name="twitter:image"'),
 		'Keep fallback images inside the IndexPilot block');
@@ -152,6 +157,7 @@ try {
 	assert.equal(await app.locator('[data-stamp]:visible').getAttribute('data-stamp'), '3');
 	assert.equal(await visible.count(), 5);
 	await page.goto(origin + '/');
+	assert.equal(await page.locator('.manacost-telegram-news').count(), 1);
 	assert.equal(await app.count(), 0);
 	assert.equal(await page.locator('script[src*="hs-bg-strategies"]').count(), 0);
 	assert.deepEqual(errors, []);
