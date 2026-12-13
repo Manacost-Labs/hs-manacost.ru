@@ -12,6 +12,16 @@ if ( '' === $previous ) {
 	update_option( 'hs_manacost_site_header', $previous, false );
 }
 delete_option( 'hs_site_header_integration_previous' );
+remove_all_filters( 'option_td_011' );
+$theme = get_option( 'hs_site_header_integration_theme' );
+if ( is_array( $theme ) ) {
+	if ( null === $theme[0] ) {
+		delete_option( 'td_011' );
+	} else {
+		update_option( 'td_011', $theme[0] );
+	}
+	delete_option( 'hs_site_header_integration_theme' );
+}
 foreach ( get_posts( array( 'post_type' => 'post', 'post_status' => 'any', 'meta_key' => '_hs_site_header_fixture', 'fields' => 'ids', 'numberposts' => -1 ) ) as $id ) {
 	wp_delete_post( (int) $id, true );
 }

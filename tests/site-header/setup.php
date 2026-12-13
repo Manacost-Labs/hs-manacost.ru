@@ -8,6 +8,12 @@
 
 add_option( 'hs_site_header_integration_previous', (string) get_option( 'hs_manacost_site_header', '' ), '', false );
 update_option( 'hs_manacost_site_header', '1', false );
+// On the live site the desktop mark and the phone menu share a single download.
+// Read the stored option in this disposable CLI process, without public display overrides.
+remove_all_filters( 'option_td_011' );
+$theme = get_option( 'td_011', null );
+add_option( 'hs_site_header_integration_theme', array( $theme ), '', false );
+update_option( 'td_011', array_merge( (array) $theme, array( 'tds_logo_menu_upload' => home_url( '/wp-content/uploads/2026/01/unnamed.png' ) ) ) );
 $term = term_exists( 'polya-srazhenij', 'category' );
 $term = $term ? $term : wp_insert_term( 'Поля сражений', 'category', array( 'slug' => 'polya-srazhenij' ) );
 // An older fresh article first: the dropdown card's stand-in.
