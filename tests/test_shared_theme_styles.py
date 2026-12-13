@@ -74,11 +74,15 @@ class SharedThemeStylesTest(unittest.TestCase):
                 $_SERVER['REQUEST_URI'] = $path;
                 $out[$handle][$path] = $render();
             }
-            $logged = true;
-            $out[$handle]['logged'] = $render();
-            $logged = false;
-            $styles->registered[$handle]->ver = 'stale';
-            $out[$handle]['changed'] = $render();
+            foreach (['/', '/hearthstone-top-decks/', '/battleground/games/'] as $path) {
+                $_SERVER['REQUEST_URI'] = $path;
+                $logged = true;
+                $out[$handle]['logged'.$path] = $render();
+                $logged = false;
+                $styles->registered[$handle]->ver = 'stale';
+                $out[$handle]['changed'.$path] = $render();
+                $styles->registered[$handle]->ver = $entry['version'];
+            }
         }
         echo json_encode($out);
         '''
@@ -87,13 +91,7 @@ class SharedThemeStylesTest(unittest.TestCase):
             for handle, renders in json.loads(result.stdout).items():
                 for path, html in renders.items():
                     with self.subTest(mode=mode, handle=handle, path=path):
-                        if mode == 'default' and handle == 'td-theme' and path == '/':
-                            self.assertIn('<style id="td-theme-critical-css">', html)
-                            self.assertIn('media="print, (min-width: 981px)"', html)
-                            self.assertNotIn('fetchpriority="low"', html)
-                            self.assertIn("this.media='all'", html)
-                            self.assertIn('<noscript><link original></noscript>', html)
-                        elif mode == 'default' and handle != 'td-theme' and path in ('/', '/battleground/games/', '/hearthstone-top-decks/'):
+                        if mode == 'default' and handle != 'td-theme' and path in ('/', '/battleground/games/', '/hearthstone-top-decks/'):
                             self.assertIn(f'<style id="{handle}-critical-css">', html)
                             self.assertIn('media="print"', html)
                             self.assertIn('fetchpriority="low"', html)

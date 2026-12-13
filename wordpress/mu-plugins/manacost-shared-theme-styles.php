@@ -61,9 +61,9 @@ final class Manacost_Shared_Theme_Styles {
 	 * The subset is only used for the exact sheet version it was generated from;
 	 * any other version keeps the original blocking stylesheet.
 	 *
-	 * On narrow guest homepages the subset also covers the base theme. Keep
-	 * desktop navigation synchronous and the framework requests low priority.
-	 * An explicit setting selects site-wide preload or disables both modes.
+	 * Keep the base theme blocking. On guest landing pages, let the lead image
+	 * take priority over the two large framework sheets. An explicit setting
+	 * still selects the original site-wide preload mode or disables both modes.
 	 *
 	 * @param string $tag    Original stylesheet tag.
 	 * @param string $handle Registered style handle.
@@ -89,13 +89,10 @@ final class Manacost_Shared_Theme_Styles {
 			return $tag;
 		}
 
-		if ( defined( 'MANACOST_CRITICAL_THEME_CSS' ) ) {
-			$link = "<link rel=\"preload\" as=\"style\" id=\"%1\$s-css\" href=\"%3\$s\" onload=\"this.onload=null;this.rel='stylesheet'\" />";
-		} else {
-			$media_attrs = 'td-theme' === $handle ? 'media="print, (min-width: 981px)"' : 'media="print" fetchpriority="low"';
+		$link = defined( 'MANACOST_CRITICAL_THEME_CSS' )
+			? "<link rel=\"preload\" as=\"style\" id=\"%1\$s-css\" href=\"%3\$s\" onload=\"this.onload=null;this.rel='stylesheet'\" />"
 			// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- Replaces the already enqueued style_loader_tag in place.
-			$link = "<link rel=\"stylesheet\" $media_attrs id=\"%1\$s-css\" href=\"%3\$s\" onload=\"this.onload=null;this.media='all'\" />";
-		}
+			: "<link rel=\"stylesheet\" media=\"print\" fetchpriority=\"low\" id=\"%1\$s-css\" href=\"%3\$s\" onload=\"this.onload=null;this.media='all'\" />";
 
 		return sprintf(
 			"<style id=\"%1\$s-critical-css\">%2\$s</style>\n" . $link . "\n<noscript>%4\$s</noscript>\n",
@@ -130,10 +127,6 @@ final class Manacost_Shared_Theme_Styles {
 
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Exact comparison only, never reflected.
 		$uri = $_SERVER['REQUEST_URI'] ?? '';
-		if ( 'td-theme' === $handle ) {
-			return '/' === $uri && ! is_user_logged_in();
-		}
-
 		return in_array( $handle, array( 'td-standard-pack-framework-front-style', 'td-legacy-framework-front-style' ), true )
 			&& in_array( $uri, array( '/', '/hearthstone-top-decks/', '/battleground/games/' ), true )
 			&& ! is_user_logged_in();
