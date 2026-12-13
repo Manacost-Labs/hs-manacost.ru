@@ -27,6 +27,26 @@
 	var OPEN_DELAY = 140, SWITCH_DELAY = 90, CLOSE_DELAY = 260, HOVER_GRACE = 600, SEEN = 'hs-hdr-new-seen', timer = 0, rootScroll = 0, hoverOpened = 0,
 		news = [], seen = [], marks = null;
 
+	// Both logos share a download. Limit retries by URL even when the second logo
+	// joins an in-flight retry while the browser is still parsing the header.
+	var logoSelector = '#hs-hdr .hs-hdr__logo > img, .site-masthead-mark > img', retriedLogos = new Set();
+	d.addEventListener('error', function (event) {
+		var image = event.target;
+		if (image.tagName !== 'IMG' || image.srcset || !image.matches(logoSelector)) {
+			return;
+		}
+		var src = image.src;
+		if (src.indexOf(w.location.origin + '/wp-content/uploads/') !== 0 || retriedLogos.has(src)) {
+			return;
+		}
+		retriedLogos.add(src);
+		d.querySelectorAll(logoSelector).forEach(function (logo) {
+			if (logo.src === src && !logo.srcset && !logo.naturalWidth) {
+				logo.src = src;
+			}
+		});
+	}, true);
+
 	// «НОВОЕ» marks.
 	try {
 		news = JSON.parse((d.currentScript && d.currentScript.getAttribute('data-hs-new')) || '[]');
