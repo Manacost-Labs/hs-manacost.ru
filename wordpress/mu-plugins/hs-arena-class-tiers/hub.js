@@ -41,7 +41,9 @@
 	let selected = leader;
 	function selectClass() {
 		const hash = location.hash.slice(1);
-		const key = panels.has(hash) ? hash : leader;
+		// In-page anchors such as #arena-help are not classes: keep the reader's selection.
+		if (hash && !panels.has(hash)) return;
+		const key = hash || leader;
 		if (selected !== key) {
 			for (const modal of root.querySelectorAll('dialog[open]')) modal.close();
 			current.replaceChildren(...panels.get(key));

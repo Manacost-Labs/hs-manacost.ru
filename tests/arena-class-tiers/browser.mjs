@@ -322,6 +322,9 @@ check((await draft.innerText()).includes('5,0 п. п.') && !await draftButton('�
 await draftButton('К обзору').click();
 await hub.locator('[data-rank="paladin"]').click();
 await hub.getByRole('heading', { name: 'Паладин', exact: true }).waitFor();
+await hub.locator('.ah-lower a[href="#arena-help"]').click();
+await page.waitForTimeout(200);
+check(await hub.getByRole('heading', { name: 'Паладин', exact: true }).isVisible() && await hub.locator('[data-rank="paladin"][aria-current]').count() === 1, 'In-page help link keeps the selected class');
 await hub.locator('[data-group]').first().getByRole('button', {name: /Сравнить/}).click();
 check(await draft.locator('article').count() === 1, 'Independent draft from overview');
 await draftButton('Добавить группу').click();
