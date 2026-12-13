@@ -1,4 +1,4 @@
-import { testReaderEmail } from './reader-email.mjs';
+import { readerArticlePath, testReaderEmail } from './reader-email.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -26,6 +26,7 @@ function wp_print_inline_script_tag($code,$attributes){echo '<script id="'.$attr
 require $argv[1]; hs_manacost_reader_early_bootstrap();`, `${plugin}assets.php`], {encoding:'utf8'});
 let communityIdentity = { canModerateComments: false, paidSubscriber: false, commentingBlocked: false };
 const assets = new Map([
+  [readerArticlePath, ['text/html; charset=utf-8', '<!doctype html><h2 id="reader-comments">Комментарии</h2>']],
   ['/ui.css', ['text/css', readFileSync(`${plugin}ui.css`)]],
   ['/reader.css', ['text/css', readFileSync(`${plugin}reader.css`)]],
   ['/tailwind.css', ['text/css', readFileSync(`${plugin}tailwind.css`)]],

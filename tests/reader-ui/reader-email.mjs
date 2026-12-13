@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 
+export const readerArticlePath = '/novoe-dopolnenie-hearthstone-%c2%abvlast-temnoj-imperii%c2%bb/';
+
 // Browser-generated requests go only to a synthetic identity boundary, never to real accounts.
 export async function testReaderEmail({ page, origin, ready, capture, assertFits }) {
   const guest = page.locator('[data-reader-guest]');
@@ -176,7 +178,7 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
   assert.equal(starts.length, 0);
   assert.equal(await page.evaluate(value => JSON.stringify([localStorage, sessionStorage]).includes(value), account), false);
   await ready();
-  const article = '/novoe-dopolnenie-hearthstone-%c2%abvlast-temnoj-imperii%c2%bb/#reader-comments';
+  const article = readerArticlePath + '#reader-comments';
   await page.goto(origin + '/account/#login=' + encodeURIComponent(article));
   await password.waitFor();
   assert.equal(new URL(await guest.getByRole('link', {name: 'Google'}).getAttribute('href'), origin).searchParams.get('returnTo'), article);
@@ -187,6 +189,7 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
   outcome = 'ok';
   await open('Подтвердить и войти');
   await page.waitForURL(origin + article);
+  await page.getByRole('heading', { name: 'Комментарии', exact: true }).waitFor({ state: 'visible' });
   assert.deepEqual(attempts, ['/account/', '/account/', article]);
   assert.deepEqual(starts, []);
   await page.goto(origin + '/account/#reader-email=ok.' + handshake.intent);
