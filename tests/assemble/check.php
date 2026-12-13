@@ -65,6 +65,55 @@ foreach (['base'=>'69621', 'format'=>'wild', 'card'=>['BE_044']] as $key=>$value
     check(!HS_Assemble_Render::indexable(), 'Keep selection URLs out of the index, including '.$key);
     unset($_GET[$key]);
 }
+// IndexPilot resolves virtual pages to the home node and stores graph entries by @id.
+class WP_Query {
+    public function is_main_query() { return true; }
+    public function is_404() { return false; }
+    public function get($key) { return $key === 'hs_assemble'; }
+}
+function assemble_graph($includePage = true) {
+    $home = home_url('/');
+    $graph = new class {
+        public array $nodes = [];
+        public function add(array $node) { $this->nodes[$node['@id']] = $node; }
+        public function nodes() { return array_values($this->nodes); }
+    };
+    $graph->add(['@id'=>$home.'#website', '@type'=>'WebSite', 'url'=>$home]);
+    if ($includePage) $graph->add(['@id'=>$home.'#webpage', '@type'=>'WebPage', 'url'=>$home]);
+    HS_Assemble_Seo::schema_graph($graph);
+    return $graph->nodes;
+}
+check(count(assemble_graph()) === 2, 'Other routes must keep their graph');
+$wp_query = new WP_Query();
+$canonical = 'https://hs-manacost.ru/standard/assemble/';
+$graph = assemble_graph();
+$page = $graph[home_url('/').'#webpage'];
+check($page['url'] === $canonical && $page['@type'] === 'CollectionPage', 'Mark the catalogue as a collection');
+check($graph[home_url('/').'#website']['url'] === home_url('/'), 'Preserve the site node');
+check($page['name'] === HS_Assemble_Seo::title('') && $page['description'] === HS_Assemble_Seo::description(''), 'Page metadata agrees with schema');
+$crumbs = $graph[$page['breadcrumb']['@id']];
+check($crumbs['@type'] === 'BreadcrumbList' && array_column($crumbs['itemListElement'],'name') === ['Главная','Колоды','Сборка'], 'Match the visible trail');
+check(array_column($crumbs['itemListElement'],'position') === [1,2,3] && array_column($crumbs['itemListElement'],'item') === ['https://hs-manacost.ru/', 'https://hs-manacost.ru/hearthstone-top-decks/', $canonical], 'Canonical breadcrumb URLs');
+$banner = $graph[$page['primaryImageOfPage']['@id']];
+check($banner['@type'] === 'ImageObject' && $banner['url'] === HS_Assemble_Seo::social([])['og:image'] && $banner['width'] === 1400 && $banner['height'] === 467, 'Use the actual banner for the page image');
+$list = $graph[$page['mainEntity']['@id']];
+check($list['@type'] === 'ItemList' && $list['numberOfItems'] === 3 && array_column($list['itemListElement'],'name') === array_column($catalog,'name'), 'Catalogue order and names match the visible cards');
+$missingPage = assemble_graph(false);
+check(($missingPage[$canonical.'#webpage']['@type'] ?? '') === 'CollectionPage', 'A virtual catalogue needs its own page node when only the site is present');
+check(count($graph) === 5 && count($missingPage) === 5, 'One page, one breadcrumb trail, one image and one card list alongside the site');
+$options['hs_assemble_index']['standard']['BE_044']['count'] = 0;
+check(array_column(assemble_graph()[$list['@id']]['itemListElement'],'name') === ['Радж','Непроглядные глубины'], 'Never advertise unavailable cards');
+$options['hs_assemble_index']['standard'] = [];
+check(!isset(assemble_graph()[$list['@id']]), 'Empty catalogue has no card list');
+$options['hs_assemble_index']['standard'] = $catalog;
+$_GET['format'] = 'wild';
+check(!isset(assemble_graph()[$list['@id']]), 'Filtered views must not advertise the standard catalogue');
+unset($_GET['format']);
+foreach (['hs-manacost.com','test.hs-manacost.ru'] as $host) {
+    $alternate = assemble_graph();
+    check(count($alternate) === 2 && $alternate[home_url('/').'#webpage']['url'] === $canonical, 'Only the primary catalogue adds linked entities');
+}
+unset($host, $wp_query);
 $top=HS_Assemble_Sync::stored('standard','BE_044');
 check(($top['sourceText'] ?? '')==='Боевой клич: собирает существо за (4).','Show the actual plain Russian ability of the played card');
 check(($top['donors'][0]['offer'] ?? null)===36.7 && $top['donors'][0]['win']===69.5 && $top['donors'][0]['pick']===87.2, 'Keep card-level offer, win and pick rates separate from the two individual choices');

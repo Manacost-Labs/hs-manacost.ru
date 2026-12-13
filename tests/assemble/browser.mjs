@@ -22,9 +22,18 @@ try {
 	const results = ui.locator('#hsa-results');
 	const donors = results.locator('.hsa-donor');
 	assert.equal(await page.locator('h1').innerText(), 'Сборка в Hearthstone');
+	const heading = page.locator('.hs-cat-head');
+	assert.equal(await heading.locator('.hs-cat-head__stats').count(), 0, 'Omit the entire statistics row');
+	assert.doesNotMatch(await heading.textContent(), /Статистика за 7 дней|HSReplay/);
+	assert.deepEqual(await heading.locator('nav :is(a, [aria-current])').allTextContents(), ['Главная', 'Колоды', 'Сборка']);
+	assert.equal(await page.title(), 'Сборка в Hearthstone — какую способность выбрать | Манакост');
+	for (const tag of ['[property="og:title"]', '[name="twitter:title"]']) {
+		assert.equal(await page.locator('meta' + tag).getAttribute('content'), await page.title());
+	}
 	assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), 'https://hs-manacost.ru/standard/assemble/');
-	const description = await page.locator('meta[name=description]').first().getAttribute('content');
-	assert.match(description, /существо в центре/);
+	const description = await page.locator('meta[name=description]').getAttribute('content');
+	assert.match(description, /«Собирает».*существо в центре.*винрейт/);
+	assert.equal(await page.locator('meta[name="twitter:description"]').getAttribute('content'), description);
 	assert.equal(await page.locator('meta[property="og:description"]').first().getAttribute('content'), description);
 	assert.equal(await page.locator('meta[property="og:url"]').getAttribute('content'), 'https://hs-manacost.ru/standard/assemble/');
 	assert.equal(await page.locator('meta[property="og:type"]').getAttribute('content'), 'website');
@@ -41,7 +50,6 @@ try {
 	assert.equal(await banner.getAttribute('width'), '700');
 	assert.equal(await banner.getAttribute('height'), '233');
 	assert.ok(await banner.evaluate(img => img.naturalWidth > 0 && img.fetchPriority === 'high'));
-	assert.match(await page.title(), /Сборка в Hearthstone/);
 	assert.match(await page.locator('meta[name=robots]').first().getAttribute('content'), /noindex/);
 	await gallery.waitFor();
 	assert.equal(await gallery.locator('a:visible').count(), 3);
@@ -182,6 +190,8 @@ try {
 	await touch.route('https://api.kolodahearthstone.com/uploads/constructed-related/*', route =>
 		route.fulfill({ contentType:'image/svg+xml', body:'<svg xmlns="http://www.w3.org/2000/svg" width="404" height="558"></svg>' }));
 	await touch.goto(url);
+	assert.equal(await touch.locator('.hs-cat-head__stats').count(), 0);
+	assert.equal(await touch.title(), await page.title());
 	await touch.evaluate(() => { document.documentElement.dataset.hsTheme = 'dark'; });
 	assert.notEqual(await touch.locator('#hs-assemble').evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
 	await touch.locator('[data-card="BE_044"]:visible').tap();
