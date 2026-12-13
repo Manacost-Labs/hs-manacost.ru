@@ -154,6 +154,11 @@ if [[ "$environment" == staging && ! -f "$workspace_real/ops/ci/warm-staging-min
   exit 1
 fi
 
+# The installed module verifies the staged Reader artifact before publishing its UI.
+# Never execute a privileged helper from the runner checkout.
+cmp --silent "$workspace_real/ops/ci/deploy-reader.py" /usr/local/lib/hs-manacost/deploy-reader.py
+/usr/bin/python3 -I /usr/local/lib/hs-manacost/deploy-reader.py "$environment" "$commit_sha"
+
 backup_root="/var/backups/hs-manacost-deploy/$environment/$(date -u +%Y%m%dT%H%M%SZ)-$commit_sha"
 mkdir -p "$backup_root/wp-content/plugins" "$backup_root/wp-content/themes"
 
