@@ -10,7 +10,12 @@
 	let limit = 6;
 	let player = '';
 	const search = el('search');
-	const donors = [el('first'), el('second')];
+	const slots = [el('first'), el('second')];
+	const selected = [null, null];
+	const picker = el('picker');
+	const find = el('find');
+	let editing = 0;
+	const normalize = name => name.trim().toLowerCase().replaceAll('ё', 'е');
 	const narrow = window.matchMedia('(max-width: 700px)');
 	const catalog = root.querySelector('details');
 	const preview = el('preview');
@@ -43,7 +48,6 @@
 	}
 
 	function showBases() {
-		const normalize = name => name.toLowerCase().replaceAll('ё', 'е');
 		const term = normalize(search.value.trim());
 		const list = el('bases');
 		const bases = tree.bases.filter(card => matching(card) && normalize(card.name).includes(term));
@@ -78,7 +82,7 @@
 		image.dataset.art = option.card.id;
 		image.setAttribute('aria-label', 'Показать карту «' + option.card.name + '»');
 		image.append(portrait(option.card));
-		if (winner) info.append(node('strong', 'Лучший винрейт', 'hsa-badge'));
+		if (winner) info.append(node('strong', 'Рекомендуем', 'hsa-badge'));
 		info.append(node('b', option.card.name + (trigger ? ' · Условие' : ' · Эффект')), ability);
 		const numbers = node('div', '', 'hsa-numbers');
 		if (option.win == null) {
@@ -95,16 +99,27 @@
 	function results() {
 		const output = el('results');
 		const pool = tree.donors.filter(matching);
-		const picked = donors.map(select => pool.find(d => d.dbf === Number(select.value))).filter(Boolean);
+		const picked = selected.filter(Boolean);
 		const all = pool.flatMap(choicesOf).filter(o => o.picks > 0);
-		all.sort((a, b) => Number(a.low) - Number(b.low) || b.pick - a.pick || b.win - a.win);
+		const byWin = el('order').value === 'win';
+		all.sort((a, b) => Number(a.low) - Number(b.low) ||
+			(byWin ? b.win - a.win || b.picks - a.picks : b.pick - a.pick || b.win - a.win));
 		const shown = compare ? picked.flatMap(choicesOf) : all.slice(0, limit);
 		const ranked = shown.filter(o => !o.low && o.win != null).sort((a, b) => b.win - a.win || b.picks - a.picks);
 		output.replaceChildren();
 		el('more').hidden = compare || limit >= all.length;
-		if (compare && picked.length !== 2) {
-			output.append(node('p', 'Выберите двух разных существ, чтобы сравнить четыре сборки.'));
-			return;
+		const advice = el('advice');
+		advice.hidden = true;
+		advice.replaceChildren();
+		if (compare && picked.length !== 2) return;
+		if (compare && ranked.length) {
+			const best = ranked[0];
+			const half = best.half === 'trigger' ? 'условие' : 'эффект';
+			const title = 'Возьмите ' + half + ' карты «' + best.card.name + '»';
+			const reason = ranked.length === 1 ? 'Для остальных вариантов мало данных' : 'Лучший винрейт среди вариантов с 10 и более выборами';
+			const evidence = percent(best.win) + ' побед · Выборов ' + best.picks.toLocaleString('ru-RU') + '. ' + reason + '.';
+			advice.append(node('strong', title), node('span', best.trigger + ' ' + best.effect), node('small', evidence));
+			advice.hidden = false;
 		}
 		if (!shown.length) output.append(node('p', 'Для этой основы пока нет статистики выбора.'));
 		if (compare && !ranked.length) output.append(node('p', 'Недостаточно данных, чтобы рекомендовать вариант.'));
@@ -112,12 +127,64 @@
 	}
 
 	function updatePair() {
-		donors.forEach((select, i) => {
-			for (const option of select.options) {
-				option.disabled = !!option.value && option.value === donors[1 - i].value;
-			}
+		slots.forEach((slot, i) => {
+			const card = selected[i];
+			const label = i ? 'Второе существо' : 'Первое существо';
+			slot.replaceChildren();
+			if (card) {
+				const name = node('span', card.name);
+				name.append(node('small', 'Заменить'));
+				slot.append(portrait(card), name);
+			} else slot.append(node('span', label), node('small', 'Выбрать'));
 		});
+		el('clear').hidden = !selected.some(Boolean);
 		results();
+	}
+
+	function matches() {
+		const list = el('matches');
+		const term = normalize(find.value);
+		list.replaceChildren();
+		const available = tree.donors.filter(card => matching(card) && normalize(card.name).includes(term));
+		available.sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+		for (const card of available) {
+			const button = node('button');
+			button.type = 'button';
+			button.dataset.id = card.dbf;
+			button.disabled = selected[1 - editing] === card;
+			button.append(portrait(card), node('span', card.name));
+			if (button.disabled) button.append(node('small', 'Уже выбрано'));
+			button.onclick = () => {
+				selected[editing] = card;
+				picker.close();
+				updatePair();
+				if (!selected[1 - editing]) slots[1 - editing].focus();
+				else (el('advice').hidden ? el('results') : el('advice')).scrollIntoView({ block: 'nearest' });
+			};
+			list.append(button);
+		}
+		if (!available.length) list.append(node('p', 'Ничего не найдено. Проверьте имя существа или выбранный класс.'));
+		list.scrollTop = 0;
+	}
+
+	function openPicker(index) {
+		editing = index;
+		el('title').textContent = index ? 'Второе существо' : 'Первое существо';
+		find.value = '';
+		matches();
+		picker.showModal();
+		find.focus();
+	}
+
+	function quickPick(input, list) {
+		input.addEventListener('keydown', event => {
+			if (event.isComposing || !['Enter', 'ArrowDown'].includes(event.key)) return;
+			const button = list.querySelector('button:enabled');
+			if (!button) return;
+			event.preventDefault();
+			if (event.key === 'ArrowDown') button.focus();
+			else if (input.value.trim()) button.click();
+		});
 	}
 
 	function mode(pair) {
@@ -125,6 +192,7 @@
 		el('best').setAttribute('aria-pressed', String(!pair));
 		el('pair').setAttribute('aria-pressed', String(pair));
 		el('offer').hidden = !pair;
+		el('hint').hidden = pair;
 		results();
 	}
 
@@ -140,17 +208,19 @@
 		search.value = '';
 		limit = 6;
 		showBases();
-		const options = tree.donors.filter(matching).sort((a, b) => a.name.localeCompare(b.name, 'ru'));
-		for (const select of donors) {
-			select.replaceChildren(new Option('Выберите существо', ''));
-			for (const card of options) select.add(new Option(card.name, card.dbf));
-		}
+		if (picker.open) picker.close();
+		selected.fill(null);
+		updatePair();
 		for (const list of root.querySelectorAll('[data-list]')) {
 			list.hidden = list.dataset.list !== tree.format;
 			for (const link of list.children) {
 				if (!list.hidden && link.dataset.card === tree.id) {
 					link.setAttribute('aria-current', 'page');
-					catalog.querySelector('summary').textContent = 'Карта · ' + link.querySelector('.hsa-name').textContent;
+					const art = link.querySelector('img').cloneNode();
+					art.loading = 'eager';
+					const name = node('span', link.querySelector('.hsa-name').textContent);
+					name.append(node('small', 'Карта с механикой «Собирает»'));
+					el('source').replaceChildren(art, name);
 				} else link.removeAttribute('aria-current');
 			}
 		}
@@ -161,7 +231,6 @@
 			if (link.dataset.format === tree.format) link.setAttribute('aria-current', 'page');
 			else link.removeAttribute('aria-current');
 		}
-		mode(compare);
 	}
 
 	function selectionUrl(format, card) {
@@ -191,15 +260,15 @@
 			refresh();
 			if (reason === 'link') {
 				history.pushState({ format, card }, '', selectionUrl(format, card));
-				if (narrow.matches) {
+				if (catalog.open) {
 					catalog.open = false;
 					catalog.querySelector('summary').focus();
 				}
 			}
 			if (reason === 'base') {
-				const selected = root.querySelector('.hsa-base[aria-pressed=true]');
-				selected?.focus({ preventScroll: true });
-				selected?.scrollIntoView({ block: 'nearest' });
+				const active = narrow.matches ? el('current') : root.querySelector('.hsa-base[aria-pressed=true]');
+				active?.focus({ preventScroll: true });
+				active?.scrollIntoView({ block: narrow.matches ? 'start' : 'nearest' });
 				preview.hidden = true;
 			}
 			status.textContent = '';
@@ -245,8 +314,27 @@
 	search.addEventListener('input', showBases);
 	el('best').onclick = () => mode(false);
 	el('pair').onclick = () => mode(true);
+	el('order').addEventListener('change', () => { limit = 6; results(); });
+	catalog.addEventListener('toggle', () => {
+		catalog.querySelector('.hsa-change').textContent = catalog.open ? 'Свернуть' : 'Сменить карту';
+	});
 	el('more').onclick = () => { limit += 10; results(); };
-	donors.forEach(select => select.addEventListener('change', updatePair));
+	slots.forEach((slot, i) => { slot.onclick = () => openPicker(i); });
+	el('close').onclick = () => picker.close();
+	picker.addEventListener('keydown', event => {
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			picker.close();
+		}
+	});
+	el('clear').onclick = () => {
+		selected.fill(null);
+		updatePair();
+		slots[0].focus();
+	};
+	find.addEventListener('input', matches);
+	quickPick(find, el('matches'));
+	quickPick(search, el('bases'));
 
 	function showPreview(target) {
 		const box = target.getBoundingClientRect();
@@ -285,7 +373,6 @@
 		if (img.complete && !img.naturalWidth) missingArt(img);
 	}
 	refresh();
-	if (narrow.matches) catalog.open = false;
 	el('initial').remove();
 	el('tool').hidden = false;
 })();

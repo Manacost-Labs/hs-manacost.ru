@@ -98,8 +98,8 @@ final class HS_Assemble_Render {
 			}
 			$lists .= '</div>';
 		}
-		return '<nav class="hsa-tabs" aria-label="Формат">' . $links . '</nav>'
-			. '<details open><summary>Карта с механикой «Собирает»</summary>' . $lists . '</details>';
+		return '<div class="hsa-start"><nav class="hsa-tabs" aria-label="Формат">' . $links . '</nav>'
+			. '<details><summary><span id="hsa-source">' . esc_html( self::cards( $format )[ $id ]['name'] ) . '</span><span class="hsa-change">Сменить карту</span></summary>' . $lists . '</details></div>';
 	}
 
 	/**
@@ -165,21 +165,37 @@ final class HS_Assemble_Render {
 				<section class="hsa-panel">
 					<h2>Что выпало?</h2>
 					<label id="hsa-hero">Ваш класс<select id="hsa-class"><option value="">Все классы</option>' . $classes . '</select></label>
-					<label>Основа сборки<input type="search" placeholder="Поиск существа" id="hsa-search" autocomplete="off"></label>
+					<label>Основа сборки<input type="search" placeholder="Введите имя существа" id="hsa-search" autocomplete="off"></label>
 					<div id="hsa-bases"></div>
 				</section>
 				<section class="hsa-panel">
-					<h2 id="hsa-current"></h2>
+					<h2 id="hsa-current" tabindex="-1"></h2>
 					<p id="hsa-stats"></p>
 					<div class="hsa-tabs"><button type="button" aria-pressed="true" id="hsa-best">Лучшие сборки</button>
 						<button type="button" aria-pressed="false" id="hsa-pair">Мне предложили</button></div>
-					<div id="hsa-offer" hidden><label>Первое существо<select id="hsa-first"></select></label>
-						<label>Второе существо<select id="hsa-second"></select></label></div>
+					<div id="hsa-offer" hidden>
+						<div class="hsa-prompt"><span>Выберите двух существ</span>
+							<button type="button" id="hsa-clear" hidden>Сбросить</button></div>
+						<div class="hsa-slots">
+							<button type="button" aria-haspopup="dialog" id="hsa-first"></button>
+							<button type="button" aria-haspopup="dialog" id="hsa-second"></button>
+						</div>
+					</div>
+					<div id="hsa-advice" role="status" hidden></div>
+					<div id="hsa-hint">
+						<p>Уже в игре? Нажмите «Мне предложили» и выберите двух существ.</p>
+						<label>Сортировка<select id="hsa-order"><option value="pick">По частоте выбора</option><option value="win">По винрейту</option></select></label>
+					</div>
 					<div id="hsa-results" aria-live="polite"></div>
 					<button type="button" id="hsa-more" hidden>Показать ещё</button>
-					<p class="hsa-help">Золотым выделена часть способности, которую даёт выбранное существо. Частота выбора показывает, как часто игроки брали этот вариант, когда он был доступен. Винрейт учитывает только игры с этим выбором.</p>
+					<p class="hsa-help">Золотым выделена новая часть способности. «Выбор» показывает, как часто игроки брали этот вариант. «Винрейт» показывает, сколько таких игр они выиграли. Для рекомендации нужно не меньше 10 выборов.</p>
 				</section>
 			</div>
+			<dialog id="hsa-picker" aria-labelledby="hsa-title">
+				<div class="hsa-prompt"><h2 id="hsa-title"></h2><button type="button" id="hsa-close">Закрыть</button></div>
+				<label>Поиск по имени<input type="search" id="hsa-find" placeholder="Введите часть имени" autocomplete="off"></label>
+				<div id="hsa-matches"></div>
+			</dialog>
 			<img id="hsa-preview" alt="" referrerpolicy="no-referrer" hidden>
 		</div>';
 	}
