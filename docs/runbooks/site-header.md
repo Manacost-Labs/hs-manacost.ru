@@ -35,12 +35,14 @@ one level per section. The brief is Trello card T0Xc6682; the tracker button is 
 A new link or tool is one entry in `tree.php` (label, site path, icon from `HS_Manacost_Site_Header_Render::ICONS`).
 A new icon is one line in `ICONS` of `build-icons.py` and in `ICONS` of `class-render.php`; rebuild the block with
 the command in the script's header (fonttools in a throwaway venv, never on the server).
+A section's footer link (`more`) is left out when a group above already links to the same page, so a menu never
+lists one page twice («Все колоды», «Все новости», Arena).
 
 ## «НОВОЕ»
 
 A new feature gets `'new' => array( 'id' => ..., 'version' => 1, 'since' => 'Y-m-d' )` on its item in `tree.php`
-(the release day, Moscow). For seven days from that day the item carries a mint «НОВОЕ» plate and its section a mint
-dot, on desktop and in the phone panel. `site-header.js` hides both for a reader who has loaded the feature's page
+(the release day, Moscow). For seven days from that day the item carries a mint «НОВОЕ» plate, on desktop and in the
+phone panel (no dot by the section: the owner dropped it). `site-header.js` hides it for a reader who has loaded the feature's page
 (remembered in `localStorage` key `hs-hdr-new-seen` as `id:version`; a new version shows again) and on cached pages
 that outlived the week. Opening a menu keeps the mark. The mark is in the page HTML, so it appears for everyone only
 once page caches are refreshed after the release.

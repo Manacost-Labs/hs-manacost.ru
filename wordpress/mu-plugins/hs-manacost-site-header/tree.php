@@ -12,7 +12,7 @@
  * An item: label, url, optional icon (a name from HS_Manacost_Site_Header_Render::ICONS, or `cls-<class>` for a crest),
  * art (tile picture of hs-manacost-nav-menu/tiles/), dynamic (`bg-meta`: the newest Battlegrounds meta report, `url`
  * when none) and new: a new feature gets array( 'id', 'version', 'since' => release date, Y-m-d in Moscow ). It then
- * shows «НОВОЕ» and a mint dot by its section for 7 days, until the reader opens its page; a new version shows again.
+ * shows a «НОВОЕ» plate for 7 days, until the reader opens its page; a new version shows again.
  *
  * @package HSManacost
  */

@@ -122,7 +122,7 @@ final class HS_Manacost_Site_Header_Render {
 		$id    = sanitize_key( (string) ( $section['id'] ?? '' ) );
 		$label = (string) ( $section['label'] ?? '' );
 		$html  = '<li class="hs-hdr__section' . ( $current ? ' is-current' : '' ) . '" data-hs-section="' . esc_attr( $id ) . '">'
-			. self::link( 'hs-hdr__label', (string) ( $section['url'] ?? '' ), '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>' . self::dots( $section ), $here )
+			. self::link( 'hs-hdr__label', (string) ( $section['url'] ?? '' ), '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>', $here )
 			. '<button type="button" class="hs-hdr__caret" aria-expanded="false" aria-controls="hs-hdr-dd-' . esc_attr( $id ) . '">'
 			. '<span class="screen-reader-text">Подменю «' . esc_html( $label ) . '»</span>' . self::icon( 'chevron' ) . '</button>'
 			. '<div class="hs-hdr__dd" id="hs-hdr-dd-' . esc_attr( $id ) . '" hidden><div class="hs-hdr__cols">';
@@ -130,7 +130,7 @@ final class HS_Manacost_Site_Header_Render {
 			$html .= self::group( (array) $group, $id . '-' . (int) $index, $here, 'dd' );
 		}
 		$html .= self::card( (array) ( $section['card'] ?? array() ) ) . '</div>';
-		$more  = (array) ( $section['more'] ?? array() );
+		$more  = self::more( $section );
 		if ( $more ) {
 			$html .= '<a class="hs-hdr__more" href="' . esc_url( self::url( (string) $more['url'] ) ) . '"><span class="hs-hdr__text">' . esc_html( (string) $more['label'] ) . '</span>' . self::icon( 'arrow' ) . '</a>';
 		}
@@ -255,24 +255,6 @@ final class HS_Manacost_Site_Header_Render {
 	}
 
 	/**
-	 * Mint dots by a section name, one per due mark inside it (they overlap; any one left shows the dot).
-	 *
-	 * @param array<string, mixed> $section Section.
-	 */
-	private static function dots( array $section ): string {
-		$html = '';
-		$seen = array();
-		foreach ( self::section_items( $section ) as $item ) {
-			$mark = self::new_mark( $item, self::$now );
-			if ( $mark && ! isset( $seen[ $mark['key'] ] ) ) {
-				$seen[ $mark['key'] ] = true;
-				$html                .= '<span class="hs-hdr__dot" data-hs-new="' . esc_attr( $mark['key'] ) . '" aria-hidden="true"></span>';
-			}
-		}
-		return $html;
-	}
-
-	/**
 	 * Dropdown card: the newest article of the section, with the next one as a hidden stand-in (site-header.js shows
 	 * it when the page already links to the newest, as the home page does right under the header); the section's tool
 	 * when nothing is fresh.
@@ -361,7 +343,7 @@ final class HS_Manacost_Site_Header_Render {
 			$id      = sanitize_key( (string) $section['id'] );
 			$label   = (string) ( $section['mobile'] ?? $section['label'] );
 			$root   .= '<li><button type="button" class="hs-hdr__prow hs-hdr__next' . ( $current === $section['id'] ? ' is-current' : '' ) . '" data-hs-open="' . esc_attr( $id ) . '" aria-controls="hs-hdr-lv-' . esc_attr( $id ) . '" aria-expanded="false">'
-				. self::icon( (string) ( $section['icon'] ?? '' ) ) . '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>' . self::dots( $section ) . self::icon( 'next' ) . '</button></li>';
+				. self::icon( (string) ( $section['icon'] ?? '' ) ) . '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>' . self::icon( 'next' ) . '</button></li>';
 			$levels .= self::level( $section, $id, $label, $here );
 		}
 		$root .= '</ul><div class="hs-hdr__pfoot">' . self::account( 'hs-hdr__pfoot-link', 'Кабинет' ) . self::telegram( (array) ( $tree['telegram'] ?? array() ), 'hs-hdr__pfoot-link' ) . '</div></div>';
@@ -388,9 +370,30 @@ final class HS_Manacost_Site_Header_Render {
 			}
 			$html .= self::group( $group, $id . '-' . (int) $index, $here, 'pn' );
 		}
-		$more  = (array) ( $section['more'] ?? array() );
+		$more  = self::more( $section );
 		$html .= $more ? '<a class="hs-hdr__prow hs-hdr__pmore" href="' . esc_url( self::url( (string) $more['url'] ) ) . '">' . self::icon( 'grid' ) . '<span class="hs-hdr__text">' . esc_html( (string) $more['label'] ) . '</span>' . self::icon( 'next' ) . '</a>' : '';
 		return $html . '</div>';
+	}
+
+	/**
+	 * The section's footer link, unless a group above already links to the same page.
+	 *
+	 * @param array<string,mixed> $section Section.
+	 * @return array<string,mixed>
+	 */
+	private static function more( array $section ): array {
+		$more = (array) ( $section['more'] ?? array() );
+		if ( ! $more ) {
+			return array();
+		}
+		foreach ( (array) ( $section['groups'] ?? array() ) as $group ) {
+			foreach ( (array) ( ( (array) $group )['items'] ?? array() ) as $item ) {
+				if ( (string) ( ( (array) $item )['url'] ?? '' ) === (string) $more['url'] ) {
+					return array();
+				}
+			}
+		}
+		return $more;
 	}
 
 	/**

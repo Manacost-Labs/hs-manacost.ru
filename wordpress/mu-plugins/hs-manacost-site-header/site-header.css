@@ -87,7 +87,7 @@
 	transition: color 0.15s ease;
 }
 
-/* «НОВОЕ»: a mint plate on the new feature, a mint dot by its section (site-header.js hides both once seen). */
+/* «НОВОЕ»: a mint plate on the new feature (site-header.js hides it once seen). */
 .hs-hdr .hs-hdr__new {
 	display: inline-block;
 	flex: none;
@@ -103,20 +103,6 @@
 	text-shadow: none;
 }
 
-.hs-hdr .hs-hdr__dot {
-	display: inline-block;
-	flex: none;
-	inline-size: 7px;
-	block-size: 7px;
-	margin-inline-start: 5px;
-	border-radius: 50%;
-	background: var(--hh-mint);
-	vertical-align: super;
-}
-
-.hs-hdr .hs-hdr__dot + .hs-hdr__dot {
-	margin-inline-start: -7px;
-}
 
 .hs-hdr .screen-reader-text {
 	position: absolute;
@@ -248,14 +234,6 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 	.hs-hdr .hs-hdr__section.is-current .hs-hdr__label::after,
 	.hs-hdr .hs-hdr__section.is-open .hs-hdr__label::after {
 		transform: none;
-	}
-
-	/* The dot sits over the end of the name and takes no room, so the arrow keeps its place. */
-	.hs-hdr .hs-hdr__label .hs-hdr__dot {
-		position: absolute;
-		inset-block-start: 15px;
-		inset-inline-start: calc(100% - 1px);
-		margin: 0;
 	}
 
 	.hs-hdr .hs-hdr__caret {
@@ -906,10 +884,6 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 		color: var(--hh-muted);
 	}
 
-	.hs-hdr .hs-hdr__prow .hs-hdr__dot {
-		margin-inline-start: -6px;
-		vertical-align: baseline;
-	}
 
 	.hs-hdr .hs-hdr__prow.is-current .hs-hdr__text,
 	.hs-hdr .hs-hdr__prow[aria-current] .hs-hdr__text {

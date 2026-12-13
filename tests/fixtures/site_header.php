@@ -108,6 +108,11 @@ foreach ( $xp->query( '//*[@aria-labelledby]' ) as $el ) {
 }
 
 // Current section and page.
+foreach ( array( 'hs-hdr-dd-decks', 'hs-hdr-lv-decks' ) as $box ) {
+	$all = $xp->query( '//*[@id="' . $box . '"]//a[@href="https://hs-manacost.ru/hearthstone-top-decks/"]' );
+	check( 1 === $all->length, 'One «Все колоды» link per decks menu, no repeated footer: ' . $box );
+}
+check( 1 === $xp->query( '//*[@id="hs-hdr-dd-bg"]/a[contains(@class,"hs-hdr__more")]' )->length, 'A footer link to a page not listed above stays' );
 $current = $xp->query( '//li[contains(@class,"hs-hdr__section") and contains(@class,"is-current")]' );
 check( 1 === $current->length && 'bg' === $current->item( 0 )->getAttribute( 'data-hs-section' ), 'The BG section is current on /battleground/heroes/' );
 check( $xp->query( '//a[@aria-current="page"][contains(@href,"/battleground/heroes/")]' )->length >= 2, 'The page link is marked current' );
@@ -194,9 +199,7 @@ $marked = new DOMDocument();
 $marked->loadHTML( '<?xml encoding="utf-8"?>' . HS_Manacost_Site_Header_Render::header( $tree, array( '/' ), $noon ) );
 $mx     = new DOMXPath( $marked );
 check( 2 === $mx->query( '//span[@class="hs-hdr__new"][@data-hs-new="' . $key . '"][.="Новое"]' )->length, 'Plate on the feature in the dropdown and in the phone level' );
-check( 1 === $mx->query( '//li[@data-hs-section="' . $section_id . '"]/a[@class="hs-hdr__label"]/span[@class="hs-hdr__dot"][@data-hs-new="' . $key . '"][@aria-hidden="true"]' )->length, 'Dot by the section name' );
-check( 1 === $mx->query( '//button[@data-hs-open="' . $section_id . '"]/span[@class="hs-hdr__dot"][@data-hs-new="' . $key . '"]' )->length, 'Dot on the section row of the phone panel' );
-check( 2 === $mx->query( '//span[@class="hs-hdr__dot"]' )->length, 'No dot on other sections (one on the bar, one in the panel)' );
+check( 0 === $mx->query( '//*[contains(@class,"hs-hdr__dot")]' )->length, 'No dot by the section: only the plate marks the feature' );
 $after = HS_Manacost_Site_Header_Render::header( $tree, array( '/' ), $noon + 8 * DAY_IN_SECONDS );
 check( ! str_contains( $after, 'data-hs-new' ), 'No marks once the week is over' );
 check( array( array( 'k' => $key, 'p' => $entry['url'], 'u' => HS_Manacost_Site_Header_Render::new_mark( $entry, $noon )['until'] * 1000 ) ) === HS_Manacost_Site_Header_Render::news( $tree, $noon ), 'The script gets the key, the feature path and the end' );
