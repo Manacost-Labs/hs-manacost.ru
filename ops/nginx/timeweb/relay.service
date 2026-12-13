@@ -1,0 +1,33 @@
+[Unit]
+Description=Manacost isolated Timeweb TLS endpoint
+After=network.target
+
+[Service]
+User=hs-tw-relay
+Group=hs-tw-standby
+RuntimeDirectory=manacost-timeweb
+RuntimeDirectoryMode=0750
+LoadCredential=relay.conf:/etc/manacost-timeweb/relay.conf
+LoadCredential=ru.pem:/etc/manacost-timeweb/ru.pem
+LoadCredentialEncrypted=ru.key:/etc/manacost-timeweb/ru.cred
+LoadCredential=com.pem:/etc/letsencrypt/live/hs-manacost.com/fullchain.pem
+LoadCredential=com.key:/etc/letsencrypt/live/hs-manacost.com/privkey.pem
+LoadCredential=ca.pem:/etc/manacost-timeweb/ca.pem
+ExecStartPre=/usr/sbin/nginx -t -e stderr -p %d/ -c relay.conf
+ExecStart=/usr/sbin/nginx -e stderr -p %d/ -c relay.conf -g "daemon off;"
+KillSignal=SIGQUIT
+TimeoutStopSec=15s
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=151.80.21.140/32
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target
