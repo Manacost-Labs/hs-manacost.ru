@@ -141,6 +141,8 @@ test('authenticated non-subscriber gets the manual placement without a Floor Ad'
   const password = process.env.WP_TEST_ADMIN_PASSWORD;
   if (!username || !password) throw new Error('Disposable integration credentials required');
   await page.goto('/wp-login.php');
+  // Wait for WordPress to finish its delayed autofocus before filling either field.
+  await expect(page.locator('#user_login')).toBeFocused();
   await page.getByLabel('Username or Email Address').fill(username);
   await page.locator('#user_pass').fill(password);
   await page.getByRole('button', { name: 'Log In' }).click();

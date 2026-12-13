@@ -17,12 +17,15 @@ const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
 const openPages = [];
 async function login(context, user, pass) {
   const page = await context.newPage();
-  openPages.push(page);
   page.on('pageerror', e => report.errors.push(`${new URL(page.url()).pathname}: ${e.message}`));
   await page.goto(`${base}/wp-login.php`);
+  // Core focuses and selects this field on a timer. Wait before filling either field.
+  await page.locator('#user_login:focus').waitFor();
   await page.locator('#user_login').fill(user);
   await page.locator('#user_pass').fill(pass);
   await Promise.all([page.waitForURL(/\/wp-admin\//), page.locator('#wp-submit').click()]);
+  // Only authenticated pages belong in failure screenshots.
+  openPages.push(page);
   return page;
 }
 const restNonce = page => page.evaluate(async url => (await fetch(url)).text(), `${admin}/admin-ajax.php?action=rest-nonce`);

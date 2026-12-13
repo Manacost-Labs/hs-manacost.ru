@@ -209,3 +209,47 @@ Novosibirsk connectivity is now a dependency of regional measurements.
    absent and reload systemd. The smoke script resumes direct connections
    when the socket disappears. Verify hashes, probes and controller state.
    Never change the quarantine file by hand.
+
+## Keep direct.hs-manacost.ru independent of apex failover
+
+The two Russian edges run the host-managed `hs-manacost-health-failover`
+oneshot every minute. Moscow is the primary writer. Novosibirsk can take over
+when Moscow fails. Both must manage only the A records for `hs-manacost.ru`.
+Otherwise a healthy Moscow is re-added to `direct.hs-manacost.ru` even after
+the operator has pinned it to Novosibirsk.
+
+The approved DNS state for `test.hs-manacost.ru` and `direct.hs-manacost.ru`
+is one DNS-only A record each, `186.246.28.244`, TTL 60. These two names
+depend on Novosibirsk. Both Russian proxies must remain eligible on the public
+domains. Keep the existing Cloudflare load balancers and health checks.
+
+1. Confirm staging still challenges unauthenticated requests and returns
+   `noindex` through Novosibirsk. Verify the direct hostname's certificate,
+   complete homepage and SHA-256 of the 512px PWA icon on that edge.
+2. On private copies of `/usr/local/sbin/hs-manacost-health-failover` from
+   **both** hosts verify SHA-256
+   `50166ece322201cd684b0a84f9f56bf79441a864ad2e40520106c72e3ad5343e`.
+   Apply `ops/monitoring/hs-manacost-health-failover.patch` with
+   `patch --batch -F0`. Run
+   `python3 ops/monitoring/verify-edge-failover.py PATH_TO_PATCHED_COPY`.
+   It checks the reviewed digest and exercises the real DNS planner offline.
+   Running the live controller with `--dry-run` still writes health state.
+3. This host configuration is separate from the WordPress deployment. On
+   Novosibirsk first, then Moscow, take the service's exclusive
+   `/run/hs-manacost-health-failover.lock`, recheck the original digest,
+   back up the original in a root-only directory and atomically install
+   the checked copy with unchanged ownership and permissions. Verify SHA-256
+   `1697694fdcd7797aae7b0cc8fac0b09a9ba67052b72aa48ab281552693775cbd`.
+   Keep the timers active. Stop on any unexpected state.
+4. Only after both writers have changed, confirm the exact DNS records
+   and remove only the Moscow A record for `direct` if still present.
+   Wait for two successful timer cycles and at least one TTL. Verify both
+   authoritative nameservers and regional resolvers, TLS, full transfers,
+   staging protection and the original steering for both public domains.
+   Test the public Moscow IP from Russia and track the European probe separately.
+
+For an authorized rollback, check the installed digest, restore both backups
+under the same locks and verify the original checksums. The next primary
+cycle can restore Moscow on `direct`. Recheck authoritative answers and
+regional transfers. Restoring the separate staging A record to Moscow needs
+its own DNS reversal. Never change the staging TXT record.
