@@ -280,6 +280,8 @@ if ('library' === $argv[1]) {
 	}
 	$post->post_name = 'other';
 	check($body === $filter($body), 'unrelated article');
+	$post->ID = 12336;
+	check('<h2>Введение</h2>' === $filter('<h1>Введение</h1>'), 'keep one page title for the introduction');
 	$post->ID = 79576;
 	$legacy = '<h1 id="cards"><strong>135/135 карт</strong></h1><h1 style="text-align:center"><img src="witchwood.jpg"></h1><h1></h1><h2>Раздел</h2>';
 	$fixed = '<h2 id="cards"><strong>135/135 карт</strong></h2><div style="text-align:center"><img src="witchwood.jpg"></div><div></div><h2>Раздел</h2>';

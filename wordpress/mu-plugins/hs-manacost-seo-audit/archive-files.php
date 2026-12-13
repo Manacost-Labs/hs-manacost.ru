@@ -1,7 +1,8 @@
 <?php
 /**
- * Confirmed missing uploads by article. An empty value only removes a srcset
- * candidate. Other values name an intact variant of the same attachment.
+ * Confirmed missing uploads by article. An empty string only removes a srcset
+ * candidate. False also removes an unusable enlargement link. A nonempty
+ * string names an intact variant of the same attachment.
  * Remove the corresponding entry when the missing file is restored.
  *
  * @package HSManacost
@@ -42,7 +43,7 @@ return array(
 	6569  => array(
 		'2015/03/AlAkir-218x300.jpg' => '',
 		'2015/03/AlAkir-260x357.jpg' => '',
-		'2015/03/AlAkir.jpg'         => '',
+		'2015/03/AlAkir.jpg'         => false,
 	),
 	6981  => array(
 		'2015/03/Мажордом-Экзекутус-198x300.png' => '',

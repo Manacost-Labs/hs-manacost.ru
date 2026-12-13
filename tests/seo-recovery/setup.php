@@ -16,6 +16,12 @@ $expected = '<a href="' . $good . '"><img alt="Маг" src="' . $good . '" srcse
 $lazy = '<img src="placeholder.gif" data-lazy-src="' . $old . '" data-lazy-srcset="' . $gone . ' 394w" data-lazy-sizes="100vw">';
 $processed = new WP_HTML_Tag_Processor(HS_Manacost_Archive_Media::repair($lazy, 1449));
 $unrelated = str_replace('hs-manacost.com', 'hs-manacost.com.invalid', $markup) . '<a href="' . $old . '?download">Скачать</a>';
+$thumbnail = '<img src="/wp-content/uploads/2015/03/AlAkir-198x300.jpg">';
+$broken = '<a href="/wp-content/uploads/2015/03/AlAkir.jpg">' . $thumbnail . '</a>';
+$link = new WP_HTML_Tag_Processor(HS_Manacost_Archive_Media::repair($broken, 6569));
+if (!$link->next_tag('A') || $link->get_attribute('href') !== null || !str_contains($link->get_updated_html(), $thumbnail)) {
+    throw new RuntimeException('Keep only the verified thumbnail when the full image is missing.');
+}
 if (HS_Manacost_Archive_Media::repair($markup, 1449) !== $expected
     || HS_Manacost_Archive_Media::repair($expected, 1449) !== $expected
     || HS_Manacost_Archive_Media::repair($markup, 1450) !== $markup

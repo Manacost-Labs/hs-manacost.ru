@@ -16,7 +16,7 @@ final class HS_Manacost_SEO_Archives {
 	private const MARKER     = '<aside class="hs-season-note"';
 
 	/** Both desktop and mobile templates already supply the title for these articles. */
-	private const EXTRA_HEADINGS = array( 17659, 18174, 40964, 56337, 58918, 65916, 66046, 79576, 89595, 122537 );
+	private const EXTRA_HEADINGS = array( 12336, 17659, 18174, 40964, 56337, 58918, 65916, 66046, 79576, 89595, 122537 );
 
 	/** Register only on the public HTML route. */
 	public static function register(): void {

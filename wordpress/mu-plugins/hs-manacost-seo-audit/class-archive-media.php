@@ -58,7 +58,9 @@ final class HS_Manacost_Archive_Media {
 				$url = $tags->get_attribute( $attribute );
 				if ( is_string( $url ) && preg_match( self::UPLOAD, $url, $parts ) ) {
 					$target = $missing[ rawurldecode( $parts[2] ) ] ?? '';
-					if ( '' !== $target ) {
+					if ( false === $target && 'href' === $attribute ) {
+						$tags->remove_attribute( $attribute );
+					} elseif ( is_string( $target ) && '' !== $target ) {
 						$tags->set_attribute( $attribute, $parts[1] . $target );
 					}
 				}
@@ -71,9 +73,9 @@ final class HS_Manacost_Archive_Media {
 	 * WordPress writes comma-separated width descriptors. Leave custom lists
 	 * untouched when their syntax is ambiguous (e.g. data URLs with commas).
 	 *
-	 * @param WP_HTML_Tag_Processor $tags    Current image.
-	 * @param array<string,string>  $missing Paths relative to uploads.
-	 * @param string                $prefix  Native or lazy attribute prefix.
+	 * @param WP_HTML_Tag_Processor      $tags    Current image.
+	 * @param array<string,string|false> $missing Paths relative to uploads.
+	 * @param string                     $prefix  Native or lazy attribute prefix.
 	 */
 	private static function filter_sizes( WP_HTML_Tag_Processor $tags, array $missing, string $prefix ): void {
 		$name  = $prefix . 'srcset';

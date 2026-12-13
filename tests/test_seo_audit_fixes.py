@@ -21,6 +21,7 @@ class SeoAuditFixesTests(unittest.TestCase):
         ], cwd=REPO_ROOT, text=True)
         paths = json.loads(rules)
         self.assertIn("1449", paths)
+        self.assertIs(paths["6569"]["2015/03/AlAkir.jpg"], False)
         self.assertNotIn("2015/02/Hearthstone-Mage-Jaina-1.png", paths["1449"])
         for post, missing in paths.items():
             self.assertTrue(post.isdigit())
