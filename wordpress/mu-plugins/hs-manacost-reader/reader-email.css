@@ -1,10 +1,9 @@
 /* Local Golos Text (@fontsource-variable/golos-text 5.3.1, OFL) and Google Material icons (Apache 2.0). See art/ for licenses. */
 @font-face{font-family:"Reader Golos";font-weight:400 900;font-display:swap;src:url(art/golos-latin.woff2) format("woff2");}
 @font-face{font-family:"Reader Golos";font-weight:400 900;font-display:swap;src:url(art/golos-cyrillic.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;}
-/* Let the forest meet the boxed header. The signed-in cabinet keeps the theme grid. */
 .mc-reader:has(.mc-reader__guest:not([hidden])){--mc-reader-muted:#b1c2d7;--mc-reader-ink:white;}
 .td-main-content-wrap.mc-reader-page:has(.mc-reader__guest:not([hidden])){background:linear-gradient(#09182b26,#09182bc9 160px,#09182b 340px),#09182b url("/wp-content/mu-plugins/hs-expansions/art/the-witchwood.webp") center top/max(100%,560px) auto no-repeat;}
-/* Keep the gate and footer stable as the session check gives way to the sign-in options. */
+/* Reserve the same space during the session check. */
 .mc-reader .mc-reader__shell:has(.mc-reader__account-menu[hidden]){min-height:min(100svh,576px);}
 .mc-reader__shell:has(.mc-reader__account-menu[hidden]) .mc-reader__footer{padding-top:0;text-align:center;}
 .mc-reader__masthead:has(.mc-reader__account-menu[hidden]){position:absolute;clip-path:inset(50%);width:1px;overflow:hidden;}
@@ -15,7 +14,7 @@
 .mc-reader__guest-title::before,.mc-reader__guest-title::after,.mc-reader__or::before,.mc-reader__or::after{content:"";flex:1;height:1px;background:currentColor;opacity:.5;}
 .mc-reader__guest-title::before,.mc-reader__guest-title::after{height:7px;background:currentColor;clip-path:polygon(0 42%,89% 42%,94% 0,100% 50%,94% 100%,89% 58%,0 58%);}
 .mc-reader__guest-title::after{transform:scaleX(-1);}
-.mc-reader .mc-reader__guest p{margin:8px 0 24px;text-wrap:balance;font:inherit;color:#f0f5ff;text-shadow:0 1px 3px #000;}
+.mc-reader .mc-reader__guest p{overflow-wrap:anywhere;margin:8px 0 24px;text-wrap:balance;font:inherit;color:#f0f5ff;text-shadow:0 1px 3px #000;}
 .mc-reader__methods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
 .mc-reader .mc-reader__methods a,.mc-reader .mc-reader__email,.mc-reader .mc-reader__login{display:flex;align-items:center;justify-content:center;gap:8px;min-height:var(--mc-entry-height);color:#ffda8f;font:600 var(--mc-entry-size)/1.25 var(--mc-entry-font);text-decoration:none;}
 .mc-reader .mc-reader__methods img{width:1.33em;height:1.33em;}
@@ -34,7 +33,6 @@
 .mc-reader .mc-reader__register-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
 .mc-reader .mc-reader__mail input{min-width:0;width:100%;height:var(--mc-entry-height);margin:0;padding:12px;border:1px solid #627990;border-radius:8px;background:#102239;color:#fff;box-shadow:none;font:400 var(--mc-entry-size)/1.4 var(--mc-entry-font);color-scheme:dark;}
 .mc-reader .mc-reader__mail input::placeholder{color:#a7bacd;}
-.mc-reader .mc-reader__mail input[readonly]{color:#ccdae8;}
 .mc-reader .mc-reader__mail input[name=code]{font-size:20px;letter-spacing:.35em;text-align:center;}
 .mc-reader .mc-reader__mail button:disabled{opacity:.8;cursor:progress;}
 .mc-reader .mc-reader__mail [role=alert]{color:#ffcfb9;margin:0;text-shadow:none;}

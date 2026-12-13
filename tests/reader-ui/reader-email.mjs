@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 
+export const readerArticlePath = '/novoe-dopolnenie-hearthstone-%c2%abvlast-temnoj-imperii%c2%bb/';
+
 // Browser-generated requests go only to a synthetic identity boundary, never to real accounts.
 export async function testReaderEmail({ page, origin, ready, capture, assertFits }) {
   const guest = page.locator('[data-reader-guest]');
@@ -24,7 +26,17 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
   const posts = [];
   let hiddenWhileSending = false;
   const starts = [];
-  let outcome = 'invalid', status = 200, lastReturn = '';
+  let outcome = 'invalid', status = 200, lastReturn = '', prepareStatus = 200;
+  const attempts = [];
+  const handshake = { intent: 'a'.repeat(64), state: 's'.repeat(43), nonce: 'n'.repeat(43), codeChallenge: 'c'.repeat(43) };
+  await page.route('**/reader-auth/email?**', route => {
+    const req = route.request();
+    assert.equal(req.method(), 'POST');
+    assert.equal(req.headers()['x-reader-email'], '1');
+    assert.equal(req.postData(), null);
+    attempts.push(new URL(req.url()).searchParams.get('returnTo'));
+    return route.fulfill({ status: prepareStatus, json: prepareStatus === 404 ? {error:'not_found'} : handshake });
+  });
   const provider = 'https://hearthpulse.net/api/auth/';
   await page.route('https://hearthpulse.net/**', async route => {
     const req = route.request();
@@ -35,10 +47,21 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
     assert.equal(req.headers().origin, origin);
     if (req.url() === provider + 'reader/verify') {
       const fields = new URLSearchParams(req.postData());
-      assert.deepEqual([...fields.keys()].sort(), ['code', 'email', 'intent']);
+      if (prepareStatus === 404) {
+        assert.deepEqual([...fields.keys()].sort(), ['code', 'email', 'intent']);
+        assert.equal(fields.get('email'), account);
+        assert.equal(fields.get('code'), '012345');
+        assert.match(fields.get('intent'), /^[a-f0-9]{64}$/);
+        lastReturn = origin + '/account/#reader-email=ok.' + fields.get('intent');
+        return route.fulfill({ status: 303, headers: { location: lastReturn } });
+      }
+      assert.deepEqual([...fields.keys()].sort(), ['code', 'codeChallenge', 'consent', 'email', 'intent', 'nonce', 'state']);
+      for (const [key, value] of Object.entries(handshake)) assert.equal(fields.get(key), value);
+      assert.equal(fields.get('consent'), 'reader-30d');
       assert.equal(fields.get('email'), account);
       assert.equal(fields.get('code'), '012345');
       assert.match(fields.get('intent'), /^[a-f0-9]{64}$/);
+      if (outcome === 'ok') return route.fulfill({ status: 303, headers: { location: origin + attempts.at(-1) } });
       lastReturn = origin + '/account/#reader-email=' + outcome + '.' + fields.get('intent');
       return route.fulfill({ status: 303, headers: { location: lastReturn } });
     }
@@ -132,19 +155,30 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
   await code.waitFor();
   assert.deepEqual(posts.at(-1), {url: provider + 'register',
     body: {email: account, password: secret, name: 'Читатель', country: 'Казахстан', newsletterOptIn: false}});
-  assert.equal(await password.inputValue(), '');
+  // A password manager can overwrite even a readonly username field.
+  await email.evaluateAll(nodes => nodes.forEach(input => { input.value = 'nickname'; }));
+  assert.equal(await email.count(), 0);
+  assert.equal(await password.count(), 0);
+  assert.ok((await guest.innerText()).includes(account));
+  assert.match(await guest.innerText(), /30 дней/);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   assert.equal(await code.isVisible(), true, 'switching to a mailbox preserves the verification step');
   await code.fill('012345');
   await capture('mail-confirm');
-  await Promise.all([page.waitForEvent('domcontentloaded'), open('Подтвердить')]);
+  prepareStatus = 503;
+  await open('Подтвердить и войти');
+  await problem.waitFor();
+  assert.equal(await code.inputValue(), '012345');
+  assert.equal(lastReturn, '');
+  prepareStatus = 200;
+  await Promise.all([page.waitForEvent('domcontentloaded'), open('Подтвердить и войти')]);
   await problem.waitFor();
   assert.match(await problem.innerText(), /код/i);
   assert.equal(new URL(page.url()).hash, '');
   assert.equal(starts.length, 0);
   assert.equal(await page.evaluate(value => JSON.stringify([localStorage, sessionStorage]).includes(value), account), false);
   await ready();
-  const article = '/novoe-dopolnenie-hearthstone-%c2%abvlast-temnoj-imperii%c2%bb/#reader-comments';
+  const article = readerArticlePath + '#reader-comments';
   await page.goto(origin + '/account/#login=' + encodeURIComponent(article));
   await password.waitFor();
   assert.equal(new URL(await guest.getByRole('link', {name: 'Google'}).getAttribute('href'), origin).searchParams.get('returnTo'), article);
@@ -153,13 +187,30 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
   await open('Получить код');
   await code.fill('012345');
   outcome = 'ok';
-  await open('Подтвердить');
-  await page.waitForURL(url => url.pathname === '/reader-auth/start');
+  await open('Подтвердить и войти');
+  await page.waitForURL(origin + article);
+  await page.getByRole('heading', { name: 'Комментарии', exact: true }).waitFor({ state: 'visible' });
+  assert.deepEqual(attempts, ['/account/', '/account/', article]);
+  assert.deepEqual(starts, []);
+  await page.goto(origin + '/account/#reader-email=ok.' + handshake.intent);
+  await guest.waitFor();
+  assert.equal(new URL(page.url()).hash, '');
+  assert.deepEqual(starts, [], 'a matching intent for direct login cannot trigger a second sign-in');
+  // During a rolling upgrade the previous Reader returns JSON not_found.
+  prepareStatus = 404;
+  await ready();
+  await page.goto(origin + '/account/#login=' + encodeURIComponent(article));
+  await email.fill(account);
+  await password.fill(secret);
+  await open('Получить код');
+  await code.fill('012345');
+  await open('Подтвердить и войти');
+  await page.waitForURL(origin + '/reader-auth/start?**', {timeout: 5000});
   assert.deepEqual(starts, [article]);
   await page.goto(lastReturn);
   await guest.waitFor();
   assert.equal(new URL(page.url()).hash, '');
-  assert.deepEqual(starts, [article], 'a replay cannot force another sign-in');
+  assert.deepEqual(starts, [article], 'legacy success cannot be replayed');
   for (const bad of ['//example.invalid', '/%2fother', '/a%23b/', '/a%255Cb/', '/%2e%2e/admin/', '/%00a/', '/%ff/',
     '/wp-admin/', '/reader-api/v1/me', '/account/']) {
     await ready();

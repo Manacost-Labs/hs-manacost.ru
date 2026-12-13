@@ -1,12 +1,11 @@
 ( function () {
 	'use strict';
-	const api = 'https://hearthpulse.net/api/auth/';
 	const pendingKey = 'mc-reader-email';
 	const messages = {
-		invalid: 'Неверный или устаревший код. Введите почту и код ещё раз.',
+		invalid: 'Код неверный или устарел.',
 		limited: 'Слишком много попыток. Попробуйте позже.',
 		blocked: 'Доступ к аккаунту ограничен.',
-		unavailable: 'Не удалось подтвердить вход. Попробуйте ещё раз.',
+		unavailable: 'Вход не удался. Повторите попытку.',
 	};
 
 	// Preserve UTF-8 slugs. Reject escaped ASCII delimiters.
@@ -21,7 +20,6 @@
 		} catch { return null; }
 	}
 
-	// Only tab state may resume a confirmed login.
 	function takeEntry() {
 		const hash = location.hash;
 		if ( ! /^#(?:login|reader-email)=/.test( hash ) ) return {};
@@ -34,38 +32,38 @@
 			const pending = JSON.parse( sessionStorage.getItem( pendingKey ) );
 			if ( match && pending?.id === match[ 2 ] && pending.expires > Date.now() ) {
 				sessionStorage.removeItem( pendingKey );
-				return { mode: match[ 1 ] === 'ok' ? 'resume' : 'verify', path: article( pending.path ), error: messages[ match[ 1 ] ] };
+				const path = article( pending.path );
+				if ( match[ 1 ] !== 'ok' ) return { mode: 'verify', path, error: messages[ match[ 1 ] ] };
+				if ( pending.legacy === true ) return { mode: 'resume', path };
 			}
-		} catch { /* No matching tab, no automatic navigation. */ }
+		} catch { /* Ignore unmatched returns. */ }
 		return {};
 	}
 
 	async function requestCode( mode, fields, signal ) {
-		const response = await fetch( api + mode, {
+		const response = await fetch( 'https://hearthpulse.net/api/auth/' + mode, {
 			method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error',
 			headers: { 'Content-Type': 'application/json' }, body: JSON.stringify( fields ), signal,
 		} );
 		if ( response.status === 401 ) return 'Проверьте почту и пароль.';
-		if ( response.status === 409 ) return 'Аккаунт с такой почтой уже есть. Нажмите «Войти».';
+		if ( response.status === 409 ) return 'Почта уже занята. Нажмите «Войти».';
 		if ( response.status === 429 ) return messages.limited;
-		if ( response.status === 400 ) return 'Проверьте заполненные поля и адрес почты.';
-		if ( ! response.ok ) return 'Сервис временно недоступен. Попробуйте позже.';
+		if ( response.status === 400 ) return 'Проверьте данные формы.';
+		if ( ! response.ok ) return messages.unavailable;
 		const result = await response.json();
 		if ( result?.success !== true || result.authenticated || typeof result.email !== 'string'
-			|| result.email.toLowerCase() !== fields.email.toLowerCase() ) throw new Error( 'invalid_response' );
+			|| result.email.toLowerCase() !== fields.email.toLowerCase() ) throw new Error();
 		return '';
 	}
 
 	function create( panel, actions ) {
 		const entry = takeEntry();
 		const path = entry.path || '/account/';
-		const start = '/reader-auth/start?returnTo=' + encodeURIComponent( path );
-		const title = panel.querySelector( 'h2' );
+		const target = '?returnTo=' + encodeURIComponent( path );
 		const intro = panel.querySelector( 'p' );
 		const methods = panel.querySelector( '.mc-reader__methods' );
 		const divider = panel.querySelector( '.mc-reader__or' );
 		const register = panel.querySelector( '[data-reader-register]' );
-		const template = panel.querySelector( 'template' );
 		const tagline = intro.textContent;
 		let form, request;
 		for ( const link of methods.querySelectorAll( 'a' ) ) {
@@ -87,13 +85,10 @@
 		function show( mode = entry.mode, address = '', problem = entry.error ) {
 			entry.mode = entry.error = undefined;
 			clear();
-			if ( mode === 'resume' ) {
-				location.replace( start );
-				return;
-			}
-			const registering = mode === 'register';
+			if ( mode === 'resume' ) return location.replace( '/reader-auth/start' + target );
+			const registering = mode === 'register', signingIn = mode === 'login';
 			const verifying = mode === 'verify';
-			title.textContent = verifying ? 'Проверка почты' : mode === 'login' ? 'Вход' : 'Регистрация';
+			panel.querySelector( 'h2' ).textContent = verifying ? 'Проверка почты' : signingIn ? 'Вход' : 'Регистрация';
 			intro.textContent = verifying ? 'Введите шестизначный код из письма' : registering ? 'Создайте аккаунт по почте' : tagline;
 			methods.hidden = divider.hidden = registering || verifying;
 			divider.textContent = mode ? 'или по почте' : 'или';
@@ -103,57 +98,82 @@
 				const login = document.createElement( 'button' );
 				login.type = 'button';
 				login.className = 'mc-reader__login';
-				login.textContent = mode === 'login' ? 'Зарегистрироваться' : 'Войти';
-				login.addEventListener( 'click', () => show( mode === 'login' ? 'register' : 'login' ) );
-				actions.append( mode === 'login' ? 'Нет аккаунта?' : 'Уже есть аккаунт?', login );
+				login.textContent = signingIn ? 'Зарегистрироваться' : 'Войти';
+				login.onclick = () => show( signingIn ? 'register' : 'login' );
+				actions.append( signingIn ? 'Нет аккаунта?' : 'Уже есть аккаунт?', login );
 			}
 			if ( ! mode ) return;
-			form = template.content.firstElementChild.cloneNode( true );
+			form = panel.querySelector( 'template' ).content.firstElementChild.cloneNode( true );
 			const field = selector => form.querySelector( selector );
 			const email = field( '[type=email]' ), password = field( '[type=password]' );
 			const name = field( '[data-name]' ), country = field( '[data-country]' );
 			const code = field( '[name=code]' ), submit = field( '[type=submit]' );
 			const alert = field( '[role=alert]' );
 			const warn = text => { alert.textContent = text; alert.hidden = ! text; };
-			field( '[data-register-fields]' ).hidden = name.disabled = country.disabled = ! registering;
-			field( '.mc-reader__password' ).hidden = password.disabled = verifying;
+			if ( ! registering ) field( '[data-register-fields]' ).remove();
 			const reveal = field( '[data-reveal]' );
 			function mask( hidden ) {
 				password.type = hidden ? 'password' : 'text';
 				reveal.setAttribute( 'aria-label', hidden ? 'Показать пароль' : 'Скрыть пароль' );
 			}
-			reveal.addEventListener( 'click', () => mask( password.type !== 'password' ) );
+			reveal.onclick = () => mask( password.type !== 'password' );
 			password.minLength = registering ? 8 : 1;
 			password.autocomplete = registering ? 'new-password' : 'current-password';
 			if ( registering ) password.placeholder = 'Не менее 8 символов';
 			code.parentElement.hidden = code.disabled = ! verifying;
-			email.value = address;
-			email.readOnly = verifying && Boolean( address );
-			field( 'small' ).hidden = verifying;
-			if ( verifying ) submit.textContent = 'Подтвердить';
-			field( '[data-methods]' ).hidden = mode === 'login';
-			field( '[data-methods]' ).addEventListener( 'click', () => {
-				show( null );
-				register.focus();
-			} );
+			field( '[data-terms]' ).hidden = verifying;
+			if ( verifying ) {
+				field( '.mc-reader__password' ).remove();
+				if ( address ) {
+					email.parentElement.remove();
+					intro.textContent = 'Введите код из письма на ' + address;
+				}
+				field( '[data-consent]' ).hidden = false;
+				submit.textContent = 'Подтвердить и войти';
+			}
+			const back = field( '[data-methods]' );
+			back.hidden = signingIn;
+			back.onclick = () => { show( null ); register.focus(); };
 			const existing = field( '[data-code-entry]' );
-			existing.addEventListener( 'click', () => show( 'verify' ) );
-			function confirmCode( event ) {
-				// Only email, code and intent are named. HearthPulse sets the HttpOnly cookie.
+			existing.onclick = () => show( 'verify' );
+			async function confirmCode() {
+				const current = form;
+				const label = submit.textContent;
+				const fields = { email: address || email.value.trim(), code: code.value };
+				submit.disabled = true;
+				submit.textContent = 'Проверяем…';
+				warn( '' );
 				try {
-					const id = Array.from( crypto.getRandomValues( new Uint8Array( 32 ) ), n => n.toString( 16 ).padStart( 2, '0' ) ).join( '' );
-					sessionStorage.setItem( pendingKey, JSON.stringify( { id, path, expires: Date.now() + 300000 } ) );
-					field( '[name=intent]' ).value = id;
-					submit.disabled = true;
-					submit.textContent = 'Проверяем…';
+					const response = await fetch( '/reader-auth/email' + target, {
+						method: 'POST', headers: { 'X-Reader-Email': '1' }, redirect: 'error', signal: AbortSignal.timeout( 10000 ),
+					} );
+					const attempt = await response.json();
+					if ( form !== current ) return;
+					const legacy = response.status === 404 && attempt.error === 'not_found';
+					if ( legacy ) {
+						fields.intent = Array.from( crypto.getRandomValues( new Uint8Array( 32 ) ), n => n.toString( 16 ).padStart( 2, '0' ) ).join( '' );
+					} else {
+						if ( ! response.ok || ! /^[a-f0-9]{64}$/.test( attempt.intent ) ) throw new Error();
+						fields.intent = attempt.intent;
+						fields.consent = 'reader-30d';
+						for ( const key of [ 'state', 'nonce', 'codeChallenge' ] ) {
+							if ( ! /^[A-Za-z0-9_-]{43}$/.test( attempt[ key ] ) ) throw new Error();
+							fields[ key ] = attempt[ key ];
+						}
+					}
+					sessionStorage.setItem( pendingKey, JSON.stringify( { id: fields.intent, legacy, path, expires: Date.now() + 300000 } ) );
+					form.addEventListener( 'formdata', e => {
+						for ( const [ key, value ] of Object.entries( fields ) ) e.formData.set( key, value );
+					}, { once: true } );
+					form.submit();
 				} catch {
-					event.preventDefault();
-					warn( 'Разрешите хранение данных сайта в этой вкладке для завершения входа.' );
+					submit.disabled = false;
+					submit.textContent = label;
+					warn( messages.unavailable );
 				}
 			}
 
-			async function sendCode( event ) {
-				event.preventDefault();
+			async function sendCode() {
 				if ( registering && ( ! name.value.trim() || ! country.value.trim() ) ) {
 					warn( 'Укажите имя и страну.' );
 					return;
@@ -172,7 +192,7 @@
 				try {
 					error = await requestCode( mode, fields, controller.signal );
 				} catch {
-					error = 'Не удалось получить ответ. Проверьте почту перед повторной попыткой.';
+					error = 'Нет ответа. Проверьте почту перед новой попыткой.';
 				} finally {
 					clearTimeout( timer );
 				}
@@ -189,15 +209,14 @@
 			}
 
 			form.addEventListener( 'submit', event => {
-				if ( submit.disabled ) return event.preventDefault();
-				if ( verifying ) confirmCode( event );
-				else void sendCode( event );
+				event.preventDefault();
+				if ( ! submit.disabled ) void ( verifying ? confirmCode() : sendCode() );
 			} );
 			panel.append( form );
 			if ( problem ) warn( problem );
-			( registering ? name : email.readOnly ? code : email ).focus();
+			( registering ? name : address ? code : email ).focus();
 		}
-		register.addEventListener( 'click', () => show( 'register' ) );
+		register.onclick = () => show( 'register' );
 		return { show, clear, active: () => Boolean( form ), discard: () => { entry.mode = entry.error = undefined; } };
 	}
 

@@ -130,7 +130,14 @@ export function createReaderHandler({ origin, store, identity, csrfKey, profiles
       const response = await mcpOAuth(request, url, id, signal);
       if (response) return response;
     }
-    if (url.pathname === '/reader-auth/start' && request.method === 'GET') {
+    const email = url.pathname === '/reader-auth/email' && request.method === 'POST';
+    if (email || (url.pathname === '/reader-auth/start' && request.method === 'GET')) {
+      // Only a same-origin form may prepare a PKCE attempt. Credentials go directly to the issuer.
+      if (email && (request.headers.get('origin') !== origin || request.headers.get('x-reader-email') !== '1'
+        || (request.headers.has('sec-fetch-site') && request.headers.get('sec-fetch-site') !== 'same-origin')
+        || [...url.searchParams.keys()].some(key => key !== 'returnTo') || (await request.text()).length)) {
+        return json(403, { error: 'invalid_request' });
+      }
       const methods = url.searchParams.getAll('method');
       if (url.searchParams.getAll('returnTo').length > 1 || request.headers.get('sec-fetch-site') === 'cross-site'
         || methods.length > 1 || methods.length && !['telegram', 'google', 'discord', 'yandex', 'register'].includes(methods[0])) {
@@ -139,7 +146,8 @@ export function createReaderHandler({ origin, store, identity, csrfKey, profiles
       const browserNonce = randomBytes(32).toString('base64url');
       const attempt = store.createLoginAttempt({ returnTo: url.searchParams.get('returnTo') ?? '/account/', browserNonce,
         parentSessionId: localSession ? id : null });
-      const response = redirect(identity.authorizationUrl(attempt, methods[0]));
+      const { state, nonce, codeChallenge } = attempt;
+      const response = email ? json(200, { state, nonce, codeChallenge, intent: randomBytes(32).toString('hex') }) : redirect(identity.authorizationUrl(attempt, methods[0]));
       response.headers.append('Set-Cookie', loginCookie(browserNonce));
       return response;
     }

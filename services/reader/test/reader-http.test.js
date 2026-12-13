@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import test from 'node:test';
 import { ReaderStore } from '../core.js';
 import { createReaderHandler } from '../http.js';
@@ -31,6 +31,45 @@ async function login(f) {
   assert.equal(callback.headers.get('location'), '/account/');
   return { callback, headers: { cookie: cookie(callback) } };
 }
+
+test('email confirmation prepares a same-origin, browser-bound PKCE attempt and returns straight to the article', async () => {
+  const f = fixture();
+  try {
+    const path = '/article/#reader-comments';
+    const headers = { origin, 'sec-fetch-site': 'same-origin', 'x-reader-email': '1' };
+    const prepare = (h, target = path) => f.handle(new Request(origin + '/reader-auth/email?returnTo='
+      + encodeURIComponent(target), { method: 'POST', headers: h }));
+    for (const bad of [{ origin }, { ...headers, origin: 'https://other.invalid' }, { ...headers, 'sec-fetch-site': 'cross-site' }]) {
+      const rejected = await prepare(bad);
+      assert.equal(rejected.status, 403);
+      assert.equal(cookie(rejected), '');
+    }
+    assert.equal((await prepare(headers, '//other.invalid')).status, 400);
+    const start = await prepare(headers);
+    assert.equal(start.status, 200);
+    assert.match(start.headers.get('cache-control'), /no-store/);
+    assert.match(start.headers.get('set-cookie'), /HttpOnly; Secure; SameSite=Lax/);
+    const attempt = await start.json();
+    assert.deepEqual(Object.keys(attempt).sort(), ['codeChallenge', 'intent', 'nonce', 'state']);
+    assert.match(attempt.intent, /^[a-f0-9]{64}$/);
+    for (const value of [attempt.state, attempt.nonce, attempt.codeChallenge]) assert.match(value, /^[A-Za-z0-9_-]{43}$/);
+    const callback = browser => f.handle(new Request(origin + '/reader-auth/callback?state=' + attempt.state
+      + '&code=fixture', { headers: { cookie: browser } }));
+    assert.equal((await callback('')).status, 400);
+    const exchange = f.identity.exchange;
+    f.identity.exchange = async (url, saved) => {
+      assert.equal(saved.nonce, attempt.nonce);
+      assert.equal(createHash('sha256').update(saved.codeVerifier).digest('base64url'), attempt.codeChallenge);
+      return exchange(url, saved);
+    };
+    const end = await callback(cookie(start));
+    assert.equal(end.status, 303);
+    assert.equal(end.headers.get('location'), path);
+    assert.equal((await callback(cookie(start))).status, 400);
+    const me = await f.handle(new Request(origin + '/reader-api/v1/me', { headers: { cookie: cookie(end) } }));
+    assert.equal(me.status, 200);
+  } finally { f.store.close(); }
+});
 
 test('Reader starts only known methods through the existing browser-bound OIDC client', async () => {
   const f = fixture();
