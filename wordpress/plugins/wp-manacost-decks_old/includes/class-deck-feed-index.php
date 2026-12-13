@@ -45,13 +45,28 @@ final class Unified_HS_Deck_Feed_Index {
     public static function init() {
         add_action('added_post_meta', array(__CLASS__, 'on_meta_change'), 20, 3);
         add_action('updated_post_meta', array(__CLASS__, 'on_meta_change'), 20, 3);
+        add_action('delete_post_meta', array(__CLASS__, 'on_before_delete_meta'), 20, 3);
         add_action('deleted_post_meta', array(__CLASS__, 'on_meta_change'), 20, 3);
+        add_action('set_object_terms', array(__CLASS__, 'on_archetype_change'), 20, 4);
         add_action('save_post_hs_deck', array(__CLASS__, 'on_save_post'), 30);
         add_action('before_delete_post', array(__CLASS__, 'on_before_delete_post'), 1);
         add_action('deleted_post', array(__CLASS__, 'on_deleted_post'));
 
         if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI')) {
             WP_CLI::add_command('hs-decks feed-index', array(__CLASS__, 'cli_reindex'));
+        }
+    }
+
+    public static function on_before_delete_meta($meta_ids, $post_id, $meta_key) {
+        if ($meta_key === Unified_HS_Auto_Tags::META_KEY && $post_id && !isset(self::$deleting[$post_id]) && get_post_type($post_id) === 'hs_deck') {
+            Unified_HS_Auto_Tags::clear_auto_terms($post_id);
+        }
+    }
+
+    /** REST и детектор могут назначить архетип уже после сохранения кода. */
+    public static function on_archetype_change($post_id, $terms, $term_ids, $taxonomy) {
+        if ($taxonomy === 'deck_archetype' && !isset(self::$deleting[$post_id]) && get_post_type($post_id) === 'hs_deck') {
+            Unified_HS_Auto_Tags::sync_terms($post_id);
         }
     }
 
@@ -63,6 +78,9 @@ final class Unified_HS_Deck_Feed_Index {
 
         if ($meta_key === '_deck_code') {
             self::sync_mode($post_id, false);
+        }
+        if (in_array($meta_key, array('_deck_code', '_custom_tags', '_dust_cost'), true)) {
+            Unified_HS_Auto_Tags::sync_terms($post_id, $meta_key !== '_custom_tags');
         } elseif (in_array($meta_key, self::STATS_SOURCE_META_KEYS, true)) {
             self::sync_stats($post_id, false);
         }

@@ -252,7 +252,7 @@ class HS_Decks_Manager {
         );
 
         return in_array($meta_key, array_merge($deck_feed_meta_keys, array(
-            '_custom_tags',
+            '_custom_tags', '_deck_auto_tags',
             '_dust_cost',
             '_rank_proof',
             '_hide_from_feed',
@@ -323,12 +323,12 @@ class HS_Decks_Manager {
         }
         wp_set_object_terms($post_id, $streamer_terms, 'deck_streamer', false);
 
-        $tag_terms = self::custom_tags_to_array(get_post_meta($post_id, '_custom_tags', true));
         if (class_exists('Unified_HS_Auto_Tags')) {
-            // Автотеги (стиль, рено, бюджет) пересчитываются из названия, архетипа, пыли и кода.
-            $tag_terms = Unified_HS_Auto_Tags::merge($tag_terms, Unified_HS_Auto_Tags::refresh_post($post_id));
+            Unified_HS_Auto_Tags::sync_terms($post_id);
+        } else {
+            $manual = self::custom_tags_to_array(get_post_meta($post_id, '_custom_tags', true));
+            wp_set_object_terms($post_id, $manual, 'deck_custom_tag', false);
         }
-        wp_set_object_terms($post_id, $tag_terms, 'deck_custom_tag', false);
 
         $source_terms = array();
         $source_url = trim((string) get_post_meta($post_id, '_deck_source_url', true));
@@ -3524,7 +3524,7 @@ class HS_Decks_Manager {
         );
     }
 
-    private function get_kolodahs_generator_db() {
+    private static function get_kolodahs_generator_db() {
         static $db = null;
         static $checked = false;
 
@@ -6640,7 +6640,24 @@ class HS_Decks_Manager {
 
         return $top_block . $deck_html . $bottom_block . $content;
     }
-    
+
+    /** @return array<int, array<string, string>> Свойства карт основной колоды по dbfId. */
+    public static function get_deck_style_cards(array $ids) {
+        $ids = array_unique(array_filter(array_map('absint', $ids)));
+        if (!$ids || count($ids) > 40) {
+            return array();
+        }
+        $db = self::get_kolodahs_generator_db();
+        if (!$db) {
+            return array();
+        }
+        $placeholders = implode(',', array_fill(0, count($ids), '%d'));
+        $rows = $db->get_results($db->prepare(
+            "SELECT dbf, card_id, mana, type, mechanics, description FROM cards WHERE dbf IN ($placeholders) ORDER BY id LIMIT 200",
+            array_values($ids)
+        ), ARRAY_A);
+        return array_column((array) $rows, null, 'dbf');
+    }
 }
 
 // Инициализация и хук активации находятся в unified-hs-plugins.php.

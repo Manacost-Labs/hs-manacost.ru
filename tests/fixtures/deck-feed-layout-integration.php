@@ -332,6 +332,122 @@ foreach (array(
     hs_integration_assert($auto_tags === $auto_case[4], 'auto tags for ' . $auto_case[0] . ' are ' . implode(', ', $auto_tags));
 }
 
+// The same neutral title must produce different tags when only the main deck changes.
+// Seed the local card cache, so the real decoder and classifier run without a generator DB.
+$style_card = static function ($id, $mana, $type, $mechanics = '', $description = '', $card_id = '') {
+    wp_cache_set($id, array(
+        'dbf' => $id, 'mana' => (string) $mana, 'type' => $type, 'mechanics' => $mechanics,
+        'description' => $description, 'card_id' => $card_id ?: 'TEST_' . $id,
+    ), 'hs_deck_card_roles_v1');
+};
+for ($i = 0; $i < 15; $i++) {
+    $style_card(800001 + $i, $i < 5 ? 1 : 2, 'Minion');
+    $style_card(810001 + $i, $i < 4 ? 2 : 4, 'MINION');
+    $style_card(820001 + $i, $i < 10 ? 3 : 7, 'SPELL', $i < 4 ? 'LIFESTEAL' : '', $i >= 12 ? 'Наносит 5 ед. урона всем существам.' : '');
+    $style_card(830001 + $i, 1, 'SPELL', 'COMBO');
+    $style_card(840001 + $i, 8, 'MINION');
+}
+$style_card(850001, 1, 'SPELL', 'QUEST,TRIGGER_VISUAL');
+$style_card(850002, 1, 'SPELL', 'SIDE_QUEST', 'Побочная задача: возьмите карту.');
+$style_card(850003, 1, 'SPELL', '', '[x]<b>Questline:</b> Play 3 Pirates.');
+$style_card(850004, 10, 'MINION', 'DEATHRATTLE', '', 'BOT_424');
+$style_card(850005, 5, 'SPELL', '', '', 'LOOT_417');
+$style_card(850006, 2, 'SPELL', '', '', 'CS2_236');
+$style_card(850007, 1, 'SPELL', '', '', 'CS1_129');
+$style_card(850008, 1, 'SPELL', '', '', 'CORE_EX1_161');
+$style_card(850009, 7, 'MINION', 'BATTLECRY', '', 'JAIL_430');
+$style_card(850010, 6, 'MINION', '', '', 'JAIL_800');
+foreach (range(870001, 870020) as $style_id) {
+    $style_card($style_id, 6, 'MINION', 'TAUNT');
+}
+$style_aggro = $auto_code(array(), range(800001, 800015));
+$style_control = $auto_code(array(), range(820001, 820015));
+$style_spells = $auto_code(array(), range(830001, 830015));
+$style_sideboard = base64_encode(base64_decode($style_spells) . "\1\1" . $auto_varint(850001) . $auto_varint(830001) . "\0\0");
+foreach (array(
+    'early board' => array($style_aggro, array('агро')),
+    'midrange board' => array($auto_code(array(), range(810001, 810015)), array('темп')),
+    'late game and defense' => array($style_control, array('контроль')),
+    'cheap spells and Combo keyword alone' => array($style_spells, array()),
+    'expensive cards without defense' => array($auto_code(array(), range(840001, 840015)), array()),
+    'sideboard quest' => array($style_sideboard, array()),
+    'quest and sidequest' => array($auto_code(array(850001, 850002), range(830001, 830014)), array('квест')),
+    'questline only' => array($auto_code(array(850002, 850003), range(830001, 830014)), array('квестлайн')),
+    'OTK package' => array($auto_code(array(850004, 850005), range(830001, 830014)), array('комбо', 'отк', "меха'ктун")),
+    'OTK with a Core printing' => array($auto_code(array(850004, 850008), range(830001, 830014)), array('комбо', 'отк', "меха'ктун")),
+    '40 cards' => array($auto_code(array(), range(870001, 870020)), array('контроль')),
+    '20 with Azalina' => array($auto_code(array(850009, 870001), range(870002, 870010)), array('контроль')),
+    '20 without Azalina' => array($auto_code(array(), range(870001, 870010)), array()),
+    'Mug only minion' => array($auto_code(array(850010, 850002), range(830001, 830014)), array('на силе героя')),
+    'Mug condition unmet' => array($auto_code(array(850010, 870001), range(830001, 830014)), array()),
+    'two-card combo' => array($auto_code(array(850006, 850007), range(830001, 830014)), array('комбо')),
+    'one combo piece' => array($auto_code(array(850006, 850002), range(830001, 830014)), array()),
+    'partial dictionary' => array($auto_code(array(), array_merge(range(800001, 800010), range(890001, 890005))), array()),
+    'truncated after the last card' => array(base64_encode(substr(base64_decode($style_aggro), 0, -1)), array()),
+    'truncated singleton' => array(base64_encode(substr(base64_decode($auto_code(range(860001, 860030))), 0, -1)), array()),
+) as $style_case => list($style_code, $style_expected)) {
+    $style_actual = Unified_HS_Auto_Tags::tags_for('Сборка', array(), 0, $style_code);
+    hs_integration_assert($style_actual === $style_expected, 'composition: ' . $style_case . ' gave ' . implode(', ', $style_actual));
+}
+hs_integration_assert(
+    Unified_HS_Auto_Tags::tags_for('Сборка', array('Control Warrior'), 4000, $style_aggro) === array('контроль', 'бюджетная'),
+    'the curve should not override an explicit archetype'
+);
+$style_post = wp_insert_post(array('post_type' => 'hs_deck', 'post_status' => 'publish', 'post_title' => 'Сборка'));
+update_post_meta($style_post, '_custom_tags', 'фан');
+update_post_meta($style_post, '_deck_code', $style_aggro);
+hs_integration_assert(has_term('агро', 'deck_custom_tag', $style_post), 'adding a code did not populate the filter');
+wp_set_object_terms($style_post, array('турнир'), 'deck_custom_tag', true);
+wp_set_object_terms($style_post, array('Control Warrior'), 'deck_archetype');
+hs_integration_assert(
+    get_post_meta($style_post, '_deck_auto_tags', true) === 'контроль' && !has_term('агро', 'deck_custom_tag', $style_post)
+        && has_term('контроль', 'deck_custom_tag', $style_post) && has_term('фан', 'deck_custom_tag', $style_post),
+    'an archetype assigned after the code must override the inferred style'
+);
+wp_set_object_terms($style_post, array(), 'deck_archetype');
+hs_integration_assert(has_term('агро', 'deck_custom_tag', $style_post), 'removing the archetype must restore the inferred style');
+hs_integration_assert(has_term('турнир', 'deck_custom_tag', $style_post), 'reclassifying must preserve terms assigned directly');
+update_post_meta($style_post, '_deck_code', $style_control);
+hs_integration_assert(
+    get_post_meta($style_post, '_deck_auto_tags', true) === 'контроль' && !has_term('агро', 'deck_custom_tag', $style_post)
+        && has_term('контроль', 'deck_custom_tag', $style_post) && has_term('фан', 'deck_custom_tag', $style_post),
+    'replacing the code must update automatic tags and keep manual ones'
+);
+wp_remove_object_terms($style_post, 'контроль', 'deck_custom_tag');
+HS_Decks_Manager::sync_deck_filter_taxonomies($style_post);
+hs_integration_assert(has_term('турнир', 'deck_custom_tag', $style_post), 'final import sync dropped a direct term');
+hs_integration_assert(has_term('контроль', 'deck_custom_tag', $style_post), 'final import sync did not repair a missing term');
+update_post_meta($style_post, '_custom_tags', 'фан, агро');
+hs_integration_assert(!has_term('контроль', 'deck_custom_tag', $style_post), 'an inferred style contradicts a manual one');
+update_post_meta($style_post, '_custom_tags', 'фан');
+hs_integration_assert(has_term('контроль', 'deck_custom_tag', $style_post), 'clearing a manual style must restore the inferred one');
+delete_post_meta($style_post, '_deck_code');
+hs_integration_assert(
+    get_post_meta($style_post, '_deck_auto_tags', true) === '' && get_post_meta($style_post, '_custom_tags', true) === 'фан'
+        && !has_term('контроль', 'deck_custom_tag', $style_post) && has_term('фан', 'deck_custom_tag', $style_post),
+    'removing the code must keep editorial tags'
+);
+wp_set_object_terms($style_post, array('агро'), 'deck_custom_tag', true);
+update_post_meta($style_post, '_deck_code', $style_aggro);
+wp_set_object_terms($style_post, array('Aggro Hunter'), 'deck_archetype');
+wp_set_object_terms($style_post, array(), 'deck_archetype');
+update_post_meta($style_post, '_deck_code', $style_control);
+HS_Decks_Manager::sync_deck_filter_taxonomies($style_post);
+hs_integration_assert(
+    has_term('агро', 'deck_custom_tag', $style_post) && !has_term('контроль', 'deck_custom_tag', $style_post),
+    'an inferred style must not take ownership of a direct style term'
+);
+wp_set_object_terms($style_post, array('квест', 'бюджетная'), 'deck_custom_tag', true);
+update_post_meta($style_post, '_deck_code', $auto_code(array(850001, 850002), range(830001, 830014)));
+update_post_meta($style_post, '_dust_cost', 5000);
+update_post_meta($style_post, '_deck_code', $style_control);
+update_post_meta($style_post, '_dust_cost', 12000);
+hs_integration_assert(
+    has_term('квест', 'deck_custom_tag', $style_post) && has_term('бюджетная', 'deck_custom_tag', $style_post),
+    'matching quest or dust cost must not take ownership of direct terms'
+);
+wp_delete_post($style_post, true);
+
 $auto_deck_id = wp_insert_post(array('post_type' => 'hs_deck', 'post_status' => 'publish', 'post_title' => 'Рено Маг'), true);
 update_post_meta($auto_deck_id, '_hide_from_feed', '0');
 update_post_meta($auto_deck_id, '_custom_tags', 'фан');
@@ -349,6 +465,10 @@ hs_integration_assert(
 );
 // Backfill: a dry run writes nothing, a real run restores the auto tags.
 delete_post_meta($auto_deck_id, '_deck_auto_tags');
+hs_integration_assert(
+    has_term('фан', 'deck_custom_tag', $auto_deck_id) && !has_term('рено', 'deck_custom_tag', $auto_deck_id),
+    'clearing automatic metadata should only clear its own filter terms'
+);
 ob_start();
 Unified_HS_Auto_Tags::cli_backfill(array(), array('dry-run' => true));
 $auto_cli_log = ob_get_clean();
