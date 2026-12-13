@@ -41,6 +41,11 @@ try {
 	await page.route('**/cards/standard/BE_044/69621*', async route => {
 		const response = await route.fetch();
 		const data = await response.json();
+		// One lucky game must not displace a well-observed card in win-rate order.
+		const rare = data.donors[1];
+		rare.win = 100;
+		rare.options[0] = { ...rare.options[0], picks:1, win:100, low:true };
+		rare.options[1] = { ...rare.options[1], picks:0, win:null, low:true };
 		const time = Date.UTC(2025, 0, 3) / 1000;
 		await route.fulfill({ response, json:{ ...data, time, stale:true } });
 	});
@@ -70,6 +75,8 @@ try {
 	assert.equal(await donors.first().locator('img').count(), 1);
 	assert.equal(await donors.first().locator('.hsa-choice').count(), 2);
 	assert.match(await donors.first().innerText(), /Винрейт карты 69,5%/);
+	assert.match(await donors.last().locator('.hsa-label').innerText(), /100,0%.*Мало данных/s);
+	assert.doesNotMatch(await donors.first().locator('.hsa-label').innerText(), /Мало данных/);
 	await ui.locator('#hsa-order').selectOption('pick');
 	assert.match(await donors.first().innerText(), /Выбор карты 87,2%/);
 	const pair = donors.first().locator('.hsa-choice');
@@ -127,7 +134,8 @@ try {
 	await plain.goto(url);
 	assert.equal(await plain.locator('#hsa-catalog a:visible').count(), 3);
 	assert.equal(await plain.locator('#hsa-catalog [data-list=standard] img').count(), 3);
-	await plain.goto(url+'?format=wild&card=BE_004');
+	const detail = await plain.goto(url+'?format=wild&card=BE_004');
+	assert.match(detail.headers()['x-robots-tag'] || '', /noindex/);
 	assert.match(await plain.locator('#hs-assemble').innerText(), /призывает Бейна/);
 	const touch = await browser.newPage({ viewport:{ width:390, height:844 }, isMobile:true, hasTouch:true });
 	await touch.route('**/*', localOnly);

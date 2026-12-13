@@ -149,6 +149,10 @@ final class HS_Assemble_Data {
 			$card['offer'] = self::rate( $stats['offer_rate'] ?? null );
 			$card['pick']  = self::rate( $stats['pick_rate'] ?? null );
 			$card['win']   = self::rate( $stats['win_rate'] ?? null );
+			// A missing rate is legitimate for zero picks. Out-of-range data must not replace a good snapshot.
+			if ( isset( $stats['win_rate'] ) && null === $card['win'] ) {
+				return array();
+			}
 			foreach ( array( 'effect', 'trigger' ) as $index => $half ) {
 				if ( ( $options[ $index ]['half'] ?? null ) !== $half ) {
 					return array();

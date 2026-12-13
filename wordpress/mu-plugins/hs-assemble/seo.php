@@ -26,6 +26,7 @@ final class HS_Assemble_Seo {
 
 	/** Hook registration. */
 	public static function register(): void {
+		add_action( 'template_redirect', array( self::class, 'robots_header' ), 2 );
 		add_filter( 'pre_get_document_title', array( self::class, 'document_title' ), 1000 );
 		add_filter( 'aioseo_title', array( self::class, 'title' ), 1000 );
 		add_filter( 'aioseo_description', array( self::class, 'description' ), 1000 );
@@ -45,6 +46,13 @@ final class HS_Assemble_Seo {
 		add_action( 'wp_head', array( self::class, 'head_start' ), PHP_INT_MIN + 1 );
 		add_action( 'wp_head', array( self::class, 'head_finish' ), PHP_INT_MAX - 1 );
 		add_action( 'indexpilot_schema_graph', array( self::class, 'schema_graph' ), 20, 2 );
+	}
+
+	/** SEO plugins may suppress core robots on virtual pages. Keep stricter host policies intact. */
+	public static function robots_header(): void {
+		if ( HS_Assemble_Page::current() && ! self::indexable() && ! headers_sent() ) {
+			header( 'X-Robots-Tag: noindex', false );
+		}
 	}
 
 	/** Buffer the head of the page. */

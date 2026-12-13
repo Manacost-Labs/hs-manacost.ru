@@ -20,6 +20,7 @@
 	const normalize = name => name.trim().toLowerCase().replaceAll('ё', 'е');
 	const percent = value => value == null ? '—' : value.toFixed(1).replace('.', ',') + '%';
 	const captions = { offer: 'Выпадает', pick: 'Выбор карты', win: 'Винрейт карты' };
+	const smallSample = card => card.options[0].picks + card.options[1].picks < 10;
 	const matching = card => !el('class').value || card.class === 'NEUTRAL' || card.class === el('class').value;
 	const node = (tag, text, cls) => {
 		const item = document.createElement(tag);
@@ -123,6 +124,7 @@
 		label.append(picture(card), node('b', card.name));
 		const metric = el('order').value;
 		if (card[metric] != null) label.append(node('small', captions[metric] + ' ' + percent(card[metric])));
+		if (metric === 'win' && card.win != null && smallSample(card)) label.append(node('small', 'Мало данных'));
 		const pair = node('div');
 		pair.append(...card.options.map(choice));
 		row.append(label, pair);
@@ -135,7 +137,11 @@
 		const order = el('order').value;
 		const cards = tree.donors.filter(card => matching(card) &&
 			(term ? normalize(card.name).includes(term) : card.offer != null || card.options.some(o => o.picks)));
-		cards.sort((a, b) => (b[order] ?? -1) - (a[order] ?? -1));
+		cards.sort((a, b) => {
+			// One lucky game should not outrank a card with a meaningful sample.
+			if (order === 'win' && smallSample(a) !== smallSample(b)) return smallSample(a) ? 1 : -1;
+			return (b[order] ?? -1) - (a[order] ?? -1);
+		});
 		output.replaceChildren();
 		el('more').hidden = limit >= cards.length;
 		if (!cards.length) {

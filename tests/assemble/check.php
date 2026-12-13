@@ -89,6 +89,7 @@ foreach ([
     static function (&$v,$q) { if (isset($q['card'])) $v['data']['format']='arena'; },
     static function (&$v,$q) { if (isset($q['card'])) $v['data']['bases'][0]['donors'][0]['options'][1]['half']='effect'; },
     static function (&$v,$q) { if (isset($q['card'])) $v['data']['bases'][0]['donors'][0]['options'][0]['win_rate']=101; },
+    static function (&$v,$q) { if (isset($q['card'])) $v['data']['bases'][0]['donors'][0]['win_rate']=101; },
     static function (&$v,$q) { if (isset($q['card'])) $v['data']['stats']['as_of']='2025-01-01T00:00:00Z'; },
     static function (&$v,$q) { $v['meta']['stale']=true; },
     static function (&$v,$q) { if (!isset($q['card'])) array_pop($v['data']); },
