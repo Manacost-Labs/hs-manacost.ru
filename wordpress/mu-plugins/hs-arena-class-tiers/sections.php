@@ -98,6 +98,7 @@ final class HS_Arena_Class_Tiers_Sections {
 	/** Links to the other Arena pages. */
 	public static function links(): string {
 		$links = array(
+			'/arena/'                  => 'Обзор Арены',
 			'/arena/legendary-groups/' => 'Легендарные группы на Арене',
 			'/arena-decks/'            => 'Колоды для Арены на 12 побед',
 		);

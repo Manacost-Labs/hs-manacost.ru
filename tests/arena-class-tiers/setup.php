@@ -9,6 +9,42 @@
  * @package HSManacost
  */
 
+// Use the feed's real table schema and a disposable, offline dataset.
+global $wpdb;
+require_once ABSPATH . 'wp-admin/includes/plugin.php';
+$activation = activate_plugin( 'manacost-arena-feed/manacost-arena-feed.php' );
+if ( is_wp_error( $activation ) ) {
+	throw new RuntimeException( $activation->get_error_message() );
+}
+foreach ( array( 'mage', 'deathknight', 'deathknight', 'deathknight', 'deathknight', 'mage', 'hunter' ) as $index => $slug ) {
+	$wpdb->replace(
+		$wpdb->prefix . 'manacost_arena_images',
+		array(
+			'hash'         => md5( 'arena-' . $index ),
+			'title'        => 'Arena',
+			'player'       => 'Игрок ' . $index . ' <проба>',
+			'class_slug'   => $slug,
+			'record_label' => 5 === $index ? '11 - 2' : '12 - 2',
+			'created_at'   => time() - $index * 100,
+			'image_url'    => 6 === $index ? 'javascript:alert(1)' : 'https://api.kolodahs.ru/output/deck' . $index . '.jpg',
+			'synced_at'    => current_time( 'mysql' ),
+		)
+	);
+}
+$term = term_exists( 'arena-hearthstone', 'category' ) ?: wp_insert_term( 'Арена', 'category', array( 'slug' => 'arena-hearthstone' ) );
+foreach ( array( 'publish', 'draft' ) as $state ) {
+	if ( ! get_page_by_path( 'arena-guide-' . $state, OBJECT, 'post' ) ) {
+		wp_insert_post(
+			array(
+				'post_title'    => 'Обзор Арены ' . $state,
+				'post_name'     => 'arena-guide-' . $state,
+				'post_status'   => $state,
+				'post_category' => array( $term['term_id'] ),
+			)
+		);
+	}
+}
+
 $dir      = '/var/www/html/.integration/arena-class-tiers/';
 $answers  = array(
 	'https://api.kolodahearthstone.com/v1/arena/classes?limit=20&source_id=hsreplay_arena' => (string) file_get_contents( $dir . 'classes.json' ),
@@ -36,6 +72,14 @@ add_filter(
 	3
 );
 
+delete_option( HS_Arena_Legendaries_Page::DISABLE_OPTION );
+$groups = HS_Arena_Legendaries_Data::normalize( json_decode( (string) file_get_contents( $dir . 'dataset.json' ), true ) );
+// A fifth choice outside the overview, including tied, missing and zero rates.
+foreach ( array( 'BE_004' => 50.56, 'WW_417' => null, 'BE_287' => 40.0 ) as $id => $wins ) {
+	$index = array_search( $id, array_column( $groups['groups'], 'id' ), true );
+	$groups['groups'][ $index ]['stats']['warrior'] = array( $wins, 75.0, null, null );
+}
+update_option( HS_Arena_Legendaries_Sync::OPTION, $groups, false );
 delete_option( HS_Arena_Class_Tiers_Page::DISABLE_OPTION );
 // Patches come from the site's «Обновление …» articles: one before the stored days, one inside them.
 foreach ( array( 'Обновление 37.0.2: баланс Арены' => '2026-11-03 18:30:00', 'Обновление 37.2 уже в игре: новые карты' => '2026-12-04 12:00:00' ) as $title => $date ) {
