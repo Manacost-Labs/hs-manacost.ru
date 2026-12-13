@@ -1,4 +1,5 @@
 import pathlib
+import gzip
 import hashlib
 import json
 import subprocess
@@ -226,9 +227,12 @@ echo json_encode($GLOBALS['assets']);'''
         # account (covers, search, comment activity) and the write-first comment
         # invitation added about 18 KB at the owner's request; keep it tight.
         self.assertLessEqual(sum(path.stat().st_size for path in assets), 192_000)
-        # Native email entry is restricted to the private account page.
-        self.assertLessEqual(sum((PHP.parent / name).stat().st_size for name in
-                                 ('reader-email.js', 'reader-email.css')), 14_000)
+        # Email forms, focus states, visibility control and motion are account-only.
+        entry = [(PHP.parent / name).read_bytes() for name in ('reader-email.js', 'reader-email.css')]
+        self.assertLessEqual(sum(map(len, entry)), 18_000)
+        self.assertLessEqual(sum(len(gzip.compress(asset)) for asset in entry), 6_500)
+        self.assertLessEqual(sum((PHP.parent / 'art' / f'golos-{lang}.woff2').stat().st_size
+                                 for lang in ('cyrillic', 'latin')), 60_000)
         self.assertLessEqual((PHP.parent / 'bootstrap.js').stat().st_size, 2_500)
         # Loaded on every public page, so it keeps its own small guard.
         self.assertLessEqual((PHP.parent / 'header-session.js').stat().st_size, 2_700)

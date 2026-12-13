@@ -40,6 +40,9 @@ const assets = new Map([
   ['/theme.css', ['text/css', readFileSync(`${root}wordpress/themes/Newspaper_new/style.css`)]],
   ['/theme-boxed.css', ['text/css', readFileSync(`${root}wordpress/plugins/td-composer/legacy/Newspaper/assets/css/td_legacy_main.css`)]],
 ]);
+for (const name of ['golos-latin.woff2', 'golos-cyrillic.woff2', 'mail_outline.svg', 'visibility.svg', 'visibility_off.svg']) {
+  assets.set('/art/' + name, [name.endsWith('.woff2') ? 'font/woff2' : 'image/svg+xml', readFileSync(plugin + 'art/' + name)]);
+}
 let heldRequest = null;
 const heldResponses = new Set();
 const nativeDeadlineCalls = [];
@@ -190,7 +193,7 @@ try {
     await page.waitForFunction(() => document.querySelector('[data-reader-status]').textContent !== 'Проверяем вход…');
   };
   const capture = async name => {
-    if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/${name}.png`, fullPage: true });
+    if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/${name}.png`, fullPage: true, animations: 'disabled' });
   };
   const layout = () => page.evaluate(() => ({
     overflow: document.documentElement.scrollWidth - innerWidth,

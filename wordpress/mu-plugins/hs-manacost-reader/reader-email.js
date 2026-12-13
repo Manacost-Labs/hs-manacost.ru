@@ -94,7 +94,7 @@
 			const registering = mode === 'register';
 			const verifying = mode === 'verify';
 			title.textContent = verifying ? 'Проверка почты' : mode === 'login' ? 'Вход' : 'Регистрация';
-			intro.textContent = verifying ? 'Введите 6 цифр из письма HearthPulse' : tagline;
+			intro.textContent = verifying ? 'Введите шестизначный код из письма' : registering ? 'Создайте аккаунт по почте' : tagline;
 			methods.hidden = divider.hidden = registering || verifying;
 			divider.textContent = mode ? 'или по почте' : 'или';
 			register.hidden = Boolean( mode );
@@ -116,7 +116,13 @@
 			const alert = field( '[role=alert]' );
 			const warn = text => { alert.textContent = text; alert.hidden = ! text; };
 			field( '[data-register-fields]' ).hidden = name.disabled = country.disabled = ! registering;
-			password.parentElement.hidden = password.disabled = verifying;
+			field( '.mc-reader__password' ).hidden = password.disabled = verifying;
+			const reveal = field( '[data-reveal]' );
+			function mask( hidden ) {
+				password.type = hidden ? 'password' : 'text';
+				reveal.setAttribute( 'aria-label', hidden ? 'Показать пароль' : 'Скрыть пароль' );
+			}
+			reveal.addEventListener( 'click', () => mask( password.type !== 'password' ) );
 			password.minLength = registering ? 8 : 1;
 			password.autocomplete = registering ? 'new-password' : 'current-password';
 			if ( registering ) password.placeholder = 'Не менее 8 символов';
@@ -152,6 +158,7 @@
 					warn( 'Укажите имя и страну.' );
 					return;
 				}
+				mask( true );
 				const fields = { email: email.value.trim(), password: password.value };
 				if ( registering ) Object.assign( fields, { name: name.value.trim(), country: country.value.trim(), newsletterOptIn: false } );
 				const controller = new AbortController();

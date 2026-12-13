@@ -45,7 +45,28 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
   for (const width of [320, 390, 720, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: width === 720 ? 450 : 890 });
     await ready();
+    await page.emulateMedia({ reducedMotion: width === 320 ? 'reduce' : 'no-preference' });
+    const headingTop = () => guest.locator('h2').evaluate(n => n.getBoundingClientRect().top + scrollY);
+    const top = await headingTop();
     await open('Регистрация по почте');
+    assert.ok(Math.abs((await headingTop()) - top) < 1, 'keep the heading in place when switching modes');
+    assert.equal(await guest.locator('form').evaluate(n => getComputedStyle(n).animationName !== 'none'), width !== 320);
+    if (width === 390) {
+      await password.fill(secret);
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Space');
+      const revealed = guest.getByLabel('Пароль', {exact:true});
+      assert.equal(await revealed.getAttribute('type'), 'text');
+      assert.equal(await revealed.getAttribute('name'), null);
+      await open('Скрыть пароль');
+      assert.equal(await password.inputValue(), secret);
+      await password.fill('');
+      assert.ok(await guest.evaluate(async n => {
+        await document.fonts.ready;
+        return [...document.fonts].filter(f => f.family.includes('Reader Golos') && f.status === 'loaded').length === 2
+          && getComputedStyle(n.querySelector('input')).fontFamily.includes('Reader Golos');
+      }));
+    }
     assert.equal(await password.getAttribute('autocomplete'), 'new-password');
     await assertFits();
     assert.ok(await guest.locator('input:visible,button:visible').evaluateAll(nodes => nodes.every(node =>
