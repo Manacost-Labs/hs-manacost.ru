@@ -1,5 +1,6 @@
-/* Deck feed (/hearthstone-top-decks/): banner like the category pages, the reviewed picks card and the links of the
-   class header and the method block. Printed inline by HS_Manacost_SEO_Feed::style(). Selectors carry one extra
+/* Deck feed (/hearthstone-top-decks/): full-width banner like the category pages (HS_Manacost_SEO_Feed::lift() puts it
+   under the site header, above the partner ad), the reviewed picks card and the links of the class header and the method
+   block. Printed inline by HS_Manacost_SEO_Feed::style(). Selectors carry one extra
    class so Newspaper's p/h1 rules and the dark theme's :is(p) colour do not win. */
 .hs-decks-class-header {
 	overflow-wrap: anywhere;
@@ -26,24 +27,28 @@ html[data-hs-theme="dark"] :is(.hs-decks-class-header, .hs-decks-method, .hs-dec
 	outline-offset: 3px;
 }
 
-/* Banner: navy, the category art fading in from the right, text on the left. Dark in both palettes. */
+/* Banner: navy, the category art fading in from the right, text on the left in the site container. Dark in both
+   palettes. */
 .hs-decks-head {
 	margin: 0 0 20px;
 }
 
-.hs-decks-head .hs-decks-head__banner {
+.hs-decks-head:empty {
+	display: none;
+}
+
+.hs-decks-top .hs-decks-head__banner {
 	position: relative;
 	isolation: isolate;
 	display: flex;
 	align-items: flex-end;
 	min-height: 216px;
 	overflow: hidden;
-	border-radius: 6px;
 	color: #fff;
 	background: radial-gradient(120% 140% at 0% 100%, #0d3c5b 0%, #002844 45%, #001424 100%);
 }
 
-.hs-decks-head .hs-decks-head__banner::before {
+.hs-decks-top .hs-decks-head__banner::before {
 	content: "";
 	position: absolute;
 	inset: 0;
@@ -52,7 +57,7 @@ html[data-hs-theme="dark"] :is(.hs-decks-class-header, .hs-decks-method, .hs-dec
 	pointer-events: none;
 }
 
-.hs-decks-head .hs-decks-head__banner::after {
+.hs-decks-top .hs-decks-head__banner::after {
 	content: "";
 	position: absolute;
 	inset: auto 0 0;
@@ -62,7 +67,7 @@ html[data-hs-theme="dark"] :is(.hs-decks-class-header, .hs-decks-method, .hs-dec
 	pointer-events: none;
 }
 
-.hs-decks-head .hs-decks-head__art {
+.hs-decks-top .hs-decks-head__art {
 	position: absolute;
 	inset: 0 0 0 auto;
 	z-index: -2;
@@ -76,15 +81,21 @@ html[data-hs-theme="dark"] :is(.hs-decks-class-header, .hs-decks-method, .hs-dec
 	mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.12) 12%, rgba(0, 0, 0, 0.4) 24%, rgba(0, 0, 0, 0.71) 36%, rgba(0, 0, 0, 0.93) 48%, #000 58%);
 }
 
-.hs-decks-head .hs-decks-head__text {
+.hs-decks-top .hs-decks-head__in {
 	position: relative;
+	display: flex;
+	align-items: flex-end;
+	padding-top: 28px;
+	padding-bottom: 24px;
+}
+
+.hs-decks-top .hs-decks-head__text {
 	min-width: 0;
 	max-width: 620px;
-	padding: 28px 28px 24px;
 	text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 
-.hs-decks-head .hs-decks-head__crumbs {
+.hs-decks-top .hs-decks-head__crumbs {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 2px 6px;
@@ -93,22 +104,27 @@ html[data-hs-theme="dark"] :is(.hs-decks-class-header, .hs-decks-method, .hs-dec
 	color: #9fb3c4;
 }
 
-.hs-decks-head .hs-decks-head__crumbs a,
-html[data-hs-theme="dark"] .hs-decks-head .hs-decks-head__crumbs a {
+.hs-decks-top .hs-decks-head__crumbs a,
+html[data-hs-theme="dark"] .hs-decks-top .hs-decks-head__crumbs a {
 	color: #9fb3c4;
 	text-decoration: none;
 }
 
-.hs-decks-head .hs-decks-head__crumbs a:hover {
+.hs-decks-top a:focus-visible {
+	outline: 2px solid #fff;
+	outline-offset: 3px;
+}
+
+.hs-decks-top .hs-decks-head__crumbs a:hover {
 	color: #fff;
 }
 
-.hs-decks-head .hs-decks-head__sep {
+.hs-decks-top .hs-decks-head__sep {
 	opacity: 0.6;
 }
 
-.hs-decks-head .hs-decks-head__text h1.hs-decks-class-heading,
-html[data-hs-theme="dark"] .hs-decks-head .hs-decks-head__text h1.hs-decks-class-heading {
+.hs-decks-top .hs-decks-head__text h1.hs-decks-class-heading,
+html[data-hs-theme="dark"] .hs-decks-top .hs-decks-head__text h1.hs-decks-class-heading {
 	margin: 0;
 	padding: 0;
 	font: 700 34px/40px Roboto, Arial, sans-serif;
@@ -117,15 +133,15 @@ html[data-hs-theme="dark"] .hs-decks-head .hs-decks-head__text h1.hs-decks-class
 	text-shadow: 0 1px 8px rgba(0, 0, 0, 0.4);
 }
 
-.hs-decks-head .hs-decks-head__text p.hs-decks-head__desc,
-html[data-hs-theme="dark"] .hs-decks-head .hs-decks-head__text p.hs-decks-head__desc {
+.hs-decks-top .hs-decks-head__text p.hs-decks-head__desc,
+html[data-hs-theme="dark"] .hs-decks-top .hs-decks-head__text p.hs-decks-head__desc {
 	max-width: 520px;
 	margin: 6px 0 0;
 	font: 400 14px/20px Roboto, Arial, sans-serif;
 	color: #dce6ef;
 }
 
-.hs-decks-head .hs-decks-head__stats {
+.hs-decks-top .hs-decks-head__stats {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 4px 18px;
@@ -136,17 +152,17 @@ html[data-hs-theme="dark"] .hs-decks-head .hs-decks-head__text p.hs-decks-head__
 	color: #c9d8e6;
 }
 
-.hs-decks-head .hs-decks-head__stats li {
+.hs-decks-top .hs-decks-head__stats li {
 	margin: 0;
 	padding: 0;
 	line-height: 16px;
 }
 
-.hs-decks-head .hs-decks-head__stats li::before {
+.hs-decks-top .hs-decks-head__stats li::before {
 	content: none;
 }
 
-.hs-decks-head .hs-decks-head__stats b {
+.hs-decks-top .hs-decks-head__stats b {
 	font-weight: 600;
 	color: #fff;
 }
@@ -164,7 +180,7 @@ html[data-hs-theme="dark"] .hs-decks-head .hs-decks-head__text p.hs-decks-head__
 	--hs-picks-muted: #5b707b;
 	position: relative;
 	overflow: hidden;
-	margin: 16px 0 0;
+	margin: 0;
 	padding: 23px 20px 18px;
 	border: 1px solid var(--hs-picks-line);
 	border-radius: 6px;
@@ -273,38 +289,45 @@ html[data-hs-theme="dark"] .hs-decks-head .hs-decks-picks p.hs-decks-picks__why 
 	color: var(--hs-picks-text);
 }
 
+/* «Быстрый старт:» — the lead of a reason, then the fact. */
+.hs-decks-head .hs-decks-picks b.hs-decks-picks__hook {
+	font-weight: 700;
+	color: var(--hs-picks-ink);
+}
+
 @media (max-width: 767px) {
-	.hs-decks-head .hs-decks-head__banner {
+	.hs-decks-top .hs-decks-head__banner {
 		min-height: 0;
 	}
 
-	.hs-decks-head .hs-decks-head__banner::before {
+	.hs-decks-top .hs-decks-head__banner::before {
 		background: linear-gradient(90deg, rgba(0, 20, 36, 0.55) 0%, rgba(0, 20, 36, 0) 60%);
 	}
 
-	.hs-decks-head .hs-decks-head__banner::after {
+	.hs-decks-top .hs-decks-head__banner::after {
 		height: 100%;
 		background: linear-gradient(0deg, rgba(0, 20, 36, 0.85) 0%, rgba(0, 20, 36, 0.35) 50%, rgba(0, 20, 36, 0) 100%);
 	}
 
-	.hs-decks-head .hs-decks-head__art {
+	.hs-decks-top .hs-decks-head__art {
 		width: 100%;
 		-webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.48) 30%, rgba(0, 0, 0, 0.88) 60%, #000 75%);
 		mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.48) 30%, rgba(0, 0, 0, 0.88) 60%, #000 75%);
 	}
 
-	.hs-decks-head .hs-decks-head__text {
-		padding: 56px 16px 18px;
+	.hs-decks-top .hs-decks-head__in {
+		padding-top: 56px;
+		padding-bottom: 18px;
 	}
 
-	.hs-decks-head .hs-decks-head__text h1.hs-decks-class-heading,
-	html[data-hs-theme="dark"] .hs-decks-head .hs-decks-head__text h1.hs-decks-class-heading {
+	.hs-decks-top .hs-decks-head__text h1.hs-decks-class-heading,
+	html[data-hs-theme="dark"] .hs-decks-top .hs-decks-head__text h1.hs-decks-class-heading {
 		font-size: 26px;
 		line-height: 31px;
 	}
 
-	.hs-decks-head .hs-decks-head__text p.hs-decks-head__desc,
-	html[data-hs-theme="dark"] .hs-decks-head .hs-decks-head__text p.hs-decks-head__desc {
+	.hs-decks-top .hs-decks-head__text p.hs-decks-head__desc,
+	html[data-hs-theme="dark"] .hs-decks-top .hs-decks-head__text p.hs-decks-head__desc {
 		font-size: 13px;
 		line-height: 19px;
 	}

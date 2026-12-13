@@ -73,8 +73,34 @@ try {
     await page.locator('input[name=hs_class]').check();
     await page.getByText('Сетка обновлена').waitFor();
     assert.equal(await page.locator('h1').innerText(), 'Топ колоды Мага Hearthstone');
+    // The full-width banner is lifted above the partner ad, outside the content next to the grid.
+    const lifted = `<!doctype html><html lang="ru"><meta charset="utf-8">
+<section class="hs-decks-top td-container-wrap"><h1 class="hs-decks-class-heading">Топ колоды Hearthstone</h1>
+<ul class="hs-decks-context"><li>Счётчики</li></ul></section>
+<aside class="site-partnership">Реклама</aside>
+<main class="td-main-content"><div class="td-page-content">
+  <div class="hs-decks-class-header hs-decks-head"><section class="hs-decks-picks">Что взять в ладдер</section></div>
+  <form id="hs-decks-filter-form"><input type="radio" name="hs_class" value="mag"></form>
+  <div id="decks-grid" data-server-feed="1"></div>
+  <nav class="hs-decks-class-nav"><a data-feed-class="mag" data-heading="Топ колоды Мага Hearthstone"></a></nav>
+</div></main></html>`;
+    await page.unroute('**/*');
+    await page.route('**/*', route => route.request().isNavigationRequest()
+        ? route.fulfill({ contentType: 'text/html', body: lifted })
+        : route.fulfill({ json: { success: true, data: { html: 'Сетка обновлена' } } }));
+    await page.goto('https://example.test/hearthstone-top-decks/');
+    await page.evaluate(() => { window.hsDecks = { ajaxurl: '/ajax', nonce: 'PRIVATE' }; });
+    for (const file of [
+        '.artifacts/integration/site/wp-includes/js/jquery/jquery.js',
+        'wordpress/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js',
+    ]) await page.addScriptTag({ content: readFileSync(file, 'utf8') });
+    await page.locator('input[name=hs_class]').check();
+    await page.getByText('Сетка обновлена').waitFor();
+    assert.equal(await page.locator('.hs-decks-top h1').innerText(), 'Топ колоды Мага Hearthstone');
+    assert.ok(await page.locator('.hs-decks-context').isHidden(), 'banner counters follow the filters');
+    assert.ok(await page.locator('.hs-decks-picks').isHidden(), 'picks only on the default feed');
     assert.deepEqual(errors, []);
-    console.log('SEO events and clipboard fallback PASS');
+    console.log('SEO events, clipboard fallback and lifted banner PASS');
 } finally {
     await browser.close();
 }
