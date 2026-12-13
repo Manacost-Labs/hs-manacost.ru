@@ -312,9 +312,9 @@ check(await hub.locator('[data-rank="mage"][aria-current]').count() === 1, 'Titl
 await hub.locator('.ah-title [data-pick="paladin"]').click();
 await hub.getByRole('heading', { name: 'Паладин', exact: true }).waitFor({ timeout: 5000 });
 const anchored = await context.newPage();
-await anchored.goto(page.url().replace(/#.*$/, '') + '#arena-guides');
+await anchored.goto(page.url().replace(/#.*$/, '') + '#not-a-class');
 await anchored.locator('#mc-arena [data-rank][aria-current]').first().waitFor({ timeout: 5000 });
-check(await anchored.locator('#mc-arena .ah-controls select').inputValue() === await anchored.locator('#mc-arena [data-rank][aria-current]').getAttribute('data-rank'), 'Opening at an in-page anchor keeps the picker on the shown class');
+check(await anchored.locator('#mc-arena .ah-controls select').inputValue() === await anchored.locator('#mc-arena [data-rank][aria-current]').getAttribute('data-rank'), 'Opening at a fragment that is not a class keeps the picker on the shown class');
 await anchored.close();
 await hub.locator('[data-group]').first().getByRole('button', {name: /Сравнить/}).click();
 check(await draft.locator('article').count() === 1, 'Independent draft from overview');
@@ -341,6 +341,14 @@ await draftButton('К обзору').click();
 
 await hub.locator('[data-rank="warrior"]').click();
 await hub.getByRole('heading', { name: 'Воин', exact: true }).waitFor();
+// An annotated run from the local collection shows its mana curve and still opens only its sheet.
+const annotated = hub.locator('[data-deck="warrior"]');
+check(await annotated.count() === 1 && (await annotated.locator('.ah-mini').innerText()).replace(/\s+/g, ' ').trim() === '0 1 2 3 4 5 6 7+', 'Annotated run shows a labelled mana curve');
+await annotated.click();
+await viewer.waitFor({ timeout: 5000 });
+check(await viewer.locator('img[src$="/c65e5be83d4e969125debc7834582a5a.jpg"]').count() === 1, 'Annotated run opens its sheet');
+await page.keyboard.press('Escape');
+await viewer.waitFor({ state: 'hidden', timeout: 5000 });
 check(!await hub.getByRole('heading', {name: /Оплот/}).count(), 'Overview excludes fifth group');
 await draftButton('Мой драфт').click();
 for (const name of [/Радж/, /Око Империи/]) {
@@ -395,7 +403,7 @@ const plain = await browser.newContext({ javaScriptEnabled: false });
 await plain.route(url => !url.href.startsWith(base), route => route.abort());
 const fallback = await plain.newPage();
 await fallback.goto(`${base}/arena/`);
-check(await fallback.locator('#mc-arena select:visible').count() === 0, 'No inert selectors without scripts');
+check(await fallback.locator('#mc-arena select:visible').count() === 0 && !await fallback.locator('#mc-arena .ah-controls').isVisible(), 'No inert selectors, portraits or comparison without scripts');
 check((await fallback.locator('[data-rank="mage"]').getAttribute('href')).endsWith('?arena_class=mage'), 'Ranks open decks without scripts');
 check(!await fallback.getByText('Мой драфт').count(), 'No inert draft buttons');
 await plain.close();

@@ -41,6 +41,8 @@ final class HS_Arena_Class_Tiers_Page {
 		// After tdc_template_include (99), like the category pages.
 		add_filter( 'template_include', array( self::class, 'template' ), 100 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
+		// Deck cards on the overview open their sheet in the site lightbox, whatever other Arena pages do.
+		add_filter( 'hs_manacost_lightbox_should_enqueue', array( self::class, 'lightbox' ) );
 		add_filter( 'body_class', array( self::class, 'body_class' ) );
 		// Class art below the tier list loads lazily through the browser, not WP Rocket's script.
 		add_filter( 'rocket_use_native_lazyload_images', array( self::class, 'native_lazyload' ) );
@@ -198,6 +200,15 @@ final class HS_Arena_Class_Tiers_Page {
 	/** Forget the built page (tests and long CLI runs). */
 	public static function forget(): void {
 		self::$body = null;
+	}
+
+	/**
+	 * Load the site lightbox on the overview.
+	 *
+	 * @param mixed $enqueue Default decision.
+	 */
+	public static function lightbox( $enqueue ): bool {
+		return (bool) $enqueue || ( self::hub() && self::current() );
 	}
 
 	/** Scoped styles and the chart script on the page only. */

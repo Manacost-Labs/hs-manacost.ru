@@ -303,6 +303,7 @@ html[data-hs-theme="dark"] #mc-arena td.ah-down { color: var(--hs-dark-bad, #f08
 	max-height: 90vh;
 	max-height: 90dvh;
 	overscroll-behavior: contain;
+	scroll-padding-top: 80px;
 	margin: auto;
 }
 #mc-arena dialog::backdrop { background: rgba(0, 18, 36, .6); backdrop-filter: blur(3px); }
@@ -402,6 +403,13 @@ html[data-hs-theme="dark"] #mc-arena td.ah-down { color: var(--hs-dark-bad, #f08
 #mc-arena .ah-options label:has(:checked) { box-shadow: inset 0 0 0 2px var(--blue); }
 #mc-arena .ah-options label:has(:focus-visible) { outline: 3px solid #e98300; outline-offset: 2px; }
 #mc-arena .ah-options label:has(:disabled) { opacity: .5; cursor: default; }
+/* High contrast drops shadows and repaints mask fills: keep the checked state and the icons visible. */
+@media (forced-colors: active) {
+	#mc-arena .ah-options label { border: 1px solid CanvasText; }
+	#mc-arena .ah-options label:has(:checked) { outline: 3px solid Highlight; outline-offset: -3px; }
+	#mc-arena :is(dialog .ah-bar button, [data-compare], [data-search], [data-draft], article footer button, .ah-slots > button, .ah-row)::before,
+	#mc-arena .ah-row::after { forced-color-adjust: none; background: ButtonText; }
+}
 #mc-arena .ah-summary { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
 #mc-arena .ah-summary [role="status"] { font-weight: 700; color: var(--ink); font-size: 14px; }
 #mc-arena .ah-results { margin-top: 6px; }
