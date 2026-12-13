@@ -106,3 +106,19 @@ The first caller is the Battlegrounds games feed (`docs/runbooks/bg-games.md`).
 `get()` takes an optional third argument `$keep` (seconds, bounded to 5 minutes …
 24 hours, default 24 hours): how long a successful response stays reusable as stale
 data. Callers that read a large resource once, such as a match detail, pass 300.
+
+### Battlegrounds strategies
+
+The hourly `hs_bg_strategies_sync` event updates the non-autoloaded option
+`hs_bg_strategies_stats`. Inspect the event with `wp cron event list` and
+the provider timestamps in the option. The client reports transport outcomes
+on `manacost_koloda_api_result`. Set `HS_BG_STRATEGIES_SYNC_DISABLED` to true
+to stop the job. Clearing that switch restores scheduling on the next request.
+
+HSReplay and Firestone rankings replace tiers and difficulties by composition ID.
+Each Firestone period requires all five solo rating brackets from the same
+publication. Stale, partial or older responses retain the last complete set.
+If a provider retires an ID, reconcile the editorial catalog before expecting
+that set to advance. The page shows the publication time of the selected
+statistics, falling back to the date of the bundled catalog on first use.
+No visitor request fetches statistics. No boards or card images are imported.

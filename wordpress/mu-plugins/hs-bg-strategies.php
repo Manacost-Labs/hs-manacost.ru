@@ -9,10 +9,15 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/hs-bg-strategies/sync.php';
+HS_BG_Strategies_Sync::register();
+
 /** A virtual archive and its finite set of strategy pages. */
 final class HS_BG_Strategies {
 	public const PATH      = '/battleground/strategies/';
 	private const VAR_NAME = 'hs_bg_strategies';
+	// Blizzard Entertainment, https://hearthstone.blizzard.com/en-us/news/24302091/.
+	public const BANNER = 'banner/aberrations.jpg';
 
 	/**
 	 * Empty on the listing.
@@ -51,7 +56,7 @@ final class HS_BG_Strategies {
 	}
 
 	/**
-	 * Read a bundled snapshot without contacting either provider.
+	 * Overlay cached statistics on the editorial catalog without a network request.
 	 *
 	 * @return array<string, mixed>
 	 */
@@ -59,7 +64,7 @@ final class HS_BG_Strategies {
 		if ( null === self::$catalog ) {
 			$file          = __DIR__ . '/hs-bg-strategies/catalog.json';
 			$data          = is_readable( $file ) ? wp_json_file_decode( $file, array( 'associative' => true ) ) : null;
-			self::$catalog = is_array( $data ) ? $data : array();
+			self::$catalog = is_array( $data ) ? HS_BG_Strategies_Sync::apply( $data ) : array();
 		}
 		return self::$catalog;
 	}
@@ -117,6 +122,8 @@ final class HS_BG_Strategies {
 			add_filter( $hook, array( self::class, 'canonical' ), 20 );
 		}
 		self::social_preview( $title, $description );
+		// The shared buffer reads this flag at shutdown. Leave the site setting and footer intact.
+		add_filter( 'pre_option_manacost_telegram_strip_hidden', '__return_true' );
 		add_filter( 'redirect_canonical', '__return_false' );
 		add_filter( 'template_include', static fn() => __DIR__ . '/hs-bg-strategies/template.php', 100 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
@@ -149,7 +156,7 @@ final class HS_BG_Strategies {
 	 * @param string $description Page summary.
 	 */
 	private static function social_preview( string $title, string $description ): void {
-		$image = 'https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-strategies/' . self::catalog()['banner'];
+		$image = 'https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-strategies/' . self::BANNER;
 		$tags  = array(
 			'og:title'            => $title,
 			'og:description'      => $description,
@@ -157,8 +164,8 @@ final class HS_BG_Strategies {
 			'og:type'             => 'website',
 			'og:image'            => $image,
 			'og:image:secure_url' => $image,
-			'og:image:width'      => '1640',
-			'og:image:height'     => '630',
+			'og:image:width'      => '1520',
+			'og:image:height'     => '540',
 			'og:image:alt'        => 'Стратегии Полей сражений',
 			'twitter:card'        => 'summary_large_image',
 			'twitter:title'       => $title,

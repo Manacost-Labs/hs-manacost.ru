@@ -2655,6 +2655,27 @@
         "line": 107
       },
       {
+        "name": "hs_bg_strategies_stats",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/sync.php",
+        "line": 50
+      },
+      {
+        "name": "hs_bg_strategies_stats",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/sync.php",
+        "line": 92
+      },
+      {
+        "name": "hs_bg_strategies_stats",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/sync.php",
+        "line": 106
+      },
+      {
         "name": "hs_bg_timewarp_costs",
         "resolved": true,
         "api": "get_option",
@@ -5376,6 +5397,13 @@
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-bg-heroes/sync.php",
+        "line": 39
+      },
+      {
+        "name": "hs_bg_strategies_sync",
+        "resolved": true,
+        "api": "wp_schedule_event",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/sync.php",
         "line": 39
       },
       {

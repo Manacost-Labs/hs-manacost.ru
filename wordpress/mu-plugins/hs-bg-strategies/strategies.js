@@ -104,7 +104,7 @@
 		const selected = new Set();
 		let favorites = false;
 		let tier = url.searchParams.get('tier') || 'all';
-		const norm = value => value.toLowerCase().replaceAll('ё', 'е').replace(/[^а-яa-z0-9|]/g, '');
+		const norm = value => value.toLowerCase().replaceAll('apm', 'апм').replaceAll('ё', 'е').replace(/[^а-яa-z0-9|]/g, '');
 		const items = all('.item').map(el => ({ el, group: el.closest('.tierGroup'), text: norm(el.dataset.search) }));
 		const menus = [one('#tribeBtn'), one('#more')];
 		// Restore the current tab's filters after visiting a strategy. Only use
@@ -157,6 +157,8 @@
 
 		function draw() {
 			const q = norm(query.value);
+			const stamp = source === 'hs' ? 'hs' : filters.period;
+			for (const el of all('[data-stamp]')) el.hidden = el.dataset.stamp !== String(stamp);
 			const available = items.filter(item => item.group.dataset.provider === source);
 			const tribes = new Set(available.map(item => item.el.dataset.type));
 			for (const type of selected) if (!tribes.has(type)) selected.delete(type);

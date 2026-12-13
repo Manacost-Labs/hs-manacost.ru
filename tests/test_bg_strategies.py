@@ -16,7 +16,10 @@ class StrategiesTest(unittest.TestCase):
         self.assertEqual(len(rows), 22)
         self.assertEqual(sum(len(row['boards']) for row in rows.values()), 93)
         self.assertEqual([sum(key in row['sources'] for row in rows.values()) for key in ('hs', 'fs')], [19, 16])
+        self.assertEqual(rows['murloc-hand']['title'], 'АПМ Мурлоки')
+        self.assertEqual(len({data['cards'][r['portrait']]['art'] for r in rows.values()}), len(rows))
         for slug, row in rows.items():
+            self.assertTrue(any(row['portrait'] in src['ids'] for src in row['sources'].values()), slug)
             self.assertRegex(slug, '^[a-z0-9-]+$')
             for key, source in row['sources'].items():
                 self.assertIn(source['tier'], ['S', 'A', 'B', 'C'])
@@ -33,6 +36,9 @@ class StrategiesTest(unittest.TestCase):
                     self.assertIn(member['k'], data['cards'])
         referenced = set(re.findall(r'assets/([a-z0-9]+\.\w+)', json.dumps(data)))
         self.assertEqual(referenced, {path.name for path in (PLUGIN / 'assets').iterdir()})
+
+    def test_hourly_sync(self):
+        subprocess.run(['php', 'tests/bg-strategies/sync.php'], cwd=ROOT, check=True)
 
     def test_routes(self):
         subprocess.run(['php', 'tests/bg-strategies/routes.php'], cwd=ROOT, check=True)

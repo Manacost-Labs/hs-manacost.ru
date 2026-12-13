@@ -26,12 +26,12 @@ function render(): void {
 	<main id="hs-bg-strategies" class="<?php echo $row ? 'is-detail' : 'is-list'; ?>">
 		<div class="hs-cat td-container-wrap">
 			<section class="hs-cat-head hs-cat-head--wide">
-				<img alt="" class="hs-cat-head__art" decoding="async" fetchpriority="high" height="630" src="<?php echo esc_url( asset( $data['banner'] ) ); ?>" width="1640">
+				<img alt="" class="hs-cat-head__art" decoding="async" fetchpriority="high" height="540" src="<?php echo esc_url( asset( \HS_BG_Strategies::BANNER ) ); ?>" width="1520">
 				<div class="td-container hs-cat-head__in"><div class="hs-cat-head__text">
 				<?php if ( $row ) : ?>
 					<a class="return" data-home href="<?php echo esc_url( $root ); ?>"><?php icon( 'left' ); ?> Тир-лист стратегий</a>
 					<div class="topic">
-						<span class="cover"><img alt="" src="<?php echo esc_url( asset( $row['cover'] ) ); ?>"></span>
+						<span class="cover"><img alt="" src="<?php echo esc_url( asset( $data['cards'][ $row['portrait'] ]['art'] ) ); ?>"></span>
 						<div>
 							<?php foreach ( $row['sources'] as $source => $info ) : ?>
 								<div class="eyebrow" data-provider="<?php echo esc_attr( $source ); ?>" <?php hidden_source( $source, $row ); ?>>
@@ -48,7 +48,13 @@ function render(): void {
 						<span aria-current="page">Тир-лист стратегий</span>
 					</nav>
 					<div class="hs-cat-head__titlerow"><h1 class="hs-cat-head__title">Тир-лист стратегий Полей сражений</h1></div>
-					<ul class="hs-cat-head__stats"><li>Сезон <b>15</b></li><li>Патч <b>37.2.2</b></li><li>13 декабря 2026</li></ul>
+					<ul class="hs-cat-head__stats">
+						<?php foreach ( array( 'hs', 'patch', 3, 7 ) as $period ) : ?>
+							<li data-stamp="<?php echo esc_attr( (string) $period ); ?>" <?php echo 'hs' === $period ? '' : 'hidden'; ?>>
+								<?php echo esc_html( 'hs' === $period ? 'HSReplay' : 'Firestone' ); ?> · <?php echo esc_html( isset( $data['dates'][ $period ] ) ? 'обновлено ' . wp_date( 'd.m.Y H:i', $data['dates'][ $period ] ) : 'данные на 13.12.2026' ); ?>
+							</li>
+						<?php endforeach; ?>
+					</ul>
 				<?php endif; ?>
 				</div></div>
 			</section>

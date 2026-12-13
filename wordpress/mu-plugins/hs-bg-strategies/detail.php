@@ -27,24 +27,16 @@ function detail(): void {
 	<div id="view" data-key="<?php echo esc_attr( $slug ); ?>">
 		<nav class="pageTabs" aria-label="Разделы стратегии">
 			<?php switcher( $row['sources'] ); ?>
-			<a href="#overview" class="current">Столы</a>
-			<?php if ( $story ) : ?>
-				<a href="#story" class="readTab">Статья</a>
-			<?php endif; ?>
-			<a href="#cardset">Карты</a><a href="#extra" class="extraLink">Доп. карты</a><a href="#guide">Как играть</a>
+			<div class="sections">
+				<a href="#overview" class="current">Столы</a>
+				<a href="#cardset">Карты</a><a href="#extra" class="extraLink">Доп. карты</a><a href="#guide">Как играть</a>
+				<?php if ( $story ) : ?>
+					<a href="#story" class="readTab">Статья</a>
+				<?php endif; ?>
+			</div>
 			<?php favorite( $row['title'] ); ?>
 		</nav>
 		<?php gallery( $boards ); ?>
-		<?php if ( $story ) : ?>
-			<article class="story" id="story" aria-labelledby="storytitle">
-				<img src="<?php echo esc_url( asset( $story['image'] ) ); ?>" alt="" loading="lazy">
-				<div><div class="by"><?php echo esc_html( $story['by'] ); ?></div>
-					<h2 id="storytitle"><?php echo esc_html( $story['title'] ); ?></h2>
-					<p><?php echo esc_html( $story['summary'] ); ?></p>
-					<a href="<?php echo esc_url( $story['path'] ); ?>">Читать статью <?php icon( 'out' ); ?></a>
-				</div>
-			</article>
-		<?php endif; ?>
 		<div id="cardset">
 			<?php
 			foreach ( array(
@@ -87,6 +79,16 @@ function detail(): void {
 				<a href="/battleground/games/">Другие партии <?php icon( 'out' ); ?></a>
 			</div>
 		</section>
+		<?php if ( $story ) : ?>
+			<article class="story" id="story" aria-labelledby="storytitle">
+				<img src="<?php echo esc_url( asset( $story['image'] ) ); ?>" alt="" loading="lazy">
+				<div><div class="by"><?php echo esc_html( $story['by'] ); ?></div>
+					<h2 id="storytitle"><?php echo esc_html( $story['title'] ); ?></h2>
+					<p><?php echo esc_html( $story['summary'] ); ?></p>
+					<a href="<?php echo esc_url( $story['path'] ); ?>">Читать статью <?php icon( 'out' ); ?></a>
+				</div>
+			</article>
+		<?php endif; ?>
 		<?php
 		foreach ( $row['sources'] as $source => $info ) :
 			$keys  = array_keys( array_merge( ...array_values( tiers( $rows, $source ) ) ) );

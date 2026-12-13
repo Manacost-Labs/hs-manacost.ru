@@ -6,6 +6,7 @@ class WP_Query {
     public function is_main_query() { return true; }
     public function get( $key ) { return 'hs_bg_strategies' === $key; }
 }
+function get_option( $name, $default ) { return $default; }
 function add_action( ...$args ) {}
 function wp_unslash( $value ) { return $value; }
 function sanitize_url( $value ) { return $value; }
@@ -30,6 +31,9 @@ foreach ( [ 'unknown.html', 'index.php', '../heroes/', 'murloc-hand.html/', 'a%2
 }
 
 $optimizers = [ 'rocket_delay_js_exclusions', 'perfmatters_delay_js_exclusions', 'rocket_rucss_external_exclusions', 'perfmatters_rucss_excluded_stylesheets' ];
+if ( isset( $GLOBALS['filters']['pre_option_manacost_telegram_strip_hidden'] ) ) {
+    throw new RuntimeException( 'Telegram must remain under the site-wide setting off this route' );
+}
 if ( array_intersect( $optimizers, array_keys( $GLOBALS['filters'] ) ) ) {
     throw new RuntimeException( 'Optimizer rules must stay local to the catalog' );
 }
