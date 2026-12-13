@@ -27,6 +27,7 @@ final class Manacost_Boosty_Promo {
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_cover_intent' ) );
 		add_filter( 'wp_nav_menu_items', array( __CLASS__, 'append_footer_links' ), 10, 2 );
 		add_filter( 'pre_do_shortcode_tag', array( __CLASS__, 'replace_homepage_pricing_card' ), 10, 3 );
+		add_filter( 'widget_display_callback', array( __CLASS__, 'skip_deck_support_widget' ), 10, 2 );
 		add_filter( 'widget_block_content', array( __CLASS__, 'replace_legacy_sidebar_banner' ), 10, 3 );
 		add_filter( 'style_loader_tag', array( __CLASS__, 'exclude_layout_styles_from_minification' ), 10, 4 );
 		add_filter( 'perfmatters_minify_css_exclusions', array( __CLASS__, 'exclude_layout_styles_from_perfmatters' ) );
@@ -162,6 +163,37 @@ final class Manacost_Boosty_Promo {
 	}
 
 	/**
+	 * Skip the entire promotion before WP_Widget_Block prints its wrapper.
+	 *
+	 * @param array<mixed>|false $instance Widget settings or an earlier veto.
+	 * @param WP_Widget          $widget   Current widget.
+	 * @return array<mixed>|false
+	 */
+	public static function skip_deck_support_widget( $instance, WP_Widget $widget ) {
+		if ( ! ( $widget instanceof WP_Widget_Block ) || self::LEGACY_SIDEBAR_WIDGET_ID !== $widget->id || ! is_singular( 'hs_deck' ) ) {
+			return $instance;
+		}
+
+		$content = (string) ( $instance['content'] ?? '' );
+		if ( self::is_legacy_banner( $content ) || false !== strpos( $content, self::BOOSTY_URL ) ) {
+			return false;
+		}
+
+		return $instance;
+	}
+
+	/**
+	 * Recognize the original promotion in stored and rendered block markup.
+	 *
+	 * @param string $content Block widget content.
+	 * @return bool
+	 */
+	private static function is_legacy_banner( string $content ): bool {
+		return false !== strpos( $content, self::LEGACY_SIDEBAR_IMAGE )
+			|| false !== strpos( $content, self::LEGACY_SIDEBAR_URL );
+	}
+
+	/**
 	 * Replaces only the known legacy Telegram image widget in article sidebars.
 	 *
 	 * Matching both the widget identity and its legacy content means an editor can
@@ -175,14 +207,7 @@ final class Manacost_Boosty_Promo {
 	public static function replace_legacy_sidebar_banner( string $content, array $instance, WP_Widget_Block $widget ): string {
 		unset( $instance );
 
-		if ( self::LEGACY_SIDEBAR_WIDGET_ID !== $widget->id ) {
-			return $content;
-		}
-
-		if (
-			false === strpos( $content, self::LEGACY_SIDEBAR_IMAGE )
-			&& false === strpos( $content, self::LEGACY_SIDEBAR_URL )
-		) {
+		if ( self::LEGACY_SIDEBAR_WIDGET_ID !== $widget->id || ! self::is_legacy_banner( $content ) ) {
 			return $content;
 		}
 
