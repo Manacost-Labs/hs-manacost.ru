@@ -140,7 +140,7 @@
 			// Capped at the bottom: the iOS bounce back from overscroll there is not a scroll up.
 			var y = Math.min(w.pageYOffset, d.documentElement.scrollHeight - w.innerHeight), dy = y - last;
 			last = y;
-			if (y <= 0 || !phone() || !bar.classList.contains('td-affix') || d.body.classList.contains('td-menu-mob-open-menu')) {
+			if (y <= 0 || !phone() || !bar.classList.contains('td-affix') || d.body.classList.contains('td-menu-mob-open-menu') || d.body.classList.contains('hs-hdr-open')) {
 				run = 0;
 				tuck(false);
 				return;

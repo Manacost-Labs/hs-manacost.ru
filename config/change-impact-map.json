@@ -50,6 +50,16 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_search", "make integration", "make visual", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-manacost-site-header.php", "wordpress/mu-plugins/hs-manacost-site-header/**", "tests/test_site_header.py", "tests/fixtures/site_header.php", "tests/site-header/**", "ops/integration/site-header.sh", "ops/site-header/**", "docs/runbooks/site-header.md"],
+      "owner": "header-navigation",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility", "performance", "visual-regression", "cache"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wordpress-redesign-system", "wp-plugin-development"],
+      "checks": ["make code-quality", "python3 -m unittest tests.test_site_header tests.test_nav_menu", "bash ops/integration/site-header.sh", "bash ops/integration/nav-menu.sh", "make visual", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-manacost-nav-menu.php", "wordpress/mu-plugins/hs-manacost-nav-menu/**", "tests/test_nav_menu.py", "tests/fixtures/nav_menu.php", "tests/fixtures/nav_header.cjs", "tests/nav-menu/**", "ops/integration/nav-menu.sh"],
       "owner": "header-navigation",
       "classified": true,

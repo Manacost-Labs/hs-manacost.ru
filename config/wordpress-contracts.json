@@ -865,7 +865,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/places.php",
-        "line": 265
+        "line": 277
       },
       {
         "name": "_hs_api_gallery_sha256",
@@ -3124,6 +3124,13 @@
         "line": 481
       },
       {
+        "name": "hs_manacost_site_header",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-site-header.php",
+        "line": 63
+      },
+      {
         "name": "hs_roles_pruned_backup",
         "resolved": true,
         "api": "get_option",
@@ -4186,6 +4193,13 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/archive.php",
         "line": 442
+      },
+      {
+        "name": "td_011",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-site-header/class-render.php",
+        "line": 441
       },
       {
         "name": "td_011",

@@ -1,0 +1,212 @@
+// New site header in a real browser on the integration WordPress: the old menu is replaced, the five dropdowns open
+// by button, keyboard and pointer rest, the phone panel walks its levels, the current section is marked and no width
+// from 320 to 1920 scrolls sideways. The integration theme is Newspaper's small fallback, so this checks behaviour;
+// the production look is checked on staging.
+import { chromium } from 'playwright';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
+
+const env = Object.fromEntries(readFileSync('.artifacts/integration/runtime.env', 'utf8').split('\n').filter(l => l.includes('=')).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+const base = `http://127.0.0.1:${env.WP_TEST_PORT}`;
+const fixture = JSON.parse(readFileSync('.artifacts/site-header/fixture.json', 'utf8'));
+const shots = '.artifacts/site-header/screenshots';
+mkdirSync(shots, { recursive: true });
+const report = { errors: [], checks: [] };
+const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
+
+const browser = await chromium.launch({ headless: true });
+async function open(url, width, height, mobile = false) {
+	const context = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
+	const page = await context.newPage();
+	page.on('pageerror', e => report.errors.push(`${width}: ${e.message}`));
+	const response = await page.goto(url);
+	check(response.status() === 200, `${url} answers 200 at ${width}px`);
+	return { context, page };
+}
+const states = page => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.hs-hdr__section')].map(li => [li.dataset.hsSection, li.querySelector('.hs-hdr__caret').getAttribute('aria-expanded') === 'true' && !li.querySelector('.hs-hdr__dd').hidden])));
+const openOnes = async page => Object.entries(await states(page)).filter(([, v]) => v).map(([k]) => k).join(',');
+
+// Desktop.
+let { context, page } = await open(`${base}/`, 1440, 900);
+check(await page.locator('body.hs-hdr2').count() === 1, 'Body carries hs-hdr2');
+check(await page.locator('#td-header-menu #hs-hdr').count() === 1, 'The header sits in the theme bar');
+check(await page.locator('ul.sf-menu, ul.td-mobile-main-menu').count() === 0, 'The old desktop and phone menus are gone');
+check(await page.locator('link#hs-manacost-site-header-css[data-no-minify]').count() === 1, 'Header stylesheet is enqueued, kept out of minification');
+check(/site-header\.css\?ver=\d+\.\d+\.\d+-[0-9a-f]{8}$/.test(await page.locator('link#hs-manacost-site-header-css').getAttribute('href')), 'Stylesheet version follows its content');
+check(await page.locator('head script#hs-site-header').count() === 1, 'Header script is inlined in <head>');
+check(await page.locator('.hs-hdr__section').count() === 5, 'Five sections');
+check(!(await page.content()).includes('Трекер'), 'No tracker button');
+const hrefs = await page.locator('#hs-hdr a[href]').evaluateAll(as => as.map(a => a.getAttribute('href')));
+check(hrefs.every(h => h.startsWith(base + '/') || h.startsWith('https://t.me/')), 'Every link is a real address on this host or Telegram');
+check(await openOnes(page) === '', 'All dropdowns start closed');
+check(await page.locator('#hs-hdr-dd-bg .hs-hdr__tile img[loading="lazy"]').count() === 4, 'Four tiles with lazy pictures while closed');
+check(await page.locator('#hs-hdr svg').count() === 0, 'No inline SVG in the header');
+check(await page.locator('#hs-hdr .hs-hdr__home .hs-hdr__i, #hs-hdr .hs-hdr__caret .hs-hdr__i, #hs-hdr .hs-hdr__tools .hs-hdr__i').evaluateAll(icons => icons.length > 4 && icons.every(i => {
+	const s = getComputedStyle(i);
+	return (s.maskImage || s.webkitMaskImage || '').startsWith('url("data:image/svg+xml') && i.offsetWidth >= 18;
+})), 'Bar icons are drawn as masks');
+
+await page.click('[data-hs-section="bg"] .hs-hdr__caret');
+check(await openOnes(page) === 'bg', 'The arrow opens its dropdown');
+const cards = await page.locator('#hs-hdr-dd-bg .hs-hdr__card').evaluateAll(cs => cs.map(c => ({ href: c.href, text: c.textContent, shown: !c.hidden })));
+check(cards.length === 2 && cards[0].text.includes('Свежий разбор для шапки') && cards[1].text.includes('Прошлый разбор для шапки'), 'BG card: the newest fresh article, then its stand-in');
+check(cards.filter(c => c.shown).length === 1, 'BG dropdown shows one card');
+check(await page.locator('#hs-hdr-dd-bg .hs-hdr__group--card .hs-hdr__tiles').count() === 0, 'No tool while articles are fresh');
+await page.waitForFunction(() => [...document.querySelectorAll('#hs-hdr-dd-bg .hs-hdr__tile img')].every(img => img.complete && img.naturalWidth > 0), null, { timeout: 10000 }).catch(() => {});
+check(await page.locator('#hs-hdr-dd-bg .hs-hdr__tile img').evaluateAll(imgs => imgs.length === 4 && imgs.every(img => img.complete && img.naturalWidth > 0)), 'The open dropdown shows its four pictures');
+await page.screenshot({ path: `${shots}/desktop-bg.png` });
+await page.click('[data-hs-section="bg"] .hs-hdr__caret');
+check(await openOnes(page) === '', 'The arrow closes it again');
+
+await page.locator('[data-hs-section="guides"] .hs-hdr__label').focus();
+await page.keyboard.press('Tab');
+check(await page.evaluate(() => document.activeElement.getAttribute('aria-controls')) === 'hs-hdr-dd-guides', 'Tab moves from the name to its arrow');
+check(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle) === 'solid', 'The focused arrow shows a focus ring');
+await page.keyboard.press('Enter');
+check(await openOnes(page) === 'guides', 'Enter opens the dropdown');
+await page.keyboard.press('Tab');
+check(await page.evaluate(() => !!document.activeElement.closest('#hs-hdr-dd-guides')), 'Tab walks into the open dropdown');
+await page.keyboard.press('Escape');
+check(await openOnes(page) === '' && await page.evaluate(() => document.activeElement.getAttribute('aria-controls')) === 'hs-hdr-dd-guides', 'Esc closes and returns focus to the arrow');
+
+const label = await page.locator('[data-hs-section="arena"] .hs-hdr__label').boundingBox();
+await page.mouse.move(5, label.y + 10);
+await page.mouse.move(1400, label.y + 10, { steps: 6 });
+check(await openOnes(page) === '', 'Passing the pointer along the bar opens nothing');
+await page.mouse.move(label.x + 10, label.y + 10);
+await page.waitForTimeout(400);
+check(await openOnes(page) === 'arena', 'Resting on a section opens it');
+await page.click('[data-hs-section="arena"] .hs-hdr__caret');
+check(await openOnes(page) === 'arena', 'A click on the arrow right after it opened keeps it open');
+await page.mouse.click(5, 880);
+check(await openOnes(page) === '', 'A click outside closes it');
+// Esc after the pointer opened a dropdown closes it and leaves focus where the reader was.
+await page.evaluate(() => { const i = document.createElement('input'); i.id = 'hs-test-field'; document.body.prepend(i); i.focus(); });
+const arenaLabel = await page.locator('[data-hs-section="arena"] .hs-hdr__label').boundingBox();
+await page.mouse.move(arenaLabel.x + 10, arenaLabel.y + 10);
+await page.waitForTimeout(400);
+await page.keyboard.press('Escape');
+check(await openOnes(page) === '' && await page.evaluate(() => document.activeElement.id) === 'hs-test-field', 'Esc closes a hovered dropdown without taking focus from a field');
+await page.mouse.move(5, 880);
+// The header's search button opens the theme's search box and, clicked again, closes it.
+// (The integration theme lacks part of the search markup, so hs-manacost-search leaves it unwired there; the real
+// theme is checked on staging.)
+const searchBox = page.locator('.td-drop-down-search:has(#td-header-search)');
+if (await page.locator('#td-header-search-button[aria-expanded]').count()) {
+	await page.click('#hs-hdr .hs-hdr__search');
+	await page.waitForTimeout(150);
+	check(await searchBox.evaluate(el => el.classList.contains('td-drop-down-search-open')) && await page.locator('#hs-hdr .hs-hdr__search').getAttribute('aria-expanded') === 'true', 'The search button opens the search box and says so');
+	await page.click('#hs-hdr .hs-hdr__search');
+	await page.waitForTimeout(150);
+	check(!(await searchBox.evaluate(el => el.classList.contains('td-drop-down-search-open'))) && await page.locator('#hs-hdr .hs-hdr__search').getAttribute('aria-expanded') === 'false', 'A second click closes it');
+} else {
+	report.skipped = (report.skipped || []).concat('search toggle: theme search not wired in the integration theme');
+}
+// The way from a section down to the far corner of its dropdown crosses the next section's name: it stays open.
+const decks = await page.locator('[data-hs-section="decks"] .hs-hdr__label').boundingBox();
+await page.mouse.move(decks.x + decks.width / 2, decks.y + decks.height / 2);
+await page.waitForTimeout(400);
+const decksBox = await page.locator('#hs-hdr-dd-decks').boundingBox();
+await page.mouse.move(decksBox.x + decksBox.width - 20, decksBox.y + decksBox.height - 20, { steps: 10 });
+await page.waitForTimeout(300);
+check(await openOnes(page) === 'decks', 'A diagonal into the open dropdown does not switch to the next section');
+const bgLabel = await page.locator('[data-hs-section="bg"] .hs-hdr__label').boundingBox();
+await page.mouse.move(bgLabel.x + bgLabel.width / 2, bgLabel.y + bgLabel.height / 2, { steps: 4 });
+await page.waitForTimeout(250);
+check(await openOnes(page) === 'bg', 'Moving on to the next section switches to it');
+await page.mouse.click(5, 880);
+const opacityOnOpen = section => page.evaluate(id => {
+	document.querySelector(`[data-hs-section="${id}"] .hs-hdr__caret`).click();
+	return Number(getComputedStyle(document.getElementById(`hs-hdr-dd-${id}`)).opacity);
+}, section);
+check(await opacityOnOpen('news') < 1, 'A dropdown fades in when it opens');
+await page.mouse.click(5, 880);
+await page.emulateMedia({ reducedMotion: 'reduce' });
+check(await opacityOnOpen('decks') === 1, 'With reduced motion it appears at once');
+await context.close();
+
+// Current section on an article of a BG category.
+({ context, page } = await open(fixture.url, 1440, 900));
+check(await page.locator('.hs-hdr__section.is-current').evaluateAll(li => li.map(l => l.dataset.hsSection).join()) === 'bg', 'An article of «Поля сражений» marks that section');
+// The page links to the newest article (and not to the stand-in): the card gives way to the next one.
+await page.evaluate(([newest, next]) => {
+	document.querySelectorAll('a[href]').forEach(a => { if (!a.closest('#hs-hdr') && a.href === next) a.remove(); });
+	const a = document.createElement('a');
+	a.href = newest;
+	a.textContent = 'newest';
+	document.body.append(a);
+}, [cards[0].href, cards[1].href]);
+await page.evaluate(() => document.querySelector('[data-hs-section="bg"] .hs-hdr__caret').click());
+check(await page.locator('#hs-hdr-dd-bg .hs-hdr__card:not([hidden])').evaluateAll(cs => cs.length === 1 && cs[0].textContent.includes('Прошлый разбор для шапки')), 'A card the page already shows gives way to the next fresh article');
+await context.close();
+
+// Phone.
+({ context, page } = await open(`${base}/`, 390, 844, true));
+check(await page.locator('.hs-hdr__quick a').evaluateAll(as => as.every(a => a.getBoundingClientRect().right <= innerWidth)), 'All four quick links are in view');
+await page.click('.hs-hdr__menu');
+check(await page.locator('.hs-hdr__menu').getAttribute('aria-expanded') === 'true' && await page.locator('#hs-hdr-panel').isVisible(), '«Меню» opens the panel');
+check(await page.evaluate(() => document.documentElement.classList.contains('hs-hdr-open')), 'The page behind is locked');
+await page.waitForTimeout(300);
+check(await page.locator('.hs-hdr__burger > span').evaluateAll(bars => getComputedStyle(bars[0]).transform !== 'none' && getComputedStyle(bars[1]).opacity === '0'), 'The three bars fold into a cross');
+await page.screenshot({ path: `${shots}/phone-panel.png` });
+await page.click('[data-hs-open="bg"]');
+check(await page.locator('#hs-hdr-lv-bg').isVisible() && await page.locator('[data-hs-level="root"]').isHidden(), 'A section opens its own level');
+check(await page.evaluate(() => document.activeElement.classList.contains('hs-hdr__ltitle')), 'Focus moves to the level title');
+await page.screenshot({ path: `${shots}/phone-bg.png` });
+await page.click('#hs-hdr-lv-bg .hs-hdr__back');
+check(await page.evaluate(() => document.activeElement.getAttribute('data-hs-open')) === 'bg', '«Назад» returns to the first level, focus on the section');
+await page.keyboard.press('Escape');
+check(await page.locator('#hs-hdr-panel').isHidden() && await page.evaluate(() => document.activeElement.classList.contains('hs-hdr__menu')), 'Esc closes the panel, focus on «Меню»');
+await page.click('.hs-hdr__menu');
+await page.keyboard.press('Shift+Tab');
+check(await page.locator('#hs-hdr-panel').isVisible() && await page.evaluate(() => !!document.activeElement.closest('#hs-hdr .hs-hdr__bar')), 'Shift+Tab from the first item goes back to the bar, the panel stays open');
+await page.locator('#hs-hdr-panel [data-hs-level="root"] .hs-hdr__pfoot a').last().focus();
+await page.keyboard.press('Tab');
+check(await page.locator('#hs-hdr-panel').isHidden(), 'Tab past the end of the panel closes it');
+// Things under the shade that the document cannot stop: an ad frame and a button with its own handler.
+await page.evaluate(() => {
+	window.hsUnderShade = 0;
+	const frame = document.createElement('iframe');
+	frame.srcdoc = '<body style="margin:0;background:#c00">ad</body>';
+	frame.style.cssText = 'position:fixed;left:0;bottom:0;width:100%;height:120px;border:0;z-index:9995';
+	const button = document.createElement('button');
+	button.textContent = 'own handler';
+	button.style.cssText = 'position:fixed;left:0;bottom:130px;width:100%;height:60px;z-index:9995';
+	button.addEventListener('click', () => { window.hsUnderShade++; });
+	document.body.append(frame, button);
+});
+await page.click('.hs-hdr__menu');
+const before = page.url();
+check(await page.evaluate(() => [[200, 820], [200, 684]].every(([x, y]) => document.elementFromPoint(x, y).closest('.hs-hdr__shade'))), 'The shade covers the page: an ad frame and buttons under it get no tap');
+check(await page.locator('.hs-hdr__shade').evaluate(el => getComputedStyle(el).cursor) === 'pointer', 'The shade looks clickable, so iOS Safari delivers its tap');
+await page.mouse.click(200, 684);
+check(await page.locator('#hs-hdr-panel').isHidden() && page.url() === before && await page.evaluate(() => window.hsUnderShade) === 0, 'A tap on the shade closes the panel and reaches nothing under it');
+await page.click('.hs-hdr__menu');
+await page.mouse.click(200, 820);
+check(await page.locator('#hs-hdr-panel').isHidden(), 'A tap on the shade over the ad frame closes the panel too');
+await context.close();
+
+// A page where the theme bar did not get the new header (another plugin answered first): the theme's own phone
+// toggle comes back instead of leaving the phone with no menu.
+context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+page = await context.newPage();
+await page.route(`${base}/`, async route => {
+	const res = await route.fetch();
+	route.fulfill({ response: res, body: (await res.text()).replace('id="hs-hdr"', 'id="hs-hdr-gone"') });
+});
+await page.goto(`${base}/`);
+check(await page.evaluate(() => !document.body.classList.contains('hs-hdr2')) && await page.locator('#td-top-mobile-toggle').isVisible(), 'Without the new header in the page the theme keeps its phone menu');
+await context.close();
+
+// No sideways scroll at the brief's widths.
+for (const [w, h, m] of [[320, 640, true], [390, 844, true], [768, 1024, true], [1024, 768, false], [1440, 900, false], [1920, 1080, false]]) {
+	({ context, page } = await open(`${base}/`, w, h, m));
+	check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `No horizontal scroll at ${w}px`);
+	await page.screenshot({ path: `${shots}/closed-${w}.png` });
+	await context.close();
+}
+
+check(report.errors.length === 0, 'No page errors: ' + report.errors.join(' | '));
+await browser.close();
+writeFileSync('.artifacts/site-header/report.json', JSON.stringify(report, null, 2));
+console.log(`site-header browser: PASS (${report.checks.length} checks)`);
