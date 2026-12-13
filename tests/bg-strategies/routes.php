@@ -1,6 +1,6 @@
 <?php
 define( 'ABSPATH', __DIR__ );
-function add_filter( $hook, $callback, ...$args ) { $GLOBALS['filters'][ $hook ] = $callback; }
+function add_filter( $hook, $callback, ...$args ) { $GLOBALS['filters'][ $hook ] = $callback; $GLOBALS['priorities'][ $hook ] = $args[0] ?? 10; }
 function status_header( $code ) {}
 class WP_Query {
     public function is_main_query() { return true; }
@@ -53,6 +53,7 @@ $primary = 'https://hs-manacost.ru';
 $GLOBALS['host'] = $primary;
 $map = $GLOBALS['filters']['robots_txt'] ?? null;
 expect_strategy(is_callable($map), 'Missing strategy sitemap registration');
+expect_strategy($GLOBALS['priorities']['robots_txt'] > 10000, 'Append after AIOSEO rebuilds robots.txt');
 $robots = $map('User-agent: *', true);
 expect_strategy(substr_count($map($robots, true), $primary . '/sitemap-bg-strategies.xml') === 1, 'One sitemap directive');
 foreach (['https://test.hs-manacost.ru', 'https://hs-manacost.com'] as $host) {

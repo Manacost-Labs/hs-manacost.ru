@@ -178,4 +178,4 @@ final class HS_BG_Strategies_SEO {
 }
 
 add_action( 'parse_request', array( HS_BG_Strategies_SEO::class, 'serve' ) );
-add_filter( 'robots_txt', array( HS_BG_Strategies_SEO::class, 'robots' ), 90, 2 );
+add_filter( 'robots_txt', array( HS_BG_Strategies_SEO::class, 'robots' ), 10010, 2 );
