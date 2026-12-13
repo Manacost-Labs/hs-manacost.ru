@@ -90,7 +90,7 @@ const server = createServer((request, response) => {
     response.writeHead(200, { 'Content-Type': 'image/webp' });
     return response.end(readFileSync(plugin + '../hs-expansions/art/the-witchwood.webp'));
   }
-  if (!['/', '/account/', '/?login=failed'].includes(request.url)) { response.writeHead(404); response.end(); return; }
+  if (!['/', '/account/', '/?login=failed', '/account/?login=failed'].includes(request.url)) { response.writeHead(404); response.end(); return; }
   response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
   // The account shell owns the only page title, just as the dedicated template does.
   response.end(`<!doctype html><html lang="ru"><head><meta name="viewport" content="width=device-width">${sharedBootstrap ? earlyBootstrap : ''}<script src="/parser-block.js"></script><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/theme-boxed.css"><link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="/reader.css"><link rel="stylesheet" href="/reader-email.css"><link rel="stylesheet" href="/tailwind.css"><title>Local reader test</title>${sharedBootstrap ? '<script defer src="/bootstrap.js"></script>' : ''}<script defer src="/profile-editor.js"></script><script defer src="/account-ready.js"></script><script defer src="/reader-email.js"></script><script defer src="/reader.js"></script></head><body class="td-boxed-layout"><header class="td-container-wrap" data-theme-header-outer></header><main class="td-main-content-wrap td-container-wrap mc-reader-page"><div class="td-container"><div class="td-page-content">${shell}</div></div></main><footer class="td-container-wrap" data-theme-footer-outer></footer><script defer src="/footer-block.js"></script></body></html>`);
@@ -301,7 +301,7 @@ try {
     profileEditorDelay = 0;
     await assertFits();
     await assertThemeOuterAlignment(width);
-    const methods = page.locator('[data-reader-guest] :is(.mc-reader__methods a, [data-reader-register]):visible');
+    const methods = page.locator('[data-reader-guest] :is(.mc-reader__methods button, [data-reader-register]):visible');
     assert.equal(await methods.count(), 5);
     assert.ok(await methods.evaluateAll(buttons => buttons.every(button => {
       const rect = button.getBoundingClientRect();
@@ -318,7 +318,7 @@ try {
   await metrics.send('Emulation.setDeviceMetricsOverride', { width: 720, height: 450, deviceScaleFactor: 2, mobile: false });
   await page.waitForFunction(() => innerWidth === 720 && devicePixelRatio === 2);
   await assertFits();
-  assert.equal(await page.locator('[data-reader-guest] :is(.mc-reader__methods a, [data-reader-register]):visible').count(), 5);
+  assert.equal(await page.locator('[data-reader-guest] :is(.mc-reader__methods button, [data-reader-register]):visible').count(), 5);
   await metrics.send('Emulation.clearDeviceMetricsOverride');
   await metrics.detach();
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -327,13 +327,14 @@ try {
   assert.equal(await gate.locator('input').count(), 0, 'credentials must not be autofilled before choosing email');
   assert.equal(await gate.locator('img').evaluateAll(images => images.length === 4 &&
     images.every(img => img.complete && img.naturalWidth && !img.alt && new URL(img.src).origin === location.origin)), true);
-  const loginPath = '/reader-auth/start?returnTo=%2Faccount%2F';
   const signIn = page.getByRole('button', {name:'Войти', exact:true});
   assert.equal(await signIn.getAttribute('type'), 'button');
   for (const [id, name] of Object.entries({ telegram: 'Telegram', google: 'Google', discord: 'Discord', yandex: 'Яндекс ID' })) {
-    const method = gate.getByRole('link', { name, exact: true });
-    assert.equal(await method.getAttribute('href'), loginPath + '&method=' + id);
-    assert.equal(await method.getAttribute('rel'), 'nofollow');
+    const method = gate.getByRole('button', { name, exact: true });
+    assert.equal(await method.getAttribute('data-provider'), id);
+    const description = page.locator('#' + await method.getAttribute('aria-describedby'));
+    assert.ok(await description.isVisible());
+    assert.match(await description.innerText(), /HearthPulse.*ID.*имя.*30 дней/s);
     await method.focus();
     assert.equal(await method.evaluate(el => el === document.activeElement && getComputedStyle(el).outlineStyle !== 'none'), true);
   }
@@ -361,7 +362,7 @@ try {
   const luminance = rgb => rgb.match(/[\d.]+/g).slice(0, 3).map(Number)
     .map(value => value / 255).map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
     .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
-  for (const selector of ['.mc-reader__back', '.mc-reader__email', '.mc-reader__login', '.mc-reader__methods a', '.mc-reader__status', '.mc-reader__note', '.mc-reader__availability', '.mc-reader__empty', '.mc-reader__button--primary']) {
+  for (const selector of ['.mc-reader__back', '.mc-reader__email', '.mc-reader__login', '.mc-reader__methods button', '.mc-reader__status', '.mc-reader__note', '.mc-reader__availability', '.mc-reader__empty', '.mc-reader__button--primary']) {
     const visible = page.locator(`${selector}:visible`);
     if (!await visible.count()) continue;
     const colors = await visible.first().evaluate(element => {

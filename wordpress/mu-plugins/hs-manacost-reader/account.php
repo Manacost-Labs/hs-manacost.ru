@@ -83,13 +83,9 @@ function hs_manacost_reader_email_template(): string {
 }
 
 /**
- * Start the selected method through Reader.
  * Keep the public shell free of credentials and per-visitor OAuth state.
- *
- * @param string $endpoint Built-in Reader login endpoint, never a shortcode override.
  */
-function hs_manacost_reader_guest_methods( string $endpoint ): string {
-	$prefix    = $endpoint . '&method=';
+function hs_manacost_reader_guest_methods(): string {
 	$providers = array(
 		'telegram' => 'Telegram',
 		'google'   => 'Google',
@@ -98,15 +94,18 @@ function hs_manacost_reader_guest_methods( string $endpoint ): string {
 	);
 	$buttons   = '';
 	foreach ( $providers as $icon => $name ) {
-		$buttons .= '<a rel="nofollow" href="' . esc_attr( $prefix . $icon ) . '">'
+		$buttons .= '<button type="button" aria-describedby="mc-reader-social-consent" data-provider="' . esc_attr( $icon ) . '">'
 			. '<img src="/wp-content/mu-plugins/hs-manacost-reader/art/' . esc_attr( $icon ) . '.svg" width="20" height="20" alt="" loading="lazy">'
-			. esc_html( $name ) . '</a>';
+			. esc_html( $name ) . '</button>';
 	}
 
 	return '<div class="mc-reader__guest" data-reader-guest hidden>'
 		. '<h2 class="mc-reader__guest-title">' . esc_html__( 'Регистрация', 'hs-manacost-reader' ) . '</h2>'
 		. '<p>' . esc_html__( 'Сохраняйте колоды и обсуждайте статьи', 'hs-manacost-reader' ) . '</p>'
-		. '<div class="mc-reader__methods" role="group" aria-label="' . esc_attr( esc_html__( 'Как войти через HearthPulse', 'hs-manacost-reader' ) ) . '">' . $buttons . '</div>'
+		. '<form class="mc-reader__methods" method="post" action="https://hearthpulse.net/identity/reader/social" aria-label="Вход через сервис">'
+		. $buttons
+		. '<small id="mc-reader-social-consent">Выбирая сервис, вы разрешаете Манакосту получить из HearthPulse ID и имя профиля и сохранить вход до 30 дней.</small>'
+		. '<small role="alert" data-social-error hidden>Вход не удался. Повторите попытку.</small></form>'
 		. '<span class="mc-reader__or">' . esc_html__( 'или', 'hs-manacost-reader' ) . '</span>'
 		. '<button type="button" class="mc-reader__email" data-reader-register>' . esc_html__( 'Регистрация по почте', 'hs-manacost-reader' ) . '</button>'
 		. hs_manacost_reader_email_template()
@@ -145,7 +144,6 @@ function hs_manacost_reader_account_shell( array $config = array() ): string {
 		'profile_endpoint' => '/reader-api/v1/profile',
 		'avatar_endpoint'  => '/reader-api/v1/profile/avatar',
 		'logout_endpoint'  => '/reader-auth/logout',
-		'login_endpoint'   => '/reader-auth/start?returnTo=%2Faccount%2F',
 	);
 	$public   = array();
 	foreach ( $defaults as $key => $fallback ) {
@@ -166,7 +164,7 @@ function hs_manacost_reader_account_shell( array $config = array() ): string {
 		. '<div class="mc-reader__shell"><header class="mc-reader__masthead"><div class="mc-reader__title-group">'
 		. '<h1 class="mc-reader__eyebrow">Личный кабинет</h1></div>'
 		. '<details class="mc-reader__account-menu" data-reader-account-menu hidden><summary>' . hs_manacost_reader_account_icon( 'account' ) . 'Аккаунт' . hs_manacost_reader_account_icon( 'chevron' ) . '</summary><div class="mc-reader__account-actions" data-reader-account-actions></div></details></header>'
-		. '<div class="mc-reader__gate">' . hs_manacost_reader_guest_methods( $defaults['login_endpoint'] )
+		. '<div class="mc-reader__gate">' . hs_manacost_reader_guest_methods()
 		. '<p class="mc-reader__status" data-reader-status role="status" aria-live="polite">Проверяем вход…</p>'
 		. '<div class="mc-reader__actions" data-reader-actions></div></div>'
 		. '<section class="mc-reader__profile" aria-labelledby="mc-reader-profile-title" data-reader-profile-overview hidden>'

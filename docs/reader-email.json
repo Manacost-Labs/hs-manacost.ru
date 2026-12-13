@@ -1,24 +1,25 @@
 {
-  "name": "Reader email entry",
+  "name": "Reader email and social entry",
   "owner": "Manacost Reader and HearthPulse identity",
-  "purpose": "Sign in or register from the private account page, showing consent next to the confirmation code.",
+  "purpose": "Sign in or register from the private account page, showing consent next to the confirmation code or the four provider buttons.",
   "direction": "outbound",
   "endpoints": [
     "https://hearthpulse.net/api/auth/login",
     "https://hearthpulse.net/api/auth/register",
-    "https://hearthpulse.net/api/auth/reader/verify"
+    "https://hearthpulse.net/api/auth/reader/verify",
+    "https://hearthpulse.net/identity/reader/social"
   ],
-  "authentication": "Exact configured Reader origins. JSON fetch omits credentials. The native form posts a one-use code to HearthPulse and the browser receives its host-only session. On explicit consent, same-origin POST /reader-auth/email?returnTo=… (empty body, X-Reader-Email: 1) sets a browser-bound HttpOnly attempt cookie and returns state, nonce, codeChallenge and intent. The form sends these four values, consent=reader-30d, the original address and the code to HearthPulse. Only the matching one-use PKCE callback can open the Reader session. The verifier stays on the server.",
+  "authentication": "Exact configured Reader origins. JSON fetch omits credentials. The native form posts a one-use code to HearthPulse and the browser receives its host-only session. On explicit consent, same-origin POST /reader-auth/email?returnTo=… (empty body, X-Reader-Email: 1) sets a browser-bound HttpOnly attempt cookie and returns state, nonce, codeChallenge and intent. The email form sends these four values, consent=reader-30d, the original address and the code to HearthPulse. Selecting Telegram, Google, Discord or Yandex sends only method, consent=reader-30d, state, nonce and codeChallenge by top-level form POST to the social endpoint. The provider verifies the account. Reader receives the profile ID and name with session renewal for up to 30 days. Only the matching one-use PKCE callback can open the Reader session. The verifier stays on the server.",
   "data_classes": [
     "Email and password for sign-in, plus name and country on registration. Page scripts can access the inputs. No marketing subscription is requested.",
     "HearthPulse handles account storage, verification mail, retention, access, export and deletion. No WordPress submission, new database or analytics event.",
-    "The tab holds only a random correlation ID, local article path and expiry for a single return within five minutes. No password, code, email or session is persisted by this UI."
+    "Only the email flow persists a random correlation ID, local article path and expiry for a single return within five minutes. No password, code, email or session is persisted by this UI."
   ],
   "timeout_seconds": 15,
-  "retry": { "max_attempts": 1, "policy": "No automatic retry. Browser controls the top-level verification navigation." },
+  "retry": { "max_attempts": 1, "policy": "No automatic retry. Preparation times out after 10 seconds. The browser controls provider and verification navigation." },
   "idempotency": "Unsafe to retry after an unknown outcome. Allow manual code entry and rely on HearthPulse code consumption, cooldown and account uniqueness.",
   "rate_limit": "HearthPulse password, mail delivery and verification budgets apply. On a limited response show a wait message.",
   "observability": "HTTP status and outcome only. Do not log request bodies, response bodies, redirect URLs or cookies.",
-  "degradation": "Keep social methods available on API failure. Ignore unmatched, expired and replayed returns. Only a previous Reader responding with 404 and JSON error not_found uses the three-field verification form and original consent screen. Only this flow may resume once from a matching legacy success in the same tab. Other preparation failures show a local retry message without submitting the code.",
+  "degradation": "Reject missing or invalid preparation responses, including 404. Stay on Manacost and allow retry without opening a second login screen. After provider cancellation show a local message at /account/?login=failed. Ignore unmatched, expired and replayed email returns.",
   "disable_switch": "Reader owner can revert the account bundle through staging and production promotion. HearthPulse gates access by enabled Reader client. Preserve accounts and sessions."
 }
