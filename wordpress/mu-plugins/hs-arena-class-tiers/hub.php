@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/hub-content.php';
+
 /** Render the leader on the server and keep alternate selections inert until needed. */
 final class HS_Arena_Hub {
 	private const METRICS = array(
@@ -19,7 +21,7 @@ final class HS_Arena_Hub {
 	/**
 	 * Overview inside the Newspaper frame.
 	 *
-	 * @param array{classes: array<string, list<float>>, fetched_at: int, patches: list<array{version: string, at: int, url: string}>} $stored Tier snapshot.
+	 * @param array{history: array<string, array<string, list<float>>>, classes: array<string, list<float>>, fetched_at: int, patches: list<array{version: string, at: int, url: string}>} $stored Tier snapshot.
 	 */
 	public static function page( array $stored ): string {
 		$classes = $stored['classes'];
@@ -29,25 +31,24 @@ final class HS_Arena_Hub {
 		$body    = '<h1>Арена Hearthstone</h1><p>Статистика классов пока недоступна.</p><a href="' . esc_url( home_url( '/arena-decks/' ) ) . '">Колоды на 12 побед</a>';
 		if ( null !== $leader ) {
 			$panels = '';
+			$decks  = HS_Arena_Hub_Content::decks();
 			foreach ( array_merge( array_keys( $classes ), array( 'all' ) ) as $key ) {
-				$panel   = self::panel( $key, $classes[ $key ] ?? null, $groups );
+				$panel   = self::panel( $key, $classes[ $key ] ?? null, $groups ) . self::runs( $key, $decks[ $key ] ?? array() );
 				$panels .= $leader === $key ? '<div data-current>' . $panel . '</div>' : '<template data-panel="' . esc_attr( $key ) . '">' . $panel . '</template>';
 			}
-			$body = '<div class="ah-title"><h1>Арена Hearthstone</h1><div class="ah-controls" hidden><a href="#all" data-all>Все классы</a><select aria-label="Выбрать класс"></select></div></div>'
-				. '<div class="ah-layout">' . self::ranking( $classes ) . $panels . '</div>';
+			$body = '<div class="ah-title"><h1>Арена Hearthstone</h1><div class="ah-controls" hidden><button type="button" data-compare>Сравнить классы</button><a href="#all" data-all>Все классы</a><select aria-label="Выбрать класс"></select></div></div>'
+				. '<div class="ah-layout">' . self::ranking( $classes ) . $panels . '</div>'
+				. '<div class="ah-lower">' . HS_Arena_Hub_Content::guides() . self::statistics( $classes, $stored['history'] ) . '</div>';
 		}
-		$category = get_category_by_slug( 'arena-hearthstone' );
-		$guides   = $category instanceof WP_Term ? '<a href="' . esc_url( (string) get_category_link( $category ) ) . '">Гайды по Арене</a>' : '';
 		return '<div class="td-main-content-wrap td-main-page-wrap td-container-wrap"><main class="td-container" id="mc-arena">'
 			. self::heading( $stored ) . $body
-			. '<nav class="ah-more" aria-label="Ещё по Арене"><a href="' . esc_url( HS_Arena_Class_Tiers_Page::url() ) . '">Статистика классов и графики</a>'
-			. $guides . '</nav></main></div>';
+			. '</main></div>';
 	}
 
 	/**
 	 * Breadcrumbs, patch and date of collection.
 	 *
-	 * @param array{classes: array<string, list<float>>, fetched_at: int, patches: list<array{version: string, at: int, url: string}>} $stored Snapshot.
+	 * @param array{history: array<string, array<string, list<float>>>, classes: array<string, list<float>>, fetched_at: int, patches: list<array{version: string, at: int, url: string}>} $stored Snapshot.
 	 */
 	private static function heading( array $stored ): string {
 		$patch = $stored['patches'][0] ?? null;
@@ -72,7 +73,7 @@ final class HS_Arena_Hub {
 	 *
 	 * @param string $key Class slug.
 	 */
-	private static function art( string $key ): string {
+	public static function art( string $key ): string {
 		$file = dirname( __DIR__ ) . '/hs-manacost-category-archive/art/card-' . $key . '.webp';
 		return '<img class="ah-art" alt="" width="480" height="240" data-no-lazy="1" src="' . esc_url( plugin_dir_url( $file ) . basename( $file ) ) . '">';
 	}
@@ -185,5 +186,45 @@ final class HS_Arena_Hub {
 			. '<img width="256" height="388" loading="lazy" src="' . esc_url( HS_Arena_Legendaries_Render::render( $id, 256 ) ) . '" alt="' . esc_attr( $name ) . '"></a>'
 			. HS_Arena_Legendaries_Render::panel( $group['cards'], false ) . '</div><footer>Победы <b>' . esc_html( HS_Arena_Legendaries_Render::figure( $stat[0] ) )
 			. '</b> Выбор <b>' . esc_html( HS_Arena_Legendaries_Render::figure( $stat[1] ) ) . '</b></footer></article>';
+	}
+
+	/**
+	 * Recent completed runs for this selection.
+	 *
+	 * @param string   $key Selected class.
+	 * @param string[] $links Escaped links to public decks.
+	 */
+	private static function runs( string $key, array $links ): string {
+		if ( array() === $links ) {
+			return '';
+		}
+		return '<section class="ah-runs"><div class="ah-bar"><h2>Колоды на 12 побед</h2><a href="' . esc_url( self::decks( $key ) ) . '">Все колоды</a></div>'
+			. '<div>' . implode( '', $links ) . '</div></section>';
+	}
+
+	/**
+	 * Daily changes and a class picker in original win-rate order.
+	 *
+	 * @param array<string,list<float>>               $classes Class data, highest win rate first.
+	 * @param array<string,array<string,list<float>>> $history Daily snapshots.
+	 */
+	private static function statistics( array $classes, array $history ): string {
+		$rows    = '';
+		$choices = '';
+		foreach ( $classes as $key => $row ) {
+			$name     = esc_html( HS_Arena_Class_Tiers_Data::name( $key ) );
+			$delta    = HS_Arena_Class_Tiers_Render::delta( $history, $key, 0 );
+			$change   = null === $delta ? '—' : HS_Arena_Class_Tiers_Format::signed( $delta ) . ' п.п.';
+			$figures  = self::figures( $row );
+			$rows    .= '<tr data-stat="' . esc_attr( $key ) . '"><th scope="row">' . $name . '</th><td>' . esc_html( $change ) . '</td><td>'
+				. esc_html( $figures['seven'] ) . '</td><td>' . esc_html( $figures['pick'] ) . '</td></tr>';
+			$choices .= '<label><input type="checkbox" value="' . esc_attr( $key ) . '">' . $name . '</label>';
+		}
+		return '<section><div class="ah-bar"><h2>Статистика классов</h2><a href="' . esc_url( HS_Arena_Class_Tiers_Page::url() ) . '">Графики</a></div>'
+			. '<table aria-label="Статистика классов Арены"><thead><tr><th scope="col">Класс</th><th scope="col" title="Изменение доли побед в процентных пунктах">За сутки</th>'
+			. '<th scope="col">7+ побед</th><th scope="col">Выбор</th></tr></thead><tbody>' . $rows . '</tbody></table></section>'
+			. '<dialog data-minimum="' . (int) HS_Arena_Class_Tiers_Data::FEW_DRAFTS . '" aria-labelledby="ah-compare-title"><form method="dialog"><div class="ah-bar"><h2 id="ah-compare-title">Сравнить классы</h2><button>Закрыть</button></div>'
+			. '<p>Выберите до трёх классов, которые вам предложили на Арене.</p><div class="ah-options">' . $choices . '</div>'
+			. '<div class="ah-summary"><span role="status"></span><button type="reset">Сбросить</button></div><div class="ah-results"></div></form></dialog>';
 	}
 }

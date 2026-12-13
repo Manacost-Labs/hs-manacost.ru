@@ -17,6 +17,7 @@ if [[ "${1:-}" != --reuse ]]; then
     "$ROOT_DIR/ops/integration/start.sh"
 fi
 site="$ROOT_DIR/.artifacts/integration/site"
+cp -a wordpress/plugins/manacost-arena-feed/. "$site/wp-content/plugins/manacost-arena-feed/"
 mkdir -p .artifacts/arena-class-tiers/screenshots "$site/.integration/arena-class-tiers"
 cp tests/fixtures/arena-legendaries/dataset.json tests/fixtures/arena-class-tiers/classes.json tests/fixtures/arena-class-tiers/earlier.json "$site/.integration/arena-class-tiers/"
 cp tests/arena-class-tiers/setup.php "$site/.integration/arena-class-tiers-setup.php"

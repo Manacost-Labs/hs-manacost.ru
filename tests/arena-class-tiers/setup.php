@@ -9,6 +9,42 @@
  * @package HSManacost
  */
 
+// Use the feed's real table schema and a disposable, offline dataset.
+global $wpdb;
+require_once ABSPATH . 'wp-admin/includes/plugin.php';
+$activation = activate_plugin( 'manacost-arena-feed/manacost-arena-feed.php' );
+if ( is_wp_error( $activation ) ) {
+	throw new RuntimeException( $activation->get_error_message() );
+}
+foreach ( array( 'mage', 'deathknight', 'deathknight', 'deathknight', 'deathknight', 'mage', 'hunter' ) as $index => $slug ) {
+	$wpdb->replace(
+		$wpdb->prefix . 'manacost_arena_images',
+		array(
+			'hash'         => md5( 'arena-' . $index ),
+			'title'        => 'Arena',
+			'player'       => 'Игрок ' . $index . ' <проба>',
+			'class_slug'   => $slug,
+			'record_label' => 5 === $index ? '11 - 2' : '12 - 2',
+			'created_at'   => time() - $index * 100,
+			'image_url'    => 6 === $index ? 'javascript:alert(1)' : 'https://api.kolodahs.ru/output/deck' . $index . '.jpg',
+			'synced_at'    => current_time( 'mysql' ),
+		)
+	);
+}
+$term = term_exists( 'arena-hearthstone', 'category' ) ?: wp_insert_term( 'Арена', 'category', array( 'slug' => 'arena-hearthstone' ) );
+foreach ( array( 'publish', 'draft' ) as $state ) {
+	if ( ! get_page_by_path( 'arena-guide-' . $state, OBJECT, 'post' ) ) {
+		wp_insert_post(
+			array(
+				'post_title'    => 'Обзор Арены ' . $state,
+				'post_name'     => 'arena-guide-' . $state,
+				'post_status'   => $state,
+				'post_category' => array( $term['term_id'] ),
+			)
+		);
+	}
+}
+
 $dir      = '/var/www/html/.integration/arena-class-tiers/';
 $answers  = array(
 	'https://api.kolodahearthstone.com/v1/arena/classes?limit=20&source_id=hsreplay_arena' => (string) file_get_contents( $dir . 'classes.json' ),

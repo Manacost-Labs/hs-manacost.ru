@@ -483,6 +483,8 @@ $hub = HS_Arena_Class_Tiers_Page::body();
 check(substr_count($hub, '<h1') === 1 && str_contains($hub, 'Арена Hearthstone'), 'One hub title');
 check(substr_count($hub, 'data-rank=') === 11 && str_contains($hub, '53,1%'), 'All ranks from the stored reading');
 check(str_contains($hub, 'arena_class=deathknight') && $GLOBALS['calls'] === [], 'Filtered decks and no calls on render');
+check(substr_count($hub, 'data-stat=') === 11 && str_contains($hub, 'За сутки'), 'Daily table covers every class');
+check(str_contains($hub, 'Сравнить классы') && !str_contains($hub, 'data-deck='), 'Compare available without the optional deck feed');
 check(HS_Arena_Class_Tiers_Seo::canonical('x') === home_url('/arena/') && str_starts_with(HS_Arena_Class_Tiers_Seo::title('x'), 'Арена Hearthstone'), 'Independent hub SEO');
 check(HS_Arena_Class_Tiers_Page::url() === home_url('/arena/class-tier-list/'), 'Tier permalink stays stable');
 HS_Arena_Class_Tiers_Page::purge();

@@ -36,6 +36,10 @@
 			selected = key;
 		}
 		picker.value = key;
+		for (const row of root.querySelectorAll('[data-stat]')) {
+			if (row.dataset.stat === key) row.setAttribute('aria-current', 'true');
+			else row.removeAttribute('aria-current');
+		}
 		for (const link of [all, ...ranks.map(rank => rank.link)]) {
 			if (link.hash === '#' + key) link.setAttribute('aria-current', 'true');
 			else link.removeAttribute('aria-current');
@@ -51,18 +55,66 @@
 		}
 	}
 
-	// The ranking follows the groups on phones. Move focus with the visible profile.
-	list.addEventListener('click', event => {
-		const link = event.target.closest('[data-rank]');
-		if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-		if (!window.matchMedia('(max-width: 767px)').matches) return;
-		event.preventDefault();
+	function showProfile(link) {
 		location.hash = link.hash;
 		selectClass();
 		const heading = current.querySelector('h2');
 		heading.tabIndex = -1;
 		heading.focus({ preventScroll: true });
 		heading.scrollIntoView({ block: 'start' });
+	}
+
+	// The ranking follows the groups on phones. Move focus with the visible profile.
+	list.addEventListener('click', event => {
+		const link = event.target.closest('[data-rank]');
+		if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+		if (!window.matchMedia('(max-width: 767px)').matches) return;
+		event.preventDefault();
+		showProfile(link);
+	});
+
+	// Keep the initial win-rate order, regardless of the metric selected in the ranking.
+	const dialog = root.querySelector('dialog');
+	const compare = controls.querySelector('[data-compare]');
+	const inputs = Array.from(dialog.querySelectorAll('input'));
+	const results = dialog.querySelector('.ah-results');
+	function compareClasses() {
+		const selectedKeys = inputs.filter(input => input.checked).map(input => input.value);
+		for (const input of inputs) input.disabled = selectedKeys.length >= 3 && !input.checked;
+		const chosen = ranks.filter(rank => selectedKeys.includes(rank.key));
+		dialog.querySelector('[role="status"]').textContent = 'Выбрано ' + chosen.length + ' из 3';
+		results.replaceChildren();
+		for (const { link, labels, values } of chosen) {
+			const result = document.createElement('a');
+			result.href = link.hash;
+			const title = document.createElement('b');
+			title.textContent = link.querySelector('span').textContent;
+			const stats = document.createElement('span');
+			stats.textContent = 'Победы ' + labels.winrate + ' · 7+ побед ' + labels.seven;
+			const note = document.createElement('small');
+			note.textContent = 'Забеги ' + labels.drafts + ' · Выбор ' + labels.pick;
+			if (values.drafts < Number(dialog.dataset.minimum)) note.textContent += ' · Мало данных';
+			result.append(title, stats, note);
+			results.append(result);
+		}
+	}
+	compare.hidden = typeof dialog.showModal !== 'function';
+	compare.addEventListener('click', () => {
+		compareClasses();
+		dialog.showModal();
+	});
+	dialog.addEventListener('change', compareClasses);
+	dialog.addEventListener('reset', event => {
+		event.preventDefault();
+		for (const input of inputs) input.checked = false;
+		compareClasses();
+	});
+	results.addEventListener('click', event => {
+		const link = event.target.closest('a');
+		if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+		event.preventDefault();
+		dialog.close();
+		showProfile(link);
 	});
 
 	picker.addEventListener('change', () => { location.hash = picker.value; });

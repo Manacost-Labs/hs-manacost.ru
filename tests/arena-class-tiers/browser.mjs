@@ -186,6 +186,27 @@ const hub = page.locator('#mc-arena');
 const hubResponse = await page.goto(`${base}/arena/`);
 check(hubResponse.status() === 200 && await hub.getByRole('heading', { level: 1, name: 'Арена Hearthstone' }).count() === 1, 'Arena hub');
 check(await hub.locator('[data-rank]').count() === 11 && await hub.getByText("Г'уун", { exact: true }).isVisible(), 'Top class and its legendary group');
+const decks = hub.locator('[data-deck]');
+check(await decks.count() === 3 && (await decks.first().innerText()).includes('Игрок 1 <проба>'), 'Three newest decks for the selected class with escaped names');
+check((await decks.first().getAttribute('href')).endsWith('/deck1.jpg'), 'Full deck image');
+await decks.first().press('Enter');
+const deckViewer = page.locator('dialog.hs-lightbox[open]');
+await deckViewer.waitFor({ timeout: 5000 });
+await page.keyboard.press('Escape');
+await deckViewer.waitFor({ state: 'hidden', timeout: 5000 });
+check(await decks.first().evaluate(el => el === document.activeElement), 'Full deck viewer returns focus');
+check(await hub.locator('[data-stat]').count() === 11, 'Class change table');
+check(await hub.getByText('Обзор Арены publish').count() === 1 && await hub.getByText('Обзор Арены draft').count() === 0, 'Only published guides');
+const compare = hub.getByRole('button', { name: 'Сравнить классы' });
+await compare.press('Enter');
+const dialog = hub.getByRole('dialog');
+for (const name of ['Маг', 'Охотник', 'Воин']) await dialog.getByRole('checkbox', { name, exact: true }).check();
+check(await dialog.getByRole('checkbox', { name: 'Шаман' }).isDisabled(), 'Comparison limit');
+check(await dialog.getByRole('link').count() === 3 && (await dialog.getByRole('link').first().innerText()).includes('Охотник'), 'Results ordered by win rate');
+await dialog.getByRole('button', {name: 'Сбросить'}).click();
+check(await dialog.locator(':checked').count() === 0 && await dialog.locator(':disabled').count() === 0, 'Comparison reset');
+await page.keyboard.press('Escape');
+check(await compare.evaluate(el => el === document.activeElement), 'Comparison returns keyboard focus');
 const panel = hub.locator('.hs-alg-group__panel').first();
 check(await panel.locator('.hs-alg-group__label').textContent() === 'Карты в группе', 'Shared legendary group panel');
 const costs = await panel.locator('.hs-alg-tile__cost').evaluateAll(nodes => nodes.map(node =>
@@ -199,6 +220,7 @@ await hub.getByRole('heading', { name: 'Охотник на демонов' }).w
 check(await hub.getByRole('heading', { name: 'Охотник на демонов' }).isVisible(), 'Keyboard changes class');
 check((await hub.getByRole('link', { name: 'Все группы' }).getAttribute('href')).endsWith('#class=demon-hunter'), 'Legendary slug');
 check((await hub.getByRole('link', { name: 'Колоды на 12 побед' }).getAttribute('href')).endsWith('?arena_class=demonhunter'), 'Deck slug');
+check(await decks.count() === 0, 'No decks from other classes in an empty selection');
 check(!await hub.getByText("Г'уун", { exact: true }).count(), 'Other class groups removed');
 await page.goBack();
 await hub.getByText("Г'уун", { exact: true }).waitFor({ timeout: 5000 });
@@ -207,6 +229,7 @@ await hub.getByLabel('Сортировка классов').selectOption('seven'
 check(await hub.locator('[data-rank]').first().getAttribute('data-rank') === 'hunter', 'Ranks sorted by seven wins');
 await hub.getByRole('link', { name: 'Все классы', exact: true }).click();
 await hub.getByRole('heading', { name: 'Все классы' }).waitFor({ timeout: 5000 });
+check(await decks.count() === 3 && (await decks.first().innerText()).includes('Игрок 0'), 'All classes include the most recent deck');
 check(await hub.locator('article').count() === 4, 'Four groups across all classes');
 for (const width of [320, 390, 600, 768, 960, 1024, 1440]) {
 	await page.setViewportSize({ width, height: 900 });
@@ -223,6 +246,12 @@ const selected = hubPhone.getByRole('heading', { name: 'Охотник на де
 await selected.waitFor({ timeout: 5000 });
 const profileBox = await selected.boundingBox();
 check(profileBox.y >= 0 && profileBox.y + profileBox.height < 720, 'Tap in ranking brings class profile into view');
+await hubPhone.getByRole('button', { name: 'Сравнить классы' }).tap();
+const mobileDialog = hubPhone.getByRole('dialog');
+await mobileDialog.getByRole('checkbox', { name: 'Маг', exact: true }).tap();
+await mobileDialog.getByRole('link').tap();
+await hubPhone.getByRole('heading', { name: 'Маг', exact: true }).waitFor({ timeout: 5000 });
+check(!await mobileDialog.isVisible() && await hubPhone.locator('[data-deck]').count() === 1, 'Choosing a comparison result updates the profile and filters out unfinished runs');
 await hubTouch.close();
 
 const plain = await browser.newContext({ javaScriptEnabled: false });
