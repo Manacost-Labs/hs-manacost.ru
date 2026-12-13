@@ -139,6 +139,7 @@ check($stats === ['groups' => 7, 'changed' => true, 'error' => '', 'skipped' => 
 check($GLOBALS['calls'] === [['/datasets/hsreplay_arena_legendaries', [], 300]], 'One read of the dataset, kept only briefly');
 check($GLOBALS['autoload'][HS_Arena_Legendaries_Sync::OPTION] === false, 'Stored outside autoload');
 check(count($GLOBALS['purged']) === 1 && in_array('https://hs-manacost.ru/arena/legendary-groups/', $GLOBALS['purged'][0], true) && in_array('https://hs-manacost.com/arena/legendary-groups/', $GLOBALS['purged'][0], true), 'Cached page dropped on both hosts');
+check(in_array('https://hs-manacost.ru/arena/', $GLOBALS['purged'][0], true) && in_array('https://hs-manacost.com/arena/', $GLOBALS['purged'][0], true), 'Groups refresh both hub hosts');
 $stored = HS_Arena_Legendaries_Sync::stored();
 check($stored['groups'] === $groups, 'Stored groups read back unchanged');
 check(end($GLOBALS['actions'])[0] === 'hs_arena_legendaries_sync_result', 'Result reported for monitoring');

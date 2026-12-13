@@ -182,6 +182,55 @@ check(injected.status() === 200 && await page.locator('#hs-arena-class-tiers').c
 await page.goto(`${base}${path}page/2/`);
 check(await page.locator('#hs-arena-class-tiers').count() === 0, 'Deeper paths are not the page');
 
+const hub = page.locator('#mc-arena');
+const hubResponse = await page.goto(`${base}/arena/`);
+check(hubResponse.status() === 200 && await hub.getByRole('heading', { level: 1, name: 'Арена Hearthstone' }).count() === 1, 'Arena hub');
+check(await hub.locator('[data-rank]').count() === 11 && await hub.getByText("Г'уун", { exact: true }).isVisible(), 'Top class and its legendary group');
+await hub.getByRole('link', { name: /Охотник на демонов/ }).first().press('Enter');
+await hub.getByRole('heading', { name: 'Охотник на демонов' }).waitFor({ timeout: 5000 });
+check(await hub.getByRole('heading', { name: 'Охотник на демонов' }).isVisible(), 'Keyboard changes class');
+check((await hub.getByRole('link', { name: 'Все группы' }).getAttribute('href')).endsWith('#class=demon-hunter'), 'Legendary slug');
+check((await hub.getByRole('link', { name: 'Колоды на 12 побед' }).getAttribute('href')).endsWith('?arena_class=demonhunter'), 'Deck slug');
+check(!await hub.getByText("Г'уун", { exact: true }).count(), 'Other class groups removed');
+await page.goBack();
+await hub.getByText("Г'уун", { exact: true }).waitFor({ timeout: 5000 });
+check(await hub.getByText("Г'уун", { exact: true }).isVisible(), 'Back restores the previous groups');
+await hub.getByLabel('Сортировка классов').selectOption('seven');
+check(await hub.locator('[data-rank]').first().getAttribute('data-rank') === 'hunter', 'Ranks sorted by seven wins');
+await hub.getByRole('link', { name: 'Все классы', exact: true }).click();
+await hub.getByRole('heading', { name: 'Все классы' }).waitFor({ timeout: 5000 });
+check(await hub.locator('article').count() === 4, 'Four groups across all classes');
+for (const width of [320, 390, 600, 768, 960, 1024, 1440]) {
+	await page.setViewportSize({ width, height: 900 });
+	check(await overflow(page) <= 0, `Hub fits ${width}px`);
+	await hub.screenshot({ path: `${shots}/hub-${width}.png` });
+}
+
+const hubTouch = await browser.newContext({ viewport: { width: 390, height: 720 }, hasTouch: true, isMobile: true });
+await hubTouch.route(url => !url.href.startsWith(base), route => route.abort());
+const hubPhone = await hubTouch.newPage();
+await hubPhone.goto(`${base}/arena/`);
+await hubPhone.locator('#mc-arena [data-rank="demonhunter"]').tap();
+const selected = hubPhone.getByRole('heading', { name: 'Охотник на демонов' });
+await selected.waitFor({ timeout: 5000 });
+const profileBox = await selected.boundingBox();
+check(profileBox.y >= 0 && profileBox.y + profileBox.height < 720, 'Tap in ranking brings class profile into view');
+await hubTouch.close();
+
+const plain = await browser.newContext({ javaScriptEnabled: false });
+await plain.route(url => !url.href.startsWith(base), route => route.abort());
+const fallback = await plain.newPage();
+await fallback.goto(`${base}/arena/`);
+check(await fallback.locator('#mc-arena select:visible').count() === 0, 'No inert selectors without scripts');
+check((await fallback.locator('[data-rank="mage"]').getAttribute('href')).endsWith('?arena_class=mage'), 'Ranks open decks without scripts');
+await plain.close();
+
+await hub.getByLabel('Выбрать класс').selectOption('deathknight');
+await hub.getByRole('heading', { name: 'Рыцарь смерти' }).waitFor({ timeout: 5000 });
+await page.evaluate(() => { document.documentElement.dataset.hsTheme = 'dark'; document.body.style.zoom = '2'; });
+check(await overflow(page) <= 0, 'Hub fits at 200% zoom');
+await hub.screenshot({ path: `${shots}/hub-dark-zoom.png` });
+
 check(report.external.filter(url => url.includes('kolodahearthstone') || url.includes('hsreplay')).length === 0, 'The browser never calls the Data API or HSReplay');
 check(report.errors.length === 0, 'No page errors: ' + report.errors.join('; '));
 writeFileSync('.artifacts/arena-class-tiers/report.json', JSON.stringify(report, null, 2));

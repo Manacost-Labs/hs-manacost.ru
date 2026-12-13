@@ -289,7 +289,7 @@ final class HS_Arena_Legendaries_Page {
 	 * @param mixed $enqueue Default decision.
 	 */
 	public static function lightbox( $enqueue ): bool {
-		return (bool) $enqueue || self::current();
+		return (bool) $enqueue || self::current() || ( class_exists( HS_Arena_Class_Tiers_Page::class ) && HS_Arena_Class_Tiers_Page::hub() && HS_Arena_Class_Tiers_Page::current() );
 	}
 
 	/**
@@ -334,6 +334,10 @@ final class HS_Arena_Legendaries_Page {
 		if ( in_array( wp_parse_url( home_url(), PHP_URL_HOST ), array( $primary, $mirror ), true ) ) {
 			$urls[] = 'https://' . $primary . self::PATH;
 			$urls[] = 'https://' . $mirror . self::PATH;
+		}
+		// The Arena overview embeds these figures too. Keep staging invalidation local.
+		foreach ( $urls as $url ) {
+			$urls[] = substr( $url, 0, -strlen( self::PATH ) ) . '/arena/';
 		}
 		rocket_clean_files( array_values( array_unique( $urls ) ) );
 	}

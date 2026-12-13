@@ -222,7 +222,7 @@ final class HS_Arena_Legendaries_Render {
 		$tiles   = '';
 		foreach ( $group['cards'] as $card ) {
 			$search[] = (string) $card['name'];
-			$tiles   .= '<li>' . self::tile( $card, $loading ) . '</li>';
+			$tiles   .= '<li>' . self::tile( $card, $eager ) . '</li>';
 		}
 		$class = (string) $group['class'];
 		// Only the shown figures go to the script, in FIGURES order, for the whole Arena and each class,
@@ -261,13 +261,14 @@ final class HS_Arena_Legendaries_Render {
 	 * Included card as a deck-list tile: cost in a rarity gem, name over the card art.
 	 *
 	 * @param array<string, mixed> $card    Stored card.
-	 * @param string               $loading Loading attribute of its group's images.
+	 * @param bool                 $eager Load without deferring.
 	 */
-	private static function tile( array $card, string $loading ): string {
-		$id     = (string) $card['id'];
-		$name   = '' !== (string) $card['name'] ? (string) $card['name'] : $id;
-		$rarity = strtolower( (string) $card['rarity'] );
-		$count  = (int) $card['count'];
+	public static function tile( array $card, bool $eager ): string {
+		$loading = $eager ? self::NOW : self::LATER;
+		$id      = (string) $card['id'];
+		$name    = '' !== (string) $card['name'] ? (string) $card['name'] : $id;
+		$rarity  = strtolower( (string) $card['rarity'] );
+		$count   = (int) $card['count'];
 		return '<a class="hs-alg-tile' . ( '' === $rarity ? '' : ' hs-alg-tile--' . esc_attr( $rarity ) ) . '" href="' . esc_url( self::render( $id, 512 ) ) . '" data-hs-lightbox data-card="' . esc_attr( $id ) . '" data-caption="' . esc_attr( $name ) . '">'
 			. '<span class="hs-alg-tile__cost">' . ( null === $card['cost'] ? '' : (int) $card['cost'] ) . '</span>'
 			. '<span class="hs-alg-tile__name">' . esc_html( $name ) . '</span>'

@@ -36,6 +36,9 @@ add_filter(
 	3
 );
 
+delete_option( HS_Arena_Legendaries_Page::DISABLE_OPTION );
+$groups = HS_Arena_Legendaries_Data::normalize( json_decode( (string) file_get_contents( $dir . 'dataset.json' ), true ) );
+update_option( HS_Arena_Legendaries_Sync::OPTION, $groups, false );
 delete_option( HS_Arena_Class_Tiers_Page::DISABLE_OPTION );
 // Patches come from the site's «Обновление …» articles: one before the stored days, one inside them.
 foreach ( array( 'Обновление 37.0.2: баланс Арены' => '2026-11-03 18:30:00', 'Обновление 37.2 уже в игре: новые карты' => '2026-12-04 12:00:00' ) as $title => $date ) {

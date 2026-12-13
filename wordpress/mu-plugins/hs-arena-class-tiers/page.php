@@ -15,6 +15,7 @@ defined( 'ABSPATH' ) || exit;
 final class HS_Arena_Class_Tiers_Page {
 
 	public const VERSION        = '1.0.0';
+	public const HUB_PATH       = '/arena/';
 	public const PATH           = '/arena/class-tier-list/';
 	public const DISABLE_OPTION = 'hs_arena_class_tiers_disabled';
 
@@ -92,13 +93,26 @@ final class HS_Arena_Class_Tiers_Page {
 	public static function request( $query_vars ) {
 		// The path first: other pages, wp-admin included, never read the switch (an option that usually does
 		// not exist costs a query).
-		if ( ! self::matches( self::request_path() ) || self::disabled() ) {
+		$path = self::request_path();
+		$hub  = self::HUB_PATH === $path || '/arena' === $path;
+		if ( ( ! $hub && ! self::matches( $path ) ) || self::disabled() ) {
 			if ( is_array( $query_vars ) ) {
 				unset( $query_vars[ self::QUERY_VAR ] );
 			}
 			return $query_vars;
 		}
-		return array( self::QUERY_VAR => 1 );
+		return array( self::QUERY_VAR => $hub ? 2 : 1 );
+	}
+
+	/** The two virtual pages share the private query variable and the theme frame. */
+	public static function hub(): bool {
+		global $wp_query;
+		return $wp_query instanceof WP_Query && 2 === $wp_query->get( self::QUERY_VAR );
+	}
+
+	/** URL for head tags, independent of the permanent link to the tier list. */
+	public static function current_url(): string {
+		return self::hub() ? home_url( self::HUB_PATH ) : self::url();
 	}
 
 	/** Whether the main query is the page. */
@@ -150,13 +164,20 @@ final class HS_Arena_Class_Tiers_Page {
 		if ( ! self::current() ) {
 			return;
 		}
-		if ( self::request_path() !== self::PATH ) {
+		$path = self::hub() ? self::HUB_PATH : self::PATH;
+		if ( self::request_path() !== $path ) {
 			// Campaign tags (utm, yclid, gclid) survive the redirect.
 			$query = isset( $_SERVER['QUERY_STRING'] ) ? (string) wp_unslash( $_SERVER['QUERY_STRING'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- passed through unchanged to a same-site relative redirect.
-			wp_safe_redirect( self::PATH . ( '' === $query ? '' : '?' . $query ), 301 );
+			wp_safe_redirect( $path . ( '' === $query ? '' : '?' . $query ), 301 );
 			exit;
 		}
-		self::$body = HS_Arena_Class_Tiers_Render::page( HS_Arena_Class_Tiers_Sync::stored() );
+		$stored = HS_Arena_Class_Tiers_Sync::stored();
+		if ( self::hub() ) {
+			require_once __DIR__ . '/hub.php';
+			self::$body = HS_Arena_Hub::page( $stored );
+		} else {
+			self::$body = HS_Arena_Class_Tiers_Render::page( $stored );
+		}
 		status_header( 200 );
 	}
 
@@ -184,12 +205,15 @@ final class HS_Arena_Class_Tiers_Page {
 		if ( ! self::current() ) {
 			return;
 		}
-		wp_enqueue_style( 'hs-arena-class-tiers', plugin_dir_url( __FILE__ ) . 'tiers.css', array(), self::version( 'tiers.css' ) );
+		$asset  = self::hub() ? 'hub' : 'tiers';
+		$handle = self::hub() ? 'hs-arena-hub' : 'hs-arena-class-tiers';
+		$base   = plugin_dir_url( __FILE__ ) . $asset;
+		wp_enqueue_style( $handle, $base . '.css', array(), self::version( $asset . '.css' ) );
 		wp_enqueue_script(
-			'hs-arena-class-tiers',
-			plugin_dir_url( __FILE__ ) . 'tiers.js',
+			$handle,
+			$base . '.js',
 			array(),
-			self::version( 'tiers.js' ),
+			self::version( $asset . '.js' ),
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
@@ -216,7 +240,7 @@ final class HS_Arena_Class_Tiers_Page {
 	public static function body_class( $classes ) {
 		if ( is_array( $classes ) && self::current() ) {
 			$classes   = array_values( array_diff( $classes, array( 'home', 'blog', 'error404' ) ) );
-			$classes[] = 'hs-arena-class-tiers-page';
+			$classes[] = self::hub() ? 'hs-arena-hub-page' : 'hs-arena-class-tiers-page';
 		}
 		return $classes;
 	}
@@ -232,6 +256,7 @@ final class HS_Arena_Class_Tiers_Page {
 			return $exclusions;
 		}
 		$exclusions[] = '/wp-content/mu-plugins/hs-arena-class-tiers/tiers.css';
+		$exclusions[] = '/wp-content/mu-plugins/hs-arena-class-tiers/hub.css';
 		return array_values( array_unique( $exclusions ) );
 	}
 
@@ -246,6 +271,7 @@ final class HS_Arena_Class_Tiers_Page {
 			return $exclusions;
 		}
 		$exclusions[] = '/wp-content/mu-plugins/hs-arena-class-tiers/tiers.js';
+		$exclusions[] = '/wp-content/mu-plugins/hs-arena-class-tiers/hub.js';
 		return array_values( array_unique( $exclusions ) );
 	}
 
@@ -263,6 +289,10 @@ final class HS_Arena_Class_Tiers_Page {
 		if ( in_array( wp_parse_url( home_url(), PHP_URL_HOST ), array( $primary, $mirror ), true ) ) {
 			$urls[] = 'https://' . $primary . self::PATH;
 			$urls[] = 'https://' . $mirror . self::PATH;
+		}
+		// The Arena overview embeds these figures too. Keep staging invalidation local.
+		foreach ( $urls as $url ) {
+			$urls[] = substr( $url, 0, -strlen( self::PATH ) ) . '/arena/';
 		}
 		rocket_clean_files( array_values( array_unique( $urls ) ) );
 	}
