@@ -6,7 +6,7 @@ function assemble_sample(string $path, array $query): array {
     $card = static fn($id, $dbf, $name, $class = 'NEUTRAL') => ['card_id'=>$id, 'dbf_id'=>$dbf, 'name_ru'=>$name, 'card_class'=>$class, 'cost'=>4];
     $cards = [
         $card('BE_004', 132353, 'Радж', 'PALADIN'),
-        $card('BE_044', 128892, 'РЕ-3-ВЕР'),
+        $card('BE_044', 128892, 'РЕ-3-ВЕР') + ['text_ru'=>'<b>Боевой клич:</b> собирает существо за (4).'],
         $card('BE_087', 129804, 'Непроглядные глубины', 'WARLOCK'),
     ];
     $meta = ['source_id'=>'hsreplay_assemble', 'fetched_at'=>$date, 'stale'=>false];

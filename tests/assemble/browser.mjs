@@ -18,26 +18,29 @@ try {
 	assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), 'https://hs-manacost.ru/standard/assemble/');
 	assert.match(await page.locator('meta[name=robots]').first().getAttribute('content'), /noindex/);
 	await ui.locator('#hsa-search').waitFor();
-	const summary = ui.locator('summary');
+	const summary = ui.locator('#hsa-catalog summary');
 	assert.match(await summary.innerText(), /РЕ-3-ВЕР/);
+	assert.match(await summary.innerText(), /собирает существо за \(4\)/);
 	assert.equal(await ui.locator('.hsa-cards:visible').count(), 0, 'Catalog starts collapsed');
+	assert.equal(await ui.locator('#hsa-board:visible').count(), 0, 'Never assume which card the player was offered');
+	assert.match(await ui.locator('#hsa-source-art img').getAttribute('src'), /constructed-related\/BE_044\.png$/);
 	await summary.click();
-	await page.waitForFunction(() => {
-		const image = document.querySelector('.hsa-cards:not([hidden]) [data-card="BE_044"] img');
-		return image.naturalWidth > 0 && image.src.endsWith('/class-neutral.webp');
-	});
+	assert.equal(await ui.locator('.hsa-cards:visible a').count(), 3);
 	await summary.click();
 	await page.evaluate(() => { window.keep = true; });
 	const search = ui.locator('#hsa-search');
+	await ui.locator('#hsa-class').selectOption('MAGE');
 	await search.fill('Антонидас');
 	assert.equal(await ui.locator('.hsa-base').count(), 1);
 	await search.focus();
 	await page.keyboard.press('Enter');
-	await ui.locator('.hsa-base[aria-pressed=true][data-id="69621"]').waitFor();
-	await ui.locator('#hsa-class').selectOption('MAGE');
+	await ui.locator('#hsa-board').waitFor();
+	assert.match(await ui.locator('#hsa-current').innerText(), /Антонидас/);
+	assert.equal(await ui.locator('.hsa-choice:visible').count(), 0);
+	await ui.locator('#hsa-all summary').click();
 	await ui.locator('#hsa-order').selectOption('win');
-	assert.match(await ui.locator('.hsa-choice').first().innerText(), /69,5/);
-	await ui.getByRole('button', { name: 'Мне предложили' }).click();
+	assert.match(await ui.locator('#hsa-results .hsa-choice').first().innerText(), /69,5/);
+	await ui.locator('#hsa-all summary').click();
 	const first = ui.locator('#hsa-first');
 	const second = ui.locator('#hsa-second');
 	const find = ui.locator('#hsa-find');
@@ -47,7 +50,7 @@ try {
 	await find.fill('кэрн');
 	assert.ok(Math.abs((await find.boundingBox()).y - focusY) <= 1, 'Filtering must not move the search field');
 	await page.keyboard.press('Enter');
-	assert.match(await first.innerText(), /Кэрн/);
+	assert.match(await ui.locator('#hsa-left').innerText(), /Кэрн/);
 	await second.click();
 	assert.equal(await ui.locator('#hsa-matches [data-id="69667"]:enabled').count(), 0);
 	await find.fill('неттакогосущества');
@@ -57,19 +60,27 @@ try {
 	await second.click();
 	await find.fill('Тюрем');
 	await ui.locator('#hsa-matches button').first().click();
-	assert.match(await ui.locator('#hsa-advice').innerText(), /эффект.*Кэрн/i);
+	assert.match(await ui.locator('#hsa-advice').innerText(), /слева.*эффект.*Кэрн/i);
+	assert.match(await ui.locator('#hsa-advice').innerText(), /Было — В конце вашего хода существа у вас в руке получают/);
+	assert.match(await ui.locator('.hsa-pick').innerText(), /Кэрн/);
+	assert.match(await ui.locator('#hsa-advice mark').innerText(), /призывает Бейна/);
+	assert.equal(await ui.locator('#hsa-alternatives .hsa-choice:visible').count(), 0);
+	assert.ok(await ui.locator('.hsa-slots img').evaluateAll(imgs => imgs.length === 3 && new Set(imgs.map(img => img.src)).size === 3));
+	assert.equal(await ui.locator('img[src*="class-neutral"]').count(), 0);
+	await ui.locator('#hsa-alternatives summary').click();
+	assert.equal(await ui.locator('#hsa-groups section').count(), 2);
 	assert.match(await ui.locator('#hsa-advice').innerText(), /84/);
-	assert.equal(await ui.locator('.hsa-choice').count(), 4);
+	assert.equal(await ui.locator('#hsa-groups .hsa-choice').count(), 4);
 	assert.match(await ui.locator('.hsa-winner').innerText(), /69,5/);
-	assert.match(await ui.locator('.hsa-choice').first().innerText(), /призывает Бейна/);
-	assert.match(await ui.locator('.hsa-choice').nth(1).innerText(), /Мало данных/);
+	assert.match(await ui.locator('#hsa-groups .hsa-choice').first().innerText(), /призывает Бейна/);
+	assert.match(await ui.locator('#hsa-groups .hsa-choice').nth(1).innerText(), /Мало данных/);
 	for (const width of [1440, 1024, 880, 768, 540, 390, 320]) {
 		await page.setViewportSize({ width, height: 1000 });
 		await page.evaluate(() => document.fonts.ready);
 		const spill = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 		assert.ok(spill <= 0, 'page overflow at ' + width + ' by ' + spill);
 		assert.ok(await ui.locator('#hsa-clear').evaluate(el => el.scrollWidth <= el.clientWidth && el.offsetHeight <= 48), 'Reset label wraps at ' + width);
-		assert.ok(await ui.locator('.hsa-choice').evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth + 1)));
+		assert.ok(await ui.locator('#hsa-groups .hsa-choice').evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth + 1)));
 		if ([390, 1440].includes(width)) await ui.screenshot({path: '.artifacts/assemble/ui-' + width + '.png'});
 	}
 	await page.setViewportSize({ width: 1280, height: 960 });
@@ -78,10 +89,14 @@ try {
 	await page.evaluate(() => { document.documentElement.style.zoom = ''; });
 	await second.click();
 	await ui.locator('#hsa-matches [data-id="121056"]').click();
-	assert.match(await ui.locator('.hsa-choice').nth(2).innerText(), /Нет данных/);
+	assert.match(await ui.locator('#hsa-groups .hsa-choice').nth(2).innerText(), /Нет данных/);
 	await ui.locator('#hsa-clear').click();
-	assert.equal(await ui.locator('.hsa-choice').count(), 0);
-	assert.match(await first.innerText(), /Первое/);
+	assert.equal(await ui.locator('#hsa-groups .hsa-choice').count(), 0);
+	assert.match(await first.innerText(), /Выбрать/);
+	await ui.locator('#hsa-change').click();
+	await search.fill('Смотритель');
+	await page.keyboard.press('Enter');
+	await ui.locator('#hsa-current').filter({ hasText: 'Смотритель' }).waitFor();
 	await ui.getByRole('link', {name:'Вольный'}).click();
 	await ui.locator('[data-format="wild"][aria-current="page"]').waitFor();
 	await summary.click();
@@ -104,23 +119,43 @@ try {
 	assert.match(await plain.locator('#hs-assemble').innerText(), /призывает Бейна/);
 	const touch = await browser.newPage({ viewport:{ width:390, height:844 }, isMobile:true, hasTouch:true });
 	await touch.route('**/*', route => route.request().url().startsWith(origin + '/') ? route.continue() : route.abort());
+	// Reproduce a large pool and real aspect ratio without depending on the image host.
+	await touch.route('https://api.kolodahearthstone.com/uploads/constructed-related/*', route =>
+		route.fulfill({ contentType:'image/svg+xml', body:'<svg xmlns="http://www.w3.org/2000/svg" width="404" height="558"></svg>' }));
+	await touch.route('**/cards/standard/BE_004/top*', async route => {
+		const response = await route.fetch();
+		const data = await response.json();
+		const example = data.donors[2];
+		for (let n = 0; n < 74; ++n) {
+			data.donors.push({ ...example, name:'Карта ' + n, dbf:300000 + n, id:'TEST_' + n });
+		}
+		await route.fulfill({ response, json:data });
+	});
 	await touch.goto(url);
 	await touch.evaluate(() => { document.documentElement.dataset.hsTheme = 'dark'; });
-	await touch.locator('#hs-assemble summary').tap();
+	await touch.locator('#hsa-catalog summary').tap();
 	await touch.locator('[data-card="BE_004"]:visible').tap();
-	await touch.locator('#hs-assemble details:not([open])').waitFor();
-	await touch.locator('#hsa-pair').tap();
+	await touch.locator('#hsa-catalog:not([open])').waitFor();
+	await touch.locator('.hsa-base').first().tap();
 	await touch.locator('#hsa-first').tap();
+	assert.equal(await touch.locator('#hsa-matches button').count(), 77);
+	assert.ok(await touch.locator('#hsa-matches button').first().evaluate(button =>
+		button.querySelector('img').getBoundingClientRect().bottom <= button.getBoundingClientRect().bottom &&
+		button.offsetHeight >= 150), 'Long galleries must not crop the cards or overlap rows');
 	await touch.locator('#hsa-find').fill('Копыто');
 	await touch.locator('#hsa-matches button').first().tap();
 	await touch.locator('#hsa-second').tap();
+	await touch.locator('#hsa-find').fill('Тюрем');
 	await touch.locator('#hsa-matches [data-id="121055"]').tap();
 	assert.ok(await touch.locator('#hsa-advice').isVisible());
-	assert.equal(await touch.locator('.hsa-choice').count(), 4);
-	assert.ok(await touch.locator('.hsa-choice').first().evaluate(row => {
-		const [art, text] = [...row.children].map(c => c.getBoundingClientRect());
-		return art.right <= text.left && row.scrollWidth <= row.clientWidth;
-	}), 'Mobile portrait does not overlap ability text');
+	assert.equal(await touch.locator('#hsa-groups .hsa-choice').count(), 4);
+	assert.ok(await touch.locator('#hsa-board').evaluate(row => row.scrollWidth <= row.clientWidth));
+	await touch.locator('#hsa-current button').tap();
+	await touch.locator('#hsa-preview img').waitFor();
+	await touch.locator('#hsa-dismiss').tap();
+	assert.ok(await touch.locator('#hsa-preview').isHidden());
+	await touch.locator('#hsa-alternatives summary').tap();
+	assert.equal(await touch.locator('#hsa-groups .hsa-choice:visible').count(), 4);
 	assert.deepEqual(errors, []);
 	console.log('Assemble page passed selection, comparison, responsive layout, keyboard, history, retry and no-JS checks');
 } finally {

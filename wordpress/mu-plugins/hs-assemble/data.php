@@ -187,12 +187,13 @@ final class HS_Assemble_Data {
 			return null;
 		}
 		return $tree + array(
-			'id'        => $id,
-			'format'    => $format,
-			'time'      => $time,
-			'stale'     => ! empty( $packet['meta']['stale'] ) || ! empty( $data['stats']['stale'] ),
-			'win'       => self::rate( $data['summary']['win_rate'] ?? null ),
-			'dependent' => ! empty( $data['donor_pool_status']['class_dependent'] ),
+			'id'         => $id,
+			'sourceText' => self::plain( $data['card']['text_ru'] ?? null ),
+			'format'     => $format,
+			'time'       => $time,
+			'stale'      => ! empty( $packet['meta']['stale'] ) || ! empty( $data['stats']['stale'] ),
+			'win'        => self::rate( $data['summary']['win_rate'] ?? null ),
+			'dependent'  => ! empty( $data['donor_pool_status']['class_dependent'] ),
 		);
 	}
 

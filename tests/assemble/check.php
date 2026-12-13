@@ -53,6 +53,7 @@ $missing=HS_Assemble_Rest::read(new WP_REST_Request());
 check($missing instanceof WP_Error && $missing->data['status']===404, 'Unknown selection should be 404');
 check(count($catalog)===3 && count(HS_Assemble_Sync::catalog('wild'))===3,'Import both formats');
 $top=HS_Assemble_Sync::stored('standard','BE_044');
+check(($top['sourceText'] ?? '')==='Боевой клич: собирает существо за (4).','Show the actual plain Russian ability of the played card');
 check($top['base']===121051 && count($top['bases'])===2,'Bind the top to the actual base');
 check($top['donors'][0]['options'][0]['win']===69.5 && $top['donors'][2]['options'][0]['win']===null,'Never invent statistics for the extra pool');
 check(count($purged)===1 && in_array('https://hs-manacost.com/standard/assemble/',$purged[0],true),'Purge both hosts once');

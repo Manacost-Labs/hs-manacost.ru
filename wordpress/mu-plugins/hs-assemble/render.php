@@ -9,6 +9,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** No network reads during page rendering. */
 final class HS_Assemble_Render {
+	private const ART     = 'https://api.kolodahearthstone.com/uploads/constructed-related/';
 	private const FORMATS = array(
 		'standard' => 'Стандарт',
 		'wild'     => 'Вольный',
@@ -74,8 +75,9 @@ final class HS_Assemble_Render {
 	 *
 	 * @param string $format Active format.
 	 * @param string $id     Active card.
+	 * @param string $text   Printed ability.
 	 */
-	private static function navigation( string $format, string $id ): string {
+	private static function navigation( string $format, string $id, string $text ): string {
 		$links = '';
 		$lists = '';
 		foreach ( self::FORMATS as $key => $label ) {
@@ -90,16 +92,19 @@ final class HS_Assemble_Render {
 				. ( $active ? ' aria-current="page"' : '' ) . '>' . esc_html( $label ) . '</a>';
 			$lists .= '<div class="hsa-cards" data-list="' . esc_attr( $key ) . '"' . ( $active ? '' : ' hidden' ) . '>';
 			foreach ( $cards as $ref => $item ) {
-				$art    = 'https://art.hearthstonejson.com/v1/256x/' . $ref . '.webp';
+				$art    = self::ART . $ref . '.png';
 				$lists .= '<a data-card="' . esc_attr( $ref ) . '" href="' . esc_url( add_query_arg( 'card', $ref, $url ) ) . '"'
 					. ( $active && $ref === $id ? ' aria-current="page"' : '' ) . '>'
-					. '<img data-crest="' . esc_attr( strtolower( $item['class'] ) ) . '" src="' . esc_url( $art ) . '" alt="" width="44" height="44" referrerpolicy="no-referrer" loading="lazy">'
+					. '<img src="' . esc_url( $art ) . '" alt="" width="404" height="558" referrerpolicy="no-referrer" loading="lazy">'
 					. '<span><span class="hsa-name">' . esc_html( $item['name'] ) . '</span><small>' . esc_html( HS_Assemble_Data::CLASSES[ $item['class'] ] ) . '</small></span></a>';
 			}
 			$lists .= '</div>';
 		}
-		return '<div class="hsa-start"><nav class="hsa-tabs" aria-label="Формат">' . $links . '</nav>'
-			. '<details><summary><span id="hsa-source">' . esc_html( self::cards( $format )[ $id ]['name'] ) . '</span><span class="hsa-change">Сменить карту</span></summary>' . $lists . '</details></div>';
+		$name = self::cards( $format )[ $id ]['name'];
+		return '<nav class="hsa-tabs" aria-label="Формат">' . $links . '</nav>'
+			. '<div class="hsa-start"><div id="hsa-source-art"></div><details id="hsa-catalog"><summary>'
+			. '<span id="hsa-source"><small>Вы разыграли</small><strong>' . esc_html( $name ) . '</strong><span>' . esc_html( $text ) . '</span></span>'
+			. '<span class="hsa-change">Сменить карту</span></summary>' . $lists . '</details></div>';
 	}
 
 	/**
@@ -133,17 +138,16 @@ final class HS_Assemble_Render {
 			$format = 'standard' === $format ? 'wild' : 'standard';
 			$cards  = self::cards( $format );
 		}
-		$id     = self::selected( $cards, self::param( 'card' ) );
-		$tree   = $id ? HS_Assemble_Sync::stored( $format, $id ) : null;
-		$crests = plugin_dir_url( dirname( __DIR__ ) . '/hs-assemble.php' ) . 'hs-editor-toolbar/game-icons/class-';
-		$html   = self::heading() . '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
-			. '<main id="hs-assemble" data-crests="' . esc_url( $crests ) . '" data-url="' . esc_url( rest_url( 'hs-assemble/v1/cards/' ) ) . '">';
+		$id   = self::selected( $cards, self::param( 'card' ) );
+		$tree = $id ? HS_Assemble_Sync::stored( $format, $id ) : null;
+		$html = self::heading() . '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
+			. '<main id="hs-assemble" data-art="' . esc_url( self::ART ) . '" data-url="' . esc_url( rest_url( 'hs-assemble/v1/cards/' ) ) . '">';
 		if ( null === $tree ) {
 			$html .= '<p>Статистика сборок пока недоступна. Загляните позже.</p>';
 		} else {
 			$date    = wp_date( 'd.m.Y', $tree['time'] );
 			$archive = $tree['stale'] || $tree['time'] < time() - 2 * DAY_IN_SECONDS;
-			$html   .= self::navigation( $format, $id )
+			$html   .= self::navigation( $format, $id, $tree['sourceText'] ?? '' )
 				. '<p id="hsa-date">' . ( $archive ? 'Архивная выборка' : 'Данные' ) . ' на ' . esc_html( false === $date ? '' : $date ) . '</p>'
 				. '<div id="hsa-initial" data-tree="' . esc_attr( (string) wp_json_encode( $tree, JSON_UNESCAPED_UNICODE ) ) . '">' . self::initial( $tree ) . '</div>'
 				. self::controls();
@@ -161,42 +165,46 @@ final class HS_Assemble_Render {
 		}
 		return '<div id="hsa-tool" hidden>
 			<div role="status" id="hsa-status"></div>
-			<div class="hsa-layout">
-				<section class="hsa-panel">
-					<h2>Что выпало?</h2>
+			<section id="hsa-choose">
+				<h2>Какое существо выпало в центре?</h2>
+				<p>Найдите его по картинке или названию. Затем укажите две карты по бокам, чтобы сравнить их способности.</p>
+				<div class="hsa-filters">
 					<label id="hsa-hero">Ваш класс<select id="hsa-class"><option value="">Все классы</option>' . $classes . '</select></label>
-					<label>Основа сборки<input type="search" placeholder="Введите имя существа" id="hsa-search" autocomplete="off"></label>
-					<div id="hsa-bases"></div>
-				</section>
-				<section class="hsa-panel">
-					<h2 id="hsa-current" tabindex="-1"></h2>
-					<p id="hsa-stats"></p>
-					<div class="hsa-tabs"><button type="button" aria-pressed="true" id="hsa-best">Лучшие сборки</button>
-						<button type="button" aria-pressed="false" id="hsa-pair">Мне предложили</button></div>
-					<div id="hsa-offer" hidden>
-						<div class="hsa-prompt"><span>Выберите двух существ</span>
-							<button type="button" id="hsa-clear" hidden>Сбросить</button></div>
-						<div class="hsa-slots">
-							<button type="button" aria-haspopup="dialog" id="hsa-first"></button>
-							<button type="button" aria-haspopup="dialog" id="hsa-second"></button>
-						</div>
-					</div>
-					<div id="hsa-advice" role="status" hidden></div>
-					<div id="hsa-hint">
-						<p>Уже в игре? Нажмите «Мне предложили» и выберите двух существ.</p>
-						<label>Сортировка<select id="hsa-order"><option value="pick">По частоте выбора</option><option value="win">По винрейту</option></select></label>
-					</div>
-					<div id="hsa-results" aria-live="polite"></div>
+					<label>Поиск по названию<input type="search" placeholder="Начните вводить название" id="hsa-search" autocomplete="off"></label>
+				</div>
+				<div id="hsa-bases" class="hsa-gallery"></div>
+				<button type="button" id="hsa-next" hidden>Показать ещё</button>
+			</section>
+			<section id="hsa-board" hidden>
+				<div class="hsa-prompt"><h2 id="hsa-step" tabindex="-1"></h2>
+					<button type="button" id="hsa-clear" hidden>Сбросить</button></div>
+				<div class="hsa-slots">
+					<div><b>Слева</b><div id="hsa-left"></div><button type="button" aria-haspopup="dialog" id="hsa-first"></button></div>
+					<div><b>В центре</b><div id="hsa-current"></div><button type="button" id="hsa-change">Сменить</button></div>
+					<div><b>Справа</b><div id="hsa-right"></div><button type="button" aria-haspopup="dialog" id="hsa-second"></button></div>
+				</div>
+				<div id="hsa-advice" role="status"></div>
+				<details id="hsa-alternatives" hidden>
+					<summary>Сравнить все 4 варианта</summary>
+					<div id="hsa-groups"></div>
+				</details>
+				<details id="hsa-all">
+					<summary id="hsa-overview"></summary>
+					<div id="hsa-hint"><p id="hsa-stats"></p>
+						<label>Сортировка<select id="hsa-order"><option value="pick">По частоте выбора</option><option value="win">По винрейту</option></select></label></div>
+					<div id="hsa-results"></div>
 					<button type="button" id="hsa-more" hidden>Показать ещё</button>
-					<p class="hsa-help">Золотым выделена новая часть способности. «Выбор» показывает, как часто игроки брали этот вариант. «Винрейт» показывает, сколько таких игр они выиграли. Для рекомендации нужно не меньше 10 выборов.</p>
-				</section>
-			</div>
+				</details>
+			</section>
 			<dialog id="hsa-picker" aria-labelledby="hsa-title">
 				<div class="hsa-prompt"><h2 id="hsa-title"></h2><button type="button" id="hsa-close">Закрыть</button></div>
-				<label>Поиск по имени<input type="search" id="hsa-find" placeholder="Введите часть имени" autocomplete="off"></label>
-				<div id="hsa-matches"></div>
+				<label>Поиск по названию<input type="search" id="hsa-find" placeholder="Начните вводить название" autocomplete="off"></label>
+				<div class="hsa-gallery" id="hsa-matches"></div>
 			</dialog>
-			<img id="hsa-preview" alt="" referrerpolicy="no-referrer" hidden>
+			<dialog id="hsa-preview" aria-labelledby="hsa-caption">
+				<div class="hsa-prompt"><h2 id="hsa-caption"></h2><button type="button" id="hsa-dismiss">Закрыть</button></div>
+				<div id="hsa-full"></div>
+			</dialog>
 		</div>';
 	}
 }

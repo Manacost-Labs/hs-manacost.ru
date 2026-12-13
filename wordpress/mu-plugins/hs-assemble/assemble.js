@@ -6,22 +6,21 @@
 
 	let tree = JSON.parse(el('initial').dataset.tree);
 	let pending;
-	let compare = false;
 	let limit = 6;
-	let player = '';
+	let baseLimit = 6;
 	const search = el('search');
 	const slots = [el('first'), el('second')];
+	const sides = ['Слева', 'Справа'];
 	const selected = [null, null];
 	const picker = el('picker');
 	const find = el('find');
 	let editing = 0;
-	const normalize = name => name.trim().toLowerCase().replaceAll('ё', 'е');
-	const narrow = window.matchMedia('(max-width: 700px)');
-	const catalog = root.querySelector('details');
+	const catalog = el('catalog');
 	const preview = el('preview');
 	const current = () => tree.bases.find(card => card.dbf === tree.base);
-	const percent = value => value == null ? 'Нет данных' : value.toFixed(1).replace('.', ',') + '%';
-	const matching = card => !player || card.class === 'NEUTRAL' || card.class === player;
+	const normalize = name => name.trim().toLowerCase().replaceAll('ё', 'е');
+	const percent = value => value == null ? 'нет данных' : value.toFixed(1).replace('.', ',') + '%';
+	const matching = card => !el('class').value || card.class === 'NEUTRAL' || card.class === el('class').value;
 	const node = (tag, text, cls) => {
 		const item = document.createElement(tag);
 		if (cls) item.className = cls;
@@ -29,116 +28,178 @@
 		return item;
 	};
 
-	function portrait(card) {
-		const img = node('img');
-		img.alt = '';
-		img.dataset.crest = card.class.toLowerCase();
-		img.width = img.height = 44;
-		img.loading = 'lazy';
-		img.referrerPolicy = 'no-referrer';
-		img.src = 'https://art.hearthstonejson.com/v1/256x/' + card.id + '.webp';
-		const badge = node('span', '', 'hsa-art');
-		badge.append(img);
-		if (card.cost != null) {
-			const mana = node('span', String(card.cost));
-			mana.setAttribute('aria-label', card.cost + ' маны');
-			badge.append(mana);
-		}
-		return badge;
+	function artwork(card, lazy = false) {
+		const image = node('img');
+		image.alt = '';
+		image.width = 404;
+		image.height = 558;
+		if (lazy) image.loading = 'lazy';
+		image.referrerPolicy = 'no-referrer';
+		image.src = root.dataset.art + encodeURIComponent(card.id) + '.png';
+		return image;
+	}
+
+	function picture(card) {
+		const button = node('button', '', 'hsa-zoom');
+		button.type = 'button';
+		button.setAttribute('aria-haspopup', 'dialog');
+		button.setAttribute('aria-label', 'Увеличить карту «' + card.name + '»');
+		button.append(artwork(card));
+		button.onclick = () => {
+			el('caption').textContent = card.name;
+			el('full').replaceChildren(artwork(card));
+			preview.showModal();
+		};
+		return button;
+	}
+
+	function galleryCard(card) {
+		const button = node('button');
+		button.type = 'button';
+		button.dataset.id = card.dbf;
+		button.append(artwork(card, true), node('span', card.name));
+		return button;
 	}
 
 	function showBases() {
-		const term = normalize(search.value.trim());
+		const term = normalize(search.value);
 		const list = el('bases');
 		const bases = tree.bases.filter(card => matching(card) && normalize(card.name).includes(term));
 		list.replaceChildren();
-		for (const card of bases) {
-			const button = node('button', '', 'hsa-base');
-			button.type = 'button';
-			button.dataset.id = card.dbf;
-			button.dataset.art = card.id;
-			button.setAttribute('aria-pressed', String(card.dbf === tree.base));
-			const name = node('span', card.name);
-			name.append(node('small', 'Выпадает ' + percent(card.offer)));
-			button.append(portrait(card), name);
-			button.addEventListener('click', () => load(tree.format, tree.id, card.dbf, player, 'base'));
+		for (const card of bases.slice(0, baseLimit)) {
+			const button = galleryCard(card);
+			button.className = 'hsa-base';
+			button.onclick = () => {
+				if (tree.base !== card.dbf) load(tree.format, tree.id, card.dbf);
+				else {
+					pending?.abort();
+					el('status').textContent = '';
+					showBoard();
+				}
+			};
 			list.append(button);
 		}
 		if (!bases.length) list.append(node('p', 'Ничего не найдено. Измените запрос или класс.'));
+		el('next').hidden = bases.length <= baseLimit;
 	}
 
 	function choicesOf(card) {
 		return card.options.map(option => ({ ...option, card }));
 	}
 
-	function choiceRow(option, winner) {
-		const row = node('article', '', 'hsa-choice' + (winner ? ' hsa-winner' : ''));
-		const ability = node('p');
+	function ability(option) {
+		const text = node('p');
 		const trigger = option.half === 'trigger';
-		ability.append(node(trigger ? 'mark' : 'span', option.trigger), ' ', node(trigger ? 'span' : 'mark', option.effect));
+		text.append(node(trigger ? 'mark' : 'span', option.trigger), ' ', node(trigger ? 'span' : 'mark', option.effect));
+		return text;
+	}
+
+	function choice(option, summary) {
+		const item = node('div', '', 'hsa-choice');
+		const title = option.half === 'trigger' ? 'Заменить условие' : 'Заменить эффект';
+		if (summary) item.append(picture(option.card));
 		const info = node('div');
-		const image = node('button', '', 'hsa-zoom');
-		image.type = 'button';
-		image.dataset.art = option.card.id;
-		image.setAttribute('aria-label', 'Показать карту «' + option.card.name + '»');
-		image.append(portrait(option.card));
-		if (winner) info.append(node('strong', 'Рекомендуем', 'hsa-badge'));
-		info.append(node('b', option.card.name + (trigger ? ' · Условие' : ' · Эффект')), ability);
-		const numbers = node('div', '', 'hsa-numbers');
-		if (option.win == null) {
-			numbers.append(node('b', 'Нет данных'));
-		} else {
-			numbers.append(node('b', percent(option.win)), node('small', 'Винрейт'));
-			numbers.append(node('b', percent(option.pick)), node('small', 'Выбор'));
-			if (option.low) numbers.append(node('small', 'Мало данных (' + option.picks + ')', 'hsa-low'));
+		info.append(node('b', summary ? option.card.name + ' · ' + title : title), ability(option));
+		if (option.win == null) info.append(node('small', 'Нет данных об играх'));
+		else {
+			const label = percent(option.win) + ' побед · Выбрали в ' + percent(option.pick) + ' случаев';
+			info.append(node('small', label + (option.low ? ' · Мало данных (' + option.picks + ')' : '')));
 		}
-		row.append(image, info, numbers);
-		return row;
+		item.append(info);
+		return item;
 	}
 
 	function results() {
 		const output = el('results');
-		const pool = tree.donors.filter(matching);
-		const picked = selected.filter(Boolean);
-		const all = pool.flatMap(choicesOf).filter(o => o.picks > 0);
+		const all = tree.donors.filter(matching).flatMap(choicesOf).filter(o => o.picks > 0);
 		const byWin = el('order').value === 'win';
 		all.sort((a, b) => Number(a.low) - Number(b.low) ||
 			(byWin ? b.win - a.win || b.picks - a.picks : b.pick - a.pick || b.win - a.win));
-		const shown = compare ? picked.flatMap(choicesOf) : all.slice(0, limit);
-		const ranked = shown.filter(o => !o.low && o.win != null).sort((a, b) => b.win - a.win || b.picks - a.picks);
 		output.replaceChildren();
-		el('more').hidden = compare || limit >= all.length;
+		el('more').hidden = limit >= all.length;
+		if (!all.length) output.append(node('p', 'Для этого существа пока нет статистики выбора.'));
+		for (const option of all.slice(0, limit)) output.append(choice(option, true));
+	}
+
+	function recommend() {
 		const advice = el('advice');
-		advice.hidden = true;
+		const groups = el('groups');
+		const details = el('alternatives');
+		groups.replaceChildren();
 		advice.replaceChildren();
-		if (compare && picked.length !== 2) return;
-		if (compare && ranked.length) {
-			const best = ranked[0];
-			const half = best.half === 'trigger' ? 'условие' : 'эффект';
-			const title = 'Возьмите ' + half + ' карты «' + best.card.name + '»';
-			const reason = ranked.length === 1 ? 'Для остальных вариантов мало данных' : 'Лучший винрейт среди вариантов с 10 и более выборами';
-			const evidence = percent(best.win) + ' побед · Выборов ' + best.picks.toLocaleString('ru-RU') + '. ' + reason + '.';
-			advice.append(node('strong', title), node('span', best.trigger + ' ' + best.effect), node('small', evidence));
-			advice.hidden = false;
+		advice.classList.remove('hsa-recommended');
+		details.hidden = !selected.every(Boolean);
+		const [effect, trigger] = tree.donors[0].options;
+		const original = effect.trigger + ' ' + trigger.effect;
+		if (details.hidden) {
+			advice.append(node('strong', 'Способность в центре'), node('p', original));
+			advice.append(node('small', 'С боковой карты можно взять одну часть — когда способность сработает или что она сделает.'));
+			return;
 		}
-		if (!shown.length) output.append(node('p', 'Для этой основы пока нет статистики выбора.'));
-		if (compare && !ranked.length) output.append(node('p', 'Недостаточно данных, чтобы рекомендовать вариант.'));
-		for (const option of shown) output.append(choiceRow(option, compare && ranked[0] === option));
+		const options = selected.map(choicesOf);
+		const ranked = options.flat().filter(o => !o.low && o.win != null)
+			.sort((a, b) => b.win - a.win || b.picks - a.picks);
+		const best = ranked[0];
+		if (best) {
+			const half = best.half === 'trigger' ? 'условие' : 'эффект';
+			const index = selected.indexOf(best.card);
+			slots[index].parentElement.classList.add('hsa-pick');
+			advice.classList.add('hsa-recommended');
+			advice.append(node('strong', sides[index] + ' возьмите ' + half + ' карты «' + best.card.name + '»'));
+			const result = ability(best);
+			result.prepend(node('b', 'Стало — '));
+			advice.append(node('small', 'Было — ' + original), result);
+			const reason = ranked.length === 1 ? 'По остальным вариантам мало данных.' : 'Лучший результат среди вариантов с 10 и более выборами.';
+			advice.append(node('small', percent(best.win) + ' побед · Выборов ' + best.picks.toLocaleString('ru-RU') + '. ' + reason));
+		} else {
+			advice.append(node('strong', 'Пока мало данных для совета'), node('p', 'Сравните, как изменится способность в каждом случае.'));
+			details.open = true;
+		}
+		for (const [i, pair] of options.entries()) {
+			const section = node('section');
+			section.append(node('h3', sides[i] + ' · ' + selected[i].name));
+			for (const option of pair) {
+				const item = choice(option, false);
+				if (option === best) {
+					item.classList.add('hsa-winner');
+					item.prepend(node('strong', 'Рекомендуем'));
+				}
+				section.append(item);
+			}
+			groups.append(section);
+		}
+		groups.append(node('small', 'Выделена новая часть способности. Процент выбора показывает, как часто игроки брали эту часть, когда видели карту.'));
 	}
 
 	function updatePair() {
 		slots.forEach((slot, i) => {
 			const card = selected[i];
-			const label = i ? 'Второе существо' : 'Первое существо';
-			slot.replaceChildren();
-			if (card) {
-				const name = node('span', card.name);
-				name.append(node('small', 'Заменить'));
-				slot.append(portrait(card), name);
-			} else slot.append(node('span', label), node('small', 'Выбрать'));
+			const panel = el(i ? 'right' : 'left');
+			panel.replaceChildren();
+			if (card) panel.append(picture(card), node('span', card.name));
+			slot.textContent = card ? 'Сменить' : 'Выбрать карту';
+			slot.setAttribute('aria-label', slot.textContent + ' ' + sides[i].toLowerCase());
+			slot.parentElement.classList.remove('hsa-pick');
+			slot.parentElement.classList.toggle('hsa-empty', !card);
 		});
+		el('step').textContent = selected.every(Boolean) ? 'Что выбрать?' : 'Какие карты предложили по бокам?';
 		el('clear').hidden = !selected.some(Boolean);
-		results();
+		recommend();
+	}
+
+	function showBoard() {
+		const base = current();
+		el('choose').hidden = true;
+		el('board').hidden = false;
+		el('current').replaceChildren(picture(base), node('span', base.name));
+		el('overview').textContent = 'Все сочетания для «' + base.name + '»';
+		el('stats').textContent = 'Частота появления — ' + percent(base.offer) + ' · Доля побед — ' + percent(base.win);
+		el('all').open = el('alternatives').open = false;
+		limit = 6;
+		selected.fill(null);
+		updatePair();
+		el('step').focus({ preventScroll: true });
+		el('step').scrollIntoView({ block: 'start' });
 	}
 
 	function matches() {
@@ -148,28 +209,25 @@
 		const available = tree.donors.filter(card => matching(card) && normalize(card.name).includes(term));
 		available.sort((a, b) => a.name.localeCompare(b.name, 'ru'));
 		for (const card of available) {
-			const button = node('button');
-			button.type = 'button';
-			button.dataset.id = card.dbf;
+			const button = galleryCard(card);
 			button.disabled = selected[1 - editing] === card;
-			button.append(portrait(card), node('span', card.name));
-			if (button.disabled) button.append(node('small', 'Уже выбрано'));
+			if (button.disabled) button.append(node('small', 'Уже выбрана'));
 			button.onclick = () => {
 				selected[editing] = card;
 				picker.close();
 				updatePair();
 				if (!selected[1 - editing]) slots[1 - editing].focus();
-				else (el('advice').hidden ? el('results') : el('advice')).scrollIntoView({ block: 'nearest' });
+				else el('advice').scrollIntoView({ block: 'nearest' });
 			};
 			list.append(button);
 		}
-		if (!available.length) list.append(node('p', 'Ничего не найдено. Проверьте имя существа или выбранный класс.'));
+		if (!available.length) list.append(node('p', 'Ничего не найдено. Проверьте название или выбранный класс.'));
 		list.scrollTop = 0;
 	}
 
 	function openPicker(index) {
 		editing = index;
-		el('title').textContent = index ? 'Второе существо' : 'Первое существо';
+		el('title').textContent = 'Какая карта ' + sides[index].toLowerCase() + '?';
 		find.value = '';
 		matches();
 		picker.showModal();
@@ -187,40 +245,31 @@
 		});
 	}
 
-	function mode(pair) {
-		compare = pair;
-		el('best').setAttribute('aria-pressed', String(!pair));
-		el('pair').setAttribute('aria-pressed', String(pair));
-		el('offer').hidden = !pair;
-		el('hint').hidden = pair;
-		results();
+	function chooseBase() {
+		el('choose').hidden = false;
+		el('board').hidden = true;
+		search.value = '';
+		baseLimit = 6;
+		showBases();
 	}
 
 	function refresh() {
-		const source = current();
 		const age = Date.now() / 1000 - tree.time;
 		const date = new Date(tree.time * 1000).toLocaleDateString('ru-RU', {timeZone: 'Europe/Moscow'});
 		el('date').textContent = (tree.stale || age > 172800 ? 'Архивная выборка' : 'Данные') + ' на ' + date;
 		el('hero').hidden = !tree.dependent;
-		el('class').value = player;
-		el('current').replaceChildren(portrait(source), source.name);
-		el('stats').textContent = 'Винрейт основы ' + percent(source.win) + ' · Выпадает ' + percent(source.offer);
-		search.value = '';
-		limit = 6;
-		showBases();
+		el('class').value = '';
 		if (picker.open) picker.close();
-		selected.fill(null);
-		updatePair();
+		if (preview.open) preview.close();
+		chooseBase();
 		for (const list of root.querySelectorAll('[data-list]')) {
 			list.hidden = list.dataset.list !== tree.format;
 			for (const link of list.children) {
 				if (!list.hidden && link.dataset.card === tree.id) {
 					link.setAttribute('aria-current', 'page');
-					const art = link.querySelector('img').cloneNode();
-					art.loading = 'eager';
-					const name = node('span', link.querySelector('.hsa-name').textContent);
-					name.append(node('small', 'Карта с механикой «Собирает»'));
-					el('source').replaceChildren(art, name);
+					const name = link.querySelector('.hsa-name').textContent;
+					el('source-art').replaceChildren(picture({ id: tree.id, name }));
+					el('source').replaceChildren(node('small', 'Вы разыграли'), node('strong', name), node('span', tree.sourceText));
 				} else link.removeAttribute('aria-current');
 			}
 		}
@@ -233,21 +282,13 @@
 		}
 	}
 
-	function selectionUrl(format, card) {
-		const link = new URL(location.href);
-		link.searchParams.set('format', format);
-		link.searchParams.set('card', card);
-		return link;
-	}
-
-	async function load(format, card, base, hero, reason) {
+	async function load(format, card, base, back = false) {
 		pending?.abort();
 		const controller = new AbortController();
 		pending = controller;
 		const status = el('status');
 		status.textContent = 'Загрузка…';
 		el('tool').setAttribute('aria-busy', 'true');
-		preview.hidden = true;
 		try {
 			const url = root.dataset.url + [format, card, base].map(encodeURIComponent).join('/');
 			const response = await fetch(url, { signal: controller.signal, credentials: 'omit' });
@@ -256,30 +297,30 @@
 			if (pending !== controller || controller.signal.aborted) return;
 			if (next.id !== card || next.format !== format || (base !== 'top' && next.base !== base)) throw new Error();
 			tree = next;
-			player = next.dependent ? hero : '';
-			refresh();
-			if (reason === 'link') {
-				history.pushState({ format, card }, '', selectionUrl(format, card));
-				if (catalog.open) {
-					catalog.open = false;
-					catalog.querySelector('summary').focus();
-				}
-			}
-			if (reason === 'base') {
-				const active = narrow.matches ? el('current') : root.querySelector('.hsa-base[aria-pressed=true]');
-				active?.focus({ preventScroll: true });
-				active?.scrollIntoView({ block: narrow.matches ? 'start' : 'nearest' });
-				preview.hidden = true;
-			}
 			status.textContent = '';
+			if (base !== 'top') {
+				showBoard();
+				return;
+			}
+			refresh();
+			if (!back) {
+				const link = new URL(location.href);
+				link.searchParams.set('format', format);
+				link.searchParams.set('card', card);
+				history.pushState({ format, card }, '', link);
+			}
+			if (catalog.open) {
+				catalog.open = false;
+				catalog.querySelector('summary').focus();
+			}
 		} catch (error) {
 			if (pending !== controller || controller.signal.aborted) return;
-			el('class').value = player;
 			status.textContent = 'Не удалось загрузить варианты. ';
 			const retry = node('button', 'Повторить');
 			retry.type = 'button';
-			retry.onclick = () => load(format, card, base, hero, reason);
+			retry.onclick = () => load(format, card, base, back);
 			status.append(retry);
+			status.scrollIntoView({ block: 'nearest' });
 		} finally {
 			if (pending === controller) el('tool').removeAttribute('aria-busy');
 		}
@@ -290,37 +331,36 @@
 		if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
 		event.preventDefault();
 		const params = new URL(link.href).searchParams;
-		load(params.get('format'), params.get('card'), 'top', '', 'link');
+		load(params.get('format'), params.get('card'), 'top');
 	});
 	history.replaceState({ format: tree.format, card: tree.id }, '', location.href);
 	window.addEventListener('popstate', event => {
-		if (event.state?.card) load(event.state.format, event.state.card, 'top', '', 'back');
+		if (event.state?.card) load(event.state.format, event.state.card, 'top', true);
 	});
-	el('class').addEventListener('change', event => {
-		const hero = event.target.value;
-		const base = tree.bases.find(card => !hero || card.class === hero || card.class === 'NEUTRAL');
-		if (!base) {
-			el('class').value = player;
-			el('status').textContent = 'Для этого класса нет основ.';
-		} else if (hero && current().class !== 'NEUTRAL' && current().class !== hero) {
-			load(tree.format, tree.id, base.dbf, hero, 'class');
-		} else {
-			pending?.abort();
-			el('status').textContent = '';
-			player = hero;
-			refresh();
-		}
-	});
-	search.addEventListener('input', showBases);
-	el('best').onclick = () => mode(false);
-	el('pair').onclick = () => mode(true);
+	function filterBases() {
+		pending?.abort();
+		el('status').textContent = '';
+		baseLimit = 6;
+		showBases();
+	}
+	el('class').addEventListener('change', filterBases);
+	search.addEventListener('input', filterBases);
+	el('change').onclick = () => { chooseBase(); search.focus(); };
+	el('next').onclick = () => {
+		const index = baseLimit;
+		baseLimit += 12;
+		showBases();
+		el('bases').children[index]?.focus();
+	};
 	el('order').addEventListener('change', () => { limit = 6; results(); });
+	el('all').addEventListener('toggle', () => { if (el('all').open) results(); });
 	catalog.addEventListener('toggle', () => {
 		catalog.querySelector('.hsa-change').textContent = catalog.open ? 'Свернуть' : 'Сменить карту';
 	});
 	el('more').onclick = () => { limit += 10; results(); };
 	slots.forEach((slot, i) => { slot.onclick = () => openPicker(i); });
 	el('close').onclick = () => picker.close();
+	el('dismiss').onclick = () => preview.close();
 	picker.addEventListener('keydown', event => {
 		if (event.key === 'Escape') {
 			event.preventDefault();
@@ -329,6 +369,7 @@
 	});
 	el('clear').onclick = () => {
 		selected.fill(null);
+		el('alternatives').open = false;
 		updatePair();
 		slots[0].focus();
 	};
@@ -336,41 +377,17 @@
 	quickPick(find, el('matches'));
 	quickPick(search, el('bases'));
 
-	function showPreview(target) {
-		const box = target.getBoundingClientRect();
-		const width = Math.min(220, innerWidth - 24);
-		preview.src = 'https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/' + (target.dataset.art || target.dataset.card) + '.png';
-		preview.style.left = Math.max(12, Math.min(innerWidth - width - 12, box.right + 8)) + 'px';
-		preview.style.top = Math.max(8, Math.min(innerHeight - 332, box.top - 120)) + 'px';
-		preview.hidden = false;
-	}
-	for (const type of ['mouseover', 'focusin', 'click']) {
-		root.addEventListener(type, event => {
-			const target = event.target.closest('[data-card], [data-art]');
-			if (type === 'click') {
-				if (target?.classList.contains('hsa-zoom')) showPreview(target);
-				else preview.hidden = true;
-			} else if (target && !narrow.matches) showPreview(target);
-		});
-	}
-	const hidePreview = () => { preview.hidden = true; };
-	root.addEventListener('mouseout', hidePreview);
-	root.addEventListener('focusout', hidePreview);
-	window.addEventListener('scroll', hidePreview, true);
-	document.addEventListener('keydown', event => { if (event.key === 'Escape') hidePreview(); });
-	preview.addEventListener('error', hidePreview);
-	const missingArt = img => {
-		if (img.tagName !== 'IMG' || img === preview) return;
-		if (!img.dataset.crest) {
-			img.classList.add('hsa-missing');
-			return;
-		}
-		img.src = root.dataset.crests + img.dataset.crest + '.webp';
-		delete img.dataset.crest;
+	// Keep the card name and ability readable even with third-party images blocked.
+	const missingArt = image => {
+		if (image.tagName !== 'IMG') return;
+		const button = image.closest('.hsa-zoom');
+		if (button) button.hidden = true;
+		else if (image.parentElement === el('full')) image.replaceWith(node('p', 'Изображение недоступно.'));
+		else image.hidden = true;
 	};
 	root.addEventListener('error', event => missingArt(event.target), true);
-	for (const img of root.querySelectorAll('img[src]')) {
-		if (img.complete && !img.naturalWidth) missingArt(img);
+	for (const image of root.querySelectorAll('img[src]')) {
+		if (image.complete && !image.naturalWidth) missingArt(image);
 	}
 	refresh();
 	el('initial').remove();
