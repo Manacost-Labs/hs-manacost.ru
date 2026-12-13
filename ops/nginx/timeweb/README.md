@@ -17,7 +17,12 @@ a warm Moscow page cache. No site keys go to Timeweb.
 2. On Timeweb install Debian nginx and libnginx-mod-stream with package
    startup inhibited. Disable only a pristine package default site. Use
    a dedicated system account `hs-tw-link` with nologin and a root-owned
-   home and authorized_keys. Restrict its sole public key to the origin
+   home and authorized_keys. First install loopback.service as
+   manacost-timeweb-loopback.service and enable it now. Check the OUTPUT
+   rule and confirm an unprivileged process other than www-data cannot
+   connect to either forward once the link is up. Only nginx workers on
+   the dedicated host may use them. The relay uses the unprivileged
+   Timeweb address for origin identity, never the trusted probe IP. Restrict its sole public key to the origin
    address with restrict,port-forwarding and permitlisten for the two
    numeric loopback endpoints in ssh.conf. Validate the ssh.conf drop-in
    with sshd -t and sshd -T, compare effective admin settings before reload
@@ -53,4 +58,8 @@ rules, monitoring, real client attribution, cache policy and cutover are
 separately approved and tested. If any gate fails, disable and stop only
 the new nginx on Timeweb and the two manacost-timeweb units on the origin.
 Revoke only the dedicated forwarding key. Restore the previous SSH drop-in
-state after checking sshd -t and leave all existing edges and DNS untouched.
+state, check sshd -t, reload SSH and verify a fresh admin login before
+closing the existing session. After both loopback listeners have closed,
+disable the loopback unit and remove its exact tagged OUTPUT rule using
+iptables -D with the same match arguments. Never flush the chain. Leave
+all existing edges and DNS untouched.

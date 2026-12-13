@@ -49,3 +49,32 @@ class StandbyTest(unittest.TestCase):
         self.assertEqual(re.findall(r"proxy_pass (\S+);", relay), ["https://151.80.21.140:443"])
         self.assertEqual(set(re.findall(r"\bserver_name (\S+);", relay)),
                          {"hs-manacost.ru", "hs-manacost.com"})
+
+    def test_only_nginx_can_connect_to_local_forwards(self):
+        unit = (CONF / "loopback.service").read_text()
+        self.assertIn("Before=ssh.service nginx.service", unit)
+        self.assertIn("-o lo -d 127.0.0.1", unit)
+        self.assertIn("--dports 18080,18443", unit)
+        self.assertIn("-m owner ! --uid-owner www-data", unit)
+        self.assertIn("-j REJECT", unit)
+
+    def test_public_read_allowlist(self):
+        relay = (CONF / "relay.conf").read_text()
+        self.assertIn("if ($public_read = 0) { return 403; }", relay)
+        policy = relay.split("map $request_uri $public_read {", 1)[1].split("\n    }", 1)[0]
+        self.assertIn("default 0;", policy)
+        rules = re.findall(r'^\s+"~([^"]+)" 1;', policy, re.M)
+
+        def allowed(path):
+            return any(re.search(rule, path) for rule in rules)
+
+        for path in ("/", "/pwa-icons/icon-512.png", "/wp-content",
+                     "/wp-content/uploads/2026/07/728x90.jpg", "/__manacost_header_check_missing__/",
+                     "/wp-content/plugins/plugin/reader.min.js?ver=1.2", "/an-ordinary-article/"):
+            self.assertTrue(allowed(path), path)
+        for path in ("/fpm-status-hs-manacost", "/fpm-ping-hs-manacost", "/views/hit",
+                     "/mca/script.js", "/mcv/script.js", "/wp-admin/", "/wp-json/",
+                     "/wp-login.php", "/?preview=1", "/_edge_lb_health", "/wp-cron.php",
+                     "/wp-content/../views/hit", "/wp-content/%2e%2e/fpm-status-hs-manacost",
+                     "/wp-content/plugins/config.php", "/uploads/data.zip", "/.env"):
+            self.assertFalse(allowed(path), path)
