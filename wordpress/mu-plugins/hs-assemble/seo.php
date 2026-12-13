@@ -13,9 +13,18 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Assemble_Seo {
 
-	private const TITLE       = 'Сборка в Hearthstone — карты, эффекты и винрейт | Манакост';
-	private const DESCRIPTION = 'Какую способность выбрать при сборке в Hearthstone? Укажите карту и существо в центре, чтобы сравнить эффекты и винрейт в Стандарте и Вольном по данным HSReplay.';
-	private const CANONICAL   = 'https://hs-manacost.ru' . HS_Assemble_Page::PATH;
+	private const TITLE       = 'Сборка в Hearthstone — какую способность выбрать | Манакост';
+	private const DESCRIPTION = 'Выберите карту с механикой «Собирает» и существо в центре. Сравните условия, эффекты, частоту выбора и винрейт в Стандартном и Вольном форматах Hearthstone.';
+	private const SITE        = 'https://hs-manacost.ru';
+	private const CANONICAL   = self::SITE . HS_Assemble_Page::PATH;
+	private const IMAGE       = self::SITE . '/wp-content/mu-plugins/' . HS_Assemble_Render::BANNER . '1400.webp';
+
+	/** Relative paths keep the visible trail on the current host and the schema on the canonical host. */
+	public const TRAIL = array(
+		'/'                       => 'Главная',
+		'/hearthstone-top-decks/' => 'Колоды',
+		HS_Assemble_Page::PATH    => 'Сборка',
+	);
 
 	/**
 	 * Whether head_start() opened a buffer.
@@ -100,7 +109,7 @@ final class HS_Assemble_Seo {
 	}
 
 	/**
-	 * IndexPilot describes a virtual page with the home page's address: the page node gets this page's.
+	 * Enrich the page node in place. IndexPilot can resolve this virtual route as the home page.
 	 *
 	 * @param mixed $graph   IndexPilot schema graph.
 	 * @param mixed $context IndexPilot page context (unused: the route decides).
@@ -110,15 +119,84 @@ final class HS_Assemble_Seo {
 		if ( ! HS_Assemble_Page::current() || ! is_object( $graph ) || ! method_exists( $graph, 'nodes' ) || ! method_exists( $graph, 'add' ) ) {
 			return;
 		}
-		$home = home_url( '/' );
+		$urls = array( home_url( '/' ), HS_Assemble_Page::url(), self::CANONICAL );
+		$page = null;
 		foreach ( (array) $graph->nodes() as $node ) {
-			if ( is_array( $node ) && ( $node['url'] ?? '' ) === $home && str_ends_with( (string) ( $node['@id'] ?? '' ), '#webpage' ) ) {
-				$node['url']         = self::CANONICAL;
-				$node['name']        = self::TITLE;
-				$node['description'] = self::DESCRIPTION;
-				$graph->add( $node );
+			if ( is_array( $node ) && in_array( $node['url'] ?? '', $urls, true ) && str_ends_with( (string) ( $node['@id'] ?? '' ), '#webpage' ) ) {
+				$page = $node;
+				break;
 			}
 		}
+
+		// A virtual route may have only a site node. Keep existing page IDs so other references still resolve.
+		if ( self::indexable() ) {
+			$page ??= array( '@id' => self::CANONICAL . '#webpage' );
+			$graph->add( self::breadcrumbs() );
+			$graph->add( self::card_list() );
+			$graph->add(
+				array(
+					'@id'    => self::CANONICAL . '#primaryimage',
+					'@type'  => 'ImageObject',
+					'url'    => self::IMAGE,
+					'width'  => 1400,
+					'height' => 467,
+				)
+			);
+			$page['@type']              = 'CollectionPage';
+			$page['breadcrumb']         = array( '@id' => self::CANONICAL . '#breadcrumb' );
+			$page['primaryImageOfPage'] = array( '@id' => self::CANONICAL . '#primaryimage' );
+			$page['mainEntity']         = array( '@id' => self::CANONICAL . '#cards' );
+		}
+		if ( null !== $page ) {
+			$page['url']         = self::CANONICAL;
+			$page['name']        = self::TITLE;
+			$page['description'] = self::DESCRIPTION;
+			$graph->add( $page );
+		}
+	}
+
+	/**
+	 * Visible heading trail in reading order.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function breadcrumbs(): array {
+		$items = array();
+		foreach ( self::TRAIL as $path => $name ) {
+			$items[] = array(
+				'@type'    => 'ListItem',
+				'position' => count( $items ) + 1,
+				'name'     => $name,
+				'item'     => self::SITE . $path,
+			);
+		}
+		return array(
+			'@id'             => self::CANONICAL . '#breadcrumb',
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => $items,
+		);
+	}
+
+	/**
+	 * Index only the visible default catalogue, without links to noindex selections.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function card_list(): array {
+		$items = array();
+		foreach ( HS_Assemble_Render::cards( 'standard' ) as $card ) {
+			$items[] = array(
+				'@type'    => 'ListItem',
+				'position' => count( $items ) + 1,
+				'name'     => $card['name'],
+			);
+		}
+		return array(
+			'@id'             => self::CANONICAL . '#cards',
+			'@type'           => 'ItemList',
+			'numberOfItems'   => count( $items ),
+			'itemListElement' => $items,
+		);
 	}
 
 	/**
@@ -215,7 +293,7 @@ final class HS_Assemble_Seo {
 		}
 		$tags['og:url']              = self::CANONICAL;
 		$tags['og:type']             = 'website';
-		$tags['og:image']            = 'https://hs-manacost.ru/wp-content/mu-plugins/' . HS_Assemble_Render::BANNER . '1400.webp';
+		$tags['og:image']            = self::IMAGE;
 		$tags['og:image:secure_url'] = $tags['og:image'];
 		$tags['og:image:width']      = '1400';
 		$tags['og:image:height']     = '467';

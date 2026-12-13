@@ -43,18 +43,17 @@ final class HS_Assemble_Render {
 	 * @param string $format Game format.
 	 * @return array<string, array<string, mixed>>
 	 */
-	private static function cards( string $format ): array {
+	public static function cards( string $format ): array {
 		return array_filter( HS_Assemble_Sync::catalog( $format ), static fn( array $card ): bool => $card['count'] > 0 );
 	}
 
 	/** Reuse the section banner and breadcrumbs of the other statistics tools. */
 	private static function heading(): string {
-		$trail = array(
-			array( 'Главная', home_url( '/' ) ),
-			array( 'Колоды', home_url( '/hearthstone-top-decks/' ) ),
-			array( 'Сборка', HS_Assemble_Page::url() ),
-		);
-		$art   = plugin_dir_url( dirname( __DIR__ ) . '/hs-assemble.php' ) . self::BANNER;
+		$trail = array();
+		foreach ( HS_Assemble_Seo::TRAIL as $path => $name ) {
+			$trail[] = array( $name, home_url( $path ) );
+		}
+		$art = plugin_dir_url( dirname( __DIR__ ) . '/hs-assemble.php' ) . self::BANNER;
 		return HS_Category_Archive_View::tier_list_head(
 			'Сборка в Hearthstone',
 			$trail,
@@ -62,7 +61,7 @@ final class HS_Assemble_Render {
 				700  => $art . '700.webp',
 				1400 => $art . '1400.webp',
 			),
-			array( 'Статистика за 7 дней', 'HSReplay' ),
+			array(),
 			233
 		);
 	}
@@ -115,7 +114,7 @@ final class HS_Assemble_Render {
 			. '<button type="button" id="hsa-back" hidden></button><small id="hsa-date">' . esc_html( $date ) . '</small></div>'
 			. '<section id="hsa-catalog"><h2>Выберите карту с механикой «Собирает»</h2>' . $lists
 			. '<details><summary>Как выбрать способность при сборке?</summary>'
-			. '<p>Найдите карту с механикой «Собирает», затем выберите существо в центре. От боковой карты можно взять условие или эффект. Золотом выделена часть, которая изменится.</p>'
+			. '<p>Выберите существо в центре. От одной из боковых карт можно взять условие или эффект. Условие определяет, когда сработает способность, а эффект — что произойдёт. Золотом выделена новая часть.</p>'
 			. '<p>«Выбор» показывает, как часто игроки брали вариант, а «Винрейт» — долю побед с ним. Если рядом стоит «Мало данных», даже высокий винрейт может быть случайностью.</p></details></section>';
 	}
 
