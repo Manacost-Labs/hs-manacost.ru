@@ -312,6 +312,10 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 	list-style: none;
 }
 
+#hs-arena-class-tiers .hs-act-h2 + .hs-act-tiers {
+	margin-top: 14px;
+}
+
 /* Tier colours and emblems of the site's Battlegrounds tier lists (/battleground/timewarp/). */
 #hs-arena-class-tiers .hs-act-tier {
 	--act-tier: #3a86d8;
