@@ -25,6 +25,15 @@ function hs_reader_user_route_register(): void {
 	add_filter( 'wp_robots', 'hs_reader_user_route_robots', 100 );
 	add_filter( 'document_title_parts', 'hs_reader_user_route_title', 100 );
 	add_filter( 'body_class', 'hs_reader_user_route_body_class' );
+	// SEO plugins resolve the virtual page as the home page: point title,
+	// description and canonical (and IndexPilot's og:url) at the profile itself.
+	add_filter( 'indexpilot_title', 'hs_reader_user_route_seo_title', 20 );
+	add_filter( 'indexpilot_description', 'hs_reader_user_route_seo_description', 20 );
+	add_filter( 'indexpilot_canonical', 'hs_reader_user_route_canonical', 20 );
+	add_filter( 'aioseo_title', 'hs_reader_user_route_seo_title', 1000 );
+	add_filter( 'aioseo_description', 'hs_reader_user_route_seo_description', 1000 );
+	// Before the mirror filter (1000), which maps the mirror host back to the primary one.
+	add_filter( 'aioseo_canonical_url', 'hs_reader_user_route_canonical', 20 );
 }
 
 /** Request path without the query string. */
@@ -160,6 +169,37 @@ function hs_reader_user_route_title( array $parts ): array {
 		$parts['title'] = 'Профиль читателя';
 	}
 	return $parts;
+}
+
+/**
+ * Full title for SEO plugins that replace the document title.
+ *
+ * @param mixed $title Resolved title.
+ * @return mixed
+ */
+function hs_reader_user_route_seo_title( $title ) {
+	return hs_reader_user_route_number() > 0 ? 'Профиль читателя — ' . get_bloginfo( 'name' ) : $title;
+}
+
+/**
+ * Description instead of the home page one.
+ *
+ * @param mixed $description Resolved description.
+ * @return mixed
+ */
+function hs_reader_user_route_seo_description( $description ) {
+	return hs_reader_user_route_number() > 0 ? 'Публичный профиль читателя Манакоста: аватар, любимый класс, ссылки и комментарии.' : $description;
+}
+
+/**
+ * Self-referencing canonical instead of the home page.
+ *
+ * @param mixed $canonical Resolved canonical.
+ * @return mixed
+ */
+function hs_reader_user_route_canonical( $canonical ) {
+	$number = hs_reader_user_route_number();
+	return $number > 0 ? home_url( '/user/' . $number . '/' ) : $canonical;
 }
 
 /**

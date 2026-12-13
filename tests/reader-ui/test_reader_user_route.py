@@ -16,6 +16,8 @@ function add_filter($hook, $callback, $priority = 10, $args = 1) { $GLOBALS['hoo
 function add_action($hook, $callback, $priority = 10, $args = 1) { $GLOBALS['hooks'][] = [$hook, $callback, $priority]; }
 function wp_unslash($value) { return $value; }
 function wp_parse_url($url, $part) { return parse_url($url, $part); }
+function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
+function get_bloginfo($key) { return 'Манакост Hearthstone'; }
 class WP_Query {
     public $vars = [];
     public $is_404 = true;
@@ -35,9 +37,11 @@ foreach ($cases as $path) {
 global $wp_query;
 $wp_query = new WP_Query();
 $out['robots']['other'] = hs_reader_user_route_robots(['index' => true]);
+$out['seo']['other'] = [hs_reader_user_route_canonical('https://hs-manacost.ru/a/'), hs_reader_user_route_seo_title('A'), hs_reader_user_route_seo_description('D')];
 $wp_query->vars = [HS_READER_USER_QUERY_VAR => 12];
 $out['robots']['profile'] = hs_reader_user_route_robots(['index' => true, 'max-image-preview' => 'large']);
 $out['title'] = hs_reader_user_route_title(['title' => 'Главная', 'site' => 'Манакост']);
+$out['seo']['profile'] = [hs_reader_user_route_canonical('https://hs-manacost.ru/'), hs_reader_user_route_seo_title('Главная'), hs_reader_user_route_seo_description('D')];
 $out['handled'] = hs_reader_user_route_pre_404(false, $wp_query);
 echo json_encode($out, JSON_UNESCAPED_UNICODE);
 '''
@@ -72,6 +76,18 @@ class ReaderUserRouteTests(unittest.TestCase):
         self.assertEqual(result['robots']['other'], {'index': True})
         self.assertEqual(result['robots']['profile'], {'noindex': True, 'follow': True})
         self.assertEqual(result['title']['title'], 'Профиль читателя')
+
+    def test_seo_plugins_point_the_profile_at_itself_not_the_home_page(self):
+        result = self.run_fixture([])
+        for hook in ('indexpilot_title', 'indexpilot_description', 'indexpilot_canonical', 'aioseo_title', 'aioseo_description'):
+            self.assertIn(hook, result['hooks'])
+        # The AIOSEO mirror filter at 1000 must still see our canonical.
+        self.assertLess(result['hooks']['aioseo_canonical_url'], 1000)
+        self.assertEqual(result['seo']['other'], ['https://hs-manacost.ru/a/', 'A', 'D'])
+        canonical, title, description = result['seo']['profile']
+        self.assertEqual(canonical, 'https://hs-manacost.ru/user/12/')
+        self.assertEqual(title, 'Профиль читателя — Манакост Hearthstone')
+        self.assertNotEqual(description, 'D')
 
     def test_hero_portraits_ship_identically_to_the_service_and_the_picker(self):
         service = ROOT / 'services/reader/avatar-presets'
