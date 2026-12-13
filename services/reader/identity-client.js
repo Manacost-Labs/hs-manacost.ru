@@ -108,9 +108,10 @@ export function createIdentityClient(options, transport = fetch) {
       && options.deployment === 'staging' && options.origin === 'https://test.hs-manacost.ru'
       && options.issuer === 'https://hearthpulse.net/identity' && options.clientId === 'manacost-reader-staging'
       ? 'https://hearthpulse.net/?login' : null,
-    authorizationUrl({ state, nonce, codeChallenge }) {
+    authorizationUrl({ state, nonce, codeChallenge }, method) {
       return oidc.buildAuthorizationUrl(config(), { redirect_uri: `${origin}/reader-auth/callback`,
         scope: persistentLogin ? 'openid profile offline_access' : 'openid profile', response_type: 'code', prompt: 'login consent', state, nonce,
+        ...(method ? { login_hint: 'manacost:' + method } : {}),
         code_challenge: codeChallenge, code_challenge_method: 'S256' });
     },
     async exchange(url, attempt, signal) {

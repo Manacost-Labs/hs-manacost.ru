@@ -75,6 +75,14 @@ const server = createServer((request, response) => {
     else send();
     return;
   }
+  if (/^\/wp-content\/mu-plugins\/hs-manacost-reader\/art\/(telegram|google|discord|yandex)\.svg$/.test(request.url)) {
+    response.writeHead(200, { 'Content-Type': 'image/svg+xml' });
+    return response.end(readFileSync(plugin + 'art/' + request.url.split('/').at(-1)));
+  }
+  if (request.url === '/wp-content/mu-plugins/hs-expansions/art/the-witchwood.webp') {
+    response.writeHead(200, { 'Content-Type': 'image/webp' });
+    return response.end(readFileSync(plugin + '../hs-expansions/art/the-witchwood.webp'));
+  }
   if (!['/', '/?login=failed'].includes(request.url)) { response.writeHead(404); response.end(); return; }
   response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
   // The account shell owns the only page title, just as the dedicated template does.
@@ -257,7 +265,7 @@ try {
     'account controller must not wait for unrelated deferred footer scripts');
   parserDelay = 0; footerDelay = 0;
 
-  for (const width of [320, 390, 560, 768, 1024, 1440]) {
+  for (const width of [320, 360, 390, 560, 768, 900, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     profileEditorDelay = 700;
     const callsBeforeNavigation = meCalls;
@@ -274,23 +282,46 @@ try {
     profileEditorDelay = 0;
     await assertFits();
     await assertThemeOuterAlignment(width);
+    const methods = page.locator('[data-reader-guest] a');
+    assert.equal(await methods.count(), 5);
+    assert.ok(await methods.evaluateAll(buttons => buttons.every(button => {
+      const rect = button.getBoundingClientRect();
+      return rect.width >= 44 && rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth;
+    })), 'guest controls must fit and keep their touch targets');
     if ([390, 1440].includes(width)) await capture(`guest-${width}`);
   }
   await capture('guest');
-  assert.equal(await page.getByRole('heading', { name: 'Сохраняйте гайды и обсуждайте колоды', level: 2 }).isVisible(), true, 'guests see what the cabinet offers');
-  assert.equal(await page.locator('.mc-reader__benefit:visible').count(), 4, 'guests see every profile benefit');
-  assert.equal(await page.locator('.mc-reader__gate img').evaluateAll(images => images.length === 5 && images.every(image => image.complete && image.naturalWidth > 0 && image.alt === '')), true,
-    'decorative gold art loads and stays out of the accessible name');
-  assert.equal(await page.evaluate(() => {
-    const top = selector => document.querySelector(selector).getBoundingClientRect().top;
-    return top('.mc-reader__guest-hero') < top('.mc-reader__actions') && top('.mc-reader__actions') < top('.mc-reader__benefits');
-  }), true, 'the login action sits between the invitation and the benefits');
+  assert.match(await page.locator('.mc-reader').evaluate(el => getComputedStyle(el).backgroundImage), /the-witchwood/);
+  // A 1440 × 900 display at 200% zoom exposes a 720 × 450 CSS viewport.
+  const metrics = await page.context().newCDPSession(page);
+  await metrics.send('Emulation.setDeviceMetricsOverride', { width: 720, height: 450, deviceScaleFactor: 2, mobile: false });
+  await page.waitForFunction(() => innerWidth === 720 && devicePixelRatio === 2);
+  await assertFits();
+  assert.equal(await page.locator('[data-reader-guest] a:visible').count(), 5);
+  await metrics.send('Emulation.clearDeviceMetricsOverride');
+  await metrics.detach();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const gate = page.locator('[data-reader-guest]');
+  assert.ok(await gate.getByRole('heading', { name: 'Регистрация', level: 2 }).isVisible());
+  assert.equal(await gate.locator('input').count(), 0, 'WordPress must not collect identity credentials');
+  assert.equal(await gate.locator('img').evaluateAll(images => images.length === 4 &&
+    images.every(img => img.complete && img.naturalWidth && !img.alt && new URL(img.src).origin === location.origin)), true);
+  const loginPath = '/reader-auth/start?returnTo=%2Faccount%2F';
+  const signIn = page.getByRole('link', {name:'Войти через HearthPulse', exact:true});
+  assert.equal(await signIn.getAttribute('href'), loginPath);
+  for (const [id, name] of Object.entries({ telegram: 'Telegram', google: 'Google', discord: 'Discord', yandex: 'Яндекс ID', register: 'Регистрация по почте' })) {
+    const method = gate.getByRole('link', { name, exact: true });
+    assert.equal(await method.getAttribute('href'), loginPath + '&method=' + id);
+    assert.equal(await method.getAttribute('rel'), 'nofollow');
+    await method.focus();
+    assert.equal(await method.evaluate(el => el === document.activeElement && getComputedStyle(el).outlineStyle !== 'none'), true);
+  }
   await page.goto(`${origin}/?login=failed`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('[data-reader-status]').textContent !== 'Проверяем вход…');
   assert.match(await status.textContent(), /Не получилось завершить вход через HearthPulse/);
   assert.equal(new URL(page.url()).search, '', 'the failure marker is removed so a reload shows the normal prompt');
   await ready();
-  assert.equal(await status.textContent(), 'После входа вы сразу вернётесь в кабинет.');
+  assert.equal(await status.textContent(), 'Один аккаунт для Manacost и HearthPulse');
   assert.equal(await page.getByRole('heading', { name: 'Личный кабинет', level: 1 }).count(), 1);
   assert.equal(await page.getByText('Профиль Манакоста', { exact: true }).count(), 0);
   assert.equal(await page.getByRole('heading', { name: 'Сохранённые статьи', level: 2 }).count(), 0, 'unavailable future navigation must not be rendered');
@@ -309,7 +340,7 @@ try {
   const luminance = rgb => rgb.match(/[\d.]+/g).slice(0, 3).map(Number)
     .map(value => value / 255).map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
     .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
-  for (const selector of ['.mc-reader__intro', '.mc-reader__status', '.mc-reader__note', '.mc-reader__availability', '.mc-reader__empty', '.mc-reader__button--primary']) {
+  for (const selector of ['.mc-reader__back', '.mc-reader__email', '.mc-reader__login', '.mc-reader__methods a', '.mc-reader__status', '.mc-reader__note', '.mc-reader__availability', '.mc-reader__empty', '.mc-reader__button--primary']) {
     const visible = page.locator(`${selector}:visible`);
     if (!await visible.count()) continue;
     const colors = await visible.first().evaluate(element => {
