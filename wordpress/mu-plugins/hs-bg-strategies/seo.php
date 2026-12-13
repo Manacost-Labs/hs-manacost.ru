@@ -21,6 +21,17 @@ final class HS_BG_Strategies_SEO {
 	}
 
 	/**
+	 * Use the publication month of the default tier list, even if an import fails.
+	 *
+	 * @param array<string|int, int> $dates Validated provider timestamps.
+	 */
+	public static function listing_title( array $dates ): string {
+		$months = array( 'январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь' );
+		$date   = isset( $dates['hs'] ) ? $months[ (int) wp_date( 'n', $dates['hs'] ) - 1 ] . ' ' . wp_date( 'Y', $dates['hs'] ) : 'декабрь 2026';
+		return 'Сборки Полей сражений Hearthstone — тир-лист, ' . $date;
+	}
+
+	/**
 	 * Append one sitemap directive without touching the crawl policy.
 	 *
 	 * @param string $output Robots file.

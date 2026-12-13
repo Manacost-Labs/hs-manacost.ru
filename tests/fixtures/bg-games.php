@@ -609,6 +609,7 @@ check(($feed_graph->nodes['https://hs-manacost.ru/battleground/games/#builds']['
 $feed_meta = HS_BG_Games_Render::page(array_slice($murlocs, 0, 3), 1, 1, 1796480000, $murlocs, ['hero' => '', 'type' => '', 'rating' => 0], 4);
 check(str_contains($feed_meta, '<h2 class="hs-bgg-section__title">Сборки патча 37.2 по финальным столам</h2>') && str_contains($feed_meta, 'Чаще всего встречаются сборки через Мурлоков (75%), Пиратов (25%).'), 'Feed builds section names the leading builds');
 check(str_contains($feed_meta, '<th scope="row"><a href="https://hs-manacost.ru/battleground/games/?type=murloc">Мурлоки</a></th><td>75%</td>') && str_contains($feed_meta, '<th scope="row">Пираты</th><td>25%</td>'), 'Builds with a page link to it; thin builds do not');
+check(substr_count($feed_meta, 'href="https://hs-manacost.ru/battleground/strategies/"') === 1, 'Link from final boards to the current tier list');
 check(str_contains($feed_meta, '<a href="https://hs-manacost.ru/category/gajdy-po-strategijam-polej-srazhenij/">гайды по стратегиям</a>') && str_contains($feed_meta, '<a href="https://hs-manacost.ru/category/gajdy-geroi-polej-srazhenij/">гайды по героям</a>'), 'The section links the strategy and hero guides');
 check(!str_contains(HS_BG_Games_Render::page(array_slice($murlocs, 0, 3), 2, 2, 1796480000, $murlocs, ['hero' => '', 'type' => '', 'rating' => 0], 4), 'id="meta"'), 'Deeper pages have no builds section');
 

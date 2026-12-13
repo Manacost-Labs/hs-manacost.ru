@@ -110,9 +110,10 @@ final class HS_BG_Strategies {
 		if ( ! $wp_query instanceof WP_Query || ! self::matches( $wp_query ) ) {
 			return;
 		}
-		$row         = self::catalog()['rows'][ self::$slug ] ?? null;
-		$title       = $row ? $row['title'] . ' — сборка и тактика | Поля сражений' : 'Поля сражений Hearthstone — сборки и тир-лист меты | Манакост';
-		$description = $row ? $row['desc'] . ' Ключевые карты, примеры столов и план игры для сборки «' . $row['title'] . '».' : 'Сравните сборки Полей сражений по данным HSReplay и Firestone. Узнайте, когда менять стратегию, какие карты покупать и как собрать финальный стол.';
+		$data        = self::catalog();
+		$row         = $data['rows'][ self::$slug ] ?? null;
+		$title       = $row ? $row['title'] . ' — сборка и тактика | Поля сражений' : HS_BG_Strategies_SEO::listing_title( $data['dates'] ?? array() );
+		$description = $row ? $row['desc'] . ' Ключевые карты, примеры столов и план игры для сборки «' . $row['title'] . '».' : 'Мета Полей сражений по данным HSReplay и Firestone. Сравните сборки по среднему месту и числу партий, посмотрите ключевые карты и примеры финальных столов.';
 		foreach ( array( 'pre_get_document_title', 'wp_title', 'indexpilot_title', 'aioseo_title' ) as $hook ) {
 			add_filter( $hook, static fn() => $title, 100000 );
 		}
