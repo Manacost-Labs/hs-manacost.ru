@@ -4199,7 +4199,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header/class-render.php",
-        "line": 440
+        "line": 441
       },
       {
         "name": "td_011",

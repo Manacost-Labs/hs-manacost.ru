@@ -158,6 +158,8 @@ check(await page.evaluate(() => document.activeElement.getAttribute('data-hs-ope
 await page.keyboard.press('Escape');
 check(await page.locator('#hs-hdr-panel').isHidden() && await page.evaluate(() => document.activeElement.classList.contains('hs-hdr__menu')), 'Esc closes the panel, focus on «Меню»');
 await page.click('.hs-hdr__menu');
+await page.keyboard.press('Shift+Tab');
+check(await page.locator('#hs-hdr-panel').isVisible() && await page.evaluate(() => !!document.activeElement.closest('#hs-hdr .hs-hdr__bar')), 'Shift+Tab from the first item goes back to the bar, the panel stays open');
 await page.locator('#hs-hdr-panel [data-hs-level="root"] .hs-hdr__pfoot a').last().focus();
 await page.keyboard.press('Tab');
 check(await page.locator('#hs-hdr-panel').isHidden(), 'Tab past the end of the panel closes it');
@@ -175,8 +177,9 @@ await page.evaluate(() => {
 });
 await page.click('.hs-hdr__menu');
 const before = page.url();
-check(await page.evaluate(() => [[200, 820], [200, 760]].every(([x, y]) => document.elementFromPoint(x, y).closest('#hs-hdr'))), 'The shade covers the page: an ad frame and buttons under it get no tap');
-await page.mouse.click(200, 760);
+check(await page.evaluate(() => [[200, 820], [200, 684]].every(([x, y]) => document.elementFromPoint(x, y).closest('.hs-hdr__shade'))), 'The shade covers the page: an ad frame and buttons under it get no tap');
+check(await page.locator('.hs-hdr__shade').evaluate(el => getComputedStyle(el).cursor) === 'pointer', 'The shade looks clickable, so iOS Safari delivers its tap');
+await page.mouse.click(200, 684);
 check(await page.locator('#hs-hdr-panel').isHidden() && page.url() === before && await page.evaluate(() => window.hsUnderShade) === 0, 'A tap on the shade closes the panel and reaches nothing under it');
 await page.click('.hs-hdr__menu');
 await page.mouse.click(200, 820);

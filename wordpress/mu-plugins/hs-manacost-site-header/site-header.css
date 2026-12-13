@@ -852,6 +852,9 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 		inset-inline: calc(50% - 50vw);
 		z-index: 39;
 		background: rgba(0, 12, 24, 0.62);
+		/* iOS Safari sends a tap on a plain element to document listeners only when it looks clickable. */
+		cursor: pointer;
+		-webkit-tap-highlight-color: transparent;
 		touch-action: none;
 		transition: opacity 0.18s ease-out;
 	}

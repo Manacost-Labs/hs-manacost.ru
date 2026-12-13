@@ -61,10 +61,11 @@ final class HS_Manacost_Site_Header_Render {
 			. '<button type="button" class="hs-hdr__tool hs-hdr__search" aria-label="Поиск по сайту">' . self::icon( 'search' ) . '</button>'
 			. self::account( 'hs-hdr__tool hs-hdr__account', '' )
 			. '</div></div>'
-			. self::second_row( $tree, $here )
-			. self::quick( (array) ( $tree['quick'] ?? array() ), $here )
+			// The phone panel right after the bar: Shift+Tab from its first item goes back to «Меню», not behind it.
 			. '<div class="hs-hdr__shade" aria-hidden="true"></div>'
 			. self::panel( $tree, $sections, $current, $here )
+			. self::second_row( $tree, $here )
+			. self::quick( (array) ( $tree['quick'] ?? array() ), $here )
 			. '</nav>';
 		return $html;
 	}
