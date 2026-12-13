@@ -71,6 +71,8 @@ final class HS_BG_Timewarp_Sync {
 		try {
 			$started  = time();
 			$snapshot = HS_BG_Timewarp_Data::snapshot();
+			$incoming = array();
+			$updated  = array();
 			foreach ( HS_BG_Timewarp_Data::slices() as $slice ) {
 				if ( time() - $started > self::BUDGET ) {
 					break;
@@ -82,14 +84,24 @@ final class HS_BG_Timewarp_Sync {
 					continue;
 				}
 				$stored = $snapshot['slices'][ $key ] ?? null;
-				if ( self::same( $stored, $parsed ) || self::older( $stored, $parsed ) ) {
-					// The provider has not refreshed this slice, or fell back to an older copy: no write and no cache purge.
+				if ( self::older( $stored, $parsed ) ) {
 					++$stats['unchanged'];
 					continue;
 				}
-				$snapshot = self::merge( $snapshot, $key, $parsed );
-				++$stats['updated'];
+				if ( $parsed['stale'] ) {
+					++$stats['failed'];
+					continue;
+				}
+				// Card prices may be corrected without a new statistics sample.
+				$incoming[ $key ] = $parsed['cards'];
+				if ( ! self::same( $stored, $parsed ) ) {
+					$snapshot['slices'][ $key ] = self::sample( $parsed );
+					$updated[ $key ]            = true;
+				}
 			}
+			$updated            += self::refresh_cards( $snapshot, $incoming );
+			$stats['updated']    = count( $updated );
+			$stats['unchanged'] += count( $incoming ) - count( $updated );
 			if ( $stats['updated'] > 0 ) {
 				$snapshot['updated'] = time();
 				HS_BG_Timewarp_Data::save( self::prune( $snapshot ) );
@@ -142,28 +154,68 @@ final class HS_BG_Timewarp_Sync {
 		return is_array( $stored )
 			&& ( $stored['fetched'] ?? null ) === $parsed['fetched']
 			&& ( $stored['level'] ?? null ) === $parsed['level']
+			&& ( $stored['stale'] ?? false ) === $parsed['stale']
 			&& ( $stored['rows'] ?? null ) === $parsed['rows'];
 	}
 
 	/**
-	 * Replace one slice and add its cards to the shared dictionary.
+	 * Statistics stored separately from the shared card dictionary.
 	 *
-	 * @param array<string, mixed> $snapshot Snapshot.
-	 * @param string               $key      Slice key.
-	 * @param array<string, mixed> $parsed   Validated slice.
+	 * @param array<string, mixed> $parsed Validated slice.
 	 * @return array<string, mixed>
 	 */
-	private static function merge( array $snapshot, string $key, array $parsed ): array {
-		// The newest import wins for names and types of known cards.
-		$snapshot['cards']          = $parsed['cards'] + $snapshot['cards'];
-		$snapshot['slices'][ $key ] = array(
+	private static function sample( array $parsed ): array {
+		return array(
 			'fetched' => $parsed['fetched'],
 			'stored'  => time(),
 			'level'   => $parsed['level'],
 			'stale'   => $parsed['stale'],
 			'rows'    => $parsed['rows'],
 		);
-		return $snapshot;
+	}
+
+	/**
+	 * Use the newest sample containing each card, including stored samples if a request failed.
+	 * At equal timestamps prefer the current patch, then keep the stored order even if one
+	 * request fails. Changing the priority on a failure could undo a price correction.
+	 *
+	 * @param array<string, mixed>                            $snapshot Snapshot with updated samples.
+	 * @param array<string, array<int, array<string, mixed>>> $incoming Card dictionaries by slice.
+	 * @return array<string, true> Slices that changed the dictionary.
+	 */
+	private static function refresh_cards( array &$snapshot, array $incoming ): array {
+		$priority = array();
+		foreach ( $snapshot['slices'] as $key => $slice ) {
+			$priority[ $key ] = array( $slice['fetched'], str_ends_with( $key, ':patch' ) );
+		}
+		arsort( $priority );
+		$seen    = array();
+		$changed = array();
+		foreach ( array_keys( $priority ) as $key ) {
+			foreach ( $snapshot['slices'][ $key ]['rows'] as $row ) {
+				$dbf      = $row['dbf'];
+				$card     = $incoming[ $key ][ $dbf ] ?? null;
+				$previous = $snapshot['cards'][ $dbf ] ?? null;
+				if ( isset( $seen[ $dbf ] ) ) {
+					// Another validated slice can supply a first price, never replace a known one.
+					if ( null !== $previous && ! isset( $previous['cost'] ) && isset( $card['cost'] ) ) {
+						$snapshot['cards'][ $dbf ]['cost'] = $card['cost'];
+						$changed[ $key ]                   = true;
+					}
+					continue;
+				}
+				$seen[ $dbf ] = true;
+				if ( null === $card ) {
+					continue;
+				}
+				$card['cost'] = $card['cost'] ?? $previous['cost'] ?? null;
+				if ( $card !== $previous ) {
+					$snapshot['cards'][ $dbf ] = $card;
+					$changed[ $key ]           = true;
+				}
+			}
+		}
+		return $changed;
 	}
 
 	/**

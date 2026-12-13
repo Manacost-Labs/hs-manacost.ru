@@ -46,7 +46,7 @@ final class HS_BG_Heroes_Render {
 	);
 
 	/**
-	 * Whole page inside the Newspaper content frame.
+	 * Wide category header followed by the Newspaper content frame.
 	 *
 	 * @param array<string, mixed>|null          $slice     Heroes of the chosen slice, or null.
 	 * @param array{mmr: string, period: string} $selection Chosen slice.
@@ -54,18 +54,19 @@ final class HS_BG_Heroes_Render {
 	 */
 	public static function page( ?array $slice, array $selection, array $available ): string {
 		$heroes = null === $slice ? array() : $slice['heroes'];
-		$html   = self::banner( $heroes, $slice, $selection ) . self::switcher( $selection, $available );
+		$header = self::banner( $heroes, $slice, $selection );
+		$html   = self::switcher( $selection, $available );
 		if ( null === $slice ) {
 			$html .= array() === $available
 				? '<p class="hs-bgh-empty">Статистика героев загружается. Загляните через несколько минут.</p>'
 				: '<p class="hs-bgh-empty">Для этой выборки статистики пока нет. <a href="' . esc_url( HS_BG_Heroes_Page::url() ) . '">Показать основную выборку</a></p>';
-			return self::frame( $html . self::related() );
+			return $header . self::frame( $html . self::related() );
 		}
 		$html .= self::notice( $slice )
 			. '<p>Топ-4 показывает, как часто герой заканчивает партию на местах с первого по четвёртое. В топ-1 засчитывается только первое место.</p>'
 			. HS_BG_Heroes_Tools::render( $heroes ) . self::group( $heroes );
 		$html .= '<p class="hs-bgh-empty" data-hs-bgh-none hidden>Таких героев нет. <button type="button" class="hs-bgh-link" data-hs-bgh-reset>Сбросить фильтры</button></p>';
-		return self::frame( $html . self::examples( $heroes ) . self::related() );
+		return $header . self::frame( $html . self::examples( $heroes ) . self::related() );
 	}
 
 	/**
@@ -97,8 +98,7 @@ final class HS_BG_Heroes_Render {
 	}
 
 	/**
-	 * Compact banner like the HearthPulse tier lists: breadcrumbs, the title and one line about the
-	 * sample over hero portraits that fill the whole banner.
+	 * Category header with statistics for the selected sample.
 	 *
 	 * @param list<array<string, mixed>>         $heroes    Heroes of the slice.
 	 * @param array<string, mixed>|null          $slice     Slice.
@@ -112,22 +112,12 @@ final class HS_BG_Heroes_Render {
 		if ( null !== $slice && $slice['fetched'] > 0 ) {
 			$facts[] = 'обновлено ' . self::date( (int) $slice['fetched'] );
 		}
-		$items = '';
-		foreach ( $facts as $fact ) {
-			$items .= '<li>' . esc_html( $fact ) . '</li>';
-		}
-		$crumbs = '';
-		foreach ( HS_BG_Heroes_Seo::trail() as $index => list( $name, $url ) ) {
-			$last    = count( HS_BG_Heroes_Seo::trail() ) - 1 === $index;
-			$crumbs .= '<li>' . ( $last ? '<span aria-current="page">' . esc_html( $name ) . '</span>' : '<a href="' . esc_url( $url ) . '">' . esc_html( $name ) . '</a>' ) . '</li>';
-		}
-		$art = HS_BG_Heroes_Page::asset( 'banner-820.webp' );
-		return '<header class="hs-bgh-hero">'
-			. '<img class="hs-bgh-hero__art" src="' . esc_url( $art ) . '" srcset="' . esc_attr( esc_url( $art ) . ' 820w, ' . esc_url( HS_BG_Heroes_Page::asset( 'banner-1240.webp' ) ) . ' 1240w, ' . esc_url( HS_BG_Heroes_Page::asset( 'banner-1640.webp' ) ) . ' 1640w' ) . '" sizes="(max-width: 1040px) 100vw, 1040px" alt="" width="820" height="315" loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1">'
-			. '<div class="hs-bgh-hero__text"><nav class="hs-bgh-hero__crumbs" aria-label="Навигация по разделам"><ol>' . $crumbs . '</ol></nav>'
-			. '<h1 class="hs-bgh-hero__title">Тир-лист героев</h1>'
-			. '<ul class="hs-bgh-hero__facts">' . $items . '</ul></div>'
-			. '</header>';
+		$images = array(
+			820  => HS_BG_Heroes_Page::asset( 'banner-820.webp' ),
+			1240 => HS_BG_Heroes_Page::asset( 'banner-1240.webp' ),
+			1640 => HS_BG_Heroes_Page::asset( 'banner-1640.webp' ),
+		);
+		return HS_Category_Archive_View::tier_list_head( 'Тир-лист героев', HS_BG_Heroes_Seo::trail(), $images, $facts );
 	}
 
 	/**

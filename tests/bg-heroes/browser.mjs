@@ -20,7 +20,7 @@ const recordShifts = () => {
 	window.hsBghShift = 0;
 	new PerformanceObserver(list => {
 		for (const entry of list.getEntries()) {
-			const ours = entry.sources.some(source => (source.node?.nodeType === 1 ? source.node : source.node?.parentElement)?.closest?.('#hs-bg-heroes'));
+			const ours = entry.sources.some(source => (source.node?.nodeType === 1 ? source.node : source.node?.parentElement)?.closest?.('#hs-bg-heroes, .hs-cat-head'));
 			if (!entry.hadRecentInput && ours) window.hsBghShift += entry.value;
 		}
 	}).observe({ type: 'layout-shift', buffered: true });
@@ -133,20 +133,24 @@ const pageHead = await head();
 check(pageHead.marker && pageHead.canonical.length === 1 && pageHead.canonical[0] === url, 'Canonical of the page');
 check(pageHead.description.startsWith(`Тир-лист ${fixture.heroes} героев`) && pageHead.ogTitle.startsWith('Тир-лист героев') && pageHead.ogDescription.startsWith('Тир-лист'), 'Description and social tags describe the page');
 check(!pageHead.robots.includes('noindex'), 'Default slice is indexable');
-check(pageHead.font.includes('/hs-bg-heroes/assets/belwe-subset.woff2'), 'The heading font is preloaded');
+check(!pageHead.font.includes('/hs-bg-heroes/assets/belwe-subset.woff2'), 'The category heading needs no extra font');
 check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Тир-лист героев', 'One page heading');
 check(!(await page.locator('body').getAttribute('class')).includes('error404'), 'No 404 body class');
-check((await page.locator('.hs-bgh-hero__crumbs').textContent()).replace(/\s+/g, ' ').includes('Главная') && await page.locator('.hs-bgh-hero__crumbs [aria-current="page"]').textContent() === 'Герои', 'Breadcrumbs in the banner');
-check((await page.locator('.hs-bgh-hero__facts').textContent()).includes(`${fixture.heroes} героев`), 'Banner counts the heroes');
-check(await page.locator('.hs-bgh-hero__art').evaluate(image => image.complete && image.naturalWidth > 0 && image.currentSrc.includes('/assets/banner-')), 'Banner shows the hero art');
-check((await page.locator('.hs-bgh-hero').boundingBox()).height < 200, 'Banner stays compact');
-const banner = await page.locator('.hs-bgh-hero').boundingBox();
-const bannerArt = await page.locator('.hs-bgh-hero__art').boundingBox();
-check(Math.abs(bannerArt.x - banner.x) <= 1 && Math.abs(bannerArt.width - banner.width) <= 1, 'Banner art fills the whole banner');
-check(await page.locator('.hs-bgh-hero__art').evaluate(image => image.loading === 'eager' && image.dataset.noLazy === '1' && getComputedStyle(image).animationName === 'none'), 'Banner art loads at once and stays still');
-check(await whiteEdges(page.locator('.hs-bgh-hero'), 24) < 0.05, 'No white stripes on the banner');
+check((await page.locator('.hs-cat-head__crumbs').textContent()).replace(/\s+/g, ' ').includes('Главная') && await page.locator('.hs-cat-head__crumbs [aria-current="page"]').textContent() === 'Герои', 'Breadcrumbs in the banner');
+check((await page.locator('.hs-cat-head__stats').textContent()).includes(`${fixture.heroes} героев`), 'Banner counts the heroes');
+check(await page.locator('.hs-cat-head__art').evaluate(image => image.complete && image.naturalWidth > 0 && image.currentSrc.includes('/assets/banner-')), 'Banner shows the hero art');
+check(await page.locator('.hs-cat.td-container-wrap > .hs-cat-head--wide').evaluate(el => !el.closest('.td-main-content-wrap') && el.offsetHeight >= 216), 'Full category header sits above the content frame');
+check(await page.locator('script[src*="category-archive.js"]').count() === 0, 'No archive listing script on a tier list');
+const crumbs = page.locator('.hs-cat-head__crumbs a');
+await crumbs.first().focus();
+await page.keyboard.press('Tab');
+check(await crumbs.nth(1).evaluate(link => link === document.activeElement && link.pathname === '/category/polya-srazhenij/'), 'Keyboard reaches the Battlegrounds category');
+const banner = await page.locator('.hs-cat-head').boundingBox();
+const bannerArt = await page.locator('.hs-cat-head__art').boundingBox();
+check(Math.abs(bannerArt.x + bannerArt.width - banner.x - banner.width) <= 1 && Math.abs(bannerArt.width - banner.width * 0.78) <= 1, 'Banner art is aligned like the category header');
+check(await page.locator('.hs-cat-head__art').evaluate(image => image.loading === 'eager' && image.dataset.noLazy === '1' && getComputedStyle(image).animationName === 'none'), 'Banner art loads at once and stays still');
+check(await whiteEdges(page.locator('.hs-cat-head'), 24) < 0.05, 'No white stripes on the banner');
 await page.evaluate(() => document.fonts.ready);
-check(await page.evaluate(() => document.fonts.check('700 30px "HS Heroes Belwe"', 'Тир-лист героев')), 'Belwe subset loads for the title');
 
 // Enhanced tools: every hero shown, tiers from S down.
 check(await page.locator('[data-hs-bgh-tools]').isVisible(), 'Filters appear with the script');
@@ -165,12 +169,12 @@ check(await art.evaluate(image => /^matrix\(1\.25, 0, 0, 1\.25/.test(getComputed
 check(await page.locator('.hs-bgh-card__armor').count() > fixture.heroes * 0.9 && await page.locator('.hs-bgh-card__armor').first().evaluate(shield => getComputedStyle(shield).backgroundImage.includes('/assets/armor.webp') && getComputedStyle(shield).clipPath === 'none'), 'Armor is the in-game shield on the portrait');
 check(await page.evaluate(() => new Promise(resolve => { const image = new Image(); image.onload = () => resolve(image.naturalWidth === 100); image.onerror = () => resolve(false); image.src = getComputedStyle(document.querySelector('.hs-bgh-card__armor')).backgroundImage.slice(5, -2); })), 'The armor shield asset loads');
 check(await page.locator('.hs-bgh-card').evaluateAll(cards => cards.every(card => getComputedStyle(card).opacity === '1' && getComputedStyle(card).animationName === 'none')), 'Every hero is visible at once, without waiting for a scroll');
-check(await page.locator(':is(.hs-bgh-hero, .hs-bgh-tools, .hs-bgh-tiers) img').evaluateAll(images => images.length > 100 && images.every(image => image.dataset.noLazy === '1' || image.loading === 'lazy')), 'Every server-rendered image is immediate or natively lazy');
+check(await page.locator(':is(.hs-cat-head, .hs-bgh-tools, .hs-bgh-tiers) img').evaluateAll(images => images.length > 100 && images.every(image => image.dataset.noLazy === '1' || image.loading === 'lazy')), 'Every server-rendered image is immediate or natively lazy');
 check(await page.locator('.hs-bgh-card__art img').evaluateAll(images => images.filter(image => image.loading === 'eager').length === 16 && images.slice(16).every(image => image.loading === 'lazy')), 'First rows load at once, the rest natively lazy');
 check(await page.evaluate(() => window.hsBghShift) < 0.02, 'Nothing on the page moves while it loads: ' + await page.evaluate(() => window.hsBghShift));
 check((await spilledNames(page)).length === 0, 'Names stay inside their tiles at 1440px: ' + (await spilledNames(page)).join(', '));
 await page.evaluate(() => window.scrollTo(0, 0));
-await page.locator('.hs-bgh-hero').screenshot({ path: `${shots}/hero-1440.png` });
+await page.locator('.hs-cat-head').screenshot({ path: `${shots}/hero-1440.png` });
 await page.screenshot({ path: `${shots}/page-1440.png` });
 
 // White margins: every portrait on the page, measured on screen.
@@ -364,12 +368,17 @@ await page.setViewportSize({ width: 1440, height: 1000 });
 await page.locator('[data-hs-bgh-view="tiers"]').click();
 
 // Widths: no horizontal page scroll, whole names, touch-size controls, the window fits.
-for (const width of [320, 390, 768, 1024, 1440]) {
+await page.evaluate(() => window.scrollTo(0, 0));
+for (const width of [320, 390, 640, 767, 768, 900, 1024, 1440]) {
 	await page.setViewportSize({ width, height: 900 });
 	await page.waitForTimeout(150);
 	check(await overflow(page) <= 0, `No horizontal scroll at ${width}px`);
 	const spilled = await spilledNames(page);
 	check(spilled.length === 0, `Names stay inside their tiles at ${width}px: ${spilled.join(', ')}`);
+	const title = await page.locator('.hs-cat-head__title').evaluate(el => getComputedStyle(el).fontSize);
+	check(title === (width < 768 ? '26px' : '34px'), 'Category title size at ' + width);
+	const art = await page.locator('.hs-cat-head__art').evaluate(el => el.offsetWidth / el.parentElement.offsetWidth);
+	check(Math.abs(art - (width < 768 ? 1 : 0.78)) < 0.005, 'Responsive category art at ' + width);
 	await page.screenshot({ path: `${shots}/page-${width}.png` });
 	await page.locator('.hs-bgh-card__link').first().click();
 	await windowBox.waitFor({ state: 'visible' });

@@ -2288,7 +2288,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-timewarp/seo.php",
-        "line": 453
+        "line": 462
       },
       {
         "name": "blog_public",
@@ -2610,7 +2610,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-heroes/page.php",
-        "line": 75
+        "line": 66
       },
       {
         "name": "hs_bg_heroes_snapshot",
@@ -2659,7 +2659,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-timewarp/data.php",
-        "line": 129
+        "line": 135
       },
       {
         "name": "hs_bg_video_disabled",
@@ -4220,7 +4220,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/archive.php",
-        "line": 442
+        "line": 446
       },
       {
         "name": "td_011",

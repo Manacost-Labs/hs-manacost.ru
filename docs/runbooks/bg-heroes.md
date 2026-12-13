@@ -5,9 +5,8 @@ Battlegrounds heroes from HSReplay statistics, read through the Koloda Data API
 (`/v1/battlegrounds/heroes/stats`). The page itself does not name the provider: it speaks of the
 chosen sample (player rating and period).
 
-- a compact banner: breadcrumbs (Главная / Поля сражений / Герои), the Belwe title «Тир-лист героев»
-  over a strip of hero portraits that fills the whole banner (a left shade keeps the text readable),
-  and one line with the sample, hero count and update time;
+- the category header with hero portraits, breadcrumbs (Главная / Поля сражений / Герои),
+  «Тир-лист героев», the selected sample, hero count and update time;
 - slice links: player rating (`?mmr=all|top50|top20|top5`, default `top50`) and period
   (`?period=week|patch`, default `week`). Only the default slice is indexable; the other slices
   are `noindex, follow` with the canonical on `/battleground/heroes/`;
@@ -39,7 +38,7 @@ chosen sample (player rating and period).
   until the script takes over, so nothing below it moves.
 
 Speed: the banner is the LCP image (`loading="eager"`, `fetchpriority="high"`, 820/1240/1640 px
-for `sizes="(max-width: 1040px) 100vw, 1040px"`), and the Belwe subset of the title is preloaded.
+for the category header at 78vw on desktop and 100vw on mobile).
 The page turns on WP Rocket's native image lazy-load (`rocket_use_native_lazyload_images`): the
 banner, the first 16 portraits, the tier letters and the filter icons carry `data-no-lazy="1"`;
 the other portraits keep native `loading="lazy"`. Do not put `data-no-lazy` on lazy art: WP Rocket
@@ -63,8 +62,6 @@ added at `robots_txt` priority 10010, after AIOSEO (10000) rebuilds the file and
   list (game UI art © Blizzard); the value is printed over it.
 - `banner-{820,1240,1640}.webp` — a strip of seven hero portraits from HearthstoneJSON 512 px art
   (game art © Blizzard), cut from the centre of each portrait so no white margin reaches it.
-- `belwe-subset.woff2` — the Belwe Bold Cyrillic face HearthPulse ships, subset to the glyphs of
-  «Тир-лист героев» and digits (5 KB).
 
 ## Data flow
 

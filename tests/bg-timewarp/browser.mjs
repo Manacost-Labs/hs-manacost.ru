@@ -19,7 +19,7 @@ const recordShifts = () => {
 	window.hsBgtShift = 0;
 	new PerformanceObserver(list => {
 		for (const entry of list.getEntries()) {
-			const ours = entry.sources.some(source => (source.node?.nodeType === 1 ? source.node : source.node?.parentElement)?.closest?.('#hs-bg-timewarp'));
+			const ours = entry.sources.some(source => (source.node?.nodeType === 1 ? source.node : source.node?.parentElement)?.closest?.('#hs-bg-timewarp, .hs-cat-head'));
 			if (!entry.hadRecentInput && ours) window.hsBgtShift += entry.value;
 		}
 	}).observe({ type: 'layout-shift', buffered: true });
@@ -70,10 +70,10 @@ const pageHead = await head();
 check(pageHead.marker && pageHead.canonical.length === 1 && pageHead.canonical[0] === url, 'Canonical of the page');
 check(pageHead.description.startsWith('Тир-лист хрономальных карт') && pageHead.description.length <= 155 && !pageHead.description.endsWith('…') && pageHead.ogTitle.startsWith('Хрономальные карты') && pageHead.ogDescription.startsWith('Тир-лист'), 'Description stays untruncated and social tags describe the page');
 check(pageHead.ogImage.endsWith('/assets/banner-1640.webp') && pageHead.ogImageWidth === '1640' && pageHead.ogImageHeight === '630' && pageHead.ogImageAlt.includes('Хрономальные карты') && pageHead.twitterImage === pageHead.ogImage, 'Open Graph and Twitter share image uses banner-1640.webp');
-check(pageHead.belwePreload, 'Belwe title font subset is preloaded in head');
+check(pageHead.belwePreload, 'Belwe group heading subset is preloaded in head');
 check(!pageHead.robots.includes('noindex'), 'Default slice is indexable');
 check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Хрономальные карты', 'One page heading');
-check((await page.locator('.hs-bgt-crumbs').textContent()).includes('Главная') && (await page.locator('.hs-bgt-crumbs [aria-current="page"]').textContent()).trim() === 'Хрономальные карты', 'Visible hero breadcrumbs');
+check((await page.locator('.hs-cat-head__crumbs').textContent()).includes('Главная') && (await page.locator('.hs-cat-head__crumbs [aria-current="page"]').textContent()).trim() === 'Хрономальные карты', 'Visible hero breadcrumbs');
 check(await page.locator('.hs-bgt-related a[href$="/battleground/games/"]').count() === 1 && await page.locator('.hs-bgt-related a[href$="/battleground/video/"]').count() === 1, 'Related Battlegrounds links are present');
 check(!(await page.locator('body').getAttribute('class')).includes('error404'), 'No 404 body class');
 const majorArtLoaded = await page.evaluate(urls => {
@@ -81,16 +81,21 @@ const majorArtLoaded = await page.evaluate(urls => {
 	return urls.filter(u => majorIds.has(u.split('/').pop().replace('.webp', ''))).length;
 }, requestedArts);
 check(majorArtLoaded === 0, 'Hidden major group downloads zero card arts on initial load: ' + majorArtLoaded);
-check((await page.locator('.hs-bgt-hero__facts').textContent()).includes(`${fixture.cards} карт`), 'Banner counts the cards');
-check(await page.locator('.hs-bgt-hero__art').evaluate(image => image.complete && image.naturalWidth > 0 && image.currentSrc.includes('/assets/banner-')), 'Banner shows the Battlegrounds art');
-check((await page.locator('.hs-bgt-hero').boundingBox()).height < 200, 'Banner stays compact');
-const banner = await page.locator('.hs-bgt-hero').boundingBox();
-const bannerArt = await page.locator('.hs-bgt-hero__art').boundingBox();
-check(Math.abs(bannerArt.x - banner.x) <= 1 && Math.abs(bannerArt.width - banner.width) <= 1, 'Banner art fills the whole banner');
-check(await page.locator('.hs-bgt-hero__art').evaluate(image => image.loading === 'eager' && image.dataset.noLazy === '1' && getComputedStyle(image).animationName === 'none'), 'Banner art loads at once and stays still');
+check((await page.locator('.hs-cat-head__stats').textContent()).includes(`${fixture.cards} карт`), 'Banner counts the cards');
+check(await page.locator('.hs-cat-head__art').evaluate(image => image.complete && image.naturalWidth > 0 && image.currentSrc.includes('/assets/banner-')), 'Banner shows the Battlegrounds art');
+check(await page.locator('.hs-cat.td-container-wrap > .hs-cat-head--wide').evaluate(el => !el.closest('.td-main-content-wrap') && el.offsetHeight >= 216), 'Full category header sits above the content frame');
+check(await page.locator('script[src*="category-archive.js"]').count() === 0, 'No archive listing script on a tier list');
+const crumbs = page.locator('.hs-cat-head__crumbs a');
+await crumbs.first().focus();
+await page.keyboard.press('Tab');
+check(await crumbs.nth(1).evaluate(link => link === document.activeElement && link.pathname === '/category/polya-srazhenij/'), 'Keyboard reaches the Battlegrounds category');
+const banner = await page.locator('.hs-cat-head').boundingBox();
+const bannerArt = await page.locator('.hs-cat-head__art').boundingBox();
+check(Math.abs(bannerArt.x + bannerArt.width - banner.x - banner.width) <= 1 && Math.abs(bannerArt.width - banner.width * 0.78) <= 1, 'Banner art is aligned like the category header');
+check(await page.locator('.hs-cat-head__art').evaluate(image => image.loading === 'eager' && image.dataset.noLazy === '1' && getComputedStyle(image).animationName === 'none'), 'Banner art loads at once and stays still');
 check(await page.locator('.hs-bgt-about').count() === 0 && !(await page.locator('#hs-bg-timewarp').textContent()).includes('Как читать'), 'No reading guide block');
 await page.evaluate(() => document.fonts.ready);
-check(await page.evaluate(() => document.fonts.check('700 30px "HS Timewarp Belwe"', 'Хрономальные')), 'Belwe subset loads for the titles');
+check(await page.evaluate(() => document.fonts.check('700 30px "HS Timewarp Belwe"', 'Малые хрономалии')), 'Belwe subset loads for group headings');
 
 // Enhanced tools: minor timewarps first, tiers from S to F, every card revealed.
 check(await page.locator('[data-hs-bgt-tools]').isVisible(), 'Filters appear with the script');
@@ -109,12 +114,12 @@ check(await art.evaluate(image => image.complete && image.naturalWidth > 0 && im
 check(await art.evaluate(image => /^matrix\(1\.5, 0, 0, 1\.5/.test(getComputedStyle(image).transform)), 'Art is cropped past its white margins');
 check(await page.locator('.hs-bgt-cost-1').first().evaluate(gem => getComputedStyle(gem).backgroundImage.includes('chronum-1.webp')), 'Chronum price is the in-game gem');
 check(await page.locator('[data-hs-bgt-group="minor"] .hs-bgt-card').evaluateAll(cards => cards.every(card => getComputedStyle(card).opacity === '1' && getComputedStyle(card).animationName === 'none')), 'Every card is visible at once, without waiting for a scroll');
-check(await page.locator(':is(.hs-bgt-hero, .hs-bgt-tools, .hs-bgt-tiers) img').evaluateAll(images => images.length > 200 && images.every(image => image.dataset.noLazy === '1' || image.loading === 'lazy')), 'Every server-rendered image is immediate or natively lazy');
+check(await page.locator(':is(.hs-cat-head, .hs-bgt-tools, .hs-bgt-tiers) img').evaluateAll(images => images.length > 200 && images.every(image => image.dataset.noLazy === '1' || image.loading === 'lazy')), 'Every server-rendered image is immediate or natively lazy');
 check(await page.locator('.hs-bgt-card__art img').evaluateAll(images => images.filter(image => image.loading === 'eager').length === 16 && images.slice(16).every(image => image.loading === 'lazy')), 'First rows load at once, the rest natively lazy');
 check(await page.evaluate(() => window.hsBgtShift) < 0.02, 'Nothing on the page moves while it loads: ' + await page.evaluate(() => window.hsBgtShift));
 check((await spilledNames(page)).length === 0, 'Names stay inside their cards at 1440px: ' + (await spilledNames(page)).join(', '));
 await page.evaluate(() => window.scrollTo(0, 0));
-await page.locator('.hs-bgt-hero').screenshot({ path: `${shots}/hero-1440.png` });
+await page.locator('.hs-cat-head').screenshot({ path: `${shots}/hero-1440.png` });
 await page.screenshot({ path: `${shots}/page-1440.png` });
 
 // Filters: icons combine, lists narrow, state lives in the address.
@@ -234,12 +239,17 @@ await page.setViewportSize({ width: 1440, height: 1000 });
 await page.locator('[data-hs-bgt-view="tiers"]').click();
 
 // Widths: no horizontal page scroll, touch-size controls.
-for (const width of [320, 390, 768, 1024, 1440]) {
+await page.evaluate(() => window.scrollTo(0, 0));
+for (const width of [320, 390, 640, 767, 768, 900, 1024, 1440]) {
 	await page.setViewportSize({ width, height: 900 });
 	await page.waitForTimeout(150);
 	check(await overflow(page) <= 0, `No horizontal scroll at ${width}px`);
 	const spilled = await spilledNames(page);
 	check(spilled.length === 0, `Names stay inside their cards at ${width}px: ${spilled.join(', ')}`);
+	const title = await page.locator('.hs-cat-head__title').evaluate(el => getComputedStyle(el).fontSize);
+	check(title === (width < 768 ? '26px' : '34px'), 'Category title size at ' + width);
+	const art = await page.locator('.hs-cat-head__art').evaluate(el => el.offsetWidth / el.parentElement.offsetWidth);
+	check(Math.abs(art - (width < 768 ? 1 : 0.78)) < 0.005, 'Responsive category art at ' + width);
 	await page.screenshot({ path: `${shots}/page-${width}.png` });
 }
 await page.setViewportSize({ width: 390, height: 900 });

@@ -48,20 +48,21 @@ final class HS_BG_Timewarp_Render {
 	);
 
 	/**
-	 * Whole page inside the Newspaper content frame.
+	 * Wide category header followed by the Newspaper content frame.
 	 *
 	 * @param array<string, mixed>|null          $slice     Cards of the chosen slice, or null.
 	 * @param array{mmr: string, period: string} $selection Chosen slice.
 	 * @param array<int, string>                 $available Keys of imported slices.
 	 */
 	public static function page( ?array $slice, array $selection, array $available ): string {
-		$cards = null === $slice ? array() : $slice['cards'];
-		$html  = self::hero( $cards, $slice, $selection ) . self::switcher( $selection, $available );
+		$cards  = null === $slice ? array() : $slice['cards'];
+		$header = self::hero( $cards, $slice, $selection );
+		$html   = self::switcher( $selection, $available );
 		if ( null === $slice ) {
 			$html .= array() === $available
 				? '<p class="hs-bgt-empty">Статистика хрономальных карт загружается. Загляните через несколько минут.</p>'
 				: '<p class="hs-bgt-empty">Для этой выборки статистики пока нет. <a href="' . esc_url( HS_BG_Timewarp_Page::url() ) . '">Показать основную выборку</a></p>';
-			return self::frame( $html );
+			return $header . self::frame( $html );
 		}
 		$html .= self::notice( $slice ) . HS_BG_Timewarp_Tools::render( $cards );
 		$index = 0;
@@ -71,12 +72,11 @@ final class HS_BG_Timewarp_Render {
 		}
 		$html .= '<p class="hs-bgt-empty" data-hs-bgt-none hidden>Таких хрономальных карт нет. <button type="button" class="hs-bgt-link" data-hs-bgt-reset>Сбросить фильтры</button></p>'
 			. self::related();
-		return self::frame( $html );
+		return $header . self::frame( $html );
 	}
 
 	/**
-	 * Compact banner like the HearthPulse tier lists: breadcrumbs, the title and one line about the
-	 * sample over the Battlegrounds art of the games feed, which fills the whole banner.
+	 * Category header with statistics for the selected sample.
 	 *
 	 * @param list<array<string, mixed>>         $cards     Cards of the slice.
 	 * @param array<string, mixed>|null          $slice     Slice.
@@ -91,28 +91,11 @@ final class HS_BG_Timewarp_Render {
 		if ( null !== $slice && $slice['fetched'] > 0 ) {
 			$facts[] = 'обновлено ' . self::date( (int) $slice['fetched'] );
 		}
-		$items = '';
-		foreach ( $facts as $fact ) {
-			$items .= '<li>' . esc_html( $fact ) . '</li>';
-		}
-		$art = HS_BG_Timewarp_Page::asset( 'banner-820.webp' );
-		return '<header class="hs-bgt-hero">'
-			. '<img class="hs-bgt-hero__art" src="' . esc_url( $art ) . '" srcset="' . esc_attr( esc_url( $art ) . ' 820w, ' . esc_url( HS_BG_Timewarp_Page::asset( 'banner-1640.webp' ) ) . ' 1640w' ) . '" sizes="(max-width: 1040px) 100vw, 1040px" alt="" width="820" height="315" loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1">'
-			. '<div class="hs-bgt-hero__text">' . self::crumbs()
-			. '<h1 class="hs-bgt-hero__title">Хрономальные карты</h1>'
-			. '<ul class="hs-bgt-hero__facts">' . $items . '</ul></div>'
-			. '</header>';
-	}
-
-	/** Breadcrumbs matching the page's BreadcrumbList schema: Главная › Поля сражений › Хрономальные карты. */
-	private static function crumbs(): string {
-		$crumbs   = array( '<a href="' . esc_url( home_url( '/' ) ) . '">Главная</a>' );
-		$category = function_exists( 'get_category_by_slug' ) ? get_category_by_slug( 'polya-srazhenij' ) : false;
-		if ( $category instanceof WP_Term ) {
-			$crumbs[] = '<a href="' . esc_url( (string) get_category_link( $category ) ) . '">' . esc_html( $category->name ) . '</a>';
-		}
-		$crumbs[] = '<span aria-current="page">Хрономальные карты</span>';
-		return '<nav class="hs-bgt-crumbs" aria-label="Вы здесь">' . implode( '<span class="hs-bgt-crumbs__sep" aria-hidden="true">›</span>', $crumbs ) . '</nav>';
+		$images = array(
+			820  => HS_BG_Timewarp_Page::asset( 'banner-820.webp' ),
+			1640 => HS_BG_Timewarp_Page::asset( 'banner-1640.webp' ),
+		);
+		return HS_Category_Archive_View::tier_list_head( 'Хрономальные карты', HS_BG_Timewarp_Seo::trail(), $images, $facts );
 	}
 
 	/** Compact internal links to the neighbouring Battlegrounds sections. */

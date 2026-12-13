@@ -5,6 +5,7 @@ declare(strict_types=1);
 define('ABSPATH', '/');
 define('MINUTE_IN_SECONDS', 60);
 define('DAY_IN_SECONDS', 86400);
+define('HOUR_IN_SECONDS', 3600);
 
 $options = [];
 $autoload = [];
@@ -74,7 +75,7 @@ function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, '
 function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 function esc_url($url) { return str_starts_with((string) $url, 'https://') ? htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8') : ''; }
 function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
-function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
+function home_url($path = '') { return ($GLOBALS['test_home'] ?? 'https://hs-manacost.ru') . $path; }
 function plugin_dir_url($file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/'; }
 function add_query_arg($args, $url) { return $url . '?' . http_build_query($args, '', '&', PHP_QUERY_RFC3986); }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
@@ -98,6 +99,7 @@ function check(bool $condition, string $message): void {
     }
 }
 
+require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-category-archive/view.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/data.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/card.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/sync.php';
@@ -192,6 +194,13 @@ check(8 === count($requests) && '/v1/battlegrounds/timewarped' === $requests[0][
 check(['mmr' => 'ALL', 'period' => 'LAST_7_DAYS'] === $requests[0][1], 'Provider values are sent; the default page holds the pool');
 check(false === $autoload[HS_BG_Timewarp_Data::OPTION], 'The snapshot is not autoloaded');
 check(1 === count($purged) && in_array('https://hs-manacost.com/battleground/timewarp/', $purged[0], true), 'The page and its mirror are purged');
+$test_home = 'https://hs-manacost.com';
+HS_BG_Timewarp_Page::purge();
+check(2 === count($purged[1]) && in_array('https://hs-manacost.ru/battleground/timewarp/', $purged[1], true), 'Cron on the mirror also purges the primary page');
+$test_home = 'https://test.hs-manacost.ru';
+HS_BG_Timewarp_Page::purge();
+check([$test_home . '/battleground/timewarp/'] === $purged[2], 'Staging purges only its own page');
+unset($test_home);
 check(!isset($transients['hs_bg_timewarp_sync_lock']), 'The lock is released');
 $snapshot = HS_BG_Timewarp_Data::snapshot();
 check(203 === count($snapshot['cards']) && 8 === count($snapshot['slices']), 'Cards are stored once for all slices');
@@ -216,6 +225,91 @@ $requests = [];
 $purged = [];
 $stats = HS_BG_Timewarp_Sync::run();
 check(0 === $stats['updated'] && 8 === $stats['unchanged'] && [] === $purged, 'An unchanged provider answer writes and purges nothing');
+
+// A price correction can arrive independently of the statistics. Reproduce patch 37.2.2.
+$patch = $payload;
+$goldrinn = array_search('BG34_Giant_362', array_column($patch['data'], 'card_id'), true);
+$geomancer = array_search('BG34_Giant_305', array_column($patch['data'], 'card_id'), true);
+check(false !== $goldrinn && false !== $geomancer, 'Patch examples are present in the original sample');
+$patch['data'][$goldrinn]['chronum_cost'] = 2;
+$patch['data'][$geomancer]['chronum_cost'] = 1;
+$responses = ['ALL:CURRENT_BATTLEGROUNDS_PATCH' => $envelope($patch), '*' => $envelope($payload)];
+$stats = HS_BG_Timewarp_Sync::run();
+check(2 === HS_BG_Timewarp_Tooltip::cost('BG34_Giant_362_G') && 1 === HS_BG_Timewarp_Tooltip::cost('BG34_Giant_305'), 'Patch price corrections reach both tooltips without new stats');
+check(1 === $stats['updated'] && 7 === $stats['unchanged'] && 1 === count($purged), 'Price-only import invalidates the page once');
+check($snapshot['slices'] === HS_BG_Timewarp_Data::snapshot()['slices'], 'Changing prices preserves every sample and timestamp');
+foreach (['/battleground/timewarp/', '/battleground/timewarp/?mmr=top5&period=patch'] as $path) {
+    request($path);
+    HS_BG_Timewarp_Page::prepare();
+    $body = HS_BG_Timewarp_Page::body();
+    check(1 === preg_match('~data-card="BG34_Giant_362".*?</li>~s', $body, $tile), 'Goldrinn is visible');
+    check(str_contains($tile[0], 'data-cost="2"') && str_contains($tile[0], "2\u{00a0}хронума") && str_contains($tile[0], 'hs-bgt-cost-2"'), 'Tile, price filter and metadata use the same new cost');
+    check(1 === preg_match('/data-card="BG34_Giant_305"[^>]+data-cost="1"/', $body), 'Price decreases reach every selection too');
+}
+$purged = [];
+check(8 === HS_BG_Timewarp_Sync::run()['unchanged'] && [] === $purged, 'Replaying conflicting slices does not churn the page cache');
+
+$responses['ALL:CURRENT_BATTLEGROUNDS_PATCH'] = new WP_Error('koloda_http_503');
+$stats = HS_BG_Timewarp_Sync::run();
+check(1 === $stats['failed'] && 7 === $stats['unchanged'] && [] === $purged && 2 === HS_BG_Timewarp_Tooltip::cost('BG34_Giant_362'), 'A failed patch request cannot demote its saved price behind a conflicting sample at the same time');
+$responses['ALL:CURRENT_BATTLEGROUNDS_PATCH'] = $envelope($patch);
+check(8 === HS_BG_Timewarp_Sync::run()['unchanged'] && [] === $purged, 'Recovery at the same time does not trigger another purge');
+
+$patch['meta']['fetched_at'] = '2026-12-10T18:00:00+00:00';
+$lagging = $payload;
+$lagging['meta']['fetched_at'] = '2026-12-10T17:00:00+00:00';
+$responses = ['ALL:LAST_7_DAYS' => $envelope($patch), '*' => $envelope($lagging)];
+HS_BG_Timewarp_Sync::run();
+check(2 === HS_BG_Timewarp_Tooltip::cost('BG34_Giant_362'), 'A later request for an older sample cannot undo the newest price');
+$lagging['meta']['fetched_at'] = '2026-12-10T17:30:00+00:00';
+$responses = ['TOP_5_PERCENT:CURRENT_BATTLEGROUNDS_PATCH' => $envelope($lagging)];
+HS_BG_Timewarp_Sync::run();
+check(2 === HS_BG_Timewarp_Tooltip::cost('BG34_Giant_362'), 'A partial refresh respects newer prices in stored slices');
+$lagging['meta']['stale'] = true;
+$lagging['meta']['fetched_at'] = '2026-12-11T12:00:00+00:00';
+$responses = ['*' => $envelope($lagging)];
+$purged = [];
+check(8 === HS_BG_Timewarp_Sync::run()['failed'] && [] === $purged && 2 === HS_BG_Timewarp_Tooltip::cost('BG34_Giant_362'), 'Stale provider metadata cannot override a current price even with a later timestamp');
+$patch['data'][$goldrinn]['chronum_cost'] = -1;
+$patch['meta']['fetched_at'] = '2026-12-11T18:00:00+00:00';
+$responses = ['*' => $envelope($patch)];
+HS_BG_Timewarp_Sync::run();
+check(2 === HS_BG_Timewarp_Tooltip::cost('BG34_Giant_362'), 'An invalid price cannot erase a known cost');
+
+// A new card can be missing its price in just one response.
+unset($options[HS_BG_Timewarp_Data::OPTION]);
+HS_BG_Timewarp_Data::forget();
+$pricedPatch = $patch;
+$pricedPatch['data'][$goldrinn]['chronum_cost'] = 2;
+$pricedPatch['meta']['fetched_at'] = '2026-12-11T17:59:58+00:00';
+$responses = ['ALL:CURRENT_BATTLEGROUNDS_PATCH' => $envelope($patch), 'TOP_50_PERCENT:CURRENT_BATTLEGROUNDS_PATCH' => $envelope($pricedPatch), '*' => $envelope($payload)];
+HS_BG_Timewarp_Sync::run();
+check(2 === HS_BG_Timewarp_Tooltip::cost('BG34_Giant_362'), 'A first import takes the newest valid cost if the leading response lacks a price');
+$purged = [];
+check(8 === HS_BG_Timewarp_Sync::run()['unchanged'] && [] === $purged, 'Filling a missing price is idempotent');
+
+$responses = ['*' => $envelope($patch)];
+unset($options[HS_BG_Timewarp_Data::OPTION]);
+HS_BG_Timewarp_Data::forget();
+HS_BG_Timewarp_Sync::run();
+check(null === HS_BG_Timewarp_Tooltip::cost('BG34_Giant_362'), 'No price is invented without any valid source');
+$pricedPatch['meta']['fetched_at'] = $patch['meta']['fetched_at'];
+$responses = ['TOP_50_PERCENT:CURRENT_BATTLEGROUNDS_PATCH' => $envelope($pricedPatch)];
+$stats = HS_BG_Timewarp_Sync::run();
+check(7 === $stats['failed'] && 1 === $stats['updated'] && 0 === $stats['unchanged'] && 2 === HS_BG_Timewarp_Tooltip::cost('BG34_Giant_362'), 'The first known price is usable even if the preferred sample failed');
+
+$future = $payload;
+$future['meta']['fetched_at'] = gmdate('c', time() + 2 * DAY_IN_SECONDS);
+check(null === HS_BG_Timewarp_Data::parse($future), 'A future sample cannot lock the shared price dictionary');
+$corrupt = $snapshot;
+$corrupt['slices']['all:patch']['fetched'] = time() + 2 * DAY_IN_SECONDS;
+HS_BG_Timewarp_Data::save($corrupt);
+HS_BG_Timewarp_Sync::run();
+check(2 === HS_BG_Timewarp_Tooltip::cost('BG34_Giant_362'), 'A legacy future sample cannot freeze prices during a partial refresh');
+$responses = ['*' => $envelope($pricedPatch)];
+HS_BG_Timewarp_Sync::run();
+check(strtotime($pricedPatch['meta']['fetched_at']) === HS_BG_Timewarp_Data::snapshot()['slices']['all:patch']['fetched'], 'A valid import repairs the stored time');
+HS_BG_Timewarp_Data::save($snapshot);
 
 $before = $snapshot['slices']['top50:week'];
 $requests = [];
@@ -289,7 +383,8 @@ request('/battleground/timewarp/');
 HS_BG_Timewarp_Page::prepare();
 $html = HS_BG_Timewarp_Page::body();
 check(200 === $status, 'The page answers 200');
-check(str_contains($html, '<h1 class="hs-bgt-hero__title">Хрономальные карты</h1>') && 1 === substr_count($html, '<h1'), 'One page heading');
+check(str_contains($html, '<h1 class="hs-cat-head__title">Хрономальные карты</h1>') && 1 === substr_count($html, '<h1'), 'One page heading');
+check(str_starts_with($html, '<div class="hs-cat td-container-wrap"><section class="hs-cat-head hs-cat-head--wide">') && strpos($html, '</section>') < strpos($html, '<main '), 'Wide category header precedes the tier list');
 check(str_contains($html, '<span class="hs-bgt-card__name">Злой &quot;карта&quot; &amp; &#039;знак&#039;</span>'), 'Names are escaped in text');
 check(str_contains($html, 'data-caption="Злой &quot;карта&quot; &amp; &#039;знак&#039; · тир S'), 'Names are escaped in captions');
 check(!str_contains($html, 'onerror'), 'Markup in names is dropped');
@@ -317,7 +412,7 @@ check(min($GLOBALS['priorities']['pre_handle_404'] ?? array(0)) > 10, 'The page 
 check(in_array([HS_BG_Timewarp_Page::class, 'native_lazyload'], $hooks['rocket_use_native_lazyload_images'] ?? [], true), 'The page registers its WP Rocket lazy-load mode');
 check(true === HS_BG_Timewarp_Page::native_lazyload(false), 'The page asks WP Rocket for native lazy loading');
 $rocket = (new WP_Rocket\Dependencies\RocketLazyload\Image())->lazyloadImages($html, $html, HS_BG_Timewarp_Page::native_lazyload(false));
-preg_match_all('/<img [^>]*hs-bgt-hero__art[^>]*>|<span class="hs-bgt-card__art"><img [^>]*>/', $rocket, $optimized);
+preg_match_all('/<img [^>]*hs-cat-head__art[^>]*>|<span class="hs-bgt-card__art"><img [^>]*>/', $rocket, $optimized);
 $lazy = array_filter($optimized[0], static fn(string $image): bool => str_contains($image, 'loading="lazy"'));
 $eager = array_filter($optimized[0], static fn(string $image): bool => str_contains($image, 'loading="eager"'));
 check(204 === count($optimized[0]) && 187 === count($lazy) && 17 === count($eager), 'After WP Rocket: 17 images load at once, 187 lazily: ' . count($eager) . '/' . count($lazy));
@@ -335,11 +430,11 @@ check(str_contains($html, '<span class="is-active" aria-current="true">Топ-50
 check(str_contains($html, 'href="https://hs-manacost.ru/battleground/timewarp/?mmr=top20" rel="nofollow"') && str_contains($html, '>Топ-5%</a>'), 'Other slices are linked');
 check(str_contains($html, 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BG37_Giant_526.png" data-hs-lightbox'), 'Tiles open the full card');
 check(str_contains($html, '<img src="https://art.hearthstonejson.com/v1/256x/BG37_Giant_526.webp" alt="" width="256" height="256"') && !str_contains($html, '/256x/BG37_Giant_526.png'), 'Tiles show light WebP art, not the rendered card');
-check(str_contains($html, '<img class="hs-bgt-hero__art" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/assets/banner-820.webp"') && str_contains($html, 'banner-1640.webp 1640w') && str_contains($html, 'sizes="(max-width: 1040px) 100vw, 1040px"'), 'Banner shows the Battlegrounds art with matching 1040px sizes');
-check(str_contains($html, '<nav class="hs-bgt-crumbs" aria-label="Вы здесь">') && str_contains($html, 'https://hs-manacost.ru/category/polya-srazhenij/') && str_contains($html, '<span aria-current="page">Хрономальные карты</span>'), 'Visible breadcrumbs match the schema trail');
+check(str_contains($html, '<img class="hs-cat-head__art" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/assets/banner-820.webp"') && str_contains($html, 'banner-1640.webp 1640w') && str_contains($html, 'sizes="(max-width: 767px) 100vw, 78vw"'), 'Banner shows the Battlegrounds art with category image sizes');
+check(str_contains($html, '<nav class="hs-cat-head__crumbs" aria-label="Вы здесь">') && str_contains($html, 'https://hs-manacost.ru/category/polya-srazhenij/') && str_contains($html, '<span aria-current="page">Хрономальные карты</span>'), 'Visible breadcrumbs match the schema trail');
 check(str_contains($html, '<nav class="hs-bgt-related"') && str_contains($html, 'https://hs-manacost.ru/battleground/games/') && str_contains($html, 'https://hs-manacost.ru/battleground/video/'), 'Related Battlegrounds sections are linked');
-check(1 === preg_match('/<img class="hs-bgt-hero__art"[^>]* loading="eager" fetchpriority="high"[^>]* data-no-lazy="1">/', $html), 'Banner art is the first image to load');
-check(str_contains($html, '<ul class="hs-bgt-hero__facts"><li>Топ-50%, 7 дней</li><li>203 карты</li><li>' . "1,5\u{00A0}млн" . ' выборов</li><li>обновлено '), 'Banner states the sample and its size in one line');
+check(1 === preg_match('/<img class="hs-cat-head__art"[^>]* loading="eager" fetchpriority="high"[^>]* data-no-lazy="1">/', $html), 'Banner art is the first image to load');
+check(str_contains($html, '<ul class="hs-cat-head__stats"><li>Топ-50%, 7 дней</li><li>203 карты</li><li>' . "1,5\u{00A0}млн" . ' выборов</li><li>обновлено '), 'Banner states the sample and its size in one line');
 check(str_contains($html, '<span class="hs-bgt-card__cost hs-bgt-cost-2" aria-hidden="true"></span>'), 'Chronum price is the in-game gem');
 check(!str_contains($html, 'hs-bgt-notice'), 'Fresh premium data needs no note');
 
@@ -358,7 +453,7 @@ check(str_contains($html, 'Для этой выборки статистики �
 unset($options[HS_BG_Timewarp_Data::OPTION]);
 request('/battleground/timewarp/');
 HS_BG_Timewarp_Page::prepare();
-check(str_contains(HS_BG_Timewarp_Page::body(), 'загружается'), 'The first visit before an import says data is loading');
+check(str_contains(HS_BG_Timewarp_Page::body(), 'загружается') && str_contains(HS_BG_Timewarp_Page::body(), 'hs-cat-head__title'), 'The first visit before an import says data is loading');
 check(['noindex' => true, 'follow' => true] === HS_BG_Timewarp_Seo::robots(['index' => true]), 'A page without statistics is not indexed');
 $responses = ['*' => $envelope($payload)];
 HS_BG_Timewarp_Sync::run();
