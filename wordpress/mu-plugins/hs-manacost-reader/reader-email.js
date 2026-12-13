@@ -159,6 +159,7 @@
 					return;
 				}
 				mask( true );
+				reveal.disabled = true;
 				const fields = { email: email.value.trim(), password: password.value };
 				if ( registering ) Object.assign( fields, { name: name.value.trim(), country: country.value.trim(), newsletterOptIn: false } );
 				const controller = new AbortController();
@@ -180,6 +181,7 @@
 				password.value = '';
 				if ( ! error ) return show( 'verify', fields.email );
 				warn( error );
+				reveal.disabled = false;
 				submit.disabled = false;
 				submit.textContent = 'Получить код';
 				password.focus();

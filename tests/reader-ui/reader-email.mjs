@@ -11,6 +11,7 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
   const account = 'reader@example.test';
   const secret = 'fixture value';
   const posts = [];
+  let hiddenWhileSending = false;
   const starts = [];
   let outcome = 'invalid', status = 200, lastReturn = '';
   const provider = 'https://hearthpulse.net/api/auth/';
@@ -32,6 +33,7 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
     }
     assert.ok([provider + 'login', provider + 'register'].includes(req.url()));
     assert.equal(await req.headerValue('cookie'), null);
+    hiddenWhileSending = await guest.locator('[data-reveal]').isDisabled() && await password.isVisible();
     posts.push({ url: req.url(), body: req.postDataJSON() });
     if (status === 0) return route.abort();
     return route.fulfill({ status, headers, json: status === 200 ? {success: true, email: account}
@@ -88,9 +90,13 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
   await email.fill(account);
   for (status of [401, 429, 503, 0]) {
     await password.fill(secret);
+    await open('Показать пароль');
     const previous = posts.length;
     await open('Получить код');
     await problem.waitFor();
+    assert.ok(hiddenWhileSending, 'lock password visibility until the response');
+    assert.equal(await guest.locator('[data-reveal]').isEnabled(), true);
+    assert.equal(await password.inputValue(), '');
     assert.ok((await problem.innerText()).length > 8 && !(await problem.innerText()).includes('script'));
     assert.equal(posts.length, previous + 1, 'never retry a password POST automatically');
     assert.deepEqual(posts.at(-1), {url: provider + 'login', body: {email: account, password: secret}});
