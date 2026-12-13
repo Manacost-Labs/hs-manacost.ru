@@ -41,24 +41,35 @@ HTML;
 }
 
 /**
+ * Puts the Telegram strip under the Newspaper header, or before the main content when the
+ * partner block is missing.
+ *
+ * @param string $html Rendered public-page markup.
+ * @return string
+ */
+function manacost_insert_telegram_news_strip( string $html ): string {
+	$header_pattern = '/(<div\b[^>]*\bclass=(?:["\'])[^"\']*\btd-header-wrap\b[^"\']*(?:["\'])[^>]*>.*?)(<aside\b[^>]*\bclass=(?:["\'])[^"\']*\bsite-partnership\b[^"\']*(?:["\'])[^>]*>)/is';
+	$injected       = preg_replace( $header_pattern, '$1' . manacost_telegram_news_strip_markup() . '$2', $html, 1 );
+
+	if ( is_string( $injected ) && $injected !== $html ) {
+		return $injected;
+	}
+
+	$main_pattern = '/(<div\b[^>]*\bclass=(?:["\'])[^"\']*\btd-main-content-wrap\b[^"\']*(?:["\'])[^>]*>)/i';
+	$injected     = preg_replace( $main_pattern, manacost_telegram_news_strip_markup() . '$1', $html, 1 );
+
+	return is_string( $injected ) ? $injected : $html;
+}
+
+/**
  * Inserts the Telegram strip directly beneath the Newspaper header.
  *
  * @param string $html Rendered public-page markup.
  * @return string
  */
 function manacost_inject_telegram_news_strip( string $html ): string {
-	$header_pattern = '/(<div\b[^>]*\bclass=(?:["\'])[^"\']*\btd-header-wrap\b[^"\']*(?:["\'])[^>]*>.*?)(<aside\b[^>]*\bclass=(?:["\'])[^"\']*\bsite-partnership\b[^"\']*(?:["\'])[^>]*>)/is';
-	$injected       = preg_replace( $header_pattern, '$1' . manacost_telegram_news_strip_markup() . '$2', $html, 1 );
-
-	if ( is_string( $injected ) && $injected !== $html ) {
-		$html = $injected;
-	} else {
-		$main_pattern = '/(<div\b[^>]*\bclass=(?:["\'])[^"\']*\btd-main-content-wrap\b[^"\']*(?:["\'])[^>]*>)/i';
-		$injected     = preg_replace( $main_pattern, manacost_telegram_news_strip_markup() . '$1', $html, 1 );
-
-		if ( is_string( $injected ) ) {
-			$html = $injected;
-		}
+	if ( ! manacost_telegram_news_strip_hidden() ) {
+		$html = manacost_insert_telegram_news_strip( $html );
 	}
 
 	$footer_pattern = '/(<div\b[^>]*\bclass=(?:["\'])[^"\']*\btd-footer-wrapper\b[^"\']*(?:["\'])[^>]*>)/i';
@@ -186,6 +197,104 @@ function manacost_render_telegram_news_strip_style(): void {
 
 add_action( 'template_redirect', 'manacost_start_telegram_news_strip_buffer', 0 );
 add_action( 'wp_head', 'manacost_render_telegram_news_strip_style', 100 );
+
+/**
+ * Option of «Настройки → Общие» that hides the Telegram strip under the header.
+ */
+const MANACOST_TELEGRAM_STRIP_HIDDEN_OPTION = 'manacost_telegram_strip_hidden';
+
+/**
+ * Whether an editor has hidden the Telegram strip.
+ *
+ * @return bool
+ */
+function manacost_telegram_news_strip_hidden(): bool {
+	return '1' === (string) get_option( MANACOST_TELEGRAM_STRIP_HIDDEN_OPTION, '0' );
+}
+
+/**
+ * Adds the «Полоска Telegram» checkbox to «Настройки → Общие».
+ *
+ * @return void
+ */
+function manacost_register_telegram_news_strip_setting(): void {
+	register_setting(
+		'general',
+		MANACOST_TELEGRAM_STRIP_HIDDEN_OPTION,
+		array(
+			'type'              => 'string',
+			'default'           => '0',
+			'show_in_rest'      => false,
+			'sanitize_callback' => 'manacost_sanitize_telegram_news_strip_hidden',
+		)
+	);
+	add_settings_field(
+		MANACOST_TELEGRAM_STRIP_HIDDEN_OPTION,
+		'Полоска Telegram',
+		'manacost_render_telegram_news_strip_setting',
+		'general'
+	);
+}
+
+/**
+ * Stores the checkbox as '1' or '0'; an unchecked box is not posted at all.
+ *
+ * @param mixed $value Submitted value.
+ * @return string
+ */
+function manacost_sanitize_telegram_news_strip_hidden( $value ): string {
+	return is_scalar( $value ) && '' !== (string) $value && '0' !== (string) $value ? '1' : '0';
+}
+
+/**
+ * Prints the checkbox in «Настройки → Общие».
+ *
+ * @return void
+ */
+function manacost_render_telegram_news_strip_setting(): void {
+	$name = MANACOST_TELEGRAM_STRIP_HIDDEN_OPTION;
+	printf(
+		'<fieldset><legend class="screen-reader-text"><span>Полоска Telegram</span></legend><label for="%1$s"><input type="checkbox" id="%1$s" name="%1$s" value="1"%2$s> %3$s</label><p class="description">%4$s</p></fieldset>',
+		$name, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- constant option name.
+		checked( manacost_telegram_news_strip_hidden(), true, false ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core attribute helper.
+		esc_html( 'Скрыть полоску «Актуальные и быстрые новости в Telegram» под шапкой' ),
+		esc_html( 'Оранжевая полоска Boosty над подвалом остаётся. Кэш страниц сбросится сам после сохранения.' )
+	);
+}
+
+/**
+ * Purges the page caches when the strip is hidden or shown again.
+ *
+ * @param mixed $old_value Previous value; '' when the option did not exist.
+ * @param mixed $new_value New value.
+ * @return void
+ */
+function manacost_purge_after_telegram_news_strip_change( $old_value, $new_value ): void {
+	$was_hidden = '1' === (string) $old_value;
+	$is_hidden  = '1' === (string) $new_value;
+	if ( $was_hidden === $is_hidden || ! class_exists( 'Manacost_Cache_Purge' ) ) {
+		return;
+	}
+
+	// The theme-option purge defers instead of dropping a change made inside the throttle window.
+	Manacost_Cache_Purge::purge_after_newspaper_options_change( $was_hidden, $is_hidden, MANACOST_TELEGRAM_STRIP_HIDDEN_OPTION );
+}
+
+/**
+ * The first save creates the option, which fires add_option_* instead of update_option_*.
+ *
+ * @param string $option Option name.
+ * @param mixed  $value  Saved value.
+ * @return void
+ */
+function manacost_purge_after_telegram_news_strip_added( string $option, $value ): void {
+	unset( $option );
+	manacost_purge_after_telegram_news_strip_change( '0', $value );
+}
+
+add_action( 'admin_init', 'manacost_register_telegram_news_strip_setting' );
+add_action( 'update_option_' . MANACOST_TELEGRAM_STRIP_HIDDEN_OPTION, 'manacost_purge_after_telegram_news_strip_change', 10, 2 );
+add_action( 'add_option_' . MANACOST_TELEGRAM_STRIP_HIDDEN_OPTION, 'manacost_purge_after_telegram_news_strip_added', 10, 2 );
 
 /**
  * Replaces the icon-font glyph with the official Boosty mark while preserving
