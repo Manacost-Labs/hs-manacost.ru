@@ -248,7 +248,7 @@ echo json_encode($GLOBALS['assets']);'''
         for native_api in ('wp_get_current_user', 'get_current_user_id', 'wp_insert_comment', 'wp_list_comments', 'comment_form'):
             self.assertNotIn(native_api, self.php)
 
-    def test_only_social_methods_use_builtin_reader_start_and_email_is_local(self):
+    def test_local_methods_prevent_legacy_redirects_and_shortcode_overrides(self):
         # Like WP esc_attr(), preserve existing HTML entities when rendering the shortcode.
         fixture = """
         define('ABSPATH','/fixture/');
@@ -261,11 +261,14 @@ echo json_encode($GLOBALS['assets']);'''
         """
         for override in ('/other/', '/&#47;example.invalid/'):
             html = subprocess.run(['php', '-r', fixture, str(PHP), override], capture_output=True, text=True, check=True).stdout
-            self.assertNotIn('&amp;method=register', html)
+            self.assertNotIn('/reader-auth/start', html)
+            self.assertNotIn('/other/', html)
+            self.assertNotIn('example.invalid', html)
+            self.assertIn('до 30 дней', html)
             self.assertIn('data-reader-register', html)
             self.assertIn('autocomplete="one-time-code"', html)
             for method in ('telegram', 'google', 'discord', 'yandex'):
-                self.assertIn(f'href="/reader-auth/start?returnTo=%2Faccount%2F&amp;method={method}"', html)
+                self.assertIn(f'data-provider="{method}"', html)
 
     def test_account_omits_secondary_panels_and_repeated_copy(self):
         fixture = "define('ABSPATH','/fixture/'); function hs_manacost_reader_is_account_request(){return true;} function esc_attr($s){return htmlspecialchars($s,ENT_QUOTES,'UTF-8');} function esc_html($s){return htmlspecialchars($s,ENT_QUOTES,'UTF-8');} function esc_html__($s,$domain=''){return esc_html($s);} "

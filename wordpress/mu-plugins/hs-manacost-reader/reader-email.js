@@ -32,9 +32,7 @@
 			const pending = JSON.parse( sessionStorage.getItem( pendingKey ) );
 			if ( match && pending?.id === match[ 2 ] && pending.expires > Date.now() ) {
 				sessionStorage.removeItem( pendingKey );
-				const path = article( pending.path );
-				if ( match[ 1 ] !== 'ok' ) return { mode: 'verify', path, error: messages[ match[ 1 ] ] };
-				if ( pending.legacy === true ) return { mode: 'resume', path };
+				if ( match[ 1 ] !== 'ok' ) return { mode: 'verify', path: article( pending.path ), error: messages[ match[ 1 ] ] };
 			}
 		} catch { /* Ignore unmatched returns. */ }
 		return {};
@@ -59,22 +57,64 @@
 	function create( panel, actions ) {
 		const entry = takeEntry();
 		const path = entry.path || '/account/';
-		const target = '?returnTo=' + encodeURIComponent( path );
-		const intro = panel.querySelector( 'p' );
-		const methods = panel.querySelector( '.mc-reader__methods' );
-		const divider = panel.querySelector( '.mc-reader__or' );
-		const register = panel.querySelector( '[data-reader-register]' );
+		const find = selector => panel.querySelector( selector );
+		const intro = find( 'p' );
+		const methods = find( '.mc-reader__methods' );
+		const divider = find( '.mc-reader__or' );
+		const register = find( '[data-reader-register]' );
 		const tagline = intro.textContent;
+		const failure = find( '[data-social-error]' );
 		let form, request;
-		for ( const link of methods.querySelectorAll( 'a' ) ) {
-			const url = new URL( link.href );
-			url.searchParams.set( 'returnTo', path );
-			link.href = url.pathname + url.search;
+
+		async function authorize( postForm, fields, failed ) {
+			const controller = new AbortController();
+			request = controller;
+			const timer = setTimeout( () => controller.abort(), 10000 );
+			try {
+				const response = await fetch( '/reader-auth/email?returnTo=' + encodeURIComponent( path ), {
+					method: 'POST', headers: { 'X-Reader-Email': '1' }, redirect: 'error', signal: controller.signal,
+				} );
+				const attempt = await response.json();
+				if ( request !== controller ) return;
+				if ( ! response.ok || ! /^[a-f0-9]{64}$/.test( attempt.intent ) ) throw new Error();
+				fields.consent = 'reader-30d';
+				for ( const key of [ 'state', 'nonce', 'codeChallenge' ] ) {
+					if ( ! /^[A-Za-z0-9_-]{43}$/.test( attempt[ key ] ) ) throw new Error();
+					fields[ key ] = attempt[ key ];
+				}
+				if ( postForm !== methods ) {
+					fields.intent = attempt.intent;
+					sessionStorage.setItem( pendingKey, JSON.stringify( { id: fields.intent, path, expires: Date.now() + 300000 } ) );
+				}
+				postForm.addEventListener( 'formdata', e => {
+					for ( const [ key, value ] of Object.entries( fields ) ) e.formData.set( key, value );
+				}, { once: true } );
+				postForm.submit();
+			} catch {
+				if ( request !== controller ) return;
+				request = null;
+				failed();
+			} finally {
+				clearTimeout( timer );
+			}
 		}
+
+		for ( const button of methods.elements ) button.onclick = () => {
+			if ( request ) return;
+			methods.inert = true;
+			failure.hidden = true;
+			void authorize( methods, { method: button.dataset.provider }, () => {
+				methods.inert = false;
+				failure.hidden = false;
+				button.focus();
+			} );
+		};
 
 		function clear() {
 			request?.abort();
 			request = null;
+			methods.inert = false;
+			failure.hidden = true;
 			if ( form ) {
 				form.reset();
 				form.remove();
@@ -85,10 +125,9 @@
 		function show( mode = entry.mode, address = '', problem = entry.error ) {
 			entry.mode = entry.error = undefined;
 			clear();
-			if ( mode === 'resume' ) return location.replace( '/reader-auth/start' + target );
 			const registering = mode === 'register', signingIn = mode === 'login';
 			const verifying = mode === 'verify';
-			panel.querySelector( 'h2' ).textContent = verifying ? 'Проверка почты' : signingIn ? 'Вход' : 'Регистрация';
+			find( 'h2' ).textContent = verifying ? 'Проверка почты' : signingIn ? 'Вход' : 'Регистрация';
 			intro.textContent = verifying ? 'Введите шестизначный код из письма' : registering ? 'Создайте аккаунт по почте' : tagline;
 			methods.hidden = divider.hidden = registering || verifying;
 			divider.textContent = mode ? 'или по почте' : 'или';
@@ -103,7 +142,7 @@
 				actions.append( signingIn ? 'Нет аккаунта?' : 'Уже есть аккаунт?', login );
 			}
 			if ( ! mode ) return;
-			form = panel.querySelector( 'template' ).content.firstElementChild.cloneNode( true );
+			form = find( 'template' ).content.firstElementChild.cloneNode( true );
 			const field = selector => form.querySelector( selector );
 			const email = field( '[type=email]' ), password = field( '[type=password]' );
 			const name = field( '[data-name]' ), country = field( '[data-country]' );
@@ -136,41 +175,16 @@
 			back.onclick = () => { show( null ); register.focus(); };
 			const existing = field( '[data-code-entry]' );
 			existing.onclick = () => show( 'verify' );
-			async function confirmCode() {
-				const current = form;
+			function confirmCode() {
 				const label = submit.textContent;
-				const fields = { email: address || email.value.trim(), code: code.value };
 				submit.disabled = true;
 				submit.textContent = 'Проверяем…';
 				warn( '' );
-				try {
-					const response = await fetch( '/reader-auth/email' + target, {
-						method: 'POST', headers: { 'X-Reader-Email': '1' }, redirect: 'error', signal: AbortSignal.timeout( 10000 ),
-					} );
-					const attempt = await response.json();
-					if ( form !== current ) return;
-					const legacy = response.status === 404 && attempt.error === 'not_found';
-					if ( legacy ) {
-						fields.intent = Array.from( crypto.getRandomValues( new Uint8Array( 32 ) ), n => n.toString( 16 ).padStart( 2, '0' ) ).join( '' );
-					} else {
-						if ( ! response.ok || ! /^[a-f0-9]{64}$/.test( attempt.intent ) ) throw new Error();
-						fields.intent = attempt.intent;
-						fields.consent = 'reader-30d';
-						for ( const key of [ 'state', 'nonce', 'codeChallenge' ] ) {
-							if ( ! /^[A-Za-z0-9_-]{43}$/.test( attempt[ key ] ) ) throw new Error();
-							fields[ key ] = attempt[ key ];
-						}
-					}
-					sessionStorage.setItem( pendingKey, JSON.stringify( { id: fields.intent, legacy, path, expires: Date.now() + 300000 } ) );
-					form.addEventListener( 'formdata', e => {
-						for ( const [ key, value ] of Object.entries( fields ) ) e.formData.set( key, value );
-					}, { once: true } );
-					form.submit();
-				} catch {
+				void authorize( form, { email: address || email.value.trim(), code: code.value }, () => {
 					submit.disabled = false;
 					submit.textContent = label;
 					warn( messages.unavailable );
-				}
+				} );
 			}
 
 			async function sendCode() {
@@ -210,14 +224,14 @@
 
 			form.addEventListener( 'submit', event => {
 				event.preventDefault();
-				if ( ! submit.disabled ) void ( verifying ? confirmCode() : sendCode() );
+				if ( ! request && ! submit.disabled ) void ( verifying ? confirmCode() : sendCode() );
 			} );
 			panel.append( form );
 			if ( problem ) warn( problem );
 			( registering ? name : address ? code : email ).focus();
 		}
 		register.onclick = () => show( 'register' );
-		return { show, clear, active: () => Boolean( form ), discard: () => { entry.mode = entry.error = undefined; } };
+		return { show, clear, active: () => Boolean( form || request ), discard: () => { entry.mode = entry.error = undefined; } };
 	}
 
 	window.hsManacostReaderEmail = { create };

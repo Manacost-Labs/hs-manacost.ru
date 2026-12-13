@@ -27,7 +27,8 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
   let hiddenWhileSending = false;
   const starts = [];
   let outcome = 'invalid', status = 200, lastReturn = '', prepareStatus = 200;
-  const attempts = [];
+  const attempts = [], social = [];
+  const article = readerArticlePath + '#reader-comments';
   const handshake = { intent: 'a'.repeat(64), state: 's'.repeat(43), nonce: 'n'.repeat(43), codeChallenge: 'c'.repeat(43) };
   await page.route('**/reader-auth/email?**', route => {
     const req = route.request();
@@ -45,16 +46,19 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     assert.equal(req.method(), 'POST');
     assert.equal(req.headers().origin, origin);
+    if (req.url() === 'https://hearthpulse.net/identity/reader/social') {
+      assert.equal(req.isNavigationRequest(), true);
+      assert.match(req.headers()['content-type'], /^application\/x-www-form-urlencoded/);
+      const fields = new URLSearchParams(req.postData());
+      assert.deepEqual([...fields.keys()].sort(), ['codeChallenge', 'consent', 'method', 'nonce', 'state']);
+      assert.equal(fields.get('consent'), 'reader-30d');
+      for (const key of ['state', 'nonce', 'codeChallenge']) assert.equal(fields.get(key), handshake[key]);
+      social.push(fields.get('method'));
+      const destination = social.at(-1) === 'yandex' ? '/account/?login=failed' : attempts.at(-1);
+      return route.fulfill({ status: 303, headers: { location: origin + destination } });
+    }
     if (req.url() === provider + 'reader/verify') {
       const fields = new URLSearchParams(req.postData());
-      if (prepareStatus === 404) {
-        assert.deepEqual([...fields.keys()].sort(), ['code', 'email', 'intent']);
-        assert.equal(fields.get('email'), account);
-        assert.equal(fields.get('code'), '012345');
-        assert.match(fields.get('intent'), /^[a-f0-9]{64}$/);
-        lastReturn = origin + '/account/#reader-email=ok.' + fields.get('intent');
-        return route.fulfill({ status: 303, headers: { location: lastReturn } });
-      }
       assert.deepEqual([...fields.keys()].sort(), ['code', 'codeChallenge', 'consent', 'email', 'intent', 'nonce', 'state']);
       for (const [key, value] of Object.entries(handshake)) assert.equal(fields.get(key), value);
       assert.equal(fields.get('consent'), 'reader-30d');
@@ -78,6 +82,54 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
     return route.fulfill({ contentType: 'text/html', body: '<title>Reader</title>' });
   });
   await page.context().addCookies([{ url: 'https://hearthpulse.net', name: 'fixture', value: 'omit', sameSite: 'None', secure: true }]);
+  for (const [method, name] of Object.entries({ telegram:'Telegram', google:'Google', discord:'Discord', yandex:'Яндекс ID' })) {
+    await ready();
+    const signingIn = ['google', 'yandex'].includes(method);
+    await page.goto(origin + '/account/' + (signingIn ? '#login=' + encodeURIComponent(article) : ''));
+    await guest.waitFor();
+    if (signingIn) {
+      await email.fill(account);
+      await password.fill(secret);
+    }
+    assert.ok(await guest.locator('#mc-reader-social-consent').isVisible());
+    const button = guest.getByRole('button', {name, exact:true});
+    await button.focus();
+    await Promise.all([page.waitForEvent('domcontentloaded'), page.keyboard.press('Enter')]);
+    assert.equal(social.at(-1), method);
+    assert.equal(attempts.at(-1), signingIn ? article : '/account/');
+    if (method === 'yandex') {
+      await guest.waitFor();
+      assert.match(await page.locator('[data-reader-status]').innerText(), /Не получилось/);
+    } else assert.equal(page.url(), origin + attempts.at(-1));
+  }
+  assert.equal(social.length, 4);
+  assert.equal(attempts.length, 4);
+  assert.deepEqual(starts, []);
+  await ready();
+  for (prepareStatus of [403, 429, 503, 404]) {
+    const count = attempts.length;
+    await guest.locator('[data-provider=telegram]').evaluate(button => { button.click(); button.click(); });
+    await guest.locator('[data-social-error]').waitFor();
+    assert.equal(attempts.length, count + 1);
+    assert.ok(await guest.locator('[data-provider=telegram]').evaluate(button => document.activeElement === button));
+    assert.equal(social.length, 4);
+    assert.deepEqual(starts, []);
+  }
+  // A stale preparation cannot navigate away after switching to email.
+  let finish;
+  const delayed = new Promise(resolve => { finish = resolve; });
+  const held = async route => { await delayed; await route.fulfill({ json: handshake }).catch(() => {}); };
+  await page.route('**/reader-auth/email?**', held);
+  await Promise.all([page.waitForRequest('**/reader-auth/email?**'), open('Discord')]);
+  const aborted = page.waitForEvent('requestfailed', req => req.url().includes('/reader-auth/email?'));
+  await open('Регистрация по почте');
+  await aborted;
+  finish();
+  await page.unroute('**/reader-auth/email?**', held);
+  assert.equal(await password.isVisible(), true);
+  assert.equal(social.length, 4);
+  attempts.length = 0;
+  prepareStatus = 200;
   for (const width of [320, 390, 720, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: width === 720 ? 450 : 890 });
     await ready();
@@ -86,7 +138,7 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
     const top = await headingTop();
     await open('Регистрация по почте');
     assert.ok(Math.abs((await headingTop()) - top) < 1, 'keep the heading in place when switching modes');
-    const animated = await guest.locator('form').evaluate(async form => {
+    const animated = await guest.locator('.mc-reader__mail').evaluate(async form => {
       const enabled = getComputedStyle(form).animationName !== 'none';
       // A subpixel translation can round a 44px control down during the entrance.
       await Promise.all(form.getAnimations().map(animation => animation.finished));
@@ -178,10 +230,9 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
   assert.equal(starts.length, 0);
   assert.equal(await page.evaluate(value => JSON.stringify([localStorage, sessionStorage]).includes(value), account), false);
   await ready();
-  const article = readerArticlePath + '#reader-comments';
   await page.goto(origin + '/account/#login=' + encodeURIComponent(article));
   await password.waitFor();
-  assert.equal(new URL(await guest.getByRole('link', {name: 'Google'}).getAttribute('href'), origin).searchParams.get('returnTo'), article);
+  assert.ok(await guest.getByRole('button', {name: 'Google'}).isVisible());
   await email.fill(account);
   await password.fill(secret);
   await open('Получить код');
@@ -196,26 +247,25 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
   await guest.waitFor();
   assert.equal(new URL(page.url()).hash, '');
   assert.deepEqual(starts, [], 'a matching intent for direct login cannot trigger a second sign-in');
-  // During a rolling upgrade the previous Reader returns JSON not_found.
+  // Unavailable Reader versions must never reopen the identity provider's login page.
   prepareStatus = 404;
   await ready();
-  await page.goto(origin + '/account/#login=' + encodeURIComponent(article));
+  await open('Войти');
   await email.fill(account);
   await password.fill(secret);
   await open('Получить код');
   await code.fill('012345');
   await open('Подтвердить и войти');
-  await page.waitForURL(origin + '/reader-auth/start?**', {timeout: 5000});
-  assert.deepEqual(starts, [article]);
-  await page.goto(lastReturn);
-  await guest.waitFor();
-  assert.equal(new URL(page.url()).hash, '');
-  assert.deepEqual(starts, [article], 'legacy success cannot be replayed');
+  await problem.waitFor();
+  assert.equal(await code.inputValue(), '012345');
+  assert.deepEqual(starts, []);
   for (const bad of ['//example.invalid', '/%2fother', '/a%23b/', '/a%255Cb/', '/%2e%2e/admin/', '/%00a/', '/%ff/',
     '/wp-admin/', '/reader-api/v1/me', '/account/']) {
     await ready();
     await page.goto(origin + '/account/#login=' + encodeURIComponent(bad));
     await password.waitFor();
-    assert.equal(new URL(await guest.getByRole('link', {name: 'Google'}).getAttribute('href'), origin).searchParams.get('returnTo'), '/account/', bad);
+    await open('Google');
+    await guest.locator('[data-social-error]').waitFor();
+    assert.equal(attempts.at(-1), '/account/', bad);
   }
 }
