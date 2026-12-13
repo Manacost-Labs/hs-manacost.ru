@@ -15,9 +15,13 @@ const report = { errors: [], checks: [] };
 const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
 
 const browser = await chromium.launch({ headless: true });
+// The disposable WordPress has no production uploads. Keep the same logo in the layout checks.
+const logoURL = `${base}/wp-content/uploads/2026/01/unnamed.png`;
+const serveLogo = route => route.fulfill({ path: 'public/pwa-icons/icon-192.png', contentType: 'image/png' });
 async function open(url, width, height, mobile = false) {
 	const context = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
 	const page = await context.newPage();
+	await page.route(logoURL, serveLogo);
 	page.on('pageerror', e => report.errors.push(`${width}: ${e.message}`));
 	const response = await page.goto(url);
 	check(response.status() === 200, `${url} answers 200 at ${width}px`);
@@ -25,6 +29,32 @@ async function open(url, width, height, mobile = false) {
 }
 const states = page => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.hs-hdr__section')].map(li => [li.dataset.hsSection, li.querySelector('.hs-hdr__caret').getAttribute('aria-expanded') === 'true' && !li.querySelector('.hs-hdr__dd').hidden])));
 const openOnes = async page => Object.entries(await states(page)).filter(([, v]) => v).map(([k]) => k).join(',');
+
+// The first download can fail after both versions of the mark have joined it.
+for (const mode of ['slow', 'reset', 'offline']) {
+	const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+	const logos = phone.locator('.hs-hdr__logo img, .site-masthead-mark img');
+	let requests = 0;
+	await phone.route(logoURL, async route => {
+		const attempt = ++requests;
+		await phone.locator('.hs-hdr__logo img').waitFor({ state: 'attached' });
+		if (mode === 'offline' && attempt === 2) {
+			// A logo parsed while the retry is in flight must not start a third download.
+			await phone.locator('.hs-hdr__logo img').evaluate(image => image.replaceWith(image.cloneNode()));
+		}
+		if (mode === 'offline' || (mode === 'reset' && attempt === 1)) return route.abort('connectionreset');
+		await serveLogo(route);
+	});
+	await phone.goto(base + '/');
+	check(await logos.count() === 2, 'The fixture renders both logos');
+	check(await phone.locator('.hs-hdr__logo').isVisible(), 'The home link is available on the phone');
+	if (mode !== 'offline') {
+		await logos.evaluateAll(images => Promise.all(images.map(image => image.decode())));
+		check(await logos.evaluateAll(images => images.every(image => image.naturalWidth === 192)), `Both logos decode after ${mode}`);
+	}
+	check(requests === (mode === 'slow' ? 1 : 2), `Only a failed shared download retries once (${mode})`);
+	await phone.close();
+}
 
 // Desktop.
 let { context, page } = await open(`${base}/`, 1440, 900);
@@ -142,6 +172,7 @@ await context.close();
 
 // Phone.
 ({ context, page } = await open(`${base}/`, 390, 844, true));
+check(await page.locator('.hs-hdr__logo img').evaluate(image => image.naturalWidth === 192), 'The phone layout shows a decoded logo');
 check(await page.locator('.hs-hdr__quick a').evaluateAll(as => as.every(a => a.getBoundingClientRect().right <= innerWidth)), 'All four quick links are in view');
 await page.click('.hs-hdr__menu');
 check(await page.locator('.hs-hdr__menu').getAttribute('aria-expanded') === 'true' && await page.locator('#hs-hdr-panel').isVisible(), '«Меню» opens the panel');
