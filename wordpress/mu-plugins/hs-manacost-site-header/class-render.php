@@ -435,11 +435,10 @@ final class HS_Manacost_Site_Header_Render {
 
 	/** Phone logo from the theme settings, or the site name. */
 	private static function logo(): string {
-		$src = '';
-		if ( class_exists( 'td_util' ) ) {
-			$src = (string) td_util::get_option( 'tds_logo_menu_upload' );
-			$src = '' !== $src ? $src : (string) td_util::get_option( 'tds_logo_upload' );
-		}
+		// Newspaper keeps its settings in the td_011 option (the menu logo, else the main one).
+		$theme = (array) get_option( 'td_011', array() );
+		$src   = (string) ( $theme['tds_logo_menu_upload'] ?? '' );
+		$src   = '' !== $src ? $src : (string) ( $theme['tds_logo_upload'] ?? '' );
 		$name  = (string) get_bloginfo( 'name' );
 		$inner = '' !== $src
 			? '<img src="' . esc_url( $src ) . '" alt="' . esc_attr( $name ) . '" width="64" height="44" data-no-lazy="1" decoding="async">'

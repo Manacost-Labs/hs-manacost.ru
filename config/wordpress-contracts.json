@@ -4198,22 +4198,15 @@
         "name": "td_011",
         "resolved": true,
         "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-site-header/class-render.php",
+        "line": 439
+      },
+      {
+        "name": "td_011",
+        "resolved": true,
+        "api": "get_option",
         "file": "wordpress/mu-plugins/manacost-shared-theme-styles/background.php",
         "line": 24
-      },
-      {
-        "name": "tds_logo_menu_upload",
-        "resolved": true,
-        "api": "get_option",
-        "file": "wordpress/mu-plugins/hs-manacost-site-header/class-render.php",
-        "line": 440
-      },
-      {
-        "name": "tds_logo_upload",
-        "resolved": true,
-        "api": "get_option",
-        "file": "wordpress/mu-plugins/hs-manacost-site-header/class-render.php",
-        "line": 441
       },
       {
         "name": "thumbnail_size_h",

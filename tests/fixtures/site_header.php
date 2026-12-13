@@ -6,7 +6,12 @@ define( 'DAY_IN_SECONDS', 86400 );
 function is_admin() { return false; }
 function add_filter( $hook, $callback, $priority = 10, $args = 1 ) { $GLOBALS['filters'][ $hook ] = $callback; }
 function add_action( $hook, $callback, $priority = 10, $args = 1 ) { $GLOBALS['actions'][ $hook ] = $callback; }
-function get_option( $name, $default = false ) { return 'hs_manacost_site_header' === $name ? $GLOBALS['enabled'] : $default; }
+function get_option( $name, $default = false ) {
+	if ( 'td_011' === $name ) {
+		return array( 'tds_logo_upload' => 'https://hs-manacost.ru/wp-content/uploads/logo-main.png', 'tds_logo_menu_upload' => 'https://hs-manacost.ru/wp-content/uploads/logo-menu.png' );
+	}
+	return 'hs_manacost_site_header' === $name ? $GLOBALS['enabled'] : $default;
+}
 function esc_html( $v ) { return htmlspecialchars( (string) $v, ENT_QUOTES ); }
 function esc_attr( $v ) { return htmlspecialchars( (string) $v, ENT_QUOTES ); }
 function esc_url( $v ) { return htmlspecialchars( (string) $v, ENT_QUOTES ); }
@@ -113,6 +118,7 @@ foreach ( array( 'hs-hdr-dd-decks', 'hs-hdr-lv-decks' ) as $box ) {
 	check( 1 === $all->length, 'One «Все колоды» link per decks menu, no repeated footer: ' . $box );
 }
 check( 1 === $xp->query( '//*[@id="hs-hdr-dd-bg"]/a[contains(@class,"hs-hdr__more")]' )->length, 'A footer link to a page not listed above stays' );
+check( 1 === $xp->query( '//a[@class="hs-hdr__logo"]/img[@src="https://hs-manacost.ru/wp-content/uploads/logo-menu.png"]' )->length, 'Phone logo comes from the Newspaper menu logo setting' );
 $current = $xp->query( '//li[contains(@class,"hs-hdr__section") and contains(@class,"is-current")]' );
 check( 1 === $current->length && 'bg' === $current->item( 0 )->getAttribute( 'data-hs-section' ), 'The BG section is current on /battleground/heroes/' );
 check( $xp->query( '//a[@aria-current="page"][contains(@href,"/battleground/heroes/")]' )->length >= 2, 'The page link is marked current' );
