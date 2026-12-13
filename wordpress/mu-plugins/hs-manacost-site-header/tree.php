@@ -3,8 +3,7 @@
  * Navigation tree of the site header: one source for the desktop bar and the phone panel.
  *
  * Paths are site-relative; the renderer passes them through home_url(), so the mirror and staging link to themselves.
- * Every address of the old «Шапка» menu stays reachable from here (tests/test_site_header.py checks the list),
- * except «Реклама», which the brief moves to the footer (the footer still shows the old menu).
+ * Every address of the old «Шапка» menu stays reachable from here (tests/test_site_header.py checks the list).
  *
  * A section: label, url (the label link opens the catalogue), icon, groups shown in its dropdown, an optional
  * `card` (the newest article of the given category slugs; `tool` is shown when nothing is fresh) and `more` (the
@@ -45,6 +44,12 @@ $hs_header_classes = static function ( string $base, array $slugs ): array {
 };
 
 return array(
+	// The deck feed with its trophy: the first button of the desktop bar, as in the old menu (the phone panel lists it
+	// first too, see `panel`).
+	'lead'      => array(
+		'label' => 'Лента колод',
+		'url'   => '/hearthstone-top-decks/',
+	),
 	'sections'  => array(
 		array(
 			'id'     => 'decks',
@@ -397,6 +402,14 @@ return array(
 			'label' => 'Как начать играть',
 			'url'   => '/category/gajdy-hearthstone/new-player-hearthstone/',
 		),
+		array(
+			'label' => 'Вакансии',
+			'url'   => '/jobs/',
+		),
+		array(
+			'label' => 'Реклама',
+			'url'   => '/reklama-na-sajte/',
+		),
 	),
 	'telegram'  => array(
 		'label' => 'Telegram',
@@ -427,6 +440,11 @@ return array(
 	),
 	// Phone panel, first level: links, sections by id (they open their second level) and «Другие разделы».
 	'panel'     => array(
+		array(
+			'label' => 'Лента колод',
+			'url'   => '/hearthstone-top-decks/',
+			'icon'  => 'trophy',
+		),
 		array(
 			'label' => 'Все публикации',
 			'url'   => '/lenta-sajta-hearthstone/',

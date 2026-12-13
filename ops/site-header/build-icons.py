@@ -56,6 +56,7 @@ ICONS = {
     "moon": "dark_mode",
     "sun": "light_mode",
     "send": "send",
+    "trophy": "trophy",
 }
 # Regular weight at the 20px optical size: the header shows its icons at 18-22px.
 AXES = {"FILL": 0, "GRAD": 0, "opsz": 20, "wght": 400}

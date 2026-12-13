@@ -267,6 +267,30 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 		transform: rotate(180deg);
 	}
 
+	/* «Лента колод» before the sections: a plain link with a gold trophy, no dropdown; underlined on its own page. */
+	.hs-hdr .hs-hdr__lead {
+		display: flex;
+		padding-inline-end: 8px;
+	}
+
+	.hs-hdr .hs-hdr__lead .hs-hdr__label {
+		gap: 7px;
+	}
+
+	.hs-hdr .hs-hdr__lead .hs-hdr__label::after {
+		inset-inline: 10px -4px;
+	}
+
+	.hs-hdr .hs-hdr__lead .hs-hdr__label[aria-current]::after {
+		transform: none;
+	}
+
+	.hs-hdr .hs-hdr__lead .hs-hdr__i {
+		inline-size: 22px;
+		block-size: 22px;
+		color: var(--hh-gold);
+	}
+
 	.hs-hdr .hs-hdr__tools {
 		display: flex;
 		align-items: center;
@@ -909,6 +933,11 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 		color: var(--hh-muted);
 	}
 
+	/* «Лента колод»: the trophy is gold, like the VIP crown. */
+	.hs-hdr .hs-hdr__prow > .hs-hdr__i--trophy {
+		color: var(--hh-gold);
+	}
+
 
 	.hs-hdr .hs-hdr__prow.is-current .hs-hdr__text,
 	.hs-hdr .hs-hdr__prow[aria-current] .hs-hdr__text {
@@ -1108,4 +1137,5 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 .hs-hdr .hs-hdr__i--moon { --hh-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M480-144q-140 0-238-98-98-98-98-238 0-128 84-223 84-95 212-111 12-2 22 4 9 6 14 15 5 9 6 21 0 12-7 23-14 23-21 49-8 27-8 54 0 85 58 144 59 58 144 58 27 0 53-8 27-7 50-21 11-7 23-6 11 1 20 6 9 5 15 15 6 9 4 21-14 128-109 211-96 84-224 84zm-1-72q83 0 149-46 66-46 96-120-20 5-39 8-19 3-38 3-114 0-195-80-80-81-80-195 0-19 3-38 3-19 8-39-74 30-120 96-46 66-46 149 0 109 77 186 76 76 185 76zm-8-254z'/%3E%3C/svg%3E"); }
 .hs-hdr .hs-hdr__i--sun { --hh-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M480-360q50 0 85-35 35-35 35-85 0-50-35-85-35-35-85-35-50 0-85 35-35 35-35 85 0 50 35 85 35 35 85 35zm0 72q-80 0-136-56-56-56-56-136 0-80 56-136 56-56 136-56 80 0 136 56 56 56 56 136 0 80-56 136-56 56-136 56zm-396-156q-15 0-26-10-10-11-10-26 0-15 10-26 11-10 26-10h96q15 0 26 10 10 11 10 26 0 15-10 26-11 10-26 10zm696 0q-15 0-26-10-10-11-10-26 0-15 10-26 11-10 26-10h96q15 0 26 10 10 11 10 26 0 15-10 26-11 10-26 10zm-336-336v-96q0-15 10-26 11-10 26-10 15 0 26 10 10 11 10 26v96q0 15-10 26-11 10-26 10-15 0-26-10-10-11-10-26zm0 696v-96q0-15 10-26 11-10 26-10 15 0 26 10 10 11 10 26v96q0 15-10 26-11 10-26 10-15 0-26-10-10-11-10-26zm-202-583l-50-51q-11-10-11-24 0-15 11-26 10-11 25-11 15 0 25 11l51 50q11 11 11 26 0 14-11 25-10 11-25 11-15 0-26-11zm476 475l-51-50q-11-11-11-25 0-15 11-26 10-11 25-11 15 0 26 11l50 51q11 10 11 24 0 15-11 26-11 11-25 11-14 0-25-11zm-51-475q-11-10-11-25 0-15 11-26l51-50q11-11 25-10 14 0 25 10 11 11 11 25 0 14-11 25l-50 51q-11 11-26 11-14 0-25-11zm-475 475q-11-10-11-25 0-15 11-25l50-51q11-10 25-10 15 0 26 10 11 11 11 26-1 14-11 25l-51 50q-10 11-24 11-15 0-26-11zm288-288z'/%3E%3C/svg%3E"); }
 .hs-hdr .hs-hdr__i--send { --hh-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M780-447l-587 235q-18 7-33-4-16-10-16-29v-470q0-19 16-29 15-11 33-4l587 235q23 9 23 33 0 24-23 33zm-564 148l454-181-454-181v109l216 72-216 72zm0 0v-181-181 109 144z'/%3E%3C/svg%3E"); }
+.hs-hdr .hs-hdr__i--trophy { --hh-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M444-216v-124q-42-8-76-32-35-24-55-62-72-9-121-62-48-54-48-126v-26q0-30 21-51 21-21 51-21h72v-24q0-30 21-51 21-21 51-21h240q30 0 51 21 21 21 21 51v24h72q30 0 51 21 21 21 21 51v24q0 73-48 127-49 54-121 63-20 38-55 62-34 24-76 32v124h120q15 0 26 10 10 11 10 26 0 15-10 26-11 10-26 10h-312q-15 0-26-10-10-11-10-26 0-15 10-26 11-10 26-10zm-156-300v-132h-72v24q0 35 20 64 19 30 52 44zm312-12v-216h-240v216q0 50 35 85 35 35 85 35 50 0 85-35 35-35 35-85zm72 12q33-14 52-44 20-29 20-64v-24h-72zm-192-60z'/%3E%3C/svg%3E"); }
 /* icons:end */

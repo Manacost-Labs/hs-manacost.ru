@@ -78,21 +78,31 @@ libxml_use_internal_errors( true );
 $dom->loadHTML( '<?xml encoding="utf-8"?>' . $html );
 $xp = new DOMXPath( $dom );
 
-// Every address of production's old «Шапка» menu (2026-12-12) is still reachable; «Реклама» moves to the footer.
-$old = array( '/', '/hearthstone-top-decks/', '/viprazdel/', '/category/novosti/', '/lenta-sajta-hearthstone/', '/category/polya-srazhenij/', '/category/polya-srazhenij/gajdy-geroi-polej-srazhenij/', '/category/polya-srazhenij/gajdy-po-strategijam-polej-srazhenij/', '/category/polya-srazhenij/gajdy-polja-srazhenij/', '/battleground/video/', '/battleground/heroes/', '/battleground/timewarp/', '/battleground/games/', '/battleground/seasons/', '/arena-decks/', '/arena/legendary-groups/', '/arena/class-tier-list/', '/category/gajdy-hearthstone/arena-hearthstone/', '/volnyj/', '/category/gajdy-hearthstone/', '/category/meta-game/', '/vs-radar/', '/expansions/', '/category/top-decks-article/', '/category/pot/', '/category/gajdy-hearthstone/new-player-hearthstone/', '/category/gajdy-hearthstone/deathknight-hearthstone/', '/category/gajdy-hearthstone/oxotnik-na-demonov/', '/category/gajdy-hearthstone/warrior-hearthstone/', '/category/gajdy-hearthstone/druid-hearthstone/', '/category/gajdy-hearthstone/zhrec/', '/category/gajdy-hearthstone/mage-hearthstone/', '/category/gajdy-hearthstone/hunter-hearthstone/', '/category/gajdy-hearthstone/paladin-hearthstone/', '/category/gajdy-hearthstone/rogue-hearthstone/', '/category/gajdy-hearthstone/shaman-hearthstone/', '/category/gajdy-hearthstone/lock-hearthstone/', '/category/gajdy-hearthstone/klassicheskij-rezhim/', '/category/gajdy-hearthstone/fun-kolodi/', '/category/gajdy-hearthstone/anti-guides/', '/category/naemniki/', '/category/blog/' );
+// Every address of production's old «Шапка» menu (2026-12-12) is still reachable.
+$old = array( '/', '/reklama-na-sajte/', '/hearthstone-top-decks/', '/viprazdel/', '/category/novosti/', '/lenta-sajta-hearthstone/', '/category/polya-srazhenij/', '/category/polya-srazhenij/gajdy-geroi-polej-srazhenij/', '/category/polya-srazhenij/gajdy-po-strategijam-polej-srazhenij/', '/category/polya-srazhenij/gajdy-polja-srazhenij/', '/battleground/video/', '/battleground/heroes/', '/battleground/timewarp/', '/battleground/games/', '/battleground/seasons/', '/arena-decks/', '/arena/legendary-groups/', '/arena/class-tier-list/', '/category/gajdy-hearthstone/arena-hearthstone/', '/volnyj/', '/category/gajdy-hearthstone/', '/category/meta-game/', '/vs-radar/', '/expansions/', '/category/top-decks-article/', '/category/pot/', '/category/gajdy-hearthstone/new-player-hearthstone/', '/category/gajdy-hearthstone/deathknight-hearthstone/', '/category/gajdy-hearthstone/oxotnik-na-demonov/', '/category/gajdy-hearthstone/warrior-hearthstone/', '/category/gajdy-hearthstone/druid-hearthstone/', '/category/gajdy-hearthstone/zhrec/', '/category/gajdy-hearthstone/mage-hearthstone/', '/category/gajdy-hearthstone/hunter-hearthstone/', '/category/gajdy-hearthstone/paladin-hearthstone/', '/category/gajdy-hearthstone/rogue-hearthstone/', '/category/gajdy-hearthstone/shaman-hearthstone/', '/category/gajdy-hearthstone/lock-hearthstone/', '/category/gajdy-hearthstone/klassicheskij-rezhim/', '/category/gajdy-hearthstone/fun-kolodi/', '/category/gajdy-hearthstone/anti-guides/', '/category/naemniki/', '/category/blog/' );
 $hrefs = array();
 foreach ( $xp->query( '//a[@href]' ) as $a ) {
 	$hrefs[ (string) wp_parse_url( $a->getAttribute( 'href' ), PHP_URL_PATH ) ] = true;
 }
 $missing = array_values( array_filter( $old, static fn( $path ) => ! isset( $hrefs[ $path ] ) ) );
 check( ! $missing, 'Old menu addresses missing: ' . implode( ' ', $missing ) );
-check( 42 === count( $old ) && 44 === count( $old ) + 2, 'The list is the 44 addresses minus the duplicate «Колоды для Арены» and «Реклама»' );
+check( 43 === count( $old ) && 44 === count( $old ) + 1, 'The list is the 44 addresses minus the duplicate «Колоды для Арены»' );
 foreach ( array( 'death-knight', 'oxotnik-na-demonov', 'druid', 'oxotnik', 'mag', 'paladin', 'zhrec', 'razbojnik', 'shaman', 'chernoknizhnik', 'voin' ) as $slug ) {
 	check( isset( $hrefs[ '/hearthstone-top-decks/' . $slug . '/' ] ), 'Class deck list linked: ' . $slug );
 }
 
-// Desktop: five sections, each a link plus a separate button controlling a hidden dropdown.
-$sections = $xp->query( '//ul[@class="hs-hdr__sections"]/li' );
+// Desktop: «Лента колод» with its trophy comes first, as in the old menu, then five sections, each a link plus a
+// separate button controlling a hidden dropdown.
+$lead = $xp->query( '//ul[@class="hs-hdr__sections"]/li[1][@class="hs-hdr__lead"]/a[@href="https://hs-manacost.ru/hearthstone-top-decks/"]' );
+check( 1 === $lead->length && 'Лента колод' === trim( $lead->item( 0 )->textContent ) && 1 === $xp->query( './/*[contains(@class,"hs-hdr__i--trophy")]', $lead->item( 0 ) )->length, '«Лента колод» with a trophy is the first button of the bar' );
+$first_row = $xp->query( '//div[@data-hs-level="root"]/ul/li[1]/a[@href="https://hs-manacost.ru/hearthstone-top-decks/"]' );
+check( 1 === $first_row->length && 'Лента колод' === trim( $first_row->item( 0 )->textContent ) && 1 === $xp->query( './/*[contains(@class,"hs-hdr__i--trophy")]', $first_row->item( 0 ) )->length, '«Лента колод» with a trophy is the first row of the phone panel' );
+$second = array();
+foreach ( $xp->query( '//ul[@class="hs-hdr__secondary"]/li/a' ) as $a ) {
+	$second[] = trim( $a->textContent ) . ' ' . wp_parse_url( $a->getAttribute( 'href' ), PHP_URL_PATH );
+}
+check( array_slice( $second, -2 ) === array( 'Вакансии /jobs/', 'Реклама /reklama-na-sajte/' ), 'The second row ends with «Вакансии» and «Реклама»: ' . implode( ', ', $second ) );
+$sections = $xp->query( '//ul[@class="hs-hdr__sections"]/li[contains(@class,"hs-hdr__section")]' );
 check( 5 === $sections->length, 'Five sections' );
 $labels = array();
 foreach ( $sections as $li ) {

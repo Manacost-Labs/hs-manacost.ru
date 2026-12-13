@@ -199,17 +199,12 @@ add_action( 'template_redirect', 'manacost_start_telegram_news_strip_buffer', 0 
 add_action( 'wp_head', 'manacost_render_telegram_news_strip_style', 100 );
 
 /**
- * Option of «Настройки → Общие» that hides the Telegram strip under the header.
- */
-const MANACOST_TELEGRAM_STRIP_HIDDEN_OPTION = 'manacost_telegram_strip_hidden';
-
-/**
- * Whether an editor has hidden the Telegram strip.
+ * Whether an editor has hidden the Telegram strip («Настройки → Общие → Полоска Telegram»).
  *
  * @return bool
  */
 function manacost_telegram_news_strip_hidden(): bool {
-	return '1' === (string) get_option( MANACOST_TELEGRAM_STRIP_HIDDEN_OPTION, '0' );
+	return '1' === (string) get_option( 'manacost_telegram_strip_hidden', '0' );
 }
 
 /**
@@ -220,7 +215,7 @@ function manacost_telegram_news_strip_hidden(): bool {
 function manacost_register_telegram_news_strip_setting(): void {
 	register_setting(
 		'general',
-		MANACOST_TELEGRAM_STRIP_HIDDEN_OPTION,
+		'manacost_telegram_strip_hidden',
 		array(
 			'type'              => 'string',
 			'default'           => '0',
@@ -229,7 +224,7 @@ function manacost_register_telegram_news_strip_setting(): void {
 		)
 	);
 	add_settings_field(
-		MANACOST_TELEGRAM_STRIP_HIDDEN_OPTION,
+		'manacost_telegram_strip_hidden',
 		'Полоска Telegram',
 		'manacost_render_telegram_news_strip_setting',
 		'general'
@@ -252,10 +247,9 @@ function manacost_sanitize_telegram_news_strip_hidden( $value ): string {
  * @return void
  */
 function manacost_render_telegram_news_strip_setting(): void {
-	$name = MANACOST_TELEGRAM_STRIP_HIDDEN_OPTION;
 	printf(
 		'<fieldset><legend class="screen-reader-text"><span>Полоска Telegram</span></legend><label for="%1$s"><input type="checkbox" id="%1$s" name="%1$s" value="1"%2$s> %3$s</label><p class="description">%4$s</p></fieldset>',
-		$name, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- constant option name.
+		'manacost_telegram_strip_hidden',
 		checked( manacost_telegram_news_strip_hidden(), true, false ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core attribute helper.
 		esc_html( 'Скрыть полоску «Актуальные и быстрые новости в Telegram» под шапкой' ),
 		esc_html( 'Оранжевая полоска Boosty над подвалом остаётся. Кэш страниц сбросится сам после сохранения.' )
@@ -277,7 +271,7 @@ function manacost_purge_after_telegram_news_strip_change( $old_value, $new_value
 	}
 
 	// The theme-option purge defers instead of dropping a change made inside the throttle window.
-	Manacost_Cache_Purge::purge_after_newspaper_options_change( $was_hidden, $is_hidden, MANACOST_TELEGRAM_STRIP_HIDDEN_OPTION );
+	Manacost_Cache_Purge::purge_after_newspaper_options_change( $was_hidden, $is_hidden, 'manacost_telegram_strip_hidden' );
 }
 
 /**
@@ -293,8 +287,8 @@ function manacost_purge_after_telegram_news_strip_added( string $option, $value 
 }
 
 add_action( 'admin_init', 'manacost_register_telegram_news_strip_setting' );
-add_action( 'update_option_' . MANACOST_TELEGRAM_STRIP_HIDDEN_OPTION, 'manacost_purge_after_telegram_news_strip_change', 10, 2 );
-add_action( 'add_option_' . MANACOST_TELEGRAM_STRIP_HIDDEN_OPTION, 'manacost_purge_after_telegram_news_strip_added', 10, 2 );
+add_action( 'update_option_manacost_telegram_strip_hidden', 'manacost_purge_after_telegram_news_strip_change', 10, 2 );
+add_action( 'add_option_manacost_telegram_strip_hidden', 'manacost_purge_after_telegram_news_strip_added', 10, 2 );
 
 /**
  * Replaces the icon-font glyph with the official Boosty mark while preserving
