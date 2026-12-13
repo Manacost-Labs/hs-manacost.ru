@@ -227,8 +227,9 @@ echo json_encode($GLOBALS['assets']);'''
         # account (covers, search, comment activity) and the write-first comment
         # invitation added about 18 KB at the owner's request; then about 7 KB
         # for one-click comment sign-in, hero portraits and numbered public
-        # profiles (owner request, 2026-12); keep it tight.
-        self.assertLessEqual(sum(path.stat().st_size for path in assets), 200_000)
+        # profiles (owner request, 2026-12), then about 5 KB for the comment feed
+        # on the public profile page (loaded only on /user/<number>/); keep it tight.
+        self.assertLessEqual(sum(path.stat().st_size for path in assets), 205_500)
         # Email forms, focus states, visibility control and motion are account-only.
         entry = [(PHP.parent / name).read_bytes() for name in ('reader-email.js', 'reader-email.css')]
         self.assertLessEqual(sum(map(len, entry)), 18_000)

@@ -180,6 +180,17 @@ export class ReaderComments {
   publishedCount(profileId) {
     return this.db.prepare("SELECT count(*) count FROM reader_comments WHERE issuer=? AND author_profile_id=? AND status='published'").get(this.issuer, profileId).count;
   }
+  /** Latest published comments of a public profile, newest first, for /user/<number>/. */
+  publicRecent(profileId, { limit = 10 } = {}) {
+    if (typeof profileId !== 'string' || !UUID.test(profileId) || !Number.isSafeInteger(limit) || limit < 1 || limit > 20) fail(400, 'invalid_input');
+    return this.db.prepare(`SELECT c.id,c.post_id,c.parent_id,c.body,c.created_at,
+      (SELECT count(*) FROM reader_comment_reactions r WHERE r.issuer=c.issuer AND r.comment_id=c.id) reactions,
+      (SELECT count(*) FROM reader_comments k WHERE k.issuer=c.issuer AND k.parent_id=c.id AND k.status='published') replies
+      FROM reader_comments c WHERE c.issuer=? AND c.author_profile_id=? AND c.status='published' AND c.body IS NOT NULL
+      ORDER BY c.created_at DESC, c.id DESC LIMIT ?`).all(this.issuer, profileId, limit)
+      .map(row => ({ id: row.id, postId: row.post_id, reply: row.parent_id !== null, body: row.body, createdAt: row.created_at,
+        reactions: row.reactions, replies: row.replies }));
+  }
   subjectsForProfiles(ids) {
     if (!Array.isArray(ids) || ids.length > 20 || new Set(ids).size !== ids.length || ids.some(id => typeof id !== 'string' || !UUID.test(id))) fail(400, 'invalid_input');
     return new Map(this.db.prepare(`SELECT id, subject FROM reader_profiles WHERE issuer=? AND id IN (${ids.map(() => '?').join(',') || "''"})`).all(this.issuer, ...ids).map(row => [row.id, row.subject]));

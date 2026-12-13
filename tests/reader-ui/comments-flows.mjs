@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +28,7 @@ const avatarUrl = `${defaultAvatarPath}`;
 const commentShell = shell(`${plugin}/comments.php`, 'hs_reader_comments_shell()', `function hs_manacost_reader_default_avatar_url(){return '${defaultAvatarPath}';}`);
 const numberedShell = shell(`${plugin}/public-profile.php`, `hs_reader_public_profile_shell('12')`, `function hs_manacost_reader_default_avatar_url(){return '${defaultAvatarPath}';}`);
 let numberedProfile = null;
+let numberedRecent;
 const profileShell = shell(`${plugin}/public-profile.php`, `hs_reader_public_profile_shell('${id}')`, `function hs_manacost_reader_default_avatar_url(){return '${defaultAvatarPath}';}`);
 const assets = new Map([
   ['/bootstrap.js', ['text/javascript', readFileSync(`${plugin}/bootstrap.js`)]],
@@ -84,7 +86,7 @@ const server = createServer(async (request, response) => {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     response.end(`<!doctype html><meta charset=utf-8><title>Профиль читателя</title><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/public-profile.css><body>${numberedShell}<script src=/public-profile.js></script>`); return;
   }
-  if (request.url === '/reader-api/v1/readers/12') { json(response, numberedProfile ? 200 : 404, numberedProfile ? { profile: numberedProfile } : { error: 'not_found' }); return; }
+  if (request.url === '/reader-api/v1/readers/12') { json(response, numberedProfile ? 200 : 404, numberedProfile ? { profile: numberedProfile, ...(numberedRecent ? { recent: numberedRecent } : {}) } : { error: 'not_found' }); return; }
   if (request.url.startsWith('/reader-api/v1/readers/12/avatar')) { response.writeHead(200, { 'content-type': 'image/svg+xml' }); response.end('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"/>'); return; }
   if (request.url === '/profile') {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
@@ -356,7 +358,7 @@ try {
   await page.reload(); await page.locator('[data-public-profile-content]').waitFor();
   await expect(page.locator('[data-public-profile-avatar]')).toHaveAttribute('src', avatarUrl);
   for (const status of [404, 503]) {
-    publicStatus = status; await page.reload(); await page.getByText(status === 503 ? /Сервис профилей/ : 'Профиль недоступен.').waitFor();
+    publicStatus = status; await page.reload(); await page.getByText(status === 503 ? /Сервис профилей/ : /^Такого профиля нет/).waitFor();
     assert.equal(await page.locator('[data-public-profile-content]').isHidden(), true);
     assert.equal(await page.locator('[data-public-profile-name]').textContent(), '');
   }
@@ -539,10 +541,29 @@ try {
   assert.equal(await page.locator('[data-public-profile-comments]').textContent(), '7');
   assert.equal(await page.locator('[data-public-profile-avatar]').getAttribute('src'), numberedProfile.avatarUrl);
   assert.equal(await page.title(), 'Алиса — профиль читателя');
+  assert.equal(await page.locator('[data-public-profile-comments-label]').textContent(), 'комментариев');
+  assert.equal(await page.locator('[data-public-profile-feed]').isHidden(), true, 'no feed without data (editorial outage)');
+  // The feed: latest comments link to their article; invalid items are dropped, text stays text.
+  const feedRow = (extra = {}) => ({ id: randomUUID(), postId: 17, reply: false, body: 'Отличный гайд', createdAt: Date.UTC(new Date().getFullYear(), 5, 15, 12), title: 'Гайд по магу', path: '/guide-mage/', reactions: 3, replies: 1, ...extra });
+  numberedProfile = { ...numberedProfile, comments: 2 };
+  numberedRecent = [feedRow({ reply: true, body: '<b>ответ</b>', path: '/%d0%b3%d0%b0%d0%b9%d0%b4/', reactions: 0, replies: 0 }), feedRow(),
+    feedRow({ path: '//evil.example/' }), feedRow({ path: '/account/' }), feedRow({ id: 'x' })];
+  await page.reload(); await page.getByRole('heading', { name: 'Последние комментарии' }).waitFor();
+  assert.equal(await page.locator('[data-public-profile-comments-label]').textContent(), 'комментария');
+  const posts = page.locator('[data-public-profile-recent] > li');
+  assert.equal(await posts.count(), 2);
+  assert.deepEqual(await posts.locator('a').evaluateAll(links => links.map(link => link.getAttribute('href'))), ['/%d0%b3%d0%b0%d0%b9%d0%b4/#reader-comments', '/guide-mage/#reader-comments']);
+  assert.match(await posts.nth(0).innerText(), /^Ответ в статье Гайд по магу · 15 июня/);
+  assert.equal(await posts.nth(0).locator('b').count(), 0, 'comment bodies render as text');
+  assert.equal(await posts.nth(1).locator('.mc-public-profile__post-facts').textContent(), '3 реакции · 1 ответ');
+  numberedProfile = { ...numberedProfile, comments: 0 }; numberedRecent = [];
+  await page.reload(); await page.getByText('Пока без комментариев.').waitFor();
+  numberedRecent = undefined;
   numberedProfile = { ...numberedProfile, profileUrl: '/account/?reader=' + id };
-  await page.reload(); await page.getByText('Профиль недоступен.').waitFor();
+  await page.reload(); await page.getByText('Такого профиля нет: возможно, ссылка устарела или профиль скрыт.').waitFor();
+  assert.equal(await page.locator('[data-public-profile-feed]').isHidden(), true);
   numberedProfile = null;
-  await page.reload(); await page.getByText('Профиль недоступен.').waitFor();
+  await page.reload(); await page.getByText('Такого профиля нет: возможно, ссылка устарела или профиль скрыт.').waitFor();
   publicStatus = 200; publicProfile = author({ number: 12, profileUrl: '/user/12/' });
   numberedProfile = { ...author({ name: 'Алиса' }), number: 12, profileUrl: '/user/12/', comments: 0 };
   await page.goto(`${origin}/profile`); await page.waitForURL(`${origin}/user/12/`);

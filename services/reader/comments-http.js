@@ -131,16 +131,25 @@ export function createCommentRoutes({ community, store, profiles, identity, vali
       const bytes = profiles.publicAvatar(number, url.searchParams.get('v'));
       return bytes ? new Response(bytes, { headers: { ...securityHeaders, 'Content-Type': 'image/webp' } }) : json(404, { error: 'not_found' });
     }
-    const [paid, admins] = await Promise.all([paidFor([row.id], signal), adminsFor([row.id], signal)]);
+    const recent = comments.publicRecent(row.id, { limit: 10 });
+    const postIds = [...new Set(recent.map(item => item.postId))];
+    // The feed is optional: an editorial outage leaves the profile itself up.
+    const articles = postIds.length ? editorial.get(postIds, signal).catch(() => null) : Promise.resolve(new Map());
+    const [paid, admins, located] = await Promise.all([paidFor([row.id], signal), adminsFor([row.id], signal), articles]);
     signal.throwIfAborted();
     // Re-read after awaits so a ban or edit made meanwhile wins.
     const current = visible();
     if (!current) fail(404, 'not_found');
+    const stillPublished = new Set(comments.publicRecent(current.id, { limit: 10 }).map(item => item.id));
+    const feed = located && recent.flatMap(item => {
+      const article = located.get(item.postId);
+      return article?.allowed === true && stillPublished.has(item.id) ? [{ ...item, title: article.title, path: article.path }] : [];
+    });
     const author = { id: current.id, number: current.public_number, name: current.display_name, bio: current.bio,
       favoriteClass: current.favorite_class, avatarVersion: current.avatar_version, twitchUrl: current.twitch_url, youtubeUrl: current.youtube_url };
     const dto = authorDTO(author, paid.get(current.id), false, true, admins.get(current.id));
     dto.avatarUrl = current.avatar_version ? `/reader-api/v1/readers/${number}/avatar?v=${current.avatar_version}` : null;
-    return json(200, { profile: { ...dto, comments: comments.publishedCount(current.id) } });
+    return json(200, { profile: { ...dto, comments: comments.publishedCount(current.id) }, ...(feed ? { recent: feed } : {}) });
   }
 
   async function thread(request, url, postId, id, signal) {

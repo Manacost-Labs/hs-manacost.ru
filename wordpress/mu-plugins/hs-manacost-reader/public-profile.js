@@ -19,6 +19,42 @@
     { node: $('[data-public-profile-youtube]'), service: 'youtube' },
   ];
   const classes = { 'death-knight': 'Рыцарь смерти', 'demon-hunter': 'Охотник на демонов', druid: 'Друид', hunter: 'Охотник', mage: 'Маг', paladin: 'Паладин', priest: 'Жрец', rogue: 'Разбойник', shaman: 'Шаман', warlock: 'Чернокнижник', warrior: 'Воин' };
+  const feed = $('[data-public-profile-feed]'), recentList = $('[data-public-profile-recent]');
+  const feedEmpty = $('[data-public-profile-feed-empty]'), countLabel = $('[data-public-profile-comments-label]');
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  // Russian plural: 1 комментарий, 2 комментария, 5 комментариев.
+  const plural = (n, forms) => forms[n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 1 : 2];
+  const counted = (n, forms) => `${n} ${plural(n, forms)}`;
+  // A same-origin article path; WordPress may percent-encode Cyrillic slugs.
+  function articlePath(value) {
+    if (typeof value !== 'string' || value.length > 2000 || !/^\/(?!\/)/.test(value) || /[\\\s?#\u0000-\u001f\u007f]/.test(value)
+      || /%(?![0-9a-f]{2})/i.test(value) || /%(?:2f|5c|3f|23)/i.test(value) || /^\/(?:wp-|reader-|account(?:\/|$))/i.test(value)) return null;
+    try { const url = new URL(value, location.origin); return url.origin === location.origin && url.pathname === value ? value : null; }
+    catch { return null; }
+  }
+  function shortDate(createdAt) {
+    const date = new Date(createdAt);
+    if (Number.isNaN(date.getTime())) return '';
+    const sameYear = date.getFullYear() === new Date().getFullYear();
+    return date.toLocaleDateString('ru-RU', sameYear ? { day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long', year: 'numeric' }).replace(/\s*г\.$/, '');
+  }
+  const validRecent = item => item && uuid.test(item.id || '') && Number.isSafeInteger(item.postId) && item.postId > 0
+    && typeof item.reply === 'boolean' && typeof item.body === 'string' && item.body.length > 0 && Array.from(item.body).length <= 1000
+    && typeof item.title === 'string' && item.title.length > 0 && item.title.length <= 1000 && articlePath(item.path) !== null
+    && Number.isSafeInteger(item.createdAt) && Number.isSafeInteger(item.reactions) && item.reactions >= 0
+    && Number.isSafeInteger(item.replies) && item.replies >= 0;
+  function recentItem(item) {
+    const node = (tag, className, text) => { const element = document.createElement(tag); if (className) element.className = className; if (text !== undefined) element.textContent = text; return element; };
+    const row = node('li', 'mc-public-profile__post');
+    const meta = node('p', 'mc-public-profile__post-meta');
+    const link = node('a', '', item.title); link.href = `${item.path}#reader-comments`;
+    const time = node('time', '', shortDate(item.createdAt)); time.dateTime = new Date(item.createdAt).toISOString();
+    meta.append(item.reply ? 'Ответ в статье ' : 'В статье ', link, ' · ', time);
+    row.append(meta, node('p', 'mc-public-profile__post-body', item.body));
+    const facts = [item.reactions ? counted(item.reactions, ['реакция', 'реакции', 'реакций']) : '', item.replies ? counted(item.replies, ['ответ', 'ответа', 'ответов']) : ''].filter(Boolean);
+    if (facts.length) row.append(node('p', 'mc-public-profile__post-facts', facts.join(' · ')));
+    return row;
+  }
   let controller = null, generation = 0;
   const initials = value => {
     const words = value.trim().split(/\s+/u).filter(Boolean);
@@ -53,6 +89,8 @@
     if (numberNode) numberNode.textContent = '';
     if (comments) comments.textContent = '0';
     socials.hidden = true;
+    if (feed) { feed.hidden = true; recentList.replaceChildren(); feedEmpty.hidden = true; }
+    if (countLabel) countLabel.textContent = 'комментариев';
     for (const social of socialLinks) { social.node.hidden = true; social.node.removeAttribute('href'); }
   }
   async function load() {
@@ -78,7 +116,16 @@
         document.title = `${profile.name} — профиль читателя`;
         const numberNode = $('[data-public-profile-number]'), comments = $('[data-public-profile-comments]');
         if (numberNode) numberNode.textContent = `· №${number}`;
-        if (comments && Number.isSafeInteger(profile.comments) && profile.comments >= 0) comments.textContent = String(profile.comments);
+        if (comments && Number.isSafeInteger(profile.comments) && profile.comments >= 0) {
+          comments.textContent = String(profile.comments);
+          if (countLabel) countLabel.textContent = plural(profile.comments, ['комментарий', 'комментария', 'комментариев']);
+        }
+        // The feed is optional: without it (an editorial outage) the profile still shows.
+        if (feed && Array.isArray(data.recent) && data.recent.length <= 20) {
+          const items = data.recent.filter(validRecent).slice(0, 10);
+          recentList.replaceChildren(...items.map(recentItem));
+          feedEmpty.hidden = items.length > 0; feed.hidden = false;
+        }
       }
       placeholder.textContent = initials(profile.name);
       $('[data-public-profile-bio]').textContent = profile.bio;
@@ -109,7 +156,7 @@
       status.textContent = ''; content.hidden = false;
     } catch (error) {
       if (ticket !== generation) return;
-      clear(); status.textContent = error.message === 'unavailable' ? 'Сервис профилей временно недоступен. Повторите попытку позже.' : 'Профиль недоступен.';
+      clear(); status.textContent = error.message === 'unavailable' ? 'Сервис профилей временно недоступен. Повторите попытку позже.' : 'Такого профиля нет: возможно, ссылка устарела или профиль скрыт.';
     } finally { clearTimeout(deadline); if (ticket === generation) controller = null; }
   }
   image.addEventListener('error', () => { image.hidden = true; image.removeAttribute('src'); placeholder.hidden = false; });
