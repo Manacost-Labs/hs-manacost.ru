@@ -207,6 +207,32 @@ test('account activity lists own comments, replies from others and totals for pu
   assert.equal((await f.call('/reader-api/v1/community/activity', { method: 'POST', headers: user.headers })).status, 404);
 });
 
+test('the numbered profile lists the latest public comments with their articles', async t => {
+  const f = fixture(t); const user = await f.reader('one'); const other = await f.reader('two');
+  const { number } = user.me.profile;
+  const empty = await (await f.call(`/reader-api/v1/readers/${number}`)).json();
+  assert.deepEqual(empty.recent, []);
+  const { comment } = await (await f.submit(user, { body: 'Первый отзыв' })).json();
+  await f.submit(other, { body: 'Ответ', parentId: comment.id });
+  const { comment: reply } = await (await f.submit(user, { body: 'Спасибо за ответ', parentId: comment.id })).json();
+  f.comments.reactions.set('two', comment.id, 'like');
+  const { profile, recent } = await (await f.call(`/reader-api/v1/readers/${number}`)).json();
+  assert.equal(profile.comments, 2);
+  assert.deepEqual(recent.map(item => [item.id, item.body, item.reply, item.title, item.path]),
+    [[reply.id, 'Спасибо за ответ', true, 'Пилот', '/pilot/'], [comment.id, 'Первый отзыв', false, 'Пилот', '/pilot/']]);
+  assert.deepEqual([recent[1].reactions, recent[1].replies], [1, 2]);
+  assert.ok(recent.every(item => Number.isSafeInteger(item.createdAt) && item.postId === 17));
+  assert.equal(JSON.stringify(recent).includes('"one"') || JSON.stringify(recent).includes('"two"'), false, 'upstream subjects stay private');
+  // Unpublished articles drop out; an editorial outage keeps the profile and omits the feed.
+  f.editorial.get = async ids => new Map(ids.map(postId => [postId, { postId, allowed: false }]));
+  assert.deepEqual((await (await f.call(`/reader-api/v1/readers/${number}`)).json()).recent, []);
+  f.editorial.get = async () => { throw new Error('editorial down'); };
+  const degraded = await f.call(`/reader-api/v1/readers/${number}`);
+  assert.equal(degraded.status, 200);
+  const body = await degraded.json();
+  assert.equal(body.profile.number, number); assert.equal('recent' in body, false);
+});
+
 test('every profile is public by number with live data, no comment needed, and a ban hides it', async t => {
   const f = fixture(t); const user = await f.reader('paid-reader');
   const { number } = user.me.profile;
