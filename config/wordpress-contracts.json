@@ -2260,7 +2260,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-assemble/render.php",
-        "line": 21
+        "line": 24
       },
       {
         "name": "blog_public",

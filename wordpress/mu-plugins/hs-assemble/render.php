@@ -9,6 +9,9 @@ defined( 'ABSPATH' ) || exit;
 
 /** No network reads during page rendering. */
 final class HS_Assemble_Render {
+	/** Original Blizzard announcement illustration already shipped with the expansion gallery. */
+	public const BANNER = 'hs-expansions/band/reign-of-the-black-empire-';
+
 	private const ART     = 'https://api.kolodahearthstone.com/uploads/constructed-related/';
 	private const FORMATS = array(
 		'standard' => 'Стандарт',
@@ -51,15 +54,16 @@ final class HS_Assemble_Render {
 			array( 'Колоды', home_url( '/hearthstone-top-decks/' ) ),
 			array( 'Сборка', HS_Assemble_Page::url() ),
 		);
-		$art   = plugin_dir_url( dirname( __DIR__ ) . '/hs-assemble.php' ) . 'hs-page-promos/art/hero-lineup-';
+		$art   = plugin_dir_url( dirname( __DIR__ ) . '/hs-assemble.php' ) . self::BANNER;
 		return HS_Category_Archive_View::tier_list_head(
 			'Сборка в Hearthstone',
 			$trail,
 			array(
-				820  => $art . '820.webp',
-				1640 => $art . '1640.webp',
+				700  => $art . '700.webp',
+				1400 => $art . '1400.webp',
 			),
-			array( 'Статистика за 7 дней', 'HSReplay' )
+			array( 'Статистика за 7 дней', 'HSReplay' ),
+			233
 		);
 	}
 
@@ -107,8 +111,12 @@ final class HS_Assemble_Render {
 			}
 			$lists .= '</div>';
 		}
-		return '<div class="hsa-bar"><nav class="hsa-tabs" aria-label="Формат">' . $links . '</nav><small id="hsa-date">' . esc_html( $date ) . '</small></div>'
-			. '<section id="hsa-catalog"><h2>Выберите карту с механикой «Собирает»</h2>' . $lists . '</section>';
+		return '<div class="hsa-bar"><nav class="hsa-tabs" aria-label="Формат">' . $links . '</nav>'
+			. '<button type="button" id="hsa-back" hidden></button><small id="hsa-date">' . esc_html( $date ) . '</small></div>'
+			. '<section id="hsa-catalog"><h2>Выберите карту с механикой «Собирает»</h2>' . $lists
+			. '<details><summary>Как выбрать способность при сборке?</summary>'
+			. '<p>Найдите карту с механикой «Собирает», затем выберите существо в центре. От боковой карты можно взять условие или эффект. Золотом выделена часть, которая изменится.</p>'
+			. '<p>«Выбор» показывает, как часто игроки брали вариант, а «Винрейт» — долю побед с ним. Если рядом стоит «Мало данных», даже высокий винрейт может быть случайностью.</p></details></section>';
 	}
 
 	/**
@@ -170,7 +178,6 @@ final class HS_Assemble_Render {
 			}
 		}
 		return '<div id="hsa-tool" hidden>
-			<div class="hsa-bar"><button type="button" id="hsa-back"></button></div>
 			<div id="hsa-path"></div>
 			<div class="hsa-filters">
 				<label id="hsa-hero"><select aria-label="Ваш класс" id="hsa-class"><option value="">Все классы</option>' . $classes . '</select></label>
@@ -184,8 +191,8 @@ final class HS_Assemble_Render {
 			<div id="hsa-bases" class="hsa-gallery"></div>
 			<section id="hsa-results" aria-label="Боковые карты" hidden></section>
 			<button type="button" id="hsa-more" hidden>Показать ещё</button>
-			<dialog id="hsa-preview" aria-labelledby="hsa-caption">
-				<div class="hsa-bar"><h2 id="hsa-caption"></h2><button type="button" id="hsa-dismiss">Закрыть</button></div>
+			<dialog id="hsa-preview">
+				<button type="button" id="hsa-dismiss" aria-label="Закрыть">×</button>
 				<div id="hsa-full"></div>
 			</dialog>
 		</div>';

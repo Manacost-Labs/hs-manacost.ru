@@ -5,8 +5,10 @@
 	if (!root || !el('catalog')) return;
 
 	const initial = el('initial');
-	let topSelection = initial ? JSON.parse(initial.dataset.tree) : null;
-	let tree = topSelection;
+	const selections = new Map();
+	const baseButtons = new WeakMap();
+	const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+	let tree = initial ? JSON.parse(initial.dataset.tree) : null;
 	let format;
 	let pending;
 	let limit;
@@ -73,7 +75,7 @@
 		button.setAttribute('aria-label', 'Увеличить карту «' + card.name + '»');
 		button.append(artwork(card, !!card.options));
 		button.onclick = () => {
-			el('caption').textContent = card.name;
+			preview.setAttribute('aria-label', card.name);
 			el('full').replaceChildren(artwork(card));
 			preview.showModal();
 		};
@@ -84,15 +86,16 @@
 		const term = normalize(search.value);
 		const list = el('bases');
 		const bases = tree.bases.filter(card => matching(card) && normalize(card.name).includes(term));
-		list.replaceChildren();
-		for (const card of bases) {
+		list.replaceChildren(...bases.map(card => {
+			if (baseButtons.has(card)) return baseButtons.get(card);
 			const button = node('button');
 			button.type = 'button';
 			button.dataset.id = card.dbf;
 			button.append(artwork(card, true), node('span', card.name, 'hsa-name'), node('small', 'Выпадает ' + percent(card.offer)));
 			button.onclick = () => navigate(format, tree.id, card.dbf);
-			list.append(button);
-		}
+			baseButtons.set(card, button);
+			return button;
+		}));
 		observeCovers(list);
 		if (!bases.length) list.append(node('p', 'Ничего не найдено. Измените запрос или класс.'));
 	}
@@ -131,7 +134,7 @@
 		return row;
 	}
 
-	function results() {
+	function results(start = 0) {
 		const output = el('results');
 		const term = normalize(search.value);
 		const order = el('order').value;
@@ -142,16 +145,19 @@
 			if (order === 'win' && smallSample(a) !== smallSample(b)) return smallSample(a) ? 1 : -1;
 			return (b[order] ?? -1) - (a[order] ?? -1);
 		});
-		output.replaceChildren();
+		if (!start) output.replaceChildren();
 		el('more').hidden = limit >= cards.length;
 		if (!cards.length) {
 			observer?.disconnect();
 			output.append(node('p', term ? 'Ничего не найдено. Измените запрос или класс.' : 'Для этих карт пока нет статистики.'));
 			return;
 		}
-		const heading = node('div', '', 'hsa-head');
-		for (const text of ['Боковая карта', 'Способность после сборки', 'Выбор', 'Винрейт']) heading.append(node('span', text));
-		output.append(heading, ...cards.slice(0, limit).map(donor));
+		if (!start) {
+			const heading = node('div', '', 'hsa-head');
+			for (const text of ['Боковая карта', 'Способность после сборки', 'Выбор', 'Винрейт']) heading.append(node('span', text));
+			output.append(heading);
+		}
+		output.append(...cards.slice(start, limit).map(donor));
 		observeCovers(output);
 	}
 
@@ -164,7 +170,9 @@
 		path.replaceChildren(picture({ id: tree.id, name }));
 		if (withBase) {
 			path.append(node('span', '→', 'hsa-arrow'), picture(current()));
-			text.append(heading, node('small', name + ' · Выпадает ' + percent(current().offer)));
+			const source = node('small', name);
+			source.append(node('span', 'Выпадает ' + percent(current().offer), 'hsa-offer'));
+			text.append(heading, source);
 		} else {
 			text.append(heading, node('small', tree.sourceText));
 		}
@@ -188,7 +196,7 @@
 		if (preview.open) preview.close();
 		format = key;
 		const id = selection?.id;
-		if (!id || id !== tree?.id || key !== tree.format) el('class').value = '';
+		if (!selection?.dependent || id !== tree?.id) el('class').value = '';
 		catalog.hidden = !!id;
 		el('tool').hidden = !id;
 		for (const list of lists) list.hidden = list.dataset.list !== key;
@@ -197,10 +205,14 @@
 			if (other === key) link.setAttribute('aria-current', 'page');
 			else link.removeAttribute('aria-current');
 			const url = new URL(link.href);
-			if (id && sourceLink(other, id)) url.searchParams.set('card', id);
+			const available = id && sourceLink(other, id);
+			if (available) url.searchParams.set('card', id);
 			else url.searchParams.delete('card');
+			if (available && base) url.searchParams.set('base', base);
+			else url.searchParams.delete('base');
 			link.href = url;
 		}
+		el('back').hidden = !id;
 		el('date').hidden = !id;
 		if (id) {
 			tree = selection;
@@ -212,19 +224,45 @@
 		} else {
 			observeCovers(sources(key));
 		}
-		if (focus) {
-			const target = id ? el('back') : sources(key).querySelector('a');
-			target.focus({ preventScroll: true });
-			root.scrollIntoView({ block: 'start' });
+		if (!focus) return;
+		const panel = id ? el('tool') : sources(key);
+		if (motion.matches && panel.animate) {
+			panel.animate([{ opacity: 0.6, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }],
+				{ duration: 180, easing: 'ease-out' });
+		}
+		if (focus === 'format') {
+			root.querySelector('[data-format][aria-current]').focus({ preventScroll: true });
+			return;
+		}
+		const target = id ? el('back') : sources(key).querySelector('a');
+		target.focus({ preventScroll: true });
+		const offset = root.getBoundingClientRect().top - parseFloat(getComputedStyle(root).scrollMarginTop);
+		if (Math.abs(offset) > 8) {
+			const smooth = motion.matches && Math.abs(offset) < innerHeight;
+			root.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'instant' });
 		}
 	}
 
-	async function read(key, id, base, signal) {
-		const url = root.dataset.url + [key, id, base].map(encodeURIComponent).join('/');
-		const response = await fetch(url, { signal, credentials: 'omit' });
+	// Keep only recent public results in this tab. A newer top snapshot invalidates its older branches.
+	function remember(data, base) {
+		const key = [data.format, data.id, base].join('/');
+		if (selections.get(key)?.data === data) return;
+		if (selections.size >= 8) selections.delete(selections.keys().next().value);
+		selections.set(key, { data, expires: Date.now() + 300000 });
+	}
+
+	async function read(key, id, base, signal, since = 0) {
+		const path = [key, id, base].map(encodeURIComponent).join('/');
+		const hit = selections.get(path);
+		if (hit && hit.expires > Date.now() && hit.data.time >= since) return hit.data;
+		selections.delete(path);
+		el('status').textContent = 'Загрузка…';
+		const response = await fetch(root.dataset.url + path, { signal, credentials: 'omit' });
 		if (!response.ok) throw new Error();
 		const data = await response.json();
-		if (data.id !== id || data.format !== key || (base !== 'top' && data.base !== base)) throw new Error();
+		if (data.id !== id || data.format !== key || (base !== 'top' && data.base !== base) ||
+			!Array.isArray(data.bases) || !data.bases.some(card => card.dbf === data.base) ||
+			!Array.isArray(data.donors) || !Number.isFinite(data.time)) throw new Error();
 		return data;
 	}
 
@@ -236,45 +274,50 @@
 		status.textContent = '';
 		root.setAttribute('aria-busy', 'true');
 		try {
-			let selection = null;
-			if (id) {
-				if (topSelection?.id !== id || topSelection.format !== key) {
-					status.textContent = 'Загрузка…';
-					const top = await read(key, id, 'top', controller.signal);
-					if (controller.signal.aborted) return;
-					topSelection = top;
-				}
-				selection = topSelection;
-				if (base && !selection.bases.some(card => card.dbf === base)) base = null;
-				if (base && selection.base !== base) {
-					status.textContent = 'Загрузка…';
-					selection = await read(key, id, base, controller.signal);
-					if (controller.signal.aborted) return;
-				}
-			}
+			const top = id ? await read(key, id, 'top', controller.signal) : null;
+			if (controller.signal.aborted) return;
+			if (base && !top?.bases.some(card => card.dbf === base)) base = null;
+			const selection = base && top.base !== base ? await read(key, id, base, controller.signal, top.time) : top;
+			if (controller.signal.aborted) return;
 			status.textContent = '';
 			render(key, selection, base, focus);
-			if (push) {
-				const url = new URL(location.href);
-				if (key === 'standard') url.searchParams.delete('format');
-				else url.searchParams.set('format', key);
-				if (id) url.searchParams.set('card', id);
-				else url.searchParams.delete('card');
-				if (base) url.searchParams.set('base', base);
-				else url.searchParams.delete('base');
-				if (url.href !== location.href) history.pushState(null, '', url);
-			}
+			if (top) remember(top, 'top');
+			if (selection !== top && !selection.stale) remember(selection, base);
+			if (push) syncLocation();
 		} catch (error) {
 			if (controller.signal.aborted) return;
+			root.removeAttribute('aria-busy');
 			status.textContent = 'Не удалось загрузить карты. ';
 			const retry = node('button', 'Повторить');
 			retry.type = 'button';
-			retry.onclick = () => navigate(key, id, base, push);
+			retry.onclick = () => navigate(key, id, base, push, focus);
 			status.append(retry);
+			retry.focus({ preventScroll: true });
 			status.scrollIntoView({ block: 'nearest' });
 		} finally {
 			if (pending === controller) root.removeAttribute('aria-busy');
 		}
+	}
+
+	// Back/Forward changes the address before a request settles. Keep filters and cancellations
+	// on the last rendered selection, preserving campaign parameters and the page fragment.
+	function syncLocation() {
+		const active = root.querySelector('[data-format][aria-current]');
+		const selected = new URL(active.href).searchParams;
+		const url = new URL(location.href);
+		for (const key of ['format', 'card', 'base']) {
+			if (selected.has(key)) url.searchParams.set(key, selected.get(key));
+			else url.searchParams.delete(key);
+		}
+		if (url.href !== location.href) history.pushState(null, '', url);
+	}
+
+	function cancelNavigation() {
+		const status = el('status');
+		if (!root.hasAttribute('aria-busy') && !status.hasChildNodes()) return;
+		pending?.abort();
+		status.textContent = '';
+		syncLocation();
 	}
 
 	function fromLocation(focus) {
@@ -288,13 +331,14 @@
 		const link = event.target.closest('a[data-card], a[data-format]');
 		if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
 		event.preventDefault();
+		if (link.hasAttribute('aria-current')) return cancelNavigation();
 		const params = new URL(link.href).searchParams;
-		navigate(params.get('format') || 'standard', params.get('card'));
+		const base = Number(params.get('base')) || null;
+		navigate(params.get('format') || 'standard', params.get('card'), base, true, link.dataset.format ? 'format' : true);
 	});
 	window.addEventListener('popstate', () => fromLocation(true));
 	function filter() {
-		pending?.abort();
-		el('status').textContent = '';
+		cancelNavigation();
 		limit = 10;
 		if (el('results').hidden) showBases();
 		else results();
@@ -311,7 +355,7 @@
 	el('more').onclick = () => {
 		const index = limit;
 		limit += 10;
-		results();
+		results(index);
 		el('results').querySelectorAll('button')[index]?.focus();
 	};
 	el('dismiss').onclick = () => preview.close();
@@ -330,6 +374,7 @@
 	for (const image of root.querySelectorAll('img[src]')) {
 		if (image.complete && !image.naturalWidth) missingArt(image);
 	}
+	if (tree) remember(tree, 'top');
 	initial?.remove();
 	fromLocation(false);
 })();

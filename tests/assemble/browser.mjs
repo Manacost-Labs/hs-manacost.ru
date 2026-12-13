@@ -28,7 +28,20 @@ try {
 	assert.equal(await page.locator('meta[property="og:description"]').first().getAttribute('content'), description);
 	assert.equal(await page.locator('meta[property="og:url"]').getAttribute('content'), 'https://hs-manacost.ru/standard/assemble/');
 	assert.equal(await page.locator('meta[property="og:type"]').getAttribute('content'), 'website');
-	assert.match(await page.locator('meta[property="og:image"]').getAttribute('content'), /^https:\/\/hs-manacost\.ru\/.+\.webp$/);
+	const socialArt = await page.locator('meta[property="og:image"]').getAttribute('content');
+	assert.equal(socialArt, 'https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-1400.webp');
+	assert.equal(await page.locator('meta[property="og:image:width"]').getAttribute('content'), '1400');
+	assert.equal(await page.locator('meta[property="og:image:height"]').getAttribute('content'), '467');
+	assert.equal(await page.locator('meta[name="twitter:image"]').getAttribute('content'), socialArt);
+	assert.equal(await page.locator('meta[name="twitter:image:alt"]').getAttribute('content'),
+		await page.locator('meta[property="og:image:alt"]').getAttribute('content'));
+	const banner = page.locator('.hs-cat-head__art');
+	assert.ok((await banner.getAttribute('srcset')).includes(new URL(socialArt).pathname + ' 1400w'));
+	assert.match(await banner.getAttribute('srcset'), /reign-of-the-black-empire-700\.webp 700w/);
+	assert.equal(await banner.getAttribute('width'), '700');
+	assert.equal(await banner.getAttribute('height'), '233');
+	assert.ok(await banner.evaluate(img => img.naturalWidth > 0 && img.fetchPriority === 'high'));
+	assert.match(await page.title(), /Сборка в Hearthstone/);
 	assert.match(await page.locator('meta[name=robots]').first().getAttribute('content'), /noindex/);
 	await gallery.waitFor();
 	assert.equal(await gallery.locator('a:visible').count(), 3);
@@ -57,14 +70,16 @@ try {
 	const catalogDate = await ui.locator('#hsa-date').innerText();
 	await ui.locator('#hsa-class').selectOption('MAGE');
 	const search = ui.locator('#hsa-search');
+	const retained = await base.locator('button').last().elementHandle();
 	await search.fill('Антонидас');
+	assert.ok(await retained.evaluate(button => button.isConnected), 'Filtering preserves already loaded artwork');
 	assert.equal(await base.locator('button').count(), 1);
 	await page.keyboard.press('Enter');
 	await results.waitFor();
 	assert.equal(await ui.locator('#hsa-date').innerText(), 'Архив за 03.01.2025');
 	assert.match(await ui.locator('#hsa-path').innerText(), /Антонидас/);
 	assert.equal(await ui.locator('#hsa-path img').count(), 2);
-	assert.equal(await ui.locator('details, #hsa-advice, #hsa-picker').count(), 0);
+	assert.equal(await ui.locator('#hsa-tool details, details:visible, #hsa-advice, #hsa-picker').count(), 0, 'No disclosures or extra steps in the selection flow');
 	assert.equal(await donors.count(), 2, 'Show choices directly after selecting the middle card');
 	assert.match(await donors.first().innerText(), /Тюремщик/);
 	assert.match(await donors.first().innerText(), /Выпадает 48,2%/);
@@ -110,7 +125,28 @@ try {
 	await page.goBack();
 	await base.waitFor();
 	assert.equal(await ui.locator('#hsa-date').innerText(), catalogDate);
+	// Forward updates the address before the detail request finishes. Cancelling must restore the visible state.
+	const baseURL = page.url();
+	await page.route('**/cards/standard/BE_044/69621*', route => route.fulfill({ status:503 }), { times:1 });
+	await page.goForward();
+	await ui.getByRole('button', {name:'Повторить'}).waitFor();
+	await ui.locator('[data-format=standard]').click();
+	await base.waitFor();
+	assert.equal(page.url(), baseURL, 'Re-selecting the active format clears the failed history URL');
+	assert.equal(await ui.locator('#hsa-status').textContent(), '');
 	await page.evaluate(() => { window.keep = true; });
+	const requests = [];
+	page.on('request', request => {
+		if (request.url().includes('/hs-assemble/v1/cards/')) requests.push(request.url());
+	});
+	for (const format of ['wild', 'standard', 'wild', 'standard']) {
+		const tab = ui.locator('[data-format=' + format + ']');
+		await tab.focus();
+		await page.keyboard.press('Enter');
+		await ui.locator('[aria-current=page][data-format=' + format + ']').waitFor();
+		assert.ok(await tab.evaluate(a => document.activeElement === a), 'Format changes must keep keyboard focus');
+	}
+	assert.equal(requests.length, 1, 'Reuse both the embedded and fetched format');
 	await ui.locator('#hsa-back').click();
 	await gallery.waitFor();
 	assert.equal(page.url(), url, 'Returning to the main catalogue keeps the canonical URL');
@@ -126,6 +162,8 @@ try {
 	await gallery.locator('[data-card="BE_087"]:visible').click();
 	await ui.getByRole('button',{name:'Повторить'}).waitFor();
 	await page.unroute('**/cards/wild/BE_087/top*');
+	await page.route('**/cards/wild/BE_087/top*', route => route.fulfill({ json:{ id:'BE_087', format:'wild', bases:[] } }), { times:1 });
+	await ui.getByRole('button',{name:'Повторить'}).click();
 	await ui.getByRole('button',{name:'Повторить'}).click();
 	await base.waitFor();
 	assert.match(await ui.locator('#hsa-path').innerText(), /Непроглядные глубины/);
@@ -133,6 +171,8 @@ try {
 	await plain.route('**/*', localOnly);
 	await plain.goto(url);
 	assert.equal(await plain.locator('#hsa-catalog a:visible').count(), 3);
+	await plain.locator('#hsa-catalog summary').click();
+	assert.match(await plain.locator('#hsa-catalog details').innerText(), /долю побед/);
 	assert.equal(await plain.locator('#hsa-catalog [data-list=standard] img').count(), 3);
 	const detail = await plain.goto(url+'?format=wild&card=BE_004');
 	assert.match(detail.headers()['x-robots-tag'] || '', /noindex/);
@@ -149,6 +189,17 @@ try {
 	await touch.locator('#hsa-results').waitFor();
 	await touch.locator('.hsa-donor button').first().tap();
 	await touch.locator('#hsa-preview img').waitFor();
+	const dialog = touch.getByRole('dialog', { name:/Кэрн|Тюремщик/ });
+	assert.equal(await dialog.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
+	assert.equal(await dialog.evaluate(el => getComputedStyle(el).borderTopWidth), '0px');
+	for (const [width, height] of [[320, 568], [640, 320], [390, 844]]) {
+		await touch.setViewportSize({width, height});
+		const close = await dialog.getByRole('button', {name:'Закрыть'}).boundingBox();
+		const art = await dialog.locator('img').boundingBox();
+		assert.ok(close.width >= 44 && close.height >= 44 && close.y >= 0 && close.x + close.width <= width);
+		assert.ok(art.x >= 0 && art.y >= 0 && art.x + art.width <= width && art.y + art.height <= height);
+		assert.ok(art.height >= Math.min(width, height) * 0.75);
+	}
 	await touch.touchscreen.tap(2, 2);
 	assert.ok(await touch.locator('#hsa-preview').isHidden());
 	await touch.locator('.hsa-donor button').first().tap();
@@ -162,6 +213,23 @@ try {
 	await touch.setViewportSize({width:320,height:640});
 	for (const control of await touch.locator('#hs-assemble :is(select,input,button):visible').all()) {
 		assert.ok((await control.boundingBox()).height >= 44, 'Touch controls are at least 44 px tall');
+	}
+	await touch.emulateMedia({reducedMotion:'reduce'});
+	const zoom = touch.locator('.hsa-donor button').first();
+	await zoom.focus();
+	await touch.keyboard.press('Enter');
+	await dialog.waitFor();
+	assert.equal(await dialog.evaluate(el => el.getAnimations({subtree:true}).length), 0);
+	await touch.keyboard.press('Escape');
+	assert.ok(await zoom.evaluate(button => document.activeElement === button));
+	const controls = await touch.locator('.hsa-filters select').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().top));
+	assert.equal(controls[0], controls[1], 'Common filters fit in one row on the smallest phone');
+	const baseId = new URL(touch.url()).searchParams.get('base');
+	for (const format of ['wild', 'standard']) {
+		await touch.locator('[data-format=' + format + ']').tap();
+		await touch.locator('[data-format=' + format + '][aria-current]').waitFor();
+		assert.ok(await touch.locator('#hsa-results').isVisible(), 'Keep the chosen creature when it exists in both formats');
+		assert.equal(new URL(touch.url()).searchParams.get('base'), baseId);
 	}
 	await touch.locator('#hsa-back').tap();
 	await touch.locator('#hsa-bases').waitFor();
