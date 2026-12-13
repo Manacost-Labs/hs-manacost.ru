@@ -61,6 +61,27 @@ function hs_manacost_reader_author_mark( string $service ): string {
 	return '<a class="mc-reader__author-mark mc-reader__author-mark--' . esc_attr( $service ) . '" data-reader-' . esc_attr( $service ) . '-mark href="#" target="_blank" rel="noopener noreferrer" aria-label="' . esc_attr( $labels[ $service ] ) . '" title="' . esc_attr( $labels[ $service ] ) . '" hidden>' . hs_manacost_reader_account_icon( $service ) . '<span>' . esc_html( $title ) . '</span></a>';
 }
 
+/** Only instantiate these fields when a guest chooses email. WordPress never handles a submission. */
+function hs_manacost_reader_email_template(): string {
+	return '<template data-reader-email-template>'
+		. '<form class="mc-reader__mail" action="https://hearthpulse.net/api/auth/reader/verify" method="post">'
+		. '<div class="mc-reader__register-fields" data-register-fields>'
+		. '<label>Имя<input data-name autocomplete="nickname" maxlength="80" required></label>'
+		. '<label>Страна<input data-country autocomplete="country-name" maxlength="80" required></label>'
+		. '</div>'
+		. '<label>Почта<input type="email" name="email" autocomplete="username" maxlength="254" required></label>'
+		. '<div class="mc-reader__password"><label>Пароль<input type="password" autocomplete="current-password" maxlength="128" required></label>'
+		. '<button type="button" aria-label="Показать пароль" data-reveal></button></div>'
+		. '<label>Код из письма<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>'
+		. '<input type="hidden" name="intent">'
+		. '<p role="alert" hidden></p>'
+		. '<button type="submit" class="mc-reader__email">Получить код</button>'
+		. '<button type="button" class="mc-reader__login" data-code-entry hidden>У меня есть код</button>'
+		. '<small>Продолжая, вы принимаете <a href="https://hearthpulse.net/terms/" target="_blank" rel="noopener noreferrer">условия использования</a> и <a href="https://hearthpulse.net/privacy/" target="_blank" rel="noopener noreferrer">политику конфиденциальности</a>.</small>'
+		. '<button type="button" class="mc-reader__login" data-methods>Другие способы входа</button>'
+		. '</form></template>';
+}
+
 /**
  * Start the selected method through Reader.
  * Keep the public shell free of credentials and per-visitor OAuth state.
@@ -87,7 +108,8 @@ function hs_manacost_reader_guest_methods( string $endpoint ): string {
 		. '<p>' . esc_html__( 'Сохраняйте колоды и обсуждайте статьи', 'hs-manacost-reader' ) . '</p>'
 		. '<div class="mc-reader__methods" role="group" aria-label="' . esc_attr( esc_html__( 'Как войти через HearthPulse', 'hs-manacost-reader' ) ) . '">' . $buttons . '</div>'
 		. '<span class="mc-reader__or">' . esc_html__( 'или', 'hs-manacost-reader' ) . '</span>'
-		. '<a class="mc-reader__email" rel="nofollow" href="' . esc_attr( $prefix . 'register' ) . '">' . esc_html__( 'Регистрация по почте', 'hs-manacost-reader' ) . '</a>'
+		. '<button type="button" class="mc-reader__email" data-reader-register>' . esc_html__( 'Регистрация по почте', 'hs-manacost-reader' ) . '</button>'
+		. hs_manacost_reader_email_template()
 		. '</div>';
 }
 
@@ -140,8 +162,7 @@ function hs_manacost_reader_account_shell( array $config = array() ): string {
 		. ' data-avatar-endpoint="' . esc_attr( $public['avatar_endpoint'] ) . '"'
 		. ' data-default-avatar-url="' . esc_attr( $default_avatar ) . '"'
 		. ' data-class-icon-base="/wp-content/mu-plugins/hs-manacost-reader/class-icons/"'
-		. ' data-logout-endpoint="' . esc_attr( $public['logout_endpoint'] ) . '"'
-		. ' data-login-endpoint="' . esc_attr( $public['login_endpoint'] ) . '">'
+		. ' data-logout-endpoint="' . esc_attr( $public['logout_endpoint'] ) . '">'
 		. '<div class="mc-reader__shell"><header class="mc-reader__masthead"><div class="mc-reader__title-group">'
 		. '<h1 class="mc-reader__eyebrow">Личный кабинет</h1></div>'
 		. '<details class="mc-reader__account-menu" data-reader-account-menu hidden><summary>' . hs_manacost_reader_account_icon( 'account' ) . 'Аккаунт' . hs_manacost_reader_account_icon( 'chevron' ) . '</summary><div class="mc-reader__account-actions" data-reader-account-actions></div></details></header>'

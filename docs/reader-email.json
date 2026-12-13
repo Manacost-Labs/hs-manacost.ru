@@ -1,0 +1,24 @@
+{
+  "name": "Reader email entry",
+  "owner": "Manacost Reader and HearthPulse identity",
+  "purpose": "Sign in or register from the private account page, preserving the Reader authorization and consent flow.",
+  "direction": "outbound",
+  "endpoints": [
+    "https://hearthpulse.net/api/auth/login",
+    "https://hearthpulse.net/api/auth/register",
+    "https://hearthpulse.net/api/auth/reader/verify"
+  ],
+  "authentication": "Exact configured Reader origins. JSON fetch omits credentials. The native form posts a one-use code to HearthPulse and the browser receives its host-only session. Only a matching one-use tab intent resumes the normal Reader authorization with consent and PKCE.",
+  "data_classes": [
+    "Email and password for sign-in, plus name and country on registration. Page scripts can access the inputs. No marketing subscription is requested.",
+    "HearthPulse handles account storage, verification mail, retention, access, export and deletion. No WordPress submission, new database or analytics event.",
+    "The tab holds only a random correlation ID, local article path and expiry for a single return within five minutes. No password, code, email or session is persisted by this UI."
+  ],
+  "timeout_seconds": 15,
+  "retry": { "max_attempts": 1, "policy": "No automatic retry. Browser controls the top-level verification navigation." },
+  "idempotency": "Unsafe to retry after an unknown outcome. Allow manual code entry and rely on HearthPulse code consumption, cooldown and account uniqueness.",
+  "rate_limit": "HearthPulse password, mail delivery and verification budgets apply. On a limited response show a wait message.",
+  "observability": "HTTP status and outcome only. Do not log request bodies, response bodies, redirect URLs or cookies.",
+  "degradation": "Keep social methods available on API failure. Reject unmatched or expired returns. Require storage for automatic continuation.",
+  "disable_switch": "Reader owner can revert the account bundle through staging and production promotion. HearthPulse gates access by enabled Reader client. Preserve accounts and sessions."
+}
