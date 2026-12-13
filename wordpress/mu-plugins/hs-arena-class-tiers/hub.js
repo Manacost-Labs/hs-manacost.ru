@@ -32,6 +32,7 @@
 		const hash = location.hash.slice(1);
 		const key = panels.has(hash) ? hash : leader;
 		if (selected !== key) {
+			root.querySelector('[data-find][open]')?.close();
 			current.replaceChildren(...panels.get(key));
 			selected = key;
 		}
@@ -74,7 +75,7 @@
 	});
 
 	// Keep the initial win-rate order, regardless of the metric selected in the ranking.
-	const dialog = root.querySelector('dialog');
+	const dialog = root.querySelector('dialog[data-minimum]');
 	const compare = controls.querySelector('[data-compare]');
 	const inputs = Array.from(dialog.querySelectorAll('input'));
 	const results = dialog.querySelector('.ah-results');
@@ -123,6 +124,228 @@
 	sort.addEventListener('change', order);
 	controls.hidden = false;
 	sort.hidden = false;
+	if (root.querySelector('[data-catalog]') && !compare.hidden) initDraft();
 	selectClass();
 	order();
+
+	function initDraft() {
+		const find = root.querySelector('[data-find]');
+		const title = find.querySelector('h2');
+		const search = find.querySelector('input');
+		const matches = find.querySelector('.ah-matches');
+		const catalog = root.querySelector('[data-catalog]').content;
+		const entries = Array.from(catalog.children, node => ({
+			node,
+			name: node.querySelector('h3').textContent,
+			stats: JSON.parse(node.dataset.stats),
+			cards: Array.from(node.querySelectorAll('.hs-alg-tile__name'), el => el.textContent),
+		}));
+		const classes = new Map();
+		const format = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+		const percent = value => value == null ? '—' : format.format(value) + '%';
+		const normalize = value => value.toLowerCase().replace(/ё/g, 'е').replace(/[^а-яa-z0-9]/g, '');
+
+		function element(tag, text) {
+			const el = document.createElement(tag);
+			if (text) el.textContent = text;
+			return el;
+		}
+
+		function button(label, action, name) {
+			const el = element('button', label);
+			el.type = 'button';
+			if (name) el.setAttribute('aria-label', label + ' ' + name);
+			el.addEventListener('click', action);
+			return el;
+		}
+
+		// Native search fields consume the first Escape to clear a nonempty query.
+		search.addEventListener('keydown', event => {
+			if (event.key === 'Escape' && !event.isComposing) {
+				event.preventDefault();
+				find.close();
+			}
+		});
+		find.addEventListener('close', () => {
+			if (find.open) return;
+			search.oninput = null;
+			matches.replaceChildren();
+		});
+
+		// Share one dialog for class selection, group search and a full draft.
+		function choose(heading, options, apply, searchable = false) {
+			title.textContent = heading;
+			search.hidden = !searchable;
+			search.value = '';
+			const rows = options.map(option => {
+				const row = button(option.name, () => {
+					find.close();
+					apply(option);
+				});
+				if (searchable) row.append(element('small', option.cards.join(' · ')));
+				return { row, terms: [option.name, ...(option.cards || [])].map(normalize) };
+			});
+			search.oninput = () => {
+				const query = normalize(search.value);
+				const visible = rows.filter(item => item.terms.some(term => term.includes(query)));
+				matches.replaceChildren(...visible.map(item => item.row));
+				if (!visible.length) matches.append(element('p', 'Ничего не найдено'));
+				matches.scrollTop = 0;
+			};
+			search.oninput();
+			find.showModal();
+			(searchable ? search : matches.firstElementChild).focus();
+		}
+
+		// A missing measurement or a tie cannot establish a unique leader.
+		function leaders(picks, key, index) {
+			if (picks.some(item => item.stats[key][index] == null)) return [];
+			return [...picks].sort((a, b) => b.stats[key][index] - a.stats[key][index]);
+		}
+
+		function describe(picks, key) {
+			if (picks.length < 2) return 'Выберите до трёх групп, предложенных на Арене.';
+			const [first, second] = leaders(picks, key, 0);
+			const [popular, next] = leaders(picks, key, 1);
+			let text = 'По части групп нет данных о победах.';
+			if (first) {
+				const gap = Number((first.stats[key][0] - second.stats[key][0]).toFixed(6));
+				if (!gap) text = 'У лидеров одинаковая доля побед.';
+				else {
+					text = first.name + ' — ' + percent(first.stats[key][0]) + ' побед. ';
+					text += gap < 0.1 ? 'Разница меньше 0,1 п. п.' :
+						'Отрыв от группы «' + second.name + '» — ' + format.format(gap) + ' п. п.';
+				}
+			}
+			if (popular && popular.stats[key][1] > next.stats[key][1] &&
+				(popular !== first || first.stats[key][0] === second.stats[key][0])) {
+				text += ' Чаще выбирают группу «' + popular.name + '».';
+			}
+			return text;
+		}
+
+		function comparisonCard(item, key) {
+			const card = item.node.cloneNode(true);
+			const art = card.querySelector('.ah-cards > a');
+			const stats = element('div');
+			for (const [i, label] of ['Победы', 'Выбор'].entries()) {
+				const value = item.stats[key][i];
+				const line = element('div', label + ' ');
+				line.append(element('b', percent(value)));
+				if (value != null) {
+					const meter = element('progress');
+					meter.max = 100;
+					meter.value = value;
+					meter.setAttribute('aria-hidden', 'true');
+					line.append(meter);
+				}
+				stats.append(line);
+			}
+			art.after(stats);
+			card.append(card.querySelector('.hs-alg-group__panel'));
+			return card;
+		}
+
+		function setup(key, section, pool) {
+			const bar = section.querySelector('.ah-bar');
+			const heading = bar.querySelector('h2');
+			const grid = section.querySelector('.ah-grid');
+			const toggle = button('Мой драфт', () => {
+				if (key === 'all') selectFor();
+				else if (draft.isConnected) {
+					draft.remove();
+					grid.hidden = false;
+					heading.textContent = 'Легендарные группы';
+					toggle.textContent = 'Мой драфт';
+				} else render();
+			});
+			bar.querySelector('a').before(toggle);
+			const picks = [];
+			const draft = element('div');
+			draft.className = 'ah-draft';
+			const summary = element('div');
+			summary.setAttribute('role', 'status');
+			summary.tabIndex = -1;
+			const slots = element('div');
+			slots.className = 'ah-slots';
+			const reset = button('Сбросить', () => {
+				picks.length = 0;
+				render();
+			});
+			draft.append(summary, slots, reset);
+
+			function render() {
+				heading.textContent = 'Сравнение групп';
+				toggle.textContent = 'К обзору';
+				grid.hidden = true;
+				if (!draft.isConnected) section.append(draft);
+				const available = pool.filter(item => !picks.includes(item));
+				const pick = index => choose(index === picks.length ? 'Добавить группу' : 'Заменить группу', available, item => {
+					picks[index] = item;
+					render();
+				}, true);
+				summary.textContent = describe(picks, key);
+				if (picks.length > 1) summary.append(element('small', 'У редких групп доля побед может заметно меняться. Число забегов по группам неизвестно.'));
+				slots.replaceChildren();
+				for (const [index, item] of picks.entries()) {
+					const card = comparisonCard(item, key);
+					const actions = element('div');
+					actions.className = 'ah-summary';
+					if (available.length) actions.append(button('Заменить', () => pick(index), item.name));
+					actions.append(button('Убрать', () => {
+						picks.splice(index, 1);
+						render();
+					}, item.name));
+					card.append(actions);
+					slots.append(card);
+				}
+				if (picks.length < 3 && available.length) slots.append(button('Добавить группу', () => pick(picks.length)));
+				reset.hidden = !picks.length;
+				summary.focus({ preventScroll: true });
+				if (section.getBoundingClientRect().top < 80) section.scrollIntoView({ block: 'start' });
+			}
+
+			function enter(item) {
+				if (item && !picks.includes(item)) {
+					if (picks.length === 3) {
+						choose('Какую группу заменить?', picks, old => {
+							picks[picks.indexOf(old)] = item;
+							render();
+						});
+						return;
+					}
+					picks.push(item);
+				}
+				render();
+			}
+			for (const group of grid.querySelectorAll('[data-group]')) {
+				const item = pool.find(entry => entry.node.dataset.entry === group.dataset.group);
+				if (item) group.append(button('Сравнить', () => key === 'all' ? selectFor(item) : enter(item), item.name));
+			}
+			return enter;
+		}
+
+		function selectFor(item) {
+			const options = Array.from(classes.values()).filter(option => !item || item.stats[option.key]);
+			const open = option => {
+				location.hash = option.key;
+				selectClass();
+				option.enter(item);
+			};
+			if (options.length === 1) open(options[0]);
+			else choose('Для какого класса сравнить группы?', options, open);
+		}
+
+		for (const { key, link } of ranks) {
+			const pool = entries.filter(entry => entry.stats[key]);
+			if (!pool.length) continue;
+			pool.sort((a, b) => (b.stats[key][1] ?? -1) - (a.stats[key][1] ?? -1));
+			const section = panels.get(key).find(node => node.matches('.ah-groups'));
+			classes.set(key, { key, name: link.querySelector('span').textContent, enter: setup(key, section, pool) });
+		}
+		const allGroups = panels.get('all').find(node => node.matches('.ah-groups'));
+		if (classes.size && allGroups.querySelector('.ah-grid')) {
+			setup('all', allGroups, entries.filter(entry => ranks.some(rank => entry.stats[rank.key])));
+		}
+	}
 })();

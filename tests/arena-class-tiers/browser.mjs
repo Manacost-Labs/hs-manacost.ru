@@ -237,6 +237,66 @@ for (const width of [320, 390, 600, 768, 960, 1024, 1440]) {
 	await hub.screenshot({ path: `${shots}/hub-${width}.png` });
 }
 
+// Draft choices are local to the class, even when starting from the combined overview.
+const draft = hub.locator('.ah-draft');
+const draftButton = name => hub.getByRole('button', { name, exact: true });
+const search = dialog.getByRole('searchbox');
+await draftButton('Мой драфт').press('Enter');
+await dialog.getByRole('button', { name: 'Рыцарь смерти' }).click();
+await draftButton('Добавить группу').press('Enter');
+await search.fill('несуществующая карта');
+check(await dialog.getByText('Ничего не найдено').isVisible(), 'Empty draft search');
+await search.fill('КРОВЬ вампира');
+await dialog.getByRole('button', { name: /Г.уун/ }).press('Enter');
+check((await draft.locator('.hs-alg-tile__cost').allTextContents()).join() === '2,2,4', 'Draft reuses the group tiles');
+await draftButton('Добавить группу').click();
+check(!await dialog.getByRole('button', { name: /Г.уун/ }).count(), 'No duplicate picks');
+await search.fill('ктун');
+await dialog.getByRole('button', { name: /Око Империи/ }).click();
+check((await draft.innerText()).includes('5,0 п. п.') && !await draftButton('Добавить группу').count(), 'Class-specific gap and exhausted choices');
+await draftButton('К обзору').click();
+await hub.getByLabel('Выбрать класс').selectOption('paladin');
+await hub.getByRole('heading', { name: 'Паладин', exact: true }).waitFor();
+await hub.locator('[data-group]').first().getByRole('button', {name: /Сравнить/}).click();
+check(await draft.locator('article').count() === 1, 'Independent draft from overview');
+await draftButton('Добавить группу').click();
+await dialog.getByRole('button', {name: /Финли/}).click();
+await draft.getByRole('button', {name: /Заменить/}).first().click();
+await dialog.getByRole('button', {name: /Око Империи/}).click();
+check(!await draft.getByRole('heading', {name: 'Радж'}).count(), 'Replace a pick in place');
+await draftButton('Добавить группу').click();
+await dialog.getByRole('button', {name: /Радж/}).click();
+check(await draft.locator('article').count() === 3 && !await draftButton('Добавить группу').count(), 'Three choices');
+for (const width of [320, 390, 600, 768, 960, 1024, 1440]) {
+	await page.setViewportSize({ width, height: 900 });
+	check(await overflow(page) <= 0, 'Draft fits ' + width);
+}
+await draft.getByRole('button', {name: /Убрать.*Финли/}).click();
+check(await draft.locator('article').count() === 2, 'Remove one choice');
+await draftButton('Сбросить').click();
+check(!await draft.locator('article').count(), 'Clear draft');
+await hub.getByLabel('Выбрать класс').selectOption('deathknight');
+await draftButton('Мой драфт').click();
+check(await draft.locator('article').count() === 2, 'Class change preserved previous choices');
+await draftButton('К обзору').click();
+
+await hub.getByLabel('Выбрать класс').selectOption('warrior');
+await hub.getByRole('heading', { name: 'Воин', exact: true }).waitFor();
+check(!await hub.getByRole('heading', {name: /Оплот/}).count(), 'Overview excludes fifth group');
+await draftButton('Мой драфт').click();
+for (const name of [/Радж/, /Око Империи/]) {
+	await draftButton('Добавить группу').click();
+	await dialog.getByRole('button', { name }).click();
+}
+check((await draft.innerText()).includes('одинаковая доля побед'), 'Tied leaders');
+await draftButton('Добавить группу').click();
+await dialog.getByRole('button', {name: /Оплот/}).click();
+check((await draft.innerText()).includes('0,0%') && !await draftButton('Добавить группу').count(), 'Fifth group and zero win rate');
+await draftButton('К обзору').click();
+await hub.getByRole('button', {name: /Сравнить Малыш/}).click();
+await dialog.getByRole('button', {name: /Оплот/}).click();
+check(await draft.locator('article').count() === 3 && (await draft.innerText()).includes('нет данных о победах'), 'Explicit replacement, missing win rate prevents ranking');
+
 const hubTouch = await browser.newContext({ viewport: { width: 390, height: 720 }, hasTouch: true, isMobile: true });
 await hubTouch.route(url => !url.href.startsWith(base), route => route.abort());
 const hubPhone = await hubTouch.newPage();
@@ -252,6 +312,12 @@ await mobileDialog.getByRole('checkbox', { name: 'Маг', exact: true }).tap();
 await mobileDialog.getByRole('link').tap();
 await hubPhone.getByRole('heading', { name: 'Маг', exact: true }).waitFor({ timeout: 5000 });
 check(!await mobileDialog.isVisible() && await hubPhone.locator('[data-deck]').count() === 1, 'Choosing a comparison result updates the profile and filters out unfinished runs');
+await hubPhone.getByRole('button', { name: 'Мой драфт' }).tap();
+const addGroup = hubPhone.getByRole('button', { name: 'Добавить группу' });
+await addGroup.tap();
+await mobileDialog.getByRole('searchbox').fill('ктун');
+await hubPhone.keyboard.press('Escape');
+check(await addGroup.evaluate(el => el === document.activeElement), 'Draft search returns focus');
 await hubTouch.close();
 
 const plain = await browser.newContext({ javaScriptEnabled: false });
@@ -260,12 +326,15 @@ const fallback = await plain.newPage();
 await fallback.goto(`${base}/arena/`);
 check(await fallback.locator('#mc-arena select:visible').count() === 0, 'No inert selectors without scripts');
 check((await fallback.locator('[data-rank="mage"]').getAttribute('href')).endsWith('?arena_class=mage'), 'Ranks open decks without scripts');
+check(!await fallback.getByText('Мой драфт').count(), 'No inert draft buttons');
 await plain.close();
 
 await hub.getByLabel('Выбрать класс').selectOption('deathknight');
 await hub.getByRole('heading', { name: 'Рыцарь смерти' }).waitFor({ timeout: 5000 });
 await page.evaluate(() => { document.documentElement.dataset.hsTheme = 'dark'; document.body.style.zoom = '2'; });
 check(await overflow(page) <= 0, 'Hub fits at 200% zoom');
+await draftButton('Мой драфт').click();
+check(await overflow(page) <= 0 && await draft.locator('article').count() === 2, 'Dark draft at 200% zoom');
 await hub.screenshot({ path: `${shots}/hub-dark-zoom.png` });
 
 check(report.external.filter(url => url.includes('kolodahearthstone') || url.includes('hsreplay')).length === 0, 'The browser never calls the Data API or HSReplay');

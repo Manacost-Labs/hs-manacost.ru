@@ -74,6 +74,11 @@ add_filter(
 
 delete_option( HS_Arena_Legendaries_Page::DISABLE_OPTION );
 $groups = HS_Arena_Legendaries_Data::normalize( json_decode( (string) file_get_contents( $dir . 'dataset.json' ), true ) );
+// A fifth choice outside the overview, including tied, missing and zero rates.
+foreach ( array( 'BE_004' => 50.56, 'WW_417' => null, 'BE_287' => 40.0 ) as $id => $wins ) {
+	$index = array_search( $id, array_column( $groups['groups'], 'id' ), true );
+	$groups['groups'][ $index ]['stats']['warrior'] = array( $wins, 75.0, null, null );
+}
 update_option( HS_Arena_Legendaries_Sync::OPTION, $groups, false );
 delete_option( HS_Arena_Class_Tiers_Page::DISABLE_OPTION );
 // Patches come from the site's «Обновление …» articles: one before the stored days, one inside them.

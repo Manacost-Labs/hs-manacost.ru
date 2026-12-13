@@ -38,7 +38,8 @@ final class HS_Arena_Hub {
 			}
 			$body = '<div class="ah-title"><h1>Арена Hearthstone</h1><div class="ah-controls" hidden><button type="button" data-compare>Сравнить классы</button><a href="#all" data-all>Все классы</a><select aria-label="Выбрать класс"></select></div></div>'
 				. '<div class="ah-layout">' . self::ranking( $classes ) . $panels . '</div>'
-				. '<div class="ah-lower">' . HS_Arena_Hub_Content::guides() . self::statistics( $classes, $stored['history'] ) . '</div>';
+				. '<div class="ah-lower">' . HS_Arena_Hub_Content::guides() . self::statistics( $classes, $stored['history'] ) . '</div>'
+				. self::draft( $groups ?? array() );
 		}
 		return '<div class="td-main-content-wrap td-main-page-wrap td-container-wrap"><main class="td-container" id="mc-arena">'
 			. self::heading( $stored ) . $body
@@ -179,13 +180,48 @@ final class HS_Arena_Hub {
 	 * @param string              $slug Bucket.
 	 */
 	private static function group( array $group, string $slug ): string {
+		$stat = $group['stats'][ $slug ];
+		return '<article data-group="' . esc_attr( $group['id'] ) . '">' . self::cards( $group )
+			. '<footer>Победы <b>' . esc_html( HS_Arena_Legendaries_Render::figure( $stat[0] ) )
+			. '</b> Выбор <b>' . esc_html( HS_Arena_Legendaries_Render::figure( $stat[1] ) ) . '</b></footer></article>';
+	}
+
+	/**
+	 * Shared cards for the overview and the draft.
+	 *
+	 * @param array<string,mixed> $group Validated group.
+	 */
+	private static function cards( array $group ): string {
 		$id   = $group['id'];
 		$name = '' === $group['name'] ? $id : $group['name'];
-		$stat = $group['stats'][ $slug ];
-		return '<article><h3>' . esc_html( $name ) . '</h3><div class="ah-cards"><a href="' . esc_url( HS_Arena_Legendaries_Render::render( $id, 512 ) ) . '" data-hs-lightbox>'
+		return '<h3>' . esc_html( $name ) . '</h3><div class="ah-cards"><a href="' . esc_url( HS_Arena_Legendaries_Render::render( $id, 512 ) ) . '" data-hs-lightbox>'
 			. '<img width="256" height="388" loading="lazy" src="' . esc_url( HS_Arena_Legendaries_Render::render( $id, 256 ) ) . '" alt="' . esc_attr( $name ) . '"></a>'
-			. HS_Arena_Legendaries_Render::panel( $group['cards'], false ) . '</div><footer>Победы <b>' . esc_html( HS_Arena_Legendaries_Render::figure( $stat[0] ) )
-			. '</b> Выбор <b>' . esc_html( HS_Arena_Legendaries_Render::figure( $stat[1] ) ) . '</b></footer></article>';
+			. HS_Arena_Legendaries_Render::panel( $group['cards'], false ) . '</div>';
+	}
+
+	/**
+	 * One inert template for all classes, including groups outside the top four.
+	 *
+	 * @param list<array<string,mixed>> $groups Validated snapshots.
+	 */
+	private static function draft( array $groups ): string {
+		$catalog = '';
+		foreach ( $groups as $group ) {
+			$stats = array();
+			foreach ( $group['stats'] as $slug => $values ) {
+				if ( 'all' !== $slug ) {
+					$stats[ str_replace( '-', '', $slug ) ] = array( $values[0], $values[1] );
+				}
+			}
+			if ( $stats ) {
+				$catalog .= '<article data-entry="' . esc_attr( $group['id'] ) . '" data-stats="' . esc_attr( (string) wp_json_encode( $stats ) ) . '">'
+					. self::cards( $group ) . '</article>';
+			}
+		}
+		return '' === $catalog ? '' : '<template data-catalog>' . $catalog . '</template>'
+			. '<dialog aria-labelledby="ah-find-title" data-find><div class="ah-bar"><h2 id="ah-find-title"></h2><form method="dialog"><button>Закрыть</button></form></div>'
+			. '<input type="search" aria-label="Название карты или группы" placeholder="Название карты или группы" autocomplete="off">'
+			. '<div class="ah-matches"></div></dialog>';
 	}
 
 	/**
