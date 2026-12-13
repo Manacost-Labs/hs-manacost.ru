@@ -11,7 +11,7 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
     const { width, height, offset } = await password.evaluate(input => {
       const field = input.getBoundingClientRect();
       const reveal = input.form.querySelector('[data-reveal]').getBoundingClientRect();
-      return { width: field.width, height: field.height, offset: (field.top + field.bottom - reveal.top - reveal.bottom) / 2 };
+      return { width: input.offsetWidth, height: input.offsetHeight, offset: (field.top + field.bottom - reveal.top - reveal.bottom) / 2 };
     });
     const viewport = page.viewportSize().width;
     assert.ok(width >= Math.min(viewport - 40, 448) && height >= (viewport >= 768 ? 56 : 48));

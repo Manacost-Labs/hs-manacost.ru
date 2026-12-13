@@ -304,7 +304,9 @@ try {
     assert.equal(await methods.count(), 5);
     assert.ok(await methods.evaluateAll(buttons => buttons.every(button => {
       const rect = button.getBoundingClientRect();
-      return rect.width >= 44 && rect.height >= (innerWidth >= 768 ? 56 : 48) && rect.left >= 0 && rect.right <= innerWidth;
+      // The entrance translates by fractional pixels. Check the layout size independently.
+      return rect.width >= 44 && rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth
+        && button.offsetHeight >= (innerWidth >= 768 ? 56 : 48);
     })), 'guest controls must fit and keep their touch targets');
     if ([390, 1440].includes(width)) await capture(`guest-${width}`);
   }
