@@ -39,9 +39,10 @@
 	const list = dialog('Легендарные группы');
 	const search = el('input');
 	search.type = 'search';
-	search.placeholder = 'Название любой карты';
+	search.placeholder = 'Поиск по названию любой карты';
 	search.setAttribute('aria-label', search.placeholder);
 	const filter = picker.cloneNode(true);
+	filter.hidden = false;
 	filter.setAttribute('aria-label', 'Класс группы');
 	const order = el('select');
 	order.setAttribute('aria-label', 'Сортировка групп');
@@ -110,8 +111,26 @@
 		if (groups.length && !metric) count.textContent += '. У редких групп оценка побед менее надёжна.';
 		results.replaceChildren();
 		for (const entry of groups) {
-			const row = button(entry.name, () => detail(entry, key));
-			row.append(el('small', figures(entry, key)), el('small', entry.cards.join(' · ')));
+			const row = button('', () => detail(entry, key));
+			row.className = 'ah-row';
+			const id = entry.node.dataset.entry;
+			if (/^[A-Za-z0-9_]+$/.test(id)) {
+				const art = el('img', '', 'ah-face');
+				art.alt = '';
+				art.width = 40;
+				art.height = 40;
+				art.loading = 'lazy';
+				art.src = 'https://art.hearthstonejson.com/v1/256x/' + id + '.webp';
+				row.append(art);
+			}
+			const main = el('span');
+			main.append(el('b', entry.name), el('small', entry.cards.join(' · ')));
+			row.append(main);
+			for (const [i, label] of ['Победы', 'Выбор'].entries()) {
+				const stat = el('span', '', 'ah-stat');
+				stat.append(el('small', label), el('b', figure(entry.stats[key][i])));
+				row.append(stat);
+			}
 			results.append(row);
 		}
 		results.scrollTop = 0;
@@ -138,13 +157,6 @@
 			document.querySelector('dialog[open]') || event.target.isContentEditable || event.target.closest('input,textarea,select')) return;
 		event.preventDefault();
 		browse('all');
-	});
-	root.addEventListener('click', event => {
-		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-		if (event.target.closest('.ah-groups .ah-bar a')) {
-			event.preventDefault();
-			browse(picker.value);
-		}
 	});
 
 	function enhance() {

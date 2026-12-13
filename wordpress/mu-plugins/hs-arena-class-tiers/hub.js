@@ -27,17 +27,6 @@
 		picker.add(new Option(link.querySelector('span').textContent, key));
 	}
 
-	// Retain the feed when a deep link detaches the initial class from the document.
-	const feed = document.createElement('template');
-	feed.dataset.feed = '';
-	for (const [key, nodes] of panels) {
-		if (key === 'all') continue;
-		for (const node of nodes) {
-			for (const link of node.querySelectorAll('[data-deck]')) feed.content.append(link.cloneNode(true));
-		}
-	}
-	root.append(feed);
-
 	let selected = leader;
 	function selectClass() {
 		const hash = location.hash.slice(1);
@@ -53,7 +42,7 @@
 			if (row.dataset.stat === key) row.setAttribute('aria-current', 'true');
 			else row.removeAttribute('aria-current');
 		}
-		for (const link of [all, ...ranks.map(rank => rank.link)]) {
+		for (const link of [all, ...controls.querySelectorAll('[data-pick]'), ...ranks.map(rank => rank.link)]) {
 			if (link.hash === '#' + key) link.setAttribute('aria-current', 'true');
 			else link.removeAttribute('aria-current');
 		}
@@ -106,17 +95,30 @@
 		const chosen = ranks.filter(rank => selectedKeys.includes(rank.key));
 		dialog.querySelector('[role="status"]').textContent = 'Выбрано ' + chosen.length + ' из 3';
 		results.replaceChildren();
-		for (const { link, labels, values } of chosen) {
+		for (const { link, key, labels, values } of chosen) {
 			const result = document.createElement('a');
 			result.href = link.hash;
+			result.className = 'ah-row';
+			const face = controls.querySelector('[data-pick="' + key + '"] img')?.cloneNode();
+			if (face) result.append(face);
+			const main = document.createElement('span');
 			const title = document.createElement('b');
 			title.textContent = link.querySelector('span').textContent;
-			const stats = document.createElement('span');
-			stats.textContent = 'Победы ' + labels.winrate + ' · 7+ побед ' + labels.seven;
 			const note = document.createElement('small');
 			note.textContent = 'Забеги ' + labels.drafts + ' · Выбор ' + labels.pick;
 			if (values.drafts < Number(dialog.dataset.minimum)) note.textContent += ' · Мало данных';
-			result.append(title, stats, note);
+			main.append(title, note);
+			result.append(main);
+			for (const [label, value] of [['Победы', labels.winrate], ['7+ побед', labels.seven]]) {
+				const stat = document.createElement('span');
+				stat.className = 'ah-stat';
+				const caption = document.createElement('small');
+				caption.textContent = label;
+				const figure = document.createElement('b');
+				figure.textContent = value;
+				stat.append(caption, figure);
+				result.append(stat);
+			}
 			results.append(result);
 		}
 	}
@@ -145,11 +147,6 @@
 	sort.addEventListener('change', order);
 	controls.hidden = false;
 	sort.hidden = false;
-	// Class-level actions sit under the ranking they act on; the title row keeps only the phone picker.
-	const actions = document.createElement('div');
-	actions.className = 'ah-rank-actions';
-	actions.append(all, compare);
-	list.after(actions);
 	if (root.querySelector('[data-catalog]') && !compare.hidden) initDraft();
 	selectClass();
 	order();
@@ -199,16 +196,47 @@
 		});
 
 		// Share one dialog for class selection, group search and a full draft.
-		function choose(heading, options, apply, searchable = false) {
+		// Group rows show the legendary's art and its figures for the class; class rows its portrait.
+		function line(option, key, action) {
+			const row = button('', action);
+			row.className = 'ah-row';
+			const id = option.node?.dataset.entry;
+			const art = id && /^[A-Za-z0-9_]+$/.test(id) ? 'https://art.hearthstonejson.com/v1/256x/' + id + '.webp'
+				: root.querySelector('[data-pick="' + option.key + '"] img')?.src;
+			if (art) {
+				const image = element('img');
+				image.className = 'ah-face';
+				image.alt = '';
+				image.width = 40;
+				image.height = 40;
+				image.loading = 'lazy';
+				image.src = art;
+				row.append(image);
+			}
+			const main = element('span');
+			main.append(element('b', option.name));
+			if (option.cards) main.append(element('small', option.cards.join(' · ')));
+			row.append(main);
+			if (key && option.stats?.[key]) {
+				for (const [i, label] of ['Победы', 'Выбор'].entries()) {
+					const stat = element('span');
+					stat.className = 'ah-stat';
+					stat.append(element('small', label), element('b', percent(option.stats[key][i])));
+					row.append(stat);
+				}
+			}
+			return row;
+		}
+
+		function choose(heading, options, apply, searchable = false, key = '') {
 			title.textContent = heading;
 			search.hidden = !searchable;
 			search.value = '';
 			const rows = options.map(option => {
-				const row = button(option.name, () => {
+				const row = line(option, key, () => {
 					find.close();
 					apply(option);
 				});
-				if (searchable) row.append(element('small', option.cards.join(' · ')));
 				return { row, terms: [option.name, ...(option.cards || [])].map(normalize) };
 			});
 			search.oninput = () => {
@@ -285,6 +313,7 @@
 					toggle.textContent = 'Мой драфт';
 				} else render();
 			});
+			toggle.dataset.draft = '';
 			bar.querySelector('a').before(toggle);
 			const picks = [];
 			const draft = element('div');
@@ -309,7 +338,7 @@
 				const pick = index => choose(index === picks.length ? 'Добавить группу' : 'Заменить группу', available, item => {
 					picks[index] = item;
 					render();
-				}, true);
+				}, true, key);
 				summary.textContent = describe(picks, key);
 				if (picks.length > 1) summary.append(element('small', 'У редких групп доля побед может заметно меняться. Число забегов по группам неизвестно.'));
 				slots.replaceChildren();
