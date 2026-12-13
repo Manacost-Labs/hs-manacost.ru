@@ -18,6 +18,7 @@ final class HS_Assemble_Render {
 	/** Whether the default selection is populated on the primary host. */
 	public static function indexable(): bool {
 		return 'hs-manacost.ru' === wp_parse_url( home_url(), PHP_URL_HOST )
+			&& '0' !== (string) get_option( 'blog_public', '1' )
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Presence of read-only filters, including invalid values.
 			&& ! isset( $_GET['format'] ) && ! isset( $_GET['card'] ) && ! isset( $_GET['base'] )
 			&& (bool) self::cards( 'standard' );

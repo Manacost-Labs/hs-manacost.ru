@@ -2259,6 +2259,13 @@
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-assemble/render.php",
+        "line": 21
+      },
+      {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/seo.php",
         "line": 390
       },

@@ -53,6 +53,9 @@ $missing=HS_Assemble_Rest::read(new WP_REST_Request());
 check($missing instanceof WP_Error && $missing->data['status']===404, 'Unknown selection should be 404');
 check(count($catalog)===3 && count(HS_Assemble_Sync::catalog('wild'))===3,'Import both formats');
 check(HS_Assemble_Render::indexable(), 'The populated primary catalogue is indexable');
+$options['blog_public']='0';
+check(!HS_Assemble_Render::indexable(), 'A closed site must keep its noindex header even with statistics');
+unset($options['blog_public']);
 foreach (['base'=>'69621', 'format'=>'wild', 'card'=>['BE_044']] as $key=>$value) {
     $_GET[$key]=$value;
     check(!HS_Assemble_Render::indexable(), 'Keep selection URLs out of the index, including '.$key);
