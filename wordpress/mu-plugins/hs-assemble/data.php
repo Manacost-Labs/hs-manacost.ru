@@ -142,6 +142,28 @@ final class HS_Assemble_Data {
 	}
 
 	/**
+	 * Keep the two choices in play order and reject a partial pair.
+	 *
+	 * @param array<mixed> $options Candidate pair.
+	 * @param bool         $observed With statistics.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function choices( array $options, bool $observed ): array {
+		$choices = array();
+		foreach ( array( 'effect', 'trigger' ) as $index => $half ) {
+			if ( ( $options[ $index ]['half'] ?? null ) !== $half ) {
+				return array();
+			}
+			$choice = self::option( $options[ $index ], $observed );
+			if ( null === $choice ) {
+				return array();
+			}
+			$choices[] = $choice;
+		}
+		return $choices;
+	}
+
+	/**
 	 * Index both halves of every donor by its database id.
 	 *
 	 * @param mixed $rows Observed or possible donors.
@@ -166,15 +188,9 @@ final class HS_Assemble_Data {
 			if ( ! self::valid_rates( $stats ) ) {
 				return array();
 			}
-			foreach ( array( 'effect', 'trigger' ) as $index => $half ) {
-				if ( ( $options[ $index ]['half'] ?? null ) !== $half ) {
-					return array();
-				}
-				$choice = self::option( $options[ $index ], $observed );
-				if ( null === $choice ) {
-					return array();
-				}
-				$card['options'][] = $choice;
+			$card['options'] = self::choices( $options, $observed );
+			if ( ! $card['options'] ) {
+				return array();
 			}
 			if ( null === $card['win'] && array_sum( array_column( $card['options'], 'picks' ) ) > 0 ) {
 				return array();
