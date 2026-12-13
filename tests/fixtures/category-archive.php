@@ -18,7 +18,7 @@ function home_url( $path = '' ) { return 'https://example.test' . $path; }
 function apply_filters( $hook, $value, ...$args ) { return isset( $GLOBALS['filters'][ $hook ] ) ? $GLOBALS['filters'][ $hook ]( $value, ...$args ) : $value; }
 function wp_unslash( $v ) { return $v; }
 function sanitize_key( $v ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $v ) ); }
-function is_category() { return $GLOBALS['is_category'] ?? true; }
+function is_category($slug = '') { if ($slug) return $slug === ($GLOBALS['category_slug'] ?? ''); return $GLOBALS['is_category'] ?? true; }
 function is_tag() { return $GLOBALS['is_tag'] ?? false; }
 function is_admin() { return false; }
 function get_post( $id ) { return $GLOBALS['posts'][ $id ] ?? null; }
@@ -143,6 +143,19 @@ require $root . '/hub-decks.php';
 require $root . '/hubs.php';
 require $root . '/archive.php';
 require $root . '/seo.php';
+function is_paged() { return $GLOBALS['paged_test'] ?? false; }
+function add_filter($name, $cb, ...$args) { $GLOBALS['meta_filters'][$name] = $cb; }
+$GLOBALS['category_slug'] = 'polya-srazhenij';
+$GLOBALS['paged_test'] = true;
+HS_Category_Archive_Seo::battlegrounds_meta();
+check(empty($GLOBALS['meta_filters']), 'No page-one metadata on page 2');
+$GLOBALS['paged_test'] = false;
+HS_Category_Archive_Seo::battlegrounds_meta();
+check(str_contains($GLOBALS['meta_filters']['indexpilot_title'](), 'Поля сражений Hearthstone') && str_contains($GLOBALS['meta_filters']['indexpilot_description'](), 'рейтинг'), 'BG metadata');
+unset($GLOBALS['category_slug'], $GLOBALS['meta_filters']);
+$bg_links = HS_Category_Archive_Seo::battlegrounds_links($T[2238], 1);
+check(str_contains($bg_links, '/battleground/strategies/') && str_contains($bg_links, 'leaderboardId=battlegrounds'), 'BG routes to builds and leaderboard');
+check('' === HS_Category_Archive_Seo::battlegrounds_links($T[2238], 2) && '' === HS_Category_Archive_Seo::battlegrounds_links($T[26], 1), 'No BG block on pagination or unrelated rubrics');
 
 // Art: class hero, mode art inherited by sub-rubrics, hero line-up elsewhere; a bad filter value is ignored.
 check( 'class-mage' === HS_Category_Archive_Data::art_key( $T[13] ), 'class art' );

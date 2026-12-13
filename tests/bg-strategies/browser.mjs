@@ -45,6 +45,9 @@ async function metadata(suffix = '') {
 try {
 	await page.goto(origin + path);
 	await metadata();
+	assert.match(await page.title(), /Поля сражений.*сборки/);
+	assert.equal(await app.locator('#build-guide a[href$="murloc-hand.html"]').count(), 1);
+	assert.equal(await app.locator('#build-guide a[href="/battleground/heroes/"]').count(), 1);
 	assert.equal(await visible.count(), 19);
 	await sizes();
 	assert.equal(await app.locator('.hs-cat-head').evaluate(el => el.offsetHeight), 216);

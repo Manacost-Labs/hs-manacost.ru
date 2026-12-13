@@ -2294,6 +2294,13 @@
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/seo.php",
+        "line": 19
+      },
+      {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-timewarp/seo.php",
         "line": 462
       },
