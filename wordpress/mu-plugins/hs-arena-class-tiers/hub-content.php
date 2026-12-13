@@ -115,7 +115,7 @@ final class HS_Arena_Hub_Content {
 				continue;
 			}
 			$items .= '<a class="ah-guide" href="' . esc_url( (string) get_permalink( $post ) ) . '">'
-				. get_the_post_thumbnail( $post, 'thumbnail', $image )
+				. get_the_post_thumbnail( $post, 'medium', $image )
 				. '<span><small>' . esc_html( (string) get_the_date( 'd.m.Y', $post ) ) . '</small>' . esc_html( get_the_title( $post ) ) . '</span></a>';
 		}
 		return '<section><div class="ah-bar"><h2>Гайды по Арене</h2><a href="' . esc_url( $url ) . '">Все статьи</a></div>'

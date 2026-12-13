@@ -2498,7 +2498,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-arena-class-tiers/page.php",
-        "line": 70
+        "line": 72
       },
       {
         "name": "hs_arena_legendaries",

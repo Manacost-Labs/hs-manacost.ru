@@ -16,7 +16,8 @@ $activation = activate_plugin( 'manacost-arena-feed/manacost-arena-feed.php' );
 if ( is_wp_error( $activation ) ) {
 	throw new RuntimeException( $activation->get_error_message() );
 }
-foreach ( array( 'mage', 'deathknight', 'deathknight', 'deathknight', 'deathknight', 'mage', 'hunter' ) as $index => $slug ) {
+// The last, oldest run is an annotated sheet from the local collection, so its card shows the mana curve.
+foreach ( array( 'mage', 'deathknight', 'deathknight', 'deathknight', 'deathknight', 'mage', 'hunter', 'warrior' ) as $index => $slug ) {
 	$wpdb->replace(
 		$wpdb->prefix . 'manacost_arena_images',
 		array(
@@ -26,7 +27,7 @@ foreach ( array( 'mage', 'deathknight', 'deathknight', 'deathknight', 'deathknig
 			'class_slug'   => $slug,
 			'record_label' => 5 === $index ? '11 - 2' : '12 - 2',
 			'created_at'   => time() - $index * 100,
-			'image_url'    => 6 === $index ? 'javascript:alert(1)' : 'https://api.kolodahs.ru/output/deck' . $index . '.jpg',
+			'image_url'    => array( 6 => 'javascript:alert(1)', 7 => 'https://api.kolodahs.ru/output/c65e5be83d4e969125debc7834582a5a.jpg' )[ $index ] ?? 'https://api.kolodahs.ru/output/deck' . $index . '.jpg',
 			'synced_at'    => current_time( 'mysql' ),
 		)
 	);
