@@ -273,7 +273,9 @@ final class HS_Manacost_Site_Header_Render {
 	}
 
 	/**
-	 * Dropdown card: the newest article of the section, or its tool when nothing is fresh.
+	 * Dropdown card: the newest article of the section, with the next one as a hidden stand-in (site-header.js shows
+	 * it when the page already links to the newest, as the home page does right under the header); the section's tool
+	 * when nothing is fresh.
 	 *
 	 * @param array<string, mixed> $card Card settings.
 	 */
@@ -281,18 +283,27 @@ final class HS_Manacost_Site_Header_Render {
 		if ( ! $card ) {
 			return '';
 		}
-		$post = self::latest_post( (array) ( $card['categories'] ?? array() ) );
+		$options = array();
+		foreach ( self::latest_posts( (array) ( $card['categories'] ?? array() ), 2 ) as $post ) {
+			// Opening tag and the rest: all but the first get `hidden` in between.
+			$options[] = array(
+				'<a class="hs-hdr__card" href="' . esc_url( (string) get_permalink( $post ) ) . '"',
+				'><span class="hs-hdr__card-media">' . self::picture( (int) get_post_thumbnail_id( $post ) ) . '</span>'
+				. '<span class="hs-hdr__card-title">' . esc_html( wp_strip_all_tags( get_the_title( $post ) ) ) . '</span></a>',
+			);
+		}
 		$tool = (array) ( $card['tool'] ?? array() );
-		$head = '<div class="hs-hdr__group hs-hdr__group--card"><p class="hs-hdr__gtitle">' . esc_html( (string) ( $card['title'] ?? '' ) ) . '</p>';
-		if ( $post ) {
-			return $head . '<a class="hs-hdr__card" href="' . esc_url( (string) get_permalink( $post ) ) . '">'
-				. '<span class="hs-hdr__card-media">' . self::picture( (int) get_post_thumbnail_id( $post ) ) . '</span>'
-				. '<span class="hs-hdr__card-title">' . esc_html( wp_strip_all_tags( get_the_title( $post ) ) ) . '</span></a></div>';
+		if ( ! $options && $tool ) {
+			$options[] = array( '<ul class="hs-hdr__tiles hs-hdr__tiles--one"', '><li>' . self::item( $tool, 'tiles', '' ) . '</li></ul>' );
 		}
-		if ( $tool ) {
-			return $head . '<ul class="hs-hdr__tiles hs-hdr__tiles--one"><li>' . self::item( $tool, 'tiles', '' ) . '</li></ul></div>';
+		if ( ! $options ) {
+			return '';
 		}
-		return '';
+		$html = '<div class="hs-hdr__group hs-hdr__group--card"><p class="hs-hdr__gtitle">' . esc_html( (string) ( $card['title'] ?? '' ) ) . '</p>';
+		foreach ( $options as $index => $option ) {
+			$html .= $option[0] . ( $index ? ' hidden' : '' ) . $option[1];
+		}
+		return $html . '</div>';
 	}
 
 	/**
@@ -370,7 +381,12 @@ final class HS_Manacost_Site_Header_Render {
 			. '<div class="hs-hdr__lhead"><button type="button" class="hs-hdr__back" aria-label="Назад к разделам">' . self::icon( 'back' ) . '</button>'
 			. '<p class="hs-hdr__ltitle" tabindex="-1">' . esc_html( $label ) . '</p></div>';
 		foreach ( (array) ( $section['groups'] ?? array() ) as $index => $group ) {
-			$html .= self::group( (array) $group, $id . '-' . (int) $index, $here, 'pn' );
+			$group = (array) $group;
+			// The level title already says it («Колоды по классам» over «Колоды по классам»).
+			if ( (string) ( $group['title'] ?? '' ) === $label ) {
+				$group['title'] = '';
+			}
+			$html .= self::group( $group, $id . '-' . (int) $index, $here, 'pn' );
 		}
 		$more  = (array) ( $section['more'] ?? array() );
 		$html .= $more ? '<a class="hs-hdr__prow hs-hdr__pmore" href="' . esc_url( self::url( (string) $more['url'] ) ) . '">' . self::icon( 'grid' ) . '<span class="hs-hdr__text">' . esc_html( (string) $more['label'] ) . '</span>' . self::icon( 'next' ) . '</a>' : '';
@@ -473,20 +489,22 @@ final class HS_Manacost_Site_Header_Render {
 	}
 
 	/**
-	 * Newest public article in the categories (by slug, with subcategories), if it is fresh.
+	 * Newest public articles in the categories (by slug, with subcategories) that are fresh.
 	 *
 	 * @param array<int, string> $slugs Category slugs.
+	 * @param int                $count How many.
+	 * @return array<int, WP_Post>
 	 */
-	private static function latest_post( array $slugs ): ?WP_Post {
+	private static function latest_posts( array $slugs, int $count ): array {
 		if ( ! $slugs ) {
-			return null;
+			return array();
 		}
 		$posts = get_posts(
 			array(
 				'post_type'      => 'post',
 				'post_status'    => 'publish',
 				'has_password'   => false,
-				'posts_per_page' => 1,
+				'posts_per_page' => $count,
 				'orderby'        => 'date',
 				'order'          => 'DESC',
 				// A whole day, not «now», so the query (and its object-cache key) stays the same all day.
@@ -502,7 +520,7 @@ final class HS_Manacost_Site_Header_Render {
 				),
 			)
 		);
-		return ( $posts[0] ?? null ) instanceof WP_Post ? $posts[0] : null;
+		return array_values( $posts );
 	}
 
 	/**

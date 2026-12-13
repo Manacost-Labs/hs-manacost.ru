@@ -248,10 +248,12 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 		transform: none;
 	}
 
+	/* The dot sits over the end of the name and takes no room, so the arrow keeps its place. */
 	.hs-hdr .hs-hdr__label .hs-hdr__dot {
-		align-self: flex-start;
-		margin-block-start: 17px;
-		vertical-align: baseline;
+		position: absolute;
+		inset-block-start: 15px;
+		inset-inline-start: calc(100% - 1px);
+		margin: 0;
 	}
 
 	.hs-hdr .hs-hdr__caret {
@@ -392,8 +394,8 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 
 	.hs-hdr .hs-hdr__secondary .hs-hdr__i,
 	.hs-hdr .hs-hdr__tg .hs-hdr__i {
-		inline-size: 18px;
-		block-size: 18px;
+		inline-size: 20px;
+		block-size: 20px;
 	}
 
 	.hs-hdr .hs-hdr__tg {
@@ -452,10 +454,28 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 		padding-inline-end: 0;
 	}
 
-	.hs-hdr .hs-hdr__group--tiles,
+	.hs-hdr .hs-hdr__group--tiles {
+		flex-grow: 2;
+	}
+
 	.hs-hdr .hs-hdr__group--classes {
 		flex-grow: 2;
 	}
+}
+
+/* Wide screens: eleven classes in three columns, four rows, about as tall as the lists beside them. Narrower desktops
+   keep two columns, where «Охотник на демонов» and the lists beside still fit on one line. */
+@media (min-width: 1200px) {
+	.hs-hdr .hs-hdr__group--classes {
+		flex-grow: 3;
+	}
+
+	.hs-hdr .hs-hdr__dd .hs-hdr__classes {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+
+@media (min-width: 1019px) {
 
 	.hs-hdr .hs-hdr__group--card {
 		flex: 0 0 min(300px, 28%);
@@ -482,8 +502,8 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 	}
 
 	.hs-hdr .hs-hdr__more .hs-hdr__i {
-		inline-size: 18px;
-		block-size: 18px;
+		inline-size: 20px;
+		block-size: 20px;
 		transition: transform 0.16s var(--hh-ease);
 	}
 
@@ -508,6 +528,8 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 }
 
 .hs-hdr .hs-hdr__link .hs-hdr__i {
+	inline-size: 22px;
+	block-size: 22px;
 	color: var(--hh-ico);
 }
 
@@ -871,8 +893,8 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 	}
 
 	.hs-hdr .hs-hdr__prow .hs-hdr__i {
-		inline-size: 22px;
-		block-size: 22px;
+		inline-size: 24px;
+		block-size: 24px;
 		color: var(--hh-ico);
 	}
 
@@ -912,6 +934,8 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 	}
 
 	.hs-hdr .hs-hdr__pfoot-link .hs-hdr__i {
+		inline-size: 22px;
+		block-size: 22px;
 		color: var(--hh-ico);
 	}
 
@@ -1019,6 +1043,14 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 	body.hs-hdr2 .td-header-wrap .td-header-menu-wrap,
 	body.hs-hdr2 .td-header-wrap .td-header-main-menu {
 		block-size: auto !important;
+	}
+}
+
+/* Phones and tablets: the Telegram strip under the header (manacost-boosty-icon.php) repeats the Telegram link of the
+   panel and pushes the page down by about 40px; the new header does without it. Desktop keeps it. */
+@media (max-width: 1018px) {
+	body.hs-hdr2 .manacost-telegram-news {
+		display: none;
 	}
 }
 

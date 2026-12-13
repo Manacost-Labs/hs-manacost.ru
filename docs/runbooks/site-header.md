@@ -22,10 +22,13 @@ one level per section. The brief is Trello card T0Xc6682; the tracker button is 
   dropdowns swaps them in place. `prefers-reduced-motion: reduce` turns every transition off.
 - Search, the theme switch and the cabinet reuse `hs-manacost-search`, `manacost-color-scheme` and
   `hs-manacost-reader`: the header buttons press the existing controls, which stay in the page unseen.
+- Below 1019px the Telegram strip under the header (`manacost-boosty-icon.php`) is hidden while the new header is
+  on: the panel has its own Telegram link. Desktop keeps the strip; switching the header off brings it back.
 - On phones the theme still pins the bar; `hs-manacost-nav-menu/header.js` tucks it away on scroll down and
   shows it on scroll up, never while the panel is open or a control has keyboard focus.
-- Dropdown cards: the newest article of the section's categories from the last 30 days; BG falls back to its
-  «Тир-лист героев» tile. «Мета БГ · VIP» leads to the newest post in both «Мета-отчёт недели» and «Поля сражений».
+- Dropdown cards: the newest article of the section's categories from the last 30 days, with the next one hidden as
+  a stand-in: when the page already links to the newest (the home page lists it right under the header),
+  `site-header.js` shows the next instead. With nothing fresh BG shows its «Тир-лист героев» tile. «Мета БГ · VIP» leads to the newest post in both «Мета-отчёт недели» and «Поля сражений».
 
 ## Changing the tree
 

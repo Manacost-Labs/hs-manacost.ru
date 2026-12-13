@@ -31,13 +31,13 @@ final class WP_Post {
 	}
 }
 // Newest article per category query: «slug,slug» => post id; an AND query is keyed «a+b».
-$GLOBALS['latest'] = array( 'polya-srazhenij' => 501, 'meta-game+polya-srazhenij' => 502 );
+$GLOBALS['latest'] = array( 'polya-srazhenij' => array( 501, 503 ), 'meta-game+polya-srazhenij' => 502 );
 function get_posts( $query ) {
 	$tax                  = $query['tax_query'];
 	$key                  = 'AND' === ( $tax['relation'] ?? '' ) ? $tax[0]['terms'][0] . '+' . $tax[1]['terms'][0] : implode( ',', $tax[0]['terms'] );
 	$GLOBALS['queries'][] = $query;
-	$id                   = $GLOBALS['latest'][ $key ] ?? 0;
-	return $id ? array( new WP_Post( array( 'ID' => $id, 'post_title' => 'Статья ' . $id . ' <b>&</b>' ) ) ) : array();
+	$ids                  = array_slice( (array) ( $GLOBALS['latest'][ $key ] ?? array() ), 0, (int) $query['posts_per_page'] );
+	return array_map( static fn( $id ) => new WP_Post( array( 'ID' => $id, 'post_title' => 'Статья ' . $id . ' <b>&</b>' ) ), $ids );
 }
 function get_permalink( $post ) { return 'https://hs-manacost.ru/p' . ( is_object( $post ) ? $post->ID : $post ) . '/'; }
 function get_the_title( $post ) { return $post->post_title; }
@@ -119,12 +119,16 @@ $bg = $dom->getElementById( 'hs-hdr-dd-bg' );
 check( str_contains( $dom->saveHTML( $bg ), 'Свежий разбор' ) && str_contains( $dom->saveHTML( $bg ), 'https://hs-manacost.ru/p501/' ), 'BG dropdown shows its newest article' );
 check( str_contains( $html, 'Статья 501 &amp;<' ) && ! str_contains( $html, '<b>&amp;</b>' ), 'Card title is plain escaped text' );
 check( ! str_contains( $dom->saveHTML( $dom->getElementById( 'hs-hdr-dd-arena' ) ), 'hs-hdr__card' ), 'No card without a fresh article' );
+$cards = $xp->query( '//*[@id="hs-hdr-dd-bg"]//div[contains(@class,"hs-hdr__group--card")]/*[not(self::p)]' );
+check( 2 === $cards->length && 'a' === $cards->item( 0 )->nodeName && ! $cards->item( 0 )->hasAttribute( 'hidden' ) && str_contains( $cards->item( 1 )->getAttribute( 'href' ), '/p503/' ) && $cards->item( 1 )->hasAttribute( 'hidden' ), 'The next fresh article waits hidden as the stand-in; no tool while articles are fresh' );
 check( str_contains( $html, 'href="https://hs-manacost.ru/p502/"' ), '«Мета БГ · VIP» leads to the newest BG meta report' );
 foreach ( $GLOBALS['queries'] as $q ) {
 	if ( isset( $q['date_query'] ) ) {
 		check( 1 === preg_match( '/^\d{4}-\d{2}-\d{2}$/', $q['date_query'][0]['after'] ), 'The freshness date is a whole day' );
 	}
 }
+$GLOBALS['latest'] = array( 'polya-srazhenij' => 501 );
+check( 1 === substr_count( $render( '/' ), 'class="hs-hdr__card"' ), 'One fresh article: one card, no stand-in' );
 $GLOBALS['latest'] = array();
 $fallback          = $render( '/' );
 check( str_contains( $fallback, 'hs-hdr__tiles--one' ) && str_contains( $fallback, 'href="https://hs-manacost.ru/category/meta-game/"' ), 'Without fresh articles BG shows its tool and the meta link falls back' );

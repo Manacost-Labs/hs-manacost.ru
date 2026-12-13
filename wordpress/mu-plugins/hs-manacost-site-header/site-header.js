@@ -18,6 +18,9 @@
  *
  * Motion lives in site-header.css; this script only says which way a phone level enters and when a dropdown switches
  * (no entry motion then). Pictures of a dropdown start loading when the pointer or focus reaches its section.
+ *
+ * A dropdown card may come with a stand-in, the next fresh article. On first opening the dropdown shows the first
+ * article the page does not already link to, so the home page, which lists the newest posts, gets no duplicate.
  */
 (function (w, d) {
 	var OPEN_DELAY = 140, CLOSE_DELAY = 260, HOVER_GRACE = 600, SEEN = 'hs-hdr-new-seen', timer = 0, rootScroll = 0, hoverOpened = 0,
@@ -85,11 +88,15 @@
 	}
 
 	// Lazy pictures inside a closed dropdown or level load only once it opens; start them when it is about to.
+	// A card stand-in that stays hidden downloads nothing.
 	function warm(box) {
 		if (box && !box.hsWarm) {
 			box.hsWarm = true;
+			pickCard(box);
 			box.querySelectorAll('img[loading="lazy"]').forEach(function (img) {
-				img.loading = 'eager';
+				if (!img.closest('.hs-hdr__group--card > [hidden]')) {
+					img.loading = 'eager';
+				}
 			});
 		}
 	}
@@ -108,10 +115,36 @@
 		return nav ? nav.querySelector('.hs-hdr__section.is-open') : null;
 	}
 
+	function pickCard(dd) {
+		var box = dd.querySelector('.hs-hdr__group--card'), options, onPage = {}, pick;
+		if (dd.hsPicked || !box) {
+			return;
+		}
+		dd.hsPicked = true;
+		options = [].slice.call(box.querySelectorAll(':scope > .hs-hdr__card'));
+		if (options.length < 2) {
+			return;
+		}
+		d.querySelectorAll('a[href]').forEach(function (a) {
+			if (!a.closest('#hs-hdr')) {
+				onPage[a.href.split('#')[0]] = true;
+			}
+		});
+		pick = options.filter(function (option) {
+			return !onPage[option.href.split('#')[0]];
+		})[0] || options[0];
+		options.forEach(function (option) {
+			option.hidden = option !== pick;
+		});
+	}
+
 	function setItem(li, open) {
 		var caret = li.querySelector('.hs-hdr__caret'), dd = li.querySelector('.hs-hdr__dd');
 		if (!caret || !dd) {
 			return;
+		}
+		if (open) {
+			pickCard(dd);
 		}
 		li.classList.toggle('is-open', open);
 		caret.setAttribute('aria-expanded', open ? 'true' : 'false');

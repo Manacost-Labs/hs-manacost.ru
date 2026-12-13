@@ -48,8 +48,10 @@ check(await page.locator('#hs-hdr .hs-hdr__home .hs-hdr__i, #hs-hdr .hs-hdr__car
 
 await page.click('[data-hs-section="bg"] .hs-hdr__caret');
 check(await openOnes(page) === 'bg', 'The arrow opens its dropdown');
-const card = page.locator('#hs-hdr-dd-bg .hs-hdr__card');
-check(await card.count() === 1 && (await card.textContent()).includes('Свежий разбор для шапки'), 'BG dropdown shows the fresh article');
+const cards = await page.locator('#hs-hdr-dd-bg .hs-hdr__card').evaluateAll(cs => cs.map(c => ({ href: c.href, text: c.textContent, shown: !c.hidden })));
+check(cards.length === 2 && cards[0].text.includes('Свежий разбор для шапки') && cards[1].text.includes('Прошлый разбор для шапки'), 'BG card: the newest fresh article, then its stand-in');
+check(cards.filter(c => c.shown).length === 1, 'BG dropdown shows one card');
+check(await page.locator('#hs-hdr-dd-bg .hs-hdr__group--card .hs-hdr__tiles').count() === 0, 'No tool while articles are fresh');
 await page.waitForFunction(() => [...document.querySelectorAll('#hs-hdr-dd-bg .hs-hdr__tile img')].every(img => img.complete && img.naturalWidth > 0), null, { timeout: 10000 }).catch(() => {});
 check(await page.locator('#hs-hdr-dd-bg .hs-hdr__tile img').evaluateAll(imgs => imgs.length === 4 && imgs.every(img => img.complete && img.naturalWidth > 0)), 'The open dropdown shows its four pictures');
 await page.screenshot({ path: `${shots}/desktop-bg.png` });
@@ -91,6 +93,16 @@ await context.close();
 // Current section on an article of a BG category.
 ({ context, page } = await open(fixture.url, 1440, 900));
 check(await page.locator('.hs-hdr__section.is-current').evaluateAll(li => li.map(l => l.dataset.hsSection).join()) === 'bg', 'An article of «Поля сражений» marks that section');
+// The page links to the newest article (and not to the stand-in): the card gives way to the next one.
+await page.evaluate(([newest, next]) => {
+	document.querySelectorAll('a[href]').forEach(a => { if (!a.closest('#hs-hdr') && a.href === next) a.remove(); });
+	const a = document.createElement('a');
+	a.href = newest;
+	a.textContent = 'newest';
+	document.body.append(a);
+}, [cards[0].href, cards[1].href]);
+await page.evaluate(() => document.querySelector('[data-hs-section="bg"] .hs-hdr__caret').click());
+check(await page.locator('#hs-hdr-dd-bg .hs-hdr__card:not([hidden])').evaluateAll(cs => cs.length === 1 && cs[0].textContent.includes('Прошлый разбор для шапки')), 'A card the page already shows gives way to the next fresh article');
 await context.close();
 
 // Phone.
