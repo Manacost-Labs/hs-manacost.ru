@@ -17,14 +17,17 @@ a warm Moscow page cache. No site keys go to Timeweb.
 2. On Timeweb install Debian nginx and libnginx-mod-stream with package
    startup inhibited. Disable only a pristine package default site. Use
    a dedicated system account `hs-tw-link` with nologin and a root-owned
-   home and authorized_keys. First install loopback.service as
-   manacost-timeweb-loopback.service and enable it now. Check the OUTPUT
-   rule and confirm an unprivileged process other than www-data cannot
-   connect to either forward once the link is up. Only nginx workers on
-   the dedicated host may use them. The relay uses the unprivileged
-   Timeweb address for origin identity, never the trusted probe IP. Restrict its sole public key to the origin
-   address with restrict,port-forwarding and permitlisten for the two
-   numeric loopback endpoints in ssh.conf. Validate the ssh.conf drop-in
+   home. Store its public key in /var/lib/hs-tw-link/forwarding.pub,
+   root-owned with restrict,port-forwarding, from limited to the origin,
+   and permitlisten for the two numeric loopback endpoints in ssh.conf.
+   Install loopback.service as manacost-timeweb-loopback.service and
+   enable it now. Only a successful OUTPUT guard may publish the key in
+   /run after boot. Stop the unit before revoking the source key, since
+   stopping removes the runtime copy but does not close an existing link.
+   Check the rule and confirm a process other than www-data cannot connect
+   to either forward once the link is up. The relay uses the unprivileged
+   Timeweb address for origin identity, never the trusted probe IP.
+   Validate the ssh.conf drop-in
    with sshd -t and sshd -T, compare effective admin settings before reload
    and keep the original management session open. Check that the account
    cannot open sessions or local forwards.
@@ -57,7 +60,7 @@ Keep this path out of rotation until certificate refresh, public traffic
 rules, monitoring, real client attribution, cache policy and cutover are
 separately approved and tested. If any gate fails, disable and stop only
 the new nginx on Timeweb and the two manacost-timeweb units on the origin.
-Revoke only the dedicated forwarding key. Restore the previous SSH drop-in
+Stop the loopback unit and revoke only the dedicated forwarding key. Restore the previous SSH drop-in
 state, check sshd -t, reload SSH and verify a fresh admin login before
 closing the existing session. After both loopback listeners have closed,
 disable the loopback unit and remove its exact tagged OUTPUT rule using

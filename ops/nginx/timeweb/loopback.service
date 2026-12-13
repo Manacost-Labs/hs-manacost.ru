@@ -5,7 +5,10 @@ Before=ssh.service nginx.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+RuntimeDirectory=manacost-timeweb-loopback
+RuntimeDirectoryMode=0755
 ExecStart=/bin/sh -ec '/usr/sbin/iptables -w 5 -C OUTPUT "$$@" 2>/dev/null || /usr/sbin/iptables -w 5 -I OUTPUT 1 "$$@"' -- -o lo -d 127.0.0.1 -p tcp -m multiport --dports 18080,18443 -m owner ! --uid-owner www-data -m comment --comment manacost-timeweb -j REJECT
+ExecStartPost=/usr/bin/install -o root -g hs-tw-link -m 0640 /var/lib/hs-tw-link/forwarding.pub /run/manacost-timeweb-loopback/authorized_keys
 
 [Install]
 WantedBy=multi-user.target

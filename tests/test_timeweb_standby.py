@@ -58,6 +58,15 @@ class StandbyTest(unittest.TestCase):
         self.assertIn("-m owner ! --uid-owner www-data", unit)
         self.assertIn("-j REJECT", unit)
 
+    def test_no_forwarding_key_until_loopback_is_guarded(self):
+        unit = (CONF / "loopback.service").read_text()
+        ssh = (CONF / "ssh.conf").read_text()
+        runtime = re.search(r"^RuntimeDirectory=(.+)$", unit, re.M)[1]
+        key = f"/run/{runtime}/authorized_keys"
+        self.assertIn(f"AuthorizedKeysFile {key}", ssh)
+        self.assertLess(unit.index("-j REJECT"), unit.index("ExecStartPost="))
+        self.assertTrue(re.search(r"^ExecStartPost=(.+)$", unit, re.M)[1].endswith(key))
+
     def test_public_read_allowlist(self):
         relay = (CONF / "relay.conf").read_text()
         self.assertIn("if ($public_read = 0) { return 403; }", relay)
