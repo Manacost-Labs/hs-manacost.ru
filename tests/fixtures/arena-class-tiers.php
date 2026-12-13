@@ -76,6 +76,7 @@ function get_category_by_slug($slug) { return $GLOBALS['categories'][$slug] ?? f
 function get_category_link($term) { return 'https://hs-manacost.ru/category/gajdy-hearthstone/' . $term->slug . '/'; }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_unslash($value) { return $value; }
+function wp_json_file_decode($path) { return json_decode(file_get_contents($path)); }
 function wp_json_encode($data, $flags = 0) { return json_encode($data, $flags); }
 function rocket_clean_files($urls) { $GLOBALS['purged'][] = $urls; }
 /** Link-only posts double: ids in $GLOBALS['link_only'] are hidden from listings. */
@@ -483,6 +484,8 @@ $hub = HS_Arena_Class_Tiers_Page::body();
 check(substr_count($hub, '<h1') === 1 && str_contains($hub, 'Арена Hearthstone'), 'One hub title');
 check(substr_count($hub, 'data-rank=') === 11 && str_contains($hub, '53,1%'), 'All ranks from the stored reading');
 check(str_contains($hub, 'arena_class=deathknight') && $GLOBALS['calls'] === [], 'Filtered decks and no calls on render');
+check(substr_count($hub, 'class="ah-advice"') === 11 && str_contains($hub, 'Как читать статистику Арены'), 'Every class has its own advice and a reading guide');
+check(str_contains($hub, 'data-library') && str_contains($hub, 'c65e5be83d4e969125debc7834582a5a'), 'Local annotated decks available without a feed request');
 check(substr_count($hub, 'data-stat=') === 11 && str_contains($hub, 'За сутки'), 'Daily table covers every class');
 check(str_contains($hub, 'Сравнить классы') && !str_contains($hub, 'data-deck='), 'Compare available without the optional deck feed');
 check(HS_Arena_Class_Tiers_Seo::canonical('x') === home_url('/arena/') && str_starts_with(HS_Arena_Class_Tiers_Seo::title('x'), 'Арена Hearthstone'), 'Independent hub SEO');

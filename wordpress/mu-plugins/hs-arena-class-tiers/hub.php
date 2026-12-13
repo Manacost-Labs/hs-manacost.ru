@@ -11,6 +11,20 @@ require_once __DIR__ . '/hub-content.php';
 
 /** Render the leader on the server and keep alternate selections inert until needed. */
 final class HS_Arena_Hub {
+	private const ADVICE = array(
+		'deathknight' => 'Проверяйте руны перед выбором карты. Для способностей, которые расходуют трупы, пригодятся дешёвые существа.',
+		'demonhunter' => 'Планируйте порядок карт в руке. Оставляйте дешёвые карты по краям, чтобы вовремя активировать «Изгой».',
+		'druid'       => 'Проверьте, что сможете разыграть на втором и третьем ходу, прежде чем брать ещё одно большое существо.',
+		'hunter'      => 'Занимайте стол с первых ходов. Когда вы впереди, оставляйте две маны на силу героя.',
+		'mage'        => 'Сохраняйте прямой урон для добивания. Заморозка может выиграть ход перед зачисткой стола.',
+		'paladin'     => 'Старайтесь сохранить на столе хотя бы одно существо. Тогда усиление сразу поможет в размене.',
+		'priest'      => 'Выбирайте существ с большим запасом здоровья. После размена их можно вылечить и снова отправить в бой.',
+		'rogue'       => 'Приберегите дешёвую карту для серии приёмов. Кинжал поможет убрать мелкое существо без затрат карты.',
+		'shaman'      => 'Учитывайте перегрузку при планировании следующего хода и оставляйте на столе место для тотемов.',
+		'warlock'     => 'Берите лечение и зачистки. Силой героя удобнее пополнять руку, когда вы уже контролируете стол.',
+		'warrior'     => 'Используйте оружие для разменов, чтобы сохранить существ. Учитывайте, сколько здоровья и брони потратите.',
+	);
+
 	private const METRICS = array(
 		'winrate' => 'Победы',
 		'seven'   => '7+ побед',
@@ -32,6 +46,8 @@ final class HS_Arena_Hub {
 		if ( null !== $leader ) {
 			$panels = '';
 			$decks  = HS_Arena_Hub_Content::decks();
+			// Only the dated public metadata is bundled. The sheets remain on the feed's image host.
+			$library = wp_json_file_decode( __DIR__ . '/library-20261213.json' );
 			foreach ( array_merge( array_keys( $classes ), array( 'all' ) ) as $key ) {
 				$panel   = self::panel( $key, $classes[ $key ] ?? null, $groups ) . self::runs( $key, $decks[ $key ] ?? array() );
 				$panels .= $leader === $key ? '<div data-current>' . $panel . '</div>' : '<template data-panel="' . esc_attr( $key ) . '">' . $panel . '</template>';
@@ -39,11 +55,21 @@ final class HS_Arena_Hub {
 			$body = '<div class="ah-title"><h1>Арена Hearthstone</h1><div class="ah-controls" hidden><button type="button" data-compare>Сравнить классы</button><a href="#all" data-all>Все классы</a><select aria-label="Выбрать класс"></select></div></div>'
 				. '<div class="ah-layout">' . self::ranking( $classes ) . $panels . '</div>'
 				. '<div class="ah-lower">' . HS_Arena_Hub_Content::guides() . self::statistics( $classes, $stored['history'] ) . '</div>'
-				. self::draft( $groups ?? array() );
+				. self::draft( $groups ?? array() ) . self::guide()
+				. ( $library ? '<template data-library>' . esc_html( (string) wp_json_encode( $library, JSON_UNESCAPED_UNICODE ) ) . '</template>' : '' );
 		}
 		return '<div class="td-main-content-wrap td-main-page-wrap td-container-wrap"><main class="td-container" id="mc-arena">'
 			. self::heading( $stored ) . $body
 			. '</main></div>';
+	}
+
+	/** Explain the live class statistics separately from the annotated deck collection. */
+	private static function guide(): string {
+		return '<section class="ah-help" id="arena-help"><div class="ah-bar"><h2>Как читать статистику Арены</h2></div><div>'
+			. '<div><h3>Какой класс выбрать?</h3><p>«Победы» — доля выигранных партий. «7+ побед» показывает, как часто забег заканчивается с семью победами или больше. Смотрите и на число забегов. Чем их меньше, тем сильнее колеблется оценка.</p></div>'
+			. '<div><h3>Как сравнивать группы?</h3><p>«Выбор» показывает, как часто берут предложенную группу. «Победы» — доля выигранных с ней партий. В «Моём драфте» сравниваются группы одного класса. Популярность и доля побед могут различаться.</p></div>'
+			. '<div><h3>Что смотреть в колодах?</h3><p>В подборке с разбором нажмите на столбец маны, чтобы увидеть карты этой стоимости с учётом копий. «Редрафт» показывает замены. Для свежих забегов без разбора доступно исходное изображение.</p></div>'
+			. '</div><details><summary>О данных</summary><p>Источник статистики — HSReplay. Рейтинг учитывает забеги за последние сутки. Время обновления указано вверху страницы. Изменение за сутки измеряется в процентных пунктах. Прочерк означает, что для сравнения не хватает данных.</p></details></section>';
 	}
 
 	/**
@@ -147,7 +173,8 @@ final class HS_Arena_Hub {
 		}
 		$note = null !== $row && $row[3] < HS_Arena_Class_Tiers_Data::FEW_DRAFTS ? '<small>Мало забегов, оценка неточная</small>' : '';
 		return '<div class="ah-profile" aria-live="polite">' . $art . '<div><h2>' . esc_html( $name ) . '</h2>' . $note
-			. '<a href="' . esc_url( self::decks( $key ) ) . '">Колоды на 12 побед</a></div>' . $figures . '</div>'
+			. ( isset( self::ADVICE[ $key ] ) ? '<p class="ah-advice">' . esc_html( self::ADVICE[ $key ] ) . '</p>' : '' )
+			. '</div>' . $figures . '</div>'
 			. ( null !== $groups ? self::groups( $key, $groups ) : '' );
 	}
 
@@ -182,8 +209,8 @@ final class HS_Arena_Hub {
 	private static function group( array $group, string $slug ): string {
 		$stat = $group['stats'][ $slug ];
 		return '<article data-group="' . esc_attr( $group['id'] ) . '">' . self::cards( $group )
-			. '<footer>Победы <b>' . esc_html( HS_Arena_Legendaries_Render::figure( $stat[0] ) )
-			. '</b> Выбор <b>' . esc_html( HS_Arena_Legendaries_Render::figure( $stat[1] ) ) . '</b></footer></article>';
+			. '<footer><span>Победы <b>' . esc_html( HS_Arena_Legendaries_Render::figure( $stat[0] ) )
+			. '</b></span> <span>Выбор <b>' . esc_html( HS_Arena_Legendaries_Render::figure( $stat[1] ) ) . '</b></span></footer></article>';
 	}
 
 	/**
@@ -209,9 +236,7 @@ final class HS_Arena_Hub {
 		foreach ( $groups as $group ) {
 			$stats = array();
 			foreach ( $group['stats'] as $slug => $values ) {
-				if ( 'all' !== $slug ) {
-					$stats[ str_replace( '-', '', $slug ) ] = array( $values[0], $values[1] );
-				}
+				$stats[ str_replace( '-', '', $slug ) ] = array( $values[0], $values[1] );
 			}
 			if ( $stats ) {
 				$catalog .= '<article data-entry="' . esc_attr( $group['id'] ) . '" data-stats="' . esc_attr( (string) wp_json_encode( $stats ) ) . '">'
@@ -231,11 +256,9 @@ final class HS_Arena_Hub {
 	 * @param string[] $links Escaped links to public decks.
 	 */
 	private static function runs( string $key, array $links ): string {
-		if ( array() === $links ) {
-			return '';
-		}
+		$list = array() === $links ? '<p>Свежих колод этого класса пока нет.</p>' : '<div>' . implode( '', $links ) . '</div>';
 		return '<section class="ah-runs"><div class="ah-bar"><h2>Колоды на 12 побед</h2><a href="' . esc_url( self::decks( $key ) ) . '">Все колоды</a></div>'
-			. '<div>' . implode( '', $links ) . '</div></section>';
+			. $list . '</section>';
 	}
 
 	/**
@@ -251,12 +274,13 @@ final class HS_Arena_Hub {
 			$name     = esc_html( HS_Arena_Class_Tiers_Data::name( $key ) );
 			$delta    = HS_Arena_Class_Tiers_Render::delta( $history, $key, 0 );
 			$change   = null === $delta ? '—' : HS_Arena_Class_Tiers_Format::signed( $delta ) . ' п.п.';
+			$trend    = null === $delta || 0.0 === $delta ? '' : ( $delta > 0 ? ' class="ah-up"' : ' class="ah-down"' );
 			$figures  = self::figures( $row );
-			$rows    .= '<tr data-stat="' . esc_attr( $key ) . '"><th scope="row">' . $name . '</th><td>' . esc_html( $change ) . '</td><td>'
+			$rows    .= '<tr data-stat="' . esc_attr( $key ) . '"><th scope="row">' . $name . '</th><td' . $trend . '>' . esc_html( $change ) . '</td><td>'
 				. esc_html( $figures['seven'] ) . '</td><td>' . esc_html( $figures['pick'] ) . '</td></tr>';
 			$choices .= '<label><input type="checkbox" value="' . esc_attr( $key ) . '">' . $name . '</label>';
 		}
-		return '<section><div class="ah-bar"><h2>Статистика классов</h2><a href="' . esc_url( HS_Arena_Class_Tiers_Page::url() ) . '">Графики</a></div>'
+		return '<section><div class="ah-bar"><h2>Статистика классов</h2><a href="#arena-help">О данных</a><a href="' . esc_url( HS_Arena_Class_Tiers_Page::url() ) . '">Графики</a></div>'
 			. '<table aria-label="Статистика классов Арены"><thead><tr><th scope="col">Класс</th><th scope="col" title="Изменение доли побед в процентных пунктах">За сутки</th>'
 			. '<th scope="col">7+ побед</th><th scope="col">Выбор</th></tr></thead><tbody>' . $rows . '</tbody></table></section>'
 			. '<dialog data-minimum="' . (int) HS_Arena_Class_Tiers_Data::FEW_DRAFTS . '" aria-labelledby="ah-compare-title"><form method="dialog"><div class="ah-bar"><h2 id="ah-compare-title">Сравнить классы</h2><button>Закрыть</button></div>'

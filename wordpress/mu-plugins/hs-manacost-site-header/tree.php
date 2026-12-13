@@ -240,13 +240,18 @@ return array(
 		array(
 			'id'     => 'arena',
 			'label'  => 'Арена',
-			'url'    => '/arena-decks/',
+			'url'    => '/arena/',
 			'icon'   => 'sword',
 			'groups' => array(
 				array(
 					'title'  => 'Инструменты',
 					'layout' => 'list',
 					'items'  => array(
+						array(
+							'label' => 'Обзор Арены',
+							'url'   => '/arena/',
+							'icon'  => 'sword',
+						),
 						array(
 							'label' => 'Тир-лист классов',
 							'url'   => '/arena/class-tier-list/',

@@ -27,12 +27,23 @@
 		picker.add(new Option(link.querySelector('span').textContent, key));
 	}
 
+	// Retain the feed when a deep link detaches the initial class from the document.
+	const feed = document.createElement('template');
+	feed.dataset.feed = '';
+	for (const [key, nodes] of panels) {
+		if (key === 'all') continue;
+		for (const node of nodes) {
+			for (const link of node.querySelectorAll('[data-deck]')) feed.content.append(link.cloneNode(true));
+		}
+	}
+	root.append(feed);
+
 	let selected = leader;
 	function selectClass() {
 		const hash = location.hash.slice(1);
 		const key = panels.has(hash) ? hash : leader;
 		if (selected !== key) {
-			root.querySelector('[data-find][open]')?.close();
+			for (const modal of root.querySelectorAll('dialog[open]')) modal.close();
 			current.replaceChildren(...panels.get(key));
 			selected = key;
 		}
@@ -63,6 +74,15 @@
 		heading.tabIndex = -1;
 		heading.focus({ preventScroll: true });
 		heading.scrollIntoView({ block: 'start' });
+	}
+
+	for (const { key, link } of ranks) {
+		const cell = root.querySelector('[data-stat="' + key + '"] th');
+		const jump = document.createElement('button');
+		jump.type = 'button';
+		jump.textContent = cell.textContent;
+		jump.addEventListener('click', () => showProfile(link));
+		cell.replaceChildren(jump);
 	}
 
 	// The ranking follows the groups on phones. Move focus with the visible profile.
@@ -124,6 +144,11 @@
 	sort.addEventListener('change', order);
 	controls.hidden = false;
 	sort.hidden = false;
+	// Class-level actions sit under the ranking they act on; the title row keeps only the phone picker.
+	const actions = document.createElement('div');
+	actions.className = 'ah-rank-actions';
+	actions.append(all, compare);
+	list.after(actions);
 	if (root.querySelector('[data-catalog]') && !compare.hidden) initDraft();
 	selectClass();
 	order();
@@ -320,10 +345,22 @@
 			}
 			for (const group of grid.querySelectorAll('[data-group]')) {
 				const item = pool.find(entry => entry.node.dataset.entry === group.dataset.group);
-				if (item) group.append(button('Сравнить', () => key === 'all' ? selectFor(item) : enter(item), item.name));
+				if (item) (group.querySelector('footer') || group).append(button('Сравнить', () => key === 'all' ? selectFor(item) : enter(item), item.name));
 			}
 			return enter;
 		}
+
+		root.addEventListener('arena:compare', event => {
+			const { id, key } = event.detail;
+			const item = entries.find(entry => entry.node.dataset.entry === id);
+			if (!item) return;
+			if (key === 'all') selectFor(item);
+			else if (item.stats[key] && classes.has(key)) {
+				location.hash = key;
+				selectClass();
+				classes.get(key).enter(item);
+			}
+		});
 
 		function selectFor(item) {
 			const options = Array.from(classes.values()).filter(option => !item || item.stats[option.key]);
@@ -332,6 +369,7 @@
 				selectClass();
 				option.enter(item);
 			};
+			if (!options.length) return;
 			if (options.length === 1) open(options[0]);
 			else choose('Для какого класса сравнить группы?', options, open);
 		}

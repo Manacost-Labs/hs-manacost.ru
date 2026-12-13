@@ -1,4 +1,5 @@
 """Arena class tier list: reading, hourly job with daily history, markup, charts, routing, SEO, scoped styles and the chart script."""
+import json
 import re
 import subprocess
 import unittest
@@ -75,6 +76,26 @@ class ArenaClassTiersTest(unittest.TestCase):
             self.assertTrue((ROOT / "wordpress/mu-plugins/hs-manacost-category-archive/art" / f"card-{key}.webp").is_file(), key)
         for tier in "sabcd":
             self.assertTrue((PLUGIN / "tiers" / f"tier-{tier}.webp").is_file(), tier)
+
+    def test_hub_library(self):
+        library = json.loads((PLUGIN / 'library-20261213.json').read_text(encoding='utf-8'))
+        decks = library['decks']
+        self.assertEqual(len(decks), 33)
+        self.assertEqual(len(set(deck['key'] for deck in decks.values())), 11)
+        for digest, deck in decks.items():
+            self.assertRegex(digest, r'^[0-9a-f]{32}$')
+            self.assertIn(deck['cols'], [7, 8])
+            self.assertLessEqual(len(deck['cards']), 4 * deck['cols'])
+            self.assertEqual(sum(n for mana, n in deck['cards']), 30)
+            self.assertTrue(all(0 <= mana <= 20 and 0 <= n <= 30 for mana, n in deck['cards']))
+        self.assertEqual(len(library['texts']), 470)
+        for card, (mana, text, attack, health) in library['texts'].items():
+            self.assertRegex(card, r'^[a-zA-Z0-9_]+$')
+            self.assertTrue(text)
+        for file in ('hub.js', 'hub-decks.js', 'hub-groups.js'):
+            path = PLUGIN / file
+            subprocess.run(['node', '--check', str(path)], check=True)
+            self.assertNotIn('innerHTML', path.read_text(encoding='utf-8'))
 
     def test_files_stay_small(self):
         for path in PLUGIN.glob("*.php"):

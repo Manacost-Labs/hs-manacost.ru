@@ -208,6 +208,20 @@ final class HS_Arena_Class_Tiers_Page {
 		$asset  = self::hub() ? 'hub' : 'tiers';
 		$handle = self::hub() ? 'hs-arena-hub' : 'hs-arena-class-tiers';
 		$base   = plugin_dir_url( __FILE__ ) . $asset;
+		if ( self::hub() ) {
+			foreach ( array( 'decks', 'groups' ) as $module ) {
+				wp_enqueue_script(
+					'hs-arena-hub-' . $module,
+					$base . '-' . $module . '.js',
+					array( $handle ),
+					self::version( 'hub-' . $module . '.js' ),
+					array(
+						'in_footer' => true,
+						'strategy'  => 'defer',
+					)
+				);
+			}
+		}
 		wp_enqueue_style( $handle, $base . '.css', array(), self::version( $asset . '.css' ) );
 		wp_enqueue_script(
 			$handle,
@@ -272,6 +286,8 @@ final class HS_Arena_Class_Tiers_Page {
 		}
 		$exclusions[] = '/wp-content/mu-plugins/hs-arena-class-tiers/tiers.js';
 		$exclusions[] = '/wp-content/mu-plugins/hs-arena-class-tiers/hub.js';
+		$exclusions[] = '/wp-content/mu-plugins/hs-arena-class-tiers/hub-decks.js';
+		$exclusions[] = '/wp-content/mu-plugins/hs-arena-class-tiers/hub-groups.js';
 		return array_values( array_unique( $exclusions ) );
 	}
 
