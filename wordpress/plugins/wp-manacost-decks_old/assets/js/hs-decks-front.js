@@ -730,9 +730,12 @@ jQuery(document).ready(function($) {
         }
 
         // The server replaces only the grid. Keep the existing page heading and selection in sync.
+        // The full-width banner (h1, counters) is moved above the content, the picks stay next to the grid.
         const feedHeader = grid.siblings('.hs-decks-class-header');
-        const feedHeading = feedHeader.find('h1').length ? feedHeader.find('h1')
-            : grid.closest('.td-main-content').find('.td-page-header h1.td-page-title > span').first();
+        const feedTop = feedHeader.length ? $('.hs-decks-top').first() : $();
+        const feedHeading = feedTop.find('h1').length ? feedTop.find('h1')
+            : feedHeader.find('h1').length ? feedHeader.find('h1')
+                : grid.closest('.td-main-content').find('.td-page-header h1.td-page-title > span').first();
         const shortcuts = feedHeader.find('.hs-decks-class-shortcuts');
         const initialClass = checkedServerValue('hs_class');
         const initialFilters = feedHeader.length ? getServerFilterKey(collectServerFilters(1)) : '';
@@ -756,7 +759,7 @@ jQuery(document).ready(function($) {
             const defaults = Object.entries(filters).every(([key, value]) =>
                 !value || key === 'hs_tags_mode' || (key === 'hs_page' && Number(value) === 1)
                     || (key === 'hs_sort' && value === 'date'));
-            feedHeader.find('.hs-decks-context').toggle(getServerFilterKey(filters) === initialFilters);
+            feedHeader.add(feedTop).find('.hs-decks-context').toggle(getServerFilterKey(filters) === initialFilters);
             grid.siblings('.hs-decks-method').toggle(!filters.hs_class && Number(filters.hs_page) === 1);
             picks.toggle(defaults);
             clearTimeout(expiryTimer);

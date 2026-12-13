@@ -136,6 +136,34 @@ class BoostyIconTest(unittest.TestCase):
             completed.stdout.index("site-partnership"),
         )
 
+    def test_keeps_the_telegram_strip_above_the_lifted_deck_feed_banner(self) -> None:
+        script = f"""
+        define('ABSPATH', '/');
+        $actions = [];
+        function add_action($hook, $callback, $priority = 10) {{
+            $GLOBALS['actions'][$hook][] = [$callback, $priority];
+        }}
+        function is_admin() {{ return false; }}
+        function get_option($name, $default = false) {{ return $default; }}
+        function is_feed() {{ return false; }}
+        function is_preview() {{ return false; }}
+        require {json.dumps(str(PLUGIN))};
+        echo manacost_inject_telegram_news_strip(
+            '<div class="td-header-wrap"><nav></nav></div><section class="hs-decks-top td-container-wrap"></section>'
+            . '<aside class="site-partnership"></aside><div class="td-main-content-wrap"></div>'
+        );
+        """
+        completed = subprocess.run(
+            [PHP_BINARY, "-r", script], check=False, capture_output=True, text=True
+        )
+
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(completed.stdout.count('<aside class="manacost-telegram-news'), 1, completed.stdout)
+        self.assertLess(
+            completed.stdout.index("manacost-telegram-news"),
+            completed.stdout.index("hs-decks-top"),
+        )
+
     def test_injects_a_boosty_strip_before_the_padded_footer(self) -> None:
         script = f"""
         define('ABSPATH', '/');

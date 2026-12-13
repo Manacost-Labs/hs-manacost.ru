@@ -41,14 +41,14 @@ HTML;
 }
 
 /**
- * Puts the Telegram strip under the Newspaper header, or before the main content when the
- * partner block is missing.
+ * Puts the Telegram strip under the Newspaper header (above the deck feed banner and the partner
+ * block), or before the main content when both are missing.
  *
  * @param string $html Rendered public-page markup.
  * @return string
  */
 function manacost_insert_telegram_news_strip( string $html ): string {
-	$header_pattern = '/(<div\b[^>]*\bclass=(?:["\'])[^"\']*\btd-header-wrap\b[^"\']*(?:["\'])[^>]*>.*?)(<aside\b[^>]*\bclass=(?:["\'])[^"\']*\bsite-partnership\b[^"\']*(?:["\'])[^>]*>)/is';
+	$header_pattern = '/(<div\b[^>]*\bclass=(?:["\'])[^"\']*\btd-header-wrap\b[^"\']*(?:["\'])[^>]*>.*?)(<(?:aside\b[^>]*\bclass=(?:["\'])[^"\']*\bsite-partnership|section\b[^>]*\bclass=(?:["\'])[^"\']*\bhs-decks-top)\b[^"\']*(?:["\'])[^>]*>)/is';
 	$injected       = preg_replace( $header_pattern, '$1' . manacost_telegram_news_strip_markup() . '$2', $html, 1 );
 
 	if ( is_string( $injected ) && $injected !== $html ) {

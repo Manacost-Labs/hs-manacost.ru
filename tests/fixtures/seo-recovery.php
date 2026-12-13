@@ -207,7 +207,18 @@ if ('library' === $argv[1]) {
 	check(DONOTCACHEPAGE && !empty($no_cache), 'editorial source may expire independently of grid');
 	$html = $render(['page' => 1, 'updated' => 1796480000]);
 	check(str_contains($html, 'Топ колоды Hearthstone</h1>'), 'main H1 missing');
-	check(str_contains($html, '<header class="hs-decks-class-header hs-decks-head"><div class="hs-decks-head__banner"><img class="hs-decks-head__art" src="https://example.test/wp-content/mu-plugins/hs-manacost-category-archive/art/ragnaros-700.webp"'), 'banner with the decks category art');
+	check(str_starts_with($html, '<section class="hs-decks-top td-container-wrap"><div class="hs-decks-head__banner"><img class="hs-decks-head__art" src="https://example.test/wp-content/mu-plugins/hs-manacost-category-archive/art/ragnaros-700.webp"') && str_contains($html, '<div class="td-container hs-decks-head__in"><div class="hs-decks-head__text">'), 'full-width banner with the decks category art');
+	check(str_contains($html, '</section><div class="hs-decks-class-header hs-decks-head">'), 'the picks header stays in the content after the banner');
+	$top = '<section class="hs-decks-top td-container-wrap"><h1>T</h1></section>';
+	$page = '<div class="td-header-wrap">H</div><aside class="site-partnership" data-interval="4000"><div class="site-partnership__inner"></div></aside><div class="td-main-content-wrap td-container-wrap"><p>x</p>' . $top . '<div class="hs-decks-class-header hs-decks-head"></div></div>';
+	check(HS_Manacost_SEO_Feed::lift($page) === '<div class="td-header-wrap">H</div>' . $top . '<aside class="site-partnership" data-interval="4000"><div class="site-partnership__inner"></div></aside><div class="td-main-content-wrap td-container-wrap"><p>x</p><div class="hs-decks-class-header hs-decks-head"></div></div>', 'the banner goes above the partner ad');
+	$bare = '<div class="td-header-wrap">H</div><div class="td-main-content-wrap td-container-wrap"><p>x</p>' . $top . '</div>';
+	check(HS_Manacost_SEO_Feed::lift($bare) === '<div class="td-header-wrap">H</div>' . $top . '<div class="td-main-content-wrap td-container-wrap"><p>x</p></div>', 'without the ad, the banner goes above the content');
+	$untitled = '<section class="hs-decks-top td-container-wrap"><div class="hs-decks-head__text"><nav class="hs-decks-head__crumbs">C</nav><p>D</p></div></section>';
+	$theme = '<div class="td-header-wrap">H</div><div class="td-main-content-wrap td-container-wrap"><div class="td-page-header">' . "\n\t" . '<h1 class="entry-title td-page-title">' . "\n\t" . '<span>Топ колоды Hearthstone</span>' . "\n" . '</h1>' . "\n" . '</div><div class="td-page-content">' . $untitled . '</div></div>';
+	check(HS_Manacost_SEO_Feed::lift($theme) === '<div class="td-header-wrap">H</div><section class="hs-decks-top td-container-wrap"><div class="hs-decks-head__text"><nav class="hs-decks-head__crumbs">C</nav><h1 class="hs-decks-class-heading">' . "\n\t" . '<span>Топ колоды Hearthstone</span>' . "\n" . '</h1><p>D</p></div></section><div class="td-main-content-wrap td-container-wrap"><div class="td-page-content"></div></div>', 'the theme page title moves into the lifted banner');
+	$late = '<div>' . $top . '</div><aside class="site-partnership"></aside>';
+	check(HS_Manacost_SEO_Feed::lift($late) === $late && HS_Manacost_SEO_Feed::lift('<p>no banner</p>') === '<p>no banner</p>', 'nothing moves down or without a banner');
 	check(str_contains($html, 'aria-label="Вы здесь"><a href=') && str_contains($html, '<span aria-current="page">Колоды</span></nav><h1'), 'breadcrumbs before the title');
 	check(str_contains($html, '<ul class="hs-decks-context hs-decks-head__stats"><li>Патч <b>0.1</b></li><li>Все режимы</li><li>Последняя колода <b><time data-feed-updated="1796480000"'), 'counters in the banner');
 	check('' === $render([]), 'duplicate main header');
@@ -325,10 +336,16 @@ if ('library' === $argv[1]) {
 	$metadata['_deck_code'] = 'code';
 	$metadata['_hide_from_feed'] = '1';
 	check('' === $picks($pick), 'hidden deck');
+	unset($metadata['_hide_from_feed']);
+	$hooked = HS_Manacost_SEO_Feed::picks([['why' => 'Быстрый старт: 14 карт за одну ману.'] + $pick], '37.2', $now);
+	check(str_contains($hooked, '<p class="hs-decks-picks__why"><b class="hs-decks-picks__hook">Быстрый старт:</b> 14 карт за одну ману.</p>'), 'a short lead before the colon is set in bold');
 	$pilot = 'HS_Manacost_SEO_Ladder';
 	$review = 1797115200;
 	$current = $pilot::reviewed('37.2.2', $review);
 	check(count($current) === 3 && count(array_unique(array_column($current,'deck_id'))) === 3, 'three different lists');
+	foreach ($current as $row) {
+		check(1 === preg_match('/^[А-ЯЁ][а-яё ]{3,18}: \\S.{8,48}\\.$/u', $row['why']), 'one short pattern «Lead: fact.» for every pick: ' . $row['why']);
+	}
 	check([] === $pilot::reviewed('37.2.3', $review), 'stop after a patch');
 	check([] === $pilot::reviewed('37.2.2', $review - 1), 'before review');
 	check([] === $pilot::reviewed('37.2.2', $review + 3 * DAY_IN_SECONDS), 'stop after 72h');

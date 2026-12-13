@@ -63,6 +63,9 @@ final class HS_Manacost_SEO_Feed {
 			nocache_headers();
 		}
 		add_action( 'wp_head', array( self::class, 'style' ) );
+		if ( '' === HS_Manacost_SEO_Decks_Routes::current_class_slug() ) {
+			ob_start( array( self::class, 'lift' ) );
+		}
 		add_filter( 'the_title', array( self::class, 'page_title' ), 20, 2 );
 		if ( ! has_action( 'tdc_header' ) ) {
 			return;
@@ -168,28 +171,56 @@ final class HS_Manacost_SEO_Feed {
 	}
 
 	/**
-	 * Banner like the category pages (art, breadcrumbs, title, counters), then the reviewed picks under it.
-	 * The deck feed script keeps `.hs-decks-class-header`, its h1, `.hs-decks-context` and `.hs-decks-picks`.
+	 * Full-width banner like the category pages (art, breadcrumbs, title, counters), then the reviewed picks.
+	 * lift() moves the banner above the partner ad; the picks stay in `.hs-decks-class-header` next to the grid.
+	 * The deck feed script finds the h1 and `.hs-decks-context` in `.hs-decks-top`, the picks in the header.
 	 *
 	 * @param array<string, mixed> $filters Normalized feed filters.
 	 */
 	public static function intro( array $filters ): void {
 		$first = '' === self::$shown && 1 === ( $filters['page'] ?? 1 );
 		$patch = $first ? self::patch() : '';
-		echo '<header class="hs-decks-class-header hs-decks-head"><div class="hs-decks-head__banner">';
+		echo '<section class="hs-decks-top td-container-wrap"><div class="hs-decks-head__banner">';
 		self::art();
-		echo '<div class="hs-decks-head__text"><nav class="hs-decks-head__crumbs" aria-label="Вы здесь"><a href="' . esc_url( home_url( '/' ) ) . '">Главная</a>'
+		echo '<div class="td-container hs-decks-head__in"><div class="hs-decks-head__text"><nav class="hs-decks-head__crumbs" aria-label="Вы здесь"><a href="' . esc_url( home_url( '/' ) ) . '">Главная</a>'
 			. '<span class="hs-decks-head__sep" aria-hidden="true">›</span><span aria-current="page">Колоды</span></nav>';
 		self::render_heading();
 		echo '<p class="hs-decks-head__desc">Колоды игроков и стримеров, в том числе из турниров. Новые списки идут первыми, фильтры по режиму, классу, стилю и пыли.</p>';
 		if ( $first ) {
 			self::context( $filters, $patch );
 		}
-		echo '</div></div>';
+		echo '</div></div></div></section><div class="hs-decks-class-header hs-decks-head">';
 		if ( $first && '' !== $patch && self::unfiltered( $filters ) ) {
 			self::selection( $patch );
 		}
-		echo '</header>';
+		echo '</div>';
+	}
+
+	/**
+	 * Output buffer of the feed page: the banner goes right under the site header, above the partner ad (or above
+	 * the content when there is no ad), so it spans the site width like the category pages. On the theme's own page
+	 * layout the page title moves into the banner with it. Anything unexpected leaves the page as it was.
+	 *
+	 * @param string $html Page markup.
+	 */
+	public static function lift( string $html ): string {
+		if ( ! preg_match( '~<section class="hs-decks-top\b[^"]*">.*?</section>~s', $html, $banner, PREG_OFFSET_CAPTURE ) ) {
+			return $html;
+		}
+		$top  = $banner[0][0];
+		$rest = substr_replace( $html, '', $banner[0][1], strlen( $top ) );
+		if ( ! preg_match( '~<aside\b[^>]*\bclass="[^"]*\bsite-partnership\b|<div\b[^>]*\bclass="[^"]*\btd-main-content-wrap\b~', $rest, $anchor, PREG_OFFSET_CAPTURE )
+			|| $anchor[0][1] > $banner[0][1] ) {
+			return $html;
+		}
+		$crumbs = strpos( $top, '</nav>' );
+		if ( false !== $crumbs && ! str_contains( $top, '<h1' )
+			&& preg_match( '~<div class="td-page-header">\s*<h1\b[^>]*>(.*?)</h1>\s*</div>~s', $rest, $title, PREG_OFFSET_CAPTURE, $anchor[0][1] )
+			&& $title[0][1] < $banner[0][1] ) {
+			$rest = substr_replace( $rest, '', $title[0][1], strlen( $title[0][0] ) );
+			$top  = substr_replace( $top, '<h1 class="hs-decks-class-heading">' . $title[1][0] . '</h1>', $crumbs + 6, 0 );
+		}
+		return substr_replace( $rest, $top, $anchor[0][1], 0 );
 	}
 
 	/**
@@ -202,7 +233,7 @@ final class HS_Manacost_SEO_Feed {
 		}
 		$base = plugin_dir_url( $dir . 'archive.php' ) . 'art/ragnaros-';
 		echo '<img class="hs-decks-head__art" src="' . esc_url( $base . '700.webp' ) . '" srcset="' . esc_attr( $base . '700.webp 700w, ' . $base . '1400.webp 1400w' ) . '"'
-			. ' sizes="(max-width: 640px) 100vw, 820px" width="1400" height="467" alt="" fetchpriority="high" decoding="async" data-no-lazy="1">';
+			. ' sizes="(max-width: 640px) 100vw, 78vw" width="1400" height="467" alt="" fetchpriority="high" decoding="async" data-no-lazy="1">';
 	}
 
 	/**
@@ -313,7 +344,7 @@ final class HS_Manacost_SEO_Feed {
 				$by,
 				'<li class="hs-decks-picks__item" data-expires="' . (int) $row['expires_at'] . '"><a class="hs-decks-picks__name" data-pick-id="' . (int) $deck->ID . '" data-patch="' . esc_attr( $patch ) . '" href="' . esc_url( $url ) . '">'
 					. esc_html( get_the_title( $deck ) ) . '</a><span class="hs-decks-picks__mode">' . esc_html( self::MODES[ $row['format'] ] ) . '</span>'
-					. '<p class="hs-decks-picks__why">' . esc_html( $row['why'] ) . '</p>',
+					. '<p class="hs-decks-picks__why">' . self::why( $row['why'] ) . '</p>',
 			);
 		}
 		if ( array() === $items ) {
@@ -327,6 +358,18 @@ final class HS_Manacost_SEO_Feed {
 		}
 		return '<section class="hs-decks-picks" aria-labelledby="hs-decks-picks-title"><div class="hs-decks-picks__head"><h2 class="hs-decks-picks__title" id="hs-decks-picks-title">Что взять в ладдер</h2>'
 			. ( $shared ? '<span class="hs-decks-picks__by">' . esc_html( (string) array_key_first( $bylines ) ) . '</span>' : '' ) . '</div><ul class="hs-decks-picks__list">' . $html . '</ul></section>';
+	}
+
+	/**
+	 * «Быстрый старт: 14 карт за одну ману.» gets a bold lead before the fact; other text stays as written.
+	 *
+	 * @param string $why Reviewed reason.
+	 */
+	private static function why( string $why ): string {
+		if ( preg_match( '/^([^:]{3,24}):\s+(\S.*)$/u', $why, $parts ) ) {
+			return '<b class="hs-decks-picks__hook">' . esc_html( $parts[1] ) . ':</b> ' . esc_html( $parts[2] );
+		}
+		return esc_html( $why );
 	}
 
 	/**
