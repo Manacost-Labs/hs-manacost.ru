@@ -5,9 +5,8 @@
 the Koloda Data API (`/v1/battlegrounds/timewarped`). The page itself does not name the
 provider: it speaks of «статистика рейтинговых партий» and the chosen sample.
 
-- a compact banner like the HearthPulse tier lists: visible breadcrumbs (`Главная › Поля сражений › Хрономальные карты`), the Belwe title over the games feed
-  Battlegrounds art, which fills the whole banner (a left shade keeps the text readable), and
-  one line with the sample, card count, picks and update time;
+- the category header with Battlegrounds art, breadcrumbs (Главная / Поля сражений / Хрономальные карты),
+  the title, selected sample, card count, picks and update time;
 - slice links: player rating (`?mmr=all|top50|top20|top5`, default `top50`) and period
   (`?period=week|patch`, default `week`). Only the default slice is indexable; the other
   slices are `noindex, follow` with the canonical on `/battleground/timewarp/`;
@@ -41,7 +40,7 @@ until the script takes over, so nothing below it moves. Without the script the p
 shows every card with its key numbers.
 
 Speed: the banner art is the LCP image (`loading="eager"`, `fetchpriority="high"`, `sizes` matching
-the 1040 px container) and `belwe-subset.woff2` (3 KB) is preloaded in `<head>`. Unused third-party
+the category header at 78vw on desktop and 100vw on mobile). For group headings, `belwe-subset.woff2` (3 KB) is preloaded in `<head>`. Unused third-party
 assets (Download Monitor, polls, smart sidebar) are dequeued on this full-width page. Before
 `timewarp.js` takes over, `content-visibility: auto` skips layout, paint and off-screen lazy image
 requests for the initially hidden major group and lower minor tiers (removed once `.is-enhanced` is
@@ -71,7 +70,7 @@ stale is flagged with its date.
 - `tier-{s,a,b,c,d}.webp` — tier letters supplied for the site (HearthPulse style);
   `tier-f.webp` is drawn in the same style from Belwe.
 - `belwe-subset.woff2` — the Belwe Bold Cyrillic face HearthPulse ships, subset to the
-  glyphs of the titles and digits (3 KB).
+  glyphs of the group headings and digits (3 KB).
 - `banner-{820,1640}.webp` — copies of the games feed masthead art.
 
 ## Data flow
@@ -88,7 +87,13 @@ stale is flagged with its date.
    than the stored slice (a provider fallback copy).
 3. The non-autoloaded option `hs_bg_timewarp_snapshot` stores one card dictionary and the
    statistics of every slice (about 150 KB). Cards no slice uses are pruned.
-4. A slice whose upstream time, level and rows did not change is left alone. Until the default
+4. Card data, including chronum prices, can change independently of the statistics. The newest
+   sample containing a card takes precedence, with the current patch winning ties. A failed
+   request leaves its newer saved sample in place. A missing or invalid cost keeps the previous
+   valid price. For a new card, try the next newest valid price from this import.
+   Price corrections refresh the shared dictionary and tooltip prices without
+   changing the time of the statistics. Replaying the same data causes no write or purge.
+5. Until the default
    slice has statistics the page is `noindex`. After an import
    that changed anything the page is purged from WP Rocket on the primary host and the
    mirror. Page views never call the provider.

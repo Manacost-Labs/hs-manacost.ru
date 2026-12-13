@@ -1,16 +1,8 @@
 /*
  * /battleground/heroes/ — tier list of Battlegrounds heroes.
  * Every rule is scoped to #hs-bg-heroes. Tokens follow /battleground/games/ (light and dark theme);
- * tier emblems follow HearthPulse. In-game icons and the Belwe subset live in assets/.
+ * tier emblems follow HearthPulse. In-game icons live in assets/.
  */
-
-@font-face {
-	font-family: "HS Heroes Belwe";
-	src: url("assets/belwe-subset.woff2") format("woff2");
-	font-weight: 700;
-	font-style: normal;
-	font-display: swap;
-}
 
 #hs-bg-heroes {
 	--bgh-ink: #18303b;
@@ -24,13 +16,11 @@
 	--bgh-chrono-soft: #eef6f7;
 	--bgh-good: #0f6b48;
 	--bgh-bar: #9fb0b9;
-	--bgh-gold: #e0bd6e;
 	--bgh-shadow: 0 14px 34px rgb(16 35 44 / 20%);
-	--bgh-belwe: "HS Heroes Belwe", Georgia, "Times New Roman", serif;
 	--bgh-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 	max-width: 1040px;
 	margin: 0 auto;
-	padding: 8px 0 40px;
+	padding: 20px 0 40px;
 	color: var(--bgh-ink);
 }
 
@@ -89,122 +79,6 @@ html[data-hs-theme="dark"] #hs-bg-heroes {
 
 #hs-bg-heroes img {
 	max-width: none;
-}
-
-/* ---------- Banner: compact, like the HearthPulse tier lists, over the games feed art ---------- */
-
-#hs-bg-heroes .hs-bgh-hero {
-	position: relative;
-	display: flex;
-	align-items: center;
-	min-height: 156px;
-	margin-bottom: 18px;
-	padding: 26px 32px;
-	overflow: hidden;
-	border-radius: 16px;
-	background: #10232c;
-	box-shadow: inset 0 0 0 1px rgb(224 189 110 / 30%), 0 10px 26px rgb(16 35 44 / 18%);
-	color: #fff;
-	isolation: isolate;
-}
-
-#hs-bg-heroes .hs-bgh-hero::after {
-	position: absolute;
-	inset: 0;
-	z-index: -1;
-	background:
-		linear-gradient(90deg, rgb(16 35 44 / 90%) 0%, rgb(16 35 44 / 80%) 40%, rgb(16 35 44 / 55%) 60%, rgb(16 35 44 / 10%) 85%, rgb(16 35 44 / 0%) 100%),
-		radial-gradient(circle at 12% 0%, rgb(224 189 110 / 14%), transparent 45%);
-	content: "";
-	pointer-events: none;
-}
-
-#hs-bg-heroes .hs-bgh-hero__art {
-	position: absolute;
-	inset: 0;
-	z-index: -2;
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	object-position: 50% 38%;
-}
-
-#hs-bg-heroes .hs-bgh-hero__text {
-	position: relative;
-}
-
-#hs-bg-heroes .hs-bgh-hero__crumbs ol {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 2px 0;
-	margin: 0 0 6px;
-	padding: 0;
-	list-style: none;
-	color: rgb(255 255 255 / 88%);
-	font-size: 12.5px;
-	font-weight: 700;
-	letter-spacing: 0.06em;
-	text-shadow: 0 1px 3px rgb(0 0 0 / 80%);
-	text-transform: uppercase;
-}
-
-#hs-bg-heroes .hs-bgh-hero__crumbs li {
-	margin: 0;
-	white-space: nowrap;
-}
-
-#hs-bg-heroes .hs-bgh-hero__crumbs li + li::before {
-	margin: 0 8px;
-	color: rgb(255 255 255 / 60%);
-	content: "/";
-}
-
-#hs-bg-heroes .hs-bgh-hero__crumbs a {
-	color: var(--bgh-gold);
-	text-decoration: none;
-}
-
-#hs-bg-heroes .hs-bgh-hero__crumbs a:hover {
-	text-decoration: underline;
-}
-
-#hs-bg-heroes .hs-bgh-hero__crumbs a:focus-visible {
-	border-radius: 3px;
-	outline-color: #fff;
-}
-
-#hs-bg-heroes .hs-bgh-hero__title {
-	margin: 0 0 10px;
-	color: #fff;
-	font-family: var(--bgh-belwe);
-	font-size: clamp(32px, 4.6vw, 46px);
-	font-weight: 700;
-	line-height: 1.05;
-	letter-spacing: 0.01em;
-	text-shadow: 0 2px 12px rgb(0 0 0 / 55%);
-}
-
-#hs-bg-heroes .hs-bgh-hero__facts {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 2px 0;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-	color: rgb(255 255 255 / 88%);
-	font-size: 14px;
-	font-variant-numeric: tabular-nums;
-	text-shadow: 0 1px 3px rgb(0 0 0 / 80%);
-}
-
-#hs-bg-heroes .hs-bgh-hero__facts li {
-	margin: 0;
-}
-
-#hs-bg-heroes .hs-bgh-hero__facts li + li::before {
-	margin: 0 8px;
-	color: var(--bgh-gold);
-	content: "·";
 }
 
 /* ---------- Slice switch ---------- */
@@ -565,6 +439,7 @@ html[data-hs-theme="dark"] #hs-bg-heroes {
 
 #hs-bg-heroes .hs-bgh-card__link {
 	position: relative;
+	scroll-margin-block: 8px;
 	display: flex;
 	flex-direction: column;
 	gap: 9px;
@@ -1381,15 +1256,6 @@ html[data-hs-theme="dark"] #hs-bg-heroes {
 /* ---------- Narrow screens ---------- */
 
 @media (max-width: 760px) {
-	#hs-bg-heroes .hs-bgh-hero {
-		min-height: 140px;
-		padding: 22px 18px;
-	}
-
-	#hs-bg-heroes .hs-bgh-hero::after {
-		background: linear-gradient(90deg, rgb(16 35 44 / 90%) 0%, rgb(16 35 44 / 70%) 60%, rgb(16 35 44 / 45%) 100%);
-	}
-
 	#hs-bg-heroes .hs-bgh-bar:first-child > * + * {
 		padding-left: 0;
 		border-left: 0;

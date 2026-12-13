@@ -40,8 +40,6 @@ final class HS_BG_Heroes_Page {
 		add_filter( 'template_include', array( self::class, 'template' ), 100 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
 		HS_BG_Heroes_Seo::register();
-		// The heading font arrives with the styles, before the first paint of the title.
-		add_action( 'wp_head', array( self::class, 'preload_font' ), 2 );
 		add_filter( 'wp_resource_hints', array( self::class, 'resource_hints' ), 10, 2 );
 		add_filter( 'body_class', array( self::class, 'body_class' ) );
 		add_filter( 'rocket_rucss_external_exclusions', array( self::class, 'exclude_asset' ) );
@@ -61,13 +59,6 @@ final class HS_BG_Heroes_Page {
 	 */
 	public static function native_lazyload( $native ): bool {
 		return self::current() || (bool) $native;
-	}
-
-	/** Preload the Belwe subset of the headings on the page only. */
-	public static function preload_font(): void {
-		if ( self::current() ) {
-			echo '<link rel="preload" href="' . esc_url( self::asset( 'belwe-subset.woff2' ) ) . '" as="font" type="font/woff2" crossorigin>' . "\n";
-		}
 	}
 
 	/** Whether the page and its import are switched off without a deploy. */
@@ -236,6 +227,7 @@ final class HS_BG_Heroes_Page {
 		if ( ! self::current() ) {
 			return;
 		}
+		HS_Category_Archive::enqueue_style();
 		wp_enqueue_style( 'hs-bg-heroes', plugin_dir_url( __FILE__ ) . 'heroes.css', array(), self::version( 'heroes.css' ) );
 		wp_enqueue_script(
 			'hs-bg-heroes',

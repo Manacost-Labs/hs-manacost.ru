@@ -159,20 +159,29 @@ final class HS_BG_Timewarp_Seo {
 	}
 
 	/**
-	 * BreadcrumbList matching the visible hero breadcrumbs.
+	 * Breadcrumbs shown in the banner and described in the schema: home, the Battlegrounds
+	 * category and the page.
+	 *
+	 * @return list<array{0: string, 1: string}>
+	 */
+	public static function trail(): array {
+		$category = function_exists( 'get_category_by_slug' ) ? get_category_by_slug( 'polya-srazhenij' ) : false;
+		return array(
+			array( 'Главная', home_url( '/' ) ),
+			$category instanceof WP_Term ? array( $category->name, (string) get_category_link( $category ) ) : array( 'Поля сражений', home_url( '/category/polya-srazhenij/' ) ),
+			array( 'Хрономальные карты', HS_BG_Timewarp_Page::url() ),
+		);
+	}
+
+	/**
+	 * BreadcrumbList matching the visible banner breadcrumbs.
 	 *
 	 * @param string $id Node id.
 	 * @return array<string, mixed>
 	 */
 	public static function breadcrumbs( string $id ): array {
-		$trail    = array( array( 'Главная', home_url( '/' ) ) );
-		$category = function_exists( 'get_category_by_slug' ) ? get_category_by_slug( 'polya-srazhenij' ) : false;
-		if ( $category instanceof WP_Term ) {
-			$trail[] = array( $category->name, (string) get_category_link( $category ) );
-		}
-		$trail[] = array( 'Хрономальные карты', HS_BG_Timewarp_Page::url() );
-		$items   = array();
-		foreach ( $trail as $index => list( $name, $url ) ) {
+		$items = array();
+		foreach ( self::trail() as $index => list( $name, $url ) ) {
 			$items[] = array(
 				'@type'    => 'ListItem',
 				'position' => $index + 1,

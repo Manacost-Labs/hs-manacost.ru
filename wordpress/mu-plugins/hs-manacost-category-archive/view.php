@@ -22,22 +22,76 @@ final class HS_Category_Archive_View {
 	private const ICON_LOCK = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 4V3a2.5 2.5 0 015 0v1H8.5v6h-7V4h1zm1 0h3V3a1.5 1.5 0 00-3 0v1z"/></svg>';
 
 	/**
+	 * Tier lists use the category masthead with a sample summary in place of article counters.
+	 *
+	 * @param string                            $title  Page title.
+	 * @param list<array{0: string, 1: string}> $trail  Breadcrumbs from the page schema.
+	 * @param array<int, string>                $images Wide banner URLs keyed by width.
+	 * @param array<int, string>                $facts  Statistics of the selected sample.
+	 */
+	public static function tier_list_head( string $title, array $trail, array $images, array $facts ): string {
+		$crumbs = array();
+		foreach ( $trail as $index => list( $name, $url ) ) {
+			$crumbs[] = array(
+				'label' => $name,
+				'url'   => array_key_last( $trail ) === $index ? '' : $url,
+			);
+		}
+		$sources = array();
+		foreach ( $images as $width => $image ) {
+			$sources[] = esc_url( $image ) . ' ' . (int) $width . 'w';
+		}
+		$page = array(
+			'title'  => $title,
+			'crumbs' => $crumbs,
+			'crest'  => '',
+			'art'    => array(
+				'kind'   => 'wide',
+				'src'    => $images[820],
+				'srcset' => implode( ', ', $sources ),
+				'sizes'  => '(max-width: 767px) 100vw, 78vw',
+				'focus'  => 50,
+				'width'  => 820,
+				'height' => 315,
+			),
+		);
+		$html = '<div class="hs-cat td-container-wrap">' . self::heading( $page, true ) . '<ul class="hs-cat-head__stats">';
+		foreach ( $facts as $fact ) {
+			$html .= '<li>' . esc_html( $fact ) . '</li>';
+		}
+		return $html . '</ul></div></div></section></div>';
+	}
+
+	/**
+	 * Open the shared masthead through the title row.
+	 *
+	 * @param array<string, mixed> $page  Art, breadcrumbs, crest and title.
+	 * @param bool                 $eager Keep the tier list banner out of lazy loading.
+	 */
+	private static function heading( array $page, bool $eager = false ): string {
+		$art   = $page['art'];
+		$html  = '<section class="hs-cat-head hs-cat-head--' . esc_attr( $art['kind'] ) . '">';
+		$html .= '<img class="hs-cat-head__art" src="' . esc_url( $art['src'] ) . '"'
+			. ( '' !== $art['srcset'] ? ' srcset="' . esc_attr( $art['srcset'] ) . '" sizes="' . esc_attr( $art['sizes'] ) . '"' : '' )
+			. ( 'wide' === $art['kind'] && 50 !== $art['focus'] ? ' style="object-position:' . (int) $art['focus'] . '% 50%"' : '' )
+			. ' width="' . (int) $art['width'] . '" height="' . (int) $art['height'] . '" alt=""'
+			. ( $eager ? ' loading="eager"' : '' )
+			. ' fetchpriority="high" decoding="async" data-no-lazy="1">';
+		$html .= '<div class="td-container hs-cat-head__in"><div class="hs-cat-head__text">' . self::crumbs( $page['crumbs'] );
+		// The class crest sits in the title line, so crumbs, description and counters share the page's left edge.
+		$crest = '' !== $page['crest'] ? '<img class="hs-cat-head__crest" src="' . esc_url( $page['crest'] ) . '" width="56" height="56" alt="" data-no-lazy="1">' : '';
+		$html .= '<div class="hs-cat-head__titlerow">' . $crest . '<h1 class="hs-cat-head__title">' . esc_html( $page['title'] ) . '</h1></div>';
+		return $html;
+	}
+
+	/**
 	 * Header: art, breadcrumbs, title, description, counters and rubric tabs.
 	 *
 	 * @param array<string, mixed> $page Page model from HS_Category_Archive::page_model().
 	 */
 	public static function head( array $page ): string {
-		$art   = $page['art'];
 		$stats = $page['stats'];
-		$html  = '<section class="hs-cat-head hs-cat-head--' . esc_attr( $art['kind'] ) . '">';
-		$html .= '<img class="hs-cat-head__art" src="' . esc_url( $art['src'] ) . '"'
-			. ( '' !== $art['srcset'] ? ' srcset="' . esc_attr( $art['srcset'] ) . '" sizes="' . esc_attr( $art['sizes'] ) . '"' : '' )
-			. ( 'wide' === $art['kind'] && 50 !== $art['focus'] ? ' style="object-position:' . (int) $art['focus'] . '% 50%"' : '' )
-			. ' width="' . (int) $art['width'] . '" height="' . (int) $art['height'] . '" alt="" fetchpriority="high" decoding="async" data-no-lazy="1">';
-		$html .= '<div class="td-container hs-cat-head__in"><div class="hs-cat-head__text">' . self::crumbs( $page['crumbs'] );
-		// The class crest sits in the title line, so crumbs, description and counters share the page's left edge.
-		$crest = '' !== $page['crest'] ? '<img class="hs-cat-head__crest" src="' . esc_url( $page['crest'] ) . '" width="56" height="56" alt="" data-no-lazy="1">' : '';
-		$html .= '<div class="hs-cat-head__titlerow">' . $crest . '<h1 class="hs-cat-head__title">' . esc_html( $page['title'] ) . '</h1></div>';
+		$html  = self::heading( $page );
 		if ( '' !== $page['description'] ) {
 			$html .= '<p class="hs-cat-head__desc">' . esc_html( $page['description'] ) . '</p>';
 		}

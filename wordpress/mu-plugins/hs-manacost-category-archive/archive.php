@@ -136,16 +136,20 @@ final class HS_Category_Archive {
 		return ( ( is_category() || is_tag() ) && self::POPULAR === self::sort() ) || HS_Category_Archive_Hubs::is_variant();
 	}
 
+	/** Category styling is also used by tier lists without archive pagination. */
+	public static function enqueue_style(): void {
+		wp_enqueue_style( 'hs-category-archive', plugin_dir_url( __FILE__ ) . 'category-archive.css', array(), self::VERSION );
+	}
+
 	/** Scoped stylesheet and the «Показать ещё» script, only on category, tag and hub pages. */
 	public static function enqueue(): void {
 		if ( ! self::is_request() && ! HS_Category_Archive_Hubs::is_request() && ! HS_Category_Archive_Top_Decks::is_request() ) {
 			return;
 		}
-		$base = plugin_dir_url( __FILE__ );
-		wp_enqueue_style( 'hs-category-archive', $base . 'category-archive.css', array(), self::VERSION );
+		self::enqueue_style();
 		wp_enqueue_script(
 			'hs-category-archive',
-			$base . 'category-archive.js',
+			plugin_dir_url( __FILE__ ) . 'category-archive.js',
 			array(),
 			self::VERSION,
 			array(

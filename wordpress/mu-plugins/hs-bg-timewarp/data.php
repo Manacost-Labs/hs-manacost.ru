@@ -105,6 +105,12 @@ final class HS_BG_Timewarp_Data {
 			self::$cache = $empty;
 			return $empty;
 		}
+		// Older imports could save a future timestamp and block every subsequent price update.
+		foreach ( $stored['slices'] as $key => $slice ) {
+			if ( is_array( $slice ) ) {
+				$stored['slices'][ $key ]['fetched'] = self::sample_time( (int) ( $slice['fetched'] ?? 0 ) );
+			}
+		}
 		self::$cache = array(
 			'version' => self::SNAPSHOT_VERSION,
 			'updated' => (int) ( $stored['updated'] ?? 0 ),
@@ -218,6 +224,15 @@ final class HS_BG_Timewarp_Data {
 	}
 
 	/**
+	 * Allow the same clock skew as the heroes import.
+	 *
+	 * @param int $timestamp Provider time in seconds.
+	 */
+	private static function sample_time( int $timestamp ): int {
+		return $timestamp > 0 && $timestamp <= time() + HOUR_IN_SECONDS ? $timestamp : 0;
+	}
+
+	/**
 	 * Upstream time, statistics level and staleness of a response.
 	 *
 	 * @param array<string, mixed> $meta Response meta.
@@ -226,7 +241,7 @@ final class HS_BG_Timewarp_Data {
 	private static function meta( array $meta ): array {
 		$fetched = is_string( $meta['fetched_at'] ?? null ) ? strtotime( $meta['fetched_at'] ) : false;
 		return array(
-			'fetched' => false === $fetched ? 0 : $fetched,
+			'fetched' => self::sample_time( (int) $fetched ),
 			'level'   => 'premium' === ( $meta['stats_level'] ?? '' ) ? 'premium' : 'free',
 			'stale'   => true === ( $meta['stale'] ?? false ),
 		);

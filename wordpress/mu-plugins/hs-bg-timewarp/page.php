@@ -40,7 +40,7 @@ final class HS_BG_Timewarp_Page {
 		add_filter( 'template_include', array( self::class, 'template' ), 100 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'dequeue_unused' ), 999 );
-		// The 3 KB Belwe subset renders the H1/H2 titles: preload it so it arrives before first paint.
+		// The 3 KB Belwe subset renders the group headings: preload it so it arrives before first paint.
 		add_action( 'wp_head', array( self::class, 'preload' ), 2 );
 		HS_BG_Timewarp_Seo::register();
 		// Tiles open the full card in the site lightbox.
@@ -256,6 +256,7 @@ final class HS_BG_Timewarp_Page {
 		if ( ! self::current() ) {
 			return;
 		}
+		HS_Category_Archive::enqueue_style();
 		wp_enqueue_style( 'hs-bg-timewarp', plugin_dir_url( __FILE__ ) . 'timewarp.css', array(), self::version( 'timewarp.css' ) );
 		wp_enqueue_script(
 			'hs-bg-timewarp',
@@ -336,11 +337,14 @@ final class HS_BG_Timewarp_Page {
 		if ( ! function_exists( 'rocket_clean_files' ) ) {
 			return;
 		}
-		$urls = array( home_url( self::PATH ) );
-		if ( 'hs-manacost.ru' === wp_parse_url( home_url(), PHP_URL_HOST ) ) {
-			$urls[] = 'https://hs-manacost.com' . self::PATH;
+		$urls    = array( self::url() );
+		$primary = defined( 'MANACOST_PRIMARY_HOST' ) ? (string) MANACOST_PRIMARY_HOST : 'hs-manacost.ru';
+		$mirror  = defined( 'MANACOST_MIRROR_HOST' ) ? (string) MANACOST_MIRROR_HOST : 'hs-manacost.com';
+		if ( in_array( wp_parse_url( home_url(), PHP_URL_HOST ), array( $primary, $mirror ), true ) ) {
+			$urls[] = 'https://' . $primary . self::PATH;
+			$urls[] = 'https://' . $mirror . self::PATH;
 		}
-		rocket_clean_files( $urls );
+		rocket_clean_files( array_values( array_unique( $urls ) ) );
 	}
 
 	/** Normalized request path without the query string. */

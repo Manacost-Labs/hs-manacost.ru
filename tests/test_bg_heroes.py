@@ -25,9 +25,7 @@ class BattlegroundsHeroesTest(unittest.TestCase):
         keyframes = re.findall(r"@keyframes\s+([\w-]+)", css)
         self.assertTrue(all(name.startswith("hs-bgh-") for name in keyframes), keyframes)
         css = re.sub(r"@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", css)
-        faces = re.findall(r"@font-face\s*\{[^}]*\}", css)
-        self.assertTrue(all('font-family: "HS Heroes Belwe"' in face for face in faces), faces)
-        css = re.sub(r"@font-face\s*\{[^}]*\}", "", css)
+        self.assertNotIn("@font-face", css)
         for block in re.findall(r"([^{}]+)\{", css):
             selector = block.strip()
             if selector.startswith(("@media", "@container")):
@@ -52,7 +50,7 @@ class BattlegroundsHeroesTest(unittest.TestCase):
         referenced |= {"banner-820.webp", "banner-1240.webp", "banner-1640.webp"}
         self.assertEqual(referenced, {path.name for path in (PLUGIN / "assets").iterdir()})
         # The banner is the LCP image: 47 KB on phones, 75 KB on ordinary screens, 103 KB only on retina.
-        limits = {"banner-820.webp": 50, "banner-1240.webp": 80, "banner-1640.webp": 110, "belwe-subset.woff2": 8}
+        limits = {"banner-820.webp": 50, "banner-1240.webp": 80, "banner-1640.webp": 110}
         for name in referenced:
             self.assertLess((PLUGIN / "assets" / name).stat().st_size, limits.get(name, 8) * 1024, name)
         self.assertIn("motion: reduce", css)

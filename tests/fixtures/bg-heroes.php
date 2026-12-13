@@ -90,6 +90,7 @@ function check(bool $condition, string $message): void {
     }
 }
 
+require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-category-archive/view.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-games/replay.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-games/filters.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-games/page.php';
@@ -307,7 +308,8 @@ $examples = HS_BG_Heroes_Page::body();
 check(str_contains($examples, 'href="https://hs-manacost.ru/battleground/games/?hero=BG36_HERO_000"')
     && str_contains($examples, ' (2)</a>') && !str_contains($examples, 'hero=BG37_HERO_999') && !str_contains($examples, 'onerror'), 'Only existing named hero examples, grouping skins');
 HS_BG_Games_Sync::$tables = [];
-check(str_contains($html, '<h1 class="hs-bgh-hero__title">Тир-лист героев</h1>') && 1 === substr_count($html, '<h1'), 'One page heading');
+check(str_contains($html, '<h1 class="hs-cat-head__title">Тир-лист героев</h1>') && 1 === substr_count($html, '<h1'), 'One page heading');
+check(str_starts_with($html, '<div class="hs-cat td-container-wrap"><section class="hs-cat-head hs-cat-head--wide">') && strpos($html, '</section>') < strpos($html, '<main '), 'Wide category header precedes the tier list');
 check(str_contains($html, '<span class="hs-bgh-card__name">Злой &quot;герой&quot; &amp; &#039;знак&#039;</span>'), 'Names are escaped in text');
 check(str_contains($html, 'data-name="Злой &quot;герой&quot; &amp; &#039;знак&#039;"'), 'Names are escaped in attributes');
 check(!str_contains($html, 'onerror') && !str_contains($html, '</script>') && str_contains($html, '&quot;n&quot;:&quot;\&quot;мин\&quot;&quot;'), 'Markup in names is dropped and key minions travel as escaped JSON');
@@ -332,10 +334,10 @@ check(min($GLOBALS['priorities']['robots_txt'] ?? array(0)) > 10000, 'The robots
 // production /battleground/heroes/ resolves to the old attachment «heroes»: ours must have the last word.
 check(min($GLOBALS['priorities']['pre_handle_404'] ?? array(0)) > 10, 'The page answers pre_handle_404 after the theme');
 check(in_array([HS_BG_Heroes_Page::class, 'native_lazyload'], $hooks['rocket_use_native_lazyload_images'] ?? [], true), 'The page registers its WP Rocket lazy-load mode');
-check(in_array([HS_BG_Heroes_Page::class, 'preload_font'], $hooks['wp_head'] ?? [], true), 'The heading font is preloaded');
+check(!in_array([HS_BG_Heroes_Page::class, 'preload_font'], $hooks['wp_head'] ?? [], true), 'The category heading needs no extra font');
 check(true === HS_BG_Heroes_Page::native_lazyload(false), 'The page asks WP Rocket for native lazy loading');
 $rocket = (new WP_Rocket\Dependencies\RocketLazyload\Image())->lazyloadImages($html, $html, HS_BG_Heroes_Page::native_lazyload(false));
-preg_match_all('/<img [^>]*hs-bgh-hero__art[^>]*>|<span class="hs-bgh-card__art"><img [^>]*>/', $rocket, $optimized);
+preg_match_all('/<img [^>]*hs-cat-head__art[^>]*>|<span class="hs-bgh-card__art"><img [^>]*>/', $rocket, $optimized);
 $lazy = array_filter($optimized[0], static fn(string $image): bool => str_contains($image, 'loading="lazy"'));
 $eager = array_filter($optimized[0], static fn(string $image): bool => str_contains($image, 'loading="eager"'));
 check($total + 1 === count($optimized[0]) && $total - 16 === count($lazy) && 17 === count($eager), 'After WP Rocket: 17 images load at once, the rest lazily: ' . count($eager) . '/' . count($lazy));
@@ -350,10 +352,10 @@ check(!str_contains(mb_strtolower($html), 'hsreplay') && !str_contains($html, '�
 check(str_contains($html, '<span class="is-active" aria-current="true">Топ-50%</span>'), 'The chosen slice is marked');
 check(str_contains($html, 'href="https://hs-manacost.ru/battleground/heroes/?mmr=top20" rel="nofollow"') && str_contains($html, '>Топ-5%</a>'), 'Other slices are linked');
 check(str_contains($html, '<img src="https://art.hearthstonejson.com/v1/256x/BG36_HERO_000.webp" alt="" width="256" height="256"'), 'Tiles show light WebP portraits');
-check(str_contains($html, '<img class="hs-bgh-hero__art" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-heroes/assets/banner-820.webp"') && str_contains($html, 'banner-1240.webp 1240w') && str_contains($html, 'banner-1640.webp 1640w') && str_contains($html, 'sizes="(max-width: 1040px) 100vw, 1040px"'), 'Banner shows the hero art in three sizes');
-check(1 === preg_match('/<img class="hs-bgh-hero__art"[^>]* loading="eager" fetchpriority="high"[^>]* data-no-lazy="1">/', $html), 'Banner art is the first image to load');
-check(str_contains($html, '<ol><li><a href="https://hs-manacost.ru/">Главная</a></li><li><a href="https://hs-manacost.ru/category/polya-srazhenij/">Поля сражений</a></li><li><span aria-current="page">Герои</span></li></ol>'), 'Breadcrumbs lead home and to the Battlegrounds category');
-check(str_contains($html, '<ul class="hs-bgh-hero__facts"><li>Топ-50%, 7 дней</li><li>' . $total . ' героев</li><li>обновлено '), 'Banner states the sample and its size in one line');
+check(str_contains($html, '<img class="hs-cat-head__art" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-heroes/assets/banner-820.webp"') && str_contains($html, 'banner-1240.webp 1240w') && str_contains($html, 'banner-1640.webp 1640w') && str_contains($html, 'sizes="(max-width: 767px) 100vw, 78vw"'), 'Banner shows the hero art in three sizes');
+check(1 === preg_match('/<img class="hs-cat-head__art"[^>]* loading="eager" fetchpriority="high"[^>]* data-no-lazy="1">/', $html), 'Banner art is the first image to load');
+check(str_contains($html, '<nav class="hs-cat-head__crumbs" aria-label="Вы здесь">') && str_contains($html, 'href="https://hs-manacost.ru/">Главная</a>') && str_contains($html, 'href="https://hs-manacost.ru/category/polya-srazhenij/">Поля сражений</a>') && str_contains($html, '<span aria-current="page">Герои</span>'), 'Breadcrumbs lead home and to the Battlegrounds category');
+check(str_contains($html, '<ul class="hs-cat-head__stats"><li>Топ-50%, 7 дней</li><li>' . $total . ' героев</li><li>обновлено '), 'Banner states the sample and its size in one line');
 check(str_contains($html, 'href="https://hs-manacost.ru/battleground/timewarp/">Хрономальные карты</a>') && str_contains($html, 'href="https://hs-manacost.ru/battleground/games/">Финальные столы</a>'), 'Other Battlegrounds pages are linked');
 check(!str_contains($html, 'hs-bgh-notice'), 'Fresh premium data needs no note');
 
@@ -372,7 +374,7 @@ check(str_contains($html, 'Для этой выборки статистики �
 unset($options[HS_BG_Heroes_Data::OPTION]);
 request('/battleground/heroes/');
 HS_BG_Heroes_Page::prepare();
-check(str_contains(HS_BG_Heroes_Page::body(), 'загружается'), 'The first visit before an import says data is loading');
+check(str_contains(HS_BG_Heroes_Page::body(), 'загружается') && str_contains(HS_BG_Heroes_Page::body(), 'hs-cat-head__title'), 'The first visit before an import says data is loading');
 check(['noindex' => true, 'follow' => true] === HS_BG_Heroes_Seo::robots(['index' => true]), 'A page without statistics is not indexed');
 check(!str_contains(HS_BG_Heroes_Seo::robots_txt('User-agent: *', true), 'sitemap-heroes'), 'An empty page is not in robots.txt');
 $responses = ['*' => $envelope($payload)];
