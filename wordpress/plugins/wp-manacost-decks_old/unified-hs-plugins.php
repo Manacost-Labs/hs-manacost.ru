@@ -51,6 +51,7 @@ require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-deckstring-helper.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-archetype-detector.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-hearthpulse-archetypes.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-twitch-directory.php';
+require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-unified-hs-deck-style.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-auto-tags.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-archetype-translations.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-unified-hs-hsreplay-titles.php';

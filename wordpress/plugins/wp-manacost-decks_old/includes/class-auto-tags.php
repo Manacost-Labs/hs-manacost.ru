@@ -5,7 +5,7 @@
  * Теги выводятся только из данных самой колоды, без сети:
  *  - ключевые слова названия и архетипа на русском и английском
  *    («Рено Маг» → рено, «OTK Paladin» → отк и комбо, «Control Warrior» → контроль);
- *  - состав: колода из 30+ карт по одной копии — рено (хайлендер);
+ *  - состав: кривая маны, роль карт, задачи, ключевые связки и отсутствие повторов;
  *  - цена: до BUDGET_DUST пыли — бюджетная.
  * Результат хранится в `_deck_auto_tags` отдельно от ручных `_custom_tags`:
  * редакторские теги не меняются, а пересчёт не возвращает удалённое вручную.
@@ -19,7 +19,6 @@ if (!defined('ABSPATH')) {
 class Unified_HS_Auto_Tags {
     const META_KEY = '_deck_auto_tags';
     const BUDGET_DUST = 7000;
-    const SINGLETON_MIN_CARDS = 30;
 
     /**
      * Тег → шаблон по названию и архетипам (нижний регистр, «ё» → «е»).
@@ -58,15 +57,16 @@ class Unified_HS_Auto_Tags {
     }
 
     /**
-     * Теги для набора данных колоды (чистая функция, удобна для тестов).
+     * Явный стиль в названии, архетипе или ручных тегах приоритетнее оценки по картам.
      *
      * @param string   $title      Название колоды.
      * @param string[] $archetypes Имена архетипов.
      * @param int      $dust       Стоимость в пыли; 0 — неизвестна.
      * @param string   $deck_code  Код колоды.
+     * @param string[] $manual     Ручные теги, хранятся отдельно.
      * @return string[]
      */
-    public static function tags_for($title, array $archetypes, $dust, $deck_code) {
+    public static function tags_for($title, array $archetypes, $dust, $deck_code, array $manual = array()) {
         $text = self::normalize(implode(' ', array_merge(array((string) $title), $archetypes)));
         $tags = array();
         foreach (self::RULES as $tag => $pattern) {
@@ -74,13 +74,20 @@ class Unified_HS_Auto_Tags {
                 $tags[$tag] = true;
             }
         }
+        $manual = array_map(array(__CLASS__, 'normalize'), $manual);
+        $manual_styles = array_intersect(Unified_HS_Deck_Style::STYLES, $manual);
+        if ($manual_styles) {
+            // Даже совпадение с архетипом не должно превращать ручной стиль в автоматический.
+            $tags = array_diff_key($tags, array_flip(Unified_HS_Deck_Style::STYLES));
+        }
+        $explicit = array_merge(array_keys($tags), $manual_styles);
+        foreach (Unified_HS_Deck_Style::tags_for($deck_code, $explicit) as $tag) {
+            $tags[$tag] = true;
+        }
         foreach (self::IMPLIES as $tag => $implied) {
-            if (isset($tags[$tag])) {
+            if ((isset($tags[$tag]) || in_array($tag, $manual_styles, true)) && !in_array($implied, $manual_styles, true)) {
                 $tags[$implied] = true;
             }
-        }
-        if (self::is_singleton_deck($deck_code)) {
-            $tags['рено'] = true;
         }
 
         $ordered = array();
@@ -94,7 +101,8 @@ class Unified_HS_Auto_Tags {
             $ordered[] = 'бюджетная';
         }
 
-        return $ordered;
+        // Ручные теги могут совпасть и с механикой, и с ценой колоды.
+        return array_values(array_diff($ordered, $manual));
     }
 
     /**
@@ -102,13 +110,13 @@ class Unified_HS_Auto_Tags {
      *
      * @return string[] Текущие автотеги.
      */
-    public static function refresh_post($post_id) {
+    public static function refresh_post($post_id, ?array $direct = null) {
         $post_id = absint($post_id);
         if (!$post_id || get_post_type($post_id) !== 'hs_deck') {
             return array();
         }
 
-        $tags = self::compute_post($post_id);
+        $tags = self::compute_post($post_id, $direct);
         $stored = implode(', ', $tags);
         if ((string) get_post_meta($post_id, self::META_KEY, true) !== $stored) {
             if ($stored === '') {
@@ -122,7 +130,7 @@ class Unified_HS_Auto_Tags {
     }
 
     /** @return string[] */
-    public static function compute_post($post_id) {
+    public static function compute_post($post_id, ?array $direct = null) {
         $archetypes = array();
         $terms = get_the_terms($post_id, 'deck_archetype');
         if (is_array($terms)) {
@@ -131,11 +139,19 @@ class Unified_HS_Auto_Tags {
             }
         }
 
+        if ($direct === null) {
+            $direct = self::direct_terms($post_id);
+            if (is_wp_error($direct)) {
+                return self::stored_tags($post_id);
+            }
+        }
+        $manual = HS_Decks_Manager::custom_tags_to_array(get_post_meta($post_id, '_custom_tags', true));
         return self::tags_for(
             get_the_title($post_id),
             $archetypes,
             (int) get_post_meta($post_id, '_dust_cost', true),
-            (string) get_post_meta($post_id, '_deck_code', true)
+            (string) get_post_meta($post_id, '_deck_code', true),
+            array_merge($manual, $direct)
         );
     }
 
@@ -237,15 +253,46 @@ class Unified_HS_Auto_Tags {
         return str_replace(array('ё', '’', '`', '´'), array('е', "'", "'", "'"), $text);
     }
 
-    private static function is_singleton_deck($deck_code) {
-        if (trim((string) $deck_code) === '' || !class_exists('Unified_HS_Deckstring_Helper')) {
-            return false;
+    /** @return array<int,string>|WP_Error Теги таксономии, не назначенные автоматикой. */
+    private static function direct_terms($post_id) {
+        $existing = get_the_terms($post_id, 'deck_custom_tag');
+        if (is_wp_error($existing)) {
+            return $existing;
         }
-        $decoded = Unified_HS_Deckstring_Helper::decode($deck_code);
-        if (is_wp_error($decoded) || empty($decoded['cards']) || !is_array($decoded['cards'])) {
-            return false;
+        $previous = array_map(array(__CLASS__, 'normalize'), self::stored_tags($post_id));
+        $direct = array();
+        foreach ($existing ?: array() as $term) {
+            if (!in_array(self::normalize($term->name), $previous, true)) {
+                $direct[(int) $term->term_id] = $term->name;
+            }
         }
+        return $direct;
+    }
 
-        return array_sum($decoded['cards']) >= self::SINGLETON_MIN_CARDS && max($decoded['cards']) === 1;
+    /** Перед очисткой метаданных убираем только их термины, иначе они станут ручными. */
+    public static function clear_auto_terms($post_id) {
+        $manual = HS_Decks_Manager::custom_tags_to_array(get_post_meta($post_id, '_custom_tags', true));
+        $auto = array_diff(self::stored_tags($post_id), array_map(array(__CLASS__, 'normalize'), $manual));
+        if ($auto) {
+            wp_remove_object_terms($post_id, $auto, 'deck_custom_tag');
+        }
+    }
+
+    /** Только явная правка списка _custom_tags заменяет прежние ручные теги. */
+    public static function sync_terms($post_id, $preserve_other = true) {
+        $direct = $preserve_other ? self::direct_terms($post_id) : array();
+        if (is_wp_error($direct)) {
+            return $direct;
+        }
+        $manual = HS_Decks_Manager::custom_tags_to_array(get_post_meta($post_id, '_custom_tags', true));
+        $current = self::refresh_post($post_id, $direct);
+        $terms = self::merge($manual, $current);
+        $owned = array_map(array(__CLASS__, 'normalize'), $terms);
+        foreach ($direct as $id => $name) {
+            if (!in_array(self::normalize($name), $owned, true)) {
+                $terms[] = $id;
+            }
+        }
+        return wp_set_object_terms($post_id, $terms, 'deck_custom_tag', false);
     }
 }
