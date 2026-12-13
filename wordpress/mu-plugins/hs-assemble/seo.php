@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 final class HS_Assemble_Seo {
 
 	private const TITLE       = 'Сборка в Hearthstone — карты, эффекты и винрейт | Манакост';
-	private const DESCRIPTION = 'Выберите карту с механикой «Собирает» и существо в центре. Сравните условия, эффекты и винрейт сочетаний в Стандарте и Вольном формате по данным HSReplay.';
+	private const DESCRIPTION = 'Какую способность выбрать при сборке в Hearthstone? Укажите карту и существо в центре, чтобы сравнить эффекты и винрейт в Стандарте и Вольном по данным HSReplay.';
 	private const CANONICAL   = 'https://hs-manacost.ru' . HS_Assemble_Page::PATH;
 
 	/**
@@ -215,12 +215,13 @@ final class HS_Assemble_Seo {
 		}
 		$tags['og:url']              = self::CANONICAL;
 		$tags['og:type']             = 'website';
-		$tags['og:image']            = 'https://hs-manacost.ru/wp-content/mu-plugins/hs-page-promos/art/hero-lineup-1640.webp';
+		$tags['og:image']            = 'https://hs-manacost.ru/wp-content/mu-plugins/' . HS_Assemble_Render::BANNER . '1400.webp';
 		$tags['og:image:secure_url'] = $tags['og:image'];
-		$tags['og:image:width']      = '1640';
-		$tags['og:image:height']     = '630';
-		$tags['og:image:alt']        = 'Герои Hearthstone';
+		$tags['og:image:width']      = '1400';
+		$tags['og:image:height']     = '467';
+		$tags['og:image:alt']        = 'Hearthstone — Власть Тёмной Империи';
 		$tags['twitter:image']       = $tags['og:image'];
+		$tags['twitter:image:alt']   = $tags['og:image:alt'];
 		$tags['twitter:card']        = 'summary_large_image';
 		return $tags;
 	}

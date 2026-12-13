@@ -26,10 +26,11 @@ final class HS_Category_Archive_View {
 	 *
 	 * @param string                            $title  Page title.
 	 * @param list<array{0: string, 1: string}> $trail  Breadcrumbs from the page schema.
-	 * @param array<int, string>                $images Wide banner URLs keyed by width.
+	 * @param non-empty-array<int, string>      $images Banner URLs keyed by width, smallest first.
 	 * @param array<int, string>                $facts  Statistics of the selected sample.
+	 * @param int                               $height Height of the smallest banner in pixels.
 	 */
-	public static function tier_list_head( string $title, array $trail, array $images, array $facts ): string {
+	public static function tier_list_head( string $title, array $trail, array $images, array $facts, int $height = 315 ): string {
 		$crumbs = array();
 		foreach ( $trail as $index => list( $name, $url ) ) {
 			$crumbs[] = array(
@@ -37,6 +38,7 @@ final class HS_Category_Archive_View {
 				'url'   => array_key_last( $trail ) === $index ? '' : $url,
 			);
 		}
+		$small   = array_key_first( $images );
 		$sources = array();
 		foreach ( $images as $width => $image ) {
 			$sources[] = esc_url( $image ) . ' ' . (int) $width . 'w';
@@ -47,12 +49,12 @@ final class HS_Category_Archive_View {
 			'crest'  => '',
 			'art'    => array(
 				'kind'   => 'wide',
-				'src'    => $images[820],
+				'src'    => $images[ $small ],
 				'srcset' => implode( ', ', $sources ),
 				'sizes'  => '(max-width: 767px) 100vw, 78vw',
 				'focus'  => 50,
-				'width'  => 820,
-				'height' => 315,
+				'width'  => $small,
+				'height' => $height,
 			),
 		);
 		$html = '<div class="hs-cat td-container-wrap">' . self::heading( $page, true ) . '<ul class="hs-cat-head__stats">';

@@ -24,7 +24,7 @@ function wp_strip_all_tags($v, $breaks=false) { return strip_tags($v); }
 function wp_clear_scheduled_hook($hook) { $GLOBALS['cleared']=$hook; }
 function rocket_clean_files($urls) { $GLOBALS['purged'][]=$urls; }
 function wp_parse_url($url,$part=-1) { return parse_url($url,$part); }
-function home_url($path='') { return 'https://hs-manacost.ru'.$path; }
+function home_url($path='') { return 'https://'.($GLOBALS['host'] ?? 'hs-manacost.ru').$path; }
 function __($s, $domain) { return $s; }
 require __DIR__.'/sample.php';
 class Manacost_Koloda_API {
@@ -53,6 +53,10 @@ $missing=HS_Assemble_Rest::read(new WP_REST_Request());
 check($missing instanceof WP_Error && $missing->data['status']===404, 'Unknown selection should be 404');
 check(count($catalog)===3 && count(HS_Assemble_Sync::catalog('wild'))===3,'Import both formats');
 check(HS_Assemble_Render::indexable(), 'The populated primary catalogue is indexable');
+foreach (['hs-manacost.com','test.hs-manacost.ru'] as $host) {
+    check(!HS_Assemble_Render::indexable(), 'Only the primary catalogue may be indexed');
+}
+unset($host);
 $options['blog_public']='0';
 check(!HS_Assemble_Render::indexable(), 'A closed site must keep its noindex header even with statistics');
 unset($options['blog_public']);
