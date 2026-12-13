@@ -80,6 +80,19 @@ await page.click('[data-hs-section="arena"] .hs-hdr__caret');
 check(await openOnes(page) === 'arena', 'A click on the arrow right after it opened keeps it open');
 await page.mouse.click(5, 880);
 check(await openOnes(page) === '', 'A click outside closes it');
+// The way from a section down to the far corner of its dropdown crosses the next section's name: it stays open.
+const decks = await page.locator('[data-hs-section="decks"] .hs-hdr__label').boundingBox();
+await page.mouse.move(decks.x + decks.width / 2, decks.y + decks.height / 2);
+await page.waitForTimeout(400);
+const decksBox = await page.locator('#hs-hdr-dd-decks').boundingBox();
+await page.mouse.move(decksBox.x + decksBox.width - 20, decksBox.y + decksBox.height - 20, { steps: 10 });
+await page.waitForTimeout(300);
+check(await openOnes(page) === 'decks', 'A diagonal into the open dropdown does not switch to the next section');
+const bgLabel = await page.locator('[data-hs-section="bg"] .hs-hdr__label').boundingBox();
+await page.mouse.move(bgLabel.x + bgLabel.width / 2, bgLabel.y + bgLabel.height / 2, { steps: 4 });
+await page.waitForTimeout(250);
+check(await openOnes(page) === 'bg', 'Moving on to the next section switches to it');
+await page.mouse.click(5, 880);
 const opacityOnOpen = section => page.evaluate(id => {
 	document.querySelector(`[data-hs-section="${id}"] .hs-hdr__caret`).click();
 	return Number(getComputedStyle(document.getElementById(`hs-hdr-dd-${id}`)).opacity);

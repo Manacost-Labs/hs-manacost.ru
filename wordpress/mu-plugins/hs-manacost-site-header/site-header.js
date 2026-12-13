@@ -4,7 +4,8 @@
  *
  * Desktop (≥1019px): the section name is a plain link; its arrow button opens the dropdown. A mouse opens it after a
  * short rest on the item (passing over the bar opens nothing) and closes it shortly after leaving; once one dropdown
- * is open, moving to the next section switches at once. A click on the arrow right after the pointer opened its dropdown
+ * is open, resting on the next section switches to it almost at once (90ms: a pointer grazing the next name on its
+ * way down into the open dropdown keeps it). A click on the arrow right after the pointer opened its dropdown
  * keeps it open. Esc closes and returns focus to the arrow; a click outside
  * or focus leaving the item closes it.
  *
@@ -23,7 +24,7 @@
  * article the page does not already link to, so the home page, which lists the newest posts, gets no duplicate.
  */
 (function (w, d) {
-	var OPEN_DELAY = 140, CLOSE_DELAY = 260, HOVER_GRACE = 600, SEEN = 'hs-hdr-new-seen', timer = 0, rootScroll = 0, hoverOpened = 0,
+	var OPEN_DELAY = 140, SWITCH_DELAY = 90, CLOSE_DELAY = 260, HOVER_GRACE = 600, SEEN = 'hs-hdr-new-seen', timer = 0, rootScroll = 0, hoverOpened = 0,
 		news = [], seen = [], marks = null;
 
 	// «НОВОЕ» marks.
@@ -182,15 +183,14 @@
 		}
 		warm(li.querySelector('.hs-hdr__dd'));
 		w.clearTimeout(timer);
-		if (openItem()) {
+		if (openItem() === li) {
+			return;
+		}
+		// With a dropdown open, a brief wait only: on its way down into it the pointer may graze the next name.
+		timer = w.setTimeout(function () {
 			show(li);
 			hoverOpened = Date.now();
-		} else {
-			timer = w.setTimeout(function () {
-				show(li);
-				hoverOpened = Date.now();
-			}, OPEN_DELAY);
-		}
+		}, openItem() ? SWITCH_DELAY : OPEN_DELAY);
 	});
 
 	d.addEventListener('pointerout', function (e) {
