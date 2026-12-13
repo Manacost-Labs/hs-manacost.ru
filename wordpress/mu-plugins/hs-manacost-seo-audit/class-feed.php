@@ -202,7 +202,7 @@ final class HS_Manacost_SEO_Feed {
 		}
 		$base = plugin_dir_url( $dir . 'archive.php' ) . 'art/ragnaros-';
 		echo '<img class="hs-decks-head__art" src="' . esc_url( $base . '700.webp' ) . '" srcset="' . esc_attr( $base . '700.webp 700w, ' . $base . '1400.webp 1400w' ) . '"'
-			. ' sizes="(max-width: 640px) 100vw, 820px" width="1400" height="467" alt="" decoding="async" data-no-lazy="1">';
+			. ' sizes="(max-width: 640px) 100vw, 820px" width="1400" height="467" alt="" fetchpriority="high" decoding="async" data-no-lazy="1">';
 	}
 
 	/**

@@ -267,7 +267,8 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 		transform: rotate(180deg);
 	}
 
-	/* «Лента колод» before the sections: a plain link with a gold trophy, no dropdown; underlined on its own page. */
+	/* «Лента колод» before the sections: a plain link with a gold trophy, no dropdown. Its page belongs to «Колоды»,
+	   which carries the underline there. */
 	.hs-hdr .hs-hdr__lead {
 		display: flex;
 		padding-inline-end: 8px;
@@ -278,17 +279,25 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 	}
 
 	.hs-hdr .hs-hdr__lead .hs-hdr__label::after {
-		inset-inline: 10px -4px;
-	}
-
-	.hs-hdr .hs-hdr__lead .hs-hdr__label[aria-current]::after {
-		transform: none;
+		content: none;
 	}
 
 	.hs-hdr .hs-hdr__lead .hs-hdr__i {
 		inline-size: 22px;
 		block-size: 22px;
 		color: var(--hh-gold);
+	}
+
+	/* Below 1141px the theme boxes the bar at 980px: the trophy alone, the name stays for screen readers. */
+	@media (max-width: 1140px) {
+		.hs-hdr .hs-hdr__lead .hs-hdr__text {
+			position: absolute;
+			inline-size: 1px;
+			block-size: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
 	}
 
 	.hs-hdr .hs-hdr__tools {
