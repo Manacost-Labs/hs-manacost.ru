@@ -18,6 +18,8 @@
 	--hh-ico: #8fcbf4;
 	--hh-gold: #f0b548;
 	--hh-mint: #75efb4;
+	/* Phone and tablet header surface: bar, quick links and panel share it (phones override it below). */
+	--hh-phone: var(--hh-navy);
 	--hh-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 	--hh-row: 56px;
 	position: relative;
@@ -788,6 +790,7 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 		block-size: 45px;
 		overflow-x: auto;
 		scrollbar-width: none;
+		background: var(--hh-phone);
 		border-block-start: 1px solid var(--hh-line);
 	}
 
@@ -842,7 +845,7 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		padding: 4px 16px 8px;
-		background: var(--hh-navy);
+		background: var(--hh-phone);
 		border-block-start: 1px solid var(--hh-line);
 		border-end-start-radius: 12px;
 		border-end-end-radius: 12px;
@@ -1018,7 +1021,7 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 	.hs-hdr .hs-hdr__bar {
 		position: relative;
 		z-index: 41;
-		background: var(--hh-navy);
+		background: var(--hh-phone);
 	}
 
 
@@ -1036,6 +1039,11 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 /* Phones: manacost-mobile-layout reserves 62px for the pinned bar (!important, so pinning never shifts the page);
    the new bar is the first row and the quick links: 56 + 45 = 101px. */
 @media (max-width: 767px) {
+	/* Phones: the dark of the theme's own phone header (#222), as readers know it, for all three parts alike. */
+	.hs-hdr {
+		--hh-phone: #222;
+	}
+
 	body.hs-hdr2 .td-header-wrap .td-header-menu-wrap-full {
 		block-size: 101px !important;
 	}
