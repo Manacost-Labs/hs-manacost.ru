@@ -6,6 +6,7 @@ class WP_Query {
     public function is_main_query() { return true; }
     public function get( $key ) { return 'hs_bg_strategies' === $key; }
 }
+function get_option( $name, $default ) { return $default; }
 function add_action( ...$args ) {}
 function wp_unslash( $value ) { return $value; }
 function sanitize_url( $value ) { return $value; }

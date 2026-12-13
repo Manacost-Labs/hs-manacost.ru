@@ -36,10 +36,10 @@ function tier_group( array $group, string $source, string $tier ): void {
 			$info       = $entry['sources'][ $source ];
 			$card_names = array_map( static fn( $card_id ) => $data['cards'][ $card_id ]['name'], array_merge( $info['ids'], $info['extra'] ) );
 			?>
-			<article class="item" data-key="<?php echo esc_attr( $key ); ?>" data-type="<?php echo esc_attr( $entry['game'] ); ?>" data-diff="<?php echo esc_attr( $info['diff'] ); ?>" data-search="<?php echo esc_attr( implode( '|', array_merge( array( $entry['title'], $entry['tribe'] ), $card_names ) ) ); ?>">
+			<article class="item" data-key="<?php echo esc_attr( $key ); ?>" data-type="<?php echo esc_attr( $entry['game'] ); ?>" data-diff="<?php echo esc_attr( $info['diff'] ); ?>" data-search="<?php echo esc_attr( implode( '|', array_merge( array( $entry['title'], $entry['alias'], $entry['tribe'] ), $card_names ) ) ); ?>">
 				<div class="line">
 					<a class="intro" href="<?php echo esc_url( $root . $key . '.html' . ( $fire ? '?source=fs' : '' ) ); ?>">
-						<span class="cover"><img alt="" loading="lazy" src="<?php echo esc_url( asset( $entry['cover'] ) ); ?>"></span>
+						<span class="cover"><img alt="" loading="lazy" src="<?php echo esc_url( asset( $data['cards'][ $entry['portrait'] ]['art'] ) ); ?>"></span>
 						<span><small><?php echo esc_html( $entry['tribe'] ); ?></small><b><?php echo esc_html( $entry['title'] ); ?></b><em class="<?php echo esc_attr( $info['diff'] ); ?>"><i></i><?php echo esc_html( DIFFICULTY[ $info['diff'] ] ); ?> сложность</em></span>
 					</a>
 					<div class="cards">

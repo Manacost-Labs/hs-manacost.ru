@@ -32,7 +32,7 @@ async function metadata(suffix = '') {
 		assert.equal(await page.locator(tag).getAttribute('content'), await page.title());
 	}
 	assert.equal(await page.locator('meta[property="og:url"]').getAttribute('content'), 'https://hs-manacost.ru' + path + suffix);
-	assert.match(await page.locator('meta[property="og:image"]').getAttribute('content'), /hs-bg-strategies\/assets\/.+\.webp$/);
+	assert.match(await page.locator('meta[property="og:image"]').getAttribute('content'), /hs-bg-heroes\/assets\/banner-1640\.webp$/);
 	const block = (await page.locator('head').innerHTML()).match(/<!-- IndexPilot fixture -->([\s\S]*?)<!-- \/IndexPilot fixture -->/);
 	assert.ok(block && block[1].includes('property="og:image"') && block[1].includes('name="twitter:image"'),
 		'Keep fallback images inside the IndexPilot block');
@@ -42,6 +42,11 @@ try {
 	await metadata();
 	assert.equal(await visible.count(), 19);
 	await sizes();
+	assert.equal(await app.locator('.hs-cat-head').evaluate(el => el.offsetHeight), 216);
+	for (const text of ['АПМ Мурлоки', 'APM мурлоки', 'Мурлоки в руке']) {
+		await app.locator('#query').fill(text);
+		assert.equal(await visible.getAttribute('data-key'), 'murloc-hand');
+	}
 	await app.locator('#query').fill('Горлок-садовница');
 	assert.ok(await visible.count() > 0 && await visible.count() < 19);
 	await app.locator('#query').fill('нетсовпадений');
@@ -60,6 +65,7 @@ try {
 	assert.equal(await visible.count(), 1);
 	await click('#stars');
 	await click('[data-src=fs]');
+	assert.equal(await app.locator('[data-stamp]:visible').getAttribute('data-stamp'), 'patch');
 	assert.equal(await visible.count(), 16);
 	await sizes();
 	await click('#more');
@@ -73,7 +79,9 @@ try {
 	await metadata('undead-attack.html');
 	assert.equal(await app.locator('.neighbors:visible a').last().getAttribute('href'), path + 'quilboar-keywords.html?source=fs');
 	await sizes();
+	assert.equal(await app.locator('.hs-cat-head').evaluate(el => el.offsetHeight), 216);
 	assert.equal(await app.locator('#primary .cardBtn:visible').count(), 3);
+	assert.ok(await app.locator('.switch').evaluate(el => parseInt(getComputedStyle(el).borderWidth) > 0));
 	await click('[data-home]');
 	await page.waitForURL('**/strategies/?source=fs');
 	assert.equal(await undead.locator('.metrics strong span').textContent(), '2,95');
@@ -127,6 +135,12 @@ try {
 		assert.equal(await app.locator('.board').count(), row.boards.length);
 		assert.equal(await app.locator('.board:visible').count(), 1);
 		assert.equal(await app.locator('.story').count(), Number(Boolean(row.story)));
+		if (row.story) {
+			assert.equal(await app.locator('.pageTabs a').last().getAttribute('href'), '#story');
+			assert.equal(await app.locator('#guide + #story').count(), 1);
+			await click('.readTab');
+			await app.locator('.readTab.current').waitFor();
+		}
 		assert.equal(await app.locator('.step').count(), 3);
 		assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), slug);
 	}
@@ -135,6 +149,7 @@ try {
 	await app.locator('#more').tap();
 	await app.locator('#options [data-option=period-3]').tap();
 	await app.locator('#options [data-done]').tap();
+	assert.equal(await app.locator('[data-stamp]:visible').getAttribute('data-stamp'), '3');
 	assert.equal(await visible.count(), 5);
 	await page.goto(origin + '/');
 	assert.equal(await app.count(), 0);

@@ -9,10 +9,23 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/hs-bg-strategies/sync.php';
+HS_BG_Strategies_Sync::register();
+
 /** A virtual archive and its finite set of strategy pages. */
 final class HS_BG_Strategies {
 	public const PATH      = '/battleground/strategies/';
 	private const VAR_NAME = 'hs_bg_strategies';
+	private const BANNER   = 'hs-bg-heroes/assets/banner-';
+
+	/**
+	 * Shared Battlegrounds hero panorama.
+	 *
+	 * @param int $width Image width.
+	 */
+	public static function banner( int $width ): string {
+		return plugin_dir_url( __FILE__ ) . self::BANNER . $width . '.webp';
+	}
 
 	/**
 	 * Empty on the listing.
@@ -51,7 +64,7 @@ final class HS_BG_Strategies {
 	}
 
 	/**
-	 * Read a bundled snapshot without contacting either provider.
+	 * Overlay cached statistics on the editorial catalog without a network request.
 	 *
 	 * @return array<string, mixed>
 	 */
@@ -59,7 +72,7 @@ final class HS_BG_Strategies {
 		if ( null === self::$catalog ) {
 			$file          = __DIR__ . '/hs-bg-strategies/catalog.json';
 			$data          = is_readable( $file ) ? wp_json_file_decode( $file, array( 'associative' => true ) ) : null;
-			self::$catalog = is_array( $data ) ? $data : array();
+			self::$catalog = is_array( $data ) ? HS_BG_Strategies_Sync::apply( $data ) : array();
 		}
 		return self::$catalog;
 	}
@@ -149,7 +162,7 @@ final class HS_BG_Strategies {
 	 * @param string $description Page summary.
 	 */
 	private static function social_preview( string $title, string $description ): void {
-		$image = 'https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-strategies/' . self::catalog()['banner'];
+		$image = 'https://hs-manacost.ru/wp-content/mu-plugins/' . self::BANNER . '1640.webp';
 		$tags  = array(
 			'og:title'            => $title,
 			'og:description'      => $description,

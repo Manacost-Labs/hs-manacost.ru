@@ -40,9 +40,9 @@ function listing(): void {
 	<dialog id="method" aria-labelledby="method-title">
 		<button aria-label="Закрыть"><?php icon( 'close' ); ?></button>
 		<h2 id="method-title">Источники данных</h2>
-		<p>Срез на 13 декабря 2026 года. Каждый источник оценивает силу и сложность сборок по своей шкале.</p>
+		<p>Статистика обновляется автоматически. Дата в шапке относится к выбранному источнику и периоду. Каждый источник оценивает силу и сложность сборок по своей шкале.</p>
 		<p><a href="https://hsreplay.net/battlegrounds/comps/">HSReplay ↗</a> даёт тиры и ключевые карты. Дополнительные карты для этих сборок подобраны отдельно.</p>
-		<p><a href="https://www.firestoneapp.com/battlegrounds/comps">Firestone ↗</a> даёт составы и тиры для версии 37.2.0. Фильтры периода и рейтинга меняют среднее место и число партий, сохраняя исходные тиры.</p>
+		<p><a href="https://www.firestoneapp.com/battlegrounds/comps">Firestone ↗</a> даёт составы и тиры. Фильтры периода и рейтинга меняют среднее место и число партий, сохраняя исходные тиры.</p>
 		<p>На страницах стратегий собраны примеры из <a href="/battleground/games/">партий Manacost</a> и Firestone. Варианты столов общие для двух источников.</p>
 	</dialog>
 	<?php
