@@ -131,11 +131,15 @@ export function createReaderHandler({ origin, store, identity, csrfKey, profiles
       if (response) return response;
     }
     if (url.pathname === '/reader-auth/start' && request.method === 'GET') {
-      if (url.searchParams.getAll('returnTo').length > 1 || request.headers.get('sec-fetch-site') === 'cross-site') return json(400, { error: 'invalid_request' });
+      const methods = url.searchParams.getAll('method');
+      if (url.searchParams.getAll('returnTo').length > 1 || request.headers.get('sec-fetch-site') === 'cross-site'
+        || methods.length > 1 || methods.length && !['telegram', 'google', 'discord', 'yandex', 'register'].includes(methods[0])) {
+        return json(400, { error: 'invalid_request' });
+      }
       const browserNonce = randomBytes(32).toString('base64url');
       const attempt = store.createLoginAttempt({ returnTo: url.searchParams.get('returnTo') ?? '/account/', browserNonce,
         parentSessionId: localSession ? id : null });
-      const response = redirect(identity.authorizationUrl(attempt));
+      const response = redirect(identity.authorizationUrl(attempt, methods[0]));
       response.headers.append('Set-Cookie', loginCookie(browserNonce));
       return response;
     }

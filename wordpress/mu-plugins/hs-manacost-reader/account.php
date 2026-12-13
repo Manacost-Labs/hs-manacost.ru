@@ -62,29 +62,33 @@ function hs_manacost_reader_author_mark( string $service ): string {
 }
 
 /**
- * Render one decorative gold artwork from the bundled 1x/2x set.
+ * Start the selected method through Reader.
+ * Keep the public shell free of credentials and per-visitor OAuth state.
  *
- * @param string $name Artwork identifier under art/.
- * @param int    $size CSS pixel size; the 2x file is twice as large.
+ * @param string $endpoint Built-in Reader login endpoint, never a shortcode override.
  */
-function hs_manacost_reader_account_art( string $name, int $size ): string {
-	$base = '/wp-content/mu-plugins/hs-manacost-reader/art/' . $name . '-';
-	return '<img src="' . esc_attr( $base . $size . '.webp' ) . '"'
-		. ' srcset="' . esc_attr( $base . ( $size * 2 ) . '.webp' ) . ' 2x" width="' . $size . '" height="' . $size . '"'
-		. ' alt="" decoding="async">';
-}
+function hs_manacost_reader_guest_methods( string $endpoint ): string {
+	$prefix    = $endpoint . '&method=';
+	$providers = array(
+		'telegram' => 'Telegram',
+		'google'   => 'Google',
+		'discord'  => 'Discord',
+		'yandex'   => 'Яндекс ID',
+	);
+	$buttons   = '';
+	foreach ( $providers as $icon => $name ) {
+		$buttons .= '<a rel="nofollow" href="' . esc_attr( $prefix . $icon ) . '">'
+			. '<img src="/wp-content/mu-plugins/hs-manacost-reader/art/' . esc_attr( $icon ) . '.svg" width="20" height="20" alt="" loading="lazy">'
+			. esc_html( $name ) . '</a>';
+	}
 
-/**
- * Render one guest benefit card; the text alone carries the meaning.
- *
- * @param string $art   Artwork identifier.
- * @param string $title Short benefit name.
- * @param string $text  One-sentence explanation.
- */
-function hs_manacost_reader_guest_benefit( string $art, string $title, string $text ): string {
-	return '<li class="mc-reader__benefit">' . hs_manacost_reader_account_art( $art, 56 )
-		. '<div><h4 class="mc-reader__benefit-title">' . esc_html( $title ) . '</h4>'
-		. '<p class="mc-reader__benefit-text">' . esc_html( $text ) . '</p></div></li>';
+	return '<div class="mc-reader__guest" data-reader-guest hidden>'
+		. '<h2 class="mc-reader__guest-title">' . esc_html__( 'Регистрация', 'hs-manacost-reader' ) . '</h2>'
+		. '<p>' . esc_html__( 'Сохраняйте колоды и обсуждайте статьи', 'hs-manacost-reader' ) . '</p>'
+		. '<div class="mc-reader__methods" role="group" aria-label="' . esc_attr( esc_html__( 'Как войти через HearthPulse', 'hs-manacost-reader' ) ) . '">' . $buttons . '</div>'
+		. '<span class="mc-reader__or">' . esc_html__( 'или', 'hs-manacost-reader' ) . '</span>'
+		. '<a class="mc-reader__email" rel="nofollow" href="' . esc_attr( $prefix . 'register' ) . '">' . esc_html__( 'Регистрация по почте', 'hs-manacost-reader' ) . '</a>'
+		. '</div>';
 }
 
 /**
@@ -141,17 +145,7 @@ function hs_manacost_reader_account_shell( array $config = array() ): string {
 		. '<div class="mc-reader__shell"><header class="mc-reader__masthead"><div class="mc-reader__title-group">'
 		. '<h1 class="mc-reader__eyebrow">Личный кабинет</h1></div>'
 		. '<details class="mc-reader__account-menu" data-reader-account-menu hidden><summary>' . hs_manacost_reader_account_icon( 'account' ) . 'Аккаунт' . hs_manacost_reader_account_icon( 'chevron' ) . '</summary><div class="mc-reader__account-actions" data-reader-account-actions></div></details></header>'
-		. '<div class="mc-reader__gate"><div class="mc-reader__guest" data-reader-guest hidden>'
-		. '<div class="mc-reader__guest-hero">' . hs_manacost_reader_account_art( 'emblem', 88 )
-		. '<div class="mc-reader__guest-copy"><p class="mc-reader__guest-kicker">Бесплатно для всех читателей</p>'
-		. '<h2 class="mc-reader__guest-title">Сохраняйте гайды и обсуждайте колоды</h2>'
-		. '<p class="mc-reader__guest-lede">Один профиль для закладок, комментариев и любимого класса — на телефоне и компьютере.</p></div></div>'
-		. '<section class="mc-reader__benefits-block" aria-labelledby="mc-reader-benefits-title"><h3 id="mc-reader-benefits-title" class="mc-reader__benefits-title">Что даёт профиль</h3><ul class="mc-reader__benefits">'
-		. hs_manacost_reader_guest_benefit( 'saved', 'Избранное', 'Сохраняйте статьи и гайды в один клик и открывайте их с телефона или компьютера.' )
-		. hs_manacost_reader_guest_benefit( 'discuss', 'Обсуждения', 'Комментируйте материалы под своим именем, с фото и значком любимого класса.' )
-		. hs_manacost_reader_guest_benefit( 'profile', 'Свой профиль', 'Аватар, пара слов о себе и ссылки на ваш Twitch и YouTube.' )
-		. hs_manacost_reader_guest_benefit( 'login', 'Быстрый вход', 'Через аккаунт HearthPulse — отдельный пароль для сайта не нужен.' )
-		. '</ul></section></div>'
+		. '<div class="mc-reader__gate">' . hs_manacost_reader_guest_methods( $defaults['login_endpoint'] )
 		. '<p class="mc-reader__status" data-reader-status role="status" aria-live="polite">Проверяем вход…</p>'
 		. '<div class="mc-reader__actions" data-reader-actions></div></div>'
 		. '<section class="mc-reader__profile" aria-labelledby="mc-reader-profile-title" data-reader-profile-overview hidden>'

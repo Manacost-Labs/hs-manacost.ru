@@ -32,6 +32,36 @@ async function login(f) {
   return { callback, headers: { cookie: cookie(callback) } };
 }
 
+test('Reader starts only known methods through the existing browser-bound OIDC client', async () => {
+  const f = fixture();
+  try {
+    f.identity.authorizationUrl = createIdentityClient({ origin, issuer: 'https://hearthpulse.net/identity',
+      clientId: 'manacost-reader-staging', clientSecret: 'a'.repeat(43), deployment: 'staging',
+      allowProductionIdentityForStaging: true }).authorizationUrl;
+    const start = (query, site = 'same-origin') => f.handle(new Request(`${origin}/reader-auth/start?returnTo=%2Faccount%2F${query}`,
+      { headers: { 'sec-fetch-site': site } }));
+    for (const method of ['', 'telegram', 'discord', 'yandex', 'google', 'register']) {
+      const response = await start(method ? '&method=' + method : '');
+      assert.equal(response.status, 303);
+      const url = new URL(response.headers.get('location'));
+      assert.equal(url.origin + url.pathname, 'https://hearthpulse.net/identity/auth');
+      assert.equal(url.searchParams.get('login_hint'), method ? 'manacost:' + method : null);
+      assert.equal(url.searchParams.get('redirect_uri'), origin + '/reader-auth/callback');
+      assert.equal(url.searchParams.get('prompt'), 'login consent');
+      assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
+      for (const key of ['code_challenge', 'state', 'nonce']) assert.ok(url.searchParams.get(key));
+      assert.ok(cookie(response));
+    }
+    for (const query of ['&method=', '&method=google&method=google', '&method=https://example.com', '&method=unknown']) {
+      const bad = await start(query);
+      assert.equal(bad.status, 400);
+      assert.equal(bad.headers.has('set-cookie'), false);
+      assert.equal(bad.headers.has('location'), false);
+    }
+    assert.equal((await start('&method=google', 'cross-site')).status, 400);
+  } finally { f.store.close(); }
+});
+
 test('anonymous, browser-bound login, no-store profile and authoritative revocation', async () => {
   const f = fixture();
   try {
