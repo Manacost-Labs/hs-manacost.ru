@@ -96,6 +96,11 @@ try {
             await page.setViewportSize({ width, height: 900 });
             await page.evaluate(() => document.fonts.ready);
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, path + width);
+            if (!index) {
+                // No theme 48px band between the full-width banner and the content.
+                const gap = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('body.hs-decks-feed .td-main-content-wrap')).paddingTop));
+                assert.equal(gap, width < 768 ? 12 : 20, path + width + ' gap under the banner');
+            }
             if ([390, 1440].includes(width)) {
                 await page.screenshot({path: dir + '/' + index + '-' + width + '.png'});
             }

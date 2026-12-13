@@ -205,6 +205,7 @@ if ('library' === $argv[1]) {
 	$values['hs_decks_current_patch'] = '0.1';
 	HS_Manacost_SEO_Feed::header();
 	check(DONOTCACHEPAGE && !empty($no_cache), 'editorial source may expire independently of grid');
+	check(['home', 'hs-decks-feed'] === ($GLOBALS['registered']['body_class'])(['home']), 'the main feed marks its body for the banner spacing');
 	$html = $render(['page' => 1, 'updated' => 1796480000]);
 	check(str_contains($html, 'Топ колоды Hearthstone</h1>'), 'main H1 missing');
 	check(str_starts_with($html, '<section class="hs-decks-top td-container-wrap"><div class="hs-decks-head__banner"><img class="hs-decks-head__art" src="https://example.test/wp-content/mu-plugins/hs-manacost-category-archive/art/ragnaros-700.webp"') && str_contains($html, '<div class="td-container hs-decks-head__in"><div class="hs-decks-head__text">'), 'full-width banner with the decks category art');

@@ -37,6 +37,11 @@ html[data-hs-theme="dark"] :is(.hs-decks-class-header, .hs-decks-method, .hs-dec
 	display: none;
 }
 
+/* The banner replaces the theme's 48px band above the page content. */
+.hs-decks-feed .td-main-content-wrap {
+	padding-top: 20px;
+}
+
 .hs-decks-top .hs-decks-head__banner {
 	position: relative;
 	isolation: isolate;
@@ -296,6 +301,10 @@ html[data-hs-theme="dark"] .hs-decks-head .hs-decks-picks p.hs-decks-picks__why 
 }
 
 @media (max-width: 767px) {
+	.hs-decks-feed .td-main-content-wrap {
+		padding-top: 12px;
+	}
+
 	.hs-decks-top .hs-decks-head__banner {
 		min-height: 0;
 	}
