@@ -33,7 +33,7 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
     assert.equal(req.headers()['x-reader-email'], '1');
     assert.equal(req.postData(), null);
     attempts.push(new URL(req.url()).searchParams.get('returnTo'));
-    return route.fulfill({ status: prepareStatus, json: handshake });
+    return route.fulfill({ status: prepareStatus, json: prepareStatus === 404 ? {error:'not_found'} : handshake });
   });
   const provider = 'https://hearthpulse.net/api/auth/';
   await page.route('https://hearthpulse.net/**', async route => {
@@ -45,6 +45,14 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
     assert.equal(req.headers().origin, origin);
     if (req.url() === provider + 'reader/verify') {
       const fields = new URLSearchParams(req.postData());
+      if (prepareStatus === 404) {
+        assert.deepEqual([...fields.keys()].sort(), ['code', 'email', 'intent']);
+        assert.equal(fields.get('email'), account);
+        assert.equal(fields.get('code'), '012345');
+        assert.match(fields.get('intent'), /^[a-f0-9]{64}$/);
+        lastReturn = origin + '/account/#reader-email=ok.' + fields.get('intent');
+        return route.fulfill({ status: 303, headers: { location: lastReturn } });
+      }
       assert.deepEqual([...fields.keys()].sort(), ['code', 'codeChallenge', 'consent', 'email', 'intent', 'nonce', 'state']);
       for (const [key, value] of Object.entries(handshake)) assert.equal(fields.get(key), value);
       assert.equal(fields.get('consent'), 'reader-30d');
@@ -181,10 +189,25 @@ export async function testReaderEmail({ page, origin, ready, capture, assertFits
   await page.waitForURL(origin + article);
   assert.deepEqual(attempts, ['/account/', '/account/', article]);
   assert.deepEqual(starts, []);
-  await page.goto(lastReturn.replace('invalid.', 'ok.'));
+  await page.goto(origin + '/account/#reader-email=ok.' + handshake.intent);
   await guest.waitFor();
   assert.equal(new URL(page.url()).hash, '');
-  assert.deepEqual(starts, [], 'a replay cannot force another sign-in');
+  assert.deepEqual(starts, [], 'a matching intent for direct login cannot trigger a second sign-in');
+  // During a rolling upgrade the previous Reader returns JSON not_found.
+  prepareStatus = 404;
+  await ready();
+  await page.goto(origin + '/account/#login=' + encodeURIComponent(article));
+  await email.fill(account);
+  await password.fill(secret);
+  await open('Получить код');
+  await code.fill('012345');
+  await open('Подтвердить и войти');
+  await page.waitForURL(origin + '/reader-auth/start?**', {timeout: 5000});
+  assert.deepEqual(starts, [article]);
+  await page.goto(lastReturn);
+  await guest.waitFor();
+  assert.equal(new URL(page.url()).hash, '');
+  assert.deepEqual(starts, [article], 'legacy success cannot be replayed');
   for (const bad of ['//example.invalid', '/%2fother', '/a%23b/', '/a%255Cb/', '/%2e%2e/admin/', '/%00a/', '/%ff/',
     '/wp-admin/', '/reader-api/v1/me', '/account/']) {
     await ready();

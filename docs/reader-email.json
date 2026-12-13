@@ -19,6 +19,6 @@
   "idempotency": "Unsafe to retry after an unknown outcome. Allow manual code entry and rely on HearthPulse code consumption, cooldown and account uniqueness.",
   "rate_limit": "HearthPulse password, mail delivery and verification budgets apply. On a limited response show a wait message.",
   "observability": "HTTP status and outcome only. Do not log request bodies, response bodies, redirect URLs or cookies.",
-  "degradation": "Keep social methods available on API failure. Reject unmatched or expired error returns. Never restart authorization from a success fragment. On preparation failure show a local retry message without submitting the code.",
+  "degradation": "Keep social methods available on API failure. Ignore unmatched, expired and replayed returns. Only a previous Reader responding with 404 and JSON error not_found uses the three-field verification form and original consent screen. Only this flow may resume once from a matching legacy success in the same tab. Other preparation failures show a local retry message without submitting the code.",
   "disable_switch": "Reader owner can revert the account bundle through staging and production promotion. HearthPulse gates access by enabled Reader client. Preserve accounts and sessions."
 }

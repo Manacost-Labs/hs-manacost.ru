@@ -2,10 +2,10 @@
 	'use strict';
 	const pendingKey = 'mc-reader-email';
 	const messages = {
-		invalid: 'Неверный или устаревший код. Введите почту и код ещё раз.',
+		invalid: 'Код неверный или устарел.',
 		limited: 'Слишком много попыток. Попробуйте позже.',
 		blocked: 'Доступ к аккаунту ограничен.',
-		unavailable: 'Не удалось подтвердить вход. Попробуйте ещё раз.',
+		unavailable: 'Вход не удался. Повторите попытку.',
 	};
 
 	// Preserve UTF-8 slugs. Reject escaped ASCII delimiters.
@@ -27,14 +27,16 @@
 		if ( hash.startsWith( '#login=' ) ) {
 			return { mode: 'login', path: article( new URLSearchParams( hash.slice( 1 ) ).get( 'login' ) ) };
 		}
-		const match = /^#reader-email=(invalid|limited|blocked|unavailable)\.([a-f0-9]{64})$/.exec( hash );
+		const match = /^#reader-email=(ok|invalid|limited|blocked|unavailable)\.([a-f0-9]{64})$/.exec( hash );
 		try {
 			const pending = JSON.parse( sessionStorage.getItem( pendingKey ) );
 			if ( match && pending?.id === match[ 2 ] && pending.expires > Date.now() ) {
 				sessionStorage.removeItem( pendingKey );
-				return { mode: 'verify', path: article( pending.path ), error: messages[ match[ 1 ] ] };
+				const path = article( pending.path );
+				if ( match[ 1 ] !== 'ok' ) return { mode: 'verify', path, error: messages[ match[ 1 ] ] };
+				if ( pending.legacy === true ) return { mode: 'resume', path };
 			}
-		} catch { /* Ignore unmatched errors. */ }
+		} catch { /* Ignore unmatched returns. */ }
 		return {};
 	}
 
@@ -44,19 +46,20 @@
 			headers: { 'Content-Type': 'application/json' }, body: JSON.stringify( fields ), signal,
 		} );
 		if ( response.status === 401 ) return 'Проверьте почту и пароль.';
-		if ( response.status === 409 ) return 'Аккаунт с такой почтой уже есть. Нажмите «Войти».';
+		if ( response.status === 409 ) return 'Почта уже занята. Нажмите «Войти».';
 		if ( response.status === 429 ) return messages.limited;
-		if ( response.status === 400 ) return 'Проверьте заполненные поля и адрес почты.';
+		if ( response.status === 400 ) return 'Проверьте данные формы.';
 		if ( ! response.ok ) return messages.unavailable;
 		const result = await response.json();
 		if ( result?.success !== true || result.authenticated || typeof result.email !== 'string'
-			|| result.email.toLowerCase() !== fields.email.toLowerCase() ) throw new Error( 'invalid_response' );
+			|| result.email.toLowerCase() !== fields.email.toLowerCase() ) throw new Error();
 		return '';
 	}
 
 	function create( panel, actions ) {
 		const entry = takeEntry();
 		const path = entry.path || '/account/';
+		const target = '?returnTo=' + encodeURIComponent( path );
 		const intro = panel.querySelector( 'p' );
 		const methods = panel.querySelector( '.mc-reader__methods' );
 		const divider = panel.querySelector( '.mc-reader__or' );
@@ -82,9 +85,10 @@
 		function show( mode = entry.mode, address = '', problem = entry.error ) {
 			entry.mode = entry.error = undefined;
 			clear();
-			const registering = mode === 'register';
+			if ( mode === 'resume' ) return location.replace( '/reader-auth/start' + target );
+			const registering = mode === 'register', signingIn = mode === 'login';
 			const verifying = mode === 'verify';
-			panel.querySelector( 'h2' ).textContent = verifying ? 'Проверка почты' : mode === 'login' ? 'Вход' : 'Регистрация';
+			panel.querySelector( 'h2' ).textContent = verifying ? 'Проверка почты' : signingIn ? 'Вход' : 'Регистрация';
 			intro.textContent = verifying ? 'Введите шестизначный код из письма' : registering ? 'Создайте аккаунт по почте' : tagline;
 			methods.hidden = divider.hidden = registering || verifying;
 			divider.textContent = mode ? 'или по почте' : 'или';
@@ -94,9 +98,9 @@
 				const login = document.createElement( 'button' );
 				login.type = 'button';
 				login.className = 'mc-reader__login';
-				login.textContent = mode === 'login' ? 'Зарегистрироваться' : 'Войти';
-				login.addEventListener( 'click', () => show( mode === 'login' ? 'register' : 'login' ) );
-				actions.append( mode === 'login' ? 'Нет аккаунта?' : 'Уже есть аккаунт?', login );
+				login.textContent = signingIn ? 'Зарегистрироваться' : 'Войти';
+				login.onclick = () => show( signingIn ? 'register' : 'login' );
+				actions.append( signingIn ? 'Нет аккаунта?' : 'Уже есть аккаунт?', login );
 			}
 			if ( ! mode ) return;
 			form = panel.querySelector( 'template' ).content.firstElementChild.cloneNode( true );
@@ -112,7 +116,7 @@
 				password.type = hidden ? 'password' : 'text';
 				reveal.setAttribute( 'aria-label', hidden ? 'Показать пароль' : 'Скрыть пароль' );
 			}
-			reveal.addEventListener( 'click', () => mask( password.type !== 'password' ) );
+			reveal.onclick = () => mask( password.type !== 'password' );
 			password.minLength = registering ? 8 : 1;
 			password.autocomplete = registering ? 'new-password' : 'current-password';
 			if ( registering ) password.placeholder = 'Не менее 8 символов';
@@ -127,35 +131,37 @@
 				field( '[data-consent]' ).hidden = false;
 				submit.textContent = 'Подтвердить и войти';
 			}
-			field( '[data-methods]' ).hidden = mode === 'login';
-			field( '[data-methods]' ).addEventListener( 'click', () => {
-				show( null );
-				register.focus();
-			} );
+			const back = field( '[data-methods]' );
+			back.hidden = signingIn;
+			back.onclick = () => { show( null ); register.focus(); };
 			const existing = field( '[data-code-entry]' );
-			existing.addEventListener( 'click', () => show( 'verify' ) );
+			existing.onclick = () => show( 'verify' );
 			async function confirmCode() {
 				const current = form;
 				const label = submit.textContent;
-				const fields = { email: address || email.value.trim(), code: code.value, consent: 'reader-30d' };
+				const fields = { email: address || email.value.trim(), code: code.value };
 				submit.disabled = true;
 				submit.textContent = 'Проверяем…';
 				warn( '' );
 				try {
-					const response = await fetch( '/reader-auth/email?returnTo=' + encodeURIComponent( path ), {
+					const response = await fetch( '/reader-auth/email' + target, {
 						method: 'POST', headers: { 'X-Reader-Email': '1' }, redirect: 'error', signal: AbortSignal.timeout( 10000 ),
 					} );
-					if ( ! response.ok ) throw new Error();
 					const attempt = await response.json();
 					if ( form !== current ) return;
-					if ( ! /^[a-f0-9]{64}$/.test( attempt.intent ) ) throw new Error();
-					for ( const key of [ 'state', 'nonce', 'codeChallenge' ] ) {
-						if ( ! /^[A-Za-z0-9_-]{43}$/.test( attempt[ key ] ) ) throw new Error();
-						fields[ key ] = attempt[ key ];
+					const legacy = response.status === 404 && attempt.error === 'not_found';
+					if ( legacy ) {
+						fields.intent = Array.from( crypto.getRandomValues( new Uint8Array( 32 ) ), n => n.toString( 16 ).padStart( 2, '0' ) ).join( '' );
+					} else {
+						if ( ! response.ok || ! /^[a-f0-9]{64}$/.test( attempt.intent ) ) throw new Error();
+						fields.intent = attempt.intent;
+						fields.consent = 'reader-30d';
+						for ( const key of [ 'state', 'nonce', 'codeChallenge' ] ) {
+							if ( ! /^[A-Za-z0-9_-]{43}$/.test( attempt[ key ] ) ) throw new Error();
+							fields[ key ] = attempt[ key ];
+						}
 					}
-					fields.intent = attempt.intent;
-					sessionStorage.setItem( pendingKey, JSON.stringify( { id: fields.intent, path, expires: Date.now() + 300000 } ) );
-					// Use the original address even with autofill.
+					sessionStorage.setItem( pendingKey, JSON.stringify( { id: fields.intent, legacy, path, expires: Date.now() + 300000 } ) );
 					form.addEventListener( 'formdata', e => {
 						for ( const [ key, value ] of Object.entries( fields ) ) e.formData.set( key, value );
 					}, { once: true } );
@@ -186,7 +192,7 @@
 				try {
 					error = await requestCode( mode, fields, controller.signal );
 				} catch {
-					error = 'Не удалось получить ответ. Проверьте почту перед повторной попыткой.';
+					error = 'Нет ответа. Проверьте почту перед новой попыткой.';
 				} finally {
 					clearTimeout( timer );
 				}
@@ -210,7 +216,7 @@
 			if ( problem ) warn( problem );
 			( registering ? name : address ? code : email ).focus();
 		}
-		register.addEventListener( 'click', () => show( 'register' ) );
+		register.onclick = () => show( 'register' );
 		return { show, clear, active: () => Boolean( form ), discard: () => { entry.mode = entry.error = undefined; } };
 	}
 
