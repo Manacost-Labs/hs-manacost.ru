@@ -73,7 +73,7 @@ function patch_leaders(): void {
 	?>
 	<section id="patch-leaders" aria-labelledby="patch-leaders-title">
 		<h2 id="patch-leaders-title">Лучшие сборки по среднему месту</h2>
-		<p>Firestone · <?php echo esc_html( $date ?: 'дата неизвестна' ); ?> · за патч · одиночный режим · все рейтинги</p>
+		<p>Firestone · <?php echo esc_html( false !== $date ? $date : 'дата неизвестна' ); ?> · за патч · одиночный режим · все рейтинги</p>
 		<ol>
 			<?php foreach ( array_slice( $samples, 0, 3, true ) as $slug => list( $place, $games ) ) : ?>
 				<li>
