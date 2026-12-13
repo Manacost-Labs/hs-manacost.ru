@@ -490,7 +490,12 @@ check(str_contains($bar, '<span class="hs-bgg-opt__crown" aria-hidden="true"></s
 ob_start();
 HS_BG_Games_Page::preload();
 $mobile_preload = (string) ob_get_clean();
-check(str_contains($mobile_preload, 'media="(max-width: 767px)"') && str_contains($mobile_preload, '/masthead-820.webp"') && !str_contains($mobile_preload, '1640'), 'A cold mobile visit requests the small cover from the head');
+check(str_contains($mobile_preload, 'media="(max-width: 767px)"') && str_contains($mobile_preload, '/masthead-820.webp"'), 'A cold mobile visit requests the small cover from the head');
+check(str_contains($mobile_preload, 'media="(min-width: 768px)"') && str_contains($mobile_preload, 'masthead-1640.webp 1640w" imagesizes="900px"'), 'Desktop preload uses the same candidates as its picture');
+$other_hints = '<link rel="preload" data-rocket-preload as="image" href="other.jpg"><link data-rocket-preload as="style" href="game.css">';
+$old_hint = '<link rel="preload" data-rocket-preload as="image" href="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-games/assets/masthead-820.webp" imagesrcset="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-games/assets/masthead-1640.webp 1640w">';
+$wide_hint = '<link as="image" imagesrcset="/wp-content/mu-plugins/hs-bg-games/assets/masthead-1640.webp 1640w" data-rocket-preload rel="preload">';
+check(HS_BG_Games_Page::drop_band_hints($other_hints . $old_hint . $wide_hint . $mobile_preload) === $other_hints . $mobile_preload, 'Only stale or duplicate WP Rocket masthead hints are removed');
 $feed_page = HS_BG_Games_Render::page([$game], 1, 1, 1796480000, $pool, ['hero' => '', 'type' => '', 'rating' => 0], 3);
 check(str_contains($feed_page, '<picture><source media="(max-width: 767px)" srcset="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-games/assets/masthead-820.webp">'), 'Phones use only the lighter cover, including high density devices');
 check(str_contains($feed_page, 'masthead-1640.webp 1640w') && str_contains($feed_page, 'fetchpriority="high"'), 'Desktop keeps the large cover and both sizes remain high priority');

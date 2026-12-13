@@ -26,7 +26,8 @@ class ThemeBackgroundLookupTest(unittest.TestCase):
         function wp_cache_get($key, $group) { return $GLOBALS['cache'][$group][$key] ?? false; }
         function wp_cache_add($key, $id, $group, $ttl) {
             if ($ttl < 1 || $ttl > 3600) { throw new Exception('cache must expire'); }
-            $GLOBALS['cache'][$group][$key] = $id;
+            // The site's Redis drop-in returns non-serialized numbers as strings.
+            $GLOBALS['cache'][$group][$key] = is_int($id) ? (string) $id : $id;
         }
         function wp_get_attachment_url($id) {
             return $id === 72 && $GLOBALS['file'] ? 'https://hs-manacost.ru/wp-content/uploads/'.$GLOBALS['file'] : false;

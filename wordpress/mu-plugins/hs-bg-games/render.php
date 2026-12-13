@@ -188,9 +188,8 @@ final class HS_BG_Games_Render {
 	/** Battlegrounds art behind the heading band. */
 	private static function band_art(): string {
 		$art = HS_BG_Games_Page::asset( 'masthead-820.webp' );
-		$set = $art . ' 820w, ' . HS_BG_Games_Page::asset( 'masthead-1640.webp' ) . ' 1640w';
 		return '<picture><source media="(max-width: 767px)" srcset="' . esc_url( $art ) . '">'
-			. '<source media="(min-width: 768px)" srcset="' . esc_attr( $set ) . '" sizes="900px">'
+			. '<source media="(min-width: 768px)" srcset="' . esc_attr( HS_BG_Games_Page::band_set() ) . '" sizes="900px">'
 			. '<img class="hs-bgg-head__art" src="' . esc_url( $art ) . '" alt="" width="820" height="315" fetchpriority="high" decoding="async" data-no-lazy="1"></picture>';
 	}
 

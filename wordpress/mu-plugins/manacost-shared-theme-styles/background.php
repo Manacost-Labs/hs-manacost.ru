@@ -37,8 +37,10 @@ final class Manacost_Theme_Background {
 			return $prior;
 		}
 
-		$id = wp_cache_get( self::key( $url ), self::GROUP );
-		if ( ! is_int( $id ) || ( $id > 0 && wp_get_attachment_url( $id ) !== $url ) ) {
+		// Redis preserves integer types inside a serialized array, including a zero miss.
+		$cached = wp_cache_get( self::key( $url ), self::GROUP );
+		$id     = is_array( $cached ) ? ( $cached['id'] ?? null ) : null;
+		if ( ! is_int( $id ) || $id < 0 || ( $id > 0 && wp_get_attachment_url( $id ) !== $url ) ) {
 			return null;
 		}
 
@@ -69,9 +71,9 @@ final class Manacost_Theme_Background {
 		}
 
 		if ( is_numeric( $id ) && (int) $id > 0 ) {
-			wp_cache_add( self::key( $url ), (int) $id, self::GROUP, HOUR_IN_SECONDS );
+			wp_cache_add( self::key( $url ), array( 'id' => (int) $id ), self::GROUP, HOUR_IN_SECONDS );
 		} elseif ( null === $id && ! str_starts_with( $url, wp_get_upload_dir()['baseurl'] . '/' ) ) {
-			wp_cache_add( self::key( $url ), 0, self::GROUP, 30 );
+			wp_cache_add( self::key( $url ), array( 'id' => 0 ), self::GROUP, 30 );
 		}
 
 		return $id;
