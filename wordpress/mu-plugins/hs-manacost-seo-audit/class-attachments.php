@@ -79,37 +79,48 @@ final class HS_Manacost_SEO_Attachments {
 		}
 
 		$image = get_queried_object();
-		if ( ! $image instanceof WP_Post || 'attachment' !== $image->post_type || 'inherit' !== $image->post_status ) {
+		if ( ! $image instanceof WP_Post || 'attachment' !== $image->post_type
+			|| 'inherit' !== $image->post_status || '' !== $image->post_password ) {
 			return;
 		}
 
-		$file_url   = (string) wp_get_attachment_url( $image->ID );
 		$parent_url = '';
 		if ( $image->post_parent > 0 ) {
 			$parent = get_post( $image->post_parent );
-			if ( $parent instanceof WP_Post && 'publish' === $parent->post_status && '' === $parent->post_password
-				&& is_post_type_viewable( $parent->post_type ) ) {
+			if ( ! $parent instanceof WP_Post || 'publish' !== $parent->post_status || '' !== $parent->post_password ) {
+				HS_Manacost_SEO_Audit::not_found();
+				return;
+			}
+			if ( is_post_type_viewable( $parent->post_type ) ) {
 				$parent_url = (string) get_permalink( $parent );
 			}
 		}
 
-		$target = self::query_attachment_target( $file_url, $parent_url );
-		if ( '' === $target ) {
+		$file_url = (string) wp_get_attachment_url( $image->ID );
+		$target   = self::query_attachment_target( $file_url, $parent_url );
+		if ( '' !== $target && class_exists( 'Manacost_Domain_Mirror' ) ) {
+			$target = (string) Manacost_Domain_Mirror::mirror_url( $target );
+		}
+
+		$validated = '' !== $target ? (string) wp_validate_redirect( $target, '' ) : '';
+		if ( '' === $validated && '' !== $parent_url ) {
+			$fallback  = class_exists( 'Manacost_Domain_Mirror' ) ? (string) Manacost_Domain_Mirror::mirror_url( $parent_url ) : $parent_url;
+			$validated = (string) wp_validate_redirect( $fallback, '' );
+		}
+
+		if ( '' === $validated ) {
 			HS_Manacost_SEO_Audit::not_found();
 			return;
 		}
 
-		if ( class_exists( 'Manacost_Domain_Mirror' ) ) {
-			$target = Manacost_Domain_Mirror::mirror_url( $target );
-		}
-
-		if ( wp_safe_redirect( $target, 301, 'HS Manacost SEO' ) ) {
+		if ( wp_safe_redirect( $validated, 301, 'HS Manacost SEO' ) ) {
 			exit;
 		}
 	}
 
 	/**
 	 * Pure target selector for query-based ?attachment_id= URLs.
+	 * Rejects self-referencing attachment_id= URLs to prevent redirect loops.
 	 *
 	 * @param string $file_url   Direct media URL.
 	 * @param string $parent_url Public parent post permalink.
@@ -117,9 +128,13 @@ final class HS_Manacost_SEO_Attachments {
 	 */
 	public static function query_attachment_target( string $file_url, string $parent_url ): string {
 		$file_url = trim( $file_url );
-		if ( '' !== $file_url ) {
+		if ( '' !== $file_url && false === stripos( $file_url, 'attachment_id=' ) ) {
 			return $file_url;
 		}
-		return trim( $parent_url );
+		$parent_url = trim( $parent_url );
+		if ( '' !== $parent_url && false === stripos( $parent_url, 'attachment_id=' ) ) {
+			return $parent_url;
+		}
+		return '';
 	}
 }

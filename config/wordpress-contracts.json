@@ -1964,7 +1964,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-content-seo.php",
-        "line": 266
+        "line": 278
       },
       {
         "name": "_wp_attachment_image_alt",
@@ -2118,7 +2118,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-pagination.php",
-        "line": 46
+        "line": 67
       }
     ],
     "options": [
@@ -2407,21 +2407,21 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-content-seo.php",
-        "line": 48
+        "line": 60
       },
       {
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-decks-routes.php",
-        "line": 436
+        "line": 437
       },
       {
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-decks-routes.php",
-        "line": 453
+        "line": 454
       },
       {
         "name": "blog_public",
@@ -3093,7 +3093,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-decks-routes.php",
-        "line": 733
+        "line": 734
       },
       {
         "name": "hs_decks_per_page",
@@ -3793,7 +3793,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-pagination.php",
-        "line": 51
+        "line": 72
       },
       {
         "name": "posts_per_page",

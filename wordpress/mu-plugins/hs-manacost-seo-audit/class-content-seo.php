@@ -45,14 +45,26 @@ final class HS_Manacost_SEO_Content {
 	 * Preserves stricter staging/direct/mirror policies without overriding them.
 	 */
 	public static function send_feed_robots_header(): void {
-		if ( ! is_feed() || headers_sent() || '0' === (string) get_option( 'blog_public', '1' ) ) {
-			return;
-		}
-		if ( class_exists( 'Manacost_Domain_Mirror' )
-			&& ( Manacost_Domain_Mirror::is_mirror_request() || Manacost_Domain_Mirror::is_direct_request() ) ) {
+		if ( ! is_feed() || headers_sent() || ! self::should_send_feed_robots_header() ) {
 			return;
 		}
 		header( 'X-Robots-Tag: noindex, follow', true );
+	}
+
+	/**
+	 * Determines whether the current primary site feed should emit X-Robots-Tag: noindex, follow.
+	 *
+	 * @return bool
+	 */
+	public static function should_send_feed_robots_header(): bool {
+		if ( '0' === (string) get_option( 'blog_public', '1' ) ) {
+			return false;
+		}
+		if ( class_exists( 'Manacost_Domain_Mirror' )
+			&& ( Manacost_Domain_Mirror::is_mirror() || Manacost_Domain_Mirror::is_direct_host() ) ) {
+			return false;
+		}
+		return true;
 	}
 
 	/**

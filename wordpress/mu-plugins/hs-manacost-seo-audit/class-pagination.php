@@ -22,14 +22,8 @@ final class HS_Manacost_SEO_Pagination {
 			return;
 		}
 
-		$post = get_queried_object();
-		if ( ! $post instanceof WP_Post || 'page' !== $post->post_type
-			|| 'publish' !== $post->post_status || '' !== $post->post_password ) {
-			return;
-		}
-
-		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
-		if ( ! in_array( $method, array( 'get', 'head' ), true ) ) {
+		$post = self::queried_public_page();
+		if ( ! $post instanceof WP_Post ) {
 			return;
 		}
 
@@ -37,6 +31,33 @@ final class HS_Manacost_SEO_Pagination {
 			self::redirect_unpaginated_static_page( $post );
 			return;
 		}
+
+		self::resolve_latest_loop_page( $post, $page );
+	}
+
+	/**
+	 * Returns the queried public page on GET/HEAD requests, or null.
+	 *
+	 * @return WP_Post|null
+	 */
+	private static function queried_public_page(): ?WP_Post {
+		$post = get_queried_object();
+		if ( ! $post instanceof WP_Post || 'page' !== $post->post_type
+			|| 'publish' !== $post->post_status || '' !== $post->post_password ) {
+			return null;
+		}
+
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
+		return in_array( $method, array( 'get', 'head' ), true ) ? $post : null;
+	}
+
+	/**
+	 * Resolves canonicals and 404 boundaries on the two reviewed latest-post loops.
+	 *
+	 * @param WP_Post $post Queried page.
+	 * @param int     $page Current page number (>= 2).
+	 */
+	private static function resolve_latest_loop_page( WP_Post $post, int $page ): void {
 		$path = self::PATHS[ $post->ID ] . 'page/' . $page . '/';
 		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compare against exact known paths only.
 		if ( ! is_string( $uri ) || explode( '?', $uri, 2 )[0] !== $path ) {
@@ -92,6 +113,9 @@ final class HS_Manacost_SEO_Pagination {
 		if ( is_front_page() || is_page_template( 'page-pagebuilder-latest.php' ) ) {
 			return;
 		}
+		if ( class_exists( 'HS_Site_Feed' ) && HS_Site_Feed::is_feed_page() ) {
+			return;
+		}
 		if ( ! self::should_redirect_static_paged( (string) $post->post_content ) ) {
 			return;
 		}
@@ -100,7 +124,7 @@ final class HS_Manacost_SEO_Pagination {
 			return;
 		}
 		if ( class_exists( 'Manacost_Domain_Mirror' ) ) {
-			$url = Manacost_Domain_Mirror::mirror_url( $url );
+			$url = (string) Manacost_Domain_Mirror::mirror_url( $url );
 		}
 		if ( wp_safe_redirect( $url, 301, 'HS Manacost SEO' ) ) {
 			exit;
@@ -117,6 +141,6 @@ final class HS_Manacost_SEO_Pagination {
 		if ( false !== strpos( $content, '<!--nextpage-->' ) ) {
 			return false;
 		}
-		return 1 !== preg_match( '/\[(?:hs_decks_feed|manacost_arena_feed|hs_site_feed|td_block_[a-z0-9_]+)\b/i', $content );
+		return 1 !== preg_match( '/\[(?:hs_decks|manacost_arena_decks|hs_arena_decks|td_block_[a-z0-9_]+)\b/i', $content );
 	}
 }

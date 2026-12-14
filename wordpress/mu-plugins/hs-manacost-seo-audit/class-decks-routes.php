@@ -284,9 +284,10 @@ final class HS_Manacost_SEO_Decks_Routes {
 		}
 
 		$mode_targets = array(
-			'standart' => '/hearthstone-top-decks/',
-			'volnyj'   => '/hearthstone-top-decks/?hs_mode=volnyj',
-			'tavern'   => '/hearthstone-top-decks/?hs_mode=tavern',
+			'standart'      => '/hearthstone-top-decks/',
+			'volnyj'        => '/hearthstone-top-decks/?hs_mode=volnyj',
+			'tavern'        => '/hearthstone-top-decks/?hs_mode=tavern',
+			'klassicheskij' => '/hearthstone-top-decks/',
 		);
 
 		if ( 'deck_mode' === $parts[0] && isset( $parts[1], $mode_targets[ $parts[1] ] )

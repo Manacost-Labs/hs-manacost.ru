@@ -77,37 +77,6 @@ final class HS_Seo_Holes_Hardening_20261214 {
 	}
 
 	/**
-	 * Pure transform updating deck_mode taxonomy and home description inside indexpilot_settings.
-	 *
-	 * @param array<string, mixed>|null $settings Existing indexpilot_settings option or null.
-	 * @return array<string, mixed>|null
-	 */
-	public static function transform_settings( ?array $settings ): ?array {
-		if ( null === $settings ) {
-			return null;
-		}
-		$next = $settings;
-		if ( ! is_array( $next['taxonomies'] ?? null ) ) {
-			$next['taxonomies'] = array();
-		}
-		if ( ! is_array( $next['taxonomies']['deck_mode'] ?? null ) ) {
-			$next['taxonomies']['deck_mode'] = array();
-		}
-		$next['taxonomies']['deck_mode']['noindex'] = true;
-		$next['taxonomies']['deck_mode']['sitemap'] = false;
-
-		if ( ! is_array( $next['special'] ?? null ) ) {
-			$next['special'] = array();
-		}
-		if ( ! is_array( $next['special']['home'] ?? null ) ) {
-			$next['special']['home'] = array();
-		}
-		$next['special']['home']['description'] = self::HOME_DESCRIPTION;
-
-		return $next;
-	}
-
-	/**
 	 * Captures current state of all owned posts, meta keys, and IndexPilot setting slices.
 	 *
 	 * @return array<string, mixed>
@@ -173,9 +142,9 @@ final class HS_Seo_Holes_Hardening_20261214 {
 			$target['noindex'][ $post_id ] = '1';
 		}
 		if ( is_array( $target['settings'] ) ) {
-			$dm = is_array( $target['settings']['deck_mode'] ?? null ) ? $target['settings']['deck_mode'] : array();
-			$dm['noindex'] = true;
-			$dm['sitemap'] = false;
+			$dm                                     = is_array( $target['settings']['deck_mode'] ?? null ) ? $target['settings']['deck_mode'] : array();
+			$dm['noindex']                          = true;
+			$dm['sitemap']                          = false;
 			$target['settings']['deck_mode']        = $dm;
 			$target['settings']['home_description'] = self::HOME_DESCRIPTION;
 		}
@@ -287,13 +256,14 @@ final class HS_Seo_Holes_Hardening_20261214 {
 					}
 					$raw['special']['home']['description'] = (string) $target['settings']['home_description'];
 					update_option( 'indexpilot_settings', $raw );
-					if ( function_exists( 'wp_generate_uuid4' ) && false !== get_option( 'indexpilot_sitemap_generation', false ) ) {
-						update_option( 'indexpilot_sitemap_generation', wp_generate_uuid4() );
-					}
 					wp_cache_delete( 'indexpilot_settings', 'options' );
-					wp_cache_delete( 'indexpilot_sitemap_generation', 'options' );
-					wp_cache_delete( 'alloptions', 'options' );
 				}
+			}
+
+			if ( $current !== $target ) {
+				delete_option( 'indexpilot_sitemap_generation' );
+				wp_cache_delete( 'indexpilot_sitemap_generation', 'options' );
+				wp_cache_delete( 'alloptions', 'options' );
 			}
 		} finally {
 			if ( $kses_removed && function_exists( 'kses_init_filters' ) ) {

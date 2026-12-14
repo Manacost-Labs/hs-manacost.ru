@@ -219,13 +219,29 @@ check(HS_Manacost_SEO_Decks_Routes::legacy_redirect_target('/deck_mode/tavern/pa
 check(HS_Manacost_SEO_Decks_Routes::legacy_redirect_target('/deck_class/voin/page/4/') === '/hearthstone-top-decks/voin/', '/deck_class/voin/page/4/ redirects to /hearthstone-top-decks/voin/');
 
 check(HS_Manacost_SEO_Attachments::query_attachment_target('https://hs-manacost.ru/wp-content/uploads/a.jpg', 'https://hs-manacost.ru/post/') === 'https://hs-manacost.ru/wp-content/uploads/a.jpg', 'Attachment prefers direct file URL');
+check(HS_Manacost_SEO_Attachments::query_attachment_target('https://hs-manacost.ru/?attachment_id=147744', 'https://hs-manacost.ru/post/') === 'https://hs-manacost.ru/post/', 'Attachment rejects self-loop attachment_id= file URL and falls back to parent');
 check(HS_Manacost_SEO_Attachments::query_attachment_target('', 'https://hs-manacost.ru/post/') === 'https://hs-manacost.ru/post/', 'Attachment falls back to parent permalink');
 check(HS_Manacost_SEO_Attachments::query_attachment_target('', '') === '', 'Orphan attachment with no file returns empty target for 404');
 
 check(HS_Manacost_SEO_Pagination::should_redirect_static_paged('<p>О проекте Манакост</p>') === true, 'Plain static page redirects /page/N/');
 check(HS_Manacost_SEO_Pagination::should_redirect_static_paged('<p>Part 1</p><!--nextpage--><p>Part 2</p>') === false, 'Nextpage page keeps pagination');
-check(HS_Manacost_SEO_Pagination::should_redirect_static_paged('[hs_decks_feed]') === false, 'Deck feed page keeps pagination');
+check(HS_Manacost_SEO_Pagination::should_redirect_static_paged('[hs_decks]') === false, 'Deck feed shortcode keeps pagination');
+check(HS_Manacost_SEO_Pagination::should_redirect_static_paged('[manacost_arena_decks]') === false, 'Arena feed shortcode keeps pagination');
+check(HS_Manacost_SEO_Pagination::should_redirect_static_paged('[hs_arena_decks]') === false, 'Legacy arena feed shortcode keeps pagination');
 check(HS_Manacost_SEO_Pagination::should_redirect_static_paged('[td_block_11 limit="10"]') === false, 'tagDiv block page keeps pagination');
+
+// Feed robots header isolation across primary, mirror, direct and staging.
+$GLOBALS['options']['blog_public'] = '1';
+$_SERVER['HTTP_HOST'] = 'hs-manacost.ru';
+check(HS_Manacost_SEO_Content::should_send_feed_robots_header() === true, 'Primary feed emits X-Robots-Tag noindex, follow');
+$_SERVER['HTTP_HOST'] = 'hs-manacost.com';
+check(HS_Manacost_SEO_Content::should_send_feed_robots_header() === false, 'Mirror feed defers to mirror robots header');
+$_SERVER['HTTP_HOST'] = 'direct.hs-manacost.ru';
+check(HS_Manacost_SEO_Content::should_send_feed_robots_header() === false, 'Direct feed defers to direct nofollow header');
+$_SERVER['HTTP_HOST'] = 'hs-manacost.ru';
+$GLOBALS['options']['blog_public'] = '0';
+check(HS_Manacost_SEO_Content::should_send_feed_robots_header() === false, 'Staging blog_public=0 feed defers to staging header');
+$GLOBALS['options']['blog_public'] = '1';
 
 require $root . '/ops/seo/seo-holes-hardening-20261214.php';
 $hard_before = [
