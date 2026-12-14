@@ -32,6 +32,8 @@ $slug = $term && !is_wp_error($term) ? $term->slug : '';
                         <div class="hs-archetype-template__inner">
                             <?php
                             if ($slug !== '') {
+                                // Link to the statistics page of the same archetype (hs-archetypes MU plugin).
+                                do_action('hs_deck_archetype_before_list', $term);
                                 echo do_shortcode('[hs_deck_archetype slug="' . esc_attr($slug) . '"]');
                             } else {
                                 echo '<p class="no-decks">Архетип не найден.</p>';

@@ -235,7 +235,9 @@ final class HS_Manacost_SEO_Decks_Routes {
 	public static function legacy_redirect_target( string $path, array $query = array() ): string {
 		$trimmed = trim( strtolower( $path ), '/' );
 
-		if ( isset( self::EXACT_REDIRECTS[ $trimmed ] ) ) {
+		// The archetype statistics section (hs-archetypes) owns /archetypes/ while it is switched on.
+		$owned = 'archetypes' === $trimmed && class_exists( 'HS_Archetypes_Page' ) && ! HS_Archetypes_Page::disabled();
+		if ( isset( self::EXACT_REDIRECTS[ $trimmed ] ) && ! $owned ) {
 			return self::EXACT_REDIRECTS[ $trimmed ];
 		}
 

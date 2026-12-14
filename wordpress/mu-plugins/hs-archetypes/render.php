@@ -1,0 +1,200 @@
+<?php
+/**
+ * Archetypes: page markup of the lists; archetype pages come from HS_Archetypes_Render_Detail.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Every value is escaped while the markup is built. Filters are links, tables are real tables: the pages
+ * work without the script, which only sorts tables in place and copies deck codes. A section without data
+ * is not printed at all.
+ */
+final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
+
+	// --- Lists ----------------------------------------------------------------------
+
+	/**
+	 * A format list with filters, class strip and table.
+	 *
+	 * @param string                                                           $format    Public format value.
+	 * @param array{rank: string, period: string, class: string, sort: string} $selection Filters.
+	 */
+	public static function listing( string $format, array $selection ): string {
+		$meta     = HS_Archetypes_Data::format_meta( $format );
+		$all_rows = HS_Archetypes_Data::rows( $format, $selection['rank'], $selection['period'] );
+		$slice    = HS_Archetypes_Data::slice( $format, $selection['rank'], $selection['period'] );
+		$fetched  = null !== $slice ? (int) $slice['fetched'] : $meta['fetched'];
+		$facts    = array( HS_Archetypes_Data::RANKS[ $selection['rank'] ][1] . ', ' . mb_strtolower( HS_Archetypes_Data::PERIODS[ $selection['period'] ][1] ) );
+		if ( array() !== $all_rows ) {
+			$facts[] = count( $all_rows ) . ' ' . self::plural( count( $all_rows ), 'архетип', 'архетипа', 'архетипов' );
+		}
+		if ( '' !== $meta['patch'] ) {
+			$facts[] = 'патч ' . self::patch( $meta['patch'] );
+		}
+		if ( $fetched > 0 ) {
+			$facts[] = 'обновлено ' . self::date( $fetched );
+		}
+		$title = 'wild' === $format ? 'Архетипы Вольного формата' : 'Архетипы Hearthstone';
+		$desc  = 'wild' === $format ? 'Вольный формат: винрейт и популярность по рангам и периодам' : 'Стандарт: винрейт и популярность по рангам и периодам';
+		$head  = self::masthead( $title, HS_Archetypes_Seo::trail( $format ), self::list_art( $format ), '', $desc, $facts );
+
+		$html = self::format_switch( $format, $selection ) . self::switcher( $format, $selection );
+		if ( array() === HS_Archetypes_Data::items( $format ) ) {
+			return $head . self::frame( $html . '<p class="hs-arch-note">Статистика архетипов загружается. Загляните через несколько минут.</p>' . self::list_links( $format ) );
+		}
+		if ( array() === $all_rows ) {
+			$html .= '<p class="hs-arch-note">Для этой выборки статистики пока нет. <a href="' . esc_url( HS_Archetypes_Page::list_url( $format ) ) . '">Показать все ранги за текущий патч</a></p>';
+			return $head . self::frame( $html . self::list_links( $format ) );
+		}
+		$html .= self::class_strip( $format, $selection, $all_rows );
+		$rows  = '' === $selection['class'] ? $all_rows : array_values( array_filter( $all_rows, static fn( array $row ): bool => $row['class'] === $selection['class'] ) );
+		if ( array() === $rows ) {
+			$html .= '<p class="hs-arch-note">У этого класса нет архетипов в выборке. <a href="' . esc_url( HS_Archetypes_Page::list_url( $format, array_merge( $selection, array( 'class' => '' ) ) ) ) . '">Показать все классы</a></p>';
+		} else {
+			$html .= self::table( $format, $selection, HS_Archetypes_Data::sort( $rows, $selection['sort'] ) );
+		}
+		if ( $fetched > 0 && time() - $fetched > self::OUTDATED ) {
+			$html .= '<p class="hs-arch-note">Статистика давно не обновлялась: данные от ' . esc_html( self::date( $fetched ) ) . '.</p>';
+		}
+		return $head . self::frame( $html . self::list_links( $format ) );
+	}
+
+	/**
+	 * Links to the two formats.
+	 *
+	 * @param string                                                           $format    Current format.
+	 * @param array{rank: string, period: string, class: string, sort: string} $selection Filters kept across formats.
+	 */
+	private static function format_switch( string $format, array $selection ): string {
+		$html = '<nav class="hs-arch-formats" aria-label="Формат"><ul>';
+		foreach ( HS_Archetypes_Data::FORMATS as $value => $option ) {
+			$html .= $value === $format
+				? '<li><span aria-current="page">' . esc_html( $option[1] ) . '</span></li>'
+				: '<li><a href="' . esc_url( HS_Archetypes_Page::list_url( $value, array_merge( $selection, array( 'class' => '' ) ) ) ) . '">' . esc_html( $option[1] ) . '</a></li>';
+		}
+		return $html . '</ul></nav>';
+	}
+
+	/**
+	 * Rank and period links; options without data are left out.
+	 *
+	 * @param string                                                           $format    Public format value.
+	 * @param array{rank: string, period: string, class: string, sort: string} $selection Filters.
+	 */
+	private static function switcher( string $format, array $selection ): string {
+		$groups = array(
+			'rank'   => array( 'Ранг', HS_Archetypes_Data::RANKS ),
+			'period' => array( 'Период', HS_Archetypes_Data::PERIODS ),
+		);
+		$html   = '<nav class="hs-arch-switch" aria-label="Выборка статистики">';
+		foreach ( $groups as $name => $group ) {
+			$items = '';
+			foreach ( $group[1] as $value => $option ) {
+				$rank   = 'rank' === $name ? (string) $value : $selection['rank'];
+				$period = 'period' === $name ? (string) $value : $selection['period'];
+				$label  = esc_html( $option[1] );
+				if ( $value === $selection[ $name ] ) {
+					$items .= '<li><span aria-current="true">' . $label . '</span></li>';
+					continue;
+				}
+				if ( array() === HS_Archetypes_Data::rows( $format, $rank, $period ) ) {
+					continue;
+				}
+				$items .= '<li><a href="' . esc_url( HS_Archetypes_Page::list_url( $format, array_merge( $selection, compact( 'rank', 'period' ) ) ) ) . '" rel="nofollow">' . $label . '</a></li>';
+			}
+			$html .= '<div class="hs-arch-switch__group"><span class="hs-arch-switch__label">' . esc_html( $group[0] ) . '</span><ul>' . $items . '</ul></div>';
+		}
+		return $html . '</nav>';
+	}
+
+	/**
+	 * Class filter with each class's share of games in the slice.
+	 *
+	 * @param string                                                           $format    Public format value.
+	 * @param array{rank: string, period: string, class: string, sort: string} $selection Filters.
+	 * @param list<array<string, mixed>>                                       $rows      Rows of the slice.
+	 */
+	private static function class_strip( string $format, array $selection, array $rows ): string {
+		$totals = HS_Archetypes_Data::class_totals( $rows );
+		if ( array() === $totals ) {
+			return '';
+		}
+		$html  = '<nav class="hs-arch-classes" aria-label="Класс"><ul>';
+		$all   = '' === $selection['class'];
+		$html .= '<li><a href="' . esc_url( HS_Archetypes_Page::list_url( $format, array_merge( $selection, array( 'class' => '' ) ) ) ) . '"' . ( $all ? ' aria-current="true"' : '' ) . '>'
+			. '<span class="hs-arch-classes__name">Все классы</span><span class="hs-arch-classes__share">100%</span></a></li>';
+		foreach ( $totals as $class => $total ) {
+			$current = $class === $selection['class'];
+			$html   .= '<li><a href="' . esc_url( HS_Archetypes_Page::list_url( $format, array_merge( $selection, array( 'class' => $class ) ) ) ) . '" rel="nofollow"' . ( $current ? ' aria-current="true"' : '' ) . '>'
+				. self::crest( $class, 32 )
+				. '<span class="hs-arch-classes__name">' . esc_html( HS_Archetypes_Data::CLASSES[ $class ] ) . '</span>'
+				. '<span class="hs-arch-classes__share">' . esc_html( self::pct( $total['share'] ) ) . '<span class="screen-reader-text"> игр</span></span></a></li>';
+		}
+		return $html . '</ul></nav>';
+	}
+
+	/**
+	 * The archetype table: links in the header sort on the server, the script sorts in place.
+	 *
+	 * @param string                                                           $format    Public format value.
+	 * @param array{rank: string, period: string, class: string, sort: string} $selection Filters.
+	 * @param list<array<string, mixed>>                                       $rows      Sorted rows.
+	 */
+	private static function table( string $format, array $selection, array $rows ): string {
+		$shares  = array_map( static fn( array $row ): float => (float) ( $row['pop'] ?? 0 ), $rows );
+		$max     = max( 0.0, ...$shares );
+		$columns = array(
+			array( 'name', 'Архетип', 'text' ),
+			array( 'winrate', 'Винрейт', 'num' ),
+			array( 'popularity', 'Популярность', 'num' ),
+			array( 'games', 'Игры', 'num' ),
+			array( '', 'Ходы', 'num' ),
+			array( '', 'Длительность', 'num' ),
+		);
+		$caption = 'Архетипы ' . ( 'wild' === $format ? 'Вольного формата' : 'Стандарта' ) . ': ' . mb_strtolower( HS_Archetypes_Data::RANKS[ $selection['rank'] ][1] ) . ', ' . mb_strtolower( HS_Archetypes_Data::PERIODS[ $selection['period'] ][1] )
+			. ( '' !== $selection['class'] ? ', ' . mb_strtolower( HS_Archetypes_Data::CLASSES[ $selection['class'] ] ) : '' );
+		$html    = '<div class="hs-arch-scroll" tabindex="0" role="region" aria-label="' . esc_attr( $caption ) . '"><table class="hs-arch-table" data-hs-arch-sortable><caption class="screen-reader-text">' . esc_html( $caption ) . '</caption><thead><tr><th scope="col" class="hs-arch-table__n">#</th>';
+		foreach ( $columns as list( $key, $label, $type ) ) {
+			$sorted = $key === $selection['sort'];
+			$aria   = $sorted ? ' aria-sort="' . ( 'name' === $key ? 'ascending' : 'descending' ) . '"' : '';
+			$cell   = '' === $key
+				? esc_html( $label )
+				: '<a href="' . esc_url( HS_Archetypes_Page::list_url( $format, array_merge( $selection, array( 'sort' => $key ) ) ) ) . '" rel="nofollow" data-hs-arch-sort="' . esc_attr( $type ) . '">' . esc_html( $label ) . '</a>';
+			$html  .= '<th scope="col" class="hs-arch-table__' . esc_attr( $type ) . '"' . $aria . '>' . $cell . '</th>';
+		}
+		$html .= '</tr></thead><tbody>';
+		foreach ( $rows as $index => $row ) {
+			$share = $max > 0 && null !== $row['pop'] ? max( 2, (int) round( 100 * $row['pop'] / $max ) ) : 0;
+			$html .= '<tr><td class="hs-arch-table__n">' . ( $index + 1 ) . '</td>'
+				. '<th scope="row" class="hs-arch-table__text" data-value="' . esc_attr( mb_strtolower( (string) $row['name'] ) ) . '"><a class="hs-arch-name" href="' . esc_url( HS_Archetypes_Page::detail_url( $format, (string) $row['slug'] ) ) . '">'
+				. self::crest( (string) $row['class'], 28 ) . '<span>' . esc_html( (string) $row['name'] ) . '</span></a></th>'
+				. '<td class="hs-arch-table__num ' . self::tone( $row['wr'] ) . '" data-value="' . esc_attr( (string) ( $row['wr'] ?? -1 ) ) . '">' . esc_html( self::pct( $row['wr'] ) ) . '</td>'
+				. '<td class="hs-arch-table__num" data-value="' . esc_attr( (string) ( $row['pop'] ?? -1 ) ) . '"><span class="hs-arch-pop">' . esc_html( self::pct( $row['pop'] ) ) . '<span class="hs-arch-pop__bar" style="width:' . $share . '%" aria-hidden="true"></span></span></td>'
+				. '<td class="hs-arch-table__num" data-value="' . (int) $row['games'] . '">' . esc_html( self::number( (int) $row['games'] ) ) . '</td>'
+				. '<td class="hs-arch-table__num">' . esc_html( self::decimal( $row['turns'] ?? null ) ) . '</td>'
+				. '<td class="hs-arch-table__num">' . esc_html( null === ( $row['mins'] ?? null ) ? '—' : self::decimal( $row['mins'] ) . ' мин' ) . '</td></tr>';
+		}
+		return $html . '</tbody></table></div>';
+	}
+
+	/**
+	 * Related sections under a list.
+	 *
+	 * @param string $format Public format value.
+	 */
+	private static function list_links( string $format ): string {
+		$links = array(
+			array( 'wild' === $format ? HS_Archetypes_Page::list_path( 'standard' ) : HS_Archetypes_Page::list_path( 'wild' ), 'wild' === $format ? 'Архетипы Стандарта' : 'Архетипы Вольного формата' ),
+			array( '/hearthstone-top-decks/', 'Лента колод' ),
+			array( '/category/meta-game/', 'Мета-отчёт недели' ),
+			array( '/vs-radar/', 'VS Радар' ),
+		);
+		if ( ! class_exists( 'HS_Assemble_Page' ) || ! HS_Assemble_Page::disabled() ) {
+			$links[] = array( '/standard/assemble/', 'Сборка колоды' );
+		}
+		return self::links( 'Ещё по колодам', $links );
+	}
+}

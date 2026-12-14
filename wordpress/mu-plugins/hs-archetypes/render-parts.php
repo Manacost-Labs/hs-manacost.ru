@@ -1,0 +1,304 @@
+<?php
+/**
+ * Archetypes: shared markup pieces (masthead, frame, crests, links) and number formatting.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Base of HS_Archetypes_Render. Every value is escaped while the markup is built.
+ */
+abstract class HS_Archetypes_Render_Parts {
+
+	/** Banner art of the lists in the category masthead set. */
+	protected const LIST_ART = array(
+		'standard' => 'brann',
+		'wild'     => 'elise',
+	);
+
+	/** Data older than this is flagged. */
+	protected const OUTDATED = 3 * DAY_IN_SECONDS;
+
+	/** Rows of the class matchup and the mulligan «keep» lists. */
+	protected const KEEP_CARDS = 6;
+
+	// --- Shared pieces ----------------------------------------------------------------
+
+	/**
+	 * Category masthead: art, breadcrumbs, title with an optional class crest, description and facts.
+	 *
+	 * @param string                            $title Page title.
+	 * @param list<array{0: string, 1: string}> $trail Breadcrumbs.
+	 * @param array<string, mixed>              $art   Art of HS_Category_Archive::art().
+	 * @param string                            $class_key Class key for the crest, or ''.
+	 * @param string                            $desc  Description.
+	 * @param string[]                          $facts Facts.
+	 */
+	protected static function masthead( string $title, array $trail, array $art, string $class_key, string $desc, array $facts ): string {
+		$crumbs = array();
+		foreach ( $trail as $index => list( $name, $url ) ) {
+			$crumbs[] = array_key_last( $trail ) === $index
+				? '<span aria-current="page">' . esc_html( $name ) . '</span>'
+				: '<a href="' . esc_url( $url ) . '">' . esc_html( $name ) . '</a>';
+		}
+		$html = '<div class="hs-cat td-container-wrap hs-arch-head"><section class="hs-cat-head hs-cat-head--' . esc_attr( (string) $art['kind'] ) . '">';
+		if ( '' !== (string) $art['src'] ) {
+			$html .= '<img class="hs-cat-head__art" src="' . esc_url( (string) $art['src'] ) . '"'
+				. ( '' !== (string) $art['srcset'] ? ' srcset="' . esc_attr( (string) $art['srcset'] ) . '" sizes="' . esc_attr( (string) $art['sizes'] ) . '"' : '' )
+				. ' width="' . (int) $art['width'] . '" height="' . (int) $art['height'] . '" alt="" loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1">';
+		}
+		$html .= '<div class="td-container hs-cat-head__in"><div class="hs-cat-head__text"><nav class="hs-cat-head__crumbs" aria-label="Вы здесь">' . implode( '<span class="hs-cat-head__sep" aria-hidden="true">›</span>', $crumbs ) . '</nav>'
+			. '<div class="hs-cat-head__titlerow">' . ( '' !== $class_key ? '<img class="hs-cat-head__crest" src="' . esc_url( self::crest_url( $class_key ) ) . '" width="56" height="56" alt="" data-no-lazy="1">' : '' )
+			. '<h1 class="hs-cat-head__title">' . esc_html( $title ) . '</h1></div>'
+			. '<p class="hs-cat-head__desc">' . esc_html( $desc ) . '</p><ul class="hs-cat-head__stats">';
+		foreach ( $facts as $fact ) {
+			$html .= '<li>' . esc_html( $fact ) . '</li>';
+		}
+		return $html . '</ul></div></div></section></div>';
+	}
+
+	/**
+	 * Newspaper content frame around the page body.
+	 *
+	 * @param string $body Markup.
+	 * @param string $kind list or detail.
+	 */
+	protected static function frame( string $body, string $kind = 'list' ): string {
+		return '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
+			. '<main id="hs-archetypes" class="hs-arch hs-arch--' . esc_attr( $kind ) . '">' . $body . '</main></div></div></div></div>';
+	}
+
+	/**
+	 * Titled list of internal links.
+	 *
+	 * @param string                            $title Section title.
+	 * @param list<array{0: string, 1: string}> $links Paths and labels.
+	 */
+	protected static function links( string $title, array $links ): string {
+		$id   = 'hs-arch-links-' . substr( md5( $title ), 0, 6 );
+		$html = '<section class="hs-arch-section hs-arch-links" aria-labelledby="' . esc_attr( $id ) . '"><h2 class="hs-arch-h2" id="' . esc_attr( $id ) . '">' . esc_html( $title ) . '</h2><ul>';
+		foreach ( $links as list( $path, $label ) ) {
+			$html .= '<li><a href="' . esc_url( home_url( $path ) ) . '">' . esc_html( $label ) . '</a></li>';
+		}
+		return $html . '</ul></section>';
+	}
+
+	/**
+	 * Banner of a list.
+	 *
+	 * @param string $format Public format value.
+	 * @return array<string, mixed>
+	 */
+	protected static function list_art( string $format ): array {
+		$key = self::LIST_ART[ $format ];
+		if ( class_exists( 'HS_Category_Archive' ) ) {
+			return HS_Category_Archive::art( $key, self::category_base() );
+		}
+		return self::no_art();
+	}
+
+	/**
+	 * Class art of an archetype page; the list banner when the class is unknown.
+	 *
+	 * @param string $class_key  Class key.
+	 * @param string $format Public format value.
+	 * @return array<string, mixed>
+	 */
+	protected static function class_art( string $class_key, string $format ): array {
+		if ( '' !== $class_key && class_exists( 'HS_Category_Archive' ) ) {
+			return HS_Category_Archive::art( 'class-' . $class_key, self::category_base() );
+		}
+		return self::list_art( $format );
+	}
+
+	/**
+	 * Masthead without art.
+	 *
+	 * @return array<string, mixed>
+	 */
+	protected static function no_art(): array {
+		return array(
+			'kind'   => 'wide',
+			'src'    => '',
+			'srcset' => '',
+			'sizes'  => '',
+			'width'  => 0,
+			'height' => 0,
+		);
+	}
+
+	/** URL of the category archive plugin folder, which holds the shared art and class crests. */
+	public static function category_base(): string {
+		return plugin_dir_url( dirname( __DIR__ ) . '/hs-manacost-category-archive/archive.php' );
+	}
+
+	/**
+	 * Class crest URL.
+	 *
+	 * @param string $class_key Class key.
+	 */
+	public static function crest_url( string $class_key ): string {
+		return self::category_base() . 'crests/' . $class_key . '.webp';
+	}
+
+	/**
+	 * Class crest image, decorative (the class name is next to it).
+	 *
+	 * @param string $class_key Class key or ''.
+	 * @param int    $size  Display size.
+	 */
+	protected static function crest( string $class_key, int $size ): string {
+		if ( '' === $class_key ) {
+			return '<span class="hs-arch-crest hs-arch-crest--none" style="width:' . $size . 'px;height:' . $size . 'px" aria-hidden="true"></span>';
+		}
+		return '<img class="hs-arch-crest" src="' . esc_url( self::crest_url( $class_key ) ) . '" width="' . $size . '" height="' . $size . '" alt="" loading="lazy" decoding="async">';
+	}
+
+	/**
+	 * Sample label of the mulligan and matchup statistics: «Легенда · 7 дней · 13 декабря, 02:20».
+	 *
+	 * @param array<string, mixed>|null $analysis Stored analysis.
+	 */
+	protected static function sample_note( ?array $analysis ): string {
+		$parts = array_filter(
+			array(
+				array(
+					'legend' => 'Легенда',
+					'all'    => 'Все ранги',
+				)[ $analysis['rank'] ?? '' ] ?? '',
+				array(
+					'past_week' => '7 дней',
+					'past_day'  => 'Сутки',
+				)[ $analysis['period'] ?? '' ] ?? '',
+				(int) ( $analysis['updated'] ?? 0 ) > 0 ? self::date( (int) $analysis['updated'] ) : '',
+			)
+		);
+		return array() === $parts ? '' : '<p class="hs-arch-sample">' . esc_html( implode( ' · ', $parts ) ) . '</p>';
+	}
+
+	/**
+	 * Table cell of an impact value.
+	 *
+	 * @param float|null $value Percentage points.
+	 */
+	protected static function impact_cell( ?float $value ): string {
+		return '<td class="hs-arch-table__num ' . self::impact_tone( $value ) . '" data-value="' . esc_attr( (string) ( $value ?? -1000 ) ) . '">' . esc_html( self::signed( $value ) ) . '</td>';
+	}
+
+	/**
+	 * Colour class of a winrate.
+	 *
+	 * @param float|null $value Percent.
+	 */
+	public static function tone( ?float $value ): string {
+		if ( null === $value ) {
+			return '';
+		}
+		if ( $value >= 52 ) {
+			return 'is-up';
+		}
+		return $value < 48 ? 'is-down' : '';
+	}
+
+	/**
+	 * Colour class of an impact.
+	 *
+	 * @param float|null $value Percentage points.
+	 */
+	protected static function impact_tone( ?float $value ): string {
+		if ( null === $value ) {
+			return '';
+		}
+		if ( $value >= 2 ) {
+			return 'is-up';
+		}
+		return $value <= -2 ? 'is-down' : '';
+	}
+
+	/**
+	 * «57,3%».
+	 *
+	 * @param float|null $value Percent.
+	 */
+	public static function pct( ?float $value ): string {
+		return null === $value ? '—' : self::decimal( $value ) . '%';
+	}
+
+	/**
+	 * «+2,4» or «−1,3».
+	 *
+	 * @param float|null $value Number.
+	 */
+	public static function signed( ?float $value ): string {
+		if ( null === $value ) {
+			return '—';
+		}
+		return ( $value > 0 ? '+' : ( $value < 0 ? '−' : '' ) ) . self::decimal( abs( $value ) );
+	}
+
+	/**
+	 * One decimal with a comma.
+	 *
+	 * @param float|null $value Number.
+	 */
+	public static function decimal( ?float $value ): string {
+		return null === $value ? '—' : number_format( $value, 1, ',', '' );
+	}
+
+	/**
+	 * Thousands with a non-breaking space.
+	 *
+	 * @param int $value Number.
+	 */
+	public static function number( int $value ): string {
+		return number_format( $value, 0, ',', "\u{00a0}" );
+	}
+
+	/**
+	 * Russian plural form.
+	 *
+	 * @param int    $number Number.
+	 * @param string $one    Form for 1.
+	 * @param string $few    Form for 2–4.
+	 * @param string $many   Form for 5–20.
+	 */
+	public static function plural( int $number, string $one, string $few, string $many ): string {
+		$last = $number % 10;
+		$teen = $number % 100 >= 11 && $number % 100 <= 14;
+		if ( 1 === $last && ! $teen ) {
+			return $one;
+		}
+		return $last >= 2 && $last <= 4 && ! $teen ? $few : $many;
+	}
+
+	/**
+	 * «37.2.2» from «patch_37.2.2».
+	 *
+	 * @param string $patch API period.
+	 */
+	public static function patch( string $patch ): string {
+		return (string) preg_replace( '/^patch_/', '', $patch );
+	}
+
+	/**
+	 * Local date and time, «14 декабря, 14:00».
+	 *
+	 * @param int $timestamp Unix time.
+	 */
+	public static function date( int $timestamp ): string {
+		$text = wp_date( 'j F, H:i', $timestamp );
+		return false === $text ? '' : $text;
+	}
+
+	/**
+	 * Local day, «14 дек».
+	 *
+	 * @param int $timestamp Unix time.
+	 */
+	public static function day( int $timestamp ): string {
+		$text = wp_date( 'j M', $timestamp );
+		return false === $text ? '' : $text;
+	}
+}
