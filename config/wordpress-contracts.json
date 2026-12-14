@@ -2476,6 +2476,13 @@
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-matchups/seo.php",
+        "line": 228
+      },
+      {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
         "file": "wordpress/plugins/manacost-arena-feed/manacost-arena-feed.php",
         "line": 822
       },
@@ -3584,6 +3591,13 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header.php",
         "line": 63
+      },
+      {
+        "name": "hs_matchups_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-matchups/page.php",
+        "line": 66
       },
       {
         "name": "hs_roles_pruned_backup",
@@ -5951,6 +5965,13 @@
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
         "line": 189
+      },
+      {
+        "name": "hs_matchups_sync",
+        "resolved": true,
+        "api": "wp_schedule_event",
+        "file": "wordpress/mu-plugins/hs-matchups/sync.php",
+        "line": 34
       },
       {
         "name": "hs_media_upload_accelerator_generate_subsizes",
