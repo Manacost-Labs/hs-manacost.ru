@@ -130,6 +130,21 @@ foreach (['wild', 'standard'] as $format) {
     $expected = $format === 'wild' ? [home_url('/meta/wild/')] : [home_url('/meta/'), home_url('/meta/wild/')];
     check(meta_sitemap() === $expected, "sitemap after $format sync");
 }
+// A high raw win rate from a tiny sample must not lead the default table.
+$key = HS_Archetypes_Data::slice_option('standard', 'diamond', 'patch');
+$options[$key]['rows']['fire-mage']['pop'] = 0.0;
+$options[$key]['rows']['ramp-druid']['pop'] = 0.5;
+HS_Archetypes_Data::forget();
+$default = HS_Meta_Data::view('standard', HS_Meta_Data::selection([]));
+check(array_column($default['rows'], 'class') === ['druid'], 'only 0.5% and above by default');
+check(str_contains(HS_Meta_Render::page($default), 'min=100"'), '100 games is an explicit choice');
+$manual = HS_Meta_Data::selection(['min' => '100']);
+check(HS_Meta_Page::url('standard', $manual) === '/meta/?min=100', 'explicit minimum stays in URL');
+check(array_column(HS_Meta_Data::view('standard', $manual)['rows'], 'class') === ['mage', 'druid'], 'manual minimum overrides popularity');
+$options[$key]['rows']['ramp-druid']['pop'] = 0.49;
+HS_Archetypes_Data::forget();
+check(!HS_Meta_Data::view('standard', HS_Meta_Data::DEFAULTS)['rows'], 'never fall back to a tiny sample');
+check(meta_sitemap() === [home_url('/meta/wild/')], 'no indexable page when every sample is tiny');
 $options['hs_meta_disabled'] = true;
 check(!meta_sitemap(), 'disabled lists excluded from sitemap');
 unset($options['hs_meta_disabled']);

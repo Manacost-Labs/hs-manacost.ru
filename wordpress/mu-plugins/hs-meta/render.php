@@ -40,16 +40,17 @@ final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
 	 * @param array<string,string> $filters Active filters.
 	 */
 	private static function controls( string $format, array $filters ): string {
-		$groups = array(
+		$minimums = array( 'auto' => self::pct( HS_Meta_Data::MIN_SHARE ) ) + array_combine( HS_Meta_Data::MINIMUMS, array_map( array( self::class, 'number' ), HS_Meta_Data::MINIMUMS ) );
+		$groups   = array(
 			'format' => array( 'Формат', array_column( HS_Archetypes_Data::FORMATS, 1, 0 ) ),
 			'rank'   => array( 'Ранг', array_map( static fn( array $rank ): string => $rank[1], HS_Archetypes_Data::RANKS ) ),
 			'period' => array( 'Период', array_map( static fn( array $period ): string => $period[1], HS_Archetypes_Data::PERIODS ) ),
-			'min'    => array( 'Минимум игр', array_combine( HS_Meta_Data::MINIMUMS, array_map( array( self::class, 'number' ), HS_Meta_Data::MINIMUMS ) ) ),
+			'min'    => array( 'Минимум игр', $minimums ),
 			'class'  => array( 'Класс', array( '' => 'Все' ) + HS_Archetypes_Data::CLASSES ),
 		);
-		$html   = '<div class="hm-controls">';
+		$nav      = array_fill_keys( array_keys( $groups ), '' );
 		foreach ( $groups as $key => list( $label, $options ) ) {
-			$html .= '<nav data-hs-swap-nav="' . esc_attr( $key ) . '" aria-label="' . esc_attr( $label ) . '"><strong>' . esc_html( $label ) . '</strong><ul>';
+			$html = '<nav data-hs-swap-nav="' . esc_attr( $key ) . '" aria-label="' . esc_attr( $label ) . '"><strong>' . esc_html( $label ) . '</strong><ul>';
 			foreach ( $options as $value => $name ) {
 				$value  = (string) $value;
 				$active = ( $filters[ $key ] ?? $format ) === $value;
@@ -59,9 +60,15 @@ final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
 					. ( $crest ? ' aria-label="' . esc_attr( $name ) . '" title="' . esc_attr( $name ) . '"' : '' ) . '>'
 					. ( $crest ? self::crest( $value, 32 ) : esc_html( $name ) ) . '</a></li>';
 			}
-			$html .= '</ul></nav>';
+			$nav[ $key ] = $html . '</ul></nav>';
 		}
-		return $html . '</div>';
+		$sample = $minimums[ $filters['min'] ] . ( 'auto' === $filters['min'] ? '' : ' игр' );
+		$detail = HS_Archetypes_Data::PERIODS[ $filters['period'] ][1] . ' · ≥ ' . $sample;
+		return '<div class="hm-controls">' . $nav['format'] . $nav['rank']
+			. '<input type="checkbox" id="hm-toggle" aria-controls="hm-extra">'
+			. '<label for="hm-toggle">Фильтры <span>' . esc_html( $detail ) . '</span></label>'
+			. '<div id="hm-extra">' . $nav['period'] . $nav['min'] . '</div>'
+			. $nav['class'] . '</div>';
 	}
 
 	/**

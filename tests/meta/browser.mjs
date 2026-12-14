@@ -21,6 +21,7 @@ const page = await localPage({ viewport: { width: 1440, height: 900 } });
 const nav = (group, value) => page.locator('#hs-meta [data-hs-swap-nav="' + group + '"] a[href*="' + value + '"]');
 const sort = field => page.locator('#hs-meta thead a[href*="sort=' + field + '"]');
 const rows = page.locator('#hs-meta tbody tr');
+const toggle = page.locator('#hs-meta label[for="hm-toggle"]');
 const marks = () => performance.getEntriesByName('hs-soft-nav:end').length;
 async function swap(link, input = 'pointer') {
 	const url = await link.evaluate(a => a.href);
@@ -50,6 +51,8 @@ assert.equal(await rows.count(), fixture.standard);
 assert(await page.locator('a[href="' + base + '/meta/"]').count() >= 2, 'menu on desktop and phone');
 assert.equal(await page.locator('#hs-meta thead a').count(), 7);
 assert.equal(await page.locator('#hs-meta [aria-current]').count(), 5);
+assert.equal(await page.locator('#hs-meta [data-hs-swap-nav="min"] [aria-current]').textContent(), '0,5%');
+assert.equal(await page.locator('#hs-meta [data-hs-swap-nav="min"] a').count(), 7);
 assert.equal(await page.locator('#hs-meta tbody a[href^="/archetypes/"]').count(), fixture.standard);
 assert.equal(await page.locator('#hs-meta .hm-rate i').count(), fixture.standard * 2);
 await page.waitForFunction(() => [...document.querySelectorAll('#hs-meta nav img, .hm-art:first-of-type img, tbody tr:first-child img')].every(i => i.naturalWidth));
@@ -61,12 +64,24 @@ for (const width of [1440, 1100, 1024, 880, 768, 720, 540, 390, 320]) {
 	});
 	assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
 		[...document.querySelectorAll('#hs-meta nav a, #hs-meta td, #hs-meta th')].every(el => el.scrollWidth <= el.clientWidth + 1)), 'overflow at ' + width);
+	assert.equal(await toggle.isVisible(), width < 768);
+	assert.equal(await nav('period', 'period=week').isVisible(), width >= 768);
+	assert.equal(await page.locator('#hs-meta a[href="/meta/?min=100"]').isVisible(), width >= 768);
+	if (width <= 390) {
+		assert((await page.locator('#hs-meta .hm-controls').boundingBox()).height < 300, 'compact mobile controls');
+		assert((await rows.first().boundingBox()).y < 900, 'first archetype on screen');
+	}
 	if ([1440, 390, 320].includes(width)) await page.screenshot({ path: out + '/' + width + '.png' });
 }
 await page.evaluate(() => { window.sameDocument = true; document.documentElement.dataset.hsTheme = 'dark'; });
 await swap(nav('rank', 'rank=top'), 'keyboard');
 assert.equal(await rows.count(), 5);
+await page.locator('#hm-toggle').press('Space');
+assert(await nav('period', 'period=week').isVisible());
+assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+await page.screenshot({ path: out + '/mobile-filters.png' });
 await swap(nav('period', 'period=week'));
+assert.match(await toggle.textContent(), /Неделя/);
 await swap(nav('class', 'class=druid'));
 assert(await rows.count() && (await rows.locator('small').allTextContents()).every(name => name === 'Друид'));
 await page.waitForTimeout(300);
@@ -78,6 +93,10 @@ assert(await page.evaluate(() => [...document.querySelectorAll('#hs-meta nav')].
 await page.locator('#hs-meta table').scrollIntoViewIfNeeded();
 await page.screenshot({ path: out + '/dark.png' });
 await swap(page.locator('#hs-meta [data-hs-swap-nav="class"] a').first());
+await toggle.click();
+await swap(nav('min', 'min=100&'));
+assert.match(await toggle.textContent(), /100 игр/);
+await toggle.click();
 await swap(nav('min', 'min=250&'));
 await swap(sort('games'), 'keyboard');
 assert.equal(await page.locator('#hs-meta th[aria-sort="descending"]').textContent(), 'Игры');
@@ -87,6 +106,7 @@ await swap(nav('format', '/meta/wild/'));
 assert.match(await page.locator('h1').textContent(), /Вольного/);
 assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), 'https://hs-manacost.ru/meta/wild/');
 assert.match(await page.locator('meta[name=robots]').first().getAttribute('content'), /noindex/);
+await toggle.click();
 await swap(nav('period', 'period=day'));
 assert(await page.locator('#hs-meta .hm-empty').isVisible());
 await page.goBack();
@@ -95,6 +115,11 @@ assert(await page.evaluate(() => window.sameDocument));
 
 const plain = await localPage({ javaScriptEnabled: false, reducedMotion: 'reduce' });
 await plain.goto('/meta/');
+await plain.setViewportSize({ width: 390, height: 844 });
+await plain.locator('#hs-meta label[for="hm-toggle"]').click();
+await plain.locator('#hs-meta a[href="/meta/?min=100"]').click();
+await plain.waitForURL(base + '/meta/?min=100');
+await plain.setViewportSize({ width: 1280, height: 900 });
 for (const selector of ['nav a[href*="/meta/wild/"]', 'nav a[href*="rank=legend"]', 'nav a[href*="period=week"]', 'thead a[href*="sort=duration"]', 'nav a[href*="class=mage"]']) {
 	const link = plain.locator('#hs-meta ' + selector);
 	const href = await link.getAttribute('href');
