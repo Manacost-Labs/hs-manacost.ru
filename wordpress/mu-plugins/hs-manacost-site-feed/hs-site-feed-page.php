@@ -33,7 +33,8 @@ get_header();
 							$hs_site_feed_result,
 							'gaidy' === $hs_site_feed_request['tip'] ? HS_Site_Feed_Query::classes_with_guides() : array(),
 							$hs_site_feed_base,
-							HS_Site_Feed_Query::rubrics()
+							HS_Site_Feed_Query::rubrics(),
+							$hs_site_feed_latest
 						);
 						echo $hs_site_feed_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building.
 						?>

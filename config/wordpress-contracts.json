@@ -2034,7 +2034,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-site-feed/render.php",
-        "line": 388
+        "line": 414
       },
       {
         "name": "post_views_count_7_day_arr",
@@ -3737,7 +3737,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-feed/feed.php",
-        "line": 45
+        "line": 46
       },
       {
         "name": "hs_tooltip_logs",
@@ -4934,7 +4934,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-attachments.php",
-        "line": 29
+        "line": 30
       },
       {
         "name": "wp_rocket_settings",
