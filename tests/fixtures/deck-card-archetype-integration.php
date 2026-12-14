@@ -1,7 +1,7 @@
 <?php
 /**
- * Integration assertions for the deck card: HearthPulse archetype link instead
- * of likes, chip icons and the copy button. HearthPulse HTTP is stubbed.
+ * Integration assertions for the deck card: the site archetype box (our archetype
+ * page, never HearthPulse) instead of likes, chip icons and the copy button.
  */
 
 require_once WP_PLUGIN_DIR . '/wp-manacost-decks_old/unified-hs-plugins.php';
@@ -147,6 +147,17 @@ foreach (array(
     $card_deck_ids[] = $card_deck_id;
 }
 
+// The archetypes module answers with its own page; here a stub knows one Standard archetype by its term.
+$card_page_lookups = array();
+add_filter('hs_decks_archetype_page', function ($page, $deck) use (&$card_page_lookups) {
+    $card_page_lookups[] = $deck;
+    $term = get_term_by('slug', 'chistyj-paladin', 'deck_archetype');
+    if ($deck['format'] === 'standard' && $term && in_array((int) $term->term_id, $deck['terms'], true)) {
+        return array('url' => home_url('/archetypes/pure-paladin/'), 'name' => 'Чистый Паладин', 'art' => home_url('/wp-content/uploads/hs-archetypes/art/X-128.webp'));
+    }
+    return $page;
+}, 10, 2);
+
 $card_render = new ReflectionMethod($card_manager, 'render_deck_card');
 $card_html = $card_render->invoke($card_manager, $card_deck_ids[0]);
 
@@ -155,9 +166,17 @@ hs_integration_assert(
     'deck card still renders likes and dislikes'
 );
 hs_integration_assert(
-    (bool) preg_match('#<a class="deck-archetype-link" href="https://hearthpulse\.net/standard/archetypes/standard/pure-paladin/" target="_blank" rel="noopener"#', $card_html)
-        && strpos($card_html, '>Об архетипе<') !== false,
-    'standard deck card does not link to its HearthPulse archetype page'
+    (bool) preg_match('#<a class="deck-archetype-link deck-archetype-link--site" href="[^"]*/archetypes/pure-paladin/"><img class="deck-archetype-link-art" src="[^"]+-128\.webp"#', $card_html)
+        && strpos($card_html, '>Об архетипе</span><span class="deck-archetype-link-meta">Чистый Паладин<') !== false,
+    'standard deck card does not link to its archetype page on the site'
+);
+hs_integration_assert(
+    stripos($card_html, 'hearthpulse') === false && strpos($card_html, 'target="_blank"') === false,
+    'feed cards must not link to HearthPulse or open new tabs'
+);
+hs_integration_assert(
+    isset($card_page_lookups[0]['names'], $card_page_lookups[0]['class']) && in_array('Чистый Паладин', $card_page_lookups[0]['names'], true) && $card_page_lookups[0]['class'] === 'warrior',
+    'the archetype lookup gets the deck names and class'
 );
 hs_integration_assert(
     (bool) preg_match('#<span class="deck-class"><img class="deck-chip-icon" src="[^"]+/assets/images/classes/warrior\.webp"[^>]*>Воин</span>#', $card_html),
@@ -178,16 +197,14 @@ hs_integration_assert(
 
 $card_html = $card_render->invoke($card_manager, $card_deck_ids[1]);
 hs_integration_assert(
-    strpos($card_html, 'href="https://hearthpulse.net/standard/archetypes/?format=wild"') !== false
-        && strpos($card_html, '>Архетипы Вольного<') !== false
-        && strpos($card_html, 'formats/wild.webp') !== false,
-    'wild deck without a known archetype must link to the wild archetype list'
+    strpos($card_html, 'deck-archetype-link') === false && stripos($card_html, 'hearthpulse') === false && strpos($card_html, 'formats/wild.webp') !== false,
+    'a deck without an archetype page on the site shows no archetype box'
 );
 
 $card_html = $card_render->invoke($card_manager, $card_deck_ids[2]);
 hs_integration_assert(
     strpos($card_html, 'deck-archetype-link') === false && strpos($card_html, 'formats/tavern.webp') !== false,
-    'brawl deck must show the brawl icon and no HearthPulse link'
+    'brawl deck must show the brawl icon and no archetype box'
 );
 
 // Copy attribution must not overwrite filter terms. One wild Mage (hero DBF 637).
@@ -257,10 +274,24 @@ $card_page_html = $card_page_panel->invoke($card_manager, $card_deck_ids[0]);
 hs_integration_assert(
     strpos($card_page_html, '>Другие колоды архетипа «Чистый Паладин»</h2>') !== false
         && (bool) preg_match('#class="hs-deck-related-all" href="[^"]*/deck-archetype/chistyj-paladin/\?hs_mode=standart"#', $card_page_html)
-        && strpos($card_page_html, 'https://hearthpulse.net/standard/archetypes/standard/pure-paladin/') !== false,
-    'related block must name the archetype, link to its local archetype page, and keep the separate HearthPulse stats link'
+        && strpos($card_page_html, '/archetypes/pure-paladin/"') !== false
+        && stripos($card_page_html, 'hearthpulse') === false,
+    'related block must name the archetype and link to its local pages, never to HearthPulse'
 );
 hs_integration_assert(substr_count($card_page_html, 'class="hs-deck-related-item"') === 2, 'related block must list only visible decks of the same archetype and format');
+
+// The archetype term page links its statistics on the site, found by the same lookup; never HearthPulse.
+$_GET['hs_mode'] = 'standart';
+$card_term_html = $card_manager->archetype_shortcode(array('slug' => 'chistyj-paladin'));
+hs_integration_assert(
+    (bool) preg_match('#<a class="hs-archetype-page__link hs-archetype-page__link--stats" href="[^"]*/archetypes/pure-paladin/">Статистика архетипа</a>#u', $card_term_html)
+        && stripos($card_term_html, 'hearthpulse') === false && strpos($card_term_html, 'target="_blank"') === false,
+    'archetype term page must link the site statistics page, never HearthPulse'
+);
+$_GET['hs_mode'] = 'volnyj';
+$card_term_html = $card_manager->archetype_shortcode(array('slug' => 'chistyj-paladin'));
+hs_integration_assert(strpos($card_term_html, 'hs-archetype-page__link--stats') === false && stripos($card_term_html, 'hearthpulse') === false, 'archetype term page without a site statistics page has no statistics link');
+unset($_GET['hs_mode']);
 hs_integration_assert(strpos($card_page_html, 'href="' . esc_url(get_permalink($card_deck_ids[0])) . '"') === false, 'related block must not link to the deck itself');
 
 // Decks with the placeholder archetype fall back to the same class and format.
@@ -286,6 +317,21 @@ hs_integration_assert(
     strpos($card_embed_html, 'class="deck-title"') !== false && strpos($card_embed_html, 'deck-page') === false,
     'embedded deck card lost its title'
 );
+
+// Decks embedded in another section (archetype pages) open their image in the site lightbox, not the feed modal.
+$card_image_id = wp_insert_attachment(array('post_title' => 'Disposable deck image', 'post_mime_type' => 'image/png', 'post_status' => 'inherit'));
+update_post_meta($card_image_id, '_wp_attached_file', '2026/12/deck-image-fixture.png');
+wp_update_attachment_metadata($card_image_id, array('file' => '2026/12/deck-image-fixture.png', 'width' => 1200, 'height' => 800, 'sizes' => array()));
+set_post_thumbnail($card_deck_ids[0], $card_image_id);
+$card_embedded = apply_filters('hs_decks_embed', '', array('posts' => array($card_deck_ids[0])));
+hs_integration_assert(
+    (bool) preg_match('#<a class="deck-image-link" href="[^"]*deck-image-fixture\.png" data-hs-lightbox data-caption="[^"]+" aria-label="[^"]+"><img [^>]*src="[^"]*deck-image-fixture\.png"#', $card_embedded)
+        && strpos($card_embedded, 'deck-img-clickable') === false,
+    'embedded deck image must open in the site lightbox: ' . substr($card_embedded, 0, 300)
+);
+hs_integration_assert(strpos($card_render->invoke($card_manager, $card_deck_ids[0]), 'deck-img-clickable') !== false, 'feed deck image keeps the feed modal');
+delete_post_thumbnail($card_deck_ids[0]);
+wp_delete_attachment($card_image_id, true);
 
 remove_filter('pre_http_request', $card_api_stub, 10);
 delete_option(Unified_HS_Hearthpulse_Archetypes::OPTION);

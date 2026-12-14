@@ -45,9 +45,10 @@ abstract class HS_Archetypes_Render_Parts {
 		}
 		$html = '<div class="hs-cat td-container-wrap hs-arch-head"><section class="hs-cat-head hs-cat-head--' . esc_attr( (string) $art['kind'] ) . '">';
 		if ( '' !== (string) $art['src'] ) {
-			$html .= '<img class="hs-cat-head__art" src="' . esc_url( (string) $art['src'] ) . '"'
+			$img   = '<img class="hs-cat-head__art" src="' . esc_url( (string) $art['src'] ) . '"'
 				. ( '' !== (string) $art['srcset'] ? ' srcset="' . esc_attr( (string) $art['srcset'] ) . '" sizes="' . esc_attr( (string) $art['sizes'] ) . '"' : '' )
 				. ' width="' . (int) $art['width'] . '" height="' . (int) $art['height'] . '" alt="" loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1">';
+			$html .= '' !== (string) ( $art['avif'] ?? '' ) ? '<picture><source type="image/avif" srcset="' . esc_url( (string) $art['avif'] ) . '">' . $img . '</picture>' : $img;
 		}
 		$html .= '<div class="td-container hs-cat-head__in"><div class="hs-cat-head__text"><nav class="hs-cat-head__crumbs" aria-label="Вы здесь">' . implode( '<span class="hs-cat-head__sep" aria-hidden="true">›</span>', $crumbs ) . '</nav>'
 			. '<div class="hs-cat-head__titlerow">' . ( '' !== $class_key ? '<img class="hs-cat-head__crest" src="' . esc_url( self::crest_url( $class_key ) ) . '" width="56" height="56" alt="" data-no-lazy="1">' : '' )
@@ -111,6 +112,49 @@ abstract class HS_Archetypes_Render_Parts {
 			return HS_Category_Archive::art( 'class-' . $class_key, self::category_base() );
 		}
 		return self::list_art( $format );
+	}
+
+	/**
+	 * Masthead art of an archetype: its signature card; the class art until that is stored.
+	 *
+	 * @param string $format    Public format value.
+	 * @param string $slug      Archetype slug.
+	 * @param string $class_key Class key.
+	 * @return array<string, mixed>
+	 */
+	protected static function archetype_art( string $format, string $slug, string $class_key ): array {
+		$art = HS_Archetypes_Assets::art( $format, $slug );
+		if ( null === $art ) {
+			return self::class_art( $class_key, $format );
+		}
+		return array(
+			'kind'   => 'class',
+			'src'    => $art['webp'][512],
+			'avif'   => $art['avif'][512] ?? '',
+			'srcset' => '',
+			'sizes'  => '',
+			'width'  => 512,
+			'height' => 512,
+			'focus'  => 50,
+		);
+	}
+
+	/**
+	 * Square art thumbnail of an archetype with its class crest; the crest alone without stored art.
+	 *
+	 * @param string $format    Public format value.
+	 * @param string $slug      Archetype slug.
+	 * @param string $class_key Class key or ''.
+	 * @param bool   $eager     Above the fold: no lazy loading.
+	 */
+	public static function thumb( string $format, string $slug, string $class_key, bool $eager = false ): string {
+		$art = HS_Archetypes_Assets::art( $format, $slug );
+		if ( null === $art ) {
+			return '<span class="hs-arch-thumb hs-arch-thumb--crest">' . self::crest( $class_key, 40 ) . '</span>';
+		}
+		$img = '<img src="' . esc_url( $art['webp'][128] ) . '" width="44" height="44" alt=""' . ( $eager ? '' : ' loading="lazy"' ) . ' decoding="async">';
+		return '<span class="hs-arch-thumb"><picture>' . ( isset( $art['avif'][128] ) ? '<source type="image/avif" srcset="' . esc_url( $art['avif'][128] ) . '">' : '' ) . $img . '</picture>'
+			. ( '' !== $class_key ? '<img class="hs-arch-thumb__crest" src="' . esc_url( self::crest_url( $class_key ) ) . '" width="20" height="20" alt="" loading="lazy" decoding="async">' : '' ) . '</span>';
 	}
 
 	/**

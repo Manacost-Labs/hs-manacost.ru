@@ -66,6 +66,8 @@ final class HS_Archetypes_Page {
 		add_filter( 'rocket_delay_js_exclusions', array( self::class, 'exclude_asset' ) );
 		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'exclude_asset' ) );
 		add_filter( 'rocket_use_native_lazyload_images', array( self::class, 'native_lazyload' ) );
+		// Card tiles open the full card in the site lightbox, which loads on posts only by default.
+		add_filter( 'hs_manacost_lightbox_should_enqueue', static fn( $enqueue ): bool => (bool) $enqueue || ( self::current() && ! self::disabled() ) );
 		foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $prefix ) {
 			add_action( $prefix . self::DISABLE_OPTION, array( self::class, 'switched' ) );
 		}
@@ -76,9 +78,10 @@ final class HS_Archetypes_Page {
 		return (bool) get_option( self::DISABLE_OPTION );
 	}
 
-	/** Drop cached copies after the switch changes. */
+	/** Drop cached copies after the switch changes, also the feed's deck cards with their archetype links. */
 	public static function switched(): void {
 		self::purge( array( self::list_path( 'standard' ), self::list_path( 'wild' ) ) );
+		do_action( 'hs_archetypes_lookup_updated' );
 	}
 
 	/**
@@ -112,10 +115,11 @@ final class HS_Archetypes_Page {
 	}
 
 	/**
-	 * Absolute URL of a list with filters; defaults are left out of the query string.
+	 * Absolute URL of a list with filters; defaults are left out of the query string. A search (q) goes
+	 * with the filters, so a filter link never drops it.
 	 *
 	 * @param string                $format Public format value.
-	 * @param array<string, string> $args   rank, period, class, sort.
+	 * @param array<string, string> $args   rank, period, class, sort, q.
 	 */
 	public static function list_url( string $format, array $args = array() ): string {
 		$defaults = array(
@@ -129,6 +133,10 @@ final class HS_Archetypes_Page {
 			if ( isset( $args[ $name ] ) && '' !== $args[ $name ] && $default !== $args[ $name ] ) {
 				$query[ $name ] = $args[ $name ];
 			}
+		}
+		if ( isset( $args['q'] ) && '' !== $args['q'] ) {
+			// add_query_arg() takes values as given: the search is the only free text here.
+			$query['q'] = rawurlencode( $args['q'] );
 		}
 		$url = home_url( self::list_path( $format ) );
 		return array() === $query ? $url : add_query_arg( $query, $url );
@@ -301,7 +309,8 @@ final class HS_Archetypes_Page {
 	public static function is_default(): bool {
 		$selection = self::current_selection();
 		return HS_Archetypes_Data::DEFAULT_RANK === $selection['rank'] && HS_Archetypes_Data::DEFAULT_PERIOD === $selection['period']
-			&& '' === $selection['class'] && 'popularity' === $selection['sort'];
+			&& '' === $selection['class'] && 'popularity' === $selection['sort']
+			&& ! ( isset( $_GET['q'] ) && is_string( $_GET['q'] ) && '' !== trim( wp_unslash( $_GET['q'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only tested for being blank: a search address is not the default list.
 	}
 
 	/**
@@ -392,6 +401,7 @@ final class HS_Archetypes_Page {
 			HS_Category_Archive::enqueue_style();
 		}
 		wp_enqueue_style( 'hs-archetypes', plugin_dir_url( __FILE__ ) . 'archetypes.css', array(), self::version( 'archetypes.css' ) );
+		HS_Card_Tile::enqueue();
 		wp_enqueue_script(
 			'hs-archetypes',
 			plugin_dir_url( __FILE__ ) . 'archetypes.js',
@@ -425,6 +435,7 @@ final class HS_Archetypes_Page {
 			return $exclusions;
 		}
 		$exclusions[] = '/wp-content/mu-plugins/hs-archetypes/';
+		$exclusions[] = '/wp-content/mu-plugins/hs-card-tile/';
 		return array_values( array_unique( $exclusions ) );
 	}
 

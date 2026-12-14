@@ -29,11 +29,21 @@ aside while this section is on and comes back when it is switched off.
 **List.** It has:
 - the category masthead (Brann for Standard, Elise for Wild), breadcrumbs and the update time;
 - the Standard and Wild switch;
-- rank brackets: all, Diamond 4–Legend, Legend, top Legend (`?rank=all|diamond|legend|top`);
-- periods: current patch, week, day (`?period=patch|week|day`). Choices without data are not offered;
-- a class strip with each class's share of games (`?class=<key>`);
-- the table: winrate, popularity with a bar, games, average turns and duration. It sorts in place by
-  script, and without the script by the `?sort=` header links;
+- rank brackets: all, Diamond 4–Legend, Legend, top Legend (`?rank=all|diamond|legend|top`), and
+  periods: current patch, week, day (`?period=patch|week|day`), each as a compact segmented group
+  (group names for screen readers only). Choices without data are not offered;
+- a class filter of crests with the number of archetypes under each (hidden on phones), the class name
+  in the tooltip and for screen readers (`?class=<key>`);
+- a search field (`?q=`, names and class names, Russian and English). The server prints every row and
+  marks the non-matching ones `is-unmatched` (hidden by CSS), so a loaded search can be widened in place.
+  Every filter, sort and format link of a search address carries `q` (only the «Показать все архетипы»
+  of an empty search drops it), so rank, period, class and format changes keep the search with and
+  without the script. The script filters as you type, reads `q` back from the address after every swap
+  and keeps it in the address and the links; while the reader types during a swap, the typed text wins
+  and moves into the new field (the focused field is read again right before the view is replaced). A class filter that leaves no found row shows «Ничего не найдено». Search addresses are `noindex, follow`; a blank `q` is the plain list;
+- the table: each row has the archetype's signature card art with the class crest, then winrate,
+  popularity with a bar, games, average turns and duration. It sorts in place by script, and without
+  the script by the `?sort=` header links;
 - links to related deck pages.
 
 **Filters without page loads** (owner rule: a filter never reloads the page, motion is smooth, nothing
@@ -90,16 +100,58 @@ column headers, data and real empty-state messages. SEO text lives in the title,
 **Archetype page.** Every section is printed only when it has data:
 - a summary: games, winrate, popularity, turns and duration;
 - winrate by rank and period;
-- up to five deck lists: the three most played and the best winrate builds with enough games. Each
-  has a copy-code button, the card list, and a link to the site's deck with the same code when one
-  exists;
-- a mulligan guide (Standard): cards to keep and cards to replace, plus a sortable table. Cards seen
-  in the opening hand fewer than max(20, 1% of the most kept card) times are hidden;
-- matchups against every class (Standard). The mulligan and matchups carry one sample label,
-  e.g. «Легенда · 7 дней · <date>»;
+- the masthead shows the archetype's signature card art (below);
+- up to five builds: the three most played and the best winrate builds with enough games, in the deck
+  feed's two views (filter `hs_decks_embed` of the decks plugin, `rows` + `wrap`). «Картинки» is the
+  feed card: name, class and format, the card list as card tiles in place of the deck image, the code
+  field with «Скопировать код», games and winrate. «Список» is the feed row: class crest, card
+  portraits, mana curve, games, winrate, copy button. The switch is the feed's («Картинки»/«Список»),
+  shared by every deck block of the page and remembered with the feed (`localStorage['hs-decks-view']`,
+  applied by an inline script before paint). The code field also serves visitors without the script.
+  Builds are named «Самая популярная сборка», then by the two cards they have and the most popular build
+  lacks («С картой …»). Without the decks plugin each build shows its name, a code field and the tiles;
+- a mulligan guide (Standard): cards to keep and cards to replace, plus a sortable table. Every card is
+  the site's card tile (`HS_Card_Tile` of `hs-card-tile`: cost in a rarity gem, Russian name over the
+  tile art, self-hosted by the card library where it has the strip), the winrate change beside it. A tile opens the 512 px
+  card in the site lightbox (`hs-manacost-lightbox`, enabled on these pages). Tile art that does not
+  load (the card CDN is unreachable from some networks) is hidden, never a broken image. Cards seen in
+  the opening hand fewer than max(20, 1% of the most kept card) times are hidden;
+- matchups (Standard: class and archetype; Wild: archetype only):
+  - against classes, a grid of crest cells tinted by distance from 50 % (`--hs-heat`), games in small
+    print, ordered in place by winrate, games or class;
+  - against archetypes (legend, current patch, from the matchup matrix), a sortable table with art,
+    a tinted winrate and how often the opponent is met, a tally of favourable / even / hard matchups,
+    twelve rows first and «Все матчапы (N)» unfolding the rest in place.
+  The mulligan and class matchups carry one sample label, e.g. «Легенда · 7 дней · <date>»;
 - inline-SVG winrate and popularity trends, with one point a day for up to 120 days;
-- links: same-class archetypes, the deck collection `/deck-archetype/<term>/`, the other format and
-  the list.
+- «Другие архетипы: <класс>»: up to eight archetypes of the class by popularity, as rows with art,
+  winrate and popularity;
+- «Колоды на сайте»: the four newest published, not archived decks of the archetype's
+  `deck_archetype` term as feed cards in the same two views (without the archetype box, which would
+  point at this page; the deck image opens in the same site lightbox as the card tiles, not the feed's
+  `#image-modal`), and one «Все колоды архетипа (N)» button to `/deck-archetype/<term>/`;
+- under the related blocks: the archetype in the other format, when it has a page there, and «Все
+  архетипы Стандарта / Вольного формата».
+
+Embedded deck blocks carry `data-hs-decks-embed`: the feed script leaves them out of its paging, ads and
+`deck_view` counts. The view switch toggles one class per block and nothing else (no fade of the whole
+block, which made the browser repaint it as one layer); cards off screen stay unrendered
+(`content-visibility: auto`), and the cards of a switched block are shown one per frame (`is-staged`,
+`content-visibility: hidden` until its turn, holding the height of a card of the target view: about
+1080 px for a feed card, 160 px for a feed row, 260 px for a row on phones), so no frame lays out the
+whole grid at once. The click's own frame only changes the class; the first card follows in the next. Mana costs the card dictionary lacks come from the feed's card database
+(filter `hs_decks_card_mana`).
+
+**Deck cards everywhere** (feed, deck pages, archetype term pages): the «Об архетипе» box links to the
+site's archetype page of the deck's format, with the archetype's art and name (filter
+`hs_decks_archetype_page`, answered by `HS_Archetypes_Links::deck_page()` from the option
+`hs_archetypes_lookup`: by archetype term, else by name within the class). Without a page there is no
+box; deck cards never link to HearthPulse. The archetype term page (`/deck-archetype/<term>/`) links
+«Статистика архетипа» to the same page by the same lookup, and shows nothing without a match. A changed
+lookup (compared in a fixed order, so the API's row order alone is no change) and switching the section
+off or on fire `hs_archetypes_lookup_updated`, which makes the decks plugin rebuild its cached feed HTML.
+A deploy that changes the deck card markup bumps `FEED_MARKUP_VERSION`; purge the WP Rocket copy of the
+feed after the promote.
 
 Lists with filters (rank, period, class, sort) are `noindex, follow` with the canonical on the plain list.
 An archetype page with fewer than 1000 games is `noindex, follow` and stays out of the sitemap.
@@ -117,7 +169,9 @@ Terms are matched by the `_hs_archetype_key` term meta, which equals the detecto
 
 ## Data flow
 
-1. WP-Cron `hs_archetypes_sync` runs hourly within a 40-second budget, under the transient lock
+1. WP-Cron `hs_archetypes_sync` runs hourly; the core data (catalogue, slices, details, card names) has
+   a 40-second budget and is saved and purged first; matchups and art then run on their own 20-second
+   budget, so they never starve the core data. The run is under the transient lock
    `hs_archetypes_sync_lock`. It calls `Manacost_Koloda_API::get()`:
    - `/v1/hsguru/archetypes?format=standard|wild&has_decks=1`: the catalogue with deck lists, paged
      100 at a time and at most 6 pages. Every page must carry the same `fetched_at`, or the import
@@ -129,10 +183,29 @@ Terms are matched by the `_hs_archetype_key` term meta, which equals the detecto
      refreshed after 20 hours;
    - `/api/v1/constructed-cards/by-dbf/<dbf>`: the Russian card name, cost and rarity for deck lists
      and the mulligan. 150 cards a run. A card the library does not know is retried after a day
-     (transient `hs_archetypes_card_misses`).
+     (transient `hs_archetypes_card_misses`). Before any request, cards that are missing or have only an
+     English name are filled from the site card tooltip dictionary (`hs_smart_tooltip_get_dictionary()`,
+     keyed by dbf and card id), which also covers names the API lacks (e.g. «Озарение»). Pages fall
+     back to the same dictionary, so a Latin-only name is shown only when no Russian name exists;
+   - `/datasets/hsguru_matchups_legend` and `/datasets/hsguru_matchups_wild_legend`: the archetype ×
+     archetype winrate matrix (headers, a popularity row, then «winrate, archetype, cells…»). Refreshed
+     after 50 minutes; a broken, short or older matrix keeps the stored one.
 
-   When work is left over, the single event `hs_archetypes_sync_more` runs details and cards again
-   180 s later. The first fill of an empty site therefore takes a few follow-up runs.
+   **Signature art** (`HS_Archetypes_Assets`): per archetype, the card most often in the opening hand
+   (mulligan statistics, never the Coin); without statistics (Wild), the card in most builds, legendary
+   first. Each card's 512 px art is downloaded once from `art.hearthstonejson.com/v1/512x/<id>.jpg`
+   (12 a run; the attempt is recorded before the download, a failure is retried after a day; JPEG only,
+   64–1024 px a side), cropped square and stored in
+   `uploads/hs-archetypes/art/<id>-128|512.webp` and `.avif` when the image editor writes AVIF. Pages
+   serve it from the site with `?ver=<download time>`; it never goes through the rate-limited image
+   proxy. An archetype without stored art shows its class crest. Files and misses of cards no archetype
+   uses any more are kept for a day (`gone` in the index; cached feed HTML may still show them) and
+   then deleted. A sync that adds or changes art fires `hs_archetypes_lookup_updated`, so the feed's
+   cached «Об архетипе» boxes are rebuilt with the new files.
+
+   When work is left over (details, card names or art), the single event `hs_archetypes_sync_more` runs
+   again 180 s later. A run reports `updated`, `details`, `cards`, `backlog`, `art`, `art_left` and
+   `elapsed`. With the site card dictionary a first fill often finishes in one run.
 2. Russian archetype names come from the decks plugin's dictionary
    (`Unified_HS_Archetype_Translations::lookup()`, option `unified_hs_archetype_dictionary`). A name the
    dictionary does not know stays in English.
@@ -147,13 +220,23 @@ Terms are matched by the `_hs_archetype_key` term meta, which equals the detecto
    - `hs_archetypes_d_s_<slug>` and `hs_archetypes_d_w_<slug>`: per-archetype history and analysis;
    - `hs_archetypes_state`: detail refresh times, read by the import only;
    - `hs_archetypes_cards`: the card dictionary;
-   - `hs_archetypes_terms`: term id → archetype, for the term-page link.
+   - `hs_archetypes_terms`: term id → archetype, for the term-page link;
+   - `hs_archetypes_lookup`: per format, term id and name key → slug, with name and class, for the
+     «Об архетипе» box of deck cards; checked every run, written only on change;
+   - `hs_archetypes_m_standard`, `hs_archetypes_m_wild`: per format the opponent shares and the
+     archetypes with a stored row (`HS_Archetypes_Matchups`);
+   - `hs_archetypes_m_<format>_<slug>`: one archetype's matchup row (archetypes with a page only), the
+     only matchup data an archetype page reads; rows of archetypes that leave the catalogue are deleted.
+     A matrix stored before this split still serves its rows until the next import;
+   - `hs_archetypes_art`: signature card per archetype, stored files and failed downloads, read by lists
+     and archetype pages (row art, masthead).
 
    An option whose value did not change is not written again. Deck and detail options of archetypes
    that left the catalogue are deleted. A slice that comes back empty counts as a failed import: the
    stored slice is kept until the provider answers with rows again.
 4. After an import that changed something, the section's own paths are purged from WP Rocket on
-   `hs-manacost.ru` and `hs-manacost.com`. Page views never call the API.
+   `hs-manacost.ru` and `hs-manacost.com`: all of them for list changes, only the changed archetype pages
+   for a changed matchup row, the archetype page and its list for new art. Page views never call the API.
 
 The Data API collects the statistics upstream (see the API repository `Manacost-Labs/api.kolodahearthstone.com`).
 
@@ -201,17 +284,31 @@ python3 .agents/skills/hearthpulse-page-port/scripts/audit_port_page.py \
 
 The integration run:
 - imports the fixtures through the real client;
-- drives the format switch, rank switch, class filter, sorting (mouse and keyboard), detail navigation
-  and code copy;
+- drives the format switch, rank switch, class filter, search, sorting (mouse and keyboard), detail
+  navigation, search after loads and swaps, code copy, the two deck views and their remembered choice,
+  the card tiles and the site lightbox, tile art blocked on a touch phone, no feed
+  `deck_view` from embedded decks, the matchup order, unfolding and sorting, the related blocks and the
+  «Об архетипе» box on a site deck page (no HearthPulse links);
+- seeds Russian archetype names and installs the ru_RU core pack, so dates read «14 декабря»;
+- serves signature art from a generated JPEG (the real webp/avif conversion) and drops one API card
+  name, so the site dictionary must supply «Озарение»;
 - checks 320–1440 px, the dark theme, the 404s and the legacy 301s;
-- repeats the pages on a hidden site.
+- repeats the pages on a hidden site;
+- measures frames in a container of its own with two CPUs (`tests/archetypes/perf.mjs`, as the card
+  library's): every deck view switch at 4× CPU throttling (`HS_PERF_CPU`) and the lightbox open at 1×
+  leave no long animation frame of their own with more than 10 ms blocking; a 20× run of the switch
+  must show such frames (positive control). The swap gate of `browser.mjs` stays at 4× in its 1-CPU
+  container. The lightbox's open forces one style pass of the whole page (`showModal`), about 50–90 ms
+  at 4×: a cost of the shared `hs-manacost-lightbox`, not of these pages.
 
 It stores screenshots, the raw HTML and the report in `.artifacts/archetypes/`.
 
 ## Known gaps
 
-- Matchups are by class only. Matchups against other archetypes are not imported.
-- Wild has no mulligan or matchup data, because the API answers 404. Those sections are left out.
+- Wild has no mulligan or class matchup data, because the API answers 404. Those parts are left out;
+  Wild archetype matchups come from the Wild matrix.
+- The matchup matrix is the legend bracket of the current patch only; it does not follow the rank and
+  period of the archetype page's other sections.
 - A retired archetype's page answers 404 as soon as it leaves the catalogue.
 
 ## Rollback
@@ -219,4 +316,5 @@ It stores screenshots, the raw HTML and the report in `.artifacts/archetypes/`.
 Revert the commit through the staging/production pipeline, or switch the section off first. The leftover
 options and cron events are harmless. Remove them with:
 - `wp option list --search='hs_archetypes_*' --field=option_name | xargs -n1 wp option delete`;
-- `wp cron event delete hs_archetypes_sync`.
+- `wp cron event delete hs_archetypes_sync`;
+- the art files: `uploads/hs-archetypes/art/`.

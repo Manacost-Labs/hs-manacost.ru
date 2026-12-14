@@ -240,7 +240,7 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_meta tests.test_archetypes tests.test_site_header -v", "bash ops/integration/meta.sh", "./ops/smoke-check.sh staging"]
     },
     {
-      "patterns": ["wordpress/mu-plugins/hs-archetypes.php", "wordpress/mu-plugins/hs-archetypes/**", "tests/test_archetypes.py", "tests/fixtures/archetypes.php", "tests/fixtures/archetypes/**", "tests/archetypes/**", "ops/integration/archetypes.sh", "docs/runbooks/archetypes.md"],
+      "patterns": ["wordpress/mu-plugins/hs-archetypes.php", "wordpress/mu-plugins/hs-archetypes/**", "wordpress/mu-plugins/hs-card-tile.php", "wordpress/mu-plugins/hs-card-tile/**", "tests/test_archetypes.py", "tests/fixtures/archetypes.php", "tests/fixtures/archetypes/**", "tests/archetypes/**", "ops/integration/archetypes.sh", "docs/runbooks/archetypes.md"],
       "owner": "public-archetype-statistics",
       "classified": true,
       "risk": "high",
