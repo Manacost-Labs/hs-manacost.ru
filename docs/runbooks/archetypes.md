@@ -137,7 +137,9 @@ Embedded deck blocks carry `data-hs-decks-embed`: the feed script leaves them ou
 `deck_view` counts. The view switch toggles one class per block and nothing else (no fade of the whole
 block, which made the browser repaint it as one layer); cards off screen stay unrendered
 (`content-visibility: auto`), and the cards of a switched block are shown one per frame (`is-staged`,
-`content-visibility: hidden` until its turn), so no frame lays out the whole grid at once. Mana costs the card dictionary lacks come from the feed's card database
+`content-visibility: hidden` until its turn, holding the height of a card of the target view: about
+1080 px for a feed card, 160 px for a feed row, 260 px for a row on phones), so no frame lays out the
+whole grid at once. The click's own frame only changes the class; the first card follows in the next. Mana costs the card dictionary lacks come from the feed's card database
 (filter `hs_decks_card_mana`).
 
 **Deck cards everywhere** (feed, deck pages, archetype term pages): the «Об архетипе» box links to the

@@ -926,7 +926,7 @@ html[data-hs-theme="dark"] #hs-archetypes :is(.hs-arch-order, .hs-arch-view-togg
 /* A view switch lays out only the deck cards on screen; the others when scrolled to. */
 #hs-archetypes .hs-decks-container-server[data-hs-decks-embed] .deck-card {
 	content-visibility: auto;
-	contain-intrinsic-size: auto 640px;
+	contain-intrinsic-size: auto 1080px;
 }
 
 #hs-archetypes .hs-decks-container-server.hs-view-list[data-hs-decks-embed] .deck-card {
@@ -934,9 +934,21 @@ html[data-hs-theme="dark"] #hs-archetypes :is(.hs-arch-order, .hs-arch-view-togg
 }
 
 /* A view switch shows the cards one per frame (archetypes.js): a card waiting for its turn is not styled
-   or laid out, it only keeps its place. */
+   or laid out. It holds the height of a card of the view it is switching to (a feed card, a feed row), not
+   the remembered height of the view it leaves, so the page below does not jump twice. */
 #hs-archetypes .hs-decks-container-server[data-hs-decks-embed] .deck-card.is-staged {
 	content-visibility: hidden;
+	contain-intrinsic-size: none 1080px;
+}
+
+#hs-archetypes .hs-decks-container-server.hs-view-list[data-hs-decks-embed] .deck-card.is-staged {
+	contain-intrinsic-size: none 160px;
+}
+
+@media (max-width: 768px) {
+	#hs-archetypes .hs-decks-container-server.hs-view-list[data-hs-decks-embed] .deck-card.is-staged {
+		contain-intrinsic-size: none 260px;
+	}
 }
 
 #hs-archetypes .hs-arch-view-toggle .hs-view-btn {

@@ -10,8 +10,13 @@
  */
 
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
-// The deck feed and the site card tooltip, whose portraits, lightbox and dictionary the pages reuse.
-foreach ( array( 'wp-manacost-decks_old/unified-hs-plugins.php', 'hs-tooltip/hs-smart-tooltip.php' ) as $plugin ) {
+// The deck feed and the site card tooltip, whose portraits, lightbox and dictionary the pages reuse. Suites that
+// share this importer without the tooltip (meta) leave it out; the archetypes suite installs it.
+$plugins = array( 'wp-manacost-decks_old/unified-hs-plugins.php' );
+if ( is_file( WP_PLUGIN_DIR . '/hs-tooltip/hs-smart-tooltip.php' ) ) {
+	$plugins[] = 'hs-tooltip/hs-smart-tooltip.php';
+}
+foreach ( $plugins as $plugin ) {
 	$activation = activate_plugin( $plugin );
 	if ( is_wp_error( $activation ) ) {
 		throw new RuntimeException( $activation->get_error_message() );

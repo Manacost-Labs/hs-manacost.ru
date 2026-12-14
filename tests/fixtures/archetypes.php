@@ -319,6 +319,10 @@ $GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['files']['OLD_CARD'] = ['a
 HS_Archetypes_Assets::sync(HS_Archetypes_Data::snapshot(), time() - 1);
 $kept = $GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['files']['OLD_CARD'] ?? null;
 check(is_array($kept) && abs(time() - $kept['gone']) < 5, 'Unused art is kept for a day');
+$hour_ago = time() - 3600;
+$GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['files']['OLD_CARD']['gone'] = $hour_ago;
+HS_Archetypes_Assets::sync(HS_Archetypes_Data::snapshot(), time() - 1);
+check($hour_ago === ($GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['files']['OLD_CARD']['gone'] ?? null), 'Art gone an hour ago survives the next sync with its first unused time');
 $GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['files']['OLD_CARD']['gone'] = time() - DAY_IN_SECONDS - 1;
 HS_Archetypes_Assets::sync(HS_Archetypes_Data::snapshot(), time() - 1);
 check(!isset($GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['files']['OLD_CARD']), 'Unused art goes after a day');
