@@ -933,6 +933,12 @@ html[data-hs-theme="dark"] #hs-archetypes :is(.hs-arch-order, .hs-arch-view-togg
 	contain-intrinsic-size: auto 170px;
 }
 
+/* A view switch shows the cards one per frame (archetypes.js): a card waiting for its turn is not styled
+   or laid out, it only keeps its place. */
+#hs-archetypes .hs-decks-container-server[data-hs-decks-embed] .deck-card.is-staged {
+	content-visibility: hidden;
+}
+
 #hs-archetypes .hs-arch-view-toggle .hs-view-btn {
 	display: inline-flex;
 	gap: 6px;

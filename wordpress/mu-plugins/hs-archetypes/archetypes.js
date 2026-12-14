@@ -536,6 +536,17 @@
 		return job;
 	}
 
+	// The search field the reader was typing in when a swap replaced it, read right before each replace: its
+	// text and focus move to the new field.
+	var typedField = null;
+
+	function noteTyping(old) {
+		var active = document.activeElement;
+		if (active && active.hasAttribute && active.hasAttribute('data-hs-arch-search') && old.contains(active)) {
+			typedField = active;
+		}
+	}
+
 	// Jobs that bring the view in line with next: one per changed child, each fading in.
 	function viewJobs(next) {
 		var view = root.querySelector('.hs-arch-view');
@@ -549,6 +560,7 @@
 		if (have.length !== want.length || have.some(function (child, index) { return child.tagName !== want[index].tagName; })) {
 			return [named('view', function () {
 				var fresh = document.adoptNode(next);
+				noteTyping(view);
 				view.replaceWith(fresh);
 				fade(fresh);
 			})];
@@ -558,6 +570,7 @@
 			if (!child.isEqualNode(want[index])) {
 				jobs.push(named('view:' + (want[index].className || want[index].tagName).split(' ')[0], function () {
 					var fresh = document.adoptNode(want[index]);
+					noteTyping(child);
 					child.replaceWith(fresh);
 					fade(fresh);
 				}));
@@ -574,8 +587,6 @@
 		var nextView = null;
 		var key = null;
 		var from = null;
-		// The search field when the reader is typing in it: the swap replaces it, the text and focus move over.
-		var typing = null;
 		// Only the choice still wanted may load a page; a superseded swap just stops.
 		var fail = function () {
 			queue = [];
@@ -611,7 +622,6 @@
 					return;
 				}
 				key = focusKey();
-				typing = document.activeElement && document.activeElement.hasAttribute && document.activeElement.hasAttribute('data-hs-arch-search') ? document.activeElement : null;
 				patchHead(doc);
 			}),
 			named('switches', function () {
@@ -653,7 +663,8 @@
 				var caption = current.querySelector('caption');
 				var note = current.querySelector('.hs-arch-note');
 				live.textContent = caption ? caption.textContent : (note ? note.textContent : '');
-				syncSearch(typing);
+				syncSearch(typedField);
+				typedField = null;
 				if (mine === ticket) {
 					restoreFocus(key);
 					if (typeof y === 'number') {
@@ -774,6 +785,8 @@
 	// address follows them.
 	function syncSearch(typed) {
 		var field = root.querySelector('[data-hs-arch-search]');
+		// A field the swap left in place, focused: the reader is typing in it.
+		typed = typed || (field && document.activeElement === field ? field : null);
 		if (field && typed) {
 			if (field !== typed) {
 				field.value = typed.value;
@@ -833,15 +846,50 @@
 	// The deck blocks use the deck feed's two views and its remembered choice.
 	var VIEW_KEY = 'hs-decks-view';
 
-	// One class per deck block and no reads: the cards off screen stay unrendered (content-visibility), and
-	// there is no fade of the whole block, which would make the browser repaint it as one layer. The feed
-	// switches the same way.
+	// One class per deck block and no reads; no fade of the whole block, which would make the browser repaint
+	// it as one layer. The first card switches at once, the others one per frame: until its turn a card is
+	// is-staged (content-visibility: hidden), so the browser neither styles nor lays it out, and no frame of
+	// a switch lays out more than one card.
+	var staging = 0;
+	var staged = [];
+
+	function revealNext() {
+		staging = 0;
+		mark();
+		var card = staged.shift();
+		if (card) {
+			card.classList.remove('is-staged');
+		}
+		if (staged.length) {
+			staging = window.requestAnimationFrame(revealNext);
+		}
+	}
+
 	function deckView(button) {
 		var list = button.getAttribute('data-hs-arch-view') === 'list';
 		mark();
+		if (staging) {
+			window.cancelAnimationFrame(staging);
+			staging = 0;
+		}
+		staged.forEach(function (card) {
+			card.classList.remove('is-staged');
+		});
+		staged = [];
 		toArray(root.querySelectorAll('.hs-decks-container-server[data-hs-decks-embed]')).forEach(function (box) {
+			if (box.classList.contains('hs-view-list') === list) {
+				return;
+			}
+			toArray(box.querySelectorAll('.hs-decks-grid > .deck-card')).forEach(function (card) {
+				card.classList.add('is-staged');
+				staged.push(card);
+			});
 			box.classList.toggle('hs-view-list', list);
 		});
+		if (staged.length) {
+			staged.shift().classList.remove('is-staged');
+			staging = staged.length ? window.requestAnimationFrame(revealNext) : 0;
+		}
 		markViews(list);
 		try {
 			window.localStorage.setItem(VIEW_KEY, list ? 'list' : 'cards');

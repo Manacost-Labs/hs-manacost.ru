@@ -300,6 +300,33 @@ unset($gone_snapshot['formats']['standard']['items'][$gone]);
 HS_Archetypes_Data::save($gone_snapshot);
 check(!isset($options[HS_Archetypes_Data::extra_option('standard', $gone)]) && isset($options[HS_Archetypes_Data::extra_option('standard', 'c-thun-druid')]), 'A departed archetype loses its deck option');
 check(null === HS_Archetypes_Data::item('standard', $gone) && 13 === count(HS_Archetypes_Data::items('standard')), 'A departed archetype leaves the index');
+// Its matchup row goes at the next matrix import; the other rows stay.
+$matchup_options = array_filter($GLOBALS['options'], static fn($key) => str_starts_with((string) $key, HS_Archetypes_Matchups::PREFIX), ARRAY_FILTER_USE_KEY);
+$row_gone = array_key_last(array_diff_key(HS_Archetypes_Matchups::get('standard')['slugs'], ['c-thun-druid' => 1]));
+$row_snapshot = HS_Archetypes_Data::snapshot();
+unset($row_snapshot['formats']['standard']['items'][$row_gone]);
+check(isset($GLOBALS['options'][HS_Archetypes_Matchups::row_option('standard', $row_gone)]), 'A departing archetype had a matchup row');
+$GLOBALS['options'][HS_Archetypes_Matchups::PREFIX . 'standard']['checked'] = 0;
+HS_Archetypes_Matchups::import('standard', $row_snapshot);
+check(!isset($GLOBALS['options'][HS_Archetypes_Matchups::row_option('standard', $row_gone)]) && !isset(HS_Archetypes_Matchups::get('standard')['slugs'][$row_gone]) && [] !== HS_Archetypes_Matchups::row('standard', 'c-thun-druid'), 'A departed archetype loses its matchup row; the others keep theirs');
+$GLOBALS['options'] = $matchup_options + $GLOBALS['options'];
+// Art of a card no archetype uses any more stays a day, for cached feed cards and pages, then goes; a change
+// of the art set rebuilds the feed cards.
+$art_before = $GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION];
+$GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['files']['OLD_CARD'] = ['at' => 1, 'avif' => false];
+(new ReflectionProperty(HS_Archetypes_Assets::class, 'art'))->setValue(null, null);
+HS_Archetypes_Assets::sync(HS_Archetypes_Data::snapshot(), time() - 1);
+$kept = $GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['files']['OLD_CARD'] ?? null;
+check(is_array($kept) && abs(time() - $kept['gone']) < 5, 'Unused art is kept for a day');
+$GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['files']['OLD_CARD']['gone'] = time() - DAY_IN_SECONDS - 1;
+HS_Archetypes_Assets::sync(HS_Archetypes_Data::snapshot(), time() - 1);
+check(!isset($GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['files']['OLD_CARD']), 'Unused art goes after a day');
+$GLOBALS['actions']['hs_archetypes_lookup_updated'] = [];
+$GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['sig']['standard:c-thun-druid'] = 'OTHER_CARD';
+HS_Archetypes_Assets::sync(HS_Archetypes_Data::snapshot(), time() - 1);
+check([] !== $GLOBALS['actions']['hs_archetypes_lookup_updated'], 'A changed signature card rebuilds the feed cards');
+$GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION] = $art_before;
+(new ReflectionProperty(HS_Archetypes_Assets::class, 'art'))->setValue(null, null);
 // The next import brings it back only when the provider refreshes: restore the stored data for the rest of the checks.
 $gone_snapshot['formats']['standard']['items'][$gone] = $snapshot['formats']['standard']['items'][$gone];
 HS_Archetypes_Data::save($gone_snapshot);

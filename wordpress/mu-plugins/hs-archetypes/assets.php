@@ -28,10 +28,13 @@ final class HS_Archetypes_Assets {
 	private const MAX_ART   = 1048576;
 	private const MAX_SIDE  = 1024;
 
+	/** Files of art no archetype uses any more stay this long: cached feed and page HTML may still show them. */
+	private const KEEP_UNUSED = DAY_IN_SECONDS;
+
 	/**
 	 * Stored art index, read once per request.
 	 *
-	 * @var array{sig: array<string, string>, files: array<string, array{at: int, avif: bool}>, miss: array<string, int>}|null
+	 * @var array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, gone?: int}>, miss: array<string, int>}|null
 	 */
 	private static $art = null;
 
@@ -112,6 +115,10 @@ final class HS_Archetypes_Assets {
 			update_option( self::ART_OPTION, $index, false );
 		}
 		self::$art = null;
+		if ( array() !== $touched ) {
+			// Feed deck cards show the archetype art in their «Об архетипе» box: their cached HTML is rebuilt.
+			do_action( 'hs_archetypes_lookup_updated' );
+		}
 		return array(
 			'paths'      => array_values( array_unique( array_merge( $paths, self::art_paths( $touched ) ) ) ),
 			'downloaded' => $stored,
@@ -136,16 +143,28 @@ final class HS_Archetypes_Assets {
 	}
 
 	/**
-	 * Drop files and misses of cards no archetype uses any more; their files are deleted.
+	 * Drop misses of cards no archetype uses any more, and their files a day after they went out of use:
+	 * cached feed cards and pages (up to 12 hours) may still point at them. A card used again keeps its file.
 	 *
-	 * @param array{sig: array<string, string>, files: array<string, array{at: int, avif: bool}>, miss: array<string, int>} $index Art index.
-	 * @param array<string, string>                                                                                         $sig   Current signatures.
-	 * @return array{sig: array<string, string>, files: array<string, array{at: int, avif: bool}>, miss: array<string, int>}
+	 * @param array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, gone?: int}>, miss: array<string, int>} $index Art index.
+	 * @param array<string, string>                                                                                                     $sig   Current signatures.
+	 * @return array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, gone?: int}>, miss: array<string, int>}
 	 */
 	private static function forget_unused( array $index, array $sig ): array {
 		$used = array_flip( array_values( $sig ) );
 		$dir  = self::dir();
-		foreach ( array_keys( array_diff_key( $index['files'], $used ) ) as $id ) {
+		foreach ( $index['files'] as $id => $file ) {
+			if ( isset( $used[ $id ] ) ) {
+				unset( $index['files'][ $id ]['gone'] );
+				continue;
+			}
+			if ( ! isset( $file['gone'] ) ) {
+				$index['files'][ $id ]['gone'] = time();
+				continue;
+			}
+			if ( time() - $file['gone'] < self::KEEP_UNUSED ) {
+				continue;
+			}
 			unset( $index['files'][ $id ] );
 			foreach ( null !== $dir ? self::WIDTHS : array() as $width ) {
 				foreach ( array( 'webp', 'avif' ) as $type ) {
@@ -292,7 +311,7 @@ final class HS_Archetypes_Assets {
 	/**
 	 * Stored art: signature per archetype, files per card, failed downloads.
 	 *
-	 * @return array{sig: array<string, string>, files: array<string, array{at: int, avif: bool}>, miss: array<string, int>}
+	 * @return array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, gone?: int}>, miss: array<string, int>}
 	 */
 	private static function art_index(): array {
 		if ( null === self::$art ) {
