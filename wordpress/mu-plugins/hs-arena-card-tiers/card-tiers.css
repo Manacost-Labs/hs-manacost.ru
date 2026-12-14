@@ -1085,6 +1085,55 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 	}
 }
 
+/*
+ * Fixed table layout: the browser sizes the columns from the header row instead of measuring every row (a class page
+ * of 350 rows lays out in about a millisecond, not tens). The widths repeat the automatic layout: tier and card keep
+ * theirs, the figures share the rest of the table in proportion to their content, and the table keeps its minimum
+ * width (it scrolls sideways below it). Container units give a length the fixed layout accepts (a percentage inside
+ * calc() would count as no width); browsers without them keep the automatic layout.
+ */
+@supports (width: 1cqw) {
+	#hs-arena-card-tiers .hs-ctl-scroll {
+		container-type: inline-size;
+	}
+
+	#hs-arena-card-tiers .hs-ctl-table {
+		--ctl-min: 860px;
+		--ctl-fixed: 314px;
+		table-layout: fixed;
+	}
+
+	#hs-arena-card-tiers .hs-ctl-table thead th:nth-child(n+3) {
+		width: calc((max(100cqw, var(--ctl-min)) - var(--ctl-fixed)) * var(--ctl-share));
+	}
+
+	#hs-arena-card-tiers .hs-ctl-table thead th:nth-child(3) { --ctl-share: .1447; }
+	#hs-arena-card-tiers .hs-ctl-table thead th:nth-child(4) { --ctl-share: .1093; }
+	#hs-arena-card-tiers .hs-ctl-table thead th:nth-child(5) { --ctl-share: .1251; }
+	#hs-arena-card-tiers .hs-ctl-table thead th:nth-child(6) { --ctl-share: .1093; }
+	#hs-arena-card-tiers .hs-ctl-table thead th:nth-child(7) { --ctl-share: .1601; }
+	#hs-arena-card-tiers .hs-ctl-table thead th:nth-child(8) { --ctl-share: .1383; }
+	#hs-arena-card-tiers .hs-ctl-table thead th:nth-child(9) { --ctl-share: .0982; }
+	#hs-arena-card-tiers .hs-ctl-table thead th:nth-child(10) { --ctl-share: .115; }
+
+	@media (max-width: 767px) {
+		#hs-arena-card-tiers .hs-ctl-table {
+			--ctl-min: 658px;
+			--ctl-fixed: 204px;
+			min-width: var(--ctl-min);
+		}
+
+		#hs-arena-card-tiers .hs-ctl-table thead th:nth-child(3) { --ctl-share: .1377; }
+		#hs-arena-card-tiers .hs-ctl-table thead th:nth-child(4) { --ctl-share: .1076; }
+		#hs-arena-card-tiers .hs-ctl-table thead th:nth-child(5) { --ctl-share: .1327; }
+		#hs-arena-card-tiers .hs-ctl-table thead th:nth-child(6) { --ctl-share: .1076; }
+		#hs-arena-card-tiers .hs-ctl-table thead th:nth-child(7) { --ctl-share: .1747; }
+		#hs-arena-card-tiers .hs-ctl-table thead th:nth-child(8) { --ctl-share: .1254; }
+		#hs-arena-card-tiers .hs-ctl-table thead th:nth-child(9) { --ctl-share: .1003; }
+		#hs-arena-card-tiers .hs-ctl-table thead th:nth-child(10) { --ctl-share: .114; }
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	#hs-arena-card-tiers .hs-ctl-preview img {
 		transition: none;

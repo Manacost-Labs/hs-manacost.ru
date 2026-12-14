@@ -66,6 +66,15 @@ class SoftNavTest(unittest.TestCase):
         self.assertIn("performance.mark('hs-soft-nav:end'", JS)
         self.assertRegex(JS, r"getBoundingClientRect\(\)\.bottom - element\.getBoundingClientRect\(\)\.top >= parseFloat\(held\)")
         self.assertNotIn("eval(", JS)
+        # A part put in place is finished while it is in the page, even when a newer click overtakes it; stay() puts
+        # the address back on the shown page; rows shed by a waiting part go back before its height is released.
+        self.assertIn("if (!element.isConnected) {", JS)
+        self.assertIn("location.pathname + location.search !== shown", JS)
+        self.assertRegex(JS, r"unshed\(\);\s*if \(unfinished !== old\) \{\s*old\.style\.minHeight = '';")
+        # One small piece of work per frame: a few rows a batch, the answer cut and the head read in separate tasks.
+        self.assertRegex(JS, r"const FIRST_ROWS = (\d+);")
+        self.assertLessEqual(int(re.search(r"const FIRST_ROWS = (\d+);", JS).group(1)), 10)
+        self.assertLessEqual(int(re.search(r"const ROWS_PER_FRAME = (\d+);", JS).group(1)), 15)
         for seconds in re.findall(r"transition:[^;']*?([\d.]+)s", JS):
             self.assertLessEqual(float(seconds), 0.2)
 

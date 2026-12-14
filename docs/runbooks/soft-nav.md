@@ -24,21 +24,37 @@ timewarp; the page stays a normal server page for crawlers, links and readers wi
   `document.title`, canonical, robots, description and `og:` tags follow; the new title is read out through a polite
   status line. The scroll position is kept per entry; `history.scrollRestoration` stays `auto`.
 - A newer click cancels an older request (one history entry); a click (or Back) to the page still shown while a swap
-  is on its way calls the swap off and undoes the dimming. A same-site redirect puts its final address into history.
+  is on its way calls the swap off and undoes the dimming, and the address bar returns to that page. Back while a
+  click's swap is still on its way goes to the entry before the page shown (the clicked page has no entry yet); a
+  click on the shown page then puts its address back. A part already put in place is finished while it stays in the
+  page (all its rows, its page script and its height released), even when a newer click overtakes it; the history
+  entry, scroll and read-out belong to the newest choice. A same-site redirect puts its final address into history.
   Parts are kept in memory for 10 minutes (16 at most); a link is fetched ahead when the pointer rests on it or it
   gets focus (not with Save-Data). All canonical/robots/description/`og:` tags of the head follow the new address.
 - The part keeps its height while it changes and until the new content fills it (otherwise until the reader's next
   tap or key); everything but the clicked switcher dims, a slow answer marks the part `aria-busy`, the new content
   fades in over 180 ms; no motion with `prefers-reduced-motion`.
-- Long tables go in by parts: the cached part keeps 20 rows per table, the rest is kept as batches of 30 rows that are
-  parsed and put in a frame each. The history entry is added after the first paint (added before it, Chrome lays the
-  whole new part out inside the script task); the page script starts after the last rows, in a task of its own after
-  `pushState`, so its own hash or query rewrite lands on the new entry. Page scripts read long tables in batches too
-  (`card-tiers.js` reads 60 rows a task and the rest on the first filter).
+- One small piece of work per frame: the answer is cut out and its head read in two tasks, then in frames of their own
+  the old long tables shed their lower rows from the bottom up (24 rows per `Range.extractContents`, about 6 ms a
+  frame: taking ~340 laid-out rows out at once is itself a 25–65 ms task at 4×), the part is parsed, and put in place. Long
+  tables go in by parts: the cached part keeps 10 rows per table, the rest is kept as batches of 12 rows, each parsed
+  and put in its own frame. The history entry is added after the first paint (added before it, Chrome lays the whole
+  new part out inside the script task); the page script starts after the last rows, in a task of its own after
+  `pushState`, so its own hash or query rewrite lands on the new entry. Page scripts read long tables in idle time
+  (`card-tiers.js` reads rows a few milliseconds per idle callback, marks `hs-card-tiers:ranked` when done, and reads
+  the rest at once on the first filter). The card table uses `table-layout: fixed` with the widths of the automatic
+  layout, so rows put in cost no table-wide measuring.
 - Each swap is marked with `performance.mark('hs-soft-nav:start')` and `hs-soft-nav:end`; the card tier suite holds the
-  long animation frames between them to the budget (our script time per frame ≤ 50 ms at 4× CPU, best of three
-  production-size swaps of 352 rows; forced layout of the helper ≤ 15 ms; blocking time is reported, not gated: in the
-  one-CPU CI container every painting frame of this page costs 50–70 ms at 4×).
+  long animation frames from the start until the page script has ranked the rows to the budget, on every one of three
+  production-size swaps of 352 rows: our script time (`soft-nav.js` + `card-tiers.js`) ≤ 50 ms a frame at 4× CPU and
+  forced layout ≤ 15 ms. This budget runs in `tests/arena-card-tiers/perf.mjs`, a container of its own with two CPUs:
+  under the one-CPU quota of the other browser checks the browser's compositor, GPU and network threads use up the
+  quota and the page's main thread stops for up to ~100 ms at random inside whatever task runs (each step of a swap
+  measures 1–5 ms at 4×). The CI runner is the reference; on a faster idle machine run it with `HS_PERF_CPU=6`.
+  Reported, not gated: blocking time (the frame of the click itself is mostly Chrome's hit-testing of a page with
+  ~11 000 layout objects, and in the one-CPU container every painting frame of this page costs 50–70 ms at 4×), and
+  the p90 of render-only frames during the swaps against frames repainting the same page with no swap (the swap's
+  frames lay out and paint the new rows; a bare repaint stays under the 50 ms the browser reports).
 - Anything unexpected (another site, an error, a part missing from the answer) falls back to a normal page load.
 
 The site counter (Plausible) records each `pushState` as a page view by itself; nothing extra is sent.
@@ -47,7 +63,8 @@ The site counter (Plausible) records each `pushState` as a page view by itself; 
 
 `python3 -m unittest tests.test_soft_nav`, `php tests/fixtures/soft-nav.php`, and the browser suites of the pages
 (`ops/integration/arena-card-tiers.sh`, `bg-heroes.sh`, `bg-timewarp.sh`): in-place switch, prefetch reuse,
-Back/Forward with scroll, newest click wins, A→B→A on a slow answer, no layout shift on a slow answer, reduced motion,
+Back/Forward with scroll, newest click wins, A→B→A on a slow answer, A→B→A→B while B's rows are still coming in,
+Back during a swap and then a click on the shown page, no layout shift on a slow answer, reduced motion,
 no-JS links, the first insertion holding a screen of rows, and the frame budget above.
 
 ## Rollback

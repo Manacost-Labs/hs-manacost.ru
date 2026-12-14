@@ -205,9 +205,9 @@ const swapShift = await page.evaluate(before => window.__allShift - before, shif
 check(swapShift < 0.01, `No layout shift when the slow answer is swapped in: ${swapShift}`);
 check(await page.evaluate(() => window.__softMarker) === 'kept', 'Still the same page after the slow switch');
 await page.unroute(`${base}${path}warrior/`);
-// Three swaps to class pages padded to a production class page (352 rows; the live pages carry 330–360), at 4× CPU.
+// Class pages padded to a production class page (352 rows; the live pages carry 330–360). The frame budget of
+// swaps to such pages is held in perf.mjs (a container of its own).
 const LARGE = 352;
-const LARGE_PAGES = [['shaman', 'Шамана'], ['warlock', 'Чернокнижника'], ['death-knight', 'Рыцаря смерти']];
 const pad = async route => {
 	const response = await route.fetch();
 	const html = await response.text();
@@ -217,73 +217,6 @@ const pad = async route => {
 	const padded = Array.from({ length: LARGE }, (_, index) => rows[index % rows.length]).join('');
 	await route.fulfill({ response, body: html.slice(0, open) + padded + html.slice(close) });
 };
-for (const [key] of LARGE_PAGES) {
-	await page.route(`${base}${path}${key}/`, pad);
-}
-const ends = () => page.evaluate(() => performance.getEntriesByName('hs-soft-nav:end').length);
-for (const [key, name] of LARGE_PAGES) {
-	const before = await ends();
-	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-	await page.locator(`.hs-ctl-switch a[href="/arena/card-tier-list/${key}/"]`).click();
-	await page.waitForFunction(([text, count]) => document.querySelector('h1').textContent.includes(text)
-		&& performance.getEntriesByName('hs-soft-nav:end').length > count, [name, before], { timeout: 30000 });
-	await page.waitForTimeout(400);
-	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-	check(await page.locator('[data-rows] tr').count() === LARGE, `The production-size page arrives whole: ${LARGE} rows (${key})`);
-}
-for (const [key] of LARGE_PAGES) {
-	await page.unroute(`${base}${path}${key}/`, pad);
-}
-// Frame budget of the three production-size swaps (hs-soft-nav:start to one frame after hs-soft-nav:end): in each long
-// animation frame, the script time of the switch helper and the page script, and the blocking time of the frame; the
-// best of the three swaps keeps both within budget at 4× CPU (the suite's one-CPU container stalls at random, so one
-// swap may not), and no frame of any swap has the helper force more than 15 ms of layout. The worst frames are
-// reported with their scripts.
-const OURS = /^(hs-soft-nav\/soft-nav\.js|hs-arena-card-tiers\/card-tiers\.js)$/;
-const budget = await page.evaluate(() => {
-	const marks = performance.getEntriesByType('mark').filter(mark => mark.name.startsWith('hs-soft-nav:'));
-	const spans = [];
-	marks.forEach((mark, index) => {
-		const next = marks[index + 1];
-		if (mark.name === 'hs-soft-nav:start' && next && next.name === 'hs-soft-nav:end') {
-			spans.push([mark.startTime, next.startTime + 20]);
-		}
-	});
-	return spans.slice(-3).map(([from, to]) => window.__frames.filter(frame => frame.start + frame.duration >= from && frame.start <= to));
-});
-const perSwap = budget.map(all => {
-	// Frames of the swap: those running our scripts, and render-only ones (the rows put in); frames of other scripts
-	// (ads, counters) are not ours to budget.
-	const frames = all.filter(frame => !frame.scripts.length || frame.scripts.some(script => OURS.test(script.source)));
-	const ours = frames.map(frame => frame.scripts.filter(script => OURS.test(script.source)).reduce((sum, script) => sum + script.duration, 0));
-	const worst = [...frames].sort((a, b) => b.blocking - a.blocking)[0];
-	return {
-		script: Math.max(0, ...ours),
-		blocking: worst ? worst.blocking : 0,
-		forced: Math.max(0, ...frames.flatMap(frame => frame.scripts.filter(script => script.source.startsWith('hs-soft-nav/')).map(script => script.forced))),
-		worst: worst ? `${Math.round(worst.blocking)} ms blocking (frame ${Math.round(worst.duration)}, render ${Math.round(worst.render)}, style+layout ${Math.round(worst.style)}; ${worst.scripts.map(script => `${script.invoker} ${script.source} ${Math.round(script.duration)}/${Math.round(script.forced)} forced`).join(', ') || 'no script'})` : 'no long frame',
-	};
-});
-report.notes.push(`Production-size swaps at 4× CPU (${LARGE} rows): our script per frame ${perSwap.map(item => Math.round(item.script)).join(', ')} ms; most blocking per swap ${perSwap.map(item => Math.round(item.blocking)).join(', ')} ms; forced layout ${perSwap.map(item => Math.round(item.forced)).join(', ')} ms`);
-perSwap.forEach((item, index) => report.notes.push(`Worst frame of swap ${index + 1}: ${item.worst}`));
-console.log(report.notes.slice(-4).join('\n'));
-check(perSwap.length === 3, `Each measured swap marks its span: ${perSwap.length}`);
-// Our script time is gated. Blocking time is reported only: in the suite's one-CPU container every frame that paints
-// this page at 4× costs 50–70 ms (render-only frames with no script and ~1 ms of style and layout included), so a
-// blocking bound here would measure the container, not the swap.
-const bestScript = Math.min(...perSwap.map(item => item.script));
-check(bestScript <= 50, `Our scripts stay within 50 ms a frame at 4× CPU (best of three production-size swaps): ${perSwap.map(item => Math.round(item.script)).join(', ')} ms`);
-const floor = await page.evaluate(() => {
-	const idle = window.__frames.filter(frame => !frame.scripts.length);
-	return idle.length ? Math.round(Math.min(...idle.map(frame => frame.duration))) : 0;
-});
-report.notes.push(`Shortest long frame with no script at all (the container's paint floor at 4×): ${floor} ms`);
-const forced = Math.max(...perSwap.map(item => item.forced));
-check(forced <= 15, `The switch helper forces no layout of the new part: ${Math.round(forced)} ms`);
-// The new part goes in with a screen of rows; the rest follows a batch per frame.
-const inserted = (await page.evaluate(() => window.__inserted)).slice(-3);
-check(inserted.length === 3 && inserted.every(bodies => bodies.length === 1 && bodies[0] === 20), `Each swap puts in a screen of rows first: ${JSON.stringify(inserted)}`);
-check((await page.locator('.hs-swap-status[role="status"][aria-live="polite"]').textContent()).startsWith('Тир-лист карт Рыцаря смерти'), 'The new title is read out through a polite status line');
 
 // A newer choice wins: a slow class is dropped when another is clicked meanwhile, with one history entry only.
 await page.route(`${base}${path}druid/`, async route => {
@@ -319,14 +252,59 @@ await page.waitForTimeout(300);
 check(await page.locator('.hs-ctl-switch a[aria-current="page"]').getAttribute('href') === `${path}hunter/` && await barAligned(), 'A→B→A: the bar is back under the shown class');
 await page.unroute(`${base}${path}paladin/`);
 
+// A→B→A→B with B's rows still coming in: B is not left half built. The second click on A starts a swap back, the
+// click on B calls it off; B takes all its rows, its page script and its address.
+await page.route(`${base}${path}priest/`, pad);
+const babLoads = documents.length;
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+await page.locator('.hs-ctl-switch a[href="/arena/card-tier-list/priest/"]').click();
+await page.waitForFunction(() => document.querySelector('h1').textContent.includes('Жреца'), null, { timeout: 30000 });
+const filling = await page.evaluate(() => {
+	const rowsNow = document.querySelectorAll('[data-rows] tr').length;
+	document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/hunter/"]').click();
+	document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/priest/"]').click();
+	return rowsNow;
+});
+await page.waitForFunction(count => document.querySelectorAll('[data-rows] tr').length === count
+	&& document.getElementById('hs-arena-card-tiers').classList.contains('is-enhanced'), LARGE, { timeout: 30000 });
+await page.waitForTimeout(400);
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+check(filling < LARGE, `A→B→A→B: the second click on A came while B's rows were still coming in (${filling} of ${LARGE})`);
+check(page.url() === `${base}${path}priest/` && (await page.locator('h1').textContent()).includes('Жреца') && documents.length === babLoads, 'A→B→A→B: B stays, whole, with its address and no page load');
+check(await page.evaluate(() => !document.querySelector('.hs-swap [style*="opacity"]') && document.querySelector('.hs-swap').style.minHeight === '' && !document.querySelector('.hs-swap.is-loading')), 'A→B→A→B: nothing stays dimmed, held or busy');
+await page.locator('select[name="rarity"]').selectOption('epic');
+await page.waitForFunction(() => new URL(location.href).searchParams.get('rarity') === 'epic');
+check(await rows.evaluateAll(items => items.length > 0 && items.every(item => item.dataset.r === 'epic')), 'A→B→A→B: the filters of B work (its page script runs on the new part)');
+await page.locator('select[name="rarity"]').selectOption('');
+await page.waitForFunction(() => !new URL(location.href).searchParams.has('rarity'));
+await page.unroute(`${base}${path}priest/`, pad);
+
+// Back while a swap is on its way, then a click on the class still shown: the address returns to that class.
+await page.route(`${base}${path}druid/`, async route => {
+	await new Promise(resolve => setTimeout(resolve, 1500));
+	await route.continue().catch(() => {});
+});
+await page.locator('.hs-ctl-switch a[href="/arena/card-tier-list/druid/"]').click();
+await page.waitForTimeout(150);
+await page.evaluate(() => new Promise(resolve => {
+	window.addEventListener('popstate', () => {
+		document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/priest/"]').click();
+		resolve();
+	}, { once: true });
+	history.back();
+}));
+await page.waitForTimeout(1800);
+check(page.url() === `${base}${path}priest/` && (await page.locator('h1').textContent()).includes('Жреца') && await page.locator('.hs-ctl-switch a[aria-current="page"]').getAttribute('href') === `${path}priest/` && documents.length === babLoads, 'Back during a swap, then the shown class: the page and the address stay on that class');
+await page.unroute(`${base}${path}druid/`);
+
 // Back returns to where the reader was on the page they left.
 await page.evaluate(() => window.scrollTo(0, 420));
 await page.waitForTimeout(100);
 await page.evaluate(() => document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/rogue/"]').click());
 await page.waitForURL(`${base}${path}rogue/`);
 await page.goBack();
-await page.waitForURL(`${base}${path}hunter/`);
-await page.waitForFunction(() => document.querySelector('h1').textContent.includes('Охотника'));
+await page.waitForURL(`${base}${path}priest/`);
+await page.waitForFunction(() => document.querySelector('h1').textContent.includes('Жреца'));
 await page.waitForTimeout(400);
 const backScroll = await page.evaluate(() => window.scrollY);
 check(Math.abs(backScroll - 420) < 2, `Back restores the scroll position of the entry: ${backScroll}`);

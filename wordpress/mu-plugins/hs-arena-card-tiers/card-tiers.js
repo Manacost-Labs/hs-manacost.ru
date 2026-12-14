@@ -46,9 +46,9 @@
 			return clean === '' || clean === '—' || Number.isNaN(Number(clean)) ? null : Number(clean);
 		};
 
-		// Rows are read a batch per task after the start (a production class page has ~350; reading them all in one
-		// task is a long task on a slow phone); the first filter or sort reads whatever is left at once.
-		const READ_BATCH = 60;
+		// Rows are read in idle time after the start, a few milliseconds at a time (a production class page has ~350;
+		// reading them all at once is a long task on a slow phone); the first filter or sort reads whatever is left.
+		const READ_SLICE = 4;
 		const elements = [...body.rows];
 		const rows = [];
 		const read = (element) => {
@@ -87,20 +87,27 @@
 						row.rank = index;
 					});
 				ranked = true;
+				performance.mark('hs-card-tiers:ranked');
 			}
 		}
 		const all = () => {
 			readUpTo(elements.length);
 			return rows;
 		};
-		const pump = () => {
+		const idle = window.requestIdleCallback
+			? (callback) => window.requestIdleCallback(callback, { timeout: 1000 })
+			: (callback) => window.setTimeout(() => callback(null), 16);
+		const pump = (deadline) => {
 			if (signal.aborted || ranked) {
 				return;
 			}
-			readUpTo(rows.length + READ_BATCH);
-			window.setTimeout(pump, 0);
+			const until = performance.now() + Math.min(READ_SLICE, deadline && !deadline.didTimeout ? deadline.timeRemaining() : READ_SLICE);
+			do {
+				readUpTo(rows.length + 4);
+			} while (!ranked && performance.now() < until);
+			idle(pump);
 		};
-		window.setTimeout(pump, 0);
+		idle(pump);
 
 		const search = form.elements.q;
 		const sortSelect = form.elements.sort;

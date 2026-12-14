@@ -26,9 +26,13 @@
 	const SLOW = 250;
 	const TTL = 10 * 60 * 1000;
 	const KEEP = 16;
-	// A long table goes in by parts: the first rows with the new part, the rest a frame at a time (no long task).
-	const FIRST_ROWS = 20;
-	const ROWS_PER_FRAME = 30;
+	// A long table goes in by parts: the first rows with the new part, the rest a few rows a frame (each frame's work
+	// stays well under 50 ms on a slow phone).
+	const FIRST_ROWS = 10;
+	const ROWS_PER_FRAME = 12;
+	// The old table sheds its rows SHED_ROWS at a time, for up to SHED_TIME ms a frame.
+	const SHED_ROWS = 24;
+	const SHED_TIME = 6;
 	const cache = new Map();
 	const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 	let pending = null;
@@ -39,6 +43,12 @@
 	let wanted = shown;
 	// Puts the waiting part back as it was when its swap is called off.
 	let restore = null;
+	// Elements dimmed right now (by the swap on its way, or a new part still to fade in); a newer swap takes them over.
+	let dimmedNow = new Set();
+	// Lower rows the waiting part shed (they go back if its swap is called off).
+	let shed = [];
+	// The part put in place whose rows, history entry or page script are still to come.
+	let unfinished = null;
 	let status = null;
 
 	// History calls can throw (Safari limits how often they run); a failed one must not stop a swap half way.
@@ -58,6 +68,11 @@
 	const task = () => new Promise((resolve) => {
 		window.setTimeout(() => resolve(), 0);
 	});
+	// The next frame, then a task after its paint: one piece of work per frame.
+	const next = async () => {
+		await frame();
+		await task();
+	};
 
 	/** Same-site address of a link that this script may handle, or null. */
 	function target(link) {
@@ -93,11 +108,14 @@
 				}
 				return response.text();
 			})
-			.then((html) => {
+			.then(async (html) => {
+				// Cutting the part out and reading the head tags are two tasks (each short on a slow phone).
 				const part = slice(html, key);
 				if (!part) {
 					throw new Error('no part');
 				}
+				await task();
+				Object.assign(part, head(html));
 				part.url = final.pathname + final.search;
 				return part;
 			});
@@ -125,7 +143,20 @@
 		'meta[property="og:url"]',
 	];
 
-	/** Markup of the marked part of an answer, its title and head tags; null when the part is missing. */
+	/** Title and head tags of an answer. */
+	function head(html) {
+		const top = html.slice(0, Math.max(0, html.indexOf('</head>')));
+		const title = /<title[^>]*>[\s\S]*?<\/title>/i.exec(top);
+		const tags = top.match(/<(?:link|meta)\b[^>]*>/gi) || [];
+		const parsed = new DOMParser().parseFromString(`<head>${title ? title[0] : ''}${tags.join('')}</head>`, 'text/html');
+		const meta = META.map((selector) => {
+			const tag = parsed.head.querySelector(selector);
+			return tag ? [...tag.attributes].map((attribute) => [attribute.name, attribute.value]) : null;
+		});
+		return { title: parsed.title.trim(), meta };
+	}
+
+	/** Markup of the marked part of an answer; null when the part is missing. */
 	function slice(html, key) {
 		const at = html.indexOf(`data-hs-swap="${key}"`);
 		const start = at < 0 ? -1 : html.lastIndexOf('<', at);
@@ -133,14 +164,6 @@
 		if (start < 0 || end < 0) {
 			return null;
 		}
-		const top = html.slice(0, Math.max(0, html.indexOf('</head>')));
-		const title = /<title[^>]*>[\s\S]*?<\/title>/i.exec(top);
-		const tags = top.match(/<(?:link|meta)\b[^>]*>/gi) || [];
-		const head = new DOMParser().parseFromString(`<head>${title ? title[0] : ''}${tags.join('')}</head>`, 'text/html');
-		const meta = META.map((selector) => {
-			const tag = head.head.querySelector(selector);
-			return tag ? [...tag.attributes].map((attribute) => [attribute.name, attribute.value]) : null;
-		});
 		// Long tables keep a screen of rows in the part; the rest goes in batches, each parsed in a frame of its own.
 		const batches = [];
 		const shell = html.slice(start, end).replace(/(<tbody\b[^>]*)>([\s\S]*?)<\/tbody>/gi, (match, open, inner) => {
@@ -157,7 +180,7 @@
 			batches.push(list);
 			return `${open} data-hs-swap-rows="${batches.length - 1}">${lead}${rows.slice(0, FIRST_ROWS).join('')}</tbody>`;
 		});
-		return { html: shell, batches, title: head.title.trim(), meta };
+		return { html: shell, batches };
 	}
 
 	/** The head tags of the new address replace those of the old one. */
@@ -291,6 +314,27 @@
 		});
 	}
 
+	/** Dims parts for a swap; what an older swap left dimmed and this one does not dim comes back at once. */
+	function hold(parts, animate) {
+		const next = new Set(parts);
+		dim([...dimmedNow].filter((part) => !next.has(part)), '', false);
+		dimmedNow = next;
+		dim(parts, DIM, animate);
+	}
+
+	/** Parts back to full opacity; their transition goes after the fade unless a newer swap dimmed them again. */
+	function lift(parts, animate) {
+		parts.forEach((part) => dimmedNow.delete(part));
+		dim(parts, '', animate);
+		if (animate) {
+			window.setTimeout(() => parts.forEach((part) => {
+				if (!dimmedNow.has(part)) {
+					part.style.transition = '';
+				}
+			}), FADE + 50);
+		}
+	}
+
 	function syncHeader(previous, next) {
 		const header = document.getElementById('hs-hdr');
 		if (!header) {
@@ -307,15 +351,37 @@
 		});
 	}
 
-	/** Long tables of the part on its way out shed their lower rows (they come back if the swap is called off). */
-	function trim(scope) {
-		return [...scope.querySelectorAll('tbody')]
-			.filter((body) => body.rows.length > FIRST_ROWS + ROWS_PER_FRAME / 2)
-			.map((body) => {
-				const rows = [...body.rows].slice(FIRST_ROWS);
-				rows.forEach((row) => row.remove());
-				return { body, rows };
-			});
+	/**
+	 * Long tables of the part on its way out shed their lower rows (then taking the old part down costs little), from
+	 * the bottom up, a few milliseconds a frame: taking hundreds of rows out at once is itself a long task.
+	 */
+	async function trim(scope, aborted) {
+		for (const body of scope.querySelectorAll('tbody')) {
+			if (body.rows.length <= FIRST_ROWS + ROWS_PER_FRAME / 2) {
+				continue;
+			}
+			const entry = { body, rows: document.createDocumentFragment() };
+			shed.push(entry);
+			while (body.rows.length > FIRST_ROWS) {
+				const until = performance.now() + SHED_TIME;
+				do {
+					const range = document.createRange();
+					range.setStartBefore(body.rows[Math.max(FIRST_ROWS, body.rows.length - SHED_ROWS)]);
+					range.setEndAfter(body.lastChild);
+					entry.rows.prepend(range.extractContents());
+				} while (body.rows.length > FIRST_ROWS && performance.now() < until);
+				await next();
+				if (aborted()) {
+					return;
+				}
+			}
+		}
+	}
+
+	/** The shed rows go back where they were (a later shed holds earlier rows, so it goes back first). */
+	function unshed() {
+		shed.reverse().forEach(({ body, rows }) => body.append(rows));
+		shed = [];
 	}
 
 	async function go(url, key, options) {
@@ -328,6 +394,7 @@
 		const controller = new AbortController();
 		pending = controller;
 		const ticket = ++generation;
+		const aborted = () => controller.signal.aborted;
 		wanted = url.pathname + url.search;
 		// The span of a swap for performance tools (and the browser suites' frame budget).
 		performance.mark('hs-soft-nav:start', { detail: { key, href: url.href } });
@@ -337,41 +404,44 @@
 		const height = options.height || old.offsetHeight;
 		old.style.minHeight = `${Math.max(height, parseFloat(old.style.minHeight) || 0)}px`;
 		const waiting = dimmed(old, options.nav);
-		dim(waiting, DIM, fade);
+		hold(waiting, fade);
 		const slow = window.setTimeout(() => {
 			old.classList.add('is-loading');
 			old.setAttribute('aria-busy', 'true');
 		}, SLOW);
 		restore = () => {
 			window.clearTimeout(slow);
-			dim(waiting, '', fade);
-			if (fade) {
-				window.setTimeout(() => dim(waiting, '', false), FADE + 50);
-			}
+			lift(waiting, fade);
 			old.classList.remove('is-loading');
 			old.removeAttribute('aria-busy');
-			old.style.minHeight = '';
+			// The shed rows are back before the height goes (no jump); a part still taking its rows keeps it until then.
+			unshed();
+			if (unfinished !== old) {
+				old.style.minHeight = '';
+			}
 		};
+		// Each step in a frame of its own: the answer is cut, the old long tables shed their lower rows (dimmed, held at
+		// height), the new part is parsed, then put in place.
 		let part = null;
 		let element = null;
-		let shed = [];
 		try {
 			part = await get(url.href, key, controller.signal);
-			// Parse in a task of its own, put in place in the next one; the old long tables shed their lower rows
-			// meanwhile (dimmed, held at height), so taking the old part down costs little.
-			await frame();
-			if (!controller.signal.aborted) {
+			await next();
+			// A part still taking its rows is left whole (its rows keep their order if the swap is called off).
+			if (!aborted() && old !== unfinished) {
+				await trim(old, aborted);
+			}
+			if (!aborted()) {
 				element = build(part, key);
-				shed = trim(old);
-				await task();
+				await next();
 			}
 		} catch (error) {
 			element = null;
 		} finally {
 			window.clearTimeout(slow);
 		}
-		if (controller.signal.aborted) {
-			shed.forEach(({ body, rows }) => body.append(...rows));
+		// Called off: a newer swap takes the part over as it is, or stay() put it back.
+		if (aborted()) {
 			return;
 		}
 		pending = null;
@@ -380,6 +450,7 @@
 			location.assign(url.href);
 			return;
 		}
+		shed = [];
 		const address = part.url || url.pathname + url.search;
 		const focused = old.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null;
 		const previous = shown;
@@ -388,7 +459,9 @@
 		const held = old.style.minHeight;
 		element.style.minHeight = held;
 		if (fade) {
-			dim(parts, DIM, false);
+			hold(parts, false);
+		} else {
+			hold([], false);
 		}
 		const later = part.batches.map((batches, index) => {
 			const body = element.querySelector(`tbody[data-hs-swap-rows="${index}"]`);
@@ -404,6 +477,7 @@
 		old.replaceWith(element);
 		shown = address;
 		wanted = address;
+		unfinished = element;
 		if (part.title) {
 			document.title = part.title;
 		}
@@ -412,57 +486,65 @@
 		// tables a batch per frame; then history, and in a task of its own the page script on the whole new part (so its
 		// hash or query rewrite lands on the new entry). A history entry added before the first paint makes Chrome lay
 		// the whole new part out inside this task.
-		await frame();
-		await task();
-		if (ticket !== generation) {
+		// A newer click does not leave this part half built: while it is in the page it takes all its rows and its page
+		// script. Only the history entry, scroll, read-out and fade belong to the newest choice (a newer swap or stay()
+		// sees to them).
+		await next();
+		if (!element.isConnected) {
 			return;
 		}
-		syncHeader(previous, shown);
+		syncHeader(previous, address);
 		watch(element);
-		if (focused) {
-			const again = [...element.querySelectorAll('a[href]')].find((link) => link.getAttribute('href') === focused);
-			again?.focus({ preventScroll: true });
-		}
-		if (fade) {
-			dim(parts, '', true);
-			window.setTimeout(() => dim(parts, '', false), FADE + 50);
+		if (ticket === generation) {
+			if (focused) {
+				const again = [...element.querySelectorAll('a[href]')].find((link) => link.getAttribute('href') === focused);
+				again?.focus({ preventScroll: true });
+			}
+			lift(parts, fade);
 		}
 		for (const { body, batches } of later) {
 			for (const batch of batches) {
 				body.append(...adopt(batch));
-				await frame();
-				await task();
-				if (ticket !== generation) {
+				await next();
+				if (!element.isConnected) {
 					return;
 				}
 			}
 		}
-		if (push) {
-			remember('pushState', { hsSwap: key, hsScroll: window.scrollY }, address);
-		} else if (typeof options.scroll === 'number') {
-			window.scrollTo(window.scrollX, options.scroll);
+		if (ticket === generation) {
+			if (push) {
+				remember('pushState', { hsSwap: key, hsScroll: window.scrollY }, address);
+			} else if (typeof options.scroll === 'number') {
+				window.scrollTo(window.scrollX, options.scroll);
+			}
+			announce(part.title || document.title);
 		}
-		announce(part.title || document.title);
 		await task();
-		if (ticket !== generation) {
+		if (!element.isConnected) {
 			return;
 		}
+		unfinished = null;
 		document.dispatchEvent(new CustomEvent('hs:swap', { detail: { key, element } }));
 		// The kept height goes as soon as the new content fills it; a shorter part keeps it until the reader's next tap
-		// or key, so the page below does not jump up on its own.
-		const last = element.lastElementChild;
-		const release = () => {
-			element.style.minHeight = '';
-		};
-		if (!last || last.getBoundingClientRect().bottom - element.getBoundingClientRect().top >= parseFloat(held)) {
-			release();
-		} else {
-			['pointerdown', 'keydown'].forEach((type) => document.addEventListener(type, release, { once: true, capture: true }));
+		// or key, so the page below does not jump up on its own. A newer swap on its way holds the height itself.
+		if (!pending) {
+			const last = element.lastElementChild;
+			const release = () => {
+				element.style.minHeight = '';
+			};
+			if (!last || last.getBoundingClientRect().bottom - element.getBoundingClientRect().top >= parseFloat(held)) {
+				release();
+			} else {
+				['pointerdown', 'keydown'].forEach((type) => document.addEventListener(type, release, { once: true, capture: true }));
+			}
 		}
 		performance.mark('hs-soft-nav:end', { detail: { key, href: url.href } });
 	}
 
-	/** Back to the page still shown while a swap is on its way: the swap is called off, nothing loads. */
+	/**
+	 * Back to the page shown while a swap is on its way: the swap is called off, nothing loads. The address bar
+	 * follows the shown page (after Back, or when the shown part was put in place but its entry not yet added).
+	 */
 	function stay(link) {
 		pending?.abort();
 		pending = null;
@@ -470,6 +552,10 @@
 		wanted = shown;
 		restore?.();
 		restore = null;
+		const part = document.querySelector('.hs-swap');
+		if (part && location.pathname + location.search !== shown) {
+			remember('pushState', { hsSwap: part.dataset.hsSwap, hsScroll: window.scrollY }, shown);
+		}
 		if (link) {
 			choose(link);
 		}

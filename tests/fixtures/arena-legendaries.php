@@ -227,7 +227,7 @@ ini_set('serialize_precision', '-1');
 check(str_contains($html, 'data-search="г&#039;уун гематург кровь вампира кровавое отродье"'), 'Search text in lower case');
 check(str_contains($html, 'data-marks="{&quot;winrate&quot;:[50,45]}"'), 'Win rate marks shared with the script');
 check(str_contains($html, 'placeholder="Найти карту: Г&#039;уун, Радж"'), 'Search examples are the two most picked');
-check(substr_count($html, 'class="hs-alg-class"') === 11 && str_contains($html, 'data-class="death-knight" aria-pressed="false" title="Рыцарь смерти"><img src="https://hs-manacost.ru/wp-content/mu-plugins/hs-arena-legendaries/classes/deathknight.webp"'), 'Eleven class buttons with icons');
+check(substr_count($html, 'class="hs-alg-class"') === 11 && preg_match('~data-class="death-knight" aria-pressed="false" title="Рыцарь смерти"><img src="https://hs-manacost\.ru/wp-content/mu-plugins/hs-arena-legendaries/classes/deathknight\.webp\?ver=[0-9a-f]{8}"~u', $html), 'Eleven class buttons with icons, versioned by their file');
 check(substr_count($html, 'data-controls>') === 2 && !str_contains($html, 'data-controls hidden'), 'Controls keep their place from the first paint, so the list never jumps');
 check(str_contains($html, '<div class="hs-alg-search"><label>') && str_contains($html, 'aria-keyshortcuts="/"></label><button type="button" class="hs-alg-search__clear" data-clear hidden title="Очистить поиск">'), 'Search with a shortcut and its own clear button, outside the label so the field keeps its name');
 check(str_contains($html, '<button type="button" class="hs-alg-reset" data-reset>Сбросить фильтры</button>'), 'Nothing found offers a reset');
