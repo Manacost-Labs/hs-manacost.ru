@@ -26,6 +26,7 @@ final class HS_Site_Feed {
 	/** Hook registration. */
 	public static function register(): void {
 		HS_Site_Feed_Query::register();
+		add_action( 'template_redirect', array( self::class, 'metadata' ), 11 );
 		add_action( 'template_redirect', array( self::class, 'redirect_paged' ) );
 		add_filter( 'template_include', array( self::class, 'template' ), 20 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
@@ -43,6 +44,16 @@ final class HS_Site_Feed {
 	/** Whether the current request is the feed page with the new layout switched on. */
 	public static function is_feed_page(): bool {
 		return is_page( self::PAGE_SLUG ) && ! get_option( self::DISABLE_OPTION );
+	}
+
+	/** Only the main, unfiltered listing carries the search title. */
+	public static function metadata(): void {
+		if ( ! self::is_feed_page() || is_feed() || is_preview() || self::is_variant() ) {
+			return;
+		}
+		foreach ( array( 'pre_get_document_title', 'wp_title', 'indexpilot_title', 'aioseo_title' ) as $hook ) {
+			add_filter( $hook, static fn() => 'Новости и обновления Hearthstone — лента Манакост', 100000 );
+		}
 	}
 
 	/**
