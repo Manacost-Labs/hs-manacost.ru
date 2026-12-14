@@ -185,7 +185,8 @@ final class HS_Arena_Legendaries_Page {
 		if ( ! self::current() && ! self::on_hub() ) {
 			return;
 		}
-		wp_enqueue_style( 'hs-arena-tiles', plugin_dir_url( __FILE__ ) . 'tiles.css', array(), self::version( 'tiles.css' ) );
+		HS_Card_Tile::enqueue();
+		wp_enqueue_style( 'hs-arena-tiles', plugin_dir_url( __FILE__ ) . 'tiles.css', array( HS_Card_Tile::HANDLE ), self::version( 'tiles.css' ) );
 		if ( ! self::current() ) {
 			return;
 		}

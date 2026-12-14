@@ -18,7 +18,6 @@ final class HS_Arena_Legendaries_Render {
 
 	private const RENDER = self::ART_HOST . '/v1/render/latest/ruRU/';
 	private const ART    = self::ART_HOST . '/v1/256x/';
-	private const TILE   = self::ART_HOST . '/v1/tiles/';
 
 	/**
 	 * Groups printed with immediate images: the first row on a wide screen. The others keep the
@@ -290,17 +289,18 @@ final class HS_Arena_Legendaries_Render {
 	 * @param bool                 $eager Load without deferring.
 	 */
 	private static function tile( array $card, bool $eager ): string {
-		$loading = $eager ? self::NOW : self::LATER;
-		$id      = (string) $card['id'];
-		$name    = '' !== (string) $card['name'] ? (string) $card['name'] : $id;
-		$rarity  = strtolower( (string) $card['rarity'] );
-		$count   = (int) $card['count'];
-		return '<a class="hs-alg-tile' . ( '' === $rarity ? '' : ' hs-alg-tile--' . esc_attr( $rarity ) ) . '" href="' . esc_url( self::render( $id, 512 ) ) . '" data-hs-lightbox data-card="' . esc_attr( $id ) . '" data-caption="' . esc_attr( $name ) . '">'
-			. '<span class="hs-alg-tile__cost">' . ( null === $card['cost'] ? '' : (int) $card['cost'] ) . '</span>'
-			. '<span class="hs-alg-tile__name">' . esc_html( $name ) . '</span>'
-			. ( $count > 1 ? '<span class="hs-alg-tile__count"><span class="screen-reader-text">, копий: </span>×' . $count . '</span>' : '' )
-			. '<img class="hs-alg-tile__art" src="' . esc_url( self::TILE . rawurlencode( $id ) . '.webp' ) . '" alt="" width="256" height="59" decoding="async"' . $loading . '>'
-			. '</a>';
+		$id = (string) $card['id'];
+		return HS_Card_Tile::html(
+			$id,
+			(string) $card['name'],
+			null === $card['cost'] ? null : (int) $card['cost'],
+			(string) $card['rarity'],
+			(int) $card['count'],
+			array(
+				'href'  => self::render( $id, 512 ),
+				'eager' => $eager,
+			)
+		);
 	}
 
 	/**
