@@ -98,11 +98,12 @@ control's name). A part that appears or disappears
   (235 px under 768 px). The address update runs in its own task: `pushState` restyles every link,
   about 15 ms at 4×. A newer request holds it back: a cancelled request writes it, Back/Forward drops it. The scroll
   position is saved only into the entry of the list on screen. History calls sit in `try`, because Safari throws when they are rate-limited.
-  The integration gate observes long animation frames at a 4× CPU slowdown: per swap, at most 50 ms of
+  The frame budget (`tests/card-library/perf.mjs`) runs in a container of its own with two CPUs: under a
+  one-CPU quota the browser's own threads stall the main thread at random. It observes long animation
+  frames at a 4× CPU slowdown (`HS_PERF_CPU` sets another rate): per swap, at most 50 ms of
   `library.js` script, at most 15 ms of forced style and layout, and no frame blocking more than 10 ms. The gate also checks that the browser reports long animation
   frames, and that a control swap at 20× is attributed to `library.js`.
-  Raw long tasks are only reported (`report.json` → `longTasks`), because on the one-CPU container they
-  also hold rendering and CPU quota stalls.
+  Raw long tasks are only reported (`perf.json` → `frames`), because they also hold rendering time.
 - A polite status outside the swapped markup (`#hscl-live`) reads the «Найдено N» line or the new
   heading. If the page has a Yandex Metrika counter (`yaCounterNNN`), each swap is sent to it as a
   page view. `gtag` is not called: GA4 enhanced measurement already counts history changes.

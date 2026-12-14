@@ -2,7 +2,7 @@
 // card pages, Battlegrounds kinds, keyboard, widths 320–1440, dark theme. Saves page HTML for the port audit.
 import { chromium } from 'playwright';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { deflateSync } from 'node:zlib';
+import { art, stubArt } from './support.mjs';
 import assert from 'node:assert/strict';
 
 const env = Object.fromEntries(readFileSync('.artifacts/integration/runtime.env', 'utf8').split('\n').filter(l => l.includes('=')).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
@@ -17,32 +17,6 @@ const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
 const overflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const local = url => url.replace(/^https?:\/\/[^/]+/, '');
 
-// Card art comes from two hosts; the test answers with flat PNGs of the real shapes (404×558 renders, 256×388
-// Battlegrounds renders, 256×59 tiles), so lazy loading and aspect ratios behave like production without network.
-const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
-const crc32 = bytes => { let c = 0xffffffff; for (const b of bytes) c = crcTable[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-const chunk = (type, data) => {
-	const head = Buffer.alloc(8); head.writeUInt32BE(data.length, 0); head.write(type, 4, 'ascii');
-	const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(Buffer.concat([Buffer.from(type, 'ascii'), data])), 0);
-	return Buffer.concat([head, data, crc]);
-};
-const png = (width, height) => {
-	const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(width, 0); ihdr.writeUInt32BE(height, 4); ihdr[8] = 8; ihdr[9] = 2;
-	const row = Buffer.alloc(1 + width * 3); for (let x = 0; x < width; x++) row.set([120, 96, 60], 1 + x * 3);
-	return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(Buffer.concat(Array(height).fill(row)))), chunk('IEND', Buffer.alloc(0))]);
-};
-const art = { card: png(404, 558), bg: png(256, 388), bg2: png(512, 776), tile: png(256, 59) };
-let artRequests = 0;
-const stubArt = async context => {
-	await context.route(/^https:\/\/(api\.kolodahearthstone\.com\/uploads|art\.hearthstonejson\.com)\//, route => {
-		artRequests++;
-		const url = route.request().url();
-		const body = url.includes('/tiles/') ? art.tile : url.includes('/bgs/') ? (url.includes('/512x/') ? art.bg2 : art.bg) : art.card;
-		return route.fulfill({ status: 200, contentType: 'image/png', body });
-	});
-	// Nothing else leaves the test site: fonts, ads and counters are not ours.
-	await context.route(url => !url.href.startsWith(base) && !/^https:\/\/(api\.kolodahearthstone\.com\/uploads|art\.hearthstonejson\.com)\//.test(url.href), route => route.abort());
-};
 const head = page => page.evaluate(() => ({
 	marker: document.head.innerHTML.includes('<!-- IndexPilot fixture -->'),
 	canonical: [...document.querySelectorAll('link[rel="canonical"]')].map(l => l.href),
@@ -60,7 +34,7 @@ const save = async (page, name) => {
 check(fixture.cards >= 1000 && fixture.standard >= 300 && fixture.minions >= 20, 'The import stored a whole catalog');
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-await stubArt(context);
+await stubArt(context, base);
 const page = await context.newPage();
 page.on('pageerror', e => report.errors.push(e.message));
 
@@ -109,10 +83,6 @@ const freshTitle = async url => { const other = await context.newPage(); await o
 await page.addInitScript(() => {
 	window.hsclShift = 0;
 	new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) window.hsclShift += e.value; }).observe({ type: 'layout-shift', buffered: true });
-	// Long tasks with their start, and the windows in which the library navigates (busy flag set to removed).
-	window.hsclLong = [];
-	new PerformanceObserver(list => { for (const e of list.getEntries()) window.hsclLong.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true });
-
 });
 await page.goto(`${base}/library/`);
 await page.waitForLoadState('load');
@@ -127,7 +97,7 @@ check(page.url() === `${base}/library/` && fetches.length === 0 && await page.lo
 await page.waitForURL(/class=/);
 await settled();
 check(fetches.length === 1 && await marked(), 'One request after the keyboard pause, without a reload: ' + fetches.length);
-await page.evaluate(() => { window.hsclShift = 0; window.hsclLong = []; });
+await page.evaluate(() => { window.hsclShift = 0; });
 fetches.length = 0;
 const before = await page.locator('.hscl-card__name').first().textContent();
 await page.locator('select[name="class"]').selectOption('mage');
@@ -400,74 +370,7 @@ check(/class=druid&type=/.test(page.url()) && await page.locator('select[name="t
 check(await page.evaluate(() => history.length) === entries + 1, 'The superseded request adds no history entry');
 check(await page.evaluate(() => window.hsclShift) < 0.01, 'Nothing shifts with a slow answer: ' + await page.evaluate(() => window.hsclShift));
 await page.unroute(/\/library\/wild\/\?class=druid$/);
-// A swap costs at most 50 ms of the library's script time on a four times slower processor, forces at most
-// 15 ms of style and layout, and no frame of it blocks input for more than 10 ms beyond the 50 ms a long
-// animation frame already discounts (so no frame over about 60 ms, rendering included). Long animation frames
-// attribute script time to its source; raw long tasks are reported, not gated.
-check(await page.evaluate(() => PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')), 'The browser reports long animation frames');
-const cdp = await context.newCDPSession(page);
-await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-await page.evaluate(() => {
-	window.hsclLong = [];
-	window.hsclFrames = [];
-	window.hsclSwaps = [];
-	new PerformanceObserver(list => {
-		for (const entry of list.getEntries()) {
-			window.hsclFrames.push({
-				start: Math.round(entry.startTime),
-				duration: Math.round(entry.duration),
-				blocking: Math.round(entry.blockingDuration),
-				render: Math.round(entry.duration - (entry.renderStart ? entry.renderStart - entry.startTime : entry.duration)),
-				scripts: entry.scripts.map(script => ({
-					ours: (script.sourceURL || '').includes('/hs-card-library/library.js'),
-					duration: Math.round(script.duration),
-					forced: Math.round(script.forcedStyleAndLayoutDuration),
-					invoker: script.invoker,
-					fn: script.sourceFunctionName,
-					at: script.sourceCharPosition,
-					source: (script.sourceURL || '').split('/').slice(-2).join('/').split('?')[0],
-				})),
-			});
-		}
-	}).observe({ type: 'long-animation-frame' });
-	new MutationObserver(() => {
-		if (document.documentElement.hasAttribute('data-hscl-busy')) window.hsclSwaps.push([performance.now(), Infinity]);
-		else if (window.hsclSwaps.length) window.hsclSwaps[window.hsclSwaps.length - 1][1] = performance.now();
-	}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-hscl-busy'] });
-});
-for (const [name, value] of [['class', 'mage'], ['class', 'priest'], ['class', 'mage']]) {
-	await page.locator(`select[name="${name}"]`).selectOption(value);
-	await page.waitForURL(new RegExp(`class=${value}`));
-	await settled();
-}
-await page.waitForTimeout(200);
-const timing = await page.evaluate(() => ({ long: window.hsclLong, frames: window.hsclFrames, swaps: window.hsclSwaps.map(([a, b]) => [Math.round(a), Math.round(b)]) }));
-await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-// Frames that begin inside a swap (from the request to 50 ms after the last appended items, which covers the
-// rendering of that batch, and before the next swap begins) are the swap's; each frame counts once.
-const perSwap = timing.swaps.map(([from, to], index) => {
-	const until = Math.min(to + 50, index + 1 < timing.swaps.length ? timing.swaps[index + 1][0] : Infinity);
-	const frames = timing.frames.filter(frame => frame.start >= from && frame.start < until);
-	const ours = frames.flatMap(frame => frame.scripts.filter(script => script.ours));
-	return { script: ours.reduce((sum, item) => sum + item.duration, 0), forced: ours.reduce((sum, item) => sum + item.forced, 0), blocking: Math.max(0, ...frames.map(frame => frame.blocking)), frames };
-});
-const worst = perSwap.flatMap(swap => swap.frames).sort((x, y) => y.duration - x.duration)[0] || null;
-report.longTasks = { raw: timing.long, swaps: timing.swaps, script: perSwap.map(swap => swap.script), forced: perSwap.map(swap => swap.forced), blocking: perSwap.map(swap => swap.blocking), ours: perSwap.map(swap => swap.frames.flatMap(frame => frame.scripts.filter(script => script.ours).map(script => [frame.start, script.invoker, script.duration, script.forced, script.at]))), worstFrame: worst };
-console.log('card-library swaps at 4×: script ' + JSON.stringify(report.longTasks.script) + ' ms, forced ' + JSON.stringify(report.longTasks.forced) + ' ms, blocking ' + JSON.stringify(report.longTasks.blocking) + ' ms, raw long tasks ' + JSON.stringify(timing.long) + ', worst frame ' + JSON.stringify(worst));
-check(timing.swaps.length === 3, 'Every swap was timed: ' + timing.swaps.length);
-check(Math.max(...report.longTasks.script) <= 50, 'A swap runs at most 50 ms of library script at 4× CPU slowdown: ' + JSON.stringify(report.longTasks));
-check(Math.max(...report.longTasks.forced) <= 15, 'A swap forces at most 15 ms of style and layout at 4× CPU slowdown: ' + JSON.stringify(report.longTasks));
-check(Math.max(...report.longTasks.blocking) <= 10, 'No frame of a swap blocks for more than 10 ms past the long-frame threshold at 4× CPU slowdown: ' + JSON.stringify(report.longTasks));
-// Control: at a twenty times slower processor a swap does make long frames, and they are attributed to the
-// library's script, so the gate above cannot pass for want of data.
-await page.evaluate(() => { window.hsclFrames = []; });
-await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
-await page.locator('select[name="class"]').selectOption('hunter');
-await page.waitForURL(/class=hunter/);
-await settled();
-await page.waitForTimeout(300);
-await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-check(await page.evaluate(() => window.hsclFrames.some(frame => frame.scripts.some(script => script.ours))), 'Long frames of a swap are attributed to library.js');
+// The frame budget of a swap is measured in a container of its own: tests/card-library/perf.mjs.
 
 // Keyboard: the mode switch and filters are reachable and show focus.
 await page.goto(`${base}/library/`);
@@ -552,7 +455,7 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/mini
 
 // Phone.
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-await stubArt(phone);
+await stubArt(phone, base);
 const handset = await phone.newPage();
 handset.on('pageerror', e => report.errors.push(e.message));
 await handset.addInitScript(() => {
@@ -576,7 +479,7 @@ await phone.close();
 
 // Dark theme: the site switch repaints the library with translucent fills.
 const dark = await browser.newContext({ viewport: { width: 1024, height: 900 } });
-await stubArt(dark);
+await stubArt(dark, base);
 await dark.addInitScript(() => { try { localStorage.setItem('hs-color-scheme', 'dark'); } catch (e) {} });
 const night = await dark.newPage();
 await night.goto(`${base}/library/`);
@@ -597,7 +500,7 @@ await dark.close();
 
 // Reduced motion: the same swaps without animation.
 const calm = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
-await stubArt(calm);
+await stubArt(calm, base);
 const still = await calm.newPage();
 still.on('pageerror', e => report.errors.push(e.message));
 await still.goto(`${base}/library/`);
@@ -611,7 +514,7 @@ await calm.close();
 
 // Without the script: the button submits the GET form and links are plain links.
 const plain = await browser.newContext({ viewport: { width: 1280, height: 900 }, javaScriptEnabled: false });
-await stubArt(plain);
+await stubArt(plain, base);
 const bare = await plain.newPage();
 await bare.goto(`${base}/library/`);
 check(await bare.locator('.hscl-filters .hscl-button').isVisible(), 'Without the script the button is shown');
@@ -624,7 +527,7 @@ await Promise.all([bare.waitForURL(`${base}/library/wild/`), bare.locator('.hscl
 check((await bare.locator('h1').textContent()).includes('Вольного'), 'Without the script the tabs are links');
 await plain.close();
 
-check(artRequests > 0, 'Card art was requested from the art hosts');
+check(art.requests > 0, 'Card art was requested from the art hosts');
 check(report.errors.length === 0, 'No page errors: ' + report.errors.join('; '));
 writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 2));
 await browser.close();

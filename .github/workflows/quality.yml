@@ -246,6 +246,7 @@ jobs:
             .artifacts/bg-heroes/report.json
             .artifacts/bg-heroes/screenshots/
             .artifacts/card-library/report.json
+            .artifacts/card-library/perf.json
             .artifacts/card-library/screenshots/
             .artifacts/card-library/audit/
             .artifacts/archetypes/report.json
