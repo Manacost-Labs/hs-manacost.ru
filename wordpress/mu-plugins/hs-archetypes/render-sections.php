@@ -80,8 +80,8 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 	 * @param array<string, mixed> $item   Archetype.
 	 */
 	private static function archetype_matchups( string $format, array $item ): string {
-		$matrix = HS_Archetypes_Assets::matchups( $format );
-		$own    = null !== $matrix ? (array) ( $matrix['rows'][ (string) ( $item['en'] ?? '' ) ] ?? array() ) : array();
+		$matrix = HS_Archetypes_Matchups::get( $format );
+		$own    = null !== $matrix ? HS_Archetypes_Matchups::row( $format, (string) $item['slug'], (string) ( $item['en'] ?? '' ) ) : array();
 		$known  = array();
 		foreach ( HS_Archetypes_Data::items( $format ) as $slug => $other ) {
 			$known[ (string) $other['en'] ] = array( (string) $slug, $other );

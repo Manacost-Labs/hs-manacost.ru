@@ -19,8 +19,8 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 	/**
 	 * A format list with filters, class strip and table.
 	 *
-	 * @param string                                                           $format    Public format value.
-	 * @param array{rank: string, period: string, class: string, sort: string} $selection Filters.
+	 * @param string                                                                       $format    Public format value.
+	 * @param array{rank: string, period: string, class: string, sort: string, q?: string} $selection Filters.
 	 */
 	public static function listing( string $format, array $selection ): string {
 		$meta     = HS_Archetypes_Data::format_meta( $format );
@@ -42,8 +42,11 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 		$desc  = 'wild' === $format ? 'Вольный формат: винрейт и популярность по рангам и периодам' : 'Стандарт: винрейт и популярность по рангам и периодам';
 		$head  = self::masthead( $title, HS_Archetypes_Seo::trail( $format ), self::list_art( $format ), '', $desc, $facts );
 
+		// Filter links keep a search; only the «show all» of an empty search drops it.
+		$query = self::query();
+		$links = '' === $query ? $selection : $selection + array( 'q' => $query );
 		// The switches stay in place on a script swap; the view below them is replaced with a cross-fade.
-		$nav  = self::format_switch( $format, $selection ) . self::switcher( $format, $selection );
+		$nav  = self::format_switch( $format, $links ) . self::switcher( $format, $links );
 		$html = '';
 		if ( array() === HS_Archetypes_Data::items( $format ) ) {
 			return $head . self::frame( $nav . self::view( '<p class="hs-arch-note">Статистика архетипов загружается. Загляните через несколько минут.</p>' . self::list_links( $format ) ) );
@@ -52,17 +55,16 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 			$html .= '<p class="hs-arch-note">Для этой выборки статистики пока нет. <a href="' . esc_url( HS_Archetypes_Page::list_url( $format ) ) . '">Показать все ранги за текущий патч</a></p>';
 			return $head . self::frame( $nav . self::view( $html . self::list_links( $format ) ) );
 		}
-		$html .= self::class_strip( $format, $selection, $all_rows );
-		$query = self::query();
+		$html .= self::class_strip( $format, $links, $all_rows );
 		$html .= self::search( $format, $selection, $query );
 		$rows  = '' === $selection['class'] ? $all_rows : array_values( array_filter( $all_rows, static fn( array $row ): bool => $row['class'] === $selection['class'] ) );
 		if ( array() === $rows ) {
-			$html .= '<p class="hs-arch-note">У этого класса нет архетипов в выборке. <a href="' . esc_url( HS_Archetypes_Page::list_url( $format, array_merge( $selection, array( 'class' => '' ) ) ) ) . '">Показать все классы</a></p>';
+			$html .= '<p class="hs-arch-note">У этого класса нет архетипов в выборке. <a href="' . esc_url( HS_Archetypes_Page::list_url( $format, array_merge( $links, array( 'class' => '' ) ) ) ) . '">Показать все классы</a></p>';
 		} else {
 			// Every row stays in the page: a search only marks the others, so it can be widened in place.
 			$found = array_filter( $rows, static fn( array $row ): bool => '' === $query || str_contains( self::haystack( $row ), $query ) );
 			$html .= '<p class="hs-arch-note" data-hs-arch-nomatch' . ( array() === $found ? '' : ' hidden' ) . '>Ничего не найдено. <a href="' . esc_url( HS_Archetypes_Page::list_url( $format, $selection ) ) . '">Показать все архетипы</a></p>'
-				. self::table( $format, $selection, HS_Archetypes_Data::sort( $rows, $selection['sort'] ), $query );
+				. self::table( $format, $links, HS_Archetypes_Data::sort( $rows, $selection['sort'] ), $query );
 		}
 		if ( $fetched > 0 && time() - $fetched > self::OUTDATED ) {
 			$html .= '<p class="hs-arch-note">Статистика давно не обновлялась: данные от ' . esc_html( self::date( $fetched ) ) . '.</p>';
@@ -90,9 +92,9 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 	/**
 	 * Search form: rows are filtered in place by the script, on the server without it.
 	 *
-	 * @param string                                                           $format    Public format value.
-	 * @param array{rank: string, period: string, class: string, sort: string} $selection Filters kept.
-	 * @param string                                                           $query     Current search.
+	 * @param string                                                                       $format    Public format value.
+	 * @param array{rank: string, period: string, class: string, sort: string, q?: string} $selection Filters kept.
+	 * @param string                                                                       $query     Current search.
 	 */
 	private static function search( string $format, array $selection, string $query ): string {
 		$html = '<form class="hs-arch-search" role="search" method="get" action="' . esc_url( HS_Archetypes_Page::list_url( $format ) ) . '">'
@@ -123,8 +125,8 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 	/**
 	 * Links to the two formats.
 	 *
-	 * @param string                                                           $format    Current format.
-	 * @param array{rank: string, period: string, class: string, sort: string} $selection Filters kept across formats.
+	 * @param string                                                                       $format    Current format.
+	 * @param array{rank: string, period: string, class: string, sort: string, q?: string} $selection Filters kept across formats.
 	 */
 	private static function format_switch( string $format, array $selection ): string {
 		$html = '<nav class="hs-arch-formats" aria-label="Формат"><ul>';
@@ -139,8 +141,8 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 	/**
 	 * Rank and period links; options without data are left out.
 	 *
-	 * @param string                                                           $format    Public format value.
-	 * @param array{rank: string, period: string, class: string, sort: string} $selection Filters.
+	 * @param string                                                                       $format    Public format value.
+	 * @param array{rank: string, period: string, class: string, sort: string, q?: string} $selection Filters.
 	 */
 	private static function switcher( string $format, array $selection ): string {
 		$groups = array(
@@ -171,9 +173,9 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 	/**
 	 * Class filter with each class's share of games in the slice.
 	 *
-	 * @param string                                                           $format    Public format value.
-	 * @param array{rank: string, period: string, class: string, sort: string} $selection Filters.
-	 * @param list<array<string, mixed>>                                       $rows      Rows of the slice.
+	 * @param string                                                                       $format    Public format value.
+	 * @param array{rank: string, period: string, class: string, sort: string, q?: string} $selection Filters.
+	 * @param list<array<string, mixed>>                                                   $rows      Rows of the slice.
 	 */
 	private static function class_strip( string $format, array $selection, array $rows ): string {
 		$totals = HS_Archetypes_Data::class_totals( $rows );
@@ -198,10 +200,10 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 	/**
 	 * The archetype table: links in the header sort on the server, the script sorts in place.
 	 *
-	 * @param string                                                           $format    Public format value.
-	 * @param array{rank: string, period: string, class: string, sort: string} $selection Filters.
-	 * @param list<array<string, mixed>>                                       $rows      Sorted rows.
-	 * @param string                                                           $query     Search: other rows are marked unmatched.
+	 * @param string                                                                       $format    Public format value.
+	 * @param array{rank: string, period: string, class: string, sort: string, q?: string} $selection Filters.
+	 * @param list<array<string, mixed>>                                                   $rows      Sorted rows.
+	 * @param string                                                                       $query     Search: other rows are marked unmatched.
 	 */
 	private static function table( string $format, array $selection, array $rows, string $query = '' ): string {
 		$shares   = array_map( static fn( array $row ): float => (float) ( $row['pop'] ?? 0 ), $rows );
@@ -230,8 +232,8 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 	/**
 	 * Column headers of the archetype table: links sort on the server, the script sorts in place.
 	 *
-	 * @param string                                                           $format    Public format value.
-	 * @param array{rank: string, period: string, class: string, sort: string} $selection Filters.
+	 * @param string                                                                       $format    Public format value.
+	 * @param array{rank: string, period: string, class: string, sort: string, q?: string} $selection Filters.
 	 */
 	private static function head_cells( string $format, array $selection ): string {
 		$columns = array(
@@ -257,8 +259,8 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 	/**
 	 * Caption of the archetype table: format, rank, period and class.
 	 *
-	 * @param string                                                           $format    Public format value.
-	 * @param array{rank: string, period: string, class: string, sort: string} $selection Filters.
+	 * @param string                                                                       $format    Public format value.
+	 * @param array{rank: string, period: string, class: string, sort: string, q?: string} $selection Filters.
 	 */
 	private static function caption( string $format, array $selection ): string {
 		return 'Архетипы ' . ( 'wild' === $format ? 'Вольного формата' : 'Стандарта' ) . ': ' . mb_strtolower( HS_Archetypes_Data::RANKS[ $selection['rank'] ][1] ) . ', ' . mb_strtolower( HS_Archetypes_Data::PERIODS[ $selection['period'] ][1] )

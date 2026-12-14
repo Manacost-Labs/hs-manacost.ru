@@ -463,8 +463,12 @@ body.hs-modal-open { overflow: hidden; }
     transform: none;
     transition: none;
 }
-.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-image img.deck-img-clickable {
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-image img.deck-img-clickable,
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-image-link {
     cursor: zoom-in;
+}
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-image-link {
+    display: block;
 }
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card):hover .deck-image img {
     transform: none;
@@ -960,6 +964,7 @@ body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.dec
 }
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-title a:focus-visible,
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-img-clickable:focus-visible,
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-image-link:focus-visible,
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .copy-code-btn:focus-visible,
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .proof-btn:focus-visible,
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-archetype-link:focus-visible {

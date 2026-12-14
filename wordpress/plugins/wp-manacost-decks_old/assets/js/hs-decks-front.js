@@ -988,7 +988,8 @@ jQuery(document).ready(function($) {
         function setFeedView(view, persist) {
             const list = view === 'list';
             $('.hs-decks-container-server').not(embedSelector).toggleClass('hs-view-list', list);
-            $('.hs-view-btn').each(function() {
+            // Switches of other sections (archetype pages) keep their own state.
+            $('.hs-view-btn').not('[data-hs-arch-view]').each(function() {
                 $(this).attr('aria-pressed', String($(this).data('view')) === (list ? 'list' : 'cards') ? 'true' : 'false');
             });
             if (persist) {
@@ -1000,7 +1001,7 @@ jQuery(document).ready(function($) {
             }
         }
 
-        $(document).on('click', '.hs-view-btn', function() {
+        $(document).on('click', '.hs-view-btn:not([data-hs-arch-view])', function() {
             setFeedView(String($(this).data('view')), true);
         });
         setFeedView($('.hs-decks-container-server').hasClass('hs-view-list') ? 'list' : 'cards', false);

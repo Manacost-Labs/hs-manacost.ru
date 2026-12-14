@@ -113,7 +113,8 @@ function wp_json_encode($value, $flags = 0) { return json_encode($value, $flags)
 function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
 function home_url($path = '') { return ($GLOBALS['host'] ?? 'https://hs-manacost.ru') . $path; }
 function plugin_dir_url($file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/' . basename(dirname($file)) . '/'; }
-function add_query_arg($args, $url) { return $url . '?' . http_build_query($args, '', '&', PHP_QUERY_RFC3986); }
+// As WordPress: values go in as given, the caller encodes them.
+function add_query_arg($args, $url) { return $url . '?' . implode('&', array_map(static fn($key, $value) => $key . '=' . $value, array_keys($args), $args)); }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_strip_all_tags($text) { return trim(strip_tags((string) $text)); }
 function wp_unslash($value) { return $value; }
@@ -162,7 +163,7 @@ function check(bool $condition, string $message): void {
     }
 }
 
-foreach (['values', 'parse', 'data', 'names', 'assets', 'sync', 'render-parts', 'render-sections', 'render-detail', 'render', 'page', 'seo-sitemap', 'seo', 'links', 'decks-adapter'] as $file) {
+foreach (['values', 'parse', 'data', 'names', 'matchups', 'assets', 'sync', 'render-parts', 'render-sections', 'render-detail', 'render', 'page', 'seo-sitemap', 'seo', 'links', 'decks-adapter'] as $file) {
     require __DIR__ . '/../../wordpress/mu-plugins/hs-archetypes/' . $file . '.php';
 }
 HS_Archetypes_Page::register();
@@ -246,12 +247,21 @@ check(null === HS_Archetypes_Data::detail('wild', array_key_first($snapshot['for
 check($stats['cards'] > 100 && $stats['cards'] <= 151 && $stats['backlog'] && isset($scheduled[HS_Archetypes_Sync::MORE_HOOK]), 'Cards are fetched in a bounded batch and a follow-up is booked');
 check(!empty($purged), 'Cached pages are purged after an update');
 check(is_int($stats['elapsed']) && 0 === $stats['art'] && false === $stats['art_left'], 'Runs report elapsed time and art; failed art downloads leave no art backlog');
-// Matchup matrices: one non-autoloaded option per format, keyed by English archetype names.
-$matrix = HS_Archetypes_Assets::matchups('standard');
-check(null !== $matrix && 13 === count($matrix['rows']["C'Thun Druid"]) && !isset($matrix['rows']["C'Thun Druid"]["C'Thun Druid"]) && $matrix['pop']["C'Thun Druid"] > 0, 'The Standard matchup matrix is stored');
-check(false === $autoload[HS_Archetypes_Assets::MATCHUPS_PREFIX . 'standard'] && false === $autoload[HS_Archetypes_Assets::MATCHUPS_PREFIX . 'wild'], 'Matchup matrices are not autoloaded');
-check(null === HS_Archetypes_Assets::parse_matchups(['data' => ['tables' => [['headers' => ['a', 'b'], 'rows' => [[1]]]]]]) && null === HS_Archetypes_Assets::parse_matchups('x') && null === HS_Archetypes_Assets::parse_matchups(['data' => []]), 'A short or broken matrix is refused');
-$parsed = HS_Archetypes_Assets::parse_matchups(['fetched_at' => '2026-12-14T00:00:00Z', 'data' => ['tables' => [['headers' => ['wr', 'name', 'A', 'B', 'C'], 'rows' => [['Popularity', '10%', '20%', '30%'], [50, 'A', '', 55.5, ''], [50, 'B', 44.5, '', 'x'], [50, 'C', 101, 50, '']]]]]]);
+// Matchups: per format the shares and stored archetypes, per archetype page its own row (non-autoloaded).
+$matrix = HS_Archetypes_Matchups::get('standard');
+$row    = HS_Archetypes_Matchups::row('standard', 'c-thun-druid');
+check(null !== $matrix && 13 === count($row) && !isset($row["C'Thun Druid"]) && $matrix['pop']["C'Thun Druid"] > 0 && "C'Thun Druid" === $matrix['slugs']['c-thun-druid'] && !isset($matrix['rows']), 'The Standard matchups are stored, one row per archetype');
+check(false === $autoload[HS_Archetypes_Matchups::PREFIX . 'standard'] && false === $autoload[HS_Archetypes_Matchups::PREFIX . 'wild'] && false === $autoload[HS_Archetypes_Matchups::row_option('standard', 'c-thun-druid')], 'Matchups are not autoloaded');
+// A matrix stored before the split still serves its row until the next import.
+$split = $GLOBALS['options'][HS_Archetypes_Matchups::row_option('standard', 'c-thun-druid')];
+unset($GLOBALS['options'][HS_Archetypes_Matchups::row_option('standard', 'c-thun-druid')]);
+$meta = $GLOBALS['options'][HS_Archetypes_Matchups::PREFIX . 'standard'];
+$GLOBALS['options'][HS_Archetypes_Matchups::PREFIX . 'standard'] = ['fetched' => 1, 'checked' => 1, 'pop' => [], 'rows' => ["C'Thun Druid" => ['X' => 51.0]]];
+check(['X' => 51.0] === HS_Archetypes_Matchups::row('standard', 'c-thun-druid', "C'Thun Druid"), 'A matrix of the old shape still serves its rows');
+$GLOBALS['options'][HS_Archetypes_Matchups::PREFIX . 'standard'] = $meta;
+$GLOBALS['options'][HS_Archetypes_Matchups::row_option('standard', 'c-thun-druid')] = $split;
+check(null === HS_Archetypes_Matchups::parse(['data' => ['tables' => [['headers' => ['a', 'b'], 'rows' => [[1]]]]]]) && null === HS_Archetypes_Matchups::parse('x') && null === HS_Archetypes_Matchups::parse(['data' => []]), 'A short or broken matrix is refused');
+$parsed = HS_Archetypes_Matchups::parse(['fetched_at' => '2026-12-14T00:00:00Z', 'data' => ['tables' => [['headers' => ['wr', 'name', 'A', 'B', 'C'], 'rows' => [['Popularity', '10%', '20%', '30%'], [50, 'A', '', 55.5, ''], [50, 'B', 44.5, '', 'x'], [50, 'C', 101, 50, '']]]]]]);
 check(['A' => ['B' => 55.5], 'B' => ['A' => 44.5], 'C' => ['B' => 50.0]] === $parsed['rows'] && 20.0 === (float) $parsed['pop']['B'], 'Empty, invalid and out-of-range cells are skipped');
 // Signature art: the most kept mulligan card (never the Coin); downloads are batched, failures remembered.
 $art = $options[HS_Archetypes_Assets::ART_OPTION];
@@ -275,13 +285,13 @@ $art = $GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION];
 check([] === array_diff(array_keys($art['miss']), array_values($art['sig'])) && [] === array_diff(array_values($art['sig']), array_keys($art['miss'])), 'Misses are kept for used cards only and stop retries');
 // The matrix keeps only archetypes with a page; a changed row purges that archetype's page only.
 $names = array_column(array_merge(array_values(HS_Archetypes_Data::items('standard'))), 'en');
-$matrix = HS_Archetypes_Assets::matchups('standard');
-check([] === array_diff(array_keys($matrix['rows']), $names) && [] === array_diff(array_keys($matrix['pop']), $names), 'The stored matrix keeps archetypes with a page only');
+$matrix = HS_Archetypes_Matchups::get('standard');
+check([] === array_diff(array_values($matrix['slugs']), $names) && [] === array_diff(array_keys($matrix['pop']), $names) && [] === array_diff(array_keys(HS_Archetypes_Matchups::row('standard', 'c-thun-druid')), $names), 'The stored matchups keep archetypes with a page only');
 Manacost_Koloda_API::$files['matchups-legend']['data']['tables'][0]['rows'][1][3] = 12.3;
 Manacost_Koloda_API::$files['matchups-legend']['data']['tables'][0]['rows'][] = [50, 'Unlisted Deck'] + array_fill(2, 20, 50);
-$GLOBALS['options'][HS_Archetypes_Assets::MATCHUPS_PREFIX . 'standard']['checked'] = 0;
+$GLOBALS['options'][HS_Archetypes_Matchups::PREFIX . 'standard']['checked'] = 0;
 $synced = HS_Archetypes_Assets::sync(HS_Archetypes_Data::snapshot(), time() + 5);
-check(['/archetypes/c-thun-druid/'] === $synced['paths'] && !isset(HS_Archetypes_Assets::matchups('standard')['rows']['Unlisted Deck']), 'A changed matchup row purges its own page only: ' . implode(', ', $synced['paths']));
+check(['/archetypes/c-thun-druid/'] === $synced['paths'] && !in_array('Unlisted Deck', HS_Archetypes_Matchups::get('standard')['slugs'], true) && 12.3 === HS_Archetypes_Matchups::row('standard', 'c-thun-druid')[Manacost_Koloda_API::$files['matchups-legend']['data']['tables'][0]['headers'][3]], 'A changed matchup row purges its own page only: ' . implode(', ', $synced['paths']));
 // An archetype that leaves the catalogue loses its deck and detail options; the others keep theirs.
 $gone_snapshot = HS_Archetypes_Data::snapshot();
 $gone = array_key_last($gone_snapshot['formats']['standard']['items']);
@@ -356,6 +366,14 @@ $rows     = preg_match_all('#<tr data-class=#', $html);
 check(preg_match_all('#<tr data-class=#', $searched) === $rows && $marked > 0 && $marked < $rows
     && str_contains($searched, '<p class="hs-arch-note" data-hs-arch-nomatch hidden>'), 'A search keeps every row and marks the unmatched ones');
 check(!HS_Archetypes_Page::is_default(), 'A search address is not the default list');
+// Every filter link keeps the search (encoded), so a rank, period, class, sort or format change never drops it;
+// the «show all» of an empty search is the one link without it.
+$q = rawurlencode('друид');
+preg_match_all('#<a href="([^"]+)"[^>]*rel="nofollow"#', $searched, $filters);
+check(count($filters[1]) > 10 && [] === array_filter($filters[1], static fn($href) => !str_contains($href, 'q=' . $q)), 'Every filter link keeps the search');
+check(str_contains($searched, 'href="https://hs-manacost.ru/archetypes/wild/?q=' . $q . '"') && (bool) preg_match('#data-hs-arch-nomatch hidden>Ничего не найдено\. <a href="https://hs-manacost.ru/archetypes/">#u', $searched), 'The format switch keeps the search; the reset drops it');
+check(str_contains(page('/archetypes/?q=' . rawurlencode('маг огня')), 'rank=top&amp;q=' . rawurlencode('маг огня')), 'A search with a space survives in the links');
+$searched = page('/archetypes/?q=' . $q);
 $nothing = page('/archetypes/?q=zzzz');
 check(str_contains($nothing, '<p class="hs-arch-note" data-hs-arch-nomatch>') && preg_match_all('#class="is-unmatched">#', $nothing) === $rows, 'A search without matches shows the empty note over marked rows');
 page('/archetypes/?q=%20%20');
@@ -510,6 +528,17 @@ check(isset($GLOBALS['actions']['hs_archetypes_lookup_updated'][0]) && false ===
 $GLOBALS['actions']['hs_archetypes_lookup_updated'] = [];
 HS_Archetypes_Links::save($snap);
 check([] === $GLOBALS['actions']['hs_archetypes_lookup_updated'], 'An unchanged lookup is not rewritten');
+$reordered = $snap;
+foreach (array_keys($reordered['formats']) as $format) {
+    $reordered['formats'][$format]['items'] = array_reverse($reordered['formats'][$format]['items'], true);
+}
+$writes = [];
+HS_Archetypes_Links::save($reordered);
+check([] === $GLOBALS['actions']['hs_archetypes_lookup_updated'] && !in_array(HS_Archetypes_Links::LOOKUP, $writes, true), 'The same archetypes in another API order are no change');
+// Switching the section off or on rebuilds the feed's cached deck cards, so their links follow.
+HS_Archetypes_Page::switched();
+check(1 === count($GLOBALS['actions']['hs_archetypes_lookup_updated']), 'The switch rebuilds the feed cards');
+$GLOBALS['actions']['hs_archetypes_lookup_updated'] = [];
 // Feed deck cards: «Об архетипе» goes to the site's archetype page, by term, else by name within the class.
 $deck_page = static fn(array $deck) => HS_Archetypes_Links::deck_page(null, $deck + ['format' => 'standard', 'terms' => [], 'names' => [], 'class' => '']);
 $by_term = $deck_page(['terms' => [5, 77]]);

@@ -1,6 +1,6 @@
 <?php
 /**
- * Archetypes: archetype matchups and signature card art.
+ * Archetypes: signature card art.
  *
  * @package HSManacost
  */
@@ -13,14 +13,8 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Archetypes_Assets {
 
-	public const MATCHUPS_PREFIX = 'hs_archetypes_m_';
-	public const ART_OPTION      = 'hs_archetypes_art';
+	public const ART_OPTION = 'hs_archetypes_art';
 
-	/** Public format => Data API dataset of the legend archetype matchup matrix. */
-	public const DATASETS = array(
-		'standard' => '/datasets/hsguru_matchups_legend',
-		'wild'     => '/datasets/hsguru_matchups_wild_legend',
-	);
 
 	public const ART_SOURCE = 'https://art.hearthstonejson.com/v1/512x/';
 	public const ART_DIR    = 'hs-archetypes/art';
@@ -28,12 +22,11 @@ final class HS_Archetypes_Assets {
 	/** Square widths of the stored art: row thumbnails and the masthead. */
 	public const WIDTHS = array( 128, 512 );
 
-	private const MATCHUP_TTL = 50 * MINUTE_IN_SECONDS;
-	private const ART_BATCH   = 12;
-	private const MISS_TTL    = DAY_IN_SECONDS;
-	private const QUALITY     = 78;
-	private const MAX_ART     = 1048576;
-	private const MAX_SIDE    = 1024;
+	private const ART_BATCH = 12;
+	private const MISS_TTL  = DAY_IN_SECONDS;
+	private const QUALITY   = 78;
+	private const MAX_ART   = 1048576;
+	private const MAX_SIDE  = 1024;
 
 	/**
 	 * Stored art index, read once per request.
@@ -46,25 +39,6 @@ final class HS_Archetypes_Assets {
 	private const NOT_SIGNATURE = array( 'GAME_005' );
 
 	// --- Pages ----------------------------------------------------------------------
-
-	/**
-	 * Matchups of one format: opponent popularity and, per archetype, its winrate against each opponent.
-	 *
-	 * @param string $format Public format value.
-	 * @return array{fetched: int, checked: int, pop: array<string, float>, rows: array<string, array<string, float>>}|null
-	 */
-	public static function matchups( string $format ): ?array {
-		$stored = get_option( self::MATCHUPS_PREFIX . $format );
-		if ( ! is_array( $stored ) || ! is_array( $stored['rows'] ?? null ) || ! is_array( $stored['pop'] ?? null ) ) {
-			return null;
-		}
-		return array(
-			'fetched' => (int) ( $stored['fetched'] ?? 0 ),
-			'checked' => (int) ( $stored['checked'] ?? 0 ),
-			'pop'     => $stored['pop'],
-			'rows'    => $stored['rows'],
-		);
-	}
 
 	/**
 	 * Art of an archetype: srcset parts by width, or null without stored art.
@@ -107,8 +81,8 @@ final class HS_Archetypes_Assets {
 	 */
 	public static function sync( array $snapshot, int $deadline ): array {
 		$paths = array();
-		foreach ( array_keys( self::DATASETS ) as $format ) {
-			$paths = array_merge( $paths, self::import_matchups( $format, $snapshot ) );
+		foreach ( array_keys( HS_Archetypes_Matchups::DATASETS ) as $format ) {
+			$paths = array_merge( $paths, HS_Archetypes_Matchups::import( $format, $snapshot ) );
 		}
 		$index   = self::art_index();
 		$sig     = self::signatures( $snapshot );
@@ -245,114 +219,6 @@ final class HS_Archetypes_Assets {
 		}
 		arsort( $score );
 		return (string) ( array_key_first( $score ) ?? '' );
-	}
-
-	/**
-	 * Import the matchup matrix of a format when the stored one is old; a bad answer keeps it.
-	 *
-	 * @param string               $format   Public format value.
-	 * @param array<string, mixed> $snapshot Saved snapshot: the archetypes with a page.
-	 * @return list<string> Paths of the archetype pages whose matchups changed.
-	 */
-	private static function import_matchups( string $format, array $snapshot ): array {
-		$stored = self::matchups( $format );
-		if ( null !== $stored && time() - $stored['checked'] < self::MATCHUP_TTL ) {
-			return array();
-		}
-		$result = Manacost_Koloda_API::get( self::DATASETS[ $format ], array(), 300 );
-		if ( is_wp_error( $result ) || ! empty( $result['stale'] ) ) {
-			return array();
-		}
-		$parsed = self::parse_matchups( $result['data'] ?? null );
-		if ( null === $parsed || ( null !== $stored && $parsed['fetched'] < $stored['fetched'] ) ) {
-			return array();
-		}
-		// Only archetypes with a page: an archetype page reads its own row, not the whole matrix.
-		$slugs = array();
-		foreach ( (array) ( $snapshot['formats'][ $format ]['items'] ?? array() ) as $slug => $item ) {
-			$slugs[ (string) ( $item['en'] ?? '' ) ] = (string) $slug;
-		}
-		unset( $slugs[''] );
-		$parsed['pop']     = array_intersect_key( $parsed['pop'], $slugs );
-		$parsed['rows']    = array_map( static fn( array $row ): array => array_intersect_key( $row, $slugs ), array_intersect_key( $parsed['rows'], $slugs ) );
-		$parsed['checked'] = time();
-		update_option( self::MATCHUPS_PREFIX . $format, $parsed, false );
-		// Only pages whose own row changed are purged; shares alone wait for the next row change or cache expiry.
-		$paths = array();
-		foreach ( $slugs as $name => $slug ) {
-			if ( ( $stored['rows'][ $name ] ?? null ) !== ( $parsed['rows'][ $name ] ?? null ) ) {
-				$paths[] = HS_Archetypes_Page::detail_path( $format, $slug );
-			}
-		}
-		return $paths;
-	}
-
-	/**
-	 * Validate the matrix: header names, a popularity row, then «winrate, archetype, cells…».
-	 *
-	 * @param mixed $payload Dataset body.
-	 * @return array{fetched: int, pop: array<string, float>, rows: array<string, array<string, float>>}|null
-	 */
-	public static function parse_matchups( $payload ): ?array {
-		$table = is_array( $payload ) ? ( $payload['data']['tables'][0] ?? null ) : null;
-		if ( ! is_array( $table ) || ! is_array( $table['headers'] ?? null ) || ! is_array( $table['rows'] ?? null ) || count( $table['rows'] ) < 3 ) {
-			return null;
-		}
-		$names = array_map( array( HS_Archetypes_Data::class, 'name' ), array_slice( $table['headers'], 2, 200 ) );
-		$pop   = self::shares( (array) $table['rows'][0], $names );
-		$rows  = array();
-		foreach ( array_slice( $table['rows'], 1, 200 ) as $row ) {
-			$name = is_array( $row ) ? HS_Archetypes_Data::name( $row[1] ?? null ) : '';
-			if ( '' !== $name ) {
-				$rows[ $name ] = self::rates( $row, $names, $name );
-			}
-		}
-		$rows = array_filter( $rows );
-		if ( count( $rows ) < 2 ) {
-			return null;
-		}
-		return array(
-			'fetched' => max( HS_Archetypes_Data::time( $payload['fetched_at'] ?? $payload['data']['fetched_at'] ?? null ), 1 ),
-			'pop'     => $pop,
-			'rows'    => $rows,
-		);
-	}
-
-	/**
-	 * Popularity row: a label cell, then the share of every column archetype.
-	 *
-	 * @param array<int, mixed> $row   First row.
-	 * @param string[]          $names Column archetypes.
-	 * @return array<string, float>
-	 */
-	private static function shares( array $row, array $names ): array {
-		$pop = array();
-		foreach ( array_slice( array_values( $row ), 1 ) as $index => $value ) {
-			$share = HS_Archetypes_Data::number( str_replace( '%', '', (string) $value ), 0, 100 );
-			if ( '' !== ( $names[ $index ] ?? '' ) && null !== $share ) {
-				$pop[ $names[ $index ] ] = $share;
-			}
-		}
-		return $pop;
-	}
-
-	/**
-	 * Winrates of one archetype against the column archetypes; empty and invalid cells are left out.
-	 *
-	 * @param array<int, mixed> $row   «winrate, archetype, cells…».
-	 * @param string[]          $names Column archetypes.
-	 * @param string            $own   The row's archetype.
-	 * @return array<string, float>
-	 */
-	private static function rates( array $row, array $names, string $own ): array {
-		$rates = array();
-		foreach ( array_slice( array_values( $row ), 2 ) as $index => $value ) {
-			$rate = '' === (string) $value ? null : HS_Archetypes_Data::number( $value, 0, 100 );
-			if ( null !== $rate && '' !== ( $names[ $index ] ?? '' ) && $names[ $index ] !== $own ) {
-				$rates[ $names[ $index ] ] = $rate;
-			}
-		}
-		return $rates;
 	}
 
 	// --- Art files --------------------------------------------------------------------

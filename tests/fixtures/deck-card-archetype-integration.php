@@ -279,6 +279,19 @@ hs_integration_assert(
     'related block must name the archetype and link to its local pages, never to HearthPulse'
 );
 hs_integration_assert(substr_count($card_page_html, 'class="hs-deck-related-item"') === 2, 'related block must list only visible decks of the same archetype and format');
+
+// The archetype term page links its statistics on the site, found by the same lookup; never HearthPulse.
+$_GET['hs_mode'] = 'standart';
+$card_term_html = $card_manager->archetype_shortcode(array('slug' => 'chistyj-paladin'));
+hs_integration_assert(
+    (bool) preg_match('#<a class="hs-archetype-page__link hs-archetype-page__link--stats" href="[^"]*/archetypes/pure-paladin/">Статистика архетипа</a>#u', $card_term_html)
+        && stripos($card_term_html, 'hearthpulse') === false && strpos($card_term_html, 'target="_blank"') === false,
+    'archetype term page must link the site statistics page, never HearthPulse'
+);
+$_GET['hs_mode'] = 'volnyj';
+$card_term_html = $card_manager->archetype_shortcode(array('slug' => 'chistyj-paladin'));
+hs_integration_assert(strpos($card_term_html, 'hs-archetype-page__link--stats') === false && stripos($card_term_html, 'hearthpulse') === false, 'archetype term page without a site statistics page has no statistics link');
+unset($_GET['hs_mode']);
 hs_integration_assert(strpos($card_page_html, 'href="' . esc_url(get_permalink($card_deck_ids[0])) . '"') === false, 'related block must not link to the deck itself');
 
 // Decks with the placeholder archetype fall back to the same class and format.
@@ -304,6 +317,21 @@ hs_integration_assert(
     strpos($card_embed_html, 'class="deck-title"') !== false && strpos($card_embed_html, 'deck-page') === false,
     'embedded deck card lost its title'
 );
+
+// Decks embedded in another section (archetype pages) open their image in the site lightbox, not the feed modal.
+$card_image_id = wp_insert_attachment(array('post_title' => 'Disposable deck image', 'post_mime_type' => 'image/png', 'post_status' => 'inherit'));
+update_post_meta($card_image_id, '_wp_attached_file', '2026/12/deck-image-fixture.png');
+wp_update_attachment_metadata($card_image_id, array('file' => '2026/12/deck-image-fixture.png', 'width' => 1200, 'height' => 800, 'sizes' => array()));
+set_post_thumbnail($card_deck_ids[0], $card_image_id);
+$card_embedded = apply_filters('hs_decks_embed', '', array('posts' => array($card_deck_ids[0])));
+hs_integration_assert(
+    (bool) preg_match('#<a class="deck-image-link" href="[^"]*deck-image-fixture\.png" data-hs-lightbox data-caption="[^"]+" aria-label="[^"]+"><img [^>]*src="[^"]*deck-image-fixture\.png"#', $card_embedded)
+        && strpos($card_embedded, 'deck-img-clickable') === false,
+    'embedded deck image must open in the site lightbox: ' . substr($card_embedded, 0, 300)
+);
+hs_integration_assert(strpos($card_render->invoke($card_manager, $card_deck_ids[0]), 'deck-img-clickable') !== false, 'feed deck image keeps the feed modal');
+delete_post_thumbnail($card_deck_ids[0]);
+wp_delete_attachment($card_image_id, true);
 
 remove_filter('pre_http_request', $card_api_stub, 10);
 delete_option(Unified_HS_Hearthpulse_Archetypes::OPTION);

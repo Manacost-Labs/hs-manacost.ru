@@ -85,7 +85,7 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Sections
 		if ( ! empty( $detail['analysis']['cards'] ) ) {
 			$parts['hs-arch-mulligan'] = 'Муллиган';
 		}
-		if ( ! empty( $detail['analysis']['classes'] ) || array() !== (array) ( HS_Archetypes_Assets::matchups( $format )['rows'][ (string) ( $item['en'] ?? '' ) ] ?? array() ) ) {
+		if ( ! empty( $detail['analysis']['classes'] ) || array() !== HS_Archetypes_Matchups::row( $format, (string) $item['slug'], (string) ( $item['en'] ?? '' ) ) ) {
 			$parts['hs-arch-matchups'] = 'Матчапы';
 		}
 		if ( count( $detail['history'] ) >= 3 ) {

@@ -67,6 +67,16 @@ final class HS_Archetypes_Links {
 					}
 				}
 			}
+			// Stored in a fixed order: the same archetypes in another API order are no change, so the feed
+			// cache is only rebuilt when a link really changes.
+			ksort( $set['terms'] );
+			ksort( $set['items'] );
+			ksort( $set['names'] );
+			foreach ( $set['names'] as $key => $slugs ) {
+				$slugs = array_values( array_unique( $slugs ) );
+				sort( $slugs );
+				$set['names'][ $key ] = $slugs;
+			}
 			$lookup[ $format ] = $set;
 		}
 		if ( get_option( self::LOOKUP ) !== $lookup ) {

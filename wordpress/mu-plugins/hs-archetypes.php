@@ -14,6 +14,7 @@ require_once __DIR__ . '/hs-archetypes/values.php';
 require_once __DIR__ . '/hs-archetypes/parse.php';
 require_once __DIR__ . '/hs-archetypes/data.php';
 require_once __DIR__ . '/hs-archetypes/names.php';
+require_once __DIR__ . '/hs-archetypes/matchups.php';
 require_once __DIR__ . '/hs-archetypes/assets.php';
 require_once __DIR__ . '/hs-archetypes/sync.php';
 require_once __DIR__ . '/hs-archetypes/render-parts.php';

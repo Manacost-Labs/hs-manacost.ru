@@ -36,8 +36,11 @@ aside while this section is on and comes back when it is switched off.
   in the tooltip and for screen readers (`?class=<key>`);
 - a search field (`?q=`, names and class names, Russian and English). The server prints every row and
   marks the non-matching ones `is-unmatched` (hidden by CSS), so a loaded search can be widened in place.
-  The script filters as you type, reads `q` back from the address after every swap and keeps it in the
-  address and the filter links. Search addresses are `noindex, follow`; a blank `q` is the plain list;
+  Every filter, sort and format link of a search address carries `q` (only the «Показать все архетипы»
+  of an empty search drops it), so rank, period, class and format changes keep the search with and
+  without the script. The script filters as you type, reads `q` back from the address after every swap
+  and keeps it in the address and the links; while the reader types during a swap, the typed text wins
+  and moves into the new field. A class filter that leaves no found row shows «Ничего не найдено». Search addresses are `noindex, follow`; a blank `q` is the plain list;
 - the table: each row has the archetype's signature card art with the class crest, then winrate,
   popularity with a bar, games, average turns and duration. It sorts in place by script, and without
   the script by the `?sort=` header links;
@@ -125,19 +128,27 @@ column headers, data and real empty-state messages. SEO text lives in the title,
   winrate and popularity;
 - «Колоды на сайте»: the four newest published, not archived decks of the archetype's
   `deck_archetype` term as feed cards in the same two views (without the archetype box, which would
-  point at this page), and one «Все колоды архетипа (N)» button to `/deck-archetype/<term>/`;
+  point at this page; the deck image opens in the same site lightbox as the card tiles, not the feed's
+  `#image-modal`), and one «Все колоды архетипа (N)» button to `/deck-archetype/<term>/`;
 - under the related blocks: the archetype in the other format, when it has a page there, and «Все
   архетипы Стандарта / Вольного формата».
 
 Embedded deck blocks carry `data-hs-decks-embed`: the feed script leaves them out of its paging, ads and
-`deck_view` counts.
+`deck_view` counts. The view switch toggles one class per block and nothing else (no fade of the whole
+block, which made the browser repaint it as one layer); cards off screen stay unrendered
+(`content-visibility: auto`). Mana costs the card dictionary lacks come from the feed's card database
+(filter `hs_decks_card_mana`).
 
 **Deck cards everywhere** (feed, deck pages, archetype term pages): the «Об архетипе» box links to the
 site's archetype page of the deck's format, with the archetype's art and name (filter
 `hs_decks_archetype_page`, answered by `HS_Archetypes_Links::deck_page()` from the option
 `hs_archetypes_lookup`: by archetype term, else by name within the class). Without a page there is no
-box; deck cards never link to HearthPulse. A changed lookup fires `hs_archetypes_lookup_updated`, which
-makes the decks plugin rebuild its cached feed HTML.
+box; deck cards never link to HearthPulse. The archetype term page (`/deck-archetype/<term>/`) links
+«Статистика архетипа» to the same page by the same lookup, and shows nothing without a match. A changed
+lookup (compared in a fixed order, so the API's row order alone is no change) and switching the section
+off or on fire `hs_archetypes_lookup_updated`, which makes the decks plugin rebuild its cached feed HTML.
+A deploy that changes the deck card markup bumps `FEED_MARKUP_VERSION`; purge the WP Rocket copy of the
+feed after the promote.
 
 Lists with filters (rank, period, class, sort) are `noindex, follow` with the canonical on the plain list.
 An archetype page with fewer than 1000 games is `noindex, follow` and stays out of the sitemap.
@@ -207,8 +218,11 @@ Terms are matched by the `_hs_archetype_key` term meta, which equals the detecto
    - `hs_archetypes_terms`: term id → archetype, for the term-page link;
    - `hs_archetypes_lookup`: per format, term id and name key → slug, with name and class, for the
      «Об архетипе» box of deck cards; checked every run, written only on change;
-   - `hs_archetypes_m_standard`, `hs_archetypes_m_wild`: the matchup matrices (rows of archetypes with
-     a page only), read by archetype pages;
+   - `hs_archetypes_m_standard`, `hs_archetypes_m_wild`: per format the opponent shares and the
+     archetypes with a stored row (`HS_Archetypes_Matchups`);
+   - `hs_archetypes_m_<format>_<slug>`: one archetype's matchup row (archetypes with a page only), the
+     only matchup data an archetype page reads; rows of archetypes that leave the catalogue are deleted.
+     A matrix stored before this split still serves its rows until the next import;
    - `hs_archetypes_art`: signature card per archetype, stored files and failed downloads, read by lists
      and archetype pages (row art, masthead).
 
@@ -267,7 +281,8 @@ The integration run:
 - imports the fixtures through the real client;
 - drives the format switch, rank switch, class filter, search, sorting (mouse and keyboard), detail
   navigation, search after loads and swaps, code copy, the two deck views and their remembered choice,
-  the card tiles and the site lightbox (no long tasks), tile art blocked on a touch phone, no feed
+  the card tiles and the site lightbox (long animation frames attributed to the action, ≤ 10 ms
+  blocking), tile art blocked on a touch phone, no feed
   `deck_view` from embedded decks, the matchup order, unfolding and sorting, the related blocks and the
   «Об архетипе» box on a site deck page (no HearthPulse links);
 - seeds Russian archetype names and installs the ru_RU core pack, so dates read «14 декабря»;

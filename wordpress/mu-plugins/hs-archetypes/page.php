@@ -78,9 +78,10 @@ final class HS_Archetypes_Page {
 		return (bool) get_option( self::DISABLE_OPTION );
 	}
 
-	/** Drop cached copies after the switch changes. */
+	/** Drop cached copies after the switch changes, also the feed's deck cards with their archetype links. */
 	public static function switched(): void {
 		self::purge( array( self::list_path( 'standard' ), self::list_path( 'wild' ) ) );
+		do_action( 'hs_archetypes_lookup_updated' );
 	}
 
 	/**
@@ -114,10 +115,11 @@ final class HS_Archetypes_Page {
 	}
 
 	/**
-	 * Absolute URL of a list with filters; defaults are left out of the query string.
+	 * Absolute URL of a list with filters; defaults are left out of the query string. A search (q) goes
+	 * with the filters, so a filter link never drops it.
 	 *
 	 * @param string                $format Public format value.
-	 * @param array<string, string> $args   rank, period, class, sort.
+	 * @param array<string, string> $args   rank, period, class, sort, q.
 	 */
 	public static function list_url( string $format, array $args = array() ): string {
 		$defaults = array(
@@ -131,6 +133,10 @@ final class HS_Archetypes_Page {
 			if ( isset( $args[ $name ] ) && '' !== $args[ $name ] && $default !== $args[ $name ] ) {
 				$query[ $name ] = $args[ $name ];
 			}
+		}
+		if ( isset( $args['q'] ) && '' !== $args['q'] ) {
+			// add_query_arg() takes values as given: the search is the only free text here.
+			$query['q'] = rawurlencode( $args['q'] );
 		}
 		$url = home_url( self::list_path( $format ) );
 		return array() === $query ? $url : add_query_arg( $query, $url );

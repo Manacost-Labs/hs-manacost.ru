@@ -92,7 +92,7 @@ class HS_Decks_Manager {
     // Колоды без статистики остаются в ленте.
     const FEED_MIN_GAMES = 10;
     /** Смена версии однократно обновляет кэш HTML при изменении разметки или отбора колод. */
-    const FEED_MARKUP_VERSION = '2026-12-14.remove-feed-boosty-card';
+    const FEED_MARKUP_VERSION = '2026-12-14.site-archetype-box';
     const LIST_VIEW_STORAGE_KEY = 'hs-decks-view';
 
     public function __construct() {
@@ -988,13 +988,8 @@ class HS_Decks_Manager {
 
         $terms = get_the_terms($post_id, 'deck_archetype');
         $terms = $terms && !is_wp_error($terms) ? $terms : array();
-        $page = apply_filters('hs_decks_archetype_page', null, array(
-            'format' => $format,
-            'terms' => array_map(static function ($term) { return (int) $term->term_id; }, $terms),
-            'names' => $this->get_archetype_lookup_names($post_id, $title, $terms),
-            'class' => (string) $class_key,
-        ));
-        if (!is_array($page) || empty($page['url']) || empty($page['name'])) {
+        $page = $this->get_site_archetype_page($format, $terms, $this->get_archetype_lookup_names($post_id, $title, $terms), $class_key);
+        if ($page === null) {
             return '';
         }
 
@@ -1009,7 +1004,28 @@ class HS_Decks_Manager {
     }
 
     /**
-     * Names to look an archetype up on HearthPulse: Russian term names and title first,
+     * The site's archetype statistics page of an archetype ({url, name, art}), from the archetypes module's
+     * lookup by term, then by name within the class; null when the archetype has no page there.
+     *
+     * @param string    $format    'standard' or 'wild'.
+     * @param WP_Term[] $terms     Archetype terms.
+     * @param string[]  $names     Names to match.
+     * @param string    $class_key Class key such as 'druid'; '' when unknown.
+     * @return array|null
+     */
+    private function get_site_archetype_page($format, array $terms, array $names, $class_key = '') {
+        $page = apply_filters('hs_decks_archetype_page', null, array(
+            'format' => $format,
+            'terms' => array_map(static function ($term) { return (int) $term->term_id; }, $terms),
+            'names' => $names,
+            'class' => (string) $class_key,
+        ));
+
+        return is_array($page) && !empty($page['url']) && !empty($page['name']) ? $page : null;
+    }
+
+    /**
+     * Names to look an archetype up by: Russian term names and title first,
      * then the English originals kept after translation (deck title and term keys).
      *
      * @param WP_Term[] $terms Archetype terms of the deck.
@@ -4608,19 +4624,13 @@ class HS_Decks_Manager {
         $mode_entries = $this->get_archetype_index_mode_entries(array($term));
         $updated_ts = !empty($feed['updated']) ? (int) $feed['updated'] : 0;
         $is_archive = $updated_ts > 0 && (time() - $updated_ts) > 60 * DAY_IN_SECONDS;
-        $hearthpulse_url = '';
-        if ($filters['mode'] !== '' && class_exists('Unified_HS_Hearthpulse_Archetypes')) {
-            $hp_fmt = Unified_HS_Hearthpulse_Archetypes::format_for_mode_slugs(array($filters['mode']));
-            if ($hp_fmt !== '') {
-                $hp = Unified_HS_Hearthpulse_Archetypes::link_for_deck(
-                    $this->get_archetype_lookup_names(0, $term->name, array($term)),
-                    $hp_fmt
-                );
-                if (!empty($hp['url'])) {
-                    $hearthpulse_url = (string) $hp['url'];
-                }
-            }
-        }
+        // The archetype's statistics page on this site; without a match there is no link.
+        $stats_page = $this->get_site_archetype_page(
+            $filters['mode'] === 'volnyj' ? 'wild' : 'standard',
+            array($term),
+            $this->get_archetype_lookup_names(0, $term->name, array($term)),
+            $class_slug !== '' || $class_name !== '' ? $this->get_deck_class_key(array($class_slug), array($class_name)) : ''
+        );
 
         ob_start();
         ?>
@@ -4681,8 +4691,8 @@ class HS_Decks_Manager {
                 <?php else: ?>
                     <a class="hs-archetype-page__link" href="<?php echo esc_url(home_url('/hearthstone-top-decks/')); ?>">Все топ колоды</a>
                 <?php endif; ?>
-                <?php if ($hearthpulse_url !== ''): ?>
-                    <a class="hs-archetype-page__link hs-archetype-page__link--stats" href="<?php echo esc_url($hearthpulse_url); ?>" target="_blank" rel="noopener">Статистика на HearthPulse ↗</a>
+                <?php if ($stats_page !== null): ?>
+                    <a class="hs-archetype-page__link hs-archetype-page__link--stats" href="<?php echo esc_url((string) $stats_page['url']); ?>">Статистика архетипа</a>
                 <?php endif; ?>
             </nav>
             <?php if (!empty($preview_cards)): ?>
@@ -5847,10 +5857,9 @@ class HS_Decks_Manager {
      * Источник «Других колод»: тот же архетип и режим, а для колод без настоящего
      * архетипа — тот же класс и режим. Видимость — как в ленте.
      *
-     * «Все колоды архетипа» ведёт на HearthPulse (страница архетипа или список формата);
-     * на сайте остаются только Потасовка и запасной вариант по классу.
+     * «Все колоды архетипа» ведёт на страницу архетипа на сайте (с режимом).
      *
-     * @return array{filters: array, title: string, all_url: string, all_label: string, all_external: bool}|null
+     * @return array{filters: array, title: string, all_url: string, all_label: string}|null
      */
     private function get_related_decks_source($post_id) {
         $mode = $this->get_deck_code_mode_data(get_post_meta($post_id, '_deck_code', true), $post_id);
@@ -5866,7 +5875,7 @@ class HS_Decks_Manager {
                 if (in_array($archetype->slug, self::PLACEHOLDER_ARCHETYPE_SLUGS, true)) {
                     continue;
                 }
-                // Local archetype page is the primary destination; HearthPulse stays a separate stats link on the card.
+                // The site's archetype term page with the deck's format.
                 $archetype_url = get_term_link($archetype, 'deck_archetype');
                 $all_url = is_wp_error($archetype_url)
                     ? $this->get_decks_feed_url(array('hs_archetype' => $archetype->slug, 'hs_mode' => $mode_slug))
@@ -5877,7 +5886,6 @@ class HS_Decks_Manager {
                     'title' => sprintf('Другие колоды архетипа «%s»', $archetype->name),
                     'all_url' => $all_url,
                     'all_label' => 'Все колоды архетипа',
-                    'all_external' => false,
                 );
             }
         }
@@ -5893,7 +5901,6 @@ class HS_Decks_Manager {
             'title' => sprintf('Другие колоды: %s, %s', $class->name, hs_mb_lower($mode_name)),
             'all_url' => $this->get_decks_feed_url(array('hs_class' => $class->slug, 'hs_mode' => $mode_slug)),
             'all_label' => 'Все такие колоды',
-            'all_external' => false,
         );
     }
 
@@ -5988,10 +5995,8 @@ class HS_Decks_Manager {
         return '<section class="hs-deck-related" aria-labelledby="' . esc_attr($heading_id) . '">'
             . '<div class="hs-deck-related-head">'
             . '<h2 class="hs-deck-related-heading" id="' . esc_attr($heading_id) . '">' . esc_html($source['title']) . '</h2>'
-            . '<a class="hs-deck-related-all" href="' . esc_url($source['all_url']) . '"'
-            . (!empty($source['all_external']) ? ' target="_blank" rel="noopener"' : '') . '>'
+            . '<a class="hs-deck-related-all" href="' . esc_url($source['all_url']) . '">'
             . esc_html($source['all_label']) . '<span aria-hidden="true"> →</span>'
-            . (!empty($source['all_external']) ? '<span class="screen-reader-text"> на HearthPulse (откроется в новой вкладке)</span>' : '')
             . '</a>'
             . '</div>'
             . '<ul class="hs-deck-related-list">' . $items . '</ul>'
@@ -6185,6 +6190,14 @@ class HS_Decks_Manager {
         }
         if ($priority_image) {
             $attributes['fetchpriority'] = 'high';
+        }
+        if ($this->embedding) {
+            // Embedded in another section: the image opens in the site lightbox, like the card tiles there,
+            // not in the feed's own modal.
+            unset($attributes['class'], $attributes['role'], $attributes['tabindex'], $attributes['aria-label']);
+            $full = wp_get_attachment_image_url($thumbnail_id, 'full');
+            return '<a class="deck-image-link" href="' . esc_url($full ? $full : $image['src']) . '" data-hs-lightbox data-caption="' . esc_attr($title) . '" aria-label="' . esc_attr(sprintf('Открыть изображение колоды «%s»', $title)) . '">'
+                . '<img' . $this->build_html_attributes($attributes) . '></a>';
         }
 
         return '<img' . $this->build_html_attributes($attributes) . '>';

@@ -105,9 +105,13 @@
 	}
 
 	// Keep every filter link in step with a choice made in place (sort or class).
+	// The search goes with every filter and sort link, never with the «show all» reset of an empty search.
 	function retarget(name, value) {
-		var selector = name === 'class' ? '.hs-arch-switch a, [data-hs-arch-sort]' : FILTERS;
+		var selector = name === 'class' ? '.hs-arch-switch a, [data-hs-arch-sort]' : (name === 'q' ? FILTERS + ', [data-hs-arch-sort]' : FILTERS);
 		toArray(root.querySelectorAll(selector)).forEach(function (link) {
+			if (name === 'q' && link.closest('[data-hs-arch-nomatch]')) {
+				return;
+			}
 			if (link.tagName === 'A' && !(name === 'sort' && link.hasAttribute('data-hs-arch-sort'))) {
 				link.setAttribute('href', setParam(link.getAttribute('href'), name, value));
 			}
@@ -286,7 +290,8 @@
 			rows.forEach(function (row) {
 				row.hidden = chosen !== '' && row.getAttribute('data-class') !== chosen;
 			});
-			renumber(table.tBodies[0]);
+			// Renumbers the rows and shows the «nothing found» note when class and search leave none.
+			markFound();
 			frame.classList.remove('is-filtering');
 			if (typeof y === 'number') {
 				window.scrollTo(0, y);
@@ -569,6 +574,8 @@
 		var nextView = null;
 		var key = null;
 		var from = null;
+		// The search field when the reader is typing in it: the swap replaces it, the text and focus move over.
+		var typing = null;
 		// Only the choice still wanted may load a page; a superseded swap just stops.
 		var fail = function () {
 			queue = [];
@@ -604,6 +611,7 @@
 					return;
 				}
 				key = focusKey();
+				typing = document.activeElement && document.activeElement.hasAttribute && document.activeElement.hasAttribute('data-hs-arch-search') ? document.activeElement : null;
 				patchHead(doc);
 			}),
 			named('switches', function () {
@@ -645,7 +653,7 @@
 				var caption = current.querySelector('caption');
 				var note = current.querySelector('.hs-arch-note');
 				live.textContent = caption ? caption.textContent : (note ? note.textContent : '');
-				syncSearch();
+				syncSearch(typing);
 				if (mine === ticket) {
 					restoreFocus(key);
 					if (typeof y === 'number') {
@@ -732,12 +740,17 @@
 		mark();
 		var href = setParam(window.location.href, 'q', query);
 		if (href !== window.location.pathname + window.location.search) {
-			// The address and the filter links keep the search, so it can be shared and survives a filter.
-			// The server only marks rows, so a wider search later still finds every row in place.
+			// The address keeps the search, so it can be shared. The server only marks rows, so a wider
+			// search later still finds every row in place.
 			window.history.replaceState(window.history.state, '', href + window.location.hash);
 			shown = window.location.href;
-			retarget('q', query);
 		}
+		// Every filter link carries the search, also links a swap has just put in.
+		retarget('q', query);
+		markFound();
+	}
+
+	function markFound() {
 		var table = root.querySelector('.hs-arch-view table[data-hs-arch-sortable]');
 		if (!table || !table.tBodies[0]) {
 			return;
@@ -756,12 +769,23 @@
 		}
 	}
 
-	// After a swap (also back and forward) the address is the source of the search text.
-	function syncSearch() {
+	// After a swap (also back and forward) the address is the source of the search text, unless the reader
+	// was typing in the field (typed: that field): then the text and focus move to the new field and the
+	// address follows them.
+	function syncSearch(typed) {
 		var field = root.querySelector('[data-hs-arch-search]');
-		query = (new URL(window.location.href).searchParams.get('q') || '').trim().toLowerCase().slice(0, 60);
-		if (field && field.value.trim().toLowerCase() !== query) {
-			field.value = query;
+		if (field && typed) {
+			if (field !== typed) {
+				field.value = typed.value;
+				field.focus({ preventScroll: true });
+				field.setSelectionRange(field.value.length, field.value.length);
+			}
+			query = String(field.value || '').trim().toLowerCase().slice(0, 60);
+		} else {
+			query = (new URL(window.location.href).searchParams.get('q') || '').trim().toLowerCase().slice(0, 60);
+			if (field && field.value.trim().toLowerCase() !== query) {
+				field.value = query;
+			}
 		}
 		applySearch();
 	}
@@ -809,13 +833,14 @@
 	// The deck blocks use the deck feed's two views and its remembered choice.
 	var VIEW_KEY = 'hs-decks-view';
 
+	// One class per deck block and no reads: the cards off screen stay unrendered (content-visibility), and
+	// there is no fade of the whole block, which would make the browser repaint it as one layer. The feed
+	// switches the same way.
 	function deckView(button) {
 		var list = button.getAttribute('data-hs-arch-view') === 'list';
+		mark();
 		toArray(root.querySelectorAll('.hs-decks-container-server[data-hs-decks-embed]')).forEach(function (box) {
 			box.classList.toggle('hs-view-list', list);
-			if (animated() && box.animate) {
-				box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
-			}
 		});
 		markViews(list);
 		try {

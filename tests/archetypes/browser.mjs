@@ -145,9 +145,7 @@ await page.screenshot({ path: `${shots}/wild-1440.png`, fullPage: true });
 // In-place filters: history, sliding bar, loading state, aborted and cached requests, no layout shift, short tasks.
 await page.addInitScript(() => {
 	window.hsShifts = [];
-	window.hsLong = [];
 	new PerformanceObserver(list => { for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.hsShifts.push(entry.value); }).observe({ type: 'layout-shift', buffered: true });
-	new PerformanceObserver(list => { for (const entry of list.getEntries()) window.hsLong.push([entry.startTime, entry.duration]); }).observe({ type: 'longtask', buffered: true });
 	window.hsLoaf = [];
 	window.hsLoafSupported = PerformanceObserver.supportedEntryTypes.includes('long-animation-frame');
 	if (window.hsLoafSupported) {
@@ -493,16 +491,31 @@ check((await page.locator('#hs-arch-decks .hs-view-btn').allTextContents()).join
 await page.locator('#hs-arch-decks .deck-code-field .copy-code-btn').first().click();
 await page.locator('#hs-arch-decks .copy-code-btn.copy-success').first().waitFor();
 check((await page.evaluate(() => navigator.clipboard.readText())).startsWith('AAE'), 'Deck code is on the clipboard');
-await page.evaluate(() => { window.hsLoaf = []; window.hsLong = []; });
+// Long animation frames of an action, attributed as in the swap gate: a frame is the action's when
+// archetypes.js or the site lightbox ran in it, a job mark falls inside it, or it starts within 50 ms after
+// a job mark (the view switch marks itself; the test marks the lightbox open). Frames of other scripts or of
+// the busy host are reported, not counted; the threshold for the action's own frames stays 10 ms.
+const actionFrames = since => page.evaluate(since => {
+	const marks = performance.getEntriesByName('hs-arch:job').map(entry => entry.startTime).filter(time => time >= since);
+	const frames = window.hsLoaf.filter(frame => frame.start >= since - 20).map(frame => ({
+		...frame,
+		ours: frame.scripts.some(script => script.src === 'archetypes.js' || script.src === 'lightbox.js')
+			|| marks.some(time => (time >= frame.start - 17 && time <= frame.start + frame.duration) || (frame.start >= time && frame.start <= time + 50)),
+	}));
+	const ours = frames.filter(frame => frame.ours);
+	return { supported: window.hsLoafSupported, marks: marks.length, blocking: ours.reduce((max, frame) => Math.max(max, frame.blocking), 0), ours: ours.filter(frame => frame.blocking > 0), others: frames.filter(frame => !frame.ours).map(frame => frame.blocking) };
+}, since);
+let since = await page.evaluate(() => performance.now());
 await page.locator('#hs-arch-decks [data-hs-arch-view="list"]').click();
 check(await page.locator('#hs-arch-decks .deck-list-row').first().isVisible() && await page.locator('#hs-arch-decks .deck-list-row .deck-list-curve').count() >= 2 && !(await page.locator('#hs-arch-decks .deck-image--cards').first().isVisible()), 'The list view shows feed rows with a mana curve');
 check(await page.locator('#hs-arch-site .hs-arch-site-decks.hs-view-list').count() === 1 && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === 'list', 'One switch sets every deck block and the feed preference');
-const listFrames = await page.evaluate(() => ({ long: window.hsLong.filter(([, d]) => d > 50).length, blocking: window.hsLoaf.reduce((max, f) => Math.max(max, f.blocking), 0), supported: window.hsLoafSupported }));
-check(listFrames.long === 0 && (!listFrames.supported || listFrames.blocking <= 10), 'Switching to the list adds no long tasks: ' + JSON.stringify(listFrames));
+await page.waitForTimeout(200);
+const listFrames = await actionFrames(since);
+check(listFrames.supported && listFrames.marks > 0 && listFrames.blocking <= 10, 'Switching to the list adds no long frames: ' + JSON.stringify(listFrames));
 await page.reload();
 await page.waitForTimeout(500);
 // Buffered load-time entries may still arrive: only what starts after this point counts.
-await page.evaluate(() => { window.hsLoaf = []; window.hsLong = []; window.hsSince = performance.now(); });
+since = await page.evaluate(() => performance.now());
 check(await page.locator('#hs-arch-decks .hs-arch-builds.hs-view-list').count() === 1 && await page.locator('#hs-arch-decks [data-hs-arch-view="list"]').getAttribute('aria-pressed') === 'true', 'The remembered view is applied on load');
 await page.locator('#hs-arch-decks [data-hs-arch-view="cards"]').click();
 check(await page.locator('#hs-arch-decks .deck-image--cards').first().isVisible(), 'The switch returns to cards');
@@ -515,14 +528,15 @@ const tile = page.locator('#hs-arch-mulligan .hs-arch-mull .hs-alg-tile').first(
 const tileBox = await tile.evaluate(node => { const style = getComputedStyle(node); return { height: node.getBoundingClientRect().height, display: style.display, gem: getComputedStyle(node.querySelector('.hs-alg-tile__cost')).backgroundColor }; });
 check(tileBox.display === 'flex' && tileBox.height >= 34 && tileBox.height <= 48 && tileBox.gem !== 'rgba(0, 0, 0, 0)', 'Tiles take the shared tile style: ' + JSON.stringify(tileBox));
 await tile.scrollIntoViewIfNeeded();
+await page.evaluate(() => performance.mark('hs-arch:job'));
 await tile.click();
 await page.waitForFunction(() => /\/512x\/[A-Za-z0-9_]+\.png$/.test(document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || ''), null, { timeout: 15000 });
 check(await page.locator('#image-modal:visible').count() === 0 && new URL(page.url()).pathname === `/archetypes/${fixture.top.slug}/`, 'A tile opens the full card in the site lightbox, not a new page');
 await page.keyboard.press('Escape');
 await page.waitForFunction(() => !document.querySelector('dialog[open].hs-lightbox'));
 await page.waitForTimeout(200);
-const cardFrames = await page.evaluate(() => { const since = window.hsSince || 0; const loaf = window.hsLoaf.filter(f => f.start >= since); return { long: window.hsLong.filter(([start, d]) => start >= since && d > 50), blocking: loaf.reduce((max, f) => Math.max(max, f.blocking), 0), supported: window.hsLoafSupported, frames: loaf.filter(f => f.blocking > 10) }; });
-check(cardFrames.long.length === 0 && (!cardFrames.supported || cardFrames.blocking <= 10), 'View switch and lightbox add no long tasks: ' + JSON.stringify(cardFrames));
+const cardFrames = await actionFrames(since);
+check(cardFrames.supported && cardFrames.marks >= 2 && cardFrames.blocking <= 10, 'View switch and lightbox add no long frames: ' + JSON.stringify(cardFrames));
 
 // Touch, and the card CDN out of reach (as from Russia): tiles keep their colour without broken images.
 // Embedded decks send no feed views and keep the feed paging off.
@@ -664,6 +678,49 @@ await page.waitForFunction(() => document.querySelectorAll('#hs-archetypes tbody
 await page.locator('#hs-arch-q').fill('');
 await page.waitForFunction(() => document.querySelectorAll('#hs-archetypes tbody tr.is-unmatched').length === 0);
 check(await rows(page).filter({ visible: true }).count() === legendAll, 'A second search after a swap also clears');
+// A search address keeps its search through a filter swap: the server links carry it.
+const druidQ = `q=${encodeURIComponent('друид')}`;
+await page.goto(`${base}/archetypes/?${druidQ}`);
+check(await page.locator('#hs-archetypes .hs-arch-switch a').evaluateAll((links, q) => links.every(link => link.href.includes(q)), druidQ), 'Filter links of a search address keep the search');
+swaps = await swapsOf(page);
+await page.locator('#hs-archetypes .hs-arch-switch').getByRole('link', { name: 'Топ легенды', exact: true }).click();
+await afterSwap(page, swaps);
+check(/rank=top/.test(page.url()) && page.url().includes(druidQ) && await page.locator('#hs-arch-q').inputValue() === 'друид' && await rows(page).filter({ visible: true }).count() < await rows(page).count(), 'A loaded search survives a rank swap');
+// A typed search survives two swaps in a row: rank, then period from the links the first swap put in.
+await page.goto(`${base}/archetypes/`);
+await page.locator('#hs-arch-q').fill('друид');
+await page.waitForFunction(() => document.querySelectorAll('#hs-archetypes tbody tr.is-unmatched').length > 0);
+for (const name of ['Легенда', 'Неделя']) {
+	swaps = await swapsOf(page);
+	await page.locator('#hs-archetypes .hs-arch-switch').getByRole('link', { name, exact: true }).click();
+	await afterSwap(page, swaps);
+}
+check(/period=week/.test(page.url()) && page.url().includes(druidQ) && await page.locator('#hs-arch-q').inputValue() === 'друид' && await rows(page).filter({ visible: true }).count() < await rows(page).count(), 'A typed search survives a rank and then a period swap');
+// A class filter that leaves no row of the search shows the empty note; «all classes» hides it again.
+const otherClass = await rows(page).evaluateAll(list => {
+	const matched = new Set(list.filter(row => !row.classList.contains('is-unmatched')).map(row => row.getAttribute('data-class')));
+	return list.map(row => row.getAttribute('data-class')).find(name => !matched.has(name)) || '';
+});
+const otherLink = page.locator(`#hs-archetypes .hs-arch-classes a[href*="class=${otherClass}"]`);
+if (otherClass && await otherLink.count() === 1) {
+	await otherLink.click();
+	await page.waitForFunction(() => !document.querySelector('#hs-archetypes .is-filtering') && !document.querySelector('#hs-archetypes [data-hs-arch-nomatch]').hidden);
+	check(await rows(page).filter({ visible: true }).count() === 0, 'A class without search results shows the empty note');
+	await page.locator('#hs-archetypes .hs-arch-classes a[title="Все классы"]').click();
+	await page.waitForFunction(() => document.querySelector('#hs-archetypes [data-hs-arch-nomatch]').hidden);
+	check(await rows(page).filter({ visible: true }).count() > 0, '«All classes» brings the found rows back');
+} else {
+	check(false, 'The fixture has a class without druid rows: ' + otherClass);
+}
+// Typing during a slow swap: the field keeps what is typed and the address follows it.
+await page.route(/rank=top/, async route => { await new Promise(resolve => setTimeout(resolve, 900)); await route.continue().catch(() => {}); });
+swaps = await swapsOf(page);
+await page.locator('#hs-archetypes .hs-arch-switch').getByRole('link', { name: 'Топ легенды', exact: true }).click();
+await page.locator('#hs-arch-q').focus();
+await page.locator('#hs-arch-q').fill('жрец');
+await afterSwap(page, swaps);
+await page.unroute(/rank=top/);
+check(await page.locator('#hs-arch-q').inputValue() === 'жрец' && page.url().includes(`q=${encodeURIComponent('жрец')}`) && (await rows(page).filter({ visible: true }).evaluateAll(list => list.map(row => row.getAttribute('data-search') || ''))).every(text => text.includes('жрец')), 'Typing during a swap is kept: ' + page.url());
 await page.setViewportSize({ width: 390, height: 900 });
 
 // Dark theme.
