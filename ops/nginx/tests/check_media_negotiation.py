@@ -298,8 +298,9 @@ def main():
             assert (status, body) == (200, b"remote-webp"), (status, body)
             assert "Range" not in ObjectStorage.requests[-1][1]
 
-            # OVH returns 403 for some absent keys. Every unavailable sidecar
-            # falls through; canonical errors keep their actual error status.
+            # OVH returns 403 for absent keys (no anonymous ListBucket). Unavailable
+            # sidecars fall through; absent canonical keys map 403 -> 404 with no-store
+            # while real storage errors (503) preserve their upstream status.
             for failure in (403, 404, 429, 500, 502, 503, 504):
                 ObjectStorage.objects[PREFIX + "remote.jpg.avif"] = (failure, "text/plain", b"error")
                 assert request("remote.jpg", "image/avif,image/webp")[2] == b"remote-webp", failure
@@ -307,7 +308,7 @@ def main():
                 assert request("remote.jpg", "image/avif,image/webp")[2] == b"remote-original", failure
                 ObjectStorage.objects[PREFIX + "remote.jpg.webp"] = (200, "image/webp", b"remote-webp")
             status, headers, _ = request("missing.jpg", "image/avif,image/webp")
-            assert status == 403 and headers["Cache-Control"] == "no-store", (status, headers)
+            assert status == 404 and headers["Cache-Control"] == "no-store", (status, headers)
             ObjectStorage.objects[PREFIX + "missing.jpg"] = (503, "text/plain", b"unavailable")
             assert request("missing.jpg")[0] == 503
 
@@ -361,7 +362,8 @@ def main():
                         key = prefix + name
                         ObjectStorage.objects[key] = (failure, "application/xml", b"pending")
                         status, headers, _ = request_from_prefix(prefix, name, target=edge_port)
-                        assert status == failure, (status, headers)
+                        expected_error = 404 if failure == 403 else failure
+                        assert status == expected_error, (failure, status, headers)
                         assert headers.get("Cache-Control") == "no-store", (name, headers)
                         ObjectStorage.objects[key] = (200, "image/webp", b"offload-complete")
                         status, headers, body = request_from_prefix(prefix, name, target=edge_port)
