@@ -23,6 +23,13 @@
 	var shown = window.location.href;
 	var canSwap = !!(window.fetch && window.DOMParser && window.URL && window.Map && window.history && window.history.pushState && document.adoptNode);
 
+	// Every piece of work of a swap leaves a mark, so the browser suite can attribute long frames to it.
+	function mark() {
+		if (window.performance && performance.mark) {
+			performance.mark('hs-arch:job');
+		}
+	}
+
 	function animated() {
 		return !(motion && motion.matches);
 	}
@@ -126,12 +133,10 @@
 		return String(href).split('#')[0];
 	}
 
-	// A virtual page view for the site's counters, only when they are loaded.
+	// A virtual page view for Yandex Metrika, only when it is loaded and only for a new history entry
+	// (back and forward send nothing). Google Analytics 4 counts history changes on its own.
 	function track(url, referer) {
 		try {
-			if (typeof window.gtag === 'function') {
-				window.gtag('event', 'page_view', { page_location: url.href, page_title: document.title });
-			}
 			var metrika = window.Ya && (window.Ya.Metrika2 || window.Ya.Metrika);
 			if (typeof window.ym === 'function' && metrika && typeof metrika.counters === 'function') {
 				metrika.counters().forEach(function (counter) {
@@ -215,7 +220,10 @@
 		return a.pathname === b.pathname && left.toString() === right.toString();
 	}
 
-	function filterInPlace(url) {
+	// Rows of an in-place class filter wait for the fade-out; a new choice shows them at once first.
+	var pendingShow = null;
+
+	function filterInPlace(url, y) {
 		var table = root.querySelector('table[data-hs-arch-all]');
 		var strip = root.querySelector('.hs-arch-classes');
 		if (!table || !strip || !table.tBodies[0] || !sameExcept(new URL(shown), url, 'class')) {
@@ -244,16 +252,24 @@
 			live.textContent = caption.textContent;
 		}
 		var frame = table.closest('.hs-arch-scroll') || table;
+		var timer = 0;
 		var show = function () {
+			mark();
+			window.clearTimeout(timer);
+			pendingShow = null;
 			rows.forEach(function (row) {
 				row.hidden = chosen !== '' && row.getAttribute('data-class') !== chosen;
 			});
 			renumber(table.tBodies[0]);
 			frame.classList.remove('is-filtering');
+			if (typeof y === 'number') {
+				window.scrollTo(0, y);
+			}
 		};
 		if (animated()) {
 			frame.classList.add('is-filtering');
-			window.setTimeout(show, 120);
+			pendingShow = show;
+			timer = window.setTimeout(show, 120);
 		} else {
 			show();
 		}
@@ -428,19 +444,31 @@
 	// A swap runs as a queue of small jobs, one per frame (light jobs join the previous one), so no task
 	// grows long; a new choice runs what is left at once first.
 	var queue = [];
+	var frameId = 0;
+
+	// One frame callback at a time: never two job chains.
+	function schedule() {
+		if (!frameId && queue.length) {
+			frameId = window.requestAnimationFrame(step);
+		}
+	}
 
 	function step() {
+		frameId = 0;
+		mark();
 		var job = queue.shift();
 		while (job) {
 			job();
 			job = queue.length && queue[0].light ? queue.shift() : null;
 		}
-		if (queue.length) {
-			window.requestAnimationFrame(step);
-		}
+		schedule();
 	}
 
 	function flush() {
+		if (frameId) {
+			window.cancelAnimationFrame(frameId);
+			frameId = 0;
+		}
 		while (queue.length) {
 			queue.shift()();
 		}
@@ -481,23 +509,34 @@
 		return jobs;
 	}
 
-	function apply(doc, url, add, y) {
-		var fresh = doc.getElementById('hs-archetypes');
-		var nextView = fresh ? fresh.querySelector('.hs-arch-view') : null;
-		if (!fresh || !root.querySelector('.hs-arch-view') || !nextView) {
-			window.location.assign(url.href);
-			return;
-		}
+	// text: the sliced page; mine: the ticket of this swap. A newer choice runs the rest of these jobs at
+	// once, without this swap's history entry or page view.
+	function apply(text, url, add, y, mine) {
+		var doc = null;
+		var fresh = null;
+		var nextView = null;
 		var key = null;
+		var fail = function () {
+			queue = [];
+			window.location.assign(url.href);
+		};
 		queue.push(
+			// Parse in a frame of its own: a cached answer never lengthens the click.
+			function () {
+				doc = parse(text);
+				fresh = doc.getElementById('hs-archetypes');
+				nextView = fresh ? fresh.querySelector('.hs-arch-view') : null;
+				if (!fresh || !root.querySelector('.hs-arch-view') || !nextView) {
+					fail();
+				}
+			},
 			// Masthead facts, switches and their bars.
 			function () {
 				key = focusKey();
 				var from = barStates();
 				patchHead(doc);
 				if (!patchNav('.hs-arch-formats', fresh) || !patchNav('.hs-arch-switch', fresh)) {
-					queue = [];
-					window.location.assign(url.href);
+					fail();
 					return;
 				}
 				placeBars(from);
@@ -508,11 +547,12 @@
 					document.title = doc.title;
 				}
 				var referer = shown;
-				if (add) {
+				var current = add && mine === ticket;
+				if (current) {
 					push(url);
 				}
 				shown = url.href;
-				if (add) {
+				if (current) {
 					track(url, referer);
 				}
 				queue = viewJobs(nextView).concat(queue);
@@ -523,21 +563,26 @@
 				var note = current.querySelector('.hs-arch-note');
 				live.textContent = caption ? caption.textContent : (note ? note.textContent : '');
 				restoreFocus(key);
-				if (typeof y === 'number') {
+				if (typeof y === 'number' && mine === ticket) {
 					window.scrollTo(0, y);
 				}
 				swaps += 1;
 				root.setAttribute('data-hs-arch-swaps', String(swaps));
 			})
 		);
-		window.requestAnimationFrame(step);
+		schedule();
 	}
 
 	// y: scroll offset to restore after an in-page back or forward.
 	function go(url, add, y) {
-		// Whatever comes next wins: the request in flight is aborted and its answer ignored.
-		flush();
+		// Whatever comes next wins: the request in flight is aborted and its answer ignored; a swap half
+		// done is finished without its history entry.
+		mark();
 		var mine = ++ticket;
+		flush();
+		if (pendingShow) {
+			pendingShow();
+		}
 		if (inflight) {
 			inflight.abort();
 			inflight = null;
@@ -548,7 +593,7 @@
 			busy.classList.remove('is-loading');
 			busy.setAttribute('aria-busy', 'false');
 		}
-		if (filterInPlace(url)) {
+		if (filterInPlace(url, y)) {
 			// A bar moved ahead for the aborted choice slides back to the option on screen.
 			placeBars(barStates());
 			var referer = shown;
@@ -558,9 +603,6 @@
 			shown = url.href;
 			if (add) {
 				track(url, referer);
-			}
-			if (typeof y === 'number') {
-				window.scrollTo(0, y);
 			}
 			swaps += 1;
 			root.setAttribute('data-hs-arch-swaps', String(swaps));
@@ -580,8 +622,7 @@
 			}
 			window.clearTimeout(slow);
 			inflight = null;
-			// Parse in this task; the page changes in the following frames.
-			apply(parse(text), url, add, y);
+			apply(text, url, add, y, mine);
 		}, function (error) {
 			if (mine !== ticket) {
 				return;
@@ -699,7 +740,23 @@
 		root.addEventListener('pointerover', ahead);
 		root.addEventListener('focusin', ahead);
 		window.history.replaceState(state(), '', window.location.href);
+		// The entry on screen keeps its scroll offset up to date (at most every 250 ms, and on leaving).
+		var saving = 0;
+		var save = function () {
+			saving = 0;
+			if (window.history.state && window.history.state.hsArchetypes) {
+				window.history.replaceState(state(), '');
+			}
+		};
+		window.addEventListener('scroll', function () {
+			if (!saving) {
+				saving = window.setTimeout(save, 250);
+			}
+		}, { passive: true });
+		window.addEventListener('pagehide', save);
 		window.addEventListener('popstate', function (event) {
+			window.clearTimeout(saving);
+			saving = 0;
 			// A change of the #fragment alone keeps the view on screen.
 			if (event.state && event.state.hsArchetypes && bare(window.location.href) !== bare(shown)) {
 				go(new URL(window.location.href), false, typeof event.state.y === 'number' ? event.state.y : undefined);

@@ -139,6 +139,22 @@ await page.addInitScript(() => {
 	window.hsLong = [];
 	new PerformanceObserver(list => { for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.hsShifts.push(entry.value); }).observe({ type: 'layout-shift', buffered: true });
 	new PerformanceObserver(list => { for (const entry of list.getEntries()) window.hsLong.push([entry.startTime, entry.duration]); }).observe({ type: 'longtask', buffered: true });
+	window.hsLoaf = [];
+	window.hsLoafSupported = PerformanceObserver.supportedEntryTypes.includes('long-animation-frame');
+	if (window.hsLoafSupported) {
+		new PerformanceObserver(list => {
+			for (const entry of list.getEntries()) {
+				window.hsLoaf.push({
+					start: entry.startTime,
+					duration: Math.round(entry.duration),
+					blocking: Math.round(entry.blockingDuration),
+					render: entry.renderStart ? Math.round(entry.renderStart - entry.startTime) : null,
+					layout: entry.styleAndLayoutStart ? Math.round(entry.styleAndLayoutStart - entry.startTime) : null,
+					scripts: entry.scripts.map(script => ({ src: (script.sourceURL || '').split('/').pop().split('?')[0], invoker: script.invoker, duration: Math.round(script.duration), forced: Math.round(script.forcedStyleAndLayoutDuration) })),
+				});
+			}
+		}).observe({ type: 'long-animation-frame', buffered: true });
+	}
 });
 await page.goto(`${base}/archetypes/`);
 await page.waitForTimeout(400);
@@ -241,10 +257,11 @@ await page.goBack();
 await page.waitForTimeout(400);
 page.off('request', listenQuiet);
 check(await swapsOf(page) === swaps && quiet.length === 0 && /rank=diamond/.test(page.url()), 'A hash change and back keep the view');
-// Site counters, when loaded, get a virtual page view per swap.
+// Yandex Metrika, when loaded, gets a virtual page view per new history entry; GA4 counts history
+// changes itself, so the script never calls gtag.
 await page.evaluate(() => {
 	window.hsHits = [];
-	window.gtag = (...args) => window.hsHits.push(['gtag', args[1], args[2].page_location]);
+	window.gtag = (...args) => window.hsHits.push(['gtag', ...args]);
 	window.ym = (...args) => window.hsHits.push(['ym', args[0], args[1], args[2]]);
 	window.Ya = { Metrika2: { counters: () => [{ id: 4242 }] } };
 });
@@ -252,13 +269,57 @@ swaps = await swapsOf(page);
 await page.locator('#hs-archetypes .hs-arch-switch').getByRole('link', { name: 'Неделя', exact: true }).click();
 await afterSwap(page, swaps);
 const hits = await page.evaluate(() => window.hsHits);
-check(hits.length === 2 && hits[0][1] === 'page_view' && /period=week/.test(hits[0][2]) && hits[1][1] === 4242 && hits[1][2] === 'hit' && /period=week/.test(hits[1][3]), 'Counters get one page view per swap: ' + JSON.stringify(hits));
-// Short tasks on a swap with a 4x slower CPU: one warm-up swap, then the median of six measured swaps.
+check(hits.length === 1 && hits[0][0] === 'ym' && hits[0][1] === 4242 && hits[0][2] === 'hit' && /period=week/.test(hits[0][3]), 'Metrika gets one page view per swap, gtag none: ' + JSON.stringify(hits));
+swaps = await swapsOf(page);
+await page.goBack();
+await afterSwap(page, swaps);
+check((await page.evaluate(() => window.hsHits)).length === 1, 'Back sends no page view');
+// Back pressed while a swap is still queued: that swap adds no history entry and no page view.
+await page.goto(`${base}/archetypes/`);
+swaps = await swapsOf(page);
+await period('Неделя').click();
+await afterSwap(page, swaps);
+await period('Сутки').hover();
+await page.waitForTimeout(500);
+const held = await page.evaluate(() => {
+	window.hsHits = [];
+	window.ym = (...args) => window.hsHits.push(['ym', ...args]);
+	window.Ya = { Metrika2: { counters: () => [{ id: 4242 }] } };
+	window.hsHeld = [];
+	window.hsRaf = window.requestAnimationFrame;
+	window.hsCaf = window.cancelAnimationFrame;
+	window.requestAnimationFrame = callback => window.hsHeld.push(callback) + 100000;
+	window.cancelAnimationFrame = id => { if (id > 100000) window.hsHeld[id - 100001] = null; else window.hsCaf(id); };
+	const depth = history.length;
+	[...document.querySelectorAll('#hs-archetypes .hs-arch-switch a')].find(link => link.textContent === 'Сутки').click();
+	return depth;
+});
+await page.waitForTimeout(100);
+swaps = await swapsOf(page);
+await page.evaluate(() => history.back());
+await page.waitForURL(url => !url.search.includes('period='));
+await page.waitForTimeout(100);
+await page.evaluate(() => {
+	window.requestAnimationFrame = window.hsRaf;
+	window.cancelAnimationFrame = window.hsCaf;
+	window.hsHeld.filter(Boolean).forEach(callback => window.requestAnimationFrame(callback));
+});
+await page.waitForFunction(n => Number(document.getElementById('hs-archetypes').getAttribute('data-hs-arch-swaps') || 0) >= n + 2, swaps);
+await page.waitForTimeout(300);
+const popped = await page.evaluate(() => ({ depth: history.length, search: location.search, period: document.querySelectorAll('#hs-archetypes .hs-arch-switch__group')[1].querySelector('[aria-current]').textContent, hits: window.hsHits.length }));
+check(popped.depth === held && popped.search === '' && popped.period === 'Текущий патч' && popped.hits === 0, 'Back during a queued swap adds no history entry and shows the earlier view: ' + JSON.stringify(popped) + ' from ' + held);
+await page.goForward();
+await page.waitForURL(/period=week/);
+check(true, 'Forward still leads to the next entry');
+// Long animation frames of a swap at 4x slower CPU: one warm-up swap, then six measured swaps. A frame
+// is the swap's when one of its scripts is archetypes.js or a job mark of the script falls inside it.
 const cdp = await context.newCDPSession(page);
 await page.goto(`${base}/archetypes/`);
 await page.waitForTimeout(500);
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 const longest = [];
+const blamed = [];
+check(await page.evaluate(() => window.hsLoafSupported), 'The browser reports long animation frames');
 const cycle = ['Легенда', 'Алмаз 4 – Легенда', 'Все ранги', 'Легенда', 'Топ легенды', 'Все ранги', 'Легенда'];
 // The click is dispatched on the link itself (no pointer move, no scroll), so tasks of the site's own
 // scroll and hover handlers stay out of the measurement: what is left is the swap.
@@ -268,13 +329,27 @@ for (const [index, name] of cycle.entries()) {
 	const since = await page.locator('#hs-archetypes .hs-arch-switch').getByRole('link', { name, exact: true }).evaluate(link => { const now = performance.now(); link.click(); return now; });
 	await afterSwap(page, swaps);
 	await page.waitForTimeout(400);
-	const worst = await page.evaluate(since => Math.max(0, ...window.hsLong.filter(([start]) => start >= since).map(([, duration]) => duration)), since);
-	if (index > 0) longest.push(Math.round(worst));
+	const frames = await page.evaluate(since => {
+		const marks = performance.getEntriesByName('hs-arch:job').map(entry => entry.startTime).filter(time => time >= since);
+		return window.hsLoaf.filter(frame => frame.start >= since - 20).map(frame => ({
+			...frame,
+			afterClick: Math.round(frame.start - since),
+			nearestMark: marks.length ? Math.round(Math.min(...marks.map(time => Math.abs(time - frame.start)))) : null,
+			ours: frame.scripts.some(script => script.src === 'archetypes.js') || marks.some(time => time >= frame.start - 17 && time <= frame.start + frame.duration),
+		}));
+	}, since);
+	if (index > 0) {
+		const ours = frames.filter(frame => frame.ours);
+		longest.push(Math.max(0, ...ours.map(frame => frame.blocking)));
+		blamed.push(...ours.map(frame => ({ swap: name, ...frame, start: Math.round(frame.start) })));
+		report.otherFrames = (report.otherFrames || []).concat(frames.filter(frame => !frame.ours).map(frame => ({ swap: name, ...frame, start: Math.round(frame.start) })));
+	}
 }
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-const median = [...longest].sort((a, b) => a - b)[Math.floor(longest.length / 2)];
 report.longTasks = longest;
-check(median <= 50, `Median longest task of a swap at 4x CPU is under 50 ms: ${median} ms (${longest.join(', ')})`);
+report.swapFrames = blamed;
+console.log('LoAF of swaps at 4x CPU', JSON.stringify(blamed));
+check(Math.max(...longest) <= 50, `No swap frame blocks over 50 ms at 4x CPU: max ${Math.max(...longest)} ms (${longest.join(', ')}), ${blamed.length} long frames`);
 // Back from an archetype page returns to the scrolled list position.
 await page.setViewportSize({ width: 1440, height: 600 });
 await page.goto(`${base}/archetypes/`);
