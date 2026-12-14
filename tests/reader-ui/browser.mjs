@@ -51,6 +51,9 @@ const server = createServer((request, response) => {
 	if (request.url === '/wp-content/mu-plugins/hs-manacost-reader/default-avatar.webp?ver=a1b2c3d4e5f6') {
 		response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${plugin}default-avatar.webp`)); return;
 	}
+	if (/^\/wp-content\/mu-plugins\/hs-manacost-category-archive\/art\/heroes-(838|1676)\.webp$/.test(request.url || '')) {
+		response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${root}wordpress/mu-plugins/hs-manacost-category-archive/art/${request.url.split('/').at(-1)}`)); return;
+	}
 	if (/^\/wp-content\/mu-plugins\/hs-manacost-reader\/art\/(emblem-(88|176)|(saved|discuss|profile|login)-(56|112)|hp-flame-72)\.webp$/.test(request.url || '')) {
 		response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${plugin}art/${request.url.split('/').at(-1)}`)); return;
 	}
@@ -243,7 +246,7 @@ try {
     } else if (width >= 1180) {
       assert.ok(outerAlignment.main.width > outerAlignment.inner.width, 'signed-in layout keeps the Newspaper grid');
     }
-    assert.equal(outerAlignment.mainBackground, 'rgb(243, 239, 230)', 'the cabinet must use the warm paper background from the Reader design contract');
+    assert.equal(outerAlignment.mainBackground, 'rgb(255, 255, 255)', 'the cabinet sits on the white page of the hub sections (owner, 2026-12-14)');
   };
 
   // Hold identity until the compact shell has painted, as on the slow staging route.

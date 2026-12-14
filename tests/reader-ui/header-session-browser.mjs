@@ -68,7 +68,17 @@ try {
   assert.equal(await entry.getAttribute('href'), '/account/');
   assert.equal(await tab.evaluate(() => document.querySelector('.sf-menu b')), null, 'names are text, never HTML');
 
-  // 4. An expired session clears the hint and leaves the plain entry.
+  // 4. A signed-in reader pointing at the cabinet starts its session check before the click.
+  await tab.evaluate(() => { const a = document.createElement('a'); a.href = '/account/'; a.id = 'cabinet'; a.textContent = 'Кабинет'; document.body.append(a); });
+  const warmBefore = meCalls;
+  await tab.hover('#cabinet');
+  for (let i = 0; i < 50 && meCalls === warmBefore; i += 1) await tab.waitForTimeout(20);
+  assert.equal(meCalls, warmBefore + 1, 'hovering the cabinet link warms the session check once');
+  await tab.mouse.move(0, 0); await tab.hover('#cabinet'); await tab.focus('#cabinet');
+  await tab.waitForTimeout(200);
+  assert.equal(meCalls, warmBefore + 1, 'repeat intents within 4 s reuse the same warm-up');
+
+  // 5. An expired session clears the hint and leaves the plain entry.
   meStatus = 401;
   await tab.goto(`${origin}/`); await tab.waitForLoadState('load');
   await tab.waitForFunction(() => !document.cookie.includes('mc_reader_signed_in=1'));
@@ -76,7 +86,10 @@ try {
   const before = meCalls;
   await tab.goto(`${origin}/`); await tab.waitForLoadState('load');
   assert.equal(meCalls, before, 'after sign-out ordinary pages stop asking the Reader API');
-  console.log('header-session: pass (guest silent, shared bootstrap, escaped name in both menus, expiry clears hint)');
+  await tab.evaluate(() => { const a = document.createElement('a'); a.href = '/account/'; a.id = 'cabinet'; a.textContent = 'Кабинет'; document.body.append(a); });
+  await tab.hover('#cabinet'); await tab.waitForTimeout(200);
+  assert.equal(meCalls, before, 'guests never warm the Reader API');
+  console.log('header-session: pass (guest silent, shared bootstrap, escaped name in both menus, cabinet warm-up, expiry clears hint)');
 } finally {
   await browser.close();
   server.close();

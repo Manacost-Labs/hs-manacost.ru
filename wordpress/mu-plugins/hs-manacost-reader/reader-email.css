@@ -5,7 +5,6 @@
 .td-main-content-wrap.mc-reader-page:has(.mc-reader__guest:not([hidden])){background:linear-gradient(#09182b26,#09182bc9 160px,#09182b 340px),#09182b url("/wp-content/mu-plugins/hs-expansions/art/the-witchwood.webp") center top/max(100%,560px) auto no-repeat;}
 .mc-reader .mc-reader__shell:has(.mc-reader__account-menu[hidden]){min-height:min(100svh,608px);}
 .mc-reader__shell:has(.mc-reader__account-menu[hidden]) .mc-reader__footer{padding-top:0;text-align:center;}
-.mc-reader__masthead:has(.mc-reader__account-menu[hidden]){position:absolute;clip-path:inset(50%);width:1px;overflow:hidden;}
 .mc-reader .mc-reader__gate:has(.mc-reader__guest:not([hidden])){display:flex;flex-direction:column;align-items:center;margin-bottom:16px;--entry-height:clamp(52px,10vw,56px);--entry-size:clamp(16px,4.5vw,18px);--entry-font:"Reader Golos",var(--mc-ui-body);padding:0;overflow:visible;border:0;background:none;color:#dae4ef;text-align:center;font:400 clamp(15px,4vw,16px)/1.5 var(--entry-font);}
 .mc-reader__gate:has(.mc-reader__guest:not([hidden]))>*{width:min(464px,100vw - 40px);}
 .mc-reader .mc-reader__guest-title,.mc-reader .mc-reader__or{display:flex;align-items:center;gap:12px;}

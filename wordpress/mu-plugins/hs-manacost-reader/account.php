@@ -193,9 +193,13 @@ function hs_manacost_reader_account_shell( array $config = array() ): string {
 		. ' data-avatar-endpoint="' . esc_attr( $public['avatar_endpoint'] ) . '"'
 		. ' data-default-avatar-url="' . esc_attr( $default_avatar ) . '"'
 		. ' data-class-icon-base="/wp-content/mu-plugins/hs-manacost-reader/class-icons/"'
-		. ' data-logout-endpoint="' . esc_attr( $public['logout_endpoint'] ) . '">'
-		. '<div class="mc-reader__shell"><header class="mc-reader__masthead"><div class="mc-reader__title-group">'
-		. '<h1 class="mc-reader__eyebrow">Личный кабинет</h1></div>'
+		. ' data-logout-endpoint="' . esc_attr( $public['logout_endpoint'] ) . '"'
+		. ' data-reader-checking>'
+		. '<div class="mc-reader__shell"><header class="mc-reader__masthead">'
+		// The hub banner art: the cabinet opens like the site's section pages.
+		. '<img class="mc-reader__masthead-art" src="/wp-content/mu-plugins/hs-manacost-category-archive/art/heroes-838.webp" srcset="/wp-content/mu-plugins/hs-manacost-category-archive/art/heroes-838.webp 838w, /wp-content/mu-plugins/hs-manacost-category-archive/art/heroes-1676.webp 1676w" sizes="(max-width: 767px) 100vw, 800px" width="838" height="216" alt="" fetchpriority="high" decoding="async" data-no-lazy="1">'
+		. '<div class="mc-reader__title-group"><nav class="mc-reader__crumbs" aria-label="Навигация"><a href="/">Главная</a><span aria-hidden="true">›</span><span aria-current="page">Личный кабинет</span></nav>'
+		. '<h1 class="mc-reader__eyebrow">Личный кабинет</h1><p class="mc-reader__lead">Закладки, ответы на ваши комментарии и профиль читателя</p></div>'
 		. '<details class="mc-reader__account-menu" data-reader-account-menu hidden><summary>' . hs_manacost_reader_account_icon( 'account' ) . 'Аккаунт' . hs_manacost_reader_account_icon( 'chevron' ) . '</summary><div class="mc-reader__account-actions" data-reader-account-actions></div></details></header>'
 		. '<div class="mc-reader__gate">' . hs_manacost_reader_guest_methods()
 		. '<p class="mc-reader__status" data-reader-status role="status" aria-live="polite">Проверяем вход…</p>'
