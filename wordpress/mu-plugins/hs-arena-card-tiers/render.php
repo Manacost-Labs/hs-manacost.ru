@@ -351,7 +351,7 @@ final class HS_Arena_Card_Tiers_Render {
 	}
 
 	/**
-	 * Class crest: the local class picture; neutral cards get a crest with The Coin art in the same frame.
+	 * Class crest: the local class picture; neutral cards get a Murloc Tidehunter crest in the same frame.
 	 *
 	 * @param string $key   Class slug or neutral.
 	 * @param int    $size  Pixels.
