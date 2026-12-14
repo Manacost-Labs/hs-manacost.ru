@@ -707,7 +707,7 @@ jQuery(document).ready(function($) {
             return values;
         }
 
-        function updateServerUrl(filters) {
+        function updateServerUrl(filters, pushHistory) {
             if (!window.history || !window.history.replaceState) {
                 return;
             }
@@ -726,7 +726,12 @@ jQuery(document).ready(function($) {
                     url.searchParams.delete(key);
                 }
             });
-            window.history.replaceState({}, '', url.toString());
+            const nextUrl = url.toString();
+            if (pushHistory && window.history.pushState && nextUrl !== window.location.href) {
+                window.history.pushState({ hsDecksFilters: filters }, '', nextUrl);
+            } else {
+                window.history.replaceState({ hsDecksFilters: filters }, '', nextUrl);
+            }
         }
 
         // The server replaces only the grid. Keep the existing page heading and selection in sync.
@@ -796,7 +801,7 @@ jQuery(document).ready(function($) {
             }, delay || 300);
         }
 
-        function applyServerFilters(page, scrollToGrid) {
+        function applyServerFilters(page, scrollToGrid, pushHistory) {
             if (serverFilterTimeout) {
                 window.clearTimeout(serverFilterTimeout);
                 serverFilterTimeout = null;
@@ -805,7 +810,7 @@ jQuery(document).ready(function($) {
             const filters = collectServerFilters(page || 1);
             filters.hs_page = parseInt(filters.hs_page, 10) || 1;
             $('#hs-page').val(filters.hs_page);
-            updateServerUrl(filters);
+            updateServerUrl(filters, !!pushHistory);
 
             const filterKey = getServerFilterKey(filters);
             if (filterKey === appliedFilterKey && (!serverRequest || serverRequest.readyState === 4)) {
@@ -940,12 +945,36 @@ jQuery(document).ready(function($) {
         });
 
         $(document).on('click', '.hs-feed-pagination-server .hs-page-btn', function(event) {
-            event.preventDefault();
-            const btn = $(this);
-            if (btn.prop('disabled')) {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || (typeof event.button === 'number' && event.button !== 0)) {
                 return;
             }
-            applyServerFilters(parseInt(btn.attr('data-page'), 10) || 1, true);
+            const btn = $(this);
+            if (btn.prop('disabled') || btn.attr('aria-current') === 'page') {
+                event.preventDefault();
+                return;
+            }
+            event.preventDefault();
+            applyServerFilters(parseInt(btn.attr('data-page'), 10) || 1, true, true);
+        });
+
+        window.addEventListener('popstate', function() {
+            const url = new URL(window.location.href);
+            const match = /^\/hearthstone-top-decks\/([^/]+)\/$/.exec(url.pathname);
+            const classFromPath = match ? decodeURIComponent(match[1]) : (url.searchParams.get('hs_class') || '');
+            const pageFromUrl = parseInt(url.searchParams.get('hs_page'), 10) || 1;
+            form.find('input[name="hs_class"]').each(function() {
+                this.checked = this.value === classFromPath;
+            });
+            const modeFromUrl = url.searchParams.get('hs_mode') || '';
+            form.find('input[name="hs_mode"]').each(function() {
+                this.checked = this.value === modeFromUrl;
+            });
+            $('#deck-search').val(url.searchParams.get('hs_search') || '');
+            $('#filter-period').val(url.searchParams.get('hs_period') || '');
+            $('#filter-sort').val(url.searchParams.get('hs_sort') || 'date');
+            $('#hs-page').val(pageFromUrl);
+            appliedFilterKey = '';
+            applyServerFilters(pageFromUrl, false, false);
         });
 
         // Вид ленты: «Картинки» (по умолчанию) или «Список». Выбор хранится в

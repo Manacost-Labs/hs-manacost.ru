@@ -38,6 +38,31 @@ final class HS_BG_Games_Meta {
 		'ABERRATION' => 'Аберраций',
 	);
 
+	/** Editorial hero guide paths mapped by base hero card id. */
+	public const HERO_GUIDES = array(
+		'BG37_HERO_301' => array(
+			'path'  => '/gajd-po-vechnosu-na-polyah-srazhenij/',
+			'label' => 'гайд по Вечносу на Полях сражений',
+		),
+	);
+
+	/**
+	 * Editorial guide link for a base hero id, if one exists.
+	 *
+	 * @param string $hero Base hero card id.
+	 * @return array{url: string, label: string}|null
+	 */
+	public static function hero_guide_link( string $hero ): ?array {
+		$entry = self::HERO_GUIDES[ $hero ] ?? null;
+		if ( null === $entry ) {
+			return null;
+		}
+		return array(
+			'url'   => home_url( $entry['path'] ),
+			'label' => $entry['label'],
+		);
+	}
+
 	/**
 	 * Landing page of a request: feed, qualifying minion type, qualifying named hero, or null.
 	 *
@@ -74,7 +99,7 @@ final class HS_BG_Games_Meta {
 		if ( '' === HS_BG_Games_Catalog::name( $hero ) ) {
 			return null;
 		}
-		$count = count( array_filter( $games, static fn( array $game ): bool => HS_BG_Games_Filters::hero_of( $game ) === $hero ) );
+		$count = count( HS_BG_Games_Sync::games_for_hero( $hero, $games ) );
 		return $count >= self::MIN_HERO
 			? array(
 				'kind' => 'hero',
@@ -86,6 +111,8 @@ final class HS_BG_Games_Meta {
 	/**
 	 * Every indexable landing page of the feed (feed, qualifying minion types, qualifying named heroes).
 	 *
+	 * Uses the same hero archive fallback as landing() so the sitemap and page robots never diverge.
+	 *
 	 * @param list<array<string, mixed>> $games Stored games.
 	 * @phpstan-return list<LandingEntry>
 	 * @return array<int, array{kind: string, key: string, url: string, lastmod: int, count: int}>
@@ -94,9 +121,9 @@ final class HS_BG_Games_Meta {
 		if ( array() === $games ) {
 			return array();
 		}
-		$tribes = array();
-		$heroes = array();
-		$latest = 0;
+		$tribes    = array();
+		$hero_keys = array();
+		$latest    = 0;
 		foreach ( $games as $game ) {
 			$played = (int) ( $game['played_at'] ?? 0 );
 			$latest = max( $latest, $played );
@@ -107,9 +134,25 @@ final class HS_BG_Games_Meta {
 			}
 			$hero = HS_BG_Games_Filters::hero_of( $game );
 			if ( HS_BG_Games_Replay::valid_id( $hero ) && '' !== HS_BG_Games_Catalog::name( $hero ) ) {
-				$heroes[ $hero ]['count']   = ( $heroes[ $hero ]['count'] ?? 0 ) + 1;
-				$heroes[ $hero ]['lastmod'] = max( $heroes[ $hero ]['lastmod'] ?? 0, $played );
+				$hero_keys[ $hero ] = true;
 			}
+		}
+		foreach ( array_keys( HS_BG_Games_Sync::hero_archive() ) as $archived_hero ) {
+			if ( HS_BG_Games_Replay::valid_id( $archived_hero ) && '' !== HS_BG_Games_Catalog::name( $archived_hero ) ) {
+				$hero_keys[ $archived_hero ] = true;
+			}
+		}
+		$heroes = array();
+		foreach ( array_keys( $hero_keys ) as $hero ) {
+			$hero_games = HS_BG_Games_Sync::games_for_hero( $hero, $games );
+			$lastmod    = 0;
+			foreach ( $hero_games as $item ) {
+				$lastmod = max( $lastmod, (int) ( $item['played_at'] ?? 0 ) );
+			}
+			$heroes[ $hero ] = array(
+				'count'   => count( $hero_games ),
+				'lastmod' => $lastmod,
+			);
 		}
 		$entries = array(
 			array(
@@ -157,7 +200,7 @@ final class HS_BG_Games_Meta {
 			return array_values( array_filter( $all, static fn( array $game ): bool => $game['tribe'] === $landing['key'] ) );
 		}
 		if ( 'hero' === $landing['kind'] ) {
-			return array_values( array_filter( $all, static fn( array $game ): bool => HS_BG_Games_Filters::hero_of( $game ) === $landing['key'] ) );
+			return HS_BG_Games_Sync::games_for_hero( $landing['key'], $all );
 		}
 		return $all;
 	}
@@ -241,7 +284,7 @@ final class HS_BG_Games_Meta {
 		return '<section class="hs-bgg-section hs-bgg-builds" id="meta"><h2 class="hs-bgg-section__title">' . esc_html( self::section_title( $landing, $patch ) ) . '</h2>'
 			. '<p class="hs-bgg-builds__lead">' . esc_html( self::lead( $stats, $landing ) ) . '</p>'
 			. ( 'feed' === $landing['kind'] ? '<p>Доли рассчитаны по финальным столам сильных игроков. По ним нельзя судить о шансе победы во всех партиях.</p>' : '' )
-			. '<div class="hs-bgg-builds__grid">' . $grid . '</div>' . self::guides() . '</section>';
+			. '<div class="hs-bgg-builds__grid">' . $grid . '</div>' . self::guides( $landing ) . '</section>';
 	}
 
 	/**
@@ -466,9 +509,20 @@ final class HS_BG_Games_Meta {
 		return '' === $items ? '' : '<div class="hs-bgg-builds__block"><h3 class="hs-bgg-label">' . esc_html( $label ) . '</h3><ol class="hs-bgg-builds__list">' . $items . '</ol></div>';
 	}
 
-	/** Links to the strategy and hero guides and the timewarp tier list of the site. */
-	private static function guides(): string {
-		$links = array( '<a href="' . esc_url( home_url( '/battleground/strategies/' ) ) . '">тир-лист сборок Полей сражений</a>' );
+	/**
+	 * Links to the strategy and hero guides and the timewarp tier list of the site.
+	 *
+	 * @param array{kind: string, key: string}|null $landing Optional landing descriptor.
+	 */
+	private static function guides( ?array $landing = null ): string {
+		$links = array();
+		if ( null !== $landing && 'hero' === $landing['kind'] ) {
+			$guide = self::hero_guide_link( $landing['key'] );
+			if ( null !== $guide ) {
+				$links[] = '<a href="' . esc_url( $guide['url'] ) . '">' . esc_html( $guide['label'] ) . '</a>';
+			}
+		}
+		$links[] = '<a href="' . esc_url( home_url( '/battleground/strategies/' ) ) . '">тир-лист сборок Полей сражений</a>';
 		foreach ( array(
 			'gajdy-po-strategijam-polej-srazhenij' => 'гайды по стратегиям',
 			'gajdy-geroi-polej-srazhenij'          => 'гайды по героям',

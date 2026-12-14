@@ -285,6 +285,7 @@ function svl_public_api_format_article($post) {
     if ($post instanceof WP_Post) {
         $content = (string) $post->post_content;
         $is_vip = has_shortcode($content, 'vip_locker')
+            || has_shortcode($content, 'panelVIP')
             || (function_exists('has_block') && has_block('svl/locker', $post));
     }
 

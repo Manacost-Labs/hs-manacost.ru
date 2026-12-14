@@ -71,8 +71,28 @@ final class HS_BG_Games_Page {
 		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'exclude_script' ) );
 		// Card art keeps native lazy loading instead of WP Rocket's data-lazy-src placeholders.
 		add_filter( 'rocket_use_native_lazyload_images', array( self::class, 'native_lazyload' ) );
+		// Separate cache keys for qualifying ?hero= and ?type= landing pages.
+		add_filter( 'rocket_cache_query_strings', array( self::class, 'cache_query_strings' ) );
 		add_filter( 'rocket_buffer', array( self::class, 'drop_band_hints' ), 18 );
 		add_filter( 'rocket_performance_hints_buffer', array( self::class, 'drop_band_hints' ), 18 );
+	}
+
+	/**
+	 * Ensure WP Rocket caches ?hero= and ?type= landing pages under distinct cache keys.
+	 *
+	 * @param mixed $strings Cached query parameter names.
+	 * @return mixed
+	 */
+	public static function cache_query_strings( $strings ) {
+		if ( ! is_array( $strings ) ) {
+			return $strings;
+		}
+		foreach ( array( 'hero', 'type' ) as $key ) {
+			if ( ! in_array( $key, $strings, true ) ) {
+				$strings[] = $key;
+			}
+		}
+		return array_values( $strings );
 	}
 
 	/**
@@ -204,6 +224,10 @@ final class HS_BG_Games_Page {
 				return $game;
 			}
 		}
+		$archived = HS_BG_Games_Sync::archived_game( $slug );
+		if ( null !== $archived ) {
+			return $archived;
+		}
 		// Games embedded in articles stay reachable after they leave the feed.
 		return HS_BG_Games_Embed::pinned( $slug );
 	}
@@ -264,11 +288,14 @@ final class HS_BG_Games_Page {
 		if ( $page < 1 ) {
 			return;
 		}
-		$feed  = HS_BG_Games_Sync::feed();
-		$games = HS_BG_Games_Filters::apply( $feed['games'], self::filter() );
-		$pages = max( 1, (int) ceil( count( $games ) / self::PER_PAGE ) );
-		$game  = self::current_game();
-		$share = self::is_share_request();
+		$feed   = HS_BG_Games_Sync::feed();
+		$filter = self::filter();
+		$games  = '' !== $filter['hero'] && '' === $filter['type'] && 0 === $filter['rating']
+			? HS_BG_Games_Sync::games_for_hero( $filter['hero'], $feed['games'] )
+			: HS_BG_Games_Filters::apply( $feed['games'], $filter );
+		$pages  = max( 1, (int) ceil( count( $games ) / self::PER_PAGE ) );
+		$game   = self::current_game();
+		$share  = self::is_share_request();
 		if ( $share && null !== $game && HS_BG_Games_Share::enabled() ) {
 			HS_BG_Games_Share::serve( $game );
 		}
@@ -468,16 +495,30 @@ final class HS_BG_Games_Page {
 		return array_values( array_unique( $exclusions ) );
 	}
 
-	/** Drop cached copies of the feed after an import, on the primary host and its mirror. */
+	/** Drop cached copies of the feed, qualifying hero/type landings and sitemap after an import. */
 	public static function purge(): void {
 		if ( ! function_exists( 'rocket_clean_files' ) ) {
 			return;
 		}
-		$urls = array( self::url() );
-		if ( 'hs-manacost.ru' === wp_parse_url( home_url(), PHP_URL_HOST ) ) {
+		$urls       = array( self::url() );
+		$is_primary = 'hs-manacost.ru' === wp_parse_url( home_url(), PHP_URL_HOST );
+		if ( $is_primary ) {
 			$urls[] = 'https://hs-manacost.com' . self::PATH;
 		}
-		rocket_clean_files( $urls );
+		foreach ( HS_BG_Games_Meta::landings( HS_BG_Games_Sync::feed()['games'] ) as $entry ) {
+			$url = $entry['url'];
+			if ( '' === $url || in_array( $url, $urls, true ) ) {
+				continue;
+			}
+			$urls[] = $url;
+			if ( $is_primary && str_starts_with( $url, 'https://hs-manacost.ru/' ) ) {
+				$urls[] = 'https://hs-manacost.com/' . substr( $url, strlen( 'https://hs-manacost.ru/' ) );
+			}
+		}
+		if ( class_exists( 'HS_BG_Games_Sitemap' ) ) {
+			$urls[] = HS_BG_Games_Sitemap::url();
+		}
+		rocket_clean_files( array_values( array_unique( $urls ) ) );
 	}
 
 	/** Normalized request path without the query string. */

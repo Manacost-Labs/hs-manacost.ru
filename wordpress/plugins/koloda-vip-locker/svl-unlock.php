@@ -153,12 +153,12 @@ function svl_unlock_peek($kind, $subject) {
  */
 function svl_unlock_find_locker($post, $index) {
     $content = (string) $post->post_content;
-    if (!has_shortcode($content, 'vip_locker')) {
+    if (!has_shortcode($content, 'vip_locker') && !has_shortcode($content, 'panelVIP')) {
         return null;
     }
     // The pattern is not anchored, so lockers nested in the parchment su_note
     // frame are found too; textual order is the rendering order.
-    if (!preg_match_all('/' . get_shortcode_regex(array('vip_locker')) . '/s', $content, $matches, PREG_SET_ORDER)) {
+    if (!preg_match_all('/' . get_shortcode_regex(array('vip_locker', 'panelVIP')) . '/s', $content, $matches, PREG_SET_ORDER)) {
         return null;
     }
     $found = array();

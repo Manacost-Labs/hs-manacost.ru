@@ -20,9 +20,18 @@ if ( array() !== $hs_cat_page ) {
 				<div class="td-ss-main-content">
 					<?php
 					if ( array() !== $hs_cat_page ) {
-						echo HS_Category_Archive_View::listing( $hs_cat_page ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building.
 						$hs_cat_term          = get_queried_object();
 						$hs_cat_beginner_slug = $hs_cat_term instanceof WP_Term && 'category' === $hs_cat_term->taxonomy ? $hs_cat_term->slug : '';
+						if ( $hs_cat_term instanceof WP_Term ) {
+							$hs_cat_bg_hub = HS_Category_Archive_Seo::battlegrounds_hub(
+								$hs_cat_term,
+								(int) ( $hs_cat_page['paged'] ?? 1 ),
+								(string) ( $hs_cat_page['sort'] ?? 'new' ),
+								is_array( $hs_cat_page['rows'] ?? null ) ? $hs_cat_page['rows'] : array()
+							);
+							echo $hs_cat_bg_hub; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building.
+						}
+						echo HS_Category_Archive_View::listing( $hs_cat_page ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building.
 						if ( $hs_cat_term instanceof WP_Term ) {
 							echo HS_Category_Archive_Seo::battlegrounds_links( $hs_cat_term, $hs_cat_page['paged'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static help links.
 						}

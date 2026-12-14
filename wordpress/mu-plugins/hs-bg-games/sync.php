@@ -14,11 +14,14 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_BG_Games_Sync {
 
-	public const HOOK     = 'hs_bg_games_sync';
-	public const OPTION   = 'hs_bg_games_feed';
-	public const SCHEDULE = 'hs_bg_games_quarter_hour';
+	public const HOOK           = 'hs_bg_games_sync';
+	public const OPTION         = 'hs_bg_games_feed';
+	public const ARCHIVE_OPTION = 'hs_bg_games_hero_archive';
+	public const SCHEDULE       = 'hs_bg_games_quarter_hour';
 
-	public const MAX_GAMES = 240;
+	public const MAX_GAMES        = 240;
+	public const ARCHIVE_PER_HERO = 3;
+	private const ARCHIVE_HEROES  = 160;
 
 	private const LIST_LIMIT    = 100;
 	private const LIST_PAGES    = 3;
@@ -145,7 +148,7 @@ final class HS_BG_Games_Sync {
 				HS_BG_Games_Sitemap::notify( self::feed()['games'] );
 			}
 			// Pictures of games no longer kept, and art downloaded a month ago.
-			HS_BG_Games_Share::cleanup( array_merge( $feed['games'], HS_BG_Games_Embed::all() ) );
+			HS_BG_Games_Share::cleanup( array_merge( $feed['games'], self::archived_games(), HS_BG_Games_Embed::all() ) );
 		} finally {
 			self::unlock();
 		}
@@ -297,22 +300,164 @@ final class HS_BG_Games_Sync {
 	}
 
 	/**
-	 * Keep the newest games and forget failures of matches the provider no longer lists.
+	 * Archived games per base hero id: preserved when matches roll out of the 240-game window
+	 * so hero landing pages keep examples with dates instead of flipping to noindex.
+	 *
+	 * @return array<string, list<array<string, mixed>>>
+	 */
+	public static function hero_archive(): array {
+		$stored = get_option( self::ARCHIVE_OPTION, array() );
+		if ( ! is_array( $stored ) ) {
+			return array();
+		}
+		$clean = array();
+		foreach ( $stored as $hero => $rows ) {
+			$hero = (string) $hero;
+			if ( ! HS_BG_Games_Replay::valid_id( $hero ) || ! is_array( $rows ) ) {
+				continue;
+			}
+			$items = array();
+			foreach ( $rows as $row ) {
+				if ( is_array( $row ) && HS_BG_Games_Summary::showable( $row ) ) {
+					$row['archived'] = true;
+					$items[]         = $row;
+				}
+			}
+			if ( array() !== $items ) {
+				$clean[ $hero ] = array_slice( $items, 0, self::ARCHIVE_PER_HERO );
+			}
+		}
+		return $clean;
+	}
+
+	/**
+	 * Flat list of all archived hero games.
+	 *
+	 * @return list<array<string, mixed>>
+	 */
+	public static function archived_games(): array {
+		$all = array();
+		foreach ( self::hero_archive() as $rows ) {
+			foreach ( $rows as $row ) {
+				$all[] = $row;
+			}
+		}
+		return $all;
+	}
+
+	/**
+	 * Find an archived hero game by its 8-character id prefix.
+	 *
+	 * @param string $slug Lowercase 8-character review id prefix.
+	 * @return array<string, mixed>|null
+	 */
+	public static function archived_game( string $slug ): ?array {
+		foreach ( self::archived_games() as $game ) {
+			if ( str_starts_with( (string) ( $game['id'] ?? '' ), $slug ) ) {
+				return $game;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Live games for one base hero supplemented by archived examples (up to ARCHIVE_PER_HERO)
+	 * when the rolling 240-game window has fewer than ARCHIVE_PER_HERO matches for that hero.
+	 *
+	 * @param string                     $hero Base hero card id.
+	 * @param list<array<string, mixed>> $live Live games in the rolling feed.
+	 * @return list<array<string, mixed>>
+	 */
+	public static function games_for_hero( string $hero, array $live ): array {
+		$matches = array_values(
+			array_filter(
+				$live,
+				static fn( array $game ): bool => HS_BG_Games_Filters::hero_of( $game ) === $hero
+			)
+		);
+		if ( count( $matches ) >= self::ARCHIVE_PER_HERO ) {
+			return $matches;
+		}
+		$archive = self::hero_archive()[ $hero ] ?? array();
+		if ( array() === $archive ) {
+			return $matches;
+		}
+		$seen = array_flip( array_map( 'strval', array_column( $matches, 'id' ) ) );
+		foreach ( $archive as $row ) {
+			$id = (string) ( $row['id'] ?? '' );
+			if ( '' === $id || isset( $seen[ $id ] ) ) {
+				continue;
+			}
+			$row['archived'] = true;
+			$matches[]       = $row;
+			$seen[ $id ]     = true;
+			if ( count( $matches ) >= self::ARCHIVE_PER_HERO ) {
+				break;
+			}
+		}
+		return $matches;
+	}
+
+	/**
+	 * Keep the newest games, archive overflow per hero and forget failures of unlisted matches.
 	 *
 	 * @param array{games: list<array<string, mixed>>, failed: array<string, int>, updated: int} $feed   Feed with new records.
 	 * @param array<string, bool>                                                                $listed Ids in the latest listing.
 	 */
 	private static function save( array $feed, array $listed ): void {
 		usort( $feed['games'], static fn( array $left, array $right ): int => (int) $right['played_at'] <=> (int) $left['played_at'] );
+		$kept     = array_slice( $feed['games'], 0, self::MAX_GAMES );
+		$overflow = array_slice( $feed['games'], self::MAX_GAMES );
+		if ( array() !== $overflow ) {
+			self::archive_overflow( $overflow );
+		}
 		update_option(
 			self::OPTION,
 			array(
-				'games'   => array_slice( $feed['games'], 0, self::MAX_GAMES ),
+				'games'   => $kept,
 				'failed'  => array_intersect_key( $feed['failed'], $listed ),
 				'updated' => time(),
 			),
 			false
 		);
+	}
+
+	/**
+	 * Persist the newest pruned matches per base hero so hero pages stay populated.
+	 *
+	 * @param list<array<string, mixed>> $overflow Games pruned beyond MAX_GAMES.
+	 */
+	private static function archive_overflow( array $overflow ): void {
+		$archive = self::hero_archive();
+		foreach ( $overflow as $game ) {
+			if ( ! HS_BG_Games_Summary::showable( $game ) ) {
+				continue;
+			}
+			$hero = HS_BG_Games_Filters::hero_of( $game );
+			if ( ! HS_BG_Games_Replay::valid_id( $hero ) ) {
+				continue;
+			}
+			$game['archived'] = true;
+			$bucket           = $archive[ $hero ] ?? array();
+			$by_id            = array();
+			foreach ( array_merge( array( $game ), $bucket ) as $item ) {
+				$id = (string) ( $item['id'] ?? '' );
+				if ( '' !== $id && ! isset( $by_id[ $id ] ) ) {
+					$by_id[ $id ] = $item;
+				}
+			}
+			$rows = array_values( $by_id );
+			usort( $rows, static fn( array $left, array $right ): int => (int) ( $right['played_at'] ?? 0 ) <=> (int) ( $left['played_at'] ?? 0 ) );
+			$archive[ $hero ] = array_slice( $rows, 0, self::ARCHIVE_PER_HERO );
+		}
+		if ( count( $archive ) > self::ARCHIVE_HEROES ) {
+			uasort(
+				$archive,
+				static fn( array $left, array $right ): int => (int) ( $right[0]['played_at'] ?? 0 ) <=> (int) ( $left[0]['played_at'] ?? 0 )
+			);
+			$archive = array_slice( $archive, 0, self::ARCHIVE_HEROES, true );
+		}
+		update_option( self::ARCHIVE_OPTION, $archive, false );
 	}
 
 	/** Single runner across cron and CLI. */

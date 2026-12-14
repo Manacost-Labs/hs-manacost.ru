@@ -68,6 +68,223 @@ final class HS_Manacost_SEO_Ladder {
 	}
 
 	/**
+	 * Live Standard meta picks built from recent published Standard decks when no manual editorial filter overrides.
+	 *
+	 * Groups by distinct deck_archetype (up to 5). Only reports archetype winrate when aggregate sample across
+	 * the archetype is >= 100 games; smaller samples are explicitly labeled as a single player's result or
+	 * editorial fallback without fabricated meta ratings.
+	 *
+	 * @param string $patch Current patch string (may be empty if patch sources are stale).
+	 * @return list<array<string, mixed>>
+	 */
+	public static function live_standard_picks( string $patch ): array {
+		if ( ! function_exists( 'get_posts' ) || ! function_exists( 'get_post_meta' ) || ! function_exists( 'taxonomy_exists' ) || ! taxonomy_exists( 'deck_mode' ) ) {
+			return array();
+		}
+		$cache_key = 'hs_decks_live_std_picks_v1_' . md5( $patch );
+		if ( function_exists( 'get_transient' ) ) {
+			$cached = get_transient( $cache_key );
+			if ( is_array( $cached ) ) {
+				return array_values( array_filter( $cached, 'is_array' ) );
+			}
+		}
+
+		$posts = get_posts(
+			array(
+				'post_type'      => 'hs_deck',
+				'post_status'    => 'publish',
+				'posts_per_page' => 60,
+				'orderby'        => 'date',
+				'order'          => 'DESC',
+				'date_query'     => array(
+					array(
+						'after'     => '14 days ago',
+						'inclusive' => true,
+					),
+				),
+				'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- bounded 14-day Standard deck query cached in a transient.
+					array(
+						'taxonomy' => 'deck_mode',
+						'field'    => 'slug',
+						'terms'    => 'standart',
+					),
+				),
+				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- excludes hidden/archived decks; result cached in transient.
+					'relation' => 'AND',
+					array(
+						'relation' => 'OR',
+						array(
+							'key'     => '_hide_from_feed',
+							'compare' => 'NOT EXISTS',
+						),
+						array(
+							'key'     => '_hide_from_feed',
+							'value'   => '1',
+							'compare' => '!=',
+						),
+					),
+					array(
+						'relation' => 'OR',
+						array(
+							'key'     => '_hs_deck_archived',
+							'compare' => 'NOT EXISTS',
+						),
+						array(
+							'key'     => '_hs_deck_archived',
+							'value'   => '1',
+							'compare' => '!=',
+						),
+					),
+				),
+			)
+		);
+
+		$by_arch = self::group_standard_decks( $posts );
+		if ( array() === $by_arch ) {
+			return array();
+		}
+
+		uasort(
+			$by_arch,
+			static function ( array $left, array $right ): int {
+				$by_games = $right['total_games'] <=> $left['total_games'];
+				return 0 !== $by_games ? $by_games : $right['latest_ts'] <=> $left['latest_ts'];
+			}
+		);
+
+		$now  = time();
+		$rows = array();
+		foreach ( array_slice( $by_arch, 0, 5 ) as $group ) {
+			$rows[] = self::format_live_pick( $group, $patch, $now );
+		}
+
+		if ( function_exists( 'set_transient' ) ) {
+			set_transient( $cache_key, $rows, 15 * MINUTE_IN_SECONDS );
+		}
+		return $rows;
+	}
+
+	/**
+	 * Groups recent published Standard decks by archetype slug.
+	 *
+	 * @param array<int, mixed> $posts Queried deck posts.
+	 * @return array<string, array<string, mixed>>
+	 */
+	private static function group_standard_decks( array $posts ): array {
+		$by_arch      = array();
+		$placeholders = array( 'chernovik', 'bez-arhetipa', 'other', 'draft' );
+		foreach ( $posts as $deck ) {
+			if ( ! $deck instanceof WP_Post ) {
+				continue;
+			}
+			$slug = self::deck_archetype_slug( $deck, $placeholders );
+			if ( '' === $slug ) {
+				continue;
+			}
+			self::accumulate_archetype_deck( $by_arch, $slug, $deck );
+		}
+		return $by_arch;
+	}
+
+	/**
+	 * Returns a non-placeholder archetype slug when the deck also has a non-empty deck code.
+	 *
+	 * @param WP_Post            $deck         Deck post.
+	 * @param array<int, string> $placeholders Excluded placeholder slugs.
+	 */
+	private static function deck_archetype_slug( WP_Post $deck, array $placeholders ): string {
+		if ( '' === trim( (string) get_post_meta( $deck->ID, '_deck_code', true ) ) ) {
+			return '';
+		}
+		$terms = get_the_terms( $deck, 'deck_archetype' );
+		if ( ! is_array( $terms ) || ! isset( $terms[0]->slug ) ) {
+			return '';
+		}
+		$slug = (string) $terms[0]->slug;
+		return '' !== $slug && ! in_array( $slug, $placeholders, true ) ? $slug : '';
+	}
+
+	/**
+	 * Adds one deck post into its archetype accumulator bucket.
+	 *
+	 * @param array<string, array<string, mixed>> $by_arch Accumulator map.
+	 * @param string                              $slug    Archetype slug.
+	 * @param WP_Post                             $deck    Deck post.
+	 */
+	private static function accumulate_archetype_deck( array &$by_arch, string $slug, WP_Post $deck ): void {
+		$games  = (int) get_post_meta( $deck->ID, '_hs_deck_sort_games', true );
+		$wr     = (float) get_post_meta( $deck->ID, '_hs_deck_sort_winrate', true );
+		$ts     = (int) get_post_time( 'U', true, $deck );
+		$player = trim( (string) get_post_meta( $deck->ID, '_deck_streamer', true ) );
+		if ( in_array( strtolower( $player ), array( 'unknown', 'неизвестно', 'n/a' ), true ) ) {
+			$player = '';
+		}
+		if ( ! isset( $by_arch[ $slug ] ) ) {
+			$by_arch[ $slug ] = array(
+				'deck'        => $deck,
+				'best_games'  => $games,
+				'best_wr'     => $wr,
+				'best_player' => $player,
+				'total_games' => 0,
+				'weighted_wr' => 0.0,
+				'lists'       => 0,
+				'latest_ts'   => $ts,
+			);
+		}
+		++$by_arch[ $slug ]['lists'];
+		$by_arch[ $slug ]['latest_ts'] = max( $by_arch[ $slug ]['latest_ts'], $ts );
+		if ( $games > 0 && $wr > 0 ) {
+			$by_arch[ $slug ]['total_games'] += $games;
+			$by_arch[ $slug ]['weighted_wr'] += $wr * $games;
+		}
+		if ( $games > $by_arch[ $slug ]['best_games'] ) {
+			$by_arch[ $slug ]['deck']        = $deck;
+			$by_arch[ $slug ]['best_games']  = $games;
+			$by_arch[ $slug ]['best_wr']     = $wr;
+			$by_arch[ $slug ]['best_player'] = $player;
+		}
+	}
+
+	/**
+	 * Formats one grouped archetype into a pick row for HS_Manacost_SEO_Feed::picks().
+	 *
+	 * @param array<string, mixed> $group Archetype bucket.
+	 * @param string               $patch Current patch.
+	 * @param int                  $now   Current UTC timestamp.
+	 * @return array<string, mixed>
+	 */
+	private static function format_live_pick( array $group, string $patch, int $now ): array {
+		$deck        = $group['deck'];
+		$total_games = (int) $group['total_games'];
+		$is_meta     = $total_games >= 100 && (int) $group['lists'] >= 2;
+		$wr          = $is_meta ? round( (float) $group['weighted_wr'] / max( 1, $total_games ), 1 ) : 0.0;
+		$source_url  = (string) get_post_meta( $deck->ID, '_deck_source_url', true );
+		$rank        = preg_match( '/legend/i', $source_url ) ? 'Легенда' : 'Ладдер';
+		$best_player = (string) $group['best_player'];
+		$player      = $is_meta ? '' : ( '' !== $best_player ? $best_player : 'одного игрока' );
+		$why         = 'Свежий список из ладдера: данные по архетипу ещё накапливаются.';
+		if ( $is_meta ) {
+			$why = sprintf( 'Архетип в мете: %d свежих списков за 14 дней.', (int) $group['lists'] );
+		} elseif ( '' !== $best_player ) {
+			$why = sprintf( 'Свежий список игрока %s: отдельная выборка одного игрока.', $best_player );
+		}
+		return array(
+			'deck_id'           => (int) $deck->ID,
+			'patch'             => $patch,
+			'format'            => 'standart',
+			'author'            => $is_meta ? 'Срез ладдера' : 'Выбор редакции',
+			'reviewed_at'       => max( 1, (int) $group['latest_ts'] ),
+			'expires_at'        => $now + 12 * HOUR_IN_SECONDS,
+			'why'               => $why,
+			'rank'              => $rank,
+			'period'            => 'за 14 дней',
+			'archetype_winrate' => $wr,
+			'archetype_games'   => $is_meta ? $total_games : 0,
+			'single_player'     => $player,
+		);
+	}
+
+	/**
 	 * Public deck IDs with digests of the reviewed compositions. No win-rate claims.
 	 *
 	 * @param string $patch Confirmed patch.

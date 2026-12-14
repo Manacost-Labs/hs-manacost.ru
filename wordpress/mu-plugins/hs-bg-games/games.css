@@ -2565,3 +2565,32 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-offer__mark 
 		box-shadow: none;
 	}
 }
+
+:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-badge--archive {
+	border-color: rgba(180, 130, 50, .45);
+	background: rgba(180, 130, 50, .14);
+	color: var(--bgg-ink);
+}
+
+:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-archive-note {
+	margin: 0 0 14px;
+	padding: 10px 14px;
+	border: 1px solid var(--bgg-line);
+	border-radius: 10px;
+	background: var(--bgg-subtle);
+	color: var(--bgg-muted);
+	font-size: 13.5px;
+	line-height: 1.45;
+}
+
+:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__guide {
+	margin: 12px 0 0;
+	font-size: 14px;
+	color: #dce6ef;
+}
+
+:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-head__guide a {
+	color: #f0cf85;
+	font-weight: 600;
+	text-decoration: underline;
+}

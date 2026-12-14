@@ -187,6 +187,15 @@ class VipLockVersionTest(unittest.TestCase):
         self.assertIn("define('SVL_VERSION', '4.1.0');", main)
         self.assertEqual(entry["version"], "4.1.0")
 
+    def test_legacy_panelvip_shortcode_is_locked(self) -> None:
+        main = MAIN.read_text(encoding="utf-8")
+        unlock = (LOCKER / "svl-unlock.php").read_text(encoding="utf-8")
+        public_api = (LOCKER / "svl-public-api.php").read_text(encoding="utf-8")
+        self.assertIn("add_shortcode('panelVIP', 'svl_render_locker');", main)
+        self.assertIn("has_shortcode($content, 'panelVIP')", main)
+        self.assertIn("get_shortcode_regex(array('vip_locker', 'panelVIP'))", unlock)
+        self.assertIn("has_shortcode($content, 'panelVIP')", public_api)
+
 
 if __name__ == "__main__":
     unittest.main()

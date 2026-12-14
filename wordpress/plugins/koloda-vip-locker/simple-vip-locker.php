@@ -222,7 +222,7 @@ add_action('wp_enqueue_scripts', 'svl_enqueue_styles_for_locked_post');
 function svl_enqueue_styles_for_locked_post() {
     if (!is_singular()) return;
     $content = (string) get_post_field('post_content', get_queried_object_id());
-    if (has_shortcode($content, 'vip_locker')) {
+    if (has_shortcode($content, 'vip_locker') || has_shortcode($content, 'panelVIP')) {
         svl_enqueue_front_styles();
     }
 }
@@ -269,6 +269,7 @@ function svl_lock_icon($name, $size) {
 }
 
 add_shortcode('vip_locker', 'svl_render_locker');
+add_shortcode('panelVIP', 'svl_render_locker');
 
 function svl_render_locker($atts, $content = null) {
     $atts = shortcode_atts(array(
