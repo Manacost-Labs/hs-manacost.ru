@@ -165,6 +165,12 @@ try {
 			await app.locator('.readTab.current').waitFor();
 		}
 		assert.equal(await app.locator('.step').count(), 3);
+		const advice = app.locator('#guide .step p, #guide .advice p');
+		assert.deepEqual(await advice.allTextContents(), ['desc', 'plan', 'tech', 'tip'].map(key => row[key]), slug);
+		assert.ok(await advice.evaluateAll(items => items.every(p => p.clientHeight > 0 &&
+			p.scrollHeight <= p.clientHeight + 1 && p.scrollWidth <= p.clientWidth + 1)), slug);
+		assert.deepEqual(await app.locator('#guide a').evaluateAll(links => links.map(a => a.getAttribute('href'))),
+			['/battleground/games/'], slug);
 		assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), slug);
 	}
 	await page.goto(origin + path + '?source=fs&tier=S');

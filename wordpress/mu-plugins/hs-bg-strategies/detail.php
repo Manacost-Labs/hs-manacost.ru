@@ -68,14 +68,15 @@ function detail(): void {
 			<h2>Как играть</h2>
 			<div class="steps">
 				<?php foreach ( $steps as $key => $heading ) : ?>
-					<div class="step"><span><?php echo (int) array_search( $key, array_keys( $steps ), true ) + 1; ?></span><div><h3><?php echo esc_html( $heading ); ?></h3><p><?php echo esc_html( $row[ $key ] ); ?></p></div></div>
+					<div class="step">
+						<span><?php echo (int) array_search( $key, array_keys( $steps ), true ) + 1; ?></span>
+						<h3><?php echo esc_html( $heading ); ?></h3>
+						<p><?php echo esc_html( $row[ $key ] ); ?></p>
+					</div>
 				<?php endforeach; ?>
 			</div>
 			<div class="advice"><aside><b>На что обратить внимание</b><p><?php echo esc_html( $row['tip'] ); ?></p></aside></div>
 			<div class="guideLinks">
-				<?php foreach ( $row['sources'] as $source => $info ) : ?>
-					<a class="read" data-provider="<?php echo esc_attr( $source ); ?>" <?php hidden_source( $source, $row ); ?> target="_blank" rel="noopener" href="<?php echo esc_url( $info['link'] ); ?>">Источник · <?php echo esc_html( PROVIDERS[ $source ] ); ?> <?php icon( 'out' ); ?></a>
-				<?php endforeach; ?>
 				<a href="/battleground/games/">Другие партии <?php icon( 'out' ); ?></a>
 			</div>
 		</section>
