@@ -100,6 +100,7 @@ final class HS_Arena_Class_Tiers_Sections {
 		$links = array(
 			'/arena/'                  => 'Обзор Арены',
 			'/arena/legendary-groups/' => 'Легендарные группы на Арене',
+			'/arena/card-tier-list/'   => 'Тир-лист карт Арены',
 			'/arena-decks/'            => 'Колоды для Арены на 12 побед',
 		);
 		$items = '';

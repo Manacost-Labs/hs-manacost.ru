@@ -257,6 +257,17 @@ return array(
 							'url'   => '/arena/class-tier-list/',
 							'icon'  => 'star',
 						),
+						...(
+							class_exists( 'HS_Arena_Card_Tiers_Page' ) && HS_Arena_Card_Tiers_Page::disabled()
+							? array()
+							: array(
+								array(
+									'label' => 'Тир-лист карт',
+									'url'   => '/arena/card-tier-list/',
+									'icon'  => 'cards',
+								),
+							)
+						),
 						array(
 							'label' => 'Легендарные группы',
 							'url'   => '/arena/legendary-groups/',

@@ -1,0 +1,21 @@
+{
+  "name": "arena-card-tiers-view",
+  "owner": "hs-arena-card-tiers first-party MU plugin",
+  "purpose": "Arena card tier list with tier, deck win rate, pick and offer rate on /arena/card-tier-list/ and its class pages, refreshed without editorial work.",
+  "direction": "outbound",
+  "endpoints": {
+    "view": "https://api.kolodahearthstone.com/demo/view/hsreplay_arena_cards_advanced (first-party Data API compact view, read through Manacost_Koloda_API; the path is allow-listed exactly)",
+    "card_art": "https://art.hearthstonejson.com/v1/{render/latest/ruRU/256x|render/latest/ruRU/512x|tiles}/{card id}.{png|webp}, loaded by the reader's browser with native lazy loading, the same host as the other Arena pages"
+  },
+  "authentication": {"provider": "public GET, no credentials", "wordpress": "WP-Cron only; no public endpoint, no capability or nonce surface; the page reads public GET filters only"},
+  "data_classes": ["public card ids and names", "aggregate public Arena statistics"],
+  "timeout_seconds": 5,
+  "retry": {"max_attempts": 1, "redirects": "none", "backoff": "next hourly cron run; the client keeps a per-URL cooldown and the shared 429 cooldown"},
+  "idempotency": "The stored list is replaced as a whole and only when the reading is valid, has at least 200 cards and is not older than the stored one; an unchanged view changes nothing and purges nothing. A run lock (Redis wp_cache_add, transient fallback) prevents overlap.",
+  "rate_limit": "One view request per hour; body about 0.85 MB, capped at 2 MB by the client; the raw response stays cached 5 minutes.",
+  "observability": {"hooks": ["hs_arena_card_tiers_sync_result", "manacost_koloda_api_result"], "fields": "cards, changed, error code (koloda_http_*, koloda_unavailable, koloda_invalid_response, malformed, empty, too_few, older) and skipped reason; stored error/checked/fetched_at in hs_arena_card_tiers"},
+  "degradation": "A failed, empty, short, older or malformed reading keeps the stored list; the page never calls the Data API while rendering. Before the first reading the pages show a short note, no table, and are noindex, follow. A card image that fails leaves its name on the dark tile.",
+  "disable_switch": {"option": "hs_arena_card_tiers_disabled", "disabled_value": 1, "owner": "site operator", "effect": "pages return to normal routing (404), the cron job is unscheduled, the menu item and the Arena overview link disappear"},
+  "privacy": "No reader data leaves the site from the server. The reader's browser loads card images from art.hearthstonejson.com, as on the other Arena pages; no cookies are set by the page.",
+  "rollback": "Revert the exact SHA through the pipeline. Optional cleanup: delete option hs_arena_card_tiers."
+}

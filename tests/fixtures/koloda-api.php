@@ -88,7 +88,7 @@ if (str_starts_with($scenario, 'download')) {
     echo "PASS\n";
     exit;
 }
-foreach (['/v1/battlegrounds/matches', '/v1/battlegrounds/matches/ba83a873-08af-4f1a-adba-b77182c76f73', '/datasets/hsreplay_arena_legendaries', '/datasets/hsreplay_battlegrounds_comps', '/datasets/firestone_bg_composition_strategies', '/v1/battlegrounds/firestone/compositions', '/v1/battlegrounds/firestone/composition-strategies'] as $allowed) {
+foreach (['/v1/battlegrounds/matches', '/v1/battlegrounds/matches/ba83a873-08af-4f1a-adba-b77182c76f73', '/datasets/hsreplay_arena_legendaries', '/demo/view/hsreplay_arena_cards_advanced', '/datasets/hsreplay_battlegrounds_comps', '/datasets/firestone_bg_composition_strategies', '/v1/battlegrounds/firestone/compositions', '/v1/battlegrounds/firestone/composition-strategies'] as $allowed) {
     if ($scenario === 'success') {
         $probe = Manacost_Koloda_API::get($allowed, ['complete' => 'true', 'limit' => 30]);
         check(!is_wp_error($probe), 'Match archive routes are readable');
@@ -146,7 +146,7 @@ switch ($scenario) {
     case 'query_order': $query = ['page' => 1, 'per_page' => 1]; break;
     case 'query_isolation': $query['page'] = 2; break;
     case 'invalid_path':
-        foreach (['https://localhost/', '/admin/api-tokens', '/v1/auth/token', '/api/v1/cards/../meta', '/api/v1/cards%2f..', '/api/v1/cards?foo=bar', '/datasets', '/datasets/hsreplay_battlegrounds_compositions', '/v1/battlegrounds/firestone/anything', '/datasets/hsreplay_arena', '/datasets/hsreplay_arena_legendaries/../x', '/admin/datasets/hsreplay_arena_legendaries'] as $bad) {
+        foreach (['https://localhost/', '/admin/api-tokens', '/v1/auth/token', '/api/v1/cards/../meta', '/api/v1/cards%2f..', '/api/v1/cards?foo=bar', '/datasets', '/datasets/hsreplay_battlegrounds_compositions', '/v1/battlegrounds/firestone/anything', '/datasets/hsreplay_arena', '/datasets/hsreplay_arena_legendaries/../x', '/admin/datasets/hsreplay_arena_legendaries', '/demo/view/hsreplay_arena_cards', '/demo/view/hsreplay_arena_cards_advanced/x', '/demo/view', '/demo/hsreplay_arena_cards_advanced'] as $bad) {
             check(is_wp_error(Manacost_Koloda_API::get($bad)), 'Reject unsafe path');
         }
         check(count($calls) === 0, 'Unsafe paths cause no HTTP'); echo "PASS\n"; exit;
