@@ -75,6 +75,7 @@ function wp_safe_redirect($location, $status = 302) { throw new Redirected($stat
 function status_header($code) { $GLOBALS['status'] = $code; }
 function check($condition, $message) { if (!$condition) { throw new RuntimeException($message); } }
 
+require_once dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-card-tile/tile.php';
 $base = dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-arena-legendaries/';
 foreach (['data', 'sync', 'render', 'page', 'seo'] as $part) {
     require $base . $part . '.php';
@@ -209,7 +210,7 @@ foreach ([0, 1, 10, 11, 99, null] as $cost) {
     $panel = HS_Arena_Legendaries_Render::panel([$sampleCard], false);
     check(str_contains($panel, '<span class="hs-alg-tile__cost">' . $cost . '</span>'), 'Tile keeps zero, multi-digit and unknown costs');
 }
-check(str_contains($html, '×2</span>'), 'Copies on the tile');
+check(str_contains($html, '<span class="hs-alg-tile__count"><span class="screen-reader-text">, копий: </span>2</span>'), 'Copies on the tile');
 check(str_contains($html, '<dt>Побед</dt><dd data-metric="winrate" class="is-good">60,8%</dd></div><div class="hs-alg-stat"><dt>Частота выбора</dt><dd data-metric="pick">94,7%</dd></div></dl>'), 'Win rate and pick rate of the whole Arena, good ones marked');
 check(!str_contains($html, 'data-metric="offer"') && !str_contains($html, 'data-metric="score"') && !str_contains($html, 'Оценка') && !str_contains($html, 'Частота предложения'), 'No offer rate or score on the page');
 check(str_contains($html, '<dd data-metric="winrate" class="is-weak">0,0%</dd>'), 'Weak win rate marked');

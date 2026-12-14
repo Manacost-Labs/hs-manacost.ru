@@ -33,7 +33,9 @@ final class HS_Card_Library_Render_Card {
 		);
 		$header = HS_Card_Library_Render::banner( (string) $card['name'], HS_Card_Library_Meta::trail(), HS_Card_Library_Render::band( $set[1] ), $facts );
 		$html   = HS_Card_Library_Render::modes( $card['std'] ? 'standard' : 'wild' );
-		$html  .= '<article class="hscl-detail"><figure class="hscl-detail__card">' . HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 303, 418, true ) . '</figure><div class="hscl-detail__info">';
+		$big    = 1 === preg_match( '/^[A-Za-z0-9_]{2,40}$/D', (string) $card['id'] ) ? HS_Card_Library_Art::big( (string) $card['id'] ) : '';
+		$html  .= '<article class="hscl-detail"><figure class="hscl-detail__card"><a class="hscl-card__zoom" href="' . esc_url( HS_Card_Library_Art::full( $card ) ) . '" data-hs-lightbox data-caption="' . esc_attr( $card['name'] ) . '">'
+			. HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, true, $big, HS_Card_Library_Art::card( $card ) ) . '</a></figure><div class="hscl-detail__info">';
 		if ( '' !== $texts['text'] ) {
 			$html .= '<p class="hscl-detail__text">' . wp_kses(
 				$texts['text'],
@@ -224,7 +226,25 @@ final class HS_Card_Library_Render_Card {
 			static fn( array $a, array $b ): int => array( -( $a['stats']['pop'] ?? -1 ), $a['set'] === $card['set'] ? 0 : 1, $a['dbf'] ) <=> array( -( $b['stats']['pop'] ?? -1 ), $b['set'] === $card['set'] ? 0 : 1, $b['dbf'] )
 		);
 		$title = 'NEUTRAL' === $card['class'] ? 'Похожие нейтральные карты' : 'Похожие карты ' . HS_Card_Library_Data::CLASSES[ HS_Card_Library_Data::class_slug( (string) $card['class'] ) ][2];
-		return '<section class="hscl-section">' . HS_Card_Library_Render::heading( $title, 'similar' ) . HS_Card_Library_Render_List::grid( array_slice( $found, 0, 12 ), 'popular' ) . '</section>';
+		// A list of cards to go to: deck-list tiles leading to each card's page.
+		$tiles = '';
+		foreach ( array_slice( $found, 0, 12 ) as $other ) {
+			$art    = HS_Card_Library_Art::tile( (string) $other['id'] );
+			$tiles .= '<li>' . HS_Card_Tile::html(
+				(string) $other['id'],
+				(string) $other['name'],
+				is_numeric( $other['cost'] ) ? (int) $other['cost'] : null,
+				(string) ( $other['rarity'] ?? '' ),
+				1,
+				array(
+					'href'     => home_url( HS_Card_Library_Page::card_path( $other ) ),
+					'lightbox' => false,
+					'art'      => $art[0],
+					'fallback' => $art[1],
+				)
+			) . '</li>';
+		}
+		return '<section class="hscl-section">' . HS_Card_Library_Render::heading( $title, 'similar' ) . '<ul class="hs-alg-tiles hscl-tiles">' . $tiles . '</ul></section>';
 	}
 
 	/**
@@ -243,11 +263,11 @@ final class HS_Card_Library_Render_Card {
 			$links[] = array( HS_Card_Library_Filters::url( $format, array(), array( 'class' => $slug ) ), 'Все карты ' . HS_Card_Library_Data::CLASSES[ $slug ][2] );
 		}
 		if ( '' !== $card['set'] ) {
-			$links[] = array( HS_Card_Library_Filters::url( $format, array(), array( 'set' => strtolower( (string) $card['set'] ) ) ), 'Карты набора «' . $set[0] . '»' );
+			$links[] = array( HS_Card_Library_Filters::url( $format, array(), array( 'set' => strtolower( (string) $card['set'] ) ) ), 'Карты набора «' . $set[0] . '»', HS_Card_Library_Render::band( $set[1] )[700] );
 		}
 		$tag = self::set_tag( $set[1] );
 		if ( '' !== $tag ) {
-			$links[] = array( $tag, 'Новости и гайды о наборе «' . $set[0] . '»' );
+			$links[] = array( $tag, 'Новости и гайды о наборе «' . $set[0] . '»', HS_Card_Library_Render::band( $set[1] )[700] );
 		}
 		$links[] = array( $format, $card['std'] ? 'Библиотека карт Стандарта' : 'Библиотека карт Вольного' );
 		return $links;

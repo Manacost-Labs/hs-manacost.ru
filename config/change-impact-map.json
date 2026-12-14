@@ -210,7 +210,7 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_heroes tests.test_koloda_api -v", "bash ops/integration/bg-heroes.sh", "./ops/smoke-check.sh staging"]
     },
     {
-      "patterns": ["wordpress/mu-plugins/hs-card-library.php", "wordpress/mu-plugins/hs-card-library/**", "tests/test_card_library.py", "tests/fixtures/card-library.php", "tests/fixtures/card-library/**", "tests/card-library/**", "ops/integration/card-library.sh", "docs/runbooks/card-library.md"],
+      "patterns": ["wordpress/mu-plugins/hs-card-library.php", "wordpress/mu-plugins/hs-card-library/**", "wordpress/mu-plugins/hs-card-tile.php", "wordpress/mu-plugins/hs-card-tile/**", "tests/test_card_library.py", "tests/fixtures/card-library.php", "tests/fixtures/card-library/**", "tests/card-library/**", "ops/integration/card-library.sh", "docs/runbooks/card-library.md"],
       "owner": "public-card-library",
       "classified": true,
       "risk": "high",
@@ -250,7 +250,7 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_video -v", "bash ops/integration/bg-video.sh", "./ops/smoke-check.sh staging"]
     },
     {
-      "patterns": ["wordpress/mu-plugins/hs-arena-legendaries.php", "wordpress/mu-plugins/hs-arena-legendaries/**", "tests/test_arena_legendaries.py", "tests/fixtures/arena-legendaries.php", "tests/fixtures/arena-legendaries/**", "tests/arena-legendaries/**", "ops/integration/arena-legendaries.sh", "config/integrations/arena-legendaries.json", "docs/runbooks/arena-legendaries.md"],
+      "patterns": ["wordpress/mu-plugins/hs-arena-legendaries.php", "wordpress/mu-plugins/hs-arena-legendaries/**", "wordpress/mu-plugins/hs-card-tile.php", "wordpress/mu-plugins/hs-card-tile/**", "tests/test_arena_legendaries.py", "tests/fixtures/arena-legendaries.php", "tests/fixtures/arena-legendaries/**", "tests/arena-legendaries/**", "ops/integration/arena-legendaries.sh", "config/integrations/arena-legendaries.json", "docs/runbooks/arena-legendaries.md"],
       "owner": "public-arena-legendaries-page",
       "classified": true,
       "risk": "high",

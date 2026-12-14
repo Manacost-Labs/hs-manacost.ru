@@ -18,6 +18,8 @@ require_once __DIR__ . '/hs-card-library/parse-bg.php';
 require_once __DIR__ . '/hs-card-library/filters.php';
 require_once __DIR__ . '/hs-card-library/build.php';
 require_once __DIR__ . '/hs-card-library/sync.php';
+require_once __DIR__ . '/hs-card-library/art-files.php';
+require_once __DIR__ . '/hs-card-library/art.php';
 require_once __DIR__ . '/hs-card-library/render.php';
 require_once __DIR__ . '/hs-card-library/render-list.php';
 require_once __DIR__ . '/hs-card-library/render-card.php';
@@ -29,3 +31,4 @@ require_once __DIR__ . '/hs-card-library/sitemap.php';
 
 HS_Card_Library_Page::register();
 HS_Card_Library_Sync::register();
+HS_Card_Library_Art::register();

@@ -472,13 +472,25 @@ return array(
 			'label' => 'Как начать играть',
 			'url'   => '/category/gajdy-hearthstone/new-player-hearthstone/',
 		),
-		array(
-			'label' => 'Вакансии',
-			'url'   => '/jobs/',
+		...(
+			class_exists( 'HS_Archetypes_Page' ) && ! HS_Archetypes_Page::disabled()
+			? array(
+				array(
+					'label' => 'Архетипы',
+					'url'   => '/archetypes/',
+				),
+			)
+			: array()
 		),
-		array(
-			'label' => 'Реклама',
-			'url'   => '/reklama-na-sajte/',
+		...(
+			class_exists( 'HS_Card_Library_Page' ) && HS_Card_Library_Page::disabled()
+			? array()
+			: array(
+				array(
+					'label' => 'Библиотека карт',
+					'url'   => '/library/',
+				),
+			)
 		),
 	),
 	'telegram'  => array(

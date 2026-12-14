@@ -336,7 +336,7 @@ final class HS_Card_Library_Render_BG {
 		$big    = str_replace( '/ruRU/256x/', '/ruRU/512x/', (string) $card['img'] );
 		$html   = HS_Card_Library_Render::modes( 'bg' ) . self::tabs( $slug );
 		$html  .= '<article class="hscl-detail"><figure class="hscl-detail__card">'
-			. HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, true, $big === $card['img'] ? '' : $card['img'] . ' 1x, ' . $big . ' 2x' )
+			. HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, true, $big )
 			. '</figure><div class="hscl-detail__info">';
 		if ( '' !== $card['text'] ) {
 			$html .= '<p class="hscl-detail__text">' . esc_html( $card['text'] ) . '</p>';

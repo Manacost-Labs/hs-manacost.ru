@@ -62,14 +62,33 @@ class CardLibraryTest(unittest.TestCase):
     def test_page_never_calls_the_provider(self):
         for path in sorted(PLUGIN.glob("*.php")):
             source = path.read_text(encoding="utf-8")
+            if path.name in ("art.php", "art-files.php"):
+                continue
             self.assertNotIn("wp_remote_", source, path.name)
             if path.name != "sync.php":
                 self.assertNotIn("Manacost_Koloda_API", source, path.name)
         self.assertIn("Manacost_Koloda_API::get", (PLUGIN / "sync.php").read_text(encoding="utf-8"))
 
+    def test_art_downloads_only_in_the_background_job(self):
+        source = (PLUGIN / "art.php").read_text(encoding="utf-8")
+        files = (PLUGIN / "art-files.php").read_text(encoding="utf-8")
+        # Pages only look up stored files and queue the rest; downloads happen in run(), from cron.
+        self.assertEqual(source.count("HS_Card_Library_Art_Files::download("), 1)
+        self.assertEqual(source.count("self::fetch("), 1)
+        self.assertEqual(re.findall(r"self::run\(", source), ["self::run("])
+        self.assertIn("add_action( self::HOOK, array( self::class, 'cron' ) )", source)
+        self.assertIn("private const HOSTS = array( 'art.hearthstonejson.com', 'api.kolodahearthstone.com' );", source)
+        self.assertIn("'follow_redirects' => false", files)
+        self.assertIn("in_array( wp_parse_url( $url, PHP_URL_HOST ), $hosts, true )", files)
+        self.assertIn("update_option( self::QUEUE_OPTION, $queue, false )", source)
+        for name in ("render.php", "render-list.php", "render-card.php", "render-bg.php"):
+            self.assertNotIn("art.hearthstonejson.com/v1/tiles/", (PLUGIN / name).read_text(encoding="utf-8"), name)
+
     def test_no_source_names(self):
         pattern = re.compile(r"hearth\s*pulse|hsreplay\.net|firestone|hsguru", re.I)
         for path in sorted(PLUGIN.iterdir()):
+            if not path.is_file() or path.suffix not in (".php", ".js", ".css", ".md"):
+                continue
             text = path.read_text(encoding="utf-8")
             # Dataset keys of the shared client are names of our own provider endpoints, not visible text.
             text = re.sub(r"hsreplay_cards_[a-z_]+", "", text)
@@ -77,10 +96,11 @@ class CardLibraryTest(unittest.TestCase):
 
     def test_loader(self):
         loader = (ROOT / "wordpress/mu-plugins/hs-card-library.php").read_text(encoding="utf-8")
-        for name in ("data", "store", "snapshot", "parse", "parse-bg", "filters", "build", "sync", "render", "render-list", "render-card", "render-bg", "page", "seo-meta", "seo", "sitemap"):
+        for name in ("data", "store", "snapshot", "parse", "parse-bg", "filters", "build", "sync", "art", "render", "render-list", "render-card", "render-bg", "page", "seo-meta", "seo", "sitemap"):
             self.assertIn(f"hs-card-library/{name}.php", loader)
         self.assertIn("HS_Card_Library_Page::register()", loader)
         self.assertIn("HS_Card_Library_Sync::register()", loader)
+        self.assertIn("HS_Card_Library_Art::register()", loader)
 
 
 if __name__ == "__main__":

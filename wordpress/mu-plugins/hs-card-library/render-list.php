@@ -89,7 +89,7 @@ final class HS_Card_Library_Render_List {
 		if ( array() === $list ) {
 			$found .= '<p class="hscl-empty">Таких карт нет. <a href="' . esc_url( home_url( $path ) ) . '">Сбросить фильтры</a></p>';
 		} elseif ( 'table' === $selection['view'] ) {
-			$found .= self::table( $page['items'], $format, null !== $stats );
+			$found .= self::table( $page['items'], $format, null !== $stats, '' !== (string) $selection['class'] );
 		} else {
 			$found .= self::grid( $page['items'], $selection['sort'] );
 		}
@@ -119,17 +119,7 @@ final class HS_Card_Library_Render_List {
 	 * @param bool                       $has_stats Whether statistics exist.
 	 */
 	private static function constructed_form( string $path, string $format, array $selection, array $all, bool $has_stats ): string {
-		$classes            = self::labels( HS_Card_Library_Data::CLASSES, 1, 'Все классы' );
-		$classes['neutral'] = 'Нейтральные';
-		$rarities           = self::labels( HS_Card_Library_Data::RARITIES, 1, 'Любая' );
-		$types              = self::labels( HS_Card_Library_Data::TYPES, 2, 'Любой' );
-		$present            = array_count_values( array_column( $all, 'set' ) );
-		$sets               = array( '' => 'Все наборы' );
-		foreach ( HS_Card_Library_Data::SETS as $code => $info ) {
-			if ( isset( $present[ $code ] ) ) {
-				$sets[ strtolower( $code ) ] = $info[0];
-			}
-		}
+		$types = self::labels( HS_Card_Library_Data::TYPES, 2, 'Любой' );
 		$sorts = array();
 		foreach ( HS_Card_Library_Filters::SORTS as $key => $info ) {
 			if ( $has_stats || ! $info[1] ) {
@@ -142,27 +132,58 @@ final class HS_Card_Library_Render_List {
 				$ranks[ $key ] = $info[0];
 			}
 		}
-		$costs = array( '' => 'Все' );
-		foreach ( HS_Card_Library_Filters::COSTS as $cost ) {
-			$costs[ $cost ] = '7' === $cost ? '7+' : $cost;
-		}
 		$html  = '<form class="hscl-filters" method="get" action="' . esc_url( home_url( $path ) ) . '" role="search" aria-label="Фильтры карт">';
 		$html .= '<div class="hscl-filters__row">' . HS_Card_Library_Render::search_field( (string) $selection['q'], 'Название или текст карты' )
-			. HS_Card_Library_Render::select( 'class', 'Класс', $classes, (string) $selection['class'] )
 			. HS_Card_Library_Render::select( 'type', 'Тип', $types, (string) $selection['type'] )
-			. HS_Card_Library_Render::select( 'rarity', 'Редкость', $rarities, (string) $selection['rarity'] )
-			. HS_Card_Library_Render::select( 'set', 'Набор', $sets, (string) $selection['set'] )
 			. HS_Card_Library_Render::select( 'sort', 'Сортировка', $sorts, (string) $selection['sort'], 'popular' )
 			. ( count( $ranks ) > 1 ? HS_Card_Library_Render::select( 'rank', 'Статистика', $ranks, (string) $selection['rank'], HS_Card_Library_Data::DEFAULT_RANK ) : '' )
 			. HS_Card_Library_Render::hidden(
 				array(
-					'cost' => (string) $selection['cost'],
-					'view' => 'table' === $selection['view'] ? 'table' : '',
+					'class'  => (string) $selection['class'],
+					'cost'   => (string) $selection['cost'],
+					'rarity' => (string) $selection['rarity'],
+					'set'    => (string) $selection['set'],
+					'view'   => 'table' === $selection['view'] ? 'table' : '',
 				)
 			)
 			. '<button type="submit" class="hscl-button">Показать</button></div>';
 		$html .= '</form>';
-		return $html . HS_Card_Library_Render::links( 'Мана', $path, $selection, 'cost', $costs );
+		return $html . self::picture_filters( $path, $selection, $all );
+	}
+
+	/**
+	 * Picture filters of a constructed list: class crests, mana crystals, rarity gems, set logos.
+	 *
+	 * @param string                     $path      Clean path.
+	 * @param array<string, mixed>       $selection Selection.
+	 * @param list<array<string, mixed>> $all       Every card of the format (the sets it has).
+	 */
+	private static function picture_filters( string $path, array $selection, array $all ): string {
+		$icons   = plugin_dir_url( __FILE__ ) . 'icons/';
+		$classes = array( '' => array( 'Все', '' ) );
+		foreach ( HS_Card_Library_Data::CLASSES as $slug => $info ) {
+			$classes[ $slug ] = array( 'neutral' === $slug ? 'Нейтральные' : $info[1], self::crest_url( $slug ) );
+		}
+		$costs = array( '' => array( 'Все', '' ) );
+		foreach ( HS_Card_Library_Filters::COSTS as $cost ) {
+			$costs[ $cost ] = array( 'Мана ' . ( '7' === $cost ? '7 и больше' : $cost ), $icons . 'mana.webp', '7' === $cost ? '7+' : $cost );
+		}
+		$rarities = array( '' => array( 'Все', '' ) );
+		foreach ( HS_Card_Library_Data::RARITIES as $slug => $info ) {
+			$rarities[ $slug ] = array( $info[1], $icons . 'rarity-' . ( 'free' === $slug ? 'common' : $slug ) . '.webp', $info[1] );
+		}
+		$present = array_count_values( array_column( $all, 'set' ) );
+		$sets    = array( '' => array( 'Все наборы', '' ) );
+		foreach ( HS_Card_Library_Data::SETS as $code => $info ) {
+			if ( isset( $present[ $code ] ) ) {
+				$logo                        = 'icons/sets/' . strtolower( $code ) . '.webp';
+				$sets[ strtolower( $code ) ] = array( $info[0], is_file( __DIR__ . '/' . $logo ) ? plugin_dir_url( __FILE__ ) . $logo : '' );
+			}
+		}
+		return HS_Card_Library_Render::icon_links( 'Класс', $path, $selection, 'class', $classes )
+			. HS_Card_Library_Render::icon_links( 'Мана', $path, $selection, 'cost', $costs )
+			. '<div class="hscl-links hscl-filters__pair">' . HS_Card_Library_Render::icon_links( 'Редкость', $path, $selection, 'rarity', $rarities )
+			. HS_Card_Library_Render::set_picker( $path, $selection, $sets ) . '</div>';
 	}
 
 	/**
@@ -233,33 +254,48 @@ final class HS_Card_Library_Render_List {
 					. ( null !== $stats['deck'] ? '<span>Винрейт <b>' . esc_html( HS_Card_Library_Render::percent( $stats['deck'] ) ) . '</b></span>' : '' )
 					. ( 'played' === $sort ? '<span>Сыграна <b>' . esc_html( HS_Card_Library_Render::count( (int) $stats['played'] ) ) . '</b></span>' : '' );
 			}
-			$html .= '<li class="hscl-card"><a class="hscl-card__link" href="' . esc_url( $url ) . '">'
-				. HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 202, 279, $index < HS_Card_Library_Render::EAGER )
-				. '<span class="hscl-card__name">' . esc_html( $card['name'] ) . '</span></a>'
+			// The picture opens full size in the site lightbox; the name leads to the card page.
+			$html .= '<li class="hscl-card"><a class="hscl-card__zoom" href="' . esc_url( HS_Card_Library_Art::full( $card ) ) . '" data-hs-lightbox data-caption="' . esc_attr( $card['name'] ) . '">'
+				. HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, $index < HS_Card_Library_Render::EAGER, '', HS_Card_Library_Art::card( $card ) )
+				. '</a><a class="hscl-card__link" href="' . esc_url( $url ) . '"><span class="hscl-card__name">' . esc_html( $card['name'] ) . '</span></a>'
 				. ( '' === $meta ? '' : '<span class="hscl-card__stats">' . $meta . '</span>' ) . '</li>';
 		}
 		return $html . '</ul>';
 	}
 
 	/**
-	 * Dense statistics table.
+	 * Dense statistics table: the card as a deck-list tile (cost, name, art; opens the card full size),
+	 * its class crest and the statistics. Short headers on two lines keep it inside the page on every
+	 * desktop width; a phone scrolls it with the card column held in place.
 	 *
 	 * @param list<array<string, mixed>> $cards     Cards of the page.
 	 * @param string                     $format    Public format.
 	 * @param bool                       $has_stats Whether statistics exist.
+	 * @param bool                       $one_class A class filter is set (the class column says nothing).
 	 */
-	private static function table( array $cards, string $format, bool $has_stats ): string {
-		$html = '<div class="hscl-table-wrap" tabindex="0" role="region" aria-label="Таблица карт"><table class="hscl-table"><caption>Карты формата «' . esc_html( HS_Card_Library_Data::FORMATS[ $format ][0] ) . '»</caption><thead><tr>'
-			. '<th scope="col">Карта</th><th scope="col">Мана</th><th scope="col">Класс</th>';
+	private static function table( array $cards, string $format, bool $has_stats, bool $one_class = false ): string {
+		$html = '<div class="hscl-table-wrap" tabindex="0" role="region" aria-label="Таблица карт"><table class="hscl-table hscl-table--cards"><caption>Карты формата «' . esc_html( HS_Card_Library_Data::FORMATS[ $format ][0] ) . '»</caption><thead><tr>'
+			. '<th scope="col">Карта</th>' . ( $one_class ? '' : '<th scope="col" class="hscl-table__class">Класс</th>' );
 		if ( $has_stats ) {
-			$html .= '<th scope="col">В колодах</th><th scope="col">Копий</th><th scope="col">Винрейт колод</th><th scope="col">Сыграна</th><th scope="col">Винрейт розыгрыша</th>';
+			$html .= '<th scope="col">В&nbsp;колодах</th><th scope="col">Копий</th><th scope="col">Винрейт колод</th><th scope="col">Сыграна</th><th scope="col">Винрейт розыгрыша</th>';
 		}
 		$html .= '</tr></thead><tbody>';
-		foreach ( $cards as $card ) {
+		foreach ( $cards as $index => $card ) {
 			$stats = $card['stats'] ?? null;
-			$html .= '<tr><th scope="row"><a href="' . esc_url( home_url( HS_Card_Library_Page::card_path( $card ) ) ) . '"><img src="' . esc_url( 'https://art.hearthstonejson.com/v1/tiles/' . rawurlencode( (string) $card['id'] ) . '.webp' ) . '" width="128" height="30" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span>' . esc_html( $card['name'] ) . '</span></a></th>'
-				. '<td>' . esc_html( null === $card['cost'] ? '—' : (string) $card['cost'] ) . '</td>'
-				. '<td>' . esc_html( self::class_name( (string) $card['class'] ) ) . '</td>';
+			$art   = HS_Card_Library_Art::tile( (string) $card['id'] );
+			$html .= '<tr><th scope="row">' . HS_Card_Tile::html(
+				(string) $card['id'],
+				(string) $card['name'],
+				null === $card['cost'] ? null : (int) $card['cost'],
+				(string) ( $card['rarity'] ?? '' ),
+				1,
+				array(
+					'href'     => HS_Card_Library_Art::full( $card ),
+					'art'      => $art[0],
+					'fallback' => $art[1],
+					'eager'    => $index < HS_Card_Library_Render::EAGER,
+				)
+			) . '</th>' . ( $one_class ? '' : '<td class="hscl-table__class">' . self::crest( (string) $card['class'] ) . '</td>' );
 			if ( $has_stats ) {
 				$html .= '<td>' . esc_html( is_array( $stats ) ? HS_Card_Library_Render::percent( $stats['pop'] ) : '—' ) . '</td>'
 					. '<td>' . esc_html( is_array( $stats ) ? HS_Card_Library_Render::decimal( $stats['copies'], 1 ) : '—' ) . '</td>'
@@ -270,6 +306,32 @@ final class HS_Card_Library_Render_List {
 			$html .= '</tr>';
 		}
 		return $html . '</tbody></table></div>';
+	}
+
+	/**
+	 * Class crest of a table row: the site's class pictures, a Murloc for neutral cards; the class
+	 * name is the picture's text for screen readers and its tooltip.
+	 *
+	 * @param string $hero_class Provider class.
+	 */
+	public static function crest( string $hero_class ): string {
+		$slug = HS_Card_Library_Data::class_slug( $hero_class );
+		$name = HS_Card_Library_Data::CLASSES[ $slug ][1];
+		$url  = self::crest_url( $slug );
+		if ( '' === $url ) {
+			return esc_html( $name );
+		}
+		return '<img class="hscl-crest" src="' . esc_url( $url ) . '" width="28" height="28" alt="' . esc_attr( $name ) . '" title="' . esc_attr( $name ) . '" loading="lazy" decoding="async">';
+	}
+
+	/**
+	 * The site's class picture (a Murloc for neutral cards), or '' when the file is missing.
+	 *
+	 * @param string $slug Class slug.
+	 */
+	public static function crest_url( string $slug ): string {
+		$file = 'neutral' === $slug ? '/hs-arena-card-tiers/neutral.webp' : '/hs-arena-legendaries/classes/' . $slug . '.webp';
+		return is_file( dirname( __DIR__ ) . $file ) ? content_url( 'mu-plugins' . $file ) : '';
 	}
 
 	/**

@@ -63,6 +63,8 @@ final class HS_Card_Library_Page {
 		add_filter( 'rocket_delay_js_exclusions', array( self::class, 'exclude_asset' ) );
 		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'exclude_asset' ) );
 		add_filter( 'rocket_use_native_lazyload_images', array( self::class, 'native_lazyload' ) );
+		// Card pictures open full size in the site lightbox, which loads on posts only by default.
+		add_filter( 'hs_manacost_lightbox_should_enqueue', array( self::class, 'lightbox' ) );
 		foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $prefix ) {
 			add_action( $prefix . self::DISABLE_OPTION, array( self::class, 'purge' ) );
 		}
@@ -361,7 +363,12 @@ final class HS_Card_Library_Page {
 			return;
 		}
 		HS_Category_Archive::enqueue_style();
-		wp_enqueue_style( 'hs-card-library', plugin_dir_url( __FILE__ ) . 'library.css', array(), self::version( 'library.css' ) );
+		$deps = array();
+		if ( class_exists( 'HS_Card_Tile' ) ) {
+			HS_Card_Tile::enqueue();
+			$deps[] = HS_Card_Tile::HANDLE;
+		}
+		wp_enqueue_style( 'hs-card-library', plugin_dir_url( __FILE__ ) . 'library.css', $deps, self::version( 'library.css' ) );
 		wp_enqueue_script(
 			'hs-card-library',
 			plugin_dir_url( __FILE__ ) . 'library.js',
@@ -372,6 +379,15 @@ final class HS_Card_Library_Page {
 				'strategy'  => 'defer',
 			)
 		);
+	}
+
+	/**
+	 * Load the site lightbox on library pages.
+	 *
+	 * @param mixed $enqueue Default decision.
+	 */
+	public static function lightbox( $enqueue ): bool {
+		return (bool) $enqueue || self::current();
 	}
 
 	/**

@@ -182,20 +182,29 @@ final class HS_Card_Library_Render {
 	}
 
 	/**
-	 * Card image: dimensions, alt text and lazy loading below the fold.
+	 * Card image from the site's art folder: dimensions, alt text, lazy loading below the fold, and a
+	 * one-time fallback through the site proxy while the picture is not stored yet.
 	 *
-	 * @param string $src    Image URL.
-	 * @param string $alt    Card name.
-	 * @param int    $width  Width.
-	 * @param int    $height Height.
-	 * @param bool   $eager  Above the fold.
-	 * @param string $srcset Optional srcset.
+	 * @param string                           $src    Source image URL.
+	 * @param string                           $alt    Card name.
+	 * @param int                              $width  Width.
+	 * @param int                              $height Height.
+	 * @param bool                             $eager  Above the fold.
+	 * @param string                           $big    Optional source of the 2x picture.
+	 * @param array{0: string, 1: string}|null $art Resolved address and fallback (HS_Card_Library_Art::card()).
 	 */
-	public static function image( string $src, string $alt, int $width, int $height, bool $eager = false, string $srcset = '' ): string {
-		return '<img src="' . esc_url( $src ) . '"' . ( '' === $srcset ? '' : ' srcset="' . esc_attr( $srcset ) . '"' )
+	public static function image( string $src, string $alt, int $width, int $height, bool $eager = false, string $big = '', ?array $art = null ): string {
+		list( $url, $fallback ) = $art ?? HS_Card_Library_Art::url( $src );
+		$srcset                 = '';
+		if ( '' !== $big && $big !== $src ) {
+			// Both densities come from the same place: a stored 1x never pairs with an unreachable 2x.
+			$pair   = HS_Card_Library_Art::url( $big );
+			$srcset = ( '' === $fallback ) === ( '' === $pair[1] ) ? $url . ' 1x, ' . $pair[0] . ' 2x' : '';
+		}
+		return '<img src="' . esc_url( $url ) . '"' . ( '' === $srcset ? '' : ' srcset="' . esc_attr( $srcset ) . '"' )
 			. ' width="' . $width . '" height="' . $height . '" alt="' . esc_attr( $alt ) . '"'
 			. ( $eager ? ' loading="eager" fetchpriority="high" data-no-lazy="1"' : ' loading="lazy"' )
-			. ' decoding="async" referrerpolicy="no-referrer">';
+			. ' decoding="async" referrerpolicy="no-referrer"' . HS_Card_Library_Art::attributes( $fallback ) . '>';
 	}
 
 	/**
@@ -293,17 +302,101 @@ final class HS_Card_Library_Render {
 	}
 
 	/**
-	 * Links to neighbouring sections.
+	 * Row of picture filters (class crests, mana crystals, rarity gems): each choice is a link, its name
+	 * the picture's text and tooltip; «all» is a word.
 	 *
-	 * @param string                            $title Heading.
-	 * @param list<array{0: string, 1: string}> $links Path or URL, label.
+	 * @param string                                                     $label     Group label.
+	 * @param string                                                     $path      Clean path.
+	 * @param array<string, mixed>                                       $selection Selection.
+	 * @param string                                                     $key       Filter key.
+	 * @param array<int|string, array{0: string, 1: string, 2?: string}> $options Value => [name, picture URL or '', text on the picture].
+	 */
+	public static function icon_links( string $label, string $path, array $selection, string $key, array $options ): string {
+		$html = '<div class="hscl-links hscl-icons hscl-icons--' . esc_attr( $key ) . '"><span class="hscl-links__label" id="hscl-' . esc_attr( $key ) . '">' . esc_html( $label ) . '</span><ul aria-labelledby="hscl-' . esc_attr( $key ) . '">';
+		foreach ( $options as $value => $option ) {
+			$current = (string) $value === (string) $selection[ $key ];
+			$inner   = '' === $option[1] ? esc_html( $option[0] )
+				: '<img src="' . esc_url( $option[1] ) . '" width="32" height="32" alt="' . esc_attr( isset( $option[2] ) ? '' : $option[0] ) . '" decoding="async">'
+					. ( isset( $option[2] ) ? '<span class="hscl-icons__on" aria-hidden="true">' . esc_html( $option[2] ) . '</span><span class="screen-reader-text">' . esc_html( $option[0] ) . '</span>' : '' );
+			$html   .= '<li><a href="' . esc_url( HS_Card_Library_Filters::url( $path, $selection, array( $key => (string) $value ) ) ) . '"'
+				. ( '' === $option[1] ? ' class="hscl-icons__all"' : ' title="' . esc_attr( $option[0] ) . '"' )
+				. ( $current ? ' aria-current="true"' : '' ) . '>' . $inner . '</a></li>';
+		}
+		return $html . '</ul></div>';
+	}
+
+	/**
+	 * Set picker: the current set with its logo, opening a list of every set as links with logos.
+	 *
+	 * @param string                                     $path      Clean path.
+	 * @param array<string, mixed>                       $selection Selection.
+	 * @param array<string, array{0: string, 1: string}> $sets    Value => [name, logo URL or ''] ('' is every set).
+	 */
+	public static function set_picker( string $path, array $selection, array $sets ): string {
+		$value   = (string) $selection['set'];
+		$current = $sets[ $value ] ?? $sets[''];
+		$logo    = static fn( string $url ): string => '' === $url ? '<span class="hscl-setpick__none" aria-hidden="true"></span>' : '<img src="' . esc_url( $url ) . '" width="28" height="28" alt="" decoding="async" loading="lazy">';
+		$html    = '<details class="hscl-setpick"><summary><span class="hscl-setpick__label">Набор</span><span class="hscl-setpick__value">' . $logo( $current[1] ) . '<span>' . esc_html( $current[0] ) . '</span></span></summary><ul>';
+		foreach ( $sets as $key => $set ) {
+			$html .= '<li><a href="' . esc_url( HS_Card_Library_Filters::url( $path, $selection, array( 'set' => (string) $key ) ) ) . '"' . ( (string) $key === $value ? ' aria-current="true"' : '' ) . '>' . $logo( $set[1] ) . '<span>' . esc_html( $set[0] ) . '</span></a></li>';
+		}
+		return $html . '</ul></details>';
+	}
+
+	/** Pictures of neighbouring sections, by path (files of the site's category art and menu tiles). */
+	private const RELATED_ART = array(
+		'/hearthstone-top-decks/'    => 'hs-manacost-category-archive/art/leeroy-700.webp',
+		'/category/meta-game/'       => 'hs-manacost-category-archive/art/brann-700.webp',
+		'/standard/assemble/'        => 'hs-manacost-category-archive/art/arcane-intellect-700.webp',
+		'/expansions/'               => 'hs-manacost-category-archive/art/deathwing-700.webp',
+		'/archetypes/'               => 'hs-manacost-category-archive/art/kelthuzad-700.webp',
+		'/library/'                  => 'hs-manacost-category-archive/art/reno-700.webp',
+		'/library/wild/'             => 'hs-manacost-category-archive/art/elise-700.webp',
+		'/library/battlegrounds/'    => 'hs-manacost-category-archive/art/battlegrounds-820.webp',
+		'/battleground/heroes/'      => 'hs-manacost-nav-menu/tiles/heroes.webp',
+		'/battleground/strategies/'  => 'hs-manacost-nav-menu/tiles/seasons.webp',
+		'/battleground/timewarp/'    => 'hs-manacost-nav-menu/tiles/timewarp.webp',
+		'/battleground/games/'       => 'hs-manacost-nav-menu/tiles/games.webp',
+		'/category/polya-srazhenij/' => 'hs-manacost-category-archive/art/battlegrounds-820.webp',
+	);
+
+	/** Picture of a section without its own. */
+	private const RELATED_FALLBACK = 'hs-manacost-category-archive/art/gurubashi-700.webp';
+
+	/**
+	 * Neighbouring sections as picture tiles: the art of the section with its name under it.
+	 *
+	 * @param string                                        $title Heading.
+	 * @param list<array{0: string, 1: string, 2?: string}> $links Path or URL, label, optional picture URL.
 	 */
 	public static function related( string $title, array $links ): string {
 		$html = '';
-		foreach ( $links as list( $url, $label ) ) {
-			$html .= '<li><a href="' . esc_url( str_starts_with( $url, 'http' ) ? $url : home_url( $url ) ) . '">' . esc_html( $label ) . '</a></li>';
+		foreach ( $links as $link ) {
+			list( $url, $label ) = $link;
+			$html               .= '<li><a href="' . esc_url( str_starts_with( $url, 'http' ) ? $url : home_url( $url ) ) . '"><span class="hscl-related__art"><img src="' . esc_url( $link[2] ?? self::related_art( $url ) ) . '" width="480" height="240" alt="" loading="lazy" decoding="async"></span><span class="hscl-related__name">' . esc_html( $label ) . '</span></a></li>';
 		}
 		return '' === $html ? '' : '<nav class="hscl-related" aria-label="' . esc_attr( $title ) . '"><h2 class="hscl-h2">' . esc_html( $title ) . '</h2><ul>' . $html . '</ul></nav>';
+	}
+
+	/**
+	 * Picture of a section by its path: the table above, a class picture for class deck lists and
+	 * class card lists, else the common picture.
+	 *
+	 * @param string $url Path or URL.
+	 */
+	public static function related_art( string $url ): string {
+		$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+		$file = self::RELATED_ART[ $path ] ?? '';
+		if ( '' === $file ) {
+			$query = (string) wp_parse_url( $url, PHP_URL_QUERY );
+			parse_str( $query, $args );
+			$slug = is_string( $args['class'] ?? null ) ? $args['class'] : '';
+			if ( '' === $slug && 1 === preg_match( '#^/hearthstone-top-decks/([a-z-]+)/$#', $path, $deck ) ) {
+				$slug = (string) array_search( $deck[1], HS_Card_Library_Data::CLASS_DECKS, true );
+			}
+			$file = isset( HS_Card_Library_Data::CLASS_DECKS[ $slug ] ) ? 'hs-manacost-category-archive/art/card-' . $slug . '.webp' : self::RELATED_FALLBACK;
+		}
+		return content_url( 'mu-plugins/' . $file );
 	}
 
 	/**
@@ -321,6 +414,9 @@ final class HS_Card_Library_Render {
 		}
 		if ( class_exists( 'HS_Expansions_Page' ) && ! HS_Expansions_Page::disabled() ) {
 			$links[] = array( '/expansions/', 'Все дополнения' );
+		}
+		if ( class_exists( 'HS_Archetypes_Page' ) && ! HS_Archetypes_Page::disabled() ) {
+			$links[] = array( '/archetypes/', 'Архетипы' );
 		}
 		$links[] = array( HS_Card_Library_Page::BG_PATH, 'Библиотека Полей сражений' );
 		return $links;
