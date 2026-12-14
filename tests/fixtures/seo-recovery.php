@@ -233,6 +233,13 @@ if ('library' === $argv[1]) {
 	}
 } elseif ('feed' === $argv[1]) {
 	function wp_get_environment_type() { return 'local'; }
+	class HS_Archetypes_Data {
+		const CLASSES = ['mage'=>'Маг'];
+		public static function leaders($format = 'standard') {
+			$row = ['url'=>home_url('/archetypes/mage/'), 'class'=>'mage', 'name'=>'Маг <тест>', 'wr'=>54.2, 'games'=>1478];
+			return ['top'=>[$row], 'by_class'=>['mage'=>$row]];
+		}
+	}
 	$post->post_name = 'hearthstone-top-decks';
 	$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/';
 	$render = static function ($filters, $atts = []) {
@@ -255,6 +262,8 @@ if ('library' === $argv[1]) {
 	check(!class_exists('HS_Manacost_SEO_Ladder'), 'ladder picks pilot class removed');
 	check(['home', 'hs-decks-feed'] === ($GLOBALS['registered']['body_class'])(['home']), 'the main feed marks its body for the banner spacing');
 	$html = $render(['page' => 1, 'updated' => 1796480000]);
+	check(str_contains($html, 'hs_dust_max=4000') && str_contains($html, '54,2%') && str_contains($html, '1 478'), 'budget link, win rate and sample');
+	check(substr_count($html, '/archetypes/mage/') === 2 && !str_contains($html, '<тест>'), 'top and class links with escaped names');
 	check(str_contains($html, 'Топ колоды Hearthstone</h1>'), 'main H1 missing');
 	check(!str_contains($html, 'hs-decks-picks') && !str_contains($html, 'Лучшие колоды текущего патча'), 'picks card is not rendered on the deck feed');
 	check(str_contains($html, '<h2 class="hs-decks-feed-heading">Свежие колоды игроков и стримеров</h2>'), 'feed heading kept');
@@ -352,6 +361,11 @@ if ('library' === $argv[1]) {
 			check($body === $filter($body), 'archive guard ' . $guard);
 			unset($GLOBALS[$guard]);
 		}
+	}
+	foreach (['3-novyx-strategij-na-polyax-srazhenij-v-patche-34-6','elemental-cherez-pogloshhenie-char-absolyutno-novaya-strategiya-13-sezona-polej-srazhenij'] as $old) {
+		$post->post_name = $old;
+		$linked = $filter($body);
+		check(substr_count($linked, '/battleground/strategies/') === 1 && !str_contains($linked, '14-му сезону'), 'correct context for earlier guides');
 	}
 	$post->post_name = 'other';
 	check($body === $filter($body), 'unrelated article');

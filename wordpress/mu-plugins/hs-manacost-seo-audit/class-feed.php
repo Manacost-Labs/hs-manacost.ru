@@ -179,9 +179,36 @@ final class HS_Manacost_SEO_Feed {
 			self::context( $filters );
 		}
 		echo '</div></div></div></section><div class="hs-decks-class-header hs-decks-head"></div>';
+		if ( $first && empty( $filters['mode'] ) && empty( $filters['dust_max'] ) ) {
+			self::leaders();
+		}
 		if ( '' === self::$shown ) {
 			echo '<h2 class="hs-decks-feed-heading">Свежие колоды игроков и стримеров</h2>';
 		}
+	}
+
+	/** Rank archetypes separately from the chronological list of individual deck builds. */
+	private static function leaders(): void {
+		echo '<div class="hs-decks-leaders"><nav aria-label="Подборки колод"><a href="' . esc_url( home_url( '/hearthstone-top-decks/?hs_dust_max=4000' ) ) . '">Бюджетные колоды до 4 000 пыли</a>'
+			. '<a href="' . esc_url( home_url( '/lenta-sajta-hearthstone/#hs-patches' ) ) . '">Последний патч</a></nav>';
+		if ( is_callable( array( HS_Archetypes_Data::class, 'leaders' ) ) ) {
+			$leaders = HS_Archetypes_Data::leaders();
+			if ( $leaders['top'] ) {
+				echo '<details><summary>Лидеры Стандарта по винрейту и лучшие архетипы классов</summary>'
+					. '<p>Текущий патч, все ранги, от 1 000 партий. Процент побед относится ко всему архетипу. Откройте его страницу, чтобы выбрать сборку.</p>'
+					. '<ol>';
+				foreach ( $leaders['top'] as $row ) {
+					echo '<li><a href="' . esc_url( $row['url'] ) . '">' . esc_html( $row['name'] ) . '</a> · '
+						. esc_html( number_format( $row['wr'], 1, ',', ' ' ) . '% · игр — ' . number_format( $row['games'], 0, ',', ' ' ) ) . '</li>';
+				}
+				echo '</ol><dl>';
+				foreach ( $leaders['by_class'] as $key => $row ) {
+					echo '<div><dt>' . esc_html( HS_Archetypes_Data::CLASSES[ $key ] ?? $key ) . '</dt><dd><a href="' . esc_url( $row['url'] ) . '">' . esc_html( $row['name'] ) . '</a></dd></div>';
+				}
+				echo '</dl><a href="' . esc_url( home_url( '/archetypes/' ) ) . '">Как меняется популярность архетипов</a></details>';
+			}
+		}
+		echo '</div>';
 	}
 
 	/**
