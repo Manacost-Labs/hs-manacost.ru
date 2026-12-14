@@ -304,10 +304,11 @@ await page.evaluate(() => {
 	window.cancelAnimationFrame = window.hsCaf;
 	window.hsHeld.filter(Boolean).forEach(callback => window.requestAnimationFrame(callback));
 });
-await page.waitForFunction(n => Number(document.getElementById('hs-archetypes').getAttribute('data-hs-arch-swaps') || 0) >= n + 2, swaps);
+// The queued swap had not touched the page yet, so it is dropped whole; only the earlier view swaps in.
+await page.waitForFunction(n => Number(document.getElementById('hs-archetypes').getAttribute('data-hs-arch-swaps') || 0) >= n + 1, swaps);
 await page.waitForTimeout(300);
-const popped = await page.evaluate(() => ({ depth: history.length, search: location.search, period: document.querySelectorAll('#hs-archetypes .hs-arch-switch__group')[1].querySelector('[aria-current]').textContent, hits: window.hsHits.length }));
-check(popped.depth === held && popped.search === '' && popped.period === 'Текущий патч' && popped.hits === 0, 'Back during a queued swap adds no history entry and shows the earlier view: ' + JSON.stringify(popped) + ' from ' + held);
+const popped = await page.evaluate(() => ({ swaps: Number(document.getElementById('hs-archetypes').getAttribute('data-hs-arch-swaps')), depth: history.length, search: location.search, period: document.querySelectorAll('#hs-archetypes .hs-arch-switch__group')[1].querySelector('[aria-current]').textContent, hits: window.hsHits.length }));
+check(popped.depth === held && popped.search === '' && popped.period === 'Текущий патч' && popped.hits === 0 && popped.swaps === swaps + 1, 'Back during a queued swap drops it: no history entry, no hit, the earlier view: ' + JSON.stringify(popped) + ' from ' + held);
 await page.goForward();
 await page.waitForURL(/period=week/);
 check(true, 'Forward still leads to the next entry');
@@ -334,8 +335,13 @@ for (const [index, name] of cycle.entries()) {
 		return window.hsLoaf.filter(frame => frame.start >= since - 20).map(frame => ({
 			...frame,
 			afterClick: Math.round(frame.start - since),
+			jobs: performance.getEntriesByType('measure').filter(entry => entry.name.startsWith('hs-arch:') && entry.startTime >= frame.start && entry.startTime <= frame.start + frame.duration).map(entry => entry.name.slice(8) + ' ' + Math.round(entry.duration)),
 			nearestMark: marks.length ? Math.round(Math.min(...marks.map(time => Math.abs(time - frame.start)))) : null,
-			ours: frame.scripts.some(script => script.src === 'archetypes.js') || marks.some(time => time >= frame.start - 17 && time <= frame.start + frame.duration),
+			// Ours: archetypes.js ran in it, a job mark falls inside it, or it is a frame without scripts
+			// (rendering only) that starts after the click and within 50 ms of the last job mark.
+			ours: frame.scripts.some(script => script.src === 'archetypes.js')
+				|| marks.some(time => time >= frame.start - 17 && time <= frame.start + frame.duration)
+				|| (frame.scripts.length === 0 && marks.length > 0 && frame.start >= since && frame.start <= Math.max(...marks) + 50),
 		}));
 	}, since);
 	if (index > 0) {
@@ -349,7 +355,9 @@ await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 report.longTasks = longest;
 report.swapFrames = blamed;
 console.log('LoAF of swaps at 4x CPU', JSON.stringify(blamed));
-check(Math.max(...longest) <= 50, `No swap frame blocks over 50 ms at 4x CPU: max ${Math.max(...longest)} ms (${longest.join(', ')}), ${blamed.length} long frames`);
+// blockingDuration already leaves out the first 50 ms of each task: at most 10 ms means no task of a swap
+// frame, rendering included, runs longer than about 60 ms at 4x CPU.
+check(Math.max(...longest) <= 10, `No swap frame blocks over 10 ms at 4x CPU (no task with rendering over ~60 ms): max ${Math.max(...longest)} ms (${longest.join(', ')}), ${blamed.length} long frames`);
 // Back from an archetype page returns to the scrolled list position.
 await page.setViewportSize({ width: 1440, height: 600 });
 await page.goto(`${base}/archetypes/`);

@@ -124,9 +124,35 @@
 		return { hsArchetypes: true, y: window.scrollY || 0 };
 	}
 
+	// History calls are rate-limited by some browsers (Safari: about 100 in 30 s) and then throw:
+	// a refused call never stops a swap.
+	function safely(call) {
+		try {
+			call();
+		} catch (error) {
+			// A refused history call leaves the address as it was.
+		}
+	}
+
+	function remember() {
+		var stored = window.history.state;
+		if (stored && stored.hsArchetypes && stored.y === (window.scrollY || 0)) {
+			return;
+		}
+		try {
+			window.history.replaceState(state(), '');
+		} catch (error) {
+			// The entry keeps its older scroll offset.
+		}
+	}
+
 	function push(url) {
-		window.history.replaceState(state(), '');
-		window.history.pushState(state(), '', url.pathname + url.search);
+		remember();
+		try {
+			window.history.pushState(state(), '', url.pathname + url.search);
+		} catch (error) {
+			// The view changes without its own entry.
+		}
 	}
 
 	function bare(href) {
@@ -453,12 +479,25 @@
 		}
 	}
 
+	// Run one job and leave a named measure of it (hs-arch:<label>) for the browser suite's report.
+	function run(job) {
+		var start = window.performance ? performance.now() : 0;
+		job();
+		if (window.performance && performance.measure) {
+			try {
+				performance.measure('hs-arch:' + (job.label || 'job'), { start: start, end: performance.now() });
+			} catch (error) {
+				// Older browsers take no measure options.
+			}
+		}
+	}
+
 	function step() {
 		frameId = 0;
 		mark();
 		var job = queue.shift();
 		while (job) {
-			job();
+			run(job);
 			job = queue.length && queue[0].light ? queue.shift() : null;
 		}
 		schedule();
@@ -470,12 +509,17 @@
 			frameId = 0;
 		}
 		while (queue.length) {
-			queue.shift()();
+			run(queue.shift());
 		}
 	}
 
 	function light(job) {
 		job.light = true;
+		return job;
+	}
+
+	function named(label, job) {
+		job.label = label;
 		return job;
 	}
 
@@ -490,20 +534,20 @@
 		var have = toArray(view.children);
 		var want = toArray(next.children);
 		if (have.length !== want.length || have.some(function (child, index) { return child.tagName !== want[index].tagName; })) {
-			return [function () {
+			return [named('view', function () {
 				var fresh = document.adoptNode(next);
 				view.replaceWith(fresh);
 				fade(fresh);
-			}];
+			})];
 		}
 		var jobs = [];
 		have.forEach(function (child, index) {
 			if (!child.isEqualNode(want[index])) {
-				jobs.push(function () {
+				jobs.push(named('view:' + (want[index].className || want[index].tagName).split(' ')[0], function () {
 					var fresh = document.adoptNode(want[index]);
 					child.replaceWith(fresh);
 					fade(fresh);
-				});
+				}));
 			}
 		});
 		return jobs;
@@ -516,48 +560,76 @@
 		var fresh = null;
 		var nextView = null;
 		var key = null;
+		var from = null;
+		// Only the choice still wanted may load a page; a superseded swap just stops.
 		var fail = function () {
 			queue = [];
-			window.location.assign(url.href);
+			if (mine === ticket) {
+				window.location.assign(url.href);
+			}
+		};
+		// A swap superseded before it touched the page is dropped whole (flush() runs it at once otherwise).
+		var dropped = function () {
+			if (mine !== ticket) {
+				queue = [];
+				return true;
+			}
+			return false;
 		};
 		queue.push(
 			// Parse in a frame of its own: a cached answer never lengthens the click.
-			function () {
+			named('parse', function () {
+				if (dropped()) {
+					return;
+				}
 				doc = parse(text);
 				fresh = doc.getElementById('hs-archetypes');
 				nextView = fresh ? fresh.querySelector('.hs-arch-view') : null;
 				if (!fresh || !root.querySelector('.hs-arch-view') || !nextView) {
 					fail();
 				}
-			},
+			}),
 			// Masthead facts, switches and their bars.
-			function () {
-				key = focusKey();
-				var from = barStates();
-				patchHead(doc);
-				if (!patchNav('.hs-arch-formats', fresh) || !patchNav('.hs-arch-switch', fresh)) {
-					fail();
+			// From here on the page changes: the swap is never dropped again, so the page stays whole.
+			named('masthead', function () {
+				if (dropped()) {
 					return;
 				}
+				key = focusKey();
+				patchHead(doc);
+			}),
+			named('switches', function () {
+				from = barStates();
+				if (!patchNav('.hs-arch-formats', fresh) || !patchNav('.hs-arch-switch', fresh)) {
+					fail();
+				}
+			}),
+			// The bars read positions a frame later, once the browser has laid the switches out.
+			named('bars', function () {
 				placeBars(from);
-			},
-			// History and counters, then the rows: they take their place at once and only fade in.
-			function () {
-				if (doc.title) {
+			}),
+			// Superseded, the swap gets no title, history entry or page view (shown still names the view on
+			// screen, for the next choice).
+			named('history', function () {
+				var current = mine === ticket;
+				var referer = shown;
+				if (current && doc.title) {
 					document.title = doc.title;
 				}
-				var referer = shown;
-				var current = add && mine === ticket;
-				if (current) {
+				if (current && add) {
 					push(url);
 				}
 				shown = url.href;
-				if (current) {
+				if (current && add) {
 					track(url, referer);
 				}
+			}),
+			// Compare the old and new view, then put in each changed part in a frame of its own: the rows
+			// take their place at once and only fade in.
+			named('plan', function () {
 				queue = viewJobs(nextView).concat(queue);
-			},
-			light(function () {
+			}),
+			light(named('done', function () {
 				var current = root.querySelector('.hs-arch-view');
 				var caption = current.querySelector('caption');
 				var note = current.querySelector('.hs-arch-note');
@@ -568,7 +640,7 @@
 				}
 				swaps += 1;
 				root.setAttribute('data-hs-arch-swaps', String(swaps));
-			})
+			}))
 		);
 		schedule();
 	}
@@ -657,7 +729,9 @@
 					var sort = new URL(control.href).searchParams.get('sort') || DEFAULTS.sort;
 					retarget('sort', sort);
 					if (canSwap) {
-						window.history.replaceState(state(), '', setParam(window.location.href, 'sort', sort));
+						safely(function () {
+							window.history.replaceState(state(), '', setParam(window.location.href, 'sort', sort));
+						});
 						shown = window.location.href;
 					}
 				}
@@ -671,7 +745,9 @@
 				event.preventDefault();
 				section.scrollIntoView({ behavior: animated() ? 'smooth' : 'auto', block: 'start' });
 				if (window.history && window.history.pushState) {
-					window.history.pushState(window.history.state, '', '#' + section.id);
+					safely(function () {
+						window.history.pushState(window.history.state, '', '#' + section.id);
+					});
 				}
 			}
 			return;
@@ -739,18 +815,20 @@
 		};
 		root.addEventListener('pointerover', ahead);
 		root.addEventListener('focusin', ahead);
-		window.history.replaceState(state(), '', window.location.href);
+		safely(function () {
+			window.history.replaceState(state(), '', window.location.href);
+		});
 		// The entry on screen keeps its scroll offset up to date (at most every 250 ms, and on leaving).
 		var saving = 0;
 		var save = function () {
 			saving = 0;
 			if (window.history.state && window.history.state.hsArchetypes) {
-				window.history.replaceState(state(), '');
+				remember();
 			}
 		};
 		window.addEventListener('scroll', function () {
 			if (!saving) {
-				saving = window.setTimeout(save, 250);
+				saving = window.setTimeout(save, 1000);
 			}
 		}, { passive: true });
 		window.addEventListener('pagehide', save);

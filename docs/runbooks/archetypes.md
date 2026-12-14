@@ -48,15 +48,18 @@ JavaScript get full pages. `archetypes.js` enhances them:
   request in flight, so a late answer never overrides it. A view that takes over 150 ms dims
   (`.is-loading`, `aria-busy`);
 - a swap is a queue of small jobs, one per frame and one frame callback at a time: parsing the answer;
-  masthead facts, switches and bars; history, title and counter; each changed part of the view (class
-  strip, table). A new choice (also back or forward) first runs what is left of a queued swap at once,
-  without that swap's history entry or page view. Every job leaves a `hs-arch:job` performance mark. Unchanged parts and options
-  stay in the page. The new rows take their place in one go and fade in over 180 ms (Web Animations),
+  masthead facts; switches; bars (positions read a frame later, after the browser laid the switches
+  out); title, history entry and counter; comparing the old and new view; each changed part of the view
+  (class strip, table). A new choice (also back or forward) drops a queued swap that has not touched the
+  page yet, and finishes one that has at once, without its title, history entry or page view. Only
+  the choice still wanted may fall back to a full page load. Every frame of jobs leaves a `hs-arch:job`
+  performance mark and every job a `hs-arch:<job>` measure; the browser report lists them per long frame. Unchanged parts and options stay in the page. The new rows take their place in one go and fade in over 180 ms (Web Animations),
   so nothing moves after the fact. A format switch fades the new masthead art in once decoded;
 - one gold bar per option group slides to the chosen option. `prefers-reduced-motion` turns every
   transition and animation off;
 - the browser keeps its own scroll restoration (`auto`); list history entries carry the scroll offset
-  (refreshed at most every 250 ms while scrolling and on leaving), which an in-page back or forward
+  (refreshed at most once a second while scrolling and on leaving; a history call the browser refuses,
+  as Safari does past about 100 calls in 30 s, never stops a swap), which an in-page back or forward
   restores after the swap. A `#fragment` change keeps the view;
 - a screen-reader status line reads the new table caption, also for a class chosen in place;
 - Yandex Metrika, when loaded, gets a virtual page view per new history entry: `ym(id, 'hit', url)` for
@@ -67,8 +70,11 @@ The browser suite checks: no page load (a window marker survives), URL, back and
 an aborted request, a class chosen during a slow request, the loading state, layout shift 0 also after a
 slow answer, scroll after back from an archetype page and after an in-page back, a hash change, the
 counter (no page view on back, none for a swap cut short by back), and the long animation frames of six
-swaps at 4x CPU: every frame with archetypes.js in its scripts or a job mark inside must block under
-50 ms; the report lists them with their script attribution (`swapFrames`, `otherFrames`). Also
+swaps at 4x CPU. A frame is the swap's when archetypes.js ran in it, a job mark falls inside it, or it
+has no scripts (rendering only) and starts after the click and within 50 ms of the last job mark. Every
+such frame must have a `blockingDuration` of at most 10 ms: as that value already leaves out the first
+50 ms of each task, no task of a swap, rendering included, may run longer than about 60 ms. The report
+lists them with their script attribution (`swapFrames`, `otherFrames`). Also
 reduced motion and the no-JavaScript links. It records `.artifacts/archetypes/video/filters.webm`.
 
 The owner's rule: no explanatory or SEO prose in the page body. No intro paragraphs, how-to hints
