@@ -117,8 +117,8 @@ final class HS_Card_Library_Sync {
 				'spell',
 			),
 		);
-		foreach ( array( 'trinket', 'anomaly', 'quest', 'reward', 'darkmoon_prize' ) as $kind ) {
-			$sources[] = array( $kind, '/api/v1/libraries/' . $kind, array(), $kind );
+		foreach ( array( 'trinket', 'anomaly', 'quest', 'reward', 'darkmoon_prize', 'timewarped' ) as $kind ) {
+			$sources[] = array( $kind, 'timewarped' === $kind ? '/api/v1/timewarped-cards' : '/api/v1/libraries/' . $kind, array(), $kind );
 		}
 		return $sources;
 	}
@@ -196,7 +196,7 @@ final class HS_Card_Library_Sync {
 		$retired = array();
 		$changed = self::drop_retired( $build );
 		if ( time() - (int) ( $build['stats_checked'] ?? 0 ) >= self::STATS_EVERY ) {
-			$counts                 = self::refresh_stats();
+			$counts                 = self::refresh_stats( $started );
 			$result['stats']        = $counts[0];
 			$result['failed']      += $counts[1];
 			$result['errors']       = $counts[2];
@@ -274,10 +274,10 @@ final class HS_Card_Library_Sync {
 	/**
 	 * Refresh every statistics slice one dataset at a time; a failed or older slice keeps the stored one.
 	 *
-	 * @return array{0: int, 1: int, 2: list<string>, 3: list<string>} Updated slices, failed slices,
-	 *                                                               their reasons and retired parts.
+	 * @param int $started Start of this pass.
+	 * @return array{0: int, 1: int, 2: list<string>, 3: list<string>} Updated, failed, reasons, retired parts.
 	 */
-	private static function refresh_stats(): array {
+	private static function refresh_stats( int $started ): array {
 		$updated  = 0;
 		$errors   = array();
 		$manifest = get_option( HS_Card_Library_Snapshot::STATS_OPTION, array() );
@@ -313,8 +313,15 @@ final class HS_Card_Library_Sync {
 			'minion'  => array( '/v1/bg/minions', array( HS_Card_Library_Parse_Bg::class, 'minion_stats' ) ),
 			'trinket' => array( '/api/bg/trinkets', array( HS_Card_Library_Parse_Bg::class, 'trinket_stats' ) ),
 		);
+		if ( class_exists( 'HS_BG_Timewarp_Data' ) ) {
+			$sources['timewarped'] = array( '/v1/battlegrounds/timewarped', array( HS_Card_Library_Parse_Bg::class, 'timewarped_stats' ) );
+		}
 		$touched = false;
 		foreach ( $sources as $kind => list( $path, $parser ) ) {
+			if ( time() - $started >= self::BUDGET ) {
+				$errors[] = 'statistics ' . $kind . ': time budget exhausted';
+				continue;
+			}
 			list( $parsed, $error ) = self::fetch_parsed( $path, $parser );
 			if ( null === $parsed ) {
 				$errors[] = 'statistics ' . $kind . ': ' . $error;
@@ -444,10 +451,13 @@ final class HS_Card_Library_Sync {
 	 * @return array<string, mixed>
 	 */
 	private static function add_page( array $job, string $key, string $kind, array $rows ): array {
+		$stats  = 'timewarped' === $kind ? ( HS_Card_Library_Snapshot::bg_stats( $kind )['rows'] ?? array() ) : array();
 		$parsed = array();
 		foreach ( $rows as $row ) {
 			if ( 'constructed' === $key ) {
 				$parsed[] = HS_Card_Library_Parse::constructed( $row );
+			} elseif ( 'timewarped' === $kind ) {
+				$parsed[] = HS_Card_Library_Parse_Bg::timewarped( $row, $stats );
 			} else {
 				$parsed[] = in_array( $kind, array( 'minion', 'spell' ), true ) ? HS_Card_Library_Parse_Bg::bg_card( $row, $kind ) : HS_Card_Library_Parse_Bg::bg_library( $row, $kind );
 			}

@@ -8,6 +8,41 @@
  * @package HSManacost
  */
 
+/** The existing statistics fixture; the catalog endpoint has a different row shape. */
+function card_library_timewarp(): array {
+	$dir = is_dir( __DIR__ . '/../fixtures/bg-timewarp' ) ? __DIR__ . '/../fixtures/bg-timewarp' : __DIR__ . '/card-library';
+	return json_decode( (string) file_get_contents( $dir . '/timewarped.json' ), true, 64, JSON_THROW_ON_ERROR );
+}
+
+/** Catalog rows include spells, Blizzard identifiers, and minions missing from the weekly statistics. */
+function card_library_timewarped_cards(): array {
+	$rows = array();
+	foreach ( card_library_timewarp()['data'] as $item ) {
+		$rows[] = array(
+			'card_id'     => in_array( $item['dbf_id'], array( 136270, 136405 ), true ) ? 'blizzard:' . $item['dbf_id'] : $item['card_id'],
+			'dbf'         => $item['dbf_id'],
+			'card_type'   => array( 'slug' => $item['card_type'] ),
+			'name'        => array( 'ru' => $item['name_ru'], 'en' => $item['name'] ),
+			'text'        => array( 'ru' => $item['text_ru'] ?? '' ),
+			'tavern_tier' => $item['tavern_tier'],
+			'minion_type' => $item['minion_types'][0] ?? null,
+			'cost'        => $item['chronum_cost'],
+			'attack'      => 4,
+			'health'      => 6,
+			'images'      => array( 'card' => 136270 === $item['dbf_id'] ? 'https://cdn.example/opaque.png' : 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/' . $item['card_id'] . '.png' ),
+		);
+	}
+	$rows[] = array(
+		'card_id'     => 'BG_TEST_123',
+		'dbf'         => 900123,
+		'card_type'   => array( 'slug' => 'minion' ),
+		'name'        => array( 'ru' => 'Хрономальный помощник', 'en' => 'Timewarped Helper' ),
+		'tavern_tier' => null,
+		'minion_type' => 'Mech',
+	);
+	return $rows;
+}
+
 /**
  * Fixture document.
  *
@@ -130,6 +165,12 @@ function card_library_sample( string $path, array $query ) {
 	}
 	if ( str_starts_with( $path, '/datasets/' ) ) {
 		return card_library_dataset( substr( $path, 10 ) );
+	}
+	if ( '/api/v1/timewarped-cards' === $path ) {
+		return $paged( card_library_timewarped_cards() );
+	}
+	if ( '/v1/battlegrounds/timewarped' === $path ) {
+		return card_library_timewarp();
 	}
 	if ( '/api/v1/cards' === $path ) {
 		$kind = (string) ( $query['card_type'] ?? '' );

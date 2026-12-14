@@ -21,7 +21,7 @@ site="$ROOT_DIR/.artifacts/integration/site"
 mu="$site/wp-content/mu-plugins"
 rm -rf .artifacts/card-library "$site/.integration/card-library"
 mkdir -p .artifacts/card-library/screenshots .artifacts/card-library/html "$site/.integration/card-library"
-cp tests/fixtures/card-library/*.json "$site/.integration/card-library/"
+cp tests/fixtures/card-library/*.json tests/fixtures/bg-timewarp/timewarped.json "$site/.integration/card-library/"
 cp tests/card-library/sample.php "$site/.integration/card-library-sample.php"
 cp tests/card-library/setup.php "$site/.integration/card-library-setup.php"
 cp tests/card-library/verify.php "$site/.integration/card-library-verify.php"
@@ -58,7 +58,7 @@ compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-fil
 # home_url() returns in production; the audit then checks canonical, robots, schema and source traces as on .ru.
 port=$(sed -n 's/^WP_TEST_PORT=//p' .artifacts/integration/runtime.env)
 mkdir -p .artifacts/card-library/audit
-for name in library library-wild card battlegrounds battlegrounds-minions battlegrounds-card; do
+for name in library library-wild card battlegrounds battlegrounds-minions battlegrounds-card battlegrounds-timewarped battlegrounds-timewarped-card; do
     url=$(python3 -c 'import json, sys; print(json.load(open(".artifacts/card-library/report.json"))["html"][sys.argv[1]]["url"])' "$name")
     sed "s#http://127.0.0.1:$port#https://hs-manacost.ru#g" ".artifacts/card-library/html/$name.html" > ".artifacts/card-library/audit/$name.html"
     echo "audit $name"
