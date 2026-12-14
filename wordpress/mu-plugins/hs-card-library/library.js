@@ -32,6 +32,8 @@
 
 	// Address of the list on screen; a history step to the same address (a hash change) swaps nothing.
 	var shown = strip(location.href);
+	// Last scroll position, kept by the scroll listener: reading it in a swap would force a layout.
+	var scrolledTo = window.scrollY;
 	var previous = document.referrer;
 
 	function main() {
@@ -245,13 +247,30 @@
 
 	// The list keeps its height through a swap, so nothing below jumps; the hold ends with the next input,
 	// or at once when the bottom of the list is below the screen.
+	// The height comes from a resize observer, so holding it forces no layout in the swap.
+	var shownHeight = 0;
+	var watched = null;
+	var sizes = window.ResizeObserver ? new ResizeObserver(function (entries) {
+		shownHeight = entries[entries.length - 1].borderBoxSize && entries[entries.length - 1].borderBoxSize[0] ? entries[entries.length - 1].borderBoxSize[0].blockSize : entries[entries.length - 1].contentRect.height;
+	}) : null;
+
+	function watch() {
+		var region = main();
+		if (sizes && region && region !== watched) {
+			if (watched) {
+				sizes.unobserve(watched);
+			}
+			watched = region;
+			sizes.observe(region);
+		}
+	}
+
 	function hold() {
 		var region = main();
-		if (!region) {
+		if (!region || !shownHeight) {
 			return;
 		}
-		var height = region.getBoundingClientRect().height;
-		heldHeight = Math.max(heldHeight || 0, height);
+		heldHeight = Math.max(heldHeight || 0, shownHeight);
 		region.style.minHeight = heldHeight + 'px';
 	}
 
@@ -392,19 +411,20 @@
 		var active = document.activeElement;
 		var keep = field(active) && root.contains(active) ? active : null;
 		var focusPath = !keep && active && root.contains(active) ? pathOf(active) : null;
-		var anchor = how.anchor && document.contains(how.anchor) ? how.anchor.closest('nav, .hscl-links') : null;
-		var anchorTop = anchor ? anchor.getBoundingClientRect().top : 0;
+		var anchor = how.anchor && document.contains(how.anchor) ? how.anchor : null;
+		var anchorTop = how.anchorTop || 0;
 		var anchorPath = anchor ? pathOf(anchor) : null;
 		var anchorClass = anchor ? anchor.className : '';
 		var tabs = barState();
 		var changed = [];
 		var caret = keep && typeof keep.selectionStart === 'number' ? keep.selectionStart : null;
-		var y = window.scrollY;
+		var y = scrolledTo;
 		hold();
 		if (how.push) {
 			history.replaceState({ hscl: 1, y: y }, '', location.href);
 		}
 		patch(root, next, keep, changed);
+		watch();
 		if (how.push) {
 			history.pushState({ hscl: 1, y: 0 }, '', part.url);
 		}
@@ -613,7 +633,9 @@
 		if (url.href === location.href) {
 			return;
 		}
-		go(url, { push: true, anchor: tab || link.closest('.hscl-links'), toResults: !!link.closest('.hscl-pages') });
+		// The row clicked is measured now, while the page is laid out, and kept in place after the swap.
+		var anchor = tab || link.closest('.hscl-links');
+		go(url, { push: true, anchor: anchor, anchorTop: anchor ? anchor.getBoundingClientRect().top : 0, toResults: !!link.closest('.hscl-pages') });
 	});
 
 	var intent = 0;
@@ -641,6 +663,7 @@
 	history.replaceState({ hscl: 1, y: window.scrollY }, '', location.href);
 	var saveScroll = 0;
 	window.addEventListener('scroll', function () {
+		scrolledTo = window.scrollY;
 		window.clearTimeout(saveScroll);
 		saveScroll = window.setTimeout(function () {
 			if (history.state && history.state.hscl) {
@@ -666,6 +689,7 @@
 	});
 
 	window.addEventListener('resize', bars, { passive: true });
+	watch();
 	if (document.fonts && document.fonts.ready) {
 		document.fonts.ready.then(bars);
 	}
