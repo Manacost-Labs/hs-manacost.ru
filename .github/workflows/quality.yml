@@ -92,7 +92,7 @@ jobs:
       matrix:
         # Each suite starts and stops its own disposable stack, so the suites
         # run on separate machines in parallel instead of one after another.
-        suite: [behaviour, visual-1, visual-2, reader-shell, api-gallery, article-cards, card-changes, bg-games, bg-video, bg-timewarp, bg-heroes, card-library, archetypes, arena-legendaries, arena-class-tiers, arena-card-tiers, expansions, nav-menu, site-header, page-promos, article-images, hs-roles, hearthpulse-users, image-frame, shortcodes-gallery]
+        suite: [behaviour, visual-1, visual-2, reader-shell, api-gallery, article-cards, card-changes, bg-games, bg-video, bg-timewarp, bg-heroes, card-library, archetypes, matchups, arena-legendaries, arena-class-tiers, arena-card-tiers, expansions, nav-menu, site-header, page-promos, article-images, hs-roles, hearthpulse-users, image-frame, shortcodes-gallery]
     steps:
       - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
@@ -175,6 +175,9 @@ jobs:
       - name: Check archetype statistics lists, detail pages, filters and sorting
         if: matrix.suite == 'archetypes'
         run: bash ops/integration/archetypes.sh
+      - name: Check matchup snapshots, filters, mobile layout and frame budgets
+        if: matrix.suite == 'matchups'
+        run: bash ops/integration/matchups.sh
       - name: Check Arena legendary groups page, filters and card preview
         if: matrix.suite == 'arena-legendaries'
         run: bash ops/integration/arena-legendaries.sh
@@ -249,6 +252,8 @@ jobs:
             .artifacts/card-library/perf.json
             .artifacts/card-library/screenshots/
             .artifacts/card-library/audit/
+            .artifacts/matchups/*.png
+            .artifacts/matchups/frames.json
             .artifacts/archetypes/report.json
             .artifacts/archetypes/screenshots/
             .artifacts/archetypes/html/

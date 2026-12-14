@@ -172,6 +172,17 @@ return array(
 							: array()
 						),
 						...(
+							class_exists( 'HS_Matchups_Page' ) && ! HS_Matchups_Page::disabled() && ! HS_Archetypes_Page::disabled()
+							? array(
+								array(
+									'label' => 'Матчапы',
+									'url'   => '/matchups/',
+									'icon'  => 'chart',
+								),
+							)
+							: array()
+						),
+						...(
 							class_exists( 'HS_Assemble_Page' ) && HS_Assemble_Page::disabled()
 							? array()
 							: array(
