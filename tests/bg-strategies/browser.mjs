@@ -190,6 +190,8 @@ try {
 	assert.equal(await first.locator('.hs-bgs-unit .hs-bgs-tier').count(), murloc.ids.length);
 	assert.equal(await first.locator('.hs-bgs-unit .hs-bgs-stat').count(), murloc.ids.length * 2);
 	assert.equal(await first.locator('.hs-bgs-cover img').count(), 1);
+	// Decorative images keep an empty alt after the content SEO filter, so the link is not named by the post title.
+	assert.deepEqual([...new Set(await first.locator('.hs-bgs-cover img, .hs-bgs-tier').evaluateAll(imgs => imgs.map(i => i.getAttribute('alt'))))], ['']);
 	assert.match(await first.locator('.hs-bgs-bar').innerText(), /Сильнейшие/);
 	assert.match(await first.locator('.hs-bgs-intro').innerText(), /Мурлоки[\s\S]*АПМ Мурлоки[\s\S]*Низкая сложность · HSReplay/);
 	assert.equal(await first.locator('.hs-bgs-when').innerText(), rows['murloc-hand'].desc);
@@ -210,6 +212,7 @@ try {
 				return r.width > 0 && r.left >= box.left - 1 && r.right <= box.right + 1;
 			});
 	}));
+	// Fixture article column is wider than a real one with a sidebar, so 820 is what most articles get.
 	for (const [width, columns] of [[1280, 4], [820, 3], [390, 2]]) {
 		await page.setViewportSize({ width, height: 900 });
 		assert.equal(await first.locator('.hs-bgs-line').evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').length), columns, 'Row layout at ' + width);

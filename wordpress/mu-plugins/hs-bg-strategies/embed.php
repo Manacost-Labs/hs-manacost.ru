@@ -32,10 +32,11 @@ function embed_strategy( $atts ): string {
 	if ( ! is_array( $atts ) || ! is_string( $atts['id'] ?? null ) || ! preg_match( '/^[a-z0-9-]+$/D', $atts['id'] ) ) {
 		return '';
 	}
-	$slug = $atts['id'];
-	$data = \HS_BG_Strategies::catalog();
-	$row  = $data['rows'][ $slug ] ?? null;
-	if ( empty( $row['boards'][0]['members'] ) || empty( $row['sources'] ) ) {
+	$slug  = $atts['id'];
+	$data  = \HS_BG_Strategies::catalog();
+	$row   = $data['rows'][ $slug ] ?? null;
+	$cover = $data['cards'][ $row['portrait'] ?? '' ]['art'] ?? null;
+	if ( ! is_string( $cover ) || empty( $row['sources'] ) ) {
 		return '';
 	}
 	$source = $atts['source'] ?? array_key_first( $row['sources'] );
@@ -48,9 +49,8 @@ function embed_strategy( $atts ): string {
 	}
 
 	require_once __DIR__ . '/components.php';
-	$info  = $row['sources'][ $source ];
-	$link  = \HS_BG_Strategies::PATH . $slug . '.html' . ( 'fs' === $source ? '?source=fs' : '' );
-	$cover = $data['cards'][ $row['portrait'] ]['art'];
+	$info = $row['sources'][ $source ];
+	$link = \HS_BG_Strategies::PATH . $slug . '.html' . ( 'fs' === $source ? '?source=fs' : '' );
 	ob_start();
 	?>
 	<div class="hs-bgs-embed">
@@ -62,8 +62,8 @@ function embed_strategy( $atts ): string {
 			</span>
 			<span class="hs-bgs-line">
 				<span class="hs-bgs-identity">
-					<span class="hs-bgs-cover"><img alt="" loading="lazy" src="<?php echo esc_url( asset( $cover ) ); ?>"></span>
-					<span class="hs-bgs-intro"><small><?php echo esc_html( $row['tribe'] ); ?></small><strong><?php echo esc_html( $row['title'] ); ?></strong><em class="<?php echo esc_attr( $info['diff'] ); ?>"><i></i><?php echo esc_html( DIFFICULTY[ $info['diff'] ] . ' сложность · ' . PROVIDERS[ $source ] ); ?></em></span>
+					<span class="hs-bgs-cover"><img alt="" aria-hidden="true" loading="lazy" src="<?php echo esc_url( asset( $cover ) ); ?>"></span>
+					<span class="hs-bgs-intro"><small><?php echo esc_html( $row['tribe'] ); ?></small><strong><?php echo esc_html( $row['title'] ); ?></strong><em class="<?php echo esc_attr( $info['diff'] ); ?>"><i></i><?php echo esc_html( ( DIFFICULTY[ $info['diff'] ] ?? '' ) . ' сложность · ' . PROVIDERS[ $source ] ); ?></em></span>
 				</span>
 				<span class="hs-bgs-cards">
 					<?php
@@ -96,7 +96,9 @@ function embed_unit( array $data, string $card_id ): void {
 	<span class="hs-bgs-unit">
 		<span class="hs-bgs-piece">
 			<span class="hs-bgs-oval"><img alt="<?php echo esc_attr( $card['name'] ); ?>" loading="lazy" src="<?php echo esc_url( asset( $card['art'] ) ); ?>"></span><span class="hs-bgs-rim"></span>
-			<img alt="" class="hs-bgs-tier" src="<?php echo esc_url( asset( $data['tiers'][ $card['tier'] ] ) ); ?>">
+			<?php if ( isset( $data['tiers'][ $card['tier'] ] ) ) : ?>
+				<img alt="" aria-hidden="true" class="hs-bgs-tier" src="<?php echo esc_url( asset( $data['tiers'][ $card['tier'] ] ) ); ?>">
+			<?php endif; ?>
 			<span class="hs-bgs-stat s0" aria-hidden="true"><?php echo esc_html( $card['atk'] ); ?></span><span class="hs-bgs-stat s1" aria-hidden="true"><?php echo esc_html( $card['hp'] ); ?></span>
 		</span>
 	</span>

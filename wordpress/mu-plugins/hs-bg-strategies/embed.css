@@ -62,6 +62,7 @@ html[data-hs-theme="dark"] .hs-bgs-embed {
 	border-radius: 7px;
 }
 .hs-bgs-embed .hs-bgs-level {
+	color: var(--bgs-ink);
 	display: flex;
 	align-items: center;
 	gap: 8px;
