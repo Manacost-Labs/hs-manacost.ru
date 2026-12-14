@@ -80,8 +80,11 @@ final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
 	 * @param array<string,mixed> $item Catalogue item.
 	 */
 	private static function link( string $format, array $item ): string {
+		$crest = '' === $item['class']
+			? '<span class="hs-arch-crest hs-arch-crest--none" aria-hidden="true"></span>'
+			: '<span class="hs-arch-crest" aria-hidden="true" style="background-image:url(&quot;' . esc_url( self::crest_url( $item['class'] ) ) . '&quot;)"></span>';
 		return '<a href="' . esc_url( HS_Archetypes_Page::detail_path( $format, $item['slug'] ) ) . '">'
-			. self::crest( $item['class'], 32 ) . esc_html( $item['name'] ) . '</a>';
+			. $crest . esc_html( $item['name'] ) . '</a>';
 	}
 
 	/**
@@ -124,7 +127,7 @@ final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
 			}
 			$html .= '</ul></nav>';
 		}
-		return $html ? '<div class="mu-ranges">' . $html . '</div>' : '';
+		return '<div class="mu-ranges">' . $html . '</div>';
 	}
 
 	/**

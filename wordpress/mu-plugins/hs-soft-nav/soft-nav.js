@@ -17,6 +17,9 @@
  * element) and drop their old document-level listeners. Anything unexpected (another site, a failed or foreign answer,
  * a part missing from it) falls back to an ordinary page load, so without this script, or when it fails, every link
  * works as before.
+ *
+ * A small fixed-size view may set region.hsSwapPatch(next) to update its own DOM synchronously. It receives
+ * the complete detached answer and returns true to keep the live root, or false for normal replacement.
  */
 (() => {
 	'use strict';
@@ -170,7 +173,12 @@
 		}
 		// Long tables keep a screen of rows in the part; the rest goes in batches, each parsed in a frame of its own.
 		const batches = [];
-		const shell = html.slice(start, end).replace(/(<tbody\b[^>]*)>([\s\S]*?)<\/tbody>/gi, (match, open, inner) => {
+		const markup = html.slice(start, end);
+		// A bounded view with an in-place updater needs the whole server rectangle, without row spacers.
+		if (region(key)?.hsSwapPatch) {
+			return { html: markup, batches };
+		}
+		const shell = markup.replace(/(<tbody\b[^>]*)>([\s\S]*?)<\/tbody>/gi, (match, open, inner) => {
 			const rows = inner.split(/(?=<tr[\s>])/);
 			const lead = rows.length && !rows[0].startsWith('<tr') ? rows.shift() : '';
 			if (rows.length <= FIRST_ROWS + ROWS_PER_FRAME / 2) {
@@ -401,6 +409,9 @@
 	 * and the height of a shown row.
 	 */
 	function measure(scope) {
+		if (scope.hsSwapPatch) {
+			return null;
+		}
 		const body = [...scope.querySelectorAll('tbody')].find((item) => item.rows.length > FIRST_ROWS + ROWS_PER_FRAME / 2)
 			|| scope.querySelector('tbody');
 		if (!body) {
@@ -671,6 +682,18 @@
 		const address = part.url || url.pathname + url.search;
 		const focused = old.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null;
 		const previous = shown;
+		// Opt in only at commit, after cancellation checks. An interrupted or batched swap still gets a fresh root.
+		try {
+			if (!estimated && !rest.steps.length && old.hsSwapPatch?.(element)) {
+				old.classList.remove('is-loading');
+				old.removeAttribute('aria-busy');
+				element = old;
+			}
+		} catch (error) {
+			// A mismatched template may already have handed some nodes to the live page.
+			location.assign(url.href);
+			return;
+		}
 		const keep = nav ? element.querySelector(`[data-hs-swap-nav="${CSS.escape(nav)}"]`) : null;
 		const parts = dimmed(element, keep);
 		const held = old.style.minHeight;
@@ -686,7 +709,9 @@
 			// The entry left behind keeps its scroll position for Back.
 			remember('replaceState', { ...(history.state || {}), hsSwap: key, hsScroll: leftAt });
 		}
-		old.replaceWith(element);
+		if (old !== element) {
+			old.replaceWith(element);
+		}
 		frozen = null;
 		// A stored scroll the old part was too short for (only then: it costs a layout of the new part here).
 		if (clamped) {

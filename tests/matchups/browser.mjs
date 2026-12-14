@@ -157,12 +157,49 @@ async function checkContrast() {
     assert(minimum >= 4.5);
 }
 
+async function checkServerView() {
+    const response = await context.request.get(page.url());
+    assert.equal(response.status(), 200);
+    const [live, server] = await page.evaluate(html => {
+        const view = root => Array.from(root.querySelectorAll('h1, #hs-matchups :is(a, small, td, li > span:not(.hs-swap-bar))'),
+            el => [el.textContent, el.className, el.getAttribute('href'), el.getAttribute('aria-current'),
+                el.querySelector('.hs-arch-crest')?.style.backgroundImage]);
+        return [view(document), view(new DOMParser().parseFromString(html, 'text/html'))];
+    }, await response.text());
+    assert.deepEqual(live, server);
+}
+
+async function checkUpdates() {
+    const format = await page.locator(nav('format')).elementHandle();
+    const mage = await rows.first().locator('.hs-arch-crest').elementHandle();
+    await swap(nav('rank') + ' a:not([aria-current])');
+    assert(await format.evaluate(el => el.isConnected), 'Rank keeps the format switch in place');
+    assert(await mage.evaluate(el => el.isConnected), 'Rank keeps the same archetype crest');
+    assert.equal(await rows.first().locator('small').textContent(), '18,0% · 53,0%');
+    assert.match(await page.locator(nav('format') + ' [aria-current]').getAttribute('href'), /rank=diamond/);
+    await swap(nav('group') + ' a:not([aria-current])');
+    assert(await mage.evaluate(el => el.isConnected), 'Opponent paging keeps the row crest');
+    assert.equal(await page.locator('thead a').first().textContent(), 'Агро Охотник на демонов');
+    await checkServerView();
+    await swap(nav('group') + ' li:last-of-type a');
+    await swap(nav('row_group') + ' li:last-of-type a');
+    assert.equal(await rows.count(), 14);
+    assert.equal(await rows.first().locator('td').count(), 4);
+    await checkServerView();
+    await swap(nav('format') + ' a:not([aria-current])');
+    await checkServerView();
+    await swap(nav('format') + ' a:not([aria-current])');
+    await checkServerView();
+}
+
 async function functional() {
     assert.equal(await page.locator('h1').count(), 1);
     assert(await page.locator('.hs-hdr a[href="' + url + '"]').count() > 0);
     assert.equal(await page.locator('#hs-matchups a[href*="format="]').count(), 0);
-    assert.equal(await page.locator('#hs-matchups thead img').count(), 9);
-    assert.equal(await page.locator('#hs-matchups tbody img').count(), 19);
+    await checkUpdates();
+    assert.equal(await page.locator('#hs-matchups img').count(), 0);
+    assert.equal(await page.locator('thead .hs-arch-crest:not(.hs-arch-crest--none)').count(), 9);
+    assert.equal(await page.locator('tbody .hs-arch-crest:not(.hs-arch-crest--none)').count(), 19);
     assert.equal(await page.locator('#hs-matchups small[aria-label]').count(), 0);
     assert.equal(await page.locator('#hs-matchups thead th').nth(1).locator('small').textContent(), 'Популярность 18,0%');
     assert.equal(await rows.first().locator('small').textContent(), '18,0% · 51,0%');
@@ -173,9 +210,12 @@ async function functional() {
     assert.equal(await page.locator('tbody .hs-arch-crest--none').evaluate(el => getComputedStyle(el).position), 'absolute');
     assert.equal(await rows.first().locator('a').textContent(), 'Фрост Маг');
     assert.equal(await rows.first().locator('a').getAttribute('href'), '/archetypes/frost-mage/');
-    assert(await rows.first().locator('th').evaluate(th => {
-        const img = th.querySelector('img');
-        return img.naturalWidth > 0 && img.getBoundingClientRect().right <= th.querySelector('a').getBoundingClientRect().left;
+    assert(await rows.first().locator('th').evaluate(async th => {
+        const crest = th.querySelector('.hs-arch-crest');
+        const img = new Image();
+        img.src = getComputedStyle(crest).backgroundImage.slice(5, -2);
+        await img.decode();
+        return img.naturalWidth > 0 && crest.getBoundingClientRect().right <= th.querySelector('a').getBoundingClientRect().left;
     }), 'Crest must not cover the name');
     await checkContrast();
     const cell = rows.first().locator('td').nth(1);
@@ -205,8 +245,10 @@ async function functional() {
     await page.waitForURL(/deck=shadow-priest/);
     await page.waitForSelector('.mu-own a[href="/archetypes/shadow-priest/"]');
     assert.equal(await page.locator('.mu-mobile li').count(), 59);
+    await checkServerView();
     await page.goBack();
     await page.waitForSelector('.mu-own a[href="/archetypes/frost-mage/"]');
+    await checkServerView();
     assert.equal(await page.evaluate(() => window.marker), 1);
     await page.evaluate(() => localStorage.setItem('hs-color-scheme', 'dark'));
     await page.reload();
