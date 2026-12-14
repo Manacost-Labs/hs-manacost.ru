@@ -37,6 +37,9 @@ class StrategiesTest(unittest.TestCase):
         referenced = set(re.findall(r'assets/([a-z0-9]+\.\w+)', json.dumps(data)))
         self.assertEqual(referenced, {path.name for path in (PLUGIN / 'assets').iterdir()})
 
+    def test_automation(self):
+        subprocess.run(["php", "tests/bg-strategies/automation.php"], cwd=ROOT, check=True)
+
     def test_hourly_sync(self):
         subprocess.run(['php', 'tests/bg-strategies/sync.php'], cwd=ROOT, check=True)
 

@@ -157,7 +157,11 @@ function gallery( array $boards ): void {
 							?>
 						</div>
 						<div class="boardFoot">
-							<div class="who"><strong><?php echo esc_html( $board['hero'] ); ?></strong><span>Рейтинг <?php echo esc_html( $board['rating'] . ' · ' . $board['label'] ); ?></span></div>
+							<div class="who"><strong><?php echo esc_html( $board['hero'] ); ?></strong>
+							<?php
+							if ( isset( $board['rating'] ) ) :
+								?>
+								<span>Рейтинг <?php echo esc_html( $board['rating'] . ' · ' . $board['label'] ); ?></span><?php endif; ?></div>
 							<div class="bActions">
 								<button class="download" aria-label="Скачать стол в PNG с прозрачным фоном"><?php icon( 'download' ); ?>PNG</button>
 								<?php if ( $board['url'] ) : ?>

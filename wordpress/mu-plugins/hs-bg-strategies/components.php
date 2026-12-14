@@ -49,6 +49,9 @@ function tiers( array $rows, string $source ): array {
  * @param string $path Relative asset path.
  */
 function asset( string $path ): string {
+	if ( str_starts_with( $path, 'hs-bg-strategies/' ) ) {
+		return wp_get_upload_dir()['baseurl'] . '/' . $path;
+	}
 	return plugin_dir_url( __FILE__ ) . $path;
 }
 

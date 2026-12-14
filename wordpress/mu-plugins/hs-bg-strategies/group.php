@@ -52,7 +52,7 @@ function tier_group( array $group, string $source, string $tier ): void {
 						?>
 					</div>
 					<?php if ( $fire ) : ?>
-						<div class="metrics when" data-stats="<?php echo esc_attr( (string) wp_json_encode( $info['stats'] ) ); ?>"><strong><small>Ср. место </small><span></span></strong><span><small>Партий </small><span></span></span></div>
+						<div class="metrics when" data-stats="<?php echo esc_attr( (string) wp_json_encode( $info['stats'] ?? array() ) ); ?>"><strong><small>Ср. место </small><span></span></strong><span><small>Партий </small><span></span></span></div>
 					<?php else : ?>
 						<div class="when"><?php echo esc_html( $entry['desc'] ); ?></div>
 					<?php endif; ?>

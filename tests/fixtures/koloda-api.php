@@ -88,7 +88,7 @@ if (str_starts_with($scenario, 'download')) {
     echo "PASS\n";
     exit;
 }
-foreach (['/v1/battlegrounds/matches', '/v1/battlegrounds/matches/ba83a873-08af-4f1a-adba-b77182c76f73', '/datasets/hsreplay_arena_legendaries', '/datasets/hsreplay_battlegrounds_comps', '/v1/battlegrounds/firestone/compositions', '/v1/battlegrounds/firestone/composition-strategies'] as $allowed) {
+foreach (['/v1/battlegrounds/matches', '/v1/battlegrounds/matches/ba83a873-08af-4f1a-adba-b77182c76f73', '/datasets/hsreplay_arena_legendaries', '/datasets/hsreplay_battlegrounds_comps', '/datasets/firestone_bg_composition_strategies', '/v1/battlegrounds/firestone/compositions', '/v1/battlegrounds/firestone/composition-strategies'] as $allowed) {
     if ($scenario === 'success') {
         $probe = Manacost_Koloda_API::get($allowed, ['complete' => 'true', 'limit' => 30]);
         check(!is_wp_error($probe), 'Match archive routes are readable');
