@@ -43,14 +43,27 @@ JavaScript get full pages. `archetypes.js` enhances them:
 - other choices read the same address from this site (`fetch`, same origin, list paths only), parse only
   the masthead and `<main>` with `DOMParser`, swap the masthead, the switches and `.hs-arch-view`, and
   push the real URL. Back and forward swap in place too; the document title follows;
-- answers are kept in memory (24 views) and read ahead on hover or focus; a new click aborts the
-  request in flight; a view that takes over 150 ms dims (`.is-loading`, `aria-busy`);
-- the view fades in over 180 ms and keeps its old height while it does; one gold bar per option group
-  slides to the chosen option. `prefers-reduced-motion` turns every transition off;
-- a screen-reader status line reads the new table caption.
+- only the title, masthead and `<main>` text of a view is kept in memory (16 views, 10 minutes); views
+  are read ahead on hover or focus. Any new choice, including a class chosen in place, aborts the
+  request in flight, so a late answer never overrides it. A view that takes over 150 ms dims
+  (`.is-loading`, `aria-busy`);
+- a swap is a queue of small jobs, one per frame: masthead facts, switches and bars; history,
+  title and counters; each changed part of the view (class strip, table). Unchanged parts and options
+  stay in the page. The new rows take their place in one go and fade in over 180 ms (Web Animations),
+  so nothing moves after the fact. A format switch fades the new masthead art in once decoded;
+- one gold bar per option group slides to the chosen option. `prefers-reduced-motion` turns every
+  transition and animation off;
+- the browser keeps its own scroll restoration (`auto`); list history entries carry the scroll offset,
+  which an in-page back or forward restores after the swap. A `#fragment` change keeps the view;
+- a screen-reader status line reads the new table caption, also for a class chosen in place;
+- loaded counters get a virtual page view per swap: `gtag('event', 'page_view')` and Yandex Metrika
+  `ym(id, 'hit', url)` for every counter of `Ya.Metrika2.counters()`. Nothing is sent when no counter
+  is loaded; the counter code itself lives outside this repository.
 The browser suite checks: no page load (a window marker survives), URL, back and forward, the cache,
-an aborted request, the loading state, layout shift 0, no long task over 50 ms at 4x CPU, reduced
-motion and the no-JavaScript links. It records `.artifacts/archetypes/video/filters.webm`.
+an aborted request, a class chosen during a slow request, the loading state, layout shift 0 also after a
+slow answer, scroll after back from an archetype page and after an in-page back, a hash change, the
+counters, the median longest task of six swaps at 4x CPU (under 50 ms), reduced motion and the
+no-JavaScript links. It records `.artifacts/archetypes/video/filters.webm`.
 
 The owner's rule: no explanatory or SEO prose in the page body. No intro paragraphs, how-to hints
 or repeated counts. The body has only the H1, one subtitle line in the masthead, control labels,

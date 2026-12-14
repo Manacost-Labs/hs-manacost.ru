@@ -111,8 +111,38 @@
 		return url.origin === window.location.origin && LIST_PATH.test(url.pathname);
 	}
 
+	// History entries of the list carry the scroll offset: an in-page back or forward restores it after
+	// the swap, while the browser keeps its own restoration ('auto') for real page loads.
 	function state() {
-		return { hsArchetypes: true };
+		return { hsArchetypes: true, y: window.scrollY || 0 };
+	}
+
+	function push(url) {
+		window.history.replaceState(state(), '');
+		window.history.pushState(state(), '', url.pathname + url.search);
+	}
+
+	function bare(href) {
+		return String(href).split('#')[0];
+	}
+
+	// A virtual page view for the site's counters, only when they are loaded.
+	function track(url, referer) {
+		try {
+			if (typeof window.gtag === 'function') {
+				window.gtag('event', 'page_view', { page_location: url.href, page_title: document.title });
+			}
+			var metrika = window.Ya && (window.Ya.Metrika2 || window.Ya.Metrika);
+			if (typeof window.ym === 'function' && metrika && typeof metrika.counters === 'function') {
+				metrika.counters().forEach(function (counter) {
+					if (counter && counter.id) {
+						window.ym(counter.id, 'hit', url.href, { title: document.title, referer: referer });
+					}
+				});
+			}
+		} catch (error) {
+			// A counter failure never breaks the page.
+		}
 	}
 
 	// --- Active option indicator ------------------------------------------------------------------------
@@ -144,22 +174,26 @@
 	}
 
 	// Move each group's bar under its current option; from: transforms to slide from, by group index.
+	// Bars are created first, then every rect is read in one layout, then every bar is written.
 	function placeBars(from) {
-		groups().forEach(function (group, index) {
-			var current = group.querySelector('[aria-current]');
-			var line = bar(group);
-			if (!current) {
-				line.hidden = true;
-				return;
-			}
-			line.hidden = false;
-			var target = under(group, current);
-			var slide = from && from[index] && animated() && from[index] !== target;
-			line.style.transition = 'none';
-			line.style.transform = slide ? from[index] : target;
-			void line.offsetWidth;
-			line.style.transition = '';
-			line.style.transform = target;
+		var list = groups().map(function (group) {
+			return { group: group, line: bar(group), current: group.querySelector('[aria-current]') };
+		});
+		list.forEach(function (item, index) {
+			item.target = item.current ? under(item.group, item.current) : '';
+			item.from = from && from[index] && animated() && from[index] !== item.target ? from[index] : item.target;
+		});
+		list.forEach(function (item) {
+			item.line.hidden = !item.target;
+			item.line.style.transition = 'none';
+			item.line.style.transform = item.from;
+		});
+		if (list.length) {
+			void window.getComputedStyle(list[0].line).transform;
+		}
+		list.forEach(function (item) {
+			item.line.style.transition = '';
+			item.line.style.transform = item.target;
 		});
 	}
 
@@ -201,6 +235,14 @@
 			}
 		});
 		retarget('class', chosen);
+		var caption = table.querySelector('caption');
+		if (caption) {
+			var base = caption.getAttribute('data-hs-arch-base') || caption.textContent;
+			var label = strip.querySelector('a[aria-current] .hs-arch-classes__name');
+			caption.setAttribute('data-hs-arch-base', base);
+			caption.textContent = base + (chosen && label ? ', ' + label.textContent.toLowerCase() : '');
+			live.textContent = caption.textContent;
+		}
 		var frame = table.closest('.hs-arch-scroll') || table;
 		var show = function () {
 			rows.forEach(function (row) {
@@ -220,7 +262,9 @@
 
 	// --- Swapping views ------------------------------------------------------------------------------------
 
+	// Masthead and main of views already read, as text (small), for ten minutes; at most 16 views.
 	var cache = new Map();
+	var KEEP = 600000;
 	var inflight = null;
 	var slow = 0;
 	var ticket = 0;
@@ -230,34 +274,39 @@
 	live.setAttribute('role', 'status');
 	root.appendChild(live);
 
+	// Keep only the title, the masthead and the main region: the rest of the page is dropped unparsed.
+	function slice(text) {
+		var start = text.search(/<div[^>]*\bhs-arch-head\b/);
+		var end = text.lastIndexOf('</main>');
+		var title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(text);
+		var part = start >= 0 && end > start ? text.slice(start, end + 7) : text;
+		return (title ? '<title>' + title[1] + '</title>' : '') + part;
+	}
+
 	function load(href, signal) {
 		var hit = cache.get(href);
-		if (hit) {
-			return hit;
+		if (hit && Date.now() - hit.at < KEEP) {
+			return hit.part;
 		}
+		cache.delete(href);
 		var request = window.fetch(href, { credentials: 'same-origin', headers: { Accept: 'text/html' }, signal: signal }).then(function (response) {
 			if (!response.ok || !/text\/html/.test(response.headers.get('Content-Type') || '')) {
 				throw new Error('Unexpected answer');
 			}
 			return response.text();
-		});
-		cache.set(href, request);
+		}).then(slice);
+		cache.set(href, { at: Date.now(), part: request });
 		request.catch(function () {
 			cache.delete(href);
 		});
-		if (cache.size > 24) {
+		if (cache.size > 16) {
 			cache.delete(cache.keys().next().value);
 		}
 		return request;
 	}
 
-	// Parse only the masthead and the main region: the rest of the page never reaches the parser.
-	function parse(text) {
-		var start = text.search(/<div[^>]*\bhs-arch-head\b/);
-		var end = text.lastIndexOf('</main>');
-		var title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(text);
-		var part = start >= 0 && end > start ? text.slice(start, end + 7) : text;
-		return new DOMParser().parseFromString((title ? '<title>' + title[1] + '</title>' : '') + part, 'text/html');
+	function parse(part) {
+		return new DOMParser().parseFromString(part, 'text/html');
 	}
 
 	function focusKey() {
@@ -285,67 +334,214 @@
 		});
 	}
 
-	function replace(selector, fresh) {
+	// Bring old in line with next: equal children stay, changed ones are replaced, so the browser restyles
+	// and lays out only what changed. Returns the children put in, or null when old itself was replaced.
+	function patch(old, next) {
+		var have = toArray(old.children).filter(function (child) {
+			return !child.classList.contains('hs-arch-ind') && child.getAttribute('role') !== 'status';
+		});
+		var want = toArray(next.children);
+		if (have.length !== want.length || have.some(function (child, index) { return child.tagName !== want[index].tagName; })) {
+			old.replaceWith(document.adoptNode(next));
+			return null;
+		}
+		var added = [];
+		have.forEach(function (child, index) {
+			if (!child.isEqualNode(want[index])) {
+				var fresh = document.adoptNode(want[index]);
+				child.replaceWith(fresh);
+				added.push(fresh);
+			}
+		});
+		return added;
+	}
+
+	// Option lists: only the items that changed (current option, links carrying the filters).
+	function patchNav(selector, fresh) {
 		var old = root.querySelector(selector);
 		var next = fresh.querySelector(selector);
-		if (old && next) {
+		if (!old || !next) {
+			return !old && !next;
+		}
+		var lists = toArray(old.querySelectorAll('ul'));
+		var nextLists = toArray(next.querySelectorAll('ul'));
+		if (lists.length !== nextLists.length) {
 			old.replaceWith(document.adoptNode(next));
 			return true;
 		}
-		return !old && !next;
+		lists.forEach(function (list, index) {
+			patch(list, nextLists[index]);
+		});
+		return true;
 	}
 
-	function apply(doc, url, push) {
-		var fresh = doc.getElementById('hs-archetypes');
-		var view = root.querySelector('.hs-arch-view');
-		var nextView = fresh ? fresh.querySelector('.hs-arch-view') : null;
-		if (!fresh || !view || !nextView) {
-			window.location.assign(url.href);
-			return;
-		}
-		var key = focusKey();
-		var from = barStates();
-		var height = view.offsetHeight;
+	// Masthead: the facts line only, unless the title or art changed (format switch).
+	function patchHead(doc) {
 		var head = document.querySelector('.hs-arch-head');
-		var nextHead = doc.querySelector('.hs-arch-head');
-		if (head && nextHead) {
-			head.replaceWith(document.adoptNode(nextHead));
+		var next = doc.querySelector('.hs-arch-head');
+		if (!head || !next) {
+			return;
 		}
-		if (!replace('.hs-arch-formats', fresh) || !replace('.hs-arch-switch', fresh)) {
+		var art = head.querySelector('.hs-cat-head__art');
+		var nextArt = next.querySelector('.hs-cat-head__art');
+		var same = function (selector) {
+			var a = head.querySelector(selector);
+			var b = next.querySelector(selector);
+			return a && b ? a.isEqualNode(b) : a === b;
+		};
+		var stats = head.querySelector('.hs-cat-head__stats');
+		var nextStats = next.querySelector('.hs-cat-head__stats');
+		if (same('.hs-cat-head__title') && same('.hs-cat-head__art') && stats && nextStats) {
+			if (!stats.isEqualNode(nextStats)) {
+				stats.replaceWith(document.adoptNode(nextStats));
+			}
+			return;
+		}
+		next = document.adoptNode(next);
+		head.replaceWith(next);
+		if (nextArt && (!art || art.getAttribute('src') !== nextArt.getAttribute('src'))) {
+			reveal(next, nextArt);
+		}
+	}
+
+	// Fade a new masthead in once its art is decoded (format switch).
+	function reveal(head, art) {
+		if (!animated() || !head.animate) {
+			return;
+		}
+		var text = head.querySelector('.hs-cat-head__in');
+		art.style.opacity = '0';
+		var show = function () {
+			art.style.opacity = '';
+			art.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+		};
+		if (text) {
+			text.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' });
+		}
+		if (art.decode) {
+			art.decode().then(show, show);
+		} else {
+			show();
+		}
+	}
+
+	// A swap runs as a queue of small jobs, one per frame (light jobs join the previous one), so no task
+	// grows long; a new choice runs what is left at once first.
+	var queue = [];
+
+	function step() {
+		var job = queue.shift();
+		while (job) {
+			job();
+			job = queue.length && queue[0].light ? queue.shift() : null;
+		}
+		if (queue.length) {
+			window.requestAnimationFrame(step);
+		}
+	}
+
+	function flush() {
+		while (queue.length) {
+			queue.shift()();
+		}
+	}
+
+	function light(job) {
+		job.light = true;
+		return job;
+	}
+
+	// Jobs that bring the view in line with next: one per changed child, each fading in.
+	function viewJobs(next) {
+		var view = root.querySelector('.hs-arch-view');
+		var fade = function (node) {
+			if (animated() && node.animate) {
+				node.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' });
+			}
+		};
+		var have = toArray(view.children);
+		var want = toArray(next.children);
+		if (have.length !== want.length || have.some(function (child, index) { return child.tagName !== want[index].tagName; })) {
+			return [function () {
+				var fresh = document.adoptNode(next);
+				view.replaceWith(fresh);
+				fade(fresh);
+			}];
+		}
+		var jobs = [];
+		have.forEach(function (child, index) {
+			if (!child.isEqualNode(want[index])) {
+				jobs.push(function () {
+					var fresh = document.adoptNode(want[index]);
+					child.replaceWith(fresh);
+					fade(fresh);
+				});
+			}
+		});
+		return jobs;
+	}
+
+	function apply(doc, url, add, y) {
+		var fresh = doc.getElementById('hs-archetypes');
+		var nextView = fresh ? fresh.querySelector('.hs-arch-view') : null;
+		if (!fresh || !root.querySelector('.hs-arch-view') || !nextView) {
 			window.location.assign(url.href);
 			return;
 		}
-		nextView = document.adoptNode(nextView);
-		// Hold the old height through the fade so the footer does not jump while the rows come in.
-		nextView.style.minHeight = height + 'px';
-		if (animated()) {
-			nextView.classList.add('is-entering');
-		}
-		view.replaceWith(nextView);
-		if (animated()) {
-			void nextView.offsetWidth;
-			nextView.classList.remove('is-entering');
-		}
-		window.setTimeout(function () {
-			nextView.style.minHeight = '';
-		}, animated() ? 200 : 0);
-		placeBars(from);
-		if (doc.title) {
-			document.title = doc.title;
-		}
-		if (push) {
-			window.history.pushState(state(), '', url.pathname + url.search);
-		}
-		shown = url.href;
-		var caption = nextView.querySelector('caption');
-		var note = nextView.querySelector('.hs-arch-note');
-		live.textContent = caption ? caption.textContent : (note ? note.textContent : '');
-		restoreFocus(key);
-		swaps += 1;
-		root.setAttribute('data-hs-arch-swaps', String(swaps));
+		var key = null;
+		queue.push(
+			// Masthead facts, switches and their bars.
+			function () {
+				key = focusKey();
+				var from = barStates();
+				patchHead(doc);
+				if (!patchNav('.hs-arch-formats', fresh) || !patchNav('.hs-arch-switch', fresh)) {
+					queue = [];
+					window.location.assign(url.href);
+					return;
+				}
+				placeBars(from);
+			},
+			// History and counters, then the rows: they take their place at once and only fade in.
+			function () {
+				if (doc.title) {
+					document.title = doc.title;
+				}
+				var referer = shown;
+				if (add) {
+					push(url);
+				}
+				shown = url.href;
+				if (add) {
+					track(url, referer);
+				}
+				queue = viewJobs(nextView).concat(queue);
+			},
+			light(function () {
+				var current = root.querySelector('.hs-arch-view');
+				var caption = current.querySelector('caption');
+				var note = current.querySelector('.hs-arch-note');
+				live.textContent = caption ? caption.textContent : (note ? note.textContent : '');
+				restoreFocus(key);
+				if (typeof y === 'number') {
+					window.scrollTo(0, y);
+				}
+				swaps += 1;
+				root.setAttribute('data-hs-arch-swaps', String(swaps));
+			})
+		);
+		window.requestAnimationFrame(step);
 	}
 
-	function go(url, push) {
+	// y: scroll offset to restore after an in-page back or forward.
+	function go(url, add, y) {
+		// Whatever comes next wins: the request in flight is aborted and its answer ignored.
+		flush();
+		var mine = ++ticket;
+		if (inflight) {
+			inflight.abort();
+			inflight = null;
+		}
 		window.clearTimeout(slow);
 		var busy = root.querySelector('.hs-arch-view.is-loading');
 		if (busy) {
@@ -353,17 +549,22 @@
 			busy.setAttribute('aria-busy', 'false');
 		}
 		if (filterInPlace(url)) {
-			if (push) {
-				window.history.pushState(state(), '', url.pathname + url.search);
+			// A bar moved ahead for the aborted choice slides back to the option on screen.
+			placeBars(barStates());
+			var referer = shown;
+			if (add) {
+				push(url);
 			}
 			shown = url.href;
+			if (add) {
+				track(url, referer);
+			}
+			if (typeof y === 'number') {
+				window.scrollTo(0, y);
+			}
 			swaps += 1;
 			root.setAttribute('data-hs-arch-swaps', String(swaps));
 			return;
-		}
-		var mine = ++ticket;
-		if (inflight) {
-			inflight.abort();
 		}
 		inflight = window.AbortController ? new AbortController() : null;
 		var view = root.querySelector('.hs-arch-view');
@@ -379,7 +580,8 @@
 			}
 			window.clearTimeout(slow);
 			inflight = null;
-			apply(parse(text), url, push);
+			// Parse in this task; the page changes in the following frames.
+			apply(parse(text), url, add, y);
 		}, function (error) {
 			if (mine !== ticket) {
 				return;
@@ -498,13 +700,11 @@
 		root.addEventListener('focusin', ahead);
 		window.history.replaceState(state(), '', window.location.href);
 		window.addEventListener('popstate', function (event) {
-			if (event.state && event.state.hsArchetypes) {
-				go(new URL(window.location.href), false);
+			// A change of the #fragment alone keeps the view on screen.
+			if (event.state && event.state.hsArchetypes && bare(window.location.href) !== bare(shown)) {
+				go(new URL(window.location.href), false, typeof event.state.y === 'number' ? event.state.y : undefined);
 			}
 		});
-		if ('scrollRestoration' in window.history) {
-			window.history.scrollRestoration = 'manual';
-		}
 	}
 
 	var resizing = 0;

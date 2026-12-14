@@ -764,14 +764,9 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-cost {
 	transition: transform 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
+/* The new view fades in through the Web Animations API (archetypes.js), skipped for reduced motion. */
 #hs-archetypes .hs-arch-view {
-	transition: opacity 180ms ease, transform 180ms ease;
-}
-
-#hs-archetypes .hs-arch-view.is-entering {
-	opacity: 0;
-	transform: translateY(6px);
-	transition: none;
+	transition: opacity 180ms ease;
 }
 
 #hs-archetypes .hs-arch-view.is-loading {
