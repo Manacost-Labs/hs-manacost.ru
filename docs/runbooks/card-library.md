@@ -109,7 +109,13 @@ luminance .45 and `#e2ac40` sits just above it.
      decode), 95 MB in total under WP-CLI with the theme loaded.
 2. A finished catalog replaces the stored one only with ≥ 1000 cards, ≥ 300 Standard cards and
    ≥ 90 % of the previous count; each Battlegrounds kind only when non-empty and ≥ 80 % of its
-   previous count. The commit switches the manifest in one write and then removes the old chunks.
+   previous count. Before the commit every chunk is trimmed to the rows the job state lists (a step
+   that died before saving its state may have written more). The commit switches the manifest in one
+   write; the previous chunks and indexes are recorded in `hs_card_library_build` as `retired` and
+   removed by the first pass at least five minutes later (`RETIRE_DELAY`), so a request that read
+   the old manifest still finds its chunks, and the pages are purged again after the removal. A
+   completed rebuild also sweeps generation options (`hs_card_library_[cb]<hex>_<n>`, `…ci/cd/bi<hex>`,
+   statistics parts) that neither a manifest nor the retired list references.
 3. Non-autoloaded options, each at most 768 KB (`HS_Card_Library_Store::MAX_BYTES`; the largest real
    one is about 200 KB):
    - `hs_card_library_cards`: manifest of the constructed catalog (counts, chunk list, index names);
@@ -119,7 +125,10 @@ luminance .45 and `#e2ac40` sits just above it.
    - `hs_card_library_bg`: the same for Battlegrounds, partitioned by kind (`hs_card_library_b…`,
      index `hs_card_library_bi<build>`); `hs_card_library_bg_stats`.
    - `hs_card_library_stats`: manifest of the statistics slices; each slice in four parts
-     `hs_card_library_stats_<format>_<rank>_<0…3>` split by dbf.
+     `hs_card_library_stats_<format>_<rank>_<gen>_<0…3>` split by dbf. A refresh writes a new `gen`
+     beside the published one and points the manifest at it; when any part or the manifest is
+     refused, the new parts are removed and the old generation stays. Replaced parts are retired
+     like chunks.
    - `hs_card_library_build`: the import state.
 4. Every write is confirmed (`update_option` result, then a read-back); an oversized or refused write
    is reported. The result of each pass (`stats`, `pages`, `failed`, `completed`, `skipped`,

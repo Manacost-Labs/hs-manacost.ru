@@ -30,6 +30,9 @@ final class HS_Card_Library_Sync {
 	private const STEP_DELAY    = 2 * MINUTE_IN_SECONDS;
 	private const MAX_PAGES     = 120;
 
+	/** Replaced options stay this long, so requests that read the previous manifest still find them. */
+	private const RETIRE_DELAY = 5 * MINUTE_IN_SECONDS;
+
 	/** Fewest constructed cards a complete catalog has (Wild holds more than six thousand). */
 	private const MIN_CARDS = 1000;
 
@@ -190,13 +193,15 @@ final class HS_Card_Library_Sync {
 		$started = time();
 		$build   = get_option( self::BUILD_OPTION, array() );
 		$build   = is_array( $build ) ? $build : array();
-		$changed = false;
+		$retired = array();
+		$changed = self::drop_retired( $build );
 		if ( time() - (int) ( $build['stats_checked'] ?? 0 ) >= self::STATS_EVERY ) {
 			$counts                 = self::refresh_stats();
 			$result['stats']        = $counts[0];
 			$result['failed']      += $counts[1];
 			$result['errors']       = $counts[2];
-			$changed                = $counts[0] > 0;
+			$retired                = $counts[3];
+			$changed                = $changed || $counts[0] > 0;
 			$build['stats_checked'] = time();
 		}
 		if ( self::catalog_due( $build ) ) {
@@ -206,7 +211,21 @@ final class HS_Card_Library_Sync {
 			$result['failed']   += $step['failed'];
 			$result['completed'] = $step['completed'];
 			$result['errors']    = array_merge( $result['errors'], $step['errors'] );
+			$retired             = array_merge( $retired, $step['retired'] );
 			$changed             = $changed || $step['completed'];
+		}
+		if ( array() !== $retired ) {
+			$build['retired'][] = array(
+				'at'    => time(),
+				'names' => $retired,
+			);
+		}
+		if ( $result['completed'] ) {
+			$keep = HS_Card_Library_Build::live();
+			foreach ( $build['retired'] ?? array() as $entry ) {
+				$keep = array_merge( $keep, $entry['names'] );
+			}
+			HS_Card_Library_Build::sweep( $keep );
 		}
 		HS_Card_Library_Store::put( self::BUILD_OPTION, $build );
 		HS_Card_Library_Snapshot::forget();
@@ -217,6 +236,30 @@ final class HS_Card_Library_Sync {
 			wp_schedule_single_event( time() + self::STEP_DELAY, self::CONTINUE_HOOK );
 		}
 		return $result;
+	}
+
+	/**
+	 * Remove options retired by an earlier pass once no request can still be reading them.
+	 *
+	 * @param array<string, mixed> $build Import state, updated in place.
+	 * @return bool Whether anything was removed (the pages are purged again then).
+	 */
+	private static function drop_retired( array &$build ): bool {
+		$kept    = array();
+		$dropped = false;
+		foreach ( is_array( $build['retired'] ?? null ) ? $build['retired'] : array() as $entry ) {
+			if ( ! is_array( $entry ) || ! is_array( $entry['names'] ?? null ) ) {
+				continue;
+			}
+			if ( time() - (int) ( $entry['at'] ?? 0 ) < self::RETIRE_DELAY ) {
+				$kept[] = $entry;
+				continue;
+			}
+			HS_Card_Library_Store::drop( array_map( 'strval', $entry['names'] ) );
+			$dropped = true;
+		}
+		$build['retired'] = $kept;
+		return $dropped;
 	}
 
 	/**
@@ -231,14 +274,15 @@ final class HS_Card_Library_Sync {
 	/**
 	 * Refresh every statistics slice one dataset at a time; a failed or older slice keeps the stored one.
 	 *
-	 * @return array{0: int, 1: int, 2: list<string>} Updated slices, failed slices and their reasons.
+	 * @return array{0: int, 1: int, 2: list<string>, 3: list<string>} Updated slices, failed slices,
+	 *                                                               their reasons and retired parts.
 	 */
 	private static function refresh_stats(): array {
 		$updated  = 0;
 		$errors   = array();
 		$manifest = get_option( HS_Card_Library_Snapshot::STATS_OPTION, array() );
 		$manifest = is_array( $manifest ) ? $manifest : array();
-		$touched  = false;
+		$previous = $manifest;
 		foreach ( self::datasets() as $key => $dataset ) {
 			list( $format, $rank )  = explode( ':', $key );
 			list( $parsed, $error ) = self::fetch_parsed( '/datasets/' . $dataset, static fn( $data ) => HS_Card_Library_Parse::deck_stats( $data, $format, $rank ) );
@@ -249,20 +293,19 @@ final class HS_Card_Library_Sync {
 			if ( $parsed['fetched'] <= (int) ( $manifest[ $key ]['fetched'] ?? 0 ) ) {
 				continue;
 			}
-			if ( self::store_slice( $key, $parsed['rows'] ) ) {
+			$gen = HS_Card_Library_Store::slice( $key, $parsed['rows'] );
+			if ( '' !== $gen ) {
 				$manifest[ $key ] = array(
 					'fetched' => $parsed['fetched'],
 					'count'   => count( $parsed['rows'] ),
+					'gen'     => $gen,
 				);
-				$touched          = true;
 				++$updated;
 			}
 			unset( $parsed );
 			self::release();
 		}
-		if ( $touched ) {
-			HS_Card_Library_Store::put( HS_Card_Library_Snapshot::STATS_OPTION, $manifest );
-		}
+		list( $retired, $updated ) = HS_Card_Library_Store::swap_stats( $previous, $manifest, $updated );
 
 		$bg      = get_option( HS_Card_Library_Snapshot::BG_STATS_OPTION, array() );
 		$bg      = is_array( $bg ) ? $bg : array();
@@ -287,7 +330,7 @@ final class HS_Card_Library_Sync {
 		if ( $touched && ! HS_Card_Library_Store::put( HS_Card_Library_Snapshot::BG_STATS_OPTION, $bg ) ) {
 			--$updated;
 		}
-		return array( $updated, count( $errors ), $errors );
+		return array( $updated, count( $errors ), $errors, $retired );
 	}
 
 	/**
@@ -299,24 +342,6 @@ final class HS_Card_Library_Sync {
 			wp_cache_flush_runtime();
 		}
 		HS_Card_Library_Snapshot::forget();
-	}
-
-	/**
-	 * Write the parts of one statistics slice.
-	 *
-	 * @param string                           $key  Slice key format:rank.
-	 * @param array<int, array<string, mixed>> $rows Rows keyed by dbf.
-	 */
-	private static function store_slice( string $key, array $rows ): bool {
-		$parts = array_fill( 0, HS_Card_Library_Snapshot::STATS_PARTS, array() );
-		foreach ( $rows as $dbf => $row ) {
-			$parts[ $dbf % HS_Card_Library_Snapshot::STATS_PARTS ][ $dbf ] = $row;
-		}
-		$saved = true;
-		foreach ( $parts as $part => $chunk ) {
-			$saved = HS_Card_Library_Store::put( HS_Card_Library_Snapshot::stats_part( $key, $part ), $chunk ) && $saved;
-		}
-		return $saved;
 	}
 
 	/**
@@ -346,7 +371,7 @@ final class HS_Card_Library_Sync {
 	 *
 	 * @param array<string, mixed> $build   Import state.
 	 * @param int                  $started Start of this pass.
-	 * @return array{build: array<string, mixed>, pages: int, failed: int, completed: bool, errors: list<string>}
+	 * @return array{build: array<string, mixed>, pages: int, failed: int, completed: bool, errors: list<string>, retired: list<string>}
 	 */
 	private static function build_step( array $build, int $started ): array {
 		$out = array(
@@ -354,6 +379,7 @@ final class HS_Card_Library_Sync {
 			'failed'    => 0,
 			'completed' => false,
 			'errors'    => array(),
+			'retired'   => array(),
 		);
 		$job = isset( $build['job'] ) && is_array( $build['job'] ) && isset( $build['job']['id'] ) ? $build['job'] : null;
 		if ( null !== $job && time() - (int) $job['started'] > self::BUILD_MAX_AGE ) {
@@ -405,7 +431,8 @@ final class HS_Card_Library_Sync {
 		$build['catalog_done'] = time();
 		$constructed           = HS_Card_Library_Build::commit_cards( $job, self::MIN_CARDS, self::MIN_STANDARD );
 		$bg                    = HS_Card_Library_Build::commit_bg( $job );
-		$out['completed']      = $constructed || $bg;
+		$out['completed']      = $constructed[0] || $bg[0];
+		$out['retired']        = array_merge( $constructed[1], $bg[1] );
 		return array( 'build' => $build ) + $out;
 	}
 

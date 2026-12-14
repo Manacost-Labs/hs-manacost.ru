@@ -12,6 +12,33 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Card_Library_Render_List {
 
+	/**
+	 * Lists this request already filtered, by format and selection (the schema reuses them).
+	 *
+	 * @var array<string, list<array<string, mixed>>>
+	 */
+	private static $found = array();
+
+	/**
+	 * Filtered list of a format and selection, computed once per request.
+	 *
+	 * @param string               $format    Public format.
+	 * @param array<string, mixed> $selection Selection.
+	 * @return list<array<string, mixed>>
+	 */
+	public static function found( string $format, array $selection ): array {
+		$key = $format . '|' . (string) wp_json_encode( $selection );
+		if ( ! isset( self::$found[ $key ] ) ) {
+			$stats               = HS_Card_Library_Snapshot::stats( $format, (string) $selection['rank'] );
+			self::$found[ $key ] = HS_Card_Library_Filters::constructed( HS_Card_Library_Snapshot::cards( $format ), $format, $selection, null === $stats ? null : $stats['rows'] );
+		}
+		return self::$found[ $key ];
+	}
+
+	/** Forget the lists (tests). */
+	public static function forget(): void {
+		self::$found = array();
+	}
 
 	/**
 	 * Standard or Wild list.
@@ -55,7 +82,7 @@ final class HS_Card_Library_Render_List {
 			$html .= '<p class="hscl-empty">Библиотека карт обновляется. Загляните через несколько минут.</p>';
 			return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Ещё по колодам', HS_Card_Library_Render::constructed_related() ) );
 		}
-		$list  = HS_Card_Library_Filters::constructed( $cards, $format, $selection, null === $stats ? null : $stats['rows'] );
+		$list  = self::found( $format, $selection );
 		$page  = HS_Card_Library_Filters::paginate( $list, (int) $selection['page'] );
 		$html .= self::constructed_form( $path, $format, $selection, $all, null !== $stats );
 		$html .= self::summary( count( $list ), $path, $selection, null !== $stats );

@@ -238,13 +238,32 @@ final class HS_Card_Library_Snapshot {
 	}
 
 	/**
-	 * Option name of one part of a statistics slice.
+	 * Option name of one part of a statistics slice generation.
 	 *
 	 * @param string $key  Slice key format:rank.
+	 * @param string $gen  Generation written by one refresh.
 	 * @param int    $part Part number.
 	 */
-	public static function stats_part( string $key, int $part ): string {
-		return self::STATS_OPTION . '_' . str_replace( ':', '_', $key ) . '_' . $part;
+	public static function stats_part( string $key, string $gen, int $part ): string {
+		return self::STATS_OPTION . '_' . str_replace( ':', '_', $key ) . '_' . $gen . '_' . $part;
+	}
+
+	/**
+	 * Options of every published statistics part.
+	 *
+	 * @return list<string>
+	 */
+	public static function stats_parts(): array {
+		$names = array();
+		foreach ( self::read( self::STATS_OPTION ) as $key => $info ) {
+			if ( ! is_array( $info ) || ! is_string( $info['gen'] ?? null ) ) {
+				continue;
+			}
+			for ( $part = 0; $part < self::STATS_PARTS; $part++ ) {
+				$names[] = self::stats_part( (string) $key, $info['gen'], $part );
+			}
+		}
+		return $names;
 	}
 
 	/**
@@ -252,16 +271,17 @@ final class HS_Card_Library_Snapshot {
 	 *
 	 * @param string $format Public format.
 	 * @param string $rank   Public rank.
-	 * @return array{fetched: int, count: int}|null
+	 * @return array{fetched: int, count: int, gen: string}|null
 	 */
 	public static function stats_info( string $format, string $rank = HS_Card_Library_Data::DEFAULT_RANK ): ?array {
 		$info = self::read( self::STATS_OPTION )[ $format . ':' . $rank ] ?? null;
-		if ( ! is_array( $info ) || (int) ( $info['count'] ?? 0 ) < 1 ) {
+		if ( ! is_array( $info ) || (int) ( $info['count'] ?? 0 ) < 1 || ! is_string( $info['gen'] ?? null ) ) {
 			return null;
 		}
 		return array(
 			'fetched' => (int) ( $info['fetched'] ?? 0 ),
 			'count'   => (int) $info['count'],
+			'gen'     => $info['gen'],
 		);
 	}
 
@@ -278,7 +298,7 @@ final class HS_Card_Library_Snapshot {
 			$info = self::stats_info( $format, $rank );
 			$rows = array();
 			for ( $part = 0; null !== $info && $part < self::STATS_PARTS; $part++ ) {
-				$rows += self::valid_rows( self::peek( self::stats_part( $format . ':' . $rank, $part ) ) );
+				$rows += self::valid_rows( self::peek( self::stats_part( $format . ':' . $rank, $info['gen'], $part ) ) );
 			}
 			self::$slices[ $key ] = null === $info || array() === $rows ? null : array(
 				'fetched' => $info['fetched'],
@@ -302,10 +322,11 @@ final class HS_Card_Library_Snapshot {
 	 * @return array<string, mixed>|null
 	 */
 	public static function stat( string $format, string $rank, int $dbf ): ?array {
-		if ( null === self::stats_info( $format, $rank ) ) {
+		$info = self::stats_info( $format, $rank );
+		if ( null === $info ) {
 			return null;
 		}
-		$row = self::read( self::stats_part( $format . ':' . $rank, $dbf % self::STATS_PARTS ) )[ $dbf ] ?? null;
+		$row = self::read( self::stats_part( $format . ':' . $rank, $info['gen'], $dbf % self::STATS_PARTS ) )[ $dbf ] ?? null;
 		return is_array( $row ) ? $row : null;
 	}
 

@@ -349,6 +349,7 @@ final class HS_Card_Library_Page {
 	public static function forget(): void {
 		self::$body  = null;
 		self::$route = null;
+		HS_Card_Library_Render_List::forget();
 	}
 
 	/** Scoped styles and the enhancement script on library pages only. */

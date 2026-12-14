@@ -359,11 +359,9 @@ final class HS_Card_Library_Seo {
 		}
 		$items = array();
 		if ( 'list' === $view ) {
-			$format    = (string) $route['format'];
-			$selection = HS_Card_Library_Filters::selection( $route, array() );
-			$stats     = HS_Card_Library_Snapshot::stats( $format );
-			$items     = HS_Card_Library_Filters::constructed( HS_Card_Library_Snapshot::cards( $format ), $format, $selection, null === $stats ? null : $stats['rows'] );
-			$items     = array_map( static fn( array $card ): array => array( (string) $card['name'], home_url( HS_Card_Library_Page::card_path( $card ) ) ), array_slice( $items, 0, 10 ) );
+			$format = (string) $route['format'];
+			$items  = HS_Card_Library_Render_List::found( $format, HS_Card_Library_Filters::selection( $route, array() ) );
+			$items  = array_map( static fn( array $card ): array => array( (string) $card['name'], home_url( HS_Card_Library_Page::card_path( $card ) ) ), array_slice( $items, 0, 10 ) );
 		} elseif ( 'kind' === $view ) {
 			$kind      = HS_Card_Library_Data::BG_KINDS[ $route['kind'] ][0];
 			$selection = HS_Card_Library_Filters::selection( $route, array() );
