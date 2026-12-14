@@ -34,7 +34,7 @@ final class HS_Card_Library_Render_Card {
 		$header = HS_Card_Library_Render::banner( (string) $card['name'], HS_Card_Library_Meta::trail(), HS_Card_Library_Render::band( $set[1] ), $facts );
 		$html   = HS_Card_Library_Render::modes( $card['std'] ? 'standard' : 'wild' );
 		$big    = 1 === preg_match( '/^[A-Za-z0-9_]{2,40}$/D', (string) $card['id'] ) ? HS_Card_Library_Art::big( (string) $card['id'] ) : '';
-		$html  .= '<article class="hscl-detail"><figure class="hscl-detail__card"><a class="hscl-card__zoom" href="' . esc_url( HS_Card_Library_Art::full( $card ) ) . '" data-hs-lightbox data-caption="' . esc_attr( $card['name'] ) . '">'
+		$html  .= '<article class="hscl-detail"><figure class="hscl-detail__card"><a class="hscl-card__zoom" href="' . esc_url( HS_Card_Library_Art::full( $card ) ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $card['name'] ) . '">'
 			. HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, true, $big, HS_Card_Library_Art::card( $card ) ) . '</a></figure><div class="hscl-detail__info">';
 		if ( '' !== $texts['text'] ) {
 			$html .= '<p class="hscl-detail__text">' . wp_kses(

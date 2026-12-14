@@ -201,7 +201,8 @@ check(substr_count($html, '<li class="hs-alg-group"') === 7 && substr_count($htm
 check(strpos($html, 'id="hs-alg-BE_287"') < strpos($html, 'id="hs-alg-' . $groups[1]['id'] . '"'), 'Most picked first in the markup');
 check(str_contains($html, 'src="https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/BE_287.png" alt="Г&#039;уун, Рыцарь смерти"'), 'Russian card render with its name and class');
 check(str_contains($html, 'href="https://art.hearthstonejson.com/v1/render/latest/ruRU/512x/BE_287.png" data-hs-lightbox'), 'The card opens full size in the lightbox');
-check(str_contains($html, 'class="hs-alg-tile hs-alg-tile--epic" href="https://art.hearthstonejson.com/v1/render/latest/ruRU/512x/BE_283.png" data-hs-lightbox data-card="BE_283"'), 'Included card tile with rarity, preview and lightbox');
+check(str_contains($html, 'class="hs-alg-tile hs-alg-tile--epic" href="https://art.hearthstonejson.com/v1/render/latest/ruRU/512x/BE_283.png" rel="nofollow" data-hs-lightbox data-card="BE_283"') && !str_contains($html, 'hs_tooltip_img') && !str_contains($html, 'data-fallback'), 'Included card tile with rarity, preview and lightbox; no proxy fallback');
+check(in_array('BE_283', HS_Arena_Legendaries_Sync::tile_ids(['X_1']), true) && 'X_1' === HS_Arena_Legendaries_Sync::tile_ids(['X_1'])[0], 'The tiles of the groups are listed for the art job');
 check(str_contains($html, 'src="https://art.hearthstonejson.com/v1/tiles/BE_283.webp"'), 'Tile art');
 check(str_contains($html, '<span class="hs-alg-tile__cost">4</span><span class="hs-alg-tile__name">Кровавое отродье</span>'), 'Cost and name on the tile');
 foreach ([0, 1, 10, 11, 99, null] as $cost) {

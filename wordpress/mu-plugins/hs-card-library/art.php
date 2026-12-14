@@ -49,6 +49,12 @@ final class HS_Card_Library_Art {
 	private const PARALLEL     = 8;
 	private const PURGE_EVERY  = 10 * MINUTE_IN_SECONDS;
 
+	/** Pictures of one page that may fall back to the rate-limited proxy: the first few only. */
+	private const FALLBACKS = 8;
+
+	/** Valid cache key: kind (card, tile, other) and the md5 of the sources. */
+	private const KEY = '/^[ctu][0-9a-f]{32}$/D';
+
 	/** Hosts the job downloads from. */
 	private const HOSTS = array( 'art.hearthstonejson.com', 'api.kolodahearthstone.com' );
 
@@ -65,6 +71,13 @@ final class HS_Card_Library_Art {
 	 * @var array{0: string, 1: string}|null
 	 */
 	private static ?array $base = null;
+
+	/**
+	 * Proxy fallbacks handed out in this request.
+	 *
+	 * @var int
+	 */
+	private static int $fallbacks = 0;
 
 	/** Hooks. */
 	public static function register(): void {
@@ -106,8 +119,8 @@ final class HS_Card_Library_Art {
 	}
 
 	/**
-	 * Full-size picture of a constructed card for the lightbox: the stored 512 px render, else the
-	 * site proxy of it (one picture on a click, not a page of them).
+	 * Full-size picture of a constructed card for the lightbox: the stored 512 px render, else its
+	 * source (queued for download). Never the proxy: a page of links to it would be crawled.
 	 *
 	 * @param array<string, mixed> $card Card row.
 	 */
@@ -116,13 +129,8 @@ final class HS_Card_Library_Art {
 		if ( 1 !== preg_match( '/^[A-Za-z0-9_]{2,40}$/D', $id ) ) {
 			return (string) ( $card['img'] ?? '' );
 		}
-		$url   = self::big( $id );
-		$local = self::local( 'u' . md5( $url ) );
-		if ( '' !== $local ) {
-			return $local;
-		}
-		$proxy = self::proxy( $url );
-		return '' !== $proxy ? $proxy : $url;
+		$url = self::big( $id );
+		return self::pick( 'u' . md5( $url ), array( $url ), $url, '' )[0];
 	}
 
 	/**
@@ -179,7 +187,7 @@ final class HS_Card_Library_Art {
 	 * @param string   $key     Cache key.
 	 * @param string[] $sources Download sources in order.
 	 * @param string   $direct  Address the reader loads until the file is stored.
-	 * @param string   $proxied Address the proxy fetches when that fails.
+	 * @param string   $proxied Address the proxy fetches when that fails ('' for none).
 	 * @return array{0: string, 1: string}
 	 */
 	private static function pick( string $key, array $sources, string $direct, string $proxied ): array {
@@ -191,7 +199,9 @@ final class HS_Card_Library_Art {
 			add_action( 'shutdown', array( self::class, 'enqueue' ) );
 		}
 		self::$wanted[ $key ] = $sources;
-		return array( $direct, self::proxy( $proxied ) );
+		// The proxy is rate limited and shares its limit with page loads: only the first pictures of a
+		// page may fall back to it.
+		return array( $direct, '' !== $proxied && self::$fallbacks++ < self::FALLBACKS ? self::proxy( $proxied ) : '' );
 	}
 
 	/**
@@ -250,22 +260,51 @@ final class HS_Card_Library_Art {
 
 	// --- Queue ------------------------------------------------------------------------
 
-	/** Queue the pictures this request showed from their source and wake the job. */
+	/**
+	 * Queue the pictures this request showed from their source and wake the job. Under the job's
+	 * lock, so a page view never overwrites what the job just took off the queue (or the reverse);
+	 * while the job runs the pictures wait for the next view, or for the job's own prefill.
+	 */
 	public static function enqueue(): void {
-		if ( array() === self::$wanted || wp_installing() ) {
+		$wanted          = self::$wanted;
+		self::$wanted    = array();
+		self::$fallbacks = 0;
+		if ( array() === $wanted || wp_installing() ) {
 			return;
 		}
+		// Most views show pictures already queued: those read the queue and write nothing.
+		$queue  = get_option( self::QUEUE_OPTION, array() );
+		$wanted = array_diff_key( $wanted, is_array( $queue ) ? $queue : array(), self::misses() );
+		if ( array() === $wanted ) {
+			return;
+		}
+		$token = HS_Card_Library_Store::lock( self::LOCK, self::LOCK_TTL );
+		if ( '' === $token ) {
+			return;
+		}
+		try {
+			self::add( $wanted );
+		} finally {
+			HS_Card_Library_Store::unlock( self::LOCK, $token );
+		}
+	}
+
+	/**
+	 * Add pictures to the queue (the caller holds the lock).
+	 *
+	 * @param array<string, string[]> $wanted Key => sources.
+	 */
+	private static function add( array $wanted ): void {
 		$queue = get_option( self::QUEUE_OPTION, array() );
 		$queue = is_array( $queue ) ? $queue : array();
 		$miss  = self::misses();
 		$added = false;
-		foreach ( self::$wanted as $key => $sources ) {
+		foreach ( $wanted as $key => $sources ) {
 			if ( ! isset( $queue[ $key ] ) && ! isset( $miss[ $key ] ) && count( $queue ) < self::QUEUE_MAX ) {
 				$queue[ $key ] = $sources;
 				$added         = true;
 			}
 		}
-		self::$wanted = array();
 		if ( ! $added ) {
 			return;
 		}
@@ -306,6 +345,11 @@ final class HS_Card_Library_Art {
 		}
 		$token = HS_Card_Library_Store::lock( self::LOCK, self::LOCK_TTL );
 		if ( '' === $token ) {
+			// A page view is adding to the queue (or another run is busy): come back shortly.
+			if ( false === wp_next_scheduled( self::HOOK ) ) {
+				wp_schedule_single_event( time() + self::DELAY, self::HOOK );
+			}
+			$result['left'] = -1;
 			return $result;
 		}
 		try {
@@ -315,7 +359,7 @@ final class HS_Card_Library_Art {
 			$miss  = self::misses();
 			$jobs  = array();
 			foreach ( $queue as $key => $sources ) {
-				if ( is_string( $key ) && is_array( $sources ) && ! isset( $miss[ $key ] ) ) {
+				if ( is_string( $key ) && 1 === preg_match( self::KEY, $key ) && is_array( $sources ) && ! isset( $miss[ $key ] ) ) {
 					$jobs[ $key ] = array_values( array_filter( $sources, 'is_string' ) );
 				}
 			}
@@ -372,8 +416,17 @@ final class HS_Card_Library_Art {
 		foreach ( array_keys( $pop ) as $dbf ) {
 			self::tile( (string) ( $cards[ $dbf ]['id'] ?? '' ) );
 		}
+		// Tiles of the other pages that print card tiles (the Arena modules list their cards).
+		foreach ( (array) apply_filters( 'hs_card_tile_ids', array() ) as $id ) {
+			if ( is_string( $id ) && 1 === preg_match( '/^[A-Za-z0-9_]{2,40}$/D', $id ) ) {
+				self::tile( $id );
+			}
+		}
 		foreach ( array_keys( $pop ) as $dbf ) {
 			self::card( $cards[ $dbf ] );
+		}
+		foreach ( array_keys( $pop ) as $dbf ) {
+			self::full( $cards[ $dbf ] );
 		}
 		foreach ( HS_Card_Library_Data::BG_KINDS as $info ) {
 			foreach ( HS_Card_Library_Snapshot::bg_cards( $info[0] ) as $card ) {
@@ -434,6 +487,6 @@ final class HS_Card_Library_Art {
 	 */
 	private static function store( string $key, string $body ): bool {
 		$base = self::base();
-		return null !== $base && HS_Card_Library_Art_Files::store( $base[0] . '/' . self::file( $key ), $body, 't' === $key[0] ? self::STRIP : null );
+		return null !== $base && 1 === preg_match( self::KEY, $key ) && HS_Card_Library_Art_Files::store( $base[0] . '/' . self::file( $key ), $body, 't' === $key[0] ? self::STRIP : null );
 	}
 }

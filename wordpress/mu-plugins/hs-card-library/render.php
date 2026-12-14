@@ -319,10 +319,28 @@ final class HS_Card_Library_Render {
 				: '<img src="' . esc_url( $option[1] ) . '" width="32" height="32" alt="' . esc_attr( isset( $option[2] ) ? '' : $option[0] ) . '" decoding="async">'
 					. ( isset( $option[2] ) ? '<span class="hscl-icons__on" aria-hidden="true">' . esc_html( $option[2] ) . '</span><span class="screen-reader-text">' . esc_html( $option[0] ) . '</span>' : '' );
 			$html   .= '<li><a href="' . esc_url( HS_Card_Library_Filters::url( $path, $selection, array( $key => (string) $value ) ) ) . '"'
+				. self::nofollow( $selection, $key, (string) $value )
 				. ( '' === $option[1] ? ' class="hscl-icons__all"' : ' title="' . esc_attr( $option[0] ) . '"' )
 				. ( $current ? ' aria-current="true"' : '' ) . '>' . $inner . '</a></li>';
 		}
 		return $html . '</ul></div>';
+	}
+
+	/**
+	 * The rel="nofollow" of a filter link that combines two or more filters: crawlers keep to the pages of
+	 * one filter instead of every combination (those pages stay noindex either way).
+	 *
+	 * @param array<string, mixed> $selection Selection.
+	 * @param string               $key       Filter the link sets.
+	 * @param string               $value     Its value.
+	 */
+	private static function nofollow( array $selection, string $key, string $value ): string {
+		$target = array( $key => $value ) + $selection;
+		$set    = 0;
+		foreach ( array( 'class', 'cost', 'rarity', 'set', 'type' ) as $name ) {
+			$set += '' === (string) ( $target[ $name ] ?? '' ) ? 0 : 1;
+		}
+		return $set > 1 ? ' rel="nofollow"' : '';
 	}
 
 	/**
@@ -338,7 +356,7 @@ final class HS_Card_Library_Render {
 		$logo    = static fn( string $url ): string => '' === $url ? '<span class="hscl-setpick__none" aria-hidden="true"></span>' : '<img src="' . esc_url( $url ) . '" width="28" height="28" alt="" decoding="async" loading="lazy">';
 		$html    = '<details class="hscl-setpick"><summary><span class="hscl-setpick__label">Набор</span><span class="hscl-setpick__value">' . $logo( $current[1] ) . '<span>' . esc_html( $current[0] ) . '</span></span></summary><ul>';
 		foreach ( $sets as $key => $set ) {
-			$html .= '<li><a href="' . esc_url( HS_Card_Library_Filters::url( $path, $selection, array( 'set' => (string) $key ) ) ) . '"' . ( (string) $key === $value ? ' aria-current="true"' : '' ) . '>' . $logo( $set[1] ) . '<span>' . esc_html( $set[0] ) . '</span></a></li>';
+			$html .= '<li><a href="' . esc_url( HS_Card_Library_Filters::url( $path, $selection, array( 'set' => (string) $key ) ) ) . '"' . self::nofollow( $selection, 'set', (string) $key ) . ( (string) $key === $value ? ' aria-current="true"' : '' ) . '>' . $logo( $set[1] ) . '<span>' . esc_html( $set[0] ) . '</span></a></li>';
 		}
 		return $html . '</ul></details>';
 	}

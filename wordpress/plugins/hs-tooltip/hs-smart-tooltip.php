@@ -891,6 +891,7 @@ function hs_smart_tooltip_handle_image_proxy(): void
         header('X-Content-Type-Options: nosniff');
         header('Cache-Control: public, max-age=2592000');
         header('X-HS-Tooltip-Cache: HIT');
+        header('X-Robots-Tag: noindex');
         echo $cached['body'];
         exit;
     }
@@ -941,6 +942,7 @@ function hs_smart_tooltip_handle_image_proxy(): void
     header('X-Content-Type-Options: nosniff');
     header('Cache-Control: public, max-age=2592000');
     header('X-HS-Tooltip-Cache: MISS');
+    header('X-Robots-Tag: noindex');
     wp_cache_set(
         $cache_key,
         [

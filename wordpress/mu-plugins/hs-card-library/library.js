@@ -537,6 +537,19 @@
 			}
 			place(bar, list.querySelector('a[aria-current]'));
 		});
+		scrollers();
+	}
+
+	// A table box takes the keyboard focus only while it scrolls (phones): on a desktop the table fits
+	// and a focus stop on it would lead nowhere.
+	function scrollers() {
+		root.querySelectorAll('.hscl-table-wrap').forEach(function (wrap) {
+			if (wrap.scrollWidth > wrap.clientWidth + 1) {
+				wrap.setAttribute('tabindex', '0');
+			} else {
+				wrap.removeAttribute('tabindex');
+			}
+		});
 	}
 
 	function place(bar, link) {

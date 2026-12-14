@@ -51,16 +51,18 @@ final class HS_Card_Tile {
 	 * @param string               $rarity Rarity (any case).
 	 * @param int                  $count  Copies; shown from two.
 	 * @param array<string, mixed> $args   href (default: the 512 px render), lightbox (default true),
-	 *                                     art (default: the game's tile strip), fallback (default: the
-	 *                                     site proxy of the art), eager (default false), attrs (extra
-	 *                                     attributes of the link, name => value).
+	 *                                     art (default: the strip stored by the card library's art job,
+	 *                                     else its HearthstoneJSON source), fallback (default none: a
+	 *                                     page of tiles never falls back to the rate-limited proxy),
+	 *                                     eager (default false), attrs (extra attributes of the link,
+	 *                                     name => value).
 	 */
 	public static function html( string $id, string $name, ?int $cost, string $rarity, int $count = 1, array $args = array() ): string {
 		$name     = '' !== $name ? $name : $id;
 		$rarity   = strtolower( $rarity );
 		$href     = (string) ( $args['href'] ?? self::RENDER . rawurlencode( $id ) . '.png' );
-		$art      = (string) ( $args['art'] ?? self::TILE . rawurlencode( $id ) . '.webp' );
-		$fallback = array_key_exists( 'fallback', $args ) ? (string) $args['fallback'] : self::proxy( $art );
+		$art      = (string) ( $args['art'] ?? self::art( $id ) );
+		$fallback = (string) ( $args['fallback'] ?? '' );
 		$lightbox = (bool) ( $args['lightbox'] ?? true );
 		$attrs    = '';
 		foreach ( (array) ( $args['attrs'] ?? array() ) as $attr => $value ) {
@@ -69,13 +71,35 @@ final class HS_Card_Tile {
 			}
 		}
 		return '<a class="hs-alg-tile' . ( in_array( $rarity, self::RARITIES, true ) ? ' hs-alg-tile--' . $rarity : '' ) . '" href="' . esc_url( $href ) . '"'
-			. ( $lightbox ? ' data-hs-lightbox' : '' ) . ' data-card="' . esc_attr( $id ) . '"' . ( $lightbox ? ' data-caption="' . esc_attr( $name ) . '"' : '' ) . $attrs . '>'
-			. '<span class="hs-alg-tile__cost">' . ( null === $cost ? '' : (int) $cost ) . '</span>'
+			. ( $lightbox ? ' rel="nofollow" data-hs-lightbox' : '' ) . ' data-card="' . esc_attr( $id ) . '"' . ( $lightbox ? ' data-caption="' . esc_attr( $name ) . '"' : '' ) . $attrs . '>'
+			. self::cost( $cost )
 			. '<span class="hs-alg-tile__name">' . esc_html( $name ) . '</span>'
 			. self::count( $count, 'legendary' === $rarity )
 			. ( '' === $art ? '' : '<img class="hs-alg-tile__art" src="' . esc_url( $art ) . '" alt="" width="256" height="59" decoding="async"'
 				. ( empty( $args['eager'] ) ? ' loading="lazy"' : ' loading="eager" data-no-lazy="1"' ) . self::fallback( $fallback ) . '>' )
 			. '</a>';
+	}
+
+	/**
+	 * Art strip of a card: the file the card library stores (its art job also keeps the tiles of the
+	 * Arena pages), else the HearthstoneJSON source, queued for download.
+	 *
+	 * @param string $id Card id.
+	 */
+	private static function art( string $id ): string {
+		return class_exists( 'HS_Card_Library_Art' ) ? HS_Card_Library_Art::tile( $id )[0] : self::TILE . rawurlencode( $id ) . '.webp';
+	}
+
+	/**
+	 * Cost box: a three-digit cost (The Ceaseless Expanse: 100) gets a narrower numeral.
+	 *
+	 * @param int|null $cost Mana cost, null when the card has none.
+	 */
+	private static function cost( ?int $cost ): string {
+		if ( null === $cost ) {
+			return '<span class="hs-alg-tile__cost"></span>';
+		}
+		return '<span class="hs-alg-tile__cost' . ( $cost > 99 ? ' hs-alg-tile__cost--wide' : '' ) . '">' . $cost . '</span>';
 	}
 
 	/**
@@ -102,14 +126,5 @@ final class HS_Card_Tile {
 			return ' onerror="' . esc_attr( $hide ) . '"';
 		}
 		return ' data-fallback="' . esc_url( $fallback ) . '" onerror="' . esc_attr( "var f=this.getAttribute('data-fallback');if(f){this.removeAttribute('data-fallback');this.src=f}else{" . $hide . '}' ) . '"';
-	}
-
-	/**
-	 * Site proxy of a HearthstoneJSON picture, or '' (other hosts, or the tooltip plugin is off).
-	 *
-	 * @param string $url Picture.
-	 */
-	public static function proxy( string $url ): string {
-		return function_exists( 'hs_smart_tooltip_image_proxy_url' ) && str_starts_with( $url, 'https://art.hearthstonejson.com/' ) ? (string) hs_smart_tooltip_image_proxy_url( $url ) : '';
 	}
 }

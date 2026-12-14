@@ -15,6 +15,16 @@ final class HS_Card_Library_Art_Files {
 	private const MAX_BYTES = 1572864;
 	private const QUALITY   = 80;
 
+	/** Largest side of a picture accepted for decoding (card renders are at most 512 × 776). */
+	private const MAX_SIDE = 2048;
+
+	/**
+	 * Temporary files of this request, removed at shutdown if a failure (even a fatal one) left them.
+	 *
+	 * @var array<string, true>
+	 */
+	private static array $temps = array();
+
 	/**
 	 * Bodies of several pictures fetched at once ('' for a failure).
 	 *
@@ -41,6 +51,7 @@ final class HS_Card_Library_Art_Files {
 			'timeout'          => 8,
 			'connect_timeout'  => 4,
 			'follow_redirects' => false,
+			'max_bytes'        => self::MAX_BYTES,
 		);
 		if ( class_exists( '\WpOrg\Requests\Requests' ) ) {
 			$responses = \WpOrg\Requests\Requests::request_multiple( $requests, $options );
@@ -50,8 +61,9 @@ final class HS_Card_Library_Art_Files {
 				$response          = wp_safe_remote_get(
 					$request['url'],
 					array(
-						'timeout'     => 8,
-						'redirection' => 0,
+						'timeout'             => 8,
+						'redirection'         => 0,
+						'limit_response_size' => self::MAX_BYTES,
 					)
 				);
 				$responses[ $key ] = is_wp_error( $response ) ? null : (object) array(
@@ -76,11 +88,16 @@ final class HS_Card_Library_Art_Files {
 	 * @param int[]|null $crop x, y, width, height to keep (converted pictures only).
 	 */
 	public static function store( string $file, string $body, ?array $crop ): bool {
+		// The size is read from the header before anything decodes the picture.
+		$size = getimagesizefromstring( $body );
+		if ( ! is_array( $size ) || $size[0] < 1 || $size[1] < 1 || $size[0] > self::MAX_SIDE || $size[1] > self::MAX_SIDE ) {
+			return false;
+		}
 		if ( ! wp_mkdir_p( dirname( $file ) ) ) {
 			return false;
 		}
 		// A dotted name in the same folder: never served as a picture, renamed into place when whole.
-		$temp = dirname( $file ) . '/.' . basename( $file, '.webp' ) . '-' . wp_generate_password( 6, false ) . '.webp';
+		$temp = self::temp( dirname( $file ) . '/.' . basename( $file, '.webp' ) . '-' . wp_generate_password( 6, false ) . '.webp' );
 		if ( str_starts_with( $body, 'RIFF' ) && 'WEBP' === substr( $body, 8, 4 ) ) {
 			$ok = false !== file_put_contents( $temp, $body ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- file inside the library's uploads folder.
 		} elseif ( str_starts_with( $body, "\x89PNG" ) || str_starts_with( $body, "\xFF\xD8" ) ) {
@@ -105,7 +122,7 @@ final class HS_Card_Library_Art_Files {
 	 * @param int[]|null $crop x, y, width, height to keep.
 	 */
 	private static function convert( string $body, string $ext, string $file, ?array $crop = null ): bool {
-		$source = substr( $file, 0, -5 ) . '.' . $ext;
+		$source = self::temp( substr( $file, 0, -5 ) . '.' . $ext );
 		if ( false === file_put_contents( $source, $body ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- temporary file inside the library's uploads folder.
 			return false;
 		}
@@ -123,5 +140,28 @@ final class HS_Card_Library_Art_Files {
 		} finally {
 			wp_delete_file( $source );
 		}
+	}
+
+	/**
+	 * Remember a temporary file; one shutdown handler removes whatever is left.
+	 *
+	 * @param string $path Temporary file.
+	 */
+	private static function temp( string $path ): string {
+		if ( array() === self::$temps ) {
+			register_shutdown_function( array( self::class, 'clean' ) );
+		}
+		self::$temps[ $path ] = true;
+		return $path;
+	}
+
+	/** Remove temporary files a failed conversion or an aborted request left behind. */
+	public static function clean(): void {
+		foreach ( array_keys( self::$temps ) as $path ) {
+			if ( is_file( $path ) ) {
+				wp_delete_file( $path );
+			}
+		}
+		self::$temps = array();
 	}
 }

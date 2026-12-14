@@ -153,7 +153,7 @@ final class HS_Arena_Card_Tiers_Blocks {
 			. ( $few ? ' class="is-few"' : '' ) . ( $shown ? '' : ' hidden' ) . '>'
 			. '<td>' . self::tier( (string) $card['tier'] ) . '</td>'
 			. '<th scope="row">' . ( '' === $crest ? '' : '<span class="hs-ctl-cc">' . $crest )
-			. '<a class="hs-ctl-tile' . ( '' === $card['rarity'] ? '' : ' hs-ctl-tile--' . esc_attr( $card['rarity'] ) ) . '" href="' . esc_url( HS_Arena_Card_Tiers_Render::render( $id, 512 ) ) . '" data-hs-lightbox data-caption="' . esc_attr( $name ) . '">'
+			. '<a class="hs-ctl-tile' . ( '' === $card['rarity'] ? '' : ' hs-ctl-tile--' . esc_attr( $card['rarity'] ) ) . '" href="' . esc_url( HS_Arena_Card_Tiers_Render::render( $id, 512 ) ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $name ) . '">'
 			. '<b>' . ( null === $card['cost'] ? '' : (int) $card['cost'] ) . '</b>'
 			. '<span>' . esc_html( $name ) . ( '' === $note ? '' : '<i class="screen-reader-text">' . esc_html( $note ) . '</i>' ) . '</span>'
 			. '<img src="' . esc_url( HS_Arena_Card_Tiers_Render::TILE . rawurlencode( $id ) . '.webp' ) . '" alt="" width="256" height="59"' . ( $eager ? ' data-no-lazy="1"' : ' loading="lazy"' ) . '>'

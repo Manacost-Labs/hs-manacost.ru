@@ -32,3 +32,23 @@
 		padding: 8px;
 	}
 }
+
+@container arena-cards (max-width: 225px) {
+	/* Narrow tiles keep the whole name on up to two lines instead of cutting it. */
+	:is(#hs-arena-legendaries, #mc-arena) a.hs-alg-tile {
+		height: auto;
+		min-height: 36px;
+	}
+
+	:is(#hs-arena-legendaries, #mc-arena) .hs-alg-tile__name {
+		display: -webkit-box;
+		margin-block: 3px;
+		padding: 0 6px;
+		font-size: 13px;
+		line-height: 1.15;
+		white-space: normal;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
+}

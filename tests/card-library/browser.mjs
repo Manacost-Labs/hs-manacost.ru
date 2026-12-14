@@ -196,17 +196,19 @@ for (const width of [1440, 1280, 1024, 768]) {
 	await page.goto(`${base}/library/wild/?view=table`);
 	const fit = await page.locator('.hscl-table-wrap').evaluate(el => [el.scrollWidth - el.clientWidth, el.scrollLeft, getComputedStyle(el).overflowX]);
 	check(fit[0] <= 0 && fit[1] === 0 && await overflow(page) <= 0, `The card table fits at ${width}px without scrolling: ` + fit.join(','));
+	check(!(await page.locator('.hscl-table-wrap').evaluate(el => el.hasAttribute('tabindex'))), `A table that does not scroll is no focus stop at ${width}px`);
 	await page.screenshot({ path: `${shots}/table-${width}.png`, animations: 'disabled' });
 }
 check(await page.locator('.hscl-table tbody th a.hs-alg-tile').count() === 48 && await page.locator('.hscl-table img.hscl-crest').count() > 0, 'Table rows are tiles with class crests');
 check(await page.evaluate(() => [...document.querySelectorAll('img')].every(img => !/\/v1\/tiles\//.test(img.src))), 'No faded game tile strips');
-const tile = await page.locator('.hscl-table a.hs-alg-tile').first().evaluate(a => { const s = getComputedStyle(a); const c = getComputedStyle(a.querySelector('.hs-alg-tile__cost')); return [Math.round(a.getBoundingClientRect().height), s.backgroundColor, c.color, a.hasAttribute('data-hs-lightbox')]; });
-check(tile[0] >= 30 && tile[0] <= 38 && tile[1] !== 'rgba(0, 0, 0, 0)' && tile[2] === 'rgb(255, 255, 255)' && tile[3], 'A tile is a compact dark deck-list row that opens the card: ' + tile.join(' '));
+const tile = await page.locator('.hscl-table a.hs-alg-tile').first().evaluate(a => { const s = getComputedStyle(a); const c = getComputedStyle(a.querySelector('.hs-alg-tile__cost')); return [Math.round(a.getBoundingClientRect().height), s.backgroundColor, c.color, a.hasAttribute('data-hs-lightbox'), new URL(a.href).pathname]; });
+check(tile[0] >= 30 && tile[0] <= 38 && tile[1] !== 'rgba(0, 0, 0, 0)' && tile[2] === 'rgb(255, 255, 255)' && !tile[3] && /^\/library\/[a-z0-9-]+\/$/.test(tile[4]), 'A tile is a compact dark deck-list row that leads to the card page: ' + tile.join(' '));
 await page.goto(`${base}/library/wild/?view=table&class=mage`);
 check(await page.locator('.hscl-table__class').count() === 0, 'With a class chosen the class column is gone');
 await page.setViewportSize({ width: 375, height: 800 });
 await page.goto(`${base}/library/wild/?view=table`);
 check(await overflow(page) <= 0 && await page.locator('.hscl-table tbody th').first().evaluate(th => getComputedStyle(th).position === 'sticky'), 'On a phone the table scrolls in its box with the card column held');
+check(await page.locator('.hscl-table-wrap').evaluate(el => el.getAttribute('tabindex') === '0'), 'On a phone the scrolling table box takes the keyboard focus');
 await page.locator('.hscl-table-wrap').evaluate(el => { el.scrollLeft = 200; });
 check(await page.locator('.hscl-table tbody th').first().evaluate(th => Math.round(th.getBoundingClientRect().left) === Math.round(th.closest('.hscl-table-wrap').getBoundingClientRect().left)), 'The card column stays in place while the statistics scroll');
 await page.locator('.hscl-table-wrap').evaluate(el => { el.scrollLeft = 0; });

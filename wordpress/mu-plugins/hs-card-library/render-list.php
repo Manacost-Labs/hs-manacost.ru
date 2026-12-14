@@ -255,7 +255,7 @@ final class HS_Card_Library_Render_List {
 					. ( 'played' === $sort ? '<span>Сыграна <b>' . esc_html( HS_Card_Library_Render::count( (int) $stats['played'] ) ) . '</b></span>' : '' );
 			}
 			// The picture opens full size in the site lightbox; the name leads to the card page.
-			$html .= '<li class="hscl-card"><a class="hscl-card__zoom" href="' . esc_url( HS_Card_Library_Art::full( $card ) ) . '" data-hs-lightbox data-caption="' . esc_attr( $card['name'] ) . '">'
+			$html .= '<li class="hscl-card"><a class="hscl-card__zoom" href="' . esc_url( HS_Card_Library_Art::full( $card ) ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $card['name'] ) . '">'
 				. HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, $index < HS_Card_Library_Render::EAGER, '', HS_Card_Library_Art::card( $card ) )
 				. '</a><a class="hscl-card__link" href="' . esc_url( $url ) . '"><span class="hscl-card__name">' . esc_html( $card['name'] ) . '</span></a>'
 				. ( '' === $meta ? '' : '<span class="hscl-card__stats">' . $meta . '</span>' ) . '</li>';
@@ -282,7 +282,7 @@ final class HS_Card_Library_Render_List {
 		$html .= '</tr></thead><tbody>';
 		foreach ( $cards as $index => $card ) {
 			$stats = $card['stats'] ?? null;
-			$art   = HS_Card_Library_Art::tile( (string) $card['id'] );
+			// The row leads to the card page (the grid and the card page open the picture full size).
 			$html .= '<tr><th scope="row">' . HS_Card_Tile::html(
 				(string) $card['id'],
 				(string) $card['name'],
@@ -290,9 +290,9 @@ final class HS_Card_Library_Render_List {
 				(string) ( $card['rarity'] ?? '' ),
 				1,
 				array(
-					'href'     => HS_Card_Library_Art::full( $card ),
-					'art'      => $art[0],
-					'fallback' => $art[1],
+					'href'     => home_url( HS_Card_Library_Page::card_path( $card ) ),
+					'lightbox' => false,
+					'art'      => HS_Card_Library_Art::tile( (string) $card['id'] )[0],
 					'eager'    => $index < HS_Card_Library_Render::EAGER,
 				)
 			) . '</th>' . ( $one_class ? '' : '<td class="hscl-table__class">' . self::crest( (string) $card['class'] ) . '</td>' );

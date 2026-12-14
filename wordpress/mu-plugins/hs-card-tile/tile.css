@@ -91,6 +91,12 @@
 	text-shadow: 0 1px 2px rgba(0, 0, 0, .85);
 }
 
+/* A three-digit cost (The Ceaseless Expanse: 100) fits the same box. */
+:is(#hs-card-tile, body) .hs-alg-tile__cost--wide {
+	font-size: 14px;
+	letter-spacing: -.5px;
+}
+
 /* Name over the art: one line, the left side kept dark for reading. */
 :is(#hs-card-tile, body) .hs-alg-tile__name {
 	position: relative;
