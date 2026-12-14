@@ -189,13 +189,18 @@ final class HS_Seo_Plans_20261214 {
 
 		$redirect_table = $wpdb->prefix . 'indexpilot_redirects';
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-off migration reading IndexPilot's custom redirects table.
-		$redirect_row = $wpdb->get_row(
-			$wpdb->prepare(
-				'SELECT id, source_url, target_url, enabled FROM `' . esc_sql( $redirect_table ) . '` WHERE id = %d',
-				self::ARCHETYPE_REDIRECT_ID
-			),
-			ARRAY_A
-		);
+		$has_redirects_table = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $redirect_table ) ) === $redirect_table;
+		$redirect_row        = null;
+		if ( $has_redirects_table ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-off migration reading IndexPilot's custom redirects table.
+			$redirect_row = $wpdb->get_row(
+				$wpdb->prepare(
+					'SELECT id, source, target, enabled FROM `' . esc_sql( $redirect_table ) . '` WHERE id = %d',
+					self::ARCHETYPE_REDIRECT_ID
+				),
+				ARRAY_A
+			);
+		}
 
 		$bg_meta_post  = get_post( self::BG_META_POST_ID );
 		$bg_meta_title = $bg_meta_post instanceof WP_Post ? (string) get_post_meta( self::BG_META_POST_ID, '_indexpilot_title', true ) : null;
@@ -213,10 +218,10 @@ final class HS_Seo_Plans_20261214 {
 			'statuses'      => $statuses,
 			'noindex'       => $noindex,
 			'redirect_1067' => is_array( $redirect_row ) ? array(
-				'id'         => (int) $redirect_row['id'],
-				'source_url' => (string) $redirect_row['source_url'],
-				'target_url' => (string) $redirect_row['target_url'],
-				'enabled'    => (int) $redirect_row['enabled'],
+				'id'      => (int) $redirect_row['id'],
+				'source'  => (string) $redirect_row['source'],
+				'target'  => (string) $redirect_row['target'],
+				'enabled' => (int) $redirect_row['enabled'],
 			) : null,
 			'bg_meta_title' => $bg_meta_title,
 			'contents'      => $contents,
@@ -239,7 +244,7 @@ final class HS_Seo_Plans_20261214 {
 		foreach ( array_keys( $target['noindex'] ) as $post_id ) {
 			$target['noindex'][ $post_id ] = '1';
 		}
-		if ( is_array( $target['redirect_1067'] ) && false !== strpos( (string) $target['redirect_1067']['source_url'], 'deck-archetype' ) ) {
+		if ( is_array( $target['redirect_1067'] ) && false !== strpos( (string) ( $target['redirect_1067']['source'] ?? '' ), 'deck-archetype' ) ) {
 			$target['redirect_1067']['enabled'] = 0;
 		}
 		if ( null !== $target['bg_meta_title'] ) {
@@ -372,8 +377,12 @@ final class HS_Seo_Plans_20261214 {
 				if ( false === $updated ) {
 					WP_CLI::error( 'Failed to update indexpilot_redirects row ' . self::ARCHETYPE_REDIRECT_ID );
 				}
-				delete_transient( 'indexpilot_active_redirects' );
-				wp_cache_delete( 'indexpilot_active_redirects', 'options' );
+				if ( class_exists( '\\IndexPilot\\Redirects\\WpStore' ) ) {
+					$store = new \IndexPilot\Redirects\WpStore( $wpdb );
+					$store->rebuild_index();
+				}
+				wp_cache_delete( 'indexpilot_redirect_index', 'options' );
+				wp_cache_delete( 'alloptions', 'options' );
 			}
 
 			if ( null !== $target['bg_meta_title'] && $current['bg_meta_title'] !== $target['bg_meta_title'] ) {
