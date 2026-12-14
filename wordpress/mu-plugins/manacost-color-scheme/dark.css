@@ -352,6 +352,30 @@ html[data-hs-theme="dark"] :is(.hs-cat, .hs-cat .hs-cat-tabs, .hs-cat-body .hs-c
 	background-color: var(--hs-dark-surface);
 }
 
+html[data-hs-theme="dark"] .hs-cat-body .hs-cat-bg-hub {
+	--hs-cat-bg-hub-navy: var(--hs-dark-navy);
+	--hs-cat-bg-hub-teal: var(--hs-dark-teal);
+	--hs-cat-bg-hub-gold: var(--hs-dark-gold);
+	--hs-cat-bg-hub-line: var(--hs-dark-line);
+	--hs-cat-bg-hub-hover: var(--hs-dark-line-strong);
+	--hs-cat-bg-hub-muted: var(--hs-dark-muted);
+}
+
+html[data-hs-theme="dark"] .hs-cat-body .hs-cat-bg-hub__tile {
+	background-color: var(--hs-dark-surface-2);
+	box-shadow: none;
+}
+
+/* Beats the generic dark rule for strong/b in main content: the numbers keep their accent. */
+html[data-hs-theme="dark"] .hs-cat-body .hs-cat-bg-hub .hs-cat-bg-hub__lead b {
+	color: var(--hs-cat-bg-hub-teal);
+}
+
+/* The season line is a <p>: keep it muted over the generic dark paragraph colour. */
+html[data-hs-theme="dark"] .hs-cat-body .hs-cat-bg-hub p.hs-cat-bg-hub__context {
+	color: var(--hs-cat-bg-hub-muted);
+}
+
 html[data-hs-theme="dark"] .hs-cat .hs-cat-tab {
 	color: var(--hs-dark-ink-2);
 }
