@@ -626,4 +626,10 @@ check( $closed === HS_Category_Archive_Seo::robots( $closed, $ctxp( 4340, 2 ) ) 
 unset( $GLOBALS['ip_index_paged'] );
 check( $index === HS_Category_Archive_Seo::robots( $index, $ctx( 4340 ) ), 'an open tag is left as it is' );
 
+// Hub header demotes Newspaper's <h1 class="td-logo"> so /volnyj/ and /viprazdel/ keep a single page <h1>.
+$td_header_html = '<div class="td-header-sp-logo"><h1 class="td-logo"><a class="td-main-logo" href="https://hs-manacost.ru/"><span class="td-visual-hidden">Манакост Hearthstone</span></a></h1></div><h1 class="hs-cat-head__title">Вольный формат</h1>';
+$demoted_header = HS_Category_Archive_Hubs::demote_header_logo( $td_header_html );
+check( str_contains( $demoted_header, '<div class="td-logo"><a class="td-main-logo" href="https://hs-manacost.ru/"><span class="td-visual-hidden">Манакост Hearthstone</span></a></div>' ), 'td-logo h1 demoted to div preserving link and accessible text' );
+check( 1 === preg_match_all( '/<h1\b/i', $demoted_header ) && str_contains( $demoted_header, '<h1 class="hs-cat-head__title">Вольный формат</h1>' ), 'hub page keeps exactly one <h1>' );
+
 echo "PASS\n";

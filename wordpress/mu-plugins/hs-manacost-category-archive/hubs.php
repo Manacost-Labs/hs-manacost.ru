@@ -304,6 +304,16 @@ final class HS_Category_Archive_Hubs {
 	}
 
 	/**
+	 * Demotes tagDiv's <h1 class="td-logo"> wrapper to <div class="td-logo"> on hub pages
+	 * so the hub heading remains the sole <h1> on /volnyj/ and /viprazdel/.
+	 *
+	 * @param string $html Rendered header markup.
+	 */
+	public static function demote_header_logo( string $html ): string {
+		return preg_replace( '~<h1 class="td-logo">((?:(?!<h1\b).)*?)</h1>~s', '<div class="td-logo">$1</div>', $html ) ?? $html;
+	}
+
+	/**
 	 * Use the hub template on hub pages.
 	 *
 	 * @param string $template Template chosen so far.
