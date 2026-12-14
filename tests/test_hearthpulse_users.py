@@ -1,0 +1,81 @@
+"""«Пользователи → HearthPulse»: read-only view of the HearthPulse user database for administrators."""
+import re
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PLUGIN = ROOT / "wordpress/mu-plugins/hs-hearthpulse-users"
+LOADER = ROOT / "wordpress/mu-plugins/hs-hearthpulse-users.php"
+
+
+def source(name: str) -> str:
+    return (PLUGIN / name).read_text(encoding="utf-8")
+
+
+class HearthPulseUsersTest(unittest.TestCase):
+    def test_logic_fixture(self):
+        result = subprocess.run(
+            ["php", "tests/fixtures/hs-hearthpulse-users.php"], cwd=ROOT,
+            capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.strip(), "PASS")
+
+    def test_loads_only_in_admin(self):
+        loader = LOADER.read_text(encoding="utf-8")
+        self.assertIn("if ( is_admin() ) {", loader)
+        self.assertLess(loader.index("if ( is_admin() ) {"), loader.index("/hs-hearthpulse-users/store.php'"))
+        self.assertNotIn("table.php", loader, "WP_List_Table loads only on the screen")
+        self.assertIn("require_once __DIR__ . '/table.php';", source("admin.php"))
+
+    def test_connection_is_read_only(self):
+        store = source("store.php")
+        self.assertIn("new SQLite3( $this->path, SQLITE3_OPEN_READONLY )", store)
+        self.assertIn("PRAGMA query_only = 1", store)
+        statements = re.findall(r"\b(INSERT|UPDATE|DELETE|REPLACE|DROP|ALTER|CREATE|ATTACH|VACUUM)\b", store)
+        self.assertEqual([], statements, "every query only reads")
+        self.assertEqual(store.count("->exec("), 1, "the only exec is PRAGMA query_only")
+
+    def test_secrets_are_never_selected(self):
+        for name in ("store.php", "admin.php", "table.php"):
+            text = source(name)
+            for column in ("password_hash", "token_hash", "boosty_json", "telegram_json", "patreon_json", "detail_json", "payload_json", "entitlements_json", "photo_url"):
+                self.assertNotIn(column, text, f"{name} mentions {column}")
+        self.assertNotIn("SELECT *", source("store.php"))
+        self.assertNotIn("u.*", source("store.php"))
+
+    def test_only_production_reads_the_real_file(self):
+        store = source("store.php")
+        self.assertIn("public const PRODUCTION_PATH = '/var/lib/manacost-ecosystem/users.sqlite';", store)
+        body = store[store.index("public static function configured_path()"):store.index("private function db()")]
+        self.assertIn("$default     = 'production' === $environment ? self::PRODUCTION_PATH : '';", body)
+        self.assertIn("'production' === $environment || 'local' === $environment", body)
+
+    def test_administrators_only(self):
+        admin = source("admin.php")
+        self.assertIn("public const ACCESS = 'manage_options';", admin)
+        self.assertIn("add_users_page( 'Пользователи HearthPulse', 'HearthPulse', self::ACCESS, self::PAGE", admin)
+        for method in ("function load()", "function render()"):
+            body = admin[admin.index(method):]
+            self.assertLess(body.index("current_user_can( self::ACCESS )"), body.index("}\n"), method)
+
+    def test_no_writes_or_scripts(self):
+        admin = source("admin.php")
+        self.assertNotIn("method=\"post\"", admin)
+        self.assertNotIn("wp_enqueue_script", admin)
+        self.assertNotIn("wp_localize_script", admin)
+        self.assertNotIn("error_log", admin + source("store.php"))
+        self.assertFalse(list(PLUGIN.glob("*.js")))
+
+    def test_styles_are_scoped(self):
+        css = re.sub(r"/\*.*?\*/", "", source("admin.css"), flags=re.S)
+        selectors = [s.strip() for block in re.findall(r"([^{}]+)\{", css) for s in block.split(",")]
+        for selector in selectors:
+            if selector.startswith("@media") or not selector:
+                continue
+            self.assertTrue(selector.startswith(".hs-hp-users"), selector)
+
+
+if __name__ == "__main__":
+    unittest.main()

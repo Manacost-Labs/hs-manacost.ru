@@ -1,0 +1,308 @@
+<?php
+/**
+ * Read-only access to the HearthPulse user database (SQLite, owned by HearthPulse).
+ *
+ * WordPress never writes here: the connection is opened read-only with query_only, and
+ * no query selects password or token hashes.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Queries behind «Пользователи → HearthPulse».
+ */
+final class HS_HearthPulse_Users_Store {
+
+	/** Production location, written by the HearthPulse service (see its DEPLOYMENT.md). */
+	public const PRODUCTION_PATH = '/var/lib/manacost-ecosystem/users.sqlite';
+
+	/** Rows per page. */
+	public const PER_PAGE = 50;
+
+	/** Login providers as HearthPulse stores them, with Russian labels. */
+	public const PROVIDERS = array(
+		'email'         => 'Почта',
+		'telegram'      => 'Telegram',
+		'telegram_oidc' => 'Telegram ID',
+		'google_oauth'  => 'Google',
+		'yandex_oauth'  => 'Яндекс',
+		'discord_oauth' => 'Discord',
+		'patreon_oauth' => 'Patreon',
+		'boosty-email'  => 'Почта Boosty',
+	);
+
+	/** Subscription source filters. */
+	public const SOURCES = array(
+		'boosty'   => 'Boosty',
+		'telegram' => 'Telegram',
+		'manual'   => 'Выдана вручную',
+	);
+
+	/**
+	 * Open connection, or null before the first query.
+	 *
+	 * @var SQLite3|null
+	 */
+	private ?SQLite3 $db = null;
+
+	/**
+	 * Absolute database path.
+	 *
+	 * @var string
+	 */
+	private string $path;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param string $path Absolute database path.
+	 */
+	public function __construct( string $path ) {
+		$this->path = $path;
+	}
+
+	/**
+	 * Database path for this site, or '' where the screen must stay empty.
+	 *
+	 * Only production reads the real file. Staging runs as the same system user and could open it,
+	 * but must not show production personal data; a disposable local stack passes a fixture through
+	 * the filter.
+	 */
+	public static function configured_path(): string {
+		$environment = function_exists( 'wp_get_environment_type' ) ? wp_get_environment_type() : 'production';
+		$default     = 'production' === $environment ? self::PRODUCTION_PATH : '';
+		$path        = 'production' === $environment || 'local' === $environment
+			? (string) apply_filters( 'hs_hearthpulse_users_db_path', $default )
+			: '';
+		return '' !== $path && str_starts_with( $path, '/' ) && ! str_contains( $path, "\0" ) ? $path : '';
+	}
+
+	/**
+	 * Read-only connection; Cyrillic-aware lower() for search.
+	 *
+	 * @throws RuntimeException When the file is missing or unreadable.
+	 */
+	private function db(): SQLite3 {
+		if ( null !== $this->db ) {
+			return $this->db;
+		}
+		if ( ! class_exists( 'SQLite3' ) ) {
+			throw new RuntimeException( 'В PHP нет модуля SQLite3.' );
+		}
+		if ( ! is_readable( $this->path ) ) {
+			throw new RuntimeException( 'Файл базы HearthPulse не найден или недоступен для чтения.' );
+		}
+		$db = new SQLite3( $this->path, SQLITE3_OPEN_READONLY );
+		$db->enableExceptions( true );
+		$db->busyTimeout( 1500 );
+		$db->exec( 'PRAGMA query_only = 1' );
+		$db->createFunction(
+			'hs_lower',
+			static fn( $value ): string => mb_strtolower( (string) $value, 'UTF-8' ),
+			1,
+			SQLITE3_DETERMINISTIC
+		);
+		$this->db = $db;
+		return $db;
+	}
+
+	/**
+	 * Run a prepared query and return every row.
+	 *
+	 * @param string                 $sql    SQL with ? placeholders.
+	 * @param array<int, int|string> $params Values in order.
+	 * @return list<array<string, mixed>>
+	 * @throws RuntimeException When SQLite refuses the query.
+	 */
+	private function all( string $sql, array $params = array() ): array {
+		$statement = $this->db()->prepare( $sql );
+		if ( false === $statement ) {
+			throw new RuntimeException( 'Не удалось подготовить запрос к базе HearthPulse.' );
+		}
+		foreach ( array_values( $params ) as $index => $value ) {
+			$statement->bindValue( $index + 1, $value, is_int( $value ) ? SQLITE3_INTEGER : SQLITE3_TEXT );
+		}
+		$result = $statement->execute();
+		if ( false === $result ) {
+			throw new RuntimeException( 'Не удалось прочитать базу HearthPulse.' );
+		}
+		$rows = array();
+		$row  = $result->fetchArray( SQLITE3_ASSOC );
+		while ( false !== $row ) {
+			$rows[] = $row;
+			$row    = $result->fetchArray( SQLITE3_ASSOC );
+		}
+		$result->finalize();
+		$statement->close();
+		return $rows;
+	}
+
+	/**
+	 * One number from a query.
+	 *
+	 * @param string                 $sql    SQL with ? placeholders.
+	 * @param array<int, int|string> $params Values in order.
+	 */
+	private function number( string $sql, array $params = array() ): int {
+		$rows = $this->all( $sql, $params );
+		return (int) ( $rows ? reset( $rows[0] ) : 0 );
+	}
+
+	/**
+	 * Totals for the summary line and the status views.
+	 *
+	 * @return array<string, int>
+	 */
+	public function summary(): array {
+		$week_ago  = gmdate( 'Y-m-d\TH:i:s.000\Z', time() - WEEK_IN_SECONDS );
+		$month_ago = ( time() - 30 * DAY_IN_SECONDS ) * 1000;
+		return array(
+			'total'      => $this->number( 'SELECT COUNT(*) FROM users' ),
+			'paid'       => $this->number( 'SELECT COUNT(*) FROM subscriptions WHERE has_access = 1' ),
+			'unpaid'     => $this->number( 'SELECT COUNT(*) FROM users u LEFT JOIN subscriptions s ON s.user_id = u.id WHERE COALESCE(s.has_access, 0) = 0' ),
+			'boosty'     => $this->number( "SELECT COUNT(*) FROM subscriptions WHERE has_access = 1 AND (',' || source || ',') LIKE '%,boosty,%'" ),
+			'telegram'   => $this->number( "SELECT COUNT(*) FROM subscriptions WHERE has_access = 1 AND (',' || source || ',') LIKE '%,telegram,%'" ),
+			'manual'     => $this->number( "SELECT COUNT(DISTINCT user_id) FROM manual_subscription_grants WHERE active = 1 AND COALESCE(revoked_at, '') = ''" ),
+			'admins'     => $this->number( "SELECT COUNT(*) FROM users WHERE role = 'admin'" ),
+			'new_week'   => $this->number( 'SELECT COUNT(*) FROM users WHERE created_at >= ?', array( $week_ago ) ),
+			'active'     => $this->number( 'SELECT COUNT(DISTINCT user_id) FROM sessions WHERE last_seen_at >= ?', array( $month_ago ) ),
+			'newsletter' => $this->number( 'SELECT COUNT(*) FROM users WHERE newsletter_opt_in = 1' ),
+		);
+	}
+
+	/**
+	 * Search over email, name, nickname, id, profile number and login usernames.
+	 *
+	 * @param string $search Trimmed query.
+	 * @return array{0: string, 1: array<int, int|string>} SQL condition and its values.
+	 */
+	private function search_condition( string $search ): array {
+		$handle = ltrim( $search, '@' );
+		$like   = '%' . addcslashes( mb_strtolower( $search, 'UTF-8' ), '\\%_' ) . '%';
+		$tag    = '%' . addcslashes( mb_strtolower( $handle, 'UTF-8' ), '\\%_' ) . '%';
+		$terms  = array(
+			"hs_lower(u.email) LIKE ? ESCAPE '\\'",
+			"hs_lower(u.name) LIKE ? ESCAPE '\\'",
+			"hs_lower(COALESCE(u.nickname, '')) LIKE ? ESCAPE '\\'",
+			'u.id = ?',
+			"EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id AND (hs_lower(COALESCE(i.username, '')) LIKE ? ESCAPE '\\' OR hs_lower(COALESCE(i.email, '')) LIKE ? ESCAPE '\\' OR i.provider_user_id = ?))",
+		);
+		$params = array( $like, $like, $like, $search, $tag, $like, $handle );
+		if ( ctype_digit( $search ) ) {
+			$terms[]  = 'u.public_numeric_id = ?';
+			$params[] = (int) $search;
+		}
+		return array( '(' . implode( ' OR ', $terms ) . ')', $params );
+	}
+
+	/**
+	 * WHERE conditions for the list filters.
+	 *
+	 * @param array<string, string|int> $filters Normalised filters.
+	 * @return array{0: list<string>, 1: array<int, int|string>} Conditions and their values in order.
+	 */
+	private function conditions( array $filters ): array {
+		$where  = array();
+		$params = array();
+		$search = (string) ( $filters['search'] ?? '' );
+		if ( '' !== $search ) {
+			list( $where[], $params ) = $this->search_condition( $search );
+		}
+		$views = array(
+			'paid'   => 'COALESCE(s.has_access, 0) = 1',
+			'unpaid' => 'COALESCE(s.has_access, 0) = 0',
+			'admins' => "u.role = 'admin'",
+		);
+		$view  = (string) ( $filters['view'] ?? '' );
+		if ( isset( $views[ $view ] ) ) {
+			$where[] = $views[ $view ];
+		}
+
+		$source = (string) ( $filters['source'] ?? '' );
+		if ( 'manual' === $source ) {
+			$where[] = "EXISTS (SELECT 1 FROM manual_subscription_grants g WHERE g.user_id = u.id AND g.active = 1 AND COALESCE(g.revoked_at, '') = '')";
+		} elseif ( isset( self::SOURCES[ $source ] ) ) {
+			$where[]  = "COALESCE(s.has_access, 0) = 1 AND (',' || COALESCE(s.source, '') || ',') LIKE ?";
+			$params[] = '%,' . $source . ',%';
+		}
+
+		$provider = (string) ( $filters['provider'] ?? '' );
+		if ( isset( self::PROVIDERS[ $provider ] ) ) {
+			$where[]  = 'EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id AND i.provider = ?)';
+			$params[] = $provider;
+		}
+
+		if ( '1' === (string) ( $filters['newsletter'] ?? '' ) ) {
+			$where[] = 'u.newsletter_opt_in = 1';
+		}
+
+		return array( $where, $params );
+	}
+
+	/**
+	 * One page of users.
+	 *
+	 * @param array<string, string|int> $filters Normalised filters: search, view, source, provider, newsletter, orderby, order, paged.
+	 * @return array{rows: list<array<string, mixed>>, total: int}
+	 */
+	public function users( array $filters ): array {
+		list( $where, $params ) = $this->conditions( $filters );
+		$where_sql              = $where ? 'WHERE ' . implode( ' AND ', $where ) : '';
+		$from                   = 'FROM users u LEFT JOIN subscriptions s ON s.user_id = u.id';
+		$total                  = $this->number( "SELECT COUNT(*) {$from} {$where_sql}", $params );
+
+		$direction = 'asc' === ( $filters['order'] ?? '' ) ? 'ASC' : 'DESC';
+		$orders    = array(
+			'created' => "u.created_at {$direction}",
+			'seen'    => "last_seen IS NULL, last_seen {$direction}, u.created_at DESC",
+			'name'    => "hs_lower(COALESCE(NULLIF(u.nickname, ''), u.name, u.email)) {$direction}",
+		);
+		$order_sql = $orders[ (string) ( $filters['orderby'] ?? '' ) ] ?? $orders['created'];
+		$page      = max( 1, (int) ( $filters['paged'] ?? 1 ) );
+
+		$rows = $this->all(
+			"SELECT u.id, u.email, u.name, u.nickname, u.role, u.country, u.created_at, u.public_numeric_id,
+				u.newsletter_opt_in, u.blocked_at, s.has_access, s.source, s.stale,
+				(SELECT group_concat(provider, ',') FROM (SELECT DISTINCT i.provider FROM identities i WHERE i.user_id = u.id)) AS providers,
+				(SELECT MAX(se.last_seen_at) FROM sessions se WHERE se.user_id = u.id) AS last_seen,
+				(SELECT COUNT(*) FROM manual_subscription_grants g WHERE g.user_id = u.id AND g.active = 1 AND COALESCE(g.revoked_at, '') = '') AS manual
+			{$from} {$where_sql} ORDER BY {$order_sql} LIMIT ? OFFSET ?",
+			array_merge( $params, array( self::PER_PAGE, ( $page - 1 ) * self::PER_PAGE ) )
+		);
+		return array(
+			'rows'  => $rows,
+			'total' => $total,
+		);
+	}
+
+	/**
+	 * Everything the detail view shows for one user, or null when the id is unknown.
+	 *
+	 * @param string $id HearthPulse user id.
+	 * @return array<string, mixed>|null
+	 */
+	public function user( string $id ): ?array {
+		$users = $this->all(
+			'SELECT id, email, name, nickname, role, country, newsletter_opt_in, created_at, updated_at, blocked_at,
+				public_numeric_id, nickname_changed_at, public_stats_visible, contact_vk_url, contact_telegram, contact_email
+			FROM users WHERE id = ?',
+			array( $id )
+		);
+		if ( ! $users ) {
+			return null;
+		}
+		$subscription = $this->all( 'SELECT has_access, source, message, checked_at, stale, updated_at FROM subscriptions WHERE user_id = ?', array( $id ) );
+		return array(
+			'user'         => $users[0],
+			'identities'   => $this->all( 'SELECT provider, username, email, verified_at, created_at FROM identities WHERE user_id = ? ORDER BY created_at', array( $id ) ),
+			'subscription' => $subscription[0] ?? null,
+			'grants'       => $this->all( 'SELECT active, granted_by, granted_at, revoked_at, expires_at, note FROM manual_subscription_grants WHERE user_id = ? ORDER BY granted_at DESC', array( $id ) ),
+			'sessions'     => $this->all( 'SELECT client, region, created_at, last_seen_at, expires_at FROM sessions WHERE user_id = ? ORDER BY COALESCE(last_seen_at, 0) DESC LIMIT 20', array( $id ) ),
+			// idx_subscription_checks_user_time keeps this cheap next to millions of rows.
+			'checks'       => $this->all( 'SELECT source, has_access, checked_at FROM subscription_checks WHERE user_id = ? ORDER BY checked_at DESC LIMIT 10', array( $id ) ),
+			'events'       => $this->all( 'SELECT event_type, COUNT(*) AS total, MAX(occurred_at) AS last FROM tracker_profile_events WHERE user_id = ? GROUP BY event_type ORDER BY total DESC', array( $id ) ),
+		);
+	}
+}
