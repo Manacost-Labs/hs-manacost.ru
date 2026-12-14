@@ -178,7 +178,7 @@
 | **PR 1** | `Manacost-Labs/seo` | `fix/seo-recovery-og-schema-pagination-20261214` (`fb31a45`) | https://github.com/Manacost-Labs/seo/pull/2 | `MetaResolver` (OG/Twitter parity + `indexpilot_own_url`), `Trail` (устранение self-loop breadcrumb главной), `PageData` (`indexpilot_breadcrumbs`), `AioseoSettings` (`noindexPaginated`), PHPUnit тесты |
 | **PR 2** | `Manacost-Labs/hs-manacost.ru` | `fix/seo-recovery-routes-schema-20261214` | https://github.com/Manacost-Labs/hs-manacost.ru/pull/564 | `class-decks-routes.php`, `class-attachments.php`, `class-content-seo.php`, `hs-decks-manager.php`, `config/wordpress-contracts.json`, PHP/Python тесты |
 | **PR 3** | `Manacost-Labs/hs-manacost.ru` | `fix/nginx-s3-403-to-404-20261214` (`4f0acc86`) | https://github.com/Manacost-Labs/hs-manacost.ru/pull/563 | `00-object-storage-fallback.conf`, `media-negotiation/server.conf`, `check_media_negotiation.py` (S3 `403 → 404` + `no-store`) |
-| **PR 4** | `Manacost-Labs/hs-manacost.ru` | `feat/seo-recovery-migration-and-ci-20261214` | Открывается из worktree `hs-seo-recovery-20261214` | Обратимая WP-CLI миграция `ops/seo/seo-recovery-20261214.php`, тесты миграции, 118-URL регрессионный контур (`ops/seo/seo-regression-check.py`, `tests/seo-recovery/urls-manifest.json`, `tests/test_seo_regression_suite.py`), `Makefile`, `SEO_RECOVERY_REPORT.md` |
+| **PR 4** | `Manacost-Labs/hs-manacost.ru` | `feat/seo-recovery-migration-and-ci-20261214` | https://github.com/Manacost-Labs/hs-manacost.ru/pull/565 | Обратимая WP-CLI миграция `ops/seo/seo-recovery-20261214.php`, тесты миграции, 118-URL регрессионный контур (`ops/seo/seo-regression-check.py`, `tests/seo-recovery/urls-manifest.json`, `tests/test_seo_regression_suite.py`), `Makefile`, `SEO_RECOVERY_REPORT.md` |
 
 ---
 
