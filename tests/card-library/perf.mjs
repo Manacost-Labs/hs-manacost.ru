@@ -26,7 +26,7 @@ const settled = () => page.waitForFunction(() => !document.documentElement.hasAt
 await page.goto(`${base}/library/wild/?class=druid`);
 await page.waitForLoadState('load');
 await page.locator('select[name="type"]').selectOption({ index: 1 });
-await page.waitForURL(/class=druid&type=/);
+await page.waitForURL(url => /class=druid/.test(url) && /type=/.test(url));
 await settled();
 await page.waitForTimeout(500);
 
@@ -66,8 +66,8 @@ await page.evaluate(() => {
 		else if (window.hsclSwaps.length) window.hsclSwaps[window.hsclSwaps.length - 1][1] = performance.now();
 	}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-hscl-busy'] });
 });
-for (const [name, value] of [['class', 'mage'], ['class', 'priest'], ['class', 'mage']]) {
-	await page.locator(`select[name="${name}"]`).selectOption(value);
+for (const value of ['mage', 'priest', 'mage']) {
+	await page.locator(`.hscl-icons--class a[href*="class=${value}"]`).click();
 	await page.waitForURL(new RegExp(`class=${value}`));
 	await settled();
 }
@@ -93,7 +93,7 @@ check(Math.max(...report.frames.blocking) <= 10, 'No frame of a swap blocks for 
 // library's script, so the gate above cannot pass for want of data.
 await page.evaluate(() => { window.hsclFrames = []; });
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
-await page.locator('select[name="class"]').selectOption('hunter');
+await page.locator('.hscl-icons--class a[href*="class=hunter"]').click();
 await page.waitForURL(/class=hunter/);
 await settled();
 await page.waitForTimeout(300);

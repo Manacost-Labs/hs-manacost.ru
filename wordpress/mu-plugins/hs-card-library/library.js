@@ -24,7 +24,7 @@
 	var searchTimer = 0;
 	var selectTimer = 0;
 	var keyed = null;
-	var SOFT = '.hscl-modes a, .hscl-kinds a, .hscl-links a, .hscl-pages a, .hscl-view a, .hscl-summary a, .hscl-empty a';
+	var SOFT = '.hscl-modes a, .hscl-kinds a, .hscl-links a, .hscl-setpick a, .hscl-pages a, .hscl-view a, .hscl-summary a, .hscl-empty a';
 	var PREFETCH = '.hscl-modes a, .hscl-kinds a, .hscl-pages a[rel="next"]';
 
 	document.documentElement.classList.add('hscl-js');
@@ -537,6 +537,19 @@
 			}
 			place(bar, list.querySelector('a[aria-current]'));
 		});
+		scrollers();
+	}
+
+	// A table box takes the keyboard focus only while it scrolls (phones): on a desktop the table fits
+	// and a focus stop on it would lead nowhere.
+	function scrollers() {
+		root.querySelectorAll('.hscl-table-wrap').forEach(function (wrap) {
+			if (wrap.scrollWidth > wrap.clientWidth + 1) {
+				wrap.setAttribute('tabindex', '0');
+			} else {
+				wrap.removeAttribute('tabindex');
+			}
+		});
 	}
 
 	function place(bar, link) {
@@ -872,6 +885,27 @@
 		return url;
 	}
 
+	// A filter link changes fields the form keeps hidden: they follow it at once, so a field changed
+	// before the slow answer comes builds on the link chosen, not on the list still shown.
+	function follow(url) {
+		var target = form();
+		if (!target || new URL(target.action, location.href).pathname !== url.pathname) {
+			return;
+		}
+		target.querySelectorAll('input[type="hidden"]').forEach(function (input) {
+			input.remove();
+		});
+		url.searchParams.forEach(function (value, name) {
+			if (name !== 'page' && !target.querySelector('[name="' + CSS.escape(name) + '"]')) {
+				var input = document.createElement('input');
+				input.type = 'hidden';
+				input.name = name;
+				input.value = value;
+				target.appendChild(input);
+			}
+		});
+	}
+
 	// Compared with where the page is going, not with the address bar, which changes only after a swap.
 	function navigate(url, how) {
 		var key = strip(url.href);
@@ -977,9 +1011,27 @@
 				place(bar, link);
 			}
 		}
+		if (link.closest('.hscl-links, .hscl-setpick, .hscl-view')) {
+			follow(url);
+		}
 		// The row clicked is measured now, while the page is laid out, and kept in place after the swap.
 		var anchor = tab || link.closest('.hscl-links');
 		navigate(url, { push: true, anchor: anchor, anchorTop: anchor ? anchor.getBoundingClientRect().top : 0, toResults: !!link.closest('.hscl-pages') });
+	});
+
+	// The set list closes on a click elsewhere and on Escape (focus goes back to its field).
+	document.addEventListener('click', function (event) {
+		var open = root.querySelector('.hscl-setpick[open]');
+		if (open && !open.contains(event.target)) {
+			open.removeAttribute('open');
+		}
+	});
+	root.addEventListener('keydown', function (event) {
+		var open = event.key === 'Escape' && event.target.closest && event.target.closest('.hscl-setpick[open]');
+		if (open) {
+			open.removeAttribute('open');
+			open.querySelector('summary').focus();
+		}
 	});
 
 	var intent = 0;

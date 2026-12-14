@@ -612,10 +612,6 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 		transform: translateY(-2px) scale(1.03);
 	}
 
-	#hs-arena-legendaries .hs-alg-tile:hover {
-		transform: translateX(3px);
-	}
-
 	#hs-arena-legendaries .hs-alg-class:hover img {
 		transform: scale(1.08);
 	}
@@ -882,7 +878,6 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 
 	#hs-arena-legendaries .hs-alg-group__in:hover,
 	#hs-arena-legendaries .hs-alg-group__card:hover img,
-	#hs-arena-legendaries .hs-alg-tile:hover,
 	#hs-arena-legendaries .hs-alg-class:hover img,
 	#hs-arena-legendaries .hs-alg-class:active img,
 	#hs-arena-legendaries .hs-alg-preview img {

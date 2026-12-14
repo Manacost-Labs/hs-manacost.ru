@@ -1,5 +1,5 @@
-/* Shared by the Arena overview, legendary groups and the archetype pages. */
-:is(#hs-arena-legendaries, #mc-arena, #hs-archetypes) .hs-alg-group__panel {
+/* Shared by the Arena overview and legendary groups. */
+:is(#hs-arena-legendaries, #mc-arena) .hs-alg-group__panel {
 	container: arena-cards / inline-size;
 	align-self: stretch;
 	min-width: 0;
@@ -9,7 +9,7 @@
 	background: var(--alg-panel, transparent);
 }
 
-:is(#hs-arena-legendaries, #mc-arena, #hs-archetypes) .hs-alg-group__label {
+:is(#hs-arena-legendaries, #mc-arena) .hs-alg-group__label {
 	margin: 0 0 8px;
 	color: var(--alg-ink, var(--ink));
 	font-size: 15px;
@@ -18,146 +18,29 @@
 	text-align: center;
 }
 
-:is(#hs-arena-legendaries, #mc-arena, #hs-archetypes) .hs-alg-group__none {
+:is(#hs-arena-legendaries, #mc-arena) .hs-alg-group__none {
 	margin: 0;
 	color: var(--alg-muted, var(--ink));
 	font-size: 14px;
 	text-align: center;
 }
 
-:is(#hs-arena-legendaries, #mc-arena, #hs-archetypes) .hs-alg-tiles {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: 6px;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-:is(#hs-arena-legendaries, #mc-arena, #hs-archetypes) .hs-alg-tiles li {
-	list-style: none;
-	min-width: 0;
-	margin: 0;
-	padding: 0;
-}
-
-:is(#hs-arena-legendaries, #mc-arena, #hs-archetypes) .hs-alg-tiles li::before {
-	content: none;
-}
-
-/* A deck-list tile: cost gem, name over the card art fading in from the right. */
-:is(#hs-arena-legendaries, #mc-arena, #hs-archetypes) a.hs-alg-tile {
-	position: relative;
-	display: flex;
-	align-items: stretch;
-	height: 36px;
-	border: 1px solid rgba(0, 0, 0, .55);
-	border-radius: 4px;
-	background: #1c1f24;
-	color: #fff;
-	text-decoration: none;
-	overflow: hidden;
-	transition: border-color .15s ease, transform .18s var(--alg-ease, ease);
-}
-
-:is(#hs-arena-legendaries, #mc-arena, #hs-archetypes) a.hs-alg-tile:hover {
-	text-decoration: none;
-	border-color: var(--alg-accent, #9b630e);
-	color: #fff;
-}
-
-:is(#hs-arena-legendaries, #mc-arena, #hs-archetypes) .hs-alg-tile__cost {
-	position: relative;
-	z-index: 1;
-	display: grid;
-	flex: 0 0 32px;
-	place-items: center;
-	background: var(--alg-gem, #5d636b);
-	color: #fff;
-	font-size: 17px;
-	font-weight: 800;
-	text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
-}
-
-:is(#hs-arena-legendaries, #mc-arena, #hs-archetypes) .hs-alg-tile--common {
-	--alg-gem: #5d636b;
-}
-
-:is(#hs-arena-legendaries, #mc-arena, #hs-archetypes) .hs-alg-tile--free {
-	--alg-gem: #5d636b;
-}
-
-:is(#hs-arena-legendaries, #mc-arena, #hs-archetypes) .hs-alg-tile--rare {
-	--alg-gem: #1f5fa8;
-}
-
-:is(#hs-arena-legendaries, #mc-arena, #hs-archetypes) .hs-alg-tile--epic {
-	--alg-gem: #7536a8;
-}
-
-:is(#hs-arena-legendaries, #mc-arena, #hs-archetypes) .hs-alg-tile--legendary {
-	--alg-gem: #b35c00;
-}
-
-:is(#hs-arena-legendaries, #mc-arena, #hs-archetypes) .hs-alg-tile__name {
-	position: relative;
-	z-index: 1;
-	flex: 1 1 auto;
-	align-self: center;
-	min-width: 0;
-	padding: 0 8px;
-	overflow: hidden;
-	font-size: 14px;
-	font-weight: 700;
-	line-height: 1.2;
-	white-space: nowrap;
-	text-overflow: ellipsis;
-	text-shadow: 0 0 3px #000, 0 1px 2px #000;
-}
-
-:is(#hs-arena-legendaries, #mc-arena, #hs-archetypes) .hs-alg-tile__count {
-	white-space: nowrap;
-	position: relative;
-	z-index: 1;
-	align-self: center;
-	margin-right: 8px;
-	color: #f3c96b;
-	font-size: 14px;
-	font-weight: 800;
-	text-shadow: 0 0 3px #000, 0 1px 2px #000;
-}
-
-:is(#hs-arena-legendaries, #mc-arena, #hs-archetypes) .hs-alg-tile__art {
-	position: absolute;
-	top: 0;
-	right: 0;
-	width: auto;
-	max-width: none;
-	height: 100%;
-	/* The tile shape is fixed, whatever arrives: the strip never moves when its art loads. */
-	aspect-ratio: 256 / 59;
-	object-fit: cover;
-	pointer-events: none;
-	/* Tiles start with a white strip (up to a third of the width): fade in after it. */
-	-webkit-mask-image: linear-gradient(90deg, transparent 36%, #000 64%);
-	mask-image: linear-gradient(90deg, transparent 36%, #000 64%);
-	transition: opacity .35s ease;
-}
+/* The card tiles themselves come from the shared hs-card-tile style. */
 
 @media (max-width: 479px) {
-	:is(#hs-arena-legendaries, #mc-arena, #hs-archetypes) .hs-alg-group__panel {
+	:is(#hs-arena-legendaries, #mc-arena) .hs-alg-group__panel {
 		padding: 8px;
 	}
 }
 
 @container arena-cards (max-width: 225px) {
 	/* Narrow tiles keep the whole name on up to two lines instead of cutting it. */
-	:is(#hs-arena-legendaries, #mc-arena, #hs-archetypes) a.hs-alg-tile {
+	:is(#hs-arena-legendaries, #mc-arena) a.hs-alg-tile {
 		height: auto;
 		min-height: 36px;
 	}
 
-	:is(#hs-arena-legendaries, #mc-arena, #hs-archetypes) .hs-alg-tile__name {
+	:is(#hs-arena-legendaries, #mc-arena) .hs-alg-tile__name {
 		display: -webkit-box;
 		margin-block: 3px;
 		padding: 0 6px;
