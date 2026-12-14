@@ -130,8 +130,8 @@ final class HS_Arena_Card_Tiers_Blocks {
 		} elseif ( HS_Arena_Card_Tiers_Render::default_order( $key ) === $order ) {
 			unset( $query['order'] );
 		}
-		$url = HS_Arena_Card_Tiers_Page::path( $page ) . ( array() === $query ? '' : '?' . http_build_query( $query, '', '&amp;', PHP_QUERY_RFC3986 ) );
-		return '<a href="' . $url . '" rel="nofollow" data-sort="' . esc_attr( $key ) . '">' . esc_html( $label ) . '</a>';
+		$url = HS_Arena_Card_Tiers_Page::path( $page ) . ( array() === $query ? '' : '?' . http_build_query( $query, '', '&', PHP_QUERY_RFC3986 ) );
+		return '<a href="' . esc_url( $url ) . '" rel="nofollow" data-sort="' . esc_attr( $key ) . '">' . esc_html( $label ) . '</a>';
 	}
 
 	/**
@@ -147,7 +147,7 @@ final class HS_Arena_Card_Tiers_Blocks {
 		$id    = (string) $card['id'];
 		$name  = '' !== (string) $card['name'] ? (string) $card['name'] : $id;
 		$few   = HS_Arena_Card_Tiers_Data::few( $card );
-		$crest = 'all' === $page ? HS_Arena_Card_Tiers_Render::crest( $card['class'], 20, $eager ) : '';
+		$crest = self::crests( $card, $page, $eager );
 		$note  = self::note( $card, $page, $few );
 		return '<tr data-t="' . esc_attr( $card['tier'] ) . '" data-r="' . esc_attr( $card['rarity'] ) . '" data-c="' . esc_attr( null === $card['cost'] ? '' : (string) $card['cost'] ) . '" data-y="' . esc_attr( $card['type'] ) . '" data-k="' . ( 'neutral' === $card['class'] ? 'n' : 'c' ) . '"'
 			. ( $few ? ' class="is-few"' : '' ) . ( $shown ? '' : ' hidden' ) . '>'
@@ -158,6 +158,26 @@ final class HS_Arena_Card_Tiers_Blocks {
 			. '<span>' . esc_html( $name ) . ( '' === $note ? '' : '<i class="screen-reader-text">' . esc_html( $note ) . '</i>' ) . '</span>'
 			. '<img src="' . esc_url( HS_Arena_Card_Tiers_Render::TILE . rawurlencode( $id ) . '.webp' ) . '" alt="" width="256" height="59"' . ( $eager ? ' data-no-lazy="1"' : ' loading="lazy"' ) . '>'
 			. '</a>' . ( '' === $crest ? '' : '</span>' ) . '</th>' . self::cells( $card ) . '</tr>';
+	}
+
+	/**
+	 * Crests before the card: its class (or the neutral crest) on the overview, and every class of a
+	 * multi-class card on any page.
+	 *
+	 * @param array<string, mixed> $card  Card.
+	 * @param string               $page  'all' or a class slug.
+	 * @param bool                 $eager Whether its art loads at once.
+	 */
+	public static function crests( array $card, string $page, bool $eager ): string {
+		$keys = count( $card['classes'] ) > 1 || 'all' === $page ? $card['classes'] : array();
+		if ( 'all' === $page && 'neutral' === $card['class'] ) {
+			$keys = array( 'neutral' );
+		}
+		$crests = '';
+		foreach ( $keys as $key ) {
+			$crests .= HS_Arena_Card_Tiers_Render::crest( $key, 20, $eager );
+		}
+		return $crests;
 	}
 
 	/**
@@ -183,11 +203,12 @@ final class HS_Arena_Card_Tiers_Blocks {
 	 * @param bool                 $few  Whether the card has few plays.
 	 */
 	public static function note( array $card, string $page, bool $few ): string {
-		$note = '';
+		$note  = '';
+		$names = array_map( static fn( string $key ): string => HS_Arena_Card_Tiers_Data::CLASSES[ $key ], $card['classes'] );
 		if ( 'neutral' === $card['class'] ) {
 			$note = 'neutral' === $page ? '' : ', нейтральная';
-		} elseif ( 'all' === $page ) {
-			$note = ', ' . HS_Arena_Card_Tiers_Data::CLASSES[ $card['class'] ];
+		} elseif ( count( $names ) > 1 || ( 'all' === $page && array() !== $names ) ) {
+			$note = ', ' . implode( ' и ', $names );
 		}
 		return $note . ( $few ? ', мало данных' : '' );
 	}
@@ -210,7 +231,7 @@ final class HS_Arena_Card_Tiers_Blocks {
 	public static function overview( array $cards ): string {
 		$items = '';
 		foreach ( array_keys( HS_Arena_Card_Tiers_Data::CLASSES ) as $key ) {
-			$own = array_values( array_filter( $cards, static fn( array $card ): bool => $card['class'] === $key && ! HS_Arena_Card_Tiers_Data::few( $card ) ) );
+			$own = array_values( array_filter( $cards, static fn( array $card ): bool => ( 'neutral' === $key ? 'neutral' === $card['class'] : in_array( $key, $card['classes'], true ) ) && ! HS_Arena_Card_Tiers_Data::few( $card ) ) );
 			if ( array() === $own ) {
 				continue;
 			}

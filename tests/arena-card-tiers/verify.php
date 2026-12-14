@@ -32,7 +32,18 @@ $priority = has_filter( 'pre_handle_404', array( HS_Arena_Card_Tiers_Page::class
 if ( 20 !== $priority ) {
 	$fail( 'pre_handle_404 runs at priority 20, after Newspaper' );
 }
-update_option( HS_Arena_Card_Tiers_Page::DISABLE_OPTION, 1 );
+global $wpdb;
+$queries = $wpdb->num_queries;
+HS_Arena_Card_Tiers_Page::disabled();
+HS_Arena_Card_Tiers_Sync::schedule();
+if ( $queries !== $wpdb->num_queries ) {
+	$fail( 'Reading the switch and booking the job cost no query' );
+}
+update_option( HS_Arena_Card_Tiers_Page::DISABLE_OPTION, 1, false );
+wp_cache_delete( 'alloptions', 'options' );
+if ( ! isset( wp_load_alloptions()[ HS_Arena_Card_Tiers_Page::DISABLE_OPTION ] ) || ! HS_Arena_Card_Tiers_Page::disabled() ) {
+	$fail( 'The switch is kept autoloaded, even when written without autoload' );
+}
 HS_Arena_Card_Tiers_Sync::schedule();
 if ( false !== wp_next_scheduled( HS_Arena_Card_Tiers_Sync::HOOK ) ) {
 	$fail( 'Disabling the page unschedules the job' );

@@ -1,4 +1,6 @@
 """Arena card tier list: view reading, hourly job, markup, routing, SEO, scoped styles and the filter script."""
+import importlib.util
+import json
 import re
 import subprocess
 import unittest
@@ -19,6 +21,40 @@ class ArenaCardTiersTest(unittest.TestCase):
         self.assertEqual(result.stdout.strip(), "PASS")
         self.assertNotIn("Warning", result.stderr)
         self.assertNotIn("Deprecated", result.stderr)
+
+    def test_multi_class_map(self):
+        slugs = {"death-knight", "demon-hunter", "druid", "hunter", "mage", "paladin", "priest", "rogue", "shaman", "warlock", "warrior"}
+        mapping = json.loads((PLUGIN / "multi-class.json").read_text(encoding="utf-8"))
+        self.assertGreater(len(mapping), 100)
+        for card, classes in mapping.items():
+            self.assertRegex(card, r"^[A-Za-z0-9_]{1,64}$")
+            self.assertGreater(len(classes), 1, card)
+            self.assertEqual(classes, sorted(set(classes)), card)
+            self.assertLessEqual(set(classes), slugs, card)
+        view = json.loads((ROOT / "tests/fixtures/arena-card-tiers/view.json").read_text(encoding="utf-8"))
+        classless = [row["id"] for row in view["view"]["cards"] if row.get("cardClass") is None]
+        self.assertTrue(classless)
+        # Every card without a class in the fixture is mapped; an unmapped one is left off the class
+        # and neutral pages (checked in tests/fixtures/arena-card-tiers.php).
+        self.assertEqual([card for card in classless if card not in mapping], [])
+        for card in ("END_029", "END_025", "END_016", "END_004"):
+            self.assertIn(card, mapping)
+
+    def test_multi_class_generator(self):
+        path = ROOT / "ops/arena-card-tiers/multi-class-map.py"
+        spec = importlib.util.spec_from_file_location("multi_class_map", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        found = module.build([
+            {"id": "END_029", "classes": ["SHAMAN", "PRIEST"]},
+            {"id": "ONE_1", "classes": ["MAGE"]},
+            {"id": "NONE_1"},
+            {"id": "ODD_1", "classes": ["MAGE", "WHIZBANG"]},
+            {"id": "DK_DH", "classes": ["DEMONHUNTER", "DEATHKNIGHT"]},
+        ])
+        self.assertEqual(found, {"DK_DH": ["death-knight", "demon-hunter"], "END_029": ["priest", "shaman"]})
+        text = module.render(found)
+        self.assertEqual(json.loads(text), found)
 
     def test_css_is_scoped(self):
         css = (PLUGIN / "card-tiers.css").read_text(encoding="utf-8")

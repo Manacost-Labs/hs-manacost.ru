@@ -47,6 +47,8 @@ function wp_using_ext_object_cache() { return false; }
 function wp_next_scheduled($hook) { return $GLOBALS['scheduled'][$hook] ?? false; }
 function wp_schedule_event($time, $recurrence, $hook) { $GLOBALS['scheduled'][$hook] = $time; $GLOBALS['recurrence'][$hook] = $recurrence; return true; }
 function wp_clear_scheduled_hook($hook) { unset($GLOBALS['scheduled'][$hook]); return 1; }
+function wp_load_alloptions() { $GLOBALS['alloptions_reads'] = ($GLOBALS['alloptions_reads'] ?? 0) + 1; return array_filter($GLOBALS['options'] ?? [], static fn($key): bool => false !== ($GLOBALS['autoload'][$key] ?? null), ARRAY_FILTER_USE_KEY); }
+function wp_set_option_autoload($key, $autoload) { $GLOBALS['autoload'][$key] = (bool) $autoload; return true; }
 function wp_schedule_single_event($time, $hook) { $GLOBALS['scheduled'][$hook] = $time; return true; }
 function add_filter($hook, $callback, ...$rest) { $GLOBALS['hooks'][$hook][] = $callback; $GLOBALS['priorities'][$hook][] = $rest[0] ?? 10; return true; }
 function apply_filters($hook, $value, ...$args) { return $value; }
@@ -116,7 +118,24 @@ sort($sorted);
 check($order === $sorted, 'Best tier first');
 $by = array_column($cards, null, 'id');
 $classless = array_column(array_filter($view['view']['cards'], static fn(array $row): bool => null === $row['cardClass']), 'id');
-check(count($classless) === 6 && array_values(array_unique(array_map(static fn(string $id): string => $by[$id]['class'], $classless))) === ['neutral'], 'Cards without a class count as neutral');
+$multi = HS_Arena_Card_Tiers_Data::multi_class();
+check(count($classless) === 6 && array() === array_filter($classless, static fn(string $id): bool => !isset($multi[$id]) && '' !== $by[$id]['class']), 'Every card without a class is either mapped to its classes or left without one');
+check(array() === array_filter($classless, static fn(string $id): bool => 'neutral' === $by[$id]['class']), 'A card without a class is never neutral');
+check($by['END_022']['classes'] === ['mage', 'warrior'] && $by['END_022']['class'] === 'mage', 'A dual-class card without a class in the view takes both classes from the map');
+check($by['DEEP_031']['classes'] === ['mage', 'warlock'], 'A dual-class card the view gives one class takes both from the map');
+check($by[$view['view']['cards'][0]['id']]['classes'] !== [] || 'neutral' === $by[$view['view']['cards'][0]['id']]['class'], 'Single-class cards keep their class');
+check(array() === array_filter($cards, static fn(array $card): bool => 'neutral' === $card['class'] && $card['classes'] !== []), 'Neutral cards have no class list');
+check($read['unknown'] === 0, 'No unknown cards in the fixture view');
+$stray = $view;
+$stray['view']['cards'][] = ['id' => 'END_999', 'name' => 'Новая', 'cardClass' => null] + $view['view']['cards'][0];
+$stray['view']['cards'][count($stray['view']['cards']) - 1]['id'] = 'END_999';
+$stray['view']['cards'][count($stray['view']['cards']) - 1]['cardClass'] = null;
+$strayread = HS_Arena_Card_Tiers_Data::normalize($stray);
+$straycard = array_values(array_filter($strayread['cards'], static fn(array $card): bool => 'END_999' === $card['id']))[0];
+check($strayread['unknown'] === 1 && '' === $straycard['class'] && [] === $straycard['classes'], 'An unmapped card without a class is counted and has no class');
+foreach (array_keys(HS_Arena_Card_Tiers_Data::CLASSES) as $key) {
+    check(!in_array('END_999', array_column(HS_Arena_Card_Tiers_Data::for_page($strayread['cards'], $key), 'id'), true), 'Unknown card stays off ' . $key);
+}
 $first = $cards[0];
 check(is_float($first['wr']) && is_float($first['pick']) && is_int($first['games']) && in_array($first['type'], array_keys(HS_Arena_Card_Tiers_Data::TYPES), true), 'Figures are numbers: ' . json_encode($first, JSON_UNESCAPED_UNICODE));
 check(HS_Arena_Card_Tiers_Data::normalize(['view' => ['type' => 'arena_legendary_groups', 'cards' => []]]) === null && HS_Arena_Card_Tiers_Data::normalize('x') === null, 'Another view or junk is refused');
@@ -133,16 +152,19 @@ $odd['view']['cards'][]  = $odd['view']['cards'][4];
 $oddcards = HS_Arena_Card_Tiers_Data::normalize($odd)['cards'];
 check(count($oddcards) === 261, 'Out-of-range win rate, unsafe id, unknown tier and a duplicate are dropped: ' . count($oddcards));
 $named = array_values(array_filter($oddcards, static fn(array $card): bool => $card['id'] === $view['view']['cards'][3]['id']))[0];
-check($named['name'] === 'Имя' && $named['pick'] === 9.5 && $named['class'] === 'neutral', 'Markup dropped, decimal comma read, unknown class is neutral');
+check($named['name'] === 'Имя' && $named['pick'] === 9.5 && $named['class'] === '' && $named['classes'] === [], 'Markup dropped, decimal comma read, unknown class is not neutral');
 
 // ---------- Page selections ----------
 $all = HS_Arena_Card_Tiers_Data::for_page($cards, 'all');
 check(array() !== $all && array() === array_filter($all, static fn(array $card): bool => !in_array($card['tier'], ['S', 'A'], true) || HS_Arena_Card_Tiers_Data::few($card)), 'Overview: tiers S and A with enough plays');
 $mage = HS_Arena_Card_Tiers_Data::for_page($cards, 'mage');
-$scope = array_values(array_unique(array_column($mage, 'class')));
-sort($scope);
-check(count($mage) === 18 + 66 && $scope === ['mage', 'neutral'], 'Class page: class and neutral cards');
-check(count(HS_Arena_Card_Tiers_Data::for_page($cards, 'neutral')) === 66, 'Neutral page: neutral cards only');
+$neutral = HS_Arena_Card_Tiers_Data::for_page($cards, 'neutral');
+check(count($neutral) === 60 && array_unique(array_column($neutral, 'class')) === ['neutral'] && array() === array_intersect($classless, array_column($neutral, 'id')), 'Neutral page: explicitly neutral cards only, no dual-class ones');
+check(array() === array_filter($mage, static fn(array $card): bool => 'neutral' !== $card['class'] && !in_array('mage', $card['classes'], true)), 'Class page: only cards the class can be offered');
+$mageids = array_column($mage, 'id');
+check(in_array('END_022', $mageids, true) && in_array('DEEP_031', $mageids, true) && in_array('DEEP_004', $mageids, true) && !in_array('END_028', $mageids, true), 'Class page: dual-class cards of the class included, others not');
+check(in_array('END_022', array_column(HS_Arena_Card_Tiers_Data::for_page($cards, 'warrior'), 'id'), true), 'A dual-class card is on both of its class pages');
+check(count($mage) === count(array_filter($cards, static fn(array $card): bool => 'neutral' === $card['class'] || in_array('mage', $card['classes'], true))), 'Class page count');
 $floors = HS_Arena_Card_Tiers_Data::tier_floors($cards);
 check(array_keys($floors) === ['S', 'A', 'B', 'C', 'D', 'E', 'F'] && $floors['S'] > $floors['A'], 'Tier floors follow the tiers');
 
@@ -150,7 +172,7 @@ check(array_keys($floors) === ['S', 'A', 'B', 'C', 'D', 'E', 'F'] && $floors['S'
 reset_state();
 $GLOBALS['api'] = $ok($view);
 $stats = HS_Arena_Card_Tiers_Sync::run();
-check($stats === ['cards' => 264, 'changed' => true, 'error' => '', 'skipped' => ''], 'First reading stores the cards: ' . json_encode($stats));
+check($stats === ['cards' => 264, 'unknown' => 0, 'changed' => true, 'error' => '', 'skipped' => ''], 'First reading stores the cards: ' . json_encode($stats));
 check($GLOBALS['calls'] === [['/demo/view/hsreplay_arena_cards_advanced', [], 300]], 'One read of the view, kept only briefly');
 check($GLOBALS['autoload'][HS_Arena_Card_Tiers_Sync::OPTION] === false, 'Stored outside autoload');
 $dropped = $GLOBALS['purged'][0] ?? [];
@@ -190,7 +212,7 @@ $GLOBALS['options'][HS_Arena_Card_Tiers_Sync::OPTION]['cards'][] = 'junk';
 HS_Arena_Card_Tiers_Sync::forget();
 $damaged = HS_Arena_Card_Tiers_Sync::stored()['cards'];
 $last = end($damaged);
-check(count($damaged) === 265 && $last['id'] === 'OK_1' && $last['class'] === 'neutral' && null === $last['wr'] && null === $last['cost'], 'Damaged stored cards are cleaned or skipped');
+check(count($damaged) === 265 && $last['id'] === 'OK_1' && $last['class'] === '' && $last['classes'] === [] && null === $last['wr'] && null === $last['cost'], 'Damaged stored cards are cleaned or skipped');
 $GLOBALS['options'][HS_Arena_Card_Tiers_Sync::OPTION]['cards'] = $cards;
 HS_Arena_Card_Tiers_Sync::forget();
 
@@ -222,6 +244,17 @@ check(HS_Arena_Card_Tiers_Page::request(['pagename' => 'x']) === ['pagename' => 
 HS_Arena_Card_Tiers_Sync::schedule();
 check(!isset($GLOBALS['scheduled'][HS_Arena_Card_Tiers_Sync::HOOK]) && HS_Arena_Card_Tiers_Sync::run()['skipped'] === 'disabled', 'Disabled: job unscheduled and idle');
 unset($GLOBALS['options'][HS_Arena_Card_Tiers_Page::DISABLE_OPTION]);
+// The switch: read from autoloaded options only, kept autoloaded, and it drops the booked job.
+$GLOBALS['options'][HS_Arena_Card_Tiers_Page::DISABLE_OPTION] = 1;
+$GLOBALS['autoload'][HS_Arena_Card_Tiers_Page::DISABLE_OPTION] = false;
+check(!HS_Arena_Card_Tiers_Page::disabled(), 'A switch stored outside autoload is not read (no query on every request)');
+$GLOBALS['scheduled'][HS_Arena_Card_Tiers_Sync::HOOK] = time();
+HS_Arena_Card_Tiers_Page::switched();
+check(HS_Arena_Card_Tiers_Page::disabled() && true === $GLOBALS['autoload'][HS_Arena_Card_Tiers_Page::DISABLE_OPTION] && !isset($GLOBALS['scheduled'][HS_Arena_Card_Tiers_Sync::HOOK]), 'Switching keeps the option autoloaded and drops the job');
+check(in_array([HS_Arena_Card_Tiers_Page::class, 'switched'], $GLOBALS['hooks']['update_option_' . HS_Arena_Card_Tiers_Page::DISABLE_OPTION] ?? [], true), 'Switch hooks registered');
+unset($GLOBALS['options'][HS_Arena_Card_Tiers_Page::DISABLE_OPTION], $GLOBALS['autoload'][HS_Arena_Card_Tiers_Page::DISABLE_OPTION]);
+HS_Arena_Card_Tiers_Page::switched();
+check(!HS_Arena_Card_Tiers_Page::disabled(), 'Deleting the switch turns the pages on');
 
 // ---------- Markup ----------
 $GLOBALS['categories'] = ['arena-hearthstone' => new WP_Term('Арена', 'arena-hearthstone')];
@@ -247,7 +280,13 @@ check($state === ['q' => 'Ё', 'tier' => '', 'rarity' => 'epic', 'cost' => '7', 
 check(HS_Arena_Card_Tiers_Render::state(['cards' => 'class'], 'all')['cards'] === '', 'Card scope only on class pages');
 $html = HS_Arena_Card_Tiers_Render::page('mage', $stored, HS_Arena_Card_Tiers_Render::state(['rarity' => 'common', 'cards' => 'class'], 'mage'));
 $shown = preg_match_all('/<tr data-t="[A-F]" data-r="common" data-c="[0-9]*" data-y="[a-z]*" data-k="c"[^>]*?(?<! hidden)>/', $html);
-check(substr_count($html, '<tr data-t=') === 84 && $shown === substr_count($html, '<tr ') - substr_count($html, ' hidden><td') && str_contains($html, 'Показано: <b>' . $shown . '</b> из 84'), 'Filtered rows are hidden on the server: ' . $shown);
+check(substr_count($html, '<tr data-t=') === count($mage) && $shown === substr_count($html, '<tr ') - substr_count($html, ' hidden><td') && str_contains($html, 'Показано: <b>' . $shown . '</b> из ' . count($mage)), 'Filtered rows are hidden on the server: ' . $shown);
+$plain = HS_Arena_Card_Tiers_Render::page('mage', $stored, HS_Arena_Card_Tiers_Render::state([], 'mage'));
+preg_match('#<tr [^>]*>(?:(?!</tr>).)*?/END_022\.png"(?:(?!</tr>).)*</tr>#s', $plain, $dual);
+check(isset($dual[0]) && str_contains($dual[0], 'data-k="c"') && substr_count($dual[0], 'class="hs-ctl-crest"') === 2 && str_contains($dual[0], ', Маг и Воин'), 'Dual-class row: class card with both crests and both class names');
+check(!str_contains(HS_Arena_Card_Tiers_Render::page('neutral', $stored, HS_Arena_Card_Tiers_Render::state([], 'neutral')), '/END_022.png'), 'Dual-class card not on the neutral page');
+$classonly = HS_Arena_Card_Tiers_Render::page('mage', $stored, HS_Arena_Card_Tiers_Render::state(['cards' => 'class'], 'mage'));
+check(1 === preg_match('#<tr [^>]*data-k="c"(?! [^>]*hidden)[^>]*>(?:(?!</tr>).)*?/END_022\.png#s', $classonly), 'The class-card filter keeps dual-class cards');
 check(str_contains($html, '<span>Тир-лист карт Мага на Арене</span></h1>') && str_contains($html, '<span aria-current="page">Маг</span>'), 'Class heading and crumbs');
 check(str_contains($html, 'name="cards" value="class" checked=\'checked\''), 'Scope control reflects the state');
 $sortedPick = HS_Arena_Card_Tiers_Render::sorted($mage, 'pick', 'desc');

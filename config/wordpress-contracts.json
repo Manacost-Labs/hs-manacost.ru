@@ -2694,14 +2694,14 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-arena-card-tiers/sync.php",
-        "line": 119
+        "line": 126
       },
       {
         "name": "hs_arena_card_tiers_disabled",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-arena-card-tiers/page.php",
-        "line": 72
+        "line": 83
       },
       {
         "name": "hs_arena_class_tiers",

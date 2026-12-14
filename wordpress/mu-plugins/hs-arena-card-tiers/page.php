@@ -62,14 +62,29 @@ final class HS_Arena_Card_Tiers_Page {
 		add_filter( 'rocket_performance_hints_buffer', array( self::class, 'drop_rocket_preloads' ), 18 );
 		add_action( 'wp_head', array( self::class, 'head' ), 2 );
 		foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $prefix ) {
-			add_action( $prefix . self::DISABLE_OPTION, array( self::class, 'purge' ) );
+			add_action( $prefix . self::DISABLE_OPTION, array( self::class, 'switched' ) );
 		}
 		HS_Arena_Card_Tiers_Seo::register();
 	}
 
 	/** Whether the pages and their import are switched off without a deploy. */
 	public static function disabled(): bool {
-		return (bool) get_option( self::DISABLE_OPTION );
+		// Autoloaded options only: the switch is read on every request (job scheduling, site menu,
+		// Arena hub) and must cost no query; switched() keeps it autoloaded.
+		$options = wp_load_alloptions();
+		return ! empty( $options[ self::DISABLE_OPTION ] );
+	}
+
+	/**
+	 * The switch changed: keep it autoloaded, drop the booked job (the next request books it again
+	 * when the pages are on) and the cached pages.
+	 */
+	public static function switched(): void {
+		if ( false !== get_option( self::DISABLE_OPTION ) ) {
+			wp_set_option_autoload( self::DISABLE_OPTION, true );
+		}
+		wp_clear_scheduled_hook( HS_Arena_Card_Tiers_Sync::HOOK );
+		self::purge();
 	}
 
 	/**

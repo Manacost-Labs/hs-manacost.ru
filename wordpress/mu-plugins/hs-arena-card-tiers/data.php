@@ -80,7 +80,7 @@ final class HS_Arena_Card_Tiers_Data {
 	 * Cards of the view, or null when it is not the expected view.
 	 *
 	 * @param mixed $payload Decoded Data API response.
-	 * @return array{cards: list<array<string, mixed>>, fetched_at: int, days: int}|null
+	 * @return array{cards: list<array<string, mixed>>, fetched_at: int, days: int, unknown: int}|null
 	 */
 	public static function normalize( $payload ): ?array {
 		$view = is_array( $payload ) && is_array( $payload['view'] ?? null ) ? $payload['view'] : array();
@@ -99,11 +99,13 @@ final class HS_Arena_Card_Tiers_Data {
 		}
 		$cards = array_values( $cards );
 		self::sort( $cards );
+		$unknown = count( array_filter( $cards, static fn( array $card ): bool => '' === $card['class'] ) );
 		$fetched = is_string( $payload['fetched_at'] ?? null ) ? strtotime( $payload['fetched_at'] ) : false;
 		return array(
 			'cards'      => $cards,
 			'fetched_at' => false === $fetched ? 0 : $fetched,
 			'days'       => self::days( $view ),
+			'unknown'    => $unknown,
 		);
 	}
 
@@ -118,13 +120,14 @@ final class HS_Arena_Card_Tiers_Data {
 			return null;
 		}
 		return array(
-			'id'     => (string) $card['id'],
-			'name'   => self::text( $card['name'] ?? '' ),
-			'class'  => self::known( $card['class'] ?? '', self::CLASSES ) ?? 'neutral',
-			'cost'   => self::whole( $card['cost'] ?? null, 99 ),
-			'type'   => self::known( $card['type'] ?? '', self::TYPES ) ?? '',
-			'rarity' => self::known( $card['rarity'] ?? '', self::RARITIES ) ?? '',
-			'tier'   => (string) $card['tier'],
+			'id'      => (string) $card['id'],
+			'name'    => self::text( $card['name'] ?? '' ),
+			'cost'    => self::whole( $card['cost'] ?? null, 99 ),
+			'type'    => self::known( $card['type'] ?? '', self::TYPES ) ?? '',
+			'rarity'  => self::known( $card['rarity'] ?? '', self::RARITIES ) ?? '',
+			'class'   => self::known( $card['class'] ?? '', self::CLASSES ) ?? '',
+			'classes' => self::class_list( $card['classes'] ?? array( $card['class'] ?? '' ) ),
+			'tier'    => (string) $card['tier'],
 		) + self::figures( $card );
 	}
 
@@ -170,7 +173,7 @@ final class HS_Arena_Card_Tiers_Data {
 		if ( 'neutral' === $page ) {
 			return array_values( array_filter( $cards, static fn( array $card ): bool => 'neutral' === $card['class'] ) );
 		}
-		return array_values( array_filter( $cards, static fn( array $card ): bool => in_array( $card['class'], array( $page, 'neutral' ), true ) ) );
+		return array_values( array_filter( $cards, static fn( array $card ): bool => 'neutral' === $card['class'] || in_array( $page, $card['classes'], true ) ) );
 	}
 
 	/**
@@ -243,7 +246,7 @@ final class HS_Arena_Card_Tiers_Data {
 		if ( null === $wr ) {
 			return null;
 		}
-		return array( 'id' => (string) $id ) + self::row_card( $row ) + array( 'tier' => $tier )
+		return array( 'id' => (string) $id ) + self::row_card( $row ) + self::classes_of( (string) $id, $row['cardClass'] ?? null ) + array( 'tier' => $tier )
 			+ self::figures( array( 'wr' => $wr ) + self::row_figures( $row ) );
 	}
 
@@ -251,12 +254,11 @@ final class HS_Arena_Card_Tiers_Data {
 	 * Name, class, cost, type and rarity of a view row.
 	 *
 	 * @param array<string, mixed> $row View row.
-	 * @return array{name: string, class: string, cost: int|null, type: string, rarity: string}
+	 * @return array{name: string, cost: int|null, type: string, rarity: string}
 	 */
 	private static function row_card( array $row ): array {
 		return array(
 			'name'   => self::text( $row['name'] ?? '' ),
-			'class'  => self::class_key( $row['cardClass'] ?? '' ),
 			'cost'   => self::whole( $row['cost'] ?? null, 99 ),
 			'type'   => self::known( self::lower( $row['type'] ?? null ), self::TYPES ) ?? '',
 			'rarity' => self::known( self::lower( $row['rarity'] ?? null ), self::RARITIES ) ?? '',
@@ -343,7 +345,7 @@ final class HS_Arena_Card_Tiers_Data {
 	}
 
 	/**
-	 * DEATHKNIGHT → death-knight; neutral, missing and unknown classes → neutral.
+	 * DEATHKNIGHT → death-knight, NEUTRAL → neutral; a missing or unknown class → ''.
 	 *
 	 * @param mixed $value Card class from the view.
 	 */
@@ -354,7 +356,65 @@ final class HS_Arena_Card_Tiers_Data {
 				return $key;
 			}
 		}
-		return 'neutral';
+		return 'neutral' === $name ? 'neutral' : '';
+	}
+
+	/**
+	 * Class and class list of a card. A card of several classes (the view gives none for most of
+	 * them) takes its classes from multi-class.json; only an explicit NEUTRAL is neutral; a card
+	 * without a known class gets '' and no class list, so it stays off the class and neutral pages.
+	 *
+	 * @param string $id    Card id.
+	 * @param mixed  $value Card class from the view.
+	 * @return array{class: string, classes: list<string>}
+	 */
+	private static function classes_of( string $id, $value ): array {
+		$classes = self::multi_class()[ $id ] ?? null;
+		if ( null !== $classes ) {
+			return array(
+				'class'   => $classes[0],
+				'classes' => $classes,
+			);
+		}
+		$class = self::class_key( $value );
+		return array(
+			'class'   => $class,
+			'classes' => '' === $class || 'neutral' === $class ? array() : array( $class ),
+		);
+	}
+
+	/**
+	 * Class slugs of a stored card, known ones only.
+	 *
+	 * @param mixed $value Stored list.
+	 * @return list<string>
+	 */
+	private static function class_list( $value ): array {
+		if ( ! is_array( $value ) ) {
+			return array();
+		}
+		return array_values( array_unique( array_filter( $value, static fn( $key ): bool => is_string( $key ) && isset( self::GENITIVE[ $key ] ) ) ) );
+	}
+
+	/**
+	 * Multi-class cards: card id → class slugs (ops/arena-card-tiers/multi-class-map.py).
+	 *
+	 * @return array<string, list<string>>
+	 */
+	public static function multi_class(): array {
+		static $map = null;
+		if ( null === $map ) {
+			$raw  = is_readable( __DIR__ . '/multi-class.json' ) ? file_get_contents( __DIR__ . '/multi-class.json' ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local plugin file.
+			$data = false === $raw ? null : json_decode( $raw, true );
+			$map  = array();
+			foreach ( is_array( $data ) ? $data : array() as $id => $classes ) {
+				$list = self::class_list( $classes );
+				if ( is_string( $id ) && count( $list ) > 1 ) {
+					$map[ $id ] = $list;
+				}
+			}
+		}
+		return $map;
 	}
 
 	/**

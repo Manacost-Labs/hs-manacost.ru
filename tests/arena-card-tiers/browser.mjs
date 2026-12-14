@@ -27,7 +27,9 @@ const stubArt = async context => {
 
 check(fixture.stats.cards === 264 && fixture.stats.changed === true && fixture.stats.error === '', 'Hourly job stored the cards through the real client');
 check(JSON.stringify(fixture.requests) === JSON.stringify(['https://api.kolodahearthstone.com/demo/view/hsreplay_arena_cards_advanced']), 'One request, to the view only');
-check(fixture.counts.mage === 84 && fixture.counts.neutral === 66 && fixture.counts.all > 0, 'Card counts of the pages');
+check(fixture.stats.unknown === 0, 'Every card of the view has a known class');
+check(fixture.counts.mage === 80 && fixture.counts.neutral === 60 && fixture.counts.warrior === 80 && fixture.counts.all > 0, 'Card counts of the pages: class, its dual-class and neutral cards');
+const MAGE = fixture.counts.mage;
 
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
@@ -76,7 +78,9 @@ await page.waitForURL(`${base}${path}mage/`);
 await enhanced();
 check((await page.locator('h1').textContent()).trim() === 'Тир-лист карт Мага на Арене', 'Class page heading');
 check((await page.title()).startsWith('Тир-лист карт Мага на Арене'), 'Class page title');
-check(await rows.count() === 84 && (await count()).trim() === 'Показано: 84 из 84', 'Class and neutral cards of the class');
+check(await rows.count() === MAGE && (await count()).trim() === `Показано: ${MAGE} из ${MAGE}`, 'Class and neutral cards of the class');
+const dual = page.locator('[data-rows] tr', { has: page.locator('a[href$="/END_022.png"]') });
+check(await dual.count() === 1 && await dual.locator('.hs-ctl-crest').count() === 2 && await dual.getAttribute('data-k') === 'c', 'Dual-class card: on its class page with both crests, as a class card');
 check(await page.locator('.hs-ctl-switch a[aria-current="page"]').getAttribute('href') === `${path}mage/`, 'Switcher marks the class');
 check(await page.locator('.hs-ctl-band__crumbs [aria-current="page"]').textContent() === 'Маг', 'Crumbs end with the class');
 writeFileSync(`${out}/mage.html`, await page.content());
@@ -87,7 +91,7 @@ await page.locator('select[name="rarity"]').selectOption('epic');
 await page.waitForFunction(() => new URL(location.href).searchParams.get('rarity') === 'epic');
 const epic = await rows.evaluateAll(items => items.map(item => item.dataset.r));
 check(epic.length > 0 && epic.every(rarity => rarity === 'epic'), 'Rarity filter keeps epic cards only');
-check((await count()).includes(`Показано: ${epic.length} из 84`), 'Count follows the filter');
+check((await count()).includes(`Показано: ${epic.length} из ${MAGE}`), 'Count follows the filter');
 await page.locator('select[name="rarity"]').selectOption('');
 await page.locator('fieldset[data-field="cost"] label', { hasText: '7+' }).click();
 const costs = await rows.evaluateAll(items => items.map(item => Number(item.dataset.c)));
@@ -95,7 +99,7 @@ check(costs.length > 0 && costs.every(cost => cost >= 7), 'Mana 7+ keeps the exp
 await page.locator('fieldset[data-field="cost"] label', { hasText: 'Все' }).click();
 await page.locator('fieldset[data-field="cards"] label', { hasText: 'Классовые' }).click();
 const kinds = await rows.evaluateAll(items => items.map(item => item.dataset.k));
-check(kinds.length === 18 && kinds.every(kind => kind === 'c'), 'Class cards only');
+check(kinds.length === MAGE - fixture.counts.neutral && kinds.every(kind => kind === 'c'), 'Class cards only');
 await page.locator('fieldset[data-field="cards"] label', { hasText: 'Все' }).click();
 await page.locator('fieldset[data-field="tier"] label', { hasText: 'B' }).click();
 check(await rows.evaluateAll(items => items.length > 0 && items.every(item => item.dataset.t === 'B')), 'Tier filter');
@@ -110,7 +114,7 @@ await page.locator('input[name="q"]').fill('нет такой карты');
 await page.waitForFunction(() => !document.querySelector('[data-empty]').hidden);
 check(await rows.count() === 0 && await page.locator('[data-empty]').isVisible(), 'Empty result says so, with a reset link');
 await page.locator('[data-empty] [data-reset]').click();
-check(await rows.count() === 84 && new URL(page.url()).search === '', 'Reset clears filters and the address');
+check(await rows.count() === MAGE && new URL(page.url()).search === '', 'Reset clears filters and the address');
 
 // ---------- Sorting ----------
 await page.locator('thead [data-sort="pick"]').click();
@@ -223,7 +227,7 @@ const plain = await browser.newContext({ viewport: { width: 1440, height: 1000 }
 await stubArt(plain);
 const plainPage = await plain.newPage();
 await plainPage.goto(`${base}${path}mage/`);
-check(await plainPage.locator('.hs-ctl-apply').isVisible() && await plainPage.locator('[data-rows] tr').count() === 84, 'Without JavaScript: the whole table and a submit button');
+check(await plainPage.locator('.hs-ctl-apply').isVisible() && await plainPage.locator('[data-rows] tr').count() === MAGE, 'Without JavaScript: the whole table and a submit button');
 await plainPage.locator('fieldset[data-field="tier"] label', { hasText: 'A' }).click();
 await plainPage.locator('.hs-ctl-apply').click();
 await plainPage.waitForURL(/tier=A/);

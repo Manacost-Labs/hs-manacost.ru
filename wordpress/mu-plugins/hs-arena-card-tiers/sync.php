@@ -25,7 +25,7 @@ final class HS_Arena_Card_Tiers_Sync {
 	/**
 	 * Stored list of this request: class pages read it several times (page, SEO, schema).
 	 *
-	 * @var array{cards: list<array<string, mixed>>, fetched_at: int, days: int, checked: int, error: string}|null
+	 * @var array{cards: list<array<string, mixed>>, fetched_at: int, days: int, unknown: int, checked: int, error: string}|null
 	 */
 	private static $memo = null;
 
@@ -57,7 +57,7 @@ final class HS_Arena_Card_Tiers_Sync {
 	/**
 	 * Stored list, best tier first.
 	 *
-	 * @return array{cards: list<array<string, mixed>>, fetched_at: int, days: int, checked: int, error: string}
+	 * @return array{cards: list<array<string, mixed>>, fetched_at: int, days: int, unknown: int, checked: int, error: string}
 	 */
 	public static function stored(): array {
 		if ( null !== self::$memo ) {
@@ -69,6 +69,7 @@ final class HS_Arena_Card_Tiers_Sync {
 			'cards'      => array_values( array_filter( array_map( array( HS_Arena_Card_Tiers_Data::class, 'stored' ), is_array( $stored['cards'] ?? null ) ? $stored['cards'] : array() ) ) ),
 			'fetched_at' => (int) ( $stored['fetched_at'] ?? 0 ),
 			'days'       => max( 0, min( 99, (int) ( $stored['days'] ?? 0 ) ) ),
+			'unknown'    => max( 0, (int) ( $stored['unknown'] ?? 0 ) ),
 			'checked'    => (int) ( $stored['checked'] ?? 0 ),
 			'error'      => (string) ( $stored['error'] ?? '' ),
 		);
@@ -83,11 +84,15 @@ final class HS_Arena_Card_Tiers_Sync {
 	/**
 	 * One pass: read the view, store it and drop cached pages when it changed.
 	 *
-	 * @return array{cards: int, changed: bool, error: string, skipped: string}
+	 * `unknown` counts the cards whose class is not known (no class in the view and none in
+	 * multi-class.json): they stay off the class and neutral pages until the map is rebuilt.
+	 *
+	 * @return array{cards: int, unknown: int, changed: bool, error: string, skipped: string}
 	 */
 	public static function run(): array {
 		$stats = array(
 			'cards'   => 0,
+			'unknown' => 0,
 			'changed' => false,
 			'error'   => '',
 			'skipped' => '',
@@ -113,9 +118,11 @@ final class HS_Arena_Card_Tiers_Sync {
 				$stored['cards']      = $fresh['cards'];
 				$stored['fetched_at'] = $fresh['fetched_at'];
 				$stored['days']       = $fresh['days'];
+				$stored['unknown']    = $fresh['unknown'];
 				$stored['error']      = '';
 			}
-			$stats['cards'] = count( $stored['cards'] );
+			$stats['cards']   = count( $stored['cards'] );
+			$stats['unknown'] = $stored['unknown'];
 			update_option( self::OPTION, $stored, false );
 			self::forget();
 			if ( $stats['changed'] ) {
@@ -132,7 +139,7 @@ final class HS_Arena_Card_Tiers_Sync {
 	 * Read and check the view.
 	 *
 	 * @param int $current Collection time of the stored list.
-	 * @return array{cards: list<array<string, mixed>>, fetched_at: int, days: int}|string Cards, or a short error code.
+	 * @return array{cards: list<array<string, mixed>>, fetched_at: int, days: int, unknown: int}|string Cards, or a short error code.
 	 */
 	private static function fetch( int $current ) {
 		if ( ! class_exists( 'Manacost_Koloda_API' ) ) {
