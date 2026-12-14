@@ -22,12 +22,17 @@ function is_category($slug = '') { if ($slug) return $slug === ($GLOBALS['catego
 function is_tag() { return $GLOBALS['is_tag'] ?? false; }
 function is_admin() { return false; }
 function get_post( $id ) { return $GLOBALS['posts'][ $id ] ?? null; }
-function get_term_by( $field, $value, $tax ) { $t = $GLOBALS['TT'][ $tax ][ (int) $value ] ?? null; return 'term_taxonomy_id' === $field && $t ? $GLOBALS['T'][ $t ] ?? $GLOBALS['tags'][ $t ] ?? false : false; }
+function get_term_by( $field, $value, $tax ) { if ( 'slug' === $field && 'vip' === $value ) { return $GLOBALS['T'][2006]; } $t = $GLOBALS['TT'][ $tax ][ (int) $value ] ?? null; return 'term_taxonomy_id' === $field && $t ? $GLOBALS['T'][ $t ] ?? $GLOBALS['tags'][ $t ] ?? false : false; }
 // Records the arguments of counter queries and the vars a sort sets on the main query.
 class WP_Query {
 	public static $calls = array();
 	public $posts = array(); public $found_posts = 7; public $max_num_pages = 1; public $vars = array(); public $flags = array();
-	public function __construct( $args = null, $flags = array() ) { if ( is_array( $args ) ) { self::$calls[] = $args; } $this->flags = $flags; }
+	public function __construct( $args = null, $flags = array() ) { if ( is_array( $args ) ) { self::$calls[] = $args;
+		if ( isset( $args['paged'] ) && $args['paged'] <= 3 ) {
+			$this->max_num_pages = 3;
+			$this->posts = array( $GLOBALS['p2'] );
+		} } $this->flags = $flags; }
+	public function set_404() { $this->flags['404'] = true; }
 	public function is_main_query() { return $this->flags['main'] ?? false; }
 	public function is_category() { return $this->flags['category'] ?? false; }
 	public function is_tag() { return $this->flags['tag'] ?? false; }
@@ -36,7 +41,23 @@ class WP_Query {
 }
 function term_description( $id ) { return $GLOBALS['term_desc'][ $id ] ?? ''; }
 function plugin_dir_url( $file ) { return 'https://example.test/p/'; }
-function is_page( $slugs = '' ) { return false; }
+function is_page( $slugs = '' ) { return in_array( $GLOBALS['hub']->post_name ?? '', (array) $slugs, true ); }
+function get_queried_object() { return $GLOBALS['hub'] ?? null; }
+function get_query_var( $key ) { return 'paged' === $key ? $GLOBALS['hub_number'] : ''; }
+function is_preview() { return false; }
+function wp_robots_noindex( $robots ) { return ! empty( $GLOBALS['private_site'] ) ? array( 'noindex' => true, 'nofollow' => true ) : $robots; }
+function sanitize_text_field( $text ) { return trim( $text ); }
+function status_header( $code ) { $GLOBALS['status'] = $code; }
+function nocache_headers() { $GLOBALS['nocache'] = true; }
+function add_query_arg( $key, $value, $url ) { return "$url?$key=$value"; }
+function get_pagenum_link( $n ) { return '/viprazdel/' . ( $n > 1 ? "page/$n/" : '' ); }
+function paginate_links( $args ) {
+	$links = array();
+	for ( $n = 1; $n <= $args['total']; ++$n ) {
+		if ( $n !== $args['current'] ) { $links[] = '<a href="' . get_pagenum_link( $n ) . '">' . $n . '</a>'; }
+	}
+	return $links;
+}
 function is_feed() { return false; }
 function get_transient( $k ) { return $GLOBALS['transients'][ $k ] ?? false; }
 function set_transient( $k, $v, $ttl ) { $GLOBALS['transients'][ $k ] = $v; return true; }
@@ -47,7 +68,7 @@ class WP_Term {
 	public function __construct( $id, $name, $slug, $parent = 0, $count = 0 ) { $this->term_id = $id; $this->name = $name; $this->slug = $slug; $this->parent = $parent; $this->count = $count; }
 }
 class WP_Post {
-	public $ID; public $post_title; public $post_excerpt = ''; public $post_content = ''; public $post_type = 'post'; public $post_status = 'publish';
+	public $post_parent = 0; public $post_name = ''; public $post_password = ''; public $ID; public $post_title; public $post_excerpt = ''; public $post_content = ''; public $post_type = 'post'; public $post_status = 'publish';
 	public function __construct( $id, $title ) { $this->ID = $id; $this->post_title = $title; }
 }
 $T = array(
@@ -631,5 +652,53 @@ $td_header_html = '<div class="td-header-sp-logo"><h1 class="td-logo"><a class="
 $demoted_header = HS_Category_Archive_Hubs::demote_header_logo( $td_header_html );
 check( str_contains( $demoted_header, '<div class="td-logo"><a class="td-main-logo" href="https://hs-manacost.ru/"><span class="td-visual-hidden">Манакост Hearthstone</span></a></div>' ), 'td-logo h1 demoted to div preserving link and accessible text' );
 check( 1 === preg_match_all( '/<h1\b/i', $demoted_header ) && str_contains( $demoted_header, '<h1 class="hs-cat-head__title">Вольный формат</h1>' ), 'hub page keeps exactly one <h1>' );
+
+// Run the actual hub query boundary and metadata hooks for each request.
+$hub = new WP_Post( 987, 'VIP-раздел' );
+$hub->post_type = 'page';
+$hub->post_name = 'viprazdel';
+$is_category = false;
+$transients['hs_cat_hub_viprazdel'] = array( '' => 3 );
+$run_vip = static function ( $number, $args = array(), $host = 'hs-manacost.ru' ) {
+	global $wp_query, $hub_number, $meta_filters;
+	$wp_query = new WP_Query();
+	$hub_number = $number;
+	$meta_filters = array();
+	$_SERVER['HTTP_HOST'] = $host;
+	$_SERVER['REQUEST_URI'] = get_pagenum_link( $number ) . ( $args ? '?' . http_build_query( $args ) : '' );
+	$_GET = $args;
+	HS_Category_Archive_Hubs::prepare();
+	return HS_Category_Archive_Hubs::page();
+};
+$run_vip( 4 );
+check( ! empty( $wp_query->flags['404'] ) && 404 === $status && $nocache && ! $meta_filters, 'past last VIP page is an uncached 404 without pagination metadata' );
+$vip = $run_vip( 2 );
+check( ! HS_Category_Archive_Hubs::is_variant(), 'a real VIP page is not a filter' );
+check( 2 === $vip['paged'] && '/viprazdel/page/3/' === $vip['next_url'] && str_contains( HS_Category_Archive_View::listing( $vip ), 'href="/viprazdel/"' ), 'VIP 2 links to root and page 3' );
+check( 'https://hs-manacost.ru/viprazdel/page/2/' === $meta_filters['indexpilot_canonical']( '' ), 'VIP page canonical' );
+check( 'https://hs-manacost.ru/viprazdel/page/2/' === $meta_filters['get_canonical_url']( '', $hub ) && 'other' === $meta_filters['get_canonical_url']( 'other', $p2 ), 'core canonical scoped to VIP page' );
+check( str_contains( $meta_filters['indexpilot_title']( '' ), 'страница 2' ), 'numbered VIP title' );
+check( array( 'index', 'follow' ) === array_slice( $meta_filters['indexpilot_robots']( $closed ), 0, 2 ), 'public VIP pagination index follow' );
+$last = $run_vip( 3 );
+check( '' === $last['next_url'] && ! str_contains( HS_Category_Archive_View::listing( $last ), '/page/4/' ), 'no link beyond last VIP page' );
+foreach ( array( array( 'f' => 'meta' ), array( 'sort' => 'popular' ) ) as $args ) {
+	$run_vip( 2, $args );
+	check( ! empty( HS_Category_Archive::robots( array() )['noindex'] ) && ! isset( $meta_filters['indexpilot_canonical'] ), 'filtered VIP stays noindex without a paginated canonical' );
+	check( in_array( 'noindex', $meta_filters['indexpilot_robots']( $index ), true ), 'IndexPilot also closes VIP filters' );
+}
+foreach ( array( 'hs-manacost.com', 'test.hs-manacost.ru' ) as $host ) {
+	$run_vip( 2, array(), $host );
+	check( ! isset( $meta_filters['indexpilot_robots'] ) || $closed === $meta_filters['indexpilot_robots']( $closed ), 'never lift host noindex' );
+	check( 'https://hs-manacost.ru/viprazdel/page/2/' === $meta_filters['indexpilot_canonical']( '' ), 'only .ru canonical' );
+}
+$private_site = true;
+$run_vip( 2 );
+check( ! isset( $meta_filters['indexpilot_robots'] ), 'respect site-wide noindex even on the production hostname' );
+$private_site = false;
+$run_vip( 1 );
+check( ! $meta_filters && ! HS_Category_Archive_Hubs::is_variant(), 'VIP landing keeps editorial metadata' );
+$hub->post_name = 'volnyj';
+$hub_number = 2;
+check( HS_Category_Archive_Hubs::is_variant(), 'Volnyj deeper pages stay noindex' );
 
 echo "PASS\n";
