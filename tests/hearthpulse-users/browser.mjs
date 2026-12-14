@@ -1,5 +1,7 @@
 // «Пользователи → HearthPulse» in a real browser: list, search, filters, sorting, pagination, detail,
-// keyboard, phone widths, no secrets in the page and the editor refusal. Fixture: tests/hearthpulse-users/fixture-db.php.
+// keyboard, phone widths, no secrets in the page, granting and revoking full access (bulk and from the
+// card), and the editor refusal. Fixture: tests/hearthpulse-users/fixture-db.php; the database state
+// after this run is checked by tests/hearthpulse-users/verify-db.php.
 import { chromium } from 'playwright';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -26,6 +28,14 @@ async function login(context, user, pass) {
   openPages.push(page);
   return page;
 }
+const isoDay = days => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+const ruDay = day => day.split('-').reverse().join('.');
+const notice = page => page.locator('.hs-hp-users .notice').first().textContent().then(text => text.trim());
+// Submit a form and wait for the page after its redirect.
+const submit = async (page, name) => {
+  await Promise.all([page.waitForEvent('framenavigated', frame => frame === page.mainFrame()), page.getByRole('button', { name, exact: true }).click()]);
+  await page.waitForLoadState();
+};
 const noPageScroll = page => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const rowTitles = page => page.locator('#the-list .row-title').allTextContents();
 const noSecrets = async (page, where) => {
@@ -97,7 +107,7 @@ try {
   await Promise.all([page.waitForURL(/hp_user=anna_1f2e/), page.keyboard.press('Enter')]);
   check((await page.locator('.hs-hp-users h1').textContent()).trim() === 'АннаНик', 'Detail heading');
   const headings = await page.locator('.hs-hp-users h2').allTextContents();
-  check(JSON.stringify(headings) === JSON.stringify(['Аккаунт', 'Контакты в профиле', 'Подписка', 'Способы входа', 'Подписка, выданная вручную', 'Сессии', 'Последние проверки подписки', 'Активность в трекере']), 'Detail sections');
+  check(JSON.stringify(headings) === JSON.stringify(['Аккаунт', 'Контакты в профиле', 'Подписка', 'Полный доступ', 'Способы входа', 'Подписка, выданная вручную', 'Сессии', 'Последние проверки подписки', 'Активность в трекере']), 'Detail sections');
   const detail = await page.locator('.hs-hp-users').textContent();
   check(detail.includes('Chrome · Windows') && detail.includes('anna_tg') && detail.includes('match_finished') && detail.includes('Подписка активна'), 'Detail content');
   await noSecrets(page, 'Detail');
@@ -122,6 +132,64 @@ try {
       await page.screenshot({ path: `${shots}/list-390.png` });
     }
   }
+  // ---------- Full access: bulk grant with a confirmation ----------
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(screen);
+  check(await page.locator('#the-list input[name="users[]"]').count() === 50, 'Every row has a checkbox');
+  await page.getByLabel('Выбрать Читатель 1', { exact: true }).check();
+  await page.getByLabel('Выбрать Читатель 2', { exact: true }).check();
+  await page.locator('#bulk-action-selector-top').selectOption('hp-grant');
+  await Promise.all([page.waitForURL(/action=hp-grant/), page.locator('#doaction').click()]);
+  check((await page.locator('.hs-hp-users h1').textContent()).trim() === 'Выдать полный доступ', 'Bulk grant opens a confirmation');
+  check(JSON.stringify(await page.locator('.hs-hp-users-picked li strong').allTextContents()) === JSON.stringify(['Читатель 1', 'Читатель 2']), 'Confirmation names the picked accounts');
+  check(await page.locator('input[name="hp_term"][value="30"]').isChecked(), '30 days is preselected');
+  await page.getByLabel('90 дней').check();
+  await page.getByLabel('Комментарий, необязательно').fill('Победители конкурса');
+  await noSecrets(page, 'Confirmation');
+  await page.screenshot({ path: `${shots}/confirm-1440.png`, fullPage: true });
+  await submit(page, 'Выдать доступ');
+  check((await notice(page)) === 'Доступ выдан: 2.', 'Result notice after the bulk grant');
+  check(!page.url().includes('hp_done'), 'Result arguments leave the address bar');
+  const until90 = ruDay(isoDay(90));
+  const reader1 = page.locator('#the-list > tr', { has: page.getByLabel('Выбрать Читатель 1', { exact: true }) });
+  const subscription1 = await reader1.locator('.column-subscription').textContent();
+  check(subscription1.includes('выдана вручную до ') && (subscription1.includes(until90) || subscription1.includes(ruDay(isoDay(91)))), 'The list shows the new end date');
+  check((await page.locator('.subsubsub .manual').textContent()).includes('(3)'), '«Доступ выдан вручную» counts the new grants');
+
+  // ---------- Revoke from the card ----------
+  await page.goto(`${screen}&hp_user=user1`);
+  check((await page.locator('.hs-hp-users-state').textContent()).startsWith('Доступ выдан вручную до '), 'Card shows the running access');
+  await Promise.all([page.waitForURL(/action=hp-revoke/), page.locator('.hs-hp-users-revoke').click()]);
+  check((await page.locator('.hs-hp-users h1').textContent()).trim() === 'Отозвать доступ, выданный вручную', 'Revoke asks first');
+  await submit(page, 'Отозвать доступ');
+  check((await notice(page)) === 'Доступ отозван: 1.' && (await page.locator('.hs-hp-users-state').textContent()) === 'Доступа, выданного вручную, нет', 'Revoked, and the card says so');
+  check((await page.locator('.hs-hp-users').textContent()).includes('Отозвана'), 'History keeps the revoked grant');
+
+  // ---------- Grant until a date from the card; a missing date is explained ----------
+  await page.goto(`${screen}&hp_user=user3`);
+  await page.getByLabel('До даты', { exact: true }).check();
+  await submit(page, 'Выдать доступ');
+  check((await notice(page)).startsWith('Укажите дату окончания'), 'A missing date is explained and nothing is granted');
+  check((await page.locator('.hs-hp-users-state').textContent()) === 'Доступа, выданного вручную, нет', 'Still no access after the refusal');
+  const end = isoDay(5);
+  await page.getByLabel('До даты', { exact: true }).check();
+  await page.getByLabel('Дата окончания для «До даты»').fill(end);
+  await submit(page, 'Выдать доступ');
+  check((await notice(page)) === 'Доступ выдан: 1.' && (await page.locator('.hs-hp-users-state').textContent()).includes(ruDay(end)), 'Granted until the chosen day');
+  check(await page.getByRole('button', { name: 'Продлить доступ' }).count() === 1, 'The card now offers to extend');
+  await page.goto(`${screen}&view=expiring`);
+  check((await rowTitles(page)).includes('Читатель 3'), '«Истекает за 7 дней» lists the short grant');
+
+  // ---------- Access screens on a phone ----------
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto(`${screen}&hp_user=user3`);
+  check(await noPageScroll(page), 'Card with the access form fits 390');
+  await page.locator('#hp-access').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${shots}/access-390.png` });
+  await page.goto(`${screen}&action=hp-revoke&users%5B0%5D=user2&users%5B1%5D=user5`);
+  check(await noPageScroll(page) && (await page.locator('.hs-hp-users-access').textContent()).includes('пропадёт у 1'), 'Revoke confirmation fits 390 and counts who loses access');
+  await page.goto(`${screen}&action=hp-grant&users%5B0%5D=user5`);
+  check(await noPageScroll(page), 'Grant confirmation fits 390');
   await adminContext.close();
 
   // ---------- Editor is refused ----------
@@ -131,6 +199,8 @@ try {
   const refused = await editor.request.get(screen, { maxRedirects: 0 });
   const refusedBody = await refused.text();
   check(refused.status() === 403 && !refusedBody.includes('@example.test'), `Editor is refused without data (${refused.status()})`);
+  const forged = await editor.request.post(screen, { form: { hp_access: 'grant', 'users[]': 'user9', hp_term: 'forever' }, maxRedirects: 0 });
+  check(forged.status() === 403, `Editor cannot grant access (${forged.status()})`);
   await editorContext.close();
 } catch (error) {
   for (const [index, open] of openPages.entries()) await open.screenshot({ path: `${shots}/failure-${index}.png`, fullPage: true }).catch(() => {});

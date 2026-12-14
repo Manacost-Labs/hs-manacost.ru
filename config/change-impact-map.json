@@ -144,9 +144,9 @@
       "owner": "hearthpulse-users-admin",
       "classified": true,
       "risk": "high",
-      "surfaces": ["wp-admin", "security", "privacy", "responsive-ui", "accessibility"],
+      "surfaces": ["wp-admin", "security", "privacy", "responsive-ui", "accessibility", "database"],
       "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["wordpress-admin-ui", "wp-plugin-development", "agent-security-and-hardening", "wordpress-privacy-consent", "wordpress-accessibility", "playwright"],
+      "skills": ["wordpress-admin-ui", "wp-plugin-development", "agent-security-and-hardening", "wordpress-privacy-consent", "wordpress-accessibility", "wordpress-database-migrations", "playwright"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_hearthpulse_users", "bash ops/integration/hearthpulse-users.sh", "./ops/smoke-check.sh staging"]
     },
     {
