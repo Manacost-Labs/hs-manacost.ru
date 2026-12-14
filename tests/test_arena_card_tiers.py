@@ -61,7 +61,7 @@ class ArenaCardTiersTest(unittest.TestCase):
         css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
         for block in re.findall(r"([^{}]+)\{", css):
             selector = block.strip()
-            if selector.startswith(("@media", "@container")):
+            if selector.startswith(("@media", "@container", "@supports")):
                 continue
             for part in re.split(r",(?![^()]*\))", selector):
                 part = part.strip()
@@ -69,6 +69,19 @@ class ArenaCardTiersTest(unittest.TestCase):
                     part.startswith((SCOPE, f'html[data-hs-theme="dark"] {SCOPE}')),
                     f"Unscoped rule: {part[:80]}",
                 )
+
+    def test_fixed_table_layout_keeps_the_column_shares(self):
+        css = (PLUGIN / "card-tiers.css").read_text(encoding="utf-8")
+        block = css[css.index("@supports (width: 1cqw)"):]
+        self.assertIn("table-layout: fixed;", block)
+        self.assertIn("container-type: inline-size;", block)
+        # A percentage inside calc() counts as no width in a fixed table: the width is a length in container units.
+        self.assertIn("calc((max(100cqw, var(--ctl-min)) - var(--ctl-fixed)) * var(--ctl-share))", block)
+        desktop, mobile = block.split("@media (max-width: 767px)", 1)
+        for part in (desktop, mobile):
+            shares = [float(value) for value in re.findall(r"--ctl-share: ([0-9.]+);", part)]
+            self.assertEqual(len(shares), 8)
+            self.assertAlmostEqual(sum(shares), 1.0, places=2)
 
     def test_dark_theme_fills_survive_the_site_repaint(self):
         # manacost-color-scheme/toggle.js repaints opaque backgrounds lighter than luminance .45.

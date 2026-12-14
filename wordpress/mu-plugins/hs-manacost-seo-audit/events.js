@@ -57,8 +57,6 @@
             send('vip_cta_click', 'vip', id(locker.dataset.index), {
                 post_id: id(locker.dataset.postId), article_type: 'locked',
             });
-        } else if (link.closest('.hs-decks-picks') && id(link.dataset.pickId) && /^\d+(?:\.\d+){1,3}$/.test(link.dataset.patch)) {
-            send('meta_to_deck', 'decks', 'intro', { deck_id: id(link.dataset.pickId), patch: link.dataset.patch });
         }
     });
 

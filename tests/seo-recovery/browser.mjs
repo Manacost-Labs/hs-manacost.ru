@@ -13,7 +13,6 @@ const html = `<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="v
 <aside class="hs-season-note" data-post-id="123"><a data-tool="heroes" href="#heroes">Рейтинг</a>
 <a data-tool="strategies" href="#builds">Стратегии</a><a data-tool="PRIVATE" href="#other">Прочее</a></aside>
 <div class="svl-wrapper" data-post-id="123" data-index="2"><a class="svl-subscribe-cta" href="#PRIVATE">Подписка</a></div>
-<section class="hs-decks-picks"><a data-pick-id="42" data-patch="37.2" href="#deck">Маг</a></section>
 ${card}
 <main class="td-main-content">
   <div class="td-page-header"><h1 class="td-page-title"><span>Топ колоды Hearthstone</span></h1></div>
@@ -46,7 +45,6 @@ try {
     await page.waitForFunction(() => window.events.length, null, {timeout: 3000});
     await page.getByText('Рейтинг').press('Enter');
     await page.getByText('Подписка').tap();
-    await page.getByText('Маг').click();
     await copy.click();
     await page.waitForFunction(() => document.querySelector('.copy-success'), null, {timeout: 2500});
     await page.evaluate(() => {
@@ -57,15 +55,15 @@ try {
     await copy.click();
     const events = await page.evaluate(() => window.events);
     assert.deepEqual(events.map(e => e.name), ['archive_notice_view', 'archive_tool_click', 'vip_cta_click',
-        'meta_to_deck', 'deck_copy_success', 'bg_filter_apply', 'deck_copy_error']);
+        'deck_copy_success', 'bg_filter_apply', 'deck_copy_error']);
     assert.equal(events[1].props.target, 'heroes');
-    assert.equal(events[4].props.deck_id, '42');
-    assert.equal(events[4].props.class, 'mag');
-    assert.equal(events[5].props.sample, '3-9');
+    assert.equal(events[3].props.deck_id, '42');
+    assert.equal(events[3].props.class, 'mag');
+    assert.equal(events[4].props.sample, '3-9');
     assert.ok(!JSON.stringify(events).includes('PRIVATE'));
     await page.getByText('Стратегии').press('Enter');
     await page.getByText('Прочее').click();
-    const strategyClicks = await page.evaluate(() => window.events.slice(7));
+    const strategyClicks = await page.evaluate(() => window.events.slice(6));
     assert.deepEqual(strategyClicks.map(e => [e.name, e.props.target, e.props.source_post_id, e.props.viewed]),
         [['archive_tool_click', 'strategies', '123', 'yes']]);
     // Newly rendered cards may have several legacy tags or no class in the filter.
@@ -79,7 +77,7 @@ try {
     });
     await page.getByText('Из ленты').tap();
     await page.getByText('Без метки').click();
-    await page.waitForFunction(() => window.events.length >= 10);
+    await page.waitForFunction(() => window.events.length >= 9);
     await page.evaluate(() => {
         navigator.clipboard.writeText = () => Promise.reject(new Error('blocked'));
         document.querySelector('#decks-grid').innerHTML = `
@@ -87,8 +85,8 @@ try {
                 <button class="copy-code-btn" data-code="PRIVATE">В группе</button></div>`;
     });
     await page.getByText('В группе').press('Enter');
-    await page.waitForFunction(() => window.events.length >= 11);
-    const copies = await page.evaluate(() => window.events.slice(8));
+    await page.waitForFunction(() => window.events.length >= 10);
+    const copies = await page.evaluate(() => window.events.slice(7));
     assert.deepEqual(copies.map(e => [e.name, e.props.deck_id, e.props.class, e.props.mode]), [
         ['deck_copy_success', '51', 'voin', 'standart'],
         ['deck_copy_success', '52', 'mag', 'volnyj'],
@@ -113,7 +111,7 @@ try {
 <ul class="hs-decks-context"><li>Счётчики</li></ul></section>
 <aside class="site-partnership">Реклама</aside>
 <main class="td-main-content"><div class="td-page-content">
-  <div class="hs-decks-class-header hs-decks-head"><section class="hs-decks-picks">Что взять в ладдер</section></div>
+  <div class="hs-decks-class-header hs-decks-head"></div>
   <form id="hs-decks-filter-form"><input type="radio" name="hs_class" value="mag"></form>
   <div id="decks-grid" data-server-feed="1"></div>
   <nav class="hs-decks-class-nav"><a data-feed-class="mag" data-heading="Топ колоды Мага Hearthstone"></a></nav>
@@ -132,7 +130,6 @@ try {
     await page.getByText('Сетка обновлена').waitFor();
     assert.equal(await page.locator('.hs-decks-top h1').innerText(), 'Топ колоды Мага Hearthstone');
     assert.ok(await page.locator('.hs-decks-context').isHidden(), 'banner counters follow the filters');
-    assert.ok(await page.locator('.hs-decks-picks').isHidden(), 'picks only on the default feed');
     assert.deepEqual(errors, []);
     console.log('SEO events, clipboard fallback and lifted banner PASS');
 } finally {

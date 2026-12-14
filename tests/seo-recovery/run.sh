@@ -21,5 +21,3 @@ compose=("${docker_command[@]}" compose --project-name "$project" --env-file .ar
 "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/seo-setup.php
 node tests/seo-recovery/browser.mjs
 node tests/seo-recovery/public.mjs
-cp tests/seo-recovery/local-picks.php "$site/wp-content/mu-plugins/zz-seo-local-picks.php"
-EXPECT_PICKS=3 node tests/seo-recovery/public.mjs

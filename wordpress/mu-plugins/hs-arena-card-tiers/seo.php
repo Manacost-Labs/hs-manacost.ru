@@ -404,7 +404,7 @@ final class HS_Arena_Card_Tiers_Seo {
 			return null;
 		}
 		return array(
-			'url'    => plugin_dir_url( $file ) . self::SHARE[0],
+			'url'    => HS_Arena_Card_Tiers_Render::asset( $file ),
 			'width'  => self::SHARE[1],
 			'height' => self::SHARE[2],
 		);

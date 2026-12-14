@@ -338,6 +338,7 @@ check(str_contains($html, '<a href="https://hs-manacost.ru/post-10/">патч <b
 check(substr_count($html, '<li class="hs-act-tier hs-act-tier--') === 5, 'Five tiers with classes');
 check(str_contains($html, 'src="https://hs-manacost.ru/wp-content/mu-plugins/hs-arena-class-tiers/tiers/tier-s.webp"'), 'Tier emblems of the Battlegrounds tier lists');
 check(substr_count($html, '<li class="hs-act-class"') === 11, 'Eleven class cards');
+check(preg_match_all('~<img class="hs-act-crest" src="https://hs-manacost\.ru/wp-content/mu-plugins/hs-arena-class-tiers/classes/[a-z]+\.webp\?ver=[0-9a-f]{8}"~', $html) >= 11 && !preg_match('~/hs-arena-class-tiers/classes/[a-z]+\.webp"~', $html), 'Class crests carry the version of their file');
 $tier_s = substr($html, strpos($html, 'hs-act-tier--s'), strpos($html, 'hs-act-tier--a') - strpos($html, 'hs-act-tier--s'));
 check(str_contains($tier_s, 'data-class="deathknight"') && str_contains($tier_s, 'data-class="hunter"') && !str_contains($tier_s, 'data-class="shaman"'), 'S tier: Death Knight and Hunter');
 check(str_contains($html, '<b>53,1%</b> побед <span class="hs-act-delta is-up"') && str_contains($html, '+0,8<span class="screen-reader-text"> п.п. за сутки</span>'), 'Win rate with its change since the day before');

@@ -260,6 +260,16 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_arena_legendaries tests.test_koloda_api -v", "bash ops/integration/arena-legendaries.sh", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-soft-nav.php", "wordpress/mu-plugins/hs-soft-nav/**", "tests/test_soft_nav.py", "tests/fixtures/soft-nav.php"],
+      "owner": "public-tool-soft-navigation",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "seo", "cache", "performance", "responsive-ui", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wp-plugin-development", "wordpress-plugin-dev", "wordpress-runtime-stack", "wp-performance", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
+      "checks": ["make code-quality", "python3 -m unittest tests.test_soft_nav tests.test_arena_card_tiers tests.test_bg_heroes tests.test_bg_timewarp -v", "bash ops/integration/arena-card-tiers.sh", "bash ops/integration/bg-heroes.sh", "bash ops/integration/bg-timewarp.sh", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-arena-card-tiers.php", "wordpress/mu-plugins/hs-arena-card-tiers/**", "tests/test_arena_card_tiers.py", "tests/fixtures/arena-card-tiers.php", "tests/fixtures/arena-card-tiers/**", "tests/arena-card-tiers/**", "ops/arena-card-tiers/**", "ops/integration/arena-card-tiers.sh", "config/integrations/arena-card-tiers.json", "docs/runbooks/arena-card-tiers.md"],
       "owner": "public-arena-card-tiers-page",
       "classified": true,

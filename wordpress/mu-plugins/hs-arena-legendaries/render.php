@@ -161,16 +161,30 @@ final class HS_Arena_Legendaries_Render {
 	}
 
 	/**
+	 * Address of a local image with its content hash (edges keep an unversioned address for hours after it changes).
+	 *
+	 * @param string $file Absolute path of the image.
+	 */
+	private static function versioned( string $file ): string {
+		static $versions = array();
+		if ( ! isset( $versions[ $file ] ) ) {
+			$hash              = is_readable( $file ) ? hash_file( 'crc32b', $file ) : false;
+			$versions[ $file ] = false === $hash ? '' : $hash;
+		}
+		$url = plugin_dir_url( $file ) . basename( $file );
+		return '' === $versions[ $file ] ? $url : $url . '?ver=' . $versions[ $file ];
+	}
+
+	/**
 	 * Class filter, search, sorting and the group count. Hidden until the script takes over.
 	 *
 	 * @param list<array<string, mixed>> $groups Stored groups, most picked first.
 	 */
 	private static function controls( array $groups ): string {
-		$base    = plugin_dir_url( __FILE__ ) . 'classes/';
 		$classes = '<button type="button" class="hs-alg-class hs-alg-class--all" data-class="" aria-pressed="true">Все</button>';
 		foreach ( HS_Arena_Legendaries_Data::CLASSES as $key => $label ) {
 			$classes .= '<button type="button" class="hs-alg-class" data-class="' . esc_attr( $key ) . '" aria-pressed="false" title="' . esc_attr( $label ) . '">'
-				. '<img src="' . esc_url( $base . str_replace( '-', '', $key ) . '.webp' ) . '" alt="" width="40" height="40" decoding="async"' . self::NOW . '>'
+				. '<img src="' . esc_url( self::versioned( __DIR__ . '/classes/' . str_replace( '-', '', $key ) . '.webp' ) ) . '" alt="" width="40" height="40" decoding="async"' . self::NOW . '>'
 				. '<span class="screen-reader-text">' . esc_html( $label ) . '</span></button>';
 		}
 		$examples = array_filter( array_map( static fn( array $group ): string => (string) $group['name'], array_slice( $groups, 0, 2 ) ) );

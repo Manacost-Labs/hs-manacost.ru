@@ -189,10 +189,10 @@ function get_the_post_thumbnail_url( $id, $size ) { return 'https://example.test
 function add_filter($name, $cb, ...$args) { $GLOBALS['meta_filters'][$name] = $cb; }
 $GLOBALS['category_slug'] = 'polya-srazhenij';
 $GLOBALS['paged_test'] = true;
-HS_Category_Archive_Seo::battlegrounds_meta();
+HS_Category_Archive_Seo::category_meta();
 check(empty($GLOBALS['meta_filters']), 'No page-one metadata on page 2');
 $GLOBALS['paged_test'] = false;
-HS_Category_Archive_Seo::battlegrounds_meta();
+HS_Category_Archive_Seo::category_meta();
 check($GLOBALS['meta_filters']['indexpilot_title']() === 'Поля сражений Hearthstone — тир-лист героев и стратегии | Манакост' && str_contains($GLOBALS['meta_filters']['indexpilot_description'](), 'рейтинг'), 'BG metadata');
 unset($GLOBALS['category_slug'], $GLOBALS['meta_filters']);
 check(HS_Category_Archive::heading($T[2238], 600, 'https://example.test/p/crests/')['title'] === 'Поля сражений Hearthstone', 'BG H1 is explicit');
@@ -276,6 +276,20 @@ $tabs = HS_Category_Archive_Data::tabs( $T[26], 1514 );
 check( array( 'Все', 'Поля сражений', 'Новости дополнений', 'Блюпост', 'Арена' ) === array_column( $tabs, 'label' ), 'related: ' . implode( ',', array_column( $tabs, 'label' ) ) );
 HS_Category_Archive_Data::tabs( $T[26], 1514 );
 check( 1 === $GLOBALS['wpdb']->queries, 'related rubrics are cached' );
+
+foreach (['novosti' => 'Новости и патчи Hearthstone', 'meta-game' => 'Мета Hearthstone'] as $slug => $heading) {
+	$GLOBALS['category_slug'] = $slug;
+	$term = new WP_Term(9999, 'Original', $slug);
+	check(HS_Category_Archive::heading($term, 20, '')['title'] === $heading, 'Explicit category H1 '.$slug);
+	$_GET['sort'] = 'popular';
+	HS_Category_Archive_Seo::category_meta();
+	check(empty($GLOBALS['meta_filters']), 'leave popular variants alone');
+	unset($_GET['sort']);
+	HS_Category_Archive_Seo::category_meta();
+	check(str_contains($GLOBALS['meta_filters']['indexpilot_title'](), $heading), 'descriptive title '.$slug);
+	check(!isset($GLOBALS['meta_filters']['indexpilot_description']), 'keep editorial descriptions');
+	unset($GLOBALS['category_slug'], $GLOBALS['meta_filters']);
+}
 
 // Rows: other rubrics only, VIP instead of «Новое», excerpt keeps text wrapped in shortcodes.
 $p1 = new WP_Post( 1, 'Все изменения <script>alert(1)</script> &amp; 15-го сезона' );
@@ -480,7 +494,7 @@ $heading = HS_Category_Archive::heading( $tag, 3, 'https://example.test/p/crests
 check( 'Truebench <b>' === $heading['title'] && 'Гайды по теме «truebench <b>» — все материалы Манакоста с этим тегом.' === $heading['description'] && '' === $heading['crest'], 'tag heading: ' . json_encode( $heading, JSON_UNESCAPED_UNICODE ) );
 check( 'С этим тегом пока нет материалов.' === $heading['empty'] && true === $heading['sidebar'] && 'Все' === $heading['tabs'][0]['label'], 'tag empty text, sidebar and tabs' );
 $heading = HS_Category_Archive::heading( $T[26], 1514, 'https://example.test/p/crests/' );
-check( 'Новости' === $heading['title'] && 'Новостная лента' === $heading['description'] && ! isset( $heading['empty'] ), 'rubric heading unchanged' );
+check( 'Новости и патчи Hearthstone' === $heading['title'] && 'Новостная лента' === $heading['description'] && ! isset( $heading['empty'] ), 'news heading keeps editorial description' );
 check( 'https://example.test/p/crests/mage.webp' === HS_Category_Archive::heading( $T[13], 198, 'https://example.test/p/crests/' )['crest'], 'class rubric keeps its crest' );
 $GLOBALS['tag_sidebar'] = 'no_sidebar';
 check( false === HS_Category_Archive::heading( $tag, 3, '' )['sidebar'] && true === HS_Category_Archive::heading( $T[26], 1, '' )['sidebar'], 'tag sidebar follows the Newspaper tag setting' );
