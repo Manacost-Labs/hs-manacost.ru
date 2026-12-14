@@ -21,8 +21,8 @@ final class HS_Card_Library_Render_List {
 	 */
 	public static function list_page( string $format, array $selection ): string {
 		$path  = 'wild' === $format ? HS_Card_Library_Page::WILD_PATH : HS_Card_Library_Page::PATH;
-		$cards = HS_Card_Library_Data::cards();
-		$stats = HS_Card_Library_Data::stats( $format, $selection['rank'] );
+		$cards = HS_Card_Library_Snapshot::cards( $format );
+		$stats = HS_Card_Library_Snapshot::stats( $format, $selection['rank'] );
 		$all   = HS_Card_Library_Filters::constructed(
 			$cards,
 			$format,
@@ -111,7 +111,7 @@ final class HS_Card_Library_Render_List {
 		}
 		$ranks = array();
 		foreach ( HS_Card_Library_Data::RANKS as $key => $info ) {
-			if ( null !== HS_Card_Library_Data::stats( $format, $key ) ) {
+			if ( null !== HS_Card_Library_Snapshot::stats_info( $format, $key ) ) {
 				$ranks[ $key ] = $info[0];
 			}
 		}

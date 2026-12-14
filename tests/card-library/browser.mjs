@@ -86,6 +86,7 @@ const graph = JSON.parse(schema)['@graph'];
 check(graph.some(n => n['@type'] === 'BreadcrumbList' && n.itemListElement.length === 2) && graph.some(n => n['@type'] === 'ItemList' && n.numberOfItems === 10 && n.itemListElement[0].url.includes('/library/')), 'Schema: breadcrumbs and the card list');
 check(graph.some(n => String(n['@id']).endsWith('#webpage') && local(n.url) === '/library/' && n.breadcrumb), 'Schema: the web page is the library, not the home page');
 await page.screenshot({ path: `${shots}/standard-desktop.png`, animations: 'disabled' });
+check(await page.locator('.hscl-grid img').first().evaluate(img => /^https:\/\/api\.[^?]+\.png\?v=[0-9a-f]{10}$/.test(img.currentSrc || img.src)), 'Grid art carries a stable version key');
 await save(page, 'library');
 
 // Trap: /library/wild/ resolves to an old attachment in WordPress; the library answers instead.
@@ -99,9 +100,17 @@ check(page.url() === `${base}/library/` && response.request().redirectedFrom()?.
 response = await page.goto(`${base}/library/standard/?class=mage`);
 check(page.url() === `${base}/library/?class=mage`, 'Redirects keep the filters');
 
-// Filters: a select submits the form by itself and leaves defaults out of the address.
+// Filters: arrow keys in a select never reload the page (WCAG 3.2.2); the button submits and leaves defaults out.
 await page.goto(`${base}/library/`);
-await Promise.all([page.waitForURL(/class=/), page.locator('select[name="class"]').selectOption('mage')]);
+await page.locator('select[name="class"]').focus();
+await page.keyboard.press('ArrowDown');
+await page.keyboard.press('ArrowDown');
+await page.waitForTimeout(400);
+check(page.url() === `${base}/library/` && await page.locator('select[name="class"]').inputValue() !== '', 'Keyboard changes in a select do not submit the form');
+await page.locator('select[name="class"]').selectOption('mage');
+await page.waitForTimeout(200);
+check(page.url() === `${base}/library/`, 'A changed select waits for the button');
+await Promise.all([page.waitForURL(/class=/), page.locator('.hscl-filters button[type="submit"]').click()]);
 check(new URL(page.url()).search === '?class=mage', 'Class filter keeps a clean address: ' + page.url());
 tags = await head(page);
 check(tags.robots.includes('noindex') && tags.robots.includes('follow') && local(tags.canonical[0]) === '/library/', 'Filtered list is noindex, follow with the clean canonical');
@@ -159,7 +168,8 @@ await Promise.all([page.waitForURL(`${base}/library/battlegrounds/minions/`), pa
 check(page.url() === `${base}/library/battlegrounds/minions/`, 'Overview leads to minions');
 check(await page.locator('h3.hscl-h3', { hasText: 'Таверна 1' }).count() === 1, 'Minions grouped by tavern tier');
 await save(page, 'battlegrounds-minions');
-await Promise.all([page.waitForURL(/sort=impact/), page.locator('select[name="sort"]').selectOption('impact')]);
+await page.locator('select[name="sort"]').selectOption('impact');
+await Promise.all([page.waitForURL(/sort=impact/), page.locator('.hscl-filters button[type="submit"]').click()]);
 check((await head(page)).robots.includes('noindex'), 'Sorted list is noindex');
 await page.goto(`${base}/library/battlegrounds/minions/?pool=archive`);
 check(await page.locator('.hscl-card').count() > 0, 'Archive lists removed minions');

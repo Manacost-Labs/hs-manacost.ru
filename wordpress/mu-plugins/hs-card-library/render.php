@@ -233,7 +233,7 @@ final class HS_Card_Library_Render {
 	 * @param string                $fallback Value left out of the address.
 	 */
 	public static function select( string $name, string $label, array $options, string $value, string $fallback = '' ): string {
-		$html = '<label class="hscl-field"><span>' . esc_html( $label ) . '</span><select name="' . esc_attr( $name ) . '" data-hscl-auto data-default="' . esc_attr( $fallback ) . '">';
+		$html = '<label class="hscl-field"><span>' . esc_html( $label ) . '</span><select name="' . esc_attr( $name ) . '" data-default="' . esc_attr( $fallback ) . '">';
 		foreach ( $options as $key => $text ) {
 			$html .= '<option value="' . esc_attr( (string) $key ) . '"' . ( (string) $key === $value ? ' selected' : '' ) . '>' . esc_html( $text ) . '</option>';
 		}

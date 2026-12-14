@@ -33,7 +33,7 @@ final class HS_Card_Library_Meta {
 			$trail[] = array( 'Вольный', home_url( HS_Card_Library_Page::WILD_PATH ) );
 		}
 		if ( 'card' === $view ) {
-			$card = HS_Card_Library_Data::card( (int) $route['dbf'] );
+			$card = HS_Card_Library_Snapshot::card( (int) $route['dbf'] );
 			if ( null !== $card ) {
 				if ( ! $card['std'] ) {
 					$trail[] = array( 'Вольный', home_url( HS_Card_Library_Page::WILD_PATH ) );
@@ -63,7 +63,7 @@ final class HS_Card_Library_Meta {
 	 * @return array<string, mixed>|null
 	 */
 	public static function bg_card( array $route ): ?array {
-		return HS_Card_Library_Data::bg_cards( HS_Card_Library_Data::BG_KINDS[ $route['kind'] ][0] )[ (int) $route['dbf'] ] ?? null;
+		return HS_Card_Library_Snapshot::bg_card( HS_Card_Library_Data::BG_KINDS[ $route['kind'] ][0], (int) $route['dbf'] );
 	}
 
 	/**
@@ -105,7 +105,7 @@ final class HS_Card_Library_Meta {
 		$view = (string) $route['view'];
 		$card = null;
 		if ( 'card' === $view ) {
-			$card = HS_Card_Library_Data::card( (int) $route['dbf'] );
+			$card = HS_Card_Library_Snapshot::card( (int) $route['dbf'] );
 		} elseif ( 'bgcard' === $view ) {
 			$card = self::bg_card( $route );
 		}
@@ -158,7 +158,7 @@ final class HS_Card_Library_Meta {
 		$stats = self::card_stats( $card );
 		$what  = mb_strtolower( '' === $type ? 'Карта' : HS_Card_Library_Data::TYPES[ $type ][1] ) . ( 'neutral' === $class ? ', нейтральная' : ' ' . HS_Card_Library_Data::CLASSES[ $class ][2] );
 		$text  = $card['name'] . ': ' . $what . ( null === $card['cost'] ? '' : ', ' . $card['cost'] . ' маны' ) . ( '' === $set[0] ? '' : ', набор «' . $set[0] . '»' ) . '.';
-		$plain = wp_strip_all_tags( HS_Card_Library_Data::texts( (int) $card['dbf'] )['text'] );
+		$plain = wp_strip_all_tags( HS_Card_Library_Snapshot::texts( (int) $card['dbf'] )['text'] );
 		$tail  = '';
 		if ( null !== $stats ) {
 			$tail = ' Доля колод ' . HS_Card_Library_Render::percent( $stats['pop'] ) . ( null !== $stats['deck'] ? ', винрейт ' . HS_Card_Library_Render::percent( $stats['deck'] ) : '' ) . '.';
@@ -173,7 +173,7 @@ final class HS_Card_Library_Meta {
 			'path'        => HS_Card_Library_Page::card_path( $card ),
 			'image'       => self::band_image( HS_Card_Library_Render::band( $set[1] ), 'Набор «' . $set[0] . '»' ),
 			'data'        => ! empty( $card['txt'] ) || null !== $stats,
-			'modified'    => max( HS_Card_Library_Data::cards_fetched(), (int) ( HS_Card_Library_Data::stats( $card['std'] ? 'standard' : 'wild' )['fetched'] ?? 0 ) ),
+			'modified'    => max( HS_Card_Library_Snapshot::cards_fetched(), (int) ( HS_Card_Library_Snapshot::stats_info( $card['std'] ? 'standard' : 'wild' )['fetched'] ?? 0 ) ),
 		);
 	}
 
@@ -185,7 +185,7 @@ final class HS_Card_Library_Meta {
 	 */
 	private static function bg_card_meta( array $card ): array {
 		$info  = HS_Card_Library_Data::BG_KINDS[ HS_Card_Library_Data::bg_kind_slug( (string) $card['kind'] ) ];
-		$stats = $card['pool'] ? ( HS_Card_Library_Data::bg_stats( (string) $card['kind'] )['rows'][ $card['dbf'] ] ?? null ) : null;
+		$stats = $card['pool'] ? ( HS_Card_Library_Snapshot::bg_stats( (string) $card['kind'] )['rows'][ $card['dbf'] ] ?? null ) : null;
 		$tier  = in_array( $card['kind'], array( 'minion', 'spell' ), true ) && null !== $card['tier'] ? ', таверна ' . $card['tier'] : '';
 		$lead  = $card['name'] . ' — ' . mb_strtolower( $info[2] ) . ' Полей сражений Hearthstone' . $tier . '.';
 		$tail  = is_array( $stats ) && null !== ( $stats['place'] ?? null ) ? ' Среднее место ' . HS_Card_Library_Render::decimal( $stats['place'] ) . '.' : '';
@@ -199,7 +199,7 @@ final class HS_Card_Library_Meta {
 			'path'        => HS_Card_Library_Page::bg_card_path( $card ),
 			'image'       => self::bg_image(),
 			'data'        => '' !== $card['text'] || is_array( $stats ),
-			'modified'    => HS_Card_Library_Data::bg()['fetched'],
+			'modified'    => HS_Card_Library_Snapshot::bg()['fetched'],
 		);
 	}
 
@@ -211,7 +211,7 @@ final class HS_Card_Library_Meta {
 	 */
 	private static function kind_meta( string $slug ): array {
 		$info    = HS_Card_Library_Data::BG_KINDS[ $slug ];
-		$cards   = HS_Card_Library_Data::bg_cards( $info[0] );
+		$cards   = HS_Card_Library_Snapshot::bg_cards( $info[0] );
 		$pool    = count( array_filter( $cards, static fn( array $card ): bool => $card['pool'] ) );
 		$details = array(
 			'minion'  => ' по уровню таверны и типу, среднее место и влияние на итог партии.',
@@ -224,7 +224,7 @@ final class HS_Card_Library_Meta {
 			'path'        => HS_Card_Library_Page::BG_PATH . $slug . '/',
 			'image'       => self::bg_image(),
 			'data'        => array() !== $cards,
-			'modified'    => HS_Card_Library_Data::bg()['fetched'],
+			'modified'    => HS_Card_Library_Snapshot::bg()['fetched'],
 		);
 	}
 
@@ -234,13 +234,13 @@ final class HS_Card_Library_Meta {
 	 * @return array{title: string, description: string, path: string, image: array{0: string, 1: int, 2: int, 3: string}, data: bool, modified: int}
 	 */
 	private static function bg_meta(): array {
-		$bg = HS_Card_Library_Data::bg();
+		$bg = HS_Card_Library_Snapshot::bg();
 		return array(
 			'title'       => self::fit( array( 'Библиотека карт Полей сражений Hearthstone' ) ),
 			'description' => 'Справочник Полей сражений Hearthstone: существа и заклинания таверны, аксессуары, аномалии, задания, награды и призы Ярмарки со статистикой и архивом.',
 			'path'        => HS_Card_Library_Page::BG_PATH,
 			'image'       => self::bg_image(),
-			'data'        => array() !== array_filter( $bg['cards'] ),
+			'data'        => array() !== $bg['counts'],
 			'modified'    => $bg['fetched'],
 		);
 	}
@@ -253,8 +253,8 @@ final class HS_Card_Library_Meta {
 	 */
 	private static function list_meta( string $format ): array {
 		$wild  = 'wild' === $format;
-		$count = count( array_filter( HS_Card_Library_Data::cards(), static fn( array $card ): bool => $wild || $card['std'] ) );
-		$stats = HS_Card_Library_Data::stats( $format );
+		$count = HS_Card_Library_Snapshot::card_count( $format );
+		$stats = HS_Card_Library_Snapshot::stats_info( $format );
 		$image = $wild ? self::band_image( HS_Card_Library_Render::band( 'caverns-of-time' ), 'Карты Вольного формата Hearthstone' ) : self::band_image( HS_Card_Library_Render::band( '' ), 'Библиотека карт Hearthstone' );
 		$desc  = ( $count > 0 ? 'Все ' . $count . ' ' . HS_Card_Library_Render::plural( $count, 'карта', 'карты', 'карт' ) : 'Все карты' ) . ( $wild ? ' Вольного формата' : ' Стандарта' ) . ' Hearthstone: поиск, фильтры по классу, мане, редкости, типу и набору'
 			. ( null !== $stats ? ', доля колод и винрейт по рейтинговым играм за 7 дней.' : '.' );
@@ -264,7 +264,7 @@ final class HS_Card_Library_Meta {
 			'path'        => $wild ? HS_Card_Library_Page::WILD_PATH : HS_Card_Library_Page::PATH,
 			'image'       => $image,
 			'data'        => $count > 0,
-			'modified'    => max( HS_Card_Library_Data::cards_fetched(), (int) ( $stats['fetched'] ?? 0 ) ),
+			'modified'    => max( HS_Card_Library_Snapshot::cards_fetched(), (int) ( $stats['fetched'] ?? 0 ) ),
 		);
 	}
 
@@ -276,7 +276,7 @@ final class HS_Card_Library_Meta {
 	 */
 	private static function card_stats( array $card ): ?array {
 		foreach ( $card['std'] ? array( 'standard', 'wild' ) : array( 'wild' ) as $format ) {
-			$row = HS_Card_Library_Data::stats( $format )['rows'][ $card['dbf'] ] ?? null;
+			$row = HS_Card_Library_Snapshot::stat( $format, HS_Card_Library_Data::DEFAULT_RANK, (int) $card['dbf'] );
 			if ( is_array( $row ) && $row['played'] > 0 ) {
 				return $row;
 			}

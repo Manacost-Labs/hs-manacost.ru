@@ -8,10 +8,11 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * WP-Cron import through Manacost_Koloda_API. Statistics are refreshed every few hours; the card
- * catalogs (about a hundred provider pages) are rebuilt once a day in bounded steps that continue
- * two minutes apart. A new catalog replaces the stored one only when it is complete and no smaller
- * than expected, so a provider failure keeps the previous library online.
+ * WP-Cron import through Manacost_Koloda_API. Statistics are refreshed every few hours, one dataset
+ * at a time; the card catalogs (about a hundred provider pages) are rebuilt once a day in bounded
+ * steps that continue two minutes apart and write straight into chunks (HS_Card_Library_Build). A
+ * new catalog replaces the stored one only when it is complete and no smaller than expected, so a
+ * provider or database failure keeps the previous library online and is reported in the result.
  */
 final class HS_Card_Library_Sync {
 
@@ -137,7 +138,7 @@ final class HS_Card_Library_Sync {
 	/**
 	 * One bounded import pass.
 	 *
-	 * @return array{stats: int, pages: int, failed: int, completed: bool, skipped: string}
+	 * @return array{stats: int, pages: int, failed: int, completed: bool, skipped: string, errors: list<string>, memory: int}
 	 */
 	public static function run(): array {
 		$result = array(
@@ -146,6 +147,8 @@ final class HS_Card_Library_Sync {
 			'failed'    => 0,
 			'completed' => false,
 			'skipped'   => '',
+			'errors'    => array(),
+			'memory'    => 0,
 		);
 		if ( HS_Card_Library_Page::disabled() ) {
 			wp_clear_scheduled_hook( self::HOOK );
@@ -162,37 +165,57 @@ final class HS_Card_Library_Sync {
 			return $result;
 		}
 		set_transient( self::LOCK, time(), self::LOCK_TTL );
-		$started = time();
+		HS_Card_Library_Store::take_errors();
 		try {
-			$build   = get_option( self::BUILD_OPTION, array() );
-			$build   = is_array( $build ) ? $build : array();
-			$changed = false;
-			if ( time() - (int) ( $build['stats_checked'] ?? 0 ) >= self::STATS_EVERY ) {
-				$counts                 = self::refresh_stats();
-				$result['stats']        = $counts[0];
-				$result['failed']      += $counts[1];
-				$changed                = $counts[0] > 0;
-				$build['stats_checked'] = time();
-			}
-			if ( self::catalog_due( $build ) ) {
-				$step                = self::build_step( $build, $started );
-				$build               = $step['build'];
-				$result['pages']     = $step['pages'];
-				$result['failed']   += $step['failed'];
-				$result['completed'] = $step['completed'];
-				$changed             = $changed || $step['completed'];
-			}
-			update_option( self::BUILD_OPTION, $build, false );
-			if ( $changed ) {
-				HS_Card_Library_Page::purge();
-			}
-			if ( isset( $build['job'] ) && false === wp_next_scheduled( self::CONTINUE_HOOK ) ) {
-				wp_schedule_single_event( time() + self::STEP_DELAY, self::CONTINUE_HOOK );
-			}
+			$result = self::pass( $result );
 		} finally {
 			delete_transient( self::LOCK );
 		}
+		$result['errors'] = array_merge( $result['errors'], HS_Card_Library_Store::take_errors() );
+		$result['memory'] = memory_get_peak_usage();
+		if ( array() !== $result['errors'] ) {
+			error_log( 'hs-card-library import: ' . implode( '; ', $result['errors'] ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- import failures must reach the server log, not only the result hook.
+		}
 		do_action( 'hs_card_library_sync_result', $result );
+		return $result;
+	}
+
+	/**
+	 * Statistics refresh and one step of the catalog rebuild, under the lock.
+	 *
+	 * @param array{stats: int, pages: int, failed: int, completed: bool, skipped: string, errors: list<string>, memory: int} $result Result so far.
+	 * @return array{stats: int, pages: int, failed: int, completed: bool, skipped: string, errors: list<string>, memory: int}
+	 */
+	private static function pass( array $result ): array {
+		$started = time();
+		$build   = get_option( self::BUILD_OPTION, array() );
+		$build   = is_array( $build ) ? $build : array();
+		$changed = false;
+		if ( time() - (int) ( $build['stats_checked'] ?? 0 ) >= self::STATS_EVERY ) {
+			$counts                 = self::refresh_stats();
+			$result['stats']        = $counts[0];
+			$result['failed']      += $counts[1];
+			$result['errors']       = $counts[2];
+			$changed                = $counts[0] > 0;
+			$build['stats_checked'] = time();
+		}
+		if ( self::catalog_due( $build ) ) {
+			$step                = self::build_step( $build, $started );
+			$build               = $step['build'];
+			$result['pages']     = $step['pages'];
+			$result['failed']   += $step['failed'];
+			$result['completed'] = $step['completed'];
+			$result['errors']    = array_merge( $result['errors'], $step['errors'] );
+			$changed             = $changed || $step['completed'];
+		}
+		HS_Card_Library_Store::put( self::BUILD_OPTION, $build );
+		HS_Card_Library_Snapshot::forget();
+		if ( $changed ) {
+			HS_Card_Library_Page::purge();
+		}
+		if ( isset( $build['job'] ) && false === wp_next_scheduled( self::CONTINUE_HOOK ) ) {
+			wp_schedule_single_event( time() + self::STEP_DELAY, self::CONTINUE_HOOK );
+		}
 		return $result;
 	}
 
@@ -206,32 +229,42 @@ final class HS_Card_Library_Sync {
 	}
 
 	/**
-	 * Refresh every statistics slice; a failed or older slice keeps the stored one.
+	 * Refresh every statistics slice one dataset at a time; a failed or older slice keeps the stored one.
 	 *
-	 * @return array{0: int, 1: int} Updated and failed slices.
+	 * @return array{0: int, 1: int, 2: list<string>} Updated slices, failed slices and their reasons.
 	 */
 	private static function refresh_stats(): array {
-		$updated = 0;
-		$failed  = 0;
-		$stored  = HS_Card_Library_Data::all_stats();
+		$updated  = 0;
+		$errors   = array();
+		$manifest = get_option( HS_Card_Library_Snapshot::STATS_OPTION, array() );
+		$manifest = is_array( $manifest ) ? $manifest : array();
+		$touched  = false;
 		foreach ( self::datasets() as $key => $dataset ) {
-			list( $format, $rank ) = explode( ':', $key );
-			$parsed                = self::fetch_parsed( '/datasets/' . $dataset, array(), static fn( $data ) => HS_Card_Library_Parse::deck_stats( $data, $format, $rank ) );
+			list( $format, $rank )  = explode( ':', $key );
+			list( $parsed, $error ) = self::fetch_parsed( '/datasets/' . $dataset, static fn( $data ) => HS_Card_Library_Parse::deck_stats( $data, $format, $rank ) );
 			if ( null === $parsed ) {
-				++$failed;
+				$errors[] = 'statistics ' . $key . ': ' . $error;
 				continue;
 			}
-			if ( $parsed['fetched'] <= (int) ( $stored[ $key ]['fetched'] ?? 0 ) ) {
+			if ( $parsed['fetched'] <= (int) ( $manifest[ $key ]['fetched'] ?? 0 ) ) {
 				continue;
 			}
-			$stored[ $key ] = $parsed;
-			++$updated;
+			if ( self::store_slice( $key, $parsed['rows'] ) ) {
+				$manifest[ $key ] = array(
+					'fetched' => $parsed['fetched'],
+					'count'   => count( $parsed['rows'] ),
+				);
+				$touched          = true;
+				++$updated;
+			}
+			unset( $parsed );
+			self::release();
 		}
-		if ( $updated > 0 ) {
-			HS_Card_Library_Data::write( HS_Card_Library_Data::STATS_OPTION, $stored );
+		if ( $touched ) {
+			HS_Card_Library_Store::put( HS_Card_Library_Snapshot::STATS_OPTION, $manifest );
 		}
 
-		$bg      = get_option( HS_Card_Library_Data::BG_OPTION, array() );
+		$bg      = get_option( HS_Card_Library_Snapshot::BG_STATS_OPTION, array() );
 		$bg      = is_array( $bg ) ? $bg : array();
 		$sources = array(
 			'minion'  => array( '/v1/bg/minions', array( HS_Card_Library_Parse_Bg::class, 'minion_stats' ) ),
@@ -239,64 +272,95 @@ final class HS_Card_Library_Sync {
 		);
 		$touched = false;
 		foreach ( $sources as $kind => list( $path, $parser ) ) {
-			$parsed = self::fetch_parsed( $path, array(), $parser );
+			list( $parsed, $error ) = self::fetch_parsed( $path, $parser );
 			if ( null === $parsed ) {
-				++$failed;
+				$errors[] = 'statistics ' . $kind . ': ' . $error;
 				continue;
 			}
-			if ( $parsed['fetched'] <= (int) ( $bg['stats'][ $kind ]['fetched'] ?? 0 ) ) {
+			if ( $parsed['fetched'] <= (int) ( $bg[ $kind ]['fetched'] ?? 0 ) ) {
 				continue;
 			}
-			$bg['stats'][ $kind ] = $parsed;
-			$touched              = true;
+			$bg[ $kind ] = $parsed;
+			$touched     = true;
 			++$updated;
 		}
-		if ( $touched ) {
-			HS_Card_Library_Data::write( HS_Card_Library_Data::BG_OPTION, $bg );
+		if ( $touched && ! HS_Card_Library_Store::put( HS_Card_Library_Snapshot::BG_STATS_OPTION, $bg ) ) {
+			--$updated;
 		}
-		return array( $updated, $failed );
+		return array( $updated, count( $errors ), $errors );
 	}
 
 	/**
-	 * Read one resource and parse it; stale client copies count as failures.
-	 *
-	 * @param string               $path   API path.
-	 * @param array<string, mixed> $query  Query.
-	 * @param callable             $parser Parser returning null for invalid data.
-	 * @return mixed
+	 * Drop the request's in-memory copies of fetched pages and chunks (the persistent cache and the
+	 * database keep them), so a pass holds one provider page or dataset at a time.
 	 */
-	private static function fetch_parsed( string $path, array $query, callable $parser ) {
-		$response = Manacost_Koloda_API::get( $path, $query, self::KEEP );
-		if ( is_wp_error( $response ) || ! empty( $response['stale'] ) ) {
-			return null;
+	private static function release(): void {
+		if ( function_exists( 'wp_cache_supports' ) && wp_cache_supports( 'flush_runtime' ) ) {
+			wp_cache_flush_runtime();
 		}
-		return $parser( $response['data'] ?? null );
+		HS_Card_Library_Snapshot::forget();
 	}
 
 	/**
-	 * Continue the catalog rebuild within the time budget.
+	 * Write the parts of one statistics slice.
+	 *
+	 * @param string                           $key  Slice key format:rank.
+	 * @param array<int, array<string, mixed>> $rows Rows keyed by dbf.
+	 */
+	private static function store_slice( string $key, array $rows ): bool {
+		$parts = array_fill( 0, HS_Card_Library_Snapshot::STATS_PARTS, array() );
+		foreach ( $rows as $dbf => $row ) {
+			$parts[ $dbf % HS_Card_Library_Snapshot::STATS_PARTS ][ $dbf ] = $row;
+		}
+		$saved = true;
+		foreach ( $parts as $part => $chunk ) {
+			$saved = HS_Card_Library_Store::put( HS_Card_Library_Snapshot::stats_part( $key, $part ), $chunk ) && $saved;
+		}
+		return $saved;
+	}
+
+	/**
+	 * Read one resource and parse it; stale client copies count as failures. The decoded payload
+	 * is released before the next resource is read.
+	 *
+	 * @param string   $path   API path.
+	 * @param callable $parser Parser returning null for invalid data.
+	 * @return array{0: mixed, 1: string} Parsed value or null, and the failure reason.
+	 */
+	private static function fetch_parsed( string $path, callable $parser ): array {
+		$response = Manacost_Koloda_API::get( $path, array(), self::KEEP );
+		if ( is_wp_error( $response ) ) {
+			return array( null, (string) $response->get_error_code() );
+		}
+		if ( ! empty( $response['stale'] ) ) {
+			return array( null, 'stale: ' . (string) ( $response['error'] ?? '' ) );
+		}
+		$data = $response['data'] ?? null;
+		unset( $response );
+		$parsed = $parser( $data );
+		return array( $parsed, null === $parsed ? 'invalid data' : '' );
+	}
+
+	/**
+	 * Continue the catalog rebuild within the time budget; each page goes straight into chunks.
 	 *
 	 * @param array<string, mixed> $build   Import state.
 	 * @param int                  $started Start of this pass.
-	 * @return array{build: array<string, mixed>, pages: int, failed: int, completed: bool}
+	 * @return array{build: array<string, mixed>, pages: int, failed: int, completed: bool, errors: list<string>}
 	 */
 	private static function build_step( array $build, int $started ): array {
 		$out = array(
 			'pages'     => 0,
 			'failed'    => 0,
 			'completed' => false,
+			'errors'    => array(),
 		);
-		$job = isset( $build['job'] ) && is_array( $build['job'] ) ? $build['job'] : null;
-		if ( null === $job || time() - (int) ( $job['started'] ?? 0 ) > self::BUILD_MAX_AGE ) {
-			$job = array(
-				'started' => time(),
-				'source'  => 0,
-				'page'    => 1,
-				'cards'   => array(),
-				'texts'   => array(),
-				'bg'      => array(),
-			);
+		$job = isset( $build['job'] ) && is_array( $build['job'] ) && isset( $build['job']['id'] ) ? $build['job'] : null;
+		if ( null !== $job && time() - (int) $job['started'] > self::BUILD_MAX_AGE ) {
+			HS_Card_Library_Build::abandon( $job );
+			$job = null;
 		}
+		$job     = $job ?? HS_Card_Library_Build::start();
 		$sources = self::sources();
 		$total   = count( $sources );
 		while ( $job['source'] < $total && time() - $started < self::BUDGET ) {
@@ -311,24 +375,21 @@ final class HS_Card_Library_Sync {
 			);
 			if ( is_wp_error( $response ) || ! empty( $response['stale'] ) || ! is_array( $response['data']['data'] ?? null ) ) {
 				++$out['failed'];
+				$out['errors'][] = 'catalog ' . $key . ' page ' . $job['page'] . ': ' . ( is_wp_error( $response ) ? $response->get_error_code() : 'stale or invalid' );
 				break;
 			}
 			++$out['pages'];
-			foreach ( $response['data']['data'] as $row ) {
-				if ( 'constructed' === $key ) {
-					$parsed = HS_Card_Library_Parse::constructed( $row );
-					if ( null !== $parsed ) {
-						$job['cards'][ $parsed['card']['dbf'] ] = $parsed['card'];
-						$job['texts'][ $parsed['card']['dbf'] ] = array_filter( $parsed['texts'] );
-					}
-					continue;
-				}
-				$parsed = in_array( $kind, array( 'minion', 'spell' ), true ) ? HS_Card_Library_Parse_Bg::bg_card( $row, $kind ) : HS_Card_Library_Parse_Bg::bg_library( $row, $kind );
-				if ( null !== $parsed && ! isset( $job['bg'][ $kind ][ $parsed['dbf'] ] ) ) {
-					$job['bg'][ $kind ][ $parsed['dbf'] ] = $parsed;
-				}
-			}
 			$pages = (int) ( $response['data']['pagination']['total_pages'] ?? 1 );
+			$job   = self::add_page( $job, $key, $kind, $response['data']['data'] );
+			unset( $response );
+			self::release();
+			if ( ! empty( $job['failed'] ) ) {
+				// A chunk could not be written: drop the rebuild, keep the published library.
+				HS_Card_Library_Build::abandon( $job );
+				unset( $build['job'] );
+				++$out['failed'];
+				return array( 'build' => $build ) + $out;
+			}
 			if ( $job['page'] < min( $pages, self::MAX_PAGES ) ) {
 				++$job['page'];
 				continue;
@@ -342,82 +403,31 @@ final class HS_Card_Library_Sync {
 		}
 		unset( $build['job'] );
 		$build['catalog_done'] = time();
-		$out['completed']      = self::commit( $job );
+		$constructed           = HS_Card_Library_Build::commit_cards( $job, self::MIN_CARDS, self::MIN_STANDARD );
+		$bg                    = HS_Card_Library_Build::commit_bg( $job );
+		$out['completed']      = $constructed || $bg;
 		return array( 'build' => $build ) + $out;
 	}
 
 	/**
-	 * Replace the stored catalogs with a complete rebuild that passes the size checks.
+	 * Parse one provider page and add it to the rebuild.
 	 *
-	 * @param array<string, mixed> $job Finished rebuild.
+	 * @param array<string, mixed> $job  Rebuild state.
+	 * @param string               $key  Source key.
+	 * @param string               $kind Battlegrounds kind, or '' for constructed cards.
+	 * @param array<mixed>         $rows Provider rows.
+	 * @return array<string, mixed>
 	 */
-	private static function commit( array $job ): bool {
-		$constructed = self::commit_constructed( $job );
-		$bg          = self::commit_bg( $job );
-		return $constructed || $bg;
-	}
-
-	/**
-	 * Replace the constructed cards, their texts and the search index when the rebuild is big enough.
-	 *
-	 * @param array<string, mixed> $job Finished rebuild.
-	 */
-	private static function commit_constructed( array $job ): bool {
-		$cards    = $job['cards'];
-		$previous = count( HS_Card_Library_Data::cards() );
-		$standard = count( array_filter( $cards, static fn( array $card ): bool => $card['std'] ) );
-		if ( count( $cards ) < max( self::MIN_CARDS, (int) floor( $previous * 0.9 ) ) || $standard < self::MIN_STANDARD ) {
-			return false;
-		}
-		ksort( $cards );
-		HS_Card_Library_Data::write(
-			HS_Card_Library_Data::CARDS_OPTION,
-			array(
-				'version' => 1,
-				'fetched' => time(),
-				'cards'   => $cards,
-			)
-		);
-		$chunks = array_fill( 0, HS_Card_Library_Data::TEXT_CHUNKS, array() );
-		$search = array();
-		foreach ( array_filter( $job['texts'] ) as $dbf => $texts ) {
-			$chunks[ $dbf % HS_Card_Library_Data::TEXT_CHUNKS ][ $dbf ] = $texts;
-			if ( '' !== ( $texts['text'] ?? '' ) ) {
-				$search[ $dbf ] = HS_Card_Library_Data::fold( (string) $texts['text'] );
+	private static function add_page( array $job, string $key, string $kind, array $rows ): array {
+		$parsed = array();
+		foreach ( $rows as $row ) {
+			if ( 'constructed' === $key ) {
+				$parsed[] = HS_Card_Library_Parse::constructed( $row );
+			} else {
+				$parsed[] = in_array( $kind, array( 'minion', 'spell' ), true ) ? HS_Card_Library_Parse_Bg::bg_card( $row, $kind ) : HS_Card_Library_Parse_Bg::bg_library( $row, $kind );
 			}
 		}
-		foreach ( $chunks as $index => $chunk ) {
-			HS_Card_Library_Data::write( HS_Card_Library_Data::TEXT_OPTION . $index, $chunk );
-		}
-		HS_Card_Library_Data::write( HS_Card_Library_Data::SEARCH_OPTION, $search );
-		return true;
-	}
-
-	/**
-	 * Replace each Battlegrounds kind that came back whole; a kind that is empty or much smaller keeps its
-	 * previous cards.
-	 *
-	 * @param array<string, mixed> $job Finished rebuild.
-	 */
-	private static function commit_bg( array $job ): bool {
-		$bg      = get_option( HS_Card_Library_Data::BG_OPTION, array() );
-		$bg      = is_array( $bg ) ? $bg : array();
-		$stored  = is_array( $bg['cards'] ?? null ) ? $bg['cards'] : array();
-		$changed = false;
-		foreach ( HS_Card_Library_Data::BG_KINDS as $info ) {
-			$fresh = $job['bg'][ $info[0] ] ?? array();
-			$old   = is_array( $stored[ $info[0] ] ?? null ) ? count( $stored[ $info[0] ] ) : 0;
-			if ( array() !== $fresh && count( $fresh ) >= (int) floor( $old * 0.8 ) ) {
-				ksort( $fresh );
-				$stored[ $info[0] ] = $fresh;
-				$changed            = true;
-			}
-		}
-		if ( $changed ) {
-			$bg['cards']   = $stored;
-			$bg['fetched'] = time();
-			HS_Card_Library_Data::write( HS_Card_Library_Data::BG_OPTION, $bg );
-		}
-		return $changed;
+		$parsed = array_values( array_filter( $parsed ) );
+		return 'constructed' === $key ? HS_Card_Library_Build::add_cards( $job, $parsed ) : HS_Card_Library_Build::add_bg( $job, $kind, $parsed );
 	}
 }

@@ -80,6 +80,26 @@ final class HS_Card_Library_Parse {
 	}
 
 	/**
+	 * Card art: the provider render with a version that follows what the card shows (the address
+	 * changes when a patch changes the card and stays cacheable between patches, unlike the
+	 * provider's render time), or the public 256 px render when the provider has none.
+	 *
+	 * @param string               $image  Validated provider art URL or ''.
+	 * @param string               $id     Card id.
+	 * @param array<int, string>   $fields Name, text and set.
+	 * @param array<string, mixed> $row    Provider row (cost, attack and health).
+	 */
+	private static function art( string $image, string $id, array $fields, array $row ): string {
+		if ( '' === $image ) {
+			return 'https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/' . $id . '.png';
+		}
+		foreach ( array( 'mana_cost', 'attack', 'health' ) as $key ) {
+			$fields[] = is_scalar( $row[ $key ] ?? null ) ? (string) $row[ $key ] : '';
+		}
+		return strtok( $image, '?' ) . '?v=' . substr( md5( implode( '|', $fields ) ), 0, 10 );
+	}
+
+	/**
 	 * Bounded integer.
 	 *
 	 * @param mixed $value Untrusted number.
@@ -236,7 +256,7 @@ final class HS_Card_Library_Parse {
 				'classes' => $classes,
 				'std'     => in_array( 'standard', $formats, true ),
 				'txt'     => '' !== $text,
-				'img'     => '' !== $image ? $image : 'https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/' . $id . '.png',
+				'img'     => self::art( $image, $id, array( $name, $text, $set ), $row ),
 			) + self::card_details( $row ),
 			'texts' => array(
 				'text'   => $text,

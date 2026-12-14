@@ -20,23 +20,23 @@ final class HS_Card_Library_Sitemap {
 	 */
 	public static function sitemap_urls(): array {
 		$urls  = array();
-		$cards = HS_Card_Library_Data::cards();
-		$time  = HS_Card_Library_Data::cards_fetched();
+		$cards = HS_Card_Library_Snapshot::cards();
+		$time  = HS_Card_Library_Snapshot::cards_fetched();
 		if ( array() !== $cards ) {
-			$urls[] = array( HS_Card_Library_Page::PATH, max( $time, (int) ( HS_Card_Library_Data::stats( 'standard' )['fetched'] ?? 0 ) ) );
-			$urls[] = array( HS_Card_Library_Page::WILD_PATH, max( $time, (int) ( HS_Card_Library_Data::stats( 'wild' )['fetched'] ?? 0 ) ) );
+			$urls[] = array( HS_Card_Library_Page::PATH, max( $time, (int) ( HS_Card_Library_Snapshot::stats_info( 'standard' )['fetched'] ?? 0 ) ) );
+			$urls[] = array( HS_Card_Library_Page::WILD_PATH, max( $time, (int) ( HS_Card_Library_Snapshot::stats_info( 'wild' )['fetched'] ?? 0 ) ) );
 		}
-		$bg = HS_Card_Library_Data::bg();
-		if ( array() !== array_filter( $bg['cards'] ) ) {
+		$bg = HS_Card_Library_Snapshot::bg();
+		if ( array() !== $bg['counts'] ) {
 			$urls[] = array( HS_Card_Library_Page::BG_PATH, $bg['fetched'] );
 			foreach ( HS_Card_Library_Data::BG_KINDS as $slug => $info ) {
-				if ( array() !== HS_Card_Library_Data::bg_cards( $info[0] ) ) {
+				if ( array() !== HS_Card_Library_Snapshot::bg_cards( $info[0] ) ) {
 					$urls[] = array( HS_Card_Library_Page::BG_PATH . $slug . '/', $bg['fetched'] );
 				}
 			}
 		}
-		$standard = HS_Card_Library_Data::stats( 'standard' );
-		$wild     = HS_Card_Library_Data::stats( 'wild' );
+		$standard = HS_Card_Library_Snapshot::stats( 'standard' );
+		$wild     = HS_Card_Library_Snapshot::stats( 'wild' );
 		foreach ( $cards as $dbf => $card ) {
 			$played = (int) ( $standard['rows'][ $dbf ]['played'] ?? 0 ) + (int) ( $wild['rows'][ $dbf ]['played'] ?? 0 );
 			if ( ! empty( $card['txt'] ) || $played > 0 ) {
@@ -44,8 +44,8 @@ final class HS_Card_Library_Sitemap {
 			}
 		}
 		foreach ( HS_Card_Library_Data::BG_KINDS as $info ) {
-			$stats = HS_Card_Library_Data::bg_stats( $info[0] );
-			foreach ( HS_Card_Library_Data::bg_cards( $info[0] ) as $dbf => $card ) {
+			$stats = HS_Card_Library_Snapshot::bg_stats( $info[0] );
+			foreach ( HS_Card_Library_Snapshot::bg_cards( $info[0] ) as $dbf => $card ) {
 				if ( '' !== $card['text'] || ( $card['pool'] && isset( $stats['rows'][ $dbf ] ) ) ) {
 					$urls[] = array( HS_Card_Library_Page::bg_card_path( $card ), $bg['fetched'] );
 				}
@@ -95,7 +95,7 @@ final class HS_Card_Library_Sitemap {
 
 	/** Whether the sitemap may be served and advertised on the current host. */
 	private static function sitemap_enabled(): bool {
-		if ( HS_Card_Library_Page::disabled() || ( array() === HS_Card_Library_Data::cards() && array() === array_filter( HS_Card_Library_Data::bg()['cards'] ) ) ) {
+		if ( HS_Card_Library_Page::disabled() || ( 0 === HS_Card_Library_Snapshot::card_count() && array() === HS_Card_Library_Snapshot::bg()['counts'] ) ) {
 			return false;
 		}
 		if ( class_exists( 'Manacost_Domain_Mirror' ) && Manacost_Domain_Mirror::is_mirror() ) {

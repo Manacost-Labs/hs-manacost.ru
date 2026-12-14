@@ -20,11 +20,11 @@ final class HS_Card_Library_Render_Card {
 	 * @param array<string, mixed> $selection Selection (rank).
 	 */
 	public static function card_page( int $dbf, array $selection ): string {
-		$card = HS_Card_Library_Data::card( $dbf );
+		$card = HS_Card_Library_Snapshot::card( $dbf );
 		if ( null === $card ) {
 			return '';
 		}
-		$texts  = HS_Card_Library_Data::texts( $dbf );
+		$texts  = HS_Card_Library_Snapshot::texts( $dbf );
 		$set    = HS_Card_Library_Data::SETS[ $card['set'] ] ?? array( HS_Card_Library_Data::set_name( (string) $card['set'] ), '' );
 		$facts  = array(
 			HS_Card_Library_Render_List::class_name( (string) $card['class'] ),
@@ -123,8 +123,7 @@ final class HS_Card_Library_Render_Card {
 	private static function stats_columns( array $card, string $rank ): array {
 		$columns = array();
 		foreach ( $card['std'] ? array( 'standard', 'wild' ) : array( 'wild' ) as $format ) {
-			$stats = HS_Card_Library_Data::stats( $format, $rank );
-			$row   = null === $stats ? null : ( $stats['rows'][ $card['dbf'] ] ?? null );
+			$row = HS_Card_Library_Snapshot::stat( $format, $rank, (int) $card['dbf'] );
 			if ( is_array( $row ) && $row['played'] > 0 ) {
 				$columns[ $format ] = $row;
 			}
@@ -141,7 +140,7 @@ final class HS_Card_Library_Render_Card {
 	private static function rank_switch( array $card, string $rank ): string {
 		$ranks = '';
 		foreach ( HS_Card_Library_Data::RANKS as $key => $info ) {
-			if ( null === HS_Card_Library_Data::stats( 'wild', $key ) && null === HS_Card_Library_Data::stats( 'standard', $key ) ) {
+			if ( null === HS_Card_Library_Snapshot::stats_info( 'wild', $key ) && null === HS_Card_Library_Snapshot::stats_info( 'standard', $key ) ) {
 				continue;
 			}
 			$url    = home_url( HS_Card_Library_Page::card_path( $card ) ) . ( HS_Card_Library_Data::DEFAULT_RANK === $key ? '' : '?rank=' . $key );
@@ -176,7 +175,7 @@ final class HS_Card_Library_Render_Card {
 		);
 		$dates = array();
 		foreach ( array_keys( $columns ) as $format ) {
-			$dates[] = (int) HS_Card_Library_Data::stats( $format, $rank )['fetched'];
+			$dates[] = (int) ( HS_Card_Library_Snapshot::stats_info( $format, $rank )['fetched'] ?? 0 );
 		}
 		$html = '<section class="hscl-section">' . HS_Card_Library_Render::heading( 'Статистика в колодах', 'stats' ) . $switch
 			. '<div class="hscl-table-wrap" tabindex="0" role="region" aria-label="Статистика карты"><table class="hscl-table hscl-table--stats"><caption>' . esc_html( 'Рейтинговые игры, ' . mb_strtolower( HS_Card_Library_Data::RANKS[ $rank ][0] ) . ', 7 дней, обновлено ' . HS_Card_Library_Render::date( max( $dates ) ) ) . '</caption><thead><tr><th scope="col">Показатель</th>';
@@ -206,16 +205,15 @@ final class HS_Card_Library_Render_Card {
 	 */
 	private static function similar( array $card ): string {
 		$format = $card['std'] ? 'standard' : 'wild';
-		$stats  = HS_Card_Library_Data::stats( $format );
 		$found  = array();
-		foreach ( HS_Card_Library_Data::cards() as $other ) {
+		foreach ( HS_Card_Library_Snapshot::class_cards( (string) $card['class'], $card['std'] ) as $other ) {
 			if ( $other['dbf'] === $card['dbf'] || $other['class'] !== $card['class'] || $other['type'] !== $card['type'] || ( 'standard' === $format && ! $other['std'] ) ) {
 				continue;
 			}
 			if ( null === $card['cost'] || null === $other['cost'] || abs( $other['cost'] - $card['cost'] ) > 1 ) {
 				continue;
 			}
-			$other['stats'] = $stats['rows'][ $other['dbf'] ] ?? null;
+			$other['stats'] = HS_Card_Library_Snapshot::stat( $format, HS_Card_Library_Data::DEFAULT_RANK, (int) $other['dbf'] );
 			$found[]        = $other;
 		}
 		if ( array() === $found ) {

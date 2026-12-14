@@ -13,24 +13,6 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Card_Library_Data {
 
-	/** Constructed cards without the long texts: what lists, filters and related cards need. */
-	public const CARDS_OPTION = 'hs_card_library_cards';
-
-	/** Long texts of constructed cards, split by dbf so a card page reads one small option. */
-	public const TEXT_OPTION = 'hs_card_library_text_';
-
-	/** Number of text chunks. */
-	public const TEXT_CHUNKS = 16;
-
-	/** Deck statistics of constructed cards per format and rank. */
-	public const STATS_OPTION = 'hs_card_library_stats';
-
-	/** Lower-case plain texts of constructed cards, read only when someone searches. */
-	public const SEARCH_OPTION = 'hs_card_library_search';
-
-	/** Battlegrounds cards of every kind with their statistics. */
-	public const BG_OPTION = 'hs_card_library_bg';
-
 	/** Rates are shown only from this many games with the card. */
 	public const MIN_GAMES = 100;
 
@@ -208,214 +190,6 @@ final class HS_Card_Library_Data {
 	);
 
 	/**
-	 * Request-level cache of the options.
-	 *
-	 * @var array<string, array<int|string, mixed>>
-	 */
-	private static $cache = array();
-
-	/**
-	 * Request-level cache of validated statistics slices.
-	 *
-	 * @var array<string, array{fetched: int, label: string, rows: array<int, array<string, mixed>>}|null>
-	 */
-	private static $slices = array();
-
-	/** Forget the request cache (tests and the import). */
-	public static function forget(): void {
-		self::$cache  = array();
-		self::$slices = array();
-	}
-
-	/**
-	 * Stored option, read once per request.
-	 *
-	 * @param string $name Option name.
-	 * @return array<int|string, mixed>
-	 */
-	private static function read( string $name ): array {
-		if ( ! array_key_exists( $name, self::$cache ) ) {
-			$value                = get_option( $name, array() );
-			self::$cache[ $name ] = is_array( $value ) ? $value : array();
-		}
-		return self::$cache[ $name ];
-	}
-
-	/**
-	 * Store one snapshot without autoload.
-	 *
-	 * @param string                   $name  Option name.
-	 * @param array<int|string, mixed> $value Snapshot.
-	 */
-	public static function write( string $name, array $value ): void {
-		update_option( $name, $value, false );
-		self::$cache[ $name ] = $value;
-		self::$slices         = array();
-	}
-
-	/**
-	 * Constructed cards keyed by dbf.
-	 *
-	 * @return array<int, array<string, mixed>>
-	 */
-	public static function cards(): array {
-		$cards = self::read( self::CARDS_OPTION )['cards'] ?? array();
-		return is_array( $cards ) ? $cards : array();
-	}
-
-	/** Time of the constructed catalog import, or zero. */
-	public static function cards_fetched(): int {
-		return (int) ( self::read( self::CARDS_OPTION )['fetched'] ?? 0 );
-	}
-
-	/**
-	 * One constructed card.
-	 *
-	 * @param int $dbf Card dbf id.
-	 * @return array<string, mixed>|null
-	 */
-	public static function card( int $dbf ): ?array {
-		return self::cards()[ $dbf ] ?? null;
-	}
-
-	/**
-	 * Constructed card by its game id (old addresses carry it).
-	 *
-	 * @param string $id Card id.
-	 * @return array<string, mixed>|null
-	 */
-	public static function card_by_id( string $id ): ?array {
-		foreach ( self::cards() as $card ) {
-			if ( 0 === strcasecmp( (string) $card['id'], $id ) ) {
-				return $card;
-			}
-		}
-		return null;
-	}
-
-	/**
-	 * Card text in search form; reads the search option on the first call.
-	 *
-	 * @param int $dbf Card dbf id.
-	 */
-	public static function search_text( int $dbf ): string {
-		return (string) ( self::read( self::SEARCH_OPTION )[ $dbf ] ?? '' );
-	}
-
-	/**
-	 * Search form of a text: lower case, «ё» as «е», no tags.
-	 *
-	 * @param string $text Text.
-	 */
-	public static function fold( string $text ): string {
-		return mb_strtolower( str_replace( array( 'ё', 'Ё' ), 'е', wp_strip_all_tags( $text ) ) );
-	}
-
-	/**
-	 * Long texts of one card.
-	 *
-	 * @param int $dbf Card dbf id.
-	 * @return array{text: string, flavor: string, artist: string}
-	 */
-	public static function texts( int $dbf ): array {
-		$row = self::read( self::TEXT_OPTION . ( $dbf % self::TEXT_CHUNKS ) )[ $dbf ] ?? null;
-		return array(
-			'text'   => is_array( $row ) ? (string) ( $row['text'] ?? '' ) : '',
-			'flavor' => is_array( $row ) ? (string) ( $row['flavor'] ?? '' ) : '',
-			'artist' => is_array( $row ) ? (string) ( $row['artist'] ?? '' ) : '',
-		);
-	}
-
-	/**
-	 * Statistics of one format and rank: fetched time and rows keyed by dbf.
-	 *
-	 * @param string $format Public format.
-	 * @param string $rank   Public rank.
-	 * @return array{fetched: int, rows: array<int, array<string, mixed>>}|null
-	 */
-	public static function stats( string $format, string $rank = self::DEFAULT_RANK ): ?array {
-		$key = 'deck:' . $format . ':' . $rank;
-		if ( ! array_key_exists( $key, self::$slices ) ) {
-			self::$slices[ $key ] = self::slice( self::read( self::STATS_OPTION )[ $format . ':' . $rank ] ?? null );
-		}
-		$slice = self::$slices[ $key ];
-		return null === $slice ? null : array(
-			'fetched' => $slice['fetched'],
-			'rows'    => $slice['rows'],
-		);
-	}
-
-	/**
-	 * A stored statistics slice with its rows keyed by dbf, or null when it is missing or empty.
-	 *
-	 * @param mixed $slice Stored value.
-	 * @return array{fetched: int, label: string, rows: array<int, array<string, mixed>>}|null
-	 */
-	private static function slice( $slice ): ?array {
-		if ( ! is_array( $slice ) || ! is_array( $slice['rows'] ?? null ) ) {
-			return null;
-		}
-		$rows = array();
-		foreach ( $slice['rows'] as $dbf => $row ) {
-			if ( is_int( $dbf ) && is_array( $row ) ) {
-				$rows[ $dbf ] = $row;
-			}
-		}
-		return array() === $rows ? null : array(
-			'fetched' => (int) ( $slice['fetched'] ?? 0 ),
-			'label'   => (string) ( $slice['label'] ?? '' ),
-			'rows'    => $rows,
-		);
-	}
-
-	/**
-	 * Every stored statistics slice.
-	 *
-	 * @return array<int|string, mixed>
-	 */
-	public static function all_stats(): array {
-		return self::read( self::STATS_OPTION );
-	}
-
-	/**
-	 * Battlegrounds snapshot: cards by kind and statistics by kind.
-	 *
-	 * @return array{fetched: int, cards: array<string, array<int, array<string, mixed>>>, stats: array<string, array<string, mixed>>}
-	 */
-	public static function bg(): array {
-		$bg = self::read( self::BG_OPTION );
-		return array(
-			'fetched' => (int) ( $bg['fetched'] ?? 0 ),
-			'cards'   => is_array( $bg['cards'] ?? null ) ? $bg['cards'] : array(),
-			'stats'   => is_array( $bg['stats'] ?? null ) ? $bg['stats'] : array(),
-		);
-	}
-
-	/**
-	 * Battlegrounds cards of one kind keyed by dbf.
-	 *
-	 * @param string $kind Kind key (minion, spell, …).
-	 * @return array<int, array<string, mixed>>
-	 */
-	public static function bg_cards( string $kind ): array {
-		return self::bg()['cards'][ $kind ] ?? array();
-	}
-
-	/**
-	 * Statistics of one Battlegrounds kind.
-	 *
-	 * @param string $kind Kind key.
-	 * @return array{fetched: int, label: string, rows: array<int, array<string, mixed>>}|null
-	 */
-	public static function bg_stats( string $kind ): ?array {
-		$key = 'bg:' . $kind;
-		if ( ! array_key_exists( $key, self::$slices ) ) {
-			self::$slices[ $key ] = self::slice( self::bg()['stats'][ $kind ] ?? null );
-		}
-		return self::$slices[ $key ];
-	}
-
-	/**
 	 * Public slug of a Battlegrounds kind key.
 	 *
 	 * @param string $kind Kind key.
@@ -430,6 +204,15 @@ final class HS_Card_Library_Data {
 	}
 
 	/* ---------- Labels ---------- */
+
+	/**
+	 * Search form of a text: lower case, «ё» as «е», no tags.
+	 *
+	 * @param string $text Text.
+	 */
+	public static function fold( string $text ): string {
+		return mb_strtolower( str_replace( array( 'ё', 'Ё' ), 'е', wp_strip_all_tags( $text ) ) );
+	}
 
 	/**
 	 * Russian name of a set code.

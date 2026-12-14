@@ -67,7 +67,7 @@ class CardLibraryTest(unittest.TestCase):
 
     def test_loader(self):
         loader = (ROOT / "wordpress/mu-plugins/hs-card-library.php").read_text(encoding="utf-8")
-        for name in ("data", "parse", "parse-bg", "filters", "sync", "render", "render-list", "render-card", "render-bg", "page", "seo-meta", "seo", "sitemap"):
+        for name in ("data", "store", "snapshot", "parse", "parse-bg", "filters", "build", "sync", "render", "render-list", "render-card", "render-bg", "page", "seo-meta", "seo", "sitemap"):
             self.assertIn(f"hs-card-library/{name}.php", loader)
         self.assertIn("HS_Card_Library_Page::register()", loader)
         self.assertIn("HS_Card_Library_Sync::register()", loader)

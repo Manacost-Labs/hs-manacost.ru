@@ -204,7 +204,7 @@ final class HS_Card_Library_Filters {
 			return true;
 		}
 		// Constructed rows keep no text; their texts sit in a separate option read only for searches.
-		return ! empty( $card['txt'] ) && str_contains( HS_Card_Library_Data::search_text( (int) $card['dbf'] ), $needle );
+		return ! empty( $card['txt'] ) && str_contains( HS_Card_Library_Snapshot::search_text( (int) $card['dbf'] ), $needle );
 	}
 
 	/**

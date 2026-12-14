@@ -165,7 +165,7 @@ final class HS_Card_Library_Page {
 				'path' => self::BG_PATH . $parts[0] . '/',
 			);
 		}
-		$found = 1 === preg_match( '/^(?:[a-z0-9-]*-)?([1-9][0-9]{0,8})$/D', $parts[1], $card ) ? ( HS_Card_Library_Data::bg_cards( $info[0] )[ (int) $card[1] ] ?? null ) : null;
+		$found = 1 === preg_match( '/^(?:[a-z0-9-]*-)?([1-9][0-9]{0,8})$/D', $parts[1], $card ) ? HS_Card_Library_Snapshot::bg_card( $info[0], (int) $card[1] ) : null;
 		if ( null === $found ) {
 			return null;
 		}
@@ -187,9 +187,9 @@ final class HS_Card_Library_Page {
 	private static function card_route( string $segment, bool $alias ): ?array {
 		$card = null;
 		if ( 1 === preg_match( '/^(?:[a-z0-9-]*-)?([1-9][0-9]{0,8})$/D', $segment, $match ) ) {
-			$card = HS_Card_Library_Data::card( (int) $match[1] );
+			$card = HS_Card_Library_Snapshot::card( (int) $match[1] );
 		} elseif ( 1 === preg_match( HS_Card_Library_Data::CARD_ID, $segment ) && 1 === preg_match( '/[A-Z_0-9]/', $segment ) ) {
-			$card  = HS_Card_Library_Data::card_by_id( $segment );
+			$card  = HS_Card_Library_Snapshot::card_by_id( $segment );
 			$alias = true;
 		}
 		if ( null === $card ) {
@@ -304,7 +304,7 @@ final class HS_Card_Library_Page {
 		if ( null === $route ) {
 			return;
 		}
-		if ( 'alias' === $route['view'] || self::request_path() !== $route['path'] ) {
+		if ( self::request_path() !== $route['path'] ) {
 			$query = isset( $_SERVER['QUERY_STRING'] ) ? (string) wp_unslash( $_SERVER['QUERY_STRING'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- passed through unchanged to a same-site relative redirect.
 			wp_safe_redirect( $route['path'] . ( '' === $query ? '' : '?' . $query ), 301 );
 			exit;

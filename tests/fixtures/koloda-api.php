@@ -123,8 +123,13 @@ if ($scenario === 'dataset_size') {
     $response['body'] = '{"data":"' . str_repeat('a', 3 * 1048576) . '"}';
     check(!is_wp_error(Manacost_Koloda_API::get('/datasets/hsreplay_cards_wild_diamond_7d', [], 300)), 'Large card statistics dataset is accepted');
     check(is_wp_error(Manacost_Koloda_API::get('/api/v1/cards', ['page' => 3], 300)), 'Other resources keep the 2 MB limit');
-    $response['body'] = '{"data":"' . str_repeat('a', 6291457) . '"}';
-    check(is_wp_error(Manacost_Koloda_API::get('/datasets/hsreplay_cards_legend_7d', [], 300)), 'Datasets have their own upper limit');
+    check([] === array_filter(array_keys($cache), static fn($key) => !str_ends_with($key, '_error')), 'Large datasets are never cached as a transient');
+    check(20 === $calls[count($calls) - 2][1]['timeout'] && 5 === end($calls)[1]['timeout'], 'Datasets get a longer timeout');
+    $response['body'] = '{"data":"' . str_repeat('a', 9 * 1048576) . '"}';
+    check(!is_wp_error(Manacost_Koloda_API::get('/datasets/hsreplay_cards_wild_legend_7d', [], 300)), 'Datasets have headroom above the current Wild size');
+    $response['body'] = '{"data":"' . str_repeat('a', 12582913) . '"}';
+    $large = Manacost_Koloda_API::get('/datasets/hsreplay_cards_legend_7d', [], 300);
+    check(is_wp_error($large) && 'koloda_too_large' === $large->get_error_code(), 'An exceeded dataset limit has its own error code');
     echo "PASS\n"; exit;
 }
 if ($scenario === 'invalid_path') {

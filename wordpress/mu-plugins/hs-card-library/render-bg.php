@@ -32,8 +32,8 @@ final class HS_Card_Library_Render_BG {
 	private static function counts(): array {
 		$counts = array();
 		foreach ( HS_Card_Library_Data::BG_KINDS as $slug => $info ) {
-			$pool = count( array_filter( HS_Card_Library_Data::bg_cards( $info[0] ), static fn( array $card ): bool => $card['pool'] ) );
-			$all  = count( HS_Card_Library_Data::bg_cards( $info[0] ) );
+			$pool = count( array_filter( HS_Card_Library_Snapshot::bg_cards( $info[0] ), static fn( array $card ): bool => $card['pool'] ) );
+			$all  = count( HS_Card_Library_Snapshot::bg_cards( $info[0] ) );
 			if ( $all > 0 ) {
 				$counts[ $slug ] = $pool;
 			}
@@ -83,7 +83,7 @@ final class HS_Card_Library_Render_BG {
 		if ( $total > 0 ) {
 			$facts[] = HS_Card_Library_Render::count( $total ) . ' ' . HS_Card_Library_Render::plural( $total, 'карта', 'карты', 'карт' ) . ' в пуле';
 		}
-		$fetched = HS_Card_Library_Data::bg()['fetched'];
+		$fetched = HS_Card_Library_Snapshot::bg()['fetched'];
 		if ( $fetched > 0 ) {
 			$facts[] = 'обновлено ' . HS_Card_Library_Render::date( $fetched );
 		}
@@ -104,12 +104,12 @@ final class HS_Card_Library_Render_BG {
 		}
 		$html .= '</ul>';
 		$best  = self::top( 'minion', 12, 'impact' );
-		if ( array() !== $best && null !== HS_Card_Library_Data::bg_stats( 'minion' ) ) {
+		if ( array() !== $best && null !== HS_Card_Library_Snapshot::bg_stats( 'minion' ) ) {
 			$html .= '<section class="hscl-section">' . HS_Card_Library_Render::heading( 'Существа, которые сильнее всего улучшают место', 'best-minions' )
 				. self::grid( $best ) . '<p><a class="hscl-more" href="' . esc_url( HS_Card_Library_Filters::url( HS_Card_Library_Page::BG_PATH . 'minions/', array(), array( 'sort' => 'impact' ) ) ) . '">Все существа по влиянию</a></p></section>';
 		}
 		$trinkets = self::top( 'trinket', 8, 'pick' );
-		if ( array() !== $trinkets && null !== HS_Card_Library_Data::bg_stats( 'trinket' ) ) {
+		if ( array() !== $trinkets && null !== HS_Card_Library_Snapshot::bg_stats( 'trinket' ) ) {
 			$html .= '<section class="hscl-section">' . HS_Card_Library_Render::heading( 'Аксессуары, которые выбирают чаще всего', 'best-trinkets' )
 				. self::grid( $trinkets ) . '<p><a class="hscl-more" href="' . esc_url( home_url( HS_Card_Library_Page::BG_PATH . 'trinkets/' ) ) . '">Все аксессуары</a></p></section>';
 		}
@@ -125,7 +125,7 @@ final class HS_Card_Library_Render_BG {
 	 * @return list<array<string, mixed>>
 	 */
 	private static function top( string $kind, int $limit, string $sort = '' ): array {
-		$stats     = HS_Card_Library_Data::bg_stats( $kind );
+		$stats     = HS_Card_Library_Snapshot::bg_stats( $kind );
 		$selection = array(
 			'q'     => '',
 			'tier'  => '',
@@ -134,7 +134,7 @@ final class HS_Card_Library_Render_BG {
 			'pool'  => '',
 			'sort'  => '' === $sort ? HS_Card_Library_Filters::default_bg_sort( $kind ) : $sort,
 		);
-		$list      = HS_Card_Library_Filters::battlegrounds( HS_Card_Library_Data::bg_cards( $kind ), $selection, null === $stats ? null : $stats['rows'] );
+		$list      = HS_Card_Library_Filters::battlegrounds( HS_Card_Library_Snapshot::bg_cards( $kind ), $selection, null === $stats ? null : $stats['rows'] );
 		if ( 'impact' === $sort ) {
 			$list = array_values( array_filter( $list, static fn( array $card ): bool => is_array( $card['stats'] ) && ( $card['stats']['games'] ?? 0 ) >= 1000 ) );
 		} elseif ( 'pick' === $sort ) {
@@ -153,8 +153,8 @@ final class HS_Card_Library_Render_BG {
 		$info    = HS_Card_Library_Data::BG_KINDS[ $slug ];
 		$kind    = $info[0];
 		$path    = HS_Card_Library_Page::BG_PATH . $slug . '/';
-		$cards   = HS_Card_Library_Data::bg_cards( $kind );
-		$stats   = HS_Card_Library_Data::bg_stats( $kind );
+		$cards   = HS_Card_Library_Snapshot::bg_cards( $kind );
+		$stats   = HS_Card_Library_Snapshot::bg_stats( $kind );
 		$pool    = count( array_filter( $cards, static fn( array $card ): bool => $card['pool'] ) );
 		$archive = count( $cards ) - $pool;
 		$facts   = array( 'Поля сражений' );
@@ -241,7 +241,7 @@ final class HS_Card_Library_Render_BG {
 			)
 		) . '<button type="submit" class="hscl-button">Показать</button></div></form>';
 		if ( in_array( $kind, array( 'minion', 'spell', 'darkmoon_prize' ), true ) ) {
-			$present = array_unique( array_filter( array_column( HS_Card_Library_Data::bg_cards( $kind ), 'tier' ) ) );
+			$present = array_unique( array_filter( array_column( HS_Card_Library_Snapshot::bg_cards( $kind ), 'tier' ) ) );
 			sort( $present );
 			$tiers = array( '' => 'Все' );
 			foreach ( $present as $tier ) {
@@ -326,7 +326,7 @@ final class HS_Card_Library_Render_BG {
 	 */
 	public static function card( string $slug, int $dbf ): string {
 		$info = HS_Card_Library_Data::BG_KINDS[ $slug ];
-		$card = HS_Card_Library_Data::bg_cards( $info[0] )[ $dbf ] ?? null;
+		$card = HS_Card_Library_Snapshot::bg_card( $info[0], $dbf );
 		if ( null === $card ) {
 			return '';
 		}
@@ -381,7 +381,7 @@ final class HS_Card_Library_Render_BG {
 	 * @param array<string, mixed> $card Card.
 	 */
 	private static function card_stats( array $card ): string {
-		$stats = HS_Card_Library_Data::bg_stats( (string) $card['kind'] );
+		$stats = HS_Card_Library_Snapshot::bg_stats( (string) $card['kind'] );
 		$row   = $card['pool'] && null !== $stats ? ( $stats['rows'][ $card['dbf'] ] ?? null ) : null;
 		if ( ! is_array( $row ) ) {
 			return '';
@@ -424,9 +424,9 @@ final class HS_Card_Library_Render_BG {
 	 * @param array<string, mixed> $card Card.
 	 */
 	private static function similar( array $card ): string {
-		$stats = HS_Card_Library_Data::bg_stats( (string) $card['kind'] );
+		$stats = HS_Card_Library_Snapshot::bg_stats( (string) $card['kind'] );
 		$found = array();
-		foreach ( HS_Card_Library_Data::bg_cards( (string) $card['kind'] ) as $other ) {
+		foreach ( HS_Card_Library_Snapshot::bg_cards( (string) $card['kind'] ) as $other ) {
 			if ( $other['dbf'] === $card['dbf'] || $other['pool'] !== $card['pool'] ) {
 				continue;
 			}

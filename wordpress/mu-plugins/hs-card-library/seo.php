@@ -341,35 +341,38 @@ final class HS_Card_Library_Seo {
 	private static function main_entity( array $route, string $canonical ): ?array {
 		$view = (string) $route['view'];
 		if ( 'card' === $view || 'bgcard' === $view ) {
-			$card = 'card' === $view ? HS_Card_Library_Data::card( (int) $route['dbf'] ) : HS_Card_Library_Meta::bg_card( $route );
+			$card = 'card' === $view ? HS_Card_Library_Snapshot::card( (int) $route['dbf'] ) : HS_Card_Library_Meta::bg_card( $route );
 			if ( null === $card ) {
 				return null;
 			}
-			// Metadata names only the public art host: constructed cards point at its 512 px render.
-			$image = 'card' === $view ? 'https://art.hearthstonejson.com/v1/render/latest/ruRU/512x/' . $card['id'] . '.png' : (string) $card['img'];
-			return array(
+			$entity = array(
 				'@type' => 'Thing',
 				'@id'   => $canonical . '#card',
 				'name'  => (string) $card['name'],
-				'image' => $image,
 			);
+			// The image is the art the page shows; constructed art comes from the data host, which
+			// metadata never names, so their entity carries no image.
+			if ( 'bgcard' === $view ) {
+				$entity['image'] = str_replace( '/ruRU/256x/', '/ruRU/512x/', (string) $card['img'] );
+			}
+			return $entity;
 		}
 		$items = array();
 		if ( 'list' === $view ) {
 			$format    = (string) $route['format'];
 			$selection = HS_Card_Library_Filters::selection( $route, array() );
-			$stats     = HS_Card_Library_Data::stats( $format );
-			$items     = HS_Card_Library_Filters::constructed( HS_Card_Library_Data::cards(), $format, $selection, null === $stats ? null : $stats['rows'] );
+			$stats     = HS_Card_Library_Snapshot::stats( $format );
+			$items     = HS_Card_Library_Filters::constructed( HS_Card_Library_Snapshot::cards( $format ), $format, $selection, null === $stats ? null : $stats['rows'] );
 			$items     = array_map( static fn( array $card ): array => array( (string) $card['name'], home_url( HS_Card_Library_Page::card_path( $card ) ) ), array_slice( $items, 0, 10 ) );
 		} elseif ( 'kind' === $view ) {
 			$kind      = HS_Card_Library_Data::BG_KINDS[ $route['kind'] ][0];
 			$selection = HS_Card_Library_Filters::selection( $route, array() );
-			$stats     = HS_Card_Library_Data::bg_stats( $kind );
-			$items     = HS_Card_Library_Filters::battlegrounds( HS_Card_Library_Data::bg_cards( $kind ), $selection, null === $stats ? null : $stats['rows'] );
+			$stats     = HS_Card_Library_Snapshot::bg_stats( $kind );
+			$items     = HS_Card_Library_Filters::battlegrounds( HS_Card_Library_Snapshot::bg_cards( $kind ), $selection, null === $stats ? null : $stats['rows'] );
 			$items     = array_map( static fn( array $card ): array => array( (string) $card['name'], home_url( HS_Card_Library_Page::bg_card_path( $card ) ) ), array_slice( $items, 0, 10 ) );
 		} elseif ( 'bg' === $view ) {
 			foreach ( HS_Card_Library_Data::BG_KINDS as $slug => $info ) {
-				if ( array() !== HS_Card_Library_Data::bg_cards( $info[0] ) ) {
+				if ( array() !== HS_Card_Library_Snapshot::bg_cards( $info[0] ) ) {
 					$items[] = array( $info[1], home_url( HS_Card_Library_Page::BG_PATH . $slug . '/' ) );
 				}
 			}

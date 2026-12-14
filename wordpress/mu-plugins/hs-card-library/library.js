@@ -1,6 +1,6 @@
 /*
- * /library/ — filter form enhancements. Without the script the form submits with its button.
- * A changed select submits at once; empty fields are left out of the address.
+ * /library/ — filter form enhancements. The form submits only with its button, so moving through a
+ * select with the keyboard never reloads the page; empty and default fields are left out of the address.
  */
 (function () {
 	'use strict';
@@ -22,13 +22,6 @@
 		}
 	}
 	form.addEventListener('submit', clean);
-	form.addEventListener('change', function (event) {
-		var target = event.target;
-		if (target && target.matches('select[data-hscl-auto]')) {
-			clean();
-			form.submit();
-		}
-	});
 	// Back navigation restores a form whose fields were disabled before leaving the page.
 	window.addEventListener('pageshow', function () {
 		var fields = form.querySelectorAll('[disabled]');

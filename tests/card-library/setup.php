@@ -13,10 +13,9 @@ $fail = static function ( string $message ): void {
 	exit( 1 );
 };
 
-delete_option( HS_Card_Library_Page::DISABLE_OPTION );
-foreach ( array( HS_Card_Library_Sync::BUILD_OPTION, HS_Card_Library_Data::CARDS_OPTION, HS_Card_Library_Data::STATS_OPTION, HS_Card_Library_Data::BG_OPTION ) as $option ) {
-	delete_option( $option );
-}
+global $wpdb;
+$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'hs\\_card\\_library\\_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- integration reset of every library option.
+wp_cache_flush();
 delete_transient( 'hs_koloda_rate_limit' );
 
 // Old media: a "library" page with attachments named like the mode segments.
@@ -52,26 +51,26 @@ $result = array();
 for ( $step = 0; $step < 12; $step++ ) {
 	delete_transient( 'hs_card_library_sync_lock' );
 	$result = HS_Card_Library_Sync::run();
-	HS_Card_Library_Data::forget();
+	HS_Card_Library_Snapshot::forget();
 	if ( $result['completed'] ) {
 		break;
 	}
 }
-if ( ! $result['completed'] || count( HS_Card_Library_Data::cards() ) < 1000 ) {
+if ( ! $result['completed'] || array() !== $result['errors'] || $result['memory'] < 1 || count( HS_Card_Library_Snapshot::cards() ) < 1000 ) {
 	$fail( 'The import did not finish: ' . wp_json_encode( $result ) );
 }
 
-$standard = HS_Card_Library_Data::card( 122871 );
+$standard = HS_Card_Library_Snapshot::card( 122871 );
 $wild     = null;
-foreach ( HS_Card_Library_Data::cards() as $card ) {
-	if ( ! $card['std'] && null !== HS_Card_Library_Data::stats( 'wild' ) && isset( HS_Card_Library_Data::stats( 'wild' )['rows'][ $card['dbf'] ] ) && $card['dbf'] < 900000 ) {
+foreach ( HS_Card_Library_Snapshot::cards() as $card ) {
+	if ( ! $card['std'] && null !== HS_Card_Library_Snapshot::stat( 'wild', 'legend', (int) $card['dbf'] ) && $card['dbf'] < 900000 ) {
 		$wild = $card;
 		break;
 	}
 }
 $minion = null;
-foreach ( HS_Card_Library_Data::bg_cards( 'minion' ) as $card ) {
-	if ( $card['pool'] && isset( HS_Card_Library_Data::bg_stats( 'minion' )['rows'][ $card['dbf'] ] ) ) {
+foreach ( HS_Card_Library_Snapshot::bg_cards( 'minion' ) as $card ) {
+	if ( $card['pool'] && isset( HS_Card_Library_Snapshot::bg_stats( 'minion' )['rows'][ $card['dbf'] ] ) ) {
 		$minion = $card;
 		break;
 	}
@@ -81,8 +80,8 @@ if ( null === $standard || null === $wild || null === $minion ) {
 }
 echo wp_json_encode(
 	array(
-		'cards'    => count( HS_Card_Library_Data::cards() ),
-		'standard' => count( array_filter( HS_Card_Library_Data::cards(), static fn( array $card ): bool => $card['std'] ) ),
+		'cards'    => count( HS_Card_Library_Snapshot::cards() ),
+		'standard' => HS_Card_Library_Snapshot::card_count( 'standard' ),
 		'card'     => array(
 			'path' => HS_Card_Library_Page::card_path( $standard ),
 			'name' => $standard['name'],
@@ -96,7 +95,7 @@ echo wp_json_encode(
 			'path' => HS_Card_Library_Page::bg_card_path( $minion ),
 			'name' => $minion['name'],
 		),
-		'minions'  => count( array_filter( HS_Card_Library_Data::bg_cards( 'minion' ), static fn( array $card ): bool => $card['pool'] ) ),
+		'minions'  => count( array_filter( HS_Card_Library_Snapshot::bg_cards( 'minion' ), static fn( array $card ): bool => $card['pool'] ) ),
 	),
 	JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
 );
