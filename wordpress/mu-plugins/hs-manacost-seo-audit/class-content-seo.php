@@ -173,7 +173,7 @@ final class HS_Manacost_SEO_Content {
 		$missing = array();
 		$suffix  = '' !== $path_scope
 			? '(?:&[^\r\n \t]*)?[ \t]+' . preg_quote( $path_scope, '/' ) . '[ \t]*(?:\r|$)'
-			: '(?:&|[ \t]*(?:\r|$))';
+			: '(?:&[^\r\n \t]*)?[ \t]*(?:\r|$)';
 
 		foreach ( $params as $param ) {
 			$quoted = preg_quote( $param, '/' );
