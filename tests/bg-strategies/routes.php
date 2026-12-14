@@ -114,7 +114,7 @@ class WP_HTML_Tag_Processor {
     public function get_modifiable_text() { return $this->body; }
     public function set_modifiable_text($json) { $this->body = $json; }
 }
-function wp_json_encode($data, $flags) { return json_encode($data, $flags); }
+function wp_json_encode($data, $flags = 0) { return json_encode($data, $flags); }
 function wp_parse_url($url, $component) { return parse_url($url, $component); }
 function sanitize_text_field($value) { return $value; }
 require dirname(__DIR__, 2) . '/wordpress/mu-plugins/manacost-domain-mirror.php';
@@ -126,3 +126,39 @@ $rewritten = Manacost_Domain_Mirror::rewrite_output($processor->body);
 $nodes = json_decode($rewritten, true, 512, JSON_THROW_ON_ERROR)['@graph'];
 expect_strategy(in_array($url.'#webpage', array_column($nodes, '@id'), true), 'Primary graph on mirror');
 expect_strategy(!str_contains(json_encode($nodes), 'hs-manacost.com'), 'No mirror identifiers');
+
+// Render the real listing with the same provider order as the interactive catalog.
+function esc_html($text) { return htmlspecialchars($text, ENT_QUOTES); }
+function esc_attr($text) { return esc_html($text); }
+function disabled(...$args) {}
+function plugin_dir_url($file) { return '/plugins/'; }
+function get_header() {}
+function get_footer() {}
+class HS_BG_Timewarp_Page {
+    public static function asset($file) { return '/tier/' . $file; }
+}
+$_SERVER['REQUEST_URI'] = $root;
+HS_BG_Strategies::request([]);
+$GLOBALS['options']['hs_bg_strategies_progress'] = ['patch'=>'37.2.1'];
+ob_start();
+require dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-bg-strategies/template.php';
+$html = ob_get_clean();
+expect_strategy(str_contains($html, 'Патч 37.2.1'), 'Show the known patch');
+expect_strategy(str_contains($html, '13.12.2026'), 'Preserve the editorial snapshot date');
+expect_strategy(substr_count($html, 'class="build-notes"') === 6, 'Three highlighted builds per provider');
+foreach (['hs', 'fs'] as $provider) {
+    $ranked = array_merge(...array_values(Manacost\BGStrategies\tiers($rows, $provider)));
+    foreach (array_slice($ranked, 0, 3, true) as $slug => $row) {
+        $path = $root . $slug . '.html' . ($provider === 'fs' ? '?source=fs' : '');
+        $names = array_map(fn($id) => HS_BG_Strategies::catalog()['cards'][$id]['name'], $row['sources'][$provider]['ids']);
+        $article = explode('</article>', explode('href="' . $path . '"', $html, 2)[1], 2)[0];
+        expect_strategy(str_contains($article, esc_html(implode(', ', $names))), 'Visible key cards for ' . $path);
+        expect_strategy(str_contains($article, 'href="' . $path . '#overview"'), 'Example boards for ' . $path);
+    }
+}
+foreach (['', '<bad>', '1..3', str_repeat('1', 30) . '.1'] as $invalid) {
+    $GLOBALS['options']['hs_bg_strategies_progress'] = ['patch'=>$invalid];
+    ob_start();
+    Manacost\BGStrategies\render();
+    expect_strategy(!str_contains(ob_get_clean(), '<li>Патч '), 'Omit missing or malformed patches');
+}

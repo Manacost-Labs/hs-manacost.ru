@@ -49,6 +49,10 @@ function render(): void {
 					</nav>
 					<div class="hs-cat-head__titlerow"><h1 class="hs-cat-head__title">Сборки Полей сражений — тир-лист меты</h1></div>
 					<ul class="hs-cat-head__stats">
+						<?php $patch = get_option( Automation::STATUS, array() )['patch'] ?? ''; ?>
+						<?php if ( is_string( $patch ) && strlen( $patch ) <= 30 && preg_match( '/^\d+(?:\.\d+)+$/D', $patch ) ) : ?>
+							<li>Патч <?php echo esc_html( $patch ); ?></li>
+						<?php endif; ?>
 						<?php foreach ( array( 'hs', 'patch', 3, 7 ) as $period ) : ?>
 							<li data-stamp="<?php echo esc_attr( (string) $period ); ?>" <?php echo 'hs' === $period ? '' : 'hidden'; ?>>
 								<?php echo esc_html( 'hs' === $period ? 'HSReplay' : 'Firestone' ); ?> · <?php echo esc_html( isset( $data['dates'][ $period ] ) ? 'обновлено ' . wp_date( 'd.m.Y H:i', $data['dates'][ $period ] ) : 'данные на 13.12.2026' ); ?>
