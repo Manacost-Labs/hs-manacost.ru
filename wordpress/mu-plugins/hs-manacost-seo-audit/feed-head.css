@@ -1,7 +1,7 @@
 /* Deck feed (/hearthstone-top-decks/): full-width banner like the category pages (HS_Manacost_SEO_Feed::lift() puts it
-   under the site header, above the partner ad), the reviewed picks card and the links of the class header and the method
-   block. Printed inline by HS_Manacost_SEO_Feed::style(). Selectors carry one extra
-   class so Newspaper's p/h1 rules and the dark theme's :is(p) colour do not win. */
+   under the site header, above the partner ad) and the links of the class header and the method block.
+   Printed inline by HS_Manacost_SEO_Feed::style(). Selectors carry one extra class so Newspaper's p/h1 rules
+   and the dark theme's :is(p) colour do not win. */
 .hs-decks-class-header {
 	overflow-wrap: anywhere;
 }
@@ -172,195 +172,9 @@ html[data-hs-theme="dark"] .hs-decks-top .hs-decks-head__text p.hs-decks-head__d
 	color: #fff;
 }
 
-/* Reviewed picks: a card like the deck cards (navy bar with a gold start), three picks side by side. */
-.hs-decks-head .hs-decks-picks {
-	--hs-picks-ink: #102a36;
-	--hs-picks-navy: #063b51;
-	--hs-picks-gold: #a67c2d;
-	--hs-picks-gold-text: #6f521b;
-	--hs-picks-paper: #fff;
-	--hs-picks-line: #cbd7dc;
-	--hs-picks-rule: #e3eaed;
-	--hs-picks-text: #33454e;
-	--hs-picks-muted: #5b707b;
-	position: relative;
-	overflow: hidden;
-	margin: 0;
-	padding: 23px 20px 18px;
-	border: 1px solid var(--hs-picks-line);
-	border-radius: 6px;
-	background: var(--hs-picks-paper);
-	box-shadow: 0 2px 0 rgba(6, 59, 81, 0.06), 0 8px 22px rgba(16, 42, 54, 0.07);
-	color: var(--hs-picks-ink);
-}
-
-html[data-hs-theme="dark"] .hs-decks-head .hs-decks-picks {
-	--hs-picks-ink: var(--hs-dark-ink, #e7eaec);
-	--hs-picks-navy: var(--hs-dark-navy, #0f3b50);
-	--hs-picks-gold: var(--hs-dark-gold, #e0bd6e);
-	--hs-picks-gold-text: var(--hs-dark-gold, #e0bd6e);
-	--hs-picks-paper: var(--hs-dark-surface-2, #23282c);
-	--hs-picks-line: var(--hs-dark-line, #343b40);
-	--hs-picks-rule: var(--hs-dark-line, #343b40);
-	--hs-picks-text: var(--hs-dark-ink-2, #c3c9cd);
-	--hs-picks-muted: var(--hs-dark-muted, #98a2a9);
-	box-shadow: none;
-}
-
-.hs-decks-head .hs-decks-picks::before {
-	content: "";
-	position: absolute;
-	inset: 0 0 auto;
-	box-sizing: border-box;
-	height: 5px;
-	border-left: 56px solid var(--hs-picks-gold);
-	background: var(--hs-picks-navy);
-	pointer-events: none;
-}
-
-.hs-decks-head .hs-decks-picks__head {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	justify-content: space-between;
-	gap: 4px 16px;
-	margin: 0 0 14px;
-}
-
-.hs-decks-head .hs-decks-picks h2.hs-decks-picks__title,
-html[data-hs-theme="dark"] .hs-decks-head .hs-decks-picks h2.hs-decks-picks__title {
-	margin: 0;
-	padding: 0;
-	font: 700 20px/26px Roboto, Arial, sans-serif;
-	color: var(--hs-picks-ink);
-}
-
-.hs-decks-head .hs-decks-picks .hs-decks-picks__by {
-	font: 400 12px/16px "Open Sans", Arial, sans-serif;
-	color: var(--hs-picks-muted);
-}
-
-.hs-decks-head .hs-decks-picks ul.hs-decks-picks__list {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.hs-decks-head .hs-decks-picks li.hs-decks-picks__item {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: 4px;
-	margin: 0;
-	padding: 2px 20px;
-	border-left: 1px solid var(--hs-picks-rule);
-}
-
-.hs-decks-head .hs-decks-picks li.hs-decks-picks__item:first-child {
-	padding-left: 0;
-	border-left: 0;
-}
-
-.hs-decks-head .hs-decks-picks li.hs-decks-picks__item::before {
-	content: none;
-}
-
-.hs-decks-head .hs-decks-picks a.hs-decks-picks__name,
-html[data-hs-theme="dark"] .hs-decks-head .hs-decks-picks a.hs-decks-picks__name {
-	font: 700 17px/22px Roboto, Arial, sans-serif;
-	color: var(--hs-picks-ink);
-	text-decoration: none;
-}
-
-.hs-decks-head .hs-decks-picks a.hs-decks-picks__name:hover {
-	text-decoration: underline;
-	text-decoration-color: var(--hs-picks-gold);
-	text-underline-offset: 3px;
-}
-
-.hs-decks-head .hs-decks-picks .hs-decks-picks__mode {
-	font: 600 11px/16px "Open Sans", Arial, sans-serif;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-	color: var(--hs-picks-gold-text);
-}
-
-.hs-decks-head .hs-decks-picks p.hs-decks-picks__why,
-html[data-hs-theme="dark"] .hs-decks-head .hs-decks-picks p.hs-decks-picks__why {
-	margin: 2px 0 0;
-	font: 400 14px/20px "Open Sans", Arial, sans-serif;
-	color: var(--hs-picks-text);
-}
-
-.hs-decks-head .hs-decks-picks__titlewrap {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
-}
-
-.hs-decks-head .hs-decks-picks__badge {
-	display: inline-block;
-	padding: 2px 8px;
-	border-radius: 999px;
-	border: 1px solid var(--hs-picks-gold);
-	font: 600 11px/16px "Open Sans", Arial, sans-serif;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
-	color: var(--hs-picks-gold-text);
-}
-
-.hs-decks-head .hs-decks-picks p.hs-decks-picks__note,
-html[data-hs-theme="dark"] .hs-decks-head .hs-decks-picks p.hs-decks-picks__note {
-	margin: 0 0 12px;
-	font: 400 13px/19px "Open Sans", Arial, sans-serif;
-	color: var(--hs-picks-muted);
-}
-
-.hs-decks-head .hs-decks-picks p.hs-decks-picks__facts,
-html[data-hs-theme="dark"] .hs-decks-head .hs-decks-picks p.hs-decks-picks__facts {
-	margin: 4px 0 0;
-	font: 600 12px/18px "Open Sans", Arial, sans-serif;
-	color: var(--hs-picks-muted);
-}
-
-.hs-decks-head .hs-decks-picks__actions {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px 12px;
-	margin-top: 8px;
-}
-
-.hs-decks-head .hs-decks-picks__copy {
-	padding: 6px 11px;
-	border: 1px solid var(--hs-picks-navy);
-	border-radius: 4px;
-	background: var(--hs-picks-navy);
-	color: #fff;
-	font: 600 12px/16px "Open Sans", Arial, sans-serif;
-	cursor: pointer;
-}
-
-.hs-decks-head .hs-decks-picks__copy:hover {
-	filter: brightness(1.1);
-}
-
-.hs-decks-head .hs-decks-picks__listlink {
-	font: 600 12px/16px "Open Sans", Arial, sans-serif;
-}
-
 .hs-decks-feed-heading {
 	margin: 8px 0 14px;
 	font: 700 22px/28px Roboto, Arial, sans-serif;
-}
-
-/* «Быстрый старт:» — the lead of a reason, then the fact. */
-.hs-decks-head .hs-decks-picks b.hs-decks-picks__hook {
-	font-weight: 700;
-	color: var(--hs-picks-ink);
 }
 
 @media (max-width: 767px) {
@@ -402,16 +216,5 @@ html[data-hs-theme="dark"] .hs-decks-head .hs-decks-picks p.hs-decks-picks__fact
 	html[data-hs-theme="dark"] .hs-decks-top .hs-decks-head__text p.hs-decks-head__desc {
 		font-size: 13px;
 		line-height: 19px;
-	}
-
-	.hs-decks-head .hs-decks-picks {
-		padding: 21px 16px 6px;
-	}
-
-	.hs-decks-head .hs-decks-picks li.hs-decks-picks__item,
-	.hs-decks-head .hs-decks-picks li.hs-decks-picks__item:first-child {
-		padding: 12px 0;
-		border-top: 1px solid var(--hs-picks-rule);
-		border-left: 0;
 	}
 }

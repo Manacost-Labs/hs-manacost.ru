@@ -17,7 +17,6 @@ require_once __DIR__ . '/hs-manacost-seo-audit/class-sections-sitemap.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-legacy-shortcodes.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-content-seo.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-feed.php';
-require_once __DIR__ . '/hs-manacost-seo-audit/class-ladder.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-archives.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-article.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-attachments.php';

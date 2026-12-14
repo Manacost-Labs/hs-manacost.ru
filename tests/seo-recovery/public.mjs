@@ -40,8 +40,9 @@ try {
         assert.equal(redirect.headers().location, target, old);
         const response = await get(target);
         assert.equal(response.status(), 200, target);
-        if (!suffix && process.env.EXPECT_PICKS) assert.match(response.headers()['cache-control'], /no-store/);
         await html.setContent(await response.text());
+        assert.equal(await html.locator('.hs-decks-picks').count(), 0, target);
+        assert.equal(await html.locator('.hs-decks-ad-card').count(), 0, target);
         assert.deepEqual(await html.locator('link[rel="canonical"]').evaluateAll(els => els.map(el => el.href)), [target]);
         assert.equal(await html.locator('h1').count(), 1, target);
         assert.match((await html.locator('h1').textContent()).trim(), /^Топ колоды .*Hearthstone$/);
@@ -124,21 +125,21 @@ try {
         history.replaceState({}, '', path);
     });
     assert.equal(referer, origin + '/');
-    const picks = await page.locator('.hs-decks-picks:visible li').count();
-    assert.equal(picks, Number(process.env.EXPECT_PICKS || 0));
+    assert.equal(await page.locator('.hs-decks-picks').count(), 0);
+    assert.equal(await page.locator('.hs-decks-ad-card').count(), 0);
     for (const [slug, name] of [['mag', 'Мага '], ['zhrec', 'Жреца '], ['', '']]) {
         await page.locator('input[name=hs_class][value="' + slug + '"]').evaluate(el => el.click());
         await page.waitForFunction(text => document.querySelector('h1')?.innerText.trim() === text,
             'Топ колоды ' + name + 'Hearthstone');
         assert.equal(await page.locator('h1').count(), 1);
         assert.equal(new URL(page.url()).pathname, feed + (slug ? slug + '/' : ''));
-        assert.equal(await page.locator('.hs-decks-picks:visible li').count(), slug ? 0 : picks);
+        assert.equal(await page.locator('.hs-decks-picks').count(), 0);
     }
     await page.goto(feed + 'mag/');
     await page.goBack();
     assert.equal(await page.locator('h1').count(), 1);
     assert.deepEqual(errors, []);
-    console.log('PASS 12 routes, 3 archive notices, keyboard, 9 widths, AJAX and back. Local picks:', picks);
+    console.log('PASS 12 routes, 3 archive notices, keyboard, 9 widths, AJAX and back.');
 } finally {
     await browser.close();
 }
