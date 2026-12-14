@@ -46,6 +46,15 @@ class MonitorTests(unittest.TestCase):
         self.assertIn("noindex", row["issues"])
         self.assertIn("canonical", row["issues"])
 
+    def test_daily_checks_new_articles_against_post_maps(self):
+        path = "/sitemap-pt-post-1.xml"
+        self.site["/sitemap.xml"] = INDEX.replace("/post-sitemap.xml", path)
+        self.site[path] = MAP.replace("/one/", "/other/")
+        rows = self.scan("daily")
+        self.assertIn("missing_from_sitemap", next(r for r in rows if r["kind"] == "page")["issues"])
+        self.site[path] = MAP
+        self.assertFalse(any(row["issues"] for row in self.scan("daily")))
+
     def test_resume_across_runs_keeps_duplicates_and_link_source(self):
         self.scan(limit=4)
         self.assertEqual(len(self.calls), 4)

@@ -143,6 +143,7 @@ def scan(mode, state, limit):
             queue = targets if kind == "link" else pending
             queue[path] = [kind, source]
 
+    post_maps, checked_maps, mapped = set(), set(), set()
     for index in range(limit):
         # Reserve one request in four for non-sitemap links, even on large sites.
         queue = targets if targets and (not pending or index % 4 == 0) else pending
@@ -199,7 +200,15 @@ def scan(mode, state, limit):
                 if not links:
                     row["issues"].append("empty_" + kind)
                 if not weekly and kind == "map":
-                    if any(not internal(link) for link in links):
+                    locations = {internal(link) for link in links}
+                    if child == "map":
+                        post_maps.update(loc for loc in locations if loc and re.fullmatch(r"/sitemap-pt-post-[0-9]+\.xml", loc))
+                        for loc in sorted(post_maps):
+                            enqueue(loc, "map", path)
+                    elif path in post_maps:
+                        checked_maps.add(path)
+                        mapped.update(locations)
+                    if None in locations:
                         row["issues"].append("invalid_location")
                     continue
             elif kind == "page":
@@ -228,6 +237,13 @@ def scan(mode, state, limit):
                 seen.add(path)
             if not index:
                 break
+    if not weekly and post_maps:
+        if checked_maps != post_maps or pending:
+            rows[0]["issues"].append("incomplete_daily_scan")
+        elif mapped:
+            for row in rows:
+                if row["kind"] == "page" and row["status"] == 200 and not row["issues"] and internal(row["url"]) not in mapped:
+                    row["issues"].append("missing_from_sitemap")
     cycle["seen"] = sorted(seen)
     if weekly and not pending and not targets:
         state.pop("weekly", None)
@@ -241,7 +257,7 @@ def main():
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
     state = json.loads(args.state.read_text()) if args.state.exists() else {}
-    rows = scan(args.mode, state, 240 if args.mode == "weekly" else 32)
+    rows = scan(args.mode, state, 240 if args.mode == "weekly" else 64)
     summary = {"mode": args.mode, "checked_at": time.time(), "rows": len(rows),
                "failed": sum(bool(row["issues"]) for row in rows),
                "weekly_pending": sum(len(state.get("weekly", {}).get(k, {})) for k in ("pending", "targets")),
