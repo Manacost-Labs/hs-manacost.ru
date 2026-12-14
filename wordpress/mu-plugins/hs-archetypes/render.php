@@ -52,6 +52,9 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 			$html .= '<p class="hs-arch-note">Для этой выборки статистики пока нет. <a href="' . esc_url( HS_Archetypes_Page::list_url( $format ) ) . '">Показать все ранги за текущий патч</a></p>';
 			return $head . self::frame( $nav . self::view( $html . self::list_links( $format ) ) );
 		}
+		if ( 'all' === $selection['rank'] && 'patch' === $selection['period'] ) {
+			$html .= self::overview( $format, $all_rows, $fetched );
+		}
 		$html .= self::class_strip( $format, $selection, $all_rows );
 		$rows  = '' === $selection['class'] ? $all_rows : array_values( array_filter( $all_rows, static fn( array $row ): bool => $row['class'] === $selection['class'] ) );
 		if ( array() === $rows ) {
@@ -63,6 +66,113 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 			$html .= '<p class="hs-arch-note">Статистика давно не обновлялась: данные от ' . esc_html( self::date( $fetched ) ) . '.</p>';
 		}
 		return $head . self::frame( $nav . self::view( $html . self::list_links( $format ) ) );
+	}
+
+	/**
+	 * Overall ranking stays above the local class filter, independent of table sort.
+	 *
+	 * @param string                     $format  Public format value.
+	 * @param list<array<string, mixed>> $rows    All classes for this patch.
+	 * @param int                        $fetched Slice timestamp.
+	 */
+	private static function overview( string $format, array $rows, int $fetched ): string {
+		$leaders = HS_Archetypes_Data::leaders( $format )['top'];
+		$parts   = array();
+		foreach ( array_slice( $leaders, 0, 3 ) as $row ) {
+			$parts[] = self::stat_link( $format, $row, self::pct( $row['wr'] ) );
+		}
+		$html = '';
+		if ( $parts ) {
+			$html .= '<p><strong>Лидеры по винрейту</strong> (от ' . esc_html( self::number( HS_Archetypes_Data::INDEX_GAMES ) ) . ' игр) · ' . implode( ' · ', $parts ) . '</p>';
+		}
+		$popular = HS_Archetypes_Data::sort( $rows, 'popularity' )[0] ?? null;
+		if ( isset( $popular['pop'] ) ) {
+			$html .= '<p><strong>Самый популярный архетип</strong> · ' . self::stat_link( $format, $popular, self::pct( $popular['pop'] ) ) . ' игр</p>';
+		}
+		$html .= self::movement( $format, $rows, $fetched );
+		if ( '' === $html ) {
+			return '';
+		}
+		$wild = 'wild' === $format;
+		$url  = home_url( $wild ? '/volnyj/?f=meta' : '/category/meta-game/' );
+		return '<section class="hs-arch-overview"><div class="hs-arch-note"><h2 class="hs-arch-h2">Мета патча · все классы</h2>'
+			. $html . '<a href="' . esc_url( $url ) . '">' . ( $wild ? 'Мета-отчёты Вольного формата' : 'Мета-отчёты недели' ) . '</a></div></section>';
+	}
+
+	/**
+	 * Show extremes only among observations ending on the same UTC date.
+	 *
+	 * @param string                     $format  Public format value.
+	 * @param list<array<string, mixed>> $rows    All classes for this patch.
+	 * @param int                        $fetched Slice timestamp.
+	 */
+	private static function movement( string $format, array $rows, int $fetched ): string {
+		$latest = 0;
+		foreach ( $rows as $row ) {
+			$time = (int) ( $row['weekly']['t'] ?? 0 );
+			if ( $time <= $fetched + DAY_IN_SECONDS ) {
+				$latest = max( $latest, $time );
+			}
+		}
+		if ( $latest < $fetched - 2 * DAY_IN_SECONDS || ! $latest ) {
+			return '';
+		}
+		$day    = gmdate( 'Y-m-d', $latest );
+		$rows   = array_values( array_filter( $rows, static fn( array $row ): bool => gmdate( 'Y-m-d', (int) ( $row['weekly']['t'] ?? 0 ) ) === $day ) );
+		$html   = '';
+		$labels = array(
+			'wr'  => 'Винрейт',
+			'pop' => 'Популярность',
+		);
+		foreach ( $labels as $field => $label ) {
+			$changes = self::extremes( $format, $rows, $field );
+			if ( $changes ) {
+				$html .= '<p>' . $label . ' · ' . implode( ' · ', $changes ) . '</p>';
+			}
+		}
+		return '' === $html ? '' : '<strong>Изменения за 7 дней</strong> (' . esc_html( gmdate( 'd.m', $latest - 7 * DAY_IN_SECONDS ) . '–' . gmdate( 'd.m', $latest ) ) . ')' . $html;
+	}
+
+	/**
+	 * Largest gain and drop, omitting flat or unknown changes.
+	 *
+	 * @param string                     $format Public format value.
+	 * @param list<array<string, mixed>> $rows   Comparable snapshots.
+	 * @param string                     $field Winrate or popularity.
+	 * @return list<string>
+	 */
+	private static function extremes( string $format, array $rows, string $field ): array {
+		$changes    = array();
+		$directions = array(
+			1  => 'рост',
+			-1 => 'спад',
+		);
+		foreach ( $directions as $sign => $label ) {
+			$best = 0;
+			$link = '';
+			foreach ( $rows as $row ) {
+				$value = (float) ( $row['weekly'][ $field ] ?? 0 );
+				if ( $value * $sign > $best ) {
+					$best = $value * $sign;
+					$link = $label . ' ' . self::stat_link( $format, $row, ( $value > 0 ? '+' : '' ) . self::decimal( $value ) . ' п. п.' );
+				}
+			}
+			if ( '' !== $link ) {
+				$changes[] = $link;
+			}
+		}
+		return $changes;
+	}
+
+	/**
+	 * Link a metric to its archetype.
+	 *
+	 * @param string               $format Public format value.
+	 * @param array<string, mixed> $row    Archetype.
+	 * @param string               $value Formatted metric.
+	 */
+	private static function stat_link( string $format, array $row, string $value ): string {
+		return '<a href="' . esc_url( HS_Archetypes_Page::detail_url( $format, (string) $row['slug'] ) ) . '">' . esc_html( (string) $row['name'] ) . '</a> ' . esc_html( $value );
 	}
 
 	/**
