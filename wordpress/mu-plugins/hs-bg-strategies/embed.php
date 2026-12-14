@@ -89,7 +89,7 @@ function embed_strategy( $atts ): string {
  */
 function embed_unit( array $data, string $card_id ): void {
 	$card = $data['cards'][ $card_id ] ?? null;
-	if ( ! is_array( $card ) ) {
+	if ( ! is_array( $card ) || ! is_string( $card['art'] ?? null ) ) {
 		return;
 	}
 	?>

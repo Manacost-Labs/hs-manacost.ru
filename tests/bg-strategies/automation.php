@@ -124,6 +124,9 @@ $broken['tiers'] = array_diff_key($broken['tiers'], [$broken['cards'][$murloc[0]
 $snapshot->setValue(null,$broken);
 $embed = embed_strategy(['id'=>'murloc-hand','source'=>'hs']);
 expect(substr_count($embed,'class="hs-bgs-unit"')===count($murloc) && substr_count($embed,'class="hs-bgs-tier"')<count($murloc), 'Missing tier art keeps the article card');
+$broken['cards'][$murloc[1]]['art'] = null;
+$snapshot->setValue(null,$broken);
+expect(substr_count(embed_strategy(['id'=>'murloc-hand','source'=>'hs']),'class="hs-bgs-unit"')===count($murloc)-1, 'Key card without art is skipped');
 $broken['cards'][$broken['rows']['murloc-hand']['portrait']]['art'] = null;
 $snapshot->setValue(null,$broken);
 expect(embed_strategy(['id'=>'murloc-hand','source'=>'hs'])==='', 'Missing portrait hides the card instead of breaking the article');
