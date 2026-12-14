@@ -1,5 +1,6 @@
 <?php
 define( 'ABSPATH', __DIR__ );
+function add_shortcode(...$args) {}
 function add_filter( $hook, $callback, ...$args ) { $GLOBALS['filters'][ $hook ] = $callback; $GLOBALS['priorities'][ $hook ] = $args[0] ?? 10; }
 function status_header( $code ) {}
 class WP_Query {

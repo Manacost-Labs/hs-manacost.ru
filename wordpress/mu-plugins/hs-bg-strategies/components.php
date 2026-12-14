@@ -64,7 +64,6 @@ function icon( string $key ): void {
 		'search'   => 'M20.5 20.5l-5-5M17.5 10.5a7 7 0 1 1-14 0 7 7 0 1 1 14 0',
 		'filter'   => 'M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0m7 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
 		'close'    => 'M5 5l14 14M5 19 19 5',
-		'info'     => 'M12 16v-5m0-4h.01M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',
 		'out'      => 'M5 19 19 5M6 5h13v13',
 		'download' => 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
 		'stack'    => 'M3 5h18v5H3zM3 14h18v5H3z',
@@ -114,7 +113,25 @@ function switcher( array $sources ): void {
  */
 function rank_badge( string $tier ): void {
 	?>
-	<span class="rank rank<?php echo esc_attr( $tier ); ?>"><?php echo esc_html( $tier ); ?></span>
+	<img class="rank" width="40" height="40" src="<?php echo esc_url( \HS_BG_Timewarp_Page::asset( 'tier-' . strtolower( $tier ) . '.webp' ) ); ?>" alt="<?php echo esc_attr( $tier ); ?>" decoding="async" data-no-lazy="1">
+	<?php
+}
+
+/**
+ * Keep the editor action outside the stretched strategy link.
+ *
+ * @param array<string, mixed> $row Strategy.
+ */
+function portrait( array $row ): void {
+	$card = \HS_BG_Strategies::catalog()['cards'][ $row['portrait'] ];
+	?>
+	<span class="portrait">
+		<span class="cover"><img alt="" loading="lazy" src="<?php echo esc_url( asset( $card['art'] ) ); ?>"></span>
+		<button class="copyCode" type="button" title="Скопировать шорткод" aria-label="Скопировать шорткод — <?php echo esc_attr( $row['title'] ); ?>" hidden>
+			<?php // Google Material Icons, content_copy, Apache 2.0. See ../hs-manacost-site-header/icons-LICENSE.txt. ?>
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+		</button>
+	</span>
 	<?php
 }
 

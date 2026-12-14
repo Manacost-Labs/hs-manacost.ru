@@ -11,6 +11,34 @@
 	let source = sources.find(b => b.dataset.src === url.searchParams.get('source'))?.dataset.src || sources[0].dataset.src;
 	const saved = new Set();
 
+	// The HTML is cached for all visitors. Reuse the games feed's read-only author check.
+	async function editorTools() {
+		if (!document.body.classList.contains('logged-in')) return;
+		const response = await fetch('/wp-admin/admin-ajax.php', {
+			method: 'POST', credentials: 'same-origin', body: new URLSearchParams({ action: 'hs_bg_games_editor' }),
+		});
+		if (!response.ok || (await response.json()).editor !== true) return;
+		const status = one('[data-copy-status]');
+		let reset;
+		for (const button of all('.copyCode')) {
+			button.hidden = false;
+			button.onclick = async () => {
+				const id = (view || button.closest('.item')).dataset.key;
+				const code = '[hs_bg_strategy id="' + id + '" source="' + source + '"]';
+				clearTimeout(reset);
+				status.textContent = '';
+				try {
+					await navigator.clipboard.writeText(code);
+					status.textContent = 'Скопировано в буфер обмена';
+					reset = setTimeout(() => { status.textContent = ''; }, 2200);
+				} catch {
+					window.prompt('Скопируйте шорткод для статьи', code);
+				}
+			};
+		}
+	}
+	editorTools().catch(() => { /* Keep the actions hidden if the role check fails. */ });
+
 	function loadFavorites() {
 		try {
 			const keys = JSON.parse(localStorage.getItem('mcBgSaved') || '[]');
@@ -153,7 +181,6 @@
 		document.addEventListener('keydown', event => {
 			if (event.key === 'Escape') toggleMenu(null, true);
 		});
-		one('#about').onclick = () => one('#method').showModal();
 
 		function draw() {
 			const q = norm(query.value);

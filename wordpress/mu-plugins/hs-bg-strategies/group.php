@@ -38,10 +38,12 @@ function tier_group( array $group, string $source, string $tier ): void {
 			?>
 			<article class="item" data-key="<?php echo esc_attr( $key ); ?>" data-type="<?php echo esc_attr( $entry['game'] ); ?>" data-diff="<?php echo esc_attr( $info['diff'] ); ?>" data-search="<?php echo esc_attr( implode( '|', array_merge( array( $entry['title'], $entry['alias'], $entry['tribe'] ), $card_names ) ) ); ?>">
 				<div class="line">
-					<a class="intro" href="<?php echo esc_url( $root . $key . '.html' . ( $fire ? '?source=fs' : '' ) ); ?>">
-						<span class="cover"><img alt="" loading="lazy" src="<?php echo esc_url( asset( $data['cards'][ $entry['portrait'] ]['art'] ) ); ?>"></span>
-						<span><small><?php echo esc_html( $entry['tribe'] ); ?></small><b><?php echo esc_html( $entry['title'] ); ?></b><em class="<?php echo esc_attr( $info['diff'] ); ?>"><i></i><?php echo esc_html( DIFFICULTY[ $info['diff'] ] ); ?> сложность</em></span>
-					</a>
+					<div class="identity">
+						<?php portrait( $entry ); ?>
+						<a class="intro" href="<?php echo esc_url( $root . $key . '.html' . ( $fire ? '?source=fs' : '' ) ); ?>">
+							<span><small><?php echo esc_html( $entry['tribe'] ); ?></small><b><?php echo esc_html( $entry['title'] ); ?></b><em class="<?php echo esc_attr( $info['diff'] ); ?>"><i></i><?php echo esc_html( DIFFICULTY[ $info['diff'] ] ); ?> сложность</em></span>
+						</a>
+					</div>
 					<div class="cards">
 						<?php
 						foreach ( $info['ids'] as $card_id ) {

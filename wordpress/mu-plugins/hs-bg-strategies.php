@@ -12,6 +12,7 @@ defined( 'ABSPATH' ) || exit;
 require_once __DIR__ . '/hs-bg-strategies/sync.php';
 HS_BG_Strategies_Sync::register();
 require_once __DIR__ . '/hs-bg-strategies/seo.php';
+require_once __DIR__ . '/hs-bg-strategies/embed.php';
 
 /** A virtual archive and its finite set of strategy pages. */
 final class HS_BG_Strategies {
@@ -28,7 +29,7 @@ final class HS_BG_Strategies {
 	private static $slug = '';
 
 	/**
-	 * Request-local, loaded only for a matching path.
+	 * Request-local, loaded only for a matching path or shortcode.
 	 *
 	 * @var array<string, mixed>|null
 	 */

@@ -35,16 +35,8 @@ function listing(): void {
 				<?php endif; ?>
 			<?php endforeach; ?>
 		</ul></noscript>
-		<div class="below"><button id="about">Откуда данные <?php icon( 'info' ); ?></button><a href="/category/polya-srazhenij/gajdy-po-strategijam-polej-srazhenij/">Гайды по стратегиям <?php icon( 'out' ); ?></a></div>
+		<div class="below"><a href="/category/polya-srazhenij/gajdy-po-strategijam-polej-srazhenij/">Гайды по стратегиям <?php icon( 'out' ); ?></a></div>
 	</div>
-	<dialog id="method" aria-labelledby="method-title">
-		<button aria-label="Закрыть"><?php icon( 'close' ); ?></button>
-		<h2 id="method-title">Источники данных</h2>
-		<p>Статистика обновляется автоматически. Дата в шапке относится к выбранному источнику и периоду. Каждый источник оценивает силу и сложность сборок по своей шкале.</p>
-		<p><a href="https://hsreplay.net/battlegrounds/comps/">HSReplay ↗</a> даёт тиры и ключевые карты. Дополнительные карты для этих сборок подобраны отдельно.</p>
-		<p><a href="https://www.firestoneapp.com/battlegrounds/comps">Firestone ↗</a> даёт составы и тиры. Фильтры периода и рейтинга меняют среднее место и число партий, сохраняя исходные тиры.</p>
-		<p>На страницах стратегий собраны примеры из <a href="/battleground/games/">партий Manacost</a> и Firestone. Варианты столов общие для двух источников.</p>
-	</dialog>
 	<?php
 }
 
@@ -85,8 +77,13 @@ function controls( array $rows ): void {
 			<?php switcher( PROVIDERS ); ?>
 			<div aria-label="Тир стратегии" id="tiers" role="group">
 				<?php foreach ( array( 'all' => 'Все тиры' ) + LEVELS as $tier => $name ) : ?>
-					<button data-option="tier-<?php echo esc_attr( $tier ); ?>" title="<?php echo esc_attr( $name ); ?>" aria-pressed="<?php echo 'all' === $tier ? 'true' : 'false'; ?>">
-						<b><?php echo 'all' === $tier ? 'Все' : esc_html( $tier ); ?></b><small></small>
+					<button data-option="tier-<?php echo esc_attr( $tier ); ?>" title="<?php echo esc_attr( 'all' === $tier ? $name : $tier . ' — ' . $name ); ?>" aria-pressed="<?php echo 'all' === $tier ? 'true' : 'false'; ?>">
+						<?php if ( 'all' === $tier ) : ?>
+							<b>Все</b>
+						<?php else : ?>
+							<?php rank_badge( $tier ); ?>
+						<?php endif; ?>
+						<small></small>
 					</button>
 				<?php endforeach; ?>
 			</div>

@@ -15,6 +15,9 @@ fi
 trap '"$root/ops/integration/stop.sh"' EXIT
 ops/integration/start.sh
 install -m 644 tests/bg-games/head-plugin.php .artifacts/integration/site/wp-content/mu-plugins/zz-strategies-head.php
+install -m 644 tests/bg-strategies/article.php .artifacts/integration/site/.integration/bg-strategy-article.php
+"${engine[@]}" compose --project-name "$project" --env-file .artifacts/integration/runtime.env -f ops/integration/compose.yml \
+    run --rm -T cli eval-file /var/www/html/.integration/bg-strategy-article.php
 "${engine[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
     -e "WP_TEST_PORT=${WP_TEST_PORT:-8888}" -v "$root:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
