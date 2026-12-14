@@ -102,7 +102,7 @@ final class HS_Category_Archive {
 	}
 
 	/**
-	 * Keep the «Популярные» variant (and hub filters and deeper pages) out of the index; the canonical is the first page.
+	 * Keep «Популярные» and duplicate hub variants out of the index.
 	 *
 	 * @param array<string, bool|string> $robots Robots directives.
 	 * @return array<string, bool|string>
@@ -131,7 +131,7 @@ final class HS_Category_Archive {
 		return $attributes;
 	}
 
-	/** Whether this page repeats another one: «Популярные» order, or a hub filter or deeper page. */
+	/** Whether this page repeats another one: «Популярные» order, or a duplicate hub variant. */
 	private static function is_variant(): bool {
 		return ( ( is_category() || is_tag() ) && self::POPULAR === self::sort() ) || HS_Category_Archive_Hubs::is_variant();
 	}
