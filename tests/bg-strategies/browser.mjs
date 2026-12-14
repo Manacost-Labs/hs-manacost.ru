@@ -49,10 +49,16 @@ try {
 	assert.equal(await app.locator('#patch-leaders, #build-guide, a[href="#patch-leaders"]').count(), 0);
 	assert.equal(await app.locator('[data-stamp]:visible').getAttribute('data-stamp'), 'hs');
 	assert.equal(await app.locator('#browse .below a').getAttribute('href'), '/category/polya-srazhenij/gajdy-po-strategijam-polej-srazhenij/');
-	await app.locator('#about').press('Enter');
-	assert.ok(await app.locator('#method').isVisible());
-	await page.keyboard.press('Escape');
-	assert.ok(await app.locator('#method').isHidden());
+	assert.equal(await app.locator('#about, #method, .copyCode:visible').count(), 0);
+	for (const letter of ['S', 'A', 'B', 'C']) {
+		const badge = app.locator('[data-option=tier-' + letter + '] .rank');
+		assert.ok(await badge.evaluate(async img => {
+			await img.decode();
+			return img.currentSrc.endsWith('/hs-bg-timewarp/assets/tier-' + img.alt.toLowerCase() + '.webp');
+		}));
+		assert.equal(await badge.getAttribute('alt'), letter);
+	}
+	assert.equal(await app.locator('.gradeBar img.rank').count(), await app.locator('.gradeBar').count());
 	assert.equal(await visible.count(), 19);
 	await sizes();
 	assert.equal(await app.locator('.hs-cat-head').evaluate(el => el.offsetHeight), 216);
@@ -141,6 +147,10 @@ try {
 		const response = await page.goto(origin + path + slug + '.html');
 		assert.equal(response.status(), 200, slug);
 		await metadata(slug + '.html');
+		assert.equal(await app.locator('.topic .copyCode:visible').count(), 0);
+		assert.ok(await app.locator('.boardChoices').evaluateAll(lists => lists.every(list =>
+			list.scrollWidth <= list.clientWidth + 1 && [...list.children].every(button =>
+				button.offsetHeight >= 44 && button.scrollWidth <= button.clientWidth + 1))), 'Mobile board choices fit ' + slug);
 		assert.equal(await app.locator('.topic .cover img[data-src]').count(), 1);
 		assert.equal(await app.locator('.switch button[aria-pressed=true]').count(), 1, slug);
 		assert.ok(await app.locator('#primary .cardBtn:visible').count() > 0, slug);
@@ -164,10 +174,55 @@ try {
 	await app.locator('#options [data-done]').tap();
 	assert.equal(await app.locator('[data-stamp]:visible').getAttribute('data-stamp'), '3');
 	assert.equal(await visible.count(), 5);
+	await page.goto(origin + '/bg-strategy-article/');
+	const embeds = page.locator('.hs-bgs-embed');
+	assert.equal(await embeds.count(), 2);
+	assert.equal(await embeds.first().locator('.hs-bgs-board img').count(), 7);
+	assert.match(await embeds.first().innerText(), /АПМ Мурлоки/);
+	assert.ok((await embeds.last().locator('a').getAttribute('href')).endsWith('/undead-attack.html?source=fs'));
+	assert.equal(await page.locator('script[src*="hs-bg-strategies"]').count(), 0);
+	assert.equal(await embeds.first().locator('.hs-bgs-board').evaluate(e => getComputedStyle(e).display), 'grid');
+	await sizes();
 	await page.goto(origin + '/');
 	assert.equal(await page.locator('.manacost-telegram-news').count(), 1);
 	assert.equal(await app.count(), 0);
 	assert.equal(await page.locator('script[src*="hs-bg-strategies"]').count(), 0);
+	assert.equal(await page.locator('link[href*="hs-bg-strategies"]').count(), 0);
+	const env = Object.fromEntries(readFileSync('.artifacts/integration/runtime.env', 'utf8').trim().split('\n').map(l => l.split('=')));
+	await page.context().grantPermissions(['clipboard-write', 'clipboard-read'], { origin });
+	await page.goto(origin + '/wp-login.php');
+	await page.fill('#user_login', env.WP_TEST_ADMIN_USER);
+	await page.fill('#user_pass', env.WP_TEST_ADMIN_PASSWORD);
+	await Promise.all([page.waitForURL(/wp-admin/), page.click('#wp-submit')]);
+	await page.goto(origin + path);
+	await page.setViewportSize({ width: 320, height: 700 });
+	const copy = app.locator('.item[data-key="murloc-hand"]:visible .copyCode');
+	await copy.tap();
+	await page.waitForFunction(() => document.querySelector('[data-copy-status]').textContent.includes('Скопирован'));
+	assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '[hs_bg_strategy id="murloc-hand" source="hs"]');
+	assert.equal(new URL(page.url()).pathname, path);
+	const box = await copy.boundingBox();
+	assert.ok(box.width >= 44 && box.height >= 44);
+	await click('[data-src=fs]');
+	await undead.locator('.copyCode').press('Enter');
+	await page.waitForFunction(async () => (await navigator.clipboard.readText()).includes('undead-attack'));
+	assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '[hs_bg_strategy id="undead-attack" source="fs"]');
+	await sizes();
+	await undead.locator('.intro').click();
+	await page.waitForURL('**/undead-attack.html?source=fs');
+	await click('[data-src=hs]');
+	await page.setViewportSize({ width: 390, height: 844 });
+	await app.locator('.topic .copyCode').tap();
+	await page.waitForFunction(async () => (await navigator.clipboard.readText()).includes('source="hs"'));
+	assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '[hs_bg_strategy id="undead-attack" source="hs"]');
+	await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+	const fallback = page.waitForEvent('dialog').then(async dialog => {
+		const value = dialog.defaultValue();
+		await dialog.dismiss();
+		return value;
+	});
+	await app.locator('.topic .copyCode').press('Enter');
+	assert.equal(await fallback, '[hs_bg_strategy id="undead-attack" source="hs"]');
 	assert.deepEqual(errors, []);
 	console.log('PASS: 22 strategies, both providers, filters, keyboard, touch, PNG, metadata and widths');
 } finally {

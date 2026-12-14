@@ -4,6 +4,7 @@ define('ABSPATH', __DIR__);
 define('MINUTE_IN_SECONDS', 60);
 define('DAY_IN_SECONDS', 86400);
 function expect($ok, $what) { if (!$ok) throw new RuntimeException($what); }
+function add_shortcode(...$args) {}
 function add_filter(...$args) {}
 function add_action($name, $callback) { $GLOBALS['hooks'][$name] = $callback; }
 function wp_get_environment_type() { return 'staging'; }

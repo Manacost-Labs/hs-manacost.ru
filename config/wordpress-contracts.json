@@ -4603,6 +4603,13 @@
         "line": 23
       },
       {
+        "name": "hs_bg_strategy",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/embed.php",
+        "line": 12
+      },
+      {
         "name": "hs_card",
         "resolved": true,
         "api": "add_shortcode",

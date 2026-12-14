@@ -31,7 +31,7 @@ function render(): void {
 				<?php if ( $row ) : ?>
 					<a class="return" data-home href="<?php echo esc_url( $root ); ?>"><?php icon( 'left' ); ?> Тир-лист стратегий</a>
 					<div class="topic">
-						<span class="cover"><img alt="" src="<?php echo esc_url( asset( $data['cards'][ $row['portrait'] ]['art'] ) ); ?>"></span>
+						<?php portrait( $row ); ?>
 						<div>
 							<?php foreach ( $row['sources'] as $source => $info ) : ?>
 								<div class="eyebrow" data-provider="<?php echo esc_attr( $source ); ?>" <?php hidden_source( $source, $row ); ?>>
@@ -72,6 +72,7 @@ function render(): void {
 				}
 				?>
 				<dialog id="zoom" class="one" aria-label="Карта"><button aria-label="Закрыть"><?php icon( 'close' ); ?></button><img alt=""></dialog>
+				<div role="status" data-copy-status></div>
 				<div hidden id="tip" aria-hidden="true"></div>
 			</section>
 		</div></div>
