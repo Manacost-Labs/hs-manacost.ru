@@ -1,0 +1,4 @@
+interface:
+  display_name: "HearthPulse Page Port"
+  short_description: "Переносит страницы HearthPulse в разделы Манакоста"
+  default_prompt: "Use $hearthpulse-page-port to port the next HearthPulse page to hs-manacost.ru with the site design, no source traces, SEO and tests."
