@@ -18,8 +18,13 @@ function check(bool $ok, string $message): void {
 $GLOBALS['site_url'] = 'https://hs-manacost.ru';
 $GLOBALS['options']  = ['blog_public' => '1', 'home' => 'https://hs-manacost.ru', 'siteurl' => 'https://hs-manacost.ru'];
 $GLOBALS['post_meta'] = [];
+$GLOBALS['term_meta'] = [];
 $GLOBALS['posts']    = [];
 $GLOBALS['terms']    = [];
+$GLOBALS['terms_by_id'] = [];
+$GLOBALS['queried_term'] = null;
+$GLOBALS['is_tax_arch'] = false;
+$GLOBALS['is_singular_deck'] = false;
 
 class WP_Post {
     public function __construct(
@@ -67,6 +72,12 @@ function add_query_arg($args, $url) {
 }
 function get_post($id) { return $GLOBALS['posts'][(int) $id] ?? null; }
 function get_post_meta($id, $key, $single = false) { return $GLOBALS['post_meta'][(int) $id][$key] ?? ''; }
+function get_term_meta($id, $key, $single = false) { return $GLOBALS['term_meta'][(int) $id][$key] ?? ''; }
+function get_term($id, $tax = '') { return $GLOBALS['terms_by_id'][(int) $id] ?? null; }
+function get_queried_object() { return $GLOBALS['queried_term']; }
+function get_queried_object_id() { return 0; }
+function is_tax($tax = '') { return $tax === 'deck_archetype' && !empty($GLOBALS['is_tax_arch']); }
+function is_singular($type = '') { return $type === 'hs_deck' && !empty($GLOBALS['is_singular_deck']); }
 function get_the_terms($id, $tax) { return $GLOBALS['terms'][(int) $id][$tax] ?? false; }
 function get_term_link($term, $tax = '') {
     $slug = is_object($term) ? $term->slug : (string) $term;
@@ -163,5 +174,38 @@ $rollback = HS_Seo_Plans_20261214::rollback_target(
 check($rollback['target']['statuses']['295388'] === 'publish' && $rollback['target']['statuses']['112600'] === 'private', 'Rollback restores untouched drafts and skips manually edited posts');
 check($rollback['skipped'] === ['statuses:112600'], 'Skipped field recorded');
 check($rollback['target']['redirect_1067']['enabled'] === 1 && $rollback['target']['bg_meta_title'] === '' && $rollback['target']['contents']['326739'] === $samples[326739], 'Rollback restores redirect, title and content');
+
+// 6. Executable HS_Decks_Manager archetype/deck robots contract (real, placeholder, noindex, blog_public=0, nofollow preservation).
+require $root . '/wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php';
+$mgr = (new ReflectionClass(HS_Decks_Manager::class))->newInstanceWithoutConstructor();
+$real_term = new WP_Term(101, 'aura-paladin', 'Аура Паладин', 'deck_archetype');
+$placeholder_term = new WP_Term(102, 'chernovik', 'Черновик', 'deck_archetype');
+$closed_term = new WP_Term(103, 'closed-arch', 'Закрытый', 'deck_archetype');
+$GLOBALS['terms_by_id'] = [101 => $real_term, 102 => $placeholder_term, 103 => $closed_term];
+$GLOBALS['term_meta'][103]['_indexpilot_noindex'] = '1';
+$GLOBALS['is_tax_arch'] = true;
+
+$GLOBALS['queried_term'] = $real_term;
+$ip_real = $mgr->filter_indexpilot_robots(['noindex', 'follow'], (object) ['type' => 'term', 'subtype' => 'deck_archetype', 'object_id' => 101]);
+check(in_array('index', $ip_real, true) && in_array('follow', $ip_real, true) && !in_array('noindex', $ip_real, true), 'Active archetype term is index, follow');
+$wp_real = $mgr->filter_wp_robots(['noindex' => true, 'follow' => true]);
+check(!empty($wp_real['index']) && empty($wp_real['noindex']), 'Active archetype wp_robots is index');
+$aio_real = $mgr->filter_aioseo_robots_meta(['noindex' => 'noindex']);
+check(($aio_real['index'] ?? '') === 'index' && empty($aio_real['noindex']), 'Active archetype AIOSEO is index');
+
+$GLOBALS['queried_term'] = $placeholder_term;
+$ip_ph = $mgr->filter_indexpilot_robots(['index', 'follow'], (object) ['type' => 'term', 'subtype' => 'deck_archetype', 'object_id' => 102]);
+check($ip_ph === ['noindex', 'follow'], 'Placeholder archetype chernovik stays noindex, follow');
+$wp_ph = $mgr->filter_wp_robots(['index' => true, 'nofollow' => true]);
+check(!empty($wp_ph['noindex']) && !empty($wp_ph['nofollow']) && empty($wp_ph['index']), 'Placeholder archetype preserves nofollow');
+
+$GLOBALS['queried_term'] = $closed_term;
+$ip_closed = $mgr->filter_indexpilot_robots(['index', 'follow'], (object) ['type' => 'term', 'subtype' => 'deck_archetype', 'object_id' => 103]);
+check($ip_closed === ['noindex', 'follow'], 'Term with _indexpilot_noindex stays noindex');
+
+$GLOBALS['options']['blog_public'] = '0';
+$GLOBALS['queried_term'] = $real_term;
+check($mgr->filter_wp_robots(['noindex' => true, 'nofollow' => true]) === ['noindex' => true, 'nofollow' => true], 'Staging blog_public=0 is untouched by filter_wp_robots');
+check($mgr->filter_aioseo_robots_meta(['noindex' => 'noindex', 'nofollow' => 'nofollow']) === ['noindex' => 'noindex', 'nofollow' => 'nofollow'], 'Staging blog_public=0 is untouched by filter_aioseo_robots_meta');
 
 echo "PASS\n";

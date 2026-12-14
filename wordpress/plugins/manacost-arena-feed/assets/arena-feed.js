@@ -451,12 +451,18 @@
             if (!form.length) {
                 return;
             }
-            ['arena_class', 'arena_hero_class', 'arena_record', 'arena_search', 'arena_period', 'arena_sort'].forEach(function(param) {
-                var field = form.find('[name="' + param + '"]');
-                if (field.length) {
-                    field.val(params.get(param) || '');
+            ['arena_class', 'arena_period', 'arena_record'].forEach(function(name) {
+                var value = params.get(name);
+                if (value === null) {
+                    value = defaultFor(form, name);
                 }
+                form.find('input[type="radio"][name="' + name + '"]').each(function() {
+                    this.checked = this.value === value;
+                });
             });
+            form.find('select[name="arena_hero_class"]').val(params.get('arena_hero_class') || defaultFor(form, 'arena_hero_class'));
+            form.find('select[name="arena_sort"]').val(params.get('arena_sort') || defaultFor(form, 'arena_sort') || 'date');
+            form.find('input[name="arena_search"]').val(params.get('arena_search') || '');
             var page = parseInt(params.get('arena_page'), 10) || 1;
             form.find('[data-maf-page]').val(String(page));
             loadFeed(feed, false);

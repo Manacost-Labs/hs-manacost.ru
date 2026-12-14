@@ -93,6 +93,9 @@ final class HS_Manacost_SEO_Sections_Sitemap {
 			if ( in_array( $term->slug, $placeholders, true ) || $term->count < 1 ) {
 				continue;
 			}
+			if ( function_exists( 'get_term_meta' ) && filter_var( get_term_meta( (int) $term->term_id, '_indexpilot_noindex', true ), FILTER_VALIDATE_BOOLEAN ) ) {
+				continue;
+			}
 			$link = get_term_link( $term, 'deck_archetype' );
 			if ( ! is_string( $link ) || '' === $link ) {
 				continue;

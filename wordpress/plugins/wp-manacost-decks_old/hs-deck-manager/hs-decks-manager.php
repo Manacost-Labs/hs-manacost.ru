@@ -69,7 +69,18 @@ class HS_Decks_Manager {
     const DEFAULT_PER_PAGE = 16;
     const FEED_AD_INTERVAL = 8;
     // Архетипы-заглушки: колоды без настоящего архетипа, «похожими» их не считаем.
-    const PLACEHOLDER_ARCHETYPE_SLUGS = array('chernovik');
+    const PLACEHOLDER_ARCHETYPE_SLUGS = array('chernovik', 'bez-arhetipa', 'other', 'draft');
+
+    /**
+     * Checks whether an archetype term slug is a non-indexable placeholder.
+     *
+     * @param string $slug Term slug.
+     * @return bool
+     */
+    public static function is_placeholder_archetype_slug($slug) {
+        $normalized = strtolower(trim((string) $slug));
+        return $normalized === '' || in_array($normalized, self::PLACEHOLDER_ARCHETYPE_SLUGS, true);
+    }
     const RELATED_DECKS_LIMIT = 4;
     const MOBILE_IMAGE_MIN_WIDTH = 640;
     const MOBILE_IMAGE_MAX_WIDTH = 768;
@@ -4677,7 +4688,7 @@ class HS_Decks_Manager {
 
         if (($type === 'term' && $subtype === 'deck_archetype') || is_tax('deck_archetype')) {
             $term = $obj_id > 0 ? get_term($obj_id, 'deck_archetype') : $this->get_current_archetype_term_for_seo();
-            if ($term instanceof WP_Term && ($this->is_placeholder_archetype_slug($term->slug) || filter_var(get_term_meta($term->term_id, '_indexpilot_noindex', true), FILTER_VALIDATE_BOOLEAN))) {
+            if ($term instanceof WP_Term && (self::is_placeholder_archetype_slug($term->slug) || filter_var(get_term_meta($term->term_id, '_indexpilot_noindex', true), FILTER_VALIDATE_BOOLEAN))) {
                 return array('noindex', $follow);
             }
             $clean = array_values(array_diff($robots, array('noindex', 'follow', 'nofollow')));
@@ -4714,7 +4725,7 @@ class HS_Decks_Manager {
 
         if (is_tax('deck_archetype')) {
             $term = $this->get_current_archetype_term_for_seo();
-            if ($term instanceof WP_Term && ($this->is_placeholder_archetype_slug($term->slug) || filter_var(get_term_meta($term->term_id, '_indexpilot_noindex', true), FILTER_VALIDATE_BOOLEAN))) {
+            if ($term instanceof WP_Term && (self::is_placeholder_archetype_slug($term->slug) || filter_var(get_term_meta($term->term_id, '_indexpilot_noindex', true), FILTER_VALIDATE_BOOLEAN))) {
                 unset($robots['index'], $robots['max-image-preview'], $robots['max-snippet'], $robots['max-video-preview']);
                 $robots['noindex'] = true;
                 if (!$keep_nofollow) {
@@ -4757,7 +4768,7 @@ class HS_Decks_Manager {
 
         if (is_tax('deck_archetype')) {
             $term = $this->get_current_archetype_term_for_seo();
-            if ($term instanceof WP_Term && ($this->is_placeholder_archetype_slug($term->slug) || filter_var(get_term_meta($term->term_id, '_indexpilot_noindex', true), FILTER_VALIDATE_BOOLEAN))) {
+            if ($term instanceof WP_Term && (self::is_placeholder_archetype_slug($term->slug) || filter_var(get_term_meta($term->term_id, '_indexpilot_noindex', true), FILTER_VALIDATE_BOOLEAN))) {
                 unset($attributes['index']);
                 $attributes['noindex'] = 'noindex';
             } else {

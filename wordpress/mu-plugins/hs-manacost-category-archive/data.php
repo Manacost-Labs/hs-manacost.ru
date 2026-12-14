@@ -419,7 +419,16 @@ final class HS_Category_Archive_Data {
 		}
 		// The paid part of a [vip_locker] or legacy [panelVIP] must never reach a listing, even when the
 		// 3000-character cut ends inside it.
-		$text = (string) preg_replace( array( '/\[(?:vip_locker|panelVIP)\b.*?\[\/(?:vip_locker|panelVIP)\]/isu', '/\[(?:vip_locker|panelVIP)\b.*$/isu' ), ' ', $text );
+		$text = (string) preg_replace(
+			array(
+				'/\[vip_locker\b.*?\[\/vip_locker\]/isu',
+				'/\[vip_locker\b.*$/isu',
+				'/\[panelVIP\b.*?\[\/panelVIP\]/isu',
+				'/\[panelVIP\b.*$/isu',
+			),
+			' ',
+			$text
+		);
 		$text = (string) preg_replace( '/\[\/?[a-z][^\]]*\]/iu', ' ', $text );
 		$text = wp_strip_all_tags( $text );
 		$text = html_entity_decode( $text, ENT_QUOTES, 'UTF-8' );
