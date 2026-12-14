@@ -17,6 +17,7 @@
 	var KEY_DELAY = 700;
 	var current = null; // The navigation in flight: { key, controller, slow }.
 	var searching = false; // Searches typed in a row share one history entry.
+	var addressStep = 0; // The pending address update of the last swap.
 	var token = 0;
 	var heldHeight = null;
 	var searchTimer = 0;
@@ -103,7 +104,9 @@
 			});
 		});
 		var entry = { at: Date.now(), request: request, controller: controller, key: key };
-		request.catch(function () {
+		request.then(function () {
+			entry.loaded = true;
+		}, function () {
 			forget(entry);
 		});
 		remember(key, entry);
@@ -116,9 +119,10 @@
 		}
 	}
 
-	// Stop a request nobody needs any more: it leaves the cache before anyone else can pick it up.
+	// Stop a request nobody needs any more: it leaves the cache before anyone else can pick it up. An answer
+	// that has already arrived stays cached for the next visit.
 	function drop(entry) {
-		if (entry && entry.controller) {
+		if (entry && entry.controller && !entry.loaded) {
 			forget(entry);
 			entry.controller.abort();
 		}
@@ -135,10 +139,6 @@
 
 	function field(el) {
 		return el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && el.type !== 'hidden';
-	}
-
-	function signature(el) {
-		return el.tagName + '.' + el.className;
 	}
 
 	// Path of child indexes from the root to an element, to find its twin after a swap.
@@ -188,56 +188,93 @@
 		return same;
 	}
 
-	function sameShape(old, next) {
-		if (old.tagName !== next.tagName || old.children.length !== next.children.length) {
-			return false;
-		}
-		for (var i = 0; i < old.children.length; i++) {
-			if (signature(old.children[i]) !== signature(next.children[i])) {
-				return false;
-			}
-		}
-		return true;
-	}
-
-	// Replace only what changed. The way down to the list and to the field being typed in is walked, so
-	// the field keeps its value and caret; everything else that differs is replaced whole.
+	// Replace only what changed. Containers on the way down to the list and to the field being typed in are
+	// walked: their children are matched by tag and class, so a part that appears or disappears (the page
+	// links, the reset link) is inserted or removed alone, and the form with its focused field stays in place.
+	// Everything else that differs is replaced whole. Returns the node now in the page.
 	function patch(old, next, keep, changed) {
 		if (old === keep) {
-			return;
+			return old;
 		}
 		var region = main();
 		var walk = old === root || (region && old.contains(region)) || (keep && old.contains(keep));
-		// Containers on the way down are walked without serialising them; only the parts are compared.
-		if (!(walk && sameShape(old, next)) && unchanged(old, next)) {
-			return;
+		if (walk) {
+			attributes(old, next);
+			reconcile(old, next, keep, changed);
+			return old;
 		}
-		if (walk && sameShape(old, next)) {
-			if (old !== root && old.className !== next.className) {
-				old.className = next.className;
-			}
-			for (var i = old.children.length - 1; i >= 0; i--) {
-				patch(old.children[i], next.children[i], keep, changed);
-			}
-			return;
-		}
-		if (old === root) {
-			root.replaceChildren();
-			Array.prototype.slice.call(next.childNodes).forEach(function (node) {
-				if (node.nodeType === 1) {
-					later(node);
-				}
-				root.appendChild(entering(document.adoptNode(node)));
-				changed.push(node);
-			});
-			return;
+		if (unchanged(old, next)) {
+			return old;
 		}
 		// The parsed node moves into the page instead of being copied; a long list keeps only its first
 		// items for now, the rest follow in later tasks.
-		later(next);
-		var fresh = entering(document.adoptNode(next));
+		var fresh = insertable(next);
 		old.replaceWith(fresh);
 		changed.push(fresh);
+		return fresh;
+	}
+
+	// A walked container takes the new attributes (a form's action, a class) without being replaced.
+	function attributes(old, next) {
+		Array.prototype.slice.call(old.attributes).forEach(function (attr) {
+			if (!next.hasAttribute(attr.name)) {
+				old.removeAttribute(attr.name);
+			}
+		});
+		Array.prototype.forEach.call(next.attributes, function (attr) {
+			if (old.getAttribute(attr.name) !== attr.value) {
+				old.setAttribute(attr.name, attr.value);
+			}
+		});
+	}
+
+	function insertable(node) {
+		later(node);
+		return entering(document.adoptNode(node));
+	}
+
+	// Classes the script adds while a part fades in are not part of its identity.
+	function identity(el) {
+		return el.tagName + '.' + el.className.replace(/\bhscl-(fade|enter)\b/g, '').replace(/\s+/g, ' ').trim();
+	}
+
+	function reconcile(old, next, keep, changed) {
+		var olds = Array.prototype.slice.call(old.children);
+		var news = Array.prototype.slice.call(next.children);
+		var used = [];
+		var from = 0;
+		var pairs = news.map(function (fresh) {
+			var id = identity(fresh);
+			for (var k = from; k < olds.length; k++) {
+				if (identity(olds[k]) === id) {
+					used[k] = true;
+					from = k + 1;
+					return [olds[k], fresh];
+				}
+			}
+			return [null, fresh];
+		});
+		olds.forEach(function (node, k) {
+			if (!used[k]) {
+				node.remove();
+			}
+		});
+		var previous = null;
+		pairs.forEach(function (pair) {
+			var node;
+			if (pair[0]) {
+				node = patch(pair[0], pair[1], keep, changed);
+			} else {
+				node = insertable(pair[1]);
+				if (previous) {
+					previous.after(node);
+				} else {
+					old.prepend(node);
+				}
+				changed.push(node);
+			}
+			previous = node;
+		});
 	}
 
 	// Lists of the new part beyond the first screen, { list, items } waiting to be appended; null while a
@@ -256,7 +293,16 @@
 				items.forEach(function (item) {
 					item.remove();
 				});
-				filling.push({ list: list, items: items });
+				// What follows the list inside the new part (the page links) comes after the last batch, so it
+				// never moves down while the list grows.
+				var tail = [];
+				for (var el = list; el && el !== node; el = el.parentNode) {
+					while (el.nextSibling) {
+						tail.push([el.parentNode, el.nextSibling]);
+						el.nextSibling.remove();
+					}
+				}
+				filling.push({ list: list, items: items, tail: tail });
 			}
 		});
 	}
@@ -278,6 +324,9 @@
 		});
 		next.list.appendChild(fragment);
 		if (!next.items.length) {
+			next.tail.forEach(function (pair) {
+				pair[0].appendChild(document.adoptNode(pair[1]));
+			});
 			queue.shift();
 		}
 		window.setTimeout(function () {
@@ -315,8 +364,9 @@
 		});
 	}
 
-	// The list keeps its height through a swap, so nothing below jumps; the hold ends with the next input,
-	// or at once when the bottom of the list is below the screen.
+	// The list keeps its height through a swap, so nothing below it (the related links, the footer) jumps
+	// while the new list fills in; the hold ends with the next input, or at once when the bottom of the list
+	// is below the screen. The held box is the results list, or the whole library on pages without one.
 	// The height comes from a resize observer, so holding it forces no layout in the swap.
 	var shownHeight = 0;
 	var watched = null;
@@ -324,8 +374,12 @@
 		shownHeight = entries[entries.length - 1].borderBoxSize && entries[entries.length - 1].borderBoxSize[0] ? entries[entries.length - 1].borderBoxSize[0].blockSize : entries[entries.length - 1].contentRect.height;
 	}) : null;
 
+	function box() {
+		return document.getElementById('hscl-results') || main();
+	}
+
 	function watch() {
-		var region = main();
+		var region = box();
 		if (sizes && region && region !== watched) {
 			if (watched) {
 				sizes.unobserve(watched);
@@ -335,9 +389,10 @@
 		}
 	}
 
+	// Only a box of the same kind takes over the height: a list after a list, not a list after a card page.
 	function hold() {
-		var region = main();
-		if (!region || !shownHeight) {
+		var region = box();
+		if (!region || !shownHeight || !watched || watched.id !== region.id) {
 			return;
 		}
 		heldHeight = Math.max(heldHeight || 0, shownHeight);
@@ -345,7 +400,7 @@
 	}
 
 	function letGo() {
-		var region = main();
+		var region = box();
 		heldHeight = null;
 		if (region) {
 			region.style.minHeight = '';
@@ -353,7 +408,7 @@
 	}
 
 	function settle() {
-		var region = main();
+		var region = box();
 		if (region && region.getBoundingClientRect().bottom > window.innerHeight + 200) {
 			letGo();
 		}
@@ -488,12 +543,12 @@
 		var changed = [];
 		var caret = keep && typeof keep.selectionStart === 'number' ? keep.selectionStart : null;
 		var y = scrolledTo;
-		hold();
 		var push = how.push && !(how.search && searching);
 		searching = !!how.search;
 		filling = queue;
 		patch(root, next, keep, changed);
 		filling = null;
+		hold();
 		watch();
 		shown = strip(part.url);
 		document.title = parsed.title || document.title;
@@ -541,26 +596,42 @@
 					results.scrollIntoView({ block: 'start', behavior: reduce.matches ? 'auto' : 'smooth' });
 				}
 			}
-			// The address follows in its own task once the new list has been laid out for its first frame:
-			// the browser records the scroll position with each entry, and updating the address restyles
-			// every link, which would otherwise add to the swap itself. The swap is done by now, so the
-			// address is updated even if a newer navigation has started meanwhile; that one records its own.
-			window.setTimeout(function () {
+			// The address follows in its own task, after the new list has been laid out for its first frame
+			// and before the next batch dirties it: the browser records the scroll position with each entry,
+			// and each address change restyles every link (about 15 ms at a 4× slowdown), which would
+			// otherwise add to the swap itself. The entry left behind is rewritten only when its scroll
+			// position is not saved yet (the scroll listener usually has). A newer navigation or Back/Forward
+			// before it runs cancels it; that one records its own address.
+			addressStep = window.setTimeout(function () {
+				addressStep = 0;
 				if (push) {
-					history.replaceState({ hscl: 1, y: y }, '', location.href);
-					history.pushState({ hscl: 1, y: 0 }, '', part.url);
+					if (!history.state || history.state.y !== y) {
+						address('replaceState', { hscl: 1, y: y }, location.href);
+					}
+					address('pushState', { hscl: 1, y: 0 }, part.url);
 				} else if (how.push) {
-					history.replaceState({ hscl: 1, y: y }, '', part.url);
+					address('replaceState', { hscl: 1, y: y }, part.url);
 				}
-				window.setTimeout(function () {
-					appendRest(queue || [], function () {
-						settle();
-						done();
-					});
-				}, 0);
 			}, 0);
-			document.dispatchEvent(new CustomEvent('hscl:navigated', { detail: { url: part.url } }));
+			window.setTimeout(function () {
+				appendRest(queue || [], function () {
+					settle();
+					done();
+					document.dispatchEvent(new CustomEvent('hscl:navigated', { detail: { url: part.url } }));
+				});
+			}, 0);
 		});
+	}
+
+	// Safari limits history calls per period and throws past it; the list is already shown, and the next swap
+	// or a reload corrects the address.
+	function address(method, state, url) {
+		try {
+			history[method](state, '', url);
+		} catch (error) {
+			return false;
+		}
+		return true;
 	}
 
 	// Address the page is going to: the request in flight, or the list on screen.
@@ -602,6 +673,7 @@
 			token++;
 			return;
 		}
+		window.clearTimeout(addressStep);
 		var mine = ++token;
 		var entry = load(url);
 		current = {
@@ -801,14 +873,20 @@
 		window.clearTimeout(saveScroll);
 		saveScroll = window.setTimeout(function () {
 			if (history.state && history.state.hscl) {
-				history.replaceState({ hscl: 1, y: window.scrollY }, '', location.href);
+				address('replaceState', { hscl: 1, y: window.scrollY }, location.href);
 			}
 		}, 150);
 	}, { passive: true });
 
 	window.addEventListener('popstate', function (event) {
 		var url = libraryUrl(location.href);
-		if (!url || !event.state || !event.state.hscl || strip(location.href) === shown) {
+		window.clearTimeout(addressStep);
+		if (!url || !event.state || !event.state.hscl) {
+			return;
+		}
+		// Back to the list on screen (or a hash change) while another list is loading: that request stops.
+		if (strip(location.href) === shown) {
+			cancel();
 			return;
 		}
 		go(url, { y: event.state.y || 0 });

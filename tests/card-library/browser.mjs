@@ -179,6 +179,22 @@ await page.goBack();
 await settled();
 await page.waitForTimeout(300);
 check(deep > 2000 && Math.abs(await page.evaluate(() => window.scrollY) - deep) < 40 && await marked(), 'Back restores a list scrolled far down: ' + deep + ' → ' + await page.evaluate(() => Math.round(window.scrollY)));
+// The same on a phone-sized window, where cards are shorter.
+await page.setViewportSize({ width: 375, height: 800 });
+await page.goto(`${base}/library/`);
+await page.waitForLoadState('load');
+await page.evaluate(() => { window.hsclMarker = 1; });
+await page.locator('a[rel="next"]').last().scrollIntoViewIfNeeded();
+await page.waitForTimeout(300);
+const deepPhone = await page.evaluate(() => Math.round(window.scrollY));
+await page.locator('a[rel="next"]').last().click();
+await page.waitForURL(/page=2/);
+await settled();
+await page.goBack();
+await settled();
+await page.waitForTimeout(300);
+check(deepPhone > 2000 && Math.abs(await page.evaluate(() => window.scrollY) - deepPhone) < 40 && await marked(), 'Back restores a list scrolled far down at 375 px: ' + deepPhone + ' → ' + await page.evaluate(() => Math.round(window.scrollY)));
+await page.setViewportSize({ width: 1440, height: 1000 });
 const search = page.locator('input[name="q"]');
 fetches.length = 0;
 await search.pressSequentially(fixture.card.name.slice(0, 5), { delay: 40 });
@@ -238,6 +254,37 @@ await page.locator('select[name="class"]').selectOption('mage');
 await page.waitForTimeout(1400);
 check(/class=mage$/.test(page.url()) && await page.locator('.hscl-card').count() === await fullCount(`${base}/library/?class=mage`) && await marked(), 'A list interrupted while appending stays whole when the newer choice is reverted');
 await page.unroute(/\/library\/\?class=priest$/);
+// Back then Forward while the earlier list is still loading: Forward lands on the list on screen and the
+// pending answer is dropped. The memory cache is aged past its ten minutes so Back has to load.
+await page.goto(`${base}/library/`);
+await page.waitForLoadState('load');
+await page.evaluate(() => { window.hsclMarker = 1; });
+await page.locator('select[name="class"]').selectOption('hunter');
+await page.waitForURL(/class=hunter$/);
+await settled();
+const hunterFirst = await page.locator('.hscl-card__name').first().textContent();
+await page.evaluate(() => { const now = Date.now; Date.now = () => now() + 11 * 60 * 1000; });
+await page.route(/\/library\/$/, slowly);
+await page.goBack();
+await page.waitForTimeout(150);
+await page.goForward();
+await page.waitForTimeout(1400);
+check(/class=hunter$/.test(page.url()) && await page.locator('.hscl-card__name').first().textContent() === hunterFirst && await page.evaluate(() => !document.documentElement.hasAttribute('data-hscl-busy')) && await marked(), 'Back then Forward during a slow answer keeps the list on screen');
+await page.unroute(/\/library\/$/);
+// A paginated swap with a slow answer: the page links appear after the last card, nothing on screen shifts
+// (a tall window keeps the end of the first cards and the page links on screen).
+await page.setViewportSize({ width: 1440, height: 2200 });
+await page.goto(`${base}/library/`);
+await page.waitForLoadState('load');
+await page.evaluate(() => { window.hsclMarker = 1; window.hsclShift = 0; });
+await page.route(/\/library\/\?class=mage$/, slowly);
+await page.locator('select[name="class"]').selectOption('mage');
+await page.waitForURL(/class=mage$/);
+await settled();
+await page.waitForTimeout(400);
+check(await page.locator('#hscl-results .hscl-pages').count() > 0 && await page.evaluate(() => window.hsclShift) < 0.01 && await marked(), 'A paginated swap after a slow answer shifts nothing: ' + await page.evaluate(() => window.hsclShift));
+await page.unroute(/\/library\/\?class=mage$/);
+await page.setViewportSize({ width: 1440, height: 1000 });
 // One history entry per search: typing more replaces it.
 start = await page.evaluate(() => history.length);
 await page.locator('input[name="q"]').pressSequentially('Уче', { delay: 30 });
@@ -318,12 +365,34 @@ check(/class=druid&type=/.test(page.url()) && await page.locator('select[name="t
 check(await page.evaluate(() => history.length) === entries + 1, 'The superseded request adds no history entry');
 check(await page.evaluate(() => window.hsclShift) < 0.01, 'Nothing shifts with a slow answer: ' + await page.evaluate(() => window.hsclShift));
 await page.unroute(/\/library\/wild\/\?class=druid$/);
-// A swap stays below 50 ms of main-thread work on a four times slower processor.
+// A swap costs at most 50 ms of the library's script time on a four times slower processor, forces at most
+// 15 ms of style and layout, and no frame of it blocks input for more than 10 ms beyond the 50 ms a long
+// animation frame already discounts (so no frame over about 60 ms, rendering included). Long animation frames
+// attribute script time to its source; raw long tasks are reported, not gated.
 const cdp = await context.newCDPSession(page);
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 await page.evaluate(() => {
 	window.hsclLong = [];
+	window.hsclFrames = [];
 	window.hsclSwaps = [];
+	new PerformanceObserver(list => {
+		for (const entry of list.getEntries()) {
+			window.hsclFrames.push({
+				start: Math.round(entry.startTime),
+				duration: Math.round(entry.duration),
+				blocking: Math.round(entry.blockingDuration),
+				render: Math.round(entry.duration - (entry.renderStart ? entry.renderStart - entry.startTime : entry.duration)),
+				scripts: entry.scripts.map(script => ({
+					ours: (script.sourceURL || '').includes('/hs-card-library/library.js'),
+					duration: Math.round(script.duration),
+					forced: Math.round(script.forcedStyleAndLayoutDuration),
+					invoker: script.invoker,
+					fn: script.sourceFunctionName,
+					source: (script.sourceURL || '').split('/').slice(-2).join('/').split('?')[0],
+				})),
+			});
+		}
+	}).observe({ type: 'long-animation-frame' });
 	new MutationObserver(() => {
 		if (document.documentElement.hasAttribute('data-hscl-busy')) window.hsclSwaps.push([performance.now(), Infinity]);
 		else if (window.hsclSwaps.length) window.hsclSwaps[window.hsclSwaps.length - 1][1] = performance.now();
@@ -334,14 +403,23 @@ for (const [name, value] of [['class', 'mage'], ['class', 'priest'], ['class', '
 	await page.waitForURL(new RegExp(`class=${value}`));
 	await settled();
 }
-const timing = await page.evaluate(() => ({ long: window.hsclLong, swaps: window.hsclSwaps.map(([a, b]) => [Math.round(a), Math.round(b)]) }));
+await page.waitForTimeout(200);
+const timing = await page.evaluate(() => ({ long: window.hsclLong, frames: window.hsclFrames, swaps: window.hsclSwaps.map(([a, b]) => [Math.round(a), Math.round(b)]) }));
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-report.longTasks = timing;
-// Tasks that begin inside a swap (from the request to the frame after the new list) are the library's; a task that
-// began before belongs to the test driver dispatching the input.
+// Frames that begin inside a swap (from the request to 50 ms after the last appended items, which covers the
+// rendering of that batch) are the swap's.
+const perSwap = timing.swaps.map(([from, to]) => {
+	const frames = timing.frames.filter(frame => frame.start >= from && frame.start <= to + 50);
+	const ours = frames.flatMap(frame => frame.scripts.filter(script => script.ours));
+	return { script: ours.reduce((sum, item) => sum + item.duration, 0), forced: ours.reduce((sum, item) => sum + item.forced, 0), blocking: Math.max(0, ...frames.map(frame => frame.blocking)), frames };
+});
+const worst = perSwap.flatMap(swap => swap.frames).sort((x, y) => y.duration - x.duration)[0] || null;
+report.longTasks = { raw: timing.long, swaps: timing.swaps, script: perSwap.map(swap => swap.script), forced: perSwap.map(swap => swap.forced), blocking: perSwap.map(swap => swap.blocking), worstFrame: worst };
+console.log('card-library swaps at 4×: script ' + JSON.stringify(report.longTasks.script) + ' ms, forced ' + JSON.stringify(report.longTasks.forced) + ' ms, blocking ' + JSON.stringify(report.longTasks.blocking) + ' ms, raw long tasks ' + JSON.stringify(timing.long) + ', worst frame ' + JSON.stringify(worst));
 check(timing.swaps.length === 3, 'Every swap was timed: ' + timing.swaps.length);
-const ours = timing.long.filter(([start]) => timing.swaps.some(([from, to]) => start >= from && start <= to + 100));
-check(ours.every(([, duration]) => duration <= 50), 'No long task on a swap at 4× CPU slowdown: ' + JSON.stringify(timing));
+check(Math.max(...report.longTasks.script) <= 50, 'A swap runs at most 50 ms of library script at 4× CPU slowdown: ' + JSON.stringify(report.longTasks));
+check(Math.max(...report.longTasks.forced) <= 15, 'A swap forces at most 15 ms of style and layout at 4× CPU slowdown: ' + JSON.stringify(report.longTasks));
+check(Math.max(...report.longTasks.blocking) <= 10, 'No frame of a swap blocks for more than 10 ms past the long-frame threshold at 4× CPU slowdown: ' + JSON.stringify(report.longTasks));
 
 // Keyboard: the mode switch and filters are reachable and show focus.
 await page.goto(`${base}/library/`);

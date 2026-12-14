@@ -62,14 +62,17 @@ path).
 
 Without reloads (`library.js`): filters, search, the mana/tier/pool rows, grid/table, pages, the
 Standard/Wild/Battlegrounds tabs, the Battlegrounds kind tabs and the card page's rank switch fetch the
-same server-rendered address and swap only what changed. The page markup is wrapped in `#hscl-root`
+same server-rendered address and swap only what changed. Containers on the way to the list and to the
+focused field are walked, and their children are matched by tag and class. A part that appears or disappears
+(page links, the reset link) is inserted or removed alone; the form stays in place. The page markup is wrapped in `#hscl-root`
 (`display: contents`) with an end marker, so the script parses only that slice; the list is in
 `#hscl-results`. The address (`pushState`), title and Back/Forward follow; the browser keeps
 `scrollRestoration = auto`, so Back from a card page lands where the list was.
 - A select chosen with the mouse applies at once; arrow keys in a select apply after 700 ms of quiet or
   when the focus leaves, never once per key (WCAG 3.2.2). Search applies 250 ms after typing stops,
   Enter at once. The «Показать» button is hidden with the script.
-- A new choice aborts the request in flight; a slower older answer is dropped. The same address again
+- A new choice aborts the request in flight; a slower older answer is dropped. Back or Forward to the list
+  on screen also drops the pending request. An answer that has arrived stays cached. The same address again
   (a double click, Enter during a pending search) keeps the one request. Changing a filter and changing
   it back while the answer is pending cancels the request and swaps nothing. Each request owns its
   abort signal, and an aborted or failed request leaves the memory cache at once. An answer redirected
@@ -79,12 +82,18 @@ same server-rendered address and swap only what changed. The page markup is wrap
   it. IME input applies on `compositionend`.
 - The swapped parts fade in over 180 ms, the tab's gold bar slides over 200 ms, an answer slower than
   120 ms dims the old list under a gold progress line (`aria-busy`); `prefers-reduced-motion` turns all
-  of it off. The list keeps its height until the next input, so nothing below jumps (CLS 0 in the
+  of it off. The results list keeps its height until the next input, so the related links and footer below
+  it do not jump (CLS 0 in the
   tests, also with a 1.2 s answer). Parsing, the swap, the address update and painting run in
-  separate tasks. A long list swaps in its first 12 cards or rows; the rest follow 12 per task. Cards
-  below the fold use `content-visibility: auto`. The swap reads no layout. In the integration test,
-  no long task at a 4× CPU slowdown. Measured CPU per task at 1× is at most about 6 ms; at 4× on a
-  heavily loaded host, wall-clock tasks can still pass 50 ms.
+  separate tasks. A long list swaps in its first 12 cards or rows; the rest follow 12 per task. The page
+  links come after the last batch. Back/Forward swaps the whole list so the scroll position can be
+  restored. Cards below the fold use `content-visibility: auto` with a placeholder height of 295 px
+  (235 px under 768 px). The address update runs in its own task: `pushState` restyles every link,
+  about 15 ms at 4×. History calls sit in `try`, because Safari throws when they are rate-limited.
+  The integration gate observes long animation frames at a 4× CPU slowdown: per swap, at most 50 ms of
+  `library.js` script, at most 15 ms of forced style and layout, and no frame blocking more than 10 ms.
+  Raw long tasks are only reported (`report.json` → `longTasks`), because on the one-CPU container they
+  also hold rendering and CPU quota stalls.
 - A polite status outside the swapped markup (`#hscl-live`) reads the «Найдено N» line or the new
   heading. If the page has a Yandex Metrika counter (`yaCounterNNN`), each swap is sent to it as a
   page view. `gtag` is not called: GA4 enhanced measurement already counts history changes.
@@ -199,8 +208,9 @@ The integration run imports the whole sample catalog through the real job and th
 (`tests/card-library/provider.php`), checks modes, redirects, the attachment trap, filters, search,
 keyboard, card pages, 320–1440 px and the dark theme; the no-reload behaviour (a window marker survives
 filters, tabs and pages; address, title, Back/Forward, memory cache, prefetch, slow answers and the
-newest choice, a double click and a change-then-revert during a slow answer, one history entry per
-search, the card page's rank switch, CLS, long tasks at 4× CPU slowdown, reduced motion, the status line) and the same form
+newest choice, a double click and a change-then-revert during a slow answer, Back then Forward during a
+slow answer, a paginated swap without layout shift, one history entry per search, deep-scroll Back at
+1440 and 375 px, the card page's rank switch, CLS, long tasks at 4× CPU slowdown, reduced motion, the status line) and the same form
 without JavaScript; measures the options and peak memory a list, a
 card page and junk addresses read (`card-library measure:` line), stores screenshots and the report in
 `.artifacts/card-library/`, and runs `audit_port_page.py` on six saved pages with the test origin

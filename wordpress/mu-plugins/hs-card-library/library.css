@@ -305,7 +305,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
    costs the first screen, not all 48 cards. The remembered size (auto) keeps the page height. */
 #hs-card-library .hscl-results .hscl-card {
 	content-visibility: auto;
-	contain-intrinsic-size: auto 300px;
+	contain-intrinsic-size: auto 295px;
 }
 
 #hs-card-library .hscl-card__link {
@@ -638,6 +638,11 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 
 	#hs-card-library .hscl-section .hscl-grid {
 		grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+	}
+
+	/* Placeholder height of a card not yet rendered: about 235 px in the phone grid (295 px on desktop). */
+	#hs-card-library .hscl-results .hscl-card {
+		contain-intrinsic-size: auto 235px;
 	}
 
 	#hs-card-library .hscl-field {
