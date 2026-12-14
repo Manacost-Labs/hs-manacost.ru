@@ -61,6 +61,8 @@ await context.addInitScript(() => {
 					invoker: script.invoker,
 					duration: script.duration,
 					forced: script.forcedStyleAndLayoutDuration,
+					fn: script.sourceFunctionName || '',
+					char: script.sourceCharPosition,
 				})),
 			});
 		}
@@ -181,11 +183,14 @@ const perSwap = budget.map(all => {
 		script: Math.max(0, ...ours),
 		blocking: worst ? worst.blocking : 0,
 		forced: Math.max(0, ...frames.flatMap(frame => frame.scripts.filter(script => script.source.startsWith('hs-soft-nav/')).map(script => script.forced))),
+		forcedAt: frames.flatMap(frame => frame.scripts.filter(script => script.source.startsWith('hs-soft-nav/')).map(script => ({ frame, script })))
+			.sort((a, b) => b.script.forced - a.script.forced).slice(0, 1)
+			.map(({ frame, script }) => `${Math.round(script.forced)} ms forced in ${script.invoker} ${script.source} ${script.fn || '(anonymous)'}@${script.char} (script ${Math.round(script.duration)}, frame ${Math.round(frame.duration)})`)[0] || 'none',
 		worst: worst ? `${Math.round(worst.blocking)} ms blocking (frame ${Math.round(worst.duration)}, render ${Math.round(worst.render)}, style+layout ${Math.round(worst.style)}; ${worst.scripts.map(script => `${script.invoker} ${script.source} ${Math.round(script.duration)}/${Math.round(script.forced)} forced`).join(', ') || 'no script'})` : 'no long frame',
 	};
 });
 report.notes.push(`Production-size swaps at ${RATE}× CPU (${LARGE} rows): our script per frame ${perSwap.map(item => Math.round(item.script)).join(', ')} ms; most blocking per swap ${perSwap.map(item => Math.round(item.blocking)).join(', ')} ms; forced layout ${perSwap.map(item => Math.round(item.forced)).join(', ')} ms`);
-perSwap.forEach((item, index) => report.notes.push(`Worst frame of swap ${index + 1}: ${item.worst}; most script: ${item.heaviest}`));
+perSwap.forEach((item, index) => report.notes.push(`Worst frame of swap ${index + 1}: ${item.worst}; most script: ${item.heaviest}; most forced: ${item.forcedAt}`));
 console.log(report.notes.slice(-6).join('\n'));
 check(perSwap.length === 5, `Each measured swap marks its span: ${perSwap.length}`);
 // The measurement is not blind: a swap whose own work stays under what the browser reports (scripts under 5 ms, frames
@@ -209,7 +214,7 @@ await page.unroute(probeUrl);
 // container, not the swap.
 check(perSwap.every(item => item.script <= 50), `Our scripts stay within 50 ms a frame at ${RATE}× CPU on every production-size swap: ${perSwap.map(item => Math.round(item.script)).join(', ')} ms`);
 const forced = Math.max(...perSwap.map(item => item.forced));
-check(forced <= 15, `The switch helper forces no layout of the new part: ${Math.round(forced)} ms`);
+check(forced <= 15, `The switch helper forces no layout of the new part: ${Math.round(forced)} ms; ${perSwap.map((item, index) => `swap ${index + 1}: ${item.forcedAt}`).join('; ')}`);
 // Render-only frames of the swaps against frames that repaint the same page with no swap (the table's background
 // changes a frame at a time): p90 of each. Reported, not gated: the paint cost of this container varies run to run.
 const baseFrom = await page.evaluate(() => performance.now());

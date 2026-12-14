@@ -245,17 +245,18 @@
 	}
 
 	function bars(scope) {
-		scope.querySelectorAll('[data-hs-swap-nav] ul').forEach((list) => {
+		// All boxes are read first, then the bars are written (no read after a write: no forced layout).
+		const found = [...scope.querySelectorAll('[data-hs-swap-nav] ul')].map((list) => {
 			const item = active(list);
-			if (!item || list.querySelector(':scope > .hs-swap-bar')) {
-				return;
-			}
+			return item && !list.querySelector(':scope > .hs-swap-bar') ? { list, at: box(item) } : null;
+		}).filter(Boolean);
+		found.forEach(({ list, at }) => {
 			const bar = document.createElement('span');
 			bar.className = 'hs-swap-bar';
 			bar.setAttribute('aria-hidden', 'true');
 			list.append(bar);
 			list.classList.add('has-swap-bar');
-			place(bar, item, false);
+			place(bar, at, false);
 		});
 	}
 
@@ -278,13 +279,12 @@
 	}
 
 	/** The clicked item becomes the chosen one at once; the answer confirms it. */
-	function choose(link) {
+	function choose(link, at = box(link)) {
 		const list = link.closest('[data-hs-swap-nav] ul');
 		const bar = list ? list.querySelector(':scope > .hs-swap-bar') : null;
 		if (!bar) {
 			return;
 		}
-		const at = box(link);
 		list.querySelectorAll('[aria-current]').forEach((item) => item.removeAttribute('aria-current'));
 		list.querySelectorAll('.is-active').forEach((item) => item.classList.remove('is-active'));
 		link.setAttribute('aria-current', 'page');
@@ -576,9 +576,12 @@
 			window.scrollTo(window.scrollX, options.scroll);
 		}
 		const view = scrolled ? options.scroll : window.scrollY;
+		// The old part too short for the stored scroll: the new part is scrolled once it is in.
+		const clamped = scrolled && Math.abs(window.scrollY - options.scroll) > 1;
 		// Read before anything is written (the reads cost no layout then).
 		const height = options.height || old.offsetHeight;
 		const geo = measure(old);
+		options.before?.();
 		// Keep the height: what is below must not move while the part changes.
 		old.style.minHeight = `${Math.max(height, parseFloat(old.style.minHeight) || 0)}px`;
 		const waiting = dimmed(old, options.nav);
@@ -632,6 +635,8 @@
 			return;
 		}
 		shed = [];
+		// Read while layout is still clean (the frame just painted; only the detached new part was written since).
+		const leftAt = window.scrollY;
 		const address = part.url || url.pathname + url.search;
 		const focused = old.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null;
 		const previous = shown;
@@ -648,11 +653,11 @@
 		const push = options.push && address !== location.pathname + location.search;
 		if (push) {
 			// The entry left behind keeps its scroll position for Back.
-			remember('replaceState', { ...(history.state || {}), hsSwap: key, hsScroll: window.scrollY });
+			remember('replaceState', { ...(history.state || {}), hsSwap: key, hsScroll: leftAt });
 		}
 		old.replaceWith(element);
 		// A stored scroll the old part was too short for (only then: it costs a layout of the new part here).
-		if (scrolled && Math.abs(window.scrollY - options.scroll) > 1) {
+		if (clamped) {
 			window.scrollTo(window.scrollX, options.scroll);
 		}
 		shown = address;
@@ -673,10 +678,12 @@
 		if (!element.isConnected) {
 			return;
 		}
-		syncHeader(previous, address);
+		// Reads first (layout is clean right after the paint), writes after.
+		const off = scrolled && ticket === generation && Math.abs(window.scrollY - options.scroll) > 1;
 		watch(element);
+		syncHeader(previous, address);
 		if (ticket === generation) {
-			if (scrolled && Math.abs(window.scrollY - options.scroll) > 1) {
+			if (off) {
 				window.scrollTo(window.scrollX, options.scroll);
 			}
 			if (focused) {
@@ -707,7 +714,13 @@
 				return;
 			}
 		}
-		rest.spacers.forEach((row) => row.remove());
+		if (rest.spacers.length) {
+			rest.spacers.forEach((row) => row.remove());
+			await next();
+			if (!element.isConnected) {
+				return;
+			}
+		}
 		if (ticket === generation) {
 			if (push) {
 				remember('pushState', { hsSwap: key, hsScroll: window.scrollY }, address);
@@ -720,6 +733,11 @@
 		}
 		unfinished = null;
 		document.dispatchEvent(new CustomEvent('hs:swap', { detail: { key, element } }));
+		// The page script has written; its layout is the next frame's, not a read here.
+		await next();
+		if (!element.isConnected) {
+			return;
+		}
 		// The kept height goes as soon as the new content fills it; a shorter part keeps it until the reader's next tap
 		// or key, so the page below does not jump up on its own. A newer swap on its way holds the height itself.
 		if (!pending) {
@@ -776,8 +794,9 @@
 			return;
 		}
 		const height = region(found.key)?.offsetHeight;
-		choose(link);
-		go(found.url, found.key, { push: true, nav: link.closest('[data-hs-swap-nav]'), height });
+		const at = box(link);
+		// The bar moves once the swap has read the page (a write before those reads would force a layout).
+		go(found.url, found.key, { push: true, nav: link.closest('[data-hs-swap-nav]'), height, before: () => choose(link, at) });
 	});
 
 	// Fetch ahead on intent: pointer resting on a link, keyboard focus, a touch starting.
@@ -817,10 +836,8 @@
 		const nav = region(key).querySelector('[data-hs-swap-nav]');
 		const link = nav ? [...nav.querySelectorAll('a[href]')].find((item) => item.href === url.href) : null;
 		const height = region(key).offsetHeight;
-		if (link) {
-			choose(link);
-		}
-		go(url, key, { push: false, nav, height, scroll: event.state.hsScroll });
+		const at = link ? box(link) : null;
+		go(url, key, { push: false, nav, height, scroll: event.state.hsScroll, before: link ? () => choose(link, at) : null });
 	});
 
 	const STYLE = '.has-swap-bar{position:relative}'

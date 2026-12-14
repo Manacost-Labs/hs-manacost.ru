@@ -36,6 +36,10 @@ timewarp; the page stays a normal server page for crawlers, links and readers wi
   fades in over 180 ms; no motion with `prefers-reduced-motion`.
 - One small piece of work per frame. Per-task bound: no task of the helper parses, inserts or removes more than one
   batch (12 rows parsed, or up to 24 rows taken out, about 6 ms a frame), plus putting the prepared part in place.
+  - Layout is read only where it is clean: in the click (before the bar moves: the bar moves through `go()`'s `before`
+    hook after the reads), and right after a painted frame before any write of that task. Nothing reads `scrollY` or a
+    box after putting rows in; spacer heights come from the row height measured once and the row counts. The suite
+    reports the script and character position of the frame that forced the most layout.
   - The answer is cut out and its head read in two tasks.
   - The old long table keeps only the rows in view (± half a screen), measured before anything is written (filter-
     hidden rows count as no height). Rows below go from the bottom up; rows above go from the view upwards into a
