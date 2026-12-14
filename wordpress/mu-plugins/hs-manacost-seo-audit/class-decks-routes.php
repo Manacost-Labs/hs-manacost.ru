@@ -46,13 +46,19 @@ final class HS_Manacost_SEO_Decks_Routes {
 	 * @var array<string, string>
 	 */
 	public const CLASS_ALIASES = array(
-		'mage'         => 'mag',
-		'warrior'      => 'voin',
-		'hunter'       => 'oxotnik',
-		'priest'       => 'zhrec',
-		'rogue'        => 'razbojnik',
-		'warlock'      => 'chernoknizhnik',
-		'demon-hunter' => 'oxotnik-na-demonov',
+		'mage'               => 'mag',
+		'warrior'            => 'voin',
+		'hunter'             => 'oxotnik',
+		'ohotnik'            => 'oxotnik',
+		'priest'             => 'zhrec',
+		'rogue'              => 'razbojnik',
+		'warlock'            => 'chernoknizhnik',
+		'demon-hunter'       => 'oxotnik-na-demonov',
+		'dh'                 => 'oxotnik-na-demonov',
+		'ohotnik-na-demonov' => 'oxotnik-na-demonov',
+		'dk'                 => 'death-knight',
+		'rycar-smerti'       => 'death-knight',
+		'rycarya-smerti'     => 'death-knight',
 	);
 
 	/**
@@ -61,10 +67,13 @@ final class HS_Manacost_SEO_Decks_Routes {
 	 * @var array<string, string>
 	 */
 	public const EXACT_REDIRECTS = array(
-		'arena-tir-list' => '/arena/class-tier-list/',
-		'shaman-decks'   => '/hearthstone-top-decks/shaman/',
-		'strategii-bg'   => '/battleground/strategies/',
-		'archetypes'     => '/hearthstone-top-decks/',
+		'arena-tir-list'                            => '/arena/class-tier-list/',
+		'shaman-decks'                              => '/hearthstone-top-decks/shaman/',
+		'strategii-bg'                              => '/battleground/strategies/',
+		'archetypes'                                => '/hearthstone-top-decks/',
+		'top-kolody/top-kolody-rycarya-smerti'      => '/hearthstone-top-decks/death-knight/',
+		'top-kolody/top-kolody-oxotnika-na-demonov' => '/hearthstone-top-decks/oxotnik-na-demonov/',
+		'top-kolody/top-kolody-druida'              => '/hearthstone-top-decks/druid/',
 	);
 
 	/**
@@ -262,7 +271,7 @@ final class HS_Manacost_SEO_Decks_Routes {
 			return $class_target;
 		}
 
-		$archive_target = self::legacy_deck_archive_redirect( $parts );
+		$archive_target = HS_Manacost_SEO_Decks_Schema::legacy_deck_archive_redirect( $parts );
 		if ( '' !== $archive_target ) {
 			return $archive_target;
 		}
@@ -364,35 +373,12 @@ final class HS_Manacost_SEO_Decks_Routes {
 	}
 
 	/**
-	 * Redirects unstyled CPT /deck/ and /deck_mode/* taxonomy archives (including /page/N/)
-	 * to the canonical deck feed while leaving individual /deck/{slug}/ cards untouched.
+	 * Returns the resolved feed pagination state for sibling SEO schema helpers.
 	 *
-	 * @param array<int, string> $parts Lowercased path segments.
-	 * @return string
+	 * @return array{page: int, class: string, clean: bool, canonical: string}|null
 	 */
-	private static function legacy_deck_archive_redirect( array $parts ): string {
-		$count = count( $parts );
-		if ( 0 === $count ) {
-			return '';
-		}
-
-		if ( 'deck' === $parts[0] && ( 1 === $count || ( 3 === $count && 'page' === $parts[1] && ctype_digit( $parts[2] ) ) ) ) {
-			return '/hearthstone-top-decks/';
-		}
-
-		$mode_targets = array(
-			'standart'      => '/hearthstone-top-decks/',
-			'volnyj'        => '/hearthstone-top-decks/?hs_mode=volnyj',
-			'tavern'        => '/hearthstone-top-decks/?hs_mode=tavern',
-			'klassicheskij' => '/hearthstone-top-decks/',
-		);
-
-		if ( 'deck_mode' === $parts[0] && isset( $parts[1], $mode_targets[ $parts[1] ] )
-			&& ( 2 === $count || ( 4 === $count && 'page' === $parts[2] && ctype_digit( $parts[3] ) ) ) ) {
-			return $mode_targets[ $parts[1] ];
-		}
-
-		return '';
+	public static function feed_page_state(): ?array {
+		return self::$feed_page;
 	}
 
 	/**
@@ -920,8 +906,11 @@ final class HS_Manacost_SEO_Decks_Routes {
 	 * @return string
 	 */
 	private static function current_request_path(): string {
+		if ( ! isset( $_SERVER['REQUEST_URI'] ) || '' === $_SERVER['REQUEST_URI'] ) {
+			return '';
+		}
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- parsed strictly via wp_parse_url( PHP_URL_PATH ).
-		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
+		$uri  = (string) wp_unslash( $_SERVER['REQUEST_URI'] );
 		$path = wp_parse_url( $uri, PHP_URL_PATH );
 
 		return is_string( $path ) ? $path : '';

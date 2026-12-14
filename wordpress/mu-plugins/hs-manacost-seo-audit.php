@@ -11,6 +11,7 @@
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/hs-manacost-seo-audit/class-decks-routes.php';
+require_once __DIR__ . '/hs-manacost-seo-audit/class-decks-schema.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-decks-sitemap.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-sections-sitemap.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-legacy-shortcodes.php';
@@ -18,6 +19,7 @@ require_once __DIR__ . '/hs-manacost-seo-audit/class-content-seo.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-feed.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-ladder.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-archives.php';
+require_once __DIR__ . '/hs-manacost-seo-audit/class-article.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-attachments.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-archive-media.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-pagination.php';
@@ -34,11 +36,13 @@ final class HS_Manacost_SEO_Audit {
 	 */
 	public static function bootstrap(): void {
 		HS_Manacost_SEO_Decks_Routes::register();
+		HS_Manacost_SEO_Decks_Schema::register();
 		HS_Manacost_SEO_Decks_Sitemap::register();
 		HS_Manacost_SEO_Sections_Sitemap::register();
 		HS_Manacost_SEO_Legacy_Shortcodes::register();
 		HS_Manacost_SEO_Content::register();
 		HS_Manacost_SEO_Archives::register();
+		HS_Manacost_SEO_Article::register();
 		add_filter( 'the_content', array( HS_Manacost_Archive_Media::class, 'content' ), 96 );
 		add_action( 'template_redirect', array( HS_Manacost_SEO_Attachments::class, 'resolve' ), 1 );
 		add_action( 'template_redirect', array( HS_Manacost_SEO_Pagination::class, 'resolve' ), 1 );
