@@ -228,8 +228,10 @@ try {
 		return [Math.abs(centre(box('.rank')) - centre(box('.hs-bgs-cover'))), Math.abs(text.left - box('.hs-bgs-intro strong').left),
 			Math.abs(middle(box('.rank')) - middle(text)), Math.abs(middle(box('.rank')) - middle(box('.hs-bgs-bar')))];
 	});
-	for (const [width, columns] of [[1280, 3], [820, 3], [390, 2]]) {
+	for (const [width, columns, cover, rank] of [[1280, 3, 60, 40], [820, 3, 60, 40], [390, 2, 49, 36]]) {
 		await page.setViewportSize({ width, height: 900 });
+		assert.deepEqual([await first.locator('.hs-bgs-cover').evaluate(e => e.getBoundingClientRect().width),
+			await first.locator('.rank').evaluate(e => e.getBoundingClientRect().width)], [cover, rank], 'Portrait and badge size at ' + width);
 		assert.equal(await first.locator('.hs-bgs-line').evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').length), columns, 'Row layout at ' + width);
 		assert.ok(await fits(), 'Embed fits at ' + width);
 		const offsets = await aligned();

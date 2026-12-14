@@ -257,14 +257,12 @@ html[data-hs-theme="dark"] .hs-bgs-embed {
 	.hs-bgs-embed .hs-bgs-cards {
 		padding-right: 4px;
 	}
-	.hs-bgs-embed .hs-bgs-unit {
-		width: min(18.9%, 63px);
-	}
 }
 
 /* Narrow article column: the listing's phone layout. */
 @container (max-width: 559px) {
-	.hs-bgs-embed {
+	/* A container query styles only descendants of `.hs-bgs-embed`, so the sizes go on its link. */
+	.hs-bgs-embed > a {
 		--bgs-cover: 49px;
 		--bgs-rank: 36px;
 		--bgs-inset: 7px;
