@@ -86,9 +86,11 @@ control's name). A part that appears or disappears
   of it off. The results list keeps its height until the next input, so the related links and footer below
   it do not jump (CLS 0 in the
   tests, also with a 1.2 s answer). Parsing, the swap, the address update and painting run in
-  separate tasks. A long list swaps in its first 8 cards or rows; the rest follow 8 per rendered frame (at once in a
-  hidden tab). The results height is read once when the answer arrives; no observer runs during the
-  swap. The page
+  separate tasks. A long list swaps in its first 8 cards or rows; the rest follow 8 per rendered frame; a hidden tab,
+  which renders nothing, gets the whole rest in one task. The controls and the results are patched in
+  two tasks. The results height is read once when the answer arrives, in a task of its own; no observer
+  runs during the swap. Only the current swap releases the height hold, after the frame that shows the
+  complete list; the swap ends one frame after that. The page
   links come after the last list of the part is complete; the status line is read from the new page
   before it is inserted, so it still names the page. When the focus was in the page links, it goes to the
   current page in the new ones, unless it has moved elsewhere meanwhile. Back/Forward swaps the whole list so the scroll position can be

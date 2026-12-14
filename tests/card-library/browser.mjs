@@ -424,6 +424,7 @@ await page.evaluate(() => {
 					forced: Math.round(script.forcedStyleAndLayoutDuration),
 					invoker: script.invoker,
 					fn: script.sourceFunctionName,
+					at: script.sourceCharPosition,
 					source: (script.sourceURL || '').split('/').slice(-2).join('/').split('?')[0],
 				})),
 			});
@@ -451,7 +452,7 @@ const perSwap = timing.swaps.map(([from, to], index) => {
 	return { script: ours.reduce((sum, item) => sum + item.duration, 0), forced: ours.reduce((sum, item) => sum + item.forced, 0), blocking: Math.max(0, ...frames.map(frame => frame.blocking)), frames };
 });
 const worst = perSwap.flatMap(swap => swap.frames).sort((x, y) => y.duration - x.duration)[0] || null;
-report.longTasks = { raw: timing.long, swaps: timing.swaps, script: perSwap.map(swap => swap.script), forced: perSwap.map(swap => swap.forced), blocking: perSwap.map(swap => swap.blocking), ours: perSwap.map(swap => swap.frames.flatMap(frame => frame.scripts.filter(script => script.ours).map(script => [frame.start, script.invoker, script.duration, script.forced]))), worstFrame: worst };
+report.longTasks = { raw: timing.long, swaps: timing.swaps, script: perSwap.map(swap => swap.script), forced: perSwap.map(swap => swap.forced), blocking: perSwap.map(swap => swap.blocking), ours: perSwap.map(swap => swap.frames.flatMap(frame => frame.scripts.filter(script => script.ours).map(script => [frame.start, script.invoker, script.duration, script.forced, script.at]))), worstFrame: worst };
 console.log('card-library swaps at 4×: script ' + JSON.stringify(report.longTasks.script) + ' ms, forced ' + JSON.stringify(report.longTasks.forced) + ' ms, blocking ' + JSON.stringify(report.longTasks.blocking) + ' ms, raw long tasks ' + JSON.stringify(timing.long) + ', worst frame ' + JSON.stringify(worst));
 check(timing.swaps.length === 3, 'Every swap was timed: ' + timing.swaps.length);
 check(Math.max(...report.longTasks.script) <= 50, 'A swap runs at most 50 ms of library script at 4× CPU slowdown: ' + JSON.stringify(report.longTasks));

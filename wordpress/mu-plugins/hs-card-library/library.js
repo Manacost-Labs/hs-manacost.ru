@@ -197,6 +197,10 @@
 		if (old === keep) {
 			return old;
 		}
+		if (resultsLater && old.id === 'hscl-results') {
+			resultsLater.push([old, next]);
+			return old;
+		}
 		var region = main();
 		var walk = old === root || (region && old.contains(region)) || (keep && old.contains(keep));
 		if (walk) {
@@ -286,6 +290,17 @@
 	var FIRST = 8;
 	var BATCH = 8;
 	var filling = null;
+	// While the controls are patched, the results box waits here for the next task: [old, next] pairs.
+	var resultsLater = null;
+
+	// The next task: scheduler.postTask where there is one, otherwise a zero timer.
+	function soon(callback) {
+		if (window.scheduler && typeof window.scheduler.postTask === 'function') {
+			window.scheduler.postTask(callback, { priority: 'user-visible' });
+			return;
+		}
+		window.setTimeout(callback, 0);
+	}
 
 	function later(node) {
 		if (!filling) {
@@ -321,6 +336,21 @@
 	// One batch per task. A list stays whole even when a newer navigation starts meanwhile (that one may be
 	// cancelled and leave this list on screen); a list a newer swap has replaced is skipped.
 	function appendRest(queue, done) {
+		// A hidden tab renders nothing, so the rest goes in at once.
+		if (document.hidden) {
+			queue.forEach(function (entry) {
+				if (entry.tail) {
+					(entry.part.isConnected ? entry.tail : []).forEach(function (pair) {
+						pair[0].appendChild(document.adoptNode(pair[1]));
+					});
+				} else if (entry.list.isConnected) {
+					entry.list.append.apply(entry.list, entry.items.splice(0).map(function (item) {
+						return document.adoptNode(item);
+					}));
+				}
+			});
+			queue.length = 0;
+		}
 		while (queue.length && !(queue[0].list || queue[0].part).isConnected) {
 			queue.shift();
 		}
@@ -345,7 +375,7 @@
 			}
 		}
 		// The next batch waits for this one to be rendered, so a frame never lays out more than one batch
-		// (a hidden tab renders no frames and goes on at once).
+		// (a hidden tab renders no frames: the rest went in at once above).
 		afterFrame(function () {
 			appendRest(queue, done);
 		});
@@ -384,8 +414,9 @@
 	// The list keeps its height through a swap, so nothing below it (the related links, the footer) jumps
 	// while the new list fills in; the hold ends with the next input, or once the list is complete and its
 	// bottom is below the screen. The held box is the results list, or the whole library on pages without
-	// one. Its height is read when the answer arrives, in a task of its own where layout is up to date; no
-	// observer runs while the new list renders.
+	// one. Its height is read when the answer arrives, in a task separate from the swap (layout is usually
+	// still valid there; if not, it is laid out once, not the new list); no observer runs while the new list
+	// renders.
 	function box() {
 		return document.getElementById('hscl-results') || main();
 	}
@@ -425,12 +456,15 @@
 	}
 
 	// Read after a frame has rendered the complete list, so the measurement forces no layout.
-	function settle() {
+	function settle(then) {
 		afterFrame(function () {
 			var region = box();
 			if (null !== heldHeight && region && region.getBoundingClientRect().bottom > window.innerHeight + 200) {
 				letGo();
+				afterFrame(then);
+				return;
 			}
+			then();
 		});
 	}
 
@@ -577,92 +611,114 @@
 		var y = scrolledTo;
 		var push = how.push && !(how.search && searching);
 		searching = !!how.search;
+		// Two tasks: the controls (form, tabs, heading, links) first, then the results with their first items.
+		// Once the first has run the swap is committed: the second always follows.
+		var results = [];
 		filling = queue;
+		resultsLater = results;
 		patch(root, next, keep, changed);
+		resultsLater = null;
 		filling = null;
-		hold(parsed.shown);
 		shown = strip(part.url);
 		document.title = parsed.title || document.title;
-		fade(changed);
-		announce(text);
-		count(part.url);
-		requestAnimationFrame(function () {
-			if (keep && !document.contains(keep)) {
-				// The form changed shape: the same field in the new form takes the focus and caret.
-				var same = root.querySelector('.hscl-filters [name="' + keep.name + '"]');
-				if (same) {
-					same.focus({ preventScroll: true });
-					if (null !== caret && same.setSelectionRange) {
-						same.setSelectionRange(caret, caret);
-					}
-				}
-			}
-			// Tab bars are measured only when a tab row was replaced.
-			if (changed.some(function (node) {
-				return node.nodeType === 1 && (node.matches('.hscl-modes, .hscl-kinds') || node.querySelector('.hscl-modes, .hscl-kinds'));
-			})) {
-				slideFrom(tabs);
-			}
-			if (focusPath) {
-				var twin = byPath(focusPath);
-				if (twin && twin.focus) {
-					twin.focus({ preventScroll: true });
-				}
-			}
-			if (typeof how.y === 'number') {
-				window.scrollTo(0, how.y);
-			} else if (anchor) {
-				// A tab keeps its place on the screen when the banner above changes.
-				var twinAnchor = anchorPath ? byPath(anchorPath) : null;
-				if (!twinAnchor || twinAnchor.className !== anchorClass) {
-					twinAnchor = root.querySelector('.' + anchorClass.split(' ')[0]);
-				}
-				if (twinAnchor) {
-					window.scrollBy(0, twinAnchor.getBoundingClientRect().top - anchorTop);
-				}
-			}
-			if (how.toResults) {
-				var results = document.getElementById('hscl-results') || main();
-				if (results && results.getBoundingClientRect().top < 0) {
-					results.scrollIntoView({ block: 'start', behavior: reduce.matches ? 'auto' : 'smooth' });
-				}
-			}
-			// The address follows in its own task, after the new list has been laid out for its first frame
-			// and before the next batch dirties it: the browser records the scroll position with each entry,
-			// and each address change restyles every link (about 15 ms at a 4× slowdown), which would
-			// otherwise add to the swap itself. A newer request holds it back (a newer swap writes its own,
-			// a cancelled one returns here and writes this one); Back/Forward drops it.
-			pendingAddress = function () {
-				if (push) {
-					// The entry left behind keeps its scroll position. It is rewritten only when it is this
-					// list's predecessor and its position is not saved yet; when an earlier swap never got its
-					// entry, the address still shows an older list, whose own position stays.
-					if (strip(location.href) === leaving && (!history.state || history.state.y !== y)) {
-						address('replaceState', { hscl: 1, y: y }, location.href);
-					}
-					address('pushState', { hscl: 1, y: 0 }, part.url);
-				} else if (how.push) {
-					address('replaceState', { hscl: 1, y: y }, part.url);
-				}
-			};
-			// Written now unless a newer request is still pending; one that was already cancelled leaves
-			// nothing to wait for.
-			if (token === mine || !current) {
-				writeAddress();
-			}
-			window.setTimeout(function () {
-				appendRest(queue || [], function () {
-					if (fromPages && token === mine) {
-						pagesFocus();
-					}
-					settle();
-					done();
-					if (token === mine) {
-						document.dispatchEvent(new CustomEvent('hscl:navigated', { detail: { url: part.url } }));
-					}
-				});
-			}, 0);
+		soon(function () {
+			filling = queue;
+			results.forEach(function (pair) {
+				patch(pair[0], pair[1], keep, changed);
+			});
+			filling = null;
+			hold(parsed.shown);
+			fade(changed);
+			announce(text);
+			count(part.url);
+			finish();
 		});
+		function finish() {
+			requestAnimationFrame(function () {
+				if (keep && !document.contains(keep)) {
+					// The form changed shape: the same field in the new form takes the focus and caret.
+					var same = root.querySelector('.hscl-filters [name="' + keep.name + '"]');
+					if (same) {
+						same.focus({ preventScroll: true });
+						if (null !== caret && same.setSelectionRange) {
+							same.setSelectionRange(caret, caret);
+						}
+					}
+				}
+				// Tab bars are measured only when a tab row was replaced.
+				if (changed.some(function (node) {
+					return node.nodeType === 1 && (node.matches('.hscl-modes, .hscl-kinds') || node.querySelector('.hscl-modes, .hscl-kinds'));
+				})) {
+					slideFrom(tabs);
+				}
+				if (focusPath) {
+					var twin = byPath(focusPath);
+					if (twin && twin.focus) {
+						twin.focus({ preventScroll: true });
+					}
+				}
+				if (typeof how.y === 'number') {
+					window.scrollTo(0, how.y);
+				} else if (anchor) {
+					// A tab keeps its place on the screen when the banner above changes.
+					var twinAnchor = anchorPath ? byPath(anchorPath) : null;
+					if (!twinAnchor || twinAnchor.className !== anchorClass) {
+						twinAnchor = root.querySelector('.' + anchorClass.split(' ')[0]);
+					}
+					if (twinAnchor) {
+						window.scrollBy(0, twinAnchor.getBoundingClientRect().top - anchorTop);
+					}
+				}
+				if (how.toResults) {
+					var results = document.getElementById('hscl-results') || main();
+					if (results && results.getBoundingClientRect().top < 0) {
+						results.scrollIntoView({ block: 'start', behavior: reduce.matches ? 'auto' : 'smooth' });
+					}
+				}
+				// The address follows in its own task, after the new list has been laid out for its first frame
+				// and before the next batch dirties it: the browser records the scroll position with each entry,
+				// and each address change restyles every link (about 15 ms at a 4× slowdown), which would
+				// otherwise add to the swap itself. A newer request holds it back (a newer swap writes its own,
+				// a cancelled one returns here and writes this one); Back/Forward drops it.
+				pendingAddress = function () {
+					if (push) {
+						// The entry left behind keeps its scroll position. It is rewritten only when it is this
+						// list's predecessor and its position is not saved yet; when an earlier swap never got its
+						// entry, the address still shows an older list, whose own position stays.
+						if (strip(location.href) === leaving && (!history.state || history.state.y !== y)) {
+							address('replaceState', { hscl: 1, y: y }, location.href);
+						}
+						address('pushState', { hscl: 1, y: 0 }, part.url);
+					} else if (how.push) {
+						address('replaceState', { hscl: 1, y: y }, part.url);
+					}
+				};
+				// Written now unless a newer request is still pending; one that was already cancelled leaves
+				// nothing to wait for.
+				if (token === mine || !current) {
+					writeAddress();
+				}
+				window.setTimeout(function () {
+					appendRest(queue || [], function () {
+						// A swap a newer one has replaced leaves the newer one's height hold alone.
+						if (token !== mine) {
+							done();
+							return;
+						}
+						if (fromPages) {
+							pagesFocus();
+						}
+						// The swap ends after the frame that shows the complete list (and any released hold).
+						settle(function () {
+							done();
+							if (token === mine) {
+								document.dispatchEvent(new CustomEvent('hscl:navigated', { detail: { url: part.url } }));
+							}
+						});
+					});
+				}, 0);
+			});
+		}
 	}
 
 	function writeAddress() {
@@ -767,19 +823,25 @@
 			}
 			window.clearTimeout(current.slow);
 			busy(false);
-			// Parsing, swapping and painting run in separate tasks, so none blocks input for long.
-			var parsed = parse(part);
-			parsed.shown = measure();
-			window.setTimeout(function () {
-				if (token === mine) {
-					apply(parsed, part, url, how, function () {
-						if (token === mine) {
-							current = null;
-							document.documentElement.removeAttribute('data-hscl-busy');
-						}
-					});
+			// Receiving, parsing, the controls, the results and painting run in separate tasks, so none
+			// blocks input for long.
+			soon(function () {
+				if (token !== mine) {
+					return;
 				}
-			}, 0);
+				var parsed = parse(part);
+				parsed.shown = measure();
+				soon(function () {
+					if (token === mine) {
+						apply(parsed, part, url, how, function () {
+							if (token === mine) {
+								current = null;
+								document.documentElement.removeAttribute('data-hscl-busy');
+							}
+						});
+					}
+				});
+			});
 		}, function (error) {
 			if (token !== mine) {
 				return;
