@@ -355,21 +355,21 @@
 	 * Long tables of the part on its way out shed their lower rows (then taking the old part down costs little), from
 	 * the bottom up, a few milliseconds a frame: taking hundreds of rows out at once is itself a long task.
 	 */
-	async function trim(scope, aborted) {
+	async function trim(scope, aborted, keep) {
 		for (const body of scope.querySelectorAll('tbody')) {
-			if (body.rows.length <= FIRST_ROWS + ROWS_PER_FRAME / 2) {
+			if (body.rows.length <= keep + ROWS_PER_FRAME / 2) {
 				continue;
 			}
 			const entry = { body, rows: document.createDocumentFragment() };
 			shed.push(entry);
-			while (body.rows.length > FIRST_ROWS) {
+			while (body.rows.length > keep) {
 				const until = performance.now() + SHED_TIME;
 				do {
 					const range = document.createRange();
-					range.setStartBefore(body.rows[Math.max(FIRST_ROWS, body.rows.length - SHED_ROWS)]);
+					range.setStartBefore(body.rows[Math.max(keep, body.rows.length - SHED_ROWS)]);
 					range.setEndAfter(body.lastChild);
 					entry.rows.prepend(range.extractContents());
-				} while (body.rows.length > FIRST_ROWS && performance.now() < until);
+				} while (body.rows.length > keep && performance.now() < until);
 				await next();
 				if (aborted()) {
 					return;
@@ -382,6 +382,21 @@
 	function unshed() {
 		shed.reverse().forEach(({ body, rows }) => body.append(rows));
 		shed = [];
+	}
+
+	/**
+	 * Rows of a long table that cover the view and one screen more: the view now, or at the stored scroll of
+	 * Back/Forward. The old part keeps them while it waits, the new part comes with them.
+	 */
+	function reach(scope, scroll) {
+		const body = [...scope.querySelectorAll('tbody')].find((item) => item.rows.length > FIRST_ROWS);
+		if (!body) {
+			return FIRST_ROWS;
+		}
+		const view = Math.max(window.scrollY, typeof scroll === 'number' ? scroll : 0) + window.innerHeight;
+		const top = body.getBoundingClientRect().top + window.scrollY;
+		const height = Math.max(1, (body.rows[FIRST_ROWS].getBoundingClientRect().top - body.getBoundingClientRect().top) / FIRST_ROWS);
+		return Math.max(FIRST_ROWS, Math.ceil((view + window.innerHeight - top) / height));
 	}
 
 	async function go(url, key, options) {
@@ -403,6 +418,7 @@
 		// Keep the height: what is below must not move while the part changes.
 		const height = options.height || old.offsetHeight;
 		old.style.minHeight = `${Math.max(height, parseFloat(old.style.minHeight) || 0)}px`;
+		const keepRows = reach(old, options.scroll);
 		const waiting = dimmed(old, options.nav);
 		hold(waiting, fade);
 		const slow = window.setTimeout(() => {
@@ -427,9 +443,9 @@
 		try {
 			part = await get(url.href, key, controller.signal);
 			await next();
-			// A part still taking its rows is left whole (its rows keep their order if the swap is called off).
-			if (!aborted() && old !== unfinished) {
-				await trim(old, aborted);
+			// Rows the reader sees (or will see at the stored scroll of Back/Forward) stay; only those below go.
+			if (!aborted()) {
+				await trim(old, aborted, keepRows);
 			}
 			if (!aborted()) {
 				element = build(part, key);
@@ -466,8 +482,16 @@
 		const later = part.batches.map((batches, index) => {
 			const body = element.querySelector(`tbody[data-hs-swap-rows="${index}"]`);
 			body?.removeAttribute('data-hs-swap-rows');
-			return { body, batches };
+			return { body, batches: [...batches] };
 		}).filter((table) => table.body);
+		// The rows down to a screen below the view the reader gets go in with the part (deep in a table, one larger
+		// task), so no empty area and nothing from below the table passes through the view.
+		if (later.length) {
+			const first = later[0];
+			while (first.body.rows.length < keepRows && first.batches.length) {
+				first.body.append(...adopt(first.batches.shift()));
+			}
+		}
 		// A new history entry only for another address (a swap back to the address in the bar adds none).
 		const push = options.push && address !== location.pathname + location.search;
 		if (push) {
@@ -496,6 +520,10 @@
 		syncHeader(previous, address);
 		watch(element);
 		if (ticket === generation) {
+			// The stored scroll of Back/Forward, now that the rows it needs are in.
+			if (typeof options.scroll === 'number') {
+				window.scrollTo(window.scrollX, options.scroll);
+			}
 			if (focused) {
 				const again = [...element.querySelectorAll('a[href]')].find((link) => link.getAttribute('href') === focused);
 				again?.focus({ preventScroll: true });
@@ -504,6 +532,13 @@
 		}
 		for (const { body, batches } of later) {
 			for (const batch of batches) {
+				// While a newer swap has this part's rows shed, the rest waits (rows keep their order if it is called off).
+				while (shed.some((entry) => entry.body === body)) {
+					await next();
+					if (!element.isConnected) {
+						return;
+					}
+				}
 				body.append(...adopt(batch));
 				await next();
 				if (!element.isConnected) {
@@ -514,8 +549,6 @@
 		if (ticket === generation) {
 			if (push) {
 				remember('pushState', { hsSwap: key, hsScroll: window.scrollY }, address);
-			} else if (typeof options.scroll === 'number') {
-				window.scrollTo(window.scrollX, options.scroll);
 			}
 			announce(part.title || document.title);
 		}
@@ -555,6 +588,7 @@
 		const part = document.querySelector('.hs-swap');
 		if (part && location.pathname + location.search !== shown) {
 			remember('pushState', { hsSwap: part.dataset.hsSwap, hsScroll: window.scrollY }, shown);
+			announce(document.title);
 		}
 		if (link) {
 			choose(link);

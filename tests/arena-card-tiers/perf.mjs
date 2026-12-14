@@ -161,6 +161,21 @@ report.notes.push(`Production-size swaps at ${RATE}× CPU (${LARGE} rows): our s
 perSwap.forEach((item, index) => report.notes.push(`Worst frame of swap ${index + 1}: ${item.worst}; most script: ${item.heaviest}`));
 console.log(report.notes.slice(-4).join('\n'));
 check(perSwap.length === 3, `Each measured swap marks its span: ${perSwap.length}`);
+// The measurement is not blind: a swap whose own work stays under what the browser reports (scripts under 5 ms, frames
+// under 50 ms) reads 0 here, so the attribution itself is proven on a known script: 80 ms of work served from the
+// helper's own address must come through the same observer, source parsing and pattern as our scripts.
+const probeUrl = `${base}/wp-content/mu-plugins/hs-soft-nav/soft-nav.js?attribution-probe`;
+await page.route(probeUrl, route => route.fulfill({ status: 200, contentType: 'text/javascript', body: '{ const until = performance.now() + 80; while (performance.now() < until) {} }' }));
+const probeFrom = await page.evaluate(() => performance.now());
+await page.evaluate(src => new Promise(resolve => {
+	const script = document.createElement('script');
+	script.src = src;
+	script.onload = () => setTimeout(resolve, 300);
+	document.head.append(script);
+}), probeUrl);
+const probe = await page.evaluate(from => window.__frames.filter(frame => frame.start + frame.duration >= from).flatMap(frame => frame.scripts), probeFrom);
+check(probe.some(script => OURS.test(script.source) && script.duration >= 50), `The frame budget sees our scripts: a known 80 ms script of the helper is measured (${JSON.stringify(probe.map(script => [script.source, Math.round(script.duration)]))})`);
+await page.unroute(probeUrl);
 // Our script time is gated on every swap. Blocking time is reported only: in the suite's one-CPU container every
 // frame that paints this page at 4× costs 50–70 ms with no script at all, so a blocking bound would measure the
 // container, not the swap.
@@ -198,9 +213,9 @@ const baseP90 = Math.max(50, p90(baseline));
 const swapP90 = p90(renderOnly);
 report.notes.push(`Render-only frames at ${RATE}× CPU: p90 ${Math.round(swapP90)} ms during the swaps (${renderOnly.length} frames) against ${Math.round(baseP90)} ms repainting the same page with no swap (${baseline.length} long frames); ${swapP90 - baseP90 <= 20 ? 'within' : 'over'} the 20 ms allowance`);
 console.log(report.notes.slice(-1).join('\n'));
-// The new part goes in with a screen of rows; the rest follows a batch per frame.
+// The new part goes in with the rows of the view and one screen more; the rest follows a batch per frame.
 const inserted = (await page.evaluate(() => window.__inserted)).slice(-3);
-check(inserted.length === 3 && inserted.every(bodies => bodies.length === 1 && bodies[0] === 10), `Each swap puts in a screen of rows first: ${JSON.stringify(inserted)}`);
+check(inserted.length === 3 && inserted.every(bodies => bodies.length === 1 && bodies[0] >= 10 && bodies[0] <= 60), `Each swap puts in the rows of the view and one screen more first, the rest later: ${JSON.stringify(inserted)}`);
 check((await page.locator('.hs-swap-status[role="status"][aria-live="polite"]').textContent()).startsWith('Тир-лист карт Рыцаря смерти'), 'The new title is read out through a polite status line');
 check(report.errors.length === 0, `No page errors: ${report.errors.join(' | ')}`);
 writeFileSync(`${out}/perf.json`, JSON.stringify(report, null, 2));

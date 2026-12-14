@@ -308,6 +308,62 @@ await page.waitForFunction(() => document.querySelector('h1').textContent.includ
 await page.waitForTimeout(400);
 const backScroll = await page.evaluate(() => window.scrollY);
 check(Math.abs(backScroll - 420) < 2, `Back restores the scroll position of the entry: ${backScroll}`);
+
+// Back from deep in a production-size table: the stored scroll comes back, the view never shows an empty area or the
+// sections below the table on the way (no rows shrinking away, the rows of the view arrive with the part).
+await page.route(`${base}${path}shaman/`, pad);
+await page.evaluate(() => document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/shaman/"]').click());
+await page.waitForURL(`${base}${path}shaman/`);
+await page.waitForFunction(count => document.querySelectorAll('[data-rows] tr').length === count && document.getElementById('hs-arena-card-tiers').classList.contains('is-enhanced'), LARGE, { timeout: 30000 });
+await page.evaluate(() => window.scrollTo(0, 9000));
+await page.waitForTimeout(200);
+const deepFrom = await page.evaluate(() => window.scrollY);
+await page.evaluate(() => document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/mage/"]').click());
+await page.waitForURL(`${base}${path}mage/`);
+await page.waitForFunction(() => document.querySelector('h1').textContent.includes('Мага') && document.getElementById('hs-arena-card-tiers').classList.contains('is-enhanced'));
+await page.waitForTimeout(300);
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+await page.evaluate(() => {
+	// Every frame of the swap: is anything that follows the card table (in the part, or the footer) in view, and is
+	// the view below the table's last row (an empty area)?
+	window.__seen = [];
+	const watch = () => {
+		const table = document.querySelector('.hs-swap .hs-ctl-scroll');
+		const below = [];
+		for (let node = table; node && !node.matches('.hs-swap'); node = node.parentElement) {
+			for (let next = node.nextElementSibling; next; next = next.nextElementSibling) {
+				below.push(next);
+			}
+		}
+		below.push(...document.querySelectorAll('.td-footer-wrap, .td-footer-template-wrap, body > footer'));
+		const inView = below.filter(item => {
+			const box = item.getBoundingClientRect();
+			return box.height > 0 && box.top < innerHeight && box.bottom > 0;
+		}).map(item => item.className || item.tagName);
+		const rows = table ? table.querySelectorAll('tbody tr') : [];
+		const last = rows.length ? rows[rows.length - 1].getBoundingClientRect().bottom : 0;
+		window.__seen.push({ y: Math.round(scrollY), inView, empty: last < innerHeight, back: document.querySelector('h1').textContent.includes('Шамана') });
+		if (!window.__seenStop) {
+			requestAnimationFrame(watch);
+		}
+	};
+	window.__seenStop = false;
+	requestAnimationFrame(watch);
+});
+const deepEnds = await page.evaluate(() => performance.getEntriesByName('hs-soft-nav:end').length);
+await page.goBack();
+await page.waitForURL(`${base}${path}shaman/`);
+await page.waitForFunction(count => performance.getEntriesByName('hs-soft-nav:end').length > count, deepEnds, { timeout: 30000 });
+await page.waitForTimeout(200);
+const seen = await page.evaluate(() => { window.__seenStop = true; return window.__seen; });
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+const deepBack = await page.evaluate(() => window.scrollY);
+check(Math.abs(deepBack - deepFrom) < 4 && await page.locator('[data-rows] tr').count() === LARGE, `Back from ${deepFrom} px deep in the table restores the scroll: ${deepBack}`);
+const leaked = seen.filter(frame => frame.inView.length);
+check(seen.length > 3 && !leaked.length, `No section below the table enters the view during the swap back (${seen.length} frames): ${JSON.stringify(leaked.slice(0, 3))}`);
+const emptyFrames = seen.filter(frame => frame.back && frame.empty);
+check(!emptyFrames.length, `No empty area in view during the swap back: ${JSON.stringify(emptyFrames.slice(0, 3))}`);
+await page.unroute(`${base}${path}shaman/`, pad);
 await page.goto(`${base}${path}mage/`);
 await enhanced();
 

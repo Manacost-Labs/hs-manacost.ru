@@ -38,7 +38,11 @@ timewarp; the page stays a normal server page for crawlers, links and readers wi
   the old long tables shed their lower rows from the bottom up (24 rows per `Range.extractContents`, about 6 ms a
   frame: taking ~340 laid-out rows out at once is itself a 25–65 ms task at 4×), the part is parsed, and put in place. Long
   tables go in by parts: the cached part keeps 10 rows per table, the rest is kept as batches of 12 rows, each parsed
-  and put in its own frame. The history entry is added after the first paint (added before it, Chrome lays the whole
+  and put in its own frame. Rows the reader sees are never shed: the old table keeps the rows down to one screen
+  below the view (now, or at the stored scroll of Back/Forward), and the new part comes with as many rows (deep in a
+  table, one larger task); the stored scroll is applied after the first paint, so no empty area and nothing below
+  the table passes through the view. A part still taking its rows when a newer swap sheds them waits
+  for them to come back or for its replacement. The history entry is added after the first paint (added before it, Chrome lays the whole
   new part out inside the script task); the page script starts after the last rows, in a task of its own after
   `pushState`, so its own hash or query rewrite lands on the new entry. Page scripts read long tables in idle time
   (`card-tiers.js` reads rows a few milliseconds per idle callback, marks `hs-card-tiers:ranked` when done, and reads

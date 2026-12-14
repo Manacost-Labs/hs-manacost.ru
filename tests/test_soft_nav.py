@@ -69,6 +69,9 @@ class SoftNavTest(unittest.TestCase):
         # A part put in place is finished while it is in the page, even when a newer click overtakes it; stay() puts
         # the address back on the shown page; rows shed by a waiting part go back before its height is released.
         self.assertIn("if (!element.isConnected) {", JS)
+        # Deep in a long table (or Back/Forward to such a scroll): no shedding, the rows of the view arrive with the part.
+        self.assertIn("await trim(old, aborted, keepRows);", JS)
+        self.assertIn("while (first.body.rows.length < keepRows && first.batches.length) {", JS)
         self.assertIn("location.pathname + location.search !== shown", JS)
         self.assertRegex(JS, r"unshed\(\);\s*if \(unfinished !== old\) \{\s*old\.style\.minHeight = '';")
         # One small piece of work per frame: a few rows a batch, the answer cut and the head read in separate tasks.
