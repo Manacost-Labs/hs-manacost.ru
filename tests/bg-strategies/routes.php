@@ -143,6 +143,7 @@ $GLOBALS['options']['hs_bg_strategies_progress'] = ['patch'=>'37.2.1'];
 ob_start();
 require dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-bg-strategies/template.php';
 $html = ob_get_clean();
+expect_strategy(str_contains($html, '15-й сезон'), 'Season confirmed for patch family 37.2');
 expect_strategy(str_contains($html, 'Патч 37.2.1'), 'Show the known patch');
 expect_strategy(str_contains($html, '13.12.2026'), 'Preserve the editorial snapshot date');
 expect_strategy(substr_count($html, 'class="build-notes"') === 6, 'Three highlighted builds per provider');
@@ -162,3 +163,8 @@ foreach (['', '<bad>', '1..3', str_repeat('1', 30) . '.1'] as $invalid) {
     Manacost\BGStrategies\render();
     expect_strategy(!str_contains(ob_get_clean(), '<li>Патч '), 'Omit missing or malformed patches');
 }
+
+$GLOBALS['options']['hs_bg_strategies_progress'] = ['patch'=>'38.0.0'];
+ob_start();
+Manacost\BGStrategies\render();
+expect_strategy(!str_contains(ob_get_clean(), '15-й сезон'), 'Never infer season for a new patch family');

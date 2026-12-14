@@ -195,11 +195,13 @@ final class HS_Manacost_SEO_Feed {
 			$leaders = HS_Archetypes_Data::leaders();
 			if ( $leaders['top'] ) {
 				echo '<details><summary>Лидеры Стандарта по винрейту и лучшие архетипы классов</summary>'
-					. '<p>Текущий патч, все ранги, от 1 000 партий. Процент побед относится ко всему архетипу. Откройте его страницу, чтобы выбрать сборку.</p>'
+					. '<p>Текущий патч, все ранги, от 1 000 партий. В рейтинге учитываем все колоды архетипа. Рядом показываем результат самой популярной сборки.</p>'
 					. '<ol>';
 				foreach ( $leaders['top'] as $row ) {
 					echo '<li><a href="' . esc_url( $row['url'] ) . '">' . esc_html( $row['name'] ) . '</a> · '
-						. esc_html( number_format( $row['wr'], 1, ',', ' ' ) . '% · игр — ' . number_format( $row['games'], 0, ',', ' ' ) ) . '</li>';
+						. esc_html( number_format( $row['wr'], 1, ',', ' ' ) . '% · игр — ' . number_format( $row['games'], 0, ',', ' ' ) );
+					self::build( $row );
+					echo '</li>';
 				}
 				echo '</ol><dl>';
 				foreach ( $leaders['by_class'] as $key => $row ) {
@@ -209,6 +211,21 @@ final class HS_Manacost_SEO_Feed {
 			}
 		}
 		echo '</div>';
+	}
+
+	/**
+	 * Show the same first build as the archetype page, using only local import data.
+	 *
+	 * @param array<string, mixed> $row Ranked archetype.
+	 */
+	private static function build( array $row ): void {
+		$deck = HS_Archetypes_Data::extra( 'standard', $row['slug'] )['decks'][0] ?? null;
+		if ( ! isset( $deck['wr'], $deck['games'] ) || $deck['games'] < 1 ) {
+			return;
+		}
+		$url = empty( $deck['url'] ) ? $row['url'] . '#hs-arch-decks' : home_url( (string) $deck['url'] );
+		echo '<br><a href="' . esc_url( $url ) . '">Популярная сборка</a> · '
+			. esc_html( number_format( (float) $deck['wr'], 1, ',', ' ' ) . '% · игр — ' . number_format( (int) $deck['games'], 0, ',', ' ' ) );
 	}
 
 	/**

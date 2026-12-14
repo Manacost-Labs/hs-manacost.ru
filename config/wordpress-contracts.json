@@ -1964,7 +1964,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-site-feed/render.php",
-        "line": 420
+        "line": 436
       },
       {
         "name": "post_views_count_7_day_arr",
@@ -2079,6 +2079,13 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-strategies/editor.php",
         "line": 47
+      },
+      {
+        "name": "@constant:Automation::STATUS",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/template.php",
+        "line": 52
       },
       {
         "name": "@constant:HS_Card_Library_Snapshot::BG_STATS_OPTION",

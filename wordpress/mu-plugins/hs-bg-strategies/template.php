@@ -51,6 +51,10 @@ function render(): void {
 					<ul class="hs-cat-head__stats">
 						<?php $patch = get_option( Automation::STATUS, array() )['patch'] ?? ''; ?>
 						<?php if ( is_string( $patch ) && strlen( $patch ) <= 30 && preg_match( '/^\d+(?:\.\d+)+$/D', $patch ) ) : ?>
+							<?php // The published 37.2 announcement confirms season 15 for this patch family only. ?>
+							<?php if ( preg_match( '/^37\.2(?:\.|$)/', $patch ) ) : ?>
+								<li>15-й сезон</li>
+							<?php endif; ?>
 							<li>Патч <?php echo esc_html( $patch ); ?></li>
 						<?php endif; ?>
 						<?php foreach ( array( 'hs', 'patch', 3, 7 ) as $period ) : ?>

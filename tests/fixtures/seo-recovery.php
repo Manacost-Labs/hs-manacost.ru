@@ -235,8 +235,9 @@ if ('library' === $argv[1]) {
 	function wp_get_environment_type() { return 'local'; }
 	class HS_Archetypes_Data {
 		const CLASSES = ['mage'=>'Маг'];
+		public static function extra($format, $slug) { return ['decks'=>[['wr'=>55.5, 'games'=>333, 'url'=>'/deck/mage/']]]; }
 		public static function leaders($format = 'standard') {
-			$row = ['url'=>home_url('/archetypes/mage/'), 'class'=>'mage', 'name'=>'Маг <тест>', 'wr'=>54.2, 'games'=>1478];
+			$row = ['url'=>home_url('/archetypes/mage/'), 'class'=>'mage', 'name'=>'Маг <тест>', 'wr'=>54.2, 'games'=>1478, 'slug'=>'mage'];
 			return ['top'=>[$row], 'by_class'=>['mage'=>$row]];
 		}
 	}
@@ -262,6 +263,7 @@ if ('library' === $argv[1]) {
 	check(!class_exists('HS_Manacost_SEO_Ladder'), 'ladder picks pilot class removed');
 	check(['home', 'hs-decks-feed'] === ($GLOBALS['registered']['body_class'])(['home']), 'the main feed marks its body for the banner spacing');
 	$html = $render(['page' => 1, 'updated' => 1796480000]);
+	check(str_contains($html, '/deck/mage/') && str_contains($html, '55,5%') && str_contains($html, '333'), 'concrete build stats separate from archetype');
 	check(str_contains($html, 'hs_dust_max=4000') && str_contains($html, '54,2%') && str_contains($html, '1 478'), 'budget link, win rate and sample');
 	check(substr_count($html, '/archetypes/mage/') === 2 && !str_contains($html, '<тест>'), 'top and class links with escaped names');
 	check(str_contains($html, 'Топ колоды Hearthstone</h1>'), 'main H1 missing');
