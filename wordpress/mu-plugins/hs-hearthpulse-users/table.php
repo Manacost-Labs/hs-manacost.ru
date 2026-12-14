@@ -12,7 +12,7 @@ if ( ! class_exists( 'WP_List_Table' ) ) {
 }
 
 /**
- * One page of HearthPulse accounts with server-side search, filters, sorting and pagination.
+ * One page of HearthPulse accounts with server-side search, filters, sorting, pagination and bulk access actions.
  */
 final class HS_HearthPulse_Users_Table extends WP_List_Table {
 
@@ -56,6 +56,7 @@ final class HS_HearthPulse_Users_Table extends WP_List_Table {
 	 */
 	public function get_columns(): array {
 		return array(
+			'cb'           => '<input type="checkbox">',
 			'name'         => 'Пользователь',
 			'providers'    => 'Вход через',
 			'subscription' => 'Подписка',
@@ -78,6 +79,29 @@ final class HS_HearthPulse_Users_Table extends WP_List_Table {
 		);
 	}
 
+	/**
+	 * Bulk actions: each opens a confirmation screen (HS_HearthPulse_Users_Admin::render_confirm).
+	 *
+	 * @return array<string, string>
+	 */
+	protected function get_bulk_actions(): array {
+		return HS_HearthPulse_Users_Admin::BULK;
+	}
+
+	/**
+	 * Row checkbox.
+	 *
+	 * @param array<string, mixed> $item Row.
+	 */
+	protected function column_cb( $item ): string {
+		$id = (string) $item['id'];
+		return sprintf(
+			'<input type="checkbox" name="users[]" id="hs-hp-cb-%1$s" value="%1$s"><label for="hs-hp-cb-%1$s"><span class="screen-reader-text">Выбрать %2$s</span></label>',
+			esc_attr( $id ),
+			esc_html( HS_HearthPulse_Users_Admin::display_name( $item ) )
+		);
+	}
+
 	/** Primary column. */
 	protected function get_default_primary_column_name(): string {
 		return 'name';
@@ -91,10 +115,12 @@ final class HS_HearthPulse_Users_Table extends WP_List_Table {
 	protected function get_views(): array {
 		$current = (string) $this->filters['view'];
 		$views   = array(
-			''       => array( 'Все', $this->summary['total'] ),
-			'paid'   => array( 'С подпиской', $this->summary['paid'] ),
-			'unpaid' => array( 'Без подписки', $this->summary['unpaid'] ),
-			'admins' => array( 'Администраторы', $this->summary['admins'] ),
+			''         => array( 'Все', $this->summary['total'] ),
+			'paid'     => array( 'С подпиской', $this->summary['paid'] ),
+			'unpaid'   => array( 'Без подписки', $this->summary['unpaid'] ),
+			'admins'   => array( 'Администраторы', $this->summary['admins'] ),
+			'manual'   => array( 'Доступ выдан вручную', $this->summary['manual'] ),
+			'expiring' => array( 'Истекает за 7 дней', $this->summary['expiring'] ),
 		);
 		$links   = array();
 		foreach ( $views as $view => $data ) {
@@ -206,10 +232,22 @@ final class HS_HearthPulse_Users_Table extends WP_List_Table {
 		if ( $primary !== $column_name ) {
 			return '';
 		}
-		$actions = array( 'view' => '<a href="' . esc_url( HS_HearthPulse_Users_Admin::url( array( 'hp_user' => (string) $item['id'] ) ) ) . '">Подробнее</a>' );
+		$id      = (string) $item['id'];
+		$manual  = (int) $item['manual'] > 0;
+		$actions = array(
+			'view'   => '<a href="' . esc_url( HS_HearthPulse_Users_Admin::url( array( 'hp_user' => $id ) ) ) . '">Подробнее</a>',
+			'access' => '<a href="' . esc_url( HS_HearthPulse_Users_Admin::url( array( 'hp_user' => $id ) ) . '#hp-access' ) . '">' . ( $manual ? 'Продлить доступ' : 'Выдать доступ' ) . '</a>',
+		);
+		if ( $manual ) {
+			$revoke            = array(
+				'action' => 'hp-revoke',
+				'users'  => array( $id ),
+			);
+			$actions['revoke'] = '<a href="' . esc_url( HS_HearthPulse_Users_Admin::url( $revoke ) ) . '">Отозвать<span class="screen-reader-text"> доступ, выданный вручную</span></a>';
+		}
 		$profile = HS_HearthPulse_Users_Admin::profile_url( $item );
 		if ( '' !== $profile ) {
-			$actions['profile'] = '<a href="' . esc_url( $profile ) . '" target="_blank" rel="noopener noreferrer">Профиль на HearthPulse<span class="screen-reader-text"> (откроется в новой вкладке)</span></a>';
+			$actions['profile'] = '<a href="' . esc_url( $profile ) . '" target="_blank" rel="noopener noreferrer">Профиль<span class="screen-reader-text"> на HearthPulse (откроется в новой вкладке)</span></a>';
 		}
 		return $this->row_actions( $actions );
 	}
@@ -230,7 +268,7 @@ final class HS_HearthPulse_Users_Table extends WP_List_Table {
 	 * @param array<string, mixed> $item Row.
 	 */
 	protected function column_subscription( $item ): string {
-		return esc_html( HS_HearthPulse_Users_Admin::subscription_text( $item, (int) $item['manual'] > 0 ) );
+		return esc_html( HS_HearthPulse_Users_Admin::subscription_text( $item, (int) $item['manual'] > 0, $item['manual_until'] ) );
 	}
 
 	/**

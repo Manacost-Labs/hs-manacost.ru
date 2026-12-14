@@ -23,13 +23,15 @@ function hs_hp_users_fixture_db( string $path, int $now ): void {
 			email TEXT, username TEXT, photo_url TEXT, verified_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
 		CREATE TABLE subscriptions (user_id TEXT PRIMARY KEY, has_access INTEGER NOT NULL, source TEXT NOT NULL, message TEXT NOT NULL,
 			checked_at TEXT, stale INTEGER NOT NULL, boosty_json TEXT NOT NULL, telegram_json TEXT NOT NULL, updated_at TEXT NOT NULL, patreon_json TEXT NOT NULL);
-		CREATE TABLE manual_subscription_grants (user_id TEXT PRIMARY KEY, active INTEGER NOT NULL, entitlements_json TEXT NOT NULL,
+		CREATE TABLE manual_subscription_grants (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, active INTEGER NOT NULL, entitlements_json TEXT NOT NULL,
 			granted_by TEXT NOT NULL, granted_at TEXT NOT NULL, revoked_by TEXT, revoked_at TEXT, note TEXT NOT NULL, updated_at TEXT NOT NULL, expires_at TEXT);
 		CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, email TEXT NOT NULL, expires_at INTEGER NOT NULL,
 			created_at TEXT NOT NULL, last_seen_at INTEGER, client TEXT NOT NULL, region TEXT NOT NULL);
 		CREATE TABLE subscription_checks (id INTEGER PRIMARY KEY, user_id TEXT NOT NULL, source TEXT NOT NULL, has_access INTEGER NOT NULL,
 			detail_json TEXT NOT NULL, checked_at TEXT NOT NULL);
 		CREATE INDEX idx_subscription_checks_user_time ON subscription_checks(user_id, checked_at);
+		CREATE TABLE admin_audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, actor_user_id TEXT NOT NULL, action TEXT NOT NULL,
+			entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, details_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL);
 		CREATE TABLE tracker_profile_events (user_id TEXT NOT NULL, event_id TEXT NOT NULL, event_type TEXT NOT NULL, schema_version INTEGER NOT NULL,
 			occurred_at TEXT NOT NULL, payload_json TEXT NOT NULL, received_at INTEGER NOT NULL, PRIMARY KEY (user_id, event_id));"
 	);

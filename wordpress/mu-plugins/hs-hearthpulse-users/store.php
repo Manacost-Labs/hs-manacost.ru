@@ -1,9 +1,9 @@
 <?php
 /**
- * Read-only access to the HearthPulse user database (SQLite, owned by HearthPulse).
+ * Read-only queries against the HearthPulse user database (SQLite, owned by HearthPulse).
  *
- * WordPress never writes here: the connection is opened read-only with query_only, and
- * no query selects password or token hashes.
+ * This connection never writes: it is opened read-only with query_only, and no query selects
+ * password or token hashes. Granting and revoking access lives in access.php.
  *
  * @package HSManacost
  */
@@ -156,13 +156,28 @@ final class HS_HearthPulse_Users_Store {
 	}
 
 	/**
-	 * SQL condition of a manual grant that still gives access: active, not revoked, not expired
-	 * (as HearthPulse itself decides).
+	 * SQL condition of a manual grant that still gives access, exactly as HearthPulse decides it
+	 * (activeManualSubscriptionGrant): active, and either no end date or an end date still ahead.
+	 * Revoking clears `active`; both sides store times as JavaScript ISO strings, so text order is time order.
 	 *
 	 * @param string $alias Table alias with a dot, or ''.
 	 */
-	private static function active_grant( string $alias ): string {
-		return "{$alias}active = 1 AND COALESCE({$alias}revoked_at, '') = '' AND (COALESCE({$alias}expires_at, '') = '' OR {$alias}expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))";
+	public static function active_grant( string $alias ): string {
+		return "{$alias}active = 1 AND ({$alias}expires_at IS NULL OR {$alias}expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))";
+	}
+
+	/**
+	 * Time as HearthPulse writes it: JavaScript toISOString().
+	 *
+	 * @param int $timestamp Unix time.
+	 */
+	public static function iso( int $timestamp ): string {
+		return gmdate( 'Y-m-d\TH:i:s.000\Z', $timestamp );
+	}
+
+	/** End of the «expiring soon» window. */
+	private static function expiring_before(): string {
+		return self::iso( time() + WEEK_IN_SECONDS );
 	}
 
 	/**
@@ -171,7 +186,7 @@ final class HS_HearthPulse_Users_Store {
 	 * @return array<string, int>
 	 */
 	public function summary(): array {
-		$week_ago  = gmdate( 'Y-m-d\TH:i:s.000\Z', time() - WEEK_IN_SECONDS );
+		$week_ago  = self::iso( time() - WEEK_IN_SECONDS );
 		$month_ago = ( time() - 30 * DAY_IN_SECONDS ) * 1000;
 		return array(
 			'total'      => $this->number( 'SELECT COUNT(*) FROM users' ),
@@ -180,6 +195,7 @@ final class HS_HearthPulse_Users_Store {
 			'boosty'     => $this->number( "SELECT COUNT(*) FROM subscriptions WHERE has_access = 1 AND (',' || source || ',') LIKE '%,boosty,%'" ),
 			'telegram'   => $this->number( "SELECT COUNT(*) FROM subscriptions WHERE has_access = 1 AND (',' || source || ',') LIKE '%,telegram,%'" ),
 			'manual'     => $this->number( 'SELECT COUNT(DISTINCT user_id) FROM manual_subscription_grants WHERE ' . self::active_grant( '' ) ),
+			'expiring'   => $this->number( 'SELECT COUNT(DISTINCT user_id) FROM manual_subscription_grants WHERE ' . self::active_grant( '' ) . ' AND expires_at <= ?', array( self::expiring_before() ) ),
 			'admins'     => $this->number( "SELECT COUNT(*) FROM users WHERE role = 'admin'" ),
 			'new_week'   => $this->number( 'SELECT COUNT(*) FROM users WHERE created_at >= ?', array( $week_ago ) ),
 			'active'     => $this->number( 'SELECT COUNT(DISTINCT user_id) FROM sessions WHERE last_seen_at >= ?', array( $month_ago ) ),
@@ -228,19 +244,23 @@ final class HS_HearthPulse_Users_Store {
 		if ( '' !== $search ) {
 			list( $where[], $params ) = $this->search_condition( $search );
 		}
-		$views = array(
-			'paid'   => 'COALESCE(s.has_access, 0) = 1',
-			'unpaid' => 'COALESCE(s.has_access, 0) = 0',
-			'admins' => "u.role = 'admin'",
+		$manual = 'EXISTS (SELECT 1 FROM manual_subscription_grants g WHERE g.user_id = u.id AND ' . self::active_grant( 'g.' );
+		$views  = array(
+			'paid'     => array( 'COALESCE(s.has_access, 0) = 1', array() ),
+			'unpaid'   => array( 'COALESCE(s.has_access, 0) = 0', array() ),
+			'admins'   => array( "u.role = 'admin'", array() ),
+			'manual'   => array( $manual . ')', array() ),
+			'expiring' => array( $manual . ' AND g.expires_at <= ?)', array( self::expiring_before() ) ),
 		);
-		$view  = (string) ( $filters['view'] ?? '' );
+		$view   = (string) ( $filters['view'] ?? '' );
 		if ( isset( $views[ $view ] ) ) {
-			$where[] = $views[ $view ];
+			$where[] = $views[ $view ][0];
+			$params  = array_merge( $params, $views[ $view ][1] );
 		}
 
 		$source = (string) ( $filters['source'] ?? '' );
 		if ( 'manual' === $source ) {
-			$where[] = 'EXISTS (SELECT 1 FROM manual_subscription_grants g WHERE g.user_id = u.id AND ' . self::active_grant( 'g.' ) . ')';
+			$where[] = $manual . ')';
 		} elseif ( isset( self::SOURCES[ $source ] ) ) {
 			$where[]  = "COALESCE(s.has_access, 0) = 1 AND (',' || COALESCE(s.source, '') || ',') LIKE ?";
 			$params[] = '%,' . $source . ',%';
@@ -287,13 +307,34 @@ final class HS_HearthPulse_Users_Store {
 				u.newsletter_opt_in, u.blocked_at, s.has_access, s.source, s.stale,
 				(SELECT group_concat(provider, ',') FROM (SELECT DISTINCT i.provider FROM identities i WHERE i.user_id = u.id)) AS providers,
 				(SELECT MAX(se.last_seen_at) FROM sessions se WHERE se.user_id = u.id) AS last_seen,
-				(SELECT COUNT(*) FROM manual_subscription_grants g WHERE g.user_id = u.id AND {$grant}) AS manual
+				(SELECT COUNT(*) FROM manual_subscription_grants g WHERE g.user_id = u.id AND {$grant}) AS manual,
+				(SELECT g.expires_at FROM manual_subscription_grants g WHERE g.user_id = u.id AND {$grant}) AS manual_until
 			{$from} {$where_sql} ORDER BY {$order_sql} LIMIT ? OFFSET ?",
 			array_merge( $params, array( self::PER_PAGE, ( $page - 1 ) * self::PER_PAGE ) )
 		);
 		return array(
 			'rows'  => $rows,
 			'total' => $total,
+		);
+	}
+
+	/**
+	 * Accounts picked for a bulk action, with their manual access, newest first.
+	 *
+	 * @param array<int, string> $ids HearthPulse user ids, already validated.
+	 * @return list<array<string, mixed>>
+	 */
+	public function accounts( array $ids ): array {
+		if ( ! $ids ) {
+			return array();
+		}
+		$grant = self::active_grant( 'g.' );
+		return $this->all(
+			"SELECT u.id, u.email, u.name, u.nickname,
+				(SELECT COUNT(*) FROM manual_subscription_grants g WHERE g.user_id = u.id AND {$grant}) AS manual,
+				(SELECT g.expires_at FROM manual_subscription_grants g WHERE g.user_id = u.id AND {$grant}) AS manual_until
+			FROM users u WHERE u.id IN (" . implode( ', ', array_fill( 0, count( $ids ), '?' ) ) . ') ORDER BY u.created_at DESC',
+			array_values( $ids )
 		);
 	}
 
@@ -318,7 +359,12 @@ final class HS_HearthPulse_Users_Store {
 			'user'         => $users[0],
 			'identities'   => $this->all( 'SELECT provider, username, email, verified_at, created_at FROM identities WHERE user_id = ? ORDER BY created_at', array( $id ) ),
 			'subscription' => $subscription[0] ?? null,
-			'grants'       => $this->all( 'SELECT ' . self::active_grant( '' ) . ' AS is_active, granted_by, granted_at, revoked_at, expires_at, note FROM manual_subscription_grants WHERE user_id = ? ORDER BY granted_at DESC', array( $id ) ),
+			'grants'       => $this->all(
+				'SELECT ' . self::active_grant( 'g.' ) . " AS is_active, COALESCE(NULLIF(gb.nickname, ''), gb.name, g.granted_by) AS granted_by,
+					g.granted_at, g.revoked_at, g.expires_at, g.note
+				FROM manual_subscription_grants g LEFT JOIN users gb ON gb.id = g.granted_by WHERE g.user_id = ? ORDER BY g.granted_at DESC",
+				array( $id )
+			),
 			'sessions'     => $this->all( 'SELECT client, region, created_at, last_seen_at, expires_at FROM sessions WHERE user_id = ? ORDER BY COALESCE(last_seen_at, 0) DESC LIMIT 20', array( $id ) ),
 			// Millions of rows: without its index this would scan them all, so a missing index fails fast instead.
 			'checks'       => $this->all( 'SELECT source, has_access, checked_at FROM subscription_checks INDEXED BY idx_subscription_checks_user_time WHERE user_id = ? ORDER BY checked_at DESC LIMIT 10', array( $id ) ),
