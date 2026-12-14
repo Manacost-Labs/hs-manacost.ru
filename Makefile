@@ -151,6 +151,7 @@ integration:
 	@bash ops/integration/bg-heroes.sh
 	@bash ops/integration/arena-legendaries.sh
 	@bash ops/integration/arena-class-tiers.sh
+	@bash ops/integration/arena-card-tiers.sh
 	@bash ops/integration/page-promos.sh
 	@bash ops/integration/article-images.sh
 	@bash ops/integration/shortcodes-gallery.sh

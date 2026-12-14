@@ -190,8 +190,26 @@ final class HS_Arena_Hub {
 		$note = null !== $row && $row[3] < HS_Arena_Class_Tiers_Data::FEW_DRAFTS ? '<small>Мало забегов, оценка неточная</small>' : '';
 		return '<div class="ah-profile" aria-live="polite">' . $art . '<div><h2>' . esc_html( $name ) . '</h2>' . $note
 			. ( isset( self::ADVICE[ $key ] ) ? '<p class="ah-advice">' . esc_html( self::ADVICE[ $key ] ) . '</p>' : '' )
+			. self::card_tiers( $key )
 			. '</div>' . $figures . '</div>'
 			. ( null !== $groups ? self::groups( $key, $groups ) : '' );
+	}
+
+	/**
+	 * Link to the card tier list of the selection, while that page is on.
+	 *
+	 * @param string $key Tier slug or all.
+	 */
+	private static function card_tiers( string $key ): string {
+		if ( ! class_exists( HS_Arena_Card_Tiers_Page::class ) || HS_Arena_Card_Tiers_Page::disabled() ) {
+			return '';
+		}
+		$slug = array(
+			'deathknight' => 'death-knight',
+			'demonhunter' => 'demon-hunter',
+		)[ $key ] ?? $key;
+		$page = isset( HS_Arena_Card_Tiers_Data::CLASSES[ $slug ] ) ? $slug : 'all';
+		return '<a href="' . esc_url( HS_Arena_Card_Tiers_Page::url( $page ) ) . '">' . esc_html( 'all' === $page ? 'Тир-лист карт Арены' : 'Тир-лист карт: ' . HS_Arena_Card_Tiers_Data::CLASSES[ $slug ] ) . '</a>';
 	}
 
 	/**
