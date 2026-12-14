@@ -246,20 +246,24 @@ if ('library' === $argv[1]) {
 	}
 	check('' === $render([], ['class' => 'mag']), 'embedded class');
 	HS_Manacost_SEO_Feed::header();
-	check(!defined('DONOTCACHEPAGE'), 'normal feed cache policy');
+	check(!defined('DONOTCACHEPAGE') && empty($no_cache), 'normal feed cache policy');
 	$values['hs_decks_current_patch'] = '0.1';
+	$values['hs_decks_editorial_picks'] = [['deck_id' => 123, 'why' => 'Тест', 'format' => 'standart', 'patch' => '0.1', 'reviewed_at' => time() - 60, 'expires_at' => time() + 90, 'author' => 'Автор']];
 	HS_Manacost_SEO_Feed::header();
-	check(DONOTCACHEPAGE && !empty($no_cache), 'editorial source may expire independently of grid');
+	check(!defined('DONOTCACHEPAGE') && empty($no_cache), 'feed stays cacheable after picks removal');
+	check(!class_exists('HS_Manacost_SEO_Ladder'), 'ladder picks pilot class removed');
 	check(['home', 'hs-decks-feed'] === ($GLOBALS['registered']['body_class'])(['home']), 'the main feed marks its body for the banner spacing');
 	$html = $render(['page' => 1, 'updated' => 1796480000]);
 	check(str_contains($html, 'Топ колоды Hearthstone</h1>'), 'main H1 missing');
+	check(!str_contains($html, 'hs-decks-picks') && !str_contains($html, 'Лучшие колоды текущего патча'), 'picks card is not rendered on the deck feed');
+	check(str_contains($html, '<h2 class="hs-decks-feed-heading">Свежие колоды игроков и стримеров</h2>'), 'feed heading kept');
 	ob_start();
 	HS_Manacost_SEO_Feed::finish(['page'=>1]);
 	HS_Manacost_SEO_Feed::finish(['page'=>1]);
 	$method = ob_get_clean();
 	check(substr_count($method, '/archetypes/') === 1 && substr_count($method, '/category/meta-game/') === 1, 'one link to each meta resource');
 	check(str_starts_with($html, '<section class="hs-decks-top td-container-wrap"><div class="hs-decks-head__banner"><img class="hs-decks-head__art" src="https://example.test/wp-content/mu-plugins/hs-manacost-category-archive/art/ragnaros-700.webp"') && str_contains($html, '<div class="td-container hs-decks-head__in"><div class="hs-decks-head__text">'), 'full-width banner with the decks category art');
-	check(str_contains($html, '</section><div class="hs-decks-class-header hs-decks-head">'), 'the picks header stays in the content after the banner');
+	check(str_contains($html, '</section><div class="hs-decks-class-header hs-decks-head"></div>'), 'empty class-header hook stays in the content after the banner');
 	$top = '<section class="hs-decks-top td-container-wrap"><h1>T</h1></section>';
 	$page = '<div class="td-header-wrap">H</div><aside class="site-partnership" data-interval="4000"><div class="site-partnership__inner"></div></aside><div class="td-main-content-wrap td-container-wrap"><p>x</p>' . $top . '<div class="hs-decks-class-header hs-decks-head"></div></div>';
 	check(HS_Manacost_SEO_Feed::lift($page) === '<div class="td-header-wrap">H</div>' . $top . '<aside class="site-partnership" data-interval="4000"><div class="site-partnership__inner"></div></aside><div class="td-main-content-wrap td-container-wrap"><p>x</p><div class="hs-decks-class-header hs-decks-head"></div></div>', 'the banner goes above the partner ad');
@@ -271,7 +275,7 @@ if ('library' === $argv[1]) {
 	$late = '<div>' . $top . '</div><aside class="site-partnership"></aside>';
 	check(HS_Manacost_SEO_Feed::lift($late) === $late && HS_Manacost_SEO_Feed::lift('<p>no banner</p>') === '<p>no banner</p>', 'nothing moves down or without a banner');
 	check(str_contains($html, 'aria-label="Вы здесь"><a href=') && str_contains($html, '<span aria-current="page">Колоды</span></nav><h1'), 'breadcrumbs before the title');
-	check(str_contains($html, '<ul class="hs-decks-context hs-decks-head__stats"><li>Патч <b>0.1</b></li><li>Все режимы</li><li>Последняя колода <b><time data-feed-updated="1796480000"'), 'counters in the banner');
+	check(str_contains($html, '<ul class="hs-decks-context hs-decks-head__stats"><li>Все режимы</li><li>Последняя колода <b><time data-feed-updated="1796480000"'), 'counters in the banner');
 	check('' === $render([]), 'duplicate main header');
 	$logo = '<h1 class="td-logo"><a href="/">Манакост</a></h1><h1>Название</h1>';
 	check(HS_Manacost_SEO_Feed::logo($logo) === '<div class="td-logo"><a href="/">Манакост</a></div><h1>Название</h1>', 'logo only');
@@ -360,53 +364,5 @@ if ('library' === $argv[1]) {
 	$post->post_password = '';
 	$GLOBALS['preview'] = true;
 	check($legacy === $filter($legacy), 'keep preview intact');
-} else {
-	$post->post_type = 'hs_deck';
-	$post->post_title = 'Маг <тест>';
-	$decks = [$post];
-	$metadata = ['_deck_code' => 'code'];
-	$now = time();
-	$pick = ['deck_id' => 123, 'why' => 'Тест <script>', 'format' => 'standart', 'patch' => '37.2', 'reviewed_at' => $now - 60, 'expires_at' => $now + 90, 'author' => 'Автор'];
-	$picks = static fn($row) => HS_Manacost_SEO_Feed::picks([$row], '37.2', $now);
-	check(str_contains($picks($pick), '/deck/123/') && !str_contains($picks($pick), '<script>'), 'valid public deck, escaped text');
-	$card = $picks($pick);
-	check(str_starts_with($card, '<section class="hs-decks-picks"') && str_contains($card, '<h2 class="hs-decks-picks__title" id="hs-decks-picks-title">Лучшие колоды текущего патча</h2>') && str_contains($card, '<span class="hs-decks-picks__by">Автор · ') && 1 === substr_count($card, 'hs-decks-picks__by'), 'one shared signature in the card head');
-	check(str_contains($card, '<li class="hs-decks-picks__item" data-expires="' . ($now + 90) . '">') && str_contains($card, '<a class="hs-decks-picks__name" data-pick-id="123" data-patch="37.2"') && str_contains($card, '<span class="hs-decks-picks__mode">Стандарт</span>') && str_contains($card, '<p class="hs-decks-picks__why">Тест &lt;script&gt;</p>') && str_contains($card, 'data-deck-code="code"'), 'pick: name, mode, reason, copy button; script hooks kept');
-	$second = clone $post;
-	$second->ID = 124;
-	$decks = [$post, $second];
-	$both = HS_Manacost_SEO_Feed::picks([$pick, ['deck_id' => 124, 'author' => 'Редакция'] + $pick], '37.2', $now);
-	check(2 === substr_count($both, '<li class="hs-decks-picks__item"') && !str_contains($both, '</h2><span class="hs-decks-picks__by">') && str_contains($both, '<span class="hs-decks-picks__by">Автор · ') && str_contains($both, '<span class="hs-decks-picks__by">Редакция · '), 'different signatures go under each pick');
-	$decks = [$post];
-	foreach (['expires_at' => $now, 'reviewed_at' => $now + 1, 'patch' => '37.1', 'format' => 'volnyj', 'deck_id' => 0] as $key => $value) {
-		check('' === $picks([$key => $value] + $pick), 'invalid pick ' . $key);
-	}
-	$signed = $pick + ['code_sha256' => hash('sha256','code')];
-	check(str_contains($picks($signed), '/deck/123/'), 'exact reviewed code');
-	$metadata['_deck_code'] = ['invalid'];
-	check('' === $picks($signed), 'malformed metadata');
-	$metadata['_deck_code'] = 'new code';
-	check('' === $picks($signed), 'a changed deck needs another review');
-	$metadata['_deck_code'] = 'code';
-	$metadata['_hide_from_feed'] = '1';
-	check('' === $picks($pick), 'hidden deck');
-	unset($metadata['_hide_from_feed']);
-	$hooked = HS_Manacost_SEO_Feed::picks([['why' => 'Быстрый старт: 14 карт за одну ману.'] + $pick], '37.2', $now);
-	check(str_contains($hooked, '<p class="hs-decks-picks__why"><b class="hs-decks-picks__hook">Быстрый старт:</b> 14 карт за одну ману.</p>'), 'a short lead before the colon is set in bold');
-	$pilot = 'HS_Manacost_SEO_Ladder';
-	$review = 1797115200;
-	$current = $pilot::reviewed('37.2.2', $review);
-	check(count($current) === 3 && count(array_unique(array_column($current,'deck_id'))) === 3, 'three different lists');
-	foreach ($current as $row) {
-		check(1 === preg_match('/^[А-ЯЁ][а-яё ]{3,18}: \\S.{8,48}\\.$/u', $row['why']), 'one short pattern «Lead: fact.» for every pick: ' . $row['why']);
-	}
-	check([] === $pilot::reviewed('37.2.3', $review), 'stop after a patch');
-	check([] === $pilot::reviewed('37.2.2', $review - 1), 'before review');
-	check([] === $pilot::reviewed('37.2.2', $review + 3 * DAY_IN_SECONDS), 'stop after 72h');
-	check('' === $pilot::patch('37.2.2', '37.2.1', $review, $review, $review), 'patch sources disagree');
-	check('' === $pilot::patch('37.2.2', '37.2.2', $review - DAY_IN_SECONDS, $review, $review), 'stale source');
-	check('37.2.2' === $pilot::patch('37.2.2', '37.2.2', $review - 60, $review - 120, $review), 'fresh sources');
-	check('' === $pilot::patch('37.2.2', '37.2.2', $review, $review - DAY_IN_SECONDS, $review), 'failed sync cannot renew old games');
-
 }
 echo "PASS\n";

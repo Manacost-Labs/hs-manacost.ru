@@ -92,7 +92,7 @@ class HS_Decks_Manager {
     // Колоды без статистики остаются в ленте.
     const FEED_MIN_GAMES = 10;
     /** Смена версии однократно обновляет кэш HTML при изменении разметки или отбора колод. */
-    const FEED_MARKUP_VERSION = '2026-12-14.seo-pagination-brawl-arch';
+    const FEED_MARKUP_VERSION = '2026-12-14.remove-feed-boosty-card';
     const LIST_VIEW_STORAGE_KEY = 'hs-decks-view';
 
     public function __construct() {
@@ -5694,9 +5694,6 @@ class HS_Decks_Manager {
     }
 
     private function should_render_feed_ads(array $args, array $shortcode_atts) {
-        if (!class_exists('Unified_HS_Ad_Tracker')) {
-            return false;
-        }
         if (!empty($shortcode_atts['random_row'])) {
             return false;
         }
@@ -5711,25 +5708,7 @@ class HS_Decks_Manager {
     }
 
     private function render_feed_ad_card($slot) {
-        $managed = (string) apply_filters('hs_decks_feed_ad_card_html', '', absint($slot));
-        if ($managed !== '') {
-            return $managed;
-        }
-
-        if (!class_exists('Unified_HS_Ad_Tracker')) {
-            return '';
-        }
-
-        $image_url = UNIFIED_HS_PLUGINS_URL . 'assets/images/boosty-feed-banner.png';
-        $image_webp_url = UNIFIED_HS_PLUGINS_URL . 'assets/images/boosty-feed-banner.webp';
-        $click_url = Unified_HS_Ad_Tracker::click_url(Unified_HS_Ad_Tracker::DEFAULT_AD_KEY);
-
-        return '<article class="deck-card hs-decks-ad-card" data-ad-key="' . esc_attr(Unified_HS_Ad_Tracker::DEFAULT_AD_KEY) . '" data-ad-slot="' . esc_attr(absint($slot)) . '">' .
-            '<a class="hs-decks-ad-link" href="' . esc_url($click_url) . '" target="_blank" rel="nofollow sponsored noopener">' .
-            '<picture><source srcset="' . esc_url($image_webp_url) . '" type="image/webp">' .
-            '<img src="' . esc_url($image_url) . '" alt="Поддержать команду Manacost на Boosty" width="900" height="1031" loading="lazy" decoding="async"></picture>' .
-            '</a>' .
-            '</article>';
+        return (string) apply_filters('hs_decks_feed_ad_card_html', '', absint($slot));
     }
 
     private function render_deck_page_panel($post_id) {

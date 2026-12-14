@@ -12,7 +12,7 @@ if (!post_type_exists('hs_deck')) {
     $feed_manager->register_taxonomies();
 }
 
-// Boosty card cadence: one card after every eighth deck.
+// Managed feed ad cadence: one slot after every eighth deck (no built-in Boosty fallback).
 $feed_ad_after = new ReflectionMethod($feed_manager, 'should_insert_feed_ad_after');
 $feed_ad_slots = array();
 for ($feed_index = 1; $feed_index <= 24; $feed_index++) {
@@ -114,11 +114,27 @@ hs_integration_assert(
     'class filter chip has no bundled class icon'
 );
 
-$feed_ad_offset = strpos($feed_html, 'hs-decks-ad-card');
-hs_integration_assert(substr_count($feed_html, 'class="deck-card hs-decks-ad-card') === 1, 'nine decks must render exactly one feed ad card');
 hs_integration_assert(
-    $feed_ad_offset !== false && substr_count(substr($feed_html, 0, $feed_ad_offset), 'data-deck-id="') === 8,
-    'feed ad card is not placed after the eighth deck'
+    strpos($feed_html, 'hs-decks-ad-card') === false && strpos($feed_html, 'boosty-feed-banner') === false,
+    'feed without a managed ad creative must not render the built-in Boosty card'
+);
+
+$feed_managed_ad = static function ($html, $slot) {
+    return '<article class="deck-card hs-decks-ad-card hs-ad-deck-card" data-ad-slot="' . absint($slot) . '">Managed</article>';
+};
+$feed_managed_salt = static function () {
+    return 'test-managed-feed-card';
+};
+add_filter('hs_decks_feed_ad_card_html', $feed_managed_ad, 10, 2);
+add_filter('hs_decks_feed_ad_cache_salt', $feed_managed_salt);
+$feed_with_ad_html = do_shortcode('[hs_decks deck="16"]');
+remove_filter('hs_decks_feed_ad_card_html', $feed_managed_ad, 10);
+remove_filter('hs_decks_feed_ad_cache_salt', $feed_managed_salt);
+$feed_ad_offset = strpos($feed_with_ad_html, 'hs-decks-ad-card');
+hs_integration_assert(substr_count($feed_with_ad_html, 'class="deck-card hs-decks-ad-card') === 1, 'nine decks with a managed creative must render exactly one feed ad card');
+hs_integration_assert(
+    $feed_ad_offset !== false && substr_count(substr($feed_with_ad_html, 0, $feed_ad_offset), 'data-deck-id="') === 8,
+    'managed feed ad card is not placed after the eighth deck'
 );
 
 // Twitch: directory sync through the Data API, link from deck meta or the directory, never guessed from a name.
