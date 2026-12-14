@@ -229,6 +229,8 @@ check(HS_Manacost_SEO_Pagination::should_redirect_static_paged('[hs_decks]') ===
 check(HS_Manacost_SEO_Pagination::should_redirect_static_paged('[manacost_arena_decks]') === false, 'Arena feed shortcode keeps pagination');
 check(HS_Manacost_SEO_Pagination::should_redirect_static_paged('[hs_arena_decks]') === false, 'Legacy arena feed shortcode keeps pagination');
 check(HS_Manacost_SEO_Pagination::should_redirect_static_paged('[td_block_11 limit="10"]') === false, 'tagDiv block page keeps pagination');
+check(HS_Manacost_SEO_Pagination::should_redirect_static_paged('[td_flex_block_1 limit="10"]') === false, 'tagDiv flex block page keeps pagination');
+check(HS_Manacost_SEO_Pagination::should_redirect_static_paged('[tdb_loop limit="10"]') === false, 'tagDiv cloud loop page keeps pagination');
 
 // Feed robots header isolation across primary, mirror, direct and staging.
 $GLOBALS['options']['blog_public'] = '1';

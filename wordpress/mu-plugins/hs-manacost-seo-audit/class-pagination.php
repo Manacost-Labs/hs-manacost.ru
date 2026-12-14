@@ -113,7 +113,8 @@ final class HS_Manacost_SEO_Pagination {
 		if ( is_front_page() || is_page_template( 'page-pagebuilder-latest.php' ) ) {
 			return;
 		}
-		if ( class_exists( 'HS_Site_Feed' ) && HS_Site_Feed::is_feed_page() ) {
+		if ( ( class_exists( 'HS_Site_Feed' ) && HS_Site_Feed::is_feed_page() )
+			|| ( class_exists( 'HS_Category_Archive_Hubs' ) && HS_Category_Archive_Hubs::is_request() ) ) {
 			return;
 		}
 		if ( ! self::should_redirect_static_paged( (string) $post->post_content ) ) {
@@ -141,6 +142,6 @@ final class HS_Manacost_SEO_Pagination {
 		if ( false !== strpos( $content, '<!--nextpage-->' ) ) {
 			return false;
 		}
-		return 1 !== preg_match( '/\[(?:hs_decks|manacost_arena_decks|hs_arena_decks|td_block_[a-z0-9_]+)\b/i', $content );
+		return 1 !== preg_match( '/\[(?:hs_decks|manacost_arena_decks|hs_arena_decks|td_block_[a-z0-9_]+|td_flex_block_[a-z0-9_]+|tdb_loop[a-z0-9_]*)\b/i', $content );
 	}
 }
