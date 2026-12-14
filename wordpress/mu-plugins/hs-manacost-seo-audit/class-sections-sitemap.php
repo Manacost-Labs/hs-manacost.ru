@@ -24,6 +24,7 @@ final class HS_Manacost_SEO_Sections_Sitemap {
 	private const SECTIONS = array(
 		'/arena/class-tier-list/'  => 'HS_Arena_Class_Tiers_Page',
 		'/arena/legendary-groups/' => 'HS_Arena_Legendaries_Page',
+		'/expansions/'             => 'HS_Expansions_Page',
 		'/battleground/seasons/'   => 'HS_Expansions_Page',
 		'/battleground/video/'     => 'HS_BG_Video_Page',
 	);
