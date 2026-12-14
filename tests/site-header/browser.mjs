@@ -217,6 +217,11 @@ for (const scheme of ['light', 'dark']) {
 	check(await arena.evaluate(() => getComputedStyle(document.activeElement, '::after').opacity === '1'), 'The focused picture shows its gold frame');
 	await arena.keyboard.press('Tab');
 	check(await arena.evaluate(() => document.activeElement.getAttribute('href').endsWith('/arena/card-tier-list/demon-hunter/')), 'Tab walks the pictures in order');
+	// The dark pass of manacost-color-scheme leaves the header alone: its icons are masks painted with their colour.
+	check(await arena.locator('#hs-hdr-dd-arena .hs-hdr__cols .hs-hdr__i').evaluateAll(icons => icons.length > 3 && icons.every(icon => {
+		const style = getComputedStyle(icon);
+		return style.backgroundColor === style.color && !icon.style.backgroundColor;
+	})), `Arena column icons keep their own colour (${scheme})`);
 	await arena.mouse.move(5, 880);
 	await arena.waitForTimeout(300);
 	await arena.screenshot({ path: `${shots}/arena-desktop-${scheme}.png` });

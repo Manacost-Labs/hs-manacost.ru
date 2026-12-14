@@ -33,7 +33,8 @@ class SoftNavTest(unittest.TestCase):
         # History with the real address, Back/Forward, title, cancelled requests, memory, fetch-ahead, no layout shift,
         # reduced motion and the plain page load as the way out.
         for needle in (
-            "history.pushState(",
+            "remember('pushState'",
+            "history[method](state, '', href)",
             "addEventListener('popstate'",
             "document.title =",
             "AbortController",
@@ -60,6 +61,9 @@ class SoftNavTest(unittest.TestCase):
         self.assertNotIn("scrollRestoration", JS)
         # Every change is read out, and the kept height is released once the new content fills it.
         self.assertIn("aria-live", JS)
+        # Each swap marks its span, so the browser suites can hold its frames to the budget.
+        self.assertIn("performance.mark('hs-soft-nav:start'", JS)
+        self.assertIn("performance.mark('hs-soft-nav:end'", JS)
         self.assertRegex(JS, r"getBoundingClientRect\(\)\.bottom - element\.getBoundingClientRect\(\)\.top >= parseFloat\(held\)")
         self.assertNotIn("eval(", JS)
         for seconds in re.findall(r"transition:[^;']*?([\d.]+)s", JS):

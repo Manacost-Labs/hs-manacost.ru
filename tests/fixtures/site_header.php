@@ -189,6 +189,14 @@ foreach ( $GLOBALS['queries'] as $q ) {
 }
 $GLOBALS['latest'] = array( 'polya-srazhenij' => 501 );
 check( 1 === substr_count( $render( '/' ), 'class="hs-hdr__card"' ), 'One fresh article: one card, no stand-in' );
+// «Арена» with a fresh article: the «Свежая статья» card stays next to the columns, under the class pictures.
+$GLOBALS['latest'] = array( 'arena-hearthstone' => 601 );
+$arena_dom         = new DOMDocument();
+@$arena_dom->loadHTML( '<?xml encoding="utf-8"?>' . $render( '/' ) );
+$arena_xp   = new DOMXPath( $arena_dom );
+$arena_card = $arena_xp->query( '//*[@id="hs-hdr-dd-arena"]//*[contains(@class,"hs-hdr__group--card")]' );
+check( 1 === $arena_card->length && str_contains( $arena_dom->saveHTML( $arena_card->item( 0 ) ), 'Свежая статья' ) && str_contains( $arena_dom->saveHTML( $arena_card->item( 0 ) ), 'https://hs-manacost.ru/p601/' ), 'Arena dropdown shows its «Свежая статья» card with a fresh article' );
+check( 12 === $arena_xp->query( '//*[@id="hs-hdr-dd-arena"]/div[contains(@class,"hs-hdr__group--heroes")]//a[@class="hs-hdr__hero"]' )->length && 1 === $arena_xp->query( '//*[@id="hs-hdr-dd-arena"]/div[contains(@class,"hs-hdr__group--heroes")]/following-sibling::div[contains(@class,"hs-hdr__cols")]//*[contains(@class,"hs-hdr__group--card")]' )->length, 'The card sits in the columns below the class pictures' );
 $GLOBALS['latest'] = array();
 $fallback          = $render( '/' );
 check( str_contains( $fallback, 'hs-hdr__tiles--one' ) && str_contains( $fallback, 'href="https://hs-manacost.ru/category/meta-game/"' ), 'Without fresh articles BG shows its tool and the meta link falls back' );

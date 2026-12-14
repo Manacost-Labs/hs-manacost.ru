@@ -35,7 +35,20 @@
 	// Each swap takes a number; a newer swap stops an older one wherever it is.
 	let generation = 0;
 	let shown = location.pathname + location.search;
+	// The address the reader asked for last: the one on its way, or the one shown.
+	let wanted = shown;
+	// Puts the waiting part back as it was when its swap is called off.
+	let restore = null;
 	let status = null;
+
+	// History calls can throw (Safari limits how often they run); a failed one must not stop a swap half way.
+	function remember(method, state, href) {
+		try {
+			history[method](state, '', href);
+		} catch (error) {
+			// The part is still swapped; only the address bar lags behind.
+		}
+	}
 
 	const region = (key) => document.querySelector(`.hs-swap[data-hs-swap="${CSS.escape(key)}"]`);
 	const frame = () => new Promise((resolve) => {
@@ -43,7 +56,7 @@
 	});
 	// A fresh task: the work after it does not lengthen the one before (no task over 50 ms on a slow phone).
 	const task = () => new Promise((resolve) => {
-		window.setTimeout(resolve, 0);
+		window.setTimeout(() => resolve(), 0);
 	});
 
 	/** Same-site address of a link that this script may handle, or null. */
@@ -69,10 +82,13 @@
 		if (hit && hit.key === key && Date.now() - hit.time < TTL) {
 			return hit.text;
 		}
+		let final = null;
 		const text = fetch(href, { credentials: 'same-origin', headers: { Accept: 'text/html' }, signal })
 			.then((response) => {
 				const type = response.headers.get('content-type') || '';
-				if (!response.ok || !type.includes('text/html') || new URL(response.url).origin !== location.origin) {
+				// A redirect may only lead to this site; its final address is the one that goes into history.
+				final = new URL(response.url || href, location.href);
+				if (!response.ok || !type.includes('text/html') || final.origin !== location.origin) {
 					throw new Error('unexpected answer');
 				}
 				return response.text();
@@ -82,6 +98,7 @@
 				if (!part) {
 					throw new Error('no part');
 				}
+				part.url = final.pathname + final.search;
 				return part;
 			});
 		cache.delete(href);
@@ -124,19 +141,37 @@
 			const tag = head.head.querySelector(selector);
 			return tag ? [...tag.attributes].map((attribute) => [attribute.name, attribute.value]) : null;
 		});
-		return { html: html.slice(start, end), title: head.title.trim(), meta };
+		// Long tables keep a screen of rows in the part; the rest goes in batches, each parsed in a frame of its own.
+		const batches = [];
+		const shell = html.slice(start, end).replace(/(<tbody\b[^>]*)>([\s\S]*?)<\/tbody>/gi, (match, open, inner) => {
+			const rows = inner.split(/(?=<tr[\s>])/);
+			const lead = rows.length && !rows[0].startsWith('<tr') ? rows.shift() : '';
+			if (rows.length <= FIRST_ROWS + ROWS_PER_FRAME / 2) {
+				return match;
+			}
+			const rest = rows.slice(FIRST_ROWS);
+			const list = [];
+			for (let at = 0; at < rest.length; at += ROWS_PER_FRAME) {
+				list.push(rest.slice(at, at + ROWS_PER_FRAME).join(''));
+			}
+			batches.push(list);
+			return `${open} data-hs-swap-rows="${batches.length - 1}">${lead}${rows.slice(0, FIRST_ROWS).join('')}</tbody>`;
+		});
+		return { html: shell, batches, title: head.title.trim(), meta };
 	}
 
 	/** The head tags of the new address replace those of the old one. */
 	function syncMeta(meta) {
 		META.forEach((selector, index) => {
-			const now = document.head.querySelector(selector);
+			const tags = [...document.head.querySelectorAll(selector)];
 			if (!meta[index]) {
-				now?.remove();
+				tags.forEach((tag) => tag.remove());
 				return;
 			}
-			const tag = now || document.head.appendChild(document.createElement(selector.slice(0, selector.indexOf('['))));
-			meta[index].forEach(([name, value]) => tag.setAttribute(name, value));
+			if (!tags.length) {
+				tags.push(document.head.appendChild(document.createElement(selector.slice(0, selector.indexOf('[')))));
+			}
+			tags.forEach((tag) => meta[index].forEach(([name, value]) => tag.setAttribute(name, value)));
 		});
 	}
 
@@ -144,6 +179,12 @@
 	function build(part, key) {
 		const parsed = new DOMParser().parseFromString(part.html, 'text/html').body.firstElementChild;
 		return parsed && parsed.dataset.hsSwap === key ? document.adoptNode(parsed) : null;
+	}
+
+	/** Rows of a batch as rows of this document. */
+	function adopt(batch) {
+		const parsed = new DOMParser().parseFromString(`<table><tbody>${batch}</tbody></table>`, 'text/html');
+		return [...parsed.querySelectorAll('tbody > tr')].map((row) => document.adoptNode(row));
 	}
 
 	/** A polite status line that reads out the new page title. */
@@ -266,7 +307,7 @@
 		});
 	}
 
-	/** Tables of a part with more rows than go in at once, and those extra rows taken out. */
+	/** Long tables of the part on its way out shed their lower rows (they come back if the swap is called off). */
 	function trim(scope) {
 		return [...scope.querySelectorAll('tbody')]
 			.filter((body) => body.rows.length > FIRST_ROWS + ROWS_PER_FRAME / 2)
@@ -287,26 +328,41 @@
 		const controller = new AbortController();
 		pending = controller;
 		const ticket = ++generation;
+		wanted = url.pathname + url.search;
+		// The span of a swap for performance tools (and the browser suites' frame budget).
+		performance.mark('hs-soft-nav:start', { detail: { key, href: url.href } });
 		const fade = !motion.matches;
 		const nav = options.nav ? options.nav.getAttribute('data-hs-swap-nav') : null;
 		// Keep the height: what is below must not move while the part changes.
 		const height = options.height || old.offsetHeight;
 		old.style.minHeight = `${Math.max(height, parseFloat(old.style.minHeight) || 0)}px`;
-		dim(dimmed(old, options.nav), DIM, fade);
+		const waiting = dimmed(old, options.nav);
+		dim(waiting, DIM, fade);
 		const slow = window.setTimeout(() => {
 			old.classList.add('is-loading');
 			old.setAttribute('aria-busy', 'true');
 		}, SLOW);
+		restore = () => {
+			window.clearTimeout(slow);
+			dim(waiting, '', fade);
+			if (fade) {
+				window.setTimeout(() => dim(waiting, '', false), FADE + 50);
+			}
+			old.classList.remove('is-loading');
+			old.removeAttribute('aria-busy');
+			old.style.minHeight = '';
+		};
 		let part = null;
 		let element = null;
+		let shed = [];
 		try {
 			part = await get(url.href, key, controller.signal);
+			// Parse in a task of its own, put in place in the next one; the old long tables shed their lower rows
+			// meanwhile (dimmed, held at height), so taking the old part down costs little.
+			await frame();
 			if (!controller.signal.aborted) {
-				// Parse in a task of its own, put in place in the next one; the old long tables shed their lower rows
-				// meanwhile (dimmed, held at height), so taking the old part down costs little.
-				await frame();
 				element = build(part, key);
-				trim(old);
+				shed = trim(old);
 				await task();
 			}
 		} catch (error) {
@@ -315,13 +371,16 @@
 			window.clearTimeout(slow);
 		}
 		if (controller.signal.aborted) {
+			shed.forEach(({ body, rows }) => body.append(...rows));
 			return;
 		}
 		pending = null;
+		restore = null;
 		if (!element) {
 			location.assign(url.href);
 			return;
 		}
+		const address = part.url || url.pathname + url.search;
 		const focused = old.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null;
 		const previous = shown;
 		const keep = nav ? element.querySelector(`[data-hs-swap-nav="${CSS.escape(nav)}"]`) : null;
@@ -331,20 +390,28 @@
 		if (fade) {
 			dim(parts, DIM, false);
 		}
-		const later = trim(element);
-		if (options.push) {
+		const later = part.batches.map((batches, index) => {
+			const body = element.querySelector(`tbody[data-hs-swap-rows="${index}"]`);
+			body?.removeAttribute('data-hs-swap-rows');
+			return { body, batches };
+		}).filter((table) => table.body);
+		// A new history entry only for another address (a swap back to the address in the bar adds none).
+		const push = options.push && address !== location.pathname + location.search;
+		if (push) {
 			// The entry left behind keeps its scroll position for Back.
-			history.replaceState({ ...(history.state || {}), hsSwap: key, hsScroll: window.scrollY }, '');
+			remember('replaceState', { ...(history.state || {}), hsSwap: key, hsScroll: window.scrollY });
 		}
 		old.replaceWith(element);
-		shown = url.pathname + url.search;
+		shown = address;
+		wanted = address;
 		if (part.title) {
 			document.title = part.title;
 		}
 		syncMeta(part.meta);
 		// After the first paint (layout done, reads are cheap): bars, header marks, focus, fade in; then the rest of long
-		// tables a frame at a time; then the page script on the whole new part, and history. A history entry added
-		// before the paint makes Chrome lay the whole new part out inside this task.
+		// tables a batch per frame; then history, and in a task of its own the page script on the whole new part (so its
+		// hash or query rewrite lands on the new entry). A history entry added before the first paint makes Chrome lay
+		// the whole new part out inside this task.
 		await frame();
 		await task();
 		if (ticket !== generation) {
@@ -360,9 +427,9 @@
 			dim(parts, '', true);
 			window.setTimeout(() => dim(parts, '', false), FADE + 50);
 		}
-		for (const { body, rows } of later) {
-			for (let at = 0; at < rows.length; at += ROWS_PER_FRAME) {
-				body.append(...rows.slice(at, at + ROWS_PER_FRAME));
+		for (const { body, batches } of later) {
+			for (const batch of batches) {
+				body.append(...adopt(batch));
 				await frame();
 				await task();
 				if (ticket !== generation) {
@@ -370,13 +437,17 @@
 				}
 			}
 		}
-		document.dispatchEvent(new CustomEvent('hs:swap', { detail: { key, element } }));
-		if (options.push) {
-			history.pushState({ hsSwap: key, hsScroll: window.scrollY }, '', url.href);
+		if (push) {
+			remember('pushState', { hsSwap: key, hsScroll: window.scrollY }, address);
 		} else if (typeof options.scroll === 'number') {
 			window.scrollTo(window.scrollX, options.scroll);
 		}
 		announce(part.title || document.title);
+		await task();
+		if (ticket !== generation) {
+			return;
+		}
+		document.dispatchEvent(new CustomEvent('hs:swap', { detail: { key, element } }));
 		// The kept height goes as soon as the new content fills it; a shorter part keeps it until the reader's next tap
 		// or key, so the page below does not jump up on its own.
 		const last = element.lastElementChild;
@@ -387,6 +458,20 @@
 			release();
 		} else {
 			['pointerdown', 'keydown'].forEach((type) => document.addEventListener(type, release, { once: true, capture: true }));
+		}
+		performance.mark('hs-soft-nav:end', { detail: { key, href: url.href } });
+	}
+
+	/** Back to the page still shown while a swap is on its way: the swap is called off, nothing loads. */
+	function stay(link) {
+		pending?.abort();
+		pending = null;
+		generation += 1;
+		wanted = shown;
+		restore?.();
+		restore = null;
+		if (link) {
+			choose(link);
 		}
 	}
 
@@ -400,7 +485,12 @@
 			return;
 		}
 		event.preventDefault();
-		if (found.url.pathname + found.url.search === location.pathname + location.search) {
+		const here = found.url.pathname + found.url.search;
+		if (here === wanted) {
+			return;
+		}
+		if (pending && here === shown) {
+			stay(link);
 			return;
 		}
 		const height = region(found.key)?.offsetHeight;
@@ -429,7 +519,15 @@
 	window.addEventListener('popstate', (event) => {
 		const here = location.pathname + location.search;
 		const key = event.state?.hsSwap;
-		if (!key || here === shown || !region(key)) {
+		if (!key || !region(key)) {
+			return;
+		}
+		if (here === shown) {
+			// Back to the page still shown while a swap was on its way: call it off.
+			if (pending) {
+				const nav = region(key).querySelector('[data-hs-swap-nav]');
+				stay(nav ? [...nav.querySelectorAll('a[href]')].find((item) => item.pathname + item.search === here) : null);
+			}
 			return;
 		}
 		const url = new URL(location.href);
@@ -458,7 +556,7 @@
 		style.id = 'hs-soft-nav-style';
 		style.textContent = STYLE;
 		document.head.append(style);
-		history.replaceState({ ...(history.state || {}), hsSwap: first.dataset.hsSwap }, '');
+		remember('replaceState', { ...(history.state || {}), hsSwap: first.dataset.hsSwap });
 		watch(document);
 	}
 })();

@@ -46,7 +46,12 @@
 			return clean === '' || clean === '—' || Number.isNaN(Number(clean)) ? null : Number(clean);
 		};
 
-		const rows = [...body.rows].map((element) => {
+		// Rows are read a batch per task after the start (a production class page has ~350; reading them all in one
+		// task is a long task on a slow phone); the first filter or sort reads whatever is left at once.
+		const READ_BATCH = 60;
+		const elements = [...body.rows];
+		const rows = [];
+		const read = (element) => {
 			const tile = element.querySelector('.hs-ctl-tile');
 			const label = tile ? tile.querySelector(':scope > span') : null;
 			const name = label ? (label.firstChild ? label.firstChild.textContent : label.textContent) : '';
@@ -67,14 +72,35 @@
 				search: fold(`${name} ${match ? match[1] : ''}`),
 				values: { ...values, cost, name: name.trim() },
 			};
-		});
-		// The default order: tier, then deck win rate and plays, as the server sorts.
-		const base = [...rows].sort((a, b) => (TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier))
-			|| ((b.values.wr ?? -1) - (a.values.wr ?? -1))
-			|| ((b.values.games ?? -1) - (a.values.games ?? -1)));
-		base.forEach((row, index) => {
-			row.rank = index;
-		});
+		};
+		let ranked = false;
+		function readUpTo(limit) {
+			while (rows.length < Math.min(limit, elements.length)) {
+				rows.push(read(elements[rows.length]));
+			}
+			if (!ranked && rows.length === elements.length) {
+				// The default order: tier, then deck win rate and plays, as the server sorts.
+				[...rows].sort((a, b) => (TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier))
+					|| ((b.values.wr ?? -1) - (a.values.wr ?? -1))
+					|| ((b.values.games ?? -1) - (a.values.games ?? -1)))
+					.forEach((row, index) => {
+						row.rank = index;
+					});
+				ranked = true;
+			}
+		}
+		const all = () => {
+			readUpTo(elements.length);
+			return rows;
+		};
+		const pump = () => {
+			if (signal.aborted || ranked) {
+				return;
+			}
+			readUpTo(rows.length + READ_BATCH);
+			window.setTimeout(pump, 0);
+		};
+		window.setTimeout(pump, 0);
 
 		const search = form.elements.q;
 		const sortSelect = form.elements.sort;
@@ -83,7 +109,7 @@
 		const reset = [...root.querySelectorAll('[data-reset]')];
 		const empty = root.querySelector('[data-empty]');
 		const headers = [...root.querySelectorAll('thead [data-sort]')];
-		const total = rows.length;
+		const total = elements.length;
 
 		function value(name) {
 			const field = form.elements[name];
@@ -131,7 +157,7 @@
 		function order(current) {
 			const key = current.sort;
 			const direction = current.order === 'asc' ? 1 : -1;
-			const sorted = [...rows].sort((a, b) => {
+			const sorted = [...all()].sort((a, b) => {
 				const left = a.values[key];
 				const right = b.values[key];
 				if (left !== right) {
@@ -183,7 +209,7 @@
 		function apply(fade) {
 			const current = state();
 			let shown = 0;
-			rows.forEach((row) => {
+			all().forEach((row) => {
 				const pass = passes(row, current);
 				row.element.hidden = !pass;
 				shown += pass ? 1 : 0;

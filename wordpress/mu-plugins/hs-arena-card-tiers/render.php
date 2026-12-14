@@ -315,10 +315,9 @@ final class HS_Arena_Card_Tiers_Render {
 		if ( ! is_file( $file . '-700.webp' ) || ! is_file( $file . '-1400.webp' ) ) {
 			return null;
 		}
-		$base = plugin_dir_url( $file . '-700.webp' ) . basename( self::BAND_ART );
 		return array(
-			'small'  => $base . '-700.webp',
-			'large'  => $base . '-1400.webp',
+			'small'  => self::asset( $file . '-700.webp' ),
+			'large'  => self::asset( $file . '-1400.webp' ),
 			'width'  => 1319,
 			'height' => 439,
 		);
@@ -352,6 +351,22 @@ final class HS_Arena_Card_Tiers_Render {
 	}
 
 	/**
+	 * Address of a local image with a version from its content: the edge proxies keep a bare static address for hours,
+	 * so a replaced picture needs a new address.
+	 *
+	 * @param string $file Absolute path of the image.
+	 */
+	public static function asset( string $file ): string {
+		static $versions = array();
+		if ( ! isset( $versions[ $file ] ) ) {
+			$hash              = is_readable( $file ) ? hash_file( 'crc32b', $file ) : false;
+			$versions[ $file ] = false === $hash ? '' : $hash;
+		}
+		$url = plugin_dir_url( $file ) . basename( $file );
+		return '' === $versions[ $file ] ? $url : $url . '?ver=' . $versions[ $file ];
+	}
+
+	/**
 	 * Class crest: the local class picture; neutral cards get a Murloc Tidehunter crest in the same frame.
 	 *
 	 * @param string $key   Class slug or neutral.
@@ -362,7 +377,7 @@ final class HS_Arena_Card_Tiers_Render {
 		$file = 'neutral' === $key || ! isset( HS_Arena_Card_Tiers_Data::GENITIVE[ $key ] )
 			? __DIR__ . '/neutral.webp'
 			: dirname( __DIR__ ) . '/hs-arena-legendaries/classes/' . str_replace( '-', '', $key ) . '.webp';
-		return '<img class="hs-ctl-crest" src="' . esc_url( plugin_dir_url( $file ) . basename( $file ) ) . '" alt="" width="' . $size . '" height="' . $size . '" decoding="async"' . ( $eager ? ' data-no-lazy="1"' : ' loading="lazy"' ) . '>';
+		return '<img class="hs-ctl-crest" src="' . esc_url( self::asset( $file ) ) . '" alt="" width="' . $size . '" height="' . $size . '" decoding="async"' . ( $eager ? ' data-no-lazy="1"' : ' loading="lazy"' ) . '>';
 	}
 
 	/**

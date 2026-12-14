@@ -712,7 +712,7 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 	content: "";
 	position: absolute;
 	inset: 0;
-	background: linear-gradient(180deg, rgba(0, 20, 36, 0) 30%, rgba(0, 20, 36, 0.88) 100%);
+	background: linear-gradient(180deg, rgba(0, 20, 36, 0) 20%, rgba(0, 20, 36, 0.92) 100%);
 }
 
 .hs-hdr .hs-hdr__hero .hs-hdr__text {

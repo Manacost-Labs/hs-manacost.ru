@@ -50,15 +50,23 @@ await context.addInitScript(() => {
 			window.__long.push({ start: entry.startTime, duration: entry.duration });
 		}
 	}).observe({ type: 'longtask', buffered: true });
-	// Script time and layout it forced, per frame, in the switch helper.
-	window.__forced = [];
+	// Every long animation frame with its blocking time and the scripts in it (the frame budget of a swap).
+	window.__frames = [];
 	new PerformanceObserver(list => {
 		for (const entry of list.getEntries()) {
-			for (const script of entry.scripts) {
-				if ((script.sourceURL || '').includes('/hs-soft-nav/')) {
-					window.__forced.push({ start: entry.startTime, script: script.duration, forced: script.forcedStyleAndLayoutDuration });
-				}
-			}
+			window.__frames.push({
+				start: entry.startTime,
+				duration: entry.duration,
+				blocking: entry.blockingDuration,
+				render: entry.renderStart ? entry.startTime + entry.duration - entry.renderStart : 0,
+				style: entry.styleAndLayoutStart ? entry.startTime + entry.duration - entry.styleAndLayoutStart : 0,
+				scripts: entry.scripts.map(script => ({
+					source: (script.sourceURL || '').split('/').slice(-2).join('/').split('?')[0],
+					invoker: script.invoker,
+					duration: script.duration,
+					forced: script.forcedStyleAndLayoutDuration,
+				})),
+			});
 		}
 	}).observe({ type: 'long-animation-frame', buffered: true });
 	// Rows of each table the moment a new part goes into the page.
@@ -185,7 +193,6 @@ await page.route(`${base}${path}warrior/`, async route => {
 const cdp = await context.newCDPSession(page);
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 const shiftBefore = await page.evaluate(() => window.__allShift);
-const clickedAt = await page.evaluate(() => performance.now());
 await page.locator('.hs-ctl-switch a[href="/arena/card-tier-list/warrior/"]').click();
 await page.waitForSelector('.hs-swap.is-loading[aria-busy="true"]', { timeout: 2000 });
 check(true, 'A slow answer marks the part busy');
@@ -196,33 +203,87 @@ await page.waitForTimeout(600);
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 const swapShift = await page.evaluate(before => window.__allShift - before, shiftBefore);
 check(swapShift < 0.01, `No layout shift when the slow answer is swapped in: ${swapShift}`);
-const longestSince = start => page.evaluate(from => Math.max(0, ...window.__long.filter(task => task.start >= from).map(task => task.duration)), start);
-const rounds = [await longestSince(clickedAt)];
 check(await page.evaluate(() => window.__softMarker) === 'kept', 'Still the same page after the slow switch');
 await page.unroute(`${base}${path}warrior/`);
-// Two more swaps at 4× CPU. The suite's one-CPU container stalls the renderer at random (CPU quota), so the best of the
-// three rounds is gated: one swap as a single long task (128 ms before the work was split) fails every round.
-for (const [key, name] of [['paladin', 'Паладина'], ['priest', 'Жреца']]) {
-	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-	const from = await page.evaluate(() => performance.now());
-	await page.locator(`.hs-ctl-switch a[href="/arena/card-tier-list/${key}/"]`).click();
-	await page.waitForFunction(text => document.querySelector('h1').textContent.includes(text), name);
-	await page.waitForTimeout(600);
-	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-	rounds.push(await longestSince(from));
+// Three swaps to class pages padded to a production class page (352 rows; the live pages carry 330–360), at 4× CPU.
+const LARGE = 352;
+const LARGE_PAGES = [['shaman', 'Шамана'], ['warlock', 'Чернокнижника'], ['death-knight', 'Рыцаря смерти']];
+const pad = async route => {
+	const response = await route.fetch();
+	const html = await response.text();
+	const open = html.indexOf('<tbody data-rows>') + '<tbody data-rows>'.length;
+	const close = html.indexOf('</tbody>', open);
+	const rows = html.slice(open, close).split(/(?=<tr[\s>])/).filter(row => row.startsWith('<tr'));
+	const padded = Array.from({ length: LARGE }, (_, index) => rows[index % rows.length]).join('');
+	await route.fulfill({ response, body: html.slice(0, open) + padded + html.slice(close) });
+};
+for (const [key] of LARGE_PAGES) {
+	await page.route(`${base}${path}${key}/`, pad);
 }
-// Wall time in the one-CPU container is noted, not gated; the work itself is: the new part goes in with a screen of
-// rows (the rest follows a frame at a time) and the helper forces no layout of the page.
-report.notes.push(`Longest task per swap at 4× CPU in the one-CPU container: ${rounds.map(Math.round).join(', ')} ms`);
-// The last three parts put in are the three measured class pages (80 rows each).
+const ends = () => page.evaluate(() => performance.getEntriesByName('hs-soft-nav:end').length);
+for (const [key, name] of LARGE_PAGES) {
+	const before = await ends();
+	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+	await page.locator(`.hs-ctl-switch a[href="/arena/card-tier-list/${key}/"]`).click();
+	await page.waitForFunction(([text, count]) => document.querySelector('h1').textContent.includes(text)
+		&& performance.getEntriesByName('hs-soft-nav:end').length > count, [name, before], { timeout: 30000 });
+	await page.waitForTimeout(400);
+	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+	check(await page.locator('[data-rows] tr').count() === LARGE, `The production-size page arrives whole: ${LARGE} rows (${key})`);
+}
+for (const [key] of LARGE_PAGES) {
+	await page.unroute(`${base}${path}${key}/`, pad);
+}
+// Frame budget of the three production-size swaps (hs-soft-nav:start to one frame after hs-soft-nav:end): in each long
+// animation frame, the script time of the switch helper and the page script, and the blocking time of the frame; the
+// best of the three swaps keeps both within budget at 4× CPU (the suite's one-CPU container stalls at random, so one
+// swap may not), and no frame of any swap has the helper force more than 15 ms of layout. The worst frames are
+// reported with their scripts.
+const OURS = /^(hs-soft-nav\/soft-nav\.js|hs-arena-card-tiers\/card-tiers\.js)$/;
+const budget = await page.evaluate(() => {
+	const marks = performance.getEntriesByType('mark').filter(mark => mark.name.startsWith('hs-soft-nav:'));
+	const spans = [];
+	marks.forEach((mark, index) => {
+		const next = marks[index + 1];
+		if (mark.name === 'hs-soft-nav:start' && next && next.name === 'hs-soft-nav:end') {
+			spans.push([mark.startTime, next.startTime + 20]);
+		}
+	});
+	return spans.slice(-3).map(([from, to]) => window.__frames.filter(frame => frame.start + frame.duration >= from && frame.start <= to));
+});
+const perSwap = budget.map(all => {
+	// Frames of the swap: those running our scripts, and render-only ones (the rows put in); frames of other scripts
+	// (ads, counters) are not ours to budget.
+	const frames = all.filter(frame => !frame.scripts.length || frame.scripts.some(script => OURS.test(script.source)));
+	const ours = frames.map(frame => frame.scripts.filter(script => OURS.test(script.source)).reduce((sum, script) => sum + script.duration, 0));
+	const worst = [...frames].sort((a, b) => b.blocking - a.blocking)[0];
+	return {
+		script: Math.max(0, ...ours),
+		blocking: worst ? worst.blocking : 0,
+		forced: Math.max(0, ...frames.flatMap(frame => frame.scripts.filter(script => script.source.startsWith('hs-soft-nav/')).map(script => script.forced))),
+		worst: worst ? `${Math.round(worst.blocking)} ms blocking (frame ${Math.round(worst.duration)}, render ${Math.round(worst.render)}, style+layout ${Math.round(worst.style)}; ${worst.scripts.map(script => `${script.invoker} ${script.source} ${Math.round(script.duration)}/${Math.round(script.forced)} forced`).join(', ') || 'no script'})` : 'no long frame',
+	};
+});
+report.notes.push(`Production-size swaps at 4× CPU (${LARGE} rows): our script per frame ${perSwap.map(item => Math.round(item.script)).join(', ')} ms; most blocking per swap ${perSwap.map(item => Math.round(item.blocking)).join(', ')} ms; forced layout ${perSwap.map(item => Math.round(item.forced)).join(', ')} ms`);
+perSwap.forEach((item, index) => report.notes.push(`Worst frame of swap ${index + 1}: ${item.worst}`));
+console.log(report.notes.slice(-4).join('\n'));
+check(perSwap.length === 3, `Each measured swap marks its span: ${perSwap.length}`);
+// Our script time is gated. Blocking time is reported only: in the suite's one-CPU container every frame that paints
+// this page at 4× costs 50–70 ms (render-only frames with no script and ~1 ms of style and layout included), so a
+// blocking bound here would measure the container, not the swap.
+const bestScript = Math.min(...perSwap.map(item => item.script));
+check(bestScript <= 50, `Our scripts stay within 50 ms a frame at 4× CPU (best of three production-size swaps): ${perSwap.map(item => Math.round(item.script)).join(', ')} ms`);
+const floor = await page.evaluate(() => {
+	const idle = window.__frames.filter(frame => !frame.scripts.length);
+	return idle.length ? Math.round(Math.min(...idle.map(frame => frame.duration))) : 0;
+});
+report.notes.push(`Shortest long frame with no script at all (the container's paint floor at 4×): ${floor} ms`);
+const forced = Math.max(...perSwap.map(item => item.forced));
+check(forced <= 15, `The switch helper forces no layout of the new part: ${Math.round(forced)} ms`);
+// The new part goes in with a screen of rows; the rest follows a batch per frame.
 const inserted = (await page.evaluate(() => window.__inserted)).slice(-3);
 check(inserted.length === 3 && inserted.every(bodies => bodies.length === 1 && bodies[0] === 20), `Each swap puts in a screen of rows first: ${JSON.stringify(inserted)}`);
-const allRows = await page.locator('[data-rows] tr').count();
-check(allRows > 20 && (await count()).trim() === `Показано: ${allRows} из ${allRows}`, 'The rest of the rows follow, and the page script counts them all');
-const forced = await page.evaluate(() => Math.max(0, ...window.__forced.map(item => item.forced)));
-report.notes.push(`Most layout the switch helper forced in a frame: ${Math.round(forced)} ms`);
-check(forced <= 15, `The switch helper forces no layout of the new part: ${Math.round(forced)} ms`);
-check((await page.locator('.hs-swap-status[role="status"][aria-live="polite"]').textContent()).startsWith('Тир-лист карт Жреца'), 'The new title is read out through a polite status line');
+check((await page.locator('.hs-swap-status[role="status"][aria-live="polite"]').textContent()).startsWith('Тир-лист карт Рыцаря смерти'), 'The new title is read out through a polite status line');
 
 // A newer choice wins: a slow class is dropped when another is clicked meanwhile, with one history entry only.
 await page.route(`${base}${path}druid/`, async route => {
@@ -239,6 +300,24 @@ await page.waitForTimeout(1800);
 check(page.url() === `${base}${path}hunter/` && (await page.locator('h1').textContent()).includes('Охотника') && await page.locator('.hs-ctl-switch a[aria-current="page"]').getAttribute('href') === `${path}hunter/`, 'The newer choice wins over a slower earlier one');
 check(await page.evaluate(() => history.length) === entriesBefore + 1 && await page.evaluate(() => window.__softMarker) === 'kept', 'One history entry for the two clicks, still in place');
 await page.unroute(`${base}${path}druid/`);
+
+// Back to the page still shown while a slow swap is on its way: the swap is called off, nothing loads, nothing is added
+// to history, the part is no longer dimmed or busy and the bar returns.
+await page.route(`${base}${path}paladin/`, async route => {
+	await new Promise(resolve => setTimeout(resolve, 1500));
+	await route.continue().catch(() => {});
+});
+const stayEntries = await page.evaluate(() => history.length);
+const stayLoads = documents.length;
+await page.locator('.hs-ctl-switch a[href="/arena/card-tier-list/paladin/"]').click();
+await page.waitForTimeout(400);
+await page.locator('.hs-ctl-switch a[href="/arena/card-tier-list/hunter/"]').click();
+await page.waitForTimeout(1800);
+check(page.url() === `${base}${path}hunter/` && (await page.locator('h1').textContent()).includes('Охотника') && documents.length === stayLoads && await page.evaluate(() => history.length) === stayEntries, 'A→B→A: clicking the shown class while another loads keeps the page, with no load and no history entry');
+check(await page.evaluate(() => !document.querySelector('.hs-swap.is-loading, .hs-swap[aria-busy]') && !document.querySelector('.hs-swap [style*="opacity"]') && document.querySelector('.hs-swap').style.minHeight === ''), 'A→B→A: the part is neither dimmed nor busy');
+await page.waitForTimeout(300);
+check(await page.locator('.hs-ctl-switch a[aria-current="page"]').getAttribute('href') === `${path}hunter/` && await barAligned(), 'A→B→A: the bar is back under the shown class');
+await page.unroute(`${base}${path}paladin/`);
 
 // Back returns to where the reader was on the page they left.
 await page.evaluate(() => window.scrollTo(0, 420));
