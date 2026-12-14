@@ -242,7 +242,7 @@ function hs_reader_user_route_social_head( string $head, int $number ): string {
 	if ( $number < 1 ) {
 		return $head;
 	}
-	$head  = (string) preg_replace( '~<meta\b[^>]*?\b(?:property|name)\s*=\s*(["\'])(?:og:(?:type|title|description|image[a-z:_]*)|twitter:(?:card|title|description|image[a-z:_]*))\1[^>]*>\s*~i', '', $head );
+	$head  = (string) preg_replace( '~<meta\b[^>]*?\s(?:property|name)\s*=\s*(["\'])(?:og:(?:type|title|description|image[a-z:_]*)|twitter:(?:card|title|description|image[a-z:_]*))\1[^>]*>\s*~i', '', $head );
 	$title = 'Профиль читателя ID ' . $number;
 	$tags  = array(
 		array( 'property', 'og:type', 'profile' ),

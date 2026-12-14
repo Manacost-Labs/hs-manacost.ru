@@ -139,6 +139,8 @@ export function createCommentRoutes({ community, store, profiles, identity, vali
         if (error instanceof ProfileCardBusyError) return new Response(null, { status: 503, headers: { ...securityHeaders, 'Retry-After': '5' } });
         throw error;
       }
+      // A ban issued while the card waited for its render still wins.
+      if (!visible()) fail(404, 'not_found');
       // Public, cookie-free image: link previews may cache it briefly.
       const { Pragma: _pragma, ...headers } = securityHeaders;
       return new Response(image, { headers: { ...headers, 'Cache-Control': 'public, max-age=600', 'Content-Type': 'image/jpeg' } });

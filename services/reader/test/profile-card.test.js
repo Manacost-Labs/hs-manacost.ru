@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import sharp from 'sharp';
-import { commentsLabel, createChildRenderer, createProfileCards, fitName, ProfileCardBusyError, renderProfileCard } from '../profile-card.js';
+import { childOptions, commentsLabel, createChildRenderer, createProfileCards, fitName, ProfileCardBusyError, renderProfileCard } from '../profile-card.js';
 import { avatarPresetBytes } from '../avatar-presets.js';
 
 test('comment counts are declined in Russian', () => {
@@ -56,11 +55,12 @@ test('an avatar or a favourite class tints the right side of the card', async ()
 });
 
 test('the child renderer draws a card in a separate process without service secrets', async () => {
-  process.env.READER_TEST_SECRET = 'must-not-leak';
-  const render = createChildRenderer({ idleMs: 50 });
-  const bytes = await render({ number: 9, name: 'Дочерний', favoriteClass: 'rogue', comments: 2, avatar: avatarPresetBytes('rogue') });
-  const meta = await sharp(bytes).metadata();
-  assert.deepEqual([meta.format, meta.width, meta.height], ['jpeg', 1200, 630]);
-  assert.equal(readFileSync(new URL('../profile-card-worker.js', import.meta.url), 'utf8').includes('READER_'), false);
-  delete process.env.READER_TEST_SECRET;
+  const options = childOptions({ PATH: '/usr/bin', NODE_ENV: 'production', READER_SESSION_SECRET: 'secret', HEARTHPULSE_CLIENT_SECRET: 'secret' });
+  assert.deepEqual(Object.keys(options.env).sort(), ['NODE_ENV', 'PATH', 'VIPS_CONCURRENCY']);
+  const render = createChildRenderer({ idleMs: 50, maxRenders: 1 });
+  for (const preset of ['rogue', 'mage']) {
+    const bytes = await render({ number: 9, name: 'Дочерний', favoriteClass: preset, comments: 2, avatar: avatarPresetBytes(preset) });
+    const meta = await sharp(bytes).metadata();
+    assert.deepEqual([meta.format, meta.width, meta.height], ['jpeg', 1200, 630]);
+  }
 });

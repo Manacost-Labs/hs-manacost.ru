@@ -44,7 +44,7 @@ $out['robots']['profile'] = hs_reader_user_route_robots(['index' => true, 'max-i
 $out['title'] = hs_reader_user_route_title(['title' => 'Главная', 'site' => 'Манакост']);
 $out['seo']['profile'] = [hs_reader_user_route_canonical('https://hs-manacost.ru/'), hs_reader_user_route_seo_title('Главная'), hs_reader_user_route_seo_description('D')];
 $out['handled'] = hs_reader_user_route_pre_404(false, $wp_query);
-$plugin_head = "<title>Манакост</title>\n<meta name=\"description\" content=\"Главная\">\n<meta property=\"og:type\" content=\"website\">\n<meta property=\"og:title\" content=\"Манакост\">\n<meta property=\"og:url\" content=\"https://hs-manacost.ru/user/12/\">\n<meta property=\"og:image\" content=\"https://hs-manacost.ru/home.jpg\">\n<meta content='1' property='og:image:width'>\n<meta name=\"twitter:card\" content=\"summary\">\n<meta name=\"twitter:image\" content=\"https://hs-manacost.ru/home.jpg\">\n<link rel=\"stylesheet\" href=\"/x.css\">\n";
+$plugin_head = "<title>Манакост</title>\n<meta name=\"description\" content=\"Главная\">\n<meta property=\"og:type\" content=\"website\">\n<meta property=\"og:title\" content=\"Манакост\">\n<meta property=\"og:url\" content=\"https://hs-manacost.ru/user/12/\">\n<meta property=\"og:image\" content=\"https://hs-manacost.ru/home.jpg\">\n<meta content='1' property='og:image:width'>\n<meta name=\"twitter:card\" content=\"summary\">\n<meta name=\"twitter:image\" content=\"https://hs-manacost.ru/home.jpg\">\n<link rel=\"stylesheet\" href=\"/x.css\">\n<meta data-name=\"og:image\" content=\"keep\">\n";
 ob_start();
 hs_reader_user_route_head_open();
 echo $plugin_head;
@@ -121,7 +121,7 @@ class ReaderUserRouteTests(unittest.TestCase):
         self.assertNotIn("content='1' property='og:image:width'", head)
         for tag in ('<title>Манакост</title>', '<meta name="description" content="Главная">',
                     '<meta property="og:url" content="https://hs-manacost.ru/user/12/">', '<link rel="stylesheet" href="/x.css">',
-                    '<meta property="og:type" content="profile">', '<meta property="og:title" content="Профиль читателя ID 12">',
+                    '<meta property="og:type" content="profile">', '<meta data-name="og:image" content="keep">', '<meta property="og:title" content="Профиль читателя ID 12">',
                     '<meta property="og:image" content="https://hs-manacost.ru/reader-api/v1/readers/12/card.jpg">',
                     '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
                     '<meta name="twitter:card" content="summary_large_image">',

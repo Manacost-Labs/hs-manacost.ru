@@ -155,6 +155,17 @@ export async function renderProfileCard(card) {
     .toBuffer();
 }
 
+const CHILD_SCRIPT = fileURLToPath(new URL('./profile-card-worker.js', import.meta.url));
+
+/** Fork options for the renderer: no service secrets, one libvips thread, small heap. */
+export function childOptions(environment = process.env) {
+  return {
+    serialization: 'advanced', stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+    env: { PATH: environment.PATH ?? '/usr/bin:/bin', NODE_ENV: environment.NODE_ENV ?? 'production', VIPS_CONCURRENCY: '1' },
+    execArgv: ['--max-old-space-size=64'],
+  };
+}
+
 /**
  * Render in a short-lived child process. libvips keeps native memory after a
  * render; in a child that memory goes back to the system when it exits. The
@@ -163,13 +174,13 @@ export async function renderProfileCard(card) {
 export function createChildRenderer({ idleMs = 3000, maxRenders = 8, timeoutMs = 15000 } = {}) {
   let child = null; let served = 0; let idleTimer = null; let seq = 0;
   const calls = new Map();
-  const retire = target => { if (child === target) child = null; target?.kill(); };
+  // At most one child exists: a new one starts only after the old one exited.
+  let exited = Promise.resolve();
+  // ref() so the event loop stays up until the retired child has exited.
+  const retire = target => { if (child === target) child = null; target?.ref(); target?.kill(); };
   const start = () => {
-    const worker = fork(fileURLToPath(new URL('./profile-card-worker.js', import.meta.url)), [], {
-      serialization: 'advanced', stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
-      env: { PATH: process.env.PATH ?? '/usr/bin:/bin', NODE_ENV: process.env.NODE_ENV ?? 'production' },
-      execArgv: ['--max-old-space-size=64'],
-    });
+    const worker = fork(CHILD_SCRIPT, [], childOptions());
+    exited = new Promise(resolve => worker.once('exit', resolve));
     worker.on('message', message => {
       const call = calls.get(message?.id);
       if (!call) return;
@@ -186,8 +197,9 @@ export function createChildRenderer({ idleMs = 3000, maxRenders = 8, timeoutMs =
   };
   return async card => {
     clearTimeout(idleTimer);
-    if (child && served >= maxRenders) retire(child);
-    if (!child) { child = start(); served = 0; }
+    // Renders are serialised by createProfileCards, so recycling never cuts a running call.
+    if (child && served >= maxRenders && !calls.size) retire(child);
+    if (!child) { await exited; child ??= start(); served = 0; }
     served += 1;
     const worker = child; const id = ++seq;
     worker.ref(); worker.channel?.ref?.();
