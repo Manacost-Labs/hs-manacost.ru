@@ -182,7 +182,7 @@ final class HS_Manacost_SEO_Archives {
 		if ( self::HEROES === $slug ) {
 			return '<strong>Здесь сохранён рейтинг героев за март 2026 года.</strong> Перед выбором героя сверьтесь с ' . $heroes . 'текущим тир-листом</a>. Посмотреть, чем заканчиваются партии, можно в ' . $games . 'примерах финальных столов</a>.';
 		}
-		$builds = '<a href="' . esc_url( home_url( '/battleground/strategies/' ) ) . '">';
+		$builds = '<a data-tool="strategies" href="' . esc_url( home_url( '/battleground/strategies/' ) ) . '">';
 		if ( self::PREVIEW === $slug ) {
 			return '<strong>Эти стратегии мы разобрали на примере партий раннего доступа.</strong> Сравните их с ' . $builds . 'тир-листом сборок Полей сражений</a>, посмотрите ' . $games . 'финальные столы</a> и ' . $heroes . 'рейтинг героев</a>.';
 		}

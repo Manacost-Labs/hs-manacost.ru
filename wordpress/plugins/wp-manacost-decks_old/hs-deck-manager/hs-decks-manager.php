@@ -81,7 +81,7 @@ class HS_Decks_Manager {
     // Колоды без статистики остаются в ленте.
     const FEED_MIN_GAMES = 10;
     /** Смена версии однократно обновляет кэш HTML при изменении разметки или отбора колод. */
-    const FEED_MARKUP_VERSION = '2026-12-12.compact-grid';
+    const FEED_MARKUP_VERSION = '2026-12-14.copy-class';
     const LIST_VIEW_STORAGE_KEY = 'hs-decks-view';
 
     public function __construct() {
@@ -5786,38 +5786,11 @@ class HS_Decks_Manager {
         $use_feed_shortcode = get_post_meta($post_id, '_use_feed_shortcode', true) === '1';
         $feed_shortcode = get_post_meta($post_id, '_feed_shortcode', true);
         
-        $classes = get_the_terms($post_id, 'deck_class');
-        if ((empty($classes) || is_wp_error($classes)) && $post_type === 'top_deck_legend') {
-            $classes = $this->get_legacy_deck_terms($post_id, 'tags_top_deck_legend');
-        }
-        $class_names = array();
-        $class_slugs = array();
-        if ($classes && !is_wp_error($classes)) {
-            foreach ($classes as $term) {
-                $class_names[] = $term->name;
-                $class_slugs[] = $term->slug;
-            }
-        }
+        list($class_names, $class_slugs) = $this->card_terms($post_id, $post_type, 'deck_class', 'tags_top_deck_legend');
         $class_name_display = !empty($class_names) ? implode(', ', $class_names) : '';
+        $copy_class = $this->copy_class_slug($deck_code, $class_slugs);
         $class_icon_url = $this->get_deck_class_icon_url($class_slugs, $class_names);
-        
-        $modes = get_the_terms($post_id, 'deck_mode');
-        if ((empty($modes) || is_wp_error($modes)) && $post_type === 'top_deck_legend') {
-            $modes = $this->get_legacy_deck_terms($post_id, 'tapes_top_deck_legend');
-        }
-        $mode_names = array();
-        $mode_slugs = array();
-        if ($modes && !is_wp_error($modes)) {
-            foreach ($modes as $term) {
-                $mode_names[] = $term->name;
-                $mode_slugs[] = $term->slug;
-            }
-        }
-        $decoded_mode = $this->get_deck_code_mode_data($deck_code, $post_id);
-        if (!empty($decoded_mode['slug']) && !empty($decoded_mode['name']) && (!isset($decoded_mode['source']) || $decoded_mode['source'] === 'deck_code')) {
-            $mode_names = array((string) $decoded_mode['name']);
-            $mode_slugs = array((string) $decoded_mode['slug']);
-        }
+        list($mode_names, $mode_slugs) = $this->card_modes($post_id, $post_type, $deck_code);
         $mode_name_display = !empty($mode_names) ? implode(', ', $mode_names) : '';
         $class_chip_icon_url = $this->get_filter_class_icon_url($class_slugs, $class_names);
         $mode_chip_icon_url = $this->get_deck_mode_icon_url($mode_slugs);
@@ -5861,6 +5834,7 @@ class HS_Decks_Manager {
             ?>
             <div class="deck-card deck-shortcode<?php echo $single_class; ?>"
                  data-deck-id="<?php echo $post_id; ?>"
+                 data-copy-class="<?php echo esc_attr($copy_class); ?>"
                  data-class="<?php echo esc_attr($show_all_class_modes ? 'all' : implode(',', $class_slugs)); ?>"
                  data-mode="<?php echo esc_attr($show_all_class_modes ? 'all' : implode(',', $mode_slugs)); ?>"
                  data-likes="<?php echo $likes; ?>"
@@ -5885,7 +5859,8 @@ class HS_Decks_Manager {
         ?>
         <div class="deck-card<?php echo $single_class; ?>" 
              data-deck-id="<?php echo $post_id; ?>" 
-             data-class="<?php echo esc_attr($show_all_class_modes ? 'all' : implode(',', $class_slugs)); ?>" 
+             data-copy-class="<?php echo esc_attr($copy_class); ?>"
+             data-class="<?php echo esc_attr($show_all_class_modes ? 'all' : implode(',', $class_slugs)); ?>"
              data-mode="<?php echo esc_attr($show_all_class_modes ? 'all' : implode(',', $mode_slugs)); ?>" 
              data-likes="<?php echo $likes; ?>"
              data-dislikes="<?php echo $dislikes; ?>"
@@ -6411,6 +6386,49 @@ class HS_Decks_Manager {
         <?php
     }
     
+    /** Названия и метки для обычных и групповых карточек, включая архивные колоды. */
+    private function card_terms($post_id, $post_type, $taxonomy, $legacy_taxonomy) {
+        $terms = get_the_terms($post_id, $taxonomy);
+        if ((empty($terms) || is_wp_error($terms)) && $post_type === 'top_deck_legend') {
+            $terms = $this->get_legacy_deck_terms($post_id, $legacy_taxonomy);
+        }
+        if (empty($terms) || is_wp_error($terms)) {
+            return array(array(), array());
+        }
+        return array(wp_list_pluck($terms, 'name'), wp_list_pluck($terms, 'slug'));
+    }
+
+    private function card_modes($post_id, $post_type, $deck_code) {
+        $decoded_mode = $this->get_deck_code_mode_data($deck_code, $post_id);
+        if (!empty($decoded_mode['slug']) && !empty($decoded_mode['name']) && (!isset($decoded_mode['source']) || $decoded_mode['source'] === 'deck_code')) {
+            return array(array((string) $decoded_mode['name']), array((string) $decoded_mode['slug']));
+        }
+        return $this->card_terms($post_id, $post_type, 'deck_mode', 'tapes_top_deck_legend');
+    }
+
+    /** Старые метки могут включать и класс, и режим. Для статистики нужен один класс, без изменения фильтров. */
+    private function copy_class_slug($deck_code, array $class_slugs) {
+        if (count($class_slugs) === 1 && $this->get_deck_class_key($class_slugs, array()) !== '') {
+            return reset($class_slugs);
+        }
+        if (!$deck_code || !class_exists('Unified_HS_Deckstring_Helper')) {
+            return 'unknown';
+        }
+        $decoded = Unified_HS_Deckstring_Helper::decode($deck_code);
+        if (is_wp_error($decoded) || count($decoded['heroes']) !== 1 || empty($decoded['class_term'])) {
+            return 'unknown';
+        }
+
+        // Один поиск на класс за запрос, даже в большой подборке без меток.
+        static $slugs = array();
+        $name = $decoded['class_term'];
+        if (!isset($slugs[$name])) {
+            $term = get_term_by('name', $name, 'deck_class');
+            $slugs[$name] = $term && !is_wp_error($term) ? $term->slug : 'unknown';
+        }
+        return $slugs[$name];
+    }
+
     public function deck_group_shortcode($atts) {
         $atts = shortcode_atts(array(
             'ids' => '',
@@ -6440,6 +6458,7 @@ class HS_Decks_Manager {
             . '.hs-deck-group-card .copy-code-btn{width:100%}'
             . '@media (max-width:768px){.hs-deck-group-grid{grid-template-columns:1fr}}'
         );
+        update_object_term_cache($deck_ids, 'hs_deck');
         $cols_safe = max(1, min(6, intval($columns)));
         ?>
         <div class="hs-deck-group-container" style="--hs-cols:<?php echo $cols_safe; ?>;">
@@ -6454,10 +6473,16 @@ class HS_Decks_Manager {
                         continue;
                     }
                     $deck_code = get_post_meta($deck_id, '_deck_code', true);
+                    $post_type = get_post_type($deck_id);
+                    list(, $class_slugs) = $this->card_terms($deck_id, $post_type, 'deck_class', 'tags_top_deck_legend');
+                    list(, $mode_slugs) = $this->card_modes($deck_id, $post_type, $deck_code);
+                    $copy_class = $this->copy_class_slug($deck_code, $class_slugs);
                     $deck_image = get_the_post_thumbnail_url($deck_id, 'medium');
                     $title = get_the_title($deck_id);
                 ?>
-                <div class="hs-deck-group-card" data-deck-id="<?php echo $deck_id; ?>">
+                <div class="hs-deck-group-card" data-deck-id="<?php echo $deck_id; ?>"
+                     data-copy-class="<?php echo esc_attr($copy_class); ?>"
+                     data-mode="<?php echo esc_attr(implode(',', $mode_slugs)); ?>">
                     <h4><?php echo esc_html($title); ?></h4>
                     <?php if ($deck_image): ?>
                         <img src="<?php echo esc_url($deck_image); ?>" alt="<?php echo esc_attr($title); ?>" loading="lazy" decoding="async">
