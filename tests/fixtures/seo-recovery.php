@@ -276,7 +276,7 @@ if ('library' === $argv[1]) {
 	check(substr_count($method, '/lenta-sajta-hearthstone/') === 1, 'patches from decks');
 	check(substr_count($method, '/archetypes/') === 1 && substr_count($method, '/category/meta-game/') === 1, 'one link to each meta resource');
 	check(str_starts_with($html, '<section class="hs-decks-top td-container-wrap"><div class="hs-decks-head__banner"><img class="hs-decks-head__art" src="https://example.test/wp-content/mu-plugins/hs-manacost-category-archive/art/ragnaros-700.webp"') && str_contains($html, '<div class="td-container hs-decks-head__in"><div class="hs-decks-head__text">'), 'full-width banner with the decks category art');
-	check(str_contains($html, '</section><div class="hs-decks-class-header hs-decks-head"></div>'), 'empty class-header hook stays in the content after the banner');
+	check(str_contains($html, '</section><div class="hs-decks-class-header hs-decks-head"><div class="hs-decks-leaders hs-decks-context">'), 'leaders use the existing AJAX filter context below the banner');
 	$top = '<section class="hs-decks-top td-container-wrap"><h1>T</h1></section>';
 	$page = '<div class="td-header-wrap">H</div><aside class="site-partnership" data-interval="4000"><div class="site-partnership__inner"></div></aside><div class="td-main-content-wrap td-container-wrap"><p>x</p>' . $top . '<div class="hs-decks-class-header hs-decks-head"></div></div>';
 	check(HS_Manacost_SEO_Feed::lift($page) === '<div class="td-header-wrap">H</div>' . $top . '<aside class="site-partnership" data-interval="4000"><div class="site-partnership__inner"></div></aside><div class="td-main-content-wrap td-container-wrap"><p>x</p><div class="hs-decks-class-header hs-decks-head"></div></div>', 'the banner goes above the partner ad');

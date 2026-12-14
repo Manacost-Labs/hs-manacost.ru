@@ -178,10 +178,11 @@ final class HS_Manacost_SEO_Feed {
 		if ( $first ) {
 			self::context( $filters );
 		}
-		echo '</div></div></div></section><div class="hs-decks-class-header hs-decks-head"></div>';
+		echo '</div></div></div></section><div class="hs-decks-class-header hs-decks-head">';
 		if ( $first && empty( $filters['mode'] ) && empty( $filters['dust_max'] ) ) {
 			self::leaders();
 		}
+		echo '</div>';
 		if ( '' === self::$shown ) {
 			echo '<h2 class="hs-decks-feed-heading">Свежие колоды игроков и стримеров</h2>';
 		}
@@ -189,9 +190,9 @@ final class HS_Manacost_SEO_Feed {
 
 	/** Rank archetypes separately from the chronological list of individual deck builds. */
 	private static function leaders(): void {
-		echo '<div class="hs-decks-leaders"><nav aria-label="Подборки колод"><a href="' . esc_url( home_url( '/hearthstone-top-decks/?hs_dust_max=4000' ) ) . '">Бюджетные колоды до 4 000 пыли</a>'
+		echo '<div class="hs-decks-leaders hs-decks-context"><nav aria-label="Подборки колод"><a href="' . esc_url( home_url( '/hearthstone-top-decks/?hs_dust_max=4000' ) ) . '">Бюджетные колоды до 4 000 пыли</a>'
 			. '<a href="' . esc_url( home_url( '/lenta-sajta-hearthstone/#hs-patches' ) ) . '">Последний патч</a></nav>';
-		if ( is_callable( array( HS_Archetypes_Data::class, 'leaders' ) ) ) {
+		if ( class_exists( HS_Archetypes_Data::class ) ) {
 			$leaders = HS_Archetypes_Data::leaders();
 			if ( $leaders['top'] ) {
 				echo '<details><summary>Лидеры Стандарта по винрейту и лучшие архетипы классов</summary>'
