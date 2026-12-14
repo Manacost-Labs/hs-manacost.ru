@@ -66,6 +66,28 @@ final class HS_Site_Feed_Render {
 	}
 
 	/**
+	 * Link the first numbered release in the already loaded posts, without a second query.
+	 *
+	 * @param WP_Post[] $posts Latest cards followed by the first page of rows.
+	 */
+	public static function updates( array $posts ): string {
+		$release = '';
+		foreach ( $posts as $post ) {
+			if ( '' !== $post->post_password || ! preg_match( '/^Обновление (\d+\.\d+(?:\.\d+)?)(?=[:\s]|$)/iu', $post->post_title, $match )
+				|| self::is_vip( $post ) || ! has_category( 'novosti', $post ) ) {
+				continue;
+			}
+			$url = get_permalink( $post );
+			if ( $url ) {
+				$release = '<a href="' . esc_url( $url ) . '">Обновление Hearthstone ' . esc_html( $match[1] ) . '</a> · ';
+				break;
+			}
+		}
+
+		return '<p>' . $release . '<a href="' . esc_url( home_url( '/category/novosti/' ) ) . '">Все новости и патчи</a></p>';
+	}
+
+	/**
 	 * Feed column: heading, filters, rows by day, load-more link and pager.
 	 *
 	 * @param array{tip: string, klass: string, rubrika: string, page: int}  $request Parsed request.
@@ -73,8 +95,9 @@ final class HS_Site_Feed_Render {
 	 * @param string[]                                                       $classes Class keys with guides.
 	 * @param string                                                         $base Page URL.
 	 * @param array<string, array{name: string, parent: string, count: int}> $rubrics Categories for the «Все рубрики» list.
+	 * @param WP_Post[]                                                      $latest Latest posts above the list.
 	 */
-	public static function feed( array $request, array $feed, array $classes, string $base, array $rubrics = array() ): string {
+	public static function feed( array $request, array $feed, array $classes, string $base, array $rubrics = array(), array $latest = array() ): string {
 		$html  = '<div class="hs-sf-bt hs-sf-bt--feed"><h1><span>Лента сайта</span></h1>'
 			. '<div class="hs-sf-bt__tools">' . self::rubrics( $request, $rubrics, $base )
 			. '<div class="hs-sf-views" data-feed-views hidden>'
@@ -82,7 +105,10 @@ final class HS_Site_Feed_Render {
 			. '<button type="button" data-view="compact" aria-pressed="false" title="Компактно" aria-label="Компактно">' . self::ICONS['list'] . '</button></div></div></div>';
 		$html .= self::filters( $request, $base );
 		// Only this part changes when a tab, crest or page is chosen; the heading and tabs stay.
-		$list  = 'gaidy' === $request['tip'] ? self::classes( $request, $classes, $base ) : '';
+		$list = 'gaidy' === $request['tip'] ? self::classes( $request, $classes, $base ) : '';
+		if ( 1 === $request['page'] && '' === $request['tip'] && '' === $request['rubrika'] ) {
+			$list .= self::updates( array_merge( $latest, $feed['posts'] ) );
+		}
 		$list .= '<div class="hs-sf-rows" data-feed-rows>' . self::rows( $feed['posts'] ) . '</div>';
 		if ( ! $feed['posts'] ) {
 			$list .= '<p class="hs-sf-empty">Здесь пока нет материалов.</p>';
