@@ -64,21 +64,26 @@ class SoftNavTest(unittest.TestCase):
         # Each swap marks its span, so the browser suites can hold its frames to the budget.
         self.assertIn("performance.mark('hs-soft-nav:start'", JS)
         self.assertIn("performance.mark('hs-soft-nav:end'", JS)
-        self.assertRegex(JS, r"getBoundingClientRect\(\)\.bottom - element\.getBoundingClientRect\(\)\.top >= parseFloat\(held\)")
+        self.assertRegex(JS, r"estimated \|\| !last \|\| last\.getBoundingClientRect\(\)\.bottom - element\.getBoundingClientRect\(\)\.top >= parseFloat\(held\) - 1")
         self.assertNotIn("eval(", JS)
         # A part put in place is finished while it is in the page, even when a newer click overtakes it; stay() puts
         # the address back on the shown page; rows shed by a waiting part go back before its height is released.
         self.assertIn("if (!element.isConnected) {", JS)
         # Deep in a long table (or Back/Forward to such a scroll): no shedding, the rows of the view arrive with the part.
-        # Old part: keeps only the rows in view (measured before anything is written); new part: the rows of the target
-        # view between spacers, a batch parsed per frame; Back/Forward scrolls to the stored scroll first.
-        self.assertIn("const geo = measure(old);", JS)
-        self.assertLess(JS.index("const geo = measure(old);"), JS.index("old.style.minHeight = `${Math.max(height"))
+        # Old part: keeps only the rows in view, measured right before the trim after a painted frame (a part still
+        # taking its rows is frozen first, so it is measured as it stands); new part: the rows of the target view
+        # between spacers, a batch parsed per frame; Back/Forward scrolls to the stored scroll first.
+        self.assertRegex(JS, r"await next\(\);\s*if \(!aborted\(\)\) \{\s*(//[^\n]*\s*)*geo = measure\(old\);\s*view = scrolled \? options\.scroll : window\.scrollY;\s*await trim\(geo, aborted\);")
+        self.assertRegex(JS, r"const estimated = unfinished === old;\s*if \(estimated\) \{\s*frozen = old;")
+        self.assertIn("while (frozen === element) {", JS)
         self.assertIn("rest = await prepare(element, part, geo, view, aborted);", JS)
-        self.assertIn("const view = scrolled ? options.scroll : window.scrollY;", JS)
+        # Rows put in above the view: the view follows their real height after the frame's layout, before its paint
+        # (no forced layout), with the browser's own anchoring off the part meanwhile.
+        self.assertIn("afterLayout(element, () => {", JS)
+        self.assertIn("element.style.overflowAnchor = 'none';", JS)
         self.assertIn("now.push(...adopt(batches[batch]));\n\t\t\t\t\tawait next();", JS)
         self.assertIn("location.pathname + location.search !== shown", JS)
-        self.assertRegex(JS, r"unshed\(\);\s*if \(unfinished !== old\) \{\s*old\.style\.minHeight = '';")
+        self.assertRegex(JS, r"unshed\(\);\s*if \(frozen === old\) \{\s*frozen = null;\s*\}\s*if \(unfinished !== old\) \{\s*old\.style\.minHeight = '';")
         # One small piece of work per frame: a few rows a batch, the answer cut and the head read in separate tasks.
         self.assertRegex(JS, r"const FIRST_ROWS = (\d+);")
         self.assertLessEqual(int(re.search(r"const FIRST_ROWS = (\d+);", JS).group(1)), 10)

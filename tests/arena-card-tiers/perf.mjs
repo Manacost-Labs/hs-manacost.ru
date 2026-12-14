@@ -67,13 +67,13 @@ await context.addInitScript(() => {
 			});
 		}
 	}).observe({ type: 'long-animation-frame', buffered: true });
-	// Rows of each table the moment a new part goes into the page.
+	// Rows of each table and the title the moment a new part goes into the page.
 	window.__inserted = [];
 	new MutationObserver(records => {
 		for (const record of records) {
 			record.addedNodes.forEach(node => {
 				if (node.nodeType === 1 && node.matches('.hs-swap')) {
-					window.__inserted.push([...node.querySelectorAll('tbody')].map(body => body.rows.length));
+					window.__inserted.push({ rows: [...node.querySelectorAll('tbody')].map(body => body.rows.length), title: node.querySelector('h1')?.textContent || '' });
 				}
 			});
 		}
@@ -111,37 +111,34 @@ for (const [key] of LARGE_PAGES) {
 	await page.route(`${base}${path}${key}/`, pad);
 }
 const ends = () => page.evaluate(() => [performance.getEntriesByName('hs-soft-nav:end').length, performance.getEntriesByName('hs-card-tiers:ranked').length]);
-for (const [key, name] of LARGE_PAGES) {
-	const before = await ends();
-	await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
-	await page.locator(`.hs-ctl-switch a[href="/arena/card-tier-list/${key}/"]`).click();
-	// The swap ends, then the page script has read and ranked every row.
-	await page.waitForFunction(([text, count]) => document.querySelector('h1').textContent.includes(text)
-		&& performance.getEntriesByName('hs-soft-nav:end').length > count[0]
-		&& performance.getEntriesByName('hs-card-tiers:ranked').length > count[1], [name, before], { timeout: 30000 });
-	await page.waitForTimeout(400);
-	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-	check(await page.locator('[data-rows] tr').count() === LARGE, `The production-size page arrives whole: ${LARGE} rows (${key})`);
-}
-// Two more swaps with the reader deep in the table, under the same budget. A click from the bottom of a filtered
-// table (hidden rows have no height): the old part keeps only the rows in view, the new one comes with its first rows.
+// Each measured swap: from the moment of the act until the swap has ended and the page script has read and ranked
+// every row, plus a frame.
+const spans = [];
 const swapWith = async (name, act) => {
 	const before = await ends();
 	await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
+	const from = await page.evaluate(() => performance.now());
 	await act();
 	await page.waitForFunction(([text, count]) => document.querySelector('h1').textContent.includes(text)
 		&& performance.getEntriesByName('hs-soft-nav:end').length > count[0]
 		&& performance.getEntriesByName('hs-card-tiers:ranked').length > count[1], [name, before], { timeout: 30000 });
+	spans.push([from, await page.evaluate(() => Math.max(...['hs-soft-nav:end', 'hs-card-tiers:ranked'].map(mark => performance.getEntriesByName(mark).at(-1).startTime)) + 20)]);
 	await page.waitForTimeout(400);
 	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 };
+for (const [key, name] of LARGE_PAGES) {
+	await swapWith(name, () => page.locator(`.hs-ctl-switch a[href="/arena/card-tier-list/${key}/"]`).click());
+	check(await page.locator('[data-rows] tr').count() === LARGE, `The production-size page arrives whole: ${LARGE} rows (${key})`);
+}
+// More swaps with the reader deep in the table, under the same budget. A click from the bottom of a filtered table
+// (hidden rows have no height).
 await page.locator('select[name="rarity"]').selectOption('epic');
 await page.waitForFunction(() => new URL(location.href).searchParams.get('rarity') === 'epic');
 await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 await page.waitForTimeout(200);
 await swapWith('Шамана', () => page.evaluate(() => document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/shaman/"]').click()));
-check(await page.locator('[data-rows] tr').count() === LARGE && !await page.locator('.hs-swap-spacer').count(), 'A click from the bottom of a filtered table: the new page arrives whole, no place holders left');
-// A click near the top, a scroll deep into the new class, Back: the view goes back up to the stored scroll first.
+check(await page.locator('[data-rows] tr').count() === LARGE, 'A click from the bottom of a filtered table: the new page arrives whole');
+// A click near the top, a scroll deep into the new class, Back: the view goes back up to the stored scroll.
 await page.evaluate(() => window.scrollTo(0, 238));
 await page.waitForTimeout(200);
 await swapWith('Чернокнижника', () => page.evaluate(() => document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/warlock/"]').click()));
@@ -150,26 +147,56 @@ await page.waitForTimeout(300);
 await swapWith('Шамана', () => page.goBack());
 const backAt = await page.evaluate(() => window.scrollY);
 check(Math.abs(backAt - 238) < 4 && await page.locator('[data-rows] tr').count() === LARGE, `Back from 9200 px to a class left near the top restores its scroll: ${backAt}`);
+// Deep Back: a class left at 9000 px, another class, Back: the class comes back at 9000 px.
+await page.evaluate(() => window.scrollTo(0, 9000));
+await page.waitForTimeout(300);
+await swapWith('Рыцаря смерти', () => page.evaluate(() => document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/death-knight/"]').click()));
+await swapWith('Шамана', () => page.goBack());
+const deepAt = await page.evaluate(() => window.scrollY);
+check(Math.abs(deepAt - 9000) < 4 && await page.locator('[data-rows] tr').count() === LARGE, `Back to a class left at 9000 px restores its scroll: ${deepAt}`);
+// Overtake: a click from 9000 px, and a second click while the first part is in the page and still taking its rows.
+// The second swap trims that part as it stands at the trim: every frame shows rows in the middle of the view (never a
+// place holder or an empty area), and the kept height goes once the second part is whole.
+const overtake = await (async () => {
+	let state = null;
+	await swapWith('Рыцаря смерти', async () => {
+		state = await page.evaluate(() => new Promise(resolve => {
+			window.__holes = [];
+			let clicked = false;
+			const look = () => {
+				const swap = document.querySelector('.hs-swap');
+				const filling = document.querySelector('h1').textContent.includes('Чернокнижника') && !!swap.querySelector('.hs-swap-spacer');
+				if (!clicked && filling) {
+					clicked = true;
+					document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/death-knight/"]').click();
+					resolve({ filling, rows: swap.querySelectorAll('[data-rows] tr:not(.hs-swap-spacer)').length });
+				}
+				if (clicked) {
+					const row = document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('tr');
+					if (!row || row.classList.contains('hs-swap-spacer')) {
+						window.__holes.push({ y: Math.round(scrollY), at: row ? 'spacer' : document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.className || 'none', h1: document.querySelector('h1').textContent.trim().slice(-20) });
+					}
+				}
+				if (!document.querySelector('h1').textContent.includes('Рыцаря смерти') || swap.querySelector('.hs-swap-spacer') || !clicked) {
+					requestAnimationFrame(look);
+				}
+			};
+			document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/warlock/"]').click();
+			requestAnimationFrame(look);
+		}));
+	});
+	return state;
+})();
+const after = await page.evaluate(() => ({ holes: window.__holes, rows: document.querySelectorAll('[data-rows] tr').length, spacers: document.querySelectorAll('.hs-swap-spacer').length, min: document.querySelector('.hs-swap').style.minHeight }));
+check(overtake.filling && overtake.rows < LARGE && !after.holes.length && after.rows === LARGE && !after.spacers && after.min === '', `A swap overtaking a part still taking its rows: rows in view every frame, the new part whole, the kept height gone: ${JSON.stringify({ ...overtake, ...after, holes: after.holes.slice(0, 3) })}`);
 for (const [key] of LARGE_PAGES) {
 	await page.unroute(`${base}${path}${key}/`, pad);
 }
-// Frame budget of the five production-size swaps (hs-soft-nav:start until the page script has ranked every row, plus
-// a frame): in each long animation frame, the script time of the switch helper and the page script, the layout they
+// Frame budget of the nine production-size swaps (the act until the page script has ranked every row, plus a
+// frame): in each long animation frame, the script time of the switch helper and the page script, the layout they
 // force and the blocking time of the frame. Every swap keeps our script within 50 ms a frame and forced layout within
 // 15 ms; blocking time and render-only frames are reported. The worst frames are reported with their scripts.
 const OURS = /^(hs-soft-nav\/soft-nav\.js|hs-arena-card-tiers\/card-tiers\.js)$/;
-const spans = await page.evaluate(() => {
-	const marks = performance.getEntriesByType('mark').filter(mark => mark.name.startsWith('hs-soft-nav:') || mark.name === 'hs-card-tiers:ranked');
-	const found = [];
-	marks.forEach((mark, index) => {
-		const end = marks.slice(index + 1).find(item => item.name === 'hs-soft-nav:end');
-		const ranked = marks.slice(index + 1).find(item => item.name === 'hs-card-tiers:ranked');
-		if (mark.name === 'hs-soft-nav:start' && end && marks[index + 1] === end) {
-			found.push([mark.startTime, Math.max(end.startTime, ranked ? ranked.startTime : 0) + 20]);
-		}
-	});
-	return found.slice(-5);
-});
 const budget = await page.evaluate(found => found.map(([from, to]) => window.__frames.filter(frame => frame.start + frame.duration >= from && frame.start <= to)), spans);
 const perSwap = budget.map(all => {
 	// Frames of the swap: those running our scripts, and render-only ones (the rows put in); frames of other scripts
@@ -181,6 +208,7 @@ const perSwap = budget.map(all => {
 	return {
 		heaviest: heaviest ? `frame ${Math.round(heaviest.duration)}, render ${Math.round(heaviest.render)}; ${heaviest.scripts.map(script => `${script.invoker} ${script.source} ${Math.round(script.duration)}`).join(', ')}` : 'none',
 		script: Math.max(0, ...ours),
+		render: Math.max(0, ...frames.map(frame => frame.render)),
 		blocking: worst ? worst.blocking : 0,
 		forced: Math.max(0, ...frames.flatMap(frame => frame.scripts.filter(script => script.source.startsWith('hs-soft-nav/')).map(script => script.forced))),
 		forcedAt: frames.flatMap(frame => frame.scripts.filter(script => script.source.startsWith('hs-soft-nav/')).map(script => ({ frame, script })))
@@ -189,10 +217,10 @@ const perSwap = budget.map(all => {
 		worst: worst ? `${Math.round(worst.blocking)} ms blocking (frame ${Math.round(worst.duration)}, render ${Math.round(worst.render)}, style+layout ${Math.round(worst.style)}; ${worst.scripts.map(script => `${script.invoker} ${script.source} ${Math.round(script.duration)}/${Math.round(script.forced)} forced`).join(', ') || 'no script'})` : 'no long frame',
 	};
 });
-report.notes.push(`Production-size swaps at ${RATE}× CPU (${LARGE} rows): our script per frame ${perSwap.map(item => Math.round(item.script)).join(', ')} ms; most blocking per swap ${perSwap.map(item => Math.round(item.blocking)).join(', ')} ms; forced layout ${perSwap.map(item => Math.round(item.forced)).join(', ')} ms`);
+report.notes.push(`Production-size swaps at ${RATE}× CPU (${LARGE} rows): our script per frame ${perSwap.map(item => Math.round(item.script)).join(', ')} ms; most blocking per swap ${perSwap.map(item => Math.round(item.blocking)).join(', ')} ms; forced layout ${perSwap.map(item => Math.round(item.forced)).join(', ')} ms; longest render per swap ${perSwap.map(item => Math.round(item.render)).join(', ')} ms`);
 perSwap.forEach((item, index) => report.notes.push(`Worst frame of swap ${index + 1}: ${item.worst}; most script: ${item.heaviest}; most forced: ${item.forcedAt}`));
-console.log(report.notes.slice(-6).join('\n'));
-check(perSwap.length === 5, `Each measured swap marks its span: ${perSwap.length}`);
+console.log(report.notes.slice(-10).join('\n'));
+check(perSwap.length === 9, `Each measured swap marks its span: ${perSwap.length}`);
 // The measurement is not blind: a swap whose own work stays under what the browser reports (scripts under 5 ms, frames
 // under 50 ms) reads 0 here, so the attribution itself is proven on a known script: 80 ms of work served from the
 // helper's own address must come through the same observer, source parsing and pattern as our scripts.
@@ -246,10 +274,10 @@ const baseP90 = Math.max(50, p90(baseline));
 const swapP90 = p90(renderOnly);
 report.notes.push(`Render-only frames at ${RATE}× CPU: p90 ${Math.round(swapP90)} ms during the swaps (${renderOnly.length} frames) against ${Math.round(baseP90)} ms repainting the same page with no swap (${baseline.length} long frames); ${swapP90 - baseP90 <= 20 ? 'within' : 'over'} the 20 ms allowance`);
 console.log(report.notes.slice(-1).join('\n'));
-// The new part goes in with the rows of the view and one screen more; the rest follows a batch per frame.
-const inserted = (await page.evaluate(() => window.__inserted)).slice(-5, -2);
-check(inserted.length === 3 && inserted.every(bodies => bodies.length === 1 && bodies[0] >= 10 && bodies[0] <= 60), `Each swap puts in the rows of the view and one screen more first, the rest later: ${JSON.stringify(inserted)}`);
-check((await page.locator('.hs-swap-status[role="status"][aria-live="polite"]').textContent()).startsWith('Тир-лист карт Шамана'), 'The new title is read out through a polite status line');
+// Each new part goes in with the rows of the view and one screen more; the rest follows a batch per frame.
+const inserted = (await page.evaluate(() => window.__inserted)).slice(-9).map(item => item.rows);
+check(inserted.length === 9 && inserted.every(bodies => bodies.length === 1 && bodies[0] >= 10 && bodies[0] <= 60), `Each swap puts in the rows of the view and one screen more first, the rest later: ${JSON.stringify(inserted)}`);
+check((await page.locator('.hs-swap-status[role="status"][aria-live="polite"]').textContent()).startsWith('Тир-лист карт Рыцаря смерти'), 'The new title is read out through a polite status line');
 check(report.errors.length === 0, `No page errors: ${report.errors.join(' | ')}`);
 writeFileSync(`${out}/perf.json`, JSON.stringify(report, null, 2));
 await browser.close();

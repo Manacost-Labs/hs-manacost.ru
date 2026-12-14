@@ -51,6 +51,8 @@
 	let shed = [];
 	// The part put in place whose rows, history entry or page script are still to come.
 	let unfinished = null;
+	// That part while a newer swap is on its way: its rows wait (the newer swap measures and trims it as it is).
+	let frozen = null;
 	let status = null;
 
 	// History calls can throw (Safari limits how often they run); a failed one must not stop a swap half way.
@@ -379,6 +381,21 @@
 	const rowCount = (batch) => (batch.match(/<tr[\s>]/g) || []).length;
 
 	/**
+	 * Runs once after the browser's next layout and before that frame is painted (a resize observer's first call): its
+	 * reads cost no layout, and a scroll it makes is painted with the change, so the reader never sees a jump.
+	 */
+	function afterLayout(scope, run) {
+		if (!('ResizeObserver' in window)) {
+			return;
+		}
+		const once = new ResizeObserver(() => {
+			once.disconnect();
+			run();
+		});
+		once.observe(scope);
+	}
+
+	/**
 	 * The long table of a part and where the view is in it, read before anything changes (the reads cost no layout
 	 * then): the rows the view needs (with half a screen around it), the height of each row (0 for rows a filter hides)
 	 * and the height of a shown row.
@@ -575,12 +592,16 @@
 		if (scrolled) {
 			window.scrollTo(window.scrollX, options.scroll);
 		}
-		const view = scrolled ? options.scroll : window.scrollY;
 		// The old part too short for the stored scroll: the new part is scrolled once it is in.
 		const clamped = scrolled && Math.abs(window.scrollY - options.scroll) > 1;
 		// Read before anything is written (the reads cost no layout then).
 		const height = options.height || old.offsetHeight;
-		const geo = measure(old);
+		// A part still taking its rows stops taking them now: it is measured and trimmed as it stands. Its height
+		// holds place holders sized by estimate, so it is no measure for when the kept height may go.
+		const estimated = unfinished === old;
+		if (estimated) {
+			frozen = old;
+		}
 		options.before?.();
 		// Keep the height: what is below must not move while the part changes.
 		old.style.minHeight = `${Math.max(height, parseFloat(old.style.minHeight) || 0)}px`;
@@ -595,8 +616,12 @@
 			lift(waiting, fade);
 			old.classList.remove('is-loading');
 			old.removeAttribute('aria-busy');
-			// The shed rows are back before the height goes (no jump); a part still taking its rows keeps it until then.
+			// The shed rows are back before the height goes (no jump); a part still taking its rows keeps it until then,
+			// and takes the rest of them again.
 			unshed();
+			if (frozen === old) {
+				frozen = null;
+			}
 			if (unfinished !== old) {
 				old.style.minHeight = '';
 			}
@@ -606,10 +631,16 @@
 		let part = null;
 		let element = null;
 		let rest = null;
+		let geo = null;
+		let view = 0;
 		try {
 			part = await get(url.href, key, controller.signal);
 			await next();
 			if (!aborted()) {
+				// Measured just before the trim, right after a painted frame (the reads cost no layout): the part as it is
+				// now and the view the reader has now (or the stored scroll of Back/Forward).
+				geo = measure(old);
+				view = scrolled ? options.scroll : window.scrollY;
 				await trim(geo, aborted);
 			}
 			if (!aborted()) {
@@ -656,6 +687,7 @@
 			remember('replaceState', { ...(history.state || {}), hsSwap: key, hsScroll: leftAt });
 		}
 		old.replaceWith(element);
+		frozen = null;
 		// A stored scroll the old part was too short for (only then: it costs a layout of the new part here).
 		if (clamped) {
 			window.scrollTo(window.scrollX, options.scroll);
@@ -692,20 +724,47 @@
 			}
 			lift(parts, fade);
 		}
-		// The rest of the rows, a batch per frame: below the view first, then above it (each in place of its share of
-		// a spacer; the browser's scroll anchoring keeps the view still).
-		for (const { body, batch, before, height: share } of rest.steps) {
-			// While a newer swap has this part's rows shed, the rest waits (rows keep their order if it is called off).
-			while (shed.some((entry) => entry.body === body)) {
+		// While a newer swap is on its way, the rest waits: that swap measures and trims this part as it stands (rows
+		// keep their order if it is called off). False once the part has left the page.
+		const settled = async () => {
+			while (frozen === element) {
 				await next();
 				if (!element.isConnected) {
-					return;
+					return false;
 				}
 			}
+			return element.isConnected;
+		};
+		// The rest of the rows, a batch per frame: below the view first, then above it, each in place of its share of a
+		// spacer. Scroll anchoring does not follow a part put in place by script, so the helper keeps the view still
+		// itself (and keeps the browser's anchoring off the part meanwhile): rows put in above the view move the view
+		// by the difference between their real height and their share.
+		element.style.overflowAnchor = 'none';
+		if (rest.steps.length) {
+			// The first batch reads the spacers after a frame of its own (this task has written).
+			await next();
+		}
+		for (const { body, batch, before, height: share } of rest.steps) {
+			if (!await settled()) {
+				return;
+			}
+			// Read right after a painted frame (no layout to force).
+			const was = before && before.isConnected ? before.getBoundingClientRect() : null;
+			const from = window.scrollY;
 			const rows = adopt(batch);
-			if (before && before.isConnected) {
+			if (was) {
 				before.before(...rows);
 				grow(before, -share);
+				// Above the view, what follows the spacer moves by the rows' real height less their share: the view
+				// follows it after the layout of this change, before its paint.
+				if (was.top < 0 && was.bottom < window.innerHeight) {
+					afterLayout(element, () => {
+						const shift = before.isConnected ? before.getBoundingClientRect().bottom + window.scrollY - (was.bottom + from) : 0;
+						if (Math.abs(shift) >= 0.5) {
+							window.scrollBy(0, shift);
+						}
+					});
+				}
 			} else {
 				body.append(...rows);
 			}
@@ -715,12 +774,23 @@
 			}
 		}
 		if (rest.spacers.length) {
+			if (!await settled()) {
+				return;
+			}
+			// What a spacer above the view still holds (its estimate against the real rows) goes with it.
+			const left = rest.spacers.map((row) => row.getBoundingClientRect())
+				.filter((box) => box.top < 0 && box.bottom < window.innerHeight)
+				.reduce((sum, box) => sum + box.height, 0);
 			rest.spacers.forEach((row) => row.remove());
+			if (left >= 0.5) {
+				afterLayout(element, () => window.scrollBy(0, -left));
+			}
 			await next();
 			if (!element.isConnected) {
 				return;
 			}
 		}
+		element.style.overflowAnchor = '';
 		if (ticket === generation) {
 			if (push) {
 				remember('pushState', { hsSwap: key, hsScroll: window.scrollY }, address);
@@ -740,12 +810,14 @@
 		}
 		// The kept height goes as soon as the new content fills it; a shorter part keeps it until the reader's next tap
 		// or key, so the page below does not jump up on its own. A newer swap on its way holds the height itself.
+		// The height of a part still taking its rows was partly an estimate: it goes after the fill whatever it is. The
+		// height is read in whole pixels, so a pixel short still fills it.
 		if (!pending) {
 			const last = element.lastElementChild;
 			const release = () => {
 				element.style.minHeight = '';
 			};
-			if (!last || last.getBoundingClientRect().bottom - element.getBoundingClientRect().top >= parseFloat(held)) {
+			if (estimated || !last || last.getBoundingClientRect().bottom - element.getBoundingClientRect().top >= parseFloat(held) - 1) {
 				release();
 			} else {
 				['pointerdown', 'keydown'].forEach((type) => document.addEventListener(type, release, { once: true, capture: true }));

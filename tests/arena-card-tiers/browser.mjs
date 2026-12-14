@@ -372,6 +372,83 @@ await page.unroute(`${base}${path}shaman/`, pad);
 await page.goto(`${base}${path}mage/`);
 await enhanced();
 
+// Rows of varied height (every third row is tall, so the place holders of rows still to come are sized by a wrong
+// estimate): Back from deep in the table, and the rows in view do not move while the rows above them come in.
+const padVaried = async route => {
+	const response = await route.fetch();
+	const html = await response.text();
+	const open = html.indexOf('<tbody data-rows>') + '<tbody data-rows>'.length;
+	const close = html.indexOf('</tbody>', open);
+	const rows = html.slice(open, close).split(/(?=<tr[\s>])/).filter(row => row.startsWith('<tr'));
+	const padded = Array.from({ length: LARGE }, (_, index) => {
+		const row = rows[index % rows.length];
+		return index % 3 ? row : `<tr style="height:96px"${row.slice(3)}`;
+	}).join('');
+	await route.fulfill({ response, body: html.slice(0, open) + padded + html.slice(close) });
+};
+await page.route(`${base}${path}warrior/`, padVaried);
+await page.evaluate(() => document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/warrior/"]').click());
+await page.waitForURL(`${base}${path}warrior/`);
+await page.waitForFunction(count => document.querySelectorAll('[data-rows] tr').length === count && document.getElementById('hs-arena-card-tiers').classList.contains('is-enhanced'), LARGE, { timeout: 30000 });
+await page.evaluate(() => window.scrollTo(0, 9000));
+await page.waitForTimeout(200);
+await page.evaluate(() => document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/mage/"]').click());
+await page.waitForURL(`${base}${path}mage/`);
+await page.waitForFunction(() => document.querySelector('h1').textContent.includes('Мага') && document.getElementById('hs-arena-card-tiers').classList.contains('is-enhanced'));
+await page.waitForTimeout(300);
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+await page.evaluate(() => {
+	// From the first frame of the class back in view: the row in the middle of the view and where it is, every frame,
+	// as painted: read after the frame's layout and the helper's own correction (a resize observer made after the
+	// helper's runs after it, before the paint).
+	window.__still = { row: null, top: 0, moved: [], frames: 0 };
+	const read = () => {
+		const seen = window.__still;
+		if (document.querySelector('h1').textContent.includes('Воина')) {
+			if (!seen.row) {
+				const row = document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('tr');
+				if (row && !row.classList.contains('hs-swap-spacer')) {
+					seen.row = row;
+					seen.top = row.getBoundingClientRect().top;
+				}
+			} else {
+				seen.frames += 1;
+				const top = seen.row.getBoundingClientRect().top;
+				if (Math.abs(top - seen.top) > 2) {
+					seen.moved.push({ frame: seen.frames, by: Math.round(top - seen.top), y: Math.round(scrollY) });
+				}
+			}
+		}
+	};
+	const look = () => {
+		const once = new ResizeObserver(() => {
+			once.disconnect();
+			read();
+		});
+		once.observe(document.body);
+		if (!window.__stillStop) {
+			requestAnimationFrame(look);
+		}
+	};
+	window.__stillStop = false;
+	requestAnimationFrame(look);
+});
+const variedEnds = await page.evaluate(() => performance.getEntriesByName('hs-soft-nav:end').length);
+await page.goBack();
+await page.waitForURL(`${base}${path}warrior/`);
+await page.waitForFunction(count => performance.getEntriesByName('hs-soft-nav:end').length > count && !document.querySelector('.hs-swap-spacer'), variedEnds, { timeout: 30000 });
+await page.waitForTimeout(200);
+const still = await page.evaluate(() => {
+	window.__stillStop = true;
+	const seen = window.__still;
+	return { found: Boolean(seen.row), connected: Boolean(seen.row?.isConnected), frames: seen.frames, moved: seen.moved.slice(0, 5), rows: document.querySelectorAll('[data-rows] tr').length };
+});
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+check(still.found && still.connected && still.frames > 3 && !still.moved.length && still.rows === LARGE, `Rows of varied height: the row in view stays still while the rows above it come in (${JSON.stringify(still)})`);
+await page.unroute(`${base}${path}warrior/`, padVaried);
+await page.goto(`${base}${path}mage/`);
+await enhanced();
+
 // ---------- Filters ----------
 await page.locator('select[name="rarity"]').selectOption('epic');
 await page.waitForFunction(() => new URL(location.href).searchParams.get('rarity') === 'epic');
