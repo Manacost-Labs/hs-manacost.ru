@@ -182,6 +182,7 @@ final class Manacost_Koloda_API {
 			'#^/datasets/(?:hsreplay_(?:arena_legendaries|battlegrounds_comps)|firestone_bg_composition_strategies|hsguru_matchups_(?:legend|wild_legend))$#D',
 			// Card statistics of the card library, one dataset per format and rank group.
 			'#^/datasets/hsreplay_cards_(?:wild_)?(?:legend|diamond)_7d$#D',
+			'#^/datasets/hsguru_matchups_(?:legend|wild_legend|diamond_4to1)$#D',
 			// Compact view of the Arena card statistics (card tier list); only this one view.
 			'#^/demo/view/hsreplay_arena_cards_advanced$#D',
 			'#^/api/(?:db/(?:decks|archetypes(?:/[0-9]+(?:/(?:mulligan|matchups|decks|history))?)?|cards/trends|bg/minions(?:/[0-9]+(?:/history)?)?)|bg/(?:trinkets|heroes(?:/(?:duos|[0-9]+(?:/(?:tavern-up|hero-power|best-composition))?))?)|hsreplay/archetypes|patches(?:/[0-9][A-Za-z0-9_.-]*)?)$#D',
@@ -202,6 +203,9 @@ final class Manacost_Koloda_API {
 	 * @return bool
 	 */
 	private static function valid_query( array $query, string $path = '' ): bool {
+		if ( str_starts_with( $path, '/datasets/hsguru_matchups_' ) ) {
+			return array() === $query;
+		}
 		if ( str_starts_with( $path, '/v1/hsreplay/assemble' ) ) {
 			return self::assemble_query( $path, $query );
 		}

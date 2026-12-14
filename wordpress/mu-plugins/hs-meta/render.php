@@ -1,0 +1,134 @@
+<?php
+/**
+ * Meta lists inside the standard category masthead and Newspaper grid.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Server-rendered controls and statistics.
+ *
+ * @phpstan-import-type View from HS_Meta_Data
+ */
+final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
+
+	/**
+	 * Wrap all format-dependent content in one swap region.
+	 *
+	 * @param array<string,mixed> $view Selected snapshot.
+	 * @phpstan-param View $view
+	 */
+	public static function page( array $view ): string {
+		$format = $view['format'];
+		$title  = 'wild' === $format ? 'Мета Вольного формата' : 'Мета Hearthstone';
+		$desc   = HS_Archetypes_Data::FORMATS[ $format ][1] . ' · ' . HS_Archetypes_Data::RANKS[ $view['filters']['rank'] ][1];
+		if ( $view['rows'] ) {
+			$desc .= ' · ' . wp_date( 'd.m.Y', $view['fetched'] );
+		}
+		$html  = self::masthead( $title, HS_Meta_Seo::trail( $format ), self::list_art( $format ), '', $desc, array() );
+		$html .= '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
+			. '<main id="hs-meta">' . self::controls( $format, $view['filters'] ) . self::table( $view ) . '</main></div></div></div></div>';
+		return class_exists( 'HS_Soft_Nav' ) ? HS_Soft_Nav::region( 'meta', $html ) : $html;
+	}
+
+	/**
+	 * Build links that retain the other active filters.
+	 *
+	 * @param string               $format Format.
+	 * @param array<string,string> $filters Active filters.
+	 */
+	private static function controls( string $format, array $filters ): string {
+		$groups = array(
+			'format' => array( 'Формат', array_column( HS_Archetypes_Data::FORMATS, 1, 0 ) ),
+			'rank'   => array( 'Ранг', array_map( static fn( array $rank ): string => $rank[1], HS_Archetypes_Data::RANKS ) ),
+			'period' => array( 'Период', array_map( static fn( array $period ): string => $period[1], HS_Archetypes_Data::PERIODS ) ),
+			'min'    => array( 'Минимум игр', array_combine( HS_Meta_Data::MINIMUMS, array_map( array( self::class, 'number' ), HS_Meta_Data::MINIMUMS ) ) ),
+			'class'  => array( 'Класс', array( '' => 'Все' ) + HS_Archetypes_Data::CLASSES ),
+		);
+		$html   = '<div class="hm-controls">';
+		foreach ( $groups as $key => list( $label, $options ) ) {
+			$html .= '<nav data-hs-swap-nav="' . esc_attr( $key ) . '" aria-label="' . esc_attr( $label ) . '"><strong>' . esc_html( $label ) . '</strong><ul>';
+			foreach ( $options as $value => $name ) {
+				$value  = (string) $value;
+				$active = ( $filters[ $key ] ?? $format ) === $value;
+				$url    = 'format' === $key ? HS_Meta_Page::url( $value, $filters ) : HS_Meta_Page::url( $format, array( $key => $value ) + $filters );
+				$crest  = 'class' === $key && '' !== $value;
+				$html  .= '<li><a href="' . esc_url( $url ) . '"' . ( $active ? ' aria-current="page"' : '' )
+					. ( $crest ? ' aria-label="' . esc_attr( $name ) . '" title="' . esc_attr( $name ) . '"' : '' ) . '>'
+					. ( $crest ? self::crest( $value, 32 ) : esc_html( $name ) ) . '</a></li>';
+			}
+			$html .= '</ul></nav>';
+		}
+		return $html . '</div>';
+	}
+
+	/**
+	 * Sortable column headings and one row per local archetype.
+	 *
+	 * @param array<string,mixed> $view Selected snapshot.
+	 * @phpstan-param View $view
+	 */
+	private static function table( array $view ): string {
+		if ( ! $view['rows'] ) {
+			return '<div class="hm-empty" role="status">Нет данных для этой выборки</div>';
+		}
+		$html = '<table><caption>Статистика архетипов</caption><thead><tr>';
+		foreach ( HS_Meta_Data::COLUMNS as $key => list( , $label ) ) {
+			$filters = $view['filters'];
+			$current = $filters['sort'] === $key;
+			$asc     = $current ? 'desc' === $filters['order'] : 'name' === $key;
+			$url     = HS_Meta_Page::url(
+				$view['format'],
+				array(
+					'sort'  => $key,
+					'order' => $asc ? 'asc' : 'desc',
+				) + $filters
+			);
+			$sort    = $current ? ' aria-sort="' . ( $asc ? 'descending' : 'ascending' ) . '"' : '';
+			$html   .= '<th scope="col"' . $sort . '><a data-hs-soft href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a></th>';
+		}
+		$html .= '</tr></thead><tbody>';
+		foreach ( $view['rows'] as $index => $row ) {
+			$html .= self::row( $view['format'], $row, $index + 1 );
+		}
+		return $html . '</tbody></table>';
+	}
+
+	/**
+	 * Link class artwork and name to the local detail page.
+	 *
+	 * @param string              $format Format.
+	 * @param array<string,mixed> $row    Archetype and rank metrics.
+	 * @param int                 $number Position in the sorted selection.
+	 */
+	private static function row( string $format, array $row, int $number ): string {
+		$class = (string) $row['class'];
+		$art   = '';
+		if ( isset( HS_Archetypes_Data::CLASSES[ $class ] ) ) {
+			$art = '<span class="hm-art"><img src="' . esc_url( self::category_base() . 'art/card-' . $class . '.webp' )
+				. '" width="96" height="48" alt="" decoding="async"' . ( $number > 6 ? ' loading="lazy"' : '' ) . '>'
+				. self::crest( $class, 32 ) . '</span>';
+		}
+		$url = HS_Archetypes_Page::detail_path( $format, (string) $row['slug'] );
+		return '<tr><th scope="row"><a href="' . esc_url( $url ) . '"><span class="hm-place">' . $number . '</span>' . $art
+			. '<span>' . esc_html( $row['name'] ) . '<small>' . esc_html( HS_Archetypes_Data::CLASSES[ $class ] ?? '' ) . '</small></span></a></th>'
+			. self::metric( 'winrate', $row['wr'] ) . self::metric( 'popularity', $row['pop'] )
+			. '<td data-label="Игры">' . esc_html( self::number( $row['games'] ) ) . '</td>'
+			. '<td data-label="Ходы">' . esc_html( self::decimal( $row['turns'] ) ) . '</td>'
+			. '<td data-label="Минуты">' . esc_html( self::decimal( $row['mins'] ) ) . '</td>'
+			. '<td data-label="Звёзд/ч">' . esc_html( self::signed( $row['climb'] ) ) . '</td></tr>';
+	}
+
+	/**
+	 * Draw a percentage on a common zero to one hundred scale.
+	 *
+	 * @param string     $key Column key.
+	 * @param float|null $value Percentage, or no estimate.
+	 */
+	private static function metric( string $key, ?float $value ): string {
+		$bar = null === $value ? '' : '<span aria-hidden="true"><i style="width:' . esc_attr( (string) $value ) . '%"></i></span>';
+		return '<td class="hm-rate" data-label="' . esc_attr( HS_Meta_Data::COLUMNS[ $key ][1] ) . '">' . esc_html( self::pct( $value ) ) . $bar . '</td>';
+	}
+}

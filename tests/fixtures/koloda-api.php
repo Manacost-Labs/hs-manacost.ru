@@ -94,6 +94,14 @@ foreach (['/v1/battlegrounds/matches', '/v1/battlegrounds/matches/ba83a873-08af-
         check(!is_wp_error($probe), 'Match archive routes are readable');
     }
 }
+if ($scenario === 'success') {
+    foreach (['legend', 'wild_legend', 'diamond_4to1'] as $rank) {
+        $path = '/datasets/hsguru_matchups_' . $rank;
+        check(!is_wp_error(Manacost_Koloda_API::get($path)), 'Published matrix');
+        check(is_wp_error(Manacost_Koloda_API::get($path, ['period' => 'past_day'])), 'No invented dataset filters');
+    }
+    check(is_wp_error(Manacost_Koloda_API::get('/datasets/hsguru_matchups_wild_diamond_4to1')), 'Unknown matrix');
+}
 foreach (['/v1/battlegrounds/timewarped', '/v1/battlegrounds/timewarped/slices', '/v1/battlegrounds/heroes/stats', '/v1/battlegrounds/heroes/stats/slices'] as $allowed) {
     if ($scenario === 'success') {
         $probe = Manacost_Koloda_API::get($allowed, ['mmr' => 'TOP_50_PERCENT', 'period' => 'LAST_7_DAYS'], 300);
