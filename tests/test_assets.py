@@ -1,5 +1,5 @@
-import base64
 import hashlib
+import subprocess
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
@@ -19,16 +19,19 @@ class Downloads(HTMLParser):
 class AssetCatalogTest(unittest.TestCase):
     def test_unique_originals(self):
         parser = Downloads()
-        parser.feed((Path(__file__).resolve().parents[1] / "public/assets.html").read_text())
+        root = Path(__file__).resolve().parents[1]
+        html = subprocess.check_output(["php", "tests/fixtures/assets.php"], cwd=root, text=True)
+        self.assertIn("<header>", html)
+        self.assertIn("<footer>", html)
+        parser.feed(html)
         self.assertEqual(len(parser.links), 83)
         names = set()
         hashes = set()
         for name, url in parser.links:
             self.assertRegex(name, r"^[a-z0-9-]+\.(png|webp)$")
-            mime, payload = url.split(",", 1)
+            self.assertEqual(url, "/wp-content/mu-plugins/hs-assets/images/" + name)
             extension = name.split(".")[-1]
-            self.assertEqual(mime, f"data:image/{extension};base64")
-            data = base64.b64decode(payload, validate=True)
+            data = (root / "wordpress/mu-plugins/hs-assets/images" / name).read_bytes()
             if extension == "png":
                 self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
             else:
