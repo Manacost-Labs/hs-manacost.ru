@@ -58,13 +58,18 @@ hs_reader_user_route_head_close();
 $out['head']['other'] = ob_get_clean();
 $out['head']['plain'] = $plugin_head;
 $wp_query->vars = [HS_READER_USER_QUERY_VAR => 12];
+// IndexPilot's HeadDedupe wraps wp_head too, opening after us and closing after our close.
 ob_start();
 hs_reader_user_route_head_open();
+ob_start();
 echo $plugin_head;
-ob_start(); echo 'foreign';
 hs_reader_user_route_head_close();
-$foreign = ob_get_clean();
-$out['head']['foreign'] = [$foreign, ob_get_level()];
+$dedupe = ob_get_clean();
+echo $dedupe;
+$levels_before_flush = ob_get_level();
+echo "</head><body>page</body>";
+ob_end_flush();
+$out['head']['nested'] = [ob_get_clean(), $levels_before_flush];
 while (ob_get_level() > 0) { ob_end_clean(); }
 echo json_encode($out, JSON_UNESCAPED_UNICODE);
 '''
@@ -114,7 +119,7 @@ class ReaderUserRouteTests(unittest.TestCase):
 
     def test_profile_pages_share_their_own_card_instead_of_the_home_page(self):
         result = self.run_fixture([])
-        self.assertEqual(result['hooks']['wp_head'], 9223372036854775807)
+        self.assertEqual(result['hooks']['wp_head'], -9223372036854775808)
         head = result['head']['profile']
         self.assertNotIn('home.jpg', head)
         self.assertNotIn('content="website"', head)
@@ -128,8 +133,13 @@ class ReaderUserRouteTests(unittest.TestCase):
                     '<meta name="twitter:image" content="https://hs-manacost.ru/reader-api/v1/readers/12/card.jpg">'):
             self.assertEqual(head.count(tag), 1, tag)
         self.assertEqual(head.count('property="og:image"'), 1)
-        # A buffer another plugin left open is never consumed as ours.
-        self.assertEqual(result['head']['foreign'][0], 'foreign')
+        # A plugin wrapping wp_head the same way (IndexPilot) closes after us: the
+        # buffer still rewrites itself on flush and keeps the tags inside <head>.
+        nested = result['head']['nested'][0]
+        self.assertNotIn('home.jpg', nested)
+        self.assertEqual(nested.count('<meta property="og:image" content="https://hs-manacost.ru/reader-api/v1/readers/12/card.jpg">'), 1)
+        self.assertLess(nested.index('card.jpg'), nested.index('</head>'))
+        self.assertTrue(nested.endswith('</head><body>page</body>'))
         # Other pages keep whatever the SEO plugin printed.
         self.assertEqual(result['head']['other'], result['head']['plain'])
 

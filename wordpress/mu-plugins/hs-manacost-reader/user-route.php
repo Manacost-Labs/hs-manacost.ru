@@ -36,8 +36,9 @@ function hs_reader_user_route_register(): void {
 	add_filter( 'aioseo_canonical_url', 'hs_reader_user_route_canonical', 20 );
 	// SEO plugins describe a virtual page as the home page in their social tags.
 	// Buffer the whole head on /user/<id>/ and swap those tags for the profile card.
+	// The close is registered when the buffer opens, so at PHP_INT_MAX it runs after
+	// plugins that wrap wp_head the same way (IndexPilot's HeadDedupe).
 	add_action( 'wp_head', 'hs_reader_user_route_head_open', PHP_INT_MIN );
-	add_action( 'wp_head', 'hs_reader_user_route_head_close', PHP_INT_MAX );
 }
 
 /** Request path without the query string. */
@@ -209,27 +210,31 @@ function hs_reader_user_route_canonical( $canonical ) {
 
 /**
  * Start buffering the document head of a profile page.
+ *
+ * The buffer rewrites its content when it is flushed, so the profile tags are
+ * applied even if another plugin leaves a nested buffer open past wp_head.
  */
 function hs_reader_user_route_head_open(): void {
-	if ( hs_reader_user_route_number() > 0 && empty( $GLOBALS['hs_reader_user_route_head_buffer'] ) && ob_start() ) {
-		// Remember our nesting level so the close never consumes another plugin's buffer.
+	$number = hs_reader_user_route_number();
+	if ( $number < 1 || ! empty( $GLOBALS['hs_reader_user_route_head_buffer'] ) ) {
+		return;
+	}
+	if ( ob_start( static fn( string $html ): string => hs_reader_user_route_social_head( $html, $number ) ) ) {
 		$GLOBALS['hs_reader_user_route_head_buffer'] = ob_get_level();
+		add_action( 'wp_head', 'hs_reader_user_route_head_close', PHP_INT_MAX );
 	}
 }
 
 /**
- * Print the buffered head with the profile's own social tags.
+ * Flush the head buffer when it is the innermost one; otherwise PHP flushes it later.
  */
 function hs_reader_user_route_head_close(): void {
 	$level = (int) ( $GLOBALS['hs_reader_user_route_head_buffer'] ?? 0 );
 
 	$GLOBALS['hs_reader_user_route_head_buffer'] = 0;
-	if ( $level < 1 || ob_get_level() !== $level ) {
-		return;
+	if ( $level > 0 && ob_get_level() === $level ) {
+		ob_end_flush();
 	}
-	$head = ob_get_clean();
-	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Head markup printed by WordPress and plugins; the added tags are escaped below.
-	echo hs_reader_user_route_social_head( is_string( $head ) ? $head : '', hs_reader_user_route_number() );
 }
 
 /**
@@ -242,9 +247,9 @@ function hs_reader_user_route_social_head( string $head, int $number ): string {
 	if ( $number < 1 ) {
 		return $head;
 	}
-	$head  = (string) preg_replace( '~<meta\b[^>]*?\s(?:property|name)\s*=\s*(["\'])(?:og:(?:type|title|description|image[a-z:_]*)|twitter:(?:card|title|description|image[a-z:_]*))\1[^>]*>\s*~i', '', $head );
-	$title = 'Профиль читателя ID ' . $number;
-	$tags  = array(
+	$head   = (string) preg_replace( '~<meta\b[^>]*?\s(?:property|name)\s*=\s*(["\'])(?:og:(?:type|title|description|image[a-z:_]*)|twitter:(?:card|title|description|image[a-z:_]*))\1[^>]*>\s*~i', '', $head );
+	$title  = 'Профиль читателя ID ' . $number;
+	$tags   = array(
 		array( 'property', 'og:type', 'profile' ),
 		array( 'property', 'og:title', $title ),
 		array( 'property', 'og:description', hs_reader_user_route_seo_description( '' ) ),
@@ -258,10 +263,13 @@ function hs_reader_user_route_social_head( string $head, int $number ): string {
 		array( 'name', 'twitter:description', hs_reader_user_route_seo_description( '' ) ),
 		array( 'name', 'twitter:image', home_url( '/reader-api/v1/readers/' . $number . '/card.jpg' ) ),
 	);
+	$markup = '';
 	foreach ( $tags as list( $attribute, $key, $value ) ) {
-		$head .= '<meta ' . $attribute . '="' . esc_attr( $key ) . '" content="' . esc_attr( $value ) . '">' . "\n";
+		$markup .= '<meta ' . $attribute . '="' . esc_attr( $key ) . '" content="' . esc_attr( $value ) . '">' . "\n";
 	}
-	return $head;
+	// A buffer flushed late may hold the rest of the page: keep the tags in the head.
+	$end = stripos( $head, '</head>' );
+	return false === $end ? $head . $markup : substr( $head, 0, $end ) . $markup . substr( $head, $end );
 }
 
 /**
