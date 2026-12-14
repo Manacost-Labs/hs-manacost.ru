@@ -262,4 +262,26 @@ check($hard_target['settings']['home_description'] === HS_Seo_Holes_Hardening_20
 $hard_rb = HS_Seo_Holes_Hardening_20261214::rollback_target($hard_target, ['before' => $hard_before, 'applied' => $hard_target]);
 check($hard_rb['target'] === $hard_before && $hard_rb['skipped'] === [], 'Hardening rollback cleanly restores all fields');
 
+// 8. Deep SEO cleanup: /expansions/ in sections sitemap, historical 2015 subpages preserved, term_link canonicalization.
+check(in_array('https://hs-manacost.ru/expansions/', HS_Manacost_SEO_Sections_Sitemap::section_urls(), true), 'Sections sitemap includes /expansions/');
+check(HS_Manacost_SEO_Decks_Routes::legacy_redirect_target('/top-kolody/top-kolody-maga/22-sezon/') === '', 'Historical 2015 subpage remains HTTP 200 (excluded via noindex, not redirected)');
+check(HS_Manacost_SEO_Decks_Routes::filter_term_link('https://hs-manacost.ru/deck_class/voin/', new WP_Term(1, 'voin', 'Воин', 'deck_class'), 'deck_class') === 'https://hs-manacost.ru/hearthstone-top-decks/voin/', 'deck_class term_link resolves to /hearthstone-top-decks/voin/');
+check(HS_Manacost_SEO_Decks_Routes::filter_term_link('https://hs-manacost.ru/deck_mode/standart/', new WP_Term(2, 'standart', 'Стандарт', 'deck_mode'), 'deck_mode') === 'https://hs-manacost.ru/hearthstone-top-decks/', 'deck_mode standart term_link resolves to /hearthstone-top-decks/');
+check(HS_Manacost_SEO_Decks_Routes::filter_term_link('https://hs-manacost.ru/deck_mode/volnyj/', new WP_Term(3, 'volnyj', 'Вольный', 'deck_mode'), 'deck_mode') === 'https://hs-manacost.ru/hearthstone-top-decks/?hs_mode=volnyj', 'deck_mode volnyj term_link resolves to ?hs_mode=volnyj');
+
+require $root . '/ops/seo/seo-deep-cleanup-20261214.php';
+check(HS_Seo_Deep_Cleanup_20261214::is_legacy_redirected_page_path('/top-kolody/top-kolody-maga/22-sezon/') === true, 'Detects legacy /top-kolody/* page');
+check(HS_Seo_Deep_Cleanup_20261214::is_legacy_redirected_page_path('/hearthstone-top-decks/') === false, 'Ignores canonical /hearthstone-top-decks/');
+$deep_before = [
+    'front_page'   => 168224,
+    'noindex'      => ['28514' => ''],
+    'menu_urls'    => ['511' => 'http://hs-manacost.ru/top-kolody-hearthstone', '294766' => HS_Seo_Deep_Cleanup_20261214::BROKEN_ROZYGRYSH_URL],
+    'nav_294872'   => '{"url":"' . HS_Seo_Deep_Cleanup_20261214::BROKEN_ROZYGRYSH_URL . '"}',
+    'redirect_127' => ['id' => 127, 'source' => '/23447-2/', 'target' => 'https://hs-manacost.ru/blu-post/', 'code' => 301, 'enabled' => 1],
+];
+$deep_target = HS_Seo_Deep_Cleanup_20261214::target($deep_before);
+check($deep_target['noindex']['28514'] === '1' && $deep_target['menu_urls']['511'] === HS_Seo_Deep_Cleanup_20261214::CANONICAL_DECKS_URL && $deep_target['menu_urls']['294766'] === HS_Seo_Deep_Cleanup_20261214::FIXED_ROZYGRYSH_URL && $deep_target['redirect_127']['code'] === 410 && $deep_target['redirect_127']['target'] === '', 'Deep cleanup target sets noindex, fixes menu URLs, collapses chain #127 to 410');
+$deep_rb = HS_Seo_Deep_Cleanup_20261214::rollback_target($deep_target, ['before' => $deep_before, 'applied' => $deep_target]);
+check($deep_rb['target'] === $deep_before && $deep_rb['skipped'] === [], 'Deep cleanup rollback restores all fields cleanly');
+
 echo "PASS\n";

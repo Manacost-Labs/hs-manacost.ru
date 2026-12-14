@@ -102,6 +102,7 @@ final class HS_Manacost_SEO_Decks_Routes {
 		add_filter( 'aioseo_canonical_url', array( self::class, 'filter_wp_canonical' ), 20 );
 		add_filter( 'wp_robots', array( self::class, 'filter_wp_robots' ), 1000 );
 		add_filter( 'rocket_cache_query_strings', array( self::class, 'filter_rocket_query_strings' ) );
+		add_filter( 'term_link', array( self::class, 'filter_term_link' ), 20, 3 );
 
 		add_filter( 'hs_decks_feed_built_url', array( self::class, 'filter_decks_feed_url' ), 10, 3 );
 		add_filter( 'hs_decks_route_class', array( self::class, 'filter_decks_route_class' ) );
@@ -234,16 +235,8 @@ final class HS_Manacost_SEO_Decks_Routes {
 
 		$parts = '' === $trimmed ? array() : explode( '/', $trimmed );
 
-		if ( isset( $parts[0] ) && 'rejting-top-kolod' === $parts[0] && count( $parts ) <= 2 ) {
-			if ( ! isset( $parts[1] ) || 'vse' === $parts[1] || 1 === preg_match( '/^page$|^\d+$/', $parts[1] ) ) {
-				return '/hearthstone-top-decks/';
-			}
-			foreach ( self::CLASSES as $slug => $row ) {
-				if ( '' !== $row[4] && $row[4] === $parts[1] ) {
-					return '/hearthstone-top-decks/' . $slug . '/';
-				}
-			}
-			return '';
+		if ( 'rejting-top-kolod' === ( $parts[0] ?? '' ) && count( $parts ) <= 2 ) {
+			return self::legacy_rating_redirect( $parts );
 		}
 
 		if ( 'deck_class' === ( $parts[0] ?? '' ) && isset( $parts[1], self::CLASSES[ $parts[1] ] )
@@ -263,6 +256,54 @@ final class HS_Manacost_SEO_Decks_Routes {
 			}
 		}
 
+		return '';
+	}
+
+	/**
+	 * Resolves canonical term links for deck_class and deck_mode taxonomies so breadcrumbs,
+	 * IndexPilot MentionIndex, and templates emit direct canonical URLs without 301 hops.
+	 *
+	 * @param mixed  $url      Default term link.
+	 * @param mixed  $term     WP_Term object.
+	 * @param string $taxonomy Taxonomy name.
+	 * @return mixed
+	 */
+	public static function filter_term_link( $url, $term, string $taxonomy ) {
+		if ( ! $term instanceof WP_Term ) {
+			return $url;
+		}
+		if ( 'deck_class' === $taxonomy && isset( self::CLASSES[ $term->slug ] ) ) {
+			return home_url( '/hearthstone-top-decks/' . $term->slug . '/' );
+		}
+		if ( 'deck_mode' === $taxonomy ) {
+			$mode_map = array(
+				'standart'      => '/hearthstone-top-decks/',
+				'volnyj'        => '/hearthstone-top-decks/?hs_mode=volnyj',
+				'tavern'        => '/hearthstone-top-decks/?hs_mode=tavern',
+				'klassicheskij' => '/hearthstone-top-decks/',
+			);
+			if ( isset( $mode_map[ $term->slug ] ) ) {
+				return home_url( $mode_map[ $term->slug ] );
+			}
+		}
+		return $url;
+	}
+
+	/**
+	 * Redirects legacy /rejting-top-kolod/* (including class subpages such as /sezon-21/).
+	 *
+	 * @param array<int, string> $parts Lowercased path segments.
+	 * @return string
+	 */
+	private static function legacy_rating_redirect( array $parts ): string {
+		if ( ! isset( $parts[1] ) || 'vse' === $parts[1] || 1 === preg_match( '/^page$|^\d+$/', $parts[1] ) ) {
+			return '/hearthstone-top-decks/';
+		}
+		foreach ( self::CLASSES as $slug => $row ) {
+			if ( '' !== $row[4] && $row[4] === $parts[1] ) {
+				return '/hearthstone-top-decks/' . $slug . '/';
+			}
+		}
 		return '';
 	}
 
