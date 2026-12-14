@@ -141,7 +141,6 @@ class RsyaInlineBannerTest(unittest.TestCase):
         $phase = 'content';
         $manual_banner = call_user_func($shortcodes['manacost_rsya'], ['format' => 'banner']);
         $manual_feed = call_user_func($shortcodes['manacost_rsya'], ['format' => 'feed']);
-        $profile_banner = Manacost_Rsya_Inline_Banner::render_public_profile_banner();
 
         $sidebar_params = apply_test_filter('dynamic_sidebar_params', [[
             'id' => 'td-default',
@@ -167,7 +166,6 @@ class RsyaInlineBannerTest(unittest.TestCase):
             'inline_scripts' => $inline_scripts,
             'manual_banner' => $manual_banner,
             'manual_feed' => $manual_feed,
-            'profile_banner' => $profile_banner,
             'sidebar_params' => $sidebar_params,
             'sidebar_params_second' => $sidebar_params_second,
             'sidebar_footer' => $sidebar_footer,
@@ -252,18 +250,14 @@ class RsyaInlineBannerTest(unittest.TestCase):
         self.assertNotIn("yandex_rtb", result["content"])
         self.assertEqual(result["footer"], "")
 
-    def test_public_profile_has_one_viewer_gated_banner_but_private_pages_do_not(self) -> None:
-        public = self.render_result(
-            published_at="2026-10-01 00:00:00",
-            public_profile=True,
-        )
-        private = self.render_result(published_at="2026-10-01 00:00:00")
+    def test_reader_profiles_carry_no_advertising(self) -> None:
+        # Owner decision 2026-12-14: reader profiles stay ad-free.
+        public = self.render_result(singular=False, public_profile=True)
 
-        self.assertIn("R-A-16113237-13", public["profile_banner"])
-        self.assertIn('data-manacost-rsya-slot="public-profile"', public["profile_banner"])
-        self.assertIn("manacost-rsya-gate", public["scripts"])
-        self.assertEqual(private["profile_banner"], "")
-        self.assertIn("render_public_profile_banner", PUBLIC_PROFILE.read_text(encoding="utf-8"))
+        self.assertNotIn("R-A-16113237", public["head"] + public["footer"])
+        self.assertNotIn("manacost-rsya-gate", public["scripts"])
+        self.assertNotIn("Rsya", PUBLIC_PROFILE.read_text(encoding="utf-8"))
+        self.assertNotIn("public-profile", PLUGIN.read_text(encoding="utf-8"))
 
     def test_article_sidebar_inserts_one_compact_viewer_gated_unit_before_latest_posts(self) -> None:
         result = self.render_result(sidebar_ad=True)

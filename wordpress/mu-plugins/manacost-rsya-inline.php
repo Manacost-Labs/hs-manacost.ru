@@ -24,7 +24,6 @@ final class Manacost_Rsya_Inline_Banner {
 	private const FOOTER_BLOCK_ID            = 'R-A-16113237-5';
 	private const FLOOR_BLOCK_ID             = 'R-A-16113237-7';
 	private const EDITOR_BANNER_BLOCK_ID     = 'R-A-16113237-12';
-	private const PUBLIC_PROFILE_BLOCK_ID    = 'R-A-16113237-13';
 	private const SIDEBAR_BLOCK_ID           = 'R-A-16113237-13';
 	private const GATE_HANDLE                = 'manacost-rsya-gate';
 	private const TEXT_PARAGRAPH_POSITION    = 3;
@@ -426,20 +425,6 @@ final class Manacost_Rsya_Inline_Banner {
 	}
 
 	/**
-	 * Renders one non-sticky unit below an anonymous public Reader profile.
-	 * The shared ad gate evaluates the viewing visitor, never the profile owner.
-	 *
-	 * @return string
-	 */
-	public static function render_public_profile_banner(): string {
-		if ( ! self::should_render_public_profile() ) {
-			return '';
-		}
-
-		return self::render_unit( 'public-profile', self::PUBLIC_PROFILE_BLOCK_ID, 'banner', '-public-profile' );
-	}
-
-	/**
 	 * Adds an accessible Classic Editor menu for explicit new-content placements.
 	 *
 	 * @param array<string, string> $plugins TinyMCE plugins.
@@ -484,7 +469,6 @@ final class Manacost_Rsya_Inline_Banner {
 	 */
 	private static function should_render_gate(): bool {
 		return self::should_render_legacy_article()
-			|| self::should_render_public_profile()
 			|| self::should_render_sidebar_ads()
 			|| self::document_has_shortcode();
 	}
@@ -574,17 +558,6 @@ final class Manacost_Rsya_Inline_Banner {
 		$post = get_queried_object();
 
 		return $post instanceof WP_Post && has_shortcode( $post->post_content, self::SHORTCODE );
-	}
-
-	/**
-	 * Whether the current account page is a public Reader profile, not a workspace.
-	 *
-	 * @return bool
-	 */
-	private static function should_render_public_profile(): bool {
-		return self::should_render_public_document()
-			&& function_exists( 'hs_reader_public_profile_request' )
-			&& hs_reader_public_profile_request();
 	}
 }
 

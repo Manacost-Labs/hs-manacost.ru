@@ -1,12 +1,13 @@
 import { ReaderCommentError } from './comments-store.js';
 import { verifiedReader } from './profile-http.js';
 import { requireSameSession } from './community-session.js';
+import { createProfileCards, ProfileCardBusyError } from './profile-card.js';
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
 const UUID_VALUE = new RegExp(`^${UUID}$`, 'i');
 const DECORATION_TIMEOUT_MS = 350;
 const publicRoute = new RegExp(`^/reader-api/v1/readers/(${UUID})(/avatar)?$`, 'i');
-const numberRoute = /^\/reader-api\/v1\/readers\/([1-9][0-9]{0,9})(\/avatar)?$/;
+const numberRoute = /^\/reader-api\/v1\/readers\/([1-9][0-9]{0,9})(\/avatar|\/card\.jpg)?$/;
 const publicNumber = value => Number.isSafeInteger(value) && value > 0 ? value : null;
 /** Short public address; legacy UUID links still resolve for profiles without a number. */
 const profileUrl = author => publicNumber(author.number) ? `/user/${author.number}/` : `/account/?reader=${author.id}`;
@@ -55,7 +56,8 @@ function commentDTO(item, paid = false, administrator = false) {
     author: authorDTO(item.author, paid, item.status === 'pending', false, administrator) };
 }
 
-export function createCommentRoutes({ community, store, profiles, identity, validWrite, json, securityHeaders }) {
+export function createCommentRoutes({ community, store, profiles, identity, validWrite, json, securityHeaders, profileCards = createProfileCards({ db: profiles?.db }) }) {
+  const cards = profileCards;
   if (!community) return async () => null;
   const { comments, editorial, entitlements, permissions } = community;
 
@@ -123,10 +125,26 @@ export function createCommentRoutes({ community, store, profiles, identity, vali
   async function numberedProfile(request, url, match, signal) {
     if (request.method !== 'GET') return null;
     if ([...url.searchParams.keys()].some(key => key !== 'v') || url.searchParams.getAll('v').length > 1) fail(400, 'invalid_input');
-    const number = Number(match[1]); const avatar = Boolean(match[2]);
+    const number = Number(match[1]); const avatar = match[2] === '/avatar'; const card = match[2] === '/card.jpg';
     const visible = () => { const row = profiles.publicByNumber(number); return row && !comments.bans.isBlocked(row.subject) ? row : null; };
     const row = visible();
     if (!row) fail(404, 'not_found');
+    if (card) {
+      if (url.search) fail(400, 'invalid_input');
+      let image;
+      try {
+        image = await cards.get({ number, name: row.display_name, favoriteClass: row.favorite_class, avatarVersion: row.avatar_version,
+          avatar: row.avatar_version ? profiles.publicAvatar(number, row.avatar_version) : null, comments: comments.publishedCount(row.id) });
+      } catch (error) {
+        if (error instanceof ProfileCardBusyError) return new Response(null, { status: 503, headers: { ...securityHeaders, 'Retry-After': '5' } });
+        throw error;
+      }
+      // A ban issued while the card waited for its render still wins.
+      if (!visible()) fail(404, 'not_found');
+      // Public, cookie-free image: link previews may cache it briefly.
+      const { Pragma: _pragma, ...headers } = securityHeaders;
+      return new Response(image, { headers: { ...headers, 'Cache-Control': 'public, max-age=600', 'Content-Type': 'image/jpeg' } });
+    }
     if (avatar) {
       const bytes = profiles.publicAvatar(number, url.searchParams.get('v'));
       return bytes ? new Response(bytes, { headers: { ...securityHeaders, 'Content-Type': 'image/webp' } }) : json(404, { error: 'not_found' });

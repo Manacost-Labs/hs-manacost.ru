@@ -115,7 +115,7 @@
       if (number) {
         document.title = `${profile.name} — профиль читателя`;
         const numberNode = $('[data-public-profile-number]'), comments = $('[data-public-profile-comments]');
-        if (numberNode) numberNode.textContent = `· №${number}`;
+        if (numberNode) numberNode.textContent = `· ID ${number}`;
         if (comments && Number.isSafeInteger(profile.comments) && profile.comments >= 0) {
           comments.textContent = String(profile.comments);
           if (countLabel) countLabel.textContent = plural(profile.comments, ['комментарий', 'комментария', 'комментариев']);

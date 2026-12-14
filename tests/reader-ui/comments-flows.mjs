@@ -537,7 +537,7 @@ try {
   numberedProfile = { ...author({ name: 'Алиса', bio: 'Играю арену', favoriteClass: 'mage', paidSubscriber: false }), number: 12, profileUrl: '/user/12/',
     avatarVersion: 'B'.repeat(32), avatarUrl: `/reader-api/v1/readers/12/avatar?v=${'B'.repeat(32)}`, comments: 7 };
   await page.goto(`${origin}/user/12/`); await page.getByRole('heading', { name: /Алиса/ }).waitFor();
-  assert.equal(await page.locator('[data-public-profile-number]').textContent(), '· №12');
+  assert.equal(await page.locator('[data-public-profile-number]').textContent(), '· ID 12');
   assert.equal(await page.locator('[data-public-profile-comments]').textContent(), '7');
   assert.equal(await page.locator('[data-public-profile-avatar]').getAttribute('src'), numberedProfile.avatarUrl);
   assert.equal(await page.title(), 'Алиса — профиль читателя');
