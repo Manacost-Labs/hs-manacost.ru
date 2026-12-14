@@ -724,7 +724,7 @@
 
 	// The search text survives a swap of the list view; rows that do not match are only marked.
 	var searchField = root.querySelector('[data-hs-arch-search]');
-	var query = searchField ? String(searchField.value || '').trim().toLowerCase() : '';
+	var query = searchField ? String(searchField.value || '').trim().toLowerCase().slice(0, 60) : '';
 	var searching = 0;
 
 	function applySearch() {
@@ -733,28 +733,37 @@
 		var href = setParam(window.location.href, 'q', query);
 		if (href !== window.location.pathname + window.location.search) {
 			// The address and the filter links keep the search, so it can be shared and survives a filter.
+			// The server only marks rows, so a wider search later still finds every row in place.
 			window.history.replaceState(window.history.state, '', href + window.location.hash);
+			shown = window.location.href;
 			retarget('q', query);
 		}
 		var table = root.querySelector('.hs-arch-view table[data-hs-arch-sortable]');
 		if (!table || !table.tBodies[0]) {
 			return;
 		}
+		var found = 0;
 		toArray(table.tBodies[0].rows).forEach(function (row) {
 			var text = row.getAttribute('data-search') || '';
-			row.classList.toggle('is-unmatched', query !== '' && text.indexOf(query) === -1);
+			var miss = query !== '' && text.indexOf(query) === -1;
+			row.classList.toggle('is-unmatched', miss);
+			found += miss || row.hidden ? 0 : 1;
 		});
 		renumber(table.tBodies[0]);
+		var none = root.querySelector('.hs-arch-view [data-hs-arch-nomatch]');
+		if (none) {
+			none.hidden = found > 0;
+		}
 	}
 
+	// After a swap (also back and forward) the address is the source of the search text.
 	function syncSearch() {
 		var field = root.querySelector('[data-hs-arch-search]');
-		if (field && field.value !== query && document.activeElement !== field) {
+		query = (new URL(window.location.href).searchParams.get('q') || '').trim().toLowerCase().slice(0, 60);
+		if (field && field.value.trim().toLowerCase() !== query) {
 			field.value = query;
 		}
-		if (query !== '') {
-			applySearch();
-		}
+		applySearch();
 	}
 
 	function reorder(button) {
@@ -797,111 +806,52 @@
 		button.textContent = open ? 'Свернуть' : button.getAttribute('data-hs-arch-label');
 	}
 
+	// The deck blocks use the deck feed's two views and its remembered choice.
+	var VIEW_KEY = 'hs-decks-view';
+
 	function deckView(button) {
-		var section = button.closest('section');
-		var box = section ? section.querySelector('.hs-arch-builds') : null;
-		if (!box) {
-			return;
-		}
 		var list = button.getAttribute('data-hs-arch-view') === 'list';
-		box.classList.toggle('hs-view-list', list);
-		toArray(button.parentNode.querySelectorAll('[data-hs-arch-view]')).forEach(function (other) {
-			other.setAttribute('aria-pressed', other === button ? 'true' : 'false');
+		toArray(root.querySelectorAll('.hs-decks-container-server[data-hs-decks-embed]')).forEach(function (box) {
+			box.classList.toggle('hs-view-list', list);
+			if (animated() && box.animate) {
+				box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+			}
 		});
-		if (animated() && box.animate) {
-			box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+		markViews(list);
+		try {
+			window.localStorage.setItem(VIEW_KEY, list ? 'list' : 'cards');
+		} catch (error) {
+			// Without storage the choice lasts until the next load.
 		}
 	}
 
-	// The deck feed's image dialog (#image-modal) shows the full card; built here when the page has none.
-	var zoomFrom = null;
-
-	function modal() {
-		var found = document.getElementById('image-modal');
-		if (found) {
-			return found;
-		}
-		found = document.createElement('div');
-		found.id = 'image-modal';
-		found.className = 'hs-modal';
-		found.setAttribute('role', 'dialog');
-		found.setAttribute('aria-modal', 'true');
-		found.setAttribute('aria-hidden', 'true');
-		found.setAttribute('aria-label', 'Карта');
-		var close = document.createElement('button');
-		close.type = 'button';
-		close.className = 'hs-modal-close';
-		close.setAttribute('aria-label', 'Закрыть');
-		close.textContent = '×';
-		var image = document.createElement('img');
-		image.id = 'modal-image';
-		image.className = 'hs-modal-content';
-		image.alt = '';
-		found.appendChild(close);
-		found.appendChild(image);
-		document.body.appendChild(found);
-		return found;
+	function markViews(list) {
+		toArray(root.querySelectorAll('[data-hs-arch-view]')).forEach(function (other) {
+			other.setAttribute('aria-pressed', (other.getAttribute('data-hs-arch-view') === 'list') === list ? 'true' : 'false');
+		});
 	}
 
-	function unzoom() {
-		var found = document.getElementById('image-modal');
-		if (!found || found.getAttribute('aria-hidden') === 'true') {
-			return;
-		}
-		found.setAttribute('aria-hidden', 'true');
-		found.style.display = 'none';
-		document.body.classList.remove('hs-modal-open');
-		if (zoomFrom && document.documentElement.contains(zoomFrom)) {
-			zoomFrom.focus({ preventScroll: true });
-		}
-		zoomFrom = null;
-	}
-
-	function zoom(src, alt, trigger) {
-		var found = modal();
-		var image = found.querySelector('.hs-modal-content');
-		if (!image || !src) {
-			return;
-		}
-		zoomFrom = trigger;
-		image.src = src;
-		image.alt = alt || '';
-		found.setAttribute('aria-hidden', 'false');
-		found.style.display = 'block';
-		document.body.classList.add('hs-modal-open');
-		var close = found.querySelector('.hs-modal-close');
-		if (close) {
-			close.focus({ preventScroll: true });
+	// Card tile art comes from the card CDN: where it does not load the tile keeps its colour, never a broken
+	// image. The image stays in the link: the site lightbox opens links by their image.
+	function dropArt(img) {
+		if (img && img.classList && img.classList.contains('hs-alg-tile__art')) {
+			img.style.visibility = 'hidden';
 		}
 	}
 
-	function zoomTarget(target) {
-		var card = target.closest ? target.closest('[data-hs-arch-zoom], .deck-list-card-face[data-image-raw]') : null;
-		if (!card || !root.contains(card)) {
-			return null;
-		}
-		var src = card.getAttribute('data-hs-arch-zoom') || String(card.getAttribute('data-image-raw') || '').replace('/256x/', '/512x/');
-		var img = card.tagName === 'IMG' ? card : card.querySelector('img');
-		return { node: card, src: src, alt: img ? img.getAttribute('alt') : '' };
-	}
-
-	document.addEventListener('click', function (event) {
-		var found = document.getElementById('image-modal');
-		if (found && found.getAttribute('aria-hidden') === 'false' && (event.target === found || event.target.closest('.hs-modal-close'))) {
-			unzoom();
+	document.addEventListener('error', function (event) {
+		dropArt(event.target);
+	}, true);
+	toArray(root.querySelectorAll('img.hs-alg-tile__art')).forEach(function (img) {
+		if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) {
+			dropArt(img);
 		}
 	});
-	document.addEventListener('keydown', function (event) {
-		if (event.key === 'Escape') {
-			unzoom();
-		}
-	});
-	root.addEventListener('keydown', function (event) {
-		if ((event.key === 'Enter' || event.key === ' ') && event.target.hasAttribute && event.target.hasAttribute('data-hs-arch-zoom')) {
-			event.preventDefault();
-			zoom(event.target.getAttribute('data-hs-arch-zoom'), event.target.getAttribute('alt'), event.target);
-		}
-	});
+	var firstBox = root.querySelector('.hs-decks-container-server[data-hs-decks-embed]');
+	if (firstBox) {
+		markViews(firstBox.classList.contains('hs-view-list'));
+	}
+
 	root.addEventListener('input', function (event) {
 		if (event.target.hasAttribute && event.target.hasAttribute('data-hs-arch-search')) {
 			query = String(event.target.value || '').trim().toLowerCase().slice(0, 60);
@@ -929,12 +879,6 @@
 	// --- Events ----------------------------------------------------------------------------------------------
 
 	root.addEventListener('click', function (event) {
-		var zoomed = zoomTarget(event.target);
-		if (zoomed) {
-			event.preventDefault();
-			zoom(zoomed.src, zoomed.alt, zoomed.node);
-			return;
-		}
 		var tool = event.target.closest('[data-hs-arch-order], [data-hs-arch-unfold], [data-hs-arch-view]');
 		if (tool && root.contains(tool)) {
 			if (tool.hasAttribute('data-hs-arch-order')) {

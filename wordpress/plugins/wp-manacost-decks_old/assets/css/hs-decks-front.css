@@ -450,6 +450,11 @@ body.hs-modal-open { overflow: hidden; }
     border-radius: 0;
     box-shadow: none;
 }
+/* A deck without a rendered image (embedded builds) lists its cards in the image's place. */
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-image--cards {
+    padding: 12px var(--mc-card-pad);
+    background: transparent;
+}
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-image img {
     display: block;
     width: 100%;
@@ -885,6 +890,21 @@ body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.dec
     height: auto;
     max-width: none;
     margin: 0;
+}
+/* The archetype's own art on the site's archetype page link. */
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-archetype-link-art {
+    display: block;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    max-width: none;
+    margin: 0;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #202426;
+}
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-archetype-link--site:hover .deck-archetype-link-arrow {
+    transform: translateX(2px);
 }
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-archetype-link-text {
     display: grid;

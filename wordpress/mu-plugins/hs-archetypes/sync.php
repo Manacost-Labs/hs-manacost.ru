@@ -108,11 +108,7 @@ final class HS_Archetypes_Sync {
 			// Every attempted detail records its time, imported or not.
 			$changed = $changed || ( $snapshot['details'] ?? array() ) !== $before;
 			$left    = self::import_cards( $snapshot, $stats, $started );
-			// Matchups and art: a step of their own after the core data, on their own clock.
-			$assets            = HS_Archetypes_Assets::sync( $snapshot, time() + self::ASSET_BUDGET );
-			$stats['art']      = $assets['downloaded'];
-			$stats['art_left'] = $assets['left'];
-			if ( $stats['cards'] > 0 || $assets['changed'] ) {
+			if ( $stats['cards'] > 0 ) {
 				$purge = array_merge( $purge, self::all_paths( $snapshot ) );
 			}
 			if ( $changed ) {
@@ -120,8 +116,9 @@ final class HS_Archetypes_Sync {
 				$snapshot['updated'] = time();
 				HS_Archetypes_Data::save( $snapshot );
 				$snapshot = HS_Archetypes_Data::snapshot();
-				HS_Archetypes_Links::save( $snapshot );
 			}
+			// Every run: an unchanged map writes nothing, and a new deploy gets its map without new data.
+			HS_Archetypes_Links::save( $snapshot );
 			if ( $stats['updated'] > 0 ) {
 				$purge = array_merge( $purge, self::all_paths( $snapshot ) );
 			}
@@ -129,6 +126,13 @@ final class HS_Archetypes_Sync {
 				HS_Archetypes_Page::purge( array_values( array_unique( $purge ) ) );
 			}
 			$stats['backlog'] = null !== self::next_detail( $snapshot ) || $left;
+			// Matchups and art: a step of their own after the core data is saved and purged, on their own clock.
+			$assets            = HS_Archetypes_Assets::sync( $snapshot, time() + self::ASSET_BUDGET );
+			$stats['art']      = $assets['downloaded'];
+			$stats['art_left'] = $assets['left'];
+			if ( array() !== $assets['paths'] ) {
+				HS_Archetypes_Page::purge( array_values( array_diff( $assets['paths'], $purge ) ) );
+			}
 			$stats['elapsed'] = time() - $started;
 			if ( ( $stats['backlog'] || $stats['art_left'] ) && false === wp_next_scheduled( self::MORE_HOOK ) ) {
 				wp_schedule_single_event( time() + self::MORE_DELAY, self::MORE_HOOK );
@@ -213,7 +217,7 @@ final class HS_Archetypes_Sync {
 		$wanted = self::missing_cards( $snapshot, true );
 		$cards  = HS_Archetypes_Data::cards();
 		// Russian names of the site dictionary first: no request, and English-only names get replaced.
-		$named = HS_Archetypes_Assets::russian_names( $cards, $wanted );
+		$named = HS_Archetypes_Names::russian_names( $cards, $wanted );
 		if ( $named !== $cards ) {
 			foreach ( $named as $dbf => $card ) {
 				$stats['cards'] += ( $cards[ $dbf ] ?? null ) !== $card ? 1 : 0;

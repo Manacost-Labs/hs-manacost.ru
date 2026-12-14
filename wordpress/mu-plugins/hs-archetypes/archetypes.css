@@ -506,13 +506,13 @@ html[data-hs-theme="dark"] #hs-archetypes {
 
 /* ---------- Glossary and links ---------- */
 
-#hs-archetypes .hs-arch-links ul {
+#hs-archetypes .hs-arch-also ul {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px 22px;
 }
 
-#hs-archetypes .hs-arch-links a {
+#hs-archetypes .hs-arch-also a {
 	font-weight: 700;
 	text-underline-offset: 3px;
 }
@@ -573,55 +573,6 @@ html[data-hs-theme="dark"] #hs-archetypes {
 #hs-archetypes .hs-arch-more {
 	font-weight: 700;
 	text-underline-offset: 3px;
-}
-
-#hs-archetypes .hs-arch-cards {
-	display: grid;
-	gap: 0;
-}
-
-#hs-archetypes .hs-arch-cards__item {
-	display: flex;
-	gap: 8px;
-	align-items: center;
-	min-height: 30px;
-	padding: 3px 0;
-	border-bottom: 1px solid var(--arch-line);
-	break-inside: avoid;
-}
-
-#hs-archetypes .hs-arch-cards__name {
-	flex: 1 1 auto;
-	min-width: 0;
-	font-size: 14.5px;
-}
-
-#hs-archetypes .is-legendary .hs-arch-cards__name {
-	font-weight: 700;
-}
-
-#hs-archetypes .hs-arch-cards__n {
-	color: var(--arch-muted);
-	font-size: 13.5px;
-	font-variant-numeric: tabular-nums;
-}
-
-#hs-archetypes .hs-arch-cost {
-	display: inline-grid;
-	flex: 0 0 24px;
-	place-items: center;
-	width: 24px;
-	height: 24px;
-	border-radius: 4px;
-	background: var(--arch-navy);
-	color: #fff;
-	font-size: 13px;
-	font-weight: 700;
-	font-variant-numeric: tabular-nums;
-}
-
-html[data-hs-theme="dark"] #hs-archetypes .hs-arch-cost {
-	background: #2d4f63;
 }
 
 #hs-archetypes .hs-arch-keep {
@@ -700,96 +651,44 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-cost {
 	font-size: 12px;
 }
 
-/* ---------- Card labels: the deck feed's portrait (rarity ring, tooltip, lightbox), cost, name ---------- */
+/* ---------- Card tiles: the shared hs-alg-tile (style hs-arena-tiles); only their placement here ---------- */
 
-#hs-archetypes .hs-arch-card-label {
-	display: flex;
-	flex: 1 1 auto;
-	gap: 8px;
+/* Mulligan lists: the tile, then the winrate change outside it. */
+#hs-archetypes ul.hs-arch-mull li {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 4.2em;
+	gap: 10px;
 	align-items: center;
+}
+
+#hs-archetypes .hs-arch-mull__n {
+	font-size: 14px;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+
+#hs-archetypes .hs-arch-code-field {
+	display: grid;
+	gap: 4px;
+	margin: 0 0 10px;
+	font-size: 13px;
+}
+
+#hs-archetypes .hs-arch-code {
 	min-width: 0;
-}
-
-#hs-archetypes .hs-arch-portrait {
-	flex: none;
-	--deck-list-size: 40px;
-}
-
-#hs-archetypes .hs-arch-portrait .deck-list-card-face {
-	position: relative;
-	display: block !important;
-	width: 40px;
-	height: 40px;
-	cursor: zoom-in;
-	--deck-list-rarity: #9aa7ae;
-}
-
-#hs-archetypes .hs-arch-portrait .hs-rarity-rare {
-	--deck-list-rarity: #2f7fd8;
-}
-
-#hs-archetypes .hs-arch-portrait .hs-rarity-epic {
-	--deck-list-rarity: #9b46d6;
-}
-
-#hs-archetypes .hs-arch-portrait .hs-rarity-legendary {
-	--deck-list-rarity: #e09a12;
-}
-
-#hs-archetypes .hs-arch-portrait .deck-list-card-art {
-	position: relative;
-	display: block;
-	width: 40px;
-	height: 40px;
-	overflow: hidden;
-	border-radius: 50%;
-	background: #15232b;
-	isolation: isolate;
-}
-
-#hs-archetypes .hs-arch-portrait .deck-list-card-art::before {
-	content: "";
-	position: absolute;
-	inset: 0;
-	z-index: 1;
-	border-radius: 50%;
-	box-shadow: inset 0 0 0 2px var(--deck-list-rarity), inset 0 0 0 3px rgba(0, 0, 0, 0.3);
-	pointer-events: none;
-}
-
-#hs-archetypes .hs-arch-portrait .deck-list-card-art img {
-	position: absolute;
-	inset: -14%;
-	display: block;
-	width: 128%;
-	max-width: none;
-	height: 128%;
-	object-fit: cover;
-	color: transparent;
-	font-size: 0;
-}
-
-#hs-archetypes .hs-arch-portrait .deck-list-card-badge {
-	position: absolute;
-	z-index: 3;
-	right: -4px;
-	bottom: -3px;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	min-width: 17px;
-	height: 16px;
-	padding: 0 3px;
+	padding: 6px 8px;
+	border: 1px solid var(--arch-line);
 	border-radius: 4px;
-	background: #0d1f28;
-	color: #ffd36a;
-	font-size: 10px;
-	font-weight: 800;
-	line-height: 1;
+	background: var(--arch-subtle);
+	color: var(--arch-ink);
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 12.5px;
 }
 
-#hs-archetypes .hs-arch-cards__item .hs-arch-card-label {
-	padding: 2px 0;
+#hs-archetypes .hs-arch-table--cards th.hs-arch-table__card {
+	min-width: 220px;
+	padding-block: 4px;
 }
 
 /* ---------- Matchups ---------- */
@@ -1017,67 +916,27 @@ html[data-hs-theme="dark"] #hs-archetypes :is(.hs-arch-order, .hs-arch-view-togg
 	margin: 0;
 }
 
-#hs-archetypes .hs-arch-build__images {
-	display: none;
+/* «Картинки»: feed cards side by side, as in the feed; «Список»: one row each. */
+#hs-archetypes .hs-decks-container-server:not(.hs-view-list) .hs-decks-grid {
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+	align-items: start;
+	gap: 16px;
 }
 
-#hs-archetypes .hs-arch-builds:not(.hs-view-list) .hs-arch-build > :not(.hs-arch-build__images) {
-	display: none;
+/* A view switch lays out only the deck cards on screen; the others when scrolled to. */
+#hs-archetypes .hs-decks-container-server[data-hs-decks-embed] .deck-card {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 640px;
 }
 
-#hs-archetypes .hs-arch-builds:not(.hs-view-list) .hs-arch-build__images {
-	display: block;
+#hs-archetypes .hs-decks-container-server.hs-view-list[data-hs-decks-embed] .deck-card {
+	contain-intrinsic-size: auto 170px;
 }
 
-#hs-archetypes .hs-arch-builds:not(.hs-view-list) .hs-arch-build {
-	padding: 14px;
-	border: 1px solid var(--arch-line);
-	border-radius: 4px;
-	background: var(--arch-surface);
-}
-
-#hs-archetypes .hs-arch-build__head {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px 14px;
+#hs-archetypes .hs-arch-view-toggle .hs-view-btn {
+	display: inline-flex;
+	gap: 6px;
 	align-items: center;
-	margin-bottom: 12px;
-}
-
-#hs-archetypes .hs-arch-build__head h3 {
-	flex: 1 1 260px;
-	font-size: 16px;
-	font-weight: 700;
-}
-
-#hs-archetypes .hs-arch-build__grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
-	gap: 8px;
-}
-
-#hs-archetypes .hs-arch-build__grid li {
-	position: relative;
-}
-
-#hs-archetypes .hs-arch-build__grid img {
-	display: block;
-	width: 100%;
-	height: auto;
-	aspect-ratio: 256 / 388;
-	cursor: zoom-in;
-}
-
-#hs-archetypes .hs-arch-build__n {
-	position: absolute;
-	right: 6px;
-	bottom: 8px;
-	padding: 1px 6px;
-	border-radius: 4px;
-	background: #0d1f28;
-	color: #ffd36a;
-	font-size: 12px;
-	font-weight: 800;
 }
 
 /* ---------- Related: archetype rows and site decks ---------- */
@@ -1122,6 +981,19 @@ html[data-hs-theme="dark"] #hs-archetypes :is(.hs-arch-order, .hs-arch-view-togg
 
 #hs-archetypes .hs-arch-all {
 	margin-top: 14px;
+}
+
+#hs-archetypes .hs-arch-also {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 20px;
+	margin: 12px 0 0;
+	font-size: 14px;
+	font-weight: 700;
+}
+
+#hs-archetypes .hs-arch-also a {
+	text-underline-offset: 3px;
 }
 
 #hs-archetypes a.hs-arch-btn {
@@ -1265,10 +1137,6 @@ html[data-hs-theme="dark"] #hs-archetypes :is(.hs-arch-order, .hs-arch-view-togg
 
 	#hs-archetypes .hs-arch-rows {
 		grid-template-columns: minmax(0, 1fr);
-	}
-
-	#hs-archetypes .hs-arch-build__grid {
-		grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
 	}
 
 	/* The archetype column stays in view while the numbers scroll. */

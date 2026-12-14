@@ -416,8 +416,8 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 		$cards      = array();
 		foreach ( $deck['cards'] as list( $dbf, $copies ) ) {
 			$known = $dictionary[ $dbf ] ?? null;
-			if ( ! is_array( $known ) || ! HS_Archetypes_Assets::russian( (string) $known[1] ) ) {
-				$site  = HS_Archetypes_Assets::site_card( (int) $dbf, is_array( $known ) ? (string) $known[0] : '' );
+			if ( ! is_array( $known ) || ! HS_Archetypes_Names::russian( (string) $known[1] ) ) {
+				$site  = HS_Archetypes_Names::site_card( (int) $dbf, is_array( $known ) ? (string) $known[0] : '' );
 				$known = null !== $site ? array( $site[0], $site[1], is_array( $known ) ? $known[2] : null, is_array( $known ) && '' !== (string) $known[3] ? $known[3] : $site[3] ) : $known;
 			}
 			if ( ! is_array( $known ) ) {
@@ -427,7 +427,7 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 				'dbf'    => (int) $dbf,
 				'id'     => (string) $known[0],
 				'name'   => (string) $known[1],
-				'cost'   => is_int( $known[2] ) ? $known[2] : ( $stats[ $dbf ]['cost'] ?? null ),
+				'cost'   => is_int( $known[2] ) ? $known[2] : ( is_numeric( $stats[ $dbf ]['cost'] ?? null ) ? (int) $stats[ $dbf ]['cost'] : HS_Archetypes_Names::mana( (int) $dbf ) ),
 				'rarity' => (string) $known[3],
 				'n'      => (int) $copies,
 			);
@@ -449,11 +449,11 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 */
 	public static function card_name( array $stat ): string {
 		$known = self::cards()[ $stat['dbf'] ] ?? null;
-		if ( is_array( $known ) && HS_Archetypes_Assets::russian( (string) $known[1] ) ) {
+		if ( is_array( $known ) && HS_Archetypes_Names::russian( (string) $known[1] ) ) {
 			return (string) $known[1];
 		}
 		// Not imported yet: the site's own card dictionary has the Russian name.
-		$site = HS_Archetypes_Assets::site_card( (int) $stat['dbf'], (string) ( $stat['id'] ?? '' ) );
+		$site = HS_Archetypes_Names::site_card( (int) $stat['dbf'], (string) ( $stat['id'] ?? '' ) );
 		if ( null !== $site ) {
 			return $site[1];
 		}

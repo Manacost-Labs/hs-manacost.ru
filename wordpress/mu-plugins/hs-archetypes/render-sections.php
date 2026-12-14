@@ -1,6 +1,6 @@
 <?php
 /**
- * Archetypes: archetype page sections built from shared site components (deck feed rows, card portraits).
+ * Archetypes: archetype page sections built from shared site components (deck feed cards and rows, card tiles).
  *
  * @package HSManacost
  */
@@ -8,9 +8,9 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Matchups, mulligan cards, builds and the related blocks of an archetype page. Deck rows, card portraits,
- * their tooltip and lightbox are the deck feed's own (filter hs_decks_embed); without the decks plugin the
- * sections fall back to plain lists.
+ * Matchups, mulligan cards, builds and the related blocks of an archetype page. Decks are the deck feed's
+ * own cards and rows with its view switch (filter hs_decks_embed); cards are the site's card tiles, opened in
+ * the site lightbox. Without the decks plugin the builds and site decks are left out.
  */
 abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts {
 
@@ -147,23 +147,50 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 
 	// --- Cards and decks -------------------------------------------------------------------
 
+	/** Full card render, opened in the site lightbox. */
+	private const RENDER = 'https://art.hearthstonejson.com/v1/render/latest/ruRU/512x/';
+
+	/** Card tile strip art. */
+	private const TILE = 'https://art.hearthstonejson.com/v1/tiles/';
+
 	/**
-	 * Card portrait of the deck feed: art in a rarity ring, tooltip on hover, lightbox on tap.
+	 * A card as the site's card tile (markup of hs-arena-legendaries, style hs-arena-tiles): cost in a rarity
+	 * gem, name over the tile art, copies; a tap opens the full card in the site lightbox.
 	 *
-	 * @param int $dbf Card dbf id.
+	 * @param array<string, mixed> $card  Card: id, name, cost, rarity.
+	 * @param int                  $count Copies.
 	 */
-	protected static function portrait( int $dbf ): string {
-		$html = (string) apply_filters( 'hs_decks_embed', '', array( 'card' => $dbf ) );
-		return '' !== $html ? '<span class="hs-arch-portrait">' . $html . '</span>' : '';
+	protected static function tile( array $card, int $count = 1 ): string {
+		$id     = (string) $card['id'];
+		$name   = '' !== (string) $card['name'] ? (string) $card['name'] : $id;
+		$rarity = strtolower( (string) $card['rarity'] );
+		return '<a class="hs-alg-tile' . ( '' === $rarity ? '' : ' hs-alg-tile--' . esc_attr( $rarity ) ) . '" href="' . esc_url( self::RENDER . rawurlencode( $id ) . '.png' ) . '" data-hs-lightbox data-card="' . esc_attr( $id ) . '" data-caption="' . esc_attr( $name ) . '">'
+			. '<span class="hs-alg-tile__cost">' . ( null === $card['cost'] ? '' : (int) $card['cost'] ) . '</span>'
+			. '<span class="hs-alg-tile__name">' . esc_html( $name ) . '</span>'
+			. ( $count > 1 ? '<span class="hs-alg-tile__count"><span class="screen-reader-text">, копий: </span>×' . $count . '</span>' : '' )
+			. '<img class="hs-alg-tile__art" src="' . esc_url( self::TILE . rawurlencode( $id ) . '.webp' ) . '" alt="" width="256" height="59" decoding="async" loading="lazy">'
+			. '</a>';
 	}
 
 	/**
-	 * Builds as deck feed rows, switchable to the full card images.
-	 *
-	 * @param array<string, mixed>             $item  Archetype.
-	 * @param array<int, array<string, mixed>> $stats Mulligan rows keyed by dbf.
+	 * The deck feed's view switch («Картинки» and «Список»), shared by the deck blocks of the page; the
+	 * choice is the feed's remembered one.
 	 */
-	protected static function decks( array $item, array $stats ): string {
+	protected static function view_switch(): string {
+		return '<div class="hs-arch-view-toggle hs-decks-view-switch" role="group" aria-label="Вид колод">'
+			. '<button type="button" class="hs-view-btn" data-view="cards" data-hs-arch-view="cards" aria-pressed="true"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="2" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="2" y="9" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="9" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Картинки</span></button>'
+			. '<button type="button" class="hs-view-btn" data-view="list" data-hs-arch-view="list" aria-pressed="false"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Список</span></button>'
+			. '</div>';
+	}
+
+	/**
+	 * Builds as deck feed cards, the card list in place of the deck image, and as feed rows.
+	 *
+	 * @param string                           $format Public format value.
+	 * @param array<string, mixed>             $item   Archetype.
+	 * @param array<int, array<string, mixed>> $stats  Mulligan rows keyed by dbf.
+	 */
+	protected static function decks( string $format, array $item, array $stats ): string {
 		if ( array() === $item['decks'] ) {
 			return '';
 		}
@@ -171,31 +198,44 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 		foreach ( $item['decks'] as $index => $deck ) {
 			$lists[ $index ] = HS_Archetypes_Data::deck_cards( $deck, $stats );
 		}
-		$html = '';
+		$rows = array();
 		foreach ( $item['decks'] as $index => $deck ) {
 			$title = self::build_name( $index, $lists[ $index ], $lists[0] ?? null );
-			$row   = (string) apply_filters(
-				'hs_decks_embed',
-				'',
-				array(
-					'rows' => array(
-						array(
-							'title'      => $title,
-							'code'       => (string) $deck['code'],
-							'class'      => (string) $item['class'],
-							'class_name' => HS_Archetypes_Data::CLASSES[ $item['class'] ] ?? '',
-							'games'      => (int) $deck['games'],
-							'winrate'    => $deck['wr'],
-							'permalink'  => ! empty( $deck['url'] ) ? home_url( (string) $deck['url'] ) : '',
-						),
-					),
-				)
+			$tiles = '';
+			foreach ( (array) $lists[ $index ] as $card ) {
+				$tiles .= '<li>' . self::tile( $card, (int) $card['n'] ) . '</li>';
+			}
+			$rows[] = array(
+				'title'      => $title,
+				'code'       => (string) $deck['code'],
+				'class'      => (string) $item['class'],
+				'class_name' => HS_Archetypes_Data::CLASSES[ $item['class'] ] ?? '',
+				'games'      => (int) $deck['games'],
+				'winrate'    => $deck['wr'],
+				'permalink'  => ! empty( $deck['url'] ) ? home_url( (string) $deck['url'] ) : '',
+				'mode'       => $format,
+				'cards_html' => '' !== $tiles ? '<ul class="hs-alg-tiles hs-arch-tiles" aria-label="' . esc_attr( 'Карты колоды ' . $title ) . '">' . $tiles . '</ul>' : '',
 			);
-			$html .= '<div class="deck-card hs-arch-build">' . self::build_images( $title, $deck, $lists[ $index ] ) . $row . '</div>';
 		}
-		return '<section class="hs-arch-section" id="hs-arch-decks" aria-labelledby="hs-arch-decks-h"><div class="hs-arch-section__head"><h2 class="hs-arch-h2" id="hs-arch-decks-h">Лучшие колоды</h2>'
-			. '<div class="hs-arch-view-toggle" role="group" aria-label="Вид колод"><button type="button" data-hs-arch-view="list" aria-pressed="true">Строкой</button><button type="button" data-hs-arch-view="cards" aria-pressed="false">Картинками</button></div></div>'
-			. '<div class="hs-decks-container-server hs-view-list hs-arch-builds"><div class="hs-decks-grid">' . $html . '</div></div></section>';
+		$html = (string) apply_filters(
+			'hs_decks_embed',
+			'',
+			array(
+				'rows' => $rows,
+				'wrap' => 'hs-arch-builds',
+			)
+		);
+		$head = '<section class="hs-arch-section" id="hs-arch-decks" aria-labelledby="hs-arch-decks-h"><div class="hs-arch-section__head"><h2 class="hs-arch-h2" id="hs-arch-decks-h">Лучшие колоды</h2>';
+		if ( '' !== $html ) {
+			return $head . self::view_switch() . '</div>' . $html . '</section>';
+		}
+		// Without the decks plugin: each build's name, code and cards.
+		foreach ( $rows as $index => $row ) {
+			$html .= '<div class="hs-arch-card hs-arch-build"><h3>' . esc_html( $row['title'] ) . '</h3>'
+				. '<p class="hs-arch-code-field"><label for="hs-arch-code-' . (int) $index . '">Код колоды</label> <input id="hs-arch-code-' . (int) $index . '" class="hs-arch-code" type="text" value="' . esc_attr( $row['code'] ) . '" readonly spellcheck="false" autocomplete="off"></p>'
+				. $row['cards_html'] . '</div>';
+		}
+		return $head . '</div><div class="hs-arch-keep">' . $html . '</div></section>';
 	}
 
 	/**
@@ -222,31 +262,6 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 		return 'С картой «' . implode( '» и «', $names ) . '»';
 	}
 
-	/**
-	 * Card images of a build (view «Картинками»), with its copy button and numbers.
-	 *
-	 * @param string                          $title Build name.
-	 * @param array<string, mixed>            $deck  Deck.
-	 * @param list<array<string, mixed>>|null $cards Cards in display order.
-	 */
-	private static function build_images( string $title, array $deck, ?array $cards ): string {
-		$html = '<div class="hs-arch-build__head"><h3>' . esc_html( $title ) . '</h3><p class="hs-arch-deck__meta">'
-			. esc_html( self::number( (int) $deck['games'] ) . ' ' . self::plural( (int) $deck['games'], 'игра', 'игры', 'игр' ) )
-			. ( null !== $deck['wr'] ? ' · <span class="' . self::tone( $deck['wr'] ) . '">' . esc_html( self::pct( $deck['wr'] ) ) . ' побед</span>' : '' ) . '</p>'
-			. '<button type="button" class="copy-code-btn" data-code="' . esc_attr( (string) $deck['code'] ) . '"><span class="copy-code-label">Скопировать код</span></button></div>';
-		if ( null === $cards ) {
-			return '<div class="hs-arch-build__images">' . $html . '</div>';
-		}
-		$html .= '<ul class="hs-arch-build__grid">';
-		foreach ( $cards as $card ) {
-			$id    = rawurlencode( (string) $card['id'] );
-			$html .= '<li><img src="https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/' . esc_attr( $id ) . '.png" width="256" height="388" alt="' . esc_attr( (string) $card['name'] ) . '" loading="lazy" decoding="async"'
-				. ' data-hs-arch-zoom="https://art.hearthstonejson.com/v1/render/latest/ruRU/512x/' . esc_attr( $id ) . '.png" tabindex="0" role="button">'
-				. ( $card['n'] > 1 ? '<span class="hs-arch-build__n">×' . (int) $card['n'] . '</span>' : '' ) . '</li>';
-		}
-		return '<div class="hs-arch-build__images">' . $html . '</ul></div>';
-	}
-
 	// --- Related ---------------------------------------------------------------------------
 
 	/**
@@ -256,7 +271,12 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 	 * @param array<string, mixed> $item   Archetype.
 	 */
 	protected static function related( string $format, array $item ): string {
-		$html = '';
+		$html  = '';
+		$more  = self::more_links( $format, $item );
+		$decks = self::site_decks( $item, $more );
+		if ( '' !== $decks ) {
+			$more = '';
+		}
 		if ( '' !== $item['class'] ) {
 			$siblings = array_filter( HS_Archetypes_Data::items( $format ), static fn( array $other ): bool => $other['class'] === $item['class'] && $other['slug'] !== $item['slug'] );
 			uasort( $siblings, static fn( array $a, array $b ): int => ( $b['pop'] ?? 0 ) <=> ( $a['pop'] ?? 0 ) );
@@ -267,18 +287,40 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 						. '<span class="hs-arch-rows__wr ' . self::tone( $other['wr'] ) . '"><span class="screen-reader-text">Винрейт </span>' . esc_html( self::pct( $other['wr'] ) ) . '</span>'
 						. '<span class="hs-arch-rows__pop"><span class="screen-reader-text">Популярность </span>' . esc_html( self::pct( $other['pop'] ) ) . '</span></li>';
 				}
-				$html .= '</ul></section>';
+				$html .= '</ul>' . $more . '</section>';
+				$more  = '';
 			}
 		}
-		return $html . self::site_decks( $item );
+		// Without the site's decks or other archetypes of the class the links stand alone.
+		if ( '' !== $more ) {
+			$html .= '<nav class="hs-arch-section" aria-label="Архетипы">' . $more . '</nav>';
+		}
+		return $html . $decks;
+	}
+
+	/**
+	 * The archetype in the other format and the format's list, under the related blocks.
+	 *
+	 * @param string               $format Public format value.
+	 * @param array<string, mixed> $item   Archetype.
+	 */
+	private static function more_links( string $format, array $item ): string {
+		$other = 'wild' === $format ? 'standard' : 'wild';
+		$links = array();
+		if ( null !== HS_Archetypes_Data::item( $other, (string) $item['slug'] ) ) {
+			$links[] = '<a href="' . esc_url( HS_Archetypes_Page::detail_url( $other, (string) $item['slug'] ) ) . '">' . esc_html( $item['name'] . ( 'wild' === $other ? ' в Вольном формате' : ' в Стандарте' ) ) . '</a>';
+		}
+		$links[] = '<a href="' . esc_url( HS_Archetypes_Page::list_url( $format ) ) . '">' . esc_html( 'Все архетипы ' . ( 'wild' === $format ? 'Вольного формата' : 'Стандарта' ) ) . '</a>';
+		return '<p class="hs-arch-also">' . implode( '', $links ) . '</p>';
 	}
 
 	/**
 	 * Newest decks of the archetype on the site, as the deck feed shows them, and the link to all of them.
 	 *
 	 * @param array<string, mixed> $item Archetype.
+	 * @param string               $more Links shown under the button.
 	 */
-	private static function site_decks( array $item ): string {
+	private static function site_decks( array $item, string $more ): string {
 		$term = (int) ( $item['term']['id'] ?? 0 );
 		if ( $term < 1 ) {
 			return '';
@@ -304,9 +346,16 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 		);
 		// Archived decks stay off the page, as in the feed.
 		$ids   = array_slice( array_values( array_filter( array_map( 'intval', $ids ), static fn( int $id ): bool => '1' !== get_post_meta( $id, '_hs_deck_archived', true ) ) ), 0, self::SITE_DECKS );
-		$cards = array() !== $ids ? (string) apply_filters( 'hs_decks_embed', '', array( 'posts' => $ids ) ) : '';
-		return '<section class="hs-arch-section" id="hs-arch-site" aria-labelledby="hs-arch-site-h"><h2 class="hs-arch-h2" id="hs-arch-site-h">Колоды на сайте</h2>'
-			. ( '' !== $cards ? '<div class="hs-decks-container-server hs-view-list hs-arch-site-decks"><div class="hs-decks-grid">' . $cards . '</div></div>' : '' )
-			. '<p class="hs-arch-all"><a class="hs-arch-btn" href="' . esc_url( home_url( (string) $item['term']['url'] ) ) . '">' . esc_html( 'Все колоды архетипа (' . (int) $item['term']['n'] . ')' ) . '</a></p></section>';
+		$cards = array() !== $ids ? (string) apply_filters(
+			'hs_decks_embed',
+			'',
+			array(
+				'posts' => $ids,
+				'wrap'  => 'hs-arch-site-decks',
+			)
+		) : '';
+		return '<section class="hs-arch-section" id="hs-arch-site" aria-labelledby="hs-arch-site-h"><div class="hs-arch-section__head"><h2 class="hs-arch-h2" id="hs-arch-site-h">Колоды на сайте</h2>' . ( '' !== $cards ? self::view_switch() : '' ) . '</div>'
+			. $cards
+			. '<p class="hs-arch-all"><a class="hs-arch-btn" href="' . esc_url( home_url( (string) $item['term']['url'] ) ) . '">' . esc_html( 'Все колоды архетипа (' . (int) $item['term']['n'] . ')' ) . '</a></p>' . $more . '</section>';
 	}
 }

@@ -56,15 +56,13 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 		$query = self::query();
 		$html .= self::search( $format, $selection, $query );
 		$rows  = '' === $selection['class'] ? $all_rows : array_values( array_filter( $all_rows, static fn( array $row ): bool => $row['class'] === $selection['class'] ) );
-		if ( '' !== $query ) {
-			$rows = array_values( array_filter( $rows, static fn( array $row ): bool => str_contains( self::haystack( $row ), $query ) ) );
-		}
-		if ( array() === $rows && '' !== $query ) {
-			$html .= '<p class="hs-arch-note">Ничего не найдено. <a href="' . esc_url( HS_Archetypes_Page::list_url( $format, $selection ) ) . '">Показать все архетипы</a></p>';
-		} elseif ( array() === $rows ) {
+		if ( array() === $rows ) {
 			$html .= '<p class="hs-arch-note">У этого класса нет архетипов в выборке. <a href="' . esc_url( HS_Archetypes_Page::list_url( $format, array_merge( $selection, array( 'class' => '' ) ) ) ) . '">Показать все классы</a></p>';
 		} else {
-			$html .= self::table( $format, $selection, HS_Archetypes_Data::sort( $rows, $selection['sort'] ) );
+			// Every row stays in the page: a search only marks the others, so it can be widened in place.
+			$found = array_filter( $rows, static fn( array $row ): bool => '' === $query || str_contains( self::haystack( $row ), $query ) );
+			$html .= '<p class="hs-arch-note" data-hs-arch-nomatch' . ( array() === $found ? '' : ' hidden' ) . '>Ничего не найдено. <a href="' . esc_url( HS_Archetypes_Page::list_url( $format, $selection ) ) . '">Показать все архетипы</a></p>'
+				. self::table( $format, $selection, HS_Archetypes_Data::sort( $rows, $selection['sort'] ), $query );
 		}
 		if ( $fetched > 0 && time() - $fetched > self::OUTDATED ) {
 			$html .= '<p class="hs-arch-note">Статистика давно не обновлялась: данные от ' . esc_html( self::date( $fetched ) ) . '.</p>';
@@ -203,32 +201,21 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 	 * @param string                                                           $format    Public format value.
 	 * @param array{rank: string, period: string, class: string, sort: string} $selection Filters.
 	 * @param list<array<string, mixed>>                                       $rows      Sorted rows.
+	 * @param string                                                           $query     Search: other rows are marked unmatched.
 	 */
-	private static function table( string $format, array $selection, array $rows ): string {
-		$shares  = array_map( static fn( array $row ): float => (float) ( $row['pop'] ?? 0 ), $rows );
-		$max     = max( 0.0, ...$shares );
-		$columns = array(
-			array( 'name', 'Архетип', 'text' ),
-			array( 'winrate', 'Винрейт', 'num' ),
-			array( 'popularity', 'Популярность', 'num' ),
-			array( 'games', 'Игры', 'num' ),
-			array( '', 'Ходы', 'num' ),
-			array( '', 'Длительность', 'num' ),
-		);
-		$caption = self::caption( $format, $selection );
-		$html    = '<div class="hs-arch-scroll" tabindex="0" role="region" aria-label="' . esc_attr( $caption ) . '"><table class="hs-arch-table" data-hs-arch-sortable' . ( '' === $selection['class'] ? ' data-hs-arch-all' : '' ) . '><caption class="screen-reader-text">' . esc_html( $caption ) . '</caption><thead><tr><th scope="col" class="hs-arch-table__n">#</th>';
-		foreach ( $columns as list( $key, $label, $type ) ) {
-			$sorted = $key === $selection['sort'];
-			$aria   = $sorted ? ' aria-sort="' . ( 'name' === $key ? 'ascending' : 'descending' ) . '"' : '';
-			$cell   = '' === $key
-				? esc_html( $label )
-				: '<a href="' . esc_url( HS_Archetypes_Page::list_url( $format, array_merge( $selection, array( 'sort' => $key ) ) ) ) . '" rel="nofollow" data-hs-arch-sort="' . esc_attr( $type ) . '">' . esc_html( $label ) . '</a>';
-			$html  .= '<th scope="col" class="hs-arch-table__' . esc_attr( $type ) . '"' . $aria . '>' . $cell . '</th>';
-		}
-		$html .= '</tr></thead><tbody>';
+	private static function table( string $format, array $selection, array $rows, string $query = '' ): string {
+		$shares   = array_map( static fn( array $row ): float => (float) ( $row['pop'] ?? 0 ), $rows );
+		$max      = max( 0.0, ...$shares );
+		$caption  = self::caption( $format, $selection );
+		$html     = '<div class="hs-arch-scroll" tabindex="0" role="region" aria-label="' . esc_attr( $caption ) . '"><table class="hs-arch-table" data-hs-arch-sortable' . ( '' === $selection['class'] ? ' data-hs-arch-all' : '' ) . '><caption class="screen-reader-text">' . esc_html( $caption ) . '</caption><thead><tr><th scope="col" class="hs-arch-table__n">#</th>'
+			. self::head_cells( $format, $selection );
+		$html    .= '</tr></thead><tbody>';
+		$position = 0;
 		foreach ( $rows as $index => $row ) {
-			$share = $max > 0 && null !== $row['pop'] ? max( 2, (int) round( 100 * $row['pop'] / $max ) ) : 0;
-			$html .= '<tr data-class="' . esc_attr( (string) $row['class'] ) . '" data-search="' . esc_attr( self::haystack( $row ) ) . '"><td class="hs-arch-table__n">' . ( $index + 1 ) . '</td>'
+			$share   = $max > 0 && null !== $row['pop'] ? max( 2, (int) round( 100 * $row['pop'] / $max ) ) : 0;
+			$text    = self::haystack( $row );
+			$matched = '' === $query || str_contains( $text, $query );
+			$html   .= '<tr data-class="' . esc_attr( (string) $row['class'] ) . '" data-search="' . esc_attr( $text ) . '"' . ( $matched ? '' : ' class="is-unmatched"' ) . '><td class="hs-arch-table__n">' . ( $matched ? ++$position : $position ) . '</td>'
 				. '<th scope="row" class="hs-arch-table__text" data-value="' . esc_attr( mb_strtolower( (string) $row['name'] ) ) . '"><a class="hs-arch-name" href="' . esc_url( HS_Archetypes_Page::detail_url( $format, (string) $row['slug'] ) ) . '">'
 				. self::thumb( $format, (string) $row['slug'], (string) $row['class'], $index < 8 ) . '<span>' . esc_html( (string) $row['name'] ) . '</span></a></th>'
 				. '<td class="hs-arch-table__num ' . self::tone( $row['wr'] ) . '" data-value="' . esc_attr( (string) ( $row['wr'] ?? -1 ) ) . '">' . esc_html( self::pct( $row['wr'] ) ) . '</td>'
@@ -238,6 +225,33 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 				. '<td class="hs-arch-table__num">' . esc_html( null === ( $row['mins'] ?? null ) ? '—' : self::decimal( $row['mins'] ) . ' мин' ) . '</td></tr>';
 		}
 		return $html . '</tbody></table></div>';
+	}
+
+	/**
+	 * Column headers of the archetype table: links sort on the server, the script sorts in place.
+	 *
+	 * @param string                                                           $format    Public format value.
+	 * @param array{rank: string, period: string, class: string, sort: string} $selection Filters.
+	 */
+	private static function head_cells( string $format, array $selection ): string {
+		$columns = array(
+			array( 'name', 'Архетип', 'text' ),
+			array( 'winrate', 'Винрейт', 'num' ),
+			array( 'popularity', 'Популярность', 'num' ),
+			array( 'games', 'Игры', 'num' ),
+			array( '', 'Ходы', 'num' ),
+			array( '', 'Длительность', 'num' ),
+		);
+		$html    = '';
+		foreach ( $columns as list( $key, $label, $type ) ) {
+			$sorted = $key === $selection['sort'];
+			$aria   = $sorted ? ' aria-sort="' . ( 'name' === $key ? 'ascending' : 'descending' ) . '"' : '';
+			$cell   = '' === $key
+				? esc_html( $label )
+				: '<a href="' . esc_url( HS_Archetypes_Page::list_url( $format, array_merge( $selection, array( 'sort' => $key ) ) ) ) . '" rel="nofollow" data-hs-arch-sort="' . esc_attr( $type ) . '">' . esc_html( $label ) . '</a>';
+			$html  .= '<th scope="col" class="hs-arch-table__' . esc_attr( $type ) . '"' . $aria . '>' . $cell . '</th>';
+		}
+		return $html;
 	}
 
 	/**

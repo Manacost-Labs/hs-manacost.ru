@@ -28,6 +28,16 @@ rm -rf "$site/wp-content/mu-plugins/hs-archetypes"
 cp -a wordpress/mu-plugins/hs-archetypes "$site/wp-content/mu-plugins/"
 cp wordpress/plugins/wp-manacost-decks_old/templates/taxonomy-deck-archetype.php "$site/wp-content/plugins/wp-manacost-decks_old/templates/"
 cp wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php "$site/wp-content/plugins/wp-manacost-decks_old/hs-deck-manager/"
+cp wordpress/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js "$site/wp-content/plugins/wp-manacost-decks_old/assets/js/"
+cp wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css "$site/wp-content/plugins/wp-manacost-decks_old/assets/css/"
+chmod 0644 "$site/wp-content/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js" "$site/wp-content/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css"
+# The shared card tile style and the site lightbox.
+cp wordpress/mu-plugins/hs-arena-legendaries/tiles.css "$site/wp-content/mu-plugins/hs-arena-legendaries/"
+rm -rf "$site/wp-content/mu-plugins/hs-manacost-lightbox"
+cp -a wordpress/mu-plugins/hs-manacost-lightbox "$site/wp-content/mu-plugins/"
+cp wordpress/mu-plugins/hs-manacost-lightbox.php "$site/wp-content/mu-plugins/"
+find "$site/wp-content/mu-plugins/hs-manacost-lightbox" -type d -exec chmod 0755 {} +
+find "$site/wp-content/mu-plugins/hs-manacost-lightbox" "$site/wp-content/mu-plugins/hs-manacost-lightbox.php" "$site/wp-content/mu-plugins/hs-arena-legendaries/tiles.css" -type f -exec chmod 0644 {} +
 # The site card tooltip: its dictionary gives Russian names, its script the card hover.
 rm -rf "$site/wp-content/plugins/hs-tooltip"
 cp -a wordpress/plugins/hs-tooltip "$site/wp-content/plugins/hs-tooltip"
@@ -39,6 +49,16 @@ find "$site/wp-content/mu-plugins/hs-archetypes" "$site/wp-content/mu-plugins/hs
 cp tests/archetypes/head-plugin.php "$site/wp-content/mu-plugins/zz-archetypes-head-fixture.php"
 chmod 0644 "$site/wp-content/mu-plugins/zz-archetypes-head-fixture.php"
 compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file .artifacts/integration/runtime.env -f ops/integration/compose.yml)
+# Production runs in Russian: dates read «14 декабря». The pinned core pack is unpacked directly, as the
+# upgrader cannot replace the bind-mounted folder; without network the dates stay English.
+mkdir -p "$site/wp-content/languages"
+if [[ -f "$site/wp-content/languages/ru_RU.mo" ]] || { curl -fsSL --retry 2 -o .artifacts/archetypes/ru_RU.zip 'https://downloads.wordpress.org/translation/core/6.9.7/ru_RU.zip' \
+    && python3 -m zipfile -e .artifacts/archetypes/ru_RU.zip "$site/wp-content/languages/"; }; then
+    chmod -R a+rX "$site/wp-content/languages"
+    "${compose[@]}" run --rm -T cli option update WPLANG ru_RU --quiet
+else
+    echo 'ru_RU language pack unavailable; dates stay English.' >&2
+fi
 "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/archetypes-setup.php > .artifacts/archetypes/fixture.json
 "${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
     -v "$ROOT_DIR:/work" -w /work \

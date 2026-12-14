@@ -1,6 +1,6 @@
 <?php
 /**
- * Archetypes: archetype matchups, signature card art and Russian card names from the site dictionary.
+ * Archetypes: archetype matchups and signature card art.
  *
  * @package HSManacost
  */
@@ -33,6 +33,7 @@ final class HS_Archetypes_Assets {
 	private const MISS_TTL    = DAY_IN_SECONDS;
 	private const QUALITY     = 78;
 	private const MAX_ART     = 1048576;
+	private const MAX_SIDE    = 1024;
 
 	/**
 	 * Stored art index, read once per request.
@@ -94,111 +95,95 @@ final class HS_Archetypes_Assets {
 		return $urls;
 	}
 
-	/**
-	 * Card of the site tooltip dictionary: id, Russian name, rarity; null when unknown.
-	 *
-	 * @param int    $dbf Card dbf id.
-	 * @param string $id  Card id, tried when the dbf is unknown.
-	 * @return array{0: string, 1: string, 2: null, 3: string}|null
-	 */
-	public static function site_card( int $dbf, string $id = '' ): ?array {
-		if ( ! function_exists( 'hs_smart_tooltip_get_dictionary' ) ) {
-			return null;
-		}
-		$by_id = (array) ( hs_smart_tooltip_get_dictionary( false )['by_id'] ?? array() );
-		$entry = $by_id[ (string) $dbf ] ?? ( '' !== $id ? ( $by_id[ $id ] ?? null ) : null );
-		if ( ! is_array( $entry ) || ! is_string( $entry['name'] ?? null ) || ! self::russian( $entry['name'] ) ) {
-			return null;
-		}
-		$card = '' !== $id ? $id : (string) preg_replace( '/\.\w+$/', '', basename( (string) wp_parse_url( (string) ( $entry['img'] ?? '' ), PHP_URL_PATH ) ) );
-		if ( 1 !== preg_match( '/^[A-Za-z0-9_]{1,64}$/D', $card ) ) {
-			return null;
-		}
-		$rarity = is_string( $entry['rarity'] ?? null ) && in_array( $entry['rarity'], array( 'common', 'rare', 'epic', 'legendary' ), true ) ? $entry['rarity'] : '';
-		return array( $card, HS_Archetypes_Data::name( $entry['name'] ), null, $rarity );
-	}
-
-	/**
-	 * Whether a name has Cyrillic letters.
-	 *
-	 * @param string $name Card name.
-	 */
-	public static function russian( string $name ): bool {
-		return 1 === preg_match( '/\p{Cyrillic}/u', $name );
-	}
-
 	// --- Hourly job ---------------------------------------------------------------------
 
 	/**
-	 * Matchups, signature cards and a batch of art within the time left.
+	 * Matchups, signature cards and a batch of art within the time given. Runs after the core import was
+	 * saved: a failure here never costs that import.
 	 *
-	 * @param array<string, mixed> $snapshot Snapshot.
+	 * @param array<string, mixed> $snapshot Saved snapshot.
 	 * @param int                  $deadline Unix time to stop downloading at.
-	 * @return array{changed: bool, left: bool, downloaded: int}
+	 * @return array{paths: list<string>, left: bool, downloaded: int}
 	 */
 	public static function sync( array $snapshot, int $deadline ): array {
-		$changed = false;
+		$paths = array();
 		foreach ( array_keys( self::DATASETS ) as $format ) {
-			$changed = self::import_matchups( $format ) || $changed;
+			$paths = array_merge( $paths, self::import_matchups( $format, $snapshot ) );
 		}
-		$index = self::art_index();
-		$sig   = self::signatures( $snapshot );
-		if ( $sig !== $index['sig'] ) {
-			$index['sig'] = $sig;
-			$changed      = true;
-		}
-		$wanted = array_diff( array_unique( array_values( $sig ) ), array_keys( $index['files'] ) );
-		$tried  = 0;
-		$stored = 0;
-		foreach ( $wanted as $id ) {
-			if ( time() >= $deadline || $tried >= self::ART_BATCH ) {
+		$index   = self::art_index();
+		$sig     = self::signatures( $snapshot );
+		$touched = array_keys( array_diff_assoc( $sig, $index['sig'] ) + array_diff_key( $index['sig'], $sig ) );
+		$index   = self::forget_unused( $index, $sig );
+		$wanted  = array_values( array_diff( array_unique( array_values( $sig ) ), array_keys( $index['files'] ) ) );
+		$stored  = 0;
+		foreach ( array_slice( array_filter( $wanted, static fn( string $id ): bool => time() - (int) ( $index['miss'][ $id ] ?? 0 ) >= self::MISS_TTL ), 0, self::ART_BATCH ) as $id ) {
+			if ( time() >= $deadline ) {
 				break;
 			}
-			if ( time() - (int) ( $index['miss'][ $id ] ?? 0 ) < self::MISS_TTL ) {
-				continue;
-			}
-			++$tried;
-			$file = self::download( (string) $id );
+			// Recorded as a miss before decoding: a card whose decoding kills the run is not retried for a day.
+			$index['miss'][ $id ] = time();
+			update_option( self::ART_OPTION, $index, false );
+			$file = self::download( $id );
 			if ( null === $file ) {
-				$index['miss'][ $id ] = time();
 				continue;
 			}
 			$index['files'][ $id ] = $file;
 			unset( $index['miss'][ $id ] );
-			$changed = true;
+			$touched = array_merge( $touched, array_keys( $sig, $id, true ) );
 			++$stored;
 		}
-		$left = count( array_diff( $wanted, array_keys( $index['files'] ), array_keys( array_filter( $index['miss'], static fn( int $at ): bool => time() - $at < self::MISS_TTL ) ) ) ) > 0;
+		$index['sig'] = $sig;
+		$left         = array() !== array_diff( $wanted, array_keys( $index['files'] ), array_keys( array_filter( $index['miss'], static fn( int $at ): bool => time() - $at < self::MISS_TTL ) ) );
 		if ( get_option( self::ART_OPTION ) !== $index ) {
 			update_option( self::ART_OPTION, $index, false );
 		}
 		self::$art = null;
 		return array(
-			'changed'    => $changed,
+			'paths'      => array_values( array_unique( array_merge( $paths, self::art_paths( $touched ) ) ) ),
 			'downloaded' => $stored,
 			'left'       => $left,
 		);
 	}
 
 	/**
-	 * Card dictionary entries completed from the site dictionary: missing cards and English-only names.
+	 * Pages showing changed art: each archetype page and the list of its format (row thumbnails).
 	 *
-	 * @param array<int, array<int, mixed>> $cards Card dictionary keyed by dbf.
-	 * @param int[]                         $dbfs  Cards the pages need.
-	 * @return array<int, array<int, mixed>>
+	 * @param array<int, string> $keys «format:slug» keys.
+	 * @return list<string>
 	 */
-	public static function russian_names( array $cards, array $dbfs ): array {
-		foreach ( $dbfs as $dbf ) {
-			$known = $cards[ $dbf ] ?? null;
-			if ( is_array( $known ) && self::russian( (string) $known[1] ) ) {
-				continue;
-			}
-			$site = self::site_card( (int) $dbf, is_array( $known ) ? (string) $known[0] : '' );
-			if ( null !== $site ) {
-				$cards[ $dbf ] = is_array( $known ) ? array( $known[0], $site[1], $known[2], '' !== (string) $known[3] ? $known[3] : $site[3] ) : $site;
+	private static function art_paths( array $keys ): array {
+		$paths = array();
+		foreach ( array_unique( $keys ) as $key ) {
+			list( $format, $slug ) = array_pad( explode( ':', (string) $key, 2 ), 2, '' );
+			$paths[]               = HS_Archetypes_Page::list_path( $format );
+			$paths[]               = HS_Archetypes_Page::detail_path( $format, $slug );
+		}
+		return array_values( array_unique( $paths ) );
+	}
+
+	/**
+	 * Drop files and misses of cards no archetype uses any more; their files are deleted.
+	 *
+	 * @param array{sig: array<string, string>, files: array<string, array{at: int, avif: bool}>, miss: array<string, int>} $index Art index.
+	 * @param array<string, string>                                                                                         $sig   Current signatures.
+	 * @return array{sig: array<string, string>, files: array<string, array{at: int, avif: bool}>, miss: array<string, int>}
+	 */
+	private static function forget_unused( array $index, array $sig ): array {
+		$used = array_flip( array_values( $sig ) );
+		$dir  = self::dir();
+		foreach ( array_keys( array_diff_key( $index['files'], $used ) ) as $id ) {
+			unset( $index['files'][ $id ] );
+			foreach ( null !== $dir ? self::WIDTHS : array() as $width ) {
+				foreach ( array( 'webp', 'avif' ) as $type ) {
+					$file = $dir . '/' . $id . '-' . $width . '.' . $type;
+					if ( is_file( $file ) ) {
+						wp_delete_file( $file );
+					}
+				}
 			}
 		}
-		return $cards;
+		$index['miss'] = array_intersect_key( $index['miss'], $used );
+		return $index;
 	}
 
 	/**
@@ -265,24 +250,41 @@ final class HS_Archetypes_Assets {
 	/**
 	 * Import the matchup matrix of a format when the stored one is old; a bad answer keeps it.
 	 *
-	 * @param string $format Public format value.
+	 * @param string               $format   Public format value.
+	 * @param array<string, mixed> $snapshot Saved snapshot: the archetypes with a page.
+	 * @return list<string> Paths of the archetype pages whose matchups changed.
 	 */
-	private static function import_matchups( string $format ): bool {
+	private static function import_matchups( string $format, array $snapshot ): array {
 		$stored = self::matchups( $format );
 		if ( null !== $stored && time() - $stored['checked'] < self::MATCHUP_TTL ) {
-			return false;
+			return array();
 		}
 		$result = Manacost_Koloda_API::get( self::DATASETS[ $format ], array(), 300 );
 		if ( is_wp_error( $result ) || ! empty( $result['stale'] ) ) {
-			return false;
+			return array();
 		}
 		$parsed = self::parse_matchups( $result['data'] ?? null );
 		if ( null === $parsed || ( null !== $stored && $parsed['fetched'] < $stored['fetched'] ) ) {
-			return false;
+			return array();
 		}
+		// Only archetypes with a page: an archetype page reads its own row, not the whole matrix.
+		$slugs = array();
+		foreach ( (array) ( $snapshot['formats'][ $format ]['items'] ?? array() ) as $slug => $item ) {
+			$slugs[ (string) ( $item['en'] ?? '' ) ] = (string) $slug;
+		}
+		unset( $slugs[''] );
+		$parsed['pop']     = array_intersect_key( $parsed['pop'], $slugs );
+		$parsed['rows']    = array_map( static fn( array $row ): array => array_intersect_key( $row, $slugs ), array_intersect_key( $parsed['rows'], $slugs ) );
 		$parsed['checked'] = time();
 		update_option( self::MATCHUPS_PREFIX . $format, $parsed, false );
-		return null === $stored || $stored['rows'] !== $parsed['rows'] || $stored['pop'] !== $parsed['pop'];
+		// Only pages whose own row changed are purged; shares alone wait for the next row change or cache expiry.
+		$paths = array();
+		foreach ( $slugs as $name => $slug ) {
+			if ( ( $stored['rows'][ $name ] ?? null ) !== ( $parsed['rows'][ $name ] ?? null ) ) {
+				$paths[] = HS_Archetypes_Page::detail_path( $format, $slug );
+			}
+		}
+		return $paths;
 	}
 
 	/**
@@ -376,6 +378,11 @@ final class HS_Archetypes_Assets {
 		);
 		$body     = is_wp_error( $response ) ? '' : (string) wp_remote_retrieve_body( $response );
 		if ( 200 !== (int) wp_remote_retrieve_response_code( $response ) || '' === $body || strlen( $body ) >= self::MAX_ART || ! str_starts_with( $body, "\xFF\xD8" ) ) {
+			return null;
+		}
+		// Card art is 512 px: anything else is not what was asked for and is never handed to the decoder.
+		$size = getimagesizefromstring( $body );
+		if ( false === $size || IMAGETYPE_JPEG !== $size[2] || $size[0] < 64 || $size[1] < 64 || $size[0] > self::MAX_SIDE || $size[1] > self::MAX_SIDE ) {
 			return null;
 		}
 		// Imagick picks the decoder by extension: the JPEG goes next to the reserved temp name as .jpg.

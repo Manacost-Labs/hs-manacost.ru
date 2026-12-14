@@ -31,10 +31,27 @@ $read  = static function ( string $name ) use ( $dir, &$files ): array {
 	return $files[ $name ];
 };
 
-// The site dictionary: two archetypes have Russian names, the rest keep their English ones.
+// The site dictionary: archetypes have Russian names, as on production; three keep their English ones.
 $names = array(
-	"C'Thun Druid"  => 'Друид К\'Туна',
-	'Shadow Priest' => 'Жрец Тьмы',
+	"C'Thun Druid"           => 'Друид К\'Туна',
+	'Chef Druid'             => 'Друид-шеф',
+	'Zee Shaman'             => 'Шаман Зи',
+	'Quest Priest'           => 'Жрец с заданием',
+	'Rafaamlock'             => 'Чернокнижник Рафаама',
+	'Thief Priest'           => 'Жрец-вор',
+	"Zee C'Thun Shaman"      => 'Шаман Зи и К\'Туна',
+	'Harold Blood DK'        => 'Рыцарь смерти Крови с Гарольдом',
+	'Mill Rogue'             => 'Разбойник на сжигание колоды',
+	'Blood DK'               => 'Рыцарь смерти Крови',
+	"Void C'Thun DH"         => 'Охотник на демонов Бездны с К\'Туном',
+	'Burn Mage'              => 'Маг на прямом уроне',
+	'Shadow Priest'          => 'Жрец Тьмы',
+	'XL HL Igneous Warrior'  => 'Воин-хайлендер XL',
+	'Boarlock'               => 'Чернокнижник с кабанами',
+	'XL Highlander Warlock'  => 'Чернокнижник-хайлендер XL',
+	'Miracle Rogue'          => 'Разбойник на чудесах',
+	'Pirate Warrior'         => 'Воин-пират',
+	'Lynessa Libram Paladin' => 'Паладин на манускриптах с Линессой',
 );
 $map   = array();
 foreach ( $names as $en => $ru ) {
@@ -60,6 +77,13 @@ if ( ! $deck ) {
 	update_post_meta( $deck_id, '_deck_code', $code );
 	wp_set_object_terms( $deck_id, array( (int) $term['term_id'] ), 'deck_archetype' );
 	$deck = get_post( $deck_id );
+}
+// Class and format terms, as the feed's deck form sets them.
+foreach ( array( array( 'druid', 'Друид', 'deck_class' ), array( 'standart', 'Стандарт', 'deck_mode' ) ) as list( $slug, $label, $taxonomy ) ) {
+	if ( ! term_exists( $slug, $taxonomy ) ) {
+		wp_insert_term( $label, $taxonomy, array( 'slug' => $slug ) );
+	}
+	wp_set_object_terms( (int) $deck->ID, $slug, $taxonomy );
 }
 wp_update_term_count_now( array( (int) $term['term_id'] ), 'deck_archetype' );
 
@@ -182,6 +206,7 @@ echo wp_json_encode(
 		'avif'     => wp_image_editor_supports( array( 'mime_type' => 'image/avif' ) ),
 		'updated'  => $snapshot['updated'] ?? 0,
 		'public'   => '0' !== (string) get_option( 'blog_public' ),
+		'locale'   => get_locale(),
 	),
 	JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
 );

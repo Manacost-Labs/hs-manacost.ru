@@ -1,6 +1,8 @@
 jQuery(document).ready(function($) {
     const deckCardSelector = '.deck-card:not(.hs-decks-ad-card)';
     const feedAdSelector = '.hs-decks-ad-card';
+    // Карточки, встроенные в чужие страницы (архетипы): без пагинации, рекламы и счётчика просмотров ленты.
+    const embedSelector = '[data-hs-decks-embed]';
     let modal = $();
     let modalImg = $();
     let modalLastTrigger = null;
@@ -292,7 +294,9 @@ jQuery(document).ready(function($) {
     }
 
     function setupDeckViewTracking(scope) {
-        const cards = (scope ? $(scope) : $(document)).find(deckCardSelector);
+        const cards = (scope ? $(scope) : $(document)).find(deckCardSelector).filter(function() {
+            return !this.closest(embedSelector);
+        });
         if (!cards.length || typeof IntersectionObserver === 'undefined') {
             return;
         }
@@ -319,7 +323,9 @@ jQuery(document).ready(function($) {
     }
 
     function getDeckCards() {
-        return $(deckCardSelector).not('.no-decks-filter').not('.deck-single');
+        return $(deckCardSelector).not('.no-decks-filter').not('.deck-single').filter(function() {
+            return !this.closest(embedSelector);
+        });
     }
 
     function placeFeedAds(visibleDecks) {
@@ -994,7 +1000,7 @@ jQuery(document).ready(function($) {
         // localStorage; inline-скрипт в начале ленты применяет его до отрисовки.
         function setFeedView(view, persist) {
             const list = view === 'list';
-            $('.hs-decks-container-server').toggleClass('hs-view-list', list);
+            $('.hs-decks-container-server').not(embedSelector).toggleClass('hs-view-list', list);
             $('.hs-view-btn').each(function() {
                 $(this).attr('aria-pressed', String($(this).data('view')) === (list ? 'list' : 'cards') ? 'true' : 'false');
             });
@@ -1424,7 +1430,10 @@ jQuery(document).ready(function($) {
         filterDecks();
     });
     
-    updatePagination();
+    // Страницы, где есть только встроенные колоды, не трогают раскладку ленты при старте.
+    if (getDeckCards().length) {
+        updatePagination();
+    }
     setupAdImpressions();
     setupDeckViewTracking(document);
 });

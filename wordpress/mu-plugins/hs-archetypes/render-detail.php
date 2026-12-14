@@ -48,7 +48,7 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Sections
 		$html  = self::toc( $format, $item, $detail );
 		$html .= self::summary( $item );
 		$html .= self::ranks( $format, $slug );
-		$html .= self::decks( $item, $stats );
+		$html .= self::decks( $format, $item, $stats );
 		$html .= self::mulligan( $analysis, $item );
 		$html .= self::matchups( $format, $item, $analysis );
 		$html .= self::history( $detail['history'] );
@@ -199,10 +199,10 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Sections
 				if ( array() === $list ) {
 					continue;
 				}
-				$html .= '<div class="hs-arch-card"><h3>' . esc_html( $title ) . '</h3><ul class="hs-arch-cards">';
+				$html .= '<div class="hs-arch-card"><h3>' . esc_html( $title ) . '</h3><ul class="hs-alg-tiles hs-arch-mull">';
 				foreach ( $list as $card ) {
-					$html .= '<li class="hs-arch-cards__item">' . self::card_label( $card )
-						. '<span class="hs-arch-cards__n ' . self::impact_tone( $card['ki'] ) . '">' . esc_html( self::signed( $card['ki'] ) ) . '</span></li>';
+					$html .= '<li>' . self::tile( HS_Archetypes_Names::stat_card( $card ) )
+						. '<span class="hs-arch-mull__n ' . self::impact_tone( $card['ki'] ) . '"><span class="screen-reader-text">Винрейт, если оставить: </span>' . esc_html( self::signed( $card['ki'] ) ) . '</span></li>';
 				}
 				$html .= '</ul></div>';
 			}
@@ -217,25 +217,13 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Sections
 			. '</tr></thead><tbody>';
 		foreach ( $cards as $card ) {
 			$name  = HS_Archetypes_Data::card_name( $card );
-			$html .= '<tr><th scope="row" class="hs-arch-table__text" data-value="' . esc_attr( mb_strtolower( $name ) ) . '">' . self::card_label( $card ) . '</th>'
+			$html .= '<tr><th scope="row" class="hs-arch-table__text hs-arch-table__card" data-value="' . esc_attr( mb_strtolower( $name ) ) . '">' . self::tile( HS_Archetypes_Names::stat_card( $card ) ) . '</th>'
 				. self::impact_cell( $card['mi'] ) . self::impact_cell( $card['ki'] ) . self::impact_cell( $card['di'] )
 				. '<td class="hs-arch-table__num" data-value="' . (int) $card['mn'] . '">' . esc_html( self::number( (int) $card['mn'] ) ) . '</td></tr>';
 		}
 		return $html . '</tbody></table></div></section>';
 	}
 
-
-	/**
-	 * A card of the mulligan statistics: the deck feed's portrait (tooltip, lightbox), cost and Russian name.
-	 *
-	 * @param array<string, mixed> $card Mulligan row.
-	 */
-	protected static function card_label( array $card ): string {
-		$portrait = self::portrait( (int) $card['dbf'] );
-		return '<span class="hs-arch-card-label">' . ( '' !== $portrait ? $portrait : '' )
-			. '<span class="hs-arch-cost" aria-label="' . esc_attr( 'мана ' . ( $card['cost'] ?? '?' ) ) . '">' . esc_html( (string) ( $card['cost'] ?? '?' ) ) . '</span>'
-			. '<span class="hs-arch-cards__name">' . esc_html( HS_Archetypes_Data::card_name( $card ) ) . '</span></span>';
-	}
 
 	/**
 	 * Daily winrate and popularity charts.

@@ -66,6 +66,8 @@ final class HS_Archetypes_Page {
 		add_filter( 'rocket_delay_js_exclusions', array( self::class, 'exclude_asset' ) );
 		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'exclude_asset' ) );
 		add_filter( 'rocket_use_native_lazyload_images', array( self::class, 'native_lazyload' ) );
+		// Card tiles open the full card in the site lightbox, which loads on posts only by default.
+		add_filter( 'hs_manacost_lightbox_should_enqueue', static fn( $enqueue ): bool => (bool) $enqueue || ( self::current() && ! self::disabled() ) );
 		foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $prefix ) {
 			add_action( $prefix . self::DISABLE_OPTION, array( self::class, 'switched' ) );
 		}
@@ -302,7 +304,7 @@ final class HS_Archetypes_Page {
 		$selection = self::current_selection();
 		return HS_Archetypes_Data::DEFAULT_RANK === $selection['rank'] && HS_Archetypes_Data::DEFAULT_PERIOD === $selection['period']
 			&& '' === $selection['class'] && 'popularity' === $selection['sort']
-			&& ! ( isset( $_GET['q'] ) && '' !== $_GET['q'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a search address is not the default list.
+			&& ! ( isset( $_GET['q'] ) && is_string( $_GET['q'] ) && '' !== trim( wp_unslash( $_GET['q'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only tested for being blank: a search address is not the default list.
 	}
 
 	/**
@@ -393,6 +395,11 @@ final class HS_Archetypes_Page {
 			HS_Category_Archive::enqueue_style();
 		}
 		wp_enqueue_style( 'hs-archetypes', plugin_dir_url( __FILE__ ) . 'archetypes.css', array(), self::version( 'archetypes.css' ) );
+		// The site's card tile, styled by the Arena legendaries module under its handle.
+		$tiles = dirname( __DIR__ ) . '/hs-arena-legendaries/tiles.css';
+		if ( is_readable( $tiles ) ) {
+			wp_enqueue_style( 'hs-arena-tiles', plugin_dir_url( $tiles ) . 'tiles.css', array(), (string) filemtime( $tiles ) );
+		}
 		wp_enqueue_script(
 			'hs-archetypes',
 			plugin_dir_url( __FILE__ ) . 'archetypes.js',
@@ -426,6 +433,7 @@ final class HS_Archetypes_Page {
 			return $exclusions;
 		}
 		$exclusions[] = '/wp-content/mu-plugins/hs-archetypes/';
+		$exclusions[] = '/wp-content/mu-plugins/hs-arena-legendaries/tiles.css';
 		return array_values( array_unique( $exclusions ) );
 	}
 
