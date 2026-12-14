@@ -7,7 +7,14 @@
 
 defined( 'ABSPATH' ) || exit;
 
-get_header();
+$hs_hub_logo_buffered = ob_start( array( 'HS_Category_Archive_Hubs', 'demote_header_logo' ) );
+try {
+	get_header();
+} finally {
+	if ( $hs_hub_logo_buffered ) {
+		ob_end_flush();
+	}
+}
 $hs_cat_page = HS_Category_Archive_Hubs::page();
 if ( array() !== $hs_cat_page ) {
 	echo HS_Category_Archive_View::head( $hs_cat_page ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building.
