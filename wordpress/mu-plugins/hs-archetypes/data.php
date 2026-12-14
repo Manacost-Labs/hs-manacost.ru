@@ -337,6 +337,67 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	}
 
 	/**
+	 * All-rank patch leaders for the deck feed and overview. Ties favour larger samples.
+	 *
+	 * @param string $format Public format value.
+	 * @return array{top: list<array<string, mixed>>, by_class: array<string, array<string, mixed>>}
+	 */
+	public static function leaders( string $format = self::DEFAULT_FORMAT ): array {
+		$result = array(
+			'top'      => array(),
+			'by_class' => array(),
+		);
+		if ( ! isset( self::FORMATS[ $format ] ) || HS_Archetypes_Page::disabled() ) {
+			return $result;
+		}
+		$rows = self::rows( $format, self::DEFAULT_RANK, self::DEFAULT_PERIOD );
+		foreach ( self::sort( $rows, 'winrate' ) as $row ) {
+			if ( null === $row['wr'] || ! self::indexable( $row ) ) {
+				continue;
+			}
+			$class = (string) $row['class'];
+			if ( count( $result['top'] ) >= 5 && isset( $result['by_class'][ $class ] ) ) {
+				continue;
+			}
+			$row['url'] = HS_Archetypes_Page::detail_url( $format, (string) $row['slug'] );
+			if ( count( $result['top'] ) < 5 ) {
+				$result['top'][] = $row;
+			}
+			if ( isset( self::CLASSES[ $class ] ) ) {
+				$result['by_class'][ $class ] ??= $row;
+			}
+		}
+		return $result;
+	}
+
+	/**
+	 * Difference between daily snapshots, never a comparison of overlapping day/week aggregates.
+	 *
+	 * @param list<array{t: int, games: int, wr: float|null, pop: float|null}> $history Validated daily points.
+	 * @return array{t?: int, wr?: float, pop?: float}
+	 */
+	public static function weekly_change( array $history ): array {
+		$last = array_pop( $history );
+		if ( null === $last || $last['games'] < self::MIN_GAMES ) {
+			return array();
+		}
+		$target = gmdate( 'Y-m-d', $last['t'] - 7 * DAY_IN_SECONDS );
+		foreach ( $history as $point ) {
+			if ( gmdate( 'Y-m-d', $point['t'] ) !== $target || $point['games'] < self::MIN_GAMES ) {
+				continue;
+			}
+			$change = array( 't' => $last['t'] );
+			foreach ( array( 'wr', 'pop' ) as $field ) {
+				if ( isset( $last[ $field ], $point[ $field ] ) ) {
+					$change[ $field ] = round( $last[ $field ] - $point[ $field ], 1 );
+				}
+			}
+			return $change;
+		}
+		return array();
+	}
+
+	/**
 	 * Share of games and weighted winrate of every class in a set of rows.
 	 *
 	 * @param list<array<string, mixed>> $rows Rows of one slice.

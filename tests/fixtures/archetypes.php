@@ -297,8 +297,40 @@ check('301 /archetypes/wild/' === redirect_of('/standard/archetypes/wild/'), 'Th
 check('301 /archetypes/?class=druid' === redirect_of('/standard/archetypes?format=standard&class=druid'), 'The old class filter is kept');
 check('301 /archetypes/wild/big-shaman/' === redirect_of('/standard/archetypes/wild/big-shaman/') && '301 /archetypes/c-thun-druid/' === redirect_of('/standard/archetypes/standard/c-thun-druid'), 'Old archetype addresses redirect');
 
+// The deck feed shares the patch ranking. A class winner can be outside the overall five.
+check(is_callable([HS_Archetypes_Data::class, 'leaders']), 'Deck feed ranking is available');
+$leaders = HS_Archetypes_Data::leaders();
+check(['chef-druid', 'zee-shaman', 'zee-c-thun-shaman', 'c-thun-druid', 'void-c-thun-dh'] === array_column($leaders['top'], 'slug'), 'Winrate ranking breaks ties by games');
+check('chef-druid' === $leaders['by_class']['druid']['slug'] && 'https://hs-manacost.ru/archetypes/burn-mage/' === $leaders['by_class']['mage']['url'], 'Class winners have direct links');
+check(str_contains(HS_Archetypes_Data::leaders('wild')['top'][0]['url'], '/archetypes/wild/'), 'Wild winners stay in Wild');
+check([] === HS_Archetypes_Data::leaders('invalid')['top'], 'An unknown format returns no recommendations');
+$history = $detail['history'];
+$weekly = HS_Archetypes_Data::weekly_change($history);
+check(1.5 === $weekly['wr'] && 17.1 === $weekly['pop'], 'Daily snapshots exactly seven UTC dates apart give percentage point changes');
+$end = end($history);
+$start = ['t' => $end['t'] - 7 * DAY_IN_SECONDS, 'games' => 10000, 'wr' => 61.0, 'pop' => null];
+check([] === HS_Archetypes_Data::weekly_change([array_replace($start, ['t' => $start['t'] + DAY_IN_SECONDS]), $end]), 'No estimate across missing dates');
+$fall = HS_Archetypes_Data::weekly_change([$start, $end]);
+check(-4.0 === $fall['wr'] && !isset($fall['pop']), 'Falling winrate is signed and missing popularity stays unknown');
+check($weekly === $index_items['c-thun-druid']['weekly'], 'Import projects the comparison into the existing list index');
+check(empty($index_items['chef-druid']['weekly']), 'A history for another archetype cannot supply a trend');
+$modified = $snapshot;
+$modified['formats']['standard']['items']['chef-druid']['weekly'] = $fall;
+$modified['slices']['standard:all:patch']['rows']['chef-druid']['games'] = 999;
+$modified['slices']['standard:all:patch']['rows']['zee-shaman']['wr'] = null;
+HS_Archetypes_Data::save($modified);
+check(str_contains(page('/archetypes/'), '-4,0 п. п.'), 'The overview renders declines alongside gains');
+check('zee-c-thun-shaman' === HS_Archetypes_Data::leaders()['top'][0]['slug'], 'Small samples and unknown winrates cannot lead');
+$modified['slices']['standard:all:patch']['fetched'] += 4 * DAY_IN_SECONDS;
+HS_Archetypes_Data::save($modified);
+check(!str_contains(page('/archetypes/'), 'п. п.'), 'History lagging behind the slice cannot supply current movement');
+HS_Archetypes_Data::save($snapshot);
+
 // --- Lists --------------------------------------------------------------------------------
 $html = page('/archetypes/');
+check(str_contains($html, 'Лидеры по винрейту') && str_contains($html, '+17,1 п. п.') && str_contains($html, '+1,5 п. п.'), 'The list has ranking and weekly movement');
+check(str_contains($html, '/category/meta-game/') && str_contains(page('/archetypes/wild/'), '/volnyj/?f=meta'), 'Reports match the format');
+check(!str_contains(page('/archetypes/?rank=legend'), 'за 7 дней'), 'No all-ranks trends for Legend');
 check(200 === $status && 1 === substr_count($html, '<h1'), 'The list has one heading');
 check(14 === substr_count($html, 'class="hs-arch-name"'), 'Every Standard archetype is a row');
 check(str_contains($html, 'href="https://hs-manacost.ru/archetypes/c-thun-druid/"') && str_contains($html, 'Друид К&#039;Туна'), 'Rows link to archetype pages with Russian names');
@@ -399,6 +431,7 @@ check(!in_array('ItemList', $list_graph('/archetypes/?rank=legend&class=mage'), 
 
 // --- Switch and links --------------------------------------------------------------------------
 $options[HS_Archetypes_Page::DISABLE_OPTION] = 1;
+check(['top' => [], 'by_class' => []] === HS_Archetypes_Data::leaders(), 'A disabled section has no feed links');
 check(['error' => '404'] === request('/archetypes/') && ['error' => '404'] === request('/archetypes/wild/'), 'The switch turns the section into a 404');
 check('disabled' === HS_Archetypes_Sync::run()['skipped'] && !isset($scheduled[HS_Archetypes_Sync::HOOK]), 'The switch stops the import');
 unset($options[HS_Archetypes_Page::DISABLE_OPTION]);
