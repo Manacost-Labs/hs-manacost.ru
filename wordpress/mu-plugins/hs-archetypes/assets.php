@@ -134,7 +134,7 @@ final class HS_Archetypes_Assets {
 	 *
 	 * @param array<string, mixed> $snapshot Snapshot.
 	 * @param int                  $deadline Unix time to stop downloading at.
-	 * @return array{changed: bool, left: bool}
+	 * @return array{changed: bool, left: bool, downloaded: int}
 	 */
 	public static function sync( array $snapshot, int $deadline ): array {
 		$changed = false;
@@ -149,6 +149,7 @@ final class HS_Archetypes_Assets {
 		}
 		$wanted = array_diff( array_unique( array_values( $sig ) ), array_keys( $index['files'] ) );
 		$tried  = 0;
+		$stored = 0;
 		foreach ( $wanted as $id ) {
 			if ( time() >= $deadline || $tried >= self::ART_BATCH ) {
 				break;
@@ -165,6 +166,7 @@ final class HS_Archetypes_Assets {
 			$index['files'][ $id ] = $file;
 			unset( $index['miss'][ $id ] );
 			$changed = true;
+			++$stored;
 		}
 		$left = count( array_diff( $wanted, array_keys( $index['files'] ), array_keys( array_filter( $index['miss'], static fn( int $at ): bool => time() - $at < self::MISS_TTL ) ) ) ) > 0;
 		if ( get_option( self::ART_OPTION ) !== $index ) {
@@ -172,8 +174,9 @@ final class HS_Archetypes_Assets {
 		}
 		self::$art = null;
 		return array(
-			'changed' => $changed,
-			'left'    => $left,
+			'changed'    => $changed,
+			'downloaded' => $stored,
+			'left'       => $left,
 		);
 	}
 

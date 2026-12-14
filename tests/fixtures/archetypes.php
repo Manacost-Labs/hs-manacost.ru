@@ -242,6 +242,7 @@ check(null === HS_Archetypes_Data::detail('wild', array_key_first($snapshot['for
 // A batch of 150 from the API plus Innervate, named by the site card dictionary without a request.
 check($stats['cards'] > 100 && $stats['cards'] <= 151 && $stats['backlog'] && isset($scheduled[HS_Archetypes_Sync::MORE_HOOK]), 'Cards are fetched in a bounded batch and a follow-up is booked');
 check(!empty($purged), 'Cached pages are purged after an update');
+check(is_int($stats['elapsed']) && 0 === $stats['art'] && false === $stats['art_left'], 'Runs report elapsed time and art; failed art downloads leave no art backlog');
 // Matchup matrices: one non-autoloaded option per format, keyed by English archetype names.
 $matrix = HS_Archetypes_Assets::matchups('standard');
 check(null !== $matrix && 13 === count($matrix['rows']["C'Thun Druid"]) && !isset($matrix['rows']["C'Thun Druid"]["C'Thun Druid"]) && $matrix['pop']["C'Thun Druid"] > 0, 'The Standard matchup matrix is stored');

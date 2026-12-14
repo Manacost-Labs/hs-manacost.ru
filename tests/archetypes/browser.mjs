@@ -29,7 +29,12 @@ const rows = page => page.locator('#hs-archetypes .hs-arch-table[data-hs-arch-so
 const values = (page, column) => rows(page).evaluateAll((list, index) => list.map(row => parseFloat(row.children[index].getAttribute('data-value'))), column);
 
 check(fixture.standard >= 10 && fixture.wild >= 5 && fixture.top.slug === 'c-thun-druid', 'The import filled both formats');
-check(fixture.runs.at(-1).backlog === false && (fixture.runs[0].updated === 0 || fixture.runs.length > 1), 'Follow-up runs finish the details and card names');
+// A fresh import may finish in one run (the site card dictionary names most cards without requests);
+// either way the last run leaves no work and every archetype got its detail.
+const last = fixture.runs.at(-1);
+const detailed = fixture.runs.reduce((sum, run) => sum + run.details, 0);
+check(last.backlog === false && last.art_left === false && (fixture.runs[0].updated === 0 || detailed >= fixture.standard + fixture.wild) && fixture.art > 0,
+	'Follow-up runs finish the details, card names and art: ' + JSON.stringify(fixture.runs.map(run => [run.updated, run.details, run.cards, run.art, run.backlog, run.art_left, run.elapsed])));
 
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });

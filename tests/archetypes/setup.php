@@ -151,15 +151,15 @@ add_filter(
 delete_option( HS_Archetypes_Page::DISABLE_OPTION );
 // Signature art is downloaded again on every fixture run, through the generated JPEG above.
 delete_option( HS_Archetypes_Assets::ART_OPTION );
-// The first run imports lists, slices and a bounded batch; follow-up runs finish details and cards.
+// The first run imports lists, slices and bounded batches; follow-up runs go on while work is left and each
+// run still makes progress. A run that leaves work without doing any ends the loop (and fails the browser check).
 $runs = array();
-for ( $run = 0; $run < 8; $run++ ) {
-	$stats  = HS_Archetypes_Sync::run( 0 === $run );
+do {
+	$stats  = HS_Archetypes_Sync::run( array() === $runs );
 	$runs[] = $stats;
-	if ( empty( $stats['backlog'] ) ) {
-		break;
-	}
-}
+	$left   = $stats['backlog'] || $stats['art_left'];
+	$moved  = $stats['updated'] + $stats['details'] + $stats['cards'] + $stats['art'] > 0;
+} while ( $left && $moved && count( $runs ) < 40 );
 $snapshot = HS_Archetypes_Data::snapshot();
 $standard = HS_Archetypes_Data::items( 'standard' );
 $wild     = HS_Archetypes_Data::items( 'wild' );

@@ -10,9 +10,10 @@ defined( 'ABSPATH' ) || exit;
 /**
  * WP-Cron job. Every response is validated before it replaces stored data; a failed, empty or older
  * response keeps the previous data. Details and card names are fetched in bounded batches: while some are
- * missing or old, a follow-up run is booked a few minutes later.
+ * missing or old, a follow-up run is booked a few minutes later. Matchups and signature art come after the
+ * core data, with their own time budget, so they neither take time from it nor starve when it is long.
  *
- * @phpstan-type Stats array{updated: int, unchanged: int, failed: int, details: int, cards: int, backlog: bool, skipped: string}
+ * @phpstan-type Stats array{updated: int, unchanged: int, failed: int, details: int, cards: int, backlog: bool, art: int, art_left: bool, elapsed: int, skipped: string}
  */
 final class HS_Archetypes_Sync {
 
@@ -26,6 +27,7 @@ final class HS_Archetypes_Sync {
 	public const CARD_PATH     = '/api/v1/constructed-cards/by-dbf/';
 
 	private const BUDGET       = 40;
+	private const ASSET_BUDGET = 20; // Matchups and art, counted from the end of the core import.
 	private const LOCK         = 'hs_archetypes_sync_lock';
 	private const LOCK_TTL     = 300;
 	private const KEEP         = 300;
@@ -77,6 +79,9 @@ final class HS_Archetypes_Sync {
 			'details'   => 0,
 			'cards'     => 0,
 			'backlog'   => false,
+			'art'       => 0,
+			'art_left'  => false,
+			'elapsed'   => 0,
 			'skipped'   => '',
 		);
 		if ( HS_Archetypes_Page::disabled() ) {
@@ -103,8 +108,10 @@ final class HS_Archetypes_Sync {
 			// Every attempted detail records its time, imported or not.
 			$changed = $changed || ( $snapshot['details'] ?? array() ) !== $before;
 			$left    = self::import_cards( $snapshot, $stats, $started );
-			$assets  = HS_Archetypes_Assets::sync( $snapshot, $started + self::BUDGET + 15 );
-			$left    = $left || $assets['left'];
+			// Matchups and art: a step of their own after the core data, on their own clock.
+			$assets            = HS_Archetypes_Assets::sync( $snapshot, time() + self::ASSET_BUDGET );
+			$stats['art']      = $assets['downloaded'];
+			$stats['art_left'] = $assets['left'];
 			if ( $stats['cards'] > 0 || $assets['changed'] ) {
 				$purge = array_merge( $purge, self::all_paths( $snapshot ) );
 			}
@@ -122,7 +129,8 @@ final class HS_Archetypes_Sync {
 				HS_Archetypes_Page::purge( array_values( array_unique( $purge ) ) );
 			}
 			$stats['backlog'] = null !== self::next_detail( $snapshot ) || $left;
-			if ( $stats['backlog'] && false === wp_next_scheduled( self::MORE_HOOK ) ) {
+			$stats['elapsed'] = time() - $started;
+			if ( ( $stats['backlog'] || $stats['art_left'] ) && false === wp_next_scheduled( self::MORE_HOOK ) ) {
 				wp_schedule_single_event( time() + self::MORE_DELAY, self::MORE_HOOK );
 			}
 		} finally {
