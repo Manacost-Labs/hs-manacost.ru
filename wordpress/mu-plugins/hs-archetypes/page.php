@@ -301,7 +301,8 @@ final class HS_Archetypes_Page {
 	public static function is_default(): bool {
 		$selection = self::current_selection();
 		return HS_Archetypes_Data::DEFAULT_RANK === $selection['rank'] && HS_Archetypes_Data::DEFAULT_PERIOD === $selection['period']
-			&& '' === $selection['class'] && 'popularity' === $selection['sort'];
+			&& '' === $selection['class'] && 'popularity' === $selection['sort']
+			&& ! ( isset( $_GET['q'] ) && '' !== $_GET['q'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a search address is not the default list.
 	}
 
 	/**

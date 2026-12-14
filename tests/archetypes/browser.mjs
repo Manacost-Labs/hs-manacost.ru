@@ -115,7 +115,7 @@ check(/class=druid/.test(page.url()) && await page.evaluate(() => window.hsMarke
 check(await page.locator('#hs-archetypes .hs-arch-switch a').evaluateAll(links => links.every(link => link.href.includes('class=druid'))), 'Rank and period links keep the chosen class');
 const druidRows = page.locator('#hs-archetypes .hs-arch-table tbody tr:not([hidden])');
 check((await druidRows.first().locator('.hs-arch-table__n').textContent()).trim() === '1', 'Visible rows are renumbered');
-const crests = await druidRows.evaluateAll(list => list.map(row => row.querySelector('.hs-arch-crest')?.getAttribute('src') || ''));
+const crests = await druidRows.evaluateAll(list => list.map(row => row.querySelector('.hs-arch-thumb__crest, .hs-arch-crest')?.getAttribute('src') || ''));
 check(crests.length > 0 && crests.every(src => src.includes('/druid.')), 'Class filter keeps only Druid archetypes');
 check((await page.locator('#hs-archetypes .hs-arch-classes a[aria-current] .hs-arch-classes__name').textContent()) === 'Друид', 'Current class is marked');
 
@@ -472,15 +472,76 @@ check(await page.locator(`#hs-archetypes a[href="${fixture.deck}"]`).count() >= 
 // Table of contents jumps to a section.
 await page.locator('#hs-archetypes .hs-arch-toc a[href="#hs-arch-matchups"]').click();
 check(page.url().endsWith('#hs-arch-matchups'), 'Table of contents jumps to the section');
-// Deck code copy.
-await page.locator('#hs-archetypes [data-hs-arch-copy]').first().click();
-await page.locator('#hs-archetypes .hs-arch-copied', { hasText: 'Код скопирован' }).first().waitFor();
+// Deck code copy: the deck feed's own button in each build row.
+await page.locator('#hs-arch-decks .deck-list-row .copy-code-btn').first().click();
+await page.locator('#hs-arch-decks .copy-code-btn.copy-success').first().waitFor();
 const copied = await page.evaluate(() => navigator.clipboard.readText());
 check(copied.startsWith('AAE'), 'Deck code is on the clipboard');
+
+// Builds: feed rows with a mana curve and card strip; «Картинками» shows sized card images in place.
+const builds = page.locator('#hs-arch-decks .hs-arch-build');
+check(await builds.count() >= 2 && await page.locator('#hs-arch-decks .hs-arch-build .deck-list-row').first().isVisible() && await page.locator('#hs-arch-decks .deck-list-row .deck-list-curve').count() >= 2, 'Builds are deck feed rows with a mana curve');
+check((await builds.first().locator('.deck-list-row').textContent()).includes('Самая популярная сборка') && /С картой «|Сборка \d/.test(await builds.nth(1).locator('.deck-list-row').textContent()), 'Builds are named');
+await page.locator('#hs-arch-decks [data-hs-arch-view="cards"]').click();
+check(await page.locator('#hs-arch-decks .hs-arch-build__images').first().isVisible() && !(await page.locator('#hs-arch-decks .hs-arch-build .deck-list-row').first().isVisible()), 'The view switch shows card images in place');
+const images = await page.locator('#hs-arch-decks .hs-arch-build__grid img').evaluateAll(list => list.map(img => [img.getAttribute('width'), img.getAttribute('height'), img.getAttribute('loading'), img.alt]));
+check(images.length >= 20 && images.every(([w, h, lazy, alt]) => w === '256' && h === '388' && lazy === 'lazy' && /\p{Script=Cyrillic}/u.test(alt)), 'Card images are sized, lazy and named in Russian');
+await page.locator('#hs-arch-decks [data-hs-arch-view="list"]').click();
+check(await page.locator('#hs-arch-decks .hs-arch-build .deck-list-row').first().isVisible(), 'The view switch returns to rows');
+
+// Mulligan: portraits with Russian names; hover shows the site card tooltip, a tap opens the lightbox, no long frames.
+const cardNames = await page.locator('#hs-arch-mulligan .hs-arch-cards__name').allTextContents();
+check(cardNames.length > 10 && cardNames.includes('Озарение') && !cardNames.includes('Innervate'), 'Mulligan card names are Russian, also where the API lacks them');
+const portrait = page.locator('#hs-arch-mulligan .hs-arch-portrait .deck-list-card-face').first();
+check(await page.locator('#hs-arch-mulligan .hs-arch-portrait img[width="40"][height="40"]').count() > 10, 'Mulligan cards show sized portraits');
+await portrait.scrollIntoViewIfNeeded();
+await page.waitForTimeout(300);
+await page.evaluate(() => { window.hsLoaf = []; window.hsLong = []; });
+await portrait.hover();
+await page.locator('.hs-tooltip-box').waitFor({ state: 'attached', timeout: 5000 });
+const tooltip = await page.locator('.hs-tooltip-box').evaluate(box => box.classList.contains('is-visible') || box.classList.contains('is-loading'));
+check(tooltip, 'Hover shows the site card tooltip');
+await portrait.click();
+const modal = page.locator('#image-modal');
+await modal.waitFor({ state: 'visible' });
+check(/\/512x\//.test(await modal.locator('img').getAttribute('src')), 'A tap opens the larger card in the lightbox');
+await page.keyboard.press('Escape');
+await modal.waitFor({ state: 'hidden' });
+await page.locator('#hs-arch-decks [data-hs-arch-view="cards"]').click();
+await page.locator('#hs-arch-decks .hs-arch-build__grid img').first().click();
+await modal.waitFor({ state: 'visible' });
+await page.keyboard.press('Escape');
+await modal.waitFor({ state: 'hidden' });
+await page.locator('#hs-arch-decks [data-hs-arch-view="list"]').click();
+await page.waitForTimeout(200);
+const cardFrames = await page.evaluate(() => ({ long: window.hsLong.filter(([, d]) => d > 50).length, blocking: window.hsLoaf.reduce((max, f) => Math.max(max, f.blocking), 0), supported: window.hsLoafSupported, frames: window.hsLoaf.filter(f => f.blocking > 10) }));
+check(cardFrames.long === 0 && (!cardFrames.supported || cardFrames.blocking <= 10), 'Tooltip, lightbox and view switch add no long tasks: ' + JSON.stringify(cardFrames));
+
+// Matchups: a heat grid against classes, ordered in place; a sortable, foldable table against archetypes.
+const heat = page.locator('#hs-arch-heat-list > li');
+check(await heat.count() >= 5 && await page.locator('#hs-arch-heat-list .hs-arch-crest').count() === await heat.count(), 'Class matchups are crest cells');
+const heatColour = await heat.evaluateAll(cells => cells.map(cell => [cell.dataset.wr, getComputedStyle(cell).backgroundColor]));
+check(new Set(heatColour.map(([, colour]) => colour)).size > 2, 'Heat cells are coloured by winrate');
+await page.locator('#hs-arch-matchups [data-hs-arch-order="games"]').click();
+const byGames = await heat.evaluateAll(cells => cells.map(cell => Number(cell.dataset.games)));
+check(byGames.every((value, index) => index === 0 || byGames[index - 1] >= value) && await page.locator('#hs-arch-matchups [data-hs-arch-order="games"]').getAttribute('aria-pressed') === 'true', 'Class matchups reorder by games in place');
+const versus = page.locator('#hs-arch-matchups .hs-arch-table--versus tbody tr');
+check(await versus.count() === fixture.standard - 1 && await versus.filter({ visible: true }).count() === 12, 'Archetype matchups show twelve rows first');
+await page.locator('#hs-arch-matchups [data-hs-arch-unfold]').click();
+check(await versus.filter({ visible: true }).count() === fixture.standard - 1, 'All archetype matchups unfold in place');
+await page.locator('#hs-arch-matchups .hs-arch-table--versus thead button', { hasText: 'Винрейт' }).click();
+const versusWr = await versus.evaluateAll(list => list.map(row => parseFloat(row.children[1].getAttribute('data-value'))));
+check(versusWr.every((value, index) => index === 0 || versusWr[index - 1] >= value) || versusWr.every((value, index) => index === 0 || versusWr[index - 1] <= value), 'Archetype matchups sort by winrate');
+
+// Related: other archetypes of the class as rows with art and numbers; the site's decks as feed cards.
+const siblings = page.locator('#hs-arch-siblings .hs-arch-rows > li');
+check(await siblings.count() >= 1 && await page.locator(`#hs-arch-siblings a[href$="/archetypes/${fixture.top.slug}/"]`).count() === 0, 'Other archetypes of the class exclude the current one');
+check(await page.locator('#hs-arch-siblings .hs-arch-thumb').count() === await siblings.count() && /%/.test(await siblings.first().locator('.hs-arch-rows__wr').textContent()), 'Sibling rows have art and a winrate');
+check(await page.locator('#hs-arch-site .deck-card').count() >= 1 && await page.locator('#hs-arch-site .hs-arch-all a').count() === 1, 'Site decks are feed cards with one link to all of them');
 await page.screenshot({ path: `${shots}/detail-1440.png`, fullPage: true });
-// Wild detail: no mulligan or matchup data, so those sections are left out entirely.
+// Wild detail: no mulligan or class data; archetype matchups and builds stay.
 await page.goto(`${base}/archetypes/wild/${fixture.wildTop}/`);
-check(await page.locator('#hs-arch-mulligan, #hs-arch-matchups').count() === 0 && await page.locator('#hs-arch-decks').count() === 1, 'Wild detail leaves out sections without data');
+check(await page.locator('#hs-arch-mulligan, #hs-arch-heat-list').count() === 0 && await page.locator('#hs-arch-decks').count() === 1 && await page.locator('#hs-arch-matchups .hs-arch-table--versus').count() === 1, 'Wild detail leaves out sections without data');
 
 // The deck collection page links back to the statistics.
 await page.goto(fixture.term);
@@ -500,20 +561,15 @@ for (const path of ['/archetypes/', `/archetypes/${fixture.top.slug}/`]) {
 await page.setViewportSize({ width: 390, height: 900 });
 await page.goto(`${base}/archetypes/`);
 const taps = await page.locator('#hs-archetypes .hs-arch-classes a').evaluateAll(items => items.map(item => item.getBoundingClientRect().height));
-check(taps.every(height => height >= 44), 'Class tiles are large enough to tap');
-// Phone class strip: compact, whole words, no share line; rank and period options wrap instead of scrolling.
+check(taps.every(height => height >= 44), 'Class crests are large enough to tap');
+// Phone class strip: compact crests, no share line; rank and period options wrap instead of scrolling.
 for (const width of [320, 390]) {
 	await page.setViewportSize({ width, height: 900 });
 	await page.waitForTimeout(150);
 	const strip = await page.locator('#hs-archetypes .hs-arch-classes ul').evaluate(list => list.getBoundingClientRect().height);
 	check(strip <= (width < 360 ? 340 : 290), `Class strip is compact at ${width}px: ${Math.round(strip)}px`);
-	const cut = await page.locator('#hs-archetypes .hs-arch-classes__name').evaluateAll(names => names.filter(name => {
-		name.style.overflowWrap = 'normal';
-		const over = name.scrollWidth > name.clientWidth + 1;
-		name.style.overflowWrap = '';
-		return over;
-	}).map(name => name.textContent));
-	check(cut.length === 0, `Class names fit without breaking a word at ${width}px: ${cut.join(', ')}`);
+	const crests = await page.locator('#hs-archetypes .hs-arch-classes a').evaluateAll(links => links.map(link => [link.querySelector('img, .hs-arch-classes__all')?.getBoundingClientRect().width || 0, link.getAttribute('title') || link.textContent.trim()]));
+	check(crests.every(([size, name]) => size >= 30 && name !== ''), `Every class is a named crest at ${width}px`);
 	check(await page.locator('#hs-archetypes .hs-arch-classes__share').evaluateAll(items => items.every(item => getComputedStyle(item).display === 'none')), `No share line on phones at ${width}px`);
 	const hidden = await page.locator('#hs-archetypes .hs-arch-switch ul').evaluateAll(lists => lists.filter(list => list.scrollWidth > list.clientWidth + 1 || [...list.querySelectorAll('li')].some(item => item.getBoundingClientRect().right > document.documentElement.clientWidth)).length);
 	check(hidden === 0, `Every rank and period option is in view at ${width}px`);
@@ -521,6 +577,30 @@ for (const width of [320, 390]) {
 await page.setViewportSize({ width: 390, height: 900 });
 const sticky = await rows(page).first().locator('th').evaluate(cell => getComputedStyle(cell).position);
 check(sticky === 'sticky', 'Archetype names stay in view while the table scrolls');
+
+// Search filters the rows in place: no request, no reload; the address keeps the query for sharing.
+await page.setViewportSize({ width: 1440, height: 1000 });
+await page.goto(`${base}/archetypes/`);
+check(await page.locator('#hs-archetypes .hs-arch-table[data-hs-arch-sortable] tbody .hs-arch-thumb').count() === fixture.standard, 'Every row has its archetype art or crest');
+check(await page.locator('#hs-archetypes .hs-arch-thumb img').evaluateAll(list => list.every(img => img.getAttribute('width') && img.getAttribute('height'))), 'Row images are sized');
+check(await page.locator('#hs-archetypes .hs-arch-switch').getByText('Ранг', { exact: true }).count() === 0, 'No bare rank and period labels');
+const searched = [];
+page.on('request', request => { if (request.resourceType() === 'document' || request.resourceType() === 'fetch') searched.push(request.url()); });
+await page.evaluate(() => { window.hsMarker = 'kept'; });
+await page.locator('#hs-arch-q').fill('друид');
+await page.waitForFunction(() => document.querySelectorAll('#hs-archetypes tbody tr.is-unmatched').length > 0);
+// Names and class names are searched: «друид» finds Russian names and English-named Druid archetypes.
+const found = await rows(page).filter({ visible: true }).evaluateAll(list => list.map(row => row.getAttribute('data-search') || ''));
+check(found.length >= 2 && found.length < fixture.standard && found.every(text => text.includes('друид')), 'Search narrows the rows: ' + found.length);
+await page.locator('#hs-arch-q').press('Enter');
+await page.waitForTimeout(200);
+check(searched.length === 0 && await page.evaluate(() => window.hsMarker) === 'kept' && /[?&]q=/.test(page.url()), 'Search needs no request or reload: ' + searched.join(', '));
+await page.locator('#hs-arch-q').fill('');
+await page.waitForFunction(() => document.querySelectorAll('#hs-archetypes tbody tr.is-unmatched').length === 0);
+check(await rows(page).filter({ visible: true }).count() === fixture.standard, 'Clearing the search shows every row');
+const served = await (await context.request.get(`${base}/archetypes/?q=${encodeURIComponent('друид')}`)).text();
+check((served.match(/class="hs-arch-name"/g) || []).length === found.length, 'The search address is filtered on the server too');
+await page.setViewportSize({ width: 390, height: 900 });
 
 // Dark theme.
 const dark = await browser.newContext({ viewport: { width: 1024, height: 900 } });

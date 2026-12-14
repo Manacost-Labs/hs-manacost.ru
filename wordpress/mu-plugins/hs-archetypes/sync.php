@@ -103,7 +103,9 @@ final class HS_Archetypes_Sync {
 			// Every attempted detail records its time, imported or not.
 			$changed = $changed || ( $snapshot['details'] ?? array() ) !== $before;
 			$left    = self::import_cards( $snapshot, $stats, $started );
-			if ( $stats['cards'] > 0 ) {
+			$assets  = HS_Archetypes_Assets::sync( $snapshot, $started + self::BUDGET + 15 );
+			$left    = $left || $assets['left'];
+			if ( $stats['cards'] > 0 || $assets['changed'] ) {
 				$purge = array_merge( $purge, self::all_paths( $snapshot ) );
 			}
 			if ( $changed ) {
@@ -198,10 +200,19 @@ final class HS_Archetypes_Sync {
 	 * @return bool Whether cards are left for a follow-up run.
 	 */
 	private static function import_cards( array $snapshot, array &$stats, int $started ): bool {
-		$misses  = get_transient( self::MISSES );
-		$misses  = is_array( $misses ) ? $misses : array();
-		$missing = array_values( array_diff( self::missing_cards( $snapshot ), array_keys( $misses ) ) );
-		$cards   = HS_Archetypes_Data::cards();
+		$misses = get_transient( self::MISSES );
+		$misses = is_array( $misses ) ? $misses : array();
+		$wanted = self::missing_cards( $snapshot, true );
+		$cards  = HS_Archetypes_Data::cards();
+		// Russian names of the site dictionary first: no request, and English-only names get replaced.
+		$named = HS_Archetypes_Assets::russian_names( $cards, $wanted );
+		if ( $named !== $cards ) {
+			foreach ( $named as $dbf => $card ) {
+				$stats['cards'] += ( $cards[ $dbf ] ?? null ) !== $card ? 1 : 0;
+			}
+			$cards = $named;
+		}
+		$missing = array_values( array_diff( $wanted, array_keys( $cards ), array_keys( $misses ) ) );
 		$tried   = 0;
 		foreach ( $missing as $dbf ) {
 			if ( time() - $started > self::BUDGET || $tried >= self::CARD_BATCH ) {
@@ -401,9 +412,10 @@ final class HS_Archetypes_Sync {
 	 * Cards of the shown decks and mulligan tables still missing from the dictionary, most popular archetypes first.
 	 *
 	 * @param array<string, mixed> $snapshot Snapshot.
+	 * @param bool                 $all      Also the cards already known.
 	 * @return list<int>
 	 */
-	private static function missing_cards( array $snapshot ): array {
+	private static function missing_cards( array $snapshot, bool $all = false ): array {
 		$known = HS_Archetypes_Data::cards();
 		$queue = array();
 		foreach ( array_keys( HS_Archetypes_Data::FORMATS ) as $format ) {
@@ -423,7 +435,7 @@ final class HS_Archetypes_Sync {
 				}
 			}
 		}
-		$queue = array_diff_key( $queue, $known );
+		$queue = $all ? $queue : array_diff_key( $queue, $known );
 		arsort( $queue );
 		return array_keys( $queue );
 	}

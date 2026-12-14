@@ -56,12 +56,22 @@ class ArchetypesTest(unittest.TestCase):
         self.assertIn("url.origin === window.location.origin && LIST_PATH.test(url.pathname)", source)
 
     def test_page_never_calls_the_provider(self):
+        # The hourly job (sync.php, assets.php) reads the Data API; only assets.php downloads card art,
+        # once per card, from the HearthstoneJSON CDN with wp_safe_remote_get. Pages only read options.
         for path in PLUGIN.glob("*.php"):
             source = path.read_text(encoding="utf-8")
-            self.assertNotIn("wp_remote_", source, path.name)
-            if path.name != "sync.php":
+            if path.name == "assets.php":
+                self.assertEqual(re.findall(r"wp_(?:safe_)?remote_(?:get|post|request|head)\(", source), ["wp_safe_remote_get("])
+                self.assertIn("ART_SOURCE = 'https://art.hearthstonejson.com/v1/512x/'", source)
+                self.assertIn("self::ART_SOURCE . rawurlencode( $id ) . '.jpg'", source)
+            else:
+                self.assertNotIn("wp_remote_", source, path.name)
+            if path.name not in ("sync.php", "assets.php"):
                 self.assertNotIn("Manacost_Koloda_API", source, path.name)
         self.assertIn("Manacost_Koloda_API::get", (PLUGIN / "sync.php").read_text(encoding="utf-8"))
+        # Art goes nowhere near the rate-limited image proxy.
+        for path in PLUGIN.glob("*.php"):
+            self.assertNotIn("hs_smart_tooltip_image_proxy_url", path.read_text(encoding="utf-8"), path.name)
 
     def test_no_source_names_on_the_page(self):
         for name in ("render.php", "seo.php", "links.php", "archetypes.js", "archetypes.css"):

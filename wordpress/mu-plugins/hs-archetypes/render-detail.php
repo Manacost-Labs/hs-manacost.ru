@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Every section is printed only when it has data: no empty headings.
  */
-abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Parts {
+abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Sections {
 
 	// --- Archetype page -------------------------------------------------------------
 
@@ -38,7 +38,7 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Parts {
 		if ( $meta['fetched'] > 0 ) {
 			$facts[] = 'обновлено ' . self::date( $meta['fetched'] );
 		}
-		$head = self::masthead( $name, HS_Archetypes_Seo::trail( $format, $item ), self::class_art( $class, $format ), $class, self::detail_desc( $format, $item ), $facts );
+		$head = self::masthead( $name, HS_Archetypes_Seo::trail( $format, $item ), self::archetype_art( $format, (string) $item['slug'], $class ), $class, self::detail_desc( $format, $item ), $facts );
 
 		$analysis = $detail['analysis'];
 		$stats    = array();
@@ -50,9 +50,9 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Parts {
 		$html .= self::ranks( $format, $slug );
 		$html .= self::decks( $item, $stats );
 		$html .= self::mulligan( $analysis, $item );
-		$html .= self::matchups( $analysis );
+		$html .= self::matchups( $format, $item, $analysis );
 		$html .= self::history( $detail['history'] );
-		$html .= self::detail_links( $format, $item );
+		$html .= self::related( $format, $item );
 		return $head . self::frame( $html, 'detail' );
 	}
 
@@ -85,7 +85,7 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Parts {
 		if ( ! empty( $detail['analysis']['cards'] ) ) {
 			$parts['hs-arch-mulligan'] = 'Муллиган';
 		}
-		if ( ! empty( $detail['analysis']['classes'] ) ) {
+		if ( ! empty( $detail['analysis']['classes'] ) || array() !== (array) ( HS_Archetypes_Assets::matchups( $format )['rows'][ (string) ( $item['en'] ?? '' ) ] ?? array() ) ) {
 			$parts['hs-arch-matchups'] = 'Матчапы';
 		}
 		if ( count( $detail['history'] ) >= 3 ) {
@@ -167,50 +167,7 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Parts {
 		return $html . '</tbody></table></div></section>';
 	}
 
-	/**
-	 * Best decks with codes, card lists and links to the same deck on the site.
-	 *
-	 * @param array<string, mixed>             $item  Archetype.
-	 * @param array<int, array<string, mixed>> $stats Mulligan rows keyed by dbf.
-	 */
-	protected static function decks( array $item, array $stats ): string {
-		if ( array() === $item['decks'] ) {
-			return '';
-		}
-		$html = '<section class="hs-arch-section" id="hs-arch-decks" aria-labelledby="hs-arch-decks-h"><h2 class="hs-arch-h2" id="hs-arch-decks-h">Лучшие колоды</h2>'
-			. '<ol class="hs-arch-decks">';
-		foreach ( $item['decks'] as $index => $deck ) {
-			$cards = HS_Archetypes_Data::deck_cards( $deck, $stats );
-			$label = 0 === $index ? 'Самая популярная сборка' : 'Сборка ' . ( $index + 1 );
-			$html .= '<li class="hs-arch-card hs-arch-deck"><div class="hs-arch-deck__head"><h3>' . esc_html( $label ) . '</h3><p class="hs-arch-deck__meta">'
-				. esc_html( self::number( (int) $deck['games'] ) . ' ' . self::plural( (int) $deck['games'], 'игра', 'игры', 'игр' ) )
-				. ( null !== $deck['wr'] ? ' · <span class="' . self::tone( $deck['wr'] ) . '">' . esc_html( self::pct( $deck['wr'] ) ) . ' побед</span>' : '' ) . '</p></div>'
-				. '<p class="hs-arch-deck__actions"><button type="button" class="hs-arch-btn" data-hs-arch-copy="' . esc_attr( (string) $deck['code'] ) . '">Скопировать код</button>'
-				. ( ! empty( $deck['url'] ) ? '<a class="hs-arch-more" href="' . esc_url( home_url( (string) $deck['url'] ) ) . '">Колода на сайте</a>' : '' )
-				. '<span class="hs-arch-copied" role="status" aria-live="polite"></span></p>';
-			if ( null !== $cards ) {
-				$list  = self::card_list( $cards );
-				$html .= 0 === $index ? $list : '<details class="hs-arch-deck__cards"><summary>Состав колоды</summary>' . $list . '</details>';
-			}
-			$html .= '<input class="hs-arch-code" type="text" readonly value="' . esc_attr( (string) $deck['code'] ) . '" aria-label="' . esc_attr( 'Код колоды: ' . $label ) . '"></li>';
-		}
-		return $html . '</ol></section>';
-	}
 
-	/**
-	 * Card list of a deck.
-	 *
-	 * @param list<array<string, mixed>> $cards Cards in display order.
-	 */
-	protected static function card_list( array $cards ): string {
-		$html = '<ul class="hs-arch-cards">';
-		foreach ( $cards as $card ) {
-			$html .= '<li class="hs-arch-cards__item is-' . esc_attr( (string) ( '' !== (string) $card['rarity'] ? $card['rarity'] : 'common' ) ) . '"><span class="hs-arch-cost" aria-label="' . esc_attr( 'мана ' . ( $card['cost'] ?? '?' ) ) . '">' . esc_html( (string) ( $card['cost'] ?? '?' ) ) . '</span>'
-				. '<span class="hs-arch-cards__name">' . esc_html( (string) $card['name'] ) . '</span>'
-				. ( $card['n'] > 1 ? '<span class="hs-arch-cards__n">×' . (int) $card['n'] . '</span>' : ( 'legendary' === $card['rarity'] ? '<span class="hs-arch-cards__n" aria-label="легендарная">★</span>' : '' ) ) . '</li>';
-		}
-		return $html . '</ul>';
-	}
 
 	/**
 	 * Mulligan guide: cards worth keeping and the full card table.
@@ -244,7 +201,7 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Parts {
 				}
 				$html .= '<div class="hs-arch-card"><h3>' . esc_html( $title ) . '</h3><ul class="hs-arch-cards">';
 				foreach ( $list as $card ) {
-					$html .= '<li class="hs-arch-cards__item"><span class="hs-arch-cost">' . esc_html( (string) ( $card['cost'] ?? '?' ) ) . '</span><span class="hs-arch-cards__name">' . esc_html( HS_Archetypes_Data::card_name( $card ) ) . '</span>'
+					$html .= '<li class="hs-arch-cards__item">' . self::card_label( $card )
 						. '<span class="hs-arch-cards__n ' . self::impact_tone( $card['ki'] ) . '">' . esc_html( self::signed( $card['ki'] ) ) . '</span></li>';
 				}
 				$html .= '</ul></div>';
@@ -260,35 +217,24 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Parts {
 			. '</tr></thead><tbody>';
 		foreach ( $cards as $card ) {
 			$name  = HS_Archetypes_Data::card_name( $card );
-			$html .= '<tr><th scope="row" class="hs-arch-table__text" data-value="' . esc_attr( mb_strtolower( $name ) ) . '"><span class="hs-arch-cost">' . esc_html( (string) ( $card['cost'] ?? '?' ) ) . '</span> ' . esc_html( $name ) . '</th>'
+			$html .= '<tr><th scope="row" class="hs-arch-table__text" data-value="' . esc_attr( mb_strtolower( $name ) ) . '">' . self::card_label( $card ) . '</th>'
 				. self::impact_cell( $card['mi'] ) . self::impact_cell( $card['ki'] ) . self::impact_cell( $card['di'] )
 				. '<td class="hs-arch-table__num" data-value="' . (int) $card['mn'] . '">' . esc_html( self::number( (int) $card['mn'] ) ) . '</td></tr>';
 		}
 		return $html . '</tbody></table></div></section>';
 	}
 
+
 	/**
-	 * Matchups against every class.
+	 * A card of the mulligan statistics: the deck feed's portrait (tooltip, lightbox), cost and Russian name.
 	 *
-	 * @param array<string, mixed>|null $analysis Stored analysis.
+	 * @param array<string, mixed> $card Mulligan row.
 	 */
-	protected static function matchups( ?array $analysis ): string {
-		$classes = (array) ( $analysis['classes'] ?? array() );
-		if ( array() === $classes ) {
-			return '';
-		}
-		usort( $classes, static fn( array $a, array $b ): int => $b['wr'] <=> $a['wr'] );
-		$html = '<section class="hs-arch-section" id="hs-arch-matchups" aria-labelledby="hs-arch-matchups-h"><h2 class="hs-arch-h2" id="hs-arch-matchups-h">Матчапы против классов</h2>'
-			. self::sample_note( $analysis )
-			. '<ul class="hs-arch-matchups">';
-		foreach ( $classes as $row ) {
-			$offset = max( -50, min( 50, (int) round( ( $row['wr'] - 50 ) * 50 / 20 ) ) );
-			$html  .= '<li>' . self::crest( (string) $row['class'], 28 ) . '<span class="hs-arch-matchups__name">' . esc_html( HS_Archetypes_Data::CLASSES[ $row['class'] ] ) . '</span>'
-				. '<span class="hs-arch-matchups__bar" aria-hidden="true"><span class="' . ( $offset >= 0 ? 'is-up' : 'is-down' ) . '" style="' . ( $offset >= 0 ? 'left:50%;width:' . $offset . '%' : 'left:' . ( 50 + $offset ) . '%;width:' . ( -$offset ) . '%' ) . '"></span></span>'
-				. '<span class="hs-arch-matchups__wr ' . self::tone( $row['wr'] ) . '">' . esc_html( self::pct( $row['wr'] ) ) . '</span>'
-				. '<span class="hs-arch-matchups__games">' . esc_html( self::number( (int) $row['games'] ) . ' ' . self::plural( (int) $row['games'], 'игра', 'игры', 'игр' ) ) . '</span></li>';
-		}
-		return $html . '</ul></section>';
+	protected static function card_label( array $card ): string {
+		$portrait = self::portrait( (int) $card['dbf'] );
+		return '<span class="hs-arch-card-label">' . ( '' !== $portrait ? $portrait : '' )
+			. '<span class="hs-arch-cost" aria-label="' . esc_attr( 'мана ' . ( $card['cost'] ?? '?' ) ) . '">' . esc_html( (string) ( $card['cost'] ?? '?' ) ) . '</span>'
+			. '<span class="hs-arch-cards__name">' . esc_html( HS_Archetypes_Data::card_name( $card ) ) . '</span></span>';
 	}
 
 	/**
@@ -337,37 +283,5 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Parts {
 			. '<div class="hs-arch-chart__plot"><span class="hs-arch-chart__y hs-arch-chart__y--top">' . esc_html( self::pct( $high ) ) . '</span><span class="hs-arch-chart__y hs-arch-chart__y--bottom">' . esc_html( self::pct( $low ) ) . '</span>'
 			. '<svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="' . esc_attr( $summary ) . '"><polyline points="' . esc_attr( implode( ' ', $coords ) ) . '" fill="none" vector-effect="non-scaling-stroke"/></svg></div>'
 			. '<p class="hs-arch-chart__x"><span>' . esc_html( self::day( (int) $points[0]['t'] ) ) . '</span><span>' . esc_html( self::day( (int) $points[ $last ]['t'] ) ) . '</span></p></figure>';
-	}
-
-	/**
-	 * Same-class archetypes, the deck archetype page and the other format.
-	 *
-	 * @param string               $format Public format value.
-	 * @param array<string, mixed> $item   Archetype.
-	 */
-	protected static function detail_links( string $format, array $item ): string {
-		$html = '';
-		if ( '' !== $item['class'] ) {
-			$siblings = array_filter( HS_Archetypes_Data::items( $format ), static fn( array $other ): bool => $other['class'] === $item['class'] && $other['slug'] !== $item['slug'] );
-			uasort( $siblings, static fn( array $a, array $b ): int => $b['games'] <=> $a['games'] );
-			$links = array();
-			foreach ( array_slice( $siblings, 0, 8 ) as $other ) {
-				$links[] = array( HS_Archetypes_Page::detail_path( $format, (string) $other['slug'] ), (string) $other['name'] );
-			}
-			if ( array() !== $links ) {
-				$html .= self::links( 'Другие архетипы класса ' . HS_Archetypes_Data::CLASSES[ $item['class'] ], $links );
-			}
-		}
-		$links = array();
-		if ( ! empty( $item['term'] ) ) {
-			$links[] = array( (string) $item['term']['url'], 'Все колоды «' . $item['term']['name'] . '» на сайте (' . (int) $item['term']['n'] . ')' );
-		}
-		$other = 'wild' === $format ? 'standard' : 'wild';
-		if ( null !== HS_Archetypes_Data::item( $other, (string) $item['slug'] ) ) {
-			$links[] = array( HS_Archetypes_Page::detail_path( $other, (string) $item['slug'] ), $item['name'] . ' в ' . ( 'wild' === $other ? 'Вольном формате' : 'Стандарте' ) );
-		}
-		$links[] = array( HS_Archetypes_Page::list_path( $format ), 'Все архетипы ' . ( 'wild' === $format ? 'Вольного формата' : 'Стандарта' ) );
-		$links[] = array( '/hearthstone-top-decks/', 'Лента колод' );
-		return $html . self::links( 'Колоды и статистика', $links );
 	}
 }

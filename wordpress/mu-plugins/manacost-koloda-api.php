@@ -167,8 +167,8 @@ final class Manacost_Koloda_API {
 			'#^/v1/hsreplay/assemble(?:/cards)?$#D',
 			'#^/v1/battlegrounds/matches(?:/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$#D',
 			'#^/v1/battlegrounds/firestone/(?:compositions|composition-strategies)$#D',
-			// Only the published datasets used by the tier lists.
-			'#^/datasets/(?:hsreplay_(?:arena_legendaries|battlegrounds_comps)|firestone_bg_composition_strategies)$#D',
+			// Only the published datasets used by the tier lists and the archetype matchups.
+			'#^/datasets/(?:hsreplay_(?:arena_legendaries|battlegrounds_comps)|firestone_bg_composition_strategies|hsguru_matchups_(?:legend|wild_legend))$#D',
 			// Compact view of the Arena card statistics (card tier list); only this one view.
 			'#^/demo/view/hsreplay_arena_cards_advanced$#D',
 			'#^/api/(?:db/(?:decks|archetypes(?:/[0-9]+(?:/(?:mulligan|matchups|decks|history))?)?|cards/trends|bg/minions(?:/[0-9]+(?:/history)?)?)|bg/(?:trinkets|heroes(?:/(?:duos|[0-9]+(?:/(?:tavern-up|hero-power|best-composition))?))?)|hsreplay/archetypes|patches(?:/[0-9][A-Za-z0-9_.-]*)?)$#D',

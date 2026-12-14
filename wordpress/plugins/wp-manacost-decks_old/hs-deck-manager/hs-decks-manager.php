@@ -127,6 +127,8 @@ class HS_Decks_Manager {
         add_shortcode('hs_deck_group', array($this, 'deck_group_shortcode'));
         add_shortcode('hs_decks_random', array($this, 'decks_random_shortcode'));
         add_shortcode('hs_deck_archetype', array($this, 'archetype_shortcode'));
+        // Read-only embed for other sections (archetype statistics): the feed's own list rows and cards.
+        add_filter('hs_decks_embed', array($this, 'embed_markup'), 10, 2);
         add_action('wp_ajax_copy_deck_code', array($this, 'track_copy'));
         add_action('wp_ajax_nopriv_copy_deck_code', array($this, 'track_copy'));
         add_action('wp_ajax_hs_decks_filter', array($this, 'handle_filter_decks_ajax'));
@@ -838,6 +840,77 @@ class HS_Decks_Manager {
             . '" data-image-raw="' . esc_url($card['raw_image']) . '">' . $label . '</span>';
     }
 
+    /** True while embed_markup renders feed cards for another page. */
+    private $embedding = false;
+
+    /**
+     * Feed markup for another section, built by the feed's own renderers. Nothing is written.
+     *
+     * $args['posts']: published hs_deck IDs, shown as feed cards in the list view.
+     * $args['rows']: decks that are not posts, each {title, code, class, games, winrate}, shown as
+     * list rows (class is a class key such as 'druid').
+     * $args['card']: one card dbf id, shown as the list view's card portrait with its tooltip.
+     *
+     * @param string $html Markup from an earlier filter.
+     * @param array  $args What to render.
+     * @return string
+     */
+    public function embed_markup($html, $args) {
+        $args = is_array($args) ? $args : array();
+        $out = '';
+        if (!empty($args['posts']) && is_array($args['posts'])) {
+            $ids = array_values(array_filter(array_map('absint', $args['posts']), static function ($id) {
+                return $id > 0 && get_post_type($id) === 'hs_deck' && get_post_status($id) === 'publish';
+            }));
+            update_object_term_cache($ids, 'hs_deck');
+            // Embedded on the site's own archetype page: no outside «Об архетипе» link.
+            $this->embedding = true;
+            foreach ($ids as $id) {
+                $out .= $this->render_deck_card($id);
+            }
+            $this->embedding = false;
+        }
+        if (!empty($args['rows']) && is_array($args['rows'])) {
+            foreach ($args['rows'] as $row) {
+                if (!is_array($row) || empty($row['code'])) {
+                    continue;
+                }
+                $key = isset($row['class']) ? (string) $row['class'] : '';
+                $key = array('demonhunter' => 'dh', 'deathknight' => 'dk')[$key] ?? $key;
+                $winrate = isset($row['winrate']) && is_numeric($row['winrate']) ? (float) $row['winrate'] : null;
+                $games = isset($row['games']) ? absint($row['games']) : 0;
+                $out .= $this->render_deck_list_row(array(
+                    'post_id' => 0,
+                    'title' => isset($row['title']) ? (string) $row['title'] : '',
+                    'permalink' => isset($row['permalink']) ? (string) $row['permalink'] : '',
+                    'class_icon_url' => $this->get_filter_class_icon_url(array($key), array()),
+                    'class_name' => isset($row['class_name']) ? (string) $row['class_name'] : '',
+                    'dust' => 0,
+                    'deck_code' => (string) $row['code'],
+                    'has_stats' => $games > 0 || $winrate !== null,
+                    'games' => number_format($games, 0, ',', ' '),
+                    'winrate_label' => $winrate === null ? '—' : number_format($winrate, 1, ',', ''),
+                    'winrate_class' => $winrate === null ? '' : ($winrate >= 50 ? 'good' : ($winrate >= 40 ? 'medium' : 'low')),
+                    'streamer' => '',
+                    'added' => array('html' => '', 'text' => ''),
+                ));
+            }
+        }
+        if (!empty($args['card'])) {
+            $card = $this->get_tooltip_card_data(absint($args['card']));
+            if (!empty($card)) {
+                $mana = $this->get_card_mana_map();
+                $card['count'] = 1;
+                $card['cost'] = isset($mana[(int) $card['dbf_id']]) ? $mana[(int) $card['dbf_id']] : null;
+                $out .= $this->render_deck_list_card($card);
+            }
+        }
+        if ($out !== '') {
+            $this->enqueue_front_assets();
+        }
+        return $html . $out;
+    }
+
     private function render_copy_code_button($deck_code) {
         return '<button type="button" class="copy-code-btn" data-code="' . esc_attr($deck_code) . '">'
             . '<span class="copy-code-icon" aria-hidden="true">'
@@ -853,7 +926,7 @@ class HS_Decks_Manager {
      * в индексе формата, иначе — список архетипов Стандарта или Вольного.
      */
     private function render_deck_archetype_link($post_id, $title, array $mode_slugs) {
-        if (!class_exists('Unified_HS_Hearthpulse_Archetypes')) {
+        if ($this->embedding || !class_exists('Unified_HS_Hearthpulse_Archetypes')) {
             return '';
         }
 

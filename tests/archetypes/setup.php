@@ -10,9 +10,12 @@
  */
 
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
-$activation = activate_plugin( 'wp-manacost-decks_old/unified-hs-plugins.php' );
-if ( is_wp_error( $activation ) ) {
-	throw new RuntimeException( $activation->get_error_message() );
+// The deck feed and the site card tooltip, whose portraits, lightbox and dictionary the pages reuse.
+foreach ( array( 'wp-manacost-decks_old/unified-hs-plugins.php', 'hs-tooltip/hs-smart-tooltip.php' ) as $plugin ) {
+	$activation = activate_plugin( $plugin );
+	if ( is_wp_error( $activation ) ) {
+		throw new RuntimeException( $activation->get_error_message() );
+	}
 }
 require_once WP_PLUGIN_DIR . '/wp-manacost-decks_old/unified-hs-plugins.php';
 if ( ! post_type_exists( 'hs_deck' ) ) {
@@ -60,11 +63,36 @@ if ( ! $deck ) {
 }
 wp_update_term_count_now( array( (int) $term['term_id'] ), 'deck_archetype' );
 
+// Card costs of the deck feed (its card database on the site), for the mana curve of the build rows.
+$mana = array();
+foreach ( $read( 'cards' ) as $card ) {
+	$mana[ (int) $card['dbf'] ] = (int) $card['mana_cost'];
+}
+set_transient( 'hs_decks_card_mana_v1', $mana, DAY_IN_SECONDS );
+
 $requests = array();
 add_filter(
 	'pre_http_request',
 	static function ( $pre, $args, $url ) use ( $read, &$requests ) {
 		$parts = wp_parse_url( $url );
+		if ( 'art.hearthstonejson.com' === ( $parts['host'] ?? '' ) && preg_match( '~^/v1/512x/[A-Za-z0-9_]+\.jpg$~', (string) ( $parts['path'] ?? '' ) ) ) {
+			// Signature card art: a generated JPEG, so the conversion to webp/avif is the real one.
+			$requests[] = $url;
+			$image      = imagecreatetruecolor( 512, 512 );
+			imagefill( $image, 0, 0, (int) imagecolorallocate( $image, 40 + crc32( $url ) % 160, 90, 140 ) );
+			ob_start();
+			imagejpeg( $image, null, 85 );
+			return array(
+				'headers'  => array( 'content-type' => 'image/jpeg' ),
+				'body'     => (string) ob_get_clean(),
+				'response' => array(
+					'code'    => 200,
+					'message' => 'OK',
+				),
+				'cookies'  => array(),
+				'filename' => null,
+			);
+		}
 		if ( 'api.kolodahearthstone.com' !== ( $parts['host'] ?? '' ) ) {
 			return new WP_Error( 'http_request_blocked', 'No network in the integration fixture.' );
 		}
@@ -95,7 +123,15 @@ add_filter(
 			$body = $read( 'analysis' );
 		} elseif ( str_starts_with( $path, '/api/v1/constructed-cards/by-dbf/' ) ) {
 			$card = $read( 'cards' )[ substr( $path, strlen( '/api/v1/constructed-cards/by-dbf/' ) ) ] ?? null;
+			if ( null !== $card && 254 === (int) $card['dbf'] ) {
+				// As on production: the API lacks the Russian name, the site card dictionary has it.
+				$card['name']['ru'] = '';
+			}
 			$body = null === $card ? null : array( 'data' => $card );
+		} elseif ( '/datasets/hsguru_matchups_legend' === $path ) {
+			$body = $read( 'matchups-standard' );
+		} elseif ( '/datasets/hsguru_matchups_wild_legend' === $path ) {
+			$body = $read( 'matchups-wild' );
 		}
 		return array(
 			'headers'  => array( 'content-type' => 'application/json' ),
@@ -113,6 +149,8 @@ add_filter(
 );
 
 delete_option( HS_Archetypes_Page::DISABLE_OPTION );
+// Signature art is downloaded again on every fixture run, through the generated JPEG above.
+delete_option( HS_Archetypes_Assets::ART_OPTION );
 // The first run imports lists, slices and a bounded batch; follow-up runs finish details and cards.
 $runs = array();
 for ( $run = 0; $run < 8; $run++ ) {
@@ -140,6 +178,8 @@ echo wp_json_encode(
 		'term'     => get_term_link( (int) $term['term_id'], 'deck_archetype' ),
 		'deck'     => get_permalink( $deck ),
 		'requests' => count( $requests ),
+		'art'      => count( (array) ( get_option( HS_Archetypes_Assets::ART_OPTION )['files'] ?? array() ) ),
+		'avif'     => wp_image_editor_supports( array( 'mime_type' => 'image/avif' ) ),
 		'updated'  => $snapshot['updated'] ?? 0,
 		'public'   => '0' !== (string) get_option( 'blog_public' ),
 	),

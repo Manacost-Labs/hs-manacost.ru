@@ -416,6 +416,10 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 		$cards      = array();
 		foreach ( $deck['cards'] as list( $dbf, $copies ) ) {
 			$known = $dictionary[ $dbf ] ?? null;
+			if ( ! is_array( $known ) || ! HS_Archetypes_Assets::russian( (string) $known[1] ) ) {
+				$site  = HS_Archetypes_Assets::site_card( (int) $dbf, is_array( $known ) ? (string) $known[0] : '' );
+				$known = null !== $site ? array( $site[0], $site[1], is_array( $known ) ? $known[2] : null, is_array( $known ) && '' !== (string) $known[3] ? $known[3] : $site[3] ) : $known;
+			}
 			if ( ! is_array( $known ) ) {
 				return null;
 			}
@@ -445,6 +449,14 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 */
 	public static function card_name( array $stat ): string {
 		$known = self::cards()[ $stat['dbf'] ] ?? null;
+		if ( is_array( $known ) && HS_Archetypes_Assets::russian( (string) $known[1] ) ) {
+			return (string) $known[1];
+		}
+		// Not imported yet: the site's own card dictionary has the Russian name.
+		$site = HS_Archetypes_Assets::site_card( (int) $stat['dbf'], (string) ( $stat['id'] ?? '' ) );
+		if ( null !== $site ) {
+			return $site[1];
+		}
 		return is_array( $known ) ? (string) $known[1] : (string) $stat['en'];
 	}
 }

@@ -83,7 +83,14 @@ final class Manacost_Koloda_API {
         if (str_starts_with($path, '/api/v1/constructed-cards/by-dbf/')) {
             $cards = self::$files['cards'] ??= json_decode((string) file_get_contents($dir . 'cards.json'), true);
             $card = $cards[substr($path, strlen('/api/v1/constructed-cards/by-dbf/'))] ?? null;
+            if (null !== $card && 254 === (int) $card['dbf']) {
+                // As on production: the API lacks this Russian name; the site card dictionary has it.
+                $card['name']['ru'] = '';
+            }
             return null === $card ? new WP_Error('koloda_http_404') : ['data' => $card];
+        }
+        if (preg_match('#^/datasets/hsguru_matchups_(legend|wild_legend)$#', $path, $match)) {
+            return self::$files['matchups-' . $match[1]] ??= json_decode((string) file_get_contents($dir . ('legend' === $match[1] ? 'matchups-standard' : 'matchups-wild') . '.json'), true);
         }
         return new WP_Error('koloda_http_404');
     }
@@ -118,6 +125,19 @@ function wp_schedule_event($time, $recurrence, $hook) { $GLOBALS['scheduled'][$h
 function wp_schedule_single_event($time, $hook) { $GLOBALS['scheduled'][$hook] = $time; $GLOBALS['single'][] = $hook; return true; }
 function wp_clear_scheduled_hook($hook) { unset($GLOBALS['scheduled'][$hook]); return 1; }
 function rocket_clean_files($urls) { $GLOBALS['purged'][] = $urls; }
+// Art downloads are refused by the network and recorded as misses; the art index is seeded directly.
+$GLOBALS['uploads'] = ['error' => false, 'basedir' => '/nonexistent/uploads', 'baseurl' => 'https://hs-manacost.ru/wp-content/uploads'];
+function wp_upload_dir($time = null, $create = true) { return $GLOBALS['uploads']; }
+function wp_mkdir_p($dir) { return true; }
+function set_url_scheme($url) { return $url; }
+function wp_safe_remote_get($url, $args = []) { $GLOBALS['downloads'][] = $url; return new WP_Error('http_request_blocked'); }
+function wp_remote_retrieve_body($response) { return ''; }
+function wp_remote_retrieve_response_code($response) { return 0; }
+// The site card tooltip dictionary, keyed by dbf and card id, as hs-smart-tooltip serves it.
+function hs_smart_tooltip_get_dictionary($refresh = false) {
+    $entry = ['img' => 'https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/EX1_169.png', 'rarity' => 'free', 'name' => 'Озарение'];
+    return ['by_id' => ['254' => $entry, 'EX1_169' => $entry]];
+}
 final class Redirected extends RuntimeException {}
 final class Manacost_Domain_Mirror {
     public static function is_mirror(): bool { return (bool) ($GLOBALS['mirror'] ?? false); }
@@ -139,7 +159,7 @@ function check(bool $condition, string $message): void {
     }
 }
 
-foreach (['values', 'parse', 'data', 'sync', 'render-parts', 'render-detail', 'render', 'page', 'seo-sitemap', 'seo', 'links', 'decks-adapter'] as $file) {
+foreach (['values', 'parse', 'data', 'assets', 'sync', 'render-parts', 'render-sections', 'render-detail', 'render', 'page', 'seo-sitemap', 'seo', 'links', 'decks-adapter'] as $file) {
     require __DIR__ . '/../../wordpress/mu-plugins/hs-archetypes/' . $file . '.php';
 }
 HS_Archetypes_Page::register();
@@ -219,8 +239,22 @@ $detail = HS_Archetypes_Data::detail('standard', 'c-thun-druid');
 check(null !== $detail['analysis'] && count($detail['history']) >= 3, 'Standard detail has analysis and history');
 check(false === $autoload[HS_Archetypes_Data::detail_option('standard', 'c-thun-druid')], 'Details are not autoloaded');
 check(null === HS_Archetypes_Data::detail('wild', array_key_first($snapshot['formats']['wild']['items']))['analysis'], 'Wild has no analysis');
-check($stats['cards'] > 100 && $stats['cards'] <= 150 && $stats['backlog'] && isset($scheduled[HS_Archetypes_Sync::MORE_HOOK]), 'Cards are fetched in a bounded batch and a follow-up is booked');
+// A batch of 150 from the API plus Innervate, named by the site card dictionary without a request.
+check($stats['cards'] > 100 && $stats['cards'] <= 151 && $stats['backlog'] && isset($scheduled[HS_Archetypes_Sync::MORE_HOOK]), 'Cards are fetched in a bounded batch and a follow-up is booked');
 check(!empty($purged), 'Cached pages are purged after an update');
+// Matchup matrices: one non-autoloaded option per format, keyed by English archetype names.
+$matrix = HS_Archetypes_Assets::matchups('standard');
+check(null !== $matrix && 13 === count($matrix['rows']["C'Thun Druid"]) && !isset($matrix['rows']["C'Thun Druid"]["C'Thun Druid"]) && $matrix['pop']["C'Thun Druid"] > 0, 'The Standard matchup matrix is stored');
+check(false === $autoload[HS_Archetypes_Assets::MATCHUPS_PREFIX . 'standard'] && false === $autoload[HS_Archetypes_Assets::MATCHUPS_PREFIX . 'wild'], 'Matchup matrices are not autoloaded');
+check(null === HS_Archetypes_Assets::parse_matchups(['data' => ['tables' => [['headers' => ['a', 'b'], 'rows' => [[1]]]]]]) && null === HS_Archetypes_Assets::parse_matchups('x') && null === HS_Archetypes_Assets::parse_matchups(['data' => []]), 'A short or broken matrix is refused');
+$parsed = HS_Archetypes_Assets::parse_matchups(['fetched_at' => '2026-12-14T00:00:00Z', 'data' => ['tables' => [['headers' => ['wr', 'name', 'A', 'B', 'C'], 'rows' => [['Popularity', '10%', '20%', '30%'], [50, 'A', '', 55.5, ''], [50, 'B', 44.5, '', 'x'], [50, 'C', 101, 50, '']]]]]]);
+check(['A' => ['B' => 55.5], 'B' => ['A' => 44.5], 'C' => ['B' => 50.0]] === $parsed['rows'] && 20.0 === (float) $parsed['pop']['B'], 'Empty, invalid and out-of-range cells are skipped');
+// Signature art: the most kept mulligan card (never the Coin); downloads are batched, failures remembered.
+$art = $options[HS_Archetypes_Assets::ART_OPTION];
+// Standard from the mulligan statistics; Wild from the builds, as their cards get known.
+check(false === $autoload[HS_Archetypes_Assets::ART_OPTION] && 14 === count(array_filter(array_keys($art['sig']), static fn($key) => str_starts_with($key, 'standard:'))) && isset($art['sig']['wild:shadow-priest']) && !in_array('GAME_005', $art['sig'], true), 'Archetypes get a signature card');
+check(count($GLOBALS['downloads'] ?? []) >= 1 && count($GLOBALS['downloads']) <= 12 && [] === $art['files'] && count($art['miss']) === count($GLOBALS['downloads']), 'Art downloads are batched and a failed one is remembered');
+check(str_starts_with($GLOBALS['downloads'][0], 'https://art.hearthstonejson.com/v1/512x/') && str_ends_with($GLOBALS['downloads'][0], '.jpg'), 'Art comes from the 512px card art, not the image proxy');
 unset($scheduled[HS_Archetypes_Sync::MORE_HOOK]);
 $runs = 0;
 do {
@@ -285,7 +319,8 @@ $loaded = static function (string $uri, bool $render): array {
 $all_bytes = array_sum(array_map(static fn($name) => strlen(serialize($options[$name])), array_filter(array_keys($options), static fn($name) => str_starts_with($name, 'hs_archetypes_'))));
 [$names, $bytes] = $loaded('/archetypes/', true);
 sort($names);
-check([HS_Archetypes_Data::OPTION, HS_Archetypes_Data::slice_option('standard', 'all', 'patch')] === $names && $bytes * 10 < $all_bytes, 'The list loads the index and its slice only: ' . implode(', ', $names) . " ($bytes of $all_bytes bytes)");
+// The art index (signature card per archetype, file versions) is the only extra read: row thumbnails.
+check([HS_Archetypes_Assets::ART_OPTION, HS_Archetypes_Data::OPTION, HS_Archetypes_Data::slice_option('standard', 'all', 'patch')] === $names && $bytes * 10 < $all_bytes, 'The list loads the index and its slice only: ' . implode(', ', $names) . " ($bytes of $all_bytes bytes)");
 [$names, $bytes] = $loaded('/archetypes/no-such-deck/', false);
 check([HS_Archetypes_Data::OPTION] === $names && $bytes * 20 < $all_bytes, 'An unknown slug loads only the index: ' . implode(', ', $names) . " ($bytes of $all_bytes bytes)");
 [$names] = $loaded('/archetypes/c-thun-druid/', true);
@@ -318,12 +353,42 @@ $empty = page('/archetypes/wild/?period=day');
 check(str_contains($empty, 'Для этой выборки статистики пока нет') && !str_contains($empty, '<table'), 'An empty slice says so without an empty table');
 
 // --- Archetype pages ------------------------------------------------------------------------
+// Stored art is served from uploads with its version; the masthead and rows use it.
+$signature = $options[HS_Archetypes_Assets::ART_OPTION]['sig']['standard:c-thun-druid'];
+$GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['files'][$signature] = ['at' => 1765700000, 'avif' => true];
+(new ReflectionProperty(HS_Archetypes_Assets::class, 'art'))->setValue(null, null);
+$art_urls = HS_Archetypes_Assets::art('standard', 'c-thun-druid');
+check('https://hs-manacost.ru/wp-content/uploads/hs-archetypes/art/' . $signature . '-512.webp?ver=1765700000' === $art_urls['webp'][512] && isset($art_urls['avif'][128]), 'Art URLs carry the file version');
+check(isset($options[HS_Archetypes_Assets::ART_OPTION]['sig']['wild:boarlock']) && null === HS_Archetypes_Assets::art('wild', 'boarlock') && null === HS_Archetypes_Assets::art('standard', 'no-such-deck'), 'An archetype without a stored file has no art');
 $page = page('/archetypes/c-thun-druid/');
+check(str_contains($page, '<source type="image/avif"') && str_contains($page, $signature . '-512.webp?ver=1765700000'), 'The masthead shows the archetype art');
 check(1 === substr_count($page, '<h1') && str_contains($page, 'Друид К&#039;Туна'), 'Archetype page heading');
 foreach (['hs-arch-ranks', 'hs-arch-decks', 'hs-arch-mulligan', 'hs-arch-matchups', 'hs-arch-history'] as $id) {
     check(str_contains($page, 'id="' . $id . '"'), 'Section ' . $id);
 }
-check(str_contains($page, 'data-hs-arch-copy="AAEC') && str_contains($page, 'class="hs-arch-cards"'), 'Decks have codes and card lists');
+check(str_contains($page, 'class="copy-code-btn" data-code="AAEC') && str_contains($page, 'class="hs-arch-cards"'), 'Builds have codes and card lists');
+check(str_contains($page, 'class="hs-arch-build__grid"') && str_contains($page, 'width="256" height="388"') && str_contains($page, 'data-hs-arch-zoom="https://art.hearthstonejson.com/v1/render/latest/ruRU/512x/'), 'Builds show sized card images that open larger');
+check(str_contains($page, '<h3>Самая популярная сборка</h3>') && (bool) preg_match('/<h3>(С картой «[^<]+»|Сборка \d)<\/h3>/u', $page), 'Builds have names');
+// No Latin-only card name where a Russian one exists (API, then the site dictionary).
+$russian = [];
+foreach (json_decode((string) file_get_contents(__DIR__ . '/archetypes/cards.json'), true) as $card) {
+    $russian[$card['name']['en']] = $card['name']['ru'];
+}
+$russian['Innervate'] = 'Озарение';
+preg_match_all('/class="hs-arch-cards__name">([^<]+)</u', $page, $named);
+preg_match_all('/<li><img src="[^"]+" width="256" height="388" alt="([^"]+)"/u', $page, $alts);
+$latin = array_filter(array_map('html_entity_decode', array_merge($named[1], $alts[1])), static fn(string $name): bool => !preg_match('/\p{Cyrillic}/u', $name) && '' !== ($russian[$name] ?? ''));
+check(count($named[1]) > 10 && [] === $latin, 'Card names are Russian when a Russian name exists: ' . implode(', ', $latin));
+check(str_contains($page, 'Озарение') && !str_contains($page, '>Innervate<'), 'A name missing from the API comes from the site card dictionary');
+// Matchups against archetypes, with the class heat grid.
+check(str_contains($page, 'class="hs-arch-heat"') && str_contains($page, 'style="--hs-heat:') && str_contains($page, 'data-hs-arch-order="wr"'), 'Class matchups are a heat grid with order buttons');
+check(str_contains($page, 'hs-arch-table--versus') && str_contains($page, '<dt>Выгодных</dt>') && 1 === substr_count($page, '<tr class="is-folded">'), 'Archetype matchups table folds past twelve rows');
+preg_match_all('#<tr(?: class="is-folded")?><th scope="row" class="hs-arch-table__text" data-value="[^"]*"><a class="hs-arch-name" href="https://hs-manacost.ru/archetypes/([a-z0-9-]+)/"#', $page, $versus);
+check(count($versus[1]) === 13 && !in_array('c-thun-druid', $versus[1], true), 'Every other Standard archetype is a matchup row, the archetype itself is not');
+check(str_contains($page, '>Все матчапы (13)</button>'), 'Matchups beyond the first twelve fold');
+// Related: other archetypes of the class as rows, by popularity.
+check(str_contains($page, 'id="hs-arch-siblings"') && str_contains($page, 'class="hs-arch-rows"') && str_contains($page, 'Другие архетипы: Друид'), 'Other archetypes of the class are rows');
+check(!str_contains($page, 'hs-arch-links'), 'No bare link lists on archetype pages');
 check(str_contains($page, 'Чародейская печать'), 'Mulligan cards are Russian');
 check(!str_contains($page, 'Наездник на пауке'), 'Rarely mulliganed cards are left out');
 // Owner rule: no explanatory prose in the page body, only data, labels and real empty states.
@@ -332,9 +397,9 @@ foreach ([$html, $page] as $body) {
 }
 check(str_contains($page, '<p class="hs-arch-sample">Легенда · 7 дней · '), 'Mulligan and matchups name their sample in one label');
 check(str_contains($page, '<svg viewBox="0 0 100 40"'), 'History chart is inline SVG');
-check(str_contains($page, '/archetypes/ramp-druid/') || str_contains($page, 'Другие архетипы класса Друид'), 'Same-class archetypes are linked');
+check((bool) preg_match('#<ul class="hs-arch-rows"><li><a class="hs-arch-name" href="https://hs-manacost.ru/archetypes/chef-druid/">#', $page), 'Same-class archetypes are linked');
 $wpage = page('/archetypes/wild/' . $wild_slug . '/');
-check(!str_contains($wpage, 'id="hs-arch-mulligan"') && !str_contains($wpage, 'id="hs-arch-matchups"') && str_contains($wpage, 'id="hs-arch-decks"'), 'Wild pages leave out sections without data');
+check(!str_contains($wpage, 'id="hs-arch-mulligan"') && !str_contains($wpage, 'class="hs-arch-heat"') && str_contains($wpage, 'hs-arch-table--versus') && str_contains($wpage, 'id="hs-arch-decks"'), 'Wild pages leave out sections without data and keep archetype matchups');
 check(!str_contains(mb_strtolower($page . $wpage), 'hsguru') && !str_contains(mb_strtolower($page . $wpage), 'hearthpulse'), 'No source names on archetype pages');
 
 // --- SEO --------------------------------------------------------------------------------------
