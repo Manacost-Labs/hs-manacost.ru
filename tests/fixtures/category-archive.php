@@ -43,7 +43,7 @@ function term_description( $id ) { return $GLOBALS['term_desc'][ $id ] ?? ''; }
 function plugin_dir_url( $file ) { return 'https://example.test/p/'; }
 function is_page( $slugs = '' ) { return in_array( $GLOBALS['hub']->post_name ?? '', (array) $slugs, true ); }
 function get_queried_object() { return $GLOBALS['hub'] ?? null; }
-function get_query_var( $key ) { return 'paged' === $key ? $GLOBALS['hub_number'] : ''; }
+function get_query_var( $key ) { return 'paged' === $key ? ( $GLOBALS['hub_number'] ?? 1 ) : ''; }
 function is_preview() { return false; }
 function wp_robots_noindex( $robots ) { return ! empty( $GLOBALS['private_site'] ) ? array( 'noindex' => true, 'nofollow' => true ) : $robots; }
 function sanitize_text_field( $text ) { return trim( $text ); }
