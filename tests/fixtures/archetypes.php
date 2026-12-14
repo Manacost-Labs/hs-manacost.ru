@@ -233,6 +233,18 @@ $writes = [];
 $again = HS_Archetypes_Sync::run();
 check([] === $writes, 'An unchanged provider rewrites no option: ' . implode(', ', $writes));
 check(0 === $again['updated'] && 22 === $again['unchanged'] && [] === $purged, 'An unchanged provider writes and purges nothing');
+// An archetype that leaves the catalogue loses its deck and detail options; the others keep theirs.
+$gone_snapshot = HS_Archetypes_Data::snapshot();
+$gone = array_key_last($gone_snapshot['formats']['standard']['items']);
+check('c-thun-druid' !== $gone && isset($options[HS_Archetypes_Data::extra_option('standard', $gone)]), 'Every archetype has a deck option');
+unset($gone_snapshot['formats']['standard']['items'][$gone]);
+HS_Archetypes_Data::save($gone_snapshot);
+check(!isset($options[HS_Archetypes_Data::extra_option('standard', $gone)]) && isset($options[HS_Archetypes_Data::extra_option('standard', 'c-thun-druid')]), 'A departed archetype loses its deck option');
+check(null === HS_Archetypes_Data::item('standard', $gone) && 13 === count(HS_Archetypes_Data::items('standard')), 'A departed archetype leaves the index');
+// The next import brings it back only when the provider refreshes: restore the stored data for the rest of the checks.
+$gone_snapshot['formats']['standard']['items'][$gone] = $snapshot['formats']['standard']['items'][$gone];
+HS_Archetypes_Data::save($gone_snapshot);
+check(isset($options[HS_Archetypes_Data::extra_option('standard', $gone)]), 'A returning archetype gets its deck option back');
 $down = true;
 $failed = HS_Archetypes_Sync::run();
 check(26 === $failed['failed'] && 14 === count(HS_Archetypes_Data::items('standard')), 'A provider outage keeps the stored data');
@@ -277,7 +289,7 @@ check([HS_Archetypes_Data::OPTION, HS_Archetypes_Data::slice_option('standard', 
 [$names, $bytes] = $loaded('/archetypes/no-such-deck/', false);
 check([HS_Archetypes_Data::OPTION] === $names && $bytes * 20 < $all_bytes, 'An unknown slug loads only the index: ' . implode(', ', $names) . " ($bytes of $all_bytes bytes)");
 [$names] = $loaded('/archetypes/c-thun-druid/', true);
-check(in_array(HS_Archetypes_Data::extra_option('standard', 'c-thun-druid'), $names, true) && !in_array(HS_Archetypes_Data::extra_option('standard', 'ramp-druid'), $names, true) && !in_array(HS_Archetypes_Data::STATE_OPTION, $names, true), 'An archetype page loads its own decks only');
+check(in_array(HS_Archetypes_Data::extra_option('standard', 'c-thun-druid'), $names, true) && !in_array(HS_Archetypes_Data::extra_option('standard', $gone), $names, true) && !in_array(HS_Archetypes_Data::STATE_OPTION, $names, true), 'An archetype page loads its own decks only');
 check('301 /archetypes/c-thun-druid/?utm=1' === redirect_of('/archetypes/c-thun-druid?utm=1'), 'Query strings survive the redirect');
 check('301 /archetypes/' === redirect_of('/standard/archetypes/'), 'The old list address redirects');
 check('301 /archetypes/wild/' === redirect_of('/standard/archetypes?format=wild'), 'The old Wild filter redirects');

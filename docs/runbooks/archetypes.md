@@ -103,7 +103,8 @@ Terms are matched by the `_hs_archetype_key` term meta, which equals the detecto
    - `hs_archetypes_terms`: term id → archetype, for the term-page link.
 
    An option whose value did not change is not written again. Deck and detail options of archetypes
-   that left the catalogue are deleted, and so is the option of a slice that came back empty.
+   that left the catalogue are deleted. A slice that comes back empty counts as a failed import: the
+   stored slice is kept until the provider answers with rows again.
 4. After an import that changed something, the section's own paths are purged from WP Rocket on
    `hs-manacost.ru` and `hs-manacost.com`. Page views never call the API.
 

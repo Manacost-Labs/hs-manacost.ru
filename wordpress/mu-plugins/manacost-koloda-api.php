@@ -169,6 +169,8 @@ final class Manacost_Koloda_API {
 			'#^/v1/battlegrounds/firestone/(?:compositions|composition-strategies)$#D',
 			// Only the published datasets used by the tier lists.
 			'#^/datasets/(?:hsreplay_(?:arena_legendaries|battlegrounds_comps)|firestone_bg_composition_strategies)$#D',
+			// Compact view of the Arena card statistics (card tier list); only this one view.
+			'#^/demo/view/hsreplay_arena_cards_advanced$#D',
 			'#^/api/(?:db/(?:decks|archetypes(?:/[0-9]+(?:/(?:mulligan|matchups|decks|history))?)?|cards/trends|bg/minions(?:/[0-9]+(?:/history)?)?)|bg/(?:trinkets|heroes(?:/(?:duos|[0-9]+(?:/(?:tavern-up|hero-power|best-composition))?))?)|hsreplay/archetypes|patches(?:/[0-9][A-Za-z0-9_.-]*)?)$#D',
 		);
 		foreach ( $routes as $route ) {

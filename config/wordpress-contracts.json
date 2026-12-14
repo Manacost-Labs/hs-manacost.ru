@@ -2420,6 +2420,13 @@
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-arena-card-tiers/sitemap.php",
+        "line": 77
+      },
+      {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
         "file": "wordpress/mu-plugins/hs-arena-legendaries/seo.php",
         "line": 272
       },
@@ -2744,6 +2751,27 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
         "line": 56
+      },
+      {
+        "name": "hs_arena_card_tiers",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-arena-card-tiers/sync.php",
+        "line": 66
+      },
+      {
+        "name": "hs_arena_card_tiers",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-arena-card-tiers/sync.php",
+        "line": 126
+      },
+      {
+        "name": "hs_arena_card_tiers_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-arena-card-tiers/page.php",
+        "line": 83
       },
       {
         "name": "hs_arena_class_tiers",
@@ -5797,6 +5825,13 @@
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-archetypes/sync.php",
         "line": 124
+      },
+      {
+        "name": "hs_arena_card_tiers_sync",
+        "resolved": true,
+        "api": "wp_schedule_event",
+        "file": "wordpress/mu-plugins/hs-arena-card-tiers/sync.php",
+        "line": 48
       },
       {
         "name": "hs_arena_class_tiers_sync",
