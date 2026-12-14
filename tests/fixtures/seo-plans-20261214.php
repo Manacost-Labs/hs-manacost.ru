@@ -32,7 +32,9 @@ class WP_Post {
         public string $post_type = 'hs_deck',
         public string $post_status = 'publish',
         public string $post_content = '',
-        public string $post_title = 'Test Deck'
+        public string $post_title = 'Test Deck',
+        public string $post_password = '',
+        public string $post_name = ''
     ) {}
 }
 
@@ -283,5 +285,78 @@ $deep_target = HS_Seo_Deep_Cleanup_20261214::target($deep_before);
 check($deep_target['noindex']['28514'] === '1' && $deep_target['menu_urls']['511'] === HS_Seo_Deep_Cleanup_20261214::CANONICAL_DECKS_URL && $deep_target['menu_urls']['294766'] === HS_Seo_Deep_Cleanup_20261214::FIXED_ROZYGRYSH_URL && $deep_target['redirect_127']['code'] === 410 && $deep_target['redirect_127']['target'] === '', 'Deep cleanup target sets noindex, fixes menu URLs, collapses chain #127 to 410');
 $deep_rb = HS_Seo_Deep_Cleanup_20261214::rollback_target($deep_target, ['before' => $deep_before, 'applied' => $deep_target]);
 check($deep_rb['target'] === $deep_before && $deep_rb['skipped'] === [], 'Deep cleanup rollback restores all fields cleanly');
+
+// 9. Yandex Webmaster fixes: English class slug aliases, fallback meta descriptions, Clean-param in robots.txt.
+foreach ( array(
+    'mage'         => 'mag',
+    'warrior'      => 'voin',
+    'hunter'       => 'oxotnik',
+    'priest'       => 'zhrec',
+    'rogue'        => 'razbojnik',
+    'warlock'      => 'chernoknizhnik',
+    'demon-hunter' => 'oxotnik-na-demonov',
+) as $en => $ru ) {
+    check(HS_Manacost_SEO_Decks_Routes::legacy_redirect_target("/hearthstone-top-decks/{$en}/") === "/hearthstone-top-decks/{$ru}/", "English alias /hearthstone-top-decks/{$en}/ redirects to /{$ru}/");
+    check(HS_Manacost_SEO_Decks_Routes::legacy_redirect_target("/hearthstone-top-decks/{$en}/page/2/") === "/hearthstone-top-decks/{$ru}/", "Paginated English alias /hearthstone-top-decks/{$en}/page/2/ redirects to /{$ru}/");
+    check(HS_Manacost_SEO_Decks_Routes::legacy_redirect_target("/deck_class/{$en}/") === "/hearthstone-top-decks/{$ru}/", "English /deck_class/{$en}/ redirects to /{$ru}/");
+    check(HS_Manacost_SEO_Decks_Routes::legacy_redirect_target('/hearthstone-top-decks/', array('hs_class' => $en)) === "/hearthstone-top-decks/{$ru}/", "Bare ?hs_class={$en} redirects to /{$ru}/");
+    check(HS_Manacost_SEO_Decks_Routes::legacy_redirect_target("/hearthstone-top-decks/{$ru}/") === '', "Canonical /hearthstone-top-decks/{$ru}/ does not redirect");
+}
+check(HS_Manacost_SEO_Decks_Routes::legacy_redirect_target('/hearthstone-top-decks/', array('hs_class' => 'mage', 'hs_mode' => 'volnyj')) === '', 'Compound ?hs_class=mage&hs_mode=volnyj is not redirected');
+check(HS_Manacost_SEO_Decks_Routes::legacy_redirect_target('/hearthstone-top-decks/unknown/') === '', 'Unknown class slug is not redirected');
+
+// Fallback meta descriptions for shortcode/video-only pages and posts without overriding explicit ones or leaking private posts.
+check(str_contains(HS_Manacost_SEO_Content::build_fallback_description('Вольный', 'page', 'volnyj'), 'Вольного режима Hearthstone'), 'Curated fallback description for /volnyj/');
+check(str_contains(HS_Manacost_SEO_Content::build_fallback_description('VIP раздел', 'page', 'viprazdel'), 'VIP-раздел Манакост'), 'Curated fallback description for /viprazdel/');
+check(str_contains(HS_Manacost_SEO_Content::build_fallback_description('Анимационный трейлер', 'post', 'trailer'), 'Hearthstone (Хартстоун) на сайте Манакост'), 'Generic fallback description for video-only post');
+check(str_contains(HS_Manacost_SEO_Content::build_fallback_description('Funny Moments Hearthstone', 'post', 'funny'), 'портале Манакост'), 'Fallback description avoids duplicating Hearthstone');
+$long_desc = HS_Manacost_SEO_Content::build_fallback_description('Очень длинный заголовок видеообзора колоды с огромным количеством подробностей о мете патча 37.2.2 и разбором всех матч-апов легенды', 'post', 'long-post');
+check(mb_strlen($long_desc, 'UTF-8') <= 160 && str_contains($long_desc, '…'), 'Long fallback description stays within 160 UTF-8 chars');
+$cyrillic_r_desc = HS_Manacost_SEO_Content::build_fallback_description('Очень подробный видеообзор новой колоды для восхождения в легенду на турнир и разбор всех матч-апов', 'post', 'cyrillic-r');
+check(mb_check_encoding($cyrillic_r_desc, 'UTF-8') && htmlspecialchars($cyrillic_r_desc, ENT_QUOTES, 'UTF-8') !== '' && str_contains($cyrillic_r_desc, 'турнир…'), 'UTF-8 truncation preserves Cyrillic р/Г/Д without byte corruption');
+check(!str_contains(HS_Manacost_SEO_Content::build_fallback_description('Обзор &lt;b&gt;колоды&lt;/b&gt;', 'post', 'ent'), '<b>'), 'Entity-encoded HTML tags are stripped from fallback description');
+
+// Full filter_fallback_description() coverage: publish, curated, draft/private/password, subtype mismatch, term, malformed context.
+$GLOBALS['posts'][501] = new WP_Post(501, 'page', 'publish', '', 'Вольный', '', 'volnyj');
+$GLOBALS['posts'][502] = new WP_Post(502, 'post', 'publish', '', 'Трейлер патча', '', 'trailer');
+$GLOBALS['posts'][503] = new WP_Post(503, 'post', 'draft', '', 'Секретный черновик', '', 'secret-draft');
+$GLOBALS['posts'][504] = new WP_Post(504, 'post', 'private', '', 'Приватный пост', '', 'private-post');
+$GLOBALS['posts'][505] = new WP_Post(505, 'post', 'publish', '', 'Запароленный пост', 'pass123', 'locked-post');
+$GLOBALS['posts'][506] = new WP_Post(506, 'hs_deck', 'publish', '', 'Internal Deck', '', 'volnyj');
+$GLOBALS['terms_by_id'][601] = new WP_Term(601, 'novosti', 'Новости', 'category');
+
+check(HS_Manacost_SEO_Content::filter_fallback_description('Explicit custom description', (object) array('type' => 'post', 'subtype' => 'page', 'object_id' => 501)) === 'Explicit custom description', 'Existing non-empty description is never overridden');
+check(str_contains((string) HS_Manacost_SEO_Content::filter_fallback_description('', (object) array('type' => 'post', 'subtype' => 'page', 'object_id' => 501)), 'Вольного режима Hearthstone'), 'Curated page fallback resolves via filter_fallback_description');
+check(str_contains((string) HS_Manacost_SEO_Content::filter_fallback_description('', (object) array('type' => 'post', 'subtype' => 'post', 'object_id' => 502)), 'Трейлер патча'), 'Published post fallback resolves via filter_fallback_description');
+check(HS_Manacost_SEO_Content::filter_fallback_description('', (object) array('type' => 'post', 'subtype' => 'post', 'object_id' => 503)) === '', 'Draft post does not leak title');
+check(HS_Manacost_SEO_Content::filter_fallback_description('', (object) array('type' => 'post', 'subtype' => 'post', 'object_id' => 504)) === '', 'Private post does not leak title');
+check(HS_Manacost_SEO_Content::filter_fallback_description('', (object) array('type' => 'post', 'subtype' => 'post', 'object_id' => 505)) === '', 'Password-protected post does not leak title');
+check(HS_Manacost_SEO_Content::filter_fallback_description('', (object) array('type' => 'post', 'subtype' => 'page', 'object_id' => 506)) === '', 'Mismatched post_type vs subtype returns empty');
+check(str_contains((string) HS_Manacost_SEO_Content::filter_fallback_description('', (object) array('type' => 'term', 'subtype' => 'category', 'object_id' => 601)), 'Новости — материалы'), 'Category term fallback resolves');
+check(HS_Manacost_SEO_Content::filter_fallback_description('', (object) array('type' => 'term', 'subtype' => 'post_tag', 'object_id' => 601)) === '', 'Mismatched term taxonomy vs subtype returns empty');
+check(HS_Manacost_SEO_Content::filter_fallback_description('', null) === '', 'Non-object context returns empty safely');
+check(HS_Manacost_SEO_Content::filter_fallback_description('', (object) array('type' => array('bad'), 'object_id' => 502)) === '', 'Array context type returns empty without warning');
+check(HS_Manacost_SEO_Content::filter_fallback_description('', (object) array('type' => new stdClass(), 'subtype' => new stdClass(), 'object_id' => 502)) === '', 'Object context type/subtype returns empty without fatal');
+check(HS_Manacost_SEO_Content::filter_fallback_description('', (object) array('type' => 'post', 'subtype' => new stdClass(), 'object_id' => 502)) === '', 'Valid type with object subtype returns empty without fatal');
+check(HS_Manacost_SEO_Content::filter_fallback_description('', (object) array('type' => 'post', 'subtype' => 'post', 'object_id' => 'abc')) === '', 'Non-numeric object_id returns empty safely');
+check(HS_Manacost_SEO_Content::filter_fallback_description('', (object) array('type' => 'post', 'subtype' => 'post', 'object_id' => array(502))) === '', 'Array object_id returns empty safely');
+
+// Yandex Clean-param for Cloudflare challenge and junk query params in robots.txt (idempotent, CRLF-safe, primary-only).
+$sample_robots = "User-agent: *\nDisallow: /wp-admin/\nClean-param: utm_source&yclid\n\nSitemap: https://hs-manacost.ru/sitemap.xml\n";
+$GLOBALS['options']['blog_public'] = '1';
+$_SERVER['HTTP_HOST'] = 'hs-manacost.ru';
+$with_clean = HS_Manacost_SEO_Content::filter_robots_txt_clean_param($sample_robots, true);
+check(str_contains($with_clean, 'Clean-param: __cf_chl_captcha_tk__&__cf_chl_tk&'), 'Primary robots.txt includes Cloudflare Clean-param');
+check($with_clean === HS_Manacost_SEO_Content::filter_robots_txt_clean_param($with_clean, true), 'Clean-param robots_txt filter is idempotent');
+$crlf_robots = "User-agent: *\r\nClean-param: utm_source\r\n\r\nSitemap: https://hs-manacost.ru/sitemap.xml\r\n";
+$crlf_out = HS_Manacost_SEO_Content::append_yandex_clean_param($crlf_robots);
+check(str_contains($crlf_out, "Clean-param: utm_source\r\nClean-param: __cf_chl_captcha_tk__") && $crlf_out === HS_Manacost_SEO_Content::append_yandex_clean_param($crlf_out), 'Clean-param preserves CRLF and is idempotent');
+check(str_starts_with(HS_Manacost_SEO_Content::append_yandex_clean_param(''), 'Clean-param: '), 'Empty robots.txt produces no leading newline');
+$_SERVER['HTTP_HOST'] = 'hs-manacost.com';
+check(HS_Manacost_SEO_Content::filter_robots_txt_clean_param($sample_robots, true) === $sample_robots, 'Mirror robots.txt is untouched by Clean-param filter');
+$_SERVER['HTTP_HOST'] = 'direct.hs-manacost.ru';
+check(HS_Manacost_SEO_Content::filter_robots_txt_clean_param($sample_robots, true) === $sample_robots, 'Direct host robots.txt is untouched by Clean-param filter');
+$_SERVER['HTTP_HOST'] = 'hs-manacost.ru';
+check(HS_Manacost_SEO_Content::filter_robots_txt_clean_param($sample_robots, false) === $sample_robots, 'Non-public robots.txt is untouched by Clean-param filter');
 
 echo "PASS\n";

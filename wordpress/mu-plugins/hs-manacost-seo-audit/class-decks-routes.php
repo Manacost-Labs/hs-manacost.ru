@@ -40,6 +40,22 @@ final class HS_Manacost_SEO_Decks_Routes {
 	);
 
 	/**
+	 * English class slug aliases that must 301-redirect to canonical Russian class URLs
+	 * before WordPress falls through to attachment rewrites (e.g. /hearthstone-top-decks/mage/ -> mage.jpg).
+	 *
+	 * @var array<string, string>
+	 */
+	public const CLASS_ALIASES = array(
+		'mage'         => 'mag',
+		'warrior'      => 'voin',
+		'hunter'       => 'oxotnik',
+		'priest'       => 'zhrec',
+		'rogue'        => 'razbojnik',
+		'warlock'      => 'chernoknizhnik',
+		'demon-hunter' => 'oxotnik-na-demonov',
+	);
+
+	/**
 	 * Exact single-hop 301 legacy page redirects.
 	 *
 	 * @var array<string, string>
@@ -239,9 +255,9 @@ final class HS_Manacost_SEO_Decks_Routes {
 			return self::legacy_rating_redirect( $parts );
 		}
 
-		if ( 'deck_class' === ( $parts[0] ?? '' ) && isset( $parts[1], self::CLASSES[ $parts[1] ] )
-			&& ( 2 === count( $parts ) || ( 4 === count( $parts ) && 'page' === $parts[2] && ctype_digit( $parts[3] ) ) ) ) {
-			return '/hearthstone-top-decks/' . $parts[1] . '/';
+		$class_target = self::legacy_class_path_redirect( $parts );
+		if ( '' !== $class_target ) {
+			return $class_target;
 		}
 
 		$archive_target = self::legacy_deck_archive_redirect( $parts );
@@ -250,13 +266,51 @@ final class HS_Manacost_SEO_Decks_Routes {
 		}
 
 		if ( 'hearthstone-top-decks' === $trimmed && isset( $query['hs_class'] ) && is_string( $query['hs_class'] ) ) {
-			$slug = strtolower( trim( $query['hs_class'] ) );
-			if ( isset( self::CLASSES[ $slug ] ) && self::is_bare_class_query( $query ) ) {
+			$slug = self::resolve_canonical_class_slug( strtolower( trim( $query['hs_class'] ) ) );
+			if ( '' !== $slug && self::is_bare_class_query( $query ) ) {
 				return '/hearthstone-top-decks/' . $slug . '/';
 			}
 		}
 
 		return '';
+	}
+
+	/**
+	 * Redirects /deck_class/{slug}[/page/N] and English /hearthstone-top-decks/{alias}[/page/N]
+	 * paths to the canonical Russian class URL in a single 301 hop.
+	 *
+	 * @param array<int, string> $parts Lowercased path segments.
+	 * @return string
+	 */
+	private static function legacy_class_path_redirect( array $parts ): string {
+		$count = count( $parts );
+		if ( ! ( 2 === $count || ( 4 === $count && 'page' === $parts[2] && ctype_digit( $parts[3] ) ) ) ) {
+			return '';
+		}
+
+		if ( 'deck_class' === $parts[0] ) {
+			$canonical = self::resolve_canonical_class_slug( $parts[1] );
+			return '' !== $canonical ? '/hearthstone-top-decks/' . $canonical . '/' : '';
+		}
+
+		if ( 'hearthstone-top-decks' === $parts[0] && isset( self::CLASS_ALIASES[ $parts[1] ] ) ) {
+			return '/hearthstone-top-decks/' . self::CLASS_ALIASES[ $parts[1] ] . '/';
+		}
+
+		return '';
+	}
+
+	/**
+	 * Resolves a canonical deck_class slug from either its canonical slug or an English alias.
+	 *
+	 * @param string $slug Lowercased class slug candidate.
+	 * @return string
+	 */
+	public static function resolve_canonical_class_slug( string $slug ): string {
+		if ( isset( self::CLASSES[ $slug ] ) ) {
+			return $slug;
+		}
+		return self::CLASS_ALIASES[ $slug ] ?? '';
 	}
 
 	/**

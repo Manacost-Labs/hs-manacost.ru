@@ -23,6 +23,38 @@ final class HS_Manacost_SEO_Content {
 	public const SHORT_TITLE_LIMIT = 40;
 
 	/**
+	 * Additional query parameters Yandex should strip via Clean-param in robots.txt.
+	 *
+	 * @var array<int, string>
+	 */
+	public const YANDEX_EXTRA_CLEAN_PARAMS = array(
+		'__cf_chl_captcha_tk__',
+		'__cf_chl_tk',
+		'__cf_chl_rt_tk',
+		'__cf_chl_f_tk',
+		'__cf_chl_jschl_tk__',
+		'__cf_chl_managed_tk__',
+		'replytocom',
+		'fb_comment_id',
+		'hs_final',
+	);
+
+	/**
+	 * Curated fallback descriptions for shortcode/template-only pages whose body yields no excerpt.
+	 *
+	 * @var array<string, string>
+	 */
+	private const CURATED_PAGE_DESCRIPTIONS = array(
+		'volnyj'                  => 'Актуальные топ колоды Вольного режима Hearthstone (Wild), гайды, мета-отчёты и подборки архетипов на Манакост.',
+		'viprazdel'               => 'VIP-раздел Манакост: расширенные гайды по Hearthstone, разборы колод, мета-отчёты и аналитика для подписчиков.',
+		'feedback'                => 'Обратная связь с редакцией Манакост: вопросы по сайту, сотрудничество и предложения по материалам о Hearthstone.',
+		'jobs'                    => 'Актуальные вакансии в команде Манакост: набор авторов, редакторов, переводчиков и помощников по игре Hearthstone.',
+		'reklama-na-sajte'        => 'Размещение рекламы и партнёрских интеграций на сайте Манакост — крупнейшем русскоязычном портале по Hearthstone.',
+		'strimy'                  => 'Трансляции и стримы по Hearthstone на Манакост: прямые эфиры игроков, турниры, разборы колод и актуальной меты.',
+		'dopolneniya-hearthstone' => 'Все дополнения и приключения Hearthstone на Манакост: обзоры сетов, карты, механики и история обновлений.',
+	);
+
+	/**
 	 * Cached card-ID to Russian card-name map for the current request.
 	 *
 	 * @var array<string, string>|null
@@ -34,10 +66,158 @@ final class HS_Manacost_SEO_Content {
 	 */
 	public static function register(): void {
 		add_filter( 'indexpilot_robots', array( self::class, 'library_robots' ), 30, 2 );
+		add_filter( 'indexpilot_description', array( self::class, 'filter_fallback_description' ), 90, 2 );
+		add_filter( 'robots_txt', array( self::class, 'filter_robots_txt_clean_param' ), 900, 2 );
 		add_action( 'indexpilot_schema_graph', array( self::class, 'filter_schema_graph' ), 20, 2 );
 		add_action( 'template_redirect', array( self::class, 'send_feed_robots_header' ), 20 );
 		add_filter( 'the_content', array( self::class, 'fill_content_image_alts' ), 95 );
 		add_action( 'wp_head', array( self::class, 'render_adsense_cls_css' ), 5 );
+	}
+
+	/**
+	 * Adds Yandex Clean-param directives for Cloudflare challenge and junk query parameters
+	 * on the primary indexable host only.
+	 *
+	 * @param string $output    Robots.txt content.
+	 * @param bool   $is_public Whether search engines are allowed.
+	 * @return string
+	 */
+	public static function filter_robots_txt_clean_param( string $output, $is_public ): string {
+		if ( ! $is_public || ! self::should_send_feed_robots_header() ) {
+			return $output;
+		}
+		return self::append_yandex_clean_param( $output );
+	}
+
+	/**
+	 * Pure idempotent helper that appends missing Yandex Clean-param entries to robots.txt.
+	 *
+	 * @param string $output Robots.txt content.
+	 * @return string
+	 */
+	public static function append_yandex_clean_param( string $output ): string {
+		$missing = array();
+		foreach ( self::YANDEX_EXTRA_CLEAN_PARAMS as $param ) {
+			$quoted = preg_quote( $param, '/' );
+			if ( 1 !== preg_match( '/^Clean-param:[ \t]*(?:[^\r\n \t]*&)?' . $quoted . '(?:&|[ \t]*(?:\r|$))/mi', $output ) ) {
+				$missing[] = $param;
+			}
+		}
+
+		if ( array() === $missing ) {
+			return $output;
+		}
+
+		$eol  = str_contains( $output, "\r\n" ) ? "\r\n" : "\n";
+		$line = 'Clean-param: ' . implode( '&', $missing );
+
+		if ( '' === trim( $output ) ) {
+			return $line . $eol;
+		}
+
+		if ( preg_match_all( '/^Clean-param:[^\r\n]*/mi', $output, $matches, PREG_OFFSET_CAPTURE ) > 0 ) {
+			$last = end( $matches[0] );
+			if ( is_array( $last ) ) {
+				$offset = (int) $last[1] + strlen( (string) $last[0] );
+				return substr( $output, 0, $offset ) . $eol . $line . substr( $output, $offset );
+			}
+		}
+
+		if ( 1 === preg_match( '/^Sitemap:/mi', $output, $sm_match, PREG_OFFSET_CAPTURE ) ) {
+			$offset = (int) $sm_match[0][1];
+			return substr( $output, 0, $offset ) . $line . $eol . $eol . substr( $output, $offset );
+		}
+
+		return rtrim( $output ) . $eol . $line . $eol;
+	}
+
+	/**
+	 * Guarantees a non-empty meta description on indexable posts, pages and taxonomy archives
+	 * when neither explicit SEO meta nor body excerpt produced one (e.g. shortcode/video-only pages).
+	 *
+	 * @param mixed $description Resolved description.
+	 * @param mixed $context     IndexPilot resolver context.
+	 * @return mixed
+	 */
+	public static function filter_fallback_description( $description, $context ) {
+		if ( is_string( $description ) && '' !== trim( $description ) ) {
+			return $description;
+		}
+		if ( ! is_object( $context ) || ! isset( $context->type, $context->object_id )
+			|| ! is_string( $context->type ) || ! is_numeric( $context->object_id ) ) {
+			return $description;
+		}
+		if ( isset( $context->subtype ) && ! is_string( $context->subtype ) ) {
+			return $description;
+		}
+
+		$type      = $context->type;
+		$subtype   = isset( $context->subtype ) ? $context->subtype : '';
+		$object_id = (int) $context->object_id;
+		if ( $object_id <= 0 ) {
+			return $description;
+		}
+
+		if ( 'post' === $type && in_array( $subtype, array( 'post', 'page' ), true ) && function_exists( 'get_post' ) ) {
+			$post = get_post( $object_id );
+			if ( ! $post instanceof WP_Post || $post->post_type !== $subtype
+				|| 'publish' !== $post->post_status || '' !== $post->post_password ) {
+				return $description;
+			}
+			return self::build_fallback_description( (string) $post->post_title, $subtype, (string) $post->post_name );
+		}
+
+		if ( 'term' === $type && in_array( $subtype, array( 'category', 'post_tag' ), true ) && function_exists( 'get_term' ) ) {
+			$term = get_term( $object_id, $subtype );
+			if ( ! $term instanceof WP_Term || $term->taxonomy !== $subtype ) {
+				return $description;
+			}
+			return self::build_fallback_description( (string) $term->name, $subtype, (string) $term->slug );
+		}
+
+		return $description;
+	}
+
+	/**
+	 * Pure fallback meta description builder for empty-description posts, pages and terms.
+	 *
+	 * @param string $title   Object title or term name.
+	 * @param string $subtype Post type or taxonomy slug.
+	 * @param string $slug    Object slug.
+	 * @return string
+	 */
+	public static function build_fallback_description( string $title, string $subtype, string $slug = '' ): string {
+		$slug_key = strtolower( trim( $slug ) );
+		if ( 'page' === $subtype && isset( self::CURATED_PAGE_DESCRIPTIONS[ $slug_key ] ) ) {
+			return self::CURATED_PAGE_DESCRIPTIONS[ $slug_key ];
+		}
+
+		$decoded = html_entity_decode( wp_strip_all_tags( $title ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		$clean   = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $decoded ) ) );
+		if ( '' === $clean ) {
+			return '';
+		}
+
+		if ( in_array( $subtype, array( 'category', 'post_tag' ), true ) ) {
+			$suffix = ' — материалы, гайды и свежие новости Hearthstone (Хартстоун) на сайте Манакост.';
+		} elseif ( 1 === preg_match( '/hearthstone|хартстоун|манакост|manacost/iu', $clean ) ) {
+			$suffix = ' — читайте и смотрите на портале Манакост: гайды, колоды и разборы меты.';
+		} else {
+			$suffix = ' — материалы, гайды и актуальные колоды Hearthstone (Хартстоун) на сайте Манакост.';
+		}
+
+		$suffix_len = function_exists( 'mb_strlen' ) ? mb_strlen( $suffix, 'UTF-8' ) : strlen( $suffix );
+		$max_title  = max( 20, 160 - $suffix_len );
+		$len        = function_exists( 'mb_strlen' ) ? mb_strlen( $clean, 'UTF-8' ) : strlen( $clean );
+		if ( $len > $max_title ) {
+			$slice   = function_exists( 'mb_substr' ) ? mb_substr( $clean, 0, $max_title - 1, 'UTF-8' ) : substr( $clean, 0, $max_title - 1 );
+			$cut     = preg_replace( '/\s+\S*$/u', '', $slice );
+			$base    = is_string( $cut ) && '' !== trim( $cut ) ? $cut : $slice;
+			$trimmed = preg_replace( '/[\s.,;:–—-]+$/u', '', $base );
+			$clean   = ( is_string( $trimmed ) && '' !== $trimmed ? $trimmed : $base ) . '…';
+		}
+
+		return $clean . $suffix;
 	}
 
 	/**
