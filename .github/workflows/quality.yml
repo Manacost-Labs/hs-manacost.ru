@@ -92,7 +92,7 @@ jobs:
       matrix:
         # Each suite starts and stops its own disposable stack, so the suites
         # run on separate machines in parallel instead of one after another.
-        suite: [behaviour, visual-1, visual-2, reader-shell, api-gallery, article-cards, card-changes, bg-games, bg-video, bg-timewarp, bg-heroes, card-library, arena-legendaries, arena-class-tiers, expansions, nav-menu, site-header, page-promos, article-images, hs-roles, hearthpulse-users, image-frame, shortcodes-gallery]
+        suite: [behaviour, visual-1, visual-2, reader-shell, api-gallery, article-cards, card-changes, bg-games, bg-video, bg-timewarp, bg-heroes, card-library, arena-legendaries, arena-class-tiers, arena-card-tiers, expansions, nav-menu, site-header, page-promos, article-images, hs-roles, hearthpulse-users, image-frame, shortcodes-gallery]
     steps:
       - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
@@ -178,6 +178,9 @@ jobs:
       - name: Check Arena class tier list, charts, trend and table
         if: matrix.suite == 'arena-class-tiers'
         run: bash ops/integration/arena-class-tiers.sh
+      - name: Check Arena card tier list pages, filters, sorting and card preview
+        if: matrix.suite == 'arena-card-tiers'
+        run: bash ops/integration/arena-card-tiers.sh
       - name: Check Hearthstone expansions page, cards, hover and widths
         if: matrix.suite == 'expansions'
         run: bash ops/integration/expansions.sh
@@ -246,6 +249,8 @@ jobs:
             .artifacts/arena-legendaries/screenshots/
             .artifacts/arena-class-tiers/report.json
             .artifacts/arena-class-tiers/screenshots/
+            .artifacts/arena-card-tiers/report.json
+            .artifacts/arena-card-tiers/screenshots/
             .artifacts/expansions/report.json
             .artifacts/expansions/screenshots/
             .artifacts/nav-menu/report.json
