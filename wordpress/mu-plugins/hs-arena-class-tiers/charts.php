@@ -206,13 +206,28 @@ final class HS_Arena_Class_Tiers_Charts {
 	}
 
 	/**
+	 * Address of a local image with its content hash (edges keep an unversioned address for hours after it changes).
+	 *
+	 * @param string $file Absolute path of the image.
+	 */
+	private static function versioned( string $file ): string {
+		static $versions = array();
+		if ( ! isset( $versions[ $file ] ) ) {
+			$hash              = is_readable( $file ) ? hash_file( 'crc32b', $file ) : false;
+			$versions[ $file ] = false === $hash ? '' : $hash;
+		}
+		$url = plugin_dir_url( $file ) . basename( $file );
+		return '' === $versions[ $file ] ? $url : $url . '?ver=' . $versions[ $file ];
+	}
+
+	/**
 	 * Crest of a class.
 	 *
 	 * @param string $key  Class.
 	 * @param int    $size Shown size.
 	 */
 	public static function crest( string $key, int $size ): string {
-		return '<img class="hs-act-crest" src="' . esc_url( plugin_dir_url( __FILE__ ) . 'classes/' . $key . '.webp' ) . '" alt="" width="' . $size . '" height="' . $size . '" decoding="async" data-no-lazy="1">';
+		return '<img class="hs-act-crest" src="' . esc_url( self::versioned( __DIR__ . '/classes/' . $key . '.webp' ) ) . '" alt="" width="' . $size . '" height="' . $size . '" decoding="async" data-no-lazy="1">';
 	}
 
 	/**

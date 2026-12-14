@@ -285,6 +285,13 @@ $plain = HS_Arena_Card_Tiers_Render::page('mage', $stored, HS_Arena_Card_Tiers_R
 preg_match('#<tr [^>]*>(?:(?!</tr>).)*?/END_022\.png"(?:(?!</tr>).)*</tr>#s', $plain, $dual);
 check(isset($dual[0]) && str_contains($dual[0], 'data-k="c"') && substr_count($dual[0], 'class="hs-ctl-crest"') === 2 && str_contains($dual[0], ', Маг и Воин'), 'Dual-class row: class card with both crests and both class names');
 check(!str_contains(HS_Arena_Card_Tiers_Render::page('neutral', $stored, HS_Arena_Card_Tiers_Render::state([], 'neutral')), '/END_022.png'), 'Dual-class card not on the neutral page');
+// Local pictures carry a content version: the edge proxies keep a bare static address for hours.
+preg_match_all('#src="(https://hs-manacost\.ru/wp-content/mu-plugins/[^"]+)"#', $plain . HS_Arena_Card_Tiers_Render::page('all', $stored, HS_Arena_Card_Tiers_Render::state([], 'all')), $local);
+$neutral_crest = HS_Arena_Card_Tiers_Render::crest('neutral', 20, false);
+$class_crest   = HS_Arena_Card_Tiers_Render::crest('mage', 20, false);
+check(count($local[1]) > 0 && array_reduce($local[1], static fn($ok, $url) => $ok && 1 === preg_match('/\?ver=[0-9a-f]{8}$/', $url), true), 'Every local picture of the page carries a version: ' . implode(' ', array_unique($local[1])));
+check(1 === preg_match('#/hs-arena-card-tiers/neutral\.webp\?ver=' . hash_file('crc32b', dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-arena-card-tiers/neutral.webp') . '"#', $neutral_crest), 'The neutral crest is versioned by its content');
+check(1 === preg_match('#/hs-arena-legendaries/classes/mage\.webp\?ver=[0-9a-f]{8}"#', $class_crest), 'Class crests are versioned');
 $classonly = HS_Arena_Card_Tiers_Render::page('mage', $stored, HS_Arena_Card_Tiers_Render::state(['cards' => 'class'], 'mage'));
 check(1 === preg_match('#<tr [^>]*data-k="c"(?! [^>]*hidden)[^>]*>(?:(?!</tr>).)*?/END_022\.png#s', $classonly), 'The class-card filter keeps dual-class cards');
 check(str_contains($html, '<span>Тир-лист карт Мага на Арене</span></h1>') && str_contains($html, '<span aria-current="page">Маг</span>'), 'Class heading and crumbs');
@@ -321,7 +328,7 @@ visit('');
 check(HS_Arena_Card_Tiers_Seo::title('Other') === 'Other' && HS_Arena_Card_Tiers_Seo::canonical('c') === 'c', 'Other pages untouched');
 visit('all');
 $social = HS_Arena_Card_Tiers_Seo::social([]);
-check($social['og:url'] === 'https://hs-manacost.ru/arena/card-tier-list/' && str_ends_with($social['og:image'], '/hs-arena-card-tiers/share.jpg'), 'Social tags of the page');
+check($social['og:url'] === 'https://hs-manacost.ru/arena/card-tier-list/' && 1 === preg_match('#/hs-arena-card-tiers/share\.jpg\?ver=[0-9a-f]{8}$#', $social['og:image']), 'Social tags of the page');
 $head = HS_Arena_Card_Tiers_Seo::social_head('<meta property="og:title" content="Home"><meta property="og:url" content="https://hs-manacost.ru/">');
 check(str_contains($head, 'content="https://hs-manacost.ru/arena/card-tier-list/"') && !str_contains($head, 'content="Home"'), 'IndexPilot head fields replaced');
 $full = '<meta name="description" content="d"><meta name="robots" content="index, follow"><meta property="og:title" content="t"><meta property="og:description" content="d"><meta property="og:url" content="u"><meta property="og:type" content="website"><meta name="twitter:title" content="t"><meta name="twitter:description" content="d">';

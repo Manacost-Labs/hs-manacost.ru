@@ -36,6 +36,50 @@ const context = await browser.newContext({ viewport: { width: 1440, height: 1000
 await stubArt(context);
 await context.addInitScript(() => {
 	window.__ctlShift = 0;
+	window.__allShift = 0;
+	window.__long = [];
+	new PerformanceObserver(list => {
+		for (const entry of list.getEntries()) {
+			if (!entry.hadRecentInput) {
+				window.__allShift += entry.value;
+			}
+		}
+	}).observe({ type: 'layout-shift', buffered: true });
+	new PerformanceObserver(list => {
+		for (const entry of list.getEntries()) {
+			window.__long.push({ start: entry.startTime, duration: entry.duration });
+		}
+	}).observe({ type: 'longtask', buffered: true });
+	// Every long animation frame with its blocking time and the scripts in it (the frame budget of a swap).
+	window.__frames = [];
+	new PerformanceObserver(list => {
+		for (const entry of list.getEntries()) {
+			window.__frames.push({
+				start: entry.startTime,
+				duration: entry.duration,
+				blocking: entry.blockingDuration,
+				render: entry.renderStart ? entry.startTime + entry.duration - entry.renderStart : 0,
+				style: entry.styleAndLayoutStart ? entry.startTime + entry.duration - entry.styleAndLayoutStart : 0,
+				scripts: entry.scripts.map(script => ({
+					source: (script.sourceURL || '').split('/').slice(-2).join('/').split('?')[0],
+					invoker: script.invoker,
+					duration: script.duration,
+					forced: script.forcedStyleAndLayoutDuration,
+				})),
+			});
+		}
+	}).observe({ type: 'long-animation-frame', buffered: true });
+	// Rows of each table the moment a new part goes into the page.
+	window.__inserted = [];
+	new MutationObserver(records => {
+		for (const record of records) {
+			record.addedNodes.forEach(node => {
+				if (node.nodeType === 1 && node.matches('.hs-swap')) {
+					window.__inserted.push([...node.querySelectorAll('tbody')].map(body => body.rows.length));
+				}
+			});
+		}
+	}).observe(document, { childList: true, subtree: true });
 	new PerformanceObserver(list => {
 		for (const entry of list.getEntries()) {
 			if (!entry.hadRecentInput && entry.sources.some(source => source.node && source.node.closest && source.node.closest('#hs-arena-card-tiers'))) {
@@ -72,10 +116,52 @@ check(await page.evaluate(() => window.__ctlShift) < 0.01, 'No layout shift in t
 writeFileSync(`${out}/overview.html`, await page.content());
 await page.screenshot({ path: `${shots}/overview-1440.png`, fullPage: false });
 
-// ---------- Class switch ----------
-await page.locator('.hs-ctl-switch a[href="/arena/card-tier-list/mage/"]').click();
+// ---------- Class switch: in place, without a page load ----------
+const documents = [];
+page.on('request', request => {
+	if (request.resourceType() === 'document' && request.frame() === page.mainFrame()) {
+		documents.push(request.url());
+	}
+});
+const fetched = [];
+page.on('request', request => {
+	if (request.resourceType() === 'fetch') {
+		fetched.push(request.url());
+	}
+});
+const barAligned = () => page.evaluate(() => {
+	const bar = document.querySelector('.hs-ctl-switch .hs-swap-bar');
+	const item = document.querySelector('.hs-ctl-switch a[aria-current="page"]');
+	if (!bar || !item) {
+		return false;
+	}
+	const a = bar.getBoundingClientRect();
+	const b = item.getBoundingClientRect();
+	return Math.abs(a.left - b.left) < 1.5 && Math.abs(a.width - b.width) < 1.5 && Math.abs(a.bottom - b.bottom) < 1.5 && getComputedStyle(bar).borderBottomWidth === '3px';
+});
+check(await page.locator('.hs-swap[data-hs-swap="arena-card-tiers"] > #hs-arena-card-tiers').count() === 1 && await page.locator('template[data-hs-swap-end="arena-card-tiers"]').count() === 1, 'The page marks its changing part');
+check(await page.locator('script[src*="/hs-soft-nav/soft-nav.js"][defer]').count() === 1, 'The switch helper loads deferred');
+await page.waitForFunction(() => document.querySelector('.hs-ctl-switch .hs-swap-bar'));
+check(await barAligned(), 'One gold bar sits under the current class');
+await page.evaluate(() => { window.__softMarker = 'kept'; });
+const mageLink = page.locator('.hs-ctl-switch a[href="/arena/card-tier-list/mage/"]');
+const ahead = page.waitForRequest(request => request.url() === `${base}${path}mage/` && request.resourceType() === 'fetch');
+await mageLink.hover();
+await ahead;
+check(true, 'Resting the pointer on a class fetches its page ahead');
+const loadsBefore = documents.length;
+await mageLink.click();
 await page.waitForURL(`${base}${path}mage/`);
+await page.waitForFunction(() => document.querySelector('h1').textContent.includes('Мага'));
 await enhanced();
+check(await page.evaluate(() => window.__softMarker) === 'kept' && documents.length === loadsBefore, 'The class switch changed the page in place, without loading a document');
+check(fetched.filter(url => url === `${base}${path}mage/`).length === 1, 'The page fetched ahead is reused, not fetched again');
+// The new site header is off in this stack (its own suite switches it on): when present, it marks the new page.
+if (await page.locator('#hs-hdr').count()) {
+	check(await page.locator('#hs-hdr a.hs-hdr__hero[href$="/arena/card-tier-list/mage/"][aria-current="page"]').count() === 2, 'The header marks the new class page');
+}
+await page.waitForTimeout(300);
+check(await barAligned(), 'The bar slid to the chosen class');
 check((await page.locator('h1').textContent()).trim() === 'Тир-лист карт Мага на Арене', 'Class page heading');
 check((await page.title()).startsWith('Тир-лист карт Мага на Арене'), 'Class page title');
 check(await rows.count() === MAGE && (await count()).trim() === `Показано: ${MAGE} из ${MAGE}`, 'Class and neutral cards of the class');
@@ -85,6 +171,283 @@ check(await page.locator('.hs-ctl-switch a[aria-current="page"]').getAttribute('
 check(await page.locator('.hs-ctl-band__crumbs [aria-current="page"]').textContent() === 'Маг', 'Crumbs end with the class');
 writeFileSync(`${out}/mage.html`, await page.content());
 await page.screenshot({ path: `${shots}/mage-1440.png`, fullPage: false });
+
+// Back and Forward swap the part again; the address, heading, title and current class follow.
+await page.goBack();
+await page.waitForURL(`${base}${path}`);
+await page.waitForFunction(() => document.querySelector('h1').textContent.trim() === 'Тир-лист карт Арены Hearthstone');
+check(await page.evaluate(() => window.__softMarker) === 'kept' && documents.length === loadsBefore, 'Back restores the overview in place');
+check((await page.title()).startsWith('Тир-лист карт Арены Hearthstone') && await page.locator('.hs-ctl-switch a[aria-current="page"]').getAttribute('href') === path, 'Back restores the title and the current item');
+await page.goForward();
+await page.waitForURL(`${base}${path}mage/`);
+await page.waitForFunction(() => document.querySelector('h1').textContent.includes('Мага'));
+await enhanced();
+check(await page.evaluate(() => window.__softMarker) === 'kept' && (await page.title()).startsWith('Тир-лист карт Мага'), 'Forward returns to the class in place');
+
+// A slow answer: the part says it is busy, keeps its height and nothing shifts when it arrives; the swap at a 4×
+// slower CPU has no long task.
+await page.route(`${base}${path}warrior/`, async route => {
+	await new Promise(resolve => setTimeout(resolve, 900));
+	await route.continue();
+});
+const cdp = await context.newCDPSession(page);
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+const shiftBefore = await page.evaluate(() => window.__allShift);
+await page.locator('.hs-ctl-switch a[href="/arena/card-tier-list/warrior/"]').click();
+await page.waitForSelector('.hs-swap.is-loading[aria-busy="true"]', { timeout: 2000 });
+check(true, 'A slow answer marks the part busy');
+check(await page.evaluate(() => document.querySelectorAll('.hs-swap [style*="opacity"]').length > 0 && !document.querySelector('.hs-ctl-switch').closest('[style*="opacity"]')), 'The old content dims while it waits, the switcher stays clear');
+await page.waitForFunction(() => document.querySelector('h1').textContent.includes('Воина'));
+await enhanced();
+await page.waitForTimeout(600);
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+const swapShift = await page.evaluate(before => window.__allShift - before, shiftBefore);
+check(swapShift < 0.01, `No layout shift when the slow answer is swapped in: ${swapShift}`);
+check(await page.evaluate(() => window.__softMarker) === 'kept', 'Still the same page after the slow switch');
+await page.unroute(`${base}${path}warrior/`);
+// Class pages padded to a production class page (352 rows; the live pages carry 330–360). The frame budget of
+// swaps to such pages is held in perf.mjs (a container of its own).
+const LARGE = 352;
+const pad = async route => {
+	const response = await route.fetch();
+	const html = await response.text();
+	const open = html.indexOf('<tbody data-rows>') + '<tbody data-rows>'.length;
+	const close = html.indexOf('</tbody>', open);
+	const rows = html.slice(open, close).split(/(?=<tr[\s>])/).filter(row => row.startsWith('<tr'));
+	const padded = Array.from({ length: LARGE }, (_, index) => rows[index % rows.length]).join('');
+	await route.fulfill({ response, body: html.slice(0, open) + padded + html.slice(close) });
+};
+
+// A newer choice wins: a slow class is dropped when another is clicked meanwhile, with one history entry only.
+await page.route(`${base}${path}druid/`, async route => {
+	await new Promise(resolve => setTimeout(resolve, 1500));
+	await route.continue().catch(() => {});
+});
+const entriesBefore = await page.evaluate(() => history.length);
+await page.locator('.hs-ctl-switch a[href="/arena/card-tier-list/druid/"]').click();
+await page.waitForTimeout(150);
+await page.locator('.hs-ctl-switch a[href="/arena/card-tier-list/hunter/"]').click();
+await page.waitForURL(`${base}${path}hunter/`);
+await page.waitForFunction(() => document.querySelector('h1').textContent.includes('Охотника'));
+await page.waitForTimeout(1800);
+check(page.url() === `${base}${path}hunter/` && (await page.locator('h1').textContent()).includes('Охотника') && await page.locator('.hs-ctl-switch a[aria-current="page"]').getAttribute('href') === `${path}hunter/`, 'The newer choice wins over a slower earlier one');
+check(await page.evaluate(() => history.length) === entriesBefore + 1 && await page.evaluate(() => window.__softMarker) === 'kept', 'One history entry for the two clicks, still in place');
+await page.unroute(`${base}${path}druid/`);
+
+// Back to the page still shown while a slow swap is on its way: the swap is called off, nothing loads, nothing is added
+// to history, the part is no longer dimmed or busy and the bar returns.
+await page.route(`${base}${path}paladin/`, async route => {
+	await new Promise(resolve => setTimeout(resolve, 1500));
+	await route.continue().catch(() => {});
+});
+const stayEntries = await page.evaluate(() => history.length);
+const stayLoads = documents.length;
+await page.locator('.hs-ctl-switch a[href="/arena/card-tier-list/paladin/"]').click();
+await page.waitForTimeout(400);
+await page.locator('.hs-ctl-switch a[href="/arena/card-tier-list/hunter/"]').click();
+await page.waitForTimeout(1800);
+check(page.url() === `${base}${path}hunter/` && (await page.locator('h1').textContent()).includes('Охотника') && documents.length === stayLoads && await page.evaluate(() => history.length) === stayEntries, 'A→B→A: clicking the shown class while another loads keeps the page, with no load and no history entry');
+check(await page.evaluate(() => !document.querySelector('.hs-swap.is-loading, .hs-swap[aria-busy]') && !document.querySelector('.hs-swap [style*="opacity"]') && document.querySelector('.hs-swap').style.minHeight === ''), 'A→B→A: the part is neither dimmed nor busy');
+await page.waitForTimeout(300);
+check(await page.locator('.hs-ctl-switch a[aria-current="page"]').getAttribute('href') === `${path}hunter/` && await barAligned(), 'A→B→A: the bar is back under the shown class');
+await page.unroute(`${base}${path}paladin/`);
+
+// A→B→A→B with B's rows still coming in: B is not left half built. The second click on A starts a swap back, the
+// click on B calls it off; B takes all its rows, its page script and its address.
+await page.route(`${base}${path}priest/`, pad);
+const babLoads = documents.length;
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+await page.locator('.hs-ctl-switch a[href="/arena/card-tier-list/priest/"]').click();
+await page.waitForFunction(() => document.querySelector('h1').textContent.includes('Жреца'), null, { timeout: 30000 });
+const filling = await page.evaluate(() => {
+	const rowsNow = document.querySelectorAll('[data-rows] tr').length;
+	document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/hunter/"]').click();
+	document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/priest/"]').click();
+	return rowsNow;
+});
+await page.waitForFunction(count => document.querySelectorAll('[data-rows] tr').length === count
+	&& document.getElementById('hs-arena-card-tiers').classList.contains('is-enhanced'), LARGE, { timeout: 30000 });
+await page.waitForTimeout(400);
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+check(filling < LARGE, `A→B→A→B: the second click on A came while B's rows were still coming in (${filling} of ${LARGE})`);
+check(page.url() === `${base}${path}priest/` && (await page.locator('h1').textContent()).includes('Жреца') && documents.length === babLoads, 'A→B→A→B: B stays, whole, with its address and no page load');
+check(await page.evaluate(() => !document.querySelector('.hs-swap [style*="opacity"]') && document.querySelector('.hs-swap').style.minHeight === '' && !document.querySelector('.hs-swap.is-loading')), 'A→B→A→B: nothing stays dimmed, held or busy');
+await page.locator('select[name="rarity"]').selectOption('epic');
+await page.waitForFunction(() => new URL(location.href).searchParams.get('rarity') === 'epic');
+check(await rows.evaluateAll(items => items.length > 0 && items.every(item => item.dataset.r === 'epic')), 'A→B→A→B: the filters of B work (its page script runs on the new part)');
+await page.locator('select[name="rarity"]').selectOption('');
+await page.waitForFunction(() => !new URL(location.href).searchParams.has('rarity'));
+await page.unroute(`${base}${path}priest/`, pad);
+
+// Back while a swap is on its way, then a click on the class still shown: the address returns to that class.
+await page.route(`${base}${path}druid/`, async route => {
+	await new Promise(resolve => setTimeout(resolve, 1500));
+	await route.continue().catch(() => {});
+});
+await page.locator('.hs-ctl-switch a[href="/arena/card-tier-list/druid/"]').click();
+await page.waitForTimeout(150);
+await page.evaluate(() => new Promise(resolve => {
+	window.addEventListener('popstate', () => {
+		document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/priest/"]').click();
+		resolve();
+	}, { once: true });
+	history.back();
+}));
+await page.waitForTimeout(1800);
+check(page.url() === `${base}${path}priest/` && (await page.locator('h1').textContent()).includes('Жреца') && await page.locator('.hs-ctl-switch a[aria-current="page"]').getAttribute('href') === `${path}priest/` && documents.length === babLoads, 'Back during a swap, then the shown class: the page and the address stay on that class');
+await page.unroute(`${base}${path}druid/`);
+
+// Back returns to where the reader was on the page they left.
+await page.evaluate(() => window.scrollTo(0, 420));
+await page.waitForTimeout(100);
+await page.evaluate(() => document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/rogue/"]').click());
+await page.waitForURL(`${base}${path}rogue/`);
+await page.goBack();
+await page.waitForURL(`${base}${path}priest/`);
+await page.waitForFunction(() => document.querySelector('h1').textContent.includes('Жреца'));
+await page.waitForTimeout(400);
+const backScroll = await page.evaluate(() => window.scrollY);
+check(Math.abs(backScroll - 420) < 2, `Back restores the scroll position of the entry: ${backScroll}`);
+
+// Back from deep in a production-size table: the stored scroll comes back, the view never shows an empty area or the
+// sections below the table on the way (no rows shrinking away, the rows of the view arrive with the part).
+await page.route(`${base}${path}shaman/`, pad);
+await page.evaluate(() => document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/shaman/"]').click());
+await page.waitForURL(`${base}${path}shaman/`);
+await page.waitForFunction(count => document.querySelectorAll('[data-rows] tr').length === count && document.getElementById('hs-arena-card-tiers').classList.contains('is-enhanced'), LARGE, { timeout: 30000 });
+await page.evaluate(() => window.scrollTo(0, 9000));
+await page.waitForTimeout(200);
+const deepFrom = await page.evaluate(() => window.scrollY);
+await page.evaluate(() => document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/mage/"]').click());
+await page.waitForURL(`${base}${path}mage/`);
+await page.waitForFunction(() => document.querySelector('h1').textContent.includes('Мага') && document.getElementById('hs-arena-card-tiers').classList.contains('is-enhanced'));
+await page.waitForTimeout(300);
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+await page.evaluate(() => {
+	// Every frame of the swap: is anything that follows the card table (in the part, or the footer) in view, and is
+	// the view below the table's last row (an empty area)?
+	window.__seen = [];
+	const watch = () => {
+		const table = document.querySelector('.hs-swap .hs-ctl-scroll');
+		const below = [];
+		for (let node = table; node && !node.matches('.hs-swap'); node = node.parentElement) {
+			for (let next = node.nextElementSibling; next; next = next.nextElementSibling) {
+				below.push(next);
+			}
+		}
+		below.push(...document.querySelectorAll('.td-footer-wrap, .td-footer-template-wrap, body > footer'));
+		const inView = below.filter(item => {
+			const box = item.getBoundingClientRect();
+			return box.height > 0 && box.top < innerHeight && box.bottom > 0;
+		}).map(item => item.className || item.tagName);
+		// Empty: a place holder of rows still to come, or the end of the rows, in view.
+		const rows = table ? table.querySelectorAll('tbody tr:not(.hs-swap-spacer)') : [];
+		const last = rows.length ? rows[rows.length - 1].getBoundingClientRect().bottom : 0;
+		const hole = [...document.querySelectorAll('.hs-swap .hs-swap-spacer')].some(row => {
+			const box = row.getBoundingClientRect();
+			return box.height > 0 && box.top < innerHeight && box.bottom > 0;
+		});
+		window.__seen.push({ y: Math.round(scrollY), inView, empty: hole || last < innerHeight, back: document.querySelector('h1').textContent.includes('Шамана') });
+		if (!window.__seenStop) {
+			requestAnimationFrame(watch);
+		}
+	};
+	window.__seenStop = false;
+	requestAnimationFrame(watch);
+});
+const deepEnds = await page.evaluate(() => performance.getEntriesByName('hs-soft-nav:end').length);
+await page.goBack();
+await page.waitForURL(`${base}${path}shaman/`);
+await page.waitForFunction(count => performance.getEntriesByName('hs-soft-nav:end').length > count, deepEnds, { timeout: 30000 });
+await page.waitForTimeout(200);
+const seen = await page.evaluate(() => { window.__seenStop = true; return window.__seen; });
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+const deepBack = await page.evaluate(() => window.scrollY);
+check(Math.abs(deepBack - deepFrom) < 4 && await page.locator('[data-rows] tr').count() === LARGE, `Back from ${deepFrom} px deep in the table restores the scroll: ${deepBack}`);
+const leaked = seen.filter(frame => frame.inView.length);
+check(seen.length > 3 && !leaked.length, `No section below the table enters the view during the swap back (${seen.length} frames): ${JSON.stringify(leaked.slice(0, 3))}`);
+const emptyFrames = seen.filter(frame => frame.back && frame.empty);
+check(!emptyFrames.length, `No empty area in view during the swap back: ${JSON.stringify(emptyFrames.slice(0, 3))}`);
+await page.unroute(`${base}${path}shaman/`, pad);
+await page.goto(`${base}${path}mage/`);
+await enhanced();
+
+// Rows of varied height (every third row is tall, so the place holders of rows still to come are sized by a wrong
+// estimate): Back from deep in the table, and the rows in view do not move while the rows above them come in.
+const padVaried = async route => {
+	const response = await route.fetch();
+	const html = await response.text();
+	const open = html.indexOf('<tbody data-rows>') + '<tbody data-rows>'.length;
+	const close = html.indexOf('</tbody>', open);
+	const rows = html.slice(open, close).split(/(?=<tr[\s>])/).filter(row => row.startsWith('<tr'));
+	const padded = Array.from({ length: LARGE }, (_, index) => {
+		const row = rows[index % rows.length];
+		return index % 3 ? row : `<tr style="height:96px"${row.slice(3)}`;
+	}).join('');
+	await route.fulfill({ response, body: html.slice(0, open) + padded + html.slice(close) });
+};
+await page.route(`${base}${path}warrior/`, padVaried);
+await page.evaluate(() => document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/warrior/"]').click());
+await page.waitForURL(`${base}${path}warrior/`);
+await page.waitForFunction(count => document.querySelectorAll('[data-rows] tr').length === count && document.getElementById('hs-arena-card-tiers').classList.contains('is-enhanced'), LARGE, { timeout: 30000 });
+await page.evaluate(() => window.scrollTo(0, 9000));
+await page.waitForTimeout(200);
+await page.evaluate(() => document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/mage/"]').click());
+await page.waitForURL(`${base}${path}mage/`);
+await page.waitForFunction(() => document.querySelector('h1').textContent.includes('Мага') && document.getElementById('hs-arena-card-tiers').classList.contains('is-enhanced'));
+await page.waitForTimeout(300);
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+await page.evaluate(() => {
+	// From the first frame of the class back in view: the row in the middle of the view and where it is, every frame,
+	// as painted: read after the frame's layout and the helper's own correction (a resize observer made after the
+	// helper's runs after it, before the paint).
+	window.__still = { row: null, top: 0, moved: [], frames: 0 };
+	const read = () => {
+		const seen = window.__still;
+		if (document.querySelector('h1').textContent.includes('Воина')) {
+			if (!seen.row) {
+				const row = document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('tr');
+				if (row && !row.classList.contains('hs-swap-spacer')) {
+					seen.row = row;
+					seen.top = row.getBoundingClientRect().top;
+				}
+			} else {
+				seen.frames += 1;
+				const top = seen.row.getBoundingClientRect().top;
+				if (Math.abs(top - seen.top) > 2) {
+					seen.moved.push({ frame: seen.frames, by: Math.round(top - seen.top), y: Math.round(scrollY) });
+				}
+			}
+		}
+	};
+	const look = () => {
+		const once = new ResizeObserver(() => {
+			once.disconnect();
+			read();
+		});
+		once.observe(document.body);
+		if (!window.__stillStop) {
+			requestAnimationFrame(look);
+		}
+	};
+	window.__stillStop = false;
+	requestAnimationFrame(look);
+});
+const variedEnds = await page.evaluate(() => performance.getEntriesByName('hs-soft-nav:end').length);
+await page.goBack();
+await page.waitForURL(`${base}${path}warrior/`);
+await page.waitForFunction(count => performance.getEntriesByName('hs-soft-nav:end').length > count && !document.querySelector('.hs-swap-spacer'), variedEnds, { timeout: 30000 });
+await page.waitForTimeout(200);
+const still = await page.evaluate(() => {
+	window.__stillStop = true;
+	const seen = window.__still;
+	return { found: Boolean(seen.row), connected: Boolean(seen.row?.isConnected), frames: seen.frames, moved: seen.moved.slice(0, 5), rows: document.querySelectorAll('[data-rows] tr').length };
+});
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+check(still.found && still.connected && still.frames > 3 && !still.moved.length && still.rows === LARGE, `Rows of varied height: the row in view stays still while the rows above it come in (${JSON.stringify(still)})`);
+await page.unroute(`${base}${path}warrior/`, padVaried);
+await page.goto(`${base}${path}mage/`);
+await enhanced();
 
 // ---------- Filters ----------
 await page.locator('select[name="rarity"]').selectOption('epic');
@@ -237,6 +600,36 @@ await plainPage.waitForURL(/sort=games/);
 const games = (await plainPage.locator('[data-rows] tr').evaluateAll(items => items.map(item => item.cells[9].textContent))).map(parse).filter(Number.isFinite);
 check(games.every((value, index) => index === 0 || games[index - 1] >= value), 'Without JavaScript the headers sort on the server');
 await plain.close();
+
+// ---------- Reduced motion: the switch changes at once ----------
+const calm = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
+await stubArt(calm);
+const calmPage = await calm.newPage();
+calmPage.on('pageerror', e => report.errors.push(e.message));
+await calmPage.goto(`${base}${path}`);
+await calmPage.waitForFunction(() => document.querySelector('.hs-ctl-switch .hs-swap-bar'));
+await calmPage.evaluate(() => { window.__softMarker = 'kept'; });
+await calmPage.locator('.hs-ctl-switch a[href="/arena/card-tier-list/druid/"]').click();
+const calmState = await calmPage.evaluate(() => ({
+	moving: document.querySelector('.hs-swap-bar').classList.contains('is-moving'),
+	duration: getComputedStyle(document.querySelector('.hs-swap-bar')).transitionDuration,
+	faded: [...document.querySelectorAll('.hs-swap [style*="transition"]')].length,
+}));
+check(!calmState.moving && calmState.duration === '0s' && calmState.faded === 0, 'Reduced motion: no sliding bar and no fade: ' + JSON.stringify(calmState));
+await calmPage.waitForURL(`${base}${path}druid/`);
+await calmPage.waitForFunction(() => document.querySelector('h1').textContent.includes('Друида'));
+check(await calmPage.evaluate(() => window.__softMarker) === 'kept', 'Reduced motion: still switched in place');
+await calm.close();
+
+// ---------- Without JavaScript the class links are plain page loads ----------
+const plainNav = await browser.newContext({ viewport: { width: 1440, height: 1000 }, javaScriptEnabled: false });
+await stubArt(plainNav);
+const plainNavPage = await plainNav.newPage();
+await plainNavPage.goto(`${base}${path}`);
+await plainNavPage.locator('.hs-ctl-switch a[href="/arena/card-tier-list/rogue/"]').click();
+await plainNavPage.waitForURL(`${base}${path}rogue/`);
+check((await plainNavPage.locator('h1').textContent()).includes('Разбойника'), 'Without JavaScript the class link loads the class page');
+await plainNav.close();
 
 // ---------- Routes ----------
 const redirect = await context.request.get(`${base}/arena/card-tier-list/mage?rarity=epic`, { maxRedirects: 0 });
