@@ -195,25 +195,9 @@ final class HS_Card_Library_Render_List {
 	 * @param bool                 $has_stats Whether statistics exist.
 	 */
 	private static function summary( int $found, string $path, array $selection, bool $has_stats ): string {
-		$html  = '<div class="hscl-summary">';
-		$reset = array() !== array_diff_key( HS_Card_Library_Filters::active( $selection ), array_flip( array( 'page', 'sort', 'view', 'rank' ) ) );
-		// The banner already counts the whole list; the line appears only for a filtered one.
-		if ( $reset ) {
-			$html .= '<p role="status">Найдено ' . esc_html( HS_Card_Library_Render::count( $found ) ) . ' ' . HS_Card_Library_Render::plural( $found, 'карта', 'карты', 'карт' )
-				. ' · <a href="' . esc_url(
-					HS_Card_Library_Filters::url(
-						$path,
-						$selection,
-						array(
-							'q'      => '',
-							'class'  => '',
-							'cost'   => '',
-							'rarity' => '',
-							'type'   => '',
-							'set'    => '',
-						)
-					)
-				) . '">сбросить фильтры</a></p>';
+		$html = '<div class="hscl-summary">' . HS_Card_Library_Controls::summary( $found, $path, $selection );
+		if ( 'grid' === $selection['view'] ) {
+			$html .= HS_Card_Library_Controls::density();
 		}
 		if ( $has_stats ) {
 			$html .= '<ul class="hscl-view" aria-label="Вид списка">';
@@ -283,7 +267,7 @@ final class HS_Card_Library_Render_List {
 		foreach ( $cards as $index => $card ) {
 			$stats = $card['stats'] ?? null;
 			// The row leads to the card page (the grid and the card page open the picture full size).
-			$html .= '<tr><th scope="row">' . HS_Card_Tile::html(
+			$html .= '<tr data-hscl-art="' . esc_url( HS_Card_Library_Art::card( $card )[0] ) . '"><th scope="row">' . HS_Card_Tile::html(
 				(string) $card['id'],
 				(string) $card['name'],
 				null === $card['cost'] ? null : (int) $card['cost'],

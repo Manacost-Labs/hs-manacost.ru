@@ -6,7 +6,7 @@
 (function () {
 	'use strict';
 	var root = document.getElementById('hscl-root');
-	if (!root || !window.fetch || !window.DOMParser || !window.history.pushState || !window.AbortController) {
+	if (!root || !window.hsSoftNav || !window.fetch || !window.DOMParser || !window.history.pushState || !window.AbortController) {
 		return;
 	}
 	var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -21,10 +21,11 @@
 	var pendingAddress = null; // That update, kept while a newer request may still be cancelled.
 	var token = 0;
 	var heldHeight = null;
+	var heldRegion = null;
 	var searchTimer = 0;
 	var selectTimer = 0;
 	var keyed = null;
-	var SOFT = '.hscl-modes a, .hscl-kinds a, .hscl-links a, .hscl-setpick a, .hscl-pages a, .hscl-view a, .hscl-summary a, .hscl-empty a';
+	var SOFT = '.hscl-overview a, .hscl-more, .hscl-modes a, .hscl-kinds a, .hscl-links a, .hscl-setpick a, .hscl-pages a, .hscl-view a, .hscl-summary a, .hscl-empty a';
 	var PREFETCH = '.hscl-modes a, .hscl-kinds a, .hscl-pages a[rel="next"]';
 
 	document.documentElement.classList.add('hscl-js');
@@ -87,22 +88,12 @@
 			return hit;
 		}
 		var controller = new AbortController();
-		var request = fetch(key, { credentials: 'same-origin', signal: controller.signal, headers: { Accept: 'text/html' } }).then(function (response) {
-			if (!response.ok) {
-				throw new Error('status ' + response.status);
-			}
-			// A redirect out of the library is a different page: the browser opens it in full.
-			if (response.url && !libraryUrl(response.url)) {
+		var request = window.hsSoftNav.get(key, 'library', controller.signal, extract).then(function (part) {
+			var final = libraryUrl(part.url);
+			if (!final) {
 				throw new Error('left the library');
 			}
-			return response.text().then(function (text) {
-				var part = extract(text);
-				if (!part) {
-					throw new Error('no library');
-				}
-				part.url = response.url || key;
-				return part;
-			});
+			return { html: part.html, title: part.title, url: final.href };
 		});
 		var entry = { at: Date.now(), request: request, controller: controller, key: key };
 		request.then(function () {
@@ -164,15 +155,32 @@
 		return el;
 	}
 
-	// Whether a part is unchanged. The tab bar the script adds is set aside while comparing; the native tree
-	// comparison is much cheaper than serialising both sides.
+	// Keep the tab row and its moving underline when only the current link changes.
+	function updateTabs(old, next) {
+		var links = old.querySelectorAll('a');
+		var fresh = next.querySelectorAll('a');
+		if (links.length !== fresh.length || !Array.from(links).every(function (link, i) {
+			return link.href === fresh[i].href && link.textContent === fresh[i].textContent;
+		})) {
+			return false;
+		}
+		links.forEach(function (link, i) {
+			if (fresh[i].hasAttribute('aria-current')) {
+				if (!link.hasAttribute('aria-current')) {
+					link.setAttribute('aria-current', 'page');
+					afterFrame(bars);
+				}
+			} else {
+				link.removeAttribute('aria-current');
+			}
+		});
+		return true;
+	}
+
 	function unchanged(old, next) {
-		var added = Array.prototype.map.call(old.querySelectorAll('.hscl-tabbar'), function (bar) {
-			return [bar, bar.parentNode];
-		});
-		added.forEach(function (pair) {
-			pair[0].remove();
-		});
+		if (old.matches('.hscl-modes, .hscl-kinds') && updateTabs(old, next)) {
+			return true;
+		}
 		var classes = ['hscl-fade', 'hscl-enter'].filter(function (name) {
 			return old.classList.contains(name);
 		});
@@ -182,9 +190,6 @@
 		var same = old.isEqualNode(next);
 		classes.forEach(function (name) {
 			old.classList.add(name);
-		});
-		added.forEach(function (pair) {
-			pair[1].appendChild(pair[0]);
 		});
 		return same;
 	}
@@ -308,9 +313,13 @@
 		}
 		var lists = node.querySelectorAll('.hscl-grid, .hscl-table tbody');
 		var deferred = false;
+		// All tier groups share a first-frame budget, even when each one has only a few cards.
+		var remaining = FIRST;
 		lists.forEach(function (list) {
-			if (list.children.length > FIRST) {
-				var items = Array.prototype.slice.call(list.children, FIRST);
+			var shownItems = Math.min(remaining, list.children.length);
+			remaining -= shownItems;
+			if (list.children.length > shownItems) {
+				var items = Array.prototype.slice.call(list.children, shownItems);
 				items.forEach(function (item) {
 					item.remove();
 				});
@@ -383,7 +392,7 @@
 
 	// New parts start faded before they are inserted, which costs no extra style pass.
 	function entering(node) {
-		if (!reduce.matches && node.nodeType === 1) {
+		if (!reduce.matches && node.nodeType === 1 && node.matches('.hscl-results, .hscl-section, .hscl-detail, .hscl-overview, .hscl-empty')) {
 			node.classList.add('hscl-fade', 'hscl-enter');
 		}
 		return node;
@@ -423,25 +432,23 @@
 
 	function measure() {
 		var region = box();
-		return region ? { id: region.id, height: region.getBoundingClientRect().height } : null;
+		return region ? { id: region.id, height: region.getBoundingClientRect().height, total: main().getBoundingClientRect().height } : null;
 	}
 
-	// Only a box of the same kind takes over the height: a list after a list, not a list after a card page.
+	// When switching between the overview and a list only the outer frame is shared.
 	function hold(shownBox) {
 		var region = box();
-		if (!region || !shownBox || !shownBox.height || shownBox.id !== region.id) {
-			return;
-		}
-		heldHeight = Math.max(heldHeight || 0, shownBox.height);
-		region.style.minHeight = heldHeight + 'px';
+		if (!region || !shownBox) return;
+		var same = shownBox.id === region.id;
+		heldRegion = same ? region : main();
+		heldHeight = same ? shownBox.height : shownBox.total;
+		heldRegion.style.minHeight = heldHeight + 'px';
 	}
 
 	function letGo() {
-		var region = box();
+		if (heldRegion) heldRegion.style.minHeight = '';
 		heldHeight = null;
-		if (region) {
-			region.style.minHeight = '';
-		}
+		heldRegion = null;
 	}
 
 	// The task after the next rendered frame, when layout is up to date.
@@ -458,7 +465,7 @@
 	// Read after a frame has rendered the complete list, so the measurement forces no layout.
 	function settle(then) {
 		afterFrame(function () {
-			var region = box();
+			var region = heldRegion;
 			if (null !== heldHeight && region && region.getBoundingClientRect().bottom > window.innerHeight + 200) {
 				letGo();
 				afterFrame(then);
@@ -526,18 +533,28 @@
 
 	/* ---------- Tabs: the gold bar slides to the current tab ---------- */
 
+	// Read both rows before writing either one. A wrapped row may move in two dimensions.
+	function geometry(link) {
+		return { width: link.offsetWidth + 'px', transform: 'translate(' + link.offsetLeft + 'px,' + (link.offsetTop + link.offsetHeight - 3) + 'px)' };
+	}
+
 	function bars() {
-		root.querySelectorAll('.hscl-modes ul, .hscl-kinds ul').forEach(function (list) {
-			var bar = list.querySelector('.hscl-tabbar');
+		var rows = Array.from(root.querySelectorAll('.hscl-modes ul, .hscl-kinds ul'), function (list) {
+			var link = list.querySelector('a[aria-current]');
+			return { list: list, position: link && geometry(link) };
+		});
+		scrollers();
+		rows.forEach(function (row) {
+			if (!row.position) return;
+			var bar = row.list.querySelector('.hscl-tabbar');
 			if (!bar) {
 				bar = document.createElement('span');
 				bar.className = 'hscl-tabbar';
 				bar.setAttribute('aria-hidden', 'true');
-				list.appendChild(bar);
+				row.list.appendChild(bar);
 			}
-			place(bar, list.querySelector('a[aria-current]'));
+			Object.assign(bar.style, row.position);
 		});
-		scrollers();
 	}
 
 	// A table box takes the keyboard focus only while it scrolls (phones): on a desktop the table fits
@@ -550,43 +567,6 @@
 				wrap.removeAttribute('tabindex');
 			}
 		});
-	}
-
-	function place(bar, link) {
-		if (!link) {
-			bar.style.opacity = '0';
-			return;
-		}
-		bar.style.opacity = '1';
-		bar.style.width = link.offsetWidth + 'px';
-		bar.style.transform = 'translate(' + link.offsetLeft + 'px,' + (link.offsetTop + link.offsetHeight - 3) + 'px)';
-	}
-
-	// Geometry of every bar before a swap, so the new bars start where the old ones were.
-	function barState() {
-		var state = {};
-		root.querySelectorAll('.hscl-tabbar').forEach(function (bar) {
-			state[bar.parentElement.parentElement.className] = { width: bar.style.width, transform: bar.style.transform };
-		});
-		return state;
-	}
-
-	function slideFrom(state) {
-		root.querySelectorAll('.hscl-modes ul, .hscl-kinds ul').forEach(function (list) {
-			var before = state[list.parentElement.className];
-			if (!before || list.querySelector('.hscl-tabbar')) {
-				return;
-			}
-			var bar = document.createElement('span');
-			bar.className = 'hscl-tabbar hscl-tabbar--still';
-			bar.setAttribute('aria-hidden', 'true');
-			bar.style.width = before.width;
-			bar.style.transform = before.transform;
-			list.appendChild(bar);
-			void bar.offsetWidth;
-			bar.classList.remove('hscl-tabbar--still');
-		});
-		bars();
 	}
 
 	/* ---------- Navigation ---------- */
@@ -618,7 +598,7 @@
 		var anchorTop = how.anchorTop || 0;
 		var anchorPath = anchor ? pathOf(anchor) : null;
 		var anchorClass = anchor ? anchor.className : '';
-		var tabs = barState();
+		dismissPreview();
 		var changed = [];
 		var caret = keep && typeof keep.selectionStart === 'number' ? keep.selectionStart : null;
 		var y = scrolledTo;
@@ -640,6 +620,8 @@
 				patch(pair[0], pair[1], keep, changed);
 			});
 			filling = null;
+			syncDensity();
+			neighbours();
 			hold(parsed.shown);
 			fade(changed);
 			announce(text);
@@ -662,7 +644,7 @@
 				if (changed.some(function (node) {
 					return node.nodeType === 1 && (node.matches('.hscl-modes, .hscl-kinds') || node.querySelector('.hscl-modes, .hscl-kinds'));
 				})) {
-					slideFrom(tabs);
+					afterFrame(bars);
 				}
 				if (focusPath) {
 					var twin = byPath(focusPath);
@@ -711,7 +693,8 @@
 				if (token === mine || !current) {
 					writeAddress();
 				}
-				window.setTimeout(function () {
+				// Let the browser finish the history update before laying out another batch.
+				afterFrame(function () {
 					appendRest(queue || [], function () {
 						// A swap a newer one has replaced leaves the newer one's height hold alone.
 						if (token !== mine) {
@@ -729,7 +712,7 @@
 							}
 						});
 					});
-				}, 0);
+				});
 			});
 		}
 	}
@@ -992,6 +975,27 @@
 		}
 	});
 
+	root.addEventListener('keydown', function (event) {
+		if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+		if (event.key === 'Escape') {
+			dismissPreview();
+			if (event.target.matches('input[name="q"]')) {
+				event.preventDefault();
+				event.target.value = '';
+				submitNow(event.target.form);
+			}
+			return;
+		}
+		var row = event.target.closest('.hscl-modes, .hscl-kinds');
+		if (!row || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+		event.preventDefault();
+		var tabs = Array.from(row.querySelectorAll('a'));
+		var index = tabs.indexOf(event.target) + (event.key === 'ArrowLeft' ? -1 : 1);
+		if (event.key === 'Home') index = 0;
+		if (event.key === 'End') index = -1;
+		tabs[(index + tabs.length) % tabs.length].focus();
+	});
+
 	/* ---------- Links ---------- */
 
 	root.addEventListener('click', function (event) {
@@ -1005,18 +1009,18 @@
 		}
 		event.preventDefault();
 		var tab = link.closest('.hscl-modes, .hscl-kinds');
+		var anchor = tab || link.closest('.hscl-links');
+		var anchorTop = anchor ? anchor.getBoundingClientRect().top : 0;
 		if (tab) {
 			var bar = tab.querySelector('.hscl-tabbar');
 			if (bar) {
-				place(bar, link);
+				Object.assign(bar.style, geometry(link));
 			}
 		}
 		if (link.closest('.hscl-links, .hscl-setpick, .hscl-view')) {
 			follow(url);
 		}
-		// The row clicked is measured now, while the page is laid out, and kept in place after the swap.
-		var anchor = tab || link.closest('.hscl-links');
-		navigate(url, { push: true, anchor: anchor, anchorTop: anchor ? anchor.getBoundingClientRect().top : 0, toResults: !!link.closest('.hscl-pages') });
+		navigate(url, { push: true, anchor: anchor, anchorTop: anchorTop, toResults: !!link.closest('.hscl-pages') });
 	});
 
 	// The set list closes on a click elsewhere and on Escape (focus goes back to its field).
@@ -1051,12 +1055,172 @@
 		window.clearTimeout(intent);
 	});
 
+	/* ---------- Grid preference ---------- */
+
+	var columns = document.documentElement.style.getPropertyValue('--hscl-columns') || '6';
+	function syncDensity() {
+		// Never invalidate inherited properties on the entire site during a drag.
+		root.querySelectorAll('.hscl-grid').forEach(function (grid) {
+			grid.style.setProperty('--hscl-columns', columns);
+		});
+		var slider = root.querySelector('.hscl-density input');
+		if (slider) {
+			slider.value = columns;
+			slider.nextElementSibling.textContent = columns;
+		}
+	}
+	root.addEventListener('input', function (event) {
+		if (!event.target.matches('.hscl-density input')) return;
+		columns = event.target.value;
+		syncDensity();
+		try {
+			localStorage.setItem('hscl-columns', columns);
+		} catch (error) {
+			// Private browsing may disable storage. Keep the current view usable.
+		}
+	});
+
+	/* ---------- Article tooltip ---------- */
+
+	// The article plugin delegates mouse events on body. Mark only the active card so its
+	// proximity preloader never requests a table of renders. Reuse its popup for focus and taps.
+	var preview = null;
+	var touch = false;
+	var cardSelector = '.hscl-card, [data-hscl-art], .hscl-detail__card, .hscl-overview li';
+
+	function dismissPreview() {
+		if (!preview) return;
+		preview.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+		preview.classList.remove('hs-card-tooltip');
+		preview.removeAttribute('data-image');
+		preview = null;
+	}
+
+	function showPreview(card, point) {
+		if (!card || !window.HS_TOOLTIP_LISTENERS_ATTACHED) return;
+		if (preview !== card) {
+			dismissPreview();
+			var image = card.querySelector('img');
+			var src = card.dataset.hsclArt || (image && image.src);
+			if (!src || src.includes('hs_tooltip_img=')) return;
+			preview = card;
+			card.dataset.image = src;
+			card.classList.add('hs-card-tooltip');
+		}
+		if (point) {
+			card.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: point.x, clientY: point.y }));
+		}
+	}
+
+	document.addEventListener('pointerdown', function (event) {
+		touch = event.pointerType === 'touch';
+		if (preview && (!preview.contains(event.target) || event.target.closest('[data-hs-lightbox]'))) dismissPreview();
+	}, { passive: true });
+	root.addEventListener('pointerover', function (event) {
+		if (event.pointerType === 'mouse') {
+			touch = false;
+			showPreview(event.target.closest(cardSelector));
+		}
+	});
+	root.addEventListener('pointerout', function (event) {
+		if (!touch && preview && !preview.contains(event.relatedTarget)) dismissPreview();
+	});
+	root.addEventListener('focusin', function (event) {
+		if (touch) return;
+		var card = event.target.closest(cardSelector);
+		if (card) {
+			var rect = event.target.getBoundingClientRect();
+			showPreview(card, { x: rect.right, y: rect.top + rect.height / 2 });
+		}
+	});
+	root.addEventListener('focusout', function (event) {
+		if (preview && !preview.contains(event.relatedTarget)) dismissPreview();
+	});
+	root.addEventListener('click', function (event) {
+		if (!touch || !event.detail || event.target.closest('[data-hs-lightbox]')) return;
+		var card = event.target.closest(cardSelector);
+		if (!card || preview === card) return;
+		showPreview(card, { x: event.clientX, y: event.clientY });
+		if (preview) event.preventDefault();
+	}, true);
+	document.addEventListener('keydown', function () { touch = false; });
+	window.addEventListener('pagehide', dismissPreview);
+
+	/* ---------- Previous and next in the order the reader saw ---------- */
+
+	var cardLinks = '.hscl-card__link, .hs-alg-tile[href]';
+	function listOrder(region) {
+		var order = { cards: Array.from(region.querySelectorAll(cardLinks), function (link) { return link.pathname; }) };
+		['prev', 'next'].forEach(function (rel) {
+			var link = region.querySelector('.hscl-pages a[rel="' + rel + '"]');
+			if (link) order[rel] = link.href;
+		});
+		return order;
+	}
+
+	function rememberOrder(link, order) {
+		try {
+			sessionStorage.setItem('hscl-order', JSON.stringify({ path: link.pathname, order: order }));
+		} catch (error) {
+			// The server links still browse the same class or pool.
+		}
+	}
+
+	root.addEventListener('click', function (event) {
+		var link = event.target.closest(cardLinks);
+		if (!link || event.defaultPrevented) return;
+		var region = link.closest('#hscl-results, .hscl-section');
+		if (region) rememberOrder(link, listOrder(region));
+	});
+
+	function neighbours() {
+		var nav = root.querySelector('.hscl-neighbours');
+		if (!nav) return;
+		var saved;
+		try {
+			saved = history.state?.hsclOrder || JSON.parse(sessionStorage.getItem('hscl-order'));
+		} catch (error) {
+			return;
+		}
+		if (!saved || saved.path !== location.pathname || !Array.isArray(saved.order?.cards)) return;
+		var order = saved.order;
+		var index = order.cards.indexOf(saved.path);
+		if (index < 0) return;
+		// Back to a card must restore its own list, even after following another set of similar cards.
+		if (!history.state?.hsclOrder) address('replaceState', Object.assign({}, history.state, { hsclOrder: saved }), location.href);
+		nav.querySelectorAll('a').forEach(function (link) {
+			var step = link.rel === 'prev' ? -1 : 1;
+			function pointTo(path, list) {
+				var url = path && libraryUrl(path);
+				if (!url) return;
+				link.href = url.href;
+				link.hidden = false;
+				link.onclick = function () { rememberOrder(link, list); };
+			}
+			link.hidden = true;
+			if (order.cards[index + step]) {
+				pointTo(order.cards[index + step], order);
+				return;
+			}
+			// Fetch an adjacent list only at a page boundary. Its cards stay in an inert document.
+			var page = order[link.rel] && libraryUrl(order[link.rel]);
+			if (page) load(page).request.then(function (part) {
+				var region = parse(part).next.querySelector('#hscl-results');
+				if (!region) return;
+				var adjacent = listOrder(region);
+				pointTo(adjacent.cards[step < 0 ? adjacent.cards.length - 1 : 0], adjacent);
+			}).catch(function () {});
+		});
+	}
+
 	/* ---------- History ---------- */
 
 	// The page itself is the first cache entry: going back to it needs no request.
 	remember(strip(location.href), { at: Date.now(), request: Promise.resolve({ html: root.outerHTML, title: document.title, url: strip(location.href) }) });
+	syncDensity();
 	previous = location.href;
-	history.replaceState({ hscl: 1, y: window.scrollY }, '', location.href);
+	address('replaceState', { hscl: 1, y: window.scrollY, hsclOrder: history.state?.hsclOrder }, location.href);
+	neighbours();
 	var saveScroll = 0;
 	window.addEventListener('scroll', function () {
 		scrolledTo = window.scrollY;
@@ -1065,7 +1229,7 @@
 			// Only into the entry of the list on screen; while its own entry is still held back, the address
 			// shows an earlier list whose position stays.
 			if (history.state && history.state.hscl && strip(location.href) === shown) {
-				address('replaceState', { hscl: 1, y: window.scrollY }, location.href);
+				address('replaceState', Object.assign({}, history.state, { y: window.scrollY }), location.href);
 			}
 		}, 150);
 	}, { passive: true });

@@ -56,6 +56,7 @@ final class HS_Card_Library_Page {
 		add_action( 'template_redirect', array( self::class, 'prepare' ), 1 );
 		add_filter( 'template_include', array( self::class, 'template' ), 100 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
+		add_action( 'wp_head', array( self::class, 'density' ), 2 );
 		add_filter( 'wp_resource_hints', array( self::class, 'resource_hints' ), 10, 2 );
 		add_filter( 'body_class', array( self::class, 'body_class' ) );
 		add_filter( 'rocket_rucss_external_exclusions', array( self::class, 'exclude_asset' ) );
@@ -357,6 +358,13 @@ final class HS_Card_Library_Page {
 		HS_Card_Library_Render_List::forget();
 	}
 
+	/** Set the grid before the first paint, even if the footer script is deferred. */
+	public static function density(): void {
+		if ( self::current() ) {
+			wp_print_inline_script_tag( "try{const hsclSize=localStorage.getItem('hscl-columns');if(/^[3-6]$/.test(hsclSize))document.documentElement.style.setProperty('--hscl-columns',hsclSize)}catch(e){}" );
+		}
+	}
+
 	/** Scoped styles and the enhancement script on library pages only. */
 	public static function enqueue(): void {
 		if ( ! self::current() ) {
@@ -369,10 +377,18 @@ final class HS_Card_Library_Page {
 			$deps[] = HS_Card_Tile::HANDLE;
 		}
 		wp_enqueue_style( 'hs-card-library', plugin_dir_url( __FILE__ ) . 'library.css', $deps, self::version( 'library.css' ) );
+		$scripts = class_exists( 'HS_Soft_Nav' ) ? HS_Soft_Nav::dependency() : array();
+		// The article plugin normally loads only for singular posts.
+		if ( defined( 'HS_SMART_TOOLTIP_FRONTEND_SCRIPT' ) && defined( 'HS_SMART_TOOLTIP_VERSION' ) ) {
+			$assets = plugins_url( 'hs-tooltip/assets/' );
+			wp_enqueue_style( 'hs-smart-tooltip', $assets . 'hs-tooltip.css', array(), HS_SMART_TOOLTIP_VERSION );
+			wp_enqueue_script( 'hs-smart-tooltip', $assets . HS_SMART_TOOLTIP_FRONTEND_SCRIPT, array(), HS_SMART_TOOLTIP_VERSION, true );
+			$scripts[] = 'hs-smart-tooltip';
+		}
 		wp_enqueue_script(
 			'hs-card-library',
 			plugin_dir_url( __FILE__ ) . 'library.js',
-			array(),
+			$scripts,
 			self::version( 'library.js' ),
 			array(
 				'in_footer' => true,

@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/render-controls.php';
+
 /**
  * Server markup; every value is escaped while building. Lists, filters and pages are links and a
  * GET form, so everything works without the script. Sections without data are left out.
@@ -201,7 +203,7 @@ final class HS_Card_Library_Render {
 			$pair   = HS_Card_Library_Art::url( $big );
 			$srcset = ( '' === $fallback ) === ( '' === $pair[1] ) ? $url . ' 1x, ' . $pair[0] . ' 2x' : '';
 		}
-		return '<img src="' . esc_url( $url ) . '"' . ( '' === $srcset ? '' : ' srcset="' . esc_attr( $srcset ) . '"' )
+		return '<img' . ( $big && null === $art ? ' tabindex="0"' : '' ) . ' src="' . esc_url( $url ) . '"' . ( '' === $srcset ? '' : ' srcset="' . esc_attr( $srcset ) . '"' )
 			. ' width="' . $width . '" height="' . $height . '" alt="' . esc_attr( $alt ) . '"'
 			. ( $eager ? ' loading="eager" fetchpriority="high" data-no-lazy="1"' : ' loading="lazy"' )
 			. ' decoding="async" referrerpolicy="no-referrer"' . HS_Card_Library_Art::attributes( $fallback ) . '>';
@@ -318,7 +320,7 @@ final class HS_Card_Library_Render {
 			$inner   = '' === $option[1] ? esc_html( $option[0] )
 				: '<img src="' . esc_url( $option[1] ) . '" width="32" height="32" alt="' . esc_attr( isset( $option[2] ) ? '' : $option[0] ) . '" decoding="async">'
 					. ( isset( $option[2] ) ? '<span class="hscl-icons__on" aria-hidden="true">' . esc_html( $option[2] ) . '</span><span class="screen-reader-text">' . esc_html( $option[0] ) . '</span>' : '' );
-			$html   .= '<li><a href="' . esc_url( HS_Card_Library_Filters::url( $path, $selection, array( $key => (string) $value ) ) ) . '"'
+			$html   .= '<li><a href="' . esc_url( HS_Card_Library_Filters::url( $path, $selection, array( $key => $current && 'tribe' === $key ? '' : (string) $value ) ) ) . '"'
 				. self::nofollow( $selection, $key, (string) $value )
 				. ( '' === $option[1] ? ' class="hscl-icons__all"' : ' title="' . esc_attr( $option[0] ) . '"' )
 				. ( $current ? ' aria-current="true"' : '' ) . '>' . $inner . '</a></li>';
@@ -337,7 +339,7 @@ final class HS_Card_Library_Render {
 	private static function nofollow( array $selection, string $key, string $value ): string {
 		$target = array( $key => $value ) + $selection;
 		$set    = 0;
-		foreach ( array( 'class', 'cost', 'rarity', 'set', 'type' ) as $name ) {
+		foreach ( array( 'class', 'cost', 'rarity', 'set', 'type', 'tier', 'tribe', 'pool', 'group' ) as $name ) {
 			$set += '' === (string) ( $target[ $name ] ?? '' ) ? 0 : 1;
 		}
 		return $set > 1 ? ' rel="nofollow"' : '';

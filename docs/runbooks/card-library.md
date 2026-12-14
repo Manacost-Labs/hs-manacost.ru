@@ -44,8 +44,8 @@ handler, which would force a 404 on an attachment hit. The integration setup rec
   columns, legend or diamond), similar cards of the same class and type, links to class decks,
   class cards, set cards, the set tag and the library. Win rates show only from 100 plays; rows
   empty in every column are left out.
-- Battlegrounds: kind tabs, tier-grouped grids («Таверна N»), tribe and trinket-group selects, tier
-  and pool/archive link rows. Minions show average place and impact (place with minus place without,
+- Battlegrounds: kind tabs, tier-grouped grids («Таверна N»), local tribe icons and tier medals, a trinket-group select
+  and pool/archive links. Minions show average place and impact (place with minus place without,
   negative is better), trinkets show pick rate. A sort is offered only when its statistic has values.
 - Empty states: before the first import a short «обновляется» line and no filters or grid; a filter
   that finds nothing shows «Таких карт нет» with a reset link. The «Найдено N» line appears only on a
@@ -60,7 +60,14 @@ a hash of the visible card fields, so the address changes only when a patch chan
 JS load only on library pages (`library.css`, deferred `library.js`, excluded from RUCSS/delay JS by
 path).
 
-Without reloads (`library.js`): filters, search, the mana/tier/pool rows, grid/table, pages, the
+The sticky bar keeps the search visible on small screens. Left/Right move between tabs and Escape
+clears search. Each active choice has a removal link. A 3–6 column preference (`hscl-columns`) is
+read before paint and capped on narrow screens. The article tooltip uses the visible card art or a
+local/direct full card for tiles. Touch opens the lightbox on zoom links. Other cards preview on the
+first tap and follow the link on the second. The current list order stays in the tab (`hscl-order`).
+Adjacent pages load only at list boundaries. Direct visits browse the same class or Battlegrounds pool.
+
+Without reloads (`hs-soft-nav` requests and `library.js` incremental rendering): filters, search, the mana/tier/pool rows, grid/table, pages, the
 Standard/Wild/Battlegrounds tabs, the Battlegrounds kind tabs and the card page's rank switch fetch the
 same server-rendered address and swap only what changed. Containers on the way to the list and to the
 focused field are walked, and their children are matched by tag and class (form fields also by their
@@ -262,7 +269,9 @@ class crests and disappears when a class is chosen. The filters are links with p
 class crests, mana crystals and rarity gems. Set logos sit in the set list. Search, type, sort and the
 statistics rank stay as fields. The picture assets (game assets of Blizzard Entertainment, set logos from
 the Hearthstone Wiki game assets) are in `hs-card-library/icons/`: set logos 72 px,
-rarity gems, and the mana crystal.
+rarity gems, and the mana crystal. The Battlegrounds filters reuse Blizzard game UI from
+`hs-bg-timewarp/assets/tribe-*.webp` (via HSReplay) and `hs-bg-games/assets/tier*.webp`
+(from the article tooltip). These assets remain proprietary.
 
 ## Checks
 

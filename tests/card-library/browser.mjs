@@ -395,7 +395,7 @@ await page.locator('a[rel="next"]').first().click();
 await page.waitForURL(/page=2/);
 await settled();
 check(await marked() && await page.locator('.hscl-card__name').first().textContent() !== firstPage, 'Next page swaps the cards without a reload');
-check(await page.waitForFunction(() => Math.abs(document.getElementById('hscl-results').getBoundingClientRect().top) <= 2, null, { timeout: 3000 }).then(() => true, () => false), 'The new page starts at the top of the list');
+check(await page.waitForFunction(() => Math.abs(document.getElementById('hscl-results').getBoundingClientRect().top - 84) <= 2, null, { timeout: 3000 }).then(() => true, () => false), 'The new page starts at the top of the list');
 check(await page.waitForFunction(() => /страница 2$/.test(document.getElementById('hscl-live')?.textContent || ''), null, { timeout: 2000 }).then(() => true, () => false), 'Screen readers hear the page number of an unfiltered list: ' + await page.locator('#hscl-live').textContent());
 // The focus was in the page links: it lands on the current page in the new ones.
 await page.goto(`${base}/library/`);
@@ -520,14 +520,21 @@ check((await page.locator('#hs-card-library').textContent()).includes('Сред�
 check(await page.locator('.hscl-detail img').first().evaluate(img => img.complete && img.naturalWidth > 0 && img.srcset.includes('512x')), 'Minion art with a 2x source');
 await save(page, 'battlegrounds-card');
 
+// The preceding scenarios accumulate many history entries. Release their renderer before the width matrix.
+await context.close();
+const sizes = await browser.newContext();
+await stubArt(sizes, base);
+const viewport = await sizes.newPage();
+viewport.on('pageerror', e => report.errors.push(e.message));
 // Widths: nothing wider than the screen.
 for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/minions/', fixture.minion.path, '/library/?view=table']) {
 	for (const width of [320, 390, 768, 1024, 1440]) {
-		await page.setViewportSize({ width, height: 900 });
-		await page.goto(`${base}${path}`);
-		check(await overflow(page) <= 0, `No horizontal scroll at ${width}px on ${path}`);
+		await viewport.setViewportSize({ width, height: 900 });
+		await viewport.goto(`${base}${path}`);
+		check(await overflow(viewport) <= 0, `No horizontal scroll at ${width}px on ${path}`);
 	}
 }
+await sizes.close();
 
 // Phone.
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });

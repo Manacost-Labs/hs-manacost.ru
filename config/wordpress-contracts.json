@@ -3177,7 +3177,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-card-library/page.php",
-        "line": 76
+        "line": 77
       },
       {
         "name": "hs_category_hubs_disabled",
