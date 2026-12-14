@@ -1,0 +1,318 @@
+<?php
+/**
+ * Card library: validation of provider rows.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Pure projections of provider rows into compact display rows. A row with anything essential missing
+ * or malformed becomes null; a dataset that looks cut or mislabelled becomes null as a whole.
+ */
+final class HS_Card_Library_Parse {
+
+	/** Card art hosts used directly by the browser (never through the site's image proxy). */
+	private const IMAGE = '#^https://(?:api\.kolodahearthstone\.com/uploads/|art\.hearthstonejson\.com/v1/)[A-Za-z0-9_./%@-]+(?:\?v=[A-Za-z0-9%._-]{1,40})?$#D';
+
+
+	/**
+	 * Address slug of a card: the English name in Latin letters, then its dbf id. It always ends
+	 * with digits, so it can never be one of the reserved segments of the library.
+	 *
+	 * @param string $english English name.
+	 * @param int    $dbf     Card dbf id.
+	 */
+	public static function slug( string $english, int $dbf ): string {
+		$ascii = function_exists( 'remove_accents' ) ? remove_accents( $english ) : $english;
+		$base  = strtolower( (string) preg_replace( '/[^A-Za-z0-9]+/', '-', $ascii ) );
+		$base  = trim( substr( trim( $base, '-' ), 0, 60 ), '-' );
+		return ( '' === $base ? 'card' : $base ) . '-' . $dbf;
+	}
+
+	/**
+	 * Plain single-line text.
+	 *
+	 * @param mixed $value Untrusted text.
+	 * @param int   $max   Longest accepted value in bytes.
+	 */
+	public static function plain( $value, int $max = 600 ): string {
+		if ( ! is_string( $value ) || strlen( $value ) > 4 * $max ) {
+			return '';
+		}
+		$text = wp_strip_all_tags( str_replace( array( '[x]', '\\n' ), array( '', ' ' ), $value ) );
+		$text = trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
+		return strlen( $text ) > $max ? '' : $text;
+	}
+
+	/**
+	 * Card text keeping only bold and italic marks, the way the game prints keywords.
+	 *
+	 * @param mixed $value Untrusted provider HTML.
+	 */
+	public static function rich( $value ): string {
+		if ( ! is_string( $value ) || strlen( $value ) > 3000 ) {
+			return '';
+		}
+		$value = str_replace( array( '[x]', "\n", '\\n' ), array( '', ' ', ' ' ), $value );
+		$value = (string) preg_replace( '#<(/?)(b|i|strong|em)\b[^>]*>#i', "\x01$1$2\x02", $value );
+		$value = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $value ) ) );
+		$value = htmlspecialchars( $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false );
+		$value = (string) preg_replace_callback(
+			"#\x01(/?)(b|i|strong|em)\x02#i",
+			static function ( array $tag ): string {
+				$name = in_array( strtolower( $tag[2] ), array( 'b', 'strong' ), true ) ? 'b' : 'i';
+				return '<' . $tag[1] . $name . '>';
+			},
+			$value
+		);
+		return function_exists( 'force_balance_tags' ) ? force_balance_tags( $value ) : $value;
+	}
+
+	/**
+	 * Image URL on an allowed art host, or ''.
+	 *
+	 * @param mixed $url Untrusted URL.
+	 */
+	public static function image( $url ): string {
+		return is_string( $url ) && strlen( $url ) <= 300 && 1 === preg_match( self::IMAGE, $url ) ? $url : '';
+	}
+
+	/**
+	 * Bounded integer.
+	 *
+	 * @param mixed $value Untrusted number.
+	 * @param int   $min   Minimum.
+	 * @param int   $max   Maximum.
+	 */
+	public static function int( $value, int $min = 0, int $max = 100 ): ?int {
+		return is_int( $value ) && $value >= $min && $value <= $max ? $value : null;
+	}
+
+	/**
+	 * Percentage given as a number or a string such as «52.26%».
+	 *
+	 * @param mixed $value Untrusted rate.
+	 */
+	public static function rate( $value ): ?float {
+		if ( is_string( $value ) ) {
+			$value = trim( str_replace( array( '%', ',' ), array( '', '.' ), $value ) );
+			$value = is_numeric( $value ) ? (float) $value : null;
+		}
+		return ( is_int( $value ) || is_float( $value ) ) && $value >= 0 && $value <= 100 ? round( (float) $value, 2 ) : null;
+	}
+
+	/**
+	 * Non-negative decimal (average copies, turns, places).
+	 *
+	 * @param mixed $value Untrusted number.
+	 * @param float $max   Maximum.
+	 */
+	public static function decimal( $value, float $max ): ?float {
+		if ( is_string( $value ) && is_numeric( $value ) ) {
+			$value = (float) $value;
+		}
+		return ( is_int( $value ) || is_float( $value ) ) && $value >= 0 && $value <= $max ? round( (float) $value, 2 ) : null;
+	}
+
+	/**
+	 * Card id and dbf of a provider row, or null when either is malformed.
+	 *
+	 * @param array<string, mixed> $row Provider row.
+	 * @return array{0: string, 1: int}|null
+	 */
+	public static function identity( array $row ): ?array {
+		$id  = $row['card_id'] ?? null;
+		$dbf = $row['dbf'] ?? null;
+		if ( ! is_string( $id ) || 1 !== preg_match( HS_Card_Library_Data::CARD_ID, $id ) || ! is_int( $dbf ) || $dbf < 1 || $dbf > 10000000 ) {
+			return null;
+		}
+		return array( $id, $dbf );
+	}
+
+	/**
+	 * Upper-case value when it is one of the allowed ones, otherwise ''.
+	 *
+	 * @param mixed    $value   Untrusted value.
+	 * @param string[] $allowed Allowed values.
+	 */
+	public static function known( $value, array $allowed ): string {
+		$value = strtoupper( is_string( $value ) ? $value : '' );
+		return in_array( $value, $allowed, true ) ? $value : '';
+	}
+
+	/**
+	 * Public formats of a constructed row.
+	 *
+	 * @param array<string, mixed> $row Provider row.
+	 * @return string[]
+	 */
+	private static function formats( array $row ): array {
+		$formats = array();
+		foreach ( (array) ( $row['formats'] ?? array() ) as $format ) {
+			if ( is_array( $format ) && isset( HS_Card_Library_Data::FORMATS[ $format['slug'] ?? '' ] ) ) {
+				$formats[] = $format['slug'];
+			}
+		}
+		return $formats;
+	}
+
+	/**
+	 * Main class and every class of a constructed row; cards without a class take their first
+	 * multi-class entry, then NEUTRAL.
+	 *
+	 * @param array<string, mixed> $row Provider row.
+	 * @return array{0: string, 1: list<string>}
+	 */
+	private static function card_classes( array $row ): array {
+		$known   = array_column( HS_Card_Library_Data::CLASSES, 0 );
+		$classes = array();
+		foreach ( (array) ( $row['multi_class'] ?? array() ) as $multi ) {
+			$multi = self::known( $multi, $known );
+			if ( '' !== $multi ) {
+				$classes[] = $multi;
+			}
+		}
+		$classes = array_values( array_unique( $classes ) );
+		$main    = self::known( $row['class'] ?? null, $known );
+		if ( '' === $main ) {
+			$main = array() === $classes ? 'NEUTRAL' : $classes[0];
+		}
+		return array( $main, $classes );
+	}
+
+	/**
+	 * Optional fields of a constructed card: unknown values become '' or null.
+	 *
+	 * @param array<string, mixed> $row Provider row.
+	 * @return array<string, mixed>
+	 */
+	private static function card_details( array $row ): array {
+		return array(
+			'rarity' => self::known( $row['rarity'] ?? null, array_column( HS_Card_Library_Data::RARITIES, 0 ) ),
+			'race'   => self::known( $row['minion_type'] ?? null, array_keys( HS_Card_Library_Data::RACES ) ),
+			'school' => self::known( $row['spell_school'] ?? null, array_keys( HS_Card_Library_Data::SCHOOLS ) ),
+			'cost'   => self::int( $row['mana_cost'] ?? null, 0, 99 ),
+			'atk'    => self::int( $row['attack'] ?? null, 0, 99 ),
+			'hp'     => self::int( $row['health'] ?? null, 0, 999 ) ?? self::int( $row['durability'] ?? null, 0, 99 ),
+			'armor'  => self::int( $row['armor'] ?? null, 0, 99 ),
+		);
+	}
+
+	/**
+	 * One collectible constructed card, or null when anything essential is missing or malformed.
+	 *
+	 * @param mixed $row Provider row of /api/v1/constructed-cards.
+	 * @return array{card: array<string, mixed>, texts: array<string, string>}|null
+	 */
+	public static function constructed( $row ): ?array {
+		if ( ! is_array( $row ) || true !== ( $row['collectible'] ?? null ) ) {
+			return null;
+		}
+		$identity = self::identity( $row );
+		$name     = self::plain( $row['name']['ru'] ?? null, 120 );
+		$type     = self::known( $row['card_type']['slug'] ?? null, array_column( HS_Card_Library_Data::TYPES, 0 ) );
+		$formats  = self::formats( $row );
+		if ( null === $identity || '' === $name || '' === $type || ! in_array( 'wild', $formats, true ) ) {
+			return null;
+		}
+		list( $id, $dbf )       = $identity;
+		list( $main, $classes ) = self::card_classes( $row );
+		$set                    = strtoupper( (string) ( $row['card_set'] ?? '' ) );
+		$image                  = self::image( $row['images']['card'] ?? null );
+		$en                     = self::plain( $row['name']['en'] ?? null, 120 );
+		$text                   = self::rich( $row['text']['ru'] ?? null );
+		return array(
+			'card'  => array(
+				'id'      => $id,
+				'dbf'     => $dbf,
+				'slug'    => self::slug( $en, $dbf ),
+				'name'    => $name,
+				'en'      => $en,
+				'set'     => 1 === preg_match( '/^[A-Z0-9_]{1,40}$/D', $set ) ? $set : '',
+				'type'    => $type,
+				'class'   => $main,
+				'classes' => $classes,
+				'std'     => in_array( 'standard', $formats, true ),
+				'txt'     => '' !== $text,
+				'img'     => '' !== $image ? $image : 'https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/' . $id . '.png',
+			) + self::card_details( $row ),
+			'texts' => array(
+				'text'   => $text,
+				'flavor' => self::plain( $row['flavor']['ru'] ?? null, 600 ),
+				'artist' => self::plain( $row['artist'] ?? null, 80 ),
+			),
+		);
+	}
+
+	/**
+	 * Deck statistics of one dataset keyed by dbf; null when the dataset is not a full card list of
+	 * the expected format and rank.
+	 *
+	 * @param mixed  $payload Dataset document.
+	 * @param string $format  Public format.
+	 * @param string $rank    Public rank.
+	 * @return array{fetched: int, rows: array<int, array<string, mixed>>}|null
+	 */
+	public static function deck_stats( $payload, string $format, string $rank ): ?array {
+		$structured = is_array( $payload ) ? ( $payload['data']['structured'] ?? null ) : null;
+		if ( ! is_array( $structured ) || 'card_stats' !== ( $structured['type'] ?? null ) || ! is_array( $structured['cards'] ?? null ) ) {
+			return null;
+		}
+		if ( ( $structured['game_type'] ?? '' ) !== HS_Card_Library_Data::FORMATS[ $format ][1] || ( $structured['rank_range'] ?? '' ) !== HS_Card_Library_Data::RANKS[ $rank ][2] ) {
+			return null;
+		}
+		$fetched = strtotime( (string) ( $payload['fetched_at'] ?? '' ) );
+		$rows    = array();
+		$extreme = 0;
+		foreach ( $structured['cards'] as $row ) {
+			$parsed = self::deck_row( $row );
+			if ( null === $parsed ) {
+				continue;
+			}
+			$extreme           += $parsed[1]['pop'] >= 80 ? 1 : 0;
+			$rows[ $parsed[0] ] = $parsed[1];
+		}
+		// A wrong column or a cut list would publish nonsense: keep the previous snapshot instead.
+		if ( count( $rows ) < 100 || $extreme >= 10 || false === $fetched ) {
+			return null;
+		}
+		return array(
+			'fetched' => (int) $fetched,
+			'rows'    => $rows,
+		);
+	}
+
+	/**
+	 * One statistics row: dbf and values; rates only from MIN_GAMES plays.
+	 *
+	 * @param mixed $row Dataset row.
+	 * @return array{0: int, 1: array<string, mixed>}|null
+	 */
+	private static function deck_row( $row ): ?array {
+		$dbf     = is_array( $row ) ? ( $row['dbfId'] ?? null ) : null;
+		$played  = is_array( $row ) ? self::int( $row['times_played'] ?? null, 0, 1000000000 ) : null;
+		$popular = is_array( $row ) ? self::rate( $row['deck_popularity'] ?? null ) : null;
+		if ( ! is_int( $dbf ) || $dbf < 1 || null === $popular || null === $played ) {
+			return null;
+		}
+		$rates = array(
+			'deck'  => 'deck_winrate',
+			'play'  => 'winrate_when_played',
+			'drawn' => 'winrate_when_drawn',
+			'keep'  => 'keep_percentage',
+			'hand'  => 'opening_hand_winrate',
+		);
+		$out   = array(
+			'pop'    => $popular,
+			'copies' => self::decimal( $row['avg_copies'] ?? null, 2 ),
+			'played' => $played,
+		);
+		foreach ( $rates as $key => $field ) {
+			$out[ $key ] = $played >= HS_Card_Library_Data::MIN_GAMES ? self::rate( $row[ $field ] ?? null ) : null;
+		}
+		$out['turn'] = $played >= HS_Card_Library_Data::MIN_GAMES ? self::decimal( $row['avg_turn_played_on'] ?? null, 40 ) : null;
+		return array( $dbf, $out );
+	}
+}

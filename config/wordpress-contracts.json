@@ -2151,6 +2151,20 @@
         "line": 47
       },
       {
+        "name": "@constant:HS_Card_Library_Data::BG_OPTION",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-card-library/sync.php",
+        "line": 234
+      },
+      {
+        "name": "@constant:HS_Card_Library_Data::BG_OPTION",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-card-library/sync.php",
+        "line": 403
+      },
+      {
         "name": "@constant:HS_Feedback::NOTIFY_OPTION",
         "resolved": false,
         "api": "get_option",
@@ -2429,6 +2443,13 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-timewarp/seo.php",
         "line": 462
+      },
+      {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-card-library/sitemap.php",
+        "line": 104
       },
       {
         "name": "blog_public",
@@ -3038,6 +3059,27 @@
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-video/sync.php",
         "line": 264
+      },
+      {
+        "name": "hs_card_library_build",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-card-library/sync.php",
+        "line": 167
+      },
+      {
+        "name": "hs_card_library_build",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-card-library/sync.php",
+        "line": 185
+      },
+      {
+        "name": "hs_card_library_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-card-library/page.php",
+        "line": 74
       },
       {
         "name": "hs_category_hubs_disabled",
@@ -5790,6 +5832,20 @@
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-card-changes/source.php",
         "line": 150
+      },
+      {
+        "name": "hs_card_library_sync",
+        "resolved": true,
+        "api": "wp_schedule_event",
+        "file": "wordpress/mu-plugins/hs-card-library/sync.php",
+        "line": 50
+      },
+      {
+        "name": "hs_card_library_sync_continue",
+        "resolved": true,
+        "api": "wp_schedule_single_event",
+        "file": "wordpress/mu-plugins/hs-card-library/sync.php",
+        "line": 190
       },
       {
         "name": "hs_editor_ai_expire",

@@ -1,0 +1,1087 @@
+{
+"minion": [
+{
+"card_id": "BG_CFM_315",
+"dbf": 96758,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 60053
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Бродячий кот",
+"en": "Alleycat"
+},
+"tavern_tier": 1,
+"creature_type": {
+"slug": "beast",
+"name_ru": "Зверь"
+},
+"attack": 1,
+"health": 1,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Боевой клич: призывает кошку 1/1.\nМеханики: BATTLECRY\nEN: Battlecry: Summon a 1/1 Cat."
+},
+{
+"card_id": "BG35_814",
+"dbf": 129749,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 129750
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Выживший красный дракон",
+"en": "Scarlet Survivor"
+},
+"tavern_tier": 1,
+"creature_type": {
+"slug": "dragon",
+"name_ru": "Дракон"
+},
+"attack": 3,
+"health": 3,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Цель: когда атака этого существа достигает 6,\nоно навсегда получает [x]«Божественный щит».\nМеханики: BACON_MISSION, TRIGGER_VISUAL, DIVINE_SHIELD\nEN: [x]Mission: Once this reaches\n6 Attack, gain Divine\nShield permanently."
+},
+{
+"card_id": "BG37_238",
+"dbf": 136260,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 136261
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Дешевый матрос",
+"en": "Cut-rate Crewman"
+},
+"tavern_tier": 1,
+"creature_type": {
+"slug": "pirate",
+"name_ru": "Пират"
+},
+"attack": 2,
+"health": 2,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Провокация\nЭто существо стоит (2).\nМеханики: TAUNT\nEN: Taunt\nThis costs (2)."
+},
+{
+"card_id": "BG31_330",
+"dbf": 117553,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 117554
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Зловещая пророчица",
+"en": "Ominous Seer"
+},
+"tavern_tier": 1,
+"creature_type": {
+"slug": "naga",
+"name_ru": "Нага"
+},
+"attack": 2,
+"health": 1,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Боевой клич: следующее заклинание из таверны[x]\nстоит на (1) меньше.\nМеханики: BATTLECRY\nEN: Battlecry: The next\nTavern spell you buy\ncosts (1) less."
+},
+{
+"card_id": "BG36_098",
+"dbf": 131694,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 131695
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Зоатроид",
+"en": "Zoatroid"
+},
+"tavern_tier": 1,
+"creature_type": {
+"slug": "aberration",
+"name_ru": "Аберрация"
+},
+"attack": 3,
+"health": 2,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Когда вы продаете это существо, вы получаете щупальце 1/1.\nEN: When you sell this, get a 1/1 Tentacle."
+},
+{
+"card_id": "BG20_100",
+"dbf": 70143,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 70150
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Иглошкур-геомант",
+"en": "Razorfen Geomancer"
+},
+"tavern_tier": 1,
+"creature_type": {
+"slug": "quilboar",
+"name_ru": "Свинобраз"
+},
+"attack": 2,
+"health": 1,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "[x]Боевой клич:\nвы получаете два\n  кровавых самоцвета.\nМеханики: BATTLECRY, BACON_BLOOD_GEM_TOOLTIP\nEN: Battlecry: Get 2\nBlood Gems."
+},
+{
+"card_id": "BG28_590",
+"dbf": 105523,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 105529
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Изумрудный протодракончик",
+"en": "Emerald Proto-Whelp"
+},
+"tavern_tier": 1,
+"creature_type": {
+"slug": "dragon",
+"name_ru": "Дракон"
+},
+"attack": 0,
+"health": 3,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "В конце вашего хода получает +1/+1.\nМеханики: END_OF_TURN_TRIGGER\nEN: At the end of your turn, gain +1/+1."
+},
+{
+"card_id": "BG33_886",
+"dbf": 122568,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 122569
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Клыкастый походник",
+"en": "Tusked Camper"
+},
+"tavern_tier": 1,
+"creature_type": {
+"slug": "quilboar",
+"name_ru": "Свинобраз"
+},
+"attack": 2,
+"health": 3,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Боевой раж:\nприменяет к себе\n кровавый самоцвет.\nМеханики: BACON_RALLY, BACON_BLOOD_GEM_TOOLTIP\nEN: [x]Rally: This plays a Blood\nGem on itself."
+},
+{
+"card_id": "BG36_520",
+"dbf": 132756,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 132757
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Беглянка из Трюмных Вод",
+"en": "Bilgewater Breakout"
+},
+"tavern_tier": 2,
+"creature_type": {
+"slug": "pirate",
+"name_ru": "Пират"
+},
+"attack": 3,
+"health": 2,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Боевой клич: вы получаете сейф. Если он у вас уже есть, он откроется [x]  на 1 ход раньше.\nМеханики: BATTLECRY\nEN: [x]Battlecry: Get a Lockbox.\nIf you already have one,\nit opens 1 turn sooner\ninstead."
+},
+{
+"card_id": "BG36_100",
+"dbf": 131698,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 131699
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Бродячий сокрушитель воли",
+"en": "Wandering Willbreaker"
+},
+"tavern_tier": 2,
+"creature_type": {
+"slug": "aberration",
+"name_ru": "Аберрация"
+},
+"attack": 1,
+"health": 3,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Когда вы продаете это существо, вы получаете 2 случайных заклинания таверны.\nПрименив одно из них, вы сбрасываете второе.\nEN: When you sell this, get 2 random Tavern spells. When you cast one, discard the other."
+},
+{
+"card_id": "BG37_009",
+"dbf": 134529,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 134530
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Будущий боец",
+"en": "Future Fighter"
+},
+"tavern_tier": 2,
+"creature_type": {
+"slug": "dragon",
+"name_ru": "Дракон"
+},
+"attack": 2,
+"health": 2,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "[x]В конце вашего хода\nстоимость следующего существа\nс «Боевым кличем», которое\n      вы купите, снижается на (1).   \nМеханики: END_OF_TURN_TRIGGER, BATTLECRY\nEN: At the end of your turn, reduce the cost of the next Battlecry minion you buy by (1)."
+},
+{
+"card_id": "BG37_005",
+"dbf": 134521,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 134522
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Выносливая гончая Скверны",
+"en": "Hardy Felhound"
+},
+"tavern_tier": 2,
+"creature_type": {
+"slug": "demon",
+"name_ru": "Демон"
+},
+"attack": 2,
+"health": 4,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Стойкость\nМеханики: KEYWORD_RESILIENT\nEN: Resilient"
+},
+{
+"card_id": "BG22_202",
+"dbf": 87060,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 87062
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Голован",
+"en": "Tad"
+},
+"tavern_tier": 2,
+"creature_type": {
+"slug": "murloc",
+"name_ru": "Мурлок"
+},
+"attack": 2,
+"health": 2,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Когда вы продаете это существо, вы получаете случайного мурлока.\nEN: When you sell this,\nget a random Murloc."
+},
+{
+"card_id": "BG32_860",
+"dbf": 120215,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 120216
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Мелководный мистик",
+"en": "Shoalfin Mystic"
+},
+"tavern_tier": 2,
+"creature_type": {
+"slug": "murloc",
+"name_ru": "Мурлок"
+},
+"attack": 3,
+"health": 3,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Когда вы продаете это существо, ваши заклинания таверны начинают давать еще +1/+1\nдо конца матча.\nEN: [x]When you sell this,\nyour Tavern spells give an\n   extra +1/+1 this game."
+},
+{
+"card_id": "BG36_099",
+"dbf": 131696,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 131697
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Мозгодав",
+"en": "Brain Rotter"
+},
+"tavern_tier": 2,
+"creature_type": {
+"slug": "aberration",
+"name_ru": "Аберрация"
+},
+"attack": 3,
+"health": 4,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Активация (0): вы сбрасываете карту.\nВаше божество\nполучает +2/+2.\nМеханики: BACON_ACTIVATE_TOOLTIP\nEN: Activate (0): Discard a card to give your Deity +2/+2."
+},
+{
+"card_id": "BG37_325",
+"dbf": 136123,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 136124
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Молодой Мукла",
+"en": "Young Mukla"
+},
+"tavern_tier": 2,
+"creature_type": {
+"slug": "beast",
+"name_ru": "Зверь"
+},
+"attack": 1,
+"health": 1,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "[x]Боевой клич:\nвы получаете 2\n«Банана в меню».\nМеханики: BATTLECRY\nEN: Battlecry: Get 2 Tavern Dish Bananas."
+},
+{
+"card_id": "BG32_172",
+"dbf": 120025,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 120026
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Автосборщик",
+"en": "Auto Assembler"
+},
+"tavern_tier": 3,
+"creature_type": {
+"slug": "mech",
+"name_ru": "Механизм"
+},
+"attack": 2,
+"health": 2,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "[x]Магнетизм. Предсмертный\nхрип: призывает\nмеханизм предков\nМеханики: DEATHRATTLE, MAGNETIC\nEN: [x]Magnetic\nDeathrattle: Summon an\n  Ancestral Automaton."
+},
+{
+"card_id": "BG37_232",
+"dbf": 135705,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 135706
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Безжалостная охотница",
+"en": "Ruthless Pursuer"
+},
+"tavern_tier": 3,
+"creature_type": {
+"slug": "pirate",
+"name_ru": "Пират"
+},
+"attack": 4,
+"health": 3,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Когда вы продаете это существо, обновляет таверну[x]\nи добавляет в нее еще 2 карты\n вознаграждения за (1).\nМеханики: BACON_REFRESH_TOOLTIP\nEN: [x]When you sell this, Refresh\nthe Tavern with two extra\nBounties that cost (1)."
+},
+{
+"card_id": "BG37_512",
+"dbf": 135981,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 135982
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Безликий некромант",
+"en": "Faceless Necromancer"
+},
+"tavern_tier": 3,
+"creature_type": {
+"slug": "aberration",
+"name_ru": "Аберрация"
+},
+"attack": 5,
+"health": 1,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "[x]Перерождение. Активация (0):\nвы сбрасываете карту, и\nваша крайняя левая аберрация\nполучает «Перерождение»\nдо следующего хода.\nМеханики: REBORN, BACON_ACTIVATE_TOOLTIP\nEN: [x]Reborn\nActivate (0): Discard a card to\ngive your left-most Aberration\nReborn until next turn."
+},
+{
+"card_id": "BG32_237",
+"dbf": 120223,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 120224
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Бесстрашный ботаник",
+"en": "Intrepid Botanist"
+},
+"tavern_tier": 3,
+"creature_type": null,
+"attack": 4,
+"health": 5,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Выберите эффект: ваши заклинания таверны дают еще +2 к атаке или +2 к здоровью до конца матча.\nМеханики: CHOOSE_ONE\nEN: [x]Choose One - Your Tavern\nspells give an extra\n+2 Attack this game;\nor +2 Health."
+},
+{
+"card_id": "BG30_123",
+"dbf": 113154,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 113155
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Бесстрашный гурман",
+"en": "Fearless Foodie"
+},
+"tavern_tier": 3,
+"creature_type": {
+"slug": "quilboar",
+"name_ru": "Свинобраз"
+},
+"attack": 2,
+"health": 4,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Выберите эффект: до конца матча\nваши кровавые самоцветы дают еще +1/+1 или вы получаете 4 кровавых самоцвета.\nМеханики: CHOOSE_ONE, BACON_BLOOD_GEM_TOOLTIP\nEN: Choose One - Your Blood Gems give an extra +1/+1 this game; or Get 4 Blood Gems."
+},
+{
+"card_id": "BG32_336",
+"dbf": 120689,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 120690
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Гормлинговый гурман",
+"en": "Gormling Gourmet"
+},
+"tavern_tier": 3,
+"creature_type": {
+"slug": "murloc",
+"name_ru": "Мурлок"
+},
+"attack": 3,
+"health": 3,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Провокация. Боевой клич и предсмертный хрип:\nвы получаете «Морскую похлебку».\nМеханики: BATTLECRY, DEATHRATTLE, TAUNT\nEN: Taunt\nBattlecry and Deathrattle: Get a Seafood Stew."
+},
+{
+"card_id": "BG27_000",
+"dbf": 103666,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 103667
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Железная смотрительница",
+"en": "Iron Groundskeeper"
+},
+"tavern_tier": 3,
+"creature_type": null,
+"attack": 2,
+"health": 2,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Боевой клич: вы получаете 2 копии «Укрепления».\nМеханики: BATTLECRY, TAUNT\nEN: Battlecry: Get 2 copies\nof Fortify."
+},
+{
+"card_id": "BG28_582",
+"dbf": 104764,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 104765
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Искалеченный бандит",
+"en": "Mangled Bandit"
+},
+"tavern_tier": 3,
+"creature_type": {
+"slug": "quilboar",
+"name_ru": "Свинобраз"
+},
+"attack": 3,
+"health": 3,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "[x]Активация (0): вы\nсбрасываете карту и получаете\n3 кровавых самоцвета.\nМеханики: BACON_ACTIVATE_TOOLTIP, BACON_BLOOD_GEM_TOOLTIP\nEN: Activate (0): Discard a card to get 3 Blood Gems."
+},
+{
+"card_id": "BG26_969",
+"dbf": 101028,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 101032
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Лентяй",
+"en": "Low-Flier"
+},
+"tavern_tier": 2,
+"creature_type": {
+"slug": "dragon",
+"name_ru": "Дракон"
+},
+"attack": 3,
+"health": 2,
+"in_pool": false,
+"duos_only": false,
+"text_ru": "В конце вашего хода ваши существа с атакой меньше, чем у этого существа, получают +1 к атаке.\nМеханики: END_OF_TURN_TRIGGER\nEN: [x]At the end of your turn, give\n+1 Attack to your minions\n   with less Attack than this."
+},
+{
+"card_id": "BG31_801",
+"dbf": 115577,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 115578
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Лесной бродяга",
+"en": "Forest Rover"
+},
+"tavern_tier": 2,
+"creature_type": {
+"slug": "beast",
+"name_ru": "Зверь"
+},
+"attack": 1,
+"health": 1,
+"in_pool": false,
+"duos_only": false,
+"text_ru": "Боевой клич: ваши жуки получают +2/+1 до конца матча. Предсмертный хрип:\nпризывает жука 2/2.\nМеханики: BATTLECRY, DEATHRATTLE\nEN: [x]Battlecry: Your Beetles\nhave +2/+1 this game.\nDeathrattle: Summon a\n2/2 Beetle."
+},
+{
+"card_id": "BG34_140",
+"dbf": 126637,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 126638
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Летчик-эксперт",
+"en": "Expert Aviator"
+},
+"tavern_tier": 2,
+"creature_type": {
+"slug": "murloc",
+"name_ru": "Мурлок"
+},
+"attack": 3,
+"health": 5,
+"in_pool": false,
+"duos_only": false,
+"text_ru": "Боевой раж: призывает мурлока с самой высокой атакой из вашей руки до конца боя.\nМеханики: BACON_RALLY\nEN: [x]Rally: Summon the highest-\nAttack Murloc from your\n  hand for this combat only."
+},
+{
+"card_id": "BG33_801",
+"dbf": 122064,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 122065
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Луноуловитель",
+"en": "Mooncatcher"
+},
+"tavern_tier": 2,
+"creature_type": {
+"slug": "mech",
+"name_ru": "Механизм"
+},
+"attack": 1,
+"health": 1,
+"in_pool": false,
+"duos_only": false,
+"text_ru": "Божественный щит\nПерерождение\nМеханики: DIVINE_SHIELD, REBORN\nEN: Divine Shield\nReborn"
+},
+{
+"card_id": "BG32_170",
+"dbf": 120021,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 120022
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Металлический охотник",
+"en": "Metallic Hunter"
+},
+"tavern_tier": 2,
+"creature_type": {
+"slug": "mech",
+"name_ru": "Механизм"
+},
+"attack": 4,
+"health": 2,
+"in_pool": false,
+"duos_only": false,
+"text_ru": "[x]Предсмертный хрип:\nвы получаете\n«Заостренную стрелу».\nМеханики: DEATHRATTLE\nEN: [x]Deathrattle: Get a\nPointy Arrow."
+},
+{
+"card_id": "BG31_HERO_005_Buddy",
+"dbf": 122327,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": 122328
+},
+"card_type": {
+"slug": "minion",
+"name_ru": "Существо"
+},
+"name": {
+"ru": "Мини-Зерек",
+"en": "Mini-Zerek"
+},
+"tavern_tier": 2,
+"creature_type": null,
+"attack": 1,
+"health": 1,
+"in_pool": false,
+"duos_only": false,
+"text_ru": "Боевой клич:\nпревращается в копию выбранного существа из таверны.\nМеханики: BATTLECRY\nEN: Battlecry: Choose a minion in the Tavern. Transform into a copy of it."
+}
+],
+"spell": [
+{
+"card_id": "BG28_897",
+"dbf": 105752,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": null
+},
+"card_type": {
+"slug": "spell",
+"name_ru": "Заклинание"
+},
+"name": {
+"ru": "Банан в меню",
+"en": "Tavern Dish Banana"
+},
+"tavern_tier": 1,
+"creature_type": null,
+"attack": null,
+"health": null,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Существо получает +2/+2.\nEN: Give a minion +2/+2."
+},
+{
+"card_id": "BG28_504",
+"dbf": 103793,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": null
+},
+"card_type": {
+"slug": "spell",
+"name_ru": "Заклинание"
+},
+"name": {
+"ru": "Вербовка новобранца",
+"en": "Recruit a Trainee"
+},
+"tavern_tier": 1,
+"creature_type": null,
+"attack": null,
+"health": null,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Вы получаете случайное существо из таверны 1-го уровня.\nEN: [x]Get a random\nTier 1 minion."
+},
+{
+"card_id": "EBG_Spell_014",
+"dbf": 100596,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": null
+},
+"card_type": {
+"slug": "spell",
+"name_ru": "Заклинание"
+},
+"name": {
+"ru": "Заостренная стрела",
+"en": "Pointy Arrow"
+},
+"tavern_tier": 1,
+"creature_type": null,
+"attack": null,
+"health": null,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Существо получает +4 к атаке.\nEN: [x]Give a minion\n+4 Attack."
+},
+{
+"card_id": "BG28_512",
+"dbf": 104502,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": null
+},
+"card_type": {
+"slug": "spell",
+"name_ru": "Заклинание"
+},
+"name": {
+"ru": "Зачарованное лассо",
+"en": "Enchanted Lasso"
+},
+"tavern_tier": 1,
+"creature_type": null,
+"attack": null,
+"health": null,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Вы крадете случайное существо из таверны.\nEN: Steal a random minion from the Tavern."
+},
+{
+"card_id": "BG28_966",
+"dbf": 105903,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": null
+},
+"card_type": {
+"slug": "spell",
+"name_ru": "Заклинание"
+},
+"name": {
+"ru": "Лови яблочко",
+"en": "Them Apples"
+},
+"tavern_tier": 1,
+"creature_type": null,
+"attack": null,
+"health": null,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Существа в таверне получают +1/+2.\nEN: Give minions in the Tavern +1/+2."
+},
+{
+"card_id": "BG28_810",
+"dbf": 104436,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": null
+},
+"card_type": {
+"slug": "spell",
+"name_ru": "Заклинание"
+},
+"name": {
+"ru": "Монетка таверны",
+"en": "Tavern Coin"
+},
+"tavern_tier": 1,
+"creature_type": null,
+"attack": null,
+"health": null,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Вы получаете 1 золотой.\nEN: Gain 1 Gold."
+},
+{
+"card_id": "BG33_101",
+"dbf": 122864,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": null
+},
+"card_type": {
+"slug": "spell",
+"name_ru": "Заклинание"
+},
+"name": {
+"ru": "Новый росток",
+"en": "A New Sprout"
+},
+"tavern_tier": 1,
+"creature_type": null,
+"attack": null,
+"health": null,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Вы раскапываете существо 1-го уровня.\nМеханики: DISCOVER\nEN: Discover a Tier 1 minion."
+},
+{
+"card_id": "BG28_503",
+"dbf": 103791,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": null
+},
+"card_type": {
+"slug": "spell",
+"name_ru": "Заклинание"
+},
+"name": {
+"ru": "Укрепление",
+"en": "Fortify"
+},
+"tavern_tier": 1,
+"creature_type": null,
+"attack": null,
+"health": null,
+"in_pool": true,
+"duos_only": false,
+"text_ru": "Существо получает +3 к здоровью и «Провокацию».\nМеханики: TAUNT\nEN: Give a minion\n+3 Health and Taunt."
+},
+{
+"card_id": "BG31_880",
+"dbf": 117567,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": null
+},
+"card_type": {
+"slug": "spell",
+"name_ru": "Заклинание"
+},
+"name": {
+"ru": "Флаг Альянса",
+"en": "Alliance Flag"
+},
+"tavern_tier": 1,
+"creature_type": null,
+"attack": null,
+"health": null,
+"in_pool": false,
+"duos_only": false,
+"text_ru": "Выберите эффект:\nсущество получает +3/+1 или +1/+3.\nМеханики: CHOOSE_ONE\nEN: Choose One - Give a minion +3/+1; or\n+1/+3."
+},
+{
+"card_id": "BGDUO_124",
+"dbf": 107943,
+"variant": {
+"kind": "base",
+"base_card_id": null,
+"base_dbf": null,
+"premium_dbf": null
+},
+"card_type": {
+"slug": "spell",
+"name_ru": "Заклинание"
+},
+"name": {
+"ru": "План по вербовке",
+"en": "Recruitment Program"
+},
+"tavern_tier": 2,
+"creature_type": null,
+"attack": null,
+"health": null,
+"in_pool": false,
+"duos_only": true,
+"text_ru": "Вы получаете существо самого распространенного в армии союзника типа, а затем передаете его.\nМеханики: BACON_PASS_TOOLTIP\nEN: [x]Get a random minion of\nyour teammate's most\ncommon type, then Pass it."
+}
+]
+}

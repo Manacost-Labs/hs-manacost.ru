@@ -113,6 +113,20 @@ if ($scenario === 'success') {
         check(is_wp_error(Manacost_Koloda_API::get('/v1/hsreplay/assemble', $bad + $query)), 'Reject invalid selection');
     }
 }
+if ($scenario === 'success') {
+    foreach (['hsreplay_cards_legend_7d', 'hsreplay_cards_diamond_7d', 'hsreplay_cards_wild_legend_7d', 'hsreplay_cards_wild_diamond_7d'] as $dataset) {
+        check(!is_wp_error(Manacost_Koloda_API::get('/datasets/' . $dataset, [], 300)), 'Card library statistics datasets are readable');
+    }
+}
+if ($scenario === 'dataset_size') {
+    // Whole-format card statistics exceed the ordinary limit; other resources keep it.
+    $response['body'] = '{"data":"' . str_repeat('a', 3 * 1048576) . '"}';
+    check(!is_wp_error(Manacost_Koloda_API::get('/datasets/hsreplay_cards_wild_diamond_7d', [], 300)), 'Large card statistics dataset is accepted');
+    check(is_wp_error(Manacost_Koloda_API::get('/api/v1/cards', ['page' => 3], 300)), 'Other resources keep the 2 MB limit');
+    $response['body'] = '{"data":"' . str_repeat('a', 6291457) . '"}';
+    check(is_wp_error(Manacost_Koloda_API::get('/datasets/hsreplay_cards_legend_7d', [], 300)), 'Datasets have their own upper limit');
+    echo "PASS\n"; exit;
+}
 if ($scenario === 'invalid_path') {
     check(is_wp_error(Manacost_Koloda_API::get('/v1/battlegrounds/matches/ba83a873-08af-4f1a-adba-b77182c76f73/replay')), 'Binary replay is not a JSON route');
     check(is_wp_error(Manacost_Koloda_API::get('/v1/battlegrounds/timewarped/126235')), 'Only the timewarped list and slices are readable');
@@ -146,7 +160,7 @@ switch ($scenario) {
     case 'query_order': $query = ['page' => 1, 'per_page' => 1]; break;
     case 'query_isolation': $query['page'] = 2; break;
     case 'invalid_path':
-        foreach (['https://localhost/', '/admin/api-tokens', '/v1/auth/token', '/api/v1/cards/../meta', '/api/v1/cards%2f..', '/api/v1/cards?foo=bar', '/datasets', '/datasets/hsreplay_battlegrounds_compositions', '/v1/battlegrounds/firestone/anything', '/datasets/hsreplay_arena', '/datasets/hsreplay_arena_legendaries/../x', '/admin/datasets/hsreplay_arena_legendaries'] as $bad) {
+        foreach (['https://localhost/', '/admin/api-tokens', '/v1/auth/token', '/api/v1/cards/../meta', '/api/v1/cards%2f..', '/api/v1/cards?foo=bar', '/datasets', '/datasets/hsreplay_battlegrounds_compositions', '/v1/battlegrounds/firestone/anything', '/datasets/hsreplay_arena', '/datasets/hsreplay_arena_legendaries/../x', '/datasets/hsreplay_cards_legend_14d', '/datasets/hsreplay_cards_platinum_7d', '/datasets/hsreplay_cards_wild_legend_7d/x', '/admin/datasets/hsreplay_arena_legendaries'] as $bad) {
             check(is_wp_error(Manacost_Koloda_API::get($bad)), 'Reject unsafe path');
         }
         check(count($calls) === 0, 'Unsafe paths cause no HTTP'); echo "PASS\n"; exit;

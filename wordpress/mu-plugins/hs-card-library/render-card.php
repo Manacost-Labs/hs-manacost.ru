@@ -1,0 +1,276 @@
+<?php
+/**
+ * Card library: the constructed card page.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Page of one constructed card: art, facts, statistics by rank, similar cards and links.
+ */
+final class HS_Card_Library_Render_Card {
+
+
+	/**
+	 * Page of one constructed card.
+	 *
+	 * @param int                  $dbf       Card dbf id.
+	 * @param array<string, mixed> $selection Selection (rank).
+	 */
+	public static function card_page( int $dbf, array $selection ): string {
+		$card = HS_Card_Library_Data::card( $dbf );
+		if ( null === $card ) {
+			return '';
+		}
+		$texts  = HS_Card_Library_Data::texts( $dbf );
+		$set    = HS_Card_Library_Data::SETS[ $card['set'] ] ?? array( HS_Card_Library_Data::set_name( (string) $card['set'] ), '' );
+		$facts  = array(
+			HS_Card_Library_Render_List::class_name( (string) $card['class'] ),
+			HS_Card_Library_Data::TYPES[ HS_Card_Library_Data::slug_of( HS_Card_Library_Data::TYPES, (string) $card['type'] ) ][1] ?? '',
+			$set[0],
+		);
+		$header = HS_Card_Library_Render::banner( (string) $card['name'], HS_Card_Library_Meta::trail(), HS_Card_Library_Render::band( $set[1] ), $facts );
+		$html   = HS_Card_Library_Render::modes( $card['std'] ? 'standard' : 'wild' );
+		$html  .= '<article class="hscl-detail"><figure class="hscl-detail__card">' . HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 303, 418, true ) . '</figure><div class="hscl-detail__info">';
+		if ( '' !== $texts['text'] ) {
+			$html .= '<p class="hscl-detail__text">' . wp_kses(
+				$texts['text'],
+				array(
+					'b' => array(),
+					'i' => array(),
+				)
+			) . '</p>';
+		}
+		$html .= self::facts( $card, $texts, $set );
+		if ( '' !== $texts['flavor'] ) {
+			$html .= '<blockquote class="hscl-detail__flavor"><p>' . esc_html( $texts['flavor'] ) . '</p></blockquote>';
+		}
+		$html .= '</div></article>';
+		$html .= self::card_stats( $card, $selection );
+		$html .= self::similar( $card );
+		return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Ещё по карте', self::card_links( $card, $set ) ), 'hscl--detail' );
+	}
+
+	/**
+	 * Description list of the card's properties; empty values are left out.
+	 *
+	 * @param array<string, mixed>        $card  Card.
+	 * @param array<string, string>       $texts Long texts.
+	 * @param array{0: string, 1: string} $set  Set name and expansion slug.
+	 */
+	private static function facts( array $card, array $texts, array $set ): string {
+		$type    = HS_Card_Library_Data::slug_of( HS_Card_Library_Data::TYPES, (string) $card['type'] );
+		$rarity  = HS_Card_Library_Data::slug_of( HS_Card_Library_Data::RARITIES, (string) $card['rarity'] );
+		$classes = array_map( array( HS_Card_Library_Render_List::class, 'class_name' ), array() === $card['classes'] ? array( (string) $card['class'] ) : $card['classes'] );
+		$rows    = array(
+			'Класс'     => implode( ', ', $classes ),
+			'Тип'       => '' === $type ? '' : HS_Card_Library_Data::TYPES[ $type ][1],
+			'Редкость'  => '' === $rarity ? '' : HS_Card_Library_Data::RARITIES[ $rarity ][1],
+			'Набор'     => $set[0],
+			'Стоимость' => null === $card['cost'] ? '' : $card['cost'] . ' ' . HS_Card_Library_Render::plural( (int) $card['cost'], 'кристалл', 'кристалла', 'кристаллов' ) . ' маны',
+		);
+		$rows   += self::body_facts( $card );
+		$rows   += array(
+			'Тип существа' => HS_Card_Library_Data::RACES[ $card['race'] ] ?? '',
+			'Школа магии'  => HS_Card_Library_Data::SCHOOLS[ $card['school'] ] ?? '',
+			'Формат'       => $card['std'] ? 'Стандартный и Вольный' : 'Только Вольный',
+			'Художник'     => $texts['artist'],
+		);
+		return self::facts_list( $rows );
+	}
+
+	/**
+	 * Attack, health or durability and armor of a card.
+	 *
+	 * @param array<string, mixed> $card Card.
+	 * @return array<string, string>
+	 */
+	private static function body_facts( array $card ): array {
+		$rows = array();
+		if ( null !== $card['atk'] || null !== $card['hp'] ) {
+			$rows[ 'WEAPON' === $card['type'] ? 'Атака / прочность' : 'Атака / здоровье' ] = ( $card['atk'] ?? '—' ) . ' / ' . ( $card['hp'] ?? '—' );
+		}
+		if ( null !== ( $card['armor'] ?? null ) ) {
+			$rows['Броня'] = (string) $card['armor'];
+		}
+		return $rows;
+	}
+
+	/**
+	 * Description list of facts; empty values are left out.
+	 *
+	 * @param array<string, mixed> $rows Label => value.
+	 */
+	public static function facts_list( array $rows ): string {
+		$html = '<dl class="hscl-facts">';
+		foreach ( $rows as $label => $value ) {
+			if ( '' !== (string) $value ) {
+				$html .= '<div><dt>' . esc_html( (string) $label ) . '</dt><dd>' . esc_html( (string) $value ) . '</dd></div>';
+			}
+		}
+		return $html . '</dl>';
+	}
+
+	/**
+	 * Statistics rows of a card by format for one rank group; formats without games are left out.
+	 *
+	 * @param array<string, mixed> $card Card.
+	 * @param string               $rank Rank group.
+	 * @return array<string, array<string, mixed>>
+	 */
+	private static function stats_columns( array $card, string $rank ): array {
+		$columns = array();
+		foreach ( $card['std'] ? array( 'standard', 'wild' ) : array( 'wild' ) as $format ) {
+			$stats = HS_Card_Library_Data::stats( $format, $rank );
+			$row   = null === $stats ? null : ( $stats['rows'][ $card['dbf'] ] ?? null );
+			if ( is_array( $row ) && $row['played'] > 0 ) {
+				$columns[ $format ] = $row;
+			}
+		}
+		return $columns;
+	}
+
+	/**
+	 * Links between the rank groups that have statistics.
+	 *
+	 * @param array<string, mixed> $card Card.
+	 * @param string               $rank Current rank group.
+	 */
+	private static function rank_switch( array $card, string $rank ): string {
+		$ranks = '';
+		foreach ( HS_Card_Library_Data::RANKS as $key => $info ) {
+			if ( null === HS_Card_Library_Data::stats( 'wild', $key ) && null === HS_Card_Library_Data::stats( 'standard', $key ) ) {
+				continue;
+			}
+			$url    = home_url( HS_Card_Library_Page::card_path( $card ) ) . ( HS_Card_Library_Data::DEFAULT_RANK === $key ? '' : '?rank=' . $key );
+			$ranks .= '<li><a href="' . esc_url( $url ) . '"' . ( $key === $rank ? ' aria-current="true"' : '' ) . '>' . esc_html( $info[0] ) . '</a></li>';
+		}
+		return '' === $ranks ? '' : '<div class="hscl-links"><span class="hscl-links__label" id="hscl-rank">Ранг игроков</span><ul aria-labelledby="hscl-rank">' . $ranks . '</ul></div>';
+	}
+
+	/**
+	 * Statistics of the card in each format of the chosen rank group; left out without data.
+	 *
+	 * @param array<string, mixed> $card      Card.
+	 * @param array<string, mixed> $selection Selection.
+	 */
+	private static function card_stats( array $card, array $selection ): string {
+		$rank    = (string) $selection['rank'];
+		$columns = self::stats_columns( $card, $rank );
+		$switch  = self::rank_switch( $card, $rank );
+		if ( array() === $columns ) {
+			return '' === $switch || HS_Card_Library_Data::DEFAULT_RANK === $rank ? '' : '<section class="hscl-section">' . HS_Card_Library_Render::heading( 'Статистика в колодах', 'stats' ) . $switch . '<p class="hscl-empty">В этой выборке карту почти не играют.</p></section>';
+		}
+		$rows  = array(
+			'pop'    => array( 'Доля колод с картой', static fn( $v ) => HS_Card_Library_Render::percent( $v ) ),
+			'copies' => array( 'Копий в колоде', static fn( $v ) => HS_Card_Library_Render::decimal( $v, 2 ) ),
+			'deck'   => array( 'Винрейт колод', static fn( $v ) => HS_Card_Library_Render::percent( $v ) ),
+			'played' => array( 'Сыграна раз', static fn( $v ) => HS_Card_Library_Render::count( (int) $v ) ),
+			'play'   => array( 'Винрейт, когда карту разыграли', static fn( $v ) => HS_Card_Library_Render::percent( $v ) ),
+			'drawn'  => array( 'Винрейт, когда карту взяли', static fn( $v ) => HS_Card_Library_Render::percent( $v ) ),
+			'keep'   => array( 'Оставляют при замене карт', static fn( $v ) => HS_Card_Library_Render::percent( $v ) ),
+			'hand'   => array( 'Винрейт со стартовой руки', static fn( $v ) => HS_Card_Library_Render::percent( $v ) ),
+			'turn'   => array( 'Средний ход розыгрыша', static fn( $v ) => HS_Card_Library_Render::decimal( $v, 1 ) ),
+		);
+		$dates = array();
+		foreach ( array_keys( $columns ) as $format ) {
+			$dates[] = (int) HS_Card_Library_Data::stats( $format, $rank )['fetched'];
+		}
+		$html = '<section class="hscl-section">' . HS_Card_Library_Render::heading( 'Статистика в колодах', 'stats' ) . $switch
+			. '<div class="hscl-table-wrap" tabindex="0" role="region" aria-label="Статистика карты"><table class="hscl-table hscl-table--stats"><caption>' . esc_html( 'Рейтинговые игры, ' . mb_strtolower( HS_Card_Library_Data::RANKS[ $rank ][0] ) . ', 7 дней, обновлено ' . HS_Card_Library_Render::date( max( $dates ) ) ) . '</caption><thead><tr><th scope="col">Показатель</th>';
+		foreach ( array_keys( $columns ) as $format ) {
+			$html .= '<th scope="col">' . esc_html( HS_Card_Library_Data::FORMATS[ $format ][0] ) . '</th>';
+		}
+		$html .= '</tr></thead><tbody>';
+		foreach ( $rows as $key => list( $label, $format_value ) ) {
+			$values = array_map( static fn( array $row ) => $row[ $key ] ?? null, $columns );
+			if ( array() === array_filter( $values, static fn( $value ): bool => null !== $value ) ) {
+				continue;
+			}
+			$html .= '<tr><th scope="row">' . esc_html( $label ) . '</th>';
+			foreach ( $values as $value ) {
+				$html .= '<td>' . esc_html( null === $value ? '—' : $format_value( $value ) ) . '</td>';
+			}
+			$html .= '</tr>';
+		}
+		$html .= '</tbody></table></div>';
+		return $html . '</section>';
+	}
+
+	/**
+	 * Similar cards: same class and type, nearby cost, from the card's main format.
+	 *
+	 * @param array<string, mixed> $card Card.
+	 */
+	private static function similar( array $card ): string {
+		$format = $card['std'] ? 'standard' : 'wild';
+		$stats  = HS_Card_Library_Data::stats( $format );
+		$found  = array();
+		foreach ( HS_Card_Library_Data::cards() as $other ) {
+			if ( $other['dbf'] === $card['dbf'] || $other['class'] !== $card['class'] || $other['type'] !== $card['type'] || ( 'standard' === $format && ! $other['std'] ) ) {
+				continue;
+			}
+			if ( null === $card['cost'] || null === $other['cost'] || abs( $other['cost'] - $card['cost'] ) > 1 ) {
+				continue;
+			}
+			$other['stats'] = $stats['rows'][ $other['dbf'] ] ?? null;
+			$found[]        = $other;
+		}
+		if ( array() === $found ) {
+			return '';
+		}
+		usort(
+			$found,
+			static fn( array $a, array $b ): int => array( -( $a['stats']['pop'] ?? -1 ), $a['set'] === $card['set'] ? 0 : 1, $a['dbf'] ) <=> array( -( $b['stats']['pop'] ?? -1 ), $b['set'] === $card['set'] ? 0 : 1, $b['dbf'] )
+		);
+		$title = 'NEUTRAL' === $card['class'] ? 'Похожие нейтральные карты' : 'Похожие карты ' . HS_Card_Library_Data::CLASSES[ HS_Card_Library_Data::class_slug( (string) $card['class'] ) ][2];
+		return '<section class="hscl-section">' . HS_Card_Library_Render::heading( $title, 'similar' ) . HS_Card_Library_Render_List::grid( array_slice( $found, 0, 12 ), 'popular' ) . '</section>';
+	}
+
+	/**
+	 * Links from a card page to related sections of the site.
+	 *
+	 * @param array<string, mixed>        $card Card.
+	 * @param array{0: string, 1: string} $set  Set name and expansion slug.
+	 * @return list<array{0: string, 1: string}>
+	 */
+	private static function card_links( array $card, array $set ): array {
+		$slug   = HS_Card_Library_Data::class_slug( (string) $card['class'] );
+		$format = $card['std'] ? HS_Card_Library_Page::PATH : HS_Card_Library_Page::WILD_PATH;
+		$links  = array();
+		if ( isset( HS_Card_Library_Data::CLASS_DECKS[ $slug ] ) ) {
+			$links[] = array( '/hearthstone-top-decks/' . HS_Card_Library_Data::CLASS_DECKS[ $slug ] . '/', 'Колоды ' . HS_Card_Library_Data::CLASSES[ $slug ][2] );
+			$links[] = array( HS_Card_Library_Filters::url( $format, array(), array( 'class' => $slug ) ), 'Все карты ' . HS_Card_Library_Data::CLASSES[ $slug ][2] );
+		}
+		if ( '' !== $card['set'] ) {
+			$links[] = array( HS_Card_Library_Filters::url( $format, array(), array( 'set' => strtolower( (string) $card['set'] ) ) ), 'Карты набора «' . $set[0] . '»' );
+		}
+		$tag = self::set_tag( $set[1] );
+		if ( '' !== $tag ) {
+			$links[] = array( $tag, 'Новости и гайды о наборе «' . $set[0] . '»' );
+		}
+		$links[] = array( $format, $card['std'] ? 'Библиотека карт Стандарта' : 'Библиотека карт Вольного' );
+		return $links;
+	}
+
+	/**
+	 * Link to the site tag of a set, when the expansions section knows it and the tag exists.
+	 *
+	 * @param string $slug Expansion slug.
+	 */
+	private static function set_tag( string $slug ): string {
+		if ( '' === $slug || ! class_exists( 'HS_Expansions_Data' ) || ! function_exists( 'get_term_by' ) ) {
+			return '';
+		}
+		foreach ( HS_Expansions_Data::sets() as $set ) {
+			if ( $set['slug'] === $slug && '' !== (string) $set['tag'] ) {
+				$term = get_term_by( 'slug', (string) $set['tag'], 'post_tag' );
+				$link = $term instanceof WP_Term ? get_term_link( $term ) : '';
+				return is_string( $link ) ? $link : '';
+			}
+		}
+		return '';
+	}
+}

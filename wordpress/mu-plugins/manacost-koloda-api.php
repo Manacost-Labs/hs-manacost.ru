@@ -17,6 +17,10 @@ final class Manacost_Koloda_API {
 	private const FRESH_TTL = 300;
 	private const STALE_TTL = 86400;
 
+	/** Whole-format card statistics datasets are larger; only background imports read them. */
+	private const MAX_DATASET = 6291456;
+	private const DATASET     = '#/datasets/hsreplay_cards_(?:wild_)?(?:legend|diamond)_7d$#D';
+
 	/** Archived match replays are the only binary resource; they are fetched by background jobs. */
 	private const REPLAY_ROUTE     = '#^/v1/battlegrounds/matches/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/replay$#D';
 	private const MAX_DOWNLOAD     = 16777216;
@@ -169,6 +173,8 @@ final class Manacost_Koloda_API {
 			'#^/v1/battlegrounds/firestone/(?:compositions|composition-strategies)$#D',
 			// Only the published datasets used by the tier lists.
 			'#^/datasets/(?:hsreplay_(?:arena_legendaries|battlegrounds_comps)|firestone_bg_composition_strategies)$#D',
+			// Card statistics of the card library, one dataset per format and rank group.
+			'#^/datasets/hsreplay_cards_(?:wild_)?(?:legend|diamond)_7d$#D',
 			'#^/api/(?:db/(?:decks|archetypes(?:/[0-9]+(?:/(?:mulligan|matchups|decks|history))?)?|cards/trends|bg/minions(?:/[0-9]+(?:/history)?)?)|bg/(?:trinkets|heroes(?:/(?:duos|[0-9]+(?:/(?:tavern-up|hero-power|best-composition))?))?)|hsreplay/archetypes|patches(?:/[0-9][A-Za-z0-9_.-]*)?)$#D',
 		);
 		foreach ( $routes as $route ) {
@@ -233,13 +239,14 @@ final class Manacost_Koloda_API {
 	 * @return array<mixed>|WP_Error
 	 */
 	private static function fetch( string $url ) {
+		$limit    = preg_match( self::DATASET, $url ) ? self::MAX_DATASET : self::MAX_BODY;
 		$response = wp_safe_remote_get(
 			$url,
 			array(
 				'timeout'             => 5,
 				'redirection'         => 0,
 				'sslverify'           => true,
-				'limit_response_size' => self::MAX_BODY + 1,
+				'limit_response_size' => $limit + 1,
 				'headers'             => array( 'Accept' => 'application/json' ),
 			)
 		);
@@ -259,7 +266,7 @@ final class Manacost_Koloda_API {
 
 		$body = wp_remote_retrieve_body( $response );
 		$type = wp_remote_retrieve_header( $response, 'content-type' );
-		if ( strlen( $body ) > self::MAX_BODY || ! is_string( $type ) || ! preg_match( '#^application/json(?:\s*;|$)#i', $type ) ) {
+		if ( strlen( $body ) > $limit || ! is_string( $type ) || ! preg_match( '#^application/json(?:\s*;|$)#i', $type ) ) {
 			return self::error( 'koloda_invalid_response' );
 		}
 		$data = json_decode( $body, true, 64 );

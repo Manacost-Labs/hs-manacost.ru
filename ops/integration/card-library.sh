@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Card library (/library/) on a disposable integration WordPress with the Newspaper theme: real import job through
+# the shared provider client, routes, filters, SEO head, widths and the dark theme in a browser.
+set -euo pipefail
+ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+cd "$ROOT_DIR"
+# shellcheck source=ops/integration/scope.sh
+source "$ROOT_DIR/ops/integration/scope.sh"
+PROJECT_NAME=$(integration_project_name "$ROOT_DIR")
+docker_command=(docker)
+if ! docker info >/dev/null 2>&1; then docker_command=(sudo -n docker); fi
+if [[ "${1:-}" != --reuse ]]; then
+    if [[ -n $("${docker_command[@]}" ps --filter "label=com.docker.compose.project=$PROJECT_NAME" --format '{{.ID}}') ]]; then
+        echo 'This worktree already has an active integration stack; use --reuse only for an owned fixture.' >&2
+        exit 2
+    fi
+    trap '"$ROOT_DIR/ops/integration/stop.sh"' EXIT
+    "$ROOT_DIR/ops/integration/start.sh"
+fi
+site="$ROOT_DIR/.artifacts/integration/site"
+mu="$site/wp-content/mu-plugins"
+rm -rf .artifacts/card-library "$site/.integration/card-library"
+mkdir -p .artifacts/card-library/screenshots .artifacts/card-library/html "$site/.integration/card-library"
+cp tests/fixtures/card-library/*.json "$site/.integration/card-library/"
+cp tests/card-library/sample.php "$site/.integration/card-library-sample.php"
+cp tests/card-library/setup.php "$site/.integration/card-library-setup.php"
+cp tests/card-library/verify.php "$site/.integration/card-library-verify.php"
+# Fresh copies of the module, the shared client and the menu, also when reusing a stack.
+cp wordpress/mu-plugins/hs-card-library.php wordpress/mu-plugins/manacost-koloda-api.php "$mu/"
+rm -rf "$mu/hs-card-library"
+cp -a wordpress/mu-plugins/hs-card-library "$mu/"
+cp wordpress/mu-plugins/hs-manacost-site-header/tree.php "$mu/hs-manacost-site-header/tree.php"
+cp tests/card-library/provider.php "$mu/zz-card-library-provider.php"
+# IndexPilot's schema graph: the library extends it through indexpilot_schema_graph.
+cp tests/card-library/schema-plugin.php "$mu/zz-card-library-schema-fixture.php"
+# IndexPilot's head timing: output hooked on template_redirect (default priority) must reach the library pages.
+cp tests/bg-games/head-plugin.php "$mu/zz-card-library-head-fixture.php"
+owned=("$mu/hs-card-library" "$mu/hs-card-library.php" "$mu/manacost-koloda-api.php" "$mu/hs-manacost-site-header/tree.php" "$mu/zz-card-library-provider.php" "$mu/zz-card-library-head-fixture.php" "$mu/zz-card-library-schema-fixture.php" "$site/.integration/card-library" "$site/.integration"/card-library-*.php)
+find "${owned[@]}" -type d -exec chmod 0755 {} +
+find "${owned[@]}" -type f -exec chmod 0644 {} +
+compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file .artifacts/integration/runtime.env -f ops/integration/compose.yml)
+"${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/card-library-setup.php > .artifacts/card-library/fixture.json
+"${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
+    -v "$ROOT_DIR:/work" -w /work \
+    'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
+    node tests/card-library/browser.mjs
+"${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/card-library-verify.php
+# Clean-port and SEO gate on the saved pages. The test origin stands in for https://hs-manacost.ru, which is what
+# home_url() returns in production; the audit then checks canonical, robots, schema and source traces as on .ru.
+port=$(sed -n 's/^WP_TEST_PORT=//p' .artifacts/integration/runtime.env)
+mkdir -p .artifacts/card-library/audit
+for name in library library-wild card battlegrounds battlegrounds-minions battlegrounds-card; do
+    url=$(python3 -c 'import json, sys; print(json.load(open(".artifacts/card-library/report.json"))["html"][sys.argv[1]]["url"])' "$name")
+    sed "s#http://127.0.0.1:$port#https://hs-manacost.ru#g" ".artifacts/card-library/html/$name.html" > ".artifacts/card-library/audit/$name.html"
+    echo "audit $name"
+    python3 .agents/skills/hearthpulse-page-port/scripts/audit_port_page.py --file ".artifacts/card-library/audit/$name.html" \
+        --host primary --expect-canonical "${url/http:\/\/127.0.0.1:$port/https://hs-manacost.ru}"
+done
