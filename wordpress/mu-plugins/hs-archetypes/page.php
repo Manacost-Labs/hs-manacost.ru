@@ -401,11 +401,7 @@ final class HS_Archetypes_Page {
 			HS_Category_Archive::enqueue_style();
 		}
 		wp_enqueue_style( 'hs-archetypes', plugin_dir_url( __FILE__ ) . 'archetypes.css', array(), self::version( 'archetypes.css' ) );
-		// The site's card tile, styled by the Arena legendaries module under its handle.
-		$tiles = dirname( __DIR__ ) . '/hs-arena-legendaries/tiles.css';
-		if ( is_readable( $tiles ) ) {
-			wp_enqueue_style( 'hs-arena-tiles', plugin_dir_url( $tiles ) . 'tiles.css', array(), (string) filemtime( $tiles ) );
-		}
+		HS_Card_Tile::enqueue();
 		wp_enqueue_script(
 			'hs-archetypes',
 			plugin_dir_url( __FILE__ ) . 'archetypes.js',
@@ -439,7 +435,7 @@ final class HS_Archetypes_Page {
 			return $exclusions;
 		}
 		$exclusions[] = '/wp-content/mu-plugins/hs-archetypes/';
-		$exclusions[] = '/wp-content/mu-plugins/hs-arena-legendaries/tiles.css';
+		$exclusions[] = '/wp-content/mu-plugins/hs-card-tile/';
 		return array_values( array_unique( $exclusions ) );
 	}
 

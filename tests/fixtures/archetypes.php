@@ -163,6 +163,7 @@ function check(bool $condition, string $message): void {
     }
 }
 
+require __DIR__ . '/../../wordpress/mu-plugins/hs-card-tile/tile.php';
 foreach (['values', 'parse', 'data', 'names', 'matchups', 'assets', 'sync', 'render-parts', 'render-sections', 'render-detail', 'render', 'page', 'seo-sitemap', 'seo', 'links', 'decks-adapter'] as $file) {
     require __DIR__ . '/../../wordpress/mu-plugins/hs-archetypes/' . $file . '.php';
 }
@@ -439,8 +440,8 @@ foreach (['hs-arch-ranks', 'hs-arch-decks', 'hs-arch-mulligan', 'hs-arch-matchup
 }
 // Without the decks plugin each build keeps its name, code field and card tiles.
 check(str_contains($page, 'class="hs-arch-code" type="text" value="AAEC') && str_contains($page, '<ul class="hs-alg-tiles hs-arch-tiles" aria-label="Карты колоды '), 'Builds have codes and card lists');
-check((bool) preg_match('#<a class="hs-alg-tile hs-alg-tile--[a-z]+" href="https://art\.hearthstonejson\.com/v1/render/latest/ruRU/512x/[A-Za-z0-9_]+\.png" data-hs-lightbox data-card="[A-Za-z0-9_]+" data-caption="[^"]+"><span class="hs-alg-tile__cost">\d+</span><span class="hs-alg-tile__name">[^<]+</span>(?:<span class="hs-alg-tile__count"><span class="screen-reader-text">, копий: </span>×2</span>)?<img class="hs-alg-tile__art" src="https://art\.hearthstonejson\.com/v1/tiles/[A-Za-z0-9_]+\.webp" alt="" width="256" height="59" decoding="async" loading="lazy"></a>#u', $page), 'Cards are the shared card tiles that open the full card');
-check(str_contains($page, '<span class="hs-alg-tile__count"><span class="screen-reader-text">, копий: </span>×2</span>'), 'Tiles show two copies');
+check((bool) preg_match('#<a class="hs-alg-tile hs-alg-tile--[a-z]+" href="https://art\\.hearthstonejson\\.com/v1/render/latest/ruRU/512x/[A-Za-z0-9_]+\\.png" rel="nofollow" data-hs-lightbox data-card="[A-Za-z0-9_]+" data-caption="[^"]+"><span class="hs-alg-tile__cost">\\d+</span><span class="hs-alg-tile__name">[^<]+</span>(?:<span class="hs-alg-tile__count"(?: aria-hidden="true")?>(?:<span class="screen-reader-text">, копий: </span>2|★)</span>)?<img class="hs-alg-tile__art" src="https://art\\.hearthstonejson\\.com/v1/tiles/[A-Za-z0-9_]+\\.webp" alt="" width="256" height="59" decoding="async" loading="lazy" onerror="[^"]+"></a>#u', $page), 'Cards are the shared card tiles that open the full card');
+check(str_contains($page, '<span class="hs-alg-tile__count"><span class="screen-reader-text">, копий: </span>2</span>'), 'Tiles show two copies');
 check(7 === HS_Archetypes_Names::stat_card(['dbf' => 999999, 'id' => 'TEST_001', 'en' => 'Test'])['cost'] && null === HS_Archetypes_Names::mana(999998), 'A card without a cost takes it from the deck feed');
 check(!str_contains($page, 'hs-arch-portrait') && !str_contains($page, 'data-hs-arch-zoom'), 'No card portraits or own zoom');
 check(str_contains($page, '<h3>Самая популярная сборка</h3>') && (bool) preg_match('/<h3>(С картой «[^<]+»|Сборка \d)<\/h3>/u', $page), 'Builds have names');

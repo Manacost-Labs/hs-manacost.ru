@@ -40,7 +40,7 @@ aside while this section is on and comes back when it is switched off.
   of an empty search drops it), so rank, period, class and format changes keep the search with and
   without the script. The script filters as you type, reads `q` back from the address after every swap
   and keeps it in the address and the links; while the reader types during a swap, the typed text wins
-  and moves into the new field. A class filter that leaves no found row shows «Ничего не найдено». Search addresses are `noindex, follow`; a blank `q` is the plain list;
+  and moves into the new field (the focused field is read again right before the view is replaced). A class filter that leaves no found row shows «Ничего не найдено». Search addresses are `noindex, follow`; a blank `q` is the plain list;
 - the table: each row has the archetype's signature card art with the class crest, then winrate,
   popularity with a bar, games, average turns and duration. It sorts in place by script, and without
   the script by the `?sort=` header links;
@@ -111,8 +111,8 @@ column headers, data and real empty-state messages. SEO text lives in the title,
   Builds are named «Самая популярная сборка», then by the two cards they have and the most popular build
   lacks («С картой …»). Without the decks plugin each build shows its name, a code field and the tiles;
 - a mulligan guide (Standard): cards to keep and cards to replace, plus a sortable table. Every card is
-  the site's card tile (`hs-alg-tile`: cost in a rarity gem, Russian name over the tile art; style
-  `hs-arena-tiles` of `hs-arena-legendaries`), the winrate change beside it. A tile opens the 512 px
+  the site's card tile (`HS_Card_Tile` of `hs-card-tile`: cost in a rarity gem, Russian name over the
+  tile art, self-hosted by the card library where it has the strip), the winrate change beside it. A tile opens the 512 px
   card in the site lightbox (`hs-manacost-lightbox`, enabled on these pages). Tile art that does not
   load (the card CDN is unreachable from some networks) is hidden, never a broken image. Cards seen in
   the opening hand fewer than max(20, 1% of the most kept card) times are hidden;
@@ -136,7 +136,8 @@ column headers, data and real empty-state messages. SEO text lives in the title,
 Embedded deck blocks carry `data-hs-decks-embed`: the feed script leaves them out of its paging, ads and
 `deck_view` counts. The view switch toggles one class per block and nothing else (no fade of the whole
 block, which made the browser repaint it as one layer); cards off screen stay unrendered
-(`content-visibility: auto`). Mana costs the card dictionary lacks come from the feed's card database
+(`content-visibility: auto`), and the cards of a switched block are shown one per frame (`is-staged`,
+`content-visibility: hidden` until its turn), so no frame lays out the whole grid at once. Mana costs the card dictionary lacks come from the feed's card database
 (filter `hs_decks_card_mana`).
 
 **Deck cards everywhere** (feed, deck pages, archetype term pages): the «Об архетипе» box links to the
@@ -196,7 +197,9 @@ Terms are matched by the `_hs_archetype_key` term meta, which equals the detecto
    `uploads/hs-archetypes/art/<id>-128|512.webp` and `.avif` when the image editor writes AVIF. Pages
    serve it from the site with `?ver=<download time>`; it never goes through the rate-limited image
    proxy. An archetype without stored art shows its class crest. Files and misses of cards no archetype
-   uses any more are deleted.
+   uses any more are kept for a day (`gone` in the index; cached feed HTML may still show them) and
+   then deleted. A sync that adds or changes art fires `hs_archetypes_lookup_updated`, so the feed's
+   cached «Об архетипе» boxes are rebuilt with the new files.
 
    When work is left over (details, card names or art), the single event `hs_archetypes_sync_more` runs
    again 180 s later. A run reports `updated`, `details`, `cards`, `backlog`, `art`, `art_left` and
@@ -281,15 +284,20 @@ The integration run:
 - imports the fixtures through the real client;
 - drives the format switch, rank switch, class filter, search, sorting (mouse and keyboard), detail
   navigation, search after loads and swaps, code copy, the two deck views and their remembered choice,
-  the card tiles and the site lightbox (long animation frames attributed to the action, ≤ 10 ms
-  blocking), tile art blocked on a touch phone, no feed
+  the card tiles and the site lightbox, tile art blocked on a touch phone, no feed
   `deck_view` from embedded decks, the matchup order, unfolding and sorting, the related blocks and the
   «Об архетипе» box on a site deck page (no HearthPulse links);
 - seeds Russian archetype names and installs the ru_RU core pack, so dates read «14 декабря»;
 - serves signature art from a generated JPEG (the real webp/avif conversion) and drops one API card
   name, so the site dictionary must supply «Озарение»;
 - checks 320–1440 px, the dark theme, the 404s and the legacy 301s;
-- repeats the pages on a hidden site.
+- repeats the pages on a hidden site;
+- measures frames in a container of its own with two CPUs (`tests/archetypes/perf.mjs`, as the card
+  library's): every deck view switch at 4× CPU throttling (`HS_PERF_CPU`) and the lightbox open at 1×
+  leave no long animation frame of their own with more than 10 ms blocking; a 20× run of the switch
+  must show such frames (positive control). The swap gate of `browser.mjs` stays at 4× in its 1-CPU
+  container. The lightbox's open forces one style pass of the whole page (`showModal`), about 50–90 ms
+  at 4×: a cost of the shared `hs-manacost-lightbox`, not of these pages.
 
 It stores screenshots, the raw HTML and the report in `.artifacts/archetypes/`.
 

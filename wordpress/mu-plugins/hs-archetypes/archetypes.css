@@ -651,7 +651,7 @@ html[data-hs-theme="dark"] #hs-archetypes {
 	font-size: 12px;
 }
 
-/* ---------- Card tiles: the shared hs-alg-tile (style hs-arena-tiles); only their placement here ---------- */
+/* ---------- Card tiles: the shared hs-card-tile style; only their placement here ---------- */
 
 /* Mulligan lists: the tile, then the winrate change outside it. */
 #hs-archetypes ul.hs-arch-mull li {

@@ -415,7 +415,9 @@ $head = HS_Category_Archive_View::head( $hub_page );
 check( str_contains( $head, 'class="hs-cat-head__btn" href="https://boosty.to/kolodahearthstone" target="_blank" rel="noopener">Подписаться &lt;b&gt;</a>' ) && str_contains( $head, 'aria-label="Фильтр материалов"' ), 'CTA and filter strip' );
 check( ! str_contains( HS_Category_Archive_View::head( $page ), 'hs-cat-head__btn' ) && str_contains( HS_Category_Archive_View::head( $page ), 'aria-label="Рубрики"' ), 'category pages keep their header' );
 $links = HS_Category_Archive_View::links( HS_Category_Archive_Hubs::HUBS['volnyj']['links'] );
-check( str_contains( $links, 'href="https://example.test/hearthstone-top-decks/?hs_mode=volnyj">' ) && 1 === substr_count( $links, 'target="_blank" rel="noopener"' ) && 2 === substr_count( $links, '<li>' ), 'shortcut cards: local link stays, external opens in a new tab' );
+check( str_contains( $links, 'href="https://example.test/hearthstone-top-decks/?hs_mode=volnyj">' ) && str_contains( $links, 'href="https://example.test/archetypes/wild/">' ) && ! str_contains( $links, 'hearthpulse' ) && 0 === substr_count( $links, 'target="_blank"' ) && 2 === substr_count( $links, '<li>' ), 'shortcut cards: both local, the Wild archetypes on the site, nothing in a new tab' );
+$external = HS_Category_Archive_View::links( array( array( 'Внешняя', 'Текст', 'https://boosty.to/kolodahearthstone' ) ) );
+check( 1 === substr_count( $external, 'target="_blank" rel="noopener"' ), 'an external shortcut card opens in a new tab' );
 check( '' === HS_Category_Archive_View::links( array() ), 'no shortcut cards' );
 
 // Hub page 1 with enough rows: lead card plus two smaller cards, then month groups.
@@ -454,7 +456,7 @@ $decks = array(
 $aside = HS_Category_Archive_View::aside( $decks, 'https://example.test/p/crests/', $now );
 check( str_contains( $aside, 'Жрец &lt;Тьмы&gt;' ) && str_contains( $aside, '<b>73,7%</b> побед · 19 игр' ) && str_contains( $aside, "6\u{a0}840 пыли" ) && str_contains( $aside, 'crests/priest.webp' ), 'deck row' );
 check( str_contains( $aside, '<span class="hs-cat-deck__meta"></span>' ) && 1 === substr_count( $aside, '<time' ), 'deck without games or date' );
-check( str_contains( $aside, "Колоды Вольного · 1\u{a0}120" ) && str_contains( $aside, 'href="https://example.test/hearthstone-top-decks/?hs_mode=volnyj"' ) && 1 === substr_count( $aside, 'target="_blank"' ), 'deck block links' );
+check( str_contains( $aside, "Колоды Вольного · 1\u{a0}120" ) && str_contains( $aside, 'href="https://example.test/hearthstone-top-decks/?hs_mode=volnyj"' ) && str_contains( $aside, 'href="https://example.test/archetypes/wild/"' ) && 0 === substr_count( $aside, 'target="_blank"' ), 'deck block links stay on the site' );
 $decks['decks'] = array();
 check( '' === HS_Category_Archive_View::aside( $decks, 'https://example.test/p/crests/', $now ) && '' === HS_Category_Archive_View::aside( array(), '', $now ), 'empty deck block is hidden' );
 foreach ( HS_Category_Archive_Hub_Decks::CLASSES as $class ) {

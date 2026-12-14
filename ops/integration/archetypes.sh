@@ -32,12 +32,15 @@ cp wordpress/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js "$site/wp
 cp wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css "$site/wp-content/plugins/wp-manacost-decks_old/assets/css/"
 chmod 0644 "$site/wp-content/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js" "$site/wp-content/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css"
 # The shared card tile style and the site lightbox.
-cp wordpress/mu-plugins/hs-arena-legendaries/tiles.css "$site/wp-content/mu-plugins/hs-arena-legendaries/"
+cp wordpress/mu-plugins/hs-card-tile.php "$site/wp-content/mu-plugins/"
+rm -rf "$site/wp-content/mu-plugins/hs-card-tile"
+cp -a wordpress/mu-plugins/hs-card-tile "$site/wp-content/mu-plugins/"
+find "$site/wp-content/mu-plugins/hs-card-tile" -type d -exec chmod 0755 {} +
 rm -rf "$site/wp-content/mu-plugins/hs-manacost-lightbox"
 cp -a wordpress/mu-plugins/hs-manacost-lightbox "$site/wp-content/mu-plugins/"
 cp wordpress/mu-plugins/hs-manacost-lightbox.php "$site/wp-content/mu-plugins/"
 find "$site/wp-content/mu-plugins/hs-manacost-lightbox" -type d -exec chmod 0755 {} +
-find "$site/wp-content/mu-plugins/hs-manacost-lightbox" "$site/wp-content/mu-plugins/hs-manacost-lightbox.php" "$site/wp-content/mu-plugins/hs-arena-legendaries/tiles.css" -type f -exec chmod 0644 {} +
+find "$site/wp-content/mu-plugins/hs-manacost-lightbox" "$site/wp-content/mu-plugins/hs-manacost-lightbox.php" "$site/wp-content/mu-plugins/hs-card-tile" "$site/wp-content/mu-plugins/hs-card-tile.php" -type f -exec chmod 0644 {} +
 # The site card tooltip: its dictionary gives Russian names, its script the card hover.
 rm -rf "$site/wp-content/plugins/hs-tooltip"
 cp -a wordpress/plugins/hs-tooltip "$site/wp-content/plugins/hs-tooltip"

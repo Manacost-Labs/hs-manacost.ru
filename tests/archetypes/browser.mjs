@@ -493,6 +493,8 @@ await page.locator('#hs-arch-decks .copy-code-btn.copy-success').first().waitFor
 check((await page.evaluate(() => navigator.clipboard.readText())).startsWith('AAE'), 'Deck code is on the clipboard');
 // The frame budget of the view switch and the lightbox is measured in a container of its own: tests/archetypes/perf.mjs.
 await page.locator('#hs-arch-decks [data-hs-arch-view="list"]').click();
+// The cards switch one per frame from the next frame on (archetypes.js); wait for the first one.
+await page.waitForFunction(() => !document.querySelector('#hs-arch-decks .hs-arch-builds .deck-card.is-staged'));
 check(await page.locator('#hs-arch-decks .deck-list-row').first().isVisible() && await page.locator('#hs-arch-decks .deck-list-row .deck-list-curve').count() >= 2 && !(await page.locator('#hs-arch-decks .deck-image--cards').first().isVisible()), 'The list view shows feed rows with a mana curve');
 check(await page.locator('#hs-arch-site .hs-arch-site-decks.hs-view-list').count() === 1 && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === 'list', 'One switch sets every deck block and the feed preference');
 await page.waitForFunction(() => !document.querySelector('#hs-archetypes .deck-card.is-staged'));
@@ -501,6 +503,7 @@ await page.reload();
 await page.waitForTimeout(500);
 check(await page.locator('#hs-arch-decks .hs-arch-builds.hs-view-list').count() === 1 && await page.locator('#hs-arch-decks [data-hs-arch-view="list"]').getAttribute('aria-pressed') === 'true', 'The remembered view is applied on load');
 await page.locator('#hs-arch-decks [data-hs-arch-view="cards"]').click();
+await page.waitForFunction(() => !document.querySelector('#hs-arch-decks .deck-card.is-staged'));
 check(await page.locator('#hs-arch-decks .deck-image--cards').first().isVisible(), 'The switch returns to cards');
 
 // Mulligan: card tiles with Russian names and the change beside them; a tile opens the site lightbox.

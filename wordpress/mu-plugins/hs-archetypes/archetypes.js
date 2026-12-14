@@ -847,7 +847,7 @@
 	var VIEW_KEY = 'hs-decks-view';
 
 	// One class per deck block and no reads; no fade of the whole block, which would make the browser repaint
-	// it as one layer. The first card switches at once, the others one per frame: until its turn a card is
+	// it as one layer. The cards switch one per frame from the next one: until its turn a card is
 	// is-staged (content-visibility: hidden), so the browser neither styles nor lays it out, and no frame of
 	// a switch lays out more than one card.
 	var staging = 0;
@@ -887,8 +887,11 @@
 			box.classList.toggle('hs-view-list', list);
 		});
 		if (staged.length) {
-			staged.shift().classList.remove('is-staged');
-			staging = staged.length ? window.requestAnimationFrame(revealNext) : 0;
+			// A frame callback asked for now runs before this frame's layout: ask again from there, so the
+			// first card waits for the next frame and the click's frame lays out only the class change.
+			staging = window.requestAnimationFrame(function () {
+				staging = window.requestAnimationFrame(revealNext);
+			});
 		}
 		markViews(list);
 		try {

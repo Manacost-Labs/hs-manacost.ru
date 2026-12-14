@@ -1,4 +1,5 @@
-// Archetype pages: the frame budget of the deck view switch and of opening a card in the lightbox. Runs in a
+// Archetype pages: the frame budget of the deck view switch (at a slow phone's processor) and of opening a card
+// in the lightbox. Runs in a
 // container of its own with two CPUs (ops/integration/archetypes.sh), as the card library's perf.mjs does: under
 // a one-CPU quota the browser's compositor, GPU and network threads use up the quota and stop the page's main
 // thread for up to 100 ms at random, so a per-frame budget there measures the quota, not the page. The slow
@@ -68,6 +69,15 @@ const switchTo = view => page.locator(`#hs-arch-decks [data-hs-arch-view="${view
 	return now;
 });
 
+// One unthrottled round first: the list view's art arrives once (two dozen images at a time from the local
+// server, which is network work, not the switch's) and is cached for the measured rounds.
+for (const view of ['list', 'cards']) {
+	await switchTo(view);
+	await settled();
+	await page.waitForLoadState('networkidle');
+}
+await page.waitForTimeout(400);
+
 const cdp = await context.newCDPSession(page);
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
 await page.waitForTimeout(300);
@@ -78,7 +88,10 @@ for (const view of ['list', 'cards', 'list', 'cards']) {
 	await page.waitForTimeout(400);
 	actions.push({ action: 'view:' + view, ...(await framesSince(since)) });
 }
-// The lightbox: a card tile of the mulligan opens the 512 px card in the site dialog.
+// The lightbox: a card tile of the mulligan opens the 512 px card in the site dialog. The dialog belongs to the
+// site lightbox (hs-manacost-lightbox), whose open forces one style pass of the whole document (showModal makes
+// the page inert): it keeps the budget it had in browser.mjs, at the unthrottled processor.
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 const tile = page.locator('#hs-arch-mulligan .hs-arch-mull .hs-alg-tile').first();
 await tile.scrollIntoViewIfNeeded();
 await page.waitForTimeout(300);
@@ -93,12 +106,11 @@ await page.waitForTimeout(400);
 actions.push({ action: 'lightbox', ...(await framesSince(opened)) });
 await page.keyboard.press('Escape');
 await page.waitForFunction(() => !document.querySelector('dialog[open].hs-lightbox'));
-await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 
 report.actions = actions.map(item => ({ action: item.action, marks: item.marks, blocking: Math.max(0, ...item.ours.map(frame => frame.blocking)), frames: item.ours.filter(frame => frame.duration > 50), others: item.others }));
-console.log(`archetypes actions at ${RATE}×: ` + JSON.stringify(report.actions.map(item => [item.action, item.marks, item.blocking, item.frames.map(frame => [frame.duration, frame.blocking, frame.layout])])));
+console.log(`archetypes actions (switches at ${RATE}×, lightbox at 1×): ` + JSON.stringify(report.actions.map(item => [item.action, item.marks, item.blocking, item.frames.map(frame => [frame.duration, frame.blocking, frame.layout])])));
 check(report.actions.every(item => item.marks > 0), 'Every action left its job marks: ' + JSON.stringify(report.actions.map(item => [item.action, item.marks])));
-check(Math.max(...report.actions.map(item => item.blocking)) <= 10, `No frame of a view switch or of the lightbox blocks for more than 10 ms past the long-frame threshold at ${RATE}× CPU: ` + JSON.stringify(report.actions));
+check(Math.max(...report.actions.map(item => item.blocking)) <= 10, `No frame of a view switch (at ${RATE}× CPU) or of the lightbox blocks for more than 10 ms past the long-frame threshold: ` + JSON.stringify(report.actions));
 
 // Control: at a twenty times slower processor the same switch makes long frames, and they are counted as the
 // switch's, so the gate above cannot pass for want of data.

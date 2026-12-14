@@ -147,29 +147,21 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 
 	// --- Cards and decks -------------------------------------------------------------------
 
-	/** Full card render, opened in the site lightbox. */
-	private const RENDER = 'https://art.hearthstonejson.com/v1/render/latest/ruRU/512x/';
-
-	/** Card tile strip art. */
-	private const TILE = 'https://art.hearthstonejson.com/v1/tiles/';
-
 	/**
-	 * A card as the site's card tile (markup of hs-arena-legendaries, style hs-arena-tiles): cost in a rarity
-	 * gem, name over the tile art, copies; a tap opens the full card in the site lightbox.
+	 * A card as the site's card tile (HS_Card_Tile): cost in a rarity gem, name over the tile art,
+	 * copies; a tap opens the full card in the site lightbox.
 	 *
 	 * @param array<string, mixed> $card  Card: id, name, cost, rarity.
 	 * @param int                  $count Copies.
 	 */
 	protected static function tile( array $card, int $count = 1 ): string {
-		$id     = (string) $card['id'];
-		$name   = '' !== (string) $card['name'] ? (string) $card['name'] : $id;
-		$rarity = strtolower( (string) $card['rarity'] );
-		return '<a class="hs-alg-tile' . ( '' === $rarity ? '' : ' hs-alg-tile--' . esc_attr( $rarity ) ) . '" href="' . esc_url( self::RENDER . rawurlencode( $id ) . '.png' ) . '" data-hs-lightbox data-card="' . esc_attr( $id ) . '" data-caption="' . esc_attr( $name ) . '">'
-			. '<span class="hs-alg-tile__cost">' . ( null === $card['cost'] ? '' : (int) $card['cost'] ) . '</span>'
-			. '<span class="hs-alg-tile__name">' . esc_html( $name ) . '</span>'
-			. ( $count > 1 ? '<span class="hs-alg-tile__count"><span class="screen-reader-text">, копий: </span>×' . $count . '</span>' : '' )
-			. '<img class="hs-alg-tile__art" src="' . esc_url( self::TILE . rawurlencode( $id ) . '.webp' ) . '" alt="" width="256" height="59" decoding="async" loading="lazy">'
-			. '</a>';
+		return HS_Card_Tile::html(
+			(string) $card['id'],
+			(string) $card['name'],
+			null === $card['cost'] ? null : (int) $card['cost'],
+			(string) $card['rarity'],
+			$count
+		);
 	}
 
 	/**
