@@ -1,0 +1,2294 @@
+[
+{
+"card_id": "EDR_856",
+"dbf": 115139,
+"slug": "115139-nightmare-lord-xavius",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Повелитель кошмаров Ксавий",
+"en": "Nightmare Lord Xavius"
+},
+"text": {
+"ru": "<b>Боевой клич:</b> вы <b>раскапываете</b> существо из своей колоды. Оно получает <b>«Темный дар»</b>.",
+"en": "<b>Battlecry:</b> <b>Discover</b> a minion from your deck. Give it a <b>Dark Gift</b>."
+},
+"flavor": {
+"ru": "В следующем обновлении Ксавий заменит Иллидана и станет новым героем-охотником на демонов.",
+"en": "Xavius will also be replacing Illidan as the Demon Hunter hero in an upcoming patch."
+},
+"card_set": "EMERALD_DREAM",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "LEGENDARY",
+"class": "NEUTRAL",
+"multi_class": [],
+"minion_type": "DEMON",
+"spell_school": null,
+"mana_cost": 4,
+"attack": 4,
+"health": 4,
+"durability": null,
+"armor": null,
+"artist": "Jerry Mascho",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/EDR_856.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "BE_013",
+"dbf": 132339,
+"slug": "132339-cthun-eye-of-the-empire",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "К'Тун, Око Империи",
+"en": "C'Thun, Eye of the Empire"
+},
+"text": {
+"ru": "<b>Древний бог.</b> Если вы активировали все 4 способности К'Туна в этом матче, эффекты способностей этого существа усиливаются в четыре раза.",
+"en": "<b>Old God.</b> If you've triggered all 4 C'Thun abilities this game, this minion's abilities are quadrupled."
+},
+"flavor": {
+"ru": "«Амитут, хранитель Амитус»/2 + (2*«Инкубация»)/2 + («Непостижимый»/3)",
+"en": "\"Amitut, Keeper of Amitus\"/2 + (2*\"Incubate\")/2 + (2*\"The Unknowable One\"/3)"
+},
+"card_set": "BE",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "LEGENDARY",
+"class": "NEUTRAL",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 10,
+"attack": 12,
+"health": 12,
+"durability": null,
+"armor": null,
+"artist": "Kevin Sidharta",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/card-history-media/c8d6d5dea8c7e7809da496d24c5c5fa7f508038026136632c1493ec9a6296438.png?v=2026-12-14%2012%3A37%3A43"
+}
+},
+{
+"card_id": "BE_014",
+"dbf": 132347,
+"slug": "132347-spawn-of-cthun",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Порождение К'Туна",
+"en": "Spawn of C'Thun"
+},
+"text": {
+"ru": "<b>Боевой клич:</b> если К'Тун был в вашей колоде в начале матча, применяет одну из его способностей по вашему выбору.",
+"en": "<b>Battlecry:</b> If C'Thun started in your deck, choose one of its abilities to trigger."
+},
+"flavor": {
+"ru": "Для К'Туна его порождения — не больше чем пешки. Но у каждой пешки есть шанс стать ферзем.",
+"en": "If it manages to reach the other side of the battlefield it becomes the Squeen of C'Thun."
+},
+"card_set": "BE",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "RARE",
+"class": "NEUTRAL",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 4,
+"attack": 2,
+"health": 2,
+"durability": null,
+"armor": null,
+"artist": "Alex Horley Orlandelli",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/BE_014.png?v=2026-12-14%2012%3A37%3A43"
+}
+},
+{
+"card_id": "TIME_701",
+"dbf": 120746,
+"slug": "120746-waveshaping",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Управление волнами",
+"en": "Waveshaping"
+},
+"text": {
+"ru": "Вы <b>раскапываете</b> карту из колоды и кладете остальные в конец колоды.",
+"en": "<b>Discover</b> a card from your deck. The others get put on the bottom."
+},
+"flavor": {
+"ru": "Море волнуется раз...",
+"en": "I wave in squares."
+},
+"card_set": "TIME_TRAVEL",
+"card_type": {
+"slug": "SPELL",
+"name_ru": "Заклинание"
+},
+"rarity": "RARE",
+"class": "DRUID",
+"multi_class": [],
+"minion_type": null,
+"spell_school": "NATURE",
+"mana_cost": 1,
+"attack": null,
+"health": null,
+"durability": null,
+"armor": null,
+"artist": "Sergey Tsvelykh",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/TIME_701.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "END_011",
+"dbf": 121150,
+"slug": "121150-acceleration-aura",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Аура ускорения",
+"en": "Acceleration Aura"
+},
+"text": {
+"ru": "В начале вашего хода вы получаете временный кристалл маны. Действует (ход,хода,ходов).",
+"en": "At the start of your turn, gain a temporary Mana Crystal. Lasts turns."
+},
+"flavor": {
+"ru": "Но в правилах ничего не было про превышение скорости!",
+"en": "Really makes you feel like you're running in the 90s."
+},
+"card_set": "TIME_TRAVEL",
+"card_type": {
+"slug": "SPELL",
+"name_ru": "Заклинание"
+},
+"rarity": "COMMON",
+"class": null,
+"multi_class": [
+2,
+5
+],
+"minion_type": null,
+"spell_school": "HOLY",
+"mana_cost": 2,
+"attack": null,
+"health": null,
+"durability": null,
+"armor": null,
+"artist": "Ramzy Kamen",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/END_011.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "TIME_702",
+"dbf": 120748,
+"slug": "120748-ebb-and-flow",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Прилив и отлив",
+"en": "Ebb and Flow"
+},
+"text": {
+"ru": "Наносит 3 ед. урона. Если вы разыграли существо, когда эта карта была в руке, вы получаете 5 ед. брони",
+"en": "Deal 3 damage. If you played a minion while holding this, gain 5 Armor."
+},
+"flavor": {
+"ru": "Плыви против течения.",
+"en": "Go with the Ebb."
+},
+"card_set": "TIME_TRAVEL",
+"card_type": {
+"slug": "SPELL",
+"name_ru": "Заклинание"
+},
+"rarity": "COMMON",
+"class": "DRUID",
+"multi_class": [],
+"minion_type": null,
+"spell_school": "NATURE",
+"mana_cost": 2,
+"attack": null,
+"health": null,
+"durability": null,
+"armor": null,
+"artist": "Vlad Botos",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/TIME_702.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "CATA_131",
+"dbf": 122967,
+"slug": "122967-felwood-treant",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Древень Оскверненного леса",
+"en": "Felwood Treant"
+},
+"text": {
+"ru": "<b>Боевой клич:</b> дает временный кристалл маны. Если вы потратили 4 ед. маны с этой картой в руке, вместо этого дает кристалл маны навсегда. <i>(Еще 4 ед.)</i>",
+"en": "<b>Battlecry:</b> Gain a temporary Mana Crystal. If you spent 4 Mana while holding this, it's permanent. <i>(4 left!)</i>"
+},
+"flavor": {
+"ru": "Мана всегда идет к мане.",
+"en": "A Mana spent is a Mana earned."
+},
+"card_set": "CATACLYSM",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "RARE",
+"class": "DRUID",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 2,
+"attack": 2,
+"health": 2,
+"durability": null,
+"armor": null,
+"artist": "Stefan Bogdasarov",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/CATA_131.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "END_007",
+"dbf": 121064,
+"slug": "121064-press-the-advantage",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Закрепление успеха",
+"en": "Press the Advantage"
+},
+"text": {
+"ru": "Наносит 1 ед. урона и дает вашему герою +1 к атаке до конца хода. Вы берете 1 карту и получаете +1 к броне.",
+"en": "Deal 1 damage. Give your hero +1 Attack this turn. Draw 1 card. Gain 1 Armor."
+},
+"flavor": {
+"ru": "Редкий случай, когда единицы действительно закрепляют успех!",
+"en": "The only time you're happy to see 1s when you have Advantage!"
+},
+"card_set": "TIME_TRAVEL",
+"card_type": {
+"slug": "SPELL",
+"name_ru": "Заклинание"
+},
+"rarity": "COMMON",
+"class": null,
+"multi_class": [
+2,
+14
+],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 2,
+"attack": null,
+"health": null,
+"durability": null,
+"armor": null,
+"artist": "Zoltan Boros",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/END_007.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "CATA_190h",
+"dbf": 125467,
+"slug": "125467-deathwing-worldbreaker",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Смертокрыл Разрушитель миров",
+"en": "Deathwing, Worldbreaker"
+},
+"text": {
+"ru": "<b>Боевой клич:</b> вы выбираете и обрушиваете 1 (катаклизм,катаклизма,катаклизмов)! <i><b>Возвестите</b> дважды, чтобы улучшить.</i>",
+"en": "<b>Battlecry:</b> Choose 1 (Cataclysm,Cataclysms) to unleash! <i><b>Herald</b> twice to upgrade.</i>"
+},
+"flavor": {
+"ru": "Уничтожив Азерот в своей временной линии, Смертокрыл намерен повторить это в нашей и всех остальных, пока не останется ничего.",
+"en": "Having destroyed Azeroth in his own timeline, Deathwing plans to do the same to our world, and the next, until nothing is left."
+},
+"card_set": "CATACLYSM",
+"card_type": {
+"slug": "HERO",
+"name_ru": "Герой"
+},
+"rarity": "LEGENDARY",
+"class": null,
+"multi_class": [
+1,
+7,
+8,
+9,
+10,
+14
+],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 10,
+"attack": null,
+"health": 30,
+"durability": null,
+"armor": 12,
+"artist": "Alex Horley Orlandelli",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/CATA_190h.png?v=2026-12-14%2012%3A37%3A44"
+}
+},
+{
+"card_id": "BE_349",
+"dbf": 130871,
+"slug": "130871-eyemaul",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Окулярный молот",
+"en": "Eyemaul"
+},
+"text": {
+"ru": "После того как ваш герой атакует, призывает двух элементалей 2/2 с <b>«Натиском»</b>.",
+"en": "After your hero attacks, summon two 2/2 Elementals with <b>Rush</b>."
+},
+"flavor": {
+"ru": "Берегите зрение своего молота.",
+"en": "The latest in a long line of revolutionary Old God technology, alongside the eyePod."
+},
+"card_set": "BE",
+"card_type": {
+"slug": "WEAPON",
+"name_ru": "Оружие"
+},
+"rarity": "COMMON",
+"class": "SHAMAN",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 4,
+"attack": 2,
+"health": 2,
+"durability": 0,
+"armor": null,
+"artist": "Studio Hive",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/card-history-media/ac1a6a8d0f7ce8a634ba757405e2cf6cdad68b0460e146494eb2b31e471961e4.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "JAIL_800",
+"dbf": 126416,
+"slug": "126416-mugzee",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Граб'Зи",
+"en": "Mug'Zee"
+},
+"text": {
+"ru": "<b>Начало матча:</b> если в вашей колоде нет других существ, вы получаете силу героя Граба. А если нет заклинаний, вы получаете силу Зи!",
+"en": "<b>Start of Game:</b> If your deck has no other minions, get Mug's Hero Power. If it has no spells, get Zee's!"
+},
+"flavor": {
+"ru": "Прежде чем Граб'Зи занял высокую должность в Галаджио, он работал на картели в Прибамбасске. В общем... там его больше не ждут.",
+"en": "Before he hit the big time at The Gallagio, Mug’Zee did a bit of work for the cartels back in Gadgetzan. Let’s just say he won’t be going back."
+},
+"card_set": "ESCAPEFROM_VIOLET_HOLD",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "LEGENDARY",
+"class": "SHAMAN",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 6,
+"attack": 6,
+"health": 7,
+"durability": null,
+"armor": null,
+"artist": "Ivan Fomin",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/JAIL_800.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "CATA_565",
+"dbf": 122953,
+"slug": "122953-skywall-sentinel",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Страж Небесной выси",
+"en": "Skywall Sentinel"
+},
+"text": {
+"ru": "<b>Провокация</b> <b>Боевой клич:</b> <b>возвещает</b>, что скоро явится Ал'акир!",
+"en": "<b>Taunt</b> <b>Battlecry:</b> <b>Herald</b> Al'Akir."
+},
+"flavor": {
+"ru": "Ал'акир мог бы возвестить о своем приходе сам, но это недостаточно пафосно.",
+"en": "I had no idea Al'Akir's first name was Herald."
+},
+"card_set": "CATACLYSM",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "RARE",
+"class": "SHAMAN",
+"multi_class": [],
+"minion_type": "ELEMENTAL",
+"spell_school": null,
+"mana_cost": 2,
+"attack": 0,
+"health": 2,
+"durability": null,
+"armor": null,
+"artist": "Stefano Spagnuolo",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/CATA_565.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "CORE_EX1_145",
+"dbf": 69623,
+"slug": "69623-preparation",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Подготовка",
+"en": "Preparation"
+},
+"text": {
+"ru": "Ваше следующее заклинание на этом ходу стоит на (2) меньше.",
+"en": "The next spell you cast this turn costs (2) less."
+},
+"flavor": {
+"ru": "«Главное – хорошая подготовка». Девиз разбойников.",
+"en": "\"Be Prepared\" - Rogue Motto"
+},
+"card_set": "CORE",
+"card_type": {
+"slug": "SPELL",
+"name_ru": "Заклинание"
+},
+"rarity": "EPIC",
+"class": "ROGUE",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 0,
+"attack": null,
+"health": null,
+"durability": null,
+"armor": null,
+"artist": "Clint Langley",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/CORE_EX1_145.png?v=2026-12-14%2012%3A37%3A44"
+}
+},
+{
+"card_id": "TLC_515",
+"dbf": 117697,
+"slug": "117697-cultist-map",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Карта сектантов",
+"en": "Cultist Map"
+},
+"text": {
+"ru": "Вы <b>раскапываете</b> карту из колоды. Если вы разыгрываете ее на этом ходу, вы берете еще одну из предложенных карт.",
+"en": "<b>Discover</b> a card from your deck. If you play it this turn, also pick one of the others."
+},
+"flavor": {
+"ru": "Интересно, это Панцири Тени такие крутые следопыты, или просто культ Проклятых постоянно теряет всюду свои тайные карты?",
+"en": "Are the Shrouded Shells actually great trackers, or are the Cult of the Damned just REALLY bad about leaving secret maps lying around?"
+},
+"card_set": "THE_LOST_CITY",
+"card_type": {
+"slug": "SPELL",
+"name_ru": "Заклинание"
+},
+"rarity": "RARE",
+"class": "ROGUE",
+"multi_class": [],
+"minion_type": null,
+"spell_school": "SHADOW",
+"mana_cost": 2,
+"attack": null,
+"health": null,
+"durability": null,
+"armor": null,
+"artist": "Daniil Kudriavtsev",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/card-history-media/836deb1b5d2fe13368cfe942fee184cf4a7e3f95ac941b14831ca279c66b96aa.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "CORE_RLK_567",
+"dbf": 126088,
+"slug": "126088-shadow-of-demise",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Гибельная тень",
+"en": "Shadow of Demise"
+},
+"text": {
+"ru": "Когда вы разыгрываете заклинание, превращается в его копию.",
+"en": "Each time you cast a spell, transform this into a copy of it."
+},
+"flavor": {
+"ru": "Когда вы разыгрываете заклинание, здесь появляется копия его описания.",
+"en": "Each time you cast a spell, transform this into a copy of its flavor text."
+},
+"card_set": "CORE",
+"card_type": {
+"slug": "SPELL",
+"name_ru": "Заклинание"
+},
+"rarity": "LEGENDARY",
+"class": "ROGUE",
+"multi_class": [],
+"minion_type": null,
+"spell_school": "SHADOW",
+"mana_cost": 0,
+"attack": null,
+"health": null,
+"durability": null,
+"armor": null,
+"artist": "Anton Zemskov",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/CORE_RLK_567.png?v=2026-12-14%2012%3A37%3A44"
+}
+},
+{
+"card_id": "BE_221",
+"dbf": 130401,
+"slug": "130401-elder-word-foresight",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Древнее слово: предвидение",
+"en": "Elder Word: Foresight"
+},
+"text": {
+"ru": "Вы берете карту. Ее стоимость уменьшается на (2). <i>(Следующее заклинание Тьмы, которое вы разыграете, повторит этот эффект!)</i>",
+"en": "Draw a card and reduce its Cost by (2). <i>(The next Shadow spell you play repeats this!)</i>"
+},
+"flavor": {
+"ru": "Первые известные слова в истории: «Привет, дитя».",
+"en": "The very first words in recorded history. \"Hello Sweetie\""
+},
+"card_set": "BE",
+"card_type": {
+"slug": "SPELL",
+"name_ru": "Заклинание"
+},
+"rarity": "RARE",
+"class": "PRIEST",
+"multi_class": [],
+"minion_type": null,
+"spell_school": "SHADOW",
+"mana_cost": 3,
+"attack": null,
+"health": null,
+"durability": null,
+"armor": null,
+"artist": "Alex Stone",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/BE_221.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "JAIL_912",
+"dbf": 124079,
+"slug": "124079-soothsayer",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Гадалка",
+"en": "Soothsayer"
+},
+"text": {
+"ru": "<b>Подготовка</b>. <b>Провокация.</b> <b>Предсмертный хрип:</b> восстанавливает 6 ед. здоровья вашему герою. Призывает случайное существо за (6).",
+"en": "<b>Prepare</b>, <b>Taunt</b> <b>Deathrattle:</b> Restore 6 Health to your hero. Summon a random 6-Cost minion."
+},
+"flavor": {
+"ru": "«Сейчас как угадаю что-нибудь!»",
+"en": "\"Sooth. Sooth. ...Sooth. Am I doing it right?\""
+},
+"card_set": "ESCAPEFROM_VIOLET_HOLD",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "RARE",
+"class": "PRIEST",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 7,
+"attack": 6,
+"health": 6,
+"durability": null,
+"armor": null,
+"artist": "Stefano Spagnuolo",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/JAIL_912.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "CAP_405",
+"dbf": 127067,
+"slug": "127067-godfather-kazakus",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Крестный отец Казакус",
+"en": "Godfather Kazakus"
+},
+"text": {
+"ru": "<b>Боевой клич:</b> вы планируете бутафорский процесс и выбираете его длительность!",
+"en": "<b>Battlecry:</b> Plot a custom sham trial! Then choose the trial's length."
+},
+"flavor": {
+"ru": "Банды Прибамбасска не просто так никогда не работали вместе. Ограбление планировал Казакус... а всю вину, как и ожидалось, свалили на Черную Лапу.",
+"en": "There was a good reason the gangs of Gadgetzan never worked together. It was Kazakus who planned the heist… but it was always going to be Blackpaw who took the fall."
+},
+"card_set": "ESCAPEFROM_VIOLET_HOLD",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "LEGENDARY",
+"class": "WARLOCK",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 3,
+"attack": 3,
+"health": 3,
+"durability": null,
+"armor": null,
+"artist": "Mooncolony",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/CAP_405.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "BE_726",
+"dbf": 130281,
+"slug": "130281-ritual-of-cthun",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Ритуал К'Туна",
+"en": "Ritual of C'Thun"
+},
+"text": {
+"ru": "Через (ход,хода,ходов) вы выбираете и применяете способность К'Туна.",
+"en": "In turns, choose a C'Thun ability to trigger."
+},
+"flavor": {
+"ru": "Обыкновенный день в жизни последователя К'Туна.",
+"en": "This is a day in the life of a follower of C'Thun."
+},
+"card_set": "BE",
+"card_type": {
+"slug": "SPELL",
+"name_ru": "Заклинание"
+},
+"rarity": "RARE",
+"class": "WARLOCK",
+"multi_class": [],
+"minion_type": null,
+"spell_school": "SHADOW",
+"mana_cost": 1,
+"attack": null,
+"health": null,
+"durability": null,
+"armor": null,
+"artist": "Mauricio Herrera",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/BE_726.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "CATA_308",
+"dbf": 123570,
+"slug": "123570-medivhs-triumph",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Триумф Медива",
+"en": "Medivh's Triumph"
+},
+"text": {
+"ru": "Наносит 4 ед. урона всем существам. Cтоит (1), если вы контролируете <b>легендарную</b> карту.",
+"en": "Deal 4 damage to all minions. Costs (1) if you control a <b>Legendary</b> card."
+},
+"flavor": {
+"ru": "Этот Медив долго противился искушению Саргераса, познав истинную тьму... и через это как никто иной научившись понимать Свет.",
+"en": "His long struggle against Sargeras' temptations taught this Medivh an understanding of true darkness – but along with that came an unprecedented mastery of the Light."
+},
+"card_set": "CATACLYSM",
+"card_type": {
+"slug": "SPELL",
+"name_ru": "Заклинание"
+},
+"rarity": "EPIC",
+"class": "PRIEST",
+"multi_class": [],
+"minion_type": null,
+"spell_school": "HOLY",
+"mana_cost": 5,
+"attack": null,
+"health": null,
+"durability": null,
+"armor": null,
+"artist": "Vika Yarova",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/CATA_308.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "JAIL_514",
+"dbf": 126477,
+"slug": "126477-the-unseen-atlas",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Незримый атлас",
+"en": "The Unseen Atlas"
+},
+"text": {
+"ru": "Вы берете 3 карты. Стоит на (1) меньше за каждую карту в вашей руке.",
+"en": "Draw 3 cards. Costs (1) less for each card in your hand."
+},
+"flavor": {
+"ru": "Почему незримый? Вот же он.",
+"en": "Are you sure? I can see it right there."
+},
+"card_set": "ESCAPEFROM_VIOLET_HOLD",
+"card_type": {
+"slug": "SPELL",
+"name_ru": "Заклинание"
+},
+"rarity": "COMMON",
+"class": "WARLOCK",
+"multi_class": [],
+"minion_type": null,
+"spell_school": "SHADOW",
+"mana_cost": 10,
+"attack": null,
+"health": null,
+"durability": null,
+"armor": null,
+"artist": "BOSi Studio",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/JAIL_514.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "TLC_436",
+"dbf": 117434,
+"slug": "117434-reanimated-pterrordax",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Воскрешенный терродактиль",
+"en": "Reanimated Pterrordax"
+},
+"text": {
+"ru": "<b>Натиск<b> </b>Похищение жизни</b> Расходует <b>трупы</b>, а не ману.",
+"en": "<b><b>Rush</b>, Lifesteal</b> Costs <b>Corpses</b> instead of Mana."
+},
+"flavor": {
+"ru": "Никто не знает, как он летает с дырявыми крыльями.",
+"en": "Ptruly pterrifying."
+},
+"card_set": "THE_LOST_CITY",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "EPIC",
+"class": "DEATHKNIGHT",
+"multi_class": [],
+"minion_type": "UNDEAD",
+"spell_school": null,
+"mana_cost": 5,
+"attack": 4,
+"health": 3,
+"durability": null,
+"armor": null,
+"artist": "Slawomir Maniak",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/TLC_436.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "JAIL_384",
+"dbf": 126002,
+"slug": "126002-chainbreaker-hogger",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Сорвавшийся с цепи Дробитель",
+"en": "Chainbreaker Hogger"
+},
+"text": {
+"ru": "<b>Провокация</b>. <b>Начало матча:</b> копирует все прочие <b>легендарные</b> карты в вашей колоде.",
+"en": "<b>Taunt</b> <b>Start of Game:</b> Duplicate all other <b>Legendary</b> cards in your deck."
+},
+"flavor": {
+"ru": "Заключенный номер 031306. Причина ареста: съел слишком много нубов.",
+"en": "Inmate Intake 031306. Reason for arrest: Ate too many noobs."
+},
+"card_set": "ESCAPEFROM_VIOLET_HOLD",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "LEGENDARY",
+"class": "WARRIOR",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 8,
+"attack": 10,
+"health": 10,
+"durability": null,
+"armor": null,
+"artist": "Juan Calle",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/JAIL_384.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "CATA_585",
+"dbf": 123164,
+"slug": "123164-torch",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Факел",
+"en": "Torch"
+},
+"text": {
+"ru": "Наносит ед. урона раненому существу. Возвращается в руку с силой заклинания, равной избыточному урону.",
+"en": "Deal damage to a damaged minion. Return this to hand with any excess damage."
+},
+"flavor": {
+"ru": "Не забудьте надеть железные рукавицы.",
+"en": "Make sure you always wear your iron gauntlets before handling your cooked veggies."
+},
+"card_set": "CATACLYSM",
+"card_type": {
+"slug": "SPELL",
+"name_ru": "Заклинание"
+},
+"rarity": "RARE",
+"class": "WARRIOR",
+"multi_class": [],
+"minion_type": null,
+"spell_school": "FIRE",
+"mana_cost": 1,
+"attack": null,
+"health": null,
+"durability": null,
+"armor": null,
+"artist": "Jason Kang",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/CATA_585.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "BE_298",
+"dbf": 130555,
+"slug": "130555-scion-of-insight",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Отросток Прозрения",
+"en": "Scion of Insight"
+},
+"text": {
+"ru": "<b>Боевой клич:</b> вы <b>раскапываете</b> карту крови, льда или нечестивости. Она получает <b>«Похищение жизни»</b>, <b>«Перерождение»</b> или <b>«Натиск»</b> в зависимости от выбора.",
+"en": "<b>Battlecry:</b> <b>Discover</b> a Blood, Frost or Unholy card. Gain <b>Lifesteal</b>, <b>Reborn</b> or <b>Rush</b> based on your choice."
+},
+"flavor": {
+"ru": "Очевидно, он еще недостаточно прозрел, чтобы понять, как распутаться.",
+"en": "Apparently lacks the insight to untangle itself."
+},
+"card_set": "BE",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "RARE",
+"class": "DEATHKNIGHT",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 2,
+"attack": 2,
+"health": 2,
+"durability": null,
+"armor": null,
+"artist": "Felideus Bubastis",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/BE_298.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "BE_EVENT_100",
+"dbf": 132669,
+"slug": "132669-arrival-of-the-old-gods",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Прибытие Древних богов",
+"en": "Arrival of the Old Gods"
+},
+"text": {
+"ru": "Вы берете 2 существ. Восстанавливает 5 кристаллов маны. До конца хода вы можете разыгрывать только существ.",
+"en": "Draw 2 minions. Refresh 5 Mana Crystals. You can only play minions for the rest of the turn."
+},
+"flavor": {
+"ru": "Все началось, когда творенье Бездны осерчало… И в недра зараженное свое воткнуло жало. Теперь ее миры ей неподвластны стали. Но она не простое дитя, она Азерот!",
+"en": "It started when a Void creation did what it did. And stuck itself upon her planet with evil that it hid. Now her worlds under their powers, she's no ordinary kid. She's Azeroth."
+},
+"card_set": "EVENT",
+"card_type": {
+"slug": "SPELL",
+"name_ru": "Заклинание"
+},
+"rarity": "EPIC",
+"class": "DEATHKNIGHT",
+"multi_class": [],
+"minion_type": null,
+"spell_school": "SHADOW",
+"mana_cost": 5,
+"attack": null,
+"health": null,
+"durability": null,
+"armor": null,
+"artist": "Luke Mancini",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/BE_EVENT_100.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "BE_055",
+"dbf": 129245,
+"slug": "129245-archaedas",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Аркедас",
+"en": "Archaedas"
+},
+"text": {
+"ru": "<b>Боевой клич:</b> вы <b>раскапываете</b> заклинание. Превращает его в оружие 3/3 за ту же стоимость, которое применяет его с каждой атакой.",
+"en": "<b>Battlecry:</b> <b>Discover</b> a spell. Transform it into a 3/3 weapon of the same Cost that casts it each attack."
+},
+"flavor": {
+"ru": "Аркедас стал первым мастером наложения чар и кузнечного дела на Азероте благодаря тому, что титаны положили кучу материалов в гильдейский банк, а потом взяли перерыв на несколько дополнений.",
+"en": "Archaedas is Azeroth's first Enchanter-Blacksmith, thanks to the Titans farming materials for the Guild Bank, then going on vacation for a few expansions."
+},
+"card_set": "BE",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "LEGENDARY",
+"class": "WARRIOR",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 4,
+"attack": 4,
+"health": 3,
+"durability": null,
+"armor": null,
+"artist": "  Grafit",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/BE_055.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "TLC_902",
+"dbf": 117686,
+"slug": "117686-infestation",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Они повсюду",
+"en": "Infestation"
+},
+"text": {
+"ru": "Вы получаете двух острожалов Гориши за (1). Каждый из них наносит 2 ед. урона и призывает личинку 2/1 с <b>«Натиском»</b>.",
+"en": "Get two 1-Cost Gorishi Stingers. Each one deals 2 damage and summons a 2/1 Grub with <b>Rush</b>."
+},
+"flavor": {
+"ru": "Повсюду! ПОВСЮДУ!",
+"en": "NOT THE WASPS!"
+},
+"card_set": "THE_LOST_CITY",
+"card_type": {
+"slug": "SPELL",
+"name_ru": "Заклинание"
+},
+"rarity": "RARE",
+"class": "DEMONHUNTER",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 2,
+"attack": null,
+"health": null,
+"durability": null,
+"armor": null,
+"artist": "Tanamaes Leejierasaes",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/TLC_902.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "EDR_840",
+"dbf": 114654,
+"slug": "114654-grim-harvest",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Мрачный урожай",
+"en": "Grim Harvest"
+},
+"text": {
+"ru": "Вы берете карту. Призывает случайное семя Ужаса в <b>спячке</b>.",
+"en": "Draw a card. Summon a random <b>Dormant</b> Dreadseed."
+},
+"flavor": {
+"ru": "«Ха-ха-ха... Урожай в этом году был довольно <i>жутким</i>... Всё как я люблю! Потому что я ЗЛО!!!»",
+"en": "\"Muahaha… This year's harvest was quite <i>grim</i>… just how I like it! Because I'm EVIL!\""
+},
+"card_set": "EMERALD_DREAM",
+"card_type": {
+"slug": "SPELL",
+"name_ru": "Заклинание"
+},
+"rarity": "COMMON",
+"class": "DEMONHUNTER",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 2,
+"attack": null,
+"health": null,
+"durability": null,
+"armor": null,
+"artist": "Jason Kang",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/EDR_840.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "CORE_YOP_001",
+"dbf": 97377,
+"slug": "97377-illidari-studies",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Иллидариведение",
+"en": "Illidari Studies"
+},
+"text": {
+"ru": "Вы <b>раскапываете</b> карту со свойством <b>«Изгой»</b>. Ваша следующая карта со свойством <b>«Изгой»</b> стоит на (1) меньше.",
+"en": "<b>Discover</b> an <b>Outcast</b> card. Your next one costs (1) less."
+},
+"flavor": {
+"ru": "«Не читайте за рулем».",
+"en": "\"Don't read texts and drive.\""
+},
+"card_set": "CORE",
+"card_type": {
+"slug": "SPELL",
+"name_ru": "Заклинание"
+},
+"rarity": "COMMON",
+"class": "DEMONHUNTER",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 1,
+"attack": null,
+"health": null,
+"durability": null,
+"armor": null,
+"artist": "MAR Studio",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/CORE_YOP_001.png?v=2026-12-14%2012%3A35%3A50"
+}
+},
+{
+"card_id": "CATA_553",
+"dbf": 122871,
+"slug": "122871-ebyssian",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Абиссиан",
+"en": "Ebyssian"
+},
+"text": {
+"ru": "<b>Боевой клич:</b> ваши драконы получают <b>«Натиск»</b> до конца матча. <i>(Если вы разыгрываете дракона, пока Абиссиан у вас в руке, он становится драконом 12/12!)</i>",
+"en": "<b>Battlecry:</b> Your Dragons have <b>Rush</b> this game. <i>(While in hand, play a Dragon to become a 12/12 Dragon!)</i>"
+},
+"flavor": {
+"ru": "Как меня зовут?.. О, ну... Абис... э-э... Смоляной Рог. Да, Смоляной Рог.",
+"en": "What's my name? Oh, uh, it's... Eb...onhorn. Yeah. Ebonhorn."
+},
+"card_set": "CATACLYSM",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "LEGENDARY",
+"class": "HUNTER",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 7,
+"attack": 6,
+"health": 6,
+"durability": null,
+"armor": null,
+"artist": "Timur Shevtsov",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/CATA_553.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "CS2_201",
+"dbf": 1687,
+"slug": "1687-core-hound",
+"collectible": true,
+"formats": [
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Гончая Недр",
+"en": "Core Hound"
+},
+"text": {
+"ru": null,
+"en": null
+},
+"flavor": {
+"ru": "Гончую Недр нельзя приручить – только выдрессировать так, чтобы она сожрала ваших противников прежде, чем примется за вас.",
+"en": "You don’t tame a Core Hound. You just train it to eat someone else before it eats you."
+},
+"card_set": "LEGACY",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "FREE",
+"class": "NEUTRAL",
+"multi_class": [],
+"minion_type": "BEAST",
+"spell_school": null,
+"mana_cost": 7,
+"attack": 9,
+"health": 5,
+"durability": null,
+"armor": null,
+"artist": "E. M. Gist",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/CS2_201.png?v=2026-12-14%2012%3A35%3A49"
+}
+},
+{
+"card_id": "ETC_080",
+"dbf": 90749,
+"slug": "90749-etc-band-manager",
+"collectible": true,
+"formats": [
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Музыкальный менеджер E.T.C.",
+"en": "E.T.C., Band Manager"
+},
+"text": {
+"ru": "Составляя колоду, соберите группу из трех карт. <b>Боевой клич: вы раскапываете</b> одну из них!",
+"en": "While building your deck, assemble a band of 3 cards. <b>Battlecry: Discover</b> one!"
+},
+"flavor": {
+"ru": "«Следующая группа снесет вам крышу техничной перкуссией, клавишным великолепием поросшего грибами Лотхиба и сногсшибательным вокалом разрушителя чар!»",
+"en": "\"This next band features the one and only M.C. Tech on the drums, the fungal king of the keyboard Loatheb, and the showstopping vocal chops of Spellbreaker!\""
+},
+"card_set": "BATTLE_OF_THE_BANDS",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "LEGENDARY",
+"class": "NEUTRAL",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 4,
+"attack": 4,
+"health": 4,
+"durability": null,
+"armor": null,
+"artist": "Edgar Hidalgo",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/ETC_080.png?v=2026-12-14%2012%3A35%3A50"
+}
+},
+{
+"card_id": "TSC_908",
+"dbf": 71781,
+"slug": "71781-sir-finley-sea-guide",
+"collectible": true,
+"formats": [
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Лоцман сэр Финли",
+"en": "Sir Finley, Sea Guide"
+},
+"text": {
+"ru": "<b>Боевой клич:</b> заменяет карты в вашей руке картами из конца вашей колоды.",
+"en": "<b>Battlecry:</b> Swap your hand with the bottom of your deck."
+},
+"flavor": {
+"ru": "«Все путем, народ, у меня есть карта. Отсюда прямо вниз!».",
+"en": "\"No need to worry, ol' chums, I have the map right here. It says to continue going straight down!\""
+},
+"card_set": "THE_SUNKEN_CITY",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "LEGENDARY",
+"class": "NEUTRAL",
+"multi_class": [],
+"minion_type": "MURLOC",
+"spell_school": null,
+"mana_cost": 1,
+"attack": 1,
+"health": 3,
+"durability": null,
+"armor": null,
+"artist": "Anzka Nguyen",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/TSC_908.png?v=2026-12-14%2012%3A35%3A50"
+}
+},
+{
+"card_id": "REV_018",
+"dbf": 79767,
+"slug": "79767-prince-renathal",
+"collectible": true,
+"formats": [
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Принц Ренатал",
+"en": "Prince Renathal"
+},
+"text": {
+"ru": "Число карт в вашей колоде и начальный запас здоровья равны 40.",
+"en": "Your deck size and starting Health are 40."
+},
+"flavor": {
+"ru": "Многие подростки проходят через бунтарский период, но принц Ренатал — вопиющий случай.",
+"en": "A lot of kids go through a rebellious phase, but Prince Renathal's was a bit extreme."
+},
+"card_set": "REVENDRETH",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "LEGENDARY",
+"class": "NEUTRAL",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 3,
+"attack": 3,
+"health": 4,
+"durability": null,
+"armor": null,
+"artist": "James Ryman",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/REV_018.png?v=2026-12-14%2012%3A35%3A50"
+}
+},
+{
+"card_id": "WW_0700",
+"dbf": 103471,
+"slug": "103471-reno-lone-ranger",
+"collectible": true,
+"formats": [
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Одинокий рейнджер Рено",
+"en": "Reno, Lone Ranger"
+},
+"text": {
+"ru": "<b>Боевой клич:</b> если в начале матча в вашей колоде не было одинаковых карт, убирает существ противника из игры.",
+"en": "<b>Battlecry:</b> If your deck started with no duplicates, remove all enemy minions from the game."
+},
+"flavor": {
+"ru": "Вольная жизнь пришлась по душе Рено с его сомнительным прошлым и смутным будущим.",
+"en": "With an uncertain past and a questionable future, Reno was lucky to find his home on the range."
+},
+"card_set": "WILD_WEST",
+"card_type": {
+"slug": "HERO",
+"name_ru": "Герой"
+},
+"rarity": "LEGENDARY",
+"class": "NEUTRAL",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 8,
+"attack": null,
+"health": 30,
+"durability": null,
+"armor": 5,
+"artist": "Mooncolony",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/WW_0700.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "ULD_003",
+"dbf": 53756,
+"slug": "53756-zephrys-the-great",
+"collectible": true,
+"formats": [
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Зефрис Великий",
+"en": "Zephrys the Great"
+},
+"text": {
+"ru": "<b>Боевой клич:</b> если в вашей колоде нет одинаковых карт, пожелайте себе идеальную карту.",
+"en": "<b>Battlecry:</b> If your deck has no duplicates, wish for the perfect card."
+},
+"flavor": {
+"ru": "Не сомневайтесь, она идеальная. Скорее всего, вы просто не знаете, как ее использовать.",
+"en": "\"Of course it's perfect, you're just not seeing how to use it.\""
+},
+"card_set": "ULDUM",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "LEGENDARY",
+"class": "NEUTRAL",
+"multi_class": [],
+"minion_type": "ELEMENTAL",
+"spell_school": null,
+"mana_cost": 2,
+"attack": 3,
+"health": 2,
+"durability": null,
+"armor": null,
+"artist": "Max Grecke",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/ULD_003.png?v=2026-12-14%2012%3A35%3A49"
+}
+},
+{
+"card_id": "LOE_011",
+"dbf": 2883,
+"slug": "2883-reno-jackson",
+"collectible": true,
+"formats": [
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Рено Джексон",
+"en": "Reno Jackson"
+},
+"text": {
+"ru": "<b>Боевой клич:</b> если в вашей колоде нет одинаковых карт, полностью восстанавливает здоровье вашему герою.",
+"en": "<b>Battlecry:</b> If your deck has no duplicates, fully heal your hero."
+},
+"flavor": {
+"ru": "Рено – четырехкратный победитель конкурса «Самый модный исследователь».",
+"en": "Reno is a four-time winner of the 'Best Accessorized Explorer' award."
+},
+"card_set": "LOE",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "LEGENDARY",
+"class": "NEUTRAL",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 6,
+"attack": 4,
+"health": 6,
+"durability": null,
+"armor": null,
+"artist": "Tyson Murphy",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/LOE_011.png?v=2026-12-14%2012%3A35%3A49"
+}
+},
+{
+"card_id": "TOY_330",
+"dbf": 102983,
+"slug": "102983-zilliax-deluxe-000",
+"collectible": true,
+"formats": [
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Зиллиакс Делюкс 3000",
+"en": "Zilliax Deluxe 3000"
+},
+"text": {
+"ru": "Составляя колоду, настройте «Зиллиакса Делюкс 3000» по своему усмотрению!",
+"en": "While building your deck, customize your very own Zilliax Deluxe 3000!"
+},
+"flavor": {
+"ru": "После 2998 неудачных прототипов мы наконец выяснили, как сделать идеальную карту... переложить эту работу на вас!",
+"en": "It only took us 2998 prototypes to figure out how to make the perfect card... by having YOU do it!"
+},
+"card_set": "WHIZBANGS_WORKSHOP",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "LEGENDARY",
+"class": "NEUTRAL",
+"multi_class": [],
+"minion_type": "MECHANICAL",
+"spell_school": null,
+"mana_cost": 0,
+"attack": 0,
+"health": 0,
+"durability": null,
+"armor": null,
+"artist": "Mooncolony",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/TOY_330.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "SCH_259",
+"dbf": 59151,
+"slug": "59151-sphere-of-sapience",
+"collectible": true,
+"formats": [
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Сфера всезнания",
+"en": "Sphere of Sapience"
+},
+"text": {
+"ru": "В начале вашего хода вы просматриваете верхнюю карту в колоде. Ее можно положить в конец колоды; тогда оружие потеряет 1 ед. прочности.",
+"en": "At the start of your turn, look at your top card. You can put it on the bottom and lose 1 Durability."
+},
+"flavor": {
+"ru": "Будете много гадать — шар треснет!",
+"en": "This is what it sounds like when spheres scry."
+},
+"card_set": "SCHOLOMANCE",
+"card_type": {
+"slug": "WEAPON",
+"name_ru": "Оружие"
+},
+"rarity": "LEGENDARY",
+"class": "NEUTRAL",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 1,
+"attack": 0,
+"health": 4,
+"durability": 0,
+"armor": null,
+"artist": "Jakub Kasper",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/SCH_259.png?v=2026-12-14%2012%3A35%3A50"
+}
+},
+{
+"card_id": "REV_238",
+"dbf": 76984,
+"slug": "76984-theotar-the-mad-duke",
+"collectible": true,
+"formats": [
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Безумный герцог Теотар",
+"en": "Theotar, the Mad Duke"
+},
+"text": {
+"ru": "<b>Боевой клич:</b> вы <b>раскапываете</b> карту из руки каждого игрока и меняете их местами.",
+"en": "<b>Battlecry:</b> <b>Discover</b> a card in each player's hand and swap them."
+},
+"flavor": {
+"ru": "«Боюсь, ты не в своем уме. Решительно не в себе. Но я открою тебе один секрет: это признак прекрасной души».",
+"en": "\"I'm afraid you've gone mad! You're entirely bonkers. But I'll tell you a secret. All the best souls are.\""
+},
+"card_set": "REVENDRETH",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "LEGENDARY",
+"class": "NEUTRAL",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 6,
+"attack": 4,
+"health": 4,
+"durability": null,
+"armor": null,
+"artist": "Arthur Bozonnet",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/REV_238.png?v=2026-12-14%2012%3A35%3A50"
+}
+},
+{
+"card_id": "BG31_BOB",
+"dbf": 117723,
+"slug": "117723-bob-the-bartender",
+"collectible": true,
+"formats": [
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Бармен Боб",
+"en": "Bob the Bartender"
+},
+"text": {
+"ru": "<b>Боевой клич:</b> вы выбираете действие «Полей сражений»!",
+"en": "<b>Battlecry:</b> Choose an action from the Battlegrounds!"
+},
+"flavor": {
+"ru": "Хороший бармен умеет разговорить собеседника.",
+"en": "A good bartender always knows how to stir up the conversation."
+},
+"card_set": "LEGACY",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "LEGENDARY",
+"class": "NEUTRAL",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 6,
+"attack": 4,
+"health": 5,
+"durability": null,
+"armor": null,
+"artist": "Alex Horley Orlandelli",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/BG31_BOB.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "GDB_142",
+"dbf": 111914,
+"slug": "111914-the-ceaseless-expanse",
+"collectible": true,
+"formats": [
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Бескрайний простор",
+"en": "The Ceaseless Expanse"
+},
+"text": {
+"ru": "Стоит на (1) меньше за каждую взятую, разыгранную или уничтоженную карту. <b>Боевой клич:</b> уничтожает всех других существ.",
+"en": "Costs (1) less for each time a card was drawn, played, or destroyed. <b>Battlecry:</b> Destroy all other minions."
+},
+"flavor": {
+"ru": "Если разыграете за полную стоимость, знаете, что будет? Вы победите. Возьмите на полке пирожок.",
+"en": "If you play this for its full Mana cost, you know what? You win. Good day sir!"
+},
+"card_set": "SPACE",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "LEGENDARY",
+"class": "NEUTRAL",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 100,
+"attack": 10,
+"health": 10,
+"durability": null,
+"armor": null,
+"artist": "James Ryman",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/GDB_142.png?v=2026-12-14%2012%3A35%3A51"
+}
+},
+{
+"card_id": "TSC_654",
+"dbf": 73774,
+"slug": "73774-aquatic-form",
+"collectible": true,
+"formats": [
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Водный облик",
+"en": "Aquatic Form"
+},
+"text": {
+"ru": "<b>Улов</b>. Если вам хватает маны, чтобы разыграть карту на этом ходу, вы берете ее.",
+"en": "<b>Dredge</b>. If you have the Mana to play the card this turn, draw it."
+},
+"flavor": {
+"ru": "А вы сколько времени сможете не дышать под водой?",
+"en": "How long can YOU hold your breath underwater?"
+},
+"card_set": "THE_SUNKEN_CITY",
+"card_type": {
+"slug": "SPELL",
+"name_ru": "Заклинание"
+},
+"rarity": "RARE",
+"class": "DRUID",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 0,
+"attack": null,
+"health": null,
+"durability": null,
+"armor": null,
+"artist": "BOSi Studio",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/TSC_654.png?v=2026-12-14%2012%3A35%3A50"
+}
+},
+{
+"card_id": "TSC_032",
+"dbf": 72007,
+"slug": "72007-blademaster-okani",
+"collectible": true,
+"formats": [
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Мастер клинка Окани",
+"en": "Blademaster Okani"
+},
+"text": {
+"ru": "<b>Боевой клич:</b> вы <b>тайно</b> выбираете эффект и <b>отменяете</b> следующее существо или заклинание, разыгранное оппонентом, пока это существо в игре.",
+"en": "<b>Battlecry:</b> <b>Secretly</b> choose to <b>Counter</b> the next minion or spell your opponent plays while this is alive."
+},
+"flavor": {
+"ru": "Очередной фехтовальщик, отменяющий карты оппонента...",
+"en": "Yet ANOTHER sword fighter that spams counters."
+},
+"card_set": "THE_SUNKEN_CITY",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "LEGENDARY",
+"class": "NEUTRAL",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 4,
+"attack": 2,
+"health": 6,
+"durability": null,
+"armor": null,
+"artist": "Hideaki Takamura",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/TSC_032.png?v=2026-12-14%2012%3A35%3A50"
+}
+},
+{
+"card_id": "CFM_630",
+"dbf": 40437,
+"slug": "40437-counterfeit-coin",
+"collectible": true,
+"formats": [
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Фальшивая монетка",
+"en": "Counterfeit Coin"
+},
+"text": {
+"ru": "Вы получаете 1 дополнительный кристалл маны до конца хода.",
+"en": "Gain 1 Mana Crystal this turn only."
+},
+"flavor": {
+"ru": "Что-то странное есть в этой монетке. Понять бы еще, что...",
+"en": "There is something funny about this coin… can't quite put my finger on it…"
+},
+"card_set": "GANGS",
+"card_type": {
+"slug": "SPELL",
+"name_ru": "Заклинание"
+},
+"rarity": "RARE",
+"class": "ROGUE",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 0,
+"attack": null,
+"health": null,
+"durability": null,
+"armor": null,
+"artist": "Joe Wilson",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/CFM_630.png?v=2026-12-14%2012%3A35%3A49"
+}
+},
+{
+"card_id": "CFM_754",
+"dbf": 40568,
+"slug": "40568-grimy-gadgeteer",
+"collectible": true,
+"formats": [
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "«Бугай»-технарь",
+"en": "Grimy Gadgeteer"
+},
+"text": {
+"ru": "В конце вашего хода случайное существо у вас в руке получает +2/+2.",
+"en": "At the end of your turn, give a random minion in your hand +2/+2."
+},
+"flavor": {
+"ru": "«Привет, наемник. Рассказывай, каким ветром тебя сюда занесло».",
+"en": "\"You look like a Gadgetgun 3000-Mark IV man, am I right?\""
+},
+"card_set": "GANGS",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "COMMON",
+"class": "WARRIOR",
+"multi_class": [],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 3,
+"attack": 4,
+"health": 3,
+"durability": null,
+"armor": null,
+"artist": "Wayne Reynolds",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/CFM_754.png?v=2026-12-14%2012%3A35%3A49"
+}
+},
+{
+"card_id": "CATA_722",
+"dbf": 122639,
+"slug": "122639-envoy-of-the-end",
+"collectible": true,
+"formats": [
+{
+"slug": "standard",
+"name_ru": "Стандартный",
+"name_en": "Standard"
+},
+{
+"slug": "wild",
+"name_ru": "Вольный",
+"name_en": "Wild"
+}
+],
+"name": {
+"ru": "Глашатай конца времен",
+"en": "Envoy of the End"
+},
+"text": {
+"ru": "<b>Провокация</b> <b>Боевой клич:</b> <b>возвещает</b>, что скоро явится ваш гигант!",
+"en": "<b>Taunt</b> <b>Battlecry:</b> <b>Herald</b> your Colossal."
+},
+"flavor": {
+"ru": "Аспекты не жалели сил и многого добились... но в итоге ничто не имело значения.",
+"en": "The Aspects tried so hard and got so far. But in the end, it didn't even matter."
+},
+"card_set": "CATACLYSM",
+"card_type": {
+"slug": "MINION",
+"name_ru": "Существо"
+},
+"rarity": "COMMON",
+"class": null,
+"multi_class": [
+1,
+7,
+8,
+9,
+10,
+14
+],
+"minion_type": null,
+"spell_school": null,
+"mana_cost": 5,
+"attack": 5,
+"health": 4,
+"durability": null,
+"armor": null,
+"artist": "Jason Kang",
+"images": {
+"card": "https://api.kolodahearthstone.com/uploads/constructed-related/CATA_722.png?v=2026-12-14%2012%3A35%3A51"
+}
+}
+]

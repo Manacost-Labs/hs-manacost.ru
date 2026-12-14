@@ -68,6 +68,23 @@ final class HS_Manacost_SEO_Content {
 	);
 
 	/**
+	 * Brand alternate names published on WebSite and Organization Schema.org entities.
+	 *
+	 * @var array<int, string>
+	 */
+	public const BRAND_ALTERNATE_NAMES = array( 'Манакост', 'Manacost', 'HS Manacost', 'ХС Манакост' );
+
+	/**
+	 * Curated fallback titles for bare-titled hub pages when no custom SEO title is configured.
+	 *
+	 * @var array<string, string>
+	 */
+	private const CURATED_PAGE_TITLES = array(
+		'volnyj'    => 'Вольный режим Hearthstone — топ колоды и мета | Манакост',
+		'viprazdel' => 'VIP раздел — гайды, колоды и аналитика Hearthstone | Манакост',
+	);
+
+	/**
 	 * Curated fallback descriptions for shortcode/template-only pages whose body yields no excerpt.
 	 *
 	 * @var array<string, string>
@@ -94,6 +111,7 @@ final class HS_Manacost_SEO_Content {
 	 */
 	public static function register(): void {
 		add_filter( 'indexpilot_robots', array( self::class, 'library_robots' ), 30, 2 );
+		add_filter( 'indexpilot_title', array( self::class, 'filter_fallback_title' ), 90, 2 );
 		add_filter( 'indexpilot_description', array( self::class, 'filter_fallback_description' ), 90, 2 );
 		add_filter( 'robots_txt', array( self::class, 'filter_robots_txt_clean_param' ), 900, 2 );
 		add_action( 'indexpilot_schema_graph', array( self::class, 'filter_schema_graph' ), 20, 2 );
@@ -187,6 +205,32 @@ final class HS_Manacost_SEO_Content {
 		}
 
 		return 'Clean-param: ' . implode( '&', $missing ) . ( '' !== $path_scope ? ' ' . $path_scope : '' );
+	}
+
+	/**
+	 * Replaces bare single-word titles on curated hub pages (/volnyj/, /viprazdel/) only when
+	 * no custom SEO title has been set (resolved title still matches the raw post_title).
+	 *
+	 * @param mixed $title   Resolved SEO title.
+	 * @param mixed $context IndexPilot resolver context.
+	 * @return mixed
+	 */
+	public static function filter_fallback_title( $title, $context ) {
+		if ( ! is_string( $title ) || ! is_object( $context ) || ! isset( $context->type, $context->object_id )
+			|| 'post' !== $context->type || 'page' !== ( $context->subtype ?? '' ) || ! function_exists( 'get_post' ) ) {
+			return $title;
+		}
+		$post = get_post( (int) $context->object_id );
+		if ( ! $post instanceof WP_Post || 'page' !== $post->post_type || 'publish' !== $post->post_status
+			|| 0 !== (int) $post->post_parent || '' !== (string) $post->post_password ) {
+			return $title;
+		}
+		$slug = strtolower( trim( (string) $post->post_name ) );
+		if ( ! isset( self::CURATED_PAGE_TITLES[ $slug ] ) ) {
+			return $title;
+		}
+		$raw = trim( html_entity_decode( wp_strip_all_tags( (string) $post->post_title ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+		return '' === trim( $title ) || trim( $title ) === $raw ? self::CURATED_PAGE_TITLES[ $slug ] : $title;
 	}
 
 	/**
@@ -360,7 +404,8 @@ final class HS_Manacost_SEO_Content {
 	}
 
 	/**
-	 * Downgrades NewsArticle to Article for posts published more than 30 days ago.
+	 * Enriches WebSite/Organization schema with brand alternateName and SearchAction, and
+	 * downgrades NewsArticle to Article for posts published more than 30 days ago.
 	 *
 	 * @param mixed $graph   IndexPilot schema graph instance.
 	 * @param mixed $context IndexPilot context object.
@@ -368,6 +413,35 @@ final class HS_Manacost_SEO_Content {
 	public static function filter_schema_graph( $graph, $context ): void {
 		if ( ! is_object( $graph ) || ! method_exists( $graph, 'first' ) || ! method_exists( $graph, 'add' ) ) {
 			return;
+		}
+
+		$website = $graph->first( 'WebSite' );
+		if ( is_array( $website ) ) {
+			$changed = false;
+			if ( empty( $website['alternateName'] ) ) {
+				$website['alternateName'] = self::BRAND_ALTERNATE_NAMES;
+				$changed                  = true;
+			}
+			if ( empty( $website['potentialAction'] ) ) {
+				$website['potentialAction'] = array(
+					'@type'       => 'SearchAction',
+					'target'      => array(
+						'@type'       => 'EntryPoint',
+						'urlTemplate' => home_url( '/?s={search_term_string}' ),
+					),
+					'query-input' => 'required name=search_term_string',
+				);
+				$changed                    = true;
+			}
+			if ( $changed ) {
+				$graph->add( $website );
+			}
+		}
+
+		$org = $graph->first( 'Organization' );
+		if ( is_array( $org ) && empty( $org['alternateName'] ) ) {
+			$org['alternateName'] = self::BRAND_ALTERNATE_NAMES;
+			$graph->add( $org );
 		}
 
 		$node = $graph->first( 'NewsArticle' );

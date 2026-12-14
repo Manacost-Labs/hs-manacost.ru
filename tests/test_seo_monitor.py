@@ -55,6 +55,12 @@ class MonitorTests(unittest.TestCase):
         self.site[path] = MAP
         self.assertFalse(any(row["issues"] for row in self.scan("daily")))
 
+    def test_daily_accepts_encoded_numero_in_article_permalink(self):
+        path = "/sitemap-pt-post-8.xml"
+        self.site["/sitemap.xml"] = INDEX.replace("/post-sitemap.xml", path)
+        self.site[path] = MAP.replace("/two/", "/meta-otchet-po-volnomu-formatu-%e2%84%961/")
+        self.assertFalse(any(row["issues"] for row in self.scan("daily")))
+
     def test_missing_post_maps_and_public_variants(self):
         self.assertIn("missing_post_maps", self.scan("daily")[1]["issues"])
         for path in ("/battleground/games/?hero=TB_BaconShop_HERO_75", "/battleground/games/?type=dragon",

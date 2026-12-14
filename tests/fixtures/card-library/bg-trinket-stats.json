@@ -1,0 +1,81 @@
+{
+"type": "bg_trinkets",
+"count": 28,
+"active_only": true,
+"trinket_tier": "all",
+"mmr": "TOP_1_PERCENT",
+"timeRange": "LAST_7_DAYS",
+"fetched_at": "2026-12-14T14:20:29.943070+00:00",
+"trinkets": [
+{
+"name": "Deathly Phylactery",
+"dbfId": 117794,
+"id": "BG30_MagicItem_700",
+"tier": "",
+"pick_rate": "22.6%",
+"avg_placement": null,
+"games": null,
+"localized_name": "Филактерия смерти"
+},
+{
+"name": "Goblin Wallet",
+"dbfId": 111448,
+"id": "BG30_MagicItem_847",
+"tier": "",
+"pick_rate": "72.7%",
+"avg_placement": null,
+"games": null,
+"localized_name": "Гоблинский кошель"
+},
+{
+"name": "Macaw Portrait",
+"dbfId": 120152,
+"id": "BG32_MagicItem_803",
+"tier": "",
+"pick_rate": "40.0%",
+"avg_placement": null,
+"games": null,
+"localized_name": "Портрет ара"
+},
+{
+"name": "Rockin' Music Box",
+"dbfId": 112079,
+"id": "BG30_MagicItem_430",
+"tier": "",
+"pick_rate": "10.0%",
+"avg_placement": null,
+"games": null,
+"localized_name": "Шкатулка тяжелой музыки"
+},
+{
+"name": "Transcribing Typewriter",
+"dbfId": 131003,
+"id": "BG35_MagicItem_931",
+"tier": "",
+"pick_rate": "22.5%",
+"avg_placement": null,
+"games": null,
+"localized_name": "Записыващая печатная машинка"
+},
+{
+"name": "Trickster's Sleeve",
+"dbfId": 134642,
+"id": "BG36_MagicItem_609",
+"tier": "",
+"pick_rate": "7.1%",
+"avg_placement": null,
+"games": null,
+"localized_name": "Шутовской рукав"
+},
+{
+"name": "Worn Treasure Map",
+"dbfId": 112075,
+"id": "BG32_MagicItem_428",
+"tier": "",
+"pick_rate": "30.0%",
+"avg_placement": null,
+"games": null,
+"localized_name": "Потрепанная карта сокровищ"
+}
+]
+}

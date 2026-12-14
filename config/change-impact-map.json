@@ -210,6 +210,16 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_heroes tests.test_koloda_api -v", "bash ops/integration/bg-heroes.sh", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-card-library.php", "wordpress/mu-plugins/hs-card-library/**", "tests/test_card_library.py", "tests/fixtures/card-library.php", "tests/fixtures/card-library/**", "tests/card-library/**", "ops/integration/card-library.sh", "docs/runbooks/card-library.md"],
+      "owner": "public-card-library",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "hearthpulse-page-port"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_card_library tests.test_koloda_api -v", "bash ops/integration/card-library.sh", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-archetypes.php", "wordpress/mu-plugins/hs-archetypes/**", "tests/test_archetypes.py", "tests/fixtures/archetypes.php", "tests/fixtures/archetypes/**", "tests/archetypes/**", "ops/integration/archetypes.sh", "docs/runbooks/archetypes.md"],
       "owner": "public-archetype-statistics",
       "classified": true,

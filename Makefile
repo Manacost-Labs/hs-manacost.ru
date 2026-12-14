@@ -1,8 +1,11 @@
 .PHONY: check composer-validate code-quality php-lint test lightbox-test lightbox-browser-test image-frame-test image-frame-browser-test reader-test reader-browser-test reader-css-check web-v2-check web-v2-browser-test shell-check skill-audit contracts contract-check change-impact integration visual admin-performance plugin-audit
 
-.PHONY: nginx-media-test
+.PHONY: nginx-media-test seo-regression-test
 
 check: articles-mcp-test composer-validate quality-config php-lint contract-check skill-audit test lightbox-test image-frame-test reader-css-check reader-test web-v2-check shell-check nginx-media-test
+
+seo-regression-test:
+	@python3 -m unittest tests.test_seo_regression_suite tests.test_seo_recovery_20261214 -v
 
 .PHONY: quality-config quality-plan quality-verify design-verify quality-retrieval-eval quality-cache-stats quality-pilot-report quality-usage-report
 quality-config:
@@ -149,6 +152,7 @@ integration:
 	@bash ops/integration/bg-timewarp.sh
 	@bash ops/integration/assemble.sh
 	@bash ops/integration/bg-heroes.sh
+	@bash ops/integration/card-library.sh
 	@bash ops/integration/archetypes.sh
 	@bash ops/integration/arena-legendaries.sh
 	@bash ops/integration/arena-class-tiers.sh

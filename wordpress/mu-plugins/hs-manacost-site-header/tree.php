@@ -133,6 +133,17 @@ return array(
 							'url'   => '/category/gajdy-hearthstone/fun-kolodi/',
 							'icon'  => 'dice',
 						),
+						...(
+							class_exists( 'HS_Card_Library_Page' ) && HS_Card_Library_Page::disabled()
+							? array()
+							: array(
+								array(
+									'label' => 'Библиотека карт',
+									'url'   => '/library/',
+									'icon'  => 'book',
+								),
+							)
+						),
 					),
 				),
 				array(
@@ -234,6 +245,17 @@ return array(
 								'version' => 1,
 								'since'   => '2026-12-14',
 							),
+						),
+						...(
+							class_exists( 'HS_Card_Library_Page' ) && HS_Card_Library_Page::disabled()
+							? array()
+							: array(
+								array(
+									'label' => 'Библиотека карт',
+									'url'   => '/library/battlegrounds/',
+									'icon'  => 'book',
+								),
+							)
 						),
 						array(
 							'label' => 'Гайды по стратегиям',
