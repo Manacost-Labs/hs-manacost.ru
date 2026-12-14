@@ -59,7 +59,7 @@
 		const commentsErase = root.querySelector( '[data-reader-comments-erase]' );
 		const $ = selector => root.querySelector( selector );
 		const tabs = [ ...root.querySelectorAll( '[data-reader-tab]' ) ];
-		const search = $( '[data-reader-favorites-search]' ), stats = $( '[data-reader-stats]' ), publicProfile = $( '[data-reader-public-profile]' );
+		const search = $( '[data-reader-favorites-search]' ), stats = $( '[data-reader-stats]' );
 		const activityStatus = $( '[data-reader-activity-status]' ), newReplies = $( '[data-reader-new]' );
 		const cards = new Map();
 		let activityController = null, activityLoaded = false;
@@ -158,7 +158,8 @@
 			for ( const name of [ 'replies', 'mine' ] ) { $( `[data-reader-${ name }]` )?.replaceChildren(); if ( $( `[data-reader-${ name }-block]` ) ) $( `[data-reader-${ name }-block]` ).hidden = true; }
 			if ( activityStatus ) activityStatus.textContent = '';
 			if ( stats ) stats.hidden = true;
-			if ( publicProfile ) publicProfile.hidden = true;
+			const numberBadge = $( '[data-reader-public-number]' );
+			if ( numberBadge ) { numberBadge.hidden = true; numberBadge.textContent = ''; numberBadge.removeAttribute( 'href' ); }
 			if ( search ) search.value = '';
 			tabs[ 1 ]?.setAttribute( 'hidden', '' );
 			if ( newReplies ) newReplies.hidden = true;
@@ -578,15 +579,12 @@
 			currentCsrfToken = data.csrfToken;
 			// Every profile is public at /user/<number>/ from the first sign-in.
 			const publicNumber = Number.isSafeInteger( data.profile.number ) && data.profile.number > 0 ? data.profile.number : 0;
-			if ( publicProfile ) {
-				publicProfile.hidden = ! publicNumber;
-				if ( publicNumber ) publicProfile.href = `/user/${ publicNumber }/`;
-				else publicProfile.removeAttribute( 'href' );
-			}
 			const numberMark = $( '[data-reader-public-number]' );
 			if ( numberMark ) {
-				numberMark.textContent = publicNumber ? `№${ publicNumber }` : '';
+				numberMark.textContent = publicNumber ? `ID ${ publicNumber }` : '';
 				numberMark.hidden = ! publicNumber;
+				if ( publicNumber ) numberMark.href = `/user/${ publicNumber }/`;
+				else numberMark.removeAttribute( 'href' );
 			}
 			identity.hidden = false;
 			actions.replaceChildren();

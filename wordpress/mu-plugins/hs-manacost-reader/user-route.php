@@ -34,6 +34,10 @@ function hs_reader_user_route_register(): void {
 	add_filter( 'aioseo_description', 'hs_reader_user_route_seo_description', 1000 );
 	// Before the mirror filter (1000), which maps the mirror host back to the primary one.
 	add_filter( 'aioseo_canonical_url', 'hs_reader_user_route_canonical', 20 );
+	// SEO plugins describe a virtual page as the home page in their social tags.
+	// Buffer the whole head on /user/<id>/ and swap those tags for the profile card.
+	add_action( 'wp_head', 'hs_reader_user_route_head_open', PHP_INT_MIN );
+	add_action( 'wp_head', 'hs_reader_user_route_head_close', PHP_INT_MAX );
 }
 
 /** Request path without the query string. */
@@ -178,7 +182,8 @@ function hs_reader_user_route_title( array $parts ): array {
  * @return mixed
  */
 function hs_reader_user_route_seo_title( $title ) {
-	return hs_reader_user_route_number() > 0 ? 'Профиль читателя — ' . get_bloginfo( 'name' ) : $title;
+	$number = hs_reader_user_route_number();
+	return $number > 0 ? 'Профиль читателя ID ' . $number . ' — ' . get_bloginfo( 'name' ) : $title;
 }
 
 /**
@@ -200,6 +205,61 @@ function hs_reader_user_route_seo_description( $description ) {
 function hs_reader_user_route_canonical( $canonical ) {
 	$number = hs_reader_user_route_number();
 	return $number > 0 ? home_url( '/user/' . $number . '/' ) : $canonical;
+}
+
+/**
+ * Start buffering the document head of a profile page.
+ */
+function hs_reader_user_route_head_open(): void {
+	if ( hs_reader_user_route_number() > 0 && empty( $GLOBALS['hs_reader_user_route_head_buffer'] ) ) {
+		$GLOBALS['hs_reader_user_route_head_buffer'] = ob_start();
+	}
+}
+
+/**
+ * Print the buffered head with the profile's own social tags.
+ */
+function hs_reader_user_route_head_close(): void {
+	if ( empty( $GLOBALS['hs_reader_user_route_head_buffer'] ) ) {
+		return;
+	}
+	$head = ob_get_clean();
+
+	$GLOBALS['hs_reader_user_route_head_buffer'] = false;
+	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Head markup printed by WordPress and plugins; the added tags are escaped below.
+	echo hs_reader_user_route_social_head( is_string( $head ) ? $head : '', hs_reader_user_route_number() );
+}
+
+/**
+ * Replace Open Graph and Twitter tags with the profile card.
+ *
+ * @param string $head   Head markup.
+ * @param int    $number Public profile ID.
+ */
+function hs_reader_user_route_social_head( string $head, int $number ): string {
+	if ( $number < 1 ) {
+		return $head;
+	}
+	$head  = (string) preg_replace( '~<meta\s+(?:property|name)\s*=\s*(["\'])(?:og:(?:type|title|description|image[a-z:_]*)|twitter:(?:card|title|description|image[a-z:_]*))\1[^>]*>\s*~i', '', $head );
+	$title = 'Профиль читателя ID ' . $number;
+	$tags  = array(
+		array( 'property', 'og:type', 'profile' ),
+		array( 'property', 'og:title', $title ),
+		array( 'property', 'og:description', hs_reader_user_route_seo_description( '' ) ),
+		array( 'property', 'og:image', home_url( '/reader-api/v1/readers/' . $number . '/card.jpg' ) ),
+		array( 'property', 'og:image:type', 'image/jpeg' ),
+		array( 'property', 'og:image:width', '1200' ),
+		array( 'property', 'og:image:height', '630' ),
+		array( 'property', 'og:image:alt', 'Карточка профиля читателя Манакоста ID ' . $number ),
+		array( 'name', 'twitter:card', 'summary_large_image' ),
+		array( 'name', 'twitter:title', $title ),
+		array( 'name', 'twitter:description', hs_reader_user_route_seo_description( '' ) ),
+		array( 'name', 'twitter:image', home_url( '/reader-api/v1/readers/' . $number . '/card.jpg' ) ),
+	);
+	foreach ( $tags as list( $attribute, $key, $value ) ) {
+		$head .= '<meta ' . $attribute . '="' . esc_attr( $key ) . '" content="' . esc_attr( $value ) . '">' . "\n";
+	}
+	return $head;
 }
 
 /**

@@ -132,7 +132,7 @@
 .mc-reader .mc-reader__upload input:disabled{cursor:not-allowed;}
 .mc-reader .mc-reader__text-button{margin-top:8px;}
 .mc-reader .mc-reader__editor-lead{margin:6px 0 0;max-width:52ch;}
-.mc-reader .mc-reader__number-badge{display:inline-flex;align-items:center;min-height:30px;padding:0 10px;border:1px solid var(--mc-b-line);border-radius:3px;color:var(--mc-reader-muted);font:500 13px/1.2 var(--mc-ui-body);font-variant-numeric:tabular-nums;}
+.mc-reader .mc-reader__number-badge{display:inline-flex;align-items:center;min-height:30px;padding:0 10px;border:1px solid var(--mc-b-line);border-radius:3px;color:var(--mc-reader-muted);font:500 13px/1.2 var(--mc-ui-body);font-variant-numeric:tabular-nums;text-decoration:none;}.mc-reader a.mc-reader__number-badge:hover,.mc-reader a.mc-reader__number-badge:focus-visible{border-color:currentColor;color:var(--mc-reader-ink);}
 /* Hero portraits: a flat grid of square tiles; the chosen one gets the gold frame. */
 .mc-reader .mc-reader__presets{min-width:0;margin:22px 0 0;padding:18px 0 0;border:0;border-top:1px solid var(--mc-reader-line);}
 .mc-reader .mc-reader__presets legend{float:left;width:100%;margin:0 0 10px;padding:0;}

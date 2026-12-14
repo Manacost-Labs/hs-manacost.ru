@@ -233,6 +233,29 @@ test('the numbered profile lists the latest public comments with their articles'
   assert.equal(body.profile.number, number); assert.equal('recent' in body, false);
 });
 
+test('every profile has a social preview card built from public fields only', async t => {
+  const f = fixture(t); const user = await f.reader('card-reader');
+  const { number } = user.me.profile;
+  const updated = f.profiles.update('card-reader', { version: user.me.profile.version, displayName: 'Алиса <script>', bio: 'секретный текст', favoriteClass: 'mage',
+    twitchUrl: null, youtubeUrl: null });
+  f.profiles.setAvatarPreset('card-reader', 'mage', updated.version);
+  const response = await f.call(`/reader-api/v1/readers/${number}/card.jpg`);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'image/jpeg');
+  assert.equal(response.headers.get('cache-control'), 'public, max-age=600');
+  assert.equal(response.headers.get('pragma'), null);
+  assert.equal(response.headers.get('set-cookie'), null);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const { default: sharp } = await import('sharp');
+  const meta = await sharp(bytes).metadata();
+  assert.deepEqual([meta.format, meta.width, meta.height], ['jpeg', 1200, 630]);
+  assert.equal((await f.call(`/reader-api/v1/readers/${number}/card.jpg?v=1`)).status, 400);
+  assert.equal((await f.call('/reader-api/v1/readers/999/card.jpg')).status, 404);
+  assert.equal((await f.call(`/reader-api/v1/readers/${number}/card.png`)).status === 200, false);
+  f.comments.bans.block(user.me.profile.id, { version: 0, actor: 'moderator' });
+  assert.equal((await f.call(`/reader-api/v1/readers/${number}/card.jpg`)).status, 404);
+});
+
 test('every profile is public by number with live data, no comment needed, and a ban hides it', async t => {
   const f = fixture(t); const user = await f.reader('paid-reader');
   const { number } = user.me.profile;
