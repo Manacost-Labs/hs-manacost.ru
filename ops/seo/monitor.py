@@ -26,7 +26,7 @@ MAX_PATHS = 100_000
 
 def internal(value, base="/"):
     """Keep only clean public permalinks. Never use discovered authorities for transport."""
-    if not value or len(value) > 1024 or any(c in value for c in "?\\\r\n\t"):
+    if not value or len(value) > 1024 or any(c in value for c in "\\\r\n\t"):
         return None
     try:
         url = urlsplit(urljoin(SITE + base, value))
@@ -35,11 +35,18 @@ def internal(value, base="/"):
         return None
     if url.scheme != "https" or url.netloc != PRIMARY_HOST or "//" in path:
         return None
-    if not re.fullmatch(r"/[\w/-]*(?:\.html?|\.xml|\.txt)?", path):
+    if not re.fullmatch(r"/[\w/«»—\u200e-]*(?:\.html?|\.xml|\.txt)?", path):
         return None
     if re.search(r"/(?:wp-[^/]*|logout|login|register|admin|cart|checkout|my-account|xmlrpc)(?:/|$)", path, re.I):
         return None
-    return quote(path)
+    if url.query:
+        games = path == "/battleground/games/" and re.fullmatch(r"(hero|type)=[a-zA-Z0-9_-]+", url.query)
+        deck = re.fullmatch(r"/deck-archetype/[\w-]+/", path) and re.fullmatch(r"hs_mode=(standart|volnyj|tavern)", url.query)
+        if not (games or deck):
+            return None
+    # Keep the canonical casing of WordPress percent-encoded slugs.
+    encoded = re.sub(r"%[A-F0-9]{2}", lambda m: m.group().lower(), quote(path))
+    return encoded + ("?" + url.query if url.query else "")
 
 
 def fetch(path):
@@ -86,6 +93,8 @@ def inspect_page(row, body, headers, fingerprints):
     robots = " ".join(page.robots + [headers.get("x-robots-tag", "")])
     if re.search(r"\b(noindex|none)\b", robots, re.I):
         row["issues"].append("noindex")
+    if re.search(r"\bnofollow\b", robots, re.I):
+        row["issues"].append("nofollow")
     for field, values in (("title", page.titles), ("description", page.descriptions)):
         if len(values) != 1 or not values[0].strip():
             row["issues"].append(field)
@@ -203,6 +212,8 @@ def scan(mode, state, limit):
                     locations = {internal(link) for link in links}
                     if child == "map":
                         post_maps.update(loc for loc in locations if loc and re.fullmatch(r"/sitemap-pt-post-[0-9]+\.xml", loc))
+                        if path == ROOT and not post_maps:
+                            row["issues"].append("missing_post_maps")
                         for loc in sorted(post_maps):
                             enqueue(loc, "map", path)
                     elif path in post_maps:

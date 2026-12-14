@@ -72,6 +72,9 @@ final class HS_Category_Archive_Seo {
 		foreach ( array( 'pre_get_document_title', 'wp_title', 'indexpilot_title', 'aioseo_title' ) as $hook ) {
 			add_filter( $hook, static fn(): string => 'VIP-раздел Hearthstone — страница ' . $paged . ' | Манакост', 100000 );
 		}
+		foreach ( array( 'indexpilot_description', 'aioseo_description' ) as $hook ) {
+			add_filter( $hook, static fn(): string => 'Страница ' . $paged . ' VIP-раздела Манакост. Анонсы гайдов по Hearthstone, разборов меты и колод. Полные материалы доступны подписчикам.', 100000 );
+		}
 	}
 
 	/** The mode archive covers updates and guides. The tier list ranks individual builds. */

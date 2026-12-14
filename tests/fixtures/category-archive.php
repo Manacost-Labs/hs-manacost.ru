@@ -678,6 +678,7 @@ check( 2 === $vip['paged'] && '/viprazdel/page/3/' === $vip['next_url'] && str_c
 check( 'https://hs-manacost.ru/viprazdel/page/2/' === $meta_filters['indexpilot_canonical']( '' ), 'VIP page canonical' );
 check( 'https://hs-manacost.ru/viprazdel/page/2/' === $meta_filters['get_canonical_url']( '', $hub ) && 'other' === $meta_filters['get_canonical_url']( 'other', $p2 ), 'core canonical scoped to VIP page' );
 check( str_contains( $meta_filters['indexpilot_title']( '' ), 'страница 2' ), 'numbered VIP title' );
+check( str_contains( $meta_filters['indexpilot_description']( '' ), 'Страница 2' ), 'numbered VIP description' );
 check( array( 'index', 'follow' ) === array_slice( $meta_filters['indexpilot_robots']( $closed ), 0, 2 ), 'public VIP pagination index follow' );
 $last = $run_vip( 3 );
 check( '' === $last['next_url'] && ! str_contains( HS_Category_Archive_View::listing( $last ), '/page/4/' ), 'no link beyond last VIP page' );
