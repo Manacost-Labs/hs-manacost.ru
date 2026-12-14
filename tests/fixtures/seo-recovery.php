@@ -6,7 +6,7 @@ require __DIR__ . '/seo-audit.php';
 ob_end_clean();
 require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-ad-slots/places.php';
 class WP_Post {
-	public $post_parent = 0, $ID = 123, $post_status = 'publish', $post_password = '', $post_name = '', $post_title = 'Пример', $post_type = 'post';
+	public $post_content = '', $post_parent = 0, $ID = 123, $post_status = 'publish', $post_password = '', $post_name = '', $post_title = 'Пример', $post_type = 'post';
 }
 $post = new WP_Post();
 function get_queried_object() { return $GLOBALS['post']; }
@@ -25,7 +25,10 @@ function wp_doing_ajax() { return !empty($GLOBALS['ajax']); }
 function wp_is_json_request() { return !empty($GLOBALS['json']); }
 function post_password_required() { return false; }
 function get_query_var($name, $default = '') { return $GLOBALS['qvars'][$name] ?? $default; }
-function add_filter(...$args) { $GLOBALS['registered'][$args[0]]=$args[1]; }
+function add_filter(...$args) {
+	if ('indexpilot_robots' === $args[0]) $GLOBALS['robot_filters'][] = $args[1];
+	$GLOBALS['registered'][$args[0]] = $args[1];
+}
 function add_action(...$args) {}
 function has_filter($tag) { return !empty($GLOBALS['values'][$tag]); }
 function has_action($tag) { return false; }
@@ -63,10 +66,27 @@ if ('library' === $argv[1]) {
 	}
 	$context = static fn($id, $type) => (object) ['type'=>'post','object_id'=>$id,'subtype'=>$type];
 	$rules = ['index','nofollow','max-image-preview:large'];
-	$filter = $registered['indexpilot_robots'] ?? static fn($value) => $value;
+	$filter = static function ($rules, $context) {
+		foreach ($GLOBALS['robot_filters'] as $callback) $rules = $callback($rules, $context);
+		return $rules;
+	};
 	$visible = static fn() => array_keys(array_filter($library, static fn($p) =>
 		!in_array('noindex', $filter($rules, $context($p->ID, $p->post_type)), true)));
 	check([295404] === $visible(), 'the card library belongs only in the page sitemap');
+	$demo = $library[299979] = new WP_Post();
+	$demo->ID = 299979;
+	$demo->post_type = 'page';
+	$demo->post_name = 'svezhie-novosti';
+	$demo->post_content = '<!DOCTYPE html><html>Hearthstone News в статичной вёрстке</html>';
+	$news = $context(299979, 'page');
+	$closed = $filter($rules, $news);
+	check(in_array('noindex', $closed, true) && !in_array('index', $closed, true) && in_array('nofollow', $closed, true), 'close only the static news mockup');
+	check($closed === $filter($closed, $news), 'no duplicate noindex');
+	$demo->post_name = 'other';
+	check($rules === $filter($rules, $news), 'leave a moved page alone');
+	$demo->post_name = 'svezhie-novosti';
+	$demo->post_content = '<p>Новости редакции</p>';
+	check($rules === $filter($rules, $news), 'reopen a real editorial replacement');
 	$duplicate = $context(298279, 'post');
 	$hidden = $filter($rules, $duplicate);
 	check(!in_array('index', $hidden, true) && in_array('nofollow', $hidden, true) && in_array('max-image-preview:large', $hidden, true), 'preserve other directives');
@@ -233,6 +253,11 @@ if ('library' === $argv[1]) {
 	check(['home', 'hs-decks-feed'] === ($GLOBALS['registered']['body_class'])(['home']), 'the main feed marks its body for the banner spacing');
 	$html = $render(['page' => 1, 'updated' => 1796480000]);
 	check(str_contains($html, 'Топ колоды Hearthstone</h1>'), 'main H1 missing');
+	ob_start();
+	HS_Manacost_SEO_Feed::finish(['page'=>1]);
+	HS_Manacost_SEO_Feed::finish(['page'=>1]);
+	$method = ob_get_clean();
+	check(substr_count($method, '/archetypes/') === 1 && substr_count($method, '/category/meta-game/') === 1, 'one link to each meta resource');
 	check(str_starts_with($html, '<section class="hs-decks-top td-container-wrap"><div class="hs-decks-head__banner"><img class="hs-decks-head__art" src="https://example.test/wp-content/mu-plugins/hs-manacost-category-archive/art/ragnaros-700.webp"') && str_contains($html, '<div class="td-container hs-decks-head__in"><div class="hs-decks-head__text">'), 'full-width banner with the decks category art');
 	check(str_contains($html, '</section><div class="hs-decks-class-header hs-decks-head">'), 'the picks header stays in the content after the banner');
 	$top = '<section class="hs-decks-top td-container-wrap"><h1>T</h1></section>';
@@ -306,6 +331,7 @@ if ('library' === $argv[1]) {
 		if (0 === $i) {
 			check(str_contains($html, '<h2 id="one">Первая</h2><h3 id="two">Подраздел</h3>'), 'preserve anchors');
 			check(str_contains($html, 'Введение</p><aside'), 'after intro');
+			check(str_contains($html, '14-му сезону') && str_contains($html, 'среднему месту'), 'distinguish historical builds from current stats');
 		}
 		if (1 === $i) {
 			$plain = $filter('<p>Рейтинг</p>');

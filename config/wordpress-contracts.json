@@ -1964,7 +1964,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-content-seo.php",
-        "line": 590
+        "line": 614
       },
       {
         "name": "_wp_attachment_image_alt",
@@ -2505,7 +2505,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-content-seo.php",
-        "line": 342
+        "line": 343
       },
       {
         "name": "blog_public",
@@ -4717,7 +4717,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/archive.php",
-        "line": 448
+        "line": 453
       },
       {
         "name": "td_011",

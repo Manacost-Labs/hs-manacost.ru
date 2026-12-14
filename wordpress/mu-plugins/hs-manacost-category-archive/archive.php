@@ -279,8 +279,13 @@ final class HS_Category_Archive {
 			$heading['title']       = HS_Category_Archive_Data::heading_name( $term );
 			$heading['description'] = '' !== $description ? $description : HS_Category_Archive_Seo::intro( $term );
 			$heading['empty']       = 'С этим тегом пока нет материалов.';
-		} elseif ( 'polya-srazhenij' === $term->slug ) {
-			$heading['title'] = 'Поля сражений Hearthstone';
+		} else {
+			$heading['title'] = match ( $term->slug ) {
+				'polya-srazhenij' => 'Поля сражений Hearthstone',
+				'novosti' => 'Новости и патчи Hearthstone',
+				'meta-game' => 'Мета Hearthstone',
+				default => $heading['title'],
+			};
 		}
 		return $heading;
 	}

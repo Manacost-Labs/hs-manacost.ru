@@ -29,7 +29,7 @@ final class HS_Category_Archive_Seo {
 
 	/** Hook registration; independent of the template kill switch, the meta does not depend on it. */
 	public static function register(): void {
-		add_action( 'template_redirect', array( self::class, 'battlegrounds_meta' ), 1 );
+		add_action( 'template_redirect', array( self::class, 'category_meta' ), 1 );
 		add_action( 'indexpilot_register_variables', array( self::class, 'variables' ) );
 		// IndexPilot passes the page context; the same filter decides the robots meta and the sitemap entry.
 		add_filter( 'indexpilot_robots', array( self::class, 'robots' ), 20, 2 );
@@ -77,13 +77,22 @@ final class HS_Category_Archive_Seo {
 		}
 	}
 
-	/** The mode archive covers updates and guides. The tier list ranks individual builds. */
-	public static function battlegrounds_meta(): void {
-		if ( ! is_category( 'polya-srazhenij' ) || is_feed() || is_paged() || 'new' !== HS_Category_Archive::sort() ) {
+	/** Distinguish editorial archives from the live deck, news and strategy feeds. */
+	public static function category_meta(): void {
+		$title = match ( true ) {
+			is_category( 'polya-srazhenij' ) => 'Поля сражений Hearthstone — тир-лист героев и стратегии | Манакост',
+			is_category( 'novosti' ) => 'Новости и патчи Hearthstone — изменения баланса | Манакост',
+			is_category( 'meta-game' ) => 'Мета Hearthstone — отчёты недели и популярные колоды | Манакост',
+			default => '',
+		};
+		if ( '' === $title || is_feed() || is_paged() || 'new' !== HS_Category_Archive::sort() ) {
 			return;
 		}
 		foreach ( array( 'pre_get_document_title', 'wp_title', 'indexpilot_title', 'aioseo_title' ) as $hook ) {
-			add_filter( $hook, static fn() => 'Поля сражений Hearthstone — тир-лист героев и стратегии | Манакост', 100000 );
+			add_filter( $hook, static fn() => $title, 100000 );
+		}
+		if ( ! is_category( 'polya-srazhenij' ) ) {
+			return;
 		}
 		foreach ( array( 'indexpilot_description', 'aioseo_description' ) as $hook ) {
 			add_filter( $hook, static fn() => 'Поля сражений Hearthstone: тир-лист героев, актуальные сборки и финальные столы, разборы патчей и гайды по стратегиям, а также рейтинг игроков.', 1000 );
