@@ -341,17 +341,32 @@ check(HS_Manacost_SEO_Content::filter_fallback_description('', (object) array('t
 check(HS_Manacost_SEO_Content::filter_fallback_description('', (object) array('type' => 'post', 'subtype' => 'post', 'object_id' => 'abc')) === '', 'Non-numeric object_id returns empty safely');
 check(HS_Manacost_SEO_Content::filter_fallback_description('', (object) array('type' => 'post', 'subtype' => 'post', 'object_id' => array(502))) === '', 'Array object_id returns empty safely');
 
-// Yandex Clean-param for Cloudflare challenge and junk query params in robots.txt (idempotent, CRLF-safe, primary-only).
+// Yandex Clean-param for Cloudflare challenge, leaked junk params, and /hearthstone-top-decks/ filters (idempotent, CRLF-safe, <= 500 chars, primary-only).
 $sample_robots = "User-agent: *\nDisallow: /wp-admin/\nClean-param: utm_source&yclid\n\nSitemap: https://hs-manacost.ru/sitemap.xml\n";
 $GLOBALS['options']['blog_public'] = '1';
 $_SERVER['HTTP_HOST'] = 'hs-manacost.ru';
 $with_clean = HS_Manacost_SEO_Content::filter_robots_txt_clean_param($sample_robots, true);
-check(str_contains($with_clean, 'Clean-param: __cf_chl_captcha_tk__&__cf_chl_tk&'), 'Primary robots.txt includes Cloudflare Clean-param');
+check(str_contains($with_clean, 'Clean-param: __cf_chl_captcha_tk__&__cf_chl_tk&') && str_contains($with_clean, '&v&pagination&incident_browser_check&mbstx&w3tc_note&preview'), 'Primary robots.txt includes global Cloudflare + leaked Yandex junk Clean-param');
+check(str_contains($with_clean, 'Clean-param: hs_sort&hs_tags_mode&hs_period&hs_dust_max&hs_search&hs_games_min&hs_winrate_min&hs_streamer&hs_source&hs_tags&hs_archetype&tag_top_deck_legend /hearthstone-top-decks/'), 'Primary robots.txt includes path-scoped Clean-param for /hearthstone-top-decks/');
+foreach ( explode("\n", $with_clean) as $rline ) {
+    if ( str_starts_with($rline, 'Clean-param:') ) {
+        check(strlen($rline) <= 500, 'Clean-param line stays within Yandex 500-char limit');
+        foreach ( array('hs_page', 'hs_mode', 'hs_class', 'hero') as $protected ) {
+            check(1 !== preg_match('/(?:^|[:& \t])' . preg_quote($protected, '/') . '(?:&|[ \t]|$)/', $rline), "Canonical param {$protected} must never appear in Clean-param");
+        }
+    }
+}
 check($with_clean === HS_Manacost_SEO_Content::filter_robots_txt_clean_param($with_clean, true), 'Clean-param robots_txt filter is idempotent');
 $crlf_robots = "User-agent: *\r\nClean-param: utm_source\r\n\r\nSitemap: https://hs-manacost.ru/sitemap.xml\r\n";
 $crlf_out = HS_Manacost_SEO_Content::append_yandex_clean_param($crlf_robots);
-check(str_contains($crlf_out, "Clean-param: utm_source\r\nClean-param: __cf_chl_captcha_tk__") && $crlf_out === HS_Manacost_SEO_Content::append_yandex_clean_param($crlf_out), 'Clean-param preserves CRLF and is idempotent');
+check(str_contains($crlf_out, "Clean-param: utm_source\r\nClean-param: __cf_chl_captcha_tk__") && str_contains($crlf_out, "/hearthstone-top-decks/\r\n\r\nSitemap:") && $crlf_out === HS_Manacost_SEO_Content::append_yandex_clean_param($crlf_out), 'Clean-param preserves CRLF and is idempotent');
 check(str_starts_with(HS_Manacost_SEO_Content::append_yandex_clean_param(''), 'Clean-param: '), 'Empty robots.txt produces no leading newline');
+$scoped_other = HS_Manacost_SEO_Content::append_yandex_clean_param("User-agent: *\nClean-param: v&foo /other-path/\n");
+check(1 === preg_match('/^Clean-param:[^\r\n]*&v&/m', $scoped_other), 'Path-scoped v on /other-path/ does not suppress global v');
+$scoped_tags = HS_Manacost_SEO_Content::append_yandex_clean_param("User-agent: *\nClean-param: hs_tags_mode /hearthstone-top-decks/\n");
+check(1 === preg_match('/^Clean-param:[^\r\n]*&hs_tags&[^\r\n]* \/hearthstone-top-decks\/$/m', $scoped_tags), 'hs_tags_mode does not suppress substring param hs_tags');
+$scoped_sort_other = HS_Manacost_SEO_Content::append_yandex_clean_param("User-agent: *\nClean-param: hs_sort /other-path/\n");
+check(1 === preg_match('/^Clean-param: hs_sort&[^\r\n]* \/hearthstone-top-decks\/$/m', $scoped_sort_other), 'hs_sort on /other-path/ does not suppress hs_sort on /hearthstone-top-decks/');
 $_SERVER['HTTP_HOST'] = 'hs-manacost.com';
 check(HS_Manacost_SEO_Content::filter_robots_txt_clean_param($sample_robots, true) === $sample_robots, 'Mirror robots.txt is untouched by Clean-param filter');
 $_SERVER['HTTP_HOST'] = 'direct.hs-manacost.ru';

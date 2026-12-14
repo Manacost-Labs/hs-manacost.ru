@@ -23,7 +23,7 @@ final class HS_Manacost_SEO_Content {
 	public const SHORT_TITLE_LIMIT = 40;
 
 	/**
-	 * Additional query parameters Yandex should strip via Clean-param in robots.txt.
+	 * Additional global query parameters Yandex should strip via Clean-param in robots.txt.
 	 *
 	 * @var array<int, string>
 	 */
@@ -37,6 +37,34 @@ final class HS_Manacost_SEO_Content {
 		'replytocom',
 		'fb_comment_id',
 		'hs_final',
+		'v',
+		'pagination',
+		'incident_browser_check',
+		'mbstx',
+		'w3tc_note',
+		'preview',
+	);
+
+	/**
+	 * Non-indexable filter parameters on /hearthstone-top-decks/ that Yandex should collapse.
+	 * Intentionally excludes hs_page, hs_mode, hs_class, and hero so canonical pagination,
+	 * archetype mode variants, and BG hero URLs remain indexable.
+	 *
+	 * @var array<int, string>
+	 */
+	public const YANDEX_DECKS_CLEAN_PARAMS = array(
+		'hs_sort',
+		'hs_tags_mode',
+		'hs_period',
+		'hs_dust_max',
+		'hs_search',
+		'hs_games_min',
+		'hs_winrate_min',
+		'hs_streamer',
+		'hs_source',
+		'hs_tags',
+		'hs_archetype',
+		'tag_top_deck_legend',
 	);
 
 	/**
@@ -96,39 +124,69 @@ final class HS_Manacost_SEO_Content {
 	 * @return string
 	 */
 	public static function append_yandex_clean_param( string $output ): string {
-		$missing = array();
-		foreach ( self::YANDEX_EXTRA_CLEAN_PARAMS as $param ) {
-			$quoted = preg_quote( $param, '/' );
-			if ( 1 !== preg_match( '/^Clean-param:[ \t]*(?:[^\r\n \t]*&)?' . $quoted . '(?:&|[ \t]*(?:\r|$))/mi', $output ) ) {
-				$missing[] = $param;
-			}
-		}
+		$lines = array_values(
+			array_filter(
+				array(
+					self::build_clean_param_line( $output, self::YANDEX_EXTRA_CLEAN_PARAMS ),
+					self::build_clean_param_line( $output, self::YANDEX_DECKS_CLEAN_PARAMS, '/hearthstone-top-decks/' ),
+				),
+				static fn( string $line ): bool => '' !== $line
+			)
+		);
 
-		if ( array() === $missing ) {
+		if ( array() === $lines ) {
 			return $output;
 		}
 
-		$eol  = str_contains( $output, "\r\n" ) ? "\r\n" : "\n";
-		$line = 'Clean-param: ' . implode( '&', $missing );
+		$eol   = str_contains( $output, "\r\n" ) ? "\r\n" : "\n";
+		$block = implode( $eol, $lines );
 
 		if ( '' === trim( $output ) ) {
-			return $line . $eol;
+			return $block . $eol;
 		}
 
 		if ( preg_match_all( '/^Clean-param:[^\r\n]*/mi', $output, $matches, PREG_OFFSET_CAPTURE ) > 0 ) {
 			$last = end( $matches[0] );
 			if ( is_array( $last ) ) {
 				$offset = (int) $last[1] + strlen( (string) $last[0] );
-				return substr( $output, 0, $offset ) . $eol . $line . substr( $output, $offset );
+				return substr( $output, 0, $offset ) . $eol . $block . substr( $output, $offset );
 			}
 		}
 
 		if ( 1 === preg_match( '/^Sitemap:/mi', $output, $sm_match, PREG_OFFSET_CAPTURE ) ) {
 			$offset = (int) $sm_match[0][1];
-			return substr( $output, 0, $offset ) . $line . $eol . $eol . substr( $output, $offset );
+			return substr( $output, 0, $offset ) . $block . $eol . $eol . substr( $output, $offset );
 		}
 
-		return rtrim( $output ) . $eol . $line . $eol;
+		return rtrim( $output ) . $eol . $block . $eol;
+	}
+
+	/**
+	 * Builds a single Clean-param directive for parameters not already covered in robots.txt.
+	 *
+	 * @param string             $output     Existing robots.txt content.
+	 * @param array<int, string> $params     Parameter names.
+	 * @param string             $path_scope Optional path scope (e.g. '/hearthstone-top-decks/').
+	 * @return string
+	 */
+	private static function build_clean_param_line( string $output, array $params, string $path_scope = '' ): string {
+		$missing = array();
+		$suffix  = '' !== $path_scope
+			? '(?:&[^\r\n \t]*)?[ \t]+' . preg_quote( $path_scope, '/' ) . '[ \t]*(?:\r|$)'
+			: '(?:&[^\r\n \t]*)?[ \t]*(?:\r|$)';
+
+		foreach ( $params as $param ) {
+			$quoted = preg_quote( $param, '/' );
+			if ( 1 !== preg_match( '/^Clean-param:[ \t]*(?:[^\r\n \t]*&)?' . $quoted . $suffix . '/mi', $output ) ) {
+				$missing[] = $param;
+			}
+		}
+
+		if ( array() === $missing ) {
+			return '';
+		}
+
+		return 'Clean-param: ' . implode( '&', $missing ) . ( '' !== $path_scope ? ' ' . $path_scope : '' );
 	}
 
 	/**
