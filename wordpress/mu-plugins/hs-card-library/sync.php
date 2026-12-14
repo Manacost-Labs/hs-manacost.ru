@@ -163,16 +163,16 @@ final class HS_Card_Library_Sync {
 			$result['skipped'] = 'unavailable';
 			return $result;
 		}
-		if ( false !== get_transient( self::LOCK ) ) {
+		$token = HS_Card_Library_Store::lock( self::LOCK, self::LOCK_TTL );
+		if ( '' === $token ) {
 			$result['skipped'] = 'locked';
 			return $result;
 		}
-		set_transient( self::LOCK, time(), self::LOCK_TTL );
 		HS_Card_Library_Store::take_errors();
 		try {
 			$result = self::pass( $result );
 		} finally {
-			delete_transient( self::LOCK );
+			HS_Card_Library_Store::unlock( self::LOCK, $token );
 		}
 		$result['errors'] = array_merge( $result['errors'], HS_Card_Library_Store::take_errors() );
 		$result['memory'] = memory_get_peak_usage();
@@ -338,9 +338,7 @@ final class HS_Card_Library_Sync {
 	 * database keep them), so a pass holds one provider page or dataset at a time.
 	 */
 	private static function release(): void {
-		if ( function_exists( 'wp_cache_supports' ) && wp_cache_supports( 'flush_runtime' ) ) {
-			wp_cache_flush_runtime();
-		}
+		HS_Card_Library_Store::release();
 		HS_Card_Library_Snapshot::forget();
 	}
 

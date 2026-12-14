@@ -88,6 +88,15 @@ final class HS_Card_Library_Render {
 	}
 
 	/**
+	 * Region the filters change: count, cards and pages. The script swaps it without a reload.
+	 *
+	 * @param string $html Escaped content.
+	 */
+	public static function results( string $html ): string {
+		return '<div class="hscl-results" id="hscl-results">' . $html . '</div>';
+	}
+
+	/**
 	 * Mode switch: Standard, Wild, Battlegrounds.
 	 *
 	 * @param string $active standard, wild or bg.

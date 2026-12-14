@@ -49,7 +49,6 @@ if ( 0 === url_to_postid( home_url( '/library/wild/' ) ) ) {
 
 $result = array();
 for ( $step = 0; $step < 12; $step++ ) {
-	delete_transient( 'hs_card_library_sync_lock' );
 	$result = HS_Card_Library_Sync::run();
 	HS_Card_Library_Snapshot::forget();
 	if ( $result['completed'] ) {

@@ -204,6 +204,7 @@ final class HS_Card_Library_Build {
 		foreach ( $data['chunks'] as $at => $chunk ) {
 			$rows = get_option( $chunk[0], array() );
 			$rows = is_array( $rows ) ? $rows : array();
+			HS_Card_Library_Store::release();
 			if ( count( $rows ) === $chunk[2] ) {
 				continue;
 			}
@@ -275,6 +276,10 @@ final class HS_Card_Library_Build {
 	public static function commit_cards( array $job, int $min_cards, int $min_standard ): array {
 		$old   = HS_Card_Library_Snapshot::manifest( HS_Card_Library_Snapshot::CARDS_OPTION );
 		$count = count( $job['cards']['index'] );
+		// Already published by a pass whose state was not saved: nothing to switch or retire.
+		if ( 'hs_card_library_ci' . $job['id'] === $old['index'] ) {
+			return array( false, array() );
+		}
 		$fresh = array();
 		foreach ( $job['cards']['chunks'] as $chunk ) {
 			array_push( $fresh, $chunk[0], $chunk[0] . '_t', $chunk[0] . '_s' );
@@ -309,7 +314,10 @@ final class HS_Card_Library_Build {
 	 * @return array{0: bool, 1: list<string>} Whether anything was published, and the retired options.
 	 */
 	public static function commit_bg( array $job ): array {
-		$old       = HS_Card_Library_Snapshot::manifest( HS_Card_Library_Snapshot::BG_OPTION );
+		$old = HS_Card_Library_Snapshot::manifest( HS_Card_Library_Snapshot::BG_OPTION );
+		if ( 'hs_card_library_bi' . $job['id'] === $old['index'] ) {
+			return array( false, array() );
+		}
 		$old_index = '' === $old['index'] ? array() : get_option( $old['index'], array() );
 		$sides     = array(
 			'new' => array( $job['bg']['chunks'], $job['bg']['index'] ),

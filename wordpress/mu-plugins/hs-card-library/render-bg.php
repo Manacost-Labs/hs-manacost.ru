@@ -176,18 +176,19 @@ final class HS_Card_Library_Render_BG {
 		$list  = HS_Card_Library_Filters::battlegrounds( $cards, $selection, null === $stats ? null : $stats['rows'] );
 		$page  = HS_Card_Library_Filters::paginate( $list, (int) $selection['page'] );
 		$html .= self::form( $path, $kind, $selection, null === $stats ? array() : $stats['rows'], $archive > 0 );
+		$found = '';
 		if ( array() !== array_diff_key( HS_Card_Library_Filters::active( $selection ), array_flip( array( 'page', 'sort' ) ) ) ) {
-			$html .= '<div class="hscl-summary"><p role="status">Найдено ' . esc_html( HS_Card_Library_Render::count( count( $list ) ) ) . ' ' . HS_Card_Library_Render::plural( count( $list ), 'карта', 'карты', 'карт' )
+			$found .= '<div class="hscl-summary"><p role="status">Найдено ' . esc_html( HS_Card_Library_Render::count( count( $list ) ) ) . ' ' . HS_Card_Library_Render::plural( count( $list ), 'карта', 'карты', 'карт' )
 				. ' · <a href="' . esc_url( home_url( $path ) ) . '">сбросить фильтры</a></p></div>';
 		}
 		if ( array() === $list ) {
-			$html .= '<p class="hscl-empty">Таких карт нет. <a href="' . esc_url( home_url( $path ) ) . '">Сбросить фильтры</a></p>';
+			$found .= '<p class="hscl-empty">Таких карт нет. <a href="' . esc_url( home_url( $path ) ) . '">Сбросить фильтры</a></p>';
 		} elseif ( 'tier' === $selection['sort'] && '' === $selection['tier'] ) {
-			$html .= self::tiers( $page['items'], $kind );
+			$found .= self::tiers( $page['items'], $kind );
 		} else {
-			$html .= self::grid( $page['items'] );
+			$found .= self::grid( $page['items'] );
 		}
-		$html .= HS_Card_Library_Render::pages( $path, $selection, $page['page'], $page['pages'] );
+		$html .= HS_Card_Library_Render::results( $found . HS_Card_Library_Render::pages( $path, $selection, $page['page'], $page['pages'] ) );
 		return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Ещё по Полям сражений', self::RELATED ) );
 	}
 

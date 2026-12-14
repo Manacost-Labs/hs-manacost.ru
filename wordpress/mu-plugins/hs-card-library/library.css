@@ -660,8 +660,98 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	}
 }
 
+/* ---------- Without reloads: tab bar, fade, loading ---------- */
+
+.hscl-root {
+	display: contents;
+}
+
+/* The status the script updates after each swap, for screen readers only. */
+.hscl-sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+#hs-card-library {
+	position: relative;
+}
+
+/* With the script every filter applies on its own; the button stays for browsers without it. */
+.hscl-js #hs-card-library .hscl-filters .hscl-button {
+	display: none;
+}
+
+#hs-card-library :is(.hscl-modes, .hscl-kinds) ul {
+	position: relative;
+}
+
+.hscl-js #hs-card-library :is(.hscl-modes, .hscl-kinds) a[aria-current] {
+	border-bottom-color: transparent;
+}
+
+#hs-card-library .hscl-tabbar {
+	position: absolute;
+	top: 0;
+	left: 0;
+	height: 3px;
+	background: var(--hscl-gold);
+	pointer-events: none;
+	transition: transform 0.2s ease, width 0.2s ease;
+}
+
+#hs-card-library .hscl-tabbar--still {
+	transition: none;
+}
+
+#hs-card-library .hscl-fade {
+	transition: opacity 0.18s ease-out;
+}
+
+#hs-card-library .hscl-enter {
+	opacity: 0.2;
+}
+
+#hs-card-library.hscl-loading :is(.hscl-results, .hscl-detail, .hscl-section, .hscl-overview) {
+	opacity: 0.45;
+	transition: opacity 0.15s ease-out;
+}
+
+#hs-card-library.hscl-loading::before {
+	position: absolute;
+	z-index: 1;
+	top: 0;
+	left: 0;
+	width: 30%;
+	height: 3px;
+	background: var(--hscl-gold);
+	animation: hscl-progress 1s ease-in-out infinite;
+	content: "";
+}
+
+@keyframes hscl-progress {
+	from {
+		transform: translateX(-100%);
+	}
+
+	to {
+		transform: translateX(340%);
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
-	#hs-card-library .hscl-card__link img {
+	#hs-card-library .hscl-card__link img,
+	#hs-card-library .hscl-tabbar,
+	#hs-card-library .hscl-fade,
+	#hs-card-library.hscl-loading :is(.hscl-results, .hscl-detail, .hscl-section, .hscl-overview) {
 		transition: none;
+	}
+
+	#hs-card-library.hscl-loading::before {
+		width: 100%;
+		animation: none;
 	}
 }

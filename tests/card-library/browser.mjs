@@ -100,36 +100,182 @@ check(page.url() === `${base}/library/` && response.request().redirectedFrom()?.
 response = await page.goto(`${base}/library/standard/?class=mage`);
 check(page.url() === `${base}/library/?class=mage`, 'Redirects keep the filters');
 
-// Filters: arrow keys in a select never reload the page (WCAG 3.2.2); the button submits and leaves defaults out.
+// Filters apply without a reload: the page keeps its window state, the address and title follow, history works.
+const fetches = [];
+page.on('request', r => { if (r.resourceType() === 'fetch' && r.url().includes('/library/')) fetches.push(r.url()); });
+const marked = () => page.evaluate(() => window.hsclMarker === 1);
+const settled = () => page.waitForFunction(() => !document.documentElement.hasAttribute('data-hscl-busy') && !document.querySelector('#hs-card-library.hscl-loading, #hs-card-library .hscl-enter'));
+const freshTitle = async url => { const other = await context.newPage(); await other.goto(url); const t = await other.title(); await other.close(); return t; };
+await page.addInitScript(() => {
+	window.hsclShift = 0;
+	new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) window.hsclShift += e.value; }).observe({ type: 'layout-shift', buffered: true });
+	// Long tasks with their start, and the windows in which the library navigates (busy flag set to removed).
+	window.hsclLong = [];
+	new PerformanceObserver(list => { for (const e of list.getEntries()) window.hsclLong.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true });
+
+});
 await page.goto(`${base}/library/`);
+await page.waitForLoadState('load');
+await page.evaluate(() => { window.hsclMarker = 1; });
+check(await page.locator('.hscl-filters .hscl-button').isHidden(), 'With the script the filters need no button');
+fetches.length = 0;
 await page.locator('select[name="class"]').focus();
 await page.keyboard.press('ArrowDown');
 await page.keyboard.press('ArrowDown');
-await page.waitForTimeout(400);
-check(page.url() === `${base}/library/` && await page.locator('select[name="class"]').inputValue() !== '', 'Keyboard changes in a select do not submit the form');
+await page.waitForTimeout(300);
+check(page.url() === `${base}/library/` && fetches.length === 0 && await page.locator('select[name="class"]').inputValue() !== '', 'Arrow keys in a select send no request per key (WCAG 3.2.2)');
+await page.waitForURL(/class=/);
+await settled();
+check(fetches.length === 1 && await marked(), 'One request after the keyboard pause, without a reload: ' + fetches.length);
+await page.evaluate(() => { window.hsclShift = 0; window.hsclLong = []; });
+fetches.length = 0;
+const before = await page.locator('.hscl-card__name').first().textContent();
 await page.locator('select[name="class"]').selectOption('mage');
-await page.waitForTimeout(200);
-check(page.url() === `${base}/library/`, 'A changed select waits for the button');
-await Promise.all([page.waitForURL(/class=/), page.locator('.hscl-filters button[type="submit"]').click()]);
+await page.waitForURL(`${base}/library/?class=mage`);
+await settled();
+check(await marked() && fetches.length === 1, 'A select chosen with the mouse applies at once, without a reload');
 check(new URL(page.url()).search === '?class=mage', 'Class filter keeps a clean address: ' + page.url());
+check(await page.locator('.hscl-filters select[name="class"]').inputValue() === 'mage' && await page.locator('.hscl-card').count() > 0 && await page.locator('.hscl-card__name').first().textContent() !== before, 'Selected class stays selected and the cards change');
+check(await page.title() === await freshTitle(page.url()), 'The title follows the address: ' + await page.title());
+await page.waitForTimeout(400);
+check(await page.evaluate(() => window.hsclShift) < 0.01, 'Nothing shifts when the list is swapped: ' + await page.evaluate(() => window.hsclShift));
+await page.goto(`${base}/library/?class=mage`);
 tags = await head(page);
 check(tags.robots.includes('noindex') && tags.robots.includes('follow') && local(tags.canonical[0]) === '/library/', 'Filtered list is noindex, follow with the clean canonical');
-check(await page.locator('.hscl-filters select[name="class"]').inputValue() === 'mage' && await page.locator('.hscl-card').count() > 0, 'Selected class stays selected and finds cards');
-await Promise.all([page.waitForURL(/cost=7/), page.locator('.hscl-links a', { hasText: /^7\+?$/ }).first().click()]);
-check(/class=mage/.test(page.url()) && /cost=7/.test(page.url()), 'Mana link keeps the class');
-await Promise.all([page.waitForURL(`${base}/library/`), page.locator('.hscl-summary a', { hasText: 'сбросить' }).first().click()]);
-check(new URL(page.url()).search === '', 'Reset leads to the clean list');
-await page.goto(`${base}/library/`);
+await page.evaluate(() => { window.hsclMarker = 1; });
+await page.locator('.hscl-links a', { hasText: /^7\+?$/ }).first().focus();
+await page.keyboard.press('Enter');
+await page.waitForURL(/cost=7/);
+await settled();
+check(/class=mage/.test(page.url()) && await marked(), 'Mana link keeps the class, without a reload');
+check(await page.evaluate(() => document.activeElement?.getAttribute('aria-current') === 'true' && /^7/.test(document.activeElement.textContent)), 'Focus stays on the chosen mana link');
+await page.locator('select[name="type"]').selectOption({ index: 1 });
+await page.waitForURL(/type=/);
+await settled();
+check(/class=mage/.test(page.url()) && /cost=7/.test(page.url()), 'The form keeps the mana chosen by a link: ' + page.url());
+fetches.length = 0;
+await page.goBack();
+await settled();
+check(/cost=7/.test(page.url()) && !/type=/.test(page.url()) && await page.locator('select[name="type"]').inputValue() === '' && await marked(), 'Back restores the previous list without a reload');
+check(fetches.length === 0, 'Back is served from memory');
+await page.goBack();
+await settled();
+check(page.url() === `${base}/library/?class=mage` && await page.locator('.hscl-links a[aria-current]').first().textContent() === 'Все', 'Back again restores the mana filter');
+await page.goForward();
+await settled();
+check(/cost=7/.test(page.url()) && await marked(), 'Forward works too');
+await page.locator('.hscl-summary a', { hasText: 'сбросить' }).first().click();
+await page.waitForURL(`${base}/library/`);
+await settled();
+check(new URL(page.url()).search === '' && await marked(), 'Reset leads to the clean list');
 const search = page.locator('input[name="q"]');
-await search.fill(fixture.card.name.slice(0, 5));
-await Promise.all([page.waitForURL(/q=/), search.press('Enter')]);
-check(await page.locator('.hscl-card__name', { hasText: fixture.card.name }).count() === 1, 'Search finds the card by name');
+fetches.length = 0;
+await search.pressSequentially(fixture.card.name.slice(0, 5), { delay: 40 });
+await page.waitForURL(/q=/);
+await settled();
+check(await page.locator('.hscl-card__name', { hasText: fixture.card.name }).count() === 1 && await marked(), 'Search applies while typing and finds the card');
+check(fetches.length <= 2, 'Typing sends one request after a pause, not one per key: ' + fetches.length);
+check(await page.evaluate(() => document.activeElement?.getAttribute('name')) === 'q' && await search.inputValue() === fixture.card.name.slice(0, 5), 'The search field keeps the focus and text');
 check(!/[?&](sort|rank|view|class)=/.test(page.url()), 'Search sends only the query: ' + page.url());
 await page.goto(`${base}/library/?q=zzzzzzzzzz`);
 check(await page.locator('.hscl-grid').count() === 0 && (await page.locator('#hs-card-library').textContent()).includes('Таких карт нет'), 'Empty result shows a message, not an empty grid');
 await page.goto(`${base}/library/?view=table`);
 check(await page.locator('table.hscl-table tbody tr').count() === 48 && await page.locator('table.hscl-table caption').count() === 1, 'Table view');
 check(await overflow(page) <= 0, 'Table view does not widen the page');
+
+// Back from a card page returns to the filtered list where it was scrolled (the browser restores scroll).
+await page.goto(`${base}/library/`);
+await page.locator('select[name="class"]').selectOption('mage');
+await page.waitForURL(/class=mage/);
+await settled();
+await page.evaluate(() => window.scrollTo(0, 900));
+await page.waitForTimeout(300);
+// The card shown in the middle of the screen, and where it is.
+const onScreen = () => page.evaluate(() => { const card = [...document.querySelectorAll('.hscl-card')].find(c => c.getBoundingClientRect().top >= 0); return card ? [card.querySelector('.hscl-card__name').textContent, Math.round(card.getBoundingClientRect().top)] : null; });
+const cardLink = page.locator('.hscl-card__link').nth(20);
+await cardLink.scrollIntoViewIfNeeded();
+await page.waitForTimeout(300);
+const seen = await onScreen();
+await Promise.all([page.waitForURL(/\/library\/[a-z0-9-]+-\d+\/$/), cardLink.click()]);
+await page.goBack();
+await page.waitForLoadState('load');
+await page.waitForTimeout(500);
+const back = await onScreen();
+check(/class=mage/.test(page.url()) && seen && back && seen[0] === back[0] && Math.abs(seen[1] - back[1]) < 40, 'Back from a card page restores the list where it was: ' + JSON.stringify([seen, back]));
+
+// Pages and tabs.
+await page.goto(`${base}/library/`);
+await page.evaluate(() => { window.hsclMarker = 1; });
+const firstPage = await page.locator('.hscl-card__name').first().textContent();
+await page.locator('a[rel="next"]').first().click();
+await page.waitForURL(/page=2/);
+await settled();
+check(await marked() && await page.locator('.hscl-card__name').first().textContent() !== firstPage, 'Next page swaps the cards without a reload');
+check(await page.waitForFunction(() => Math.abs(document.getElementById('hscl-results').getBoundingClientRect().top) <= 2, null, { timeout: 3000 }).then(() => true, () => false), 'The new page starts at the top of the list');
+fetches.length = 0;
+await page.locator('.hscl-modes a', { hasText: 'Вольный' }).hover();
+await page.waitForTimeout(400);
+check(fetches.some(u => u.endsWith('/library/wild/')), 'Hovering a tab prefetches it');
+const prefetched = fetches.length;
+await page.locator('.hscl-modes a', { hasText: 'Вольный' }).click();
+await page.waitForURL(`${base}/library/wild/`);
+await settled();
+check(fetches.length === prefetched && await marked(), 'The prefetched tab opens without another request or a reload');
+check((await page.locator('h1').textContent()).includes('Вольного') && await page.locator('.hscl-modes [aria-current="page"]').textContent() === 'Вольный', 'Wild tab shows the Wild list');
+check(await page.title() === await freshTitle(`${base}/library/wild/`), 'Tab title follows');
+await page.waitForTimeout(300);
+const bar = await page.evaluate(() => { const b = document.querySelector('.hscl-modes .hscl-tabbar').getBoundingClientRect(); const a = document.querySelector('.hscl-modes a[aria-current]').getBoundingClientRect(); return [Math.abs(b.left - a.left), Math.abs(b.width - a.width), Math.abs(b.bottom - a.bottom)]; });
+check(bar.every(d => d < 1.5), 'The tab bar sits under the current tab: ' + bar.join(','));
+await page.screenshot({ path: `${shots}/wild-after-tab.png`, animations: 'disabled' });
+// Slow answers show the loading state over the old list.
+await page.route(/\/library\/wild\/\?class=hunter/, async route => { await new Promise(r => setTimeout(r, 900)); await route.continue(); });
+await page.locator('select[name="class"]').selectOption('hunter');
+await page.waitForSelector('#hs-card-library.hscl-loading[aria-busy="true"]');
+await page.screenshot({ path: `${shots}/wild-loading.png` });
+await page.waitForURL(/class=hunter/);
+await settled();
+check(await page.locator('#hs-card-library[aria-busy]').count() === 0 && await marked(), 'Loading state while a slow answer comes, then the list');
+await page.unroute(/\/library\/wild\/\?class=hunter/);
+await page.waitForFunction(() => document.getElementById('hscl-live')?.textContent.includes('Найдено'), null, { timeout: 2000 }).catch(() => {});
+check((await page.locator('#hscl-live').textContent()).includes('Найдено'), 'A status tells screen readers what the list shows: ' + await page.locator('#hscl-live').textContent());
+// The newest choice wins over a slower earlier answer, with one history entry, and nothing shifts meanwhile.
+await page.route(/\/library\/wild\/\?class=druid$/, async route => { await new Promise(r => setTimeout(r, 1200)); await route.continue().catch(() => {}); });
+const entries = await page.evaluate(() => history.length);
+await page.evaluate(() => { window.hsclShift = 0; });
+await page.locator('select[name="class"]').selectOption('druid');
+await page.waitForTimeout(150);
+await page.locator('select[name="type"]').selectOption({ index: 1 });
+await page.waitForURL(/class=druid&type=/);
+await settled();
+await page.waitForTimeout(1500);
+check(/class=druid&type=/.test(page.url()) && await page.locator('select[name="type"]').inputValue() !== '' && await marked(), 'A slow earlier answer never replaces the newer choice: ' + page.url());
+check(await page.evaluate(() => history.length) === entries + 1, 'The superseded request adds no history entry');
+check(await page.evaluate(() => window.hsclShift) < 0.01, 'Nothing shifts with a slow answer: ' + await page.evaluate(() => window.hsclShift));
+await page.unroute(/\/library\/wild\/\?class=druid$/);
+// A swap stays below 50 ms of main-thread work on a four times slower processor.
+const cdp = await context.newCDPSession(page);
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+await page.evaluate(() => {
+	window.hsclLong = [];
+	window.hsclSwaps = [];
+	new MutationObserver(() => {
+		if (document.documentElement.hasAttribute('data-hscl-busy')) window.hsclSwaps.push([performance.now(), Infinity]);
+		else if (window.hsclSwaps.length) window.hsclSwaps[window.hsclSwaps.length - 1][1] = performance.now();
+	}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-hscl-busy'] });
+});
+for (const [name, value] of [['class', 'mage'], ['class', 'priest'], ['class', 'mage']]) {
+	await page.locator(`select[name="${name}"]`).selectOption(value);
+	await page.waitForURL(new RegExp(`class=${value}`));
+	await settled();
+}
+const timing = await page.evaluate(() => ({ long: window.hsclLong, swaps: window.hsclSwaps.map(([a, b]) => [Math.round(a), Math.round(b)]) }));
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+report.longTasks = timing;
+// Tasks that begin inside a swap (from the request to the frame after the new list) are the library's; a task that
+// began before belongs to the test driver dispatching the input.
+check(timing.swaps.length === 3, 'Every swap was timed: ' + timing.swaps.length);
+const ours = timing.long.filter(([start]) => timing.swaps.some(([from, to]) => start >= from && start <= to + 100));
+check(ours.every(([, duration]) => duration <= 50), 'No long task on a swap at 4× CPU slowdown: ' + JSON.stringify(timing));
 
 // Keyboard: the mode switch and filters are reachable and show focus.
 await page.goto(`${base}/library/`);
@@ -168,8 +314,19 @@ await Promise.all([page.waitForURL(`${base}/library/battlegrounds/minions/`), pa
 check(page.url() === `${base}/library/battlegrounds/minions/`, 'Overview leads to minions');
 check(await page.locator('h3.hscl-h3', { hasText: 'Таверна 1' }).count() === 1, 'Minions grouped by tavern tier');
 await save(page, 'battlegrounds-minions');
+await page.evaluate(() => { window.hsclMarker = 1; });
 await page.locator('select[name="sort"]').selectOption('impact');
-await Promise.all([page.waitForURL(/sort=impact/), page.locator('.hscl-filters button[type="submit"]').click()]);
+await page.waitForURL(/sort=impact/);
+await settled();
+check(await marked() && await page.locator('.hscl-card').count() > 0, 'Battlegrounds sort applies without a reload');
+await page.locator('.hscl-kinds a', { hasText: 'Заклинания таверны' }).click();
+await page.waitForURL(/\/battlegrounds\/spells\//);
+await settled();
+check(await marked() && await page.locator('.hscl-kinds [aria-current="page"]').textContent() === 'Заклинания таверны', 'Battlegrounds kind tabs switch without a reload');
+await page.goBack();
+await settled();
+check(/minions\/\?sort=impact/.test(page.url()) && await page.locator('select[name="sort"]').inputValue() === 'impact', 'Back returns to the sorted minions');
+await page.goto(`${base}/library/battlegrounds/minions/?sort=impact`);
 check((await head(page)).robots.includes('noindex'), 'Sorted list is noindex');
 await page.goto(`${base}/library/battlegrounds/minions/?pool=archive`);
 check(await page.locator('.hscl-card').count() > 0, 'Archive lists removed minions');
@@ -232,6 +389,35 @@ if (themed === 'dark') {
 	await night.screenshot({ path: `${shots}/card-dark.png`, animations: 'disabled' });
 }
 await dark.close();
+
+// Reduced motion: the same swaps without animation.
+const calm = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+await stubArt(calm);
+const still = await calm.newPage();
+still.on('pageerror', e => report.errors.push(e.message));
+await still.goto(`${base}/library/`);
+check(await still.locator('.hscl-modes .hscl-tabbar').evaluate(el => getComputedStyle(el).transitionDuration === '0s'), 'Reduced motion: the tab bar does not slide');
+await still.evaluate(() => { window.hsclMarker = 1; window.hsclFaded = 0; new MutationObserver(m => { for (const r of m) if (r.target.classList?.contains('hscl-enter')) window.hsclFaded++; }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class'] }); });
+await still.locator('select[name="class"]').selectOption('mage');
+await still.waitForURL(/class=mage/);
+await still.waitForTimeout(300);
+check(await still.evaluate(() => window.hsclMarker === 1 && window.hsclFaded === 0 && !document.querySelector('.hscl-fade, .hscl-enter')), 'Reduced motion: filters apply without fading');
+await calm.close();
+
+// Without the script: the button submits the GET form and links are plain links.
+const plain = await browser.newContext({ viewport: { width: 1280, height: 900 }, javaScriptEnabled: false });
+await stubArt(plain);
+const bare = await plain.newPage();
+await bare.goto(`${base}/library/`);
+check(await bare.locator('.hscl-filters .hscl-button').isVisible(), 'Without the script the button is shown');
+await bare.locator('select[name="class"]').selectOption('mage');
+await bare.waitForTimeout(300);
+check(bare.url() === `${base}/library/`, 'Without the script a select waits for the button');
+await Promise.all([bare.waitForURL(/class=mage/), bare.locator('.hscl-filters .hscl-button').click()]);
+check(await bare.locator('select[name="class"]').inputValue() === 'mage' && await bare.locator('.hscl-card').count() > 0, 'Without the script the form filters on the server: ' + bare.url());
+await Promise.all([bare.waitForURL(`${base}/library/wild/`), bare.locator('.hscl-modes a', { hasText: 'Вольный' }).click()]);
+check((await bare.locator('h1').textContent()).includes('Вольного'), 'Without the script the tabs are links');
+await plain.close();
 
 check(artRequests > 0, 'Card art was requested from the art hosts');
 check(report.errors.length === 0, 'No page errors: ' + report.errors.join('; '));

@@ -340,9 +340,12 @@ final class HS_Card_Library_Page {
 		return null !== self::$body && self::current() ? __DIR__ . '/template.php' : $template;
 	}
 
-	/** Markup built in prepare(), escaped while building. */
+	/**
+	 * Markup built in prepare(), escaped while building. The root and its end marker let the script
+	 * cut the library out of a fetched page without parsing the whole document.
+	 */
 	public static function body(): string {
-		return self::$body ?? '';
+		return null === self::$body ? '' : '<div id="hscl-root" class="hscl-root">' . self::$body . '<i id="hscl-root-end" hidden></i></div>';
 	}
 
 	/** Forget the built page and route (tests and long CLI runs). */

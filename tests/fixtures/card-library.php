@@ -83,7 +83,25 @@ final class Fake_Wpdb {
         $prefix = stripslashes(rtrim($prepared[1][0], '%'));
         return array_values(array_filter(array_keys($GLOBALS['options']), static fn($name) => str_starts_with($name, $prefix)));
     }
+    // The lock's INSERT IGNORE and compare-and-delete, as the database answers them.
+    public function query($prepared) {
+        [$name, $value] = $prepared[1];
+        if (str_starts_with($prepared[0], 'INSERT IGNORE')) {
+            if (array_key_exists($name, $GLOBALS['options'])) {
+                return 0;
+            }
+            $GLOBALS['options'][$name] = $value;
+            return 1;
+        }
+        if (str_starts_with($prepared[0], 'DELETE') && ($GLOBALS['options'][$name] ?? null) === $value) {
+            unset($GLOBALS['options'][$name]);
+            return 1;
+        }
+        return 0;
+    }
+    public function get_var($prepared) { return $GLOBALS['options'][$prepared[1][0]] ?? null; }
 }
+function wp_generate_password($length = 12, $special = true) { return substr(md5(uniqid('', true)), 0, $length); }
 $wpdb = new Fake_Wpdb();
 function maybe_serialize($value) { return is_array($value) || is_object($value) ? serialize($value) : $value; }
 ini_set('error_log', '/dev/null');
@@ -301,6 +319,26 @@ function rebuild_due(): void {
     unset($GLOBALS['scheduled'][HS_Card_Library_Sync::CONTINUE_HOOK]);
 }
 check([] === orphans(), 'The first import leaves no orphan');
+
+// The lock: a running import blocks a second one, a crashed run's lock expires, and a run always releases it.
+check(!isset($options['hs_card_library_sync_lock']), 'A finished run releases its lock');
+$options['hs_card_library_sync_lock'] = time() . ':other';
+check('locked' === HS_Card_Library_Sync::run()['skipped'] && time() . ':other' === $options['hs_card_library_sync_lock'], 'A held lock skips the run and stays with its owner');
+$options['hs_card_library_sync_lock'] = (time() - 301) . ':crashed';
+check('' === HS_Card_Library_Sync::run()['skipped'] && !isset($options['hs_card_library_sync_lock']), 'An expired lock is taken over and released');
+check('' !== HS_Card_Library_Store::lock('hs_card_library_probe_lock', 300) && '' === HS_Card_Library_Store::lock('hs_card_library_probe_lock', 300), 'Only one taker gets the lock');
+unset($options['hs_card_library_probe_lock']);
+
+// A rebuild that was published but whose state was not saved is not published twice.
+$parsed_all = array_values(array_filter(array_map([HS_Card_Library_Parse::class, 'constructed'], card_library_constructed())));
+$twice = HS_Card_Library_Build::add_cards(HS_Card_Library_Build::start(), $parsed_all);
+$first_commit = HS_Card_Library_Build::commit_cards($twice, 1000, 300);
+HS_Card_Library_Snapshot::forget();
+$second_commit = HS_Card_Library_Build::commit_cards($twice, 1000, 300);
+check($first_commit[0] && [false, []] === $second_commit && [] === array_diff(HS_Card_Library_Build::written($twice), array_keys($options)), 'A second commit of the same rebuild changes and removes nothing');
+$options[HS_Card_Library_Sync::BUILD_OPTION]['retired'][] = ['at' => 0, 'names' => $first_commit[1]];
+HS_Card_Library_Sync::run();
+check([] === orphans(), 'No orphan after the double commit: ' . json_encode(orphans()));
 
 // A shrunken catalog or Battlegrounds kind does not replace a complete one, and leaves nothing behind.
 $before = [count(HS_Card_Library_Snapshot::cards()), count(HS_Card_Library_Snapshot::bg_cards('minion')), $options[HS_Card_Library_Snapshot::CARDS_OPTION], $options[HS_Card_Library_Snapshot::BG_OPTION]];

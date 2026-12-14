@@ -85,15 +85,15 @@ final class HS_Card_Library_Render_List {
 		$list  = self::found( $format, $selection );
 		$page  = HS_Card_Library_Filters::paginate( $list, (int) $selection['page'] );
 		$html .= self::constructed_form( $path, $format, $selection, $all, null !== $stats );
-		$html .= self::summary( count( $list ), $path, $selection, null !== $stats );
+		$found = self::summary( count( $list ), $path, $selection, null !== $stats );
 		if ( array() === $list ) {
-			$html .= '<p class="hscl-empty">Таких карт нет. <a href="' . esc_url( home_url( $path ) ) . '">Сбросить фильтры</a></p>';
+			$found .= '<p class="hscl-empty">Таких карт нет. <a href="' . esc_url( home_url( $path ) ) . '">Сбросить фильтры</a></p>';
 		} elseif ( 'table' === $selection['view'] ) {
-			$html .= self::table( $page['items'], $format, null !== $stats );
+			$found .= self::table( $page['items'], $format, null !== $stats );
 		} else {
-			$html .= self::grid( $page['items'], $selection['sort'] );
+			$found .= self::grid( $page['items'], $selection['sort'] );
 		}
-		$html .= HS_Card_Library_Render::pages( $path, $selection, $page['page'], $page['pages'] );
+		$html .= HS_Card_Library_Render::results( $found . HS_Card_Library_Render::pages( $path, $selection, $page['page'], $page['pages'] ) );
 		return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Ещё по колодам', HS_Card_Library_Render::constructed_related() ) );
 	}
 

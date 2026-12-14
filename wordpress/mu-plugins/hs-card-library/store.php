@@ -64,6 +64,49 @@ final class HS_Card_Library_Store {
 	}
 
 	/**
+	 * Take a named lock atomically: one INSERT IGNORE either creates the row or finds it held. A lock
+	 * older than its lifetime (a crashed run) is removed only if it still holds the stale token.
+	 *
+	 * @param string $name Option name.
+	 * @param int    $ttl  Lifetime in seconds.
+	 * @return string Token to release with, or '' when another run holds the lock.
+	 */
+	public static function lock( string $name, int $ttl ): string {
+		global $wpdb;
+		$token = time() . ':' . wp_generate_password( 12, false );
+		for ( $attempt = 0; $attempt < 2; $attempt++ ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- an atomic lock cannot go through the option cache.
+			if ( 1 === (int) $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')", $name, $token ) ) ) {
+				return $token;
+			}
+			$held = (string) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $name ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- see above.
+			if ( '' !== $held && time() - (int) $held < $ttl ) {
+				return '';
+			}
+			self::unlock( $name, $held );
+		}
+		return '';
+	}
+
+	/**
+	 * Release a lock if it still holds this token.
+	 *
+	 * @param string $name  Option name.
+	 * @param string $token Token from lock().
+	 */
+	public static function unlock( string $name, string $token ): void {
+		global $wpdb;
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s", $name, $token ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- see lock().
+	}
+
+	/** Drop the request's in-memory copies of options read so far (not the persistent cache). */
+	public static function release(): void {
+		if ( function_exists( 'wp_cache_supports' ) && wp_cache_supports( 'flush_runtime' ) ) {
+			wp_cache_flush_runtime();
+		}
+	}
+
+	/**
 	 * Failures recorded since the last call, which clears them.
 	 *
 	 * @return list<string>
