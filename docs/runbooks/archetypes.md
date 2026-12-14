@@ -60,7 +60,9 @@ JavaScript get full pages. `archetypes.js` enhances them:
 - the browser keeps its own scroll restoration (`auto`); list history entries carry the scroll offset
   (refreshed at most once a second while scrolling and on leaving; a history call the browser refuses,
   as Safari does past about 100 calls in 30 s, never stops a swap), which an in-page back or forward
-  restores after the swap. A `#fragment` change keeps the view;
+  restores after the swap. A `#fragment` change keeps the view, unless a newer view is still loading or
+  half put in: then back or forward wins over it. A redirected answer is not swapped in; the browser
+  loads its target (same origin) or the address asked for;
 - a screen-reader status line reads the new table caption, also for a class chosen in place;
 - Yandex Metrika, when loaded, gets a virtual page view per new history entry: `ym(id, 'hit', url)` for
   every counter of `Ya.Metrika2.counters()`. Back and forward send nothing. Google Analytics 4 is not
@@ -69,12 +71,16 @@ JavaScript get full pages. `archetypes.js` enhances them:
 The browser suite checks: no page load (a window marker survives), URL, back and forward, the cache,
 an aborted request, a class chosen during a slow request, the loading state, layout shift 0 also after a
 slow answer, scroll after back from an archetype page and after an in-page back, a hash change, the
-counter (no page view on back, none for a swap cut short by back), and the long animation frames of six
+counter (no page view on back, none for a swap cut short by back), back during a slow newer choice, and
+the long animation frames of six
 swaps at 4x CPU. A frame is the swap's when archetypes.js ran in it, a job mark falls inside it, or it
 has no scripts (rendering only) and starts after the click and within 50 ms of the last job mark. Every
 such frame must have a `blockingDuration` of at most 10 ms: as that value already leaves out the first
 50 ms of each task, no task of a swap, rendering included, may run longer than about 60 ms. The report
-lists them with their script attribution (`swapFrames`, `otherFrames`). Also
+lists them with their script attribution (`swapFrames`, `otherFrames`). So the gate cannot pass blind,
+each measured swap must leave at least seven job marks and its `parse` and `history` measures, and a
+positive control (a job mark followed by 120 ms of work in one frame) must be seen as ours with more
+than 10 ms blocking; the control stays out of the swap figures (`loafControl`, `swapMarks`). Also
 reduced motion and the no-JavaScript links. It records `.artifacts/archetypes/video/filters.webm`.
 
 The owner's rule: no explanatory or SEO prose in the page body. No intro paragraphs, how-to hints

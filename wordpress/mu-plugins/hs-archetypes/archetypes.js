@@ -332,6 +332,14 @@
 		}
 		cache.delete(href);
 		var request = window.fetch(href, { credentials: 'same-origin', headers: { Accept: 'text/html' }, signal: signal }).then(function (response) {
+			// A redirected answer belongs to another address: the browser loads that address itself (a
+			// same-origin target directly, any other through the address asked for).
+			var final = response.url ? new URL(response.url) : null;
+			if (response.redirected || (final && final.pathname + final.search !== href)) {
+				var moved = new Error('Redirected');
+				moved.target = final && final.origin === window.location.origin ? final.href : null;
+				throw moved;
+			}
 			if (!response.ok || !/text\/html/.test(response.headers.get('Content-Type') || '')) {
 				throw new Error('Unexpected answer');
 			}
@@ -605,15 +613,18 @@
 				}
 			}),
 			// The bars read positions a frame later, once the browser has laid the switches out.
+			// Superseded, the bars stay where the newer choice put them; its own swap places them.
 			named('bars', function () {
-				placeBars(from);
+				if (mine === ticket) {
+					placeBars(from);
+				}
 			}),
-			// Superseded, the swap gets no title, history entry or page view (shown still names the view on
-			// screen, for the next choice).
+			// Superseded, the swap gets no history entry or page view; shown and the title still name the view
+			// on screen, for the next choice.
 			named('history', function () {
 				var current = mine === ticket;
 				var referer = shown;
-				if (current && doc.title) {
+				if (doc.title) {
 					document.title = doc.title;
 				}
 				if (current && add) {
@@ -634,9 +645,11 @@
 				var caption = current.querySelector('caption');
 				var note = current.querySelector('.hs-arch-note');
 				live.textContent = caption ? caption.textContent : (note ? note.textContent : '');
-				restoreFocus(key);
-				if (typeof y === 'number' && mine === ticket) {
-					window.scrollTo(0, y);
+				if (mine === ticket) {
+					restoreFocus(key);
+					if (typeof y === 'number') {
+						window.scrollTo(0, y);
+					}
 				}
 				swaps += 1;
 				root.setAttribute('data-hs-arch-swaps', String(swaps));
@@ -701,7 +714,7 @@
 			}
 			window.clearTimeout(slow);
 			if (!error || error.name !== 'AbortError') {
-				window.location.assign(url.href);
+				window.location.assign(error && error.target ? error.target : url.href);
 			}
 		});
 	}
@@ -835,8 +848,9 @@
 		window.addEventListener('popstate', function (event) {
 			window.clearTimeout(saving);
 			saving = 0;
-			// A change of the #fragment alone keeps the view on screen.
-			if (event.state && event.state.hsArchetypes && bare(window.location.href) !== bare(shown)) {
+			// A change of the #fragment alone keeps the view on screen, unless a newer view is still on its
+			// way: then Back or Forward wins over it.
+			if (event.state && event.state.hsArchetypes && (bare(window.location.href) !== bare(shown) || inflight || queue.length)) {
 				go(new URL(window.location.href), false, typeof event.state.y === 'number' ? event.state.y : undefined);
 			}
 		});
