@@ -76,6 +76,11 @@ $calls = 0;
 $hooks[$hook]();
 expect($calls === 17 && count($purges) === 1, 'Import all slices');
 $live = HS_BG_Strategies_Sync::apply($catalog);
+foreach ($catalog['rows'] as $slug => $row) {
+    foreach (['desc', 'plan', 'tech', 'tip'] as $field) {
+        expect($live['rows'][$slug][$field] === $row[$field], "Preserve guide $slug/$field");
+    }
+}
 $entry = $live['rows']['undead-attack'];
 expect($entry['sources']['hs']['tier'] === 'C' && $entry['sources']['fs']['diff'] === 'Easy', 'Both ratings');
 expect($entry['boards'] === $catalog['rows']['undead-attack']['boards'], 'Keep editorial content');

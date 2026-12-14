@@ -777,12 +777,22 @@ html[data-hs-theme="dark"] #hs-bg-catalog {
 	color: #fff;
 }
 #hs-bg-strategies #view .step {
-	display: flex;
-	gap: 14px;
+	display: grid;
+	grid-template-columns: 30px minmax(0, 1fr);
+	align-items: center;
+	align-content: start;
+	gap: 8px 10px;
 	margin-top: 22px;
 }
+#hs-bg-strategies #view .step h3 {
+	margin: 0;
+}
+#hs-bg-strategies #view #guide p {
+	grid-column: 1 / -1;
+	overflow-wrap: anywhere;
+	text-wrap: pretty;
+}
 #hs-bg-strategies #view .step span {
-	flex: none;
 	display: grid;
 	place-items: center;
 	width: 30px;
@@ -950,7 +960,6 @@ html[data-hs-theme="dark"] #hs-bg-catalog {
 	}
 	#hs-bg-strategies #view .step {
 		margin-top: 16px;
-		gap: 10px;
 	}
 	#hs-bg-strategies #view h2 {
 		font-size: 20px;
@@ -1277,21 +1286,13 @@ html[data-hs-theme="dark"] #hs-bg-catalog {
 #hs-bg-catalog #view #guide {
 	margin-bottom: 28px;
 }
-#hs-bg-strategies #view .steps,
-#hs-bg-strategies #view .advice {
+#hs-bg-strategies #view .steps {
 	display: grid;
-	grid-template-columns: repeat(3,1fr);
+	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 26px;
 }
-#hs-bg-strategies #view .advice {
-	grid-template-columns: 1fr 1fr;
-}
-#hs-bg-strategies #view .advice aside:first-child {
+#hs-bg-strategies #view .advice aside {
 	border-left-color: var(--accent);
-}
-#hs-bg-strategies #view .guideLinks {
-	gap: 18px;
-	flex-wrap: wrap;
 }
 #hs-bg-strategies #view .cardGroup {
 	display: grid;
@@ -1420,8 +1421,7 @@ html[data-hs-theme="dark"] #hs-bg-catalog {
 		justify-content: space-between;
 	}
 	#hs-bg-strategies #view #cardset,
-	#hs-bg-strategies #view .steps,
-	#hs-bg-strategies #view .advice {
+	#hs-bg-strategies #view .steps {
 		grid-template-columns: 1fr;
 		gap: 0;
 	}
@@ -1448,9 +1448,6 @@ html[data-hs-theme="dark"] #hs-bg-catalog {
 	}
 	#hs-bg-strategies #view .advice aside {
 		margin: 14px 0;
-	}
-	#hs-bg-strategies #view .guideLinks {
-		gap: 12px;
 	}
 	#hs-bg-catalog #tip.hasCard {
 		width: min(230px,57vw,30svh);
@@ -1726,9 +1723,6 @@ html[data-hs-theme="dark"] #hs-bg-catalog {
 #hs-bg-catalog .below {
 	margin-top: 0;
 	font-size: 14px;
-}
-#hs-bg-strategies #view .advice {
-	grid-template-columns: 1fr;
 }
 #hs-bg-strategies #view .cardGroup {
 	display: block;
