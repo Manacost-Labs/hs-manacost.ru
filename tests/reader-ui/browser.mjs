@@ -347,6 +347,7 @@ try {
   assert.equal(new URL(page.url()).search, '', 'the failure marker is removed so a reload shows the normal prompt');
   await ready();
   assert.equal(await status.textContent(), 'Один аккаунт для Manacost и HearthPulse');
+  assert.equal(await page.locator('[data-mc-reader-root]').getAttribute('data-reader-checking'), null, 'the sign-in placeholder clears for guests');
   assert.equal(await page.getByRole('heading', { name: 'Личный кабинет', level: 1 }).count(), 1);
   assert.equal(await page.getByText('Профиль Манакоста', { exact: true }).count(), 0);
   assert.equal(await page.getByRole('heading', { name: 'Сохранённые статьи', level: 2 }).count(), 0, 'unavailable future navigation must not be rendered');
@@ -392,6 +393,7 @@ try {
     await page.locator('[data-reader-profile-overview]').waitFor({ state: 'visible' });
     await assertThemeOuterAlignment(width);
     assert.equal(await page.locator('[data-reader-identity]').textContent(), 'Читатель Манакоста');
+    assert.equal(await page.locator('[data-mc-reader-root]').getAttribute('data-reader-checking'), null, 'the sign-in placeholder clears once signed in');
     await page.locator('[data-reader-paid]').waitFor({ state: 'visible' });
     await page.locator('[data-reader-administrator]').waitFor({ state: 'visible' });
     await page.locator('[data-reader-avatar-image]').waitFor({ state: 'visible' });
@@ -831,6 +833,7 @@ try {
   logoutStatus = 503;
   await page.getByRole('button', { name: 'Выйти', exact: true }).click();
   await retry.waitFor();
+  assert.equal(await page.locator('[data-mc-reader-root]').getAttribute('data-reader-checking'), null, 'the sign-in placeholder clears on a failed logout');
   assert.equal(await page.locator('[data-reader-identity]').textContent(), '');
   logoutStatus = 204;
   await retry.click();
