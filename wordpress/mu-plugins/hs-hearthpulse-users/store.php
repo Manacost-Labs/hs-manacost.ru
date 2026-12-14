@@ -18,6 +18,9 @@ final class HS_HearthPulse_Users_Store {
 	/** Production location, written by the HearthPulse service (see its DEPLOYMENT.md). */
 	public const PRODUCTION_PATH = '/var/lib/manacost-ecosystem/users.sqlite';
 
+	/** Hosts of the production site (the .com mirror shares its runtime). */
+	public const PRODUCTION_HOSTS = array( 'hs-manacost.ru', 'hs-manacost.com' );
+
 	/** Rows per page. */
 	public const PER_PAGE = 50;
 
@@ -66,16 +69,18 @@ final class HS_HearthPulse_Users_Store {
 	/**
 	 * Database path for this site, or '' where the screen must stay empty.
 	 *
-	 * Only production reads the real file. Staging runs as the same system user and could open it,
-	 * but must not show production personal data; a disposable local stack passes a fixture through
-	 * the filter.
+	 * Only the production site reads the real file. Staging runs as the same system user and could open
+	 * it, but must not show production personal data, so both the environment and the site host must
+	 * be production's; a disposable local stack passes a fixture through the filter.
 	 */
 	public static function configured_path(): string {
-		$environment = function_exists( 'wp_get_environment_type' ) ? wp_get_environment_type() : 'production';
-		$default     = 'production' === $environment ? self::PRODUCTION_PATH : '';
-		$path        = 'production' === $environment || 'local' === $environment
-			? (string) apply_filters( 'hs_hearthpulse_users_db_path', $default )
-			: '';
+		$environment = function_exists( 'wp_get_environment_type' ) ? wp_get_environment_type() : '';
+		$path        = '';
+		if ( 'production' === $environment && in_array( (string) wp_parse_url( home_url(), PHP_URL_HOST ), self::PRODUCTION_HOSTS, true ) ) {
+			$path = (string) apply_filters( 'hs_hearthpulse_users_db_path', self::PRODUCTION_PATH );
+		} elseif ( 'local' === $environment ) {
+			$path = (string) apply_filters( 'hs_hearthpulse_users_db_path', '' );
+		}
 		return '' !== $path && str_starts_with( $path, '/' ) && ! str_contains( $path, "\0" ) ? $path : '';
 	}
 
@@ -151,6 +156,16 @@ final class HS_HearthPulse_Users_Store {
 	}
 
 	/**
+	 * SQL condition of a manual grant that still gives access: active, not revoked, not expired
+	 * (as HearthPulse itself decides).
+	 *
+	 * @param string $alias Table alias with a dot, or ''.
+	 */
+	private static function active_grant( string $alias ): string {
+		return "{$alias}active = 1 AND COALESCE({$alias}revoked_at, '') = '' AND (COALESCE({$alias}expires_at, '') = '' OR {$alias}expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))";
+	}
+
+	/**
 	 * Totals for the summary line and the status views.
 	 *
 	 * @return array<string, int>
@@ -164,7 +179,7 @@ final class HS_HearthPulse_Users_Store {
 			'unpaid'     => $this->number( 'SELECT COUNT(*) FROM users u LEFT JOIN subscriptions s ON s.user_id = u.id WHERE COALESCE(s.has_access, 0) = 0' ),
 			'boosty'     => $this->number( "SELECT COUNT(*) FROM subscriptions WHERE has_access = 1 AND (',' || source || ',') LIKE '%,boosty,%'" ),
 			'telegram'   => $this->number( "SELECT COUNT(*) FROM subscriptions WHERE has_access = 1 AND (',' || source || ',') LIKE '%,telegram,%'" ),
-			'manual'     => $this->number( "SELECT COUNT(DISTINCT user_id) FROM manual_subscription_grants WHERE active = 1 AND COALESCE(revoked_at, '') = ''" ),
+			'manual'     => $this->number( 'SELECT COUNT(DISTINCT user_id) FROM manual_subscription_grants WHERE ' . self::active_grant( '' ) ),
 			'admins'     => $this->number( "SELECT COUNT(*) FROM users WHERE role = 'admin'" ),
 			'new_week'   => $this->number( 'SELECT COUNT(*) FROM users WHERE created_at >= ?', array( $week_ago ) ),
 			'active'     => $this->number( 'SELECT COUNT(DISTINCT user_id) FROM sessions WHERE last_seen_at >= ?', array( $month_ago ) ),
@@ -181,15 +196,18 @@ final class HS_HearthPulse_Users_Store {
 	private function search_condition( string $search ): array {
 		$handle = ltrim( $search, '@' );
 		$like   = '%' . addcslashes( mb_strtolower( $search, 'UTF-8' ), '\\%_' ) . '%';
-		$tag    = '%' . addcslashes( mb_strtolower( $handle, 'UTF-8' ), '\\%_' ) . '%';
 		$terms  = array(
 			"hs_lower(u.email) LIKE ? ESCAPE '\\'",
 			"hs_lower(u.name) LIKE ? ESCAPE '\\'",
 			"hs_lower(COALESCE(u.nickname, '')) LIKE ? ESCAPE '\\'",
 			'u.id = ?',
-			"EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id AND (hs_lower(COALESCE(i.username, '')) LIKE ? ESCAPE '\\' OR hs_lower(COALESCE(i.email, '')) LIKE ? ESCAPE '\\' OR i.provider_user_id = ?))",
+			"EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id AND hs_lower(COALESCE(i.email, '')) LIKE ? ESCAPE '\\')",
 		);
-		$params = array( $like, $like, $like, $search, $tag, $like, $handle );
+		$params = array( $like, $like, $like, $search, $like );
+		if ( '' !== $handle ) {
+			$terms[] = "EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id AND (hs_lower(COALESCE(i.username, '')) LIKE ? ESCAPE '\\' OR i.provider_user_id = ?))";
+			array_push( $params, '%' . addcslashes( mb_strtolower( $handle, 'UTF-8' ), '\\%_' ) . '%', $handle );
+		}
 		if ( ctype_digit( $search ) ) {
 			$terms[]  = 'u.public_numeric_id = ?';
 			$params[] = (int) $search;
@@ -222,7 +240,7 @@ final class HS_HearthPulse_Users_Store {
 
 		$source = (string) ( $filters['source'] ?? '' );
 		if ( 'manual' === $source ) {
-			$where[] = "EXISTS (SELECT 1 FROM manual_subscription_grants g WHERE g.user_id = u.id AND g.active = 1 AND COALESCE(g.revoked_at, '') = '')";
+			$where[] = 'EXISTS (SELECT 1 FROM manual_subscription_grants g WHERE g.user_id = u.id AND ' . self::active_grant( 'g.' ) . ')';
 		} elseif ( isset( self::SOURCES[ $source ] ) ) {
 			$where[]  = "COALESCE(s.has_access, 0) = 1 AND (',' || COALESCE(s.source, '') || ',') LIKE ?";
 			$params[] = '%,' . $source . ',%';
@@ -260,14 +278,16 @@ final class HS_HearthPulse_Users_Store {
 			'name'    => "hs_lower(COALESCE(NULLIF(u.nickname, ''), u.name, u.email)) {$direction}",
 		);
 		$order_sql = $orders[ (string) ( $filters['orderby'] ?? '' ) ] ?? $orders['created'];
-		$page      = max( 1, (int) ( $filters['paged'] ?? 1 ) );
+		$pages     = max( 1, (int) ceil( $total / self::PER_PAGE ) );
+		$page      = min( $pages, max( 1, (int) ( $filters['paged'] ?? 1 ) ) );
+		$grant     = self::active_grant( 'g.' );
 
 		$rows = $this->all(
 			"SELECT u.id, u.email, u.name, u.nickname, u.role, u.country, u.created_at, u.public_numeric_id,
 				u.newsletter_opt_in, u.blocked_at, s.has_access, s.source, s.stale,
 				(SELECT group_concat(provider, ',') FROM (SELECT DISTINCT i.provider FROM identities i WHERE i.user_id = u.id)) AS providers,
 				(SELECT MAX(se.last_seen_at) FROM sessions se WHERE se.user_id = u.id) AS last_seen,
-				(SELECT COUNT(*) FROM manual_subscription_grants g WHERE g.user_id = u.id AND g.active = 1 AND COALESCE(g.revoked_at, '') = '') AS manual
+				(SELECT COUNT(*) FROM manual_subscription_grants g WHERE g.user_id = u.id AND {$grant}) AS manual
 			{$from} {$where_sql} ORDER BY {$order_sql} LIMIT ? OFFSET ?",
 			array_merge( $params, array( self::PER_PAGE, ( $page - 1 ) * self::PER_PAGE ) )
 		);
@@ -298,10 +318,10 @@ final class HS_HearthPulse_Users_Store {
 			'user'         => $users[0],
 			'identities'   => $this->all( 'SELECT provider, username, email, verified_at, created_at FROM identities WHERE user_id = ? ORDER BY created_at', array( $id ) ),
 			'subscription' => $subscription[0] ?? null,
-			'grants'       => $this->all( 'SELECT active, granted_by, granted_at, revoked_at, expires_at, note FROM manual_subscription_grants WHERE user_id = ? ORDER BY granted_at DESC', array( $id ) ),
+			'grants'       => $this->all( 'SELECT ' . self::active_grant( '' ) . ' AS is_active, granted_by, granted_at, revoked_at, expires_at, note FROM manual_subscription_grants WHERE user_id = ? ORDER BY granted_at DESC', array( $id ) ),
 			'sessions'     => $this->all( 'SELECT client, region, created_at, last_seen_at, expires_at FROM sessions WHERE user_id = ? ORDER BY COALESCE(last_seen_at, 0) DESC LIMIT 20', array( $id ) ),
-			// idx_subscription_checks_user_time keeps this cheap next to millions of rows.
-			'checks'       => $this->all( 'SELECT source, has_access, checked_at FROM subscription_checks WHERE user_id = ? ORDER BY checked_at DESC LIMIT 10', array( $id ) ),
+			// Millions of rows: without its index this would scan them all, so a missing index fails fast instead.
+			'checks'       => $this->all( 'SELECT source, has_access, checked_at FROM subscription_checks INDEXED BY idx_subscription_checks_user_time WHERE user_id = ? ORDER BY checked_at DESC LIMIT 10', array( $id ) ),
 			'events'       => $this->all( 'SELECT event_type, COUNT(*) AS total, MAX(occurred_at) AS last FROM tracker_profile_events WHERE user_id = ? GROUP BY event_type ORDER BY total DESC', array( $id ) ),
 		);
 	}

@@ -4,7 +4,7 @@
 // through `php tests/hearthpulse-users/fixture-db.php <path>`, by the integration suite.
 
 /**
- * Write the fixture: 60 plain readers, «АннаНик» (Boosty + Telegram), a blocked admin and a manual grant.
+ * Write the fixture: 60 plain readers, «АннаНик» (Boosty + Telegram), a blocked admin, a manual grant and an expired one.
  *
  * @param string $path File to (re)create.
  * @param int    $now  Reference time.
@@ -51,7 +51,9 @@ function hs_hp_users_fixture_db( string $path, int $now ): void {
 			('boss', 'boss@example.test', 'Boss', 'admin', 'Беларусь', 0, 'B', 'SECRET-PASSWORD-HASH', '" . $iso( $now - 200 * 86400 ) . "', '" . $iso( $now ) . "',
 				NULL, NULL, NULL, '" . $iso( $now - 86400 ) . "', 'pb', NULL, NULL, NULL, NULL, 0),
 			('gift', 'gift@example.test', 'Подарок', 'user', '', 0, 'П', 'SECRET-PASSWORD-HASH', '" . $iso( $now - 3 * 86400 ) . "', '" . $iso( $now ) . "',
-				NULL, NULL, NULL, '', 'pg', 78, NULL, NULL, NULL, 1);
+				NULL, NULL, NULL, '', 'pg', 78, NULL, NULL, NULL, 1),
+		('late', 'late@example.test', 'Просрочено', 'user', '', 0, 'П', 'SECRET-PASSWORD-HASH', '" . $iso( $now - 10 * 86400 ) . "', '" . $iso( $now ) . "',
+			NULL, NULL, NULL, '', 'pl', 79, NULL, NULL, NULL, 1);
 		INSERT INTO identities (user_id, provider, provider_user_id, email, username, verified_at, created_at, updated_at) VALUES
 			('anna_1f2e', 'email', 'Anna@Example.test', 'Anna@Example.test', NULL, '" . $iso( $now ) . "', '" . $iso( $now ) . "', '" . $iso( $now ) . "'),
 			('anna_1f2e', 'telegram', '555001', NULL, 'anna_tg', '" . $iso( $now ) . "', '" . $iso( $now ) . "', '" . $iso( $now ) . "'),
@@ -61,7 +63,9 @@ function hs_hp_users_fixture_db( string $path, int $now ): void {
 			('anna_1f2e', 1, 'boosty,telegram', 'Подписка активна', '" . $iso( $now ) . "', 0, '{\"token\":\"SECRET-BOOSTY-JSON\"}', '{}', '" . $iso( $now ) . "', '{}'),
 			('boss', 0, 'none', '', '" . $iso( $now ) . "', 1, '{}', '{}', '" . $iso( $now ) . "', '{}'),
 			('gift', 1, '', 'Выдана вручную', '" . $iso( $now ) . "', 0, '{}', '{}', '" . $iso( $now ) . "', '{}');
-		INSERT INTO manual_subscription_grants VALUES ('gift', 1, '{\"all\":true}', 'boss', '" . $iso( $now ) . "', NULL, NULL, 'Стример', '" . $iso( $now ) . "', NULL);
+		INSERT INTO manual_subscription_grants VALUES
+		('gift', 1, '{\"all\":true}', 'boss', '" . $iso( $now ) . "', NULL, NULL, 'Стример', '" . $iso( $now ) . "', '" . $iso( $now + 30 * 86400 ) . "'),
+		('late', 1, '{\"all\":true}', 'boss', '" . $iso( $now - 60 * 86400 ) . "', NULL, NULL, 'Акция', '" . $iso( $now ) . "', '" . $iso( $now - 86400 ) . "');
 		INSERT INTO sessions VALUES
 			('SECRET-TOKEN-HASH-1', 'anna_1f2e', 'Anna@Example.test', " . ( ( $now + 9 * 86400 ) * 1000 ) . ", '" . $iso( $now - 86400 ) . "', " . ( ( $now - 3600 ) * 1000 ) . ", 'Chrome · Windows', 'RU'),
 			('SECRET-TOKEN-HASH-2', 'user5', 'reader5@example.test', " . ( ( $now + 9 * 86400 ) * 1000 ) . ", '" . $iso( $now - 60 * 86400 ) . "', " . ( ( $now - 50 * 86400 ) * 1000 ) . ", 'Safari · iOS', 'RU');

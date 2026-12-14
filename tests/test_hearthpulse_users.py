@@ -37,6 +37,11 @@ class HearthPulseUsersTest(unittest.TestCase):
         self.assertEqual([], statements, "every query only reads")
         self.assertEqual(store.count("->exec("), 1, "the only exec is PRAGMA query_only")
 
+    def test_big_table_is_read_only_through_its_index(self):
+        store = source("store.php")
+        self.assertEqual(1, len(re.findall(r"\bsubscription_checks\b", store)), "the screen never counts or scans subscription_checks")
+        self.assertIn("FROM subscription_checks INDEXED BY idx_subscription_checks_user_time WHERE user_id = ?", store)
+
     def test_secrets_are_never_selected(self):
         for name in ("store.php", "admin.php", "table.php"):
             text = source(name)
@@ -49,8 +54,10 @@ class HearthPulseUsersTest(unittest.TestCase):
         store = source("store.php")
         self.assertIn("public const PRODUCTION_PATH = '/var/lib/manacost-ecosystem/users.sqlite';", store)
         body = store[store.index("public static function configured_path()"):store.index("private function db()")]
-        self.assertIn("$default     = 'production' === $environment ? self::PRODUCTION_PATH : '';", body)
-        self.assertIn("'production' === $environment || 'local' === $environment", body)
+        self.assertIn("public const PRODUCTION_HOSTS = array( 'hs-manacost.ru', 'hs-manacost.com' );", store)
+        self.assertIn("function_exists( 'wp_get_environment_type' ) ? wp_get_environment_type() : '';", body, "unknown environment fails closed")
+        self.assertIn("if ( 'production' === $environment && in_array( (string) wp_parse_url( home_url(), PHP_URL_HOST ), self::PRODUCTION_HOSTS, true ) ) {", body)
+        self.assertEqual(1, body.count("self::PRODUCTION_PATH"), "only the production branch knows the real path")
 
     def test_administrators_only(self):
         admin = source("admin.php")

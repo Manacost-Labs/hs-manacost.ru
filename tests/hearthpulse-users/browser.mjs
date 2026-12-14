@@ -44,7 +44,7 @@ try {
   check(await page.locator('link[href*="hs-hearthpulse-users/admin.css"]').count() === 1, 'Screen stylesheet is loaded on the screen');
   const facts = await page.locator('.hs-hp-users-facts').textContent();
   check(facts.includes('Новых за 7 дней: 2') && facts.includes('Подписка через Boosty: 1') && facts.includes('Подписка выдана вручную: 1'), 'Summary line');
-  check((await page.locator('.subsubsub .all').textContent()).includes('(63)') && (await page.locator('.subsubsub .paid').textContent()).includes('(2)'), 'Views carry totals');
+  check((await page.locator('.subsubsub .all').textContent()).includes('(64)') && (await page.locator('.subsubsub .paid').textContent()).includes('(2)'), 'Views carry totals');
   check(await page.locator('#the-list > tr').count() === 50, 'First page has 50 rows');
   check((await rowTitles(page))[0] === 'АннаНик', 'Newest account first, nickname shown');
   const anna = page.locator('#the-list > tr').first();
@@ -88,7 +88,7 @@ try {
 
   await page.goto(screen);
   await Promise.all([page.waitForURL(/paged=2/), page.locator('.tablenav.top .next-page').click()]);
-  check(await page.locator('#the-list > tr').count() === 13 && (await rowTitles(page)).at(-1) === 'Boss', 'Second page holds the rest');
+  check(await page.locator('#the-list > tr').count() === 14 && (await rowTitles(page)).at(-1) === 'Boss', 'Second page holds the rest');
 
   // ---------- Detail, opened from the keyboard ----------
   await page.goto(screen);

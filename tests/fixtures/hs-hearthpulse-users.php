@@ -7,6 +7,7 @@ define( 'DAY_IN_SECONDS', 86400 );
 define( 'WEEK_IN_SECONDS', 7 * DAY_IN_SECONDS );
 
 $GLOBALS['env']     = 'production';
+$GLOBALS['home']    = 'https://hs-manacost.ru';
 $GLOBALS['filters'] = array();
 $GLOBALS['can']     = true;
 $GLOBALS['styles']  = array();
@@ -14,6 +15,12 @@ $GLOBALS['_GET']    = array();
 
 final class HS_Test_Die extends Exception {}
 
+function home_url() {
+	return $GLOBALS['home'];
+}
+function wp_parse_url( $url, $component ) {
+	return parse_url( $url, $component );
+}
 function wp_get_environment_type() {
 	return $GLOBALS['env'];
 }
@@ -144,6 +151,11 @@ $digest = hash_file( 'sha256', $path );
 // Environment gate: production reads the HearthPulse file, staging never, local only a fixture.
 $GLOBALS['env'] = 'production';
 check( HS_HearthPulse_Users_Store::PRODUCTION_PATH === HS_HearthPulse_Users_Store::configured_path(), 'production uses the HearthPulse file' );
+$GLOBALS['home'] = 'https://hs-manacost.com';
+check( HS_HearthPulse_Users_Store::PRODUCTION_PATH === HS_HearthPulse_Users_Store::configured_path(), 'the .com mirror is production' );
+$GLOBALS['home'] = 'https://test.hs-manacost.ru';
+check( '' === HS_HearthPulse_Users_Store::configured_path(), 'staging host never reads the file, even if its environment says production' );
+$GLOBALS['home'] = 'https://hs-manacost.ru';
 $GLOBALS['env']     = 'staging';
 $GLOBALS['filters'] = array( 'hs_hearthpulse_users_db_path' => $path );
 check( '' === HS_HearthPulse_Users_Store::configured_path(), 'staging never reads a database, even through the filter' );
@@ -160,8 +172,8 @@ check( $path === HS_HearthPulse_Users_Store::configured_path(), 'local accepts a
 // Queries.
 $store   = new HS_HearthPulse_Users_Store( $path );
 $summary = $store->summary();
-check( 63 === $summary['total'], 'total' );
-check( 2 === $summary['paid'] && 61 === $summary['unpaid'], 'paid and unpaid' );
+check( 64 === $summary['total'], 'total' );
+check( 2 === $summary['paid'] && 62 === $summary['unpaid'], 'paid and unpaid' );
 check( 1 === $summary['boosty'] && 1 === $summary['telegram'] && 1 === $summary['manual'], 'sources' );
 check( 1 === $summary['admins'] && 2 === $summary['new_week'] && 1 === $summary['active'] && 1 === $summary['newsletter'], 'admins, new, active, newsletter' );
 
@@ -171,19 +183,22 @@ $find = static function ( array $filters ) use ( $store, $base ): array {
 	return array( array_column( $page['rows'], 'id' ), $page['total'] );
 };
 list( $ids, $total ) = $find( array() );
-check( 63 === $total && 50 === count( $ids ) && 'anna_1f2e' === $ids[0], 'first page is newest first, 50 rows' );
+check( 64 === $total && 50 === count( $ids ) && 'anna_1f2e' === $ids[0], 'first page is newest first, 50 rows' );
 list( $ids ) = $find( array( 'paged' => 2 ) );
-check( 13 === count( $ids ) && 'boss' === end( $ids ), 'second page holds the rest' );
+check( 14 === count( $ids ) && 'boss' === end( $ids ), 'second page holds the rest' );
+list( $ids ) = $find( array( 'paged' => 99 ) );
+check( 14 === count( $ids ), 'a page past the end shows the last page' );
 check( array( 'anna_1f2e' ) === $find( array( 'search' => 'анна' ) )[0], 'search is case-insensitive for Cyrillic names' );
 check( array( 'anna_1f2e' ) === $find( array( 'search' => 'ANNA@example' ) )[0], 'search by email' );
 check( array( 'anna_1f2e' ) === $find( array( 'search' => '@anna_tg' ) )[0], 'search by Telegram username' );
 check( array( 'anna_1f2e' ) === $find( array( 'search' => '77' ) )[0], 'search by profile number' );
 check( array( 'user7' ) === $find( array( 'search' => 'user7' ) )[0], 'search by id' );
 check( array() === $find( array( 'search' => '%' ) )[0], 'LIKE wildcards are literal' );
+check( 64 === $find( array( 'search' => '@' ) )[1] && array() === $find( array( 'search' => '@nobody' ) )[0], 'a lone @ is a plain address search' );
 check( array( 'anna_1f2e', 'gift' ) === $find( array( 'view' => 'paid' ) )[0], 'paid view' );
 check( array( 'boss' ) === $find( array( 'view' => 'admins' ) )[0], 'admins view' );
 check( array( 'anna_1f2e' ) === $find( array( 'source' => 'boosty' ) )[0], 'Boosty source' );
-check( array( 'gift' ) === $find( array( 'source' => 'manual' ) )[0], 'manual grants' );
+check( array( 'gift' ) === $find( array( 'source' => 'manual' ) )[0], 'manual grants exclude expired ones' );
 check( array( 'boss' ) === $find( array( 'provider' => 'google_oauth' ) )[0], 'provider filter' );
 check( array( 'anna_1f2e' ) === $find( array( 'newsletter' => '1' ) )[0], 'newsletter filter' );
 list( $ids ) = $find( array( 'orderby' => 'seen' ) );
@@ -216,6 +231,8 @@ check( str_contains( page( array( 'view' => 'admins' ) ), 'администра�
 $detail_html = page( array( 'hp_user' => 'anna_1f2e' ) );
 check( str_contains( $detail_html, 'Chrome · Windows' ) && str_contains( $detail_html, 'anna_tg' ) && str_contains( $detail_html, 'match_finished' ), 'detail sections' );
 check( str_contains( page( array( 'hp_user' => 'gift' ) ), 'Стример' ), 'manual grant note' );
+$late = page( array( 'hp_user' => 'late' ) );
+check( str_contains( $late, 'Истекла' ) && str_contains( $late, '<td>Нет</td>' ) && ! str_contains( $late, 'выдана вручную' ), 'expired grant gives no access' );
 foreach ( array( $html, $detail_html ) as $screen ) {
 	check( ! str_contains( $screen, 'SECRET' ), 'no hashes or raw JSON on screen' );
 }

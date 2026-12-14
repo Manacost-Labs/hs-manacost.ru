@@ -164,10 +164,9 @@ final class HS_HearthPulse_Users_Admin {
 		$table->views();
 		echo '<form method="get" class="hs-hp-users-form">';
 		echo '<input type="hidden" name="page" value="' . esc_attr( self::PAGE ) . '">';
-		foreach ( array( 'view', 'orderby', 'order' ) as $key ) {
-			if ( '' !== (string) $filters[ $key ] ) {
-				echo '<input type="hidden" name="' . esc_attr( $key ) . '" value="' . esc_attr( (string) $filters[ $key ] ) . '">';
-			}
+		// search_box() keeps orderby and order; the filters are inside the form.
+		if ( '' !== $filters['view'] ) {
+			echo '<input type="hidden" name="view" value="' . esc_attr( (string) $filters['view'] ) . '">';
 		}
 		$table->search_box( 'Найти', 'hs-hp-users-search' );
 		$table->display();
@@ -191,7 +190,7 @@ final class HS_HearthPulse_Users_Admin {
 		}
 		$user    = $data['user'];
 		$sub     = $data['subscription'];
-		$active  = array_filter( $data['grants'], static fn( array $grant ): bool => 1 === (int) $grant['active'] && '' === (string) $grant['revoked_at'] );
+		$active  = array_filter( $data['grants'], static fn( array $grant ): bool => 1 === (int) $grant['is_active'] );
 		$profile = self::profile_url( $user );
 
 		echo '<h1>' . esc_html( self::display_name( $user ) ) . '</h1>';
@@ -267,7 +266,7 @@ final class HS_HearthPulse_Users_Admin {
 			array( 'Статус', 'Кто выдал', 'Выдана', 'До', 'Комментарий' ),
 			array_map(
 				static fn( array $row ): array => array(
-					1 === (int) $row['active'] && '' === (string) $row['revoked_at'] ? 'Действует' : 'Отозвана ' . self::date( $row['revoked_at'] ),
+					self::grant_status( $row ),
 					(string) $row['granted_by'],
 					self::date( $row['granted_at'] ),
 					self::date( $row['expires_at'], 'Бессрочно' ),
@@ -321,6 +320,18 @@ final class HS_HearthPulse_Users_Admin {
 			),
 			'Трекер событий от этого аккаунта не присылал.'
 		);
+	}
+
+	/**
+	 * Status of a manual grant.
+	 *
+	 * @param array<string, mixed> $grant Grant row with is_active.
+	 */
+	private static function grant_status( array $grant ): string {
+		if ( 1 === (int) $grant['is_active'] ) {
+			return 'Действует';
+		}
+		return '' !== (string) $grant['revoked_at'] ? 'Отозвана ' . self::date( $grant['revoked_at'] ) : 'Истекла';
 	}
 
 	/**
