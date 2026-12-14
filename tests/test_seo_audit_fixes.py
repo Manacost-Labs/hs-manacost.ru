@@ -136,6 +136,63 @@ class SeoAuditFixesTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         self.assertIn("is_singular()", src)
 
+    def test_archetype_seo_avoids_midword_truncation_and_internal_aliases(self):
+        plugin_path = (
+            REPO_ROOT
+            / "wordpress"
+            / "plugins"
+            / "wp-manacost-decks_old"
+            / "hs-deck-manager"
+            / "hs-decks-manager.php"
+        )
+        src = plugin_path.read_text(encoding="utf-8")
+        self.assertIn("function pick_display_english_alias(", src)
+        self.assertIn("mb_strrpos($cut, ' ', 0, 'UTF-8')", src)
+        self.assertNotIn("English aliases:", src)
+        self.assertNotIn('rtrim($cut, " \\t\\n\\r\\0\\x0B.,;:–—-")', src)
+
+        # Regression test: UTF-8 multibyte Cyrillic letters ending in bytes 0x80/0x93/0x94 (р, Г, Д)
+        # must NEVER be corrupted into invalid UTF-8 sequences when trimming punctuation/dashes.
+        php_probe = r"""
+$src = file_get_contents($argv[1]);
+if (!preg_match('/private function trim_seo_text\b.*?\n    \}/s', $src, $m)) {
+    fwrite(STDERR, "trim_seo_text not found\n");
+    exit(1);
+}
+function wp_strip_all_tags($s) { return strip_tags((string) $s); }
+function absint($v) { return abs((int) $v); }
+$body = preg_replace('/^private function trim_seo_text/', 'public static function trim_seo_text', $m[0]);
+eval("final class HS_Trim_Harness { {$body} }");
+$cases = [
+    ['Топ колоды Мастер Турнир Лидер Hearthstone стандарт', 25],
+    ['Лучшие сборки МАГ Hearthstone дополнение зима', 20],
+    ['Новые колоды ДРУИД Hearthstone стандарт 2026', 20],
+    ['Зверь — тир — контроль колоды Hearthstone', 20],
+];
+foreach ($cases as [$input, $limit]) {
+    $out = HS_Trim_Harness::trim_seo_text($input, $limit);
+    if (!mb_check_encoding($out, 'UTF-8') || false === json_encode($out)) {
+        fwrite(STDERR, "Invalid UTF-8 output for: {$input}\n");
+        exit(2);
+    }
+    if (mb_strlen($out, 'UTF-8') > $limit) {
+        fwrite(STDERR, "Exceeded limit {$limit}: {$out}\n");
+        exit(3);
+    }
+}
+echo "UTF8_OK\n";
+"""
+        result = subprocess.run(
+            ["php", "-r", php_probe, str(plugin_path)],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("UTF8_OK", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

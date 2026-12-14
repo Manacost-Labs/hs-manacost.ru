@@ -153,6 +153,9 @@ if ('library' === $argv[1]) {
 		['kolody-tretego-dnya-rastaxanovyx-igrishh/odd-paladin-hs-replay',102231,102207,102207],
 		['podborka-volniy-proekt-bumnogo-dnya/zhrec-na-predsmertnyx-xripax',92978,92969,92969],
 		['podborka-interesnyh-kolod-kik/jogg-saron-mag-ot-valash',77104,77101,77101],
+		['meta-ot-tempostorm-standard/tempo-meta-2',34223,34217,34217],
+		['obzor-izmenenij-kucha/1-619',33415,33235,33235],
+		['top-kolody-volnogo-1/volnyyreg1',50309,50268,50268],
 	];
 	foreach ($cases as [$path,$id,$parent,$target]) {
 		$p = new WP_Post();
@@ -193,6 +196,20 @@ if ('library' === $argv[1]) {
 		$_SERVER['REQUEST_URI']='/'.$slug.'/';
 		$handler();
 		check($wp_query->missing && 404 === $status && in_array('redirect_canonical',$removed,true) && !$redirect, 'orphan must not lead to S3');
+	}
+	foreach ([
+		['/tavern-brawl/', 23467, 0, '/category/pot/'],
+		['/meta-bg/', 21629, 0, '/battleground/strategies/'],
+		['/priest/', 1334, 0, '/hearthstone-top-decks/zhrec/'],
+		['/top-kolody/top-kolody-maga/secret-mag/', 60675, 1833, '/hearthstone-top-decks/mag/'],
+	] as [$att_path, $att_id, $att_parent, $att_target]) {
+		$post->ID = $att_id;
+		$post->post_parent = $att_parent;
+		$post->post_name = basename($att_path);
+		$_SERVER['REQUEST_URI'] = $att_path;
+		$redirect = null;
+		$handler();
+		check($redirect === [home_url($att_target), 301], 'verified orphan/legacy attachment target ' . $att_path);
 	}
 } elseif ('feed' === $argv[1]) {
 	$post->post_name = 'hearthstone-top-decks';
