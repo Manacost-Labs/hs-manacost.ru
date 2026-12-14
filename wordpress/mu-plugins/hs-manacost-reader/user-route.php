@@ -211,8 +211,9 @@ function hs_reader_user_route_canonical( $canonical ) {
  * Start buffering the document head of a profile page.
  */
 function hs_reader_user_route_head_open(): void {
-	if ( hs_reader_user_route_number() > 0 && empty( $GLOBALS['hs_reader_user_route_head_buffer'] ) ) {
-		$GLOBALS['hs_reader_user_route_head_buffer'] = ob_start();
+	if ( hs_reader_user_route_number() > 0 && empty( $GLOBALS['hs_reader_user_route_head_buffer'] ) && ob_start() ) {
+		// Remember our nesting level so the close never consumes another plugin's buffer.
+		$GLOBALS['hs_reader_user_route_head_buffer'] = ob_get_level();
 	}
 }
 
@@ -220,12 +221,13 @@ function hs_reader_user_route_head_open(): void {
  * Print the buffered head with the profile's own social tags.
  */
 function hs_reader_user_route_head_close(): void {
-	if ( empty( $GLOBALS['hs_reader_user_route_head_buffer'] ) ) {
+	$level = (int) ( $GLOBALS['hs_reader_user_route_head_buffer'] ?? 0 );
+
+	$GLOBALS['hs_reader_user_route_head_buffer'] = 0;
+	if ( $level < 1 || ob_get_level() !== $level ) {
 		return;
 	}
 	$head = ob_get_clean();
-
-	$GLOBALS['hs_reader_user_route_head_buffer'] = false;
 	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Head markup printed by WordPress and plugins; the added tags are escaped below.
 	echo hs_reader_user_route_social_head( is_string( $head ) ? $head : '', hs_reader_user_route_number() );
 }
@@ -240,7 +242,7 @@ function hs_reader_user_route_social_head( string $head, int $number ): string {
 	if ( $number < 1 ) {
 		return $head;
 	}
-	$head  = (string) preg_replace( '~<meta\s+(?:property|name)\s*=\s*(["\'])(?:og:(?:type|title|description|image[a-z:_]*)|twitter:(?:card|title|description|image[a-z:_]*))\1[^>]*>\s*~i', '', $head );
+	$head  = (string) preg_replace( '~<meta\b[^>]*?\b(?:property|name)\s*=\s*(["\'])(?:og:(?:type|title|description|image[a-z:_]*)|twitter:(?:card|title|description|image[a-z:_]*))\1[^>]*>\s*~i', '', $head );
 	$title = 'Профиль читателя ID ' . $number;
 	$tags  = array(
 		array( 'property', 'og:type', 'profile' ),

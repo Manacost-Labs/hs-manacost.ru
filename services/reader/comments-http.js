@@ -56,7 +56,7 @@ function commentDTO(item, paid = false, administrator = false) {
     author: authorDTO(item.author, paid, item.status === 'pending', false, administrator) };
 }
 
-export function createCommentRoutes({ community, store, profiles, identity, validWrite, json, securityHeaders, profileCards = createProfileCards() }) {
+export function createCommentRoutes({ community, store, profiles, identity, validWrite, json, securityHeaders, profileCards = createProfileCards({ db: profiles?.db }) }) {
   const cards = profileCards;
   if (!community) return async () => null;
   const { comments, editorial, entitlements, permissions } = community;
