@@ -96,13 +96,9 @@ final class HS_Category_Archive_Hubs {
 		return '' !== self::slug();
 	}
 
-	/** A filter, sort or deeper page repeats the hub: keep it out of the index. */
+	/** Whether the current hub URL duplicates another listing. */
 	public static function is_variant(): bool {
-		$slug = self::slug();
-		if ( '' === $slug ) {
-			return false;
-		}
-		return '' !== self::filter( $slug, self::raw_filter() ) || HS_Category_Archive::POPULAR === HS_Category_Archive::sort() || self::paged() > 1;
+		return self::is_duplicate( self::slug(), self::paged() );
 	}
 
 	/**
@@ -253,6 +249,10 @@ final class HS_Category_Archive_Hubs {
 			status_header( 404 );
 			nocache_headers();
 			return;
+		}
+
+		if ( 'viprazdel' === $slug ) {
+			HS_Category_Archive_Seo::vip_meta( $post, $paged, self::is_duplicate( $slug, $paged ) );
 		}
 
 		$base   = (string) get_permalink( $post );
@@ -486,5 +486,22 @@ final class HS_Category_Archive_Hubs {
 	/** Page number from /page/N/. */
 	private static function paged(): int {
 		return max( 1, (int) get_query_var( 'paged' ) );
+	}
+
+	/**
+	 * Only unfiltered VIP continuations have their own indexable URL.
+	 *
+	 * @param string $slug  Current hub slug, empty outside a hub.
+	 * @param int    $paged Listing page number.
+	 */
+	private static function is_duplicate( string $slug, int $paged ): bool {
+		if ( '' === $slug ) {
+			return false;
+		}
+		if ( 'viprazdel' === $slug && $paged > 1 ) {
+			$uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+			return '/viprazdel/page/' . $paged . '/' !== $uri;
+		}
+		return $paged > 1 || '' !== self::filter( $slug, self::raw_filter() ) || HS_Category_Archive::POPULAR === HS_Category_Archive::sort();
 	}
 }

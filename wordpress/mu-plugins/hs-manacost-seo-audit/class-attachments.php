@@ -1,6 +1,6 @@
 <?php
 /**
- * Narrow exceptions to the core attachment-to-file redirect for missing legacy media.
+ * Narrow exceptions to the core attachment-to-file redirect for legacy media.
  *
  * @package HSManacost
  */
@@ -10,8 +10,9 @@ defined( 'ABSPATH' ) || exit;
 /** Only the reviewed page URLs, never uploads, REST endpoints or arbitrary attachment IDs. */
 final class HS_Manacost_SEO_Attachments {
 
-	/** Original attachment and original parent. Only one orphan has a verified alternative. */
+	/** Original attachment and original parent. Two orphans have a verified deck destination. */
 	private const PAGES = array(
+		'/hearthstone-meta/'                          => array( 122469, 0 ),
 		'/top-decks/'                                 => array( 22933, 0 ),
 		'/random-v-hearthstone/random-hearthstone-2/' => array( 42506, 42484 ),
 		'/boss-novogo-dopolneniya-chernaya-gora/1-boss-hs-manacost/' => array( 4975, 4973 ),
@@ -37,6 +38,9 @@ final class HS_Manacost_SEO_Attachments {
 			return;
 		}
 
+		if ( '/hearthstone-meta' === $path ) {
+			$path .= '/';
+		}
 		if ( ! isset( self::PAGES[ $path ] ) ) {
 			self::resolve_query_attachment();
 			return;
@@ -49,7 +53,7 @@ final class HS_Manacost_SEO_Attachments {
 			return;
 		}
 
-		$target = 22933 === $id ? 77308 : $parent;
+		$target = in_array( $id, array( 22933, 122469 ), true ) ? 77308 : $parent;
 		if ( 0 === $target ) {
 			// No parent, public references or equivalent replacement. Use the normal theme error page.
 			HS_Manacost_SEO_Audit::not_found();

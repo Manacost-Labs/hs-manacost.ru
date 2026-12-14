@@ -8,7 +8,14 @@ function esc_attr( $v ) { return htmlspecialchars( (string) $v, ENT_QUOTES ); }
 function esc_url( $v ) { return preg_match( '#^(https?:)?/#', (string) $v ) ? htmlspecialchars( (string) $v, ENT_QUOTES ) : ''; }
 function wp_strip_all_tags( $v ) { return trim( strip_tags( (string) $v ) ); }
 function wp_trim_words( $text, $num, $more ) { $w = preg_split( '/\s+/u', trim( $text ) ); return count( $w ) > $num ? implode( ' ', array_slice( $w, 0, $num ) ) . $more : implode( ' ', $w ); }
-function add_filter() {}
+function add_filter( $hook, $callback ) { $GLOBALS['filters'][ $hook ] = $callback; }
+function has_category( $slug, $post ) { return in_array( $slug, $post->slugs, true ); }
+function is_page( $slug ) { return $GLOBALS['feed_page'] ?? false; }
+function is_feed() { return false; }
+function is_preview() { return false; }
+function get_option( $key ) { return false; }
+function wp_unslash( $value ) { return $value; }
+function home_url( $path ) { return 'https://example.test' . $path; }
 function apply_filters( $hook, $value, ...$args ) { return $GLOBALS['slot_html'][ $args[0] ?? '' ] ?? $value; }
 function wp_cache_get() { return false; }
 function wp_cache_set() { return true; }
@@ -21,10 +28,10 @@ function get_post_meta( $id, $key, $single ) { return $GLOBALS['meta'][ $id ][ $
 function get_post_thumbnail_id( $post ) { return $post->ID; }
 function wp_get_attachment_image( $id, $size, $icon, $attr ) { return '<img src="/i/' . (int) $id . '.jpg" loading="' . $attr['loading'] . '" alt="">'; }
 function wp_get_attachment_image_url( $id, $size ) { return '/i/vip.jpg'; }
-function get_terms( $args ) { $map = array( 'pot' => 5, 'meta-game' => 6, 'top-decks-article' => 7, 'novosti' => 8, 'bluepost' => 9, 'new-dopolnenie' => 10 ); return array_values( array_intersect_key( $map, array_flip( $args['slug'] ) ) ); }
+function get_terms( $args ) { if ( ! isset( $args['slug'] ) ) { return []; } $map = array( 'pot' => 5, 'meta-game' => 6, 'top-decks-article' => 7, 'novosti' => 8, 'bluepost' => 9, 'new-dopolnenie' => 10 ); return array_values( array_intersect_key( $map, array_flip( $args['slug'] ) ) ); }
 class WP_Term { public $slug; public $count = 1; public function __construct( $slug ) { $this->slug = $slug; } }
 class WP_Post {
-	public $ID; public $post_title; public $post_content = ''; public $post_excerpt = ''; public $post_modified_gmt = '2026-11-30 10:00:00'; public $slugs; public $ts;
+	public $post_password = ''; public $ID; public $post_title; public $post_content = ''; public $post_excerpt = ''; public $post_modified_gmt = '2026-11-30 10:00:00'; public $slugs; public $ts;
 	public function __construct( $id, $title, $slugs, $ts, $content = '' ) { $this->ID = $id; $this->post_title = $title; $this->slugs = $slugs; $this->ts = $ts; $this->post_content = $content; }
 }
 class WP_Query { private $vars; public function __construct( $vars = array() ) { $this->vars = $vars; } public function get( $key ) { return $this->vars[ $key ] ?? ''; } }
@@ -181,5 +188,27 @@ check( 1 === substr_count( $picked, '<ul class="hs-sf-cats__list">' ), 'one top-
 $plain = HS_Site_Feed_Render::feed( array( 'tip' => 'arena', 'klass' => '', 'rubrika' => '', 'page' => 1 ), array( 'posts' => $posts, 'pages' => 1 ), array(), $base, $rubrics );
 check( str_contains( $plain, '<summary><span>Все рубрики</span>' ) && str_contains( $plain, 'aria-current="page">Арена</a>' ), 'tab stays current without a category' );
 check( 1 === substr_count( $plain, 'aria-current="page"' ), 'only the tab is marked current, not the reset link too' );
+
+require $root . '/feed.php';
+HS_Site_Feed::metadata();
+check( empty( $GLOBALS['filters']['indexpilot_title'] ), 'other pages unchanged' );
+$GLOBALS['feed_page'] = true;
+$_GET = array( 'str' => '2' );
+HS_Site_Feed::metadata();
+check( empty( $GLOBALS['filters']['indexpilot_title'] ), 'pagination unchanged' );
+$_GET = array();
+HS_Site_Feed::metadata();
+check( str_contains( $GLOBALS['filters']['indexpilot_title'](), 'обновления Hearthstone' ), 'feed title' );
+$updates = array(
+	new WP_Post( 20, 'Тизер патча 39.1', array( 'novosti' ), $day1 ),
+	new WP_Post( 21, 'Обновление 39.0', array( 'vip' ), $day1 ),
+	new WP_Post( 22, 'Обновление 38.2.1: баланс', array( 'novosti' ), $day1 ),
+	new WP_Post( 23, 'Обновление 38.2', array( 'novosti' ), $day0 ),
+);
+$links = HS_Site_Feed_Render::updates( $updates );
+check( str_contains( $links, '/p/22/' ) && str_contains( $links, '38.2.1' ) && 1 === substr_count( $links, '/p/' ), 'latest release only' );
+check( str_contains( $links, '/category/novosti/' ), 'archive' );
+$updates[2]->post_password = 'protected';
+check( ! str_contains( HS_Site_Feed_Render::updates( array_slice( $updates, 0, 3 ) ), '/p/' ), 'no protected or teaser links' );
 
 echo "PASS\n";

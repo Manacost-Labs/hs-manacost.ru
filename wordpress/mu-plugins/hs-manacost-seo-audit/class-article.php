@@ -1,0 +1,84 @@
+<?php
+/**
+ * Align IndexPilot with Newspaper and the two registered VIP shortcodes.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/** Metadata only. The locker remains responsible for access and rendering. */
+final class HS_Manacost_SEO_Article {
+
+	/** Run after IndexPilot's own paywall marker. */
+	public static function register(): void {
+		add_action( 'indexpilot_schema_graph', array( self::class, 'graph' ), 30, 2 );
+		add_action( 'template_redirect', array( self::class, 'prepare' ), 99 );
+	}
+
+	/**
+	 * Use the stored UTC instants, including for historical timezone changes.
+	 *
+	 * @param mixed $graph   IndexPilot graph.
+	 * @param mixed $context IndexPilot context.
+	 */
+	public static function graph( $graph, $context ): void {
+		if ( 'post' !== ( $context->type ?? '' ) || empty( $context->object_id )
+			|| ! is_object( $graph ) || ! method_exists( $graph, 'nodes' ) || ! method_exists( $graph, 'add' ) ) {
+			return;
+		}
+		$post = get_post( (int) $context->object_id );
+		if ( ! $post instanceof WP_Post || 'post' !== $post->post_type || 'publish' !== $post->post_status || '' !== $post->post_password ) {
+			return;
+		}
+		$published = get_post_datetime( $post, 'date', 'gmt' );
+		$modified  = get_post_datetime( $post, 'modified', 'gmt' );
+		foreach ( $graph->nodes() as $node ) {
+			$id      = (string) ( $node['@id'] ?? '' );
+			$article = str_ends_with( $id, '#article' );
+			if ( ! $article && ! str_ends_with( $id, '#webpage' ) ) {
+				continue;
+			}
+			if ( $published && $modified ) {
+				$node['datePublished'] = $published->format( DATE_W3C );
+				$node['dateModified']  = max( $published, $modified )->format( DATE_W3C );
+			}
+			if ( $article && ( has_shortcode( $post->post_content, 'panelVIP' )
+				|| ( empty( $node['hasPart'] ) && has_shortcode( $post->post_content, 'vip_locker' ) ) ) ) {
+				$node['isAccessibleForFree'] = false;
+				$node['hasPart']             = array(
+					'@type'               => 'WebPageElement',
+					'isAccessibleForFree' => false,
+					'cssSelector'         => '.svl-wrapper',
+				);
+			}
+			$graph->add( $node );
+		}
+	}
+
+	/** Only buffer scheduled articles whose final edit preceded publication. */
+	public static function prepare(): void {
+		$post = HS_Manacost_SEO_Archives::article();
+		if ( ! $post || $post->post_modified_gmt >= $post->post_date_gmt ) {
+			return;
+		}
+		$published = get_post_datetime( $post, 'date', 'gmt' );
+		$modified  = get_post_datetime( $post, 'modified', 'gmt' );
+		if ( $published && $modified && $modified < $published ) {
+			ob_start( static fn( string $html ): string => self::repair_modified( $html, $modified->format( DATE_W3C ), $published->format( DATE_W3C ) ) );
+		}
+	}
+
+	/**
+	 * Replace only Newspaper's matching primary article metatag.
+	 *
+	 * @param string $html      Rendered document.
+	 * @param string $modified  Original timestamp.
+	 * @param string $published Publication timestamp.
+	 */
+	public static function repair_modified( string $html, string $modified, string $published ): string {
+		$prefix = '<meta itemprop="dateModified" content="';
+		$offset = strpos( $html, $prefix . $modified . '">' );
+		return false === $offset ? $html : substr_replace( $html, $published, $offset + strlen( $prefix ), strlen( $modified ) );
+	}
+}
