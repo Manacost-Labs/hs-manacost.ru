@@ -21,6 +21,11 @@ function sanitize_title( $v ) {
 function wp_strip_all_tags( $text ) {
 	return trim( strip_tags( (string) $text ) );
 }
+if ( ! function_exists( 'wp_unslash' ) ) {
+	function wp_unslash( $s ) {
+		return $s;
+	}
+}
 
 require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-seo-audit.php';
 
@@ -30,7 +35,6 @@ $S = 'HS_Manacost_SEO_Audit';
 if ( isset( $argv[1] ) && 'sitemap' === $argv[1] ) {
 	function get_option( $key ) { return $GLOBALS['public']; }
 	function wp_get_environment_type() { return $GLOBALS['environment']; }
-	function wp_unslash( $s ) { return $s; }
 	function status_header( $n ) { check( 200 === $n, 'expected HTTP 200' ); }
 	function esc_xml( $s ) { return htmlspecialchars( $s, ENT_XML1 | ENT_QUOTES, 'UTF-8' ); }
 	$map = 'HS_Manacost_SEO_Decks_Sitemap';
@@ -57,7 +61,15 @@ check( '' === $S::class_slug_from_path( '/hearthstone-top-decks/' ), 'root feed 
 $redirects = array(
 	array( '/top-kolody/', array(), '/hearthstone-top-decks/' ),
 	array( '/top-kolody/top-kolody-maga/', array(), '/hearthstone-top-decks/mag/' ),
+	array( '/top-kolody/top-kolody-rycarya-smerti/', array(), '/hearthstone-top-decks/death-knight/' ),
+	array( '/top-kolody/top-kolody-oxotnika-na-demonov/', array(), '/hearthstone-top-decks/oxotnik-na-demonov/' ),
+	array( '/top-kolody/top-kolody-druida/', array(), '/hearthstone-top-decks/druid/' ),
 	array( '/top-kolody-rycarya-smerti/', array(), '/hearthstone-top-decks/death-knight/' ),
+	array( '/hearthstone-top-decks/rycar-smerti/', array(), '/hearthstone-top-decks/death-knight/' ),
+	array( '/hearthstone-top-decks/dk/', array(), '/hearthstone-top-decks/death-knight/' ),
+	array( '/hearthstone-top-decks/dh/', array(), '/hearthstone-top-decks/oxotnik-na-demonov/' ),
+	array( '/hearthstone-top-decks/ohotnik/', array(), '/hearthstone-top-decks/oxotnik/' ),
+	array( '/hearthstone-top-decks/ohotnik-na-demonov/', array(), '/hearthstone-top-decks/oxotnik-na-demonov/' ),
 	array( '/arena-tir-list/', array(), '/arena/class-tier-list/' ),
 	array( '/arena-tir-list', array(), '/arena/class-tier-list/' ),
 	array( '/shaman-decks/', array(), '/hearthstone-top-decks/shaman/' ),
@@ -134,6 +146,22 @@ $graph = new class() {
 };
 $graph->add(
 	array(
+		'@id'           => 'https://hs-manacost.ru/#website',
+		'@type'         => 'WebSite',
+		'url'           => 'https://hs-manacost.ru/',
+		'name'          => 'Манакост Hearthstone',
+	)
+);
+$graph->add(
+	array(
+		'@id'           => 'https://hs-manacost.ru/#organization',
+		'@type'         => 'Organization',
+		'url'           => 'https://hs-manacost.ru/',
+		'name'          => 'Манакост',
+	)
+);
+$graph->add(
+	array(
 		'@id'           => 'https://hs-manacost.ru/old-news/#article',
 		'@type'         => 'NewsArticle',
 		'datePublished' => '2018-06-15T12:00:00+03:00',
@@ -141,6 +169,33 @@ $graph->add(
 );
 $S::filter_schema_graph( $graph, (object) array( 'object_id' => 1 ) );
 check( 'Article' === $graph->nodes['https://hs-manacost.ru/old-news/#article']['@type'], 'old NewsArticle downgraded to Article' );
+check( in_array( 'Манакост', $graph->nodes['https://hs-manacost.ru/#website']['alternateName'] ?? array(), true ), 'WebSite enriched with brand alternateName' );
+check( 'SearchAction' === ( $graph->nodes['https://hs-manacost.ru/#website']['potentialAction']['@type'] ?? '' ), 'WebSite enriched with SearchAction' );
+check( in_array( 'Manacost', $graph->nodes['https://hs-manacost.ru/#organization']['alternateName'] ?? array(), true ), 'Organization enriched with brand alternateName' );
+
+// 5b. Virtual class route own URL, breadcrumbs and schema graph alignment.
+$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/mag/';
+check( 'https://hs-manacost.ru/hearthstone-top-decks/mag/' === HS_Manacost_SEO_Decks_Schema::filter_indexpilot_own_url( 'https://hs-manacost.ru/hearthstone-top-decks/' ), 'class own_url matches class path' );
+$class_crumbs = HS_Manacost_SEO_Decks_Schema::filter_indexpilot_breadcrumbs( array() );
+check( 3 === count( $class_crumbs ) && 'https://hs-manacost.ru/hearthstone-top-decks/mag/' === $class_crumbs[2]['url'], 'class breadcrumbs have 3 levels ending at class URL' );
+$class_graph = clone $graph;
+$class_graph->nodes = array(
+	'https://hs-manacost.ru/hearthstone-top-decks/#webpage' => array(
+		'@id'   => 'https://hs-manacost.ru/hearthstone-top-decks/#webpage',
+		'@type' => 'WebPage',
+		'url'   => 'https://hs-manacost.ru/hearthstone-top-decks/',
+		'name'  => 'Топ колоды Hearthstone',
+	),
+	'https://hs-manacost.ru/hearthstone-top-decks/#breadcrumb' => array(
+		'@id'             => 'https://hs-manacost.ru/hearthstone-top-decks/#breadcrumb',
+		'@type'           => 'BreadcrumbList',
+		'itemListElement' => array(),
+	),
+);
+HS_Manacost_SEO_Decks_Schema::filter_class_schema_graph( $class_graph, null );
+check( 'https://hs-manacost.ru/hearthstone-top-decks/mag/' === $class_graph->nodes['https://hs-manacost.ru/hearthstone-top-decks/#webpage']['url'], 'class WebPage.url updated to class path' );
+check( 3 === count( $class_graph->nodes['https://hs-manacost.ru/hearthstone-top-decks/#breadcrumb']['itemListElement'] ), 'class BreadcrumbList updated to 3 levels' );
+unset( $_SERVER['REQUEST_URI'] );
 
 // 6. Card image alt resolution.
 $cards = array(

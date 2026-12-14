@@ -5016,12 +5016,44 @@ class HS_Decks_Manager {
             if (mb_strlen($text, 'UTF-8') <= $max_length) {
                 return $text;
             }
-            return rtrim(mb_substr($text, 0, $max_length - 1, 'UTF-8'), " \t\n\r\0\x0B.,;:") . '…';
+            $cut = mb_substr($text, 0, $max_length - 1, 'UTF-8');
+            $last_space = mb_strrpos($cut, ' ', 0, 'UTF-8');
+            if (false !== $last_space && $last_space > (int) ($max_length / 2)) {
+                $cut = mb_substr($cut, 0, $last_space, 'UTF-8');
+            }
+            return rtrim($cut, " \t\n\r\0\x0B.,;:–—-") . '…';
         }
         if (strlen($text) <= $max_length) {
             return $text;
         }
-        return rtrim(substr($text, 0, $max_length - 1), " \t\n\r\0\x0B.,;:") . '…';
+        $cut = substr($text, 0, $max_length - 1);
+        $last_space = strrpos($cut, ' ');
+        if (false !== $last_space && $last_space > (int) ($max_length / 2)) {
+            $cut = substr($cut, 0, $last_space);
+        }
+        return rtrim($cut, " \t\n\r\0\x0B.,;:-") . '…';
+    }
+
+    private function pick_display_english_alias(array $aliases, $term_name) {
+        $norm_term = function_exists('mb_strtolower') ? mb_strtolower(trim((string) $term_name), 'UTF-8') : strtolower(trim((string) $term_name));
+        foreach ($aliases as $alias) {
+            $candidate = trim((string) $alias);
+            if ($candidate === '' || preg_match('/[А-Яа-яЁё]/u', $candidate)) {
+                continue;
+            }
+            // Skip internal import prefixes such as "jtu quest mage", "STD Dragon Warrior", "WC ...".
+            if (preg_match('/^(?:jtu|std|wild|wc|bg|hsr|vs)\s+/i', $candidate)) {
+                continue;
+            }
+            $norm_cand = function_exists('mb_strtolower') ? mb_strtolower($candidate, 'UTF-8') : strtolower($candidate);
+            if ($norm_cand === $norm_term) {
+                continue;
+            }
+            if ((function_exists('mb_strlen') ? mb_strlen($candidate, 'UTF-8') : strlen($candidate)) <= 24) {
+                return $candidate;
+            }
+        }
+        return '';
     }
 
     private function get_archetype_seo_data($term = null) {
@@ -5071,29 +5103,42 @@ class HS_Decks_Manager {
             }
         }
         $count_text = $deck_count > 0 ? number_format_i18n($deck_count) . ' колод' : 'актуальные колоды';
-        $alias_title = $primary_en !== '' ? ' (' . $primary_en . ')' : '';
+        $display_en = $this->pick_display_english_alias($aliases, (string) $term->name);
+        $alias_title = $display_en !== '' ? ' (' . $display_en . ')' : '';
         $mode_title = $mode_name !== '' ? ' — ' . $mode_name : '';
-        $title = $this->trim_seo_text(sprintf('%s%s%s: лучшие колоды Hearthstone, коды и winrate', $term->name, $mode_title, $alias_title), 78);
+        $title_candidates = array(
+            sprintf('%s%s%s: топ колоды Hearthstone | Манакост', $term->name, $mode_title, $alias_title),
+            sprintf('%s%s: топ колоды Hearthstone | Манакост', $term->name, $mode_title),
+            sprintf('%s: колоды Hearthstone | Манакост', $term->name),
+        );
+        $title = '';
+        foreach ($title_candidates as $candidate_title) {
+            $candidate_len = function_exists('mb_strlen') ? mb_strlen($candidate_title, 'UTF-8') : strlen($candidate_title);
+            if ($candidate_len <= 70) {
+                $title = $candidate_title;
+                break;
+            }
+        }
+        if ($title === '') {
+            $title = $this->trim_seo_text(end($title_candidates), 70);
+        }
 
         $description_parts = array();
         if (!empty($term->description)) {
             $description_parts[] = wp_strip_all_tags($term->description);
         } else {
             $description_parts[] = sprintf(
-                '%s — %s Hearthstone%s%s с кодами, winrate, числом игр и свежими вариантами архетипа.',
+                '%s — %s Hearthstone%s%s с кодами, винрейтом и актуальными сборками.',
                 $term->name,
                 $count_text,
                 $class_name !== '' ? ' для класса ' . $class_name : '',
                 $mode_name !== '' ? ' в режиме ' . $mode_name : ''
             );
         }
-        if (!empty($aliases)) {
-            $description_parts[] = 'English aliases: ' . implode(', ', $aliases) . '.';
-        }
         if (!empty($card_names)) {
-            $description_parts[] = 'Ключевые карты: ' . implode(', ', $card_names) . '.';
+            $description_parts[] = 'Ключевые карты: ' . implode(', ', array_slice($card_names, 0, 3)) . '.';
         }
-        $description = $this->trim_seo_text(implode(' ', $description_parts), 245);
+        $description = $this->trim_seo_text(implode(' ', $description_parts), 160);
 
         $keywords = array_merge(
             array(

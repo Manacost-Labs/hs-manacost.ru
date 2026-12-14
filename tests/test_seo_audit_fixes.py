@@ -136,6 +136,19 @@ class SeoAuditFixesTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         self.assertIn("is_singular()", src)
 
+    def test_archetype_seo_avoids_midword_truncation_and_internal_aliases(self):
+        src = (
+            REPO_ROOT
+            / "wordpress"
+            / "plugins"
+            / "wp-manacost-decks_old"
+            / "hs-deck-manager"
+            / "hs-decks-manager.php"
+        ).read_text(encoding="utf-8")
+        self.assertIn("function pick_display_english_alias(", src)
+        self.assertIn("mb_strrpos($cut, ' ', 0, 'UTF-8')", src)
+        self.assertNotIn("English aliases:", src)
+
 
 if __name__ == "__main__":
     unittest.main()
