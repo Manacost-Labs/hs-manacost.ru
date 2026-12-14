@@ -70,3 +70,17 @@ html[data-hs-theme="dark"] .hs-assets-hero { background: var(--hs-dark-navy, #0f
 html[data-hs-theme="dark"] .hs-assets-grid a:not(:hover):not(:focus-visible) { background: var(--hs-dark-surface, #1b1f22) }
 html[data-hs-theme="dark"] .hs-assets-grid small,
 html[data-hs-theme="dark"] .hs-assets-search input::placeholder { color: #b6c1c8 }
+
+.hs-assets :is(#hs-assets-logos, #hs-assets-mini) .hs-assets-grid {
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+}
+.hs-assets :is(#hs-assets-logos, #hs-assets-mini) img { width: 100%; height: 110px }
+#hs-assets-symbols img, #hs-assets-factions img, #hs-assets-years img {
+	background: #23384d;
+	padding: 6px;
+	border-radius: 4px;
+}
+@media (max-width: 600px) {
+	.hs-assets nav { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; padding-inline: 10px }
+	.hs-assets nav a { font-size: 14px; line-height: 1.3; overflow-wrap: anywhere }
+}
