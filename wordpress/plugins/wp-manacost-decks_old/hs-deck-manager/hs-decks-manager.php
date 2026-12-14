@@ -5010,9 +5010,11 @@ class HS_Decks_Manager {
     }
 
     private function trim_seo_text($text, $max_length) {
-        $text = preg_replace('/\s+/u', ' ', trim(wp_strip_all_tags((string) $text)));
+        $stripped = trim(wp_strip_all_tags((string) $text));
+        $normalized = preg_replace('/\s+/u', ' ', $stripped);
+        $text = is_string($normalized) ? $normalized : $stripped;
         $max_length = max(20, absint($max_length));
-        if (function_exists('mb_strlen') && function_exists('mb_substr')) {
+        if (function_exists('mb_strlen') && function_exists('mb_substr') && function_exists('mb_strrpos')) {
             if (mb_strlen($text, 'UTF-8') <= $max_length) {
                 return $text;
             }
@@ -5021,7 +5023,8 @@ class HS_Decks_Manager {
             if (false !== $last_space && $last_space > (int) ($max_length / 2)) {
                 $cut = mb_substr($cut, 0, $last_space, 'UTF-8');
             }
-            return rtrim($cut, " \t\n\r\0\x0B.,;:–—-") . '…';
+            $trimmed = preg_replace('/[\s.,;:–—-]+$/u', '', $cut);
+            return (is_string($trimmed) ? $trimmed : rtrim($cut, " \t\n\r\0\x0B.,;:-")) . '…';
         }
         if (strlen($text) <= $max_length) {
             return $text;

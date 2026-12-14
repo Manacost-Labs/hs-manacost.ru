@@ -18,8 +18,46 @@ final class HS_Manacost_SEO_Decks_Schema {
 	 */
 	public static function register(): void {
 		add_filter( 'indexpilot_own_url', array( self::class, 'filter_indexpilot_own_url' ), 20, 2 );
+		add_filter( 'indexpilot_og_title', array( self::class, 'filter_indexpilot_og_title' ), 20, 2 );
+		add_filter( 'indexpilot_og_description', array( self::class, 'filter_indexpilot_og_description' ), 20, 2 );
 		add_filter( 'indexpilot_breadcrumbs', array( self::class, 'filter_indexpilot_breadcrumbs' ), 20, 2 );
 		add_action( 'indexpilot_schema_graph', array( self::class, 'filter_class_schema_graph' ), 15, 2 );
+	}
+
+	/**
+	 * Keeps og:title aligned with the class SEO title even if custom OG meta exists on page 77308.
+	 *
+	 * @param mixed $title   Resolved Open Graph title.
+	 * @param mixed $context IndexPilot context object.
+	 * @return string
+	 */
+	public static function filter_indexpilot_og_title( $title, $context = null ): string {
+		unset( $context );
+		$slug = HS_Manacost_SEO_Decks_Routes::current_class_slug();
+		if ( '' !== $slug ) {
+			$feed_page = HS_Manacost_SEO_Decks_Routes::feed_page_state();
+			$page      = null !== $feed_page && $feed_page['clean'] ? $feed_page['page'] : 1;
+			return HS_Manacost_SEO_Decks_Routes::class_title( $slug, $page );
+		}
+
+		return is_string( $title ) ? $title : '';
+	}
+
+	/**
+	 * Keeps og:description aligned with the class SEO description even if custom OG meta exists on page 77308.
+	 *
+	 * @param mixed $description Resolved Open Graph description.
+	 * @param mixed $context     IndexPilot context object.
+	 * @return string
+	 */
+	public static function filter_indexpilot_og_description( $description, $context = null ): string {
+		unset( $context );
+		$slug = HS_Manacost_SEO_Decks_Routes::current_class_slug();
+		if ( '' !== $slug ) {
+			return HS_Manacost_SEO_Decks_Routes::class_description( $slug );
+		}
+
+		return is_string( $description ) ? $description : '';
 	}
 
 	/**
@@ -59,7 +97,10 @@ final class HS_Manacost_SEO_Decks_Schema {
 			return $list;
 		}
 
-		$class_url = home_url( '/hearthstone-top-decks/' . $slug . '/' );
+		$feed_page = HS_Manacost_SEO_Decks_Routes::feed_page_state();
+		$class_url = null !== $feed_page && $feed_page['clean']
+			? $feed_page['canonical']
+			: home_url( '/hearthstone-top-decks/' . $slug . '/' );
 		return array(
 			array(
 				'name' => 'Главная',

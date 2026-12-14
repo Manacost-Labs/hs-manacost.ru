@@ -221,7 +221,8 @@ final class HS_Manacost_SEO_Content {
 			return $title;
 		}
 		$post = get_post( (int) $context->object_id );
-		if ( ! $post instanceof WP_Post || 'page' !== $post->post_type || 'publish' !== $post->post_status ) {
+		if ( ! $post instanceof WP_Post || 'page' !== $post->post_type || 'publish' !== $post->post_status
+			|| 0 !== (int) $post->post_parent || '' !== (string) $post->post_password ) {
 			return $title;
 		}
 		$slug = strtolower( trim( (string) $post->post_name ) );

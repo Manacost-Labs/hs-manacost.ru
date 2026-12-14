@@ -120,7 +120,7 @@ final class HS_Manacost_SEO_Attachments {
 		}
 		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compared to an exact allowlist only.
 		$path = is_string( $uri ) ? explode( '?', $uri, 2 )[0] : '';
-		return '/hearthstone-meta' === $path ? '/hearthstone-meta/' : $path;
+		return isset( self::PAGES[ $path . '/' ] ) ? $path . '/' : $path;
 	}
 
 	/**

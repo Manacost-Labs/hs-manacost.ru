@@ -177,11 +177,21 @@ final class HS_Seo_Recovery_20261214 {
 			'mode'   => 'dry_run',
 			'backup' => '',
 		);
+		$seen    = array();
 		foreach ( $args as $arg ) {
-			list( $key, $value ) = array_pad( explode( '=', (string) $arg, 2 ), 2, '' );
-			if ( array_key_exists( $key, $options ) ) {
-				$options[ $key ] = $value;
+			$raw = (string) $arg;
+			if ( ! str_contains( $raw, '=' ) ) {
+				WP_CLI::error( 'Invalid argument (expected key=value): ' . $raw );
 			}
+			list( $key, $value ) = explode( '=', $raw, 2 );
+			if ( ! array_key_exists( $key, $options ) ) {
+				WP_CLI::error( 'Unknown argument: ' . $key );
+			}
+			if ( isset( $seen[ $key ] ) ) {
+				WP_CLI::error( 'Duplicate argument: ' . $key );
+			}
+			$seen[ $key ]    = true;
+			$options[ $key ] = $value;
 		}
 		if ( ! in_array( $options['mode'], array( 'dry_run', 'apply', 'rollback' ), true ) ) {
 			WP_CLI::error( 'mode must be dry_run, apply or rollback.' );
@@ -227,8 +237,9 @@ final class HS_Seo_Recovery_20261214 {
 
 		$redirections = array();
 		$rd_table     = $wpdb->prefix . 'redirection_items';
+		$rd_like      = method_exists( $wpdb, 'esc_like' ) ? $wpdb->esc_like( $rd_table ) : addcslashes( $rd_table, '_%\\' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-off migration reading Redirection items table.
-		$has_rd_table = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $rd_table ) ) === $rd_table;
+		$has_rd_table = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $rd_like ) ) === $rd_table;
 		if ( $has_rd_table ) {
 			foreach ( array_keys( self::REDIRECTION_CHAIN_FIXES ) as $item_id ) {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- bounded single-row read by primary key.
@@ -281,7 +292,9 @@ final class HS_Seo_Recovery_20261214 {
 				continue;
 			}
 			$row = $target['redirections'][ $key ];
-			if ( ( $row['url'] ?? '' ) === $spec['source'] && ( $row['action_data'] ?? '' ) === $spec['old_target'] ) {
+			if ( ( $row['status'] ?? '' ) === 'enabled'
+				&& ( $row['url'] ?? '' ) === $spec['source']
+				&& ( $row['action_data'] ?? '' ) === $spec['old_target'] ) {
 				$target['redirections'][ $key ]['action_data'] = $spec['new_target'];
 				$target['redirections'][ $key ]['action_code'] = $spec['code'];
 				$target['redirections'][ $key ]['status']      = $spec['status'];
@@ -371,7 +384,8 @@ final class HS_Seo_Recovery_20261214 {
 			clean_post_cache( $id );
 		}
 
-		$rd_table = $wpdb->prefix . 'redirection_items';
+		$rd_table   = $wpdb->prefix . 'redirection_items';
+		$rd_changed = false;
 		foreach ( (array) $target['redirections'] as $item_id => $row ) {
 			if ( ( $current['redirections'][ $item_id ] ?? null ) === $row || ! is_array( $row ) ) {
 				continue;
@@ -391,6 +405,11 @@ final class HS_Seo_Recovery_20261214 {
 			if ( false === $updated ) {
 				WP_CLI::error( 'Failed to update redirection_items row ' . (int) $item_id );
 			}
+			$rd_changed = true;
+		}
+		if ( $rd_changed ) {
+			delete_option( 'indexpilot_redirected_posts' );
+			delete_option( 'indexpilot_sitemap_generation' );
 		}
 	}
 
@@ -437,6 +456,91 @@ final class HS_Seo_Recovery_20261214 {
 	}
 
 	/**
+	 * Validates that a backup path is absolute, not a symlink, outside ABSPATH, and resides in a private 0700 directory.
+	 *
+	 * @param string $backup Absolute backup file path.
+	 * @return string Validated real parent directory path.
+	 */
+	private static function validate_backup_dir( string $backup ): string {
+		if ( '' === $backup || ! str_starts_with( $backup, '/' ) || is_link( $backup ) ) {
+			WP_CLI::error( 'Backup path must be an absolute non-symlink path: ' . $backup );
+		}
+		$dir = realpath( dirname( $backup ) );
+		if ( false === $dir || ! is_dir( $dir ) ) {
+			WP_CLI::error( 'Backup directory must exist as a private 0700 directory outside ABSPATH: ' . dirname( $backup ) );
+		}
+		$abs_real = realpath( ABSPATH );
+		$abs_norm = false !== $abs_real ? rtrim( $abs_real, '/' ) . '/' : rtrim( ABSPATH, '/' ) . '/';
+		if ( str_starts_with( rtrim( $dir, '/' ) . '/', $abs_norm ) ) {
+			WP_CLI::error( 'Refusing to use backup path inside web root: ' . $backup );
+		}
+		$perms = fileperms( $dir );
+		if ( false === $perms || 0 !== ( $perms & 0077 ) ) {
+			WP_CLI::error( 'Backup directory must have private 0700 permissions: ' . $dir );
+		}
+		return $dir;
+	}
+
+	/**
+	 * Atomically writes and verifies a 0600 backup file using O_EXCL semantics (no symlink follow).
+	 *
+	 * @param string               $backup  Target absolute backup file path.
+	 * @param array<string, mixed> $payload Backup payload.
+	 */
+	private static function write_backup( string $backup, array $payload ): void {
+		self::validate_backup_dir( $backup );
+		try {
+			$encoded = json_encode( $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR );
+		} catch ( JsonException $e ) {
+			WP_CLI::error( 'Failed to encode backup JSON: ' . $e->getMessage() );
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- O_EXCL ('xb') atomic backup creation prevents symlink overwrite and TOCTOU.
+		$handle = @fopen( $backup, 'xb' );
+		if ( false === $handle ) {
+			WP_CLI::error( 'Refusing to overwrite existing backup or unable to create file: ' . $backup );
+		}
+		try {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod, WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- enforce 0600 and fsync before DB mutation.
+			if ( ! chmod( $backup, 0600 ) || strlen( $encoded ) !== fwrite( $handle, $encoded ) || ! fflush( $handle ) || ! fsync( $handle ) ) {
+				WP_CLI::error( 'Failed to flush private backup file: ' . $backup );
+			}
+		} finally {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- close O_EXCL backup handle.
+			fclose( $handle );
+		}
+		clearstatcache( true, $backup );
+		$file_perms = fileperms( $backup );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- read-back verification before DB write.
+		if ( is_link( $backup ) || ! is_file( $backup ) || false === $file_perms || 0 !== ( $file_perms & 0077 ) || file_get_contents( $backup ) !== $encoded ) {
+			WP_CLI::error( 'Backup verification failed before DB write: ' . $backup );
+		}
+	}
+
+	/**
+	 * Safely reads and validates a private backup JSON file for rollback on the matching site.
+	 *
+	 * @param string $backup Absolute backup file path.
+	 * @return array<string, mixed>
+	 */
+	private static function read_backup( string $backup ): array {
+		self::validate_backup_dir( $backup );
+		$file_perms = fileperms( $backup );
+		if ( ! is_file( $backup ) || ! is_readable( $backup ) || false === $file_perms || 0 !== ( $file_perms & 0077 ) ) {
+			WP_CLI::error( 'Backup file must exist, be readable, and have private 0600 permissions: ' . $backup );
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- CLI rollback reading verified local backup JSON.
+		$raw     = file_get_contents( $backup );
+		$decoded = is_string( $raw ) ? json_decode( $raw, true ) : null;
+		if ( ! is_array( $decoded ) || ! is_array( $decoded['before'] ?? null ) || ! is_array( $decoded['applied'] ?? null ) ) {
+			WP_CLI::error( 'Invalid or incomplete backup JSON (requires before & applied maps): ' . $backup );
+		}
+		if ( ( $decoded['site_url'] ?? null ) !== home_url( '/' ) ) {
+			WP_CLI::error( 'Backup site_url mismatch: refusing cross-environment rollback.' );
+		}
+		return $decoded;
+	}
+
+	/**
 	 * CLI entrypoint.
 	 *
 	 * @param array<int, string> $args Raw WP-CLI arguments.
@@ -460,24 +564,14 @@ final class HS_Seo_Recovery_20261214 {
 		}
 
 		if ( 'apply' === $opts['mode'] ) {
-			if ( file_exists( $opts['backup'] ) ) {
-				WP_CLI::error( 'Refusing to overwrite existing backup file: ' . $opts['backup'] );
-			}
-			$target = self::target( $current );
-			$dir    = dirname( $opts['backup'] );
-			if ( ! is_dir( $dir ) && ! wp_mkdir_p( $dir ) ) {
-				WP_CLI::error( 'Unable to create backup directory: ' . $dir );
-			}
+			$target  = self::target( $current );
 			$payload = array(
 				'created_at' => gmdate( 'c' ),
 				'site_url'   => home_url( '/' ),
 				'before'     => $current,
 				'applied'    => $target,
 			);
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- CLI backup written before mutating WordPress DB.
-			if ( false === file_put_contents( $opts['backup'], (string) wp_json_encode( $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) ) ) {
-				WP_CLI::error( 'Failed to write backup file: ' . $opts['backup'] );
-			}
+			self::write_backup( $opts['backup'], $payload );
 			self::write( $current, $target );
 			WP_CLI::line(
 				(string) wp_json_encode(
@@ -492,15 +586,8 @@ final class HS_Seo_Recovery_20261214 {
 			return;
 		}
 
-		if ( ! is_readable( $opts['backup'] ) ) {
-			WP_CLI::error( 'Backup file not readable: ' . $opts['backup'] );
-		}
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- CLI rollback reading local backup JSON.
-		$decoded = json_decode( (string) file_get_contents( $opts['backup'] ), true );
-		if ( ! is_array( $decoded ) ) {
-			WP_CLI::error( 'Invalid JSON in backup file: ' . $opts['backup'] );
-		}
-		$plan = self::rollback_target( $current, $decoded );
+		$decoded = self::read_backup( $opts['backup'] );
+		$plan    = self::rollback_target( $current, $decoded );
 		self::write( $current, $plan['target'] );
 		WP_CLI::line(
 			(string) wp_json_encode(

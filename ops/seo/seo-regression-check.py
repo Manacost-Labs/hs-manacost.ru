@@ -64,7 +64,7 @@ class HeadBodyParser(HTMLParser):
         attr_map = {k.lower(): (v or "") for k, v in attrs}
 
         cls = attr_map.get("class", "")
-        if "indexpilot-locked" in cls or "svl-locker" in cls or "vip-locker" in cls:
+        if any(m in cls for m in ("indexpilot-locked", "svl-locker", "svl-wrapper", "vip-locker")):
             self.has_paywall_lock_class = True
 
         if t == "title":
@@ -238,8 +238,6 @@ def fetch_once(
             target_host, port, timeout=timeout, context=ctx
         )
         if origin_ip:
-            orig_connect = conn.connect
-
             def connect_with_sni() -> None:
                 import socket
 
