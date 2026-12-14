@@ -1,0 +1,849 @@
+{
+"trinket": [
+{
+"library": {
+"slug": "trinket",
+"name_ru": "Аксессуары"
+},
+"card_id": "BG30_MagicItem_700",
+"dbf": 117794,
+"name": {
+"ru": "Филактерия смерти",
+"en": "Deathly Phylactery"
+},
+"text": {
+"ru": "[x]Вы <b>раскапываете</b> существо\nс <b>«Предсмертным хрипом»</b>.\nВаш первый\n <b>«Предсмертный хрип»</b> за бой\nсрабатывает еще раз.",
+"en": "[x]<b>Discover</b> a <b>Deathrattle</b>\nminion. Your first\n<b>Deathrattle</b> each combat\ntriggers an extra time."
+},
+"mana_cost": 0,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": "lesser",
+"name_ru": "Малый аксессуар"
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BG30_MagicItem_700.png"
+}
+},
+{
+"library": {
+"slug": "trinket",
+"name_ru": "Аксессуары"
+},
+"card_id": "BG30_MagicItem_430",
+"dbf": 112079,
+"name": {
+"ru": "Шкатулка тяжелой музыки",
+"en": "Rockin' Music Box"
+},
+"text": {
+"ru": "Вы получаете случайное существо с <b>«Боевым кличем»</b>. В начале каждого хода вы получаете еще одно.",
+"en": "[x]Get a random <b>Battlecry</b>\nminion. At the start of\neach turn, get another."
+},
+"mana_cost": 0,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": "lesser",
+"name_ru": "Малый аксессуар"
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BG30_MagicItem_430.png"
+}
+},
+{
+"library": {
+"slug": "trinket",
+"name_ru": "Аксессуары"
+},
+"card_id": "BG32_MagicItem_428",
+"dbf": 112075,
+"name": {
+"ru": "Потрепанная карта сокровищ",
+"en": "Worn Treasure Map"
+},
+"text": {
+"ru": "[x]Через два хода\nвы получите 10 золотых.\n<i>(Один раз за матч.)</i>",
+"en": "[x]In two turns,\ngain 10 Gold.\n<i>(Once per game.)</i>"
+},
+"mana_cost": 0,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": "lesser",
+"name_ru": "Малый аксессуар"
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BG32_MagicItem_428.png"
+}
+},
+{
+"library": {
+"slug": "trinket",
+"name_ru": "Аксессуары"
+},
+"card_id": "BG30_MagicItem_847",
+"dbf": 111448,
+"name": {
+"ru": "Гоблинский кошель",
+"en": "Goblin Wallet"
+},
+"text": {
+"ru": "[x]В конце каждого хода\nувеличивает максимальное\nколичество золота на 1.",
+"en": "At the end of each turn, increase your maximum Gold by 1."
+},
+"mana_cost": 1,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": "lesser",
+"name_ru": "Малый аксессуар"
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BG30_MagicItem_847.png"
+}
+},
+{
+"library": {
+"slug": "trinket",
+"name_ru": "Аксессуары"
+},
+"card_id": "BG35_MagicItem_931",
+"dbf": 131003,
+"name": {
+"ru": "Записыващая печатная машинка",
+"en": "Transcribing Typewriter"
+},
+"text": {
+"ru": "При покупке 2 следующих существ вы получите их дополнительную копию. <i>(Еще 2!)</i>",
+"en": "[x]Get an extra copy of the\nnext 2 minions you buy.\n<i>(2 left!)</i>"
+},
+"mana_cost": 1,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": "lesser",
+"name_ru": "Малый аксессуар"
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BG35_MagicItem_931.png"
+}
+},
+{
+"library": {
+"slug": "trinket",
+"name_ru": "Аксессуары"
+},
+"card_id": "BG36_MagicItem_609",
+"dbf": 134642,
+"name": {
+"ru": "Шутовской рукав",
+"en": "Trickster's Sleeve"
+},
+"text": {
+"ru": "[x]После того как вы\nпокупаете существо, вы\nполучаете 1 золотой.\n<i>(Затем переключается на\nзаклинание таверны!)</i>",
+"en": "After you buy a minion, gain 1 Gold. <i>(Then swap to Tavern spell!)</i>"
+},
+"mana_cost": 1,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": "lesser",
+"name_ru": "Малый аксессуар"
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BG36_MagicItem_609.png"
+}
+},
+{
+"library": {
+"slug": "trinket",
+"name_ru": "Аксессуары"
+},
+"card_id": "BG32_MagicItem_803",
+"dbf": 120152,
+"name": {
+"ru": "Портрет ара",
+"en": "Macaw Portrait"
+},
+"text": {
+"ru": "Вы получаете страшного ара. Ваши страшные ара также активируют крайний левый <b>«Боевой клич»</b>.",
+"en": "Get a Monstrous Macaw. Your Monstrous Macaws also trigger your left-most <b>Battlecry</b>."
+},
+"mana_cost": 2,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": "lesser",
+"name_ru": "Малый аксессуар"
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BG32_MagicItem_803.png"
+}
+},
+{
+"library": {
+"slug": "trinket",
+"name_ru": "Аксессуары"
+},
+"card_id": "BG30_MagicItem_433",
+"dbf": 112083,
+"name": {
+"ru": "Брелок Альянса",
+"en": "Alliance Keychain"
+},
+"text": {
+"ru": "Когда впервые за бой погибает ваше существо, ваше случайное существо получает его максимальные характеристики.",
+"en": "[x]The first time a friendly\nminion dies each combat,\ngive its maximum stats to\na random friendly minion."
+},
+"mana_cost": 0,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": "lesser",
+"name_ru": "Малый аксессуар"
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BG30_MagicItem_433.png"
+}
+},
+{
+"library": {
+"slug": "trinket",
+"name_ru": "Аксессуары"
+},
+"card_id": "BG30_MagicItem_804",
+"dbf": 110957,
+"name": {
+"ru": "Древняя косточка",
+"en": "Ancient Wishbone"
+},
+"text": {
+"ru": "Ваша сила героя срабатывает дважды.",
+"en": "Your Hero Power triggers twice."
+},
+"mana_cost": 0,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": "lesser",
+"name_ru": "Малый аксессуар"
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BG30_MagicItem_804.png"
+}
+}
+],
+"anomaly": [
+{
+"library": {
+"slug": "anomaly",
+"name_ru": "Аномалии"
+},
+"card_id": "BGDUO_Anomaly_005",
+"dbf": 119142,
+"name": {
+"ru": "Сила в бутылке",
+"en": "All Bottled Up"
+},
+"text": {
+"ru": "В начале каждого хода вы получаете\n[x]«Портал в бутылке».",
+"en": "At the start of each turn, get a Portal in a Bottle."
+},
+"mana_cost": 0,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": null,
+"name_ru": null
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BGDUO_Anomaly_005.png"
+}
+},
+{
+"library": {
+"slug": "anomaly",
+"name_ru": "Аномалии"
+},
+"card_id": "BG35_Anomaly_004",
+"dbf": 131411,
+"name": {
+"ru": "Аномальный Перекресток",
+"en": "Anomalous Conflux"
+},
+"text": {
+"ru": "[x]Вы начинаете матч\nсо второй силой героя\n«Хрономальный\nПерекресток».",
+"en": "Start with 'Warped Conflux' as your second Hero Power."
+},
+"mana_cost": 0,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": null,
+"name_ru": null
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BG35_Anomaly_004.png"
+}
+},
+{
+"library": {
+"slug": "anomaly",
+"name_ru": "Аномалии"
+},
+"card_id": "BG35_Anomaly_002",
+"dbf": 131413,
+"name": {
+"ru": "Аномальный куб",
+"en": "Anomalous Cube"
+},
+"text": {
+"ru": "[x]Вы начинаете матч\nсо второй силой героя\n«Загадочный куб».\nОна открывается на 5-м ходу.\n<i>(Еще 4 хода!)</i>",
+"en": "[x]Start with 'Mystery Cube'\nas your second Hero Power.\nIt unlocks on Turn 5.\n<i>(4 turns left!)</i>"
+},
+"mana_cost": 0,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": null,
+"name_ru": null
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BG35_Anomaly_002.png"
+}
+},
+{
+"library": {
+"slug": "anomaly",
+"name_ru": "Аномалии"
+},
+"card_id": "BG35_Anomaly_006",
+"dbf": 131637,
+"name": {
+"ru": "Аномальная экспедиция",
+"en": "Anomalous Expedition"
+},
+"text": {
+"ru": "В начале игры вы <b>раскапываете</b> существ 6-го, 4-го и 2-го уровня, которых получаете на этих уровнях.",
+"en": "At the start of the game, <b>Discover</b> minions from Tiers 6, 4, and 2 to get at those Tiers."
+},
+"mana_cost": 0,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": null,
+"name_ru": null
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BG35_Anomaly_006.png"
+}
+},
+{
+"library": {
+"slug": "anomaly",
+"name_ru": "Аномалии"
+},
+"card_id": "BG27_Anomaly_755",
+"dbf": 102093,
+"name": {
+"ru": "Ярмарочный приз",
+"en": "A Faire Reward"
+},
+"text": {
+"ru": "В награду за триплет вы <b>раскапываете</b> не существо, а приз ярмарки Новолуния <b>1-го уровня</b>. <i>(Улучшается через 4 хода!)</i>",
+"en": "Instead of a minion, Triple Rewards <b>Discover</b> a <b>Tier 1</b> Darkmoon Prize.\n<i>(Improves in 4 turns!)</i>"
+},
+"mana_cost": 0,
+"in_pool": false,
+"pool_status": "removed",
+"group": {
+"slug": null,
+"name_ru": null
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://d15f34w2p8l1cc.cloudfront.net/hearthstone/99976f73bb44b9ccbf1e83d0251c7deeee9947f25f8289d29807e1dbb10116fb.png"
+}
+}
+],
+"quest": [
+{
+"library": {
+"slug": "quest",
+"name_ru": "Квесты"
+},
+"card_id": "BG24_Quest_114",
+"dbf": 89643,
+"name": {
+"ru": "Собрать подозреваемых",
+"en": "Assemble a Lineup"
+},
+"text": {
+"ru": "<b>Задача:</b> призовите 0 существ.",
+"en": "<b>Quest:</b> Summon 0 minions."
+},
+"mana_cost": 0,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": null,
+"name_ru": null
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://d15f34w2p8l1cc.cloudfront.net/hearthstone/49f0a26a1c469e0d168e35fd3343391c14ecc37d1e02b0e48498a2e7d863b34d.png"
+}
+},
+{
+"library": {
+"slug": "quest",
+"name_ru": "Квесты"
+},
+"card_id": "BG24_Quest_352",
+"dbf": 97743,
+"name": {
+"ru": "Раскрыть дело",
+"en": "Crack the Case"
+},
+"text": {
+"ru": "<b>Задача:</b> отправьте существ в атаку 0 раз.",
+"en": "<b>Quest:</b> Have friendly minions attack 0 times."
+},
+"mana_cost": 0,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": null,
+"name_ru": null
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://d15f34w2p8l1cc.cloudfront.net/hearthstone/1fdf550868b3b3e058328bf1320e1c7c68d2f57dcdd7688d79c6ec48e3df4496.png"
+}
+},
+{
+"library": {
+"slug": "quest",
+"name_ru": "Квесты"
+},
+"card_id": "BG24_Quest_314",
+"dbf": 89044,
+"name": {
+"ru": "Снять отпечатки",
+"en": "Dust for Prints"
+},
+"text": {
+"ru": "<b>Задача:</b> положите в руку 0 карт.",
+"en": "<b>Quest:</b> Add 0 cards to your hand."
+},
+"mana_cost": 0,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": null,
+"name_ru": null
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://d15f34w2p8l1cc.cloudfront.net/hearthstone/413f6f56b9070161b3d109509557ea8733448296a6341acf9286f11bb6dd3eba.png"
+}
+},
+{
+"library": {
+"slug": "quest",
+"name_ru": "Квесты"
+},
+"card_id": "BG27_Quest_800",
+"dbf": 104658,
+"name": {
+"ru": "Сжечь улики",
+"en": "Burn the Evidence"
+},
+"text": {
+"ru": "<b>Задание:</b> продайте 0 существ.",
+"en": "<b>Quest:</b> Sell 0 minions."
+},
+"mana_cost": 0,
+"in_pool": false,
+"pool_status": "removed",
+"group": {
+"slug": null,
+"name_ru": null
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BG27_Quest_800.png"
+}
+}
+],
+"reward": [
+{
+"library": {
+"slug": "reward",
+"name_ru": "Награды"
+},
+"card_id": "BG24_Reward_107",
+"dbf": 89449,
+"name": {
+"ru": "Злопастности",
+"en": "Snicker Snacks"
+},
+"text": {
+"ru": "В конце вашего хода 2 ваших существа применяют свои <b>«Боевые кличи»</b>.",
+"en": "[x]At the end of your turn,\n2 friendly minions\ntrigger their <b>Battlecries</b>."
+},
+"mana_cost": 0,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": null,
+"name_ru": null
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://d15f34w2p8l1cc.cloudfront.net/hearthstone/3dede6542528e9e3c48dbd5de71b87715ff9de4f3303bb240c56faee516707a9.png"
+}
+},
+{
+"library": {
+"slug": "reward",
+"name_ru": "Награды"
+},
+"card_id": "BG24_Reward_109",
+"dbf": 89473,
+"name": {
+"ru": "Украденное золото",
+"en": "Stolen Gold"
+},
+"text": {
+"ru": "<b>Начало боя:</b> делает ваше крайнее левое и крайнее правое существо золотыми.",
+"en": "[x]<b>Start of Combat:</b>\nMake your left and right-\nmost minions Golden."
+},
+"mana_cost": 0,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": null,
+"name_ru": null
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://d15f34w2p8l1cc.cloudfront.net/hearthstone/acc89d42b532883b8f14786aee4fdb5dfaa58f1b1ace19706a42d102d41464b5.png"
+}
+},
+{
+"library": {
+"slug": "reward",
+"name_ru": "Награды"
+},
+"card_id": "BG24_Reward_111",
+"dbf": 89481,
+"name": {
+"ru": "Злой двойник",
+"en": "Evil Twin"
+},
+"text": {
+"ru": "<b>Начало боя:</b> призывает копию вашего существа с самым высоким здоровьем.",
+"en": "<b>Start of Combat:</b> Summon a copy of your highest-Health minion."
+},
+"mana_cost": 0,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": null,
+"name_ru": null
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://d15f34w2p8l1cc.cloudfront.net/hearthstone/6015b9f8f904406876edb99a04f6d695283e2c90c55609a4c8d24f79f2104963.png"
+}
+}
+],
+"darkmoon_prize": [
+{
+"library": {
+"slug": "darkmoon_prize",
+"name_ru": "Призы Ярмарки Новолуния"
+},
+"card_id": "BGS_Treasures_040",
+"dbf": 92337,
+"name": {
+"ru": "Гроздь бананов",
+"en": "Banana Bunch"
+},
+"text": {
+"ru": "[x]Вы получаете 2\n«Банана в меню».",
+"en": "Get 2 Tavern Dish Bananas."
+},
+"mana_cost": 0,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": null,
+"name_ru": null
+},
+"tier": {
+"value": 1,
+"slug": "tier_1",
+"name_ru": "Тир 1"
+},
+"images": {
+"card": "https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BGS_Treasures_040.png"
+}
+},
+{
+"library": {
+"slug": "darkmoon_prize",
+"name_ru": "Призы Ярмарки Новолуния"
+},
+"card_id": "BGS_Treasures_110",
+"dbf": 129551,
+"name": {
+"ru": "Кристаллизация",
+"en": "Crystallization"
+},
+"text": {
+"ru": "Заклинания таверны дают еще +1/+1 до конца матча.",
+"en": "Your Tavern spells give an extra +1/+1 this game."
+},
+"mana_cost": 0,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": null,
+"name_ru": null
+},
+"tier": {
+"value": 1,
+"slug": "tier_1",
+"name_ru": "Тир 1"
+},
+"images": {
+"card": "https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BGS_Treasures_110.png"
+}
+},
+{
+"library": {
+"slug": "darkmoon_prize",
+"name_ru": "Призы Ярмарки Новолуния"
+},
+"card_id": "BGS_Treasures_004",
+"dbf": 65236,
+"name": {
+"ru": "Случайный подарок",
+"en": "Gacha Gift"
+},
+"text": {
+"ru": "Вы <b>раскапываете</b> существо 1-го уровня.",
+"en": "<b>Discover</b> a Tier 1 minion."
+},
+"mana_cost": 0,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": null,
+"name_ru": null
+},
+"tier": {
+"value": 1,
+"slug": "tier_1",
+"name_ru": "Тир 1"
+},
+"images": {
+"card": "https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BGS_Treasures_004.png"
+}
+},
+{
+"library": {
+"slug": "darkmoon_prize",
+"name_ru": "Призы Ярмарки Новолуния"
+},
+"card_id": "BGS_Treasures_033",
+"dbf": 66463,
+"name": {
+"ru": "Рекрут",
+"en": "New Recruit"
+},
+"text": {
+"ru": "[x]До конца матча в таверне\nесть еще одно существо\nс +2/+2.",
+"en": "The Tavern offers an extra minion with +2/+2 this game."
+},
+"mana_cost": 0,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": null,
+"name_ru": null
+},
+"tier": {
+"value": 1,
+"slug": "tier_1",
+"name_ru": "Тир 1"
+},
+"images": {
+"card": "https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BGS_Treasures_033.png"
+}
+},
+{
+"library": {
+"slug": "darkmoon_prize",
+"name_ru": "Призы Ярмарки Новолуния"
+},
+"card_id": "BGS_Treasures_029",
+"dbf": 66427,
+"name": {
+"ru": "Раскачка",
+"en": "Rocking and Rolling"
+},
+"text": {
+"ru": "Вы получаете одно бесплатное <b>обновление</b> в начале каждого хода до конца матча.",
+"en": "For the rest of the game, gain 1 free <b>Refresh</b> at the start of each turn."
+},
+"mana_cost": 0,
+"in_pool": true,
+"pool_status": "available",
+"group": {
+"slug": null,
+"name_ru": null
+},
+"tier": {
+"value": 1,
+"slug": "tier_1",
+"name_ru": "Тир 1"
+},
+"images": {
+"card": "https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BGS_Treasures_029.png"
+}
+},
+{
+"library": {
+"slug": "darkmoon_prize",
+"name_ru": "Призы Ярмарки Новолуния"
+},
+"card_id": "BG_SCH_149",
+"dbf": 97444,
+"name": {
+"ru": "Хвастун из Авангарда",
+"en": "Argent Braggart"
+},
+"text": {
+"ru": "<b>Боевой клич:</b> копирует атаку и здоровье существа с самыми высокими характеристиками на поле.",
+"en": "[x]<b>Battlecry:</b> Set this minion's\nAttack and Health to the\nhighest in the battlefield."
+},
+"mana_cost": 2,
+"in_pool": false,
+"pool_status": "removed",
+"group": {
+"slug": null,
+"name_ru": null
+},
+"tier": {
+"value": null,
+"slug": null,
+"name_ru": null
+},
+"images": {
+"card": "https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BG_SCH_149.png"
+}
+}
+]
+}

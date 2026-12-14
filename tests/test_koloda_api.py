@@ -13,7 +13,7 @@ class KolodaApiTest(unittest.TestCase):
             "disabled", "invalid_path", "invalid_query", "pagination",
             "timeout", "dns", "tls", "unauthorized", "forbidden", "not_found",
             "redirect", "rate_limit", "retry_date", "server_error", "malformed",
-            "wrong_type", "too_large", "stale", "cooldown", "recovery",
+            "wrong_type", "too_large", "dataset_size", "stale", "cooldown", "recovery",
             "download_success", "download_invalid", "download_disabled",
             "download_wrong_type", "download_not_zip", "download_too_large",
             "download_transport", "download_server_error", "download_rate_limit",
