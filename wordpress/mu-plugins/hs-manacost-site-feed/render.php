@@ -51,6 +51,9 @@ final class HS_Site_Feed_Render {
 		// A live partner tile takes the place of the last medium card.
 		$tile  = (string) apply_filters( 'hs_ad_slot_html', '', 'lenta_tile' );
 		$posts = '' !== $tile && count( $posts ) > 2 ? array_slice( array_values( $posts ), 0, count( $posts ) - 1 ) : $posts;
+		if ( class_exists( 'HS_Manacost_SEO_Feed_Sitemap' ) ) {
+			HS_Manacost_SEO_Feed_Sitemap::news( $posts );
+		}
 		$cards = '';
 		foreach ( array_values( $posts ) as $index => $post ) {
 			$item   = self::item( $post );
@@ -84,7 +87,7 @@ final class HS_Site_Feed_Render {
 			}
 		}
 
-		return '<p>' . $release . '<a href="' . esc_url( home_url( '/category/novosti/' ) ) . '">Все новости и патчи</a></p>';
+		return '<p>' . $release . '<a href="' . esc_url( home_url( '/category/novosti/' ) ) . '">Все новости и патчи</a> · <a href="' . esc_url( home_url( '/hearthstone-top-decks/' ) ) . '">Свежие колоды Hearthstone</a></p>';
 	}
 
 	/**
@@ -107,6 +110,9 @@ final class HS_Site_Feed_Render {
 		// Only this part changes when a tab, crest or page is chosen; the heading and tabs stay.
 		$list = 'gaidy' === $request['tip'] ? self::classes( $request, $classes, $base ) : '';
 		if ( 1 === $request['page'] && '' === $request['tip'] && '' === $request['rubrika'] ) {
+			if ( class_exists( 'HS_Manacost_SEO_Feed_Sitemap' ) ) {
+				HS_Manacost_SEO_Feed_Sitemap::news( $feed['posts'] );
+			}
 			$list .= self::updates( array_merge( $latest, $feed['posts'] ) );
 		}
 		$list .= '<div class="hs-sf-rows" data-feed-rows>' . self::rows( $feed['posts'] ) . '</div>';
