@@ -2476,6 +2476,13 @@
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-meta/seo.php",
+        "line": 69
+      },
+      {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
         "file": "wordpress/plugins/manacost-arena-feed/manacost-arena-feed.php",
         "line": 822
       },
@@ -3640,6 +3647,13 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header.php",
         "line": 63
+      },
+      {
+        "name": "hs_meta_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-meta/page.php",
+        "line": 45
       },
       {
         "name": "hs_roles_pruned_backup",

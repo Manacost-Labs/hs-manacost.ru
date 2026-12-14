@@ -161,6 +161,17 @@ return array(
 							'icon'  => 'route',
 						),
 						...(
+							class_exists( 'HS_Meta_Page' ) && ! HS_Meta_Page::disabled()
+							? array(
+								array(
+									'label' => 'Мета Hearthstone',
+									'url'   => '/meta/',
+									'icon'  => 'chart',
+								),
+							)
+							: array()
+						),
+						...(
 							class_exists( 'HS_Archetypes_Page' ) && ! HS_Archetypes_Page::disabled()
 							? array(
 								array(
