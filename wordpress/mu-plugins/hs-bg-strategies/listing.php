@@ -37,17 +37,6 @@ function listing(): void {
 		</ul></noscript>
 		<div class="below"><button id="about">Откуда данные <?php icon( 'info' ); ?></button><a href="/category/polya-srazhenij/gajdy-po-strategijam-polej-srazhenij/">Гайды по стратегиям <?php icon( 'out' ); ?></a></div>
 	</div>
-	<?php patch_leaders(); ?>
-	<section id="build-guide" aria-labelledby="build-guide-title">
-		<h2 id="build-guide-title">Как выбрать сборку в Hearthstone Battlegrounds</h2>
-		<p>Начните с карты, которую уже нашли в таверне. Введите её название в поиск над тир-листом и сравните варианты. Если для сильнейшей сборки не хватает сразу нескольких карт, посмотрите, какой стол можно усилить уже в этом ходу.</p>
-		<h3>Когда менять стратегию</h3>
-		<p>Для <a href="/battleground/strategies/murloc-hand.html">АПМ Мурлоков</a> важна скорость розыгрыша карт. Когда Горлок-садовница даёт заклинания, покупайте дешёвых существ по три, а в руке оставьте крупную цель для усилений. Если времени на покупки мало, проверьте, собрана ли у вас пара <a href="/battleground/strategies/murloc-spells.html">Трескунчика и Кровожабра</a>.</p>
-		<p>У зверей выбор зависит от того, что срабатывает первым. Для <a href="/battleground/strategies/beast-goldrinn.html">зверей с Голдринном</a> нужен его предсмертный хрип до массовых призывов. Если вы уже усилили заклинания таверны, попробуйте <a href="/battleground/strategies/beast-blessing.html">благословения Голдринна</a> и дайте Огромному лютому волку атаковать.</p>
-		<h3>Как читать тир-лист и статистику</h3>
-		<p>В HSReplay сравните ключевые карты и условия перехода. В Firestone выберите период и рейтинг игроков. Чем ниже среднее место, тем лучше результат. Сравнивайте сборки за один период и смотрите на число партий. Фильтры меняют статистику, а тир остаётся общим.</p>
-		<p>Перед партией посмотрите <a href="/battleground/heroes/">тир-лист героев</a>, а после игры сравните расстановку с <a href="/battleground/games/">финальными столами игроков</a>.</p>
-	</section>
 	<dialog id="method" aria-labelledby="method-title">
 		<button aria-label="Закрыть"><?php icon( 'close' ); ?></button>
 		<h2 id="method-title">Источники данных</h2>
@@ -56,34 +45,6 @@ function listing(): void {
 		<p><a href="https://www.firestoneapp.com/battlegrounds/comps">Firestone ↗</a> даёт составы и тиры. Фильтры периода и рейтинга меняют среднее место и число партий, сохраняя исходные тиры.</p>
 		<p>На страницах стратегий собраны примеры из <a href="/battleground/games/">партий Manacost</a> и Firestone. Варианты столов общие для двух источников.</p>
 	</dialog>
-	<?php
-}
-
-/** Show comparable samples in the initial HTML, independent of the interactive filters. */
-function patch_leaders(): void {
-	$data    = \HS_BG_Strategies::catalog();
-	$samples = array();
-	foreach ( $data['rows'] as $slug => $row ) {
-		if ( isset( $row['sources']['fs']['stats']['patch'][100] ) ) {
-			$samples[ $slug ] = $row['sources']['fs']['stats']['patch'][100];
-		}
-	}
-	uasort( $samples, static fn( $a, $b ) => $a[0] <=> $b[0] );
-	$date = isset( $data['dates']['patch'] ) ? wp_date( 'd.m.Y', $data['dates']['patch'] ) : '13.12.2026';
-	?>
-	<section id="patch-leaders" aria-labelledby="patch-leaders-title">
-		<h2 id="patch-leaders-title">Лучшие сборки по среднему месту</h2>
-		<p>Firestone · <?php echo esc_html( false !== $date ? $date : 'дата неизвестна' ); ?> · за патч · одиночный режим · все рейтинги</p>
-		<ol>
-			<?php foreach ( array_slice( $samples, 0, 3, true ) as $slug => list( $place, $games ) ) : ?>
-				<li>
-					<a href="<?php echo esc_url( \HS_BG_Strategies::PATH . $slug . '.html' ); ?>"><?php echo esc_html( $data['rows'][ $slug ]['title'] ); ?></a>
-					<span>Среднее место <b><?php echo esc_html( number_format( $place, 2, ',', '' ) ); ?></b> · партий <?php echo esc_html( number_format( $games, 0, ',', "\u{00a0}" ) ); ?></span>
-				</li>
-			<?php endforeach; ?>
-		</ol>
-		<p>Чем ближе среднее место к первому, тем выше сборка в этой тройке. При небольшом числе партий результат сильнее зависит от отдельных игр.</p>
-	</section>
 	<?php
 }
 
