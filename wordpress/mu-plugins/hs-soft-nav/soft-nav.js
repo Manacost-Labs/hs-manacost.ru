@@ -33,6 +33,8 @@
 	// The old table sheds its rows SHED_ROWS at a time, for up to SHED_TIME ms a frame.
 	const SHED_ROWS = 24;
 	const SHED_TIME = 6;
+	// The new part comes with the batches of the view, at least this many (a frame each); spacers hold the rest.
+	const MAX_FIRST = 3;
 	const cache = new Map();
 	const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 	let pending = null;
@@ -351,52 +353,204 @@
 		});
 	}
 
+	/* ---------- Long tables: never many rows in one task ---------- */
+
+	const SPACER = 'hs-swap-spacer';
+
+	/** An empty row of a given height that holds the place of rows not (or no longer) in the table. */
+	function spacer(body, height) {
+		const row = document.createElement('tr');
+		const cell = document.createElement('td');
+		row.className = SPACER;
+		row.setAttribute('aria-hidden', 'true');
+		const head = body.closest('table')?.rows[0];
+		cell.colSpan = head ? Math.max(1, head.cells.length) : 1;
+		cell.style.cssText = 'padding:0;border:0;background:none;box-shadow:none';
+		row.append(cell);
+		grow(row, height);
+		return row;
+	}
+
+	function grow(row, height) {
+		const cell = row.firstChild;
+		cell.style.height = `${Math.max(0, (parseFloat(cell.style.height) || 0) + height)}px`;
+	}
+
+	const rowCount = (batch) => (batch.match(/<tr[\s>]/g) || []).length;
+
 	/**
-	 * Long tables of the part on its way out shed their lower rows (then taking the old part down costs little), from
-	 * the bottom up, a few milliseconds a frame: taking hundreds of rows out at once is itself a long task.
+	 * The long table of a part and where the view is in it, read before anything changes (the reads cost no layout
+	 * then): the rows the view needs (with half a screen around it), the height of each row (0 for rows a filter hides)
+	 * and the height of a shown row.
 	 */
-	async function trim(scope, aborted, keep) {
-		for (const body of scope.querySelectorAll('tbody')) {
-			if (body.rows.length <= keep + ROWS_PER_FRAME / 2) {
-				continue;
+	function measure(scope) {
+		const body = [...scope.querySelectorAll('tbody')].find((item) => item.rows.length > FIRST_ROWS + ROWS_PER_FRAME / 2)
+			|| scope.querySelector('tbody');
+		if (!body) {
+			return null;
+		}
+		const margin = window.innerHeight / 2;
+		const from = -margin;
+		const to = window.innerHeight + margin;
+		const heights = [];
+		let first = -1;
+		let last = -1;
+		let row = 0;
+		[...body.rows].forEach((item, index) => {
+			const box = item.getBoundingClientRect();
+			heights.push(box.height);
+			if (!box.height) {
+				return;
 			}
+			if (!row && !item.classList.contains(SPACER)) {
+				row = box.height;
+			}
+			if (box.bottom > from && box.top < to) {
+				first = first < 0 ? index : first;
+				last = index;
+			}
+		});
+		const top = body.getBoundingClientRect().top;
+		// A view above the table keeps the first rows; a view below it keeps none of the rows above.
+		const keepFrom = first >= 0 ? first : (top >= to ? 0 : body.rows.length);
+		const keepTo = last >= 0 ? last + 1 : (top >= to ? Math.min(body.rows.length, FIRST_ROWS) : body.rows.length);
+		return { body, heights, keepFrom, keepTo, row: row || 40, top: top + window.scrollY };
+	}
+
+	/**
+	 * The long table of the part on its way out keeps only the rows in view (then taking the old part down costs
+	 * little). The rows below go from the bottom up, those above from the view upwards into a spacer that grows by
+	 * exactly their height (nothing in view moves); a few milliseconds a frame.
+	 */
+	async function trim(geo, aborted) {
+		if (!geo) {
+			return;
+		}
+		const { body, heights } = geo;
+		const keepTo = Math.max(geo.keepTo, geo.keepFrom);
+		if (body.rows.length > keepTo + ROWS_PER_FRAME / 2) {
 			const entry = { body, rows: document.createDocumentFragment() };
 			shed.push(entry);
-			while (body.rows.length > keep) {
+			while (body.rows.length > keepTo) {
 				const until = performance.now() + SHED_TIME;
 				do {
 					const range = document.createRange();
-					range.setStartBefore(body.rows[Math.max(keep, body.rows.length - SHED_ROWS)]);
+					range.setStartBefore(body.rows[Math.max(keepTo, body.rows.length - SHED_ROWS)]);
 					range.setEndAfter(body.lastChild);
 					entry.rows.prepend(range.extractContents());
-				} while (body.rows.length > keep && performance.now() < until);
+				} while (body.rows.length > keepTo && performance.now() < until);
 				await next();
 				if (aborted()) {
 					return;
 				}
 			}
 		}
+		let at = Math.min(geo.keepFrom, body.rows.length);
+		if (at <= ROWS_PER_FRAME / 2) {
+			return;
+		}
+		const hold = spacer(body, 0);
+		if (at < body.rows.length) {
+			body.rows[at].before(hold);
+		} else {
+			body.append(hold);
+		}
+		const entry = { body, rows: document.createDocumentFragment(), hold };
+		shed.push(entry);
+		while (at > 0) {
+			const until = performance.now() + SHED_TIME;
+			do {
+				const from = Math.max(0, at - SHED_ROWS);
+				const range = document.createRange();
+				range.setStartBefore(body.rows[from]);
+				range.setEndBefore(hold);
+				entry.rows.prepend(range.extractContents());
+				grow(hold, heights.slice(from, at).reduce((sum, height) => sum + height, 0));
+				at = from;
+			} while (at > 0 && performance.now() < until);
+			await next();
+			if (aborted()) {
+				return;
+			}
+		}
 	}
 
-	/** The shed rows go back where they were (a later shed holds earlier rows, so it goes back first). */
+	/** The shed rows go back where they were (a later shed holds rows nearer the view, so it goes back first). */
 	function unshed() {
-		shed.reverse().forEach(({ body, rows }) => body.append(rows));
+		shed.reverse().forEach(({ body, rows, hold }) => {
+			if (hold) {
+				hold.before(rows);
+				hold.remove();
+			} else {
+				body.append(rows);
+			}
+		});
 		shed = [];
 	}
 
 	/**
-	 * Rows of a long table that cover the view and one screen more: the view now, or at the stored scroll of
-	 * Back/Forward. The old part keeps them while it waits, the new part comes with them.
+	 * The new part comes with the rows of the view the reader gets (the stored scroll of Back/Forward, otherwise the
+	 * view now): at most MAX_FIRST batches, parsed a batch per frame before it goes in, between spacers that hold the
+	 * place of the rows still to come, so the table has its full height at once and nothing below it passes through
+	 * the view. Returns the rest: the rows below the view first, then those above, each batch in a frame of its own.
 	 */
-	function reach(scope, scroll) {
-		const body = [...scope.querySelectorAll('tbody')].find((item) => item.rows.length > FIRST_ROWS);
-		if (!body) {
-			return FIRST_ROWS;
+	async function prepare(element, part, geo, view, aborted) {
+		const steps = [];
+		const spacers = [];
+		const tables = part.batches.map((batches, index) => {
+			const body = element.querySelector(`tbody[data-hs-swap-rows="${index}"]`);
+			body?.removeAttribute('data-hs-swap-rows');
+			return { body, batches };
+		}).filter((table) => table.body);
+		for (const [index, { body, batches }] of tables.entries()) {
+			const counts = batches.map(rowCount);
+			if (index > 0 || !geo || !batches.length) {
+				batches.forEach((batch) => steps.push({ body, batch }));
+				continue;
+			}
+			const offset = (y) => Math.floor((y - geo.top) / geo.row) - FIRST_ROWS;
+			const lead = Math.max(0, offset(view) - 2);
+			const tail = offset(view + window.innerHeight * 1.5);
+			// Enough batches to cover the view on a tall screen too (each is still parsed in a frame of its own).
+			const most = Math.max(MAX_FIRST, Math.ceil((window.innerHeight / geo.row + 4) / ROWS_PER_FRAME));
+			let low = 0;
+			let at = 0;
+			while (low < batches.length - 1 && at + counts[low] <= lead) {
+				at += counts[low];
+				low += 1;
+			}
+			if (tail < 0) {
+				low = 0;
+			}
+			let last = low;
+			for (let total = at + counts[low]; last < batches.length - 1 && total <= tail; last += 1) {
+				total += counts[last + 1];
+			}
+			const high = Math.min(last, low + most - 1);
+			const now = [];
+			if (tail >= 0) {
+				for (let batch = low; batch <= high; batch += 1) {
+					now.push(...adopt(batches[batch]));
+					await next();
+					if (aborted()) {
+						return null;
+					}
+				}
+			}
+			const loaded = tail >= 0 ? high : -1;
+			const sum = (from, to) => counts.slice(from, to).reduce((total, count) => total + count, 0);
+			const above = low > 0 ? spacer(body, sum(0, low) * geo.row) : null;
+			const below = loaded + 1 < batches.length ? spacer(body, sum(loaded + 1, batches.length) * geo.row) : null;
+			body.append(...[above, ...now, below].filter(Boolean));
+			for (let batch = loaded + 1; batch < batches.length; batch += 1) {
+				steps.push({ body, batch: batches[batch], before: below, height: counts[batch] * geo.row });
+			}
+			for (let batch = 0; batch < low; batch += 1) {
+				steps.push({ body, batch: batches[batch], before: above, height: counts[batch] * geo.row });
+			}
+			spacers.push(above, below);
 		}
-		const view = Math.max(window.scrollY, typeof scroll === 'number' ? scroll : 0) + window.innerHeight;
-		const top = body.getBoundingClientRect().top + window.scrollY;
-		const height = Math.max(1, (body.rows[FIRST_ROWS].getBoundingClientRect().top - body.getBoundingClientRect().top) / FIRST_ROWS);
-		return Math.max(FIRST_ROWS, Math.ceil((view + window.innerHeight - top) / height));
+		return { steps, spacers: spacers.filter(Boolean) };
 	}
 
 	async function go(url, key, options) {
@@ -415,10 +569,18 @@
 		performance.mark('hs-soft-nav:start', { detail: { key, href: url.href } });
 		const fade = !motion.matches;
 		const nav = options.nav ? options.nav.getAttribute('data-hs-swap-nav') : null;
-		// Keep the height: what is below must not move while the part changes.
+		// Back/Forward: the view goes to the stored scroll first (as the browser itself does), so the old part keeps
+		// the rows of that view. The view the new part comes with: that scroll, or the view now.
+		const scrolled = typeof options.scroll === 'number';
+		if (scrolled) {
+			window.scrollTo(window.scrollX, options.scroll);
+		}
+		const view = scrolled ? options.scroll : window.scrollY;
+		// Read before anything is written (the reads cost no layout then).
 		const height = options.height || old.offsetHeight;
+		const geo = measure(old);
+		// Keep the height: what is below must not move while the part changes.
 		old.style.minHeight = `${Math.max(height, parseFloat(old.style.minHeight) || 0)}px`;
-		const keepRows = reach(old, options.scroll);
 		const waiting = dimmed(old, options.nav);
 		hold(waiting, fade);
 		const slow = window.setTimeout(() => {
@@ -436,20 +598,23 @@
 				old.style.minHeight = '';
 			}
 		};
-		// Each step in a frame of its own: the answer is cut, the old long tables shed their lower rows (dimmed, held at
-		// height), the new part is parsed, then put in place.
+		// Each step in a frame of its own: the answer is cut, the old long table sheds the rows out of view (dimmed, held
+		// at height), the new part is parsed, the rows of its view a batch per frame, then it is put in place.
 		let part = null;
 		let element = null;
+		let rest = null;
 		try {
 			part = await get(url.href, key, controller.signal);
 			await next();
-			// Rows the reader sees (or will see at the stored scroll of Back/Forward) stay; only those below go.
 			if (!aborted()) {
-				await trim(old, aborted, keepRows);
+				await trim(geo, aborted);
 			}
 			if (!aborted()) {
 				element = build(part, key);
 				await next();
+			}
+			if (!aborted() && element) {
+				rest = await prepare(element, part, geo, view, aborted);
 			}
 		} catch (error) {
 			element = null;
@@ -479,19 +644,6 @@
 		} else {
 			hold([], false);
 		}
-		const later = part.batches.map((batches, index) => {
-			const body = element.querySelector(`tbody[data-hs-swap-rows="${index}"]`);
-			body?.removeAttribute('data-hs-swap-rows');
-			return { body, batches: [...batches] };
-		}).filter((table) => table.body);
-		// The rows down to a screen below the view the reader gets go in with the part (deep in a table, one larger
-		// task), so no empty area and nothing from below the table passes through the view.
-		if (later.length) {
-			const first = later[0];
-			while (first.body.rows.length < keepRows && first.batches.length) {
-				first.body.append(...adopt(first.batches.shift()));
-			}
-		}
 		// A new history entry only for another address (a swap back to the address in the bar adds none).
 		const push = options.push && address !== location.pathname + location.search;
 		if (push) {
@@ -499,6 +651,10 @@
 			remember('replaceState', { ...(history.state || {}), hsSwap: key, hsScroll: window.scrollY });
 		}
 		old.replaceWith(element);
+		// A stored scroll the old part was too short for (only then: it costs a layout of the new part here).
+		if (scrolled && Math.abs(window.scrollY - options.scroll) > 1) {
+			window.scrollTo(window.scrollX, options.scroll);
+		}
 		shown = address;
 		wanted = address;
 		unfinished = element;
@@ -520,8 +676,7 @@
 		syncHeader(previous, address);
 		watch(element);
 		if (ticket === generation) {
-			// The stored scroll of Back/Forward, now that the rows it needs are in.
-			if (typeof options.scroll === 'number') {
+			if (scrolled && Math.abs(window.scrollY - options.scroll) > 1) {
 				window.scrollTo(window.scrollX, options.scroll);
 			}
 			if (focused) {
@@ -530,22 +685,29 @@
 			}
 			lift(parts, fade);
 		}
-		for (const { body, batches } of later) {
-			for (const batch of batches) {
-				// While a newer swap has this part's rows shed, the rest waits (rows keep their order if it is called off).
-				while (shed.some((entry) => entry.body === body)) {
-					await next();
-					if (!element.isConnected) {
-						return;
-					}
-				}
-				body.append(...adopt(batch));
+		// The rest of the rows, a batch per frame: below the view first, then above it (each in place of its share of
+		// a spacer; the browser's scroll anchoring keeps the view still).
+		for (const { body, batch, before, height: share } of rest.steps) {
+			// While a newer swap has this part's rows shed, the rest waits (rows keep their order if it is called off).
+			while (shed.some((entry) => entry.body === body)) {
 				await next();
 				if (!element.isConnected) {
 					return;
 				}
 			}
+			const rows = adopt(batch);
+			if (before && before.isConnected) {
+				before.before(...rows);
+				grow(before, -share);
+			} else {
+				body.append(...rows);
+			}
+			await next();
+			if (!element.isConnected) {
+				return;
+			}
 		}
+		rest.spacers.forEach((row) => row.remove());
 		if (ticket === generation) {
 			if (push) {
 				remember('pushState', { hsSwap: key, hsScroll: window.scrollY }, address);

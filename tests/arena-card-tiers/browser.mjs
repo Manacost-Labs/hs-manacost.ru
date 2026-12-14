@@ -340,9 +340,14 @@ await page.evaluate(() => {
 			const box = item.getBoundingClientRect();
 			return box.height > 0 && box.top < innerHeight && box.bottom > 0;
 		}).map(item => item.className || item.tagName);
-		const rows = table ? table.querySelectorAll('tbody tr') : [];
+		// Empty: a place holder of rows still to come, or the end of the rows, in view.
+		const rows = table ? table.querySelectorAll('tbody tr:not(.hs-swap-spacer)') : [];
 		const last = rows.length ? rows[rows.length - 1].getBoundingClientRect().bottom : 0;
-		window.__seen.push({ y: Math.round(scrollY), inView, empty: last < innerHeight, back: document.querySelector('h1').textContent.includes('Шамана') });
+		const hole = [...document.querySelectorAll('.hs-swap .hs-swap-spacer')].some(row => {
+			const box = row.getBoundingClientRect();
+			return box.height > 0 && box.top < innerHeight && box.bottom > 0;
+		});
+		window.__seen.push({ y: Math.round(scrollY), inView, empty: hole || last < innerHeight, back: document.querySelector('h1').textContent.includes('Шамана') });
 		if (!window.__seenStop) {
 			requestAnimationFrame(watch);
 		}

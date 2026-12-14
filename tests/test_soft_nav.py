@@ -70,8 +70,13 @@ class SoftNavTest(unittest.TestCase):
         # the address back on the shown page; rows shed by a waiting part go back before its height is released.
         self.assertIn("if (!element.isConnected) {", JS)
         # Deep in a long table (or Back/Forward to such a scroll): no shedding, the rows of the view arrive with the part.
-        self.assertIn("await trim(old, aborted, keepRows);", JS)
-        self.assertIn("while (first.body.rows.length < keepRows && first.batches.length) {", JS)
+        # Old part: keeps only the rows in view (measured before anything is written); new part: the rows of the target
+        # view between spacers, a batch parsed per frame; Back/Forward scrolls to the stored scroll first.
+        self.assertIn("const geo = measure(old);", JS)
+        self.assertLess(JS.index("const geo = measure(old);"), JS.index("old.style.minHeight = `${Math.max(height"))
+        self.assertIn("rest = await prepare(element, part, geo, view, aborted);", JS)
+        self.assertIn("const view = scrolled ? options.scroll : window.scrollY;", JS)
+        self.assertIn("now.push(...adopt(batches[batch]));\n\t\t\t\t\tawait next();", JS)
         self.assertIn("location.pathname + location.search !== shown", JS)
         self.assertRegex(JS, r"unshed\(\);\s*if \(unfinished !== old\) \{\s*old\.style\.minHeight = '';")
         # One small piece of work per frame: a few rows a batch, the answer cut and the head read in separate tasks.

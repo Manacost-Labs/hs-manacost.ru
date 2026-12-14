@@ -34,23 +34,30 @@ timewarp; the page stays a normal server page for crawlers, links and readers wi
 - The part keeps its height while it changes and until the new content fills it (otherwise until the reader's next
   tap or key); everything but the clicked switcher dims, a slow answer marks the part `aria-busy`, the new content
   fades in over 180 ms; no motion with `prefers-reduced-motion`.
-- One small piece of work per frame: the answer is cut out and its head read in two tasks, then in frames of their own
-  the old long tables shed their lower rows from the bottom up (24 rows per `Range.extractContents`, about 6 ms a
-  frame: taking ~340 laid-out rows out at once is itself a 25–65 ms task at 4×), the part is parsed, and put in place. Long
-  tables go in by parts: the cached part keeps 10 rows per table, the rest is kept as batches of 12 rows, each parsed
-  and put in its own frame. Rows the reader sees are never shed: the old table keeps the rows down to one screen
-  below the view (now, or at the stored scroll of Back/Forward), and the new part comes with as many rows (deep in a
-  table, one larger task); the stored scroll is applied after the first paint, so no empty area and nothing below
-  the table passes through the view. A part still taking its rows when a newer swap sheds them waits
-  for them to come back or for its replacement. The history entry is added after the first paint (added before it, Chrome lays the whole
-  new part out inside the script task); the page script starts after the last rows, in a task of its own after
-  `pushState`, so its own hash or query rewrite lands on the new entry. Page scripts read long tables in idle time
-  (`card-tiers.js` reads rows a few milliseconds per idle callback, marks `hs-card-tiers:ranked` when done, and reads
-  the rest at once on the first filter). The card table uses `table-layout: fixed` with the widths of the automatic
-  layout, so rows put in cost no table-wide measuring.
+- One small piece of work per frame. Per-task bound: no task of the helper parses, inserts or removes more than one
+  batch (12 rows parsed, or up to 24 rows taken out, about 6 ms a frame), plus putting the prepared part in place.
+  - The answer is cut out and its head read in two tasks.
+  - The old long table keeps only the rows in view (± half a screen), measured before anything is written (filter-
+    hidden rows count as no height). Rows below go from the bottom up; rows above go from the view upwards into a
+    spacer row that grows by exactly their height, so nothing in view moves. Back/Forward first scrolls to the stored
+    scroll (as the browser itself does), so the old part keeps the rows of that view.
+  - The new part comes with the rows of the view the reader gets (the stored scroll of Back/Forward, otherwise the
+    view now): at least 3 batches, enough for a tall screen, parsed a batch per frame before it goes in, between a
+    top and a bottom spacer sized to the rows still to come. The table has its full height at once: no empty area
+    and nothing below the table passes through the view, and the scroll stays exact.
+  - The rest follows a batch per frame: the rows below the view first, then those above it (each in place of its
+    share of a spacer; the browser's scroll anchoring keeps the view still); the spacers go at the end.
+  - The history entry is added after the first paint (added before it, Chrome lays the whole new part out inside the
+    script task); the page script starts after the last rows, in a task of its own after `pushState`, so its own hash
+    or query rewrite lands on the new entry. Page scripts read long tables in idle time (`card-tiers.js` reads rows a
+    few milliseconds per idle callback, marks `hs-card-tiers:ranked` when done, and reads the rest at once on the
+    first filter). The card table uses `table-layout: fixed` with the widths of the automatic layout, so rows put in
+    cost no table-wide measuring.
+  - A part still taking its rows when a newer swap sheds them waits for them to come back or for its replacement.
 - Each swap is marked with `performance.mark('hs-soft-nav:start')` and `hs-soft-nav:end`; the card tier suite holds the
-  long animation frames from the start until the page script has ranked the rows to the budget, on every one of three
-  production-size swaps of 352 rows: our script time (`soft-nav.js` + `card-tiers.js`) ≤ 50 ms a frame at 4× CPU and
+  long animation frames from the start until the page script has ranked the rows to the budget, on every one of five
+  production-size swaps of 352 rows (three clicks from the top, a click from the bottom of a filtered table, and Back
+  from 9200 px to a class left near the top): our script time (`soft-nav.js` + `card-tiers.js`) ≤ 50 ms a frame at 4× CPU and
   forced layout ≤ 15 ms. This budget runs in `tests/arena-card-tiers/perf.mjs`, a container of its own with two CPUs:
   under the one-CPU quota of the other browser checks the browser's compositor, GPU and network threads use up the
   quota and the page's main thread stops for up to ~100 ms at random inside whatever task runs (each step of a swap

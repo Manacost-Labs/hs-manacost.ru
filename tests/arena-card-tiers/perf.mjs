@@ -121,10 +121,37 @@ for (const [key, name] of LARGE_PAGES) {
 	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 	check(await page.locator('[data-rows] tr').count() === LARGE, `The production-size page arrives whole: ${LARGE} rows (${key})`);
 }
+// Two more swaps with the reader deep in the table, under the same budget. A click from the bottom of a filtered
+// table (hidden rows have no height): the old part keeps only the rows in view, the new one comes with its first rows.
+const swapWith = async (name, act) => {
+	const before = await ends();
+	await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
+	await act();
+	await page.waitForFunction(([text, count]) => document.querySelector('h1').textContent.includes(text)
+		&& performance.getEntriesByName('hs-soft-nav:end').length > count[0]
+		&& performance.getEntriesByName('hs-card-tiers:ranked').length > count[1], [name, before], { timeout: 30000 });
+	await page.waitForTimeout(400);
+	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+};
+await page.locator('select[name="rarity"]').selectOption('epic');
+await page.waitForFunction(() => new URL(location.href).searchParams.get('rarity') === 'epic');
+await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+await page.waitForTimeout(200);
+await swapWith('Шамана', () => page.evaluate(() => document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/shaman/"]').click()));
+check(await page.locator('[data-rows] tr').count() === LARGE && !await page.locator('.hs-swap-spacer').count(), 'A click from the bottom of a filtered table: the new page arrives whole, no place holders left');
+// A click near the top, a scroll deep into the new class, Back: the view goes back up to the stored scroll first.
+await page.evaluate(() => window.scrollTo(0, 238));
+await page.waitForTimeout(200);
+await swapWith('Чернокнижника', () => page.evaluate(() => document.querySelector('.hs-ctl-switch a[href="/arena/card-tier-list/warlock/"]').click()));
+await page.evaluate(() => window.scrollTo(0, 9200));
+await page.waitForTimeout(300);
+await swapWith('Шамана', () => page.goBack());
+const backAt = await page.evaluate(() => window.scrollY);
+check(Math.abs(backAt - 238) < 4 && await page.locator('[data-rows] tr').count() === LARGE, `Back from 9200 px to a class left near the top restores its scroll: ${backAt}`);
 for (const [key] of LARGE_PAGES) {
 	await page.unroute(`${base}${path}${key}/`, pad);
 }
-// Frame budget of the three production-size swaps (hs-soft-nav:start until the page script has ranked every row, plus
+// Frame budget of the five production-size swaps (hs-soft-nav:start until the page script has ranked every row, plus
 // a frame): in each long animation frame, the script time of the switch helper and the page script, the layout they
 // force and the blocking time of the frame. Every swap keeps our script within 50 ms a frame and forced layout within
 // 15 ms; blocking time and render-only frames are reported. The worst frames are reported with their scripts.
@@ -139,7 +166,7 @@ const spans = await page.evaluate(() => {
 			found.push([mark.startTime, Math.max(end.startTime, ranked ? ranked.startTime : 0) + 20]);
 		}
 	});
-	return found.slice(-3);
+	return found.slice(-5);
 });
 const budget = await page.evaluate(found => found.map(([from, to]) => window.__frames.filter(frame => frame.start + frame.duration >= from && frame.start <= to)), spans);
 const perSwap = budget.map(all => {
@@ -159,18 +186,19 @@ const perSwap = budget.map(all => {
 });
 report.notes.push(`Production-size swaps at ${RATE}× CPU (${LARGE} rows): our script per frame ${perSwap.map(item => Math.round(item.script)).join(', ')} ms; most blocking per swap ${perSwap.map(item => Math.round(item.blocking)).join(', ')} ms; forced layout ${perSwap.map(item => Math.round(item.forced)).join(', ')} ms`);
 perSwap.forEach((item, index) => report.notes.push(`Worst frame of swap ${index + 1}: ${item.worst}; most script: ${item.heaviest}`));
-console.log(report.notes.slice(-4).join('\n'));
-check(perSwap.length === 3, `Each measured swap marks its span: ${perSwap.length}`);
+console.log(report.notes.slice(-6).join('\n'));
+check(perSwap.length === 5, `Each measured swap marks its span: ${perSwap.length}`);
 // The measurement is not blind: a swap whose own work stays under what the browser reports (scripts under 5 ms, frames
 // under 50 ms) reads 0 here, so the attribution itself is proven on a known script: 80 ms of work served from the
 // helper's own address must come through the same observer, source parsing and pattern as our scripts.
 const probeUrl = `${base}/wp-content/mu-plugins/hs-soft-nav/soft-nav.js?attribution-probe`;
 await page.route(probeUrl, route => route.fulfill({ status: 200, contentType: 'text/javascript', body: '{ const until = performance.now() + 80; while (performance.now() < until) {} }' }));
 const probeFrom = await page.evaluate(() => performance.now());
-await page.evaluate(src => new Promise(resolve => {
+await page.evaluate(src => new Promise((resolve, reject) => {
 	const script = document.createElement('script');
 	script.src = src;
 	script.onload = () => setTimeout(resolve, 300);
+	script.onerror = () => reject(new Error(`The attribution probe did not load: ${src}`));
 	document.head.append(script);
 }), probeUrl);
 const probe = await page.evaluate(from => window.__frames.filter(frame => frame.start + frame.duration >= from).flatMap(frame => frame.scripts), probeFrom);
@@ -214,9 +242,9 @@ const swapP90 = p90(renderOnly);
 report.notes.push(`Render-only frames at ${RATE}× CPU: p90 ${Math.round(swapP90)} ms during the swaps (${renderOnly.length} frames) against ${Math.round(baseP90)} ms repainting the same page with no swap (${baseline.length} long frames); ${swapP90 - baseP90 <= 20 ? 'within' : 'over'} the 20 ms allowance`);
 console.log(report.notes.slice(-1).join('\n'));
 // The new part goes in with the rows of the view and one screen more; the rest follows a batch per frame.
-const inserted = (await page.evaluate(() => window.__inserted)).slice(-3);
+const inserted = (await page.evaluate(() => window.__inserted)).slice(-5, -2);
 check(inserted.length === 3 && inserted.every(bodies => bodies.length === 1 && bodies[0] >= 10 && bodies[0] <= 60), `Each swap puts in the rows of the view and one screen more first, the rest later: ${JSON.stringify(inserted)}`);
-check((await page.locator('.hs-swap-status[role="status"][aria-live="polite"]').textContent()).startsWith('Тир-лист карт Рыцаря смерти'), 'The new title is read out through a polite status line');
+check((await page.locator('.hs-swap-status[role="status"][aria-live="polite"]').textContent()).startsWith('Тир-лист карт Шамана'), 'The new title is read out through a polite status line');
 check(report.errors.length === 0, `No page errors: ${report.errors.join(' | ')}`);
 writeFileSync(`${out}/perf.json`, JSON.stringify(report, null, 2));
 await browser.close();
