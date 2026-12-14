@@ -51,6 +51,9 @@ const server = createServer((request, response) => {
 	if (request.url === '/wp-content/mu-plugins/hs-manacost-reader/default-avatar.webp?ver=a1b2c3d4e5f6') {
 		response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${plugin}default-avatar.webp`)); return;
 	}
+	if (/^\/wp-content\/mu-plugins\/hs-manacost-category-archive\/art\/heroes-(838|1676)\.webp$/.test(request.url || '')) {
+		response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${root}wordpress/mu-plugins/hs-manacost-category-archive/art/${request.url.split('/').at(-1)}`)); return;
+	}
 	if (/^\/wp-content\/mu-plugins\/hs-manacost-reader\/art\/(emblem-(88|176)|(saved|discuss|profile|login)-(56|112)|hp-flame-72)\.webp$/.test(request.url || '')) {
 		response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${plugin}art/${request.url.split('/').at(-1)}`)); return;
 	}
@@ -243,7 +246,7 @@ try {
     } else if (width >= 1180) {
       assert.ok(outerAlignment.main.width > outerAlignment.inner.width, 'signed-in layout keeps the Newspaper grid');
     }
-    assert.equal(outerAlignment.mainBackground, 'rgb(243, 239, 230)', 'the cabinet must use the warm paper background from the Reader design contract');
+    assert.equal(outerAlignment.mainBackground, 'rgb(255, 255, 255)', 'the cabinet sits on the white page of the hub sections (owner, 2026-12-14)');
   };
 
   // Hold identity until the compact shell has painted, as on the slow staging route.
@@ -344,6 +347,7 @@ try {
   assert.equal(new URL(page.url()).search, '', 'the failure marker is removed so a reload shows the normal prompt');
   await ready();
   assert.equal(await status.textContent(), 'Один аккаунт для Manacost и HearthPulse');
+  assert.equal(await page.locator('[data-mc-reader-root]').getAttribute('data-reader-checking'), null, 'the sign-in placeholder clears for guests');
   assert.equal(await page.getByRole('heading', { name: 'Личный кабинет', level: 1 }).count(), 1);
   assert.equal(await page.getByText('Профиль Манакоста', { exact: true }).count(), 0);
   assert.equal(await page.getByRole('heading', { name: 'Сохранённые статьи', level: 2 }).count(), 0, 'unavailable future navigation must not be rendered');
@@ -389,6 +393,7 @@ try {
     await page.locator('[data-reader-profile-overview]').waitFor({ state: 'visible' });
     await assertThemeOuterAlignment(width);
     assert.equal(await page.locator('[data-reader-identity]').textContent(), 'Читатель Манакоста');
+    assert.equal(await page.locator('[data-mc-reader-root]').getAttribute('data-reader-checking'), null, 'the sign-in placeholder clears once signed in');
     await page.locator('[data-reader-paid]').waitFor({ state: 'visible' });
     await page.locator('[data-reader-administrator]').waitFor({ state: 'visible' });
     await page.locator('[data-reader-avatar-image]').waitFor({ state: 'visible' });
@@ -828,6 +833,7 @@ try {
   logoutStatus = 503;
   await page.getByRole('button', { name: 'Выйти', exact: true }).click();
   await retry.waitFor();
+  assert.equal(await page.locator('[data-mc-reader-root]').getAttribute('data-reader-checking'), null, 'the sign-in placeholder clears on a failed logout');
   assert.equal(await page.locator('[data-reader-identity]').textContent(), '');
   logoutStatus = 204;
   await retry.click();

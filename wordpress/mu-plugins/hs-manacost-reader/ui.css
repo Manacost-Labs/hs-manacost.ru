@@ -48,10 +48,13 @@
   -webkit-font-smoothing: antialiased;
 }
 .mc-reader-ui.mc-comments { --mc-ui-accent: var(--mc-b-navy); --mc-ui-accent-hover: var(--mc-b-teal); --mc-ui-radius: 4px; }
+/* Cabinet in the site's own look (owner, 2026-12-14): Roboto, flat navy actions, white cards. */
+.mc-reader-ui.mc-reader { --mc-ui-body: Roboto, Arial, sans-serif; --mc-ui-accent: var(--mc-b-navy); --mc-ui-accent-hover: var(--mc-b-teal); --mc-ui-surface: var(--mc-b-card); --mc-ui-radius: 4px; }
 .mc-reader-ui *,
 .mc-reader-ui *::before,
 .mc-reader-ui *::after { box-sizing: border-box; }
-.td-main-content-wrap.mc-reader-page { padding: 0; background: var(--mc-r-background, #f3efe6); }
+/* White like the hub pages; dark.css repaints it. */
+.td-main-content-wrap.mc-reader-page { padding: 0; background: #fff; }
 .mc-reader-page .td-page-content { margin: 0; padding: 0; }
 .mc-reader-ui [hidden] { display: none !important; }
 .mc-reader-ui .mc-ui-button {

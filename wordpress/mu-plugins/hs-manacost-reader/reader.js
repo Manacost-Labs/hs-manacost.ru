@@ -88,6 +88,11 @@
 		let communityDataBusy = false;
 		let currentProfileId = '';
 
+		// While the sign-in check runs the cabinet shows a quiet placeholder card, not the message.
+		function checking( on ) {
+			root.toggleAttribute( 'data-reader-checking', on );
+		}
+
 		function clearAdministrator() {
 			permissionsController?.abort();
 			permissionsController = null;
@@ -538,6 +543,7 @@
 			clearPrivate();
 			window.hsManacostReaderHint?.( false );
 			if ( guestPanel ) guestPanel.hidden = false;
+			checking( false );
 			status.textContent = loginFailed
 				? 'Не получилось завершить вход через HearthPulse. Попробуйте ещё раз.'
 				: message;
@@ -547,6 +553,7 @@
 
 		function showRetry( message, retryAction = refresh ) {
 			clearPrivate();
+			checking( false );
 			status.textContent = message;
 			const retry = actionButton( 'Повторить', 'mc-reader__button mc-reader__button--secondary mc-ui-button mc-ui-button--secondary' );
 			retry.addEventListener( 'click', retryAction );
@@ -554,6 +561,7 @@
 		}
 
 		function showPreservedRetry( message ) {
+			checking( false );
 			status.textContent = message;
 			if ( actions.querySelector( '[data-reader-refresh-session]' ) ) return;
 			const retry = actionButton( 'Обновить вход', 'mc-reader__button mc-reader__button--secondary mc-ui-button mc-ui-button--secondary' );
@@ -589,6 +597,7 @@
 			identity.hidden = false;
 			actions.replaceChildren();
 			accountActions.replaceChildren();
+			checking( false );
 			status.textContent = '';
 			accountMenu.hidden = false;
 			const profileHref = allowedProfileUrl( data.profileUrl );
@@ -620,6 +629,7 @@
 			if ( controller ) controller.abort();
 			controller = null;
 			clearPrivate();
+			checking( false );
 			status.textContent = 'Выходим…';
 			logoutController = new AbortController();
 			const deadline = window.setTimeout( () => logoutController.abort(), requestTimeoutMs );
@@ -653,6 +663,7 @@
 			controller = requestController;
 			const preservePrivate = sessionActive || profileEditor.isDirty();
 			if ( ! preservePrivate ) {
+				checking( true );
 				status.textContent = 'Проверяем вход…';
 				clearPrivate();
 			}
@@ -738,6 +749,7 @@
 			logoutController = null;
 			logoutInFlight = false;
 			clearPrivate();
+			checking( true );
 			status.textContent = 'Проверяем вход…';
 		} );
 		refresh( { initial: true } );
