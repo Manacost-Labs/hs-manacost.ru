@@ -183,12 +183,43 @@ try {
 	await page.goto(origin + '/bg-strategy-article/');
 	const embeds = page.locator('.hs-bgs-embed');
 	assert.equal(await embeds.count(), 2);
-	assert.equal(await embeds.first().locator('.hs-bgs-board img').count(), 7);
-	assert.match(await embeds.first().innerText(), /АПМ Мурлоки/);
+	// The article row repeats the listing row: tier bar, portrait, key cards with tier and stats, advice.
+	const murloc = rows['murloc-hand'].sources.hs;
+	const first = embeds.first();
+	assert.equal(await first.locator('.hs-bgs-unit').count(), murloc.ids.length);
+	assert.equal(await first.locator('.hs-bgs-unit .hs-bgs-tier').count(), murloc.ids.length);
+	assert.equal(await first.locator('.hs-bgs-unit .hs-bgs-stat').count(), murloc.ids.length * 2);
+	assert.equal(await first.locator('.hs-bgs-cover img').count(), 1);
+	assert.match(await first.locator('.hs-bgs-bar').innerText(), /Сильнейшие/);
+	assert.match(await first.locator('.hs-bgs-intro').innerText(), /Мурлоки[\s\S]*АПМ Мурлоки[\s\S]*Низкая сложность · HSReplay/);
+	assert.equal(await first.locator('.hs-bgs-when').innerText(), rows['murloc-hand'].desc);
+	assert.equal(await first.locator('a').count(), 1);
+	assert.equal(await first.locator('button').count(), 0);
 	assert.ok((await embeds.last().locator('a').getAttribute('href')).endsWith('/undead-attack.html?source=fs'));
 	assert.equal(await page.locator('script[src*="hs-bg-strategies"]').count(), 0);
-	assert.equal(await embeds.first().locator('.hs-bgs-board').evaluate(e => getComputedStyle(e).display), 'grid');
+	assert.match(await first.locator('.hs-bgs-rim').first().evaluate(e => getComputedStyle(e).backgroundImage), /hs-bg-games\/assets\/frame\.webp/);
+	assert.ok(await first.locator('.hs-bgs-tier').first().evaluate(async img => {
+		await img.decode();
+		return img.naturalWidth > 0;
+	}));
+	const fits = () => page.locator('.hs-bgs-embed').evaluateAll(cards => cards.every(card => {
+		const box = card.getBoundingClientRect();
+		return card.scrollWidth <= card.clientWidth + 1 && [...card.querySelectorAll('.hs-bgs-unit, .hs-bgs-when, .hs-bgs-intro')]
+			.every(el => {
+				const r = el.getBoundingClientRect();
+				return r.width > 0 && r.left >= box.left - 1 && r.right <= box.right + 1;
+			});
+	}));
+	for (const [width, columns] of [[1280, 4], [820, 3], [390, 2]]) {
+		await page.setViewportSize({ width, height: 900 });
+		assert.equal(await first.locator('.hs-bgs-line').evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').length), columns, 'Row layout at ' + width);
+		assert.ok(await fits(), 'Embed fits at ' + width);
+	}
 	await sizes();
+	for (const width of [320, 768, 1024]) {
+		await page.setViewportSize({ width, height: 900 });
+		assert.ok(await fits(), 'Embed fits at ' + width);
+	}
 	await page.goto(origin + '/');
 	assert.equal(await page.locator('.manacost-telegram-news').count(), 1);
 	assert.equal(await app.count(), 0);

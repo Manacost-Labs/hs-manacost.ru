@@ -1,85 +1,337 @@
+/* One row of the strategies listing inside an article. Sizes follow strategies.css. */
+@font-face {
+	font-family: hs-bgs-digits;
+	src: url("../hs-bg-games/assets/belwe-digits.woff2") format("woff2");
+	font-display: swap;
+}
 .hs-bgs-embed {
-	--bgs-link: #1466a4;
-	--bgs-paper: #f5f9fd;
-	--bgs-border: #cfdfed;
-	--bgs-ink: #132d45;
+	--bgs-ink: #11293e;
+	--bgs-secondary: #425569;
+	--bgs-accent: #2176b7;
+	--bgs-line: #e1e6ea;
+	--bgs-pale: #f4f8fc;
+	--bgs-paper: #fff;
+	--bgs-muted: #65788b;
+	container-type: inline-size;
 	margin: 1.25em 0;
 }
 html[data-hs-theme="dark"] .hs-bgs-embed {
-	--bgs-link: #91d1ff;
-	--bgs-paper: #182b3d;
-	--bgs-border: #435c75;
-	--bgs-ink: #eef6ff;
+	--bgs-ink: #eff6ff;
+	--bgs-secondary: #c6d6e5;
+	--bgs-accent: #80c8ff;
+	--bgs-line: #28425a;
+	--bgs-pale: #19364c;
+	--bgs-paper: #0e2234;
+	--bgs-muted: #a3b8c9;
+}
+.hs-bgs-embed * {
+	box-sizing: border-box;
 }
 .hs-bgs-embed > a {
-	display: grid;
-	gap: 12px;
-	padding: clamp(12px, 3vw, 20px);
+	display: block;
+	padding: 8px;
 	background: var(--bgs-paper);
-	border: 1px solid var(--bgs-border);
-	border-radius: 12px;
-	font: 400 16px/1.45 Roboto, Arial, sans-serif;
+	border: 1px solid var(--bgs-line);
+	border-radius: 10px;
+	color: var(--bgs-ink);
+	font: 400 15px/1.45 Roboto, Arial, sans-serif;
+	text-decoration: none;
 }
-.hs-bgs-embed > a:is(:link,:visited,:hover,:focus) {
+.hs-bgs-embed > a:is(:link, :visited, :hover, :focus) {
 	color: var(--bgs-ink);
 	text-decoration: none;
 }
-.hs-bgs-embed > a:is(:hover,:focus-visible) {
-	border-color: var(--bgs-link);
-}
 .hs-bgs-embed > a:focus-visible {
-	outline: 2px solid var(--bgs-link);
+	outline: 2px solid #3092db;
 	outline-offset: 3px;
 }
-.hs-bgs-embed .hs-bgs-heading,
-.hs-bgs-embed .hs-bgs-more {
+.hs-bgs-embed img {
+	display: block;
+	margin: 0;
+	max-width: none;
+	border: 0;
+}
+.hs-bgs-embed :is(.hs-bgs-bar, .hs-bgs-line) {
+	display: grid;
+	grid-template-columns: 30% 37% minmax(0, 1fr) 36px;
+	align-items: center;
+}
+.hs-bgs-embed .hs-bgs-bar {
+	min-height: 48px;
+	background: var(--bgs-pale);
+	border-radius: 7px;
+}
+.hs-bgs-embed .hs-bgs-level {
 	display: flex;
 	align-items: center;
-	gap: 10px;
-}
-.hs-bgs-embed .hs-bgs-heading img {
-	width: 42px;
-	height: 42px;
-	margin: 0;
-}
-.hs-bgs-embed .hs-bgs-heading strong {
-	font-size: 1.25em;
+	gap: 8px;
+	padding-left: 9px;
+	font-size: 16px;
+	font-weight: 700;
 	line-height: 1.2;
 }
-.hs-bgs-embed .hs-bgs-heading small {
+.hs-bgs-embed .rank {
+	width: 40px;
+	height: 40px;
+	flex: none;
+	object-fit: contain;
+	filter: drop-shadow(0 2px 2px rgb(0 0 0 / 18%));
+}
+.hs-bgs-embed .hs-bgs-label {
+	color: var(--bgs-muted);
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: .055em;
+	text-transform: uppercase;
+}
+.hs-bgs-embed .hs-bgs-line {
+	min-height: 105px;
+	margin-top: 4px;
+	border-radius: 7px;
+}
+.hs-bgs-embed > a:hover .hs-bgs-line {
+	background: var(--bgs-pale);
+}
+.hs-bgs-embed .hs-bgs-identity {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	min-width: 0;
+	padding: 0 10px 0 4px;
+}
+.hs-bgs-embed .hs-bgs-cover {
 	display: block;
-	font-size: 14px;
-}
-.hs-bgs-embed .hs-bgs-board {
-	display: grid;
-	grid-template-columns: repeat(7, minmax(0, 1fr));
-	gap: clamp(3px, 1vw, 9px);
-}
-.hs-bgs-embed .hs-bgs-board span {
-	aspect-ratio: 4 / 5;
+	width: 60px;
+	height: 60px;
+	flex: none;
 	border-radius: 50%;
-	border: 2px solid #71869b;
 	overflow: hidden;
-	background: #233649;
+	box-shadow: 0 0 0 2px var(--bgs-paper), 0 0 0 3px #c5d2dd;
 }
-.hs-bgs-embed .hs-bgs-board .is-gold {
-	border-color: #e7aa23;
-	box-shadow: 0 0 0 1px #845300;
-}
-.hs-bgs-embed .hs-bgs-board img {
-	display: block;
+.hs-bgs-embed .hs-bgs-cover img {
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
-	transform: scale(1.35);
-	margin: 0;
+	transform: scale(1.43);
 }
-.hs-bgs-embed .hs-bgs-more {
-	color: var(--bgs-link);
-	font-weight: 600;
-	gap: 4px;
+.hs-bgs-embed .hs-bgs-intro {
+	min-width: 0;
+	overflow-wrap: anywhere;
 }
-.hs-bgs-embed .hs-bgs-more svg {
-	width: 1em;
-	height: 1em;
+.hs-bgs-embed .hs-bgs-intro small {
+	display: block;
+	margin-bottom: 5px;
+	color: var(--bgs-accent);
+	font: 500 14px/1.3 Roboto, Arial, sans-serif;
+}
+.hs-bgs-embed .hs-bgs-intro strong {
+	display: block;
+	color: var(--bgs-ink);
+	font-size: 17px;
+	font-weight: 700;
+	line-height: 1.16;
+	letter-spacing: -.15px;
+}
+.hs-bgs-embed > a:hover .hs-bgs-intro strong,
+.hs-bgs-embed > a:hover .hs-bgs-go {
+	color: var(--bgs-accent);
+}
+.hs-bgs-embed .hs-bgs-intro em {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-top: 6px;
+	color: var(--bgs-muted);
+	font-size: 12px;
+	font-style: normal;
+	line-height: 1.3;
+}
+.hs-bgs-embed .hs-bgs-intro i {
+	width: 7px;
+	height: 7px;
+	flex: none;
+	border-radius: 50%;
+	background: #e6a233;
+}
+.hs-bgs-embed .hs-bgs-intro .Easy i {
+	background: #33ab76;
+}
+.hs-bgs-embed .hs-bgs-intro .Hard i {
+	background: #d36257;
+}
+.hs-bgs-embed .hs-bgs-cards {
+	display: flex;
+	align-items: center;
+	gap: 1.5%;
+	padding-right: 14px;
+}
+.hs-bgs-embed .hs-bgs-unit {
+	position: relative;
+	display: block;
+	width: min(18.9%, 63px);
+	aspect-ratio: .77;
+	flex-shrink: 0;
+}
+.hs-bgs-embed .hs-bgs-piece {
+	position: absolute;
+	top: 50%;
+	left: -18%;
+	display: block;
+	width: 136%;
+	aspect-ratio: 300 / 350;
+	container-type: inline-size;
+	transform: translateY(-49%);
+}
+.hs-bgs-embed .hs-bgs-oval {
+	position: absolute;
+	inset: 14% auto auto 22%;
+	width: 57%;
+	height: 65.14%;
+	border-radius: 50%;
+	overflow: hidden;
+	background: #142332;
+}
+.hs-bgs-embed .hs-bgs-oval img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	transform: scale(1.13);
+}
+.hs-bgs-embed .hs-bgs-rim {
+	position: absolute;
+	inset: 0;
+	background: url("../hs-bg-games/assets/frame.webp") 0 0 / 100% 100% no-repeat;
+}
+.hs-bgs-embed .hs-bgs-tier {
+	position: absolute;
+	top: 10%;
+	left: 10%;
+	width: 28%;
+	height: auto;
+	filter: drop-shadow(0 1px 1px #0005);
+}
+.hs-bgs-embed .hs-bgs-stat {
+	position: absolute;
+	top: 70.6%;
+	color: #fff;
+	font: 700 19cqi/1 hs-bgs-digits, Georgia, serif;
+	letter-spacing: -.03em;
+	white-space: nowrap;
+	transform: translate(-50%, -50%);
+	-webkit-text-stroke: .16em #140f0b;
+	paint-order: stroke fill;
+}
+.hs-bgs-embed .s0 {
+	left: 26.3%;
+}
+.hs-bgs-embed .s1 {
+	left: 73.7%;
+}
+.hs-bgs-embed .hs-bgs-when {
+	padding-right: 12px;
+	color: var(--bgs-secondary);
+	font-size: 14px;
+	line-height: 1.48;
+}
+.hs-bgs-embed .hs-bgs-go {
+	display: flex;
+	justify-content: center;
+	color: #7890a3;
+}
+.hs-bgs-embed .hs-bgs-go svg {
+	width: 20px;
+	height: 20px;
+}
+
+/* Article column with a sidebar: key cards stay full size, advice moves below. */
+@container (max-width: 859px) {
+	.hs-bgs-embed .hs-bgs-bar {
+		display: flex;
+		min-height: 46px;
+	}
+	.hs-bgs-embed .hs-bgs-label {
+		display: none;
+	}
+	.hs-bgs-embed .hs-bgs-line {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 340px) 36px;
+		grid-template-areas: 'intro cards go' 'when when when';
+		gap: 10px 0;
+		padding: 12px 4px 12px 0;
+	}
+	.hs-bgs-embed .hs-bgs-identity {
+		grid-area: intro;
+	}
+	.hs-bgs-embed .hs-bgs-cards {
+		grid-area: cards;
+		padding-right: 4px;
+	}
+	.hs-bgs-embed .hs-bgs-unit {
+		width: min(18.9%, 63px);
+	}
+	.hs-bgs-embed .hs-bgs-when {
+		grid-area: when;
+		padding: 0 4px;
+	}
+	.hs-bgs-embed .hs-bgs-go {
+		grid-area: go;
+	}
+}
+
+/* Narrow article column: the listing's phone layout. */
+@container (max-width: 559px) {
+	.hs-bgs-embed .hs-bgs-bar {
+		min-height: 46px;
+	}
+	.hs-bgs-embed .hs-bgs-level {
+		font-size: 17px;
+	}
+	.hs-bgs-embed .rank {
+		width: 36px;
+		height: 36px;
+	}
+	.hs-bgs-embed .hs-bgs-line {
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas: 'intro go' 'cards cards' 'when when';
+		gap: 10px 0;
+		padding: 12px 4px 10px;
+	}
+	.hs-bgs-embed .hs-bgs-identity {
+		grid-area: intro;
+		padding: 0;
+	}
+	.hs-bgs-embed .hs-bgs-cover {
+		width: 49px;
+		height: 49px;
+		margin-left: 3px;
+	}
+	.hs-bgs-embed .hs-bgs-intro small {
+		margin-bottom: 3px;
+		font-size: 13px;
+	}
+	.hs-bgs-embed .hs-bgs-intro strong {
+		font-size: 16px;
+	}
+	.hs-bgs-embed .hs-bgs-intro em {
+		margin-top: 4px;
+	}
+	.hs-bgs-embed .hs-bgs-cards {
+		grid-area: cards;
+		gap: 2%;
+		width: 100%;
+		max-width: 400px;
+		padding: 0 0 0 4px;
+	}
+	.hs-bgs-embed .hs-bgs-unit {
+		width: min(18.4%, 72px);
+		flex-shrink: 1;
+	}
+	.hs-bgs-embed .hs-bgs-when {
+		grid-area: when;
+		padding: 0;
+		text-wrap: pretty;
+	}
+	.hs-bgs-embed .hs-bgs-go {
+		grid-area: go;
+		padding-left: 4px;
+	}
 }
