@@ -246,8 +246,14 @@ final class HS_Manacost_SEO_Decks_Routes {
 			return '';
 		}
 
-		if ( 2 === count( $parts ) && 'deck_class' === $parts[0] && isset( self::CLASSES[ $parts[1] ] ) ) {
+		if ( 'deck_class' === ( $parts[0] ?? '' ) && isset( $parts[1], self::CLASSES[ $parts[1] ] )
+			&& ( 2 === count( $parts ) || ( 4 === count( $parts ) && 'page' === $parts[2] && ctype_digit( $parts[3] ) ) ) ) {
 			return '/hearthstone-top-decks/' . $parts[1] . '/';
+		}
+
+		$archive_target = self::legacy_deck_archive_redirect( $parts );
+		if ( '' !== $archive_target ) {
+			return $archive_target;
 		}
 
 		if ( 'hearthstone-top-decks' === $trimmed && isset( $query['hs_class'] ) && is_string( $query['hs_class'] ) ) {
@@ -255,6 +261,38 @@ final class HS_Manacost_SEO_Decks_Routes {
 			if ( isset( self::CLASSES[ $slug ] ) && self::is_bare_class_query( $query ) ) {
 				return '/hearthstone-top-decks/' . $slug . '/';
 			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Redirects unstyled CPT /deck/ and /deck_mode/* taxonomy archives (including /page/N/)
+	 * to the canonical deck feed while leaving individual /deck/{slug}/ cards untouched.
+	 *
+	 * @param array<int, string> $parts Lowercased path segments.
+	 * @return string
+	 */
+	private static function legacy_deck_archive_redirect( array $parts ): string {
+		$count = count( $parts );
+		if ( 0 === $count ) {
+			return '';
+		}
+
+		if ( 'deck' === $parts[0] && ( 1 === $count || ( 3 === $count && 'page' === $parts[1] && ctype_digit( $parts[2] ) ) ) ) {
+			return '/hearthstone-top-decks/';
+		}
+
+		$mode_targets = array(
+			'standart'      => '/hearthstone-top-decks/',
+			'volnyj'        => '/hearthstone-top-decks/?hs_mode=volnyj',
+			'tavern'        => '/hearthstone-top-decks/?hs_mode=tavern',
+			'klassicheskij' => '/hearthstone-top-decks/',
+		);
+
+		if ( 'deck_mode' === $parts[0] && isset( $parts[1], $mode_targets[ $parts[1] ] )
+			&& ( 2 === $count || ( 4 === $count && 'page' === $parts[2] && ctype_digit( $parts[3] ) ) ) ) {
+			return $mode_targets[ $parts[1] ];
 		}
 
 		return '';
