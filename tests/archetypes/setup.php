@@ -1,0 +1,147 @@
+<?php
+/**
+ * Integration fixture: the real hourly job and the real Data API client against copies of the answers.
+ *
+ * Runs through `wp eval-file` inside the disposable integration WordPress. The Data API is answered by
+ * pre_http_request, so the client's path rules, JSON checks and caching are the real ones. The decks
+ * plugin supplies the Russian names and the deck_archetype term the statistics page links to.
+ *
+ * @package HSManacost
+ */
+
+require_once ABSPATH . 'wp-admin/includes/plugin.php';
+$activation = activate_plugin( 'wp-manacost-decks_old/unified-hs-plugins.php' );
+if ( is_wp_error( $activation ) ) {
+	throw new RuntimeException( $activation->get_error_message() );
+}
+require_once WP_PLUGIN_DIR . '/wp-manacost-decks_old/unified-hs-plugins.php';
+if ( ! post_type_exists( 'hs_deck' ) ) {
+	$hs_archetypes_manager = new HS_Decks_Manager();
+	$hs_archetypes_manager->register_post_type();
+	$hs_archetypes_manager->register_taxonomies();
+}
+
+$dir   = '/var/www/html/.integration/archetypes/';
+$files = array();
+$read  = static function ( string $name ) use ( $dir, &$files ): array {
+	$files[ $name ] ??= (array) json_decode( (string) file_get_contents( $dir . $name . '.json' ), true );
+	return $files[ $name ];
+};
+
+// The site dictionary: two archetypes have Russian names, the rest keep their English ones.
+$names = array(
+	"C'Thun Druid"  => 'Друид К\'Туна',
+	'Shadow Priest' => 'Жрец Тьмы',
+);
+$map   = array();
+foreach ( $names as $en => $ru ) {
+	$map[ Unified_HS_Archetype_Translations::key( $en ) ] = $ru;
+}
+update_option( Unified_HS_Archetype_Translations::OPTION, array( 'map' => $map ), false );
+
+// A deck archetype term with one published deck of the most played build, as the site would have it.
+$catalog = $read( 'catalog-standard' );
+$code    = (string) $catalog['data'][0]['decks'][0]['deck_code'];
+$term    = term_exists( 'druid-ktuna', 'deck_archetype' ) ?: wp_insert_term( 'Друид К\'Туна', 'deck_archetype', array( 'slug' => 'druid-ktuna' ) );
+update_term_meta( (int) $term['term_id'], '_hs_archetype_key', Unified_HS_Archetype_Detector::normalize_title( 'Друид К\'Туна' ) );
+$deck = get_page_by_path( 'druid-ktuna-integration', OBJECT, 'hs_deck' );
+if ( ! $deck ) {
+	$deck_id = wp_insert_post(
+		array(
+			'post_type'   => 'hs_deck',
+			'post_title'  => 'Друид К\'Туна',
+			'post_name'   => 'druid-ktuna-integration',
+			'post_status' => 'publish',
+		)
+	);
+	update_post_meta( $deck_id, '_deck_code', $code );
+	wp_set_object_terms( $deck_id, array( (int) $term['term_id'] ), 'deck_archetype' );
+	$deck = get_post( $deck_id );
+}
+wp_update_term_count_now( array( (int) $term['term_id'] ), 'deck_archetype' );
+
+$requests = array();
+add_filter(
+	'pre_http_request',
+	static function ( $pre, $args, $url ) use ( $read, &$requests ) {
+		$parts = wp_parse_url( $url );
+		if ( 'api.kolodahearthstone.com' !== ( $parts['host'] ?? '' ) ) {
+			return new WP_Error( 'http_request_blocked', 'No network in the integration fixture.' );
+		}
+		$requests[] = $url;
+		parse_str( (string) ( $parts['query'] ?? '' ), $query );
+		$path = (string) $parts['path'];
+		$body = null;
+		if ( '/v1/hsguru/archetypes' === $path ) {
+			$body = $read( 'catalog-' . $query['format'] );
+			if ( (int) $query['offset'] > 0 ) {
+				$body['data'] = array();
+			}
+		} elseif ( '/v1/hsguru/meta' === $path ) {
+			$body                   = $read( 'meta-' . $query['format'] );
+			$body['data']['rank']   = $query['rank'];
+			$body['data']['period'] = $query['period'];
+			if ( 'top_legend' === $query['rank'] ) {
+				// A thin top bracket: only the five most played archetypes.
+				usort( $body['data']['items'], static fn( $a, $b ) => $b['games'] <=> $a['games'] );
+				$body['data']['items'] = array_slice( $body['data']['items'], 0, 5 );
+			}
+			if ( 'past_day' === $query['period'] && 'wild' === $query['format'] ) {
+				$body['data']['items'] = array();
+			}
+		} elseif ( '/v1/hsguru/archetypes/history' === $path ) {
+			$body = $read( 'history' );
+		} elseif ( '/v1/hsguru/archetypes/analysis' === $path && 'standard' === $query['format'] ) {
+			$body = $read( 'analysis' );
+		} elseif ( str_starts_with( $path, '/api/v1/constructed-cards/by-dbf/' ) ) {
+			$card = $read( 'cards' )[ substr( $path, strlen( '/api/v1/constructed-cards/by-dbf/' ) ) ] ?? null;
+			$body = null === $card ? null : array( 'data' => $card );
+		}
+		return array(
+			'headers'  => array( 'content-type' => 'application/json' ),
+			'body'     => null === $body ? '{"error":"not_found"}' : wp_json_encode( $body ),
+			'response' => array(
+				'code'    => null === $body ? 404 : 200,
+				'message' => null === $body ? 'Not Found' : 'OK',
+			),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	},
+	10,
+	3
+);
+
+delete_option( HS_Archetypes_Page::DISABLE_OPTION );
+// The first run imports lists, slices and a bounded batch; follow-up runs finish details and cards.
+$runs = array();
+for ( $run = 0; $run < 8; $run++ ) {
+	$stats  = HS_Archetypes_Sync::run( 0 === $run );
+	$runs[] = $stats;
+	if ( empty( $stats['backlog'] ) ) {
+		break;
+	}
+}
+$snapshot = HS_Archetypes_Data::snapshot();
+$standard = HS_Archetypes_Data::items( 'standard' );
+$wild     = HS_Archetypes_Data::items( 'wild' );
+$top      = HS_Archetypes_Data::sort( array_values( $standard ), 'popularity' )[0];
+
+echo wp_json_encode(
+	array(
+		'runs'     => $runs,
+		'standard' => count( $standard ),
+		'wild'     => count( $wild ),
+		'top'      => array(
+			'slug' => $top['slug'],
+			'name' => $top['name'],
+		),
+		'wildTop'  => HS_Archetypes_Data::sort( array_values( $wild ), 'popularity' )[0]['slug'],
+		'term'     => get_term_link( (int) $term['term_id'], 'deck_archetype' ),
+		'deck'     => get_permalink( $deck ),
+		'requests' => count( $requests ),
+		'updated'  => $snapshot['updated'] ?? 0,
+		'public'   => '0' !== (string) get_option( 'blog_public' ),
+	),
+	JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+);

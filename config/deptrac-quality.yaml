@@ -13,11 +13,18 @@ deptrac:
           must_not:
             - type: directory
               value: wordpress/mu-plugins/(manacost-social-links|hs-manacost-newspaper-trim)\.php
+            - type: directory
+              value: wordpress/mu-plugins/hs-archetypes/decks-adapter\.php
     # These two adapters intentionally integrate the installed Newspaper API.
     - name: NewspaperAdapters
       collectors:
         - type: directory
           value: wordpress/mu-plugins/(manacost-social-links|hs-manacost-newspaper-trim)\.php
+    # The archetype section reads the decks plugin's names and term keys only through this filter adapter.
+    - name: DecksArchetypeAdapter
+      collectors:
+        - type: directory
+          value: wordpress/mu-plugins/hs-archetypes/decks-adapter\.php
     - name: VendorPlugins
       collectors:
         - type: bool
@@ -46,6 +53,7 @@ deptrac:
   ruleset:
     FirstParty: []
     NewspaperAdapters: [VendorPlugins, VendorThemes]
+    DecksArchetypeAdapter: [VendorPlugins]
     VendorPlugins: [VendorPlugins, VendorThemes, HSReplayKolodaAdapter]
     TooltipKolodaAdapter: [FirstParty, VendorPlugins]
     HSReplayKolodaAdapter: [FirstParty, VendorPlugins]

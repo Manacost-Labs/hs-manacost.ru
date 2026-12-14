@@ -2263,6 +2263,27 @@
         "line": 2276
       },
       {
+        "name": "@constant:self::CARDS_OPTION",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/data.php",
+        "line": 263
+      },
+      {
+        "name": "@constant:self::CARDS_OPTION",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/data.php",
+        "line": 276
+      },
+      {
+        "name": "@constant:self::OPTION",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/data.php",
+        "line": 52
+      },
+      {
         "name": "@constant:self::SCHEMA_OPTION",
         "resolved": false,
         "api": "get_option",
@@ -2361,6 +2382,13 @@
         "line": 224
       },
       {
+        "name": "@constant:self::STATE_OPTION",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/data.php",
+        "line": 90
+      },
+      {
         "name": "blog_charset",
         "resolved": true,
         "api": "get_option",
@@ -2373,6 +2401,20 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-admin-ajax-guard.php",
         "line": 369
+      },
+      {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/seo-sitemap.php",
+        "line": 79
+      },
+      {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/seo.php",
+        "line": 321
       },
       {
         "name": "blog_public",
@@ -2449,14 +2491,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-decks-routes.php",
-        "line": 532
+        "line": 534
       },
       {
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-decks-routes.php",
-        "line": 549
+        "line": 551
       },
       {
         "name": "blog_public",
@@ -2681,6 +2723,34 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-api-gallery/class-votes.php",
         "line": 173
+      },
+      {
+        "name": "hs_archetypes_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/page.php",
+        "line": 76
+      },
+      {
+        "name": "hs_archetypes_terms",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/links.php",
+        "line": 41
+      },
+      {
+        "name": "hs_archetypes_terms",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/links.php",
+        "line": 42
+      },
+      {
+        "name": "hs_archetypes_terms",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/links.php",
+        "line": 56
       },
       {
         "name": "hs_arena_card_tiers",
@@ -3240,7 +3310,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-decks-routes.php",
-        "line": 829
+        "line": 831
       },
       {
         "name": "hs_decks_per_page",
@@ -5741,6 +5811,20 @@
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-api-gallery/class-votes.php",
         "line": 58
+      },
+      {
+        "name": "hs_archetypes_sync",
+        "resolved": true,
+        "api": "wp_schedule_event",
+        "file": "wordpress/mu-plugins/hs-archetypes/sync.php",
+        "line": 52
+      },
+      {
+        "name": "hs_archetypes_sync_more",
+        "resolved": true,
+        "api": "wp_schedule_single_event",
+        "file": "wordpress/mu-plugins/hs-archetypes/sync.php",
+        "line": 124
       },
       {
         "name": "hs_arena_card_tiers_sync",

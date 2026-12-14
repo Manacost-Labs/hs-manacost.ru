@@ -1,0 +1,450 @@
+<?php
+/**
+ * Archetypes: the stored data and pure projections for the pages.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * The hourly import writes small non-autoloaded options, so a page reads only what it shows:
+ * - the index: format metadata and the list fields of every archetype (routing, 404s, lists, SEO, sitemap);
+ * - one option per rank and period slice with that slice's numbers;
+ * - one option per archetype with its decks and site term, and one with its history and analysis,
+ *   both read by that archetype's page only;
+ * - the import state (detail timestamps), read by the import only;
+ * - a card dictionary with the Russian names and mana costs of the cards of the shown decks.
+ * No function here makes a network request.
+ */
+final class HS_Archetypes_Data extends HS_Archetypes_Parse {
+
+	/**
+	 * Request-level copy of the index.
+	 *
+	 * @var array{version: int, updated: int, formats: array<mixed>, shown: array<string, int>}|null
+	 */
+	private static $index = null;
+
+	/**
+	 * Request-level copies of the slices read, keyed by slice key.
+	 *
+	 * @var array<string, array<mixed>|null>
+	 */
+	private static $slices = array();
+
+	/**
+	 * Request-level copy of the card dictionary.
+	 *
+	 * @var array<int, array<int, mixed>>|null
+	 */
+	private static $cards = null;
+
+	// --- Storage ----------------------------------------------------------------
+
+	/**
+	 * Stored index with every key present.
+	 *
+	 * @return array{version: int, updated: int, formats: array<mixed>, shown: array<string, int>}
+	 */
+	public static function index(): array {
+		if ( null === self::$index ) {
+			$stored      = get_option( self::OPTION, array() );
+			$stored      = is_array( $stored ) ? $stored : array();
+			self::$index = array(
+				'version' => 2,
+				'updated' => (int) ( $stored['updated'] ?? 0 ),
+				'formats' => is_array( $stored['formats'] ?? null ) ? $stored['formats'] : array(),
+				'shown'   => is_array( $stored['shown'] ?? null ) ? $stored['shown'] : array(),
+			);
+		}
+		return self::$index;
+	}
+
+	/**
+	 * The whole stored data in one array, for the import only: pages never call it.
+	 *
+	 * @return array{version: int, updated: int, formats: array<mixed>, slices: array<mixed>, details: array<mixed>}
+	 */
+	public static function snapshot(): array {
+		self::forget();
+		$index    = self::index();
+		$snapshot = array(
+			'version' => $index['version'],
+			'updated' => $index['updated'],
+			'formats' => $index['formats'],
+			'slices'  => array(),
+			'details' => array(),
+		);
+		foreach ( $snapshot['formats'] as $format => $meta ) {
+			foreach ( array_keys( (array) ( $meta['items'] ?? array() ) ) as $slug ) {
+				$snapshot['formats'][ $format ]['items'][ $slug ] += self::extra( (string) $format, (string) $slug );
+			}
+		}
+		foreach ( self::slices() as $slice ) {
+			$stored = get_option( self::slice_option( $slice['format'], $slice['rank'], $slice['period'] ) );
+			if ( is_array( $stored ) ) {
+				$snapshot['slices'][ self::key( $slice['format'], $slice['rank'], $slice['period'] ) ] = $stored;
+			}
+		}
+		$state               = get_option( self::STATE_OPTION, array() );
+		$snapshot['details'] = is_array( $state['details'] ?? null ) ? $state['details'] : array();
+		return $snapshot;
+	}
+
+	/**
+	 * Split the data into its options; an option whose value did not change is not written again.
+	 *
+	 * @param array<string, mixed> $snapshot Data in the shape snapshot() returns.
+	 */
+	public static function save( array $snapshot ): void {
+		$before = self::index()['formats'];
+		$index  = array(
+			'version' => 2,
+			'updated' => (int) ( $snapshot['updated'] ?? 0 ),
+			'formats' => array(),
+			'shown'   => array(),
+		);
+		foreach ( (array) ( $snapshot['formats'] ?? array() ) as $format => $meta ) {
+			$items = (array) ( $meta['items'] ?? array() );
+			foreach ( $items as $slug => $item ) {
+				self::put( self::extra_option( (string) $format, (string) $slug ), array_intersect_key( (array) $item, array_flip( self::HEAVY ) ) );
+				$items[ $slug ] = array_diff_key( (array) $item, array_flip( self::HEAVY ) );
+			}
+			foreach ( array_diff_key( (array) ( $before[ $format ]['items'] ?? array() ), $items ) as $slug => $gone ) {
+				delete_option( self::extra_option( (string) $format, (string) $slug ) );
+			}
+			$index['formats'][ $format ] = array( 'items' => $items ) + (array) $meta;
+		}
+		foreach ( self::slices() as $slice ) {
+			$name   = self::slice_option( $slice['format'], $slice['rank'], $slice['period'] );
+			$stored = $snapshot['slices'][ self::key( $slice['format'], $slice['rank'], $slice['period'] ) ] ?? null;
+			if ( is_array( $stored ) ) {
+				self::put( $name, $stored );
+				// Rows with a page, so the list switches skip empty slices without reading them.
+				$index['shown'][ self::key( $slice['format'], $slice['rank'], $slice['period'] ) ] = count( array_intersect_key( (array) ( $stored['rows'] ?? array() ), (array) ( $index['formats'][ $slice['format'] ]['items'] ?? array() ) ) );
+			} else {
+				delete_option( $name );
+			}
+		}
+		self::put( self::STATE_OPTION, array( 'details' => (array) ( $snapshot['details'] ?? array() ) ) );
+		self::put( self::OPTION, $index );
+		self::forget();
+	}
+
+	/**
+	 * Write a non-autoloaded option unless it already holds the value.
+	 *
+	 * @param string $name  Option name.
+	 * @param mixed  $value Value.
+	 */
+	private static function put( string $name, $value ): void {
+		if ( get_option( $name ) !== $value ) {
+			update_option( $name, $value, false );
+		}
+	}
+
+	/** Forget request-level copies (tests and long CLI runs). */
+	public static function forget(): void {
+		self::$index  = null;
+		self::$slices = array();
+		self::$cards  = null;
+	}
+
+	/**
+	 * Archetypes of a format keyed by slug, with list fields only, or an empty list before the first import.
+	 *
+	 * @param string $format Public format value.
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function items( string $format ): array {
+		$items = self::index()['formats'][ $format ]['items'] ?? array();
+		return is_array( $items ) ? $items : array();
+	}
+
+	/**
+	 * One archetype of a format, with list fields only.
+	 *
+	 * @param string $format Public format value.
+	 * @param string $slug   Archetype slug.
+	 * @return array<string, mixed>|null
+	 */
+	public static function item( string $format, string $slug ): ?array {
+		$item = self::items( $format )[ $slug ] ?? null;
+		return is_array( $item ) ? $item : null;
+	}
+
+	/**
+	 * Decks and site term of an archetype, read by its page only.
+	 *
+	 * @param string $format Public format value.
+	 * @param string $slug   Archetype slug.
+	 * @return array{decks: list<array<string, mixed>>, term?: array<string, mixed>}
+	 */
+	public static function extra( string $format, string $slug ): array {
+		$stored = get_option( self::extra_option( $format, $slug ), array() );
+		$out    = array( 'decks' => is_array( $stored['decks'] ?? null ) ? array_values( $stored['decks'] ) : array() );
+		if ( is_array( $stored['term'] ?? null ) ) {
+			$out['term'] = $stored['term'];
+		}
+		return $out;
+	}
+
+	/**
+	 * Format metadata: fetched time and patch.
+	 *
+	 * @param string $format Public format value.
+	 * @return array{fetched: int, patch: string}
+	 */
+	public static function format_meta( string $format ): array {
+		$meta = self::index()['formats'][ $format ] ?? array();
+		return array(
+			'fetched' => (int) ( $meta['fetched'] ?? 0 ),
+			'patch'   => (string) ( $meta['patch'] ?? '' ),
+		);
+	}
+
+	/**
+	 * Whether a list view has rows, without reading the slice: the rule of rows() from the index.
+	 *
+	 * @param string $format Public format value.
+	 * @param string $rank   Public rank value.
+	 * @param string $period Public period value.
+	 */
+	public static function has_rows( string $format, string $rank, string $period ): bool {
+		$shown = self::index()['shown'][ self::key( $format, $rank, $period ) ] ?? null;
+		if ( null === $shown ) {
+			return self::DEFAULT_RANK === $rank && self::DEFAULT_PERIOD === $period && array() !== self::items( $format );
+		}
+		return $shown > 0;
+	}
+
+	/**
+	 * One stored slice.
+	 *
+	 * @param string $format Public format value.
+	 * @param string $rank   Public rank value.
+	 * @param string $period Public period value.
+	 * @return array<mixed>|null
+	 */
+	public static function slice( string $format, string $rank, string $period ): ?array {
+		$key = self::key( $format, $rank, $period );
+		if ( ! array_key_exists( $key, self::$slices ) ) {
+			$slice                = get_option( self::slice_option( $format, $rank, $period ) );
+			self::$slices[ $key ] = is_array( $slice ) && is_array( $slice['rows'] ?? null ) && array() !== $slice['rows'] ? $slice : null;
+		}
+		return self::$slices[ $key ];
+	}
+
+	/**
+	 * Stored detail of an archetype: history and analysis.
+	 *
+	 * @param string $format Public format value.
+	 * @param string $slug   Archetype slug.
+	 * @return array{fetched: int, history: list<mixed>, analysis: array<mixed>|null}
+	 */
+	public static function detail( string $format, string $slug ): array {
+		$stored = get_option( self::detail_option( $format, $slug ), array() );
+		$stored = is_array( $stored ) ? $stored : array();
+		return array(
+			'fetched'  => (int) ( $stored['fetched'] ?? 0 ),
+			'history'  => is_array( $stored['history'] ?? null ) ? array_values( $stored['history'] ) : array(),
+			'analysis' => is_array( $stored['analysis'] ?? null ) ? $stored['analysis'] : null,
+		);
+	}
+
+	/**
+	 * Card dictionary: dbf id => array( card id, Russian name, mana cost, rarity ).
+	 *
+	 * @return array<int, array<int, mixed>>
+	 */
+	public static function cards(): array {
+		if ( null === self::$cards ) {
+			$stored      = get_option( self::CARDS_OPTION, array() );
+			self::$cards = is_array( $stored ) ? $stored : array();
+		}
+		return self::$cards;
+	}
+
+	/**
+	 * Store the card dictionary without autoloading it.
+	 *
+	 * @param array<int, array<int, mixed>> $cards Dictionary.
+	 */
+	public static function save_cards( array $cards ): void {
+		self::$cards = null;
+		update_option( self::CARDS_OPTION, $cards, false );
+	}
+
+	// --- Projections ------------------------------------------------------------------
+
+	/**
+	 * Rows of a list view: archetypes of the slice that have a page, with the slice's numbers.
+	 *
+	 * @param string $format Public format value.
+	 * @param string $rank   Public rank value.
+	 * @param string $period Public period value.
+	 * @return list<array<string, mixed>>
+	 */
+	public static function rows( string $format, string $rank, string $period ): array {
+		$items = self::items( $format );
+		$slice = self::slice( $format, $rank, $period );
+		$rows  = array();
+		if ( null === $slice ) {
+			if ( self::DEFAULT_RANK !== $rank || self::DEFAULT_PERIOD !== $period ) {
+				return array();
+			}
+			// The catalogue holds the default numbers: the list never waits for the meta table.
+			foreach ( $items as $item ) {
+				$rows[] = $item;
+			}
+			return $rows;
+		}
+		foreach ( $slice['rows'] as $slug => $numbers ) {
+			$item = $items[ $slug ] ?? null;
+			if ( null === $item ) {
+				continue;
+			}
+			$rows[] = array_merge( $item, $numbers, array( 'en' => $item['en'] ) );
+		}
+		return $rows;
+	}
+
+	/**
+	 * Sort list rows.
+	 *
+	 * @param list<array<string, mixed>> $rows Rows.
+	 * @param string                     $sort winrate, popularity, games or name.
+	 * @return list<array<string, mixed>>
+	 */
+	public static function sort( array $rows, string $sort ): array {
+		$field = array(
+			'winrate'    => 'wr',
+			'popularity' => 'pop',
+			'games'      => 'games',
+		)[ $sort ] ?? 'pop';
+		usort(
+			$rows,
+			static function ( array $a, array $b ) use ( $sort, $field ): int {
+				if ( 'name' === $sort ) {
+					return strcmp( mb_strtolower( (string) $a['name'] ), mb_strtolower( (string) $b['name'] ) );
+				}
+				$order = ( $b[ $field ] ?? -1 ) <=> ( $a[ $field ] ?? -1 );
+				return 0 !== $order ? $order : $b['games'] <=> $a['games'];
+			}
+		);
+		return $rows;
+	}
+
+	/**
+	 * Share of games and weighted winrate of every class in a set of rows.
+	 *
+	 * @param list<array<string, mixed>> $rows Rows of one slice.
+	 * @return array<string, array{share: float, wr: float|null, games: int}>
+	 */
+	public static function class_totals( array $rows ): array {
+		$all    = array_sum( array_map( static fn( array $row ): int => (int) $row['games'], $rows ) );
+		$totals = array();
+		foreach ( $rows as $row ) {
+			$class = (string) $row['class'];
+			if ( '' === $class ) {
+				continue;
+			}
+			$totals[ $class ]         ??= array(
+				'games' => 0,
+				'wins'  => 0.0,
+				'wrn'   => 0,
+			);
+			$totals[ $class ]['games'] += (int) $row['games'];
+			if ( null !== $row['wr'] ) {
+				$totals[ $class ]['wins'] += $row['wr'] * $row['games'];
+				$totals[ $class ]['wrn']  += (int) $row['games'];
+			}
+		}
+		$out = array();
+		foreach ( self::CLASSES as $class => $label ) {
+			if ( ! isset( $totals[ $class ] ) ) {
+				continue;
+			}
+			$out[ $class ] = array(
+				'share' => $all > 0 ? round( 100 * $totals[ $class ]['games'] / $all, 1 ) : 0.0,
+				'wr'    => $totals[ $class ]['wrn'] > 0 ? round( $totals[ $class ]['wins'] / $totals[ $class ]['wrn'], 1 ) : null,
+				'games' => $totals[ $class ]['games'],
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Numbers of one archetype in every rank bracket of a period.
+	 *
+	 * @param string $format Public format value.
+	 * @param string $slug   Archetype slug.
+	 * @param string $period Public period value.
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function by_rank( string $format, string $slug, string $period ): array {
+		$out = array();
+		foreach ( array_keys( self::RANKS ) as $rank ) {
+			$row = self::slice( $format, $rank, $period )['rows'][ $slug ] ?? null;
+			if ( is_array( $row ) ) {
+				$out[ $rank ] = $row;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Whether the archetype page has enough data to be indexed.
+	 *
+	 * @param array<string, mixed> $item Archetype.
+	 */
+	public static function indexable( array $item ): bool {
+		return (int) $item['games'] >= self::INDEX_GAMES;
+	}
+
+	/**
+	 * Cards of a deck in display order (cost, then name), with names from the card dictionary;
+	 * null while any card is still unknown.
+	 *
+	 * @param array<string, mixed>             $deck  Deck.
+	 * @param array<int, array<string, mixed>> $stats Mulligan rows of the archetype keyed by dbf, as a fallback.
+	 * @return list<array{dbf: int, id: string, name: string, cost: int|null, rarity: string, n: int}>|null
+	 */
+	public static function deck_cards( array $deck, array $stats = array() ): ?array {
+		$dictionary = self::cards();
+		$cards      = array();
+		foreach ( $deck['cards'] as list( $dbf, $copies ) ) {
+			$known = $dictionary[ $dbf ] ?? null;
+			if ( ! is_array( $known ) ) {
+				return null;
+			}
+			$cards[] = array(
+				'dbf'    => (int) $dbf,
+				'id'     => (string) $known[0],
+				'name'   => (string) $known[1],
+				'cost'   => is_int( $known[2] ) ? $known[2] : ( $stats[ $dbf ]['cost'] ?? null ),
+				'rarity' => (string) $known[3],
+				'n'      => (int) $copies,
+			);
+		}
+		usort(
+			$cards,
+			static function ( array $a, array $b ): int {
+				$order = ( $a['cost'] ?? 99 ) <=> ( $b['cost'] ?? 99 );
+				return 0 !== $order ? $order : strcmp( $a['name'], $b['name'] );
+			}
+		);
+		return $cards;
+	}
+
+	/**
+	 * Russian card name from the dictionary, else the provider's English name.
+	 *
+	 * @param array<string, mixed> $stat Mulligan row.
+	 */
+	public static function card_name( array $stat ): string {
+		$known = self::cards()[ $stat['dbf'] ] ?? null;
+		return is_array( $known ) ? (string) $known[1] : (string) $stat['en'];
+	}
+}
