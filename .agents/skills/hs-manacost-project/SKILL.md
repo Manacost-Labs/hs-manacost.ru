@@ -48,6 +48,7 @@ Always use this skill plus the task route:
 - Typography, fonts, Cyrillic coverage, containers, grids, article measure, spacing or vertical rhythm: `wordpress-typography-layout-system` plus `wordpress-responsive-experience` and `newspaper-tagdiv`.
 - Redesign, visual direction, design system, tokens, page templates or component states: `wordpress-redesign-system` plus `wordpress-responsive-experience`, `wordpress-typography-layout-system`, `newspaper-tagdiv` and `wordpress-accessibility`.
 - Newspaper parent theme, Composer, Cloud Templates, blocks/modules or theme CSS: `newspaper-tagdiv`.
+- Porting a HearthPulse (hearthpulse.net) page or tool — meta, archetypes, matchups, cards, tier lists, Battlegrounds library, cosmetics — into a native hs-manacost.ru section: `hearthpulse-page-port` (route `hearthpulse_page_port`).
 - Any first-party PHP, JavaScript, CSS, MU-plugin, refactor, review, WPCS, PHPCompatibilityWP or PHPStan task: `wordpress-clean-code`; pair it with `newspaper-tagdiv` for theme/tagDiv work.
 - Any proposed or current code/configuration diff: run `wordpress-change-impact` before editing and again on the final diff; unclassified first-party paths require an ownership rule and manual review.
 - Any wp-admin screen or internal workflow: `wordpress-admin-ui`.

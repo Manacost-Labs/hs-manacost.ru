@@ -6,6 +6,7 @@
     "note": "Official WordPress agent skills target WordPress 7.0+. Verify version-sensitive APIs against the installed core and committed source."
   },
   "project_local": [
+    {"name": "hearthpulse-page-port", "path": ".agents/skills/hearthpulse-page-port/SKILL.md", "version": "1.0.0", "source": "project", "license": "project-internal", "required_for": ["hearthpulse-page-port", "hearthpulse-feature-parity", "virtual-data-page", "ported-page-seo-audit"]},
     {"name": "hearthstone-deck-article", "path": ".agents/skills/hearthstone-deck-article/SKILL.md", "version": "1.0.0", "source": "project", "license": "project-internal", "required_for": ["deck-source-import", "deck-collection-article", "parchment-deck-images"]},
     {"name": "wordpress-article-anchors", "path": ".agents/skills/wordpress-article-anchors/SKILL.md", "version": "1.0.0", "source": "project", "license": "project-internal", "required_for": ["article-anchors", "article-navigation", "linked-text", "linked-images"]},
     {
@@ -355,6 +356,7 @@
     "agent-git-workflow-and-versioning"
   ],
   "task_routes": {
+    "hearthpulse_page_port": ["hearthpulse-page-port", "hs-manacost-project", "wordpress-change-impact", "wordpress-clean-code", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "web-perf", "wordpress-release-manager"],
     "deck_article_import": ["hearthstone-deck-article", "wordpress-article-anchors", "wordpress-article-editor", "wordpress-media-integrity", "wordpress-content-integrity"],
     "article_anchors": ["wordpress-article-anchors", "wordpress-article-editor", "wordpress-accessibility"],
     "wordpress": ["hs-manacost-project", "wordpress-router", "wp-project-triage", "wordpress-plugin-dev"],
