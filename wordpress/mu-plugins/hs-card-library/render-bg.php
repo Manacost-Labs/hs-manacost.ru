@@ -1,0 +1,456 @@
+<?php
+/**
+ * Card library: Battlegrounds pages.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Overview, kind lists and card pages of the Battlegrounds library. Statistics appear only for
+ * kinds the provider measures (minions, trinkets); other kinds show their cards and texts.
+ */
+final class HS_Card_Library_Render_BG {
+
+	private const EAGER = 4;
+
+	/** Neighbouring Battlegrounds sections. */
+	private const RELATED = array(
+		array( '/battleground/heroes/', 'Тир-лист героев' ),
+		array( '/battleground/strategies/', 'Тир-лист стратегий' ),
+		array( '/battleground/timewarp/', 'Хрономальные карты' ),
+		array( '/battleground/games/', 'Сборки финальных столов' ),
+		array( '/category/polya-srazhenij/', 'Все материалы по Полям сражений' ),
+	);
+
+	/**
+	 * Kinds with their cards in the pool, for tabs and the overview.
+	 *
+	 * @return array<string, int> Kind slug => cards in the pool.
+	 */
+	private static function counts(): array {
+		$counts = array();
+		foreach ( HS_Card_Library_Data::BG_KINDS as $slug => $info ) {
+			$pool = count( array_filter( HS_Card_Library_Snapshot::bg_cards( $info[0] ), static fn( array $card ): bool => $card['pool'] ) );
+			$all  = count( HS_Card_Library_Snapshot::bg_cards( $info[0] ) );
+			if ( $all > 0 ) {
+				$counts[ $slug ] = $pool;
+			}
+		}
+		return $counts;
+	}
+
+	/**
+	 * Tabs of the kinds that have cards.
+	 *
+	 * @param string $active Active kind slug or ''.
+	 */
+	private static function tabs( string $active ): string {
+		$html = '<nav class="hscl-kinds" aria-label="Карты Полей сражений"><ul>';
+		foreach ( array_keys( self::counts() ) as $slug ) {
+			$html .= '<li><a href="' . esc_url( home_url( HS_Card_Library_Page::BG_PATH . $slug . '/' ) ) . '"' . ( $slug === $active ? ' aria-current="page"' : '' ) . '>' . esc_html( HS_Card_Library_Data::BG_KINDS[ $slug ][1] ) . '</a></li>';
+		}
+		return $html . '</ul></nav>';
+	}
+
+	/**
+	 * Battlegrounds banner images.
+	 *
+	 * @return non-empty-array<int, string>
+	 */
+	private static function images(): array {
+		if ( class_exists( 'HS_BG_Heroes_Page' ) ) {
+			return array(
+				820  => HS_BG_Heroes_Page::asset( 'banner-820.webp' ),
+				1240 => HS_BG_Heroes_Page::asset( 'banner-1240.webp' ),
+				1640 => HS_BG_Heroes_Page::asset( 'banner-1640.webp' ),
+			);
+		}
+		return HS_Card_Library_Render::band( '' );
+	}
+
+	/** Banner height of the smallest Battlegrounds image. */
+	private static function height(): int {
+		return class_exists( 'HS_BG_Heroes_Page' ) ? 315 : 233;
+	}
+
+	/** Overview of the Battlegrounds library. */
+	public static function landing(): string {
+		$counts = self::counts();
+		$total  = array_sum( $counts );
+		$facts  = array( 'Поля сражений' );
+		if ( $total > 0 ) {
+			$facts[] = HS_Card_Library_Render::count( $total ) . ' ' . HS_Card_Library_Render::plural( $total, 'карта', 'карты', 'карт' ) . ' в пуле';
+		}
+		$fetched = HS_Card_Library_Snapshot::bg()['fetched'];
+		if ( $fetched > 0 ) {
+			$facts[] = 'обновлено ' . HS_Card_Library_Render::date( $fetched );
+		}
+		$header = HS_Card_Library_Render::banner( 'Библиотека Полей сражений', HS_Card_Library_Meta::trail(), self::images(), $facts, self::height() );
+		$html   = HS_Card_Library_Render::modes( 'bg' );
+		if ( array() === $counts ) {
+			$html .= '<p class="hscl-empty">Библиотека Полей сражений обновляется. Загляните через несколько минут.</p>';
+			return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Ещё по Полям сражений', self::RELATED ) );
+		}
+		$html .= '<ul class="hscl-overview">';
+		foreach ( $counts as $slug => $count ) {
+			$info   = HS_Card_Library_Data::BG_KINDS[ $slug ];
+			$sample = self::top( $info[0], 1 );
+			$html  .= '<li><a href="' . esc_url( home_url( HS_Card_Library_Page::BG_PATH . $slug . '/' ) ) . '">'
+				. ( array() === $sample ? '' : HS_Card_Library_Render::image( (string) $sample[0]['img'], '', 96, 146 ) )
+				. '<span class="hscl-overview__title">' . esc_html( $info[1] ) . '</span>'
+				. '<span class="hscl-overview__count">' . ( $count > 0 ? esc_html( HS_Card_Library_Render::count( $count ) . ' в пуле' ) : 'Архив' ) . '</span></a></li>';
+		}
+		$html .= '</ul>';
+		$best  = self::top( 'minion', 12, 'impact' );
+		if ( array() !== $best && null !== HS_Card_Library_Snapshot::bg_stats( 'minion' ) ) {
+			$html .= '<section class="hscl-section">' . HS_Card_Library_Render::heading( 'Существа, которые сильнее всего улучшают место', 'best-minions' )
+				. self::grid( $best ) . '<p><a class="hscl-more" href="' . esc_url( HS_Card_Library_Filters::url( HS_Card_Library_Page::BG_PATH . 'minions/', array(), array( 'sort' => 'impact' ) ) ) . '">Все существа по влиянию</a></p></section>';
+		}
+		$trinkets = self::top( 'trinket', 8, 'pick' );
+		if ( array() !== $trinkets && null !== HS_Card_Library_Snapshot::bg_stats( 'trinket' ) ) {
+			$html .= '<section class="hscl-section">' . HS_Card_Library_Render::heading( 'Аксессуары, которые выбирают чаще всего', 'best-trinkets' )
+				. self::grid( $trinkets ) . '<p><a class="hscl-more" href="' . esc_url( home_url( HS_Card_Library_Page::BG_PATH . 'trinkets/' ) ) . '">Все аксессуары</a></p></section>';
+		}
+		return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Ещё по Полям сражений', self::RELATED ) );
+	}
+
+	/**
+	 * Best cards of a kind in the pool.
+	 *
+	 * @param string $kind  Kind key.
+	 * @param int    $limit How many.
+	 * @param string $sort  Sort order.
+	 * @return list<array<string, mixed>>
+	 */
+	private static function top( string $kind, int $limit, string $sort = '' ): array {
+		$stats     = HS_Card_Library_Snapshot::bg_stats( $kind );
+		$selection = array(
+			'q'     => '',
+			'tier'  => '',
+			'tribe' => '',
+			'group' => '',
+			'pool'  => '',
+			'sort'  => '' === $sort ? HS_Card_Library_Filters::default_bg_sort( $kind ) : $sort,
+		);
+		$list      = HS_Card_Library_Filters::battlegrounds( HS_Card_Library_Snapshot::bg_cards( $kind ), $selection, null === $stats ? null : $stats['rows'] );
+		if ( 'impact' === $sort ) {
+			$list = array_values( array_filter( $list, static fn( array $card ): bool => is_array( $card['stats'] ) && ( $card['stats']['games'] ?? 0 ) >= 1000 ) );
+		} elseif ( 'pick' === $sort ) {
+			$list = array_values( array_filter( $list, static fn( array $card ): bool => is_array( $card['stats'] ) && null !== $card['stats']['pick'] ) );
+		}
+		return array_slice( $list, 0, $limit );
+	}
+
+	/**
+	 * List of one kind.
+	 *
+	 * @param string               $slug      Kind slug.
+	 * @param array<string, mixed> $selection Selection.
+	 */
+	public static function kind( string $slug, array $selection ): string {
+		$info    = HS_Card_Library_Data::BG_KINDS[ $slug ];
+		$kind    = $info[0];
+		$path    = HS_Card_Library_Page::BG_PATH . $slug . '/';
+		$cards   = HS_Card_Library_Snapshot::bg_cards( $kind );
+		$stats   = HS_Card_Library_Snapshot::bg_stats( $kind );
+		$pool    = count( array_filter( $cards, static fn( array $card ): bool => $card['pool'] ) );
+		$archive = count( $cards ) - $pool;
+		$facts   = array( 'Поля сражений' );
+		if ( $pool > 0 ) {
+			$facts[] = HS_Card_Library_Render::count( $pool ) . ' в пуле';
+		}
+		if ( $archive > 0 ) {
+			$facts[] = HS_Card_Library_Render::count( $archive ) . ' в архиве';
+		}
+		if ( null !== $stats ) {
+			$facts[] = 'статистика обновлена ' . HS_Card_Library_Render::date( (int) $stats['fetched'] );
+		}
+		$header = HS_Card_Library_Render::banner( $info[3], HS_Card_Library_Meta::trail(), self::images(), $facts, self::height() );
+		$html   = HS_Card_Library_Render::modes( 'bg' ) . self::tabs( $slug );
+		if ( array() === $cards ) {
+			$html .= '<p class="hscl-empty">Раздел обновляется. Загляните через несколько минут.</p>';
+			return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Ещё по Полям сражений', self::RELATED ) );
+		}
+		$list  = HS_Card_Library_Filters::battlegrounds( $cards, $selection, null === $stats ? null : $stats['rows'] );
+		$page  = HS_Card_Library_Filters::paginate( $list, (int) $selection['page'] );
+		$html .= self::form( $path, $kind, $selection, null === $stats ? array() : $stats['rows'], $archive > 0 );
+		$found = '';
+		if ( array() !== array_diff_key( HS_Card_Library_Filters::active( $selection ), array_flip( array( 'page', 'sort' ) ) ) ) {
+			$found .= '<div class="hscl-summary"><p role="status">Найдено ' . esc_html( HS_Card_Library_Render::count( count( $list ) ) ) . ' ' . HS_Card_Library_Render::plural( count( $list ), 'карта', 'карты', 'карт' )
+				. ' · <a href="' . esc_url( home_url( $path ) ) . '">сбросить фильтры</a></p></div>';
+		}
+		if ( array() === $list ) {
+			$found .= '<p class="hscl-empty">Таких карт нет. <a href="' . esc_url( home_url( $path ) ) . '">Сбросить фильтры</a></p>';
+		} elseif ( 'tier' === $selection['sort'] && '' === $selection['tier'] ) {
+			$found .= self::tiers( $page['items'], $kind );
+		} else {
+			$found .= self::grid( $page['items'] );
+		}
+		$html .= HS_Card_Library_Render::results( $found . HS_Card_Library_Render::pages( $path, $selection, $page['page'], $page['pages'] ) );
+		return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Ещё по Полям сражений', self::RELATED ) );
+	}
+
+	/**
+	 * Filter form of a kind.
+	 *
+	 * @param string                           $path      Clean path.
+	 * @param string                           $kind      Kind key.
+	 * @param array<string, mixed>             $selection Selection.
+	 * @param array<int, array<string, mixed>> $rows Statistics rows by dbf; empty without statistics.
+	 * @param bool                             $archive   Archive has cards.
+	 */
+	private static function form( string $path, string $kind, array $selection, array $rows, bool $archive ): string {
+		$html = '<form class="hscl-filters" method="get" action="' . esc_url( home_url( $path ) ) . '" role="search" aria-label="Фильтры карт"><div class="hscl-filters__row">'
+			. HS_Card_Library_Render::search_field( (string) $selection['q'], 'Название или текст' );
+		if ( 'minion' === $kind ) {
+			$tribes = array( '' => 'Все типы' );
+			foreach ( HS_Card_Library_Data::TRIBES as $tribe => $labels ) {
+				$tribes[ $tribe ] = $labels[0];
+			}
+			$html .= HS_Card_Library_Render::select( 'tribe', 'Тип существа', $tribes, (string) $selection['tribe'] );
+		}
+		if ( 'trinket' === $kind ) {
+			$html .= HS_Card_Library_Render::select(
+				'group',
+				'Аксессуар',
+				array(
+					''        => 'Малые и большие',
+					'lesser'  => 'Малые',
+					'greater' => 'Большие',
+				),
+				(string) $selection['group']
+			);
+		}
+		$sorts = array();
+		foreach ( HS_Card_Library_Filters::BG_SORTS as $key => $info ) {
+			$needs = in_array( $key, array( 'place', 'impact', 'pop', 'pick' ), true );
+			// A statistic the provider sends empty for every card is no order at all.
+			$filled = array() !== array_filter( array_column( $rows, $key ), static fn( $value ): bool => null !== $value );
+			if ( in_array( $kind, $info[1], true ) && ( ! $needs || ( $filled && '' === $selection['pool'] ) ) ) {
+				$sorts[ $key ] = $info[0];
+			}
+		}
+		if ( count( $sorts ) > 1 ) {
+			$html .= HS_Card_Library_Render::select( 'sort', 'Сортировка', $sorts, (string) $selection['sort'], (string) $selection['default_sort'] );
+		}
+		$html .= HS_Card_Library_Render::hidden(
+			array(
+				'tier' => (string) $selection['tier'],
+				'pool' => (string) $selection['pool'],
+			)
+		) . '<button type="submit" class="hscl-button">Показать</button></div></form>';
+		if ( in_array( $kind, array( 'minion', 'spell', 'darkmoon_prize' ), true ) ) {
+			$present = array_unique( array_filter( array_column( HS_Card_Library_Snapshot::bg_cards( $kind ), 'tier' ) ) );
+			sort( $present );
+			$tiers = array( '' => 'Все' );
+			foreach ( $present as $tier ) {
+				$tiers[ (string) $tier ] = (string) $tier;
+			}
+			$html .= HS_Card_Library_Render::links( 'darkmoon_prize' === $kind ? 'Уровень приза' : 'Уровень таверны', $path, $selection, 'tier', $tiers );
+		}
+		if ( $archive ) {
+			$html .= HS_Card_Library_Render::links(
+				'Карты',
+				$path,
+				$selection,
+				'pool',
+				array(
+					''        => 'В пуле',
+					'archive' => 'Архив',
+				)
+			);
+		}
+		return $html;
+	}
+
+	/**
+	 * Cards grouped by tier with headings.
+	 *
+	 * @param list<array<string, mixed>> $cards Cards of the page.
+	 * @param string                     $kind  Kind key.
+	 */
+	private static function tiers( array $cards, string $kind ): string {
+		$groups = array();
+		foreach ( $cards as $card ) {
+			$groups[ (int) $card['tier'] ][] = $card;
+		}
+		$html = '';
+		foreach ( $groups as $tier => $group ) {
+			$label = 0 === $tier ? 'Без уровня' : ( 'darkmoon_prize' === $kind ? 'Приз уровня ' . $tier : 'Таверна ' . $tier );
+			$html .= '<h3 class="hscl-h3">' . esc_html( $label ) . '</h3>' . self::grid( $group );
+		}
+		return $html;
+	}
+
+	/**
+	 * Card images with their statistics.
+	 *
+	 * @param list<array<string, mixed>> $cards Cards.
+	 */
+	private static function grid( array $cards ): string {
+		$html = '<ul class="hscl-grid hscl-grid--bg">';
+		foreach ( $cards as $index => $card ) {
+			$stats = $card['stats'] ?? null;
+			$meta  = '';
+			if ( is_array( $stats ) && isset( $stats['impact'] ) ) {
+				$meta = '<span>Место <b>' . esc_html( HS_Card_Library_Render::decimal( $stats['place'] ) ) . '</b></span>'
+					. '<span>Влияние <b>' . esc_html( self::signed( $stats['impact'] ) ) . '</b></span>';
+			} elseif ( is_array( $stats ) && array_key_exists( 'pick', $stats ) ) {
+				$meta = ( '' !== $stats['tier'] ? '<span>Тир <b>' . esc_html( $stats['tier'] ) . '</b></span>' : '' )
+					. ( null !== $stats['place'] ? '<span>Место <b>' . esc_html( HS_Card_Library_Render::decimal( $stats['place'] ) ) . '</b></span>' : '' )
+					. ( null !== $stats['pick'] ? '<span>Выбирают <b>' . esc_html( HS_Card_Library_Render::percent( $stats['pick'] ) ) . '</b></span>' : '' );
+			}
+			$html .= '<li class="hscl-card"><a class="hscl-card__link" href="' . esc_url( home_url( HS_Card_Library_Page::bg_card_path( $card ) ) ) . '">'
+				. HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 192, 291, $index < self::EAGER )
+				. '<span class="hscl-card__name">' . esc_html( $card['name'] ) . '</span></a>'
+				. ( '' === $meta ? '' : '<span class="hscl-card__stats">' . $meta . '</span>' ) . '</li>';
+		}
+		return $html . '</ul>';
+	}
+
+	/**
+	 * Number with an explicit sign.
+	 *
+	 * @param float $value Value.
+	 */
+	private static function signed( float $value ): string {
+		return ( $value > 0 ? '+' : ( $value < 0 ? '−' : '' ) ) . HS_Card_Library_Render::decimal( abs( $value ) );
+	}
+
+	/**
+	 * Page of one Battlegrounds card.
+	 *
+	 * @param string $slug Kind slug.
+	 * @param int    $dbf  Card dbf id.
+	 */
+	public static function card( string $slug, int $dbf ): string {
+		$info = HS_Card_Library_Data::BG_KINDS[ $slug ];
+		$card = HS_Card_Library_Snapshot::bg_card( $info[0], $dbf );
+		if ( null === $card ) {
+			return '';
+		}
+		$facts  = array( $info[2], $card['pool'] ? 'в пуле' : 'в архиве' );
+		$header = HS_Card_Library_Render::banner( (string) $card['name'], HS_Card_Library_Meta::trail(), self::images(), $facts, self::height() );
+		$big    = str_replace( '/ruRU/256x/', '/ruRU/512x/', (string) $card['img'] );
+		$html   = HS_Card_Library_Render::modes( 'bg' ) . self::tabs( $slug );
+		$html  .= '<article class="hscl-detail"><figure class="hscl-detail__card">'
+			. HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, true, $big === $card['img'] ? '' : $card['img'] . ' 1x, ' . $big . ' 2x' )
+			. '</figure><div class="hscl-detail__info">';
+		if ( '' !== $card['text'] ) {
+			$html .= '<p class="hscl-detail__text">' . esc_html( $card['text'] ) . '</p>';
+		}
+		$html .= self::facts( $card, (string) $info[2] );
+		$html .= '</div></article>';
+		$html .= self::card_stats( $card );
+		$html .= self::similar( $card );
+		$back  = array( array( HS_Card_Library_Page::BG_PATH . $slug . '/', 'Все: ' . mb_strtolower( $info[1] ) ) );
+		return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Ещё по Полям сражений', array_merge( $back, self::RELATED ) ), 'hscl--detail' );
+	}
+
+	/**
+	 * Facts of a Battlegrounds card; empty ones are left out.
+	 *
+	 * @param array<string, mixed> $card    Card.
+	 * @param string               $section Singular kind name.
+	 */
+	private static function facts( array $card, string $section ): string {
+		$tier   = null === $card['tier'] ? '' : (string) $card['tier'];
+		$tavern = in_array( $card['kind'], array( 'minion', 'spell' ), true );
+		$groups = array(
+			'lesser'  => 'Малый аксессуар',
+			'greater' => 'Большой аксессуар',
+		);
+		$rows   = array(
+			'Раздел'           => $section,
+			'Уровень таверны'  => $tavern ? $tier : '',
+			'Уровень приза'    => 'darkmoon_prize' === $card['kind'] ? $tier : '',
+			'Тип существа'     => 'minion' === $card['kind'] && isset( HS_Card_Library_Data::TRIBES[ $card['tribe'] ] ) ? HS_Card_Library_Data::TRIBES[ $card['tribe'] ][1] : '',
+			'Атака / здоровье' => null !== $card['atk'] && null !== $card['hp'] ? $card['atk'] . ' / ' . $card['hp'] : '',
+			'Вид'              => $groups[ $card['group'] ] ?? '',
+			'Стоимость'        => null === $card['cost'] ? '' : (string) $card['cost'],
+			'Статус'           => $card['pool'] ? 'В текущем пуле' : 'Сейчас не встречается',
+			'Режим'            => $card['duos'] ? 'Только в «Дуэтах»' : '',
+		);
+		return HS_Card_Library_Render_Card::facts_list( $rows );
+	}
+
+	/**
+	 * Statistics of a minion or trinket; left out without data.
+	 *
+	 * @param array<string, mixed> $card Card.
+	 */
+	private static function card_stats( array $card ): string {
+		$stats = HS_Card_Library_Snapshot::bg_stats( (string) $card['kind'] );
+		$row   = $card['pool'] && null !== $stats ? ( $stats['rows'][ $card['dbf'] ] ?? null ) : null;
+		if ( ! is_array( $row ) ) {
+			return '';
+		}
+		if ( 'minion' === $card['kind'] ) {
+			$rows = array(
+				'Среднее место, когда существо взяли' => HS_Card_Library_Render::decimal( $row['place'] ),
+				'Среднее место без него'              => HS_Card_Library_Render::decimal( $row['without'] ),
+				'Влияние на место'                    => null === $row['impact'] ? '—' : self::signed( $row['impact'] ),
+				'Популярность'                        => HS_Card_Library_Render::percent( $row['pop'] ),
+				'Винрейт боёв'                        => HS_Card_Library_Render::percent( $row['combat'] ),
+				'Партий с существом'                  => HS_Card_Library_Render::count( (int) $row['games'] ),
+			);
+		} else {
+			$rows = array(
+				'Тир'              => '' === $row['tier'] ? '—' : $row['tier'],
+				'Среднее место'    => HS_Card_Library_Render::decimal( $row['place'] ),
+				'Частота выбора'   => HS_Card_Library_Render::percent( $row['pick'] ),
+				'Партий в выборке' => null === $row['games'] ? '—' : HS_Card_Library_Render::count( (int) $row['games'] ),
+			);
+		}
+		// Rows the provider left empty are not shown at all.
+		$rows = array_filter( $rows, static fn( string $value ): bool => '—' !== $value );
+		if ( array() === $rows ) {
+			return '';
+		}
+		$html = '<section class="hscl-section">' . HS_Card_Library_Render::heading( 'Статистика', 'stats' ) . '<div class="hscl-table-wrap" tabindex="0" role="region" aria-label="Статистика карты"><table class="hscl-table hscl-table--stats"><caption>'
+			. esc_html( ( '' !== $stats['label'] ? 'Рейтинговые партии: ' . $stats['label'] : 'Рейтинговые партии' ) . ', обновлено ' . HS_Card_Library_Render::date( (int) $stats['fetched'] ) ) . '</caption><tbody>';
+		foreach ( $rows as $label => $value ) {
+			if ( '—' !== $value ) {
+				$html .= '<tr><th scope="row">' . esc_html( $label ) . '</th><td>' . esc_html( $value ) . '</td></tr>';
+			}
+		}
+		return $html . '</tbody></table></div></section>';
+	}
+
+	/**
+	 * Other cards of the same kind: same tier and tribe for minions, same group for trinkets.
+	 *
+	 * @param array<string, mixed> $card Card.
+	 */
+	private static function similar( array $card ): string {
+		$stats = HS_Card_Library_Snapshot::bg_stats( (string) $card['kind'] );
+		$found = array();
+		foreach ( HS_Card_Library_Snapshot::bg_cards( (string) $card['kind'] ) as $other ) {
+			if ( $other['dbf'] === $card['dbf'] || $other['pool'] !== $card['pool'] ) {
+				continue;
+			}
+			if ( 'minion' === $card['kind'] && ( $other['tribe'] !== $card['tribe'] || abs( (int) $other['tier'] - (int) $card['tier'] ) > 1 ) ) {
+				continue;
+			}
+			if ( in_array( $card['kind'], array( 'spell', 'darkmoon_prize' ), true ) && $other['tier'] !== $card['tier'] ) {
+				continue;
+			}
+			if ( 'trinket' === $card['kind'] && $other['group'] !== $card['group'] ) {
+				continue;
+			}
+			$other['stats'] = $card['pool'] && null !== $stats ? ( $stats['rows'][ $other['dbf'] ] ?? null ) : null;
+			$found[]        = $other;
+		}
+		if ( array() === $found ) {
+			return '';
+		}
+		usort(
+			$found,
+			static fn( array $a, array $b ): int => array( $a['stats']['place'] ?? 9, $a['tier'] ?? 9, $a['dbf'] ) <=> array( $b['stats']['place'] ?? 9, $b['tier'] ?? 9, $b['dbf'] )
+		);
+		$title = 'minion' === $card['kind'] && ! in_array( $card['tribe'], array( 'none', 'all' ), true ) ? 'Похожие существа: ' . mb_strtolower( HS_Card_Library_Data::TRIBES[ $card['tribe'] ][0] ) : 'Похожие карты';
+		return '<section class="hscl-section">' . HS_Card_Library_Render::heading( $title, 'similar' ) . self::grid( array_slice( $found, 0, 12 ) ) . '</section>';
+	}
+}

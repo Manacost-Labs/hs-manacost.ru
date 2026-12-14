@@ -1,0 +1,650 @@
+<?php
+// Card library: provider validation, chunked import, routing, redirects, markup and SEO behind a fake provider.
+declare(strict_types=1);
+
+define('ABSPATH', '/');
+define('MINUTE_IN_SECONDS', 60);
+define('HOUR_IN_SECONDS', 3600);
+define('DAY_IN_SECONDS', 86400);
+define('WPMU_PLUGIN_DIR', __DIR__ . '/../../wordpress/mu-plugins');
+
+$options = [];
+$autoload = [];
+$transients = [];
+$purged = [];
+$scheduled = [];
+$single = [];
+$requests = [];
+$fail = [];
+$hooks = [];
+$priorities = [];
+
+class WP_Error {
+    public function __construct(public $code = '', public $message = '', public $data = []) {}
+    public function get_error_code() { return $this->code; }
+}
+class WP_Query {
+    public array $vars = [];
+    public bool $is_home = true;
+    public bool $is_archive = false;
+    public bool $is_404 = false;
+    public bool $is_singular = false;
+    public bool $is_page = false;
+    public function __construct(public bool $main = true) {}
+    public function is_main_query() { return $this->main; }
+    public function get($key) { return $this->vars[$key] ?? ''; }
+    public function is_404() { return $this->is_404; }
+}
+class WP_Term {}
+// The real client's request rules under another name: the fake provider refuses what the client would refuse.
+eval('?>' . str_replace('final class Manacost_Koloda_API {', 'final class Manacost_Koloda_API_Rules {', (string) file_get_contents(__DIR__ . '/../../wordpress/mu-plugins/manacost-koloda-api.php')));
+require __DIR__ . '/../card-library/sample.php';
+final class Manacost_Koloda_API {
+    public static function get(string $path, array $query = [], int $keep = 86400) {
+        $GLOBALS['requests'][] = [$path, $query];
+        $rules = static fn(string $name, ...$args): bool => (new ReflectionMethod('Manacost_Koloda_API_Rules', $name))->invoke(null, ...$args);
+        if (!$rules('valid_path', $path) || !$rules('valid_query', $query, $path)) {
+            return new WP_Error('koloda_invalid_request');
+        }
+        $key = $path . '?' . http_build_query($query);
+        foreach ($GLOBALS['fail'] as $pattern) {
+            if (str_contains($key, $pattern)) {
+                return new WP_Error(str_contains($key, $GLOBALS['too_large'] ?? "\0") ? 'koloda_too_large' : 'koloda_unavailable');
+            }
+        }
+        $data = card_library_sample($path, $query);
+        return null === $data ? new WP_Error('koloda_http_404') : ['data' => $data, 'fetched_at' => time(), 'stale' => false, 'error' => null];
+    }
+}
+function is_wp_error($value) { return $value instanceof WP_Error; }
+function get_option($key, $default = false) { $GLOBALS['reads'][] = $key; return $GLOBALS['options'][$key] ?? $default; }
+// Like core: false when the value is unchanged; a matching «write_fail» pattern is a refused database write.
+function update_option($key, $value, $autoload = null) {
+    foreach ($GLOBALS['write_fail'] ?? [] as $pattern) {
+        if ('/' === $pattern[0] ? 1 === preg_match($pattern, $key) : str_contains($key, $pattern)) {
+            return false;
+        }
+    }
+    if (array_key_exists($key, $GLOBALS['options']) && $GLOBALS['options'][$key] === $value) {
+        return false;
+    }
+    $GLOBALS['options'][$key] = $value;
+    $GLOBALS['autoload'][$key] = $autoload;
+    return true;
+}
+function delete_option($key) { $GLOBALS['deleted'][] = $key; unset($GLOBALS['options'][$key]); return true; }
+function wp_json_encode($value, $flags = 0) { return json_encode($value, $flags); }
+// Only what the sweep needs: names of the options with a prefix.
+final class Fake_Wpdb {
+    public string $options = 'wp_options';
+    public function esc_like($text) { return addcslashes((string) $text, '_%\\'); }
+    public function prepare($query, ...$args) { return [$query, $args]; }
+    public function get_col($prepared) {
+        $prefix = stripslashes(rtrim($prepared[1][0], '%'));
+        return array_values(array_filter(array_keys($GLOBALS['options']), static fn($name) => str_starts_with($name, $prefix)));
+    }
+    // The lock's INSERT IGNORE and compare-and-delete, as the database answers them.
+    public function query($prepared) {
+        [$name, $value] = $prepared[1];
+        if (str_starts_with($prepared[0], 'INSERT IGNORE')) {
+            if (array_key_exists($name, $GLOBALS['options'])) {
+                return 0;
+            }
+            $GLOBALS['options'][$name] = $value;
+            return 1;
+        }
+        if (str_starts_with($prepared[0], 'DELETE') && ($GLOBALS['options'][$name] ?? null) === $value) {
+            unset($GLOBALS['options'][$name]);
+            return 1;
+        }
+        return 0;
+    }
+    public function get_var($prepared) { return $GLOBALS['options'][$prepared[1][0]] ?? null; }
+}
+function wp_generate_password($length = 12, $special = true) { return substr(md5(uniqid('', true)), 0, $length); }
+$wpdb = new Fake_Wpdb();
+function maybe_serialize($value) { return is_array($value) || is_object($value) ? serialize($value) : $value; }
+ini_set('error_log', '/dev/null');
+function get_transient($key) { return $GLOBALS['transients'][$key] ?? false; }
+function set_transient($key, $value, $ttl) { $GLOBALS['transients'][$key] = $value; return true; }
+function delete_transient($key) { unset($GLOBALS['transients'][$key]); return true; }
+function add_filter($hook, $callback, ...$args) { $GLOBALS['hooks'][$hook][] = $callback; $GLOBALS['priorities'][$hook][] = $args[0] ?? 10; return true; }
+function add_action($hook, $callback, ...$args) { return add_filter($hook, $callback, ...$args); }
+function do_action($hook, ...$args) { $GLOBALS['actions'][$hook][] = $args; }
+function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function esc_url($url) { return preg_match('#^(https?:)?//|^/#', (string) $url) ? htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8') : ''; }
+function wp_kses($text, $allowed) { return strip_tags((string) $text, '<' . implode('><', array_keys($allowed)) . '>'); }
+function wp_date($format, $timestamp) { return gmdate('j.m.Y H:i', $timestamp); }
+function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
+function content_url($path = '') { return 'https://hs-manacost.ru/wp-content/' . $path; }
+function plugin_dir_url($file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/hs-card-library/'; }
+function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
+function wp_strip_all_tags($text, $breaks = false) { return trim(strip_tags((string) $text)); }
+function wp_unslash($value) { return $value; }
+function status_header($code) { $GLOBALS['status'] = $code; }
+function wp_next_scheduled($hook) { return $GLOBALS['scheduled'][$hook] ?? false; }
+function wp_schedule_event($time, $recurrence, $hook) { $GLOBALS['scheduled'][$hook] = $time; $GLOBALS['recurrence'][$hook] = $recurrence; return true; }
+function wp_schedule_single_event($time, $hook) { $GLOBALS['scheduled'][$hook] = $time; $GLOBALS['single'][] = $hook; return true; }
+function wp_clear_scheduled_hook($hook) { unset($GLOBALS['scheduled'][$hook]); return 1; }
+function rocket_clean_files($urls) { $GLOBALS['purged'][] = $urls; }
+final class Redirected extends RuntimeException {}
+final class Manacost_Domain_Mirror {
+    public static function is_mirror(): bool { return (bool) ($GLOBALS['mirror'] ?? false); }
+}
+function wp_safe_redirect($location, $status = 302) { throw new Redirected($status . ' ' . $location); }
+function check(bool $condition, string $message): void {
+    if (!$condition) {
+        throw new RuntimeException($message);
+    }
+}
+
+require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-category-archive/view.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-card-library/data.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-card-library/store.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-card-library/snapshot.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-card-library/parse.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-card-library/parse-bg.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-card-library/filters.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-card-library/build.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-card-library/sync.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-card-library/render.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-card-library/render-list.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-card-library/render-card.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-card-library/render-bg.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-card-library/page.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-card-library/seo-meta.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-card-library/seo.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-card-library/sitemap.php';
+
+HS_Card_Library_Page::register();
+HS_Card_Library_Sync::register();
+
+/**
+ * Route a request like WordPress would and build the page.
+ *
+ * @return string|null Body, or null when the path is not claimed.
+ */
+function request(string $uri): ?string {
+    global $wp_query;
+    HS_Card_Library_Page::forget();
+    HS_Card_Library_Snapshot::forget();
+    $_SERVER['REQUEST_URI'] = $uri;
+    $query = parse_url($uri, PHP_URL_QUERY);
+    $_SERVER['QUERY_STRING'] = is_string($query) ? $query : '';
+    parse_str($_SERVER['QUERY_STRING'], $_GET);
+    $wp_query = new WP_Query();
+    $wp_query->vars = (array) HS_Card_Library_Page::request(['attachment' => 'standard']);
+    HS_Card_Library_Page::parse_query($wp_query);
+    if (!$wp_query->get('hs_card_library')) {
+        return null;
+    }
+    check(true === HS_Card_Library_Page::pre_handle_404(false, $wp_query), 'Claimed pages are never a 404');
+    HS_Card_Library_Page::prepare();
+    return HS_Card_Library_Page::body();
+}
+function redirect(string $uri): string {
+    try {
+        request($uri);
+    } catch (Redirected $redirect) {
+        return $redirect->getMessage();
+    }
+    return '';
+}
+function robots(): array { return HS_Card_Library_Seo::robots(['index' => true, 'follow' => true, 'max-image-preview' => 'large']); }
+
+// ---------- Hooks ----------
+$index = array_search([HS_Card_Library_Page::class, 'pre_handle_404'], $hooks['pre_handle_404'], true);
+check(false !== $index && 20 === $priorities['pre_handle_404'][$index], 'pre_handle_404 runs at 20, after Newspaper (10)');
+check(isset($hooks['rocket_use_native_lazyload_images']), 'Native lazy loading on library pages');
+
+// ---------- Provider rows ----------
+$rows = card_library_fixture('constructed.json');
+$ebyssian = null;
+foreach ($rows as $row) {
+    if (122871 === $row['dbf']) {
+        $ebyssian = HS_Card_Library_Parse::constructed($row);
+    }
+}
+check(null !== $ebyssian && 'ebyssian-122871' === $ebyssian['card']['slug'], 'Slug: English name, then dbf');
+check($ebyssian['card']['std'] && 'HUNTER' === $ebyssian['card']['class'] && 7 === $ebyssian['card']['cost'], 'Card fields');
+check(str_contains($ebyssian['texts']['text'], '<b>Боевой клич:</b>') && !str_contains($ebyssian['texts']['text'], '<i>(Если') === false, 'Bold and italic survive');
+$evil = $rows[0];
+$evil['text']['ru'] = '<b onclick="x()">Hi</b><script>alert(1)</script><a href="https://x">link</a>';
+check('<b>Hi</b>alert(1)link' === HS_Card_Library_Parse::constructed($evil)['texts']['text'], 'Only bare b/i tags survive');
+$evil['text']['ru'] = '<b>Урон</b> < 3 & "x" 2>1 <img src=x onerror=alert(1)> &lt;script&gt;';
+check('<b>Урон</b> &lt; 3 &amp; &quot;x&quot; 2&gt;1 &lt;script&gt;' === HS_Card_Library_Parse::constructed($evil)['texts']['text'], 'Text outside b/i is escaped once: ' . HS_Card_Library_Parse::constructed($evil)['texts']['text']);
+$moved = $rows[0];
+$moved['images']['card'] = preg_replace('/\?v=.*/', '?v=2030-01-01%2000%3A00%3A00', (string) $moved['images']['card']);
+$art = HS_Card_Library_Parse::constructed($rows[0])['card']['img'];
+check(1 === preg_match('#^https://api\.[a-z.]+/uploads/[^?]+\.png\?v=[0-9a-f]{10}$#', $art) && $art === HS_Card_Library_Parse::constructed($moved)['card']['img'], 'Art version follows the card, not the provider render time: ' . $art);
+$moved['mana_cost'] = 9;
+check($art !== HS_Card_Library_Parse::constructed($moved)['card']['img'], 'A changed card gets a new art address');
+check(null === HS_Card_Library_Parse::constructed(['collectible' => false] + $rows[0]), 'Non-collectible cards are dropped');
+check(null === HS_Card_Library_Parse::constructed(['card_id' => '../x'] + $rows[0]), 'Bad ids are dropped');
+check(null === HS_Card_Library_Parse::constructed(['formats' => []] + $rows[0]), 'Cards without a format are dropped');
+$hostile = $rows[0];
+$hostile['images']['card'] = 'https://evil.example/x.png';
+check(str_starts_with(HS_Card_Library_Parse::constructed($hostile)['card']['img'], 'https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/'), 'Unknown image hosts fall back to the art host');
+check('Магнетизм. В конце хода.' === HS_Card_Library_Parse_Bg::bg_text("Магнетизм. В конце хода.\nМеханики: MAGNETIC\nEN: Magnetic"), 'Battlegrounds text loses appended mechanics and English');
+check(null === HS_Card_Library_Parse::deck_stats(card_library_fixture('stats-standard-legend.json'), 'standard', 'legend'), 'A cut statistics list is rejected');
+check(null !== HS_Card_Library_Parse::deck_stats(card_library_dataset('hsreplay_cards_legend_7d'), 'standard', 'legend'), 'A full statistics list is accepted');
+check(null === HS_Card_Library_Parse::deck_stats(card_library_dataset('hsreplay_cards_legend_7d'), 'wild', 'legend'), 'Statistics of another format are rejected');
+$extreme = card_library_dataset('hsreplay_cards_legend_7d');
+foreach (array_slice(array_keys($extreme['data']['structured']['cards']), 0, 12) as $i) {
+    $extreme['data']['structured']['cards'][$i]['deck_popularity'] = '97.00%';
+}
+check(null === HS_Card_Library_Parse::deck_stats($extreme, 'standard', 'legend'), 'Implausible popularity cascades are rejected');
+
+// ---------- Import ----------
+HS_Card_Library_Sync::schedule();
+check('hourly' === ($recurrence[HS_Card_Library_Sync::HOOK] ?? ''), 'Hourly import is booked');
+$fail = ['constructed-cards?format=wild&collectible=1&per_page=100&page=4'];
+$first = HS_Card_Library_Sync::run();
+check(6 === $first['stats'], 'Four rank datasets and two Battlegrounds statistics are imported: ' . json_encode($first));
+check(3 === $first['pages'] && 1 === $first['failed'] && !$first['completed'], 'A failed page stops the rebuild: ' . json_encode($first));
+check(isset($scheduled[HS_Card_Library_Sync::CONTINUE_HOOK]), 'An unfinished rebuild continues soon');
+check([] === HS_Card_Library_Snapshot::cards(), 'Nothing is published before the rebuild is complete');
+check(false === $autoload[HS_Card_Library_Sync::BUILD_OPTION], 'Import state is not autoloaded');
+$fail = [];
+unset($scheduled[HS_Card_Library_Sync::CONTINUE_HOOK]);
+$second = HS_Card_Library_Sync::run();
+check($second['completed'] && 0 === $second['stats'], 'The rebuild resumes and completes; statistics are not refetched: ' . json_encode($second));
+$cards = HS_Card_Library_Snapshot::cards();
+check(count($cards) === count(card_library_constructed()), 'Every constructed card is stored: ' . count($cards));
+$manifest = HS_Card_Library_Snapshot::manifest(HS_Card_Library_Snapshot::CARDS_OPTION);
+check(count($manifest['chunks']) >= 6 && $manifest['count'] === count($cards) && $manifest['std'] > 0, 'Cards are stored in chunks: ' . count($manifest['chunks']));
+foreach ($manifest['chunks'] as $chunk) {
+    check($chunk[2] <= HS_Card_Library_Build::CHUNK && count($options[$chunk[0]]) === $chunk[2] && isset($options[$chunk[0] . '_t'], $options[$chunk[0] . '_s']), 'Chunk ' . $chunk[0] . ' holds what the manifest says');
+    foreach ($options[$chunk[0]] as $row) {
+        check($chunk[1] === ($row['std'] ? 'std:' : 'wild:') . $row['class'], 'Chunk partition matches its cards');
+    }
+}
+foreach ($options as $name => $value) {
+    if (str_starts_with($name, 'hs_card_library_')) {
+        check(false === $autoload[$name], $name . ' is not autoloaded');
+        check(strlen(serialize($value)) <= HS_Card_Library_Store::MAX_BYTES, $name . ' stays below the packet budget');
+    }
+}
+check(isset($options[HS_Card_Library_Snapshot::stats_part('wild:legend', HS_Card_Library_Snapshot::stats_info('wild', 'legend')['gen'], 3)]), 'Statistics slices are stored in parts');
+check(!isset($scheduled[HS_Card_Library_Sync::CONTINUE_HOOK]), 'A finished rebuild books no continuation');
+check(str_contains(HS_Card_Library_Snapshot::texts(122871)['text'], 'драконы'), 'Texts are stored in chunks');
+check(count(HS_Card_Library_Snapshot::bg_cards('minion')) > 20 && count(HS_Card_Library_Snapshot::bg_cards('trinket')) > 5, 'Battlegrounds kinds are stored');
+check(null !== HS_Card_Library_Snapshot::bg_stats('minion') && null !== HS_Card_Library_Snapshot::bg_stats('trinket'), 'Battlegrounds statistics are stored');
+check([] !== $purged && ['https://hs-manacost.ru/library/', 'https://hs-manacost.com/library/'] === end($purged), 'The library folder is purged on both hosts');
+check(isset($actions['hs_card_library_sync_result']), 'Import result is observable');
+check([] === $second['errors'] && $second['memory'] > 0, 'A clean import reports no errors and its peak memory');
+$third = HS_Card_Library_Sync::run();
+check(0 === $third['pages'] && 0 === $third['stats'], 'Nothing is fetched again within the refresh windows');
+/** Generation options that neither a manifest, a retired list nor a running rebuild references. */
+function orphans(): array {
+    global $options;
+    HS_Card_Library_Snapshot::forget();
+    $keep = HS_Card_Library_Build::live();
+    $build = $options[HS_Card_Library_Sync::BUILD_OPTION] ?? [];
+    foreach ($build['retired'] ?? [] as $entry) {
+        $keep = array_merge($keep, $entry['names']);
+    }
+    if (isset($build['job'])) {
+        $keep = array_merge($keep, HS_Card_Library_Build::written($build['job']));
+    }
+    return array_values(array_filter(array_keys($options), static fn($name) => 1 === preg_match('/^hs_card_library_(?:[cb][0-9a-f]{10}_[0-9]+(?:_[ts])?|(?:ci|cd|bi)[0-9a-f]{10}|stats_[a-z]+_[a-z]+_[0-9a-f]{10}_[0-9]+)$/', $name) && !in_array($name, $keep, true)));
+}
+/** Every published chunk holds exactly what the manifest says, of one partition, within the size. */
+function chunks_consistent(): void {
+    global $options;
+    HS_Card_Library_Snapshot::forget();
+    $manifest = HS_Card_Library_Snapshot::manifest(HS_Card_Library_Snapshot::CARDS_OPTION);
+    $total = 0;
+    foreach ($manifest['chunks'] as $chunk) {
+        check($chunk[2] <= HS_Card_Library_Build::CHUNK && count($options[$chunk[0]]) === $chunk[2] && count($options[$chunk[0] . '_t']) <= $chunk[2], 'Chunk ' . $chunk[0] . ' holds what the manifest says: ' . count($options[$chunk[0]]) . '/' . $chunk[2]);
+        foreach ($options[$chunk[0]] as $row) {
+            check($chunk[1] === ($row['std'] ? 'std:' : 'wild:') . $row['class'], 'Chunk partition matches its cards');
+        }
+        $total += $chunk[2];
+    }
+    check($total === count(card_library_constructed()) && $total === $manifest['count'], 'Every card is published once: ' . $total);
+}
+/** Let the retired options age past the delay. */
+function age_retired(): void {
+    global $options;
+    foreach ($options[HS_Card_Library_Sync::BUILD_OPTION]['retired'] ?? [] as $i => $entry) {
+        $options[HS_Card_Library_Sync::BUILD_OPTION]['retired'][$i]['at'] = 0;
+    }
+}
+/** Start a catalog rebuild on the next pass. */
+function rebuild_due(): void {
+    global $options;
+    $options[HS_Card_Library_Sync::BUILD_OPTION]['catalog_done'] = 0;
+    unset($GLOBALS['scheduled'][HS_Card_Library_Sync::CONTINUE_HOOK]);
+}
+check([] === orphans(), 'The first import leaves no orphan');
+
+// The lock: a running import blocks a second one, a crashed run's lock expires, and a run always releases it.
+check(!isset($options['hs_card_library_sync_lock']), 'A finished run releases its lock');
+$options['hs_card_library_sync_lock'] = time() . ':other';
+check('locked' === HS_Card_Library_Sync::run()['skipped'] && time() . ':other' === $options['hs_card_library_sync_lock'], 'A held lock skips the run and stays with its owner');
+$options['hs_card_library_sync_lock'] = (time() - 301) . ':crashed';
+check('' === HS_Card_Library_Sync::run()['skipped'] && !isset($options['hs_card_library_sync_lock']), 'An expired lock is taken over and released');
+check('' !== HS_Card_Library_Store::lock('hs_card_library_probe_lock', 300) && '' === HS_Card_Library_Store::lock('hs_card_library_probe_lock', 300), 'Only one taker gets the lock');
+unset($options['hs_card_library_probe_lock']);
+
+// A rebuild that was published but whose state was not saved is not published twice.
+$parsed_all = array_values(array_filter(array_map([HS_Card_Library_Parse::class, 'constructed'], card_library_constructed())));
+$twice = HS_Card_Library_Build::add_cards(HS_Card_Library_Build::start(), $parsed_all);
+$first_commit = HS_Card_Library_Build::commit_cards($twice, 1000, 300);
+HS_Card_Library_Snapshot::forget();
+$second_commit = HS_Card_Library_Build::commit_cards($twice, 1000, 300);
+check($first_commit[0] && [false, []] === $second_commit && [] === array_diff(HS_Card_Library_Build::written($twice), array_keys($options)), 'A second commit of the same rebuild changes and removes nothing');
+HS_Card_Library_Build::abandon($twice);
+check([] === array_diff(HS_Card_Library_Build::written($twice), array_keys($options)), 'Dropping a rebuild that is already published keeps its live options');
+$options[HS_Card_Library_Sync::BUILD_OPTION]['retired'][] = ['at' => 0, 'names' => $first_commit[1]];
+HS_Card_Library_Sync::run();
+check([] === orphans(), 'No orphan after the double commit: ' . json_encode(orphans()));
+
+// A shrunken catalog or Battlegrounds kind does not replace a complete one, and leaves nothing behind.
+$before = [count(HS_Card_Library_Snapshot::cards()), count(HS_Card_Library_Snapshot::bg_cards('minion')), $options[HS_Card_Library_Snapshot::CARDS_OPTION], $options[HS_Card_Library_Snapshot::BG_OPTION]];
+$cut = HS_Card_Library_Build::start();
+$cut = HS_Card_Library_Build::add_cards($cut, array_values(array_filter(array_map([HS_Card_Library_Parse::class, 'constructed'], array_slice(card_library_constructed(), 0, 900)))));
+$cut = HS_Card_Library_Build::add_bg($cut, 'minion', array_values(array_slice(HS_Card_Library_Snapshot::bg_cards('minion'), 0, 3)));
+check(empty($cut['failed']) && [] !== HS_Card_Library_Build::written($cut), 'A rebuild writes chunks as it goes');
+check([false, []] === HS_Card_Library_Build::commit_cards($cut, 1000, 300) && [false, []] === HS_Card_Library_Build::commit_bg($cut), 'A partial rebuild changes nothing');
+HS_Card_Library_Snapshot::forget();
+check($before === [count(HS_Card_Library_Snapshot::cards()), count(HS_Card_Library_Snapshot::bg_cards('minion')), $options[HS_Card_Library_Snapshot::CARDS_OPTION], $options[HS_Card_Library_Snapshot::BG_OPTION]], 'A partial catalog never replaces the stored one');
+check([] === array_intersect(HS_Card_Library_Build::written($cut), array_keys($options)), 'A rejected rebuild removes its chunks');
+// A refused chunk write is reported and keeps the published library.
+rebuild_due();
+$write_fail = ['hs_card_library_c'];
+$refused = HS_Card_Library_Sync::run();
+$write_fail = [];
+HS_Card_Library_Snapshot::forget();
+check(1 === $refused['failed'] && [] !== $refused['errors'] && str_contains(implode(' ', $refused['errors']), 'not saved: hs_card_library_c'), 'A refused write is reported: ' . json_encode($refused['errors']));
+check(!isset($options[HS_Card_Library_Sync::BUILD_OPTION]['job']) && $before[2] === $options[HS_Card_Library_Snapshot::CARDS_OPTION], 'A refused write drops the rebuild and keeps the library');
+check([] === orphans(), 'A dropped rebuild leaves no orphan: ' . json_encode(orphans()));
+// A refused manifest keeps the published catalog and removes the unpublished chunks.
+rebuild_due();
+$write_fail = [HS_Card_Library_Snapshot::CARDS_OPTION];
+$manifest_refused = HS_Card_Library_Sync::run();
+$write_fail = [];
+HS_Card_Library_Snapshot::forget();
+check(str_contains(implode(' ', $manifest_refused['errors']), 'not saved: ' . HS_Card_Library_Snapshot::CARDS_OPTION) && $before[2] === $options[HS_Card_Library_Snapshot::CARDS_OPTION], 'A refused manifest is reported and keeps the catalog');
+age_retired();
+HS_Card_Library_Sync::run();
+check([] === orphans(), 'A refused manifest leaves no orphan: ' . json_encode(orphans()));
+chunks_consistent();
+
+// A second full rebuild retires the previous generation; it is removed only after the delay.
+$old = HS_Card_Library_Snapshot::manifest(HS_Card_Library_Snapshot::CARDS_OPTION);
+rebuild_due();
+$purges = count($purged);
+$again = HS_Card_Library_Sync::run();
+HS_Card_Library_Snapshot::forget();
+$new = HS_Card_Library_Snapshot::manifest(HS_Card_Library_Snapshot::CARDS_OPTION);
+check($again['completed'] && $new['index'] !== $old['index'], 'A second rebuild publishes a new generation');
+check(isset($options[$old['chunks'][0][0]], $options[$old['index']]) && in_array($old['chunks'][0][0], array_merge(...array_column($options[HS_Card_Library_Sync::BUILD_OPTION]['retired'], 'names')), true), 'The previous generation stays readable after the swap');
+HS_Card_Library_Sync::run();
+check(isset($options[$old['chunks'][0][0]]), 'Retired chunks survive a pass within the delay');
+age_retired();
+$purges = count($purged);
+HS_Card_Library_Sync::run();
+check(!isset($options[$old['chunks'][0][0]]) && !isset($options[$old['index']]) && !isset($options[$old['ids']]) && [] === ($options[HS_Card_Library_Sync::BUILD_OPTION]['retired'] ?? []), 'Retired chunks are removed after the delay');
+check(count($purged) > $purges, 'Pages are purged again once the old chunks are gone');
+check([] === orphans(), 'A second rebuild leaves no orphan: ' . json_encode(orphans()));
+chunks_consistent();
+
+// A step that dies after writing chunks but before saving its state: the retry overwrites, never merges.
+rebuild_due();
+$fail = ['constructed-cards?format=wild&collectible=1&per_page=100&page=3'];
+HS_Card_Library_Sync::run();
+$saved_state = $options[HS_Card_Library_Sync::BUILD_OPTION];
+$fail = ['constructed-cards?format=wild&collectible=1&per_page=100&page=7'];
+HS_Card_Library_Sync::run();
+check(count($options[HS_Card_Library_Sync::BUILD_OPTION]['job']['cards']['chunks']) > count($saved_state['job']['cards']['chunks']), 'The lost step opened chunks of its own');
+$options[HS_Card_Library_Sync::BUILD_OPTION] = $saved_state;
+$fail = [];
+unset($scheduled[HS_Card_Library_Sync::CONTINUE_HOOK]);
+$retry = HS_Card_Library_Sync::run();
+check($retry['completed'] && [] === $retry['errors'], 'The rebuild completes after a lost step');
+chunks_consistent();
+age_retired();
+HS_Card_Library_Sync::run();
+check([] === orphans(), 'A lost step leaves no orphan: ' . json_encode(orphans()));
+
+// A step replayed after its state was lost, when the source changed meanwhile: the rebuild publishes
+// only the rows its state lists, even in chunks the replay never opens again.
+$parsed = array_values(array_filter(array_map([HS_Card_Library_Parse::class, 'constructed'], card_library_constructed())));
+$replay = HS_Card_Library_Build::add_cards(HS_Card_Library_Build::start(), array_slice($parsed, 0, 120));
+$saved_job = $replay;
+$gone = $replay['cards']['chunks'][0][1];
+HS_Card_Library_Build::add_cards($replay, array_slice($parsed, 120));
+$replay = HS_Card_Library_Build::add_cards($saved_job, array_values(array_filter(array_slice($parsed, 120), static fn($item) => $gone !== ($item['card']['std'] ? 'std:' : 'wild:') . $item['card']['class'])));
+check(count($options[$replay['cards']['chunks'][0][0]]) > $replay['cards']['chunks'][0][2], 'The lost step left extra rows in a chunk the replay never opens');
+$published = HS_Card_Library_Build::commit_cards($replay, 0, 0);
+HS_Card_Library_Snapshot::forget();
+$manifest = HS_Card_Library_Snapshot::manifest(HS_Card_Library_Snapshot::CARDS_OPTION);
+check($published[0] && $manifest['index'] === 'hs_card_library_ci' . $replay['id'], 'The replayed rebuild is published');
+foreach ($manifest['chunks'] as $at => $chunk) {
+    check(count($options[$chunk[0]]) === $chunk[2] && count($options[$chunk[0] . '_t']) <= $chunk[2] && count($options[$chunk[0] . '_s']) <= $chunk[2], 'A published chunk holds only its listed rows: ' . $chunk[0] . ' ' . count($options[$chunk[0]]) . '/' . $chunk[2]);
+    foreach ($options[$chunk[0]] as $dbf => $row) {
+        check($chunk[1] === ($row['std'] ? 'std:' : 'wild:') . $row['class'] && $at === $replay['cards']['index'][$dbf], 'A published chunk keeps one partition');
+    }
+}
+check(count(HS_Card_Library_Snapshot::cards()) === $manifest['count'], 'Lists show each listed card once');
+$options[HS_Card_Library_Sync::BUILD_OPTION]['retired'][] = ['at' => 0, 'names' => $published[1]];
+
+// A rebuild whose whole state was lost leaves chunks no state names; the next completed rebuild sweeps them.
+rebuild_due();
+$fail = ['constructed-cards?format=wild&collectible=1&per_page=100&page=5'];
+HS_Card_Library_Sync::run();
+$lost = HS_Card_Library_Build::written($options[HS_Card_Library_Sync::BUILD_OPTION]['job']);
+unset($options[HS_Card_Library_Sync::BUILD_OPTION]['job']);
+check([] !== $lost && $lost === array_values(array_intersect($lost, orphans())), 'A lost rebuild state leaves orphans behind');
+$fail = [];
+rebuild_due();
+check(HS_Card_Library_Sync::run()['completed'], 'The next rebuild completes');
+check([] === array_intersect($lost, array_keys($options)), 'The completed rebuild sweeps the lost chunks');
+age_retired();
+HS_Card_Library_Sync::run();
+check([] === orphans(), 'No orphan after the sweep: ' . json_encode(orphans()));
+chunks_consistent();
+
+// Statistics: a new generation is written beside the old one and the manifest pointer swaps.
+$stats_old = HS_Card_Library_Snapshot::stats_info('standard', 'legend');
+$options[HS_Card_Library_Snapshot::STATS_OPTION]['standard:legend']['fetched'] = 0;
+$options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'] = 0;
+$write_fail = ['/^hs_card_library_stats_standard_legend_[0-9a-f]{10}_2$/'];
+$stats_refused = HS_Card_Library_Sync::run();
+$write_fail = [];
+HS_Card_Library_Snapshot::forget();
+check($stats_old['gen'] === HS_Card_Library_Snapshot::stats_info('standard', 'legend')['gen'] && 0 === $stats_refused['stats'] && str_contains(implode(' ', $stats_refused['errors']), 'not saved: hs_card_library_stats_standard_legend_'), 'A refused part keeps the published slice: ' . json_encode($stats_refused));
+check([] === orphans(), 'A refused part leaves no part behind: ' . json_encode(orphans()));
+$options[HS_Card_Library_Snapshot::STATS_OPTION]['standard:legend']['fetched'] = 0;
+$options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'] = 0;
+$stats_manifest = $options[HS_Card_Library_Snapshot::STATS_OPTION];
+$write_fail = ['/^hs_card_library_stats$/'];
+$manifest_refused = HS_Card_Library_Sync::run();
+$write_fail = [];
+check($stats_manifest === $options[HS_Card_Library_Snapshot::STATS_OPTION] && 0 === $manifest_refused['stats'] && [] === orphans(), 'A refused statistics manifest keeps the slice and leaves no part behind: ' . json_encode(orphans()));
+$options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'] = 0;
+$stats_new = HS_Card_Library_Sync::run();
+HS_Card_Library_Snapshot::forget();
+$stats_now = HS_Card_Library_Snapshot::stats_info('standard', 'legend');
+check(1 === $stats_new['stats'] && $stats_old['gen'] !== $stats_now['gen'] && isset($options[HS_Card_Library_Snapshot::stats_part('standard:legend', $stats_old['gen'], 0)]), 'A new slice generation is published and the old one kept for now');
+age_retired();
+HS_Card_Library_Sync::run();
+check(!isset($options[HS_Card_Library_Snapshot::stats_part('standard:legend', $stats_old['gen'], 0)]) && [] === orphans(), 'The old slice generation is removed after the delay');
+$before = [count(HS_Card_Library_Snapshot::cards()), count(HS_Card_Library_Snapshot::bg_cards('minion')), $options[HS_Card_Library_Snapshot::CARDS_OPTION], $options[HS_Card_Library_Snapshot::BG_OPTION]];
+check(false === HS_Card_Library_Store::put('hs_card_library_probe', [str_repeat('x', HS_Card_Library_Store::MAX_BYTES)]) && str_contains(implode(' ', HS_Card_Library_Store::take_errors()), 'too large: hs_card_library_probe') && !isset($options['hs_card_library_probe']), 'An oversized option is refused before the database');
+$options[HS_Card_Library_Sync::BUILD_OPTION]['catalog_done'] = time();
+// Statistics older than the stored ones are ignored.
+$stats = array_filter($options, static fn($key) => str_starts_with($key, HS_Card_Library_Snapshot::STATS_OPTION) || HS_Card_Library_Snapshot::BG_STATS_OPTION === $key, ARRAY_FILTER_USE_KEY);
+$options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'] = 0;
+$fail = ['hsreplay_cards', '/v1/bg/minions', '/api/bg/trinkets'];
+$too_large = 'hsreplay_cards_wild_diamond_7d';
+$failed = HS_Card_Library_Sync::run();
+$fail = [];
+HS_Card_Library_Snapshot::forget();
+check(6 === $failed['failed'] && $stats === array_filter($options, static fn($key) => str_starts_with($key, HS_Card_Library_Snapshot::STATS_OPTION) || HS_Card_Library_Snapshot::BG_STATS_OPTION === $key, ARRAY_FILTER_USE_KEY), 'Provider errors keep the stored statistics');
+check(str_contains(implode(' ', $failed['errors']), 'statistics standard:legend: koloda_unavailable') && str_contains(implode(' ', $failed['errors']), 'statistics wild:diamond: koloda_too_large'), 'Statistics failures name the dataset and reason, including an exceeded size limit');
+
+// ---------- Routing ----------
+$std = HS_Card_Library_Snapshot::card(122871);
+check('/library/ebyssian-122871/' === HS_Card_Library_Page::card_path($std), 'Card path');
+check('301 /library/' === redirect('/library/standard/'), '/library/standard/ redirects to /library/');
+check('301 /library/' === redirect('/library'), 'Trailing slash');
+check('301 /library/?class=mage' === redirect('/library/standard/?class=mage'), 'Query survives redirects');
+check('301 /library/ebyssian-122871/' === redirect('/library/CATA_553/'), 'Game id redirects to the card');
+check('301 /library/ebyssian-122871/' === redirect('/library/wild/ebyssian-122871/'), 'Wild alias redirects to the single card page');
+check('301 /library/ebyssian-122871/' === redirect('/library/standard/122871/'), 'Bare dbf redirects');
+check('301 /library/ebyssian-122871/' === redirect('/library/old-name-122871/'), 'Renamed slug redirects');
+check(null === request('/library/nothing-1/'), 'Unknown card is not claimed (404)');
+check(null === request('/library/battlegrounds/heroes/'), 'Unknown kind is not claimed');
+check(null === request('/library/a/b/c/d/'), 'Deep paths are not claimed');
+check(null === request('/libraryx/'), 'Other paths are untouched');
+$minion = array_values(array_filter(HS_Card_Library_Snapshot::bg_cards('minion'), static fn($c) => $c['pool']))[0];
+$bgpath = HS_Card_Library_Page::bg_card_path($minion);
+check(1 === preg_match('#^/library/battlegrounds/minions/[a-z0-9-]+-\d+/$#', $bgpath), 'Battlegrounds card path');
+check('301 ' . $bgpath === redirect('/library/battlegrounds/minions/x-' . $minion['dbf'] . '/'), 'Battlegrounds card slug redirects');
+check(null === request('/library/battlegrounds/spells/x-' . $minion['dbf'] . '/'), 'A minion is not a spell');
+
+// ---------- Pages ----------
+$forbidden = '/hearth\s*pulse|hsreplay|kolodahearthstone\.ru|источник|по данным|подписк|войти|firestone|hsguru/iu';
+$pages = [
+    '/library/' => 'Все карты Hearthstone Стандарта со статистикой | Манакост',
+    '/library/wild/' => 'Карты Вольного формата Hearthstone со статистикой | Манакост',
+    '/library/battlegrounds/' => 'Библиотека карт Полей сражений Hearthstone | Манакост',
+    '/library/battlegrounds/minions/' => null,
+    '/library/battlegrounds/trinkets/' => null,
+    '/library/battlegrounds/darkmoon-prizes/' => null,
+    '/library/ebyssian-122871/' => null,
+    $bgpath => null,
+];
+foreach ($pages as $path => $title) {
+    $html = (string) request($path);
+    check(200 === $status, $path . ' answers 200');
+    check(1 === substr_count($html, '<h1'), $path . ' has one h1');
+    check(0 === preg_match($forbidden, strip_tags($html)), $path . ' mentions no source: ' . (preg_match($forbidden, strip_tags($html), $m) ? $m[0] : ''));
+    check(str_contains($html, 'id="hs-card-library"') && str_contains($html, 'hscl-modes'), $path . ' has the library frame and mode switch');
+    check(!str_contains($html, '<script'), $path . ' has no inline script');
+    // Owner rule: no explanatory or SEO prose in the body, no repeated counts on an unfiltered page.
+    check(!str_contains($html, 'hscl-intro') && !str_contains($html, 'hscl-note') && !str_contains($html, 'Найдено'), $path . ' carries no intro, hints or repeated counts');
+    $meta = HS_Card_Library_Meta::meta(HS_Card_Library_Page::route());
+    $length = mb_strlen($meta['title']);
+    check($length >= 30 && $length <= 65, $path . ' title length ' . $length . ': ' . $meta['title']);
+    $length = mb_strlen($meta['description']);
+    check($length >= 70 && $length <= 170, $path . ' description length ' . $length . ': ' . $meta['description']);
+    check(null === $title || $title === $meta['title'], $path . ' title: ' . $meta['title']);
+    check('https://hs-manacost.ru' . $path === HS_Card_Library_Seo::canonical(''), $path . ' canonical');
+    check(HS_Card_Library_Meta::indexable() && !isset(robots()['noindex']), $path . ' is indexable');
+    preg_match_all('/<img [^>]+>/', $html, $images);
+    foreach ($images[0] as $image) {
+        check(str_contains($image, 'width="') && str_contains($image, 'height="') && str_contains($image, 'alt="'), $path . ' image has size and alt: ' . $image);
+    }
+}
+$html = (string) request('/library/');
+check(str_contains($html, 'aria-current="page">Стандарт<'), 'Standard mode is current');
+check(48 === substr_count($html, 'class="hscl-card"'), 'One page holds 48 cards');
+check(str_contains($html, 'rel="next"'), 'Pages link onwards');
+check(1 === preg_match('/<li class="hscl-card"><a class="hscl-card__link" href="([^"]+)"/', $html, $first) && str_contains($html, 'В колодах <b>'), 'Grid shows deck share');
+$popular = HS_Card_Library_Filters::constructed(HS_Card_Library_Snapshot::cards('standard'), 'standard', HS_Card_Library_Filters::selection(['view' => 'list'], []), HS_Card_Library_Snapshot::stats('standard')['rows'])[0];
+check(home_url(HS_Card_Library_Page::card_path($popular)) === $first[1], 'Most popular card comes first');
+$html = (string) request('/library/wild/');
+check(str_contains($html, 'aria-current="page">Вольный<') && str_contains($html, 'Карты Вольного формата'), 'Wild mode');
+$filtered = (string) request('/library/?class=mage&cost=7&sort=name');
+check(!HS_Card_Library_Meta::indexable() && isset(robots()['noindex']) && robots()['follow'], 'Filtered lists are noindex, follow');
+check('https://hs-manacost.ru/library/' === HS_Card_Library_Seo::canonical(''), 'Filtered lists point to the clean list');
+check(str_contains($filtered, 'сбросить фильтры') && !str_contains($filtered, 'hscl-intro'), 'Filtered list offers a reset and no intro');
+check(str_contains($filtered, '<option value="mage" selected>'), 'Selected class stays selected');
+$nothing = (string) request('/library/?q=zzzzzzzzz');
+check(str_contains($nothing, 'Таких карт нет') && !str_contains($nothing, 'class="hscl-grid"'), 'Empty results show a reset, not an empty grid');
+$table = (string) request('/library/?view=table');
+check(str_contains($table, '<table class="hscl-table">') && str_contains($table, '<th scope="col">Винрейт колод</th>') && str_contains($table, '<caption>'), 'Table view');
+$search = (string) request('/library/?q=' . rawurlencode('абисс'));
+check(1 === substr_count($search, 'class="hscl-card"') && str_contains($search, 'Абиссиан'), 'Search by Russian name, case-insensitive');
+check(str_contains((string) request('/library/?q=Ebyssian'), 'Абиссиан'), 'Search by English name');
+check(str_contains((string) request('/library/?q=' . rawurlencode('ДРАКОНЫ ПОЛУЧАЮТ')), 'Абиссиан'), 'Search in card text');
+$chunks = [];
+foreach (HS_Card_Library_Snapshot::manifest(HS_Card_Library_Snapshot::CARDS_OPTION)['chunks'] as $chunk) {
+    $chunks[$chunk[0]] = $chunk[1];
+}
+$read_chunks = static fn(): array => array_values(array_unique(array_filter(array_map(static fn($name) => preg_replace('/_[ts]$/', '', $name), $GLOBALS['reads']), static fn($name) => isset($chunks[$name]))));
+$reads = [];
+request('/library/?class=mage');
+check([] === array_filter($reads, static fn($name) => 1 === preg_match('/_[ts]$/', $name)), 'Lists read neither texts nor the search index');
+check([] === array_filter($read_chunks(), static fn($name) => !str_starts_with($chunks[$name], 'std:')), 'The Standard list reads only Standard chunks');
+$reads = [];
+check(null === request('/library/nothing-1/'), 'Unknown dbf is a 404');
+check([] === $read_chunks(), 'An unknown card reads the index and no chunk');
+$reads = [];
+check(null === request('/library/junk-slug/'), 'Junk slug is a 404');
+check([] === array_filter($reads, static fn($name) => str_starts_with($name, 'hs_card_library_') && HS_Card_Library_Page::DISABLE_OPTION !== $name), 'A junk slug reads no card data: ' . json_encode($reads));
+$reads = [];
+$card = (string) request('/library/ebyssian-122871/');
+check([] === array_filter($read_chunks(), static fn($name) => 'std:HUNTER' !== $chunks[$name]), 'A card page reads only its class chunks: ' . json_encode(array_map(static fn($name) => $chunks[$name], $read_chunks())));
+check(str_contains($card, '<b>Боевой клич:</b>') && str_contains($card, 'Статистика в колодах') && str_contains($card, '<th scope="col">Стандарт</th>'), 'Card page text and statistics');
+check(str_contains($card, 'Похожие карты Охотника') && str_contains($card, '/hearthstone-top-decks/oxotnik/'), 'Card page links to similar cards and class decks');
+check(str_contains($card, 'fetchpriority="high"'), 'Card art is the LCP image');
+request('/library/ebyssian-122871/?rank=diamond');
+check(!HS_Card_Library_Meta::indexable(), 'Other rank groups are noindex');
+// A vanilla card without statistics: a real page, kept out of the index and the sitemap.
+$vanilla = null;
+foreach (HS_Card_Library_Snapshot::cards() as $candidate) {
+    if (empty($candidate['txt']) && !isset(HS_Card_Library_Snapshot::stats('wild')['rows'][$candidate['dbf']]) && !isset(HS_Card_Library_Snapshot::stats('standard')['rows'][$candidate['dbf']])) {
+        $vanilla = $candidate;
+        break;
+    }
+}
+check(null !== $vanilla, 'Fixture has a vanilla card without statistics');
+$html = (string) request(HS_Card_Library_Page::card_path($vanilla));
+check(!str_contains($html, 'Статистика в колодах') && !HS_Card_Library_Meta::indexable(), 'No empty statistics section; thin page is noindex');
+$bg = (string) request('/library/battlegrounds/');
+check(str_contains($bg, 'Существа, которые сильнее всего улучшают место') || str_contains($bg, 'hscl-overview'), 'Battlegrounds overview');
+$minions = (string) request('/library/battlegrounds/minions/');
+check(str_contains($minions, 'Таверна 1') && str_contains($minions, 'Уровень таверны'), 'Minions grouped by tavern tier');
+$archive = (string) request('/library/battlegrounds/minions/?pool=archive');
+check(str_contains($archive, 'aria-current="true">Архив<') && !HS_Card_Library_Meta::indexable(), 'Archive is a noindex filter');
+$impact = (string) request('/library/battlegrounds/minions/?sort=impact');
+check(str_contains($impact, 'Влияние <b>'), 'Impact order shows impact');
+$trinkets = (string) request('/library/battlegrounds/trinkets/');
+check(str_contains($trinkets, 'Выбирают <b>') && str_contains($trinkets, 'name="group"'), 'Trinkets show pick rate and the group filter');
+check(!str_contains($trinkets, '<option value="place"'), 'A statistic empty for every card is not offered as an order');
+$trinket = array_values(array_filter(HS_Card_Library_Snapshot::bg_cards('trinket'), static fn($c) => isset(HS_Card_Library_Snapshot::bg_stats('trinket')['rows'][$c['dbf']])))[0];
+$html = (string) request(HS_Card_Library_Page::bg_card_path($trinket));
+check(str_contains($html, 'Частота выбора') && !str_contains($html, '<td>—</td>'), 'Trinket page shows only the statistics that exist');
+$bgcard = (string) request($bgpath);
+check(str_contains($bgcard, 'Среднее место, когда существо взяли') && str_contains($bgcard, 'Уровень таверны'), 'Minion page statistics and facts');
+// Disabled switch.
+$options[HS_Card_Library_Page::DISABLE_OPTION] = 1;
+check(null === request('/library/'), 'Disabled library is not claimed');
+check('disabled' === HS_Card_Library_Sync::run()['skipped'] && !isset($scheduled[HS_Card_Library_Sync::HOOK]), 'Disabled import unschedules itself');
+unset($options[HS_Card_Library_Page::DISABLE_OPTION]);
+$tree = require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-site-header/tree.php';
+check(2 === substr_count(json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), '"label":"Библиотека карт"'), 'Menu links under decks and Battlegrounds');
+
+// ---------- Empty snapshot ----------
+$saved = $options;
+foreach (array_keys($options) as $key) {
+    if (str_starts_with($key, 'hs_card_library_')) {
+        unset($options[$key]);
+    }
+}
+$empty = (string) request('/library/');
+check(str_contains($empty, 'обновляется') && !HS_Card_Library_Meta::indexable(), 'Before the first import the page is a short note and noindex');
+check(!str_contains($empty, 'hscl-filters') && !str_contains($empty, 'hscl-grid'), 'No empty filters or grid');
+check('' === HS_Card_Library_Sitemap::robots_txt('', true), 'No sitemap without cards');
+$options = $saved;
+HS_Card_Library_Snapshot::forget();
+
+// ---------- Sitemap ----------
+$_SERVER['REQUEST_URI'] = '/';
+$xml = HS_Card_Library_Sitemap::sitemap_xml();
+check(str_contains($xml, '<loc>https://hs-manacost.ru/library/ebyssian-122871/</loc>') && str_contains($xml, '<loc>https://hs-manacost.ru/library/battlegrounds/minions/</loc>'), 'Sitemap lists landings and cards');
+check(!str_contains($xml, HS_Card_Library_Page::card_path($vanilla) . '<'), 'Sitemap leaves out thin pages');
+check(0 === preg_match('#<loc>[^<]*\?#', $xml), 'Sitemap has no filter addresses');
+check(substr_count($xml, '<loc>') === count(HS_Card_Library_Sitemap::sitemap_urls()) && substr_count($xml, '<loc>') > 1000, 'Sitemap lists every indexable page');
+check(str_contains(HS_Card_Library_Sitemap::robots_txt("User-agent: *\n", true), 'Sitemap: https://hs-manacost.ru/sitemap-library.xml'), 'robots.txt advertises the sitemap');
+$mirror = true;
+check(!str_contains(HS_Card_Library_Sitemap::robots_txt('', true), 'sitemap-library'), 'The mirror advertises no sitemap');
+$mirror = false;
+
+echo "PASS\n";

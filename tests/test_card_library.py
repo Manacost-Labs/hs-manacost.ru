@@ -1,0 +1,87 @@
+"""Card library: provider validation, chunked import, routing, markup, SEO and scoped assets."""
+import re
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PLUGIN = ROOT / "wordpress/mu-plugins/hs-card-library"
+
+
+class CardLibraryTest(unittest.TestCase):
+    def test_behaviour(self):
+        result = subprocess.run(
+            ["php", "tests/fixtures/card-library.php"], cwd=ROOT,
+            capture_output=True, text=True, timeout=120,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.strip(), "PASS")
+        self.assertNotIn("Warning", result.stderr)
+        self.assertNotIn("Deprecated", result.stderr)
+
+    def test_css_is_scoped(self):
+        css = (PLUGIN / "library.css").read_text(encoding="utf-8")
+        css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+        # Animations are named in the library's namespace; their from/to blocks are not selectors.
+        for name in re.findall(r"@keyframes\s+([\w-]+)", css):
+            self.assertTrue(name.startswith("hscl-"), name)
+        css = re.sub(r"@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", css)
+        self.assertNotIn("@font-face", css)
+        # The owner rejects gradients, pills and glossy fills.
+        self.assertNotIn("gradient(", css)
+        self.assertIsNone(re.search(r"border-radius:\s*(?:[5-9]|\d{2,})", css), "Corners stay at 4px or less")
+        self.assertNotIn("box-shadow", css)
+        self.assertIn("motion: reduce", css)
+        for block in re.findall(r"([^{}]+)\{", css):
+            selector = block.strip()
+            if selector.startswith(("@media", "@container", "@supports")):
+                continue
+            for part in re.split(r",(?![^()]*\))", selector):
+                part = part.strip()
+                self.assertTrue(
+                    part.startswith(("#hs-card-library", 'html[data-hs-theme="dark"] #hs-card-library', ".hscl-js #hs-card-library"))
+                    or part in (".hscl-root", ".hscl-sr"),
+                    f"Unscoped rule: {part[:80]}",
+                )
+
+    def test_script(self):
+        script = PLUGIN / "library.js"
+        result = subprocess.run(["node", "--check", str(script)], capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        source = script.read_text(encoding="utf-8")
+        for forbidden in ("innerHTML", "insertAdjacentHTML", "eval(", "XMLHttpRequest", "localStorage", "scrollRestoration"):
+            self.assertNotIn(forbidden, source)
+        self.assertIn("data-default", source)
+        # Filters swap the list without a reload: only same-origin library pages are fetched, parsed inertly.
+        self.assertEqual(len(re.findall(r"(?<![\w.])fetch\(", source)), 1)
+        self.assertIn("url.origin === location.origin && /^\\/library\\//.test(url.pathname)", source)
+        self.assertIn("credentials: 'same-origin'", source)
+        self.assertIn("new DOMParser()", source)
+        self.assertIn("prefers-reduced-motion", source)
+
+    def test_page_never_calls_the_provider(self):
+        for path in sorted(PLUGIN.glob("*.php")):
+            source = path.read_text(encoding="utf-8")
+            self.assertNotIn("wp_remote_", source, path.name)
+            if path.name != "sync.php":
+                self.assertNotIn("Manacost_Koloda_API", source, path.name)
+        self.assertIn("Manacost_Koloda_API::get", (PLUGIN / "sync.php").read_text(encoding="utf-8"))
+
+    def test_no_source_names(self):
+        pattern = re.compile(r"hearth\s*pulse|hsreplay\.net|firestone|hsguru", re.I)
+        for path in sorted(PLUGIN.iterdir()):
+            text = path.read_text(encoding="utf-8")
+            # Dataset keys of the shared client are names of our own provider endpoints, not visible text.
+            text = re.sub(r"hsreplay_cards_[a-z_]+", "", text)
+            self.assertIsNone(pattern.search(text), path.name)
+
+    def test_loader(self):
+        loader = (ROOT / "wordpress/mu-plugins/hs-card-library.php").read_text(encoding="utf-8")
+        for name in ("data", "store", "snapshot", "parse", "parse-bg", "filters", "build", "sync", "render", "render-list", "render-card", "render-bg", "page", "seo-meta", "seo", "sitemap"):
+            self.assertIn(f"hs-card-library/{name}.php", loader)
+        self.assertIn("HS_Card_Library_Page::register()", loader)
+        self.assertIn("HS_Card_Library_Sync::register()", loader)
+
+
+if __name__ == "__main__":
+    unittest.main()

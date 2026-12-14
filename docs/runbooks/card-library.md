@@ -1,0 +1,234 @@
+# Card library (`/library/`)
+
+Virtual pages of the MU-plugin `hs-card-library`, built like `/battleground/heroes/`: one card library
+with three modes switched by a tab row under the category header — «Стандарт», «Вольный», «Поля
+сражений». Data comes from the Koloda Data API through `Manacost_Koloda_API`; page views never call
+the provider. The pages name no data source and carry no explanatory prose: the header (H1 and a
+line of facts), controls, column headers, data and real empty states only. SEO text lives in the
+title, description and schema.
+
+## Addresses
+
+| Address | Page |
+| --- | --- |
+| `/library/` | Standard cards: grid or table, 48 per page |
+| `/library/wild/` | Wild cards |
+| `/library/<en-name>-<dbf>/` | Card page, one per constructed card (e.g. `/library/ebyssian-122871/`) |
+| `/library/battlegrounds/` | Battlegrounds overview |
+| `/library/battlegrounds/<kind>/` | `minions`, `spells`, `trinkets`, `anomalies`, `quests`, `rewards`, `darkmoon-prizes` |
+| `/library/battlegrounds/<kind>/<en-name>-<dbf>/` | Battlegrounds card page |
+| `/sitemap-library.xml` | Own sitemap |
+
+301 redirects (query string kept): `/library/standard/` → `/library/`; `/library/{standard,wild}/<slug>/`,
+`/library/<CARD_ID>/` (e.g. `CATA_553`), a bare or renamed `…-<dbf>/` → the card page; a Battlegrounds
+card under a stale slug → its page; missing trailing slash → with slash. Unknown cards and kinds are
+not claimed, so WordPress answers 404.
+
+A constructed card has one page whatever its format: the address survives rotation from Standard to
+Wild and the Standard and Wild lists link to the same page. Card slugs always end in `-<digits>`, so
+they never collide with the reserved segments `wild`, `standard` and `battlegrounds`.
+
+On production `url_to_postid()` resolves `/library/standard/`, `/library/wild/` and
+`/library/battlegrounds/` to old attachments. The `request` filter claims `/library*` before the main
+query, `posts_pre_query` returns no posts and `pre_handle_404` runs at priority 20, after Newspaper's
+handler, which would force a 404 on an attachment hit. The integration setup recreates the trap
+(a `library` page with attachments `standard`, `wild`, `battlegrounds`).
+
+## Page contents
+
+- Constructed lists: search over Russian and English names and the card text, class, type, rarity,
+  set and sort selects (popularity, winrate, games, mana, name), statistics rank (legend, diamond),
+  a mana link row, grid/table switch, pagination with `rel=prev/next`. Fields at their default stay
+  out of the address. Without JavaScript the «Показать» button submits the GET form.
+- Card page: art, text with bold/italic marks, facts, flavor, deck statistics (Standard and Wild
+  columns, legend or diamond), similar cards of the same class and type, links to class decks,
+  class cards, set cards, the set tag and the library. Win rates show only from 100 plays; rows
+  empty in every column are left out.
+- Battlegrounds: kind tabs, tier-grouped grids («Таверна N»), tribe and trinket-group selects, tier
+  and pool/archive link rows. Minions show average place and impact (place with minus place without,
+  negative is better), trinkets show pick rate. A sort is offered only when its statistic has values.
+- Empty states: before the first import a short «обновляется» line and no filters or grid; a filter
+  that finds nothing shows «Таких карт нет» with a reset link. The «Найдено N» line appears only on a
+  filtered list (the header already counts the whole list).
+
+Speed: the first four images are eager with `fetchpriority="high"` and `data-no-lazy`; the rest use
+native `loading="lazy"` (`rocket_use_native_lazyload_images`). Art comes straight from the public art
+hosts (`api.kolodahearthstone.com/uploads/`, `art.hearthstonejson.com/v1/`), never through the
+rate-limited image proxy. Constructed art is the provider's 404×558 PNG (about 90 KB; the public
+256 px render is heavier, about 160 KB, and the provider has no smaller or WebP variant); its `?v=` is
+a hash of the visible card fields, so the address changes only when a patch changes the card. CSS and
+JS load only on library pages (`library.css`, deferred `library.js`, excluded from RUCSS/delay JS by
+path).
+
+Without reloads (`library.js`): filters, search, the mana/tier/pool rows, grid/table, pages, the
+Standard/Wild/Battlegrounds tabs, the Battlegrounds kind tabs and the card page's rank switch fetch the
+same server-rendered address and swap only what changed. Containers on the way to the list and to the
+focused field are walked, and their children are matched by tag and class (form fields also by their
+control's name). A part that appears or disappears
+(page links, the reset link) is inserted or removed alone; the form stays in place. The page markup is wrapped in `#hscl-root`
+(`display: contents`) with an end marker, so the script parses only that slice; the list is in
+`#hscl-results`. The address (`pushState`), title and Back/Forward follow; the browser keeps
+`scrollRestoration = auto`, so Back from a card page lands where the list was.
+- A select chosen with the mouse applies at once; arrow keys in a select apply after 700 ms of quiet or
+  when the focus leaves, never once per key (WCAG 3.2.2). Search applies 250 ms after typing stops,
+  Enter at once. The «Показать» button is hidden with the script.
+- A new choice aborts the request in flight; a slower older answer is dropped. Back or Forward to the list
+  on screen also drops the pending request. An answer that has arrived stays cached. The same address again
+  (a double click, Enter during a pending search) keeps the one request. Changing a filter and changing
+  it back while the answer is pending cancels the request and swaps nothing. Each request owns its
+  abort signal, and an aborted or failed request leaves the memory cache at once. An answer redirected
+  outside `/library/` is not swapped: the browser navigates to it normally. Answers are kept in memory
+  (24 addresses, 10 minutes), the page itself included; hovering or focusing a tab prefetches it.
+- Search keeps one history entry per search: the first swap pushes, later swaps while typing replace
+  it. IME input applies on `compositionend`.
+- The swapped parts fade in over 180 ms, the tab's gold bar slides over 200 ms, an answer slower than
+  120 ms dims the old list under a gold progress line (`aria-busy`); `prefers-reduced-motion` turns all
+  of it off. The results list keeps its height until the next input, so the related links and footer below
+  it do not jump (CLS 0 in the
+  tests, also with a 1.2 s answer). Parsing, the swap, the address update and painting run in
+  separate tasks. A long list swaps in its first 8 cards or rows; the rest follow 8 per rendered frame; a hidden tab,
+  which renders nothing, gets the whole rest in one task. The controls and the results are patched in
+  two tasks. The results height is read once when the answer arrives, in a task of its own; no observer
+  runs during the swap. Only the current swap releases the height hold, after the frame that shows the
+  complete list; the swap ends one frame after that. The page
+  links come after the last list of the part is complete; the status line is read from the new page
+  before it is inserted, so it still names the page. When the focus was in the page links, it goes to the
+  current page in the new ones, unless it has moved elsewhere meanwhile. Back/Forward swaps the whole list so the scroll position can be
+  restored. Cards below the fold use `content-visibility: auto` with a placeholder height of 295 px
+  (235 px under 768 px). The address update runs in its own task: `pushState` restyles every link,
+  about 15 ms at 4×. A newer request holds it back: a cancelled request writes it, Back/Forward drops it. The scroll
+  position is saved only into the entry of the list on screen. History calls sit in `try`, because Safari throws when they are rate-limited.
+  The frame budget (`tests/card-library/perf.mjs`) runs in a container of its own with two CPUs: under a
+  one-CPU quota the browser's own threads stall the main thread at random. It observes long animation
+  frames at a 4× CPU slowdown (`HS_PERF_CPU` sets another rate): per swap, at most 50 ms of
+  `library.js` script, at most 15 ms of forced style and layout, and no frame blocking more than 10 ms. The gate also checks that the browser reports long animation
+  frames, and that a control swap at 20× is attributed to `library.js`.
+  Raw long tasks are only reported (`perf.json` → `frames`), because they also hold rendering time.
+- A polite status outside the swapped markup (`#hscl-live`) reads the «Найдено N» line or the new
+  heading. If the page has a Yandex Metrika counter (`yaCounterNNN`), each swap is sent to it as a
+  page view. `gtag` is not called: GA4 enhanced measurement already counts history changes.
+- The page head (canonical, robots, schema) is not swapped: crawlers do not run the script, and every
+  address renders in full on the server.
+
+Reads per page (real catalog of 6,502 cards, measured on the integration stack): Standard list about
+0.9 MB of options, Wild list 3.9 MB (every card), a card page about 0.5 MB (index, its chunk and
+texts, its class chunks for related cards, one statistics part per format), a Wild neutral card
+1.7 MB, an unknown `-<dbf>` address only the manifest and index (85 KB), a junk slug nothing.
+
+Dark theme: own tokens under `html[data-hs-theme="dark"] #hs-card-library` with translucent fills.
+The button gold is `#d6a03a` there: the site's dark script repaints opaque fills lighter than
+luminance .45 and `#e2ac40` sits just above it.
+
+## SEO and indexing
+
+- Indexable: the clean landings (`/library/`, `/library/wild/`, `/library/battlegrounds/`, each kind)
+  once they have data, and card pages with text or games played.
+- `noindex, follow` (meta robots and `X-Robots-Tag`) with the canonical on the clean path: any filter,
+  search, sort, page, view, rank or archive state; vanilla cards without statistics; every page
+  before the first import.
+- Own title (≤ 65 characters with « | Манакост») and description (≤ 165) per page; social tags
+  rewritten in the buffered head; `og:url` added when the SEO plugin leaves it out.
+- IndexPilot graph (`indexpilot_schema_graph`): `BreadcrumbList` matching the visible crumbs,
+  `ImageObject`, an `ItemList` of the first ten cards (lists) or a `Thing` (card pages; Battlegrounds
+  cards carry the art the page shows, constructed cards no image because their art host is never named
+  in metadata), web page url/name/description/`dateModified`.
+- `/sitemap-library.xml` lists every indexable address (no query strings) and is added to
+  `robots.txt` at priority 10010 on the public primary host only; the `.com` mirror and staging do
+  not advertise it.
+
+## Data flow
+
+1. WP-Cron `hs_card_library_sync` (hourly; 40-second budget). One run at a time: the lock is the
+   option `hs_card_library_sync_lock`, taken with one `INSERT IGNORE` and released by the run that
+   holds its token; a lock older than 300 seconds (a crashed run) is taken over. In the integration
+   stacks `DISABLE_WP_CRON` is set, so no request ever runs the import there.
+   - every 3 hours the statistics, one dataset at a time:
+     `/datasets/hsreplay_cards_{,wild_}{legend,diamond}_7d` (1–5 MB each; the shared client allows
+     12 MB for exactly these keys, with a 20-second timeout, never caches them as a transient and
+     reports `koloda_too_large` above the cap), `/v1/bg/minions`, `/api/bg/trinkets`. A failed,
+     mislabelled, implausible or older answer keeps the stored slice;
+   - once a day the catalog, paged at 100 rows: constructed collectible cards (`format=wild`, about
+     66 pages), Battlegrounds minions and spells (pool and archive) and the five libraries. The job
+     state (position, chunk list, indexes) lives in `hs_card_library_build`; while it is unfinished
+     the single event `hs_card_library_sync_continue` runs the next step 2 minutes later. Each page
+     is written straight into new chunk options, so no step holds the whole catalog. A failed page
+     stops the step and is retried on the next one; a job older than two days, or one whose chunk
+     write fails, is dropped together with its chunks.
+   - Between pages and datasets the request's in-memory cache copies are released. Measured on the
+     real catalog: a pass peaks about 35 MB above the WordPress baseline (the Wild diamond dataset
+     decode), 95 MB in total under WP-CLI with the theme loaded.
+2. A finished catalog replaces the stored one only with ≥ 1000 cards, ≥ 300 Standard cards and
+   ≥ 90 % of the previous count; each Battlegrounds kind only when non-empty and ≥ 80 % of its
+   previous count. Before the commit every chunk is trimmed to the rows the job state lists (a step
+   that died before saving its state may have written more; the chunks are read one at a time and the
+   request's in-memory option copies are released after each). A rebuild the stored manifest already
+   points at (published by a pass whose state was not saved) is not committed again. The commit
+   switches the manifest in one
+   write; the previous chunks and indexes are recorded in `hs_card_library_build` as `retired` and
+   removed by the first pass at least five minutes later (`RETIRE_DELAY`), so a request that read
+   the old manifest still finds its chunks, and the pages are purged again after the removal. A
+   completed rebuild also sweeps generation options (`hs_card_library_[cb]<hex>_<n>`, `…ci/cd/bi<hex>`,
+   statistics parts) that neither a manifest nor the retired list references.
+3. Non-autoloaded options, each at most 768 KB (`HS_Card_Library_Store::MAX_BYTES`; the largest real
+   one is about 200 KB):
+   - `hs_card_library_cards`: manifest of the constructed catalog (counts, chunk list, index names);
+     chunks `hs_card_library_c<build>_<n>` of at most 250 cards, one partition per format group and
+     class, with texts in `…_t` and folded search texts in `…_s`; `hs_card_library_ci<build>`
+     (dbf → chunk) and `hs_card_library_cd<build>` (card id → dbf).
+   - `hs_card_library_bg`: the same for Battlegrounds, partitioned by kind (`hs_card_library_b…`,
+     index `hs_card_library_bi<build>`); `hs_card_library_bg_stats`.
+   - `hs_card_library_stats`: manifest of the statistics slices; each slice in four parts
+     `hs_card_library_stats_<format>_<rank>_<gen>_<0…3>` split by dbf. A refresh writes a new `gen`
+     beside the published one and points the manifest at it; when any part or the manifest is
+     refused, the new parts are removed and the old generation stays. Replaced parts are retired
+     like chunks.
+   - `hs_card_library_build`: the import state.
+4. Every write is confirmed (`update_option` result, then a read-back); an oversized or refused write
+   is reported. The result of each pass (`stats`, `pages`, `failed`, `completed`, `skipped`,
+   `errors`, `memory` = peak bytes) goes to the action `hs_card_library_sync_result`, and any errors
+   also to the PHP error log as `hs-card-library import: …`.
+5. A change purges `/library/` (the whole cached folder) from WP Rocket on the primary host and the
+   mirror.
+
+## Operations
+
+- Disable without a deploy: `wp option update hs_card_library_disabled 1` — the routes stop matching
+  (404), the menu entries disappear, the cache is purged and the jobs remove themselves on their next
+  run. Re-enable with `wp option delete hs_card_library_disabled`.
+- Import now (repeat until `completed` is true): `wp eval 'print_r( HS_Card_Library_Sync::run() );'`
+  prints `stats`, `pages`, `failed`, `completed`, `skipped`, `errors` and `memory`. `skipped: locked`
+  means a run is in progress: check it with
+  `wp db query "SELECT option_value FROM wp_options WHERE option_name = 'hs_card_library_sync_lock'"`
+  (start time before the colon) and wait; do not delete the lock of a live run. A lock older than
+  300 seconds is taken over by the next run by itself.
+- Force a catalog rebuild: `wp eval '$b = get_option( "hs_card_library_build" ); $b["catalog_done"] = 0; update_option( "hs_card_library_build", $b, false );'`.
+- Inspect: `wp eval 'echo HS_Card_Library_Snapshot::card_count(), " cards, ", gmdate( "c", HS_Card_Library_Snapshot::cards_fetched() ), "\n";'`.
+- Sizes: `wp db query "SELECT option_name, LENGTH(option_value) FROM wp_options WHERE option_name LIKE 'hs\_card\_library\_%' ORDER BY 2 DESC LIMIT 10"`.
+- `MANACOST_KOLODA_API_ENABLED=false` stops the import; the pages keep serving the stored data.
+
+## Checks
+
+```bash
+python3 -m unittest tests.test_card_library tests.test_koloda_api -v
+bash ops/integration/card-library.sh   # disposable WordPress + Newspaper + Playwright + port audit
+./ops/smoke-check.sh staging
+```
+
+The integration run imports the whole sample catalog through the real job and the WordPress HTTP API
+(`tests/card-library/provider.php`), checks modes, redirects, the attachment trap, filters, search,
+keyboard, card pages, 320–1440 px and the dark theme; the no-reload behaviour (a window marker survives
+filters, tabs and pages; address, title, Back/Forward, memory cache, prefetch, slow answers and the
+newest choice, a double click and a change-then-revert during a slow answer, Back then Forward during a
+slow answer, a paginated swap without layout shift, one history entry per search, deep-scroll Back at
+1440 and 375 px, the card page's rank switch, CLS, long tasks at 4× CPU slowdown, reduced motion, the status line) and the same form
+without JavaScript; measures the options and peak memory a list, a
+card page and junk addresses read (`card-library measure:` line), stores screenshots and the report in
+`.artifacts/card-library/`, and runs `audit_port_page.py` on six saved pages with the test origin
+mapped to `https://hs-manacost.ru`.
+
+## Rollback
+
+Revert the commit through the staging/production pipeline. The options and cron events listed
+above are harmless leftovers; remove them with
+`wp db query "DELETE FROM wp_options WHERE option_name LIKE 'hs\_card\_library\_%'"` and
+`wp cron event delete hs_card_library_sync hs_card_library_sync_continue`.
