@@ -69,16 +69,25 @@ same server-rendered address and swap only what changed. The page markup is wrap
 - A select chosen with the mouse applies at once; arrow keys in a select apply after 700 ms of quiet or
   when the focus leaves, never once per key (WCAG 3.2.2). Search applies 250 ms after typing stops,
   Enter at once. The «Показать» button is hidden with the script.
-- A new choice aborts the request in flight; a slower older answer is dropped. Answers are kept in
-  memory (24 addresses, 10 minutes), the page itself included; hovering or focusing a tab prefetches it.
+- A new choice aborts the request in flight; a slower older answer is dropped. The same address again
+  (a double click, Enter during a pending search) keeps the one request. Changing a filter and changing
+  it back while the answer is pending cancels the request and swaps nothing. Each request owns its
+  abort signal, and an aborted or failed request leaves the memory cache at once. An answer redirected
+  outside `/library/` is not swapped: the browser navigates to it normally. Answers are kept in memory
+  (24 addresses, 10 minutes), the page itself included; hovering or focusing a tab prefetches it.
+- Search keeps one history entry per search: the first swap pushes, later swaps while typing replace
+  it. IME input applies on `compositionend`.
 - The swapped parts fade in over 180 ms, the tab's gold bar slides over 200 ms, an answer slower than
   120 ms dims the old list under a gold progress line (`aria-busy`); `prefers-reduced-motion` turns all
   of it off. The list keeps its height until the next input, so nothing below jumps (CLS 0 in the
-  tests, also with a 1.2 s answer). Parsing, the swap and painting run in separate tasks: no long task
-  at a 4× CPU slowdown in the integration test.
+  tests, also with a 1.2 s answer). Parsing, the swap, the address update and painting run in
+  separate tasks. A long list swaps in its first 12 cards or rows; the rest follow 12 per task. Cards
+  below the fold use `content-visibility: auto`. The swap reads no layout. In the integration test,
+  no long task at a 4× CPU slowdown. Measured CPU per task at 1× is at most about 6 ms; at 4× on a
+  heavily loaded host, wall-clock tasks can still pass 50 ms.
 - A polite status outside the swapped markup (`#hscl-live`) reads the «Найдено N» line or the new
-  heading. If the page has a Yandex Metrika counter (`yaCounterNNN`) or `gtag`, each swap is sent as a
-  page view.
+  heading. If the page has a Yandex Metrika counter (`yaCounterNNN`), each swap is sent to it as a
+  page view. `gtag` is not called: GA4 enhanced measurement already counts history changes.
 - The page head (canonical, robots, schema) is not swapped: crawlers do not run the script, and every
   address renders in full on the server.
 
@@ -190,7 +199,8 @@ The integration run imports the whole sample catalog through the real job and th
 (`tests/card-library/provider.php`), checks modes, redirects, the attachment trap, filters, search,
 keyboard, card pages, 320–1440 px and the dark theme; the no-reload behaviour (a window marker survives
 filters, tabs and pages; address, title, Back/Forward, memory cache, prefetch, slow answers and the
-newest choice, CLS, long tasks at 4× CPU slowdown, reduced motion, the status line) and the same form
+newest choice, a double click and a change-then-revert during a slow answer, one history entry per
+search, the card page's rank switch, CLS, long tasks at 4× CPU slowdown, reduced motion, the status line) and the same form
 without JavaScript; measures the options and peak memory a list, a
 card page and junk addresses read (`card-library measure:` line), stores screenshots and the report in
 `.artifacts/card-library/`, and runs `audit_port_page.py` on six saved pages with the test origin

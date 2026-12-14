@@ -301,6 +301,13 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	min-width: 0;
 }
 
+/* Cards and rows off screen are not styled, laid out or painted until they come near: a swapped list
+   costs the first screen, not all 48 cards. The remembered size (auto) keeps the page height. */
+#hs-card-library .hscl-results .hscl-card {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 300px;
+}
+
 #hs-card-library .hscl-card__link {
 	display: flex;
 	flex-direction: column;

@@ -66,6 +66,9 @@ final class HS_Card_Library_Store {
 	/**
 	 * Take a named lock atomically: one INSERT IGNORE either creates the row or finds it held. A lock
 	 * older than its lifetime (a crashed run) is removed only if it still holds the stale token.
+	 * The lock row is only ever read and written here, with SQL: never through get_option() or
+	 * update_option(), whose caches (alloptions, notoptions, a persistent object cache) would hold a
+	 * stale copy and break the mutual exclusion.
 	 *
 	 * @param string $name Option name.
 	 * @param int    $ttl  Lifetime in seconds.

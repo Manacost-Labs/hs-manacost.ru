@@ -168,6 +168,17 @@ await page.locator('.hscl-summary a', { hasText: 'сбросить' }).first().c
 await page.waitForURL(`${base}/library/`);
 await settled();
 check(new URL(page.url()).search === '' && await marked(), 'Reset leads to the clean list');
+// Back to a list scrolled far down: the whole list is in place before the position is restored.
+await page.locator('a[rel="next"]').last().scrollIntoViewIfNeeded();
+await page.waitForTimeout(300);
+const deep = await page.evaluate(() => Math.round(window.scrollY));
+await page.locator('a[rel="next"]').last().click();
+await page.waitForURL(/page=2/);
+await settled();
+await page.goBack();
+await settled();
+await page.waitForTimeout(300);
+check(deep > 2000 && Math.abs(await page.evaluate(() => window.scrollY) - deep) < 40 && await marked(), 'Back restores a list scrolled far down: ' + deep + ' → ' + await page.evaluate(() => Math.round(window.scrollY)));
 const search = page.locator('input[name="q"]');
 fetches.length = 0;
 await search.pressSequentially(fixture.card.name.slice(0, 5), { delay: 40 });
@@ -182,6 +193,61 @@ check(await page.locator('.hscl-grid').count() === 0 && (await page.locator('#hs
 await page.goto(`${base}/library/?view=table`);
 check(await page.locator('table.hscl-table tbody tr').count() === 48 && await page.locator('table.hscl-table caption').count() === 1, 'Table view');
 check(await overflow(page) <= 0, 'Table view does not widen the page');
+
+// Repeated and reverted input while an answer is slow.
+const slowly = async route => { await new Promise(r => setTimeout(r, 900)); await route.continue().catch(() => {}); };
+await page.goto(`${base}/library/`);
+await page.waitForLoadState('load');
+await page.evaluate(() => { window.hsclMarker = 1; });
+let start = await page.evaluate(() => history.length);
+const page1 = await page.locator('.hscl-card__name').first().textContent();
+await page.route(/\/library\/\?page=2$/, slowly);
+await page.locator('a[rel="next"]').first().dblclick();
+await page.waitForURL(/page=2/);
+await settled();
+check(await marked() && await page.locator('.hscl-card__name').first().textContent() !== page1 && await page.evaluate(() => history.length) === start + 1, 'A double click on a page link during a slow answer swaps the list once');
+const fullCount = async url => { const other = await context.newPage(); await other.goto(url); const n = await other.locator('.hscl-card').count(); await other.close(); return n; };
+check(await page.locator('.hscl-card').count() === await fullCount(`${base}/library/?page=2`), 'The swapped page has every card, appended after the first screen');
+await page.unroute(/\/library\/\?page=2$/);
+await page.goto(`${base}/library/`);
+await page.waitForLoadState('load');
+await page.evaluate(() => { window.hsclMarker = 1; });
+start = await page.evaluate(() => history.length);
+await page.route(/\/library\/\?class=mage$/, slowly);
+await page.locator('select[name="class"]').selectOption('mage');
+await page.waitForTimeout(150);
+await page.locator('select[name="class"]').selectOption('');
+await page.waitForTimeout(1400);
+check(page.url() === `${base}/library/` && await page.locator('.hscl-card__name').first().textContent() === page1 && await marked(), 'Choosing a class and going back to all during a slow answer keeps the full list');
+check(await page.evaluate(() => !document.documentElement.hasAttribute('data-hscl-busy') && !document.querySelector('#hs-card-library.hscl-loading') && history.length) === start, 'The dropped request leaves no loading state or history entry');
+await page.unroute(/\/library\/\?class=mage$/);
+await page.route(/\/library\/\?q=ab$/, slowly);
+await page.locator('input[name="q"]').pressSequentially('ab', { delay: 30 });
+await page.waitForTimeout(400);
+await page.locator('input[name="q"]').fill('');
+await page.waitForTimeout(1400);
+check(page.url() === `${base}/library/` && await page.locator('.hscl-card__name').first().textContent() === page1 && await page.evaluate(() => !document.documentElement.hasAttribute('data-hscl-busy')), 'Typing and clearing the search during a slow answer keeps the full list');
+await page.unroute(/\/library\/\?q=ab$/);
+// A list still being appended stays whole when a newer choice is reverted.
+await page.locator('select[name="class"]').selectOption('mage');
+await page.waitForURL(/class=mage$/);
+await page.route(/\/library\/\?class=priest$/, slowly);
+await page.locator('select[name="class"]').selectOption('priest');
+await page.waitForTimeout(150);
+await page.locator('select[name="class"]').selectOption('mage');
+await page.waitForTimeout(1400);
+check(/class=mage$/.test(page.url()) && await page.locator('.hscl-card').count() === await fullCount(`${base}/library/?class=mage`) && await marked(), 'A list interrupted while appending stays whole when the newer choice is reverted');
+await page.unroute(/\/library\/\?class=priest$/);
+// One history entry per search: typing more replaces it.
+start = await page.evaluate(() => history.length);
+await page.locator('input[name="q"]').pressSequentially('Уче', { delay: 30 });
+await page.waitForURL(/q=/);
+await settled();
+await page.waitForTimeout(100);
+await page.locator('input[name="q"]').pressSequentially('бная', { delay: 30 });
+await page.waitForURL(/q=%D0%A3%D1%87%D0%B5%D0%B1/i);
+await settled();
+check(await page.evaluate(() => history.length) === start + 1, 'A search typed in steps adds one history entry');
 
 // Back from a card page returns to the filtered list where it was scrolled (the browser restores scroll).
 await page.goto(`${base}/library/`);
@@ -294,6 +360,19 @@ check(await page.locator('.hscl-detail img').first().evaluate(img => img.complet
 check((await page.locator('#hs-card-library').textContent()).includes('Статистика в колодах'), 'Card statistics');
 tags = await head(page);
 check(local(tags.canonical[0]) === fixture.card.path && !tags.robots.includes('noindex') && tags.description.length >= 70, 'Card page is indexable with its own canonical');
+const rankLink = page.locator('[aria-labelledby="hscl-rank"] a:not([aria-current])').first();
+check(await rankLink.count() === 1, 'The card page offers another rank');
+{
+	await page.evaluate(() => { window.hsclMarker = 1; });
+	const rankName = (await rankLink.textContent()).trim();
+	await rankLink.click();
+	await page.waitForURL(/\?rank=/);
+	await settled();
+	check(await marked() && (await page.locator('[aria-labelledby="hscl-rank"] a[aria-current]').textContent()).trim() === rankName, 'The rank switch on a card page applies without a reload');
+	await page.goBack();
+	await settled();
+	check(page.url() === `${base}${fixture.card.path}` && await marked(), 'Back returns to the default rank');
+}
 check((await page.locator('.hs-cat-head__crumbs').textContent()).includes('Библиотека карт'), 'Breadcrumbs lead to the library');
 await page.screenshot({ path: `${shots}/card-desktop.png`, animations: 'disabled' });
 await save(page, 'card');

@@ -336,6 +336,8 @@ $first_commit = HS_Card_Library_Build::commit_cards($twice, 1000, 300);
 HS_Card_Library_Snapshot::forget();
 $second_commit = HS_Card_Library_Build::commit_cards($twice, 1000, 300);
 check($first_commit[0] && [false, []] === $second_commit && [] === array_diff(HS_Card_Library_Build::written($twice), array_keys($options)), 'A second commit of the same rebuild changes and removes nothing');
+HS_Card_Library_Build::abandon($twice);
+check([] === array_diff(HS_Card_Library_Build::written($twice), array_keys($options)), 'Dropping a rebuild that is already published keeps its live options');
 $options[HS_Card_Library_Sync::BUILD_OPTION]['retired'][] = ['at' => 0, 'names' => $first_commit[1]];
 HS_Card_Library_Sync::run();
 check([] === orphans(), 'No orphan after the double commit: ' . json_encode(orphans()));

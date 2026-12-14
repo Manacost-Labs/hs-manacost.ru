@@ -15,7 +15,8 @@
 	var CACHE_AGE = 10 * 60 * 1000;
 	var SEARCH_DELAY = 250;
 	var KEY_DELAY = 700;
-	var current = null; // { controller, token }
+	var current = null; // The navigation in flight: { key, controller, slow }.
+	var searching = false; // Searches typed in a row share one history entry.
 	var token = 0;
 	var heldHeight = null;
 	var searchTimer = 0;
@@ -66,25 +67,31 @@
 	}
 
 	function remember(key, request) {
-		var entry = request.at ? request : { at: Date.now(), request: request };
 		cache.delete(key);
-		cache.set(key, entry);
+		cache.set(key, request);
 		while (cache.size > CACHE_SIZE) {
 			cache.delete(cache.keys().next().value);
 		}
 	}
 
-	// One request per address; a prefetch and a click share it. Failed requests leave the cache.
-	function load(url, signal) {
+	// One request per address; a prefetch and a click share it. Each request has its own controller, so a
+	// caller never aborts a request someone else still waits for; failed and aborted requests leave the
+	// cache at once.
+	function load(url) {
 		var key = strip(url.href);
 		var hit = cache.get(key);
 		if (hit && Date.now() - hit.at < CACHE_AGE) {
 			remember(key, hit);
-			return hit.request;
+			return hit;
 		}
-		var request = fetch(key, { credentials: 'same-origin', signal: signal, headers: { Accept: 'text/html' } }).then(function (response) {
+		var controller = new AbortController();
+		var request = fetch(key, { credentials: 'same-origin', signal: controller.signal, headers: { Accept: 'text/html' } }).then(function (response) {
 			if (!response.ok) {
 				throw new Error('status ' + response.status);
+			}
+			// A redirect out of the library is a different page: the browser opens it in full.
+			if (response.url && !libraryUrl(response.url)) {
+				throw new Error('left the library');
 			}
 			return response.text().then(function (text) {
 				var part = extract(text);
@@ -95,19 +102,32 @@
 				return part;
 			});
 		});
+		var entry = { at: Date.now(), request: request, controller: controller, key: key };
 		request.catch(function () {
-			if (cache.get(key) && cache.get(key).request === request) {
-				cache.delete(key);
-			}
+			forget(entry);
 		});
-		remember(key, request);
-		return request;
+		remember(key, entry);
+		return entry;
+	}
+
+	function forget(entry) {
+		if (cache.get(entry.key) === entry) {
+			cache.delete(entry.key);
+		}
+	}
+
+	// Stop a request nobody needs any more: it leaves the cache before anyone else can pick it up.
+	function drop(entry) {
+		if (entry && entry.controller) {
+			forget(entry);
+			entry.controller.abort();
+		}
 	}
 
 	function prefetch(link) {
 		var url = libraryUrl(link.href);
 		if (url && strip(url.href) !== shown && !cache.has(strip(url.href))) {
-			load(url).catch(function () {});
+			load(url).request.catch(function () {});
 		}
 	}
 
@@ -204,15 +224,65 @@
 		if (old === root) {
 			root.replaceChildren();
 			Array.prototype.slice.call(next.childNodes).forEach(function (node) {
+				if (node.nodeType === 1) {
+					later(node);
+				}
 				root.appendChild(entering(document.adoptNode(node)));
 				changed.push(node);
 			});
 			return;
 		}
-		// The parsed node moves into the page instead of being copied.
+		// The parsed node moves into the page instead of being copied; a long list keeps only its first
+		// items for now, the rest follow in later tasks.
+		later(next);
 		var fresh = entering(document.adoptNode(next));
 		old.replaceWith(fresh);
 		changed.push(fresh);
+	}
+
+	// Lists of the new part beyond the first screen, { list, items } waiting to be appended; null while a
+	// swap needs the whole list at once (Back and Forward restore a scroll position).
+	var FIRST = 12;
+	var BATCH = 12;
+	var filling = null;
+
+	function later(node) {
+		if (!filling) {
+			return;
+		}
+		node.querySelectorAll('.hscl-grid, .hscl-table tbody').forEach(function (list) {
+			if (list.children.length > FIRST) {
+				var items = Array.prototype.slice.call(list.children, FIRST);
+				items.forEach(function (item) {
+					item.remove();
+				});
+				filling.push({ list: list, items: items });
+			}
+		});
+	}
+
+	// One batch per task. A list stays whole even when a newer navigation starts meanwhile (that one may be
+	// cancelled and leave this list on screen); a list a newer swap has replaced is skipped.
+	function appendRest(queue, done) {
+		while (queue.length && !queue[0].list.isConnected) {
+			queue.shift();
+		}
+		var next = queue[0];
+		if (!next) {
+			done();
+			return;
+		}
+		var fragment = document.createDocumentFragment();
+		next.items.splice(0, BATCH).forEach(function (item) {
+			fragment.appendChild(document.adoptNode(item));
+		});
+		next.list.appendChild(fragment);
+		if (!next.items.length) {
+			queue.shift();
+		}
+		window.setTimeout(function () {
+			appendRest(queue, done);
+		}, 0);
 	}
 
 	// New parts start faded before they are inserted, which costs no extra style pass.
@@ -327,7 +397,7 @@
 		}, 60);
 	}
 
-	// A swapped list is a page view for the site's counters, when they are on the page.
+	// A swapped list is a page view for Yandex Metrika, when its counter is on the page.
 	function count(url) {
 		var referer = previous;
 		previous = url;
@@ -336,9 +406,7 @@
 				window[name].hit(url, { title: document.title, referer: referer });
 			}
 		});
-		if (typeof window.gtag === 'function') {
-			window.gtag('event', 'page_view', { page_location: url, page_title: document.title });
-		}
+		// GA4 enhanced measurement already counts history changes; a manual page_view would count twice.
 	}
 
 	/* ---------- Tabs: the gold bar slides to the current tab ---------- */
@@ -404,6 +472,7 @@
 	// measurements (tab bar, scroll, focus) runs in that frame before it is painted.
 	function apply(parsed, part, url, how, done) {
 		var next = parsed.next;
+		var queue = typeof how.y === 'number' ? null : [];
 		if (!next) {
 			location.assign(url.href);
 			return;
@@ -420,14 +489,12 @@
 		var caret = keep && typeof keep.selectionStart === 'number' ? keep.selectionStart : null;
 		var y = scrolledTo;
 		hold();
-		if (how.push) {
-			history.replaceState({ hscl: 1, y: y }, '', location.href);
-		}
+		var push = how.push && !(how.search && searching);
+		searching = !!how.search;
+		filling = queue;
 		patch(root, next, keep, changed);
+		filling = null;
 		watch();
-		if (how.push) {
-			history.pushState({ hscl: 1, y: 0 }, '', part.url);
-		}
 		shown = strip(part.url);
 		document.title = parsed.title || document.title;
 		fade(changed);
@@ -474,31 +541,84 @@
 					results.scrollIntoView({ block: 'start', behavior: reduce.matches ? 'auto' : 'smooth' });
 				}
 			}
-			window.setTimeout(settle, 0);
-			done();
+			// The address follows in its own task once the new list has been laid out for its first frame:
+			// the browser records the scroll position with each entry, and updating the address restyles
+			// every link, which would otherwise add to the swap itself. The swap is done by now, so the
+			// address is updated even if a newer navigation has started meanwhile; that one records its own.
+			window.setTimeout(function () {
+				if (push) {
+					history.replaceState({ hscl: 1, y: y }, '', location.href);
+					history.pushState({ hscl: 1, y: 0 }, '', part.url);
+				} else if (how.push) {
+					history.replaceState({ hscl: 1, y: y }, '', part.url);
+				}
+				window.setTimeout(function () {
+					appendRest(queue || [], function () {
+						settle();
+						done();
+					});
+				}, 0);
+			}, 0);
 			document.dispatchEvent(new CustomEvent('hscl:navigated', { detail: { url: part.url } }));
 		});
 	}
 
+	// Address the page is going to: the request in flight, or the list on screen.
+	function wanted() {
+		return current ? current.key : shown;
+	}
+
+	function idle() {
+		if (current) {
+			window.clearTimeout(current.slow);
+		}
+		current = null;
+		busy(false);
+		document.documentElement.removeAttribute('data-hscl-busy');
+	}
+
+	// Back to the list on screen while a request is in flight: it is dropped and nothing swaps.
+	function cancel() {
+		if (current) {
+			drop(current.entry);
+			token++;
+			idle();
+		}
+	}
+
 	function go(url, how) {
 		how = how || {};
-		if (current) {
-			current.controller.abort();
+		var key = strip(url.href);
+		if (current && current.key === key) {
+			// The same address again (a double click, Enter during a pending search): one request serves both.
+			return;
 		}
-		var controller = new AbortController();
+		if (current) {
+			drop(current.entry);
+			window.clearTimeout(current.slow);
+		}
+		if (key === shown) {
+			idle();
+			token++;
+			return;
+		}
 		var mine = ++token;
-		current = { controller: controller, token: mine };
+		var entry = load(url);
+		current = {
+			key: key,
+			entry: entry,
+			slow: window.setTimeout(function () {
+				if (token === mine) {
+					busy(true);
+				}
+			}, 120),
+		};
 		document.documentElement.setAttribute('data-hscl-busy', '1');
-		var slow = window.setTimeout(function () {
-			if (token === mine) {
-				busy(true);
-			}
-		}, 120);
-		Promise.resolve(load(url, controller.signal)).then(function (part) {
+		entry.request.then(function (part) {
 			if (token !== mine) {
 				return;
 			}
-			window.clearTimeout(slow);
+			window.clearTimeout(current.slow);
 			busy(false);
 			// Parsing, swapping and painting run in separate tasks, so none blocks input for long.
 			var parsed = parse(part);
@@ -506,6 +626,7 @@
 				if (token === mine) {
 					apply(parsed, part, url, how, function () {
 						if (token === mine) {
+							current = null;
 							document.documentElement.removeAttribute('data-hscl-busy');
 						}
 					});
@@ -515,9 +636,7 @@
 			if (token !== mine) {
 				return;
 			}
-			window.clearTimeout(slow);
-			busy(false);
-			document.documentElement.removeAttribute('data-hscl-busy');
+			idle();
 			if (!error || error.name !== 'AbortError') {
 				location.assign(url.href);
 			}
@@ -543,13 +662,28 @@
 		return url;
 	}
 
-	function submitNow(target) {
+	// Compared with where the page is going, not with the address bar, which changes only after a swap.
+	function navigate(url, how) {
+		var key = strip(url.href);
+		if (key === wanted()) {
+			return;
+		}
+		if (key === shown) {
+			cancel();
+			return;
+		}
+		go(url, how);
+	}
+
+	function submitNow(target, search) {
 		window.clearTimeout(searchTimer);
 		window.clearTimeout(selectTimer);
-		var url = formUrl(target);
-		if (url.href !== location.href) {
-			go(url, { push: true });
+		var url = libraryUrl(formUrl(target).href);
+		if (!url) {
+			target.submit();
+			return;
 		}
+		navigate(url, { push: true, search: !!search });
 	}
 
 	root.addEventListener('submit', function (event) {
@@ -561,7 +695,7 @@
 		submitNow(target);
 	});
 
-	root.addEventListener('input', function (event) {
+	function typed(event) {
 		var input = event.target;
 		if (input.name !== 'q' || event.isComposing) {
 			return;
@@ -570,10 +704,13 @@
 		searchTimer = window.setTimeout(function () {
 			var target = input.closest('.hscl-filters');
 			if (target) {
-				submitNow(target);
+				submitNow(target, true);
 			}
 		}, SEARCH_DELAY);
-	});
+	}
+	root.addEventListener('input', typed);
+	// An input method fires its last input while composing; the finished word arrives here.
+	root.addEventListener('compositionend', typed);
 
 	// A select chosen with the mouse applies at once; moving through it with the keyboard applies after a
 	// pause or when the focus leaves, never one request per key.
@@ -630,12 +767,9 @@
 				place(bar, link);
 			}
 		}
-		if (url.href === location.href) {
-			return;
-		}
 		// The row clicked is measured now, while the page is laid out, and kept in place after the swap.
 		var anchor = tab || link.closest('.hscl-links');
-		go(url, { push: true, anchor: anchor, anchorTop: anchor ? anchor.getBoundingClientRect().top : 0, toResults: !!link.closest('.hscl-pages') });
+		navigate(url, { push: true, anchor: anchor, anchorTop: anchor ? anchor.getBoundingClientRect().top : 0, toResults: !!link.closest('.hscl-pages') });
 	});
 
 	var intent = 0;
@@ -658,7 +792,7 @@
 	/* ---------- History ---------- */
 
 	// The page itself is the first cache entry: going back to it needs no request.
-	remember(strip(location.href), Promise.resolve({ html: root.outerHTML, title: document.title, url: strip(location.href) }));
+	remember(strip(location.href), { at: Date.now(), request: Promise.resolve({ html: root.outerHTML, title: document.title, url: strip(location.href) }) });
 	previous = location.href;
 	history.replaceState({ hscl: 1, y: window.scrollY }, '', location.href);
 	var saveScroll = 0;

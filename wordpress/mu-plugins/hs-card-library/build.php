@@ -243,7 +243,8 @@ final class HS_Card_Library_Build {
 	 * @param array<string, mixed> $job Rebuild state.
 	 */
 	public static function abandon( array $job ): void {
-		HS_Card_Library_Store::drop( self::written( $job ) );
+		// A rebuild already published by a pass whose state was lost: its options are live, keep them.
+		HS_Card_Library_Store::drop( array_values( array_diff( self::written( $job ), self::live() ) ) );
 	}
 
 	/**
