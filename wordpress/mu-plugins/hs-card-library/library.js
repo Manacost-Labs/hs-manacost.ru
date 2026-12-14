@@ -17,7 +17,8 @@
 	var KEY_DELAY = 700;
 	var current = null; // The navigation in flight: { key, controller, slow }.
 	var searching = false; // Searches typed in a row share one history entry.
-	var addressStep = 0; // The pending address update of the last swap.
+	var addressStep = 0; // The scheduled address update of the last swap.
+	var pendingAddress = null; // That update, kept while a newer request may still be cancelled.
 	var token = 0;
 	var heldHeight = null;
 	var searchTimer = 0;
@@ -235,7 +236,10 @@
 
 	// Classes the script adds while a part fades in are not part of its identity.
 	function identity(el) {
-		return el.tagName + '.' + el.className.replace(/\bhscl-(fade|enter)\b/g, '').replace(/\s+/g, ' ').trim();
+		var id = el.tagName + '.' + el.className.replace(/\bhscl-(fade|enter)\b/g, '').replace(/\s+/g, ' ').trim();
+		// Form fields share a class; each is told apart by its control.
+		var control = el.classList.contains('hscl-field') ? el.querySelector('[name]') : null;
+		return control ? id + '#' + control.name : id;
 	}
 
 	function reconcile(old, next, keep, changed) {
@@ -287,30 +291,37 @@
 		if (!filling) {
 			return;
 		}
-		node.querySelectorAll('.hscl-grid, .hscl-table tbody').forEach(function (list) {
+		var lists = node.querySelectorAll('.hscl-grid, .hscl-table tbody');
+		var deferred = false;
+		lists.forEach(function (list) {
 			if (list.children.length > FIRST) {
 				var items = Array.prototype.slice.call(list.children, FIRST);
 				items.forEach(function (item) {
 					item.remove();
 				});
-				// What follows the list inside the new part (the page links) comes after the last batch, so it
-				// never moves down while the list grows.
-				var tail = [];
-				for (var el = list; el && el !== node; el = el.parentNode) {
-					while (el.nextSibling) {
-						tail.push([el.parentNode, el.nextSibling]);
-						el.nextSibling.remove();
-					}
-				}
-				filling.push({ list: list, items: items, tail: tail });
+				filling.push({ list: list, items: items });
+				deferred = true;
 			}
 		});
+		if (!deferred) {
+			return;
+		}
+		// What follows the last list inside the new part (the page links) comes after every list of the part
+		// is complete, so it never moves down while the lists grow.
+		var tail = [];
+		for (var el = lists[lists.length - 1]; el && el !== node; el = el.parentNode) {
+			while (el.nextSibling) {
+				tail.push([el.parentNode, el.nextSibling]);
+				el.nextSibling.remove();
+			}
+		}
+		filling.push({ part: node, tail: tail });
 	}
 
 	// One batch per task. A list stays whole even when a newer navigation starts meanwhile (that one may be
 	// cancelled and leave this list on screen); a list a newer swap has replaced is skipped.
 	function appendRest(queue, done) {
-		while (queue.length && !queue[0].list.isConnected) {
+		while (queue.length && !(queue[0].list || queue[0].part).isConnected) {
 			queue.shift();
 		}
 		var next = queue[0];
@@ -318,16 +329,20 @@
 			done();
 			return;
 		}
-		var fragment = document.createDocumentFragment();
-		next.items.splice(0, BATCH).forEach(function (item) {
-			fragment.appendChild(document.adoptNode(item));
-		});
-		next.list.appendChild(fragment);
-		if (!next.items.length) {
+		if (next.tail) {
 			next.tail.forEach(function (pair) {
 				pair[0].appendChild(document.adoptNode(pair[1]));
 			});
 			queue.shift();
+		} else {
+			var fragment = document.createDocumentFragment();
+			next.items.splice(0, BATCH).forEach(function (item) {
+				fragment.appendChild(document.adoptNode(item));
+			});
+			next.list.appendChild(fragment);
+			if (!next.items.length) {
+				queue.shift();
+			}
 		}
 		window.setTimeout(function () {
 			appendRest(queue, done);
@@ -429,7 +444,20 @@
 	/* ---------- Screen readers and counters ---------- */
 
 	// One polite status outside the swapped markup says what the new list shows.
-	function announce() {
+	// What the new list shows, read from the parsed page before it is inserted: the page links of a long
+	// list join the page only after its last items.
+	function message(scope) {
+		var status = scope.querySelector('.hscl-summary [role="status"]');
+		var heading = scope.querySelector('h1');
+		var page = scope.querySelector('.hscl-pages [aria-current="page"]');
+		var text = (status ? status.textContent : heading ? heading.textContent : '').trim();
+		if (page && !status) {
+			text += ', страница ' + page.textContent.trim();
+		}
+		return text;
+	}
+
+	function announce(text) {
 		var live = document.getElementById('hscl-live');
 		if (!live) {
 			live = document.createElement('p');
@@ -438,13 +466,6 @@
 			live.setAttribute('role', 'status');
 			live.setAttribute('aria-live', 'polite');
 			document.body.appendChild(live);
-		}
-		var status = root.querySelector('.hscl-summary [role="status"]');
-		var heading = root.querySelector('h1');
-		var page = root.querySelector('.hscl-pages [aria-current="page"]');
-		var text = (status ? status.textContent : heading ? heading.textContent : '').trim();
-		if (page && !status) {
-			text += ', страница ' + page.textContent.trim();
 		}
 		live.textContent = '';
 		window.setTimeout(function () {
@@ -532,9 +553,15 @@
 			location.assign(url.href);
 			return;
 		}
+		var mine = token;
+		var leaving = shown;
+		pendingAddress = null;
+		var text = message(next);
 		var active = document.activeElement;
 		var keep = field(active) && root.contains(active) ? active : null;
-		var focusPath = !keep && active && root.contains(active) ? pathOf(active) : null;
+		// A page link that had the focus is replaced by the new page links, which arrive after the last items.
+		var fromPages = !keep && active && root.contains(active) && !!active.closest('.hscl-pages');
+		var focusPath = !keep && !fromPages && active && root.contains(active) ? pathOf(active) : null;
 		var anchor = how.anchor && document.contains(how.anchor) ? how.anchor : null;
 		var anchorTop = how.anchorTop || 0;
 		var anchorPath = anchor ? pathOf(anchor) : null;
@@ -553,7 +580,7 @@
 		shown = strip(part.url);
 		document.title = parsed.title || document.title;
 		fade(changed);
-		announce();
+		announce(text);
 		count(part.url);
 		requestAnimationFrame(function () {
 			if (keep && !document.contains(keep)) {
@@ -599,28 +626,47 @@
 			// The address follows in its own task, after the new list has been laid out for its first frame
 			// and before the next batch dirties it: the browser records the scroll position with each entry,
 			// and each address change restyles every link (about 15 ms at a 4× slowdown), which would
-			// otherwise add to the swap itself. The entry left behind is rewritten only when its scroll
-			// position is not saved yet (the scroll listener usually has). A newer navigation or Back/Forward
-			// before it runs cancels it; that one records its own address.
-			addressStep = window.setTimeout(function () {
-				addressStep = 0;
+			// otherwise add to the swap itself. A newer request holds it back (a newer swap writes its own,
+			// a cancelled one returns here and writes this one); Back/Forward drops it.
+			pendingAddress = function () {
 				if (push) {
-					if (!history.state || history.state.y !== y) {
+					// The entry left behind keeps its scroll position. It is rewritten only when it is this
+					// list's predecessor and its position is not saved yet; when an earlier swap never got its
+					// entry, the address still shows an older list, whose own position stays.
+					if (strip(location.href) === leaving && (!history.state || history.state.y !== y)) {
 						address('replaceState', { hscl: 1, y: y }, location.href);
 					}
 					address('pushState', { hscl: 1, y: 0 }, part.url);
 				} else if (how.push) {
 					address('replaceState', { hscl: 1, y: y }, part.url);
 				}
-			}, 0);
+			};
+			if (token === mine) {
+				writeAddress();
+			}
 			window.setTimeout(function () {
 				appendRest(queue || [], function () {
+					if (fromPages && token === mine) {
+						pagesFocus();
+					}
 					settle();
 					done();
 					document.dispatchEvent(new CustomEvent('hscl:navigated', { detail: { url: part.url } }));
 				});
 			}, 0);
 		});
+	}
+
+	function writeAddress() {
+		window.clearTimeout(addressStep);
+		addressStep = window.setTimeout(function () {
+			var write = pendingAddress;
+			addressStep = 0;
+			pendingAddress = null;
+			if (write) {
+				write();
+			}
+		}, 0);
 	}
 
 	// Safari limits history calls per period and throws past it; the list is already shown, and the next swap
@@ -632,6 +678,18 @@
 			return false;
 		}
 		return true;
+	}
+
+	// After keyboard paging the focus goes to the current page in the new page links (or the list).
+	function pagesFocus() {
+		var target = root.querySelector('.hscl-pages [aria-current="page"]') || document.getElementById('hscl-results');
+		if (!target) {
+			return;
+		}
+		if (!target.matches('a[href], button')) {
+			target.setAttribute('tabindex', '-1');
+		}
+		target.focus({ preventScroll: true });
 	}
 
 	// Address the page is going to: the request in flight, or the list on screen.
@@ -654,6 +712,10 @@
 			drop(current.entry);
 			token++;
 			idle();
+			// The list on screen may not have its address yet: the cancelled request held it back.
+			if (pendingAddress) {
+				writeAddress();
+			}
 		}
 	}
 
@@ -881,6 +943,7 @@
 	window.addEventListener('popstate', function (event) {
 		var url = libraryUrl(location.href);
 		window.clearTimeout(addressStep);
+		pendingAddress = null;
 		if (!url || !event.state || !event.state.hscl) {
 			return;
 		}

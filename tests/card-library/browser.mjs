@@ -325,6 +325,16 @@ await page.waitForURL(/page=2/);
 await settled();
 check(await marked() && await page.locator('.hscl-card__name').first().textContent() !== firstPage, 'Next page swaps the cards without a reload');
 check(await page.waitForFunction(() => Math.abs(document.getElementById('hscl-results').getBoundingClientRect().top) <= 2, null, { timeout: 3000 }).then(() => true, () => false), 'The new page starts at the top of the list');
+check(await page.waitForFunction(() => /страница 2$/.test(document.getElementById('hscl-live')?.textContent || ''), null, { timeout: 2000 }).then(() => true, () => false), 'Screen readers hear the page number of an unfiltered list: ' + await page.locator('#hscl-live').textContent());
+// Paging with the keyboard: the focus lands on the current page in the new page links.
+await page.goto(`${base}/library/`);
+await page.waitForLoadState('load');
+await page.evaluate(() => { window.hsclMarker = 1; });
+await page.locator('a[rel="next"]').last().focus();
+await page.keyboard.press('Enter');
+await page.waitForURL(/page=2/);
+await settled();
+check(await page.evaluate(() => { const el = document.activeElement; return !!el && el.matches('.hscl-pages [aria-current="page"]') && el.textContent.trim() === '2'; }), 'Keyboard paging keeps the focus on the current page: ' + await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)));
 fetches.length = 0;
 await page.locator('.hscl-modes a', { hasText: 'Вольный' }).hover();
 await page.waitForTimeout(400);
@@ -333,7 +343,7 @@ const prefetched = fetches.length;
 await page.locator('.hscl-modes a', { hasText: 'Вольный' }).click();
 await page.waitForURL(`${base}/library/wild/`);
 await settled();
-check(fetches.length === prefetched && await marked(), 'The prefetched tab opens without another request or a reload');
+check(fetches.length === prefetched && await marked(), 'The prefetched tab opens without another request or a reload: ' + JSON.stringify(fetches));
 check((await page.locator('h1').textContent()).includes('Вольного') && await page.locator('.hscl-modes [aria-current="page"]').textContent() === 'Вольный', 'Wild tab shows the Wild list');
 check(await page.title() === await freshTitle(`${base}/library/wild/`), 'Tab title follows');
 await page.waitForTimeout(300);
@@ -369,6 +379,7 @@ await page.unroute(/\/library\/wild\/\?class=druid$/);
 // 15 ms of style and layout, and no frame of it blocks input for more than 10 ms beyond the 50 ms a long
 // animation frame already discounts (so no frame over about 60 ms, rendering included). Long animation frames
 // attribute script time to its source; raw long tasks are reported, not gated.
+check(await page.evaluate(() => PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')), 'The browser reports long animation frames');
 const cdp = await context.newCDPSession(page);
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 await page.evaluate(() => {
@@ -420,6 +431,16 @@ check(timing.swaps.length === 3, 'Every swap was timed: ' + timing.swaps.length)
 check(Math.max(...report.longTasks.script) <= 50, 'A swap runs at most 50 ms of library script at 4× CPU slowdown: ' + JSON.stringify(report.longTasks));
 check(Math.max(...report.longTasks.forced) <= 15, 'A swap forces at most 15 ms of style and layout at 4× CPU slowdown: ' + JSON.stringify(report.longTasks));
 check(Math.max(...report.longTasks.blocking) <= 10, 'No frame of a swap blocks for more than 10 ms past the long-frame threshold at 4× CPU slowdown: ' + JSON.stringify(report.longTasks));
+// Control: at a twenty times slower processor a swap does make long frames, and they are attributed to the
+// library's script, so the gate above cannot pass for want of data.
+await page.evaluate(() => { window.hsclFrames = []; });
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
+await page.locator('select[name="class"]').selectOption('hunter');
+await page.waitForURL(/class=hunter/);
+await settled();
+await page.waitForTimeout(300);
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+check(await page.evaluate(() => window.hsclFrames.some(frame => frame.scripts.some(script => script.ours))), 'Long frames of a swap are attributed to library.js');
 
 // Keyboard: the mode switch and filters are reachable and show focus.
 await page.goto(`${base}/library/`);

@@ -63,7 +63,8 @@ path).
 Without reloads (`library.js`): filters, search, the mana/tier/pool rows, grid/table, pages, the
 Standard/Wild/Battlegrounds tabs, the Battlegrounds kind tabs and the card page's rank switch fetch the
 same server-rendered address and swap only what changed. Containers on the way to the list and to the
-focused field are walked, and their children are matched by tag and class. A part that appears or disappears
+focused field are walked, and their children are matched by tag and class (form fields also by their
+control's name). A part that appears or disappears
 (page links, the reset link) is inserted or removed alone; the form stays in place. The page markup is wrapped in `#hscl-root`
 (`display: contents`) with an end marker, so the script parses only that slice; the list is in
 `#hscl-results`. The address (`pushState`), title and Back/Forward follow; the browser keeps
@@ -86,12 +87,15 @@ focused field are walked, and their children are matched by tag and class. A par
   it do not jump (CLS 0 in the
   tests, also with a 1.2 s answer). Parsing, the swap, the address update and painting run in
   separate tasks. A long list swaps in its first 12 cards or rows; the rest follow 12 per task. The page
-  links come after the last batch. Back/Forward swaps the whole list so the scroll position can be
+  links come after the last list of the part is complete; the status line is read from the new page
+  before it is inserted, so it still names the page. After paging with the keyboard, the focus goes to
+  the current page in the new page links. Back/Forward swaps the whole list so the scroll position can be
   restored. Cards below the fold use `content-visibility: auto` with a placeholder height of 295 px
   (235 px under 768 px). The address update runs in its own task: `pushState` restyles every link,
-  about 15 ms at 4×. History calls sit in `try`, because Safari throws when they are rate-limited.
+  about 15 ms at 4×. A newer request holds it back: a cancelled request writes it, Back/Forward drops it. History calls sit in `try`, because Safari throws when they are rate-limited.
   The integration gate observes long animation frames at a 4× CPU slowdown: per swap, at most 50 ms of
-  `library.js` script, at most 15 ms of forced style and layout, and no frame blocking more than 10 ms.
+  `library.js` script, at most 15 ms of forced style and layout, and no frame blocking more than 10 ms. The gate also checks that the browser reports long animation
+  frames, and that a control swap at 20× is attributed to `library.js`.
   Raw long tasks are only reported (`report.json` → `longTasks`), because on the one-CPU container they
   also hold rendering and CPU quota stalls.
 - A polite status outside the swapped markup (`#hscl-live`) reads the «Найдено N» line or the new
