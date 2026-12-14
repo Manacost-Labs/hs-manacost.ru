@@ -29,6 +29,11 @@ const thirdParty = url => /^https?:/.test(url) && !url.startsWith(base);
 // and the suite proves that nothing is written while the gallery runs.
 async function login(user, password, width = 1440, height = 1000, landing = gallery) {
   const context = await browser.newContext({ viewport: { width, height }, locale: 'ru-RU' });
+  // The [video] preview loads MediaElement. Its script loader rejects without an
+  // error when YouTube is offline. The gallery checks markup, not video playback.
+  await context.route('https://www.youtube.com/player_api', route => route.fulfill({
+    contentType: 'application/javascript', body: '/* Offline YouTube player */',
+  }));
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
   context.setDefaultTimeout(90000);
   const page = await context.newPage();
