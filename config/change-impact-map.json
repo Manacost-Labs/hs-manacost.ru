@@ -140,6 +140,16 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_hs_roles", "bash ops/integration/hs-roles.sh", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-hearthpulse-users.php", "wordpress/mu-plugins/hs-hearthpulse-users/**", "tests/test_hearthpulse_users.py", "tests/fixtures/hs-hearthpulse-users.php", "tests/hearthpulse-users/**", "ops/integration/hearthpulse-users.sh", "docs/runbooks/hearthpulse-users.md"],
+      "owner": "hearthpulse-users-admin",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["wp-admin", "security", "privacy", "responsive-ui", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-admin-ui", "wp-plugin-development", "agent-security-and-hardening", "wordpress-privacy-consent", "wordpress-accessibility", "playwright"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_hearthpulse_users", "bash ops/integration/hearthpulse-users.sh", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-admin-settings-hub.php", "wordpress/mu-plugins/hs-admin-settings-hub/**", "tests/test_admin_menus.py", "tests/admin-menus/**", "ops/integration/admin-menus.sh"],
       "owner": "admin-navigation",
       "classified": true,

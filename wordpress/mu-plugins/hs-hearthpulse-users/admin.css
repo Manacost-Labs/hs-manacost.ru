@@ -1,0 +1,130 @@
+/* «Пользователи → HearthPulse» (hs-hearthpulse-users). Scoped to .hs-hp-users; native WordPress controls. */
+.hs-hp-users {
+	--hs-hp-users-muted: #50575e;
+	--hs-hp-users-line: #c3c4c7;
+}
+
+.hs-hp-users-lead,
+.hs-hp-users-hint,
+.hs-hp-users-empty {
+	color: var(--hs-hp-users-muted);
+}
+
+.hs-hp-users-lead {
+	max-width: 760px;
+	margin: 8px 0 12px;
+}
+
+.hs-hp-users-facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 20px;
+	margin: 0 0 8px;
+	padding: 10px 12px;
+	border-left: 4px solid #0b3a52;
+	background: #fff;
+}
+
+.hs-hp-users-facts li {
+	margin: 0;
+}
+
+.hs-hp-users-filters select {
+	max-width: 13rem;
+}
+
+.hs-hp-users-check {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin: 0 8px 0 2px;
+	line-height: 30px;
+	vertical-align: middle;
+}
+
+.hs-hp-users-reset {
+	line-height: 30px;
+}
+
+.hs-hp-users .column-name .hs-hp-users-email,
+.hs-hp-users .column-name .hs-hp-users-note {
+	display: block;
+	overflow-wrap: anywhere;
+	color: var(--hs-hp-users-muted);
+}
+
+.hs-hp-users .column-name .hs-hp-users-note {
+	font-style: italic;
+}
+
+.hs-hp-users .column-providers {
+	width: 16%;
+}
+
+.hs-hp-users .column-subscription {
+	width: 18%;
+}
+
+.hs-hp-users .column-country {
+	width: 9%;
+}
+
+.hs-hp-users .column-created,
+.hs-hp-users .column-seen {
+	width: 11%;
+}
+
+.hs-hp-users-back {
+	margin: 12px 0 0;
+}
+
+.hs-hp-users-fields td {
+	overflow-wrap: anywhere;
+}
+
+.hs-hp-users-list {
+	max-width: 1100px;
+}
+
+.hs-hp-users-list td {
+	overflow-wrap: anywhere;
+}
+
+@media screen and (max-width: 782px) {
+	.hs-hp-users-filters {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		float: none;
+		margin-bottom: 8px;
+	}
+
+	.hs-hp-users-filters select {
+		max-width: none;
+		flex: 1 1 100%;
+		width: 100%;
+	}
+
+	.hs-hp-users .tablenav.top .actions.hs-hp-users-filters {
+		display: flex;
+	}
+
+	.hs-hp-users-list thead {
+		display: none;
+	}
+
+	.hs-hp-users-list tr,
+	.hs-hp-users-list td {
+		display: block;
+	}
+
+	.hs-hp-users-list tr {
+		border-bottom: 1px solid var(--hs-hp-users-line);
+	}
+
+	.hs-hp-users-list td::before {
+		content: attr(data-label) ": ";
+		color: var(--hs-hp-users-muted);
+		font-weight: 600;
+	}
+}

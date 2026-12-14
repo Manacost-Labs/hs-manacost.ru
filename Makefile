@@ -155,6 +155,7 @@ integration:
 	@bash ops/integration/article-images.sh
 	@bash ops/integration/shortcodes-gallery.sh
 	@bash ops/integration/hs-roles.sh
+	@bash ops/integration/hearthpulse-users.sh
 	@bash ops/integration/image-frame.sh
 
 visual:
