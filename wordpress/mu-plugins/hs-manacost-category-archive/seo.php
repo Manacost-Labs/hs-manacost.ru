@@ -35,6 +35,48 @@ final class HS_Category_Archive_Seo {
 		add_filter( 'indexpilot_robots', array( self::class, 'robots' ), 20, 2 );
 	}
 
+	/**
+	 * Apply metadata only after the VIP listing query has confirmed the requested page exists.
+	 *
+	 * @param WP_Post $post    Hub page.
+	 * @param int     $paged   Listing page number.
+	 * @param bool    $variant A filtered or noncanonical request.
+	 */
+	public static function vip_meta( WP_Post $post, int $paged, bool $variant ): void {
+		if ( is_preview() || 'publish' !== $post->post_status || '' !== $post->post_password ) {
+			return;
+		}
+		$host = isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '';
+		if ( 'hs-manacost.ru' === $host && empty( wp_robots_noindex( array() )['noindex'] ) && ( $variant || $paged > 1 ) ) {
+			add_filter(
+				'indexpilot_robots',
+				static fn( $robots ): array => $variant
+					? array( 'noindex', in_array( 'nofollow', (array) $robots, true ) ? 'nofollow' : 'follow' )
+					: array_merge( array( 'index', 'follow' ), self::PREVIEW_LIMITS ),
+				30
+			);
+		}
+		if ( $variant || $paged < 2 ) {
+			return;
+		}
+
+		$canonical = static fn(): string => 'https://hs-manacost.ru/viprazdel/page/' . $paged . '/';
+		add_filter( 'indexpilot_canonical', $canonical, 20 );
+		add_filter( 'aioseo_canonical_url', $canonical, 20 );
+		add_filter(
+			'get_canonical_url',
+			static fn( string $url, WP_Post $subject ): string => $subject->ID === $post->ID ? $canonical() : $url,
+			20,
+			2
+		);
+		foreach ( array( 'pre_get_document_title', 'wp_title', 'indexpilot_title', 'aioseo_title' ) as $hook ) {
+			add_filter( $hook, static fn(): string => 'VIP-раздел Hearthstone — страница ' . $paged . ' | Манакост', 100000 );
+		}
+		foreach ( array( 'indexpilot_description', 'aioseo_description' ) as $hook ) {
+			add_filter( $hook, static fn(): string => 'Страница ' . $paged . ' VIP-раздела Манакост. Анонсы гайдов по Hearthstone, разборов меты и колод. Полные материалы доступны подписчикам.', 100000 );
+		}
+	}
+
 	/** The mode archive covers updates and guides. The tier list ranks individual builds. */
 	public static function battlegrounds_meta(): void {
 		if ( ! is_category( 'polya-srazhenij' ) || is_feed() || is_paged() || 'new' !== HS_Category_Archive::sort() ) {
