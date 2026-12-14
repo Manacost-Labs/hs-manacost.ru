@@ -145,6 +145,7 @@ if ('library' === $argv[1]) {
 	check(is_callable($handler), 'missing attachment resolver');
 	$cases = [
 		['top-decks',22933,0,77308],
+		['hearthstone-meta',122469,0,77308],
 		['random-v-hearthstone/random-hearthstone-2',42506,42484,42484],
 		['boss-novogo-dopolneniya-chernaya-gora/1-boss-hs-manacost',4975,4973,4973],
 		['luchshie-kolody-s-mexa-ktunom/ktun-chernoknizhnik',91494,91490,91490],
@@ -166,6 +167,13 @@ if ('library' === $argv[1]) {
 		$redirect = null;
 		$handler();
 		check($redirect === [home_url('/'.$targets[$target]->post_name.'/'),301], 'direct target '.$path);
+		if ('hearthstone-meta' === $path) {
+			$redirect = null;
+			$_SERVER['REQUEST_URI'] = '/hearthstone-meta?utm_source=test';
+			$handler();
+			check($redirect === [home_url('/hearthstone-top-decks/'),301], 'slashless meta path');
+			$_SERVER['REQUEST_URI'] = '/hearthstone-meta/';
+		}
 		$redirect = null;
 		$targets[$target]->post_password = 'protected';
 		$handler();
