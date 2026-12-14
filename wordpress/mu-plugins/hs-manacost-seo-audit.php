@@ -17,6 +17,7 @@ require_once __DIR__ . '/hs-manacost-seo-audit/class-sections-sitemap.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-legacy-shortcodes.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-content-seo.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-feed.php';
+require_once __DIR__ . '/hs-manacost-seo-audit/class-feed-sitemap.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-archives.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-article.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-attachments.php';
@@ -37,6 +38,7 @@ final class HS_Manacost_SEO_Audit {
 		HS_Manacost_SEO_Decks_Routes::register();
 		HS_Manacost_SEO_Decks_Schema::register();
 		HS_Manacost_SEO_Decks_Sitemap::register();
+		add_action( 'parse_request', array( HS_Manacost_SEO_Feed_Sitemap::class, 'start' ), 0 );
 		HS_Manacost_SEO_Sections_Sitemap::register();
 		HS_Manacost_SEO_Legacy_Shortcodes::register();
 		HS_Manacost_SEO_Content::register();

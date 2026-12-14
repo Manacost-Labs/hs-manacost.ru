@@ -208,6 +208,7 @@ $updates = array(
 $links = HS_Site_Feed_Render::updates( $updates );
 check( str_contains( $links, '/p/22/' ) && str_contains( $links, '38.2.1' ) && 1 === substr_count( $links, '/p/' ), 'latest release only' );
 check( str_contains( $links, '/category/novosti/' ), 'archive' );
+check( 1 === substr_count( $links, '/hearthstone-top-decks/' ), 'decks from updates' );
 $updates[2]->post_password = 'protected';
 check( ! str_contains( HS_Site_Feed_Render::updates( array_slice( $updates, 0, 3 ) ), '/p/' ), 'no protected or teaser links' );
 
