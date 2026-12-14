@@ -262,9 +262,9 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers {
 #hs-arena-card-tiers .hs-ctl-switch__name {
 	display: block;
 	max-width: 100%;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	line-height: 1.2;
+	overflow-wrap: anywhere;
+	text-align: center;
 }
 
 #hs-arena-card-tiers .hs-ctl-switch__all {
@@ -288,9 +288,7 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers {
 
 /* ---------- Introduction and sections ---------- */
 
-#hs-arena-card-tiers .hs-ctl-intro,
-#hs-arena-card-tiers .hs-ctl-note,
-#hs-arena-card-tiers .hs-ctl-section__lead {
+#hs-arena-card-tiers .hs-ctl-note {
 	max-width: 820px;
 	margin: 0 0 14px;
 	color: var(--ctl-muted);
@@ -299,10 +297,6 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers {
 }
 
 #hs-arena-card-tiers .hs-ctl-note a,
-#hs-arena-card-tiers .hs-ctl-intro a {
-	color: var(--ctl-accent);
-}
-
 #hs-arena-card-tiers .hs-ctl-h2 {
 	position: relative;
 	margin: 0 0 10px;

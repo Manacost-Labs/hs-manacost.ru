@@ -231,7 +231,6 @@ final class HS_Arena_Card_Tiers_Blocks {
 				. '<ol class="hs-ctl-best" aria-label="Лучшие карты">' . $best . '</ol></a></li>';
 		}
 		return '' === $items ? '' : '<section class="hs-ctl-section" aria-labelledby="hs-ctl-classes-title"><h2 class="hs-ctl-h2" id="hs-ctl-classes-title">Тир-лист по классам</h2>'
-			. '<p class="hs-ctl-section__lead">Все карты класса вместе с нейтральными — на странице класса. Ниже — сколько карт класса в каждом тире и три лучшие из них.</p>'
 			. '<ul class="hs-ctl-classes">' . $items . '</ul></section>';
 	}
 

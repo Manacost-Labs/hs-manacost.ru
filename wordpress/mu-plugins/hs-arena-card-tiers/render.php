@@ -65,7 +65,6 @@ final class HS_Arena_Card_Tiers_Render {
 
 	public const SEARCH = '<svg class="hs-ctl-search__icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14"/></svg>';
 	/** Neutral crest: a plain ring, the class crests are pictures. */
-	private const NEUTRAL = '<svg class="hs-ctl-crest" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.5" fill="#8a8f94" stroke="#4b5156" stroke-width="2"/><path d="M12 6.5l4 5.5-4 5.5-4-5.5z" fill="#eef0f2"/></svg>';
 
 	/**
 	 * Filter state from query values: only known keys and values survive.
@@ -170,7 +169,6 @@ final class HS_Arena_Card_Tiers_Render {
 		}
 		return self::frame(
 			$nav
-			. '<p class="hs-ctl-intro">' . self::intro( $page, count( $cards ), $stored['days'] ) . '</p>'
 			. HS_Arena_Card_Tiers_Blocks::filters( $page, $cards, $state, $seen )
 			. HS_Arena_Card_Tiers_Blocks::table( $page, $body, $state )
 			. '<p class="hs-ctl-note hs-ctl-empty" data-empty' . ( 0 === $seen ? '' : ' hidden' ) . '>Ничего не нашлось: ослабьте фильтры или <a href="' . esc_url( HS_Arena_Card_Tiers_Page::path( $page ) ) . '" data-reset>сбросьте их</a>.</p>'
@@ -283,30 +281,6 @@ final class HS_Arena_Card_Tiers_Render {
 	}
 
 	/**
-	 * Introduction under the switcher: what the page shows and how to read it.
-	 *
-	 * @param string $page  'all' or a class slug.
-	 * @param int    $count Cards on the page.
-	 * @param int    $days  Days the statistics cover.
-	 */
-	private static function intro( string $page, int $count, int $days ): string {
-		$period = $days > 0 ? ' за последние ' . $days . ' ' . self::plural( $days, 'день', 'дня', 'дней' ) : '';
-		if ( 'all' === $page ) {
-			$text = 'Здесь собраны карты тиров S и A всех классов — ' . $count . ' ' . self::plural( $count, 'карта', 'карты', 'карт' )
-				. ', которые чаще всего приводят колоду к победам на Арене' . $period . '. Тир зависит от винрейта колод с картой: чем он выше, тем ближе карта к S. '
-				. 'Выберите класс выше, чтобы увидеть все его карты вместе с нейтральными, или отфильтруйте список по стоимости, редкости и типу.';
-		} elseif ( 'neutral' === $page ) {
-			$text = 'Все ' . $count . ' ' . self::plural( $count, 'нейтральная карта', 'нейтральные карты', 'нейтральных карт' ) . ' Арены с тиром и статистикой' . $period
-				. '. Нейтральные карты приходят на драфте любому классу, поэтому их оценка — общая для всех. Сравнивайте винрейт колоды с частотой выбора: карта с высоким винрейтом, которую редко берут, часто недооценена.';
-		} else {
-			$text = 'Тир-лист для драфта за ' . HS_Arena_Card_Tiers_Data::GENITIVE[ $page ] . ': ' . $count . ' ' . self::plural( $count, 'карта', 'карты', 'карт' )
-				. ' — классовые и нейтральные' . $period . '. Тир зависит от винрейта колод с картой: чем он выше, тем ближе карта к S. '
-				. 'Фильтр «Карты» оставляет только классовые или только нейтральные, а заголовки столбцов сортируют таблицу.';
-		}
-		return esc_html( $text );
-	}
-
-	/**
 	 * Главная › Арена › Тир-лист карт [› Класс].
 	 *
 	 * @param string $page 'all' or a class slug.
@@ -377,17 +351,16 @@ final class HS_Arena_Card_Tiers_Render {
 	}
 
 	/**
-	 * Class crest: the local class picture, a plain ring for neutral cards.
+	 * Class crest: the local class picture; neutral cards get a crest with The Coin art in the same frame.
 	 *
 	 * @param string $key   Class slug or neutral.
 	 * @param int    $size  Pixels.
 	 * @param bool   $eager Whether it is above the fold (no lazy loading).
 	 */
 	public static function crest( string $key, int $size, bool $eager ): string {
-		if ( 'neutral' === $key || ! isset( HS_Arena_Card_Tiers_Data::GENITIVE[ $key ] ) ) {
-			return str_replace( array( 'width="24" height="24"' ), array( 'width="' . $size . '" height="' . $size . '"' ), self::NEUTRAL );
-		}
-		$file = dirname( __DIR__ ) . '/hs-arena-legendaries/classes/' . str_replace( '-', '', $key ) . '.webp';
+		$file = 'neutral' === $key || ! isset( HS_Arena_Card_Tiers_Data::GENITIVE[ $key ] )
+			? __DIR__ . '/neutral.webp'
+			: dirname( __DIR__ ) . '/hs-arena-legendaries/classes/' . str_replace( '-', '', $key ) . '.webp';
 		return '<img class="hs-ctl-crest" src="' . esc_url( plugin_dir_url( $file ) . basename( $file ) ) . '" alt="" width="' . $size . '" height="' . $size . '" decoding="async"' . ( $eager ? ' data-no-lazy="1"' : ' loading="lazy"' ) . '>';
 	}
 
