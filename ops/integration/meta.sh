@@ -34,12 +34,22 @@ cli eval-file /var/www/html/.integration/meta-setup.php > "$out/fixture.json"
 cli eval-file /var/www/html/.integration/meta-verify.php
 port=$(sed -n 's/^WP_TEST_PORT=//p' .artifacts/integration/runtime.env)
 audit() {
-    curl -fsS "http://127.0.0.1:$port$1" > "$out/$2.html"
+    local headers=()
+    if [[ $3 == mirror ]]; then
+        headers=(-H "Host: hs-manacost.com:$port" -D "$out/$2.headers")
+    fi
+    curl -fsS "${headers[@]}" "http://127.0.0.1:$port$1" > "$out/$2.html"
+    if [[ $3 == mirror ]]; then
+        grep -Eiq '^X-Manacost-Mirror: active[[:space:]]*$' "$out/$2.headers"
+        grep -Eiq '^X-Robots-Tag: noindex, follow[[:space:]]*$' "$out/$2.headers"
+    fi
     python3 .agents/skills/hearthpulse-page-port/scripts/audit_port_page.py --file "$out/$2.html" \
         --host "$3" --expect-canonical "https://hs-manacost.ru${1%%\?*}" "${@:4}"
 }
 audit /meta/ standard primary
 audit /meta/wild/ wild primary
+audit /meta/ standard-mirror mirror
+audit /meta/wild/ wild-mirror mirror
 audit '/meta/?rank=legend' filtered primary --expect-noindex
 cli option update blog_public 0 --quiet
 audit /meta/ hidden staging

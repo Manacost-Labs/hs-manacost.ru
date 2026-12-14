@@ -32,6 +32,8 @@ final class HS_Meta_Page {
 		add_filter( 'pre_handle_404', array( self::class, 'pre_handle_404' ), 20, 2 );
 		add_action( 'template_redirect', array( self::class, 'prepare' ), 1 );
 		add_action( 'hs_archetypes_sync_result', array( self::class, 'synced' ) );
+		add_action( 'edited_deck_archetype', array( self::class, 'purge' ) );
+		add_action( 'hs_archetypes_lookup_updated', array( self::class, 'purge' ) );
 		foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $prefix ) {
 			add_action( $prefix . self::DISABLE_OPTION, array( self::class, 'purge' ) );
 			add_action( $prefix . HS_Archetypes_Page::DISABLE_OPTION, array( self::class, 'purge' ) );
@@ -154,7 +156,8 @@ final class HS_Meta_Page {
 		}
 		$slug = (string) $wp_query->get( 'hs_meta_detail' );
 		if ( '' !== $slug ) {
-			wp_safe_redirect( HS_Archetypes_Page::detail_path( $format, $slug ), 301, 'Manacost' );
+			$target = null === HS_Archetypes_Data::item( $format, $slug ) ? self::PATHS[ $format ] : HS_Archetypes_Page::detail_path( $format, $slug );
+			wp_safe_redirect( $target, 301, 'Manacost' );
 			exit;
 		}
 		$query   = wp_unslash( $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- public read-only filters.

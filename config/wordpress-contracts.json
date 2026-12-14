@@ -3653,7 +3653,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-meta/page.php",
-        "line": 45
+        "line": 47
       },
       {
         "name": "hs_roles_pruned_backup",

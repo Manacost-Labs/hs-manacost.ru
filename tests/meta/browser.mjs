@@ -36,7 +36,8 @@ async function swap(link, input = 'pointer') {
 for (const [from, to] of [
 	['/standard/meta', '/meta/'], ['/standard/meta/wild/?rank=top', '/meta/wild/?rank=top'],
 	['/meta/?format=wild', '/meta/wild/'], ['/standard/meta/standard/chef-druid', '/archetypes/chef-druid/'],
-	['/standard/meta/wild/chef-druid/', '/archetypes/wild/chef-druid/'],
+	['/standard/meta/wild/' + fixture.wildTop + '/', '/archetypes/wild/' + fixture.wildTop + '/'],
+	['/standard/meta/wild/chef-druid/', '/meta/wild/'],
 ]) {
 	const response = await page.request.get(from, { maxRedirects: 0 });
 	assert.equal(response.status(), 301, from);
@@ -124,15 +125,21 @@ await page.evaluate(() => {
 		}
 	}).observe({ type: 'long-animation-frame' });
 	requestAnimationFrame(() => {
-		const stop = performance.now() + 120;
-		while (performance.now() < stop) { /* known over-budget frame */ }
-		document.body.style.setProperty('--control', '1');
+		const probe = document.body.appendChild(document.createElement('div'));
+		probe.style.cssText = 'position:absolute;visibility:hidden;width:1px';
+		const stop = performance.now() + 180;
+		// Invalidate and synchronously read layout in the same frame.
+		while (performance.now() < stop) probe.style.width = (3 - probe.offsetWidth) + 'px';
+		probe.remove();
 	});
 });
 const overBudget = frame => frame.script > 50 || frame.forced > 15 || frame.blocking > 10;
-await page.waitForFunction(() => window.framesSeen.some(f => f.script > 50 && f.blocking > 10));
-const control = await page.evaluate(() => window.framesSeen.find(f => f.script > 50 && f.blocking > 10));
-assert(overBudget(control), 'positive control trips the gate');
+const control = await (await page.waitForFunction(() =>
+	window.framesSeen.find(f => f.script > 50 && f.forced > 15 && f.blocking > 10)
+)).jsonValue();
+for (const metric of ['script', 'forced', 'blocking']) {
+	assert(overBudget({ [metric]: control[metric] }), 'positive control trips the ' + metric + ' gate alone');
+}
 // Warm one rank, then dispatch clicks without pointer movement, scrolling or header hover.
 await swap(nav('rank', 'rank=all'), 'measure');
 await page.waitForTimeout(400);
