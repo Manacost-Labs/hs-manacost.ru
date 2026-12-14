@@ -451,6 +451,12 @@
             if (!form.length) {
                 return;
             }
+            ['arena_class', 'arena_hero_class', 'arena_record', 'arena_search', 'arena_period', 'arena_sort'].forEach(function(param) {
+                var field = form.find('[name="' + param + '"]');
+                if (field.length) {
+                    field.val(params.get(param) || '');
+                }
+            });
             var page = parseInt(params.get('arena_page'), 10) || 1;
             form.find('[data-maf-page]').val(String(page));
             loadFeed(feed, false);

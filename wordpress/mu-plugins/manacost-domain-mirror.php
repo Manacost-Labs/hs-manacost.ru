@@ -34,8 +34,8 @@ final class Manacost_Domain_Mirror {
 		add_action( 'parse_request', array( __CLASS__, 'redirect_mirror_sitemaps' ), -1000 );
 		add_action( 'send_headers', array( __CLASS__, 'send_mirror_headers' ), 1000 );
 		add_filter( 'wp_headers', array( __CLASS__, 'filter_headers' ), 1000 );
-		add_filter( 'wp_robots', array( __CLASS__, 'filter_robots' ), 1000 );
-		add_filter( 'indexpilot_robots', array( __CLASS__, 'filter_indexpilot_robots' ), 1000 );
+		add_filter( 'wp_robots', array( __CLASS__, 'filter_robots' ), 999999 );
+		add_filter( 'indexpilot_robots', array( __CLASS__, 'filter_indexpilot_robots' ), 999999 );
 		add_filter( 'robots_txt', array( __CLASS__, 'filter_robots_txt' ), 1000, 2 );
 		add_filter( 'redirect_canonical', array( __CLASS__, 'filter_redirect' ), 1000, 2 );
 		add_filter( 'wp_redirect', array( __CLASS__, 'filter_redirect' ), 1000, 2 );
@@ -124,7 +124,7 @@ final class Manacost_Domain_Mirror {
 			return;
 		}
 
-		header( 'X-Robots-Tag: noindex, follow', true );
+		header( self::is_direct_host() ? 'X-Robots-Tag: noindex, nofollow' : 'X-Robots-Tag: noindex, follow', true );
 		header( 'Location: https://' . self::PRIMARY_HOST . $path, true, 301 );
 		exit;
 	}

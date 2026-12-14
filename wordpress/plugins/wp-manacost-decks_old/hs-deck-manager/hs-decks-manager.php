@@ -128,7 +128,7 @@ class HS_Decks_Manager {
             // Ассеты регистрируются лениво из enqueue_front_assets(), только
             // когда страница действительно отрендерила deck-shortcode.
             add_filter('the_content', array($this, 'inject_deck_into_single'));
-            add_filter('wp_robots', array($this, 'filter_wp_robots'), 1000);
+            add_filter('wp_robots', array($this, 'filter_wp_robots'), 999);
             add_filter('indexpilot_robots', array($this, 'filter_indexpilot_robots'), 30, 2);
             add_filter('aioseo_robots_meta', array($this, 'filter_aioseo_robots_meta'), 20);
             add_action('send_headers', array($this, 'send_deck_robots_header'), 20);
@@ -4660,29 +4660,31 @@ class HS_Decks_Manager {
         $subtype = is_object($context) ? (string) ($context->subtype ?? '') : '';
         $obj_id = is_object($context) ? (int) ($context->object_id ?? 0) : 0;
 
+        $follow = in_array('nofollow', $robots, true) ? 'nofollow' : 'follow';
+
         if (($type === 'post' && $subtype === 'hs_deck') || is_singular('hs_deck')) {
             $deck_id = $obj_id > 0 ? $obj_id : get_queried_object_id();
             if (self::is_deck_indexable($deck_id)) {
-                $clean = array_values(array_diff($robots, array('noindex', 'nofollow')));
+                $clean = array_values(array_diff($robots, array('noindex', 'follow', 'nofollow')));
                 if (!in_array('index', $clean, true)) {
                     array_unshift($clean, 'index');
                 }
-                if (!in_array('follow', $clean, true)) {
-                    $clean[] = 'follow';
-                }
+                $clean[] = $follow;
                 return array_values(array_unique($clean));
             }
-            return array('noindex', 'follow');
+            return array('noindex', $follow);
         }
 
         if (($type === 'term' && $subtype === 'deck_archetype') || is_tax('deck_archetype')) {
-            $clean = array_values(array_diff($robots, array('noindex', 'nofollow')));
+            $term = $obj_id > 0 ? get_term($obj_id, 'deck_archetype') : $this->get_current_archetype_term_for_seo();
+            if ($term instanceof WP_Term && ($this->is_placeholder_archetype_slug($term->slug) || filter_var(get_term_meta($term->term_id, '_indexpilot_noindex', true), FILTER_VALIDATE_BOOLEAN))) {
+                return array('noindex', $follow);
+            }
+            $clean = array_values(array_diff($robots, array('noindex', 'follow', 'nofollow')));
             if (!in_array('index', $clean, true)) {
                 array_unshift($clean, 'index');
             }
-            if (!in_array('follow', $clean, true)) {
-                $clean[] = 'follow';
-            }
+            $clean[] = $follow;
             return array_values(array_unique($clean));
         }
 
@@ -4690,25 +4692,41 @@ class HS_Decks_Manager {
     }
 
     public function filter_wp_robots($robots) {
-        if ('0' === (string) get_option('blog_public')) {
+        if ('0' === (string) get_option('blog_public') || !is_array($robots)) {
             return $robots;
         }
+        $keep_nofollow = !empty($robots['nofollow']);
         if (is_singular('hs_deck')) {
             if (self::is_deck_indexable(get_queried_object_id())) {
-                unset($robots['noindex'], $robots['nofollow']);
+                unset($robots['noindex']);
                 $robots['index'] = true;
-                $robots['follow'] = true;
+                if (!$keep_nofollow) {
+                    $robots['follow'] = true;
+                }
             } else {
-                unset($robots['index'], $robots['nofollow'], $robots['max-image-preview'], $robots['max-snippet'], $robots['max-video-preview']);
+                unset($robots['index'], $robots['max-image-preview'], $robots['max-snippet'], $robots['max-video-preview']);
                 $robots['noindex'] = true;
-                $robots['follow'] = true;
+                if (!$keep_nofollow) {
+                    $robots['follow'] = true;
+                }
             }
         }
 
         if (is_tax('deck_archetype')) {
-            unset($robots['noindex'], $robots['nofollow']);
-            $robots['index'] = true;
-            $robots['follow'] = true;
+            $term = $this->get_current_archetype_term_for_seo();
+            if ($term instanceof WP_Term && ($this->is_placeholder_archetype_slug($term->slug) || filter_var(get_term_meta($term->term_id, '_indexpilot_noindex', true), FILTER_VALIDATE_BOOLEAN))) {
+                unset($robots['index'], $robots['max-image-preview'], $robots['max-snippet'], $robots['max-video-preview']);
+                $robots['noindex'] = true;
+                if (!$keep_nofollow) {
+                    $robots['follow'] = true;
+                }
+            } else {
+                unset($robots['noindex']);
+                $robots['index'] = true;
+                if (!$keep_nofollow) {
+                    $robots['follow'] = true;
+                }
+            }
         }
 
         return $robots;
@@ -4716,23 +4734,39 @@ class HS_Decks_Manager {
 
     public function filter_aioseo_robots_meta($attributes) {
         $attributes = is_array($attributes) ? $attributes : array();
+        if ('0' === (string) get_option('blog_public')) {
+            return $attributes;
+        }
+        $keep_nofollow = !empty($attributes['nofollow']);
 
         if (is_singular('hs_deck')) {
             if (self::is_deck_indexable(get_queried_object_id())) {
-                unset($attributes['noindex'], $attributes['nofollow']);
+                unset($attributes['noindex']);
                 $attributes['index'] = 'index';
-                $attributes['follow'] = 'follow';
+                if (!$keep_nofollow) {
+                    $attributes['follow'] = 'follow';
+                }
             } else {
-                unset($attributes['index'], $attributes['nofollow']);
+                unset($attributes['index']);
                 $attributes['noindex'] = 'noindex';
-                $attributes['follow'] = 'follow';
+                if (!$keep_nofollow) {
+                    $attributes['follow'] = 'follow';
+                }
             }
         }
 
         if (is_tax('deck_archetype')) {
-            unset($attributes['noindex'], $attributes['nofollow']);
-            $attributes['index'] = 'index';
-            $attributes['follow'] = 'follow';
+            $term = $this->get_current_archetype_term_for_seo();
+            if ($term instanceof WP_Term && ($this->is_placeholder_archetype_slug($term->slug) || filter_var(get_term_meta($term->term_id, '_indexpilot_noindex', true), FILTER_VALIDATE_BOOLEAN))) {
+                unset($attributes['index']);
+                $attributes['noindex'] = 'noindex';
+            } else {
+                unset($attributes['noindex']);
+                $attributes['index'] = 'index';
+            }
+            if (!$keep_nofollow) {
+                $attributes['follow'] = 'follow';
+            }
         }
 
         return $attributes;
@@ -5234,7 +5268,7 @@ class HS_Decks_Manager {
         $has_seo_plugin = function_exists('aioseo') || class_exists('IndexPilot\\Plugin');
         if ($has_seo_plugin) {
             ?>
-            <script type="application/ld+json"><?php echo wp_json_encode($data['schema'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?></script>
+            <script type="application/ld+json"><?php echo wp_json_encode($data['schema'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG); ?></script>
             <?php
             return;
         }
@@ -5255,7 +5289,7 @@ class HS_Decks_Manager {
         <?php endif; ?>
         <meta name="twitter:title" content="<?php echo esc_attr($data['title']); ?>">
         <meta name="twitter:description" content="<?php echo esc_attr($data['description']); ?>">
-        <script type="application/ld+json"><?php echo wp_json_encode($data['schema'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?></script>
+        <script type="application/ld+json"><?php echo wp_json_encode($data['schema'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG); ?></script>
         <?php
     }
     

@@ -38,7 +38,7 @@ final class HS_Manacost_SEO_Sections_Sitemap {
 	public static function available(): bool {
 		return 'production' === wp_get_environment_type()
 			&& 'https://hs-manacost.ru' === home_url()
-			&& ( ! class_exists( 'Manacost_Domain_Mirror' ) || ! Manacost_Domain_Mirror::is_mirror() )
+			&& ( ! class_exists( 'Manacost_Domain_Mirror' ) || ( ! Manacost_Domain_Mirror::is_mirror() && ! Manacost_Domain_Mirror::is_direct_host() ) )
 			&& '1' === (string) get_option( 'blog_public' );
 	}
 

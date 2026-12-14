@@ -320,79 +320,92 @@ final class HS_Seo_Plans_20261214 {
 	public static function write( array $current, array $target ): void {
 		global $wpdb;
 
-		foreach ( $target['statuses'] as $post_id => $status ) {
-			$id = (int) $post_id;
-			if ( ( $current['statuses'][ $post_id ] ?? null ) === $status ) {
-				continue;
-			}
-			$res = wp_update_post(
-				array(
-					'ID'          => $id,
-					'post_status' => (string) $status,
-				),
-				true
-			);
-			if ( is_wp_error( $res ) ) {
-				WP_CLI::error( "Failed to update status for post {$id}: " . $res->get_error_message() );
-			}
-			clean_post_cache( $id );
+		// WP-CLI runs as user 0 unless --user is passed; bypass KSES so wp_update_post()
+		// never strips existing editor HTML or breaks rollback content equality.
+		$kses_removed = false;
+		if ( function_exists( 'kses_remove_filters' ) ) {
+			kses_remove_filters();
+			$kses_removed = true;
 		}
+		try {
+			foreach ( $target['statuses'] as $post_id => $status ) {
+				$id = (int) $post_id;
+				if ( ( $current['statuses'][ $post_id ] ?? null ) === $status ) {
+					continue;
+				}
+				$res = wp_update_post(
+					array(
+						'ID'          => $id,
+						'post_status' => (string) $status,
+					),
+					true
+				);
+				if ( is_wp_error( $res ) ) {
+					WP_CLI::error( "Failed to update status for post {$id}: " . $res->get_error_message() );
+				}
+				clean_post_cache( $id );
+			}
 
-		foreach ( $target['noindex'] as $post_id => $val ) {
-			$id = (int) $post_id;
-			if ( ( $current['noindex'][ $post_id ] ?? null ) === $val ) {
-				continue;
+			foreach ( $target['noindex'] as $post_id => $val ) {
+				$id = (int) $post_id;
+				if ( ( $current['noindex'][ $post_id ] ?? null ) === $val ) {
+					continue;
+				}
+				if ( '' === (string) $val ) {
+					delete_post_meta( $id, '_indexpilot_noindex' );
+				} else {
+					update_post_meta( $id, '_indexpilot_noindex', (string) $val );
+				}
+				clean_post_cache( $id );
 			}
-			if ( '' === (string) $val ) {
-				delete_post_meta( $id, '_indexpilot_noindex' );
-			} else {
-				update_post_meta( $id, '_indexpilot_noindex', (string) $val );
-			}
-			clean_post_cache( $id );
-		}
 
-		if ( is_array( $target['redirect_1067'] ) && ( $current['redirect_1067']['enabled'] ?? null ) !== $target['redirect_1067']['enabled'] ) {
-			$redirect_table = $wpdb->prefix . 'indexpilot_redirects';
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- reversible update on IndexPilot's custom redirects table.
-			$updated = $wpdb->update(
-				$redirect_table,
-				array( 'enabled' => (int) $target['redirect_1067']['enabled'] ),
-				array( 'id' => self::ARCHETYPE_REDIRECT_ID ),
-				array( '%d' ),
-				array( '%d' )
-			);
-			if ( false === $updated ) {
-				WP_CLI::error( 'Failed to update indexpilot_redirects row ' . self::ARCHETYPE_REDIRECT_ID );
+			if ( is_array( $target['redirect_1067'] ) && ( $current['redirect_1067']['enabled'] ?? null ) !== $target['redirect_1067']['enabled'] ) {
+				$redirect_table = $wpdb->prefix . 'indexpilot_redirects';
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- reversible update on IndexPilot's custom redirects table.
+				$updated = $wpdb->update(
+					$redirect_table,
+					array( 'enabled' => (int) $target['redirect_1067']['enabled'] ),
+					array( 'id' => self::ARCHETYPE_REDIRECT_ID ),
+					array( '%d' ),
+					array( '%d' )
+				);
+				if ( false === $updated ) {
+					WP_CLI::error( 'Failed to update indexpilot_redirects row ' . self::ARCHETYPE_REDIRECT_ID );
+				}
+				delete_transient( 'indexpilot_active_redirects' );
+				wp_cache_delete( 'indexpilot_active_redirects', 'options' );
 			}
-			delete_transient( 'indexpilot_active_redirects' );
-			wp_cache_delete( 'indexpilot_active_redirects', 'options' );
-		}
 
-		if ( null !== $target['bg_meta_title'] && $current['bg_meta_title'] !== $target['bg_meta_title'] ) {
-			if ( '' === (string) $target['bg_meta_title'] ) {
-				delete_post_meta( self::BG_META_POST_ID, '_indexpilot_title' );
-			} else {
-				update_post_meta( self::BG_META_POST_ID, '_indexpilot_title', (string) $target['bg_meta_title'] );
+			if ( null !== $target['bg_meta_title'] && $current['bg_meta_title'] !== $target['bg_meta_title'] ) {
+				if ( '' === (string) $target['bg_meta_title'] ) {
+					delete_post_meta( self::BG_META_POST_ID, '_indexpilot_title' );
+				} else {
+					update_post_meta( self::BG_META_POST_ID, '_indexpilot_title', (string) $target['bg_meta_title'] );
+				}
+				clean_post_cache( self::BG_META_POST_ID );
 			}
-			clean_post_cache( self::BG_META_POST_ID );
-		}
 
-		foreach ( $target['contents'] as $post_id => $html ) {
-			$id = (int) $post_id;
-			if ( ( $current['contents'][ $post_id ] ?? null ) === $html ) {
-				continue;
+			foreach ( $target['contents'] as $post_id => $html ) {
+				$id = (int) $post_id;
+				if ( ( $current['contents'][ $post_id ] ?? null ) === $html ) {
+					continue;
+				}
+				$res = wp_update_post(
+					array(
+						'ID'           => $id,
+						'post_content' => wp_slash( (string) $html ),
+					),
+					true
+				);
+				if ( is_wp_error( $res ) ) {
+					WP_CLI::error( "Failed to update post_content for post {$id}: " . $res->get_error_message() );
+				}
+				clean_post_cache( $id );
 			}
-			$res = wp_update_post(
-				array(
-					'ID'           => $id,
-					'post_content' => wp_slash( (string) $html ),
-				),
-				true
-			);
-			if ( is_wp_error( $res ) ) {
-				WP_CLI::error( "Failed to update post_content for post {$id}: " . $res->get_error_message() );
+		} finally {
+			if ( $kses_removed && function_exists( 'kses_init_filters' ) ) {
+				kses_init_filters();
 			}
-			clean_post_cache( $id );
 		}
 	}
 
@@ -463,6 +476,9 @@ final class HS_Seo_Plans_20261214 {
 		}
 
 		if ( 'apply' === $opts['mode'] ) {
+			if ( file_exists( $opts['backup'] ) ) {
+				WP_CLI::error( 'Refusing to overwrite existing backup file: ' . $opts['backup'] );
+			}
 			$target = self::target( $current );
 			$dir    = dirname( $opts['backup'] );
 			if ( ! is_dir( $dir ) && ! wp_mkdir_p( $dir ) ) {

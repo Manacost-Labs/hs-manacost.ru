@@ -133,8 +133,13 @@ final class HS_Manacost_SEO_Legacy_Shortcodes {
 		if ( ! is_string( $description ) || ! str_contains( $description, '[' ) ) {
 			return $description;
 		}
+		// Never expose paid VIP content inside [vip_locker] or legacy [panelVIP] in meta descriptions.
 		$cleaned = preg_replace(
-			'/\[\/?(?:vc_[a-z0-9_]+|ult_buttons|quick-chat|firestone_stats|hs_deck_archetypes|hs_matchups|hs_cards_library|bg_strategy|panelVIP|arena_tier_list|decks)\b[^\]]*\]/iu',
+			array(
+				'/\[(?:vip_locker|panelVIP)\b.*?\[\/(?:vip_locker|panelVIP)\]/isu',
+				'/\[(?:vip_locker|panelVIP)\b.*$/isu',
+				'/\[\/?(?:vc_[a-z0-9_]+|ult_buttons|quick-chat|firestone_stats|hs_deck_archetypes|hs_matchups|hs_cards_library|bg_strategy|panelVIP|arena_tier_list|decks)\b[^\]]*\]/iu',
+			),
 			' ',
 			$description
 		);

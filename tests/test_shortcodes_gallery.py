@@ -122,7 +122,7 @@ class CatalogSafetyTests(unittest.TestCase):
         self.assertIn('ads="0"', CATALOG["tags"]["hs_decks"]["example"])
         fixtures = read(GALLERY / "class-mcs-gallery-fixtures.php")
         # Paid text starts at the VIP shortcode or at the VIP plugin's Gutenberg block.
-        self.assertIn("private const LOCK_MARKERS = array( '[vip_locker', 'wp:svl/locker' );", fixtures)
+        self.assertIn("private const LOCK_MARKERS = array( '[vip_locker', '[panelVIP', 'wp:svl/locker' );", fixtures)
         self.assertIn("$at = stripos( $text, $marker );", fixtures)
         # The first restricted wrapper ends the public part, closed or not (no pairing to get wrong).
         public_part = fixtures[fixtures.index("public static function public_part("):]

@@ -396,14 +396,13 @@ final class HS_Manacost_SEO_Decks_Routes {
 	 */
 	public static function filter_indexpilot_robots( $robots, $context = null ) {
 		unset( $context );
-		if ( null === self::$feed_page || self::$feed_page['clean'] || ! is_array( $robots ) ) {
+		if ( null === self::$feed_page || self::$feed_page['clean'] || ! is_array( $robots ) || '0' === (string) get_option( 'blog_public' ) ) {
 			return $robots;
 		}
-		$list   = array_values( array_diff( $robots, array( 'index', 'nofollow', 'max-image-preview:large', 'max-snippet:-1', 'max-video-preview:-1' ) ) );
+		$follow = in_array( 'nofollow', $robots, true ) ? 'nofollow' : 'follow';
+		$list   = array_values( array_diff( $robots, array( 'index', 'follow', 'nofollow', 'max-image-preview:large', 'max-snippet:-1', 'max-video-preview:-1' ) ) );
 		$list[] = 'noindex';
-		if ( ! in_array( 'follow', $list, true ) ) {
-			$list[] = 'follow';
-		}
+		$list[] = $follow;
 		return array_values( array_unique( $list ) );
 	}
 
@@ -414,12 +413,15 @@ final class HS_Manacost_SEO_Decks_Routes {
 	 * @return mixed
 	 */
 	public static function filter_wp_robots( $robots ) {
-		if ( null === self::$feed_page || self::$feed_page['clean'] || ! is_array( $robots ) ) {
+		if ( null === self::$feed_page || self::$feed_page['clean'] || ! is_array( $robots ) || '0' === (string) get_option( 'blog_public' ) ) {
 			return $robots;
 		}
-		unset( $robots['index'], $robots['nofollow'], $robots['max-image-preview'], $robots['max-snippet'], $robots['max-video-preview'] );
+		$keep_nofollow = ! empty( $robots['nofollow'] );
+		unset( $robots['index'], $robots['max-image-preview'], $robots['max-snippet'], $robots['max-video-preview'] );
 		$robots['noindex'] = true;
-		$robots['follow']  = true;
+		if ( ! $keep_nofollow ) {
+			$robots['follow'] = true;
+		}
 		return $robots;
 	}
 
@@ -766,7 +768,7 @@ final class HS_Manacost_SEO_Decks_Routes {
 			if ( 'hs_class' === $name ) {
 				continue;
 			}
-			if ( str_starts_with( $name, 'utm_' ) || in_array( $name, array( 'yclid', 'gclid', 'fbclid', 'ref' ), true ) ) {
+			if ( str_starts_with( $name, 'utm_' ) || in_array( $name, self::TRACKING_PARAMS, true ) ) {
 				continue;
 			}
 			if ( '' !== trim( is_scalar( $value ) ? (string) $value : '1' ) ) {

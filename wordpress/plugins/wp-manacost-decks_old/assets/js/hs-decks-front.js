@@ -960,7 +960,14 @@ jQuery(document).ready(function($) {
         window.addEventListener('popstate', function() {
             const url = new URL(window.location.href);
             const match = /^\/hearthstone-top-decks\/([^/]+)\/$/.exec(url.pathname);
-            const classFromPath = match ? decodeURIComponent(match[1]) : (url.searchParams.get('hs_class') || '');
+            let classFromPath = url.searchParams.get('hs_class') || '';
+            if (match) {
+                try {
+                    classFromPath = decodeURIComponent(match[1]);
+                } catch (err) {
+                    classFromPath = match[1];
+                }
+            }
             const pageFromUrl = parseInt(url.searchParams.get('hs_page'), 10) || 1;
             form.find('input[name="hs_class"]').each(function() {
                 this.checked = this.value === classFromPath;
@@ -972,6 +979,12 @@ jQuery(document).ready(function($) {
             $('#deck-search').val(url.searchParams.get('hs_search') || '');
             $('#filter-period').val(url.searchParams.get('hs_period') || '');
             $('#filter-sort').val(url.searchParams.get('hs_sort') || 'date');
+            ['hs_archetype', 'hs_streamer', 'hs_source', 'hs_dust_max', 'hs_games_min', 'hs_winrate_min', 'hs_tags'].forEach(function(param) {
+                const field = form.find('[name="' + param + '"]');
+                if (field.length) {
+                    field.val(url.searchParams.get(param) || '');
+                }
+            });
             $('#hs-page').val(pageFromUrl);
             appliedFilterKey = '';
             applyServerFilters(pageFromUrl, false, false);

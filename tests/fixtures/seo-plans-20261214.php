@@ -100,9 +100,11 @@ foreach ([
 $sec_robots = HS_Manacost_SEO_Sections_Sitemap::robots("User-agent: *\n", true);
 check(str_contains($sec_robots, 'Sitemap: https://hs-manacost.ru/sitemap-sections.xml') && str_contains($sec_robots, 'Sitemap: https://hs-manacost.ru/sitemap-deck-archetypes.xml'), 'robots.txt advertises both sitemaps');
 
-// 3. Legacy shortcodes fallback strips raw tags while keeping inner text.
-$cleaned = HS_Manacost_SEO_Legacy_Shortcodes::clean_description('[vc_row][vc_column]Турнир MHL [vc_button title="Регистрация" href="https://hs-manacost.ru/mhl/"] [quick-chat][/vc_column][/vc_row]');
-check(str_contains($cleaned, 'Турнир MHL') && !str_contains($cleaned, '[vc_') && !str_contains($cleaned, '[quick-chat'), 'Legacy shortcodes stripped cleanly: ' . $cleaned);
+// 3. Legacy shortcodes fallback strips raw tags while keeping inner text AND strips paid [panelVIP] body.
+$cleaned = HS_Manacost_SEO_Legacy_Shortcodes::clean_description('[vc_row][vc_column]Турнир MHL [vc_button title="Регистрация" href="https://hs-manacost.ru/mhl/"] [quick-chat] [panelVIP id="стата"]СЕКРЕТНЫЙ VIP ТЕКСТ[/panelVIP][/vc_column][/vc_row]');
+check(str_contains($cleaned, 'Турнир MHL') && !str_contains($cleaned, '[vc_') && !str_contains($cleaned, '[quick-chat') && !str_contains($cleaned, 'СЕКРЕТНЫЙ VIP'), 'Legacy shortcodes & panelVIP body stripped cleanly: ' . $cleaned);
+$unclosed_vip = HS_Manacost_SEO_Legacy_Shortcodes::clean_description('Открытый тизер. [panelVIP id="x"]Платный хвост без закрытия');
+check(str_contains($unclosed_vip, 'Открытый тизер.') && !str_contains($unclosed_vip, 'Платный хвост'), 'Unclosed panelVIP tail stripped: ' . $unclosed_vip);
 $btn = HS_Manacost_SEO_Legacy_Shortcodes::button(['title' => 'Регистрация', 'href' => 'https://hs-manacost.ru/mhl/']);
 check(str_contains($btn, 'href="https://hs-manacost.ru/mhl/"') && str_contains($btn, 'Регистрация'), 'Legacy vc_button renders safe link');
 

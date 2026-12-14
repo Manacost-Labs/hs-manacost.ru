@@ -46,7 +46,7 @@ final class Manacost_Arena_Feed {
         add_filter('get_canonical_url', array(__CLASS__, 'filter_canonical'), 20);
         add_filter('aioseo_canonical_url', array(__CLASS__, 'filter_canonical'), 20);
         add_filter('indexpilot_robots', array(__CLASS__, 'filter_indexpilot_robots'), 30);
-        add_filter('wp_robots', array(__CLASS__, 'filter_wp_robots'), 1000);
+        add_filter('wp_robots', array(__CLASS__, 'filter_wp_robots'), 999);
         add_shortcode('manacost_arena_decks', array(__CLASS__, 'shortcode'));
         add_shortcode('hs_arena_decks', array(__CLASS__, 'shortcode'));
         add_action('wp_ajax_manacost_arena_filter', array(__CLASS__, 'ajax_filter'));
@@ -776,7 +776,7 @@ final class Manacost_Arena_Feed {
         }
 
         $defaults = self::read_filters(array());
-        $filters = self::read_filters(array(), $raw_get);
+        $filters = self::read_filters(array(), $_GET);
         $clean = true;
         foreach (array('class', 'hero_class', 'record', 'search', 'period', 'sort') as $key) {
             if ($filters[$key] !== $defaults[$key]) {
@@ -786,13 +786,19 @@ final class Manacost_Arena_Feed {
         }
 
         if (!$not_found && $page >= 2 && $clean) {
-            $query = self::query_images($filters, 12);
+            $per_page = 12;
+            if (is_string($post->post_content) && preg_match('/\[(?:manacost_arena_decks|hs_arena_decks)\b[^\]]*\bper_page\s*=\s*["\']?([0-9]+)/i', $post->post_content, $m)) {
+                $per_page = max(4, min(60, (int) $m[1]));
+            }
+            $query = self::query_images($filters, $per_page);
             if ($page > (int) $query['pages']) {
                 $not_found = true;
             }
         }
 
         if ($not_found) {
+            remove_action('template_redirect', 'redirect_canonical');
+            remove_action('template_redirect', 'wp_old_slug_redirect');
             global $wp_query;
             if (isset($wp_query) && method_exists($wp_query, 'set_404')) {
                 $wp_query->set_404();
@@ -813,19 +819,23 @@ final class Manacost_Arena_Feed {
     }
 
     public static function filter_indexpilot_robots($robots) {
-        if (!is_array(self::$page_seo) || self::$page_seo['clean'] || !is_array($robots)) {
+        if (!is_array(self::$page_seo) || self::$page_seo['clean'] || !is_array($robots) || '0' === (string) get_option('blog_public')) {
             return $robots;
         }
-        return array('noindex', 'follow');
+        $follow = in_array('nofollow', $robots, true) ? 'nofollow' : 'follow';
+        return array('noindex', $follow);
     }
 
     public static function filter_wp_robots($robots) {
-        if (!is_array(self::$page_seo) || self::$page_seo['clean'] || !is_array($robots)) {
+        if (!is_array(self::$page_seo) || self::$page_seo['clean'] || !is_array($robots) || '0' === (string) get_option('blog_public')) {
             return $robots;
         }
-        unset($robots['index'], $robots['nofollow'], $robots['max-image-preview'], $robots['max-snippet'], $robots['max-video-preview']);
+        $keep_nofollow = !empty($robots['nofollow']);
+        unset($robots['index'], $robots['max-image-preview'], $robots['max-snippet'], $robots['max-video-preview']);
         $robots['noindex'] = true;
-        $robots['follow'] = true;
+        if (!$keep_nofollow) {
+            $robots['follow'] = true;
+        }
         return $robots;
     }
 
