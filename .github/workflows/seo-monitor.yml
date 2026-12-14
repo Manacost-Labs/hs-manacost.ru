@@ -1,0 +1,56 @@
+name: Passive SEO monitor
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+    - cron: '47 5 * * 0'
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [daily, weekly]
+        default: daily
+        required: true
+        description: Check latest posts or continue the sitemap crawl
+
+permissions:
+  contents: read
+
+concurrency:
+  group: passive-seo-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            ops/seo
+            .agents/skills/wordpress-seo-editorial/scripts
+      # Refresh the weekly queue daily so it stays active between Sunday runs.
+      - uses: actions/cache/restore@v4
+        with:
+          path: seo-state.json
+          key: seo-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: seo-v1-
+      - name: Check public pages
+        env:
+          MODE: ${{ inputs.mode || (github.event.schedule == '47 5 * * 0' && 'weekly' || 'daily') }}
+        run: python3 ops/seo/monitor.py "$MODE" --state seo-state.json --report seo-report.json
+      - uses: actions/cache/save@v4
+        if: always() && hashFiles('seo-state.json') != ''
+        with:
+          path: seo-state.json
+          key: seo-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seo-report
+          path: seo-report.json
+          if-no-files-found: error
+          retention-days: 30
