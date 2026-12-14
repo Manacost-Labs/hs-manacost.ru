@@ -713,6 +713,8 @@ jQuery(document).ready(function($) {
             return values;
         }
 
+        let lastFilterLocation = window.location.pathname + window.location.search;
+
         function updateServerUrl(filters, pushHistory) {
             if (!window.history || !window.history.replaceState) {
                 return;
@@ -733,6 +735,7 @@ jQuery(document).ready(function($) {
                 }
             });
             const nextUrl = url.toString();
+            lastFilterLocation = url.pathname + url.search;
             if (pushHistory && window.history.pushState && nextUrl !== window.location.href) {
                 window.history.pushState({ hsDecksFilters: filters }, '', nextUrl);
             } else {
@@ -741,7 +744,7 @@ jQuery(document).ready(function($) {
         }
 
         // The server replaces only the grid. Keep the existing page heading and selection in sync.
-        // The full-width banner (h1, counters) is moved above the content, the picks stay next to the grid.
+        // The full-width banner (h1, counters) is moved above the content.
         const feedHeader = grid.siblings('.hs-decks-class-header');
         const feedTop = feedHeader.length ? $('.hs-decks-top').first() : $();
         const feedHeading = feedTop.find('h1').length ? feedTop.find('h1')
@@ -750,7 +753,6 @@ jQuery(document).ready(function($) {
         const shortcuts = feedHeader.find('.hs-decks-class-shortcuts');
         const initialClass = checkedServerValue('hs_class');
         const initialFilters = feedHeader.length ? getServerFilterKey(collectServerFilters(1)) : '';
-        const picks = feedHeader.find('.hs-decks-picks');
 
         function updateFeedIntro(filters) {
             if (!feedHeader.length) return;
@@ -767,29 +769,9 @@ jQuery(document).ready(function($) {
             });
             feedHeading.text(heading);
             shortcuts.toggle(filters.hs_class === initialClass);
-            const defaults = Object.entries(filters).every(([key, value]) =>
-                !value || key === 'hs_tags_mode' || (key === 'hs_page' && Number(value) === 1)
-                    || (key === 'hs_sort' && value === 'date'));
             feedHeader.add(feedTop).find('.hs-decks-context').toggle(getServerFilterKey(filters) === initialFilters);
             grid.siblings('.hs-decks-method').toggle(!filters.hs_class && Number(filters.hs_page) === 1);
-            picks.toggle(defaults);
-            clearTimeout(expiryTimer);
-            if (picks.length) expirePicks();
         }
-
-        function expirePicks() {
-            let nearest = Infinity;
-            picks.find('li[data-expires]').each(function() {
-                const remaining = Number(this.dataset.expires) * 1000 - Date.now();
-                if (remaining > 0) nearest = Math.min(nearest, remaining);
-                else this.remove();
-            });
-            if (nearest === Infinity) picks.remove();
-            else expiryTimer = setTimeout(expirePicks, Math.min(nearest, 2147483647));
-        }
-
-        let expiryTimer;
-        if (picks.length) expirePicks();
 
         function getServerFilterKey(filters) {
             return JSON.stringify($.extend({}, filters, {
@@ -965,6 +947,11 @@ jQuery(document).ready(function($) {
 
         window.addEventListener('popstate', function() {
             const url = new URL(window.location.href);
+            const nextLocation = url.pathname + url.search;
+            if (nextLocation === lastFilterLocation) {
+                return;
+            }
+            lastFilterLocation = nextLocation;
             const match = /^\/hearthstone-top-decks\/([^/]+)\/$/.exec(url.pathname);
             let classFromPath = url.searchParams.get('hs_class') || '';
             if (match) {

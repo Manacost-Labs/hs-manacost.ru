@@ -170,6 +170,64 @@ await page.evaluate(() => document.querySelector('[data-hs-section="bg"] .hs-hdr
 check(await page.locator('#hs-hdr-dd-bg .hs-hdr__card:not([hidden])').evaluateAll(cs => cs.length === 1 && cs[0].textContent.includes('Прошлый разбор для шапки')), 'A card the page already shows gives way to the next fresh article');
 await context.close();
 
+// Arena class pictures: twelve tiles above the columns; no picture is fetched until the dropdown opens, the tiles keep
+// their shape while the pictures arrive, the keyboard reaches them with a visible frame; light and dark.
+const CLASS_ART = /\/hs-manacost-site-header\/classes\/[a-z]+\.webp/;
+for (const scheme of ['light', 'dark']) {
+	const arenaContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+	if (scheme === 'dark') {
+		await arenaContext.addInitScript(() => localStorage.setItem('hs-color-scheme', 'dark'));
+	}
+	const arena = await arenaContext.newPage();
+	await arena.route(logoURL, serveLogo);
+	arena.on('pageerror', e => report.errors.push(`arena ${scheme}: ${e.message}`));
+	const art = [];
+	arena.on('request', request => { if (CLASS_ART.test(request.url())) art.push(request.url()); });
+	await arena.goto(`${base}/`);
+	await arena.waitForLoadState('load');
+	await arena.waitForTimeout(300);
+	const tiles = arena.locator('#hs-hdr-dd-arena .hs-hdr__hero');
+	check(await tiles.count() === 12, `Twelve class pictures in the Arena dropdown (${scheme})`);
+	check(art.length === 0, `No class picture is fetched before the dropdown opens (${scheme})`);
+	check(await arena.locator('#hs-hdr-dd-arena > .hs-hdr__group--heroes + .hs-hdr__cols').count() === 1, 'The pictures sit above the columns');
+	const arenaCaret = arena.locator('[data-hs-section="arena"] .hs-hdr__caret');
+	await arenaCaret.focus();
+	await arena.keyboard.press('Enter');
+	check(await openOnes(arena) === 'arena', `Enter opens the Arena dropdown (${scheme})`);
+	const shapeAtOpen = await tiles.evaluateAll(items => items.map(item => Math.round(item.getBoundingClientRect().height)));
+	await arena.waitForFunction(() => [...document.querySelectorAll('#hs-hdr-dd-arena .hs-hdr__hero img')].every(img => img.complete && img.naturalWidth === 288), null, { timeout: 10000 }).catch(() => {});
+	check(await arena.locator('#hs-hdr-dd-arena .hs-hdr__hero img').evaluateAll(imgs => imgs.every(img => img.complete && img.naturalWidth === 288 && img.naturalHeight === 144)), `The open dropdown shows all twelve pictures (${scheme})`);
+	check(new Set(art).size === 12, `Each picture is fetched once, on open (${scheme}): ${new Set(art).size}`);
+	const shapeLoaded = await tiles.evaluateAll(items => items.map(item => Math.round(item.getBoundingClientRect().height)));
+	check(JSON.stringify(shapeAtOpen) === JSON.stringify(shapeLoaded) && shapeLoaded.every(h => h >= 60), 'Tiles keep their shape while the pictures arrive');
+	const layout = await tiles.evaluateAll(items => {
+		const boxes = items.map(item => item.getBoundingClientRect());
+		return { rows: new Set(boxes.map(b => Math.round(b.top))).size, perRow: boxes.filter(b => Math.round(b.top) === Math.round(boxes[0].top)).length };
+	});
+	check(layout.rows === 2 && layout.perRow === 6, `Six pictures a row on desktop: ${JSON.stringify(layout)}`);
+	check(await tiles.evaluateAll(items => items.every(item => {
+		const text = item.querySelector('.hs-hdr__text');
+		const r = text.getBoundingClientRect();
+		const t = item.getBoundingClientRect();
+		return text.textContent.trim().length > 2 && r.left >= t.left && r.right <= t.right + 0.5 && r.bottom <= t.bottom + 0.5 && getComputedStyle(item).color === 'rgb(255, 255, 255)';
+	})), 'Every class name is written inside its picture in white');
+	await arena.keyboard.press('Tab');
+	check(await arena.evaluate(() => document.activeElement.matches('#hs-hdr-dd-arena .hs-hdr__hero') && document.activeElement.getAttribute('href').endsWith('/arena/card-tier-list/death-knight/')), 'Tab goes to the first class picture');
+	await arena.waitForTimeout(250);
+	check(await arena.evaluate(() => getComputedStyle(document.activeElement, '::after').opacity === '1'), 'The focused picture shows its gold frame');
+	await arena.keyboard.press('Tab');
+	check(await arena.evaluate(() => document.activeElement.getAttribute('href').endsWith('/arena/card-tier-list/demon-hunter/')), 'Tab walks the pictures in order');
+	// The dark pass of manacost-color-scheme leaves the header alone: its icons are masks painted with their colour.
+	check(await arena.locator('#hs-hdr-dd-arena .hs-hdr__cols .hs-hdr__i').evaluateAll(icons => icons.length > 3 && icons.every(icon => {
+		const style = getComputedStyle(icon);
+		return style.backgroundColor === style.color && !icon.style.backgroundColor;
+	})), `Arena column icons keep their own colour (${scheme})`);
+	await arena.mouse.move(5, 880);
+	await arena.waitForTimeout(300);
+	await arena.screenshot({ path: `${shots}/arena-desktop-${scheme}.png` });
+	await arenaContext.close();
+}
+
 // Phone.
 ({ context, page } = await open(`${base}/`, 390, 844, true));
 check(await page.locator('.hs-hdr__logo img').evaluate(image => image.naturalWidth === 192), 'The phone layout shows a decoded logo');
@@ -215,6 +273,27 @@ check(await page.locator('#hs-hdr-panel').isHidden() && page.url() === before &&
 await page.click('.hs-hdr__menu');
 await page.mouse.click(200, 820);
 check(await page.locator('#hs-hdr-panel').isHidden(), 'A tap on the shade over the ad frame closes the panel too');
+await context.close();
+
+// Phone: the Arena level shows the class pictures three a row, fetched when the level opens, no sideways scroll.
+({ context, page } = await open(`${base}/`, 390, 844, true));
+const phoneArt = [];
+page.on('request', request => { if (CLASS_ART.test(request.url())) phoneArt.push(request.url()); });
+await page.click('.hs-hdr__menu');
+await page.waitForTimeout(300);
+check(phoneArt.length === 0, 'The phone panel fetches no class picture before the Arena level opens');
+await page.click('[data-hs-open="arena"]');
+check(await page.locator('#hs-hdr-lv-arena').isVisible(), 'The Arena level opens');
+await page.waitForTimeout(400);
+await page.waitForFunction(() => [...document.querySelectorAll('#hs-hdr-lv-arena .hs-hdr__hero img')].every(img => img.complete && img.naturalWidth === 288), null, { timeout: 10000 }).catch(() => {});
+const phoneTiles = await page.locator('#hs-hdr-lv-arena .hs-hdr__hero').evaluateAll(items => {
+	const boxes = items.map(item => item.getBoundingClientRect());
+	return { count: items.length, perRow: boxes.filter(b => Math.round(b.top) === Math.round(boxes[0].top)).length, inView: boxes.every(b => b.left >= 0 && b.right <= innerWidth + 0.5), boxes: boxes.slice(0, 3).map(b => [Math.round(b.left), Math.round(b.right)]), loaded: items.every(item => item.querySelector('img').complete && item.querySelector('img').naturalWidth === 288) };
+});
+check(phoneTiles.count === 12 && phoneTiles.perRow === 3 && phoneTiles.inView && phoneTiles.loaded, `Phone: twelve pictures, three a row, all in view and loaded: ${JSON.stringify(phoneTiles)}`);
+check(await page.evaluate(() => [document.documentElement, document.getElementById('hs-hdr-panel'), document.getElementById('hs-hdr-lv-arena')].every(el => el.scrollWidth <= el.clientWidth)), 'Phone Arena level does not scroll sideways');
+check(await page.locator('#hs-hdr-lv-arena .hs-hdr__hero').evaluateAll(items => items.every(item => getComputedStyle(item, '::after').opacity === '0')), 'Phone: no picture stays framed after the tap that opened the level');
+await page.screenshot({ path: `${shots}/arena-phone.png` });
 await context.close();
 
 // A page where the theme bar did not get the new header (another plugin answered first): the theme's own phone

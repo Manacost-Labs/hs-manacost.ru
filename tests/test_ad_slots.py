@@ -113,8 +113,9 @@ class AdSlotsTest(unittest.TestCase):
 
     def test_integrations_keep_existing_behaviour_without_a_creative(self):
         manager = (DECKS / "hs-deck-manager/hs-decks-manager.php").read_text(encoding="utf-8")
-        render = manager.split("private function render_feed_ad_card($slot) {", 1)[1]
-        self.assertLess(render.index("hs_decks_feed_ad_card_html"), render.index("Unified_HS_Ad_Tracker"))
+        render = manager.split("private function render_feed_ad_card($slot) {", 1)[1].split("private function ", 1)[0]
+        self.assertIn("apply_filters('hs_decks_feed_ad_card_html', '', absint($slot))", render)
+        self.assertNotIn("boosty-feed-banner", render)
         self.assertEqual(manager.count('wp_json_encode($this->with_feed_ad_salt(array('), 2)
         front = (DECKS / "assets/js/hs-decks-front.js").read_text(encoding="utf-8")
         self.assertIn("$(feedAdSelector).not('.hs-ad-deck-card')", front)

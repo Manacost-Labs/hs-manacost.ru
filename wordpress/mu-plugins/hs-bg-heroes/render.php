@@ -60,7 +60,7 @@ final class HS_BG_Heroes_Render {
 		if ( null === $slice ) {
 			$html .= array() === $available
 				? '<p class="hs-bgh-empty">Статистика героев загружается. Загляните через несколько минут.</p>'
-				: '<p class="hs-bgh-empty">Для этой выборки статистики пока нет. <a href="' . esc_url( HS_BG_Heroes_Page::url() ) . '">Показать основную выборку</a></p>';
+				: '<p class="hs-bgh-empty">Для этой выборки статистики пока нет. <a href="' . esc_url( HS_BG_Heroes_Page::url() ) . '" data-hs-soft>Показать основную выборку</a></p>';
 			return $header . self::frame( $html . self::related() );
 		}
 		$html .= self::notice( $slice )
@@ -132,7 +132,7 @@ final class HS_BG_Heroes_Render {
 			'mmr'    => array( 'Рейтинг игроков', HS_BG_Heroes_Data::MMR ),
 			'period' => array( 'Период', HS_BG_Heroes_Data::PERIODS ),
 		);
-		$html   = '<nav class="hs-bgh-switch" aria-label="Выборка статистики">';
+		$html   = '<nav class="hs-bgh-switch" aria-label="Выборка статистики" data-hs-swap-nav="slice">';
 		foreach ( $groups as $name => $group ) {
 			$html .= '<div class="hs-bgh-switch__group"><span class="hs-bgh-switch__label">' . esc_html( $group[0] ) . '</span><ul class="hs-bgh-seg">';
 			foreach ( $group[1] as $value => $option ) {

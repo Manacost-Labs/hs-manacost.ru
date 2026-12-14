@@ -290,7 +290,7 @@ final class HS_Arena_Card_Tiers_Render {
 		if ( 'all' === $page ) {
 			$crumbs[] = '<span aria-current="page">Тир-лист карт</span>';
 		} else {
-			$crumbs[] = '<a href="' . esc_url( HS_Arena_Card_Tiers_Page::url() ) . '">Тир-лист карт</a>';
+			$crumbs[] = '<a href="' . esc_url( HS_Arena_Card_Tiers_Page::url() ) . '" data-hs-soft>Тир-лист карт</a>';
 			$crumbs[] = '<span aria-current="page">' . esc_html( self::label( $page ) ) . '</span>';
 		}
 		return '<nav class="hs-ctl-band__crumbs" aria-label="Вы здесь">' . implode( '<span class="hs-ctl-band__sep" aria-hidden="true">›</span>', $crumbs ) . '</nav>';
@@ -315,10 +315,9 @@ final class HS_Arena_Card_Tiers_Render {
 		if ( ! is_file( $file . '-700.webp' ) || ! is_file( $file . '-1400.webp' ) ) {
 			return null;
 		}
-		$base = plugin_dir_url( $file . '-700.webp' ) . basename( self::BAND_ART );
 		return array(
-			'small'  => $base . '-700.webp',
-			'large'  => $base . '-1400.webp',
+			'small'  => self::asset( $file . '-700.webp' ),
+			'large'  => self::asset( $file . '-1400.webp' ),
 			'width'  => 1319,
 			'height' => 439,
 		);
@@ -334,7 +333,8 @@ final class HS_Arena_Card_Tiers_Render {
 	}
 
 	/**
-	 * Class switcher: plain links to the overview, every class page and the neutral page.
+	 * Class switcher: plain links to the overview, every class page and the neutral page (with JavaScript they swap the
+	 * page in place, hs-soft-nav.php).
 	 *
 	 * @param string $page Current page.
 	 */
@@ -347,7 +347,23 @@ final class HS_Arena_Card_Tiers_Render {
 			$items  .= '<li><a href="' . esc_url( HS_Arena_Card_Tiers_Page::path( $key ) ) . '"' . $current . ' title="' . esc_attr( 'all' === $key ? 'Лучшие карты всех классов' : $name ) . '">'
 				. $icon . '<span class="hs-ctl-switch__name">' . esc_html( $name ) . '</span></a></li>';
 		}
-		return '<nav class="hs-ctl-switch" aria-label="Класс"><ul>' . $items . '</ul></nav>';
+		return '<nav class="hs-ctl-switch" aria-label="Класс" data-hs-swap-nav="class"><ul>' . $items . '</ul></nav>';
+	}
+
+	/**
+	 * Address of a local image with a version from its content: the edge proxies keep a bare static address for hours,
+	 * so a replaced picture needs a new address.
+	 *
+	 * @param string $file Absolute path of the image.
+	 */
+	public static function asset( string $file ): string {
+		static $versions = array();
+		if ( ! isset( $versions[ $file ] ) ) {
+			$hash              = is_readable( $file ) ? hash_file( 'crc32b', $file ) : false;
+			$versions[ $file ] = false === $hash ? '' : $hash;
+		}
+		$url = plugin_dir_url( $file ) . basename( $file );
+		return '' === $versions[ $file ] ? $url : $url . '?ver=' . $versions[ $file ];
 	}
 
 	/**
@@ -361,7 +377,7 @@ final class HS_Arena_Card_Tiers_Render {
 		$file = 'neutral' === $key || ! isset( HS_Arena_Card_Tiers_Data::GENITIVE[ $key ] )
 			? __DIR__ . '/neutral.webp'
 			: dirname( __DIR__ ) . '/hs-arena-legendaries/classes/' . str_replace( '-', '', $key ) . '.webp';
-		return '<img class="hs-ctl-crest" src="' . esc_url( plugin_dir_url( $file ) . basename( $file ) ) . '" alt="" width="' . $size . '" height="' . $size . '" decoding="async"' . ( $eager ? ' data-no-lazy="1"' : ' loading="lazy"' ) . '>';
+		return '<img class="hs-ctl-crest" src="' . esc_url( self::asset( $file ) ) . '" alt="" width="' . $size . '" height="' . $size . '" decoding="async"' . ( $eager ? ' data-no-lazy="1"' : ' loading="lazy"' ) . '>';
 	}
 
 	/**

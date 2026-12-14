@@ -14,6 +14,9 @@ final class HS_Manacost_Site_Header_Render {
 	/** Picture sizes of hs-manacost-nav-menu/tiles/ (width, height). */
 	private const TILE_SIZE = array( 480, 210 );
 
+	/** Picture sizes of classes/ (ops/site-header/build-class-art.py). */
+	private const HERO_SIZE = array( 288, 144 );
+
 	/** Header icons (site-header.css draws each as a mask; ops/site-header/build-icons.py builds them). */
 	public const ICONS = array( 'home', 'news', 'feed', 'crown', 'route', 'book', 'video', 'cards', 'chart', 'mug', 'sprout', 'grid', 'hourglass', 'dice', 'ban', 'sword', 'team', 'star', 'shield', 'infinity', 'pen', 'user', 'search', 'chevron', 'next', 'back', 'arrow', 'moon', 'sun', 'send', 'trophy' );
 
@@ -126,11 +129,19 @@ final class HS_Manacost_Site_Header_Render {
 			. self::link( 'hs-hdr__label', (string) ( $section['url'] ?? '' ), '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>', $here )
 			. '<button type="button" class="hs-hdr__caret" aria-expanded="false" aria-controls="hs-hdr-dd-' . esc_attr( $id ) . '">'
 			. '<span class="screen-reader-text">Подменю «' . esc_html( $label ) . '»</span>' . self::icon( 'chevron' ) . '</button>'
-			. '<div class="hs-hdr__dd" id="hs-hdr-dd-' . esc_attr( $id ) . '" hidden><div class="hs-hdr__cols">';
+			. '<div class="hs-hdr__dd" id="hs-hdr-dd-' . esc_attr( $id ) . '" hidden>';
+		$cols  = '';
 		foreach ( (array) ( $section['groups'] ?? array() ) as $index => $group ) {
-			$html .= self::group( (array) $group, $id . '-' . (int) $index, $here, 'dd' );
+			$group = (array) $group;
+			$block = self::group( $group, $id . '-' . (int) $index, $here, 'dd' );
+			// Class pictures take the dropdown's whole width above the columns.
+			if ( 'heroes' === ( $group['layout'] ?? '' ) ) {
+				$html .= $block;
+			} else {
+				$cols .= $block;
+			}
 		}
-		$html .= self::card( (array) ( $section['card'] ?? array() ) ) . '</div>';
+		$html .= '<div class="hs-hdr__cols">' . $cols . self::card( (array) ( $section['card'] ?? array() ) ) . '</div>';
 		$more  = self::more( $section );
 		if ( $more ) {
 			$html .= '<a class="hs-hdr__more" href="' . esc_url( self::url( (string) $more['url'] ) ) . '"><span class="hs-hdr__text">' . esc_html( (string) $more['label'] ) . '</span>' . self::icon( 'arrow' ) . '</a>';
@@ -139,7 +150,7 @@ final class HS_Manacost_Site_Header_Render {
 	}
 
 	/**
-	 * A titled group of links: list rows, picture tiles or class crests.
+	 * A titled group of links: list rows, picture tiles, class crests or class pictures.
 	 *
 	 * @param array<string, mixed> $group Group.
 	 * @param string               $key   Unique id part.
@@ -147,7 +158,7 @@ final class HS_Manacost_Site_Header_Render {
 	 * @param string               $where `dd` (desktop dropdown) or `pn` (phone panel).
 	 */
 	private static function group( array $group, string $key, string $here, string $where ): string {
-		$layout = in_array( $group['layout'] ?? '', array( 'list', 'tiles', 'classes' ), true ) ? (string) $group['layout'] : 'list';
+		$layout = in_array( $group['layout'] ?? '', array( 'list', 'tiles', 'classes', 'heroes' ), true ) ? (string) $group['layout'] : 'list';
 		$title  = (string) ( $group['title'] ?? '' );
 		$id     = 'hs-hdr-' . $where . '-' . sanitize_key( $key );
 		$html   = '<div class="hs-hdr__group hs-hdr__group--' . $layout . '">';
@@ -174,6 +185,9 @@ final class HS_Manacost_Site_Header_Render {
 		$class = 'hs-hdr__link' . ( empty( $item['vip'] ) ? '' : ' hs-hdr__link--vip' );
 		if ( 'tiles' === $layout ) {
 			return self::link( 'hs-hdr__tile', $url, self::tile_art( (string) ( $item['art'] ?? '' ) ) . $text, $here );
+		}
+		if ( 'heroes' === $layout ) {
+			return self::link( 'hs-hdr__hero', $url, self::hero_art( (string) ( $item['art'] ?? '' ) ) . $text, $here );
 		}
 		return self::link( $class, $url, self::icon( (string) ( $item['icon'] ?? '' ) ) . $text, $here );
 	}
@@ -478,6 +492,23 @@ final class HS_Manacost_Site_Header_Render {
 		}
 		return '<a class="' . esc_attr( $classes ) . '" href="' . esc_url( (string) $telegram['url'] ) . '" target="_blank" rel="noopener">' . self::icon( 'send' )
 			. '<span class="hs-hdr__text">' . esc_html( (string) ( $telegram['label'] ?? 'Telegram' ) ) . '</span></a>';
+	}
+
+	/**
+	 * Class picture from classes/, lazy like the tiles: a closed dropdown or phone level downloads nothing, the browser
+	 * fetches the pictures when the Arena menu opens. '' if unknown.
+	 *
+	 * @param string $name Picture name (class without dashes, or neutral).
+	 */
+	private static function hero_art( string $name ): string {
+		$file = __DIR__ . '/classes/' . $name . '.webp';
+		if ( 1 !== preg_match( '/^[a-z]{2,16}$/', $name ) || ! is_readable( $file ) ) {
+			return '';
+		}
+		static $versions   = array();
+		$versions[ $file ] = $versions[ $file ] ?? (string) hash_file( 'crc32b', $file );
+		$src               = plugin_dir_url( $file ) . $name . '.webp?ver=' . $versions[ $file ];
+		return '<span class="hs-hdr__hero-art" aria-hidden="true"><img src="' . esc_url( $src ) . '" width="' . self::HERO_SIZE[0] . '" height="' . self::HERO_SIZE[1] . '" alt="" loading="lazy" decoding="async"></span>';
 	}
 
 	/**

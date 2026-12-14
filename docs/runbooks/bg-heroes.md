@@ -53,6 +53,9 @@ added at `robots_txt` priority 10010, after AIOSEO (10000) rebuilds the file and
 `Sitemap:` line but its own; `robots_txt()` itself is therefore the first guard against the mirror
 (the mirror's output buffer strips `Sitemap:` lines too).
 
+- Slice links and «Показать основную выборку» change the page in place (`docs/runbooks/soft-nav.md`);
+  without the script they are plain links. The page script starts again on `hs:swap`.
+
 ## Bundled assets
 
 - `tier-{s,a,b,c,d,f}.webp`, `tribe-*.webp` — copies of the timewarp page assets (tier letters

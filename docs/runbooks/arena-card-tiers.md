@@ -32,6 +32,11 @@ query string.
   «when played» and «when drawn» columns). Cards played fewer than 100 times
   (`HS_Arena_Card_Tiers_Data::FEW_GAMES`) are dimmed and named so for screen readers. The tier
   and card columns stay in place when the table scrolls sideways on narrow screens.
+  The table uses `table-layout: fixed` (columns sized from the header row; a class page of ~350 rows does not make the
+  browser measure every row): tier and card keep 44/270 px (34/170 px on phones), the figures share the rest in
+  proportion to their content through container units (`card-tiers.css`, `@supports (width: 1cqw)`); the widths are
+  those of the automatic layout at 1280, 768 and 375 px, within a pixel (the phone tier column is 34 px, matching the
+  sticky offset of the card column). Browsers without container units keep the automatic layout.
 - Hover or keyboard focus on a card shows its render; a click opens it in the site lightbox.
 - After the table: «Как читать тир-лист» (tier floors taken from the current data, not
   hard-coded) and «Ещё по Арене» (the Arena hub, class tier list, legendary groups, Arena decks
@@ -55,6 +60,10 @@ the Arena hub section links and from every class profile on `/arena/` (to that c
   figures back from the cell text. A class page has about 330–360 rows on production.
 - CSS and JS load only on these pages; the script is deferred and excluded from WP Rocket's
   delay, the CSS from RUCSS.
+- The class switcher and «Тир-лист карт» in the crumbs change the page in place
+  (`docs/runbooks/soft-nav.md`): the new class page is fetched (ahead on hover or focus), only its
+  marked part goes in, a screen of rows first and the rest a frame at a time; `card-tiers.js`
+  starts again on `hs:swap`.
 
 ## SEO
 

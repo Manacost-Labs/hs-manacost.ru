@@ -153,6 +153,27 @@ foreach ( array( 'hs-hdr-dd-arena', 'hs-hdr-lv-arena' ) as $menu ) {
 }
 check( str_contains( $render( '/arena/' ), 'hs-hdr__section is-current" data-hs-section="arena"' ), 'Arena hub belongs to Arena' );
 
+// Arena: twelve class pictures (eleven classes and neutral cards) to the card tier list of each, above the columns of
+// the dropdown and first in the phone level; lazy, sized, empty alt, the class name as the link text.
+$hero_slugs = array( 'death-knight', 'demon-hunter', 'druid', 'hunter', 'mage', 'paladin', 'priest', 'rogue', 'shaman', 'warlock', 'warrior', 'neutral' );
+foreach ( array( 'hs-hdr-dd-arena', 'hs-hdr-lv-arena' ) as $menu ) {
+	$heroes = $xp->query( '//*[@id="' . $menu . '"]//ul[@class="hs-hdr__heroes"]/li/a[@class="hs-hdr__hero"]' );
+	check( 12 === $heroes->length, 'Twelve class pictures in ' . $menu );
+	foreach ( $heroes as $index => $hero ) {
+		check( 'https://hs-manacost.ru/arena/card-tier-list/' . $hero_slugs[ $index ] . '/' === $hero->getAttribute( 'href' ), 'Class picture ' . $index . ' leads to its tier list in ' . $menu );
+		$img = $xp->query( './/img', $hero )->item( 0 );
+		check( $img && 'lazy' === $img->getAttribute( 'loading' ) && '288' === $img->getAttribute( 'width' ) && '144' === $img->getAttribute( 'height' ) && '' === $img->getAttribute( 'alt' ), 'Class picture ' . $index . ' is lazy and sized in ' . $menu );
+		check( 1 === preg_match( '#/(deathknight|demonhunter|druid|hunter|mage|paladin|priest|rogue|shaman|warlock|warrior|neutral)\.webp\?ver=[0-9a-f]{8}$#', $img->getAttribute( 'src' ) ), 'Class picture ' . $index . ' is a versioned local WebP' );
+		check( '' !== trim( $hero->textContent ), 'Class picture ' . $index . ' has its class name' );
+	}
+}
+$arena_dd = $dom->getElementById( 'hs-hdr-dd-arena' );
+check( 'hs-hdr__group hs-hdr__group--heroes' === $arena_dd->firstChild->getAttribute( 'class' ) && 1 === $xp->query( './div[@class="hs-hdr__cols"]', $arena_dd )->length, 'Class pictures sit above the dropdown columns' );
+check( 2 === substr_count( $render( '/arena/card-tier-list/mage/' ), 'class="hs-hdr__hero" href="https://hs-manacost.ru/arena/card-tier-list/mage/" aria-current="page"' ), 'The current class page is marked in the dropdown and the phone level' );
+foreach ( array( 'Обзор Арены', 'Тир-лист классов', 'Тир-лист карт', 'Легендарные группы', 'Колоды для Арены', 'Гайды по Арене' ) as $kept ) {
+	check( 1 === $xp->query( '//*[@id="hs-hdr-dd-arena"]//div[@class="hs-hdr__cols"]//a[contains(., "' . $kept . '")]' )->length, 'Arena keeps «' . $kept . '»' );
+}
+
 // Cards: BG has its newest article, «Арена» none (no fresh article and no tool), escaped title, lazy picture.
 $bg = $dom->getElementById( 'hs-hdr-dd-bg' );
 check( str_contains( $dom->saveHTML( $bg ), 'Свежий разбор' ) && str_contains( $dom->saveHTML( $bg ), 'https://hs-manacost.ru/p501/' ), 'BG dropdown shows its newest article' );
@@ -168,6 +189,14 @@ foreach ( $GLOBALS['queries'] as $q ) {
 }
 $GLOBALS['latest'] = array( 'polya-srazhenij' => 501 );
 check( 1 === substr_count( $render( '/' ), 'class="hs-hdr__card"' ), 'One fresh article: one card, no stand-in' );
+// «Арена» with a fresh article: the «Свежая статья» card stays next to the columns, under the class pictures.
+$GLOBALS['latest'] = array( 'arena-hearthstone' => 601 );
+$arena_dom         = new DOMDocument();
+@$arena_dom->loadHTML( '<?xml encoding="utf-8"?>' . $render( '/' ) );
+$arena_xp   = new DOMXPath( $arena_dom );
+$arena_card = $arena_xp->query( '//*[@id="hs-hdr-dd-arena"]//*[contains(@class,"hs-hdr__group--card")]' );
+check( 1 === $arena_card->length && str_contains( $arena_dom->saveHTML( $arena_card->item( 0 ) ), 'Свежая статья' ) && str_contains( $arena_dom->saveHTML( $arena_card->item( 0 ) ), 'https://hs-manacost.ru/p601/' ), 'Arena dropdown shows its «Свежая статья» card with a fresh article' );
+check( 12 === $arena_xp->query( '//*[@id="hs-hdr-dd-arena"]/div[contains(@class,"hs-hdr__group--heroes")]//a[@class="hs-hdr__hero"]' )->length && 1 === $arena_xp->query( '//*[@id="hs-hdr-dd-arena"]/div[contains(@class,"hs-hdr__group--heroes")]/following-sibling::div[contains(@class,"hs-hdr__cols")]//*[contains(@class,"hs-hdr__group--card")]' )->length, 'The card sits in the columns below the class pictures' );
 $GLOBALS['latest'] = array();
 $fallback          = $render( '/' );
 check( str_contains( $fallback, 'hs-hdr__tiles--one' ) && str_contains( $fallback, 'href="https://hs-manacost.ru/category/meta-game/"' ), 'Without fresh articles BG shows its tool and the meta link falls back' );
