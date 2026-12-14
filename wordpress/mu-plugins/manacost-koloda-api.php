@@ -178,8 +178,8 @@ final class Manacost_Koloda_API {
 			'#^/v1/hsreplay/assemble(?:/cards)?$#D',
 			'#^/v1/battlegrounds/matches(?:/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$#D',
 			'#^/v1/battlegrounds/firestone/(?:compositions|composition-strategies)$#D',
-			// Only the published datasets used by the tier lists and the archetype matchups.
-			'#^/datasets/(?:hsreplay_(?:arena_legendaries|battlegrounds_comps)|firestone_bg_composition_strategies|hsguru_matchups_(?:legend|wild_legend))$#D',
+			// Only the published datasets used by the tier lists.
+			'#^/datasets/(?:hsreplay_(?:arena_legendaries|battlegrounds_comps)|firestone_bg_composition_strategies)$#D',
 			// Card statistics of the card library, one dataset per format and rank group.
 			'#^/datasets/hsreplay_cards_(?:wild_)?(?:legend|diamond)_7d$#D',
 			'#^/datasets/hsguru_matchups_(?:legend|wild_legend|diamond_4to1)$#D',
