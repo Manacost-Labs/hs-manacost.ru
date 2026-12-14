@@ -26,6 +26,10 @@ const browser = await launchFixtureBrowser({ headless: true });
 async function session(width, height = 1000) {
   const context = await browser.newContext({ viewport: { width, height }, locale: 'ru-RU', reducedMotion: 'reduce' });
   context.setDefaultTimeout(60000);
+  // Keep the admin bar avatar local without suppressing resource errors.
+  await context.route('https://secure.gravatar.com/avatar/**', route => route.fulfill({
+    contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"/>',
+  }));
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
   const page = await context.newPage();
   page.on('pageerror', e => report.errors.push(`${width} ${new URL(page.url()).search}: ${e.message}`.slice(0, 300)));
