@@ -112,6 +112,7 @@ final class HS_Manacost_SEO_Content {
 	public static function register(): void {
 		add_filter( 'indexpilot_robots', array( self::class, 'library_robots' ), 30, 2 );
 		add_filter( 'indexpilot_title', array( self::class, 'filter_fallback_title' ), 90, 2 );
+		add_filter( 'indexpilot_robots', array( self::class, 'demo_robots' ), 31, 2 );
 		add_filter( 'indexpilot_description', array( self::class, 'filter_fallback_description' ), 90, 2 );
 		add_filter( 'robots_txt', array( self::class, 'filter_robots_txt_clean_param' ), 900, 2 );
 		add_action( 'indexpilot_schema_graph', array( self::class, 'filter_schema_graph' ), 20, 2 );
@@ -347,6 +348,29 @@ final class HS_Manacost_SEO_Content {
 			return false;
 		}
 		return true;
+	}
+
+	/**
+	 * Exclude the static mockup only while its original markup remains.
+	 *
+	 * @param mixed $robots  Existing robots directives.
+	 * @param mixed $context IndexPilot resolver context.
+	 * @return mixed
+	 */
+	public static function demo_robots( $robots, $context ) {
+		if ( 299979 !== ( $context->object_id ?? null ) || 'post' !== ( $context->type ?? null )
+			|| 'page' !== ( $context->subtype ?? null ) || ! is_array( $robots ) || in_array( 'noindex', $robots, true ) ) {
+			return $robots;
+		}
+		$page = get_post( 299979 );
+		if ( ! ( $page instanceof WP_Post ) || 'page' !== $page->post_type || 'svezhie-novosti' !== $page->post_name
+			|| ! str_contains( $page->post_content, '<!DOCTYPE html>' ) || ! str_contains( $page->post_content, 'Hearthstone News' )
+			|| ! str_contains( $page->post_content, 'статичной вёрстке' ) ) {
+			return $robots;
+		}
+		$robots   = array_diff( $robots, array( 'index' ) );
+		$robots[] = 'noindex';
+		return array_values( $robots );
 	}
 
 	/**
