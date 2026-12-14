@@ -16,8 +16,8 @@
     {"hp": "/battlegrounds/strategies", "status": "ported", "target": "/battleground/strategies/", "evidence": {"file": "wordpress/mu-plugins/hs-bg-strategies.php", "contains": "'/battleground/strategies/'"}},
     {"hp": "/standard/decks", "status": "ported", "target": "/hearthstone-top-decks/", "note": "Лента колод Data API → Deckview → WordPress.", "evidence": {"file": "wordpress/mu-plugins/hs-manacost-site-header/tree.php", "contains": "'/hearthstone-top-decks/'"}},
 
-    {"hp": "/standard/meta", "status": "candidate", "priority": 1, "target": "/standard/meta/", "data": ["/v1/hsguru/meta", "/api/v1/meta"], "note": "Таблица архетипов по рангам/периодам, Стандарт и Вольный (?format=wild — noindex). Высокий поисковый спрос «мета хс»."},
-    {"hp": "/standard/meta/wild", "status": "candidate", "priority": 1, "target": "/standard/meta/?format=wild", "note": "Часть страницы меты, не отдельный индексируемый URL."},
+    {"hp": "/standard/meta", "status": "ported", "target": "/meta/", "data": ["/v1/hsguru/meta"], "note": "Таблица меты на общем снимке архетипов. Параметры фильтров закрыты от индексации.", "evidence": {"file": "wordpress/mu-plugins/hs-meta/page.php", "contains": "'/meta/'"}},
+    {"hp": "/standard/meta/wild", "status": "ported", "target": "/meta/wild/", "data": ["/v1/hsguru/meta"], "note": "Таблица меты на общем снимке архетипов. Параметры фильтров закрыты от индексации.", "evidence": {"file": "wordpress/mu-plugins/hs-meta/page.php", "contains": "'/meta/wild/'"}},
     {"hp": "/standard/archetypes", "status": "ported", "target": "/archetypes/", "note": "Список архетипов Стандарта: ранг, период, класс, сортировка. Старые /standard/archetypes* отдают 301.", "evidence": {"file": "wordpress/mu-plugins/hs-archetypes/page.php", "contains": "BASE           = '/archetypes/'"}},
     {"hp": "/standard/archetypes/wild", "status": "ported", "target": "/archetypes/wild/", "evidence": {"file": "wordpress/mu-plugins/hs-archetypes/page.php", "contains": "self::BASE . 'wild/'"}},
     {"hp": "/standard/meta/:format/:archetypeSlug", "status": "skip", "note": "Устаревший noindex-адрес HearthPulse; покрывается страницей архетипа."},
