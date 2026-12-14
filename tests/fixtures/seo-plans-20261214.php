@@ -208,4 +208,40 @@ $GLOBALS['queried_term'] = $real_term;
 check($mgr->filter_wp_robots(['noindex' => true, 'nofollow' => true]) === ['noindex' => true, 'nofollow' => true], 'Staging blog_public=0 is untouched by filter_wp_robots');
 check($mgr->filter_aioseo_robots_meta(['noindex' => 'noindex', 'nofollow' => 'nofollow']) === ['noindex' => 'noindex', 'nofollow' => 'nofollow'], 'Staging blog_public=0 is untouched by filter_aioseo_robots_meta');
 
+// 7. SEO hole hardening: /deck/, /deck_mode/*, paginated /deck_class/*, ?attachment_id, static /page/N/, migration rollback.
+check(HS_Manacost_SEO_Decks_Routes::legacy_redirect_target('/deck/') === '/hearthstone-top-decks/', '/deck/ redirects to /hearthstone-top-decks/');
+check(HS_Manacost_SEO_Decks_Routes::legacy_redirect_target('/deck/page/3/') === '/hearthstone-top-decks/', '/deck/page/3/ redirects to /hearthstone-top-decks/');
+check(HS_Manacost_SEO_Decks_Routes::legacy_redirect_target('/deck/aura-paladin-5/') === '', 'Individual /deck/{slug}/ is NOT redirected');
+check(HS_Manacost_SEO_Decks_Routes::legacy_redirect_target('/deck_mode/standart/') === '/hearthstone-top-decks/', '/deck_mode/standart/ redirects to /hearthstone-top-decks/');
+check(HS_Manacost_SEO_Decks_Routes::legacy_redirect_target('/deck_mode/standart/page/292/') === '/hearthstone-top-decks/', '/deck_mode/standart/page/292/ redirects to /hearthstone-top-decks/');
+check(HS_Manacost_SEO_Decks_Routes::legacy_redirect_target('/deck_mode/volnyj/') === '/hearthstone-top-decks/?hs_mode=volnyj', '/deck_mode/volnyj/ redirects to ?hs_mode=volnyj');
+check(HS_Manacost_SEO_Decks_Routes::legacy_redirect_target('/deck_mode/tavern/page/2/') === '/hearthstone-top-decks/?hs_mode=tavern', '/deck_mode/tavern/page/2/ redirects to ?hs_mode=tavern');
+check(HS_Manacost_SEO_Decks_Routes::legacy_redirect_target('/deck_class/voin/page/4/') === '/hearthstone-top-decks/voin/', '/deck_class/voin/page/4/ redirects to /hearthstone-top-decks/voin/');
+
+check(HS_Manacost_SEO_Attachments::query_attachment_target('https://hs-manacost.ru/wp-content/uploads/a.jpg', 'https://hs-manacost.ru/post/') === 'https://hs-manacost.ru/wp-content/uploads/a.jpg', 'Attachment prefers direct file URL');
+check(HS_Manacost_SEO_Attachments::query_attachment_target('', 'https://hs-manacost.ru/post/') === 'https://hs-manacost.ru/post/', 'Attachment falls back to parent permalink');
+check(HS_Manacost_SEO_Attachments::query_attachment_target('', '') === '', 'Orphan attachment with no file returns empty target for 404');
+
+check(HS_Manacost_SEO_Pagination::should_redirect_static_paged('<p>О проекте Манакост</p>') === true, 'Plain static page redirects /page/N/');
+check(HS_Manacost_SEO_Pagination::should_redirect_static_paged('<p>Part 1</p><!--nextpage--><p>Part 2</p>') === false, 'Nextpage page keeps pagination');
+check(HS_Manacost_SEO_Pagination::should_redirect_static_paged('[hs_decks_feed]') === false, 'Deck feed page keeps pagination');
+check(HS_Manacost_SEO_Pagination::should_redirect_static_paged('[td_block_11 limit="10"]') === false, 'tagDiv block page keeps pagination');
+
+require $root . '/ops/seo/seo-holes-hardening-20261214.php';
+$hard_before = [
+    'front_page' => 168224,
+    'statuses'   => ['109275' => 'publish', '295452' => 'publish'],
+    'noindex'    => ['316963' => '', '316688' => ''],
+    'settings'   => [
+        'deck_mode'        => ['title' => '%term% %sep% %sitename%'],
+        'home_description' => 'Гайды и колоды Hearthstone(Хартстоун) и Legends of Runeterra.',
+    ],
+];
+$hard_target = HS_Seo_Holes_Hardening_20261214::target($hard_before);
+check($hard_target['statuses']['109275'] === 'draft' && $hard_target['noindex']['316963'] === '1', 'Hardening drafts test pages and noindexes /account/');
+check($hard_target['settings']['deck_mode']['noindex'] === true && $hard_target['settings']['deck_mode']['sitemap'] === false, 'Hardening excludes deck_mode from sitemap & indexing');
+check($hard_target['settings']['home_description'] === HS_Seo_Holes_Hardening_20261214::HOME_DESCRIPTION, 'Hardening updates home description');
+$hard_rb = HS_Seo_Holes_Hardening_20261214::rollback_target($hard_target, ['before' => $hard_before, 'applied' => $hard_target]);
+check($hard_rb['target'] === $hard_before && $hard_rb['skipped'] === [], 'Hardening rollback cleanly restores all fields');
+
 echo "PASS\n";

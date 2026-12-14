@@ -35,8 +35,24 @@ final class HS_Manacost_SEO_Content {
 	public static function register(): void {
 		add_filter( 'indexpilot_robots', array( self::class, 'library_robots' ), 30, 2 );
 		add_action( 'indexpilot_schema_graph', array( self::class, 'filter_schema_graph' ), 20, 2 );
+		add_action( 'template_redirect', array( self::class, 'send_feed_robots_header' ), 20 );
 		add_filter( 'the_content', array( self::class, 'fill_content_image_alts' ), 95 );
 		add_action( 'wp_head', array( self::class, 'render_adsense_cls_css' ), 5 );
+	}
+
+	/**
+	 * Sends X-Robots-Tag: noindex, follow on public RSS/Atom feeds so feed XML is not indexed.
+	 * Preserves stricter staging/direct/mirror policies without overriding them.
+	 */
+	public static function send_feed_robots_header(): void {
+		if ( ! is_feed() || headers_sent() || '0' === (string) get_option( 'blog_public', '1' ) ) {
+			return;
+		}
+		if ( class_exists( 'Manacost_Domain_Mirror' )
+			&& ( Manacost_Domain_Mirror::is_mirror_request() || Manacost_Domain_Mirror::is_direct_request() ) ) {
+			return;
+		}
+		header( 'X-Robots-Tag: noindex, follow', true );
 	}
 
 	/**

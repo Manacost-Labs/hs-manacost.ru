@@ -33,7 +33,12 @@ final class HS_Manacost_SEO_Attachments {
 		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
 		$uri    = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compared to an exact allowlist only.
 		$path   = is_string( $uri ) ? explode( '?', $uri, 2 )[0] : '';
-		if ( ! isset( self::PAGES[ $path ] ) || ! in_array( $method, array( 'get', 'head' ), true ) ) {
+		if ( ! in_array( $method, array( 'get', 'head' ), true ) ) {
+			return;
+		}
+
+		if ( ! isset( self::PAGES[ $path ] ) ) {
+			self::resolve_query_attachment();
 			return;
 		}
 
@@ -60,5 +65,61 @@ final class HS_Manacost_SEO_Attachments {
 			&& get_permalink( $post ) === $url && wp_safe_redirect( $url, 301, 'HS Manacost SEO' ) ) {
 			exit;
 		}
+	}
+
+	/**
+	 * Resolves ?attachment_id=NNN URLs when WordPress attachment pages are disabled.
+	 * WordPress core redirect_canonical() can leave query-based attachment URLs on HTTP 200
+	 * when the parent post belongs to a non-public post type.
+	 */
+	private static function resolve_query_attachment(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only public attachment canonicalization.
+		if ( ! isset( $_GET['attachment_id'] ) ) {
+			return;
+		}
+
+		$image = get_queried_object();
+		if ( ! $image instanceof WP_Post || 'attachment' !== $image->post_type || 'inherit' !== $image->post_status ) {
+			return;
+		}
+
+		$file_url   = (string) wp_get_attachment_url( $image->ID );
+		$parent_url = '';
+		if ( $image->post_parent > 0 ) {
+			$parent = get_post( $image->post_parent );
+			if ( $parent instanceof WP_Post && 'publish' === $parent->post_status && '' === $parent->post_password
+				&& is_post_type_viewable( $parent->post_type ) ) {
+				$parent_url = (string) get_permalink( $parent );
+			}
+		}
+
+		$target = self::query_attachment_target( $file_url, $parent_url );
+		if ( '' === $target ) {
+			HS_Manacost_SEO_Audit::not_found();
+			return;
+		}
+
+		if ( class_exists( 'Manacost_Domain_Mirror' ) ) {
+			$target = Manacost_Domain_Mirror::mirror_url( $target );
+		}
+
+		if ( wp_safe_redirect( $target, 301, 'HS Manacost SEO' ) ) {
+			exit;
+		}
+	}
+
+	/**
+	 * Pure target selector for query-based ?attachment_id= URLs.
+	 *
+	 * @param string $file_url   Direct media URL.
+	 * @param string $parent_url Public parent post permalink.
+	 * @return string
+	 */
+	public static function query_attachment_target( string $file_url, string $parent_url ): string {
+		$file_url = trim( $file_url );
+		if ( '' !== $file_url ) {
+			return $file_url;
+		}
+		return trim( $parent_url );
 	}
 }

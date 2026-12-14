@@ -23,14 +23,23 @@ final class HS_Manacost_SEO_Pagination {
 		}
 
 		$post = get_queried_object();
-		if ( ! $post instanceof WP_Post || ! isset( self::PATHS[ $post->ID ] ) || 'page' !== $post->post_type
-			|| 'publish' !== $post->post_status || '' !== $post->post_password || ! is_page_template( 'page-pagebuilder-latest.php' ) ) {
+		if ( ! $post instanceof WP_Post || 'page' !== $post->post_type
+			|| 'publish' !== $post->post_status || '' !== $post->post_password ) {
 			return;
 		}
-		$path   = self::PATHS[ $post->ID ] . 'page/' . $page . '/';
-		$uri    = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compare against exact known paths only.
+
 		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
-		if ( ! is_string( $uri ) || explode( '?', $uri, 2 )[0] !== $path || ! in_array( $method, array( 'get', 'head' ), true ) ) {
+		if ( ! in_array( $method, array( 'get', 'head' ), true ) ) {
+			return;
+		}
+
+		if ( ! isset( self::PATHS[ $post->ID ] ) || ! is_page_template( 'page-pagebuilder-latest.php' ) ) {
+			self::redirect_unpaginated_static_page( $post );
+			return;
+		}
+		$path = self::PATHS[ $post->ID ] . 'page/' . $page . '/';
+		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compare against exact known paths only.
+		if ( ! is_string( $uri ) || explode( '?', $uri, 2 )[0] !== $path ) {
 			return;
 		}
 
@@ -71,5 +80,43 @@ final class HS_Manacost_SEO_Pagination {
 			20,
 			2
 		);
+	}
+
+	/**
+	 * Redirects /page/N/ requests on ordinary static pages that do not paginate posts or content,
+	 * closing the WordPress infinite-pagination crawl trap.
+	 *
+	 * @param WP_Post $post Queried static page.
+	 */
+	private static function redirect_unpaginated_static_page( WP_Post $post ): void {
+		if ( is_front_page() || is_page_template( 'page-pagebuilder-latest.php' ) ) {
+			return;
+		}
+		if ( ! self::should_redirect_static_paged( (string) $post->post_content ) ) {
+			return;
+		}
+		$url = (string) get_permalink( $post );
+		if ( '' === $url ) {
+			return;
+		}
+		if ( class_exists( 'Manacost_Domain_Mirror' ) ) {
+			$url = Manacost_Domain_Mirror::mirror_url( $url );
+		}
+		if ( wp_safe_redirect( $url, 301, 'HS Manacost SEO' ) ) {
+			exit;
+		}
+	}
+
+	/**
+	 * Returns true when static page content contains neither <!--nextpage--> nor a paginated feed shortcode.
+	 *
+	 * @param string $content Raw post_content.
+	 * @return bool
+	 */
+	public static function should_redirect_static_paged( string $content ): bool {
+		if ( false !== strpos( $content, '<!--nextpage-->' ) ) {
+			return false;
+		}
+		return 1 !== preg_match( '/\[(?:hs_decks_feed|manacost_arena_feed|hs_site_feed|td_block_[a-z0-9_]+)\b/i', $content );
 	}
 }
