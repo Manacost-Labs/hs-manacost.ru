@@ -1,0 +1,116 @@
+<?php
+/**
+ * Read one validated rank slice from the hourly hs_archetypes_sync import.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Public filter values and the snapshot shared by the table and SEO.
+ *
+ * @phpstan-type View array{format:string, filters:array<string,string>, fetched:int, rows:list<array<string,mixed>>}
+ */
+final class HS_Meta_Data {
+
+	public const DEFAULTS = array(
+		'rank'   => 'diamond',
+		'period' => 'patch',
+		'class'  => '',
+		'min'    => '100',
+		'sort'   => 'winrate',
+		'order'  => 'desc',
+	);
+
+	public const MINIMUMS = array( 100, 250, 500, 1000, 2500, 5000 );
+
+	/** Public sort key => snapshot field and column label. */
+	public const COLUMNS = array(
+		'name'       => array( 'name', 'Архетип' ),
+		'winrate'    => array( 'wr', 'Винрейт' ),
+		'popularity' => array( 'pop', 'Популярность' ),
+		'games'      => array( 'games', 'Игры' ),
+		'turns'      => array( 'turns', 'Ходы' ),
+		'duration'   => array( 'mins', 'Минуты' ),
+		'climb'      => array( 'climb', 'Звёзд/ч' ),
+	);
+
+	/**
+	 * Accept only scalar values available in the UI.
+	 *
+	 * @param array<mixed> $query Request arguments.
+	 * @return array<string,string>
+	 */
+	public static function selection( array $query ): array {
+		$allowed = array(
+			'rank'   => HS_Archetypes_Data::RANKS,
+			'period' => HS_Archetypes_Data::PERIODS,
+			'class'  => HS_Archetypes_Data::CLASSES,
+			'min'    => array_flip( self::MINIMUMS ),
+			'sort'   => self::COLUMNS,
+			'order'  => array(
+				'asc'  => true,
+				'desc' => true,
+			),
+		);
+		$filters = self::DEFAULTS;
+		foreach ( $allowed as $key => $choices ) {
+			$value = $query[ $key ] ?? null;
+			if ( is_string( $value ) && isset( $choices[ $value ] ) ) {
+				$filters[ $key ] = $value;
+			}
+		}
+		return $filters;
+	}
+
+	/**
+	 * Only show archetypes with a local detail page. Never substitute catalogue totals for a missing slice.
+	 *
+	 * @param string               $format  Format from the route.
+	 * @param array<string,string> $filters Validated filters.
+	 * @return View
+	 */
+	public static function view( string $format, array $filters ): array {
+		$rank   = $filters['rank'];
+		$period = $filters['period'];
+		$slice  = HS_Archetypes_Data::slice( $format, $rank, $period );
+		$rows   = array();
+		if ( null !== $slice && ( 'patch' !== $period || HS_Archetypes_Data::format_meta( $format )['patch'] === $slice['period'] ) ) {
+			foreach ( HS_Archetypes_Data::rows( $format, $rank, $period ) as $row ) {
+				if ( $row['games'] >= (int) $filters['min'] && ( '' === $filters['class'] || $row['class'] === $filters['class'] ) ) {
+					$rows[] = $row;
+				}
+			}
+		}
+		self::sort( $rows, self::COLUMNS[ $filters['sort'] ][0], 'asc' === $filters['order'] );
+		return array(
+			'format'  => $format,
+			'filters' => $filters,
+			'fetched' => (int) ( $slice['fetched'] ?? 0 ),
+			'rows'    => $rows,
+		);
+	}
+
+	/**
+	 * Keep missing metrics last in both directions. Larger samples break ties.
+	 *
+	 * @param list<array<string,mixed>> $rows Rows to sort.
+	 * @param string                    $field Snapshot field.
+	 * @param bool                      $ascending Ascending order.
+	 */
+	private static function sort( array &$rows, string $field, bool $ascending ): void {
+		usort(
+			$rows,
+			static function ( array $left, array $right ) use ( $field, $ascending ): int {
+				$a = $left[ $field ];
+				$b = $right[ $field ];
+				if ( null === $a || null === $b ) {
+					return ( null === $a ) <=> ( null === $b );
+				}
+				$cmp = 'name' === $field ? strcmp( mb_strtolower( $a ), mb_strtolower( $b ) ) : $a <=> $b;
+				return 0 === $cmp ? $right['games'] <=> $left['games'] : ( $ascending ? $cmp : -$cmp );
+			}
+		);
+	}
+}

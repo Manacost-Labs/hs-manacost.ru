@@ -230,6 +230,16 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_card_library tests.test_koloda_api -v", "bash ops/integration/card-library.sh", "./ops/smoke-check.sh staging"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-meta.php", "wordpress/mu-plugins/hs-meta/**", "tests/test_meta.py", "tests/fixtures/meta.php", "tests/meta/**", "ops/integration/meta.sh", "docs/runbooks/meta.md"],
+      "owner": "public-meta-statistics",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_meta tests.test_archetypes tests.test_site_header -v", "bash ops/integration/meta.sh", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-archetypes.php", "wordpress/mu-plugins/hs-archetypes/**", "tests/test_archetypes.py", "tests/fixtures/archetypes.php", "tests/fixtures/archetypes/**", "tests/archetypes/**", "ops/integration/archetypes.sh", "docs/runbooks/archetypes.md"],
       "owner": "public-archetype-statistics",
       "classified": true,
@@ -238,6 +248,16 @@
       "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_archetypes tests.test_koloda_api tests.test_site_header -v", "bash ops/integration/archetypes.sh", "./ops/smoke-check.sh staging"]
+    },
+    {
+      "patterns": ["wordpress/mu-plugins/hs-matchups.php", "wordpress/mu-plugins/hs-matchups/**", "tests/test_matchups.py", "tests/fixtures/matchups.php", "tests/fixtures/matchups/**", "tests/matchups/**", "ops/integration/matchups.sh", "docs/runbooks/matchups.md"],
+      "owner": "public-matchup-matrix",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "hearthpulse-page-port"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_matchups tests.test_koloda_api tests.test_site_header -v", "bash ops/integration/matchups.sh", "./ops/smoke-check.sh staging"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-bg-games.php", "wordpress/mu-plugins/hs-bg-games/**", "tests/test_bg_games.py", "tests/fixtures/bg-games.php", "tests/fixtures/bg-games/**", "tests/bg-games/**", "ops/integration/bg-games.sh", "docs/runbooks/bg-games.md"],

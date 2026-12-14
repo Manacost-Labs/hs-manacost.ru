@@ -154,6 +154,8 @@ integration:
 	@bash ops/integration/bg-heroes.sh
 	@bash ops/integration/card-library.sh
 	@bash ops/integration/archetypes.sh
+	@bash ops/integration/meta.sh
+	@bash ops/integration/matchups.sh
 	@bash ops/integration/arena-legendaries.sh
 	@bash ops/integration/arena-class-tiers.sh
 	@bash ops/integration/arena-card-tiers.sh
