@@ -55,6 +55,10 @@ the Arena hub section links and from every class profile on `/arena/` (to that c
   figures back from the cell text. A class page has about 330–360 rows on production.
 - CSS and JS load only on these pages; the script is deferred and excluded from WP Rocket's
   delay, the CSS from RUCSS.
+- The class switcher and «Тир-лист карт» in the crumbs change the page in place
+  (`docs/runbooks/soft-nav.md`): the new class page is fetched (ahead on hover or focus), only its
+  marked part goes in, a screen of rows first and the rest a frame at a time; `card-tiers.js`
+  starts again on `hs:swap`.
 
 ## SEO
 

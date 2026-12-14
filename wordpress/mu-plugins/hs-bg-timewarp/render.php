@@ -61,7 +61,7 @@ final class HS_BG_Timewarp_Render {
 		if ( null === $slice ) {
 			$html .= array() === $available
 				? '<p class="hs-bgt-empty">Статистика хрономальных карт загружается. Загляните через несколько минут.</p>'
-				: '<p class="hs-bgt-empty">Для этой выборки статистики пока нет. <a href="' . esc_url( HS_BG_Timewarp_Page::url() ) . '">Показать основную выборку</a></p>';
+				: '<p class="hs-bgt-empty">Для этой выборки статистики пока нет. <a href="' . esc_url( HS_BG_Timewarp_Page::url() ) . '" data-hs-soft>Показать основную выборку</a></p>';
 			return $header . self::frame( $html );
 		}
 		$html .= self::notice( $slice ) . HS_BG_Timewarp_Tools::render( $cards );
@@ -125,7 +125,7 @@ final class HS_BG_Timewarp_Render {
 			'mmr'    => array( 'Рейтинг игроков', HS_BG_Timewarp_Data::MMR ),
 			'period' => array( 'Период', HS_BG_Timewarp_Data::PERIODS ),
 		);
-		$html   = '<nav class="hs-bgt-switch" aria-label="Выборка статистики">';
+		$html   = '<nav class="hs-bgt-switch" aria-label="Выборка статистики" data-hs-swap-nav="slice">';
 		foreach ( $groups as $name => $group ) {
 			$html .= '<div class="hs-bgt-switch__group"><span class="hs-bgt-switch__label">' . esc_html( $group[0] ) . '</span><ul class="hs-bgt-seg">';
 			foreach ( $group[1] as $value => $option ) {

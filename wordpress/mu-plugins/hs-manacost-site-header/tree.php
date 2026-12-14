@@ -8,8 +8,10 @@
  * A section: label, url (the label link opens the catalogue), icon, groups shown in its dropdown, an optional
  * `card` (the newest article of the given category slugs; `tool` is shown when nothing is fresh) and `more` (the
  * link under the dropdown). A group: title, layout (`list`, `tiles` with pictures, `classes` with crests) and items.
+ * Layout `heroes` is a full-width row of class pictures (hs-manacost-site-header/classes/, built by
+ * ops/site-header/build-class-art.py) over the other groups.
  * An item: label, url, optional icon (a name from HS_Manacost_Site_Header_Render::ICONS, or `cls-<class>` for a crest),
- * art (tile picture of hs-manacost-nav-menu/tiles/), dynamic (`bg-meta`: the newest Battlegrounds meta report, `url`
+ * art (tile picture of hs-manacost-nav-menu/tiles/, or a class picture in a `heroes` group), dynamic (`bg-meta`: the newest Battlegrounds meta report, `url`
  * when none) and new: a new feature gets array( 'id', 'version', 'since' => release date, Y-m-d in Moscow ). It then
  * shows a «НОВОЕ» plate for 7 days, until the reader opens its page; a new version shows again.
  *
@@ -40,6 +42,35 @@ $hs_header_classes = static function ( string $base, array $slugs ): array {
 			'icon'  => 'cls-' . $class,
 		);
 	}
+	return $items;
+};
+
+// Arena card tier list of each class, with the class's hero portrait; neutral cards close the row.
+$hs_header_heroes = static function () use ( $hs_header_classes ): array {
+	$slugs = array(
+		'deathknight' => 'death-knight',
+		'demonhunter' => 'demon-hunter',
+		'druid'       => 'druid',
+		'hunter'      => 'hunter',
+		'mage'        => 'mage',
+		'paladin'     => 'paladin',
+		'priest'      => 'priest',
+		'rogue'       => 'rogue',
+		'shaman'      => 'shaman',
+		'warlock'     => 'warlock',
+		'warrior'     => 'warrior',
+	);
+	$items = array();
+	foreach ( $hs_header_classes( '/arena/card-tier-list/', $slugs ) as $item ) {
+		$item['art'] = substr( (string) $item['icon'], 4 );
+		unset( $item['icon'] );
+		$items[] = $item;
+	}
+	$items[] = array(
+		'label' => 'Нейтральные',
+		'url'   => '/arena/card-tier-list/neutral/',
+		'art'   => 'neutral',
+	);
 	return $items;
 };
 
@@ -243,6 +274,17 @@ return array(
 			'url'    => '/arena/',
 			'icon'   => 'sword',
 			'groups' => array(
+				...(
+					class_exists( 'HS_Arena_Card_Tiers_Page' ) && HS_Arena_Card_Tiers_Page::disabled()
+					? array()
+					: array(
+						array(
+							'title'  => 'Тир-лист карт по классам',
+							'layout' => 'heroes',
+							'items'  => $hs_header_heroes(),
+						),
+					)
+				),
 				array(
 					'title'  => 'Инструменты',
 					'layout' => 'list',

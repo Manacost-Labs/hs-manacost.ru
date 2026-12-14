@@ -162,6 +162,29 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	color: #2a1d06;
 }
 
+/* With the switch script (hs-soft-nav) the gold fill of a slice switch is one piece that slides to the chosen
+   slice; the items sit above it. */
+#hs-bg-timewarp .hs-bgt-switch .hs-bgt-seg.has-swap-bar > li > :is(a, span) {
+	position: relative;
+	z-index: 1;
+}
+
+#hs-bg-timewarp .hs-bgt-switch .hs-bgt-seg.has-swap-bar span.is-active {
+	background: transparent;
+	box-shadow: none;
+}
+
+#hs-bg-timewarp .hs-bgt-switch .hs-bgt-seg.has-swap-bar a[aria-current] {
+	background: transparent;
+	color: #2a1d06;
+}
+
+#hs-bg-timewarp .hs-bgt-switch .hs-swap-bar {
+	border-radius: 9px;
+	background: linear-gradient(180deg, #ecca7e, #c8973a);
+	box-shadow: 0 2px 8px rgb(0 0 0 / 18%), inset 0 1px 0 rgb(255 255 255 / 45%);
+}
+
 #hs-bg-timewarp .hs-bgt-seg__count {
 	min-width: 26px;
 	padding: 1px 7px;

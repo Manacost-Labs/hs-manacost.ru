@@ -254,6 +254,15 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers {
 	border-bottom-color: var(--ctl-gold);
 }
 
+/* With the switch script (hs-soft-nav) the gold line is one bar that slides to the chosen class. */
+#hs-arena-card-tiers .hs-ctl-switch ul.has-swap-bar a[aria-current="page"] {
+	border-bottom-color: transparent;
+}
+
+#hs-arena-card-tiers .hs-ctl-switch .hs-swap-bar {
+	border-bottom: 3px solid var(--ctl-gold);
+}
+
 #hs-arena-card-tiers .hs-ctl-switch .hs-ctl-crest {
 	width: 28px;
 	height: 28px;

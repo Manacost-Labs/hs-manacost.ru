@@ -237,9 +237,12 @@ final class HS_Arena_Card_Tiers_Page {
 		return null !== self::$body && self::current() ? __DIR__ . '/template.php' : $template;
 	}
 
-	/** Markup built in prepare(), escaped while building. */
+	/**
+	 * Markup built in prepare(), escaped while building; switching slices swaps it in place (hs-soft-nav.php).
+	 */
 	public static function body(): string {
-		return self::$body ?? '';
+		$body = self::$body ?? '';
+		return '' !== $body && class_exists( 'HS_Soft_Nav' ) ? HS_Soft_Nav::region( 'arena-card-tiers', $body ) : $body;
 	}
 
 	/** Forget the built page and the request state (tests and long CLI runs). */
@@ -257,7 +260,7 @@ final class HS_Arena_Card_Tiers_Page {
 		wp_enqueue_script(
 			'hs-arena-card-tiers',
 			plugin_dir_url( __FILE__ ) . 'card-tiers.js',
-			array(),
+			class_exists( 'HS_Soft_Nav' ) ? HS_Soft_Nav::dependency() : array(),
 			self::version( 'card-tiers.js' ),
 			array(
 				'in_footer' => true,

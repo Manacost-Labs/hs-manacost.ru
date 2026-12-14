@@ -73,6 +73,9 @@ stale is flagged with its date.
   glyphs of the group headings and digits (3 KB).
 - `banner-{820,1640}.webp` — copies of the games feed masthead art.
 
+- Slice links and «Показать основную выборку» change the page in place (`docs/runbooks/soft-nav.md`);
+  without the script they are plain links. The page script starts again on `hs:swap`.
+
 ## Data flow
 
 1. WP-Cron `hs_bg_timewarp_sync` (hourly) requests each of the eight slices once through

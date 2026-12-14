@@ -290,7 +290,7 @@ final class HS_Arena_Card_Tiers_Render {
 		if ( 'all' === $page ) {
 			$crumbs[] = '<span aria-current="page">Тир-лист карт</span>';
 		} else {
-			$crumbs[] = '<a href="' . esc_url( HS_Arena_Card_Tiers_Page::url() ) . '">Тир-лист карт</a>';
+			$crumbs[] = '<a href="' . esc_url( HS_Arena_Card_Tiers_Page::url() ) . '" data-hs-soft>Тир-лист карт</a>';
 			$crumbs[] = '<span aria-current="page">' . esc_html( self::label( $page ) ) . '</span>';
 		}
 		return '<nav class="hs-ctl-band__crumbs" aria-label="Вы здесь">' . implode( '<span class="hs-ctl-band__sep" aria-hidden="true">›</span>', $crumbs ) . '</nav>';
@@ -334,7 +334,8 @@ final class HS_Arena_Card_Tiers_Render {
 	}
 
 	/**
-	 * Class switcher: plain links to the overview, every class page and the neutral page.
+	 * Class switcher: plain links to the overview, every class page and the neutral page (with JavaScript they swap the
+	 * page in place, hs-soft-nav.php).
 	 *
 	 * @param string $page Current page.
 	 */
@@ -347,7 +348,7 @@ final class HS_Arena_Card_Tiers_Render {
 			$items  .= '<li><a href="' . esc_url( HS_Arena_Card_Tiers_Page::path( $key ) ) . '"' . $current . ' title="' . esc_attr( 'all' === $key ? 'Лучшие карты всех классов' : $name ) . '">'
 				. $icon . '<span class="hs-ctl-switch__name">' . esc_html( $name ) . '</span></a></li>';
 		}
-		return '<nav class="hs-ctl-switch" aria-label="Класс"><ul>' . $items . '</ul></nav>';
+		return '<nav class="hs-ctl-switch" aria-label="Класс" data-hs-swap-nav="class"><ul>' . $items . '</ul></nav>';
 	}
 
 	/**

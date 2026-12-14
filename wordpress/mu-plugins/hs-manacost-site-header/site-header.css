@@ -475,6 +475,18 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 	.hs-hdr .hs-hdr__group--classes {
 		flex-grow: 2;
 	}
+
+	/* Arena: class pictures across the dropdown, the columns below them. */
+	.hs-hdr .hs-hdr__dd > .hs-hdr__group--heroes {
+		margin-block-end: 18px;
+		padding: 0 0 18px;
+		border: 0;
+		border-block-end: 1px solid var(--hh-line);
+	}
+
+	.hs-hdr .hs-hdr__dd .hs-hdr__heroes {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+	}
 }
 
 /* Wide screens: eleven classes in three columns, four rows, about as tall as the lists beside them. Narrower desktops
@@ -646,6 +658,97 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 .hs-hdr .hs-hdr__tile:hover::after,
 .hs-hdr .hs-hdr__tile:focus-visible::after {
 	opacity: 1;
+}
+
+/* Class pictures (Arena): the hero portrait with the class name on a dark fade; a gold frame on hover, focus and on
+   the current class page. The picture fades in as its dropdown or phone level opens and leans in on hover. */
+.hs-hdr .hs-hdr__heroes {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 8px;
+}
+
+.hs-hdr .hs-hdr__hero {
+	position: relative;
+	display: flex;
+	align-items: flex-end;
+	aspect-ratio: 2 / 1;
+	padding: 6px 10px;
+	overflow: hidden;
+	border-radius: 4px;
+	background: var(--hh-deep);
+	color: #fff;
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1.15;
+	box-shadow: inset 0 0 0 1px var(--hh-line);
+	isolation: isolate;
+}
+
+.hs-hdr .hs-hdr__hero-art,
+.hs-hdr .hs-hdr__hero-art img {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+.hs-hdr .hs-hdr__hero-art {
+	z-index: -1;
+}
+
+.hs-hdr .hs-hdr__hero-art img {
+	object-fit: cover;
+	transition: opacity 0.2s ease-out, transform 0.2s var(--hh-ease), filter 0.2s ease;
+}
+
+@starting-style {
+	.hs-hdr .hs-hdr__hero-art img {
+		opacity: 0;
+	}
+}
+
+.hs-hdr .hs-hdr__hero-art::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(180deg, rgba(0, 20, 36, 0) 30%, rgba(0, 20, 36, 0.88) 100%);
+}
+
+.hs-hdr .hs-hdr__hero .hs-hdr__text {
+	text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+}
+
+.hs-hdr .hs-hdr__hero::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	box-shadow: inset 0 0 0 2px var(--hh-gold);
+	opacity: 0;
+	transition: opacity 0.15s ease;
+}
+
+.hs-hdr .hs-hdr__hero:focus-visible .hs-hdr__hero-art img {
+	transform: scale(1.06);
+	filter: brightness(1.12);
+}
+
+.hs-hdr .hs-hdr__hero:focus-visible::after,
+.hs-hdr .hs-hdr__hero[aria-current]::after {
+	opacity: 1;
+}
+
+/* Hover only where a pointer hovers: a tap that opens the phone level must not leave a picture framed under it. */
+@media (hover: hover) {
+	.hs-hdr .hs-hdr__hero:hover .hs-hdr__hero-art img {
+		transform: scale(1.06);
+		filter: brightness(1.12);
+	}
+
+	.hs-hdr .hs-hdr__hero:hover::after {
+		opacity: 1;
+	}
 }
 
 .hs-hdr .hs-hdr__card {
@@ -1042,6 +1145,16 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 		font-size: 15px;
 	}
 
+	.hs-hdr .hs-hdr__level .hs-hdr__group--heroes {
+		border-block-start: 0;
+		padding-block-start: 2px;
+	}
+
+	.hs-hdr .hs-hdr__level .hs-hdr__hero {
+		padding: 5px 8px;
+		font-size: 13px;
+	}
+
 	.hs-hdr .hs-hdr__level .hs-hdr__group--card {
 		display: none;
 	}
@@ -1103,6 +1216,19 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 @media (min-width: 768px) and (max-width: 1018px) {
 	.hs-hdr .hs-hdr__logo {
 		visibility: hidden;
+	}
+}
+
+/* Tablets: four class pictures a row in the phone panel; the narrowest phones two, so every name fits. */
+@media (min-width: 600px) and (max-width: 1018px) {
+	.hs-hdr .hs-hdr__level .hs-hdr__heroes {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 359px) {
+	.hs-hdr .hs-hdr__level .hs-hdr__heroes {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
 

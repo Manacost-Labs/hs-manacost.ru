@@ -397,12 +397,42 @@ check(controls.every(height => height >= 36), 'Filter controls are large enough 
 await page.locator('[data-hs-bgh-tier="S"]').first().screenshot({ path: `${shots}/tier-390.png` });
 await page.setViewportSize({ width: 1440, height: 1000 });
 
-// Other slices: plain links, noindex, canonical on the default slice; a missing slice says so.
+// Other slices: swapped in place (no page load; the head follows), noindex, canonical on the default slice; Back
+// returns; without the script they are plain links; a missing slice says so.
+check(await page.locator('.hs-swap[data-hs-swap="bg-heroes"]').count() === 1 && await page.locator('script[src*="/hs-soft-nav/soft-nav.js"][defer]').count() === 1, 'The page marks its changing part for the switch helper');
+await page.waitForFunction(() => document.querySelector('.hs-bgh-switch .hs-swap-bar'));
+await page.evaluate(() => { window.__softMarker = 'kept'; });
+const shiftBeforeSlice = await page.evaluate(() => window.hsBghShift);
+const sliceLoads = [];
+page.on('request', request => { if (request.resourceType() === 'document') sliceLoads.push(request.url()); });
 await page.locator('.hs-bgh-switch').getByRole('link', { name: 'Топ-20%' }).click();
 await page.waitForURL(/\?mmr=top20/);
+await page.waitForFunction(() => document.querySelector('.hs-bgh-switch [aria-current="true"]')?.textContent.includes('Топ-20%'));
+check(await page.evaluate(() => window.__softMarker) === 'kept' && sliceLoads.length === 0, 'The slice switch changes the page in place');
 check(await page.locator('.hs-bgh-switch [aria-current="true"]').allTextContents().then(items => items.join('|')) === 'Топ-20%|7 дней', 'Chosen slice is marked');
+await page.waitForTimeout(400);
+check(await page.evaluate(() => {
+	const bar = document.querySelector('.hs-bgh-switch .hs-swap-bar');
+	const item = [...document.querySelectorAll('.hs-bgh-switch [aria-current="true"]')].find(node => node.closest('ul') === bar?.parentElement);
+	if (!bar || !item) return false;
+	const a = bar.getBoundingClientRect();
+	const b = item.getBoundingClientRect();
+	return Math.abs(a.left - b.left) < 1.5 && Math.abs(a.width - b.width) < 1.5;
+}), 'The bar sits under the chosen slice');
+const sliceShift = await page.evaluate(before => window.hsBghShift - before, shiftBeforeSlice);
+check(await visibleCards(page).count() > 0 && sliceShift < 0.01, `Heroes of the slice, with no layout shift: ${sliceShift}`);
 const sliceHead = await head();
 check(sliceHead.robots.includes('noindex') && sliceHead.robots.includes('follow') && sliceHead.canonical.join() === url, 'Other slices are noindex with the canonical on the default one');
+await page.goBack();
+await page.waitForURL(url);
+await page.waitForFunction(() => document.querySelector('.hs-bgh-switch [aria-current="true"]')?.textContent.includes('Топ-50%'));
+check(await page.evaluate(() => window.__softMarker) === 'kept' && sliceLoads.length === 0 && !(await head()).robots.includes('noindex'), 'Back restores the default slice in place, indexable again');
+const plain = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 1000 } });
+const plainPage = await plain.newPage();
+await plainPage.goto(url);
+await Promise.all([plainPage.waitForURL(/\?mmr=top20/), plainPage.locator('.hs-bgh-switch').getByRole('link', { name: 'Топ-20%' }).click()]);
+check(await plainPage.locator('.hs-bgh-switch [aria-current="true"]').count() === 2, 'Without the script the slice is a plain link');
+await plain.close();
 const missing = await page.goto(`${url}?mmr=all&period=patch`);
 check(missing.status() === 200 && (await page.locator('.hs-bgh-empty').first().textContent()).includes('Для этой выборки статистики пока нет') && await page.locator('.hs-bgh-card').count() === 0, 'Missing slice says so');
 check(await page.locator('.hs-bgh-switch .is-active').count() === 2, 'The switch remains available on an empty slice');
