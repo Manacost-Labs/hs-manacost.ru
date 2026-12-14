@@ -150,6 +150,17 @@ return array(
 							'icon'  => 'route',
 						),
 						...(
+							class_exists( 'HS_Archetypes_Page' ) && ! HS_Archetypes_Page::disabled()
+							? array(
+								array(
+									'label' => 'Архетипы',
+									'url'   => '/archetypes/',
+									'icon'  => 'chart',
+								),
+							)
+							: array()
+						),
+						...(
 							class_exists( 'HS_Assemble_Page' ) && HS_Assemble_Page::disabled()
 							? array()
 							: array(

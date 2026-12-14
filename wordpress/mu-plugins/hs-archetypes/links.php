@@ -1,0 +1,191 @@
+<?php
+/**
+ * Archetypes: links between the statistics and the site's own pages (deck archetype terms and decks), and the
+ * Russian names of the site dictionary.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * A deck archetype page (/deck-archetype/<slug>/) lists the site's decks of an archetype; the archetype
+ * page (/archetypes/<slug>/) shows its statistics. They answer different searches and both stay indexable:
+ * each links to the other. The small term map is written by the import, so the deck page reads one short
+ * option instead of the whole snapshot.
+ */
+final class HS_Archetypes_Links {
+
+	public const OPTION = 'hs_archetypes_terms';
+
+	/** Hook registration. */
+	public static function register(): void {
+		add_action( 'hs_deck_archetype_before_list', array( self::class, 'print_link' ) );
+	}
+
+	/**
+	 * Store term id => array( format, slug ) for every linked archetype, Standard first.
+	 *
+	 * @param array<string, mixed> $snapshot Snapshot.
+	 */
+	public static function save( array $snapshot ): void {
+		$map = array();
+		foreach ( array( 'wild', 'standard' ) as $format ) {
+			foreach ( (array) ( $snapshot['formats'][ $format ]['items'] ?? array() ) as $slug => $item ) {
+				$term = (int) ( $item['term']['id'] ?? 0 );
+				if ( $term > 0 && ( ! isset( $map[ $term ] ) || 'standard' === $format ) ) {
+					$map[ $term ] = array( $format, (string) $slug );
+				}
+			}
+		}
+		if ( get_option( self::OPTION ) !== $map ) {
+			update_option( self::OPTION, $map, false );
+		}
+	}
+
+	/**
+	 * Archetype page of a deck archetype term.
+	 *
+	 * @param int $term_id Term id.
+	 * @return array{url: string, format: string}|null
+	 */
+	public static function target( int $term_id ): ?array {
+		if ( HS_Archetypes_Page::disabled() ) {
+			return null;
+		}
+		$map  = get_option( self::OPTION, array() );
+		$link = is_array( $map ) ? ( $map[ $term_id ] ?? null ) : null;
+		if ( ! is_array( $link ) || ! isset( HS_Archetypes_Data::FORMATS[ $link[0] ?? '' ] ) || ! HS_Archetypes_Data::valid_slug( (string) ( $link[1] ?? '' ) ) ) {
+			return null;
+		}
+		return array(
+			'url'    => HS_Archetypes_Page::detail_url( $link[0], $link[1] ),
+			'format' => $link[0],
+		);
+	}
+
+	/**
+	 * Print the statistics link above the deck list.
+	 *
+	 * @param mixed $term Queried deck archetype term.
+	 */
+	public static function print_link( $term ): void {
+		if ( ! $term instanceof WP_Term ) {
+			return;
+		}
+		$target = self::target( (int) $term->term_id );
+		if ( null === $target ) {
+			return;
+		}
+		echo '<p class="hs-archetype-stats-link"><a href="' . esc_url( $target['url'] ) . '">' . esc_html( 'Статистика архетипа «' . $term->name . '»: винрейт по рангам' . ( 'standard' === $target['format'] ? ', муллиган и матчапы' : ' и лучшие сборки' ) ) . '</a></p>';
+	}
+
+	/**
+	 * Russian archetype names from the site's archetype dictionary (the decks plugin keeps it fresh).
+	 *
+	 * @param array<string, array<string, mixed>> $items Archetypes.
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function translate( array $items ): array {
+		foreach ( $items as $slug => $item ) {
+			// Filled by decks-adapter.php from the site dictionary of the decks plugin.
+			$russian = trim( (string) apply_filters( 'hs_archetypes_russian_name', '', (string) $item['en'] ) );
+			if ( '' !== $russian && mb_strlen( $russian ) <= 80 ) {
+				$items[ $slug ]['name'] = wp_strip_all_tags( $russian );
+			}
+		}
+		return $items;
+	}
+
+	/**
+	 * Links to the site's own pages: the deck archetype page (its English and Russian keys are stored on the
+	 * term) and published decks with the same deck code.
+	 *
+	 * @param array<string, array<string, mixed>> $items Archetypes.
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function link( array $items ): array {
+		global $wpdb;
+		if ( ! isset( $wpdb ) || ! taxonomy_exists( 'deck_archetype' ) ) {
+			return $items;
+		}
+		return self::link_decks( self::link_terms( $items ) );
+	}
+
+	/**
+	 * The deck archetype term of each archetype, the one with most decks when several keys match.
+	 *
+	 * @param array<string, array<string, mixed>> $items Archetypes.
+	 * @return array<string, array<string, mixed>>
+	 */
+	private static function link_terms( array $items ): array {
+		global $wpdb;
+		// The decks plugin's term key, via decks-adapter.php.
+		$normalize = static fn( string $name ): string => trim( (string) apply_filters( 'hs_archetypes_term_key', '', $name ) );
+		$keys      = array();
+		foreach ( $items as $slug => $item ) {
+			foreach ( array_unique( array( $normalize( (string) $item['en'] ), $normalize( (string) $item['name'] ) ) ) as $key ) {
+				if ( '' !== $key ) {
+					$keys[ $key ][] = $slug;
+				}
+			}
+		}
+		foreach ( array_chunk( array_keys( $keys ), 200 ) as $chunk ) {
+			$marks = implode( ',', array_fill( 0, count( $chunk ), '%s' ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- hourly cron lookup of term keys; placeholders built from the chunk size.
+			$found = $wpdb->get_results( $wpdb->prepare( "SELECT m.meta_value AS k, tt.term_id AS id, tt.count AS n FROM {$wpdb->termmeta} m INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_id = m.term_id AND tt.taxonomy = 'deck_archetype' WHERE m.meta_key = '_hs_archetype_key' AND tt.count > 0 AND m.meta_value IN ($marks)", $chunk ), ARRAY_A );
+			foreach ( (array) $found as $row ) {
+				$term = get_term( (int) $row['id'], 'deck_archetype' );
+				if ( ! $term instanceof WP_Term ) {
+					continue;
+				}
+				$url = get_term_link( $term );
+				if ( ! is_string( $url ) || '' === $url ) {
+					continue;
+				}
+				foreach ( $keys[ (string) $row['k'] ] ?? array() as $slug ) {
+					if ( ! isset( $items[ $slug ]['term'] ) || $items[ $slug ]['term']['n'] < (int) $row['n'] ) {
+						$items[ $slug ]['term'] = array(
+							'id'   => (int) $term->term_id,
+							'url'  => wp_make_link_relative( $url ),
+							'name' => wp_strip_all_tags( $term->name ),
+							'n'    => (int) $row['n'],
+						);
+					}
+				}
+			}
+		}
+		return $items;
+	}
+
+	/**
+	 * Site deck pages with the same deck code.
+	 *
+	 * @param array<string, array<string, mixed>> $items Archetypes.
+	 * @return array<string, array<string, mixed>>
+	 */
+	private static function link_decks( array $items ): array {
+		global $wpdb;
+		$codes = array();
+		foreach ( $items as $slug => $item ) {
+			foreach ( $item['decks'] as $index => $deck ) {
+				$codes[ $deck['code'] ][] = array( $slug, $index );
+			}
+		}
+		foreach ( array_chunk( array_keys( $codes ), 200 ) as $chunk ) {
+			$marks = implode( ',', array_fill( 0, count( $chunk ), '%s' ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- hourly cron lookup of published decks by code.
+			$found = $wpdb->get_results( $wpdb->prepare( "SELECT m.meta_value AS code, p.ID AS id FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id AND p.post_type = 'hs_deck' AND p.post_status = 'publish' WHERE m.meta_key = '_deck_code' AND m.meta_value IN ($marks)", $chunk ), ARRAY_A );
+			foreach ( (array) $found as $row ) {
+				$url = get_permalink( (int) $row['id'] );
+				if ( ! is_string( $url ) || '' === $url ) {
+					continue;
+				}
+				foreach ( $codes[ (string) $row['code'] ] ?? array() as list( $slug, $index ) ) {
+					$items[ $slug ]['decks'][ $index ]['url'] = wp_make_link_relative( $url );
+				}
+			}
+		}
+		return $items;
+	}
+}

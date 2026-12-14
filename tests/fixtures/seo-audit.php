@@ -93,6 +93,12 @@ foreach ( array(
 }
 check( '' === $S::legacy_redirect_target( '/hearthstone-top-decks/', array( 'hs_class' => 'mag', 'hs_mode' => 'standart' ) ), 'preserve standard filter' );
 check( '' === $S::legacy_redirect_target( '/hearthstone-top-decks/', array( 'hs_class' => array('mag') ) ), 'reject arrays' );
+// The archetype statistics section takes /archetypes/ over while it is on; switched off, the old redirect returns.
+// Declared at run time: a top-level class would be hoisted and change the table above.
+eval( 'final class HS_Archetypes_Page { public static bool $off = false; public static function disabled(): bool { return self::$off; } }' );
+check( '' === $S::legacy_redirect_target( '/archetypes/' ), 'archetype section owns /archetypes/' );
+HS_Archetypes_Page::$off = true;
+check( '/hearthstone-top-decks/' === $S::legacy_redirect_target( '/archetypes/' ), 'disabled archetype section restores the redirect' );
 
 // 3. Class metadata.
 check( 'Топ колоды Мага — Hearthstone | Манакост' === $S::class_title( 'mag' ), 'mag SEO title' );
