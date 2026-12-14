@@ -2123,6 +2123,34 @@
     ],
     "options": [
       {
+        "name": "@constant:Automation::MANUAL",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/editor.php",
+        "line": 48
+      },
+      {
+        "name": "@constant:Automation::MANUAL",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/editor.php",
+        "line": 119
+      },
+      {
+        "name": "@constant:Automation::MANUAL",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/editor.php",
+        "line": 132
+      },
+      {
+        "name": "@constant:Automation::STATUS",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/editor.php",
+        "line": 47
+      },
+      {
         "name": "@constant:HS_Feedback::NOTIFY_OPTION",
         "resolved": false,
         "api": "get_option",
@@ -2837,6 +2865,97 @@
         "line": 107
       },
       {
+        "name": "hs_bg_strategies_generated",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
+        "line": 28
+      },
+      {
+        "name": "hs_bg_strategies_generated",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
+        "line": 117
+      },
+      {
+        "name": "hs_bg_strategies_generated",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
+        "line": 150
+      },
+      {
+        "name": "hs_bg_strategies_generating",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
+        "line": 63
+      },
+      {
+        "name": "hs_bg_strategies_generating",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
+        "line": 65
+      },
+      {
+        "name": "hs_bg_strategies_generating",
+        "resolved": true,
+        "api": "add_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
+        "line": 67
+      },
+      {
+        "name": "hs_bg_strategies_generating",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
+        "line": 73
+      },
+      {
+        "name": "hs_bg_strategies_manual",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
+        "line": 33
+      },
+      {
+        "name": "hs_bg_strategies_manual",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
+        "line": 118
+      },
+      {
+        "name": "hs_bg_strategies_manual",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
+        "line": 253
+      },
+      {
+        "name": "hs_bg_strategies_progress",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
+        "line": 83
+      },
+      {
+        "name": "hs_bg_strategies_progress",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
+        "line": 226
+      },
+      {
+        "name": "hs_bg_strategies_progress",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
+        "line": 273
+      },
+      {
         "name": "hs_bg_strategies_stats",
         "resolved": true,
         "api": "get_option",
@@ -2848,14 +2967,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-strategies/sync.php",
-        "line": 92
+        "line": 87
       },
       {
         "name": "hs_bg_strategies_stats",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-strategies/sync.php",
-        "line": 106
+        "line": 102
       },
       {
         "name": "hs_bg_timewarp_costs",
@@ -5624,6 +5743,13 @@
         "line": 39
       },
       {
+        "name": "hs_bg_strategies_guides",
+        "resolved": true,
+        "api": "wp_schedule_event",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
+        "line": 53
+      },
+      {
         "name": "hs_bg_strategies_sync",
         "resolved": true,
         "api": "wp_schedule_event",
@@ -6919,6 +7045,20 @@
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-admin-ui-patterns/class-hs-admin-ui-patterns.php",
         "line": 83
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/editor.php",
+        "line": 37
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/editor.php",
+        "line": 111
       },
       {
         "name": "manage_options",

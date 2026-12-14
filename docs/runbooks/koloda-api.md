@@ -118,7 +118,31 @@ to stop the job. Clearing that switch restores scheduling on the next request.
 HSReplay and Firestone rankings replace tiers and difficulties by composition ID.
 Each Firestone period requires all five solo rating brackets from the same
 publication. Stale, partial or older responses retain the last complete set.
-If a provider retires an ID, reconcile the editorial catalog before expecting
-that set to advance. The page shows the publication time of the selected
-statistics, falling back to the date of the bundled catalog on first use.
-No visitor request fetches statistics. No boards or card images are imported.
+Retired IDs keep their last sample. The active IDs continue to refresh.
+The date on the page refers to statistics. No visitor request fetches statistics or runs generation.
+
+### Russian strategy guides
+
+The primary production site schedules `hs_bg_strategies_guides` hourly. While idle it scans every six hours.
+It compares the HSReplay compositions and Firestone composition dataset with the localized minion pool.
+A change in patch number alone costs no AI tokens. Changed card roles, mechanics, stats on the cards or
+new compositions trigger a draft and separate check. Public game examples come from the local feed.
+A suggested board is labelled and carries no invented rating or replay link. New art is verified and
+stored by content hash under the site's uploads directory for same-origin PNG downloads.
+
+Administrators can edit and pin a guide in **Инструменты → Стратегии Полей сражений**.
+Reset requires explicit confirmation. Pins take precedence over generated and bundled text.
+No reader, editor, game ID, user data or unpublished article is sent to OpenRouter.
+The dedicated runtime key is a root-owned file readable by the production PHP group only,
+outside the checkout. See [the outbound contract](../../config/integrations/bg-strategies-openrouter.json).
+Rotate the file atomically and never put its contents into commands or diagnostics.
+
+Inspect `wp cron event list` and `wp option get hs_bg_strategies_progress --format=json`.
+The non-autoloaded progress option records attempts before billing and no prompts.
+After three failures for the same input, inspect the provider and cards. A change to the input
+resumes generation. On a disabled provider or outage, preserve the current catalog.
+The two non-autoloaded content options are `hs_bg_strategies_generated` and `hs_bg_strategies_manual`.
+They are created on demand. No existing option or article needs a migration.
+Set `HS_BG_STRATEGIES_AI_DISABLED` to true to pause writing without affecting statistics or pins.
+To revert the implementation, roll back through the normal tested release workflow, retaining these
+options and hashed artwork. Verify the listing, detail page, sitemap and both hosts after rollback.

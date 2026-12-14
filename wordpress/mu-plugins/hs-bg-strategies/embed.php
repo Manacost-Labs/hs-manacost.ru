@@ -39,8 +39,12 @@ function embed_strategy( $atts ): string {
 		return '';
 	}
 	$source = $atts['source'] ?? array_key_first( $row['sources'] );
-	if ( ! is_string( $source ) || ! isset( $row['sources'][ $source ] ) ) {
+	if ( ! in_array( $source, array( 'hs', 'fs' ), true ) ) {
 		return '';
+	}
+	// An article can outlive a provider's listing of this strategy.
+	if ( ! isset( $row['sources'][ $source ] ) ) {
+		$source = array_key_first( $row['sources'] );
 	}
 
 	require_once __DIR__ . '/components.php';

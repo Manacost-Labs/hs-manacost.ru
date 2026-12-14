@@ -216,9 +216,9 @@
 			}
 			if (source === 'fs') {
 				for (const [el, data] of stats) {
-					const [place, games] = data[filters.period][filters.mmr];
-					el.querySelector('strong span').textContent = place.toFixed(2).replace('.', ',');
-					el.querySelector(':scope > span span').textContent = games.toLocaleString('ru-RU');
+					const [place, games] = data[filters.period]?.[filters.mmr] || [];
+					el.querySelector('strong span').textContent = place?.toFixed(2).replace('.', ',') ?? '—';
+					el.querySelector(':scope > span span').textContent = games?.toLocaleString('ru-RU') ?? '—';
 				}
 			}
 			const chips = one('#chips');
@@ -303,6 +303,9 @@
 		for (const b of sources) press(b, b.dataset.src === source);
 		for (const el of all('[data-provider]')) el.hidden = el.dataset.provider !== source;
 		if (view) {
+			const extras = !!one('#extra [data-provider]:not([hidden]) .cardBtn');
+			one('#extra').hidden = !extras;
+			one('.extraLink').hidden = !extras;
 			const home = one('[data-home]');
 			home.search = source === 'fs' ? '?source=fs' : '';
 			syncUrl();

@@ -229,6 +229,27 @@ try {
 	});
 	await app.locator('.topic .copyCode').press('Enter');
 	assert.equal(await fallback, '[hs_bg_strategy id="undead-attack" source="hs"]');
+	const editor = origin + '/wp-admin/tools.php?page=hs-bg-guides&guide=murloc-hand';
+	await page.goto(editor);
+	for (const width of [320, 390, 768, 1024, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
+		const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1
+			? [...document.querySelectorAll('#wpbody *')].filter(el => el.getBoundingClientRect().right > innerWidth + 1)
+				.map(el => [el.tagName, el.id, el.className, el.clientWidth]).slice(0, 5) : []);
+		assert.deepEqual(overflow, [], 'Guide editor ' + width + ' ' + JSON.stringify(overflow));
+		assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Guide editor ' + width);
+	}
+	const manual = 'Оставьте сильного мурлока в руке перед началом боя.';
+	await page.locator('#bg-tip').fill(manual);
+	await Promise.all([page.waitForNavigation(), page.locator('[value=pin]').press('Enter')]);
+	assert.match(await page.locator('.wrap [role=status]').innerText(), /закреплён/);
+	await page.goto(origin + path + 'murloc-hand.html');
+	assert.equal(await app.locator('#guide .advice p').textContent(), manual);
+	await page.goto(editor);
+	await page.setViewportSize({ width: 320, height: 720 });
+	await page.locator('[name=confirm]').check();
+	await Promise.all([page.waitForNavigation(), page.locator('[value=reset]').tap()]);
+	assert.equal(await page.locator('#bg-tip').inputValue(), rows['murloc-hand'].tip);
 	assert.deepEqual(errors, []);
 	console.log('PASS: 22 strategies, both providers, filters, keyboard, touch, PNG, metadata and widths');
 } finally {
