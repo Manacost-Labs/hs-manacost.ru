@@ -41,6 +41,7 @@ final class HS_Manacost_Footer {
 		),
 		'Манакост' => array(
 			array( 'О нас', '/o-nas/' ),
+			array( 'Ассеты', '/assets/' ),
 			array( 'Вакансии', '/jobs/' ),
 			array( 'Реклама на сайте', '/reklama-na-sajte/' ),
 			array( 'Конфиденциальность', '/politika-konfidencialnosti/' ),

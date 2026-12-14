@@ -1971,7 +1971,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-site-feed/render.php",
-        "line": 414
+        "line": 420
       },
       {
         "name": "post_views_count_7_day_arr",
@@ -2464,6 +2464,13 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-decks-sitemap.php",
         "line": 26
+      },
+      {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-feed-sitemap.php",
+        "line": 21
       },
       {
         "name": "blog_public",

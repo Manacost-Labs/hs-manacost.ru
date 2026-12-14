@@ -76,6 +76,15 @@ class SeoAuditFixesTests(unittest.TestCase):
                     [f"{site}/hearthstone-top-decks/{slug}/" for slug in classes],
                 )
 
+    def test_dynamic_feed_sitemap(self):
+        result = subprocess.run(
+            ["php", "tests/fixtures/feed-sitemap.php"], cwd=REPO_ROOT,
+            capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.strip(), "PASS")
+        self.assertEqual(result.stderr, "")
+
     def test_public_feed_and_archive_markup(self):
         for case in ["feed", "newspaper", "composer", "composer-class", "composer-title", "archives", "attachments", "pagination", "library"]:
             with self.subTest(case=case):

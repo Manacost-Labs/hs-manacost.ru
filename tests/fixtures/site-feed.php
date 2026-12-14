@@ -139,11 +139,16 @@ check( 0 === substr_count( $html, 'loading="eager"' ), 'feed images lazy' );
 $decks = HS_Site_Feed_Render::rows( array( new WP_Post( 14, 'Топ-10 колод', array( 'top-decks-article' ), $day0, 'AAEC код' ) ) );
 check( ! str_contains( $decks, ' мин' ) && str_contains( $decks, 'Подборка колод' ), 'deck lists without reading time' );
 
+class HS_Manacost_SEO_Feed_Sitemap {
+	public static function news( array $visible ) { $GLOBALS['observed'] = $visible; }
+}
 $latest = HS_Site_Feed_Render::latest( $posts );
+check( ( $GLOBALS['observed'] ?? null ) === $posts, 'visible cards supply sitemap dates' );
 check( 1 === substr_count( $latest, 'loading="eager"' ) && 2 === substr_count( $latest, 'hs-sf-card--big' ), 'latest: first eager, two big' );
 check( str_contains( $latest, 'data-id="11"' ), 'cards carry ids so a stale block can be refreshed' );
 $GLOBALS['slot_html'] = array( 'lenta_tile' => '<i data-slot="tile"></i>', 'lenta_row' => '<i data-slot="row"></i>' );
 $tiled = HS_Site_Feed_Render::latest( $posts );
+check( $GLOBALS['observed'] === array_slice( $posts, 0, -1 ), 'displaced card must not advance sitemap dates' );
 check( substr_count( $tiled, '<article class="hs-sf-card' ) === substr_count( $latest, '<article class="hs-sf-card' ) - 1 && str_contains( $tiled, '<i data-slot="tile"></i></div></section>' ), 'partner tile takes the last card place' );
 $rowed = HS_Site_Feed_Render::rows( $posts );
 check( 1 === substr_count( $rowed, 'data-slot="row"' ), 'one partner row in the feed' );
@@ -208,6 +213,7 @@ $updates = array(
 $links = HS_Site_Feed_Render::updates( $updates );
 check( str_contains( $links, '/p/22/' ) && str_contains( $links, '38.2.1' ) && 1 === substr_count( $links, '/p/' ), 'latest release only' );
 check( str_contains( $links, '/category/novosti/' ), 'archive' );
+check( 1 === substr_count( $links, '/hearthstone-top-decks/' ), 'decks from updates' );
 $updates[2]->post_password = 'protected';
 check( ! str_contains( HS_Site_Feed_Render::updates( array_slice( $updates, 0, 3 ) ), '/p/' ), 'no protected or teaser links' );
 
