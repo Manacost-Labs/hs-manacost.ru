@@ -7086,7 +7086,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-hearthpulse-users/admin.php",
-        "line": 226
+        "line": 227
       },
       {
         "name": "manage_options",

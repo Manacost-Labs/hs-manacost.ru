@@ -36,6 +36,5 @@ export WP_HP_USERS_PASSWORD
     --env WP_HP_USERS_PASSWORD -v "$ROOT_DIR:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
     node tests/hearthpulse-users/browser.mjs
-WP_TEST_ADMIN_USER=$(sed -n 's/^WP_TEST_ADMIN_USER=//p' .artifacts/integration/runtime.env) \
-    php tests/hearthpulse-users/verify-db.php "$database" check "$before"
+php tests/hearthpulse-users/verify-db.php "$database" check "$before"
 echo 'HearthPulse users integration: PASS'

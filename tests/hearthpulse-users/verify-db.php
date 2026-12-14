@@ -34,7 +34,11 @@ $result = $db->query( 'SELECT user_id, active, granted_by, revoked_by, expires_a
 for ( $row = $result->fetchArray( SQLITE3_ASSOC ); false !== $row; $row = $result->fetchArray( SQLITE3_ASSOC ) ) {
 	$grants[ $row['user_id'] ] = $row;
 }
-$admin = 'WordPress: ' . getenv( 'WP_TEST_ADMIN_USER' );
+// Who granted: «WordPress: <display name> (#<id>)», the same on every row the browser wrote.
+$admin = (string) ( $grants['user2']['granted_by'] ?? '' );
+if ( 1 !== preg_match( '/^WordPress: .+ \(#\d+\)$/', $admin ) ) {
+	$failures[] = "granted_by «{$admin}» names the WordPress account";
+}
 if ( array( 'gift', 'late', 'user1', 'user2', 'user3' ) !== array_keys( $grants ) ) {
 	$failures[] = 'grants: ' . implode( ',', array_keys( $grants ) );
 } else {

@@ -39,8 +39,9 @@ function sanitize_key( $key ) {
 }
 function wp_get_current_user() {
 	return (object) array(
-		'ID'         => 1,
-		'user_login' => 'owner',
+		'ID'           => 1,
+		'user_login'   => 'owner',
+		'display_name' => 'Владелец',
 	);
 }
 function wp_safe_redirect( $url ) {
@@ -102,8 +103,8 @@ function absint( $value ) {
 function number_format_i18n( $number ) {
 	return (string) $number;
 }
-function wp_date( $format, $timestamp ) {
-	return gmdate( $format, $timestamp );
+function wp_date( $format, $timestamp = null ) {
+	return gmdate( $format, $timestamp ?? time() );
 }
 function selected( $a, $b, $echo ) {
 	return (string) $a === (string) $b ? ' selected' : '';
@@ -381,7 +382,7 @@ $close              = static fn( ?string $value, int $ts ): bool => null !== $va
 $args = post( array( 'hp_access' => 'grant', 'users' => array( 'user1' ), 'hp_term' => '30', 'hp_note' => '<b>Победитель</b> конкурса' ) );
 check( 'grant' === $args['hp_done'] && '1' === $args['hp_changed'] && 'user1' === $args['hp_user'], 'grant redirects back to the card with the result' );
 $row = grant_row( $path, 'user1' );
-check( 1 === $row['active'] && $close( $row['expires_at'], time() + 30 * 86400 ) && 'WordPress: owner' === $row['granted_by'] && 'Победитель конкурса' === $row['note'], 'grant writes the row HearthPulse reads' );
+check( 1 === $row['active'] && $close( $row['expires_at'], time() + 30 * 86400 ) && 'WordPress: Владелец (#1)' === $row['granted_by'] && 'Победитель конкурса' === $row['note'], 'grant writes the row HearthPulse reads' );
 check( 1 === preg_match( '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.000Z$/', $row['expires_at'] ) && '{"arena":true,"battlegrounds":true,"standard":true,"contests":true,"guidesArchive":true,"arenaArticles":true,"battlegroundsArticles":true}' === $row['entitlements_json'], 'stored like HearthPulse: JS ISO time and its entitlements' );
 $first_end = strtotime( $row['expires_at'] );
 post( array( 'hp_access' => 'grant', 'users' => array( 'user1' ), 'hp_term' => '7' ) );
@@ -394,11 +395,13 @@ $args = post( array( 'hp_access' => 'grant', 'users' => array( 'user2' ), 'hp_te
 check( '0' === $args['hp_changed'] && '1' === $args['hp_kept'] && null === grant_row( $path, 'user2' )['expires_at'], 'a term never shortens access forever' );
 check( str_contains( page( array( 'hp_user' => 'user2' ) ), 'Доступ выдан вручную бессрочно' ), 'forever is spelled out on the card' );
 
+$args = post( array( 'hp_access' => 'revoke', 'users' => array( 'late' ) ) );
+check( '0' === $args['hp_changed'] && '1' === $args['hp_kept'] && 1 === grant_row( $path, 'late' )['active'] && 3 === count( audit_rows( $path ) ), 'an expired grant has nothing to revoke and is not audited' );
 $day  = gmdate( 'Y-m-d', time() + 3 * 86400 );
 $args = post( array( 'hp_access' => 'grant', 'users' => array( 'late' ), 'hp_term' => 'date', 'hp_until' => $day ) );
 $row  = grant_row( $path, 'late' );
-check( '1' === $args['hp_changed'] && $iso( strtotime( $day . ' 23:59:59 UTC' ) ) === $row['expires_at'] && 'WordPress: owner' === $row['granted_by'], 'an expired grant is renewed until the end of the chosen day' );
-foreach ( array( '2020-01-01', '', 'tomorrow', gmdate( 'Y-m-d', time() - 86400 ), '2999-01-01', '2027-02-31' ) as $bad ) {
+check( '1' === $args['hp_changed'] && $iso( strtotime( $day . ' 23:59:59 UTC' ) ) === $row['expires_at'] && 'WordPress: Владелец (#1)' === $row['granted_by'], 'an expired grant is renewed until the end of the chosen day' );
+foreach ( array( '2020-01-01', '', 'tomorrow', gmdate( 'Y-m-d', time() - 86400 ), gmdate( 'Y-m-d' ), '2999-01-01', '2027-02-31' ) as $bad ) {
 	$args = post( array( 'hp_access' => 'grant', 'users' => array( 'user3' ), 'hp_term' => 'date', 'hp_until' => $bad ) );
 	check( 'date' === ( $args['hp_error'] ?? '' ) && null === grant_row( $path, 'user3' ), "date «{$bad}» is refused" );
 }
@@ -413,15 +416,17 @@ check( array( 'late', 'user3', 'user4' ) === $find( array( 'view' => 'expiring' 
 
 $args = post( array( 'hp_access' => 'revoke', 'users' => array( 'user1', 'user5' ) ) );
 $row  = grant_row( $path, 'user1' );
-check( '1' === $args['hp_changed'] && '1' === $args['hp_kept'] && 0 === $row['active'] && 'WordPress: owner' === $row['revoked_by'] && null !== $row['revoked_at'], 'revoke clears active and records who' );
+check( '1' === $args['hp_changed'] && '1' === $args['hp_kept'] && 0 === $row['active'] && 'WordPress: Владелец (#1)' === $row['revoked_by'] && null !== $row['revoked_at'], 'revoke clears active and records who' );
 $detail = $store->user( 'user1' );
 check( 0 === (int) $detail['grants'][0]['is_active'] && str_contains( page( array( 'hp_user' => 'user1' ) ), 'Отозвана' ), 'a revoked grant shows as revoked' );
 
 $audit = audit_rows( $path );
 check( 7 === count( $audit ), 'one audit line per change (' . count( $audit ) . ')' );
 $first = json_decode( $audit[0]['details_json'], true );
-check( 'WordPress: owner' === $audit[0]['actor_user_id'] && 'user.updated' === $audit[0]['action'] && 'user' === $audit[0]['entity_type'] && 'user1' === $audit[0]['entity_id'], 'audit line in the HearthPulse shape' );
+check( 'WordPress: Владелец (#1)' === $audit[0]['actor_user_id'] && 'user.updated' === $audit[0]['action'] && 'user' === $audit[0]['entity_type'] && 'user1' === $audit[0]['entity_id'], 'audit line in the HearthPulse shape' );
 check( false === $first['manualAccess']['from']['enabled'] && true === $first['manualAccess']['to']['enabled'] && 'wordpress' === $first['via'], 'audit details say from, to and where' );
+$renewed = json_decode( $audit[3]['details_json'], true );
+check( 'late' === $audit[3]['entity_id'] && false === $renewed['manualAccess']['from']['enabled'] && null === $renewed['manualAccess']['from']['expiresAt'], 'renewing an expired grant is audited from «no access»' );
 $last = json_decode( end( $audit )['details_json'], true );
 check( true === $last['manualAccess']['from']['enabled'] && false === $last['manualAccess']['to']['enabled'], 'revoke is audited' );
 

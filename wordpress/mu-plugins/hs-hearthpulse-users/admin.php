@@ -106,13 +106,14 @@ final class HS_HearthPulse_Users_Admin {
 		}
 		$note    = isset( $_POST['hp_note'] ) ? mb_substr( sanitize_text_field( wp_unslash( $_POST['hp_note'] ) ), 0, 200 ) : '';
 		$current = wp_get_current_user();
-		$actor   = 'WordPress: ' . ( '' !== (string) $current->user_login ? (string) $current->user_login : 'id ' . (int) $current->ID );
-		$access  = new HS_HearthPulse_Users_Access( $path );
+		// Shown in the HearthPulse admin as is: the public display name and the account number, never the login.
+		$actor  = 'WordPress: ' . trim( (string) $current->display_name ) . ' (#' . (int) $current->ID . ')';
+		$access = new HS_HearthPulse_Users_Access( $path );
 		try {
 			$result = 'grant' === $action
 				? $access->grant( $ids, $term, $until, $note, $actor, time() )
 				: $access->revoke( $ids, $actor, time() );
-		} catch ( RuntimeException $error ) {
+		} catch ( Exception $error ) { // SQLite3 throws plain Exception (SQLite3Exception on PHP 8.3+), the writer RuntimeException.
 			self::redirect( $back + array( 'hp_error' => 'busy' ) );
 		}
 		self::redirect(
@@ -160,7 +161,7 @@ final class HS_HearthPulse_Users_Admin {
 	}
 
 	/**
-	 * End of the chosen day in the site timezone, or 0 unless it is after today and within ten years.
+	 * End of the chosen day in the site timezone, or 0 unless the day is after today and within ten years.
 	 *
 	 * @param string $day Y-m-d from the date field.
 	 */
@@ -173,7 +174,7 @@ final class HS_HearthPulse_Users_Admin {
 			return 0;
 		}
 		$end = $date->getTimestamp();
-		return $end > time() + HOUR_IN_SECONDS && $end < time() + 10 * YEAR_IN_SECONDS ? $end : 0;
+		return $day > wp_date( 'Y-m-d' ) && $end < time() + 10 * YEAR_IN_SECONDS ? $end : 0;
 	}
 
 	/**
@@ -262,8 +263,9 @@ final class HS_HearthPulse_Users_Admin {
 	 */
 	private static function bulk(): array {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- only opens a confirmation screen.
+		// As WP_List_Table::current_action(): the select above the table wins, the one below is the fallback.
 		$action = '';
-		foreach ( array( 'action', 'action2' ) as $key ) {
+		foreach ( array( 'action2', 'action' ) as $key ) {
 			$value = isset( $_GET[ $key ] ) ? sanitize_key( wp_unslash( $_GET[ $key ] ) ) : '';
 			if ( isset( self::BULK[ $value ] ) ) {
 				$action = $value;
@@ -492,7 +494,7 @@ final class HS_HearthPulse_Users_Admin {
 		echo '</fieldset>';
 		echo '<p><label for="hp-note-' . esc_attr( md5( implode( ',', $ids ) ) ) . '">Комментарий, необязательно</label><br>';
 		echo '<input type="text" class="regular-text" maxlength="200" name="hp_note" id="hp-note-' . esc_attr( md5( implode( ',', $ids ) ) ) . '" placeholder="Например: победитель конкурса"></p>';
-		echo '<p class="description">Если доступ уже выдан на срок, дни прибавятся к нему. Бессрочный доступ не сокращается: чтобы задать срок, сначала отзовите его.</p>';
+		echo '<p class="description">Если доступ уже выдан на срок, дни прибавятся к нему, а «До даты» поставит ровно выбранный день. Бессрочный доступ не сокращается: чтобы задать срок, сначала отзовите его.</p>';
 		echo '<p class="hs-hp-users-actions"><button type="submit" class="button button-primary">' . esc_html( $submit ) . '</button>';
 		if ( count( $ids ) > 1 ) {
 			echo ' <a class="button-link" href="' . esc_url( self::url() ) . '">Отмена</a>';

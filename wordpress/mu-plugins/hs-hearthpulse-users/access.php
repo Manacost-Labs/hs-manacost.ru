@@ -17,6 +17,9 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_HearthPulse_Users_Access {
 
+	/** Why nothing changed when the database cannot be written. */
+	private const BUSY = 'База HearthPulse сейчас занята или недоступна для записи. Ничего не изменилось — повторите через минуту.';
+
 	/** Most accounts one action may change: one list page. */
 	public const MAX_USERS = 50;
 
@@ -58,7 +61,8 @@ final class HS_HearthPulse_Users_Access {
 	 *
 	 * @param array<int, string> $ids   Validated HearthPulse user ids.
 	 * @param string             $term  Key of TERMS.
-	 * @param int                $until End of access for the «date» term (Unix time, already checked to be ahead).
+	 * @param int                $until End of access for the «date» term (Unix time, already checked to be ahead);
+	 *                                  it replaces a running end, as in HearthPulse, even when earlier.
 	 * @param string             $note  Operator comment, or ''.
 	 * @param string             $actor Who grants, as HearthPulse shows it.
 	 * @param int                $now   Current time.
@@ -156,12 +160,17 @@ final class HS_HearthPulse_Users_Access {
 	 * @throws RuntimeException When the database cannot be written.
 	 */
 	private function change( array $ids, int $now, callable $work ): array {
-		$db     = $this->open();
 		$result = array(
 			'changed' => 0,
 			'kept'    => 0,
 			'missing' => 0,
 		);
+		try {
+			$db = $this->open();
+		} catch ( Exception $error ) { // SQLite3 throws plain Exception (SQLite3Exception on PHP 8.3+).
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- fixed text; the caller only reads its type.
+			throw new RuntimeException( self::BUSY, 0, $error );
+		}
 		try {
 			$db->exec( 'BEGIN IMMEDIATE' );
 			foreach ( array_slice( array_values( array_unique( $ids ) ), 0, self::MAX_USERS ) as $id ) {
@@ -185,7 +194,7 @@ final class HS_HearthPulse_Users_Access {
 			}
 			$db->close();
 			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- fixed text; the caller only reads its type.
-			throw new RuntimeException( 'База HearthPulse сейчас занята или недоступна для записи. Ничего не изменилось — повторите через минуту.', 0, $error );
+			throw new RuntimeException( self::BUSY, 0, $error );
 		}
 		$db->close();
 		return $result;
