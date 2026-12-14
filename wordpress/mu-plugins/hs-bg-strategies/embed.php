@@ -58,7 +58,6 @@ function embed_strategy( $atts ): string {
 			<span class="hs-bgs-bar">
 				<span class="hs-bgs-level"><?php rank_badge( $info['tier'] ); ?><?php echo esc_html( LEVELS[ $info['tier'] ] ?? '' ); ?></span>
 				<span class="hs-bgs-label" aria-hidden="true">Ключевые карты</span>
-				<span class="hs-bgs-label" aria-hidden="true">Когда собирать</span>
 			</span>
 			<span class="hs-bgs-line">
 				<span class="hs-bgs-identity">
@@ -72,7 +71,6 @@ function embed_strategy( $atts ): string {
 					}
 					?>
 				</span>
-				<span class="hs-bgs-when"><?php echo esc_html( $row['desc'] ); ?></span>
 				<span class="hs-bgs-go" aria-hidden="true"><?php icon( 'forward' ); ?></span>
 			</span>
 		</a>

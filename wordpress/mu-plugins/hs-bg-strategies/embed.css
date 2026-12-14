@@ -6,18 +6,20 @@
 }
 .hs-bgs-embed {
 	--bgs-ink: #11293e;
-	--bgs-secondary: #425569;
 	--bgs-accent: #2176b7;
 	--bgs-line: #e1e6ea;
 	--bgs-pale: #f4f8fc;
 	--bgs-paper: #fff;
 	--bgs-muted: #65788b;
+	/* Portrait and tier badge share one centre line; names share one start. */
+	--bgs-cover: 60px;
+	--bgs-rank: 40px;
+	--bgs-inset: 4px;
 	container-type: inline-size;
 	margin: 1.25em 0;
 }
 html[data-hs-theme="dark"] .hs-bgs-embed {
 	--bgs-ink: #eff6ff;
-	--bgs-secondary: #c6d6e5;
 	--bgs-accent: #80c8ff;
 	--bgs-line: #28425a;
 	--bgs-pale: #19364c;
@@ -45,7 +47,8 @@ html[data-hs-theme="dark"] .hs-bgs-embed {
 	outline: 2px solid #3092db;
 	outline-offset: 3px;
 }
-.hs-bgs-embed img {
+/* Beats the article's `.tagdiv-type img { margin-bottom: 21px }`, which pushed the tier badge up. */
+.hs-bgs-embed a img {
 	display: block;
 	margin: 0;
 	max-width: none;
@@ -53,7 +56,7 @@ html[data-hs-theme="dark"] .hs-bgs-embed {
 }
 .hs-bgs-embed :is(.hs-bgs-bar, .hs-bgs-line) {
 	display: grid;
-	grid-template-columns: 30% 37% minmax(0, 1fr) 36px;
+	grid-template-columns: minmax(0, 34%) minmax(0, 1fr) 36px;
 	align-items: center;
 }
 .hs-bgs-embed .hs-bgs-bar {
@@ -65,15 +68,15 @@ html[data-hs-theme="dark"] .hs-bgs-embed {
 	color: var(--bgs-ink);
 	display: flex;
 	align-items: center;
-	gap: 8px;
-	padding-left: 9px;
+	gap: calc((var(--bgs-cover) - var(--bgs-rank)) / 2 + 14px);
+	padding-left: calc(var(--bgs-inset) + (var(--bgs-cover) - var(--bgs-rank)) / 2);
 	font-size: 16px;
 	font-weight: 700;
 	line-height: 1.2;
 }
 .hs-bgs-embed .rank {
-	width: 40px;
-	height: 40px;
+	width: var(--bgs-rank);
+	height: var(--bgs-rank);
 	flex: none;
 	object-fit: contain;
 	filter: drop-shadow(0 2px 2px rgb(0 0 0 / 18%));
@@ -98,12 +101,12 @@ html[data-hs-theme="dark"] .hs-bgs-embed {
 	align-items: center;
 	gap: 14px;
 	min-width: 0;
-	padding: 0 10px 0 4px;
+	padding: 0 10px 0 var(--bgs-inset);
 }
 .hs-bgs-embed .hs-bgs-cover {
 	display: block;
-	width: 60px;
-	height: 60px;
+	width: var(--bgs-cover);
+	height: var(--bgs-cover);
 	flex: none;
 	border-radius: 50%;
 	overflow: hidden;
@@ -228,12 +231,6 @@ html[data-hs-theme="dark"] .hs-bgs-embed {
 .hs-bgs-embed .s1 {
 	left: 73.7%;
 }
-.hs-bgs-embed .hs-bgs-when {
-	padding-right: 12px;
-	color: var(--bgs-secondary);
-	font-size: 14px;
-	line-height: 1.48;
-}
 .hs-bgs-embed .hs-bgs-go {
 	display: flex;
 	justify-content: center;
@@ -244,7 +241,7 @@ html[data-hs-theme="dark"] .hs-bgs-embed {
 	height: 20px;
 }
 
-/* Article column with a sidebar: key cards stay full size, advice moves below. */
+/* Article column with a sidebar: key cards keep their listing size. */
 @container (max-width: 859px) {
 	.hs-bgs-embed .hs-bgs-bar {
 		display: flex;
@@ -255,55 +252,35 @@ html[data-hs-theme="dark"] .hs-bgs-embed {
 	}
 	.hs-bgs-embed .hs-bgs-line {
 		grid-template-columns: minmax(0, 1fr) minmax(0, 340px) 36px;
-		grid-template-areas: 'intro cards go' 'when when when';
-		gap: 10px 0;
 		padding: 12px 4px 12px 0;
 	}
-	.hs-bgs-embed .hs-bgs-identity {
-		grid-area: intro;
-	}
 	.hs-bgs-embed .hs-bgs-cards {
-		grid-area: cards;
 		padding-right: 4px;
 	}
 	.hs-bgs-embed .hs-bgs-unit {
 		width: min(18.9%, 63px);
 	}
-	.hs-bgs-embed .hs-bgs-when {
-		grid-area: when;
-		padding: 0 4px;
-	}
-	.hs-bgs-embed .hs-bgs-go {
-		grid-area: go;
-	}
 }
 
 /* Narrow article column: the listing's phone layout. */
 @container (max-width: 559px) {
-	.hs-bgs-embed .hs-bgs-bar {
-		min-height: 46px;
+	.hs-bgs-embed {
+		--bgs-cover: 49px;
+		--bgs-rank: 36px;
+		--bgs-inset: 7px;
 	}
 	.hs-bgs-embed .hs-bgs-level {
 		font-size: 17px;
 	}
-	.hs-bgs-embed .rank {
-		width: 36px;
-		height: 36px;
-	}
 	.hs-bgs-embed .hs-bgs-line {
 		grid-template-columns: minmax(0, 1fr) auto;
-		grid-template-areas: 'intro go' 'cards cards' 'when when';
+		grid-template-areas: 'intro go' 'cards cards';
 		gap: 10px 0;
-		padding: 12px 4px 10px;
+		padding: 12px 4px 12px 0;
 	}
 	.hs-bgs-embed .hs-bgs-identity {
 		grid-area: intro;
-		padding: 0;
-	}
-	.hs-bgs-embed .hs-bgs-cover {
-		width: 49px;
-		height: 49px;
-		margin-left: 3px;
+		padding-right: 0;
 	}
 	.hs-bgs-embed .hs-bgs-intro small {
 		margin-bottom: 3px;
@@ -325,11 +302,6 @@ html[data-hs-theme="dark"] .hs-bgs-embed {
 	.hs-bgs-embed .hs-bgs-unit {
 		width: min(18.4%, 72px);
 		flex-shrink: 1;
-	}
-	.hs-bgs-embed .hs-bgs-when {
-		grid-area: when;
-		padding: 0;
-		text-wrap: pretty;
 	}
 	.hs-bgs-embed .hs-bgs-go {
 		grid-area: go;

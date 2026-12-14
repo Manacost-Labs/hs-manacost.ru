@@ -194,7 +194,10 @@ try {
 	assert.deepEqual([...new Set(await first.locator('.hs-bgs-cover img, .hs-bgs-tier').evaluateAll(imgs => imgs.map(i => i.getAttribute('alt'))))], ['']);
 	assert.match(await first.locator('.hs-bgs-bar').innerText(), /Сильнейшие/);
 	assert.match(await first.locator('.hs-bgs-intro').innerText(), /Мурлоки[\s\S]*АПМ Мурлоки[\s\S]*Низкая сложность · HSReplay/);
-	assert.equal(await first.locator('.hs-bgs-when').innerText(), rows['murloc-hand'].desc);
+	// The advice stays on the strategy page; the article card shows only the row.
+	assert.equal(await first.locator('.hs-bgs-when').count(), 0);
+	assert.ok(!(await first.innerText()).includes(rows['murloc-hand'].desc));
+	assert.ok(!(await first.innerText()).includes('Когда собирать'));
 	assert.equal(await first.locator('a').count(), 1);
 	assert.equal(await first.locator('button').count(), 0);
 	assert.ok((await embeds.last().locator('a').getAttribute('href')).endsWith('/undead-attack.html?source=fs'));
@@ -206,17 +209,31 @@ try {
 	}));
 	const fits = () => page.locator('.hs-bgs-embed').evaluateAll(cards => cards.every(card => {
 		const box = card.getBoundingClientRect();
-		return card.scrollWidth <= card.clientWidth + 1 && [...card.querySelectorAll('.hs-bgs-unit, .hs-bgs-when, .hs-bgs-intro')]
+		return card.scrollWidth <= card.clientWidth + 1 && [...card.querySelectorAll('.hs-bgs-unit, .hs-bgs-intro')]
 			.every(el => {
 				const r = el.getBoundingClientRect();
 				return r.width > 0 && r.left >= box.left - 1 && r.right <= box.right + 1;
 			});
 	}));
 	// Fixture article column is wider than a real one with a sidebar, so 820 is what most articles get.
-	for (const [width, columns] of [[1280, 4], [820, 3], [390, 2]]) {
+	// Tier badge is centred over the portrait and the level name starts where the strategy name does.
+	const aligned = () => first.evaluate(card => {
+		const box = el => card.querySelector(el).getBoundingClientRect();
+		const level = card.querySelector('.hs-bgs-level');
+		const range = document.createRange();
+		range.selectNodeContents(level.lastChild);
+		const centre = r => r.left + r.width / 2;
+		const middle = r => r.top + r.height / 2;
+		const text = range.getBoundingClientRect();
+		return [Math.abs(centre(box('.rank')) - centre(box('.hs-bgs-cover'))), Math.abs(text.left - box('.hs-bgs-intro strong').left),
+			Math.abs(middle(box('.rank')) - middle(text)), Math.abs(middle(box('.rank')) - middle(box('.hs-bgs-bar')))];
+	});
+	for (const [width, columns] of [[1280, 3], [820, 3], [390, 2]]) {
 		await page.setViewportSize({ width, height: 900 });
 		assert.equal(await first.locator('.hs-bgs-line').evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').length), columns, 'Row layout at ' + width);
 		assert.ok(await fits(), 'Embed fits at ' + width);
+		const offsets = await aligned();
+		assert.ok(offsets.every(offset => offset <= 1.5), 'Tier badge alignment at ' + width + ': ' + offsets.join(', '));
 	}
 	await sizes();
 	for (const width of [320, 768, 1024]) {
