@@ -27,6 +27,7 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Parts {
 		if ( null === $item ) {
 			return '';
 		}
+		$item += HS_Archetypes_Data::extra( $format, $slug );
 		$name  = (string) $item['name'];
 		$class = (string) $item['class'];
 		// Format and class are in the subtitle line already.

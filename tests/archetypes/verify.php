@@ -1,6 +1,6 @@
 <?php
 /**
- * Integration checks inside WordPress: hourly job, non-autoloaded storage, routing priority,
+ * Integration checks inside WordPress: hourly job, small non-autoloaded storage, routing priority,
  * real 404s for unknown archetypes and the disable switch.
  *
  * @package HSManacost
@@ -18,15 +18,25 @@ if ( false === $event || 'hourly' !== $event->schedule ) {
 }
 global $wpdb;
 // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- integration assertion.
-$rows = $wpdb->get_results( $wpdb->prepare( "SELECT option_name, autoload FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'hs_archetypes_' ) . '%' ), ARRAY_A );
+$rows = $wpdb->get_results( $wpdb->prepare( "SELECT option_name, autoload, LENGTH(option_value) AS bytes FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'hs_archetypes_' ) . '%' ), ARRAY_A );
 $names = array_column( $rows, 'option_name' );
-foreach ( array( HS_Archetypes_Data::OPTION, HS_Archetypes_Data::CARDS_OPTION, HS_Archetypes_Links::OPTION ) as $option ) {
+foreach ( array( HS_Archetypes_Data::OPTION, HS_Archetypes_Data::STATE_OPTION, HS_Archetypes_Data::CARDS_OPTION, HS_Archetypes_Links::OPTION, HS_Archetypes_Data::slice_option( 'standard', 'all', 'patch' ), HS_Archetypes_Data::extra_option( 'standard', 'c-thun-druid' ) ) as $option ) {
 	if ( ! in_array( $option, $names, true ) ) {
 		$fail( 'Stored after the import: ' . $option );
 	}
 }
 if ( count( preg_grep( '/^' . preg_quote( HS_Archetypes_Data::DETAIL_PREFIX, '/' ) . '[sw]_/', $names ) ) < 10 ) {
 	$fail( 'Every archetype keeps its own detail option' );
+}
+// What a list or an unknown slug loads: the index and one slice stay small, decks live elsewhere.
+$bytes = array_column( $rows, 'bytes', 'option_name' );
+$total = array_sum( $bytes );
+$slice = (int) $bytes[ HS_Archetypes_Data::slice_option( 'standard', 'all', 'patch' ) ];
+if ( (int) $bytes[ HS_Archetypes_Data::OPTION ] * 20 > $total || ( (int) $bytes[ HS_Archetypes_Data::OPTION ] + $slice ) * 10 > $total ) {
+	$fail( 'The index (' . $bytes[ HS_Archetypes_Data::OPTION ] . ' B) and a slice (' . $slice . ' B) are small against all stored data (' . $total . ' B)' );
+}
+if ( in_array( 'hs_archetypes_snapshot', $names, true ) || str_contains( (string) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", HS_Archetypes_Data::OPTION ) ), '"decks"' ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- integration assertion.
+	$fail( 'Decks stay out of the index' );
 }
 foreach ( $rows as $row ) {
 	if ( ! in_array( $row['autoload'], array( 'no', 'off' ), true ) ) {

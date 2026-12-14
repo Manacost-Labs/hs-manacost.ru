@@ -91,6 +91,7 @@ await page.waitForURL(/rank=legend/);
 check((await page.locator('#hs-archetypes .hs-arch-switch__group').first().locator('[aria-current]').textContent()) === 'Легенда' && await rows(page).count() > 0, 'Legend slice');
 meta = await head(page);
 check(meta.robots.includes('noindex') && meta.canonical[0].endsWith('/archetypes/'), 'Slices are noindex, canonical to the list');
+check(!meta.schema.includes('"ItemList"'), 'A filtered list has no top-10 item list in the schema');
 
 // Class filter.
 await page.goto(`${base}/archetypes/`);
@@ -155,6 +156,24 @@ await page.setViewportSize({ width: 390, height: 900 });
 await page.goto(`${base}/archetypes/`);
 const taps = await page.locator('#hs-archetypes .hs-arch-classes a').evaluateAll(items => items.map(item => item.getBoundingClientRect().height));
 check(taps.every(height => height >= 44), 'Class tiles are large enough to tap');
+// Phone class strip: compact, whole words, no share line; rank and period options wrap instead of scrolling.
+for (const width of [320, 390]) {
+	await page.setViewportSize({ width, height: 900 });
+	await page.waitForTimeout(150);
+	const strip = await page.locator('#hs-archetypes .hs-arch-classes ul').evaluate(list => list.getBoundingClientRect().height);
+	check(strip <= (width < 360 ? 340 : 290), `Class strip is compact at ${width}px: ${Math.round(strip)}px`);
+	const cut = await page.locator('#hs-archetypes .hs-arch-classes__name').evaluateAll(names => names.filter(name => {
+		name.style.overflowWrap = 'normal';
+		const over = name.scrollWidth > name.clientWidth + 1;
+		name.style.overflowWrap = '';
+		return over;
+	}).map(name => name.textContent));
+	check(cut.length === 0, `Class names fit without breaking a word at ${width}px: ${cut.join(', ')}`);
+	check(await page.locator('#hs-archetypes .hs-arch-classes__share').evaluateAll(items => items.every(item => getComputedStyle(item).display === 'none')), `No share line on phones at ${width}px`);
+	const hidden = await page.locator('#hs-archetypes .hs-arch-switch ul').evaluateAll(lists => lists.filter(list => list.scrollWidth > list.clientWidth + 1 || [...list.querySelectorAll('li')].some(item => item.getBoundingClientRect().right > document.documentElement.clientWidth)).length);
+	check(hidden === 0, `Every rank and period option is in view at ${width}px`);
+}
+await page.setViewportSize({ width: 390, height: 900 });
 const sticky = await rows(page).first().locator('th').evaluate(cell => getComputedStyle(cell).position);
 check(sticky === 'sticky', 'Archetype names stay in view while the table scrolls');
 
@@ -185,7 +204,7 @@ for (const path of ['/archetypes/no-such-deck/', '/archetypes/wild/wild/', '/arc
 	const answer = await context.request.get(base + path, { maxRedirects: 0 });
 	check(answer.status() === 404, `${path} answers 404`);
 }
-for (const [from, to] of [['/standard/archetypes/', '/archetypes/'], ['/standard/archetypes/wild/', '/archetypes/wild/'], [`/standard/archetypes/standard/${fixture.top.slug}/`, `/archetypes/${fixture.top.slug}/`], ['/standard/archetypes/?format=wild', '/archetypes/wild/'], ['/archetypes', '/archetypes/']]) {
+for (const [from, to] of [['/standard/archetypes/', '/archetypes/'], ['/standard/archetypes/wild/', '/archetypes/wild/'], [`/standard/archetypes/standard/${fixture.top.slug}/`, `/archetypes/${fixture.top.slug}/`], ['/standard/archetypes/?format=wild', '/archetypes/wild/'], ['/archetypes', '/archetypes/'], ['/Archetypes/', '/archetypes/'], ['/ARCHETYPES/Wild/', '/archetypes/wild/'], [`/Archetypes/${fixture.top.slug.toUpperCase()}/`, `/archetypes/${fixture.top.slug}/`]]) {
 	const answer = await context.request.get(base + from, { maxRedirects: 0 });
 	check(answer.status() === 301 && new URL(answer.headers().location, base).pathname === new URL(to, base).pathname, `${from} moves to ${to}`);
 }

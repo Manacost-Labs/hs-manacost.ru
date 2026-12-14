@@ -12,9 +12,15 @@ defined( 'ABSPATH' ) || exit;
  */
 abstract class HS_Archetypes_Values {
 
-	public const OPTION        = 'hs_archetypes_snapshot';
+	public const OPTION        = 'hs_archetypes_index';
+	public const STATE_OPTION  = 'hs_archetypes_state';
 	public const CARDS_OPTION  = 'hs_archetypes_cards';
 	public const DETAIL_PREFIX = 'hs_archetypes_d_';
+	public const SLICE_PREFIX  = 'hs_archetypes_s_';
+	public const EXTRA_PREFIX  = 'hs_archetypes_k_';
+
+	/** Archetype fields kept out of the index: only the archetype page reads them. */
+	public const HEAVY = array( 'decks', 'term' );
 
 	/** Public format value => array( API value, Russian label, adjective for titles ). */
 	public const FORMATS = array(
@@ -351,5 +357,70 @@ abstract class HS_Archetypes_Values {
 	 */
 	protected static function time_at( array $row, string $key ): int {
 		return self::time( $row[ $key ] ?? null );
+	}
+
+	// --- Option names and slices -----------------------------------------------------
+
+	/**
+	 * Option name of an archetype's decks and site term.
+	 *
+	 * @param string $format Public format value.
+	 * @param string $slug   Archetype slug.
+	 */
+	public static function extra_option( string $format, string $slug ): string {
+		return self::EXTRA_PREFIX . ( 'wild' === $format ? 'w_' : 's_' ) . $slug;
+	}
+
+	/**
+	 * Slice key.
+	 *
+	 * @param string $format Public format value.
+	 * @param string $rank   Public rank value.
+	 * @param string $period Public period value.
+	 */
+	public static function key( string $format, string $rank, string $period ): string {
+		return $format . ':' . $rank . ':' . $period;
+	}
+
+	/**
+	 * Option name of a slice.
+	 *
+	 * @param string $format Public format value.
+	 * @param string $rank   Public rank value.
+	 * @param string $period Public period value.
+	 */
+	public static function slice_option( string $format, string $rank, string $period ): string {
+		return self::SLICE_PREFIX . $format . '_' . $rank . '_' . $period;
+	}
+
+	/**
+	 * Every slice the import requests.
+	 *
+	 * @return list<array{format: string, rank: string, period: string}>
+	 */
+	public static function slices(): array {
+		$out = array();
+		foreach ( array_keys( self::FORMATS ) as $format ) {
+			foreach ( array_keys( self::PERIODS ) as $period ) {
+				foreach ( array_keys( self::RANKS ) as $rank ) {
+					$out[] = array(
+						'format' => $format,
+						'rank'   => $rank,
+						'period' => $period,
+					);
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Detail option name of an archetype.
+	 *
+	 * @param string $format Public format value.
+	 * @param string $slug   Archetype slug.
+	 */
+	public static function detail_option( string $format, string $slug ): string {
+		return self::DETAIL_PREFIX . ( 'wild' === $format ? 'w_' : 's_' ) . $slug;
 	}
 }

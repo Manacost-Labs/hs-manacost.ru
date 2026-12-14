@@ -121,8 +121,8 @@ final class HS_Archetypes_Seo extends HS_Archetypes_Seo_Sitemap {
 		$count = count( HS_Archetypes_Data::items( $format ) );
 		$lead  = $count > 0 ? $count . ' ' . HS_Archetypes_Render::plural( $count, 'архетип', 'архетипа', 'архетипов' ) : 'Архетипы';
 		return 'wild' === $format
-			? $lead . ' Вольного формата Hearthstone: винрейт, популярность и число игр по рангам. Лучшие колоды с кодами, обновление каждый час.'
-			: $lead . ' Стандарта Hearthstone: винрейт, популярность и игры по рангам. Лучшие колоды, муллиган и матчапы, обновление каждый час.';
+			? $lead . ' Вольного формата Hearthstone: винрейт, популярность и число игр по рангам. Лучшие колоды с кодами по архетипам.'
+			: $lead . ' Стандарта Hearthstone: винрейт, популярность и игры по рангам. Лучшие колоды, муллиган и матчапы.';
 	}
 
 	/** Whether the current page may be indexed. */
@@ -385,7 +385,8 @@ final class HS_Archetypes_Seo extends HS_Archetypes_Seo_Sitemap {
 		$item      = self::item();
 		$format    = HS_Archetypes_Page::format();
 		$graph->add( self::breadcrumbs( $crumb, self::trail( $format, $item ) ) );
-		$main = null === $item ? self::item_list( $canonical . '#archetypes', $format ) : self::about( $item );
+		// The top-10 list describes the default table only: a filtered view shows other rows.
+		$main = null === $item ? ( HS_Archetypes_Page::is_default() ? self::item_list( $canonical . '#archetypes', $format ) : null ) : self::about( $item );
 		if ( null !== $main && null === $item ) {
 			$graph->add( $main );
 		}
@@ -471,13 +472,9 @@ final class HS_Archetypes_Seo extends HS_Archetypes_Seo_Sitemap {
 	 * @return array<string, mixed>
 	 */
 	private static function about( array $item ): array {
-		$about = array(
+		return array(
 			'@type' => 'Thing',
 			'name'  => (string) $item['name'],
 		);
-		if ( $item['en'] !== $item['name'] ) {
-			$about['alternateName'] = (string) $item['en'];
-		}
-		return $about;
 	}
 }

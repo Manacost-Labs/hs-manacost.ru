@@ -90,12 +90,20 @@ Terms are matched by the `_hs_archetype_key` term meta, which equals the detecto
    (`Unified_HS_Archetype_Translations::lookup()`, option `unified_hs_archetype_dictionary`). A name the
    dictionary does not know stays in English.
 3. Storage. Every option has autoload off:
-   - `hs_archetypes_snapshot`: catalogue and slices;
+   - `hs_archetypes_index`: format patch and update time, list fields of every archetype, and the number
+     of rows of every slice. Routing, 404s, lists, SEO and the sitemap read it; an unknown slug reads
+     nothing else;
+   - `hs_archetypes_s_<format>_<rank>_<period>`: the numbers of one slice, read by the list showing it
+     and by archetype pages (rank table);
+   - `hs_archetypes_k_s_<slug>` and `hs_archetypes_k_w_<slug>`: decks and the site term, read by that
+     archetype's page only;
    - `hs_archetypes_d_s_<slug>` and `hs_archetypes_d_w_<slug>`: per-archetype history and analysis;
+   - `hs_archetypes_state`: detail refresh times, read by the import only;
    - `hs_archetypes_cards`: the card dictionary;
    - `hs_archetypes_terms`: term id → archetype, for the term-page link.
 
-   Detail options of archetypes that left the catalogue are deleted.
+   An option whose value did not change is not written again. Deck and detail options of archetypes
+   that left the catalogue are deleted, and so is the option of a slice that came back empty.
 4. After an import that changed something, the section's own paths are purged from WP Rocket on
    `hs-manacost.ru` and `hs-manacost.com`. Page views never call the API.
 
@@ -129,7 +137,7 @@ The Data API collects the statistics upstream (see the API repository `Manacost-
 - Import now: `wp eval 'print_r( HS_Archetypes_Sync::run() );'`. It prints `updated`, `unchanged`,
   `failed`, `details`, `cards`, `backlog` and `skipped` (`locked`, `disabled`).
 - Inspect: `wp eval 'foreach ( array( "standard", "wild" ) as $f ) { echo $f, " ", count( HS_Archetypes_Data::items( $f ) ), "\n"; }'`.
-- `MANACOST_KOLODA_API_ENABLED=false` stops the import. The pages keep serving the stored snapshot.
+- `MANACOST_KOLODA_API_ENABLED=false` stops the import. The pages keep serving the stored data.
 - After the first deploy, purge `/archetypes/` on the reverse proxies and edges. Until now that path
   answered a 301 to `/hearthstone-top-decks/`, and edges may keep it.
 
@@ -162,6 +170,5 @@ It stores screenshots, the raw HTML and the report in `.artifacts/archetypes/`.
 
 Revert the commit through the staging/production pipeline, or switch the section off first. The leftover
 options and cron events are harmless. Remove them with:
-- `wp option delete hs_archetypes_snapshot hs_archetypes_cards hs_archetypes_terms`;
-- `wp option list --search='hs_archetypes_d_*' --field=option_name | xargs -n1 wp option delete`;
+- `wp option list --search='hs_archetypes_*' --field=option_name | xargs -n1 wp option delete`;
 - `wp cron event delete hs_archetypes_sync`.

@@ -1,6 +1,6 @@
 <?php
 /**
- * Archetypes: the stored snapshot and pure projections for the pages.
+ * Archetypes: the stored data and pure projections for the pages.
  *
  * @package HSManacost
  */
@@ -8,19 +8,30 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Everything the pages read comes from two non-autoloaded options written by the hourly import:
- * the snapshot (archetypes of both formats, rank and period slices) and one detail option per archetype
- * (history, mulligan statistics and class matchups). A card dictionary option holds the Russian names and
- * mana costs of the cards of the shown decks. No function here makes a network request.
+ * The hourly import writes small non-autoloaded options, so a page reads only what it shows:
+ * - the index: format metadata and the list fields of every archetype (routing, 404s, lists, SEO, sitemap);
+ * - one option per rank and period slice with that slice's numbers;
+ * - one option per archetype with its decks and site term, and one with its history and analysis,
+ *   both read by that archetype's page only;
+ * - the import state (detail timestamps), read by the import only;
+ * - a card dictionary with the Russian names and mana costs of the cards of the shown decks.
+ * No function here makes a network request.
  */
 final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 
 	/**
-	 * Request-level copy of the snapshot.
+	 * Request-level copy of the index.
 	 *
-	 * @var array{version: int, updated: int, formats: array<mixed>, slices: array<mixed>, details: array<mixed>}|null
+	 * @var array{version: int, updated: int, formats: array<mixed>, shown: array<string, int>}|null
 	 */
-	private static $snapshot = null;
+	private static $index = null;
+
+	/**
+	 * Request-level copies of the slices read, keyed by slice key.
+	 *
+	 * @var array<string, array<mixed>|null>
+	 */
+	private static $slices = array();
 
 	/**
 	 * Request-level copy of the card dictionary.
@@ -29,57 +40,130 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 */
 	private static $cards = null;
 
-	// --- Snapshot ---------------------------------------------------------------
+	// --- Storage ----------------------------------------------------------------
 
 	/**
-	 * Stored snapshot with every key present.
+	 * Stored index with every key present.
+	 *
+	 * @return array{version: int, updated: int, formats: array<mixed>, shown: array<string, int>}
+	 */
+	public static function index(): array {
+		if ( null === self::$index ) {
+			$stored      = get_option( self::OPTION, array() );
+			$stored      = is_array( $stored ) ? $stored : array();
+			self::$index = array(
+				'version' => 2,
+				'updated' => (int) ( $stored['updated'] ?? 0 ),
+				'formats' => is_array( $stored['formats'] ?? null ) ? $stored['formats'] : array(),
+				'shown'   => is_array( $stored['shown'] ?? null ) ? $stored['shown'] : array(),
+			);
+		}
+		return self::$index;
+	}
+
+	/**
+	 * The whole stored data in one array, for the import only: pages never call it.
 	 *
 	 * @return array{version: int, updated: int, formats: array<mixed>, slices: array<mixed>, details: array<mixed>}
 	 */
 	public static function snapshot(): array {
-		if ( null === self::$snapshot ) {
-			$stored         = get_option( self::OPTION, array() );
-			$stored         = is_array( $stored ) ? $stored : array();
-			self::$snapshot = array(
-				'version' => 1,
-				'updated' => (int) ( $stored['updated'] ?? 0 ),
-				'formats' => is_array( $stored['formats'] ?? null ) ? $stored['formats'] : array(),
-				'slices'  => is_array( $stored['slices'] ?? null ) ? $stored['slices'] : array(),
-				'details' => is_array( $stored['details'] ?? null ) ? $stored['details'] : array(),
-			);
+		self::forget();
+		$index    = self::index();
+		$snapshot = array(
+			'version' => $index['version'],
+			'updated' => $index['updated'],
+			'formats' => $index['formats'],
+			'slices'  => array(),
+			'details' => array(),
+		);
+		foreach ( $snapshot['formats'] as $format => $meta ) {
+			foreach ( array_keys( (array) ( $meta['items'] ?? array() ) ) as $slug ) {
+				$snapshot['formats'][ $format ]['items'][ $slug ] += self::extra( (string) $format, (string) $slug );
+			}
 		}
-		return self::$snapshot;
+		foreach ( self::slices() as $slice ) {
+			$stored = get_option( self::slice_option( $slice['format'], $slice['rank'], $slice['period'] ) );
+			if ( is_array( $stored ) ) {
+				$snapshot['slices'][ self::key( $slice['format'], $slice['rank'], $slice['period'] ) ] = $stored;
+			}
+		}
+		$state               = get_option( self::STATE_OPTION, array() );
+		$snapshot['details'] = is_array( $state['details'] ?? null ) ? $state['details'] : array();
+		return $snapshot;
 	}
 
 	/**
-	 * Store the snapshot without autoloading it.
+	 * Split the data into its options; an option whose value did not change is not written again.
 	 *
-	 * @param array<string, mixed> $snapshot Snapshot.
+	 * @param array<string, mixed> $snapshot Data in the shape snapshot() returns.
 	 */
 	public static function save( array $snapshot ): void {
-		self::$snapshot = null;
-		update_option( self::OPTION, $snapshot, false );
+		$before = self::index()['formats'];
+		$index  = array(
+			'version' => 2,
+			'updated' => (int) ( $snapshot['updated'] ?? 0 ),
+			'formats' => array(),
+			'shown'   => array(),
+		);
+		foreach ( (array) ( $snapshot['formats'] ?? array() ) as $format => $meta ) {
+			$items = (array) ( $meta['items'] ?? array() );
+			foreach ( $items as $slug => $item ) {
+				self::put( self::extra_option( (string) $format, (string) $slug ), array_intersect_key( (array) $item, array_flip( self::HEAVY ) ) );
+				$items[ $slug ] = array_diff_key( (array) $item, array_flip( self::HEAVY ) );
+			}
+			foreach ( array_diff_key( (array) ( $before[ $format ]['items'] ?? array() ), $items ) as $slug => $gone ) {
+				delete_option( self::extra_option( (string) $format, (string) $slug ) );
+			}
+			$index['formats'][ $format ] = array( 'items' => $items ) + (array) $meta;
+		}
+		foreach ( self::slices() as $slice ) {
+			$name   = self::slice_option( $slice['format'], $slice['rank'], $slice['period'] );
+			$stored = $snapshot['slices'][ self::key( $slice['format'], $slice['rank'], $slice['period'] ) ] ?? null;
+			if ( is_array( $stored ) ) {
+				self::put( $name, $stored );
+				// Rows with a page, so the list switches skip empty slices without reading them.
+				$index['shown'][ self::key( $slice['format'], $slice['rank'], $slice['period'] ) ] = count( array_intersect_key( (array) ( $stored['rows'] ?? array() ), (array) ( $index['formats'][ $slice['format'] ]['items'] ?? array() ) ) );
+			} else {
+				delete_option( $name );
+			}
+		}
+		self::put( self::STATE_OPTION, array( 'details' => (array) ( $snapshot['details'] ?? array() ) ) );
+		self::put( self::OPTION, $index );
+		self::forget();
+	}
+
+	/**
+	 * Write a non-autoloaded option unless it already holds the value.
+	 *
+	 * @param string $name  Option name.
+	 * @param mixed  $value Value.
+	 */
+	private static function put( string $name, $value ): void {
+		if ( get_option( $name ) !== $value ) {
+			update_option( $name, $value, false );
+		}
 	}
 
 	/** Forget request-level copies (tests and long CLI runs). */
 	public static function forget(): void {
-		self::$snapshot = null;
-		self::$cards    = null;
+		self::$index  = null;
+		self::$slices = array();
+		self::$cards  = null;
 	}
 
 	/**
-	 * Archetypes of a format keyed by slug, or an empty list before the first import.
+	 * Archetypes of a format keyed by slug, with list fields only, or an empty list before the first import.
 	 *
 	 * @param string $format Public format value.
 	 * @return array<string, array<string, mixed>>
 	 */
 	public static function items( string $format ): array {
-		$items = self::snapshot()['formats'][ $format ]['items'] ?? array();
+		$items = self::index()['formats'][ $format ]['items'] ?? array();
 		return is_array( $items ) ? $items : array();
 	}
 
 	/**
-	 * One archetype of a format.
+	 * One archetype of a format, with list fields only.
 	 *
 	 * @param string $format Public format value.
 	 * @param string $slug   Archetype slug.
@@ -91,13 +175,29 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	}
 
 	/**
+	 * Decks and site term of an archetype, read by its page only.
+	 *
+	 * @param string $format Public format value.
+	 * @param string $slug   Archetype slug.
+	 * @return array{decks: list<array<string, mixed>>, term?: array<string, mixed>}
+	 */
+	public static function extra( string $format, string $slug ): array {
+		$stored = get_option( self::extra_option( $format, $slug ), array() );
+		$out    = array( 'decks' => is_array( $stored['decks'] ?? null ) ? array_values( $stored['decks'] ) : array() );
+		if ( is_array( $stored['term'] ?? null ) ) {
+			$out['term'] = $stored['term'];
+		}
+		return $out;
+	}
+
+	/**
 	 * Format metadata: fetched time and patch.
 	 *
 	 * @param string $format Public format value.
 	 * @return array{fetched: int, patch: string}
 	 */
 	public static function format_meta( string $format ): array {
-		$meta = self::snapshot()['formats'][ $format ] ?? array();
+		$meta = self::index()['formats'][ $format ] ?? array();
 		return array(
 			'fetched' => (int) ( $meta['fetched'] ?? 0 ),
 			'patch'   => (string) ( $meta['patch'] ?? '' ),
@@ -105,35 +205,18 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	}
 
 	/**
-	 * Slice key.
+	 * Whether a list view has rows, without reading the slice: the rule of rows() from the index.
 	 *
 	 * @param string $format Public format value.
 	 * @param string $rank   Public rank value.
 	 * @param string $period Public period value.
 	 */
-	public static function key( string $format, string $rank, string $period ): string {
-		return $format . ':' . $rank . ':' . $period;
-	}
-
-	/**
-	 * Every slice the import requests.
-	 *
-	 * @return list<array{format: string, rank: string, period: string}>
-	 */
-	public static function slices(): array {
-		$out = array();
-		foreach ( array_keys( self::FORMATS ) as $format ) {
-			foreach ( array_keys( self::PERIODS ) as $period ) {
-				foreach ( array_keys( self::RANKS ) as $rank ) {
-					$out[] = array(
-						'format' => $format,
-						'rank'   => $rank,
-						'period' => $period,
-					);
-				}
-			}
+	public static function has_rows( string $format, string $rank, string $period ): bool {
+		$shown = self::index()['shown'][ self::key( $format, $rank, $period ) ] ?? null;
+		if ( null === $shown ) {
+			return self::DEFAULT_RANK === $rank && self::DEFAULT_PERIOD === $period && array() !== self::items( $format );
 		}
-		return $out;
+		return $shown > 0;
 	}
 
 	/**
@@ -145,18 +228,12 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 * @return array<mixed>|null
 	 */
 	public static function slice( string $format, string $rank, string $period ): ?array {
-		$slice = self::snapshot()['slices'][ self::key( $format, $rank, $period ) ] ?? null;
-		return is_array( $slice ) && is_array( $slice['rows'] ?? null ) && array() !== $slice['rows'] ? $slice : null;
-	}
-
-	/**
-	 * Detail option name of an archetype.
-	 *
-	 * @param string $format Public format value.
-	 * @param string $slug   Archetype slug.
-	 */
-	public static function detail_option( string $format, string $slug ): string {
-		return self::DETAIL_PREFIX . ( 'wild' === $format ? 'w_' : 's_' ) . $slug;
+		$key = self::key( $format, $rank, $period );
+		if ( ! array_key_exists( $key, self::$slices ) ) {
+			$slice                = get_option( self::slice_option( $format, $rank, $period ) );
+			self::$slices[ $key ] = is_array( $slice ) && is_array( $slice['rows'] ?? null ) && array() !== $slice['rows'] ? $slice : null;
+		}
+		return self::$slices[ $key ];
 	}
 
 	/**

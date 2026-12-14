@@ -27,7 +27,8 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 		$all_rows = HS_Archetypes_Data::rows( $format, $selection['rank'], $selection['period'] );
 		$slice    = HS_Archetypes_Data::slice( $format, $selection['rank'], $selection['period'] );
 		$fetched  = null !== $slice ? (int) $slice['fetched'] : $meta['fetched'];
-		$facts    = array( HS_Archetypes_Data::RANKS[ $selection['rank'] ][1] . ', ' . mb_strtolower( HS_Archetypes_Data::PERIODS[ $selection['period'] ][1] ) );
+		// The selected rank and period are shown by the switches: the facts do not repeat them.
+		$facts = array();
 		if ( array() !== $all_rows ) {
 			$facts[] = count( $all_rows ) . ' ' . self::plural( count( $all_rows ), 'архетип', 'архетипа', 'архетипов' );
 		}
@@ -100,7 +101,7 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 					$items .= '<li><span aria-current="true">' . $label . '</span></li>';
 					continue;
 				}
-				if ( array() === HS_Archetypes_Data::rows( $format, $rank, $period ) ) {
+				if ( ! HS_Archetypes_Data::has_rows( $format, $rank, $period ) ) {
 					continue;
 				}
 				$items .= '<li><a href="' . esc_url( HS_Archetypes_Page::list_url( $format, array_merge( $selection, compact( 'rank', 'period' ) ) ) ) . '" rel="nofollow">' . $label . '</a></li>';

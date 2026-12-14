@@ -2267,28 +2267,21 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 186
+        "line": 263
       },
       {
         "name": "@constant:self::CARDS_OPTION",
         "resolved": false,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 199
+        "line": 276
       },
       {
         "name": "@constant:self::OPTION",
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 41
-      },
-      {
-        "name": "@constant:self::OPTION",
-        "resolved": false,
-        "api": "update_option",
-        "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 61
+        "line": 52
       },
       {
         "name": "@constant:self::SCHEMA_OPTION",
@@ -2387,6 +2380,13 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/applications-records.php",
         "line": 224
+      },
+      {
+        "name": "@constant:self::STATE_OPTION",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/data.php",
+        "line": 90
       },
       {
         "name": "blog_charset",

@@ -201,6 +201,7 @@ html[data-hs-theme="dark"] #hs-archetypes {
 #hs-archetypes .hs-arch-switch :is(a, span) {
 	display: inline-block;
 	padding: 6px 0;
+	white-space: nowrap;
 	font-size: 14.5px;
 	text-underline-offset: 4px;
 }
@@ -257,7 +258,8 @@ html[data-hs-theme="dark"] #hs-archetypes {
 
 #hs-archetypes .hs-arch-classes__name {
 	min-width: 0;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
+	hyphens: none;
 	font-size: 13px;
 	font-weight: 700;
 	line-height: 1.2;
@@ -746,21 +748,45 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-cost {
 		font-size: 22px;
 	}
 
+	/* Compact class strip: three columns, crest above the name; the share stays in the table. */
 	#hs-archetypes .hs-arch-classes ul {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 4px;
+		margin-bottom: 16px;
 	}
 
-	/* Rank and period options stay on one line each and scroll sideways inside the row. */
-	#hs-archetypes .hs-arch-switch__group {
-		flex-wrap: nowrap;
-		width: 100%;
+	#hs-archetypes .hs-arch-classes a {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: auto;
+		row-gap: 2px;
+		align-content: center;
+		justify-items: center;
+		min-height: 44px;
+		padding: 4px 3px;
+		text-align: center;
+	}
+
+	#hs-archetypes .hs-arch-classes img {
+		grid-row: auto;
+		width: 20px;
+		height: 20px;
+	}
+
+	#hs-archetypes .hs-arch-classes__name {
+		font-size: 11.5px;
+	}
+
+	#hs-archetypes .hs-arch-classes__share {
+		display: none;
+	}
+
+	/* Rank and period options wrap onto a second line: nothing hides past the screen edge. */
+	#hs-archetypes .hs-arch-switch {
+		gap: 2px 24px;
 	}
 
 	#hs-archetypes .hs-arch-switch__group ul {
-		flex-wrap: nowrap;
-		overflow-x: auto;
-		white-space: nowrap;
-		scrollbar-width: none;
+		gap: 0 14px;
 	}
 
 	#hs-archetypes .hs-arch-matchups li {
@@ -784,6 +810,28 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-cost {
 
 	#hs-archetypes .hs-arch-table .hs-arch-table__n {
 		display: none;
+	}
+}
+
+@media (max-width: 359px) {
+	#hs-archetypes .hs-arch-classes ul {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	#hs-archetypes .hs-arch-classes a {
+		grid-template-columns: 18px minmax(0, 1fr);
+		column-gap: 4px;
+		justify-items: start;
+		text-align: left;
+	}
+
+	#hs-archetypes .hs-arch-classes img {
+		width: 18px;
+		height: 18px;
+	}
+
+	#hs-archetypes .hs-arch-classes__name {
+		font-size: 11px;
 	}
 }
 

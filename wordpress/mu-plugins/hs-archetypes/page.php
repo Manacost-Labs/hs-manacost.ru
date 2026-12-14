@@ -151,6 +151,8 @@ final class HS_Archetypes_Page {
 	 * @return array{type: string, format: string, slug: string, canonical: string}|null
 	 */
 	public static function route( string $path ): ?array {
+		// Any letter case reaches the section; prepare() then 301s to the lowercase canonical address.
+		$path = strtolower( $path );
 		if ( 1 === preg_match( '#^/archetypes(?:/(wild))?/?$#D', $path, $found ) ) {
 			$format = isset( $found[1] ) ? 'wild' : 'standard';
 			return array(
@@ -203,7 +205,7 @@ final class HS_Archetypes_Page {
 	 * @return mixed
 	 */
 	public static function request( $query_vars ) {
-		$path = self::request_path();
+		$path = strtolower( self::request_path() );
 		// The path first: other pages never read the switch or the snapshot.
 		if ( ! str_starts_with( $path, '/archetypes' ) && ! str_starts_with( $path, '/standard/archetypes' ) ) {
 			return $query_vars;
