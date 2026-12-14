@@ -15,6 +15,7 @@
 	--hscl-link: #0b5d86;
 	--hscl-focus: #0b6e99;
 	--hscl-field: #fff;
+	--hscl-page: #fff;
 	max-width: 1180px;
 	margin: 0 auto;
 	padding: 18px 0 40px;
@@ -35,6 +36,7 @@ html[data-hs-theme="dark"] #hs-card-library {
 	--hscl-link: var(--hs-dark-link, #86c0ee);
 	--hscl-focus: var(--hs-dark-link, #86c0ee);
 	--hscl-field: rgb(255 255 255 / 6%);
+	--hscl-page: var(--hs-dark-surface, #1b1f22);
 }
 
 #hs-card-library * {
@@ -273,6 +275,207 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	color: var(--hscl-gold-ink);
 }
 
+/* Picture filters: class crests, mana crystals, rarity gems. The current choice keeps the gold
+   underline of the text filters; the others are slightly dimmed. */
+#hs-card-library .hscl-icons ul {
+	gap: 2px;
+	align-items: center;
+}
+
+#hs-card-library .hscl-icons a:not(.hscl-icons__all) {
+	position: relative;
+	display: inline-grid;
+	place-items: center;
+	min-width: 0;
+	padding: 3px 3px 4px;
+}
+
+#hs-card-library .hscl-icons a img {
+	display: block;
+	width: 32px;
+	height: 32px;
+	object-fit: contain;
+	opacity: .82;
+	transition: opacity .15s ease, transform .15s ease;
+}
+
+#hs-card-library .hscl-icons a:is(:hover, [aria-current]) img {
+	opacity: 1;
+	transform: translateY(-1px);
+}
+
+/* The cost on its crystal, as on a card. */
+#hs-card-library .hscl-icons__on {
+	position: absolute;
+	inset: 3px 3px 4px;
+	display: grid;
+	place-items: center;
+	color: #fff;
+	font-size: 15px;
+	font-weight: 800;
+	line-height: 1;
+	-webkit-text-stroke: 1px #00264d;
+	paint-order: stroke fill;
+	text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
+	pointer-events: none;
+}
+
+/* Rarity gems carry their name beside them. */
+#hs-card-library .hscl-icons--rarity a:not(.hscl-icons__all) {
+	display: inline-flex;
+	gap: 5px;
+	padding-right: 8px;
+}
+
+#hs-card-library .hscl-icons--rarity a img {
+	width: 20px;
+	height: 28px;
+}
+
+#hs-card-library .hscl-icons--rarity .hscl-icons__on {
+	position: static;
+	color: inherit;
+	font-size: 14px;
+	font-weight: 700;
+	-webkit-text-stroke: 0;
+	text-shadow: none;
+}
+
+#hs-card-library .hscl-icons--rarity .hscl-icons__on + .screen-reader-text {
+	display: none;
+}
+
+#hs-card-library .hscl-filters__pair {
+	gap: 4px 28px;
+	margin-top: 0;
+}
+
+#hs-card-library .hscl-filters__pair > .hscl-icons {
+	margin-top: 12px;
+}
+
+/* Set picker: a plain field that opens a list of sets with their logos. */
+#hs-card-library .hscl-setpick {
+	position: relative;
+	margin-top: 12px;
+}
+
+#hs-card-library .hscl-setpick summary {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	min-height: 40px;
+	padding: 0 34px 0 0;
+	list-style: none;
+	cursor: pointer;
+}
+
+#hs-card-library .hscl-setpick summary::-webkit-details-marker {
+	display: none;
+}
+
+#hs-card-library .hscl-setpick summary::after {
+	content: "";
+	position: absolute;
+	top: 17px;
+	right: 12px;
+	width: 7px;
+	height: 7px;
+	border-right: 2px solid var(--hscl-muted);
+	border-bottom: 2px solid var(--hscl-muted);
+	transform: rotate(45deg);
+}
+
+#hs-card-library .hscl-setpick[open] summary::after {
+	top: 21px;
+	transform: rotate(225deg);
+}
+
+#hs-card-library .hscl-setpick__label {
+	color: var(--hscl-muted);
+	font-size: 13px;
+	font-weight: 700;
+}
+
+#hs-card-library .hscl-setpick__value {
+	display: inline-flex;
+	gap: 8px;
+	align-items: center;
+	min-height: 40px;
+	padding: 0 10px;
+	border: 1px solid var(--hscl-line);
+	border-radius: 4px;
+	background: var(--hscl-field);
+	font-weight: 700;
+}
+
+#hs-card-library .hscl-setpick summary:focus-visible .hscl-setpick__value {
+	outline: 2px solid var(--hscl-focus);
+	outline-offset: 1px;
+}
+
+#hs-card-library .hscl-setpick img,
+#hs-card-library .hscl-setpick__none {
+	display: block;
+	flex: none;
+	width: 28px;
+	height: 28px;
+	object-fit: contain;
+}
+
+#hs-card-library .hscl-setpick ul {
+	position: absolute;
+	z-index: 20;
+	top: calc(100% + 4px);
+	left: 0;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0 8px;
+	width: min(620px, calc(100vw - 32px));
+	max-height: 380px;
+	margin: 0;
+	padding: 6px;
+	overflow-y: auto;
+	border: 1px solid var(--hscl-line);
+	border-top: 3px solid var(--hscl-navy);
+	border-radius: 4px;
+	background: var(--hscl-page);
+	list-style: none;
+}
+
+#hs-card-library .hscl-setpick li {
+	margin: 0;
+	list-style: none;
+}
+
+#hs-card-library .hscl-setpick ul a {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	min-width: 0;
+	padding: 5px 6px;
+	border-bottom: 0;
+	color: var(--hscl-ink);
+	font-weight: 600;
+	text-align: left;
+	text-decoration: none;
+}
+
+#hs-card-library .hscl-setpick ul a:hover {
+	background: var(--hscl-subtle);
+}
+
+#hs-card-library .hscl-setpick ul a[aria-current] {
+	border-left: 3px solid var(--hscl-gold);
+	color: var(--hscl-gold-ink);
+}
+
+@media (max-width: 600px) {
+	#hs-card-library .hscl-setpick ul {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
 #hs-card-library .hscl-summary {
 	display: flex;
 	flex-wrap: wrap;
@@ -308,6 +511,37 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	contain-intrinsic-size: auto 295px;
 }
 
+/* Every card picture gets the same box (the 256×388 render canvas), its card standing on the bottom
+   edge: cards of one row line up whatever their frame, and so do the names under them. */
+#hs-card-library .hscl-card__zoom {
+	display: block;
+	border-radius: 4px;
+	cursor: zoom-in;
+}
+
+#hs-card-library .hscl-card__zoom img {
+	width: 100%;
+	aspect-ratio: 256 / 388;
+	object-fit: contain;
+	object-position: 50% 100%;
+	transition: transform 0.15s ease;
+}
+
+#hs-card-library .hscl-card__zoom:hover img {
+	transform: translateY(-2px);
+}
+
+/* A picture that could not load leaves a quiet card-shaped space, never a broken-image icon. */
+#hs-card-library img.is-broken {
+	opacity: 0;
+}
+
+#hs-card-library .hscl-card__zoom:has(img.is-broken) {
+	background: var(--hscl-subtle);
+	outline: 1px solid var(--hscl-line);
+	outline-offset: -1px;
+}
+
 #hs-card-library .hscl-card__link {
 	display: flex;
 	flex-direction: column;
@@ -317,13 +551,10 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 
 #hs-card-library .hscl-card__link img {
 	width: 100%;
-	aspect-ratio: 404 / 558;
-	object-fit: contain;
-	transition: transform 0.15s ease;
-}
-
-#hs-card-library .hscl-grid--bg .hscl-card__link img {
 	aspect-ratio: 256 / 388;
+	object-fit: contain;
+	object-position: 50% 100%;
+	transition: transform 0.15s ease;
 }
 
 #hs-card-library .hscl-card__link:hover img {
@@ -411,7 +642,42 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	background: var(--hscl-subtle);
 }
 
-#hs-card-library .hscl-table tbody th a {
+/* Card table: the card is a deck-list tile, the class a crest, the statistics short columns under
+   two-line headers. It fits the page on every desktop width; nothing scrolls sideways there. */
+#hs-card-library .hscl-table--cards thead th {
+	white-space: normal;
+	line-height: 1.25;
+	vertical-align: bottom;
+}
+
+#hs-card-library .hscl-table--cards :is(th, td) {
+	padding: 4px 8px;
+	vertical-align: middle;
+}
+
+#hs-card-library .hscl-table--cards thead th {
+	padding-bottom: 7px;
+}
+
+#hs-card-library .hscl-table--cards tbody th {
+	width: 44%;
+	min-width: 210px;
+	padding-left: 0;
+}
+
+#hs-card-library .hscl-table--cards .hscl-table__class {
+	width: 1%;
+	text-align: center;
+}
+
+#hs-card-library .hscl-crest {
+	display: inline-block;
+	width: 28px;
+	height: 28px;
+	vertical-align: middle;
+}
+
+#hs-card-library .hscl-table tbody th a:not(.hs-alg-tile) {
 	display: flex;
 	gap: 8px;
 	align-items: center;
@@ -419,16 +685,10 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	text-decoration: none;
 }
 
-#hs-card-library .hscl-table tbody th a:hover span {
-	text-decoration: underline;
-}
-
-#hs-card-library .hscl-table tbody th img {
-	flex: none;
-	width: 128px;
-	height: 30px;
-	object-fit: cover;
-	border-radius: 2px;
+@media (min-width: 768px) {
+	#hs-card-library .hscl-table-wrap:has(.hscl-table--cards) {
+		overflow-x: visible;
+	}
 }
 
 #hs-card-library .hscl-table--stats {
@@ -453,8 +713,19 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 #hs-card-library .hscl-detail__card img {
 	width: 100%;
 	max-width: 303px;
-	aspect-ratio: 404 / 558;
+	aspect-ratio: 256 / 388;
 	object-fit: contain;
+}
+
+#hs-card-library .hscl-detail__card .hscl-card__zoom {
+	max-width: 303px;
+}
+
+/* Similar cards: deck-list tiles in columns. */
+#hs-card-library .hscl-tiles {
+	grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+	gap: 4px 14px;
+	margin-top: 14px;
 }
 
 #hs-card-library.hscl--detail .hscl-kinds + .hscl-detail .hscl-detail__card img {
@@ -614,14 +885,64 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	color: var(--hscl-muted);
 }
 
+/* Neighbouring sections: the section's art with its name under it, in one row on a wide screen. */
 #hs-card-library .hscl-related ul {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px 22px;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+	gap: 16px 14px;
+	margin: 14px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+#hs-card-library .hscl-related li {
+	margin: 0;
+	list-style: none;
 }
 
 #hs-card-library .hscl-related a {
+	display: flex;
+	flex-direction: column;
+	gap: 7px;
+	color: var(--hscl-ink);
 	font-weight: 700;
+	line-height: 1.3;
+	text-decoration: none;
+}
+
+#hs-card-library .hscl-related__art {
+	display: block;
+	overflow: hidden;
+	aspect-ratio: 2 / 1;
+	border-bottom: 3px solid var(--hscl-navy);
+	border-radius: 4px 4px 0 0;
+	background: var(--hscl-subtle);
+}
+
+#hs-card-library .hscl-related__art img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	transition: transform .2s ease;
+}
+
+#hs-card-library .hscl-related a:hover .hscl-related__art {
+	border-bottom-color: var(--hscl-gold);
+}
+
+#hs-card-library .hscl-related a:hover .hscl-related__art img {
+	transform: scale(1.04);
+}
+
+#hs-card-library .hscl-related a:hover .hscl-related__name {
+	text-decoration: underline;
+}
+
+@media (max-width: 600px) {
+	#hs-card-library .hscl-related ul {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 14px 10px;
+	}
 }
 
 /* ---------- Narrow screens ---------- */
@@ -669,6 +990,29 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 
 	#hs-card-library .hscl-detail__text {
 		font-size: 16px;
+	}
+
+	/* A phone scrolls the statistics under a card column that stays in place. */
+	#hs-card-library .hscl-table--cards tbody th {
+		position: sticky;
+		left: 0;
+		z-index: 1;
+		width: auto;
+		min-width: 0;
+		max-width: 190px;
+		padding-right: 6px;
+		background: var(--hscl-page);
+	}
+
+	#hs-card-library .hscl-table--cards tbody th .hs-alg-tile {
+		width: 184px;
+	}
+
+	#hs-card-library .hscl-table--cards thead th:first-child {
+		position: sticky;
+		left: 0;
+		z-index: 1;
+		background: var(--hscl-page);
 	}
 }
 
@@ -756,6 +1100,8 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 
 @media (prefers-reduced-motion: reduce) {
 	#hs-card-library .hscl-card__link img,
+	#hs-card-library .hscl-card__zoom img,
+	#hs-card-library .hscl-related__art img,
 	#hs-card-library .hscl-tabbar,
 	#hs-card-library .hscl-fade,
 	#hs-card-library.hscl-loading :is(.hscl-results, .hscl-detail, .hscl-section, .hscl-overview) {
@@ -766,4 +1112,17 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 		width: 100%;
 		animation: none;
 	}
+}
+
+/* Text for screen readers only. */
+#hs-card-library .screen-reader-text {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
 }

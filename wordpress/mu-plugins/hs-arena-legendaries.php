@@ -10,6 +10,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+// The shared card tile is a hard dependency, loaded first (hs-card-tile.php registers its style).
+require_once __DIR__ . '/hs-card-tile/tile.php';
 require_once __DIR__ . '/hs-arena-legendaries/data.php';
 require_once __DIR__ . '/hs-arena-legendaries/sync.php';
 require_once __DIR__ . '/hs-arena-legendaries/render.php';

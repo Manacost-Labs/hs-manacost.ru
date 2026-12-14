@@ -213,7 +213,8 @@ final class HS_Card_Library_Parse {
 			'rarity' => self::known( $row['rarity'] ?? null, array_column( HS_Card_Library_Data::RARITIES, 0 ) ),
 			'race'   => self::known( $row['minion_type'] ?? null, array_keys( HS_Card_Library_Data::RACES ) ),
 			'school' => self::known( $row['spell_school'] ?? null, array_keys( HS_Card_Library_Data::SCHOOLS ) ),
-			'cost'   => self::int( $row['mana_cost'] ?? null, 0, 99 ),
+			// The Ceaseless Expanse costs 100: a two-digit cap would print it without a cost.
+			'cost'   => self::int( $row['mana_cost'] ?? null, 0, 999 ),
 			'atk'    => self::int( $row['attack'] ?? null, 0, 99 ),
 			'hp'     => self::int( $row['health'] ?? null, 0, 999 ) ?? self::int( $row['durability'] ?? null, 0, 99 ),
 			'armor'  => self::int( $row['armor'] ?? null, 0, 99 ),

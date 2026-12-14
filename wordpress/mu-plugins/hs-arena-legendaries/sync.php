@@ -25,6 +25,26 @@ final class HS_Arena_Legendaries_Sync {
 	public static function register(): void {
 		add_action( 'init', array( self::class, 'schedule' ) );
 		add_action( self::HOOK, array( self::class, 'cron' ) );
+		add_filter( 'hs_card_tile_ids', array( self::class, 'tile_ids' ) );
+	}
+
+	/**
+	 * Cards shown as tiles in the groups: the card library's art job stores their strips.
+	 *
+	 * @param mixed $ids Card ids so far.
+	 * @return list<string>
+	 */
+	public static function tile_ids( $ids ): array {
+		$ids = is_array( $ids ) ? array_values( $ids ) : array();
+		if ( HS_Arena_Legendaries_Page::disabled() ) {
+			return $ids;
+		}
+		foreach ( self::stored()['groups'] as $group ) {
+			foreach ( $group['cards'] as $card ) {
+				$ids[] = (string) $card['id'];
+			}
+		}
+		return $ids;
 	}
 
 	/** Book the hourly job; switched off together with the page. */

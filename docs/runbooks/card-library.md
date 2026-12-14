@@ -206,6 +206,64 @@ luminance .45 and `#e2ac40` sits just above it.
 - Sizes: `wp db query "SELECT option_name, LENGTH(option_value) FROM wp_options WHERE option_name LIKE 'hs\_card\_library\_%' ORDER BY 2 DESC LIMIT 10"`.
 - `MANACOST_KOLODA_API_ENABLED=false` stops the import; the pages keep serving the stored data.
 
+## Card art
+
+Readers in Russia often cannot reach `art.hearthstonejson.com`, and the site's image proxy
+(`/?hs_tooltip_img=`) is rate limited (nginx answers 429 to a page of 48 pictures). The library therefore
+serves every card picture from `wp-content/uploads/hs-card-library/art/` (`art.php`, `art-files.php`):
+
+- **Names.** A file is named by the hash of its sources (`c/<2>/c<md5>.webp` card renders, `t/…` table
+  strips, `u/…` Battlegrounds renders and 512 px renders). A new source address gives a new file, so a
+  stored file never goes stale and needs no `?ver`.
+- **Sources.** Card renders come from the HearthstoneJSON render of the card id first. The provider's
+  `constructed-related` picture of some cards is a hero portrait without the card frame (Lone Ranger
+  Reno, `WW_0700`), and its legendary frames are taller. The provider picture is the fallback while the
+  render does not exist. Tile strips are cut from the square 256 px art (`v1/256x/<id>.jpg`, the band
+  x 40–216, y 92–132, inside the white side bands of newer art). The game's own tile strips fade to a
+  flat colour on the left, which reads as a gap.
+- **Until a picture is stored.** The page points it at its source. Only the first 8 pictures of a
+  page get `data-fallback` to the proxy (the proxy shares nginx's per-IP limit with page loads); card
+  tiles never fall back to it. One `onerror` swap goes to the proxy; a failure without a fallback hides
+  the image over a neutral placeholder, so no broken-image icon shows. The page also queues the picture: the
+  `hs_card_library_art_queue` option (not autoloaded, at most 1500 entries) and a single
+  `hs_card_library_art` event about 30 s later.
+- **The job** (`HS_Card_Library_Art::run()`, 25 s budget, 8 downloads at a time, cron only):
+  1. stores the queue;
+  2. then fills the rest of the library, most played cards first (tile strips, then the tiles of the
+     Arena pages, which list their cards through the `hs_card_tile_ids` filter, then card renders,
+     512 px lightbox renders and Battlegrounds renders);
+  3. reschedules itself every 2 minutes until nothing is left;
+  4. purges the library page cache at most every 10 minutes.
+
+  Failed pictures are kept in `hs_card_library_art_miss` and are not retried for a day. After each
+  import pass the job is woken again, so new cards are stored too. A page view adds to the queue only
+  under the job's lock, and only when it shows pictures not queued yet. Downloads are capped at
+  1.5 MB and 2048 px a side, and temporary files are removed even after a fatal error.
+- **Lightbox.** Card pictures in the grid and on card pages open in the site lightbox. It shows the
+  stored 512 px render, or the render's source until it is stored, never the proxy. Lightbox links
+  carry `rel="nofollow"`, and the proxy answers with `X-Robots-Tag: noindex`.
+- **Release step.** Right after a production promotion that touches the art, fill the store until
+  nothing is left. The loop prints one JSON line per pass (`left` = -1 means the lock was busy):
+
+  ```bash
+  wp eval 'for ( $i = 0; $i < 300; $i++ ) { $r = HS_Card_Library_Art::run( 25 ); WP_CLI::log( wp_json_encode( $r ) ); if ( 0 === $r["left"] ) { break; } if ( $r["left"] < 0 ) { sleep( 5 ); } }'
+  ```
+
+  Expect `{"stored":0,"failed":…,"left":0}` at the end. Repeat once if it stops at 300 passes.
+- Inspect: `du -sh wp-content/uploads/hs-card-library/art; find wp-content/uploads/hs-card-library/art -name "*.webp" | wc -l`.
+  The whole library is about 13 000 files and a few hundred MB.
+- Clear a failure record: `wp option delete hs_card_library_art_miss`. Remove the files only together
+  with that option. Pages fall back to the sources until the job stores the files again.
+
+Table rows and the similar-cards list use the shared deck-list tile (`hs-card-tile`: cost on the
+rarity colour, the name over the art, copies or a legendary star); a row leads to the card page. Filter
+links that combine two filters carry `rel="nofollow"`. The class column shows the site's
+class crests and disappears when a class is chosen. The filters are links with pictures, not selects:
+class crests, mana crystals and rarity gems. Set logos sit in the set list. Search, type, sort and the
+statistics rank stay as fields. The picture assets (game assets of Blizzard Entertainment, set logos from
+the Hearthstone Wiki game assets) are in `hs-card-library/icons/`: set logos 72 px,
+rarity gems, and the mana crystal.
+
 ## Checks
 
 ```bash
