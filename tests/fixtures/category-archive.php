@@ -152,13 +152,15 @@ final class HS_BG_Heroes_Data {
 	public static function sort( $heroes ) { usort( $heroes, fn( $a, $b ) => $a['avg'] <=> $b['avg'] ); return $heroes; }
 }
 final class HS_BG_Heroes_Render { public static function art( $card, $size ) { return 'https://art.example/' . $size . 'x/' . $card . '.webp'; } }
-final class HS_BG_Games_Sync { public static function feed() { return array( 'games' => empty( $GLOBALS['bg_stub'] ) ? array() : array( array( 'id' => 3, 'hero' => 'BG_HERO_1', 'tribe' => 'BEAST', 'rating' => 7000 ), array( 'id' => 1, 'hero' => 'BG_HERO_9', 'tribe' => 'X', 'rating' => 6053 ), array( 'id' => 2, 'hero' => 'BG_HERO_2', 'tribe' => 'BEAST', 'rating' => 4471 ) ) ); } }
+final class HS_BG_Games_Sync { public static function feed() { if ( 'untyped' === ( $GLOBALS['bg_stub'] ?? '' ) ) { return array( 'games' => array( array( 'id' => 5, 'hero' => 'BG_HERO_9', 'tribe' => 'X', 'rating' => 0 ), array( 'id' => 6, 'hero' => 'BG_HERO_2', 'tribe' => 'Y', 'rating' => 0 ) ) ); } return array( 'games' => empty( $GLOBALS['bg_stub'] ) ? array() : array( array( 'id' => 3, 'hero' => 'BG_HERO_1', 'tribe' => 'BEAST', 'rating' => 7000 ), array( 'id' => 1, 'hero' => 'BG_HERO_9', 'tribe' => 'X', 'rating' => 6053 ), array( 'id' => 2, 'hero' => 'BG_HERO_2', 'tribe' => 'BEAST', 'rating' => 4471 ) ) ); } }
 final class HS_BG_Games_Meta { public static function patch( $games ) { return '37.2.2'; } }
 final class HS_BG_Games_Render {
 	const TRIBES = array( 'BEAST' => array( 'Звери' ) );
-	public static function hero_name( $game ) { return 'BG_HERO_2' === $game['hero'] ? 'Король-лич' : 'Механо-усилитель'; }
 	public static function art( $card ) { return 'https://art.example/hero/' . $card . '.webp'; }
 }
+final class HS_BG_Games_Catalog { public static function name( $card ) { return array( 'BG_HERO_1' => "Дест'агат", 'BG_HERO_2' => 'Король-лич', 'BG_HERO_9' => 'Механо-усилитель' )[ $card ] ?? ''; } }
+final class HS_BG_Strategies { public static function bundled() { return empty( $GLOBALS['bg_stub'] ) ? array( 'rows' => array(), 'cards' => array() ) : array( 'rows' => array( 'up' => array( 'cover' => 'hs-bg-strategies/x.webp' ), 'ok' => array( 'cover' => 'assets/abc123.webp' ) ), 'cards' => array() ); } }
+define( 'WPMU_PLUGIN_DIR', '/srv/mu-plugins' );
 final class HS_BG_Games_Filters { public static function hero_of( $game ) { return $game['hero']; } }
 final class HS_Expansions_Seasons { public static function sets() { return empty( $GLOBALS['bg_stub'] ) ? array() : array( array( 'name' => '15-й сезон' ) ); } }
 function get_category_by_slug( $slug ) { if ( empty( $GLOBALS['bg_stub'] ) ) { return false; } return new WP_Term( 9001, "Гайды по стратегиям", $slug, 2238, 74 ); }
@@ -182,6 +184,11 @@ $bg_live = HS_Category_Archive_Seo::battlegrounds_hub($T[2238], 1, 'new', array(
 unset($GLOBALS['bg_stub']);
 check(str_contains($bg_live, 'Лидер: Дест&#039;агат, ср. место <b>3,57</b>') && str_contains($bg_live, 'https://art.example/256x/BG_HERO_1.webp'), 'BG tier tile shows the leader by average place with hero art');
 check(str_contains($bg_live, 'Свежий стол: Король-лич') && str_contains($bg_live, 'Звери · 4' . "\u{00A0}" . '471 MMR') && str_contains($bg_live, 'https://art.example/hero/BG_HERO_2.webp'), 'BG boards tile prefers a known minion type and another hero than the tier leader');
+check(str_contains($bg_live, 'hs-cat-bg-hub__art--zoom"><img src="https://example.test/p/assets/abc123.webp"') && 1 === substr_count($bg_live, '__art--zoom'), 'BG guides tile uses a bundled plugin cover, skips upload covers, and crops it');
+$GLOBALS['bg_stub'] = 'untyped';
+$bg_untyped = HS_Category_Archive_Seo::battlegrounds_hub($T[2238], 1, 'new', array());
+unset($GLOBALS['bg_stub']);
+check(str_contains($bg_untyped, 'Свежий стол: Механо-усилитель') && str_contains($bg_untyped, 'Сезоны и патчи'), 'BG boards tile falls back to the newest game when no minion type is known; no patch row links seasons');
 check(str_contains($bg_live, '<b>74</b> гайда по сборкам') && str_contains($bg_live, 'https://example.test/thumb-7.jpg') && str_contains($bg_live, '15-й сезон · патч 37.2.2'), 'BG guides count, patch thumbnail and season context');
 check('' === HS_Category_Archive_Seo::battlegrounds_hub($T[2238], 2, 'new') && '' === HS_Category_Archive_Seo::battlegrounds_hub($T[2238], 1, 'popular') && '' === HS_Category_Archive_Seo::battlegrounds_hub($T[26], 1, 'new'), 'No BG hub on page 2+, popular sort or other rubrics');
 $bg_links = HS_Category_Archive_Seo::battlegrounds_links($T[2238], 1);

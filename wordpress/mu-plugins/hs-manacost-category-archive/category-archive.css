@@ -1494,9 +1494,9 @@
 	text-decoration: none;
 }
 
-/* The tile clips its overflow, so the focus ring is drawn inside the link. */
+/* The tile clips its overflow, so the focus ring is drawn inside the link, below the 4px stripe. */
 .hs-cat-body .hs-cat-bg-hub__tile a:focus-visible {
-	outline-offset: -3px;
+	outline-offset: -6px;
 }
 
 .hs-cat-body .hs-cat-bg-hub__art {

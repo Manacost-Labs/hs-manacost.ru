@@ -371,6 +371,11 @@ html[data-hs-theme="dark"] .hs-cat-body .hs-cat-bg-hub .hs-cat-bg-hub__lead b {
 	color: var(--hs-cat-bg-hub-teal);
 }
 
+/* The season line is a <p>: keep it muted over the generic dark paragraph colour. */
+html[data-hs-theme="dark"] .hs-cat-body .hs-cat-bg-hub p.hs-cat-bg-hub__context {
+	color: var(--hs-cat-bg-hub-muted);
+}
+
 html[data-hs-theme="dark"] .hs-cat .hs-cat-tab {
 	color: var(--hs-dark-ink-2);
 }

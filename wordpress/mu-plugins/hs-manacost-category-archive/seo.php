@@ -171,7 +171,7 @@ final class HS_Category_Archive_Seo {
 			return $tile;
 		}
 		$game   = self::bg_pick_game( $games, $leader );
-		$hero   = HS_BG_Games_Render::hero_name( $game );
+		$hero   = class_exists( 'HS_BG_Games_Catalog' ) ? HS_BG_Games_Catalog::name( (string) ( $game['hero'] ?? '' ) ) : '';
 		$tribe  = HS_BG_Games_Render::TRIBES[ (string) ( $game['tribe'] ?? '' ) ][0] ?? '';
 		$rating = (int) ( $game['rating'] ?? 0 );
 		if ( '' === $hero ) {
@@ -206,12 +206,12 @@ final class HS_Category_Archive_Seo {
 		);
 	}
 
-	/** Cover art of the first strategy in the editorial catalog, or empty string. */
+	/** Cover art of the first strategy in the bundled editorial catalog (no live overlays needed for one image), or empty string. */
 	private static function bg_strategy_art(): string {
 		if ( ! class_exists( 'HS_BG_Strategies' ) || ! defined( 'WPMU_PLUGIN_DIR' ) ) {
 			return '';
 		}
-		$data = HS_BG_Strategies::catalog();
+		$data = HS_BG_Strategies::bundled();
 		foreach ( (array) ( $data['rows'] ?? array() ) as $row ) {
 			$art = is_array( $row ) && is_string( $row['cover'] ?? null ) ? $row['cover'] : '';
 			if ( 1 === preg_match( '#^assets/[a-z0-9]+\.webp$#D', $art ) ) {
