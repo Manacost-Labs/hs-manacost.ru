@@ -112,6 +112,7 @@ foreach (array('likes', 'dislikes') as $card_sort) {
 // Card rendering.
 foreach (array(
     array('voin', 'Воин', 'deck_class'),
+    array('mag', 'Маг', 'deck_class'),
     array('standart', 'Стандарт', 'deck_mode'),
     array('volnyj', 'Вольный', 'deck_mode'),
     array('tavern', 'Потасовка', 'deck_mode'),
@@ -188,6 +189,28 @@ hs_integration_assert(
     strpos($card_html, 'deck-archetype-link') === false && strpos($card_html, 'formats/tavern.webp') !== false,
     'brawl deck must show the brawl icon and no HearthPulse link'
 );
+
+// Copy attribution must not overwrite filter terms. One wild Mage (hero DBF 637).
+$copy_fixture = $card_deck_ids[1];
+update_post_meta($copy_fixture, '_deck_code', base64_encode("\x00\x01\x01\x01\xfd\x04\x01\x01\x00\x00"));
+wp_set_object_terms($copy_fixture, array(), 'deck_class');
+$copy_html = $card_render->invoke($card_manager, $copy_fixture);
+hs_integration_assert(str_contains($copy_html, 'data-class=""') && str_contains($copy_html, 'data-copy-class="mag"'), 'missing class must resolve from the hero without changing filters');
+$group_html = $card_manager->deck_group_shortcode(array('ids' => (string) $copy_fixture));
+hs_integration_assert(str_contains($group_html, 'data-copy-class="mag"') && str_contains($group_html, 'data-mode="volnyj"'), 'group copy must include class and mode');
+wp_set_object_terms($copy_fixture, 'voin', 'deck_class');
+$group_html = $card_manager->deck_group_shortcode(array('ids' => (string) $copy_fixture));
+hs_integration_assert(str_contains($group_html, 'data-copy-class="voin"') && str_contains($card_render->invoke($card_manager, $copy_fixture), 'data-copy-class="voin"'), 'group and single cards must respect the same assigned class');
+wp_set_object_terms($copy_fixture, array('voin', 'standart'), 'deck_class');
+$copy_html = $card_render->invoke($card_manager, $copy_fixture);
+hs_integration_assert(str_contains($copy_html, 'data-copy-class="mag"') && preg_match('/data-class="(?:voin,standart|standart,voin)"/', $copy_html), 'mixed legacy labels must not blank the copy class');
+update_post_meta($copy_fixture, '_deck_code', 'invalid');
+hs_integration_assert(str_contains($card_render->invoke($card_manager, $copy_fixture), 'data-copy-class="unknown"'), 'do not guess a class from ambiguous labels');
+wp_set_object_terms($copy_fixture, 'voin', 'deck_class');
+hs_integration_assert(str_contains($card_render->invoke($card_manager, $copy_fixture), 'data-copy-class="voin"'), 'a valid single class must not require a decodable code');
+$group_html = $card_manager->deck_group_shortcode(array('ids' => (string) $copy_fixture));
+hs_integration_assert(str_contains($group_html, 'data-copy-class="voin"') && str_contains($group_html, 'data-mode="volnyj"'), 'group cards must keep assigned class and mode without a valid code');
+delete_post_meta($copy_fixture, '_deck_code');
 
 // Own deck page: the theme already prints the title, date and image, so the panel must not repeat them.
 update_post_meta($card_deck_ids[0], '_deck_code', 'AAECAZ8FBLSBB+XBB53dBwAA');

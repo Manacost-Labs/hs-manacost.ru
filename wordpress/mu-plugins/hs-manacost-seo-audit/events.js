@@ -49,7 +49,7 @@
         if (!link || event.defaultPrevented) return;
         const note = link.closest('.hs-season-note');
         const locker = link.closest('.svl-wrapper');
-        if (note && ['games', 'heroes'].includes(link.dataset.tool)) {
+        if (note && ['games', 'heroes', 'strategies'].includes(link.dataset.tool)) {
             send('archive_tool_click', 'bg', 'intro', {
                 source_post_id: id(note.dataset.postId), target: link.dataset.tool, viewed: viewed.has(note) ? 'yes' : 'no',
             });
@@ -67,7 +67,9 @@
         if (!card || !id(card.dataset.deckId) || typeof event.detail?.success !== 'boolean') return;
         send(event.detail.success ? 'deck_copy_success' : 'deck_copy_error', 'decks',
             card.closest('#decks-grid') ? 'feed' : 'article', {
-                deck_id: id(card.dataset.deckId), class: slug(card.dataset.class), mode: slug(card.dataset.mode),
+                deck_id: id(card.dataset.deckId),
+                class: slug(card.dataset.copyClass ?? card.dataset.class) || 'unknown',
+                mode: slug(card.dataset.mode) || 'unknown',
             });
     });
 

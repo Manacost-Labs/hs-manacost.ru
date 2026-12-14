@@ -10,7 +10,8 @@ const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 const card = '<div class="deck-card" data-deck-id="42" data-mode="standart" data-class="mag"><button class="copy-code-btn" data-code="PRIVATE">Копировать</button></div>';
 const html = `<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<aside class="hs-season-note" data-post-id="123"><a data-tool="heroes" href="#heroes">Рейтинг</a></aside>
+<aside class="hs-season-note" data-post-id="123"><a data-tool="heroes" href="#heroes">Рейтинг</a>
+<a data-tool="strategies" href="#builds">Стратегии</a><a data-tool="PRIVATE" href="#other">Прочее</a></aside>
 <div class="svl-wrapper" data-post-id="123" data-index="2"><a class="svl-subscribe-cta" href="#PRIVATE">Подписка</a></div>
 <section class="hs-decks-picks"><a data-pick-id="42" data-patch="37.2" href="#deck">Маг</a></section>
 ${card}
@@ -62,6 +63,39 @@ try {
     assert.equal(events[4].props.class, 'mag');
     assert.equal(events[5].props.sample, '3-9');
     assert.ok(!JSON.stringify(events).includes('PRIVATE'));
+    await page.getByText('Стратегии').press('Enter');
+    await page.getByText('Прочее').click();
+    const strategyClicks = await page.evaluate(() => window.events.slice(7));
+    assert.deepEqual(strategyClicks.map(e => [e.name, e.props.target, e.props.source_post_id, e.props.viewed]),
+        [['archive_tool_click', 'strategies', '123', 'yes']]);
+    // Newly rendered cards may have several legacy tags or no class in the filter.
+    await page.evaluate(() => {
+        navigator.clipboard.writeText = async () => {};
+        document.querySelector('#decks-grid').innerHTML = `
+            <div class="deck-card" data-deck-id="51" data-class="voin,standart" data-copy-class="voin" data-mode="standart">
+                <button class="copy-code-btn" data-code="PRIVATE">Из ленты</button></div>
+            <div class="deck-card" data-deck-id="52" data-class="" data-copy-class="mag" data-mode="volnyj">
+                <button class="copy-code-btn" data-code="PRIVATE">Без метки</button></div>`;
+    });
+    await page.getByText('Из ленты').tap();
+    await page.getByText('Без метки').click();
+    await page.waitForFunction(() => window.events.length >= 10);
+    await page.evaluate(() => {
+        navigator.clipboard.writeText = () => Promise.reject(new Error('blocked'));
+        document.querySelector('#decks-grid').innerHTML = `
+            <div class="hs-deck-group-card" data-deck-id="53" data-copy-class="druid" data-mode="standart">
+                <button class="copy-code-btn" data-code="PRIVATE">В группе</button></div>`;
+    });
+    await page.getByText('В группе').press('Enter');
+    await page.waitForFunction(() => window.events.length >= 11);
+    const copies = await page.evaluate(() => window.events.slice(8));
+    assert.deepEqual(copies.map(e => [e.name, e.props.deck_id, e.props.class, e.props.mode]), [
+        ['deck_copy_success', '51', 'voin', 'standart'],
+        ['deck_copy_success', '52', 'mag', 'volnyj'],
+        ['deck_copy_error', '53', 'druid', 'standart'],
+    ]);
+    assert.ok(!JSON.stringify(copies).includes('PRIVATE'));
+    await page.locator('#decks-grid').evaluate(grid => grid.replaceChildren());
     await page.evaluate(() => {
         delete window.plausible;
         navigator.clipboard.writeText = async () => {};
