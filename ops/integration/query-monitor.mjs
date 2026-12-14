@@ -1,10 +1,10 @@
-import { chromium } from '@playwright/test';
+import { launchFixtureBrowser } from '../../tests/support/fixture-browser.cjs';
 import { writeFile } from 'node:fs/promises';
 
 const port = Number(process.env.WP_TEST_PORT);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Expected disposable integration port');
 const origin = `http://127.0.0.1:${port}`;
-const browser = await chromium.launch();
+const browser = await launchFixtureBrowser();
 try {
   const page = await browser.newPage();
   await page.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());

@@ -1,6 +1,6 @@
 // Classic Editor arrangement in a real browser: media row with two menus, tidy TinyMCE rows, moved entry points,
 // and the floating toolbar over selected text.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { afterEditorResize } from '../support/editor-menus.mjs';
@@ -11,7 +11,7 @@ const base = `http://127.0.0.1:${env.WP_TEST_PORT}`;
 const shots = '.artifacts/editor-toolbar/screenshots';
 mkdirSync(shots, { recursive: true });
 const report = { checks: [], errors: [], widths: {} };
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 
 async function openEditor(width, height = 1000, post = fixture.post) {
   const context = await browser.newContext({ viewport: { width, height }, locale: 'ru-RU', reducedMotion: 'reduce' });

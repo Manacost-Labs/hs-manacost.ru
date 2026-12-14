@@ -1,6 +1,6 @@
 // Roles in a real browser: the «Автор» workspace (menu, closed screens, public inventory, no deletion,
 // hidden deck pool on every save path) and «Пользователи → Роли» (create, clone, rename, edit, delete, lockout).
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -38,7 +38,7 @@ const listIds = page => page.locator('#the-list > tr[id^="post-"]').evaluateAll(
 const sorted = list => [...list].sort((a, b) => a - b);
 const noPageScroll = page => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 try {
 
 // ---------- «Автор»: dashboard, menu, closed screens ----------

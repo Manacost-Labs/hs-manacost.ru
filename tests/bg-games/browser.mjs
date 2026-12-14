@@ -1,5 +1,5 @@
 // Battlegrounds games in a real browser: feed and game page routes, SEO tags, layers, widths, keyboard and pagination.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -17,7 +17,7 @@ const perRow = locator => locator.evaluate(board => {
 });
 
 check(fixture.games === 12, 'Fixture has twelve games');
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true, cardArt: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 const page = await context.newPage();
 page.on('pageerror', e => report.errors.push(e.message));

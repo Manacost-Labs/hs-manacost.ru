@@ -1,6 +1,6 @@
 // VIP admin screens in a real browser: «VIP» menu, every screen, the code dialog, links, the bot secret
 // (masked, kept when empty, checked against the live REST auth), settings round-trip, phone layout.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -21,7 +21,7 @@ const SCREENS = {
 const EMOJI = /\p{Extended_Pictographic}/u;
 const admin = slug => `${base}/wp-admin/admin.php?page=${slug}`;
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 
 async function session(width, height = 1000) {
   const context = await browser.newContext({ viewport: { width, height }, locale: 'ru-RU', reducedMotion: 'reduce' });

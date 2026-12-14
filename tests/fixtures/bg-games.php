@@ -58,7 +58,7 @@ function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, '
 function esc_url($url) { return str_starts_with((string) $url, 'https://') ? htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8') : ''; }
 function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
 function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
-function plugin_dir_url($file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-games/'; }
+function plugin_dir_url($file) { return 'https://fixture.invalid/wp-content/mu-plugins/hs-bg-games/'; }
 function add_query_arg($args, $url) { return $url . '?' . http_build_query($args, '', '&', PHP_QUERY_RFC3986); }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_strip_all_tags($text) { return trim(strip_tags((string) $text)); }
@@ -420,7 +420,7 @@ $graph->add(['@id' => 'https://hs-manacost.ru/#primaryimage', '@type' => 'ImageO
 $graph->add(['@id' => 'https://hs-manacost.ru/#website', '@type' => 'WebSite', 'url' => 'https://hs-manacost.ru/']);
 HS_BG_Games_Seo::graph($graph, null);
 check($graph->nodes['https://hs-manacost.ru/#webpage']['url'] === 'https://hs-manacost.ru/battleground/games/' && $graph->nodes['https://hs-manacost.ru/#website']['url'] === 'https://hs-manacost.ru/' && count($graph->nodes) === 4, 'Schema page node points at the feed, the site node stays');
-check($graph->nodes['https://hs-manacost.ru/#primaryimage']['url'] === 'https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-games/assets/masthead-1640.webp' && $graph->nodes['https://hs-manacost.ru/#primaryimage']['width'] === 1640, 'Primary schema image uses the Battlegrounds masthead instead of the site logo');
+check($graph->nodes['https://hs-manacost.ru/#primaryimage']['url'] === 'https://fixture.invalid/wp-content/mu-plugins/hs-bg-games/assets/masthead-1640.webp' && $graph->nodes['https://hs-manacost.ru/#primaryimage']['width'] === 1640, 'Primary schema image uses the Battlegrounds masthead instead of the site logo');
 check(($graph->nodes['https://hs-manacost.ru/battleground/games/#breadcrumb']['@type'] ?? '') === 'BreadcrumbList' && $graph->nodes['https://hs-manacost.ru/#webpage']['breadcrumb'] === ['@id' => 'https://hs-manacost.ru/battleground/games/#breadcrumb'], 'The page node points at its breadcrumbs');
 
 $options[HS_BG_Games_Sync::OPTION] = ['games' => [$game], 'failed' => [], 'updated' => 1];
@@ -493,11 +493,11 @@ $mobile_preload = (string) ob_get_clean();
 check(str_contains($mobile_preload, 'media="(max-width: 767px)"') && str_contains($mobile_preload, '/masthead-820.webp"'), 'A cold mobile visit requests the small cover from the head');
 check(str_contains($mobile_preload, 'media="(min-width: 768px)"') && str_contains($mobile_preload, 'masthead-1640.webp 1640w" imagesizes="900px"'), 'Desktop preload uses the same candidates as its picture');
 $other_hints = '<link rel="preload" data-rocket-preload as="image" href="other.jpg"><link data-rocket-preload as="style" href="game.css">';
-$old_hint = '<link rel="preload" data-rocket-preload as="image" href="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-games/assets/masthead-820.webp" imagesrcset="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-games/assets/masthead-1640.webp 1640w">';
+$old_hint = '<link rel="preload" data-rocket-preload as="image" href="https://fixture.invalid/wp-content/mu-plugins/hs-bg-games/assets/masthead-820.webp" imagesrcset="https://fixture.invalid/wp-content/mu-plugins/hs-bg-games/assets/masthead-1640.webp 1640w">';
 $wide_hint = '<link as="image" imagesrcset="/wp-content/mu-plugins/hs-bg-games/assets/masthead-1640.webp 1640w" data-rocket-preload rel="preload">';
 check(HS_BG_Games_Page::drop_band_hints($other_hints . $old_hint . $wide_hint . $mobile_preload) === $other_hints . $mobile_preload, 'Only stale or duplicate WP Rocket masthead hints are removed');
 $feed_page = HS_BG_Games_Render::page([$game], 1, 1, 1796480000, $pool, ['hero' => '', 'type' => '', 'rating' => 0], 3);
-check(str_contains($feed_page, '<picture><source media="(max-width: 767px)" srcset="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-games/assets/masthead-820.webp">'), 'Phones use only the lighter cover, including high density devices');
+check(str_contains($feed_page, '<picture><source media="(max-width: 767px)" srcset="https://fixture.invalid/wp-content/mu-plugins/hs-bg-games/assets/masthead-820.webp">'), 'Phones use only the lighter cover, including high density devices');
 check(str_contains($feed_page, 'masthead-1640.webp 1640w') && str_contains($feed_page, 'fetchpriority="high"'), 'Desktop keeps the large cover and both sizes remain high priority');
 check(str_contains($feed_page, '<div class="td-container-wrap hs-bgg-headwrap"><header class="hs-bgg-head">') && str_contains($feed_page, 'assets/masthead-820.webp') && str_contains($feed_page, '<b>3</b> партии в ленте</li>'), 'Heading band with art and archive size, outside the content column');
 check(str_contains($feed_page, '<nav class="hs-bgg-head__crumbs" aria-label="Вы здесь"><a href="https://hs-manacost.ru/">Главная</a><span class="hs-bgg-head__sep" aria-hidden="true">›</span><a href="https://hs-manacost.ru/category/polya-srazhenij/">Поля сражений</a><span class="hs-bgg-head__sep" aria-hidden="true">›</span><span aria-current="page">Финальные столы</span></nav>'), 'Breadcrumbs like the category pages');
@@ -601,7 +601,7 @@ unset($wp_query->vars['hs_bg_game']);
 
 $_GET = [];
 HS_BG_Games_Page::forget();
-check(HS_BG_Games_Seo::title('') === 'Сборки и финальные столы Полей сражений, патч 37.2 | Манакост' && HS_BG_Games_Seo::social([])['og:image'] === 'https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-games/assets/masthead-1640.webp', 'Feed title with the patch and a real social picture');
+check(HS_BG_Games_Seo::title('') === 'Сборки и финальные столы Полей сражений, патч 37.2 | Манакост' && HS_BG_Games_Seo::social([])['og:image'] === 'https://fixture.invalid/wp-content/mu-plugins/hs-bg-games/assets/masthead-1640.webp', 'Feed title with the patch and a real social picture');
 $feed_graph = new Fixture_Graph();
 $feed_graph->add(['@id' => 'https://hs-manacost.ru/#webpage', '@type' => 'CollectionPage', 'url' => 'https://hs-manacost.ru/']);
 HS_BG_Games_Seo::graph($feed_graph, null);

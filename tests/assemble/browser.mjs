@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 
 const port = readFileSync('.artifacts/integration/runtime.env', 'utf8').match(/^WP_TEST_PORT=(\d+)$/m)[1];
 const origin = 'http://127.0.0.1:' + port;
 const url = origin + '/standard/assemble/';
-const browser = await chromium.launch();
+const browser = await launchFixtureBrowser();
 const errors = [];
 const localOnly = route => route.request().url().startsWith(origin + '/') ? route.continue() : route.abort();
 try {

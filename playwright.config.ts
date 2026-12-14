@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { fixtureProxy } from './tests/support/fixture-browser.cjs';
 
 const port = process.env.WP_TEST_PORT ?? '8888';
 
@@ -20,6 +21,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['html', { open: 'never' }], ['list']] : 'list',
   use: {
+    launchOptions: { proxy: fixtureProxy },
     baseURL: `http://127.0.0.1:${port}`,
     locale: 'ru-RU',
     timezoneId: 'Europe/Moscow',

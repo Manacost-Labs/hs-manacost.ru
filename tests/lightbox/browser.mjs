@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const plugin = `${root}wordpress/mu-plugins/hs-manacost-lightbox/`;
@@ -140,7 +140,7 @@ const cdnOrigin = `http://localhost:${cdn.address().port}`;
 let browser;
 
 try {
-  browser = await chromium.launch({
+  browser = await launchFixtureBrowser({
     headless: true,
     ...(process.env.READER_TEST_CHROMIUM ? { executablePath: process.env.READER_TEST_CHROMIUM } : {}),
   });

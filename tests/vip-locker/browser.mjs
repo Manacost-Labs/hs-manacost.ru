@@ -1,7 +1,7 @@
 // VIP lock ([vip_locker]) in a real browser: the 4.1 lock for every `theme` value, nothing locked in any
 // anonymous response, the whole unlock flow, keyboard and dark scheme, and the editor preview that shows
 // the entire lock without scrolling at desktop and phone dialog sizes.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -14,7 +14,7 @@ const posts = fixture.posts;
 const secrets = Object.values(posts).flatMap(post => [post.secret, post.second?.secret].filter(Boolean));
 const report = { checks: [], errors: [] };
 const check = (condition, message) => { assert.ok(condition, message); report.checks.push(message); };
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 
 async function text(path) {
   const response = await fetch(`${base}${path}`, { redirect: 'follow' });

@@ -24,7 +24,7 @@ function wp_cache_set(...$args) { return true; }
 function wp_json_encode($v, $flags = 0) { return json_encode($v, $flags); }
 function wp_parse_url($url) { return parse_url($url); }
 function plugin_dir_path($file) { return dirname($file) . '/'; }
-function plugin_dir_url($file) { return 'https://test.hs-manacost.ru/plugins/' . basename(dirname($file)) . '/'; }
+function plugin_dir_url($file) { return 'https://fixture.invalid/plugins/' . basename(dirname($file)) . '/'; }
 function esc_url($v) { return htmlspecialchars((string) $v, ENT_QUOTES); }
 function esc_attr($v) { return htmlspecialchars((string) $v, ENT_QUOTES); }
 function esc_html($v) { return htmlspecialchars((string) $v, ENT_QUOTES); }
@@ -40,13 +40,13 @@ require $root . '/wordpress/plugins/hs-tooltip/hs-smart-tooltip.php';
 // hs-bg-timewarp's filter with a known price, without its snapshot.
 add_filter('hs_smart_tooltip_bg_marker', function ($marker, $id, $entry, $kind) {
     if (($kind !== '' && $kind !== 'timewarp') || $id !== 'BG37_Giant_524') { return $marker; }
-    return ['src' => 'https://test.hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/assets/chronum-2.webp', 'alt' => "2\u{00A0}хронума", 'kind' => 'chronum'];
+    return ['src' => 'https://fixture.invalid/wp-content/mu-plugins/hs-bg-timewarp/assets/chronum-2.webp', 'alt' => "2\u{00A0}хронума", 'kind' => 'chronum'];
 }, 10, 4);
 
 $render = function (string $id, string $label, array $extra = []) {
     return hs_smart_tooltip_bgs_shortcode(array_merge(['id' => $id], $extra), $label);
 };
-$bg = 'https://test.hs-manacost.ru/plugins/hs-tooltip/bg_icon/';
+$bg = 'https://fixture.invalid/plugins/hs-tooltip/bg_icon/';
 $minion = $render('BG19_010', 'Сточной крысой');
 check(str_contains($minion, 'class="hs-bg-tier"') && !str_contains($minion, 'hs-bg-mark'), "A minion keeps its tavern tier: $minion");
 $hero = hs_smart_tooltip_get_bgs_dictionary()['by_id'];
@@ -72,7 +72,7 @@ check(str_contains($out, 'hs-bg-mark--dark-gift" src="' . $bg . 'mark-dark-gift.
 $out = $render('BG19_010', 'Компаньон', ['kind' => 'companion']);
 check(str_contains($out, 'hs-bg-mark--companion" src="' . $bg . 'mark-companion.webp"'), "Hourglass for kind=companion: $out");
 $out = $render('BG37_Giant_524', 'Хрономальная гниль');
-check(str_contains($out, '<img class="hs-bg-mark hs-bg-mark--chronum" src="https://test.hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/assets/chronum-2.webp" alt="2' . "\u{00A0}" . 'хронума"'), "Chronum price before a timewarp card: $out");
+check(str_contains($out, '<img class="hs-bg-mark hs-bg-mark--chronum" src="https://fixture.invalid/wp-content/mu-plugins/hs-bg-timewarp/assets/chronum-2.webp" alt="2' . "\u{00A0}" . 'хронума"'), "Chronum price before a timewarp card: $out");
 $out = $render($hero_id, 'Без значка', ['kind' => 'none']);
 check(!str_contains($out, 'hs-bg-mark'), "kind=none drops the marker: $out");
 $out = $render('BG19_010', 'Крыса', ['kind' => '"><script>']);

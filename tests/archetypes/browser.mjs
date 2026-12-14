@@ -1,6 +1,6 @@
 // Archetype statistics in a real browser: routes, SEO head, format and slice switches, class filter, sorting,
 // detail navigation, deck code copy, keyboard, widths from 320 to 1440 px, dark theme, 404s and legacy redirects.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -31,7 +31,7 @@ const values = (page, column) => rows(page).evaluateAll((list, index) => list.ma
 check(fixture.standard >= 10 && fixture.wild >= 5 && fixture.top.slug === 'c-thun-druid', 'The import filled both formats');
 check(fixture.runs.at(-1).backlog === false && (fixture.runs[0].updated === 0 || fixture.runs.length > 1), 'Follow-up runs finish the details and card names');
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
 const page = await context.newPage();

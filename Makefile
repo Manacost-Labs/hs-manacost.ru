@@ -101,6 +101,7 @@ reader-css-check:
 		{ echo "Reader Tailwind CSS is stale; run npm run build:reader-css" >&2; exit 1; }
 
 reader-browser-test: lightbox-browser-test
+	@node tests/support/fixture-network.mjs
 	@node tests/cover-intent/browser.mjs
 	@node tests/prerender-guards/browser.mjs
 	@node tests/reader-ui/mcp-oauth-browser.mjs

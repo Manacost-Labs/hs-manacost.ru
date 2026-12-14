@@ -2,7 +2,7 @@
 // by button, keyboard and pointer rest, the phone panel walks its levels, the current section is marked and no width
 // from 320 to 1920 scrolls sideways. The integration theme is Newspaper's small fallback, so this checks behaviour;
 // the production look is checked on staging.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -14,7 +14,7 @@ mkdirSync(shots, { recursive: true });
 const report = { errors: [], checks: [] };
 const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 // The disposable WordPress has no production uploads. Keep the same logo in the layout checks.
 const logoURL = `${base}/wp-content/uploads/2026/01/unnamed.png`;
 const serveLogo = route => route.fulfill({ path: 'public/pwa-icons/icon-192.png', contentType: 'image/png' });

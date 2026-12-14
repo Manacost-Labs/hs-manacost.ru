@@ -1,6 +1,6 @@
 // Battlegrounds heroes tier list in a real browser: route, SEO tags, build and armor filters, search, table,
 // details, the hero window, keyboard, white-margin crops, slices, widths, phone, dark theme and reduced motion.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import assert from 'node:assert/strict';
@@ -110,7 +110,7 @@ async function whiteEdges(locator, depth = 0) {
 }
 
 check(fixture.heroes > 100 && fixture.builds.ABERRATION > 10 && fixture.armored > 0, 'Fixture has a whole hero pool with builds and armor');
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true, cardArt: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await context.addInitScript(recordShifts);
 const page = await context.newPage();

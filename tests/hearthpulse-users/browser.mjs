@@ -2,7 +2,7 @@
 // keyboard, phone widths, no secrets in the page, granting and revoking full access (bulk and from the
 // card), and the editor refusal. Fixture: tests/hearthpulse-users/fixture-db.php; the database state
 // after this run is checked by tests/hearthpulse-users/verify-db.php.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -43,7 +43,7 @@ const noSecrets = async (page, where) => {
   check(!/SECRET|password_hash|token_hash|_json/.test(html), `${where}: no hashes, tokens or raw JSON in the page`);
 };
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 try {
   // ---------- Administrator: list ----------
   const adminContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
