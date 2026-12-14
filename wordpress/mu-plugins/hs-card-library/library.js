@@ -283,8 +283,8 @@
 
 	// Lists of the new part beyond the first screen, { list, items } waiting to be appended; null while a
 	// swap needs the whole list at once (Back and Forward restore a scroll position).
-	var FIRST = 12;
-	var BATCH = 12;
+	var FIRST = 8;
+	var BATCH = 8;
 	var filling = null;
 
 	function later(node) {
@@ -344,9 +344,11 @@
 				queue.shift();
 			}
 		}
-		window.setTimeout(function () {
+		// The next batch waits for this one to be rendered, so a frame never lays out more than one batch
+		// (a hidden tab renders no frames and goes on at once).
+		afterFrame(function () {
 			appendRest(queue, done);
-		}, 0);
+		});
 	}
 
 	// New parts start faded before they are inserted, which costs no extra style pass.
@@ -380,37 +382,26 @@
 	}
 
 	// The list keeps its height through a swap, so nothing below it (the related links, the footer) jumps
-	// while the new list fills in; the hold ends with the next input, or at once when the bottom of the list
-	// is below the screen. The held box is the results list, or the whole library on pages without one.
-	// The height comes from a resize observer, so holding it forces no layout in the swap.
-	var shownHeight = 0;
-	var watched = null;
-	var sizes = window.ResizeObserver ? new ResizeObserver(function (entries) {
-		shownHeight = entries[entries.length - 1].borderBoxSize && entries[entries.length - 1].borderBoxSize[0] ? entries[entries.length - 1].borderBoxSize[0].blockSize : entries[entries.length - 1].contentRect.height;
-	}) : null;
-
+	// while the new list fills in; the hold ends with the next input, or once the list is complete and its
+	// bottom is below the screen. The held box is the results list, or the whole library on pages without
+	// one. Its height is read when the answer arrives, in a task of its own where layout is up to date; no
+	// observer runs while the new list renders.
 	function box() {
 		return document.getElementById('hscl-results') || main();
 	}
 
-	function watch() {
+	function measure() {
 		var region = box();
-		if (sizes && region && region !== watched) {
-			if (watched) {
-				sizes.unobserve(watched);
-			}
-			watched = region;
-			sizes.observe(region);
-		}
+		return region ? { id: region.id, height: region.getBoundingClientRect().height } : null;
 	}
 
 	// Only a box of the same kind takes over the height: a list after a list, not a list after a card page.
-	function hold() {
+	function hold(shownBox) {
 		var region = box();
-		if (!region || !shownHeight || !watched || watched.id !== region.id) {
+		if (!region || !shownBox || !shownBox.height || shownBox.id !== region.id) {
 			return;
 		}
-		heldHeight = Math.max(heldHeight || 0, shownHeight);
+		heldHeight = Math.max(heldHeight || 0, shownBox.height);
 		region.style.minHeight = heldHeight + 'px';
 	}
 
@@ -422,11 +413,25 @@
 		}
 	}
 
-	function settle() {
-		var region = box();
-		if (region && region.getBoundingClientRect().bottom > window.innerHeight + 200) {
-			letGo();
+	// The task after the next rendered frame, when layout is up to date.
+	function afterFrame(callback) {
+		if (document.hidden) {
+			window.setTimeout(callback, 0);
+			return;
 		}
+		requestAnimationFrame(function () {
+			window.setTimeout(callback, 0);
+		});
+	}
+
+	// Read after a frame has rendered the complete list, so the measurement forces no layout.
+	function settle() {
+		afterFrame(function () {
+			var region = box();
+			if (null !== heldHeight && region && region.getBoundingClientRect().bottom > window.innerHeight + 200) {
+				letGo();
+			}
+		});
 	}
 
 	function busy(on) {
@@ -559,7 +564,7 @@
 		var text = message(next);
 		var active = document.activeElement;
 		var keep = field(active) && root.contains(active) ? active : null;
-		// A page link that had the focus is replaced by the new page links, which arrive after the last items.
+		// When the focus was in the page links, they are replaced by new ones, which arrive after the last items.
 		var fromPages = !keep && active && root.contains(active) && !!active.closest('.hscl-pages');
 		var focusPath = !keep && !fromPages && active && root.contains(active) ? pathOf(active) : null;
 		var anchor = how.anchor && document.contains(how.anchor) ? how.anchor : null;
@@ -575,8 +580,7 @@
 		filling = queue;
 		patch(root, next, keep, changed);
 		filling = null;
-		hold();
-		watch();
+		hold(parsed.shown);
 		shown = strip(part.url);
 		document.title = parsed.title || document.title;
 		fade(changed);
@@ -641,7 +645,9 @@
 					address('replaceState', { hscl: 1, y: y }, part.url);
 				}
 			};
-			if (token === mine) {
+			// Written now unless a newer request is still pending; one that was already cancelled leaves
+			// nothing to wait for.
+			if (token === mine || !current) {
 				writeAddress();
 			}
 			window.setTimeout(function () {
@@ -651,7 +657,9 @@
 					}
 					settle();
 					done();
-					document.dispatchEvent(new CustomEvent('hscl:navigated', { detail: { url: part.url } }));
+					if (token === mine) {
+						document.dispatchEvent(new CustomEvent('hscl:navigated', { detail: { url: part.url } }));
+					}
 				});
 			}, 0);
 		});
@@ -680,8 +688,13 @@
 		return true;
 	}
 
-	// After keyboard paging the focus goes to the current page in the new page links (or the list).
+	// When the focus was in the page links, it goes to the current page in the new ones (or the list), unless
+	// it has moved somewhere else meanwhile.
 	function pagesFocus() {
+		var active = document.activeElement;
+		if (active && active !== document.body) {
+			return;
+		}
 		var target = root.querySelector('.hscl-pages [aria-current="page"]') || document.getElementById('hscl-results');
 		if (!target) {
 			return;
@@ -756,6 +769,7 @@
 			busy(false);
 			// Parsing, swapping and painting run in separate tasks, so none blocks input for long.
 			var parsed = parse(part);
+			parsed.shown = measure();
 			window.setTimeout(function () {
 				if (token === mine) {
 					apply(parsed, part, url, how, function () {
@@ -934,7 +948,9 @@
 		scrolledTo = window.scrollY;
 		window.clearTimeout(saveScroll);
 		saveScroll = window.setTimeout(function () {
-			if (history.state && history.state.hscl) {
+			// Only into the entry of the list on screen; while its own entry is still held back, the address
+			// shows an earlier list whose position stays.
+			if (history.state && history.state.hscl && strip(location.href) === shown) {
 				address('replaceState', { hscl: 1, y: window.scrollY }, location.href);
 			}
 		}, 150);
@@ -964,7 +980,6 @@
 	});
 
 	window.addEventListener('resize', bars, { passive: true });
-	watch();
 	if (document.fonts && document.fonts.ready) {
 		document.fonts.ready.then(bars);
 	}

@@ -86,13 +86,16 @@ control's name). A part that appears or disappears
   of it off. The results list keeps its height until the next input, so the related links and footer below
   it do not jump (CLS 0 in the
   tests, also with a 1.2 s answer). Parsing, the swap, the address update and painting run in
-  separate tasks. A long list swaps in its first 12 cards or rows; the rest follow 12 per task. The page
+  separate tasks. A long list swaps in its first 8 cards or rows; the rest follow 8 per rendered frame (at once in a
+  hidden tab). The results height is read once when the answer arrives; no observer runs during the
+  swap. The page
   links come after the last list of the part is complete; the status line is read from the new page
-  before it is inserted, so it still names the page. After paging with the keyboard, the focus goes to
-  the current page in the new page links. Back/Forward swaps the whole list so the scroll position can be
+  before it is inserted, so it still names the page. When the focus was in the page links, it goes to the
+  current page in the new ones, unless it has moved elsewhere meanwhile. Back/Forward swaps the whole list so the scroll position can be
   restored. Cards below the fold use `content-visibility: auto` with a placeholder height of 295 px
   (235 px under 768 px). The address update runs in its own task: `pushState` restyles every link,
-  about 15 ms at 4×. A newer request holds it back: a cancelled request writes it, Back/Forward drops it. History calls sit in `try`, because Safari throws when they are rate-limited.
+  about 15 ms at 4×. A newer request holds it back: a cancelled request writes it, Back/Forward drops it. The scroll
+  position is saved only into the entry of the list on screen. History calls sit in `try`, because Safari throws when they are rate-limited.
   The integration gate observes long animation frames at a 4× CPU slowdown: per swap, at most 50 ms of
   `library.js` script, at most 15 ms of forced style and layout, and no frame blocking more than 10 ms. The gate also checks that the browser reports long animation
   frames, and that a control swap at 20× is attributed to `library.js`.

@@ -271,6 +271,31 @@ await page.goForward();
 await page.waitForTimeout(1400);
 check(/class=hunter$/.test(page.url()) && await page.locator('.hscl-card__name').first().textContent() === hunterFirst && await page.evaluate(() => !document.documentElement.hasAttribute('data-hscl-busy')) && await marked(), 'Back then Forward during a slow answer keeps the list on screen');
 await page.unroute(/\/library\/$/);
+// A newer choice made and taken back before the new list's first frame: the list on screen still gets its
+// address and its history entry.
+await page.goto(`${base}/library/`);
+await page.waitForLoadState('load');
+await page.evaluate(() => { window.hsclMarker = 1; });
+start = await page.evaluate(() => history.length);
+const allFirst = await page.locator('.hscl-card__name').first().textContent();
+await page.route(/\/library\/\?class=priest$/, slowly);
+await page.evaluate(first => {
+	new MutationObserver((records, observer) => {
+		const name = document.querySelector('.hscl-card__name');
+		if (name && name.textContent !== first) {
+			observer.disconnect();
+			const select = document.querySelector('select[name="class"]');
+			select.value = 'priest';
+			select.dispatchEvent(new Event('change', { bubbles: true }));
+			select.value = 'mage';
+			select.dispatchEvent(new Event('change', { bubbles: true }));
+		}
+	}).observe(document.getElementById('hscl-root'), { childList: true, subtree: true });
+}, allFirst);
+await page.locator('select[name="class"]').selectOption('mage');
+await page.waitForTimeout(1500);
+check(/class=mage$/.test(page.url()) && await page.evaluate(() => history.length) === start + 1 && await page.locator('.hscl-card').count() === await fullCount(`${base}/library/?class=mage`) && await page.evaluate(() => !document.documentElement.hasAttribute('data-hscl-busy')) && await marked(), 'A choice taken back before the first frame leaves the address and history of the list on screen: ' + page.url());
+await page.unroute(/\/library\/\?class=priest$/);
 // A paginated swap with a slow answer: the page links appear after the last card, nothing on screen shifts
 // (a tall window keeps the end of the first cards and the page links on screen).
 await page.setViewportSize({ width: 1440, height: 2200 });
@@ -326,7 +351,7 @@ await settled();
 check(await marked() && await page.locator('.hscl-card__name').first().textContent() !== firstPage, 'Next page swaps the cards without a reload');
 check(await page.waitForFunction(() => Math.abs(document.getElementById('hscl-results').getBoundingClientRect().top) <= 2, null, { timeout: 3000 }).then(() => true, () => false), 'The new page starts at the top of the list');
 check(await page.waitForFunction(() => /страница 2$/.test(document.getElementById('hscl-live')?.textContent || ''), null, { timeout: 2000 }).then(() => true, () => false), 'Screen readers hear the page number of an unfiltered list: ' + await page.locator('#hscl-live').textContent());
-// Paging with the keyboard: the focus lands on the current page in the new page links.
+// The focus was in the page links: it lands on the current page in the new ones.
 await page.goto(`${base}/library/`);
 await page.waitForLoadState('load');
 await page.evaluate(() => { window.hsclMarker = 1; });
@@ -334,7 +359,7 @@ await page.locator('a[rel="next"]').last().focus();
 await page.keyboard.press('Enter');
 await page.waitForURL(/page=2/);
 await settled();
-check(await page.evaluate(() => { const el = document.activeElement; return !!el && el.matches('.hscl-pages [aria-current="page"]') && el.textContent.trim() === '2'; }), 'Keyboard paging keeps the focus on the current page: ' + await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)));
+check(await page.evaluate(() => { const el = document.activeElement; return !!el && el.matches('.hscl-pages [aria-current="page"]') && el.textContent.trim() === '2'; }), 'With the focus in the page links, it lands on the current page: ' + await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)));
 fetches.length = 0;
 await page.locator('.hscl-modes a', { hasText: 'Вольный' }).hover();
 await page.waitForTimeout(400);
@@ -418,14 +443,15 @@ await page.waitForTimeout(200);
 const timing = await page.evaluate(() => ({ long: window.hsclLong, frames: window.hsclFrames, swaps: window.hsclSwaps.map(([a, b]) => [Math.round(a), Math.round(b)]) }));
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 // Frames that begin inside a swap (from the request to 50 ms after the last appended items, which covers the
-// rendering of that batch) are the swap's.
-const perSwap = timing.swaps.map(([from, to]) => {
-	const frames = timing.frames.filter(frame => frame.start >= from && frame.start <= to + 50);
+// rendering of that batch, and before the next swap begins) are the swap's; each frame counts once.
+const perSwap = timing.swaps.map(([from, to], index) => {
+	const until = Math.min(to + 50, index + 1 < timing.swaps.length ? timing.swaps[index + 1][0] : Infinity);
+	const frames = timing.frames.filter(frame => frame.start >= from && frame.start < until);
 	const ours = frames.flatMap(frame => frame.scripts.filter(script => script.ours));
 	return { script: ours.reduce((sum, item) => sum + item.duration, 0), forced: ours.reduce((sum, item) => sum + item.forced, 0), blocking: Math.max(0, ...frames.map(frame => frame.blocking)), frames };
 });
 const worst = perSwap.flatMap(swap => swap.frames).sort((x, y) => y.duration - x.duration)[0] || null;
-report.longTasks = { raw: timing.long, swaps: timing.swaps, script: perSwap.map(swap => swap.script), forced: perSwap.map(swap => swap.forced), blocking: perSwap.map(swap => swap.blocking), worstFrame: worst };
+report.longTasks = { raw: timing.long, swaps: timing.swaps, script: perSwap.map(swap => swap.script), forced: perSwap.map(swap => swap.forced), blocking: perSwap.map(swap => swap.blocking), ours: perSwap.map(swap => swap.frames.flatMap(frame => frame.scripts.filter(script => script.ours).map(script => [frame.start, script.invoker, script.duration, script.forced]))), worstFrame: worst };
 console.log('card-library swaps at 4×: script ' + JSON.stringify(report.longTasks.script) + ' ms, forced ' + JSON.stringify(report.longTasks.forced) + ' ms, blocking ' + JSON.stringify(report.longTasks.blocking) + ' ms, raw long tasks ' + JSON.stringify(timing.long) + ', worst frame ' + JSON.stringify(worst));
 check(timing.swaps.length === 3, 'Every swap was timed: ' + timing.swaps.length);
 check(Math.max(...report.longTasks.script) <= 50, 'A swap runs at most 50 ms of library script at 4× CPU slowdown: ' + JSON.stringify(report.longTasks));
