@@ -1,0 +1,895 @@
+/*
+ * /archetypes/ — archetype lists and archetype pages. Every rule is scoped to #hs-archetypes.
+ * Site tokens: navy #072035, flat gold #e2ac40 (radius 4px), section rule gold 56px + #0b3a52 3px,
+ * cards with a 4px gold + navy top bar. The masthead is the shared category masthead.
+ */
+
+#hs-archetypes {
+	--arch-ink: #18303b;
+	--arch-muted: #58636d;
+	--arch-surface: #fff;
+	--arch-subtle: #f4f7f8;
+	--arch-line: #d8e0e4;
+	--arch-navy: #072035;
+	--arch-rule: #0b3a52;
+	--arch-gold: #e2ac40;
+	--arch-link: #0b5f86;
+	--arch-focus: #0b6e99;
+	--arch-up: #0f6b48;
+	--arch-down: #b3261e;
+	--arch-bar: #9fb0b9;
+	max-width: 1080px;
+	margin: 0 auto;
+	padding: 18px 0 44px;
+	color: var(--arch-ink);
+	font-size: 15px;
+	line-height: 1.5;
+}
+
+html[data-hs-theme="dark"] #hs-archetypes {
+	--arch-ink: var(--hs-dark-ink, #e7eaec);
+	--arch-muted: var(--hs-dark-muted, #98a2a9);
+	--arch-surface: var(--hs-dark-surface-2, #23282c);
+	--arch-subtle: var(--hs-dark-surface-3, #2c3236);
+	--arch-line: var(--hs-dark-line, #343b40);
+	--arch-rule: #4d7186;
+	--arch-link: var(--hs-dark-link, #79b8ec);
+	--arch-focus: var(--hs-dark-link, #79b8ec);
+	--arch-up: var(--hs-dark-good, #62cf93);
+	--arch-down: #ff8a80;
+	--arch-bar: #5d6a72;
+}
+
+#hs-archetypes * {
+	box-sizing: border-box;
+}
+
+#hs-archetypes [hidden] {
+	display: none !important;
+}
+
+#hs-archetypes .screen-reader-text {
+	position: absolute !important;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+#hs-archetypes :is(h2, h3, p, ul, ol, dl, dd, figure, table) {
+	margin: 0;
+	color: inherit;
+}
+
+#hs-archetypes :is(ul, ol) {
+	padding: 0;
+	list-style: none;
+}
+
+#hs-archetypes a {
+	color: var(--arch-link);
+}
+
+#hs-archetypes :is(a, button, summary, input, [tabindex]):focus-visible {
+	outline: 2px solid var(--arch-focus);
+	outline-offset: 2px;
+}
+
+#hs-archetypes img {
+	max-width: 100%;
+	height: auto;
+}
+
+#hs-archetypes .is-up {
+	color: var(--arch-up);
+}
+
+#hs-archetypes .is-down {
+	color: var(--arch-down);
+}
+
+/* ---------- Lead, notes, section headings ---------- */
+
+#hs-archetypes .hs-arch-sample {
+	margin: -6px 0 12px;
+	color: var(--arch-muted);
+	font-size: 13px;
+}
+
+#hs-archetypes .hs-arch-note {
+	margin: 0 0 18px;
+	padding: 12px 16px;
+	border-left: 3px solid var(--arch-gold);
+	background: var(--arch-subtle);
+}
+
+#hs-archetypes .hs-arch-section {
+	margin-top: 34px;
+}
+
+#hs-archetypes .hs-arch-h2 {
+	margin: 0 0 14px;
+	padding-bottom: 8px;
+	background: linear-gradient(90deg, var(--arch-gold) 0 56px, var(--arch-rule) 56px) left bottom / 100% 3px no-repeat;
+	font-size: 20px;
+	font-weight: 700;
+	line-height: 1.25;
+}
+
+#hs-archetypes .hs-arch-card {
+	position: relative;
+	padding: 16px 16px 14px;
+	border: 1px solid var(--arch-line);
+	border-radius: 4px;
+	background: var(--arch-surface);
+}
+
+#hs-archetypes .hs-arch-card::before {
+	content: "";
+	position: absolute;
+	top: -1px;
+	right: -1px;
+	left: -1px;
+	height: 4px;
+	border-radius: 4px 4px 0 0;
+	background: linear-gradient(90deg, var(--arch-gold) 0 56px, var(--arch-rule) 56px);
+}
+
+#hs-archetypes .hs-arch-card h3 {
+	font-size: 16px;
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+/* ---------- Filters: underlined text links ---------- */
+
+#hs-archetypes :is(.hs-arch-formats, .hs-arch-switch__group) ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 18px;
+	margin: 0;
+}
+
+#hs-archetypes .hs-arch-formats {
+	margin-bottom: 8px;
+	border-bottom: 1px solid var(--arch-line);
+}
+
+#hs-archetypes .hs-arch-formats :is(a, span) {
+	display: inline-block;
+	padding: 8px 0 9px;
+	border-bottom: 3px solid transparent;
+	color: var(--arch-ink);
+	font-size: 16px;
+	font-weight: 700;
+	text-decoration: none;
+}
+
+#hs-archetypes .hs-arch-formats a:hover {
+	border-bottom-color: var(--arch-line);
+}
+
+#hs-archetypes .hs-arch-formats [aria-current] {
+	border-bottom-color: var(--arch-gold);
+}
+
+#hs-archetypes .hs-arch-switch {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 32px;
+	margin: 6px 0 18px;
+}
+
+#hs-archetypes .hs-arch-switch__group {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 14px;
+	align-items: baseline;
+}
+
+#hs-archetypes .hs-arch-switch__label {
+	color: var(--arch-muted);
+	font-size: 13.5px;
+	font-weight: 700;
+}
+
+#hs-archetypes .hs-arch-switch :is(a, span) {
+	display: inline-block;
+	padding: 6px 0;
+	white-space: nowrap;
+	font-size: 14.5px;
+	text-underline-offset: 4px;
+}
+
+#hs-archetypes .hs-arch-switch [aria-current] {
+	color: var(--arch-ink);
+	font-weight: 700;
+	text-decoration: underline 3px var(--arch-gold);
+	text-underline-offset: 6px;
+}
+
+/* ---------- Class strip ---------- */
+
+#hs-archetypes .hs-arch-classes ul {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
+	gap: 6px;
+	margin: 0 0 20px;
+}
+
+#hs-archetypes .hs-arch-classes a {
+	display: grid;
+	grid-template-columns: 32px 1fr;
+	grid-template-rows: auto auto;
+	column-gap: 8px;
+	align-items: center;
+	min-height: 48px;
+	padding: 6px 8px;
+	border: 1px solid var(--arch-line);
+	border-radius: 4px;
+	background: var(--arch-surface);
+	color: var(--arch-ink);
+	text-decoration: none;
+}
+
+#hs-archetypes .hs-arch-classes a:hover {
+	border-color: var(--arch-bar);
+}
+
+#hs-archetypes .hs-arch-classes a[aria-current] {
+	border-color: var(--arch-gold);
+	box-shadow: inset 0 -3px 0 var(--arch-gold);
+}
+
+#hs-archetypes .hs-arch-classes img {
+	grid-row: 1 / 3;
+	width: 32px;
+	height: 32px;
+}
+
+#hs-archetypes .hs-arch-classes li:first-child a {
+	grid-template-columns: 1fr;
+}
+
+#hs-archetypes .hs-arch-classes__name {
+	min-width: 0;
+	overflow-wrap: break-word;
+	hyphens: none;
+	font-size: 13px;
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+#hs-archetypes .hs-arch-classes__share {
+	color: var(--arch-muted);
+	font-size: 12.5px;
+	font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Tables ---------- */
+
+#hs-archetypes .hs-arch-scroll {
+	position: relative;
+	max-width: 100%;
+	overflow-x: auto;
+	border: 1px solid var(--arch-line);
+	border-radius: 4px;
+	background: var(--arch-surface);
+	-webkit-overflow-scrolling: touch;
+}
+
+#hs-archetypes .hs-arch-table {
+	width: 100%;
+	min-width: 620px;
+	margin: 0;
+	border: 0;
+	border-collapse: collapse;
+	font-size: 14.5px;
+	font-variant-numeric: tabular-nums;
+}
+
+#hs-archetypes .hs-arch-table--ranks {
+	min-width: 420px;
+}
+
+#hs-archetypes .hs-arch-table :is(th, td) {
+	padding: 8px 10px;
+	border: 0;
+	border-bottom: 1px solid var(--arch-line);
+	text-align: left;
+	vertical-align: middle;
+}
+
+#hs-archetypes .hs-arch-table tbody tr:last-child :is(th, td) {
+	border-bottom: 0;
+}
+
+#hs-archetypes .hs-arch-table thead th {
+	background: var(--arch-subtle);
+	color: var(--arch-muted);
+	font-size: 13px;
+	font-weight: 700;
+	white-space: nowrap;
+}
+
+#hs-archetypes .hs-arch-table thead :is(a, button) {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+#hs-archetypes .hs-arch-table thead :is(a, button):hover {
+	color: var(--arch-ink);
+	text-decoration: underline;
+}
+
+#hs-archetypes .hs-arch-table thead [aria-sort] {
+	color: var(--arch-ink);
+}
+
+#hs-archetypes .hs-arch-table thead [aria-sort="descending"] :is(a, button)::after {
+	content: " ↓";
+}
+
+#hs-archetypes .hs-arch-table thead [aria-sort="ascending"] :is(a, button)::after {
+	content: " ↑";
+}
+
+#hs-archetypes .hs-arch-table .hs-arch-table__num {
+	text-align: right;
+	white-space: nowrap;
+}
+
+#hs-archetypes .hs-arch-table .hs-arch-table__n {
+	width: 36px;
+	color: var(--arch-muted);
+	text-align: right;
+}
+
+#hs-archetypes .hs-arch-table tbody th {
+	font-weight: 400;
+}
+
+#hs-archetypes .hs-arch-table tbody tr:hover {
+	background: var(--arch-subtle);
+}
+
+#hs-archetypes .hs-arch-name {
+	display: flex;
+	width: max-content;
+	max-width: 100%;
+	gap: 10px;
+	align-items: center;
+	color: var(--arch-ink);
+	font-weight: 700;
+	text-decoration: none;
+}
+
+#hs-archetypes .hs-arch-name:hover span {
+	color: var(--arch-link);
+	text-decoration: underline;
+}
+
+#hs-archetypes .hs-arch-crest {
+	flex: 0 0 auto;
+	display: inline-block;
+	border-radius: 50%;
+}
+
+#hs-archetypes .hs-arch-crest--none {
+	background: var(--arch-subtle);
+}
+
+#hs-archetypes .hs-arch-pop {
+	position: relative;
+	display: inline-block;
+	min-width: 64px;
+}
+
+#hs-archetypes .hs-arch-pop__bar {
+	position: absolute;
+	right: 0;
+	bottom: -5px;
+	height: 3px;
+	border-radius: 2px;
+	background: var(--arch-bar);
+}
+
+#hs-archetypes .hs-arch-sub {
+	display: block;
+	color: var(--arch-muted);
+	font-size: 12.5px;
+}
+
+#hs-archetypes .hs-arch-table--cards {
+	min-width: 560px;
+}
+
+/* ---------- Glossary and links ---------- */
+
+#hs-archetypes .hs-arch-links ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 22px;
+}
+
+#hs-archetypes .hs-arch-links a {
+	font-weight: 700;
+	text-underline-offset: 3px;
+}
+
+/* ---------- Archetype page ---------- */
+
+#hs-archetypes .hs-arch-toc ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 20px;
+	margin: 0 0 20px;
+	padding-bottom: 10px;
+	border-bottom: 1px solid var(--arch-line);
+}
+
+#hs-archetypes .hs-arch-toc a {
+	font-size: 14.5px;
+	font-weight: 700;
+	text-underline-offset: 4px;
+}
+
+#hs-archetypes .hs-arch-summary dl {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+	gap: 14px 18px;
+}
+
+#hs-archetypes .hs-arch-summary dt {
+	color: var(--arch-muted);
+	font-size: 13px;
+	font-weight: 700;
+}
+
+#hs-archetypes .hs-arch-summary dd {
+	font-size: 26px;
+	font-weight: 700;
+	line-height: 1.2;
+	font-variant-numeric: tabular-nums;
+}
+
+#hs-archetypes .hs-arch-decks {
+	display: grid;
+	gap: 16px;
+}
+
+#hs-archetypes .hs-arch-deck__head {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 14px;
+	align-items: baseline;
+	justify-content: space-between;
+}
+
+#hs-archetypes .hs-arch-deck__meta {
+	color: var(--arch-muted);
+	font-size: 14px;
+}
+
+#hs-archetypes .hs-arch-deck__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 16px;
+	align-items: center;
+	margin: 10px 0 12px;
+}
+
+#hs-archetypes .hs-arch-btn {
+	min-height: 40px;
+	padding: 8px 16px;
+	border: 0;
+	border-radius: 4px;
+	background: var(--arch-gold);
+	color: var(--arch-navy);
+	font: inherit;
+	font-size: 14.5px;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+#hs-archetypes .hs-arch-btn:hover {
+	background: #d39a2c;
+}
+
+#hs-archetypes .hs-arch-more {
+	font-weight: 700;
+	text-underline-offset: 3px;
+}
+
+#hs-archetypes .hs-arch-copied {
+	color: var(--arch-up);
+	font-size: 13.5px;
+}
+
+#hs-archetypes .hs-arch-code {
+	width: 100%;
+	margin-top: 10px;
+	padding: 6px 8px;
+	border: 1px solid var(--arch-line);
+	border-radius: 4px;
+	background: var(--arch-subtle);
+	color: var(--arch-ink);
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 12.5px;
+}
+
+#hs-archetypes .hs-arch-deck__cards summary {
+	color: var(--arch-link);
+	font-weight: 700;
+	cursor: pointer;
+}
+
+#hs-archetypes .hs-arch-deck__cards[open] summary {
+	margin-bottom: 10px;
+}
+
+#hs-archetypes .hs-arch-cards {
+	columns: 2 260px;
+	column-gap: 18px;
+}
+
+#hs-archetypes .hs-arch-cards__item {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	min-height: 30px;
+	padding: 3px 0;
+	border-bottom: 1px solid var(--arch-line);
+	break-inside: avoid;
+}
+
+#hs-archetypes .hs-arch-cards__name {
+	flex: 1 1 auto;
+	min-width: 0;
+	font-size: 14.5px;
+}
+
+#hs-archetypes .is-legendary .hs-arch-cards__name {
+	font-weight: 700;
+}
+
+#hs-archetypes .hs-arch-cards__n {
+	color: var(--arch-muted);
+	font-size: 13.5px;
+	font-variant-numeric: tabular-nums;
+}
+
+#hs-archetypes .hs-arch-cost {
+	display: inline-grid;
+	flex: 0 0 24px;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	border-radius: 4px;
+	background: var(--arch-navy);
+	color: #fff;
+	font-size: 13px;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+html[data-hs-theme="dark"] #hs-archetypes .hs-arch-cost {
+	background: #2d4f63;
+}
+
+#hs-archetypes .hs-arch-keep {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+	gap: 16px;
+	margin-bottom: 16px;
+}
+
+#hs-archetypes .hs-arch-keep h3 {
+	margin-bottom: 8px;
+}
+
+#hs-archetypes .hs-arch-keep .hs-arch-cards {
+	columns: 1;
+}
+
+#hs-archetypes .hs-arch-matchups {
+	display: grid;
+	gap: 2px;
+	max-width: 760px;
+}
+
+#hs-archetypes .hs-arch-matchups li {
+	display: grid;
+	grid-template-columns: 28px minmax(110px, 170px) 1fr 64px;
+	grid-template-areas: "crest name bar wr" "crest games bar wr";
+	column-gap: 12px;
+	align-items: center;
+	padding: 6px 0;
+	border-bottom: 1px solid var(--arch-line);
+}
+
+#hs-archetypes .hs-arch-matchups .hs-arch-crest {
+	grid-area: crest;
+}
+
+#hs-archetypes .hs-arch-matchups__name {
+	grid-area: name;
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+#hs-archetypes .hs-arch-matchups__games {
+	grid-area: games;
+	color: var(--arch-muted);
+	font-size: 12.5px;
+}
+
+#hs-archetypes .hs-arch-matchups__wr {
+	grid-area: wr;
+	font-weight: 700;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+#hs-archetypes .hs-arch-matchups__bar {
+	position: relative;
+	grid-area: bar;
+	height: 10px;
+	border-radius: 2px;
+	background: var(--arch-subtle);
+}
+
+#hs-archetypes .hs-arch-matchups__bar::after {
+	content: "";
+	position: absolute;
+	top: -3px;
+	bottom: -3px;
+	left: 50%;
+	width: 1px;
+	background: var(--arch-muted);
+}
+
+#hs-archetypes .hs-arch-matchups__bar span {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	border-radius: 2px;
+	background: currentcolor;
+}
+
+#hs-archetypes .hs-arch-charts {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+	gap: 16px;
+}
+
+#hs-archetypes .hs-arch-chart figcaption {
+	display: flex;
+	gap: 10px;
+	align-items: baseline;
+	margin-bottom: 8px;
+	font-size: 14px;
+	font-weight: 700;
+}
+
+#hs-archetypes .hs-arch-chart figcaption b {
+	margin-left: auto;
+	font-size: 20px;
+	font-variant-numeric: tabular-nums;
+}
+
+#hs-archetypes .hs-arch-chart__plot {
+	position: relative;
+	height: 140px;
+	padding-left: 48px;
+	border-bottom: 1px solid var(--arch-line);
+}
+
+#hs-archetypes .hs-arch-chart__plot svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+
+#hs-archetypes .hs-arch-chart__plot polyline {
+	stroke: var(--arch-link);
+	stroke-width: 2px;
+	stroke-linejoin: round;
+}
+
+#hs-archetypes .hs-arch-chart__y {
+	position: absolute;
+	left: 0;
+	color: var(--arch-muted);
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+
+#hs-archetypes .hs-arch-chart__y--top {
+	top: -4px;
+}
+
+#hs-archetypes .hs-arch-chart__y--bottom {
+	bottom: -4px;
+}
+
+#hs-archetypes .hs-arch-chart__x {
+	display: flex;
+	justify-content: space-between;
+	padding-left: 48px;
+	color: var(--arch-muted);
+	font-size: 12px;
+}
+
+/* ---------- Narrow screens ---------- */
+
+/* ---------- Script: filters update in place ---------- */
+
+/* One sliding bar per option group replaces the static underline of the current option. */
+#hs-archetypes.is-enhanced :is(.hs-arch-formats, .hs-arch-switch__group) {
+	position: relative;
+}
+
+#hs-archetypes.is-enhanced .hs-arch-formats [aria-current] {
+	border-bottom-color: transparent;
+}
+
+#hs-archetypes.is-enhanced .hs-arch-switch [aria-current] {
+	text-decoration: none;
+}
+
+/* span.hs-arch-ind outranks the option rules (:is(a, span)) that pad the options. */
+#hs-archetypes span.hs-arch-ind {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 1px;
+	height: 3px;
+	padding: 0;
+	border: 0;
+	background: var(--arch-gold);
+	pointer-events: none;
+	transform-origin: 0 0;
+	transition: transform 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* The new view fades in through the Web Animations API (archetypes.js), skipped for reduced motion. */
+#hs-archetypes .hs-arch-view {
+	transition: opacity 180ms ease;
+}
+
+#hs-archetypes .hs-arch-view.is-loading {
+	opacity: 0.55;
+	cursor: progress;
+}
+
+#hs-archetypes .hs-arch-scroll {
+	transition: opacity 120ms ease;
+}
+
+#hs-archetypes .hs-arch-scroll.is-filtering {
+	opacity: 0.35;
+}
+
+#hs-archetypes .hs-arch-classes a {
+	transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+@media (max-width: 767px) {
+	#hs-archetypes {
+		padding-top: 12px;
+		font-size: 14.5px;
+	}
+
+	#hs-archetypes .hs-arch-h2 {
+		font-size: 18px;
+	}
+
+	#hs-archetypes .hs-arch-summary dd {
+		font-size: 22px;
+	}
+
+	/* Compact class strip: three columns, crest above the name; the share stays in the table. */
+	#hs-archetypes .hs-arch-classes ul {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 4px;
+		margin-bottom: 16px;
+	}
+
+	#hs-archetypes .hs-arch-classes a {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: auto;
+		row-gap: 2px;
+		align-content: center;
+		justify-items: center;
+		min-height: 44px;
+		padding: 4px 3px;
+		text-align: center;
+	}
+
+	#hs-archetypes .hs-arch-classes img {
+		grid-row: auto;
+		width: 20px;
+		height: 20px;
+	}
+
+	#hs-archetypes .hs-arch-classes__name {
+		font-size: 11.5px;
+	}
+
+	#hs-archetypes .hs-arch-classes__share {
+		display: none;
+	}
+
+	/* Rank and period options wrap onto a second line: nothing hides past the screen edge. */
+	#hs-archetypes .hs-arch-switch {
+		gap: 2px 24px;
+	}
+
+	#hs-archetypes .hs-arch-switch__group ul {
+		gap: 0 14px;
+	}
+
+	#hs-archetypes .hs-arch-matchups li {
+		grid-template-columns: 28px minmax(0, 1fr) 64px;
+		grid-template-areas: "crest name wr" "crest games wr" "bar bar bar";
+		row-gap: 4px;
+	}
+
+	/* The archetype column stays in view while the numbers scroll. */
+	#hs-archetypes .hs-arch-table tbody th,
+	#hs-archetypes .hs-arch-table thead th.hs-arch-table__text {
+		position: sticky;
+		left: 0;
+		z-index: 1;
+		background: var(--arch-surface);
+	}
+
+	#hs-archetypes .hs-arch-table thead th.hs-arch-table__text {
+		background: var(--arch-subtle);
+	}
+
+	#hs-archetypes .hs-arch-table .hs-arch-table__n {
+		display: none;
+	}
+}
+
+@media (max-width: 359px) {
+	#hs-archetypes .hs-arch-classes ul {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	#hs-archetypes .hs-arch-classes a {
+		grid-template-columns: 18px minmax(0, 1fr);
+		column-gap: 4px;
+		justify-items: start;
+		text-align: left;
+	}
+
+	#hs-archetypes .hs-arch-classes img {
+		width: 18px;
+		height: 18px;
+	}
+
+	#hs-archetypes .hs-arch-classes__name {
+		font-size: 11px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#hs-archetypes * {
+		scroll-behavior: auto !important;
+		transition: none !important;
+	}
+}

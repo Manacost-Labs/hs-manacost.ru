@@ -357,6 +357,7 @@ class PipelineCapacityTests(unittest.TestCase):
             "bg-timewarp": "ops/integration/bg-timewarp.sh",
             "bg-heroes": "ops/integration/bg-heroes.sh",
             "card-library": "ops/integration/card-library.sh",
+            "archetypes": "ops/integration/archetypes.sh",
             "arena-legendaries": "ops/integration/arena-legendaries.sh",
             "arena-class-tiers": "ops/integration/arena-class-tiers.sh",
             "arena-card-tiers": "ops/integration/arena-card-tiers.sh",

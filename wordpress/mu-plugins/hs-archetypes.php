@@ -1,0 +1,28 @@
+<?php
+/**
+ * Plugin Name: HS Archetypes
+ * Description: Раздел /archetypes/ — архетипы Стандарта и Вольного формата: винрейт, популярность и игры по рангам и периодам, страницы архетипов с лучшими колодами, муллиганом, матчапами и динамикой.
+ * Version: 1.0.0
+ * Text Domain: hs-archetypes
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+require_once __DIR__ . '/hs-archetypes/values.php';
+require_once __DIR__ . '/hs-archetypes/parse.php';
+require_once __DIR__ . '/hs-archetypes/data.php';
+require_once __DIR__ . '/hs-archetypes/sync.php';
+require_once __DIR__ . '/hs-archetypes/render-parts.php';
+require_once __DIR__ . '/hs-archetypes/render-detail.php';
+require_once __DIR__ . '/hs-archetypes/render.php';
+require_once __DIR__ . '/hs-archetypes/page.php';
+require_once __DIR__ . '/hs-archetypes/seo-sitemap.php';
+require_once __DIR__ . '/hs-archetypes/seo.php';
+require_once __DIR__ . '/hs-archetypes/links.php';
+require_once __DIR__ . '/hs-archetypes/decks-adapter.php';
+
+HS_Archetypes_Page::register();
+HS_Archetypes_Sync::register();
+HS_Archetypes_Links::register();

@@ -1,0 +1,416 @@
+<?php
+// Archetypes section: payload validation, import job, routing, markup, SEO and sitemap behind a fake provider.
+declare(strict_types=1);
+
+define('ABSPATH', '/');
+define('MINUTE_IN_SECONDS', 60);
+define('HOUR_IN_SECONDS', 3600);
+define('DAY_IN_SECONDS', 86400);
+
+$options = [];
+$autoload = [];
+$transients = [];
+$purged = [];
+$scheduled = [];
+$single = [];
+$requests = [];
+$down = false;
+
+class WP_Error {
+    public function __construct(public $code = '', public $message = '', public $data = []) {}
+    public function get_error_code() { return $this->code; }
+}
+class WP_Term {
+    public function __construct(public int $term_id = 0, public string $name = '', public string $slug = '') {}
+}
+class WP_Query {
+    public array $vars = [];
+    public bool $is_home = true;
+    public bool $is_archive = false;
+    public bool $is_404 = false;
+    public bool $is_singular = false;
+    public bool $is_page = false;
+    public function __construct(public bool $main = true) {}
+    public function is_main_query() { return $this->main; }
+    public function get($key) { return $this->vars[$key] ?? ''; }
+    public function is_404() { return $this->is_404; }
+}
+// The real client's request rules under another name: the fake provider refuses what the client would refuse.
+eval('?>' . str_replace('final class Manacost_Koloda_API {', 'final class Manacost_Koloda_API_Rules {', (string) file_get_contents(__DIR__ . '/../../wordpress/mu-plugins/manacost-koloda-api.php')));
+final class Manacost_Koloda_API {
+    public static array $files = [];
+    public static function get(string $path, array $query = [], int $keep = 86400) {
+        $GLOBALS['requests'][] = [$path, $query];
+        $rules = static fn(string $name, ...$args): bool => (new ReflectionMethod('Manacost_Koloda_API_Rules', $name))->invoke(null, ...$args);
+        if (!$rules('valid_path', $path) || !$rules('valid_query', $query, $path)) {
+            return new WP_Error('koloda_invalid_request');
+        }
+        if ($GLOBALS['down']) {
+            return new WP_Error('koloda_unavailable');
+        }
+        $body = self::answer($path, $query);
+        return $body instanceof WP_Error ? $body : ['data' => $body, 'fetched_at' => time(), 'stale' => false, 'error' => null];
+    }
+    private static function answer(string $path, array $query) {
+        $dir = __DIR__ . '/archetypes/';
+        if ('/v1/hsguru/archetypes' === $path) {
+            $body = self::$files['catalog-' . $query['format']] ??= json_decode((string) file_get_contents($dir . 'catalog-' . $query['format'] . '.json'), true);
+            if ((int) $query['offset'] > 0) {
+                $body['data'] = [];
+            }
+            return $body;
+        }
+        if ('/v1/hsguru/meta' === $path) {
+            $body = self::$files['meta-' . $query['format']] ??= json_decode((string) file_get_contents($dir . 'meta-' . $query['format'] . '.json'), true);
+            $body['data']['rank'] = $query['rank'];
+            $body['data']['period'] = $query['period'];
+            if ('top_legend' === $query['rank']) {
+                // A thin top bracket: only the five most played archetypes.
+                usort($body['data']['items'], static fn($a, $b) => $b['games'] <=> $a['games']);
+                $body['data']['items'] = array_slice($body['data']['items'], 0, 5);
+            }
+            if ('past_day' === $query['period'] && 'wild' === $query['format']) {
+                $body['data']['items'] = [];
+            }
+            return $body;
+        }
+        if ('/v1/hsguru/archetypes/history' === $path) {
+            return self::$files['history'] ??= json_decode((string) file_get_contents($dir . 'history.json'), true);
+        }
+        if ('/v1/hsguru/archetypes/analysis' === $path) {
+            return 'wild' === $query['format'] ? new WP_Error('koloda_http_404') : (self::$files['analysis'] ??= json_decode((string) file_get_contents($dir . 'analysis.json'), true));
+        }
+        if (str_starts_with($path, '/api/v1/constructed-cards/by-dbf/')) {
+            $cards = self::$files['cards'] ??= json_decode((string) file_get_contents($dir . 'cards.json'), true);
+            $card = $cards[substr($path, strlen('/api/v1/constructed-cards/by-dbf/'))] ?? null;
+            return null === $card ? new WP_Error('koloda_http_404') : ['data' => $card];
+        }
+        return new WP_Error('koloda_http_404');
+    }
+}
+function is_wp_error($value) { return $value instanceof WP_Error; }
+function get_option($key, $default = false) { $GLOBALS['option_reads'][$key] = ($GLOBALS['option_reads'][$key] ?? 0) + 1; return $GLOBALS['options'][$key] ?? $default; }
+function update_option($key, $value, $autoload = null) { $GLOBALS['writes'][] = $key; $GLOBALS['options'][$key] = $value; $GLOBALS['autoload'][$key] = $autoload; return true; }
+function delete_option($key) { unset($GLOBALS['options'][$key]); return true; }
+function get_transient($key) { return $GLOBALS['transients'][$key] ?? false; }
+function set_transient($key, $value, $ttl) { $GLOBALS['transients'][$key] = $value; return true; }
+function delete_transient($key) { unset($GLOBALS['transients'][$key]); return true; }
+function add_filter($hook, $callback, ...$args) { $GLOBALS['hooks'][$hook][] = $callback; $GLOBALS['priorities'][$hook][] = $args[0] ?? 10; return true; }
+function add_action($hook, $callback, ...$args) { return add_filter($hook, $callback, ...$args); }
+function apply_filters($hook, $value, ...$args) { foreach ($GLOBALS['hooks'][$hook] ?? [] as $callback) { $value = $callback($value, ...$args); } return $value; }
+function do_action($hook, ...$args) { $GLOBALS['actions'][$hook][] = $args; }
+function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function esc_url($url) { return preg_match('#^(https://|/|\#)#', (string) $url) ? htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8') : ''; }
+function wp_json_encode($value, $flags = 0) { return json_encode($value, $flags); }
+function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
+function home_url($path = '') { return ($GLOBALS['host'] ?? 'https://hs-manacost.ru') . $path; }
+function plugin_dir_url($file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/' . basename(dirname($file)) . '/'; }
+function add_query_arg($args, $url) { return $url . '?' . http_build_query($args, '', '&', PHP_QUERY_RFC3986); }
+function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
+function wp_strip_all_tags($text) { return trim(strip_tags((string) $text)); }
+function wp_unslash($value) { return $value; }
+function wp_make_link_relative($url) { return (string) preg_replace('#^https?://[^/]+#', '', (string) $url); }
+function status_header($code) { $GLOBALS['status'] = $code; }
+function taxonomy_exists($taxonomy) { return false; }
+function wp_next_scheduled($hook) { return $GLOBALS['scheduled'][$hook] ?? false; }
+function wp_schedule_event($time, $recurrence, $hook) { $GLOBALS['scheduled'][$hook] = $time; $GLOBALS['recurrence'] = $recurrence; return true; }
+function wp_schedule_single_event($time, $hook) { $GLOBALS['scheduled'][$hook] = $time; $GLOBALS['single'][] = $hook; return true; }
+function wp_clear_scheduled_hook($hook) { unset($GLOBALS['scheduled'][$hook]); return 1; }
+function rocket_clean_files($urls) { $GLOBALS['purged'][] = $urls; }
+final class Redirected extends RuntimeException {}
+final class Manacost_Domain_Mirror {
+    public static function is_mirror(): bool { return (bool) ($GLOBALS['mirror'] ?? false); }
+}
+final class Unified_HS_Archetype_Translations {
+    public static function lookup($name) { return ["C'Thun Druid" => 'Друид К\'Туна', 'Ramp Druid' => 'Рамп Друид'][$name] ?? ''; }
+}
+final class HS_Category_Archive {
+    public const ARTS = ['brann' => [1200, 400, 45], 'elise' => [1200, 400, 50]];
+    public static function art(string $key, string $base): array {
+        return ['kind' => str_starts_with($key, 'class-') ? 'class' : 'wide', 'src' => $base . 'art/' . $key . '-700.webp', 'srcset' => '', 'sizes' => '', 'width' => 700, 'height' => 233, 'focus' => 50];
+    }
+}
+function wp_safe_redirect($location, $status = 302) { throw new Redirected($status . ' ' . $location); }
+
+function check(bool $condition, string $message): void {
+    if (!$condition) {
+        throw new RuntimeException($message);
+    }
+}
+
+foreach (['values', 'parse', 'data', 'sync', 'render-parts', 'render-detail', 'render', 'page', 'seo-sitemap', 'seo', 'links', 'decks-adapter'] as $file) {
+    require __DIR__ . '/../../wordpress/mu-plugins/hs-archetypes/' . $file . '.php';
+}
+HS_Archetypes_Page::register();
+
+function request(string $uri): array {
+    global $wp_query;
+    $_SERVER['REQUEST_URI'] = $uri;
+    $query = parse_url($uri, PHP_URL_QUERY);
+    $_SERVER['QUERY_STRING'] = is_string($query) ? $query : '';
+    parse_str($_SERVER['QUERY_STRING'], $_GET);
+    $wp_query = new WP_Query();
+    $wp_query->vars = (array) HS_Archetypes_Page::request(['pagename' => 'archetypes']);
+    if ('404' === ($wp_query->vars['error'] ?? '')) {
+        $wp_query->is_404 = true;
+    }
+    HS_Archetypes_Page::forget();
+    return $wp_query->vars;
+}
+function redirect_of(string $uri): string {
+    request($uri);
+    try {
+        HS_Archetypes_Page::prepare();
+    } catch (Redirected $redirect) {
+        return $redirect->getMessage();
+    }
+    return '';
+}
+function page(string $uri): string {
+    request($uri);
+    HS_Archetypes_Page::prepare();
+    return HS_Archetypes_Page::body();
+}
+function visible(string $html): string {
+    return trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8')));
+}
+
+// --- Identity and validation -----------------------------------------------------------
+check('c-thun-druid' === HS_Archetypes_Data::slug("C'Thun Druid"), 'Slugs keep the old addresses');
+check('wild-deck' === HS_Archetypes_Data::slug('Wild') && !HS_Archetypes_Data::valid_slug('wild'), '«wild» is never an archetype slug');
+check('demonhunter' === HS_Archetypes_Data::class_of('Void DH') && 'warlock' === HS_Archetypes_Data::class_of('Wallow Lock') && 'druid' === HS_Archetypes_Data::class_of('Anything', 'Druid'), 'Classes come from the deck class or the name');
+$catalog = json_decode((string) file_get_contents(__DIR__ . '/archetypes/catalog-standard.json'), true);
+$decoded = HS_Archetypes_Data::decode($catalog['data'][0]['decks'][0]['deck_code']);
+check(null !== $decoded && 30 === array_sum(array_column($decoded['cards'], 1)), 'A deck code decodes to thirty cards');
+check(null === HS_Archetypes_Data::decode('AAEC<script>') && null === HS_Archetypes_Data::decode('QUJDREVGR0g='), 'Garbage is not a deck');
+$broken = $catalog;
+$broken['data'][0]['archetype'] = str_repeat('x', 200);
+$broken['data'][1]['games'] = -5;
+$broken['data'][2]['winrate'] = 140;
+$parsed = HS_Archetypes_Data::parse_catalog($broken, 'standard');
+check(null !== $parsed && count($catalog['data']) - 2 === count($parsed['items']), 'Invalid rows are dropped');
+check(null === $parsed['items'][HS_Archetypes_Data::slug($catalog['data'][2]['archetype'])]['wr'], 'An impossible winrate is unknown, not shown');
+check(null === HS_Archetypes_Data::parse_catalog(['data' => []], 'standard') && null === HS_Archetypes_Data::parse_catalog($catalog, 'wild'), 'A payload without time or of another format is rejected');
+$first = HS_Archetypes_Data::parse_catalog($catalog, 'standard')['items']['c-thun-druid'];
+check('druid' === $first['class'] && count($first['decks']) <= HS_Archetypes_Data::DECKS && count($first['decks']) >= 3, 'Archetype keeps class and a few decks');
+$analysis = HS_Archetypes_Data::parse_analysis(json_decode((string) file_get_contents(__DIR__ . '/archetypes/analysis.json'), true));
+check(11 === count($analysis['classes']) && count($analysis['cards']) > 20, 'Analysis keeps class matchups and card statistics');
+check(2 === $analysis['cards'][0]['cost'] && 'Spider Rider' === $analysis['cards'][0]['en'], 'The cost and name are read from the provider label');
+
+// --- Import ----------------------------------------------------------------------------
+HS_Archetypes_Sync::schedule();
+check(isset($scheduled[HS_Archetypes_Sync::HOOK]) && 'hourly' === $recurrence, 'The import is booked hourly');
+$stats = HS_Archetypes_Sync::run();
+check(22 === $stats['updated'] && 4 === $stats['failed'], 'Both catalogues and every slice with data are imported; the four empty Wild day slices fail: ' . json_encode($stats));
+$snapshot = HS_Archetypes_Data::snapshot();
+check(14 === count($snapshot['formats']['standard']['items']) && 8 === count($snapshot['formats']['wild']['items']), 'Both catalogues are stored');
+check(!isset($snapshot['slices']['wild:all:day']) && isset($snapshot['slices']['standard:top:patch']), 'An empty slice is not stored');
+check(false === $autoload[HS_Archetypes_Data::OPTION] && false === $autoload[HS_Archetypes_Data::CARDS_OPTION], 'Index and cards are not autoloaded');
+// Split storage: the index has list fields only; decks and terms live in one option per archetype, numbers in one per slice.
+$index_items = $options[HS_Archetypes_Data::OPTION]['formats']['standard']['items'];
+check(14 === count($index_items) && !isset($index_items['c-thun-druid']['decks']), 'The index holds no decks');
+check(!empty($options[HS_Archetypes_Data::extra_option('standard', 'c-thun-druid')]['decks']) && false === $autoload[HS_Archetypes_Data::extra_option('standard', 'c-thun-druid')], 'Decks are in a non-autoloaded archetype option');
+check(isset($options[HS_Archetypes_Data::slice_option('standard', 'top', 'patch')]['rows']) && !isset($options[HS_Archetypes_Data::slice_option('wild', 'all', 'day')]), 'Each slice has its own option; an empty one is not stored');
+check(!isset($options['hs_archetypes_snapshot']), 'No combined snapshot option');
+check('Друид К\'Туна' === $snapshot['formats']['standard']['items']['c-thun-druid']['name'], 'Russian names come from the site dictionary');
+check(22 === $stats['details'], 'Every archetype gets its detail');
+$detail = HS_Archetypes_Data::detail('standard', 'c-thun-druid');
+check(null !== $detail['analysis'] && count($detail['history']) >= 3, 'Standard detail has analysis and history');
+check(false === $autoload[HS_Archetypes_Data::detail_option('standard', 'c-thun-druid')], 'Details are not autoloaded');
+check(null === HS_Archetypes_Data::detail('wild', array_key_first($snapshot['formats']['wild']['items']))['analysis'], 'Wild has no analysis');
+check($stats['cards'] > 100 && $stats['cards'] <= 150 && $stats['backlog'] && isset($scheduled[HS_Archetypes_Sync::MORE_HOOK]), 'Cards are fetched in a bounded batch and a follow-up is booked');
+check(!empty($purged), 'Cached pages are purged after an update');
+unset($scheduled[HS_Archetypes_Sync::MORE_HOOK]);
+$runs = 0;
+do {
+    $more = HS_Archetypes_Sync::run(false);
+    unset($scheduled[HS_Archetypes_Sync::MORE_HOOK]);
+} while ($more['backlog'] && ++$runs < 6);
+check(!$more['backlog'] && count(HS_Archetypes_Data::cards()) > 400, 'Follow-up runs finish the card dictionary');
+$purged = [];
+$writes = [];
+$again = HS_Archetypes_Sync::run();
+check([] === $writes, 'An unchanged provider rewrites no option: ' . implode(', ', $writes));
+check(0 === $again['updated'] && 22 === $again['unchanged'] && [] === $purged, 'An unchanged provider writes and purges nothing');
+// An archetype that leaves the catalogue loses its deck and detail options; the others keep theirs.
+$gone_snapshot = HS_Archetypes_Data::snapshot();
+$gone = array_key_last($gone_snapshot['formats']['standard']['items']);
+check('c-thun-druid' !== $gone && isset($options[HS_Archetypes_Data::extra_option('standard', $gone)]), 'Every archetype has a deck option');
+unset($gone_snapshot['formats']['standard']['items'][$gone]);
+HS_Archetypes_Data::save($gone_snapshot);
+check(!isset($options[HS_Archetypes_Data::extra_option('standard', $gone)]) && isset($options[HS_Archetypes_Data::extra_option('standard', 'c-thun-druid')]), 'A departed archetype loses its deck option');
+check(null === HS_Archetypes_Data::item('standard', $gone) && 13 === count(HS_Archetypes_Data::items('standard')), 'A departed archetype leaves the index');
+// The next import brings it back only when the provider refreshes: restore the stored data for the rest of the checks.
+$gone_snapshot['formats']['standard']['items'][$gone] = $snapshot['formats']['standard']['items'][$gone];
+HS_Archetypes_Data::save($gone_snapshot);
+check(isset($options[HS_Archetypes_Data::extra_option('standard', $gone)]), 'A returning archetype gets its deck option back');
+$down = true;
+$failed = HS_Archetypes_Sync::run();
+check(26 === $failed['failed'] && 14 === count(HS_Archetypes_Data::items('standard')), 'A provider outage keeps the stored data');
+$down = false;
+$transients['hs_archetypes_sync_lock'] = time();
+check('locked' === HS_Archetypes_Sync::run()['skipped'], 'Parallel imports are refused');
+unset($transients['hs_archetypes_sync_lock']);
+foreach ($requests as [$path, $query]) {
+    check(!str_contains(json_encode($query), 'limit=500') && (int) ($query['limit'] ?? 1) <= 100, 'Requests stay inside the client limits');
+}
+
+// --- Routing -----------------------------------------------------------------------------
+check(in_array(20, $priorities['pre_handle_404'], true), 'pre_handle_404 runs after Newspaper (10)');
+check('list' === request('/archetypes/')['hs_archetypes'] && 'standard' === request('/archetypes/')['hs_archetypes_format'], '/archetypes/ is the Standard list');
+check('wild' === request('/archetypes/wild/')['hs_archetypes_format'] && 'list' === request('/archetypes/wild/')['hs_archetypes'], '/archetypes/wild/ is the Wild list');
+check('detail' === request('/archetypes/c-thun-druid/')['hs_archetypes'], 'An archetype page');
+$wild_slug = array_key_first(HS_Archetypes_Data::items('wild'));
+check('detail' === request('/archetypes/wild/' . $wild_slug . '/')['hs_archetypes'] && 'wild' === request('/archetypes/wild/' . $wild_slug . '/')['hs_archetypes_format'], 'A Wild archetype page');
+check(['error' => '404'] === request('/archetypes/no-such-deck/'), 'An unknown archetype is a 404');
+check(['error' => '404'] === request('/archetypes/wild/wild/') && ['error' => '404'] === request('/archetypes/a/b/c/'), 'Other section paths are a 404');
+check(['pagename' => 'archetypes'] === request('/archetypes-guide/') && ['pagename' => 'archetypes'] === request('/standard/assemble/'), 'Other paths are untouched');
+$reads = $option_reads[HS_Archetypes_Page::DISABLE_OPTION] ?? 0;
+request('/some-article/');
+check($reads === ($option_reads[HS_Archetypes_Page::DISABLE_OPTION] ?? 0), 'Other pages never read the switch');
+check('301 /archetypes/wild/' === redirect_of('/archetypes/wild'), 'The path without a slash redirects');
+check('301 /archetypes/' === redirect_of('/Archetypes/') && '301 /archetypes/wild/' === redirect_of('/ARCHETYPES/Wild'), 'Any letter case redirects to the lowercase list');
+check('301 /archetypes/c-thun-druid/?utm=1' === redirect_of('/Archetypes/C-Thun-Druid/?utm=1'), 'Any letter case redirects to the lowercase archetype page');
+check(['error' => '404'] === request('/Archetypes/No-Such-Deck/'), 'An unknown archetype in any case is a 404');
+
+// Bytes a request loads: lists read the index and one slice, an unknown slug only the index.
+$loaded = static function (string $uri, bool $render): array {
+    HS_Archetypes_Data::forget();
+    $GLOBALS['option_reads'] = [];
+    $render ? page($uri) : request($uri);
+    $names = array_values(array_filter(array_keys($GLOBALS['option_reads']), static fn($name) => str_starts_with($name, 'hs_archetypes_') && isset($GLOBALS['options'][$name])));
+    return [$names, array_sum(array_map(static fn($name) => strlen(serialize($GLOBALS['options'][$name])), $names))];
+};
+$all_bytes = array_sum(array_map(static fn($name) => strlen(serialize($options[$name])), array_filter(array_keys($options), static fn($name) => str_starts_with($name, 'hs_archetypes_'))));
+[$names, $bytes] = $loaded('/archetypes/', true);
+sort($names);
+check([HS_Archetypes_Data::OPTION, HS_Archetypes_Data::slice_option('standard', 'all', 'patch')] === $names && $bytes * 10 < $all_bytes, 'The list loads the index and its slice only: ' . implode(', ', $names) . " ($bytes of $all_bytes bytes)");
+[$names, $bytes] = $loaded('/archetypes/no-such-deck/', false);
+check([HS_Archetypes_Data::OPTION] === $names && $bytes * 20 < $all_bytes, 'An unknown slug loads only the index: ' . implode(', ', $names) . " ($bytes of $all_bytes bytes)");
+[$names] = $loaded('/archetypes/c-thun-druid/', true);
+check(in_array(HS_Archetypes_Data::extra_option('standard', 'c-thun-druid'), $names, true) && !in_array(HS_Archetypes_Data::extra_option('standard', $gone), $names, true) && !in_array(HS_Archetypes_Data::STATE_OPTION, $names, true), 'An archetype page loads its own decks only');
+check('301 /archetypes/c-thun-druid/?utm=1' === redirect_of('/archetypes/c-thun-druid?utm=1'), 'Query strings survive the redirect');
+check('301 /archetypes/' === redirect_of('/standard/archetypes/'), 'The old list address redirects');
+check('301 /archetypes/wild/' === redirect_of('/standard/archetypes?format=wild'), 'The old Wild filter redirects');
+check('301 /archetypes/wild/' === redirect_of('/standard/archetypes/wild/'), 'The old Wild list redirects');
+check('301 /archetypes/?class=druid' === redirect_of('/standard/archetypes?format=standard&class=druid'), 'The old class filter is kept');
+check('301 /archetypes/wild/big-shaman/' === redirect_of('/standard/archetypes/wild/big-shaman/') && '301 /archetypes/c-thun-druid/' === redirect_of('/standard/archetypes/standard/c-thun-druid'), 'Old archetype addresses redirect');
+
+// --- Lists --------------------------------------------------------------------------------
+$html = page('/archetypes/');
+check(200 === $status && 1 === substr_count($html, '<h1'), 'The list has one heading');
+check(14 === substr_count($html, 'class="hs-arch-name"'), 'Every Standard archetype is a row');
+check(str_contains($html, 'href="https://hs-manacost.ru/archetypes/c-thun-druid/"') && str_contains($html, 'Друид К&#039;Туна'), 'Rows link to archetype pages with Russian names');
+check(str_contains($html, 'aria-label="Класс"') && str_contains($html, '?class=druid'), 'The class strip filters');
+check(str_contains($html, '?rank=top') && !str_contains($html, 'period=day&amp;rank=top'), 'Rank and period links');
+check(!str_contains($html, 'Все ранги, текущий патч') && str_contains($html, '14 архетипов'), 'The facts do not repeat the selected filters');
+foreach (['hearthpulse', 'hsguru', 'hsreplay', 'источник', 'kolodahearthstone'] as $term) {
+    check(!str_contains(mb_strtolower($html), $term), 'No source names: ' . $term);
+}
+$wild = page('/archetypes/wild/');
+check(8 === substr_count($wild, 'class="hs-arch-name"') && str_contains($wild, 'Архетипы Вольного формата') && !str_contains($wild, 'period=day"'), 'Wild list without the empty day slice');
+$druids = page('/archetypes/?class=druid&sort=winrate');
+check(substr_count($druids, 'class="hs-arch-name"') < 14 && substr_count($druids, 'class="hs-arch-name"') >= 1 && str_contains($druids, 'aria-sort="descending"'), 'Class filter and sort');
+$top = page('/archetypes/?rank=top');
+check(5 === substr_count($top, 'class="hs-arch-name"'), 'A rank slice shows its own archetypes');
+$empty = page('/archetypes/wild/?period=day');
+check(str_contains($empty, 'Для этой выборки статистики пока нет') && !str_contains($empty, '<table'), 'An empty slice says so without an empty table');
+
+// --- Archetype pages ------------------------------------------------------------------------
+$page = page('/archetypes/c-thun-druid/');
+check(1 === substr_count($page, '<h1') && str_contains($page, 'Друид К&#039;Туна'), 'Archetype page heading');
+foreach (['hs-arch-ranks', 'hs-arch-decks', 'hs-arch-mulligan', 'hs-arch-matchups', 'hs-arch-history'] as $id) {
+    check(str_contains($page, 'id="' . $id . '"'), 'Section ' . $id);
+}
+check(str_contains($page, 'data-hs-arch-copy="AAEC') && str_contains($page, 'class="hs-arch-cards"'), 'Decks have codes and card lists');
+check(str_contains($page, 'Чародейская печать'), 'Mulligan cards are Russian');
+check(!str_contains($page, 'Наездник на пауке'), 'Rarely mulliganed cards are left out');
+// Owner rule: no explanatory prose in the page body, only data, labels and real empty states.
+foreach ([$html, $page] as $body) {
+    check(!preg_match('/hs-arch-intro|hs-arch-lead|Как читать|Выберите|Откройте архетип|Ниже —|Здесь собран/u', $body), 'No explanatory prose blocks');
+}
+check(str_contains($page, '<p class="hs-arch-sample">Легенда · 7 дней · '), 'Mulligan and matchups name their sample in one label');
+check(str_contains($page, '<svg viewBox="0 0 100 40"'), 'History chart is inline SVG');
+check(str_contains($page, '/archetypes/ramp-druid/') || str_contains($page, 'Другие архетипы класса Друид'), 'Same-class archetypes are linked');
+$wpage = page('/archetypes/wild/' . $wild_slug . '/');
+check(!str_contains($wpage, 'id="hs-arch-mulligan"') && !str_contains($wpage, 'id="hs-arch-matchups"') && str_contains($wpage, 'id="hs-arch-decks"'), 'Wild pages leave out sections without data');
+check(!str_contains(mb_strtolower($page . $wpage), 'hsguru') && !str_contains(mb_strtolower($page . $wpage), 'hearthpulse'), 'No source names on archetype pages');
+
+// --- SEO --------------------------------------------------------------------------------------
+$seo = static function (string $uri): array {
+    page($uri);
+    return [HS_Archetypes_Seo::page_title(), HS_Archetypes_Seo::page_description(), HS_Archetypes_Seo::canonical(''), HS_Archetypes_Seo::robots(['index' => true, 'follow' => true]), HS_Archetypes_Seo::indexpilot_robots(['index', 'follow'])];
+};
+foreach (['/archetypes/', '/archetypes/wild/', '/archetypes/c-thun-druid/', '/archetypes/wild/' . $wild_slug . '/'] as $uri) {
+    [$title, $description, $canonical, $robots] = $seo($uri);
+    check(mb_strlen($title) >= 30 && mb_strlen($title) <= 65 && str_ends_with($title, '| Манакост'), 'Title length ' . $uri . ': ' . $title);
+    check(mb_strlen($description) >= 70 && mb_strlen($description) <= 170, 'Description length ' . $uri . ': ' . mb_strlen($description));
+    check(!str_contains($description, 'каждый час'), 'The description promises no refresh frequency');
+    check('https://hs-manacost.ru' . strtok($uri, '?') === $canonical, 'Canonical ' . $uri);
+}
+[, , $canonical, $robots, $ip] = $seo('/archetypes/?rank=legend&class=mage');
+check('https://hs-manacost.ru/archetypes/' === $canonical && !empty($robots['noindex']) && !empty($robots['follow']) && ['noindex', 'follow'] === $ip, 'Filtered lists are noindex, follow with the plain canonical');
+[, , , $robots] = $seo('/archetypes/');
+check(empty($robots['noindex']), 'The plain list is indexable');
+// A hidden site (staging) keeps its own noindex, nofollow: filtered views must not turn it into follow.
+$GLOBALS['options']['blog_public'] = '0';
+[, , , $robots, $ip] = $seo('/archetypes/?rank=legend');
+check(['noindex' => true, 'nofollow' => true] === HS_Archetypes_Seo::robots(['noindex' => true, 'nofollow' => true]) && ['index', 'follow'] === $ip, 'A hidden site keeps its robots');
+unset($GLOBALS['options']['blog_public']);
+$thin = array_filter(HS_Archetypes_Data::items('standard'), static fn($item) => $item['games'] < HS_Archetypes_Data::INDEX_GAMES);
+if ($thin) {
+    [, , , $robots] = $seo('/archetypes/' . array_key_first($thin) . '/');
+    check(!empty($robots['noindex']), 'Thin archetype pages are noindex');
+}
+$sitemap = HS_Archetypes_Seo::sitemap_xml();
+check(str_contains($sitemap, '<loc>https://hs-manacost.ru/archetypes/</loc>') && str_contains($sitemap, '<loc>https://hs-manacost.ru/archetypes/wild/</loc>') && str_contains($sitemap, '/archetypes/c-thun-druid/'), 'Sitemap lists the lists and archetype pages');
+foreach ($thin as $slug => $item) {
+    check(!str_contains($sitemap, '/archetypes/' . $slug . '/'), 'Thin archetypes stay out of the sitemap');
+}
+check(str_contains(HS_Archetypes_Seo::robots_txt('User-agent: *', true), 'Sitemap: https://hs-manacost.ru/sitemap-archetypes.xml'), 'robots.txt advertises the sitemap');
+$mirror = true;
+check(!str_contains(HS_Archetypes_Seo::robots_txt('User-agent: *', true), 'sitemap-archetypes'), 'Not on the mirror');
+$mirror = false;
+request('/archetypes/c-thun-druid/');
+$graph = new class {
+    public array $added = [];
+    public function nodes() { return [['@type' => 'WebPage', '@id' => 'https://hs-manacost.ru/#webpage', 'url' => 'https://hs-manacost.ru/']]; }
+    public function add($node) { $this->added[] = $node; }
+};
+HS_Archetypes_Seo::graph($graph);
+$types = array_column($graph->added, '@type');
+check(in_array('BreadcrumbList', $types, true) && in_array('WebPage', $types, true), 'Schema has breadcrumbs and the page');
+$web = $graph->added[array_search('WebPage', $types, true)];
+check('https://hs-manacost.ru/archetypes/c-thun-druid/' === $web['url'] && 'Thing' === $web['about']['@type'], 'The page is about the archetype');
+check(!isset($web['about']['alternateName']), 'Schema has no name the page does not show');
+$list_graph = static function (string $uri): array {
+    page($uri);
+    $graph = new class {
+        public array $added = [];
+        public function nodes() { return []; }
+        public function add($node) { $this->added[] = $node; }
+    };
+    HS_Archetypes_Seo::graph($graph);
+    return array_column($graph->added, '@type');
+};
+check(in_array('ItemList', $list_graph('/archetypes/'), true), 'The plain list has the top-10 ItemList');
+check(!in_array('ItemList', $list_graph('/archetypes/?rank=legend&class=mage'), true), 'A filtered list has no ItemList');
+
+// --- Switch and links --------------------------------------------------------------------------
+$options[HS_Archetypes_Page::DISABLE_OPTION] = 1;
+check(['error' => '404'] === request('/archetypes/') && ['error' => '404'] === request('/archetypes/wild/'), 'The switch turns the section into a 404');
+check('disabled' === HS_Archetypes_Sync::run()['skipped'] && !isset($scheduled[HS_Archetypes_Sync::HOOK]), 'The switch stops the import');
+unset($options[HS_Archetypes_Page::DISABLE_OPTION]);
+$snap = HS_Archetypes_Data::snapshot();
+$snap['formats']['standard']['items']['c-thun-druid']['term'] = ['id' => 77, 'url' => '/deck-archetype/druid-ktuna/', 'name' => 'Друид К\'Туна', 'n' => 12];
+HS_Archetypes_Links::save($snap);
+ob_start();
+HS_Archetypes_Links::print_link(new WP_Term(77, 'Друид К\'Туна', 'druid-ktuna'));
+$link = ob_get_clean();
+check(str_contains($link, 'href="https://hs-manacost.ru/archetypes/c-thun-druid/"') && str_contains($link, 'муллиган'), 'Deck archetype pages link to the statistics');
+ob_start();
+HS_Archetypes_Links::print_link(new WP_Term(78, 'Другое', 'other'));
+check('' === ob_get_clean(), 'Unlinked terms print nothing');
+
+echo "PASS\n";

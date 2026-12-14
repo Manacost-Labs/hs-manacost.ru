@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Archetype statistics (/archetypes/) on a disposable integration WordPress with the Newspaper theme.
+set -euo pipefail
+ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+cd "$ROOT_DIR"
+# shellcheck source=ops/integration/scope.sh
+source "$ROOT_DIR/ops/integration/scope.sh"
+PROJECT_NAME=$(integration_project_name "$ROOT_DIR")
+docker_command=(docker)
+if ! docker info >/dev/null 2>&1; then docker_command=(sudo -n docker); fi
+if [[ "${1:-}" != --reuse ]]; then
+    if [[ -n $("${docker_command[@]}" ps --filter "label=com.docker.compose.project=$PROJECT_NAME" --format '{{.ID}}') ]]; then
+        echo 'This worktree already has an active integration stack; use --reuse only for an owned fixture.' >&2
+        exit 2
+    fi
+    trap '"$ROOT_DIR/ops/integration/stop.sh"' EXIT
+    "$ROOT_DIR/ops/integration/start.sh"
+fi
+site="$ROOT_DIR/.artifacts/integration/site"
+mkdir -p .artifacts/archetypes/screenshots "$site/.integration/archetypes"
+cp tests/fixtures/archetypes/*.json "$site/.integration/archetypes/"
+cp tests/archetypes/setup.php "$site/.integration/archetypes-setup.php"
+cp tests/archetypes/verify.php "$site/.integration/archetypes-verify.php"
+# Fresh copies of the code under test, also when reusing a stack.
+cp wordpress/mu-plugins/hs-archetypes.php "$site/wp-content/mu-plugins/"
+cp wordpress/mu-plugins/hs-manacost-site-header/tree.php "$site/wp-content/mu-plugins/hs-manacost-site-header/"
+rm -rf "$site/wp-content/mu-plugins/hs-archetypes"
+cp -a wordpress/mu-plugins/hs-archetypes "$site/wp-content/mu-plugins/"
+cp wordpress/plugins/wp-manacost-decks_old/templates/taxonomy-deck-archetype.php "$site/wp-content/plugins/wp-manacost-decks_old/templates/"
+find "$site/wp-content/mu-plugins/hs-archetypes" -type d -exec chmod 0755 {} +
+find "$site/wp-content/mu-plugins/hs-archetypes" "$site/wp-content/mu-plugins/hs-archetypes.php" -type f -exec chmod 0644 {} +
+# IndexPilot-like head: timing on template_redirect, social tags of the home page and the schema graph.
+cp tests/archetypes/head-plugin.php "$site/wp-content/mu-plugins/zz-archetypes-head-fixture.php"
+chmod 0644 "$site/wp-content/mu-plugins/zz-archetypes-head-fixture.php"
+compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file .artifacts/integration/runtime.env -f ops/integration/compose.yml)
+"${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/archetypes-setup.php > .artifacts/archetypes/fixture.json
+"${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
+    -v "$ROOT_DIR:/work" -w /work \
+    'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
+    node tests/archetypes/browser.mjs
+"${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/archetypes-verify.php
+# Staging is hidden from search engines: the same pages keep noindex, nofollow there.
+"${compose[@]}" run --rm -T cli option update blog_public 0 --quiet
+"${docker_command[@]}" run --rm --network host --cpus=1 --memory=512m --pids-limit=128 \
+    -v "$ROOT_DIR:/work" -w /work \
+    'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
+    node tests/archetypes/hidden.mjs
+"${compose[@]}" run --rm -T cli option update blog_public 1 --quiet
