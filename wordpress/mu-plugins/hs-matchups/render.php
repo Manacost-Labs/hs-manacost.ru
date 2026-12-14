@@ -39,16 +39,14 @@ final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
 	 */
 	private static function controls( string $format, array $args ): string {
 		$sets = array(
-			'format'    => array(
+			'format' => array(
 				'Формат',
 				array(
 					'standard' => 'Стандарт',
 					'wild'     => 'Вольный',
 				),
 			),
-			'rank'      => array( 'Ранг матчапов', 'wild' === $format ? array( 'legend' => 'Легенда' ) : HS_Matchups_Data::RANKS ),
-			'period'    => array( 'Игры архетипа · все ранги', HS_Matchups_Data::PERIODS ),
-			'min_games' => array( 'Минимум игр', HS_Matchups_Data::MINIMUMS ),
+			'rank'   => array( 'Ранг матчапов', 'wild' === $format ? array( 'legend' => 'Легенда' ) : HS_Matchups_Data::RANKS ),
 		);
 		$html = '<div class="mu-filters">';
 		foreach ( $sets as $key => list( $label, $choices ) ) {
@@ -145,14 +143,14 @@ final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
 		$html              = '<div class="mu-wide">' . self::ranges( $format, $args, $count );
 		$html             .= '<div class="mu-scroll" role="region" aria-label="Матрица матчапов" tabindex="0"><table><caption>Винрейт архетипа в строке против соперника в столбце</caption>'
 			. '<colgroup><col class="mu-axis">' . str_repeat( '<col>', count( $columns ) ) . '</colgroup>'
-			. '<thead><tr><th scope="col">Архетип<small>Игры · винрейт</small></th>';
+			. '<thead><tr><th scope="col">Архетип<small>Популярность · винрейт</small></th>';
 		foreach ( $columns as $slug => $item ) {
-			$html .= '<th scope="col">' . self::link( $format, $item ) . '<small aria-label="Популярность">' . esc_html( self::pct( $view['pop'][ $slug ] ) ) . '</small></th>';
+			$html .= '<th scope="col">' . self::link( $format, $item ) . '<small><span class="mu-sr">Популярность </span>' . esc_html( self::pct( $view['pop'][ $slug ] ) ) . '</small></th>';
 		}
 		$html .= '</tr></thead><tbody>';
 		$first = true;
 		foreach ( $rows as $slug => $item ) {
-			$html .= '<tr><th scope="row">' . self::link( $format, $item ) . '<small>' . esc_html( number_format( $item['games'], 0, ',', ' ' ) . ' · ' . self::pct( $view['totals'][ $slug ] ) ) . '</small></th>';
+			$html .= '<tr><th scope="row">' . self::link( $format, $item ) . '<small>' . esc_html( self::pct( $view['pop'][ $slug ] ) . ' · ' . self::pct( $view['totals'][ $slug ] ) ) . '</small></th>';
 			foreach ( $columns as $opponent => $other ) {
 				$html .= self::cell( $view['rows'][ $slug ][ $opponent ] ?? null, 'td', $first );
 				$first = false;
@@ -177,13 +175,15 @@ final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
 			$args['deck'] = $slug;
 			$html        .= '<a data-hs-soft href="' . esc_url( HS_Matchups_Page::url( $format, $args ) ) . '"' . ( $slug === $selected ? ' aria-current="true"' : '' ) . '>' . esc_html( $choice['name'] ) . '</a>';
 		}
-		$html .= '</div></details><div class="mu-own">' . self::link( $format, $item ) . '<small>' . esc_html( number_format( $item['games'], 0, ',', ' ' ) . ' игр · ' . self::pct( $view['totals'][ $selected ] ) ) . '</small></div>';
+		$html .= '</div></details><div class="mu-own">' . self::link( $format, $item ) . '<small>' . esc_html( 'Популярность ' . self::pct( $view['pop'][ $selected ] ) . ' · Винрейт ' . self::pct( $view['totals'][ $selected ] ) ) . '</small></div>';
 		$rates = $view['rows'][ $selected ];
 		arsort( $rates, SORT_NUMERIC );
 		if ( ! $rates ) {
 			return $html . '<div class="mu-empty">Нет матчапов</div></div>';
 		}
-		$html .= '<ol aria-label="Винрейт против соперников">';
+		$count = count( $rates );
+		$label = 'Винрейт по матчапам, ' . $count . ' ' . self::plural( $count, 'соперник', 'соперника', 'соперников' );
+		$html .= '<ol aria-label="' . esc_attr( $label ) . '">';
 		foreach ( $rates as $slug => $rate ) {
 			$html .= '<li>' . self::link( $format, $view['items'][ $slug ] ) . self::cell( $rate, 'span' ) . '</li>';
 		}

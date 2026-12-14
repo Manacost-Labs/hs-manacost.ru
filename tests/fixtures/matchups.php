@@ -4,9 +4,15 @@ define('ABSPATH', '/');
 define('MINUTE_IN_SECONDS', 60);
 define('DAY_IN_SECONDS', 86400);
 function check($ok, $what) { if (!$ok) throw new RuntimeException($what); }
-function add_filter($hook, $callback, $priority = 10, ...$args) { $GLOBALS['hooks'][$hook][] = $priority; }
+function add_filter($hook, $callback, $priority = 10, ...$args) { $GLOBALS['hooks'][$hook][] = $priority; $GLOBALS['callbacks'][$hook][] = $callback; }
 function add_action(...$args) { add_filter(...$args); }
-function do_action(...$args) {}
+function do_action($hook, ...$args) {
+    $GLOBALS['events'][$hook] = $args;
+    foreach ($GLOBALS['callbacks'][$hook] ?? [] as $callback) $callback(...$args);
+}
+function home_url($path = '') { return 'https://' . ($GLOBALS['host'] ?? 'hs-manacost.ru') . $path; }
+function esc_url($url) { return htmlspecialchars($url); }
+function rocket_clean_files($urls) { $GLOBALS['purges'][] = $urls; }
 function wp_strip_all_tags($s) { return strip_tags($s); }
 function wp_unslash($s) { return $s; }
 function wp_parse_url($url, $component) { return parse_url($url, $component); }
@@ -45,13 +51,46 @@ $body = ['state' => 'ok', 'fetched_at' => gmdate('c', time() - 1800), 'data' => 
     'headers' => ['Winrate', 'Archetype', 'Frost Mage', 'Shadow Priest'],
     'rows' => [['20%', '8%'], ['48', 'Shadow Priest', '35.2', '50'], ['52', 'Frost Mage', '', '64.8']],
 ]]]];
+$defaults = HS_Matchups_Page::selection('standard', ['period' => 'day', 'min_games' => '1000']);
+check(!isset($defaults['period']) && !isset($defaults['min_games']), 'Unsupported sample filters removed');
+check(HS_Matchups_Seo::robots_txt('', true) === '', 'No sitemap before first import');
+$catalogue = ['frost-mage' => ['slug' => 'frost-mage', 'games' => 1], 'shadow-priest' => ['slug' => 'shadow-priest', 'games' => 0]];
+$options[HS_Archetypes_Data::OPTION] = ['formats' => ['standard' => ['items' => $catalogue], 'wild' => ['items' => array_slice($catalogue, 0, 1)]]];
+HS_Archetypes_Data::forget();
 check(HS_Matchups_Sync::run()['updated'] === 3, 'Three published matrices');
+check($events['hs_matchups_sync_result'][0]['unmatched'] === 1, 'One dropped Wild name, counted once per matrix');
+$view = HS_Matchups_Data::view('standard', $defaults);
+check(count($view['items']) === 2 && $view['pop']['frost-mage'] === 20.0 && $view['totals']['frost-mage'] === 52.0, 'Only rank-native numbers');
+check(count($purges) === 1 && count($purges[0]) === 4, 'Both routes on both hosts');
+do_action('hs_archetypes_sync_result', ['updated' => 0]);
+check(count($purges) === 1, 'Avoid purging unchanged catalogue');
+do_action('hs_archetypes_sync_result', ['updated' => 1]);
+check(count($purges) === 2 && $purges[0] === $purges[1], 'Catalogue invalidates both routes');
+$map = 'Sitemap: https://hs-manacost.ru/sitemap-matchups.xml';
+check(in_array(10010, $hooks['robots_txt'], true) && in_array([HS_Matchups_Seo::class, 'serve_sitemap'], $callbacks['parse_request'], true), 'Sitemap hooks');
+check(substr_count(HS_Matchups_Seo::robots_txt($map, true), $map) === 1 && trim(HS_Matchups_Seo::robots_txt('', true)) === $map, 'Advertise once');
+check(HS_Matchups_Seo::robots_txt('', false) === '', 'Private robots');
+check(substr_count(HS_Matchups_Seo::sitemap_xml(), '<url>') === 1, 'Wild needs a displayable pair');
+$options[HS_Archetypes_Data::OPTION]['formats']['wild']['items'] = $catalogue;
+HS_Archetypes_Data::forget();
+$xml = HS_Matchups_Seo::sitemap_xml();
+foreach (['/matchups/', '/matchups/wild/'] as $path) check(str_contains($xml, '<loc>' . home_url($path) . '</loc>'), 'Canonical sitemap entry');
+check(substr_count($xml, '<lastmod>') === 2 && !str_contains($xml, '/?'), 'Bare paths and update dates');
+foreach (['hs-manacost.com', 'test.hs-manacost.ru'] as $host) {
+    check(HS_Matchups_Seo::robots_txt('', true) === '' && HS_Matchups_Seo::sitemap_xml() === '', 'No sitemap on mirror or staging');
+}
+unset($host);
+foreach (['hs_archetypes_disabled' => 1, 'hs_matchups_disabled' => 1, 'blog_public' => 0] as $option => $value) {
+    $options[$option] = $value;
+    check(HS_Matchups_Seo::robots_txt('', true) === '' && HS_Matchups_Seo::sitemap_xml() === '', 'No sitemap for ' . $option);
+    unset($options[$option]);
+}
 $before = $options;
 $first = $options['hs_matchups_standard_legend'];
 check($first['rows']['frost-mage']['shadow-priest'] === 64.8, 'Column order differs from row order');
 check($first['pop']['frost-mage'] === 20.0, 'Unlabelled share row');
 check(!isset($first['rows']['frost-mage']['frost-mage']), 'No mirror');
-check(HS_Matchups_Sync::run()['unchanged'] === 3, 'Idempotence');
+check(HS_Matchups_Sync::run()['unchanged'] === 3 && $events['hs_matchups_sync_result'][0]['unmatched'] === 0, 'Recheck even unchanged snapshots after catalogue update');
 $good = $body;
 foreach (['stale', 'earlier', 'bad', 'empty', 'truncated', 'duplicate', 'wrong', 'missing'] as $case) {
     $body = $good;

@@ -14,8 +14,6 @@ final class HS_Matchups_Page {
 	private const QUERY_VAR     = 'hs_matchups';
 	private const DEFAULTS      = array(
 		'rank'      => 'legend',
-		'period'    => 'patch',
-		'min_games' => '100',
 		'deck'      => '',
 		'group'     => '1',
 		'row_group' => '1',
@@ -58,6 +56,7 @@ final class HS_Matchups_Page {
 		add_filter( 'rocket_use_native_lazyload_images', array( self::class, 'native_lazyload' ) );
 		foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $prefix ) {
 			add_action( $prefix . self::DISABLE_OPTION, array( self::class, 'switched' ) );
+			add_action( $prefix . HS_Archetypes_Page::DISABLE_OPTION, array( self::class, 'purge' ) );
 		}
 	}
 
@@ -141,17 +140,8 @@ final class HS_Matchups_Page {
 	 */
 	public static function selection( string $format, array $input ): array {
 		$args = self::DEFAULTS;
-		foreach ( array(
-			'rank'      => HS_Matchups_Data::RANKS,
-			'period'    => HS_Matchups_Data::PERIODS,
-			'min_games' => HS_Matchups_Data::MINIMUMS,
-		) as $key => $allowed ) {
-			if ( is_string( $input[ $key ] ?? null ) && isset( $allowed[ $input[ $key ] ] ) ) {
-				$args[ $key ] = $input[ $key ];
-			}
-		}
-		if ( 'wild' === $format ) {
-			$args['rank'] = 'legend';
+		if ( 'wild' !== $format && is_string( $input['rank'] ?? null ) && isset( HS_Matchups_Data::RANKS[ $input['rank'] ] ) ) {
+			$args['rank'] = $input['rank'];
 		}
 		if ( is_string( $input['deck'] ?? null ) && HS_Archetypes_Data::valid_slug( $input['deck'] ) ) {
 			$args['deck'] = $input['deck'];

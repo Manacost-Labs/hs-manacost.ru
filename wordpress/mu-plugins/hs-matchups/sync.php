@@ -21,6 +21,18 @@ final class HS_Matchups_Sync {
 	public static function register(): void {
 		add_action( 'init', array( self::class, 'schedule' ) );
 		add_action( self::HOOK, array( self::class, 'cron' ) );
+		add_action( 'hs_archetypes_sync_result', array( self::class, 'catalogue_updated' ) );
+	}
+
+	/**
+	 * The catalogue controls which archetypes and names the matrix displays.
+	 *
+	 * @param array<string,mixed> $stats Catalogue import result.
+	 */
+	public static function catalogue_updated( array $stats ): void {
+		if ( ! empty( $stats['updated'] ) ) {
+			HS_Matchups_Page::purge();
+		}
 	}
 
 	/** WP-Cron entry point. */
@@ -46,6 +58,7 @@ final class HS_Matchups_Sync {
 			'unchanged' => 0,
 			'failed'    => 0,
 			'skipped'   => 0,
+			'unmatched' => 0,
 		);
 		if ( HS_Matchups_Page::disabled() ) {
 			wp_clear_scheduled_hook( self::HOOK );
@@ -56,7 +69,8 @@ final class HS_Matchups_Sync {
 			set_transient( self::LOCK, time(), 5 * MINUTE_IN_SECONDS );
 			try {
 				foreach ( self::SOURCES as $key => $source ) {
-					++$stats[ self::refresh( $key, $source ) ];
+					$result = self::refresh( $key, $source, $stats['unmatched'] );
+					++$stats[ $result ];
 				}
 				if ( $stats['updated'] ) {
 					HS_Matchups_Page::purge();
@@ -72,10 +86,11 @@ final class HS_Matchups_Sync {
 	/**
 	 * Replace a complete matrix in a single non-autoloaded option.
 	 *
-	 * @param string $key    Format and rank.
-	 * @param string $source Dataset identifier.
+	 * @param string $key       Format and rank.
+	 * @param string $source    Dataset identifier.
+	 * @param int    $unmatched Count of names missing from the catalogue across valid matrices.
 	 */
-	private static function refresh( string $key, string $source ): string {
+	private static function refresh( string $key, string $source, int &$unmatched ): string {
 		$result = Manacost_Koloda_API::get( '/datasets/' . $source, array(), 300 );
 		if ( is_wp_error( $result ) || ! empty( $result['stale'] ) ) {
 			return 'failed';
@@ -86,6 +101,8 @@ final class HS_Matchups_Sync {
 		if ( null === $next || $next['fetched'] < ( $current['fetched'] ?? 0 ) ) {
 			return 'failed';
 		}
+		$format     = explode( '_', $key, 2 )[0];
+		$unmatched += count( array_diff_key( $next['rows'], HS_Archetypes_Data::items( $format ) ) );
 		if ( $next === $current ) {
 			return 'unchanged';
 		}

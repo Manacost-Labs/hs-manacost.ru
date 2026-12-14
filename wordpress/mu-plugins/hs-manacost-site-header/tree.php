@@ -172,7 +172,7 @@ return array(
 							: array()
 						),
 						...(
-							class_exists( 'HS_Matchups_Page' ) && ! HS_Matchups_Page::disabled()
+							class_exists( 'HS_Matchups_Page' ) && ! HS_Matchups_Page::disabled() && ! HS_Archetypes_Page::disabled()
 							? array(
 								array(
 									'label' => 'Матчапы',

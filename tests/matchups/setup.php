@@ -8,7 +8,6 @@ if (in_array('reset', $args, true)) {
     delete_option('hs_matchups_standard_legend');
     return;
 }
-update_option('hs_manacost_site_header', '1', false);
 $decks = [
     ['Frost Mage', 'Фрост Маг', 'mage'], ['Shadow Priest', 'Жрец Тьмы', 'priest'],
     ['Quest Rogue', 'Квест Разбойник', 'rogue'], ['Blood DK', 'Рыцарь смерти на крови', 'deathknight'],
@@ -17,7 +16,7 @@ $decks = [
     ['Holy Paladin', 'Холи Паладин', 'paladin'], ['Control Warrior', 'Контроль Воин', 'warrior'],
     ['Aggro DH', 'Агро Охотник на демонов', 'demonhunter'],
 ];
-$names = $items = $volumes = [];
+$names = $items = [];
 for ($i = 0; $i < 96; ++$i) {
     [$en, $ru, $class] = $decks[$i % count($decks)];
     $suffix = $i < count($decks) ? '' : ' ' . (1 + intdiv($i, count($decks)));
@@ -25,17 +24,11 @@ for ($i = 0; $i < 96; ++$i) {
     $names[$en] = $ru . $suffix;
     $slug = HS_Archetypes_Data::slug($en);
     $items[$slug] = compact('en', 'slug', 'class') + ['name' => $en, 'games' => 6000 - $i * 60];
-    $volumes['week'][$slug] = ['games' => 4000 - $i * 41];
-    $volumes['day'][$slug] = ['games' => 1100 - $i * 10];
+    if ($i === 8) $items[$slug]['class'] = '';
 }
 add_filter('hs_archetypes_russian_name', static fn($name, $en) => $names[$en] ?? $name, 20, 2);
 $catalogue = ['items' => HS_Archetypes_Links::translate($items), 'fetched' => time()];
 update_option(HS_Archetypes_Data::OPTION, ['formats' => ['standard' => $catalogue, 'wild' => $catalogue]], false);
-foreach (['standard', 'wild'] as $format) {
-    foreach ($volumes as $period => $data) {
-        update_option(HS_Archetypes_Data::slice_option($format, 'all', $period), ['rows' => $data, 'fetched' => time()], false);
-    }
-}
 $sources = ['hsguru_matchups_legend' => 60, 'hsguru_matchups_diamond_4to1' => 34, 'hsguru_matchups_wild_legend' => 96];
 $requests = [];
 foreach ($sources as $source => $size) {
@@ -50,7 +43,7 @@ add_filter('pre_http_request', static function ($pre, $args, $url) use ($sources
     $columns = array_slice(array_keys($names), 0, $sources[$id]);
     $rows = [array_map(static fn($i) => round(18 / ($i + 1), 2) . '%', array_keys($columns))];
     foreach ($columns as $i => $name) {
-        $row = ['51.0', $name];
+        $row = [$id === 'hsguru_matchups_diamond_4to1' ? '53.0' : '51.0', $name];
         foreach ($columns as $j => $unused) {
             $row[] = $i === $j ? '' : (string) (50 + (($j - $i) % 7) * 3.5);
         }

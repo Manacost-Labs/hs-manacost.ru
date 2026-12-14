@@ -9,6 +9,8 @@ defined( 'ABSPATH' ) || exit;
 
 /** Metadata for core, AIOSEO and IndexPilot. */
 final class HS_Matchups_Seo {
+	private const SITEMAP_PATH = '/sitemap-matchups.xml';
+
 	/** Social tags whose content is replaced in the head of the pages. */
 	private const SOCIAL = '/(<meta\s+(?:property|name)="(og:title|og:description|og:url|og:image|og:image:secure_url|og:image:width|og:image:height|og:image:alt|twitter:title|twitter:description|twitter:image|twitter:card)"\s+content=")[^"]*(")/i';
 
@@ -39,6 +41,59 @@ final class HS_Matchups_Seo {
 		add_action( 'wp_head', array( self::class, 'head_start' ), PHP_INT_MIN + 1 );
 		add_action( 'wp_head', array( self::class, 'head_finish' ), PHP_INT_MAX - 1 );
 		add_action( 'indexpilot_schema_graph', array( self::class, 'graph' ), 20, 2 );
+		add_action( 'parse_request', array( self::class, 'serve_sitemap' ), 10 );
+		// After AIOSEO rebuilds robots.txt at 10000.
+		add_filter( 'robots_txt', array( self::class, 'robots_txt' ), 10010, 2 );
+	}
+
+	/** Only populated default views belong in the public primary sitemap. */
+	public static function sitemap_xml(): string {
+		if ( self::hidden() || HS_Matchups_Page::disabled() || HS_Archetypes_Page::disabled() || 'hs-manacost.ru' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) {
+			return '';
+		}
+		if ( class_exists( 'Manacost_Domain_Mirror' ) && ( Manacost_Domain_Mirror::is_mirror() || Manacost_Domain_Mirror::is_direct_host() ) ) {
+			return '';
+		}
+		$entries = '';
+		foreach ( array( 'standard', 'wild' ) as $format ) {
+			$view = HS_Matchups_Data::view( $format, HS_Matchups_Page::selection( $format, array() ) );
+			if ( $view ) {
+				$entries .= '<url><loc>' . esc_url( home_url( HS_Matchups_Page::path( $format ) ) ) . '</loc><lastmod>' . gmdate( 'c', $view['fetched'] ) . "</lastmod></url>\n";
+			}
+		}
+		return $entries ? '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n" . $entries . "</urlset>\n" : '';
+	}
+
+	/** Follow the domain mirror redirect and leave unavailable sitemaps to WordPress. */
+	public static function serve_sitemap(): void {
+		if ( self::SITEMAP_PATH !== HS_Matchups_Page::request_path() ) {
+			return;
+		}
+		$xml = self::sitemap_xml();
+		if ( '' === $xml ) {
+			return;
+		}
+		status_header( 200 );
+		header( 'Content-Type: application/xml; charset=UTF-8' );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'X-Robots-Tag: noindex, follow' );
+		echo $xml; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Only escaped canonical URLs and ISO dates in the XML.
+		exit;
+	}
+
+	/**
+	 * Advertise the sitemap only when it has entries.
+	 *
+	 * @param mixed $output    Robots.txt content.
+	 * @param mixed $is_public Search visibility.
+	 */
+	public static function robots_txt( $output, $is_public ): string {
+		$output = is_string( $output ) ? $output : '';
+		if ( ! $is_public || '' === self::sitemap_xml() ) {
+			return $output;
+		}
+		$line = 'Sitemap: ' . home_url( self::SITEMAP_PATH );
+		return str_contains( $output, $line ) ? $output : rtrim( $output ) . "\n" . $line . "\n";
 	}
 
 	/** The primary host owns both formats, including on the mirror. */
@@ -74,7 +129,7 @@ final class HS_Matchups_Seo {
 	/** Search description. */
 	public static function page_description(): string {
 		$format = 'wild' === HS_Matchups_Page::format() ? 'Вольного формата' : 'Стандарта';
-		return 'Матчапы архетипов ' . $format . ' в Hearthstone. Сравните винрейты колод против каждого соперника и выберите архетипы по числу игр за патч, неделю или сутки.';
+		return 'Матчапы архетипов ' . $format . ' в Hearthstone. Сравните винрейты колод против каждого соперника и оцените популярность архетипов на выбранном ранге.';
 	}
 
 	/** Only populated, unfiltered routes may be indexed. */

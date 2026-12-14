@@ -20,12 +20,18 @@ site="$ROOT_DIR/.artifacts/integration/site"
 out=.artifacts/matchups
 mkdir -p "$out" "$site/.integration"
 cp tests/matchups/setup.php "$site/.integration/matchups-setup.php"
-cp tests/archetypes/head-plugin.php "$site/wp-content/mu-plugins/zz-matchups-head-fixture.php"
+head_fixture="$site/wp-content/mu-plugins/aa-matchups-head-fixture.php"
+cp tests/archetypes/head-plugin.php "$head_fixture"
+# Load before the header registers, keeping the switch local to this suite.
+echo "define( 'HS_MANACOST_SITE_HEADER', true );" >> "$head_fixture"
+if [[ "${1:-}" == --reuse ]]; then
+    trap 'rm -f "$head_fixture"' EXIT
+fi
 cp -a wordpress/mu-plugins/hs-matchups{,.php} "$site/wp-content/mu-plugins/"
 cp wordpress/mu-plugins/manacost-koloda-api.php "$site/wp-content/mu-plugins/"
 cp wordpress/mu-plugins/hs-manacost-site-header/tree.php "$site/wp-content/mu-plugins/hs-manacost-site-header/"
 cp wordpress/mu-plugins/manacost-color-scheme/toggle.js "$site/wp-content/mu-plugins/manacost-color-scheme/"
-chmod -R a+rX "$site/wp-content/mu-plugins/hs-matchups" "$site/wp-content/mu-plugins/zz-matchups-head-fixture.php"
+chmod -R a+rX "$site/wp-content/mu-plugins/hs-matchups" "$head_fixture"
 compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file .artifacts/integration/runtime.env -f ops/integration/compose.yml)
 port=$(sed -n 's/^WP_TEST_PORT=//p' .artifacts/integration/runtime.env)
 url="http://127.0.0.1:$port/matchups/"
@@ -43,6 +49,16 @@ audit=.agents/skills/hearthpulse-page-port/scripts/audit_port_page.py
 python3 "$audit" --file "$out/standard.html" --host primary --expect-canonical https://hs-manacost.ru/matchups/
 python3 "$audit" --file "$out/wild.html" --host primary --expect-canonical https://hs-manacost.ru/matchups/wild/
 python3 "$audit" --file "$out/filtered.html" --host primary --expect-noindex --expect-canonical https://hs-manacost.ru/matchups/
+"${cli[@]}" option update hs_archetypes_disabled 1 --quiet
+curl -fsS "$url" > "$out/catalogue-off.html"
+"${cli[@]}" option delete hs_archetypes_disabled --quiet
+grep -q 'Нет данных' "$out/catalogue-off.html"
+menu_link="class=\"hs-hdr__link\" href=\"$url\""
+grep -Fq "$menu_link" "$out/standard.html"
+if grep -Fq "$menu_link" "$out/catalogue-off.html"; then
+    echo 'Menu item still available without the catalogue' >&2
+    exit 1
+fi
 "${cli[@]}" option update hs_matchups_disabled 1 --quiet
 status=$(curl -sS -o "$out/off.html" -w '%{http_code}' "$url")
 "${cli[@]}" option delete hs_matchups_disabled --quiet

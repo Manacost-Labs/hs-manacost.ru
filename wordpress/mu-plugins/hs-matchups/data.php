@@ -7,25 +7,14 @@
 
 defined( 'ABSPATH' ) || exit;
 
-/** The dataset has win rates per pair, but game counts are available only per archetype. */
+/** Rank-specific popularity and win rates, with no sample size or time slices. */
 final class HS_Matchups_Data {
-	public const RANKS    = array(
+	public const RANKS   = array(
 		'legend'  => 'Легенда',
 		'diamond' => 'Алмаз 4–1',
 	);
-	public const PERIODS  = array(
-		'patch' => 'Патч',
-		'week'  => 'Неделя',
-		'day'   => 'Сутки',
-	);
-	public const MINIMUMS = array(
-		100  => '100',
-		500  => '500',
-		1000 => '1 000',
-		5000 => '5 000',
-	);
-	public const COLUMNS  = 10;
-	public const ROWS     = 20;
+	public const COLUMNS = 10;
+	public const ROWS    = 20;
 
 	/**
 	 * Validate the square table, keeping the axes independent of the order of its rows.
@@ -129,8 +118,7 @@ final class HS_Matchups_Data {
 	}
 
 	/**
-	 * Read a single matrix and the existing all-rank volume slice. The catalogue supplies
-	 * translated names, class and real detail URLs. No provider request on a page view.
+	 * Use the catalogue only for translated names, classes and real detail URLs.
 	 *
 	 * @param string               $format Format.
 	 * @param array<string,string> $args   Validated selection.
@@ -141,9 +129,8 @@ final class HS_Matchups_Data {
 		$items = array();
 		$rows  = array();
 		if ( is_array( $data['rows'] ?? null ) && ! HS_Archetypes_Page::disabled() ) {
-			foreach ( HS_Archetypes_Data::rows( $format, 'all', $args['period'] ) as $item ) {
-				$slug = $item['slug'];
-				if ( isset( $data['rows'][ $slug ] ) && $item['games'] >= (int) $args['min_games'] && ! str_starts_with( $slug, 'other-' ) ) {
+			foreach ( HS_Archetypes_Data::items( $format ) as $slug => $item ) {
+				if ( isset( $data['rows'][ $slug ] ) && ! str_starts_with( $slug, 'other-' ) ) {
 					$items[ $slug ] = $item;
 				}
 			}

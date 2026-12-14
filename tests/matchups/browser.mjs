@@ -32,11 +32,9 @@ async function swap(selector) {
         return count;
     }, selector);
     await page.waitForFunction(count => performance.getEntriesByName('hs-soft-nav:end').length > count, n, {timeout: 6000});
-    await page.waitForTimeout(400);
     assert.equal(await page.evaluate(() => window.marker), 1);
 }
-async function performanceGate() {
-    await throttle(4);
+async function observeFrames() {
     assert(await page.evaluate(() => PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')));
     await page.evaluate(() => {
         window.framesSeen = [];
@@ -54,29 +52,74 @@ async function performanceGate() {
             }
         }).observe({ type: 'long-animation-frame' });
     });
-    const read = () => page.evaluate(() => {
-        const start = performance.getEntriesByName('hs-soft-nav:start').at(-1).startTime;
-        const end = performance.getEntriesByName('hs-soft-nav:end').at(-1).startTime;
-        return framesSeen.filter(f => f.end >= start && (f.jobs.length || f.start <= end + 50)).map(f => ({...f, delta: f.start - start, swap: end - start}));
-    });
-    // Positive control in a deliberately long job, outside the measured switches.
-    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => {
-        performance.mark('hs-soft-nav:start');
-        const end = performance.now() + 120;
-        while (performance.now() < end) { /* deliberate */ }
-        performance.mark('hs-soft-nav:end');
-        resolve();
-    })));
+}
+
+async function readFrames(prefix) {
+    await page.waitForTimeout(400);
+    return page.evaluate(key => {
+        const start = performance.getEntriesByName(key + ':start').at(-1).startTime;
+        const end = performance.getEntriesByName(key + ':end').at(-1).startTime;
+        return framesSeen.filter(f => f.end >= start && (f.jobs.length || f.start <= end + 50)).map(f => ({...f, delta: f.start - start, elapsed: end - start}));
+    }, prefix);
+}
+
+async function hoverSweep(control = false) {
+    await page.locator('.mu-scroll').evaluate(box => box.scrollIntoView({block: 'center'}));
+    await page.mouse.move(0, 0);
     await page.waitForTimeout(350);
-    const control = await read();
-    assert(control.some(f => f.blocking > 10), 'LoAF must detect the positive control');
+    const points = await rows.evaluateAll(trs => Array.from({length: 10}, (_, i) => {
+        const rect = trs[i % 5].cells[i + 1].getBoundingClientRect();
+        return [rect.x + rect.width / 2, rect.y + rect.height / 2];
+    }));
+    await page.evaluate(slow => {
+        if (slow) window.slowHighlight = true;
+        performance.mark('hover:start');
+    }, control);
+    for (const [x, y] of points) {
+        await page.mouse.move(x, y);
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    }
+    await page.evaluate(() => performance.mark('hover:end'));
+    assert.equal(await rows.nth(4).locator('td:hover').count(), 1);
+    assert(await rows.nth(4).evaluate(tr => tr.classList.contains('mu-lit')));
+    assert.equal(await page.locator('#hs-matchups col:nth-child(11).mu-lit').count(), 1);
+    return readFrames('hover');
+}
+
+async function performanceGate() {
+    // Delay the real highlight callback for one load, retaining the served script's source URL.
+    await page.route(base + '/wp-content/mu-plugins/hs-matchups/matchups.js*', async route => {
+        const response = await route.fetch();
+        const body = (await response.text()).replace('pending = requestAnimationFrame(() => {', `$&
+            if (window.slowHighlight) {
+                window.slowHighlight = false;
+                const end = performance.now() + 120;
+                while (performance.now() < end) { /* deliberate */ }
+            }`);
+        await route.fulfill({response, body});
+    }, {times: 1});
+    await page.goto(url);
+    await throttle(4);
+    await observeFrames();
+    const control = await hoverSweep(true);
+    assert(control.some(f => f.blocking > 10 && f.script > 50 &&
+        f.sources.some(([source, duration]) => source.startsWith('matchups.js') && duration > 50)),
+        'LoAF must attribute the delayed highlight to matchups.js');
     console.log('Control', control);
+    await throttle(1);
+    await page.mouse.move(0, 0);
+    await page.goto(url);
+    await page.waitForTimeout(500);
+    await page.evaluate(() => { window.marker = 1; });
+    await throttle(4);
+    await observeFrames();
     await swap(nav('rank') + ' a:not([aria-current])'); // Warm up the shared navigator.
+    await page.waitForTimeout(400);
     const bad = [];
     const results = [];
-    for (const key of ['rank', 'period', 'min_games', 'rank', 'period', 'format', 'group', 'row_group']) {
-        await swap(nav(key) + ' a:not([aria-current])');
-        const frames = await read();
+    for (const key of ['rank', 'group', 'rank', 'format', 'group', 'row_group', 'format', 'rank', 'hover']) {
+        if (key !== 'hover') await swap(nav(key) + ' a:not([aria-current])');
+        const frames = key === 'hover' ? await hoverSweep() : await readFrames('hs-soft-nav');
         const count = await rows.count();
         assert.equal(count, 20);
         if (key === 'row_group') {
@@ -118,8 +161,16 @@ async function functional() {
     assert.equal(await page.locator('h1').count(), 1);
     assert(await page.locator('.hs-hdr a[href="' + url + '"]').count() > 0);
     assert.equal(await page.locator('#hs-matchups a[href*="format="]').count(), 0);
-    assert.equal(await page.locator('#hs-matchups thead img').count(), 10);
-    assert.equal(await page.locator('#hs-matchups tbody img').count(), 20);
+    assert.equal(await page.locator('#hs-matchups thead img').count(), 9);
+    assert.equal(await page.locator('#hs-matchups tbody img').count(), 19);
+    assert.equal(await page.locator('#hs-matchups small[aria-label]').count(), 0);
+    assert.equal(await page.locator('#hs-matchups thead th').nth(1).locator('small').textContent(), 'Популярность 18,0%');
+    assert.equal(await rows.first().locator('small').textContent(), '18,0% · 51,0%');
+    assert.equal(await page.locator('.mu-own small').textContent(), 'Популярность 18,0% · Винрейт 51,0%');
+    assert.equal(await page.locator('.mu-mobile ol').getAttribute('aria-label'), 'Винрейт по матчапам, 59 соперников');
+    assert(await page.locator('thead .hs-arch-crest--none').evaluate(el =>
+        el.offsetWidth === 32 && el.offsetHeight === 32 && getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)'));
+    assert.equal(await page.locator('tbody .hs-arch-crest--none').evaluate(el => getComputedStyle(el).position), 'absolute');
     assert.equal(await rows.first().locator('a').textContent(), 'Фрост Маг');
     assert.equal(await rows.first().locator('a').getAttribute('href'), '/archetypes/frost-mage/');
     assert(await rows.first().locator('th').evaluate(th => {
@@ -168,8 +219,9 @@ async function functional() {
     await plain.route('**/*', local);
     const noJS = await plain.newPage();
     await noJS.goto(url, {waitUntil:'domcontentloaded'});
-    await noJS.locator(nav('period') + ' a').nth(1).click();
-    assert.match(noJS.url(), /period=week/);
+    await noJS.locator(nav('rank') + ' a').nth(1).click();
+    assert.match(noJS.url(), /rank=diamond/);
+    assert.equal(await noJS.locator('.mu-own small').textContent(), 'Популярность 18,0% · Винрейт 53,0%');
     await noJS.locator('.mu-mobile summary').tap();
     await noJS.locator('.mu-mobile details a').nth(2).tap();
     assert.equal(await noJS.locator('.mu-own a').textContent(), 'Квест Разбойник');
@@ -177,7 +229,7 @@ async function functional() {
 }
 
 try {
-    for (const [file, path] of [['standard', ''], ['wild', 'wild/'], ['filtered', '?period=week']]) {
+    for (const [file, path] of [['standard', ''], ['wild', 'wild/'], ['filtered', '?rank=diamond']]) {
         const response = await context.request.get(url + path);
         assert.equal(response.status(), 200);
         const html = await response.text();
@@ -186,7 +238,9 @@ try {
         assert(!html.includes('https://hs-manacost.ru/wp-content/'));
     }
     const filtered = await context.request.get(url + '?period=day&min_games=1000');
-    assert.equal(((await filtered.text()).match(/scope="row"/g) || []).length, 11);
+    const markup = (await filtered.text()).split('<main id="hs-matchups">')[1].split('</main>')[0];
+    assert.equal((markup.match(/scope="row"/g) || []).length, 20);
+    assert.doesNotMatch(markup, /min_games|period|Минимум игр|Игры архетипа|6 000/);
     assert.equal((await context.request.get(url + 'extra/', {maxRedirects: 0})).status(), 404);
     await page.goto(url);
     await page.evaluate(() => { window.marker = 1; });
