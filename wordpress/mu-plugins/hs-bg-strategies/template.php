@@ -54,7 +54,6 @@ function render(): void {
 								<?php echo esc_html( 'hs' === $period ? 'HSReplay' : 'Firestone' ); ?> · <?php echo esc_html( isset( $data['dates'][ $period ] ) ? 'обновлено ' . wp_date( 'd.m.Y H:i', $data['dates'][ $period ] ) : 'данные на 13.12.2026' ); ?>
 							</li>
 						<?php endforeach; ?>
-						<li><a href="#patch-leaders">Топ-3 по среднему месту</a></li>
 					</ul>
 				<?php endif; ?>
 				</div></div>

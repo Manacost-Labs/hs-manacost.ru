@@ -46,19 +46,13 @@ try {
 	await page.goto(origin + path);
 	await metadata();
 	assert.match(await page.title(), /^Сборки Полей сражений Hearthstone.*декабрь 2026/);
-	const leaders = Object.entries(rows).filter(([, r]) => r.sources.fs)
-		.sort((a, b) => a[1].sources.fs.stats.patch[100][0] - b[1].sources.fs.stats.patch[100][0]).slice(0, 3);
-	assert.equal(await app.locator('.hs-cat-head__stats a').getAttribute('href'), '#patch-leaders');
-	const summary = app.locator('#patch-leaders li');
-	assert.equal(await summary.count(), leaders.length);
-	for (const [i, [slug, row]] of leaders.entries()) {
-		const [place, games] = row.sources.fs.stats.patch[100];
-		assert.equal(await summary.nth(i).locator('a').getAttribute('href'), path + slug + '.html');
-		const text = (await summary.nth(i).innerText()).replace(/\s/g, '');
-		assert.ok(text.includes(place.toFixed(2).replace('.', ',')) && text.includes(String(games)));
-	}
-	assert.equal(await app.locator('#build-guide a[href$="murloc-hand.html"]').count(), 1);
-	assert.equal(await app.locator('#build-guide a[href="/battleground/heroes/"]').count(), 1);
+	assert.equal(await app.locator('#patch-leaders, #build-guide, a[href="#patch-leaders"]').count(), 0);
+	assert.equal(await app.locator('[data-stamp]:visible').getAttribute('data-stamp'), 'hs');
+	assert.equal(await app.locator('#browse .below a').getAttribute('href'), '/category/polya-srazhenij/gajdy-po-strategijam-polej-srazhenij/');
+	await app.locator('#about').press('Enter');
+	assert.ok(await app.locator('#method').isVisible());
+	await page.keyboard.press('Escape');
+	assert.ok(await app.locator('#method').isHidden());
 	assert.equal(await visible.count(), 19);
 	await sizes();
 	assert.equal(await app.locator('.hs-cat-head').evaluate(el => el.offsetHeight), 216);
