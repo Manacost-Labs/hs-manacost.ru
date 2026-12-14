@@ -36,6 +36,22 @@ aside while this section is on and comes back when it is switched off.
   script, and without the script by the `?sort=` header links;
 - links to related deck pages.
 
+**Filters without page loads** (owner rule: a filter never reloads the page, motion is smooth, nothing
+lags). Every filter is a plain link to a server-rendered address, so search engines and visitors without
+JavaScript get full pages. `archetypes.js` enhances them:
+- a class choice on a table that holds every class hides rows in place, with no request;
+- other choices read the same address from this site (`fetch`, same origin, list paths only), parse only
+  the masthead and `<main>` with `DOMParser`, swap the masthead, the switches and `.hs-arch-view`, and
+  push the real URL. Back and forward swap in place too; the document title follows;
+- answers are kept in memory (24 views) and read ahead on hover or focus; a new click aborts the
+  request in flight; a view that takes over 150 ms dims (`.is-loading`, `aria-busy`);
+- the view fades in over 180 ms and keeps its old height while it does; one gold bar per option group
+  slides to the chosen option. `prefers-reduced-motion` turns every transition off;
+- a screen-reader status line reads the new table caption.
+The browser suite checks: no page load (a window marker survives), URL, back and forward, the cache,
+an aborted request, the loading state, layout shift 0, no long task over 50 ms at 4x CPU, reduced
+motion and the no-JavaScript links. It records `.artifacts/archetypes/video/filters.webm`.
+
 The owner's rule: no explanatory or SEO prose in the page body. No intro paragraphs, how-to hints
 or repeated counts. The body has only the H1, one subtitle line in the masthead, control labels,
 column headers, data and real empty-state messages. SEO text lives in the title, description and schema.

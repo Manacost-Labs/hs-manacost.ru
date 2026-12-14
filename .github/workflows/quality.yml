@@ -245,6 +245,7 @@ jobs:
             .artifacts/archetypes/report.json
             .artifacts/archetypes/screenshots/
             .artifacts/archetypes/html/
+            .artifacts/archetypes/video/filters.webm
             .artifacts/arena-legendaries/report.json
             .artifacts/arena-legendaries/screenshots/
             .artifacts/arena-class-tiers/report.json

@@ -23,6 +23,8 @@ const head = page => page.evaluate(() => ({
 	ogUrl: [...document.querySelectorAll('meta[property="og:url"]')].map(m => m.content),
 	schema: [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => s.textContent).join('\n'),
 }));
+const swapsOf = p => p.evaluate(() => Number(document.getElementById('hs-archetypes').getAttribute('data-hs-arch-swaps') || 0));
+const afterSwap = (p, n) => p.waitForFunction(n => Number(document.getElementById('hs-archetypes').getAttribute('data-hs-arch-swaps') || 0) > n, n);
 const rows = page => page.locator('#hs-archetypes .hs-arch-table[data-hs-arch-sortable] tbody tr');
 const values = (page, column) => rows(page).evaluateAll((list, index) => list.map(row => parseFloat(row.children[index].getAttribute('data-value'))), column);
 
@@ -86,30 +88,127 @@ check(names.every((value, index) => index === 0 || names[index - 1].localeCompar
 
 // Slices: rank and period are plain links; filtered views are noindex and canonical to the list.
 await page.goto(`${base}/archetypes/`);
+await page.evaluate(() => { window.hsMarker = 'kept'; });
+let swaps = await swapsOf(page);
 await page.locator('#hs-archetypes .hs-arch-switch').getByRole('link', { name: 'Легенда', exact: true }).click();
-await page.waitForURL(/rank=legend/);
+await afterSwap(page, swaps);
+check(/rank=legend/.test(page.url()) && await page.evaluate(() => window.hsMarker) === 'kept', 'A rank link updates the URL without a page load');
 check((await page.locator('#hs-archetypes .hs-arch-switch__group').first().locator('[aria-current]').textContent()) === 'Легенда' && await rows(page).count() > 0, 'Legend slice');
+// The head (robots, canonical, schema) is the server's: read it from a fresh load of the same address.
+await page.goto(page.url());
 meta = await head(page);
 check(meta.robots.includes('noindex') && meta.canonical[0].endsWith('/archetypes/'), 'Slices are noindex, canonical to the list');
 check(!meta.schema.includes('"ItemList"'), 'A filtered list has no top-10 item list in the schema');
 
 // Class filter.
 await page.goto(`${base}/archetypes/`);
+await page.evaluate(() => { window.hsMarker = 'kept'; });
+const asked = [];
+const listen = request => { if (request.url().includes('/archetypes/')) asked.push(request.url()); };
+page.on('request', listen);
+swaps = await swapsOf(page);
 await page.locator('#hs-archetypes .hs-arch-classes a').filter({ has: page.locator('.hs-arch-classes__name', { hasText: /^Друид$/ }) }).click();
-await page.waitForURL(/class=druid/);
-const crests = await rows(page).evaluateAll(list => list.map(row => row.querySelector('.hs-arch-crest')?.getAttribute('src') || ''));
+await afterSwap(page, swaps);
+await page.waitForTimeout(250);
+page.off('request', listen);
+check(/class=druid/.test(page.url()) && await page.evaluate(() => window.hsMarker) === 'kept' && asked.length === 0, 'The class filter runs in place without a request: ' + asked.join(', '));
+check(await page.locator('#hs-archetypes .hs-arch-switch a').evaluateAll(links => links.every(link => link.href.includes('class=druid'))), 'Rank and period links keep the chosen class');
+const druidRows = page.locator('#hs-archetypes .hs-arch-table tbody tr:not([hidden])');
+check((await druidRows.first().locator('.hs-arch-table__n').textContent()).trim() === '1', 'Visible rows are renumbered');
+const crests = await druidRows.evaluateAll(list => list.map(row => row.querySelector('.hs-arch-crest')?.getAttribute('src') || ''));
 check(crests.length > 0 && crests.every(src => src.includes('/druid.')), 'Class filter keeps only Druid archetypes');
 check((await page.locator('#hs-archetypes .hs-arch-classes a[aria-current] .hs-arch-classes__name').textContent()) === 'Друид', 'Current class is marked');
 
 // Format switch.
 await page.goto(`${base}/archetypes/`);
+swaps = await swapsOf(page);
 await page.locator('#hs-archetypes .hs-arch-formats').getByRole('link', { name: 'Вольный', exact: true }).click();
-await page.waitForURL(`${base}/archetypes/wild/`);
-check(await rows(page).count() === fixture.wild && (await page.locator('h1').textContent()).includes('Вольного'), 'Wild list');
+await afterSwap(page, swaps);
+check(page.url() === `${base}/archetypes/wild/` && await rows(page).count() === fixture.wild && (await page.locator('h1').textContent()).includes('Вольного'), 'Wild list with its own masthead');
+check((await page.title()).startsWith('Архетипы Вольного формата'), 'The document title follows the swap');
+await page.goto(page.url());
 meta = await head(page);
 check(meta.canonical[0].endsWith('/archetypes/wild/') && !meta.robots.includes('noindex'), 'Wild list is its own indexable page');
 await page.screenshot({ path: `${shots}/wild-1440.png`, fullPage: true });
 
+// In-place filters: history, sliding bar, loading state, aborted and cached requests, no layout shift, short tasks.
+await page.addInitScript(() => {
+	window.hsShifts = [];
+	window.hsLong = [];
+	new PerformanceObserver(list => { for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.hsShifts.push(entry.value); }).observe({ type: 'layout-shift', buffered: true });
+	new PerformanceObserver(list => { for (const entry of list.getEntries()) window.hsLong.push([entry.startTime, entry.duration]); }).observe({ type: 'longtask', buffered: true });
+});
+await page.goto(`${base}/archetypes/`);
+await page.waitForTimeout(400);
+await page.evaluate(() => { window.hsMarker = 'kept'; window.hsShifts = []; });
+const period = name => page.locator('#hs-archetypes .hs-arch-switch').getByRole('link', { name, exact: true });
+swaps = await swapsOf(page);
+await period('Неделя').click();
+await afterSwap(page, swaps);
+check(/period=week/.test(page.url()) && (await page.locator('#hs-archetypes .hs-arch-switch__group').nth(1).locator('[aria-current]').textContent()) === 'Неделя', 'Period link swaps the view');
+await page.waitForTimeout(300);
+const barFit = await page.evaluate(() => [...document.querySelectorAll('#hs-archetypes .hs-arch-formats, #hs-archetypes .hs-arch-switch__group')].map(group => {
+	const current = group.querySelector('[aria-current]').getBoundingClientRect();
+	const line = group.querySelector('.hs-arch-ind').getBoundingClientRect();
+	return [line.left - current.left, line.width - current.width, line.bottom - current.bottom].map(Math.round);
+}));
+check(barFit.every(gaps => gaps.every(gap => Math.abs(gap) < 2)), 'The bar sits under the current option of every group: ' + JSON.stringify(barFit));
+check(await page.locator('#hs-archetypes .hs-arch-switch__group').nth(1).locator('.hs-arch-ind').evaluate(line => getComputedStyle(line).transitionDuration !== '0s'), 'The bar slides');
+swaps = await swapsOf(page);
+await page.goBack();
+await afterSwap(page, swaps);
+const backState = [page.url(), await page.locator('#hs-archetypes .hs-arch-switch__group').nth(1).locator('[aria-current]').textContent(), await page.evaluate(() => window.hsMarker)];
+check(!/period=/.test(backState[0]) && backState[1] === 'Текущий патч' && backState[2] === 'kept', 'Back restores the previous view in place: ' + backState.join(' | '));
+swaps = await swapsOf(page);
+await page.goForward();
+await afterSwap(page, swaps);
+check(/period=week/.test(page.url()), 'Forward restores the next view');
+// A cached view needs no second request.
+swaps = await swapsOf(page);
+await page.goBack();
+await afterSwap(page, swaps);
+const again = [];
+const listenAgain = request => { if (request.url().includes('period=week')) again.push(request.url()); };
+page.on('request', listenAgain);
+swaps = await swapsOf(page);
+await period('Неделя').click();
+await afterSwap(page, swaps);
+page.off('request', listenAgain);
+check(again.length === 0, 'A view read once is served from memory');
+// A slow answer shows the loading state; a second click aborts it and the late answer is never shown.
+await page.goBack();
+await page.waitForURL(url => !url.search.includes('period='));
+await page.route(/period=day/, async route => { await new Promise(resolve => setTimeout(resolve, 900)); await route.continue().catch(() => {}); });
+let aborted = false;
+page.on('requestfailed', request => { if (request.url().includes('period=day')) aborted = true; });
+await period('Сутки').click();
+await page.waitForSelector('#hs-archetypes .hs-arch-view.is-loading[aria-busy="true"]', { timeout: 800 });
+check(true, 'A slow answer dims the view');
+swaps = await swapsOf(page);
+await page.locator('#hs-archetypes .hs-arch-switch').getByRole('link', { name: 'Топ легенды', exact: true }).click();
+await afterSwap(page, swaps);
+await page.waitForTimeout(1200);
+check(/rank=top/.test(page.url()) && (await page.locator('#hs-archetypes .hs-arch-switch__group').nth(1).locator('[aria-current]').textContent()) === 'Текущий патч' && aborted, 'A second click aborts the first request and wins');
+check(await page.locator('#hs-archetypes .hs-arch-view.is-loading').count() === 0, 'No loading state is left behind');
+await page.unroute(/period=day/);
+const shift = await page.evaluate(() => window.hsShifts.reduce((sum, value) => sum + value, 0));
+check(shift < 0.01, `No unexpected layout shift on swaps: ${shift}`);
+// Short tasks on a swap with a 4x slower CPU.
+const cdp = await context.newCDPSession(page);
+await page.goto(`${base}/archetypes/`);
+await page.waitForTimeout(500);
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+const longest = [];
+for (const name of ['Легенда', 'Алмаз 4 – Легенда']) {
+	const since = await page.evaluate(() => performance.now());
+	swaps = await swapsOf(page);
+	await page.locator('#hs-archetypes .hs-arch-switch').getByRole('link', { name, exact: true }).click();
+	await afterSwap(page, swaps);
+	await page.waitForTimeout(400);
+	longest.push(await page.evaluate(since => Math.max(0, ...window.hsLong.filter(([start]) => start >= since).map(([, duration]) => duration)), since));
+}
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+check(longest.every(duration => duration <= 50), `No long task over 50 ms on a swap at 4x CPU: ${longest.join(', ')} ms`);
 // Detail navigation from the list.
 await page.goto(`${base}/archetypes/`);
 await rows(page).first().locator('a.hs-arch-name').click();
@@ -197,7 +296,42 @@ const calm = await browser.newContext({ viewport: { width: 1024, height: 900 }, 
 const still = await calm.newPage();
 await still.goto(`${base}/archetypes/`);
 check(await rows(still).count() === fixture.standard, 'Reduced motion page renders');
+let calmSwaps = await swapsOf(still);
+await still.locator('#hs-archetypes .hs-arch-switch').getByRole('link', { name: 'Неделя', exact: true }).click();
+await afterSwap(still, calmSwaps);
+check(await still.evaluate(() => ['.hs-arch-view', '.hs-arch-ind'].every(selector => getComputedStyle(document.querySelector('#hs-archetypes ' + selector)).transitionDuration.split(',').every(value => parseFloat(value) === 0))), 'Reduced motion swaps without animation');
 await calm.close();
+
+// Without JavaScript every filter is a plain link to a server-rendered page.
+const plain = await browser.newContext({ viewport: { width: 1024, height: 900 }, javaScriptEnabled: false });
+const bare = await plain.newPage();
+await bare.goto(`${base}/archetypes/`);
+await bare.locator('#hs-archetypes .hs-arch-switch').getByRole('link', { name: 'Легенда', exact: true }).click({ noWaitAfter: true });
+await bare.waitForURL(/rank=legend/, { waitUntil: 'domcontentloaded' });
+check(/rank=legend/.test(bare.url()) && (await bare.locator('#hs-archetypes .hs-arch-switch__group').first().locator('[aria-current]').textContent()) === 'Легенда', 'Without JavaScript a rank link loads the filtered page');
+await bare.locator('#hs-archetypes .hs-arch-classes a').filter({ has: bare.locator('.hs-arch-classes__name', { hasText: /^Друид$/ }) }).click({ noWaitAfter: true });
+await bare.waitForURL(/class=druid/, { waitUntil: 'domcontentloaded' });
+check(/class=druid/.test(bare.url()) && await bare.locator('#hs-archetypes .hs-arch-table tbody tr').count() >= 1, 'Without JavaScript the class filter loads the filtered page');
+await plain.close();
+
+// A short recording of the in-place filters for the review.
+const film = await browser.newContext({ viewport: { width: 1024, height: 800 }, recordVideo: { dir: `${out}/video`, size: { width: 1024, height: 800 } } });
+const reel = await film.newPage();
+await reel.goto(`${base}/archetypes/`);
+await reel.waitForTimeout(600);
+for (const [selector, name] of [['.hs-arch-switch', 'Легенда'], ['.hs-arch-switch', 'Неделя'], ['.hs-arch-switch', 'Все ранги']]) {
+	await reel.locator(`#hs-archetypes ${selector}`).getByRole('link', { name, exact: true }).click();
+	await reel.waitForTimeout(700);
+}
+await reel.locator('#hs-archetypes .hs-arch-classes a').nth(2).click();
+await reel.waitForTimeout(700);
+await reel.locator('#hs-archetypes .hs-arch-classes a').first().click();
+await reel.waitForTimeout(700);
+await reel.locator('#hs-archetypes .hs-arch-formats').getByRole('link', { name: 'Вольный', exact: true }).click();
+await reel.waitForTimeout(900);
+const video = reel.video();
+await film.close();
+await video.saveAs(`${out}/video/filters.webm`);
 
 // Unknown archetypes are real 404s; old paths are moved permanently.
 for (const path of ['/archetypes/no-such-deck/', '/archetypes/wild/wild/', '/archetypes/c-thun-druid/extra/']) {

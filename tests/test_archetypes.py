@@ -48,8 +48,12 @@ class ArchetypesTest(unittest.TestCase):
         result = subprocess.run(["node", "--check", str(script)], capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
         source = script.read_text(encoding="utf-8")
-        for banned in ("fetch(", "XMLHttpRequest", "innerHTML", "eval("):
+        # Markup comes only from this site's own list pages, parsed by DOMParser: no string HTML injection.
+        for banned in ("XMLHttpRequest", "innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("):
             self.assertNotIn(banned, source)
+        self.assertEqual(source.count("window.fetch("), 1)
+        self.assertIn("credentials: 'same-origin'", source)
+        self.assertIn("url.origin === window.location.origin && LIST_PATH.test(url.pathname)", source)
 
     def test_page_never_calls_the_provider(self):
         for path in PLUGIN.glob("*.php"):
