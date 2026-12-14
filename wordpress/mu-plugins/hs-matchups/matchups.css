@@ -49,6 +49,7 @@ html[data-hs-theme="dark"] #hs-matchups {
 #hs-matchups ul:not(.has-swap-bar) [aria-current], #hs-matchups .hs-swap-bar {
 	box-shadow: inset 0 -3px var(--gold);
 }
+#hs-matchups .hs-swap-bar { transform-origin: left center; }
 #hs-matchups .hs-swap-bar.is-moving { transition-property: transform; }
 #hs-matchups .mu-ranges { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 22px; }
 #hs-matchups .mu-pages { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center; margin-bottom: 12px; }

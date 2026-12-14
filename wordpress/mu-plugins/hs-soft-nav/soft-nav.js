@@ -247,10 +247,12 @@
 
 	function place(bar, item, animate) {
 		const at = item instanceof Element ? box(item) : item;
+		// Plain underlines can change width on the compositor. Keep decorated bars at their natural size.
+		const scale = bar.closest('[data-hs-swap-scale]');
 		bar.classList.toggle('is-moving', Boolean(animate) && !motion.matches);
-		bar.style.width = `${at.width}px`;
+		bar.style.width = scale ? '1px' : `${at.width}px`;
 		bar.style.height = `${at.height}px`;
-		bar.style.transform = `translate(${at.left}px, ${at.top}px)`;
+		bar.style.transform = `translate(${at.left}px, ${at.top}px)` + (scale ? ` scaleX(${at.width})` : '');
 		bar.hidden = false;
 	}
 

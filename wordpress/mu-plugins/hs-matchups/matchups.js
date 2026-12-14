@@ -44,7 +44,10 @@
 			const value = values[i];
 			if (cell.isEqualNode(value)) continue;
 			if (cell.tagName === 'TD') {
-				if (cell.className !== value.className) cell.className = value.className;
+				if (cell.className !== value.className) {
+					if (value.className) cell.className = value.className;
+					else cell.removeAttribute('class');
+				}
 				if (cell.firstChild.data !== value.firstChild.data) cell.firstChild.data = value.firstChild.data;
 			} else if (cell.firstElementChild?.matches('a')) {
 				updateHeading(cell, value);

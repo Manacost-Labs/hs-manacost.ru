@@ -162,17 +162,53 @@ async function checkServerView() {
     assert.equal(response.status(), 200);
     const [live, server] = await page.evaluate(html => {
         const view = root => Array.from(root.querySelectorAll('h1, #hs-matchups :is(a, small, td, li > span:not(.hs-swap-bar))'),
-            el => [el.textContent, el.className, el.getAttribute('href'), el.getAttribute('aria-current'),
+            el => [el.textContent, el.getAttribute('class'), el.getAttribute('href'), el.getAttribute('aria-current'),
                 el.querySelector('.hs-arch-crest')?.style.backgroundImage]);
         return [view(document), view(new DOMParser().parseFromString(html, 'text/html'))];
     }, await response.text());
     assert.deepEqual(live, server);
 }
 
+async function checkInterruptedSwaps() {
+    const groups = page.locator(nav('group') + ' a');
+    const initial = await page.evaluate(() => history.length);
+    // Hold each response until the second click. No dependency on host speed or the prefetch timer.
+    const first = Promise.withResolvers();
+    await page.route(url + '?group=2', async route => { await first.promise; await route.continue(); }, {times: 1});
+    await groups.nth(1).dblclick();
+    first.resolve();
+    await page.waitForURL(url + '?group=2');
+    await checkServerView();
+    assert.equal(await page.evaluate(() => history.length), initial + 1);
+
+    const pending = Promise.withResolvers();
+    const target = url + '?group=3';
+    await page.route(target, async route => { await pending.promise; await route.continue(); }, {times: 1});
+    const aborted = page.waitForEvent('requestfailed', request => request.url() === target);
+    // Native focus would prefetch before the click. Start this request directly from the click handler.
+    await groups.nth(2).evaluate(link => link.click());
+    await page.waitForSelector('[data-hs-swap="matchups"][aria-busy="true"]');
+    await groups.nth(1).click();
+    pending.resolve();
+    await aborted;
+    assert.equal(page.url(), url + '?group=2');
+    assert.equal(await page.evaluate(() => history.length), initial + 1);
+    assert.equal(await page.locator('.hs-swap[aria-busy], .hs-swap.is-loading').count(), 0);
+    await checkServerView();
+    await swap(nav('group') + ' a');
+    await checkServerView();
+}
+
 async function checkUpdates() {
     const format = await page.locator(nav('format')).elementHandle();
     const mage = await rows.first().locator('.hs-arch-crest').elementHandle();
     await swap(nav('rank') + ' a:not([aria-current])');
+    assert(await page.locator(nav('rank') + ' .hs-swap-bar').evaluate(async bar => {
+        await Promise.all(bar.getAnimations().map(animation => animation.finished));
+        const selected = bar.parentElement.querySelector('[aria-current]').getBoundingClientRect();
+        const rect = bar.getBoundingClientRect();
+        return Math.abs(selected.left - rect.left) < 1 && Math.abs(selected.width - rect.width) < 1;
+    }), 'The underline follows the position and width of the selected rank');
     assert(await format.evaluate(el => el.isConnected), 'Rank keeps the format switch in place');
     assert(await mage.evaluate(el => el.isConnected), 'Rank keeps the same archetype crest');
     assert.equal(await rows.first().locator('small').textContent(), '18,0% · 53,0%');
@@ -197,6 +233,7 @@ async function functional() {
     assert(await page.locator('.hs-hdr a[href="' + url + '"]').count() > 0);
     assert.equal(await page.locator('#hs-matchups a[href*="format="]').count(), 0);
     await checkUpdates();
+    await checkInterruptedSwaps();
     assert.equal(await page.locator('#hs-matchups img').count(), 0);
     assert.equal(await page.locator('thead .hs-arch-crest:not(.hs-arch-crest--none)').count(), 9);
     assert.equal(await page.locator('tbody .hs-arch-crest:not(.hs-arch-crest--none)').count(), 19);
