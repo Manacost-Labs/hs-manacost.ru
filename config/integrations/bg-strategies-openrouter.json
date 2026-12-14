@@ -1,0 +1,16 @@
+{
+  "name": "bg-strategies-openrouter",
+  "owner": "hs-bg-strategies",
+  "purpose": "Write and verify short Russian Battlegrounds guides after roster or card changes",
+  "direction": "outbound",
+  "endpoints": ["https://openrouter.ai/api/v1/chat/completions"],
+  "authentication": {"method": "Bearer", "file": "/etc/hs-manacost/bg-strategies-openrouter.key"},
+  "data_classes": ["public Russian tribe and card facts", "generated draft for verification"],
+  "timeout_seconds": 18,
+  "retry": {"max_attempts": 3, "backoff": "At least six hours per input, one day on 401/402/403. No request-level retries."},
+  "idempotency": "SHA256 of provider IDs, unordered card roles and localized facts. Reserve before billing. Keep last verified publication on error.",
+  "rate_limit": "One guide per hour, eight attempts per UTC day. HTTP 429 pauses the queue for Retry-After within 1–24 hours.",
+  "observability": "hs_bg_strategies_progress holds last check, result, patch, daily count, retries by input hash and slugs for editorial review. No HTTP bodies.",
+  "degradation": "Existing editorial or verified guides and manual overrides remain available.",
+  "disable_switch": {"constant":"HS_BG_STRATEGIES_AI_DISABLED","disabled_value":true,"owner":"site administrator"}
+}

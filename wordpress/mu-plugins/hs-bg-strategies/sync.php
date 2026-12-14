@@ -83,24 +83,20 @@ final class HS_BG_Strategies_Sync {
 		try {
 			$deadline = time() + 40;
 			$rows     = HS_BG_Strategies::catalog()['rows'];
-			$ids      = array();
-			foreach ( $rows as $row ) {
-				foreach ( $row['sources'] as $key => $source ) {
-					$ids[ $key ][ $source['id'] ] = true;
-				}
-			}
-			$stored = get_option( self::OPTION, array() );
-			$next   = $stored;
-			$slices = array(
+			$ids      = self::source_ids( $rows );
+			$stored   = get_option( self::OPTION, array() );
+			$next     = $stored;
+			$slices   = array(
 				'hs' => self::ratings( 'hs', $ids['hs'] ),
 				'fs' => self::ratings( 'fs', $ids['fs'] ),
 			);
 			foreach ( self::PERIODS as $key => $period ) {
-				$slices[ $key ] = self::period( $period, $ids['fs'], $deadline );
+				$slices[ $key ] = self::period( $period, $slices['fs']['rows'] ?? $ids['fs'], $deadline );
 			}
 			foreach ( $slices as $key => $slice ) {
 				if ( null !== $slice && $slice['at'] >= ( $stored[ $key ]['at'] ?? 0 ) ) {
-					$next[ $key ] = $slice;
+					$slice['rows'] += $stored[ $key ]['rows'] ?? array();
+					$next[ $key ]   = $slice;
 				}
 			}
 			if ( $stored !== $next && update_option( self::OPTION, $next, false ) ) {
@@ -114,13 +110,29 @@ final class HS_BG_Strategies_Sync {
 	}
 
 	/**
+	 * Index published builds by provider for the ratings and MMR feeds.
+	 *
+	 * @param array<string,mixed> $rows Published strategies.
+	 * @return array<string,array<int|string,bool>>
+	 */
+	private static function source_ids( array $rows ): array {
+		$ids = array();
+		foreach ( $rows as $row ) {
+			foreach ( $row['sources'] as $key => $source ) {
+				$ids[ $key ][ $source['id'] ] = true;
+			}
+		}
+		return $ids;
+	}
+
+	/**
 	 * Read a fresh JSON resource only.
 	 *
 	 * @param string               $path  Allowlisted path.
 	 * @param array<string, mixed> $query Fixed feed filters.
 	 * @return array<string, mixed>
 	 */
-	private static function fetch( string $path, array $query = array() ): array {
+	public static function fetch( string $path, array $query = array() ): array {
 		$response = Manacost_Koloda_API::get( $path, $query, 300 );
 		return is_wp_error( $response ) || $response['stale'] ? array() : $response['data'];
 	}
@@ -130,7 +142,7 @@ final class HS_BG_Strategies_Sync {
 	 *
 	 * @param mixed $value ISO timestamp.
 	 */
-	private static function stamp( $value ): int {
+	public static function stamp( $value ): int {
 		$at = is_string( $value ) && preg_match( '/^\d{4}-\d{2}-\d{2}T/', $value ) ? strtotime( $value ) : false;
 		return $at && $at >= time() - 3 * DAY_IN_SECONDS && $at <= time() + 300 ? $at : 0;
 	}
@@ -140,7 +152,7 @@ final class HS_BG_Strategies_Sync {
 	 *
 	 * @return array<string, mixed>|null
 	 */
-	private static function hs_ratings(): ?array {
+	public static function hs_ratings(): ?array {
 		$data = self::fetch( '/datasets/' . self::HS );
 		$list = $data['data']['structured'] ?? array();
 		if ( self::HS !== ( $data['source_id'] ?? null ) || 'bg_comps' !== ( $list['type'] ?? null ) || false !== ( $list['blocked'] ?? true ) ) {
@@ -170,7 +182,7 @@ final class HS_BG_Strategies_Sync {
 	}
 
 	/**
-	 * Validate the complete editorial set and ignore unrelated new strategies.
+	 * A retired ID must not stop updates for other compositions. Keep the last stats for missing IDs.
 	 *
 	 * @param string                  $key Provider.
 	 * @param array<int|string, bool> $ids Expected compositions.
@@ -200,7 +212,7 @@ final class HS_BG_Strategies_Sync {
 			$rows[ $id ] = $rating;
 		}
 		ksort( $rows );
-		return count( $rows ) === count( $ids ) ? compact( 'at', 'rows' ) : null;
+		return $rows ? compact( 'at', 'rows' ) : null;
 	}
 
 	/**
@@ -210,7 +222,7 @@ final class HS_BG_Strategies_Sync {
 	 * @param bool                 $hs   Whether to use the HSReplay format.
 	 * @return array<string, string>|null
 	 */
-	private static function rating( array $item, bool $hs ): ?array {
+	public static function rating( array $item, bool $hs ): ?array {
 		$rating = $hs ? $item : ( $item['metrics'] ?? array() );
 		$tier   = $rating[ $hs ? 'tier' : 'power_level' ] ?? null;
 		$diff   = $rating['difficulty'] ?? null;
@@ -251,9 +263,9 @@ final class HS_BG_Strategies_Sync {
 	/**
 	 * Never mix MMR brackets from separate upstream publications.
 	 *
-	 * @param string                  $period   API period.
-	 * @param array<int|string, bool> $ids      Expected compositions.
-	 * @param int                     $deadline Stop starting requests after this time.
+	 * @param string                   $period   API period.
+	 * @param array<int|string, mixed> $ids      Active compositions.
+	 * @param int                      $deadline Stop starting requests after this time.
 	 * @return array<string, mixed>|null
 	 */
 	private static function period( string $period, array $ids, int $deadline ): ?array {
@@ -296,7 +308,7 @@ final class HS_BG_Strategies_Sync {
 	 * @param bool               $details Whether ranks or difficulties changed.
 	 * @param array<int, string> $slugs   Editorial routes.
 	 */
-	private static function purge( bool $details, array $slugs ): void {
+	public static function purge( bool $details, array $slugs ): void {
 		if ( ! function_exists( 'rocket_clean_files' ) ) {
 			return;
 		}

@@ -10,6 +10,14 @@
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/hs-bg-strategies/sync.php';
+require_once __DIR__ . '/hs-bg-strategies/sources.php';
+require_once __DIR__ . '/hs-bg-strategies/library.php';
+require_once __DIR__ . '/hs-bg-strategies/writer.php';
+require_once __DIR__ . '/hs-bg-strategies/examples.php';
+require_once __DIR__ . '/hs-bg-strategies/automation.php';
+require_once __DIR__ . '/hs-bg-strategies/editor.php';
+add_action( 'init', array( Manacost\BGStrategies\Automation::class, 'schedule' ) );
+add_action( Manacost\BGStrategies\Automation::HOOK, array( Manacost\BGStrategies\Automation::class, 'run' ) );
 HS_BG_Strategies_Sync::register();
 require_once __DIR__ . '/hs-bg-strategies/seo.php';
 require_once __DIR__ . '/hs-bg-strategies/embed.php';
@@ -64,11 +72,23 @@ final class HS_BG_Strategies {
 	 */
 	public static function catalog(): array {
 		if ( null === self::$catalog ) {
-			$file          = __DIR__ . '/hs-bg-strategies/catalog.json';
-			$data          = is_readable( $file ) ? wp_json_file_decode( $file, array( 'associative' => true ) ) : null;
-			self::$catalog = is_array( $data ) ? HS_BG_Strategies_Sync::apply( $data ) : array();
+			self::$catalog = HS_BG_Strategies_Sync::apply( Manacost\BGStrategies\Automation::apply( self::bundled() ) );
 		}
 		return self::$catalog;
+	}
+
+	/**
+	 * Read the editorial fallback independently of mutable overlays.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function bundled(): array {
+		$file = __DIR__ . '/hs-bg-strategies/catalog.json';
+		$data = is_readable( $file ) ? wp_json_file_decode( $file, array( 'associative' => true ) ) : null;
+		return is_array( $data ) ? $data : array(
+			'rows'  => array(),
+			'cards' => array(),
+		);
 	}
 
 	/** Selected strategy, or the listing. */

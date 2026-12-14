@@ -99,6 +99,16 @@ foreach (['timeout','wrong','mixed','partial','duplicate','bounds','stale'] as $
 $fault = '';
 $hooks[$hook]();
 expect(HS_BG_Strategies_Sync::apply($catalog)['rows']['undead-attack']['sources']['fs']['stats']['patch'] !== $stats['patch'], 'Recovery');
+// Retiring a provider ID should not freeze every other strategy after a patch.
+$prior = $catalog;
+unset($catalog['rows']['beast-blessing']);
+$old = HS_BG_Strategies_Sync::apply($prior)['rows'];
+$now += 60;
+$hooks[$hook]();
+$after = HS_BG_Strategies_Sync::apply($prior)['rows'];
+expect($after['beast-blessing']['sources'] === $old['beast-blessing']['sources'], 'Retain previous sample for missing ID');
+expect($after['undead-attack']['sources']['fs']['stats'] !== $old['undead-attack']['sources']['fs']['stats'], 'Advance the active set');
+$catalog = $prior;
 define('HS_BG_STRATEGIES_SYNC_DISABLED', true);
 $calls = 0;
 $hooks[$hook]();
