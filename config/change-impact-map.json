@@ -20,6 +20,16 @@
   },
   "rules": [
     {
+      "patterns": ["wordpress/mu-plugins/hs-assets.php", "wordpress/mu-plugins/hs-assets/**", "tests/test_assets.py", "tests/fixtures/assets.php"],
+      "owner": "hearthstone-downloads",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "seo", "responsive-ui", "accessibility"],
+      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_assets tests.test_footer", "make visual", "./ops/smoke-check.sh staging"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-manacost-ad-rates.php", "wordpress/mu-plugins/hs-manacost-ad-rates/**", "tests/test_ad_rates.py", "tests/fixtures/ad_rates.php"],
       "owner": "advertising-rates",
       "classified": true,

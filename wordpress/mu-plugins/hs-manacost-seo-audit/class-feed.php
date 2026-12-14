@@ -246,6 +246,7 @@ final class HS_Manacost_SEO_Feed {
 		echo '<ul class="hs-decks-context hs-decks-head__stats">';
 		echo '<li>' . esc_html( self::MODES[ $mode ] ?? ( '' === $mode ? 'Все режимы' : 'Выбранный режим' ) ) . '</li>';
 		if ( $updated > 0 ) {
+			HS_Manacost_SEO_Feed_Sitemap::deck( $updated );
 			echo '<li>Последняя колода <b><time data-feed-updated="' . (int) $updated . '" datetime="' . esc_attr( gmdate( 'c', $updated ) ) . '">' . esc_html( (string) wp_date( 'd.m.Y H:i T', $updated ) ) . '</time></b></li>';
 		}
 		echo '</ul>';
@@ -262,7 +263,7 @@ final class HS_Manacost_SEO_Feed {
 		if ( $show ) {
 			echo '<section class="hs-decks-method"><h2>Как мы выбираем колоды</h2>'
 				. '<p>В ленте собраны колоды игроков и стримеров, в том числе из турнирных партий. По умолчанию новые списки идут первыми. В фильтрах можно выбрать период, режим и источник.</p>'
-				. '<p>Винрейт относится к указанным играм. На малой выборке результат сильнее зависит от соперников и опыта игрока. Сравните <a href="' . esc_url( home_url( '/archetypes/' ) ) . '">винрейт и популярность архетипов</a> или почитайте <a href="' . esc_url( home_url( '/category/meta-game/' ) ) . '">разборы меты</a>.</p></section>';
+				. '<p>Винрейт относится к указанным играм. На малой выборке результат сильнее зависит от соперников и опыта игрока. Сравните <a href="' . esc_url( home_url( '/archetypes/' ) ) . '">винрейт и популярность архетипов</a> или почитайте <a href="' . esc_url( home_url( '/category/meta-game/' ) ) . '">разборы меты</a>. Изменения баланса ищите в <a href="' . esc_url( home_url( '/lenta-sajta-hearthstone/' ) ) . '">новостях и обновлениях Hearthstone</a>.</p></section>';
 		}
 	}
 }
