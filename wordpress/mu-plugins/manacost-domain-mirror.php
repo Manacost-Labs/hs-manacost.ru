@@ -17,6 +17,7 @@ final class Manacost_Domain_Mirror {
 
 	private const PRIMARY_HOST = 'hs-manacost.ru';
 	private const MIRROR_HOST  = 'hs-manacost.com';
+	private const DIRECT_HOST  = 'direct.hs-manacost.ru';
 
 	/**
 	 * Whether output buffering has already started for the current request.
@@ -33,13 +34,15 @@ final class Manacost_Domain_Mirror {
 		add_action( 'parse_request', array( __CLASS__, 'redirect_mirror_sitemaps' ), -1000 );
 		add_action( 'send_headers', array( __CLASS__, 'send_mirror_headers' ), 1000 );
 		add_filter( 'wp_headers', array( __CLASS__, 'filter_headers' ), 1000 );
-		add_filter( 'wp_robots', array( __CLASS__, 'filter_robots' ), 1000 );
+		add_filter( 'wp_robots', array( __CLASS__, 'filter_robots' ), 999999 );
+		add_filter( 'indexpilot_robots', array( __CLASS__, 'filter_indexpilot_robots' ), 999999 );
 		add_filter( 'robots_txt', array( __CLASS__, 'filter_robots_txt' ), 1000, 2 );
 		add_filter( 'redirect_canonical', array( __CLASS__, 'filter_redirect' ), 1000, 2 );
 		add_filter( 'wp_redirect', array( __CLASS__, 'filter_redirect' ), 1000, 2 );
 		add_filter( 'allowed_redirect_hosts', array( __CLASS__, 'allowed_redirect_hosts' ), 1000 );
 		add_filter( 'get_canonical_url', array( __CLASS__, 'primary_url' ), 1000 );
 		add_filter( 'aioseo_canonical_url', array( __CLASS__, 'primary_url' ), 1000 );
+		add_filter( 'indexpilot_canonical', array( __CLASS__, 'primary_url' ), 1000 );
 
 		foreach (
 			array(
@@ -80,6 +83,22 @@ final class Manacost_Domain_Mirror {
 	}
 
 	/**
+	 * Checks whether the current request targets the Novosibirsk direct health-check hostname.
+	 *
+	 * The direct.hs-manacost.ru host must keep serving HTTP 200 for failover probes without being indexed.
+	 *
+	 * @return bool
+	 */
+	public static function is_direct_host(): bool {
+		$raw_host = isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '';
+		$host     = strtolower( $raw_host );
+		$cleaned  = preg_replace( '/:\d+$/', '', $host );
+		$host     = is_string( $cleaned ) ? $cleaned : '';
+
+		return self::DIRECT_HOST === rtrim( $host, '.' );
+	}
+
+	/**
 	 * Starts output buffering on mirror requests so URLs can be rewritten.
 	 */
 	public static function start_output_buffer(): void {
@@ -96,7 +115,7 @@ final class Manacost_Domain_Mirror {
 	 * before any sitemap generator builds and caches mirror URLs.
 	 */
 	public static function redirect_mirror_sitemaps(): void {
-		if ( ! self::is_mirror() || headers_sent() ) {
+		if ( ( ! self::is_mirror() && ! self::is_direct_host() ) || headers_sent() ) {
 			return;
 		}
 
@@ -105,7 +124,7 @@ final class Manacost_Domain_Mirror {
 			return;
 		}
 
-		header( 'X-Robots-Tag: noindex, follow', true );
+		header( self::is_direct_host() ? 'X-Robots-Tag: noindex, nofollow' : 'X-Robots-Tag: noindex, follow', true );
 		header( 'Location: https://' . self::PRIMARY_HOST . $path, true, 301 );
 		exit;
 	}
@@ -114,7 +133,14 @@ final class Manacost_Domain_Mirror {
 	 * Sends noindex and mirror identification headers on mirror requests.
 	 */
 	public static function send_mirror_headers(): void {
-		if ( ! self::is_mirror() || headers_sent() ) {
+		if ( headers_sent() ) {
+			return;
+		}
+		if ( self::is_direct_host() ) {
+			header( 'X-Robots-Tag: noindex, nofollow', true );
+			return;
+		}
+		if ( ! self::is_mirror() ) {
 			return;
 		}
 
@@ -129,6 +155,10 @@ final class Manacost_Domain_Mirror {
 	 * @return array<string,string>
 	 */
 	public static function filter_headers( array $headers ): array {
+		if ( self::is_direct_host() ) {
+			$headers['X-Robots-Tag'] = 'noindex, nofollow';
+			return $headers;
+		}
 		if ( self::is_mirror() ) {
 			$headers['X-Robots-Tag']      = 'noindex, follow';
 			$headers['X-Manacost-Mirror'] = 'active';
@@ -138,12 +168,18 @@ final class Manacost_Domain_Mirror {
 	}
 
 	/**
-	 * Forces noindex, follow directives in wp_robots on mirror requests.
+	 * Forces noindex, follow directives in wp_robots on mirror requests and noindex, nofollow on direct host.
 	 *
 	 * @param array<string,bool|string> $robots Robots meta directives.
 	 * @return array<string,bool|string>
 	 */
 	public static function filter_robots( array $robots ): array {
+		if ( self::is_direct_host() ) {
+			unset( $robots['index'], $robots['follow'], $robots['max-image-preview'], $robots['max-snippet'], $robots['max-video-preview'] );
+			$robots['noindex']  = true;
+			$robots['nofollow'] = true;
+			return $robots;
+		}
 		if ( self::is_mirror() ) {
 			unset( $robots['index'], $robots['noindex'] );
 			$robots['noindex'] = true;
@@ -154,7 +190,27 @@ final class Manacost_Domain_Mirror {
 	}
 
 	/**
-	 * Removes sitemap directives from robots.txt on the mirror host.
+	 * Applies mirror and direct-host robots directives inside IndexPilot.
+	 *
+	 * @param mixed $robots Existing IndexPilot directives.
+	 * @return mixed
+	 */
+	public static function filter_indexpilot_robots( $robots ) {
+		if ( ! is_array( $robots ) ) {
+			return $robots;
+		}
+		if ( self::is_direct_host() ) {
+			return array( 'noindex', 'nofollow' );
+		}
+		if ( self::is_mirror() ) {
+			return array( 'noindex', 'follow' );
+		}
+
+		return $robots;
+	}
+
+	/**
+	 * Removes sitemap directives from robots.txt on the mirror and direct hosts.
 	 *
 	 * @param string $output      Robots.txt content.
 	 * @param bool   $is_public   Whether the site is public.
@@ -163,7 +219,7 @@ final class Manacost_Domain_Mirror {
 	public static function filter_robots_txt( string $output, bool $is_public ): string {
 		unset( $is_public );
 
-		if ( ! self::is_mirror() ) {
+		if ( ! self::is_mirror() && ! self::is_direct_host() ) {
 			return $output;
 		}
 
@@ -211,7 +267,8 @@ final class Manacost_Domain_Mirror {
 			return $url;
 		}
 
-		return self::replace_host( $url, self::MIRROR_HOST, self::PRIMARY_HOST );
+		$normalized = self::replace_host( $url, self::MIRROR_HOST, self::PRIMARY_HOST );
+		return self::replace_host( $normalized, self::DIRECT_HOST, self::PRIMARY_HOST );
 	}
 
 	/**

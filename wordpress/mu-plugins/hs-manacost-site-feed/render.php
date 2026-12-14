@@ -420,7 +420,18 @@ final class HS_Site_Feed_Render {
 			return '';
 		} else {
 			// Locked text stays out of the feed even outside the VIP category.
-			$text = self::plain( (string) preg_replace( '/\[vip_locker\b.*?\[\/vip_locker\]/isu', ' ', $post->post_content ) );
+			$text = self::plain(
+				(string) preg_replace(
+					array(
+						'/\[vip_locker\b.*?\[\/vip_locker\]/isu',
+						'/\[vip_locker\b.*$/isu',
+						'/\[panelVIP\b.*?\[\/panelVIP\]/isu',
+						'/\[panelVIP\b.*$/isu',
+					),
+					' ',
+					$post->post_content
+				)
+			);
 		}
 		return html_entity_decode( wp_trim_words( $text, 28, '…' ), ENT_QUOTES, 'UTF-8' );
 	}

@@ -137,7 +137,7 @@
         return payload;
     }
 
-    function updateUrlFromFilters(feed) {
+    function updateUrlFromFilters(feed, pushHistory) {
         if (!window.history || !window.history.replaceState) {
             return;
         }
@@ -164,10 +164,14 @@
 
         var query = params.toString();
         var nextUrl = window.location.pathname + (query ? '?' + query : '') + window.location.hash;
-        window.history.replaceState({}, '', nextUrl);
+        if (pushHistory && window.history.pushState && nextUrl !== window.location.pathname + window.location.search + window.location.hash) {
+            window.history.pushState({}, '', nextUrl);
+        } else {
+            window.history.replaceState({}, '', nextUrl);
+        }
     }
 
-    function loadFeed(feed) {
+    function loadFeed(feed, pushHistory) {
         var config = getConfig();
         if (!config.ajaxurl) {
             return;
@@ -201,7 +205,7 @@
             updateCounts(feed, response.data.counts);
             applyRelativeTimes(feed);
             setStatus(feed, 'Найдено: ' + total.toLocaleString('ru-RU') + ' ' + plural(total, 'колода', 'колоды', 'колод'), false);
-            updateUrlFromFilters(feed);
+            updateUrlFromFilters(feed, !!pushHistory);
             scheduleWarmFirstLightboxImage(feed);
         }).fail(function(xhr, status) {
             if (status === 'abort') {
@@ -422,16 +426,47 @@
         scheduleApply(form, 0);
     });
 
-    $(document).on('click', '.maf-page-btn', function() {
+    $(document).on('click', '.maf-page-btn', function(event) {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || (typeof event.button === 'number' && event.button !== 0)) {
+            return;
+        }
         var button = $(this);
-        if (button.prop('disabled')) {
+        if (button.prop('disabled') || button.attr('aria-current') === 'page') {
+            event.preventDefault();
             return;
         }
 
+        event.preventDefault();
         var feed = button.closest('.maf-arena-feed');
         var page = parseInt(button.data('page'), 10) || 1;
         feed.find('[data-maf-page]').val(page);
-        loadFeed(feed);
+        loadFeed(feed, true);
+    });
+
+    window.addEventListener('popstate', function() {
+        var params = new URLSearchParams(window.location.search);
+        $('.maf-arena-feed').each(function() {
+            var feed = $(this);
+            var form = feed.find('[data-maf-filters]');
+            if (!form.length) {
+                return;
+            }
+            ['arena_class', 'arena_period', 'arena_record'].forEach(function(name) {
+                var value = params.get(name);
+                if (value === null) {
+                    value = defaultFor(form, name);
+                }
+                form.find('input[type="radio"][name="' + name + '"]').each(function() {
+                    this.checked = this.value === value;
+                });
+            });
+            form.find('select[name="arena_hero_class"]').val(params.get('arena_hero_class') || defaultFor(form, 'arena_hero_class'));
+            form.find('select[name="arena_sort"]').val(params.get('arena_sort') || defaultFor(form, 'arena_sort') || 'date');
+            form.find('input[name="arena_search"]').val(params.get('arena_search') || '');
+            var page = parseInt(params.get('arena_page'), 10) || 1;
+            form.find('[data-maf-page]').val(String(page));
+            loadFeed(feed, false);
+        });
     });
 
     $(document).on('click', '[data-maf-lightbox]', function(event) {

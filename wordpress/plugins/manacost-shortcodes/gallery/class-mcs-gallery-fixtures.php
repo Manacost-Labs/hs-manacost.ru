@@ -539,7 +539,7 @@ final class MCS_Gallery_Fixtures {
 	}
 
 	/** Where paid text starts: the VIP shortcode and the VIP Gutenberg block (svl-bot.php uses the same). */
-	private const LOCK_MARKERS = array( '[vip_locker', 'wp:svl/locker' );
+	private const LOCK_MARKERS = array( '[vip_locker', '[panelVIP', 'wp:svl/locker' );
 
 	/**
 	 * Text of an article that every visitor sees.

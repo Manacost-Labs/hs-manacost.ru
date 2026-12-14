@@ -30,8 +30,9 @@ final class HS_BG_Games_Filters {
 		$hero   = is_string( $query['hero'] ?? null ) ? $query['hero'] : '';
 		$type   = is_string( $query['type'] ?? null ) ? strtoupper( $query['type'] ) : '';
 		$rating = is_string( $query['rating'] ?? null ) && ctype_digit( $query['rating'] ) ? (int) $query['rating'] : 0;
-		// A hero can disappear from the rolling window while links to their selection remain.
+		// A hero can disappear from the rolling window while links to their selection or archived games remain.
 		$known = isset( self::heroes( $games )[ $hero ] )
+			|| isset( HS_BG_Games_Sync::hero_archive()[ $hero ] )
 			|| ( 1 === preg_match( '/^[A-Za-z0-9_]+_HERO_[0-9]+$/D', $hero ) && HS_BG_Games_Replay::valid_id( $hero ) && '' !== HS_BG_Games_Catalog::name( $hero ) );
 		return array(
 			'hero'   => $known ? $hero : '',

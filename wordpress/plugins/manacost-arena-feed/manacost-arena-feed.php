@@ -35,11 +35,18 @@ final class Manacost_Arena_Feed {
 
     private static $localized_assets = false;
     private static $voter_hash_cache = null;
+    private static $page_seo = null;
 
     public static function init() {
         add_filter('cron_schedules', array(__CLASS__, 'cron_schedules'));
         add_action(self::CRON_HOOK, array(__CLASS__, 'sync_from_api'));
         add_action('wp_enqueue_scripts', array(__CLASS__, 'register_assets'));
+        add_action('template_redirect', array(__CLASS__, 'resolve_pagination_seo'), 2);
+        add_filter('indexpilot_canonical', array(__CLASS__, 'filter_canonical'), 20);
+        add_filter('get_canonical_url', array(__CLASS__, 'filter_canonical'), 20);
+        add_filter('aioseo_canonical_url', array(__CLASS__, 'filter_canonical'), 20);
+        add_filter('indexpilot_robots', array(__CLASS__, 'filter_indexpilot_robots'), 30);
+        add_filter('wp_robots', array(__CLASS__, 'filter_wp_robots'), 999);
         add_shortcode('manacost_arena_decks', array(__CLASS__, 'shortcode'));
         add_shortcode('hs_arena_decks', array(__CLASS__, 'shortcode'));
         add_action('wp_ajax_manacost_arena_filter', array(__CLASS__, 'ajax_filter'));
@@ -371,11 +378,12 @@ final class Manacost_Arena_Feed {
 
         self::sync_once_if_empty();
 
+        $defaults = self::read_filters($atts);
         $filters = self::read_filters($atts, $_GET);
-        $feed = self::render_feed($filters, $per_page);
+        $feed = self::render_feed($filters, $per_page, $defaults);
         $show_filters = !in_array((string) $atts['filters'], array('0', 'false', 'no'), true);
         $filters_html = $show_filters
-            ? Manacost_Arena_Feed_View::render_filters($filters, self::read_filters($atts), $per_page, self::filter_options($filters['period']) + array('total' => (int) $feed['total']))
+            ? Manacost_Arena_Feed_View::render_filters($filters, $defaults, $per_page, self::filter_options($filters['period']) + array('total' => (int) $feed['total']))
             : '<input type="hidden" name="per_page" value="' . esc_attr($per_page) . '"><div class="maf-feed-status" aria-live="polite"></div>';
 
         ob_start();
@@ -399,8 +407,9 @@ final class Manacost_Arena_Feed {
 
         $per_page = isset($_POST['per_page']) ? absint($_POST['per_page']) : 12;
         $per_page = max(1, min(48, $per_page));
+        $defaults = self::read_filters(array());
         $filters = self::read_filters(array(), $_POST);
-        $feed = self::render_feed($filters, $per_page);
+        $feed = self::render_feed($filters, $per_page, $defaults);
         $feed['counts'] = self::get_class_counts('class_slug', $filters['period']);
 
         wp_send_json_success($feed);
@@ -720,17 +729,150 @@ final class Manacost_Arena_Feed {
         return isset($source[$key]) ? $source[$key] : $default;
     }
 
-    private static function render_feed(array $filters, $per_page) {
+    private static function render_feed(array $filters, $per_page, array $defaults = array()) {
         $query = self::query_images($filters, $per_page);
         $html = self::render_grid($query['rows']);
 
         return array(
             'html' => $html,
-            'pagination' => self::render_pagination($filters['page'], $query['pages'], $query['total'], $per_page),
+            'pagination' => self::render_pagination($filters['page'], $query['pages'], $query['total'], $per_page, $filters, $defaults),
             'total' => $query['total'],
             'pages' => $query['pages'],
             'page' => $filters['page'],
         );
+    }
+
+    /**
+     * Resolves canonical, 404 for out-of-range pages, and noindex for arbitrary filter combinations on /arena-decks/.
+     */
+    public static function resolve_pagination_seo() {
+        self::$page_seo = null;
+        if (is_admin() || wp_doing_ajax() || is_feed() || is_preview() || !self::current_page_has_shortcode()) {
+            return;
+        }
+
+        $post = get_post();
+        if (!$post) {
+            return;
+        }
+        $base_url = get_permalink($post);
+        if (!is_string($base_url) || $base_url === '') {
+            return;
+        }
+        $base_url = trailingslashit($base_url);
+
+        $raw_get = wp_unslash($_GET);
+        $page = 1;
+        $not_found = false;
+        if (array_key_exists('arena_page', $raw_get)) {
+            $raw_page = is_scalar($raw_get['arena_page']) ? trim((string) $raw_get['arena_page']) : '';
+            if ($raw_page !== '') {
+                if (preg_match('/^[1-9][0-9]*$/', $raw_page) !== 1) {
+                    $not_found = true;
+                } else {
+                    $page = (int) $raw_page;
+                }
+            }
+        }
+
+        $defaults = self::read_filters(array());
+        $filters = self::read_filters(array(), $_GET);
+        $clean = true;
+        foreach (array('class', 'hero_class', 'record', 'search', 'period', 'sort') as $key) {
+            if ($filters[$key] !== $defaults[$key]) {
+                $clean = false;
+                break;
+            }
+        }
+
+        if (!$not_found && $page >= 2 && $clean) {
+            $per_page = 12;
+            if (is_string($post->post_content) && preg_match('/\[(?:manacost_arena_decks|hs_arena_decks)\b[^\]]*\bper_page\s*=\s*["\']?([0-9]+)/i', $post->post_content, $m)) {
+                $per_page = max(4, min(60, (int) $m[1]));
+            }
+            $query = self::query_images($filters, $per_page);
+            if ($page > (int) $query['pages']) {
+                $not_found = true;
+            }
+        }
+
+        if ($not_found) {
+            remove_action('template_redirect', 'redirect_canonical');
+            remove_action('template_redirect', 'wp_old_slug_redirect');
+            global $wp_query;
+            if (isset($wp_query) && method_exists($wp_query, 'set_404')) {
+                $wp_query->set_404();
+            }
+            status_header(404);
+            nocache_headers();
+            return;
+        }
+
+        self::$page_seo = array(
+            'clean' => $clean,
+            'canonical' => $clean && $page >= 2 ? add_query_arg('arena_page', $page, $base_url) : $base_url,
+        );
+    }
+
+    public static function filter_canonical($canonical) {
+        return is_array(self::$page_seo) ? self::$page_seo['canonical'] : $canonical;
+    }
+
+    public static function filter_indexpilot_robots($robots) {
+        if (!is_array(self::$page_seo) || self::$page_seo['clean'] || !is_array($robots) || '0' === (string) get_option('blog_public')) {
+            return $robots;
+        }
+        $follow = in_array('nofollow', $robots, true) ? 'nofollow' : 'follow';
+        return array('noindex', $follow);
+    }
+
+    public static function filter_wp_robots($robots) {
+        if (!is_array(self::$page_seo) || self::$page_seo['clean'] || !is_array($robots) || '0' === (string) get_option('blog_public')) {
+            return $robots;
+        }
+        $keep_nofollow = !empty($robots['nofollow']);
+        unset($robots['index'], $robots['max-image-preview'], $robots['max-snippet'], $robots['max-video-preview']);
+        $robots['noindex'] = true;
+        if (!$keep_nofollow) {
+            $robots['follow'] = true;
+        }
+        return $robots;
+    }
+
+    private static function build_page_href($target_page, array $filters = array(), array $defaults = array()) {
+        $target_page = max(1, absint($target_page));
+        $base_path = '/arena-decks/';
+        if (function_exists('get_post') && function_exists('get_permalink')) {
+            $post = get_post();
+            if ($post && !empty($post->ID)) {
+                $parsed = wp_parse_url((string) get_permalink($post), PHP_URL_PATH);
+                if (is_string($parsed) && $parsed !== '') {
+                    $base_path = trailingslashit($parsed);
+                }
+            }
+        }
+
+        $query = array();
+        $map = array(
+            'class' => 'arena_class',
+            'hero_class' => 'arena_hero_class',
+            'record' => 'arena_record',
+            'search' => 'arena_search',
+            'period' => 'arena_period',
+            'sort' => 'arena_sort',
+        );
+        foreach ($map as $filter_key => $param_name) {
+            $val = isset($filters[$filter_key]) ? (string) $filters[$filter_key] : '';
+            $def = isset($defaults[$filter_key]) ? (string) $defaults[$filter_key] : ($filter_key === 'sort' ? 'date' : '');
+            if ($val !== '' && $val !== $def) {
+                $query[$param_name] = $val;
+            }
+        }
+        if ($target_page >= 2) {
+            $query['arena_page'] = $target_page;
+        }
+
+        return empty($query) ? $base_path : $base_path . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
     }
 
     private static function query_images(array $filters, $per_page) {
@@ -960,7 +1102,7 @@ final class Manacost_Arena_Feed {
         return ob_get_clean();
     }
 
-    private static function render_pagination($current_page, $total_pages, $total_items, $per_page) {
+    private static function render_pagination($current_page, $total_pages, $total_items, $per_page, array $filters = array(), array $defaults = array()) {
         $current_page = max(1, absint($current_page));
         $total_pages = max(1, absint($total_pages));
         $total_items = max(0, absint($total_items));
@@ -969,10 +1111,15 @@ final class Manacost_Arena_Feed {
             return '<div class="maf-page-info">Показано ' . esc_html(number_format_i18n($total_items)) . ' колод</div>';
         }
 
+        $current_page = min($current_page, $total_pages);
         ob_start();
         ?>
         <nav class="maf-pagination" aria-label="Пагинация аренных колод">
-            <button type="button" class="maf-page-btn" data-page="<?php echo esc_attr($current_page - 1); ?>"<?php disabled($current_page <= 1); ?>>Назад</button>
+            <?php if ($current_page > 1): ?>
+                <a class="maf-page-btn" data-page="<?php echo esc_attr($current_page - 1); ?>" href="<?php echo esc_url(self::build_page_href($current_page - 1, $filters, $defaults)); ?>">Назад</a>
+            <?php else: ?>
+                <button type="button" class="maf-page-btn" data-page="1" disabled>Назад</button>
+            <?php endif; ?>
             <?php
             $last_rendered = 0;
             for ($page = 1; $page <= $total_pages; $page++) {
@@ -985,13 +1132,23 @@ final class Manacost_Arena_Feed {
                     }
                     continue;
                 }
-                ?>
-                <button type="button" class="maf-page-btn<?php echo $page === $current_page ? ' is-active' : ''; ?>" data-page="<?php echo esc_attr($page); ?>"<?php echo $page === $current_page ? ' aria-current="page"' : ''; ?>><?php echo esc_html($page); ?></button>
-                <?php
+                if ($page === $current_page):
+                    ?>
+                    <span class="maf-page-btn is-active" data-page="<?php echo esc_attr($page); ?>" aria-current="page"><?php echo esc_html($page); ?></span>
+                    <?php
+                else:
+                    ?>
+                    <a class="maf-page-btn" data-page="<?php echo esc_attr($page); ?>" href="<?php echo esc_url(self::build_page_href($page, $filters, $defaults)); ?>"><?php echo esc_html($page); ?></a>
+                    <?php
+                endif;
                 $last_rendered = $page;
             }
             ?>
-            <button type="button" class="maf-page-btn" data-page="<?php echo esc_attr($current_page + 1); ?>"<?php disabled($current_page >= $total_pages); ?>>Вперёд</button>
+            <?php if ($current_page < $total_pages): ?>
+                <a class="maf-page-btn" data-page="<?php echo esc_attr($current_page + 1); ?>" href="<?php echo esc_url(self::build_page_href($current_page + 1, $filters, $defaults)); ?>">Вперёд</a>
+            <?php else: ?>
+                <button type="button" class="maf-page-btn" data-page="<?php echo esc_attr($total_pages); ?>" disabled>Вперёд</button>
+            <?php endif; ?>
         </nav>
         <div class="maf-page-info">
             <?php

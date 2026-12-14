@@ -12,6 +12,8 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/hs-manacost-seo-audit/class-decks-routes.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-decks-sitemap.php';
+require_once __DIR__ . '/hs-manacost-seo-audit/class-sections-sitemap.php';
+require_once __DIR__ . '/hs-manacost-seo-audit/class-legacy-shortcodes.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-content-seo.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-feed.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-ladder.php';
@@ -33,6 +35,8 @@ final class HS_Manacost_SEO_Audit {
 	public static function bootstrap(): void {
 		HS_Manacost_SEO_Decks_Routes::register();
 		HS_Manacost_SEO_Decks_Sitemap::register();
+		HS_Manacost_SEO_Sections_Sitemap::register();
+		HS_Manacost_SEO_Legacy_Shortcodes::register();
 		HS_Manacost_SEO_Content::register();
 		HS_Manacost_SEO_Archives::register();
 		add_filter( 'the_content', array( HS_Manacost_Archive_Media::class, 'content' ), 96 );

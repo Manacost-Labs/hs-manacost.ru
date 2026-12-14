@@ -63,6 +63,16 @@ final class HS_BG_Games_Render {
 		} elseif ( array() === $games ) {
 			$html .= '<p class="hs-bgg__empty">Таких партий пока нет. <a href="' . esc_url( HS_BG_Games_Page::url() ) . '">Показать все</a></p>';
 		} else {
+			$has_archived = false;
+			foreach ( $games as $item ) {
+				if ( ! empty( $item['archived'] ) ) {
+					$has_archived = true;
+					break;
+				}
+			}
+			if ( $has_archived ) {
+				$html .= '<p class="hs-bgg-archive-note">Часть финальных столов взята из архива предыдущих игр — дата каждой партии указана на карточке.</p>';
+			}
 			$html .= '<ol class="hs-bgg__list">';
 			foreach ( $games as $game ) {
 				$html .= '<li>' . self::card( $game, 'feed', $links ) . '</li>';
@@ -89,13 +99,21 @@ final class HS_BG_Games_Render {
 		if ( $updated > 0 ) {
 			$stats .= '<li>' . self::ICON_TIME . 'обновлено <b>' . esc_html( self::date( $updated ) ) . '</b></li>';
 		}
-		$copy = self::masthead_copy( $landing );
+		$copy  = self::masthead_copy( $landing );
+		$guide = '';
+		if ( null !== $landing && 'hero' === $landing['kind'] ) {
+			$hero_guide = HS_BG_Games_Meta::hero_guide_link( $landing['key'] );
+			if ( null !== $hero_guide ) {
+				$guide = '<p class="hs-bgg-head__guide">Подробный разбор: <a href="' . esc_url( $hero_guide['url'] ) . '">' . esc_html( $hero_guide['label'] ) . '</a></p>';
+			}
+		}
 		return '<header class="' . esc_attr( $copy['class'] ) . '">' . $copy['art']
 			. '<div class="td-container hs-bgg-head__in"><div class="hs-bgg-head__text">'
 			. self::crumbs( $copy['crumb'] )
 			. '<h1 class="hs-bgg-head__title">' . esc_html( $copy['title'] ) . '</h1>'
 			. '<p class="hs-bgg-head__desc">' . esc_html( $copy['desc'] ) . '</p>'
 			. ( '' !== $stats ? '<ul class="hs-bgg-head__stats">' . $stats . '</ul>' : '' )
+			. $guide
 			. '</div></div></header>';
 	}
 
@@ -347,6 +365,9 @@ final class HS_BG_Games_Render {
 			if ( '' !== $hero_url ) {
 				$badges .= '<li class="hs-bgg-badge hs-bgg-badge--hero hs-bgg-badge--link"><a href="' . esc_url( $hero_url ) . '">Все столы героя<span class="screen-reader-text">: ' . esc_html( self::hero_name( $game ) ) . '</span></a></li>';
 			}
+		}
+		if ( ! empty( $game['archived'] ) ) {
+			$badges .= '<li class="hs-bgg-badge hs-bgg-badge--archive">Архив</li>';
 		}
 		$meta = array( '<time datetime="' . esc_attr( gmdate( 'c', (int) $game['played_at'] ) ) . '">' . esc_html( self::date( (int) $game['played_at'] ) ) . '</time>', esc_html( self::turns( (int) $game['turns'] ) ) );
 		if ( '' !== $game['patch'] ) {

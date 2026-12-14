@@ -40,6 +40,50 @@ final class HS_Manacost_SEO_Decks_Routes {
 	);
 
 	/**
+	 * Exact single-hop 301 legacy page redirects.
+	 *
+	 * @var array<string, string>
+	 */
+	public const EXACT_REDIRECTS = array(
+		'arena-tir-list' => '/arena/class-tier-list/',
+		'shaman-decks'   => '/hearthstone-top-decks/shaman/',
+		'strategii-bg'   => '/battleground/strategies/',
+		'archetypes'     => '/hearthstone-top-decks/',
+	);
+
+	/**
+	 * Query parameters that count as arbitrary deck feed filters (non-indexable combinations).
+	 *
+	 * @var array<int, string>
+	 */
+	private const FEED_FILTER_PARAMS = array(
+		'hs_search',
+		'hs_period',
+		'hs_mode',
+		'hs_archetype',
+		'hs_streamer',
+		'hs_source',
+		'hs_tags',
+		'hs_dust_max',
+		'hs_games_min',
+		'hs_winrate_min',
+	);
+
+	/**
+	 * Query parameters ignored when checking whether a feed URL is clean.
+	 *
+	 * @var array<int, string>
+	 */
+	private const TRACKING_PARAMS = array( 'yclid', 'ysclid', 'gclid', 'fbclid', 'ref' );
+
+	/**
+	 * Resolved feed pagination state for the current request, or null when not a deck feed page.
+	 *
+	 * @var array{page: int, class: string, clean: bool, canonical: string}|null
+	 */
+	private static ?array $feed_page = null;
+
+	/**
 	 * Registers rewrite, redirect and metadata hooks.
 	 */
 	public static function register(): void {
@@ -47,15 +91,21 @@ final class HS_Manacost_SEO_Decks_Routes {
 		add_filter( 'query_vars', array( self::class, 'register_query_vars' ) );
 		add_filter( 'request', array( self::class, 'resolve_class_request' ) );
 		add_action( 'template_redirect', array( self::class, 'redirect_legacy_class_urls' ), 0 );
+		add_action( 'template_redirect', array( self::class, 'resolve_feed_pagination' ), 1 );
 
 		add_filter( 'indexpilot_title', array( self::class, 'filter_indexpilot_title' ), 20, 2 );
 		add_filter( 'indexpilot_description', array( self::class, 'filter_indexpilot_description' ), 20, 2 );
 		add_filter( 'indexpilot_canonical', array( self::class, 'filter_indexpilot_canonical' ), 20, 2 );
+		add_filter( 'indexpilot_robots', array( self::class, 'filter_indexpilot_robots' ), 30, 2 );
 		add_filter( 'pre_get_document_title', array( self::class, 'filter_document_title' ), 25 );
 		add_filter( 'get_canonical_url', array( self::class, 'filter_wp_canonical' ), 20 );
+		add_filter( 'aioseo_canonical_url', array( self::class, 'filter_wp_canonical' ), 20 );
+		add_filter( 'wp_robots', array( self::class, 'filter_wp_robots' ), 1000 );
+		add_filter( 'rocket_cache_query_strings', array( self::class, 'filter_rocket_query_strings' ) );
 
 		add_filter( 'hs_decks_feed_built_url', array( self::class, 'filter_decks_feed_url' ), 10, 3 );
 		add_filter( 'hs_decks_route_class', array( self::class, 'filter_decks_route_class' ) );
+		add_filter( 'hs_decks_class_info', array( self::class, 'filter_class_info' ), 10, 2 );
 		add_action( 'hs_decks_feed_before', array( self::class, 'render_class_header' ), 10, 2 );
 		add_action( 'hs_decks_feed_after', array( self::class, 'render_class_nav' ), 10, 2 );
 	}
@@ -168,6 +218,10 @@ final class HS_Manacost_SEO_Decks_Routes {
 	public static function legacy_redirect_target( string $path, array $query = array() ): string {
 		$trimmed = trim( strtolower( $path ), '/' );
 
+		if ( isset( self::EXACT_REDIRECTS[ $trimmed ] ) ) {
+			return self::EXACT_REDIRECTS[ $trimmed ];
+		}
+
 		if ( 'top-kolody' === $trimmed ) {
 			return '/hearthstone-top-decks/';
 		}
@@ -223,17 +277,179 @@ final class HS_Manacost_SEO_Decks_Routes {
 	}
 
 	/**
+	 * Evaluates clean deck feed pagination and sets 404 when out of bounds.
+	 *
+	 * @param string               $path        Request path.
+	 * @param array<string, mixed> $query       Parsed query parameters.
+	 * @param int|null             $total_pages Optional total pages (injected in tests).
+	 * @return array{page: int, class: string, clean: bool, canonical: string, not_found: bool}|null
+	 */
+	public static function inspect_feed_page( string $path, array $query, ?int $total_pages = null ): ?array {
+		$trimmed = trim( strtolower( $path ), '/' );
+		$slug    = '';
+		if ( 'hearthstone-top-decks' !== $trimmed ) {
+			$slug = self::class_slug_from_path( $path );
+			if ( '' === $slug ) {
+				return null;
+			}
+		}
+
+		$page      = 1;
+		$not_found = false;
+		if ( array_key_exists( 'hs_page', $query ) ) {
+			$raw_page = is_scalar( $query['hs_page'] ) ? trim( (string) $query['hs_page'] ) : '';
+			if ( '' !== $raw_page ) {
+				if ( 1 !== preg_match( '/^[1-9][0-9]*$/', $raw_page ) ) {
+					$not_found = true;
+				} else {
+					$page = (int) $raw_page;
+				}
+			}
+		}
+
+		$clean = self::is_clean_feed_query( $query, '' !== $slug );
+		$base  = '' !== $slug ? '/hearthstone-top-decks/' . $slug . '/' : '/hearthstone-top-decks/';
+
+		if ( ! $not_found && $page >= 2 && $clean ) {
+			$pages = $total_pages ?? self::count_feed_pages( $slug );
+			if ( $pages > 0 && $page > $pages ) {
+				$not_found = true;
+			}
+		}
+
+		$canonical = $clean && $page >= 2 && ! $not_found
+			? home_url( $base . '?hs_page=' . $page )
+			: home_url( $base );
+
+		return array(
+			'page'      => $page,
+			'class'     => $slug,
+			'clean'     => $clean,
+			'canonical' => $canonical,
+			'not_found' => $not_found,
+		);
+	}
+
+	/**
+	 * Filter callback exposing class routing metadata to the deck manager plugin without direct class coupling.
+	 *
+	 * @param mixed  $info       Existing class info or null.
+	 * @param string $class_slug Deck class slug.
+	 * @return array<string, string>|null
+	 */
+	public static function filter_class_info( $info, string $class_slug ): ?array {
+		$resolved = self::class_info( $class_slug );
+		return null !== $resolved ? $resolved : ( is_array( $info ) ? $info : null );
+	}
+
+	/**
+	 * Resolves deck feed pagination state on template_redirect and emits 404 for out-of-range pages.
+	 */
+	public static function resolve_feed_pagination(): void {
+		self::$feed_page = null;
+		if ( is_admin() || wp_doing_ajax() || is_feed() || is_preview() ) {
+			return;
+		}
+		if ( ! function_exists( 'is_page' ) || ! is_page( 'hearthstone-top-decks' ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only public pagination check.
+		$state = self::inspect_feed_page( self::current_request_path(), wp_unslash( $_GET ) );
+		if ( null === $state ) {
+			return;
+		}
+		if ( $state['not_found'] ) {
+			HS_Manacost_SEO_Audit::not_found();
+			return;
+		}
+		self::$feed_page = array(
+			'page'      => $state['page'],
+			'class'     => $state['class'],
+			'clean'     => $state['clean'],
+			'canonical' => $state['canonical'],
+		);
+	}
+
+	/**
+	 * Adds deck feed and arena pagination query strings to WP Rocket's cache key.
+	 *
+	 * @param mixed $params Existing WP Rocket query strings.
+	 * @return array<int, string>
+	 */
+	public static function filter_rocket_query_strings( $params ): array {
+		$list = is_array( $params ) ? array_map( 'strval', $params ) : array();
+		foreach ( array( 'hs_page', 'hs_mode', 'arena_page' ) as $key ) {
+			if ( ! in_array( $key, $list, true ) ) {
+				$list[] = $key;
+			}
+		}
+		return $list;
+	}
+
+	/**
+	 * Keeps arbitrary deck feed filter combinations out of the search index.
+	 *
+	 * @param mixed $robots  Directives.
+	 * @param mixed $context IndexPilot context.
+	 * @return mixed
+	 */
+	public static function filter_indexpilot_robots( $robots, $context = null ) {
+		unset( $context );
+		if ( null === self::$feed_page || self::$feed_page['clean'] || ! is_array( $robots ) || '0' === (string) get_option( 'blog_public' ) ) {
+			return $robots;
+		}
+		$follow = in_array( 'nofollow', $robots, true ) ? 'nofollow' : 'follow';
+		$list   = array_values( array_diff( $robots, array( 'index', 'follow', 'nofollow', 'max-image-preview:large', 'max-snippet:-1', 'max-video-preview:-1' ) ) );
+		$list[] = 'noindex';
+		$list[] = $follow;
+		return array_values( array_unique( $list ) );
+	}
+
+	/**
+	 * Core wp_robots fallback for arbitrary deck feed filter combinations.
+	 *
+	 * @param mixed $robots Directives.
+	 * @return mixed
+	 */
+	public static function filter_wp_robots( $robots ) {
+		if ( null === self::$feed_page || self::$feed_page['clean'] || ! is_array( $robots ) || '0' === (string) get_option( 'blog_public' ) ) {
+			return $robots;
+		}
+		$keep_nofollow = ! empty( $robots['nofollow'] );
+		unset( $robots['index'], $robots['max-image-preview'], $robots['max-snippet'], $robots['max-video-preview'] );
+		$robots['noindex'] = true;
+		if ( ! $keep_nofollow ) {
+			$robots['follow'] = true;
+		}
+		return $robots;
+	}
+
+	/**
+	 * Builds the SEO title for the base deck feed (/hearthstone-top-decks/).
+	 *
+	 * @param int $page Current page number.
+	 * @return string
+	 */
+	public static function feed_title( int $page = 1 ): string {
+		$base = 'Топ колоды ХС сегодня — Стандарт и Вольный';
+		return ( $page >= 2 ? $base . ' — страница ' . $page : $base ) . ' | Манакост';
+	}
+
+	/**
 	 * Builds the SEO title for a clean class deck page.
 	 *
 	 * @param string $slug Deck class slug.
+	 * @param int    $page Current page number.
 	 * @return string
 	 */
-	public static function class_title( string $slug ): string {
+	public static function class_title( string $slug, int $page = 1 ): string {
 		if ( ! isset( self::CLASSES[ $slug ] ) ) {
 			return '';
 		}
 
-		return 'Топ колоды ' . self::CLASSES[ $slug ][1] . ' — Hearthstone | Манакост';
+		$base = 'Топ колоды ' . self::CLASSES[ $slug ][1] . ' — Hearthstone';
+		return ( $page >= 2 ? $base . ' (страница ' . $page . ')' : $base ) . ' | Манакост';
 	}
 
 	/**
@@ -251,7 +467,7 @@ final class HS_Manacost_SEO_Decks_Routes {
 	}
 
 	/**
-	 * Filters IndexPilot's resolved title for clean class deck pages and short singular posts.
+	 * Filters IndexPilot's resolved title for the base deck feed, clean class deck pages and short singular posts.
 	 *
 	 * @param mixed $title   Resolved title.
 	 * @param mixed $context IndexPilot context object.
@@ -259,9 +475,13 @@ final class HS_Manacost_SEO_Decks_Routes {
 	 */
 	public static function filter_indexpilot_title( $title, $context ): string {
 		$value = is_string( $title ) ? $title : '';
+		$page  = null !== self::$feed_page && self::$feed_page['clean'] ? self::$feed_page['page'] : 1;
 		$slug  = self::current_class_slug();
 		if ( '' !== $slug ) {
-			return self::class_title( $slug );
+			return self::class_title( $slug, $page );
+		}
+		if ( null !== self::$feed_page && '' === self::$feed_page['class'] ) {
+			return self::feed_title( $page );
 		}
 
 		if ( is_object( $context ) && isset( $context->type, $context->subtype ) && 'post' === $context->type && 'post' === $context->subtype ) {
@@ -289,7 +509,7 @@ final class HS_Manacost_SEO_Decks_Routes {
 	}
 
 	/**
-	 * Filters IndexPilot's canonical URL on clean class deck pages.
+	 * Filters IndexPilot's canonical URL on the base deck feed and clean class deck pages.
 	 *
 	 * @param mixed $canonical Resolved canonical URL.
 	 * @param mixed $context   IndexPilot context object.
@@ -297,6 +517,9 @@ final class HS_Manacost_SEO_Decks_Routes {
 	 */
 	public static function filter_indexpilot_canonical( $canonical, $context ): string {
 		unset( $context );
+		if ( null !== self::$feed_page ) {
+			return self::$feed_page['canonical'];
+		}
 		$slug = self::current_class_slug();
 		if ( '' !== $slug ) {
 			return home_url( '/hearthstone-top-decks/' . $slug . '/' );
@@ -312,21 +535,28 @@ final class HS_Manacost_SEO_Decks_Routes {
 	 * @return string
 	 */
 	public static function filter_document_title( $title ): string {
+		$page = null !== self::$feed_page && self::$feed_page['clean'] ? self::$feed_page['page'] : 1;
 		$slug = self::current_class_slug();
 		if ( '' !== $slug ) {
-			return self::class_title( $slug );
+			return self::class_title( $slug, $page );
+		}
+		if ( null !== self::$feed_page && '' === self::$feed_page['class'] ) {
+			return self::feed_title( $page );
 		}
 
 		return is_string( $title ) ? $title : '';
 	}
 
 	/**
-	 * Fallback WordPress canonical URL filter on clean class deck pages.
+	 * Fallback WordPress canonical URL filter on the base deck feed and clean class deck pages.
 	 *
 	 * @param mixed $canonical Current canonical URL.
 	 * @return mixed
 	 */
 	public static function filter_wp_canonical( $canonical ) {
+		if ( null !== self::$feed_page ) {
+			return self::$feed_page['canonical'];
+		}
 		$slug = self::current_class_slug();
 		if ( '' !== $slug ) {
 			return home_url( '/hearthstone-top-decks/' . $slug . '/' );
@@ -420,6 +650,113 @@ final class HS_Manacost_SEO_Decks_Routes {
 	}
 
 	/**
+	 * Checks whether the query string represents a clean, unfiltered feed or class page.
+	 *
+	 * @param array<string, mixed> $query         Parsed query parameters.
+	 * @param bool                 $on_class_path Whether the path already fixes a class slug.
+	 * @return bool
+	 */
+	private static function is_clean_feed_query( array $query, bool $on_class_path ): bool {
+		foreach ( $query as $key => $value ) {
+			$name = strtolower( (string) $key );
+			if ( 'hs_page' === $name || str_starts_with( $name, 'utm_' ) || in_array( $name, self::TRACKING_PARAMS, true ) ) {
+				continue;
+			}
+			$str = is_scalar( $value ) ? trim( (string) $value ) : '1';
+			if ( '' === $str ) {
+				continue;
+			}
+			if ( 'hs_sort' === $name && 'date' === strtolower( $str ) ) {
+				continue;
+			}
+			if ( 'hs_tags_mode' === $name && 'any' === strtolower( $str ) ) {
+				continue;
+			}
+			if ( 'hs_class' === $name && $on_class_path ) {
+				return false;
+			}
+			if ( 'hs_class' === $name || in_array( $name, self::FEED_FILTER_PARAMS, true ) || 'hs_sort' === $name || 'hs_tags_mode' === $name ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Computes total pages for the base deck feed or a single clean class page.
+	 *
+	 * @param string $class_slug Class slug or empty for the full feed.
+	 * @return int
+	 */
+	private static function count_feed_pages( string $class_slug ): int {
+		if ( ! class_exists( 'WP_Query' ) ) {
+			return 0;
+		}
+		$per_page = (int) get_option( 'hs_decks_per_page', 16 );
+		if ( $per_page < 1 ) {
+			$per_page = 16;
+		}
+
+		$cache_key = 'hs_decks_max_pages_v1_' . ( '' !== $class_slug ? $class_slug : 'all' ) . '_' . $per_page;
+		if ( function_exists( 'get_transient' ) ) {
+			$cached = get_transient( $cache_key );
+			if ( is_int( $cached ) && $cached >= 1 ) {
+				return $cached;
+			}
+		}
+
+		$args = array(
+			'post_type'      => 'hs_deck',
+			'post_status'    => 'publish',
+			'fields'         => 'ids',
+			'posts_per_page' => 1,
+			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- single-row count query matching public feed visibility, cached 2 minutes.
+				'relation' => 'AND',
+				array(
+					'relation' => 'OR',
+					array(
+						'key'     => '_hide_from_feed',
+						'compare' => 'NOT EXISTS',
+					),
+					array(
+						'key'     => '_hide_from_feed',
+						'value'   => '1',
+						'compare' => '!=',
+					),
+				),
+				array(
+					'relation' => 'OR',
+					array(
+						'key'     => '_hs_deck_archived',
+						'compare' => 'NOT EXISTS',
+					),
+					array(
+						'key'     => '_hs_deck_archived',
+						'value'   => '1',
+						'compare' => '!=',
+					),
+				),
+			),
+		);
+		if ( '' !== $class_slug ) {
+			$args['tax_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- single-row count query scoped to one deck class, cached 2 minutes.
+				array(
+					'taxonomy' => 'deck_class',
+					'field'    => 'slug',
+					'terms'    => $class_slug,
+				),
+			);
+		}
+		$query = new WP_Query( $args );
+		$pages = max( 1, (int) ceil( (int) $query->found_posts / $per_page ) );
+		if ( function_exists( 'set_transient' ) ) {
+			set_transient( $cache_key, $pages, 2 * MINUTE_IN_SECONDS );
+		}
+		return $pages;
+	}
+
+	/**
 	 * Checks whether the query contains only hs_class (and optional tracking params).
 	 *
 	 * @param array<string, mixed> $query Parsed query parameters.
@@ -431,7 +768,7 @@ final class HS_Manacost_SEO_Decks_Routes {
 			if ( 'hs_class' === $name ) {
 				continue;
 			}
-			if ( str_starts_with( $name, 'utm_' ) || in_array( $name, array( 'yclid', 'gclid', 'fbclid', 'ref' ), true ) ) {
+			if ( str_starts_with( $name, 'utm_' ) || in_array( $name, self::TRACKING_PARAMS, true ) ) {
 				continue;
 			}
 			if ( '' !== trim( is_scalar( $value ) ? (string) $value : '1' ) ) {

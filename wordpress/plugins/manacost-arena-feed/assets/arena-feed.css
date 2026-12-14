@@ -769,11 +769,16 @@
 }
 
 .maf-page-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
     min-width: 40px;
     padding: 0 12px;
     border: 1px solid var(--maf-line);
     background: #fff;
     color: var(--maf-ink);
+    text-decoration: none;
 }
 
 .maf-page-btn:hover {

@@ -69,7 +69,18 @@ class HS_Decks_Manager {
     const DEFAULT_PER_PAGE = 16;
     const FEED_AD_INTERVAL = 8;
     // Архетипы-заглушки: колоды без настоящего архетипа, «похожими» их не считаем.
-    const PLACEHOLDER_ARCHETYPE_SLUGS = array('chernovik');
+    const PLACEHOLDER_ARCHETYPE_SLUGS = array('chernovik', 'bez-arhetipa', 'other', 'draft');
+
+    /**
+     * Checks whether an archetype term slug is a non-indexable placeholder.
+     *
+     * @param string $slug Term slug.
+     * @return bool
+     */
+    public static function is_placeholder_archetype_slug($slug) {
+        $normalized = strtolower(trim((string) $slug));
+        return $normalized === '' || in_array($normalized, self::PLACEHOLDER_ARCHETYPE_SLUGS, true);
+    }
     const RELATED_DECKS_LIMIT = 4;
     const MOBILE_IMAGE_MIN_WIDTH = 640;
     const MOBILE_IMAGE_MAX_WIDTH = 768;
@@ -81,7 +92,7 @@ class HS_Decks_Manager {
     // Колоды без статистики остаются в ленте.
     const FEED_MIN_GAMES = 10;
     /** Смена версии однократно обновляет кэш HTML при изменении разметки или отбора колод. */
-    const FEED_MARKUP_VERSION = '2026-12-14.copy-class';
+    const FEED_MARKUP_VERSION = '2026-12-14.seo-pagination-brawl-arch';
     const LIST_VIEW_STORAGE_KEY = 'hs-decks-view';
 
     public function __construct() {
@@ -128,9 +139,15 @@ class HS_Decks_Manager {
             // Ассеты регистрируются лениво из enqueue_front_assets(), только
             // когда страница действительно отрендерила deck-shortcode.
             add_filter('the_content', array($this, 'inject_deck_into_single'));
-            add_filter('wp_robots', array($this, 'filter_wp_robots'));
+            add_filter('wp_robots', array($this, 'filter_wp_robots'), 999);
+            add_filter('indexpilot_robots', array($this, 'filter_indexpilot_robots'), 30, 2);
             add_filter('aioseo_robots_meta', array($this, 'filter_aioseo_robots_meta'), 20);
+            add_action('send_headers', array($this, 'send_deck_robots_header'), 20);
             add_filter('document_title_parts', array($this, 'filter_document_title_parts'));
+            add_filter('indexpilot_title', array($this, 'filter_aioseo_archetype_title'), 20);
+            add_filter('indexpilot_description', array($this, 'filter_aioseo_archetype_description'), 20);
+            add_filter('indexpilot_canonical', array($this, 'filter_aioseo_archetype_canonical_url'), 20);
+            add_filter('get_canonical_url', array($this, 'filter_aioseo_archetype_canonical_url'), 20);
             add_filter('aioseo_title', array($this, 'filter_aioseo_archetype_title'), 20);
             add_filter('aioseo_description', array($this, 'filter_aioseo_archetype_description'), 20);
             add_filter('aioseo_canonical_url', array($this, 'filter_aioseo_archetype_canonical_url'), 20);
@@ -2704,7 +2721,7 @@ class HS_Decks_Manager {
         $result = array(
             'updated' => $deck_ids && $filters['sort'] === 'date' ? (int) get_post_time('U', true, reset($deck_ids)) : 0,
             'html' => ob_get_clean(),
-            'pagination' => $this->render_decks_feed_pagination($filters['page'], $total_pages, $total_items, $per_page),
+            'pagination' => $this->render_decks_feed_pagination($filters['page'], $total_pages, $total_items, $per_page, $filters, $shortcode_atts),
             'total' => $total_items,
             'pages' => $total_pages,
             'page' => max(1, absint($filters['page'])),
@@ -2748,7 +2765,75 @@ class HS_Decks_Manager {
         );
     }
 
-    private function render_decks_feed_pagination($current_page, $total_pages, $total_items, $per_page) {
+    /**
+     * Builds a clean root-relative pagination URL preserving active filters and stripping tracking params.
+     */
+    private function build_feed_page_href($target_page, array $filters = array(), array $shortcode_atts = array()) {
+        $target_page = max(1, absint($target_page));
+        $base_path = '/hearthstone-top-decks/';
+
+        if (!empty($shortcode_atts['_pagination_base'])) {
+            $parsed = wp_parse_url((string) $shortcode_atts['_pagination_base'], PHP_URL_PATH);
+            if (is_string($parsed) && $parsed !== '') {
+                $base_path = trailingslashit($parsed);
+            }
+        } else {
+            $class_slug = isset($filters['class']) ? sanitize_title((string) $filters['class']) : '';
+            if ($class_slug !== '') {
+                $class_url = $this->get_decks_feed_url(array('hs_class' => $class_slug));
+                $parsed = wp_parse_url($class_url, PHP_URL_PATH);
+                if (is_string($parsed) && $parsed !== '') {
+                    $base_path = trailingslashit($parsed);
+                }
+            }
+        }
+
+        $query = array();
+        $is_arch_base = !empty($shortcode_atts['_pagination_base']);
+        $copy_keys = array(
+            'search' => 'hs_search',
+            'period' => 'hs_period',
+            'mode' => 'hs_mode',
+            'archetype' => 'hs_archetype',
+            'streamer' => 'hs_streamer',
+            'source' => 'hs_source',
+            'dust_max' => 'hs_dust_max',
+            'games_min' => 'hs_games_min',
+            'winrate_min' => 'hs_winrate_min',
+        );
+        foreach ($copy_keys as $filter_key => $param_name) {
+            if ($is_arch_base && $filter_key === 'archetype') {
+                continue;
+            }
+            if (!isset($filters[$filter_key])) {
+                continue;
+            }
+            $val = $filters[$filter_key];
+            if (is_numeric($val)) {
+                if ((float) $val > 0) {
+                    $query[$param_name] = (string) $val;
+                }
+            } elseif (is_string($val) && trim($val) !== '') {
+                $query[$param_name] = trim($val);
+            }
+        }
+        if (!empty($filters['tags']) && is_array($filters['tags'])) {
+            $query['hs_tags'] = implode(',', array_map('sanitize_title', $filters['tags']));
+            if (isset($filters['tags_mode']) && $filters['tags_mode'] === 'all') {
+                $query['hs_tags_mode'] = 'all';
+            }
+        }
+        if (isset($filters['sort']) && is_string($filters['sort']) && $filters['sort'] !== '' && $filters['sort'] !== 'date') {
+            $query['hs_sort'] = sanitize_key($filters['sort']);
+        }
+        if ($target_page >= 2) {
+            $query['hs_page'] = $target_page;
+        }
+
+        return empty($query) ? $base_path : $base_path . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+    }
+
+    private function render_decks_feed_pagination($current_page, $total_pages, $total_items, $per_page, array $filters = array(), array $shortcode_atts = array()) {
         $current_page = max(1, absint($current_page));
         $total_pages = max(1, absint($total_pages));
         $total_items = max(0, absint($total_items));
@@ -2766,23 +2851,39 @@ class HS_Decks_Manager {
         ob_start();
         ?>
         <nav class="hs-feed-pagination hs-feed-pagination-server" aria-label="Страницы ленты колод">
-            <button type="button" class="hs-page-btn hs-page-step hs-page-prev" data-page="<?php echo esc_attr(max(1, $current_page - 1)); ?>"<?php disabled($current_page <= 1); ?>>
-                <?php printf($chevron, 'M10 3 5 8l5 5'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?>
-                <span class="hs-page-step-label">Назад</span>
-            </button>
+            <?php if ($current_page > 1): ?>
+                <a class="hs-page-btn hs-page-step hs-page-prev" data-page="<?php echo esc_attr($current_page - 1); ?>" href="<?php echo esc_url($this->build_feed_page_href($current_page - 1, $filters, $shortcode_atts)); ?>">
+                    <?php printf($chevron, 'M10 3 5 8l5 5'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?>
+                    <span class="hs-page-step-label">Назад</span>
+                </a>
+            <?php else: ?>
+                <button type="button" class="hs-page-btn hs-page-step hs-page-prev" data-page="1" disabled>
+                    <?php printf($chevron, 'M10 3 5 8l5 5'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?>
+                    <span class="hs-page-step-label">Назад</span>
+                </button>
+            <?php endif; ?>
             <span class="hs-page-numbers">
                 <?php foreach ($this->get_feed_pagination_items($current_page, $total_pages) as $item): ?>
                     <?php if ($item === 'gap'): ?>
                         <span class="hs-page-ellipsis" aria-hidden="true">…</span>
+                    <?php elseif ($item === $current_page): ?>
+                        <span class="hs-page-btn active" data-page="<?php echo esc_attr($item); ?>" aria-current="page"><?php echo esc_html(number_format_i18n($item)); ?></span>
                     <?php else: ?>
-                        <button type="button" class="hs-page-btn<?php echo $item === $current_page ? ' active' : ''; ?>" data-page="<?php echo esc_attr($item); ?>"<?php echo $item === $current_page ? ' aria-current="page"' : ''; ?>><?php echo esc_html(number_format_i18n($item)); ?></button>
+                        <a class="hs-page-btn" data-page="<?php echo esc_attr($item); ?>" href="<?php echo esc_url($this->build_feed_page_href($item, $filters, $shortcode_atts)); ?>"><?php echo esc_html(number_format_i18n($item)); ?></a>
                     <?php endif; ?>
                 <?php endforeach; ?>
             </span>
-            <button type="button" class="hs-page-btn hs-page-step hs-page-next" data-page="<?php echo esc_attr(min($total_pages, $current_page + 1)); ?>"<?php disabled($current_page >= $total_pages); ?>>
-                <span class="hs-page-step-label">Вперёд</span>
-                <?php printf($chevron, 'M6 3l5 5-5 5'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?>
-            </button>
+            <?php if ($current_page < $total_pages): ?>
+                <a class="hs-page-btn hs-page-step hs-page-next" data-page="<?php echo esc_attr($current_page + 1); ?>" href="<?php echo esc_url($this->build_feed_page_href($current_page + 1, $filters, $shortcode_atts)); ?>">
+                    <span class="hs-page-step-label">Вперёд</span>
+                    <?php printf($chevron, 'M6 3l5 5-5 5'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?>
+                </a>
+            <?php else: ?>
+                <button type="button" class="hs-page-btn hs-page-step hs-page-next" data-page="<?php echo esc_attr($total_pages); ?>" disabled>
+                    <span class="hs-page-step-label">Вперёд</span>
+                    <?php printf($chevron, 'M6 3l5 5-5 5'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?>
+                </button>
+            <?php endif; ?>
         </nav>
         <div class="hs-load-more-info">
             <?php
@@ -3727,6 +3828,26 @@ class HS_Decks_Manager {
             return $runtime[$runtime_key];
         }
 
+        // Режимы, которые не кодируются в байте формата deckstring (Потасовка, Арена),
+        // всегда берём из таксономии как единого источника правды.
+        if ($post_id) {
+            $terms = get_the_terms($post_id, 'deck_mode');
+            if ($terms && !is_wp_error($terms)) {
+                foreach ($terms as $term) {
+                    if ($term && !is_wp_error($term) && in_array((string) $term->slug, array('tavern', 'arena'), true)) {
+                        $mode = array(
+                            'term_id' => absint($term->term_id),
+                            'slug' => (string) $term->slug,
+                            'name' => (string) $term->name,
+                            'source' => 'taxonomy_explicit',
+                        );
+                        $runtime[$runtime_key] = $mode;
+                        return $mode;
+                    }
+                }
+            }
+        }
+
         $mode = array();
         if ($deck_code !== '' && class_exists('Unified_HS_Deckstring_Helper')) {
             $decoded = Unified_HS_Deckstring_Helper::decode($deck_code);
@@ -4345,12 +4466,46 @@ class HS_Decks_Manager {
             }
         }
 
+        $term_link = get_term_link($term, 'deck_archetype');
+        $atts['_pagination_base'] = !is_wp_error($term_link) && is_string($term_link) ? $term_link : '';
         $feed = $this->render_decks_feed($filters, $per_page, $atts);
 
         $image_id = absint(get_term_meta($term->term_id, '_hs_archetype_image_id', true));
         $image_url = $image_id ? wp_get_attachment_image_url($image_id, 'hs_archetype_hero') : '';
         if (!$image_url && $image_id) {
             $image_url = wp_get_attachment_image_url($image_id, 'large');
+        }
+
+        $is_tax_page = is_tax('deck_archetype');
+        $heading_tag = $is_tax_page ? 'h1' : 'h2';
+        $class_data = $this->get_archetype_primary_class_data($term->term_id);
+        $class_slug = !empty($class_data['slug']) ? sanitize_title((string) $class_data['slug']) : '';
+        $class_name = !empty($class_data['name']) ? (string) $class_data['name'] : '';
+        $class_info = $class_slug !== '' ? apply_filters('hs_decks_class_info', null, $class_slug) : null;
+        if (!is_array($class_info) && $class_slug !== '' && $class_name !== '') {
+            $class_info = array(
+                'url'          => home_url('/hearthstone-top-decks/' . $class_slug . '/'),
+                'name'         => $class_name,
+                'genitive'     => $class_name,
+                'guide_rubric' => $class_slug,
+            );
+        }
+        $preview_cards = $this->get_archetype_preview_cards($term->term_id, 6, $filters['mode']);
+        $mode_entries = $this->get_archetype_index_mode_entries(array($term));
+        $updated_ts = !empty($feed['updated']) ? (int) $feed['updated'] : 0;
+        $is_archive = $updated_ts > 0 && (time() - $updated_ts) > 60 * DAY_IN_SECONDS;
+        $hearthpulse_url = '';
+        if ($filters['mode'] !== '' && class_exists('Unified_HS_Hearthpulse_Archetypes')) {
+            $hp_fmt = Unified_HS_Hearthpulse_Archetypes::format_for_mode_slugs(array($filters['mode']));
+            if ($hp_fmt !== '') {
+                $hp = Unified_HS_Hearthpulse_Archetypes::link_for_deck(
+                    $this->get_archetype_lookup_names(0, $term->name, array($term)),
+                    $hp_fmt
+                );
+                if (!empty($hp['url'])) {
+                    $hearthpulse_url = (string) $hp['url'];
+                }
+            }
         }
 
         ob_start();
@@ -4361,15 +4516,75 @@ class HS_Decks_Manager {
                     <span class="hs-archetype-page__media" style="background-image:url(<?php echo esc_url($image_url); ?>);"></span>
                 <?php endif; ?>
                 <span class="hs-archetype-page__heading">
-                    <h2><?php echo esc_html($term->name); ?></h2>
+                    <<?php echo $heading_tag; ?>><?php echo esc_html($term->name); ?></<?php echo $heading_tag; ?>>
                     <?php if (!empty($mode_data['name'])): ?>
                         <span class="hs-archetype-page__mode hs-archetype-row__mode hs-archetype-row__mode--<?php echo esc_attr($filters['mode']); ?>"><?php echo esc_html($mode_data['name']); ?></span>
+                    <?php endif; ?>
+                    <?php if ($updated_ts > 0): ?>
+                        <p class="hs-archetype-page__meta">Последняя сборка: <time datetime="<?php echo esc_attr(gmdate('c', $updated_ts)); ?>"><?php echo esc_html(wp_date('d.m.Y', $updated_ts)); ?></time><?php echo $class_name !== '' ? ' · ' . esc_html($class_name) : ''; ?></p>
                     <?php endif; ?>
                     <?php if (!empty($term->description)): ?>
                         <p><?php echo esc_html($term->description); ?></p>
                     <?php endif; ?>
                 </span>
             </header>
+            <?php if ($is_archive || (int) ($feed['total'] ?? 0) === 0): ?>
+                <div class="hs-archetype-page__notice">
+                    <p>
+                        <?php if ($updated_ts > 0): ?>
+                            <strong>Архив архетипа:</strong> последняя сборка в этом формате датирована <?php echo esc_html(wp_date('d.m.Y', $updated_ts)); ?>.
+                        <?php else: ?>
+                            <strong>В этом формате пока нет свежих сборок архетипа.</strong>
+                        <?php endif; ?>
+                        <?php if (is_array($class_info) && !empty($class_info['url'])): ?>
+                            Посмотрите актуальные <a href="<?php echo esc_url($class_info['url']); ?>">колоды <?php echo esc_html($class_info['genitive']); ?></a> или <a href="<?php echo esc_url(home_url('/hearthstone-top-decks/')); ?>">общую ленту колод</a>.
+                        <?php else: ?>
+                            Посмотрите <a href="<?php echo esc_url(home_url('/hearthstone-top-decks/')); ?>">актуальные колоды в общей ленте</a>.
+                        <?php endif; ?>
+                    </p>
+                </div>
+            <?php endif; ?>
+            <nav class="hs-archetype-page__links" aria-label="Навигация по архетипу">
+                <?php if (count($mode_entries) > 1 && is_string($term_link)): ?>
+                    <span class="hs-archetype-page__modes">
+                        <?php foreach ($mode_entries as $entry): ?>
+                            <?php
+                            $m_slug = !empty($entry['mode_slug']) ? sanitize_title((string) $entry['mode_slug']) : '';
+                            $m_name = !empty($entry['mode_name']) ? (string) $entry['mode_name'] : $m_slug;
+                            if ($m_slug === '') {
+                                continue;
+                            }
+                            $m_url = $this->get_archetype_mode_url($term_link, $m_slug);
+                            $is_cur = $m_slug === $filters['mode'];
+                            ?>
+                            <a class="hs-archetype-page__link<?php echo $is_cur ? ' is-current' : ''; ?>" href="<?php echo esc_url($m_url); ?>"<?php echo $is_cur ? ' aria-current="page"' : ''; ?>><?php echo esc_html($m_name); ?></a>
+                        <?php endforeach; ?>
+                    </span>
+                <?php endif; ?>
+                <?php if (is_array($class_info)): ?>
+                    <a class="hs-archetype-page__link" href="<?php echo esc_url($class_info['url']); ?>">Все колоды: <?php echo esc_html($class_info['name']); ?></a>
+                    <a class="hs-archetype-page__link" href="<?php echo esc_url(home_url('/category/gajdy-hearthstone/' . $class_info['guide_rubric'] . '/')); ?>">Гайды и разборы (<?php echo esc_html($class_info['name']); ?>)</a>
+                <?php else: ?>
+                    <a class="hs-archetype-page__link" href="<?php echo esc_url(home_url('/hearthstone-top-decks/')); ?>">Все топ колоды</a>
+                <?php endif; ?>
+                <?php if ($hearthpulse_url !== ''): ?>
+                    <a class="hs-archetype-page__link hs-archetype-page__link--stats" href="<?php echo esc_url($hearthpulse_url); ?>" target="_blank" rel="noopener">Статистика на HearthPulse ↗</a>
+                <?php endif; ?>
+            </nav>
+            <?php if (!empty($preview_cards)): ?>
+                <div class="hs-archetype-page__cards">
+                    <span class="hs-archetype-page__cards-label">Ключевые карты:</span>
+                    <?php
+                    $card_labels = array();
+                    foreach ($preview_cards as $p_card) {
+                        if (!empty($p_card['name'])) {
+                            $card_labels[] = (string) $p_card['name'];
+                        }
+                    }
+                    echo esc_html(implode(', ', array_unique($card_labels)));
+                    ?>
+                </div>
+            <?php endif; ?>
             <div class="hs-decks-grid" id="decks-grid" data-server-feed="1" data-per-page="<?php echo esc_attr($per_page); ?>" data-archetype="<?php echo esc_attr($term->slug); ?>" data-mode="<?php echo esc_attr($filters['mode']); ?>">
                 <?php echo $feed['html']; ?>
             </div>
@@ -4396,17 +4611,133 @@ class HS_Decks_Manager {
         return $template;
     }
 
+    /**
+     * Single source of truth for whether an individual hs_deck page may be indexed.
+     *
+     * Thin/auto-imported lists remain noindex, follow by default. A deck is indexable only when
+     * explicitly marked (_hs_deck_indexable = 1) or has a substantive editorial guide (>= 300 chars)
+     * plus a valid deck code and known author/source, and is neither archived nor hidden.
+     */
+    public static function is_deck_indexable($post_id) {
+        $post_id = absint($post_id);
+        if (!$post_id) {
+            return false;
+        }
+        $post = get_post($post_id);
+        if (!$post || $post->post_type !== 'hs_deck' || $post->post_status !== 'publish' || $post->post_password !== '') {
+            return false;
+        }
+        if (get_post_meta($post_id, '_hs_deck_archived', true) === '1' || get_post_meta($post_id, '_hide_from_feed', true) === '1') {
+            return false;
+        }
+        if (filter_var(get_post_meta($post_id, '_indexpilot_noindex', true), FILTER_VALIDATE_BOOLEAN)) {
+            return false;
+        }
+        $code = trim((string) get_post_meta($post_id, '_deck_code', true));
+        if ($code === '') {
+            return false;
+        }
+        if (get_post_meta($post_id, '_hs_deck_indexable', true) === '1') {
+            return true;
+        }
+        $plain = trim(wp_strip_all_tags((string) $post->post_content));
+        $len = function_exists('mb_strlen') ? mb_strlen($plain, 'UTF-8') : strlen($plain);
+        if ($len < 300) {
+            return false;
+        }
+        $streamer = trim((string) get_post_meta($post_id, '_deck_streamer', true));
+        $source = trim((string) get_post_meta($post_id, '_deck_source_url', true));
+        return ($streamer !== '' && !in_array(strtolower($streamer), array('unknown', 'неизвестно', 'n/a'), true)) || $source !== '';
+    }
+
+    public function send_deck_robots_header() {
+        if (headers_sent() || !is_singular('hs_deck')) {
+            return;
+        }
+        if ('0' === (string) get_option('blog_public')) {
+            return;
+        }
+        $post_id = get_queried_object_id();
+        if (!self::is_deck_indexable($post_id)) {
+            header('X-Robots-Tag: noindex, follow', true);
+        }
+    }
+
+    public function filter_indexpilot_robots($robots, $context = null) {
+        if (!is_array($robots) || '0' === (string) get_option('blog_public')) {
+            return $robots;
+        }
+        $type = is_object($context) ? (string) ($context->type ?? '') : '';
+        $subtype = is_object($context) ? (string) ($context->subtype ?? '') : '';
+        $obj_id = is_object($context) ? (int) ($context->object_id ?? 0) : 0;
+
+        $follow = in_array('nofollow', $robots, true) ? 'nofollow' : 'follow';
+
+        if (($type === 'post' && $subtype === 'hs_deck') || is_singular('hs_deck')) {
+            $deck_id = $obj_id > 0 ? $obj_id : get_queried_object_id();
+            if (self::is_deck_indexable($deck_id)) {
+                $clean = array_values(array_diff($robots, array('noindex', 'follow', 'nofollow')));
+                if (!in_array('index', $clean, true)) {
+                    array_unshift($clean, 'index');
+                }
+                $clean[] = $follow;
+                return array_values(array_unique($clean));
+            }
+            return array('noindex', $follow);
+        }
+
+        if (($type === 'term' && $subtype === 'deck_archetype') || is_tax('deck_archetype')) {
+            $term = $obj_id > 0 ? get_term($obj_id, 'deck_archetype') : $this->get_current_archetype_term_for_seo();
+            if ($term instanceof WP_Term && (self::is_placeholder_archetype_slug($term->slug) || filter_var(get_term_meta($term->term_id, '_indexpilot_noindex', true), FILTER_VALIDATE_BOOLEAN))) {
+                return array('noindex', $follow);
+            }
+            $clean = array_values(array_diff($robots, array('noindex', 'follow', 'nofollow')));
+            if (!in_array('index', $clean, true)) {
+                array_unshift($clean, 'index');
+            }
+            $clean[] = $follow;
+            return array_values(array_unique($clean));
+        }
+
+        return $robots;
+    }
+
     public function filter_wp_robots($robots) {
+        if ('0' === (string) get_option('blog_public') || !is_array($robots)) {
+            return $robots;
+        }
+        $keep_nofollow = !empty($robots['nofollow']);
         if (is_singular('hs_deck')) {
-            unset($robots['index']);
-            $robots['noindex'] = true;
-            $robots['follow'] = true;
+            if (self::is_deck_indexable(get_queried_object_id())) {
+                unset($robots['noindex']);
+                $robots['index'] = true;
+                if (!$keep_nofollow) {
+                    $robots['follow'] = true;
+                }
+            } else {
+                unset($robots['index'], $robots['max-image-preview'], $robots['max-snippet'], $robots['max-video-preview']);
+                $robots['noindex'] = true;
+                if (!$keep_nofollow) {
+                    $robots['follow'] = true;
+                }
+            }
         }
 
         if (is_tax('deck_archetype')) {
-            unset($robots['noindex']);
-            $robots['index'] = true;
-            $robots['follow'] = true;
+            $term = $this->get_current_archetype_term_for_seo();
+            if ($term instanceof WP_Term && (self::is_placeholder_archetype_slug($term->slug) || filter_var(get_term_meta($term->term_id, '_indexpilot_noindex', true), FILTER_VALIDATE_BOOLEAN))) {
+                unset($robots['index'], $robots['max-image-preview'], $robots['max-snippet'], $robots['max-video-preview']);
+                $robots['noindex'] = true;
+                if (!$keep_nofollow) {
+                    $robots['follow'] = true;
+                }
+            } else {
+                unset($robots['noindex']);
+                $robots['index'] = true;
+                if (!$keep_nofollow) {
+                    $robots['follow'] = true;
+                }
+            }
         }
 
         return $robots;
@@ -4414,17 +4745,39 @@ class HS_Decks_Manager {
 
     public function filter_aioseo_robots_meta($attributes) {
         $attributes = is_array($attributes) ? $attributes : array();
+        if ('0' === (string) get_option('blog_public')) {
+            return $attributes;
+        }
+        $keep_nofollow = !empty($attributes['nofollow']);
 
         if (is_singular('hs_deck')) {
-            unset($attributes['index'], $attributes['nofollow']);
-            $attributes['noindex'] = 'noindex';
-            $attributes['follow'] = 'follow';
+            if (self::is_deck_indexable(get_queried_object_id())) {
+                unset($attributes['noindex']);
+                $attributes['index'] = 'index';
+                if (!$keep_nofollow) {
+                    $attributes['follow'] = 'follow';
+                }
+            } else {
+                unset($attributes['index']);
+                $attributes['noindex'] = 'noindex';
+                if (!$keep_nofollow) {
+                    $attributes['follow'] = 'follow';
+                }
+            }
         }
 
         if (is_tax('deck_archetype')) {
-            unset($attributes['noindex'], $attributes['nofollow']);
-            $attributes['index'] = 'index';
-            $attributes['follow'] = 'follow';
+            $term = $this->get_current_archetype_term_for_seo();
+            if ($term instanceof WP_Term && (self::is_placeholder_archetype_slug($term->slug) || filter_var(get_term_meta($term->term_id, '_indexpilot_noindex', true), FILTER_VALIDATE_BOOLEAN))) {
+                unset($attributes['index']);
+                $attributes['noindex'] = 'noindex';
+            } else {
+                unset($attributes['noindex']);
+                $attributes['index'] = 'index';
+            }
+            if (!$keep_nofollow) {
+                $attributes['follow'] = 'follow';
+            }
         }
 
         return $attributes;
@@ -4922,11 +5275,16 @@ class HS_Decks_Manager {
             return;
         }
 
-        $has_aioseo = function_exists('aioseo');
+        // IndexPilot or AIOSEO already emits canonical, description, Open Graph and Twitter tags via filters.
+        $has_seo_plugin = function_exists('aioseo') || class_exists('IndexPilot\\Plugin');
+        if ($has_seo_plugin) {
+            ?>
+            <script type="application/ld+json"><?php echo wp_json_encode($data['schema'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG); ?></script>
+            <?php
+            return;
+        }
         ?>
-        <?php if (!$has_aioseo): ?>
-            <link rel="canonical" href="<?php echo esc_url($data['url']); ?>">
-        <?php endif; ?>
+        <link rel="canonical" href="<?php echo esc_url($data['url']); ?>">
         <meta name="description" content="<?php echo esc_attr($data['description']); ?>">
         <meta property="og:type" content="website">
         <meta property="og:title" content="<?php echo esc_attr($data['title']); ?>">
@@ -4942,13 +5300,7 @@ class HS_Decks_Manager {
         <?php endif; ?>
         <meta name="twitter:title" content="<?php echo esc_attr($data['title']); ?>">
         <meta name="twitter:description" content="<?php echo esc_attr($data['description']); ?>">
-        <meta name="keywords" content="<?php echo esc_attr($data['keywords']); ?>">
-        <?php if (!empty($data['aliases'])): ?>
-            <meta name="hs-archetype-aliases" content="<?php echo esc_attr(implode(', ', $data['aliases'])); ?>">
-        <?php endif; ?>
-        <link rel="alternate" hreflang="ru-RU" href="<?php echo esc_url($data['url']); ?>">
-        <link rel="alternate" hreflang="x-default" href="<?php echo esc_url($data['url']); ?>">
-        <script type="application/ld+json"><?php echo wp_json_encode($data['schema'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?></script>
+        <script type="application/ld+json"><?php echo wp_json_encode($data['schema'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG); ?></script>
         <?php
     }
     
@@ -5373,31 +5725,18 @@ class HS_Decks_Manager {
                 if (in_array($archetype->slug, self::PLACEHOLDER_ARCHETYPE_SLUGS, true)) {
                     continue;
                 }
-                $hearthpulse = null;
-                if (class_exists('Unified_HS_Hearthpulse_Archetypes')) {
-                    $hearthpulse_format = Unified_HS_Hearthpulse_Archetypes::format_for_mode_slugs(array($mode_slug));
-                    if ($hearthpulse_format !== '') {
-                        $hearthpulse = Unified_HS_Hearthpulse_Archetypes::link_for_deck(
-                            $this->get_archetype_lookup_names($post_id, get_the_title($post_id), array($archetype)),
-                            $hearthpulse_format
-                        );
-                    }
-                }
-                if (!empty($hearthpulse['url'])) {
-                    $all_url = $hearthpulse['url'];
-                } else {
-                    $archetype_url = get_term_link($archetype, 'deck_archetype');
-                    $all_url = is_wp_error($archetype_url)
-                        ? $this->get_decks_feed_url(array('hs_archetype' => $archetype->slug, 'hs_mode' => $mode_slug))
-                        : $this->get_archetype_mode_url($archetype_url, $mode_slug);
-                }
+                // Local archetype page is the primary destination; HearthPulse stays a separate stats link on the card.
+                $archetype_url = get_term_link($archetype, 'deck_archetype');
+                $all_url = is_wp_error($archetype_url)
+                    ? $this->get_decks_feed_url(array('hs_archetype' => $archetype->slug, 'hs_mode' => $mode_slug))
+                    : $this->get_archetype_mode_url($archetype_url, $mode_slug);
 
                 return array(
                     'filters' => array('hs_archetype' => $archetype->slug, 'hs_mode' => $mode_slug),
                     'title' => sprintf('Другие колоды архетипа «%s»', $archetype->name),
                     'all_url' => $all_url,
                     'all_label' => 'Все колоды архетипа',
-                    'all_external' => !empty($hearthpulse['url']),
+                    'all_external' => false,
                 );
             }
         }

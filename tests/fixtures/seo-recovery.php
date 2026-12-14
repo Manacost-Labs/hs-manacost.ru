@@ -42,7 +42,7 @@ function get_posts($args) {
 		check('ids' === $args['fields'] && $args['numberposts'] === 1 && !$args['suppress_filters'] && 'publish' === $args['post_status'], 'filtered ID lookup');
 		return $args['offset'] < $GLOBALS['listed'] ? [42] : [];
 	}
-	check(count($args['post__in']) <= 3 && $args['post_status'] === 'publish', 'bounded published query');
+	check(count($args['post__in']) <= 5 && $args['post_status'] === 'publish', 'bounded published query');
 	return $GLOBALS['decks'];
 }
 function wp_html_split($s) { return preg_split('~(<[^>]+>)~', $s, -1, PREG_SPLIT_DELIM_CAPTURE); }
@@ -319,13 +319,13 @@ if ('library' === $argv[1]) {
 	$picks = static fn($row) => HS_Manacost_SEO_Feed::picks([$row], '37.2', $now);
 	check(str_contains($picks($pick), '/deck/123/') && !str_contains($picks($pick), '<script>'), 'valid public deck, escaped text');
 	$card = $picks($pick);
-	check(str_starts_with($card, '<section class="hs-decks-picks"') && str_contains($card, '<h2 class="hs-decks-picks__title" id="hs-decks-picks-title">Что взять в ладдер</h2><span class="hs-decks-picks__by">Автор · ') && 1 === substr_count($card, 'hs-decks-picks__by'), 'one shared signature in the card head');
-	check(str_contains($card, '<li class="hs-decks-picks__item" data-expires="' . ($now + 90) . '"><a class="hs-decks-picks__name" data-pick-id="123" data-patch="37.2"') && str_contains($card, '<span class="hs-decks-picks__mode">Стандарт</span><p class="hs-decks-picks__why">Тест &lt;script&gt;</p></li>'), 'pick: name, mode, reason; script hooks kept');
+	check(str_starts_with($card, '<section class="hs-decks-picks"') && str_contains($card, '<h2 class="hs-decks-picks__title" id="hs-decks-picks-title">Лучшие колоды текущего патча</h2>') && str_contains($card, '<span class="hs-decks-picks__by">Автор · ') && 1 === substr_count($card, 'hs-decks-picks__by'), 'one shared signature in the card head');
+	check(str_contains($card, '<li class="hs-decks-picks__item" data-expires="' . ($now + 90) . '">') && str_contains($card, '<a class="hs-decks-picks__name" data-pick-id="123" data-patch="37.2"') && str_contains($card, '<span class="hs-decks-picks__mode">Стандарт</span>') && str_contains($card, '<p class="hs-decks-picks__why">Тест &lt;script&gt;</p>') && str_contains($card, 'data-deck-code="code"'), 'pick: name, mode, reason, copy button; script hooks kept');
 	$second = clone $post;
 	$second->ID = 124;
 	$decks = [$post, $second];
 	$both = HS_Manacost_SEO_Feed::picks([$pick, ['deck_id' => 124, 'author' => 'Редакция'] + $pick], '37.2', $now);
-	check(2 === substr_count($both, '<li class="hs-decks-picks__item"') && !str_contains($both, '</h2><span class="hs-decks-picks__by">') && str_contains($both, '</p><span class="hs-decks-picks__by">Автор · ') && str_contains($both, '</p><span class="hs-decks-picks__by">Редакция · '), 'different signatures go under each pick');
+	check(2 === substr_count($both, '<li class="hs-decks-picks__item"') && !str_contains($both, '</h2><span class="hs-decks-picks__by">') && str_contains($both, '<span class="hs-decks-picks__by">Автор · ') && str_contains($both, '<span class="hs-decks-picks__by">Редакция · '), 'different signatures go under each pick');
 	$decks = [$post];
 	foreach (['expires_at' => $now, 'reviewed_at' => $now + 1, 'patch' => '37.1', 'format' => 'volnyj', 'deck_id' => 0] as $key => $value) {
 		check('' === $picks([$key => $value] + $pick), 'invalid pick ' . $key);

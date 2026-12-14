@@ -1,0 +1,211 @@
+<?php
+/**
+ * Unit tests for Manacost-SEO-Fixes.md and Manacost-SEO-Top1.md contracts.
+ */
+declare(strict_types=1);
+
+define('ABSPATH', '/');
+define('DAY_IN_SECONDS', 86400);
+define('HOUR_IN_SECONDS', 3600);
+define('MINUTE_IN_SECONDS', 60);
+
+function check(bool $ok, string $message): void {
+    if (!$ok) {
+        throw new RuntimeException($message);
+    }
+}
+
+$GLOBALS['site_url'] = 'https://hs-manacost.ru';
+$GLOBALS['options']  = ['blog_public' => '1', 'home' => 'https://hs-manacost.ru', 'siteurl' => 'https://hs-manacost.ru'];
+$GLOBALS['post_meta'] = [];
+$GLOBALS['term_meta'] = [];
+$GLOBALS['posts']    = [];
+$GLOBALS['terms']    = [];
+$GLOBALS['terms_by_id'] = [];
+$GLOBALS['queried_term'] = null;
+$GLOBALS['is_tax_arch'] = false;
+$GLOBALS['is_singular_deck'] = false;
+
+class WP_Post {
+    public function __construct(
+        public int $ID = 1,
+        public string $post_type = 'hs_deck',
+        public string $post_status = 'publish',
+        public string $post_content = '',
+        public string $post_title = 'Test Deck'
+    ) {}
+}
+
+class WP_Term {
+    public function __construct(
+        public int $term_id = 1,
+        public string $slug = '',
+        public string $name = '',
+        public string $taxonomy = ''
+    ) {}
+}
+
+function home_url($path = '') { return rtrim((string) $GLOBALS['site_url'], '/') . $path; }
+function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
+function wp_parse_url($url, $part = -1) { return parse_url((string) $url, $part); }
+function wp_unslash($v) { return $v; }
+function sanitize_key($v) { return strtolower(preg_replace('/[^a-z0-9_-]/i', '', (string) $v)); }
+function sanitize_title($v) { return sanitize_key($v); }
+function sanitize_text_field($v) { return trim((string) $v); }
+function wp_strip_all_tags($s) { return trim(strip_tags((string) $s)); }
+function esc_html($s) { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); }
+function esc_attr($s) { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); }
+function esc_url($s) { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); }
+function esc_xml($s) { return htmlspecialchars((string) $s, ENT_XML1 | ENT_QUOTES, 'UTF-8'); }
+function wp_get_environment_type() { return 'production'; }
+function add_filter(...$args) { return true; }
+function add_action(...$args) { return true; }
+function add_shortcode(...$args) { return true; }
+function shortcode_exists($tag) { return false; }
+function do_shortcode($content) { return $content; }
+function add_query_arg($args, $url) {
+    if (!is_array($args)) {
+        return $url;
+    }
+    $sep = str_contains($url, '?') ? '&' : '?';
+    return $url . $sep . http_build_query($args, '', '&', PHP_QUERY_RFC3986);
+}
+function get_post($id) { return $GLOBALS['posts'][(int) $id] ?? null; }
+function get_post_meta($id, $key, $single = false) { return $GLOBALS['post_meta'][(int) $id][$key] ?? ''; }
+function get_term_meta($id, $key, $single = false) { return $GLOBALS['term_meta'][(int) $id][$key] ?? ''; }
+function get_term($id, $tax = '') { return $GLOBALS['terms_by_id'][(int) $id] ?? null; }
+function get_queried_object() { return $GLOBALS['queried_term']; }
+function get_queried_object_id() { return 0; }
+function is_tax($tax = '') { return $tax === 'deck_archetype' && !empty($GLOBALS['is_tax_arch']); }
+function is_singular($type = '') { return $type === 'hs_deck' && !empty($GLOBALS['is_singular_deck']); }
+function get_the_terms($id, $tax) { return $GLOBALS['terms'][(int) $id][$tax] ?? false; }
+function get_term_link($term, $tax = '') {
+    $slug = is_object($term) ? $term->slug : (string) $term;
+    return 'https://hs-manacost.ru/deck-archetype/' . $slug . '/';
+}
+function is_wp_error($v) { return false; }
+function apply_filters($tag, $val) { return $val; }
+function wp_json_encode($v, $flags = 0) { return json_encode($v, $flags); }
+
+$root = dirname(__DIR__, 2);
+require $root . '/wordpress/mu-plugins/hs-manacost-seo-audit.php';
+require $root . '/wordpress/mu-plugins/manacost-domain-mirror.php';
+require $root . '/ops/seo/seo-plans-20261214.php';
+
+// 1. Exact redirects & feed title & Rocket query strings.
+check(HS_Manacost_SEO_Decks_Routes::feed_title(1) === 'Топ колоды ХС сегодня — Стандарт и Вольный | Манакост', 'Feed title updated');
+check(str_contains(HS_Manacost_SEO_Decks_Routes::feed_title(2), 'страница 2'), 'Paged feed title includes page number');
+$qs = HS_Manacost_SEO_Decks_Routes::filter_rocket_query_strings(['utm_test']);
+check(in_array('hs_page', $qs, true) && in_array('hs_mode', $qs, true) && in_array('arena_page', $qs, true), 'Rocket query strings include hs_page, hs_mode, arena_page');
+
+// 2. Missing 4 section URLs in sitemap-sections.xml.
+$section_urls = HS_Manacost_SEO_Sections_Sitemap::section_urls();
+foreach ([
+    'https://hs-manacost.ru/arena/class-tier-list/',
+    'https://hs-manacost.ru/arena/legendary-groups/',
+    'https://hs-manacost.ru/battleground/seasons/',
+    'https://hs-manacost.ru/battleground/video/',
+] as $url) {
+    check(in_array($url, $section_urls, true), 'Sections sitemap contains ' . $url);
+}
+$sec_robots = HS_Manacost_SEO_Sections_Sitemap::robots("User-agent: *\n", true);
+check(str_contains($sec_robots, 'Sitemap: https://hs-manacost.ru/sitemap-sections.xml') && str_contains($sec_robots, 'Sitemap: https://hs-manacost.ru/sitemap-deck-archetypes.xml'), 'robots.txt advertises both sitemaps');
+
+// 3. Legacy shortcodes fallback strips raw tags while keeping inner text AND strips paid [panelVIP] body.
+$cleaned = HS_Manacost_SEO_Legacy_Shortcodes::clean_description('[vc_row][vc_column]Турнир MHL [vc_button title="Регистрация" href="https://hs-manacost.ru/mhl/"] [quick-chat] [panelVIP id="стата"]СЕКРЕТНЫЙ VIP ТЕКСТ[/panelVIP][/vc_column][/vc_row]');
+check(str_contains($cleaned, 'Турнир MHL') && !str_contains($cleaned, '[vc_') && !str_contains($cleaned, '[quick-chat') && !str_contains($cleaned, 'СЕКРЕТНЫЙ VIP'), 'Legacy shortcodes & panelVIP body stripped cleanly: ' . $cleaned);
+$unclosed_vip = HS_Manacost_SEO_Legacy_Shortcodes::clean_description('Открытый тизер. [panelVIP id="x"]Платный хвост без закрытия');
+check(str_contains($unclosed_vip, 'Открытый тизер.') && !str_contains($unclosed_vip, 'Платный хвост'), 'Unclosed panelVIP tail stripped: ' . $unclosed_vip);
+$btn = HS_Manacost_SEO_Legacy_Shortcodes::button(['title' => 'Регистрация', 'href' => 'https://hs-manacost.ru/mhl/']);
+check(str_contains($btn, 'href="https://hs-manacost.ru/mhl/"') && str_contains($btn, 'Регистрация'), 'Legacy vc_button renders safe link');
+
+// 4. direct.hs-manacost.ru noindex, nofollow + canonical to hs-manacost.ru + crawlable robots.txt without Sitemap.
+$_SERVER['HTTP_HOST'] = 'direct.hs-manacost.ru';
+check(Manacost_Domain_Mirror::is_direct_host() && !Manacost_Domain_Mirror::is_mirror(), 'Direct host detected separately from mirror');
+$robots = Manacost_Domain_Mirror::filter_robots(['index' => true, 'follow' => true, 'max-image-preview' => 'large']);
+check(!empty($robots['noindex']) && !empty($robots['nofollow']) && !isset($robots['index']), 'Direct host wp_robots is noindex, nofollow');
+$ip_robots = Manacost_Domain_Mirror::filter_indexpilot_robots(['index', 'follow', 'max-snippet:-1']);
+check($ip_robots === ['noindex', 'nofollow'], 'Direct host indexpilot_robots is noindex, nofollow');
+check(Manacost_Domain_Mirror::primary_url('https://direct.hs-manacost.ru/hearthstone-top-decks/') === 'https://hs-manacost.ru/hearthstone-top-decks/', 'Direct host canonical points to hs-manacost.ru');
+$robots_txt = Manacost_Domain_Mirror::filter_robots_txt("User-agent: *\nDisallow: /wp-admin/\nSitemap: https://hs-manacost.ru/sitemap.xml\n", true);
+check(!str_contains($robots_txt, 'Sitemap:') && !str_contains($robots_txt, "Disallow: /\n"), 'Direct host robots.txt strips Sitemap but remains crawlable');
+unset($_SERVER['HTTP_HOST']);
+
+// 5. Migration script link insertion idempotency and safe rollback.
+$specs = HS_Seo_Plans_20261214::link_specs();
+$samples = [
+    326739 => "Текст [hs_bg_game id=\"803b15a8\"]\nКонец",
+    324927 => "Вступление\n<h4><img src=\"sep.png\"></h4>\nДальше",
+    326755 => "Колода [hs_deck id=\"327320\"]\nРазбор",
+    327150 => "[su_note]Итоги патча.[/su_note]",
+];
+foreach ($samples as $pid => $orig) {
+    $once  = HS_Seo_Plans_20261214::insert_link($orig, $specs[$pid]);
+    $twice = HS_Seo_Plans_20261214::insert_link($once, $specs[$pid]);
+    check($once !== $orig, "Link inserted for post $pid");
+    check($once === $twice, "Link insertion is idempotent for post $pid");
+    check(str_contains($once, $specs[$pid]['needle']), "Target URL present in post $pid");
+}
+$rollback = HS_Seo_Plans_20261214::rollback_target(
+    [
+        'statuses' => ['295388' => 'draft', '112600' => 'private'],
+        'noindex' => ['294750' => '1'],
+        'redirect_1067' => ['enabled' => 0],
+        'bg_meta_title' => HS_Seo_Plans_20261214::BG_META_TITLE,
+        'contents' => ['326739' => $once_326739 = HS_Seo_Plans_20261214::insert_link($samples[326739], $specs[326739])],
+    ],
+    [
+        'before' => [
+            'statuses' => ['295388' => 'publish', '112600' => 'publish'],
+            'noindex' => ['294750' => ''],
+            'redirect_1067' => ['enabled' => 1],
+            'bg_meta_title' => '',
+            'contents' => ['326739' => $samples[326739]],
+        ],
+        'applied' => [
+            'statuses' => ['295388' => 'draft', '112600' => 'draft'],
+            'noindex' => ['294750' => '1'],
+            'redirect_1067' => ['enabled' => 0],
+            'bg_meta_title' => HS_Seo_Plans_20261214::BG_META_TITLE,
+            'contents' => ['326739' => $once_326739],
+        ],
+    ]
+);
+check($rollback['target']['statuses']['295388'] === 'publish' && $rollback['target']['statuses']['112600'] === 'private', 'Rollback restores untouched drafts and skips manually edited posts');
+check($rollback['skipped'] === ['statuses:112600'], 'Skipped field recorded');
+check($rollback['target']['redirect_1067']['enabled'] === 1 && $rollback['target']['bg_meta_title'] === '' && $rollback['target']['contents']['326739'] === $samples[326739], 'Rollback restores redirect, title and content');
+
+// 6. Executable HS_Decks_Manager archetype/deck robots contract (real, placeholder, noindex, blog_public=0, nofollow preservation).
+require $root . '/wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php';
+$mgr = (new ReflectionClass(HS_Decks_Manager::class))->newInstanceWithoutConstructor();
+$real_term = new WP_Term(101, 'aura-paladin', 'Аура Паладин', 'deck_archetype');
+$placeholder_term = new WP_Term(102, 'chernovik', 'Черновик', 'deck_archetype');
+$closed_term = new WP_Term(103, 'closed-arch', 'Закрытый', 'deck_archetype');
+$GLOBALS['terms_by_id'] = [101 => $real_term, 102 => $placeholder_term, 103 => $closed_term];
+$GLOBALS['term_meta'][103]['_indexpilot_noindex'] = '1';
+$GLOBALS['is_tax_arch'] = true;
+
+$GLOBALS['queried_term'] = $real_term;
+$ip_real = $mgr->filter_indexpilot_robots(['noindex', 'follow'], (object) ['type' => 'term', 'subtype' => 'deck_archetype', 'object_id' => 101]);
+check(in_array('index', $ip_real, true) && in_array('follow', $ip_real, true) && !in_array('noindex', $ip_real, true), 'Active archetype term is index, follow');
+$wp_real = $mgr->filter_wp_robots(['noindex' => true, 'follow' => true]);
+check(!empty($wp_real['index']) && empty($wp_real['noindex']), 'Active archetype wp_robots is index');
+$aio_real = $mgr->filter_aioseo_robots_meta(['noindex' => 'noindex']);
+check(($aio_real['index'] ?? '') === 'index' && empty($aio_real['noindex']), 'Active archetype AIOSEO is index');
+
+$GLOBALS['queried_term'] = $placeholder_term;
+$ip_ph = $mgr->filter_indexpilot_robots(['index', 'follow'], (object) ['type' => 'term', 'subtype' => 'deck_archetype', 'object_id' => 102]);
+check($ip_ph === ['noindex', 'follow'], 'Placeholder archetype chernovik stays noindex, follow');
+$wp_ph = $mgr->filter_wp_robots(['index' => true, 'nofollow' => true]);
+check(!empty($wp_ph['noindex']) && !empty($wp_ph['nofollow']) && empty($wp_ph['index']), 'Placeholder archetype preserves nofollow');
+
+$GLOBALS['queried_term'] = $closed_term;
+$ip_closed = $mgr->filter_indexpilot_robots(['index', 'follow'], (object) ['type' => 'term', 'subtype' => 'deck_archetype', 'object_id' => 103]);
+check($ip_closed === ['noindex', 'follow'], 'Term with _indexpilot_noindex stays noindex');
+
+$GLOBALS['options']['blog_public'] = '0';
+$GLOBALS['queried_term'] = $real_term;
+check($mgr->filter_wp_robots(['noindex' => true, 'nofollow' => true]) === ['noindex' => true, 'nofollow' => true], 'Staging blog_public=0 is untouched by filter_wp_robots');
+check($mgr->filter_aioseo_robots_meta(['noindex' => 'noindex', 'nofollow' => 'nofollow']) === ['noindex' => 'noindex', 'nofollow' => 'nofollow'], 'Staging blog_public=0 is untouched by filter_aioseo_robots_meta');
+
+echo "PASS\n";

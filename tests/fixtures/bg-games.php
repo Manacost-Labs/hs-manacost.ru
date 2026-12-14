@@ -733,14 +733,14 @@ $feed = HS_BG_Games_Sync::feed();
 check(array_column($feed['games'], 'id') === [$ids[0]] && $feed['failed'] === [$ids[1] => 1], 'Feed and failure count are stored');
 check(false === $autoload[HS_BG_Games_Sync::OPTION], 'Feed option is not autoloaded');
 check($purged === [
-    ['https://hs-manacost.ru/battleground/games/', 'https://hs-manacost.com/battleground/games/'],
+    ['https://hs-manacost.ru/battleground/games/', 'https://hs-manacost.com/battleground/games/', 'https://hs-manacost.ru/sitemap-bg-games.xml'],
     ['https://hs-manacost.ru/battleground/heroes/', 'https://hs-manacost.com/battleground/heroes/'],
-], 'New games invalidate final boards and hero example counts on both hosts');
+], 'New games invalidate final boards, sitemap and hero example counts on both hosts');
 $options[HS_BG_Heroes_Page::DISABLE_OPTION] = true;
 
 Manacost_Koloda_API::$broken = [];
 $stats = HS_BG_Games_Sync::run(5, 0);
-check(count($purged) === 3 && $purged[2] === $purged[0], 'Disabled hero list is not purged');
+check(count($purged) === 3 && in_array('https://hs-manacost.ru/battleground/games/?type=murloc', $purged[2], true) && in_array('https://hs-manacost.ru/battleground/games/?hero=TB_BaconShop_HERO_55', $purged[2], true) && in_array('https://hs-manacost.ru/sitemap-bg-games.xml', $purged[2], true), 'Disabled hero list is not purged while qualifying hero/type landings and sitemap are purged');
 unset($options[HS_BG_Heroes_Page::DISABLE_OPTION]);
 check($stats['added'] === 2 && array_column(HS_BG_Games_Sync::feed()['games'], 'id') === [$ids[1], $ids[0], $ids[2]], 'Retried match is imported and the feed is newest first');
 check(HS_BG_Games_Sync::feed()['failed'] === [], 'Recovered failures are cleared');
@@ -817,6 +817,37 @@ HS_BG_Games_Sync::run(1, 0);
 $feed = HS_BG_Games_Sync::feed();
 check(count($feed['games']) === HS_BG_Games_Sync::MAX_GAMES && $feed['games'][0]['played_at'] === 1700000000 + HS_BG_Games_Sync::MAX_GAMES + 4, 'Feed keeps the newest games only');
 check($feed['failed'] === [$ids[0] => 1], 'Failures of unlisted matches are forgotten');
+check(isset($options[HS_BG_Games_Sync::ARCHIVE_OPTION]['TB_BaconShop_HERO_55']) && count($options[HS_BG_Games_Sync::ARCHIVE_OPTION]['TB_BaconShop_HERO_55']) === HS_BG_Games_Sync::ARCHIVE_PER_HERO && false === $autoload[HS_BG_Games_Sync::ARCHIVE_OPTION], 'Pruned games are preserved per hero in a non-autoloaded archive');
+// Even when a hero drops out of the 240-game rolling window, archived examples keep the hero landing indexable, in sitemap, and marked as archive.
+$other_only = [['id' => '99999999-0000-4000-8000-000000000001', 'hero' => 'BG36_HERO_002', 'tribe' => 'PIRATE', 'rating' => 8100] + $game];
+$options[HS_BG_Games_Sync::OPTION] = ['games' => $other_only, 'failed' => [], 'updated' => 1];
+$_GET = ['hero' => 'TB_BaconShop_HERO_55'];
+HS_BG_Games_Page::forget();
+$wp_query = new WP_Query();
+$wp_query->vars['hs_bg_games'] = 1;
+$redirect('/battleground/games/');
+check($GLOBALS['status'] === 200
+    && !isset(HS_BG_Games_Seo::robots([])['noindex'])
+    && HS_BG_Games_Seo::canonical('') === 'https://hs-manacost.ru/battleground/games/?hero=TB_BaconShop_HERO_55'
+    && str_contains((string) HS_BG_Games_Sitemap::xml($other_only), '<loc>https://hs-manacost.ru/battleground/games/?hero=TB_BaconShop_HERO_55</loc>')
+    && str_contains(HS_BG_Games_Page::body(), 'hs-bgg-badge--archive')
+    && str_contains(HS_BG_Games_Page::body(), 'hs-bgg-archive-note'),
+    'Archived hero examples keep landing indexable, in sitemap and visibly marked as archive');
+check(HS_BG_Games_Page::cache_query_strings(['utm_foo']) === ['utm_foo', 'hero', 'type'], 'WP Rocket cache query strings include hero and type');
+// Hero guide reverse link for Vechnos (BG37_HERO_301).
+Manacost_Koloda_API::$cards['BG37_HERO_301'] = ['card_id' => 'BG37_HERO_301', 'name' => ['ru' => 'Вечнос'], 'attack' => null, 'health' => 30];
+HS_BG_Games_Catalog::resolve(['BG37_HERO_301'], 5);
+$vechnos = [
+    ['id' => '77777777-0000-4000-8000-000000000001', 'hero' => 'BG37_HERO_301', 'tribe' => 'MURLOC', 'rating' => 8000] + $game,
+    ['id' => '77777777-0000-4000-8000-000000000002', 'hero' => 'BG37_HERO_301', 'tribe' => 'MURLOC', 'rating' => 8100] + $game,
+    ['id' => '77777777-0000-4000-8000-000000000003', 'hero' => 'BG37_HERO_301', 'tribe' => 'MURLOC', 'rating' => 8200] + $game,
+];
+$vechnos_html = HS_BG_Games_Render::page($vechnos, 1, 1, 1796480000, $vechnos, ['hero' => 'BG37_HERO_301', 'type' => '', 'rating' => 0], 3);
+check(str_contains($vechnos_html, 'https://hs-manacost.ru/gajd-po-vechnosu-na-polyah-srazhenij/'), 'Vechnos hero page links back to Vechnos guide');
+unset($options[HS_BG_Games_Sync::ARCHIVE_OPTION]);
+$_GET = [];
+HS_BG_Games_Page::forget();
+$wp_query = null;
 
 // ---------- Article embeds ----------
 $options[HS_BG_Games_Sync::OPTION] = ['games' => [$game], 'failed' => [], 'updated' => 1];

@@ -41,11 +41,205 @@ final class HS_Category_Archive_Seo {
 			return;
 		}
 		foreach ( array( 'pre_get_document_title', 'wp_title', 'indexpilot_title', 'aioseo_title' ) as $hook ) {
-			add_filter( $hook, static fn() => 'Поля сражений Hearthstone — гайды, герои и обновления | Манакост', 100000 );
+			add_filter( $hook, static fn() => 'Поля сражений Hearthstone — тир-лист героев и стратегии | Манакост', 100000 );
 		}
 		foreach ( array( 'indexpilot_description', 'aioseo_description' ) as $hook ) {
-			add_filter( $hook, static fn() => 'Новости и гайды по Полям сражений Hearthstone. Следите за патчами, выбирайте героя и сборку, проверяйте карты и рейтинг игроков.', 1000 );
+			add_filter( $hook, static fn() => 'Поля сражений Hearthstone: тир-лист героев, актуальные сборки и финальные столы, разборы патчей и гайды по стратегиям, а также рейтинг игроков.', 1000 );
 		}
+	}
+
+	/**
+	 * Top Battlegrounds hub block placed above the «Новые / Популярные» tabs on page 1 only.
+	 *
+	 * Shows current season and patch, direct navigation to core BG sections, top-3 heroes with
+	 * average placement and real source date, and 3 example final boards. Numeric blocks hide
+	 * cleanly when stats are unavailable or stale without breaking links or articles.
+	 *
+	 * @param WP_Term      $term  Current category or tag.
+	 * @param int          $paged Archive page number.
+	 * @param string       $sort  Current listing sort (new|popular).
+	 * @param array<mixed> $rows  Article rows of the current page.
+	 */
+	public static function battlegrounds_hub( WP_Term $term, int $paged, string $sort = 'new', array $rows = array() ): string {
+		if ( 1 !== $paged || 'new' !== $sort || 'category' !== $term->taxonomy || 'polya-srazhenij' !== $term->slug ) {
+			return '';
+		}
+
+		$games  = class_exists( 'HS_BG_Games_Sync' ) ? HS_BG_Games_Sync::feed()['games'] : array();
+		$season = self::bg_season_label();
+		$patch  = array() !== $games && class_exists( 'HS_BG_Games_Meta' ) ? HS_BG_Games_Meta::patch( $games ) : '';
+		$badge  = trim( implode( ' · ', array_filter( array( $season, '' !== $patch ? 'патч ' . $patch : '' ) ) ) );
+
+		$patch_link = self::bg_patch_link( $rows );
+		$nav_links  = array(
+			array( home_url( '/battleground/heroes/' ), 'Тир-лист героев' ),
+			array( home_url( '/battleground/games/' ), 'Финальные столы и сборки' ),
+			array( home_url( '/category/polya-srazhenij/gajdy-po-strategijam-polej-srazhenij/' ), 'Гайды по стратегиям' ),
+			$patch_link,
+		);
+		$links_html = '';
+		foreach ( $nav_links as list( $href, $label ) ) {
+			$links_html .= '<li><a class="hs-cat-bg-hub__pill" href="' . esc_url( $href ) . '">' . esc_html( $label ) . '</a></li>';
+		}
+
+		$heroes_block = self::bg_top_heroes_block( $games );
+		$builds_block = self::bg_sample_builds_block( $games );
+		$grid_html    = ( '' !== $heroes_block || '' !== $builds_block )
+			? '<div class="hs-cat-bg-hub__grid">' . $heroes_block . $builds_block . '</div>'
+			: '';
+
+		return '<section class="hs-cat-bg-hub" aria-labelledby="hs-bg-hub-title">'
+			. '<div class="hs-cat-bg-hub__top">'
+			. '<h2 class="hs-cat-bg-hub__title" id="hs-bg-hub-title">Актуально на Полях сражений</h2>'
+			. ( '' !== $badge ? '<p class="hs-cat-bg-hub__context">' . esc_html( $badge ) . '</p>' : '' )
+			. '</div>'
+			. '<nav class="hs-cat-bg-hub__nav" aria-label="Ключевые разделы Полей сражений"><ul>' . $links_html . '</ul></nav>'
+			. $grid_html
+			. '</section>';
+	}
+
+	/** Current Battlegrounds season label, e.g. «15-й сезон», or empty string. */
+	private static function bg_season_label(): string {
+		if ( ! class_exists( 'HS_Expansions_Seasons' ) ) {
+			return '';
+		}
+		$sets = HS_Expansions_Seasons::sets();
+		return isset( $sets[0] ) ? $sets[0]['name'] : '';
+	}
+
+	/**
+	 * Link to the latest patch post from the current page rows, or to the seasons archive.
+	 *
+	 * @param array<mixed> $rows Current page rows.
+	 * @return array{0: string, 1: string}
+	 */
+	private static function bg_patch_link( array $rows ): array {
+		foreach ( $rows as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$title = is_string( $row['title'] ?? null ) ? $row['title'] : '';
+			$url   = is_string( $row['url'] ?? null ) ? $row['url'] : '';
+			if ( '' !== $url && 1 === preg_match( '/(?:патч|обновлен)/iu', $title ) ) {
+				return array( $url, 'Последний патч' );
+			}
+		}
+		return array( home_url( '/battleground/seasons/' ), 'Сезоны и патчи' );
+	}
+
+	/**
+	 * Top-3 Battlegrounds heroes by average placement from the stored snapshot, or empty string on missing/stale data.
+	 *
+	 * @param list<array<string, mixed>> $games Stored BG final-board games for optional hero landing links.
+	 */
+	private static function bg_top_heroes_block( array $games ): string {
+		if ( ! class_exists( 'HS_BG_Heroes_Data' ) ) {
+			return '';
+		}
+		$slice = HS_BG_Heroes_Data::slice( HS_BG_Heroes_Data::DEFAULT_MMR, HS_BG_Heroes_Data::DEFAULT_PERIOD );
+		if ( null === $slice || ! empty( $slice['stale'] ) || count( $slice['heroes'] ) < 3 ) {
+			return '';
+		}
+		$links = class_exists( 'HS_BG_Games_Meta' ) ? HS_BG_Games_Meta::landing_links( $games )['heroes'] : array();
+		$items = self::bg_hero_items( array_slice( HS_BG_Heroes_Data::sort( $slice['heroes'] ), 0, 3 ), $links );
+		if ( '' === $items ) {
+			return '';
+		}
+		$fetched = $slice['fetched'];
+		$date    = $fetched > 0 ? wp_date( 'j F', $fetched ) : false;
+		$meta    = '7 дней · Топ-50% MMR' . ( is_string( $date ) && '' !== $date ? ' · данные от ' . $date : '' );
+		return '<div class="hs-cat-bg-hub__card">'
+			. '<h3 class="hs-cat-bg-hub__sub">Топ-3 героя по среднему месту</h3>'
+			. '<ol class="hs-cat-bg-hub__list">' . $items . '</ol>'
+			. '<p class="hs-cat-bg-hub__meta">' . esc_html( $meta ) . '</p>'
+			. '</div>';
+	}
+
+	/**
+	 * Renders top hero list items for the Battlegrounds hub.
+	 *
+	 * @param list<array<string, mixed>> $heroes Top hero rows.
+	 * @param array<string, string>      $links  Hero card id => landing URL map.
+	 */
+	private static function bg_hero_items( array $heroes, array $links ): string {
+		$items = '';
+		foreach ( $heroes as $hero ) {
+			$name = is_string( $hero['name'] ?? null ) ? trim( $hero['name'] ) : '';
+			$avg  = is_numeric( $hero['avg'] ?? null ) ? (float) $hero['avg'] : 0.0;
+			if ( '' === $name || $avg <= 0.0 ) {
+				continue;
+			}
+			$card   = is_string( $hero['card'] ?? null ) ? $hero['card'] : '';
+			$href   = '' !== $card && isset( $links[ $card ] ) ? $links[ $card ] : home_url( '/battleground/heroes/' );
+			$items .= '<li><a href="' . esc_url( $href ) . '"><span class="hs-cat-bg-hub__name">' . esc_html( $name ) . '</span>'
+				. '<span class="hs-cat-bg-hub__metric">' . esc_html( number_format( $avg, 2, ',', '' ) ) . ' ср. место</span></a></li>';
+		}
+		return $items;
+	}
+
+	/**
+	 * Up to 3 recent example final-board builds from stored Battlegrounds games, or empty string when unavailable.
+	 *
+	 * @param list<array<string, mixed>> $games Stored BG final-board games.
+	 */
+	private static function bg_sample_builds_block( array $games ): string {
+		if ( array() === $games || ! class_exists( 'HS_BG_Games_Render' ) || ! class_exists( 'HS_BG_Games_Page' ) ) {
+			return '';
+		}
+		$items = '';
+		foreach ( self::bg_pick_sample_games( $games ) as $game ) {
+			$id = (string) ( $game['id'] ?? '' );
+			if ( '' === $id ) {
+				continue;
+			}
+			$hero   = HS_BG_Games_Render::hero_name( $game );
+			$tribe  = HS_BG_Games_Render::TRIBES[ (string) ( $game['tribe'] ?? '' ) ][0] ?? '';
+			$rating = (int) ( $game['rating'] ?? 0 );
+			$detail = trim( implode( ' · ', array_filter( array( $tribe, $rating > 0 ? number_format( $rating, 0, ',', "\u{00A0}" ) . ' MMR' : '' ) ) ) );
+			$items .= '<li><a href="' . esc_url( HS_BG_Games_Page::game_url( $id ) ) . '"><span class="hs-cat-bg-hub__name">' . esc_html( $hero ) . '</span>'
+				. ( '' !== $detail ? '<span class="hs-cat-bg-hub__metric">' . esc_html( $detail ) . '</span>' : '' ) . '</a></li>';
+		}
+		if ( '' === $items ) {
+			return '';
+		}
+		return '<div class="hs-cat-bg-hub__card">'
+			. '<h3 class="hs-cat-bg-hub__sub">Примеры сборок из финальных столов</h3>'
+			. '<ul class="hs-cat-bg-hub__list">' . $items . '</ul>'
+			. '<p class="hs-cat-bg-hub__meta"><a href="' . esc_url( HS_BG_Games_Page::url() ) . '">Все финальные столы →</a></p>'
+			. '</div>';
+	}
+
+	/**
+	 * Picks up to 3 example games preferring distinct minion tribes.
+	 *
+	 * @param list<array<string, mixed>> $games Stored BG games.
+	 * @return list<array<string, mixed>>
+	 */
+	private static function bg_pick_sample_games( array $games ): array {
+		$picked = array();
+		$tribes = array();
+		foreach ( $games as $game ) {
+			$tribe = (string) ( $game['tribe'] ?? '' );
+			if ( '' !== $tribe && ! isset( $tribes[ $tribe ] ) && isset( HS_BG_Games_Render::TRIBES[ $tribe ] ) ) {
+				$picked[]         = $game;
+				$tribes[ $tribe ] = true;
+				if ( 3 === count( $picked ) ) {
+					return $picked;
+				}
+			}
+		}
+		$seen = array_flip( array_map( 'strval', array_column( $picked, 'id' ) ) );
+		foreach ( $games as $game ) {
+			$id = (string) ( $game['id'] ?? '' );
+			if ( '' !== $id && ! isset( $seen[ $id ] ) ) {
+				$picked[]    = $game;
+				$seen[ $id ] = true;
+				if ( 3 === count( $picked ) ) {
+					break;
+				}
+			}
+		}
+		return $picked;
 	}
 
 	/**
