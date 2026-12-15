@@ -1,0 +1,8 @@
+.hs-indexpilot { overflow-wrap: anywhere; }
+.hs-indexpilot .nav-tab-wrapper { display: flex; flex-wrap: wrap; gap: .5rem; }
+.hs-indexpilot .nav-tab { margin: 0; }
+.hs-indexpilot :is(input, select, textarea, .button, pre) { box-sizing: border-box; max-width: 100%; }
+.hs-indexpilot :is(pre, .button) { white-space: normal; }
+.hs-indexpilot pre { white-space: pre-wrap; }
+.hs-indexpilot table { display: block; overflow: auto; }
+.hs-indexpilot :is(th, td) { min-width: 7em; }
