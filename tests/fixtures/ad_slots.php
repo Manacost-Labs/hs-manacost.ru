@@ -257,18 +257,20 @@ $managed = HS_Ad_Slots_Model::save( 'header_1', array_merge( $third, array( 'adv
 $item    = ( $GLOBALS['filters']['manacost_partner_item'] )( $playerok, 'primary' );
 check( 'Новый' === $item['name'] && 'https://hs-manacost.ru/ad-go/' . $managed['id'] . '/' === $item['href'] && $managed['id'] === $item['id'], 'Live creative replaces the partner link and counts clicks' );
 check( 'https://hs-manacost.ru/site-media/mark/' . $managed['id'] . '/?v=' . $managed['updated'] === $item['src'] && '' === $item['label'], 'Picture from the site address, no extra label on the slide' );
-check( ! isset( $item['webp'] ), 'No mobile variant outside the feed' );
+check( ! isset( $item['webp'] ), 'No mobile variant without a matching asset' );
 if ( isset( $argv[1] ) ) {
     $GLOBALS['asset'] = $argv[1];
     $GLOBALS['front'] = 'home' === $argv[2];
     $GLOBALS['games'] = 'games' === $argv[2];
-    $GLOBALS['deck_feed'] = ! $GLOBALS['front'] && ! $GLOBALS['games'];
+    $GLOBALS['article'] = 'article' === $argv[2];
+    $GLOBALS['category'] = 'category' === $argv[2];
+    $GLOBALS['deck_feed'] = in_array( $argv[2], [ 'item', 'original', 'webp' ], true );
     $mobile = HS_Ad_Slots_Partners::item( $item, 'primary' );
     $base = '/site-media/mark/' . $managed['id'] . '/';
     check( $mobile['href'] === $item['href'] && $mobile['src'] === $item['src'], 'Preserve the click and original asset' );
     check( null === HS_Ad_Slots_Route::media_id( $base . 'webp/foo/' ), 'No other suffixes' );
     check( null === HS_Ad_Slots_Route::click_id( '/ad-go/1/webp/' ), 'The click handler has no variants' );
-    if ( in_array( $argv[2], [ 'item', 'home', 'games' ], true ) ) {
+    if ( in_array( $argv[2], [ 'item', 'home', 'games', 'article', 'category', 'other' ], true ) ) {
         echo $mobile['webp'] ?? '';
         exit;
     }
