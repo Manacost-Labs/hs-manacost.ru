@@ -83,6 +83,8 @@ if ( ! $deck ) {
 	wp_set_object_terms( $deck_id, array( (int) $term['term_id'] ), 'deck_archetype' );
 	$deck = get_post( $deck_id );
 }
+// The decks plugin defaults new decks to hidden. This fixture represents a public feed entry.
+update_post_meta( $deck->ID, '_hide_from_feed', '0' );
 // Class and format terms, as the feed's deck form sets them.
 foreach ( array( array( 'druid', 'Друид', 'deck_class' ), array( 'standart', 'Стандарт', 'deck_mode' ) ) as list( $slug, $label, $taxonomy ) ) {
 	if ( ! term_exists( $slug, $taxonomy ) ) {

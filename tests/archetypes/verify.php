@@ -68,7 +68,7 @@ $ids  = static fn() => array( $deck->ID );
 add_filter( 'hs_decks_archetype_ids', $ids, 99 );
 update_post_meta( $deck->ID, '_hide_from_feed', '1' );
 $hidden = HS_Archetypes_Render::detail( 'standard', 'c-thun-druid' );
-delete_post_meta( $deck->ID, '_hide_from_feed' );
+update_post_meta( $deck->ID, '_hide_from_feed', '0' );
 remove_filter( 'hs_decks_archetype_ids', $ids, 99 );
 if ( str_contains( $hidden, 'id="hs-arch-site"' ) ) {
 	$fail( 'Hidden decks excluded before pagination' );
