@@ -437,6 +437,7 @@ check((await page.locator('h1').textContent()).includes('Вольного') && a
 check(await page.title() === await freshTitle(`${base}/library/wild/`), 'Tab title follows');
 await page.waitForTimeout(300);
 const bar = await page.evaluate(() => { const b = document.querySelector('.hscl-modes .hscl-tabbar').getBoundingClientRect(); const a = document.querySelector('.hscl-modes a[aria-current]').getBoundingClientRect(); return [Math.abs(b.left - a.left), Math.abs(b.width - a.width), Math.abs(b.height - a.height), Math.abs(b.bottom - a.bottom)]; });
+check(await page.locator('.hscl-modes .hscl-tabbar').evaluate(el => getComputedStyle(el).backgroundColor === 'rgb(36, 83, 108)'), 'Sliding highlight keeps white pending labels readable');
 check(bar.every(d => d < 1.5), 'The selection fills the current tab: ' + bar.join(','));
 await page.screenshot({ path: `${shots}/wild-after-tab.png`, animations: 'disabled' });
 // Slow answers show the loading state over the old list.

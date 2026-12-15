@@ -127,9 +127,10 @@ body .hs-cat.hs-arch-head .hs-cat-head__in,
 	box-shadow: none;
 }
 
+/* The slider moves before the response. Only the confirmed link gets gold and dark text. */
 #hs-archetypes .hs-arch-tools .hs-arch-ind,
-#hs-card-library .hscl-tabbar {
-	background: var(--hs-tool-current);
+#hs-card-library .hscl-modes .hscl-tabbar {
+	background: #24536c;
 }
 
 #hs-archetypes .hs-arch-switch {
@@ -138,7 +139,7 @@ body .hs-cat.hs-arch-head .hs-cat-head__in,
 }
 
 #hs-archetypes .hs-arch-switch .hs-arch-ind {
-	background: var(--hs-tool-heading);
+	background: var(--hs-tool-tint);
 }
 
 #hs-archetypes .hs-arch-classes ul {
