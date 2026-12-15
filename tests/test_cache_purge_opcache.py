@@ -47,6 +47,7 @@ class CachePurgeOpcacheTest(unittest.TestCase):
         return json.loads(completed.stdout)
 
     def assert_full_purge_steps_remain(self, result: dict) -> None:
+        self.assertFalse(result["min_marker_exists"])
         self.assertEqual(result["object_cache"], 0)
         self.assertEqual(result["rocket"], ["minify", "cache-busting", "used-css"])
         self.assertEqual(result["actions"], ["perfmatters_clear_cache", "perfmatters_clear_used_css"])
@@ -54,6 +55,16 @@ class CachePurgeOpcacheTest(unittest.TestCase):
         self.assertFalse(result["local_cache_marker_exists"])
         self.assertTrue(EXPECTED_NON_OPCACHE_STEPS.issubset(result["result_names"]))
         self.assertEqual(result["failed"], 0)
+
+    def test_deck_publication_and_updates_refresh_html_without_removing_shared_assets(self) -> None:
+        for source in ("deck_publish", "deck_update"):
+            with self.subTest(source=source):
+                result = self.run_scenario(source)
+                self.assertTrue(result["min_marker_exists"])
+                self.assertEqual(result["rocket"], ["cache-busting", "used-css"])
+                self.assertFalse(result["local_cache_marker_exists"])
+                self.assertEqual(len(result["remote_posts"]), 2)
+                self.assertEqual(result["failed"], 0)
 
     def test_purges_keep_tls_verification_and_target_only_the_canonical_home_url(self) -> None:
         result = self.run_scenario("manual")
