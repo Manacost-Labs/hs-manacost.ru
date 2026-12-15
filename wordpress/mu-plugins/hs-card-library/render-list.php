@@ -47,25 +47,10 @@ final class HS_Card_Library_Render_List {
 	 * @param array<string, mixed> $selection Selection.
 	 */
 	public static function list_page( string $format, array $selection ): string {
-		$path  = 'wild' === $format ? HS_Card_Library_Page::WILD_PATH : HS_Card_Library_Page::PATH;
-		$cards = HS_Card_Library_Snapshot::cards( $format );
+		$path = 'wild' === $format ? HS_Card_Library_Page::WILD_PATH : HS_Card_Library_Page::PATH;
+		// The snapshot is already partitioned by format. Only the displayed list needs sorting.
+		$all   = HS_Card_Library_Snapshot::cards( $format );
 		$stats = HS_Card_Library_Snapshot::stats( $format, $selection['rank'] );
-		$all   = HS_Card_Library_Filters::constructed(
-			$cards,
-			$format,
-			array_merge(
-				$selection,
-				array(
-					'class'  => '',
-					'cost'   => '',
-					'rarity' => '',
-					'type'   => '',
-					'set'    => '',
-					'q'      => '',
-				)
-			),
-			null
-		);
 		$total = count( $all );
 		$facts = array( HS_Card_Library_Data::FORMATS[ $format ][0] );
 		if ( $total > 0 ) {
@@ -112,11 +97,11 @@ final class HS_Card_Library_Render_List {
 	/**
 	 * Filter form of a constructed list.
 	 *
-	 * @param string                     $path      Clean path.
-	 * @param string                     $format    Public format.
-	 * @param array<string, mixed>       $selection Selection.
-	 * @param list<array<string, mixed>> $all       Every card of the format.
-	 * @param bool                       $has_stats Whether statistics exist.
+	 * @param string                           $path      Clean path.
+	 * @param string                           $format    Public format.
+	 * @param array<string, mixed>             $selection Selection.
+	 * @param array<int, array<string, mixed>> $all       Every card of the format.
+	 * @param bool                             $has_stats Whether statistics exist.
 	 */
 	private static function constructed_form( string $path, string $format, array $selection, array $all, bool $has_stats ): string {
 		$types = self::labels( HS_Card_Library_Data::TYPES, 2, 'Любой' );
@@ -154,9 +139,9 @@ final class HS_Card_Library_Render_List {
 	/**
 	 * Picture filters of a constructed list: class crests, mana crystals, rarity gems, set logos.
 	 *
-	 * @param string                     $path      Clean path.
-	 * @param array<string, mixed>       $selection Selection.
-	 * @param list<array<string, mixed>> $all       Every card of the format (the sets it has).
+	 * @param string                           $path      Clean path.
+	 * @param array<string, mixed>             $selection Selection.
+	 * @param array<int, array<string, mixed>> $all       Every card of the format (the sets it has).
 	 */
 	private static function picture_filters( string $path, array $selection, array $all ): string {
 		$icons   = plugin_dir_url( __FILE__ ) . 'icons/';
@@ -240,7 +225,7 @@ final class HS_Card_Library_Render_List {
 			}
 			// The picture opens full size in the site lightbox; the name leads to the card page.
 			$html .= '<li class="hscl-card" data-rarity="' . esc_attr( $card['rarity'] ?? '' ) . '" data-type="' . esc_attr( $card['type'] ?? '' ) . '"><a class="hscl-card__zoom" href="' . esc_url( HS_Card_Library_Art::full( $card ) ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $card['name'] ) . '">'
-				. HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, $index < HS_Card_Library_Render::EAGER, '', HS_Card_Library_Art::card( $card ) )
+				. HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, $index < HS_Card_Library_Render::EAGER, '', HS_Card_Library_Art::card( $card ), 0 === $index )
 				. '</a><a class="hscl-card__link" href="' . esc_url( $url ) . '"><span class="hscl-card__name">' . esc_html( $card['name'] ) . '</span></a>'
 				. ( '' === $meta ? '' : '<span class="hscl-card__stats">' . $meta . '</span>' ) . '</li>';
 		}

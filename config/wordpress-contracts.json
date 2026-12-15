@@ -4794,7 +4794,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/partners.php",
-        "line": 231
+        "line": 233
       },
       {
         "name": "td_011",

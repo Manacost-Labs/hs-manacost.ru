@@ -56,7 +56,8 @@ class AdSlotsTest(unittest.TestCase):
             self.assertNotEqual(opening.split(b"?")[0], first.split(b"?")[0])
             self.assertRegex(first, rb"^https://hs-manacost[.]ru/site-media/mark/[0-9]+/webp/[?]v=")
             self.assertEqual(request("other"), b"")
-            for route in ("home", "games", "article", "category"):
+            self.assertEqual(request("card"), b"")
+            for route in ("home", "games", "article", "category", "library", "meta"):
                 # The fixture creates a new campaign each time with a live timestamp.
                 variant = request(route)
                 self.assertEqual(variant.split(b"?v=")[0], first.split(b"?v=")[0])
