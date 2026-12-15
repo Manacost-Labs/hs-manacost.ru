@@ -42,9 +42,11 @@ The old key prefix becomes active again. No global purge is necessary.
 
 ## Temporary fallback for stale HTML
 
-This update applies to nodes already using the v2 key. Leave the vhosts
+This update applies to nodes already using the v2 key. Leave the proxy vhosts
 and existing cache keys in place. The allowlist in resources/static-cache.conf
-covers ten public URLs observed in minified-asset 404s. The origin returns
+covers public URLs observed in minified-asset 404s with verified originals.
+Keep CSS paths in sync with the earlier host rewrite in mirror.conf and
+exercise both locations in tests/test_nginx_generated_assets.py. The origin returns
 a relative 307 only for an absent generated script or stylesheet on GET
 or HEAD. The browser requests the original on the same host, including
 the query string. This preserves relative CSS references and the existing
@@ -55,18 +57,24 @@ redirects, method handling and the transition to MISS and HIT on publication.
 Check the deployed templates for drift, including Moscow, which may have a
 different cache configuration. Do not copy a London vhost to another node.
 Back up each affected file privately with its mode, owner and checksum.
-Apply the new cache-policy.conf and edge.conf together on each compatible
-proxy before enabling the origin rule. Verify nginx -t and the normal health
+On compatible proxies that lack the 307 policy, apply cache-policy.conf
+and edge.conf together before enabling the origin rule. Leave verified
+proxies unchanged. Verify nginx -t and the normal health
 checks per node. Confirm that a 307 cannot be stored or advertised as
 immutable on every route, including any external cache. Hold origin activation
 if any route still caches redirects. Staging keeps its authentication and
-analytics policy. For the origin, update only resources/static-cache.conf and
-test the resulting full configuration before an approved graceful reload.
+analytics policy.
+
+On the origin, apply the reviewed changes to resources/static-cache.conf
+and the HTTPS CSS rewrite in mirror.conf together. Preserve unrelated local
+directives. Run nginx -t on the full configuration before one approved
+graceful reload. If validation fails, restore both backups before proceeding.
 
 Check a naturally missing allowlisted asset, if available, and one existing
 asset on both domains via the origin and each proxy. Do not remove minified
 files to elicit a miss. Confirm same-host Location, no-store, original MIME,
 successful script or CSS delivery and no redirect chain. Compare min_asset_404
 and final asset errors over equal, non-overlapping windows after a deployment.
-To roll back, restore the origin file first. Restore both proxy snippets as
-a pair per node. Recheck nginx -t before each reload and repeat the probes.
+To roll back, restore both origin files together first. Validate with nginx -t
+and reload once. Only on proxies changed in this release, restore both snippets
+as a pair per node. Recheck nginx -t before each reload and repeat the probes.
