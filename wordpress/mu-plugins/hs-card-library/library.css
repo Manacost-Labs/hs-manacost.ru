@@ -1,7 +1,5 @@
 /*
  * /library/ — card library. Every rule is scoped to #hs-card-library.
- * Site tokens: navy #072035/#0b3a52, flat gold #e2ac40 with 4 px radius, gold+navy 3 px rules.
- * No pills, chips, filled badges, gradients or large shadows: filters are links and plain fields.
  */
 
 #hs-card-library {
@@ -76,20 +74,24 @@ html[data-hs-theme="dark"] #hs-card-library {
 	height: auto;
 }
 
-/* ---------- Mode and kind tabs: text with a gold underline ---------- */
+/* ---------- Mode and kind tabs: filled controls ---------- */
 
 #hs-card-library :is(.hscl-modes, .hscl-kinds) ul {
 	display: flex;
-	gap: 4px 22px;
-	overflow-x: auto;
-	border-bottom: 1px solid var(--hscl-line);
-	scrollbar-width: thin;
+	gap: 5px;
+	flex-wrap: wrap;
+	position: relative;
+	isolation: isolate;
 }
 
 #hs-card-library :is(.hscl-modes, .hscl-kinds) a {
 	display: block;
-	padding: 10px 0 9px;
-	border-bottom: 3px solid transparent;
+	position: relative;
+	z-index: 1;
+	padding: 9px 14px;
+	border-radius: 4px;
+	background: var(--hscl-subtle);
+	transition: background-color 140ms ease, color 140ms ease;
 	color: var(--hscl-ink);
 	font-weight: 700;
 	white-space: nowrap;
@@ -107,7 +109,7 @@ html[data-hs-theme="dark"] #hs-card-library {
 /* Seven kinds do not fit a phone: they wrap instead of hiding behind a scroll edge. */
 #hs-card-library .hscl-kinds ul {
 	flex-wrap: wrap;
-	gap: 0 20px;
+	gap: 5px;
 	overflow-x: visible;
 }
 
@@ -116,11 +118,12 @@ html[data-hs-theme="dark"] #hs-card-library {
 }
 
 #hs-card-library :is(.hscl-modes, .hscl-kinds) a:hover {
-	border-bottom-color: var(--hscl-line);
+	background: var(--hscl-line);
 }
 
 #hs-card-library :is(.hscl-modes, .hscl-kinds) a[aria-current] {
-	border-bottom-color: var(--hscl-gold);
+	background: #0b3a52;
+	color: #fff;
 }
 
 /* ---------- Text ---------- */
@@ -138,22 +141,10 @@ html[data-hs-theme="dark"] #hs-card-library {
 
 #hs-card-library .hscl-h2 {
 	position: relative;
-	margin: 34px 0 16px;
-	padding-bottom: 8px;
-	border-bottom: 3px solid var(--hscl-navy);
+	margin: 24px 0 12px;
 	font-size: 20px;
 	font-weight: 700;
 	line-height: 1.3;
-}
-
-#hs-card-library .hscl-h2::after {
-	content: "";
-	position: absolute;
-	bottom: -3px;
-	left: 0;
-	width: 56px;
-	height: 3px;
-	background: var(--hscl-gold);
 }
 
 #hs-card-library .hscl-tier {
@@ -280,7 +271,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	display: inline-block;
 	min-width: 34px;
 	padding: 6px 8px 5px;
-	border-bottom: 3px solid transparent;
+	border-radius: 4px;
 	color: var(--hscl-ink);
 	font-weight: 700;
 	text-align: center;
@@ -288,16 +279,15 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 }
 
 #hs-card-library :is(.hscl-links, .hscl-view) a:hover {
-	border-bottom-color: var(--hscl-line);
+	background: var(--hscl-line);
 }
 
 #hs-card-library :is(.hscl-links, .hscl-view) a[aria-current] {
-	border-bottom-color: var(--hscl-gold);
-	color: var(--hscl-gold-ink);
+	background: #0b3a52;
+	color: #fff;
 }
 
-/* Picture filters: class crests, mana crystals, rarity gems. The current choice keeps the gold
-   underline of the text filters; the others are slightly dimmed. */
+/* Picture filters: class crests, mana crystals, rarity gems. Unselected icons are slightly dimmed. */
 #hs-card-library .hscl-icons ul {
 	gap: 2px;
 	align-items: center;
@@ -965,20 +955,9 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	height: 100%;
 	padding: 12px;
 	border: 1px solid var(--hscl-line);
-	border-top: 4px solid var(--hscl-navy);
-	border-radius: 0 0 4px 4px;
+	border-radius: 4px;
 	color: var(--hscl-ink);
 	text-decoration: none;
-}
-
-#hs-card-library .hscl-overview a::before {
-	content: "";
-	position: absolute;
-	top: -4px;
-	left: -1px;
-	width: 56px;
-	height: 4px;
-	background: var(--hscl-gold);
 }
 
 #hs-card-library .hscl-overview img {
@@ -1033,9 +1012,9 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 }
 
 #hs-card-library .hscl-pages span[aria-current] {
-	border-color: var(--hscl-line);
-	border-bottom: 3px solid var(--hscl-gold);
-	color: var(--hscl-gold-ink);
+	border-color: #0b3a52;
+	background: #0b3a52;
+	color: #fff;
 }
 
 #hs-card-library .hscl-pages li[aria-hidden] {
@@ -1072,8 +1051,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	display: block;
 	overflow: hidden;
 	aspect-ratio: 2 / 1;
-	border-bottom: 3px solid var(--hscl-navy);
-	border-radius: 4px 4px 0 0;
+	border-radius: 4px;
 	background: var(--hscl-subtle);
 }
 
@@ -1082,10 +1060,6 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	height: 100%;
 	object-fit: cover;
 	transition: transform .2s ease;
-}
-
-#hs-card-library .hscl-related a:hover .hscl-related__art {
-	border-bottom-color: var(--hscl-gold);
 }
 
 #hs-card-library .hscl-related a:hover .hscl-related__art img {
@@ -1252,24 +1226,27 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	display: none;
 }
 
-#hs-card-library :is(.hscl-modes, .hscl-kinds) ul {
-	position: relative;
+#hs-card-library .deck-card--embed::before {
+	content: none;
 }
 
-.hscl-js #hs-card-library :is(.hscl-modes, .hscl-kinds) a[aria-current] {
-	border-bottom-color: transparent;
+@media (max-width: 520px) {
+	#hs-card-library :is(.hscl-modes, .hscl-kinds) a {
+		padding: 9px 7px;
+		font-size: 13px;
+	}
 }
 
 #hs-card-library .hscl-tabbar {
 	position: absolute;
 	top: 0;
 	left: 0;
-	height: 3px;
+	height: 1px;
 	background: var(--hscl-gold);
 	pointer-events: none;
 	width: 1px;
-	transform-origin: left center;
-	transition: transform 240ms cubic-bezier(.2, .65, .25, 1);
+	transform-origin: 0 0;
+	transition: transform 145ms cubic-bezier(.2, .65, .25, 1);
 }
 
 #hs-card-library .hscl-fade {
@@ -1311,6 +1288,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	#hs-card-library .hscl-card__link img,
 	#hs-card-library .hscl-card__zoom img,
 	#hs-card-library .hscl-related__art img,
+	#hs-card-library :is(.hscl-modes, .hscl-kinds) a,
 	#hs-card-library .hscl-tabbar,
 	#hs-card-library .hscl-fade,
 	#hs-card-library.hscl-loading :is(.hscl-results, .hscl-detail, .hscl-section, .hscl-overview) {
@@ -1527,9 +1505,8 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 }
 
 #hs-card-library .hs-arch-view-toggle .hs-view-btn[aria-pressed="true"] {
-	background: #073650;
-	color: white;
-	border-bottom-color: var(--hscl-gold);
+	background: #0b3a52;
+	color: #fff;
 }
 
 #hs-card-library .hscl-decks {

@@ -1,7 +1,6 @@
 /*
  * /archetypes/ — archetype lists and archetype pages. Scoped to the main section and the signature art frame.
- * Site tokens: navy #072035, flat gold #e2ac40 (radius 4px), section rule gold 56px + #0b3a52 3px,
- * cards with a 4px gold + navy top bar. The masthead is the shared category masthead.
+ * The masthead is the shared category masthead.
  */
 
 /* The square source can include 15% white margins on either axis. Keep the category fade on the frame. */
@@ -141,13 +140,11 @@ html[data-hs-theme="dark"] #hs-archetypes {
 }
 
 #hs-archetypes .hs-arch-section {
-	margin-top: 34px;
+	margin-top: 24px;
 }
 
 #hs-archetypes .hs-arch-h2 {
 	margin: 0 0 14px;
-	padding-bottom: 8px;
-	background: linear-gradient(90deg, var(--arch-gold) 0 56px, var(--arch-rule) 56px) left bottom / 100% 3px no-repeat;
 	font-size: 20px;
 	font-weight: 700;
 	line-height: 1.25;
@@ -161,41 +158,30 @@ html[data-hs-theme="dark"] #hs-archetypes {
 	background: var(--arch-surface);
 }
 
-#hs-archetypes .hs-arch-card::before {
-	content: "";
-	position: absolute;
-	top: -1px;
-	right: -1px;
-	left: -1px;
-	height: 4px;
-	border-radius: 4px 4px 0 0;
-	background: linear-gradient(90deg, var(--arch-gold) 0 56px, var(--arch-rule) 56px);
-}
-
 #hs-archetypes .hs-arch-card h3 {
 	font-size: 16px;
 	font-weight: 700;
 	line-height: 1.3;
 }
 
-/* ---------- Filters: underlined text links ---------- */
+/* ---------- Filters: filled selection ---------- */
 
 #hs-archetypes :is(.hs-arch-formats, .hs-arch-switch__group) ul {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 4px 18px;
+	gap: 5px;
 	margin: 0;
 }
 
 #hs-archetypes .hs-arch-formats {
 	margin-bottom: 8px;
-	border-bottom: 1px solid var(--arch-line);
 }
 
 #hs-archetypes .hs-arch-formats li > :is(a, span) {
 	display: inline-block;
-	padding: 8px 0 9px;
-	border-bottom: 3px solid transparent;
+	padding: 8px 14px;
+	border-radius: 4px;
+	background: var(--arch-subtle);
 	color: var(--arch-ink);
 	font-size: 16px;
 	font-weight: 700;
@@ -203,11 +189,12 @@ html[data-hs-theme="dark"] #hs-archetypes {
 }
 
 #hs-archetypes .hs-arch-formats a:hover {
-	border-bottom-color: var(--arch-line);
+	background: var(--arch-line);
 }
 
 #hs-archetypes .hs-arch-formats [aria-current] {
-	border-bottom-color: var(--arch-gold);
+	background: var(--arch-navy);
+	color: #fff;
 }
 
 /* Rank and period: two compact segmented groups; their names are read by screen readers only. */
@@ -249,9 +236,9 @@ html[data-hs-theme="dark"] #hs-archetypes {
 }
 
 #hs-archetypes .hs-arch-switch [aria-current] {
-	color: var(--arch-ink);
+	color: #fff;
 	font-weight: 700;
-	box-shadow: inset 0 -3px 0 var(--arch-gold);
+	background: var(--arch-navy);
 }
 
 /* ---------- Class filter: crests ---------- */
@@ -271,8 +258,7 @@ html[data-hs-theme="dark"] #hs-archetypes {
 	gap: 2px;
 	width: 58px;
 	padding: 6px 2px 5px;
-	border-bottom: 3px solid transparent;
-	border-radius: 4px 4px 0 0;
+	border-radius: 4px;
 	color: var(--arch-muted);
 	text-decoration: none;
 }
@@ -283,8 +269,8 @@ html[data-hs-theme="dark"] #hs-archetypes {
 }
 
 #hs-archetypes .hs-arch-classes a[aria-current] {
-	border-bottom-color: var(--arch-gold);
-	color: var(--arch-ink);
+	background: var(--arch-navy);
+	color: #fff;
 }
 
 #hs-archetypes .hs-arch-classes img {
@@ -982,8 +968,6 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-view-toggle button[aria-press
 	align-items: flex-end;
 	justify-content: space-between;
 	margin: 0 0 14px;
-	padding-bottom: 8px;
-	background: linear-gradient(90deg, var(--arch-gold) 0 56px, var(--arch-rule) 56px) left bottom / 100% 3px no-repeat;
 }
 
 #hs-archetypes .hs-arch-section__head .hs-arch-h2 {
@@ -1114,17 +1098,71 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-view-toggle button[aria-press
 
 /* ---------- Script: filters update in place ---------- */
 
-/* One sliding bar per option group replaces the static underline of the current option. */
+#hs-archetypes .hs-arch-classes a[aria-current] .hs-arch-classes__all {
+	color: inherit;
+	border-color: var(--arch-gold);
+}
+
+#hs-archetypes .deck-card--embed::before {
+	content: none;
+}
+
+#hs-archetypes .hs-arch-builds .hs-decks-grid[aria-busy] {
+	opacity: .68;
+	transition: opacity .1s ease .14s;
+}
+
+#hs-archetypes #hs-arch-decks .hs-arch-all {
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	font-variant-numeric: tabular-nums;
+}
+
+#hs-archetypes .hs-arch-all span {
+	grid-column: 2;
+}
+
+#hs-archetypes .hs-arch-all [data-step="-1"] {
+	justify-self: end;
+}
+
+#hs-archetypes .hs-arch-all [data-step="1"] {
+	justify-self: start;
+}
+
+#hs-archetypes.hs-arch--list table.hs-arch-table thead th {
+	background: var(--arch-navy);
+	color: #fff;
+	padding-block: 12px;
+}
+
+#hs-archetypes.hs-arch--list table.hs-arch-table thead :is(th[aria-sort], a:hover) {
+	color: #ffce68;
+}
+
+#hs-archetypes.hs-arch--list .hs-arch-table td.hs-arch-table__num {
+	font-weight: 700;
+	border-inline-start: 1px solid var(--arch-line);
+}
+
+#hs-archetypes.hs-arch--list .hs-arch-table tbody tr:nth-child(even of :not(.is-unmatched, [hidden])) > * {
+	background: var(--arch-subtle);
+}
+
+#hs-archetypes.hs-arch--list .hs-arch-table tbody tr:is(:hover, :focus-within) > :is(td, th) {
+	background: color-mix(in srgb, var(--arch-focus) 14%, var(--arch-surface));
+}
+
+/* The moving highlight stays behind the links and never covers their labels. */
 #hs-archetypes.is-enhanced :is(.hs-arch-formats, .hs-arch-switch__group) {
 	position: relative;
+	isolation: isolate;
 }
 
-#hs-archetypes.is-enhanced .hs-arch-formats [aria-current] {
-	border-bottom-color: transparent;
-}
-
-#hs-archetypes.is-enhanced .hs-arch-switch [aria-current] {
-	box-shadow: none;
+#hs-archetypes.is-enhanced :is(.hs-arch-formats, .hs-arch-switch__group) li > :is(a, span) {
+	position: relative;
+	z-index: 1;
+	transition: background-color 140ms ease, color 140ms ease;
 }
 
 /* span.hs-arch-ind outranks the option rules (:is(a, span)) that pad the options. */
@@ -1133,13 +1171,13 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-view-toggle button[aria-press
 	top: 0;
 	left: 0;
 	width: 1px;
-	height: 3px;
+	height: 1px;
 	padding: 0;
 	border: 0;
 	background: var(--arch-gold);
 	pointer-events: none;
 	transform-origin: 0 0;
-	transition: transform 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
+	transition: transform 145ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 /* The new view fades in through the Web Animations API (archetypes.js), skipped for reduced motion. */

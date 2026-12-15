@@ -382,7 +382,7 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 		}
 		$base   = HS_Archetypes_Page::detail_url( $format, (string) $item['slug'] );
 		$anchor = '#hs-arch-decks';
-		$html   = '<nav class="hs-arch-all" aria-label="Сборки">';
+		$html   = '<nav class="hs-arch-all" aria-label="Сборки" data-page="' . $page . '" data-pages="' . $pages . '">';
 		foreach ( array(
 			-1 => '← Назад',
 			1  => 'Далее →',
@@ -393,7 +393,7 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 			}
 			if ( $next >= 1 && $next <= $pages ) {
 				$url   = 1 === $next ? $base : add_query_arg( array( $key => $next ), $base );
-				$html .= '<a class="hs-arch-btn" href="' . esc_url( $url . $anchor ) . '">' . esc_html( $label ) . '</a>';
+				$html .= '<a class="hs-arch-btn" data-step="' . $step . '" href="' . esc_url( $url . $anchor ) . '">' . esc_html( $label ) . '</a>';
 			}
 		}
 		return $html . '</nav>';
