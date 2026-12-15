@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 
+SERVER = Path("/etc/cron.d/hs-manacost-healthcheck")
 HEALTH = Path("/var/log/hs-manacost-healthcheck.log")
 
 
@@ -43,7 +44,7 @@ def short_on_memory(scope, root, goal):
     return False
 
 
-def saturated():
+def fpm_status():
     with HEALTH.open("rb") as stream:
         stream.seek(max(0, os.fstat(stream.fileno()).st_size - 32768))
         lines = stream.read(32768).splitlines()
@@ -54,11 +55,31 @@ def saturated():
         if not 0 <= time.time() - calendar.timegm(stamp) <= 150:
             break
         fields = dict(re.findall(rb"(\w+)=(\d+)", line))
+        return int(fields[b"listen_queue"]), int(fields[b"utilization_pct"])
+    raise ValueError("missing recent FPM sample")
+
+
+def saturated(goal):
+    # A missing log must not remove independent host or ancestor safeguards.
+    try:
+        queue, utilization = fpm_status()
+    except (OSError, KeyError, ValueError):
+        print("FPM unavailable. Checking host and cgroup pressure", file=sys.stderr)
+        queue, utilization = 0, 0
+    try:
+        root = Path("/sys/fs/cgroup")
+        relative = Path("/proc/self/cgroup").read_text().strip().removeprefix("0::/")
+        if short_on_memory((root / relative).resolve(), root, goal):
+            return True
+    except (OSError, ValueError):
+        print("Cgroup counters unavailable", file=sys.stderr)
+    try:
         available = next(int(line.split()[1]) for line in Path("/proc/meminfo").read_text().splitlines()
                          if line.startswith("MemAvailable:"))
-        return busy(available / 1048576, psi("memory"), psi("io"),
-                    int(fields[b"listen_queue"]), int(fields[b"utilization_pct"]))
-    raise ValueError("missing recent FPM sample")
+        return busy(available / 1048576, psi("memory"), psi("io"), queue, utilization)
+    except (OSError, KeyError, ValueError, StopIteration):
+        print("Host counters unavailable. Keeping FPM check", file=sys.stderr)
+        return queue > 0 or utilization >= 75
 
 
 def main(argv):
@@ -66,19 +87,12 @@ def main(argv):
     lock = os.open(Path(common) / "hs-local-checks.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     print("Waiting for the shared hs-manacost check slot", file=sys.stderr, flush=True)
     fcntl.flock(lock, fcntl.LOCK_EX)
-    if HEALTH.exists() and Path("/etc/cron.d/hs-manacost-healthcheck").exists():
-        try:
-            root = Path("/sys/fs/cgroup")
-            relative = Path("/proc/self/cgroup").read_text().strip().removeprefix("0::/")
-            scope = (root / relative).resolve()
-            while saturated() or short_on_memory(scope, root, argv[-1]):
-                print("Production under pressure. Deferring this check for 30 s", file=sys.stderr, flush=True)
-                # A pressure-bound job must not hold up an eligible worktree.
-                fcntl.flock(lock, fcntl.LOCK_UN)
-                time.sleep(30)
-                fcntl.flock(lock, fcntl.LOCK_EX)
-        except (OSError, KeyError, ValueError, StopIteration):
-            print("Health sample unavailable. Keeping serialized execution", file=sys.stderr)
+    while SERVER.exists() and saturated(argv[-1]):
+        print("Production under pressure. Deferring this check for 30 s", file=sys.stderr, flush=True)
+        # A pressure-bound job must not hold up an eligible worktree.
+        fcntl.flock(lock, fcntl.LOCK_UN)
+        time.sleep(30)
+        fcntl.flock(lock, fcntl.LOCK_EX)
     if os.nice(0) < 15:
         os.nice(15 - os.nice(0))
     if shutil.which("ionice"):

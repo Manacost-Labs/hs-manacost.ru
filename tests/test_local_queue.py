@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "ops/code-quality/local-queue.py"
@@ -35,6 +36,17 @@ class LocalQueueTests(unittest.TestCase):
             (group / 'memory.max').write_text(str(14 * gib))
             self.assertTrue(queue.short_on_memory(scope, root, 'code-quality'))
 
+    def test_stale_fpm_cannot_skip_slice_or_host_pressure(self):
+        for error in (ValueError("stale"), FileNotFoundError("unavailable")):
+            with mock.patch.object(queue, "fpm_status", side_effect=error), \
+                    mock.patch.object(queue, "short_on_memory", return_value=True) as check, \
+                    mock.patch.object(queue, "psi", return_value=0):
+                self.assertTrue(queue.saturated("code-quality"))
+                check.assert_called_once()
+                check.return_value = False
+                with mock.patch.object(queue, "psi", return_value=25):
+                    self.assertTrue(queue.saturated("check"))
+
     def test_shared_lock_held_for_entire_command_and_released_after_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -48,7 +60,7 @@ with open(sys.argv[1]) as f:
         sys.exit(17)
 """
             # Run the real locking path, with no dependency on the host's health.
-            runner = "import runpy,sys; q=runpy.run_path(sys.argv[1]); q['main'].__globals__['HEALTH']=q['Path']('absent'); q['main'](sys.argv[2:])"
+            runner = "import runpy,sys; q=runpy.run_path(sys.argv[1]); q['main'].__globals__['SERVER']=q['Path']('absent'); q['main'](sys.argv[2:])"
             result = subprocess.run([sys.executable, "-c", runner, SCRIPT, sys.executable, "-c", probe, lock],
                                     cwd=root, timeout=5)
             self.assertEqual(result.returncode, 17)
