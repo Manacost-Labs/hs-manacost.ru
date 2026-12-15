@@ -118,10 +118,8 @@
 				if (!part) {
 					throw new Error('no part');
 				}
-				if (!extract) {
-					await task();
-					Object.assign(part, head(html));
-				}
+				await task();
+				Object.assign(part, head(html));
 				part.url = final.pathname + final.search;
 				return part;
 			});
@@ -157,11 +155,14 @@
 		const title = /<title[^>]*>[\s\S]*?<\/title>/i.exec(top);
 		const tags = top.match(/<(?:link|meta)\b[^>]*>/gi) || [];
 		const parsed = new DOMParser().parseFromString(`<head>${title ? title[0] : ''}${tags.join('')}</head>`, 'text/html');
-		const meta = META.map((selector) => {
-			const tag = parsed.head.querySelector(selector);
+		return { title: parsed.title.trim(), meta: metadata(parsed.head) };
+	}
+
+	function metadata(source) {
+		return META.map((selector) => {
+			const tag = source.querySelector(selector);
 			return tag ? [...tag.attributes].map((attribute) => [attribute.name, attribute.value]) : null;
 		});
-		return { title: parsed.title.trim(), meta };
 	}
 
 	/** Markup of the marked part of an answer; null when the part is missing. */
@@ -853,7 +854,7 @@
 
 	// A custom renderer owns events, history and batching. Share the page request without a second controller.
 	if (document.getElementById('hscl-root')) {
-		window.hsSoftNav = { get };
+		window.hsSoftNav = { get, metadata, syncMeta };
 		return;
 	}
 

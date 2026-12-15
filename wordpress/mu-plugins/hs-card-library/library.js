@@ -56,17 +56,16 @@
 
 	/* ---------- Fetching ---------- */
 
-	// The library part of a page and its title; the slice keeps parsing to the region the page needs.
+	// The library part of a page; the slice keeps parsing to the region the page needs.
 	function extract(text) {
 		var start = text.indexOf('id="hscl-root"');
 		var end = text.indexOf('id="hscl-root-end"');
-		var title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(text);
 		if (start < 0 || end < start) {
 			return null;
 		}
 		start = text.lastIndexOf('<div', start);
 		end = text.lastIndexOf('<i', end);
-		return { html: text.slice(start, end) + '</div>', title: title ? title[1] : '' };
+		return { html: text.slice(start, end) + '</div>' };
 	}
 
 	function remember(key, request) {
@@ -93,7 +92,7 @@
 			if (!final) {
 				throw new Error('left the library');
 			}
-			return { html: part.html, title: part.title, url: final.href };
+			return { html: part.html, title: part.title, meta: part.meta, url: final.href };
 		});
 		var entry = { at: Date.now(), request: request, controller: controller, key: key };
 		request.then(function () {
@@ -572,8 +571,8 @@
 	/* ---------- Navigation ---------- */
 
 	function parse(part) {
-		var doc = new DOMParser().parseFromString('<!doctype html><title>' + part.title + '</title><body>' + part.html, 'text/html');
-		return { next: doc.getElementById('hscl-root'), title: doc.title };
+		var doc = new DOMParser().parseFromString(part.html, 'text/html');
+		return { next: doc.getElementById('hscl-root') };
 	}
 
 	// The swap itself reads no layout, so the browser renders the new list in its own frame; what needs
@@ -613,7 +612,8 @@
 		resultsLater = null;
 		filling = null;
 		shown = strip(part.url);
-		document.title = parsed.title || document.title;
+		document.title = part.title || document.title;
+		window.hsSoftNav.syncMeta(part.meta);
 		soon(function () {
 			filling = queue;
 			results.forEach(function (pair) {
@@ -1216,7 +1216,7 @@
 	/* ---------- History ---------- */
 
 	// The page itself is the first cache entry: going back to it needs no request.
-	remember(strip(location.href), { at: Date.now(), request: Promise.resolve({ html: root.outerHTML, title: document.title, url: strip(location.href) }) });
+	remember(strip(location.href), { at: Date.now(), request: Promise.resolve({ html: root.outerHTML, title: document.title, meta: window.hsSoftNav.metadata(document.head), url: strip(location.href) }) });
 	syncDensity();
 	previous = location.href;
 	address('replaceState', { hscl: 1, y: window.scrollY, hsclOrder: history.state?.hsclOrder }, location.href);

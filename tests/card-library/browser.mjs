@@ -495,7 +495,9 @@ check(await page.locator('.hscl-overview li').count() >= 5, 'Overview of every k
 await save(page, 'battlegrounds');
 await page.screenshot({ path: `${shots}/battlegrounds-desktop.png`, animations: 'disabled' });
 await Promise.all([page.waitForURL(`${base}/library/battlegrounds/minions/`), page.locator('.hscl-overview a').first().click()]);
+await settled();
 check(page.url() === `${base}/library/battlegrounds/minions/`, 'Overview leads to minions');
+check((await head(page)).canonical.join() === page.url(), 'The canonical follows the overview link');
 check(await page.locator('h3.hscl-h3', { hasText: 'Таверна 1' }).count() === 1, 'Minions grouped by tavern tier');
 await save(page, 'battlegrounds-minions');
 await page.evaluate(() => { window.hsclMarker = 1; });
@@ -503,6 +505,7 @@ await page.locator('select[name="sort"]').selectOption('impact');
 await page.waitForURL(/sort=impact/);
 await settled();
 check(await marked() && await page.locator('.hscl-card').count() > 0, 'Battlegrounds sort applies without a reload');
+check((await head(page)).robots.includes('noindex'), 'The sorted list updates robots in place');
 await page.locator('.hscl-kinds a', { hasText: 'Заклинания таверны' }).click();
 await page.waitForURL(/\/battlegrounds\/spells\//);
 await settled();
