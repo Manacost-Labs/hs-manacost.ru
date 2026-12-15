@@ -1936,6 +1936,12 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
     }
 }
 @media (forced-colors: active) {
+    .hs-decks-filters-server .hs-filter-chips--modes .hs-chip-body {
+        border-width: 3px;
+    }
+    .hs-decks-container-server .hs-decks-filters-server .hs-filter-chips--modes .hs-chip input:checked + .hs-chip-body {
+        border: 3px double Highlight;
+    }
     .hs-decks-filters-server .hs-chip input:checked + .hs-chip-body,
     .hs-decks-container-server .hs-feed-pagination-server .hs-page-btn.active {
         border-color: Highlight;
