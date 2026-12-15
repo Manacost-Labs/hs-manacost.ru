@@ -62,16 +62,13 @@ foreach ( array( '/archetypes/no-such-deck/', '/archetypes/wild/wild/', '/archet
 if ( array() !== $route( '/deck-archetype/druid-ktuna/' ) ) {
 	$fail( 'Other paths are left alone' );
 }
-// Even a cached feed ID list must not expose a newly hidden deck or count it.
-$deck = get_page_by_path( 'druid-ktuna-integration', OBJECT, 'hs_deck' );
-$ids  = static fn() => array( $deck->ID );
-add_filter( 'hs_decks_archetype_ids', $ids, 99 );
-update_post_meta( $deck->ID, '_hide_from_feed', '1' );
-$hidden = HS_Archetypes_Render::detail( 'standard', 'c-thun-druid' );
-update_post_meta( $deck->ID, '_hide_from_feed', '0' );
-remove_filter( 'hs_decks_archetype_ids', $ids, 99 );
-if ( str_contains( $hidden, 'id="hs-arch-site"' ) ) {
-	$fail( 'Hidden decks excluded before pagination' );
+// Local post IDs must not even be queried for the imported collection.
+add_filter( 'hs_decks_archetype_ids', static function () use ( $fail ) {
+	$fail( 'Unexpected local deck lookup' );
+} );
+$detail = HS_Archetypes_Render::detail( 'standard', 'c-thun-druid' );
+if ( str_contains( $detail, 'hs-arch-site' ) || ! str_contains( $detail, 'data-hs-decks-embed' ) ) {
+	$fail( 'Only imported builds are embedded' );
 }
 update_option( HS_Archetypes_Page::DISABLE_OPTION, 1 );
 if ( '404' !== ( $route( '/archetypes/' )['error'] ?? '' ) ) {

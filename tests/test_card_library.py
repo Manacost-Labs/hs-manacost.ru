@@ -53,7 +53,9 @@ class CardLibraryTest(unittest.TestCase):
             self.assertNotIn(forbidden, source)
         self.assertIn("data-default", source)
         # Filters swap the list without a reload: only same-origin library pages are fetched, parsed inertly.
-        self.assertEqual(source.count('localStorage'), 1)
+        self.assertEqual(source.count('localStorage'), 3)
+        self.assertIn("localStorage.setItem('hs-decks-view', view)", source)
+        self.assertIn("localStorage.getItem('hs-decks-view')", source)
         self.assertIn("localStorage.setItem('hscl-columns', columns)", source)
         self.assertIn("window.hsSoftNav.get(key, 'library', controller.signal, extract)", source)
         self.assertNotRegex(source, r"\bfetch\(")

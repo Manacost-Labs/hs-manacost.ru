@@ -219,6 +219,12 @@ final class HS_Archetypes_Sync {
 		$cards  = HS_Archetypes_Data::cards();
 		// Russian names of the site dictionary first: no request, and English-only names get replaced.
 		$named = HS_Archetypes_Names::russian_names( $cards, $wanted );
+		// Resolve missing costs once during import instead of loading the mana map on card pages.
+		foreach ( $wanted as $dbf ) {
+			if ( isset( $named[ $dbf ] ) && null === $named[ $dbf ][2] ) {
+				$named[ $dbf ][2] = HS_Archetypes_Names::mana( $dbf );
+			}
+		}
 		if ( $named !== $cards ) {
 			foreach ( $named as $dbf => $card ) {
 				$stats['cards'] += ( $cards[ $dbf ] ?? null ) !== $card ? 1 : 0;
@@ -474,6 +480,9 @@ final class HS_Archetypes_Sync {
 			uasort( $items, static fn( array $a, array $b ): int => $b['games'] <=> $a['games'] );
 			foreach ( $items as $slug => $item ) {
 				foreach ( (array) $item['decks'] as $deck ) {
+					foreach ( HS_Archetypes_Data::sideboard_ids( $deck['code'] ) as $extra ) {
+						$queue[ $extra ] ??= 0;
+					}
 					foreach ( $deck['cards'] as $card ) {
 						$queue[ (int) $card[0] ] = $queue[ (int) $card[0] ] ?? $item['games'];
 					}

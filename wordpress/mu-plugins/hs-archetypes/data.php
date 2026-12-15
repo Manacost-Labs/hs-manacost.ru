@@ -486,19 +486,45 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	}
 
 	/**
+	 * Extra cards belong to the list view only. Keep them out of deck counts and the mana curve.
+	 *
+	 * @param string $code Deck string.
+	 * @return list<int>
+	 */
+	public static function sideboard_ids( string $code ): array {
+		$ids = apply_filters( 'hs_decks_sideboard_ids', array(), $code );
+		return is_array( $ids ) ? array_values( array_filter( array_map( 'intval', $ids ) ) ) : array();
+	}
+
+	/**
+	 * Use imported costs first. Only the archetype page needs the site fallback.
+	 *
+	 * @param int   $dbf Card id.
+	 * @param mixed $cost Cost from the snapshot or mulligan stats.
+	 * @param bool  $snapshot_only Avoid an additional dictionary read.
+	 */
+	private static function deck_cost( int $dbf, $cost, bool $snapshot_only ): ?int {
+		if ( is_numeric( $cost ) ) {
+			return (int) $cost;
+		}
+		return $snapshot_only ? null : HS_Archetypes_Names::mana( $dbf );
+	}
+
+	/**
 	 * Cards of a deck in display order (cost, then name), with names from the card dictionary;
 	 * null while any card is still unknown.
 	 *
 	 * @param array<string, mixed>             $deck  Deck.
 	 * @param array<int, array<string, mixed>> $stats Mulligan rows of the archetype keyed by dbf, as a fallback.
+	 * @param bool                             $snapshot_only Avoid the full site dictionaries on library pages.
 	 * @return list<array{dbf: int, id: string, name: string, cost: int|null, rarity: string, n: int}>|null
 	 */
-	public static function deck_cards( array $deck, array $stats = array() ): ?array {
+	public static function deck_cards( array $deck, array $stats = array(), bool $snapshot_only = false ): ?array {
 		$dictionary = self::cards();
 		$cards      = array();
 		foreach ( $deck['cards'] as list( $dbf, $copies ) ) {
 			$known = $dictionary[ $dbf ] ?? null;
-			if ( ! is_array( $known ) || ! HS_Archetypes_Names::russian( (string) $known[1] ) ) {
+			if ( ! $snapshot_only && ( ! is_array( $known ) || ! HS_Archetypes_Names::russian( (string) $known[1] ) ) ) {
 				$site  = HS_Archetypes_Names::site_card( (int) $dbf, is_array( $known ) ? (string) $known[0] : '' );
 				$known = null !== $site ? array( $site[0], $site[1], is_array( $known ) ? $known[2] : null, is_array( $known ) && '' !== (string) $known[3] ? $known[3] : $site[3] ) : $known;
 			}
@@ -509,7 +535,7 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 				'dbf'    => (int) $dbf,
 				'id'     => (string) $known[0],
 				'name'   => (string) $known[1],
-				'cost'   => is_int( $known[2] ) ? $known[2] : ( is_numeric( $stats[ $dbf ]['cost'] ?? null ) ? (int) $stats[ $dbf ]['cost'] : HS_Archetypes_Names::mana( (int) $dbf ) ),
+				'cost'   => self::deck_cost( (int) $dbf, $known[2] ?? $stats[ $dbf ]['cost'] ?? null, $snapshot_only ),
 				'rarity' => (string) $known[3],
 				'n'      => (int) $copies,
 			);

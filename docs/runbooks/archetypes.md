@@ -126,9 +126,8 @@ column headers, data and real empty-state messages. SEO text lives in the title,
 - inline-SVG winrate and popularity trends, with one point a day for up to 120 days;
 - «Другие архетипы: <класс>»: up to eight archetypes of the class by popularity, as rows with art,
   winrate and popularity;
-- «Колоды на сайте» lists published, unarchived decks for the matching term and format in
-  reverse publication order. The two views share the same preference. Each section shows six
-  decks at a time and links to the next page within this archetype.
+- Only imported builds appear here and on card details. The latter use the same two views,
+  with links to archetypes. Local deck posts remain in the dedicated feed.
 - under the related blocks: the archetype in the other format, when it has a page there, and «Все
   архетипы Стандарта / Вольного формата».
 

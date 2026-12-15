@@ -6,6 +6,41 @@
 (function () {
 	'use strict';
 	var root = document.getElementById('hscl-root');
+	// Embedded feeds skip the site feed's paging and controls. Restore the same preference
+	// on initial render and on Back, where the feed's inline script is inert.
+	function deckView(view) {
+		var feed = root.querySelector('.hscl-decks[data-hs-decks-embed]');
+		if (!feed) {
+			return;
+		}
+		var list = view ? view === 'list' : feed.classList.contains('hs-view-list');
+		try {
+			if (view) {
+				localStorage.setItem('hs-decks-view', view);
+			} else {
+				list = localStorage.getItem('hs-decks-view') === 'list';
+			}
+		} catch (error) {
+			// Private browsing can disable persistence.
+		}
+		feed.classList.toggle('hs-view-list', list);
+		root.querySelectorAll('.hscl-builds [data-hs-arch-view]').forEach(function (button) {
+			button.setAttribute('aria-pressed', String((button.dataset.hsArchView === 'list') === list));
+		});
+	}
+
+	if (root) {
+		root.addEventListener('click', function (event) {
+			var button = event.target.closest('.hscl-builds [data-hs-arch-view]');
+			if (button) {
+				deckView(button.dataset.hsArchView);
+			}
+		});
+		document.documentElement.classList.add('hscl-decks-ready');
+		deckView();
+		document.addEventListener('hscl:navigated', function () { deckView(); });
+	}
+
 	if (!root || !window.hsSoftNav || !window.fetch || !window.DOMParser || !window.history.pushState || !window.AbortController) {
 		return;
 	}
@@ -657,7 +692,8 @@
 					}
 				}
 				if (typeof how.y === 'number') {
-					window.scrollTo(0, how.y);
+					// History must take precedence over a still-running smooth page transition.
+					window.scrollTo({ top: how.y, left: 0, behavior: 'instant' });
 				} else if (anchor) {
 					// A tab keeps its place on the screen when the banner above changes.
 					var twinAnchor = anchorPath ? byPath(anchorPath) : null;

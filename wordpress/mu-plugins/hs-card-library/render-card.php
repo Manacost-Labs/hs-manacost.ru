@@ -254,19 +254,20 @@ final class HS_Card_Library_Render_Card {
 			$title = '' === $tokens ? 'Иллюстрация и варианты' : 'Иллюстрации, токены и связанные карты';
 			$html  = '<section class="hscl-section hscl-media">' . HS_Card_Library_Render::heading( $title ) . '<div class="hscl-gallery">' . $html . $tokens . '</div></section>';
 		}
+		$extras  = '';
 		$details = array_filter( $details );
 		if ( $details ) {
-			$html .= '<details class="hscl-token-info"><summary>Эффекты и иллюстрации связанных карт</summary><dl class="hscl-effects">' . implode( '', $details ) . '</dl></details>';
+			$extras .= '<details class="hscl-extra"><summary>Эффекты и иллюстрации связанных карт</summary><dl class="hscl-effects">' . implode( '', $details ) . '</dl></details>';
 		}
-		$html .= self::sounds( $data['clips'] ?? array() );
+		$extras .= self::sounds( $data['clips'] ?? array() );
 		if ( ! empty( $data['patches'] ) ) {
 			$changes = array();
 			foreach ( $data['patches'] as $patch => $date ) {
 				$changes[ 'Патч ' . $patch ] = $date;
 			}
-			$html .= '<details class="hscl-section"><summary>История обновлений карты</summary>' . self::facts_list( $changes ) . '</details>';
+			$extras .= '<details class="hscl-extra"><summary>История обновлений карты</summary>' . self::facts_list( $changes ) . '</details>';
 		}
-		return $html;
+		return '' === $extras ? $html : $html . '<div class="hscl-extras">' . $extras . '</div>';
 	}
 
 	/**
@@ -292,7 +293,7 @@ final class HS_Card_Library_Render_Card {
 			$label          = $name . ' ' . $count[ $name ];
 			$html          .= '<div>' . esc_html( $label ) . '<audio controls preload="none" aria-label="' . esc_attr( $label ) . '" src="' . esc_url( 'https://hearthstone.wiki.gg/images/' . $file ) . '"></audio></div>';
 		}
-		return '<details class="hscl-token-info"><summary>Звуки карты · ' . count( $clips ) . '</summary><div class="hscl-builds">' . $html . '</div></details>';
+		return '<details class="hscl-extra"><summary>Звуки карты · ' . count( $clips ) . '</summary><div class="hscl-audio">' . $html . '</div></details>';
 	}
 
 	/**
@@ -384,21 +385,8 @@ final class HS_Card_Library_Render_Card {
 	 * @param int $dbf Constructed card.
 	 */
 	private static function builds( int $dbf ): string {
-		if ( ! class_exists( 'HS_Archetypes_Links' ) ) {
-			return '';
-		}
-		$items = '';
-		foreach ( HS_Archetypes_Links::for_card( $dbf ) as $build ) {
-			$label  = 'wild' === $build['format'] ? 'Вольный' : 'Стандарт';
-			$games  = (int) $build['games'];
-			$label .= ' · ' . HS_Card_Library_Render::count( $games ) . ' ' . HS_Card_Library_Render::plural( $games, 'игра', 'игры', 'игр' );
-			if ( null !== $build['wr'] ) {
-				$label .= ' · ' . HS_Card_Library_Render::percent( $build['wr'] ) . ' побед';
-			}
-			$items .= '<div><a href="' . esc_url( home_url( $build['path'] ) ) . '">' . esc_html( $build['name'] ) . '</a><span>' . esc_html( $label )
-				. '</span><label>Код колоды<input readonly value="' . esc_attr( $build['code'] ) . '"></label></div>';
-		}
-		return '' === $items ? '' : '<section class="hscl-section">' . HS_Card_Library_Render::heading( 'Колоды с этой картой' ) . '<div class="hscl-builds">' . $items . '</div></section>';
+		$feed = class_exists( 'HS_Archetypes_Render' ) ? HS_Archetypes_Render::card_builds( $dbf ) : '';
+		return '' === $feed ? '' : '<section class="hscl-section hscl-builds">' . HS_Card_Library_Render::heading( 'Колоды с этой картой' ) . $feed . '</section>';
 	}
 
 	/**
@@ -453,7 +441,7 @@ final class HS_Card_Library_Render_Card {
 	 *
 	 * @param array<string, mixed>        $card Card.
 	 * @param array{0: string, 1: string} $set  Set name and expansion slug.
-	 * @return list<array{0: string, 1: string}>
+	 * @return list<array{0: string, 1: string, 2?: string}>
 	 */
 	private static function card_links( array $card, array $set ): array {
 		$slug   = HS_Card_Library_Data::class_slug( (string) $card['class'] );
@@ -461,14 +449,14 @@ final class HS_Card_Library_Render_Card {
 		$links  = array();
 		if ( isset( HS_Card_Library_Data::CLASS_DECKS[ $slug ] ) ) {
 			$links[] = array( '/hearthstone-top-decks/' . HS_Card_Library_Data::CLASS_DECKS[ $slug ] . '/', 'Колоды ' . HS_Card_Library_Data::CLASSES[ $slug ][2] );
-			$links[] = array( HS_Card_Library_Filters::url( $format, array(), array( 'class' => $slug ) ), 'Все карты ' . HS_Card_Library_Data::CLASSES[ $slug ][2] );
+			$links[] = array( HS_Card_Library_Filters::url( $format, array(), array( 'class' => $slug ) ), 'Все карты ' . HS_Card_Library_Data::CLASSES[ $slug ][2], HS_Card_Library_Render::related_art( '/standard/assemble/' ) );
 		}
 		if ( '' !== $card['set'] ) {
 			$links[] = array( HS_Card_Library_Filters::url( $format, array(), array( 'set' => strtolower( (string) $card['set'] ) ) ), 'Карты набора «' . $set[0] . '»', HS_Card_Library_Render::band( $set[1] )[700] );
 		}
 		$tag = self::set_tag( $set[1] );
 		if ( '' !== $tag ) {
-			$links[] = array( $tag, 'Новости и гайды о наборе «' . $set[0] . '»', HS_Card_Library_Render::band( $set[1] )[700] );
+			$links[] = array( $tag, 'Новости и гайды о наборе «' . $set[0] . '»', HS_Card_Library_Render::related_art( '/category/meta-game/' ) );
 		}
 		$links[] = array( $format, $card['std'] ? 'Библиотека карт Стандарта' : 'Библиотека карт Вольного' );
 		return $links;
