@@ -18,14 +18,12 @@ html[data-hs-theme="dark"] {
 /* Keep the artwork and breadcrumb, leave room for the first results. */
 body .hs-cat.hs-arch-head .hs-cat-head,
 #hscl-root .hs-cat .hs-cat-head,
-#hs-bg-strategies .hs-cat .hs-cat-head,
 #hs-expansions .hs-exp-band {
 	min-height: 132px;
 }
 
 body .hs-cat.hs-arch-head .hs-cat-head__in,
 #hscl-root .hs-cat .hs-cat-head__in,
-#hs-bg-strategies .hs-cat .hs-cat-head__in,
 #hs-expansions .hs-exp-band__in {
 	padding-block: 14px;
 }
@@ -312,6 +310,26 @@ body .hs-cat.hs-arch-head .hs-cat-head__in,
 	text-decoration: none;
 }
 
+@media (max-width: 767px) {
+	#hs-meta .hm-controls {
+		gap: 4px;
+	}
+
+	/* Each navigation already has an accessible name. Keep the primary choices in two rows. */
+	#hs-meta .hm-controls > nav > strong {
+		display: none;
+	}
+
+	#hs-meta .hm-controls > [data-hs-swap-nav="class"] li a {
+		box-sizing: border-box;
+		padding-inline: 4px;
+	}
+
+	#hs-meta .hm-controls > [data-hs-swap-nav="rank"] li a {
+		padding-inline: 5px;
+	}
+}
+
 :is(#hs-meta, #hs-matchups, #hs-arena-card-tiers) [data-hs-swap-nav] li > a {
 	position: relative;
 	z-index: 1;
@@ -428,8 +446,7 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 }
 
 :is(#hs-arena-class-tiers, #hs-arena-legendaries, #hs-arena-card-tiers, #hs-bg-games)
-:is(.hs-act-band, .hs-alg-band, .hs-ctl-band, .hs-bgg-head:not(.hs-bgg-head--game)),
-:is([data-hs-swap="bg-heroes"], [data-hs-swap="bg-timewarp"]) .hs-cat .hs-cat-head {
+:is(.hs-act-band, .hs-alg-band, .hs-ctl-band, .hs-bgg-head:not(.hs-bgg-head--game)) {
 	min-height: 132px;
 }
 
