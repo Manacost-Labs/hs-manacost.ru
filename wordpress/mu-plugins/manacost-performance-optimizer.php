@@ -31,12 +31,24 @@ final class Manacost_Performance_Optimizer {
 	/** Registers the frontend output-buffer hook. */
 	public static function boot(): void {
 		add_action( 'template_redirect', array( __CLASS__, 'start' ), -200 );
+		add_filter( 'perfmatters_minify_js_exclusions', array( __CLASS__, 'exclude_cover_script' ) );
 		add_filter( 'rocket_exclude_js', array( __CLASS__, 'stable_script_urls' ) );
 		add_filter( 'rocket_buffer', array( __CLASS__, 'filter_rocket_images' ), 99 );
 		add_filter( 'rocket_buffer', array( __CLASS__, 'filter_font_delivery' ), PHP_INT_MAX );
 		add_filter( 'perfmatters_output_buffer', array( __CLASS__, 'filter_font_delivery' ), PHP_INT_MAX );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'move_jquery_to_footer' ), PHP_INT_MAX );
 		add_filter( 'option_td_011', array( __CLASS__, 'version_background_setting' ) );
+	}
+
+	/**
+	 * Perfmatters matches literal substrings after Rocket leaves the script intact.
+	 *
+	 * @param string[] $paths Existing exclusions.
+	 * @return string[]
+	 */
+	public static function exclude_cover_script( array $paths ): array {
+		$paths[] = '/wp-content/mu-plugins/manacost-site-navigation.js';
+		return $paths;
 	}
 
 	/**
