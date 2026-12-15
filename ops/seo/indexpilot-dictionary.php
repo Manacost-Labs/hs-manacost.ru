@@ -100,10 +100,10 @@ final class HS_IndexPilot_Initial_Import {
 		return hash( 'sha256', implode( "\0", array( self::OPTION, $host, $digest, $row->option_id, $row->option_value ) ) );
 	}
 
-	private static function read( bool $lock = false ): ?object {
+	private static function read(): ?object {
 		global $wpdb;
 		$sql = 'SELECT option_id, option_value, autoload FROM %i WHERE option_name = %s';
-		$row = $wpdb->get_row( $wpdb->prepare( $lock ? $sql . ' FOR UPDATE' : $sql, $wpdb->options, self::OPTION ) );
+		$row = $wpdb->get_row( $wpdb->prepare( $sql, $wpdb->options, self::OPTION ) );
 		if ( $wpdb->last_error ) {
 			throw new RuntimeException( 'Could not verify dictionary state.' );
 		}
@@ -112,35 +112,35 @@ final class HS_IndexPilot_Initial_Import {
 
 	private static function insert( array $snapshot ): object {
 		global $wpdb;
-		// Core add_option uses ON DUPLICATE KEY UPDATE. Lock the missing unique
-		// key under InnoDB repeatable read before allowing that statement.
-		$engine = $wpdb->get_var(
-			$wpdb->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $wpdb->options )
+		// Core add_option may update an existing row. A plain INSERT with a
+		// unique option name rejects a concurrent writer on MyISAM and InnoDB.
+		$unique = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT 1 FROM information_schema.STATISTICS
+				WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND NON_UNIQUE = 0
+				GROUP BY INDEX_NAME HAVING COUNT(*) = 1 AND MAX(COLUMN_NAME) = 'option_name' LIMIT 1",
+				$wpdb->options
+			)
 		);
-		if ( 'InnoDB' !== $engine ) {
-			throw new RuntimeException( 'Cannot verify InnoDB locking support.' );
+		if ( ! $unique ) {
+			throw new RuntimeException( 'Cannot verify unique option name.' );
 		}
-		if ( false === $wpdb->query( 'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ' ) ||
-			false === $wpdb->query( 'START TRANSACTION' ) ) {
-			throw new RuntimeException( 'Cannot start dictionary transaction.' );
+		$value = maybe_serialize( $snapshot );
+		$data  = array(
+			'option_name'  => self::OPTION,
+			'option_value' => $value,
+			'autoload'     => 'off',
+		);
+		if ( 1 !== $wpdb->insert( $wpdb->options, $data ) ) {
+			throw new RuntimeException( 'Dictionary changed or insert failed.' );
 		}
-		try {
-			if ( self::read( true ) || ! add_option( self::OPTION, $snapshot, '', false ) ) {
-				throw new RuntimeException( 'Dictionary changed or insert failed.' );
-			}
-			$row = self::read();
-			if ( ! $row || 'off' !== $row->autoload || maybe_serialize( $snapshot ) !== $row->option_value ||
-				false === $wpdb->query( 'COMMIT' ) ) {
-				throw new RuntimeException( 'Cannot verify dictionary insert.' );
-			}
-			return $row;
-		} catch ( Throwable $error ) {
-			$wpdb->query( 'ROLLBACK' );
-			throw $error;
-		} finally {
-			wp_cache_delete( self::OPTION, 'options' );
-			wp_cache_delete( 'notoptions', 'options' );
+		wp_cache_delete( self::OPTION, 'options' );
+		wp_cache_delete( 'notoptions', 'options' );
+		$row = self::read();
+		if ( ! $row || 'off' !== $row->autoload || $value !== $row->option_value ) {
+			throw new RuntimeException( 'Cannot verify dictionary insert.' );
 		}
+		return $row;
 	}
 
 	private static function remove( object $row ): void {

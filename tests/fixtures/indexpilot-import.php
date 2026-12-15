@@ -35,20 +35,9 @@ function home_url() { return 'https://site.test'; }
 function wp_parse_url($url, $part) { return parse_url($url, $part); }
 function wp_cache_delete($key, $group) {}
 function maybe_serialize($value) { return serialize($value); }
-function add_option($name, $value, $deprecated, $autoload) {
-    global $state, $writes, $wpdb;
-    if ($name !== 'hs_indexpilot_dictionary' || !$wpdb->locked || $autoload !== false) {
-        throw new RuntimeException('Unexpected add');
-    }
-    ++$writes;
-    $state = $value;
-    return true;
-}
-
 $wpdb = new class {
     public $options = 'test_options';
     public $last_error = '';
-    public $locked = false;
     function suppress_errors($value = true) { return false; }
     function prepare($sql, ...$params) {
         if (!str_contains($sql, 'information_schema') && !in_array('hs_indexpilot_dictionary', $params, true)) {
@@ -56,15 +45,23 @@ $wpdb = new class {
         }
         return [$sql, $params];
     }
-    function get_var($prepared) { return $GLOBALS['config']['deny'] === 'lock' ? 'MyISAM' : 'InnoDB'; }
-    function get_row($prepared) {
-        global $state, $config;
-        if (str_contains($prepared[0], 'FOR UPDATE')) {
-            if ($config['race'] === 'apply') {
-                $state = ['concurrent' => true];
-            }
-            $this->locked = true;
+    function get_var($prepared) {
+        if (!str_contains($prepared[0], 'information_schema.STATISTICS')) return 'MyISAM';
+        return $GLOBALS['config']['deny'] === 'unique' ? null : '1';
+    }
+    function insert($table, $values) {
+        global $state, $config, $writes;
+        if ($table !== $this->options || $values['option_name'] !== 'hs_indexpilot_dictionary' || $values['autoload'] !== 'off') {
+            throw new RuntimeException('Unexpected insert');
         }
+        if ($config['race'] === 'apply') $state = ['concurrent' => true];
+        if ($state !== null) return false;
+        ++$writes;
+        $state = unserialize($values['option_value'], ['allowed_classes' => false]);
+        return 1;
+    }
+    function get_row($prepared) {
+        global $state;
         return $state === null ? null : (object) [
             'option_id' => '19', 'option_value' => serialize($state), 'autoload' => 'off',
         ];

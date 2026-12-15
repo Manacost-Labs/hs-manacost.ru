@@ -39,7 +39,7 @@ class DictionaryImportTest(unittest.TestCase):
         for kwargs in (dict(data="[]"), dict(data="bad"), dict(data="[{}]"),
                        dict(data=PAYLOAD + " " * 524288), dict(mode="update"),
                        dict(host="other.test"), dict(digest="0" * 64),
-                       dict(deny="lock"), dict(deny="manage_options"), dict(deny="manage_category"),
+                       dict(deny="unique"), dict(deny="manage_options"), dict(deny="manage_category"),
                        dict(deny="manage_post_tag")):
             with self.subTest(kwargs=list(kwargs)):
                 self.invoke(**kwargs, error=True)
