@@ -1213,6 +1213,11 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-view-toggle button[aria-press
 		font-size: 18px;
 	}
 
+	#hs-archetypes .hs-arch-summary dl {
+		grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+		gap: 12px;
+	}
+
 	#hs-archetypes .hs-arch-summary dd {
 		font-size: 22px;
 	}
@@ -1252,7 +1257,12 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-view-toggle button[aria-press
 	}
 
 	#hs-archetypes .hs-arch-switch li > :is(a, span) {
-		padding: 9px 6px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 44px;
+		height: 100%;
+		padding: 6px 4px;
 		white-space: normal;
 		text-align: center;
 		font-size: 13.5px;
@@ -1286,6 +1296,20 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-view-toggle button[aria-press
 		grid-template-columns: minmax(0, 1fr);
 	}
 
+	/* Leave room for the win rate alongside even the longest sticky name. */
+	#hs-archetypes.hs-arch--list .hs-arch-table__text {
+		width: clamp(164px, 52vw, 244px);
+		max-width: clamp(164px, 52vw, 244px);
+		padding-inline: 6px;
+	}
+
+	#hs-archetypes.hs-arch--list .hs-arch-name {
+		width: auto;
+		overflow-wrap: anywhere;
+		gap: 6px;
+		line-height: 1.25;
+	}
+
 	/* The archetype column stays in view while the numbers scroll. */
 	#hs-archetypes .hs-arch-table tbody th,
 	#hs-archetypes .hs-arch-table thead th.hs-arch-table__text {
@@ -1301,6 +1325,12 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-view-toggle button[aria-press
 
 	#hs-archetypes .hs-arch-table .hs-arch-table__n {
 		display: none;
+	}
+}
+
+@media (max-width: 379px) {
+	#hs-archetypes .hs-arch-switch__group ul:has(li:nth-child(4)) {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
 

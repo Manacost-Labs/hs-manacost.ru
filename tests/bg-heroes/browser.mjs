@@ -484,13 +484,16 @@ await dark.addInitScript(() => { try { localStorage.setItem('hs-color-scheme', '
 const night = await dark.newPage();
 await night.goto(url);
 const themed = await night.evaluate(() => document.documentElement.getAttribute('data-hs-theme'));
-if (themed === 'dark') {
-	await night.locator('.hs-bgh-card__link').first().click();
-	await night.locator('dialog.hs-bgh-window').waitFor({ state: 'visible' });
-	const surface = await night.locator('dialog.hs-bgh-window').evaluate(dialog => getComputedStyle(dialog).backgroundColor);
-	check(!/rgb\(255, 255, 255\)/.test(surface), 'The window takes the dark surface: ' + surface);
-	await night.screenshot({ path: `${shots}/window-dark.png`, animations: 'disabled' });
-}
+check(themed === 'dark', 'Dark theme is active on the heroes page');
+await night.waitForTimeout(350);
+check(await night.locator('.hs-bgh-seg--view button[aria-pressed="true"]').evaluate(button =>
+	getComputedStyle(button).color === 'rgb(8, 42, 66)' && getComputedStyle(button).backgroundColor === 'rgb(255, 202, 95)'
+), 'The selected view keeps navy text on gold in the dark theme');
+await night.locator('.hs-bgh-card__link').first().click();
+await night.locator('dialog.hs-bgh-window').waitFor({ state: 'visible' });
+const surface = await night.locator('dialog.hs-bgh-window').evaluate(dialog => getComputedStyle(dialog).backgroundColor);
+check(!/rgb\(255, 255, 255\)/.test(surface), 'The window takes the dark surface: ' + surface);
+await night.screenshot({ path: `${shots}/window-dark.png`, animations: 'disabled' });
 await dark.close();
 
 // Reduced motion: everything is visible at once and nothing animates.

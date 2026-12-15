@@ -370,6 +370,13 @@ const hubTouch = await browser.newContext({ viewport: { width: 390, height: 720 
 await hubTouch.route(url => !url.href.startsWith(base), route => route.abort());
 const hubPhone = await hubTouch.newPage();
 await hubPhone.goto(`${base}/arena/`);
+for (const width of [320, 390]) {
+	await hubPhone.setViewportSize({ width, height: 720 });
+	await hubPhone.locator('.ah-classes').waitFor();
+	check(await hubPhone.locator('.ah-classes a').evaluateAll(links =>
+		links.length > 0 && links.every(link => link.offsetWidth >= 44 && link.offsetHeight >= 44)
+	), `Class portraits are easy to tap at ${width}px`);
+}
 await hubPhone.locator('#mc-arena [data-rank="demonhunter"]').tap();
 const selected = hubPhone.getByRole('heading', { name: 'Охотник на демонов' });
 await selected.waitFor({ timeout: 5000 });

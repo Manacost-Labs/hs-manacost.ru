@@ -51,6 +51,10 @@ body .hs-cat.hs-arch-head .hs-cat-head__in,
 	padding: 5px;
 }
 
+#hs-assemble .hsa-bar .hsa-tabs {
+	flex: 0 1 auto;
+}
+
 #hs-archetypes .hs-arch-tools {
 	width: min(100%, 672px);
 }
@@ -238,8 +242,22 @@ body .hs-cat.hs-arch-head .hs-cat-head__in,
 		gap: 2px 6px;
 	}
 
-	#hs-card-library .hscl-icons--class a:not(.hscl-icons__all) {
-		padding-inline: 1px;
+	#hs-card-library :is(.hscl-icons--class, .hscl-icons--cost) {
+		display: grid;
+		grid-template-columns: 44px minmax(0, 1fr);
+		align-items: start;
+	}
+
+	#hs-card-library :is(.hscl-icons--class, .hscl-icons--cost) .hscl-links__label {
+		line-height: 44px;
+	}
+
+	#hs-card-library .hscl-icons:is(.hscl-icons--class, .hscl-icons--cost) li > a {
+		display: grid;
+		place-items: center;
+		min-width: 44px;
+		min-height: 44px;
+		padding-inline: 2px;
 	}
 
 	.hscl-js #hs-card-library .hscl-field--search > span {
@@ -247,6 +265,14 @@ body .hs-cat.hs-arch-head .hs-cat-head__in,
 		clip-path: inset(50%);
 		width: 1px;
 		height: 1px;
+	}
+}
+
+/* Space for long Battlegrounds selections such as «Малые и большие». */
+@media (max-width: 400px) {
+	.hscl-js #hs-card-library .hscl-kinds + .hscl-filters .hscl-field:not(.hscl-field--search) {
+		width: 100%;
+		margin-right: 0;
 	}
 }
 
@@ -343,6 +369,8 @@ body .hs-cat.hs-arch-head .hs-cat-head__in,
 #hs-arena-class-tiers .hs-act-switch button[aria-pressed="true"],
 #hs-arena-legendaries .hs-alg-classes button[aria-pressed="true"],
 #mc-arena .ah-classes a[aria-current],
+#hs-bg-heroes .hs-bgh-seg button[type="button"][aria-pressed="true"],
+#hs-bg-timewarp .hs-bgt-seg button[type="button"][aria-pressed="true"],
 #hs-bg-heroes .hs-bgh-switch .hs-swap-bar,
 #hs-bg-timewarp .hs-bgt-switch .hs-swap-bar,
 #hs-bg-catalog .topline .switch button[aria-pressed="true"],

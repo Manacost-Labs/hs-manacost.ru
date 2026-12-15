@@ -1037,6 +1037,22 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 		flex-basis: 100%;
 	}
 
+	#hs-arena-card-tiers .hs-ctl-seg[data-field="cost"] {
+		display: grid;
+		grid-template-columns: repeat(5, 1fr);
+		width: min(100%, 260px);
+	}
+
+	#hs-arena-card-tiers .hs-ctl-seg[data-field="cost"] legend {
+		grid-column: 1 / -1;
+	}
+
+	#hs-arena-card-tiers .hs-ctl-seg[data-field="cost"] span {
+		width: 100%;
+		min-height: 44px;
+		align-items: center;
+	}
+
 	#hs-arena-card-tiers .hs-ctl-seg span {
 		min-width: 30px;
 		padding-inline: 6px;

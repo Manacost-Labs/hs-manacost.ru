@@ -647,6 +647,10 @@ for (const path of ['/archetypes/', `/archetypes/${fixture.top.slug}/`]) {
 		await page.waitForTimeout(150);
 		check(await overflow(page) <= 0, `No horizontal scroll on ${path} at ${width}px`);
 		const name = path === '/archetypes/' ? 'list' : 'detail';
+		if (name === 'detail' && width <= 390) {
+			const facts = page.locator('.hs-arch-summary dl > div');
+			check(await facts.evaluateAll(items => items[0].offsetTop === items[1].offsetTop), `Summary starts with two metrics at ${width}px`);
+		}
 		if (name === 'detail') {
 			check(await page.locator('#hs-archetypes-art img').evaluate(img => {
 				const frame = img.parentElement.getBoundingClientRect();
@@ -668,6 +672,12 @@ check(taps.every(height => height >= 44), 'Class crests are large enough to tap'
 for (const width of [320, 390]) {
 	await page.setViewportSize({ width, height: 900 });
 	await page.waitForTimeout(150);
+	check(await rows(page).first().locator('th + td').evaluate(cell =>
+		cell.getBoundingClientRect().right <= cell.closest('.hs-arch-scroll').getBoundingClientRect().right
+	), `Win rate is visible before scrolling at ${width}px`);
+	check(await page.locator('.hs-arch-switch__group').first().locator('li').evaluateAll(items =>
+		items.length !== 4 || items[2].offsetTop === items[3].offsetTop
+	), `The last rank is not alone at ${width}px`);
 	const strip = await page.locator('#hs-archetypes .hs-arch-classes ul').evaluate(list => list.getBoundingClientRect().height);
 	check(strip <= (width < 360 ? 340 : 290), `Class strip is compact at ${width}px: ${Math.round(strip)}px`);
 	const crests = await page.locator('#hs-archetypes .hs-arch-classes a').evaluateAll(links => links.map(link => [link.querySelector('img, .hs-arch-classes__all')?.getBoundingClientRect().width || 0, link.getAttribute('title') || link.textContent.trim()]));

@@ -537,6 +537,11 @@ for (const [route, name] of [[path, 'overview'], [`${path}mage/`, 'mage']]) {
 	for (const width of [320, 390, 768, 1024, 1440]) {
 		await page.setViewportSize({ width, height: 900 });
 		check(await overflow(page) <= 0, `No horizontal page scroll on ${name} at ${width}px`);
+		if (width === 320) {
+			check(await page.locator('[data-field="cost"] label').evaluateAll(labels =>
+				labels.length === 9 && labels[7].offsetTop === labels[8].offsetTop
+			), 'Mana 7+ stays with the other costs on ' + name);
+		}
 		const first = await page.locator('[data-rows] tr').first().evaluate(row => {
 			const tier = row.cells[0].getBoundingClientRect();
 			const card = row.cells[1].getBoundingClientRect();

@@ -1163,6 +1163,29 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 		flex: 1 1 100%;
 	}
 
+	#hs-card-library .hscl-overview {
+		grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+		gap: 8px;
+		margin-top: 12px;
+	}
+
+	#hs-card-library .hscl-overview a {
+		grid-template-columns: 36px minmax(0, 1fr);
+		column-gap: 6px;
+		padding: 6px;
+	}
+
+	#hs-card-library .hscl-overview img {
+		width: 36px;
+		height: auto;
+	}
+
+	#hs-card-library .hscl-overview__title {
+		font-size: 14px;
+		line-height: 1.25;
+		overflow-wrap: anywhere;
+	}
+
 	#hs-card-library .hscl-detail {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 18px;
