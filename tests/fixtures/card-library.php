@@ -661,7 +661,7 @@ check(null === request('/library/'), 'Disabled library is not claimed');
 check('disabled' === HS_Card_Library_Sync::run()['skipped'] && !isset($scheduled[HS_Card_Library_Sync::HOOK]), 'Disabled import unschedules itself');
 unset($options[HS_Card_Library_Page::DISABLE_OPTION]);
 $tree = require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-site-header/tree.php';
-check(3 === substr_count(json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), '"label":"Библиотека карт"') && in_array(['label' => 'Библиотека карт', 'url' => '/library/'], $tree['secondary'], true), 'Menu links under decks and Battlegrounds, and in the second row of the header');
+check(3 === substr_count(json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), '"label":"Библиотека карт"') && in_array(['label' => 'Библиотека карт', 'url' => '/library/', 'icon' => 'book'], $tree['secondary'], true), 'Menu links under decks and Battlegrounds, and in the second row of the header');
 
 // ---------- Empty snapshot ----------
 $saved = $options;
