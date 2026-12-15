@@ -40,16 +40,17 @@ final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
 	 * @param array<string,string> $filters Active filters.
 	 */
 	private static function controls( string $format, array $filters ): string {
-		$groups = array(
+		$minimums = array( 'auto' => self::pct( HS_Meta_Data::MIN_SHARE ) ) + array_combine( HS_Meta_Data::MINIMUMS, array_map( array( self::class, 'number' ), HS_Meta_Data::MINIMUMS ) );
+		$groups   = array(
 			'format' => array( 'Формат', array_column( HS_Archetypes_Data::FORMATS, 1, 0 ) ),
 			'rank'   => array( 'Ранг', array_map( static fn( array $rank ): string => $rank[1], HS_Archetypes_Data::RANKS ) ),
 			'period' => array( 'Период', array_map( static fn( array $period ): string => $period[1], HS_Archetypes_Data::PERIODS ) ),
-			'min'    => array( 'Минимум игр', array_combine( HS_Meta_Data::MINIMUMS, array_map( array( self::class, 'number' ), HS_Meta_Data::MINIMUMS ) ) ),
+			'min'    => array( 'Порог отбора', $minimums ),
 			'class'  => array( 'Класс', array( '' => 'Все' ) + HS_Archetypes_Data::CLASSES ),
 		);
-		$html   = '<div class="hm-controls">';
+		$nav      = array_fill_keys( array_keys( $groups ), '' );
 		foreach ( $groups as $key => list( $label, $options ) ) {
-			$html .= '<nav data-hs-swap-nav="' . esc_attr( $key ) . '" aria-label="' . esc_attr( $label ) . '"><strong>' . esc_html( $label ) . '</strong><ul>';
+			$html = '<nav data-hs-swap-nav="' . esc_attr( $key ) . '" aria-label="' . esc_attr( $label ) . '"><strong>' . esc_html( $label ) . '</strong><ul>';
 			foreach ( $options as $value => $name ) {
 				$value  = (string) $value;
 				$active = ( $filters[ $key ] ?? $format ) === $value;
@@ -59,9 +60,14 @@ final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
 					. ( $crest ? ' aria-label="' . esc_attr( $name ) . '" title="' . esc_attr( $name ) . '"' : '' ) . '>'
 					. ( $crest ? self::crest( $value, 32 ) : esc_html( $name ) ) . '</a></li>';
 			}
-			$html .= '</ul></nav>';
+			$nav[ $key ] = $html . '</ul></nav>';
 		}
-		return $html . '</div>';
+		$sample = $minimums[ $filters['min'] ] . ( 'auto' === $filters['min'] ? '' : ' игр' );
+		$detail = HS_Archetypes_Data::PERIODS[ $filters['period'] ][1] . ' · ≥ ' . $sample;
+		return '<div class="hm-controls">' . $nav['format'] . $nav['rank']
+			. '<details><summary>Фильтры <span>' . esc_html( $detail ) . '</span></summary>'
+			. $nav['period'] . $nav['min'] . '</details>'
+			. $nav['class'] . '</div>';
 	}
 
 	/**
@@ -97,7 +103,7 @@ final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
 	}
 
 	/**
-	 * Link class artwork and name to the local detail page.
+	 * Link archetype artwork and name to the local detail page.
 	 *
 	 * @param string              $format Format.
 	 * @param array<string,mixed> $row    Archetype and rank metrics.
@@ -105,13 +111,8 @@ final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
 	 */
 	private static function row( string $format, array $row, int $number ): string {
 		$class = (string) $row['class'];
-		$art   = '';
-		if ( isset( HS_Archetypes_Data::CLASSES[ $class ] ) ) {
-			$art = '<span class="hm-art"><img src="' . esc_url( self::category_base() . 'art/card-' . $class . '.webp' )
-				. '" width="96" height="48" alt="" decoding="async"' . ( $number > 6 ? ' loading="lazy"' : '' ) . '>'
-				. self::crest( $class, 32 ) . '</span>';
-		}
-		$url = HS_Archetypes_Page::detail_path( $format, (string) $row['slug'] );
+		$art   = self::thumb( $format, (string) $row['slug'], $class, $number <= 6 );
+		$url   = HS_Archetypes_Page::detail_path( $format, (string) $row['slug'] );
 		return '<tr><th scope="row"><a href="' . esc_url( $url ) . '"><span class="hm-place">' . $number . '</span>' . $art
 			. '<span>' . esc_html( $row['name'] ) . '<small>' . esc_html( HS_Archetypes_Data::CLASSES[ $class ] ?? '' ) . '</small></span></a></th>'
 			. self::metric( 'winrate', $row['wr'] ) . self::metric( 'popularity', $row['pop'] )

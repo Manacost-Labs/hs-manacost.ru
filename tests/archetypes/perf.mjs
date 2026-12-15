@@ -10,7 +10,7 @@
 // when archetypes.js or the site lightbox ran in it, a job mark of archetypes.js (the switch marks every step)
 // or of this test (the lightbox open) falls inside it, or it starts within 50 ms after such a mark. No frame of
 // an action may block for more than 10 ms beyond the 50 ms a long animation frame already discounts.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -23,7 +23,7 @@ const RATE = Number(process.env.HS_PERF_CPU || 4);
 const report = { rate: RATE, errors: [], checks: [] };
 const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await context.addInitScript(() => {
 	try {

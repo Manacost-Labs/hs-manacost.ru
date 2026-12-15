@@ -172,3 +172,16 @@ runs are independent. Before allowing overlap, fence measurement startup and
 deployment with the same staging lock and check the measured revision inside
 the lock. A late queued run must skip a superseded revision. Preserve manual
 runs and test simultaneous starts and cancellation before changing that policy.
+
+## Сеть браузерных фикстур
+
+Запускайте локальные сценарии через `launchFixtureBrowser` из
+`tests/support/fixture-browser.cjs`. Визуальные тесты получают тот же прокси
+из `playwright.config.ts`. По умолчанию доступен только loopback. Для проверки
+размеров карт в «Полях сражений» разрешён только `art.hearthstonejson.com`
+через `cardArt: true`. Подменяйте остальные внешние ресурсы
+через `route.fulfill()` или отдавайте их с локального сервера.
+Не открывайте HTML с адресами production, зеркала или staging в обычном браузере.
+Хеш в `?ver=` может принадлежать ещё не выпущенному файлу, и прокси закэширует
+под ним старую версию. Для экспортируемого HTML используйте `fixture.invalid`,
+а подмену домена для SEO-проверок передавайте анализатору через stdin.

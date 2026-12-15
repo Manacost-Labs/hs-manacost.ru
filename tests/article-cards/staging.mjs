@@ -2,7 +2,7 @@ import { insertComponents, verifyComponents } from './components.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { chromium } from '@playwright/test';
+import { launchStagingBrowser } from '../support/fixture-browser.cjs';
 import { finishAdminLogin } from '../../ops/performance/browser-admin-login.mjs';
 import { fixtureRequest, navigateWithNetworkRecovery } from '../../ops/performance/browser-fixture-request.mjs';
 import { revealEditorButton } from '../support/editor-menus.mjs';
@@ -14,7 +14,7 @@ for (const key of ['WP_TEST_ADMIN_USER', 'WP_TEST_ADMIN_PASSWORD', 'STAGING_HTTP
 }
 const marker = `Article cards staging probe ${randomUUID()}`;
 const report = { ok: false, sources: [], saved: false, preview: false, cleaned: false, stage: 'login', navigation_retries: 0 };
-const browser = await chromium.launch({
+const browser = await launchStagingBrowser({
   headless: true,
   executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined,
   args: process.env.PLAYWRIGHT_HOST_RESOLVER_RULES ? [`--host-resolver-rules=${process.env.PLAYWRIGHT_HOST_RESOLVER_RULES}`] : [],

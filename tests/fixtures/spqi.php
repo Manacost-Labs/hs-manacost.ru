@@ -261,7 +261,7 @@ function check( $ok, $message ) {
 	}
 }
 
-define( 'SPQI_URL', 'https://hs-manacost.ru/wp-content/plugins/separator-placeholder-quick-insert/' );
+define( 'SPQI_URL', 'https://fixture.invalid/wp-content/plugins/separator-placeholder-quick-insert/' );
 define( 'SPQI_VERSION', 'test' );
 $spqi_dir = dirname( __DIR__, 2 ) . '/wordpress/plugins/separator-placeholder-quick-insert/includes/';
 require $spqi_dir . 'class-spqi-store.php';

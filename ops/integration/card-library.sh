@@ -33,6 +33,8 @@ cp wordpress/mu-plugins/hs-card-tile.php "$mu/"
 rm -rf "$mu/hs-card-tile"
 cp -a wordpress/mu-plugins/hs-card-tile "$mu/"
 cp wordpress/mu-plugins/hs-manacost-site-header/tree.php "$mu/hs-manacost-site-header/tree.php"
+cp wordpress/mu-plugins/hs-soft-nav/soft-nav.js "$mu/hs-soft-nav/"
+cp -a wordpress/plugins/hs-tooltip "$site/wp-content/plugins/"
 cp tests/card-library/provider.php "$mu/zz-card-library-provider.php"
 # IndexPilot's schema graph: the library extends it through indexpilot_schema_graph.
 cp tests/card-library/schema-plugin.php "$mu/zz-card-library-schema-fixture.php"
@@ -46,7 +48,7 @@ compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-fil
 "${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
     -v "$ROOT_DIR:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
-    node tests/card-library/browser.mjs
+    sh -ec 'node tests/card-library/browser.mjs && node tests/card-library/controls.mjs'
 # The frame budget of a swap runs in a container of its own with two CPUs: under a one-CPU quota the browser's own
 # threads stall the page's main thread at random (tests/card-library/perf.mjs); CPU throttling models the slow phone.
 "${docker_command[@]}" run --rm --network host --ipc=host "$(integration_perf_cpus 2)" --memory=1g --pids-limit=256 \
@@ -57,11 +59,10 @@ compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-fil
 # Clean-port and SEO gate on the saved pages. The test origin stands in for https://hs-manacost.ru, which is what
 # home_url() returns in production; the audit then checks canonical, robots, schema and source traces as on .ru.
 port=$(sed -n 's/^WP_TEST_PORT=//p' .artifacts/integration/runtime.env)
-mkdir -p .artifacts/card-library/audit
 for name in library library-wild card battlegrounds battlegrounds-minions battlegrounds-card; do
     url=$(python3 -c 'import json, sys; print(json.load(open(".artifacts/card-library/report.json"))["html"][sys.argv[1]]["url"])' "$name")
-    sed "s#http://127.0.0.1:$port#https://hs-manacost.ru#g" ".artifacts/card-library/html/$name.html" > ".artifacts/card-library/audit/$name.html"
     echo "audit $name"
-    python3 .agents/skills/hearthpulse-page-port/scripts/audit_port_page.py --file ".artifacts/card-library/audit/$name.html" \
+    sed "s#http://127.0.0.1:$port#https://hs-manacost.ru#g" ".artifacts/card-library/html/$name.html" \
+        | python3 .agents/skills/hearthpulse-page-port/scripts/audit_port_page.py --file /dev/stdin \
         --host primary --expect-canonical "${url/http:\/\/127.0.0.1:$port/https://hs-manacost.ru}"
 done

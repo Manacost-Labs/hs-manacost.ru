@@ -1,5 +1,5 @@
 // Shared media favourites in a real browser: star on tiles, «Избранное» tab, keyboard, second account, phone.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -9,7 +9,7 @@ const base = `http://127.0.0.1:${env.WP_TEST_PORT}`;
 const shots = '.artifacts/media-favorites/screenshots';
 mkdirSync(shots, { recursive: true });
 const report = { checks: [], errors: [] };
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 
 async function session(user, password, options = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', ...options });

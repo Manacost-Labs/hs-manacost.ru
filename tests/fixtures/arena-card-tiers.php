@@ -68,7 +68,7 @@ function wp_strip_all_tags($text) { return trim(strip_tags((string) $text)); }
 function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
 function wp_get_environment_type() { return $GLOBALS['environment'] ?? 'production'; }
 function home_url($path = '') { return 'https://' . ($GLOBALS['home_host'] ?? 'hs-manacost.ru') . $path; }
-function plugin_dir_url($file) { return str_replace(dirname(__DIR__, 2) . '/wordpress/mu-plugins', 'https://hs-manacost.ru/wp-content/mu-plugins', dirname($file)) . '/'; }
+function plugin_dir_url($file) { return str_replace(dirname(__DIR__, 2) . '/wordpress/mu-plugins', 'https://fixture.invalid/wp-content/mu-plugins', dirname($file)) . '/'; }
 class WP_Term { public function __construct(public string $name, public string $slug) {} }
 function get_category_by_slug($slug) { return $GLOBALS['categories'][$slug] ?? false; }
 function get_category_link($term) { return 'https://hs-manacost.ru/category/gajdy-hearthstone/' . $term->slug . '/'; }
@@ -289,7 +289,7 @@ preg_match('#<tr [^>]*>(?:(?!</tr>).)*?/END_022\.png"(?:(?!</tr>).)*</tr>#s', $p
 check(isset($dual[0]) && str_contains($dual[0], 'data-k="c"') && substr_count($dual[0], 'class="hs-ctl-crest"') === 2 && str_contains($dual[0], ', Маг и Воин'), 'Dual-class row: class card with both crests and both class names');
 check(!str_contains(HS_Arena_Card_Tiers_Render::page('neutral', $stored, HS_Arena_Card_Tiers_Render::state([], 'neutral')), '/END_022.png'), 'Dual-class card not on the neutral page');
 // Local pictures carry a content version: the edge proxies keep a bare static address for hours.
-preg_match_all('#src="(https://hs-manacost\.ru/wp-content/mu-plugins/[^"]+)"#', $plain . HS_Arena_Card_Tiers_Render::page('all', $stored, HS_Arena_Card_Tiers_Render::state([], 'all')), $local);
+preg_match_all('#src="(https://fixture\.invalid/wp-content/mu-plugins/[^"]+)"#', $plain . HS_Arena_Card_Tiers_Render::page('all', $stored, HS_Arena_Card_Tiers_Render::state([], 'all')), $local);
 $neutral_crest = HS_Arena_Card_Tiers_Render::crest('neutral', 20, false);
 $class_crest   = HS_Arena_Card_Tiers_Render::crest('mage', 20, false);
 check(count($local[1]) > 0 && array_reduce($local[1], static fn($ok, $url) => $ok && 1 === preg_match('/\?ver=[0-9a-f]{8}$/', $url), true), 'Every local picture of the page carries a version: ' . implode(' ', array_unique($local[1])));
@@ -355,7 +355,8 @@ check(str_contains(HS_Arena_Card_Tiers_Sitemap::robots_txt("User-agent: *\n", tr
 if (getenv('HS_CTL_DUMP')) {
     foreach (['all', 'mage'] as $key) {
         visit($key);
-        file_put_contents(getenv('HS_CTL_DUMP') . '/' . $key . '.html', HS_Arena_Card_Tiers_Render::page($key, $stored, HS_Arena_Card_Tiers_Render::state([], $key)));
+        $preview = HS_Arena_Card_Tiers_Render::page($key, $stored, HS_Arena_Card_Tiers_Render::state([], $key));
+        file_put_contents(getenv('HS_CTL_DUMP') . '/' . $key . '.html', str_replace('https://hs-manacost.ru/', 'https://fixture.invalid/', $preview));
     }
 }
 echo "PASS\n";

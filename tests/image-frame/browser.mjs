@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const plugin = `${root}wordpress/mu-plugins/hs-article-image-frame/`;
@@ -155,7 +155,7 @@ const server = await serve((request, response) => {
 });
 const origin = `http://127.0.0.1:${server.address().port}`;
 
-const browser = await chromium.launch();
+const browser = await launchFixtureBrowser();
 const failures = [];
 try {
   for (const [label, viewport, theme] of [

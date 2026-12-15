@@ -1,7 +1,7 @@
 // «Картинка в тексте» in a real browser: an author places pictures with the image panel (mouse, keyboard,
 // phone-width admin), saves and publishes; the published layouts are measured at 320–1440 px; «Итог»
 // shows the article at phone width.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -30,7 +30,7 @@ const LABEL = {
 const ALT = 'Alt — описание картинки для поиска и незрячих читателей';
 const ALT_MISSING = 'Alt — описания нет: добавьте, что на картинке';
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 
 async function openEditor(width, post = fixture.draft) {
 	const context = await browser.newContext({ viewport: { width, height: 1000 }, locale: 'ru-RU', reducedMotion: 'reduce' });

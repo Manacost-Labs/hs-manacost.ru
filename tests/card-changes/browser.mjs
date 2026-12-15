@@ -1,5 +1,5 @@
 import { loginToAdmin } from '../support/integration-login.mjs';
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -9,7 +9,7 @@ const base = `http://127.0.0.1:${env.WP_TEST_PORT}`;
 const shots = '.artifacts/card-changes/screenshots';
 const images = process.env.CARD_CHANGES_IMAGES || '';
 const PATCH = '2026-11-03T15:55';
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 const report = { errors: [], checks: [] };
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 report.console = [];

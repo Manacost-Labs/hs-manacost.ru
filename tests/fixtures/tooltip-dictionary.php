@@ -33,7 +33,7 @@ function wp_json_encode($v, $flags = 0) { return json_encode($v, $flags); }
 function wp_parse_url($url) { return parse_url($url); }
 function wp_strip_all_tags($text) { return strip_tags($text); }
 function plugin_dir_path($file) { return dirname($file) . '/'; }
-function plugin_dir_url($file) { return 'https://test.hs-manacost.ru/plugin/'; }
+function plugin_dir_url($file) { return 'https://fixture.invalid/plugin/'; }
 function add_query_arg($query, $url) { return $url . '?' . http_build_query($query); }
 function wp_remote_retrieve_body($r) { return $r['body']; }
 function wp_remote_retrieve_response_code($r) { return $r['response']['code']; }
@@ -41,7 +41,7 @@ function wp_remote_retrieve_header($r, $name) { return $r['headers'][$name] ?? '
 function esc_url($v) { return htmlspecialchars($v, ENT_QUOTES); }
 function esc_attr($v) { return htmlspecialchars($v, ENT_QUOTES); }
 function esc_html($v) { return htmlspecialchars($v, ENT_QUOTES); }
-function home_url($path) { return (getenv('HS_TOOLTIP_TEST_HOME') ?: 'https://test.hs-manacost.ru') . $path; }
+function home_url($path) { return (getenv('HS_TOOLTIP_TEST_HOME') ?: 'https://fixture.invalid') . $path; }
 function wp_unslash($v) { return $v; }
 function status_header($code) { $GLOBALS['status'] = $code; }
 function wp_kses($v, $tags) { return strip_tags($v, '<b><strong>'); }

@@ -4,7 +4,7 @@
 // per-frame budget there measures the quota, not the page. The slow phone is modelled by CPU throttling (4×;
 // HS_PERF_CPU sets another rate, e.g. 6 for headroom on a fast machine).
 import { frameBudget } from '../support/frame-budget.mjs';
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { stubArt } from './support.mjs';
@@ -18,7 +18,7 @@ await frameBudget(async index => {
 	const report = { rate: RATE, errors: [], checks: [] };
 	const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
 
-	const browser = await chromium.launch({ headless: true });
+	const browser = await launchFixtureBrowser({ headless: true });
 	const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 	await stubArt(context, base);
 	const page = await context.newPage();
@@ -52,7 +52,7 @@ await frameBudget(async index => {
 					blocking: Math.round(entry.blockingDuration),
 					render: Math.round(entry.duration - (entry.renderStart ? entry.renderStart - entry.startTime : entry.duration)),
 					scripts: entry.scripts.map(script => ({
-						ours: (script.sourceURL || '').includes('/hs-card-library/library.js'),
+						ours: ['/hs-card-library/library.js', '/hs-soft-nav/soft-nav.js'].some(path => (script.sourceURL || '').includes(path)),
 						duration: Math.round(script.duration),
 						forced: Math.round(script.forcedStyleAndLayoutDuration),
 						invoker: script.invoker,
@@ -88,6 +88,76 @@ await frameBudget(async index => {
 	report.frames = { raw: timing.long, swaps: timing.swaps, script: perSwap.map(swap => swap.script), forced: perSwap.map(swap => swap.forced), blocking: perSwap.map(swap => swap.blocking), ours: perSwap.map(swap => swap.frames.flatMap(frame => frame.scripts.filter(script => script.ours).map(script => [frame.start, script.invoker, script.duration, script.forced, script.at]))), worstFrame: worst };
 	console.log('card-library swaps at ' + RATE + '×: script ' + JSON.stringify(report.frames.script) + ' ms, forced ' + JSON.stringify(report.frames.forced) + ' ms, blocking ' + JSON.stringify(report.frames.blocking) + ' ms, raw long tasks ' + JSON.stringify(timing.long) + ', worst frame ' + JSON.stringify(worst));
 	check(timing.swaps.length === 3, 'Every swap was timed: ' + timing.swaps.length);
+	// Test real transitions and column changes in the same document, including the frame that handles the click.
+	await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
+	await page.evaluate(() => {
+		window.hsclAnimations = [];
+		document.addEventListener('transitionrun', event => {
+			if (event.target.matches('.hscl-tabbar, .hscl-results, .hscl-overview, .hscl-section')) {
+				window.hsclAnimations.push(event.propertyName);
+			}
+		});
+	});
+	report.tabs = [];
+	const tabWorst = { script: 0, forced: 0, blocking: 0 };
+	for (const [selector, path] of [
+		['.hscl-modes', '/library/battlegrounds/'],
+		['.hscl-overview', '/library/battlegrounds/minions/'],
+		['.hscl-kinds', '/library/battlegrounds/spells/'],
+		['.hscl-modes', '/library/wild/'],
+	]) {
+		const link = page.locator(selector + ' a[href="' + base + path + '"]');
+		await link.hover();
+		await page.waitForTimeout(200);
+		await link.evaluate(a => {
+			window.hsclClick = performance.now();
+			window.hsclFrames = [];
+			window.hsclAnimations = [];
+			a.click();
+		});
+		await page.waitForURL(base + path);
+		await settled();
+		await page.waitForTimeout(300);
+		const { frames, transitions } = await page.evaluate(() => ({ frames: window.hsclFrames.filter(frame => frame.start >= Math.floor(window.hsclClick)), transitions: window.hsclAnimations }));
+		report.tabs.push({ path, frames, transitions });
+		if (selector !== '.hscl-overview') {
+			check(transitions.includes('transform') && transitions.includes('opacity'), 'Underline and content transition on ' + path);
+		}
+		for (const frame of frames) {
+			const ours = frame.scripts.filter(script => script.ours);
+			// Tab frames join this sequence's maxima; the median across sequences is gated below.
+			tabWorst.script = Math.max(tabWorst.script, ours.reduce((sum, item) => sum + item.duration, 0));
+			tabWorst.forced = Math.max(tabWorst.forced, ours.reduce((sum, item) => sum + item.forced, 0));
+			tabWorst.blocking = Math.max(tabWorst.blocking, frame.blocking);
+		}
+	}
+	const density = page.getByRole('slider', { name: 'Карт в ряду' });
+	await density.hover();
+	await page.waitForTimeout(250);
+	const counts = await density.evaluate(async input => {
+		const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+		const grid = document.querySelector('.hscl-grid');
+		const actual = [];
+		await frame();
+		window.hsclStart = performance.now();
+		window.hsclFrames = [];
+		await frame();
+		for (const count of [3, 4, 5, 6]) {
+			input.value = count;
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			await frame();
+			await frame();
+			actual.push(getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+		}
+		window.hsclEnd = performance.now();
+		return actual;
+	});
+	await page.waitForTimeout(150);
+	report.slider = await page.evaluate(() => window.hsclFrames.filter(frame => frame.start >= Math.floor(window.hsclStart) && frame.start < window.hsclEnd));
+	check(counts.join() === '3,4,5,6', 'All four column settings change the visible grid');
+	check(!report.slider.length, 'Changing columns must not cause a long frame: ' + JSON.stringify(report.slider));
+	console.log('card-library tab frames: ' + report.tabs.map(tab => tab.frames.length).join(', ') + ', slider frames over 50 ms: ' + report.slider.length);
+
 	// Control: at a twenty times slower processor a swap does make long frames, and they are attributed to the
 	// library's script, so the gate above cannot pass for want of data.
 	await page.evaluate(() => { window.hsclFrames = []; });
@@ -101,8 +171,9 @@ await frameBudget(async index => {
 
 
 	check(report.errors.length === 0, 'No script errors: ' + JSON.stringify(report.errors));
+	report.tabWorst = tabWorst;
 	writeFileSync(`${out}/perf${index === 1 ? '' : '-' + index}.json`, JSON.stringify(report, null, 2));
 	await browser.close();
 	console.log(`card-library perf: ${report.checks.length} checks passed`);
-	return { script: Math.max(...report.frames.script), forced: Math.max(...report.frames.forced), blocking: Math.max(...report.frames.blocking) };
+	return { script: Math.max(tabWorst.script, ...report.frames.script), forced: Math.max(tabWorst.forced, ...report.frames.forced), blocking: Math.max(tabWorst.blocking, ...report.frames.blocking) };
 }, { script: 50, forced: 15, blocking: 10 });

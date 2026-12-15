@@ -4,7 +4,7 @@
 // random, inside whatever task runs then; a per-frame budget there measures the quota, not the page. The slow phone is
 // modelled by CPU throttling (4×, HS_PERF_CPU for another rate).
 import { frameBudget } from '../support/frame-budget.mjs';
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -29,7 +29,7 @@ await frameBudget(async index => {
 	};
 
 
-	const browser = await chromium.launch({ headless: true });
+	const browser = await launchFixtureBrowser({ headless: true });
 	const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 	await stubArt(context);
 	await context.addInitScript(() => {

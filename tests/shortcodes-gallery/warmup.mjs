@@ -2,13 +2,13 @@
 // rules, theme settings, cron events. They run here, before the «before» database snapshot, with
 // every preview request aborted, so the comparison afterwards sees only what the gallery and
 // its previews write.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync } from 'node:fs';
 
 const env = Object.fromEntries(readFileSync('.artifacts/integration/runtime.env', 'utf8').split('\n').filter(line => line.includes('=')).map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
 const base = `http://127.0.0.1:${env.WP_TEST_PORT}`;
 const gallery = `${base}/wp-admin/admin.php?page=shortcodes-ultimate`;
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ locale: 'ru-RU' });
 context.setDefaultTimeout(90000);
 await context.route(url => url.searchParams.has('mcs_sc_preview'), route => route.abort());

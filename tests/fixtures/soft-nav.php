@@ -6,7 +6,7 @@ function add_action( $hook, $callback, $priority = 10, $args = 1 ) { $GLOBALS['h
 function add_filter( $hook, $callback, $priority = 10, $args = 1 ) { return add_action( $hook, $callback, $priority, $args ); }
 function esc_attr( $v ) { return htmlspecialchars( (string) $v, ENT_QUOTES ); }
 function sanitize_key( $v ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $v ) ); }
-function plugin_dir_url( $file ) { return 'https://hs-manacost.ru/wp-content/mu-plugins/'; }
+function plugin_dir_url( $file ) { return 'https://fixture.invalid/wp-content/mu-plugins/'; }
 function wp_script_is( $handle, $status ) { return 'registered' === $status && isset( $GLOBALS['scripts'][ $handle ] ); }
 function wp_register_script( $handle, $src, $deps, $ver, $args ) { $GLOBALS['scripts'][ $handle ] = compact( 'src', 'deps', 'ver', 'args' ); return true; }
 function check( $ok, $message ) { if ( ! $ok ) { throw new RuntimeException( $message ); } }
@@ -20,7 +20,7 @@ foreach ( array( 'rocket_delay_js_exclusions', 'perfmatters_delay_js_exclusions'
 check( array() === HS_Soft_Nav::dependency(), 'No dependency while the script is not registered (WordPress would drop the page script)' );
 HS_Soft_Nav::register_script();
 $script = $GLOBALS['scripts']['hs-soft-nav'];
-check( 'https://hs-manacost.ru/wp-content/mu-plugins/hs-soft-nav/soft-nav.js' === $script['src'] && array() === $script['deps'], 'Script address, no dependencies' );
+check( 'https://fixture.invalid/wp-content/mu-plugins/hs-soft-nav/soft-nav.js' === $script['src'] && array() === $script['deps'], 'Script address, no dependencies' );
 check( array( 'in_footer' => true, 'strategy' => 'defer' ) === $script['args'], 'Deferred in the footer' );
 check( 1 === preg_match( '/^1\.0\.0\.\d+$/', $script['ver'] ), 'Version follows the file' );
 check( array( 'hs-soft-nav' ) === HS_Soft_Nav::dependency(), 'Pages depend on the registered script' );

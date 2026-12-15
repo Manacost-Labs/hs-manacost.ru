@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { chromium, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 
 assert.equal(process.env.HS_EDITOR_AI_TEST_DISPOSABLE, '1');
 const port = process.env.WP_TEST_PORT ?? '8888';
@@ -9,7 +10,7 @@ const post = Number(process.env.HS_DRAFT_PREVIEW_TEST_POST);
 const foreign = Number(process.env.HS_EDITOR_AI_TEST_POST);
 assert.ok(post > 0 && foreign > 0 && post !== foreign);
 
-const browser = await chromium.launch();
+const browser = await launchFixtureBrowser();
 try {
 	const author = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 	const guest = await browser.newContext();

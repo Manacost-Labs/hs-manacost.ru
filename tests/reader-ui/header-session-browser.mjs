@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 
 // Self-contained fixture: a cached public page whose header shows the signed-in reader.
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -37,7 +37,7 @@ const server = createServer((request, response) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 // localhost is a secure context, so the hint's Secure attribute is honoured over plain HTTP.
 const origin = `http://localhost:${server.address().port}`;
-const browser = await chromium.launch({ headless: true,
+const browser = await launchFixtureBrowser({ headless: true,
   ...(process.env.READER_TEST_CHROMIUM ? { executablePath: process.env.READER_TEST_CHROMIUM } : {}) });
 try {
   const context = await browser.newContext();

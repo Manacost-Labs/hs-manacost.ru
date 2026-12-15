@@ -2,7 +2,7 @@
 // upload classification, rendered classes, the WP-CLI backfill and the published page.
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 
 const read = file => readFileSync(`.artifacts/image-frame/${file}`, 'utf8');
 const env = Object.fromEntries(readFileSync('.artifacts/integration/runtime.env', 'utf8').split('\n').filter(line => line.includes('=')).map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
@@ -55,7 +55,7 @@ check(/"pending":0\b/.test(read('backfill-again.txt')), 'a second backfill run h
 check(after.stored.legacy === 'opaque' && after.stored.plain === '', `after: stored ${JSON.stringify(after.stored)}`);
 check(has(after, 'images', 'legacy', 'hs-img-full') && has(after, 'figures', 'legacy', 'hs-caption-over'), `after: the backfilled picture gets the caption over it (${after.figures.legacy})`);
 
-const browser = await chromium.launch();
+const browser = await launchFixtureBrowser();
 try {
   for (const width of [320, 390, 768, 1024, 1440]) {
     const context = await browser.newContext({ viewport: { width, height: 900 } });

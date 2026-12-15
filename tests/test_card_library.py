@@ -40,7 +40,7 @@ class CardLibraryTest(unittest.TestCase):
                 part = part.strip()
                 self.assertTrue(
                     part.startswith(("#hs-card-library", 'html[data-hs-theme="dark"] #hs-card-library', ".hscl-js #hs-card-library"))
-                    or part in (".hscl-root", ".hscl-sr"),
+                    or part in (".hscl-root", ".hscl-sr", ".hs-card-library-page #td-outer-wrap"),
                     f"Unscoped rule: {part[:80]}",
                 )
 
@@ -49,13 +49,16 @@ class CardLibraryTest(unittest.TestCase):
         result = subprocess.run(["node", "--check", str(script)], capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
         source = script.read_text(encoding="utf-8")
-        for forbidden in ("innerHTML", "insertAdjacentHTML", "eval(", "XMLHttpRequest", "localStorage", "scrollRestoration"):
+        for forbidden in ("innerHTML", "insertAdjacentHTML", "eval(", "XMLHttpRequest", "scrollRestoration"):
             self.assertNotIn(forbidden, source)
         self.assertIn("data-default", source)
         # Filters swap the list without a reload: only same-origin library pages are fetched, parsed inertly.
-        self.assertEqual(len(re.findall(r"(?<![\w.])fetch\(", source)), 1)
+        self.assertEqual(source.count('localStorage'), 1)
+        self.assertIn("localStorage.setItem('hscl-columns', columns)", source)
+        self.assertIn("window.hsSoftNav.get(key, 'library', controller.signal, extract)", source)
+        self.assertNotRegex(source, r"\bfetch\(")
         self.assertIn("url.origin === location.origin && /^\\/library\\//.test(url.pathname)", source)
-        self.assertIn("credentials: 'same-origin'", source)
+        self.assertIn("credentials: 'same-origin'", (PLUGIN.parent / 'hs-soft-nav/soft-nav.js').read_text())
         self.assertIn("new DOMParser()", source)
         self.assertIn("prefers-reduced-motion", source)
 

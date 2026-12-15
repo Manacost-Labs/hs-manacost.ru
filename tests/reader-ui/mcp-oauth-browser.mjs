@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes, generateKeyPairSync, createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { ReaderStore } from '../../services/reader/core.js';
 import { createReaderHandler } from '../../services/reader/http.js';
 import { createMcpOAuthRoutes } from '../../services/reader/mcp-oauth.js';
@@ -41,7 +41,7 @@ async function consentUrl() {
 }
 let browser;
 try {
-  browser = await chromium.launch({ headless: true, ...(process.env.READER_TEST_CHROMIUM ? { executablePath: process.env.READER_TEST_CHROMIUM } : {}) });
+  browser = await launchFixtureBrowser({ headless: true, ...(process.env.READER_TEST_CHROMIUM ? { executablePath: process.env.READER_TEST_CHROMIUM } : {}) });
   const context = await browser.newContext({ extraHTTPHeaders: { cookie } });
   const page = await context.newPage();
   for (const width of [320, 390, 768, 1024, 1440]) {
