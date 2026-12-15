@@ -104,7 +104,7 @@ await desktop.waitForTimeout(150);
 assert.ok(Math.abs((await desktop.locator('.hscl-filters').boundingBox()).y) <= 1, 'Search remains visible above the table');
 await desktop.goto(base + '/library/battlegrounds/minions/');
 await desktop.locator('.hscl-kinds a').first().press('ArrowRight');
-assert.equal(await desktop.locator('.hscl-kinds a:focus').textContent(), 'Заклинания таверны');
+assert.equal(await desktop.locator('.hscl-kinds a:focus').textContent(), 'Хрономальные существа');
 assert.ok(await desktop.locator('.hscl-icons img').evaluateAll(imgs => imgs.length > 10 && imgs.every(img => img.naturalWidth && new URL(img.src).origin === location.origin)));
 await desktop.locator('.hscl-icons--tribe a[title="Звери"]').click();
 await settled(desktop);
