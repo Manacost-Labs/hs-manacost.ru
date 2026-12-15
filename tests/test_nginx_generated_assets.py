@@ -81,7 +81,11 @@ class GeneratedAssetTest(unittest.TestCase):
                         add_header Cache-Control "public, max-age=31536000, immutable" always;
                         add_header X-Accel-Expires 60 always;
                         add_header Expires "Thu, 31 Dec 2037 23:55:55 GMT" always;
-                        try_files $uri =404;
+                        open_file_cache max=20000 inactive=60s;
+                        open_file_cache_valid 120s;
+                        open_file_cache_min_uses 2;
+                        open_file_cache_errors on;
+                        include "{POLICY.parent}/resources/static-cache.conf";
                     }}
                     server {{
                         listen 127.0.0.1:{port};
