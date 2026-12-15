@@ -122,7 +122,7 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 			if ( is_array( $stored ) ) {
 				self::put( $name, $stored );
 				// Keep the stored slice for the importer, but do not offer a previous patch in the filters.
-				if ( self::DEFAULT_PERIOD === $slice['period'] && ( $stored['period'] ?? '' ) !== ( $index['formats'][ $slice['format'] ]['patch'] ?? '' ) ) {
+				if ( self::previous_patch( $slice['period'], $stored, $index['formats'], $slice['format'] ) ) {
 					continue;
 				}
 				// Rows with a page, so the list switches skip empty slices without reading them.
@@ -224,6 +224,18 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	}
 
 	/**
+	 * A failed patch refresh can leave the slice behind the catalogue.
+	 *
+	 * @param string       $period  Selected period.
+	 * @param array<mixed> $stored  Stored statistics.
+	 * @param array<mixed> $formats Catalogue by format.
+	 * @param string       $format Selected format.
+	 */
+	private static function previous_patch( string $period, array $stored, array $formats, string $format ): bool {
+		return self::DEFAULT_PERIOD === $period && ( $stored['period'] ?? '' ) !== ( $formats[ $format ]['patch'] ?? '' );
+	}
+
+	/**
 	 * One stored slice.
 	 *
 	 * @param string $format Public format value.
@@ -239,7 +251,7 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 		}
 		// If the catalogue advanced before the patch statistics, use its default numbers.
 		$stored = self::$slices[ $key ];
-		if ( null !== $stored && self::DEFAULT_PERIOD === $period && ( $stored['period'] ?? '' ) !== self::format_meta( $format )['patch'] ) {
+		if ( null !== $stored && self::previous_patch( $period, $stored, self::index()['formats'], $format ) ) {
 			return null;
 		}
 		return $stored;
