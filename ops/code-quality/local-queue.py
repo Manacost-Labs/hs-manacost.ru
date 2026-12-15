@@ -1,0 +1,68 @@
+"""Serialize heavy local make invocations in the shared Git directory."""
+import calendar
+import fcntl
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+HEALTH = Path("/var/log/hs-manacost-healthcheck.log")
+
+
+def busy(available_gib, memory_full, io_full, queue, utilization):
+    # One observed PHPStan burst (~9 GiB) plus a production reserve.
+    # PSI thresholds are rounded daily p95s, in percent over 60 seconds.
+    return (available_gib < 16 or memory_full >= 1.5 or io_full >= 19
+            or queue > 0 or utilization >= 75)
+
+
+def psi(resource):
+    for line in Path("/proc/pressure", resource).read_text().splitlines():
+        if line.startswith("full "):
+            return float(dict(item.split("=") for item in line.split()[1:])["avg60"])
+    raise ValueError("missing full PSI")
+
+
+def saturated():
+    with HEALTH.open("rb") as stream:
+        stream.seek(max(0, os.fstat(stream.fileno()).st_size - 32768))
+        lines = stream.read(32768).splitlines()
+    for line in reversed(lines):
+        if b" fpm_status pool=php84 " not in line:
+            continue
+        stamp = time.strptime(line[:20].decode(), "%Y-%m-%dT%H:%M:%SZ")
+        if not 0 <= time.time() - calendar.timegm(stamp) <= 150:
+            break
+        fields = dict(re.findall(rb"(\w+)=(\d+)", line))
+        available = next(int(line.split()[1]) for line in Path("/proc/meminfo").read_text().splitlines()
+                         if line.startswith("MemAvailable:"))
+        return busy(available / 1048576, psi("memory"), psi("io"),
+                    int(fields[b"listen_queue"]), int(fields[b"utilization_pct"]))
+    raise ValueError("missing recent FPM sample")
+
+
+def main(argv):
+    common = subprocess.check_output(["git", "rev-parse", "--git-common-dir"], text=True).strip()
+    lock = os.open(Path(common) / "hs-local-checks.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    print("Waiting for the shared hs-manacost check slot", file=sys.stderr, flush=True)
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    if HEALTH.exists() and Path("/etc/cron.d/hs-manacost-healthcheck").exists():
+        try:
+            while saturated():
+                print("Production under pressure. Deferring this check for 30 s", file=sys.stderr, flush=True)
+                time.sleep(30)
+        except (OSError, KeyError, ValueError, StopIteration):
+            print("Health sample unavailable. Keeping serialized execution", file=sys.stderr)
+    if os.nice(0) < 15:
+        os.nice(15 - os.nice(0))
+    if shutil.which("ionice"):
+        argv = ["ionice", "-c", "3", *argv]
+    os.set_inheritable(lock, True)
+    os.execvp(argv[0], argv)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

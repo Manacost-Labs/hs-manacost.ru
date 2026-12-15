@@ -1,0 +1,52 @@
+"""Small offline jobs only. No production service or Docker required."""
+import fcntl
+import importlib.util
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "ops/code-quality/local-queue.py"
+
+
+class LocalQueueTests(unittest.TestCase):
+    def test_shared_lock_held_for_entire_command_and_released_after_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            lock = root / ".git/hs-local-checks.lock"
+            probe = """import fcntl, sys
+with open(sys.argv[1]) as f:
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit(17)
+"""
+            # Run the real locking path, with no dependency on the host's health.
+            runner = "import runpy,sys; q=runpy.run_path(sys.argv[1]); q['main'].__globals__['HEALTH']=q['Path']('absent'); q['main'](sys.argv[2:])"
+            result = subprocess.run([sys.executable, "-c", runner, SCRIPT, sys.executable, "-c", probe, lock],
+                                    cwd=root, timeout=5)
+            self.assertEqual(result.returncode, 17)
+            with lock.open() as handle:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_queue_is_local_and_leaves_the_test_recipes_intact(self):
+        for ci in ("", "true"):
+            run = subprocess.run(["make", "-n", "visual"], cwd=ROOT, check=True,
+                                 env={"PATH": os.environ["PATH"], "GITHUB_ACTIONS": ci},
+                                 text=True, capture_output=True)
+            if ci:
+                self.assertIn("RUN_VISUAL=1", run.stdout)
+            self.assertEqual("local-queue.py" in run.stdout, not ci)
+
+    def test_pressure_decision_uses_load_instead_of_swap_occupancy(self):
+        spec = importlib.util.spec_from_file_location("local_queue", SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        self.assertFalse(mod.busy(30, 0.1, 10, 0, 6))
+        for sample in [(30, 0, 1, 1, 6), (30, 0, 1, 0, 75), (30, 2, 1, 0, 3),
+                       (30, 0, 20, 0, 3), (12, 0, 1, 0, 3)]:
+            self.assertTrue(mod.busy(*sample))
