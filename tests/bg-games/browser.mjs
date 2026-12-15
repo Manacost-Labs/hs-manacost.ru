@@ -1,4 +1,5 @@
 // Battlegrounds games in a real browser: feed and game page routes, SEO tags, layers, widths, keyboard and pagination.
+import { loginToAdmin } from '../support/integration-login.mjs';
 import { chromium } from 'playwright';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -366,10 +367,7 @@ await page.locator('.hs-bgg-embed').screenshot({ path: `${shots}/embed-1440.png`
 const editor = await browser.newContext({ viewport: { width: 1440, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'] });
 const admin = await editor.newPage();
 admin.on('pageerror', e => report.errors.push(e.message));
-await admin.goto(`${base}/wp-login.php`);
-await admin.locator('#user_login').fill(env.WP_TEST_ADMIN_USER);
-await admin.locator('#user_pass').fill(env.WP_TEST_ADMIN_PASSWORD);
-await Promise.all([admin.waitForURL(/wp-admin/), admin.locator('#wp-submit').click()]);
+await loginToAdmin(admin, base, env.WP_TEST_ADMIN_USER, env.WP_TEST_ADMIN_PASSWORD);
 await admin.goto(`${base}/battleground/games/`);
 await admin.waitForFunction(() => document.querySelectorAll('.hs-bgg-copy:not([hidden])').length === 10);
 check(true, 'Editors see the shortcode buttons');
@@ -381,10 +379,7 @@ await editor.close();
 
 const authorContext = await browser.newContext({ viewport: { width: 390, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
 const author = await authorContext.newPage();
-await author.goto(`${base}/wp-login.php`);
-await author.locator('#user_login').fill('bg-games-author');
-await author.locator('#user_pass').fill(fixture.author_password);
-await Promise.all([author.waitForURL(/wp-admin/), author.locator('#wp-submit').click()]);
+await loginToAdmin(author, base, 'bg-games-author', fixture.author_password);
 const permission = await author.request.post(`${base}/wp-admin/admin-ajax.php`, { form: { action: 'hs_bg_games_editor' } });
 check((await permission.json()).editor === true, 'An author without edit_posts may copy the public game shortcode');
 check((await author.request.get(`${base}/wp-admin/options-general.php`, { maxRedirects: 0 })).status() === 403, 'Copy access leaves management denied');
