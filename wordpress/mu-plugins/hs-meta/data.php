@@ -18,12 +18,13 @@ final class HS_Meta_Data {
 		'rank'   => 'diamond',
 		'period' => 'patch',
 		'class'  => '',
-		'min'    => '100',
+		'min'    => 'auto',
 		'sort'   => 'winrate',
 		'order'  => 'desc',
 	);
 
-	public const MINIMUMS = array( 100, 250, 500, 1000, 2500, 5000 );
+	public const MIN_SHARE = 0.5;
+	public const MINIMUMS  = array( 100, 250, 500, 1000, 2500, 5000 );
 
 	/** Public sort key => snapshot field and column label. */
 	public const COLUMNS = array(
@@ -78,7 +79,9 @@ final class HS_Meta_Data {
 		$rows   = array();
 		if ( null !== $slice && ( 'patch' !== $period || HS_Archetypes_Data::format_meta( $format )['patch'] === $slice['period'] ) ) {
 			foreach ( HS_Archetypes_Data::rows( $format, $rank, $period ) as $row ) {
-				if ( $row['games'] >= (int) $filters['min'] && ( '' === $filters['class'] || $row['class'] === $filters['class'] ) ) {
+				// Popularity is the percentage of the entire rank/period slice, before class filtering.
+				$enough = 'auto' === $filters['min'] ? ( $row['pop'] ?? 0 ) >= self::MIN_SHARE : $row['games'] >= (int) $filters['min'];
+				if ( $enough && ( '' === $filters['class'] || $row['class'] === $filters['class'] ) ) {
 					$rows[] = $row;
 				}
 			}

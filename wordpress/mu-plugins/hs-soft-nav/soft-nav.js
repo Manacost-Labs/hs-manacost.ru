@@ -697,6 +697,11 @@
 			return;
 		}
 		const keep = nav ? element.querySelector(`[data-hs-swap-nav="${CSS.escape(nav)}"]`) : null;
+		// The current URL can occur in every filter group. Restore focus in the group that owned it.
+		const focusScope = keep && options.nav.contains(document.activeElement) ? keep : element;
+		if (keep && options.nav.closest('details[open]')) {
+			keep.closest('details')?.setAttribute('open', '');
+		}
 		const parts = dimmed(element, keep);
 		const held = old.style.minHeight;
 		element.style.minHeight = held;
@@ -746,7 +751,7 @@
 				window.scrollTo(window.scrollX, options.scroll);
 			}
 			if (focused) {
-				const again = [...element.querySelectorAll('a[href]')].find((link) => link.getAttribute('href') === focused);
+				const again = [...focusScope.querySelectorAll('a[href]')].find((link) => link.getAttribute('href') === focused);
 				again?.focus({ preventScroll: true });
 			}
 			lift(parts, fade);
