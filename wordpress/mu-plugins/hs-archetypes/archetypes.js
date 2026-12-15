@@ -107,7 +107,7 @@
 	// Keep every filter link in step with a choice made in place (sort or class).
 	// The search goes with every filter and sort link, never with the «show all» reset of an empty search.
 	function retarget(name, value) {
-		var selector = name === 'class' ? '.hs-arch-switch a, [data-hs-arch-sort]' : (name === 'q' ? FILTERS + ', [data-hs-arch-sort]' : FILTERS);
+		var selector = name === 'class' ? '.hs-arch-formats a, .hs-arch-switch a, [data-hs-arch-sort]' : (name === 'q' ? FILTERS + ', [data-hs-arch-sort]' : FILTERS);
 		toArray(root.querySelectorAll(selector)).forEach(function (link) {
 			if (name === 'q' && link.closest('[data-hs-arch-nomatch]')) {
 				return;
@@ -626,6 +626,13 @@
 			}),
 			named('switches', function () {
 				from = barStates();
+				var form = root.querySelector('.hs-arch-search');
+				var incoming = fresh.querySelector('.hs-arch-search');
+				if (form && incoming) {
+					form.action = incoming.action;
+					toArray(form.querySelectorAll('input[type="hidden"]')).forEach(function (input) { input.remove(); });
+					toArray(incoming.querySelectorAll('input[type="hidden"]')).forEach(function (input) { form.appendChild(input); });
+				}
 				if (!patchNav('.hs-arch-formats', fresh) || !patchNav('.hs-arch-switch', fresh)) {
 					fail();
 				}

@@ -1251,7 +1251,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 }
 
 #hs-card-library .hscl-fade {
-	transition: opacity 220ms ease-out;
+	transition: opacity 150ms ease-out;
 }
 
 #hs-card-library .hscl-enter {

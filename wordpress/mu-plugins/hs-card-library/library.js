@@ -190,7 +190,7 @@
 	}
 
 	// Keep the tab row and its moving selection when only the current link changes.
-	function updateTabs(old, next) {
+	function updateTabs(old, next, changed) {
 		var links = old.querySelectorAll('a');
 		var fresh = next.querySelectorAll('a');
 		if (links.length !== fresh.length || !Array.from(links).every(function (link, i) {
@@ -202,7 +202,8 @@
 			if (fresh[i].hasAttribute('aria-current')) {
 				if (!link.hasAttribute('aria-current')) {
 					link.setAttribute('aria-current', 'page');
-					afterFrame(bars);
+					// Measure once in finish(), after the new results have painted.
+					changed.push(old);
 				}
 			} else {
 				link.removeAttribute('aria-current');
@@ -211,9 +212,24 @@
 		return true;
 	}
 
-	function unchanged(old, next) {
-		if (old.matches('.hscl-modes, .hscl-kinds') && updateTabs(old, next)) {
+	function unchanged(old, next, changed) {
+		if (old.matches('.hscl-modes, .hscl-kinds') && updateTabs(old, next, changed)) {
 			return true;
+		}
+		// Removing a focused crest forces layout in the middle of the swap. When the
+		// choices are stable, only their URLs, rel and current selection change.
+		if (old.matches('.hscl-icons') && old.contains(document.activeElement)) {
+			var icons = old.querySelectorAll('a');
+			var fresh = next.querySelectorAll('a');
+			if (icons.length === fresh.length && Array.from(icons).every(function (link, i) {
+				var children = fresh[i].childNodes;
+				return link.childNodes.length === children.length && Array.from(link.childNodes).every(function (child, j) {
+					return child.isEqualNode(children[j]);
+				});
+			})) {
+				icons.forEach(function (link, i) { attributes(link, fresh[i]); });
+				return true;
+			}
 		}
 		var classes = ['hscl-fade', 'hscl-enter'].filter(function (name) {
 			return old.classList.contains(name);
@@ -247,7 +263,7 @@
 			reconcile(old, next, keep, changed);
 			return old;
 		}
-		if (unchanged(old, next)) {
+		if (unchanged(old, next, changed)) {
 			return old;
 		}
 		// The parsed node moves into the page instead of being copied; a long list keeps only its first
@@ -651,7 +667,7 @@
 		document.title = part.title || document.title;
 		window.hsSoftNav.syncMeta(part.meta);
 		// A tab replaces both the shell and the results. Give the shell a paint before filling it.
-		var scheduleResults = how.tab && results.length ? afterFrame : soon;
+		var scheduleResults = results.length && typeof how.y !== 'number' ? afterFrame : soon;
 		scheduleResults(function () {
 			filling = batch;
 			results.forEach(function (pair) {
@@ -867,8 +883,8 @@
 				}
 				var parsed = parse(part);
 				parsed.shown = measure();
-				// Avoid parsing and replacing an entire mode in the same frame.
-				var schedule = how.tab ? afterFrame : soon;
+				// A task boundary alone can still put parsing, controls and cards in one frame.
+				var schedule = typeof how.y === 'number' ? soon : afterFrame;
 				schedule(function () {
 					if (token === mine) {
 						apply(parsed, part, url, how, function () {
@@ -1050,10 +1066,29 @@
 			return;
 		}
 		event.preventDefault();
+		// Links were rendered for the last completed request. Change only the chosen
+		// facet in the live form, which already carries any outstanding choices.
+		var icons = link.closest('.hscl-icons');
+		var filters = form();
+		if (icons && filters && new URL(filters.action).pathname === url.pathname) {
+			var facet = icons.querySelector('.hscl-links__label').id.slice('hscl-'.length);
+			var combined = formUrl(filters);
+			if (url.searchParams.has(facet)) {
+				combined.searchParams.set(facet, url.searchParams.get(facet));
+			} else {
+				combined.searchParams.delete(facet);
+			}
+			url.search = combined.search;
+		}
 		var tab = link.closest('.hscl-modes, .hscl-kinds');
 		var anchor = tab || link.closest('.hscl-links');
 		var anchorTop = anchor ? anchor.getBoundingClientRect().top : 0;
 		if (tab) {
+			// A programmatic click (or a tap in Safari) may leave focus on a
+			// filter that disappears when the new mode replaces its form.
+			if (root.contains(document.activeElement) && document.activeElement !== link) {
+				link.focus({ preventScroll: true });
+			}
 			var bar = tab.querySelector('.hscl-tabbar');
 			if (bar) {
 				bar.style.transform = geometry(link);
@@ -1062,7 +1097,7 @@
 		if (link.closest('.hscl-links, .hscl-setpick, .hscl-view')) {
 			follow(url);
 		}
-		navigate(url, { push: true, tab: !!tab, anchor: anchor, anchorTop: anchorTop, toResults: !!link.closest('.hscl-pages') });
+		navigate(url, { push: true, tab: !!tab || !!link.closest('.hscl-overview'), anchor: anchor, anchorTop: anchorTop, toResults: !!link.closest('.hscl-pages') });
 	});
 
 	// The set list closes on a click elsewhere and on Escape (focus goes back to its field).
