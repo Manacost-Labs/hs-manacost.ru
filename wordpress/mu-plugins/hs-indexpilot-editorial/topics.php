@@ -79,7 +79,7 @@ final class HS_IndexPilot_Topics {
 			}
 			// A category alone must not turn an unrelated tag into a class match.
 			$tag_group = HS_IndexPilot_Editorial::brief( array( 'top-decks-article' ), $names )['group'] ?? 'decks';
-			if ( 'decks' !== $tag_group && $tag_group === ( $brief['group'] ?? null ) ) {
+			if ( 'decks' !== $tag_group && ( $brief['group'] ?? null ) === $tag_group ) {
 				return $brief;
 			}
 		}
