@@ -249,7 +249,7 @@ check(null === HS_Archetypes_Data::detail('wild', array_key_first($snapshot['for
 // A batch of 150 from the API plus Innervate, named by the site card dictionary without a request.
 check($stats['cards'] > 100 && $stats['cards'] <= 151 && $stats['backlog'] && isset($scheduled[HS_Archetypes_Sync::MORE_HOOK]), 'Cards are fetched in a bounded batch and a follow-up is booked');
 check(!empty($purged), 'Cached pages are purged after an update');
-check(is_int($stats['elapsed']) && 0 === $stats['art'] && false === $stats['art_left'], 'Runs report elapsed time and art; failed art downloads leave no art backlog');
+check(is_int($stats['elapsed']) && 0 === $stats['art'] && true === $stats['art_left'], 'Runs report elapsed time and art; distinct portraits require another bounded batch');
 // Matchups: per format the shares and stored archetypes, per archetype page its own row (non-autoloaded).
 $matrix = HS_Archetypes_Matchups::get('standard');
 $row    = HS_Archetypes_Matchups::row('standard', 'c-thun-druid');
@@ -266,7 +266,27 @@ $GLOBALS['options'][HS_Archetypes_Matchups::row_option('standard', 'c-thun-druid
 check(null === HS_Archetypes_Matchups::parse(['data' => ['tables' => [['headers' => ['a', 'b'], 'rows' => [[1]]]]]]) && null === HS_Archetypes_Matchups::parse('x') && null === HS_Archetypes_Matchups::parse(['data' => []]), 'A short or broken matrix is refused');
 $parsed = HS_Archetypes_Matchups::parse(['fetched_at' => '2026-12-14T00:00:00Z', 'data' => ['tables' => [['headers' => ['wr', 'name', 'A', 'B', 'C'], 'rows' => [['Popularity', '10%', '20%', '30%'], [50, 'A', '', 55.5, ''], [50, 'B', 44.5, '', 'x'], [50, 'C', 101, 50, '']]]]]]);
 check(['A' => ['B' => 55.5], 'B' => ['A' => 44.5], 'C' => ['B' => 50.0]] === $parsed['rows'] && 20.0 === (float) $parsed['pop']['B'], 'Empty, invalid and out-of-range cells are skipped');
-// Signature art: the most kept mulligan card (never the Coin); downloads are batched, failures remembered.
+// A shared legendary and its reprint must not occupy three portraits across two formats.
+$original_cards = HS_Archetypes_Data::cards();
+HS_Archetypes_Data::save_cards([
+    1 => ['EX_001', 'Дракон', 10, 'legendary'], 2 => ['CORE_EX_001', 'Дракон', 10, 'legendary'],
+    3 => ['EX_002', 'Акула', 1, 'common'], 4 => ['EX_003', 'Волк', 2, 'common'],
+]);
+$portraits = ['formats' => [
+    'standard' => ['items' => [
+        'aggro' => ['name' => 'Агро', 'decks' => [['cards' => [[1, 1], [3, 2]]]]],
+        'dragon' => ['name' => 'Дракон', 'decks' => [['cards' => [[1, 1]]]]],
+    ]],
+    'wild' => ['items' => ['wolves' => ['name' => 'Агро', 'decks' => [['cards' => [[2, 1], [4, 1]]]]]]],
+]];
+$expected_art = ['standard:aggro' => 'EX_002', 'standard:dragon' => 'EX_001', 'wild:wolves' => 'EX_003'];
+check(HS_Archetypes_Assets::signatures($portraits) === $expected_art, 'Distinct deck portraits including reprints across both formats');
+$portraits['formats']['standard']['items'] = array_reverse($portraits['formats']['standard']['items'], true);
+check(HS_Archetypes_Assets::signatures($portraits) === $expected_art, 'Popularity order cannot change the portraits');
+HS_Archetypes_Data::save_cards([1 => ['CORE_RLK_086', 'Ледяная Скорбь', 6, 'legendary'], 2 => ['TLC_433', 'Возрождение кошмара', 1, 'legendary']]);
+$quest = ['formats' => ['standard' => ['items' => ['quest-dk' => ['name' => 'Квест ДК', 'decks' => [['cards' => [[1, 1], [2, 1]]], ['cards' => [[1, 1]]]]]]]]];
+check(HS_Archetypes_Assets::signatures($quest) === ['standard:quest-dk' => 'TLC_433'], 'The quest represents the deck even when another legendary appears more often');
+HS_Archetypes_Data::save_cards($original_cards);
 $art = $options[HS_Archetypes_Assets::ART_OPTION];
 // Standard from the mulligan statistics; Wild from the builds, as their cards get known.
 check(false === $autoload[HS_Archetypes_Assets::ART_OPTION] && 14 === count(array_filter(array_keys($art['sig']), static fn($key) => str_starts_with($key, 'standard:'))) && isset($art['sig']['wild:shadow-priest']) && !in_array('GAME_005', $art['sig'], true), 'Archetypes get a signature card');
@@ -504,6 +524,7 @@ $art_urls = HS_Archetypes_Assets::art('standard', 'c-thun-druid');
 check('https://fixture.invalid/wp-content/uploads/hs-archetypes/art/' . $signature . '-512.webp?ver=1765700000' === $art_urls['webp'][512] && isset($art_urls['avif'][128]), 'Art URLs carry the file version');
 check(isset($options[HS_Archetypes_Assets::ART_OPTION]['sig']['wild:boarlock']) && null === HS_Archetypes_Assets::art('wild', 'boarlock') && null === HS_Archetypes_Assets::art('standard', 'no-such-deck'), 'An archetype without a stored file has no art');
 $page = page('/archetypes/c-thun-druid/');
+check(str_contains($page, '<picture id="hs-archetypes-art"'), 'Only the signature gets a cropped masthead frame');
 check(str_contains($page, '<source type="image/avif"') && str_contains($page, $signature . '-512.webp?ver=1765700000'), 'The masthead shows the archetype art');
 check(1 === substr_count($page, '<h1') && str_contains($page, 'Друид К&#039;Туна'), 'Archetype page heading');
 foreach (['hs-arch-ranks', 'hs-arch-decks', 'hs-arch-mulligan', 'hs-arch-matchups', 'hs-arch-history'] as $id) {

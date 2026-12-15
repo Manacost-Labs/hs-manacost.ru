@@ -146,15 +146,16 @@ $html = ob_get_clean();
 expect_strategy(str_contains($html, '15-й сезон'), 'Season confirmed for patch family 37.2');
 expect_strategy(str_contains($html, 'Патч 37.2.1'), 'Show the known patch');
 expect_strategy(str_contains($html, '13.12.2026'), 'Preserve the editorial snapshot date');
-expect_strategy(substr_count($html, 'class="build-notes"') === 6, 'Three highlighted builds per provider');
+expect_strategy(!str_contains($html, "build-notes") && !str_contains($html, "Топ-3 тир-листа"), "No duplicate notes under strategy rows");
 foreach (['hs', 'fs'] as $provider) {
     $ranked = array_merge(...array_values(Manacost\BGStrategies\tiers($rows, $provider)));
-    foreach (array_slice($ranked, 0, 3, true) as $slug => $row) {
+    foreach ($ranked as $slug => $row) {
         $path = $root . $slug . '.html' . ($provider === 'fs' ? '?source=fs' : '');
         $names = array_map(fn($id) => HS_BG_Strategies::catalog()['cards'][$id]['name'], $row['sources'][$provider]['ids']);
         $article = explode('</article>', explode('href="' . $path . '"', $html, 2)[1], 2)[0];
-        expect_strategy(str_contains($article, esc_html(implode(', ', $names))), 'Visible key cards for ' . $path);
-        expect_strategy(str_contains($article, 'href="' . $path . '#overview"'), 'Example boards for ' . $path);
+        foreach ($names as $name) {
+            expect_strategy(str_contains($article, 'aria-label="' . esc_attr($name) . ', уровень '), 'Key card button for ' . $path);
+        }
     }
 }
 foreach (['', '<bad>', '1..3', str_repeat('1', 30) . '.1'] as $invalid) {

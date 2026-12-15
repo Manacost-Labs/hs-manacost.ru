@@ -15,9 +15,8 @@ defined( 'ABSPATH' ) || exit;
  * @param array<string, mixed> $group Strategies.
  * @param string               $source Provider key.
  * @param string               $tier Tier key.
- * @param int                  $offset Number of builds in preceding tiers.
  */
-function tier_group( array $group, string $source, string $tier, int $offset ): void {
+function tier_group( array $group, string $source, string $tier ): void {
 	$data = \HS_BG_Strategies::catalog();
 	$root = \HS_BG_Strategies::PATH;
 	$name = LEVELS[ $tier ];
@@ -60,16 +59,7 @@ function tier_group( array $group, string $source, string $tier, int $offset ): 
 					<?php endif; ?>
 					<div class="actions"><?php favorite( $entry['title'] ); ?><span class="go"><?php icon( 'forward' ); ?></span></div>
 				</div>
-				<?php if ( $offset < 3 ) : ?>
-					<div class="build-notes">
-						<span><strong>Топ-3 тир-листа</strong> · Ключевые карты — <?php echo esc_html( implode( ', ', array_slice( $card_names, 0, count( $info['ids'] ) ) ) ); ?></span>
-						<?php if ( ! empty( $entry['boards'] ) ) : ?>
-							<a href="<?php echo esc_url( $url . '#overview' ); ?>" aria-label="<?php echo esc_attr( 'Примеры столов — ' . $entry['title'] ); ?>">Примеры столов</a>
-						<?php endif; ?>
-					</div>
-				<?php endif; ?>
 			</article>
-			<?php ++$offset; ?>
 		<?php endforeach; ?>
 	</section>
 	<?php

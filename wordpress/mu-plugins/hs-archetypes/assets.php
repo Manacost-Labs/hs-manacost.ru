@@ -180,64 +180,163 @@ final class HS_Archetypes_Assets {
 	}
 
 	/**
-	 * Signature card of every archetype, as HearthPulse picks it: the card most often in the opening hand
-	 * (mulligan statistics). Without statistics (Wild), the card found in most builds, legendary first.
+	 * Allocate once across both formats. A shared card should lose to a card specific to one build family.
 	 *
 	 * @param array<string, mixed> $snapshot Snapshot.
 	 * @return array<string, string> «format:slug» => card id.
 	 */
 	public static function signatures( array $snapshot ): array {
-		$cards = HS_Archetypes_Data::cards();
-		$sig   = array();
+		$cards  = HS_Archetypes_Data::cards();
+		$ranked = array();
+		$usage  = array();
 		foreach ( array_keys( HS_Archetypes_Data::FORMATS ) as $format ) {
 			foreach ( (array) ( $snapshot['formats'][ $format ]['items'] ?? array() ) as $slug => $item ) {
-				$id = self::from_mulligan( HS_Archetypes_Data::detail( $format, (string) $slug )['analysis'] ?? null );
-				if ( '' === $id ) {
-					$id = self::from_decks( array_values( array_filter( (array) ( $item['decks'] ?? array() ), 'is_array' ) ), $cards );
-				}
-				if ( '' !== $id ) {
-					$sig[ $format . ':' . $slug ] = $id;
+				$key            = $format . ':' . $slug;
+				$ranked[ $key ] = self::candidates( $key, $item, $cards );
+				foreach ( array_keys( $ranked[ $key ] ) as $art ) {
+					$usage[ $art ] = ( $usage[ $art ] ?? 0 ) + 1;
 				}
 			}
+		}
+
+		ksort( $ranked );
+		$choices  = array();
+		$priority = array();
+		foreach ( $ranked as $key => $list ) {
+			ksort( $list );
+			$scores = array();
+			foreach ( $list as $art => $candidate ) {
+				$scores[ $art ] = $candidate['score'] + 100 / $usage[ $art ];
+			}
+			arsort( $scores );
+			if ( $scores ) {
+				$priority[ $key ] = reset( $scores );
+			}
+			foreach ( array_keys( $scores ) as $art ) {
+				$choices[ $key ][ $art ] = $list[ $art ]['id'];
+			}
+		}
+
+		arsort( $priority );
+		$owners = array();
+		foreach ( array_keys( $priority ) as $key ) {
+			$seen = array();
+			self::assign( $key, $choices, $owners, $seen );
+		}
+		$sig = array();
+		foreach ( $owners as $art => $key ) {
+			$sig[ $key ] = $choices[ $key ][ $art ];
 		}
 		ksort( $sig );
 		return $sig;
 	}
 
 	/**
-	 * Card with the most opening hands.
+	 * Try free art first. Only move an existing owner when it too can get another portrait.
 	 *
-	 * @param mixed $analysis Stored analysis.
+	 * @param string                               $key     Archetype.
+	 * @param array<string, array<string, string>> $choices Ranked art to card ids.
+	 * @param array<string, string>                $owners  Art to archetype.
+	 * @param array<string, bool>                  $seen    Visited archetypes in this search.
 	 */
-	private static function from_mulligan( $analysis ): string {
-		$best = null;
-		foreach ( is_array( $analysis ) ? (array) ( $analysis['cards'] ?? array() ) : array() as $card ) {
-			if ( '' !== (string) $card['id'] && ! in_array( $card['id'], self::NOT_SIGNATURE, true ) && ( null === $best || (int) $card['mn'] > (int) $best['mn'] ) ) {
-				$best = $card;
+	private static function assign( string $key, array $choices, array &$owners, array &$seen ): bool {
+		if ( isset( $seen[ $key ] ) ) {
+			return false;
+		}
+		$seen[ $key ] = true;
+		$available    = array_diff_key( $choices[ $key ], $owners );
+		if ( $available ) {
+			$owners[ array_key_first( $available ) ] = $key;
+			return true;
+		}
+		foreach ( array_keys( $choices[ $key ] ) as $art ) {
+			if ( self::assign( $owners[ $art ], $choices, $owners, $seen ) ) {
+				$owners[ $art ] = $key;
+				return true;
 			}
 		}
-		return null === $best ? '' : (string) $best['id'];
+		return false;
 	}
 
 	/**
-	 * Card in most builds; legendary, then higher cost wins a tie.
+	 * Prefer defining cards, then build coverage, distinctiveness and legendary cards.
+	 * Mulligan data supplies alternatives while the dictionary fills.
 	 *
-	 * @param list<array<string, mixed>>    $decks Builds.
-	 * @param array<int, array<int, mixed>> $cards Card dictionary.
+	 * @param string                       $key   Archetype.
+	 * @param array<string, mixed>         $item  Catalog row.
+	 * @param array<int, array<int,mixed>> $cards Card dictionary.
+	 * @return array<string, array{id: string, score: float}>
 	 */
-	private static function from_decks( array $decks, array $cards ): string {
-		$score = array();
-		foreach ( $decks as $deck ) {
-			foreach ( (array) ( $deck['cards'] ?? array() ) as $entry ) {
-				$known = $cards[ (int) $entry[0] ] ?? null;
-				if ( ! is_array( $known ) || in_array( $known[0], self::NOT_SIGNATURE, true ) ) {
-					continue;
-				}
-				$score[ (string) $known[0] ] = ( $score[ (string) $known[0] ] ?? 0 ) + 1000 + ( 'legendary' === $known[3] ? 100 : 0 ) + (int) $known[2];
+	private static function candidates( string $key, array $item, array $cards ): array {
+		list( $format, $slug ) = explode( ':', $key, 2 );
+		$analysis              = HS_Archetypes_Data::detail( $format, $slug )['analysis'];
+		$list                  = array();
+		foreach ( $analysis['cards'] ?? array() as $row ) {
+			$id = (string) $row['id'];
+			if ( '' !== $id && ! in_array( $id, self::NOT_SIGNATURE, true ) ) {
+				$list[ self::art_key( $id ) ] = array(
+					'id'    => $id,
+					'score' => log( 1 + (int) $row['mn'] ),
+				);
 			}
 		}
-		arsort( $score );
-		return (string) ( array_key_first( $score ) ?? '' );
+		$decks = $item['decks'] ?? array();
+		$count = array();
+		foreach ( $decks as $deck ) {
+			foreach ( $deck['cards'] ?? array() as $entry ) {
+				$dbf           = (int) $entry[0];
+				$count[ $dbf ] = ( $count[ $dbf ] ?? 0 ) + 1;
+			}
+		}
+		foreach ( $count as $dbf => $hits ) {
+			$known = $cards[ $dbf ] ?? null;
+			if ( ! $known || in_array( $known[0], self::NOT_SIGNATURE, true ) ) {
+				continue;
+			}
+			$id                           = (string) $known[0];
+			$list[ self::art_key( $id ) ] = array(
+				'id'    => $id,
+				'score' => 150 + 200 * $hits / count( $decks ) + ( 'legendary' === $known[3] ? 50 : 0 )
+					+ self::affinity( $key, (string) ( $item['name'] ?? '' ), $known ),
+			);
+		}
+		return $list;
+	}
+
+	/**
+	 * Group reprints sharing the original illustration.
+	 *
+	 * @param string $id Card id.
+	 */
+	private static function art_key( string $id ): string {
+		return (string) preg_replace( '/^(?:CORE_|VAN_)+/', '', strtoupper( $id ) );
+	}
+
+	/**
+	 * Related builds share finishers. Prefer their distinguishing pieces only while actually played.
+	 *
+	 * @param string           $key   Archetype.
+	 * @param string           $title Localized archetype name.
+	 * @param array<int,mixed> $card  Dictionary entry.
+	 */
+	private static function affinity( string $key, string $title, array $card ): int {
+		$preferred = array(
+			'standard:c-thun-dh'      => 'BE_013',
+			'standard:void-c-thun-dh' => 'BE_014',
+			'standard:n-zoth-dh'      => 'BE_017',
+			'standard:void-soul-dh'   => 'JAIL_732',
+			'standard:void-dh'        => 'JAIL_719',
+			'standard:quest-dk'       => 'TLC_433',
+			'standard:quest-dh'       => 'TLC_631',
+			'standard:quest-priest'   => 'TLC_817',
+			'standard:quest-mage'     => 'TLC_460',
+			'standard:harold-shaman'  => 'CATA_153',
+		);
+		if ( ( $preferred[ $key ] ?? '' ) === $card[0] ) {
+			return 500;
+		}
+		$name = mb_strtolower( explode( ',', (string) $card[1] )[0] );
+		return mb_strlen( $name ) >= 4 && str_contains( mb_strtolower( $title ), $name ) ? 250 : 0;
 	}
 
 	// --- Art files --------------------------------------------------------------------

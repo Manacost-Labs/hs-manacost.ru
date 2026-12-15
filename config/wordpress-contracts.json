@@ -2729,7 +2729,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/assets.php",
-        "line": 318
+        "line": 417
       },
       {
         "name": "hs_archetypes_disabled",

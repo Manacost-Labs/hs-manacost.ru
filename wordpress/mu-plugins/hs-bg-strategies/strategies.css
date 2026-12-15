@@ -2410,25 +2410,3 @@ html[data-hs-theme="dark"] #hs-bg-catalog #tiers button:hover {
 		transition: none;
 	}
 }
-
-#hs-bg-catalog .build-notes {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 0 16px;
-	padding: 4px 12px;
-	background: var(--pale);
-	color: var(--secondary);
-	font-size: 14px;
-	overflow-wrap: anywhere;
-}
-#hs-bg-catalog .build-notes span {
-	flex: 1 1 32rem;
-}
-#hs-bg-catalog .build-notes a {
-	display: inline-flex;
-	align-items: center;
-	min-height: 44px;
-	color: var(--ink);
-	text-decoration: underline;
-}
