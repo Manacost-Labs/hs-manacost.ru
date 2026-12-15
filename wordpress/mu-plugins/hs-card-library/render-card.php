@@ -244,20 +244,17 @@ final class HS_Card_Library_Render_Card {
 				if ( ! is_string( $related ) || ! preg_match( '/^[A-Za-z0-9_]{2,40}$/D', $related ) ) {
 					continue;
 				}
-				$token   = $known[ $related ] ?? array();
-				$label   = $token['name'] ?? $title;
-				$tokens .= self::token( $related, $bg, $label, $token );
-				$art     = HS_Card_Library_Parse::image( $token['art'] ?? null );
-				if ( ! empty( $token['text'] ) || '' !== $art ) {
-					$extra     = '' === $art ? '' : '<details data-hs-lightbox><summary>Арт — ' . esc_html( $label ) . '</summary>' . HS_Card_Library_Render::image( $art, $label, 256, 256 ) . '</details>';
-					$details[] = '<div><dt>' . esc_html( $label ) . '</dt><dd>' . esc_html( $token['text'] ?? '' ) . $extra . '</dd></div>';
-				}
+				$token     = $known[ $related ] ?? array();
+				$label     = $token['name'] ?? $title;
+				$tokens   .= self::token( $related, $bg, $label, $token );
+				$details[] = self::effect( $label, $token );
 			}
 		}
 		if ( '' !== $html || '' !== $tokens ) {
 			$title = '' === $tokens ? 'Иллюстрация и варианты' : 'Иллюстрации, токены и связанные карты';
 			$html  = '<section class="hscl-section hscl-media">' . HS_Card_Library_Render::heading( $title ) . '<div class="hscl-gallery">' . $html . $tokens . '</div></section>';
 		}
+		$details = array_filter( $details );
 		if ( $details ) {
 			$html .= '<details class="hscl-token-info"><summary>Эффекты и иллюстрации связанных карт</summary><dl class="hscl-effects">' . implode( '', $details ) . '</dl></details>';
 		}
@@ -296,6 +293,22 @@ final class HS_Card_Library_Render_Card {
 			$html          .= '<div>' . esc_html( $label ) . '<audio controls preload="none" aria-label="' . esc_attr( $label ) . '" src="' . esc_url( 'https://hearthstone.wiki.gg/images/' . $file ) . '"></audio></div>';
 		}
 		return '<details class="hscl-token-info"><summary>Звуки карты · ' . count( $clips ) . '</summary><div class="hscl-builds">' . $html . '</div></details>';
+	}
+
+	/**
+	 * Keep text and full art available without overlaying the card.
+	 *
+	 * @param string                $label Localized name.
+	 * @param array<string, string> $token Related card data.
+	 */
+	private static function effect( string $label, array $token ): string {
+		$art  = HS_Card_Library_Parse::image( $token['art'] ?? null );
+		$text = $token['text'] ?? '';
+		if ( '' === $text && '' === $art ) {
+			return '';
+		}
+		$extra = '' === $art ? '' : '<details data-hs-lightbox><summary>Арт — ' . esc_html( $label ) . '</summary>' . HS_Card_Library_Render::image( $art, $label, 256, 256 ) . '</details>';
+		return '<div><dt>' . esc_html( $label ) . '</dt><dd>' . esc_html( $text ) . $extra . '</dd></div>';
 	}
 
 	/**
