@@ -545,7 +545,7 @@ check(await marked() && page.url().includes('tribe=dragon') && page.url().includ
 await page.goto(base + warpPath);
 await save(page, 'battlegrounds-timewarped');
 const warpZoom = page.locator('.hscl-card__zoom').first();
-check((await warpZoom.getAttribute('title')).includes('Бурю'), 'Russian timewarped card tooltip');
+check(null === await warpZoom.getAttribute('title') && (await warpZoom.getAttribute('data-caption')).length > 0, 'Timewarped cards rely on the art tooltip without a native title');
 await warpZoom.click();
 await page.waitForSelector('dialog.hs-lightbox[open]');
 check((await page.locator('dialog.hs-lightbox .hs-lightbox__image').getAttribute('src')).includes('/512x/BG37_Giant_400.png'), 'The timewarped lightbox uses full BG art');

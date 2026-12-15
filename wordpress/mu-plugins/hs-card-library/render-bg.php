@@ -316,7 +316,7 @@ final class HS_Card_Library_Render_BG {
 	private static function zoom( array $card, string $image ): string {
 		$big = str_replace( '/ruRU/256x/', '/ruRU/512x/', (string) $card['img'] );
 		return '<a class="hscl-card__zoom" href="' . esc_url( HS_Card_Library_Art::url( $big )[0] ) . '" rel="nofollow" data-hs-lightbox data-card="' . esc_attr( $card['id'] )
-			. '" data-caption="' . esc_attr( $card['name'] ) . '" title="' . esc_attr( trim( $card['name'] . ' ' . $card['text'] ) ) . '">' . $image . '</a>';
+			. '" data-caption="' . esc_attr( $card['name'] ) . '">' . $image . '</a>';
 	}
 
 	/**
