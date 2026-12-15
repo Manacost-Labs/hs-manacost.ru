@@ -639,7 +639,14 @@ check('' === HS_Archetypes_Links::archive_path(78, ''), 'Unmapped archive remain
 check('' === HS_Archetypes_Links::archive_path(77, 'unknown'), 'Unknown mode stays on the archive');
 $sample = array_map(static fn($n) => ['code' => 'code'.$n, 'games' => 80-$n, 'wr' => null], range(1, 15));
 check($sample === HS_Archetypes_Data::pick_decks($sample), 'Keep every available build even with a small sample');
-$_GET['builds'] = '2';
+$extraKey = HS_Archetypes_Data::extra_option('standard', 'c-thun-druid');
+$original = $options[$extraKey]['decks'];
+$options[$extraKey]['decks'] = array_fill(0, 7, $original[0]);
+$one = page('/archetypes/c-thun-druid/');
+check(6 === substr_count($one, 'class="hs-arch-code"') && str_contains($one, '?builds=2#hs-arch-decks'), 'First page limits card renders and links to the remaining builds');
+$two = page('/archetypes/c-thun-druid/?builds=2');
+check(1 === substr_count($two, 'class="hs-arch-code"') && str_contains($two, 'Сборка 7') && str_contains($two, '/archetypes/c-thun-druid/#hs-arch-decks'), 'Page two preserves numbering and links back to the clean URL');
+$options[$extraKey]['decks'] = $original;
 check(!HS_Archetypes_Seo::indexable(), 'Paginated builds are not competing canonical pages');
 unset($_GET['builds']);
 

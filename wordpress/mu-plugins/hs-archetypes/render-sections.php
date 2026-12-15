@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Matchups, mulligan cards, builds and the related blocks of an archetype page. Decks are the deck feed's
  * own cards and rows with its view switch (filter hs_decks_embed); cards are the site's card tiles, opened in
- * the site lightbox. Without the decks plugin the builds and site decks are left out.
+ * the site lightbox. Without the decks plugin the builds use the compact fallback.
  */
 abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts {
 
@@ -167,7 +167,8 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 		$offset = ( $page - 1 ) * self::PER_PAGE;
 		$top    = HS_Archetypes_Data::deck_cards( $item['decks'][0], $stats );
 		$rows   = array();
-		foreach ( array_slice( $item['decks'], $offset, self::PER_PAGE, true ) as $index => $deck ) {
+		foreach ( array_slice( array_values( $item['decks'] ), $offset, self::PER_PAGE ) as $position => $deck ) {
+			$index = $offset + $position;
 			$list  = 0 === $index ? $top : HS_Archetypes_Data::deck_cards( $deck, $stats );
 			$title = self::build_name( $index, $list, $top );
 			$tiles = '';
@@ -186,7 +187,7 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 				'cards_html' => '' !== $tiles ? '<ul class="hs-alg-tiles hs-arch-tiles" aria-label="' . esc_attr( 'Карты колоды ' . $title ) . '">' . $tiles . '</ul>' : '',
 			);
 		}
-		$html = (string) apply_filters(
+		$html  = (string) apply_filters(
 			'hs_decks_embed',
 			'',
 			array(
@@ -235,14 +236,14 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 	// --- Related ---------------------------------------------------------------------------
 
 	/**
-	 * Other archetypes of the class as rows, by popularity; the site's decks of the archetype.
+	 * Other archetypes of the class as rows, by popularity.
 	 *
 	 * @param string               $format Public format value.
 	 * @param array<string, mixed> $item   Archetype.
 	 */
 	protected static function related( string $format, array $item ): string {
-		$html  = '';
-		$more  = self::more_links( $format, $item );
+		$html = '';
+		$more = self::more_links( $format, $item );
 		if ( '' !== $item['class'] ) {
 			$siblings = array_filter( HS_Archetypes_Data::items( $format ), static fn( array $other ): bool => $other['class'] === $item['class'] && $other['slug'] !== $item['slug'] );
 			uasort( $siblings, static fn( array $a, array $b ): int => ( $b['pop'] ?? 0 ) <=> ( $a['pop'] ?? 0 ) );
@@ -307,7 +308,10 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 		$base   = HS_Archetypes_Page::detail_url( $format, (string) $item['slug'] );
 		$anchor = 'builds' === $key ? '#hs-arch-decks' : '#hs-arch-site';
 		$html   = '<nav class="hs-arch-all" aria-label="' . ( 'builds' === $key ? 'Сборки' : 'Колоды на сайте' ) . '">';
-		foreach ( array( -1 => '← Назад', 1 => 'Далее →' ) as $step => $label ) {
+		foreach ( array(
+			-1 => '← Назад',
+			1  => 'Далее →',
+		) as $step => $label ) {
 			$next = $page + $step;
 			if ( 1 === $step ) {
 				$html .= '<span>' . $page . ' из ' . $pages . '</span>';
@@ -339,7 +343,10 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 				'has_password'   => false,
 				'posts_per_page' => self::PER_PAGE,
 				'paged'          => $page,
-				'orderby'        => array( 'date' => 'DESC', 'ID' => 'DESC' ),
+				'orderby'        => array(
+					'date' => 'DESC',
+					'ID'   => 'DESC',
+				),
 				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- paged section scoped to two indexed term relationships.
 				'tax_query'      => array(
 					array(
