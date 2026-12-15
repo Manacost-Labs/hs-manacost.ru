@@ -156,10 +156,31 @@ html[data-hs-theme="dark"] #hs-card-library {
 	background: var(--hscl-gold);
 }
 
-#hs-card-library .hscl-h3 {
-	margin: 22px 0 10px;
+#hs-card-library .hscl-tier {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 24px 0 10px;
+	color: var(--hscl-ink);
 	font-size: 17px;
 	font-weight: 700;
+	line-height: 1.3;
+	text-align: center;
+}
+
+#hs-card-library .hscl-tier::before,
+#hs-card-library .hscl-tier::after {
+	content: "";
+	flex: 1;
+	height: 1px;
+	background: var(--hscl-line);
+}
+
+#hs-card-library .hscl-tier img {
+	flex: none;
+	width: 36px;
+	height: 36px;
+	object-fit: contain;
 }
 
 /* ---------- Filters ---------- */
@@ -350,6 +371,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 }
 
 #hs-card-library .hscl-filters__pair {
+	position: relative;
 	gap: 4px 28px;
 	margin-top: 0;
 }
@@ -360,11 +382,14 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 
 /* Set picker: a plain field that opens a list of sets with their logos. */
 #hs-card-library .hscl-setpick {
-	position: relative;
+	min-width: 0;
+	max-width: 100%;
 	margin-top: 12px;
+	overflow-wrap: anywhere;
 }
 
 #hs-card-library .hscl-setpick summary {
+	position: relative;
 	display: flex;
 	gap: 10px;
 	align-items: center;
@@ -402,6 +427,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 }
 
 #hs-card-library .hscl-setpick__value {
+	min-width: 0;
 	display: inline-flex;
 	gap: 8px;
 	align-items: center;
@@ -431,12 +457,12 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	position: absolute;
 	z-index: 20;
 	top: calc(100% + 4px);
-	left: 0;
+	right: 0;
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 0 8px;
-	width: min(620px, calc(100vw - 32px));
-	max-height: 380px;
+	width: min(620px, 100%);
+	max-height: min(380px, 55vh);
 	margin: 0;
 	padding: 6px;
 	overflow-y: auto;
@@ -560,10 +586,6 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	font-style: normal;
 }
 
-#hs-card-library .hscl-card.hs-card-tooltip {
-	display: flex !important;
-}
-
 #hs-card-library tr.hs-card-tooltip {
 	display: table-row !important;
 }
@@ -603,16 +625,27 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	cursor: zoom-in;
 }
 
-#hs-card-library .hscl-card__zoom img {
+#hs-card-library .hscl-card__zoom img,
+#hs-card-library .hscl-card__link img {
 	width: 100%;
 	aspect-ratio: 256 / 388;
 	object-fit: contain;
 	object-position: 50% 100%;
-	transition: transform 0.15s ease;
+	transition: filter 0.15s ease;
 }
 
-#hs-card-library .hscl-card__zoom:hover img {
-	transform: translateY(-2px);
+/* Hero renders have about 4.5% more transparent space above the frame than minions. */
+#hs-card-library .hscl-card[data-type="HERO"] img {
+	transform: translateY(-4.5%);
+}
+
+#hs-card-library .hscl-card[data-rarity="COMMON"] { --hscl-glow: rgb(145 156 168 / 75%); }
+#hs-card-library .hscl-card[data-rarity="RARE"] { --hscl-glow: rgb(33 135 255 / 70%); }
+#hs-card-library .hscl-card[data-rarity="EPIC"] { --hscl-glow: rgb(168 66 239 / 65%); }
+#hs-card-library .hscl-card[data-rarity="LEGENDARY"] { --hscl-glow: rgb(244 145 20 / 75%); }
+
+#hs-card-library .hscl-card:is(:hover, :focus-within) img {
+	filter: drop-shadow(0 0 7px var(--hscl-glow, rgb(114 154 173 / 55%)));
 }
 
 /* A picture that could not load leaves a quiet card-shaped space, never a broken-image icon. */
@@ -631,18 +664,6 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	flex-direction: column;
 	color: var(--hscl-ink);
 	text-decoration: none;
-}
-
-#hs-card-library .hscl-card__link img {
-	width: 100%;
-	aspect-ratio: 256 / 388;
-	object-fit: contain;
-	object-position: 50% 100%;
-	transition: transform 0.15s ease;
-}
-
-#hs-card-library .hscl-card__link:hover img {
-	transform: translateY(-2px);
 }
 
 #hs-card-library .hscl-card__name {
@@ -728,25 +749,37 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 
 /* Card table: the card is a deck-list tile, the class a crest, the statistics short columns under
    two-line headers. It fits the page on every desktop width; nothing scrolls sideways there. */
-#hs-card-library .hscl-table--cards thead th {
-	white-space: normal;
-	line-height: 1.25;
-	vertical-align: bottom;
-}
-
 #hs-card-library .hscl-table--cards :is(th, td) {
 	padding: 4px 8px;
 	vertical-align: middle;
 }
 
-#hs-card-library .hscl-table--cards thead th {
-	padding-bottom: 7px;
-}
-
 #hs-card-library .hscl-table--cards tbody th {
-	width: 44%;
+	width: 34%;
 	min-width: 210px;
 	padding-left: 0;
+}
+
+#hs-card-library .hscl-table--cards .hs-alg-tile {
+	max-width: 360px;
+}
+
+#hs-card-library .hscl-table--cards tbody td {
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+#hs-card-library .hscl-table--cards :is(th, td) + :is(th, td) {
+	border-left: 1px solid var(--hscl-line);
+}
+
+#hs-card-library .hscl-table--cards thead th {
+	padding-bottom: 7px;
+	white-space: normal;
+	line-height: 1.25;
+	vertical-align: bottom;
+	background: var(--hscl-subtle);
+	color: var(--hscl-ink);
 }
 
 #hs-card-library .hscl-table--cards .hscl-table__class {

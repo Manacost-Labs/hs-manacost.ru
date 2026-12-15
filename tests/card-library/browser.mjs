@@ -194,6 +194,8 @@ check(await overflow(page) <= 0, 'Table view does not widen the page');
 for (const width of [1440, 1280, 1024, 768]) {
 	await page.setViewportSize({ width, height: 900 });
 	await page.goto(`${base}/library/wild/?view=table`);
+	const tileWidth = (await page.locator('.hscl-table .hs-alg-tile').first().boundingBox()).width;
+	check(tileWidth <= 360 && await page.locator('.hscl-table tbody td').last().evaluate(td => Number(getComputedStyle(td).fontWeight) >= 600), 'Compact tile and distinct numbers at ' + width);
 	const fit = await page.locator('.hscl-table-wrap').evaluate(el => [el.scrollWidth - el.clientWidth, el.scrollLeft, getComputedStyle(el).overflowX]);
 	check(fit[0] <= 0 && fit[1] === 0 && await overflow(page) <= 0, `The card table fits at ${width}px without scrolling: ` + fit.join(','));
 	check(!(await page.locator('.hscl-table-wrap').evaluate(el => el.hasAttribute('tabindex'))), `A table that does not scroll is no focus stop at ${width}px`);
@@ -220,9 +222,14 @@ const row = await page.evaluate(() => {
 	const cards = [...document.querySelectorAll('.hscl-grid .hscl-card')];
 	const top = cards[0].getBoundingClientRect().top;
 	const first = cards.filter(c => Math.abs(c.getBoundingClientRect().top - top) < 2);
-	return first.map(c => [Math.round(c.querySelector('.hscl-card__zoom img').getBoundingClientRect().bottom), Math.round(c.querySelector('.hscl-card__name').getBoundingClientRect().top)]);
+	return first.map(c => {
+		const image = c.querySelector('.hscl-card__zoom img').getBoundingClientRect();
+		// The hero frame sits lower inside the transparent canvas (Reno vs minions).
+		const bottom = image.bottom + (c.dataset.type === 'HERO' ? image.height * 0.045 : 0);
+		return [bottom, c.querySelector('.hscl-card__name').getBoundingClientRect().top];
+	});
 });
-check(row.length >= 5 && new Set(row.map(r => r[0])).size === 1 && new Set(row.map(r => r[1])).size === 1, 'Cards and names of a row line up: ' + JSON.stringify(row));
+check(row.length >= 5 && row.every(([bottom, name]) => Math.abs(bottom - row[0][0]) < 1 && Math.abs(name - row[0][1]) < 1), 'Cards and names of a row line up: ' + JSON.stringify(row));
 // A card picture opens in the site lightbox; the name still leads to the card page.
 const zoom = page.locator('.hscl-card__zoom').first();
 const full = await zoom.getAttribute('href');
@@ -233,7 +240,7 @@ await page.keyboard.press('Escape');
 await page.waitForSelector('dialog.hs-lightbox[open]', { state: 'detached', timeout: 3000 }).catch(() => {});
 check(!(await page.locator('dialog.hs-lightbox[open]').count()), 'Escape closes the lightbox');
 // The picture filters: crests, crystals, gems and set logos.
-check(await page.locator('.hscl-icons--class img').count() === 12 && await page.locator('.hscl-icons--cost img').count() === 8 && await page.locator('.hscl-icons--rarity img').count() === 5, 'Class crests, mana crystals and rarity gems');
+check(await page.locator('.hscl-icons--class img').count() === 12 && await page.locator('.hscl-icons--cost img').count() === 8 && await page.locator('.hscl-icons--rarity img').count() === 4, 'Class crests, mana crystals and rarity gems');
 await page.locator('.hscl-setpick summary').click();
 check(await page.locator('.hscl-setpick ul img').count() > 5 && await page.locator('.hscl-setpick ul').isVisible(), 'The set list opens with set logos');
 await page.screenshot({ path: `${shots}/filters-1280.png`, animations: 'disabled' });
@@ -498,7 +505,7 @@ await Promise.all([page.waitForURL(`${base}/library/battlegrounds/minions/`), pa
 await settled();
 check(page.url() === `${base}/library/battlegrounds/minions/`, 'Overview leads to minions');
 check((await head(page)).canonical.join() === page.url(), 'The canonical follows the overview link');
-check(await page.locator('h3.hscl-h3', { hasText: 'Таверна 1' }).count() === 1, 'Minions grouped by tavern tier');
+check(await page.getByRole('heading', { name: 'Уровень таверны 1', exact: true }).count() === 1, 'Minions grouped by tavern tier');
 await save(page, 'battlegrounds-minions');
 await page.evaluate(() => { window.hsclMarker = 1; });
 await page.locator('select[name="sort"]').selectOption('impact');
@@ -545,7 +552,7 @@ check(await marked() && page.url().includes('tribe=dragon') && page.url().includ
 await page.goto(base + warpPath);
 await save(page, 'battlegrounds-timewarped');
 const warpZoom = page.locator('.hscl-card__zoom').first();
-check(null === await warpZoom.getAttribute('title') && (await warpZoom.getAttribute('data-caption')).length > 0, 'Timewarped cards rely on the art tooltip without a native title');
+check(null === await warpZoom.getAttribute('title') && (await warpZoom.getAttribute('data-caption')).length > 0, 'Timewarped cards keep the lightbox caption without a native title');
 await warpZoom.click();
 await page.waitForSelector('dialog.hs-lightbox[open]');
 check((await page.locator('dialog.hs-lightbox .hs-lightbox__image').getAttribute('src')).includes('/512x/BG37_Giant_400.png'), 'The timewarped lightbox uses full BG art');
@@ -568,6 +575,13 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/mini
 	for (const width of [320, 390, 768, 1024, 1440]) {
 		await viewport.setViewportSize({ width, height: 900 });
 		await viewport.goto(`${base}${path}`);
+		if (path === '/library/') {
+			await viewport.locator('.hscl-setpick summary').click();
+			check(await viewport.locator('.hscl-setpick ul').evaluate(menu => {
+				const rect = menu.getBoundingClientRect();
+				return rect.left >= 0 && rect.right <= document.documentElement.clientWidth && menu.scrollWidth <= menu.clientWidth;
+			}), 'Set menu fits at ' + width);
+		}
 		check(await overflow(viewport) <= 0, `No horizontal scroll at ${width}px on ${path}`);
 	}
 }

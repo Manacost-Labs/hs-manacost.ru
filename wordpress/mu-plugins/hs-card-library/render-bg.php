@@ -182,7 +182,7 @@ final class HS_Card_Library_Render_BG {
 		$found = '<div class="hscl-summary">' . HS_Card_Library_Controls::summary( count( $list ), $path, $selection ) . HS_Card_Library_Controls::density() . '</div>';
 		if ( array() === $list ) {
 			$found .= '<p class="hscl-empty">Таких карт нет. <a href="' . esc_url( home_url( $path ) ) . '">Сбросить фильтры</a></p>';
-		} elseif ( 'tier' === $selection['sort'] && '' === $selection['tier'] ) {
+		} elseif ( 'tier' === $selection['sort'] ) {
 			$found .= self::tiers( $page['items'], $kind );
 		} else {
 			$found .= self::grid( $page['items'] );
@@ -272,10 +272,17 @@ final class HS_Card_Library_Render_BG {
 		foreach ( $cards as $card ) {
 			$groups[ (int) $card['tier'] ][] = $card;
 		}
-		$html = '';
+		$html   = '';
+		$offset = 0;
 		foreach ( $groups as $tier => $group ) {
-			$label = 0 === $tier ? 'Без уровня' : ( 'darkmoon_prize' === $kind ? 'Приз уровня ' . $tier : 'Таверна ' . $tier );
-			$html .= '<h3 class="hscl-h3">' . esc_html( $label ) . '</h3>' . self::grid( $group );
+			$label = 'Без уровня';
+			$badge = '';
+			if ( $tier > 0 ) {
+				$label = ( 'darkmoon_prize' === $kind ? 'Приз уровня ' : 'Уровень таверны ' ) . $tier;
+				$badge = '<img src="' . esc_url( content_url( 'mu-plugins/hs-bg-games/assets/tier' . $tier . '.webp' ) ) . '" width="36" height="36" alt="">';
+			}
+			$html   .= '<h2 class="hscl-tier">' . $badge . esc_html( $label ) . '</h2>' . self::grid( $group, $offset );
+			$offset += count( $group );
 		}
 		return $html;
 	}
@@ -283,9 +290,10 @@ final class HS_Card_Library_Render_BG {
 	/**
 	 * Card images with their statistics.
 	 *
-	 * @param list<array<string, mixed>> $cards Cards.
+	 * @param list<array<string, mixed>> $cards  Cards.
+	 * @param int                        $offset Cards already rendered on this page.
 	 */
-	private static function grid( array $cards ): string {
+	private static function grid( array $cards, int $offset = 0 ): string {
 		$html = '<ul class="hscl-grid hscl-grid--bg">';
 		foreach ( $cards as $index => $card ) {
 			$stats = $card['stats'] ?? null;
@@ -298,7 +306,7 @@ final class HS_Card_Library_Render_BG {
 					. ( null !== $stats['place'] ? '<span>Место <b>' . esc_html( HS_Card_Library_Render::decimal( $stats['place'] ) ) . '</b></span>' : '' )
 					. ( null !== $stats['pick'] ? '<span>Выбирают <b>' . esc_html( HS_Card_Library_Render::percent( $stats['pick'] ) ) . '</b></span>' : '' );
 			}
-			$image = HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 192, 291, $index < self::EAGER );
+			$image = HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 192, 291, $offset + $index < self::EAGER );
 			$link  = '<a class="hscl-card__link" href="' . esc_url( home_url( HS_Card_Library_Page::bg_card_path( $card ) ) ) . '">';
 			$html .= '<li class="hscl-card">' . ( 'timewarped' === $card['kind'] ? self::zoom( $card, $image ) . $link : $link . $image )
 				. '<span class="hscl-card__name">' . esc_html( $card['name'] ) . '</span></a>'
