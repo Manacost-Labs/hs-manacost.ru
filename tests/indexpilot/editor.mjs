@@ -61,6 +61,38 @@ try {
       await page.setViewportSize({ width: 320, height: 900 });
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), tab);
     }
+    await page.locator('#hs-version').fill('37.0.' + post);
+    await page.locator('#hs-cards').fill('Контрольный текст');
+    await page.locator('button[value=scan]').click();
+    await page.locator('.hs-indexpilot textarea[name=comment]').first().fill('Проверено');
+    await page.locator('button[value=close]').first().click();
+    await expect(page.locator('.hs-indexpilot')).toContainText('Проверено');
+    await page.locator('.hs-indexpilot a.nav-tab').nth(1).click();
+    await page.locator('#ipa-date').fill('2026-12-11');
+    await page.locator('#ipa-version').fill('test');
+    await page.locator('#ipa-csv').fill('Запрос,Клики,Показы\nколода жреца,3,12');
+    await page.locator('button[value=import]').click();
+    await expect(page.locator('.hs-indexpilot')).toContainText('25,00 %');
+    await expect(page.locator('.hs-indexpilot')).toContainText('колода жреца — 3 из 12');
+    await page.locator('.hs-indexpilot a.nav-tab').first().click();
+    await page.locator('#hs-rule-categories-search').fill('top-decks-article');
+    await page.locator('#hs-rule-categories').selectOption({index: 1});
+    for (const [field, text] of Object.entries({topic: 'Тест словаря', intent: 'Выбор колод', format: 'Стандарт',
+      hub: '/hearthstone-top-decks/', queries: 'колода хс', questions: 'Какая колода дешевле?'})) {
+      await page.locator('#hs-rule-' + field).fill(text);
+    }
+    await page.getByText('Проверить новое правило', {exact: true}).click();
+    await expect(page.locator('.hs-indexpilot')).toContainText('Добавлено');
+    await page.getByText('Подтвердить замену словаря', {exact: true}).click();
+    await expect(page.locator('.hs-indexpilot')).toContainText('Словарь сохранён');
+    const dictionary = page.url();
+    await page.goto(base + '/wp-admin/post.php?post=' + post + '&action=edit');
+    await page.locator('#indexpilot [data-tab=analysis]').click();
+    await expect(panel).toContainText('Тест словаря');
+    await page.goto(dictionary);
+    await page.getByText('Проверить отмену версии', {exact: false}).click();
+    await page.getByText('Подтвердить замену словаря', {exact: true}).click();
+    await expect(page.locator('#hs-dict')).toHaveValue('[]');
     console.log('PASS modules');
   }
 } finally {

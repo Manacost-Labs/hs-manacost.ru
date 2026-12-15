@@ -31,6 +31,8 @@ function render_tab( $fields ) {
 $file = dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-indexpilot-editorial/analytics.php';
 check( is_file( $file ), 'Missing analytics entry point' );
 require $file;
+require dirname( $file ) . '/topics.php';
+require dirname( $file ) . '/dictionary.php';
 $csv = "\u{feff}Все запросы\n\n\nЗапрос,Раздел,Тема,Класс,Архетип / тип,Показы,Клики,Что проверить\n";
 $row = "секретная фраза,Тест,,,,1 000,40,Тест\n";
 $form = array( 'ipa_action' => 'import', 'ipa_nonce_import' => 'ipa_import', 'ipa_source' => 'gsc',
@@ -91,4 +93,6 @@ for ( $i = 1; $i <= 7283; ++$i ) {
 }
 $html = render_tab( array( 'ipa_csv' => $pilot ) + $form );
 check( str_contains( $html, 'Клики: 7283' ) && str_contains( $html, 'Показы: 14566' ), 'pilot size' );
+$html = render_tab( array( 'ipa_csv' => "Запрос,Клики,Показы\nколода жреца,3,12" ) + $form );
+check( str_contains( $html, 'колода жреца' ) && str_contains( $html, '3 из 12' ), 'reviewed phrases' );
 echo "PASS\n";

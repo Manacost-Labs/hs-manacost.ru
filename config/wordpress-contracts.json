@@ -1942,6 +1942,13 @@
         "name": "post_views_count",
         "resolved": true,
         "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/freshness-scan.php",
+        "line": 136
+      },
+      {
+        "name": "post_views_count",
+        "resolved": true,
+        "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/data.php",
         "line": 398
       },
@@ -3556,6 +3563,69 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-feedback/store.php",
         "line": 151
+      },
+      {
+        "name": "hs_indexpilot_analytics_v1",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/analytics.php",
+        "line": 30
+      },
+      {
+        "name": "hs_indexpilot_analytics_v1",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/analytics.php",
+        "line": 79
+      },
+      {
+        "name": "hs_indexpilot_analytics_v1",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/analytics.php",
+        "line": 111
+      },
+      {
+        "name": "hs_indexpilot_dictionary",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/dictionary.php",
+        "line": 52
+      },
+      {
+        "name": "hs_indexpilot_dictionary",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/dictionary.php",
+        "line": 274
+      },
+      {
+        "name": "hs_ip_freshness_patches",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/freshness.php",
+        "line": 28
+      },
+      {
+        "name": "hs_ip_freshness_patches",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/freshness.php",
+        "line": 152
+      },
+      {
+        "name": "hs_ip_review_{$patch}_{$id}",
+        "resolved": true,
+        "api": "add_option",
+        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/freshness.php",
+        "line": 179
+      },
+      {
+        "name": "hs_ip_review_{$patch}_{$id}",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/freshness.php",
+        "line": 245
       },
       {
         "name": "hs_jobs_closed_signature",
@@ -6897,14 +6967,14 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-indexpilot-editorial/admin.php",
-        "line": 74
+        "line": 79
       },
       {
         "name": "edit_post",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-indexpilot-editorial/admin.php",
-        "line": 85
+        "line": 90
       },
       {
         "name": "edit_post",
@@ -7402,6 +7472,41 @@
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-indexpilot-editorial/admin.php",
         "line": 42
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/analytics.php",
+        "line": 22
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/analytics.php",
+        "line": 69
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/dictionary.php",
+        "line": 205
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/freshness.php",
+        "line": 24
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/freshness.php",
+        "line": 93
       },
       {
         "name": "manage_options",

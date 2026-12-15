@@ -169,12 +169,31 @@ final class HS_IndexPilot_Analytics {
 	}
 
 	/**
+	 * Match only reviewed phrases against private query identifiers.
+	 *
+	 * @return array<string,string>
+	 */
+	private static function phrases(): array {
+		$groups  = array_merge( HS_IndexPilot_Topics::QUERIES, array_column( HS_IndexPilot_Dictionary::rules(), 'queries' ) );
+		$phrases = array();
+		$salt    = wp_salt( 'auth' );
+		foreach ( $groups as $group ) {
+			foreach ( $group as $phrase ) {
+				$id             = hash_hmac( 'sha256', mb_strtolower( $phrase, 'UTF-8' ), $salt );
+				$phrases[ $id ] = $phrase;
+			}
+		}
+		return $phrases;
+	}
+
+	/**
 	 * Render bounded, independent slices without adding domain and URL totals.
 	 *
 	 * @param array<string,Slice> $history Stored snapshots.
 	 * @param int                 $number Requested page.
 	 */
 	private static function report( array $history, int $number ): void {
+		$phrases = self::phrases();
 		uasort( $history, static fn( $a, $b ) => $b['date'] <=> $a['date'] );
 		$pages  = (int) ceil( count( $history ) / 10 );
 		$number = min( $pages, max( 1, $number ) );
@@ -189,6 +208,18 @@ final class HS_IndexPilot_Analytics {
 				$views  = array_sum( array_column( $slice['rows'], 'impressions' ) );
 				$ctr    = $views ? number_format( 100 * $clicks / $views, 2, ',', '' ) . ' %' : '—';
 				echo '<p>' . esc_html( 'Запросы: ' . count( $slice['rows'] ) . ' · Клики: ' . $clicks . ' · Показы: ' . $views . ' · CTR: ' . $ctr ) . '</p>';
+				$matches = array_intersect_key( $phrases, $slice['rows'] );
+				if ( $matches ) {
+					echo '<details><summary>Фразы текущего словаря · клики из показов</summary><ul>';
+					foreach ( $matches as $id => $phrase ) {
+						$metrics = $slice['rows'][ $id ];
+						if ( ! isset( $metrics['clicks'], $metrics['impressions'] ) ) {
+							continue;
+						}
+						echo '<li>' . esc_html( $phrase . ' — ' . $metrics['clicks'] . ' из ' . $metrics['impressions'] ) . '</li>';
+					}
+					echo '</ul></details>';
+				}
 			} else {
 				self::geo( $slice['rows'] );
 			}
