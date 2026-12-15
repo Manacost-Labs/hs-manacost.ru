@@ -33,6 +33,8 @@ cp wordpress/mu-plugins/hs-card-tile.php "$mu/"
 rm -rf "$mu/hs-card-tile"
 cp -a wordpress/mu-plugins/hs-card-tile "$mu/"
 cp wordpress/mu-plugins/hs-manacost-site-header/tree.php "$mu/hs-manacost-site-header/tree.php"
+cp wordpress/mu-plugins/hs-soft-nav/soft-nav.js "$mu/hs-soft-nav/"
+cp -a wordpress/plugins/hs-tooltip "$site/wp-content/plugins/"
 cp tests/card-library/provider.php "$mu/zz-card-library-provider.php"
 # IndexPilot's schema graph: the library extends it through indexpilot_schema_graph.
 cp tests/card-library/schema-plugin.php "$mu/zz-card-library-schema-fixture.php"
@@ -46,7 +48,7 @@ compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-fil
 "${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
     -v "$ROOT_DIR:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
-    node tests/card-library/browser.mjs
+    sh -ec 'node tests/card-library/browser.mjs && node tests/card-library/controls.mjs'
 # The frame budget of a swap runs in a container of its own with two CPUs: under a one-CPU quota the browser's own
 # threads stall the page's main thread at random (tests/card-library/perf.mjs); CPU throttling models the slow phone.
 "${docker_command[@]}" run --rm --network host --ipc=host --cpus=2 --memory=1g --pids-limit=256 \

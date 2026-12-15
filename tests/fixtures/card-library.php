@@ -580,7 +580,9 @@ check(str_contains($html, 'aria-current="page">Вольный<') && str_contains
 $filtered = (string) request('/library/?class=mage&cost=7&sort=name');
 check(!HS_Card_Library_Meta::indexable() && isset(robots()['noindex']) && robots()['follow'], 'Filtered lists are noindex, follow');
 check('https://hs-manacost.ru/library/' === HS_Card_Library_Seo::canonical(''), 'Filtered lists point to the clean list');
-check(str_contains($filtered, 'сбросить фильтры') && !str_contains($filtered, 'hscl-intro'), 'Filtered list offers a reset and no intro');
+check(str_contains($filtered, 'type="range"') && str_contains($filtered, 'Карт в ряду'), 'Grid density control');
+check(str_contains($filtered, 'aria-label="Убрать: Маг"') && str_contains($filtered, 'href="https://hs-manacost.ru/library/?cost=7&amp;sort=name"'), 'Removing the class keeps the mana and order');
+check(str_contains($filtered, 'сбросить всё') && !str_contains($filtered, 'hscl-intro'), 'Filtered list offers a reset and no intro');
 check(1 === preg_match('/<div class="hscl-links hscl-icons hscl-icons--class">.*?<a href="[^"]*class=mage[^"]*" rel="nofollow" title="Маг" aria-current="true"><img src="[^"]+\/classes\/mage\.webp" width="32" height="32" alt="Маг"/s', $filtered), 'Selected class is the current crest (two filters: not followed)');
 check(1 === preg_match('/<div class="hscl-links hscl-icons hscl-icons--class">.*?<a href="[^"]*\/library\/\?class=mage" title="Маг">/s', (string) request('/library/')), 'A link of one filter is followed');
 check(str_contains($filtered, '<input type="hidden" name="class" value="mage">') && str_contains($filtered, '<input type="hidden" name="cost" value="7">'), 'The form keeps the picture filters when it is sent');
@@ -638,6 +640,8 @@ check(!str_contains($html, 'Статистика в колодах') && !HS_Card
 $bg = (string) request('/library/battlegrounds/');
 check(str_contains($bg, 'Существа, которые сильнее всего улучшают место') || str_contains($bg, 'hscl-overview'), 'Battlegrounds overview');
 $minions = (string) request('/library/battlegrounds/minions/');
+check(str_contains($minions, 'tribe-beast.webp') && !str_contains($minions, '<select name="tribe"') && str_contains($minions, '/tier1.webp'), 'Local tribe and tier pictures');
+check(str_contains((string) request('/library/battlegrounds/minions/?tribe=beast'), '<input type="hidden" name="tribe" value="beast">'), 'Tribe survives form submission');
 check(str_contains($minions, 'Таверна 1') && str_contains($minions, 'Уровень таверны'), 'Minions grouped by tavern tier');
 $archive = (string) request('/library/battlegrounds/minions/?pool=archive');
 check(str_contains($archive, 'aria-current="true">Архив<') && !HS_Card_Library_Meta::indexable(), 'Archive is a noindex filter');
@@ -690,7 +694,7 @@ $html = (string) request('/library/');
 check(str_contains($html, '<li><a href="https://hs-manacost.ru/hearthstone-top-decks/"><span class="hscl-related__art"><img src="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/leeroy-700.webp" width="480" height="240" alt=""'), 'Related sections are picture tiles');
 $card = (string) request('/library/ebyssian-122871/');
 check(str_contains($card, 'href="https://hs-manacost.ru/hearthstone-top-decks/oxotnik/"><span class="hscl-related__art"><img src="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/card-hunter.webp"'), 'Class decks show the class picture');
-check(1 === preg_match('/<ul class="hs-alg-tiles hscl-tiles"><li><a class="hs-alg-tile[^"]*" href="https:\/\/hs-manacost\.ru\/library\/[a-z0-9-]+\/" data-card="[A-Z0-9_]+"><span class="hs-alg-tile__cost">\d+<\/span>/', $card), 'Similar cards are deck-list tiles leading to their pages');
+check(1 === preg_match('/<ul class="hs-alg-tiles hscl-tiles"><li data-hscl-art="[^"]+"><a class="hs-alg-tile[^"]*" href="https:\/\/hs-manacost\.ru\/library\/[a-z0-9-]+\/" data-card="[A-Z0-9_]+"><span class="hs-alg-tile__cost">\d+<\/span>/', $card), 'Similar cards are deck-list tiles leading to their pages');
 foreach (array_unique(array_merge(...array_map(static fn($page) => (preg_match_all('#/wp-content/mu-plugins/([^"?, ]+\.webp)#', $page, $m) ? $m[1] : []), [$html, $card]))) as $file) {
     check(is_file(__DIR__ . '/../../wordpress/mu-plugins/' . $file), 'Picture exists: ' . $file);
 }

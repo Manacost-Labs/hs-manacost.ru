@@ -99,7 +99,7 @@
 	}
 
 	/** The marked part of an address ({html, title}), from memory or the network; only that part is kept. */
-	function get(href, key, signal) {
+	function get(href, key, signal, extract) {
 		const hit = cache.get(href);
 		if (hit && hit.key === key && Date.now() - hit.time < TTL) {
 			return hit.text;
@@ -117,7 +117,7 @@
 			})
 			.then(async (html) => {
 				// Cutting the part out and reading the head tags are two tasks (each short on a slow phone).
-				const part = slice(html, key);
+				const part = (extract || slice)(html, key);
 				if (!part) {
 					throw new Error('no part');
 				}
@@ -126,6 +126,8 @@
 				part.url = final.pathname + final.search;
 				return part;
 			});
+		// Custom renderers manage prefetch ownership and aborts in their own cache.
+		if (extract) return text;
 		cache.delete(href);
 		cache.set(href, { key, text, time: Date.now() });
 		if (cache.size > KEEP) {
@@ -156,11 +158,14 @@
 		const title = /<title[^>]*>[\s\S]*?<\/title>/i.exec(top);
 		const tags = top.match(/<(?:link|meta)\b[^>]*>/gi) || [];
 		const parsed = new DOMParser().parseFromString(`<head>${title ? title[0] : ''}${tags.join('')}</head>`, 'text/html');
-		const meta = META.map((selector) => {
-			const tag = parsed.head.querySelector(selector);
+		return { title: parsed.title.trim(), meta: metadata(parsed.head) };
+	}
+
+	function metadata(source) {
+		return META.map((selector) => {
+			const tag = source.querySelector(selector);
 			return tag ? [...tag.attributes].map((attribute) => [attribute.name, attribute.value]) : null;
 		});
-		return { title: parsed.title.trim(), meta };
 	}
 
 	/** Markup of the marked part of an answer; null when the part is missing. */
@@ -877,6 +882,12 @@
 		if (link) {
 			choose(link);
 		}
+	}
+
+	// A custom renderer owns events, history and batching. Share the page request without a second controller.
+	if (document.getElementById('hscl-root')) {
+		window.hsSoftNav = { get, metadata, syncMeta };
+		return;
 	}
 
 	document.addEventListener('click', (event) => {

@@ -299,6 +299,10 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	transition: opacity .15s ease, transform .15s ease;
 }
 
+#hs-card-library .hscl-icons--tribe a img {
+	clip-path: circle(48%);
+}
+
 #hs-card-library .hscl-icons a:is(:hover, [aria-current]) img {
 	opacity: 1;
 	transform: translateY(-1px);
@@ -481,7 +485,6 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	flex-wrap: wrap;
 	gap: 6px 18px;
 	align-items: center;
-	justify-content: space-between;
 	margin-top: 16px;
 	padding-top: 12px;
 	border-top: 1px solid var(--hscl-line);
@@ -489,11 +492,92 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	font-size: 14px;
 }
 
+#hs-card-library .hscl-density {
+	display: none;
+}
+
+.hscl-js #hs-card-library .hscl-density {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0 0 0 auto;
+	color: var(--hscl-ink);
+	font-size: 14px;
+	font-weight: 700;
+}
+
+#hs-card-library:not(:has(.hscl-grid)) .hscl-density {
+	display: none;
+}
+
+#hs-card-library > .hscl-density {
+	margin-top: 14px;
+}
+
+#hs-card-library .hscl-density input {
+	width: 110px;
+	height: 32px;
+	margin: 0;
+	padding: 0;
+	accent-color: var(--hscl-gold-ink);
+	background: transparent;
+	cursor: pointer;
+}
+
+#hs-card-library .hscl-summary a {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 32px;
+	overflow-wrap: anywhere;
+}
+
+#hs-card-library .hscl-clear span {
+	font-size: 20px;
+	color: var(--hscl-gold-ink);
+}
+
+#hs-card-library .hscl-neighbours {
+	display: flex;
+	align-items: center;
+	min-height: 40px;
+	gap: 12px;
+}
+
+#hs-card-library .hscl-neighbours [rel="next"] {
+	margin-left: auto;
+}
+
+#hs-card-library .hscl-neighbours a {
+	padding-block: 8px;
+	font-weight: 700;
+}
+
+/* The article trigger normally styles a word inside a paragraph. */
+#hs-card-library .hs-card-tooltip {
+	display: block !important;
+	white-space: normal;
+	font-style: normal;
+}
+
+#hs-card-library .hscl-card.hs-card-tooltip {
+	display: flex !important;
+}
+
+#hs-card-library tr.hs-card-tooltip {
+	display: table-row !important;
+}
+
 /* ---------- Card grid ---------- */
+
+.hscl-root {
+	--hscl-cap: 6;
+	--hscl-columns: var(--hscl-initial-6, 6);
+}
 
 #hs-card-library .hscl-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	grid-template-columns: repeat(var(--hscl-columns), minmax(0, 1fr));
 	gap: 18px 14px;
 	margin-top: 16px;
 }
@@ -728,7 +812,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	margin-top: 14px;
 }
 
-#hs-card-library.hscl--detail .hscl-kinds + .hscl-detail .hscl-detail__card img {
+#hs-card-library.hscl--detail .hscl-kinds ~ .hscl-detail .hscl-detail__card img {
 	max-width: 256px;
 	aspect-ratio: 256 / 388;
 }
@@ -782,10 +866,6 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 
 #hs-card-library .hscl-detail__flavor p {
 	font: inherit;
-}
-
-#hs-card-library .hscl-section .hscl-grid {
-	grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
 }
 
 /* ---------- Battlegrounds overview ---------- */
@@ -945,6 +1025,54 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	}
 }
 
+/* Newspaper hides overflow on its page wrapper, which otherwise traps sticky descendants. */
+.hs-card-library-page #td-outer-wrap {
+	overflow: clip;
+}
+
+/* Only the controls that fit one line stay visible while scrolling. */
+#hs-card-library .hscl-filters {
+	position: sticky;
+	z-index: 8;
+	top: var(--wp-admin--admin-bar--height, 0px);
+	padding-block: 6px 10px;
+	background: var(--hscl-page);
+	border-bottom: 1px solid var(--hscl-line);
+}
+
+#hs-card-library :is(.hscl-results, .hscl-links a, .hscl-card a, .hscl-summary a, .hs-alg-tile) {
+	scroll-margin-top: calc(84px + var(--wp-admin--admin-bar--height, 0px));
+}
+
+@media (max-width: 1150px) {
+	.hscl-root { --hscl-cap: 5; --hscl-columns: var(--hscl-initial-5, 5); }
+}
+
+@media (max-width: 1023px) {
+	.hscl-root { --hscl-cap: 4; --hscl-columns: var(--hscl-initial-4, 4); }
+}
+
+@media (max-width: 1019px), (max-height: 500px) {
+	.hscl-js #hs-card-library .hscl-filters,
+	.hscl-js #hs-card-library .hscl-filters__row {
+		display: contents;
+	}
+
+	.hscl-js #hs-card-library .hscl-field--search {
+		position: sticky;
+		z-index: 8;
+		top: var(--wp-admin--admin-bar--height, 0px);
+		padding-block: 6px;
+		background: var(--hscl-page);
+	}
+
+	.hscl-js #hs-card-library .hscl-field:not(.hscl-field--search) {
+		display: inline-flex;
+		width: calc(50% - 6px);
+		margin: 4px 6px 4px 0;
+	}
+}
+
 /* ---------- Narrow screens ---------- */
 
 @media (max-width: 767px) {
@@ -952,13 +1080,18 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 		padding-top: 12px;
 	}
 
-	#hs-card-library .hscl-grid {
-		grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-		gap: 14px 10px;
+	#hs-card-library .hscl-icons--cost a:not(.hscl-icons__all) {
+		padding-inline: 1px;
 	}
 
-	#hs-card-library .hscl-section .hscl-grid {
-		grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+	.hscl-root { --hscl-cap: 3; --hscl-columns: 3; }
+
+	.hscl-js #hs-card-library .hscl-density {
+		display: none;
+	}
+
+	#hs-card-library .hscl-grid {
+		gap: 14px 10px;
 	}
 
 	/* Placeholder height of a card not yet rendered: about 235 px in the phone grid (295 px on desktop). */
@@ -1056,19 +1189,17 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	height: 3px;
 	background: var(--hscl-gold);
 	pointer-events: none;
-	transition: transform 0.2s ease, width 0.2s ease;
-}
-
-#hs-card-library .hscl-tabbar--still {
-	transition: none;
+	width: 1px;
+	transform-origin: left center;
+	transition: transform 240ms cubic-bezier(.2, .65, .25, 1);
 }
 
 #hs-card-library .hscl-fade {
-	transition: opacity 0.18s ease-out;
+	transition: opacity 220ms ease-out;
 }
 
 #hs-card-library .hscl-enter {
-	opacity: 0.2;
+	opacity: 0.35;
 }
 
 #hs-card-library.hscl-loading :is(.hscl-results, .hscl-detail, .hscl-section, .hscl-overview) {
@@ -1125,4 +1256,9 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	clip: rect(0 0 0 0);
 	white-space: nowrap;
 	border: 0;
+}
+
+
+@media (max-width: 359px) {
+	.hscl-root { --hscl-cap: 2; --hscl-columns: 2; }
 }
