@@ -189,7 +189,7 @@
 		return el;
 	}
 
-	// Keep the tab row and its moving underline when only the current link changes.
+	// Keep the tab row and its moving selection when only the current link changes.
 	function updateTabs(old, next) {
 		var links = old.querySelectorAll('a');
 		var fresh = next.querySelectorAll('a');
@@ -565,11 +565,11 @@
 		// GA4 enhanced measurement already counts history changes; a manual page_view would count twice.
 	}
 
-	/* ---------- Tabs: the gold bar slides to the current tab ---------- */
+	/* ---------- Tabs: the highlight slides to the current tab ---------- */
 
 	// Read both rows before writing either one. A wrapped row may move in two dimensions.
 	function geometry(link) {
-		return 'translate(' + link.offsetLeft + 'px,' + (link.offsetTop + link.offsetHeight - 3) + 'px) scaleX(' + link.offsetWidth + ')';
+		return 'translate(' + link.offsetLeft + 'px,' + link.offsetTop + 'px) scale(' + link.offsetWidth + ',' + link.offsetHeight + ')';
 	}
 
 	function bars() {

@@ -196,6 +196,12 @@ $standard = HS_Archetypes_Data::items( 'standard' );
 $wild     = HS_Archetypes_Data::items( 'wild' );
 $top      = HS_Archetypes_Data::sort( array_values( $standard ), 'popularity' )[0];
 
+// Three pages, with one build on the last page, for rapid paging and history.
+$key   = HS_Archetypes_Data::extra_option( 'standard', $top['slug'] );
+$extra = get_option( $key );
+$extra['decks'] = array_slice( array_pad( $extra['decks'], 13, $extra['decks'][0] ), 0, 13 );
+update_option( $key, $extra, false );
+
 echo wp_json_encode(
 	array(
 		'runs'     => $runs,

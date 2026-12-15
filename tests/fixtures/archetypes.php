@@ -703,6 +703,7 @@ $extraKey = HS_Archetypes_Data::extra_option('standard', 'c-thun-druid');
 $original = $options[$extraKey]['decks'];
 $options[$extraKey]['decks'] = array_fill(0, 7, $original[0]);
 $one = page('/archetypes/c-thun-druid/');
+check(str_contains($one, 'data-pages="2"') && str_contains($one, 'data-step="1"'), 'Pager exposes its limit and direction for quick clicks');
 check(6 === substr_count($one, 'class="hs-arch-code"') && str_contains($one, '?builds=2#hs-arch-decks'), 'First page limits card renders and links to the remaining builds');
 $two = page('/archetypes/c-thun-druid/?builds=2');
 check(1 === substr_count($two, 'class="hs-arch-code"') && str_contains($two, 'Сборка 7') && str_contains($two, '/archetypes/c-thun-druid/#hs-arch-decks'), 'Page two preserves numbering and links back to the clean URL');
