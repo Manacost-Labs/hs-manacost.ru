@@ -46,7 +46,8 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 		$query = self::query();
 		$links = '' === $query ? $selection : $selection + array( 'q' => $query );
 		// The switches stay in place on a script swap; the view below them is replaced with a cross-fade.
-		$nav  = self::format_switch( $format, $links ) . self::switcher( $format, $links );
+		$nav  = '<div class="hs-arch-tools">' . self::format_switch( $format, $links )
+			. self::search( $format, $selection, $query ) . '</div>' . self::switcher( $format, $links );
 		$html = '';
 		if ( array() === HS_Archetypes_Data::items( $format ) ) {
 			return $head . self::frame( $nav . self::view( '<p class="hs-arch-note">Статистика архетипов загружается. Загляните через несколько минут.</p>' . self::list_links( $format ) ) );
@@ -56,7 +57,6 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 			return $head . self::frame( $nav . self::view( $html . self::list_links( $format ) ) );
 		}
 		$html .= self::class_strip( $format, $links, $all_rows );
-		$html .= self::search( $format, $selection, $query );
 		$rows  = '' === $selection['class'] ? $all_rows : array_values( array_filter( $all_rows, static fn( array $row ): bool => $row['class'] === $selection['class'] ) );
 		if ( array() === $rows ) {
 			$html .= '<p class="hs-arch-note">У этого класса нет архетипов в выборке. <a href="' . esc_url( HS_Archetypes_Page::list_url( $format, array_merge( $links, array( 'class' => '' ) ) ) ) . '">Показать все классы</a></p>';
@@ -243,7 +243,7 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 		foreach ( HS_Archetypes_Data::FORMATS as $value => $option ) {
 			$html .= $value === $format
 				? '<li><span aria-current="page">' . esc_html( $option[1] ) . '</span></li>'
-				: '<li><a href="' . esc_url( HS_Archetypes_Page::list_url( $value, array_merge( $selection, array( 'class' => '' ) ) ) ) . '">' . esc_html( $option[1] ) . '</a></li>';
+				: '<li><a href="' . esc_url( HS_Archetypes_Page::list_url( $value, $selection ) ) . '">' . esc_html( $option[1] ) . '</a></li>';
 		}
 		return $html . '</ul></nav>';
 	}

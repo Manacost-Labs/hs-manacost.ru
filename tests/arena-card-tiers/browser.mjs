@@ -137,7 +137,7 @@ const barAligned = () => page.evaluate(() => {
 	}
 	const a = bar.getBoundingClientRect();
 	const b = item.getBoundingClientRect();
-	return Math.abs(a.left - b.left) < 1.5 && Math.abs(a.width - b.width) < 1.5 && Math.abs(a.bottom - b.bottom) < 1.5 && getComputedStyle(bar).borderBottomWidth === '3px';
+	return Math.abs(a.left - b.left) < 1.5 && Math.abs(a.width - b.width) < 1.5 && Math.abs(a.bottom - b.bottom) < 1.5 && getComputedStyle(bar).borderBottomWidth === '0px' && getComputedStyle(bar).backgroundColor === 'rgb(255, 202, 95)' && Math.abs(a.height - b.height) < 1.5;
 });
 check(await page.locator('.hs-swap[data-hs-swap="arena-card-tiers"] > #hs-arena-card-tiers').count() === 1 && await page.locator('template[data-hs-swap-end="arena-card-tiers"]').count() === 1, 'The page marks its changing part');
 check(await page.locator('script[src*="/hs-soft-nav/soft-nav.js"][defer]').count() === 1, 'The switch helper loads deferred');
