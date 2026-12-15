@@ -545,14 +545,34 @@ $opaquePath = HS_Card_Library_Page::bg_card_path($timewarped[136270]);
 check(null === HS_Card_Library_Snapshot::bg_stats('timewarped') && null !== request($opaquePath) && 200 === $status, 'Saved timewarp dictionary keeps the original card URL live without weekly statistics');
 check(str_contains(HS_Card_Library_Sitemap::sitemap_xml(), $opaquePath . '</loc>'), 'Fallback card remains in the sitemap');
 
-// Start a pass with its budget already spent, without delaying the test or replacing the clock.
+// Simulate reaching the BG phase after the datasets have consumed the pass budget.
+rebuild_due();
 $options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'] = 1;
 $requests = [];
-$expired = (new ReflectionMethod(HS_Card_Library_Sync::class, 'pass'))->invoke(null, $second, time() - 60);
-check(str_contains(implode(' ', $expired['errors']), 'statistics timewarped: time budget exhausted') && !in_array($warpRequest, $requests, true), 'No BG request starts after the deadline');
-check(1 === $options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'], 'Skipped statistics keep the previous check time');
+$initial = ['stats' => 0, 'pages' => 0, 'failed' => 0, 'completed' => false, 'skipped' => '', 'errors' => [], 'memory' => 0];
+$expired = (new ReflectionMethod(HS_Card_Library_Sync::class, 'pass'))->invoke(null, $initial, time() - 60);
+$datasetCalls = static fn(array $calls): array => array_filter(array_column($calls, 0), static fn($path) => str_starts_with($path, '/datasets/'));
+check(4 === count($datasetCalls($requests)) && 4 === count($requests), 'Only the four constructed datasets were requested before deferring BG');
+check(str_contains(implode(' ', $expired['errors']), 'statistics timewarped: time budget exhausted'), 'Deferred statistics report the exhausted budget');
+check(0 === $expired['pages'] && isset($scheduled[HS_Card_Library_Sync::CONTINUE_HOOK]), 'Exhausted budget leaves the catalog for a continuation');
+$deferred = $options[HS_Card_Library_Sync::BUILD_OPTION];
+unset($scheduled[HS_Card_Library_Sync::CONTINUE_HOOK]);
+$requests = [];
+$resumed = HS_Card_Library_Sync::run();
+check([] === $datasetCalls($requests), 'A continuation must not download the four datasets again');
+check($resumed['pages'] > 0 && $resumed['completed'], 'A continuation has time to import catalog pages');
+check($deferred['stats_checked'] > 1 && ['minion', 'trinket', 'timewarped'] === $deferred['stats_pending'], 'Full statistics pass records its check time and defers only skipped BG sources');
+check(in_array($warpRequest, $requests, true) && null !== HS_Card_Library_Snapshot::bg_stats('timewarped') && empty($options[HS_Card_Library_Sync::BUILD_OPTION]['stats_pending']), 'Continuation finishes pending BG statistics and clears the queue');
+
+// With no catalog job, the next cron run must also limit itself to the remaining kind.
+$options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'] = time() - 600;
+$options[HS_Card_Library_Sync::BUILD_OPTION]['stats_pending'] = ['timewarped'];
+$checked = $options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'];
+$requests = [];
 HS_Card_Library_Sync::run();
-check(in_array($warpRequest, $requests, true) && null !== HS_Card_Library_Snapshot::bg_stats('timewarped') && $options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'] > 1, 'Next pass retries deferred statistics and records the completed check');
+check([$warpRequest] === $requests && $checked === $options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'], 'Retry only the outstanding kind without moving the next full refresh');
+HS_Card_Library_Sync::run();
+check([$warpRequest] === $requests, 'Finished retries do not restart statistics on every cron run');
 
 // ---------- Routing ----------
 $std = HS_Card_Library_Snapshot::card(122871);

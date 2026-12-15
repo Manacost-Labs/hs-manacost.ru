@@ -2092,7 +2092,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-card-library/sync.php",
-        "line": 310
+        "line": 323
       },
       {
         "name": "@constant:HS_Card_Library_Snapshot::STATS_OPTION",

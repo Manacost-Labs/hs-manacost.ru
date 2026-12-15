@@ -195,14 +195,14 @@ final class HS_Card_Library_Sync {
 		$build   = is_array( $build ) ? $build : array();
 		$retired = array();
 		$changed = self::drop_retired( $build );
-		if ( time() - (int) ( $build['stats_checked'] ?? 0 ) >= self::STATS_EVERY ) {
-			list( $updated, $failed, $result['errors'], $retired, $deferred ) = self::refresh_stats( $started );
-			if ( ! $deferred ) {
+		$pending = (array) ( $build['stats_pending'] ?? array() );
+		if ( $pending || time() - (int) ( $build['stats_checked'] ?? 0 ) >= self::STATS_EVERY ) {
+			list( $result['stats'], $result['errors'], $retired, $build['stats_pending'] ) = self::refresh_stats( $started, $pending );
+			if ( ! $pending ) {
 				$build['stats_checked'] = time();
 			}
-			$result['stats']   = $updated;
-			$result['failed'] += $failed;
-			$changed           = $changed || $updated > 0;
+			$result['failed'] = count( $result['errors'] );
+			$changed          = $changed || $result['stats'] > 0;
 		}
 		if ( self::catalog_due( $build ) ) {
 			$step                = self::build_step( $build, $started );
@@ -272,12 +272,12 @@ final class HS_Card_Library_Sync {
 	}
 
 	/**
-	 * Refresh every statistics slice one dataset at a time; a failed or older slice keeps the stored one.
+	 * Refresh the constructed datasets once per full statistics interval.
+	 * A failed or older dataset keeps the stored slice.
 	 *
-	 * @param int $started Start of this pass.
-	 * @return array{0: int, 1: int, 2: list<string>, 3: list<string>, 4: bool} Updated, failed, reasons, retired parts, deferred.
+	 * @return array{0: int, 1: list<string>, 2: list<string>} Updated, reasons, retired parts.
 	 */
-	private static function refresh_stats( int $started ): array {
+	private static function refresh_datasets(): array {
 		$updated  = 0;
 		$errors   = array();
 		$manifest = get_option( HS_Card_Library_Snapshot::STATS_OPTION, array() );
@@ -306,6 +306,19 @@ final class HS_Card_Library_Sync {
 			self::release();
 		}
 		list( $retired, $updated ) = HS_Card_Library_Store::swap_stats( $previous, $manifest, $updated );
+		return array( $updated, $errors, $retired );
+	}
+
+	/**
+	 * Resume only the BG kinds that missed the deadline. Replaying the large datasets
+	 * on each continuation could exhaust every pass before the catalog makes progress.
+	 *
+	 * @param int          $started Start of this pass.
+	 * @param array<mixed> $pending Skipped BG kinds, empty for a full refresh.
+	 * @return array{0: int, 1: list<string>, 2: list<string>, 3: list<string>} Updated, reasons, retired parts, pending kinds.
+	 */
+	private static function refresh_stats( int $started, array $pending ): array {
+		list( $updated, $errors, $retired ) = $pending ? array( 0, array(), array() ) : self::refresh_datasets();
 
 		$bg      = get_option( HS_Card_Library_Snapshot::BG_STATS_OPTION, array() );
 		$bg      = is_array( $bg ) ? $bg : array();
@@ -317,11 +330,14 @@ final class HS_Card_Library_Sync {
 			$sources['timewarped'] = array( '/v1/battlegrounds/timewarped', array( HS_Card_Library_Parse_Bg::class, 'timewarped_stats' ), HS_Card_Library_Parse_Bg::TIMEWARP_QUERY );
 		}
 		$touched  = false;
-		$deferred = false;
+		$deferred = array();
 		foreach ( $sources as $kind => list( $path, $parser, $query ) ) {
+			if ( $pending && ! in_array( $kind, $pending, true ) ) {
+				continue;
+			}
 			if ( time() - $started >= self::BUDGET ) {
-				$deferred = true;
-				$errors[] = 'statistics ' . $kind . ': time budget exhausted';
+				$deferred[] = $kind;
+				$errors[]   = 'statistics ' . $kind . ': time budget exhausted';
 				continue;
 			}
 			list( $parsed, $error ) = self::fetch_parsed( $path, $parser, $query );
@@ -339,7 +355,7 @@ final class HS_Card_Library_Sync {
 		if ( $touched && ! HS_Card_Library_Store::put( HS_Card_Library_Snapshot::BG_STATS_OPTION, $bg ) ) {
 			--$updated;
 		}
-		return array( $updated, count( $errors ), $errors, $retired, $deferred );
+		return array( $updated, $errors, $retired, $deferred );
 	}
 
 	/**
