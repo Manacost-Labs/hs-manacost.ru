@@ -74,7 +74,12 @@ final class HS_IndexPilot_Topics {
 			$names = array_merge( array_column( $tags, 'name' ), $pending );
 			$names = array_map( static fn( string $name ): string => mb_strtolower( trim( $name ), 'UTF-8' ), $names );
 			$brief = HS_IndexPilot_Editorial::brief( array_values( $slugs ), $names );
-			if ( ! $rule || ( isset( $brief['group'] ) && 'decks' !== $brief['group'] ) ) {
+			if ( ! $rule ) {
+				return $brief;
+			}
+			// A category alone must not turn an unrelated tag into a class match.
+			$tag_group = HS_IndexPilot_Editorial::brief( array( 'top-decks-article' ), $names )['group'] ?? 'decks';
+			if ( 'decks' !== $tag_group && $tag_group === ( $brief['group'] ?? null ) ) {
 				return $brief;
 			}
 		}

@@ -94,6 +94,10 @@ check( 'zhrec' === ( HS_IndexPilot_Topics::selection( $cats, array(), array( 'П
 check( 'Главная' === HS_IndexPilot_Topics::selection( $cats, array(), array( 'Обзор' ) )['topic'], 'unrelated pending tag' );
 $saved = array( (object) array( 'slug' => 'prist', 'term_id' => 77, 'name' => 'Прист' ) );
 check( 'zhrec' === ( HS_IndexPilot_Topics::selection( $cats, $saved )['group'] ?? '' ), 'saved class refines generic decks' );
+$with_class = array_merge( $cats, array( (object) array( 'slug' => HS_Manacost_SEO_Decks_Routes::CLASSES['zhrec'][2], 'term_id' => 80 ) ) );
+$unrelated = array( (object) array( 'slug' => 'review', 'term_id' => 81, 'name' => 'Обзор' ) );
+check( $selected === HS_IndexPilot_Topics::selection( $with_class, $unrelated ), 'saved unrelated tag must preserve the configured topic and hub' );
+check( $selected === HS_IndexPilot_Topics::selection( $with_class, array(), array( 'Обзор' ) ), 'pending unrelated tag must preserve the configured topic and hub' );
 $dictionary['current']['json'] = json_encode( array( $generic, $exact + $generic ) );
 $selected = HS_IndexPilot_Topics::selection( $cats, array( (object) array( 'slug' => 'special', 'term_id' => 42, 'name' => 'Тест' ) ), array( 'Прист' ) );
 check( 'Сборка' === $selected['topic'], 'updated dictionary and explicit tag win' );
