@@ -57,6 +57,17 @@ assert.equal(await page.locator('#hs-meta tbody a[href^="/archetypes/"]').count(
 assert.equal(await page.locator('#hs-meta .hm-rate i').count(), fixture.standard * 2);
 const art = '#hs-meta tbody .hs-arch-thumb picture img[src*="/hs-archetypes/art/"]';
 assert(await page.locator(art).count() >= 2, 'signature art');
+assert(await page.locator(art).first().evaluate(img => {
+	const ring = img.closest('picture');
+	const style = getComputedStyle(ring);
+	const frame = ring.getBoundingClientRect();
+	const crop = img.getBoundingClientRect();
+	return frame.width === 44 && frame.height === 44 && style.borderRadius === '50%' &&
+		style.overflow === 'hidden' && parseFloat(style.borderTopWidth) > 0 &&
+		crop.width >= ring.clientWidth * 1.45 && crop.height === crop.width &&
+		Math.abs(crop.left + crop.right - frame.left - frame.right) < 1 &&
+		Math.abs(crop.top + crop.bottom - frame.top - frame.bottom) < 1;
+}), 'Padded artwork fills the circular frame on both axes');
 await page.waitForFunction(() => [...document.querySelectorAll('#hs-meta nav img, #hs-meta tbody tr:first-child img')].every(i => i.naturalWidth));
 await nav('period', 'period=week').focus();
 assert(await nav('period', 'period=week').evaluate(link => document.activeElement === link), 'desktop period is focusable');
