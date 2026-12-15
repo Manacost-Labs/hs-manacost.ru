@@ -283,29 +283,24 @@ for (const width of [25, 33, 50, 75, 100]) {
 	editor.fire('wptoolbar', placeholderEvent);
 	assert.equal(placeholderEvent.toolbar, 'core');
 }
-// A drag before the picture has a size reported uses its shown size; a caption box keeps its width.
+// A save during a drag must see the original picture. Only the outline tracks the pointer.
 {
-	const dl = element('DL', 'wp-caption alignleft', {});
-	dl.parentNode = paragraph;
-	dl.shown = 240;
-	const img = element('IMG', 'hs-img-w33', { width: '600', height: '300' });
+	const dl = element('DL', 'wp-caption alignleft');
+	const img = element('IMG', 'wp-image-5 hs-img-w33', { width: '600', height: '300' });
 	img.parentNode = dl;
-	img.shown = 230;
+	const ghost = element('IMG', img.className);
 	const { editor } = setup(img);
-	editor.fire('ObjectResizeStart', { target: img, width: 0, height: 0 });
-	assert.equal(img.className, '');
-	assert.equal(img.attrs.width, '230');
-	assert.equal(img.attrs.height, '115');
-	assert.equal(dl.style.width, '240px');
-}
-// A corner drag replaces the share with the shown pixels.
-{
-	const img = element('IMG', 'alignright hs-img-w25', { width: '800', height: '400' });
-	img.parentNode = paragraph;
-	const { editor } = setup(img);
-	editor.fire('ObjectResizeStart', { target: img, width: 175.4, height: 87.6 });
-	assert.equal(img.className, 'alignright');
-	assert.equal(img.attrs.width, '175');
-	assert.equal(img.attrs.height, '88');
+	editor.getBody = () => ({ querySelectorAll: () => [ghost] });
+	editor.fire('ObjectResizeStart', { target: img, width: 230, height: 115 });
+	assert.equal(ghost.className, 'wp-image-5');
+	assert.equal(img.className, 'wp-image-5 hs-img-w33');
+	assert.deepEqual(img.attrs, { width: '600', height: '300' });
+	assert.equal(dl.style.width, undefined);
+	// TinyMCE applies the new dimensions before it emits ObjectResized.
+	img.setAttribute('width', 180);
+	img.setAttribute('height', 90);
+	editor.fire('ObjectResized', { target: img, width: 180, height: 90 });
+	assert.equal(img.className, 'wp-image-5');
+	assert.deepEqual(img.attrs, { width: '180', height: '90' });
 }
 console.log('PASS');

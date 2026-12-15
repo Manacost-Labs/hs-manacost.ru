@@ -313,28 +313,24 @@
 			if (toolbar && isOwnImage(event.element)) event.toolbar = toolbar;
 		});
 
-		/*
-		 * Dragging a corner sets pixels; a share of the column would silently win over them. The share goes
-		 * when the drag starts: the picture keeps its shown size in pixels, the outline follows the mouse, and
-		 * the change belongs to the resize's own undo step (TinyMCE records it on ObjectResized).
-		 */
+		// Only the outline needs pixels during the drag. SaveContent may record an undo
+		// step at any time, so leave the original picture intact until mouseup.
+		var resizing = null;
 		editor.on('ObjectResizeStart', function (event) {
 			var img = event.target;
+			resizing = null;
 			if (!img || img.nodeName !== 'IMG' || !size(img)) return;
-			var shown = img.getBoundingClientRect();
-			var width = Math.round(event.width || shown.width);
-			var height = Math.round(event.height || shown.height);
-			if (width && height) {
-				img.setAttribute('width', width);
-				img.setAttribute('height', height);
-			}
-			// A caption box keeps its shown width until WordPress sets the new one when the drag ends.
-			var caption = editor.dom.getParent(img, '.wp-caption');
-			if (caption) caption.style.width = Math.round(caption.getBoundingClientRect().width) + 'px';
-			setClass(img, SIZE_RE, '');
+			resizing = img;
 			Array.prototype.forEach.call(editor.getBody().querySelectorAll('.mce-clonedresizable'), function (ghost) {
 				setClass(ghost, SIZE_RE, '');
 			});
 		});
+
+		// TinyMCE has written the pixel dimensions. Run before WordPress records
+		// the resize so undo restores the share and dimensions together.
+		editor.on('ObjectResized', function (event) {
+			if (resizing && event.target === resizing) setClass(resizing, SIZE_RE, '');
+			resizing = null;
+		}, true);
 	});
 })(window.tinymce);

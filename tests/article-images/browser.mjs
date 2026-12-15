@@ -166,6 +166,8 @@ try {
 	await page.mouse.move(corner.x + corner.width / 2, corner.y + corner.height / 2);
 	await page.mouse.down();
 	for (let step = 1; step <= 8; step++) await page.mouse.move(corner.x + corner.width / 2 - step * 10, corner.y + corner.height / 2 - step * 5);
+	// A periodic editor save can happen before the mouse is released.
+	await page.evaluate(() => tinymce.get('content').save());
 	const ghost = await frame.locator('.mce-clonedresizable').evaluate(node => Math.round(node.getBoundingClientRect().width)).catch(() => null);
 	await page.mouse.up();
 	await page.waitForTimeout(100);
