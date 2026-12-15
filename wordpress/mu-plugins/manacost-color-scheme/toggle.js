@@ -20,7 +20,7 @@
 	// The matchup matrix also owns its palette. Avoid walking every rate on each filter change.
 	var SKIP = 'img, picture, video, iframe, svg, canvas, ins, .manacost-rsya-inline, .site-partnership, .hs-decks-ad-card, [id^="yandex_rtb"], [class*="partner-placement"], .hs-scheme-toggle, .hs-hdr, [data-hs-swap="matchups"]';
 	// These switches own both contrast pairs, including dark text on a gold selection.
-	SKIP += ', .hscl-modes, .hscl-kinds, .hs-arch-formats, .hs-filter-chips--modes, .hsa-tabs, #hs-meta [data-hs-swap-nav], .hs-ctl-switch, .hs-ctl-seg, .hs-act-switch, .hs-alg-classes, .ah-classes, .hs-bgh-switch, .hs-bgt-switch, #hs-bg-catalog .switch, #hs-bg-catalog .sections, .hs-bgg-filters, .hs-bgv-item__now';
+	SKIP += ', .hscl-modes, .hscl-kinds, .hs-arch-formats, .hs-filter-chips--modes, .hsa-tabs, #hs-meta [data-hs-swap-nav], .hs-ctl-switch, .hs-ctl-seg, .hs-act-switch, .hs-alg-classes, .ah-classes, .hs-bgh-switch, .hs-bgh-seg, .hs-bgt-switch, .hs-bgt-seg, #hs-bg-catalog .switch, #hs-bg-catalog .sections, .hs-bgg-filters, .hs-bgv-item__now';
 	var MAX_ELEMENTS = 8000;
 	var ICONS =
 		'<svg class="hs-scheme-toggle__moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.4 14.6A8.5 8.5 0 0 1 9.4 3.6a.6.6 0 0 0-.8-.7 9.7 9.7 0 1 0 12.5 12.5.6.6 0 0 0-.7-.8Z"/></svg>' +

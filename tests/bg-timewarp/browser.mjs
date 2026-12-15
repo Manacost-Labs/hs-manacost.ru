@@ -238,6 +238,16 @@ for (const width of [320, 390, 768, 1024]) {
 await page.setViewportSize({ width: 1440, height: 1000 });
 await page.locator('[data-hs-bgt-view="tiers"]').click();
 
+const themeToggle = page.locator('.hs-scheme-toggle').first();
+await themeToggle.evaluate(button => button.click());
+await page.waitForFunction(() => document.documentElement.dataset.hsTheme === 'dark');
+await page.waitForTimeout(350);
+check(await page.locator('.hs-bgt-seg button[aria-pressed="true"], .hs-bgt-seg button[aria-pressed="true"] span').evaluateAll(nodes =>
+	nodes.length >= 3 && nodes.every(node => getComputedStyle(node).color === 'rgb(8, 42, 66)' &&
+		(!node.matches('button') || getComputedStyle(node).backgroundColor === 'rgb(255, 202, 95)'))
+), 'The selected anomaly, count and view keep navy text on gold in the dark theme');
+await themeToggle.evaluate(button => button.click());
+
 // Widths: no horizontal page scroll, touch-size controls.
 await page.evaluate(() => window.scrollTo(0, 0));
 for (const width of [320, 390, 640, 767, 768, 900, 1024, 1440]) {

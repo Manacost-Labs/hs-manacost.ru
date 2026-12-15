@@ -23,8 +23,9 @@ final class Manacost_Arena_Feed_View {
      * @param string $title Heading text; empty hides the header.
      * @param array  $stats latest (unix time), week, perfect (12-0 in 7 days), stale (bool),
      *                      top_class (label, count, icon).
+     * @param bool $page_heading Newspaper already outputs the arena page title.
      */
-    public static function render_header($title, array $stats) {
+    public static function render_header($title, array $stats, $page_heading = false) {
         $title = trim((string) $title);
         if ($title === '') {
             return '';
@@ -39,7 +40,11 @@ final class Manacost_Arena_Feed_View {
         ob_start();
         ?>
         <header class="maf-head">
-            <h1 class="maf-title"><?php echo esc_html($title); ?></h1>
+            <?php if (!$page_heading): ?>
+                <h1 class="maf-title"><?php echo esc_html($title); ?></h1>
+            <?php elseif ($title !== Manacost_Arena_Feed::DEFAULT_TITLE): ?>
+                <h2 class="maf-title"><?php echo esc_html($title); ?></h2>
+            <?php endif; ?>
             <p class="maf-lead">Свежие драфты игроков, которые дошли до 12 побед. Нажмите на колоду, чтобы открыть её целиком.</p>
             <?php if ($latest > 0): ?>
                 <dl class="maf-stats">

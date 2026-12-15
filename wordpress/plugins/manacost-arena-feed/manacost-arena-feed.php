@@ -310,7 +310,7 @@ final class Manacost_Arena_Feed {
             'manacost-arena-feed',
             $base_url . 'assets/arena-feed.css',
             array(),
-            self::VERSION
+            (string) filemtime(__DIR__ . '/assets/arena-feed.css')
         );
         wp_register_script(
             'manacost-arena-feed',
@@ -389,7 +389,7 @@ final class Manacost_Arena_Feed {
         ob_start();
         ?>
         <div class="maf-arena-feed" data-per-page="<?php echo esc_attr($per_page); ?>">
-            <?php echo Manacost_Arena_Feed_View::render_header($atts['title'], self::header_stats()); ?>
+            <?php echo Manacost_Arena_Feed_View::render_header($atts['title'], self::header_stats(), is_page('arena-decks')); ?>
             <?php echo $filters_html; ?>
             <div class="maf-grid" data-maf-grid>
                 <?php echo $feed['html']; ?>

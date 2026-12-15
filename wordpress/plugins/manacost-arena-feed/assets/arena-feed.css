@@ -12,7 +12,6 @@
     --maf-field: #f6f8f9;
     --maf-soft: #e7eef1;
     --maf-star: #d4a63a;
-    --maf-stripe: linear-gradient(90deg, var(--maf-gold) 0, var(--maf-gold) 56px, var(--maf-navy) 56px, var(--maf-navy) 100%);
     --maf-focus: rgba(11, 111, 135, 0.35);
     margin: 0 0 24px;
     max-width: 100%;
@@ -119,6 +118,8 @@
 
 .maf-arena-feed .maf-stat-top dd,
 .maf-arena-feed .maf-stat-fresh dd {
+    white-space: normal;
+    overflow-wrap: anywhere;
     color: var(--maf-ink);
     font-size: 18px;
 }
@@ -164,23 +165,13 @@
     display: grid;
     gap: 14px;
     margin: 0;
-    padding: 22px 20px 14px;
+    padding: 16px 20px 14px;
     overflow: hidden;
     border: 1px solid var(--maf-line-soft);
     border-radius: 8px;
     background: #fff;
     box-shadow: 0 1px 2px rgba(16, 42, 54, 0.05), 0 10px 24px rgba(16, 42, 54, 0.06);
     text-align: left;
-}
-
-.maf-filters::before {
-    position: absolute;
-    top: 0;
-    right: 0;
-    left: 0;
-    height: 4px;
-    background: var(--maf-stripe);
-    content: "";
 }
 
 .maf-fields {
@@ -487,7 +478,7 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    padding: 22px 18px 16px;
+    padding: 16px 18px;
     overflow: hidden;
     border: 1px solid var(--maf-line);
     border-radius: 6px;
@@ -496,20 +487,6 @@
     content-visibility: auto;
     contain-intrinsic-size: 520px;
     transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
-}
-
-.maf-card::before {
-    position: absolute;
-    top: 0;
-    right: 0;
-    left: 0;
-    height: 5px;
-    background: var(--maf-stripe);
-    content: "";
-}
-
-.maf-card.is-perfect::before {
-    background: linear-gradient(90deg, #8f6a22 0%, #d4a63a 45%, #f0cf7a 60%, #a67c2d 100%);
 }
 
 .maf-card:hover {
@@ -1003,7 +980,7 @@ body.maf-lightbox-open {
     }
 
     .maf-filters {
-        padding: 20px 14px 12px;
+        padding: 14px 14px 12px;
     }
 
     .maf-group {
@@ -1039,7 +1016,7 @@ body.maf-lightbox-open {
     }
 
     .maf-card {
-        padding: 20px 14px 14px;
+        padding: 14px;
     }
 
     .maf-image-link {

@@ -629,10 +629,21 @@ await stubArt(sizes, base);
 const viewport = await sizes.newPage();
 viewport.on('pageerror', e => report.errors.push(e.message));
 // Widths: nothing wider than the screen.
-for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/minions/', fixture.minion.path, warpPath, warpCard, '/library/?view=table']) {
+for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '/library/battlegrounds/minions/', fixture.minion.path, warpPath, warpCard, '/library/?view=table']) {
 	for (const width of [320, 390, 768, 1024, 1440]) {
 		await viewport.setViewportSize({ width, height: 900 });
 		await viewport.goto(`${base}${path}`);
+		if (path === '/library/battlegrounds/' && width <= 390) {
+			check(await viewport.locator('.hscl-overview a').first().evaluate(link => link.offsetHeight <= 90), 'Compact category links at ' + width);
+		}
+		if (path === warpPath && width === 320) {
+			check(await viewport.locator('.hscl-field select[name="sort"]').evaluate(el => el.clientWidth >= 170), 'Room for the selected Battlegrounds sort');
+		}
+		if (path === '/library/' && width <= 390) {
+			check(await viewport.locator('.hscl-icons--class a, .hscl-icons--cost a').evaluateAll(links =>
+				links.length > 0 && links.every(link => link.offsetWidth >= 44 && link.offsetHeight >= 44)
+			), 'Class and mana touch targets at ' + width);
+		}
 		if (path === '/library/') {
 			await viewport.locator('.hscl-setpick summary').click();
 			check(await viewport.locator('.hscl-setpick ul').evaluate(menu => {

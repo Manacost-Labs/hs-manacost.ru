@@ -220,9 +220,9 @@ html[data-hs-theme="dark"] #mc-arena tbody td { background-color: transparent !i
 	#mc-arena .ah-title h1 { font-size: 20px; letter-spacing: -.02em; }
 	#mc-arena .ah-title h1 { flex: 1; }
 	#mc-arena [data-compare] { min-height: 36px; padding: 0 10px; font-size: 13px; }
-	#mc-arena .ah-classes { order: 3; flex: 1 0 100%; display: grid; grid-template-columns: auto repeat(11, minmax(0, 1fr)); gap: 4px; margin: 0; }
-	#mc-arena .ah-classes a { width: 100%; max-width: 34px; height: auto; aspect-ratio: 1; justify-self: center; }
-	#mc-arena .ah-classes [data-all] { max-width: none; aspect-ratio: auto; height: 100%; padding: 0 8px; }
+	#mc-arena .ah-classes { order: 3; flex: 1 0 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: 0; max-width: 336px; }
+	#mc-arena .ah-classes a { width: 44px; height: 44px; justify-self: center; }
+	#mc-arena .ah-classes [data-all] { width: 44px; padding: 0 4px; }
 	#mc-arena .ah-meta > span { margin: 0; }
 	#mc-arena .ah-layout { grid-template-columns: 1fr; grid-template-rows: auto; }
 	#mc-arena .ah-ranking { grid-row: 4; }

@@ -61,6 +61,10 @@ class DeckListViewCssTest(unittest.TestCase):
         self.assertEqual(promo["width"], "min(100%, 360px)")
         self.assertEqual(promo["justify-self"], "center")
 
+    def test_feed_cards_have_no_decorative_top_stripe(self):
+        stripe = declarations(self.decks.get(".deck-card:not(.deck-shortcode):not(.hs-decks-ad-card)::before", []))
+        self.assertNotIn("border-left", stripe)
+
     def test_badge_paints_above_rarity_ring(self):
         art = declarations(self.decks[".deck-card .deck-list-card-art"])
         ring = declarations(self.decks[".deck-card .deck-list-card-art::before"])

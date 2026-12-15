@@ -52,6 +52,14 @@ class ArenaFeedRender(unittest.TestCase):
         self.assertIn('<dd>412</dd>', markup)
         self.assertNotIn('maf-stale', markup)
 
+    def test_arena_page_uses_theme_heading_and_keeps_statistics(self):
+        markup = self.render(page='arena-decks')
+        self.assertNotIn('maf-title', markup)
+        self.assertIn('<dd>412</dd>', markup)
+        self.assertIn('maf-stat-top', markup)
+        custom = self.render(page='arena-decks', atts={'title': 'Драфты редакции'})
+        self.assertIn('<h2 class="maf-title">Драфты редакции</h2>', custom)
+
     def test_partner_places_appear_only_with_a_creative(self):
         self.assertNotIn('data-slot', self.render(rows=[deck(hash='h%d' % i) for i in range(5)]))
         markup = self.render(

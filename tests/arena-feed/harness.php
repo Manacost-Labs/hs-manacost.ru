@@ -61,6 +61,7 @@ function sanitize_key($value) { return preg_replace('/[^a-z0-9_\-]/', '', strtol
 function absint($value) { return abs((int) $value); }
 function wp_unslash($value) { return $value; }
 function number_format_i18n($number, $decimals = 0) { return number_format((float) $number, $decimals, ',', ' '); }
+function is_page($slug) { return ($GLOBALS['input']['page'] ?? '') === $slug; }
 function shortcode_atts($defaults, $atts) { return array_merge($defaults, is_array($atts) ? $atts : array()); }
 function checked($a, $b) { echo (string) $a === (string) $b ? " checked='checked'" : ''; }
 function selected($a, $b) { echo (string) $a === (string) $b ? " selected='selected'" : ''; }
