@@ -326,7 +326,10 @@ final class HS_Archetypes_Assets {
 			'standard:n-zoth-dh'      => 'BE_017',
 			'standard:void-soul-dh'   => 'JAIL_732',
 			'standard:void-dh'        => 'JAIL_719',
+			'standard:quest-dk'       => 'TLC_433',
 			'standard:quest-dh'       => 'TLC_631',
+			'standard:quest-priest'   => 'TLC_817',
+			'standard:quest-mage'     => 'TLC_460',
 			'standard:harold-shaman'  => 'CATA_153',
 		);
 		if ( ( $preferred[ $key ] ?? '' ) === $card[0] ) {

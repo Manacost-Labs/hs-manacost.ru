@@ -277,12 +277,15 @@ $portraits = ['formats' => [
         'aggro' => ['name' => 'Агро', 'decks' => [['cards' => [[1, 1], [3, 2]]]]],
         'dragon' => ['name' => 'Дракон', 'decks' => [['cards' => [[1, 1]]]]],
     ]],
-    'wild' => ['items' => ['wolves' => ['name' => 'Волк', 'decks' => [['cards' => [[2, 1], [4, 1]]]]]]],
+    'wild' => ['items' => ['wolves' => ['name' => 'Агро', 'decks' => [['cards' => [[2, 1], [4, 1]]]]]]],
 ]];
 $expected_art = ['standard:aggro' => 'EX_002', 'standard:dragon' => 'EX_001', 'wild:wolves' => 'EX_003'];
 check(HS_Archetypes_Assets::signatures($portraits) === $expected_art, 'Distinct deck portraits including reprints across both formats');
 $portraits['formats']['standard']['items'] = array_reverse($portraits['formats']['standard']['items'], true);
 check(HS_Archetypes_Assets::signatures($portraits) === $expected_art, 'Popularity order cannot change the portraits');
+HS_Archetypes_Data::save_cards([1 => ['CORE_RLK_086', 'Ледяная Скорбь', 6, 'legendary'], 2 => ['TLC_433', 'Возрождение кошмара', 1, 'legendary']]);
+$quest = ['formats' => ['standard' => ['items' => ['quest-dk' => ['name' => 'Квест ДК', 'decks' => [['cards' => [[1, 1], [2, 1]]], ['cards' => [[1, 1]]]]]]]]];
+check(HS_Archetypes_Assets::signatures($quest) === ['standard:quest-dk' => 'TLC_433'], 'The quest represents the deck even when another legendary appears more often');
 HS_Archetypes_Data::save_cards($original_cards);
 $art = $options[HS_Archetypes_Assets::ART_OPTION];
 // Standard from the mulligan statistics; Wild from the builds, as their cards get known.
