@@ -3604,14 +3604,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-indexpilot-editorial/dictionary.php",
-        "line": 52
+        "line": 55
       },
       {
         "name": "hs_indexpilot_dictionary",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-indexpilot-editorial/dictionary.php",
-        "line": 274
+        "line": 312
       },
       {
         "name": "hs_ip_freshness_patches",
@@ -7541,7 +7541,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-indexpilot-editorial/dictionary.php",
-        "line": 205
+        "line": 243
       },
       {
         "name": "manage_options",

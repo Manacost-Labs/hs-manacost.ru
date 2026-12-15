@@ -20,7 +20,7 @@
   },
   "rules": [
     {
-      "patterns": ["wordpress/mu-plugins/hs-indexpilot-editorial.php", "wordpress/mu-plugins/hs-indexpilot-editorial/**", "tests/indexpilot/**", "tests/test_indexpilot_*.py", "tests/fixtures/indexpilot-*.php", "ops/seo/indexpilot-queries.py"],
+      "patterns": ["wordpress/mu-plugins/hs-indexpilot-editorial.php", "wordpress/mu-plugins/hs-indexpilot-editorial/**", "tests/indexpilot/**", "tests/test_indexpilot_*.py", "tests/fixtures/indexpilot-*.php", "ops/seo/indexpilot-queries.py", "ops/seo/indexpilot-dictionary.php"],
       "owner": "indexpilot-editorial",
       "classified": true,
       "risk": "high",

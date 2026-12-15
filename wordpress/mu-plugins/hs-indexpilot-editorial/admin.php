@@ -54,7 +54,7 @@ final class HS_IndexPilot_Admin {
 		$selected = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
 		$tab      = isset( self::TABS[ $selected ] ) ? $selected : 'dictionary';
 		if ( 'dictionary' === $tab ) {
-			wp_enqueue_script( 'hs-indexpilot-dictionary', plugins_url( 'dictionary.js', __FILE__ ), array( 'wp-api-fetch' ), '1.0', true );
+			wp_enqueue_script( 'hs-indexpilot-dictionary', plugins_url( 'dictionary.js', __FILE__ ), array( 'wp-api-fetch' ), '1.1', true );
 		}
 		echo '<div class="wrap hs-indexpilot"><h1>SEO редакции</h1><nav aria-label="SEO редакции" class="nav-tab-wrapper">';
 		foreach ( self::TABS as $key => $label ) {

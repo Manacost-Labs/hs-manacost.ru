@@ -39,15 +39,17 @@ final class HS_IndexPilot_Topics {
 	 */
 	public static function match_rules( array $rules, array $categories, array $tags ): array {
 		$best  = array();
-		$score = 0;
+		$score = array( 0, 0 );
 		foreach ( $rules as $rule ) {
-			$weight = count( $rule['categories'] ) + count( $rule['tags'] );
-			if ( ! $weight || $weight < $score || array_diff( $rule['categories'], $categories ) || array_diff( $rule['tags'], $tags ) ) {
+			$terms  = count( $rule['categories'] ) + count( $rule['tags'] );
+			$weight = array( $terms, $rule['priority'] ?? 0 );
+			if ( ! $terms || $weight < $score || array_diff( $rule['categories'], $categories ) || array_diff( $rule['tags'], $tags ) ) {
 				continue;
 			}
 			$best  = $score === $weight ? array( 'conflict' => true ) : $rule;
 			$score = $weight;
 		}
+		unset( $best['priority'] );
 		return $best;
 	}
 
@@ -60,17 +62,27 @@ final class HS_IndexPilot_Topics {
 	 * @return array<string,mixed>
 	 */
 	public static function selection( array $categories, array $tags, array $pending = array() ): array {
-		$tags = array_filter( $tags, static fn( $tag ): bool => 'home' !== $tag->slug );
-		$rule = self::match_rules(
+		$tags  = array_filter( $tags, static fn( $tag ): bool => 'home' !== $tag->slug );
+		$rule  = self::match_rules(
 			HS_IndexPilot_Dictionary::rules(),
 			array_column( $categories, 'term_id' ),
 			array_column( $tags, 'term_id' )
 		);
-		if ( $rule ) {
-			return array_intersect_key( $rule, array_flip( array( 'conflict', 'topic', 'hub', 'queries', 'questions', 'intent', 'synonyms' ) ) );
+		$slugs = array_column( $categories, 'slug', 'term_id' );
+		// Class aliases can be pending or already saved. Only refine the single general decks rule.
+		if ( ! $rule || ( ( $pending || $tags ) && empty( $rule['tags'] ) && array_keys( $slugs, 'top-decks-article', true ) === ( $rule['categories'] ?? null ) ) ) {
+			$names = array_merge( array_column( $tags, 'name' ), $pending );
+			$names = array_map( static fn( string $name ): string => mb_strtolower( trim( $name ), 'UTF-8' ), $names );
+			$brief = HS_IndexPilot_Editorial::brief( array_values( $slugs ), $names );
+			if ( ! $rule ) {
+				return $brief;
+			}
+			// A category alone must not turn an unrelated tag into a class match.
+			$tag_group = HS_IndexPilot_Editorial::brief( array( 'top-decks-article' ), $names )['group'] ?? 'decks';
+			if ( 'decks' !== $tag_group && ( $brief['group'] ?? null ) === $tag_group ) {
+				return $brief;
+			}
 		}
-		$names = array_merge( array_column( $tags, 'name' ), $pending );
-		$names = array_map( static fn( string $name ): string => mb_strtolower( trim( $name ), 'UTF-8' ), $names );
-		return HS_IndexPilot_Editorial::brief( array_column( $categories, 'slug' ), $names );
+		return array_intersect_key( $rule, array_flip( array( 'conflict', 'topic', 'hub', 'queries', 'questions', 'intent', 'synonyms' ) ) );
 	}
 }

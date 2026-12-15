@@ -124,4 +124,14 @@ $html = render_tab( array( 'ipa_csv' => $pilot ) + $form );
 check( str_contains( $html, 'Клики: 7283' ) && str_contains( $html, 'Показы: 14566' ), 'pilot size' );
 $html = render_tab( array( 'ipa_csv' => "Запрос,Клики,Показы\nколода жреца,3,12" ) + $form );
 check( str_contains( $html, 'колода жреца' ) && str_contains( $html, '3 из 12' ), 'reviewed phrases' );
+
+$rules = [];
+foreach (range(1, 130) as $id) {
+    $rules[] = ['categories' => [$id], 'tags' => [], 'topic' => 'Колоды', 'hub' => '/decks/',
+        'queries' => ["фраза $id"], 'questions' => [], 'synonyms' => [], 'intent' => 'Выбор',
+        'format' => 'Стандарт', 'priority' => $id];
+}
+$options['hs_indexpilot_dictionary']['current'] = ['version' => 1, 'owner' => 1, 'date' => 'today', 'json' => json_encode($rules)];
+$html = render_tab($form);
+check(str_contains($html, 'фраза 130 — 1 из 2') && !str_contains($html, 'фраза 131'), 'large dictionary matches only reviewed queries');
 echo "PASS\n";
