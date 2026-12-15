@@ -228,6 +228,16 @@ final class HS_IndexPilot_Dictionary {
 		return $rows;
 	}
 
+	/**
+	 * Validate import terms against this site using the same schema as the admin form.
+	 *
+	 * @param string $json Complete dictionary.
+	 * @throws InvalidArgumentException Invalid rule or unavailable term.
+	 */
+	public static function validated_json( string $json ): string {
+		return self::encode( self::parse( $json, true ) );
+	}
+
 	/** Check both taxonomy capability mappings, including custom mappings. */
 	private static function allowed(): bool {
 		if ( ! current_user_can( 'manage_options' ) ) {

@@ -69,8 +69,8 @@ final class HS_IndexPilot_Topics {
 			array_column( $tags, 'term_id' )
 		);
 		$slugs = array_column( $categories, 'slug', 'term_id' );
-		// A new class tag has no ID yet. Only refine the single general decks rule.
-		if ( ! $rule || ( $pending && empty( $rule['tags'] ) && array_keys( $slugs, 'top-decks-article', true ) === ( $rule['categories'] ?? null ) ) ) {
+		// Class aliases can be pending or already saved. Only refine the single general decks rule.
+		if ( ! $rule || ( ( $pending || $tags ) && empty( $rule['tags'] ) && array_keys( $slugs, 'top-decks-article', true ) === ( $rule['categories'] ?? null ) ) ) {
 			$names = array_merge( array_column( $tags, 'name' ), $pending );
 			$names = array_map( static fn( string $name ): string => mb_strtolower( trim( $name ), 'UTF-8' ), $names );
 			$brief = HS_IndexPilot_Editorial::brief( array_values( $slugs ), $names );

@@ -63,6 +63,14 @@ $rule = ['categories' => [11], 'tags' => [21], 'topic' => 'Жрец', 'hub' => '
          'synonyms' => ['Прист']];
 $row = $rule + ['format' => 'Стандарт'];
 $json = json_encode([$row], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+expect(is_callable([HS_IndexPilot_Dictionary::class, 'validated_json']), 'import validator unavailable');
+expect(HS_IndexPilot_Dictionary::validated_json($json) === $json && !$writes, 'validation without writes');
+try {
+    HS_IndexPilot_Dictionary::validated_json(json_encode([array_replace($row, ['tags' => [11]])]));
+    throw new RuntimeException('import accepted wrong taxonomy');
+} catch (InvalidArgumentException $expected) {
+    expect(!$writes, 'invalid import made no writes');
+}
 $preview = nonce(page(), 'preview');
 foreach (['https://example.org/', '//evil/', '/\\evil/', '/%2fhost', '/../x/', '/a?x=1'] as $path) {
     $bad = json_encode([array_replace($row, ['hub' => $path])]);

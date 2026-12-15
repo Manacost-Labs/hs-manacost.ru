@@ -92,6 +92,8 @@ $selected = HS_IndexPilot_Topics::selection( $cats, array() );
 check( 'Главная' === $selected['topic'] && ! isset( $selected['priority'] ), 'private priority' );
 check( 'zhrec' === ( HS_IndexPilot_Topics::selection( $cats, array(), array( 'Прист' ) )['group'] ?? '' ), 'pending class refines generic decks' );
 check( 'Главная' === HS_IndexPilot_Topics::selection( $cats, array(), array( 'Обзор' ) )['topic'], 'unrelated pending tag' );
+$saved = array( (object) array( 'slug' => 'prist', 'term_id' => 77, 'name' => 'Прист' ) );
+check( 'zhrec' === ( HS_IndexPilot_Topics::selection( $cats, $saved )['group'] ?? '' ), 'saved class refines generic decks' );
 $dictionary['current']['json'] = json_encode( array( $generic, $exact + $generic ) );
 $selected = HS_IndexPilot_Topics::selection( $cats, array( (object) array( 'slug' => 'special', 'term_id' => 42, 'name' => 'Тест' ) ), array( 'Прист' ) );
 check( 'Сборка' === $selected['topic'], 'updated dictionary and explicit tag win' );
