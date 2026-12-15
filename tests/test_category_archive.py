@@ -38,6 +38,41 @@ class CategoryArchiveTest(unittest.TestCase):
         for forbidden in ("innerHTML", "eval(", "localStorage", "http://", "https://"):
             self.assertNotIn(forbidden, source)
 
+    def test_prefetch_requires_intent_and_shares_click_request(self):
+        script = PLUGIN / "category-archive.js"
+        harness = r"""
+const assert = require('node:assert/strict');
+const requests = [];
+const events = {};
+const button = {
+    hidden: true,
+    closest: selector => selector === '.hs-cat-more__btn' ? button : null,
+    getAttribute: name => name === 'data-next' ? '/category/news/page/2/' : null,
+};
+global.document = {
+    readyState: 'complete',
+    querySelector: selector => selector === '[data-hs-cat-list]' ? {} : button,
+    addEventListener: (type, handler) => events[type] = handler,
+};
+global.window = {
+    location: {href: 'https://example.test/category/news/', origin: 'https://example.test'},
+    history: {pushState() {}, replaceState() {}},
+    URL, Promise, DOMParser: class {},
+    requestIdleCallback: fn => fn(),
+    addEventListener() {},
+    fetch(url) { requests.push(url); return new Promise(() => {}); },
+};
+Object.defineProperty(global, 'navigator', {value: {connection: {}}});
+require(process.argv[1]);
+assert.equal(button.hidden, false);
+assert.deepEqual(requests, []);
+events.focusin({target: button});
+assert.deepEqual(requests, ['https://example.test/category/news/page/2/']);
+events.click({target: button});
+assert.equal(requests.length, 1);
+"""
+        subprocess.run(["node", "-e", harness, str(script)], check=True, timeout=10)
+
     def test_styles_are_scoped(self):
         css = (PLUGIN / "category-archive.css").read_text(encoding="utf-8")
         body = re.sub(r"/\*.*?\*/", "", css, flags=re.S)

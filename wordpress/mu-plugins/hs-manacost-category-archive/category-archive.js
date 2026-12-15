@@ -4,8 +4,8 @@
  * - «Показать ещё» appends the next page of the same rubric under the list.
  * - Page numbers swap the list in place and update the address bar, so switching
  *   a page does not reload the Newspaper header, sidebar, ads and counters.
- * - The likely next page is fetched in advance (after load, and when a page number
- *   is hovered, focused or touched), so both actions usually happen at once.
+ * - Pages are fetched in advance only when a pagination control
+ *   is hovered, focused or touched.
  *
  * Without JavaScript the button stays hidden and the page numbers work as usual.
  * Any failure falls back to the normal navigation.
@@ -33,36 +33,18 @@
 		return m10 >= 2 && m10 <= 4 && ( m100 < 10 || m100 >= 20 ) ? 'материала' : 'материалов';
 	}
 
-	function idle( fn ) {
-		( window.requestIdleCallback || function ( cb ) {
-			return window.setTimeout( cb, 200 );
-		} )( fn, { timeout: 3000 } );
-	}
-
 	/** Same-site URL without the hash, or '' for anything we should not handle. */
 	function local( href ) {
 		var url;
+		if ( ! href ) {
+			return '';
+		}
 		try {
 			url = new window.URL( href, window.location.href );
 		} catch ( e ) {
 			return '';
 		}
 		return url.origin === window.location.origin ? url.href.split( '#' )[ 0 ] : '';
-	}
-
-	/** Start loading the first thumbnails, so the swapped list does not flash empty frames. */
-	function warm( doc ) {
-		Array.prototype.slice.call( doc.querySelectorAll( '.hs-cat-row__img' ), 0, 6 ).forEach( function ( source ) {
-			var img = new window.Image();
-			img.decoding = 'async';
-			if ( source.getAttribute( 'sizes' ) ) {
-				img.sizes = source.getAttribute( 'sizes' );
-			}
-			if ( source.getAttribute( 'srcset' ) ) {
-				img.srcset = source.getAttribute( 'srcset' );
-			}
-			img.src = source.getAttribute( 'src' ) || '';
-		} );
 	}
 
 	function remember( url, request ) {
@@ -94,7 +76,6 @@
 				if ( ! doc.querySelector( '[data-hs-cat-list]' ) ) {
 					throw new Error( 'list' );
 				}
-				warm( doc );
 				return doc;
 			} );
 		remember( url, request );
@@ -112,19 +93,6 @@
 		if ( url && ! thrifty ) {
 			load( url ).catch( function () {} );
 		}
-	}
-
-	function nextUrl() {
-		var button = document.querySelector( '.hs-cat-more__btn' );
-		return button ? button.getAttribute( 'data-next' ) || '' : '';
-	}
-
-	function loadNextEarly() {
-		idle( function () {
-			if ( nextUrl() ) {
-				loadEarly( nextUrl() );
-			}
-		} );
 	}
 
 	function setStatus( text ) {
@@ -216,7 +184,6 @@
 			list.scrollIntoView( { block: 'start' } );
 		}
 		focusFirst( list.querySelector( '.hs-cat-row' ) );
-		loadNextEarly();
 	}
 
 	/** Open a page of the rubric in place; push is false when going back or forward. */
@@ -241,7 +208,7 @@
 	}
 
 	function more( button ) {
-		var url = button.getAttribute( 'data-next' );
+		var url = local( button.getAttribute( 'data-next' ) );
 		if ( ! url || button.disabled ) {
 			return;
 		}
@@ -252,7 +219,6 @@
 			replaceControls( doc );
 			setStatus( 'Добавлено ' + result.added + ' ' + plural( result.added ) + '.' );
 			focusFirst( result.first );
-			loadNextEarly();
 		} ).catch( function () {
 			button.disabled = false;
 			button.textContent = label;
@@ -285,8 +251,9 @@
 	[ 'pointerover', 'focusin', 'touchstart' ].forEach( function ( type ) {
 		document.addEventListener( type, function ( event ) {
 			var link = pageLink( event.target );
-			if ( link ) {
-				loadEarly( link.href );
+			var button = event.target.closest ? event.target.closest( '.hs-cat-more__btn' ) : null;
+			if ( link || button ) {
+				loadEarly( link ? link.href : button.getAttribute( 'data-next' ) );
 			}
 		}, { passive: true } );
 	} );
@@ -301,9 +268,4 @@
 		window.history.replaceState( Object.assign( {}, window.history.state, { hsCat: true } ), '' );
 	} catch ( e ) {}
 	reveal();
-	if ( 'complete' === document.readyState ) {
-		loadNextEarly();
-	} else {
-		window.addEventListener( 'load', loadNextEarly );
-	}
 }() );

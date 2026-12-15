@@ -293,6 +293,13 @@ $wallpaper_page = '<html><head>' . $body_rule . '</head><body>' . $wallpaper_dec
 $wallpaperAdminId = get_current_user_id();
 wp_set_current_user(0);
 $linked_wallpaper = hs_manacost_apply_partner_wallpaper($wallpaper_page);
+$boxed_wallpaper = str_replace('<body>', '<body class="td-boxed-layout">', $wallpaper_page);
+$wallpaper_hints = hs_manacost_apply_partner_wallpaper($boxed_wallpaper);
+hs_integration_assert(substr_count($wallpaper_hints, 'data-mc-wallpaper-preload') === 2, 'missing responsive wallpaper hints');
+hs_integration_assert(substr_count($wallpaper_hints, 'fetchpriority="low"') === 2, 'wallpaper competed with LCP');
+hs_integration_assert(str_contains($wallpaper_hints, '(min-width: 1600px)" href="' . $wallpaper . '"'), 'wide wallpaper revision lost');
+hs_integration_assert(str_contains($wallpaper_hints, '(min-width: 1165px) and (max-width: 1599.98px) and (resolution: 1dppx)" href="/wp-content/uploads/2026/11/neverest_manacost_wallpaper_2400x1500-768x480.png.webp?rev=4"'), 'laptop wallpaper hint or density changed');
+hs_integration_assert(!str_contains($linked_wallpaper, 'data-mc-wallpaper-preload'), 'unboxed layout preloaded artwork');
 hs_integration_assert(str_contains($linked_wallpaper, $wallpaper_decoys . '<div class="td-theme-wrap" id="td-outer-wrap"><a '), 'link was inserted outside the theme wrapper');
 $header_page = str_replace('<main>News', '<div class="td-header-wrap td-header-style-1"></div><main>News', $wallpaper_page);
 hs_integration_assert(str_contains(hs_manacost_apply_partner_wallpaper($header_page), '<div class="td-header-wrap td-header-style-1"><a '), 'header menu must paint above the wallpaper link');
