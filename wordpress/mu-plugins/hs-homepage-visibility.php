@@ -168,6 +168,16 @@ final class HS_Homepage_Visibility {
 			return $args;
 		}
 
+		// Blue posts, beginner guides and Warcraft lore should feature new releases even after archive edits.
+		if (
+			'post_modified' === ( $args['orderby'] ?? '' ) &&
+			in_array( $args['posts_per_page'] ?? null, array( 1, '1' ), true ) &&
+			in_array( $args['cat'] ?? null, array( '1591', '9', '24' ), true )
+		) {
+			$args['orderby'] = 'date';
+			$args['order']   = 'DESC';
+		}
+
 		$existing_meta_query = $args['meta_query'] ?? array();
 		if ( ! is_array( $existing_meta_query ) ) {
 			$existing_meta_query = array();
