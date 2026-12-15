@@ -71,7 +71,7 @@ check(await page.locator('h1').count() === 1 && (await page.locator('h1').textCo
 check(await rows(page).count() === fixture.standard, 'Every Standard archetype has a row');
 check((await rows(page).first().textContent()).includes(fixture.top.name), 'Most played archetype first, with its Russian name');
 check(await page.locator('#hs-archetypes .hs-arch-table').first().evaluate(table =>
-	getComputedStyle(table.querySelector('thead th')).backgroundColor === 'rgb(7, 32, 53)' &&
+	getComputedStyle(table.querySelector('thead th')).backgroundColor === 'rgb(18, 56, 78)' &&
 	Number(getComputedStyle(table.querySelector('td.hs-arch-table__num')).fontWeight) >= 600), 'Contrasting header and stronger numeric columns');
 const popularity = await values(page, 3);
 check(popularity.every((value, index) => index === 0 || value <= popularity[index - 1]), 'Sorted by popularity by default');
@@ -131,6 +131,13 @@ const crests = await druidRows.evaluateAll(list => list.map(row => row.querySele
 check(crests.length > 0 && crests.every(src => src.includes('/druid.')), 'Class filter keeps only Druid archetypes');
 check((await page.locator('#hs-archetypes .hs-arch-classes a[aria-current] .hs-arch-classes__name').textContent()) === 'Друид', 'Current class is marked');
 
+check(await page.locator('.hs-arch-formats a').evaluate(a => new URL(a.href).searchParams.get('class') === 'druid'), 'The other format keeps the selected class');
+check(await page.locator('.hs-arch-tools').evaluate(panel => {
+	const current = panel.querySelector('[aria-current]');
+	const input = panel.querySelector('input[type="search"]');
+	return getComputedStyle(current).backgroundColor === 'rgb(255, 202, 95)' &&
+		Math.abs(current.getBoundingClientRect().top - input.getBoundingClientRect().top) < 6;
+}), 'Format and search share one desktop row with a gold selection');
 // Format switch.
 await page.goto(`${base}/archetypes/`);
 swaps = await swapsOf(page);

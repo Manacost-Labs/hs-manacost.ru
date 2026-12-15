@@ -1,0 +1,475 @@
+/* Shared by the server-rendered game tools. Keep panel contrast independent of the reading theme. */
+:root {
+	--hs-tool-panel: #082a42;
+	--hs-tool-current: #ffca5f;
+	--hs-tool-heading: #12384e;
+	--hs-tool-text: #152f41;
+	--hs-tool-tint: #eff4f7;
+	--hs-tool-good: #08724b;
+	--hs-tool-radius: 6px;
+}
+
+html[data-hs-theme="dark"] {
+	--hs-tool-text: #e7eef4;
+	--hs-tool-tint: #273844;
+	--hs-tool-good: #69d7a4;
+}
+
+/* Keep the artwork and breadcrumb, leave room for the first results. */
+body .hs-cat.hs-arch-head .hs-cat-head,
+#hscl-root .hs-cat .hs-cat-head,
+#hs-expansions .hs-exp-band {
+	min-height: 132px;
+}
+
+body .hs-cat.hs-arch-head .hs-cat-head__in,
+#hscl-root .hs-cat .hs-cat-head__in,
+#hs-expansions .hs-exp-band__in {
+	padding-block: 14px;
+}
+
+#hs-archetypes {
+	--arch-ink: var(--hs-tool-text);
+	--arch-up: var(--hs-tool-good);
+	--arch-subtle: var(--hs-tool-tint);
+	--arch-navy: var(--hs-tool-heading);
+}
+
+#hs-archetypes .hs-arch-tools,
+#hs-card-library .hscl-modes,
+:is(#hs-meta, #hs-matchups) [data-hs-swap-nav="format"] ul,
+#hs-assemble .hsa-bar .hsa-tabs {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	width: fit-content;
+	max-width: 100%;
+	box-sizing: border-box;
+	gap: 6px;
+	background: var(--hs-tool-panel);
+	border-radius: 10px;
+	padding: 5px;
+}
+
+#hs-archetypes .hs-arch-tools {
+	width: min(100%, 672px);
+}
+
+#hs-archetypes .hs-arch-tools .hs-arch-formats,
+#hs-archetypes .hs-arch-tools .hs-arch-search {
+	margin: 0;
+	min-width: 0;
+}
+
+#hs-archetypes .hs-arch-tools .hs-arch-search {
+	flex: 1 1 280px;
+}
+
+#hs-archetypes .hs-arch-tools .hs-arch-search input {
+	width: 100%;
+	border-radius: var(--hs-tool-radius);
+}
+
+#hs-archetypes .hs-arch-tools .hs-arch-formats li > :is(a, span),
+#hs-card-library .hscl-modes li > a,
+:is(#hs-meta, #hs-matchups) [data-hs-swap-nav="format"] li > a,
+#hs-assemble .hsa-bar .hsa-tabs a {
+	display: inline-flex;
+	position: relative;
+	z-index: 1;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-height: 44px;
+	padding: 4px 10px;
+	box-sizing: border-box;
+	background: transparent;
+	color: #fff;
+	font-size: 15px;
+	font-weight: 700;
+	border: 0;
+	border-radius: var(--hs-tool-radius);
+	text-decoration: none;
+}
+
+:is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups)
+:is(.hs-arch-tools, .hscl-modes, [data-hs-swap-nav="format"]) li > :is(a, span)::before {
+	content: "";
+	width: 26px;
+	height: 26px;
+	background: center / contain no-repeat url("../../plugins/wp-manacost-decks_old/assets/images/formats/standard.webp");
+}
+
+:is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups)
+:is(.hs-arch-tools, .hscl-modes, [data-hs-swap-nav="format"]) li:nth-child(2) > :is(a, span)::before {
+	background-image: url("../../plugins/wp-manacost-decks_old/assets/images/formats/wild.webp");
+}
+
+#hs-card-library .hscl-modes li > a:not([aria-current]):hover,
+#hs-archetypes .hs-arch-tools .hs-arch-formats a:not([aria-current]):hover {
+	background: #24536c;
+	color: #fff;
+}
+
+#hs-card-library .hscl-modes li:nth-child(3) > a::before {
+	background-image: url("../hs-expansions/icons/battlegrounds.webp");
+}
+
+#hs-archetypes .hs-arch-tools .hs-arch-formats li > [aria-current],
+#hs-card-library .hscl-modes li > a[aria-current],
+#hs-card-library .hscl-kinds li > a[aria-current],
+:is(#hs-meta, #hs-matchups) [data-hs-swap-nav="format"] li > a[aria-current],
+#hs-assemble .hsa-bar .hsa-tabs a[aria-current] {
+	background: var(--hs-tool-current);
+	color: var(--hs-tool-panel);
+	box-shadow: none;
+}
+
+/* The slider moves before the response. Only the confirmed link gets gold and dark text. */
+#hs-archetypes .hs-arch-tools .hs-arch-ind,
+#hs-card-library .hscl-modes .hscl-tabbar {
+	background: #24536c;
+}
+
+#hs-archetypes .hs-arch-switch {
+	margin-block: 8px;
+	gap: 6px 12px;
+}
+
+#hs-archetypes .hs-arch-switch .hs-arch-ind {
+	background: var(--hs-tool-tint);
+}
+
+#hs-archetypes .hs-arch-classes ul {
+	margin-bottom: 8px;
+	border: 0;
+}
+
+#hs-archetypes .hs-arch-classes a {
+	border-radius: var(--hs-tool-radius);
+	padding-block: 3px;
+	min-height: 44px;
+}
+
+#hs-card-library .hscl-filters {
+	margin-top: 6px;
+	padding-block: 4px;
+}
+
+#hs-card-library .hscl-links {
+	margin-top: 6px;
+}
+
+#hs-card-library .hscl-icons--class a img,
+#hs-archetypes .hs-arch-classes a img {
+	width: 36px;
+	height: 36px;
+	border-radius: 50%;
+	object-fit: cover;
+	opacity: 1;
+}
+
+#hs-card-library .hscl-icons--cost a img {
+	opacity: 1;
+}
+
+#hs-card-library .hscl-icons a[aria-current]:not(.hscl-icons__all),
+#hs-archetypes .hs-arch-classes a[aria-current] {
+	background: var(--hs-tool-panel);
+	box-shadow: inset 0 0 0 2px var(--hs-tool-current);
+}
+
+/* A formatting context keeps the sticky form beside the modes on wide constructed lists. */
+@media (min-width: 1151px) {
+	#hs-card-library :is(.hscl-icons--class, .hscl-icons--cost) {
+		display: inline-flex;
+		max-width: 100%;
+		vertical-align: middle;
+	}
+
+	#hs-card-library .hscl-icons--class {
+		margin-inline-end: 16px;
+	}
+
+	.hscl-js #hs-card-library .hscl-modes:has(+ .hscl-filters) {
+		float: left;
+		margin: 6px 12px 0 0;
+	}
+
+	.hscl-js #hs-card-library .hscl-modes + .hscl-filters {
+		display: flow-root;
+		margin-top: 0;
+		border: 0;
+	}
+
+	.hscl-js #hs-card-library .hscl-modes + .hscl-filters .hscl-filters__row {
+		grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+		gap: 8px;
+	}
+
+	.hscl-js #hs-card-library .hscl-modes + .hscl-filters .hscl-field--search {
+		grid-column: auto;
+	}
+}
+
+@media (max-width: 520px) {
+	#hs-card-library .hscl-modes li > a,
+	#hs-archetypes .hs-arch-tools .hs-arch-formats li > :is(a, span) {
+		font-size: 14px;
+		padding-inline: 6px;
+	}
+
+	#hs-card-library .hscl-modes ul {
+		display: grid;
+		grid-template-columns: auto auto minmax(0, 1fr);
+		gap: 2px;
+	}
+
+	#hs-card-library .hscl-modes li > a {
+		flex-direction: column;
+		gap: 2px;
+		height: 100%;
+		line-height: 1.15;
+		white-space: normal;
+		text-align: center;
+	}
+
+	#hs-card-library .hscl-icons {
+		gap: 2px 6px;
+	}
+
+	#hs-card-library .hscl-icons--class a:not(.hscl-icons__all) {
+		padding-inline: 1px;
+	}
+
+	.hscl-js #hs-card-library .hscl-field--search > span {
+		position: absolute;
+		clip-path: inset(50%);
+		width: 1px;
+		height: 1px;
+	}
+}
+
+@media (min-width: 500px) and (max-width: 1019px) {
+	.hscl-js #hs-card-library .hscl-filters__row:has(select[name="rank"]) .hscl-field:not(.hscl-field--search) {
+		width: calc(33.333% - 6px);
+	}
+}
+
+/* A delayed response leaves all controls usable and the result height intact. */
+#hs-archetypes .hs-arch-view.is-loading .hs-arch-scroll,
+#hs-card-library.hscl-loading .hscl-results,
+.hs-swap.is-loading :is(.mu-scroll, .hm-empty, .hs-ctl-table) {
+	position: relative;
+}
+
+#hs-archetypes .hs-arch-view.is-loading .hs-arch-scroll::after,
+#hs-card-library.hscl-loading .hscl-results::after,
+.hs-swap.is-loading :is(.mu-scroll, .hm-empty, .hs-ctl-table)::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+	pointer-events: none;
+	background: repeating-linear-gradient(to bottom, var(--hs-tool-tint) 0 32px, transparent 32px 44px);
+}
+
+:is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups)
+:is(.hs-arch-tools, .hscl-modes, [data-hs-swap-nav="format"]) a:focus-visible {
+	outline: 2px solid #fff;
+	outline-offset: 1px;
+}
+
+/* The same filled selection for plain links, radio groups and the animated swap layer. */
+:is(#hs-meta, #hs-matchups) :is(.hm-controls, .mu-filters) {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-start;
+	align-items: center;
+	gap: 8px 16px;
+	border: 0;
+	margin-bottom: 12px;
+}
+
+:is(#hs-meta, #hs-matchups) :is(.hm-controls, .mu-filters) nav {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	border: 0;
+	max-width: 100%;
+}
+
+:is(#hs-meta, #hs-matchups) nav:not([data-hs-swap-nav="format"]) ul {
+	gap: 2px;
+}
+
+:is(#hs-meta, #hs-matchups) nav:not([data-hs-swap-nav="format"]) li a {
+	padding-inline: 8px;
+	border-radius: var(--hs-tool-radius);
+	text-decoration: none;
+}
+
+@media (max-width: 767px) {
+	#hs-meta .hm-controls {
+		gap: 4px;
+	}
+
+	/* Each navigation already has an accessible name. Keep the primary choices in two rows. */
+	#hs-meta .hm-controls > nav > strong {
+		display: none;
+	}
+
+	#hs-meta .hm-controls > [data-hs-swap-nav="class"] li a {
+		box-sizing: border-box;
+		padding-inline: 4px;
+	}
+
+	#hs-meta .hm-controls > [data-hs-swap-nav="rank"] li a {
+		padding-inline: 5px;
+	}
+}
+
+:is(#hs-meta, #hs-matchups, #hs-arena-card-tiers) [data-hs-swap-nav] li > a {
+	position: relative;
+	z-index: 1;
+}
+
+:is(#hs-meta, #hs-matchups) nav ul:not(.has-swap-bar) a[aria-current],
+:is(#hs-meta, #hs-matchups) nav .hs-swap-bar,
+#hs-arena-card-tiers .hs-ctl-switch .hs-swap-bar,
+#hs-arena-card-tiers .hs-ctl-switch ul:not(.has-swap-bar) a[aria-current],
+#hs-arena-card-tiers .hs-ctl-seg input:checked + span,
+#hs-arena-class-tiers .hs-act-switch button[aria-pressed="true"],
+#hs-arena-legendaries .hs-alg-classes button[aria-pressed="true"],
+#mc-arena .ah-classes a[aria-current],
+#hs-bg-heroes .hs-bgh-switch .hs-swap-bar,
+#hs-bg-timewarp .hs-bgt-switch .hs-swap-bar,
+#hs-bg-catalog .topline .switch button[aria-pressed="true"],
+#hs-bg-catalog #view .sections a.current,
+#hs-bg-games .hs-bgg-filters .hs-bgg-opt.is-current,
+#hs-bg-video .hs-bgv-item[aria-current="true"] .hs-bgv-item__now {
+	background: var(--hs-tool-current);
+	color: var(--hs-tool-panel);
+	border-radius: var(--hs-tool-radius);
+	box-shadow: none;
+}
+
+:is(#hs-meta, #hs-matchups) [data-hs-swap-nav] li a[aria-current],
+#hs-arena-card-tiers .hs-ctl-switch ul.has-swap-bar a[aria-current="page"] {
+	color: var(--hs-tool-panel);
+	text-decoration: none;
+}
+
+#hs-arena-card-tiers .hs-ctl-switch .hs-swap-bar {
+	border: 0;
+}
+
+#hs-arena-card-tiers .hs-ctl-switch a[aria-current] .hs-ctl-switch__all,
+#hs-arena-card-tiers .hs-ctl-seg input:checked + span small {
+	color: inherit;
+	border-color: currentColor;
+}
+
+#hs-arena-card-tiers .hs-ctl-switch li a,
+#hs-arena-card-tiers .hs-ctl-seg label span,
+#hs-bg-catalog #view .sections a {
+	border-bottom: 0;
+}
+
+#hs-bg-catalog #view .sections a {
+	min-height: 44px;
+	padding: 4px 8px;
+	border-radius: var(--hs-tool-radius);
+}
+
+#hs-matchups .mu-pages [aria-current],
+#hs-expansions .hs-exp-years li a,
+#hs-bg-video .hs-bgv-playlist a[aria-current] {
+	background: var(--hs-tool-tint);
+	color: var(--hs-tool-text);
+	border-radius: var(--hs-tool-radius);
+	box-shadow: none;
+}
+
+#hs-expansions .hs-exp-years ul {
+	gap: 6px;
+	padding-bottom: 8px;
+	border: 0;
+}
+
+#hs-expansions .hs-exp-years li a {
+	padding: 10px 12px;
+}
+
+#hs-expansions .hs-exp-years li a:is(:hover, :focus-visible),
+#hs-expansions .hs-exp-year:target h2 {
+	background: var(--hs-tool-heading);
+	color: #fff;
+	text-decoration: none;
+}
+
+#hs-arena-class-tiers .hs-act-picks button[aria-pressed="true"],
+#mc-arena .ah-classes a[aria-current] {
+	border-radius: 50%;
+	box-shadow: 0 0 0 2px var(--hs-tool-current);
+}
+
+#mc-arena .ah-classes a[data-all] {
+	border-radius: var(--hs-tool-radius);
+}
+
+#hs-assemble .hsa-tabs::before,
+#hs-meta caption::after,
+#hs-arena-card-tiers .hs-ctl-band::after,
+#hs-arena-card-tiers .hs-ctl-h2::after,
+#hs-arena-class-tiers .hs-act-class::before {
+	content: none;
+}
+
+#hs-meta caption,
+#hs-matchups .mu-own,
+#hs-matchups .mu-scroll,
+#hs-card-library .hscl-metrics div {
+	border-block: 0;
+}
+
+#mc-arena .ah-bar,
+html #hs-arena-card-tiers .hs-ctl-class > a,
+html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
+	background-image: none;
+}
+
+#hs-arena-card-tiers .hs-ctl-class > a {
+	border-top: 1px solid var(--ctl-line);
+	border-radius: var(--hs-tool-radius);
+}
+
+:is(#hs-arena-class-tiers, #hs-arena-legendaries, #hs-arena-card-tiers, #hs-bg-games)
+:is(.hs-act-band, .hs-alg-band, .hs-ctl-band, .hs-bgg-head:not(.hs-bgg-head--game)) {
+	min-height: 132px;
+}
+
+:is(#hs-arena-class-tiers, #hs-arena-legendaries, #hs-arena-card-tiers, #hs-bg-games)
+:is(.hs-act-band__in, .hs-alg-band__in, .hs-ctl-band__in, .hs-bgg-head__in) {
+	padding-block: 14px;
+}
+
+#hs-meta table thead th,
+#hs-card-library .hscl-table thead th,
+#hs-arena-card-tiers .hs-ctl-table thead th {
+	background-color: var(--hs-tool-heading);
+	color: #fff;
+	border-top: 0;
+}
+
+:is(#hs-meta, #hs-card-library, #hs-arena-card-tiers) table thead th :is(a, button) {
+	color: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#hs-card-library .hscl-icons a img,
+	#hs-archetypes .hs-arch-classes a {
+		transition: none;
+	}
+}

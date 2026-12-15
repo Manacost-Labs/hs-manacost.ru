@@ -24,9 +24,38 @@ final class HS_Soft_Nav {
 	public static function register(): void {
 		// Before the pages enqueue their scripts (priority 10).
 		add_action( 'wp_enqueue_scripts', array( self::class, 'register_script' ), 1 );
+		add_action( 'wp_enqueue_scripts', array( self::class, 'tool_styles' ), 100 );
 		// A switch must answer the first tap, not wait for optimizer-delayed scripts.
 		add_filter( 'rocket_delay_js_exclusions', array( self::class, 'exclude_script' ) );
 		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'exclude_script' ) );
+	}
+
+	/** Load the common controls only alongside a tool that owns the page. */
+	public static function tool_styles(): void {
+		$handles = array(
+			'hs-archetypes',
+			'hs-card-library',
+			'hs-meta',
+			'hs-matchups',
+			'hs-assemble',
+			'hs-bg-heroes',
+			'hs-bg-timewarp',
+			'hs-bg-games',
+			'hs-bg-strategies',
+			'hs-bg-video',
+			'hs-arena-hub',
+			'hs-arena-class-tiers',
+			'hs-arena-card-tiers',
+			'hs-arena-legendaries',
+			'hs-expansions',
+		);
+		foreach ( $handles as $handle ) {
+			if ( wp_style_is( $handle, 'enqueued' ) ) {
+				$file = 'hs-soft-nav/tools.css';
+				wp_enqueue_style( 'hs-tool-controls', plugin_dir_url( __FILE__ ) . $file, array( $handle ), (string) filemtime( __DIR__ . '/' . $file ) );
+				return;
+			}
+		}
 	}
 
 	/** The script, registered for the pages that depend on it. */
