@@ -164,18 +164,8 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 	 */
 	private static function feed_row( array $deck, ?array $cards, string $title, string $hero, string $format, string $url = '' ): array {
 		$tiles = '';
-		$list  = array();
 		foreach ( (array) $cards as $card ) {
-			$id                   = rawurlencode( $card['id'] );
-			$list[ $card['dbf'] ] = array(
-				'dbf_id'        => $card['dbf'],
-				'name'          => $card['name'],
-				'rarity'        => strtolower( $card['rarity'] ),
-				'cost'          => $card['cost'],
-				'art_image_raw' => 'https://art.hearthstonejson.com/v1/256x/' . $id . '.webp',
-				'raw_image'     => HS_Card_Tile::RENDER . $id . '.png',
-			);
-			$tiles               .= '<li>' . self::tile( $card, (int) $card['n'] ) . '</li>';
+			$tiles .= '<li>' . self::tile( $card, (int) $card['n'] ) . '</li>';
 		}
 		return array(
 			'title'      => $title,
@@ -186,9 +176,36 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 			'winrate'    => $deck['wr'],
 			'permalink'  => $url,
 			'mode'       => $format,
-			'list_cards' => $list,
 			'cards_html' => '' !== $tiles ? '<ul class="hs-alg-tiles hs-arch-tiles" aria-label="' . esc_attr( 'Карты колоды ' . $title ) . '">' . $tiles . '</ul>' : '',
 		);
+	}
+
+	/**
+	 * Reuse the imported dictionary for portraits, including off-deck cards.
+	 *
+	 * @param array<string, mixed> $deck Decoded build.
+	 * @param string               $code Deck string.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function portraits( array $deck, string $code ): array {
+		$dictionary = HS_Archetypes_Data::cards();
+		$list       = array();
+		foreach ( array_merge( array_column( $deck['cards'], 0 ), HS_Archetypes_Data::sideboard_ids( $code ) ) as $dbf ) {
+			if ( ! isset( $dictionary[ $dbf ] ) ) {
+				continue;
+			}
+			list( $key, $name, $cost, $rarity ) = $dictionary[ $dbf ];
+			$id                                 = rawurlencode( (string) $key );
+			$list[ $dbf ]                       = array(
+				'dbf_id'        => $dbf,
+				'name'          => $name,
+				'rarity'        => strtolower( (string) $rarity ),
+				'cost'          => $cost,
+				'art_image_raw' => 'https://art.hearthstonejson.com/v1/256x/' . $id . '.webp',
+				'raw_image'     => HS_Card_Tile::RENDER . $id . '.png',
+			);
+		}
+		return $list;
 	}
 
 	/**
@@ -205,8 +222,9 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 				continue;
 			}
 			// Old shards can contain a local post path. Only link by an explicit archetype slug.
-			$url           = empty( $deck['slug'] ) ? '' : HS_Archetypes_Page::detail_url( $deck['format'], $deck['slug'] ) . '#hs-arch-decks';
-			$rows[ $code ] = self::feed_row( $deck, HS_Archetypes_Data::deck_cards( $data ), $deck['name'], $deck['class'] ?? '', $deck['format'], $url );
+			$url                         = empty( $deck['slug'] ) ? '' : HS_Archetypes_Page::detail_url( $deck['format'], $deck['slug'] ) . '#hs-arch-decks';
+			$rows[ $code ]               = self::feed_row( $deck, HS_Archetypes_Data::deck_cards( $data, array(), true ), $deck['name'], $deck['class'] ?? '', $deck['format'], $url );
+			$rows[ $code ]['list_cards'] = self::portraits( $data, $code );
 		}
 		if ( ! $rows ) {
 			return '';

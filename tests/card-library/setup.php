@@ -83,9 +83,14 @@ $activation = activate_plugin( 'wp-manacost-decks_old/unified-hs-plugins.php' );
 if ( is_wp_error( $activation ) ) {
 	$fail( $activation->get_error_message() );
 }
-HS_Archetypes_Data::save_cards( array( 122871 => array( $standard['id'], $standard['name'], 8, 'LEGENDARY' ) ) );
+HS_Archetypes_Data::save_cards(
+	array(
+		122871 => array( $standard['id'], 'Ebyssian', 8, 'LEGENDARY' ),
+		17     => array( 'EX1_001', 'Хранительница тайн', 1, 'RARE' ),
+	)
+);
 $build = array(
-	'code'   => 'AAECAR8B978HAAA=',
+	'code'   => 'AAECAR8B978HAAABARH3vwcAAA==',
 	'class'  => 'hunter',
 	'name'   => 'Охотник',
 	'format' => 'standard',

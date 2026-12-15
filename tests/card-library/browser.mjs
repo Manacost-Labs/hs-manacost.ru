@@ -490,6 +490,7 @@ check(await deck.locator('.deck-image--cards .hs-alg-tile').first().isVisible(),
 await page.locator('.hscl-builds [data-view="list"]').press('Enter');
 check(await deck.locator('.deck-list-row').isVisible() && !await deck.locator('.deck-image--cards').isVisible(), 'Keyboard switches to feed rows');
 check(await deck.locator('.deck-list-card-art[data-cost="8"] img').isVisible() && await deck.locator('.deck-list-curve').isVisible(), 'The imported list retains card art and the mana curve');
+check(await deck.locator('.deck-list-sideboard img[alt="Хранительница тайн"]').isVisible(), 'The imported list retains sideboard cards outside the curve');
 const rankLink = page.locator('[aria-labelledby="hscl-rank"] a:not([aria-current])').first();
 check(await rankLink.count() === 1, 'The card page offers another rank');
 {
