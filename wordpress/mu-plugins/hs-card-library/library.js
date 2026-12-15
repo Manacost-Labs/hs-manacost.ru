@@ -216,6 +216,18 @@
 		if (old.matches('.hscl-modes, .hscl-kinds') && updateTabs(old, next, changed)) {
 			return true;
 		}
+		// Removing a focused crest forces layout in the middle of the swap. When the
+		// choices are stable, only their URLs, rel and current selection change.
+		if (old.matches('.hscl-icons') && old.contains(document.activeElement)) {
+			var icons = old.querySelectorAll('a');
+			var fresh = next.querySelectorAll('a');
+			if (icons.length === fresh.length && Array.from(icons).every(function (link, i) {
+				return link.innerHTML === fresh[i].innerHTML;
+			})) {
+				icons.forEach(function (link, i) { attributes(link, fresh[i]); });
+				return true;
+			}
+		}
 		var classes = ['hscl-fade', 'hscl-enter'].filter(function (name) {
 			return old.classList.contains(name);
 		});
@@ -1069,6 +1081,11 @@
 		var anchor = tab || link.closest('.hscl-links');
 		var anchorTop = anchor ? anchor.getBoundingClientRect().top : 0;
 		if (tab) {
+			// A programmatic click (or a tap in Safari) may leave focus on a
+			// filter that disappears when the new mode replaces its form.
+			if (root.contains(document.activeElement) && document.activeElement !== link) {
+				link.focus({ preventScroll: true });
+			}
 			var bar = tab.querySelector('.hscl-tabbar');
 			if (bar) {
 				bar.style.transform = geometry(link);
