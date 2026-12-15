@@ -111,7 +111,7 @@ try {
 <ul class="hs-decks-context"><li>Счётчики</li></ul></section>
 <aside class="site-partnership">Реклама</aside>
 <main class="td-main-content"><div class="td-page-content">
-  <div class="hs-decks-class-header hs-decks-head"></div>
+  <div class="hs-decks-class-header hs-decks-head"><div class="hs-decks-leaders hs-decks-context">Лидеры Стандарта</div></div>
   <form id="hs-decks-filter-form"><input type="radio" name="hs_class" value="mag"></form>
   <div id="decks-grid" data-server-feed="1"></div>
   <nav class="hs-decks-class-nav"><a data-feed-class="mag" data-heading="Топ колоды Мага Hearthstone"></a></nav>
@@ -129,7 +129,8 @@ try {
     await page.locator('input[name=hs_class]').check();
     await page.getByText('Сетка обновлена').waitFor();
     assert.equal(await page.locator('.hs-decks-top h1').innerText(), 'Топ колоды Мага Hearthstone');
-    assert.ok(await page.locator('.hs-decks-context').isHidden(), 'banner counters follow the filters');
+    assert.ok(await page.locator('.hs-decks-top .hs-decks-context').isHidden(), 'banner counters follow the filters');
+    assert.ok(await page.locator('.hs-decks-leaders').isHidden(), 'overall ranking hides when selecting a class');
     assert.deepEqual(errors, []);
     console.log('SEO events, clipboard fallback and lifted banner PASS');
 } finally {

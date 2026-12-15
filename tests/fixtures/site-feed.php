@@ -210,8 +210,16 @@ $updates = array(
 	new WP_Post( 22, 'Обновление 38.2.1: баланс', array( 'novosti' ), $day1 ),
 	new WP_Post( 23, 'Обновление 38.2', array( 'novosti' ), $day0 ),
 );
+$updates[2]->post_excerpt = 'Изменены <b>три карты</b> Стандарта.';
+$updates[] = new WP_Post( 24, 'Обновление 38.2', array( 'novosti' ), $day0 );
+foreach ( range( 1, 5 ) as $i ) {
+	$updates[] = new WP_Post( 24 + $i, 'Обновление 37.' . ( 6 - $i ), array( 'novosti' ), $day0 );
+}
 $links = HS_Site_Feed_Render::updates( $updates );
-check( str_contains( $links, '/p/22/' ) && str_contains( $links, '38.2.1' ) && 1 === substr_count( $links, '/p/' ), 'latest release only' );
+check( str_contains( $links, '<h1>Новости и обновления Hearthstone</h1>' ), 'main heading' );
+check( str_contains( $links, 'Изменены три карты Стандарта.' ) && ! str_contains( $links, '<b>' ), 'plain summary' );
+check( ! str_contains( $links, '/p/24/' ) && ! str_contains( $links, '/p/28/' ), 'distinct patches, limit five' );
+check( str_contains( $links, '/p/22/' ) && str_contains( $links, '38.2.1' ) && 5 === substr_count( $links, '/p/' ), 'five releases' );
 check( str_contains( $links, '/category/novosti/' ), 'archive' );
 check( 1 === substr_count( $links, '/hearthstone-top-decks/' ), 'decks from updates' );
 $updates[2]->post_password = 'protected';
