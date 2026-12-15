@@ -62,7 +62,7 @@ function wp_strip_all_tags($text) { return trim(strip_tags((string) $text)); }
 function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
 function wp_get_environment_type() { return $GLOBALS['environment'] ?? 'production'; }
 function home_url($path = '') { return 'https://' . ($GLOBALS['home_host'] ?? 'hs-manacost.ru') . $path; }
-function plugin_dir_url($file) { return str_replace(dirname(__DIR__, 2) . '/wordpress/mu-plugins', 'https://hs-manacost.ru/wp-content/mu-plugins', dirname($file)) . '/'; }
+function plugin_dir_url($file) { return str_replace(dirname(__DIR__, 2) . '/wordpress/mu-plugins', 'https://fixture.invalid/wp-content/mu-plugins', dirname($file)) . '/'; }
 class WP_Term { public function __construct(public string $name, public string $slug) {} }
 function get_category_by_slug($slug) { return $GLOBALS['categories'][$slug] ?? false; }
 function get_category_link($term) { return 'https://hs-manacost.ru/category/gajdy-hearthstone/' . $term->slug . '/'; }
@@ -194,7 +194,7 @@ $html = HS_Arena_Legendaries_Render::page($groups, $read['fetched_at']);
 check(substr_count($html, '<h1') === 1 && str_contains($html, '<h1 class="hs-alg-band__title">Легендарные группы на Арене</h1>'), 'One page heading, in the band');
 check(str_contains($html, '<main id="hs-arena-legendaries" class="hs-alg"') && strpos($html, 'hs-alg-headwrap') < strpos($html, 'td-main-content-wrap'), 'Heading band above the content frame, like the category pages');
 check(str_contains($html, '<nav class="hs-alg-band__crumbs" aria-label="Вы здесь"><a href="https://hs-manacost.ru/">Главная</a><span class="hs-alg-band__sep" aria-hidden="true">›</span><a href="https://hs-manacost.ru/category/gajdy-hearthstone/arena-hearthstone/">Арена</a><span class="hs-alg-band__sep" aria-hidden="true">›</span><span aria-current="page">Легендарные группы</span></nav>'), 'Crumbs through the Arena rubric');
-check(str_contains($html, 'class="hs-alg-band__art" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp" srcset="https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp 700w, https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-1400.webp 1319w"'), 'The Arena art of the category pages');
+check(str_contains($html, 'class="hs-alg-band__art" src="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp" srcset="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp 700w, https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-1400.webp 1319w"'), 'The Arena art of the category pages');
 check(!str_contains($html, 'каждый час'), 'No promise of hourly updates: the Data API refreshes the dataset twice a day');
 check(str_contains($html, '<b>7</b> групп</li>') && str_contains($html, 'обновлено <b><time datetime="2026-12-05T17:00:05+00:00">5 December, 17:00</time></b>'), 'Group count and collection time in the band');
 check(substr_count($html, '<li class="hs-alg-group"') === 7 && substr_count($html, '<h2 class="screen-reader-text"') === 7, 'Seven groups, each with a heading');
@@ -229,7 +229,7 @@ ini_set('serialize_precision', '-1');
 check(str_contains($html, 'data-search="г&#039;уун гематург кровь вампира кровавое отродье"'), 'Search text in lower case');
 check(str_contains($html, 'data-marks="{&quot;winrate&quot;:[50,45]}"'), 'Win rate marks shared with the script');
 check(str_contains($html, 'placeholder="Найти карту: Г&#039;уун, Радж"'), 'Search examples are the two most picked');
-check(substr_count($html, 'class="hs-alg-class"') === 11 && preg_match('~data-class="death-knight" aria-pressed="false" title="Рыцарь смерти"><img src="https://hs-manacost\.ru/wp-content/mu-plugins/hs-arena-legendaries/classes/deathknight\.webp\?ver=[0-9a-f]{8}"~u', $html), 'Eleven class buttons with icons, versioned by their file');
+check(substr_count($html, 'class="hs-alg-class"') === 11 && preg_match('~data-class="death-knight" aria-pressed="false" title="Рыцарь смерти"><img src="https://fixture\.invalid/wp-content/mu-plugins/hs-arena-legendaries/classes/deathknight\.webp\?ver=[0-9a-f]{8}"~u', $html), 'Eleven class buttons with icons, versioned by their file');
 check(substr_count($html, 'data-controls>') === 2 && !str_contains($html, 'data-controls hidden'), 'Controls keep their place from the first paint, so the list never jumps');
 check(str_contains($html, '<div class="hs-alg-search"><label>') && str_contains($html, 'aria-keyshortcuts="/"></label><button type="button" class="hs-alg-search__clear" data-clear hidden title="Очистить поиск">'), 'Search with a shortcut and its own clear button, outside the label so the field keeps its name');
 check(str_contains($html, '<button type="button" class="hs-alg-reset" data-reset>Сбросить фильтры</button>'), 'Nothing found offers a reset');
@@ -294,7 +294,7 @@ foreach (['rocket_buffer', 'rocket_performance_hints_buffer'] as $buffer) {
 }
 $rocketHead = '<head><link rel="preload" data-rocket-preload as="style" href="https://hs-manacost.ru/fonts.css" rel="preload">' . "\n"
     . '<link rel="preload" data-rocket-preload as="image" href="https://art.hearthstonejson.com/v1/256x/BE_287.jpg" fetchpriority="high">' . "\n"
-    . '<link rel="preload" as="image" href="https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp" fetchpriority="high">' . "\n</head>";
+    . '<link rel="preload" as="image" href="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp" fetchpriority="high">' . "\n</head>";
 $dropped = HS_Arena_Legendaries_Page::drop_rocket_preloads($rocketHead);
 check(!str_contains($dropped, 'BE_287.jpg') && str_contains($dropped, 'as="style"') && str_contains($dropped, 'gurubashi-700.webp'), 'Only WP Rocket image preloads go: fonts and the page own heading art preload stay');
 // WP Rocket's own lazy-load pass, in the mode the page asks for.
@@ -308,7 +308,7 @@ check(!str_contains($rocket, 'data-lazy-src') && !str_contains($rocket, '<noscri
 ob_start();
 HS_Arena_Legendaries_Page::head();
 $head = (string) ob_get_clean();
-check(str_contains($head, '<link rel="preload" as="image" href="https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp" imagesrcset="https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp 700w, https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-1400.webp 1319w" imagesizes="(max-width: 767px) 100vw, 900px" fetchpriority="high">'), 'Heading art preloaded with the same set and sizes as the image');
+check(str_contains($head, '<link rel="preload" as="image" href="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp" imagesrcset="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp 700w, https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-1400.webp 1319w" imagesizes="(max-width: 767px) 100vw, 900px" fetchpriority="high">'), 'Heading art preloaded with the same set and sizes as the image');
 check(str_contains($head, '<noscript><style>#hs-arena-legendaries [data-controls]{display:none!important}</style></noscript>'), 'Without JavaScript the controls are hidden');
 
 // ---------- SEO ----------
@@ -321,8 +321,8 @@ check(HS_Arena_Legendaries_Seo::robots(['index' => true, 'follow' => true]) === 
 $head = '<meta property="og:title" content="Hearthstone">' . "\n" . '<meta property="og:description" content="Главная">' . "\n" . '<meta name="twitter:title" content="Hearthstone">' . "\n" . '<meta name="description" content="Лента">';
 $corrected = HS_Arena_Legendaries_Seo::social_head($head);
 check(substr_count($corrected, 'content="Легендарные группы на Арене Hearthstone — процент побед') === 2 && !str_contains($corrected, 'Главная') && str_contains($corrected, '<meta name="description" content="Лента">'), 'Social title and description replace the home page ones');
-$art = 'https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-1400.webp';
-$share = 'https://hs-manacost.ru/wp-content/mu-plugins/hs-arena-legendaries/share.jpg';
+$art = 'https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-1400.webp';
+$share = 'https://fixture.invalid/wp-content/mu-plugins/hs-arena-legendaries/share.jpg';
 check(is_file($base . 'share.jpg') && getimagesize($base . 'share.jpg')[0] === 838 && getimagesize($base . 'share.jpg')[1] === 439 && getimagesize($base . 'share.jpg')['mime'] === 'image/jpeg', 'Link preview picture: JPEG, 1.91:1, the size the tags declare');
 $logo = '<meta property="og:image" content="https://hs-manacost.ru/logo.png">' . "\n" . '<meta property="og:image:width" content="512">' . "\n" . '<meta property="og:image:height" content="512">' . "\n" . '<meta name="twitter:image" content="https://hs-manacost.ru/logo.png">';
 $pictured = HS_Arena_Legendaries_Seo::social_head($logo);

@@ -1537,7 +1537,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-homepage-visibility.php",
-        "line": 223
+        "line": 233
       },
       {
         "name": "_hs_tooltips_enabled",
@@ -1971,7 +1971,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-site-feed/render.php",
-        "line": 420
+        "line": 436
       },
       {
         "name": "post_views_count_7_day_arr",
@@ -2086,6 +2086,13 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-strategies/editor.php",
         "line": 47
+      },
+      {
+        "name": "@constant:Automation::STATUS",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/template.php",
+        "line": 52
       },
       {
         "name": "@constant:HS_Card_Library_Snapshot::BG_STATS_OPTION",
@@ -2218,14 +2225,14 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 263
+        "line": 284
       },
       {
         "name": "@constant:self::CARDS_OPTION",
         "resolved": false,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 276
+        "line": 297
       },
       {
         "name": "@constant:self::OPTION",

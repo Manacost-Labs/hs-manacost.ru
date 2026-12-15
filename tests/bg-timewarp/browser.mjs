@@ -1,6 +1,6 @@
 // Battlegrounds timewarp tier list in a real browser: route, SEO tags, icon filters, table, details, keyboard,
 // lightbox galleries, animations, slices and widths.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -38,7 +38,7 @@ const closeLightbox = async page => {
 };
 
 check(fixture.cards > 150 && fixture.minor > 60 && fixture.major > 60, 'Fixture has both timewarps');
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true, cardArt: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await context.addInitScript(recordShifts);
 const page = await context.newPage();

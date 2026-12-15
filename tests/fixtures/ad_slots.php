@@ -20,7 +20,7 @@ function wp_timezone() { return new DateTimeZone( 'Europe/Moscow' ); }
 function wp_date( $format, $ts = null ) { return ( new DateTimeImmutable( '@' . ( $ts ?? time() ) ) )->setTimezone( wp_timezone() )->format( $format ); }
 function home_url( $path = '' ) { return 'https://hs-manacost.ru' . $path; }
 function admin_url( $path = '' ) { return 'https://hs-manacost.ru/wp-admin/' . $path; }
-function plugins_url( $path, $file ) { return 'https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-ad-slots/' . $path; }
+function plugins_url( $path, $file ) { return 'https://fixture.invalid/wp-content/mu-plugins/hs-manacost-ad-slots/' . $path; }
 function get_site_icon_url( $size ) { return ''; }
 function wp_get_attachment_image( $id, $size, $icon, $attrs ) { $html = '<img src="https://hs-manacost.ru/img-' . (int) $id . '.webp"'; foreach ( $attrs as $k => $v ) { $html .= ' ' . $k . '="' . esc_attr( $v ) . '"'; } return $html . '>'; }
 function shortcode_atts( $pairs, $atts ) { return array_merge( $pairs, array_intersect_key( $atts, $pairs ) ); }
@@ -369,7 +369,7 @@ check( $robots === HS_Ad_Slots_Route::robots( $robots, false ), 'Private sites k
 $doc = HS_Ad_Slots_Showcase::document();
 check( false !== strpos( $doc, '<meta name="robots" content="noindex, nofollow">' ), 'Showcase is noindex' );
 check( 29 === substr_count( $doc, 'class="hs-ad-sc-card"' ), 'Showcase lists every place once' );
-check( 54 === substr_count( $doc, '<img src="https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-ad-slots/mockups/' ), 'Showcase shows all 54 screenshots' );
+check( 54 === substr_count( $doc, '<img src="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-ad-slots/mockups/' ), 'Showcase shows all 54 screenshots' );
 check( false !== strpos( $doc, 'href="https://hs-manacost.ru/reklama-na-sajte/primer/"' ), 'Showcase links to the trial page' );
 check( false === strpos( $doc, 'Работает на сайте' ) && false !== strpos( HS_Ad_Slots_Showcase::gallery( true ), 'Работает на сайте' ), 'Wiring status only in the admin' );
 

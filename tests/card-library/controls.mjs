@@ -1,12 +1,12 @@
 // Library interactions with the real article tooltip and lightbox.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { stubArt } from './support.mjs';
 
 const port = readFileSync('.artifacts/integration/runtime.env', 'utf8').match(/^WP_TEST_PORT=(\d+)$/m)[1];
 const base = 'http://127.0.0.1:' + port;
-const browser = await chromium.launch();
+const browser = await launchFixtureBrowser();
 const errors = [];
 const open = async (hasTouch, width) => {
 	const context = await browser.newContext({ hasTouch, isMobile: hasTouch, viewport: { width, height: 900 } });

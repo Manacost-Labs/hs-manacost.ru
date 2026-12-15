@@ -2,14 +2,13 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { fileURLToPath } from 'node:url';
 
 // Exercise shipped PHP, CSS, community helper, and comments JS in Chromium. The
 // synthetic HTTP boundary records browser requests; it does not replace UI code.
 const ownRoot = fileURLToPath(new URL('../../', import.meta.url));
 const root = process.env.READER_UI_SOURCE_ROOT || ownRoot;
-const { chromium } = createRequire(`${root}/package.json`)('playwright');
 const plugin = `${root}/wordpress/mu-plugins/hs-manacost-reader`;
 const ownId = '123e4567-e89b-42d3-a456-426614174000';
 const authorId = '223e4567-e89b-42d3-a456-426614174000';
@@ -136,7 +135,7 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 
 let browser;
 try {
-  browser = await chromium.launch({ headless: true, ...(process.env.READER_TEST_CHROMIUM ? { executablePath: process.env.READER_TEST_CHROMIUM } : {}) });
+  browser = await launchFixtureBrowser({ headless: true, ...(process.env.READER_TEST_CHROMIUM ? { executablePath: process.env.READER_TEST_CHROMIUM } : {}) });
   const page = await browser.newPage(); page.setDefaultTimeout(4000);
   const draft = () => page.getByRole('textbox', { name: 'Комментарий', exact: true });
   const reaction = kind => page.locator(`[data-comment-id="${commentId}"] [data-reaction="${kind}"]`);

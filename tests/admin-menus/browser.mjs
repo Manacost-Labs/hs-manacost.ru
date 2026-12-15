@@ -1,7 +1,7 @@
 // «Колоды» and «Настройки» menus, the deck list table and «Настройки → Сервисы сайта» in a real
 // browser, as an administrator and as an editor. `node browser.mjs inactive` re-checks the hub
 // after ops/integration/admin-menus.sh deactivated Cyr To Lat.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -45,7 +45,7 @@ const ownedScreen = url => {
     || page === 'unified-hs-plugins' || page === 'hs-site-services';
 };
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 
 async function login(user, password, width = 1440) {
   const context = await browser.newContext({ viewport: { width, height: 1000 } });

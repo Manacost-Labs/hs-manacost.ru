@@ -112,7 +112,7 @@ function esc_url($url) { return preg_match('#^(https://|/|\#)#', (string) $url) 
 function wp_json_encode($value, $flags = 0) { return json_encode($value, $flags); }
 function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
 function home_url($path = '') { return ($GLOBALS['host'] ?? 'https://hs-manacost.ru') . $path; }
-function plugin_dir_url($file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/' . basename(dirname($file)) . '/'; }
+function plugin_dir_url($file) { return 'https://fixture.invalid/wp-content/mu-plugins/' . basename(dirname($file)) . '/'; }
 // As WordPress: values go in as given, the caller encodes them.
 function add_query_arg($args, $url) { return $url . '?' . implode('&', array_map(static fn($key, $value) => $key . '=' . $value, array_keys($args), $args)); }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
@@ -128,7 +128,7 @@ function wp_schedule_single_event($time, $hook) { $GLOBALS['scheduled'][$hook] =
 function wp_clear_scheduled_hook($hook) { unset($GLOBALS['scheduled'][$hook]); return 1; }
 function rocket_clean_files($urls) { $GLOBALS['purged'][] = $urls; }
 // Art downloads are refused by the network and recorded as misses; the art index is seeded directly.
-$GLOBALS['uploads'] = ['error' => false, 'basedir' => '/nonexistent/uploads', 'baseurl' => 'https://hs-manacost.ru/wp-content/uploads'];
+$GLOBALS['uploads'] = ['error' => false, 'basedir' => '/nonexistent/uploads', 'baseurl' => 'https://fixture.invalid/wp-content/uploads'];
 function wp_upload_dir($time = null, $create = true) { return $GLOBALS['uploads']; }
 function wp_mkdir_p($dir) { return true; }
 function set_url_scheme($url) { return $url; }
@@ -389,8 +389,62 @@ check('301 /archetypes/wild/' === redirect_of('/standard/archetypes/wild/'), 'Th
 check('301 /archetypes/?class=druid' === redirect_of('/standard/archetypes?format=standard&class=druid'), 'The old class filter is kept');
 check('301 /archetypes/wild/big-shaman/' === redirect_of('/standard/archetypes/wild/big-shaman/') && '301 /archetypes/c-thun-druid/' === redirect_of('/standard/archetypes/standard/c-thun-druid'), 'Old archetype addresses redirect');
 
+// The deck feed shares the patch ranking. A class winner can be outside the overall five.
+check(is_callable([HS_Archetypes_Data::class, 'leaders']), 'Deck feed ranking is available');
+$leaders = HS_Archetypes_Data::leaders();
+check(['chef-druid', 'zee-shaman', 'zee-c-thun-shaman', 'c-thun-druid', 'void-c-thun-dh'] === array_column($leaders['top'], 'slug'), 'Winrate ranking breaks ties by games');
+check('chef-druid' === $leaders['by_class']['druid']['slug'] && 'https://hs-manacost.ru/archetypes/burn-mage/' === $leaders['by_class']['mage']['url'], 'Class winners have direct links');
+check(str_contains(HS_Archetypes_Data::leaders('wild')['top'][0]['url'], '/archetypes/wild/'), 'Wild winners stay in Wild');
+check([] === HS_Archetypes_Data::leaders('invalid')['top'], 'An unknown format returns no recommendations');
+$history = $detail['history'];
+$weekly = HS_Archetypes_Data::weekly_change($history);
+check(1.5 === $weekly['wr'] && 17.1 === $weekly['pop'], 'Daily snapshots exactly seven UTC dates apart give percentage point changes');
+$end = end($history);
+$start = ['t' => $end['t'] - 7 * DAY_IN_SECONDS, 'games' => 10000, 'wr' => 61.0, 'pop' => null];
+check([] === HS_Archetypes_Data::weekly_change([array_replace($start, ['t' => $start['t'] + DAY_IN_SECONDS]), $end]), 'No estimate across missing dates');
+$fall = HS_Archetypes_Data::weekly_change([$start, $end]);
+check(-4.0 === $fall['wr'] && !isset($fall['pop']), 'Falling winrate is signed and missing popularity stays unknown');
+check($weekly === $index_items['c-thun-druid']['weekly'], 'Import projects the comparison into the existing list index');
+check(empty($index_items['chef-druid']['weekly']), 'A history for another archetype cannot supply a trend');
+$modified = $snapshot;
+$modified['formats']['standard']['items']['chef-druid']['weekly'] = $fall;
+$modified['slices']['standard:all:patch']['rows']['chef-druid']['games'] = 999;
+$modified['slices']['standard:all:patch']['rows']['zee-shaman']['wr'] = null;
+HS_Archetypes_Data::save($modified);
+check(str_contains(page('/archetypes/'), '-4,0 п. п.'), 'The overview renders declines alongside gains');
+check('zee-c-thun-shaman' === HS_Archetypes_Data::leaders()['top'][0]['slug'], 'Small samples and unknown winrates cannot lead');
+$modified['slices']['standard:all:patch']['fetched'] += 4 * DAY_IN_SECONDS;
+HS_Archetypes_Data::save($modified);
+check(!str_contains(page('/archetypes/'), 'п. п.'), 'History lagging behind the slice cannot supply current movement');
+HS_Archetypes_Data::save($snapshot);
+
+// A new catalogue can arrive while the statistics request still fails.
+$rollover = $snapshot;
+$rollover['formats']['standard']['patch'] = 'patch_38.0';
+$rollover['slices']['standard:all:patch']['rows']['chef-druid']['wr'] = 99.9;
+HS_Archetypes_Data::save($rollover);
+check(!in_array(99.9, array_column(HS_Archetypes_Data::leaders()['top'], 'wr'), true), 'Deck leaders ignore the previous patch');
+check(!str_contains(page('/archetypes/'), '99,9'), 'The overview and table ignore the previous patch');
+check(!str_contains(page('/archetypes/'), '?rank=top') && str_contains(page('/archetypes/'), '?period=day'), 'Hide obsolete patch ranks but keep daily filters');
+$rollover['slices']['standard:all:patch']['period'] = 'patch_38.0';
+HS_Archetypes_Data::save($rollover);
+check(99.9 === HS_Archetypes_Data::leaders()['top'][0]['wr'] && str_contains(page('/archetypes/'), '99,9'), 'A matching refresh restores the new statistics');
+HS_Archetypes_Data::save($snapshot);
+
 // --- Lists --------------------------------------------------------------------------------
 $html = page('/archetypes/');
+check(str_contains($html, 'Лидеры по винрейту') && str_contains($html, '+17,1 п. п.') && str_contains($html, '+1,5 п. п.'), 'The list has ranking and weekly movement');
+check(str_contains($html, '/category/meta-game/') && str_contains(page('/archetypes/wild/'), '/volnyj/?f=meta'), 'Reports match the format');
+check(!str_contains(page('/archetypes/?rank=legend'), 'за 7 дней'), 'No all-ranks trends for Legend');
+// viewJobs needs matching child tags to replace only changed parts on a rank switch.
+$viewTags = static function (string $markup): array {
+    $document = new DOMDocument();
+    $document->loadHTML($markup, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+    $children = (new DOMXPath($document))->query('//*[@class="hs-arch-view"]/*');
+    return array_map(static fn($node) => $node->tagName, iterator_to_array($children));
+};
+$defaultTags = $viewTags($html);
+check($defaultTags && $defaultTags === $viewTags(page('/archetypes/?rank=legend')), 'Rank changes keep the view eligible for incremental swaps');
 // Search: the server keeps every row and marks the rest, so clearing the field needs no reload.
 $searched = page('/archetypes/?q=' . rawurlencode('друид'));
 $marked   = preg_match_all('#<tr data-class="[^"]*" data-search="[^"]*" class="is-unmatched">#', $searched);
@@ -434,7 +488,7 @@ $signature = $options[HS_Archetypes_Assets::ART_OPTION]['sig']['standard:c-thun-
 $GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['files'][$signature] = ['at' => 1765700000, 'avif' => true];
 (new ReflectionProperty(HS_Archetypes_Assets::class, 'art'))->setValue(null, null);
 $art_urls = HS_Archetypes_Assets::art('standard', 'c-thun-druid');
-check('https://hs-manacost.ru/wp-content/uploads/hs-archetypes/art/' . $signature . '-512.webp?ver=1765700000' === $art_urls['webp'][512] && isset($art_urls['avif'][128]), 'Art URLs carry the file version');
+check('https://fixture.invalid/wp-content/uploads/hs-archetypes/art/' . $signature . '-512.webp?ver=1765700000' === $art_urls['webp'][512] && isset($art_urls['avif'][128]), 'Art URLs carry the file version');
 check(isset($options[HS_Archetypes_Assets::ART_OPTION]['sig']['wild:boarlock']) && null === HS_Archetypes_Assets::art('wild', 'boarlock') && null === HS_Archetypes_Assets::art('standard', 'no-such-deck'), 'An archetype without a stored file has no art');
 $page = page('/archetypes/c-thun-druid/');
 check(str_contains($page, '<source type="image/avif"') && str_contains($page, $signature . '-512.webp?ver=1765700000'), 'The masthead shows the archetype art');
@@ -548,6 +602,7 @@ check(!in_array('ItemList', $list_graph('/archetypes/?rank=legend&class=mage'), 
 
 // --- Switch and links --------------------------------------------------------------------------
 $options[HS_Archetypes_Page::DISABLE_OPTION] = 1;
+check(['top' => [], 'by_class' => []] === HS_Archetypes_Data::leaders(), 'A disabled section has no feed links');
 check(['error' => '404'] === request('/archetypes/') && ['error' => '404'] === request('/archetypes/wild/'), 'The switch turns the section into a 404');
 check('disabled' === HS_Archetypes_Sync::run()['skipped'] && !isset($scheduled[HS_Archetypes_Sync::HOOK]), 'The switch stops the import');
 unset($options[HS_Archetypes_Page::DISABLE_OPTION]);

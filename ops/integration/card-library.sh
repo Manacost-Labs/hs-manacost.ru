@@ -59,11 +59,10 @@ compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-fil
 # Clean-port and SEO gate on the saved pages. The test origin stands in for https://hs-manacost.ru, which is what
 # home_url() returns in production; the audit then checks canonical, robots, schema and source traces as on .ru.
 port=$(sed -n 's/^WP_TEST_PORT=//p' .artifacts/integration/runtime.env)
-mkdir -p .artifacts/card-library/audit
 for name in library library-wild card battlegrounds battlegrounds-minions battlegrounds-card; do
     url=$(python3 -c 'import json, sys; print(json.load(open(".artifacts/card-library/report.json"))["html"][sys.argv[1]]["url"])' "$name")
-    sed "s#http://127.0.0.1:$port#https://hs-manacost.ru#g" ".artifacts/card-library/html/$name.html" > ".artifacts/card-library/audit/$name.html"
     echo "audit $name"
-    python3 .agents/skills/hearthpulse-page-port/scripts/audit_port_page.py --file ".artifacts/card-library/audit/$name.html" \
+    sed "s#http://127.0.0.1:$port#https://hs-manacost.ru#g" ".artifacts/card-library/html/$name.html" \
+        | python3 .agents/skills/hearthpulse-page-port/scripts/audit_port_page.py --file /dev/stdin \
         --host primary --expect-canonical "${url/http:\/\/127.0.0.1:$port/https://hs-manacost.ru}"
 done

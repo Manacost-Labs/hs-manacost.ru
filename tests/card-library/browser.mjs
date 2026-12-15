@@ -1,6 +1,6 @@
 // Card library in a real browser: modes, redirects, the old-attachment trap, SEO head, filters, search, table,
 // card pages, Battlegrounds kinds, keyboard, widths 320–1440, dark theme. Saves page HTML for the port audit.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { art, stubArt } from './support.mjs';
 import assert from 'node:assert/strict';
@@ -34,7 +34,7 @@ const save = async (page, name) => {
 };
 
 check(fixture.cards >= 1000 && fixture.standard >= 300 && fixture.minions >= 20, 'The import stored a whole catalog');
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await stubArt(context, base);
 const page = await context.newPage();

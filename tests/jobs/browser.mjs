@@ -1,5 +1,5 @@
 // Vacancies pages in a real browser: visitor views, filtering, form states, layout widths and admin editing.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -11,7 +11,7 @@ mkdirSync(shots, { recursive: true });
 const report = { errors: [], checks: [], widths: [] };
 const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 const visitor = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 const page = await visitor.newPage();
 page.on('pageerror', e => report.errors.push(`${new URL(page.url()).pathname}: ${e.message}`));

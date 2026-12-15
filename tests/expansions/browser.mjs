@@ -1,6 +1,6 @@
 // Hearthstone expansions page in a real browser: route, SEO tags, cards and tag links, hover and keyboard
 // states, reduced motion, year links, dark theme and widths.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -33,7 +33,7 @@ const near = (value, target) => Math.abs(value - target) < 0.01;
 
 check(fixture.links && Object.keys(fixture.links).sort().join() === '15-sezon-polej-srazhenij,exo-beskonechnosti,kataklizm', 'Only the tags with a post are linked: ' + JSON.stringify(fixture.links));
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 const page = await context.newPage();
 page.on('pageerror', e => report.errors.push(e.message));

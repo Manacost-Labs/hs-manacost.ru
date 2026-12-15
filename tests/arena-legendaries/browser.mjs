@@ -1,6 +1,6 @@
 // Arena legendary groups in a real browser: route, SEO tags, class filter, search, sorting, shared links,
 // card preview and lightbox, keyboard, dark theme and widths.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -32,7 +32,7 @@ check(fixture.stats.groups === 7 && fixture.stats.changed === true && fixture.st
 check(JSON.stringify(fixture.requests) === JSON.stringify(['https://api.kolodahearthstone.com/datasets/hsreplay_arena_legendaries']), 'One request, to the dataset only');
 check(fixture.ids[0] === 'BE_287' && fixture.names[0] === "Г'уун", 'Most picked group first');
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await stubArt(context, 600);
 // Layout shifts inside the page block, recorded from the first paint.

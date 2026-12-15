@@ -48,7 +48,7 @@ final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
 			),
 			'rank'   => array( 'Ранг матчапов', 'wild' === $format ? array( 'legend' => 'Легенда' ) : HS_Matchups_Data::RANKS ),
 		);
-		$html = '<div class="mu-filters">';
+		$html = '<div class="mu-filters" data-hs-swap-scale>';
 		foreach ( $sets as $key => list( $label, $choices ) ) {
 			$html .= '<nav data-hs-swap-nav="' . esc_attr( $key ) . '" aria-label="' . esc_attr( $label ) . '"><strong>' . esc_html( $label ) . '</strong><ul>';
 			foreach ( $choices as $value => $text ) {
@@ -80,8 +80,13 @@ final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
 	 * @param array<string,mixed> $item Catalogue item.
 	 */
 	private static function link( string $format, array $item ): string {
+		// Keep WP Rocket from rewriting the backgrounds compared during a soft swap.
+		$class = $item['class'] ?? '';
+		$crest = is_string( $class ) && isset( HS_Archetypes_Data::CLASSES[ $class ] )
+			? '<span class="hs-arch-crest" aria-hidden="true" data-no-lazy="1" style="background-image:url(&quot;' . esc_attr( self::crest_url( $class ) ) . '&quot;)"></span>'
+			: '<span class="hs-arch-crest hs-arch-crest--none" aria-hidden="true" data-no-lazy="1"></span>';
 		return '<a href="' . esc_url( HS_Archetypes_Page::detail_path( $format, $item['slug'] ) ) . '">'
-			. self::crest( $item['class'], 32 ) . esc_html( $item['name'] ) . '</a>';
+			. $crest . esc_html( $item['name'] ) . '</a>';
 	}
 
 	/**
@@ -124,7 +129,7 @@ final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
 			}
 			$html .= '</ul></nav>';
 		}
-		return $html ? '<div class="mu-ranges">' . $html . '</div>' : '';
+		return '<div class="mu-ranges" data-hs-swap-scale>' . $html . '</div>';
 	}
 
 	/**

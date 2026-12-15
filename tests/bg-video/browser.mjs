@@ -1,5 +1,5 @@
 // Battlegrounds videos in a real browser: route, SEO tags, local covers, click-to-play, playlist, chapters, keyboard and widths.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -18,7 +18,7 @@ check(JSON.stringify(fixture.videos) === JSON.stringify([first, second]), 'Only 
 check(fixture.thumbs.every(thumb => JSON.stringify(thumb.widths) === '[1280,640,320]' && thumb.source === 'maxresdefault'), 'Covers in three widths');
 check(JSON.stringify(fixture.chapters) === '[15,8]', 'Chapters from the descriptions');
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 // YouTube stays outside the test: record every request and answer the player with a stub page.
 await context.route(/^https:\/\/([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com|ytimg\.com|googlevideo\.com)\//, route => {

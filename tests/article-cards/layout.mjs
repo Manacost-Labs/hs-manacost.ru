@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, mkdirSync } from 'node:fs';
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 
 // The WordPress 6.9 constrained-layout rule has the same specificity as our
 // base wrappers. Reproduce Blocksy's wide article shell, not a pre-sized div.
@@ -16,7 +16,7 @@ const types = ['alert', 'spoiler', 'quote', 'tabs', 'table', 'author', 'divider'
 const author = '<span class="hs-v-initials" aria-hidden="true">МА</span><div><p class="hs-v-author-name">Автор материала</p><p>Большой разбор Hearthstone: решения, наблюдения и советы для следующей игры.</p><a class="hs-v-social" href="https://example.org/author">Подписаться</a></div>';
 const components = types.map(type => `<div class="hs-article-component hs-v-${type}" data-width="full">${type === 'author' ? author : 'Содержимое статьи'}</div>`).join('');
 const cards = '<div class="hs-article-card">Отдельная карточка</div><div class="hs-article-cards"><div class="hs-article-card">Карточка подборки</div></div>';
-const browser = await chromium.launch({ headless:true, ...(process.env.PLAYWRIGHT_EXECUTABLE_PATH ? { executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH } : {}) });
+const browser = await launchFixtureBrowser({ headless:true, ...(process.env.PLAYWRIGHT_EXECUTABLE_PATH ? { executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH } : {}) });
 const page = await browser.newPage();
 mkdirSync('.artifacts/article-cards/screenshots', { recursive:true });
 try {

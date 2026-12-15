@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 
 // Self-contained anonymous shell and synthetic API only; never use a live site.
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -104,7 +104,7 @@ const screenshotDir = process.env.READER_UI_SCREENSHOTS;
 if (screenshotDir) mkdirSync(screenshotDir, { recursive: true });
 let browser;
 try {
-  browser = await chromium.launch({ headless: true,
+  browser = await launchFixtureBrowser({ headless: true,
     ...(process.env.READER_TEST_CHROMIUM ? { executablePath: process.env.READER_TEST_CHROMIUM } : {}) });
   const page = await browser.newPage();
   page.on('pageerror', error => console.error(`Browser page error: ${error.message}`));

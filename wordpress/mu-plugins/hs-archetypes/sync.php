@@ -190,8 +190,9 @@ final class HS_Archetypes_Sync {
 				break;
 			}
 			$snapshot['details'][ $next[0] . ':' . $next[1] ] = time();
-			if ( self::import_detail( $next[0], $next[1], (array) $snapshot['formats'][ $next[0] ]['items'][ $next[1] ] ) ) {
+			if ( self::import_detail( $next[0], $next[1], $snapshot['formats'][ $next[0] ]['items'][ $next[1] ] ) ) {
 				++$stats['details'];
+				$purge[] = HS_Archetypes_Page::list_path( $next[0] );
 				$purge[] = HS_Archetypes_Page::detail_path( $next[0], $next[1] );
 			} else {
 				++$stats['failed'];
@@ -296,6 +297,12 @@ final class HS_Archetypes_Sync {
 		if ( is_array( $stored ) && (int) ( $stored['fetched'] ?? 0 ) >= $fetched ) {
 			return 'unchanged';
 		}
+		// Detail refreshes run less often than the catalogue.
+		foreach ( $items as $slug => $item ) {
+			if ( isset( $stored['items'][ $slug ]['weekly'] ) ) {
+				$items[ $slug ]['weekly'] = $stored['items'][ $slug ]['weekly'];
+			}
+		}
 		$snapshot['formats'][ $format ] = array(
 			'fetched' => $fetched,
 			'stored'  => time(),
@@ -384,7 +391,7 @@ final class HS_Archetypes_Sync {
 	 * @param string               $slug   Archetype slug.
 	 * @param array<string, mixed> $item   Archetype of the snapshot being imported.
 	 */
-	private static function import_detail( string $format, string $slug, array $item ): bool {
+	private static function import_detail( string $format, string $slug, array &$item ): bool {
 		$stored = HS_Archetypes_Data::detail( $format, $slug );
 		$query  = array(
 			'archetype' => (string) $item['en'],
@@ -393,9 +400,10 @@ final class HS_Archetypes_Sync {
 		$ok     = false;
 		$result = Manacost_Koloda_API::get( self::HISTORY_PATH, $query + array( 'limit' => '100' ), self::KEEP );
 		if ( ! is_wp_error( $result ) && empty( $result['stale'] ) ) {
-			$history = HS_Archetypes_Data::parse_history( $result['data'] ?? null );
+			$history = HS_Archetypes_Data::parse_history( $result['data'] ?? null, $query['format'], $query['archetype'] );
 			if ( null !== $history ) {
 				$stored['history'] = $history;
+				$item['weekly']    = HS_Archetypes_Data::weekly_change( $history );
 				$ok                = true;
 			}
 		}

@@ -3,7 +3,7 @@
 // the quota and stop the page's main thread for up to 100 ms at random, inside whatever task runs then, so a
 // per-frame budget there measures the quota, not the page. The slow phone is modelled by CPU throttling (4×;
 // HS_PERF_CPU sets another rate, e.g. 6 for headroom on a fast machine).
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { stubArt } from './support.mjs';
@@ -16,7 +16,7 @@ const RATE = Number(process.env.HS_PERF_CPU || 4);
 const report = { rate: RATE, errors: [], checks: [] };
 const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await stubArt(context, base);
 const page = await context.newPage();

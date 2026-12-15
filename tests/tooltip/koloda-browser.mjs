@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { spawnSync } from 'node:child_process';
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { expect } from '@playwright/test';
 
 const root = new URL('../../', import.meta.url);
@@ -36,7 +36,7 @@ assert.equal(rendered.status, 0, rendered.stderr);
 html = `<!doctype html><html lang="ru"><head><meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="/tooltip.css"></head><body><h1>Карты Hearthstone</h1>
   ${rendered.stdout}<script src="/tooltip.js"></script></body></html>`;
-const browser = await chromium.launch({
+const browser = await launchFixtureBrowser({
   headless: true,
   ...(process.env.READER_TEST_CHROMIUM ? { executablePath: process.env.READER_TEST_CHROMIUM } : {}),
 });

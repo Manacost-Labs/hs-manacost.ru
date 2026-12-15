@@ -103,7 +103,7 @@ class RsyaInlineBannerTest(unittest.TestCase):
 		function esc_js($value) {{ return $value; }}
         function esc_url($value) {{ return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }}
         function get_privacy_policy_url() {{ return 'https://hs-manacost.ru/privacy-policy/'; }}
-        function content_url($path = '') {{ return 'https://hs-manacost.ru/wp-content/' . ltrim($path, '/'); }}
+        function content_url($path = '') {{ return 'https://fixture.invalid/wp-content/' . ltrim($path, '/'); }}
         function wp_register_script($handle, $source = '', $dependencies = [], $version = false, $args = false) {{
             $GLOBALS['scripts'][$handle] = [$source, $dependencies, $version, $args];
         }}

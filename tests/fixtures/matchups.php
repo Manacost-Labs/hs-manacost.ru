@@ -10,8 +10,15 @@ function do_action($hook, ...$args) {
     $GLOBALS['events'][$hook] = $args;
     foreach ($GLOBALS['callbacks'][$hook] ?? [] as $callback) $callback(...$args);
 }
-function home_url($path = '') { return 'https://' . ($GLOBALS['host'] ?? 'hs-manacost.ru') . $path; }
+function home_url($path = '') { return 'https://' . ($GLOBALS['host'] ?? 'fixture.invalid') . $path; }
 function esc_url($url) { return htmlspecialchars($url); }
+function esc_attr($value) { return htmlspecialchars($value); }
+function esc_html($value) { return htmlspecialchars($value); }
+function sanitize_key($value) { return $value; }
+function apply_filters($hook, $value) { return $value; }
+function plugin_dir_url($file) { return 'http://127.0.0.1/wp-content/mu-plugins/' . basename(dirname($file)) . '/'; }
+function wp_date($format, $time) { return gmdate($format, $time); }
+function add_query_arg($args, $url) { return $url . ($args ? '?' . http_build_query($args) : ''); }
 function rocket_clean_files($urls) { $GLOBALS['purges'][] = $urls; }
 function wp_strip_all_tags($s) { return strip_tags($s); }
 function wp_unslash($s) { return $s; }
@@ -34,6 +41,7 @@ class Manacost_Koloda_API {
     }
 }
 $dir = dirname(__DIR__, 2) . '/wordpress/mu-plugins/';
+require $dir . 'hs-soft-nav.php';
 require $dir . 'hs-archetypes.php';
 require $dir . 'hs-matchups.php';
 check(in_array(20, $hooks['pre_handle_404'], true), 'After tagDiv');
@@ -53,6 +61,8 @@ $body = ['state' => 'ok', 'fetched_at' => gmdate('c', time() - 1800), 'data' => 
 ]]]];
 $defaults = HS_Matchups_Page::selection('standard', ['period' => 'day', 'min_games' => '1000']);
 check(!isset($defaults['period']) && !isset($defaults['min_games']), 'Unsupported sample filters removed');
+// Only the sitemap and purge assertions need the real hostnames as input.
+$host = 'hs-manacost.ru';
 check(HS_Matchups_Seo::robots_txt('', true) === '', 'No sitemap before first import');
 $catalogue = ['frost-mage' => ['slug' => 'frost-mage', 'games' => 1], 'shadow-priest' => ['slug' => 'shadow-priest', 'games' => 0]];
 $options[HS_Archetypes_Data::OPTION] = ['formats' => ['standard' => ['items' => $catalogue], 'wild' => ['items' => array_slice($catalogue, 0, 1)]]];
@@ -61,6 +71,19 @@ check(HS_Matchups_Sync::run()['updated'] === 3, 'Three published matrices');
 check($events['hs_matchups_sync_result'][0]['unmatched'] === 1, 'One dropped Wild name, counted once per matrix');
 $view = HS_Matchups_Data::view('standard', $defaults);
 check(count($view['items']) === 2 && $view['pop']['frost-mage'] === 20.0 && $view['totals']['frost-mage'] === 52.0, 'Only rank-native numbers');
+// WP Rocket handles inline backgrounds independently of native image lazy loading.
+require_once __DIR__ . '/../../wordpress/plugins/wp-rocket/inc/Dependencies/RocketLazyload/Image.php';
+$view['items']['frost-mage'] += ['name' => 'Фрост Маг', 'class' => 'mage'];
+$view['items']['shadow-priest'] += ['name' => 'Жрец Тьмы', 'class' => ''];
+$html = HS_Matchups_Render::page('standard', $defaults, $view);
+$control = '<span style="background-image:url(/control.webp)"></span>';
+$input = $html . $control;
+$optimized = (new WP_Rocket\Dependencies\RocketLazyload\Image())->lazyloadBackgroundImages($input, $input);
+check(str_contains($optimized, 'data-bg="/control.webp"'), 'WP Rocket rewrites an unprotected background');
+check(substr_count($html, '/crests/mage.webp') === 3 && substr_count($html, 'hs-arch-crest--none') === 3, 'Crests on both axes and mobile');
+check(str_starts_with($optimized, $html), 'WP Rocket leaves the complete matchup markup unchanged');
+$view['items']['shadow-priest']['class'] = '../unknown';
+check(HS_Matchups_Render::page('standard', $defaults, $view) === $html, 'Unknown classes use the empty crest');
 check(count($purges) === 1 && count($purges[0]) === 4, 'Both routes on both hosts');
 do_action('hs_archetypes_sync_result', ['updated' => 0]);
 check(count($purges) === 1, 'Avoid purging unchanged catalogue');
@@ -79,12 +102,13 @@ check(substr_count($xml, '<lastmod>') === 2 && !str_contains($xml, '/?'), 'Bare 
 foreach (['hs-manacost.com', 'test.hs-manacost.ru'] as $host) {
     check(HS_Matchups_Seo::robots_txt('', true) === '' && HS_Matchups_Seo::sitemap_xml() === '', 'No sitemap on mirror or staging');
 }
-unset($host);
+$host = 'hs-manacost.ru';
 foreach (['hs_archetypes_disabled' => 1, 'hs_matchups_disabled' => 1, 'blog_public' => 0] as $option => $value) {
     $options[$option] = $value;
     check(HS_Matchups_Seo::robots_txt('', true) === '' && HS_Matchups_Seo::sitemap_xml() === '', 'No sitemap for ' . $option);
     unset($options[$option]);
 }
+unset($host);
 $before = $options;
 $first = $options['hs_matchups_standard_legend'];
 check($first['rows']['frost-mage']['shadow-priest'] === 64.8, 'Column order differs from row order');
