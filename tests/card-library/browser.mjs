@@ -489,6 +489,7 @@ const deck = page.locator('.hscl-decks[data-hs-decks-embed]');
 check(await deck.locator('.deck-image--cards .hs-alg-tile').first().isVisible(), 'The card page embeds feed cards with tiles');
 await page.locator('.hscl-builds [data-view="list"]').press('Enter');
 check(await deck.locator('.deck-list-row').isVisible() && !await deck.locator('.deck-image--cards').isVisible(), 'Keyboard switches to feed rows');
+check(await deck.locator('.deck-list-card-art[data-cost="8"] img').isVisible() && await deck.locator('.deck-list-curve').isVisible(), 'The imported list retains card art and the mana curve');
 const rankLink = page.locator('[aria-labelledby="hscl-rank"] a:not([aria-current])').first();
 check(await rankLink.count() === 1, 'The card page offers another rank');
 {

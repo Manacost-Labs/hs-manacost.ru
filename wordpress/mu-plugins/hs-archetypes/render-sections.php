@@ -164,8 +164,18 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 	 */
 	private static function feed_row( array $deck, ?array $cards, string $title, string $hero, string $format, string $url = '' ): array {
 		$tiles = '';
+		$list  = array();
 		foreach ( (array) $cards as $card ) {
-			$tiles .= '<li>' . self::tile( $card, (int) $card['n'] ) . '</li>';
+			$id                   = rawurlencode( $card['id'] );
+			$list[ $card['dbf'] ] = array(
+				'dbf_id'        => $card['dbf'],
+				'name'          => $card['name'],
+				'rarity'        => strtolower( $card['rarity'] ),
+				'cost'          => $card['cost'],
+				'art_image_raw' => 'https://art.hearthstonejson.com/v1/256x/' . $id . '.webp',
+				'raw_image'     => HS_Card_Tile::RENDER . $id . '.png',
+			);
+			$tiles               .= '<li>' . self::tile( $card, (int) $card['n'] ) . '</li>';
 		}
 		return array(
 			'title'      => $title,
@@ -176,6 +186,7 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 			'winrate'    => $deck['wr'],
 			'permalink'  => $url,
 			'mode'       => $format,
+			'list_cards' => $list,
 			'cards_html' => '' !== $tiles ? '<ul class="hs-alg-tiles hs-arch-tiles" aria-label="' . esc_attr( 'Карты колоды ' . $title ) . '">' . $tiles . '</ul>' : '',
 		);
 	}

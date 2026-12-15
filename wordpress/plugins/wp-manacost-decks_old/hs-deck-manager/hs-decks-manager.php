@@ -631,7 +631,7 @@ class HS_Decks_Manager {
      *
      * @return array{cards: array<int, array<string, mixed>>, curve: int[], sideboards: array<int, array<int, array<string, mixed>>>}
      */
-    private function get_deck_list_cards($deck_code) {
+    private function get_deck_list_cards($deck_code, array $known = array()) {
         $result = array('cards' => array(), 'curve' => array(), 'sideboards' => array());
         if (trim((string) $deck_code) === '' || !class_exists('Unified_HS_Deckstring_Helper')) {
             return $result;
@@ -641,15 +641,15 @@ class HS_Decks_Manager {
             return $result;
         }
 
-        $mana = $this->get_card_mana_map();
+        $mana = $known && empty($decoded['sideboards']) ? array() : $this->get_card_mana_map();
         $curve = array_fill(0, 8, 0);
         $has_mana = false;
         foreach ($decoded['cards'] as $dbf_id => $count) {
-            $card = $this->get_tooltip_card_data($dbf_id);
+            $card = $known[$dbf_id] ?? $this->get_tooltip_card_data($dbf_id);
             if (empty($card)) {
                 continue;
             }
-            $cost = isset($mana[(int) $dbf_id]) ? $mana[(int) $dbf_id] : null;
+            $cost = $card['cost'] ?? $mana[(int) $dbf_id] ?? null;
             if ($cost !== null) {
                 $has_mana = true;
                 $curve[min(7, $cost)] += (int) $count;
@@ -729,8 +729,8 @@ class HS_Decks_Manager {
      * стример, время добавления, кнопка копирования, портреты карт с подсказкой и кривая маны.
      * В виде «Картинки» строка скрыта CSS, её портреты не загружаются.
      */
-    private function render_deck_list_row(array $deck) {
-        $list = $this->get_deck_list_cards($deck['deck_code']);
+    private function render_deck_list_row(array $deck, array $known = array()) {
+        $list = $this->get_deck_list_cards($deck['deck_code'], $known);
         $title_html = $deck['permalink'] !== ''
             ? '<a class="deck-list-title" href="' . esc_url($deck['permalink']) . '">' . esc_html($deck['title']) . '</a>'
             : '<span class="deck-list-title">' . esc_html($deck['title']) . '</span>';
@@ -866,7 +866,7 @@ class HS_Decks_Manager {
      *
      * $args['posts']: published hs_deck IDs, shown as feed cards in the list view.
      * $args['rows']: decks that are not posts, each {title, code, class, class_name, games, winrate, permalink,
-     * mode, cards_html}, shown as feed cards: the card view has cards_html (the caller's escaped card list)
+     * mode, optional list_cards keyed by DBF to skip dictionary loading, cards_html}, shown as feed cards: the card view has cards_html (the caller's escaped card list)
      * in place of the deck image, the list view the feed row (class is a class key such as 'druid', mode
      * 'standard' or 'wild').
      * $args['wrap']: extra classes of a feed container around the cards; it takes the feed's remembered view.
@@ -963,7 +963,7 @@ class HS_Decks_Manager {
                 . '<div class="deck-stat-item deck-stat-winrate-main"><span class="deck-stat-value deck-stat-winrate-value winrate-' . esc_attr($list['winrate_class']) . '">' . esc_html($list['winrate_label']) . '%</span><span class="deck-stat-label">WINRATE</span></div>'
                 . '</div></div>';
         }
-        return $html . $this->render_deck_list_row($list) . '</div>';
+        return $html . $this->render_deck_list_row($list, (array) ($row['list_cards'] ?? array())) . '</div>';
     }
 
     private function render_copy_code_button($deck_code) {
