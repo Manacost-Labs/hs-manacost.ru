@@ -700,7 +700,7 @@ check($before_card === count($requests), 'No provider call rendering the gallery
 HS_Card_Library_Sync::refresh_related();
 $localized = (string) request('/library/ebyssian-122871/');
 check(str_contains($localized, 'Дракончик') && str_contains($localized, 'Рывок') && !str_contains($localized, 'invalid.example'), 'Background enrichment supplies localized token details');
-check(str_contains($localized, 'data-full="https://api.kolodahearthstone.com/uploads/art/dragon.jpg"') && str_contains($localized, '/constructed-crops/dragon.jpg') && !str_contains($localized, 'width="64" height="64"'), 'Token art uses a small crop and can open the original in the lightbox');
+check(!str_contains($localized, "hscl-token-art") && str_contains($localized, "Эффекты и иллюстрации") && str_contains($localized, "/uploads/art/dragon.jpg") && !str_contains($localized, "/constructed-crops/dragon.jpg"), "Original art in the disclosure, no overlay thumbnails");
 $cthun = (string) request('/library/c-thun-eye-of-the-empire-132339/');
 check(str_contains($cthun, 'Око Империи') && !str_contains($cthun, 'Амитут'), 'Skip the formula in the real flavor field');
 $transients['hscl_tokens_CATA_553']['next'] = 1;

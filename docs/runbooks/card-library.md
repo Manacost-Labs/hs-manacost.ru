@@ -11,7 +11,7 @@ title, description and schema.
 
 Keep useful data together. Art, variants and tokens share one wrapping gallery. Avoid
 empty columns, fixed-height rows and internal IDs as substitutes for missing pictures.
-Group longer effects, audio and history in disclosures. Check short and long galleries
+Keep artwork off the card face. Group original art, effects, audio and history in disclosures. Check short and long galleries
 with failed images as well as a warm cache. Audio uses native controls with preload disabled.
 
 The existing art cron processes one viewed card per pass for localized token names,

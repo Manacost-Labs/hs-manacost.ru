@@ -247,8 +247,10 @@ final class HS_Card_Library_Render_Card {
 				$token   = $known[ $related ] ?? array();
 				$label   = $token['name'] ?? $title;
 				$tokens .= self::token( $related, $bg, $label, $token );
-				if ( ! empty( $token['text'] ) ) {
-					$details[] = '<div><dt>' . esc_html( $label ) . '</dt><dd>' . esc_html( $token['text'] ) . '</dd></div>';
+				$art     = HS_Card_Library_Parse::image( $token['art'] ?? null );
+				if ( ! empty( $token['text'] ) || '' !== $art ) {
+					$extra     = '' === $art ? '' : '<details data-hs-lightbox><summary>Арт — ' . esc_html( $label ) . '</summary>' . HS_Card_Library_Render::image( $art, $label, 256, 256 ) . '</details>';
+					$details[] = '<div><dt>' . esc_html( $label ) . '</dt><dd>' . esc_html( $token['text'] ?? '' ) . $extra . '</dd></div>';
 				}
 			}
 		}
@@ -257,7 +259,7 @@ final class HS_Card_Library_Render_Card {
 			$html  = '<section class="hscl-section hscl-media">' . HS_Card_Library_Render::heading( $title ) . '<div class="hscl-gallery">' . $html . $tokens . '</div></section>';
 		}
 		if ( $details ) {
-			$html .= '<details class="hscl-token-info"><summary>Эффекты связанных карт</summary><dl class="hscl-facts">' . implode( '', $details ) . '</dl></details>';
+			$html .= '<details class="hscl-token-info"><summary>Эффекты и иллюстрации связанных карт</summary><dl class="hscl-effects">' . implode( '', $details ) . '</dl></details>';
 		}
 		$html .= self::sounds( $data['clips'] ?? array() );
 		if ( ! empty( $data['patches'] ) ) {
@@ -359,13 +361,7 @@ final class HS_Card_Library_Render_Card {
 		}
 		$image = HS_Card_Library_Render::image( $url, $label, 256, 388, false, '', $pair );
 		$full  = HS_Card_Library_Art::url( str_replace( '/ruRU/256x/', '/ruRU/512x/', $url ), false )[0];
-		$art   = HS_Card_Library_Parse::image( $token['art'] ?? null );
 		$link  = '<a href="' . esc_url( $full ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $label ) . '">' . $image . '<span>' . esc_html( $label ) . '</span></a>';
-		if ( '' !== $art ) {
-			$crop  = HS_Card_Library_Parse::image( $token['crop'] ?? null );
-			$thumb = '' !== $crop ? $crop : HS_Card_Library_Art::ART . $id . '.jpg';
-			$link .= '<figure class="hscl-token-art" data-hs-lightbox><img width="256" height="256" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="' . esc_url( $thumb ) . '" data-full="' . esc_url( $art ) . '" alt="' . esc_attr( 'Арт — ' . $label ) . '"' . HS_Card_Library_Art::attributes( $art ) . '></figure>';
-		}
 		return '<div class="hscl-token">' . $link . '</div>';
 	}
 

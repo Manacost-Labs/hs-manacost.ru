@@ -241,7 +241,6 @@ final class HS_Card_Library_Parse {
 					'text' => self::plain( $token['text']['ru'] ?? null, 600 ),
 					'img'  => self::image( $token['images']['card'] ?? null ),
 					'art'  => self::image( $token['images']['art'] ?? null ),
-					'crop' => self::image( $token['images']['crop'] ?? null ),
 				);
 				if ( count( $result ) >= 40 ) {
 					break 2;

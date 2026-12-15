@@ -1341,68 +1341,82 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	.hscl-root { --hscl-cap: 2; --hscl-columns: 2; }
 }
 
+#hs-card-library .hscl-media .hscl-h2 {
+	margin: 16px 0 4px;
+	padding-bottom: 4px;
+}
+
 #hs-card-library .hscl-gallery {
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: center;
-	gap: 12px 8px;
-	padding: 10px 6px;
+	gap: 6px 2px;
+	padding: 4px 0;
 	background: var(--hscl-subtle);
 	border-block-end: 1px solid var(--hscl-line);
 }
 
 #hs-card-library .hscl-gallery > * {
-	flex: 1 1 124px;
-	max-width: 168px;
+	flex: 1 1 max(112px, 16%);
+	max-width: 180px;
 	min-width: 0;
+}
+
+@media (max-width: 700px) {
+	#hs-card-library .hscl-gallery > * {
+		flex-basis: max(94px, 24%);
+	}
 }
 
 #hs-card-library .hscl-gallery figure,
 #hs-card-library .hscl-gallery a {
 	margin: 0;
 	display: grid;
+	align-content: start;
 	justify-items: center;
-	gap: 4px;
 	text-align: center;
 	font-size: 13px;
 	font-weight: 700;
-	line-height: 1.3;
+	line-height: 1.25;
 	overflow-wrap: anywhere;
 }
 
 #hs-card-library .hscl-gallery img {
 	width: 100%;
-	height: clamp(142px, 17vw, 194px);
-	object-fit: contain;
+	max-width: 156px;
+	aspect-ratio: 1 / 1.4;
+	height: auto;
+	object-fit: cover;
 }
 
 #hs-card-library .hscl-gallery .hscl-illustration img {
-	object-fit: cover;
 	border-radius: 4px;
-}
-
-#hs-card-library .hscl-token {
-	position: relative;
-}
-
-#hs-card-library .hscl-gallery .hscl-token-art {
-	position: absolute;
-	top: 0;
-	right: 0;
-}
-
-#hs-card-library .hscl-gallery .hscl-token-art img {
-	width: 36px;
-	height: 36px;
-	object-fit: cover;
-	border-radius: 4px;
-	border: 2px solid var(--hscl-gold);
 }
 
 #hs-card-library .hscl-gallery figure:has(img.is-broken),
-#hs-card-library .hscl-token:has(a img.is-broken),
-#hs-card-library .hscl-media:not(:has(.hscl-gallery > figure img:not(.is-broken))):not(:has(.hscl-token a img:not(.is-broken))) {
+#hs-card-library .hscl-token:has(img.is-broken),
+#hs-card-library .hscl-media:not(:has(img:not(.is-broken))) {
 	display: none;
+}
+
+#hs-card-library .hscl-effects {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+	gap: 8px 16px;
+	margin: 0;
+}
+
+#hs-card-library .hscl-effects dt {
+	font-weight: 700;
+}
+
+#hs-card-library .hscl-effects dd {
+	margin: 0;
+}
+
+#hs-card-library .hscl-effects img {
+	width: min(100%, 256px);
+	height: auto;
 }
 
 #hs-card-library .hscl-golden {
