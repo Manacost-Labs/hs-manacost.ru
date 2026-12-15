@@ -32,6 +32,34 @@ $GLOBALS['wp_query'] = new WP_Query(['post_type' => 'post']);
 $GLOBALS['wp_query']->is_home = true;
 
 try {
+    /** WP Rocket removes native lazy loading even from excluded thumbnails. */
+    $reader_posts = static fn() => 'posts';
+    add_filter('pre_option_show_on_front', $reader_posts);
+    $reader_row = '<img data-no-lazy="1" class="hs-cat-row__img" src="row.png" sizes="auto, 218px">';
+    $reader_deck = '<img class="deck-img-clickable" data-lazy-src="deck.jpg" data-lazy-srcset="small.jpg 696w, deck.jpg 1920w" data-lazy-sizes="auto, (max-width: 767px) calc(100vw - 28px), 560px">';
+    $reader_untouched = '<img class="hs-cat-row__img" data-no-lazy="1" loading="eager" src="hero.png">'
+        . '<img class="hs-cat-row__img" data-no-lazy="1" fetchpriority="high" src="first.png">'
+        . '<img class="other" data-no-lazy="1" src="other.png">'
+        . '<script>const text = \'<img class="hs-cat-row__img" data-no-lazy="1">\';</script>';
+    // The disposable stack intentionally disables the guest optimizer.
+    hs_integration_assert(Manacost_Performance_Optimizer::filter_rocket_images($reader_row) === $reader_row, 'disabled guest optimizer changed Rocket output');
+    $reader_output = Manacost_Performance_Optimizer::restore_image_sizes($reader_row . $reader_deck . $reader_untouched);
+    hs_integration_assert(substr_count($reader_output, 'loading="lazy"') === 1 && str_contains($reader_output, 'sizes="auto, 218px"'), 'missing native thumbnail loading');
+    hs_integration_assert(str_contains($reader_output, 'data-lazy-sizes="(max-width: 767px) calc(100vw - 28px), 560px"'), 'Rocket deck lost its explicit slot width');
+    hs_integration_assert(str_ends_with($reader_output, $reader_untouched), 'priority, unrelated or scripted markup changed');
+    hs_integration_assert(Manacost_Performance_Optimizer::restore_image_sizes($reader_output) === $reader_output, 'image correction not idempotent');
+    $reader_small = '<span class="entry-thumb td-thumb-css rocket-lazyload" data-bg="/card-696x353.png"></span>';
+    $reader_large = '<span class="entry-thumb td-thumb-css rocket-lazyload" data-bg="/card-1068x542.png"></span>';
+    $reader_card = '<a class="td-image-wrap">' . $reader_large . '</a>';
+    $reader_page = '<html><head></head><body><div class="td-big-grid-flex">' . str_repeat($reader_card, 3) . '</div>';
+    $reader_render = static fn($html) => Manacost_Performance_Optimizer::optimize_html(Manacost_Performance_Optimizer::restore_image_sizes($html));
+    $reader_grid = $reader_render($reader_page . $reader_small . '</body></html>');
+    hs_integration_assert(substr_count($reader_grid, '<img src="/card-1068x542.png"') === 2, 'critical cards lost full desktop sources');
+    hs_integration_assert(str_contains($reader_grid, 'href="/card-1068x542.png"'), 'critical preload lost desktop source');
+    hs_integration_assert(substr_count($reader_grid, 'data-bg="/card-696x353.png"') === 2 && substr_count($reader_grid, 'data-bg-hidpi="/card-1068x542.png"') === 1, 'homepage crop reuse lost a density');
+    hs_integration_assert(str_contains($reader_render($reader_page . '</body></html>'), 'data-bg="/card-1068x542.png"'), 'guessed missing homepage crop');
+    remove_filter('pre_option_show_on_front', $reader_posts);
+
     $thumbnail_full = wp_get_attachment_image_src($thumbnail_id, 'full');
     $thumbnail_medium = wp_get_attachment_image_src($thumbnail_id, 'medium_large');
     hs_integration_assert(wp_get_attachment_image_src($thumbnail_id, 'td_696x0') === $thumbnail_medium, 'missing Newspaper size still downloads original PNG');

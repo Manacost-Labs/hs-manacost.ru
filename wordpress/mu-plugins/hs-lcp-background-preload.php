@@ -1,6 +1,6 @@
 <?php
 /**
- * Reduce white first paint and preload only the leading LCP image.
+ * Reduce white first paint and keep wallpaper requests below LCP priority.
  *
  * @package Manacost
  */
@@ -163,7 +163,15 @@ function hs_manacost_partner_wallpaper_css( string $html ): string {
 		$image = $match[2];
 		// Use the smaller derivative for the landscape and portraits on standard-density laptops.
 		$compact = preg_replace( '~' . $asset . '\.(?:png(?:\.webp)?|webp)(?=\?|$)~', $asset . '-768x480.png.webp', $image, 1 ) ?? $image;
-		return hs_manacost_partner_wallpaper_style( $image, $compact );
+		// Only hint the known boxed campaign. Match the CSS exactly on 1x
+		// laptops and wide desktops; leave fractional density to image-set.
+		$hints = '';
+		$body  = new WP_HTML_Tag_Processor( substr( $html, $head_end ) );
+		if ( ! is_user_logged_in() && $body->next_tag( array( 'tag_name' => 'BODY' ) ) && $body->has_class( 'td-boxed-layout' ) ) {
+			$hints  = '<link data-mc-wallpaper-preload rel="preload" as="image" fetchpriority="low" media="screen and (min-width: 1600px)" href="' . esc_url( $image ) . '">';
+			$hints .= '<link data-mc-wallpaper-preload rel="preload" as="image" fetchpriority="low" media="screen and (min-width: 1165px) and (max-width: 1599.98px) and (resolution: 1dppx)" href="' . esc_url( $compact ) . '">';
+		}
+		return $hints . hs_manacost_partner_wallpaper_style( $image, $compact );
 	}
 	return '';
 }

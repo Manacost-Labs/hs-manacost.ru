@@ -7380,7 +7380,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-lcp-background-preload.php",
-        "line": 238
+        "line": 246
       },
       {
         "name": "manage_options",

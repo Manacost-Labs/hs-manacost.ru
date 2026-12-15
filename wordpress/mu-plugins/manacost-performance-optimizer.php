@@ -31,6 +31,7 @@ final class Manacost_Performance_Optimizer {
 	/** Registers the frontend output-buffer hook. */
 	public static function boot(): void {
 		add_action( 'template_redirect', array( __CLASS__, 'start' ), -200 );
+		add_filter( 'rocket_buffer', array( __CLASS__, 'filter_rocket_images' ), 99 );
 		add_filter( 'rocket_buffer', array( __CLASS__, 'filter_font_delivery' ), PHP_INT_MAX );
 		add_filter( 'perfmatters_output_buffer', array( __CLASS__, 'filter_font_delivery' ), PHP_INT_MAX );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'move_jquery_to_footer' ), PHP_INT_MAX );
@@ -123,6 +124,10 @@ final class Manacost_Performance_Optimizer {
 		if ( self::feature_enabled( 'MANACOST_MOBILE_LITE_ENABLED', true ) ) {
 			$html = self::remove_legacy_first_view_assets( $html );
 			$html = self::optimize_listing_images( $html );
+			// Promote the two critical pictures before reusing smaller background crops.
+			if ( str_contains( $html, 'td-thumb-css rocket-lazyload' ) && str_contains( $html, '-1068x542.' ) && is_front_page() && ! is_paged() ) {
+				$html = self::reuse_grid_images( $html );
+			}
 			$html = self::add_mobile_critical_assets( $html );
 		}
 
@@ -155,6 +160,73 @@ final class Manacost_Performance_Optimizer {
 	 */
 	private static function remove_home_preload_anchor( string $html ): string {
 		return '' === self::$home_preload_anchor ? $html : str_replace( self::$home_preload_anchor, '', $html );
+	}
+
+	/**
+	 * Limit Rocket corrections to the same guest requests as the main buffer.
+	 *
+	 * @param string $html Buffered Rocket output.
+	 */
+	public static function filter_rocket_images( string $html ): string {
+		return self::should_optimize() ? self::restore_image_sizes( $html ) : $html;
+	}
+
+	/**
+	 * WP Rocket strips native lazy loading from excluded thumbnails and moves
+	 * deck sizes to JS. Without native lazy loading, "auto" can mean 100vw.
+	 *
+	 * @param string $html Public page after Rocket LazyLoad.
+	 */
+	public static function restore_image_sizes( string $html ): string {
+		if ( ! str_contains( $html, 'hs-cat-row__img' ) && ! str_contains( $html, 'manacost-native-thumbnail ' ) && ! str_contains( $html, 'deck-img-clickable' ) ) {
+			return $html;
+		}
+
+		$tags = new WP_HTML_Tag_Processor( $html );
+		while ( $tags->next_tag( array( 'tag_name' => 'IMG' ) ) ) {
+			if ( null !== $tags->get_attribute( 'loading' ) || 'high' === $tags->get_attribute( 'fetchpriority' ) ) {
+				continue;
+			}
+			if ( $tags->has_class( 'deck-img-clickable' ) && null !== $tags->get_attribute( 'data-lazy-srcset' ) ) {
+				$sizes = $tags->get_attribute( 'data-lazy-sizes' );
+				if ( is_string( $sizes ) && str_starts_with( $sizes, 'auto, ' ) ) {
+					$tags->set_attribute( 'data-lazy-sizes', substr( $sizes, 6 ) );
+				}
+			} elseif ( '1' === $tags->get_attribute( 'data-no-lazy' ) && ( $tags->has_class( 'hs-cat-row__img' ) || $tags->has_class( 'manacost-native-thumbnail' ) ) ) {
+				$tags->set_attribute( 'loading', 'lazy' );
+			}
+		}
+
+		return $tags->get_updated_html();
+	}
+
+	/**
+	 * Reuse a 696px crop already requested by another homepage card at 1x.
+	 * Rocket's HiDPI branch retains the larger crop. Never guess a file exists.
+	 *
+	 * @param string $html Homepage after Rocket LazyLoad.
+	 */
+	private static function reuse_grid_images( string $html ): string {
+		$tags = new WP_HTML_Tag_Processor( $html );
+		while ( $tags->next_tag(
+			array(
+				'tag_name'   => 'SPAN',
+				'class_name' => 'entry-thumb',
+			)
+		) ) {
+			$url = $tags->get_attribute( 'data-bg' );
+			if ( ! is_string( $url ) || ! str_contains( $url, '-1068x542.' ) || ! $tags->has_class( 'td-thumb-css' ) || ! $tags->has_class( 'rocket-lazyload' ) || null !== $tags->get_attribute( 'data-bg-hidpi' ) ) {
+				continue;
+			}
+
+			$small = self::mobile_size_url( $url );
+			if ( $small !== $url && str_contains( $html, 'data-bg="' . esc_attr( $small ) . '"' ) ) {
+				$tags->set_attribute( 'data-bg-hidpi', $url );
+				$tags->set_attribute( 'data-bg', $small );
+			}
+		}
+
+		return $tags->get_updated_html();
 	}
 
 	/**
@@ -413,7 +485,7 @@ final class Manacost_Performance_Optimizer {
 		}
 
 		$html = preg_replace(
-			'#<link\b(?=[^>]*\brel=["\']preload["\'])(?=[^>]*\bas=["\']image["\'])[^>]*>\s*#i',
+			'#<link\b(?![^>]*\bdata-mc-wallpaper-preload\b)(?=[^>]*\brel=["\']preload["\'])(?=[^>]*\bas=["\']image["\'])[^>]*>\s*#i',
 			'',
 			$html
 		) ?? $html;
