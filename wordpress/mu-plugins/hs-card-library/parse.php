@@ -222,6 +222,35 @@ final class HS_Card_Library_Parse {
 	}
 
 	/**
+	 * Bounded, plain Russian token details for the card being viewed.
+	 *
+	 * @param array<string, mixed> $row Provider detail.
+	 * @return array<string, array<string, string>>
+	 */
+	public static function tokens( array $row ): array {
+		$result = array();
+		foreach ( (array) ( $row['related_cards_localized'] ?? array() ) as $group ) {
+			foreach ( (array) ( $group['cards'] ?? array() ) as $token ) {
+				$id   = $token['card_id'] ?? '';
+				$name = self::plain( $token['name']['ru'] ?? null, 150 );
+				if ( ! is_string( $id ) || ! preg_match( '/^[A-Za-z0-9_]{2,40}$/D', $id ) || '' === $name ) {
+					continue;
+				}
+				$result[ $id ] = array(
+					'name' => $name,
+					'text' => self::plain( $token['text']['ru'] ?? null, 600 ),
+					'img'  => self::image( $token['images']['card'] ?? null ),
+					'art'  => self::image( $token['images']['art'] ?? null ),
+				);
+				if ( count( $result ) >= 40 ) {
+					break 2;
+				}
+			}
+		}
+		return $result;
+	}
+
+	/**
 	 * Keep compact detail fields only. Raw wiki documents can be larger than the entire card index.
 	 *
 	 * @param array<string, mixed> $row Provider record.
@@ -239,15 +268,82 @@ final class HS_Card_Library_Parse {
 		$data['related']   = self::media_ids( $wiki['related_card_ids'] ?? array(), array( $id ) );
 		$data['generated'] = self::media_ids( $wiki['generated_card_ids'] ?? array(), array_merge( array( $id ), $data['related'] ) );
 		$data['patches']   = self::patches( $wiki['patch_changes'] ?? $wiki['card_changes'] ?? array() );
-		$data['artist']    = self::plain( $wiki['artist'] ?? null, 80 );
-		$terms             = array();
+		$data['artist']    = self::plain( $wiki['artist'] ?? $row['artist'] ?? null, 80 );
+		$data             += self::premium( $row ) + self::extras( $wiki );
+		$data['terms']     = self::terms( $row, $wiki );
+		return (string) wp_json_encode( array_filter( $data ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+	}
+
+	/**
+	 * Only compact filenames from the fixed media directory. Never proxy external files.
+	 *
+	 * @param array<string, mixed> $wiki Provider metadata.
+	 * @return array<string, mixed>
+	 */
+	private static function extras( array $wiki ): array {
+		$data = array();
+		foreach ( (array) ( $wiki['gallery'] ?? array() ) as $entry ) {
+			$url = $entry['file_url'] ?? '';
+			if ( 'Signature art' === ( $entry['caption'] ?? '' ) && is_string( $url ) && preg_match( '#^https://hearthstone\.wiki\.gg/images/([A-Za-z0-9_%.-]{1,160}\.(?:jpg|png|webp)(?:\?[a-f0-9]{1,12})?)$#D', $url, $match ) ) {
+				$data['special'] = $match[1];
+			}
+		}
+		$clips = array();
+		foreach ( (array) ( $wiki['sounds'] ?? array() ) as $group ) {
+			foreach ( (array) ( $group['clips'] ?? array() ) as $clip ) {
+				$url = $clip['file_url'] ?? '';
+				if ( is_string( $url ) && preg_match( '#^https://hearthstone\.wiki\.gg/images/([A-Za-z0-9_.-]{1,110}\.(?:wav|ogg|mp3)(?:\?[a-f0-9]{1,12})?)$#D', $url, $match ) ) {
+					$clips[ $match[1] ] = self::plain( $clip['group'] ?? null, 24 );
+				}
+				if ( count( $clips ) >= 12 ) {
+					break 2;
+				}
+			}
+		}
+		$data['clips'] = $clips;
+		return $data;
+	}
+
+	/**
+	 * Localized mechanics without duplicate labels.
+	 *
+	 * @param array<string, mixed> $row  Provider row.
+	 * @param array<string, mixed> $wiki Extra mechanics.
+	 */
+	private static function terms( array $row, array $wiki ): string {
+		$terms = array();
+		foreach ( (array) ( $row['mechanics'] ?? array() ) as $mechanic ) {
+			$terms[] = self::plain( $mechanic['name_ru'] ?? null, 50 );
+		}
 		foreach ( array( 'wiki_mechanics_localized', 'wiki_tags_localized' ) as $key ) {
 			foreach ( (array) ( $wiki[ $key ] ?? array() ) as $term ) {
 				$terms[] = self::plain( $term['name_ru'] ?? null, 50 );
 			}
 		}
-		$data['terms'] = self::plain( implode( ', ', array_unique( array_filter( $terms ) ) ), 250 );
-		return (string) wp_json_encode( array_filter( $data ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+		return self::plain( implode( ', ', array_unique( array_filter( $terms ) ) ), 250 );
+	}
+
+	/**
+	 * Golden Battlegrounds minion stats and localized ability.
+	 *
+	 * @param array<string, mixed> $row Provider record.
+	 * @return array<string, string>
+	 */
+	private static function premium( array $row ): array {
+		$data = array();
+		if ( isset( $row['variant'] ) || isset( $row['golden_variant'] ) ) {
+			$data['en'] = self::plain( $row['name']['en'] ?? null, 150 );
+		}
+		$gold = $row['golden_variant'] ?? null;
+		if ( is_array( $gold ) ) {
+			$data['ability'] = HS_Card_Library_Parse_Bg::bg_text( $gold['text_ru'] ?? null );
+			$atk             = self::int( $gold['attack'] ?? null, 0, 999 );
+			$hp              = self::int( $gold['health'] ?? null, 0, 999 );
+			if ( null !== $atk && null !== $hp ) {
+				$data['premium'] = $atk . ' / ' . $hp;
+			}
+		}
+		return $data;
 	}
 
 	/**

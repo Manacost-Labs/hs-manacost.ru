@@ -88,6 +88,7 @@ final class HS_Card_Library_Art {
 	/** Cron entry: the action passes no budget. */
 	public static function cron(): void {
 		self::run();
+		HS_Card_Library_Sync::refresh_related();
 	}
 
 	/** After each import pass: store the pictures of new cards. */
@@ -158,14 +159,15 @@ final class HS_Card_Library_Art {
 	/**
 	 * Any other library picture (Battlegrounds renders) by its source address.
 	 *
-	 * @param string $url Source.
+	 * @param string $url      Source.
+	 * @param bool   $fallback Reserve a proxy retry for visible pictures only.
 	 * @return array{0: string, 1: string}
 	 */
-	public static function url( string $url ): array {
+	public static function url( string $url, bool $fallback = true ): array {
 		if ( '' === $url || ! self::allowed( $url ) ) {
 			return array( $url, '' );
 		}
-		return self::pick( 'u' . md5( $url ), array( $url ), $url, $url );
+		return self::pick( 'u' . md5( $url ), array( $url ), $url, $fallback ? $url : '' );
 	}
 
 	/**
