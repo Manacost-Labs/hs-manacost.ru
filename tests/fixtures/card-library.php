@@ -696,6 +696,9 @@ check(!str_contains($card, 'href="https://api.kolodahearthstone.com/') && str_co
 check(str_contains($card, '34.0.1.12345') && str_contains($card, '01.12.2025') && str_contains($card, '/256x/EX1_001.png'), 'Patch history and generated cards');
 check(1 === substr_count($card, 'class="hscl-gallery"') && !str_contains($card, 'Связанная карта EX1_'), 'One compact gallery without internal token IDs');
 check(str_contains($card, 'VO_Play.wav?123abc') && str_contains($card, '<audio controls preload="none"') && str_contains($card, 'Signature.jpg?123abc'), 'Additional illustration and opt-in playback from trusted media URLs');
+check(str_contains($card, 'class="hscl-extras"') && substr_count($card, '<details class="hscl-extra"') >= 2, 'Sounds and history share one disclosure bar');
+preg_match_all('~hscl-related__art"><img src="([^"]+)~', $card, $banner_art);
+check(count($banner_art[1]) >= 3 && count(array_unique($banner_art[1])) === count($banner_art[1]), 'Distinct art for every card banner');
 check($before_card === count($requests), 'No provider call rendering the gallery');
 HS_Card_Library_Sync::refresh_related();
 $localized = (string) request('/library/ebyssian-122871/');

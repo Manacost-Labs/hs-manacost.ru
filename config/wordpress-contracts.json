@@ -2764,7 +2764,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
-        "line": 253
+        "line": 254
       },
       {
         "name": "hs_archetypes_terms",
@@ -2785,7 +2785,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
-        "line": 230
+        "line": 231
       },
       {
         "name": "hs_arena_card_tiers",

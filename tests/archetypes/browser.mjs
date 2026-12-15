@@ -474,8 +474,8 @@ check(await page.locator('#hs-archetypes .hs-arch-section:empty, #hs-archetypes 
 meta = await head(page);
 check(meta.canonical[0].endsWith(`/archetypes/${fixture.top.slug}/`) && !meta.robots.includes('noindex'), 'Detail canonical and indexable');
 check((await page.title()).includes(fixture.top.name) && (await page.locator('.hs-cat-head__crumbs').textContent()).includes('Архетипы') && meta.schema.includes('"BreadcrumbList"') && meta.schema.includes('"about"'), 'Detail title, breadcrumbs and schema');
-check(await page.locator('#hs-arch-site').count() === 1 && await page.locator('#hs-archetypes a[href*="/deck-archetype/"]').count() === 0, 'Decks are embedded without duplicate archive links');
-check(await page.locator(`#hs-archetypes a[href="${fixture.deck}"]`).count() >= 1, 'The site deck with the same code is linked');
+check(await page.locator('#hs-arch-site, a[href="#hs-arch-site"]').count() === 0 && await page.locator('#hs-archetypes a[href*="/deck-archetype/"]').count() === 0, 'Decks are embedded without duplicate archive links');
+check(await page.locator(`#hs-archetypes a[href="${fixture.deck}"]`).count() === 0, 'Matching local posts do not replace imported builds');
 // Table of contents jumps to a section.
 await page.locator('#hs-archetypes .hs-arch-toc a[href="#hs-arch-matchups"]').click();
 check(page.url().endsWith('#hs-arch-matchups'), 'Table of contents jumps to the section');
@@ -496,7 +496,7 @@ await page.locator('#hs-arch-decks [data-hs-arch-view="list"]').click();
 // The cards switch one per frame from the next frame on (archetypes.js); wait for the first one.
 await page.waitForFunction(() => !document.querySelector('#hs-arch-decks .hs-arch-builds .deck-card.is-staged'));
 check(await page.locator('#hs-arch-decks .deck-list-row').first().isVisible() && await page.locator('#hs-arch-decks .deck-list-row .deck-list-curve').count() >= 2 && !(await page.locator('#hs-arch-decks .deck-image--cards').first().isVisible()), 'The list view shows feed rows with a mana curve');
-check(await page.locator('#hs-arch-site .hs-arch-site-decks.hs-view-list').count() === 1 && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === 'list', 'One switch sets every deck block and the feed preference');
+check(await page.locator('#hs-arch-decks .hs-arch-builds.hs-view-list').count() === 1 && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === 'list', 'One switch sets every deck block and the feed preference');
 await page.waitForFunction(() => !document.querySelector('#hs-archetypes .deck-card.is-staged'));
 check(await page.locator('#hs-arch-decks .deck-list-row').evaluateAll(list => list.every(row => row.getBoundingClientRect().height > 0)), 'Every row is shown once the switch has gone through the cards');
 await page.reload();
@@ -543,8 +543,8 @@ await tapTile.tap();
 await tapPage.waitForFunction(() => !!document.querySelector('dialog[open].hs-lightbox'), null, { timeout: 15000 });
 check(!await tapPage.evaluate(() => !!document.querySelector('.hs-tooltip-box.is-visible')), 'A tap opens the lightbox and no tooltip');
 await tapPage.keyboard.press('Escape');
-const embedded = await tapPage.locator('#hs-arch-site .deck-card').count();
-await tapPage.locator('#hs-arch-site').scrollIntoViewIfNeeded();
+const embedded = await tapPage.locator('#hs-arch-decks .deck-card').count();
+await tapPage.locator('#hs-arch-decks').scrollIntoViewIfNeeded();
 await tapPage.waitForTimeout(400);
 const paged = await tapPage.evaluate(() => document.querySelectorAll('#hs-archetypes .deck-card[style*="display"]').length);
 // Leaving the page flushes the feed's queued views (sendBeacon on pagehide).
@@ -567,11 +567,11 @@ await page.locator('#hs-arch-matchups .hs-arch-table--versus thead button', { ha
 const versusWr = await versus.evaluateAll(list => list.map(row => parseFloat(row.children[1].getAttribute('data-value'))));
 check(versusWr.every((value, index) => index === 0 || versusWr[index - 1] >= value) || versusWr.every((value, index) => index === 0 || versusWr[index - 1] <= value), 'Archetype matchups sort by winrate');
 
-// Related: other archetypes of the class as rows with art and numbers; the site's decks as feed cards.
+// Related: other archetypes of the class as rows with art and numbers.
 const siblings = page.locator('#hs-arch-siblings .hs-arch-rows > li');
 check(await siblings.count() >= 1 && await page.locator(`#hs-arch-siblings a[href$="/archetypes/${fixture.top.slug}/"]`).count() === 0, 'Other archetypes of the class exclude the current one');
 check(await page.locator('#hs-arch-siblings .hs-arch-thumb').count() === await siblings.count() && /%/.test(await siblings.first().locator('.hs-arch-rows__wr').textContent()), 'Sibling rows have art and a winrate');
-check(await page.locator('#hs-arch-site .deck-card').count() >= 1, 'Site decks on the detail page');
+check(await page.locator('#hs-archetypes .deck-card:not(.deck-card--embed)').count() === 0, 'Only provider rows on the detail page');
 await page.screenshot({ path: `${shots}/detail-1440.png`, fullPage: true });
 // Wild detail: no mulligan or class data; archetype matchups and builds stay.
 await page.goto(`${base}/archetypes/wild/${fixture.wildTop}/`);

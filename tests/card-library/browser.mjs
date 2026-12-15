@@ -432,6 +432,7 @@ await page.screenshot({ path: `${shots}/wild-after-tab.png`, animations: 'disabl
 await page.route(/\/library\/wild\/\?class=hunter/, async route => { await new Promise(r => setTimeout(r, 900)); await route.continue(); });
 await pick(page, 'class', 'hunter').click();
 await page.waitForSelector('#hs-card-library.hscl-loading[aria-busy="true"]');
+check(await page.locator('.hscl-results .hscl-card').first().evaluate(card => getComputedStyle(card, '::before').content !== 'none'), 'Slow responses paint a skeleton in the existing card grid');
 await page.screenshot({ path: `${shots}/wild-loading.png` });
 await page.waitForURL(/class=hunter/);
 await settled();
@@ -468,6 +469,7 @@ check(await page.evaluate(() => document.activeElement?.getAttribute('name')) ==
 // Card page.
 response = await page.goto(`${base}${fixture.card.path}`);
 check(response.status() === 200 && (await page.locator('h1').textContent()).trim() === fixture.card.name, 'Card page heading');
+check(await page.locator('.hscl-related img').evaluateAll(images => images.length > 1 && new Set(images.map(image => image.src)).size === images.length), 'Detail banners use different artwork');
 check(await page.locator('.hscl-detail img').first().evaluate(img => img.complete && img.naturalWidth > 0), 'Card art loads');
 check((await page.locator('#hs-card-library').textContent()).includes('Статистика в колодах'), 'Card statistics');
 check(await page.locator('.hscl-gallery').count() === 1 && await page.locator('.hscl-gallery .hscl-token').count() === 2, 'Illustrations and tokens share one gallery');
@@ -482,6 +484,10 @@ check(await page.locator('dialog.hs-lightbox .hs-lightbox__image').getAttribute(
 await page.keyboard.press('Escape');
 tags = await head(page);
 check(local(tags.canonical[0]) === fixture.card.path && !tags.robots.includes('noindex') && tags.description.length >= 70, 'Card page is indexable with its own canonical');
+const deck = page.locator('.hscl-decks[data-hs-decks-embed]');
+check(await deck.locator('.deck-image--cards .hs-alg-tile').first().isVisible(), 'The card page embeds feed cards with tiles');
+await page.locator('.hscl-builds [data-view="list"]').press('Enter');
+check(await deck.locator('.deck-list-row').isVisible() && !await deck.locator('.deck-image--cards').isVisible(), 'Keyboard switches to feed rows');
 const rankLink = page.locator('[aria-labelledby="hscl-rank"] a:not([aria-current])').first();
 check(await rankLink.count() === 1, 'The card page offers another rank');
 {
@@ -494,6 +500,9 @@ check(await rankLink.count() === 1, 'The card page offers another rank');
 	await page.goBack();
 	await settled();
 	check(page.url() === `${base}${fixture.card.path}` && await marked(), 'Back returns to the default rank');
+	check(await deck.locator('.deck-list-row').isVisible() && await page.locator('.hscl-builds [data-view="list"]').getAttribute('aria-pressed') === 'true', 'Back restores the chosen deck view');
+	await page.locator('.hscl-builds [data-view="cards"]').click();
+	check(await deck.locator('.deck-image--cards').isVisible() && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === 'cards', 'The card page shares the feed preference');
 }
 check((await page.locator('.hs-cat-head__crumbs').textContent()).includes('Библиотека карт'), 'Breadcrumbs lead to the library');
 await page.screenshot({ path: `${shots}/card-desktop.png`, animations: 'disabled' });

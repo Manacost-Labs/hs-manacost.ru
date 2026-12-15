@@ -1425,7 +1425,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	background: var(--hscl-subtle);
 }
 
-#hs-card-library .hscl-token-info summary {
+#hs-card-library .hscl-extra summary {
 	cursor: pointer;
 	padding: 8px 0;
 	font-weight: 700;
@@ -1437,13 +1437,13 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	overflow-wrap: anywhere;
 }
 
-#hs-card-library .hscl-builds {
+#hs-card-library .hscl-audio {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
 	gap: 8px;
 }
 
-#hs-card-library .hscl-builds > div {
+#hs-card-library .hscl-audio > div {
 	display: grid;
 	gap: 4px;
 	min-width: 0;
@@ -1454,24 +1454,185 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	overflow-wrap: anywhere;
 }
 
-#hs-card-library .hscl-builds a {
-	font-weight: 700;
-	font-size: 15px;
-}
-
-#hs-card-library .hscl-builds input {
-	display: block;
-	width: 100%;
-	min-width: 0;
-	margin-top: 4px;
-	color: var(--hscl-ink);
-	background: var(--hscl-field);
-	border: 1px solid var(--hscl-line);
-	user-select: all;
-}
-
-#hs-card-library .hscl-builds audio {
+#hs-card-library .hscl-audio audio {
 	width: 100%;
 	min-width: 0;
 	height: 36px;
+}
+
+/* Keep optional media beside the gallery. An open panel gets the entire row. */
+#hs-card-library .hscl-extras {
+	display: flex;
+	flex-wrap: wrap;
+	margin-block: 8px 14px;
+	gap: 4px;
+}
+
+#hs-card-library .hscl-extra {
+	flex: 1 1 220px;
+	min-width: 0;
+	background: var(--hscl-subtle);
+	border-bottom: 2px solid var(--hscl-line);
+}
+
+#hs-card-library .hscl-extra[open] {
+	flex-basis: 100%;
+	border-color: var(--hscl-gold);
+}
+
+#hs-card-library .hscl-extra > summary {
+	padding: 11px 14px;
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+#hs-card-library .hscl-extra > :not(summary) {
+	margin: 0;
+	padding: 0 12px 12px;
+}
+
+#hs-card-library .hscl-builds {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	margin-block: 22px;
+}
+
+#hs-card-library .hscl-builds .hscl-h2 {
+	flex: 1 1 230px;
+	margin: 0;
+}
+
+#hs-card-library .hs-arch-view-toggle {
+	display: none;
+}
+
+#hs-card-library:where(.hscl-decks-ready *) .hs-arch-view-toggle {
+	display: flex;
+}
+
+#hs-card-library .hs-arch-view-toggle .hs-view-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 10px;
+	border: 1px solid var(--hscl-line);
+	color: var(--hscl-ink);
+	background: var(--hscl-subtle);
+	font: inherit;
+	font-size: 14px;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+#hs-card-library .hs-arch-view-toggle .hs-view-btn[aria-pressed="true"] {
+	background: #073650;
+	color: white;
+	border-bottom-color: var(--hscl-gold);
+}
+
+#hs-card-library .hscl-decks {
+	flex: 1 0 100%;
+	min-width: 0;
+}
+
+#hs-card-library .hscl-decks .hs-decks-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 10px;
+	margin: 0;
+}
+
+#hs-card-library .hscl-decks:not(.hs-view-list) .hs-decks-grid {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 252px), 1fr));
+	align-items: start;
+}
+
+/* On details the art spans the whole link. Keep labels readable on every illustration. */
+#hs-card-library.hscl--detail .hscl-related ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+
+#hs-card-library.hscl--detail .hscl-related li {
+	flex: 1 1 194px;
+}
+
+#hs-card-library.hscl--detail .hscl-related a {
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+	justify-content: end;
+	height: 100%;
+	min-height: 144px;
+	border-radius: 4px;
+	background: #062a40;
+	color: white;
+}
+
+#hs-card-library.hscl--detail .hscl-related__art {
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	aspect-ratio: auto;
+	border: 0;
+	background: transparent;
+}
+
+#hs-card-library.hscl--detail .hscl-related__name {
+	padding: 10px 12px;
+	border-inline-start: 3px solid var(--hscl-gold);
+	background: rgb(3 28 44 / 90%);
+	font-size: 15px;
+	text-wrap: balance;
+}
+
+/* The 120 ms slow-response gate keeps cached changes instant. The underlying boxes hold
+   the current scroll position and remain available for keyboard navigation. */
+#hs-card-library.hscl-loading .hscl-results .hscl-card {
+	position: relative;
+}
+
+#hs-card-library.hscl-loading .hscl-results .hscl-card:not(:focus-within)::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	background: var(--hscl-line);
+	clip-path: polygon(8% 0, 92% 0, 92% 78%, 8% 78%, 8% 83%, 100% 83%, 100% 89%, 8% 89%, 8% 94%, 68% 94%, 68% 100%, 8% 100%);
+	pointer-events: none;
+}
+
+#hs-card-library.hscl-loading .hscl-results .hscl-card:not(:focus-within) > * {
+	opacity: 0;
+}
+
+#hs-card-library.hscl-loading .hscl-results .hscl-table tbody td {
+	color: transparent;
+	background: var(--hscl-line);
+	background-clip: content-box;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	#hs-card-library .hscl-extra[open] > :not(summary),
+	#hs-card-library .hscl-decks.hs-view-list .deck-list-row,
+	#hs-card-library .hscl-decks:not(.hs-view-list) .deck-header {
+		animation: hscl-reveal .18s ease-out;
+	}
+
+	#hs-card-library.hscl-loading .hscl-results {
+		animation: hscl-pulse .85s ease-in-out infinite alternate;
+	}
+}
+
+@keyframes hscl-reveal {
+	from { opacity: .35; transform: translateY(3px); }
+	to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes hscl-pulse {
+	from { opacity: .5; }
+	to { opacity: .88; }
 }
