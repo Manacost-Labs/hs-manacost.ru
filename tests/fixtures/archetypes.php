@@ -279,6 +279,17 @@ do {
     unset($scheduled[HS_Archetypes_Sync::MORE_HOOK]);
 } while (($more['backlog'] || $more['art_left']) && ++$runs < 6);
 check(!$more['backlog'] && count(HS_Archetypes_Data::cards()) > 400, 'Follow-up runs finish the card dictionary');
+// A previous importer retained just three builds. The provider may keep the same timestamp for days.
+$extra_key = HS_Archetypes_Data::extra_option('standard', 'c-thun-druid');
+$complete = $options[$extra_key];
+check(count($complete['decks']) > 3, 'Fixture includes more than three builds');
+$options[$extra_key]['decks'] = array_slice($complete['decks'], 0, 3);
+$limited = $options[$extra_key];
+$options[$extra_key]['decks'] = array_reverse($limited['decks']);
+check(0 === HS_Archetypes_Sync::run()['updated'] && $options[$extra_key]['decks'] === array_reverse($limited['decks']), 'A mismatched prefix is never replaced at equal time');
+$options[$extra_key] = $limited;
+$expanded = HS_Archetypes_Sync::run();
+check(1 === $expanded['updated'] && $options[$extra_key] === $complete, 'The same snapshot extends the old three builds and preserves site links');
 $purged = [];
 $writes = [];
 $again = HS_Archetypes_Sync::run();
