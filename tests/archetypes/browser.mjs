@@ -70,6 +70,9 @@ check(meta.ogUrl.length === 1 && meta.ogUrl[0] === meta.canonical[0] && meta.ogT
 check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).includes('Архетипы'), 'One page heading');
 check(await rows(page).count() === fixture.standard, 'Every Standard archetype has a row');
 check((await rows(page).first().textContent()).includes(fixture.top.name), 'Most played archetype first, with its Russian name');
+check(await page.locator('#hs-archetypes .hs-arch-table').first().evaluate(table =>
+	getComputedStyle(table.querySelector('thead th')).backgroundColor === 'rgb(7, 32, 53)' &&
+	Number(getComputedStyle(table.querySelector('td.hs-arch-table__num')).fontWeight) >= 600), 'Contrasting header and stronger numeric columns');
 const popularity = await values(page, 3);
 check(popularity.every((value, index) => index === 0 || value <= popularity[index - 1]), 'Sorted by popularity by default');
 check(await page.locator('#hs-archetypes .hs-arch-classes a').count() >= 4, 'Class strip');
@@ -175,9 +178,9 @@ await page.waitForTimeout(300);
 const barFit = await page.evaluate(() => [...document.querySelectorAll('#hs-archetypes .hs-arch-formats, #hs-archetypes .hs-arch-switch__group')].map(group => {
 	const current = group.querySelector('[aria-current]').getBoundingClientRect();
 	const line = group.querySelector('.hs-arch-ind').getBoundingClientRect();
-	return [line.left - current.left, line.width - current.width, line.bottom - current.bottom].map(Math.round);
+	return [line.left - current.left, line.width - current.width, line.height - current.height, line.bottom - current.bottom].map(Math.round);
 }));
-check(barFit.every(gaps => gaps.every(gap => Math.abs(gap) < 2)), 'The bar sits under the current option of every group: ' + JSON.stringify(barFit));
+check(barFit.every(gaps => gaps.every(gap => Math.abs(gap) < 2)), 'The selection fills the current option of every group: ' + JSON.stringify(barFit));
 check(await page.locator('#hs-archetypes .hs-arch-switch__group').nth(1).locator('.hs-arch-ind').evaluate(line => getComputedStyle(line).transitionDuration !== '0s'), 'The bar slides');
 swaps = await swapsOf(page);
 await page.goBack();
@@ -505,6 +508,34 @@ check(await page.locator('#hs-arch-decks .hs-arch-builds.hs-view-list').count() 
 await page.locator('#hs-arch-decks [data-hs-arch-view="cards"]').click();
 await page.waitForFunction(() => !document.querySelector('#hs-arch-decks .deck-card.is-staged'));
 check(await page.locator('#hs-arch-decks .deck-image--cards').first().isVisible(), 'The switch returns to cards');
+
+check(await builds.first().evaluate(card => getComputedStyle(card, '::before').content === 'none' &&
+	getComputedStyle(document.querySelector('.hs-arch-summary'), '::before').content === 'none' &&
+	getComputedStyle(document.querySelector('#hs-arch-decks .hs-arch-section__head')).backgroundImage === 'none'), 'No stripes on the summary, heading or deck');
+const pager = page.locator('#hs-arch-decks .hs-arch-all');
+await page.locator('#hs-arch-decks [data-hs-arch-view="list"]').click();
+await pager.evaluate(nav => {
+	window.pagerDocument = true;
+	const next = nav.querySelector('[data-step="1"]');
+	next.click();
+	next.click();
+});
+await page.waitForURL(/builds=3#/);
+check(await page.evaluate(() => window.pagerDocument) && await builds.count() === 1 && await builds.first().locator('.deck-list-row').isVisible(), 'Two quick clicks reach the last page in place and preserve list mode');
+await page.goBack();
+await page.waitForFunction(() => document.querySelectorAll('#hs-arch-decks .deck-card').length === 6);
+check(!page.url().includes('builds=') && await page.evaluate(() => window.pagerDocument), 'Back restores the initial page without reloading');
+await pager.locator('[data-step="1"]').click();
+await page.waitForURL(/builds=2#/);
+const restoredBuilds = await pager.evaluate(nav => new Promise(resolve => {
+	window.addEventListener('popstate', () => {
+		nav.querySelector('[data-step="1"]').click();
+		resolve(nav.dataset.page === '2' && new URL(location.href).searchParams.get('builds') === '2');
+	}, { once: true });
+	history.back();
+}));
+check(restoredBuilds, 'Next immediately after Back keeps the visible builds and URL in sync');
+await page.locator('#hs-arch-decks [data-hs-arch-view="cards"]').click();
 
 // Mulligan: card tiles with Russian names and the change beside them; a tile opens the site lightbox.
 const cardNames = await page.locator('#hs-arch-mulligan .hs-alg-tile__name').allTextContents();

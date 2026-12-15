@@ -202,20 +202,20 @@
 		return found;
 	}
 
-	function under(group, item) {
+	function highlight(group, item) {
 		var box = group.getBoundingClientRect();
 		var rect = item.getBoundingClientRect();
-		return 'translate(' + (rect.left - box.left) + 'px,' + (rect.bottom - box.top - 3) + 'px) scaleX(' + rect.width + ')';
+		return 'translate(' + (rect.left - box.left - group.clientLeft) + 'px,' + (rect.top - box.top - group.clientTop) + 'px) scale(' + rect.width + ',' + rect.height + ')';
 	}
 
-	// Move each group's bar under its current option; from: transforms to slide from, by group index.
+	// Move each group's highlight behind its current option; from: transforms to slide from, by group index.
 	// Bars are created first, then every rect is read in one layout, then every bar is written.
 	function placeBars(from) {
 		var list = groups().map(function (group) {
 			return { group: group, line: bar(group), current: group.querySelector('[aria-current]') };
 		});
 		list.forEach(function (item, index) {
-			item.target = item.current ? under(item.group, item.current) : '';
+			item.target = item.current ? highlight(item.group, item.current) : '';
 			item.from = from && from[index] && animated() && from[index] !== item.target ? from[index] : item.target;
 		});
 		list.forEach(function (item) {
@@ -332,7 +332,7 @@
 
 	function load(href, signal) {
 		var hit = cache.get(href);
-		if (hit && Date.now() - hit.at < KEEP) {
+		if (hit && !(hit.signal && hit.signal.aborted) && Date.now() - hit.at < KEEP) {
 			return hit.part;
 		}
 		cache.delete(href);
@@ -350,9 +350,9 @@
 			}
 			return response.text();
 		}).then(slice);
-		cache.set(href, { at: Date.now(), part: request });
+		cache.set(href, { at: Date.now(), part: request, signal: signal });
 		request.catch(function () {
-			cache.delete(href);
+			if (cache.has(href) && cache.get(href).part === request) cache.delete(href);
 		});
 		if (cache.size > 16) {
 			cache.delete(cache.keys().next().value);
@@ -962,6 +962,91 @@
 		}
 	});
 
+	// Keep the view switch, delegated copy controls and the rest of the detail page in place.
+	function mountPager(nav, grid) {
+		var current = Number(nav.dataset.page);
+		var wanted = current;
+		var generation = 0;
+		var timer;
+		var controller;
+
+		function show(url, add, page, step) {
+			var id = ++generation;
+			window.clearTimeout(timer);
+			if (controller) controller.abort();
+			wanted = page;
+			grid.removeAttribute('aria-busy');
+			if (page === current) {
+				// Back changes the address before its response arrives. A click can cancel that swap.
+				if (add && (Number(new URL(location.href).searchParams.get('builds')) || 1) !== current) {
+					window.history.pushState(null, '', url.href);
+				}
+				return;
+			}
+
+			grid.setAttribute('aria-busy', 'true');
+			// Collapse bursts of clicks into a single request for the final page.
+			timer = window.setTimeout(function () {
+				controller = window.AbortController ? new AbortController() : null;
+				load(url.pathname + url.search, controller ? controller.signal : undefined).then(function (html) {
+					if (id !== generation) return;
+					var doc = parse(html);
+					var next = doc.querySelector('#hs-arch-decks .hs-arch-builds .hs-decks-grid');
+					var pager = doc.querySelector('#hs-arch-decks .hs-arch-all');
+					if (!next || !pager || Number(pager.dataset.page) !== page) throw new Error('Invalid deck page');
+
+					var top = nav.getBoundingClientRect().top;
+					var focused = nav.contains(document.activeElement);
+					if (add) window.history.pushState(null, '', url.href);
+					grid.replaceChildren.apply(grid, toArray(next.children));
+					nav.replaceChildren.apply(nav, toArray(pager.children));
+					nav.dataset.pages = pager.dataset.pages;
+					nav.dataset.page = pager.dataset.page;
+					current = page;
+					controller = null;
+					grid.removeAttribute('aria-busy');
+					live.textContent = 'Сборки: ' + nav.querySelector('span').textContent;
+					if (focused) {
+						(nav.querySelector('[data-step="' + step + '"]') || nav.querySelector('a')).focus({ preventScroll: true });
+					}
+					if (add && top >= 0 && top < window.innerHeight) {
+						window.scrollBy({ top: nav.getBoundingClientRect().top - top, behavior: 'instant' });
+					}
+					if (animated() && grid.animate) {
+						grid.animate([{ opacity: .65, transform: 'translateX(' + step * 6 + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 135, easing: 'ease-out' });
+					}
+				}).catch(function () {
+					if (id !== generation) return;
+					if (add) window.location.assign(url.href);
+					else window.location.reload();
+				});
+			}, add ? 65 : 0);
+		}
+
+		nav.addEventListener('click', function (event) {
+			var link = event.target.closest('a[data-step]');
+			if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return;
+			var url = new URL(link.href);
+			if (url.origin !== location.origin || url.pathname !== location.pathname) return;
+			event.preventDefault();
+			var step = Number(link.dataset.step);
+			var page = Math.max(1, Math.min(Number(nav.dataset.pages), wanted + step));
+			if (page === wanted) return;
+			if (page === 1) url.searchParams.delete('builds');
+			else url.searchParams.set('builds', page);
+			show(url, true, page, step);
+		});
+		window.addEventListener('popstate', function () {
+			var url = new URL(location.href);
+			var page = Number(url.searchParams.get('builds')) || 1;
+			show(url, false, page, page < current ? -1 : 1);
+		});
+	}
+
+	var pager = root.querySelector('#hs-arch-decks .hs-arch-all[data-pages]');
+	var builds = root.querySelector('#hs-arch-decks .hs-arch-builds .hs-decks-grid');
+	if (canSwap && pager && builds && builds.replaceChildren) mountPager(pager, builds);
+
 	function filterLink(target) {
 		var link = target.closest ? target.closest(FILTERS) : null;
 		if (!link || !root.contains(link)) {
@@ -1023,7 +1108,7 @@
 			// The bar slides to the chosen option at once; the view follows when its rows arrive.
 			var group = filter.link.closest('.hs-arch-formats, .hs-arch-switch__group');
 			if (group) {
-				bar(group).style.transform = under(group, filter.link);
+				bar(group).style.transform = highlight(group, filter.link);
 			}
 			go(filter.url, true);
 		}
