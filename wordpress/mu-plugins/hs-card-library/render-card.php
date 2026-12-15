@@ -362,7 +362,9 @@ final class HS_Card_Library_Render_Card {
 		$art   = HS_Card_Library_Parse::image( $token['art'] ?? null );
 		$link  = '<a href="' . esc_url( $full ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $label ) . '">' . $image . '<span>' . esc_html( $label ) . '</span></a>';
 		if ( '' !== $art ) {
-			$link .= '<figure class="hscl-token-art" data-hs-lightbox>' . HS_Card_Library_Render::image( $art, 'Арт — ' . $label, 64, 64 ) . '</figure>';
+			$crop  = HS_Card_Library_Parse::image( $token['crop'] ?? null );
+			$thumb = '' !== $crop ? $crop : HS_Card_Library_Art::ART . $id . '.jpg';
+			$link .= '<figure class="hscl-token-art" data-hs-lightbox><img width="256" height="256" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="' . esc_url( $thumb ) . '" data-full="' . esc_url( $art ) . '" alt="' . esc_attr( 'Арт — ' . $label ) . '"' . HS_Card_Library_Art::attributes( $art ) . '></figure>';
 		}
 		return '<div class="hscl-token">' . $link . '</div>';
 	}

@@ -1401,7 +1401,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 
 #hs-card-library .hscl-gallery figure:has(img.is-broken),
 #hs-card-library .hscl-token:has(a img.is-broken),
-#hs-card-library .hscl-media:not(:has(img:not(.is-broken))) {
+#hs-card-library .hscl-media:not(:has(.hscl-gallery > figure img:not(.is-broken), .hscl-token a img:not(.is-broken))) {
 	display: none;
 }
 

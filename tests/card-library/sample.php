@@ -165,7 +165,7 @@ function card_library_sample( string $path, array $query ) {
 			'card_id' => 'EX1_116t',
 			'name'    => array( 'ru' => 'Дракончик' ),
 			'text'    => array( 'ru' => '<b>Рывок</b>' ),
-			'images'  => array( 'card' => 'https://api.kolodahearthstone.com/uploads/constructed-related/EX1_116t.png', 'art' => 'https://invalid.example/bad.jpg' ),
+			'images'  => array( 'card' => 'https://api.kolodahearthstone.com/uploads/constructed-related/EX1_116t.png', 'art' => 'https://api.kolodahearthstone.com/uploads/art/dragon.jpg', 'crop' => 'https://api.kolodahearthstone.com/uploads/constructed-crops/dragon.jpg' ),
 		);
 		return array( 'data' => array( 'card_id' => 'CATA_553', 'related_cards_localized' => array( array( 'cards' => array( $token ) ) ) ) );
 	}
