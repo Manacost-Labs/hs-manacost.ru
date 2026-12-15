@@ -52,6 +52,7 @@ final class HS_Card_Library_Render_Card {
 		}
 		$html .= '</div></article>';
 		$html .= self::card_stats( $card, $selection );
+		$html .= self::gallery( $card, $texts['media'] );
 		$html .= self::similar( $card );
 		return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Ещё по карте', self::card_links( $card, $set ) ), 'hscl--detail' );
 	}
@@ -80,6 +81,9 @@ final class HS_Card_Library_Render_Card {
 			'Школа магии'  => HS_Card_Library_Data::SCHOOLS[ $card['school'] ] ?? '',
 			'Формат'       => $card['std'] ? 'Стандартный и Вольный' : 'Только Вольный',
 			'Художник'     => $texts['artist'],
+			'Механики'     => json_decode( $texts['media'], true )['terms'] ?? '',
+			'ID карты'     => $card['id'],
+			'DBF ID'       => (string) $card['dbf'],
 		);
 		return self::facts_list( $rows );
 	}
@@ -165,7 +169,7 @@ final class HS_Card_Library_Render_Card {
 		if ( array() === $columns ) {
 			return '' === $switch || HS_Card_Library_Data::DEFAULT_RANK === $rank ? '' : '<section class="hscl-section">' . HS_Card_Library_Render::heading( 'Статистика в колодах', 'stats' ) . $switch . '<p class="hscl-empty">В этой выборке карту почти не играют.</p></section>';
 		}
-		$rows  = array(
+		$rows = array(
 			'pop'    => array( 'Доля колод с картой', static fn( $v ) => HS_Card_Library_Render::percent( $v ) ),
 			'copies' => array( 'Копий в колоде', static fn( $v ) => HS_Card_Library_Render::decimal( $v, 2 ) ),
 			'deck'   => array( 'Винрейт колод', static fn( $v ) => HS_Card_Library_Render::percent( $v ) ),
@@ -176,29 +180,114 @@ final class HS_Card_Library_Render_Card {
 			'hand'   => array( 'Винрейт со стартовой руки', static fn( $v ) => HS_Card_Library_Render::percent( $v ) ),
 			'turn'   => array( 'Средний ход розыгрыша', static fn( $v ) => HS_Card_Library_Render::decimal( $v, 1 ) ),
 		);
-		$dates = array();
-		foreach ( array_keys( $columns ) as $format ) {
-			$dates[] = (int) ( HS_Card_Library_Snapshot::stats_info( $format, $rank )['fetched'] ?? 0 );
-		}
-		$html = '<section class="hscl-section">' . HS_Card_Library_Render::heading( 'Статистика в колодах', 'stats' ) . $switch
-			. '<div class="hscl-table-wrap" tabindex="0" role="region" aria-label="Статистика карты"><table class="hscl-table hscl-table--stats"><caption>' . esc_html( 'Рейтинговые игры, ' . mb_strtolower( HS_Card_Library_Data::RANKS[ $rank ][0] ) . ', 7 дней, обновлено ' . HS_Card_Library_Render::date( max( $dates ) ) ) . '</caption><thead><tr><th scope="col">Показатель</th>';
-		foreach ( array_keys( $columns ) as $format ) {
-			$html .= '<th scope="col">' . esc_html( HS_Card_Library_Data::FORMATS[ $format ][0] ) . '</th>';
-		}
-		$html .= '</tr></thead><tbody>';
-		foreach ( $rows as $key => list( $label, $format_value ) ) {
-			$values = array_map( static fn( array $row ) => $row[ $key ] ?? null, $columns );
-			if ( array() === array_filter( $values, static fn( $value ): bool => null !== $value ) ) {
-				continue;
+		$html = '<section class="hscl-section">' . HS_Card_Library_Render::heading( 'Статистика в колодах', 'stats' ) . $switch;
+		foreach ( $columns as $format => $column ) {
+			$values = array();
+			$meters = array();
+			foreach ( $rows as $key => list( $label, $format_value ) ) {
+				if ( isset( $column[ $key ] ) ) {
+					$values[ $label ] = $format_value( $column[ $key ] );
+					if ( str_ends_with( $values[ $label ], '%' ) ) {
+						$meters[ $label ] = $column[ $key ];
+					}
+				}
 			}
-			$html .= '<tr><th scope="row">' . esc_html( $label ) . '</th>';
-			foreach ( $values as $value ) {
-				$html .= '<td>' . esc_html( null === $value ? '—' : $format_value( $value ) ) . '</td>';
+			if ( $values ) {
+				$date  = (int) ( HS_Card_Library_Snapshot::stats_info( $format, $rank )['fetched'] ?? 0 );
+				$html .= '<h3>' . esc_html( HS_Card_Library_Data::FORMATS[ $format ][0] ) . '</h3>';
+				$html .= self::metrics( 'Рейтинговые игры, ' . mb_strtolower( HS_Card_Library_Data::RANKS[ $rank ][0] ) . ', 7 дней, обновлено ' . HS_Card_Library_Render::date( $date ), $values, $meters );
 			}
-			$html .= '</tr>';
 		}
-		$html .= '</tbody></table></div>';
 		return $html . '</section>';
+	}
+
+	/**
+	 * Scales repeat the visible values, so assistive technology only needs the text.
+	 *
+	 * @param string                    $caption Sample and date.
+	 * @param array<string, string>     $values  Formatted figures.
+	 * @param array<string, float|null> $meters  Percentages by label.
+	 */
+	public static function metrics( string $caption, array $values, array $meters ): string {
+		$html = '<p class="hscl-sample">' . esc_html( $caption ) . '</p><dl class="hscl-metrics">';
+		foreach ( $values as $label => $value ) {
+			$html .= '<div><dt>' . esc_html( $label ) . '</dt><dd>' . esc_html( $value );
+			if ( isset( $meters[ $label ] ) ) {
+				$html .= '<meter aria-hidden="true" min="0" max="100" value="' . esc_attr( (string) $meters[ $label ] ) . '"></meter>';
+			}
+			$html .= '</dd></div>';
+		}
+		return $html . '</dl>';
+	}
+
+	/**
+	 * Card variants and related renders come from the same snapshot as the main card.
+	 *
+	 * @param array<string, mixed> $card Card.
+	 * @param string               $json Compact media fields.
+	 */
+	public static function gallery( array $card, string $json ): string {
+		$data   = json_decode( $json, true );
+		$bg     = isset( $card['kind'] );
+		$id     = (string) $card['id'];
+		$html   = '';
+		$labels = array(
+			'art'       => 'Иллюстрация',
+			'golden'    => 'Золотая карта',
+			'signature' => 'Особая карта',
+			'diamond'   => 'Алмазная карта',
+		);
+		foreach ( $labels as $key => $label ) {
+			$url = HS_Card_Library_Parse::image( $data[ $key ] ?? null );
+			if ( 'art' === $key && '' === $url && preg_match( '/^[A-Za-z0-9_]{2,40}$/D', $id ) ) {
+				$url = 'https://art.hearthstonejson.com/v1/512x/' . $id . '.jpg';
+			}
+			if ( '' !== $url ) {
+				$html .= self::picture( $url, $label, 'art' === $key );
+			}
+		}
+		if ( '' !== $html ) {
+			$html = '<section class="hscl-section">' . HS_Card_Library_Render::heading( 'Иллюстрация и варианты' ) . '<div class="hscl-gallery">' . $html . '</div></section>';
+		}
+		$path = $bg ? 'bgs' : 'render';
+		foreach ( array(
+			'related'   => 'Токены и связанные карты',
+			'generated' => 'Создаваемые карты',
+		) as $key => $title ) {
+			$tokens = '';
+			foreach ( $data[ $key ] ?? array() as $related ) {
+				if ( is_string( $related ) && preg_match( '/^[A-Za-z0-9_]{2,40}$/D', $related ) ) {
+					$tokens .= self::picture( 'https://art.hearthstonejson.com/v1/' . $path . '/latest/ruRU/256x/' . $related . '.png', 'Связанная карта ' . $related, false, false );
+				}
+			}
+			if ( '' !== $tokens ) {
+				$html .= '<section class="hscl-section">' . HS_Card_Library_Render::heading( $title ) . '<div class="hscl-gallery">' . $tokens . '</div></section>';
+			}
+		}
+		if ( ! empty( $data['patches'] ) ) {
+			$changes = array();
+			foreach ( $data['patches'] as $patch => $date ) {
+				$changes[ 'Патч ' . $patch ] = $date;
+			}
+			$html .= '<details class="hscl-section"><summary>История обновлений карты</summary>' . self::facts_list( $changes ) . '</details>';
+		}
+		return $html;
+	}
+
+	/**
+	 * Open the larger render with the site lightbox or the native link without scripts.
+	 *
+	 * @param string $url     Source.
+	 * @param string $label   Accessible caption.
+	 * @param bool   $art     Unframed illustration.
+	 * @param bool   $visible Show caption below the image.
+	 */
+	private static function picture( string $url, string $label, bool $art, bool $visible = true ): string {
+		$full  = HS_Card_Library_Art::url( str_replace( '/ruRU/256x/', '/ruRU/512x/', $url ) )[0];
+		$class = $art ? ' class="hscl-illustration"' : '';
+		return '<a' . $class . ' href="' . esc_url( $full ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $label ) . '">'
+			. HS_Card_Library_Render::image( $url, $visible ? '' : $label, 256, $art ? 256 : 388 )
+			. ( $visible ? esc_html( $label ) : '' ) . '</a>';
 	}
 
 	/**

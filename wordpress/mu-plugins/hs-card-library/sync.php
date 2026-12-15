@@ -9,7 +9,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * WP-Cron import through Manacost_Koloda_API. Statistics are refreshed every few hours, one dataset
- * at a time; the card catalogs (about a hundred provider pages) are rebuilt once a day in bounded
+ * at a time; the card catalogs (paginated provider data) are rebuilt once a day in bounded
  * steps that continue two minutes apart and write straight into chunks (HS_Card_Library_Build). A
  * new catalog replaces the stored one only when it is complete and no smaller than expected, so a
  * provider or database failure keeps the previous library online and is reported in the result.
@@ -28,7 +28,7 @@ final class HS_Card_Library_Sync {
 	private const CATALOG_EVERY = DAY_IN_SECONDS;
 	private const BUILD_MAX_AGE = 2 * DAY_IN_SECONDS;
 	private const STEP_DELAY    = 2 * MINUTE_IN_SECONDS;
-	private const MAX_PAGES     = 120;
+	private const MAX_PAGES     = 240;
 
 	/** Replaced options stay this long, so requests that read the previous manifest still find them. */
 	private const RETIRE_DELAY = 5 * MINUTE_IN_SECONDS;
@@ -268,7 +268,7 @@ final class HS_Card_Library_Sync {
 	 * @param array<string, mixed> $build Import state.
 	 */
 	private static function catalog_due( array $build ): bool {
-		return isset( $build['job'] ) || time() - (int) ( $build['catalog_done'] ?? 0 ) >= self::CATALOG_EVERY;
+		return empty( $build['media_ready'] ) || isset( $build['job'] ) || time() - (int) ( $build['catalog_done'] ?? 0 ) >= self::CATALOG_EVERY;
 	}
 
 	/**
@@ -406,23 +406,23 @@ final class HS_Card_Library_Sync {
 			'retired'   => array(),
 		);
 		$job = isset( $build['job'] ) && is_array( $build['job'] ) && isset( $build['job']['id'] ) ? $build['job'] : null;
-		if ( null !== $job && time() - (int) $job['started'] > self::BUILD_MAX_AGE ) {
+		if ( null !== $job && ( empty( $job['wiki'] ) || time() - (int) $job['started'] > self::BUILD_MAX_AGE ) ) {
 			HS_Card_Library_Build::abandon( $job );
 			$job = null;
 		}
-		$job     = $job ?? HS_Card_Library_Build::start();
-		$sources = self::sources();
-		$total   = count( $sources );
+		$job         = $job ?? HS_Card_Library_Build::start();
+		$job['wiki'] = true;
+		$sources     = self::sources();
+		$total       = count( $sources );
 		while ( $job['source'] < $total && time() - $started < self::BUDGET ) {
 			list( $key, $path, $query, $kind ) = $sources[ $job['source'] ];
-			$response                          = Manacost_Koloda_API::get(
-				$path,
-				$query + array(
-					'per_page' => '100',
-					'page'     => (string) $job['page'],
-				),
-				self::KEEP
-			);
+			$wiki                              = in_array( $path, array( '/api/v1/constructed-cards', '/api/v1/cards' ), true );
+			$query['per_page']                 = $wiki ? '50' : '100';
+			$query['page']                     = (string) $job['page'];
+			if ( $wiki ) {
+				$query['include'] = 'wiki';
+			}
+			$response = Manacost_Koloda_API::get( $path, $query, self::KEEP );
 			if ( is_wp_error( $response ) || ! empty( $response['stale'] ) || ! is_array( $response['data']['data'] ?? null ) ) {
 				++$out['failed'];
 				$out['errors'][] = 'catalog ' . $key . ' page ' . $job['page'] . ': ' . ( is_wp_error( $response ) ? $response->get_error_code() : 'stale or invalid' );
@@ -430,7 +430,12 @@ final class HS_Card_Library_Sync {
 			}
 			++$out['pages'];
 			$pages = (int) ( $response['data']['pagination']['total_pages'] ?? 1 );
-			$job   = self::add_page( $job, $key, $kind, $response['data']['data'] );
+			if ( $pages < 1 || $pages > self::MAX_PAGES ) {
+				++$out['failed'];
+				$out['errors'][] = 'Unexpected catalog page count for ' . $key;
+				break;
+			}
+			$job = self::add_page( $job, $key, $kind, $response['data']['data'] );
 			unset( $response );
 			self::release();
 			if ( ! empty( $job['failed'] ) ) {
@@ -440,7 +445,7 @@ final class HS_Card_Library_Sync {
 				++$out['failed'];
 				return array( 'build' => $build ) + $out;
 			}
-			if ( $job['page'] < min( $pages, self::MAX_PAGES ) ) {
+			if ( $job['page'] < $pages ) {
 				++$job['page'];
 				continue;
 			}
@@ -456,6 +461,7 @@ final class HS_Card_Library_Sync {
 		$constructed           = HS_Card_Library_Build::commit_cards( $job, self::MIN_CARDS, self::MIN_STANDARD );
 		$bg                    = HS_Card_Library_Build::commit_bg( $job );
 		$out['completed']      = $constructed[0] || $bg[0];
+		$build['media_ready']  = $constructed[0] && $bg[0];
 		$out['retired']        = array_merge( $constructed[1], $bg[1] );
 		return array( 'build' => $build ) + $out;
 	}

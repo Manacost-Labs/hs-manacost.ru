@@ -161,7 +161,28 @@ function card_library_sample( string $path, array $query ) {
 		);
 	};
 	if ( '/api/v1/constructed-cards' === $path ) {
-		return $paged( card_library_constructed() );
+		$cards = card_library_constructed();
+		if ( 'wiki' === ( $query['include'] ?? '' ) ) {
+			foreach ( $cards as $key => $card ) {
+				if ( 122871 === $card['dbf'] ) {
+					$cards[ $key ]['wiki']['patch_changes']      = array(
+						array(
+							'entries' => array(
+								array(
+									'date'  => '2025-12-01',
+									'patch' => 'Patch 34.0.1.12345',
+								),
+							),
+						),
+					);
+					$cards[ $key ]['wiki']['generated_card_ids'] = array( 'EX1_001' );
+					$cards[ $key ]['wiki']['related_card_ids']   = array( 'EX1_116t', 'EX1_116t', '../../invalid' );
+					$cards[ $key ]['images']['art']              = 'https://api.kolodahearthstone.com/uploads/art/test.jpg';
+					$cards[ $key ]['images']['golden']           = 'https://invalid.example/malicious.png';
+				}
+			}
+		}
+		return $paged( $cards );
 	}
 	if ( str_starts_with( $path, '/datasets/' ) ) {
 		return card_library_dataset( substr( $path, 10 ) );
@@ -180,6 +201,12 @@ function card_library_sample( string $path, array $query ) {
 				static fn( array $row ): bool => (bool) $row['in_pool'] === ( '1' === (string) ( $query['in_pool'] ?? '1' ) )
 			)
 		);
+		if ( 'wiki' === ( $query['include'] ?? '' ) ) {
+			foreach ( array_keys( $rows ) as $key ) {
+				$rows[ $key ]['wiki']['related_card_ids'] = array( 'BG_ICC_026t' );
+				$rows[ $key ]['images']['golden']         = 'https://api.kolodahearthstone.com/uploads/golden/test.png';
+			}
+		}
 		return $paged( $rows );
 	}
 	if ( str_starts_with( $path, '/api/v1/libraries/' ) ) {

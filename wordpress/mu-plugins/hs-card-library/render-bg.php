@@ -362,6 +362,7 @@ final class HS_Card_Library_Render_BG {
 		$html .= self::facts( $card, (string) $info[2] );
 		$html .= '</div></article>';
 		$html .= self::card_stats( $card );
+		$html .= HS_Card_Library_Render_Card::gallery( $card, $card['media'] ?? '' );
 		$html .= self::similar( $card );
 		$back  = array( array( HS_Card_Library_Page::BG_PATH . $slug . '/', 'Все: ' . mb_strtolower( $info[1] ) ) );
 		return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Ещё по Полям сражений', array_merge( $back, self::RELATED ) ), 'hscl--detail' );
@@ -374,6 +375,7 @@ final class HS_Card_Library_Render_BG {
 	 * @param string               $section Singular kind name.
 	 */
 	private static function facts( array $card, string $section ): string {
+		$media  = json_decode( $card['media'] ?? '', true );
 		$tier   = null === $card['tier'] ? '' : (string) $card['tier'];
 		$tavern = in_array( $card['kind'], array( 'minion', 'timewarped', 'spell' ), true );
 		$groups = array(
@@ -382,6 +384,10 @@ final class HS_Card_Library_Render_BG {
 		);
 		$rows   = array(
 			'Раздел'           => $section,
+			'Художник'         => $media['artist'] ?? '',
+			'Механики'         => $media['terms'] ?? '',
+			'ID карты'         => $card['id'],
+			'DBF ID'           => (string) $card['dbf'],
 			'Уровень таверны'  => $tavern ? $tier : '',
 			'Уровень приза'    => 'darkmoon_prize' === $card['kind'] ? $tier : '',
 			'Тип существа'     => in_array( $card['kind'], array( 'minion', 'timewarped' ), true ) && isset( HS_Card_Library_Data::TRIBES[ $card['tribe'] ] ) ? HS_Card_Library_Data::TRIBES[ $card['tribe'] ][1] : '',
@@ -427,14 +433,13 @@ final class HS_Card_Library_Render_BG {
 		if ( array() === $rows ) {
 			return '';
 		}
-		$html = '<section class="hscl-section">' . HS_Card_Library_Render::heading( 'Статистика', 'stats' ) . '<div class="hscl-table-wrap" tabindex="0" role="region" aria-label="Статистика карты"><table class="hscl-table hscl-table--stats"><caption>'
-			. esc_html( ( '' !== $stats['label'] ? 'Рейтинговые партии: ' . $stats['label'] : 'Рейтинговые партии' ) . ', обновлено ' . HS_Card_Library_Render::date( (int) $stats['fetched'] ) ) . '</caption><tbody>';
-		foreach ( $rows as $label => $value ) {
-			if ( '—' !== $value ) {
-				$html .= '<tr><th scope="row">' . esc_html( $label ) . '</th><td>' . esc_html( $value ) . '</td></tr>';
-			}
-		}
-		return $html . '</tbody></table></div></section>';
+		$meters  = 'minion' === $card['kind'] ? array(
+			'Популярность' => $row['pop'],
+			'Винрейт боёв' => $row['combat'],
+		) : array( 'Частота выбора' => $row['pick'] );
+		$caption = ( '' !== $stats['label'] ? 'Рейтинговые партии: ' . $stats['label'] : 'Рейтинговые партии' ) . ', обновлено ' . HS_Card_Library_Render::date( (int) $stats['fetched'] );
+		return '<section class="hscl-section">' . HS_Card_Library_Render::heading( 'Статистика', 'stats' )
+			. HS_Card_Library_Render_Card::metrics( $caption, $rows, $meters ) . '</section>';
 	}
 
 	/**
