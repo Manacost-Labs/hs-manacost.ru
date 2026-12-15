@@ -28,6 +28,8 @@ ATTRIBUTION_FIELDS = {"time", "status", "endpoint", "owner", "upstream_status",
                       "retry_after_present"}
 ENDPOINTS = {"page", "login", "admin", "rest", "analytics", "views", "media"}
 OWNERS = {"wordpress", "plausible", "views", "media_fallback", "nginx"}
+FILTER_PATHS = {"/library/", "/library/wild/", "/meta/", "/meta/wild/"}
+ASSET_PROBE = re.compile(r"/wp-content/cache/min/1/__health_missing_[0-9]+_[0-9]+[.]js")
 GATEWAY_5XX_FAIL_AT = 3
 NON_WAF_5XX_FAIL_ABOVE = 20
 UNATTRIBUTED_5XX_FAIL_ABOVE = 2
@@ -206,7 +208,8 @@ def collect(access_log, error_log, *, attribution_log=None, additional_access_lo
                             "upstream_errors", "attribution_enabled", "attributed_5xx",
                             "waf_503_candidate", "gateway_5xx", "non_waf_5xx",
                             "unattributed_5xx", "wordpress_5xx", "plausible_5xx", "views_5xx",
-                            "media_fallback_5xx", "nginx_5xx"), 0)
+                            "media_fallback_5xx", "nginx_5xx", "filter_get", "min_asset_404",
+                            "http_404", "http_429", "http_500", "http_502", "http_503", "http_504"), 0)
     try:
         access_logs = (Path(access_log), *(Path(item) for item in additional_access_logs))
         for access_path in access_logs:
@@ -216,6 +219,14 @@ def collect(access_log, error_log, *, attribution_log=None, additional_access_lo
                 uri = target.split("?", 1)[0]
                 code = int(match[3])
                 counts["requests"] += 1
+                if code in (404, 429, 500, 502, 503, 504):
+                    counts[f"http_{code}"] += 1
+                if fields and fields[0] == "GET":
+                    if uri in FILTER_PATHS and target.partition("?")[2]:
+                        counts["filter_get"] += 1
+                    if (code == 404 and uri.startswith("/wp-content/cache/min/")
+                            and uri.endswith((".js", ".css", ".mjs")) and not ASSET_PROBE.fullmatch(uri)):
+                        counts["min_asset_404"] += 1
                 if 500 <= code <= 599:
                     counts["fivexx"] += 1
                     counts[category(target)] += 1

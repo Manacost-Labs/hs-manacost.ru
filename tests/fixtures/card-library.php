@@ -636,6 +636,20 @@ foreach ($pages as $path => $title) {
 $html = (string) request('/library/');
 check(str_contains($html, 'aria-current="page">Стандарт<'), 'Standard mode is current');
 check(48 === substr_count($html, 'class="hscl-card"'), 'One page holds 48 cards');
+preg_match_all('/<a class="hscl-card__zoom"[^>]+><img [^>]+>/', $html, $grid_images);
+check(4 === substr_count(implode('', $grid_images[0]), 'loading="eager"'), 'First grid row stays eager');
+check(1 === substr_count(implode('', $grid_images[0]), 'fetchpriority="high"') && str_contains($grid_images[0][0], 'fetchpriority="high"'), 'Only first grid card competes with the heading');
+foreach (['standard', 'wild'] as $format) {
+    $source = HS_Card_Library_Snapshot::cards($format);
+    $format_page = (string) request($format === 'wild' ? '/library/wild/?class=mage' : '/library/?class=mage');
+    check(str_contains($format_page, HS_Card_Library_Render::count(count($source)) . ' '), 'Format total ignores class');
+    foreach (array_intersect(array_keys(HS_Card_Library_Data::SETS), array_column($source, 'set')) as $code) {
+        if (is_file(WPMU_PLUGIN_DIR . '/hs-card-library/icons/sets/' . strtolower($code) . '.webp')) {
+            check(str_contains($format_page, 'icons/sets/' . strtolower($code) . '.webp'), 'Set choices ignore filters');
+        }
+    }
+}
+$html = (string) request('/library/');
 check(48 === substr_count($html, 'data-rarity="') && !str_contains($html, 'data-hscl-art='), 'Only compact tiles use previews, grid cards carry rarity');
 check(1 === substr_count($html, 'rarity-common.webp') && str_contains($html, '>Базовая</a>'), 'Basic stays selectable without a second common gem');
 check(str_contains($html, 'rel="next"'), 'Pages link onwards');

@@ -305,9 +305,10 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 * @param string $format Public format value.
 	 * @param string $rank   Public rank value.
 	 * @param string $period Public period value.
+	 * @param string $class_slug  Optional class filter before joining statistics.
 	 * @return list<array<string, mixed>>
 	 */
-	public static function rows( string $format, string $rank, string $period ): array {
+	public static function rows( string $format, string $rank, string $period, string $class_slug = '' ): array {
 		$items = self::items( $format );
 		$slice = self::slice( $format, $rank, $period );
 		$rows  = array();
@@ -317,13 +318,15 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 			}
 			// The catalogue holds the default numbers: the list never waits for the meta table.
 			foreach ( $items as $item ) {
-				$rows[] = $item;
+				if ( '' === $class_slug || $item['class'] === $class_slug ) {
+					$rows[] = $item;
+				}
 			}
 			return $rows;
 		}
 		foreach ( $slice['rows'] as $slug => $numbers ) {
 			$item = $items[ $slug ] ?? null;
-			if ( null === $item ) {
+			if ( null === $item || ( '' !== $class_slug && ( $numbers['class'] ?? $item['class'] ) !== $class_slug ) ) {
 				continue;
 			}
 			$rows[] = array_merge( $item, $numbers, array( 'en' => $item['en'] ) );

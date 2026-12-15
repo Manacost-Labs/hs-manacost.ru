@@ -1,3 +1,21 @@
+# One slot across linked worktrees, including all prerequisites of the gate.
+# GitHub Actions already isolates jobs. Keep its original recipes and parallelism.
+heavy_goals := check code-quality quality-extended quality-mutation integration visual admin-performance php-lint web-v2-check web-v2-browser-test reader-browser-test image-frame-browser-test lightbox-browser-test
+local_goals := $(or $(MAKECMDGOALS),check)
+ifeq ($(GITHUB_ACTIONS)$(HS_LOCAL_SLOT),)
+ifneq ($(filter $(heavy_goals),$(local_goals)),)
+queue_local := 1
+endif
+endif
+
+ifeq ($(queue_local),1)
+.DEFAULT_GOAL := check
+.PHONY: $(local_goals)
+.NOTPARALLEL:
+$(local_goals): export HS_LOCAL_GOAL = $@
+$(local_goals):
+	@python3 ops/code-quality/local-queue.py $(MAKE_COMMAND) HS_LOCAL_SLOT=1 "$$HS_LOCAL_GOAL"
+else
 .PHONY: check composer-validate code-quality php-lint test lightbox-test lightbox-browser-test image-frame-test image-frame-browser-test reader-test reader-browser-test reader-css-check web-v2-check web-v2-browser-test shell-check skill-audit contracts contract-check change-impact integration visual admin-performance plugin-audit
 
 .PHONY: nginx-media-test seo-regression-test
@@ -182,3 +200,5 @@ articles-mcp-test:
 	@npm audit --prefix services/articles-mcp --audit-level=high
 	@for source in services/articles-mcp/*.js; do node --check "$$source" || exit; done
 	@npm test --prefix services/articles-mcp
+
+endif
