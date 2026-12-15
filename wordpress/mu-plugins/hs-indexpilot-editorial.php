@@ -1,0 +1,148 @@
+<?php
+/**
+ * Plugin Name: HS IndexPilot Editorial
+ * Description: Optional article topic and related hub variables for IndexPilot templates.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/** Resolve only editorial combinations whose meaning is known. Never change a template. */
+final class HS_IndexPilot_Editorial {
+
+	/**
+	 * Register unwrapped names with the optional IndexPilot registry.
+	 *
+	 * @param mixed $registry IndexPilot variable registry.
+	 */
+	public static function register( mixed $registry ): void {
+		if ( ! is_object( $registry ) || ! is_callable( array( $registry, 'register' ) ) ) {
+			return;
+		}
+		foreach ( array( 'topic', 'hub' ) as $field ) {
+			$registry->register(
+				'hs_article_' . $field,
+				static fn( mixed $context ): string => self::article( $context )[ $field ] ?? ''
+			);
+		}
+	}
+
+	/**
+	 * Resolve on demand. A missing ID must never fall back to the global post.
+	 *
+	 * @param mixed $context IndexPilot article context.
+	 * @return array<string,string>
+	 */
+	private static function article( mixed $context ): array {
+		if ( 'post' !== ( $context->type ?? '' ) || 'post' !== ( $context->subtype ?? '' ) ) {
+			return array();
+		}
+		$id = filter_var( $context->object_id ?? null, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1 ) ) );
+		if ( false === $id ) {
+			return array();
+		}
+		$post = get_post( $id );
+		if ( ! $post instanceof WP_Post || 'post' !== $post->post_type || 'publish' !== $post->post_status || '' !== $post->post_password ) {
+			return array();
+		}
+		$categories = get_the_terms( $id, 'category' );
+		$tags       = get_the_terms( $id, 'post_tag' );
+		if ( ! is_array( $categories ) || ( false !== $tags && ! is_array( $tags ) ) ) {
+			return array();
+		}
+		$names = array();
+		foreach ( false === $tags ? array() : $tags as $tag ) {
+			if ( 'home' !== $tag->slug ) {
+				$names[] = mb_strtolower( trim( $tag->name ), 'UTF-8' );
+			}
+		}
+		return self::resolve( array_column( $categories, 'slug' ), $names );
+	}
+
+	/**
+	 * Editorial suggestions for the reviewed pilot groups. Never pass the query list to a public template.
+	 *
+	 * @param string[] $categories Category slugs.
+	 * @param string[] $tags       Lowercase tag names.
+	 * @return array<string,string|string[]>
+	 */
+	public static function brief( array $categories, array $tags ): array {
+		$selection = self::resolve( $categories, $tags );
+		if ( ! $selection ) {
+			return array();
+		}
+		$selection['queries'] = match ( $selection['group'] ) {
+			'decks' => array( 'колоды хс', 'топ колоды хс', 'колоды хартстоун', 'колода хс' ),
+			'zhrec' => array( 'колода жреца hearthstone', 'колода жреца', 'топ колоды жреца' ),
+			'bg'    => array( 'поля сражений сборки', 'hearthstone поля сражений сборки', 'хартстоун поля сражений сборки' ),
+			default => array(),
+		};
+		$selection['questions'] = 'bg' === $selection['group']
+			? array( 'Когда переходить в сборку?', 'Какие есть замены?', 'На каком патче проверен финальный стол?' )
+			: array( 'Как выбрать колоду?', 'Сколько нужно пыли?', 'Для какого формата и патча проверен код?' );
+		return $selection;
+	}
+
+	/**
+	 * Tags refine a matching rubric. A class mention alone is insufficient.
+	 *
+	 * @param string[] $categories Category slugs.
+	 * @param string[] $tags       Lowercase tag names.
+	 * @return array<string,string>
+	 */
+	private static function resolve( array $categories, array $tags ): array {
+		$decks    = in_array( 'top-decks-article', $categories, true );
+		$strategy = in_array( 'gajdy-po-strategijam-polej-srazhenij', $categories, true );
+		$bg       = $strategy || in_array( 'polya-srazhenij', $categories, true );
+		if ( $decks && ! $bg && ! in_array( 'volnyj-rezhim', $categories, true ) ) {
+			return self::decks( $categories, $tags );
+		}
+		if ( $bg && ! $decks && ( $strategy || array_intersect( array( 'сборки', 'стратегии' ), $tags ) ) ) {
+			return array(
+				'group' => 'bg',
+				'topic' => 'Сборки Полей сражений',
+				'hub'   => '/battleground/strategies/',
+			);
+		}
+		return array();
+	}
+
+	/**
+	 * Reuse the routing map to avoid suggesting legacy redirects or choosing the first of several classes.
+	 *
+	 * @param string[] $categories Category slugs.
+	 * @param string[] $tags       Lowercase tag names.
+	 * @return array<string,string>
+	 */
+	private static function decks( array $categories, array $tags ): array {
+		$general = array(
+			'group' => 'decks',
+			'topic' => 'Колоды Hearthstone',
+			'hub'   => '/hearthstone-top-decks/',
+		);
+		if ( ! class_exists( HS_Manacost_SEO_Decks_Routes::class ) ) {
+			return $general;
+		}
+		$aliases = HS_Manacost_SEO_Decks_Routes::CLASS_ALIASES + array( 'прист' => 'zhrec' );
+		$matches = array();
+		foreach ( HS_Manacost_SEO_Decks_Routes::CLASSES as $slug => $info ) {
+			$names   = array_keys( $aliases, $slug, true );
+			$names[] = mb_strtolower( $info[0], 'UTF-8' );
+			$names[] = $slug;
+			if ( in_array( $info[2], $categories, true ) || array_intersect( $names, $tags ) ) {
+				$matches[ $slug ] = $info[1];
+			}
+		}
+		if ( 1 !== count( $matches ) ) {
+			return $general;
+		}
+		return array(
+			'group' => array_key_first( $matches ),
+			'topic' => 'Колоды ' . reset( $matches ),
+			'hub'   => $general['hub'] . array_key_first( $matches ) . '/',
+		);
+	}
+}
+
+add_action( 'indexpilot_register_variables', array( HS_IndexPilot_Editorial::class, 'register' ) );
