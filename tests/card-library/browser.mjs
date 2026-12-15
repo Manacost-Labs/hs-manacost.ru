@@ -498,6 +498,7 @@ check(await rankLink.count() === 1, 'The card page offers another rank');
 	await page.waitForURL(/\?rank=/);
 	await settled();
 	check(await marked() && (await page.locator('[aria-labelledby="hscl-rank"] a[aria-current]').textContent()).trim() === rankName, 'The rank switch on a card page applies without a reload');
+	check(await page.locator('.hscl-builds [data-view="list"]').isVisible() && await deck.locator('.deck-list-row').isVisible(), 'The current view and controls survive a rank change');
 	await page.goBack();
 	await settled();
 	check(page.url() === `${base}${fixture.card.path}` && await marked(), 'Back returns to the default rank');

@@ -36,7 +36,7 @@
 				deckView(button.dataset.hsArchView);
 			}
 		});
-		root.classList.add('hscl-decks-ready');
+		document.documentElement.classList.add('hscl-decks-ready');
 		deckView();
 		document.addEventListener('hscl:navigated', function () { deckView(); });
 	}
@@ -692,7 +692,8 @@
 					}
 				}
 				if (typeof how.y === 'number') {
-					window.scrollTo(0, how.y);
+					// History must take precedence over a still-running smooth page transition.
+					window.scrollTo({ top: how.y, left: 0, behavior: 'instant' });
 				} else if (anchor) {
 					// A tab keeps its place on the screen when the banner above changes.
 					var twinAnchor = anchorPath ? byPath(anchorPath) : null;
