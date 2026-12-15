@@ -121,9 +121,9 @@ final class HS_BG_Games_Meta {
 		if ( array() === $games ) {
 			return array();
 		}
-		$tribes    = array();
-		$hero_keys = array();
-		$latest    = 0;
+		$tribes = array();
+		$live   = array();
+		$latest = 0;
 		foreach ( $games as $game ) {
 			$played = (int) ( $game['played_at'] ?? 0 );
 			$latest = max( $latest, $played );
@@ -132,19 +132,16 @@ final class HS_BG_Games_Meta {
 				$tribes[ $tribe ]['count']   = ( $tribes[ $tribe ]['count'] ?? 0 ) + 1;
 				$tribes[ $tribe ]['lastmod'] = max( $tribes[ $tribe ]['lastmod'] ?? 0, $played );
 			}
-			$hero = HS_BG_Games_Filters::hero_of( $game );
-			if ( HS_BG_Games_Replay::valid_id( $hero ) && '' !== HS_BG_Games_Catalog::name( $hero ) ) {
-				$hero_keys[ $hero ] = true;
-			}
+			$live[ HS_BG_Games_Filters::hero_of( $game ) ][] = $game;
 		}
-		foreach ( array_keys( HS_BG_Games_Sync::hero_archive() ) as $archived_hero ) {
-			if ( HS_BG_Games_Replay::valid_id( $archived_hero ) && '' !== HS_BG_Games_Catalog::name( $archived_hero ) ) {
-				$hero_keys[ $archived_hero ] = true;
+		$archive = HS_BG_Games_Sync::hero_archive();
+		$heroes  = array();
+		foreach ( array_keys( $live + $archive ) as $hero ) {
+			$hero = (string) $hero;
+			if ( ! HS_BG_Games_Replay::valid_id( $hero ) || '' === HS_BG_Games_Catalog::name( $hero ) ) {
+				continue;
 			}
-		}
-		$heroes = array();
-		foreach ( array_keys( $hero_keys ) as $hero ) {
-			$hero_games = HS_BG_Games_Sync::games_for_hero( $hero, $games );
+			$hero_games = HS_BG_Games_Sync::supplement_games( $live[ $hero ] ?? array(), $archive[ $hero ] ?? array() );
 			$lastmod    = 0;
 			foreach ( $hero_games as $item ) {
 				$lastmod = max( $lastmod, (int) ( $item['played_at'] ?? 0 ) );

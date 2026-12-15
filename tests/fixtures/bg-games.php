@@ -42,7 +42,12 @@ class WP_Query {
     public function is_404() { return $this->is_404; }
 }
 function is_wp_error($value) { return $value instanceof WP_Error; }
-function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
+function get_option($key, $default = false) {
+    if ($key === 'hs_bg_games_hero_archive') {
+        $GLOBALS['archive_reads'] = ($GLOBALS['archive_reads'] ?? 0) + 1;
+    }
+    return $GLOBALS['options'][$key] ?? $default;
+}
 function update_option($key, $value, $autoload = null) { $GLOBALS['options'][$key] = $value; $GLOBALS['autoload'][$key] = $autoload; return true; }
 function get_transient($key) { return $GLOBALS['transients'][$key] ?? false; }
 function set_transient($key, $value, $ttl) { $GLOBALS['transients'][$key] = $value; return true; }
@@ -842,6 +847,10 @@ $vechnos = [
     ['id' => '77777777-0000-4000-8000-000000000002', 'hero' => 'BG37_HERO_301', 'tribe' => 'MURLOC', 'rating' => 8100] + $game,
     ['id' => '77777777-0000-4000-8000-000000000003', 'hero' => 'BG37_HERO_301', 'tribe' => 'MURLOC', 'rating' => 8200] + $game,
 ];
+$archive_reads = 0;
+$entries = array_column(HS_BG_Games_Meta::landings([$vechnos[0], $game]), null, 'key');
+check($archive_reads === 1, 'Building all hero links must read the archive once, even with multiple sparse heroes');
+check($entries['TB_BaconShop_HERO_55']['count'] === 3 && !isset($entries['BG37_HERO_301']), 'Only heroes with enough distinct live and archived games qualify');
 $vechnos_html = HS_BG_Games_Render::page($vechnos, 1, 1, 1796480000, $vechnos, ['hero' => 'BG37_HERO_301', 'type' => '', 'rating' => 0], 3);
 check(str_contains($vechnos_html, 'https://hs-manacost.ru/gajd-po-vechnosu-na-polyah-srazhenij/'), 'Vechnos hero page links back to Vechnos guide');
 unset($options[HS_BG_Games_Sync::ARCHIVE_OPTION]);
