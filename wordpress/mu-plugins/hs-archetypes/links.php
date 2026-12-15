@@ -33,6 +33,9 @@ final class HS_Archetypes_Links {
 
 	/** Hook registration. */
 	public static function register(): void {
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			add_action( 'redis_object_cache_flush', array( self::class, 'warm_builds' ), 10, 0 );
+		}
 		add_action( 'template_redirect', array( self::class, 'redirect_archive' ), 2 );
 		add_filter( 'hs_decks_archetype_page', array( self::class, 'deck_page' ), 10, 2 );
 	}
@@ -166,6 +169,13 @@ final class HS_Archetypes_Links {
 		}
 		self::save_lookup( $snapshot );
 		self::index_builds( $snapshot );
+	}
+
+	/** Refill the card index after the deploy's CLI flush, before page caches warm. */
+	public static function warm_builds(): void {
+		if ( ! HS_Archetypes_Page::disabled() ) {
+			self::index_builds( HS_Archetypes_Data::snapshot() );
+		}
 	}
 
 	/**
