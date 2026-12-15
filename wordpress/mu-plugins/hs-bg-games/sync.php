@@ -378,8 +378,18 @@ final class HS_BG_Games_Sync {
 		if ( count( $matches ) >= self::ARCHIVE_PER_HERO ) {
 			return $matches;
 		}
-		$archive = self::hero_archive()[ $hero ] ?? array();
-		if ( array() === $archive ) {
+		return self::supplement_games( $matches, self::hero_archive()[ $hero ] ?? array() );
+	}
+
+	/**
+	 * Fill a sparse hero list from the same archive snapshot used to select its landing.
+	 *
+	 * @param list<array<string, mixed>> $matches Live games of this hero.
+	 * @param list<array<string, mixed>> $archive Archived games of this hero.
+	 * @return list<array<string, mixed>>
+	 */
+	public static function supplement_games( array $matches, array $archive ): array {
+		if ( count( $matches ) >= self::ARCHIVE_PER_HERO || array() === $archive ) {
 			return $matches;
 		}
 		$seen = array_flip( array_map( 'strval', array_column( $matches, 'id' ) ) );

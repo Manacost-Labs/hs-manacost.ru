@@ -2925,7 +2925,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-games/sync.php",
-        "line": 414
+        "line": 424
       },
       {
         "name": "hs_bg_games_hero_archive",
@@ -2939,7 +2939,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-games/sync.php",
-        "line": 460
+        "line": 470
       },
       {
         "name": "hs_bg_games_indexnow",
