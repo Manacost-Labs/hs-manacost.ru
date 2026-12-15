@@ -271,6 +271,8 @@ HS_Card_Library_Sync::schedule();
 check('hourly' === ($recurrence[HS_Card_Library_Sync::HOOK] ?? ''), 'Hourly import is booked');
 $fail = ['constructed-cards?format=wild&collectible=1&per_page=100&page=4'];
 $first = HS_Card_Library_Sync::run();
+$warpRequest = ['/v1/battlegrounds/timewarped', ['mmr' => 'TOP_50_PERCENT', 'period' => 'LAST_7_DAYS']];
+check(in_array($warpRequest, $requests, true), 'Library explicitly requests the weekly top-50% timewarp sample');
 check(7 === $first['stats'], 'Four rank datasets and three Battlegrounds statistics are imported: ' . json_encode($first));
 check(3 === $first['pages'] && 1 === $first['failed'] && !$first['completed'], 'A failed page stops the rebuild: ' . json_encode($first));
 check(isset($scheduled[HS_Card_Library_Sync::CONTINUE_HOOK]), 'An unfinished rebuild continues soon');
@@ -530,6 +532,27 @@ $fail = [];
 HS_Card_Library_Snapshot::forget();
 check(7 === $failed['failed'] && $stats === array_filter($options, static fn($key) => str_starts_with($key, HS_Card_Library_Snapshot::STATS_OPTION) || HS_Card_Library_Snapshot::BG_STATS_OPTION === $key, ARRAY_FILTER_USE_KEY), 'Provider errors keep the stored statistics');
 check(str_contains(implode(' ', $failed['errors']), 'statistics standard:legend: koloda_unavailable') && str_contains(implode(' ', $failed['errors']), 'statistics wild:diamond: koloda_too_large'), 'Statistics failures name the dataset and reason, including an exceeded size limit');
+
+// A missing weekly sample must not remove cards with opaque Blizzard image paths.
+$warpBackup = HS_BG_Timewarp_Data::parse(card_library_timewarp(), $warpRequest[1]);
+$options[HS_BG_Timewarp_Data::OPTION] = ['version' => 1, 'updated' => time(), 'cards' => $warpBackup['cards'], 'slices' => []];
+HS_BG_Timewarp_Data::forget();
+unset($options[HS_Card_Library_Snapshot::BG_STATS_OPTION]['timewarped']);
+HS_Card_Library_Snapshot::forget();
+rebuild_due();
+check(HS_Card_Library_Sync::run()['completed'], 'Rebuild without the library timewarp statistics completes');
+$opaquePath = HS_Card_Library_Page::bg_card_path($timewarped[136270]);
+check(null === HS_Card_Library_Snapshot::bg_stats('timewarped') && null !== request($opaquePath) && 200 === $status, 'Saved timewarp dictionary keeps the original card URL live without weekly statistics');
+check(str_contains(HS_Card_Library_Sitemap::sitemap_xml(), $opaquePath . '</loc>'), 'Fallback card remains in the sitemap');
+
+// Start a pass with its budget already spent, without delaying the test or replacing the clock.
+$options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'] = 1;
+$requests = [];
+$expired = (new ReflectionMethod(HS_Card_Library_Sync::class, 'pass'))->invoke(null, $second, time() - 60);
+check(str_contains(implode(' ', $expired['errors']), 'statistics timewarped: time budget exhausted') && !in_array($warpRequest, $requests, true), 'No BG request starts after the deadline');
+check(1 === $options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'], 'Skipped statistics keep the previous check time');
+HS_Card_Library_Sync::run();
+check(in_array($warpRequest, $requests, true) && null !== HS_Card_Library_Snapshot::bg_stats('timewarped') && $options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'] > 1, 'Next pass retries deferred statistics and records the completed check');
 
 // ---------- Routing ----------
 $std = HS_Card_Library_Snapshot::card(122871);
