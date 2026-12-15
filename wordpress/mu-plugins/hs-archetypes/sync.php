@@ -249,6 +249,34 @@ final class HS_Archetypes_Sync {
 	}
 
 	/**
+	 * Extend lists truncated by the old three-build limit without replacing existing data.
+	 *
+	 * @param array<string, mixed> $stored Stored format from the same provider snapshot.
+	 * @param array<string, mixed> $items Validated catalogue entries.
+	 * @return 'updated'|'unchanged'
+	 */
+	private static function extend_builds( array &$stored, array $items ): string {
+		$expanded = array();
+		foreach ( $items as $slug => $item ) {
+			$old = $stored['items'][ $slug ]['decks'] ?? array();
+			if ( 3 !== count( $old ) || count( $item['decks'] ) <= 3 ) {
+				continue;
+			}
+			if ( array_column( $old, 'code' ) === array_column( array_slice( $item['decks'], 0, 3 ), 'code' ) ) {
+				$expanded[ $slug ] = $item;
+			}
+		}
+		if ( ! $expanded ) {
+			return 'unchanged';
+		}
+		foreach ( HS_Archetypes_Links::link( $expanded ) as $slug => $item ) {
+			$decks                             = $stored['items'][ $slug ]['decks'];
+			$stored['items'][ $slug ]['decks'] = array_merge( $decks, array_slice( $item['decks'], 3 ) );
+		}
+		return 'updated';
+	}
+
+	/**
 	 * Import every page of a format's catalogue; replace the stored format only when all pages are valid.
 	 *
 	 * @param array<string, mixed> $snapshot Snapshot, updated in place.
@@ -294,6 +322,9 @@ final class HS_Archetypes_Sync {
 			return 'failed';
 		}
 		$stored = $snapshot['formats'][ $format ] ?? null;
+		if ( is_array( $stored ) && ( $stored['fetched'] ?? 0 ) === $fetched && ( $stored['patch'] ?? '' ) === $patch ) {
+			return self::extend_builds( $snapshot['formats'][ $format ], $items );
+		}
 		if ( is_array( $stored ) && (int) ( $stored['fetched'] ?? 0 ) >= $fetched ) {
 			return 'unchanged';
 		}
