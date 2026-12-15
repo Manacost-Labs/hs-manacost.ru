@@ -229,6 +229,21 @@ class PartnerPlacementsTest(unittest.TestCase):
         self.assertIn('class="site-partnership"', local_result["markup"])
         self.assertIn("wp_body_open", local_result["actions"])
 
+    def test_opening_uses_optimized_picture_with_its_own_tracking_and_fallback(self) -> None:
+        result = self.run_plugin(
+            singular_post=True,
+            overrides=(
+                "if ($hook === 'manacost_partner_item' && $args[0] === 'opening') {"
+                " return array_merge($value, ['href' => '/ad-go/8/', 'src' => '/site-media/mark/8/?v=1',"
+                " 'webp' => '/site-media/mark/8/webp/?v=2', 'id' => 8]); }"
+            ),
+        )
+        content = str(result["content"])
+        self.assertIn('<picture><source type="image/webp" srcset="/site-media/mark/8/webp/?v=2"><img src="/site-media/mark/8/?v=1"', content)
+        self.assertEqual(content.count('data-hs-ad="8"'), 1)
+        self.assertIn('href="/ad-go/8/"', content)
+        self.assertIn('loading="lazy"', content)
+
     def test_admin_can_replace_or_hide_a_partner(self) -> None:
         managed = self.run_plugin(
             singular_post=True,
@@ -287,6 +302,7 @@ class PartnerPlacementsTest(unittest.TestCase):
         self.assertNotIn('site-partnership__position', markup)
         self.assertEqual(2, markup.count('data-no-lazy="1"'))
         self.assertEqual(2, markup.count('loading="eager"'))
+        self.assertEqual(1, markup.count('fetchpriority="low"'))
         self.assertNotIn('728x90', markup)
         self.assertEqual("1.3.1", result["scripts"]["manacost-partner-placements"][2])
 

@@ -51,6 +51,9 @@ class AdSlotsTest(unittest.TestCase):
             self.assertEqual(request("item"), b"")
             sidecar.write_bytes(webp)
             first = request("item")
+            opening = request("opening")
+            self.assertRegex(opening, rb"^https://hs-manacost[.]ru/site-media/mark/[0-9]+/webp/[?]v=")
+            self.assertNotEqual(opening.split(b"?")[0], first.split(b"?")[0])
             self.assertRegex(first, rb"^https://hs-manacost[.]ru/site-media/mark/[0-9]+/webp/[?]v=")
             self.assertEqual(request("other"), b"")
             for route in ("home", "games", "article", "category"):
@@ -68,6 +71,7 @@ class AdSlotsTest(unittest.TestCase):
             for data in (other_size, b"not an image", webp + bytes(100)):
                 sidecar.write_bytes(data)
                 self.assertEqual(request("item"), b"")
+                self.assertEqual(request("opening"), b"")
                 self.assertEqual(request("webp"), png)
             sidecar.unlink()
             target = Path(tmp, "other.webp")

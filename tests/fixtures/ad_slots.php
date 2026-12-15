@@ -260,6 +260,14 @@ check( 'https://hs-manacost.ru/site-media/mark/' . $managed['id'] . '/?v=' . $ma
 check( ! isset( $item['webp'] ), 'No mobile variant without a matching asset' );
 if ( isset( $argv[1] ) ) {
     $GLOBALS['asset'] = $argv[1];
+    if ( 'opening' === $argv[2] ) {
+        $GLOBALS['article'] = true;
+        $opening = HS_Ad_Slots_Model::save( 'article_top', array_merge( $third, array( 'image_id' => 42 ) ) );
+        $banner = HS_Ad_Slots_Partners::item( $playerok, 'opening' );
+        check( $banner['id'] === $opening['id'], 'Keep the article placement counter' );
+        echo $banner['webp'] ?? '';
+        exit;
+    }
     $GLOBALS['front'] = 'home' === $argv[2];
     $GLOBALS['games'] = 'games' === $argv[2];
     $GLOBALS['article'] = 'article' === $argv[2];
