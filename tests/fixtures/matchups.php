@@ -10,7 +10,7 @@ function do_action($hook, ...$args) {
     $GLOBALS['events'][$hook] = $args;
     foreach ($GLOBALS['callbacks'][$hook] ?? [] as $callback) $callback(...$args);
 }
-function home_url($path = '') { return 'https://' . ($GLOBALS['host'] ?? 'hs-manacost.ru') . $path; }
+function home_url($path = '') { return 'https://' . ($GLOBALS['host'] ?? 'fixture.invalid') . $path; }
 function esc_url($url) { return htmlspecialchars($url); }
 function esc_attr($value) { return htmlspecialchars($value); }
 function esc_html($value) { return htmlspecialchars($value); }
@@ -61,6 +61,8 @@ $body = ['state' => 'ok', 'fetched_at' => gmdate('c', time() - 1800), 'data' => 
 ]]]];
 $defaults = HS_Matchups_Page::selection('standard', ['period' => 'day', 'min_games' => '1000']);
 check(!isset($defaults['period']) && !isset($defaults['min_games']), 'Unsupported sample filters removed');
+// Only the sitemap and purge assertions need the real hostnames as input.
+$host = 'hs-manacost.ru';
 check(HS_Matchups_Seo::robots_txt('', true) === '', 'No sitemap before first import');
 $catalogue = ['frost-mage' => ['slug' => 'frost-mage', 'games' => 1], 'shadow-priest' => ['slug' => 'shadow-priest', 'games' => 0]];
 $options[HS_Archetypes_Data::OPTION] = ['formats' => ['standard' => ['items' => $catalogue], 'wild' => ['items' => array_slice($catalogue, 0, 1)]]];
@@ -100,12 +102,13 @@ check(substr_count($xml, '<lastmod>') === 2 && !str_contains($xml, '/?'), 'Bare 
 foreach (['hs-manacost.com', 'test.hs-manacost.ru'] as $host) {
     check(HS_Matchups_Seo::robots_txt('', true) === '' && HS_Matchups_Seo::sitemap_xml() === '', 'No sitemap on mirror or staging');
 }
-unset($host);
+$host = 'hs-manacost.ru';
 foreach (['hs_archetypes_disabled' => 1, 'hs_matchups_disabled' => 1, 'blog_public' => 0] as $option => $value) {
     $options[$option] = $value;
     check(HS_Matchups_Seo::robots_txt('', true) === '' && HS_Matchups_Seo::sitemap_xml() === '', 'No sitemap for ' . $option);
     unset($options[$option]);
 }
+unset($host);
 $before = $options;
 $first = $options['hs_matchups_standard_legend'];
 check($first['rows']['frost-mage']['shadow-priest'] === 64.8, 'Column order differs from row order');

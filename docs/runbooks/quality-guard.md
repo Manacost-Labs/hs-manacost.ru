@@ -127,3 +127,16 @@ private plugins unknown to the API; it correctly failed instead of claiming a
 clean security result. This does not establish the production site's state.
 Query Monitor runs WP-CLI under the operator UID/GID and cleans up only its named
 browser container, including timeout paths.
+
+## Сеть браузерных фикстур
+
+Запускайте локальные сценарии через `launchFixtureBrowser` из
+`tests/support/fixture-browser.cjs`. Визуальные тесты получают тот же прокси
+из `playwright.config.ts`. По умолчанию доступен только loopback. Для проверки
+размеров карт в «Полях сражений» разрешён только `art.hearthstonejson.com`
+через `cardArt: true`. Подменяйте остальные внешние ресурсы
+через `route.fulfill()` или отдавайте их с локального сервера.
+Не открывайте HTML с адресами production, зеркала или staging в обычном браузере.
+Хеш в `?ver=` может принадлежать ещё не выпущенному файлу, и прокси закэширует
+под ним старую версию. Для экспортируемого HTML используйте `fixture.invalid`,
+а подмену домена для SEO-проверок передавайте анализатору через stdin.

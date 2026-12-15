@@ -30,7 +30,7 @@ function home_url( $path = '' ) { return 'https://hs-manacost.ru' . $path; }
 function get_bloginfo( $what ) { return 'Manacost'; }
 function wp_strip_all_tags( $v ) { return trim( strip_tags( (string) $v ) ); }
 function wp_html_excerpt( $v, $len, $more = '' ) { return $v; }
-function plugin_dir_url( $file ) { return 'https://hs-manacost.ru/wp-content/mu-plugins/'; }
+function plugin_dir_url( $file ) { return 'https://fixture.invalid/wp-content/mu-plugins/'; }
 function is_singular( $type = '' ) { return false; }
 function hs_manacost_reader_page() { return 9; }
 function wp_json_encode( $v ) { return json_encode( $v ); }
@@ -72,7 +72,7 @@ $render  = static function ( string $path ) use ( $desktop ): string {
 };
 
 if ( 'render' === ltrim( $argv[1] ?? '', '-' ) ) {
-	echo $render( $argv[2] ?? '/' );
+	echo str_replace( 'https://hs-manacost.ru/', 'https://fixture.invalid/', $render( $argv[2] ?? '/' ) );
 	exit( 0 );
 }
 

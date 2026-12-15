@@ -118,8 +118,8 @@ function esc_url($url) { return preg_match('#^(https?:)?//|^/#', (string) $url) 
 function wp_kses($text, $allowed) { return strip_tags((string) $text, '<' . implode('><', array_keys($allowed)) . '>'); }
 function wp_date($format, $timestamp) { return gmdate('j.m.Y H:i', $timestamp); }
 function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
-function content_url($path = '') { return 'https://hs-manacost.ru/wp-content/' . $path; }
-function plugin_dir_url($file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/hs-card-library/'; }
+function content_url($path = '') { return 'https://fixture.invalid/wp-content/' . $path; }
+function plugin_dir_url($file) { return 'https://fixture.invalid/wp-content/mu-plugins/hs-card-library/'; }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_strip_all_tags($text, $breaks = false) { return trim(strip_tags((string) $text)); }
 function wp_unslash($value) { return $value; }
@@ -127,7 +127,7 @@ function status_header($code) { $GLOBALS['status'] = $code; }
 // Uploads live in a throwaway folder: the art cache writes real files there.
 $GLOBALS['uploads'] = sys_get_temp_dir() . '/hscl-art-' . getmypid();
 register_shutdown_function(static function (): void { exec('rm -rf ' . escapeshellarg($GLOBALS['uploads'])); });
-function wp_upload_dir($time = null, $create = true) { return ['basedir' => $GLOBALS['uploads'], 'baseurl' => 'https://hs-manacost.ru/wp-content/uploads', 'error' => false]; }
+function wp_upload_dir($time = null, $create = true) { return ['basedir' => $GLOBALS['uploads'], 'baseurl' => 'https://fixture.invalid/wp-content/uploads', 'error' => false]; }
 function set_url_scheme($url) { return $url; }
 function wp_installing() { return false; }
 function wp_mkdir_p($dir) { return is_dir($dir) || mkdir($dir, 0777, true); }
@@ -594,7 +594,7 @@ $with_cost = array_filter($rows, static fn($row) => is_int($row['mana_cost'] ?? 
 $wild_table = (string) request('/library/wild/?view=table');
 check(count($with_cost) === count($rows) && !str_contains($table . $wild_table, '<span class="hs-alg-tile__cost"></span>') && 1 === preg_match('#data-card="GDB_142"[^>]*><span class="hs-alg-tile__cost hs-alg-tile__cost--wide">100</span>#', $wild_table), 'No tile of a card with a cost has an empty cost box; 100 fits the wide box');
 check(48 === substr_count($table, '<th scope="row"><a class="hs-alg-tile') && !str_contains($table, '/v1/tiles/') && !str_contains($table, '<th scope="col">Мана</th>'), 'Table rows are deck-list tiles (cost on the tile), never the faded game strips');
-check(1 === preg_match('/<img class="hscl-crest" src="https:\/\/hs-manacost.ru\/wp-content\/mu-plugins\/hs-(arena-legendaries\/classes\/[a-z]+|arena-card-tiers\/neutral)\.webp" width="28" height="28" alt="[^"]+" title="[^"]+"/u', $table), 'Class column shows a crest with the class name as text');
+check(1 === preg_match('/<img class="hscl-crest" src="https:\/\/fixture\.invalid\/wp-content\/mu-plugins\/hs-(arena-legendaries\/classes\/[a-z]+|arena-card-tiers\/neutral)\.webp" width="28" height="28" alt="[^"]+" title="[^"]+"/u', $table), 'Class column shows a crest with the class name as text');
 $one_class = (string) request('/library/?view=table&class=mage');
 check(!str_contains($one_class, 'hscl-table__class') && !str_contains($one_class, 'hscl-crest'), 'With a class filter the class column is dropped');
 $search = (string) request('/library/?q=' . rawurlencode('абисс'));
@@ -687,9 +687,9 @@ $mirror = false;
 
 // ---------- Related sections as picture tiles ----------
 $html = (string) request('/library/');
-check(str_contains($html, '<li><a href="https://hs-manacost.ru/hearthstone-top-decks/"><span class="hscl-related__art"><img src="https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/leeroy-700.webp" width="480" height="240" alt=""'), 'Related sections are picture tiles');
+check(str_contains($html, '<li><a href="https://hs-manacost.ru/hearthstone-top-decks/"><span class="hscl-related__art"><img src="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/leeroy-700.webp" width="480" height="240" alt=""'), 'Related sections are picture tiles');
 $card = (string) request('/library/ebyssian-122871/');
-check(str_contains($card, 'href="https://hs-manacost.ru/hearthstone-top-decks/oxotnik/"><span class="hscl-related__art"><img src="https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/card-hunter.webp"'), 'Class decks show the class picture');
+check(str_contains($card, 'href="https://hs-manacost.ru/hearthstone-top-decks/oxotnik/"><span class="hscl-related__art"><img src="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/card-hunter.webp"'), 'Class decks show the class picture');
 check(1 === preg_match('/<ul class="hs-alg-tiles hscl-tiles"><li><a class="hs-alg-tile[^"]*" href="https:\/\/hs-manacost\.ru\/library\/[a-z0-9-]+\/" data-card="[A-Z0-9_]+"><span class="hs-alg-tile__cost">\d+<\/span>/', $card), 'Similar cards are deck-list tiles leading to their pages');
 foreach (array_unique(array_merge(...array_map(static fn($page) => (preg_match_all('#/wp-content/mu-plugins/([^"?, ]+\.webp)#', $page, $m) ? $m[1] : []), [$html, $card]))) as $file) {
     check(is_file(__DIR__ . '/../../wordpress/mu-plugins/' . $file), 'Picture exists: ' . $file);
@@ -724,9 +724,9 @@ check(in_array('https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/' . r
 check([] === ($options['hs_card_library_art_queue'] ?? []) && !empty($purged), 'The queue is empty and cached pages are dropped');
 $html = (string) request('/library/');
 preg_match('/<li class="hscl-card"><a class="hscl-card__zoom" href="[^"]+"[^>]*><img src="([^"]+)"([^>]*)>/', $html, $first_art);
-check(1 === preg_match('#^https://hs-manacost\.ru/wp-content/uploads/hs-card-library/art/c/[0-9a-f]{2}/c[0-9a-f]{32}\.webp$#', $first_art[1]) && !str_contains($first_art[2], 'data-fallback'), 'A stored card is served from uploads without a fallback: ' . $first_art[1]);
+check(1 === preg_match('#^https://fixture\.invalid/wp-content/uploads/hs-card-library/art/c/[0-9a-f]{2}/c[0-9a-f]{32}\.webp$#', $first_art[1]) && !str_contains($first_art[2], 'data-fallback'), 'A stored card is served from uploads without a fallback: ' . $first_art[1]);
 $table = (string) request('/library/?view=table');
-check(!str_contains($table, 'art.hearthstonejson.com/v1/256x/') && 1 === preg_match('#<img class="hs-alg-tile__art" src="https://hs-manacost\.ru/wp-content/uploads/hs-card-library/art/t/#', $table), 'Table tiles come from uploads');
+check(!str_contains($table, 'art.hearthstonejson.com/v1/256x/') && 1 === preg_match('#<img class="hs-alg-tile__art" src="https://fixture\.invalid/wp-content/uploads/hs-card-library/art/t/#', $table), 'Table tiles come from uploads');
 HS_Card_Library_Art::enqueue();
 check(!isset($options['hs_card_library_art_queue']) || [] === $options['hs_card_library_art_queue'], 'A page of stored pictures queues nothing');
 // A card whose pictures fail everywhere is remembered for a day and not fetched again.

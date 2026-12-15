@@ -68,7 +68,7 @@ function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, '
 function esc_url($url) { return preg_match('#^(https://|/)#', (string) $url) ? htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8') : ''; }
 function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
 function home_url($path = '') { return 'https://' . ($GLOBALS['home_host'] ?? 'hs-manacost.ru') . $path; }
-function plugin_dir_url($file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/' . basename(dirname($file)) . '/'; }
+function plugin_dir_url($file) { return 'https://fixture.invalid/wp-content/mu-plugins/' . basename(dirname($file)) . '/'; }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_unslash($value) { return $value; }
 function wp_json_encode($data, $flags = 0) { return json_encode($data, $flags); }

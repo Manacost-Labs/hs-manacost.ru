@@ -114,7 +114,7 @@ function esc_html( $text ) { return htmlspecialchars( (string) $text, ENT_QUOTES
 function esc_attr( $text ) { return htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8' ); }
 function sanitize_text_field( $str ) { return trim( preg_replace( '/[\r\n\t]+/', ' ', strip_tags( (string) $str ) ) ); }
 function sanitize_textarea_field( $str ) { return trim( strip_tags( (string) $str ) ); }
-function plugins_url( $path = '', $plugin = '' ) { return 'https://test.hs-manacost.ru/wp-content/mu-plugins/hs-author-profile/' . ltrim( (string) $path, '/' ); }
+function plugins_url( $path = '', $plugin = '' ) { return 'https://fixture.invalid/wp-content/mu-plugins/hs-author-profile/' . ltrim( (string) $path, '/' ); }
 function wp_enqueue_style( $handle, $src = '', $deps = array(), $ver = false ) { $GLOBALS['enqueued_css'][ $handle ] = $src; }
 function shortcode_atts( $pairs, $atts, $shortcode = '' ) {
 	$out = array();

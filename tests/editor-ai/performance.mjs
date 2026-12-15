@@ -1,7 +1,8 @@
 // Opt-in: use the isolated integration stack and its controlled minute cron.
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { chromium, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { revealEditorButton } from '../support/editor-menus.mjs';
 
 assert.equal(process.env.HS_EDITOR_AI_TEST_DISPOSABLE, '1');
@@ -10,7 +11,7 @@ assert.ok(['before', 'after'].includes(phase));
 const base = `http://127.0.0.1:${Number(process.env.WP_TEST_PORT || 8888)}`;
 const post = Number(process.env.HS_EDITOR_AI_TEST_POST);
 assert.ok(post > 0);
-const browser = await chromium.launch();
+const browser = await launchFixtureBrowser();
 const samples = [];
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });

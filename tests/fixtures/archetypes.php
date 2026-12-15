@@ -112,7 +112,7 @@ function esc_url($url) { return preg_match('#^(https://|/|\#)#', (string) $url) 
 function wp_json_encode($value, $flags = 0) { return json_encode($value, $flags); }
 function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
 function home_url($path = '') { return ($GLOBALS['host'] ?? 'https://hs-manacost.ru') . $path; }
-function plugin_dir_url($file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/' . basename(dirname($file)) . '/'; }
+function plugin_dir_url($file) { return 'https://fixture.invalid/wp-content/mu-plugins/' . basename(dirname($file)) . '/'; }
 // As WordPress: values go in as given, the caller encodes them.
 function add_query_arg($args, $url) { return $url . '?' . implode('&', array_map(static fn($key, $value) => $key . '=' . $value, array_keys($args), $args)); }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
@@ -128,7 +128,7 @@ function wp_schedule_single_event($time, $hook) { $GLOBALS['scheduled'][$hook] =
 function wp_clear_scheduled_hook($hook) { unset($GLOBALS['scheduled'][$hook]); return 1; }
 function rocket_clean_files($urls) { $GLOBALS['purged'][] = $urls; }
 // Art downloads are refused by the network and recorded as misses; the art index is seeded directly.
-$GLOBALS['uploads'] = ['error' => false, 'basedir' => '/nonexistent/uploads', 'baseurl' => 'https://hs-manacost.ru/wp-content/uploads'];
+$GLOBALS['uploads'] = ['error' => false, 'basedir' => '/nonexistent/uploads', 'baseurl' => 'https://fixture.invalid/wp-content/uploads'];
 function wp_upload_dir($time = null, $create = true) { return $GLOBALS['uploads']; }
 function wp_mkdir_p($dir) { return true; }
 function set_url_scheme($url) { return $url; }
@@ -488,7 +488,7 @@ $signature = $options[HS_Archetypes_Assets::ART_OPTION]['sig']['standard:c-thun-
 $GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['files'][$signature] = ['at' => 1765700000, 'avif' => true];
 (new ReflectionProperty(HS_Archetypes_Assets::class, 'art'))->setValue(null, null);
 $art_urls = HS_Archetypes_Assets::art('standard', 'c-thun-druid');
-check('https://hs-manacost.ru/wp-content/uploads/hs-archetypes/art/' . $signature . '-512.webp?ver=1765700000' === $art_urls['webp'][512] && isset($art_urls['avif'][128]), 'Art URLs carry the file version');
+check('https://fixture.invalid/wp-content/uploads/hs-archetypes/art/' . $signature . '-512.webp?ver=1765700000' === $art_urls['webp'][512] && isset($art_urls['avif'][128]), 'Art URLs carry the file version');
 check(isset($options[HS_Archetypes_Assets::ART_OPTION]['sig']['wild:boarlock']) && null === HS_Archetypes_Assets::art('wild', 'boarlock') && null === HS_Archetypes_Assets::art('standard', 'no-such-deck'), 'An archetype without a stored file has no art');
 $page = page('/archetypes/c-thun-druid/');
 check(str_contains($page, '<source type="image/avif"') && str_contains($page, $signature . '-512.webp?ver=1765700000'), 'The masthead shows the archetype art');

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 
 const port = readFileSync('.artifacts/integration/runtime.env', 'utf8').match(/^WP_TEST_PORT=(\d+)$/m)[1];
 const base = 'http://127.0.0.1:' + port;
 const out = '.artifacts/meta';
 const fixture = JSON.parse(readFileSync(out + '/fixture.json'));
-const browser = await chromium.launch();
+const browser = await launchFixtureBrowser();
 const errors = [];
 async function localPage(options = {}) {
 	const context = await browser.newContext({ baseURL: base, serviceWorkers: 'block', ...options });

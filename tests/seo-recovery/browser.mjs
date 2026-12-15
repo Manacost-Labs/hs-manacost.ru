@@ -1,9 +1,9 @@
 // Run with the project's disposable WordPress core for its bundled jQuery. No external requests.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
+const browser = await launchFixtureBrowser({ executablePath: process.env.CHROMIUM || undefined });
 const page = await browser.newPage({ hasTouch: true });
 page.setDefaultTimeout(4500);
 const errors = [];

@@ -1,6 +1,6 @@
 // Guest checks against a disposable local site populated with the three posts and the deck feed.
 import { strict as assert } from 'node:assert';
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { mkdirSync } from 'node:fs';
 
 const port = Number(process.env.WP_TEST_PORT);
@@ -22,7 +22,7 @@ const posts = [
     '/luchshie-i-xudshie-geroi-polej-srazhenij/',
     '/10-strategij-iz-rannego-dostupa-15-go-sezona-polej-srazhenij/',
 ];
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
+const browser = await launchFixtureBrowser({ executablePath: process.env.CHROMIUM || undefined });
 const dir = '.artifacts/seo-recovery';
 mkdirSync(dir, { recursive: true });
 try {

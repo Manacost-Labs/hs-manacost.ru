@@ -10,7 +10,7 @@ function esc_url( $v ) { return htmlspecialchars( (string) $v, ENT_QUOTES ); }
 function home_url( $path = '' ) { return 'https://hs-manacost.ru' . $path; }
 function wp_strip_all_tags( $v ) { return trim( strip_tags( (string) $v ) ); }
 function wp_html_excerpt( $v, $len, $more = '' ) { return mb_strlen( $v ) > $len ? mb_substr( $v, 0, $len ) . $more : $v; }
-function plugin_dir_url( $file ) { return 'https://hs-manacost.ru/wp-content/mu-plugins/'; }
+function plugin_dir_url( $file ) { return 'https://fixture.invalid/wp-content/mu-plugins/'; }
 function wp_enqueue_style( $handle, $src, $deps, $ver ) { $GLOBALS['styles'][ $handle ] = array( $src, $ver ); }
 function check( $ok, $message ) { if ( ! $ok ) { throw new RuntimeException( $message ); } }
 
@@ -101,7 +101,7 @@ check( ! str_contains( HS_Manacost_Nav_Menu::decorate( $link( 'X' ), $item( arra
 // Picture tiles: a desktop dropdown link marked hs-nav-pic + hs-nav-art-<known name> gets its decorative picture first.
 $tile = HS_Manacost_Nav_Menu::decorate( $link( 'Тир-лист героев' ), $item( array( 'menu-item', 'hs-ico-chart', 'hs-nav-pic', 'hs-nav-art-heroes' ), 'Тир-лист героев', 'Места, сила героя, сборки' ), 1, $desktop );
 $heroes_ver = hash_file( 'crc32b', dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-nav-menu/tiles/heroes.webp' );
-check( '<a href="https://hs-manacost.ru/x/"><span class="hs-nav-pic-art" aria-hidden="true"><img src="https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-nav-menu/tiles/heroes.webp?ver=' . $heroes_ver . '" width="480" height="210" alt="" loading="lazy" decoding="async"></span><span class="hs-nav-ico hs-nav-ico--chart" aria-hidden="true"></span><span class="hs-nav-text">Тир-лист героев<span class="hs-nav-desc">Места, сила героя, сборки</span></span></a>' === $tile, 'Tile link gets its lazy decorative picture before the icon and text: ' . $tile );
+check( '<a href="https://hs-manacost.ru/x/"><span class="hs-nav-pic-art" aria-hidden="true"><img src="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-nav-menu/tiles/heroes.webp?ver=' . $heroes_ver . '" width="480" height="210" alt="" loading="lazy" decoding="async"></span><span class="hs-nav-ico hs-nav-ico--chart" aria-hidden="true"></span><span class="hs-nav-text">Тир-лист героев<span class="hs-nav-desc">Места, сила героя, сборки</span></span></a>' === $tile, 'Tile link gets its lazy decorative picture before the icon and text: ' . $tile );
 $bare = HS_Manacost_Nav_Menu::decorate( $link( 'Сезоны' ), $item( array( 'hs-nav-pic', 'hs-nav-art-seasons' ), 'Сезоны' ), 1, $desktop );
 check( str_contains( $bare, 'tiles/seasons.webp' ) && str_contains( $bare, '<span class="hs-nav-text">Сезоны</span>' ), 'A tile without icon or description still gets its picture: ' . $bare );
 check( ! str_contains( HS_Manacost_Nav_Menu::decorate( $link( 'Сезоны' ), $item( array( 'hs-ico-star', 'hs-nav-pic', 'hs-nav-art-seasons' ), 'Сезоны' ), 1, $mobile ), 'hs-nav-pic-art' ), 'The mobile menu gets no tile pictures' );

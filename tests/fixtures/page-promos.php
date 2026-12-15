@@ -31,7 +31,7 @@ function esc_attr_e($text, $domain = '') { echo esc_attr($text); }
 function __($text, $domain = '') { return $text; }
 function checked($a, $b) { echo (string) $a === (string) $b ? " checked='checked'" : ''; } // Same quoting as WordPress.
 function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
-function plugins_url($path, $file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/' . basename(dirname($file)) . '/' . $path; }
+function plugins_url($path, $file) { return 'https://fixture.invalid/wp-content/mu-plugins/' . basename(dirname($file)) . '/' . $path; }
 function add_query_arg($key, $value, $url) { return $url . '?' . $key . '=' . $value; }
 function add_action($hook, $callback, $priority = 10, $args = 1) { $GLOBALS['hooks'][$hook][] = [$callback, $priority]; return true; }
 function add_filter($hook, $callback, $priority = 10, $args = 1) { return add_action($hook, $callback, $priority, $args); }
@@ -125,7 +125,7 @@ HS_Page_Promos_Render::enqueue();
 check([] === $enqueued, 'No stylesheet on articles without a block');
 $queried->post_content = HS_Page_Promos_Render::html('vip', 'plaque');
 HS_Page_Promos_Render::enqueue();
-check([['style', 'hs-page-promos', 'https://hs-manacost.ru/wp-content/mu-plugins/hs-page-promos/promo.css']] === $enqueued, 'Stylesheet on an article with a block');
+check([['style', 'hs-page-promos', 'https://fixture.invalid/wp-content/mu-plugins/hs-page-promos/promo.css']] === $enqueued, 'Stylesheet on an article with a block');
 $enqueued = [];
 $singular = false;
 HS_Page_Promos_Render::enqueue();
@@ -137,7 +137,7 @@ $screen = new WP_Screen('post', 'post');
 $version = HS_Page_Promos_Render::VERSION . '.' . filemtime($plugin . '/promo.css');
 check($version === HS_Page_Promos_Render::asset_version('promo.css'), 'Asset version follows the file');
 check(HS_Page_Promos_Render::VERSION === HS_Page_Promos_Render::asset_version('missing.css'), 'Missing file falls back to the plugin version');
-check('a.css,https://hs-manacost.ru/wp-content/mu-plugins/hs-page-promos/promo.css?ver=' . $version === HS_Page_Promos_Render::editor_css('a.css'), 'Editor canvas loads the block styles');
+check('a.css,https://fixture.invalid/wp-content/mu-plugins/hs-page-promos/promo.css?ver=' . $version === HS_Page_Promos_Render::editor_css('a.css'), 'Editor canvas loads the block styles');
 $screen = new WP_Screen('edit', 'post');
 check('a.css' === HS_Page_Promos_Render::editor_css('a.css'), 'Other screens keep their editor styles');
 check(['x', '/wp-content/mu-plugins/hs-page-promos/promo.css'] === HS_Page_Promos_Render::exclude_style(['x']), 'Stylesheet is excluded from unused-CSS removal');

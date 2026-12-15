@@ -145,7 +145,7 @@ function get_shortcode_regex($tagnames = null) {
 }
 function is_singular() { return $GLOBALS['singular']; }
 function get_queried_object() { return $GLOBALS['queried']; }
-function plugins_url($path, $file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/' . $path; }
+function plugins_url($path, $file) { return 'https://fixture.invalid/wp-content/mu-plugins/' . $path; }
 function wp_enqueue_style($handle, $src, $deps, $ver) { $GLOBALS['styles'][$handle] = $src; }
 function wp_enqueue_script($handle, $src, $deps, $ver, $args) { $GLOBALS['scripts'][$handle] = [$src, $args]; }
 
@@ -560,7 +560,7 @@ class ArticleImageFrameTest(unittest.TestCase):
         )
         self.assertEqual(
             result["with"]["styles"],
-            {"hs-article-image-frame": "https://hs-manacost.ru/wp-content/mu-plugins/hs-article-image-frame/frame.css"},
+            {"hs-article-image-frame": "https://fixture.invalid/wp-content/mu-plugins/hs-article-image-frame/frame.css"},
         )
         script = result["with"]["scripts"]["hs-article-image-frame"]
         self.assertTrue(script[0].endswith("/hs-article-image-frame/frame.js"))

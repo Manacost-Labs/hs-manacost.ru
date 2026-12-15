@@ -70,7 +70,7 @@ function esc_url($url) { return preg_match('#^(https://|/)#', (string) $url) ? h
 // The site runs on Moscow time: a reading at 21:30 UTC belongs to the next Moscow day.
 function wp_date($format, $timestamp) { return (new DateTimeImmutable('@' . $timestamp))->setTimezone(new DateTimeZone('Europe/Moscow'))->format($format); }
 function home_url($path = '') { return 'https://' . ($GLOBALS['home_host'] ?? 'hs-manacost.ru') . $path; }
-function plugin_dir_url($file) { return str_replace(dirname(__DIR__, 2) . '/wordpress/mu-plugins', 'https://hs-manacost.ru/wp-content/mu-plugins', dirname($file)) . '/'; }
+function plugin_dir_url($file) { return str_replace(dirname(__DIR__, 2) . '/wordpress/mu-plugins', 'https://fixture.invalid/wp-content/mu-plugins', dirname($file)) . '/'; }
 class WP_Term { public function __construct(public string $name, public string $slug) {} }
 function get_category_by_slug($slug) { return $GLOBALS['categories'][$slug] ?? false; }
 function get_category_link($term) { return 'https://hs-manacost.ru/category/gajdy-hearthstone/' . $term->slug . '/'; }
@@ -336,9 +336,9 @@ check(str_contains($html, 'обновлено <b><time datetime="2026-12-05T21:3
 check(str_contains($html, '<b>6' . "\u{00A0}" . '614</b> забегов за сутки'), 'Runs of the day with a no-break thousands space');
 check(str_contains($html, '<a href="https://hs-manacost.ru/post-10/">патч <b>37.2</b> от 28 ноября</a>'), 'Latest patch links to our article');
 check(substr_count($html, '<li class="hs-act-tier hs-act-tier--') === 5, 'Five tiers with classes');
-check(str_contains($html, 'src="https://hs-manacost.ru/wp-content/mu-plugins/hs-arena-class-tiers/tiers/tier-s.webp"'), 'Tier emblems of the Battlegrounds tier lists');
+check(str_contains($html, 'src="https://fixture.invalid/wp-content/mu-plugins/hs-arena-class-tiers/tiers/tier-s.webp"'), 'Tier emblems of the Battlegrounds tier lists');
 check(substr_count($html, '<li class="hs-act-class"') === 11, 'Eleven class cards');
-check(preg_match_all('~<img class="hs-act-crest" src="https://hs-manacost\.ru/wp-content/mu-plugins/hs-arena-class-tiers/classes/[a-z]+\.webp\?ver=[0-9a-f]{8}"~', $html) >= 11 && !preg_match('~/hs-arena-class-tiers/classes/[a-z]+\.webp"~', $html), 'Class crests carry the version of their file');
+check(preg_match_all('~<img class="hs-act-crest" src="https://fixture\.invalid/wp-content/mu-plugins/hs-arena-class-tiers/classes/[a-z]+\.webp\?ver=[0-9a-f]{8}"~', $html) >= 11 && !preg_match('~/hs-arena-class-tiers/classes/[a-z]+\.webp"~', $html), 'Class crests carry the version of their file');
 $tier_s = substr($html, strpos($html, 'hs-act-tier--s'), strpos($html, 'hs-act-tier--a') - strpos($html, 'hs-act-tier--s'));
 check(str_contains($tier_s, 'data-class="deathknight"') && str_contains($tier_s, 'data-class="hunter"') && !str_contains($tier_s, 'data-class="shaman"'), 'S tier: Death Knight and Hunter');
 check(str_contains($html, '<b>53,1%</b> побед <span class="hs-act-delta is-up"') && str_contains($html, '+0,8<span class="screen-reader-text"> п.п. за сутки</span>'), 'Win rate with its change since the day before');
@@ -346,7 +346,7 @@ check(str_contains($html, '<span class="hs-act-few"') && substr_count($html, '<s
 $cards = array_slice(explode('<li class="hs-act-class"', $html), 1);
 check(implode('', array_map(static fn(string $card): string => str_contains($card, 'loading="lazy"') ? 'L' : 'E', $cards)) === 'EEELLLLLLLL', 'The first three cards load their art at once, the rest lazily');
 check(!preg_match('/loading="lazy"[^>]*data-no-lazy|data-no-lazy[^>]*loading="lazy"/', $html), 'Native lazy images never carry data-no-lazy (WP Rocket would drop loading=lazy)');
-check(str_contains($html, 'src="https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/art/card-deathknight.webp" alt="" width="480" height="240"'), 'Class art of the category pages');
+check(str_contains($html, 'src="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/card-deathknight.webp" alt="" width="480" height="240"'), 'Class art of the category pages');
 check(substr_count($html, '<span class="hs-act-spark"') === 11, 'A win rate line on every card');
 check(str_contains($html, 'id="hs-act-bars-winrate"') && str_contains($html, 'id="hs-act-bars-seven"') && str_contains($html, 'id="hs-act-bars-pick"') && str_contains($html, 'id="hs-act-scatter-title"'), 'Three bar charts and the strength/popularity plot');
 check(preg_match('/<li class="hs-act-bar is-up" data-class="deathknight">.*?left:50%;width:([0-9.]+)%/', $html, $bar) === 1 && abs((float) $bar[1] - 11.07) < 0.01, 'Win rate bar grows right of 50% (53.1 on a ±14 scale): ' . ($bar[1] ?? ''));

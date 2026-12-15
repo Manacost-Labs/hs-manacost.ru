@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 
 // Synthetic HTTP only: exercise the shipped shells and browser code without a WP runtime,
 // browser storage, a real session, or reader data. READER_UI_SOURCE_ROOT lets integration
@@ -165,7 +165,7 @@ await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
 let browser;
 try {
-  browser = await chromium.launch({ headless: true, ...(process.env.READER_TEST_CHROMIUM ? { executablePath: process.env.READER_TEST_CHROMIUM } : {}) });
+  browser = await launchFixtureBrowser({ headless: true, ...(process.env.READER_TEST_CHROMIUM ? { executablePath: process.env.READER_TEST_CHROMIUM } : {}) });
   const page = await browser.newPage();
   page.setDefaultTimeout(4000);
   const loadComments = async () => { await page.goto(`${origin}/`); await page.getByLabel('Комментарий', { exact: true }).waitFor(); };

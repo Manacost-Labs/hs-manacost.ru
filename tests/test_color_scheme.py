@@ -40,7 +40,7 @@ class ColorSchemePluginTest(unittest.TestCase):
         function is_robots() {{ return false; }}
         function is_trackback() {{ return false; }}
         function is_embed() {{ return false; }}
-        function plugin_dir_url($file) {{ return 'https://hs-manacost.ru/wp-content/mu-plugins/'; }}
+        function plugin_dir_url($file) {{ return 'https://fixture.invalid/wp-content/mu-plugins/'; }}
         function wp_make_link_relative($url) {{ return preg_replace('#^https?://[^/]+#', '', $url); }}
         function wp_json_encode($value, $flags = 0) {{ return json_encode($value, $flags); }}
         function esc_attr($value) {{ return htmlspecialchars((string) $value, ENT_QUOTES); }}

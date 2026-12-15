@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { expect } from '@playwright/test';
 
 const script = readFileSync(new URL('../../wordpress/plugins/hs-tooltip/assets/hs-tooltip-v115.js', import.meta.url));
@@ -29,7 +29,7 @@ const server = createServer((request, response) => {
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const url = `http://127.0.0.1:${server.address().port}`;
-const browser = await chromium.launch({
+const browser = await launchFixtureBrowser({
   headless: true,
   ...(process.env.READER_TEST_CHROMIUM ? { executablePath: process.env.READER_TEST_CHROMIUM } : {}),
 });

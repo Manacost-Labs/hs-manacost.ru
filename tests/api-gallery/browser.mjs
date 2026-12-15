@@ -1,4 +1,4 @@
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import {measurePicker} from './performance.mjs';
@@ -7,7 +7,7 @@ import {revealEditorButton} from '../support/editor-menus.mjs';
 const env=Object.fromEntries(readFileSync('.artifacts/integration/runtime.env','utf8').split('\n').filter(l=>l.includes('=')).map(l=>[l.slice(0,l.indexOf('=')),l.slice(l.indexOf('=')+1)]));
 const fixture=JSON.parse(readFileSync('.artifacts/api-gallery/integration-report.json','utf8'));
 const base=`http://127.0.0.1:${env.WP_TEST_PORT}`;
-const browser=await chromium.launch({headless:true});
+const browser=await launchFixtureBrowser({headless:true});
 // Capture static layouts; animated navigation has its own Chromium/WebKit suite.
 const context=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
 // Stub only external image transport; the picker, media import, SQL and editor run unchanged.

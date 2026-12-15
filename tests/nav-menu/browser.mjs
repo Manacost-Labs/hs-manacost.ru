@@ -1,7 +1,7 @@
 // Header menu «Поля сражений» in a real browser with the Newspaper theme: picture tiles beside the article links on
 // desktop, the gold ring seen in the pixels, lazy pictures, keyboard layout, the plain list on tablets and the mobile
 // sheet, no overflow. The fixture menu has production's whole top bar, so the 1100px check is realistic.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -21,7 +21,7 @@ const until = async (fn, name) => {
 	assert.fail('Timed out waiting: ' + name);
 };
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 const page = await context.newPage();
 page.on('pageerror', e => report.errors.push(e.message));

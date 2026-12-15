@@ -1,5 +1,5 @@
 // Advertising slots in a real browser: admin form, public placements, view and click counters, phone bar, showcase.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -12,7 +12,7 @@ const report = { errors: [], checks: [] };
 const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
 const watchErrors = page => page.on('pageerror', e => report.errors.push(`${new URL(page.url()).pathname}: ${e.message}`));
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 
 // The same collector used by WordPress, with a carousel whose active slide is controlled by the test.
 const measurement = await browser.newPage();

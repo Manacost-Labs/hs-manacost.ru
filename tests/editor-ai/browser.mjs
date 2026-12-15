@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { chromium, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { resizeEditorViewport, revealEditorButton, waitForFocusReturn } from '../support/editor-menus.mjs';
 
 assert.equal(process.env.HS_EDITOR_AI_TEST_DISPOSABLE, '1');
@@ -10,7 +11,7 @@ const base = `http://127.0.0.1:${port}`;
 const post = Number(process.env.HS_EDITOR_AI_TEST_POST);
 assert.ok(post > 0);
 const report = { environment: 'disposable-wordpress', checks: [], widths: [] };
-const browser = await chromium.launch();
+const browser = await launchFixtureBrowser();
 const errors = [];
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });

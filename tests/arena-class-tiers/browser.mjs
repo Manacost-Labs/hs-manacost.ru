@@ -1,6 +1,6 @@
 // Arena class tier list in a real browser: route, SEO tags, tiers, charts, trend switches and day readout,
 // table sorting, keyboard, dark theme and widths.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -19,7 +19,7 @@ check(JSON.stringify(fixture.requests) === JSON.stringify(['https://api.kolodahe
 check(fixture.classes[0] === 'deathknight' && fixture.classes.at(-1) === 'demonhunter', 'Best win rate first');
 check(JSON.stringify(fixture.patches) === JSON.stringify(['37.2', '37.0.2']), 'Patches from the site articles: ' + fixture.patches.join(','));
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 // Nothing on the page may leave the site.
 await context.route(url => !url.href.startsWith(base) && !url.href.startsWith('data:'), route => { report.external.push(route.request().url()); return route.abort(); });

@@ -1,5 +1,5 @@
 // Oversized photos shrink in the browser before upload; smaller ones are sent byte for byte.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ const env = Object.fromEntries(readFileSync('.artifacts/integration/runtime.env'
 const base = `http://127.0.0.1:${env.WP_TEST_PORT}`;
 const dir = '.artifacts/upload-resize';
 const report = { uploads: {}, errors: [] };
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 context.setDefaultTimeout(90000);
 const page = await context.newPage();

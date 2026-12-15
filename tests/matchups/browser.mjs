@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 
 const port = readFileSync('.artifacts/integration/runtime.env', 'utf8').match(/^WP_TEST_PORT=(\d+)$/m)[1];
 const base = 'http://127.0.0.1:' + port;
 const url = base + '/matchups/';
 const out = '.artifacts/matchups/';
-const browser = await chromium.launch({ args: ['--disable-background-networking'] });
+const browser = await launchFixtureBrowser({ args: ['--disable-background-networking'] });
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
 const local = route => new URL(route.request().url()).origin === base ? route.continue() : route.abort();
 await context.route('**/*', local);

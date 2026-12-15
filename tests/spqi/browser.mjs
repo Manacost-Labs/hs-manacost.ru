@@ -3,7 +3,7 @@
 //
 //   node tests/spqi/browser.mjs before   — screenshots of the lightbox with the base revision
 //   node tests/spqi/browser.mjs          — full scenario against the current revision
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -14,7 +14,7 @@ const shots = '.artifacts/spqi/screenshots';
 const mode = process.argv[2] || 'full';
 mkdirSync(shots, { recursive: true });
 const report = { checks: [], errors: [] };
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 
 function check(ok, name) {
   report.checks.push({ name, ok: Boolean(ok) });

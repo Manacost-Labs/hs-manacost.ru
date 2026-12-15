@@ -1,6 +1,6 @@
 // Arena card tier list in a real browser: routes, SEO tags, class switch, filters, search, sorting,
 // shared links, card preview and lightbox, keyboard, no-script form, dark theme and widths.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -31,7 +31,7 @@ check(fixture.stats.unknown === 0, 'Every card of the view has a known class');
 check(fixture.counts.mage === 80 && fixture.counts.neutral === 60 && fixture.counts.warrior === 80 && fixture.counts.all > 0, 'Card counts of the pages: class, its dual-class and neutral cards');
 const MAGE = fixture.counts.mage;
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await stubArt(context);
 await context.addInitScript(() => {
