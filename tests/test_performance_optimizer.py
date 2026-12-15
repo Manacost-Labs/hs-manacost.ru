@@ -11,6 +11,29 @@ OPTIMIZER = ROOT / "wordpress/mu-plugins/manacost-performance-optimizer.php"
 
 
 class PerformanceOptimizerTest(unittest.TestCase):
+    def test_rocket_keeps_stable_script_urls_across_minify_purges(self) -> None:
+        script = r'''
+        define('ABSPATH', '/');
+        function add_action(...$args) {}
+        function add_filter($hook, $callback) { $GLOBALS['filters'][$hook][] = $callback; }
+        require $argv[1];
+        $patterns = ['^/existing.js$'];
+        foreach ($filters['rocket_exclude_js'] ?? [] as $callback) {
+            $patterns = $callback($patterns);
+        }
+        $regex = '#(' . implode('|', $patterns) . ')#';
+        echo json_encode(array_map(static fn($url) => preg_match($regex, parse_url($url, PHP_URL_PATH)), [
+            '/existing.js',
+            'https://hs-manacost.ru/mca/script.js',
+            '/wp-content/mu-plugins/manacost-site-navigation.js?ver=1.1.0',
+            '/wp-content/plugins/manacost-shortcodes/includes/js/shortcodes/index.js?ver=2',
+            '/wp-content/plugins/other/includes/js/shortcodes/index.js',
+            '/other/mca/script.js',
+        ]));
+        '''
+        result = subprocess.run(["php", "-r", script, str(OPTIMIZER)], capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(result.stdout), [1, 1, 1, 1, 0, 0])
+
     def test_guest_newspaper_home_places_responsive_hints_at_the_head_hook(self) -> None:
         script = r'''
         define('ABSPATH', '/');

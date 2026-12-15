@@ -122,6 +122,12 @@ $draft_post = new WP_Post( 'post', 'draft' );
 $direct_results = null;
 
 switch ( $scenario ) {
+	case 'deck_publish':
+		Manacost_Cache_Purge::purge_after_status_transition( 'publish', 'draft', new WP_Post( 'hs_deck', 'publish' ) );
+		break;
+	case 'deck_update':
+		Manacost_Cache_Purge::purge_after_post_update( 21, new WP_Post( 'hs_deck', 'publish' ), new WP_Post( 'hs_deck', 'publish' ) );
+		break;
 	case 'content_post':
 		Manacost_Cache_Purge::purge_after_content_change( 11, $published_post, true );
 		break;
@@ -249,6 +255,7 @@ echo json_encode( [
 		: null,
 	'registered_actions' => $GLOBALS['fixture']['registered_actions'],
 	'scheduled_events' => $GLOBALS['fixture']['scheduled_events'],
+	'min_marker_exists' => file_exists( WP_CONTENT_DIR . '/cache/min/marker' ),
 	'local_cache_marker_exists' => file_exists( WP_CONTENT_DIR . '/cache/wp-rocket/marker' ),
 	'reverse_endpoints' => $GLOBALS['fixture']['reverse_endpoints'],
 	'page_cache_files' => array_values( array_map(

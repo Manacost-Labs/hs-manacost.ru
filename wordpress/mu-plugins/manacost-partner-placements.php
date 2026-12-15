@@ -371,7 +371,7 @@ final class Manacost_Partner_Placements {
 		$high_priority = $first && ( ! function_exists( 'is_singular' ) || ! is_singular() );
 		$image         = '<img src="' . esc_url( $slide['src'] ) . '" width="729" height="90" alt="' . esc_attr( $slide['alt'] ) . '" decoding="async" loading="eager"' . ( $high_priority ? ' fetchpriority="high"' : '' ) . ' data-no-lazy="1">';
 		if ( ! empty( $slide['webp'] ) ) {
-			$image = '<picture><source media="(max-width: 767px)" type="image/webp" srcset="' . esc_url( $slide['webp'] ) . '">' . $image . '</picture>';
+			$image = '<picture><source type="image/webp" srcset="' . esc_url( $slide['webp'] ) . '">' . $image . '</picture>';
 		}
 		return '<a class="site-partnership__item" href="' . esc_url( $slide['href'] ) . '" target="_blank" rel="sponsored noopener noreferrer" aria-label="' . esc_attr( $slide['name'] . ' — партнёр Manacost' ) . '"' . self::tracking( $slide ) . '>'
 			. '<span class="site-partnership__fallback">' . esc_html( $slide['name'] ) . '</span>'

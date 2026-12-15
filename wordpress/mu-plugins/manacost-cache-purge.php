@@ -884,13 +884,15 @@ final class Manacost_Cache_Purge {
 	 * @return array<int, array{name:string,status:string,message:string}> Purge results.
 	 */
 	private static function purge_all( string $source = 'manual' ): array {
-		$results = array();
+		// Deck edits change rendered pages, but older edge HTML still needs the same JS and CSS.
+		$keep_minified = 1 === preg_match( '/^auto:(?:(?:content|updated|after_update|after_publish|delete)_hs_deck|status_hs_deck(?:_.+_to_.+)?)$/D', $source );
+		$results       = array();
 
-		self::run_step( $results, 'WP Rocket', array( __CLASS__, 'purge_wp_rocket' ) );
+		self::run_step( $results, 'WP Rocket', static fn(): string => self::purge_wp_rocket( $keep_minified ) );
 		self::run_step( $results, 'W3 Total Cache', array( __CLASS__, 'purge_w3_total_cache' ) );
 		self::run_step( $results, 'Autoptimize', array( __CLASS__, 'purge_autoptimize' ) );
 		self::run_step( $results, 'Perfmatters', array( __CLASS__, 'purge_perfmatters' ) );
-		self::run_step( $results, 'Known local cache folders', array( __CLASS__, 'purge_local_cache_folders' ) );
+		self::run_step( $results, 'Known local cache folders', static fn(): string => self::purge_local_cache_folders( $keep_minified ) );
 		self::run_step( $results, 'WordPress object cache', array( __CLASS__, 'purge_object_cache' ) );
 		if ( \Manacost\CachePurge\should_reset_opcache( $source ) ) {
 			self::run_step( $results, 'PHP OPcache', '\\Manacost\\CachePurge\\reset_opcache' );
@@ -929,12 +931,13 @@ final class Manacost_Cache_Purge {
 	/**
 	 * Clears WP Rocket caches when its API is present.
 	 *
+	 * @param bool $keep_minified Preserve unchanged shared scripts and styles.
 	 * @return string Step diagnostic.
 	 */
-	private static function purge_wp_rocket(): string {
+	private static function purge_wp_rocket( bool $keep_minified ): string {
 		$ran = array();
 
-		if ( function_exists( 'rocket_clean_minify' ) ) {
+		if ( ! $keep_minified && function_exists( 'rocket_clean_minify' ) ) {
 			rocket_clean_minify();
 			$ran[] = 'minify';
 		}

@@ -46,13 +46,13 @@ trait Manacost_Cache_Purge_Runtime {
 	/**
 	 * Clears only known local cache folders below the cache root.
 	 *
+	 * @param bool $keep_minified Preserve the same assets skipped by the WP Rocket API.
 	 * @return string Step diagnostic.
 	 */
-	private static function purge_local_cache_folders(): string {
+	private static function purge_local_cache_folders( bool $keep_minified ): string {
 		$cache_root = WP_CONTENT_DIR . '/cache';
 		$folders    = array(
 			'wp-rocket',
-			'min',
 			'busting',
 			'critical-css',
 			'used-css',
@@ -64,6 +64,10 @@ trait Manacost_Cache_Purge_Runtime {
 			'tmpWpfc',
 			'page_enhanced',
 		);
+
+		if ( ! $keep_minified ) {
+			$folders[] = 'min';
+		}
 
 		$removed = 0;
 
@@ -124,6 +128,7 @@ trait Manacost_Cache_Purge_Runtime {
 	 * @param string $endpoint Purge endpoint.
 	 * @param array  $config Proxy configuration.
 	 * @param string $cluster Cluster selector.
+	 * @phpstan-param array{endpoints:array<int,string>,token:string,host:string,tls_host:string} $config
 	 * @return array{response:array{code:int},body:string}|WP_Error HTTP response.
 	 * @throws RuntimeException When the endpoint cannot be safely addressed.
 	 */
@@ -205,7 +210,7 @@ trait Manacost_Cache_Purge_Runtime {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_close -- Closes the direct edge request handle.
 		curl_close( $handle );
 
-		if ( false === $body ) {
+		if ( ! is_string( $body ) ) {
 			throw new RuntimeException( 'Reverse proxy request failed' );
 		}
 
@@ -300,7 +305,7 @@ trait Manacost_Cache_Purge_Runtime {
 		}
 
 		$cache_prefix = $cache_root . DIRECTORY_SEPARATOR;
-		if ( $cache_root !== $real && 0 !== strpos( $real, $cache_prefix ) ) {
+		if ( $cache_root !== $real && ! str_starts_with( $real, $cache_prefix ) ) {
 			return;
 		}
 

@@ -242,7 +242,7 @@ class PartnerPlacementsTest(unittest.TestCase):
         self.assertIn('href="/ad-go/7/"', markup)
         self.assertIn('data-hs-ad="7"', markup)
         self.assertIn('<span class="site-partnership__erid">Реклама · Acme · erid: E1</span>', markup)
-        self.assertIn('<picture><source media="(max-width: 767px)" type="image/webp" srcset="/site-media/mark/7/webp/?v=2">', markup)
+        self.assertIn('<picture><source type="image/webp" srcset="/site-media/mark/7/webp/?v=2">', markup)
         self.assertIn('src="/site-media/mark/7/?v=1"', markup)
         self.assertEqual(markup.count('loading="eager"'), 1)
         self.assertNotIn("<picture>", str(managed["content"]))
