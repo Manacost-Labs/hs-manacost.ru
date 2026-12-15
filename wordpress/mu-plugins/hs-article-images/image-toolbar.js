@@ -1,15 +1,14 @@
 /*
  * «Картинка в тексте»: the panel over a picture in the article editor. It replaces WordPress's four
  * alignment buttons with what an article needs: where the picture stands (beside the text, centred,
- * in a row), how wide it is as a share of the text column, and how a phone shows it. Everything is
+ * in a row), how to restore its pixel size, and how a phone shows it. Everything is
  * stored as classes (images.css reads them on the site and here), so the markup stays an ordinary
  * <img> that revisions, the «Код» tab and older articles understand.
  *
  * «В ряд» on a paragraph that holds only pictures on one line lines them all up and gives each the
  * share that fits (two → ½, three → ⅓, more → ¼; shares already set stay when they fit); the paragraph
  * gets hs-img-row, so the row starts below pictures beside the text, and loses it as soon as it holds
- * text or fewer than two row pictures. Size and phone choices then apply to the whole row. «Alt» edits
- * the picture's description in place and is marked while the description is empty.
+ * text or fewer than two row pictures. The pixel reset and phone choices apply to the whole row.
  *
  * Built with WordPress's own inline-toolbar helper, like the core image toolbar: same look,
  * positioning, Esc and Alt+F8. «Изменить» and «Удалить» are the core buttons.
@@ -29,8 +28,6 @@
 	var ROW_DEFAULT = { 2: '50', 3: '33' };
 	var SHARE = { 25: 25, 33: 100 / 3, 50: 50 };
 	var ROW_CLASS = /(^|\s)hs-img-row(?=\s|$)/g;
-	var ALT_LABEL = 'Alt — описание картинки для поиска и незрячих читателей';
-	var ALT_MISSING = 'Alt — описания нет: добавьте, что на картинке';
 
 	function classes(node) {
 		return ' ' + (node.className || '') + ' ';
@@ -199,12 +196,10 @@
 			});
 		}
 
-		function setSize(width) {
+		function resetSize() {
 			change(function (img) {
 				targets(img).forEach(function (picture) {
-					setClass(picture, SIZE_RE, width ? 'hs-img-w' + width : '');
-					// ¾ and the full width do not leave room for text beside the picture.
-					if (width && !FLOAT_SIZES[width] && floats(place(picture))) setClass(box(picture), ALIGN_RE, 'aligncenter');
+					setClass(picture, SIZE_RE, '');
 				});
 			});
 		}
@@ -216,34 +211,6 @@
 					if (!state) return;
 					setClass(picture, PHONE_RE, keep === state.byDefault ? '' : 'hs-img-m-' + (keep ? 'keep' : 'stack'));
 				});
-			});
-		}
-
-		function hasAlt(img) {
-			return !!(img.getAttribute('alt') || '').trim();
-		}
-
-		// The description in place: one field, Enter saves, one undo step.
-		function editAlt() {
-			var img = current();
-			if (!img || !editor.windowManager) return;
-			editor.windowManager.open({
-				title: 'Описание картинки (alt)',
-				body: [{
-					type: 'textbox',
-					name: 'alt',
-					label: 'Что на картинке',
-					value: img.getAttribute('alt') || '',
-					size: 48
-				}],
-				onsubmit: function (event) {
-					var text = String(event.data.alt || '').replace(/\s+/g, ' ').trim();
-					editor.undoManager.transact(function () {
-						img.setAttribute('alt', text);
-					});
-					editor.selection.select(img);
-					editor.nodeChanged();
-				}
 			});
 		}
 
@@ -274,25 +241,14 @@
 			});
 		});
 
-		[
-			['25', '¼', '¼ — четверть ширины текста'],
-			['33', '⅓', '⅓ — треть ширины текста'],
-			['50', '½', '½ — половина ширины текста'],
-			['75', '¾', '¾ — три четверти ширины текста, отдельной строкой'],
-			['100', '100%', '100% — во всю ширину текста, отдельной строкой'],
-			['', 'px', 'px — исходный размер в пикселях, как при вставке']
-		].forEach(function (item) {
-			editor.addButton('hs_img_w' + (item[0] || 'px'), {
-				text: item[1],
-				tooltip: item[2],
-				classes: 'hs-img-size',
-				onclick: function () {
-					setSize(item[0]);
-				},
-				onPostRender: track(function (button, img) {
-					button.active(size(img) === item[0]);
-				})
-			});
+		editor.addButton('hs_img_wpx', {
+			text: 'px',
+			tooltip: 'px — исходный размер в пикселях, как при вставке',
+			classes: 'hs-img-size',
+			onclick: resetSize,
+			onPostRender: track(function (button, img) {
+				button.active(!size(img));
+			})
 		});
 
 		[
@@ -316,28 +272,13 @@
 			});
 		});
 
-		editor.addButton('hs_img_alt', {
-			text: 'Alt',
-			tooltip: ALT_LABEL,
-			classes: 'hs-img-alt',
-			onclick: editAlt,
-			onPostRender: track(function (button, img) {
-				var missing = !hasAlt(img);
-				button.classes.toggle('hs-img-alt-missing', missing);
-				// The tooltip is read from the settings when it opens; the name is set once at render.
-				button.settings.tooltip = missing ? ALT_MISSING : ALT_LABEL;
-				var node = button.getEl();
-				if (node) node.setAttribute('aria-label', missing ? ALT_MISSING : ALT_LABEL);
-			})
-		});
-
 		editor.once('preinit', function () {
 			if (!editor.wp || !editor.wp._createToolbar) return;
 			toolbar = editor.wp._createToolbar([
 				'hs_img_left', 'hs_img_center', 'hs_img_right', 'hs_img_row', '|',
-				'hs_img_w25', 'hs_img_w33', 'hs_img_w50', 'hs_img_w75', 'hs_img_w100', 'hs_img_wpx', '|',
+				'hs_img_wpx', '|',
 				'hs_img_phone_keep', 'hs_img_phone_stack', '|',
-				'hs_img_alt', 'wp_img_edit', 'wp_img_remove'
+				'wp_img_edit', 'wp_img_remove'
 			]);
 			toolbar.$el.addClass('hs-image-toolbar').attr('aria-label', 'Картинка в тексте');
 		});
