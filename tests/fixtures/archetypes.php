@@ -436,6 +436,15 @@ $html = page('/archetypes/');
 check(str_contains($html, 'Лидеры по винрейту') && str_contains($html, '+17,1 п. п.') && str_contains($html, '+1,5 п. п.'), 'The list has ranking and weekly movement');
 check(str_contains($html, '/category/meta-game/') && str_contains(page('/archetypes/wild/'), '/volnyj/?f=meta'), 'Reports match the format');
 check(!str_contains(page('/archetypes/?rank=legend'), 'за 7 дней'), 'No all-ranks trends for Legend');
+// viewJobs needs matching child tags to replace only changed parts on a rank switch.
+$viewTags = static function (string $markup): array {
+    $document = new DOMDocument();
+    $document->loadHTML($markup, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+    $children = (new DOMXPath($document))->query('//*[@class="hs-arch-view"]/*');
+    return array_map(static fn($node) => $node->tagName, iterator_to_array($children));
+};
+$defaultTags = $viewTags($html);
+check($defaultTags && $defaultTags === $viewTags(page('/archetypes/?rank=legend')), 'Rank changes keep the view eligible for incremental swaps');
 // Search: the server keeps every row and marks the rest, so clearing the field needs no reload.
 $searched = page('/archetypes/?q=' . rawurlencode('друид'));
 $marked   = preg_match_all('#<tr data-class="[^"]*" data-search="[^"]*" class="is-unmatched">#', $searched);

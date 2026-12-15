@@ -55,9 +55,10 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 			$html .= '<p class="hs-arch-note">Для этой выборки статистики пока нет. <a href="' . esc_url( HS_Archetypes_Page::list_url( $format ) ) . '">Показать все ранги за текущий патч</a></p>';
 			return $head . self::frame( $nav . self::view( $html . self::list_links( $format ) ) );
 		}
-		if ( 'all' === $selection['rank'] && 'patch' === $selection['period'] ) {
-			$html .= self::overview( $format, $all_rows, $fetched );
-		}
+		// Keep the same child tags so viewJobs can update one part per frame.
+		$overview = 'all' === $selection['rank'] && 'patch' === $selection['period'] ? self::overview( $format, $all_rows, $fetched ) : '';
+		$html     = '' === $overview ? '<section hidden></section>' : $overview;
+
 		$html .= self::class_strip( $format, $links, $all_rows );
 		$html .= self::search( $format, $selection, $query );
 		$rows  = '' === $selection['class'] ? $all_rows : array_values( array_filter( $all_rows, static fn( array $row ): bool => $row['class'] === $selection['class'] ) );
