@@ -69,7 +69,7 @@ abstract class HS_Archetypes_Values {
 	public const INDEX_GAMES = 1000;
 
 	/** Decks kept per archetype. */
-	public const DECKS = 5;
+	public const DECKS = 40;
 
 	/** Upper bounds of a valid payload. */
 	protected const MAX_ITEMS   = 600;

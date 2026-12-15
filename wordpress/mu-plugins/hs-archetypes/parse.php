@@ -62,7 +62,7 @@ abstract class HS_Archetypes_Parse extends HS_Archetypes_Values {
 			return null;
 		}
 		$decks = array();
-		foreach ( array_slice( is_array( $row['decks'] ?? null ) ? $row['decks'] : array(), 0, 40 ) as $deck ) {
+		foreach ( array_slice( is_array( $row['decks'] ?? null ) ? $row['decks'] : array(), 0, self::DECKS ) as $deck ) {
 			$valid = self::deck( $deck );
 			if ( null !== $valid ) {
 				$decks[ $valid['code'] ] = $valid;
@@ -88,25 +88,13 @@ abstract class HS_Archetypes_Parse extends HS_Archetypes_Values {
 	}
 
 	/**
-	 * Decks shown on the archetype page: the most played ones, then the best winrate among decks with a
-	 * fair sample, without repeats.
+	 * All validated builds in popularity order. Rendering is paginated.
 	 *
 	 * @param list<array<string, mixed>> $decks Valid decks, most played first.
 	 * @return list<array<string, mixed>>
 	 */
 	public static function pick_decks( array $decks ): array {
-		$picked = array_slice( $decks, 0, 3 );
-		$fair   = array_filter( $decks, static fn( array $deck ): bool => null !== $deck['wr'] && $deck['games'] >= max( 200, (int) ( ( $decks[0]['games'] ?? 0 ) / 20 ) ) );
-		usort( $fair, static fn( array $a, array $b ): int => $b['wr'] <=> $a['wr'] );
-		foreach ( $fair as $deck ) {
-			if ( count( $picked ) >= self::DECKS ) {
-				break;
-			}
-			if ( ! in_array( $deck['code'], array_column( $picked, 'code' ), true ) ) {
-				$picked[] = $deck;
-			}
-		}
-		return $picked;
+		return array_slice( $decks, 0, self::DECKS );
 	}
 
 	/**

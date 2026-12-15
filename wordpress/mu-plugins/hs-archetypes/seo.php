@@ -129,7 +129,7 @@ final class HS_Archetypes_Seo extends HS_Archetypes_Seo_Sitemap {
 	public static function indexable(): bool {
 		$item = self::item();
 		if ( null !== $item ) {
-			return HS_Archetypes_Data::indexable( $item );
+			return ! isset( $_GET['builds'] ) && ! isset( $_GET['site_decks'] ) && HS_Archetypes_Data::indexable( $item ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- pagination is read-only.
 		}
 		return HS_Archetypes_Page::is_list() && HS_Archetypes_Page::is_default() && array() !== HS_Archetypes_Data::items( HS_Archetypes_Page::format() );
 	}

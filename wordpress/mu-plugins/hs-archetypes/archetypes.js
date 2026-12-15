@@ -739,7 +739,7 @@
 		});
 	}
 
-	// --- Search, order, unfold, deck view, card lightbox ----------------------------------------------------
+	// --- Search, unfold, deck view, card lightbox ----------------------------------------------------
 
 	// The search text survives a swap of the list view; rows that do not match are only marked.
 	var searchField = root.querySelector('[data-hs-arch-search]');
@@ -801,31 +801,6 @@
 			}
 		}
 		applySearch();
-	}
-
-	function reorder(button) {
-		var list = document.getElementById(button.getAttribute('aria-controls') || '');
-		var key = button.getAttribute('data-hs-arch-order');
-		if (!list) {
-			return;
-		}
-		mark();
-		var items = toArray(list.children);
-		items.sort(function (a, b) {
-			if (key === 'name') {
-				return (a.getAttribute('data-name') || '').localeCompare(b.getAttribute('data-name') || '', 'ru');
-			}
-			return parseFloat(b.getAttribute('data-' + key)) - parseFloat(a.getAttribute('data-' + key));
-		});
-		items.forEach(function (item) {
-			list.appendChild(item);
-		});
-		toArray(button.parentNode.querySelectorAll('[data-hs-arch-order]')).forEach(function (other) {
-			other.setAttribute('aria-pressed', other === button ? 'true' : 'false');
-		});
-		if (animated() && list.animate) {
-			list.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
-		}
 	}
 
 	function unfold(button) {
@@ -910,6 +885,9 @@
 	// Card tile art comes from the card CDN: where it does not load the tile keeps its colour, never a broken
 	// image. The image stays in the link: the site lightbox opens links by their image.
 	function dropArt(img) {
+		if (img && img.matches && img.matches('.hs-arch-thumb picture img')) {
+			img.closest('.hs-arch-thumb').classList.add('hs-arch-thumb--crest');
+		}
 		if (img && img.classList && img.classList.contains('hs-alg-tile__art')) {
 			img.style.visibility = 'hidden';
 		}
@@ -918,11 +896,52 @@
 	document.addEventListener('error', function (event) {
 		dropArt(event.target);
 	}, true);
-	toArray(root.querySelectorAll('img.hs-alg-tile__art')).forEach(function (img) {
+	toArray(root.querySelectorAll('img.hs-alg-tile__art, .hs-arch-thumb picture img')).forEach(function (img) {
 		if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) {
 			dropArt(img);
 		}
 	});
+	// Only the active tile participates in the article plugin's proximity preloader.
+	var preview = null;
+	function dismissTile() {
+		if (!preview) return;
+		preview.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+		preview.classList.remove('hs-card-tooltip');
+		preview.removeAttribute('data-image');
+		preview = null;
+	}
+
+	function previewTile(event) {
+		var tile = event.target.closest('.hs-alg-tile[data-hs-lightbox]');
+		if (!tile || tile === preview || !window.HS_TOOLTIP_LISTENERS_ATTACHED) return;
+		dismissTile();
+		preview = tile;
+		tile.dataset.image = tile.href;
+		tile.classList.add('hs-card-tooltip');
+		var box = tile.getBoundingClientRect();
+		tile.dispatchEvent(new MouseEvent('mouseover', {
+			bubbles: true,
+			clientX: event.clientX || box.right,
+			clientY: event.clientY || box.top + box.height / 2
+		}));
+	}
+
+	root.addEventListener('pointerover', function (event) {
+		if (event.pointerType === 'mouse') previewTile(event);
+	});
+	root.addEventListener('focusin', function (event) {
+		if (event.target.matches(':focus-visible')) previewTile(event);
+	});
+	['pointerout', 'focusout'].forEach(function (type) {
+		root.addEventListener(type, function (event) {
+			if (preview && !preview.contains(event.relatedTarget)) dismissTile();
+		});
+	});
+	root.addEventListener('click', dismissTile, true);
+	document.addEventListener('keydown', function (event) {
+		if (event.key === 'Escape') dismissTile();
+	});
+
 	var firstBox = root.querySelector('.hs-decks-container-server[data-hs-decks-embed]');
 	if (firstBox) {
 		markViews(firstBox.classList.contains('hs-view-list'));
@@ -955,11 +974,9 @@
 	// --- Events ----------------------------------------------------------------------------------------------
 
 	root.addEventListener('click', function (event) {
-		var tool = event.target.closest('[data-hs-arch-order], [data-hs-arch-unfold], [data-hs-arch-view]');
+		var tool = event.target.closest('[data-hs-arch-unfold], [data-hs-arch-view]');
 		if (tool && root.contains(tool)) {
-			if (tool.hasAttribute('data-hs-arch-order')) {
-				reorder(tool);
-			} else if (tool.hasAttribute('data-hs-arch-unfold')) {
+			if (tool.hasAttribute('data-hs-arch-unfold')) {
 				unfold(tool);
 			} else {
 				deckView(tool);

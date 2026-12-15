@@ -45,10 +45,12 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Sections
 		foreach ( (array) ( $analysis['cards'] ?? array() ) as $card ) {
 			$stats[ (int) $card['dbf'] ] = $card;
 		}
-		$html  = self::toc( $format, $item, $detail );
+		$site  = self::site_decks( $format, $item );
+		$html  = self::toc( $format, $item, $detail, '' !== $site );
 		$html .= self::summary( $item );
-		$html .= self::ranks( $format, $slug );
 		$html .= self::decks( $format, $item, $stats );
+		$html .= $site;
+		$html .= self::ranks( $format, $slug );
 		$html .= self::mulligan( $analysis, $item );
 		$html .= self::matchups( $format, $item, $analysis );
 		$html .= self::history( $detail['history'] );
@@ -73,14 +75,18 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Sections
 	 * @param string               $format Public format value.
 	 * @param array<string, mixed> $item   Archetype.
 	 * @param array<string, mixed> $detail Stored detail.
+	 * @param bool                 $has_site Site decks are available.
 	 */
-	protected static function toc( string $format, array $item, array $detail ): string {
+	protected static function toc( string $format, array $item, array $detail, bool $has_site ): string {
 		$parts = array();
+		if ( array() !== $item['decks'] ) {
+			$parts['hs-arch-decks'] = 'Сборки';
+		}
+		if ( $has_site ) {
+			$parts['hs-arch-site'] = 'Колоды на сайте';
+		}
 		if ( count( HS_Archetypes_Data::by_rank( $format, (string) $item['slug'], 'patch' ) ) > 1 ) {
 			$parts['hs-arch-ranks'] = 'По рангам';
-		}
-		if ( array() !== $item['decks'] ) {
-			$parts['hs-arch-decks'] = 'Колоды';
 		}
 		if ( ! empty( $detail['analysis']['cards'] ) ) {
 			$parts['hs-arch-mulligan'] = 'Муллиган';
