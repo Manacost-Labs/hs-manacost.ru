@@ -99,7 +99,6 @@ await frameBudget(async index => {
 		});
 	});
 	report.tabs = [];
-	const tabWorst = { script: 0, forced: 0, blocking: 0 };
 	for (const [selector, path] of [
 		['.hscl-modes', '/library/battlegrounds/'],
 		['.hscl-overview', '/library/battlegrounds/minions/'],
@@ -125,10 +124,10 @@ await frameBudget(async index => {
 		}
 		for (const frame of frames) {
 			const ours = frame.scripts.filter(script => script.ours);
-			// Tab frames join this sequence's maxima; the median across sequences is gated below.
-			tabWorst.script = Math.max(tabWorst.script, ours.reduce((sum, item) => sum + item.duration, 0));
-			tabWorst.forced = Math.max(tabWorst.forced, ours.reduce((sum, item) => sum + item.forced, 0));
-			tabWorst.blocking = Math.max(tabWorst.blocking, frame.blocking);
+			const details = path + ' ' + JSON.stringify(frame);
+			check(ours.reduce((sum, item) => sum + item.duration, 0) <= 50, 'Tab script budget ' + details);
+			check(ours.reduce((sum, item) => sum + item.forced, 0) <= 15, 'Tab layout budget ' + details);
+			check(frame.blocking <= 10, 'Tab blocking budget ' + details);
 		}
 	}
 	const density = page.getByRole('slider', { name: 'Карт в ряду' });
@@ -171,9 +170,8 @@ await frameBudget(async index => {
 
 
 	check(report.errors.length === 0, 'No script errors: ' + JSON.stringify(report.errors));
-	report.tabWorst = tabWorst;
 	writeFileSync(`${out}/perf${index === 1 ? '' : '-' + index}.json`, JSON.stringify(report, null, 2));
 	await browser.close();
 	console.log(`card-library perf: ${report.checks.length} checks passed`);
-	return { script: Math.max(tabWorst.script, ...report.frames.script), forced: Math.max(tabWorst.forced, ...report.frames.forced), blocking: Math.max(tabWorst.blocking, ...report.frames.blocking) };
+	return { script: Math.max(...report.frames.script), forced: Math.max(...report.frames.forced), blocking: Math.max(...report.frames.blocking) };
 }, { script: 50, forced: 15, blocking: 10 });
