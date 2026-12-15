@@ -7,6 +7,19 @@ the provider. The pages name no data source and carry no explanatory prose: the 
 line of facts), controls, column headers, data and real empty states only. SEO text lives in the
 title, description and schema.
 
+## Card detail layout and load
+
+Keep useful data together. Art, variants and tokens share one wrapping gallery. Avoid
+empty columns, fixed-height rows and internal IDs as substitutes for missing pictures.
+Keep artwork off the card face. Group original art, effects, audio and history in disclosures. Check short and long galleries
+with failed images as well as a warm cache. Audio uses native controls with preload disabled.
+
+The existing art cron processes one viewed card per pass for localized token names,
+effects and alternate art. Its queue holds up to 120 cards. Successful entries refresh
+after seven days. Failed refreshes retain prior data and back off for six hours.
+The archetype importer builds a partitioned card-to-deck index from decoded deck lists.
+A card page reads one partition and shows up to four builds ranked by games.
+
 ## Addresses
 
 | Address | Page |

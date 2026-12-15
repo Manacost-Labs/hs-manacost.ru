@@ -470,6 +470,11 @@ response = await page.goto(`${base}${fixture.card.path}`);
 check(response.status() === 200 && (await page.locator('h1').textContent()).trim() === fixture.card.name, 'Card page heading');
 check(await page.locator('.hscl-detail img').first().evaluate(img => img.complete && img.naturalWidth > 0), 'Card art loads');
 check((await page.locator('#hs-card-library').textContent()).includes('Статистика в колодах'), 'Card statistics');
+check(await page.locator('.hscl-gallery').count() === 1 && await page.locator('.hscl-gallery .hscl-token').count() === 2, 'Illustrations and tokens share one gallery');
+check(await page.locator('.hscl-gallery').evaluate(gallery => {
+	const [art, token] = [gallery.querySelector('figure'), gallery.querySelector('.hscl-token')];
+	return Math.abs(art.getBoundingClientRect().top - token.getBoundingClientRect().top) < 2 && !gallery.textContent.includes('EX1_');
+}), 'The token starts beside the art with no technical codes');
 const illustration = page.locator('.hscl-gallery .hscl-illustration img').first();
 await illustration.press('Enter');
 await page.waitForSelector('dialog.hs-lightbox[open]');

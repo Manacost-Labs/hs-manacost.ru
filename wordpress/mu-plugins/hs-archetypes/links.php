@@ -165,6 +165,56 @@ final class HS_Archetypes_Links {
 			update_option( self::OPTION, $map, false );
 		}
 		self::save_lookup( $snapshot );
+		self::index_builds( $snapshot );
+	}
+
+	/**
+	 * Index the most played build containing each card per archetype while the importer
+	 * already holds the decks. A detail page reads just one small partition.
+	 *
+	 * @param array<string, mixed> $snapshot Imported archetypes.
+	 */
+	private static function index_builds( array $snapshot ): void {
+		$parts = array_fill( 0, 32, array() );
+		foreach ( array( 'standard', 'wild' ) as $format ) {
+			foreach ( $snapshot['formats'][ $format ]['items'] ?? array() as $slug => $item ) {
+				$key = $format . '/' . $slug;
+				foreach ( $item['decks'] ?? array() as $deck ) {
+					$row = array(
+						'name'   => $item['name'],
+						'format' => $format,
+						'path'   => $deck['url'] ?? HS_Archetypes_Page::detail_path( $format, (string) $slug ) . '#hs-arch-decks',
+						'code'   => $deck['code'],
+						'games'  => $deck['games'],
+						'wr'     => $deck['wr'],
+					);
+					foreach ( $deck['cards'] as list( $dbf ) ) {
+						$parts[ $dbf % 32 ][ $dbf ][ $key ] ??= $row;
+					}
+				}
+			}
+		}
+		foreach ( $parts as $part => $cards ) {
+			foreach ( $cards as $dbf => $builds ) {
+				usort( $builds, static fn( array $a, array $b ): int => $b['games'] <=> $a['games'] );
+				$cards[ $dbf ] = array_slice( $builds, 0, 4 );
+			}
+			set_transient( 'hs_arch_card_builds_' . $part, $cards, 2 * DAY_IN_SECONDS );
+		}
+	}
+
+	/**
+	 * Most played archetype builds for a card.
+	 *
+	 * @param int $dbf Constructed card DBF.
+	 * @return list<array<string, mixed>>
+	 */
+	public static function for_card( int $dbf ): array {
+		if ( HS_Archetypes_Page::disabled() ) {
+			return array();
+		}
+		$part = get_transient( 'hs_arch_card_builds_' . ( $dbf % 32 ) );
+		return $part[ $dbf ] ?? array();
 	}
 
 	/**

@@ -645,6 +645,10 @@ $snap['formats']['standard']['items']['c-thun-druid']['term'] = ['id' => 77, 'ur
 $GLOBALS['actions']['hs_archetypes_lookup_updated'] = [];
 add_filter('hs_archetypes_term_key', static fn($key, $title = '') => mb_strtolower(trim((string) $title)), 10, 2);
 HS_Archetypes_Links::save($snap);
+$first_build = $snap['formats']['standard']['items']['c-thun-druid']['decks'][0];
+$containing = HS_Archetypes_Links::for_card($first_build['cards'][0][0]);
+check(in_array($first_build['code'], array_column($containing, 'code'), true), 'Card lookup returns a real deck containing this DBF');
+check([] === HS_Archetypes_Links::for_card(99999999), 'Unplayed cards have no suggested decks');
 check(isset($GLOBALS['actions']['hs_archetypes_lookup_updated'][0]) && false === $autoload[HS_Archetypes_Links::LOOKUP], 'The deck card lookup is stored apart and tells the feed to rebuild');
 $GLOBALS['actions']['hs_archetypes_lookup_updated'] = [];
 HS_Archetypes_Links::save($snap);

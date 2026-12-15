@@ -160,6 +160,15 @@ function card_library_sample( string $path, array $query ) {
 			),
 		);
 	};
+	if ( '/api/v1/constructed-cards/CATA_553' === $path ) {
+		$token = array(
+			'card_id' => 'EX1_116t',
+			'name'    => array( 'ru' => 'Дракончик' ),
+			'text'    => array( 'ru' => '<b>Рывок</b>' ),
+			'images'  => array( 'card' => 'https://api.kolodahearthstone.com/uploads/constructed-related/EX1_116t.png', 'art' => 'https://api.kolodahearthstone.com/uploads/art/dragon.jpg', 'crop' => 'https://api.kolodahearthstone.com/uploads/constructed-crops/dragon.jpg' ),
+		);
+		return array( 'data' => array( 'card_id' => 'CATA_553', 'related_cards_localized' => array( array( 'cards' => array( $token ) ) ) ) );
+	}
 	if ( '/api/v1/constructed-cards' === $path ) {
 		$cards = card_library_constructed();
 		if ( 'wiki' === ( $query['include'] ?? '' ) ) {
@@ -175,6 +184,15 @@ function card_library_sample( string $path, array $query ) {
 							),
 						),
 					);
+					$cards[ $key ]['wiki']['sounds']             = array(
+						array(
+							'clips' => array(
+								array( 'group' => 'Play', 'file_url' => 'https://hearthstone.wiki.gg/images/VO_Play.wav?123abc' ),
+								array( 'group' => 'Play', 'file_url' => 'https://invalid.example/bad.wav' ),
+							),
+						),
+					);
+					$cards[ $key ]['wiki']['gallery']            = array( array( 'caption' => 'Signature art', 'file_url' => 'https://hearthstone.wiki.gg/images/Signature.jpg?123abc' ) );
 					$cards[ $key ]['wiki']['generated_card_ids'] = array( 'EX1_001' );
 					$cards[ $key ]['wiki']['related_card_ids']   = array( 'EX1_116t', 'EX1_116t', '../../invalid' );
 					$cards[ $key ]['images']['art']              = 'https://api.kolodahearthstone.com/uploads/art/test.jpg';
@@ -203,6 +221,7 @@ function card_library_sample( string $path, array $query ) {
 		);
 		if ( 'wiki' === ( $query['include'] ?? '' ) ) {
 			foreach ( array_keys( $rows ) as $key ) {
+				$rows[ $key ]['golden_variant']           = array( 'attack' => 6, 'health' => 8, 'text_ru' => "Призывает двух драконов.\nEN: Summon two dragons." );
 				$rows[ $key ]['wiki']['related_card_ids'] = array( 'BG_ICC_026t' );
 				$rows[ $key ]['images']['golden']         = 'https://api.kolodahearthstone.com/uploads/golden/test.png';
 			}

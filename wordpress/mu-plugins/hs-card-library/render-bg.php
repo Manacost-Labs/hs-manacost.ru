@@ -359,7 +359,11 @@ final class HS_Card_Library_Render_BG {
 		if ( '' !== $card['text'] ) {
 			$html .= '<p class="hscl-detail__text">' . esc_html( $card['text'] ) . '</p>';
 		}
-		$html .= self::facts( $card, (string) $info[2] );
+		$media = (array) json_decode( $card['media'] ?? '', true );
+		$html .= self::facts( $card, (string) $info[2], $media );
+		if ( ! empty( $media['ability'] ) && $media['ability'] !== $card['text'] ) {
+			$html .= '<p class="hscl-golden"><b>Золотая версия</b> ' . esc_html( $media['ability'] ) . '</p>';
+		}
 		$html .= '</div></article>';
 		$html .= self::card_stats( $card );
 		$html .= HS_Card_Library_Render_Card::gallery( $card, $card['media'] ?? '' );
@@ -373,9 +377,9 @@ final class HS_Card_Library_Render_BG {
 	 *
 	 * @param array<string, mixed> $card    Card.
 	 * @param string               $section Singular kind name.
+	 * @param array<string, mixed> $media   Additional facts.
 	 */
-	private static function facts( array $card, string $section ): string {
-		$media  = json_decode( $card['media'] ?? '', true );
+	private static function facts( array $card, string $section, array $media ): string {
 		$tier   = null === $card['tier'] ? '' : (string) $card['tier'];
 		$tavern = in_array( $card['kind'], array( 'minion', 'timewarped', 'spell' ), true );
 		$groups = array(
@@ -384,6 +388,8 @@ final class HS_Card_Library_Render_BG {
 		);
 		$rows   = array(
 			'Раздел'           => $section,
+			'На английском'    => $media['en'] ?? '',
+			'Золотая версия'   => $media['premium'] ?? '',
 			'Художник'         => $media['artist'] ?? '',
 			'Механики'         => $media['terms'] ?? '',
 			'ID карты'         => $card['id'],

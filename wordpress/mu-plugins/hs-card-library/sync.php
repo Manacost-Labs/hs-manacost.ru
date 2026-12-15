@@ -20,6 +20,7 @@ final class HS_Card_Library_Sync {
 	public const CONTINUE_HOOK = 'hs_card_library_sync_continue';
 	public const BUILD_OPTION  = 'hs_card_library_build';
 
+	private const RELATED       = 'hscl_related_queue';
 	private const LOCK          = 'hs_card_library_sync_lock';
 	private const LOCK_TTL      = 300;
 	private const BUDGET        = 40;
@@ -38,6 +39,68 @@ final class HS_Card_Library_Sync {
 
 	/** Fewest Standard cards a complete catalog has. */
 	private const MIN_STANDARD = 300;
+
+	/**
+	 * Detail responses contain localized tokens missing from the list endpoint. Queue only
+	 * viewed cards. Keep stale data while a refresh is pending or the API is unavailable.
+	 *
+	 * @param string $id Constructed card ID from the local catalog.
+	 * @return array<string, array<string, string>>
+	 */
+	public static function related( string $id ): array {
+		if ( ! preg_match( '/^[A-Za-z0-9_]{2,40}$/D', $id ) ) {
+			return array();
+		}
+		$cached = get_transient( 'hscl_tokens_' . $id );
+		if ( ( $cached['next'] ?? 0 ) < time() ) {
+			$queue = get_transient( self::RELATED );
+			$queue = is_array( $queue ) ? $queue : array();
+			if ( ! isset( $queue[ $id ] ) && count( $queue ) < 120 ) {
+				$queue[ $id ] = true;
+				set_transient( self::RELATED, $queue, DAY_IN_SECONDS );
+			}
+			HS_Card_Library_Art::wake();
+		}
+		return $cached['cards'] ?? array();
+	}
+
+	/** One detail request per scheduled art pass. Rendering never waits for it. */
+	public static function refresh_related(): void {
+		$queue = get_transient( self::RELATED );
+		if ( ! is_array( $queue ) || ! $queue || HS_Card_Library_Page::disabled() || ! class_exists( 'Manacost_Koloda_API' ) ) {
+			return;
+		}
+		$id = (string) array_key_first( $queue );
+		unset( $queue[ $id ] );
+		set_transient( self::RELATED, $queue, DAY_IN_SECONDS );
+		if ( $queue ) {
+			HS_Card_Library_Art::wake();
+		}
+		if ( ! preg_match( '/^[A-Za-z0-9_]{2,40}$/D', $id ) ) {
+			return;
+		}
+		$key      = 'hscl_tokens_' . $id;
+		$previous = get_transient( $key );
+		$response = Manacost_Koloda_API::get( '/api/v1/constructed-cards/' . $id, array( 'include' => 'wiki' ), self::KEEP );
+		$row      = is_array( $response ) && empty( $response['stale'] ) ? ( $response['data']['data'] ?? null ) : null;
+		$cards    = is_array( $row ) && ( $row['card_id'] ?? null ) === $id ? HS_Card_Library_Parse::tokens( $row ) : array();
+		$stored   = array(
+			'next'  => time() + ( $cards ? 7 * DAY_IN_SECONDS : 6 * HOUR_IN_SECONDS ),
+			'cards' => $cards ? $cards : ( $previous['cards'] ?? array() ),
+		);
+		set_transient( $key, $stored, 30 * DAY_IN_SECONDS );
+		if ( $cards && ( $previous['cards'] ?? array() ) !== $cards && function_exists( 'rocket_clean_files' ) ) {
+			$card = HS_Card_Library_Snapshot::card_by_id( $id );
+			if ( null !== $card ) {
+				$path = HS_Card_Library_Page::card_path( $card );
+				$urls = array( home_url( $path ) );
+				if ( 'hs-manacost.ru' === wp_parse_url( home_url(), PHP_URL_HOST ) ) {
+					$urls[] = 'https://hs-manacost.com' . $path;
+				}
+				rocket_clean_files( $urls );
+			}
+		}
+	}
 
 	/** Hook registration. */
 	public static function register(): void {
@@ -268,7 +331,7 @@ final class HS_Card_Library_Sync {
 	 * @param array<string, mixed> $build Import state.
 	 */
 	private static function catalog_due( array $build ): bool {
-		return empty( $build['media_ready'] ) || isset( $build['job'] ) || time() - (int) ( $build['catalog_done'] ?? 0 ) >= self::CATALOG_EVERY;
+		return 2 !== ( $build['media_ready'] ?? 0 ) || isset( $build['job'] ) || time() - (int) ( $build['catalog_done'] ?? 0 ) >= self::CATALOG_EVERY;
 	}
 
 	/**
@@ -391,6 +454,23 @@ final class HS_Card_Library_Sync {
 	}
 
 	/**
+	 * Resume only a recent import in the current media format.
+	 *
+	 * @param array<string, mixed> $build Stored import.
+	 * @return array<string, mixed>
+	 */
+	private static function resume( array $build ): array {
+		$job = isset( $build['job'] ) && is_array( $build['job'] ) && isset( $build['job']['id'] ) ? $build['job'] : null;
+		if ( null !== $job && ( 2 !== ( $job['wiki'] ?? 0 ) || time() - (int) $job['started'] > self::BUILD_MAX_AGE ) ) {
+			HS_Card_Library_Build::abandon( $job );
+			$job = null;
+		}
+		$job         = $job ?? HS_Card_Library_Build::start();
+		$job['wiki'] = 2;
+		return $job;
+	}
+
+	/**
 	 * Continue the catalog rebuild within the time budget; each page goes straight into chunks.
 	 *
 	 * @param array<string, mixed> $build   Import state.
@@ -398,22 +478,16 @@ final class HS_Card_Library_Sync {
 	 * @return array{build: array<string, mixed>, pages: int, failed: int, completed: bool, errors: list<string>, retired: list<string>}
 	 */
 	private static function build_step( array $build, int $started ): array {
-		$out = array(
+		$out     = array(
 			'pages'     => 0,
 			'failed'    => 0,
 			'completed' => false,
 			'errors'    => array(),
 			'retired'   => array(),
 		);
-		$job = isset( $build['job'] ) && is_array( $build['job'] ) && isset( $build['job']['id'] ) ? $build['job'] : null;
-		if ( null !== $job && ( empty( $job['wiki'] ) || time() - (int) $job['started'] > self::BUILD_MAX_AGE ) ) {
-			HS_Card_Library_Build::abandon( $job );
-			$job = null;
-		}
-		$job         = $job ?? HS_Card_Library_Build::start();
-		$job['wiki'] = true;
-		$sources     = self::sources();
-		$total       = count( $sources );
+		$job     = self::resume( $build );
+		$sources = self::sources();
+		$total   = count( $sources );
 		while ( $job['source'] < $total && time() - $started < self::BUDGET ) {
 			list( $key, $path, $query, $kind ) = $sources[ $job['source'] ];
 			$wiki                              = in_array( $path, array( '/api/v1/constructed-cards', '/api/v1/cards' ), true );
@@ -461,7 +535,7 @@ final class HS_Card_Library_Sync {
 		$constructed           = HS_Card_Library_Build::commit_cards( $job, self::MIN_CARDS, self::MIN_STANDARD );
 		$bg                    = HS_Card_Library_Build::commit_bg( $job );
 		$out['completed']      = $constructed[0] || $bg[0];
-		$build['media_ready']  = $constructed[0] && $bg[0];
+		$build['media_ready']  = $constructed[0] && $bg[0] ? 2 : 0;
 		$out['retired']        = array_merge( $constructed[1], $bg[1] );
 		return array( 'build' => $build ) + $out;
 	}
