@@ -166,7 +166,7 @@ hs_integration_assert(
     'deck card still renders likes and dislikes'
 );
 hs_integration_assert(
-    (bool) preg_match('#<a class="deck-archetype-link deck-archetype-link--site" href="[^"]*/archetypes/pure-paladin/"><img class="deck-archetype-link-art" src="[^"]+-128\.webp"#', $card_html)
+    (bool) preg_match('#<a class="deck-archetype-link deck-archetype-link--site" href="[^"]*/archetypes/pure-paladin/"><span class="deck-archetype-link-frame"><img class="deck-archetype-link-art" src="[^"]+-128\.webp"#', $card_html)
         && strpos($card_html, '>Об архетипе</span><span class="deck-archetype-link-meta">Чистый Паладин<') !== false,
     'standard deck card does not link to its archetype page on the site'
 );

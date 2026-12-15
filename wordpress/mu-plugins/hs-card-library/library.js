@@ -614,7 +614,9 @@
 		shown = strip(part.url);
 		document.title = part.title || document.title;
 		window.hsSoftNav.syncMeta(part.meta);
-		soon(function () {
+		// A tab replaces both the shell and the results. Give the shell a paint before filling it.
+		var scheduleResults = how.tab && results.length ? afterFrame : soon;
+		scheduleResults(function () {
 			filling = queue;
 			results.forEach(function (pair) {
 				patch(pair[0], pair[1], keep, changed);
@@ -631,6 +633,12 @@
 		function finish() {
 			var schedule = how.tab ? afterFrame : requestAnimationFrame;
 			schedule(function () {
+				// Read tab geometry before focus, history and the next batch invalidate layout.
+				if (changed.some(function (node) {
+					return node.nodeType === 1 && (node.matches('.hscl-modes, .hscl-kinds') || node.querySelector('.hscl-modes, .hscl-kinds'));
+				})) {
+					bars();
+				}
 				if (keep && !document.contains(keep)) {
 					// The form changed shape: the same field in the new form takes the focus and caret.
 					var same = root.querySelector('.hscl-filters [name="' + keep.name + '"]');
@@ -640,12 +648,6 @@
 							same.setSelectionRange(caret, caret);
 						}
 					}
-				}
-				// Tab bars are measured only when a tab row was replaced.
-				if (changed.some(function (node) {
-					return node.nodeType === 1 && (node.matches('.hscl-modes, .hscl-kinds') || node.querySelector('.hscl-modes, .hscl-kinds'));
-				})) {
-					afterFrame(bars);
 				}
 				if (focusPath) {
 					var twin = byPath(focusPath);

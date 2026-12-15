@@ -583,6 +583,19 @@ check(mapped.request().redirectedFrom() && new URL(page.url()).pathname === `/ar
 await page.goto(fixture.deck);
 const archetypeBox = page.locator(`.deck-archetype-link--site[href$="/archetypes/${fixture.top.slug}/"]`);
 check(await archetypeBox.count() === 1 && await archetypeBox.getAttribute('target') === null && (await archetypeBox.textContent()).includes(fixture.top.name) && await archetypeBox.locator('img.deck-archetype-link-art').count() === 1, 'The deck card links its archetype page on the site');
+for (const width of [390, 1080]) {
+	await page.setViewportSize({ width, height: 850 });
+	const filled = await archetypeBox.locator('.deck-archetype-link-frame').evaluate(frame => {
+		const style = getComputedStyle(frame);
+		const image = frame.querySelector('img').getBoundingClientRect();
+		const box = frame.getBoundingClientRect();
+		return box.width === 40 && box.height === 40 && style.borderRadius === '50%' && style.overflow === 'hidden' &&
+			style.borderTopWidth === '2px' && image.width >= 54 && image.height >= 54 &&
+			Math.abs(image.left + image.width / 2 - box.left - box.width / 2) < 1 &&
+			Math.abs(image.top + image.height / 2 - box.top - box.height / 2) < 1;
+	});
+	check(filled, 'Deck archetype artwork fills the ring at ' + width);
+}
 for (const url of [fixture.term, fixture.deck]) {
 	await page.goto(url);
 	check(await page.locator('a[href*="hearthpulse"]').count() === 0 && !/HearthPulse/.test(await page.locator('main, #td-outer-wrap').first().textContent()), 'No deck card links to HearthPulse: ' + url);
