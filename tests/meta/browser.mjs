@@ -21,7 +21,7 @@ const page = await localPage({ viewport: { width: 1440, height: 900 } });
 const nav = (group, value) => page.locator('#hs-meta [data-hs-swap-nav="' + group + '"] a[href*="' + value + '"]');
 const sort = field => page.locator('#hs-meta thead a[href*="sort=' + field + '"]');
 const rows = page.locator('#hs-meta tbody tr');
-const toggle = page.locator('#hs-meta label[for="hm-toggle"]');
+const toggle = page.locator('#hs-meta details > summary');
 const marks = () => performance.getEntriesByName('hs-soft-nav:end').length;
 async function swap(link, input = 'pointer') {
 	const url = await link.evaluate(a => a.href);
@@ -55,7 +55,11 @@ assert.equal(await page.locator('#hs-meta [data-hs-swap-nav="min"] [aria-current
 assert.equal(await page.locator('#hs-meta [data-hs-swap-nav="min"] a').count(), 7);
 assert.equal(await page.locator('#hs-meta tbody a[href^="/archetypes/"]').count(), fixture.standard);
 assert.equal(await page.locator('#hs-meta .hm-rate i').count(), fixture.standard * 2);
-await page.waitForFunction(() => [...document.querySelectorAll('#hs-meta nav img, .hm-art:first-of-type img, tbody tr:first-child img')].every(i => i.naturalWidth));
+const art = '#hs-meta tbody .hs-arch-thumb picture img[src*="/hs-archetypes/art/"]';
+assert(await page.locator(art).count() >= 2, 'signature art');
+await page.waitForFunction(() => [...document.querySelectorAll('#hs-meta nav img, #hs-meta tbody tr:first-child img')].every(i => i.naturalWidth));
+await nav('period', 'period=week').focus();
+assert(await nav('period', 'period=week').evaluate(link => document.activeElement === link), 'desktop period is focusable');
 for (const width of [1440, 1100, 1024, 880, 768, 720, 540, 390, 320]) {
 	await page.setViewportSize({ width, height: 900 });
 	await page.evaluate(async () => {
@@ -76,11 +80,13 @@ for (const width of [1440, 1100, 1024, 880, 768, 720, 540, 390, 320]) {
 await page.evaluate(() => { window.sameDocument = true; document.documentElement.dataset.hsTheme = 'dark'; });
 await swap(nav('rank', 'rank=top'), 'keyboard');
 assert.equal(await rows.count(), 5);
-await page.locator('#hm-toggle').press('Space');
+await toggle.press('Space');
 assert(await nav('period', 'period=week').isVisible());
 assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 await page.screenshot({ path: out + '/mobile-filters.png' });
-await swap(nav('period', 'period=week'));
+await swap(nav('period', 'period=week'), 'keyboard');
+assert(await page.locator('#hs-meta details[open]').isVisible(), 'filters stay open after the swap');
+assert(await nav('period', 'period=week').evaluate(link => document.activeElement === link), 'focus stays on the selected period');
 assert.match(await toggle.textContent(), /Неделя/);
 await swap(nav('class', 'class=druid'));
 assert(await rows.count() && (await rows.locator('small').allTextContents()).every(name => name === 'Друид'));
@@ -96,7 +102,7 @@ await swap(page.locator('#hs-meta [data-hs-swap-nav="class"] a').first());
 await toggle.click();
 await swap(nav('min', 'min=100&'));
 assert.match(await toggle.textContent(), /100 игр/);
-await toggle.click();
+assert(await page.locator('#hs-meta details[open]').isVisible());
 await swap(nav('min', 'min=250&'));
 await swap(sort('games'), 'keyboard');
 assert.equal(await page.locator('#hs-meta th[aria-sort="descending"]').textContent(), 'Игры');
@@ -116,7 +122,7 @@ assert(await page.evaluate(() => window.sameDocument));
 const plain = await localPage({ javaScriptEnabled: false, reducedMotion: 'reduce' });
 await plain.goto('/meta/');
 await plain.setViewportSize({ width: 390, height: 844 });
-await plain.locator('#hs-meta label[for="hm-toggle"]').click();
+await plain.locator('#hs-meta details > summary').click();
 await plain.locator('#hs-meta a[href="/meta/?min=100"]').click();
 await plain.waitForURL(base + '/meta/?min=100');
 await plain.setViewportSize({ width: 1280, height: 900 });
@@ -127,6 +133,10 @@ for (const selector of ['nav a[href*="/meta/wild/"]', 'nav a[href*="rank=legend"
 	await plain.waitForURL(base + href);
 	assert(await plain.locator('#hs-meta').isVisible());
 }
+// The Standard fixture shares one signature card. Wild has different cards even within Warrior.
+await plain.goto('/meta/wild/');
+const warriors = plain.locator('#hs-meta tbody a[href$="-warrior/"] picture img');
+assert(await warriors.evaluateAll(images => new Set(images.map(image => image.src)).size >= 2), 'distinct Warrior art');
 await plain.context().close();
 
 // Measure real uncached navigations and the first paint after each swap, including the browser's rendering work.

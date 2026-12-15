@@ -8,6 +8,8 @@ $options = $hooks = $purges = [];
 function add_filter($hook, $callback, $priority = 10, ...$args) { $GLOBALS['hooks'][$hook][$priority][] = $callback; }
 function add_action(...$args) { add_filter(...$args); }
 function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
+function wp_upload_dir() { return ['baseurl' => '/wp-content/uploads']; }
+function set_url_scheme($url) { return $url; }
 function wp_unslash($value) { return $value; }
 function wp_parse_url(...$args) { return parse_url(...$args); }
 function home_url($path = '') { return 'http://localhost:9000' . $path; }
@@ -101,11 +103,17 @@ foreach (['asc', 'desc'] as $order) {
 check_redirect('/standard/meta/wild/ramp-druid/', '/archetypes/wild/ramp-druid/');
 check_redirect('/standard/meta/standard/ramp-druid/', '/meta/');
 check_redirect('/standard/meta/wild/not-in-catalogue/', '/meta/wild/');
+$options[HS_Archetypes_Assets::ART_OPTION] = [
+    'sig' => ['wild:fire-mage' => 'EX1_001'],
+    'files' => ['EX1_001' => ['at' => 42, 'avif' => true]],
+];
 $html = HS_Meta_Render::page($view);
+check(str_contains($html, '<details>') && str_contains($html, '<summary>Фильтры'), 'native filters disclosure');
 check(str_contains($html, '/archetypes/wild/ramp-druid/') && str_contains($html, 'Рамп &lt;Друид&gt;'), 'link and escaping');
 check(str_contains($html, 'data-hs-swap="meta"') && str_contains($html, 'data-hs-swap-nav'), 'soft navigation');
 check(!preg_match('/hs_tooltip_img|hearthpulse|hsguru|[?&]format=|https:\/\/hs-manacost\.ru\/wp-content/i', $html), 'clean render');
-check(str_contains($html, 'card-mage.webp') && str_contains($html, 'crests/mage.webp'), 'bundled art');
+check(str_contains($html, '/uploads/hs-archetypes/art/EX1_001-128.webp?ver=42') && str_contains($html, 'crests/mage.webp'), 'signature art and class crest');
+check(str_contains($html, 'hs-arch-thumb--crest') && str_contains($html, 'crests/druid.webp'), 'crest fallback without art');
 foreach (['class' => 'mage', 'min' => '1000'] as $key => $value) {
     $filtered = HS_Meta_Data::view('wild', HS_Meta_Data::selection([$key => $value] + $args));
     check(array_column($filtered['rows'], 'class') === [$key === 'class' ? 'mage' : 'druid'], "filter $key");
