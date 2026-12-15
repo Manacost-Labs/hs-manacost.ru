@@ -271,7 +271,7 @@ const wallpaper = vp.locator('a.mc-wallpaper-link');
 const wallpaperIds = await wallpaper.locator('[data-hs-ad-wallpaper]').evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute('data-hs-ad')))]);
 check(wallpaperIds.length === 1 && beacons.flatMap(body => (new URLSearchParams(body).get('ids') || '').split(',')).filter(id => id === wallpaperIds[0]).length === 1, 'Visible desktop wallpaper counts once for all its panels');
 const wallpaperClick = await visitor.request.get(new URL(await wallpaper.getAttribute('href'), base).href, { maxRedirects: 0 });
-check(wallpaperClick.status() === 302 && wallpaperClick.headers().location === 'https://sirus.one/registration?ref=3586993&utm_source=hsmanacost&utm_medium=twitch', 'Built-in wallpaper click counts and keeps its destination and referral parameters');
+check(wallpaperClick.status() === 302 && wallpaperClick.headers().location === 'https://sirus.cc/hsmanacost', 'Built-in wallpaper click counts and uses the Sirus landing page');
 await vp.screenshot({ path: `${shots}/article-1440.png`, fullPage: true });
 const href = await lead.locator('a').first().getAttribute('href');
 const prefetch = await visitor.request.get(href, { headers: { 'Sec-Purpose': 'prefetch' }, maxRedirects: 0 });

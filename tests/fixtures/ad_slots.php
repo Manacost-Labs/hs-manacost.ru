@@ -61,7 +61,7 @@ function wp_next_scheduled( $hook, $args = array() ) { return $GLOBALS['cron'][ 
 function wp_schedule_single_event( $time, $hook, $args = array() ) { $GLOBALS['cron'][ $hook . wp_json( $args ) ] = $time; return true; }
 function wp_json( $v ) { return json_encode( $v ); }
 function number_format_i18n( $n ) { return number_format( (float) $n, 0, ',', ' ' ); }
-function hs_manacost_partner_wallpaper_defaults() { return array( 'link' => 'https://sirus.one/', 'label' => 'Sirus', 'image' => '', 'compact' => '', 'id' => 0 ); }
+function hs_manacost_partner_wallpaper_defaults() { return array( 'link' => 'https://sirus.cc/hsmanacost', 'label' => 'Sirus', 'image' => '', 'compact' => '', 'id' => 0 ); }
 function check( $ok, $message ) { if ( ! $ok ) { throw new RuntimeException( $message ); } }
 final class Manacost_Cache_Purge { public static function purge_after_ad_slots_change(): void { $GLOBALS['purges'] = ( $GLOBALS['purges'] ?? 0 ) + 1; } }
 final class FakeDb {

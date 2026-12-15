@@ -200,7 +200,7 @@ function hs_manacost_partner_wallpaper_style( string $image, string $compact ): 
  */
 function hs_manacost_partner_wallpaper_defaults(): array {
 	return array(
-		'link'    => 'https://sirus.one/registration?ref=3586993&utm_source=hsmanacost&utm_medium=twitch',
+		'link'    => 'https://sirus.cc/hsmanacost',
 		'label'   => 'Регистрация на Sirus — откроется в новой вкладке',
 		'image'   => '',
 		'compact' => '',
