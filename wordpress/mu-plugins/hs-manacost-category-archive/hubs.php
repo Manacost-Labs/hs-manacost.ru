@@ -45,7 +45,7 @@ final class HS_Category_Archive_Hubs {
 			),
 			'links'       => array(
 				array( 'Колоды Вольного', 'Свежие списки с кодами для копирования', '/hearthstone-top-decks/?hs_mode=volnyj' ),
-				array( 'Архетипы и винрейты', 'Статистика Вольного на HearthPulse', 'https://hearthpulse.net/standard/archetypes/?format=wild' ),
+				array( 'Архетипы и винрейты', 'Статистика архетипов Вольного формата', '/archetypes/wild/' ),
 			),
 			'cta'         => false,
 			'aside'       => 'decks',

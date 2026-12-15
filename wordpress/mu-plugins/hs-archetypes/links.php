@@ -18,9 +18,135 @@ final class HS_Archetypes_Links {
 
 	public const OPTION = 'hs_archetypes_terms';
 
+	/** Per format: archetype pages by term id and by name key, with their names and classes, for deck cards. */
+	public const LOOKUP = 'hs_archetypes_lookup';
+
+	/** Deck classes of the decks plugin that differ from the class keys here. */
+	private const DECK_CLASSES = array(
+		'dh' => 'demonhunter',
+		'dk' => 'deathknight',
+	);
+
+	/**
+	 * Lookup read once per request.
+	 *
+	 * @var array<string, array{terms: array<int, string>, names: array<string, list<string>>, items: array<string, array{0: string, 1: string}>}>|null
+	 */
+	private static ?array $lookup = null;
+
 	/** Hook registration. */
 	public static function register(): void {
 		add_action( 'hs_deck_archetype_before_list', array( self::class, 'print_link' ) );
+		add_filter( 'hs_decks_archetype_page', array( self::class, 'deck_page' ), 10, 2 );
+	}
+
+	/**
+	 * Store the deck card lookup; a change tells the decks plugin to rebuild its cached feed.
+	 *
+	 * @param array<string, mixed> $snapshot Snapshot.
+	 */
+	private static function save_lookup( array $snapshot ): void {
+		$normalize = static fn( string $name ): string => trim( (string) apply_filters( 'hs_archetypes_term_key', '', $name ) );
+		$lookup    = array();
+		foreach ( array_keys( HS_Archetypes_Data::FORMATS ) as $format ) {
+			$set = array(
+				'terms' => array(),
+				'names' => array(),
+				'items' => array(),
+			);
+			foreach ( (array) ( $snapshot['formats'][ $format ]['items'] ?? array() ) as $slug => $item ) {
+				$slug                  = (string) $slug;
+				$set['items'][ $slug ] = array( (string) $item['name'], (string) $item['class'] );
+				$term                  = (int) ( $item['term']['id'] ?? 0 );
+				if ( $term > 0 ) {
+					$set['terms'][ $term ] = $slug;
+				}
+				foreach ( array_unique( array( $normalize( (string) $item['en'] ), $normalize( (string) $item['name'] ) ) ) as $key ) {
+					if ( '' !== $key ) {
+						$set['names'][ $key ][] = $slug;
+					}
+				}
+			}
+			// Stored in a fixed order: the same archetypes in another API order are no change, so the feed
+			// cache is only rebuilt when a link really changes.
+			ksort( $set['terms'] );
+			ksort( $set['items'] );
+			ksort( $set['names'] );
+			foreach ( $set['names'] as $key => $slugs ) {
+				$slugs = array_values( array_unique( $slugs ) );
+				sort( $slugs );
+				$set['names'][ $key ] = $slugs;
+			}
+			$lookup[ $format ] = $set;
+		}
+		if ( get_option( self::LOOKUP ) !== $lookup ) {
+			update_option( self::LOOKUP, $lookup, false );
+			self::$lookup = null;
+			do_action( 'hs_archetypes_lookup_updated' );
+		}
+	}
+
+	/**
+	 * Archetype page of a feed deck: by its archetype term, else by its names within its class.
+	 *
+	 * @param mixed $page Answer of an earlier filter.
+	 * @param mixed $deck {format, terms, names, class} of the deck.
+	 * @return mixed {url, name, art} or the earlier answer.
+	 */
+	public static function deck_page( $page, $deck ) {
+		if ( is_array( $page ) || ! is_array( $deck ) || HS_Archetypes_Page::disabled() ) {
+			return $page;
+		}
+		$format = (string) ( $deck['format'] ?? '' );
+		if ( null === self::$lookup ) {
+			$stored       = get_option( self::LOOKUP, array() );
+			self::$lookup = is_array( $stored ) ? $stored : array();
+		}
+		/**
+		 * Lookup of the deck's format.
+		 *
+		 * @var array{terms: array<int, string>, names: array<string, list<string>>, items: array<string, array{0: string, 1: string}>}|null $set
+		 */
+		$set = self::$lookup[ $format ] ?? null;
+		if ( ! is_array( $set ) ) {
+			return $page;
+		}
+		$slug = self::match( $set, $deck );
+		if ( '' === $slug || ! isset( $set['items'][ $slug ] ) ) {
+			return $page;
+		}
+		$art = HS_Archetypes_Assets::art( $format, $slug );
+		return array(
+			'url'  => HS_Archetypes_Page::detail_url( $format, $slug ),
+			'name' => $set['items'][ $slug ][0],
+			'art'  => (string) ( $art['webp'][128] ?? '' ),
+		);
+	}
+
+	/**
+	 * Slug of the deck's archetype in one format's lookup, or ''.
+	 *
+	 * @param array{terms: array<int, string>, names: array<string, list<string>>, items: array<string, array{0: string, 1: string}>} $set  Lookup of a format.
+	 * @param array<string, mixed>                                                                                                    $deck Deck.
+	 */
+	private static function match( array $set, array $deck ): string {
+		foreach ( (array) ( $deck['terms'] ?? array() ) as $term ) {
+			if ( isset( $set['terms'][ (int) $term ] ) ) {
+				return $set['terms'][ (int) $term ];
+			}
+		}
+		$class = (string) ( $deck['class'] ?? '' );
+		$class = self::DECK_CLASSES[ $class ] ?? $class;
+		foreach ( (array) ( $deck['names'] ?? array() ) as $name ) {
+			$key = trim( (string) apply_filters( 'hs_archetypes_term_key', '', (string) $name ) );
+			foreach ( '' !== $key ? ( $set['names'][ $key ] ?? array() ) : array() as $slug ) {
+				$own = $set['items'][ $slug ][1] ?? '';
+				if ( '' === $class || '' === $own || $own === $class ) {
+					return $slug;
+				}
+			}
+		}
+		return '';
 	}
 
 	/**
@@ -41,6 +167,7 @@ final class HS_Archetypes_Links {
 		if ( get_option( self::OPTION ) !== $map ) {
 			update_option( self::OPTION, $map, false );
 		}
+		self::save_lookup( $snapshot );
 	}
 
 	/**
