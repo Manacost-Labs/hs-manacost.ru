@@ -719,13 +719,13 @@ html[data-hs-theme="dark"] #hs-archetypes {
 	font-size: 12.5px;
 }
 
-#hs-archetypes .hs-arch-table.hs-arch-table--cards thead th {
+#hs-archetypes table.hs-arch-table.hs-arch-table--cards thead th {
 	background: var(--arch-navy);
 	color: #fff;
 	padding-block: 12px;
 }
 
-#hs-archetypes .hs-arch-table--cards thead th button {
+#hs-archetypes .hs-arch-table.hs-arch-table--cards thead th button {
 	color: inherit;
 }
 
