@@ -222,7 +222,10 @@
 			var icons = old.querySelectorAll('a');
 			var fresh = next.querySelectorAll('a');
 			if (icons.length === fresh.length && Array.from(icons).every(function (link, i) {
-				return link.innerHTML === fresh[i].innerHTML;
+				var children = fresh[i].childNodes;
+				return link.childNodes.length === children.length && Array.from(link.childNodes).every(function (child, j) {
+					return child.isEqualNode(children[j]);
+				});
 			})) {
 				icons.forEach(function (link, i) { attributes(link, fresh[i]); });
 				return true;
