@@ -843,6 +843,10 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	color: var(--hscl-navy);
 }
 
+#hs-card-library .hscl-metrics dd:not(:has(meter)) {
+	padding-bottom: 16px;
+}
+
 #hs-card-library .hscl-metrics meter {
 	display: block;
 	width: 100%;
@@ -1344,7 +1348,23 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	gap: 16px;
 }
 
+#hs-card-library .hscl-gallery a span {
+	display: none;
+}
+
+#hs-card-library .hscl-gallery img.is-broken {
+	display: none;
+}
+
+#hs-card-library .hscl-gallery img.is-broken + span {
+	display: block;
+	overflow-wrap: anywhere;
+}
+
+#hs-card-library .hscl-gallery figure,
 #hs-card-library .hscl-gallery a {
+	margin: 0;
+	min-width: 0;
 	display: grid;
 	justify-items: center;
 	gap: 8px;

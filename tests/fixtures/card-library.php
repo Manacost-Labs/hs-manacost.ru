@@ -691,6 +691,7 @@ check([] === array_filter($read_chunks(), static fn($name) => 'std:HUNTER' !== $
 check(str_contains($card, '<b>Боевой клич:</b>') && str_contains($card, 'Статистика в колодах') && str_contains($card, '<h3>Стандарт</h3>'), 'Card page text and statistics');
 check(str_contains($card, 'Похожие карты Охотника') && str_contains($card, '/hearthstone-top-decks/oxotnik/'), 'Card page links to similar cards and class decks');
 check(str_contains($card, '/uploads/art/test.jpg') && str_contains($card, '/render/latest/ruRU/256x/EX1_116t.png') && !str_contains($card, 'invalid.example') && !str_contains($card, '../../invalid'), 'Constructed art and validated related cards survive sync');
+check(!str_contains($card, 'href="https://api.kolodahearthstone.com/') && str_contains($card, '<figure class="hscl-illustration" data-hs-lightbox>'), 'No outbound provider link on art');
 check(str_contains($card, '34.0.1.12345') && str_contains($card, '01.12.2025') && str_contains($card, '/256x/EX1_001.png'), 'Patch history and generated cards');
 check(str_contains($card, 'fetchpriority="high"'), 'Card art is the LCP image');
 request('/library/ebyssian-122871/?rank=diamond');

@@ -275,7 +275,7 @@ final class HS_Card_Library_Render_Card {
 	}
 
 	/**
-	 * Open the larger render with the site lightbox or the native link without scripts.
+	 * Use the site lightbox on the image itself for full-size variants.
 	 *
 	 * @param string $url     Source.
 	 * @param string $label   Accessible caption.
@@ -283,11 +283,13 @@ final class HS_Card_Library_Render_Card {
 	 * @param bool   $visible Show caption below the image.
 	 */
 	private static function picture( string $url, string $label, bool $art, bool $visible = true ): string {
-		$full  = HS_Card_Library_Art::url( str_replace( '/ruRU/256x/', '/ruRU/512x/', $url ) )[0];
-		$class = $art ? ' class="hscl-illustration"' : '';
-		return '<a' . $class . ' href="' . esc_url( $full ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $label ) . '">'
-			. HS_Card_Library_Render::image( $url, $visible ? '' : $label, 256, $art ? 256 : 388 )
-			. ( $visible ? esc_html( $label ) : '' ) . '</a>';
+		$image = HS_Card_Library_Render::image( $url, $label, 256, $art ? 256 : 388 );
+		if ( $visible ) {
+			$class = $art ? ' class="hscl-illustration"' : '';
+			return '<figure' . $class . ' data-hs-lightbox>' . $image . '<figcaption>' . esc_html( $label ) . '</figcaption></figure>';
+		}
+		$full = HS_Card_Library_Art::url( str_replace( '/ruRU/256x/', '/ruRU/512x/', $url ) )[0];
+		return '<a href="' . esc_url( $full ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $label ) . '">' . $image . '<span>' . esc_html( $label ) . '</span></a>';
 	}
 
 	/**
