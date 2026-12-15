@@ -368,14 +368,14 @@ final class Manacost_Partner_Placements {
 	 * @param bool                 $first Whether it is shown first.
 	 */
 	private static function slide_markup( array $slide, bool $first ): string {
-		$high_priority = $first && ( ! function_exists( 'is_singular' ) || ! is_singular() );
-		$image         = '<img src="' . esc_url( $slide['src'] ) . '" width="729" height="90" alt="' . esc_attr( $slide['alt'] ) . '" decoding="async" loading="eager"' . ( $high_priority ? ' fetchpriority="high"' : '' ) . ' data-no-lazy="1">';
-		if ( ! empty( $slide['webp'] ) ) {
-			$image = '<picture><source type="image/webp" srcset="' . esc_url( $slide['webp'] ) . '">' . $image . '</picture>';
+		$priority = $first ? '' : ' fetchpriority="low"';
+		if ( $first && ( ! function_exists( 'is_singular' ) || ! is_singular() ) ) {
+			$priority = ' fetchpriority="high"';
 		}
+		$image = '<img src="' . esc_url( $slide['src'] ) . '" width="729" height="90" alt="' . esc_attr( $slide['alt'] ) . '" decoding="async" loading="eager"' . $priority . ' data-no-lazy="1">';
 		return '<a class="site-partnership__item" href="' . esc_url( $slide['href'] ) . '" target="_blank" rel="sponsored noopener noreferrer" aria-label="' . esc_attr( $slide['name'] . ' — партнёр Manacost' ) . '"' . self::tracking( $slide ) . '>'
 			. '<span class="site-partnership__fallback">' . esc_html( $slide['name'] ) . '</span>'
-			. $image
+			. self::picture( $image, $slide['webp'] ?? '' )
 			. ( '' !== $slide['label'] ? '<span class="site-partnership__erid">' . esc_html( $slide['label'] ) . '</span>' : '' )
 			. '</a>';
 	}
@@ -389,15 +389,26 @@ final class Manacost_Partner_Placements {
 		return $item['id'] > 0 ? ' data-hs-ad="' . esc_attr( (string) $item['id'] ) . '"' : '';
 	}
 
+	/**
+	 * Retain the original image for browsers without WebP support.
+	 *
+	 * @param string $image Escaped image markup.
+	 * @param string $webp  Optional optimized URL.
+	 */
+	private static function picture( string $image, string $webp ): string {
+		return '' === $webp ? $image : '<picture><source type="image/webp" srcset="' . esc_url( $webp ) . '">' . $image . '</picture>';
+	}
+
 	/** Builds the visible first-party placement used at the article opening. */
 	private static function sirus_placement_markup(): string {
 		$item = self::item( 'opening', self::defaults()['opening'] );
 		if ( null === $item ) {
 			return '';
 		}
+		$image = '<img src="' . esc_url( $item['src'] ) . '" width="729" height="90" alt="' . esc_attr( $item['alt'] ) . '" decoding="async" loading="lazy">';
 		return '<aside class="site-opening-note" aria-label="' . esc_attr( 'Реклама: ' . $item['name'] ) . '"' . self::tracking( $item ) . '>'
 			. '<a class="site-opening-note__link" href="' . esc_url( $item['href'] ) . '" target="_blank" rel="sponsored noopener noreferrer" aria-label="' . esc_attr( $item['name'] . ' — партнёр Manacost' ) . '">'
-			. '<img src="' . esc_url( $item['src'] ) . '" width="729" height="90" alt="' . esc_attr( $item['alt'] ) . '" decoding="async" loading="lazy">'
+			. self::picture( $image, $item['webp'] ?? '' )
 			. '</a>'
 			. ( '' !== $item['label'] ? '<span class="site-opening-note__erid">' . esc_html( $item['label'] ) . '</span>' : '' )
 			. '</aside>';

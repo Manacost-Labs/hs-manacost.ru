@@ -75,7 +75,7 @@ final class HS_Ad_Slots_Partners {
 		$src           = self::picture( $creative );
 		if ( '' !== $src ) {
 			$item['src'] = $src;
-			if ( 'opening' !== $key && self::has_mobile_artwork() ) {
+			if ( self::has_mobile_artwork() ) {
 				$webp = self::webp( $creative );
 				if ( '' !== $webp ) {
 					$version      = implode( '-', array( $creative['updated'], $creative['image_id'], filemtime( $webp ), filesize( $webp ) ) );
@@ -86,20 +86,20 @@ final class HS_Ad_Slots_Partners {
 		return $item;
 	}
 
-	/** Pages with a responsive header slide and the unchanged original fallback. */
+	/** Pages with a responsive partner artwork and the unchanged original fallback. */
 	private static function has_mobile_artwork(): bool {
 		return is_front_page() || is_singular( 'post' ) || is_category() || is_page( 'hearthstone-top-decks' )
 			|| ( class_exists( 'HS_BG_Games_Page' ) && 1 === HS_BG_Games_Page::current() );
 	}
 
 	/**
-	 * Use an existing local optimizer file only for a matching, unchanged header artwork.
+	 * Use an existing local optimizer file only for a matching, unchanged partner artwork.
 	 *
 	 * @param array<string,mixed> $creative Managed slide.
 	 * @phpstan-param Creative $creative
 	 */
 	public static function webp( array $creative ): string {
-		if ( $creative['id'] < 1 || $creative['image_id'] < 1 || ! in_array( $creative['slot'], array( 'header_1', 'header_2' ), true ) ) {
+		if ( $creative['id'] < 1 || $creative['image_id'] < 1 || ! in_array( $creative['slot'], self::ITEMS, true ) ) {
 			return '';
 		}
 		$file = get_attached_file( $creative['image_id'] );

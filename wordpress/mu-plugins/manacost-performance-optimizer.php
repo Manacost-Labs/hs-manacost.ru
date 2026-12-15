@@ -18,6 +18,14 @@ final class Manacost_Performance_Optimizer {
 	private const PRIMARY_HOST      = 'hs-manacost.ru';
 	private const MIRROR_HOST       = 'hs-manacost.com';
 
+	/** Public source files that must survive both minifiers' cache purges. */
+	private const STABLE_SCRIPTS = array(
+		'/wp-content/mu-plugins/manacost-site-navigation.js',
+		'/wp-content/plugins/td-composer/legacy/Newspaper/js/tdPostImages.js',
+		'/wp-content/plugins/td-composer/legacy/Newspaper/js/tdLogin.js',
+		'/wp-content/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js',
+	);
+
 	/**
 	 * Temporary, request-local output from the Newspaper head hook.
 	 *
@@ -47,8 +55,7 @@ final class Manacost_Performance_Optimizer {
 	 * @return string[]
 	 */
 	public static function exclude_cover_script( array $paths ): array {
-		$paths[] = '/wp-content/mu-plugins/manacost-site-navigation.js';
-		return $paths;
+		return array_merge( $paths, self::STABLE_SCRIPTS );
 	}
 
 	/**
@@ -59,7 +66,9 @@ final class Manacost_Performance_Optimizer {
 	 */
 	public static function stable_script_urls( array $patterns ): array {
 		$patterns[] = '^/mca/script\.js$';
-		$patterns[] = '^/wp-content/mu-plugins/manacost-site-navigation\.js$';
+		foreach ( self::STABLE_SCRIPTS as $path ) {
+			$patterns[] = '^' . preg_quote( $path, '#' ) . '$';
+		}
 		$patterns[] = '^/wp-content/plugins/manacost-shortcodes/includes/js/shortcodes/index\.js$';
 		return $patterns;
 	}

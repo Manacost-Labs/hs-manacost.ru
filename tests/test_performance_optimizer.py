@@ -29,10 +29,15 @@ class PerformanceOptimizerTest(unittest.TestCase):
             '/wp-content/plugins/manacost-shortcodes/includes/js/shortcodes/index.js?ver=2',
             '/wp-content/plugins/other/includes/js/shortcodes/index.js',
             '/other/mca/script.js',
+            '/wp-content/plugins/td-composer/legacy/Newspaper/js/tdPostImages.js?ver=1',
+            '/wp-content/plugins/td-composer/legacy/Newspaper/js/tdLogin.js?ver=1',
+            '/wp-content/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js?ver=1',
+            '/wp-content/plugins/other/tdLogin.js',
+            '/wp-content/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js.bak',
         ]));
         '''
         result = subprocess.run(["php", "-r", script, str(OPTIMIZER)], capture_output=True, text=True, check=True)
-        self.assertEqual(json.loads(result.stdout), [1, 1, 1, 1, 0, 0])
+        self.assertEqual(json.loads(result.stdout), [1, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0])
 
     def test_perfmatters_preserves_the_cover_script_after_rocket_excludes_it(self) -> None:
         script = r'''
@@ -47,7 +52,12 @@ class PerformanceOptimizerTest(unittest.TestCase):
         echo json_encode($excluded);
         '''
         result = subprocess.run(["php", "-r", script, str(OPTIMIZER)], capture_output=True, text=True, check=True)
-        self.assertEqual(json.loads(result.stdout), ["/existing.js", "/wp-content/mu-plugins/manacost-site-navigation.js"])
+        self.assertEqual(json.loads(result.stdout), [
+            "/existing.js", "/wp-content/mu-plugins/manacost-site-navigation.js",
+            "/wp-content/plugins/td-composer/legacy/Newspaper/js/tdPostImages.js",
+            "/wp-content/plugins/td-composer/legacy/Newspaper/js/tdLogin.js",
+            "/wp-content/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js",
+        ])
 
     def test_guest_newspaper_home_places_responsive_hints_at_the_head_hook(self) -> None:
         script = r'''
