@@ -135,16 +135,18 @@ html[data-hs-theme="dark"] #hs-meta {
 	height: 44px;
 	margin-right: 4px;
 }
-#hs-meta .hs-arch-thumb picture, #hs-meta .hs-arch-thumb picture img {
+#hs-meta .hs-arch-thumb :is(picture, picture img, img.hs-arch-crest) {
 	display: block;
 	width: 44px;
 	height: 44px;
-	border-radius: 4px;
+	border-radius: 50%;
+	object-fit: cover;
 }
 #hs-meta .hs-arch-thumb__crest {
 	position: absolute;
 	right: -5px;
 	bottom: -5px;
+	border-radius: 50%;
 	width: 22px;
 	height: 22px;
 }

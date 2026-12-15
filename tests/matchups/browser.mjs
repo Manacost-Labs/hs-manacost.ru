@@ -220,8 +220,12 @@ async function checkUpdates() {
     assert(await mage.evaluate(el => el.isConnected), 'Opponent paging keeps the row crest');
     assert.equal(await page.locator('thead a').first().textContent(), 'Агро Охотник на демонов');
     await checkServerView();
-    await swap(nav('group') + ' li:last-of-type a');
-    await swap(nav('row_group') + ' li:last-of-type a');
+    const nextColumn = nav('group') + ' a[aria-label^="Далее"]';
+    await swap(nextColumn);
+    await swap(nextColumn);
+    await swap(nav('row_group') + ' a[aria-label^="Далее"]');
+    assert.equal(await page.locator(nextColumn).count(), 0);
+    assert.equal(await page.locator(nav('group') + ' [aria-current]').textContent(), '31–34 из 34');
     assert.equal(await rows.count(), 14);
     assert.equal(await rows.first().locator('td').count(), 4);
     await checkServerView();

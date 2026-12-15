@@ -84,7 +84,7 @@ final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
 		$class = $item['class'] ?? '';
 		$crest = is_string( $class ) && isset( HS_Archetypes_Data::CLASSES[ $class ] )
 			? '<span class="hs-arch-crest" aria-hidden="true" data-no-lazy="1" style="background-image:url(&quot;' . esc_attr( self::crest_url( $class ) ) . '&quot;)"></span>'
-			: '<span class="hs-arch-crest hs-arch-crest--none" aria-hidden="true" data-no-lazy="1"></span>';
+			: '<span class="hs-arch-crest hs-arch-crest--none" data-initial="' . esc_attr( mb_substr( trim( $item['name'] ), 0, 1 ) ) . '" aria-hidden="true" data-no-lazy="1"></span>';
 		return '<a href="' . esc_url( HS_Archetypes_Page::detail_path( $format, $item['slug'] ) ) . '">'
 			. $crest . esc_html( $item['name'] ) . '</a>';
 	}
@@ -112,22 +112,31 @@ final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
 	private static function ranges( string $format, array $args, int $count ): string {
 		$html = '';
 		foreach ( array(
-			'row_group' => array( 'Архетипы', HS_Matchups_Data::ROWS ),
-			'group'     => array( 'Соперники', HS_Matchups_Data::COLUMNS ),
+			'row_group' => array( 'Ваш архетип · строки', HS_Matchups_Data::ROWS ),
+			'group'     => array( 'Соперник · столбцы', HS_Matchups_Data::COLUMNS ),
 		) as $key => list( $label, $size ) ) {
 			if ( $count <= $size ) {
 				continue;
 			}
-			$html .= '<nav class="mu-pages" aria-label="' . esc_attr( $label ) . '" data-hs-swap-nav="' . esc_attr( $key ) . '"><strong>' . esc_html( $label ) . '</strong><ul>';
-			$next  = $args;
-			$pages = (int) ceil( $count / $size );
-			for ( $i = 1; $i <= $pages; ++$i ) {
-				$next[ $key ] = (string) $i;
-				$end          = $i * $size;
-				$range        = ( $end - $size + 1 ) . '–' . min( $count, $end );
-				$html        .= '<li><a href="' . esc_url( HS_Matchups_Page::url( $format, $next ) ) . '"' . ( $next[ $key ] === $args[ $key ] ? ' aria-current="page"' : '' ) . '>' . esc_html( $range ) . '</a></li>';
+			$page  = (int) $args[ $key ];
+			$end   = $page * $size;
+			$range = ( $end - $size + 1 ) . '–' . min( $count, $end ) . ' из ' . $count;
+			$html .= '<nav class="mu-pages" aria-label="' . esc_attr( $label ) . '" data-hs-swap-nav="' . esc_attr( $key ) . '"><strong>' . esc_html( $label ) . '</strong>';
+			foreach ( array(
+				-1 => 'Назад',
+				0  => $range,
+				1  => 'Далее',
+			) as $step => $text ) {
+				if ( $page + $step < 1 || ( 1 === $step && $end >= $count ) ) {
+					$html .= '<span aria-disabled="true">' . esc_html( $text ) . '</span>';
+					continue;
+				}
+				$next         = $args;
+				$next[ $key ] = (string) ( $page + $step );
+				$state        = 0 === $step ? ' aria-current="page"' : ' aria-label="' . esc_attr( $text . ' · ' . $label ) . '"';
+				$html        .= '<a href="' . esc_url( HS_Matchups_Page::url( $format, $next ) ) . '"' . $state . '>' . esc_html( $text ) . '</a>';
 			}
-			$html .= '</ul></nav>';
+			$html .= '</nav>';
 		}
 		return '<div class="mu-ranges" data-hs-swap-scale>' . $html . '</div>';
 	}
