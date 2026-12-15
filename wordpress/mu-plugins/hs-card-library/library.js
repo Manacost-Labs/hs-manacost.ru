@@ -190,7 +190,7 @@
 	}
 
 	// Keep the tab row and its moving selection when only the current link changes.
-	function updateTabs(old, next) {
+	function updateTabs(old, next, changed) {
 		var links = old.querySelectorAll('a');
 		var fresh = next.querySelectorAll('a');
 		if (links.length !== fresh.length || !Array.from(links).every(function (link, i) {
@@ -202,7 +202,8 @@
 			if (fresh[i].hasAttribute('aria-current')) {
 				if (!link.hasAttribute('aria-current')) {
 					link.setAttribute('aria-current', 'page');
-					afterFrame(bars);
+					// Measure once in finish(), after the new results have painted.
+					changed.push(old);
 				}
 			} else {
 				link.removeAttribute('aria-current');
@@ -211,8 +212,8 @@
 		return true;
 	}
 
-	function unchanged(old, next) {
-		if (old.matches('.hscl-modes, .hscl-kinds') && updateTabs(old, next)) {
+	function unchanged(old, next, changed) {
+		if (old.matches('.hscl-modes, .hscl-kinds') && updateTabs(old, next, changed)) {
 			return true;
 		}
 		var classes = ['hscl-fade', 'hscl-enter'].filter(function (name) {
@@ -247,7 +248,7 @@
 			reconcile(old, next, keep, changed);
 			return old;
 		}
-		if (unchanged(old, next)) {
+		if (unchanged(old, next, changed)) {
 			return old;
 		}
 		// The parsed node moves into the page instead of being copied; a long list keeps only its first
