@@ -86,9 +86,9 @@ final class HS_Ad_Slots_Partners {
 		return $item;
 	}
 
-	/** Landing pages with a responsive header slide and the unchanged original fallback. */
+	/** Pages with a responsive header slide and the unchanged original fallback. */
 	private static function has_mobile_artwork(): bool {
-		return is_front_page() || is_page( 'hearthstone-top-decks' )
+		return is_front_page() || is_singular( 'post' ) || is_category() || is_page( 'hearthstone-top-decks' )
 			|| ( class_exists( 'HS_BG_Games_Page' ) && 1 === HS_BG_Games_Page::current() );
 	}
 
