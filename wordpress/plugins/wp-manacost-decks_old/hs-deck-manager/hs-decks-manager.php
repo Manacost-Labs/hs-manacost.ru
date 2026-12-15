@@ -7184,8 +7184,8 @@ class HS_Decks_Manager {
     /** Warm the shared server result without a synthetic AJAX event or page view. */
     public function warm_public_feed(string $class_slug): bool {
         if (PHP_SAPI !== 'cli' || !defined('WP_CLI') || !WP_CLI || is_user_logged_in()
-            || !class_exists('HS_Manacost_SEO_Decks_Routes')
-            || ($class_slug !== '' && !isset(HS_Manacost_SEO_Decks_Routes::CLASSES[$class_slug]))) {
+            || $class_slug !== sanitize_title($class_slug)
+            || ($class_slug !== '' && !get_term_by('slug', $class_slug, 'deck_class'))) {
             return false;
         }
         $filters = $this->read_deck_feed_filters(array(), array('hs_class' => $class_slug, 'hs_page' => 1));
