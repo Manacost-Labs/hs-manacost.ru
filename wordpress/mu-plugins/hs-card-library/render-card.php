@@ -235,7 +235,7 @@ final class HS_Card_Library_Render_Card {
 		$html    = self::variants( $id, (array) $data );
 		$details = array();
 		$tokens  = '';
-		$known   = ! $bg && ! empty( $data['related'] ) ? HS_Card_Library_Sync::related( $id ) : array();
+		$known   = ! $bg && ( ! empty( $data['related'] ) || ! empty( $data['generated'] ) ) ? HS_Card_Library_Sync::related( $id ) : array();
 		foreach ( array(
 			'related'   => 'Связанная карта',
 			'generated' => 'Создаваемая карта',
