@@ -1537,7 +1537,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-homepage-visibility.php",
-        "line": 223
+        "line": 233
       },
       {
         "name": "_hs_tooltips_enabled",

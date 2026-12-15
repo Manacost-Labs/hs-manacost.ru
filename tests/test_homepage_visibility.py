@@ -141,7 +141,18 @@ class HomepageVisibilityTest(unittest.TestCase):
 			['hs_homepage_visibility' => ['1']]
 		);
 
+        $cards = [];
+        foreach (['1591', '9', '24', '26', '1036'] as $category) {{
+            $cards[$category] = HS_Homepage_Visibility::filter_block_query([
+                'cat' => $category,
+                'posts_per_page' => '1',
+                'orderby' => 'post_modified',
+                'post_status' => 'publish',
+            ], []);
+        }}
+
         echo json_encode([
+            'cards' => $cards,
             'actions' => $GLOBALS['actions'],
             'filters' => $GLOBALS['filters'],
             'meta_boxes' => $GLOBALS['meta_boxes'],
@@ -208,6 +219,20 @@ class HomepageVisibilityTest(unittest.TestCase):
             {"key": "_hs_show_on_homepage", "compare": "NOT EXISTS"},
             visibility_clause,
         )
+
+    def test_only_the_three_homepage_rubric_cards_use_publication_date(self) -> None:
+        cards = self.run_plugin()["cards"]
+        archive = self.run_plugin(front_page=False)["cards"]
+        for category in ("1591", "9", "24"):
+            card = cards[category]
+            self.assertEqual("date", card["orderby"])
+            self.assertEqual("DESC", card["order"])
+            self.assertEqual(category, card["cat"])
+            self.assertEqual("publish", card["post_status"])
+            self.assertEqual("NOT EXISTS", card["meta_query"]["0"]["compare"])
+            self.assertEqual("post_modified", archive[category]["orderby"])
+        for category in ("26", "1036"):
+            self.assertEqual("post_modified", cards[category]["orderby"])
 
     def test_archive_or_non_post_query_is_not_changed(self) -> None:
         archive_result = self.run_plugin(front_page=False)
