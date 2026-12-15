@@ -76,11 +76,10 @@ final class HS_IndexPilot_Analytics {
 			return '';
 		}
 		if ( 'delete' === $action ) {
-			if ( 'yes' !== sanitize_text_field( wp_unslash( $_POST['ipa_confirm'] ?? '' ) ) || ! delete_option( self::OPTION ) ) {
+			if ( 'yes' !== sanitize_text_field( wp_unslash( $_POST['ipa_confirm'] ?? '' ) ) ) {
 				throw new InvalidArgumentException( 'История не удалена. Проверьте подтверждение.' );
 			}
-			$history = array();
-			return 'История удалена.';
+			return self::write( $history, null );
 		}
 		// Preserve CSV quoting, percent signs and whitespace until each field is validated.
 		$csv = filter_var( wp_unslash( $_POST['ipa_csv'] ?? '' ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$/uD' ) ) );
@@ -93,7 +92,39 @@ final class HS_IndexPilot_Analytics {
 			sanitize_text_field( wp_unslash( $_POST['ipa_date'] ?? '' ) ),
 			sanitize_text_field( wp_unslash( $_POST['ipa_version'] ?? '' ) )
 		);
-		return self::save( $history, $batch );
+		return self::write( $history, $batch );
+	}
+
+	/**
+	 * Serialize imports and deletions. The initial display snapshot can predate another writer.
+	 *
+	 * @param array<string,Slice>      $history Stored slices.
+	 * @param array<string,Slice>|null $batch Validated rows or null for a confirmed deletion.
+	 * @throws InvalidArgumentException On contention or invalid data.
+	 */
+	private static function write( array &$history, ?array $batch ): string {
+		global $wpdb;
+		$lock = 'hs_ip_' . substr( hash( 'sha256', $wpdb->prefix . self::OPTION ), 0, 48 );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Connection-scoped MariaDB lock, never cached.
+		if ( '1' !== $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s,0)', $lock ) ) ) {
+			throw new InvalidArgumentException( 'История обновляется. Повторите отправку через несколько секунд.' );
+		}
+		try {
+			wp_cache_delete( self::OPTION, 'options' );
+			wp_cache_delete( 'notoptions', 'options' );
+			$history = get_option( self::OPTION, array() );
+			if ( null !== $batch ) {
+				return self::save( $history, $batch );
+			}
+			if ( ! delete_option( self::OPTION ) ) {
+				throw new InvalidArgumentException( 'Не удалось удалить историю.' );
+			}
+			$history = array();
+			return 'История удалена.';
+		} finally {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Release only this connection's lease.
+			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
+		}
 	}
 
 	/**

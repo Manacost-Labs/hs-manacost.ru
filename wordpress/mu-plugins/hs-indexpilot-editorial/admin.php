@@ -26,7 +26,9 @@ final class HS_IndexPilot_Admin {
 
 	/** Scope admin styles to the submenu. */
 	public static function menu(): void {
-		$screen = add_submenu_page( 'indexpilot', 'SEO редакции', 'SEO редакции', 'manage_options', 'hs-indexpilot', array( self::class, 'page' ) );
+		$screen = current_user_can( 'manage_options' )
+			? add_submenu_page( 'indexpilot', 'SEO редакции', 'SEO редакции', 'manage_options', 'hs-indexpilot', array( self::class, 'page' ) )
+			: add_submenu_page( 'edit.php', 'Проверка статей', 'Проверка статей', 'edit_others_posts', 'hs-indexpilot', array( self::class, 'page' ) );
 		if ( $screen ) {
 			add_action(
 				'admin_print_styles-' . $screen,
@@ -40,6 +42,12 @@ final class HS_IndexPilot_Admin {
 	/** Render a single module, never include a file based on user input. */
 	public static function page(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
+			if ( current_user_can( 'edit_others_posts' ) ) {
+				require_once __DIR__ . '/freshness.php';
+				echo '<div class="wrap hs-indexpilot"><h1>Проверка статей</h1>';
+				HS_IndexPilot_Freshness::render();
+				echo '</div>';
+			}
 			return;
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only tab navigation.

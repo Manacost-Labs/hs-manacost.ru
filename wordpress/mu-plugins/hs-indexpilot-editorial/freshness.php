@@ -21,7 +21,7 @@ final class HS_IndexPilot_Freshness {
 
 	/** Render within the existing administrator tab. */
 	public static function render(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'edit_others_posts' ) ) {
 			echo '<p>Недостаточно прав для просмотра очереди.</p>';
 			return;
 		}
@@ -39,7 +39,9 @@ final class HS_IndexPilot_Freshness {
 			}
 			echo '</select> <button class="button">Открыть</button></form>';
 		}
-		self::form( $patch, $queue );
+		if ( current_user_can( 'manage_options' ) ) {
+			self::form( $patch, $queue );
+		}
 		self::listing( $patch, $queue['tasks'], $batch );
 	}
 
@@ -90,7 +92,7 @@ final class HS_IndexPilot_Freshness {
 			return $patch;
 		}
 		$nonce = isset( $_POST['hs_fresh_nonce'] ) && is_string( $_POST['hs_fresh_nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['hs_fresh_nonce'] ) ) : '';
-		if ( ! current_user_can( 'manage_options' ) || ! wp_verify_nonce( $nonce, self::NONCE ) ) {
+		if ( ! wp_verify_nonce( $nonce, self::NONCE ) ) {
 			echo '<p role="alert">Обновите страницу и повторите действие.</p>';
 			return $patch;
 		}
@@ -114,7 +116,7 @@ final class HS_IndexPilot_Freshness {
 			echo '<p role="alert">Введите номер патча, например 37.0.2.</p>';
 			return $previous;
 		}
-		if ( 'scan' === $fields['hs_fresh_action'] ) {
+		if ( 'scan' === $fields['hs_fresh_action'] && current_user_can( 'manage_options' ) ) {
 			self::scan( $patch, $fields['cards'], $fields['archetypes'], $versions );
 		} elseif ( 'close' === $fields['hs_fresh_action'] && ctype_digit( $fields['article'] ) ) {
 			self::complete( $patch, (int) $fields['article'], $fields['comment'] );
@@ -166,7 +168,7 @@ final class HS_IndexPilot_Freshness {
 	 */
 	private static function complete( string $patch, int $id, string $comment ): void {
 		$task = self::queue( $patch )['tasks'][ $id ] ?? null;
-		if ( ! $task || '' === $comment || mb_strlen( $comment ) > 500 ) {
+		if ( ! $task || ! current_user_can( 'edit_post', $id ) || '' === $comment || mb_strlen( $comment ) > 500 ) {
 			echo '<p role="alert">Выберите задачу и напишите итог проверки до 500 символов.</p>';
 			return;
 		}
@@ -242,6 +244,9 @@ final class HS_IndexPilot_Freshness {
 	 * @param array  $task Assignment.
 	 */
 	private static function row( string $patch, int $id, array $task ): void {
+		if ( ! current_user_can( 'edit_post', $id ) ) {
+			return;
+		}
 		$review = get_option( "hs_ip_review_{$patch}_{$id}" );
 		$task   = $review['task'] ?? $task;
 		$link   = get_edit_post_link( $id, 'raw' );

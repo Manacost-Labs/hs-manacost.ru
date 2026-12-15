@@ -48,7 +48,8 @@ final class HS_IndexPilot_Freshness_Scan {
 			$name = (string) ( $row[1] ?? '' );
 			$key  = $lookup[ mb_strtolower( $id ) ] ?? $lookup[ mb_strtolower( $name ) ] ?? null;
 			if ( null !== $key && '' !== $id && '' !== $name ) {
-				$aliases[ 'Карта — ' . $cards[ $key ] ] = array( $id, $name );
+				$label             = 'Карта — ' . $cards[ $key ];
+				$aliases[ $label ] = array_values( array_unique( array_merge( $aliases[ $label ], array( $id, $name ) ) ) );
 			}
 		}
 		foreach ( array( 'standard', 'wild' ) as $format ) {
@@ -77,7 +78,8 @@ final class HS_IndexPilot_Freshness_Scan {
 			foreach ( $names as $alias ) {
 				$key = $lookup[ mb_strtolower( $alias ) ] ?? null;
 				if ( null !== $key ) {
-					$aliases[ 'Архетип — ' . $archetypes[ $key ] ] = $names;
+					$label             = 'Архетип — ' . $archetypes[ $key ];
+					$aliases[ $label ] = array_values( array_unique( array_merge( $aliases[ $label ], $names ) ) );
 				}
 			}
 		}

@@ -1,6 +1,25 @@
 <?php
 /** Local analytics admin exercise. */
 define( 'ABSPATH', __DIR__ );
+$wpdb = new class {
+    public $prefix = 'wp_';
+    public $busy = false;
+    public $held = false;
+    public $incoming = null;
+    public function prepare($sql, $key) { return $sql; }
+    public function get_var($sql) {
+        if (str_contains($sql, 'RELEASE_LOCK')) {
+            check($this->held, 'release owned lock');
+            $this->held = false;
+            return '1';
+        }
+        if ($this->busy || $this->held) return '0';
+        if ($this->incoming) $GLOBALS['options'] = $this->incoming;
+        $this->held = true;
+        return '1';
+    }
+};
+function wp_cache_delete($key, $group) { check($group === 'options', 'options only'); }
 $admin = true;
 $options = array();
 function current_user_can( $cap ) { return $GLOBALS['admin'] && 'manage_options' === $cap; }
@@ -46,6 +65,16 @@ $html = render_tab( $form );
 check( str_contains( $html, '4,00 %' ) && str_contains( $html, '2026-12-01' ), 'domain CTR' );
 check( ! str_contains( $html . serialize( $options ), 'секретная' ), 'private queries' );
 $saved = $options;
+$wpdb->busy = true;
+$busy = render_tab( array('ipa_date'=>'2026-12-02') + $form );
+check( $options === $saved && str_contains($busy, 'notice-error'), 'parallel write rejected' );
+$wpdb->busy = false;
+$wpdb->incoming = $saved;
+$options = [];
+render_tab( array('ipa_date'=>'2026-12-02') + $form );
+check( count(reset($options)) === 2 && !$wpdb->held, 'reload under lock and release' );
+$wpdb->incoming = null;
+$options = $saved;
 render_tab( $form );
 check( $saved === $options, 'replay' );
 foreach ( array( $csv . $row . $row, $csv . $row . 'bad', $csv . str_replace( '40', '-3', $row ),

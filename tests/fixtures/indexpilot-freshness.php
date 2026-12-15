@@ -5,7 +5,10 @@ $options = [];
 $allowed = true;
 $queries = 0;
 function check($ok, $why) { if (!$ok) throw new RuntimeException($why); }
-function current_user_can($cap) { return $GLOBALS['allowed'] && $cap === 'manage_options'; }
+$editor = false;
+function current_user_can($cap, $id = 0) {
+    return $GLOBALS['allowed'] && ($GLOBALS['editor'] ? $cap === 'edit_others_posts' || ($cap === 'edit_post' && $id === 1) : true);
+}
 function wp_unslash($s) { return $s; }
 function sanitize_text_field($s) { return trim(strip_tags($s)); }
 function sanitize_textarea_field($s) { return trim(strip_tags($s)); }
@@ -50,7 +53,7 @@ $posts = [
     article(4, 'Лишнее', 'BE_0360 матриархат'),
 ];
 class HS_Archetypes_Data {
-    static function cards() { return [101 => ['BE_036', 'МАТРИАРХ', 10, '']]; }
+    static function cards() { return [101 => ['BE_036', 'МАТРИАРХ', 10, ''], 102 => ['BE_037', 'МАТРИАРХ', 10, '']]; }
     static function items($format) {
         return $format === 'wild' ? ['control-priest' => ['name'=>'Контроль Жрец','en'=>'Control Priest']] : [];
     }
@@ -68,6 +71,11 @@ check(is_file($file), 'missing patch queue');
 require $file;
 $scan = ['hs_fresh_action'=>'scan','hs_fresh_nonce'=>'good','patch'=>'37.0.2',
     'cards'=>"BE_036\nBE_036", 'archetypes'=>'Контроль Жрец'];
+$posts[] = article(6, 'Тест', 'BE_037');
+$matches = HS_IndexPilot_Freshness_Scan::run(['Матриарх'], []);
+check(isset($matches[1], $matches[6]), 'all localized card IDs');
+array_pop($posts);
+$queries = 0;
 $allowed = false;
 check(!str_contains(page($scan), 'BE_036'), 'denied');
 $allowed = true;
@@ -88,7 +96,13 @@ page(['comment'=>'  '] + $close);
 page(['article'=>'4'] + $close);
 page(['hs_fresh_nonce'=>'bad'] + $close);
 check($before === $options, 'close requires comment, existing task and nonce');
+$editor = true;
+page(['patch'=>'39.1'] + $scan);
+page(['article'=>'2'] + $close);
+check($before === $options && !str_contains(page(), 'hs-cards'), 'editor cannot scan or close inaccessible task');
 page($close);
+check($before !== $options, 'editor can close editable task');
+$editor = false;
 $closed = $options;
 page(['comment'=>'Повтор'] + $close);
 page($scan);
