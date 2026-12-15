@@ -5,6 +5,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
+from ops.ci.quality_plan import SUITES
+
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "wordpress/mu-plugins/hs-roles"
 LOADER = ROOT / "wordpress/mu-plugins/hs-roles.php"
@@ -120,7 +122,7 @@ class HsRolesTest(unittest.TestCase):
     def test_integration_suite_is_wired_into_make_and_ci(self):
         self.assertIn("\t@bash ops/integration/hs-roles.sh\n", (ROOT / "Makefile").read_text(encoding="utf-8"))
         workflow = (ROOT / ".github/workflows/quality.yml").read_text(encoding="utf-8")
-        self.assertIn("hs-roles", re.search(r"suite: \[(.+)\]", workflow).group(1).split(", "))
+        self.assertIn("hs-roles", SUITES)
         self.assertIn("if: matrix.suite == 'hs-roles'\n        run: bash ops/integration/hs-roles.sh", workflow)
         self.assertIn(".artifacts/hs-roles/browser.json", workflow)
         self.assertIn(".artifacts/hs-roles/screenshots/", workflow)

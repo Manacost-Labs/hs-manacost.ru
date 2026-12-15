@@ -13,23 +13,28 @@ SUITES = CORE + (
     "bg-heroes", "card-library", "archetypes", "meta", "matchups", "arena-legendaries",
     "arena-class-tiers", "arena-card-tiers", "expansions", "nav-menu", "site-header",
     "page-promos", "article-images", "hs-roles", "hearthpulse-users", "image-frame",
-    "shortcodes-gallery",
+    "shortcodes-gallery", "assemble", "bg-strategies", "ad-slots", "editor-toolbar",
 )
 # Only isolated owners qualify. The impact map also contains shared owners and
 # broad fallback rules, which are deliberately not a source of exclusions.
+# Include consumers of shared PHP classes, fixtures and static artwork.
+ARENA = ("arena-legendaries", "arena-class-tiers", "arena-card-tiers")
+STATISTICS = ("archetypes", "meta", "matchups", "site-header")
 OWNERS = {
-    "public-bg-games-feed": ("bg-games",),
+    "public-bg-games-feed": ("bg-games", "bg-heroes", "bg-video", "bg-strategies", "ad-slots"),
     "public-bg-video-page": ("bg-video",),
-    "public-bg-timewarp-tierlist": ("bg-timewarp",),
-    "public-bg-heroes-tierlist": ("bg-heroes",),
-    "public-card-library": ("card-library", "expansions"),
-    "public-archetype-statistics": ("archetypes", "meta", "matchups"),
-    "public-meta-statistics": ("meta", "archetypes", "matchups"),
-    "public-matchup-matrix": ("matchups", "archetypes", "meta"),
-    "public-arena-legendaries-page": ("arena-legendaries", "arena-class-tiers", "arena-card-tiers"),
-    "public-arena-class-tiers-page": ("arena-legendaries", "arena-class-tiers", "arena-card-tiers"),
-    "public-arena-card-tiers-page": ("arena-legendaries", "arena-class-tiers", "arena-card-tiers"),
-    "public-expansions-page": ("expansions", "card-library"),
+    "public-bg-timewarp-tierlist": ("bg-timewarp", "bg-games", "bg-strategies", "editor-toolbar"),
+    "public-bg-heroes-tierlist": ("bg-heroes", "bg-games", "card-library"),
+    # HS_Card_Tile uses the library's art resolver for the arena.
+    "public-card-library": ("card-library", "expansions", "site-header", "arena-legendaries"),
+    "public-archetype-statistics": STATISTICS + ("card-library",),
+    "public-meta-statistics": STATISTICS,
+    "public-matchup-matrix": STATISTICS,
+    "public-arena-legendaries-page": ARENA + ("card-library",),
+    "public-arena-class-tiers-page": ARENA + ("page-promos",),
+    "public-arena-card-tiers-page": ARENA + ("card-library", "site-header"),
+    "public-expansions-page": ("expansions", "card-library", "assemble"),
+    "public-assemble": ("assemble", "archetypes", "card-library", "site-header"),
     "hearthpulse-users-admin": ("hearthpulse-users", "hs-roles"),
     "editor-article-images": ("article-images", "image-frame", "shortcodes-gallery"),
     "article-image-frame": ("article-images", "image-frame", "shortcodes-gallery"),

@@ -142,9 +142,10 @@ On a main push, the first parent must be the previous main tip and the second
 parent must have exactly the pushed tree. The latest same-repository PR Quality
 run for that second parent must be green. Its plan job must name that same first
 parent and confirm the synthetic merge had the PR head tree. Both static jobs
-and every integration suite must have succeeded. Changes to workflows or the
-planner, partial PRs, stale bases, squash commits, missing evidence and API
-errors run full Quality again. Manual Quality always runs everything.
+and every integration suite must have succeeded. The code-quality job still runs
+`make quality-audit` for current Composer advisories, including on reuse.
+Changes to workflows or the planner, partial PRs, stale bases, squash commits,
+missing evidence and API errors run full Quality again. Manual Quality always runs everything.
 Staging still consumes only successful main push Quality and verifies that exact
 SHA. Promotion still requires its successful staging deployment and smoke check.
 

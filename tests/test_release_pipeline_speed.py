@@ -341,6 +341,23 @@ class PipelineCapacityTests(unittest.TestCase):
             workflow = (WORKFLOWS / name).read_text(encoding="utf-8")
             self.assertNotIn("hs-manacost-admin-perf", workflow)
 
+    def test_workflow_and_planner_have_identical_suite_names(self) -> None:
+        quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
+        conditions = set(re.findall(r"matrix\.suite\s*==\s*'([^']+)'", quality))
+        self.assertCountEqual(SUITES, conditions)
+
+    def test_dependency_audit_runs_even_when_reusing_pr_quality(self) -> None:
+        quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
+        job = quality.split("\n  code-quality:\n", 1)[1].split("\n  check:\n", 1)[0]
+        self.assertNotIn("if:", job.split("    steps:", 1)[0])
+        audit = workflow_step(job, "Audit locked PHP dependencies")
+        self.assertIn("run: make quality-audit", audit)
+        self.assertNotIn("if:", audit)
+        self.assertNotIn("continue-on-error", job)
+        for name in ("Install locked PHP quality tools", "Check first-party WordPress code quality",
+                     "Build WordPress change impact report"):
+            self.assertIn("if: needs.plan.outputs.reuse != 'true'", workflow_step(job, name))
+
     def test_every_integration_suite_runs_in_its_own_parallel_job(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         job = quality.split("\n  wordpress-integration:\n", 1)[1]
@@ -357,6 +374,10 @@ class PipelineCapacityTests(unittest.TestCase):
             "card-changes": "ops/integration/card-changes.sh",
             "bg-games": "ops/integration/bg-games.sh",
             "bg-video": "ops/integration/bg-video.sh",
+            "assemble": "ops/integration/assemble.sh",
+            "bg-strategies": "ops/integration/bg-strategies.sh",
+            "ad-slots": "ops/integration/ad-slots.sh",
+            "editor-toolbar": "ops/integration/editor-toolbar.sh",
             "bg-timewarp": "ops/integration/bg-timewarp.sh",
             "bg-heroes": "ops/integration/bg-heroes.sh",
             "card-library": "ops/integration/card-library.sh",
@@ -382,7 +403,7 @@ class PipelineCapacityTests(unittest.TestCase):
             owners = [step for step in steps if command in step]
             self.assertEqual(1, len(owners), command)
             condition = (
-                "if: startsWith(matrix.suite, 'visual-')"
+                "if: matrix.suite == 'visual-1' || matrix.suite == 'visual-2'"
                 if suite.startswith("visual-")
                 else f"if: matrix.suite == '{suite}'"
             )

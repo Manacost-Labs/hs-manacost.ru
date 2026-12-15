@@ -11,7 +11,7 @@ class QualityPlanTests(unittest.TestCase):
     def test_only_known_module_owners_narrow_the_matrix(self):
         core = {"behaviour", "visual-1", "visual-2", "reader-shell"}
         self.assertEqual(core, set(plan.select(["docs/guide.md"])))
-        self.assertEqual(core | {"bg-video", "expansions", "card-library"}, set(plan.select([
+        self.assertEqual(core | {"bg-video", "expansions", "card-library", "assemble"}, set(plan.select([
             "wordpress/mu-plugins/hs-bg-video.php", "tests/expansions/browser.mjs",
         ])))
         for path in ["wordpress/mu-plugins/hs-soft-nav/soft-nav.js",
@@ -26,11 +26,24 @@ class QualityPlanTests(unittest.TestCase):
 
     def test_dependent_suites(self):
         for path, suites in [
-            ("wordpress/mu-plugins/hs-archetypes.php", {"archetypes", "meta", "matchups"}),
-            ("tests/fixtures/arena-legendaries/dataset.json", {"arena-legendaries", "arena-class-tiers"}),
+            ("wordpress/mu-plugins/hs-archetypes.php", {"archetypes", "meta", "matchups", "card-library", "site-header"}),
+            ("tests/fixtures/arena-legendaries/dataset.json", {"arena-legendaries", "arena-class-tiers", "card-library"}),
+            ("wordpress/mu-plugins/hs-arena-card-tiers/neutral.webp", {"card-library", "site-header"}),
+            ("wordpress/mu-plugins/hs-arena-class-tiers.php", {"page-promos", "arena-card-tiers"}),
+            ("wordpress/mu-plugins/hs-bg-games/filters.php", {"bg-heroes", "bg-video", "bg-strategies", "ad-slots"}),
+            ("wordpress/mu-plugins/hs-bg-heroes.php", {"bg-games", "card-library"}),
+            ("wordpress/mu-plugins/hs-bg-timewarp.php", {"bg-games", "bg-strategies", "editor-toolbar"}),
+            ("wordpress/mu-plugins/hs-expansions/band/art.webp", {"assemble", "card-library"}),
+            ("wordpress/mu-plugins/hs-assemble.php", {"assemble", "archetypes", "card-library", "site-header"}),
+            ("wordpress/mu-plugins/hs-card-library/art.php", {"site-header", "arena-legendaries"}),
+            ("wordpress/mu-plugins/hs-meta.php", {"site-header", "meta"}),
+            ("wordpress/mu-plugins/hs-matchups.php", {"site-header", "matchups"}),
         ]:
-            picked = set(plan.select([path]))
-            self.assertTrue(suites <= picked < set(plan.SUITES))
+            with self.subTest(path=path):
+                picked = set(plan.select([path]))
+                self.assertTrue(suites <= picked < set(plan.SUITES), picked)
+        for owner, suites in plan.OWNERS.items():
+            self.assertFalse(set(suites) - set(plan.SUITES), owner)
 
     def test_diff_includes_removed_side_of_renames(self):
         with tempfile.TemporaryDirectory() as repo:
