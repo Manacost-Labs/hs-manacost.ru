@@ -76,7 +76,11 @@ if (!term_exists('voin', 'deck_class')) {
 wp_set_object_terms($feed_deck_ids[0], 'voin', 'deck_class');
 
 $feed_original_user = get_current_user_id();
+add_shortcode('hs_warm_marker', static fn() => '<span>Warm feed marker</span>');
+update_post_meta($feed_deck_ids[0], '_use_feed_shortcode', '1');
+update_post_meta($feed_deck_ids[0], '_feed_shortcode', '[hs_warm_marker]');
 try {
+    hs_integration_assert(!did_action('hs_decks_shortcode_called'), 'cold CLI test already rendered a shortcode');
     hs_integration_assert(!$feed_manager->warm_public_feed('voin'), 'logged-in feed warm accepted');
     wp_set_current_user(0);
     hs_integration_assert(!$feed_manager->warm_public_feed('unknown-class'), 'noncanonical feed accepted');
@@ -89,9 +93,13 @@ try {
     $feed_result = $feed_render->invokeArgs($feed_manager, array($feed_filters, $feed_per_page, array(), &$feed_cache_key));
     hs_integration_assert(str_starts_with($feed_cache_key, 'hs_decks_server_'), 'unexpected feed cache namespace');
     hs_integration_assert(get_transient($feed_cache_key) === $feed_result, 'visitor result differs from the server cache');
-    hs_integration_assert(str_contains($feed_result['html'], 'Integration Feed Deck 1'), 'warmed class feed lost a deck');
+    hs_integration_assert(!str_contains($feed_result['html'], 'deck-single'), 'CLI cached single-deck markup in a feed');
+    hs_integration_assert(str_contains($feed_result['html'], '<span>Warm feed marker</span>'), 'CLI skipped the feed shortcode');
 } finally {
     wp_set_current_user($feed_original_user);
+    remove_shortcode('hs_warm_marker');
+    delete_post_meta($feed_deck_ids[0], '_use_feed_shortcode');
+    delete_post_meta($feed_deck_ids[0], '_feed_shortcode');
 }
 
 $feed_card = new ReflectionMethod($feed_manager, 'render_deck_card');

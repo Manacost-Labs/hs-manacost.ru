@@ -2843,7 +2843,7 @@ class HS_Decks_Manager {
             $ad_index = 0;
             foreach ($deck_ids as $post_id) {
                 $deck_index++;
-                echo $this->render_deck_card($post_id, true, true, $filters['page'] <= 1 && $deck_index === 1, false);
+                echo $this->render_deck_card($post_id, true, true, $filters['page'] <= 1 && $deck_index === 1, false, feed_card: true);
                 if ($this->should_render_feed_ads($query_args, $shortcode_atts) && $this->should_insert_feed_ad_after($deck_index)) {
                     $ad_index++;
                     echo $this->render_feed_ad_card($ad_index);
@@ -6233,10 +6233,10 @@ class HS_Decks_Manager {
      * @param bool $deck_page Своя страница колоды: заголовок и картинку уже выводит тема,
      *                        поэтому карточка становится панелью с кодом, статистикой и ссылками.
      */
-    private function render_deck_card($post_id, $show_proof = true, $show_dust = true, $priority_image = false, $wide_image = null, $deck_page = false) {
+    private function render_deck_card($post_id, $show_proof = true, $show_dust = true, $priority_image = false, $wide_image = null, $deck_page = false, $feed_card = false) {
         $post_type = get_post_type($post_id);
-        // Определяем контекст до построения responsive image attributes.
-        $is_single = $deck_page || !did_action('hs_decks_shortcode_called');
+        // AJAX и WP-CLI формируют ту же ленту до первого вызова шорткода.
+        $is_single = $deck_page || (!$feed_card && !did_action('hs_decks_shortcode_called'));
         $use_wide_image = is_bool($wide_image) ? $wide_image : $is_single;
         $single_class = ($is_single ? ' deck-single' : '') . ($deck_page ? ' deck-page' : '');
         $deck_code = get_post_meta($post_id, '_deck_code', true);
