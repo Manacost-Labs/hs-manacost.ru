@@ -93,7 +93,9 @@ final class HS_Card_Library_Render_BG {
 			$html .= '<p class="hscl-empty">Библиотека Полей сражений обновляется. Загляните через несколько минут.</p>';
 			return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Ещё по Полям сражений', self::RELATED ) );
 		}
-		$html .= HS_Card_Library_Controls::density() . '<ul class="hscl-overview">';
+		// Share the list boundary so tab navigation can paint the controls before replacing the cards.
+		$controls = $html . HS_Card_Library_Controls::density();
+		$html     = '<ul class="hscl-overview">';
 		foreach ( $counts as $slug => $count ) {
 			$info   = HS_Card_Library_Data::BG_KINDS[ $slug ];
 			$sample = self::top( $info[0], 1 );
@@ -116,7 +118,7 @@ final class HS_Card_Library_Render_BG {
 			$html .= '<section class="hscl-section">' . HS_Card_Library_Render::heading( 'Хрономальные существа', 'best-timewarped' )
 				. self::grid( $warped ) . '<p><a class="hscl-more" href="' . esc_url( home_url( HS_Card_Library_Page::BG_PATH . 'timewarped-minions/' ) ) . '">Все хрономальные существа</a></p></section>';
 		}
-		return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Ещё по Полям сражений', self::RELATED ) );
+		return $header . HS_Card_Library_Render::frame( $controls . HS_Card_Library_Render::results( $html ) . HS_Card_Library_Render::related( 'Ещё по Полям сражений', self::RELATED ) );
 	}
 
 	/**

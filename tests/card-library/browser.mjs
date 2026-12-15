@@ -535,14 +535,21 @@ check(response.status() === 404, 'Unknown card answers 404');
 // Battlegrounds.
 response = await page.goto(`${base}/library/battlegrounds/`);
 check(response.status() === 200 && await page.locator('.hscl-modes [aria-current="page"]').textContent() === 'Поля сражений', 'Battlegrounds landing');
-check(await page.locator('.hscl-overview li').count() >= 5, 'Overview of every kind');
+check(await page.locator('#hscl-results .hscl-overview li').count() >= 5, 'Overview of every kind');
 await save(page, 'battlegrounds');
 await page.screenshot({ path: `${shots}/battlegrounds-desktop.png`, animations: 'disabled' });
 const overviewLinks = () => page.locator('.hscl-section .hscl-card__link').evaluateAll(links => links.map(link => link.href));
 const directOverview = await overviewLinks();
 await page.goto(base + '/library/');
 await page.evaluate(() => {
+	const previousResults = document.getElementById('hscl-results');
+	const previousHeight = previousResults.getBoundingClientRect().height;
 	const observer = new MutationObserver(() => {
+		if (previousResults.isConnected && document.querySelector('#hs-card-library > .hscl-density') && !document.querySelector('.hscl-filters')) {
+			window.overviewControlsFirst = true;
+			window.heldGrid = previousResults.style.contentVisibility === 'hidden' &&
+				Math.abs(parseFloat(previousResults.style.minHeight) - previousHeight) < 1;
+		}
 		if (!document.querySelector('.hscl-overview')) return;
 		window.firstOverviewCards = document.querySelectorAll('.hscl-section .hscl-card__link').length;
 		observer.disconnect();
@@ -554,6 +561,9 @@ await page.locator('.hscl-modes a[href$="/battlegrounds/"]').evaluate(link => li
 await page.waitForURL(base + '/library/battlegrounds/');
 await settled();
 check(await page.evaluate(() => document.activeElement.matches('.hscl-modes a[aria-current]')), 'Focus moves from the removed class filter to the selected mode');
+check(await page.evaluate(() => window.overviewControlsFirst), 'The overview controls update before the card grid is replaced');
+check(await page.evaluate(() => window.heldGrid && getComputedStyle(document.getElementById('hscl-results')).contentVisibility !== 'hidden'),
+	'The outgoing grid keeps its height without repainting and the new results are visible');
 const firstCards = await page.evaluate(() => window.firstOverviewCards);
 check(firstCards > 0 && firstCards <= 4 && directOverview.length > firstCards, 'Overview sections share the first tab batch');
 assert.deepEqual(await overviewLinks(), directOverview, 'Batched overview preserves every card and its order');
