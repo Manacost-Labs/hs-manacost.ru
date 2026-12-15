@@ -651,7 +651,7 @@
 		document.title = part.title || document.title;
 		window.hsSoftNav.syncMeta(part.meta);
 		// A tab replaces both the shell and the results. Give the shell a paint before filling it.
-		var scheduleResults = how.tab && results.length ? afterFrame : soon;
+		var scheduleResults = results.length && typeof how.y !== 'number' ? afterFrame : soon;
 		scheduleResults(function () {
 			filling = batch;
 			results.forEach(function (pair) {
@@ -867,8 +867,8 @@
 				}
 				var parsed = parse(part);
 				parsed.shown = measure();
-				// Avoid parsing and replacing an entire mode in the same frame.
-				var schedule = how.tab ? afterFrame : soon;
+				// A task boundary alone can still put parsing, controls and cards in one frame.
+				var schedule = typeof how.y === 'number' ? soon : afterFrame;
 				schedule(function () {
 					if (token === mine) {
 						apply(parsed, part, url, how, function () {
@@ -1050,6 +1050,20 @@
 			return;
 		}
 		event.preventDefault();
+		// Links were rendered for the last completed request. Change only the chosen
+		// facet in the live form, which already carries any outstanding choices.
+		var icons = link.closest('.hscl-icons');
+		var filters = form();
+		if (icons && filters && new URL(filters.action).pathname === url.pathname) {
+			var facet = icons.querySelector('.hscl-links__label').id.slice('hscl-'.length);
+			var combined = formUrl(filters);
+			if (url.searchParams.has(facet)) {
+				combined.searchParams.set(facet, url.searchParams.get(facet));
+			} else {
+				combined.searchParams.delete(facet);
+			}
+			url.search = combined.search;
+		}
 		var tab = link.closest('.hscl-modes, .hscl-kinds');
 		var anchor = tab || link.closest('.hscl-links');
 		var anchorTop = anchor ? anchor.getBoundingClientRect().top : 0;
@@ -1062,7 +1076,7 @@
 		if (link.closest('.hscl-links, .hscl-setpick, .hscl-view')) {
 			follow(url);
 		}
-		navigate(url, { push: true, tab: !!tab, anchor: anchor, anchorTop: anchorTop, toResults: !!link.closest('.hscl-pages') });
+		navigate(url, { push: true, tab: !!tab || !!link.closest('.hscl-overview'), anchor: anchor, anchorTop: anchorTop, toResults: !!link.closest('.hscl-pages') });
 	});
 
 	// The set list closes on a click elsewhere and on Escape (focus goes back to its field).

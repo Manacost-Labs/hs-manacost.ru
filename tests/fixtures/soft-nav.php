@@ -11,6 +11,9 @@ function wp_script_is( $handle, $status ) { return 'registered' === $status && i
 function wp_register_script( $handle, $src, $deps, $ver, $args ) { $GLOBALS['scripts'][ $handle ] = compact( 'src', 'deps', 'ver', 'args' ); return true; }
 function check( $ok, $message ) { if ( ! $ok ) { throw new RuntimeException( $message ); } }
 
+function wp_style_is( $handle, $status ) { return in_array( $handle, $GLOBALS['styles'], true ); }
+function wp_enqueue_style( $handle, $src, $deps, $version ) { $GLOBALS['loaded'][] = $handle; }
+
 require dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-soft-nav.php';
 
 check( array( array( HS_Soft_Nav::class, 'register_script' ), 1 ) === $GLOBALS['hooks']['wp_enqueue_scripts'][0], 'The script is registered before the pages enqueue theirs' );
@@ -31,4 +34,11 @@ check( str_contains( HS_Soft_Nav::region( 'Bad Key"<', '' ), 'data-hs-swap="badk
 $rules = HS_Soft_Nav::exclude_script( array( 'a.js' ) );
 check( array( 'a.js', '/wp-content/mu-plugins/hs-soft-nav/soft-nav.js' ) === $rules && $rules === HS_Soft_Nav::exclude_script( $rules ), 'Exclusion added once' );
 check( 'x' === HS_Soft_Nav::exclude_script( 'x' ), 'Foreign values pass through' );
+$GLOBALS['styles'] = array( 'unrelated' );
+$GLOBALS['loaded'] = array();
+HS_Soft_Nav::tool_styles();
+check( array() === $GLOBALS['loaded'], 'No tool styles on unrelated pages' );
+$GLOBALS['styles'] = array( 'hs-archetypes', 'hs-card-library' );
+HS_Soft_Nav::tool_styles();
+check( array( 'hs-tool-controls' ) === $GLOBALS['loaded'], 'Shared controls load once' );
 echo "PASS\n";

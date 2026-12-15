@@ -250,6 +250,16 @@ check(!(await page.locator('.hscl-setpick[open]').count()) && await page.evaluat
 // does not switch the new header on.
 // Related sections are picture tiles.
 check(await page.locator('.hscl-related .hscl-related__art img').count() >= 5, 'Related sections show their art');
+// Both icons still point at the old list until the first response arrives.
+await page.evaluate(() => {
+	document.querySelector('.hscl-icons--class a[href*="class=mage"]').click();
+	document.querySelector('.hscl-icons--cost a[href*="cost=3"]').click();
+});
+await page.waitForURL(url => url.searchParams.get('class') === 'mage' && url.searchParams.get('cost') === '3');
+await page.waitForFunction(() => !document.documentElement.hasAttribute('data-hscl-busy'));
+check(await page.locator('.hscl-icons--class a[aria-current] img').getAttribute('alt') === 'Маг' &&
+	await page.locator('.hscl-icons--cost a[aria-current] .hscl-icons__on').textContent() === '3', 'Rapid class and mana filters compose');
+await page.goto(`${base}/library/`);
 // A picture that fails twice leaves a quiet placeholder, never a broken-image icon.
 const broken = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 await broken.route(/^https:\/\/(api\.kolodahearthstone\.com|art\.hearthstonejson\.com)\//, route => route.fulfill({ status: 404, body: '' }));
@@ -416,6 +426,7 @@ check(await page.evaluate(() => { const el = document.activeElement; return !!el
 fetches.length = 0;
 await page.locator('.hscl-modes a', { hasText: 'Вольный' }).hover();
 await page.waitForTimeout(400);
+check(await page.locator('.hscl-modes a', { hasText: 'Вольный' }).evaluate(a => getComputedStyle(a).backgroundColor === 'rgb(36, 83, 108)' && getComputedStyle(a).color === 'rgb(255, 255, 255)'), 'Hover keeps white text on a dark mode');
 check(fetches.some(u => u.endsWith('/library/wild/')), 'Hovering a tab prefetches it');
 const prefetched = fetches.length;
 await page.locator('.hscl-modes a', { hasText: 'Вольный' }).click();
@@ -662,6 +673,7 @@ await night.goto(`${base}/library/`);
 const themed = await night.evaluate(() => document.documentElement.getAttribute('data-hs-theme'));
 report.darkTheme = themed;
 if (themed === 'dark') {
+	check(await night.locator('.hscl-modes [aria-current]').evaluate(a => getComputedStyle(a).backgroundColor === 'rgb(255, 202, 95)' && getComputedStyle(a).color === 'rgb(8, 42, 66)'), 'Dark mode preserves the gold selection and navy label');
 	const fills = await night.evaluate(() => [...document.querySelectorAll('#hs-card-library select, #hs-card-library input, #hs-card-library .hscl-card, #hs-card-library .hscl-filters')].map(el => getComputedStyle(el).backgroundColor));
 	check(fills.every(fill => !/^rgb\(255, 255, 255\)$/.test(fill)), 'No white fills in the dark theme: ' + [...new Set(fills)].join(' '));
 	check(await night.locator('#hs-card-library [data-hs-light-style], #hs-card-library [style*="--hs-dark-surface"]').count() === 0, 'The dark theme script repaints nothing inside the library');
