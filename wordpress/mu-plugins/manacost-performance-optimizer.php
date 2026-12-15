@@ -31,7 +31,7 @@ final class Manacost_Performance_Optimizer {
 	/** Registers the frontend output-buffer hook. */
 	public static function boot(): void {
 		add_action( 'template_redirect', array( __CLASS__, 'start' ), -200 );
-		add_filter( 'rocket_buffer', array( __CLASS__, 'restore_image_sizes' ), 99 );
+		add_filter( 'rocket_buffer', array( __CLASS__, 'filter_rocket_images' ), 99 );
 		add_filter( 'rocket_buffer', array( __CLASS__, 'filter_font_delivery' ), PHP_INT_MAX );
 		add_filter( 'perfmatters_output_buffer', array( __CLASS__, 'filter_font_delivery' ), PHP_INT_MAX );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'move_jquery_to_footer' ), PHP_INT_MAX );
@@ -163,16 +163,21 @@ final class Manacost_Performance_Optimizer {
 	}
 
 	/**
+	 * Limit Rocket corrections to the same guest requests as the main buffer.
+	 *
+	 * @param string $html Buffered Rocket output.
+	 */
+	public static function filter_rocket_images( string $html ): string {
+		return self::should_optimize() ? self::restore_image_sizes( $html ) : $html;
+	}
+
+	/**
 	 * WP Rocket strips native lazy loading from excluded thumbnails and moves
 	 * deck sizes to JS. Without native lazy loading, "auto" can mean 100vw.
 	 *
 	 * @param string $html Public page after Rocket LazyLoad.
 	 */
 	public static function restore_image_sizes( string $html ): string {
-		if ( ! self::should_optimize() ) {
-			return $html;
-		}
-
 		if ( ! str_contains( $html, 'hs-cat-row__img' ) && ! str_contains( $html, 'manacost-native-thumbnail ' ) && ! str_contains( $html, 'deck-img-clickable' ) ) {
 			return $html;
 		}
