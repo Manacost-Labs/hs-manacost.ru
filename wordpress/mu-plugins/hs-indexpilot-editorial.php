@@ -8,6 +8,9 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/hs-indexpilot-editorial/topics.php';
+require_once __DIR__ . '/hs-indexpilot-editorial/dictionary.php';
+
 /** Resolve only editorial combinations whose meaning is known. Never change a template. */
 final class HS_IndexPilot_Editorial {
 
@@ -51,13 +54,11 @@ final class HS_IndexPilot_Editorial {
 		if ( ! is_array( $categories ) || ( false !== $tags && ! is_array( $tags ) ) ) {
 			return array();
 		}
-		$names = array();
-		foreach ( false === $tags ? array() : $tags as $tag ) {
-			if ( 'home' !== $tag->slug ) {
-				$names[] = mb_strtolower( trim( $tag->name ), 'UTF-8' );
-			}
-		}
-		return self::resolve( array_column( $categories, 'slug' ), $names );
+		$brief = HS_IndexPilot_Topics::selection( $categories, false === $tags ? array() : $tags );
+		return array(
+			'topic' => (string) ( $brief['topic'] ?? '' ),
+			'hub'   => (string) ( $brief['hub'] ?? '' ),
+		);
 	}
 
 	/**
@@ -72,15 +73,18 @@ final class HS_IndexPilot_Editorial {
 		if ( ! $selection ) {
 			return array();
 		}
-		$selection['queries'] = match ( $selection['group'] ) {
-			'decks' => array( 'колоды хс', 'топ колоды хс', 'колоды хартстоун', 'колода хс' ),
-			'zhrec' => array( 'колода жреца hearthstone', 'колода жреца', 'топ колоды жреца' ),
-			'bg'    => array( 'поля сражений сборки', 'hearthstone поля сражений сборки', 'хартстоун поля сражений сборки' ),
-			default => array(),
+		$selection['queries'] = HS_IndexPilot_Topics::QUERIES[ $selection['group'] ] ?? array();
+		$selection['intent']  = match ( $selection['group'] ) {
+			'bg'    => 'Выбрать сборку и понять, когда к ней переходить.',
+			'arena' => 'Выбрать класс и принять решение на драфте.',
+			'wild'  => 'Сравнить колоды Вольного формата.',
+			default => 'Сравнить колоды, выбрать подходящую и скопировать код.',
 		};
-		$selection['questions'] = 'bg' === $selection['group']
-			? array( 'Когда переходить в сборку?', 'Какие есть замены?', 'На каком патче проверен финальный стол?' )
-			: array( 'Как выбрать колоду?', 'Сколько нужно пыли?', 'Для какого формата и патча проверен код?' );
+		$selection['questions'] = match ( $selection['group'] ) {
+			'bg'    => array( 'Когда переходить в сборку?', 'Какие есть замены?', 'На каком патче проверен финальный стол?' ),
+			'arena' => array( 'Какой класс выбрать?', 'Что изменилось в ротации?', 'Откуда взяты данные о победах?' ),
+			default => array( 'Как выбрать колоду?', 'Сколько нужно пыли?', 'Для какого формата и патча проверен код?', 'Указаны источник, ранг, период и число игр?' ),
+		};
 		return $selection;
 	}
 
@@ -95,10 +99,29 @@ final class HS_IndexPilot_Editorial {
 		$decks    = in_array( 'top-decks-article', $categories, true );
 		$strategy = in_array( 'gajdy-po-strategijam-polej-srazhenij', $categories, true );
 		$bg       = $strategy || in_array( 'polya-srazhenij', $categories, true );
-		if ( $decks && ! $bg && ! in_array( 'volnyj-rezhim', $categories, true ) ) {
+		$arena    = in_array( 'arena-hearthstone', $categories, true );
+		$wild     = in_array( 'volnyj-rezhim', $categories, true );
+		if ( 1 !== count( array_filter( array( $arena, $wild, $decks, $bg ) ) ) ) {
+			return array();
+		}
+		if ( $arena ) {
+			return array(
+				'group' => 'arena',
+				'topic' => 'Арена Hearthstone',
+				'hub'   => '/category/gajdy-hearthstone/arena-hearthstone/',
+			);
+		}
+		if ( $wild ) {
+			return array(
+				'group' => 'wild',
+				'topic' => 'Вольный формат Hearthstone',
+				'hub'   => '/volnyj/',
+			);
+		}
+		if ( $decks ) {
 			return self::decks( $categories, $tags );
 		}
-		if ( $bg && ! $decks && ( $strategy || array_intersect( array( 'сборки', 'стратегии' ), $tags ) ) ) {
+		if ( $bg && ( $strategy || array_intersect( array( 'сборки', 'стратегии' ), $tags ) ) ) {
 			return array(
 				'group' => 'bg',
 				'topic' => 'Сборки Полей сражений',
@@ -146,3 +169,8 @@ final class HS_IndexPilot_Editorial {
 }
 
 add_action( 'indexpilot_register_variables', array( HS_IndexPilot_Editorial::class, 'register' ) );
+
+if ( is_admin() ) {
+	require_once __DIR__ . '/hs-indexpilot-editorial/admin.php';
+	add_action( 'plugins_loaded', array( HS_IndexPilot_Admin::class, 'boot' ), 20 );
+}

@@ -20,14 +20,14 @@
   },
   "rules": [
     {
-      "patterns": ["wordpress/mu-plugins/hs-indexpilot-editorial.php", "tests/test_indexpilot_editorial.py", "tests/fixtures/indexpilot-editorial.php", "ops/seo/indexpilot-queries.py"],
+      "patterns": ["wordpress/mu-plugins/hs-indexpilot-editorial.php", "wordpress/mu-plugins/hs-indexpilot-editorial/**", "tests/indexpilot/**", "tests/test_indexpilot_*.py", "tests/fixtures/indexpilot-*.php", "ops/seo/indexpilot-queries.py"],
       "owner": "indexpilot-editorial",
       "classified": true,
       "risk": "high",
-      "surfaces": ["seo", "wordpress-runtime"],
+      "surfaces": ["seo", "wordpress-runtime", "wp-admin", "editor"],
       "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["wordpress-seo-editorial", "wordpress-plugin-dev", "wp-plugin-development"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_indexpilot_editorial", "./ops/smoke-check.sh staging"]
+      "skills": ["wordpress-seo-editorial", "wordpress-plugin-dev", "wp-plugin-development", "wordpress-admin-ui", "wordpress-article-editor", "wordpress-accessibility", "playwright"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest discover -s tests -p 'test_indexpilot_*.py'", "make integration", "make visual", "./ops/smoke-check.sh staging"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-assets.php", "wordpress/mu-plugins/hs-assets/**", "tests/test_assets.py", "tests/fixtures/assets.php"],

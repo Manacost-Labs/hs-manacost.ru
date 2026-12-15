@@ -1,4 +1,5 @@
 """Read a local CSV of «Все запросы» from stdin and shortlist editorial topics."""
+import argparse
 import csv
 import json
 import sys
@@ -6,15 +7,28 @@ import sys
 FIELDS = {"Запрос", "Раздел", "Тема", "Класс", "Архетип / тип", "Показы", "Клики", "Что проверить"}
 
 
-def topic(row):
+CLASSES = {
+    "Жрец": "zhrec", "Маг": "mag", "Шаман": "shaman", "Воин": "voin", "Охотник": "oxotnik",
+    "Чернокнижник": "chernoknizhnik", "Разбойник": "razbojnik", "Рыцарь смерти": "death-knight",
+    "Паладин": "paladin", "Друид": "druid", "Охотник на демонов": "oxotnik-na-demonov",
+}
+
+
+def topic(row, expanded):
     if row["Что проверить"] in {"Уточнить смысл", "Бренд отдельно", "Чужой бренд", "Отделить от HS"}:
         return None
     if row["Раздел"] == "Поля сражений" and row["Тема"] == "Сборки и стратегии":
         return "bg"
+    if expanded and not row["Класс"] and not row["Архетип / тип"]:
+        if row["Раздел"] == "Арена" and row["Тема"] in {"Режим и гайды", "Классы и мета", "Карты и драфт"}:
+            return "arena"
+        if row["Раздел"] == "Вольный" and row["Тема"] in {"Колоды", "Мета"}:
+            return "wild"
     if row["Раздел"] != "Колоды без режима" or row["Архетип / тип"]:
         return None
-    if row["Тема"] == "Колоды по классам" and row["Класс"] == "Жрец":
-        return "zhrec"
+    if row["Тема"] == "Колоды по классам" and (expanded or row["Класс"] == "Жрец"):
+        if "rush royale" not in row["Запрос"].casefold():
+            return CLASSES.get(row["Класс"])
     if row["Тема"] in {"Подбор колоды", "Топ колод"} and not row["Класс"]:
         return "decks"
     return None
@@ -27,7 +41,7 @@ def number(value):
     return int(clean)
 
 
-def report(stream):
+def report(stream, expanded=False):
     rows = csv.reader(stream, strict=True)
     for _ in range(4):
         header = [cell.strip().lstrip("\ufeff") for cell in next(rows)]
@@ -51,7 +65,7 @@ def report(stream):
         count = number(row["Клики"])
         views = number(row["Показы"])
         clicks += count
-        key = topic(row)
+        key = topic(row, expanded)
         if not key:
             unassigned += 1
             continue
@@ -68,7 +82,10 @@ def report(stream):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--expanded", action="store_true", help="Include all classes, Arena and Wild")
+    args = parser.parse_args()
     try:
-        print(json.dumps(report(sys.stdin), ensure_ascii=False, indent=2))
+        print(json.dumps(report(sys.stdin, args.expanded), ensure_ascii=False, indent=2))
     except (ValueError, KeyError, StopIteration, csv.Error):
         sys.exit("Проверьте заголовок, числовые поля и уникальность запросов в CSV «Все запросы».")

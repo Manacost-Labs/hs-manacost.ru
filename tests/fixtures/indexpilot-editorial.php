@@ -5,6 +5,8 @@ class WP_Post {
 	public $post_status = 'publish';
 	public $post_password = '';
 }
+function get_option( $key, $default ) { return $default; }
+function is_admin() { return false; }
 function add_action( $hook, $callback ) { $GLOBALS['hooks'][ $hook ] = $callback; }
 function get_post( $id ) { return 12 === $id ? $GLOBALS['article'] : null; }
 function get_the_terms( $id, $taxonomy ) { return $GLOBALS['terms'][ $taxonomy ] ?? false; }
@@ -61,4 +63,15 @@ check( 'zhrec' === $brief['group'] && in_array( 'топ колоды жреца'
 check( ! empty( $brief['questions'] ) && 2 === count( $registry->vars ), 'editorial fields stay internal' );
 check( array() === HS_IndexPilot_Editorial::brief( array( 'novosti' ), array() ), 'no irrelevant prompts' );
 check( array() === HS_IndexPilot_Editorial::brief( array( 'top-decks-article', 'volnyj-rezhim' ), array() ), 'wild format excluded' );
+foreach ( HS_Manacost_SEO_Decks_Routes::CLASSES as $slug => $info ) {
+	$brief = HS_IndexPilot_Editorial::brief( array( 'top-decks-article', $info[2] ), array() );
+	check( ! empty( $brief['queries'] ) && ! empty( $brief['intent'] ), 'class queries ' . $slug );
+}
+check( 'arena' === HS_IndexPilot_Editorial::brief( array( 'arena-hearthstone' ), array() )['group'], 'arena' );
+check( 'wild' === HS_IndexPilot_Editorial::brief( array( 'volnyj-rezhim' ), array() )['group'], 'wild' );
+$rule = array( 'categories' => array( 7 ), 'tags' => array(), 'topic' => 'Класс', 'hub' => '/test/', 'synonyms' => array() );
+$exact = array( 'tags' => array( 42 ), 'topic' => 'Сборка' ) + $rule;
+check( 'Сборка' === HS_IndexPilot_Topics::match_rules( array( $rule, $exact ), array( 7 ), array( 42 ) )['topic'], 'most specific' );
+check( 'Класс' === HS_IndexPilot_Topics::match_rules( array( $exact, $rule ), array( 7 ), array() )['topic'], 'tag removed' );
+check( ! empty( HS_IndexPilot_Topics::match_rules( array( $rule, array( 'topic' => 'Другая' ) + $rule ), array( 7 ), array() )['conflict'] ), 'conflict' );
 echo "PASS\n";

@@ -15,8 +15,8 @@ class EditorialTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "PASS")
 
-    def report(self, data):
-        return subprocess.run(["python3", "ops/seo/indexpilot-queries.py"], cwd=ROOT,
+    def report(self, data, *options):
+        return subprocess.run(["python3", "ops/seo/indexpilot-queries.py", *options], cwd=ROOT,
                               input=data, capture_output=True, text=True, timeout=10)
 
     def test_export(self):
@@ -34,6 +34,16 @@ class EditorialTest(unittest.TestCase):
         self.assertEqual(data["topics"]["bg"]["clicks"], 39)
         self.assertEqual(data["unassigned"], 1)
         self.assertNotIn("неясно", result.stdout)
+
+    def test_expanded(self):
+        rows = (HEADER + "колода мага,Колоды без режима,Колоды по классам,Маг,,9,3,Наблюдать\n"
+                "колода охотника на демонов rush royale,Колоды без режима,Колоды по классам,Охотник на демонов,,1,0,Мало данных\n"
+                "арена хс,Арена,Режим и гайды,,,8,1,Наблюдать\n"
+                "wild meta,Вольный,Мета,,,8,1,Наблюдать\n")
+        self.assertEqual(json.loads(self.report(rows).stdout)["unassigned"], 4)
+        result = json.loads(self.report(rows, "--expanded").stdout)
+        self.assertEqual(set(result["topics"]), {"mag", "arena", "wild"})
+        self.assertEqual(result["unassigned"], 1)
 
     def test_reject_bad_exports(self):
         row = "приватно,Колоды без режима,Подбор колоды,,,2,1,Наблюдать\n"
