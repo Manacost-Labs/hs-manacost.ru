@@ -203,7 +203,7 @@ final class HS_Card_Library_Render {
 			$pair   = HS_Card_Library_Art::url( $big );
 			$srcset = ( '' === $fallback ) === ( '' === $pair[1] ) ? $url . ' 1x, ' . $pair[0] . ' 2x' : '';
 		}
-		return '<img' . ( $big && null === $art ? ' tabindex="0"' : '' ) . ' src="' . esc_url( $url ) . '"' . ( '' === $srcset ? '' : ' srcset="' . esc_attr( $srcset ) . '"' )
+		return '<img src="' . esc_url( $url ) . '"' . ( '' === $srcset ? '' : ' srcset="' . esc_attr( $srcset ) . '"' )
 			. ' width="' . $width . '" height="' . $height . '" alt="' . esc_attr( $alt ) . '"'
 			. ( $eager ? ' loading="eager" fetchpriority="high" data-no-lazy="1"' : ' loading="lazy"' )
 			. ' decoding="async" referrerpolicy="no-referrer"' . HS_Card_Library_Art::attributes( $fallback ) . '>';

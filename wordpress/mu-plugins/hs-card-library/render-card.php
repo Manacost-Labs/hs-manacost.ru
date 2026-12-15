@@ -231,7 +231,7 @@ final class HS_Card_Library_Render_Card {
 		$tiles = '';
 		foreach ( array_slice( $found, 0, 12 ) as $other ) {
 			$art    = HS_Card_Library_Art::tile( (string) $other['id'] );
-			$tiles .= '<li data-hscl-art="' . esc_url( HS_Card_Library_Art::card( $other )[0] ) . '">' . HS_Card_Tile::html(
+			$tiles .= '<li data-hscl-art="' . esc_url( HS_Card_Library_Art::card( $other, false )[0] ) . '">' . HS_Card_Tile::html(
 				(string) $other['id'],
 				(string) $other['name'],
 				is_numeric( $other['cost'] ) ? (int) $other['cost'] : null,

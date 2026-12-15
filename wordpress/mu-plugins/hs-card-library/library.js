@@ -534,7 +534,7 @@
 
 	// Read both rows before writing either one. A wrapped row may move in two dimensions.
 	function geometry(link) {
-		return { width: link.offsetWidth + 'px', transform: 'translate(' + link.offsetLeft + 'px,' + (link.offsetTop + link.offsetHeight - 3) + 'px)' };
+		return 'translate(' + link.offsetLeft + 'px,' + (link.offsetTop + link.offsetHeight - 3) + 'px) scaleX(' + link.offsetWidth + ')';
 	}
 
 	function bars() {
@@ -552,7 +552,7 @@
 				bar.setAttribute('aria-hidden', 'true');
 				row.list.appendChild(bar);
 			}
-			Object.assign(bar.style, row.position);
+			bar.style.transform = row.position;
 		});
 	}
 
@@ -1014,7 +1014,7 @@
 		if (tab) {
 			var bar = tab.querySelector('.hscl-tabbar');
 			if (bar) {
-				Object.assign(bar.style, geometry(link));
+				bar.style.transform = geometry(link);
 			}
 		}
 		if (link.closest('.hscl-links, .hscl-setpick, .hscl-view')) {
@@ -1057,16 +1057,27 @@
 
 	/* ---------- Grid preference ---------- */
 
-	var columns = document.documentElement.style.getPropertyValue('--hscl-columns') || '6';
+	var columns = document.documentElement.style.getPropertyValue('--hscl-initial-6') || '6';
+	var cap;
+	// Read the CSS breakpoint only at startup and resize, never while dragging or swapping lists.
+	function resizeDensity() {
+		var limit = Number(getComputedStyle(root).getPropertyValue('--hscl-cap')) || 6;
+		if (limit !== cap) {
+			cap = limit;
+			syncDensity();
+		}
+	}
 	function syncDensity() {
+		var count = Math.min(cap, Number(columns));
 		// Never invalidate inherited properties on the entire site during a drag.
 		root.querySelectorAll('.hscl-grid').forEach(function (grid) {
-			grid.style.setProperty('--hscl-columns', columns);
+			grid.style.setProperty('--hscl-columns', count);
 		});
 		var slider = root.querySelector('.hscl-density input');
-		if (slider) {
-			slider.value = columns;
-			slider.nextElementSibling.textContent = columns;
+		if (slider && cap > 3) {
+			slider.max = cap;
+			slider.value = count;
+			slider.nextElementSibling.textContent = count;
 		}
 	}
 	root.addEventListener('input', function (event) {
@@ -1086,7 +1097,7 @@
 	// proximity preloader never requests a table of renders. Reuse its popup for focus and taps.
 	var preview = null;
 	var touch = false;
-	var cardSelector = '.hscl-card, [data-hscl-art], .hscl-detail__card, .hscl-overview li';
+	var cardSelector = '.hscl-card, [data-hscl-art]';
 
 	function dismissPreview() {
 		if (!preview) return;
@@ -1217,7 +1228,7 @@
 
 	// The page itself is the first cache entry: going back to it needs no request.
 	remember(strip(location.href), { at: Date.now(), request: Promise.resolve({ html: root.outerHTML, title: document.title, meta: window.hsSoftNav.metadata(document.head), url: strip(location.href) }) });
-	syncDensity();
+	resizeDensity();
 	previous = location.href;
 	address('replaceState', { hscl: 1, y: window.scrollY, hsclOrder: history.state?.hsclOrder }, location.href);
 	neighbours();
@@ -1258,6 +1269,7 @@
 	});
 
 	window.addEventListener('resize', bars, { passive: true });
+	window.addEventListener('resize', resizeDensity, { passive: true });
 	if (document.fonts && document.fonts.ready) {
 		document.fonts.ready.then(bars);
 	}

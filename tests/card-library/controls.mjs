@@ -32,9 +32,30 @@ await desktop.getByRole('link', { name: 'Убрать: Маг', exact: true }).c
 await settled(desktop);
 assert.equal(desktop.url(), base + '/library/wild/?sort=name');
 assert.ok(await desktop.evaluate(() => window.samePage && !!window.hsSoftNav));
-await desktop.getByRole('slider', { name: 'Карт в ряду' }).press('ArrowLeft');
+const slider = desktop.getByRole('slider', { name: 'Карт в ряду' });
+const columnCount = page => page.locator('.hscl-grid').first().evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+const resize = async (width, cap) => {
+	await desktop.setViewportSize({ width, height: 900 });
+	await desktop.waitForFunction(cap => document.querySelector('.hscl-density input').max === String(cap), cap);
+};
+await slider.press('ArrowLeft');
 await desktop.reload();
-assert.equal(await desktop.locator('.hscl-grid').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length), 5);
+assert.equal(await columnCount(desktop), 5);
+await resize(768, 4);
+assert.equal(await slider.inputValue(), '4');
+assert.equal(await columnCount(desktop), 4);
+await resize(1151, 6);
+assert.equal(await slider.inputValue(), '5', 'Resize keeps the saved choice');
+for (const [width, cap] of [[1150, 5], [1024, 5], [1023, 4], [768, 4], [1440, 6]]) {
+	await resize(width, cap);
+	await slider.press('Home');
+	for (let n = 3; n <= cap; n++) {
+		if (n > 3) await slider.press('ArrowRight');
+		assert.equal(await columnCount(desktop), n, 'Every slider step changes the grid at ' + width);
+	}
+}
+await slider.press('ArrowLeft');
+assert.equal(await desktop.locator('.hscl-modes .hscl-tabbar').evaluate(el => getComputedStyle(el).transitionProperty), 'transform');
 const links = desktop.locator('.hscl-card__link');
 const order = await links.evaluateAll(items => items.map(item => item.href));
 await links.nth(6).hover();
@@ -63,13 +84,17 @@ await prev.waitFor({ state: 'visible' });
 assert.equal(await prev.getAttribute('href'), order.at(-1), 'Previous crosses a pagination boundary in the same order');
 const fixture = JSON.parse(readFileSync('.artifacts/card-library/fixture.json', 'utf8'));
 await desktop.goto(base + fixture.card.path);
-for (const selector of ['.hscl-detail__card img', '.hscl-tiles .hs-alg-tile']) {
-	await desktop.mouse.move(1, 1);
-	await desktop.waitForSelector(popup, { state: 'hidden' });
-	await desktop.locator(selector).first().hover();
-	await desktop.waitForSelector(popup);
-	assert.ok(!(await desktop.locator(popup + ' img').getAttribute('src')).includes('hs_tooltip_img='));
-}
+const checkDetail = async () => {
+	const image = desktop.locator('.hscl-detail__card img');
+	assert.equal(await image.getAttribute('tabindex'), null);
+	await image.hover();
+	assert.equal(await desktop.locator('.hscl-detail__card.hs-card-tooltip').count(), 0);
+	assert.equal(await desktop.locator(popup).count(), 0);
+};
+await checkDetail();
+await desktop.locator('.hscl-tiles .hs-alg-tile').first().hover();
+await desktop.waitForSelector(popup);
+assert.ok(!(await desktop.locator(popup + ' img').getAttribute('src')).includes('hs_tooltip_img='));
 await desktop.goto(base + '/library/?view=table');
 await desktop.locator('.hscl-table--cards tbody tr td').first().hover();
 await desktop.waitForSelector(popup);
@@ -89,16 +114,24 @@ await settled(desktop);
 assert.equal(desktop.url(), base + '/library/battlegrounds/minions/');
 await desktop.locator('.hscl-card__link').nth(1).click();
 await desktop.waitForURL(/minions\/.+-\d+\/$/);
-await desktop.locator('.hscl-detail__card img').focus();
-await desktop.waitForSelector(popup);
+await checkDetail();
 await desktop.context().close();
 
 const phone = await open(true, 390);
 await phone.goto(base + '/library/');
+for (const [width, count] of [[767, 3], [359, 2], [390, 3]]) {
+	await phone.setViewportSize({ width, height: 900 });
+	assert.ok(await phone.locator('.hscl-density').isHidden());
+	await phone.waitForFunction(count => getComputedStyle(document.querySelector('.hscl-grid')).gridTemplateColumns.split(' ').length === count, count);
+}
 await phone.locator('.hscl-card__zoom').first().tap();
 await phone.waitForSelector('dialog.hs-lightbox[open]');
 assert.equal(await phone.locator(popup).count(), 0);
-await phone.goto(base + '/library/battlegrounds/minions/');
+await phone.goto(base + '/library/battlegrounds/');
+await phone.locator('.hscl-overview a[href$="/minions/"]').tap();
+await phone.waitForURL(base + '/library/battlegrounds/minions/');
+await settled(phone);
+assert.equal(await phone.locator(popup).count(), 0, 'One tap opens the category without a preview');
 const minion = phone.locator('.hscl-card__link').first();
 const path = await minion.getAttribute('href');
 await minion.tap();

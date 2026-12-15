@@ -267,7 +267,7 @@ final class HS_Card_Library_Render_List {
 		foreach ( $cards as $index => $card ) {
 			$stats = $card['stats'] ?? null;
 			// The row leads to the card page (the grid and the card page open the picture full size).
-			$html .= '<tr data-hscl-art="' . esc_url( HS_Card_Library_Art::card( $card )[0] ) . '"><th scope="row">' . HS_Card_Tile::html(
+			$html .= '<tr data-hscl-art="' . esc_url( HS_Card_Library_Art::card( $card, false )[0] ) . '"><th scope="row">' . HS_Card_Tile::html(
 				(string) $card['id'],
 				(string) $card['name'],
 				null === $card['cost'] ? null : (int) $card['cost'],

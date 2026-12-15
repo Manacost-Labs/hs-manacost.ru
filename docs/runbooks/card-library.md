@@ -62,8 +62,11 @@ path).
 
 The sticky bar keeps the search visible on small screens. Left/Right move between tabs and Escape
 clears search. Each active choice has a removal link. A 3–6 column preference (`hscl-columns`) is
-read before paint and capped on narrow screens. The article tooltip uses the visible card art or a
-local/direct full card for tiles. Touch opens the lightbox on zoom links. Other cards preview on the
+applied before paint. The slider follows the grid limit (4 at 768–1023 px, 5 at 1024–1150 px,
+6 above that). Below 768 px the grid has 3 columns (2 below 360 px) and no slider. The article
+tooltip uses the visible grid art or a
+local/direct full card for tiles. Overview links open their category directly, and large detail images
+have no preview. Touch opens the lightbox on zoom links. Other cards preview on the
 first tap and follow the link on the second. The current list order stays in the tab (`hscl-order`).
 Adjacent pages load only at list boundaries. Direct visits browse the same class or Battlegrounds pool.
 

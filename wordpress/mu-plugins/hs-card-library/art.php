@@ -102,20 +102,20 @@ final class HS_Card_Library_Art {
 	/**
 	 * Address of a constructed card's picture and its fallback.
 	 *
-	 * @param array<string, mixed> $card Card row (id, img).
+	 * @param array<string, mixed> $card     Card row (id, img).
+	 * @param bool                 $fallback Reserve a proxy fallback only for a displayed image.
 	 * @return array{0: string, 1: string} Source and fallback ('' when the picture is stored).
 	 */
-	public static function card( array $card ): array {
+	public static function card( array $card, bool $fallback = true ): array {
 		$id  = (string) ( $card['id'] ?? '' );
 		$img = (string) ( $card['img'] ?? '' );
 		if ( 1 !== preg_match( '/^[A-Za-z0-9_]{2,40}$/D', $id ) ) {
-			return self::url( $img );
+			return $fallback ? self::url( $img ) : array( $img, '' );
 		}
 		$render  = self::RENDER . $id . '.png';
 		$sources = $img === $render || '' === $img ? array( $render ) : array( $render, $img );
-		// Until the render is stored the reader sees the provider's picture (it loads in Russia), and the
-		// proxy brings the render when that fails.
-		return self::pick( 'c' . md5( implode( '|', $sources ) ), $sources, '' === $img ? $render : $img, $render );
+		// Until the render is stored, use the provider's picture (it loads in Russia). Tooltips need no proxy.
+		return self::pick( 'c' . md5( implode( '|', $sources ) ), $sources, '' === $img ? $render : $img, $fallback ? $render : '' );
 	}
 
 	/**

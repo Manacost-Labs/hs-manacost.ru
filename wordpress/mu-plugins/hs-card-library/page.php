@@ -361,7 +361,7 @@ final class HS_Card_Library_Page {
 	/** Set the grid before the first paint, even if the footer script is deferred. */
 	public static function density(): void {
 		if ( self::current() ) {
-			wp_print_inline_script_tag( "try{const hsclSize=localStorage.getItem('hscl-columns');if(/^[3-6]$/.test(hsclSize))document.documentElement.style.setProperty('--hscl-columns',hsclSize)}catch(e){}" );
+			wp_print_inline_script_tag( "try{const hsclSize=localStorage.getItem('hscl-columns');if(/^[3-6]$/.test(hsclSize))for(let n=4;n<=6;n++)document.documentElement.style.setProperty('--hscl-initial-'+n,Math.min(n,hsclSize))}catch(e){}" );
 		}
 	}
 
