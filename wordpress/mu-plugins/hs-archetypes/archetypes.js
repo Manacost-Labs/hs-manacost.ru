@@ -976,7 +976,13 @@
 			if (controller) controller.abort();
 			wanted = page;
 			grid.removeAttribute('aria-busy');
-			if (page === current) return;
+			if (page === current) {
+				// Back changes the address before its response arrives. A click can cancel that swap.
+				if (add && (Number(new URL(location.href).searchParams.get('builds')) || 1) !== current) {
+					window.history.pushState(null, '', url.href);
+				}
+				return;
+			}
 
 			grid.setAttribute('aria-busy', 'true');
 			// Collapse bursts of clicks into a single request for the final page.

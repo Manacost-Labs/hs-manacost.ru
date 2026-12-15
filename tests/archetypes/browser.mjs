@@ -525,6 +525,16 @@ check(await page.evaluate(() => window.pagerDocument) && await builds.count() ==
 await page.goBack();
 await page.waitForFunction(() => document.querySelectorAll('#hs-arch-decks .deck-card').length === 6);
 check(!page.url().includes('builds=') && await page.evaluate(() => window.pagerDocument), 'Back restores the initial page without reloading');
+await pager.locator('[data-step="1"]').click();
+await page.waitForURL(/builds=2#/);
+const restoredBuilds = await pager.evaluate(nav => new Promise(resolve => {
+	window.addEventListener('popstate', () => {
+		nav.querySelector('[data-step="1"]').click();
+		resolve(nav.dataset.page === '2' && new URL(location.href).searchParams.get('builds') === '2');
+	}, { once: true });
+	history.back();
+}));
+check(restoredBuilds, 'Next immediately after Back keeps the visible builds and URL in sync');
 await page.locator('#hs-arch-decks [data-hs-arch-view="cards"]').click();
 
 // Mulligan: card tiles with Russian names and the change beside them; a tile opens the site lightbox.
