@@ -356,7 +356,8 @@ html[data-hs-theme="dark"] #hs-archetypes {
 	display: block;
 	width: 44px;
 	height: 44px;
-	border-radius: 4px;
+	overflow: hidden;
+	border-radius: 50%;
 	object-fit: cover;
 	background: var(--arch-subtle);
 }
@@ -372,6 +373,25 @@ html[data-hs-theme="dark"] #hs-archetypes {
 #hs-archetypes .hs-arch-thumb--crest {
 	display: grid;
 	place-items: center;
+}
+
+#hs-archetypes .hs-arch-thumb--crest picture {
+	display: none;
+}
+
+#hs-archetypes .hs-arch-thumb--crest :is(.hs-arch-thumb__crest, .hs-arch-crest) {
+	position: static;
+	width: 44px;
+	height: 44px;
+	object-fit: contain;
+}
+
+/* The theme caps all images at their parent's width. Keep the cropped portrait centred. */
+#hs-archetypes .deck-card .deck-list-card-art img {
+	max-width: none;
+	width: 128%;
+	height: 128%;
+	object-fit: cover;
 }
 
 /* ---------- Tables ---------- */
@@ -669,7 +689,7 @@ html[data-hs-theme="dark"] #hs-archetypes {
 /* Mulligan lists: the tile, then the winrate change outside it. */
 #hs-archetypes ul.hs-arch-mull li {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 4.2em;
+	grid-template-columns: minmax(0, 330px) 4.2em;
 	gap: 10px;
 	align-items: center;
 }
@@ -699,7 +719,35 @@ html[data-hs-theme="dark"] #hs-archetypes {
 	font-size: 12.5px;
 }
 
+#hs-archetypes table.hs-arch-table.hs-arch-table--cards thead th {
+	background: var(--arch-navy);
+	color: #fff;
+	padding-block: 12px;
+}
+
+#hs-archetypes .hs-arch-table.hs-arch-table--cards thead th button {
+	color: inherit;
+}
+
+#hs-archetypes .hs-arch-table--cards tbody tr:nth-child(even) {
+	background: var(--arch-subtle);
+}
+
+#hs-archetypes .hs-arch-table--cards td {
+	border-left: 1px solid var(--arch-line);
+	font-size: 16px;
+	font-weight: 700;
+}
+
+#hs-archetypes a.hs-alg-tile.hs-card-tooltip {
+	display: flex !important;
+	background: #24221d !important;
+	border: 2px solid #4b4434 !important;
+	color: #fff;
+}
+
 #hs-archetypes .hs-arch-table--cards th.hs-arch-table__card {
+	width: 34%;
 	min-width: 220px;
 	padding-block: 4px;
 }
@@ -722,7 +770,7 @@ html[data-hs-theme="dark"] #hs-archetypes {
 }
 
 /* Sort and view buttons: flat, the pressed one navy. Shown once the script can use them. */
-#hs-archetypes :is(.hs-arch-order, .hs-arch-view-toggle) {
+#hs-archetypes .hs-arch-view-toggle {
 	display: inline-flex;
 	margin: 0 0 10px;
 	border: 1px solid var(--arch-line);
@@ -730,11 +778,11 @@ html[data-hs-theme="dark"] #hs-archetypes {
 	background: var(--arch-surface);
 }
 
-#hs-archetypes:not(.is-enhanced) :is(.hs-arch-order, .hs-arch-view-toggle, .hs-arch-unfold) {
+#hs-archetypes:not(.is-enhanced) :is(.hs-arch-view-toggle, .hs-arch-unfold) {
 	visibility: hidden;
 }
 
-#hs-archetypes :is(.hs-arch-order, .hs-arch-view-toggle) button {
+#hs-archetypes .hs-arch-view-toggle button {
 	min-height: 36px;
 	padding: 6px 12px;
 	border: 0;
@@ -747,21 +795,21 @@ html[data-hs-theme="dark"] #hs-archetypes {
 	cursor: pointer;
 }
 
-#hs-archetypes :is(.hs-arch-order, .hs-arch-view-toggle) button + button {
+#hs-archetypes .hs-arch-view-toggle button + button {
 	border-left: 1px solid var(--arch-line);
 }
 
-#hs-archetypes :is(.hs-arch-order, .hs-arch-view-toggle) button:hover {
+#hs-archetypes .hs-arch-view-toggle button:hover {
 	background: var(--arch-subtle);
 	color: var(--arch-ink);
 }
 
-#hs-archetypes :is(.hs-arch-order, .hs-arch-view-toggle) button[aria-pressed="true"] {
+#hs-archetypes .hs-arch-view-toggle button[aria-pressed="true"] {
 	background: var(--arch-navy);
 	color: #fff;
 }
 
-html[data-hs-theme="dark"] #hs-archetypes :is(.hs-arch-order, .hs-arch-view-toggle) button[aria-pressed="true"] {
+html[data-hs-theme="dark"] #hs-archetypes .hs-arch-view-toggle button[aria-pressed="true"] {
 	background: #2d4f63;
 }
 
@@ -1011,6 +1059,10 @@ html[data-hs-theme="dark"] #hs-archetypes :is(.hs-arch-order, .hs-arch-view-togg
 }
 
 #hs-archetypes .hs-arch-all {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
 	margin-top: 14px;
 }
 

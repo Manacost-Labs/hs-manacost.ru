@@ -9,10 +9,7 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * A deck archetype page (/deck-archetype/<slug>/) lists the site's decks of an archetype; the archetype
- * page (/archetypes/<slug>/) shows its statistics. They answer different searches and both stay indexable:
- * each links to the other. The small term map is written by the import, so the deck page reads one short
- * option instead of the whole snapshot.
+ * Mapped archives share one landing page with the statistics. Unmatched terms stay on the deck feed.
  */
 final class HS_Archetypes_Links {
 
@@ -36,7 +33,7 @@ final class HS_Archetypes_Links {
 
 	/** Hook registration. */
 	public static function register(): void {
-		add_action( 'hs_deck_archetype_before_list', array( self::class, 'print_link' ) );
+		add_action( 'template_redirect', array( self::class, 'redirect_archive' ), 2 );
 		add_filter( 'hs_decks_archetype_page', array( self::class, 'deck_page' ), 10, 2 );
 	}
 
@@ -192,19 +189,32 @@ final class HS_Archetypes_Links {
 	}
 
 	/**
-	 * Print the statistics link above the deck list.
+	 * Only redirect to a live page for the requested format.
 	 *
-	 * @param mixed $term Queried deck archetype term.
+	 * @param int    $term_id Term id.
+	 * @param string $mode    Deck feed format.
 	 */
-	public static function print_link( $term ): void {
-		if ( ! $term instanceof WP_Term ) {
+	public static function archive_path( int $term_id, string $mode ): string {
+		$target = self::target( $term_id );
+		if ( null === $target || ! in_array( $mode, array( '', 'standart', 'volnyj' ), true ) ) {
+			return '';
+		}
+		$format = '' === $mode ? $target['format'] : ( 'volnyj' === $mode ? 'wild' : 'standard' );
+		$lookup = get_option( self::LOOKUP, array() );
+		$slug   = (string) ( $lookup[ $format ]['terms'][ $term_id ] ?? '' );
+		return '' !== $slug && null !== HS_Archetypes_Data::item( $format, $slug ) ? HS_Archetypes_Page::detail_path( $format, $slug ) : '';
+	}
+
+	/** Preserve feeds, unsupported modes and terms outside the catalogue. */
+	public static function redirect_archive(): void {
+		if ( ! is_tax( 'deck_archetype' ) || is_feed() || ! in_array( $_SERVER['REQUEST_METHOD'] ?? '', array( 'GET', 'HEAD' ), true ) ) {
 			return;
 		}
-		$target = self::target( (int) $term->term_id );
-		if ( null === $target ) {
-			return;
+		$mode = $_GET['hs_mode'] ?? ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- read-only, strict allowlist in archive_path.
+		$path = is_string( $mode ) ? self::archive_path( get_queried_object_id(), $mode ) : '';
+		if ( '' !== $path && wp_safe_redirect( $path, 301, 'Manacost' ) ) {
+			exit;
 		}
-		echo '<p class="hs-archetype-stats-link"><a href="' . esc_url( $target['url'] ) . '">' . esc_html( 'Статистика архетипа «' . $term->name . '»: винрейт по рангам' . ( 'standard' === $target['format'] ? ', муллиган и матчапы' : ' и лучшие сборки' ) ) . '</a></p>';
 	}
 
 	/**
@@ -302,7 +312,7 @@ final class HS_Archetypes_Links {
 		foreach ( array_chunk( array_keys( $codes ), 200 ) as $chunk ) {
 			$marks = implode( ',', array_fill( 0, count( $chunk ), '%s' ) );
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- hourly cron lookup of published decks by code.
-			$found = $wpdb->get_results( $wpdb->prepare( "SELECT m.meta_value AS code, p.ID AS id FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id AND p.post_type = 'hs_deck' AND p.post_status = 'publish' WHERE m.meta_key = '_deck_code' AND m.meta_value IN ($marks)", $chunk ), ARRAY_A );
+			$found = $wpdb->get_results( $wpdb->prepare( "SELECT m.meta_value AS code, p.ID AS id FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id AND p.post_type = 'hs_deck' AND p.post_status = 'publish' AND p.post_password = '' WHERE m.meta_key = '_deck_code' AND m.meta_value IN ($marks) AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} flags WHERE flags.post_id = p.ID AND flags.meta_key IN ('_hide_from_feed','_hs_deck_archived') AND flags.meta_value = '1')", $chunk ), ARRAY_A );
 			foreach ( (array) $found as $row ) {
 				$url = get_permalink( (int) $row['id'] );
 				if ( ! is_string( $url ) || '' === $url ) {

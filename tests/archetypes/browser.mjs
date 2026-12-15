@@ -474,7 +474,7 @@ check(await page.locator('#hs-archetypes .hs-arch-section:empty, #hs-archetypes 
 meta = await head(page);
 check(meta.canonical[0].endsWith(`/archetypes/${fixture.top.slug}/`) && !meta.robots.includes('noindex'), 'Detail canonical and indexable');
 check((await page.title()).includes(fixture.top.name) && (await page.locator('.hs-cat-head__crumbs').textContent()).includes('Архетипы') && meta.schema.includes('"BreadcrumbList"') && meta.schema.includes('"about"'), 'Detail title, breadcrumbs and schema');
-check(await page.locator(`#hs-archetypes a[href$="${new URL(fixture.term).pathname}"]`).count() >= 1, 'Detail links the deck collection of the archetype');
+check(await page.locator('#hs-arch-site').count() === 1 && await page.locator('#hs-archetypes a[href*="/deck-archetype/"]').count() === 0, 'Decks are embedded without duplicate archive links');
 check(await page.locator(`#hs-archetypes a[href="${fixture.deck}"]`).count() >= 1, 'The site deck with the same code is linked');
 // Table of contents jumps to a section.
 await page.locator('#hs-archetypes .hs-arch-toc a[href="#hs-arch-matchups"]').click();
@@ -514,6 +514,12 @@ const tile = page.locator('#hs-arch-mulligan .hs-arch-mull .hs-alg-tile').first(
 const tileBox = await tile.evaluate(node => { const style = getComputedStyle(node); return { height: node.getBoundingClientRect().height, display: style.display, gem: getComputedStyle(node.querySelector('.hs-alg-tile__cost')).backgroundColor }; });
 check(tileBox.display === 'flex' && tileBox.height >= 34 && tileBox.height <= 48 && tileBox.gem !== 'rgba(0, 0, 0, 0)', 'Tiles take the shared tile style: ' + JSON.stringify(tileBox));
 await tile.scrollIntoViewIfNeeded();
+for (const target of [tile, page.locator('.hs-arch-table--cards .hs-alg-tile').first()]) {
+	await target.hover();
+	await page.locator('.hs-tooltip-box.is-visible').first().waitFor();
+	await page.keyboard.press('Escape');
+	await page.locator('.hs-tooltip-box.is-visible').first().waitFor({state: 'hidden'});
+}
 await tile.click();
 await page.waitForFunction(() => /\/512x\/[A-Za-z0-9_]+\.png$/.test(document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || ''), null, { timeout: 15000 });
 check(await page.locator('#image-modal:visible').count() === 0 && new URL(page.url()).pathname === `/archetypes/${fixture.top.slug}/`, 'A tile opens the full card in the site lightbox, not a new page');
@@ -552,9 +558,7 @@ const heat = page.locator('#hs-arch-heat-list > li');
 check(await heat.count() >= 5 && await page.locator('#hs-arch-heat-list .hs-arch-crest').count() === await heat.count(), 'Class matchups are crest cells');
 const heatColour = await heat.evaluateAll(cells => cells.map(cell => [cell.dataset.wr, getComputedStyle(cell).backgroundColor]));
 check(new Set(heatColour.map(([, colour]) => colour)).size > 2, 'Heat cells are coloured by winrate');
-await page.locator('#hs-arch-matchups [data-hs-arch-order="games"]').click();
-const byGames = await heat.evaluateAll(cells => cells.map(cell => Number(cell.dataset.games)));
-check(byGames.every((value, index) => index === 0 || byGames[index - 1] >= value) && await page.locator('#hs-arch-matchups [data-hs-arch-order="games"]').getAttribute('aria-pressed') === 'true', 'Class matchups reorder by games in place');
+check(await page.locator('[data-hs-arch-order]').count() === 0, 'No redundant sort controls');
 const versus = page.locator('#hs-arch-matchups .hs-arch-table--versus tbody tr');
 check(await versus.count() === fixture.standard - 1 && await versus.filter({ visible: true }).count() === 12, 'Archetype matchups show twelve rows first');
 await page.locator('#hs-arch-matchups [data-hs-arch-unfold]').click();
@@ -567,15 +571,14 @@ check(versusWr.every((value, index) => index === 0 || versusWr[index - 1] >= val
 const siblings = page.locator('#hs-arch-siblings .hs-arch-rows > li');
 check(await siblings.count() >= 1 && await page.locator(`#hs-arch-siblings a[href$="/archetypes/${fixture.top.slug}/"]`).count() === 0, 'Other archetypes of the class exclude the current one');
 check(await page.locator('#hs-arch-siblings .hs-arch-thumb').count() === await siblings.count() && /%/.test(await siblings.first().locator('.hs-arch-rows__wr').textContent()), 'Sibling rows have art and a winrate');
-check(await page.locator('#hs-arch-site .deck-card').count() >= 1 && await page.locator('#hs-arch-site .hs-arch-all a').count() === 1, 'Site decks are feed cards with one link to all of them');
+check(await page.locator('#hs-arch-site .deck-card').count() >= 1, 'Site decks on the detail page');
 await page.screenshot({ path: `${shots}/detail-1440.png`, fullPage: true });
 // Wild detail: no mulligan or class data; archetype matchups and builds stay.
 await page.goto(`${base}/archetypes/wild/${fixture.wildTop}/`);
 check(await page.locator('#hs-arch-mulligan, #hs-arch-heat-list').count() === 0 && await page.locator('#hs-arch-decks').count() === 1 && await page.locator('#hs-arch-matchups .hs-arch-table--versus').count() === 1, 'Wild detail leaves out sections without data');
 
-// The deck collection page links back to the statistics.
-await page.goto(fixture.term);
-check(await page.locator(`.hs-archetype-stats-link a[href$="/archetypes/${fixture.top.slug}/"]`).count() === 1, 'Deck archetype page links to the statistics');
+const mapped = await page.goto(fixture.term);
+check(mapped.request().redirectedFrom() && new URL(page.url()).pathname === `/archetypes/${fixture.top.slug}/`, 'Mapped term resolves directly to the single archetype page');
 // Feed deck cards: «Об архетипе» is the site's own archetype page with its art, never HearthPulse.
 await page.goto(fixture.deck);
 const archetypeBox = page.locator(`.deck-archetype-link--site[href$="/archetypes/${fixture.top.slug}/"]`);

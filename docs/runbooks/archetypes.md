@@ -101,7 +101,7 @@ column headers, data and real empty-state messages. SEO text lives in the title,
 - a summary: games, winrate, popularity, turns and duration;
 - winrate by rank and period;
 - the masthead shows the archetype's signature card art (below);
-- up to five builds: the three most played and the best winrate builds with enough games, in the deck
+- up to 40 validated, distinct builds by games played, six per page, in the deck
   feed's two views (filter `hs_decks_embed` of the decks plugin, `rows` + `wrap`). «Картинки» is the
   feed card: name, class and format, the card list as card tiles in place of the deck image, the code
   field with «Скопировать код», games and winrate. «Список» is the feed row: class crest, card
@@ -118,7 +118,7 @@ column headers, data and real empty-state messages. SEO text lives in the title,
   the opening hand fewer than max(20, 1% of the most kept card) times are hidden;
 - matchups (Standard: class and archetype; Wild: archetype only):
   - against classes, a grid of crest cells tinted by distance from 50 % (`--hs-heat`), games in small
-    print, ordered in place by winrate, games or class;
+    print, sorted by winrate;
   - against archetypes (legend, current patch, from the matchup matrix), a sortable table with art,
     a tinted winrate and how often the opponent is met, a tally of favourable / even / hard matchups,
     twelve rows first and «Все матчапы (N)» unfolding the rest in place.
@@ -126,10 +126,9 @@ column headers, data and real empty-state messages. SEO text lives in the title,
 - inline-SVG winrate and popularity trends, with one point a day for up to 120 days;
 - «Другие архетипы: <класс>»: up to eight archetypes of the class by popularity, as rows with art,
   winrate and popularity;
-- «Колоды на сайте»: the four newest published, not archived decks of the archetype's
-  `deck_archetype` term as feed cards in the same two views (without the archetype box, which would
-  point at this page; the deck image opens in the same site lightbox as the card tiles, not the feed's
-  `#image-modal`), and one «Все колоды архетипа (N)» button to `/deck-archetype/<term>/`;
+- «Колоды на сайте» lists published, unarchived decks for the matching term and format in
+  reverse publication order. The two views share the same preference. Each section shows six
+  decks at a time and links to the next page within this archetype.
 - under the related blocks: the archetype in the other format, when it has a page there, and «Все
   архетипы Стандарта / Вольного формата».
 
@@ -146,8 +145,7 @@ whole grid at once. The click's own frame only changes the class; the first card
 site's archetype page of the deck's format, with the archetype's art and name (filter
 `hs_decks_archetype_page`, answered by `HS_Archetypes_Links::deck_page()` from the option
 `hs_archetypes_lookup`: by archetype term, else by name within the class). Without a page there is no
-box; deck cards never link to HearthPulse. The archetype term page (`/deck-archetype/<term>/`) links
-«Статистика архетипа» to the same page by the same lookup, and shows nothing without a match. A changed
+box. A changed
 lookup (compared in a fixed order, so the API's row order alone is no change) and switching the section
 off or on fire `hs_archetypes_lookup_updated`, which makes the decks plugin rebuild its cached feed HTML.
 A deploy that changes the deck card markup bumps `FEED_MARKUP_VERSION`; purge the WP Rocket copy of the
@@ -156,14 +154,13 @@ feed after the promote.
 Lists with filters (rank, period, class, sort) are `noindex, follow` with the canonical on the plain list.
 An archetype page with fewer than 1000 games is `noindex, follow` and stays out of the sitemap.
 
-## Canonical split with `/deck-archetype/<term>/`
+## Archive redirects
 
-The decks plugin's taxonomy pages hold the site's own deck collections. They stay indexable and canonical
-for «колоды <архетип>». `/archetypes/<slug>/` is a different intent: statistics such as winrate by rank,
-mulligan and matchups. The two cross-link and neither canonicalises to the other:
-- the statistics page links to the term;
-- the term template fires `hs_deck_archetype_before_list`, and this plugin prints a link to the
-  statistics there.
+The canonical archetype page contains both statistics and decks. For a live mapping,
+`/deck-archetype/<term>/` redirects with HTTP 301 to the corresponding `/archetypes/`
+detail URL, preferring Standard unless the request selects Wild. Feeds, unsupported formats
+and unmapped terms keep their archive. The `builds` and `site_decks` parameter pages use
+`noindex, follow` and canonicalise to the clean detail URL.
 
 Terms are matched by the `_hs_archetype_key` term meta, which equals the detector's normalised name.
 

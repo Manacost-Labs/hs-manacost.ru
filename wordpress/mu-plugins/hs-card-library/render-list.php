@@ -170,7 +170,7 @@ final class HS_Card_Library_Render_List {
 		}
 		$rarities = array( '' => array( 'Все', '' ) );
 		foreach ( HS_Card_Library_Data::RARITIES as $slug => $info ) {
-			$rarities[ $slug ] = array( $info[1], $icons . 'rarity-' . ( 'free' === $slug ? 'common' : $slug ) . '.webp', $info[1] );
+			$rarities[ $slug ] = array( $info[1], 'free' === $slug ? '' : $icons . 'rarity-' . $slug . '.webp', $info[1] );
 		}
 		$present = array_count_values( array_column( $all, 'set' ) );
 		$sets    = array( '' => array( 'Все наборы', '' ) );
@@ -239,7 +239,7 @@ final class HS_Card_Library_Render_List {
 					. ( 'played' === $sort ? '<span>Сыграна <b>' . esc_html( HS_Card_Library_Render::count( (int) $stats['played'] ) ) . '</b></span>' : '' );
 			}
 			// The picture opens full size in the site lightbox; the name leads to the card page.
-			$html .= '<li class="hscl-card"><a class="hscl-card__zoom" href="' . esc_url( HS_Card_Library_Art::full( $card ) ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $card['name'] ) . '">'
+			$html .= '<li class="hscl-card" data-rarity="' . esc_attr( $card['rarity'] ?? '' ) . '" data-type="' . esc_attr( $card['type'] ?? '' ) . '"><a class="hscl-card__zoom" href="' . esc_url( HS_Card_Library_Art::full( $card ) ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $card['name'] ) . '">'
 				. HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, $index < HS_Card_Library_Render::EAGER, '', HS_Card_Library_Art::card( $card ) )
 				. '</a><a class="hscl-card__link" href="' . esc_url( $url ) . '"><span class="hscl-card__name">' . esc_html( $card['name'] ) . '</span></a>'
 				. ( '' === $meta ? '' : '<span class="hscl-card__stats">' . $meta . '</span>' ) . '</li>';

@@ -635,8 +635,10 @@ foreach ($pages as $path => $title) {
 $html = (string) request('/library/');
 check(str_contains($html, 'aria-current="page">Стандарт<'), 'Standard mode is current');
 check(48 === substr_count($html, 'class="hscl-card"'), 'One page holds 48 cards');
+check(48 === substr_count($html, 'data-rarity="') && !str_contains($html, 'data-hscl-art='), 'Only compact tiles use previews, grid cards carry rarity');
+check(1 === substr_count($html, 'rarity-common.webp') && str_contains($html, '>Базовая</a>'), 'Basic stays selectable without a second common gem');
 check(str_contains($html, 'rel="next"'), 'Pages link onwards');
-check(1 === preg_match('/<li class="hscl-card"><a class="hscl-card__zoom" href="[^"]+" rel="nofollow" data-hs-lightbox data-caption="[^"]+"><img [^>]+><\/a><a class="hscl-card__link" href="([^"]+)"/', $html, $first) && str_contains($html, 'В колодах <b>'), 'Grid shows deck share; the picture opens in the lightbox, the name leads to the card');
+check(1 === preg_match('/<li class="hscl-card"[^>]*><a class="hscl-card__zoom" href="[^"]+" rel="nofollow" data-hs-lightbox data-caption="[^"]+"><img [^>]+><\/a><a class="hscl-card__link" href="([^"]+)"/', $html, $first) && str_contains($html, 'В колодах <b>'), 'Grid shows deck share; the picture opens in the lightbox, the name leads to the card');
 $popular = HS_Card_Library_Filters::constructed(HS_Card_Library_Snapshot::cards('standard'), 'standard', HS_Card_Library_Filters::selection(['view' => 'list'], []), HS_Card_Library_Snapshot::stats('standard')['rows'])[0];
 check(home_url(HS_Card_Library_Page::card_path($popular)) === $first[1], 'Most popular card comes first');
 $html = (string) request('/library/wild/');
@@ -718,10 +720,21 @@ check(str_contains($detail, 'class="hscl-neighbours"') && str_contains($detail, 
 $minions = (string) request('/library/battlegrounds/minions/');
 check(str_contains($minions, 'tribe-beast.webp') && !str_contains($minions, '<select name="tribe"') && str_contains($minions, '/tier1.webp'), 'Local tribe and tier pictures');
 check(str_contains((string) request('/library/battlegrounds/minions/?tribe=beast'), '<input type="hidden" name="tribe" value="beast">'), 'Tribe survives form submission');
-check(str_contains($minions, 'Таверна 1') && str_contains($minions, 'Уровень таверны'), 'Minions grouped by tavern tier');
+check(1 === preg_match('~<h2 class="hscl-tier"><img [^>]+/tier1.webp"[^>]*>Уровень таверны 1</h2>~u', $minions), 'Minions grouped by tavern tier with a badge');
+$seen = [];
+foreach ([[3], [3, 5], [5], [5, 0]] as $index => $expected) {
+    $sorted = (string) request($warpPath . '?sort=tier&page=' . ($index + 1));
+    preg_match_all('~<h2 class="hscl-tier">(?:<img [^>]+>Уровень таверны (\d)|Без уровня)</h2>~u', $sorted, $headings);
+    check(array_map('intval', $headings[1]) === $expected, 'Each page repeats the continuing tier and keeps unranked cards last');
+    preg_match_all('~class="hscl-card__link" href="([^"]+)"~', $sorted, $links);
+    check(count($links[1]) === ($index < 3 ? 48 : 20), 'Tier dividers do not consume card slots');
+    $seen = array_merge($seen, $links[1]);
+}
+check(count(array_unique($seen)) === count($timewarped), 'No timewarped cards lost or repeated across pages');
 $archive = (string) request('/library/battlegrounds/minions/?pool=archive');
 check(str_contains($archive, 'aria-current="true">Архив<') && !HS_Card_Library_Meta::indexable(), 'Archive is a noindex filter');
 $impact = (string) request('/library/battlegrounds/minions/?sort=impact');
+check(!str_contains($impact, 'class="hscl-tier"'), 'Impact sort keeps a global ranking');
 check(str_contains($impact, 'Влияние <b>'), 'Impact order shows impact');
 $trinkets = (string) request('/library/battlegrounds/trinkets/');
 check(str_contains($trinkets, 'Выбирают <b>') && str_contains($trinkets, 'name="group"'), 'Trinkets show pick rate and the group filter');
@@ -782,7 +795,7 @@ HS_Card_Library_Art::enqueue();
 unset($options['hs_card_library_art_queue'], $scheduled[HS_Card_Library_Art::HOOK]);
 $art_fetched = [];
 $html = (string) request('/library/');
-preg_match('/<li class="hscl-card"><a class="hscl-card__zoom" href="([^"]+)"[^>]*><img src="([^"]+)"([^>]*)>/', $html, $first_art);
+preg_match('/<li class="hscl-card"[^>]*><a class="hscl-card__zoom" href="([^"]+)"[^>]*><img src="([^"]+)"([^>]*)>/', $html, $first_art);
 check(str_starts_with($first_art[2], 'https://api.kolodahearthstone.com/') && str_contains($first_art[3], 'data-fallback="https://hs-manacost.ru/?hs_tooltip_img=' . rawurlencode('https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/')), 'Before the art is stored a card shows the provider picture with the proxied render as its one fallback');
 check(str_contains($first_art[3], 'onerror="') && str_contains(html_entity_decode($first_art[3]), "classList.add('is-broken')"), 'A picture that fails twice is hidden over its placeholder');
 check(str_starts_with($first_art[1], 'https://art.hearthstonejson.com/v1/render/latest/ruRU/512x/') && !str_contains($html, 'href="https://hs-manacost.ru/?hs_tooltip_img='), 'The lightbox opens the 512 px render from its source until it is stored, never a proxy link');
@@ -804,7 +817,7 @@ check(0 === $result['left'] && $result['stored'] >= 48 + $total, 'One pass store
 check(in_array('https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/' . reset($wild)['id'] . '.png', $art_fetched, true) && [] === array_filter($art_fetched, static fn($url) => str_contains($url, 'hs_tooltip_img')), 'The job asks the render host first and never the rate-limited proxy');
 check([] === ($options['hs_card_library_art_queue'] ?? []) && !empty($purged), 'The queue is empty and cached pages are dropped');
 $html = (string) request('/library/');
-preg_match('/<li class="hscl-card"><a class="hscl-card__zoom" href="[^"]+"[^>]*><img src="([^"]+)"([^>]*)>/', $html, $first_art);
+preg_match('/<li class="hscl-card"[^>]*><a class="hscl-card__zoom" href="[^"]+"[^>]*><img src="([^"]+)"([^>]*)>/', $html, $first_art);
 check(1 === preg_match('#^https://fixture\.invalid/wp-content/uploads/hs-card-library/art/c/[0-9a-f]{2}/c[0-9a-f]{32}\.webp$#', $first_art[1]) && !str_contains($first_art[2], 'data-fallback'), 'A stored card is served from uploads without a fallback: ' . $first_art[1]);
 $table = (string) request('/library/?view=table');
 check(!str_contains($table, 'art.hearthstonejson.com/v1/256x/') && 1 === preg_match('#<img class="hs-alg-tile__art" src="https://fixture\.invalid/wp-content/uploads/hs-card-library/art/t/#', $table), 'Table tiles come from uploads');

@@ -121,7 +121,9 @@ function wp_unslash($value) { return $value; }
 function sanitize_text_field($text) { return trim((string) preg_replace('/[\r\n\t ]+/', ' ', strip_tags((string) $text))); }
 function wp_make_link_relative($url) { return (string) preg_replace('#^https?://[^/]+#', '', (string) $url); }
 function status_header($code) { $GLOBALS['status'] = $code; }
-function taxonomy_exists($taxonomy) { return false; }
+function taxonomy_exists($taxonomy) { return $taxonomy === 'deck_archetype' && !empty($GLOBALS['sitemap_terms']); }
+function get_terms($args) { return $GLOBALS['sitemap_terms']; }
+function get_term_link($term, $tax) { return home_url('/deck-archetype/' . $term->slug . '/'); }
 function wp_next_scheduled($hook) { return $GLOBALS['scheduled'][$hook] ?? false; }
 function wp_schedule_event($time, $recurrence, $hook) { $GLOBALS['scheduled'][$hook] = $time; $GLOBALS['recurrence'] = $recurrence; return true; }
 function wp_schedule_single_event($time, $hook) { $GLOBALS['scheduled'][$hook] = $time; $GLOBALS['single'][] = $hook; return true; }
@@ -514,7 +516,7 @@ $latin = array_filter(array_map('html_entity_decode', $named[1]), static fn(stri
 check(count($named[1]) > 10 && [] === $latin, 'Card names are Russian when a Russian name exists: ' . implode(', ', $latin));
 check(str_contains($page, 'Озарение') && !str_contains($page, '>Innervate<'), 'A name missing from the API comes from the site card dictionary');
 // Matchups against archetypes, with the class heat grid.
-check(str_contains($page, 'class="hs-arch-heat"') && str_contains($page, 'style="--hs-heat:') && str_contains($page, 'data-hs-arch-order="wr"'), 'Class matchups are a heat grid with order buttons');
+check(str_contains($page, 'class="hs-arch-heat"') && str_contains($page, 'style="--hs-heat:') && !str_contains($page, 'data-hs-arch-order'), 'Class matchups are a heat grid without order buttons');
 check(str_contains($page, 'hs-arch-table--versus') && str_contains($page, '<dt>Выгодных</dt>') && 1 === substr_count($page, '<tr class="is-folded">'), 'Archetype matchups table folds past twelve rows');
 preg_match_all('#<tr(?: class="is-folded")?><th scope="row" class="hs-arch-table__text" data-value="[^"]*"><a class="hs-arch-name" href="https://hs-manacost.ru/archetypes/([a-z0-9-]+)/"#', $page, $versus);
 check(count($versus[1]) === 13 && !in_array('c-thun-druid', $versus[1], true), 'Every other Standard archetype is a matchup row, the archetype itself is not');
@@ -634,12 +636,24 @@ check('https://hs-manacost.ru/archetypes/c-thun-druid/' === ($deck_page(['names'
 check(null === $deck_page(['names' => ["C'Thun Druid"], 'class' => 'mage']), 'A name of another class does not match');
 check(null === $deck_page(['names' => ["C'Thun Druid"], 'format' => 'wild']) && null === $deck_page(['names' => ['Нет такого']]), 'Without a page in the format there is no link');
 check(['url' => 'x'] === HS_Archetypes_Links::deck_page(['url' => 'x'], ['format' => 'standard']), 'An earlier answer is kept');
-ob_start();
-HS_Archetypes_Links::print_link(new WP_Term(77, 'Друид К\'Туна', 'druid-ktuna'));
-$link = ob_get_clean();
-check(str_contains($link, 'href="https://hs-manacost.ru/archetypes/c-thun-druid/"') && str_contains($link, 'муллиган'), 'Deck archetype pages link to the statistics');
-ob_start();
-HS_Archetypes_Links::print_link(new WP_Term(78, 'Другое', 'other'));
-check('' === ob_get_clean(), 'Unlinked terms print nothing');
+check('/archetypes/c-thun-druid/' === HS_Archetypes_Links::archive_path(77, ''), 'Mapped archive redirects to the current detail page');
+require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-seo-audit/class-sections-sitemap.php';
+$sitemap_terms = [(object)['term_id'=>77,'slug'=>'mapped','count'=>1], (object)['term_id'=>78,'slug'=>'legacy','count'=>1]];
+check([home_url('/deck-archetype/legacy/')] === HS_Manacost_SEO_Sections_Sitemap::archetype_urls(), 'Only unmapped archives in legacy sitemap');
+$sitemap_terms = [];
+check('' === HS_Archetypes_Links::archive_path(78, ''), 'Unmapped archive remains available');
+check('' === HS_Archetypes_Links::archive_path(77, 'unknown'), 'Unknown mode stays on the archive');
+$sample = array_map(static fn($n) => ['code' => 'code'.$n, 'games' => 80-$n, 'wr' => null], range(1, 15));
+check($sample === HS_Archetypes_Data::pick_decks($sample), 'Keep every available build even with a small sample');
+$extraKey = HS_Archetypes_Data::extra_option('standard', 'c-thun-druid');
+$original = $options[$extraKey]['decks'];
+$options[$extraKey]['decks'] = array_fill(0, 7, $original[0]);
+$one = page('/archetypes/c-thun-druid/');
+check(6 === substr_count($one, 'class="hs-arch-code"') && str_contains($one, '?builds=2#hs-arch-decks'), 'First page limits card renders and links to the remaining builds');
+$two = page('/archetypes/c-thun-druid/?builds=2');
+check(1 === substr_count($two, 'class="hs-arch-code"') && str_contains($two, 'Сборка 7') && str_contains($two, '/archetypes/c-thun-druid/#hs-arch-decks'), 'Page two preserves numbering and links back to the clean URL');
+$options[$extraKey]['decks'] = $original;
+check(!HS_Archetypes_Seo::indexable(), 'Paginated builds are not competing canonical pages');
+unset($_GET['builds']);
 
 echo "PASS\n";

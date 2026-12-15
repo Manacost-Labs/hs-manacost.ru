@@ -83,7 +83,24 @@ check(str_contains($optimized, 'data-bg="/control.webp"'), 'WP Rocket rewrites a
 check(substr_count($html, '/crests/mage.webp') === 3 && substr_count($html, 'hs-arch-crest--none') === 3, 'Crests on both axes and mobile');
 check(str_starts_with($optimized, $html), 'WP Rocket leaves the complete matchup markup unchanged');
 $view['items']['shadow-priest']['class'] = '../unknown';
-check(HS_Matchups_Render::page('standard', $defaults, $view) === $html, 'Unknown classes use the empty crest');
+check(HS_Matchups_Render::page('standard', $defaults, $view) === $html, 'Unknown classes use the same fallback');
+check(str_contains($html, 'data-initial="Ж"'), 'Cyrillic initial without a class');
+check(!str_contains($html, 'class="mu-pages"'), 'No paging for a single window');
+$large = $view;
+for ($i = 3; $i <= 43; ++$i) {
+    $slug = 'deck-' . $i;
+    $large['items'][$slug] = ['name' => "Колода $i", 'slug' => $slug, 'class' => 'mage'];
+    $large['pop'][$slug] = $large['totals'][$slug] = 1.0;
+}
+$paged = HS_Matchups_Render::page('standard', ['group' => '4', 'row_group' => '2'] + $defaults, $large);
+check(str_contains($paged, 'Ваш архетип · строки') && str_contains($paged, '21–40 из 43'), 'Row position');
+check(str_contains($paged, 'Соперник · столбцы') && str_contains($paged, '31–40 из 43'), 'Column position');
+foreach (['?group=4"', '?group=4&amp;row_group=3"', '?group=3&amp;row_group=2"', '?group=5&amp;row_group=2"'] as $query) {
+    check(str_contains($paged, $query), "Independent previous and next links $query");
+}
+$last = HS_Matchups_Render::page('standard', ['group' => '5', 'row_group' => '3'] + $defaults, $large);
+check(substr_count($last, '41–43 из 43') === 2 && str_contains($last, 'Колода 43'), 'Partial final windows');
+check(!str_contains($last, 'group=6') && !str_contains($last, 'row_group=4'), 'No next link past last window');
 check(count($purges) === 1 && count($purges[0]) === 4, 'Both routes on both hosts');
 do_action('hs_archetypes_sync_result', ['updated' => 0]);
 check(count($purges) === 1, 'Avoid purging unchanged catalogue');

@@ -131,6 +131,10 @@ class HS_Decks_Manager {
         add_shortcode('hs_deck_archetype', array($this, 'archetype_shortcode'));
         // Read-only embed for other sections (archetype statistics): the feed's own list rows and cards.
         add_filter('hs_decks_embed', array($this, 'embed_markup'), 10, 2);
+        // Share the archive's decoded format and cache with the statistics page.
+        add_filter('hs_decks_archetype_ids', function ($ids, $term_id, $mode) {
+            return $this->get_archetype_deck_ids_for_decoded_mode($term_id, $mode);
+        }, 10, 3);
         // Mana costs of the feed's card database (dbf => cost) for sections whose card names come without costs.
         add_filter('hs_decks_card_mana', array($this, 'card_mana_filter'));
         add_action('wp_ajax_copy_deck_code', array($this, 'track_copy'));

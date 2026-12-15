@@ -142,7 +142,7 @@ class HomepageVisibilityTest(unittest.TestCase):
 		);
 
         $cards = [];
-        foreach (['1591', '9', '24', '26', '1036'] as $category) {{
+        foreach (['1591', '9', '24', '26', '1036', 12345] as $category) {{
             $cards[$category] = HS_Homepage_Visibility::filter_block_query([
                 'cat' => $category,
                 'posts_per_page' => '1',
@@ -151,7 +151,23 @@ class HomepageVisibilityTest(unittest.TestCase):
             ], []);
         }}
 
+        $other_blocks = [];
+        foreach ([
+            ['cat' => '26', 'posts_per_page' => 3],
+            ['cat' => '26', 'orderby' => 'meta_value_num'],
+            ['cat' => '26,1036'],
+            ['cat' => '-26'],
+            ['cat' => '0'],
+            [],
+        ] as $query) {{
+            $other_blocks[] = HS_Homepage_Visibility::filter_block_query(
+                $query + ['posts_per_page' => 1, 'orderby' => 'post_modified'],
+                []
+            );
+        }}
+
         echo json_encode([
+            'other_blocks' => $other_blocks,
             'cards' => $cards,
             'actions' => $GLOBALS['actions'],
             'filters' => $GLOBALS['filters'],
@@ -220,19 +236,24 @@ class HomepageVisibilityTest(unittest.TestCase):
             visibility_clause,
         )
 
-    def test_only_the_three_homepage_rubric_cards_use_publication_date(self) -> None:
+    def test_single_category_homepage_cards_use_publication_date(self) -> None:
         cards = self.run_plugin()["cards"]
         archive = self.run_plugin(front_page=False)["cards"]
-        for category in ("1591", "9", "24"):
+        for category in ("1036", "26", "1591", "9", "24", "12345"):
             card = cards[category]
             self.assertEqual("date", card["orderby"])
             self.assertEqual("DESC", card["order"])
-            self.assertEqual(category, card["cat"])
+            self.assertEqual(category, str(card["cat"]))
             self.assertEqual("publish", card["post_status"])
             self.assertEqual("NOT EXISTS", card["meta_query"]["0"]["compare"])
             self.assertEqual("post_modified", archive[category]["orderby"])
-        for category in ("26", "1036"):
-            self.assertEqual("post_modified", cards[category]["orderby"])
+
+    def test_lists_popularity_and_non_category_cards_keep_their_sort(self) -> None:
+        blocks = self.run_plugin()["other_blocks"]
+        self.assertEqual(
+            ["post_modified", "meta_value_num", "post_modified", "post_modified", "post_modified", "post_modified"],
+            [block["orderby"] for block in blocks],
+        )
 
     def test_archive_or_non_post_query_is_not_changed(self) -> None:
         archive_result = self.run_plugin(front_page=False)

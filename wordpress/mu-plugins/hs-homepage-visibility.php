@@ -168,11 +168,11 @@ final class HS_Homepage_Visibility {
 			return $args;
 		}
 
-		// Blue posts, beginner guides and Warcraft lore should feature new releases even after archive edits.
+		// Single-category cards should feature new releases even after archive edits.
 		if (
 			'post_modified' === ( $args['orderby'] ?? '' ) &&
 			in_array( $args['posts_per_page'] ?? null, array( 1, '1' ), true ) &&
-			in_array( $args['cat'] ?? null, array( '1591', '9', '24' ), true )
+			self::is_single_category( $args['cat'] ?? null )
 		) {
 			$args['orderby'] = 'date';
 			$args['order']   = 'DESC';
@@ -275,6 +275,19 @@ final class HS_Homepage_Visibility {
 		}
 
 		return in_array( $post_type, array( '', 'any', 'post' ), true );
+	}
+
+	/**
+	 * Match one positive category ID, excluding lists and negative IDs.
+	 *
+	 * @param mixed $category WordPress cat query argument.
+	 */
+	private static function is_single_category( $category ): bool {
+		if ( is_int( $category ) ) {
+			return $category > 0;
+		}
+
+		return is_string( $category ) && 1 === preg_match( '/^[1-9][0-9]*$/D', $category );
 	}
 }
 
