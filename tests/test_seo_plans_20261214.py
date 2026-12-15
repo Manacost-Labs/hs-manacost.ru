@@ -30,8 +30,10 @@ class SeoPlans20261214Test(unittest.TestCase):
         self.assertIn("popstate", js)
         # Brawl mode precedence over Standard deckstring format byte.
         self.assertIn("in_array((string) $term->slug, array('tavern', 'arena'), true)", php)
-        # Local archetype page is the primary destination of "Все колоды архетипа".
-        self.assertIn("'all_external' => false", php)
+        # "Все колоды архетипа" goes to the local archetype page and can never be an outside link.
+        self.assertIn("$this->get_archetype_mode_url($archetype_url, $mode_slug)", php)
+        self.assertNotIn("all_external", php)
+        self.assertNotIn("Статистика на HearthPulse", php)
         # Deterministic deck indexing policy synced across HTML robots and X-Robots-Tag.
         self.assertIn("function is_deck_indexable(", php)
         self.assertIn("X-Robots-Tag: noindex, follow", php)
