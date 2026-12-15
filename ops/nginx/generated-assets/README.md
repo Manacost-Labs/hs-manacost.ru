@@ -39,3 +39,34 @@ installed version before restoring its saved copy. Restore only touched
 vhosts, retire the two new includes, validate with `nginx -t`, reload and
 repeat the node checks. Roll back earlier nodes in reverse order if required.
 The old key prefix becomes active again. No global purge is necessary.
+
+## Temporary fallback for stale HTML
+
+This update applies to nodes already using the v2 key. Leave the vhosts
+and existing cache keys in place. The allowlist in resources/static-cache.conf
+covers ten public URLs observed in minified-asset 404s. The origin returns
+a relative 307 only for an absent generated script or stylesheet on GET
+or HEAD. The browser requests the original on the same host, including
+the query string. This preserves relative CSS references and the existing
+first-party analytics route. Unlisted assets retain the existing 404 policy.
+
+Run the isolated nginx test above first. It verifies repeat misses, temporary
+redirects, method handling and the transition to MISS and HIT on publication.
+Check the deployed templates for drift, including Moscow, which may have a
+different cache configuration. Do not copy a London vhost to another node.
+Back up each affected file privately with its mode, owner and checksum.
+Apply the new cache-policy.conf and edge.conf together on each compatible
+proxy before enabling the origin rule. Verify nginx -t and the normal health
+checks per node. Confirm that a 307 cannot be stored or advertised as
+immutable on every route, including any external cache. Hold origin activation
+if any route still caches redirects. Staging keeps its authentication and
+analytics policy. For the origin, update only resources/static-cache.conf and
+test the resulting full configuration before an approved graceful reload.
+
+Check a naturally missing allowlisted asset, if available, and one existing
+asset on both domains via the origin and each proxy. Do not remove minified
+files to elicit a miss. Confirm same-host Location, no-store, original MIME,
+successful script or CSS delivery and no redirect chain. Compare min_asset_404
+and final asset errors over equal, non-overlapping windows after a deployment.
+To roll back, restore the origin file first. Restore both proxy snippets as
+a pair per node. Recheck nginx -t before each reload and repeat the probes.

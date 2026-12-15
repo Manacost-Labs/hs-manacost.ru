@@ -114,6 +114,47 @@ class GeneratedAssetTest(unittest.TestCase):
                         if server.poll() is not None:
                             self.fail((folder / "error.log").read_text())
                         time.sleep(0.02)
+                # Stale HTML may outlive individual WP Rocket files. A temporary
+                # same-host redirect keeps CSS-relative URLs and proxy routes valid.
+                for path in (
+                    "wp-content/mu-plugins/manacost-site-navigation.js",
+                    "wp-content/mu-plugins/hs-manacost-category-archive/category-archive.js",
+                    "wp-content/plugins/td-composer/legacy/Newspaper/js/tdLogin.js",
+                    "wp-content/plugins/td-composer/legacy/Newspaper/js/tdPostImages.js",
+                    "wp-content/plugins/td-composer/legacy/Newspaper/js/tdAjaxCount.js",
+                    "wp-content/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js",
+                    "wp-content/themes/Newspaper_new/style.css",
+                    "wp-content/plugins/td-standard-pack/Newspaper/assets/css/td_standard_pack_main.css",
+                    "wp-content/plugins/td-composer/legacy/Newspaper/assets/css/td_legacy_main.css",
+                    "mca/script.js",
+                ):
+                    if path != "mca/script.js":
+                        original = POLICY.parents[2] / path.replace("wp-content/", "wordpress/", 1)
+                        self.assertTrue(original.is_file(), path)
+                    generated = "wp-content/cache/min/1/" + path
+                    url = "/" + generated + "?ver=42&v=1"
+                    for _ in range(2):
+                        response, _body = self.request(port, url)
+                        self.assertEqual(response.status, 307, path)
+                        self.assertEqual(response.getheader("Location"), "/" + path + "?ver=42&v=1")
+                        self.assertEqual(response.getheader("X-Proxy-Cache"), "MISS")
+                        self.assertEqual(response.headers.get_all("Cache-Control"), ["no-store"])
+                    response, body = self.request(port, url, method="HEAD")
+                    self.assertEqual((response.status, body), (307, b""))
+                    response, _body = self.request(port, url, method="POST")
+                    self.assertEqual(response.status, 405)
+                    self.assertIsNone(response.getheader("Location"))
+                    file = folder / generated
+                    file.parent.mkdir(parents=True, exist_ok=True)
+                    file.write_bytes(b"minified")
+                    for cache in ("MISS", "HIT"):
+                        response, body = self.request(port, url)
+                        self.assertEqual((response.status, body), (200, b"minified"))
+                        self.assertEqual(response.getheader("X-Proxy-Cache"), cache)
+                for other in ("1/mca/other.js", "2/mca/script.js", "1/wp-content/themes/other/style.css"):
+                    response, _body = self.request(port, "/wp-content/cache/min/" + other)
+                    self.assertEqual(response.status, 404)
+                    self.assertIsNone(response.getheader("Location"))
                 for ext in ("js", "css", "mjs"):
                     with self.subTest(ext=ext):
                         path = f"wp-content/cache/min/1/late.{ext}"
@@ -141,10 +182,10 @@ class GeneratedAssetTest(unittest.TestCase):
                     server.wait(timeout=5)
 
     @staticmethod
-    def request(port, path):
+    def request(port, path, method="GET"):
         client = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
         try:
-            client.request("GET", path)
+            client.request(method, path)
             response = client.getresponse()
             return response, response.read()
         finally:
