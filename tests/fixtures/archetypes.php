@@ -702,4 +702,11 @@ $options[$extraKey]['decks'] = $original;
 check(!HS_Archetypes_Seo::indexable(), 'Paginated builds are not competing canonical pages');
 unset($_GET['builds']);
 
+$withExtras = 'AAECAR8B978HAAABARH3vwcAAA==';
+require_once __DIR__ . '/../../wordpress/plugins/wp-manacost-decks_old/includes/class-deckstring-helper.php';
+check([] === HS_Archetypes_Data::sideboard_ids($withExtras), 'Without the feed hook the archetypes module stays independent of the decoder');
+Unified_HS_Deckstring_Helper::init();
+check([17] === HS_Archetypes_Data::sideboard_ids($withExtras), 'Only the sideboard DBF crosses the feed hook');
+check([] === HS_Archetypes_Data::sideboard_ids('invalid'), 'Malformed deck strings add no sideboard cards');
+
 echo "PASS\n";

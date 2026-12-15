@@ -492,15 +492,8 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 * @return list<int>
 	 */
 	public static function sideboard_ids( string $code ): array {
-		if ( ! class_exists( 'Unified_HS_Deckstring_Helper' ) ) {
-			return array();
-		}
-		$deck = Unified_HS_Deckstring_Helper::decode( $code );
-		$ids  = array();
-		foreach ( is_array( $deck ) ? ( $deck['sideboards'] ?? array() ) : array() as $group ) {
-			$ids += $group;
-		}
-		return array_map( 'intval', array_keys( $ids ) );
+		$ids = apply_filters( 'hs_decks_sideboard_ids', array(), $code );
+		return is_array( $ids ) ? array_values( array_filter( array_map( 'intval', $ids ) ) ) : array();
 	}
 
 	/**
