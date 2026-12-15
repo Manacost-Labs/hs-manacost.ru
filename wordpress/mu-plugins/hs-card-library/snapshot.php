@@ -225,7 +225,7 @@ final class HS_Card_Library_Snapshot {
 	 * Long texts of one card.
 	 *
 	 * @param int $dbf Card dbf id.
-	 * @return array{text: string, flavor: string, artist: string}
+	 * @return array{text: string, flavor: string, artist: string, media: string}
 	 */
 	public static function texts( int $dbf ): array {
 		$chunk = self::chunk_of( self::CARDS_OPTION, $dbf );
@@ -233,6 +233,7 @@ final class HS_Card_Library_Snapshot {
 		return array(
 			'text'   => is_array( $row ) ? (string) ( $row['text'] ?? '' ) : '',
 			'flavor' => is_array( $row ) ? (string) ( $row['flavor'] ?? '' ) : '',
+			'media'  => is_array( $row ) ? (string) ( $row['media'] ?? '' ) : '',
 			'artist' => is_array( $row ) ? (string) ( $row['artist'] ?? '' ) : '',
 		);
 	}

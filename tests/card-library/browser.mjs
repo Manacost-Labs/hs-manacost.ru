@@ -470,6 +470,11 @@ response = await page.goto(`${base}${fixture.card.path}`);
 check(response.status() === 200 && (await page.locator('h1').textContent()).trim() === fixture.card.name, 'Card page heading');
 check(await page.locator('.hscl-detail img').first().evaluate(img => img.complete && img.naturalWidth > 0), 'Card art loads');
 check((await page.locator('#hs-card-library').textContent()).includes('Статистика в колодах'), 'Card statistics');
+const illustration = page.locator('.hscl-gallery .hscl-illustration img').first();
+await illustration.press('Enter');
+await page.waitForSelector('dialog.hs-lightbox[open]');
+check(await page.locator('dialog.hs-lightbox .hs-lightbox__image').getAttribute('src') === await illustration.getAttribute('src'), 'Illustration opens from keyboard without a provider link');
+await page.keyboard.press('Escape');
 tags = await head(page);
 check(local(tags.canonical[0]) === fixture.card.path && !tags.robots.includes('noindex') && tags.description.length >= 70, 'Card page is indexable with its own canonical');
 const rankLink = page.locator('[aria-labelledby="hscl-rank"] a:not([aria-current])').first();
@@ -501,6 +506,23 @@ check(response.status() === 200 && await page.locator('.hscl-modes [aria-current
 check(await page.locator('.hscl-overview li').count() >= 5, 'Overview of every kind');
 await save(page, 'battlegrounds');
 await page.screenshot({ path: `${shots}/battlegrounds-desktop.png`, animations: 'disabled' });
+const overviewLinks = () => page.locator('.hscl-section .hscl-card__link').evaluateAll(links => links.map(link => link.href));
+const directOverview = await overviewLinks();
+await page.goto(base + '/library/');
+await page.evaluate(() => {
+	const observer = new MutationObserver(() => {
+		if (!document.querySelector('.hscl-overview')) return;
+		window.firstOverviewCards = document.querySelectorAll('.hscl-section .hscl-card__link').length;
+		observer.disconnect();
+	});
+	observer.observe(document.querySelector('#hs-card-library'), { childList: true, subtree: true });
+});
+await page.locator('.hscl-modes a[href$="/battlegrounds/"]').click();
+await page.waitForURL(base + '/library/battlegrounds/');
+await settled();
+const firstCards = await page.evaluate(() => window.firstOverviewCards);
+check(firstCards > 0 && firstCards <= 4 && directOverview.length > firstCards, 'Overview sections share the first tab batch');
+assert.deepEqual(await overviewLinks(), directOverview, 'Batched overview preserves every card and its order');
 await Promise.all([page.waitForURL(`${base}/library/battlegrounds/minions/`), page.locator('.hscl-overview a').first().click()]);
 await settled();
 check(page.url() === `${base}/library/battlegrounds/minions/`, 'Overview leads to minions');
@@ -527,7 +549,9 @@ check(await page.locator('.hscl-card').count() > 0, 'Archive lists removed minio
 response = await page.goto(`${base}${fixture.minion.path}`);
 check(response.status() === 200 && (await page.locator('h1').textContent()).trim() === fixture.minion.name, 'Battlegrounds card page');
 check((await page.locator('#hs-card-library').textContent()).includes('Среднее место'), 'Minion statistics');
+check(await page.locator('.hscl-metrics dd').count() >= 3 && await page.locator('.hscl-metrics meter').count() > 0 && await page.locator('#hs-card-library table').count() === 0 && await overflow(page) <= 0, 'Minion statistics fit without a table');
 check(await page.locator('.hscl-detail img').first().evaluate(img => img.complete && img.naturalWidth > 0 && img.srcset.includes('512x')), 'Minion art with a 2x source');
+check(await page.locator('.hscl-gallery a[data-hs-lightbox][href*="BG_ICC_026t"]').count() === 1, 'Related card opens at full size');
 await save(page, 'battlegrounds-card');
 
 // Timewarped minions: tab, filters and search keep the same document. Save clean pages for the SEO audit.

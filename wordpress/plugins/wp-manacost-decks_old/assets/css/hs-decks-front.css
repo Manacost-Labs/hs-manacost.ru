@@ -895,17 +895,28 @@ body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.dec
     max-width: none;
     margin: 0;
 }
-/* The archetype's own art on the site's archetype page link. */
-.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-archetype-link-art {
-    display: block;
+/* Crop the white margins embedded in square card art inside a fixed ring. */
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-archetype-link-frame {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     flex: 0 0 40px;
+    box-sizing: border-box;
     width: 40px;
     height: 40px;
+    overflow: hidden;
+    border: 2px solid #e2ac40;
+    border-radius: 50%;
+    background: #202426;
+}
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-archetype-link-frame .deck-archetype-link-art {
+    display: block;
+    flex: none;
+    width: 54px;
+    height: 54px;
     max-width: none;
     margin: 0;
-    border-radius: 50%;
     object-fit: cover;
-    background: #202426;
 }
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-archetype-link--site:hover .deck-archetype-link-arrow {
     transform: translateX(2px);

@@ -998,7 +998,7 @@ class HS_Decks_Manager {
         }
 
         return '<a class="deck-archetype-link deck-archetype-link--site" href="' . esc_url((string) $page['url']) . '">'
-            . (!empty($page['art']) ? '<img class="deck-archetype-link-art" src="' . esc_url((string) $page['art']) . '" alt="" width="40" height="40" loading="lazy" decoding="async">' : '')
+            . (!empty($page['art']) ? '<span class="deck-archetype-link-frame"><img class="deck-archetype-link-art" src="' . esc_url((string) $page['art']) . '" alt="" width="54" height="54" loading="lazy" decoding="async"></span>' : '')
             . '<span class="deck-archetype-link-text">'
             . '<span class="deck-archetype-link-title">Об архетипе</span>'
             . '<span class="deck-archetype-link-meta">' . esc_html((string) $page['name']) . '</span>'

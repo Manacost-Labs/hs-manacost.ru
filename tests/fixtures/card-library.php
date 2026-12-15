@@ -269,7 +269,7 @@ check(null === HS_Card_Library_Parse::deck_stats($extreme, 'standard', 'legend')
 // ---------- Import ----------
 HS_Card_Library_Sync::schedule();
 check('hourly' === ($recurrence[HS_Card_Library_Sync::HOOK] ?? ''), 'Hourly import is booked');
-$fail = ['constructed-cards?format=wild&collectible=1&per_page=100&page=4'];
+$fail = ['constructed-cards?format=wild&collectible=1&per_page=50&page=4'];
 $first = HS_Card_Library_Sync::run();
 $warpRequest = ['/v1/battlegrounds/timewarped', ['mmr' => 'TOP_50_PERCENT', 'period' => 'LAST_7_DAYS']];
 check(in_array($warpRequest, $requests, true), 'Library explicitly requests the weekly top-50% timewarp sample');
@@ -281,6 +281,7 @@ check(false === $autoload[HS_Card_Library_Sync::BUILD_OPTION], 'Import state is 
 $fail = [];
 unset($scheduled[HS_Card_Library_Sync::CONTINUE_HOOK]);
 $second = HS_Card_Library_Sync::run();
+check(!empty($options[HS_Card_Library_Sync::BUILD_OPTION]['media_ready']), 'Successful import marks both catalogs upgraded');
 check($second['completed'] && 0 === $second['stats'], 'The rebuild resumes and completes; statistics are not refetched: ' . json_encode($second));
 $cards = HS_Card_Library_Snapshot::cards();
 check(count($cards) === count(card_library_constructed()), 'Every constructed card is stored: ' . count($cards));
@@ -440,10 +441,10 @@ chunks_consistent();
 
 // A step that dies after writing chunks but before saving its state: the retry overwrites, never merges.
 rebuild_due();
-$fail = ['constructed-cards?format=wild&collectible=1&per_page=100&page=3'];
+$fail = ['constructed-cards?format=wild&collectible=1&per_page=50&page=3'];
 HS_Card_Library_Sync::run();
 $saved_state = $options[HS_Card_Library_Sync::BUILD_OPTION];
-$fail = ['constructed-cards?format=wild&collectible=1&per_page=100&page=7'];
+$fail = ['constructed-cards?format=wild&collectible=1&per_page=50&page=13'];
 HS_Card_Library_Sync::run();
 check(count($options[HS_Card_Library_Sync::BUILD_OPTION]['job']['cards']['chunks']) > count($saved_state['job']['cards']['chunks']), 'The lost step opened chunks of its own');
 $options[HS_Card_Library_Sync::BUILD_OPTION] = $saved_state;
@@ -480,7 +481,7 @@ $options[HS_Card_Library_Sync::BUILD_OPTION]['retired'][] = ['at' => 0, 'names' 
 
 // A rebuild whose whole state was lost leaves chunks no state names; the next completed rebuild sweeps them.
 rebuild_due();
-$fail = ['constructed-cards?format=wild&collectible=1&per_page=100&page=5'];
+$fail = ['constructed-cards?format=wild&collectible=1&per_page=50&page=5'];
 HS_Card_Library_Sync::run();
 $lost = HS_Card_Library_Build::written($options[HS_Card_Library_Sync::BUILD_OPTION]['job']);
 unset($options[HS_Card_Library_Sync::BUILD_OPTION]['job']);
@@ -687,8 +688,11 @@ check([] === array_filter($reads, static fn($name) => str_starts_with($name, 'hs
 $reads = [];
 $card = (string) request('/library/ebyssian-122871/');
 check([] === array_filter($read_chunks(), static fn($name) => 'std:HUNTER' !== $chunks[$name]), 'A card page reads only its class chunks: ' . json_encode(array_map(static fn($name) => $chunks[$name], $read_chunks())));
-check(str_contains($card, '<b>Боевой клич:</b>') && str_contains($card, 'Статистика в колодах') && str_contains($card, '<th scope="col">Стандарт</th>'), 'Card page text and statistics');
+check(str_contains($card, '<b>Боевой клич:</b>') && str_contains($card, 'Статистика в колодах') && str_contains($card, '<h3>Стандарт</h3>'), 'Card page text and statistics');
 check(str_contains($card, 'Похожие карты Охотника') && str_contains($card, '/hearthstone-top-decks/oxotnik/'), 'Card page links to similar cards and class decks');
+check(str_contains($card, '/uploads/art/test.jpg') && str_contains($card, '/render/latest/ruRU/256x/EX1_116t.png') && !str_contains($card, 'invalid.example') && !str_contains($card, '../../invalid'), 'Constructed art and validated related cards survive sync');
+check(!str_contains($card, 'href="https://api.kolodahearthstone.com/') && str_contains($card, '<figure class="hscl-illustration" data-hs-lightbox>'), 'No outbound provider link on art');
+check(str_contains($card, '34.0.1.12345') && str_contains($card, '01.12.2025') && str_contains($card, '/256x/EX1_001.png'), 'Patch history and generated cards');
 check(str_contains($card, 'fetchpriority="high"'), 'Card art is the LCP image');
 request('/library/ebyssian-122871/?rank=diamond');
 check(!HS_Card_Library_Meta::indexable(), 'Other rank groups are noindex');
@@ -744,6 +748,8 @@ $html = (string) request(HS_Card_Library_Page::bg_card_path($trinket));
 check(str_contains($html, 'Частота выбора') && !str_contains($html, '<td>—</td>'), 'Trinket page shows only the statistics that exist');
 $bgcard = (string) request($bgpath);
 check(str_contains($bgcard, 'Среднее место, когда существо взяли') && str_contains($bgcard, 'Уровень таверны'), 'Minion page statistics and facts');
+check(str_contains($bgcard, '<dl class="hscl-metrics">') && str_contains($bgcard, '<meter ') && !str_contains($bgcard, '<table'), "Minion statistics have visible scales, no table");
+check(str_contains($bgcard, '/bgs/latest/ruRU/256x/BG_ICC_026t.png') && str_contains($bgcard, 'Золотая'), 'BG tokens and golden variant survive sync');
 // Disabled switch.
 $options[HS_Card_Library_Page::DISABLE_OPTION] = 1;
 check(null === request('/library/'), 'Disabled library is not claimed');

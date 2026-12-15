@@ -222,6 +222,72 @@ final class HS_Card_Library_Parse {
 	}
 
 	/**
+	 * Keep compact detail fields only. Raw wiki documents can be larger than the entire card index.
+	 *
+	 * @param array<string, mixed> $row Provider record.
+	 * @param string               $id Current card.
+	 */
+	public static function media( array $row, string $id ): string {
+		$wiki = is_array( $row['wiki'] ?? null ) ? $row['wiki'] : array();
+		$data = array();
+		foreach ( array( 'art', 'golden', 'signature', 'diamond' ) as $key ) {
+			$url = self::image( $row['images'][ $key ] ?? null );
+			if ( '' !== $url ) {
+				$data[ $key ] = $url;
+			}
+		}
+		$data['related']   = self::media_ids( $wiki['related_card_ids'] ?? array(), array( $id ) );
+		$data['generated'] = self::media_ids( $wiki['generated_card_ids'] ?? array(), array_merge( array( $id ), $data['related'] ) );
+		$data['patches']   = self::patches( $wiki['patch_changes'] ?? $wiki['card_changes'] ?? array() );
+		$data['artist']    = self::plain( $wiki['artist'] ?? null, 80 );
+		$terms             = array();
+		foreach ( array( 'wiki_mechanics_localized', 'wiki_tags_localized' ) as $key ) {
+			foreach ( (array) ( $wiki[ $key ] ?? array() ) as $term ) {
+				$terms[] = self::plain( $term['name_ru'] ?? null, 50 );
+			}
+		}
+		$data['terms'] = self::plain( implode( ', ', array_unique( array_filter( $terms ) ) ), 250 );
+		return (string) wp_json_encode( array_filter( $data ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+	}
+
+	/**
+	 * Keep distinct renderable card IDs.
+	 *
+	 * @param mixed              $rows Card ids.
+	 * @param array<int, string> $exclude Already shown.
+	 * @return list<string>
+	 */
+	private static function media_ids( $rows, array $exclude ): array {
+		$ids = array();
+		foreach ( (array) $rows as $id ) {
+			if ( is_string( $id ) && preg_match( '/^[A-Za-z0-9_]{2,40}$/D', $id ) && ! in_array( $id, $exclude, true ) ) {
+				$ids[] = $id;
+			}
+		}
+		return array_slice( array_unique( $ids ), 0, 40 );
+	}
+
+	/**
+	 * Keep dated patch numbers without raw third-party HTML.
+	 *
+	 * @param mixed $groups Patch groups.
+	 * @return array<string, string>
+	 */
+	private static function patches( $groups ): array {
+		$patches = array();
+		foreach ( (array) $groups as $group ) {
+			foreach ( (array) ( $group['entries'] ?? array() ) as $entry ) {
+				$date  = self::plain( $entry['date'] ?? null, 10 );
+				$patch = self::plain( $entry['patch'] ?? null, 40 );
+				if ( preg_match( '/^Patch ([0-9]+(?:[.][0-9]+){1,4})$/D', $patch, $version ) && preg_match( '/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D', $date, $parts ) && checkdate( (int) $parts[2], (int) $parts[3], (int) $parts[1] ) ) {
+					$patches[ $version[1] ] = $parts[3] . '.' . $parts[2] . '.' . $parts[1];
+				}
+			}
+		}
+		return array_slice( $patches, 0, 16, true );
+	}
+
+	/**
 	 * One collectible constructed card, or null when anything essential is missing or malformed.
 	 *
 	 * @param mixed $row Provider row of /api/v1/constructed-cards.
@@ -263,6 +329,7 @@ final class HS_Card_Library_Parse {
 				'text'   => $text,
 				'flavor' => self::plain( $row['flavor']['ru'] ?? null, 600 ),
 				'artist' => self::plain( $row['artist'] ?? null, 80 ),
+				'media'  => self::media( $row, $id ),
 			),
 		);
 	}
