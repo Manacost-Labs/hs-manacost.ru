@@ -130,6 +130,11 @@ class GeneratedAssetTest(unittest.TestCase):
                 for path in (
                     "wp-content/mu-plugins/manacost-site-navigation.js",
                     "wp-content/mu-plugins/hs-manacost-category-archive/category-archive.js",
+                    "wp-content/mu-plugins/hs-manacost-category-archive/category-archive.css",
+                    "wp-content/mu-plugins/hs-manacost-site-feed/feed.js",
+                    "wp-content/plugins/manacost-shortcodes/includes/js/shortcodes/index.js",
+                    "wp-content/plugins/manacost-shortcodes/includes/css/shortcodes.css",
+                    "wp-content/plugins/td-composer/legacy/Newspaper/js/tdModalPostImages.js",
                     "wp-content/plugins/td-composer/legacy/Newspaper/js/tdLogin.js",
                     "wp-content/plugins/td-composer/legacy/Newspaper/js/tdPostImages.js",
                     "wp-content/plugins/td-composer/legacy/Newspaper/js/tdAjaxCount.js",
@@ -166,7 +171,11 @@ class GeneratedAssetTest(unittest.TestCase):
                         response, body = self.request(port, url)
                         self.assertEqual((response.status, body), (200, expected))
                         self.assertEqual(response.getheader("X-Proxy-Cache"), cache)
-                for other in ("1/mca/other.js", "2/mca/script.js", "1/wp-content/themes/other/style.css"):
+                for other in (
+                    "1/mca/other.js", "2/mca/script.js", "1/wp-content/themes/other/style.css",
+                    "1/wp-content/plugins/shortcodes-ultimate/includes/css/shortcodes.css",
+                    "1/wp-content/mu-plugins/hs-manacost-site-feed/other.js",
+                ):
                     response, _body = self.request(port, "/wp-content/cache/min/" + other)
                     self.assertEqual(response.status, 404)
                     self.assertIsNone(response.getheader("Location"))

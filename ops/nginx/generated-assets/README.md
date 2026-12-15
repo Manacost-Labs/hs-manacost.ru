@@ -44,7 +44,9 @@ The old key prefix becomes active again. No global purge is necessary.
 
 This update applies to nodes already using the v2 key. Leave the vhosts
 and existing cache keys in place. The allowlist in resources/static-cache.conf
-covers ten public URLs observed in minified-asset 404s. The origin returns
+covers public URLs observed in minified-asset 404s with verified originals.
+Keep CSS paths in sync with the earlier host rewrite in mirror.conf and
+exercise both locations in tests/test_nginx_generated_assets.py. The origin returns
 a relative 307 only for an absent generated script or stylesheet on GET
 or HEAD. The browser requests the original on the same host, including
 the query string. This preserves relative CSS references and the existing
