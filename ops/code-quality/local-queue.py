@@ -26,6 +26,23 @@ def psi(resource):
     raise ValueError("missing full PSI")
 
 
+def short_on_memory(scope, root, goal):
+    # The PHPStan peak was measured for code-quality only. A child scope may
+    # show "max" even when systemd applies MemoryHigh on an ancestor.
+    if goal != "code-quality":
+        return False
+    while scope != root and root in scope.parents:
+        for name in ("memory.high", "memory.max"):
+            limit = scope / name
+            if not limit.is_file():
+                continue
+            value = limit.read_text().strip()
+            if value != "max" and int(value) - int((scope / "memory.current").read_text()) < 9 * 2**30:
+                return True
+        scope = scope.parent
+    return False
+
+
 def saturated():
     with HEALTH.open("rb") as stream:
         stream.seek(max(0, os.fstat(stream.fileno()).st_size - 32768))
@@ -51,9 +68,15 @@ def main(argv):
     fcntl.flock(lock, fcntl.LOCK_EX)
     if HEALTH.exists() and Path("/etc/cron.d/hs-manacost-healthcheck").exists():
         try:
-            while saturated():
+            root = Path("/sys/fs/cgroup")
+            relative = Path("/proc/self/cgroup").read_text().strip().removeprefix("0::/")
+            scope = (root / relative).resolve()
+            while saturated() or short_on_memory(scope, root, argv[-1]):
                 print("Production under pressure. Deferring this check for 30 s", file=sys.stderr, flush=True)
+                # A pressure-bound job must not hold up an eligible worktree.
+                fcntl.flock(lock, fcntl.LOCK_UN)
                 time.sleep(30)
+                fcntl.flock(lock, fcntl.LOCK_EX)
         except (OSError, KeyError, ValueError, StopIteration):
             print("Health sample unavailable. Keeping serialized execution", file=sys.stderr)
     if os.nice(0) < 15:

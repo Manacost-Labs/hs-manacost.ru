@@ -2806,7 +2806,7 @@ class HS_Decks_Manager {
         return $args;
     }
 
-    private function render_decks_feed(array $filters, $per_page, array $shortcode_atts = array()) {
+    private function render_decks_feed(array $filters, $per_page, array $shortcode_atts = array(), &$cache_key = null) {
         $query_args = $this->build_deck_feed_query_args($filters, $per_page, $shortcode_atts);
         $cache_ttl = $this->cap_vote_sort_cache_ttl(
             (int) apply_filters('hs_decks_server_feed_cache_ttl', 12 * HOUR_IN_SECONDS),
@@ -7179,6 +7179,20 @@ class HS_Decks_Manager {
             array_values($ids)
         ), ARRAY_A);
         return array_column((array) $rows, null, 'dbf');
+    }
+
+    /** Warm the shared server result without a synthetic AJAX event or page view. */
+    public function warm_public_feed(string $class_slug): bool {
+        if (PHP_SAPI !== 'cli' || !defined('WP_CLI') || !WP_CLI || is_user_logged_in()
+            || !class_exists('HS_Manacost_SEO_Decks_Routes')
+            || ($class_slug !== '' && !isset(HS_Manacost_SEO_Decks_Routes::CLASSES[$class_slug]))) {
+            return false;
+        }
+        $filters = $this->read_deck_feed_filters(array(), array('hs_class' => $class_slug, 'hs_page' => 1));
+        $per_page = (int) get_option('hs_decks_per_page', self::DEFAULT_PER_PAGE);
+        $key = null;
+        $feed = $this->render_decks_feed($filters, $per_page > 0 ? $per_page : self::DEFAULT_PER_PAGE, array(), $key);
+        return is_string($key) && get_transient($key) === $feed;
     }
 }
 

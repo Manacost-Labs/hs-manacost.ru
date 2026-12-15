@@ -75,6 +75,25 @@ if (!term_exists('voin', 'deck_class')) {
 }
 wp_set_object_terms($feed_deck_ids[0], 'voin', 'deck_class');
 
+$feed_original_user = get_current_user_id();
+try {
+    hs_integration_assert(!$feed_manager->warm_public_feed('voin'), 'logged-in feed warm accepted');
+    wp_set_current_user(0);
+    hs_integration_assert(!$feed_manager->warm_public_feed('unknown-class'), 'noncanonical feed accepted');
+    hs_integration_assert($feed_manager->warm_public_feed('voin'), 'anonymous feed was not persisted');
+    $feed_args = new ReflectionMethod($feed_manager, 'read_deck_feed_filters');
+    $feed_filters = $feed_args->invoke($feed_manager, array(), array('hs_class' => 'voin'));
+    $feed_render = new ReflectionMethod($feed_manager, 'render_decks_feed');
+    $feed_per_page = (int) get_option('hs_decks_per_page', HS_Decks_Manager::DEFAULT_PER_PAGE);
+    $feed_cache_key = null;
+    $feed_result = $feed_render->invokeArgs($feed_manager, array($feed_filters, $feed_per_page, array(), &$feed_cache_key));
+    hs_integration_assert(str_starts_with($feed_cache_key, 'hs_decks_server_'), 'unexpected feed cache namespace');
+    hs_integration_assert(get_transient($feed_cache_key) === $feed_result, 'visitor result differs from the server cache');
+    hs_integration_assert(str_contains($feed_result['html'], 'Integration Feed Deck 1'), 'warmed class feed lost a deck');
+} finally {
+    wp_set_current_user($feed_original_user);
+}
+
 $feed_card = new ReflectionMethod($feed_manager, 'render_deck_card');
 $feed_card_html = $feed_card->invoke($feed_manager, $feed_deck_ids[0]);
 hs_integration_assert(

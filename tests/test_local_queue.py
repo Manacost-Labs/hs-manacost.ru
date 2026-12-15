@@ -12,7 +12,29 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "ops/code-quality/local-queue.py"
 
 
+spec = importlib.util.spec_from_file_location("local_queue", SCRIPT)
+queue = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(queue)
+
+
 class LocalQueueTests(unittest.TestCase):
+    def test_quality_reserves_memory_in_parent_slice_without_penalizing_other_jobs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            scope = root / 'slice' / 'agent'
+            scope.mkdir(parents=True)
+            group = scope.parent
+            gib = 1024 ** 3
+            (scope / 'memory.high').write_text('max')
+            (group / 'memory.high').write_text(str(16 * gib))
+            (group / 'memory.current').write_text(str(8 * gib))
+            self.assertTrue(queue.short_on_memory(scope, root, 'code-quality'))
+            self.assertFalse(queue.short_on_memory(scope, root, 'check'))
+            (group / 'memory.current').write_text(str(6 * gib))
+            self.assertFalse(queue.short_on_memory(scope, root, 'code-quality'))
+            (group / 'memory.max').write_text(str(14 * gib))
+            self.assertTrue(queue.short_on_memory(scope, root, 'code-quality'))
+
     def test_shared_lock_held_for_entire_command_and_released_after_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -43,10 +65,7 @@ with open(sys.argv[1]) as f:
             self.assertEqual("local-queue.py" in run.stdout, not ci)
 
     def test_pressure_decision_uses_load_instead_of_swap_occupancy(self):
-        spec = importlib.util.spec_from_file_location("local_queue", SCRIPT)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        self.assertFalse(mod.busy(30, 0.1, 10, 0, 6))
+        self.assertFalse(queue.busy(30, 0.1, 10, 0, 6))
         for sample in [(30, 0, 1, 1, 6), (30, 0, 1, 0, 75), (30, 2, 1, 0, 3),
                        (30, 0, 20, 0, 3), (12, 0, 1, 0, 3)]:
-            self.assertTrue(mod.busy(*sample))
+            self.assertTrue(queue.busy(*sample))
