@@ -194,8 +194,9 @@ final class HS_Card_Library_Render {
 	 * @param bool                             $eager  Above the fold.
 	 * @param string                           $big    Optional source of the 2x picture.
 	 * @param array{0: string, 1: string}|null $art Resolved address and fallback (HS_Card_Library_Art::card()).
+	 * @param bool                             $priority Request high priority for a leading eager image.
 	 */
-	public static function image( string $src, string $alt, int $width, int $height, bool $eager = false, string $big = '', ?array $art = null ): string {
+	public static function image( string $src, string $alt, int $width, int $height, bool $eager = false, string $big = '', ?array $art = null, bool $priority = true ): string {
 		list( $url, $fallback ) = $art ?? HS_Card_Library_Art::url( $src );
 		$srcset                 = '';
 		if ( '' !== $big && $big !== $src ) {
@@ -205,7 +206,8 @@ final class HS_Card_Library_Render {
 		}
 		return '<img src="' . esc_url( $url ) . '"' . ( '' === $srcset ? '' : ' srcset="' . esc_attr( $srcset ) . '"' )
 			. ' width="' . $width . '" height="' . $height . '" alt="' . esc_attr( $alt ) . '"'
-			. ( $eager ? ' loading="eager" fetchpriority="high" data-no-lazy="1"' : ' loading="lazy"' )
+			. ( $eager ? ' loading="eager" data-no-lazy="1"' : ' loading="lazy"' )
+			. ( $eager && $priority ? ' fetchpriority="high"' : '' )
 			. ' decoding="async" referrerpolicy="no-referrer"' . HS_Card_Library_Art::attributes( $fallback ) . '>';
 	}
 

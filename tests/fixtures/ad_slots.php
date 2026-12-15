@@ -36,6 +36,12 @@ function in_the_loop() { return $GLOBALS['article']; }
 function is_main_query() { return $GLOBALS['article']; }
 function is_category() { return $GLOBALS['category'] ?? true; }
 function is_front_page() { return ! empty( $GLOBALS['front'] ); }
+class HS_Card_Library_Page {
+    public static function route() { return $GLOBALS['library_route'] ?? null; }
+}
+class HS_Meta_Page {
+    public static function body() { return $GLOBALS['meta_body'] ?? ''; }
+}
 class HS_BG_Games_Page {
     public static function current() { return (int) ( $GLOBALS['games'] ?? 0 ); }
 }
@@ -268,6 +274,8 @@ if ( isset( $argv[1] ) ) {
         echo $banner['webp'] ?? '';
         exit;
     }
+    $GLOBALS['library_route'] = 'library' === $argv[2] ? ['view' => 'list'] : ('card' === $argv[2] ? ['view' => 'card'] : null);
+    $GLOBALS['meta_body'] = 'meta' === $argv[2] ? '<table></table>' : '';
     $GLOBALS['front'] = 'home' === $argv[2];
     $GLOBALS['games'] = 'games' === $argv[2];
     $GLOBALS['article'] = 'article' === $argv[2];
@@ -278,7 +286,7 @@ if ( isset( $argv[1] ) ) {
     check( $mobile['href'] === $item['href'] && $mobile['src'] === $item['src'], 'Preserve the click and original asset' );
     check( null === HS_Ad_Slots_Route::media_id( $base . 'webp/foo/' ), 'No other suffixes' );
     check( null === HS_Ad_Slots_Route::click_id( '/ad-go/1/webp/' ), 'The click handler has no variants' );
-    if ( in_array( $argv[2], [ 'item', 'home', 'games', 'article', 'category', 'other' ], true ) ) {
+    if ( in_array( $argv[2], [ 'item', 'home', 'games', 'article', 'category', 'other', 'meta', 'library', 'card' ], true ) ) {
         echo $mobile['webp'] ?? '';
         exit;
     }

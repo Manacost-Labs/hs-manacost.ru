@@ -2806,7 +2806,7 @@ class HS_Decks_Manager {
         return $args;
     }
 
-    private function render_decks_feed(array $filters, $per_page, array $shortcode_atts = array()) {
+    private function render_decks_feed(array $filters, $per_page, array $shortcode_atts = array(), &$cache_key = null) {
         $query_args = $this->build_deck_feed_query_args($filters, $per_page, $shortcode_atts);
         $cache_ttl = $this->cap_vote_sort_cache_ttl(
             (int) apply_filters('hs_decks_server_feed_cache_ttl', 12 * HOUR_IN_SECONDS),
@@ -2843,7 +2843,7 @@ class HS_Decks_Manager {
             $ad_index = 0;
             foreach ($deck_ids as $post_id) {
                 $deck_index++;
-                echo $this->render_deck_card($post_id, true, true, $filters['page'] <= 1 && $deck_index === 1, false);
+                echo $this->render_deck_card($post_id, true, true, $filters['page'] <= 1 && $deck_index === 1, false, feed_card: true);
                 if ($this->should_render_feed_ads($query_args, $shortcode_atts) && $this->should_insert_feed_ad_after($deck_index)) {
                     $ad_index++;
                     echo $this->render_feed_ad_card($ad_index);
@@ -6233,10 +6233,10 @@ class HS_Decks_Manager {
      * @param bool $deck_page Своя страница колоды: заголовок и картинку уже выводит тема,
      *                        поэтому карточка становится панелью с кодом, статистикой и ссылками.
      */
-    private function render_deck_card($post_id, $show_proof = true, $show_dust = true, $priority_image = false, $wide_image = null, $deck_page = false) {
+    private function render_deck_card($post_id, $show_proof = true, $show_dust = true, $priority_image = false, $wide_image = null, $deck_page = false, $feed_card = false) {
         $post_type = get_post_type($post_id);
-        // Определяем контекст до построения responsive image attributes.
-        $is_single = $deck_page || !did_action('hs_decks_shortcode_called');
+        // AJAX и WP-CLI формируют ту же ленту до первого вызова шорткода.
+        $is_single = $deck_page || (!$feed_card && !did_action('hs_decks_shortcode_called'));
         $use_wide_image = is_bool($wide_image) ? $wide_image : $is_single;
         $single_class = ($is_single ? ' deck-single' : '') . ($deck_page ? ' deck-page' : '');
         $deck_code = get_post_meta($post_id, '_deck_code', true);
@@ -7179,6 +7179,20 @@ class HS_Decks_Manager {
             array_values($ids)
         ), ARRAY_A);
         return array_column((array) $rows, null, 'dbf');
+    }
+
+    /** Warm the shared server result without a synthetic AJAX event or page view. */
+    public function warm_public_feed(string $class_slug): bool {
+        if (PHP_SAPI !== 'cli' || !defined('WP_CLI') || !WP_CLI || is_user_logged_in()
+            || $class_slug !== sanitize_title($class_slug)
+            || ($class_slug !== '' && !get_term_by('slug', $class_slug, 'deck_class'))) {
+            return false;
+        }
+        $filters = $this->read_deck_feed_filters(array(), array('hs_class' => $class_slug, 'hs_page' => 1));
+        $per_page = (int) get_option('hs_decks_per_page', self::DEFAULT_PER_PAGE);
+        $key = null;
+        $feed = $this->render_decks_feed($filters, $per_page > 0 ? $per_page : self::DEFAULT_PER_PAGE, array(), $key);
+        return is_string($key) && get_transient($key) === $feed;
     }
 }
 
