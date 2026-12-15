@@ -6,6 +6,8 @@ import textwrap
 import unittest
 from pathlib import Path
 
+from ops.ci.quality_plan import SUITES
+
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github/workflows"
@@ -342,7 +344,8 @@ class PipelineCapacityTests(unittest.TestCase):
     def test_every_integration_suite_runs_in_its_own_parallel_job(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         job = quality.split("\n  wordpress-integration:\n", 1)[1]
-        suites = re.search(r"suite: \[(.+)\]", job).group(1).split(", ")
+        self.assertIn("suite: ${{ fromJSON(needs.plan.outputs.suites) }}", job)
+        suites = SUITES
         self.assertIn("fail-fast: false", job)
         commands = {
             "behaviour": "Run isolated WordPress behaviour tests",
@@ -391,6 +394,8 @@ class PipelineCapacityTests(unittest.TestCase):
         behaviour = workflow_step(quality, "Run isolated WordPress behaviour tests")
         visual = workflow_step(quality, "Run isolated WordPress visual regression tests")
         self.assertIn("RUN_PERFORMANCE: '1'", behaviour)
+        self.assertIn("HS_ADMIN_PERF_SAMPLES: '7'", behaviour)
+        self.assertIn("--env HS_ADMIN_PERF_SAMPLES", (ROOT / "ops/integration/run.sh").read_text())
         self.assertNotIn("RUN_VISUAL", behaviour)
         self.assertIn("RUN_VISUAL: '1'", visual)
         self.assertIn("HS_INTEGRATION_FIXTURES_ONLY: '1'", visual)
@@ -405,7 +410,7 @@ class PipelineCapacityTests(unittest.TestCase):
 
     def test_visual_suite_is_split_across_two_machines(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
-        self.assertIn("visual-1, visual-2", quality)
+        self.assertTrue({"visual-1", "visual-2"}.issubset(SUITES))
         visual = workflow_step(quality, "Run isolated WordPress visual regression tests")
         self.assertIn("VISUAL_SHARD: ${{ matrix.suite == 'visual-1' && '1/2' || '2/2' }}", visual)
         runner = (ROOT / "ops/integration/run.sh").read_text(encoding="utf-8")
@@ -623,10 +628,11 @@ class PipelineCapacityTests(unittest.TestCase):
         step = workflow_step(job, "Install pinned WP-CLI")
         self.assertIn(
             "WP_CLI_SHA256: ce34ddd838f7351d6759068d09793f26755463b4a4610a5a5c0a97b68220d85c",
-            step,
+            quality,
         )
-        self.assertIn("sha256sum -c", step)
-        self.assertIn("for attempt in", step)
+        self.assertIn("actions/cache/restore@", job)
+        self.assertIn("wp-cli-${{ env.WP_CLI_VERSION }}-${{ env.WP_CLI_SHA256 }}", job)
+        self.assertIn("bash ops/ci/prepare-wp-cli.sh", step)
         self.assertNotIn("tools: wp-cli", job)
         self.assertLess(job.index("Install pinned WP-CLI"), job.index("ops/integration/run.sh"))
 

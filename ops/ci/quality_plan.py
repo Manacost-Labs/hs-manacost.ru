@@ -1,0 +1,128 @@
+"""Plan the integration matrix and verify prior full PR coverage for a main merge."""
+
+import fnmatch
+import json
+import os
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+CORE = ("behaviour", "visual-1", "visual-2", "reader-shell")
+SUITES = CORE + (
+    "api-gallery", "article-cards", "card-changes", "bg-games", "bg-video", "bg-timewarp",
+    "bg-heroes", "card-library", "archetypes", "meta", "matchups", "arena-legendaries",
+    "arena-class-tiers", "arena-card-tiers", "expansions", "nav-menu", "site-header",
+    "page-promos", "article-images", "hs-roles", "hearthpulse-users", "image-frame",
+    "shortcodes-gallery",
+)
+# Only isolated owners qualify. The impact map also contains shared owners and
+# broad fallback rules, which are deliberately not a source of exclusions.
+OWNERS = {
+    "public-bg-games-feed": ("bg-games",),
+    "public-bg-video-page": ("bg-video",),
+    "public-bg-timewarp-tierlist": ("bg-timewarp",),
+    "public-bg-heroes-tierlist": ("bg-heroes",),
+    "public-card-library": ("card-library", "expansions"),
+    "public-archetype-statistics": ("archetypes", "meta", "matchups"),
+    "public-meta-statistics": ("meta", "archetypes", "matchups"),
+    "public-matchup-matrix": ("matchups", "archetypes", "meta"),
+    "public-arena-legendaries-page": ("arena-legendaries", "arena-class-tiers", "arena-card-tiers"),
+    "public-arena-class-tiers-page": ("arena-legendaries", "arena-class-tiers", "arena-card-tiers"),
+    "public-arena-card-tiers-page": ("arena-legendaries", "arena-class-tiers", "arena-card-tiers"),
+    "public-expansions-page": ("expansions", "card-library"),
+    "hearthpulse-users-admin": ("hearthpulse-users", "hs-roles"),
+    "editor-article-images": ("article-images", "image-frame", "shortcodes-gallery"),
+    "article-image-frame": ("article-images", "image-frame", "shortcodes-gallery"),
+}
+
+
+def select(paths):
+    rules = json.loads((ROOT / "config/change-impact-map.json").read_text())["rules"]
+    selected = set(CORE)
+    for path in paths:
+        if path.startswith("docs/") and path.endswith(".md"):
+            continue
+        if (not path.startswith(("tests/", "wordpress/mu-plugins/"))
+                or path.startswith("wordpress/mu-plugins/hs-card-tile")
+                or path == "tests/bg-games/head-plugin.php"):
+            return SUITES
+        matches = [r for r in rules if r["owner"] in OWNERS and r.get("classified")
+                   and any(fnmatch.fnmatchcase(path, p) for p in r["patterns"])]
+        if not matches:
+            return SUITES
+        for rule in matches:
+            selected.update(OWNERS[rule["owner"]])
+    return tuple(s for s in SUITES if s in selected) if paths else SUITES
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], cwd=ROOT, timeout=30).decode(errors="surrogateescape")
+
+
+def parents():
+    fields = git("show", "-s", "--format=%P", "HEAD").split()
+    if len(fields) != 2:
+        return None, None, False
+    base, head = fields
+    return base, head, git("rev-parse", "HEAD^{tree}") == git("rev-parse", "HEAD^2^{tree}")
+
+
+def changes(base):
+    paths = git("diff", "--name-only", "--no-renames", "-z", base, "HEAD", "--")
+    return paths.rstrip("\0").split("\0") if paths else []
+
+
+def api(endpoint):
+    return json.loads(subprocess.check_output(["gh", "api", endpoint], timeout=12))
+
+
+def reusable(repo, base, head):
+    # The PR event SHA is a synthetic merge. A green run for head_sha alone
+    # does not identify either the base or the tree the runner checked out.
+    runs = api(f"repos/{repo}/actions/workflows/quality.yml/runs?event=pull_request&head_sha={head}&per_page=1")
+    if not runs["workflow_runs"]:
+        return False
+    run = runs["workflow_runs"][0]
+    if not (run["event"] == "pull_request" and run["path"] == ".github/workflows/quality.yml"
+            and run["head_repository"]["full_name"] == repo and run["head_sha"] == head
+            and run["status"] == "completed" and run["conclusion"] == "success"):
+        return False
+    jobs = api(f"repos/{repo}/actions/runs/{int(run['id'])}/jobs?filter=latest&per_page=100")["jobs"]
+    passed = {job["name"]: job for job in jobs if job["conclusion"] == "success"}
+    expected = {"check", "code-quality", *(f"wordpress-integration ({s})" for s in SUITES)}
+    proof = passed.get(f"plan ({base})", {})
+    return expected <= passed.keys() and any(
+        step["name"] == "Confirm exact PR tree" and step["conclusion"] == "success"
+        for step in proof.get("steps", [])
+    )
+
+
+def plan(env):
+    event = env["GITHUB_EVENT_NAME"]
+    base, head, same_tree = parents()
+    if event == "pull_request" and base and base == env["PR_BASE"] and head == env["PR_HEAD"]:
+        return select(changes(base)), same_tree, False
+    if (event == "push" and env["GITHUB_REF"] == "refs/heads/main" and same_tree
+            and env["BEFORE"] == base and not any(
+                p.startswith((".github/", "ops/ci/")) for p in changes(base))):
+        return SUITES, False, reusable(env["GITHUB_REPOSITORY"], base, head)
+    return SUITES, False, False
+
+
+def safe_plan(env):
+    try:
+        if git("rev-parse", "HEAD").strip() != env["GITHUB_SHA"]:
+            return SUITES, False, False
+        return plan(env)
+    except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
+        print(f"::warning::Incomplete Quality evidence ({type(error).__name__}), running all checks.")
+        return SUITES, False, False
+
+
+if __name__ == "__main__":
+    suites, exact, reuse = safe_plan(os.environ)
+    print(f"Reuse complete PR Quality: {reuse}. Matrix: {', '.join(suites)}")
+    with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+        print(f"suites={json.dumps(suites)}", file=output)
+        print(f"exact={json.dumps(exact)}", file=output)
+        print(f"reuse={json.dumps(reuse)}", file=output)

@@ -1,0 +1,105 @@
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from ops.ci import quality_plan as plan
+
+
+class QualityPlanTests(unittest.TestCase):
+    def test_only_known_module_owners_narrow_the_matrix(self):
+        core = {"behaviour", "visual-1", "visual-2", "reader-shell"}
+        self.assertEqual(core, set(plan.select(["docs/guide.md"])))
+        self.assertEqual(core | {"bg-video", "expansions", "card-library"}, set(plan.select([
+            "wordpress/mu-plugins/hs-bg-video.php", "tests/expansions/browser.mjs",
+        ])))
+        for path in ["wordpress/mu-plugins/hs-soft-nav/soft-nav.js",
+                     "wordpress/mu-plugins/hs-manacost-site-header/tree.php",
+                     "wordpress/mu-plugins/manacost-koloda-api.php",
+                     "wordpress/mu-plugins/hs-card-tile.php", "unknown",
+                     "ops/integration/start.sh", ".github/workflows/quality.yml",
+                     "tests/bg-games/head-plugin.php", "tests/unknown\nfile"]:
+            with self.subTest(path=path):
+                self.assertEqual(plan.SUITES, plan.select(["docs/a.md", path]))
+        self.assertEqual(plan.SUITES, plan.select([]))
+
+    def test_dependent_suites(self):
+        for path, suites in [
+            ("wordpress/mu-plugins/hs-archetypes.php", {"archetypes", "meta", "matchups"}),
+            ("tests/fixtures/arena-legendaries/dataset.json", {"arena-legendaries", "arena-class-tiers"}),
+        ]:
+            picked = set(plan.select([path]))
+            self.assertTrue(suites <= picked < set(plan.SUITES))
+
+    def test_diff_includes_removed_side_of_renames(self):
+        with tempfile.TemporaryDirectory() as repo:
+            def git(*args):
+                return subprocess.check_output(["git", "-C", repo, *args], text=True).strip()
+            git("init", "-q")
+            git("config", "user.name", "CI")
+            git("config", "user.email", "ci@example.invalid")
+            (Path(repo) / "shared").write_text("shared")
+            git("add", ".")
+            git("commit", "-qm", "base")
+            base = git("rev-parse", "HEAD")
+            (Path(repo) / "docs").mkdir()
+            git("mv", "shared", "docs/new.md")
+            git("commit", "-qm", "rename")
+            head = git("rev-parse", "HEAD")
+            git("checkout", "-qb", "merged", base)
+            git("merge", "-q", "--no-ff", head, "-m", "merge")
+            with patch.object(plan, "ROOT", Path(repo)):
+                self.assertEqual((base, head, True), plan.parents())
+                self.assertEqual({"shared", "docs/new.md"}, set(plan.changes(base)))
+                (Path(repo) / "extra").write_text("conflict resolution")
+                git("add", ".")
+                git("commit", "--amend", "--no-edit", "-q")
+                self.assertEqual((base, head, False), plan.parents())
+
+    def test_reuse_requires_the_same_repo_base_head_and_every_green_job(self):
+        base, head, repo = "a" * 40, "b" * 40, "owner/repo"
+        run = dict(id=45, event="pull_request", path=".github/workflows/quality.yml",
+                   head_repository={"full_name": repo}, status="completed", conclusion="success", head_sha=head)
+        names = ["check", "code-quality"] + [f"wordpress-integration ({s})" for s in plan.SUITES]
+        jobs = [dict(name=name, conclusion="success") for name in names]
+        jobs.append(dict(name=f"plan ({base})", conclusion="success",
+                         steps=[dict(name="Confirm exact PR tree", conclusion="success")]))
+
+        def reuse(candidate=run, results=jobs):
+            with patch.object(plan, "api", side_effect=[{"workflow_runs": [candidate]}, {"jobs": results}]):
+                return plan.reusable(repo, base, head)
+        self.assertTrue(reuse())
+        for wrong in [dict(head_sha=base), dict(conclusion="failure"), dict(event="push"),
+                      dict(path="other.yml"), dict(head_repository={"full_name": "fork/repo"})]:
+            self.assertFalse(reuse(dict(run, **wrong)))
+        self.assertFalse(reuse(results=jobs[1:]))
+        self.assertFalse(reuse(results=jobs[:-2] + jobs[-1:]))
+        self.assertFalse(reuse(results=[dict(jobs[0], conclusion="skipped"), *jobs[1:]]))
+        self.assertFalse(reuse(results=jobs[:-1] + [dict(jobs[-1], name=f"plan ({head})")]))
+        self.assertFalse(reuse(results=jobs[:-1] + [dict(jobs[-1], steps=[])]))
+
+    def test_partial_or_mismatched_merges_cannot_skip_main(self):
+        env = dict(GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/main", BEFORE="base",
+                   GITHUB_REPOSITORY="owner/repo")
+        for parents, path, reuse in [
+            (("base", "head", True), "file", True),
+            (("base", "head", False), "file", False),
+            (("other", "head", True), "file", False),
+            ((None, None, False), "file", False),
+            (("base", "head", True), ".github/workflows/quality.yml", False),
+        ]:
+            with patch.object(plan, "parents", return_value=parents), \
+                 patch.object(plan, "changes", return_value=[path]), \
+                 patch.object(plan, "reusable", return_value=True):
+                self.assertEqual((plan.SUITES, False, reuse), plan.plan(env))
+                self.assertEqual((plan.SUITES, False, False),
+                                 plan.plan(dict(env, GITHUB_EVENT_NAME="workflow_dispatch")))
+
+    def test_api_errors_and_wrong_checkout_run_everything(self):
+        with patch.object(plan, "git", return_value="merge"), \
+             patch.object(plan, "plan", side_effect=subprocess.TimeoutExpired("gh", 12)) as check:
+            self.assertEqual((plan.SUITES, False, False), plan.safe_plan({"GITHUB_SHA": "other"}))
+            check.assert_not_called()
+            self.assertEqual((plan.SUITES, False, False), plan.safe_plan({"GITHUB_SHA": "merge"}))
+            check.assert_called_once()

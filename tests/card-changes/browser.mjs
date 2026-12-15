@@ -1,3 +1,4 @@
+import { loginToAdmin } from '../support/integration-login.mjs';
 import { chromium } from 'playwright';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -29,13 +30,6 @@ await context.route('https://api.kolodahearthstone.com/uploads/card-history-medi
 });
 const check = (name, value) => { report.checks.push(name); return value; };
 
-async function login(target, user, password) {
-  await target.goto(`${base}/wp-login.php?redirect_to=${encodeURIComponent(base + '/wp-admin/')}`);
-  await target.locator('#user_login').fill(user);
-  await target.locator('#user_pass').fill(password);
-  await target.locator('#wp-submit').click();
-  await target.waitForURL(/\/wp-admin\//);
-}
 async function ajax(target, values) {
   return target.evaluate(async fields => {
     const config = window.hsCardChanges;
@@ -52,7 +46,7 @@ async function previewReady(target, count) {
 }
 
 try {
-  await login(page, env.WP_TEST_ADMIN_USER, env.WP_TEST_ADMIN_PASSWORD);
+  await loginToAdmin(page, base, env.WP_TEST_ADMIN_USER, env.WP_TEST_ADMIN_PASSWORD);
 
   // Classic Editor: dialog, search, pairs, plate editing, insert, publish.
   await page.goto(`${base}/wp-admin/post.php?post=${fixture.draft}&action=edit`);
@@ -292,7 +286,7 @@ try {
   // Permissions: authors edit their own posts only; subscribers and bad nonces are refused.
   const authorContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const author = await authorContext.newPage();
-  await login(author, 'cc-author', process.env.WP_CC_AUTHOR_PASSWORD);
+  await loginToAdmin(author, base, 'cc-author', process.env.WP_CC_AUTHOR_PASSWORD);
   await author.goto(`${base}/wp-admin/post.php?post=${fixture.author_post}&action=edit`);
   await author.waitForFunction(() => window.tinymce?.get('content')?.initialized);
   assert.equal(await author.locator('.hs-card-changes-open').count(), 1, 'Author sees the button on their own post');
@@ -341,7 +335,7 @@ try {
   await authorContext.close();
   const subscriberContext = await browser.newContext();
   const subscriber = await subscriberContext.newPage();
-  await login(subscriber, 'cc-subscriber', process.env.WP_CC_SUBSCRIBER_PASSWORD).catch(() => {});
+  await loginToAdmin(subscriber, base, 'cc-subscriber', process.env.WP_CC_SUBSCRIBER_PASSWORD).catch(() => {});
   const anonymous = await subscriber.evaluate(async url => (await fetch(url, { method: 'POST', body: new URLSearchParams({ action: 'hs_card_changes', nonce: '0000000000', postId: '1', mode: 'search', term: 'Матриарх', kind: 'all' }) })).status, `${base}/wp-admin/admin-ajax.php`);
   assert.ok([400, 403].includes(anonymous), 'Subscriber and anonymous requests are refused');
   await subscriberContext.close();

@@ -127,3 +127,47 @@ private plugins unknown to the API; it correctly failed instead of claiming a
 clean security result. This does not establish the production site's state.
 Query Monitor runs WP-CLI under the operator UID/GID and cleans up only its named
 browser container, including timeout paths.
+
+## Quality on pull requests and main
+
+The plan job reads the two parents of the checked-out GitHub merge and compares
+its tree to the PR head tree. The PR diff uses the first parent, includes
+deletions and counts both sides of renames. Only explicitly mapped module owners
+in `ops/ci/quality_plan.py` and Markdown under `docs/` can narrow the matrix.
+The core is behaviour, both visual shards and reader-shell. Module suites and
+their consumers are additive. Shared navigation, header, Data API, CI, unknown
+paths and missing diff evidence run all suites. Both static jobs always run on PRs.
+
+On a main push, the first parent must be the previous main tip and the second
+parent must have exactly the pushed tree. The latest same-repository PR Quality
+run for that second parent must be green. Its plan job must name that same first
+parent and confirm the synthetic merge had the PR head tree. Both static jobs
+and every integration suite must have succeeded. Changes to workflows or the
+planner, partial PRs, stale bases, squash commits, missing evidence and API
+errors run full Quality again. Manual Quality always runs everything.
+Staging still consumes only successful main push Quality and verifies that exact
+SHA. Promotion still requires its successful staging deployment and smoke check.
+
+The WP-CLI cache key includes the version and SHA-256. Verify it in the planner
+and again before installation. On a miss, use the release URL and one fallback
+to the release asset API. When upgrading, update the asset ID in
+`ops/ci/prepare-wp-cli.sh` with the version and digest. Docker retries only a
+transient registry failure once, before stack creation. On a login redirect
+timeout, check for a login error before one GET of the local admin page. Never
+repeat the login POST, a fixture write or an assertion.
+
+On Actions, pin Chromium to one eligible CPU for admin and two for LoAF.
+Behaviour uses seven serial admin samples and the existing per-screen median
+and budgets. Arena cards, the card library and matchups measure three serial
+sequences at the existing throttling rate. Compare the median of each sequence's
+maxima to the existing limits (50 ms script, 15 ms forced layout, 10 ms blocking
+where gated). Keep each raw report. Failed control probes, invalid measurements,
+functional failures and repeated overruns fail the suite.
+
+Keep the existing merge policy for staging measurements. Deploy staging already
+cancels queued and running automatic measurements, checks for completion after
+a cancellation race and fails if an active run persists for 90 seconds. Manual
+runs are independent. Before allowing overlap, fence measurement startup and
+deployment with the same staging lock and check the measured revision inside
+the lock. A late queued run must skip a superseded revision. Preserve manual
+runs and test simultaneous starts and cancellation before changing that policy.
