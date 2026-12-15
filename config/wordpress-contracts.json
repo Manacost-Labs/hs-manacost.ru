@@ -2743,49 +2743,49 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
-        "line": 79
+        "line": 82
       },
       {
         "name": "hs_archetypes_lookup",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
-        "line": 80
+        "line": 83
       },
       {
         "name": "hs_archetypes_lookup",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
-        "line": 99
+        "line": 102
       },
       {
         "name": "hs_archetypes_lookup",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
-        "line": 254
+        "line": 264
       },
       {
         "name": "hs_archetypes_terms",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
-        "line": 164
+        "line": 167
       },
       {
         "name": "hs_archetypes_terms",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
-        "line": 165
+        "line": 168
       },
       {
         "name": "hs_archetypes_terms",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
-        "line": 231
+        "line": 241
       },
       {
         "name": "hs_arena_card_tiers",
