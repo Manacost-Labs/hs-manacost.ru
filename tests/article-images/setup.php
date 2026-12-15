@@ -99,7 +99,7 @@ $draft = wp_insert_post(
 		'post_title'   => 'Черновик с картинками',
 		'post_content' => '<p>' . $img( 'wide', 'aligncenter size-large', 800 ) . '</p>' . "\n\n"
 			. '<p>' . $text . '</p>' . "\n\n"
-			. '[caption id="attachment_' . $pictures['square']['id'] . '" align="aligncenter" width="300"]' . $img( 'square', 'size-medium', 300 ) . ' Подпись к картинке[/caption]' . "\n\n"
+			. '[caption id="attachment_' . $pictures['square']['id'] . '" align="aligncenter" width="600"]' . $img( 'square', 'size-full', 600 ) . ' Подпись к картинке[/caption]' . "\n\n"
 			. '<p>' . $text . '</p>' . "\n\n"
 			. '<p>' . $img( 'icon', 'alignleft', 48 ) . $text . '</p>' . "\n\n"
 			. '<p style="text-align: center;">' . $img( 'card', 'aligncenter', 200 ) . ' ' . $img( 'card', 'aligncenter', 200 ) . ' ' . $img( 'card', 'aligncenter', 200 ) . '</p>' . "\n\n"
@@ -121,7 +121,7 @@ $gate = wp_insert_post(
 		'post_author'  => (int) $author,
 		'post_status'  => 'draft',
 		'post_title'   => 'Старая статья с заголовком',
-		'post_content' => '<p>' . $img( 'card', 'alignleft', 220 ) . 'Короткий абзац.</p>' . "\n\n" . '<h3>Следующий раздел</h3>' . "\n\n" . '<p>' . $text . '</p>',
+		'post_content' => '<p>' . $img( 'wide', 'alignleft', 800 ) . 'Короткий абзац.</p>' . "\n\n" . '<h3>Следующий раздел</h3>' . "\n\n" . '<p>' . $text . '</p>',
 	)
 );
 if ( ! $gate || is_wp_error( $gate ) ) {

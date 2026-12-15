@@ -20,16 +20,10 @@ const LABEL = {
 	center: 'По центру — отдельной строкой',
 	right: 'Справа — текст обтекает слева',
 	row: 'В ряд — все картинки абзаца в одну строку',
-	w25: '¼ — четверть ширины текста',
-	w33: '⅓ — треть ширины текста',
-	w100: '100% — во всю ширину текста, отдельной строкой',
 	px: 'px — исходный размер в пикселях, как при вставке',
 	keep: 'Телефон: как на ПК — рядом с текстом или в ряд, как на компьютере',
 	stack: 'Телефон: крупнее — отдельной строкой или по две в ряд',
 };
-const ALT = 'Alt — описание картинки для поиска и незрячих читателей';
-const ALT_MISSING = 'Alt — описания нет: добавьте, что на картинке';
-
 const browser = await launchFixtureBrowser({ headless: true });
 
 async function openEditor(width, post = fixture.draft) {
@@ -63,7 +57,10 @@ const state = page => page.evaluate(() => {
 	};
 });
 const pressed = (page, key) => page.locator(`.hs-image-toolbar [aria-label="${LABEL[key]}"]`).evaluate(node => node.closest('.mce-btn').classList.contains('mce-active'));
-const disabled = (page, key) => page.locator(`.hs-image-toolbar [aria-label="${LABEL[key]}"]`).evaluate(node => node.closest('.mce-btn').classList.contains('mce-disabled'));
+const checkPanel = async bar => {
+	const labels = await bar.locator('.mce-btn').allTextContents();
+	check(!labels.some(label => /^(¼|⅓|½|¾|100%|Alt)$/i.test(label.trim())), 'No width presets or Alt button');
+};
 /*
  * WordPress hides an inline toolbar while the page scrolls or the editor resizes, and keeps it hidden when the
  * selected picture has gone under the pinned editor toolbar (wordpress/plugin.js reposition()). A person then
@@ -85,6 +82,31 @@ async function press(page, key) {
 }
 
 try {
+	// A remembered smaller size must not override the new default for the article body.
+	{
+		const { context, page } = await openEditor(1440, fixture.gate);
+		await page.evaluate(() => window.setUserSetting('imgsize', 'medium'));
+		const insert = async (picture, choice) => {
+			await page.locator('#insert-media-button').click();
+			const modal = page.locator('.media-modal:visible');
+			await modal.waitFor();
+			if (await modal.locator('#menu-item-browse').isVisible()) await modal.locator('#menu-item-browse').click();
+			await modal.locator('.attachments .attachment[data-id="' + picture.id + '"]').click();
+			const size = modal.locator('#attachment-display-settings-size');
+			check(await size.inputValue() === 'full', 'Add Media defaults to full size');
+			if (choice) await size.selectOption(choice);
+			await modal.locator('.media-button-insert').click();
+			const inserted = page.frameLocator('#content_ifr').locator('img.wp-image-' + picture.id);
+			await inserted.waitFor();
+			return inserted;
+		};
+		const smaller = await insert(fixture.pictures.card, 'medium');
+		check(await smaller.evaluate(img => img.classList.contains('size-medium')), 'A manual size is respected');
+		const full = await insert(fixture.pictures.square);
+		check(await full.getAttribute('src') === fixture.pictures.square.url, 'The next insertion uses the full image URL');
+		await context.close();
+	}
+
 	// ---------- Editor, computer ----------
 	const { context, page } = await openEditor(1440);
 	await page.evaluate(id => { window.hsWideId = id; }, fixture.pictures.wide.id);
@@ -93,6 +115,7 @@ try {
 
 	await frame.locator('img').nth(0).click();
 	await bar.waitFor({ state: 'visible' });
+	await checkPanel(bar);
 	check(await page.locator('.mce-inline-toolbar-grp:visible').count() === 1, 'Clicking a picture opens the image panel instead of the four core buttons');
 	check((await bar.getAttribute('aria-label')) === 'Картинка в тексте', 'The panel has an accessible name');
 	await page.screenshot({ path: `${shots}/editor-panel-1440.png` });
@@ -100,27 +123,21 @@ try {
 	await press(page, 'right');
 	let s = await state(page);
 	check(/\balignright\b/.test(s.img) && /\bhs-img-w33\b/.test(s.img) && s.float === 'right' && near(s.share, 33), `A wide picture moved beside the text gets a third of the column (${s.share}%)`);
-	check(await pressed(page, 'right') && await pressed(page, 'w33'), 'Place and size show as pressed');
-
-	await press(page, 'w25');
-	s = await state(page);
-	check(/\bhs-img-w25\b/.test(s.img) && !/\bhs-img-w33\b/.test(s.img) && near(s.share, 25), `«¼» sets a quarter of the column (${s.share}%)`);
-	check(await pressed(page, 'keep') && !(await pressed(page, 'stack')), 'A quarter beside the text keeps wrapping on a phone by default');
+	check(await pressed(page, 'right') && !(await pressed(page, 'px')), 'Automatic sizing clears the pixel reset');
+	check(await pressed(page, 'keep') && !(await pressed(page, 'stack')), 'A third beside text keeps wrapping by default');
 
 	await press(page, 'stack');
 	check(/\bhs-img-m-stack\b/.test((await state(page)).img) && await pressed(page, 'stack'), '«крупнее» stores the phone choice');
 	await press(page, 'keep');
 	check(!/hs-img-m-/.test((await state(page)).img), 'Choosing the default again leaves no phone class');
 
-	await press(page, 'w100');
-	s = await state(page);
-	check(/\baligncenter\b/.test(s.img) && /\bhs-img-w100\b/.test(s.img) && !/\balignright\b/.test(s.img), 'Full width puts the picture on its own row');
-	check(await disabled(page, 'keep') && await disabled(page, 'stack'), 'A full-width picture has no phone choice');
+	await press(page, 'px');
+	check(await pressed(page, 'px') && !/hs-img-w/.test((await state(page)).img), 'Pixel reset clears automatic sizing');
 
 	await page.keyboard.press('Control+z');
 	await page.waitForTimeout(100);
 	s = await state(page);
-	check(/\balignright\b/.test(s.img) && /\bhs-img-w25\b/.test(s.img) && !/hs-img-w100/.test(s.img), 'Undo restores the previous place and size in one step');
+	check(/\balignright\b/.test(s.img) && /\bhs-img-w33\b/.test(s.img), 'Undo restores the previous place and size in one step');
 
 	// Keyboard: Alt+F8 reaches the panel, arrows move, Enter presses.
 	await frame.locator('img').nth(0).click();
@@ -143,10 +160,14 @@ try {
 	await image0.click();
 	const shownBefore = Math.round((await image0.boundingBox()).width);
 	await frame.locator('#mceResizeHandlese').waitFor({ state: 'visible' });
-	const handle = await frame.locator('#mceResizeHandlese').boundingBox();
-	await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+	const handle = frame.locator('#mceResizeHandlese');
+	await handle.hover();
+	const corner = await handle.boundingBox();
+	await page.mouse.move(corner.x + corner.width / 2, corner.y + corner.height / 2);
 	await page.mouse.down();
-	for (let step = 1; step <= 8; step++) await page.mouse.move(handle.x + handle.width / 2 - step * 10, handle.y + handle.height / 2 - step * 5);
+	for (let step = 1; step <= 8; step++) await page.mouse.move(corner.x + corner.width / 2 - step * 10, corner.y + corner.height / 2 - step * 5);
+	// A periodic editor save can happen before the mouse is released.
+	await page.evaluate(() => tinymce.get('content').save());
 	const ghost = await frame.locator('.mce-clonedresizable').evaluate(node => Math.round(node.getBoundingClientRect().width)).catch(() => null);
 	await page.mouse.up();
 	await page.waitForTimeout(100);
@@ -154,12 +175,12 @@ try {
 	check(!/hs-img-w/.test(resized.cls) && resized.width < shownBefore && near(resized.shown, resized.width, 1), `Dragging a corner replaces the share with pixels (${shownBefore} → ${resized.width} px)`);
 	check(ghost !== null && ghost < shownBefore, `The outline follows the mouse during the drag (${ghost} px)`);
 	await page.evaluate(() => tinymce.get('content').undoManager.undo());
-	check(/\bhs-img-w25\b/.test(await image0.getAttribute('class')), 'Undo brings the share back');
+	check(/\bhs-img-w33\b/.test(await image0.getAttribute('class')), 'Undo brings the share back');
 	await page.evaluate(() => tinymce.get('content').undoManager.redo());
 	check(!/hs-img-w/.test(await image0.getAttribute('class')), 'Redo takes it away again');
+	await page.evaluate(() => tinymce.get('content').undoManager.undo());
 	await image0.click();
 	await press(page, 'right');
-	await press(page, 'w25');
 
 	// WordPress's own «Изменить» dialog keeps the panel's classes, adding and removing a caption.
 	const dialogCaption = async text => {
@@ -177,16 +198,15 @@ try {
 		const dl = body.querySelector('dl.wp-caption:has(img.wp-image-' + window.hsWideId + ')');
 		return dl && { box: dl.className, img: dl.querySelector('img').className };
 	});
-	check(dialog && /\balignright\b/.test(dialog.box) && /\bhs-img-w25\b/.test(dialog.img) && !/align/.test(dialog.img), `A caption added in «Изменить» takes the place, the picture keeps its size (${JSON.stringify(dialog)})`);
+	check(dialog && /\balignright\b/.test(dialog.box) && /\bhs-img-w33\b/.test(dialog.img) && !/align/.test(dialog.img), `A caption added in «Изменить» takes the place, the picture keeps its size (${JSON.stringify(dialog)})`);
 	await dialogCaption('');
 	dialog = await image0.evaluate(node => ({ cls: node.className, caption: !!node.closest('.wp-caption') }));
-	check(!dialog.caption && /\balignright\b/.test(dialog.cls) && /\bhs-img-w25\b/.test(dialog.cls), 'Removing the caption gives the place back to the picture with its size');
+	check(!dialog.caption && /\balignright\b/.test(dialog.cls) && /\bhs-img-w33\b/.test(dialog.cls), 'Removing the caption gives the place back to the picture with its size');
 
 	// The captioned picture: the place goes on the caption box, the size on the picture.
 	await frame.locator('.wp-caption img').click();
 	await bar.waitFor({ state: 'visible' });
 	await press(page, 'left');
-	await press(page, 'w33');
 	s = await state(page);
 	check(/\balignleft\b/.test(s.caption) && /\bhs-img-w33\b/.test(s.img) && !/align/.test(s.img) && s.float === 'left' && near(s.share, 33, 3), `A caption box floats left at a third (${s.share}%)`);
 
@@ -196,7 +216,7 @@ try {
 	await press(page, 'keep');
 	check(/\bhs-img-m-keep\b/.test((await state(page)).img), '«как на ПК» keeps a pixel-sized float beside the text on phones');
 
-	// «В ряд» on one of three cards lines up the whole paragraph at a third each; a size then fits the row.
+	// «В ряд» on one of three cards lines up the whole paragraph at a third each; the pixel reset applies to the row.
 	const cards = frame.locator('img[width="200"]');
 	await cards.nth(0).click();
 	await press(page, 'row');
@@ -204,9 +224,9 @@ try {
 	let row = await rowState();
 	check(row.length === 3 && row.every(card => /\balignnone\b/.test(card.cls) && /\bhs-img-w33\b/.test(card.cls) && !/aligncenter/.test(card.cls)) && new Set(row.map(card => card.top)).size === 1, `«В ряд» puts three cards on one line at a third each (${row.map(card => card.share).join('/')}%)`);
 	await cards.nth(1).click();
-	await press(page, 'w25');
+	await press(page, 'px');
 	row = await rowState();
-	check(row.every(card => /\bhs-img-w25\b/.test(card.cls)), 'A size chosen on one card applies to its row');
+	check(row.every(card => !/hs-img-w/.test(card.cls)), 'A pixel reset on one card applies to its row');
 	await page.evaluate(() => tinymce.get('content').undoManager.undo());
 	row = await rowState();
 	check(row.every(card => /\bhs-img-w33\b/.test(card.cls)), 'Undo restores the whole row in one step');
@@ -230,23 +250,7 @@ try {
 	squaresState = await squareRow();
 	check(!squaresState.row, 'Text typed into a row removes the row mark');
 
-	// «Alt»: marked while the description is empty, edited in place.
-	const altButton = page.locator('.hs-image-toolbar .mce-btn.mce-hs-img-alt');
-	const setAlt = async text => {
-		await cards.nth(2).click();
-		await altButton.click();
-		const field = page.locator('.mce-window input.mce-textbox');
-		await field.waitFor();
-		await field.fill(text);
-		await page.locator('.mce-window .mce-primary button').click();
-		await page.locator('.mce-window').waitFor({ state: 'hidden' });
-	};
-	await cards.nth(2).click();
-	check((await altButton.getAttribute('aria-label')) === ALT && !(await altButton.evaluate(node => node.classList.contains('mce-hs-img-alt-missing'))), 'A picture with a description: «Alt» is not marked');
-	await setAlt('');
-	check((await cards.nth(2).getAttribute('alt')) === '' && (await altButton.getAttribute('aria-label')) === ALT_MISSING && await altButton.evaluate(node => node.classList.contains('mce-hs-img-alt-missing')), 'An empty description marks «Alt» and says why');
-	await setAlt('  Три карты   в ряд ');
-	check((await cards.nth(2).getAttribute('alt')) === 'Три карты в ряд' && !(await altButton.evaluate(node => node.classList.contains('mce-hs-img-alt-missing'))), 'The description is saved trimmed and the mark goes');
+	check(await cards.nth(2).getAttribute('alt') === 'Картинка card', 'The existing description survives row changes');
 
 	// The «Код» tab round trip keeps every class.
 	const before = await page.evaluate(() => tinymce.get('content').getContent());
@@ -276,8 +280,8 @@ try {
 	await finalFrame.locator('.td-post-content img').first().waitFor();
 	const finalWidth = await page.locator('.hs-editor-final__frame').evaluate(node => ({ frame: Math.round(node.getBoundingClientRect().width), view: node.contentDocument.documentElement.clientWidth }));
 	check(finalWidth.view === 390 && finalWidth.frame <= 392, `«Итог» shows the article at phone width (${JSON.stringify(finalWidth)})`);
-	const finalFloat = await finalFrame.locator('.td-post-content img.hs-img-w25').first().evaluate(node => getComputedStyle(node).float);
-	check(finalFloat === 'right', 'In the phone preview a quarter-width picture still sits beside the text');
+	const finalFloat = await finalFrame.locator('.td-post-content img.hs-img-w33').first().evaluate(node => getComputedStyle(node).float);
+	check(finalFloat === 'right', 'In the phone preview a third-width picture still sits beside the text');
 	await page.screenshot({ path: `${shots}/final-phone-1440.png` });
 	// Leave without the «unsaved changes» prompt: «Итог» has already saved the draft.
 	await page.evaluate(() => {
@@ -299,7 +303,7 @@ try {
 		const clear = () => gateFrame.locator('h3').evaluate(node => getComputedStyle(node).clear);
 		check((await clear()) === 'none', 'An older article in the editor: the heading layout is untouched');
 		await gateFrame.locator('img').click();
-		await press(gate.page, 'w33');
+		await press(gate.page, 'right');
 		check((await clear()) === 'both', 'Once a picture has a share, the next heading starts below it');
 		await gate.context.close();
 	}
@@ -309,12 +313,13 @@ try {
 	await phone.page.frameLocator('#content_ifr').locator('img').nth(0).click();
 	const phoneBar = phone.page.locator('.hs-image-toolbar');
 	await phoneBar.waitFor({ state: 'visible' });
+	await checkPanel(phoneBar);
 	const box = await phoneBar.boundingBox();
 	check(box.x >= 0 && box.x + box.width <= 390, `The panel fits a 390 px screen (${Math.round(box.x)}–${Math.round(box.x + box.width)})`);
 	const smallest = await phoneBar.locator('button').evaluateAll(nodes => Math.min(...nodes.filter(n => n.offsetParent).map(n => Math.min(n.getBoundingClientRect().width, n.getBoundingClientRect().height))));
 	check(smallest >= 24, `Panel buttons stay tappable (${Math.round(smallest)} px)`);
-	await press(phone.page, 'w33');
-	check(/\bhs-img-w33\b/.test((await state(phone.page)).img), 'Sizes work by tap, where corner handles do not');
+	await press(phone.page, 'px');
+	check(!/hs-img-w/.test((await state(phone.page)).img), 'Pixel reset works by tap');
 	await phone.page.screenshot({ path: `${shots}/editor-panel-390.png` });
 	await phone.page.evaluate(() => tinymce.get('content').undoManager.undo());
 	await phone.context.close();

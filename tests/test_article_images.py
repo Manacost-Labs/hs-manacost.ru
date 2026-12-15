@@ -32,8 +32,7 @@ class ArticleImagesTest(unittest.TestCase):
     def test_class_lists_agree(self):
         self.assertEqual(SIZES, set(re.findall(r"hs-img-w(\d+)", self.css)))
         self.assertEqual(PHONE, set(re.findall(r"hs-img-m-([a-z]+)", self.css)))
-        # The panel offers exactly these sizes (plus «px», no class) and phone choices.
-        self.assertEqual(SIZES, set(re.findall(r"\['(\d+)', '[^']+', '[^']+'\]", self.js)))
+        # Existing articles still support all five shares.
         self.assertIn("hs-img-w(25|33|50|75|100)", self.js)
         self.assertIn("hs-img-m-(keep|stack)", self.js)
         self.assertIn("w(?:25|33|50|75|100)|m-(?:keep|stack)|row)", self.php)

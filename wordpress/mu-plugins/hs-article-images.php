@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: HS Article Images
- * Description: «Картинка в тексте»: по клику на картинку в Classic Editor — панель с положением (слева, по центру, справа, в ряд), размером в долях ширины текста и видом на телефоне. На сайте и в редакторе те же классы дают резиновый размер и предсказуемую раскладку на телефоне.
+ * Description: «Картинка в тексте»: по клику на картинку в Classic Editor — панель с положением (слева, по центру, справа, в ряд), возвратом к размеру в пикселях и видом на телефоне. На сайте и в редакторе те же классы дают резиновый размер и предсказуемую раскладку на телефоне.
  * Version: 1.0.0
  * Requires at least: 6.9
  * Requires PHP: 8.2
@@ -153,6 +153,7 @@ final class HS_Article_Images {
 		if ( ! in_array( $hook_suffix, array( 'post.php', 'post-new.php' ), true ) || ! self::is_article_screen() ) {
 			return;
 		}
+		wp_enqueue_script( 'hs-article-images-insert', plugins_url( 'hs-article-images/insert-size.js', __FILE__ ), array( 'media-editor' ), self::version( 'insert-size.js' ), true );
 		wp_enqueue_style( 'hs-article-images-toolbar', plugins_url( 'hs-article-images/toolbar.css', __FILE__ ), array(), self::version( 'toolbar.css' ) );
 	}
 

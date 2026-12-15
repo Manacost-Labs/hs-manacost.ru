@@ -22,7 +22,7 @@ $square  = (int) $fixture['pictures']['square']['id'];
 $icon    = (int) $fixture['pictures']['icon']['id'];
 
 $expect = array(
-	'the wide picture sits on the right at a quarter' => '#<img [^>]*class="[^"]*\bwp-image-' . $wide . '\b[^"]*"#',
+	'the wide picture sits on the right at a third' => '#<img [^>]*class="[^"]*\bwp-image-' . $wide . '\b[^"]*"#',
 	'the caption floats left'                          => '#\[caption [^\]]*align="alignleft"[^\]]*\]#',
 	'the captioned picture keeps a third'              => '#\[caption [^\]]*\]\s*<img [^>]*class="[^"]*\bhs-img-w33\b[^"]*\bwp-image-' . $square . '\b|\[caption [^\]]*\]\s*<img [^>]*class="[^"]*\bwp-image-' . $square . '\b[^"]*\bhs-img-w33\b#',
 	'the icon stays beside the text on phones'         => '#<img [^>]*class="[^"]*\balignleft\b[^"]*\bhs-img-m-keep\b[^"]*"#',
@@ -32,8 +32,8 @@ foreach ( $expect as $name => $pattern ) {
 		$fail( "Stored: $name\n$content" );
 	}
 }
-if ( 1 !== preg_match( '#<img [^>]*class="([^"]*\bwp-image-' . $wide . '\b[^"]*)"#', $content, $match ) || ! preg_match( '/\balignright\b/', $match[1] ) || ! preg_match( '/\bhs-img-w25\b/', $match[1] ) ) {
-	$fail( 'The wide picture is stored on the right at a quarter: ' . ( $match[1] ?? '' ) );
+if ( 1 !== preg_match( '#<img [^>]*class="([^"]*\bwp-image-' . $wide . '\b[^"]*)"#', $content, $match ) || ! preg_match( '/\balignright\b/', $match[1] ) || ! preg_match( '/\bhs-img-w33\b/', $match[1] ) ) {
+	$fail( 'The wide picture is stored on the right at a third: ' . ( $match[1] ?? '' ) );
 }
 $card = (int) $fixture['pictures']['card']['id'];
 preg_match_all( '#<img [^>]*width="200"[^>]*>#', $content, $row_cards );
@@ -50,8 +50,8 @@ if ( 1 !== preg_match( '#<p [^>]*class="hs-img-row"[^>]*>(?:\s*<img [^>]*width="
 if ( 1 !== substr_count( $content, 'hs-img-row' ) || ! str_contains( $content, 'подпись' ) ) {
 	$fail( 'Only the card row stays marked; the row that got text is a paragraph again' );
 }
-if ( 1 !== substr_count( $content, 'alt="Три карты в ряд"' ) ) {
-	$fail( 'The description typed in «Alt» is stored' );
+if ( 3 !== substr_count( $content, 'alt="Картинка card"' ) ) {
+	$fail( 'The original card descriptions are preserved' );
 }
 if ( str_contains( $content, 'data-mce-' ) || str_contains( $content, 'hs-image-toolbar' ) ) {
 	$fail( 'No editor leftovers are stored' );
