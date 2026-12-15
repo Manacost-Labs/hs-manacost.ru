@@ -996,8 +996,7 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-view-toggle button[aria-press
 	margin: 0;
 }
 
-#hs-archetypes .hs-arch-builds .hs-decks-grid,
-#hs-archetypes .hs-arch-site-decks .hs-decks-grid {
+#hs-archetypes .hs-arch-builds .hs-decks-grid {
 	display: grid;
 	gap: 10px;
 	margin: 0;
@@ -1044,7 +1043,7 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-view-toggle button[aria-press
 	align-items: center;
 }
 
-/* ---------- Related: archetype rows and site decks ---------- */
+/* ---------- Related: archetype rows ---------- */
 
 #hs-archetypes .hs-arch-rows {
 	display: grid;

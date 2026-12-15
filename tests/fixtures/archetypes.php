@@ -648,6 +648,16 @@ HS_Archetypes_Links::save($snap);
 $first_build = $snap['formats']['standard']['items']['c-thun-druid']['decks'][0];
 $containing = HS_Archetypes_Links::for_card($first_build['cards'][0][0]);
 check(in_array($first_build['code'], array_column($containing, 'code'), true), 'Card lookup returns a real deck containing this DBF');
+check(isset($containing[0]['class']) && !isset($containing[0]['path']), 'Card lookup keeps class and no local deck permalink');
+$feed = static function ($html, $args) {
+    check(!isset($args['posts']) && !empty($args['rows'][0]['cards_html']) && str_contains($args['rows'][0]['cards_html'], 'hs-alg-tile'), 'Library uses decoded API decks with card tiles');
+    check(str_contains($args['rows'][0]['permalink'], '/archetypes/'), 'No links to local deck posts');
+    return '<div data-hs-decks-embed></div>';
+};
+add_filter('hs_decks_embed', $feed);
+$embed = HS_Archetypes_Render::card_builds($first_build['cards'][0][0]);
+check(str_contains($embed, 'data-hs-decks-embed') && str_contains($embed, 'Картинки') && str_contains($embed, 'Список'), 'Library uses the shared feed and both views');
+unset($GLOBALS['hooks']['hs_decks_embed']);
 check([] === HS_Archetypes_Links::for_card(99999999), 'Unplayed cards have no suggested decks');
 check(isset($GLOBALS['actions']['hs_archetypes_lookup_updated'][0]) && false === $autoload[HS_Archetypes_Links::LOOKUP], 'The deck card lookup is stored apart and tells the feed to rebuild');
 $GLOBALS['actions']['hs_archetypes_lookup_updated'] = [];
@@ -691,5 +701,12 @@ check(1 === substr_count($two, 'class="hs-arch-code"') && str_contains($two, 'С
 $options[$extraKey]['decks'] = $original;
 check(!HS_Archetypes_Seo::indexable(), 'Paginated builds are not competing canonical pages');
 unset($_GET['builds']);
+
+$withExtras = 'AAECAR8B978HAAABARH3vwcAAA==';
+require_once __DIR__ . '/../../wordpress/plugins/wp-manacost-decks_old/includes/class-deckstring-helper.php';
+check([] === HS_Archetypes_Data::sideboard_ids($withExtras), 'Without the feed hook the archetypes module stays independent of the decoder');
+Unified_HS_Deckstring_Helper::init();
+check([17] === HS_Archetypes_Data::sideboard_ids($withExtras), 'Only the sideboard DBF crosses the feed hook');
+check([] === HS_Archetypes_Data::sideboard_ids('invalid'), 'Malformed deck strings add no sideboard cards');
 
 echo "PASS\n";

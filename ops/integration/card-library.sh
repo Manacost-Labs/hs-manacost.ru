@@ -29,6 +29,9 @@ cp tests/card-library/verify.php "$site/.integration/card-library-verify.php"
 cp wordpress/mu-plugins/hs-card-library.php wordpress/mu-plugins/manacost-koloda-api.php "$mu/"
 rm -rf "$mu/hs-card-library"
 cp -a wordpress/mu-plugins/hs-card-library "$mu/"
+cp wordpress/mu-plugins/hs-archetypes.php "$mu/"
+rm -rf "$mu/hs-archetypes"
+cp -a wordpress/mu-plugins/hs-archetypes "$mu/"
 cp wordpress/mu-plugins/hs-card-tile.php "$mu/"
 rm -rf "$mu/hs-card-tile"
 cp -a wordpress/mu-plugins/hs-card-tile "$mu/"
@@ -40,7 +43,7 @@ cp tests/card-library/provider.php "$mu/zz-card-library-provider.php"
 cp tests/card-library/schema-plugin.php "$mu/zz-card-library-schema-fixture.php"
 # IndexPilot's head timing: output hooked on template_redirect (default priority) must reach the library pages.
 cp tests/bg-games/head-plugin.php "$mu/zz-card-library-head-fixture.php"
-owned=("$mu/hs-card-library" "$mu/hs-card-library.php" "$mu/hs-card-tile" "$mu/hs-card-tile.php" "$mu/manacost-koloda-api.php" "$mu/hs-manacost-site-header/tree.php" "$mu/zz-card-library-provider.php" "$mu/zz-card-library-head-fixture.php" "$mu/zz-card-library-schema-fixture.php" "$site/.integration/card-library" "$site/.integration"/card-library-*.php)
+owned=("$mu/hs-archetypes" "$mu/hs-archetypes.php" "$mu/hs-card-library" "$mu/hs-card-library.php" "$mu/hs-card-tile" "$mu/hs-card-tile.php" "$mu/manacost-koloda-api.php" "$mu/hs-manacost-site-header/tree.php" "$mu/zz-card-library-provider.php" "$mu/zz-card-library-head-fixture.php" "$mu/zz-card-library-schema-fixture.php" "$site/.integration/card-library" "$site/.integration"/card-library-*.php)
 find "${owned[@]}" -type d -exec chmod 0755 {} +
 find "${owned[@]}" -type f -exec chmod 0644 {} +
 compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file .artifacts/integration/runtime.env -f ops/integration/compose.yml)

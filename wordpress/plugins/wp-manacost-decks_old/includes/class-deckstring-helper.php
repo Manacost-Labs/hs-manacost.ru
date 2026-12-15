@@ -14,8 +14,21 @@ if (!defined('ABSPATH')) {
 class Unified_HS_Deckstring_Helper {
 
     public static function init() {
+        add_filter('hs_decks_sideboard_ids', array(__CLASS__, 'sideboard_ids'), 10, 2);
         add_action('added_post_meta', array(__CLASS__, 'maybe_assign_on_meta_change'), 10, 4);
         add_action('updated_post_meta', array(__CLASS__, 'maybe_assign_on_meta_change'), 10, 4);
+    }
+
+    /** Return distinct off-deck IDs without adding them to the main deck or mana curve. */
+    public static function sideboard_ids($ids, $code) {
+        $deck = self::decode($code);
+        if (is_wp_error($deck)) {
+            return $ids;
+        }
+        foreach ($deck['sideboards'] as $group) {
+            $ids = array_merge($ids, array_keys($group));
+        }
+        return array_values(array_unique($ids));
     }
 
     public static function maybe_assign_on_meta_change($meta_id, $post_id, $meta_key, $meta_value) {

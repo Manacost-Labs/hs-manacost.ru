@@ -77,6 +77,27 @@ foreach ( HS_Card_Library_Snapshot::bg_cards( 'minion' ) as $card ) {
 if ( null === $standard || null === $wild || null === $minion ) {
 	$fail( 'Sample cards are missing' );
 }
+// One encoded card exercises the real embedded feed, independently of the remote catalogue.
+require_once ABSPATH . 'wp-admin/includes/plugin.php';
+$activation = activate_plugin( 'wp-manacost-decks_old/unified-hs-plugins.php' );
+if ( is_wp_error( $activation ) ) {
+	$fail( $activation->get_error_message() );
+}
+HS_Archetypes_Data::save_cards(
+	array(
+		122871 => array( $standard['id'], 'Ebyssian', 8, 'LEGENDARY' ),
+		17     => array( 'EX1_001', 'Хранительница тайн', 1, 'RARE' ),
+	)
+);
+$build = array(
+	'code'   => 'AAECAR8B978HAAABARH3vwcAAA==',
+	'class'  => 'hunter',
+	'name'   => 'Охотник',
+	'format' => 'standard',
+	'games'  => 200,
+	'wr'     => 53.1,
+);
+set_transient( 'hs_arch_card_builds_' . ( 122871 % 32 ), array( 122871 => array( $build ) ), HOUR_IN_SECONDS );
 echo wp_json_encode(
 	array(
 		'cards'    => count( HS_Card_Library_Snapshot::cards() ),
