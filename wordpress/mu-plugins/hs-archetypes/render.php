@@ -56,8 +56,7 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 			return $head . self::frame( $nav . self::view( $html . self::list_links( $format ) ) );
 		}
 		// Keep the same child tags so viewJobs can update one part per frame.
-		$overview = 'all' === $selection['rank'] && 'patch' === $selection['period'] ? self::overview( $format, $all_rows, $fetched ) : '';
-		$html     = '' === $overview ? '<section hidden></section>' : $overview;
+		$html = 'all' === $selection['rank'] && 'patch' === $selection['period'] ? self::overview( $format, $all_rows, $fetched ) : '<section hidden></section>';
 
 		$html .= self::class_strip( $format, $links, $all_rows );
 		$html .= self::search( $format, $selection, $query );
@@ -99,7 +98,7 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 		}
 		$html .= self::movement( $format, $rows, $fetched );
 		if ( '' === $html ) {
-			return '';
+			return '<section hidden></section>';
 		}
 		$wild = 'wild' === $format;
 		$url  = home_url( $wild ? '/volnyj/?f=meta' : '/category/meta-game/' );
