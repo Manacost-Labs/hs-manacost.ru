@@ -1097,7 +1097,7 @@
 	// proximity preloader never requests a table of renders. Reuse its popup for focus and taps.
 	var preview = null;
 	var touch = false;
-	var cardSelector = '.hscl-card, [data-hscl-art]';
+	var cardSelector = '[data-hscl-art]';
 
 	function dismissPreview() {
 		if (!preview) return;
@@ -1111,8 +1111,7 @@
 		if (!card || !window.HS_TOOLTIP_LISTENERS_ATTACHED) return;
 		if (preview !== card) {
 			dismissPreview();
-			var image = card.querySelector('img');
-			var src = card.dataset.hsclArt || (image && image.src);
+			var src = card.dataset.hsclArt;
 			if (!src || src.includes('hs_tooltip_img=')) return;
 			preview = card;
 			card.dataset.image = src;
