@@ -575,8 +575,8 @@
 		return { next: doc.getElementById('hscl-root') };
 	}
 
-	// The swap itself reads no layout, so the browser renders the new list in its own frame; what needs
-	// measurements (tab bar, scroll, focus) runs in that frame before it is painted.
+	// A tab can replace the whole library. Measure its anchor and restore focus after the
+	// browser lays out the new controls and cards. History restores scroll before paint.
 	function apply(parsed, part, url, how, done) {
 		var next = parsed.next;
 		var queue = typeof how.y === 'number' ? null : [];
@@ -629,7 +629,8 @@
 			finish();
 		});
 		function finish() {
-			requestAnimationFrame(function () {
+			var schedule = how.tab ? afterFrame : requestAnimationFrame;
+			schedule(function () {
 				if (keep && !document.contains(keep)) {
 					// The form changed shape: the same field in the new form takes the focus and caret.
 					var same = root.querySelector('.hscl-filters [name="' + keep.name + '"]');
@@ -827,7 +828,9 @@
 				}
 				var parsed = parse(part);
 				parsed.shown = measure();
-				soon(function () {
+				// Avoid parsing and replacing an entire mode in the same frame.
+				var schedule = how.tab ? afterFrame : soon;
+				schedule(function () {
 					if (token === mine) {
 						apply(parsed, part, url, how, function () {
 							if (token === mine) {
@@ -1020,7 +1023,7 @@
 		if (link.closest('.hscl-links, .hscl-setpick, .hscl-view')) {
 			follow(url);
 		}
-		navigate(url, { push: true, anchor: anchor, anchorTop: anchorTop, toResults: !!link.closest('.hscl-pages') });
+		navigate(url, { push: true, tab: !!tab, anchor: anchor, anchorTop: anchorTop, toResults: !!link.closest('.hscl-pages') });
 	});
 
 	// The set list closes on a click elsewhere and on Escape (focus goes back to its field).
