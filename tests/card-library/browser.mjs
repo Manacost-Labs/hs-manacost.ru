@@ -482,6 +482,7 @@ await illustration.press('Enter');
 await page.waitForSelector('dialog.hs-lightbox[open]');
 check(await page.locator('dialog.hs-lightbox .hs-lightbox__image').getAttribute('src') === await illustration.getAttribute('src'), 'Illustration opens from keyboard without a provider link');
 await page.keyboard.press('Escape');
+await page.locator('dialog.hs-lightbox[open]').waitFor({ state: 'hidden' });
 tags = await head(page);
 check(local(tags.canonical[0]) === fixture.card.path && !tags.robots.includes('noindex') && tags.description.length >= 70, 'Card page is indexable with its own canonical');
 const deck = page.locator('.hscl-decks[data-hs-decks-embed]');
