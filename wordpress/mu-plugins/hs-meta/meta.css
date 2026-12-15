@@ -135,8 +135,29 @@ html[data-hs-theme="dark"] #hs-meta {
 	height: 44px;
 	margin-right: 4px;
 }
-#hs-meta .hs-arch-thumb :is(picture, picture img, img.hs-arch-crest) {
+#hs-meta .hs-arch-thumb picture {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: 44px;
+	height: 44px;
+	overflow: hidden;
+	border: 2px solid var(--hm-gold);
+	border-radius: 50%;
+	background: var(--hm-rule);
+}
+
+/* Square art files include padding on either axis. Crop within the ring, leaving the class badge outside. */
+#hs-meta .hs-arch-thumb picture img {
 	display: block;
+	flex: none;
+	width: 60px;
+	height: 60px;
+	max-width: none;
+	object-fit: cover;
+}
+#hs-meta .hs-arch-thumb img.hs-arch-crest {
 	width: 44px;
 	height: 44px;
 	border-radius: 50%;
