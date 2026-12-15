@@ -1,8 +1,22 @@
 /*
- * /archetypes/ — archetype lists and archetype pages. Every rule is scoped to #hs-archetypes.
+ * /archetypes/ — archetype lists and archetype pages. Scoped to the main section and the signature art frame.
  * Site tokens: navy #072035, flat gold #e2ac40 (radius 4px), section rule gold 56px + #0b3a52 3px,
  * cards with a 4px gold + navy top bar. The masthead is the shared category masthead.
  */
+
+/* The square source can include 15% white margins on either axis. Keep the category fade on the frame. */
+#hs-archetypes-art {
+	overflow: hidden;
+}
+
+#hs-archetypes-art img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: 50% 40%;
+	transform: scale(1.5);
+}
 
 #hs-archetypes {
 	--arch-ink: #18303b;

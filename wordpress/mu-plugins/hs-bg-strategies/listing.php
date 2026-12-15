@@ -21,10 +21,8 @@ function listing(): void {
 		<div id="list">
 			<?php
 			foreach ( PROVIDERS as $source => $provider ) {
-				$offset = 0;
 				foreach ( tiers( $rows, $source ) as $tier => $group ) {
-					tier_group( $group, $source, $tier, $offset );
-					$offset += count( $group );
+					tier_group( $group, $source, $tier );
 				}
 			}
 			?>

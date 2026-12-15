@@ -596,6 +596,16 @@ for (const path of ['/archetypes/', `/archetypes/${fixture.top.slug}/`]) {
 		await page.waitForTimeout(150);
 		check(await overflow(page) <= 0, `No horizontal scroll on ${path} at ${width}px`);
 		const name = path === '/archetypes/' ? 'list' : 'detail';
+		if (name === 'detail') {
+			check(await page.locator('#hs-archetypes-art img').evaluate(img => {
+				const frame = img.parentElement.getBoundingClientRect();
+				const art = img.getBoundingClientRect();
+				return img.naturalWidth > 0 && getComputedStyle(img.parentElement).overflow === 'hidden'
+					&& getComputedStyle(img).objectFit === 'cover' && frame.width > 0 && frame.height > 0
+					&& Math.min(frame.left - art.left, art.right - frame.right) >= art.width * 0.15
+					&& Math.min(frame.top - art.top, art.bottom - frame.bottom) >= art.height * 0.15;
+			}), `Masthead crops all four padded edges at ${width}px`);
+		}
 		await page.screenshot({ path: `${shots}/${name}-${width}.png` });
 	}
 }

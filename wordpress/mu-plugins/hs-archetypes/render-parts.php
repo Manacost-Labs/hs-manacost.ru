@@ -45,10 +45,12 @@ abstract class HS_Archetypes_Render_Parts {
 		}
 		$html = '<div class="hs-cat td-container-wrap hs-arch-head"><section class="hs-cat-head hs-cat-head--' . esc_attr( (string) $art['kind'] ) . '">';
 		if ( '' !== (string) $art['src'] ) {
-			$img   = '<img class="hs-cat-head__art" src="' . esc_url( (string) $art['src'] ) . '"'
+			$signature = ! empty( $art['signature'] );
+			$img       = '<img' . ( $signature ? '' : ' class="hs-cat-head__art"' ) . ' src="' . esc_url( (string) $art['src'] ) . '"'
 				. ( '' !== (string) $art['srcset'] ? ' srcset="' . esc_attr( (string) $art['srcset'] ) . '" sizes="' . esc_attr( (string) $art['sizes'] ) . '"' : '' )
 				. ' width="' . (int) $art['width'] . '" height="' . (int) $art['height'] . '" alt="" loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1">';
-			$html .= '' !== (string) ( $art['avif'] ?? '' ) ? '<picture><source type="image/avif" srcset="' . esc_url( (string) $art['avif'] ) . '">' . $img . '</picture>' : $img;
+			$source    = ! empty( $art['avif'] ) ? '<source type="image/avif" srcset="' . esc_url( (string) $art['avif'] ) . '">' : '';
+			$html     .= $signature ? '<picture id="hs-archetypes-art" class="hs-cat-head__art">' . $source . $img . '</picture>' : $img;
 		}
 		$html .= '<div class="td-container hs-cat-head__in"><div class="hs-cat-head__text"><nav class="hs-cat-head__crumbs" aria-label="Вы здесь">' . implode( '<span class="hs-cat-head__sep" aria-hidden="true">›</span>', $crumbs ) . '</nav>'
 			. '<div class="hs-cat-head__titlerow">' . ( '' !== $class_key ? '<img class="hs-cat-head__crest" src="' . esc_url( self::crest_url( $class_key ) ) . '" width="56" height="56" alt="" data-no-lazy="1">' : '' )
@@ -128,14 +130,15 @@ abstract class HS_Archetypes_Render_Parts {
 			return self::class_art( $class_key, $format );
 		}
 		return array(
-			'kind'   => 'class',
-			'src'    => $art['webp'][512],
-			'avif'   => $art['avif'][512] ?? '',
-			'srcset' => '',
-			'sizes'  => '',
-			'width'  => 512,
-			'height' => 512,
-			'focus'  => 50,
+			'signature' => true,
+			'kind'      => 'class',
+			'src'       => $art['webp'][512],
+			'avif'      => $art['avif'][512] ?? '',
+			'srcset'    => '',
+			'sizes'     => '',
+			'width'     => 512,
+			'height'    => 512,
+			'focus'     => 50,
 		);
 	}
 

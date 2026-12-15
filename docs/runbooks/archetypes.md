@@ -188,9 +188,12 @@ Terms are matched by the `_hs_archetype_key` term meta, which equals the detecto
      archetype winrate matrix (headers, a popularity row, then «winrate, archetype, cells…»). Refreshed
      after 50 minutes; a broken, short or older matrix keeps the stored one.
 
-   **Signature art** (`HS_Archetypes_Assets`): per archetype, the card most often in the opening hand
-   (mulligan statistics, never the Coin); without statistics (Wild), the card in most builds, legendary
-   first. Each card's 512 px art is downloaded once from `art.hearthstonejson.com/v1/512x/<id>.jpg`
+   **Signature art** (`HS_Archetypes_Assets`): one shared assignment for Standard and Wild. Prefer defining cards
+   from the actual builds, recurring cards and cards uncommon in other archetypes. Opening-hand
+   statistics supplement incomplete dictionaries. Core and Vanilla reprints share an art key.
+   A constrained archetype can move another to a free alternative. Without any distinct option,
+   the class crest remains. The masthead clips padded edges inside the shared category fade.
+   Each card's 512 px art is downloaded once from `art.hearthstonejson.com/v1/512x/<id>.jpg`
    (12 a run; the attempt is recorded before the download, a failure is retried after a day; JPEG only,
    64–1024 px a side), cropped square and stored in
    `uploads/hs-archetypes/art/<id>-128|512.webp` and `.avif` when the image editor writes AVIF. Pages
