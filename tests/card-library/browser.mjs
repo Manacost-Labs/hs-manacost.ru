@@ -543,9 +543,12 @@ const directOverview = await overviewLinks();
 await page.goto(base + '/library/');
 await page.evaluate(() => {
 	const previousResults = document.getElementById('hscl-results');
+	const previousHeight = previousResults.getBoundingClientRect().height;
 	const observer = new MutationObserver(() => {
-		if (previousResults.isConnected && document.querySelector('.hscl-density') && !document.querySelector('.hscl-filters')) {
+		if (previousResults.isConnected && document.querySelector('#hs-card-library > .hscl-density') && !document.querySelector('.hscl-filters')) {
 			window.overviewControlsFirst = true;
+			window.heldGrid = previousResults.style.contentVisibility === 'hidden' &&
+				Math.abs(parseFloat(previousResults.style.minHeight) - previousHeight) < 1;
 		}
 		if (!document.querySelector('.hscl-overview')) return;
 		window.firstOverviewCards = document.querySelectorAll('.hscl-section .hscl-card__link').length;
@@ -559,6 +562,8 @@ await page.waitForURL(base + '/library/battlegrounds/');
 await settled();
 check(await page.evaluate(() => document.activeElement.matches('.hscl-modes a[aria-current]')), 'Focus moves from the removed class filter to the selected mode');
 check(await page.evaluate(() => window.overviewControlsFirst), 'The overview controls update before the card grid is replaced');
+check(await page.evaluate(() => window.heldGrid && getComputedStyle(document.getElementById('hscl-results')).contentVisibility !== 'hidden'),
+	'The outgoing grid keeps its height without repainting and the new results are visible');
 const firstCards = await page.evaluate(() => window.firstOverviewCards);
 check(firstCards > 0 && firstCards <= 4 && directOverview.length > firstCards, 'Overview sections share the first tab batch');
 assert.deepEqual(await overviewLinks(), directOverview, 'Batched overview preserves every card and its order');

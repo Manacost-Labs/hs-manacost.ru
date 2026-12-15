@@ -485,7 +485,7 @@
 		return region ? { id: region.id, height: region.getBoundingClientRect().height, total: main().getBoundingClientRect().height } : null;
 	}
 
-	// When switching between the overview and a list only the outer frame is shared.
+	// Detail pages and lists may share only the outer frame.
 	function hold(shownBox) {
 		var region = box();
 		if (!region || !shownBox) return;
@@ -663,6 +663,13 @@
 		patch(root, next, keep, changed);
 		resultsLater = null;
 		filling = null;
+		// Different controls move the outgoing grid. Keep its measured space for the
+		// intervening frame without laying out or painting cards about to be replaced.
+		if (how.tab && batch && parsed.shown && parsed.shown.id === 'hscl-results' && results.length) {
+			var outgoing = results[0][0];
+			outgoing.style.minHeight = parsed.shown.height + 'px';
+			outgoing.style.contentVisibility = 'hidden';
+		}
 		shown = strip(part.url);
 		document.title = part.title || document.title;
 		window.hsSoftNav.syncMeta(part.meta);
