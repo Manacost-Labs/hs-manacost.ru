@@ -312,7 +312,7 @@ final class HS_Archetypes_Links {
 		foreach ( array_chunk( array_keys( $codes ), 200 ) as $chunk ) {
 			$marks = implode( ',', array_fill( 0, count( $chunk ), '%s' ) );
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- hourly cron lookup of published decks by code.
-			$found = $wpdb->get_results( $wpdb->prepare( "SELECT m.meta_value AS code, p.ID AS id FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id AND p.post_type = 'hs_deck' AND p.post_status = 'publish' WHERE m.meta_key = '_deck_code' AND m.meta_value IN ($marks)", $chunk ), ARRAY_A );
+			$found = $wpdb->get_results( $wpdb->prepare( "SELECT m.meta_value AS code, p.ID AS id FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id AND p.post_type = 'hs_deck' AND p.post_status = 'publish' AND p.post_password = '' WHERE m.meta_key = '_deck_code' AND m.meta_value IN ($marks) AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} flags WHERE flags.post_id = p.ID AND flags.meta_key IN ('_hide_from_feed','_hs_deck_archived') AND flags.meta_value = '1')", $chunk ), ARRAY_A );
 			foreach ( (array) $found as $row ) {
 				$url = get_permalink( (int) $row['id'] );
 				if ( ! is_string( $url ) || '' === $url ) {

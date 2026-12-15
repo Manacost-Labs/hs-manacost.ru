@@ -335,8 +335,24 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 		if ( $term < 1 ) {
 			return '';
 		}
-		$page  = self::page_number( 'site_decks' );
-		$query = new WP_Query(
+		$ids = apply_filters( 'hs_decks_archetype_ids', array(), $term, 'wild' === $format ? 'volnyj' : 'standart' );
+		if ( ! is_array( $ids ) || ! $ids ) {
+			return '';
+		}
+		$visible = static fn( string $key ): array => array(
+			'relation' => 'OR',
+			array(
+				'key'     => $key,
+				'compare' => 'NOT EXISTS',
+			),
+			array(
+				'key'     => $key,
+				'compare' => '!=',
+				'value'   => '1',
+			),
+		);
+		$page    = self::page_number( 'site_decks' );
+		$query   = new WP_Query(
 			array(
 				'post_type'      => 'hs_deck',
 				'post_status'    => 'publish',
@@ -347,30 +363,12 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 					'date' => 'DESC',
 					'ID'   => 'DESC',
 				),
-				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- paged section scoped to two indexed term relationships.
-				'tax_query'      => array(
-					array(
-						'taxonomy' => 'deck_archetype',
-						'terms'    => array( $term ),
-					),
-					array(
-						'taxonomy' => 'deck_mode',
-						'field'    => 'slug',
-						'terms'    => array( 'wild' === $format ? 'volnyj' : 'standart' ),
-					),
-				),
-				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- exclude archived decks before paging.
+				'post__in'       => $ids,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- recheck visibility before counting cached feed IDs.
 				'meta_query'     => array(
-					'relation' => 'OR',
-					array(
-						'key'     => '_hs_deck_archived',
-						'compare' => 'NOT EXISTS',
-					),
-					array(
-						'key'     => '_hs_deck_archived',
-						'compare' => '!=',
-						'value'   => '1',
-					),
+					'relation' => 'AND',
+					$visible( '_hide_from_feed' ),
+					$visible( '_hs_deck_archived' ),
 				),
 			)
 		);

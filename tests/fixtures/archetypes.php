@@ -121,7 +121,9 @@ function wp_unslash($value) { return $value; }
 function sanitize_text_field($text) { return trim((string) preg_replace('/[\r\n\t ]+/', ' ', strip_tags((string) $text))); }
 function wp_make_link_relative($url) { return (string) preg_replace('#^https?://[^/]+#', '', (string) $url); }
 function status_header($code) { $GLOBALS['status'] = $code; }
-function taxonomy_exists($taxonomy) { return false; }
+function taxonomy_exists($taxonomy) { return $taxonomy === 'deck_archetype' && !empty($GLOBALS['sitemap_terms']); }
+function get_terms($args) { return $GLOBALS['sitemap_terms']; }
+function get_term_link($term, $tax) { return home_url('/deck-archetype/' . $term->slug . '/'); }
 function wp_next_scheduled($hook) { return $GLOBALS['scheduled'][$hook] ?? false; }
 function wp_schedule_event($time, $recurrence, $hook) { $GLOBALS['scheduled'][$hook] = $time; $GLOBALS['recurrence'] = $recurrence; return true; }
 function wp_schedule_single_event($time, $hook) { $GLOBALS['scheduled'][$hook] = $time; $GLOBALS['single'][] = $hook; return true; }
@@ -635,6 +637,10 @@ check(null === $deck_page(['names' => ["C'Thun Druid"], 'class' => 'mage']), 'A 
 check(null === $deck_page(['names' => ["C'Thun Druid"], 'format' => 'wild']) && null === $deck_page(['names' => ['Нет такого']]), 'Without a page in the format there is no link');
 check(['url' => 'x'] === HS_Archetypes_Links::deck_page(['url' => 'x'], ['format' => 'standard']), 'An earlier answer is kept');
 check('/archetypes/c-thun-druid/' === HS_Archetypes_Links::archive_path(77, ''), 'Mapped archive redirects to the current detail page');
+require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-seo-audit/class-sections-sitemap.php';
+$sitemap_terms = [(object)['term_id'=>77,'slug'=>'mapped','count'=>1], (object)['term_id'=>78,'slug'=>'legacy','count'=>1]];
+check([home_url('/deck-archetype/legacy/')] === HS_Manacost_SEO_Sections_Sitemap::archetype_urls(), 'Only unmapped archives in legacy sitemap');
+$sitemap_terms = [];
 check('' === HS_Archetypes_Links::archive_path(78, ''), 'Unmapped archive remains available');
 check('' === HS_Archetypes_Links::archive_path(77, 'unknown'), 'Unknown mode stays on the archive');
 $sample = array_map(static fn($n) => ['code' => 'code'.$n, 'games' => 80-$n, 'wr' => null], range(1, 15));

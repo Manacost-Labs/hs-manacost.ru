@@ -76,7 +76,7 @@ final class HS_Manacost_SEO_Sections_Sitemap {
 		if ( ! function_exists( 'taxonomy_exists' ) || ! taxonomy_exists( 'deck_archetype' ) ) {
 			return array();
 		}
-		$cache_key = 'hs_seo_archetype_sitemap_urls_v1';
+		$cache_key = 'hs_seo_archetype_sitemap_urls_v2';
 		if ( function_exists( 'get_transient' ) ) {
 			$cached = get_transient( $cache_key );
 			if ( is_array( $cached ) ) {
@@ -110,6 +110,10 @@ final class HS_Manacost_SEO_Sections_Sitemap {
 				continue;
 			}
 			$mode = self::primary_mode_for_archetype( (int) $term->term_id );
+			// The canonical stats detail has its own sitemap and indexability rules.
+			if ( class_exists( 'HS_Archetypes_Links' ) && '' !== HS_Archetypes_Links::archive_path( (int) $term->term_id, $mode ) ) {
+				continue;
+			}
 			if ( '' !== $mode ) {
 				$link = add_query_arg( 'hs_mode', $mode, $link );
 			}
