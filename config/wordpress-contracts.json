@@ -3449,6 +3449,13 @@
         "name": "hs_decks_per_page",
         "resolved": true,
         "api": "get_option",
+        "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
+        "line": 7192
+      },
+      {
+        "name": "hs_decks_per_page",
+        "resolved": true,
+        "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-installer.php",
         "line": 215
       },
@@ -4794,7 +4801,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/partners.php",
-        "line": 231
+        "line": 233
       },
       {
         "name": "td_011",

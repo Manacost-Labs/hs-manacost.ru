@@ -60,6 +60,22 @@ class NginxRecentTests(unittest.TestCase):
         self.assertEqual(result["fivexx"], 1)
         self.assertEqual(result["page_5xx"], 1)
 
+    def test_filter_bursts_and_generated_asset_errors_are_aggregate_only(self):
+        self.access.write_text(access(status=200, uri="/library/wild/?class=private")
+                               + access(status=200, uri="/library/")
+                               + access(status=429, uri="/meta/?rank=private")
+                               + access(status=404, uri="/wp-content/cache/min/1/__health_missing_12_34.js")
+                               + access(status=404, uri="/wp-content/cache/min/1/tdLogin.js?v=private")
+                               + access(status=404, uri="/article/") + access(status=500)
+                               + access(status=502) + access(status=503) + access(status=504))
+        result = self.collect()
+        self.assertEqual(result["filter_get"], 2)
+        self.assertEqual(result["min_asset_404"], 1)
+        self.assertEqual(result["http_404"], 3)
+        for status in (429, 500, 502, 503, 504):
+            self.assertEqual(result[f"http_{status}"], 1)
+        self.assertNotIn("private", str(result))
+
     def test_missing_log_is_unknown_not_zero(self):
         self.access.unlink()
         with self.assertRaises(self.monitor.Unknown):

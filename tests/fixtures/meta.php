@@ -94,6 +94,9 @@ $slice = HS_Archetypes_Data::parse_slice(['meta' => ['fetched_at' => '2026-12-10
 $options[HS_Archetypes_Data::slice_option('wild', 'legend', 'week')] = $slice;
 HS_Archetypes_Data::forget();
 $args = ['rank' => 'legend', 'period' => 'week', 'sort' => 'popularity'];
+$mages = HS_Archetypes_Data::rows('wild', 'legend', 'week', 'mage');
+check(array_column($mages, 'class') === ['mage'], 'Class filtering during slice assembly');
+check(count(HS_Archetypes_Data::rows('wild', 'legend', 'week')) === 2, 'Class filtering leaves shared slice intact');
 $view = HS_Meta_Data::view('wild', HS_Meta_Data::selection($args));
 check(array_column($view['rows'], 'class') === ['druid', 'mage'], 'sort by popularity');
 foreach (['asc', 'desc'] as $order) {
