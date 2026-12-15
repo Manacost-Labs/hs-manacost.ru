@@ -59,6 +59,15 @@ class GeneratedAssetTest(unittest.TestCase):
 
     @unittest.skipUnless(Path(NGINX).is_file(), "nginx is not installed")
     def test_missing_then_published_and_cached(self):
+        self.check_asset_delivery()
+
+    @unittest.skipUnless(Path(NGINX).is_file(), "nginx is not installed")
+    def test_mirror_rewrites_published_css_and_redirects_missing_styles(self):
+        mirror = (POLICY.parent / "mirror.conf").read_text()
+        block = mirror.partition("# BEGIN MIRROR CSS HOST REWRITE")[2].partition("# END MIRROR CSS HOST REWRITE")[0]
+        self.check_asset_delivery(mirror_css=block)
+
+    def check_asset_delivery(self, mirror_css=None):
         with tempfile.TemporaryDirectory(prefix="hs-edge-") as name:
             folder = Path(name)
             with socket.socket() as sock:
@@ -85,6 +94,8 @@ class GeneratedAssetTest(unittest.TestCase):
                         open_file_cache_valid 120s;
                         open_file_cache_min_uses 2;
                         open_file_cache_errors on;
+                        types {{ text/css css; }}
+                        {mirror_css or ''}
                         include "{POLICY.parent}/resources/static-cache.conf";
                     }}
                     server {{
@@ -146,10 +157,14 @@ class GeneratedAssetTest(unittest.TestCase):
                     self.assertIsNone(response.getheader("Location"))
                     file = folder / generated
                     file.parent.mkdir(parents=True, exist_ok=True)
-                    file.write_bytes(b"minified")
+                    published = expected = b"minified"
+                    if mirror_css is not None and path.endswith(".css"):
+                        published = b'body{background:url(https://hs-manacost.ru/art.png)}'
+                        expected = b'body{background:url(https://hs-manacost.com/art.png)}'
+                    file.write_bytes(published)
                     for cache in ("MISS", "HIT"):
                         response, body = self.request(port, url)
-                        self.assertEqual((response.status, body), (200, b"minified"))
+                        self.assertEqual((response.status, body), (200, expected))
                         self.assertEqual(response.getheader("X-Proxy-Cache"), cache)
                 for other in ("1/mca/other.js", "2/mca/script.js", "1/wp-content/themes/other/style.css"):
                     response, _body = self.request(port, "/wp-content/cache/min/" + other)
